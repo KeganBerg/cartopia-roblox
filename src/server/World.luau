@@ -96,6 +96,8 @@ local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, c
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.CastShadow = false
+	-- Nothing in the game listens for touches, so Roblox needn't track them on the world's parts.
+	p.CanTouch = false
 	p.Parent = parent
 	return p
 end

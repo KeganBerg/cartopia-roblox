@@ -194,6 +194,8 @@ local function part(props: { [string]: any }): Part
 	p.Anchored = true
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
+	-- Nothing in the game listens for touches, so Roblox needn't track them on a town's parts.
+	p.CanTouch = false
 	for k, v in props do
 		(p :: any)[k] = v
 	end
