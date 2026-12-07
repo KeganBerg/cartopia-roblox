@@ -206,6 +206,8 @@ for (const file of walk(join(work, 'src'))) {
   for (const [path, mark] of REQUIRED) {
     if (file.replace(/\\/g, '/').endsWith(path) && !src.includes(mark)) throw new Error(`${path}: a tools/transpile rewrite no longer applies (${mark})`)
   }
+  // Vite's build-time env (e.g. the web tests' season pin) doesn't exist in Roblox: read it as unset.
+  src = src.replace(/import\.meta\.env\.[A-Za-z_$][\w$]*/g, 'undefined')
   const toRoot = relative(dirname(file), join(work, 'src')).replace(/\\/g, '/') || '.'
   src = src.replace(/from 'zustand'/g, `from '${toRoot}/__zustand'`).replace(/from 'zustand\/middleware'/g, `from '${toRoot}/__zustand_middleware'`)
   src = src.replace(/from 'three'/g, `from '${toRoot}/__three'`).replace(/from 'three\/examples\/jsm\/utils\/BufferGeometryUtils\.js'/g, `from '${toRoot}/__three'`)
