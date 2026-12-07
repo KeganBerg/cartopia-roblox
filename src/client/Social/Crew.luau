@@ -14,6 +14,8 @@ local Ui = require(script.Parent.Parent.Ui)
 local Remote = require(script.Parent.Parent.Remote)
 local RaceMenu = require(script.Parent.Parent.RaceMenu)
 local Thumb = require(script.Parent.Parent.Thumb)
+local Motion = require(script.Parent.Parent.Motion)
+local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 
 local Crew = {}
 
@@ -346,70 +348,208 @@ local function nextTarget(list: { any }, myPi: number): any?
 	return open[1]
 end
 
--- Three stars in a row: the ones taken gold, the rest grey (a font's ☆ can look filled).
-local function starRow(parent: Instance, n: number, pos: UDim2, size: number): Frame
-	local f = Ui.new("Frame", { Name = "Stars", Position = pos, Size = UDim2.fromOffset(size * 3, size + 2), BackgroundTransparency = 1, Parent = parent })
+-- ── The battlefield (web WarMap, crew-battle.css .wm, lib/warMap.ts fieldLayout) ────────────────
+-- Their racers hold the top turf and ours the bottom, a dashed front line between. Every war race
+-- is a streak from racer to racer; races run since the player last looked replay one by one with
+-- stars popping in; a racer losing all 3 stars gets the other crew's flag; the target pulses with
+-- an aim line from you; under the field, the face-off with the one RACE button and the latest race.
+
+local DARK = Color3.fromHex("#0c1020")
+local GOLD = Color3.fromHex("#ffd54f")
+local CREAM = Color3.fromHex("#ffe082")
+-- CSS color-mix(in srgb, c f%, base).
+local function mix(c: Color3, f: number, base: Color3?): Color3
+	return (base or DARK):Lerp(c, f)
+end
+
+-- Where each racer stands (web fieldLayout): x a share of the width, y pixels from the top of the
+-- field, at the centre of the racer's car. Rows zigzag; bigger crews get more, smaller spots.
+local FIELD = { row = 76, car = 28, zig = 4, front = 26, pad = 8, spot = 44, w = 62 }
+local SMALL_FIELD = { row = 64, car = 21, zig = 4, front = 22, pad = 8, spot = 34, w = 54 }
+local function fieldLayout(them: number, us: number, short: boolean?): any
+	local small = short == true or math.max(them, us) > 10
+	local F = if small then SMALL_FIELD else FIELD
+	local function cols(n: number): number
+		return if n <= 4 then math.max(1, n) elseif n <= 10 then 5 else 6
+	end
+	local function place(n: number, top: number, down: boolean): { { x: number, y: number } }
+		local c = cols(n)
+		local rows = math.ceil(n / c)
+		local out = {}
+		for i = 0, n - 1 do
+			-- Their front row is the one nearest the middle: the last row up top, the first below.
+			local r = i // c
+			local inRow = math.min(c, n - r * c)
+			local k = i % c
+			local row = if down then r else rows - 1 - r
+			local zig = if inRow > 1 then (if k % 2 == 1 then 1 else -1) * F.zig else 0
+			table.insert(out, { x = (k + 0.5) / inRow, y = top + row * F.row + F.car + zig })
+		end
+		return out
+	end
+	local themRows = math.ceil(them / cols(them))
+	local usRows = math.ceil(us / cols(us))
+	return {
+		them = place(them, F.pad, false),
+		us = place(us, F.pad + themRows * F.row + F.front, true),
+		frontY = F.pad + themRows * F.row + F.front / 2,
+		height = F.pad * 2 + (themRows + usRows) * F.row + F.front,
+		small = small,
+		F = F,
+	}
+end
+Crew.fieldLayout = fieldLayout
+
+-- The war map's width before Roblox has laid it out (the Social menu's list on the 1280x800 screen).
+local FALLBACK_WIDTH = 832
+
+-- The newest war race this device has watched, by war week (web unseenRaces' localStorage).
+local seenAt: { [string]: number } = {}
+
+-- The last day of the war, and whether the score is close enough to swing (web warFinal).
+local function warFinal(x: any, secondsLeft: number): (boolean, boolean)
+	local final = not x.result and secondsLeft < 86400
+	local gap = math.abs(x.us.score - x.them.score)
+	return final, final and gap <= math.max(10, math.max(x.us.score, x.them.score) * 0.1)
+end
+
+-- "3h 12m", or "12m".
+local function left0(seconds: number): string
+	local m = math.max(1, math.ceil(seconds / 60))
+	return if m >= 60 then `{m // 60}h {m % 60}m` else `{m}m`
+end
+
+-- A straight line between two points of a frame, in its pixels: one bar, or dashes (dash, gap). It
+-- can draw in (p, 0 to 1 of its length) and its dashes can march (off, pixels).
+local function line(parent: Instance, a: Vector2, b: Vector2, thick: number, color: Color3, transp: number, z: number, dash: { number }?, name: string?): any
+	local d = b - a
+	local len = math.max(1, d.Magnitude)
+	local holder = Ui.new("Frame", {
+		Name = name or "Line",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = if dash then 1 else transp,
+		BackgroundColor3 = color,
+		BorderSizePixel = 0,
+		ZIndex = z,
+		Rotation = math.deg(math.atan2(d.Y, d.X)),
+		Parent = parent,
+	}, if dash then nil else { Ui.corner(math.ceil(thick / 2)) })
+	local segs: { Frame } = {}
+	if dash then
+		local step = dash[1] + dash[2]
+		for _ = 0, math.ceil(len / step) + 1 do
+			table.insert(segs, Ui.new("Frame", { Size = UDim2.fromOffset(dash[1], thick), BackgroundColor3 = color, BackgroundTransparency = transp, BorderSizePixel = 0, ZIndex = z, Parent = holder }))
+		end
+	end
+	local o = { holder = holder, len = len }
+	-- Draws the first p of the line, its dashes moved on by off.
+	function o.set(p: number, off: number?)
+		local shown = len * math.clamp(p, 0, 1)
+		local mid = a + d * (math.clamp(p, 0, 1) / 2)
+		holder.Position = UDim2.fromOffset(mid.X, mid.Y)
+		holder.Size = UDim2.fromOffset(shown, thick)
+		holder.Visible = shown > 0.5
+		if dash then
+			local step = dash[1] + dash[2]
+			local shift = (off or 0) % step
+			for i, s in segs do
+				local at = (i - 2) * step + shift
+				local from, to = math.max(0, at), math.min(shown, at + dash[1])
+				s.Visible = to > from
+				if to > from then
+					s.Position = UDim2.fromOffset(from, 0)
+					s.Size = UDim2.fromOffset(to - from, thick)
+				end
+			end
+		end
+	end
+	o.set(1)
+	return o
+end
+
+-- Three stars on a dark pill, the ones taken gold.
+local function stake(parent: Instance, n: number, size: number, pos: UDim2, anchor: Vector2?, pill: boolean?): (Frame, { TextLabel })
+	local w = size * 3 + 6
+	local f = Ui.new("Frame", { Name = "Stars", AnchorPoint = anchor or Vector2.zero, Position = pos, Size = UDim2.fromOffset(w, size + 2), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = if pill then 0.45 else 1, ZIndex = 6, Parent = parent }, { Ui.corner(6) })
+	local on = {}
 	for i = 1, 3 do
-		Ui.text({ Name = if i <= n then "On" else "Off", Text = "★", TextSize = size, TextColor3 = if i <= n then Color3.fromHex("#ffb300") else Color3.fromHex("#cfd8dc"), Position = UDim2.fromOffset((i - 1) * size, 0), Size = UDim2.fromOffset(size, size + 2), Parent = f })
+		local l = Ui.text({ Name = if i <= n then "On" else "Off", Text = "★", TextSize = size, TextColor3 = if i <= n then GOLD else Color3.new(1, 1, 1), TextTransparency = if i <= n then 0 else 0.75, Position = UDim2.fromOffset(3 + (i - 1) * size, 1), Size = UDim2.fromOffset(size, size), ZIndex = 7, Parent = f })
+		if i <= n then
+			table.insert(on, l)
+		end
 	end
-	return f
+	return f, on
 end
 
--- A row of one crew's spots: car, stars taken and name; their spots can be picked.
-local function spotRow(parent: Instance, y: number, list: { any }, name: string, pickedId: string?, onPick: ((any) -> ())?)
-	local row = Ui.new("ScrollingFrame", { Name = name, Position = UDim2.fromOffset(8, y), Size = UDim2.new(1, -16, 0, 96), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollingDirection = Enum.ScrollingDirection.X, CanvasSize = UDim2.fromOffset(#list * 92, 0), Parent = parent }, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+-- A car picture in a dark circle ringed in the car's colour (web .wm-car).
+local function carDisc(parent: Instance, model: string?, color: string?, size: number, pos: UDim2, z: number): Frame
+	local disc = Ui.new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 0), Position = pos, Size = UDim2.fromOffset(size, size), BackgroundColor3 = Color3.fromHex("#1d2645"), ZIndex = z, Parent = parent }, {
+		Ui.round(),
+		Ui.stroke(2, hex(color or "#90a4ae")),
 	})
-	for i, sp in list do
-		local picked = pickedId == sp.id
-		local cell = Ui.new(if onPick then "TextButton" else "Frame", { Name = `Spot{sp.id}`, LayoutOrder = i, Size = UDim2.fromOffset(86, 90), BackgroundColor3 = if picked then Color3.fromHex("#fff3e0") elseif sp.stars == 3 then Color3.fromHex("#eceff1") else Ui.WHITE, Parent = row }, {
-			Ui.corner(10),
-			Ui.stroke(if picked then 3 else 2, if picked then Color3.fromHex("#ff9800") else Color3.fromHex("#e0e0e0")),
-		})
-		if onPick then
-			local b = cell :: TextButton
-			b.Text = ""
-			b.AutoButtonColor = true
-			b.Activated:Connect(function()
-				onPick(sp)
-			end)
-		end
-		if sp.model then
-			local pic = Thumb.new("Cars", sp.model, UDim2.fromOffset(70, 40), hex(sp.color or "#eceff1"))
-			pic.Position = UDim2.fromOffset(8, 4)
-			pic.Parent = cell
-		else
-			Ui.text({ Text = "🚗", TextSize = 26, Position = UDim2.fromOffset(8, 4), Size = UDim2.fromOffset(70, 40), Parent = cell })
-		end
-		if sp.stars == 3 then
-			Ui.text({ Text = "✔", TextSize = 18, TextColor3 = Color3.fromHex("#43a047"), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 2), Size = UDim2.fromOffset(20, 20), Parent = cell })
-		elseif sp.revenge then
-			Ui.text({ Text = "🔥", TextSize = 16, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 2), Size = UDim2.fromOffset(20, 20), Parent = cell })
-		end
-		starRow(cell, sp.stars, UDim2.fromOffset(43 - 24, 46), 16)
-		Ui.text({ Text = if sp.me then "You" else sp.name, Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Ui.INK, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(4, 66), Size = UDim2.new(1, -8, 0, 18), Parent = cell })
+	if model then
+		local pic = Thumb.new("Cars", model, UDim2.fromOffset(math.floor(size * 1.05), math.floor(size * 0.72)), hex(color or "#eceff1"))
+		pic.AnchorPoint = Vector2.new(0.5, 0.5)
+		pic.Position = UDim2.fromScale(0.5, 0.52)
+		pic.ZIndex = z + 1
+		pic.Parent = disc
+	else
+		Ui.text({ Text = "🚗", TextSize = math.floor(size * 0.5), Size = UDim2.fromScale(1, 1), ZIndex = z + 1, Parent = disc })
 	end
+	return disc
 end
 
--- The war map: the stars each crew has taken, their racers to pick from, the one to race next with
--- the Race button, the latest race, and your crew below (the stars they took off you).
-function Crew.warMap(parent: Instance, nextOrder: () -> number, battle: any, me: number, kit: any)
-	local x = battle and battle.current
-	if not x or x.result or not x.attacks then
+-- The war map. Goal: take stars off their racers (each star is war points). The star score on top,
+-- then the battlefield, then the face-off with the one RACE button and the latest race (or the
+-- story of the racer tapped). refetch, when given, brings the latest battle while the map is open.
+function Crew.warMap(parent: Instance, nextOrder: () -> number, battle: any, me: number, kit: any, refetch: (() -> any?)?)
+	local x0 = battle and battle.current
+	if not x0 or x0.result or not x0.attacks then
 		return
 	end
-	local rules = battle.rules or {}
-	local theirs = spots(x.them, x, "us", me)
-	local ours = spots(x.us, x, "them", me)
-	local myPi = myWarPi()
-	local map = box(parent, nextOrder(), 360, "WarMap")
+	local map = Ui.new("Frame", { Name = "WarMap", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 360), BackgroundColor3 = Color3.new(1, 1, 1), Parent = parent }, {
+		Ui.corner(14),
+		Ui.stroke(2, Color3.new(1, 1, 1), 0.82),
+	})
+	local grad = Ui.new("UIGradient", { Rotation = 90, Parent = map })
 	local pickedId: string? = nil
-	local function draw()
+	local peek: { side: string, id: string }? = nil
+	local myPi = myWarPi()
+	local myCar = (function()
+		local s = store.useGame.getState()
+		local car = (require(Game.raceCar) :: any).raceCarOf(s.cars or {}, s.raceCar)
+		return if car then { model = car.model, color = car.color, name = data.carDef(car.model).name } else nil
+	end)()
+	-- How long the field has been on screen; the replay and every pulse run from it.
+	local clock = 0
+	local anim: { (number) -> () } = {}
+	local live = Motion.live()
+	local lastWidth = 0
+	-- The map's width in the screen's own 1280x800 pixels (Hud's Root, before its UIScale), so the
+	-- streaks keep their length on any screen. Before Roblox lays it out: the Social menu's width.
+	local function refWidth(): number
+		local root = map:FindFirstAncestor("Root") :: GuiObject?
+		if root and root.AbsoluteSize.X > 0 and map.AbsoluteSize.X > 0 and root.Size.X.Offset > 0 then
+			return map.AbsoluteSize.X * root.Size.X.Offset / root.AbsoluteSize.X
+		end
+		return FALLBACK_WIDTH
+	end
+
+	local draw: () -> ()
+	draw = function()
 		for _, c in map:GetChildren() do
 			if c:IsA("GuiObject") then
 				c:Destroy()
 			end
 		end
+		table.clear(anim)
+		local x = battle.current
+		local rules = battle.rules or {}
+		local us, them = x.us, x.them
+		local usC, themC = hex(us.color or "#ff7043"), hex(them.color or "#546e7a")
+		grad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, mix(themC, 0.3)), ColorSequenceKeypoint.new(0.55, DARK), ColorSequenceKeypoint.new(1, mix(usC, 0.24)) })
+		local theirs = spots(them, x, "us", me)
+		local ours = spots(us, x, "them", me)
 		local took, lost = 0, 0
 		for _, sp in theirs do
 			took += sp.stars
@@ -417,10 +557,10 @@ function Crew.warMap(parent: Instance, nextOrder: () -> number, battle: any, me:
 		for _, sp in ours do
 			lost += sp.stars
 		end
-		local swept = #theirs > 0 and took >= #theirs * 3
-		Ui.text({ Name = "UsStars", Text = `{x.us.tag} ⭐ {took}`, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(0.3, -12, 0, 20), Parent = map })
-		Ui.text({ Text = if swept then "👑 All beaten!" else "Beat their racers for ⭐", Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.MUTED, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.new(0.4, 0, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd, Parent = map })
-		Ui.text({ Text = `⭐ {lost} {x.them.tag}`, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 6), Size = UDim2.new(0.3, -12, 0, 20), Parent = map })
+		local max = #theirs * 3
+		local swept = max > 0 and took >= max
+		local secondsLeft = battle.left or 7 * 86400
+		local final, close = warFinal(x, secondsLeft)
 		local target: any = nil
 		for _, sp in theirs do
 			if sp.id == pickedId then
@@ -428,54 +568,474 @@ function Crew.warMap(parent: Instance, nextOrder: () -> number, battle: any, me:
 			end
 		end
 		target = target or nextTarget(theirs, myPi)
-		spotRow(map, 30, theirs, "Them", target and target.id, function(sp: any)
-			pickedId = sp.id
-			draw()
-		end)
-		-- The one to race next, and the only button.
-		local duel = Ui.new("Frame", { Name = "Duel", Position = UDim2.fromOffset(8, 132), Size = UDim2.new(1, -16, 0, 74), BackgroundColor3 = Color3.fromHex("#f5f7fa"), Parent = map }, { Ui.corner(10) })
-		local left = battle.attacksLeft or 0
+		local lay = fieldLayout(#theirs, #ours)
+		local F = lay.F
+		local W = refWidth() - 12
+		lastWidth = W
+
+		-- Races run since this device last looked, oldest first (web unseenRaces).
+		local week = tostring(x.week or "")
+		local seen = seenAt[week] or 0
+		local attacks = x.attacks or {}
+		local fresh: { any } = {}
+		local newest = seen
+		for _, a in attacks do
+			if (a.at or 0) > seen and #fresh < 6 then
+				table.insert(fresh, 1, a)
+			end
+			newest = math.max(newest, a.at or 0)
+		end
+		seenAt[week] = newest
+		if not live then
+			fresh = {}
+		end
+		local function freshIndex(a: any): number
+			for i, f in fresh do
+				if f == a then
+					return i - 1
+				end
+			end
+			return -1
+		end
+
+		-- ── The goal: stars each crew has taken ──
+		local pad = 6
+		local goal = Ui.new("Frame", { Name = "Goal", Position = UDim2.fromOffset(pad, pad), Size = UDim2.new(1, -pad * 2, 0, 34), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.6, Parent = map }, {
+			Ui.corner(12),
+		})
+		local function tagPill(c: any, color: Color3, right: boolean): number
+			local text = c.tag or "??"
+			local w = math.ceil(Ui.textWidth(text, 12)) + 12
+			local p = Ui.new("Frame", { AnchorPoint = Vector2.new(if right then 1 else 0, 0.5), Position = if right then UDim2.new(1, -8, 0.5, 0) else UDim2.new(0, 8, 0.5, 0), Size = UDim2.fromOffset(w, 18), BackgroundColor3 = color, Parent = goal }, { Ui.corner(8) })
+			Ui.text({ Text = text, TextSize = 12, Size = UDim2.fromScale(1, 1), Stroke = 1, Parent = p })
+			return w
+		end
+		local wl = tagPill(us, usC, false)
+		Ui.text({ Name = "UsStars", Text = `⭐ {took}`, TextSize = 22, Shadow = 2, ShadowColor = Color3.new(0, 0, 0), ShadowTransparency = 0.6, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 12 + wl, 0, 4), Size = UDim2.fromOffset(70, 26), Parent = goal })
+		local wr = tagPill(them, themC, true)
+		Ui.text({ Name = "ThemStars", Text = `⭐ {lost}`, TextSize = 22, Shadow = 2, ShadowColor = Color3.new(0, 0, 0), ShadowTransparency = 0.6, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12 - wr, 0, 4), Size = UDim2.fromOffset(70, 26), Parent = goal })
+		local say = if swept then "👑 All their racers beaten!" elseif final then (if close then "Too close!" else "Last day!") else "Beat their racers for ⭐"
+		local mid = Ui.new("Frame", { Name = "Say", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.new(1, -(wl + wr + 2 * 92), 1, 0), BackgroundTransparency = 1, Parent = goal })
+		local sayX = 0
+		if final then
+			local clockText = `⏳ {left0(secondsLeft)}`
+			local cw = math.ceil(Ui.textWidth(clockText, 13)) + 14
+			local pill = Ui.new("Frame", { Name = "Clock", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(cw, 20), BackgroundColor3 = Color3.fromHex("#d32f2f"), Parent = mid }, { Ui.corner(8) })
+			Ui.text({ Text = clockText, TextSize = 13, Size = UDim2.fromScale(1, 1), Parent = pill })
+			sayX = cw + 6
+		end
+		Ui.text({ Name = "Goal", Text = say, TextSize = 15, TextColor3 = CREAM, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = if final then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center, Position = UDim2.fromOffset(sayX, 0), Size = UDim2.new(1, -sayX, 1, 0), Parent = mid })
+
+		-- ── The battlefield ──
+		local fieldY = pad + 34 + 5
+		local field = Ui.new("Frame", { Name = "Field", Position = UDim2.fromOffset(pad, fieldY), Size = UDim2.new(1, -pad * 2, 0, lay.height), BackgroundColor3 = Color3.fromHex("#0b1124"), ClipsDescendants = true, Parent = map }, {
+			Ui.corner(10),
+		})
+		if final then
+			local glow = Ui.stroke(2, Color3.fromHex("#ff5252"), 0.3)
+			glow.Parent = field
+			table.insert(anim, function(t)
+				glow.Transparency = 0.3 - 0.25 * (0.5 - 0.5 * math.cos(t * math.pi * 2 / 1.8))
+			end)
+		end
+		-- Each crew's turf in its colour, strongest at its own edge.
+		local function turf(name: string, color: Color3, y: number, h: number, fromTop: boolean)
+			-- (White under a gradient of the colour: Roblox multiplies the two.)
+			local f = Ui.new("Frame", { Name = name, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 1, Parent = field })
+			local a, b = if fromTop then 0.45 else 0.85, if fromTop then 0.85 else 0.5
+			Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, color), ColorSequenceKeypoint.new(1, color) }), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, a), NumberSequenceKeypoint.new(1, b) }), Parent = f })
+		end
+		turf("TheirTurf", themC, 0, lay.frontY, true)
+		turf("OurTurf", usC, lay.frontY, lay.height - lay.frontY, false)
+		-- The front line: gold dashes (orange and shaking when the last day is close).
+		local front = Ui.new("Frame", { Name = "Front", Position = UDim2.fromOffset(8, lay.frontY - 1), Size = UDim2.new(1, -16, 0, 2), BackgroundTransparency = 1, ZIndex = 2, Parent = field })
+		local frontColor = if close then Color3.fromHex("#ff7043") else GOLD
+		local dashes = math.ceil((W - 16) / 10)
+		for i = 0, dashes - 1 do
+			Ui.new("Frame", { Position = UDim2.fromOffset(i * 10, 0), Size = UDim2.fromOffset(6, 2), BackgroundColor3 = frontColor, BackgroundTransparency = if close then 0.1 else 0.45, BorderSizePixel = 0, ZIndex = 2, Parent = front })
+		end
+		if close then
+			table.insert(anim, function(t)
+				local s = math.sin(t * math.pi * 4)
+				front.Position = UDim2.fromOffset(8, lay.frontY - 1 + 2 * s)
+				front.Rotation = 0.4 * s
+			end)
+		end
+
+		local function at(side: string, id: string): Vector2?
+			local list = if side == "us" then ours else theirs
+			local pts = if side == "us" then lay.us else lay.them
+			for i, sp in list do
+				if sp.id == id then
+					return Vector2.new(pts[i].x * W, pts[i].y)
+				end
+			end
+			return nil
+		end
+
+		-- The aim line from you (or the bottom middle) to the target.
+		local mySpot: any = nil
+		for _, sp in ours do
+			if sp.me then
+				mySpot = sp
+			end
+		end
 		if target then
+			local to = at("them", target.id)
+			local from = (mySpot and at("us", mySpot.id)) or Vector2.new(W / 2, lay.height - 8)
+			if to then
+				local aim = line(field, from, to, 2, GOLD, 0.2, 3, { 4, 6 }, "Aim")
+				table.insert(anim, function(t)
+					aim.set(1, t * 12.5)
+				end)
+			end
+		end
+
+		-- The latest races as streaks, oldest first so the newest draws on top.
+		local recent = {}
+		for i = math.min(#attacks, 8), 1, -1 do
+			table.insert(recent, attacks[i])
+		end
+		local landing: { [string]: number } = {}
+		local myWin: any = nil
+		for n, a in recent do
+			local fromSide = if a.side == "us" then "us" else "them"
+			local toSide = if a.side == "us" then "them" else "us"
+			local from = at(fromSide, tostring(a.by))
+			local to = at(toSide, tostring(a.target))
+			if from and to then
+				local f = freshIndex(a)
+				local mine = f >= 0 and a.side == "us" and tostring(a.by) == tostring(me) and a.won
+				if mine then
+					myWin = a
+				end
+				local color = if mine then GOLD else mix(if a.side == "us" then usC else themC, 0.7, Color3.new(1, 1, 1))
+				local newestOne = n == #recent
+				local thick = if mine then 5 elseif newestOne then 3.5 else 3
+				local s = line(field, from, to, thick, color, if a.won then (if newestOne or mine then 0.05 else 0.15) else 0.45, 4, if a.won then nil else { 3, 4 }, `Streak{n}`)
+				if newestOne and a.won and not mine then
+					Ui.stroke(1, Color3.new(1, 1, 1), 0.6).Parent = s.holder
+				end
+				if f >= 0 then
+					local key = `{toSide}:{a.target}`
+					landing[key] = math.max(landing[key] or -1, f)
+					s.set(0)
+					table.insert(anim, function(t)
+						s.set((t - 0.4 - f * 0.45) / 0.45, if a.won then nil else -t * 20)
+					end)
+				elseif not a.won then
+					table.insert(anim, function(t)
+						s.set(1, -t * 20)
+					end)
+				end
+			end
+		end
+		-- A blip per replayed race as its streak lands.
+		for i, a in fresh do
+			task.delay(0.4 + 0.6 + (i - 1) * 0.45, function()
+				if map.Parent then
+					if a.won then
+						Sfx.coin()
+					else
+						Sfx.click()
+					end
+				end
+			end)
+		end
+
+		-- ── The racers ──
+		local function spot(sp: any, side: string, pt: { x: number, y: number }, sel: boolean, flagColor: Color3, onPick: (() -> ())?)
+			local size, w = F.spot, F.w
+			local b = Ui.new(if onPick then "TextButton" else "Frame", {
+				Name = `Spot{sp.id}`,
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.new(pt.x, 0, 0, pt.y - size / 2),
+				Size = UDim2.fromOffset(w, size + 30),
+				BackgroundTransparency = 1,
+				ZIndex = if sel then 6 else 5,
+				Parent = field,
+			})
+			if onPick then
+				local tb = b :: TextButton
+				tb.Text = ""
+				tb.AutoButtonColor = false
+				tb.Activated:Connect(onPick)
+			end
+			local disc = carDisc(b, sp.model, sp.color, size, UDim2.new(0.5, 0, 0, 0), 5)
+			local ring = disc:FindFirstChildOfClass("UIStroke") :: UIStroke
+			if sp.me then
+				ring.Color = GOLD
+			end
+			if sp.stars == 3 then
+				-- Beaten: the car goes dark.
+				Ui.new("Frame", { Name = "Down", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, ZIndex = 7, Parent = disc }, { Ui.round() })
+			end
+			if sel then
+				ring.Color = if side == "us" then Color3.new(1, 1, 1) else GOLD
+				ring.Thickness = 3
+				if side == "them" then
+					-- The target pulses, a ring round it.
+					local halo = Ui.new("Frame", { Name = "Target", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(size + 10, size + 10), BackgroundTransparency = 1, ZIndex = 4, Parent = disc }, { Ui.round() })
+					local hs = Ui.stroke(3, GOLD, 0.35)
+					hs.Parent = halo
+					table.insert(anim, function(t)
+						local k = 0.5 - 0.5 * math.cos(t * math.pi * 2 / 1.1)
+						hs.Transparency = 0.35 + 0.45 * k
+						halo.Size = UDim2.fromOffset(size + 8 + 8 * k, size + 8 + 8 * k)
+					end)
+				end
+			end
+			local starPill, on = stake(b, sp.stars, 12, UDim2.new(0.5, 0, 0, size - 6), Vector2.new(0.5, 0), true)
+			local nameText = if sp.me then "You" else sp.name
+			local nw = math.min(w, math.ceil(Ui.textWidth(nameText, 11)) + 8)
+			local tag = Ui.new("Frame", { Name = "Name", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, size + 9), Size = UDim2.fromOffset(nw, 15), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.55, ZIndex = 6, Parent = b }, { Ui.corner(6) })
+			Ui.text({ Text = nameText, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(3, 0), Size = UDim2.new(1, -6, 1, 0), ZIndex = 7, Parent = tag })
+			local flag: TextLabel? = nil
+			if sp.stars == 3 then
+				-- The other crew's flag goes up on them.
+				local fl = Ui.text({ Name = "Flag", Text = "🚩", TextSize = 20, AnchorPoint = Vector2.new(0.2, 1), Position = UDim2.new(0.5, size / 2 - 12, 0, 16), Size = UDim2.fromOffset(22, 22), TextStrokeTransparency = 0.4, TextStrokeColor3 = flagColor, ZIndex = 8, Parent = b })
+				flag = fl
+				table.insert(anim, function(t)
+					fl.Rotation = -10 * (0.5 - 0.5 * math.cos(t * math.pi * 2 / 1.8))
+				end)
+			end
+			if sp.revenge and sp.stars < 3 then
+				Ui.text({ Name = "Revenge", Text = "🔥", TextSize = 14, Position = UDim2.new(0.5, -size / 2 - 4, 0, -6), Size = UDim2.fromOffset(18, 18), ZIndex = 8, Parent = b })
+			end
+			-- A replayed race landing here: the car jumps, then the stars and flag pop in.
+			local f = landing[`{side}:{sp.id}`]
+			if f and f >= 0 then
+				local d = 0.4 + f * 0.45 + 0.3
+				local hidden = { flag }
+				for _, s in on do
+					table.insert(hidden, s)
+				end
+				for _, h in hidden do
+					(h :: TextLabel).TextTransparency = 1
+				end
+				local scale = Motion.scaleOf(disc)
+				local popped = false
+				table.insert(anim, function(t)
+					local k = (t - d) / 0.5
+					scale.Scale = if k > 0 and k < 1 then 1 + 0.18 * math.sin(k * math.pi) else 1
+					if not popped and k >= 0 then
+						popped = true
+						for _, h in hidden do
+							if h then
+								h.TextTransparency = 0
+								Motion.pop(h, 0.4, 2.2)
+							end
+						end
+					end
+				end)
+				-- Your own win: stars burst off the rival.
+				if myWin and side == "them" and tostring(myWin.target) == sp.id then
+					local burst = Ui.text({ Name = "Burst", Text = `+{string.rep("★", myWin.stars)}`, TextSize = 20, TextColor3 = GOLD, TextTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(80, 24), Stroke = 1.5, StrokeColor = Color3.new(0, 0, 0), ZIndex = 9, Parent = b })
+					local st = burst:FindFirstChildOfClass("UIStroke") :: UIStroke
+					table.insert(anim, function(t)
+						local k = (t - d) / 1.6
+						local a = if k <= 0 or k >= 1 then 1 elseif k < 0.2 then 1 - k / 0.2 elseif k < 0.7 then 0 else (k - 0.7) / 0.3
+						burst.TextTransparency = a
+						st.Transparency = a
+						burst.Position = UDim2.new(0.5, 0, 0, 6 - 40 * math.clamp(k, 0, 1))
+					end)
+				end
+			end
+			return starPill
+		end
+		for i, sp in theirs do
+			spot(sp, "them", lay.them[i], target ~= nil and sp.id == target.id, usC, function()
+				Sfx.click()
+				pickedId = sp.id
+				peek = { side = "them", id = sp.id }
+				draw()
+			end)
+		end
+		for i, sp in ours do
+			spot(sp, "us", lay.us[i], peek ~= nil and peek.id == sp.id, themC, function()
+				Sfx.click()
+				peek = if peek and peek.id == sp.id then nil else { side = "us", id = sp.id }
+				draw()
+			end)
+		end
+
+		-- ── The face-off: you, the RACE button, the rival ──
+		local duelY = fieldY + lay.height + 9
+		local revenge = target and target.revenge and target.stars < 3
+		local duel = Ui.new("Frame", { Name = "Duel", Position = UDim2.fromOffset(pad, duelY), Size = UDim2.new(1, -pad * 2, 0, 120), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = map }, {
+			Ui.corner(14),
+			Ui.stroke(2, if revenge then Color3.fromHex("#ff6d00") else GOLD, if revenge then 0 else 0.4),
+			Ui.new("UIGradient", { Rotation = 0, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, mix(usC, 0.55)), ColorSequenceKeypoint.new(0.44, DARK), ColorSequenceKeypoint.new(0.56, DARK), ColorSequenceKeypoint.new(1, mix(if target then hex(target.color or them.color or "#546e7a") else themC, 0.55)) }) }),
+		})
+		local leftN = battle.attacksLeft or 0
+		if target then
+			local function fighter(name: string, side: string, model: string?, color: string?, title: string, sub: string, sel: number?)
+				local col = Ui.new("Frame", { Name = name, AnchorPoint = Vector2.new(if side == "me" then 0 else 1, 0), Position = if side == "me" then UDim2.fromOffset(4, 0) else UDim2.new(1, -4, 0, 0), Size = UDim2.new(0.5, -58, 1, 0), BackgroundTransparency = 1, Parent = duel })
+				if model then
+					local pic = Thumb.new("Cars", model, UDim2.fromOffset(100, 58), hex(color or "#eceff1"))
+					pic.AnchorPoint = Vector2.new(0.5, 0)
+					pic.Position = UDim2.new(0.5, 0, 0, 4)
+					pic.Parent = col
+				else
+					Ui.text({ Text = "🚗", TextSize = 34, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(100, 50), Parent = col })
+				end
+				Ui.text({ Name = "Who", Text = title, TextSize = 17, Shadow = 2, ShadowColor = Color3.new(0, 0, 0), ShadowTransparency = 0.5, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 0, 20), Parent = col })
+				Ui.text({ Name = "Sub", Text = sub, TextSize = 12, TextColor3 = Color3.fromHex("#cfd8dc"), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(0, 83), Size = UDim2.new(1, 0, 0, 15), Parent = col })
+				if sel then
+					stake(col, sel, 16, UDim2.new(0.5, 0, 0, 98), Vector2.new(0.5, 0), false)
+				end
+			end
+			fighter("Me", "me", myCar and myCar.model, myCar and myCar.color, "You", if myCar then myCar.name else "Your race car")
 			local time = target.t or streetTime(myPi, target.w or 1)
-			local tag = if target.revenge and target.stars < 3 then "🔥 REVENGE · " elseif target.stars == 3 then "🔁 REMATCH · " else ""
-			Ui.text({ Name = "Target", Text = `{tag}{target.name}`, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -170, 0, 20), Parent = duel })
-			Ui.text({ Text = `⏱ {if target.t then "" else "~"}{string.format("%.2f", time)}s · {target.car} · ⭐ {target.stars}/3`, Body = true, TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(12, 30), Size = UDim2.new(1, -170, 0, 17), Parent = duel })
-			local hours = math.max(1, math.ceil((battle.dayLeft or 0) / 3600))
-			Ui.text({ Name = "Tickets", Text = if left > 0 then `🎟 {left}/{rules.attacksPerDay or 3} today · ★ win, ★★ by 1%, ★★★ by 3%` else `🎟 More war races in {hours}h`, Body = true, TextSize = 12, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(12, 50), Size = UDim2.new(1, -170, 0, 16), Parent = duel })
-			Ui.buy({ Name = "WarRace", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(140, 44), Parent = duel }, `⚔️ Race ⛽{data.RACE_FUEL}`, if left > 0 then "green" else "broke", function()
-				if left > 0 then
+			fighter("Rival", "them", target.model, target.color, target.name, `⏱ {if target.t then "" else "~"}{string.format("%.2f", time)}s`, target.stars)
+			-- REVENGE (they took stars off you) or REMATCH (all 3 taken: still war points).
+			if revenge or target.stars == 3 then
+				local text = if revenge then "🔥 REVENGE" else "🔁 REMATCH"
+				local tw = math.ceil(Ui.textWidth(text, 12)) + 16
+				local pill = Ui.new("Frame", { Name = "Tag", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.fromOffset(tw, 18), BackgroundColor3 = if revenge then Color3.fromHex("#ff6d00") else Color3.fromHex("#5e35b1"), ZIndex = 3, Parent = duel }, { Ui.corner(8) })
+				Ui.text({ Text = text, TextSize = 12, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = pill })
+			end
+			-- The round red RACE button.
+			local can = leftN > 0
+			local fight = Ui.new("TextButton", { Name = "WarRace", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 56), Size = UDim2.fromOffset(78, 78), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 2, Parent = duel }, {
+				Ui.round(),
+				Ui.stroke(4, Color3.new(1, 1, 1), if can then 0 else 0.4),
+				Ui.new("UIGradient", { Rotation = 90, Color = if can then ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromHex("#ff7961")), ColorSequenceKeypoint.new(0.6, Color3.fromHex("#c62828")), ColorSequenceKeypoint.new(1, Color3.fromHex("#8e0000")) }) else Ui.seq("#9e9e9e", "#616161") }),
+			}) :: TextButton
+			Ui.text({ Text = "⚔️", TextSize = 26, Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 28), ZIndex = 3, Parent = fight })
+			Ui.text({ Text = "RACE", TextSize = 18, Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 0, 20), Stroke = 1.5, StrokeColor = Color3.fromHex("#5d0000"), ZIndex = 3, Parent = fight })
+			if can then
+				local sc = Motion.scaleOf(fight)
+				table.insert(anim, function(t)
+					sc.Scale = 1 + 0.04 * (0.5 - 0.5 * math.cos(t * math.pi * 2 / 1.6))
+				end)
+			end
+			fight.Activated:Connect(function()
+				if can then
+					Sfx.click()
 					RaceMenu.start(kit.ctx, "war", { target = target.id }, "hub")
 				else
 					kit.toast("No war races left today")
 				end
-			end, 17)
+			end)
+			local hours = battle.dayLeft or 0
+			Ui.text({ Name = "Tickets", Text = if can then `🎟 {leftN}/{rules.attacksPerDay or 3} today · ⛽{data.RACE_FUEL}` else `🎟 back in {left0(hours)}`, TextSize = 12, TextColor3 = CREAM, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 98), Size = UDim2.fromOffset(120, 16), ZIndex = 3, Parent = duel })
 		else
-			Ui.text({ Text = "Nobody on their side has a car to race yet", Body = true, TextSize = 14, TextColor3 = Ui.MUTED, Size = UDim2.fromScale(1, 1), Parent = duel })
+			Ui.text({ Text = "Nobody on their side has a car to race yet", Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Color3.fromHex("#cfd8dc"), Size = UDim2.fromScale(1, 1), Parent = duel })
 		end
-		-- The latest war race, either side.
-		local latest = (x.attacks or {})[1]
-		if latest then
-			local function nameOf(id: string): string
-				for _, sp in theirs do
-					if sp.id == id then
-						return sp.name
-					end
+
+		-- ── Under the field: the racer tapped and every war race at them, else the latest race ──
+		local feedY = duelY + 120 + 5
+		local function nameOf(id: string): string
+			for _, sp in theirs do
+				if sp.id == id then
+					return sp.name
 				end
-				for _, sp in ours do
-					if sp.id == id then
-						return if sp.me then "you" else sp.name
-					end
-				end
-				return "?"
 			end
-			local by = if tostring(latest.by) == tostring(me) then "You" else latest.byName
-			local text = if latest.won then `{by} took {string.rep("★", latest.stars)} off {nameOf(latest.target)}` else `{by} lost to {nameOf(latest.target)}`
-			Ui.text({ Name = "Latest", Text = `{if latest.side == "us" then "🟢" else "🔴"} {text}`, Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(12, 210), Size = UDim2.new(1, -24, 0, 18), Parent = map })
+			for _, sp in ours do
+				if sp.id == id then
+					return if sp.me then "you" else sp.name
+				end
+			end
+			return "?"
 		end
-		Ui.text({ Text = `🛡️ {x.us.name}: stars {x.them.tag} took off you`, Body = true, TextSize = 12, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(12, 232), Size = UDim2.new(1, -24, 0, 16), Parent = map })
-		spotRow(map, 252, ours, "Us", nil, nil)
+		local story: any = nil
+		if peek then
+			for _, sp in (if peek.side == "us" then ours else theirs) do
+				if sp.id == peek.id then
+					story = sp
+				end
+			end
+		end
+		local latest = attacks[1]
+		if story or latest then
+			local bar = Ui.new("Frame", { Name = if story then "Story" else "Latest", Position = UDim2.fromOffset(pad, feedY), Size = UDim2.new(1, -pad * 2, 0, 28), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = if story then 0.55 else 0.65, ClipsDescendants = true, Parent = map }, {
+				Ui.corner(10),
+			})
+			local accent = if story then (if peek and peek.side == "us" then usC else themC) elseif latest.side == "us" then Color3.fromHex("#43a047") else Color3.fromHex("#e53935")
+			Ui.new("Frame", { Size = UDim2.new(0, 3, 1, 0), BackgroundColor3 = accent, BorderSizePixel = 0, Parent = bar })
+			if story and peek then
+				local row = Ui.new("ScrollingFrame", { Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -40, 1, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0, ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(), Parent = bar }, {
+					Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
+				})
+				local order = 0
+				local function chip(text: string, color: Color3, bg: boolean)
+					order += 1
+					local w = math.ceil(Ui.textWidth(text, 13)) + (if bg then 12 else 2)
+					local c = Ui.new("Frame", { LayoutOrder = order, Size = UDim2.fromOffset(w, 20), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = if bg then 0.9 else 1, Parent = row }, { Ui.corner(8) })
+					Ui.text({ Text = text, TextSize = 13, TextColor3 = color, Size = UDim2.fromScale(1, 1), Parent = c })
+				end
+				chip(if story.me then "You" else story.name, CREAM, false)
+				local n = 0
+				for _, a in attacks do
+					if n < 6 and tostring(a.target) == story.id and (a.side == "us") == (peek.side == "them") then
+						n += 1
+						local by = if tostring(a.by) == tostring(me) then "You" else (a.byName or nameOf(tostring(a.by)))
+						chip(`{by} {if a.won then string.rep("★", a.stars) else "✖"}`, if a.won then GOLD else Color3.fromHex("#ef9a9a"), true)
+					end
+				end
+				if n == 0 then
+					chip(if peek.side == "us" then "🛡️ Not raced yet" else "🎯 Nobody has raced them", Color3.fromHex("#b0bec5"), false)
+				end
+				if peek.side == "them" and story.stars < 3 then
+					chip(`{string.rep("☆", 3 - story.stars)} left`, Color3.fromHex("#b0bec5"), false)
+				end
+				local xb = Ui.new("TextButton", { Name = "CloseStory", Text = "✕", TextSize = 12, TextColor3 = Color3.new(1, 1, 1), FontFace = Ui.DISPLAY, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -3, 0.5, 0), Size = UDim2.fromOffset(24, 24), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.88, Parent = bar }, { Ui.round() }) :: TextButton
+				xb.Activated:Connect(function()
+					peek = nil
+					draw()
+				end)
+			else
+				local by = if tostring(latest.by) == tostring(me) then "You" else (latest.byName or nameOf(tostring(latest.by)))
+				local text = if latest.won then `{by} took {string.rep("★", latest.stars)} off {nameOf(tostring(latest.target))}` else `{by} lost to {nameOf(tostring(latest.target))}`
+				Ui.text({ Name = "Text", Text = `{if latest.side == "us" then "🟢" else "🔴"} {text}`, TextSize = 13, TextColor3 = Color3.fromHex("#e0e0e0"), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -16, 1, 0), Parent = bar })
+			end
+		end
+		map.Size = UDim2.new(1, 0, 0, feedY + (if story or latest then 28 else 0) + pad)
+		-- First frame: every animation at its start (or its end when nothing moves).
+		local t0 = if live then 0 else 99
+		clock = 0
+		for _, f in anim do
+			f(t0)
+		end
 	end
 	draw()
+	-- One loop runs the replay and every pulse while the map is on screen.
+	if live then
+		Motion.loop(map, function(_, dt)
+			clock += dt
+			for _, f in anim do
+				f(clock)
+			end
+		end)
+		-- The streaks are drawn in the field's own pixels: draw again when its width changes.
+		map:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+			if math.abs(refWidth() - 12 - lastWidth) > 1 then
+				draw()
+			end
+		end)
+		-- While the map is open, new war races (crewmates' and rivals') come in on their own.
+		if refetch then
+			task.spawn(function()
+				while map.Parent do
+					task.wait(20)
+					if not map.Parent then
+						break
+					end
+					local nb = refetch()
+					local nx = nb and nb.current
+					if nx and not nx.result and nx.attacks and map.Parent then
+						local was = (battle.current.attacks or {})[1]
+						local now = nx.attacks[1]
+						if (now and now.at) ~= (was and was.at) or nb.attacksLeft ~= battle.attacksLeft then
+							battle = nb
+							draw()
+						end
+					end
+				end
+			end)
+		end
+	end
 end
 
 local function label(parent: Instance, text: string, y: number)
@@ -689,7 +1249,10 @@ function Crew.draw(list: Instance, kit: any, state: any)
 			Crew.goal(list, nextOrder, res.goal, openChest)
 			Crew.battleChests(list, nextOrder, res.battle, claimBattle)
 			Crew.battle(list, nextOrder, res.battle, me, kit.heading, claimBattle, function()
-				Crew.warMap(list, nextOrder, res.battle, me, kit)
+				Crew.warMap(list, nextOrder, res.battle, me, kit, function(): any?
+					local ok, r = Remote.social("crew", state.q, true)
+					return if ok and r then r.battle else nil
+				end)
 			end)
 
 			-- Crew chat: the crew's tab in Roblox's chat (server/CrewChat), for players Roblox lets chat.
