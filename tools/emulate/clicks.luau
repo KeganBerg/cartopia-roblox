@@ -636,6 +636,47 @@ do
 	meetDesk:like(7, 2)
 	meetDesk:like(1, 7)
 end
+-- Codes and like goals (server/Codes, in memory): 640 likes, so two gifts wait and the bar heads
+-- for 1,000. Rewards go into player 1's town, as init.server.luau pays them.
+-- (Kept on Emu: the file's top level is out of local slots.)
+Emu.codesDesk = (function()
+local codesMem = {}
+local desk = emu.require(SSS.Server.Codes).new({
+	now = function()
+		return NOW
+	end,
+	read = function(key)
+		local v = codesMem[key]
+		return if v == nil then false else v
+	end,
+	update = function(key, fn)
+		local v = fn(codesMem[key])
+		if v ~= nil then
+			codesMem[key] = v
+		end
+		return true
+	end,
+	fetchLikes = function()
+		return 640
+	end,
+	pay = function(_, reward)
+		towns:_with(1, function(s)
+			local change = {}
+			for _, k in { "coins", "bucks", "parts", "fuel" } do
+				if reward[k] then
+					change[k] = (s[k] or 0) + reward[k]
+				end
+			end
+			store.useGame.setState(change)
+		end)
+		return true
+	end,
+	show = function() end,
+})
+desk:refresh()
+desk:poll()
+return desk
+end)()
 -- Friends' mail (server/Mail, in memory): Rosa helped and sent fuel; Kai sent a postcard.
 local Mail = emu.require(SSS.Server.Mail)
 local mailDesk = Mail.new(nil, function()
@@ -755,6 +796,13 @@ local function socialDesk(op, arg)
 				table.insert(out, d)
 			end
 			return { displays = out, likes = meetDesk:likesFor(1, { 1, 2, 7 }) }, nil
+		elseif op == "codes" then
+			return Emu.codesDesk:info(1), nil
+		elseif op == "redeem" then
+			local r, why = Emu.codesDesk:redeem(1, arg)
+			return if r then { reward = r, text = emu.require(SSS.Server.Codes).describe(r) } else nil, why
+		elseif op == "likeGift" then
+			return Emu.codesDesk:claim(1, arg)
 		elseif op == "mail" then
 			local box = mailDesk:inbox(1)
 			box.sent = mailDesk:sentToday(1)
@@ -1082,6 +1130,7 @@ local function adminCheck()
 			return true, nil
 		end,
 		live = liveDesk,
+		codes = Emu.codesDesk,
 		stats = function()
 			return { memoryMb = 900, physicsFps = 60, heartbeatMs = 2, uptime = 600, players = 1, instances = 40000, version = 1, job = "emu" }
 		end,
@@ -1135,7 +1184,7 @@ local function adminCheck()
 	end
 	press(find(holder, "AdminButton"))
 	assert(find(holder, "Panel"), "the admin panel didn't open")
-	local pages = { "Money", "Cars", "World", "Move", "Players", "Live" }
+	local pages = { "Money", "Cars", "World", "Move", "Players", "Live", "Codes" }
 	for _, name in pages do
 		-- The page's tab: a button whose label says its name.
 		local tabs = find(holder, "Pages")
@@ -2399,6 +2448,34 @@ if SHOTS then
 		hud.ctx.close()
 		print(`crews: {#problems} problems {table.concat(problems, "; ")}`)
 		bad += #problems
+	end
+	-- Codes and like goals: CARTOPIA pays once, then the 100 likes gift is collected (640 likes: three reached, two left).
+	do
+		hud.ctx.close()
+		local codesButton = hud.gui:FindFirstChild("CodesButton", true)
+		assert(codesButton and codesButton.Parent.Visible, "no 🎟 Codes button in the HUD")
+		local tray = codesButton.Parent.Parent
+		print(`codes button: in {tray.Name} with {#tray:GetChildren()} items`)
+		hud.openPanel("codes")
+		shot("panel-codes", nil)
+		local coins = store.useGame.getState().coins
+		local card = hud.gui:FindFirstChild("CodeCard", true)
+		local box = card:FindFirstChild("Code")
+		box.Text = "cartopia"
+		local redeem = card:FindFirstChild("Redeem", true)
+		signalFor(if redeem:IsA("GuiButton") then redeem else redeem:FindFirstChildWhichIsA("GuiButton", true), "Activated"):Fire()
+		Emu.resumeWaits()
+		assert(store.useGame.getState().coins == coins + 1000, "the CARTOPIA code didn't pay")
+		local again = Emu.codesDesk:redeem(1, "CARTOPIA")
+		assert(again == nil, "a code paid twice")
+		local collect = hud.gui:FindFirstChild("LikeGoals", true):FindFirstChild("Collect", true)
+		assert(collect, "no Collect on a reached like goal")
+		signalFor(if collect:IsA("GuiButton") then collect else collect:FindFirstChildWhichIsA("GuiButton", true), "Activated"):Fire()
+		Emu.resumeWaits()
+		shot("panel-codes-after", nil)
+		assert(Emu.codesDesk:waiting(1) == 2, "the like gift wasn't collected")
+		hud.ctx.close()
+		print("codes: redeemed and collected")
 	end
 	-- Friends' mail: the gift bell's panel, then Collect pays 15 fuel and 5 parts plus the help's 10.
 	hud.openPanel("gifts")
