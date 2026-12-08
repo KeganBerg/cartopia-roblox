@@ -86,6 +86,11 @@ if MotorRowClient.step then
 	end
 end
 
+-- FORTS=1: the snowball fight's forts on the lawn, as server/HubEvents puts them up.
+if process.env.FORTS then
+	emu.require(RS.Shared.HubEvents).buildForts(world.Hub, 0.5, emu.require(RS.Shared.Models.Catalog).SEASON)
+end
+
 local parts, n = {}, 0
 for _, d in game.Workspace:GetDescendants() do
 	if d:IsA("BasePart") and (d.Transparency < 1 or d:FindFirstChildOfClass("SurfaceGui")) then
@@ -139,4 +144,11 @@ cam("motor-wash", Vector3.new(-374, 12, -445), Vector3.new(-395, 12, -508), 70)
 cam("motor-wash-in", Vector3.new(-381, 7, -494), Vector3.new(-423, 6, -537), 75)
 cam("motor-paint", Vector3.new(-452, 12, -381), Vector3.new(-523, 12, -409), 70)
 cam("motor-paint-in", Vector3.new(-505, 8, -391), Vector3.new(-544, 5, -430), 75)
+-- The hub events (shared/HubEvents): the Meet Lot, the Grand Prix's START arch and grid, the forts.
+cam("event-lot-above", Vector3.new(250, 200, 250), Vector3.new(480, 0, 480), 55)
+cam("event-lot-low", Vector3.new(330, 16, 330), Vector3.new(480, 10, 480), 70)
+cam("event-lot-bays", Vector3.new(520, 30, 380), Vector3.new(470, 4, 500), 70)
+cam("event-arch", Vector3.new(30, 18, -270), Vector3.new(0, 24, -420), 70)
+cam("event-arch-out", Vector3.new(-40, 22, -520), Vector3.new(0, 24, -420), 70)
+cam("event-forts", Vector3.new(160, 40, 160), Vector3.new(0, 4, 0), 60)
 print("cameras written")

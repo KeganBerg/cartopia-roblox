@@ -1,0 +1,411 @@
+--!strict
+-- The hub's hourly events on the client (server/HubEvents runs them, shared/HubEvents has the
+-- timetable):
+--   - a pill under the HUD's top left: what's on now or next and the countdown; a tap takes you
+--     there while it's on or about to start;
+--   - the fight: a THROW button (and click, tap, F or R2) while you're on foot in the hub's
+--     square, the balls everyone throws (drawn here from the server's throw, so they fly
+--     smoothly), a splat on screen when you're hit, a toast when you hit someone;
+--   - the events' announcements as toasts.
+-- The race's rings, timer and result card are client/Trials'.
+
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Ev = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HubEvents")) :: any
+local Ui = require(script.Parent.Ui)
+local Sfx = require(script.Parent.Sounds.Sfx) :: any
+
+local HubEvents = {}
+
+local player = Players.LocalPlayer
+local remote: RemoteEvent? = nil
+local info: any = nil -- Workspace's HubEvent attribute, decoded
+
+local pill: Frame? = nil
+local title: TextLabel? = nil
+local sub: TextLabel? = nil
+local throwButton: Frame? = nil
+local lastThrow = 0
+
+local function root(): Instance?
+	local pg = player:FindFirstChild("PlayerGui")
+	local hud = pg and pg:FindFirstChild("Cartopia")
+	return hud and hud:FindFirstChild("Root")
+end
+
+local function safe(fn: () -> ())
+	local ok, err = pcall(fn)
+	if not ok then
+		warn("HubEvents:", err)
+	end
+end
+
+local function toast(text: string)
+	local r = root()
+	local list = r and r:FindFirstChild("Toasts")
+	if not list then
+		return
+	end
+	local t = Ui.toast(list, text, math.floor(os.clock() * 10) % 100000)
+	task.delay(4, function()
+		t:Destroy()
+	end)
+end
+
+local function nameOf(id: string?): (string, string)
+	local k = id and Ev.get(id)
+	if not k then
+		return "", ""
+	end
+	if k.id == "snow" and info then
+		return info.fight or k.name, info.icon or k.emoji
+	end
+	return k.name, k.emoji
+end
+
+-- ---------- The pill ----------
+
+local function buildPill()
+	local r = root()
+	-- Under the HUD's top-left block (Hud's Left frame, so it moves with it on phones).
+	local left = r and r:FindFirstChild("Left")
+	if not left or pill then
+		return
+	end
+	local shadow, face = Ui.pill({ Name = "HubEventPill", ZIndex = 20, Position = UDim2.fromOffset(0, 126), Size = UDim2.fromOffset(236, 44), Parent = left }, 16)
+	title = Ui.text({ Text = "", TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 3), Size = UDim2.new(1, -20, 0, 20), Shadow = 1.5, ZIndex = 21, TextTruncate = Enum.TextTruncate.AtEnd, Parent = face })
+	sub = Ui.text({ Text = "", TextSize = 12, Body = true, Weight = "heavy", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromHex("#c6d7ee"), Position = UDim2.fromOffset(12, 22), Size = UDim2.new(1, -20, 0, 16), ZIndex = 21, TextTruncate = Enum.TextTruncate.AtEnd, Parent = face })
+	local tap = Ui.new("TextButton", { Name = "Tap", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 22, Parent = face })
+	tap.Activated:Connect(function()
+		if info and info.id and remote then
+			remote:FireServer("go")
+			local k = Ev.get(info.id)
+			if k then
+				toast(if k.id == "snow" then `{info.icon or k.emoji} On foot in the Hub: click, tap or press F to throw!` else `{k.emoji} {k.blurb}`)
+			end
+		elseif info then
+			local name, emoji = nameOf(info.nextId)
+			toast(`{emoji} {name} starts at :{string.format("%02d", (Ev.get(info.nextId) :: any).at)} every hour.`)
+		end
+	end)
+	pill = shadow
+end
+
+local function refresh()
+	if not pill then
+		buildPill()
+	end
+	if not pill or not title or not sub or not info then
+		return
+	end
+	local t = workspace:GetServerTimeNow()
+	if info.phase == "live" then
+		local name, emoji = nameOf(info.id)
+		Ui.setText(title, `{emoji} {name}: LIVE!`)
+		local line = `{Ev.clock(info.to - t)} left · tap to join`
+		if info.id == "snow" and type(info.scores) == "table" and info.scores[1] then
+			line = `Top: {info.scores[1].n} ({info.scores[1].s}) · {Ev.clock(info.to - t)} left`
+		elseif info.id == "race" and type(info.heat) == "table" then
+			local left = info.heat.goAt - t
+			line = if left > 0 then `Grid open: GO in {Ev.clock(left)}` else `Race on! Next grid soon`
+		elseif info.id == "meet" and type(info.cars) == "number" then
+			line = `{info.cars} cars parked · {Ev.clock(info.to - t)} left`
+		end
+		Ui.setText(sub, line)
+	elseif info.phase == "soon" then
+		local name, emoji = nameOf(info.id)
+		Ui.setText(title, `{emoji} {name}`)
+		Ui.setText(sub, `Starts in {Ev.clock(info.from - t)} · tap to go`)
+	else
+		local name, emoji = nameOf(info.nextId)
+		Ui.setText(title, `{emoji} Next: {name}`)
+		Ui.setText(sub, `In {Ev.clock(info.nextAt - t)}`)
+	end
+	-- The face glows gold while one's on.
+	local face = pill:FindFirstChild("Face") :: Frame?
+	if face then
+		local live = info.phase == "live"
+		local stroke = face:FindFirstChildOfClass("UIStroke")
+		if stroke then
+			stroke.Color = if live then Color3.fromHex("#ffd23f") else Color3.new(0, 0, 0)
+		end
+	end
+end
+
+-- ---------- Throwing ----------
+
+local function canThrow(): boolean
+	if not info or info.id ~= "snow" or info.phase ~= "live" then
+		return false
+	end
+	if player:GetAttribute("Driving") == true then
+		return false
+	end
+	local character = player.Character
+	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return hrp ~= nil and Ev.inArena(hrp.Position.X, hrp.Position.Z)
+end
+
+local function throw(dir: Vector3)
+	if not remote or not canThrow() then
+		return
+	end
+	local t = os.clock()
+	if t - lastThrow < Ev.THROW.every then
+		return
+	end
+	lastThrow = t
+	remote:FireServer("throw", dir)
+end
+
+local function aimFromScreen(x: number, y: number): Vector3
+	local cam = workspace.CurrentCamera
+	return cam:ScreenPointToRay(x, y).Direction
+end
+
+local function setThrowButton(show: boolean)
+	if show and not throwButton then
+		local r = root()
+		if not r then
+			return
+		end
+		local icon = if info and info.icon then info.icon else "❄️"
+		local shadow = Ui.button({ Name = "ThrowButton", ZIndex = 30, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -24, 0.58, 0), Size = UDim2.fromOffset(92, 92), Parent = r }, "garage", function()
+			throw(workspace.CurrentCamera.CFrame.LookVector)
+		end, { radius = 46, stroke = 3, drop = 4, dark = 0.35, text = `{icon}\nTHROW`, textSize = 18, textShadow = 1.5 })
+		throwButton = shadow
+	elseif not show and throwButton then
+		throwButton:Destroy()
+		throwButton = nil
+	end
+end
+
+-- ---------- The balls ----------
+
+type Ball = { part: BasePart, p0: { number }, v: { number }, t0: number, by: number, last: Vector3 }
+local balls: { [number]: Ball } = {}
+local folder: Folder? = nil
+
+local function puff(at: Vector3, snow: boolean)
+	local p = Instance.new("Part")
+	p.Shape = Enum.PartType.Ball
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = if snow then Enum.Material.Snow else Enum.Material.Glass
+	p.Color = if snow then Color3.new(1, 1, 1) else Color3.fromHex("#4fc3f7")
+	p.Transparency = 0.2
+	p.Size = Vector3.new(1.5, 1.5, 1.5)
+	p.CFrame = CFrame.new(at)
+	p.Parent = workspace
+	local tw = TweenService:Create(p, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(6, 6, 6), Transparency = 1 })
+	tw.Completed:Connect(function()
+		p:Destroy()
+	end)
+	tw:Play()
+end
+
+local function drop(id: number, at: Vector3?)
+	local b = balls[id]
+	if not b then
+		return
+	end
+	balls[id] = nil
+	local snow = b.part.Material == Enum.Material.Snow
+	b.part:Destroy()
+	if at then
+		puff(at, snow)
+	end
+end
+
+local function addBall(e: any)
+	if not folder then
+		local f = Instance.new("Folder")
+		f.Name = "HubBalls"
+		f.Parent = workspace
+		folder = f
+	end
+	local p = Instance.new("Part")
+	p.Name = "Ball"
+	p.Shape = Enum.PartType.Ball
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Size = Vector3.new(1.6, 1.6, 1.6)
+	if e.snow then
+		p.Material = Enum.Material.Snow
+		p.Color = Color3.new(1, 1, 1)
+	else
+		p.Material = Enum.Material.SmoothPlastic
+		p.Color = ({ Color3.fromHex("#ff5c8a"), Color3.fromHex("#4fc3f7"), Color3.fromHex("#ffd23f"), Color3.fromHex("#8fd14f") })[e.id % 4 + 1]
+		p.Reflectance = 0.2
+	end
+	local at = Vector3.new(e.p[1], e.p[2], e.p[3])
+	p.CFrame = CFrame.new(at)
+	p.Parent = folder
+	balls[e.id] = { part = p, p0 = e.p, v = e.v, t0 = e.t0, by = e.by, last = at }
+end
+
+local rayParams: RaycastParams? = nil
+
+local function stepBalls()
+	local t = workspace:GetServerTimeNow()
+	for id, b in balls do
+		local age = t - b.t0
+		if age > Ev.THROW.life then
+			drop(id, nil)
+			continue
+		end
+		local x, y, z = Ev.ballAt(b.p0, b.v, math.max(0, age))
+		local pos = Vector3.new(x, y, z)
+		local thrower = Players:GetPlayerByUserId(b.by)
+		if not rayParams then
+			local rp = RaycastParams.new()
+			rp.FilterType = Enum.RaycastFilterType.Exclude
+			rayParams = rp
+		end
+		local params = rayParams :: RaycastParams
+		params.FilterDescendantsInstances = { folder :: any, thrower and thrower.Character :: any }
+		local hit = workspace:Raycast(b.last, pos - b.last, params)
+		if hit then
+			-- The server says who was hit; this just stops the ball where it lands.
+			drop(id, hit.Position)
+			continue
+		end
+		b.part.CFrame = CFrame.new(pos)
+		b.last = pos
+	end
+end
+
+-- ---------- Splats ----------
+
+local function splat(by: string)
+	local r = root()
+	if not r then
+		return
+	end
+	local snow = not info or info.icon ~= "🎈"
+	local f = Ui.new("Frame", { Name = "Splat", ZIndex = 70, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.3 + math.random() * 0.4, 0.35 + math.random() * 0.3), Size = UDim2.fromOffset(260, 220), BackgroundColor3 = if snow then Color3.new(1, 1, 1) else Color3.fromHex("#4fc3f7"), BackgroundTransparency = 0.1, Rotation = math.random(-20, 20), Parent = r }, { Ui.round() })
+	for k = 1, 5 do
+		local a = k / 5 * math.pi * 2
+		Ui.new("Frame", { ZIndex = 70, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, math.cos(a) * 130, 0.5, math.sin(a) * 110), Size = UDim2.fromOffset(70, 60), BackgroundColor3 = f.BackgroundColor3, BackgroundTransparency = 0.1, Parent = f }, { Ui.round() })
+	end
+	local tw = TweenService:Create(f, TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { BackgroundTransparency = 1 })
+	for _, c in f:GetChildren() do
+		if c:IsA("Frame") then
+			TweenService:Create(c, TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { BackgroundTransparency = 1 }):Play()
+		end
+	end
+	tw.Completed:Connect(function()
+		f:Destroy()
+	end)
+	tw:Play()
+	toast(`💥 SPLAT! {by} got you!`)
+	safe(function()
+		Sfx.error()
+	end)
+end
+
+-- ---------- Events ----------
+
+local function onEvent(e: any)
+	if type(e) ~= "table" then
+		return
+	end
+	if e.op == "toast" and type(e.text) == "string" then
+		toast(e.text)
+		safe(function()
+			Sfx.notify()
+		end)
+	elseif e.op == "ball" and type(e.p) == "table" and type(e.v) == "table" then
+		addBall(e)
+	elseif e.op == "pop" and type(e.id) == "number" then
+		local at = if type(e.at) == "table" then Vector3.new(e.at[1], e.at[2], e.at[3]) else nil
+		drop(e.id, at)
+	elseif e.op == "splat" then
+		splat(tostring(e.by or "Someone"))
+	elseif e.op == "hit" then
+		toast(`🎯 Hit {e.name}! That's {e.score}.`)
+		safe(function()
+			Sfx.coin()
+		end)
+	end
+end
+-- (tools/emulate feeds events straight in, for previews.)
+HubEvents._event = onEvent
+
+local function readInfo()
+	local raw = workspace:GetAttribute("HubEvent")
+	if type(raw) ~= "string" then
+		return
+	end
+	local ok, v = pcall(function()
+		return HttpService:JSONDecode(raw)
+	end)
+	if ok and type(v) == "table" then
+		info = v
+	end
+end
+
+-- (tools/emulate/hubevents.luau: reads the attribute and draws the pill, and the THROW button.)
+function HubEvents._preview(button: boolean)
+	readInfo()
+	refresh()
+	if button then
+		setThrowButton(true)
+	end
+end
+
+function HubEvents.start()
+	task.spawn(function()
+		local remotes = ReplicatedStorage:WaitForChild("Cartopia")
+		local r = remotes:WaitForChild("HubEvent", 60) :: RemoteEvent?
+		if not r then
+			return
+		end
+		remote = r
+		r.OnClientEvent:Connect(function(e: any)
+			safe(function()
+				onEvent(e)
+			end)
+		end)
+	end)
+	readInfo()
+	workspace:GetAttributeChangedSignal("HubEvent"):Connect(readInfo)
+	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if processed then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonR2 then
+			throw(workspace.CurrentCamera.CFrame.LookVector)
+		elseif input.UserInputType == Enum.UserInputType.MouseButton1 and canThrow() then
+			throw(aimFromScreen(input.Position.X, input.Position.Y))
+		end
+	end)
+	local acc = 0
+	RunService.RenderStepped:Connect(function(dt: number)
+		if next(balls) ~= nil then
+			safe(stepBalls)
+		end
+		acc += dt
+		if acc < 0.25 then
+			return
+		end
+		acc = 0
+		safe(function()
+			refresh()
+			setThrowButton(canThrow())
+		end)
+	end)
+end
+
+return HubEvents
