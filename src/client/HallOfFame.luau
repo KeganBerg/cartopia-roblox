@@ -93,13 +93,28 @@ function HallOfFame.attach(top: number): Model
 
 	-- The sign behind the podium.
 	local back = face * CFrame.new(0, 0, 30)
-	for _, x in { -40, 40 } do
-		part(m, "Post", Vector3.new(3, 34, 3), back * CFrame.new(x, 17, 0), Color3.fromHex("#5d4037"), Enum.Material.Wood)
+	for _, x in { -43, 43 } do
+		part(m, "Post", Vector3.new(6, 38, 6), back * CFrame.new(x, 19, 0), Color3.fromHex("#4a148c"))
+		part(m, "PostCap", Vector3.new(8, 3, 8), back * CFrame.new(x, 39.5, 0), GOLD)
 	end
 	-- (Turned round so its Back face, which carries the words, looks at the fountain.)
 	local board = part(m, "Sign", Vector3.new(86, 22, 2), back * CFrame.new(0, 28, 0) * CFrame.Angles(0, math.pi, 0), Color3.fromHex("#6a1b9a"))
 	local trim = part(m, "SignTrim", Vector3.new(90, 26, 1.6), back * CFrame.new(0, 28, 0.4), GOLD)
 	trim.CanCollide = false
+	-- The sign's other side (seen from the roads) says what the plaza is too.
+	local backGui = Instance.new("SurfaceGui")
+	backGui.Face = Enum.NormalId.Back
+	backGui.CanvasSize = Vector2.new(450, 130)
+	backGui.LightInfluence = 0
+	backGui.Parent = trim
+	local backBoard = Instance.new("Frame")
+	backBoard.Size = UDim2.new(1, -24, 1, -24)
+	backBoard.Position = UDim2.fromOffset(12, 12)
+	backBoard.BackgroundColor3 = Color3.fromHex("#6a1b9a")
+	backBoard.BorderSizePixel = 0
+	backBoard.Parent = backGui
+	label(backBoard, { Text = "🏆 HALL OF FAME", Size = UDim2.new(1, -20, 0.62, 0), Position = UDim2.new(0, 10, 0.06, 0), TextColor3 = Color3.fromHex("#ffe082") })
+	label(backBoard, { Text = "Top rated towns this week", Size = UDim2.new(1, -40, 0.24, 0), Position = UDim2.new(0, 20, 0.7, 0) })
 	local signGui = Instance.new("SurfaceGui")
 	signGui.Face = Enum.NormalId.Back
 	signGui.CanvasSize = Vector2.new(430, 110)
