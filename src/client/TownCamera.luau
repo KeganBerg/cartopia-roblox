@@ -39,17 +39,29 @@ local walkListeners: { (boolean) -> () } = {}
 -- The avatar's controls (PlayerModule), found once the module loads.
 local controls: any = nil
 
-local function distance(): number
+-- The furthest the camera stands from what it looks at (studs). On a slow frame rate Roblox's
+-- automatic graphics quality drops and stops drawing a town's buildings and roads much past this
+-- (only their shadows and the big ground parts stayed, then only the far land's red hills), so
+-- zooming out further widens the view instead of backing the camera off.
+local MAX_DIST = 560
+
+-- How far back the bird's-eye camera stands, and its field of view (degrees).
+local function distance(): (number, number)
 	local cam = workspace.CurrentCamera
 	local tall = cam.ViewportSize.Y / zoom * STUDS_PER_UNIT -- studs of ground the screen shows
-	return tall / 2 / math.tan(math.rad(FOV / 2))
+	local d = tall / 2 / math.tan(math.rad(FOV / 2))
+	if d <= MAX_DIST or overview then
+		return d, FOV
+	end
+	return MAX_DIST, math.deg(2 * math.atan(tall / 2 / MAX_DIST))
 end
 
 local function update()
 	local cam = workspace.CurrentCamera
 	cam.CameraType = Enum.CameraType.Scriptable
-	cam.FieldOfView = FOV
-	cam.CFrame = CFrame.lookAt(view + DIR * distance(), view)
+	local d, fov = distance()
+	cam.FieldOfView = fov
+	cam.CFrame = CFrame.lookAt(view + DIR * d, view)
 	cam.Focus = CFrame.new(view)
 end
 
@@ -82,7 +94,7 @@ end
 
 -- The web's FREE limits (web units, here times STUDS_PER_UNIT): field of view wide and tall, how
 -- close and far it may get, and how low it may tilt (polar angle: 0 straight down).
-local FREE = { fovWide = 42, fovTall = 52, minDist = 5 * STUDS_PER_UNIT, maxDist = 170 * STUDS_PER_UNIT, minPolar = 0.12, maxPolar = 1.45 }
+local FREE = { fovWide = 42, fovTall = 52, minDist = 5 * STUDS_PER_UNIT, maxDist = 56 * STUDS_PER_UNIT, minPolar = 0.12, maxPolar = 1.45 }
 -- The opening swoop: down from the bird's-eye angle to one that shows the skyline, swinging half
 -- way round, over SWOOP seconds, ending at polar angle SWOOP_TILT and SWOOP_IN as far back.
 local SWOOP, SWOOP_TILT, SWOOP_IN = 1.9, 1.26, 0.72
