@@ -27,7 +27,7 @@ require(script.WorldLife).start()
 require(script.TownSquare).start()
 require(script.GetIn).start()
 require(script.StuntPark).start()
--- The hub's Car of the Day on its stage (client/HubShow).
+-- The hub's top-car stages: best car in the game and in this server (client/HubShow).
 require(script.HubShow).start()
 require(script.SpeedwayLife).start()
 require(script.ClubLife).start()
