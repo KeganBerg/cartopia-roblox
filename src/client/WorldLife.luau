@@ -22,6 +22,7 @@ local TownCamera = require(script.Parent:WaitForChild("TownCamera")) :: any
 local CarDetail = require(script.Parent:WaitForChild("CarDetail"))
 local HallOfFame = require(script.Parent:WaitForChild("HallOfFame"))
 local TownSquare = require(Shared:WaitForChild("TownSquare")) :: any
+local TownLink = require(Shared:WaitForChild("TownLink")) :: any
 
 -- Leaves for the season the models were made in (Catalog.SEASON), like the countryside's trees.
 local LEAVES: { [string]: { string } } = {
@@ -383,6 +384,26 @@ local function ownedLand(plot: Instance, towns: Instance?): { [string]: boolean 
 	return START
 end
 
+-- The tiles of a claimed plot's lane out to the world's roads (shared/TownLink), as its town
+-- lists them (server/TownView's Link attribute): the list as written, and as a set.
+local function laneOf(plot: Instance, towns: Instance?): (string, { [string]: boolean })
+	local origin = plot:GetAttribute("Origin")
+	if plot:GetAttribute("Free") ~= false or not towns then
+		return "", {}
+	end
+	for _, t in towns:GetChildren() do
+		if t:GetAttribute("Origin") == origin then
+			local text = (t:GetAttribute("Link") :: string?) or ""
+			local set = {}
+			for k in string.gmatch(text, "[^;]+") do
+				set[k] = true
+			end
+			return text, set
+		end
+	end
+	return "", {}
+end
+
 -- The shared ground's meadow picture: up close it's the web game's meadow, but from far back its
 -- little tufts blur into speckle (the zoomed-out claim view looked like noisy carpet), so it gives way
 -- to the meadow's own flat colour once the camera is high.
@@ -419,17 +440,21 @@ local function buildStretch(g: Grid, folder: Folder, along: "x" | "z", line: num
 	local side = 1
 	while s < from + STRETCH do
 		if not near(s) then
-			-- A lamp facing the road, sides taking turns.
+			-- A lamp facing the road, sides taking turns (not in the mouth of a town's spur road,
+			-- shared/TownLink).
 			local face = if along == "x" then (if side > 0 then math.pi else 0) else (if side > 0 then -math.pi / 2 else math.pi / 2)
-			place("prop:lamp", at(s, side, 6), face, 2.2)
+			local lamp = at(s, side, 6)
+			if not TownLink.covers(lamp.X, lamp.Z, 8) then
+				place("prop:lamp", lamp, face, 2.2)
+			end
 			-- Something growing further out: mostly trees in little clumps.
 			local other = -side
 			for _ = 1, rng:NextInteger(1, 3) do
 				local r = rng:NextNumber()
 				local out = rng:NextNumber(20, 90)
 				local p = at(s + rng:NextNumber(-55, 55), if rng:NextNumber() < 0.7 then other else side, out)
-				if TownSquare.covers(p.X, p.Z, 12) then
-					-- Not on a town square (shared/TownSquare).
+				if TownSquare.covers(p.X, p.Z, 12) or TownLink.covers(p.X, p.Z, 12) then
+					-- Not on a town square (shared/TownSquare) or a spur road (shared/TownLink).
 					continue
 				end
 				if r < 0.6 then
@@ -543,6 +568,7 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 	wildsFolder.Name = "WorldWilds"
 	wildsFolder.Parent = workspace
 	local wilds: { [string]: Model } = {}
+	local wildLane: { [string]: string } = {}
 	local rng = Random.new()
 	local stretches: { [string]: Model } = {}
 	local nextVerge = 0
@@ -627,6 +653,8 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 				continue
 			end
 			local owned: { [string]: boolean }? = nil
+			local lane: { [string]: boolean }? = nil
+			local text = ""
 			for px = data.PLOT_MIN, data.PLOT_MAX do
 				for pz = data.PLOT_MIN, data.PLOT_MAX do
 					local mx, mz = landMiddle(px, pz)
@@ -639,7 +667,15 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 					if (owned :: any)[`{px},{pz}`] then
 						continue
 					end
+					if not lane then
+						text, lane = laneOf(plot, towns)
+					end
 					keepWilds[key] = true
+					if wilds[key] and wildLane[key] ~= text then
+						-- Its town's lane out moved: plant it afresh.
+						wilds[key]:Destroy()
+						wilds[key] = nil
+					end
 					if not wilds[key] then
 						local m = Builder.build(`wilds:{px},{pz}`)
 						if m then
@@ -651,8 +687,10 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 								end
 							end
 							m:PivotTo(CFrame.new(origin))
+							TownLink.clearWilds(m, origin.X, origin.Z, lane :: any)
 							m.Parent = wildsFolder
 							wilds[key] = m
+							wildLane[key] = text
 						end
 					end
 				end
@@ -662,6 +700,7 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 			if not keepWilds[key] then
 				m:Destroy()
 				wilds[key] = nil
+				wildLane[key] = nil
 			end
 		end
 		local keep: { [string]: boolean } = {}

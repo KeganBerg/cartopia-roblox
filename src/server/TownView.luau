@@ -31,6 +31,7 @@ local Panels = require(Shared.Models.Panels)
 local Trim = require(Shared.Models.Trim)
 local Skins = require(Shared.Models.Skins)
 local Ladders = require(Shared.Models.Ladders)
+local TownLink = require(Shared.TownLink)
 
 local SCALE = Catalog.SCALE
 local TILE = data.TILE * SCALE -- studs per tile
@@ -114,7 +115,8 @@ export type TownView = typeof(setmetatable(
 		userId: number,
 		onTap: (uid: string) -> (),
 		onVisit: ((player: Player, uid: string) -> ())?,
-		land: { [string]: BasePart },
+		land: { [string]: Instance },
+		landKeys: { [string]: string },
 		roads: { [string]: Model },
 		lawnKey: string?,
 		buildings: { [string]: { model: Model, key: string } },
@@ -177,6 +179,7 @@ function TownView.new(parent: Instance, name: string, origin: Vector3, userId: n
 		onTap = onTap,
 		onVisit = onVisit,
 		land = {},
+		landKeys = {},
 		roads = {},
 		buildings = {},
 		cars = {},
@@ -216,22 +219,34 @@ local function lotSize(def: any, rot: number?): (number, number)
 end
 
 -- Land plots: on every plot the town owns, plain ground in the lawn's colour, at the meadow's
--- level (the lawn's textured turf lies over its free tiles: _renderLawn); on every other plot, meadow.
-function TownView._renderLand(self: TownView, land: { string })
+-- level (the lawn's textured turf lies over its free tiles: _renderLawn); on every other plot, meadow,
+-- less the tiles of the lane out to the world's roads (shared/TownLink) crossing it: no Texture may
+-- lie under a road.
+function TownView._renderLand(self: TownView, land: { string }, lane: { string }?)
 	local owned = {}
 	for _, k in land do
 		owned[k] = true
 	end
+	local paved: { [string]: { string } } = {}
+	for _, t in lane or {} do
+		local x, z = splitKey(t)
+		local k = `{x // PLOT},{z // PLOT}`
+		paved[k] = paved[k] or {}
+		table.insert(paved[k], t)
+	end
 	for px = data.PLOT_MIN, data.PLOT_MAX do
 		for pz = data.PLOT_MIN, data.PLOT_MAX do
 			local k = `{px},{pz}`
+			local want = if owned[k] then "own" else "meadow:" .. table.concat(paved[k] or {}, ";")
 			local have = self.land[k]
-			if have and (have.Name == k) == (owned[k] == true) then
+			if have and self.landKeys[k] == want then
 				continue
 			end
 			if have then
 				have:Destroy()
+				self.land[k] = nil
 			end
+			self.landKeys[k] = want
 			local c = self:tileToWorld(px * PLOT + (PLOT - 1) / 2, pz * PLOT + (PLOT - 1) / 2)
 			if owned[k] then
 				self.land[k] = part({
@@ -243,8 +258,66 @@ function TownView._renderLand(self: TownView, land: { string })
 					CastShadow = false,
 					Parent = (self.folder :: any).Land,
 				})
-			elseif self.folder:FindFirstChild("Meadow") then
+			elseif self.folder:FindFirstChild("Meadow") and not paved[k] then
 				self.land[k] = meadowPart((self.folder :: any).Meadow, self.origin, c - self.origin, Vector3.new(PLOT * TILE, 0, PLOT * TILE))
+			elseif self.folder:FindFirstChild("Meadow") then
+				-- Meadow in rows of tiles round the lane, and plain ground under it.
+				local m = Instance.new("Model")
+				m.Name = `Cut{k}`
+				local cut: { [string]: boolean } = {}
+				for _, t in paved[k] do
+					cut[t] = true
+				end
+				local done: { [string]: boolean } = {}
+				for z = pz * PLOT, pz * PLOT + PLOT - 1 do
+					local x = px * PLOT
+					while x < (px + 1) * PLOT do
+						if cut[`{x},{z}`] or done[`{x},{z}`] then
+							x += 1
+							continue
+						end
+						local x1 = x
+						while x1 + 1 < (px + 1) * PLOT and not cut[`{x1 + 1},{z}`] do
+							x1 += 1
+						end
+						local z1 = z
+						while z1 + 1 < (pz + 1) * PLOT do
+							local row = true
+							for i = x, x1 do
+								if cut[`{i},{z1 + 1}`] or done[`{i},{z1 + 1}`] then
+									row = false
+									break
+								end
+							end
+							if not row then
+								break
+							end
+							z1 += 1
+						end
+						for i = x, x1 do
+							for j = z, z1 do
+								done[`{i},{j}`] = true
+							end
+						end
+						local mid = self:tileToWorld((x + x1) / 2, (z + z1) / 2)
+						meadowPart(m, self.origin, mid - self.origin, Vector3.new((x1 - x + 1) * TILE, 0, (z1 - z + 1) * TILE))
+						x = x1 + 1
+					end
+				end
+				for _, t in paved[k] do
+					local tx, tz = splitKey(t)
+					part({
+						Name = "Under",
+						Size = Vector3.new(TILE, 4, TILE),
+						CFrame = CFrame.new(self:tileToWorld(tx, tz) + Vector3.new(0, MEADOW_TOP - 2, 0)),
+						Color = MEADOW,
+						Material = Enum.Material.SmoothPlastic,
+						CastShadow = false,
+						Parent = m,
+					})
+				end
+				m.Parent = (self.folder :: any).Meadow
+				self.land[k] = m
 			end
 		end
 	end
@@ -598,11 +671,15 @@ function TownView._roadModel(self: TownView, t: any): Model
 	return m
 end
 
-function TownView._renderRoads(self: TownView, roads: { string })
+function TownView._renderRoads(self: TownView, roads: { string }, skip: string?)
 	local layout = roadLayout.layoutRoads(roads)
 	local all = layout.tiles
 	local seen = {}
 	all:forEach(function(_, t: any)
+		if t.key == skip then
+			-- Only there to open the lane's end onto the spur (shared/TownLink).
+			return
+		end
 		-- Zebra crossings where a road meets an intersection.
 		local xing = {}
 		for i, d in DIRS do
@@ -1147,12 +1224,27 @@ end
 function TownView.render(self: TownView, save: any)
 	self.last = save
 	self.folder:SetAttribute("TownName", save.townName)
-	self:_renderLand(save.land or {})
 	local list = save.roads or {}
-	self:_renderRoads(list)
+	-- In the shared world, the lane from the town's roads out to the world's (shared/TownLink):
+	-- drawn as road, but never part of the save, so buildings still face only the town's own roads.
+	local drawn, lane, past = list, {}, nil
+	if TownView.sharedGround then
+		local all
+		all, lane, past = TownLink.roadsFor(self.origin.X, self.origin.Z, list, TownLink.blockedOf(save.buildings or {}, data.buildingDef))
+		drawn = table.clone(list)
+		for _, k in lane do
+			table.insert(drawn, k)
+		end
+		self:_renderRoads(all, past)
+	else
+		self:_renderRoads(list)
+	end
+	-- For the players' screens: the countryside's wild plants keep off it (client/WorldLife).
+	self.folder:SetAttribute("Link", table.concat(lane, ";"))
+	self:_renderLand(save.land or {}, lane)
 	local roadSet = lualib.__TS__New(lualib.Set, list)
 	self:_renderBuildings(save.buildings or {}, roadSet, save.cityTheme)
-	self:_renderLawn(save.land or {}, list, save.buildings or {})
+	self:_renderLawn(save.land or {}, drawn, save.buildings or {})
 	self:_renderCars(save.cars or {}, save.buildings or {}, roadSet)
 end
 
