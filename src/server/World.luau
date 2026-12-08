@@ -18,6 +18,10 @@ local TownSquare = if roblox
 local HubPlaza = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HubPlaza")) :: any
 	else nil
+-- The stunt park beside the hub (Roblox only: built from Roblox parts).
+local StuntPark = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("StuntPark")) :: any
+	else nil
 local TownLink = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TownLink")) :: any
 	else (require :: any)("../shared/TownLink")
@@ -379,6 +383,11 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	-- (The Hall of Fame's corner, client/HallOfFame.CORNER, is kept clear of trees.)
 	if HubPlaza then
 		HubPlaza.build(hub, GROUND_TOP + 0.6, season, Vector3.new(1, 0, 1))
+	end
+	-- The stunt park in the meadow off the hub's -x, +z corner (shared/StuntPark; scored by
+	-- client/StuntPark, its board kept by server/Stunts).
+	if StuntPark then
+		StuntPark.build(root, season)
 	end
 
 	-- Every plot's town square (shared/TownSquare): paving at the town's front, on the hub side,

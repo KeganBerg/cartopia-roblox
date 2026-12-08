@@ -74,4 +74,10 @@ cam("arch", Vector3.new(60, 30, -360), Vector3.new(0, 30, -250), 70)
 -- Close up: a lamp, benches and string lights; the Hall of Fame's podium.
 cam("bench", Vector3.new(150, 14, 60), Vector3.new(150, 16, 130), 70)
 cam("fame", Vector3.new(95, 22, 95), Vector3.new(180, 26, 180), 70)
+-- The stunt park (shared/StuntPark) off the -x, +z corner: from over the hub, along the Kicker's
+-- lane, at the loop, and the board from the square.
+cam("stunt-above", Vector3.new(-120, 260, 160), Vector3.new(-480, 0, 480), 55)
+cam("stunt-kicker", Vector3.new(-330, 22, 352), Vector3.new(-520, 6, 340), 70)
+cam("stunt-loop", Vector3.new(-420, 30, 560), Vector3.new(-500, 24, 620), 70)
+cam("stunt-board", Vector3.new(-150, 18, 150), Vector3.new(-276, 28, 276), 60)
 print("cameras written")

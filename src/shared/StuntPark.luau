@@ -1,0 +1,341 @@
+--!strict
+-- The stunt park beside the hub (server/World builds it; client/StuntPark scores the tricks;
+-- server/Stunts keeps the top-runs board). It fills the meadow corner between the hub's west and
+-- north roads, just off the hub square's corner, on one big asphalt pad:
+--   - the Kicker: a yellow ramp over a row of buses, onto a landing ramp (lane along -x);
+--   - the Mega Ramp: a tall red ramp over stacked crates onto a long landing (lane along +z);
+--   - the Loop: a corkscrew loop-the-loop (needs speed: client/StuntPark carries the car round);
+--   - the Drift Ring: a tyre-stack island ringed with cones to slide round;
+--   - two little kickers on the far side, and the board by the corner, facing the hub.
+-- Ramps carry a Kick attribute (how hard they throw the car up, against its speed).
+--
+-- Plain chunky parts in the hub plaza's style (shared/HubPlaza): big readable shapes, saturated
+-- colours, thick trims, no lights or meshes, shadows only on the big pieces. About 260 parts.
+-- The layout (rect, loop, drift ring) is plain numbers so plain Luau can read it; colours are made
+-- only in build. Preview: tools/emulate/hub.luau (the stunt-* cameras).
+
+local StuntPark = {}
+
+-- The pad: its middle (x, z), half its width, and its top (1 stud over the meadow, -0.9).
+StuntPark.CX = -480
+StuntPark.CZ = 480
+StuntPark.HALF = 190
+StuntPark.TOP = 0.1
+
+-- The pad's extent (x0, x1, z0, z1).
+function StuntPark.rectXZ(): (number, number, number, number)
+	return StuntPark.CX - StuntPark.HALF, StuntPark.CX + StuntPark.HALF, StuntPark.CZ - StuntPark.HALF, StuntPark.CZ + StuntPark.HALF
+end
+
+-- Whether (x, z) is on the pad, or within margin studs of it.
+function StuntPark.inside(x: number, z: number, margin: number?): boolean
+	local m = margin or 0
+	local x0, x1, z0, z1 = StuntPark.rectXZ()
+	return x >= x0 - m and x <= x1 + m and z >= z0 - m and z <= z1 + m
+end
+
+-- The loop: where the wheels touch down to start it (x, z), the way in (along -x), its radius (to
+-- the wheels) and how far it shifts sideways (+z) by the top, so the way out misses the way in.
+StuntPark.LOOP = { x = -500, z = 612, dirX = -1, dirZ = 0, r = 24, shift = 18, minSpeed = 45 }
+-- The drift ring: its middle and the band to drift in (inner island to the cones).
+StuntPark.DRIFT = { x = -540, z = 472, inner = 14, outer = 74 }
+-- The board, by the pad's corner nearest the hub, facing it.
+StuntPark.BOARD = { x = -276, z = 276 }
+
+-- Kick strengths (client/StuntPark: up speed = 12 + Kick * speed, capped).
+StuntPark.KICK = 0.62
+StuntPark.MEGA = 0.8
+StuntPark.MINI = 0.5
+
+-- The loop's maths in plain numbers (tests/stunts.luau): the car's feet round the loop at angle t
+-- (0 to 2 pi), the way it faces and its up, each { x, y, z }.
+type V = { x: number, y: number, z: number }
+function StuntPark.loopPoint(t: number): (V, V, V)
+	local L = StuntPark.LOOP
+	local fx, fz = L.dirX, L.dirZ
+	local sx, sz = fz, -fx -- sideways: +z for a loop heading -x
+	-- Eased sideways shift, so the car runs straight in and straight out.
+	local s = (1 - math.cos(t / 2)) / 2
+	local ds = math.sin(t / 2) / 4 * L.shift
+	local r = L.r
+	local along, upBy = r * math.sin(t), r - r * math.cos(t)
+	local feet = { x = L.x + fx * along + sx * L.shift * s, y = StuntPark.TOP + upBy, z = L.z + fz * along + sz * L.shift * s }
+	local tx, ty, tz = fx * r * math.cos(t) + sx * ds, r * math.sin(t), fz * r * math.cos(t) + sz * ds
+	local tl = math.sqrt(tx * tx + ty * ty + tz * tz)
+	local tangent = { x = tx / tl, y = ty / tl, z = tz / tl }
+	local inward = { x = -fx * math.sin(t), y = math.cos(t), z = -fz * math.sin(t) }
+	return feet, tangent, inward
+end
+
+-- The same as Vector3s (Roblox).
+function StuntPark.loopAt(t: number): (Vector3, Vector3, Vector3)
+	local f, tg, i = StuntPark.loopPoint(t)
+	return Vector3.new(f.x, f.y, f.z), Vector3.new(tg.x, tg.y, tg.z), Vector3.new(i.x, i.y, i.z)
+end
+
+-- Everything below is Roblox only (Color3, parts).
+
+local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, opts: { [string]: any }?): BasePart
+	local p: BasePart = if opts and opts.wedge then Instance.new("WedgePart") else Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	if opts then
+		for k, v in opts do
+			if k ~= "wedge" then
+				(p :: any)[k] = v
+			end
+		end
+	end
+	p.Parent = parent
+	return p
+end
+
+
+-- A ramp rising along dir (unit, flat) from `low` (its low edge's middle, on the pad) over length
+-- studs to height h, width w across. Wedge parts: their tall back (+Z) faces the way up.
+local function ramp(m: Instance, name: string, low: Vector3, dir: Vector3, length: number, h: number, w: number, color: Color3, trim: Color3, kick: number?): BasePart
+	local mid = low + dir * (length / 2) + Vector3.new(0, h / 2, 0)
+	local r = part(m, name, Vector3.new(w, h, length), CFrame.lookAt(mid, mid - dir), color, { wedge = true, CastShadow = true })
+	if kick then
+		r:SetAttribute("Kick", kick)
+	end
+	-- Thick side rails, a little taller than the slope, along both edges.
+	local across = Vector3.new(-dir.Z, 0, dir.X)
+	for _, s in { -1, 1 } do
+		local at = mid + across * (s * (w / 2 + 1)) + Vector3.new(0, 0.6, 0)
+		part(m, name .. "Rail", Vector3.new(2, h + 1.2, length), CFrame.lookAt(at, at - dir), trim, { wedge = true })
+	end
+	return r
+end
+
+-- A landing ramp: the same shape the other way round (high where the jump comes in), with a flat
+-- deck at the top.
+local function landing(m: Instance, top: Vector3, dir: Vector3, length: number, h: number, w: number, deck: number, color: Color3, trim: Color3)
+	ramp(m, "Landing", top + dir * deck + dir * length, -dir, length, h, w, color, trim, nil)
+	local d = top + dir * (deck / 2) + Vector3.new(0, h / 2, 0)
+	part(m, "LandingDeck", Vector3.new(w, h, deck), CFrame.lookAt(d, d + dir), color, { CastShadow = true })
+end
+
+function StuntPark.build(parent: Instance, season: string?): Model
+	local ASPHALT = Color3.fromHex("#4d5666")
+	local KERB_A = Color3.fromHex("#e8412c")
+	local KERB_B = Color3.fromHex("#f7f3ea")
+	local YELLOW = Color3.fromHex("#ffc531")
+	local ORANGE = Color3.fromHex("#ff7a1a")
+	local RED = Color3.fromHex("#e8323c")
+	local WHITE = Color3.fromHex("#f7f3ea")
+	local BLUE = Color3.fromHex("#2f6fe4")
+	local BLUE_DARK = Color3.fromHex("#1c3f94")
+	local TEAL = Color3.fromHex("#19b5a5")
+	local GOLD = Color3.fromHex("#ffc531")
+	local GOLD_DARK = Color3.fromHex("#d8901c")
+	local TYRE = Color3.fromHex("#26282d")
+	local LIME = Color3.fromHex("#8fd14f")
+	local GLASS = Color3.fromHex("#20304a")
+	local CRATES = { Color3.fromHex("#2f6fe4"), Color3.fromHex("#e8323c"), Color3.fromHex("#16807f"), Color3.fromHex("#ff7a1a") }
+	local FLAGS: { [string]: { Color3 } } = {
+		winter = { Color3.fromHex("#4fc3f7"), Color3.fromHex("#f4f8fb"), Color3.fromHex("#e53935") },
+		fall = { Color3.fromHex("#ff7a1a"), Color3.fromHex("#ffc531"), Color3.fromHex("#e8452c") },
+		spring = { Color3.fromHex("#ff8fb8"), Color3.fromHex("#8fd14f"), Color3.fromHex("#fff176") },
+		summer = { Color3.fromHex("#ffc531"), Color3.fromHex("#2f6fe4"), Color3.fromHex("#e8323c") },
+	}
+	local flags = FLAGS[season or "summer"] or FLAGS.summer
+	local winter = season == "winter"
+	local SNOW = Color3.fromHex("#f4f8fb")
+
+	local UP = CFrame.Angles(0, 0, math.pi / 2) -- a cylinder standing up
+	local m = Instance.new("Model")
+	m.Name = "StuntPark"
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	local T = StuntPark.TOP
+	local cx, cz, half = StuntPark.CX, StuntPark.CZ, StuntPark.HALF
+	local x0, x1, z0, z1 = StuntPark.rectXZ()
+
+	-- The pad: one slab from the meadow's top up to T.
+	part(m, "Pad", Vector3.new(half * 2, 1, half * 2), CFrame.new(cx, T - 0.5, cz), ASPHALT)
+
+	-- Red and white barriers round the edge, with two ways in on the hub's side: the Kicker's lane
+	-- on the east edge and the Mega Ramp's on the south.
+	local SEG = 20
+	local function barrierEdge(fromA: Vector3, toB: Vector3, gaps: { { number } })
+		local d = toB - fromA
+		local n = math.floor(d.Magnitude / SEG + 0.5)
+		local dir = d.Unit
+		for k = 0, n - 1 do
+			local a = fromA + dir * (k * SEG)
+			local mid = a + dir * (SEG / 2)
+			local along = if math.abs(dir.X) > 0.5 then mid.X else mid.Z
+			local skip = false
+			for _, g in gaps do
+				if along > g[1] and along < g[2] then
+					skip = true
+				end
+			end
+			if not skip then
+				local at = mid + Vector3.new(0, T + 1.5, 0)
+				part(m, "Barrier", Vector3.new(2.5, 3, SEG), CFrame.lookAt(at, at + dir), if k % 2 == 0 then KERB_A else KERB_B)
+				if winter and k % 2 == 0 then
+					local s = at + Vector3.new(0, 1.75, 0)
+					part(m, "Snow", Vector3.new(2.7, 0.5, SEG - 2), CFrame.lookAt(s, s + dir), SNOW)
+				end
+			end
+		end
+	end
+	local inset = 1.5
+	barrierEdge(Vector3.new(x1 - inset, 0, z0), Vector3.new(x1 - inset, 0, z1), { { 300, 390 } }) -- east: Kicker lane
+	barrierEdge(Vector3.new(x0, 0, z0 + inset), Vector3.new(x1, 0, z0 + inset), { { -390, -300 } }) -- south: Mega lane
+	barrierEdge(Vector3.new(x0 + inset, 0, z0), Vector3.new(x0 + inset, 0, z1), {})
+	barrierEdge(Vector3.new(x0, 0, z1 - inset), Vector3.new(x1, 0, z1 - inset), {})
+
+	-- Flag poles at the corners and beside the ways in.
+	local function flag(x: number, z: number, i: number)
+		part(m, "FlagPole", Vector3.new(30, 1.4, 1.4), CFrame.new(x, T + 15, z) * UP, WHITE, { Shape = Enum.PartType.Cylinder })
+		part(m, "FlagCap", Vector3.new(2.4, 2.4, 2.4), CFrame.new(x, T + 30.5, z), GOLD, { Shape = Enum.PartType.Ball })
+		part(m, "Flag", Vector3.new(0.4, 6, 10), CFrame.new(x, T + 26, z + 5), flags[(i - 1) % #flags + 1], { Material = Enum.Material.Fabric })
+	end
+	flag(x0 + 6, z0 + 6, 1)
+	flag(x0 + 6, z1 - 6, 2)
+	flag(x1 - 6, z1 - 6, 3)
+	flag(x1 - 6, z0 + 6, 1)
+	flag(x1 - 6, 300 - 4, 2)
+	flag(x1 - 6, 390 + 4, 3)
+	flag(-390 - 4, z0 + 6, 2)
+	flag(-300 + 4, z0 + 6, 3)
+
+	-- The Kicker (lane along -x at z = 340): a yellow ramp, three buses, a landing ramp.
+	local west = Vector3.new(-1, 0, 0)
+	local kick = ramp(m, "Kicker", Vector3.new(-400, T, 340), west, 36, 8, 30, YELLOW, ORANGE, StuntPark.KICK)
+	kick.CastShadow = true
+	for i, x in { -462, -477, -492 } do
+		local at = Vector3.new(x, T + 3.6, 340)
+		part(m, "Bus", Vector3.new(11, 7.2, 28), CFrame.new(at), if i == 2 then YELLOW else LIME, { CastShadow = true })
+		-- Windows down both sides and a white roof.
+		for _, s in { -1, 1 } do
+			part(m, "BusWindows", Vector3.new(0.4, 2.4, 22), CFrame.new(at + Vector3.new(s * 5.7, 1.2, 0)), GLASS)
+		end
+		part(m, "BusRoof", Vector3.new(11.6, 0.6, 28.6), CFrame.new(at + Vector3.new(0, 3.9, 0)), if winter then SNOW else WHITE)
+		for _, s in { -1, 1 } do
+			for _, w in { -9, 9 } do
+				part(m, "BusWheel", Vector3.new(1.2, 4, 4), CFrame.new(at + Vector3.new(s * 5.8, -1.6, w)), TYRE, { Shape = Enum.PartType.Cylinder })
+			end
+		end
+	end
+	landing(m, Vector3.new(-510, T, 340), west, 36, 8, 30, 6, YELLOW, ORANGE)
+
+	-- The Mega Ramp (lane along +z at x = -340): tall and red, over stacked crates.
+	local north = Vector3.new(0, 0, 1)
+	local mega = ramp(m, "MegaRamp", Vector3.new(-340, T, 390), north, 50, 16, 34, RED, WHITE, StuntPark.MEGA)
+	mega.CastShadow = true
+	-- A gold arch over the take-off, with the name on it.
+	local archAt = Vector3.new(-340, T, 395)
+	for _, s in { -1, 1 } do
+		part(m, "ArchPost", Vector3.new(4, 26, 4), CFrame.new(archAt + Vector3.new(s * 22, 13, 0)), BLUE)
+		part(m, "ArchFoot", Vector3.new(6, 2, 6), CFrame.new(archAt + Vector3.new(s * 22, 1, 0)), GOLD_DARK)
+	end
+	local beam = part(m, "ArchBeam", Vector3.new(50, 7, 4), CFrame.new(archAt + Vector3.new(0, 28, 0)) * CFrame.Angles(0, math.pi, 0), BLUE_DARK)
+	part(m, "ArchTrim", Vector3.new(52, 1.4, 4.4), CFrame.new(archAt + Vector3.new(0, 32.2, 0)), GOLD)
+	part(m, "ArchTrim", Vector3.new(52, 1.4, 4.4), CFrame.new(archAt + Vector3.new(0, 23.8, 0)), GOLD)
+	local sign = Instance.new("SurfaceGui")
+	sign.Face = Enum.NormalId.Back
+	sign.CanvasSize = Vector2.new(500, 70)
+	sign.LightInfluence = 0
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromHex("#fff4cc")
+	label.Text = "MEGA RAMP"
+	label.Parent = sign
+	sign.Parent = beam
+	for k = 0, 2 do
+		for j = 0, 1 do
+			local at = Vector3.new(-340 + (j - 0.5) * 16, T + 5, 478 + k * 16)
+			part(m, "Crate", Vector3.new(14, 10, 14), CFrame.new(at), CRATES[(k + j) % #CRATES + 1], { CastShadow = true })
+		end
+	end
+	landing(m, Vector3.new(-340, T, 520), north, 50, 16, 34, 10, RED, WHITE)
+
+	-- The Loop: a corkscrew of blue and teal pieces round the wheels' path, on gold legs.
+	local L = StuntPark.LOOP
+	local N = 30
+	local piece = 2 * math.pi * (L.r + 0.8) / N * 1.12
+	for k = 0, N - 1 do
+		local t = (k + 0.5) / N * 2 * math.pi
+		if t > 0.35 and t < 2 * math.pi - 0.35 then
+			local feet, tangent, inward = StuntPark.loopAt(t)
+			local at = feet - inward * 0.8
+			part(m, "LoopTrack", Vector3.new(16, 1.6, piece), CFrame.lookAt(at, at + tangent, inward), if k % 2 == 0 then BLUE else TEAL, { CanCollide = false, CanQuery = false })
+			-- Gold rails along both edges.
+			local across = tangent:Cross(inward).Unit
+			for _, s in { -1, 1 } do
+				local r = at + across * (s * 8.6) + inward * 0.9
+				part(m, "LoopRail", Vector3.new(1.2, 2.6, piece), CFrame.lookAt(r, r + tangent, inward), GOLD, { CanCollide = false, CanQuery = false })
+			end
+		end
+	end
+	-- Two tall legs either side holding a beam over the top.
+	local loopMid = Vector3.new(L.x, T, L.z + L.shift / 2)
+	for _, s in { -1, 1 } do
+		local leg = loopMid + Vector3.new(0, 0, s * 26)
+		part(m, "LoopLeg", Vector3.new(3, 54, 3), CFrame.new(leg + Vector3.new(0, 27, 0)), GOLD_DARK, { CastShadow = true })
+		part(m, "LoopFoot", Vector3.new(7, 2, 7), CFrame.new(leg + Vector3.new(0, 1, 0)), BLUE_DARK)
+	end
+	part(m, "LoopBeam", Vector3.new(4, 4, 56), CFrame.new(loopMid + Vector3.new(0, 55, 0)), GOLD)
+	-- Chevrons on the pad before the way in: a row of cones each side.
+	for k = 1, 6 do
+		for _, s in { -1, 1 } do
+			local at = Vector3.new(L.x + 12 + k * 12, T, L.z + s * 11)
+			part(m, "Cone", Vector3.new(2.6, 3, 2.6), CFrame.new(at + Vector3.new(0, 1.5, 0)), ORANGE)
+			part(m, "ConeBand", Vector3.new(2.8, 0.7, 2.8), CFrame.new(at + Vector3.new(0, 2, 0)), WHITE)
+		end
+	end
+
+	-- The Drift Ring: a tyre-stack island in the middle and a ring of cones round the outside.
+	local D = StuntPark.DRIFT
+	local centre = Vector3.new(D.x, T, D.z)
+	for k = 0, 2 do
+		part(m, "Tyres", Vector3.new(4, D.inner * 2 - k * 6, D.inner * 2 - k * 6), CFrame.new(centre + Vector3.new(0, 2 + k * 4, 0)) * UP, if k % 2 == 0 then TYRE else RED, { Shape = Enum.PartType.Cylinder, CastShadow = true })
+	end
+	part(m, "DriftPole", Vector3.new(22, 1.2, 1.2), CFrame.new(centre + Vector3.new(0, 23, 0)) * UP, WHITE, { Shape = Enum.PartType.Cylinder })
+	part(m, "DriftFlag", Vector3.new(0.4, 6, 9), CFrame.new(centre + Vector3.new(0, 31, 4.5)), flags[2], { Material = Enum.Material.Fabric })
+	local CONES = 24
+	for k = 0, CONES - 1 do
+		local a = k / CONES * 2 * math.pi
+		local at = centre + Vector3.new(math.cos(a), 0, math.sin(a)) * D.outer
+		part(m, "Cone", Vector3.new(2.6, 3, 2.6), CFrame.new(at + Vector3.new(0, 1.5, 0)), if k % 2 == 0 then ORANGE else YELLOW)
+		part(m, "ConeBand", Vector3.new(2.8, 0.7, 2.8), CFrame.new(at + Vector3.new(0, 2, 0)), WHITE)
+	end
+
+	-- Two little kickers on the far side, heading north.
+	ramp(m, "MiniKicker", Vector3.new(-640, T, 400), north, 20, 4, 18, ORANGE, YELLOW, StuntPark.MINI)
+	ramp(m, "MiniKicker", Vector3.new(-640, T, 540), north, 20, 4, 18, TEAL, YELLOW, StuntPark.MINI)
+
+	-- The board (server/Stunts fills in the rows), on two blue posts by the corner, facing the hub.
+	local B = StuntPark.BOARD
+	local toHub = Vector3.new(1, 0, -1).Unit
+	local across = Vector3.new(1, 0, 1).Unit
+	local at = Vector3.new(B.x, T, B.z)
+	for _, s in { -1, 1 } do
+		local post = at + across * (s * 30)
+		part(m, "BoardPost", Vector3.new(4, 44, 4), CFrame.new(post + Vector3.new(0, 22, 0)), BLUE_DARK, { CastShadow = true })
+		part(m, "BoardCap", Vector3.new(6, 2.4, 6), CFrame.new(post + Vector3.new(0, 45, 0)), GOLD)
+	end
+	local mid = at + Vector3.new(0, 28, 0)
+	-- Back (+Z) faces the hub: the SurfaceGui goes on that face.
+	part(m, "BoardTrim", Vector3.new(60, 34, 1.6), CFrame.lookAt(mid - toHub * 0.4, mid - toHub * 1.4), GOLD)
+	local board = part(m, "Board", Vector3.new(56, 30, 2), CFrame.lookAt(mid, mid - toHub), BLUE_DARK)
+	board:SetAttribute("StuntBoard", true)
+	m.Parent = parent
+	return m
+end
+
+return StuntPark

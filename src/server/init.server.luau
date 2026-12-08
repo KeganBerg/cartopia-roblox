@@ -85,6 +85,7 @@ local CrewBattles = require(script.CrewBattles)
 local CrewParts = require(script.CrewParts)
 local CrewChat = require(script.CrewChat)
 local World = require(script.World)
+local Stunts = require(script.Stunts)
 local AwayTowns = require(script.AwayTowns)
 local TownSquare = require(ReplicatedStorage.Shared.TownSquare)
 local Drive = require(script.Drive)
@@ -509,6 +510,28 @@ TownView.sharedGround = true
 local world = World.build(workspace, TownView.MEADOW, function(p)
 	TownView.groundTexture(p, "meadow", Vector3.new(80, 0, 80))
 end, TownView.GRASS)
+
+-- The stunt park's top runs this week (server/Stunts; the park is shared/StuntPark, scored on the
+-- driver's client by client/StuntPark). Score only: no rewards.
+do
+	local StuntPark = require(ReplicatedStorage.Shared:WaitForChild("StuntPark")) :: any
+	local StuntScore = require(ReplicatedStorage.Shared:WaitForChild("StuntScore")) :: any
+	local stunts = Stunts.new({
+		ordered = function(name: string): any
+			return DataStoreService:GetOrderedDataStore(name)
+		end,
+		plain = function(name: string): any
+			return DataStoreService:GetDataStore(name)
+		end,
+	}, os.clock, function(): string
+		return (require(Game.data) :: any).weekKey(os.time() * 1000)
+	end, StuntScore.MAX_RUN)
+	stunts:attach(remotes, world:FindFirstChild("StuntPark"), function(player: Player): boolean
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		return root ~= nil and StuntPark.inside(root.Position.X, root.Position.Z, 150)
+	end)
+end
 local views: { [Player]: any } = {}
 local slots: { [number]: Player } = {}
 -- Towns of friends and crewmates who aren't in this server, shown read-only on spare plots
