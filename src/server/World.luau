@@ -14,6 +14,10 @@ local roblox: any = (getfenv(1) :: any).game
 local TownSquare = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TownSquare")) :: any
 	else (require :: any)("../shared/TownSquare")
+-- (Roblox only: it uses Color3 at load, which plain Luau lacks, and only World.build needs it.)
+local HubPlaza = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HubPlaza")) :: any
+	else nil
 
 local World = {}
 
@@ -30,8 +34,6 @@ local TOWN = 560 -- how far a town's land reaches from its middle (land plots -2
 -- Even 0.5 studs under the meadow, it flickered through it far off. (client/Horizon's apron round
 -- the ground's edge lies at -24.)
 local BASE_TOP = -6
--- How far each of the hub's layers lies over the one under it (client/WorldLife knows it too).
-local HUB_STEP = 1
 
 -- Grid cells (gx, gz) of the plots in claim order: nearest the hub first, then round each ring.
 local CELLS: { { number } } = {}
@@ -142,7 +144,6 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	root:SetAttribute("RoadWidth", World.ROAD_W)
 	root:SetAttribute("Rings", RINGS)
 	root:SetAttribute("RoadTop", GROUND_TOP + 0.4)
-	root:SetAttribute("HubStep", HUB_STEP)
 	-- Ground and roads are kept on every client (they're few, flat parts): far towns stream in
 	-- and out, the land between them never does.
 	local ground = Instance.new("Model")
@@ -336,57 +337,38 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	end
 
 	-- The hub: a paved square where everyone arrives and picks a plot, with a round lawn and a
-	-- fountain in the middle. The clients dress it with the web game's own fountain, benches,
-	-- lamps, flowers and trees (client/WorldLife), which needs their meshes.
+	-- fountain in the middle.
 	local hub = Instance.new("Model")
 	hub.Name = "Hub"
 	hub.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	hub.Parent = root
 	local flat = CFrame.Angles(0, 0, math.pi / 2) -- a cylinder standing up
-	-- Each layer lies a whole stud (HUB_STEP) over the one under it, and every piece reaches down to
-	-- the ground: closer layers blended into one from the towns round the hub. client/WorldLife
-	-- stands the fountain, benches and flowers on these tops.
-	local S = HUB_STEP
-	local function slab(name: string, size: Vector3, x: number, z: number, top: number, color: Color3): Part
-		return part(hub, name, Vector3.new(size.X, top - GROUND_TOP, size.Z), CFrame.new(x, (top + GROUND_TOP) / 2, z), color)
-	end
-	local function disc(name: string, across: number, top: number, color: Color3): Part
-		local p = part(hub, name, Vector3.new(top - GROUND_TOP, across, across), CFrame.new(0, (top + GROUND_TOP) / 2, 0) * flat, color)
-		p.Shape = Enum.PartType.Cylinder
-		return p
-	end
-	-- The square, and a darker band of paving round its edge, side by side at the same top.
+	-- The square, and a darker band of paving round its edge beside it at the same top (laid on
+	-- it, the band flickered from the towns round the hub).
 	local band = 14
-	local squareTop = GROUND_TOP + 0.6
-	slab("Square", Vector3.new(HUB - band * 2, 0, HUB - band * 2), 0, 0, squareTop, PAVING)
+	part(hub, "Square", Vector3.new(HUB - band * 2, 0.6, HUB - band * 2), CFrame.new(0, GROUND_TOP + 0.3, 0), PAVING)
 	for _, side in { -1, 1 } do
-		slab("Border", Vector3.new(HUB, 0, band), 0, side * (HUB / 2 - band / 2), squareTop, PAVING_DARK)
-		slab("Border", Vector3.new(band, 0, HUB - band * 2), side * (HUB / 2 - band / 2), 0, squareTop, PAVING_DARK)
+		part(hub, "Border", Vector3.new(HUB, 0.6, band), CFrame.new(0, GROUND_TOP + 0.3, side * (HUB / 2 - band / 2)), PAVING_DARK)
+		part(hub, "Border", Vector3.new(band, 0.6, HUB - band * 2), CFrame.new(side * (HUB / 2 - band / 2), GROUND_TOP + 0.3, 0), PAVING_DARK)
 	end
-	-- A round path round the lawn, the lawn on it, paths across the lawn from each road to the
-	-- fountain, and the fountain's pool (the web fountain stands in it on the clients).
-	disc("Path", 300, squareTop + S, PAVING_DARK)
-	disc("Lawn", 270, squareTop + 2 * S, lawnColor)
-	slab("Path", Vector3.new(270, 0, 22), 0, 0, squareTop + 3 * S, PAVING)
-	slab("Path", Vector3.new(22, 0, 270), 0, 0, squareTop + 3 * S, PAVING)
-	disc("Rim", 110, squareTop + 4.2 * S, Color3.fromHex("#b9b2a6"))
-	local water = disc("Water", 102, squareTop + 5.2 * S, Color3.fromHex("#4fb3e8"))
-	water.CanCollide = false
-	local sign = part(hub, "Sign", Vector3.new(80, 24, 2), CFrame.new(0, GROUND_TOP + 30, -200), Color3.fromHex("#2263d6"))
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Back
-	gui.CanvasSize = Vector2.new(400, 120)
-	gui.Parent = sign
-	local text = Instance.new("TextLabel")
-	text.Size = UDim2.fromScale(1, 1)
-	text.BackgroundTransparency = 1
-	text.Text = "CARTOPIA"
-	text.TextScaled = true
-	text.Font = Enum.Font.FredokaOne
-	text.TextColor3 = Color3.new(1, 1, 1)
-	text.Parent = gui
-	part(hub, "Post", Vector3.new(3, 30, 3), CFrame.new(-30, GROUND_TOP + 15, -200), WOOD)
-	part(hub, "Post", Vector3.new(3, 30, 3), CFrame.new(30, GROUND_TOP + 15, -200), WOOD)
+	-- A round path round the lawn.
+	local circle = part(hub, "Path", Vector3.new(1, 300, 300), CFrame.new(0, GROUND_TOP + 0.5, 0) * flat, PAVING_DARK)
+	circle.Shape = Enum.PartType.Cylinder
+	local lawn = part(hub, "Lawn", Vector3.new(1.4, 270, 270), CFrame.new(0, GROUND_TOP + 0.7, 0) * flat, lawnColor)
+	lawn.Shape = Enum.PartType.Cylinder
+	-- Paths across the lawn from each road to the fountain.
+	part(hub, "Path", Vector3.new(270, 1.8, 22), CFrame.new(0, GROUND_TOP + 0.9, 0), PAVING)
+	part(hub, "Path", Vector3.new(22, 1.8, 270), CFrame.new(0, GROUND_TOP + 0.9, 0), PAVING)
+	-- The fountain, arches, lamps, benches, flower beds and trees (shared/HubPlaza), on the paving.
+	local season = nil
+	if roblox then
+		local catalog = roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Models"):FindFirstChild("Catalog")
+		season = if catalog then (require(catalog) :: any).SEASON else nil
+	end
+	-- (The Hall of Fame's corner, client/HallOfFame.CORNER, is kept clear of trees.)
+	if HubPlaza then
+		HubPlaza.build(hub, GROUND_TOP + 0.6, season, Vector3.new(1, 0, 1))
+	end
 
 	-- Every plot's town square (shared/TownSquare): paving at the town's front, on the hub side,
 	-- with a darker edge. The Crate Carousel on it is drawn by the clients (client/TownSquare).
