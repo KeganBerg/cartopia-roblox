@@ -44,10 +44,17 @@ local controls: any = nil
 -- (only their shadows and the big ground parts stayed, then only the far land's red hills), so
 -- zooming out further widens the view instead of backing the camera off.
 local MAX_DIST = 560
+-- The widest that zooming out opens the view (degrees): any wider and the edges stretch. Zooming
+-- out stops there.
+local MAX_FOV = 72
 
 -- How far back the bird's-eye camera stands, and its field of view (degrees).
 local function distance(): (number, number)
 	local cam = workspace.CurrentCamera
+	if not overview then
+		local most = 2 * MAX_DIST * math.tan(math.rad(MAX_FOV / 2))
+		zoom = math.max(zoom, cam.ViewportSize.Y * STUDS_PER_UNIT / most)
+	end
 	local tall = cam.ViewportSize.Y / zoom * STUDS_PER_UNIT -- studs of ground the screen shows
 	local d = tall / 2 / math.tan(math.rad(FOV / 2))
 	if d <= MAX_DIST or overview then
