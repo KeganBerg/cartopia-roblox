@@ -48,6 +48,9 @@ local TextService = game:GetService("TextService")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local Js = require(Game.__js)
+-- Roblox-only boosts to the web game's odds and gifts (shared/Generous), before anything rolls.
+local Generous = require(ReplicatedStorage.Shared:WaitForChild("Generous"))
+Generous.apply()
 
 -- Millisecond clock, so day keys, seasons and events match the web game to the second.
 local function now(): number
@@ -104,6 +107,20 @@ local saves = Saves.new({
 	now = os.time,
 })
 local towns = Towns.new(require(Game.store), now, require(Game.lib_sound))
+-- Every level up drops a free Street Crate at the Crate Depot (shared/Generous).
+towns.onLevelUp = function(store: any, from: number, to: number)
+	local gifts = Generous.levelGifts(from, to)
+	if #gifts == 0 then
+		return
+	end
+	local have = table.clone(store.getState().freeCrates or {})
+	for _, g in gifts do
+		if not table.find(have, g) then
+			table.insert(have, g)
+		end
+	end
+	store.setState({ freeCrates = have })
+end
 -- Everyone's ghost (their best time, or their best car for a par) and the taunts left for them.
 local ghosts = Ghosts.new({
 	ghosts = DataStoreService:GetDataStore("Ghosts_v1"),
@@ -255,6 +272,8 @@ local policies = Policies.new(game:GetService("PolicyService"), Policy, task.wai
 local crates = Crates.new(towns, require(Game.store), require(Game.crates), function(userId, pay, free)
 	return Policy.canOpenCrate(policies:get(userId), pay, free)
 end)
+-- Free crate sources are checked against the crate they open (game/cups.ts freeCrateOf).
+crates.cups = require(Game.cups)
 local social = Social.new({
 	towns = towns,
 	data = require(Game.data),

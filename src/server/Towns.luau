@@ -159,7 +159,7 @@ function Towns.check(name: any, args: { any }, n: number): (boolean, string?)
 end
 
 export type Towns = typeof(setmetatable(
-	{} :: { store: any, saveOf: (any) -> any, base: any, now: () -> number, states: { [number]: any }, sound: any, sounds: { [number]: { any } } },
+	{} :: { store: any, saveOf: (any) -> any, base: any, now: () -> number, states: { [number]: any }, sound: any, sounds: { [number]: { any } }, onLevelUp: ((any, number, number) -> ())?, opening: boolean? },
 	Towns
 ))
 
@@ -194,7 +194,16 @@ function Towns._with(self: Towns, userId: number, fn: (any) -> ...any): ...any
 			end
 		end
 	end
+	local levelBefore = self.states[userId].level
 	local result = table.pack(pcall(fn, game.getState()))
+	-- A level gained by this action (not by loading a save): onLevelUp may add gifts (Generous).
+	local onLevelUp = self.onLevelUp
+	if onLevelUp and result[1] and not self.opening then
+		local levelNow = game.getState().level
+		if type(levelBefore) == "number" and type(levelNow) == "number" and levelNow > levelBefore then
+			onLevelUp(game, levelBefore, levelNow)
+		end
+	end
 	if sound then
 		sound.heard = nil
 	end
@@ -209,7 +218,8 @@ end
 -- Opens a player's town from their save, or a new starter town when save is nil.
 function Towns.open(self: Towns, userId: number, save: any?)
 	self.states[userId] = self.base
-	self:_with(userId, function(s)
+	self.opening = true
+	local ok, err = pcall(self._with, self, userId, function(s)
 		if save then
 			s.loadSave(save)
 			-- Towns played before the tutorial came to Roblox skip it, as old web saves do.
@@ -219,6 +229,10 @@ function Towns.open(self: Towns, userId: number, save: any?)
 		end
 		self.store.useGame.getState().tick(self.now())
 	end)
+	self.opening = false
+	if not ok then
+		error(err, 0)
+	end
 	self:recapCheck(userId)
 end
 

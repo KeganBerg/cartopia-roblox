@@ -39,14 +39,13 @@ local walkListeners: { (boolean) -> () } = {}
 -- The avatar's controls (PlayerModule), found once the module loads.
 local controls: any = nil
 
--- The furthest the camera stands from what it looks at (studs). On a slow frame rate Roblox's
--- automatic graphics quality drops and stops drawing a town's buildings and roads much past this
--- (only their shadows and the big ground parts stayed, then only the far land's red hills), so
--- zooming out further widens the view instead of backing the camera off.
-local MAX_DIST = 560
--- The widest that zooming out opens the view (degrees): any wider and the edges stretch. Zooming
--- out stops there.
-local MAX_FOV = 72
+-- The furthest the camera stands from what it looks at (studs), and so how far zooming out goes.
+-- On a slow frame rate Roblox's automatic graphics quality drops and stops drawing a town's
+-- buildings and roads far from the camera (only their shadows stayed), so it never backs off
+-- further. The view stays at FOV: widening it to see more stretched the edges, unlike the web's
+-- flat overview.
+local MAX_DIST = 500
+local MAX_FOV = FOV
 
 -- How far back the bird's-eye camera stands, and its field of view (degrees).
 local function distance(): (number, number)

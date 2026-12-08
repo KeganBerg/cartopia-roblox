@@ -106,6 +106,13 @@ end))
 while not drawn do
 	Emu.resumeWaits()
 end
+-- SEASON=<name>: the season's look on this screen as well (client/SeasonLook: recolouring, what
+-- the season adds to trees, and the lawn's wildflowers or winter things).
+if process.env.SEASON then
+	local SeasonLook = emu.require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.SeasonLook)
+	SeasonLook._scan(folder)
+	SeasonLook.set(process.env.SEASON)
+end
 -- HORIZON=<sky step>: the far land and the sky (client Horizon) as well, at that step of the day
 -- (1 is noon; see Shared.Models.SkyImages). Written to the JSON as sky and fog for render.mjs.
 -- HORIZON_T=<seconds> moves the rotors and balloons on that far.
@@ -122,7 +129,8 @@ if skyStep then
 	-- far land cut back past them as in the shared world.
 	if process.env.WORLD then
 		local World = emu.require(SSS.Server.World)
-		World.build(folder, roblox.Color3.fromHex("#8c9a43"))
+		local Cat = emu.require(RS.Shared.Models.Catalog)
+		World.build(folder, roblox.Color3.fromHex(Cat.MEADOW), nil, roblox.Color3.fromHex(Cat.GRASS))
 		local w = folder:FindFirstChild("World")
 		local reach = (w:GetAttribute("Rings") + 0.5) * w:GetAttribute("Pitch") + 600
 		Horizon.draw(Vector3.new(0, 0, 0), folder, reach)

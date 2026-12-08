@@ -12,7 +12,7 @@
 local Crates = {}
 Crates.__index = Crates
 
-export type Crates = typeof(setmetatable({} :: { towns: any, store: any, crates: any, canOpen: (number, string, boolean) -> boolean }, Crates))
+export type Crates = typeof(setmetatable({} :: { towns: any, store: any, crates: any, canOpen: (number, string, boolean) -> boolean, cups: any? }, Crates))
 
 -- `canOpen(userId, pay, free)` says whether the player's Roblox rules let them open a crate paid
 -- for in `pay` ("coins" or "bucks"), or a free one; without it every open is allowed (as in the
@@ -39,6 +39,11 @@ function Crates.open(self: Crates, userId: number, id: any, free: any, count: an
 		return nil, "no such crate"
 	end
 	if free ~= nil and type(free) ~= "string" then
+		return nil, "bad free crate"
+	end
+	-- A free crate opens only the crate its source gives (game/cups.ts freeCrateOf): a cup or
+	-- level-up gift can't be spent on a Diamond Crate.
+	if free ~= nil and free ~= "" and self.cups and self.cups.freeCrateOf(free) ~= id then
 		return nil, "bad free crate"
 	end
 	-- The store only treats a non-empty source as free (and then charges nothing).

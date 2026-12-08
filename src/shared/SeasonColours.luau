@@ -35,6 +35,45 @@ local WILD_GRASS = {
 local MOSS = { winter = "#f4f8fb", other = "#6a8f3a" }
 local WINTER_GREENS = { "#c9b98f", "#bfae84", "#d6c79d" }
 
+-- The Roblox game's winter ground: frosted grass under a dusting of snow, not the web's white
+-- blanket (Kegan, 2026-12-08: "way too much snow"). tools/models/export.test.tsx bakes the same
+-- two colours into PALETTES.winter, so keep them in step.
+SeasonColours.FROST = { grass = "#bccaa9", ground = "#a9b793" }
+
+-- A season's palette as the Roblox game draws it (winter's ground frosted).
+function SeasonColours.palette(name: string, pal: Palette): Palette
+	if name ~= "winter" then
+		return pal
+	end
+	local out = table.clone(pal)
+	out.grass = SeasonColours.FROST.grass
+	out.ground = SeasonColours.FROST.ground
+	return out
+end
+
+local function lerpHex(a: string, b: string, f: number): string
+	local out = "#"
+	for i = 2, 6, 2 do
+		local x = tonumber(string.sub(a, i, i + 1), 16) :: number
+		local y = tonumber(string.sub(b, i, i + 1), 16) :: number
+		out ..= string.format("%02x", math.floor(x + (y - x) * f + 0.5))
+	end
+	return out
+end
+
+-- Today's palette (the web's PAL: today's season blended toward its neighbour at a changeover),
+-- with the ground worked out from the Roblox palettes, so winter's frost blends too.
+function SeasonColours.real(season: { [string]: any }): Palette
+	local pal = table.clone(season.PAL)
+	local mix = season.SEASON_MIX
+	local a = SeasonColours.palette(season.SEASON, season.PALETTES[season.SEASON])
+	local b = SeasonColours.palette(mix.other, season.PALETTES[mix.other])
+	local f = if mix.mix > 0.001 then mix.mix else 0
+	pal.grass = lerpHex(a.grass, b.grass, f)
+	pal.ground = lerpHex(a.ground, b.ground, f)
+	return pal
+end
+
 -- Lawn pieces drawn only in one season (Tufts.tsx).
 SeasonColours.ONLY = { heap = "fall", mushroom = "fall" }
 

@@ -7,6 +7,8 @@ local Js = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 Js.setClock(function()
 	return DateTime.now().UnixTimestampMillis
 end)
+-- Roblox-only boosts to the web game's odds and gifts (shared/Generous), so the odds shown match the server's.
+require(ReplicatedStorage.Shared:WaitForChild("Generous")).apply()
 
 -- The player's settings first (graphics, reduce motion and flashing), so everything after starts with them.
 require(script.Prefs)
