@@ -97,7 +97,7 @@ end
 -- A part as render.mjs draws it: shape, place (CFrame components), size and look.
 function Gui.partOf(d)
 	local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = d.CFrame:GetComponents()
-	local shape = if d:IsA("MeshPart") then "mesh" elseif d:FindFirstChildOfClass("SpecialMesh") then "ellipsoid" else enumName(d.Shape)
+	local shape = if d:IsA("MeshPart") then "mesh" elseif d:IsA("WedgePart") then "Wedge" elseif d:FindFirstChildOfClass("SpecialMesh") then "ellipsoid" else enumName(d.Shape)
 	local surface = d:FindFirstChildOfClass("SurfaceGui")
 	if surface and surface.Enabled == false then
 		surface = nil

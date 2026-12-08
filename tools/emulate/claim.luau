@@ -63,9 +63,42 @@ hud.Parent = player.PlayerGui
 player:SetAttribute("NeedsPlot", true)
 local client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local Claim = emu.require(client.Popups.Claim)
-Claim.start({ gui = hud, toast = function() end })
+local picker = Claim.start({ gui = hud, toast = function() end })
 Emu.resumeWaits()
 
+-- First the fly-over: the camera low over the best free plot, its beacon, the card along the foot.
+local fly = player.PlayerGui:FindFirstChild("PlotPicker")
+assert(fly, "no fly-over picker")
+assert(game.Workspace:FindFirstChild("ClaimBeacon") and game.Workspace.ClaimBeacon:FindFirstChild("Beam", true), "no beacon over the picked plot")
+assert(fly:FindFirstChild("Build", true) and fly:FindFirstChild("Prev", true) and fly:FindFirstChild("Next", true), "the card's buttons are missing")
+assert(three[#three] == true, "the 3D world should be on for the fly-over")
+local c = game.Workspace.CurrentCamera
+local look = c.Focus.Position
+print(`fly-over: camera {math.floor((c.CFrame.Position - look).Magnitude)} studs from the plot at {look}`)
+assert((c.CFrame.Position - look).Magnitude < 800, "the camera stands too far back (slow PCs stop drawing the world)")
+-- Its 3D scene near the plot (the town world as built; car/building meshes aren't in the sandbox).
+local parts = {}
+for _, d in game.Workspace:GetDescendants() do
+	if d:IsA("BasePart") and d.Transparency < 1 then
+		local p = d.CFrame.Position
+		local dx, dz = p.X - look.X, p.Z - look.Z
+		if math.sqrt(dx * dx + dz * dz) < 2600 then
+			table.insert(parts, Gui.partOf(d))
+		end
+	end
+end
+-- The beacon's tag is a BillboardGui on the beam; the dump finds boards under PlayerGui.
+local tag = game.Workspace.ClaimBeacon:FindFirstChild("Tag", true)
+if tag then
+	tag.Parent = player.PlayerGui
+end
+fs.writeFile("build/claim-fly.json", serde.encode("json", { parts = parts }))
+fs.writeFile("build/claim-fly-gui.json", serde.encode("json", { nodes = Gui.dump(fly, W, H), bubbles = {} }))
+fs.writeFile("build/claim-fly-cam.json", serde.encode("json", { from = { c.CFrame.Position.X, c.CFrame.Position.Y, c.CFrame.Position.Z }, at = { (c.CFrame.Position + c.CFrame.LookVector * 650).X, (c.CFrame.Position + c.CFrame.LookVector * 650).Y, (c.CFrame.Position + c.CFrame.LookVector * 650).Z }, fov = c.FieldOfView, far = 12000 }))
+
+-- Then the flat map, as its button opens it.
+picker.map()
+Emu.resumeWaits()
 local map = player.PlayerGui:FindFirstChild("PlotMap")
 assert(map, "no plot map")
 local claims, names = 0, 0

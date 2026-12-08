@@ -24,6 +24,21 @@ local TownCamera = require(script.Parent.TownCamera) :: any
 
 local CarDrive = {}
 
+-- Stunt hooks (client/StuntPark sets them while the car is in the hub's stunt park, nil elsewhere):
+--   ride(dt, root, humanoid): true while it's carrying the car itself (round the loop), and this
+--     step's driving is skipped;
+--   air(dt, throttle, steer): while airborne, the stick turns the car in the air instead of
+--     steering; returns how far to turn it round (radians, this step). The speed is held;
+--   ground(dt, throttle, steer, speed): on the ground, any extra turn (drifting), radians;
+--   pose(): an extra turn of the drawn body round its middle (flips, the drift's slide).
+export type Hooks = {
+	ride: (dt: number, root: BasePart, humanoid: Humanoid) -> boolean,
+	air: (dt: number, throttle: number, steer: number) -> number,
+	ground: (dt: number, throttle: number, steer: number, speed: number) -> number,
+	pose: () -> CFrame?,
+}
+CarDrive.hooks = nil :: Hooks?
+
 local player = Players.LocalPlayer
 
 local CAM_DIST = 30 -- studs behind the car
@@ -259,10 +274,29 @@ local function physicsStep(dt: number)
 	if UserInputService:GetFocusedTextBox() then
 		move = Vector3.zero
 	end
+	local hooks = CarDrive.hooks
+	if hooks and hooks.ride(dt, root, humanoid) then
+		humanoid:Move(Vector3.zero, false)
+		return
+	end
+	if hooks and humanoid.FloorMaterial == Enum.Material.Air then
+		-- In the air: the speed and the way the car flies are held (the physics' own), and the
+		-- stick spins it round.
+		yaw = wrap(yaw + hooks.air(dt, -move.Z, move.X))
+		root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, yaw, 0)
+		root.AssemblyAngularVelocity = Vector3.zero
+		local f = flat(root.AssemblyLinearVelocity)
+		humanoid.WalkSpeed = f.Magnitude
+		humanoid:Move(if f.Magnitude > 0.5 then f.Unit else Vector3.zero, false)
+		return
+	end
 	local actual = flat(root.AssemblyLinearVelocity):Dot(forwardOf(yaw))
 	CarFeel.blocked(state, actual)
 	state = CarFeel.step(state, dt, -move.Z, move.X, boosting())
 	yaw = wrap(yaw - state.turn * dt)
+	if hooks then
+		yaw = wrap(yaw + hooks.ground(dt, -move.Z, move.X, state.speed))
+	end
 	root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, yaw, 0)
 	root.AssemblyAngularVelocity = Vector3.zero
 	humanoid.WalkSpeed = math.abs(state.speed)
@@ -303,6 +337,12 @@ local function renderStep(dt: number)
 		pitch, pitchV = spring(pitch, pitchV, math.clamp(state.accel * 0.0009, -0.045, 0.03), dt)
 		local p = body.pivot
 		local base = here * CFrame.new(p) * CFrame.Angles(pitch, 0, roll) * CFrame.new(-p)
+		local extra = if CarDrive.hooks then CarDrive.hooks.pose() else nil
+		if extra then
+			-- Flips and slides turn the body round its middle, about 3 studs over the wheels.
+			local c = CFrame.new(p + Vector3.new(0, 3, 0))
+			base = base * c * extra * c:Inverse()
+		end
 		local cfs = table.create(#body.parts)
 		for i, r in body.rel do
 			cfs[i] = base * r
@@ -349,6 +389,19 @@ local function renderStep(dt: number)
 	cam.FieldOfView = fov
 	cam.CFrame = CFrame.lookAt(want, look)
 	cam.Focus = CFrame.new(centre)
+end
+
+-- The car's speed along its nose (studs a second; 0 when not driving), and setting it (a crash).
+function CarDrive.speed(): number
+	return if active then state.speed else 0
+end
+
+function CarDrive.setSpeed(v: number)
+	state.speed = v
+end
+
+function CarDrive.isActive(): boolean
+	return active
 end
 
 function CarDrive.start(isBoosting: () -> boolean)
