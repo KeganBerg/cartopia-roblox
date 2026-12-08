@@ -29,6 +29,7 @@
 --                          visitors, their prizes rolled here (see Visitors)
 --   WebLink RemoteFunction client -> server: (code) -> ok, or why not: brings the player's web
 --                          town over, earned progress only (see WebLink)
+--   Trial  RemoteEvent     time trials on the world's roads (server/Trials)
 --   AdminRemote            only in the owner's own PlayerGui.CartopiaAdmin: the admin panel's
 --                          testing tools, checked by user id on every call (see Admin)
 --
@@ -87,6 +88,7 @@ local CrewChat = require(script.CrewChat)
 local World = require(script.World)
 local Landscape = require(script.Landscape)
 local Stunts = require(script.Stunts)
+local Trials = require(script.Trials)
 local AwayTowns = require(script.AwayTowns)
 local TownSquare = require(ReplicatedStorage.Shared.TownSquare)
 local Drive = require(script.Drive)
@@ -544,6 +546,8 @@ do
 		return root ~= nil and StuntPark.inside(root.Position.X, root.Position.Z, 150)
 	end)
 end
+-- Time trials on the world's roads (server/Trials): start gates, checkpoints, best-time boards.
+Trials.start(remotes, world, World.PITCH)
 local views: { [Player]: any } = {}
 local slots: { [number]: Player } = {}
 -- Towns of friends and crewmates who aren't in this server, shown read-only on spare plots

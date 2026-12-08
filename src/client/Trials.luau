@@ -1,0 +1,396 @@
+--!strict
+-- Time trials on the client (server/Trials keeps the time): the 3-2-1-GO countdown, the glowing
+-- checkpoint rings (only the next two, drawn here, so the world carries no extra parts), the timer
+-- under the HUD's top middle, and the result card with this server's and the all-time best times.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local TrialRoutes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TrialRoutes")) :: any
+local Ui = require(script.Parent.Ui)
+local Sfx = require(script.Parent.Sounds.Sfx) :: any
+
+local Trials = {}
+
+local RING_R = 21 -- the ring's radius: it spans the road
+local SEGS = 14
+local THICK = 2.6
+local WHY = {
+	["false"] = "False start! Wait for GO before you drive off.",
+	car = "Time trial stopped: you left your car.",
+	lost = "Time trial stopped: follow the glowing rings.",
+	warp = "Time trial stopped.",
+	quit = "Time trial stopped.",
+}
+
+local player = Players.LocalPlayer
+local remote: RemoteEvent? = nil
+
+-- The run in progress.
+local route: any = nil
+local points: { any } = {}
+local nextIdx = 1
+local startAt: number? = nil
+local goAt: number? = nil
+local lastCount = -1
+
+-- On screen.
+local timer: Frame? = nil
+local timeLabel: TextLabel? = nil
+local cpLabel: TextLabel? = nil
+local big: TextLabel? = nil
+local card: Frame? = nil
+local rings: Folder? = nil
+
+local function root(): Instance?
+	local pg = player:FindFirstChild("PlayerGui")
+	local hud = pg and pg:FindFirstChild("Cartopia")
+	return hud and hud:FindFirstChild("Root")
+end
+
+local function safe(fn: () -> ())
+	local ok, err = pcall(fn)
+	if not ok then
+		warn("Trials:", err)
+	end
+end
+
+-- ---------- The rings ----------
+
+local function clearRings()
+	if rings then
+		rings:Destroy()
+		rings = nil
+	end
+end
+
+-- A hoop standing on the road at checkpoint p, facing the way through it.
+local function ring(parent: Instance, p: any, color: Color3, faint: boolean, finish: boolean, text: string): Model
+	local m = Instance.new("Model")
+	local at = Vector3.new(p[1], p[2] + RING_R + 1, p[3])
+	local cf = CFrame.lookAt(at, at + Vector3.new(p[4], 0, p[5]))
+	local seg = 2 * math.pi * RING_R / SEGS + 0.6
+	for i = 0, SEGS - 1 do
+		local a = (i + 0.5) / SEGS * 2 * math.pi
+		local part = Instance.new("Part")
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Material = Enum.Material.Neon
+		part.Color = if finish and i % 2 == 0 then Color3.new(1, 1, 1) else color
+		part.Transparency = if faint then 0.7 else 0.05
+		part.Size = Vector3.new(seg, THICK, THICK)
+		part.CFrame = cf * CFrame.Angles(0, 0, a) * CFrame.new(0, RING_R, 0)
+		part.Parent = m
+	end
+	if not faint then
+		local anchor = m:GetChildren()[1] :: BasePart
+		local b = Instance.new("BillboardGui")
+		b.Size = UDim2.fromOffset(160, 44)
+		b.StudsOffsetWorldSpace = at - anchor.CFrame.Position + Vector3.new(0, RING_R + 8, 0)
+		b.MaxDistance = 1500
+		b.LightInfluence = 0
+		b.AlwaysOnTop = true
+		b.Adornee = anchor
+		Ui.text({ Text = text, TextSize = 30, Size = UDim2.fromScale(1, 1), TextColor3 = color, Stroke = 2.5, StrokeColor = Ui.LINE, Parent = b })
+		b.Parent = anchor
+	end
+	m.Parent = parent
+	return m
+end
+
+local function drawRings()
+	clearRings()
+	if not route or nextIdx > #points then
+		return
+	end
+	local f = Instance.new("Folder")
+	f.Name = "TrialRings"
+	local color = Color3.fromHex(route.color)
+	local n = #points
+	ring(f, points[nextIdx], color, false, nextIdx == n, if nextIdx == n then "FINISH" else `{nextIdx}/{n}`)
+	if nextIdx < n then
+		ring(f, points[nextIdx + 1], color, true, nextIdx + 1 == n, "")
+	end
+	f.Parent = workspace
+	rings = f
+end
+
+-- A passed ring bursts outward and fades.
+local function burst(p: any)
+	if not route then
+		return
+	end
+	local at = Vector3.new(p[1], p[2] + RING_R + 1, p[3])
+	local cf = CFrame.lookAt(at, at + Vector3.new(p[4], 0, p[5]))
+	local disc = Instance.new("Part")
+	disc.Shape = Enum.PartType.Cylinder
+	disc.Anchored = true
+	disc.CanCollide = false
+	disc.CanQuery = false
+	disc.CanTouch = false
+	disc.CastShadow = false
+	disc.Material = Enum.Material.Neon
+	disc.Color = Color3.fromHex(route.color)
+	disc.Transparency = 0.35
+	disc.Size = Vector3.new(0.6, RING_R * 2, RING_R * 2)
+	disc.CFrame = cf * CFrame.Angles(0, math.pi / 2, 0)
+	disc.Parent = workspace
+	local t = TweenService:Create(disc, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(0.6, RING_R * 3.4, RING_R * 3.4), Transparency = 1 })
+	t.Completed:Connect(function()
+		disc:Destroy()
+	end)
+	t:Play()
+end
+
+-- ---------- The timer and countdown ----------
+
+local function hideTimer()
+	if timer then
+		timer:Destroy()
+		timer, timeLabel, cpLabel = nil, nil, nil
+	end
+end
+
+local function showTimer()
+	hideTimer()
+	local parent = root()
+	if not parent or not route then
+		return
+	end
+	local shadow, face = Ui.shadowed({
+		Name = "TrialTimer",
+		ZIndex = 40,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 136),
+		Size = UDim2.fromOffset(250, 92),
+		Parent = parent,
+	}, { radius = 16, stroke = 2.5, drop = 4, dark = 0.3, color = Ui.WHITE })
+	Ui.gradient("#24345c", "#14213d").Parent = face
+	Ui.text({ Text = `⏱ {string.upper(route.name)}`, TextSize = 15, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 18), TextColor3 = Color3.fromHex(route.color), Parent = face })
+	timeLabel = Ui.text({ Text = "0.00", TextSize = 40, Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 42), Stroke = 2, Shadow = 3, Parent = face })
+	cpLabel = Ui.text({ Text = "", TextSize = 14, Body = true, Weight = "heavy", Position = UDim2.fromOffset(0, 66), Size = UDim2.new(1, 0, 0, 18), TextColor3 = Color3.fromHex("#c6d7ee"), Parent = face })
+	-- Quit: a small red X on its corner.
+	Ui.closeButton({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(32, 32), ZIndex = 41, Parent = face }, function()
+		if remote then
+			remote:FireServer("quit")
+		end
+	end)
+	timer = shadow
+end
+
+local function setCp()
+	if cpLabel then
+		local n = #points
+		local done = math.max(0, nextIdx - 1)
+		Ui.setText(cpLabel, if nextIdx >= n then "Last stretch: FINISH!" else `Checkpoint {done}/{n - 1}`)
+	end
+end
+
+local function bigText(text: string, color: Color3?)
+	local parent = root()
+	if not parent then
+		return
+	end
+	if big then
+		big:Destroy()
+	end
+	local l = Ui.text({ Name = "TrialBig", Text = text, TextSize = 120, ZIndex = 45, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromOffset(600, 140), TextColor3 = color or Ui.WHITE, Stroke = 4, Shadow = 8, Parent = parent })
+	local scale = Ui.new("UIScale", { Scale = 1.5, Parent = l })
+	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	big = l
+	task.delay(0.9, function()
+		if big == l then
+			l:Destroy()
+			big = nil
+		end
+	end)
+end
+
+local function toast(text: string)
+	local parent = root()
+	if not parent then
+		return
+	end
+	local l = Ui.text({ Name = "TrialToast", Text = text, TextSize = 24, ZIndex = 45, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromOffset(700, 40), Stroke = 2.5, Shadow = 3, TextWrapped = true, Parent = parent })
+	task.delay(3, function()
+		l:Destroy()
+	end)
+end
+
+local function stop()
+	route, points, nextIdx, startAt, goAt, lastCount = nil, {}, 1, nil, nil, -1
+	clearRings()
+	hideTimer()
+end
+
+-- ---------- The result card ----------
+
+local function closeCard()
+	if card then
+		card:Destroy()
+		card = nil
+	end
+end
+
+local function boardColumn(parent: Instance, title: string, rows: { any }, x: number)
+	Ui.text({ Text = title, TextSize = 17, Position = UDim2.fromOffset(x, 0), Size = UDim2.fromOffset(196, 24), TextColor3 = Color3.fromHex("#ffd23f"), Stroke = 1.5, Parent = parent })
+	if #rows == 0 then
+		Ui.text({ Text = "No times yet", TextSize = 15, Body = true, Weight = "heavy", Position = UDim2.fromOffset(x, 30), Size = UDim2.fromOffset(196, 22), TextColor3 = Color3.fromHex("#c6d7ee"), Parent = parent })
+	end
+	for i, r in rows do
+		if i > 5 then
+			break
+		end
+		local y = 28 + (i - 1) * 26
+		local row = Ui.new("Frame", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(196, 24), BackgroundColor3 = Color3.fromHex("#ffd23f"), BackgroundTransparency = if r.me then 0.75 else 1, Parent = parent }, { Ui.corner(8) })
+		Ui.text({ Text = `{r.place}. {r.name}`, TextSize = 15, Body = true, Weight = "heavy", Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -86, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = row })
+		Ui.text({ Text = TrialRoutes.format(r.ms), TextSize = 15, Body = true, Weight = "heavy", Position = UDim2.new(1, -80, 0, 0), Size = UDim2.new(0, 72, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, Parent = row })
+	end
+end
+
+local function showCard(e: any)
+	closeCard()
+	local parent = root()
+	local r = TrialRoutes.get(e.route)
+	if not parent or not r then
+		return
+	end
+	local shadow, face = Ui.shadowed({
+		Name = "TrialResult",
+		ZIndex = 50,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(460, 372),
+		Parent = parent,
+	}, { radius = 22, stroke = 3, drop = 6, dark = 0.35, color = Ui.WHITE })
+	Ui.gradient("#2a3d6b", "#14213d").Parent = face
+	Ui.text({ Text = `⏱ {string.upper(r.name)}`, TextSize = 22, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 26), TextColor3 = Color3.fromHex(r.color), Stroke = 1.5, Parent = face })
+	Ui.text({ Text = TrialRoutes.format(e.ms), TextSize = 64, Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 0, 68), Stroke = 3, Shadow = 5, Parent = face })
+	local line = if e.first
+		then "🎉 Your first time on this route!"
+		elseif e.pb then "🎉 NEW PERSONAL BEST!"
+		else `Your best: {TrialRoutes.format(e.best or e.ms)}  (+{TrialRoutes.format(e.ms - (e.best or e.ms))})`
+	Ui.text({ Text = line, TextSize = 20, Position = UDim2.fromOffset(0, 112), Size = UDim2.new(1, 0, 0, 26), TextColor3 = if e.pb then Color3.fromHex("#7CFC6A") else Color3.fromHex("#c6d7ee"), Stroke = 1.5, Parent = face })
+	if e.place then
+		Ui.text({ Text = `#{e.place} of all time!`, TextSize = 16, Body = true, Weight = "heavy", Position = UDim2.fromOffset(0, 138), Size = UDim2.new(1, 0, 0, 20), TextColor3 = Color3.fromHex("#ffd23f"), Parent = face })
+	end
+	local boards = Ui.new("Frame", { Position = UDim2.fromOffset(24, 166), Size = UDim2.new(1, -48, 0, 160), BackgroundTransparency = 1, Parent = face })
+	boardColumn(boards, "THIS SERVER", e.server or {}, 0)
+	boardColumn(boards, "ALL TIME", e.all or {}, 216)
+	Ui.buy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(150, 40), Parent = face }, "OK", "green", closeCard)
+	card = shadow
+	local mine = shadow
+	task.delay(20, function()
+		if card == mine then
+			closeCard()
+		end
+	end)
+end
+
+-- ---------- Events ----------
+
+local function onEvent(e: any)
+	if type(e) ~= "table" then
+		return
+	end
+	if e.op == "count" then
+		closeCard()
+		stop()
+		route = TrialRoutes.get(e.route)
+		if not route then
+			return
+		end
+		points = e.points or {}
+		goAt = e.goAt
+		nextIdx = 1
+		showTimer()
+		setCp()
+		drawRings()
+	elseif e.op == "go" then
+		startAt = e.startAt
+		goAt = nil
+		bigText("GO!", Color3.fromHex("#7CFC6A"))
+		safe(function()
+			Sfx.countdown(true)
+		end)
+	elseif e.op == "cp" then
+		if not route then
+			return
+		end
+		local p = points[e.i]
+		if p then
+			burst(p)
+		end
+		nextIdx = e.i + 1
+		setCp()
+		drawRings()
+		safe(function()
+			Sfx.coin()
+		end)
+	elseif e.op == "done" then
+		local p = points[#points]
+		if p then
+			burst(p)
+		end
+		stop()
+		showCard(e)
+		safe(function()
+			Sfx.win()
+		end)
+	elseif e.op == "cancel" then
+		stop()
+		toast(WHY[e.why] or "Time trial stopped.")
+		if e.why == "false" then
+			safe(function()
+				Sfx.error()
+			end)
+		end
+	end
+end
+
+-- (tools/emulate/trials.luau feeds events straight in, for previews.)
+Trials._event = onEvent
+
+function Trials.start()
+	task.spawn(function()
+		local remotes = ReplicatedStorage:WaitForChild("Cartopia")
+		local r = remotes:WaitForChild("Trial", 60) :: RemoteEvent?
+		if not r then
+			return
+		end
+		remote = r
+		r.OnClientEvent:Connect(function(e: any)
+			safe(function()
+				onEvent(e)
+			end)
+		end)
+	end)
+	RunService.RenderStepped:Connect(function()
+		if not route then
+			return
+		end
+		local now = workspace:GetServerTimeNow()
+		if goAt then
+			local left = math.ceil(goAt - now)
+			if left ~= lastCount and left >= 1 and left <= 3 then
+				lastCount = left
+				bigText(tostring(left), Color3.fromHex("#ffd23f"))
+				safe(function()
+					Sfx.countdown(false)
+				end)
+			end
+			if timeLabel then
+				Ui.setText(timeLabel, "0.00")
+			end
+		elseif startAt and timeLabel then
+			Ui.setText(timeLabel, TrialRoutes.format((now - startAt) * 1000))
+		end
+	end)
+end
+
+return Trials
