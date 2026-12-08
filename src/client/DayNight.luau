@@ -59,7 +59,9 @@ end
 
 -- look.ts DAY, DUSK and NIGHT (the town's keys).
 local DAY = key({ sun = "#ffd9a2", sunIntensity = 1.8, sky = "#cfd2ea", ground = "#b09868", hemi = 0.74, env = 0.4, exposure = 0.94, contrast = 1.01, saturation = 0.96, vibrance = 0.12, highlights = { 0.05, 0.022, -0.02 }, bloom = 0.32, threshold = 0.95 })
-local DUSK = key({ sun = "#ff9a50", sunIntensity = 1.85, sky = "#b890c8", ground = "#74563e", hemi = 0.52, env = 0.3, exposure = 0.97, contrast = 1.07, saturation = 1.08, vibrance = 0.18, highlights = { 0.1, 0.04, -0.045 }, bloom = 0.85, threshold = 0.72 })
+-- DUSK is a notch softer than the web's for Roblox (sun #ff9a50 at 1.85, bloom 0.85): its strong
+-- orange sun and glow washed the whole view gold and turned light ground near white.
+local DUSK = key({ sun = "#ffb478", sunIntensity = 1.5, sky = "#b890c8", ground = "#74563e", hemi = 0.52, env = 0.3, exposure = 0.93, contrast = 1.07, saturation = 1.0, vibrance = 0.12, highlights = { 0.05, 0.02, -0.025 }, bloom = 0.5, threshold = 0.85 })
 -- NIGHT is lifted for Roblox: at the web's own numbers (moon 0.38, saturation 0.6) Roblox's light
 -- left the town near black for the nine minutes of every twenty that are night, and a winter
 -- blizzard on top blacked it out. The moon here is brighter and the colour stays, so the town
@@ -236,8 +238,8 @@ local function apply(now: number)
 	air.Offset = 0
 	air.Color = haze or look.sky
 	air.Decay = haze or look.ground
-	air.Glare = dusk * 0.6
-	air.Haze = 0.5 + dusk
+	air.Glare = dusk * 0.3
+	air.Haze = 0.5 + dusk * 0.5
 end
 
 function DayNight.start()
