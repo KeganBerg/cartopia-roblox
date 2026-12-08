@@ -257,6 +257,56 @@ local function build(at: CFrame, parent: Instance): Carousel
 			end
 		end
 	end
+	-- The rest of the square (polish pass, 2026-12-08): lamp posts along both long edges, benches
+	-- facing the carousel and the teleport pad, and low hedges with flowers down the short sides.
+	-- Nothing solid but the benches' seats, so cars and players never snag.
+	local POST = Color3.fromHex("#1f4d4a")
+	local WOOD = Color3.fromHex("#b5764a")
+	local HEDGE = Color3.fromHex("#4f8f34")
+	for _, lx in { -88, 0, 88 } do
+		for _, sz in { -1, 1 } do
+			local c = square * CFrame.new(lx, 0, sz * (half.Y + 4))
+			if math.abs(lx) == 88 then
+				-- Beside the corner planters, not on them.
+				c = square * CFrame.new(lx - math.sign(lx) * 12, 0, sz * (half.Y + 6))
+			end
+			block(folder, "LampFoot", Vector3.new(3, 1.2, 3), c * CFrame.new(0, 0.6, 0), POST)
+			disc(folder, "LampPost", 0.6, 15, c * CFrame.new(0, 8, 0), POST)
+			block(folder, "LampBand", Vector3.new(1.8, 0.6, 1.8), c * CFrame.new(0, 4, 0), GOLD)
+			block(folder, "LampCap", Vector3.new(3.2, 0.8, 3.2), c * CFrame.new(0, 17.6, 0), POST)
+			block(folder, "Lantern", Vector3.new(2.2, 2.4, 2.2), c * CFrame.new(0, 16, 0), CREAM, Enum.Material.Neon)
+			block(folder, "LampTop", Vector3.new(1.4, 1.4, 1.4), c * CFrame.new(0, 18.6, 0), GOLD, nil, Enum.PartType.Ball)
+			-- A little pennant on the post, in the bunting's colours.
+			block(folder, "Pennant", Vector3.new(0.15, 2.2, 3), c * CFrame.new(0, 12.5, 1.8), FLAGS[(lx // 88 + sz + 3) % #FLAGS + 1], Enum.Material.Fabric)
+		end
+	end
+	local function bench(c: CFrame)
+		local seat = block(folder, "BenchSeat", Vector3.new(8, 0.6, 2.4), c * CFrame.new(0, 1.9, 0), WOOD, Enum.Material.WoodPlanks)
+		seat.CanCollide = true
+		block(folder, "BenchBack", Vector3.new(8, 1.8, 0.4), c * CFrame.new(0, 3.3, 1.1), WOOD, Enum.Material.WoodPlanks)
+		for _, s in { -1, 1 } do
+			block(folder, "BenchLeg", Vector3.new(0.6, 1.8, 2.2), c * CFrame.new(s * 3.4, 0.9, 0.1), POST)
+		end
+	end
+	-- `at` is the carousel; the pad stands Square.PAD - Square.CRATES further along.
+	for _, x in { 0, Square.PAD - Square.CRATES } do
+		for _, sz in { -1, 1 } do
+			for _, dx in { -7, 7 } do
+				-- Facing the middle line of the square (each bench's back away from it).
+				bench(at * CFrame.new(x + dx, 0, sz * 36) * CFrame.Angles(0, if sz > 0 then 0 else math.pi, 0))
+			end
+		end
+	end
+	for _, sx in { -1, 1 } do
+		local c = square * CFrame.new(sx * (half.X + 1), 0, 0)
+		local run = half.Y * 2 - 16
+		block(folder, "HedgeBox", Vector3.new(5, 1.6, run), c * CFrame.new(0, 0.8, 0), Color3.fromHex("#8d6e63"), Enum.Material.WoodPlanks)
+		block(folder, "Hedge", Vector3.new(4.2, 3, run - 1), c * CFrame.new(0, 2.6, 0), HEDGE, Enum.Material.Grass)
+		for f = 0, 5 do
+			local z = (f + 0.5) / 6 * (run - 4) - (run - 4) / 2
+			block(folder, "Flower", Vector3.new(1.3, 1.3, 1.3), c * CFrame.new(0, 4.3, z), FLAGS[(f + (sx + 1)) % #FLAGS + 1], nil, Enum.PartType.Ball)
+		end
+	end
 	-- The crates, from the depot, each with a puff of sparkles in its colour for its peek.
 	local shows, sparkles = {}, {}
 	for i, def in list do
