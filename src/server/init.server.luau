@@ -104,6 +104,7 @@ local Admin = require(script.Admin)
 local Rave = require(script.Rave)
 local LiveEvents = require(script.LiveEvents)
 local Codes = require(script.Codes)
+local Rolls = require(script.Rolls)
 
 local AUTOSAVE = 5 * 60 -- seconds; well inside Saves.LOCK_TTL
 local TICK = 1 -- seconds between town clock ticks, as on the web
@@ -1976,6 +1977,217 @@ Players.PlayerRemoving:Connect(function(player)
 	codes:forget(player.UserId)
 end)
 
+local rollsInfo: (Player) -> any
+-- Lucky Roll (server/Rolls, odds in shared/RollOdds): free car rolls earned by playing, luck
+-- potions, a shout-out and server luck for big pulls, and this week's rarest pulls.
+local rolls: any
+do
+	local RollOdds = require(ReplicatedStorage.Shared:WaitForChild("RollOdds")) :: any
+	local data = require(Game.data) :: any
+	local gameStore = require(Game.store).useGame
+	local store: any = nil
+	pcall(function()
+		store = DataStoreService:GetDataStore("Rolls_v1")
+	end)
+	local mem: { [number]: any } = {}
+	local shoutEvent = Instance.new("RemoteEvent")
+	shoutEvent.Name = "RollShout"
+	shoutEvent.Parent = remotes
+	local board = Boards.new("Rolls", {
+		ordered = function(name: string): any
+			return DataStoreService:GetOrderedDataStore(name)
+		end,
+		plain = function(name: string): any
+			return DataStoreService:GetDataStore(name)
+		end,
+	}, os.clock)
+	local function week(): string
+		return data.weekKey(os.time() * 1000)
+	end
+	-- The board keeps the lowest value: 1e6 / X, so the rarest pull is first.
+	local function boardValue(x: number): number
+		return 1e6 / x
+	end
+	local function carName(model: string): string
+		local def = data.carDef(model)
+		return if def then def.name else model
+	end
+	local rand = Random.new()
+	rolls = Rolls.new({
+		now = os.time,
+		rand = function(): number
+			return rand:NextNumber()
+		end,
+		load = function(userId: number): any
+			if not store then
+				return mem[userId]
+			end
+			local ok, v = pcall(function()
+				return store:GetAsync(`u_{userId}`)
+			end)
+			if not ok then
+				return false
+			end
+			return v
+		end,
+		save = function(userId: number, rec: any)
+			if not store then
+				mem[userId] = table.clone(rec)
+				return
+			end
+			pcall(function()
+				store:SetAsync(`u_{userId}`, rec)
+			end)
+		end,
+		level = function(userId: number): number
+			local ok, lv = pcall(function()
+				return towns:save(userId).level
+			end)
+			return if ok and type(lv) == "number" then lv else 1
+		end,
+		grant = function(userId: number, model: string): any
+			if not towns:isOpen(userId) then
+				return nil
+			end
+			local def = data.carDef(model)
+			if not def then
+				return nil
+			end
+			local ok, got = pcall(towns._with, towns, userId, function(s: any): any
+				for _, c in s.cars or {} do
+					if c.model == model then
+						-- A duplicate pays back part of its price (gems for a car sold for gems).
+						local coins = math.floor((def.price or 0) * RollOdds.DUPE_SHARE)
+						local bucks = if coins == 0 then math.ceil((def.bucks or 0) * RollOdds.DUPE_SHARE) else 0
+						local stats = table.clone(s.stats or {})
+						stats.coinsEarned = (stats.coinsEarned or 0) + coins
+						gameStore.setState({ coins = (s.coins or 0) + coins, bucks = (s.bucks or 0) + bucks, stats = stats, updatedAt = now() })
+						return { dupe = true, coins = if coins > 0 then coins else nil, bucks = if bucks > 0 then bucks else nil }
+					end
+				end
+				local cars = table.clone(s.cars or {})
+				local colors = def.colors or { "#e53935" }
+				local uid = "r" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+				table.insert(cars, { uid = uid, model = model, color = colors[rand:NextInteger(1, #colors)], upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
+				local stats = table.clone(s.stats or {})
+				stats.carsBought = (stats.carsBought or 0) + 1
+				gameStore.setState({ cars = cars, stats = stats, updatedAt = now() })
+				return { dupe = false }
+			end)
+			if not ok then
+				warn(`[Cartopia] roll grant: {got}`)
+				return nil
+			end
+			saveId(userId)
+			local player = Players:GetPlayerByUserId(userId)
+			if player then
+				push(player, true)
+			end
+			return got
+		end,
+		shout = function(userId: number, model: string, x: number)
+			local player = Players:GetPlayerByUserId(userId)
+			local tier = RollOdds.tierOf(model)
+			workspace:SetAttribute("ServerLuckUntil", os.time() + RollOdds.SERVER_SECONDS)
+			shoutEvent:FireAllClients({
+				id = userId,
+				name = if player then player.DisplayName else "Someone",
+				model = model,
+				car = carName(model),
+				x = x,
+				tier = if tier then tier.id else nil,
+				seconds = RollOdds.SERVER_SECONDS,
+			})
+		end,
+		board = function(userId: number, model: string, x: number)
+			local player = Players:GetPlayerByUserId(userId)
+			task.spawn(function()
+				pcall(function()
+					board:submit(week(), userId, boardValue(x), { town = if player then player.DisplayName else "", car = model })
+				end)
+			end)
+		end,
+		changed = function(userId: number, rec: any)
+			local player = Players:GetPlayerByUserId(userId)
+			if player then
+				player:SetAttribute("Rolls", rec.rolls)
+				local n = 0
+				for _, v in rec.potions do
+					n += v
+				end
+				player:SetAttribute("RollPotions", n)
+			end
+		end,
+	})
+	-- Goal chests and level ups give potions.
+	towns.onChange = function(userId: number, before: any, after: any)
+		if not rolls:has(userId) then
+			return
+		end
+		local bq, aq = before.quests, after.quests
+		if type(aq) == "table" then
+			if aq.dayChest and not (type(bq) == "table" and bq.dayChest) then
+				rolls:chest(userId, "daily")
+			end
+			if aq.weekChest and not (type(bq) == "table" and bq.weekChest) then
+				rolls:chest(userId, "weekly")
+			end
+		end
+		if type(before.level) == "number" and type(after.level) == "number" and after.level > before.level and after.level - before.level <= Generous.GIFT_MAX_JUMP then
+			rolls:levelUp(userId, before.level, after.level)
+		end
+	end
+	-- Time played: a roll every 30 seconds (checked every 5), and a write every few minutes.
+	task.spawn(function()
+		local since = 0
+		while true do
+			task.wait(5)
+			rolls:tick(5)
+			since += 5
+			if since >= 180 then
+				since = 0
+				for _, p in Players:GetPlayers() do
+					task.spawn(rolls.flush, rolls, p.UserId)
+				end
+			end
+		end
+	end)
+	Players.PlayerAdded:Connect(function(player)
+		-- Once their town is open (so a roll can go in its garage).
+		for _ = 1, 60 do
+			if not player.Parent then
+				return
+			end
+			if towns:isOpen(player.UserId) and rolls:join(player.UserId) then
+				return
+			end
+			task.wait(5)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		writing += 1
+		pcall(rolls.leave, rolls, player.UserId)
+		writing -= 1
+	end)
+	-- The machine's menu: the stash, potions, luck and odds, and this week's rarest pulls.
+	function rollsInfo(player: Player): any
+		local info = rolls:info(player.UserId)
+		if not info then
+			return nil
+		end
+		local ok, b = pcall(board.board, board, week(), player.UserId, 10)
+		local rows = {}
+		if ok and type(b) == "table" then
+			for _, r in b.top or {} do
+				local x = math.floor(1e6 / r.t + 0.5)
+				table.insert(rows, { name = r.town or "", car = carName(r.car or ""), model = r.car, x = x, me = r.owner == player.UserId })
+			end
+		end
+		info.board = rows
+		return info
+	end
+end
+
 socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 	if not towns:isOpen(player.UserId) or leaving[player] then
 		return false, "town not loaded"
@@ -2109,6 +2321,19 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return nil, if r == "limit" then "like limit" elseif r == "already" then "liked" else "no"
 			end
 			return { likes = meet:likes(arg) }, nil
+		elseif op == "rolls" then
+			-- Lucky Roll's menu (server/Rolls).
+			local info = rollsInfo(player)
+			return info, if info then nil else "busy"
+		elseif op == "roll" then
+			local got, why = rolls:roll(player.UserId)
+			if got then
+				got.info = rolls:info(player.UserId)
+			end
+			return got, why
+		elseif op == "drink" then
+			local ok, why = rolls:drink(player.UserId, arg)
+			return if ok then rolls:info(player.UserId) else nil, why
 		elseif op == "codes" then
 			-- The Codes menu: the like count, the like goals and the codes they've used.
 			local info = codes:info(player.UserId)

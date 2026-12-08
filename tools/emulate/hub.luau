@@ -118,4 +118,7 @@ cam("stunt-above", Vector3.new(-120, 260, 160), Vector3.new(-480, 0, 480), 55)
 cam("stunt-kicker", Vector3.new(-330, 22, 352), Vector3.new(-520, 6, 340), 70)
 cam("stunt-loop", Vector3.new(-420, 30, 560), Vector3.new(-500, 24, 620), 70)
 cam("stunt-board", Vector3.new(-150, 18, 150), Vector3.new(-276, 28, 276), 60)
+-- The Lucky Roll machine (shared/RollMachine) in the -x, +z stall slot: from the path, and close.
+cam("roll", Vector3.new(-34, 16, 168), Vector3.new(-62, 12, 208), 70)
+cam("roll-close", Vector3.new(-48, 9, 186), Vector3.new(-62, 13, 208), 70)
 print("cameras written")
