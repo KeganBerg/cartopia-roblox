@@ -388,32 +388,9 @@ local function soundRows(row: (number) -> Frame, redraw: () -> ())
 	end)
 end
 
--- The web's segmented picker (.seg.set-seg): the picked one white, the rest on the blue-grey track.
+-- The web's segmented picker (.seg.set-seg): Ui.seg, set in the row.
 local function seg(row: Frame, items: { { id: string, label: string } }, value: string, onPick: (string) -> ())
-	local box = Ui.new("Frame", { Name = "Seg", Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 1, -12), BackgroundColor3 = Ui.SEG, Parent = row }, { Ui.corner(12) })
-	local n = #items
-	for i, it in items do
-		local sel = it.id == value
-		local b = Ui.new("TextButton", {
-			Name = it.id,
-			Text = "",
-			AutoButtonColor = false,
-			Position = UDim2.new((i - 1) / n, 3, 0, 3),
-			Size = UDim2.new(1 / n, -6, 1, -6),
-			BackgroundColor3 = Ui.WHITE,
-			BackgroundTransparency = if sel then 0 else 1,
-			Parent = box,
-		}, { Ui.corner(9) })
-		if sel then
-			Ui.stroke(1, Ui.BLACK, 0.85).Parent = b
-		end
-		Ui.text({ Text = it.label, TextSize = 14, TextColor3 = if sel then Ui.INK else Color3.fromHex("#546e7a"), Size = UDim2.fromScale(1, 1), Parent = b })
-		b.Activated:Connect(function()
-			if not sel then
-				onPick(it.id)
-			end
-		end)
-	end
+	Ui.seg(row, { Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 1, -12) }, items, value, onPick)
 end
 
 -- Graphics (lib/prefs.ts GRAPHICS), worded for what each does here (client/Prefs): Saver turns the

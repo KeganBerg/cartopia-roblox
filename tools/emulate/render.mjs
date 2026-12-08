@@ -478,7 +478,9 @@ function fill(node) {
   if (node.bg == null || node.bgT >= 1) return null
   if (!node.grad) return rgba(node.bg, node.bgT)
   const g = node.grad, n = g.stops.length
-  const stops = g.stops.map(([t, c], i) => rgba(c, 1 - (1 - node.bgT) * (1 - (g.t0 + (g.t1 - g.t0) * t))) + ' ' + (t * 100).toFixed(1) + '%')
+  // Roblox tints a UIGradient's colours by the frame's own BackgroundColor3 (white leaves them).
+  const mul = (c) => { const a = parseInt(c, 16), b = parseInt(node.bg, 16); return [16, 8, 0].map((k) => Math.round(((a >> k) & 255) * ((b >> k) & 255) / 255).toString(16).padStart(2, '0')).join('') }
+  const stops = g.stops.map(([t, c], i) => rgba(mul(c), 1 - (1 - node.bgT) * (1 - (g.t0 + (g.t1 - g.t0) * t))) + ' ' + (t * 100).toFixed(1) + '%')
   return 'linear-gradient(' + (g.rot + 90) + 'deg,' + stops.join(',') + ')'
 }
 // A ViewportFrame's picture: its own little scene, drawn from its camera with the frame's lighting.
