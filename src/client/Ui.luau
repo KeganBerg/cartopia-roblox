@@ -428,6 +428,51 @@ function Ui.textWidth(text: string, size: number): number
 	return TextService:GetTextSize(Ui.translate(text), size, Enum.Font.FredokaOne, Vector2.new(10000, 1000)).X
 end
 
+-- One sizing scale for menu controls, so buttons stay in proportion across menus (phone first):
+-- seg: a segmented picker's height; sm: a small row button; md: a normal action; lg: a menu's one
+-- main button (Buy, Race). Text sizes go with them.
+Ui.SIZE = { seg = 34, sm = 32, md = 40, lg = 48 }
+Ui.TEXT = { seg = 14, sm = 14, md = 16, lg = 18 }
+
+-- The web's segmented picker (.seg): one rounded blue-grey track, the picked choice a raised white
+-- pill on it. Compact filter switches (Leaderboards, Settings) instead of rows of big buttons.
+-- props: Position/Size/LayoutOrder/Name for the track (height defaults to Ui.SIZE.seg).
+function Ui.seg(parent: Instance, props: { [string]: any }, items: { { id: string, label: string } }, value: string, onPick: (string) -> ()): Frame
+	local box = Ui.new("Frame", { Name = "Seg", Size = UDim2.new(1, 0, 0, Ui.SIZE.seg), BackgroundColor3 = Ui.SEG, Parent = parent }, { Ui.corner(12) })
+	for k, v in props do
+		if k ~= "TextSize" then
+			(box :: any)[k] = v
+		end
+	end
+	local n = #items
+	local textSize = props.TextSize or Ui.TEXT.seg
+	for i, it in items do
+		local sel = it.id == value
+		local b = Ui.new("TextButton", {
+			Name = it.id,
+			Text = "",
+			AutoButtonColor = false,
+			Position = UDim2.new((i - 1) / n, 3, 0, 3),
+			Size = UDim2.new(1 / n, -6, 1, -6),
+			BackgroundColor3 = Ui.WHITE,
+			BackgroundTransparency = if sel then 0 else 1,
+			Parent = box,
+		}, { Ui.corner(9) })
+		-- A pill, not a game button: no hover grow or press bounce.
+		b:SetAttribute("NoMotion", true)
+		if sel then
+			Ui.stroke(1, Ui.BLACK, 0.85).Parent = b
+		end
+		Ui.text({ Text = it.label, TextSize = textSize, TextColor3 = if sel then Ui.INK else Color3.fromHex("#546e7a"), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, -8, 1, 0), Parent = b })
+		b.Activated:Connect(function()
+			if not sel then
+				onPick(it.id)
+			end
+		end)
+	end
+	return box
+end
+
 -- The web's SheetTabs: a row of tabs, each as wide as its label (flex: 1 0 auto), sharing out the
 -- room left so they reach the row's ends; when they don't fit, the row scrolls sideways and a ›
 -- button at its edge shows there are more. The picked one is yellow with a navy outline, the rest

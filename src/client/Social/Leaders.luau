@@ -87,37 +87,27 @@ function Leaders.draw(list: Instance, kit: any, state: any)
 		Leaders.draw(list, kit, state)
 	end
 
-	-- The switches: what the board counts, and all time or this week.
-	local controls = Ui.new("Frame", { Name = "Controls", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 124), BackgroundTransparency = 1, Parent = list })
-	local w = 1 / #METRICS
-	for i, m in METRICS do
-		local on = m.id == state.metric
-		Ui.buy({ Name = m.id, Position = UDim2.new(w * (i - 1), 2, 0, 0), Size = UDim2.new(w, -4, 0, 38), Parent = controls }, `{m.icon} {m.label}`, if on then "green" else "garage", function()
-			if state.metric ~= m.id then
-				state.metric = m.id
-				redraw()
-			end
-		end, 15)
+	-- The switches: what the board counts, then all time or this week beside players or crews.
+	-- Compact segmented pills (Ui.seg), so the results get the room.
+	local H = Ui.SIZE.seg
+	local controls = Ui.new("Frame", { Name = "Controls", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, H * 2 + 8), BackgroundTransparency = 1, Parent = list })
+	local metrics = {}
+	for _, m in METRICS do
+		table.insert(metrics, { id = m.id, label = `{m.icon} {m.label}` })
 	end
-	for i, p in { { id = "all", label = "All time" }, { id = "week", label = "This week" } } do
-		local on = p.id == state.period
-		Ui.buy({ Name = p.id, Position = UDim2.new(0.5 * (i - 1), 2, 0, 44), Size = UDim2.new(0.5, -4, 0, 36), Parent = controls }, p.label, if on then "green" else "garage", function()
-			if state.period ~= p.id then
-				state.period = p.id
-				redraw()
-			end
-		end, 15)
-	end
+	Ui.seg(controls, { Name = "Metric", Size = UDim2.new(1, 0, 0, H) }, metrics, state.metric, function(id)
+		state.metric = id
+		redraw()
+	end)
+	Ui.seg(controls, { Name = "Period", Position = UDim2.fromOffset(0, H + 8), Size = UDim2.new(0.5, -4, 0, H) }, { { id = "all", label = "All time" }, { id = "week", label = "This week" } }, state.period, function(id)
+		state.period = id
+		redraw()
+	end)
 	-- Players or crews (web: "Ranked by members combined").
-	for i, p in { { id = "players", label = "Players" }, { id = "crews", label = "Crews" } } do
-		local on = p.id == state.scope
-		Ui.buy({ Name = p.id, Position = UDim2.new(0.5 * (i - 1), 2, 0, 86), Size = UDim2.new(0.5, -4, 0, 36), Parent = controls }, p.label, if on then "green" else "garage", function()
-			if state.scope ~= p.id then
-				state.scope = p.id
-				redraw()
-			end
-		end, 15)
-	end
+	Ui.seg(controls, { Name = "Scope", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, H + 8), Size = UDim2.new(0.5, -4, 0, H) }, { { id = "players", label = "Players" }, { id = "crews", label = "Crews" } }, state.scope, function(id)
+		state.scope = id
+		redraw()
+	end)
 	if state.period == "week" then
 		kit.note(list, 2, `⏳ Gains since Monday. Resets in {resetsIn()}.`)
 	end

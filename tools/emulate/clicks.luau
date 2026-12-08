@@ -7161,6 +7161,7 @@ do
 		end
 		hud.ctx.close()
 		hud.openPanel("friends", "leaders")
+		shot("menu-leaders", nil)
 		local switch = hud.gui:FindFirstChild("crews", true)
 		if not switch then
 			problem("no Crews switch on the leaderboard")
