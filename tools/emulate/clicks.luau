@@ -2154,6 +2154,46 @@ if SHOTS then
 	hud.openPanel("friends")
 	shot("panel-friends", nil)
 	hud.ctx.close()
+	-- The warp pad's picker (Popups/Warp), from the HUD's 🌀 WARP button: home, a surprise, the
+	-- towns here and friends' towns.
+	do
+		local warp = hud.gui:FindFirstChild("WarpButton", true)
+		if not warp then
+			bad += 1
+			print("WARP: no WARP button on the HUD")
+		else
+			-- (Any picker the button pass left behind goes first.)
+			for _, old in hud.gui:GetDescendants() do
+				if old.Name == "WarpPicker" then
+					old:Destroy()
+				end
+			end
+			signalFor(if warp:IsA("TextButton") then warp else warp:FindFirstChildWhichIsA("TextButton", true), "Activated"):Fire()
+			Emu.resumeWaits()
+			local picker = hud.gui:FindFirstChild("WarpPicker", true) or player.PlayerGui:FindFirstChild("WarpPicker", true)
+			local names = {}
+			for _, d in (if picker then picker:GetDescendants() else {}) do
+				if d:IsA("TextLabel") and (d.Text == "Rosaville" or d.Text == "Milo" or d.Text == "My Town" or d.Text == "Surprise me!") then
+					names[d.Text] = true
+				end
+			end
+			if not (names["My Town"] and names["Rosaville"] and names["Milo"] and names["Surprise me!"]) then
+				bad += 1
+				print("WARP: the picker is missing towns")
+			else
+				print("warp: picker lists home, a surprise, Rosaville and friends")
+			end
+			-- (The HUD hides and shows the WARP button with Drive each frame; frames don't run here.)
+			local holder = hud.gui:FindFirstChild("Warp", true)
+			if holder then
+				holder.Visible = true
+			end
+			shot("panel-warp", nil)
+			if picker then
+				picker:Destroy()
+			end
+		end
+	end
 	-- Where Roblox allows sharing: the invite button and its reward.
 	player:SetAttribute("PolicyReady", true)
 	player:SetAttribute("PolicySharing", true)
