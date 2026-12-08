@@ -137,7 +137,8 @@ function Hud.start()
 		if view.X < 2 or view.Y < 2 then
 			view = Vector2.new(REF_W, REF_H)
 		end
-		local s = math.clamp(math.min(view.X / REF_W, view.Y / REF_H), 0.55, 1)
+		-- Phones stop at 0.66 (was 0.55): taps and words stay big enough; menus fit the rest.
+		local s = math.clamp(math.min(view.X / REF_W, view.Y / REF_H), 0.66, 1)
 		scale.Scale = s
 		root.Size = UDim2.fromOffset(view.X / s, view.Y / s)
 		-- Roblox's own buttons (menu, chat) sit in the top bar's left end: start below them there.
@@ -237,7 +238,7 @@ function Hud.start()
 	})
 	-- A counter pill: icon, the number, and the green + (all of it opens "how to get more").
 	local function counter(order: number, icon: string, onClick: () -> ()): TextLabel
-		local shadow, face = Ui.pill({ Size = UDim2.fromOffset(115, 28), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = order, Parent = pills })
+		local shadow, face = Ui.pill({ Size = UDim2.fromOffset(115, 30), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = order, Parent = pills })
 		local row = Ui.new("TextButton", {
 			Name = "Row",
 			Text = "",
@@ -245,16 +246,17 @@ function Hud.start()
 			ZIndex = 2,
 			BackgroundTransparency = 1,
 			Position = UDim2.fromOffset(0, -3),
-			Size = UDim2.fromOffset(0, 28),
+			Size = UDim2.fromOffset(0, 30),
 			AutomaticSize = Enum.AutomaticSize.X,
 			Parent = shadow,
 		}, {
-			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
-			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 10) }),
+			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
+			-- The coin (gem, part) is bigger than the pill and pokes out past its left end.
+			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, -7), PaddingRight = UDim.new(0, 10) }),
 		})
 		local _ = face
-		Icons.picture(icon, row, 24).LayoutOrder = 1
-		local value = Ui.text({ Name = "Value", Text = "0", TextSize = 17, Size = UDim2.fromOffset(0, 28), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, Shadow = 2, ShadowColor = Ui.BLACK, ShadowTransparency = 0.55, Parent = row })
+		Icons.picture(icon, row, 34).LayoutOrder = 1
+		local value = Ui.text({ Name = "Value", Text = "0", TextSize = 19, Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, Stroke = 1.5, StrokeColor = Ui.LINE, Shadow = 2, Parent = row })
 		local plusSlot = Ui.new("Frame", { Size = UDim2.fromOffset(22, 20), BackgroundTransparency = 1, LayoutOrder = 3, Parent = row })
 		local plus = Ui.new("Frame", { Position = UDim2.fromOffset(4, 2), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = Ui.WHITE, Parent = plusSlot }, {
 			Ui.corner(6),
@@ -405,7 +407,7 @@ function Hud.start()
 		local _, face = Ui.button({ Position = UDim2.fromOffset(9, 15), Size = UDim2.fromOffset(48, 48), Parent = holder }, colors, onClick, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6, shade = 0.82 })
 		local mid = Color3.fromHex(c[1]):Lerp(Color3.fromHex(c[2]), 0.5)
 		Icons.draw(icon, face, 31, Ui.WHITE, mid, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-		Ui.text({ Text = label, TextSize = 14, Position = UDim2.fromOffset(-10, 64), Size = UDim2.new(1, 20, 0, 16), Shadow = 2, Stroke = 0.6, Parent = holder })
+		Ui.text({ Text = label, TextSize = 15, Position = UDim2.fromOffset(-10, 64), Size = UDim2.new(1, 20, 0, 16), Shadow = 2, Stroke = 1.5, StrokeColor = LINE, Parent = holder })
 		-- Where the tutorial's hand points (client/Popups/Tutorial): "shop", "cars", "edit".
 		face:SetAttribute("Tut", string.lower(label))
 		return holder
@@ -441,16 +443,16 @@ function Hud.start()
 	end, { radius = 18, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.55, shade = 0.82 })
 	raceFace:SetAttribute("Tut", "race")
 	Icons.draw("flag", raceFace, 30, Ui.WHITE, Color3.fromHex("#5cce47"), UDim2.new(0.5, 0, 0, 6), Vector2.new(0.5, 0))
-	Ui.text({ Text = "RACE", TextSize = 20, Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 22), Shadow = 2, Stroke = 0.6, Parent = raceFace })
+	Ui.text({ Text = "RACE", TextSize = 22, Position = UDim2.fromOffset(0, 33), Size = UDim2.new(1, 0, 0, 22), Shadow = 2.5, Stroke = 2, StrokeColor = Color3.fromHex("#14501a"), Parent = raceFace })
 
 	-- Drive: hops in your race car to drive round the shared world (server/Drive), with the camera
 	-- behind it; My Town always brings you back to the view over your own town, wherever you were.
 	local walk = Ui.new("Frame", { Name = "Walk", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -26, 1, -250), Size = UDim2.fromOffset(60, 78), BackgroundTransparency = 1, Parent = root })
 	local walkLabel: TextLabel
 	local walkIcon: GuiObject? = nil
-	local _, walkFace = Ui.button({ Name = "WalkButton", Position = UDim2.fromOffset(2.5, 5.5), Size = UDim2.fromOffset(55, 55), Parent = walk }, "white", function()
+	local _, walkFace = Ui.button({ Name = "WalkButton", Position = UDim2.fromOffset(2.5, 5.5), Size = UDim2.fromOffset(55, 55), Parent = walk }, "gem", function()
 		TownCamera.setWalking(not TownCamera.isWalking())
-	end, { radius = 16, stroke = 2.5, drop = 3, split = 0.5, flat = true })
+	end, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6 })
 	-- The car (or the town), centred in the tile: a baked picture, as emoji sit high and to one side.
 	local function setWalkIcon(kind: string)
 		if walkIcon then
@@ -461,7 +463,7 @@ function Hud.start()
 		walkIcon.Position = UDim2.fromScale(0.5, 0.5)
 	end
 	setWalkIcon("car")
-	walkLabel = Ui.text({ Text = "DRIVE", TextSize = 13, Position = UDim2.fromOffset(-10, 62), Size = UDim2.new(1, 20, 0, 16), Shadow = 2, Stroke = 0.6, Parent = walk })
+	walkLabel = Ui.text({ Text = "DRIVE", TextSize = 15, Position = UDim2.fromOffset(-10, 63), Size = UDim2.new(1, 20, 0, 16), Shadow = 2, Stroke = 1.5, StrokeColor = LINE, Parent = walk })
 	TownCamera.onWalking(function(on: boolean)
 		setWalkIcon(if on then "town" else "car")
 		Ui.setText(walkLabel, if on then "MY TOWN" else "DRIVE")
@@ -476,24 +478,25 @@ function Hud.start()
 	-- over Drive, which it leaves as it is. The first couple of times a toast says how to steer.
 	local cam = Ui.new("Frame", { Name = "FreeCam", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -26, 1, -334), Size = UDim2.fromOffset(60, 62), BackgroundTransparency = 1, Parent = root })
 	local camTips = 0
-	local _, camFace = Ui.button({ Name = "FreeCamButton", Position = UDim2.fromOffset(2.5, 5.5), Size = UDim2.fromOffset(55, 55), Parent = cam }, "white", function()
+	local _, camFace = Ui.button({ Name = "FreeCamButton", Position = UDim2.fromOffset(2.5, 5.5), Size = UDim2.fromOffset(55, 55), Parent = cam }, "navy", function()
 		local on = not TownCamera.isFree()
 		TownCamera.setFree(on)
 		if on and TownCamera.isFree() and camTips < 2 then
 			camTips += 1
 			toast(if UserInputService.TouchEnabled then "Pinch to zoom · two fingers to turn and tilt" else "WASD to fly · Space up, Shift down · Ctrl for speed")
 		end
-	end, { radius = 16, stroke = 2.5, drop = 3, split = 0.5, flat = true })
-	local camIcon = Icons.draw("orbit", camFace, 32, Ui.BLUE, Color3.fromHex("#f3f7fc"), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	end, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6 })
+	local NAVY_MID = Color3.fromHex("#2a426c")
+	local camIcon = Icons.draw("orbit", camFace, 32, Ui.WHITE, NAVY_MID, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	TownCamera.onFree(function(on: boolean)
 		camIcon:Destroy()
-		camIcon = Icons.draw(if on then "birdseye" else "orbit", camFace, 32, if on then Ui.WHITE else Ui.BLUE, Color3.fromHex("#f3f7fc"), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		camIcon = Icons.draw(if on then "birdseye" else "orbit", camFace, 32, Ui.WHITE, if on then Color3.fromHex("#4a97f0") else NAVY_MID, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 		local g = camFace:FindFirstChildOfClass("UIGradient")
 		if g then
 			g:Destroy()
 		end
-		local c = if on then { "#6ab4ff", "#3a86ea" } else Ui.colors("white")
-		Ui.gradient(c[1], c[2], 0.5).Parent = camFace
+		local c = if on then { "#6ab4ff", "#3a86ea" } else Ui.colors("navy")
+		Ui.gradient(c[1], c[2]).Parent = camFace
 	end)
 	TownCamera.onWalking(function(on: boolean)
 		if on then
@@ -556,10 +559,10 @@ function Hud.start()
 	end)
 
 	local dock = Ui.new("Frame", { Name = "Dock", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -26, 1, -104), Size = UDim2.fromOffset(60, 136), BackgroundTransparency = 1, Parent = root })
-	local _, goalsFace = Ui.button({ Name = "Goals", Position = UDim2.fromOffset(2.5, 2.5 + 3), Size = UDim2.fromOffset(55, 55), Parent = dock }, "white", function()
+	local _, goalsFace = Ui.button({ Name = "Goals", Position = UDim2.fromOffset(2.5, 2.5 + 3), Size = UDim2.fromOffset(55, 55), Parent = dock }, "garage", function()
 		openPanel("goals")
-	end, { radius = 16, stroke = 2.5, drop = 3, split = 0.5, flat = true })
-	Icons.draw("goals", goalsFace, 34, Ui.BLUE, Color3.fromHex("#f3f7fc"), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	end, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6 })
+	Icons.draw("goals", goalsFace, 34, Ui.WHITE, Color3.fromHex("#3e86ea"), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	goalsFace:SetAttribute("Tut", "goals")
 	TapTip.hold(goalsFace, "Goals")
 	local goalBadge = Ui.new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 8, 0, -8), Size = UDim2.fromOffset(18, 18), BackgroundColor3 = Color3.fromHex("#ff5252"), Visible = false, ZIndex = 3, Parent = goalsFace }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
@@ -567,9 +570,9 @@ function Hud.start()
 	-- The gift bell (web GiftBell): friends' helps, gifts and new postcards waiting (server/Mail
 	-- keeps the count in the player's "Mail" attribute). Opens the mail once a session by itself.
 	local bell = Ui.new("Frame", { Name = "GiftBell", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -96, 1, -207), Size = UDim2.fromOffset(50, 50), BackgroundTransparency = 1, Visible = false, Parent = root })
-	local _, bellFace = Ui.button({ Name = "Bell", Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(48, 48), Parent = bell }, "white", function()
+	local _, bellFace = Ui.button({ Name = "Bell", Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(48, 48), Parent = bell }, "chat", function()
 		openPanel("gifts")
-	end, { radius = 14, stroke = 2.5, drop = 3, split = 0.5, flat = true })
+	end, { radius = 14, stroke = 3, drop = 4, dark = 0.3 })
 	Ui.text({ Text = "🎁", TextSize = 26, Size = UDim2.fromScale(1, 1), Parent = bellFace })
 	local bellBadge = Ui.new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 8, 0, -8), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Color3.fromHex("#e53935"), ZIndex = 3, Parent = bellFace }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
 	local bellText = Ui.text({ Text = "", TextSize = 12, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = bellBadge })
@@ -577,9 +580,9 @@ function Hud.start()
 	-- The challenge bell (web ChallengeBell): live drag races other players here have asked for
 	-- (client/LiveDuels). It sits beside the gift bell, or in its place when there's no mail.
 	local duelBell = Ui.new("Frame", { Name = "RaceBell", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -96, 1, -207), Size = UDim2.fromOffset(50, 50), BackgroundTransparency = 1, Visible = false, Parent = root })
-	local _, duelFace = Ui.button({ Name = "Bell", Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(48, 48), Parent = duelBell }, "white", function()
+	local _, duelFace = Ui.button({ Name = "Bell", Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(48, 48), Parent = duelBell }, "garage", function()
 		openPanel("invites")
-	end, { radius = 14, stroke = 2.5, drop = 3, split = 0.5, flat = true })
+	end, { radius = 14, stroke = 3, drop = 4, dark = 0.3 })
 	Ui.text({ Text = "🏁", TextSize = 26, Size = UDim2.fromScale(1, 1), Parent = duelFace })
 	local duelBadge = Ui.new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 8, 0, -8), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Color3.fromHex("#e53935"), ZIndex = 3, Parent = duelFace }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
 	local duelText = Ui.text({ Text = "", TextSize = 12, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = duelBadge })

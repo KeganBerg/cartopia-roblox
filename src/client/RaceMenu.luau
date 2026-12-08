@@ -393,15 +393,25 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			return { pos = UDim2.new(x, UDim.new(0, top)), size = UDim2.new(w, UDim.new(0, h)) }
 		end
 		-- A lane's heading (.rm-lane-h).
+		-- A ribbon: navy, outlined, with the lane's name in thick white letters.
+		local LANE_COLORS = { ["📖 Story"] = { "#ffb547", "#f07b0e" }, ["📅 Events"] = { "#ff6b6b", "#d6283b" }, ["🎮 Free play"] = { "#b48cff", "#7444d9" } }
 		local function laneHead(text: string)
-			Ui.text({ Text = text, TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(2, y), Size = UDim2.new(1, -4, 0, 24), Parent = canvas })
-			y += 24 + 8
+			local c = LANE_COLORS[text] or Ui.COLORS.garage
+			local w = math.ceil(Ui.textWidth(text, 20)) + 36
+			local _, face = Ui.shadowed({ Name = "Lane", Position = UDim2.fromOffset(2, y + 3), Size = UDim2.fromOffset(w, 30) }, { radius = 10, stroke = 2.5, drop = 3, colors = "navy" })
+			face:FindFirstChildOfClass("UIGradient"):Destroy()
+			Ui.gradient(c[1], c[2]).Parent = face
+			Ui.new("Frame", { Name = "Gloss", BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.6, Position = UDim2.fromOffset(8, 2), Size = UDim2.new(1, -16, 0, 3), Parent = face }, { Ui.round() })
+			Ui.text({ Text = text, TextSize = 20, Size = UDim2.fromScale(1, 1), Stroke = 2, Shadow = 2, Parent = face })
+			;(face.Parent :: Frame).Parent = canvas
+			y += 30 + 3 + 12
 		end
 
 		-- A tile: navy outline, a gloss along the top, and its picture under the words.
 		local function hubTile(where: any, name: string, onClick: (() -> ())?): any
-			local shadow, face = Ui.shadowed({ Name = name, Position = where.pos, Size = where.size, Parent = canvas }, { radius = 18, stroke = 3, drop = 4, dark = 0.35, class = "TextButton", color = Ui.WHITE })
+			local shadow, face = Ui.shadowed({ Name = name, Position = where.pos, Size = where.size, Parent = canvas }, { radius = 18, stroke = 3.5, drop = 5, dark = 0.35, class = "TextButton", color = Ui.WHITE })
 			face.ClipsDescendants = true
+			Ui.new("Frame", { Name = "Ring", BackgroundTransparency = 1, Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 1, -4), ZIndex = 9, Active = false, Parent = face }, { Ui.corner(16), Ui.stroke(2.5, Ui.WHITE, 0.15) })
 			if onClick then
 				face.Activated:Connect(onClick)
 			end
@@ -415,11 +425,11 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local function hubTag(face: GuiObject, text: string, color: string, inset: boolean?)
 			-- A pill set in from the corner, so the tile's rounded, clipped edge never cuts it.
 			local _ = inset
-			local w = math.ceil(Ui.textWidth(text, 13)) + 22
+			local w = math.ceil(Ui.textWidth(text, 15)) + 24
 			local base = Color3.fromHex(color)
-			local f = Ui.new("Frame", { Name = "Tag", Position = UDim2.fromOffset(9, 9), Size = UDim2.fromOffset(w, 24), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = face }, { Ui.round(), Ui.stroke(2, Ui.LINE) })
+			local f = Ui.new("Frame", { Name = "Tag", Position = UDim2.fromOffset(9, 9), Size = UDim2.fromOffset(w, 27), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = face }, { Ui.round(), Ui.stroke(2.5, Ui.LINE) })
 			Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(base:Lerp(Ui.WHITE, 0.25), base), Parent = f })
-			Ui.text({ Text = text, TextSize = 13, Size = UDim2.fromScale(1, 1), Stroke = 2, Shadow = 1.5, ZIndex = 4, Parent = f })
+			Ui.text({ Text = text, TextSize = 15, Size = UDim2.fromScale(1, 1), Stroke = 2, Shadow = 2, ZIndex = 4, Parent = f })
 		end
 		-- A dark chip of small text (.rm-meta).
 		local function chip(parent: Instance, text: string, props: { [string]: any })
@@ -432,7 +442,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			return f
 		end
 		local function title(face: GuiObject, text: string, bottom: number, size: number?)
-			return Ui.text({ Text = text, TextSize = size or 24, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Bottom, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -bottom), Size = UDim2.new(1, -24, 0, 60), Stroke = 2.5, Shadow = 3, ZIndex = 4, Parent = face })
+			return Ui.text({ Text = text, TextSize = (size or 24) + 2, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Bottom, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -bottom), Size = UDim2.new(1, -24, 0, 60), Stroke = 3, Shadow = 3.5, ZIndex = 4, Parent = face })
 		end
 		-- The tiles' pictures move, as the web's race clips play behind its tiles (TileClip): the
 		-- road streams away under the cars, the start lights count down to green and the gantry
@@ -693,7 +703,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		-- ── The Next race card: the next campaign race, else this week's event, else the next Pro
 		-- Tour leg, else a quick race (hubModes.nextRace). Its button is the screen's one big button.
 		local pick = if list == nil then "loading" else hubModes.nextRace(if nextRace then nextRace - 1 else -1, evWon < events.EVENT_RACES, tourOpen)
-		local leadH = if phone then 240 else 220
+		local leadH = if phone then 196 else 220
 		local lead = hubTile({ pos = UDim2.fromOffset(0, y), size = UDim2.new(1, 0, 0, leadH) }, "Lead", nil)
 		do
 			local hero: { [string]: any }
