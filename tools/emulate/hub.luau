@@ -26,6 +26,10 @@ if process.env.NO_MESHES == nil then
 	Builder.loadMeshes(1)
 end
 
+-- SEASON=winter (etc.) previews another season than the catalog's.
+if process.env.SEASON then
+	emu.require(RS.Shared.Models.Catalog).SEASON = process.env.SEASON
+end
 TownView.sharedGround = true
 local world = World.build(game.Workspace, TownView.MEADOW, function(p)
 	TownView.groundTexture(p, "meadow", Vector3.new(80, 0, 80))

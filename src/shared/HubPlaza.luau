@@ -31,11 +31,22 @@ local HEDGE_LIGHT = Color3.fromHex("#6fbb45")
 local TRUNK = Color3.fromHex("#7a4b2c")
 local TILE_A = Color3.fromHex("#f0a35e")
 local TILE_B = Color3.fromHex("#fbd36b")
-local FLOWERS = { "#ff5c8a", "#ffd23f", "#b06cff", "#ffffff", "#ff8a3d" }
+-- Blooms in the flower beds by season (winter: snow and holly berries).
+local FLOWERS: { [string]: { string } } = {
+	summer = { "#ff5c8a", "#ffd23f", "#b06cff", "#ffffff", "#ff8a3d" },
+	fall = { "#ff8a3d", "#ffd23f", "#c2185b", "#ffb627", "#e8452c" },
+	spring = { "#ffa9c9", "#fff176", "#b39ddb", "#ffffff", "#81d4fa" },
+	winter = { "#f4f8fb", "#d32f2f", "#f4f8fb", "#e53935", "#ffffff" },
+}
+-- Hedges and the beds' bushes by season: (main, lighter). Winter's are snow-dusted evergreens.
+local HEDGES: { [string]: { Color3 } } = {
+	winter = { Color3.fromHex("#3f6f4a"), Color3.fromHex("#e9f0f4") },
+	fall = { Color3.fromHex("#5c8a34"), Color3.fromHex("#b5a33a") },
+}
 -- Tree crowns by season (Catalog.SEASON), bright and few.
 local LEAVES: { [string]: { string } } = {
 	fall = { "#ff7a1a", "#e8452c", "#ffb627", "#f05a28" },
-	winter = { "#f4f8fb", "#dfe9ef", "#3f7a4f" },
+	winter = { "#f4f8fb", "#e6eef3", "#f4f8fb" }, -- snow-laden crowns over evergreen (see tree)
 	spring = { "#ffa9c9", "#8fd14f", "#ff8fb8", "#6fc243" },
 	summer = { "#5cb83a", "#7bcf48", "#47a23a", "#8edb57" },
 }
@@ -255,26 +266,27 @@ end
 
 -- A raised round flower bed: a terracotta drum with a cream rim, soil, a round bush in the middle
 -- and blooms round it.
-local function planter(m: Instance, at: Vector3, rng: Random)
+local function planter(m: Instance, at: Vector3, rng: Random, flowers: { string }, bush: Color3)
 	drum(m, "Planter", 34, 4.5, at, TERRACOTTA, { CastShadow = true })
 	drum(m, "PlanterRim", 36, 1, at + Vector3.new(0, 4.5, 0), CREAM)
 	drum(m, "Soil", 31, 0.6, at + Vector3.new(0, 5.3, 0), SOIL, { CanCollide = false })
-	ball(m, "Bush", 14, at + Vector3.new(0, 10, 0), HEDGE_LIGHT, { CanCollide = false, CastShadow = true })
+	ball(m, "Bush", 14, at + Vector3.new(0, 10, 0), bush, { CanCollide = false, CastShadow = true })
 	for k = 0, 6 do
 		local a = k * math.pi * 2 / 7 + rng:NextNumber(-0.2, 0.2)
 		local r = rng:NextNumber(10, 12)
-		local c = Color3.fromHex(FLOWERS[(k % #FLOWERS) + 1])
+		local c = Color3.fromHex(flowers[(k % #flowers) + 1])
 		ball(m, "Bloom", rng:NextNumber(4.4, 5.6), at + Vector3.new(math.cos(a) * r, 7.2, math.sin(a) * r), c, { CanCollide = false })
 	end
 end
 
 -- A fat round tree: a thick trunk and a crown of three overlapping balls in the season's colours.
-local function tree(m: Instance, at: Vector3, size: number, leaves: { string }, rng: Random)
+local function tree(m: Instance, at: Vector3, size: number, leaves: { string }, rng: Random, winter: boolean)
 	local trunk = part(m, "Trunk", Vector3.new(size * 0.55, size * 0.2, size * 0.2), CFrame.new(at + Vector3.new(0, size * 0.27, 0)) * UP, TRUNK)
 	trunk.Shape = Enum.PartType.Cylinder
 	local c = Color3.fromHex(leaves[rng:NextInteger(1, #leaves)])
 	local h, s, v = c:ToHSV()
-	local dark = Color3.fromHSV(h, s, v * 0.82)
+	-- (In winter the lower ball is the evergreen under the snow.)
+	local dark = if winter then Color3.fromHex("#3f6f4a") else Color3.fromHSV(h, s, v * 0.82)
 	ball(m, "Crown", size * 0.78, at + Vector3.new(0, size * 0.8, 0), c, { CanCollide = false, CastShadow = true })
 	local a = rng:NextNumber(0, math.pi * 2)
 	ball(m, "Crown", size * 0.55, at + Vector3.new(math.cos(a) * size * 0.3, size * 0.62, math.sin(a) * size * 0.3), dark, { CanCollide = false })
@@ -288,7 +300,9 @@ function HubPlaza.build(hub: Instance, top: number, season: string?, skip: Vecto
 	m.Name = "Plaza"
 	m.Parent = hub
 	local rng = Random.new(11)
-	local leaves = LEAVES[season or "summer"] or LEAVES.summer
+	local now = if season and LEAVES[season] then season else "summer"
+	local leaves = LEAVES[now]
+	local hedge = HEDGES[now] or { HEDGE, HEDGE_LIGHT }
 	fountain(m, top)
 	-- An arch over each road into the square, facing out along it.
 	for _, d in { Vector3.new(0, 0, -1), Vector3.new(0, 0, 1), Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0) } do
@@ -310,14 +324,14 @@ function HubPlaza.build(hub: Instance, top: number, season: string?, skip: Vecto
 	-- Flower beds on the lawn between the paths, round hedges along the lawn's edge.
 	local lawnTop = top + 0.8
 	for _, q in { Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) } do
-		planter(m, q.Unit * 104 + Vector3.new(0, lawnTop, 0), rng)
+		planter(m, q.Unit * 104 + Vector3.new(0, lawnTop, 0), rng, FLOWERS[now], hedge[2])
 	end
 	for k = 0, 3 do
 		for _, off in { 18, 30, 60, 72 } do
 			local a = k * math.pi / 2 + math.rad(off)
 			local r = LAWN_R - 8
 			local d = rng:NextNumber(10, 13)
-			ball(m, "Hedge", d, Vector3.new(math.cos(a) * r, lawnTop + d * 0.35, math.sin(a) * r), if off % 20 == 0 then HEDGE_LIGHT else HEDGE, { CanCollide = false })
+			ball(m, "Hedge", d, Vector3.new(math.cos(a) * r, lawnTop + d * 0.35, math.sin(a) * r), if off % 20 == 0 then hedge[2] else hedge[1], { CanCollide = false })
 		end
 	end
 	-- Trees in the square's corners, outside the round path (but the Hall of Fame's).
@@ -325,7 +339,7 @@ function HubPlaza.build(hub: Instance, top: number, season: string?, skip: Vecto
 		if not (skip and q.X == skip.X and q.Z == skip.Z) then
 			for _, spot in { { 212, 212 }, { 232, 170 }, { 170, 232 }, { 196, 150 }, { 150, 196 } } do
 				local at = Vector3.new(q.X * (spot[1] + rng:NextNumber(-6, 6)), top, q.Z * (spot[2] + rng:NextNumber(-6, 6)))
-				tree(m, at, rng:NextNumber(30, 40), leaves, rng)
+				tree(m, at, rng:NextNumber(30, 40), leaves, rng, now == "winter")
 			end
 		end
 	end
