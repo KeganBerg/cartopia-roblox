@@ -27,7 +27,7 @@ function ____exports.seasonOf(month, southern)
     return ORDER[(i + (if southern then 2 else 0)) % 4 + 1]
 end
 local function currentSeason()
-    local pin = if type(location) ~= "nil" then __TS__New(URLSearchParams, location.search).get("season") else nil
+    local pin = nil or (if type(location) ~= "nil" then __TS__New(URLSearchParams, location.search).get("season") else nil)
     if pin == "winter" or pin == "spring" or pin == "summer" or pin == "fall" then
         return pin
     end
@@ -38,7 +38,7 @@ local function currentSeason()
 end
 ____exports.SEASON = currentSeason()
 local function seasonProgress()
-    local pin = if type(location) ~= "nil" then __TS__New(URLSearchParams, location.search).get("seasonT") else nil
+    local pin = nil or (if type(location) ~= "nil" then __TS__New(URLSearchParams, location.search).get("seasonT") else nil)
     if pin ~= nil and not __TS__NumberIsNaN(__TS__Number(pin)) then
         return math.max(
             0,

@@ -99,7 +99,7 @@ ____exports.FEEL = {
         rain = 0,
         snow = 1,
         cloud = 0.8,
-        haze = 0.8,
+        haze = 0.6,
         wind = 1,
         dust = 0
     },
