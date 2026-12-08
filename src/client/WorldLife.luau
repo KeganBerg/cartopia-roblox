@@ -21,6 +21,7 @@ local Catalog = require(Shared.Models:WaitForChild("Catalog")) :: any
 local TownCamera = require(script.Parent:WaitForChild("TownCamera")) :: any
 local CarDetail = require(script.Parent:WaitForChild("CarDetail"))
 local HallOfFame = require(script.Parent:WaitForChild("HallOfFame"))
+local TownSquare = require(Shared:WaitForChild("TownSquare")) :: any
 
 -- Leaves for the season the models were made in (Catalog.SEASON), like the countryside's trees.
 local LEAVES: { [string]: { string } } = {
@@ -470,6 +471,10 @@ local function buildStretch(g: Grid, folder: Folder, along: "x" | "z", line: num
 				local r = rng:NextNumber()
 				local out = rng:NextNumber(20, 90)
 				local p = at(s + rng:NextNumber(-55, 55), if rng:NextNumber() < 0.7 then other else side, out)
+				if TownSquare.covers(p.X, p.Z, 12) then
+					-- Not on a town square (shared/TownSquare).
+					continue
+				end
 				if r < 0.6 then
 					tree(p, rng:NextNumber(14, 22))
 				elseif r < 0.8 then

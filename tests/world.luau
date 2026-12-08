@@ -3,6 +3,7 @@
 -- position is found on the right plot.
 
 local World = require("../src/server/World")
+local TownSquare = require("../src/shared/TownSquare")
 
 local function expectEq(a, b, what)
 	if a ~= b then
@@ -39,5 +40,27 @@ return function(test)
 		end
 		expectEq(World.plotAtXZ(0, 0), nil, "the hub")
 		expectEq(World.plotAtXZ(4000, 0), nil, "past the last ring")
+	end)
+
+	test("world: every town square sits between its town and the road, on the hub side", function()
+		local verge = World.PITCH / 2 - (World.ROAD_W / 2 + 3)
+		for i = 0, World.COUNT - 1 do
+			local ox, oz = World.originXZ(i)
+			local x0, x1, z0, z1 = TownSquare.rectXZ(ox, oz)
+			local dx, dz = TownSquare.toHubXZ(ox, oz)
+			-- Toward the hub: the gate's road (World.gate picks the same way).
+			assert(math.abs(dx) + math.abs(dz) == 1, `square {i}: no way to the hub`)
+			assert(math.abs(ox + dx * World.PITCH) + math.abs(oz + dz * World.PITCH) < math.abs(ox) + math.abs(oz), `square {i} faces away from the hub`)
+			-- Outside the town's furthest land (+-560), inside the road's kerb.
+			local lo, hi = if dx ~= 0 then x0 - ox else z0 - oz, if dx ~= 0 then x1 - ox else z1 - oz
+			local near, far = math.min(math.abs(lo), math.abs(hi)), math.max(math.abs(lo), math.abs(hi))
+			assert(near > 560, `square {i} reaches into its town`)
+			assert(far <= verge + 0.01, `square {i} runs onto the road`)
+			local mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
+			assert(TownSquare.covers(mx, mz), `square {i} not covered`)
+			expectEq(World.plotAtXZ(mx, mz), i, `square {i}'s plot`)
+		end
+		assert(not TownSquare.covers(0, 0), "the hub")
+		assert(not TownSquare.covers(World.PITCH, 0), "a town's middle")
 	end)
 end
