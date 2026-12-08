@@ -89,6 +89,7 @@ local World = require(script.World)
 local Landscape = require(script.Landscape)
 local Stunts = require(script.Stunts)
 local Trials = require(script.Trials)
+local Soccer = require(script.Soccer)
 local AwayTowns = require(script.AwayTowns)
 local TownSquare = require(ReplicatedStorage.Shared.TownSquare)
 local Drive = require(script.Drive)
@@ -550,6 +551,8 @@ do
 end
 -- Time trials on the world's roads (server/Trials): start gates, checkpoints, best-time boards.
 Trials.start(remotes, world, World.PITCH)
+-- Car Soccer beside the hub (server/Soccer): the ball, the goals and the scoreboard. No rewards.
+Soccer.start(world)
 local views: { [Player]: any } = {}
 local slots: { [number]: Player } = {}
 -- Towns of friends and crewmates who aren't in this server, shown read-only on spare plots

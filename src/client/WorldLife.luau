@@ -24,6 +24,7 @@ local HallOfFame = require(script.Parent:WaitForChild("HallOfFame"))
 local TownSquare = require(Shared:WaitForChild("TownSquare")) :: any
 local TownLink = require(Shared:WaitForChild("TownLink")) :: any
 local StuntPark = require(Shared:WaitForChild("StuntPark")) :: any
+local SoccerField = require(Shared:WaitForChild("SoccerField")) :: any
 
 -- Leaves for the season the models were made in (Catalog.SEASON), like the countryside's trees.
 local LEAVES: { [string]: { string } } = {
@@ -445,7 +446,7 @@ local function buildStretch(g: Grid, folder: Folder, along: "x" | "z", line: num
 			-- shared/TownLink).
 			local face = if along == "x" then (if side > 0 then math.pi else 0) else (if side > 0 then -math.pi / 2 else math.pi / 2)
 			local lamp = at(s, side, 6)
-			if not TownLink.covers(lamp.X, lamp.Z, 8) and not StuntPark.inside(lamp.X, lamp.Z, 8) then
+			if not TownLink.covers(lamp.X, lamp.Z, 8) and not StuntPark.inside(lamp.X, lamp.Z, 8) and not SoccerField.inside(lamp.X, lamp.Z, 8) then
 				place("prop:lamp", lamp, face, 2.2)
 			end
 			-- Something growing further out: mostly trees in little clumps.
@@ -454,7 +455,7 @@ local function buildStretch(g: Grid, folder: Folder, along: "x" | "z", line: num
 				local r = rng:NextNumber()
 				local out = rng:NextNumber(20, 90)
 				local p = at(s + rng:NextNumber(-55, 55), if rng:NextNumber() < 0.7 then other else side, out)
-				if TownSquare.covers(p.X, p.Z, 12) or TownLink.covers(p.X, p.Z, 12) or StuntPark.inside(p.X, p.Z, 12) then
+				if TownSquare.covers(p.X, p.Z, 12) or TownLink.covers(p.X, p.Z, 12) or StuntPark.inside(p.X, p.Z, 12) or SoccerField.inside(p.X, p.Z, 40) then
 					-- Not on a town square (shared/TownSquare), a spur road (shared/TownLink) or the
 					-- hub's stunt park (shared/StuntPark).
 					continue
