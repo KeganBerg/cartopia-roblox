@@ -122,7 +122,8 @@ if skyStep then
 	-- far land cut back past them as in the shared world.
 	if process.env.WORLD then
 		local World = emu.require(SSS.Server.World)
-		World.build(folder, roblox.Color3.fromHex("#8c9a43"))
+		local Cat = emu.require(RS.Shared.Models.Catalog)
+		World.build(folder, roblox.Color3.fromHex(Cat.MEADOW), nil, roblox.Color3.fromHex(Cat.GRASS))
 		local w = folder:FindFirstChild("World")
 		local reach = (w:GetAttribute("Rings") + 0.5) * w:GetAttribute("Pitch") + 600
 		Horizon.draw(Vector3.new(0, 0, 0), folder, reach)

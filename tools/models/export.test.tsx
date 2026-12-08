@@ -67,8 +67,12 @@ vi.mock('./scene/LakeLife', async (load) => ({ ...((await load()) as object), La
 // player's screen blends toward the next season itself from its own date.
 // (vi.hoisted: vi.mock calls run before the rest of the file.)
 const pureSeason = vi.hoisted(() => (season: string | null) => async (load: () => Promise<unknown>) => {
-  const m = (await load()) as { SEASON: string; PALETTES: Record<string, unknown> }
-  const s = season ?? m.SEASON
+  const m = (await load()) as { SEASON: string; PALETTES: Record<string, unknown>; seasonOf: (month: number) => string }
+  // Today's season by the calendar (northern half, as the servers run on UTC), not m.SEASON: the
+  // web's vite.config pins VITE_TEST_SEASON=fall for its own tests, which this export runs under,
+  // so m.SEASON is always 'fall' here and the whole world was baked in autumn all winter.
+  // RBX_SEASON=<season> overrides it for a preview.
+  const s = season ?? process.env.RBX_SEASON ?? m.seasonOf(new Date().getUTCMonth() + 1)
   return { ...m, SEASON: s, PAL: m.PALETTES[s], SEASON_MIX: { other: s, mix: 0 } }
 })
 vi.mock('./scene/season', pureSeason(null))
