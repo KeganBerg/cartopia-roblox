@@ -99,6 +99,18 @@ return function(test)
 		expectEq(store.data.town_1.save.coins, 3, "stored coins")
 	end)
 
+	test("saves: a Studio play test's lock never keeps the owner out of the live game", function()
+		local store = fakeStore()
+		local studio, live = saves(store, Saves.STUDIO_JOB), saves(store, "A")
+		studio:load(1)
+		studio:write(1, { coins = 4 }) -- Studio closed without letting the lock go
+		expectEq(live:load(1).coins, 4, "the live server takes over at once")
+		expectEq(studio:write(1, { coins = 0 }), false, "the Studio test can't write over it")
+		local ok, err = pcall(studio.load, studio, 1)
+		expectEq(ok, false, "a Studio test can't take a live server's lock")
+		expectEq(err.reason, "locked", "why")
+	end)
+
 	test("saves: retries through DataStore errors", function()
 		local store = fakeStore()
 		local a = saves(store, "A")

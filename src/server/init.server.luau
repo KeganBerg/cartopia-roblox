@@ -100,7 +100,7 @@ local TICK = 1 -- seconds between town clock ticks, as on the web
 
 local saves = Saves.new({
 	store = DataStoreService:GetDataStore("Towns_v1"),
-	job = if RunService:IsStudio() then "studio" else game.JobId,
+	job = if RunService:IsStudio() then Saves.STUDIO_JOB else game.JobId,
 	now = os.time,
 })
 local towns = Towns.new(require(Game.store), now, require(Game.lib_sound))
