@@ -3383,6 +3383,14 @@ if battles.crew then
 	towns:_with(1, function(s)
 		s.fuel = math.max(s.fuel, 50)
 	end)
+	-- Races already run this war, so the battlefield has streaks: my 3-star win and a loss, and
+	-- Rosa's 1-star win.
+	for _, r in { { 1, "You", "bot1", 0.9 }, { 1, "You", "bot2", 1.05 }, { 2, "Rosa", "bot3", 0.995 } } do
+		local st = battles.desk:attackStart(r[1], battles.crew, r[3], 8)
+		if st then
+			battles.desk:attackFinish(r[1], battles.crew, r[2], st, st.their * r[4], true)
+		end
+	end
 	local wf, _, wres = runRace("war", { [60] = true }, function()
 		hud.openPanel("friends", "clan")
 		Emu.resumeWaits()
@@ -3397,7 +3405,8 @@ if battles.crew then
 			end
 		end
 		local map = hud.gui:FindFirstChild("WarMap", true)
-		if not map or not map:FindFirstChild("Them", true) then
+		local field = map and map:FindFirstChild("Field", true)
+		if not field or not field:FindFirstChild("Spotbot1") or not map:FindFirstChild("Streak1", true) then
 			table.insert(warProblems, "no war map with their racers")
 		end
 		local sf = map and map:FindFirstAncestorWhichIsA("ScrollingFrame")
@@ -3416,7 +3425,7 @@ if battles.crew then
 	end)
 	local x = battles.desk:battleOf(battles.crew)
 	local raced = x and battles.desk:attacks(x, battles.crew)
-	if not wres or not raced or #raced ~= 1 then
+	if not wres or not raced or #raced ~= 4 then
 		table.insert(warProblems, `the war race wasn't recorded ({wf} frames): {table.concat(calls, ", ")} {table.concat(handlerErrors, "; ")}`)
 	end
 	if not (wres and wres:FindFirstChild("WarStars", true)) then
