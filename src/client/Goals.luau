@@ -298,8 +298,9 @@ end
 type RowOpts = { icon: string, thumb: ((Frame) -> ())?, text: string, have: number, target: number, done: boolean, claimed: boolean?, wait: string?, onGo: () -> (), onClaim: () -> (), pay: any }
 local function row(ctx: any, list: Instance, order: number, o: RowOpts)
 	-- The card sits on the web's 0 2px 0 edge.
-	local edge = if o.done and not o.claimed then GREEN else Ui.EDGE
-	local shadow, r = Ui.shadowed({ Name = "Goal", LayoutOrder = order, Size = UDim2.new(1, 0, 0, ROW_H + 2), Parent = list }, {
+	-- A raised block: a 4px side in a deeper shade than the outline.
+	local edge = if o.done and not o.claimed then GREEN else Color3.fromHex("#a9bfdd")
+	local shadow, r = Ui.shadowed({ Name = "Goal", LayoutOrder = order, Size = UDim2.new(1, 0, 0, ROW_H + 4), Parent = list }, {
 		radius = 12,
 		stroke = 1.5,
 		drop = 0,
@@ -313,7 +314,7 @@ local function row(ctx: any, list: Instance, order: number, o: RowOpts)
 		ss.Color = edge
 		ss.Transparency = shadow.BackgroundTransparency
 	end
-	r.Size = UDim2.new(1, 0, 1, -2)
+	r.Size = UDim2.new(1, 0, 1, -4)
 	r.BackgroundTransparency = if o.claimed then 0.45 else 0
 	-- A building or car shows the real thing in a wider box (.goal-thumb); the rest an emoji.
 	local iconW, iconH = if o.thumb then 56 else 40, if o.thumb then 48 else 40
@@ -436,7 +437,7 @@ local function storyTab(ctx: any, list: Instance, s: any): number
 		head(list, order, `Story {claimed}/{total}`, claimed / math.max(1, total))
 	end
 	for _, g in store.activeGoals(s) do
-		add(ROW_H + 2)
+		add(ROW_H + 4)
 		row(ctx, list, order, {
 			icon = g.icon,
 			text = g.text,
@@ -463,7 +464,7 @@ local function storyTab(ctx: any, list: Instance, s: any): number
 	local xp = endless.endlessXp(s.level)
 	for _, g in active do
 		local kind = endless.KINDS[g.kind]
-		add(ROW_H + 2)
+		add(ROW_H + 4)
 		row(ctx, list, order, {
 			icon = if kind then kind.icon else "♾",
 			thumb = endlessThumb(s, g),
@@ -505,7 +506,7 @@ local function tasksTab(ctx: any, list: Instance, s: any, period: string): numbe
 		end
 		local have = store.taskProgress(s, period, slot)
 		order += 1
-		h += ROW_H + 2 + GAP
+		h += ROW_H + 4 + GAP
 		row(ctx, list, order, {
 			icon = d.icon,
 			text = store.taskText(period, slot),
@@ -577,7 +578,7 @@ local function eventTab(ctx: any, list: Instance, s: any): number
 	local h = 20 + GAP
 	for i, g in store.eventGoals(t) do
 		local locked = s.level < (g.level or 1)
-		h += ROW_H + 2 + GAP
+		h += ROW_H + 4 + GAP
 		row(ctx, list, i + 1, {
 			icon = g.icon,
 			text = if locked then `{g.text} (level {g.level})` else g.text,
