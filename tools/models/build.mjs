@@ -41,9 +41,13 @@ const MERGE_CHUNK = 700
 const MERGE_TRIS = 10000
 // The far land (horizon:land) reaches 15,000 studs out and is only ever seen from afar, so it
 // merges over bigger patches (a part can measure at most 2,048 studs).
-const HORIZON_CHUNK = 1400
+const HORIZON_CHUNK = 2000
 // and rounds its colours more coarsely, so fewer looks share each patch.
 const HORIZON_SHADE = 20
+// Then its looks are drawn together: each look takes the colour of the most-used look within this
+// distance (RGB, of 255) of it. Every look is a mesh per patch, so fewer looks are far fewer parts
+// (5,249 to about 1,900), and the land's main colours, the most used, stay exactly as they were.
+const HORIZON_NEAR = 34
 // Countryside colours are rounded to steps of this much (of 255) so near shades merge.
 const MERGE_SHADE = 14
 // Race venue pieces smaller than this (studs, longest side) are merged like the countryside, plain
@@ -593,12 +597,43 @@ export function convert(data) {
     return out
   }
 
+  // The far land's rounded looks (as mergeScenery rounds them), each mapped to the most-used look
+  // of the same kind within HORIZON_NEAR of its colour, weighing each look by its triangles.
+  function nearLooks(parts) {
+    const rounded = (id) => {
+      const l = looks[id - 1]
+      const q = '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(l.color.slice(i, i + 2), 16) / HORIZON_SHADE) * HORIZON_SHADE).toString(16).padStart(2, '0')).join('')
+      const key = JSON.stringify({ ...l, color: q })
+      return lookIds.get(key) ?? (looks.push({ ...l, color: q }), lookIds.set(key, looks.length), looks.length)
+    }
+    const weight = new Map()
+    for (const p of parts) {
+      if (p[0] !== 'm') continue
+      const id = rounded(p[11])
+      const m = loose.get(p[12])
+      weight.set(id, (weight.get(id) ?? 0) + (m ? m.idx.length / 3 : 1))
+    }
+    const rgb = (id) => [1, 3, 5].map((i) => parseInt(looks[id - 1].color.slice(i, i + 2), 16))
+    const kind = (id) => JSON.stringify({ ...looks[id - 1], color: null })
+    const reps = []
+    const map = new Map()
+    for (const [id] of [...weight].sort((a, b) => b[1] - a[1])) {
+      const c = rgb(id)
+      const rep = reps.find((r) => r.kind === kind(id) && Math.hypot(...r.c.map((x, k) => x - c[k])) <= HORIZON_NEAR)
+      if (rep) map.set(id, rep.id)
+      else reps.push({ id, c, kind: kind(id) })
+    }
+    return map
+  }
+
   // The countryside is thousands of small meshes (trees, tufts, crops). Drawn one part each it
   // would cost the frame rate, so its meshes are baked together: one mesh per patch of ground and
   // look, up to MERGE_TRIS triangles each. Blocks and other plain parts stay as they are.
   function mergeScenery(parts, owner) {
     const out = []
     const groups = new Map()
+    const horizon = owner.startsWith('horizon:')
+    const near = horizon ? nearLooks(parts) : null
     for (const p of parts) {
       if (p[0] !== 'm') {
         out.push(p)
@@ -609,7 +644,7 @@ export function convert(data) {
       const shade = owner.startsWith('horizon:') ? HORIZON_SHADE : MERGE_SHADE
       const q = '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(l.color.slice(i, i + 2), 16) / shade) * shade).toString(16).padStart(2, '0')).join('')
       const look = lookIds.get(JSON.stringify({ ...l, color: q })) ?? (looks.push({ ...l, color: q }), lookIds.set(JSON.stringify({ ...l, color: q }), looks.length), looks.length)
-      p[11] = look
+      p[11] = near?.get(look) ?? look
       const chunk = owner.startsWith('horizon:') ? HORIZON_CHUNK : MERGE_CHUNK
       const k = `${Math.floor(p[1] / chunk)},${Math.floor(p[3] / chunk)}/${look}`
       if (!groups.has(k)) groups.set(k, [])
@@ -617,7 +652,6 @@ export function convert(data) {
     }
     // The far land's pieces are huge (the terrain is one mesh, split only by colour), so its
     // triangles are sorted into patches one by one; elsewhere a piece goes whole to its patch.
-    const horizon = owner.startsWith('horizon:')
     for (const list of horizon ? regroup(groups) : groups.values()) {
       let pos = [], nrm = [], idx = []
       const flush = () => {
