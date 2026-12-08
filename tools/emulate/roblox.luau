@@ -54,6 +54,14 @@ pcall(roblox.implementMethod, "TextService", "GetTextSize", function(_, text, si
 	return roblox.Vector2.new(require("./gui").textWidth(text, size, family), size)
 end)
 
+-- JSON, with Lune's serde (the Hall of Fame reads its winners from an attribute: client/HallOfFame).
+pcall(roblox.implementMethod, "HttpService", "JSONDecode", function(_, text)
+	return require("@lune/serde").decode("json", text)
+end)
+pcall(roblox.implementMethod, "HttpService", "JSONEncode", function(_, value)
+	return require("@lune/serde").encode("json", value)
+end)
+
 -- Property change signals never fire here either.
 pcall(roblox.implementMethod, "Instance", "GetPropertyChangedSignal", function()
 	return signal()

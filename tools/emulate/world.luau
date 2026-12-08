@@ -104,6 +104,15 @@ end
 -- The traffic and verges on the roads (client WorldLife), run for a while round the driver.
 local WorldLife = emu.require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.WorldLife)
 pcall(Builder.useLibrary, 1)
+-- Last week's top three for the Hall of Fame on the hub (client/HallOfFame), as the server keeps them.
+local remotes = RS:FindFirstChild("Cartopia") or Instance.new("Folder")
+remotes.Name = "Cartopia"
+remotes.Parent = RS
+remotes:SetAttribute("HallOfFame", serde.encode("json", { week = "2026-W49", towns = {
+	{ id = 1, name = "Rosa", town = "Rosaville", level = 12, avg = 4.8, n = 31, place = 1, car = { uid = "a", model = "pip", color = "#d6283b" } },
+	{ id = 2, name = "Milo", town = "Milo Bay", level = 9, avg = 4.5, n = 18, place = 2, car = { uid = "b", model = "pip", color = "#2263d6" } },
+	{ id = 3, name = "Sunny", town = "Sunnydale", level = 7, avg = 4.2, n = 11, place = 3, car = { uid = "c", model = "pip", color = "#f5b400" } },
+} }))
 local stepRoads = WorldLife.attach(world)
 local eye = root.CFrame.Position
 for _ = 1, 30 * 20 do
@@ -158,4 +167,28 @@ for _, p in parts do
 end
 fs.writeFile("build/world-drive.json", serde.encode("json", { parts = near }))
 cam("drive", back.Position, (root.CFrame * CFrame.new(-160, 0, -260)).Position, 70)
+-- The Hall of Fame plaza, from beside the fountain.
+local hallParts = {}
+for _, p in parts do
+	local dx, dz = p.cf[1] - 168, p.cf[3] - 168
+	if math.sqrt(dx * dx + dz * dz) < 700 then
+		table.insert(hallParts, p)
+	end
+end
+fs.writeFile("build/world-hall.json", serde.encode("json", { parts = hallParts }))
+local hallBubbles = {}
+local hall = game.Workspace:FindFirstChild("HallOfFame")
+if hall then
+	for i = 1, 3 do
+		local plinth = hall:FindFirstChild(`Plinth{i}`)
+		local board = plinth and plinth:FindFirstChild("Board")
+		if board then
+			local at = plinth.CFrame.Position + board.StudsOffsetWorldSpace
+			table.insert(hallBubbles, { at = { at.X, at.Y, at.Z }, text = `{board.Frame.Town.Text}  {board.Frame.Line.Text}`, size = { 230, 44 } })
+		end
+	end
+	print(`hall of fame: {#hall:GetChildren()} pieces, sign "{hall.Sign.SurfaceGui.Sub.Text}"`)
+end
+fs.writeFile("build/world-hall-gui.json", '{"nodes":[],"bubbles":' .. serde.encode("json", hallBubbles) .. "}")
+cam("hall", Vector3.new(70, 34, 70), Vector3.new(175, 14, 175), 60)
 print("cameras written")

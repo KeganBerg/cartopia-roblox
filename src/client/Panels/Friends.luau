@@ -4,7 +4,7 @@
 -- Visit; playing Cartopia elsewhere: Join; elsewhere or offline: greyed; anyone not here: 🏘️ to see
 -- their town as they last left it, server/AwayTowns), then the
 -- other drivers in this server to visit and help. Leaderboards: client/Social/Leaders; the Car Meet:
--- client/Social/Meet; Crews: client/Social/Crew.
+-- client/Social/Meet; Crews: client/Social/Crew; Top Towns (Rate My Town): client/Social/Towns.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,6 +20,7 @@ local Remote = require(script.Parent.Parent.Remote)
 local Leaders = require(script.Parent.Parent.Social.Leaders)
 local MeetTab = require(script.Parent.Parent.Social.Meet)
 local CrewTab = require(script.Parent.Parent.Social.Crew)
+local TownsTab = require(script.Parent.Parent.Social.Towns)
 local Card = require(script.Parent.Parent.Social.Card)
 local Postcards = require(script.Parent.Parent.Social.Postcards)
 
@@ -143,13 +144,14 @@ end
 function Friends.open(ctx: any, arg: any?): Instance
 	local overlay, _sheet, body = Ui.panel(ctx.gui, "Social", { wide = true, onClose = ctx.close, bodyTop = 0 })
 	local soon: { [string]: string } = {}
-	local first = if arg == "leaders" or arg == "meet" or arg == "clan" then arg else "friends"
+	local first = if arg == "leaders" or arg == "meet" or arg == "clan" or arg == "towns" then arg else "friends"
 	local pick: (string) -> ()
 	local show: (string) -> ()
 	_, pick = Ui.tabs(body, {
 		{ id = "friends", label = "👫 Friends" },
 		{ id = "clan", label = "🛡️ Crew" },
 		{ id = "meet", label = "🚗 Meet" },
+		{ id = "towns", label = "⭐ Top Towns" },
 		{ id = "leaders", label = "🏅 Leaderboards" },
 	}, first, function(id)
 		if soon[id] then
@@ -362,6 +364,8 @@ function Friends.open(ctx: any, arg: any?): Instance
 			end }, leaderState)
 		elseif id == "meet" then
 			MeetTab.draw(list, { note = note, visit = visit, card = card, toast = ctx.toast }, meetState)
+		elseif id == "towns" then
+			TownsTab.draw(list, { row = row, heading = heading, note = note, visit = visit, card = card })
 		elseif id == "clan" then
 			CrewTab.draw(list, { heading = heading, note = note, card = card, toast = ctx.toast, ctx = ctx }, crewState)
 		else
