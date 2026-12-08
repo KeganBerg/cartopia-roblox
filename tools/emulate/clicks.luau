@@ -752,14 +752,13 @@ local function socialDesk(op, arg)
 			player:SetAttribute("Visiting", 2)
 			player:SetAttribute("Helped", table.concat(social:helped(1, 2), ","))
 			return social:townInfo(1, 2), nil
+		elseif op == "walk" and (arg == "square" or arg == "hub") then
+			-- On foot in their town square or on the hub (Warp menu).
+			return true, nil
 		elseif op == "visit" and (arg == 3 or arg == 4 or arg == 5) then
-			-- Friends not in this server (server/AwayTowns): Milo's and Ada's towns as last saved; Sam
-			-- never played.
-			if arg == 5 then
-				return nil, "no town"
-			end
+			-- Friends not in this server (server/AwayTowns): their towns as last saved.
 			local info = table.clone(social:townInfo(1, 2))
-			info.host, info.away, info.hostName = arg, true, if arg == 3 then "Milo" else "Ada"
+			info.host, info.away, info.hostName = arg, true, ({ [3] = "Milo", [4] = "Ada", [5] = "Sam" })[arg]
 			return info, nil
 		elseif op == "leaders" and type(arg) == "table" then
 			local save = towns:save(1)
@@ -2173,11 +2172,11 @@ if SHOTS then
 			local picker = hud.gui:FindFirstChild("WarpPicker", true) or player.PlayerGui:FindFirstChild("WarpPicker", true)
 			local names = {}
 			for _, d in (if picker then picker:GetDescendants() else {}) do
-				if d:IsA("TextLabel") and (d.Text == "Rosaville" or d.Text == "Milo" or d.Text == "My Town" or d.Text == "Surprise me!") then
+				if d:IsA("TextLabel") and (d.Text == "Rosaville" or d.Text == "Milo" or d.Text == "My Town" or d.Text == "Surprise me!" or d.Text == "Town center on foot") then
 					names[d.Text] = true
 				end
 			end
-			if not (names["My Town"] and names["Rosaville"] and names["Milo"] and names["Surprise me!"]) then
+			if not (names["My Town"] and names["Town center on foot"] and names["Rosaville"] and names["Milo"] and names["Surprise me!"]) then
 				bad += 1
 				print("WARP: the picker is missing towns")
 			else

@@ -684,10 +684,18 @@ end
 
 -- Walking (true): the avatar walks and jumps around the town with Roblox's usual controls and
 -- camera. Back to the town view (false): the view comes back over the middle of their own town.
-function TownCamera.setWalking(on: boolean)
+-- Set while setWalking(true, true) tells its listeners: a walk on foot (the Warp menu's town
+-- square and hub), so the HUD doesn't put them in their car as DRIVE does.
+local footWalk = false
+function TownCamera.isFootWalk(): boolean
+	return footWalk
+end
+
+function TownCamera.setWalking(on: boolean, onFoot: boolean?)
 	if walking == on then
 		return
 	end
+	footWalk = on and onFoot == true
 	-- Walking or driving takes the camera from the free view (the web's FreeCam is town-only too).
 	if on then
 		TownCamera.setFree(false)

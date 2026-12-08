@@ -424,7 +424,8 @@ function Hud.start()
 		setWalkIcon(if on then "town" else "car")
 		Ui.setText(walkLabel, if on then "MY TOWN" else "DRIVE")
 		-- The server puts them in their car, or takes them out and back home.
-		if not on or Players.LocalPlayer:GetAttribute("Driving") ~= true then
+		-- (A walk on foot from the Warp menu stays on foot.)
+		if not on or (Players.LocalPlayer:GetAttribute("Driving") ~= true and not TownCamera.isFootWalk()) then
 			task.spawn(Remote.social, if on then "drive" else "home", nil, true)
 		end
 	end)
