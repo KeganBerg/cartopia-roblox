@@ -5,6 +5,7 @@
 -- rest already follows: the town clock for night and day (clock.ts, DayNight), the sky for
 -- weather (weather.ts, TownWeather), Rave Mode for rave (techno.ts, client/Rave). It also:
 --   - pins a 'banner' event's message at the top of the screen until it ends (live-banner.css);
+--   - shows a 'season' event's season on everyone's town (client/SeasonLook.pin);
 --   - shows an event's optional message once as a toast when it starts.
 -- The server's times are moved onto this device's clock, as client/Rave does with RaveFrom.
 
@@ -114,6 +115,20 @@ for _, kind in { "rave", "techno" } do
 		end,
 	})
 end
+
+-- A live season: one season's look for everyone, back to the real one when it ends.
+local SeasonLook = require(script.Parent.SeasonLook) :: any
+liveEvents.registerLiveKind("season", {
+	start = function(e: any)
+		local name = type(e.payload) == "table" and e.payload.season
+		if type(name) == "string" then
+			pcall(SeasonLook.pin, name)
+		end
+	end,
+	stop = function()
+		pcall(SeasonLook.pin, nil)
+	end,
+})
 
 -- ---------- Start toasts ----------
 local seen: { [number]: boolean } = {}

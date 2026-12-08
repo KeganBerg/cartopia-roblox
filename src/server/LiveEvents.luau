@@ -7,6 +7,8 @@
 --   rave          Rave Mode in every town (game/techno.ts)
 --   weather       one sky for everyone (payload.kind, game/weather.ts)
 --   banner        a message pinned on every screen (client/LiveBanner.luau)
+--   season        one season's look for everyone (payload.season; client/SeasonLook), this port's
+--                 own: the web has no season event
 -- Any of them may carry payload.message, shown once as a toast when it starts.
 --
 -- The list lives in a DataStore (so a server that starts later, or misses a message, still
@@ -18,7 +20,8 @@
 local LiveEvents = {}
 LiveEvents.__index = LiveEvents
 
-LiveEvents.KINDS = { night = true, day = true, rave = true, weather = true, banner = true }
+LiveEvents.KINDS = { night = true, day = true, rave = true, weather = true, banner = true, season = true }
+LiveEvents.SEASONS = { winter = true, spring = true, summer = true, fall = true }
 LiveEvents.WEATHER = { clear = true, rain = true, storm = true, drizzle = true, fog = true, wind = true, snow = true, blizzard = true, mist = true, heat = true }
 LiveEvents.MAX_MINUTES = 1440
 LiveEvents.MAX_MESSAGE = 120
@@ -113,6 +116,9 @@ local function clean(list: any): { Event }
 				if type(e.payload.kind) == "string" and LiveEvents.WEATHER[e.payload.kind] then
 					payload.kind = e.payload.kind
 				end
+				if type(e.payload.season) == "string" and LiveEvents.SEASONS[e.payload.season] then
+					payload.season = e.payload.season
+				end
 				payload.by = "admin"
 			end
 			table.insert(out, { id = e.id, kind = e.kind, payload = payload, from = e.from, to = e.to })
@@ -165,6 +171,12 @@ function LiveEvents.start(self: LiveEvents, userId: number, kind: any, minutes: 
 			return nil, "bad weather"
 		end
 		out.kind = sky
+	elseif kind == "season" then
+		local name = payload.season
+		if type(name) ~= "string" or not LiveEvents.SEASONS[name] then
+			return nil, "bad season"
+		end
+		out.season = name
 	end
 	local msg = if type(payload.message) == "string" then string.sub(string.match(payload.message, "^%s*(.-)%s*$") or "", 1, LiveEvents.MAX_MESSAGE) else ""
 	if kind == "banner" and msg == "" then

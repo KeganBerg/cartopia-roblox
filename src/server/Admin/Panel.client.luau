@@ -62,6 +62,7 @@ local WHY = {
 	["nowhere"] = "Can't go there.",
 	["empty"] = "Write the banner's message first.",
 	["bad weather"] = "Pick a weather.",
+	["bad season"] = "Pick a season.",
 	["not allowed words"] = "Roblox's filter won't let that message be shown.",
 }
 local function call(op: string, ...: any): (boolean, any)
@@ -651,6 +652,7 @@ local KINDS = {
 	{ id = "rave", icon = "🎧", label = "Rave" },
 	{ id = "weather", icon = "🌦️", label = "Weather" },
 	{ id = "banner", icon = "📢", label = "Banner" },
+	{ id = "season", icon = "🍂", label = "Season" },
 }
 local KIND_ICON: { [string]: string } = {}
 for _, k in KINDS do
@@ -660,8 +662,9 @@ local SKIES = {
 	{ "clear", "☀️" }, { "rain", "🌧️" }, { "storm", "⛈️" }, { "drizzle", "🌦️" }, { "fog", "🌫️" },
 	{ "wind", "💨" }, { "snow", "🌨️" }, { "blizzard", "❄️" }, { "mist", "🌁" }, { "heat", "🥵" },
 }
-local MINUTES = { 5, 15, 30, 60, 120 }
-local liveKind, liveMins, liveSky, liveMsg = "night", 15, "rain", ""
+local SEASONS = { { "winter", "❄️ Winter" }, { "spring", "🌸 Spring" }, { "summer", "☀️ Summer" }, { "fall", "🍂 Fall" } }
+local MINUTES = { 5, 15, 30, 60, 120, 360, 1440 }
+local liveKind, liveMins, liveSky, liveSeason, liveMsg = "night", 15, "rain", "winter", ""
 
 -- Admin.tsx clock(): h:mm:ss or m:ss.
 local function left(ms: number): string
@@ -689,7 +692,8 @@ local function pageLive(list: Instance, redraw: () -> ())
 	end
 	for i, e in running do
 		local r = row(list, 1 + i)
-		local sky = if type(e.payload) == "table" and type(e.payload.kind) == "string" then ` · {e.payload.kind}` else ""
+		local p = if type(e.payload) == "table" then e.payload else {}
+		local sky = if type(p.kind) == "string" then ` · {p.kind}` elseif type(p.season) == "string" then ` · {p.season}` else ""
 		label(r, `{KIND_ICON[e.kind] or "✨"} {e.kind}{sky}`, 200)
 		local t = label(r, "⏱ " .. left(e.to - now), 110)
 		timers[t] = e.to
@@ -727,7 +731,7 @@ local function pageLive(list: Instance, redraw: () -> ())
 		for _, e in running do
 			on = on or e.kind == k.id
 		end
-		button(kr, `{k.icon} {k.label}{if on then " ●" else ""}`, 98, if k.id == liveKind then "green" else "garage", function()
+		button(kr, `{k.icon} {k.label}{if on then " ●" else ""}`, 84, if k.id == liveKind then "green" else "garage", function()
 			liveKind = k.id
 			redraw()
 		end)
@@ -740,10 +744,18 @@ local function pageLive(list: Instance, redraw: () -> ())
 				redraw()
 			end)
 		end
+	elseif liveKind == "season" then
+		local sr = row(list, 23)
+		for _, se in SEASONS do
+			button(sr, se[2], 110, if se[1] == liveSeason then "green" else "garage", function()
+				liveSeason = se[1]
+				redraw()
+			end)
+		end
 	end
 	local mr = row(list, 25)
 	for _, m in MINUTES do
-		button(mr, `⏱ {if m < 60 then `{m}m` else `{m // 60}h`}`, 84, if m == liveMins then "green" else "garage", function()
+		button(mr, `⏱ {if m < 60 then `{m}m` else `{m // 60}h`}`, 66, if m == liveMins then "green" else "garage", function()
 			liveMins = m
 			redraw()
 		end)
@@ -764,7 +776,8 @@ local function pageLive(list: Instance, redraw: () -> ())
 			label_ = k.label
 		end
 	end
-	careful(row(list, 27), `▶ Start {label_} · {liveMins} min`, 260, function()
+	local long = if liveMins < 60 then `{liveMins} min` else `{liveMins // 60} h`
+	careful(row(list, 27), `▶ Start {label_} · {long}`, 260, function()
 		if needsMsg and not liveMsg:match("%S") then
 			say("Write the banner's message first.")
 			return
@@ -775,10 +788,12 @@ local function pageLive(list: Instance, redraw: () -> ())
 		end
 		if liveKind == "weather" then
 			payload.kind = liveSky
+		elseif liveKind == "season" then
+			payload.season = liveSeason
 		end
 		if call("liveStart", liveKind, liveMins, payload) then
 			liveMsg = ""
-			say(`{KIND_ICON[liveKind]} Live for {liveMins} min`)
+			say(`{KIND_ICON[liveKind]} Live for {long}`)
 			redraw()
 		end
 	end)

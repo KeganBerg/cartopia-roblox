@@ -14,8 +14,10 @@
 -- Builder: the oak's canopy in winter), and the lawn's wildflower drifts in spring and summer (each
 -- town's Lawn folder lists where they grow: server/TownView).
 --
--- SeasonLook.set(name) shows another season (the admin panel's season preview); nil goes back to
--- the real one.
+-- SeasonLook.set(name) shows another season's greenery; nil goes back to the real one.
+-- SeasonLook.pin(name) does that and also turns the season everything else reads (the sky's fliers,
+-- the weather, the light) to it: a live season event (client/LiveBanner) and the admin panel's
+-- preview.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -301,6 +303,13 @@ function SeasonLook.set(name: string?)
 			bloom(folder)
 		end
 	end
+end
+
+-- Shows `name` (nil: the real season) wherever the game reads the season, the greenery included.
+function SeasonLook.pin(name: string?)
+	season.SEASON = name or REAL.name
+	Catalog.SEASON = name or BUILT
+	SeasonLook.set(name)
 end
 
 -- Looks after everything under `root` now (the emulator's stand-in for DescendantAdded, which never
