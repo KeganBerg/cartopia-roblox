@@ -17,7 +17,7 @@ return function(test)
 	test("season look: fall lawn, leaves and flowers turn to spring's", function()
 		-- The models are drawn in their season's own palette (not the web's blend into the next one),
 		-- whichever season the last conversion ran in, so SeasonLook's maps find their colours.
-		local built = P[Catalog.SEASON]
+		local built = P[Catalog.SEASON] and SeasonColours.palette(Catalog.SEASON, P[Catalog.SEASON])
 		assert(built and Catalog.GRASS == built.grass and Catalog.MEADOW == built.ground, `{Catalog.SEASON} {Catalog.GRASS} {Catalog.MEADOW}`)
 		local m = SeasonColours.maps("fall", P.fall, "spring", P.spring)
 		assert(m.ground["a9b552"] == "86d05a" and m.ground["8c9a43"] == "68b444")
@@ -36,6 +36,16 @@ return function(test)
 			assert(next(map) == nil)
 		end
 		assert(SeasonColours.kindOf("tuft:3") == "tuft" and SeasonColours.kindOf("tree@1") == "tree" and SeasonColours.kindOf("wildoak") == "wildoak")
+	end)
+
+	test("season look: the Roblox winter ground is frost, and blends at a changeover", function()
+		local w = SeasonColours.palette("winter", P.winter)
+		assert(w.grass == SeasonColours.FROST.grass and w.ground == SeasonColours.FROST.ground and P.winter.grass == "#eef3f7")
+		assert(SeasonColours.palette("fall", P.fall) == P.fall)
+		local half = SeasonColours.real({ SEASON = "winter", PALETTES = P, PAL = P.winter, SEASON_MIX = { other = "fall", mix = 0.5 } })
+		assert(half.grass ~= w.grass and half.grass ~= P.fall.grass and #half.grass == 7, half.grass)
+		local pure = SeasonColours.real({ SEASON = "winter", PALETTES = P, PAL = P.winter, SEASON_MIX = { other = "fall", mix = 0 } })
+		assert(pure.grass == w.grass and pure.ground == w.ground)
 	end)
 
 	test("season look: parts left out by season, and the lawn's wildflowers only in spring and summer", function()

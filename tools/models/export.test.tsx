@@ -73,7 +73,11 @@ const pureSeason = vi.hoisted(() => (season: string | null) => async (load: () =
   // so m.SEASON is always 'fall' here and the whole world was baked in autumn all winter.
   // RBX_SEASON=<season> overrides it for a preview.
   const s = season ?? process.env.RBX_SEASON ?? m.seasonOf(new Date().getUTCMonth() + 1)
-  return { ...m, SEASON: s, PAL: m.PALETTES[s], SEASON_MIX: { other: s, mix: 0 } }
+  // The Roblox game's winter ground is frosted grass, not the web's white blanket: shared/
+  // SeasonColours.FROST holds the same two colours (keep them in step).
+  const pals = m.PALETTES as Record<string, Record<string, unknown>>
+  const PALETTES = { ...pals, winter: { ...pals.winter, grass: '#bccaa9', ground: '#a9b793' } }
+  return { ...m, SEASON: s, PALETTES, PAL: PALETTES[s], SEASON_MIX: { other: s, mix: 0 } }
 })
 vi.mock('./scene/season', pureSeason(null))
 

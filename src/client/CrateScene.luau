@@ -467,14 +467,20 @@ local function Depot(folder: Instance)
 	HangingLamp(folder, 6, -3, 5.4)
 	-- The work lamp right over the lift (its shade hangs up in the dark; the light is the scene's key).
 	local lamp = part(folder, Vector3.new(0.3, 0.3, 0.3), CFrame.lookAt(ORIGIN + P(0, 7, 1.2), ORIGIN), { color = "#2e3b43", transparency = 1, shadow = false })
-	light("SpotLight", lamp, { Face = Enum.NormalId.Front, Color = hex("#ffe8c2"), Brightness = 2.6, Range = 60, Angle = 57, Shadows = true })
+	-- No shadows from the key: with them on, the lamp's own shade and the crate's lid could throw
+	-- the whole crate into shadow and it showed near black.
+	light("SpotLight", lamp, { Face = Enum.NormalId.Front, Color = hex("#ffe8c2"), Brightness = 2.6, Range = 60, Angle = 57, Shadows = false })
+	-- A soft key from the camera's side, so the crate's front always reads (Roblox lights fade to
+	-- nothing at their edge, and the spot alone left the depot dark).
+	local front = part(folder, Vector3.new(0.3, 0.3, 0.3), CFrame.lookAt(ORIGIN + P(0, 2.4, 6), ORIGIN + P(0, 0.8, 0)), { transparency = 1, shadow = false })
+	light("SurfaceLight", front, { Face = Enum.NormalId.Front, Color = hex("#fff1de"), Brightness = 1.6, Range = 40, Angle = 75 })
 	-- Fill: the warm lamps over the racking, the sign's pink and a soft light from the camera's side.
 	for _, x in { -6, 6 } do
 		local f = part(folder, Vector3.new(0.1, 0.1, 0.1), at * CF(x, 4.6, -3), { transparency = 1, shadow = false })
-		light("PointLight", f, { Color = hex("#ffd18a"), Brightness = 0.5, Range = 36 })
+		light("PointLight", f, { Color = hex("#ffd18a"), Brightness = 0.9, Range = 40 })
 	end
 	local fill = part(folder, Vector3.new(0.1, 0.1, 0.1), at * CF(0, 4, 7), { transparency = 1, shadow = false })
-	light("PointLight", fill, { Color = hex("#6b7cc0"), Brightness = 0.3, Range = 50 })
+	light("PointLight", fill, { Color = hex("#8a9ae0"), Brightness = 0.7, Range = 55 })
 	-- Specks of dust turning slowly in the work lamp's beam.
 	local dust = part(folder, Vector3.new(3.4, 4.6, 3.4), at * CF(0, 2.8, 0), { transparency = 1, shadow = false })
 	local e = Instance.new("ParticleEmitter")
@@ -1657,9 +1663,11 @@ function CrateScene.enter(area: { x: number, y: number, w: number, h: number }, 
 	hideHud()
 	TownCamera.setPaused(true)
 	DayNight.setIndoor({
-		ambient = hex("#3d4060"),
+		-- Brighter than the web's room fill (#3d4060, exposure -0.1): in Roblox that left the
+		-- depot near black, with only the neon showing.
+		ambient = hex("#62668c"),
 		brightness = 0,
-		exposure = -0.1,
+		exposure = 0.1,
 		bloom = 0.45,
 		threshold = 1.6,
 		saturation = 0.1,
