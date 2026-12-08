@@ -115,12 +115,18 @@ end
 Tips.close = close
 
 local function drawCard(root: GuiObject, t: Tip): Frame
+	-- Everything is laid out in the face's own box (0..h) with even padding, so the green button
+	-- (its 2px drop, outline and hover grow) and "Later" sit inside the card on every screen.
+	local PAD = 12
 	local actW = 74
 	local leftW = 40
-	local textW = CARD_W - 20 - 6 - leftW - actW - 20
+	local btnH = 30
+	local laterH = 18
+	local actH = if t.go then btnH + 6 + laterH else btnH
+	local textW = CARD_W - PAD * 2 - leftW - 10 - actW - 12
 	local lines = math.max(1, math.ceil(Ui.textWidth(t.text, 16) * 0.92 / textW))
 	local textH = lines * 21
-	local h = math.max(40, textH) + 16 + 6
+	local h = math.max(leftW, textH, actH + 4) + PAD * 2
 	local shadow, face = Ui.shadowed({ Name = "Tip", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -96), Size = UDim2.fromOffset(CARD_W, h), ZIndex = 15, Parent = root }, {
 		radius = 16,
 		stroke = 3,
@@ -133,27 +139,28 @@ local function drawCard(root: GuiObject, t: Tip): Frame
 			d.Color = Ui.seq(NAVY[1], NAVY[2])
 		end
 	end
-	local inner = h - 6
-	local icon = Ui.new("Frame", { Name = "Icon", Position = UDim2.fromOffset(10, (inner - 40) / 2), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = Ui.WHITE, Parent = face }, {
+	-- A light badge so every tip's emoji (the yellow hand most of all) stands out against it.
+	local icon = Ui.new("Frame", { Name = "Icon", Position = UDim2.fromOffset(PAD, (h - leftW) / 2), Size = UDim2.fromOffset(leftW, leftW), BackgroundColor3 = Ui.WHITE, Parent = face }, {
 		Ui.round(),
-		Ui.gradient("#ffe082", "#ffb300"),
-		Ui.stroke(2, Ui.LINE, 0.6),
+		Ui.gradient("#ffffff", "#cfe3ff"),
+		Ui.stroke(2, Ui.LINE, 0.4),
 	})
-	Ui.text({ Text = t.icon, TextSize = 22, Size = UDim2.fromScale(1, 1), Parent = icon })
-	Ui.text({ Name = "Line", Text = t.text, Body = true, Weight = "heavy", TextSize = 16, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(10 + leftW + 10, (inner - textH) / 2), Size = UDim2.fromOffset(textW, textH), Parent = face })
-	local acts = Ui.new("Frame", { Name = "Actions", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0, inner / 2), Size = UDim2.fromOffset(actW, if t.go then 54 else 30), BackgroundTransparency = 1, Parent = face })
+	Ui.text({ Text = t.icon, TextSize = 24, Size = UDim2.fromScale(1, 1), Parent = icon })
+	Ui.text({ Name = "Line", Text = t.text, Body = true, Weight = "heavy", TextSize = 16, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(PAD + leftW + 10, (h - textH) / 2), Size = UDim2.fromOffset(textW, textH), Parent = face })
+	-- Shifted 1px down to make room for the button's 2px raised face.
+	local acts = Ui.new("Frame", { Name = "Actions", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -PAD, 0.5, 1), Size = UDim2.fromOffset(actW, actH), BackgroundTransparency = 1, Parent = face })
 	local go = t.go
 	if go then
-		Ui.buy({ Name = "ShowMe", Size = UDim2.fromOffset(actW, 30), Parent = acts }, "Show me", "green", function()
+		Ui.buy({ Name = "ShowMe", Size = UDim2.fromOffset(actW, btnH), Parent = acts }, "Show me", "green", function()
 			close()
 			go(ctxRef)
 		end, 14)
-		local later = Ui.new("TextButton", { Name = "Later", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(actW, 20), Parent = acts })
-		Ui.text({ Text = "Later", Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Color3.fromHex("#b0bec5"), Size = UDim2.fromScale(1, 1), Parent = later })
+		local later = Ui.new("TextButton", { Name = "Later", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(actW, laterH), Parent = acts })
+		Ui.text({ Text = "Later", Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Color3.fromHex("#b0bec5"), Size = UDim2.fromScale(1, 1), Parent = later })
 		Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -3), Size = UDim2.fromOffset(28, 1), BackgroundColor3 = Color3.fromHex("#b0bec5"), BorderSizePixel = 0, Parent = later })
 		later.Activated:Connect(close)
 	else
-		Ui.buy({ Name = "GotIt", Size = UDim2.fromOffset(actW, 30), Parent = acts }, "Got it", "green", close, 14)
+		Ui.buy({ Name = "GotIt", Size = UDim2.fromOffset(actW, btnH), Parent = acts }, "Got it", "green", close, 14)
 	end
 	for _, d in shadow:GetDescendants() do
 		if d:IsA("GuiObject") then

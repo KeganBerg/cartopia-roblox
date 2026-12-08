@@ -306,11 +306,14 @@ local function drawCard(root: GuiObject, s: any, redraw: () -> ()): Frame?
 	-- Sizes, worked out rather than left to AutomaticSize (see Ui's note on flex rows).
 	local leftW = if pick then 104 else 40
 	local actW = 74
-	local textW = CARD_W - 20 - 6 - leftW - actW - 20
+	-- Even padding inside the face's own box, so Next (its raised face, outline and hover grow) and
+	-- Skip sit inside the card instead of poking past its top edge.
+	local PAD = 12
+	local textW = CARD_W - PAD * 2 - leftW - 10 - actW - 12
 	local lines = math.max(1, math.ceil(Ui.textWidth(text, 16) / textW))
 	local textH = lines * 21
 	local bodyH = textH + 5 + (if st.gas then 25 else 0) + (if pick then 2 * 29 else 0) + 6
-	local h = math.max(if pick then 76 else 40, bodyH) + 16 + 6
+	local h = math.max(if pick then 76 else 40, bodyH, 54 + 4) + PAD * 2
 	local bottom = if editing() then 150 else 96
 
 	local shadow, face = Ui.shadowed({ Name = "Tutorial", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -bottom), Size = UDim2.fromOffset(CARD_W, h), ZIndex = 15, Parent = root }, {
@@ -336,21 +339,21 @@ local function drawCard(root: GuiObject, s: any, redraw: () -> ()): Frame?
 			g.ZIndex = zi
 		end
 	end
-	local inner = h - 6
+	local inner = h
 	if pick and car then
-		local well = Ui.new("Frame", { Name = "Car", Position = UDim2.fromOffset(10, (inner - 76) / 2), Size = UDim2.fromOffset(104, 76), BackgroundColor3 = Color3.fromHex("#eef2f4"), Parent = face }, { Ui.corner(10) })
+		local well = Ui.new("Frame", { Name = "Car", Position = UDim2.fromOffset(PAD, (inner - 76) / 2), Size = UDim2.fromOffset(104, 76), BackgroundColor3 = Color3.fromHex("#eef2f4"), Parent = face }, { Ui.corner(10) })
 		local panels = if rim then { rims = { color = rim } } else nil
 		local thumb = Kit.carThumb(car.model, UDim2.fromScale(1, 1), paint or car.color, car, { panels = panels })
 		thumb.Parent = well
 	else
-		local icon = Ui.new("Frame", { Name = "Icon", Position = UDim2.fromOffset(10, (inner - 40) / 2), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = Ui.WHITE, Parent = face }, {
+		local icon = Ui.new("Frame", { Name = "Icon", Position = UDim2.fromOffset(PAD, (inner - 40) / 2), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = Ui.WHITE, Parent = face }, {
 			Ui.round(),
-			Ui.gradient("#ffe082", "#ffb300"),
-			Ui.stroke(2, Ui.LINE, 0.6),
+			Ui.gradient("#ffffff", "#cfe3ff"),
+			Ui.stroke(2, Ui.LINE, 0.4),
 		})
-		Ui.text({ Text = st.icon, TextSize = 22, Size = UDim2.fromScale(1, 1), Parent = icon })
+		Ui.text({ Text = st.icon, TextSize = 24, Size = UDim2.fromScale(1, 1), Parent = icon })
 	end
-	local x0 = 10 + leftW + 10
+	local x0 = PAD + leftW + 10
 	local body = Ui.new("Frame", { Name = "Body", Position = UDim2.fromOffset(x0, (inner - bodyH) / 2), Size = UDim2.fromOffset(textW, bodyH), BackgroundTransparency = 1, Parent = face })
 	Ui.text({ Name = "Line", Text = text, Body = true, Weight = "heavy", TextSize = 16, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Size = UDim2.fromOffset(textW, textH), Parent = body })
 	local y = textH + 5
@@ -396,7 +399,7 @@ local function drawCard(root: GuiObject, s: any, redraw: () -> ()): Frame?
 		Ui.new("Frame", { LayoutOrder = i, Size = UDim2.fromOffset(if i == step then 16 else 6, 6), BackgroundColor3 = if i <= step then Color3.fromHex("#ffca28") else Ui.WHITE, BackgroundTransparency = if i <= step then 0 else 0.7, BorderSizePixel = 0, Parent = dots }, { Ui.corner(3) })
 	end
 	-- Next (or Done for the pick), and Skip under it.
-	local acts = Ui.new("Frame", { Name = "Actions", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0, inner / 2), Size = UDim2.fromOffset(actW, 54), BackgroundTransparency = 1, Parent = face })
+	local acts = Ui.new("Frame", { Name = "Actions", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -PAD, 0, inner / 2 + 1), Size = UDim2.fromOffset(actW, 54), BackgroundTransparency = 1, Parent = face })
 	local function act(name: string, ...: any): boolean
 		local ok = Remote.act(name, ...)
 		return ok
@@ -417,8 +420,8 @@ local function drawCard(root: GuiObject, s: any, redraw: () -> ()): Frame?
 		end, 15)
 		nextB:SetAttribute("Tut", "tut-next")
 	end
-	local skip = Ui.new("TextButton", { Name = "Skip", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(actW, 20), Parent = acts })
-	Ui.text({ Text = "Skip", Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Color3.fromHex("#b0bec5"), Size = UDim2.fromScale(1, 1), Parent = skip })
+	local skip = Ui.new("TextButton", { Name = "Skip", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(actW, 18), Parent = acts })
+	Ui.text({ Text = "Skip", Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Color3.fromHex("#b0bec5"), Size = UDim2.fromScale(1, 1), Parent = skip })
 	Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -3), Size = UDim2.fromOffset(26, 1), BackgroundColor3 = Color3.fromHex("#b0bec5"), BorderSizePixel = 0, Parent = skip })
 	skip.Activated:Connect(function()
 		act("skipTutorial", Rules.PICK_STEP)
