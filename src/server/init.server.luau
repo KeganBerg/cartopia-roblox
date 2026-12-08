@@ -691,12 +691,11 @@ local function weekLeft(): number
 	local since = ((t.wday + 5) % 7) * 86400 + t.hour * 3600 + t.min * 60 + t.sec
 	return 7 * 86400 - since
 end
-local function rateInfo(userId: number): Ratings.Info
+local function rateInfo(userId: number, name: string): Ratings.Info
 	local s = towns:save(userId)
-	local player = Players:GetPlayerByUserId(userId)
 	local car = showcase(userId)[1]
 	return {
-		name = if player then player.DisplayName else "Driver",
+		name = name,
 		town = if type(s.townName) == "string" then s.townName else "My Town",
 		level = math.floor(tonumber(s.level) or 1),
 		car = if car then Meet.carOf(car) else nil,
@@ -1933,9 +1932,10 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			local st = ratings:stars(leaders.week(), player.UserId, arg)
 			return { avg = st.avg, n = st.n, mine = st.mine, wait = math.max(0, RATE_AFTER - (os.clock() - (visitSince[player] or os.clock()))) }, nil
 		elseif op == "rateTown" and type(arg) == "table" and type(arg.id) == "number" and type(arg.stars) == "number" then
-			-- Stars for the town they're visiting, once they've had a look round.
+			-- Stars for the town they're visiting (in this server, or an away town), once they've
+			-- had a look round.
 			local owner = Players:GetPlayerByUserId(arg.id)
-			if player:GetAttribute("Visiting") ~= arg.id or not owner or not towns:isOpen(arg.id) then
+			if player:GetAttribute("Visiting") ~= arg.id or not towns:isOpen(arg.id) then
 				return nil, "not here"
 			end
 			if os.clock() - (visitSince[player] or os.clock()) < RATE_AFTER then
@@ -1943,15 +1943,15 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			end
 			local week = leaders.week()
 			local was = ratings:stars(week, player.UserId, arg.id).mine
-			local r = ratings:rate(week, player.UserId, arg.id, arg.stars, rateInfo(arg.id))
+			local r = ratings:rate(week, player.UserId, arg.id, arg.stars, rateInfo(arg.id, if owner then owner.DisplayName else nameOf(arg.id)))
 			if r ~= "rated" then
 				return nil, if r == "limit" then "rate limit" else "no"
 			end
-			if was == nil then
+			if was == nil and owner and views[owner] then
 				towns:_with(arg.id, function(st: any)
 					st.toast(`{string.rep("⭐", arg.stars)} {player.DisplayName} rated your town!`)
 				end)
-				push(owner)
+				push(owner :: Player)
 			end
 			local st = ratings:stars(week, player.UserId, arg.id)
 			return { avg = st.avg, n = st.n, mine = st.mine }, nil
