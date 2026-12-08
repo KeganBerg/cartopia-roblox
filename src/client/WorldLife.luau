@@ -334,50 +334,6 @@ local function makeTree(parent: Instance, p: Vector3, size: number, rng: Random)
 	end
 end
 
--- The hub's square (server/World builds its paving, lawn and pool): the web game's fountain in the
--- pool, benches and lamps round the lawn, flower beds, and trees in the square's corners. Drawn
--- once, here, because it needs the meshes the clients share (Builder.useLibrary).
-local function dressHub(g: Grid): Model
-	local m = Instance.new("Model")
-	m.Name = "HubDress"
-	local rng = Random.new(7)
-	local top = g.top - 0.4 -- the ground the roads lie on
-	local fountain = placeModel(m, "fountain@1", Vector3.new(0, top + 3.5, 0), 0, 4.5)
-	if fountain then
-		for _, d in fountain:GetDescendants() do
-			if d:IsA("BasePart") then
-				d.CanCollide = true
-			end
-		end
-	end
-	-- Round the lawn's path: benches facing the fountain, lamps between them.
-	for k = 0, 7 do
-		local a = (k + 0.5) * math.pi / 4
-		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
-		local at = dir * 158 + Vector3.new(0, top + 1, 0)
-		local face = CFrame.lookAt(at, Vector3.new(0, at.Y, 0))
-		local _, turn, _ = face:ToOrientation()
-		placeModel(m, "bench@1", at, turn, 1.6)
-		local b = k * math.pi / 4
-		placeModel(m, "prop:lamp", Vector3.new(math.cos(b), 0, math.sin(b)) * 158 + Vector3.new(0, top + 1, 0), 0, 2.2)
-	end
-	-- Flower beds on the lawn between the paths.
-	for _, q in { Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) } do
-		placeModel(m, "flowers@1", q * 62 + Vector3.new(0, top + 1.4, 0), rng:NextNumber(0, 6.28), 3)
-	end
-	-- Trees in the square's corners, outside the round path (but the Hall of Fame's, HallOfFame).
-	for _, q in { Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) } do
-		for _ = 1, 4 do
-			local p = q * rng:NextNumber(150, 225) + Vector3.new(q.Z, 0, -q.X) * rng:NextNumber(-60, 60)
-			if math.abs(p.X) < 240 and math.abs(p.Z) < 240 and p.Magnitude > 175 then
-				makeTree(m, p + Vector3.new(0, top + 0.6, 0), rng:NextNumber(20, 30), rng)
-			end
-		end
-	end
-	m.Parent = workspace
-	return m
-end
-
 -- The web game's wild meadow (Outskirts.tsx, Shared.Models.Scenery "wilds:x,z") on the land plots
 -- round every plot that nobody has bought: round free plots all but the new town's land (the fenced
 -- lawn), round a neighbour's town all but the plots they own. The player's own town has its own
@@ -569,7 +525,6 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 	verges.Name = "Verges"
 	verges.Parent = workspace
 	spawnCars(g, folder)
-	dressHub(g)
 	-- Rate My Town's Hall of Fame, on the hub's square.
 	local hub = world:FindFirstChild("Hub")
 	local square = hub and hub:FindFirstChild("Square")

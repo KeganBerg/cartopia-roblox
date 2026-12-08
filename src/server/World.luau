@@ -14,6 +14,10 @@ local roblox: any = (getfenv(1) :: any).game
 local TownSquare = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TownSquare")) :: any
 	else (require :: any)("../shared/TownSquare")
+-- (Roblox only: it uses Color3 at load, which plain Luau lacks, and only World.build needs it.)
+local HubPlaza = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HubPlaza")) :: any
+	else nil
 
 local World = {}
 
@@ -281,8 +285,7 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	end
 
 	-- The hub: a paved square where everyone arrives and picks a plot, with a round lawn and a
-	-- fountain in the middle. The clients dress it with the web game's own fountain, benches,
-	-- lamps, flowers and trees (client/WorldLife), which needs their meshes.
+	-- fountain in the middle.
 	local hub = Instance.new("Model")
 	hub.Name = "Hub"
 	hub.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
@@ -301,27 +304,16 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	-- Paths across the lawn from each road to the fountain.
 	part(hub, "Path", Vector3.new(270, 1.8, 22), CFrame.new(0, GROUND_TOP + 0.9, 0), PAVING)
 	part(hub, "Path", Vector3.new(22, 1.8, 270), CFrame.new(0, GROUND_TOP + 0.9, 0), PAVING)
-	-- The fountain's pool (the web fountain stands in it on the clients).
-	local rim = part(hub, "Rim", Vector3.new(4, 110, 110), CFrame.new(0, GROUND_TOP + 2, 0) * flat, Color3.fromHex("#b9b2a6"))
-	rim.Shape = Enum.PartType.Cylinder
-	local water = part(hub, "Water", Vector3.new(0.4, 102, 102), CFrame.new(0, GROUND_TOP + 4.1, 0) * flat, Color3.fromHex("#4fb3e8"))
-	water.Shape = Enum.PartType.Cylinder
-	water.CanCollide = false
-	local sign = part(hub, "Sign", Vector3.new(80, 24, 2), CFrame.new(0, GROUND_TOP + 30, -200), Color3.fromHex("#2263d6"))
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Back
-	gui.CanvasSize = Vector2.new(400, 120)
-	gui.Parent = sign
-	local text = Instance.new("TextLabel")
-	text.Size = UDim2.fromScale(1, 1)
-	text.BackgroundTransparency = 1
-	text.Text = "CARTOPIA"
-	text.TextScaled = true
-	text.Font = Enum.Font.FredokaOne
-	text.TextColor3 = Color3.new(1, 1, 1)
-	text.Parent = gui
-	part(hub, "Post", Vector3.new(3, 30, 3), CFrame.new(-30, GROUND_TOP + 15, -200), WOOD)
-	part(hub, "Post", Vector3.new(3, 30, 3), CFrame.new(30, GROUND_TOP + 15, -200), WOOD)
+	-- The fountain, arches, lamps, benches, flower beds and trees (shared/HubPlaza), on the paving.
+	local season = nil
+	if roblox then
+		local catalog = roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Models"):FindFirstChild("Catalog")
+		season = if catalog then (require(catalog) :: any).SEASON else nil
+	end
+	-- (The Hall of Fame's corner, client/HallOfFame.CORNER, is kept clear of trees.)
+	if HubPlaza then
+		HubPlaza.build(hub, GROUND_TOP + 0.6, season, Vector3.new(1, 0, 1))
+	end
 
 	-- Every plot's town square (shared/TownSquare): paving at the town's front, on the hub side,
 	-- with a darker edge. The Crate Carousel on it is drawn by the clients (client/TownSquare).

@@ -1,0 +1,70 @@
+--!nocheck
+-- Draws the shared world's hub plaza (server/World + shared/HubPlaza, and the clients' Hall of Fame
+-- and roadside, client/WorldLife) and writes parts and cameras for tools/emulate/render.mjs:
+--
+--   lune run tools/emulate/hub.luau build/place.rbxl
+--
+-- writes build/hub.json and build/hub-{above,walk,fountain,arch}-cam.json.
+
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+local process = require("@lune/process")
+local Emu = require("./roblox")
+local roblox = require("@lune/roblox")
+local Gui = require("./gui")
+local Vector3 = roblox.Vector3
+
+local emu = Emu.load(process.args[1] or "build/place.rbxl")
+local game = emu.game
+local RS = game:GetService("ReplicatedStorage")
+local SSS = game:GetService("ServerScriptService")
+local TownView = emu.require(SSS.Server.TownView)
+local World = emu.require(SSS.Server.World)
+local Builder = emu.require(RS.Shared.Models.Builder)
+if process.env.NO_MESHES == nil then
+	Emu.fakeMeshPacks(emu)
+	Builder.loadMeshes(1)
+end
+
+TownView.sharedGround = true
+local world = World.build(game.Workspace, TownView.MEADOW, function(p)
+	TownView.groundTexture(p, "meadow", Vector3.new(80, 0, 80))
+end, TownView.GRASS)
+
+local player = roblox.Instance.new("Player")
+player.Name = "Player1"
+player.UserId = 1
+local players = game:GetService("Players")
+players.LocalPlayer = player
+player.Parent = players
+
+local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
+local WorldLife = emu.require(Client.WorldLife)
+pcall(Builder.useLibrary, 1)
+local step = WorldLife.attach(world)
+step(0.1, Vector3.new(0, 60, 300), nil)
+
+local parts, n = {}, 0
+for _, d in game.Workspace:GetDescendants() do
+	if d:IsA("BasePart") and d.Transparency < 1 then
+		local p = d.CFrame.Position
+		if math.abs(p.X) < 900 and math.abs(p.Z) < 900 then
+			table.insert(parts, Gui.partOf(d))
+			if math.abs(p.X) < 270 and math.abs(p.Z) < 270 then
+				n += 1
+			end
+		end
+	end
+end
+fs.writeFile("build/hub.json", serde.encode("json", { parts = parts }))
+print(`hub: {n} parts on the square, {#parts} drawn`)
+local function cam(name, from, at, fov)
+	fs.writeFile(`build/hub-{name}-cam.json`, serde.encode("json", { from = { from.X, from.Y, from.Z }, at = { at.X, at.Y, at.Z }, fov = fov, far = 12000 }))
+end
+-- Like Kegan's screenshot: high over a corner of the square.
+cam("above", Vector3.new(330, 260, 420), Vector3.new(0, 0, 0), 50)
+-- Walking in from the south road, under the arch.
+cam("walk", Vector3.new(8, 12, 330), Vector3.new(0, 18, 120), 70)
+cam("fountain", Vector3.new(70, 22, 110), Vector3.new(0, 20, 0), 70)
+cam("arch", Vector3.new(60, 30, -360), Vector3.new(0, 30, -250), 70)
+print("cameras written")
