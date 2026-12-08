@@ -702,6 +702,15 @@ local function socialDesk(op, arg)
 			player:SetAttribute("Visiting", 2)
 			player:SetAttribute("Helped", table.concat(social:helped(1, 2), ","))
 			return social:townInfo(1, 2), nil
+		elseif op == "visit" and (arg == 3 or arg == 4 or arg == 5) then
+			-- Friends not in this server (server/AwayTowns): Milo's and Ada's towns as last saved; Sam
+			-- never played.
+			if arg == 5 then
+				return nil, "no town"
+			end
+			local info = table.clone(social:townInfo(1, 2))
+			info.host, info.away, info.hostName = arg, true, if arg == 3 then "Milo" else "Ada"
+			return info, nil
 		elseif op == "leaders" and type(arg) == "table" then
 			local save = towns:save(1)
 			local stats = Leaders.stats(save, emu.require(G.data).garagePower(save.cars))

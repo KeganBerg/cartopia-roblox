@@ -159,6 +159,13 @@ function Card.open(parent: Instance, userId: number, who: { name: string, town: 
 		if not card.mine then
 			Card.like(acts, userId, card.likes or { likes = 0, liked = false }, { LayoutOrder = 1, Size = UDim2.fromOffset(96, 38) })
 		end
+		if card.away and not card.here then
+			-- Not in this server: their town as they last left it (server/AwayTowns).
+			Ui.buy({ Name = "Visit", LayoutOrder = 2, Size = UDim2.fromOffset(150, 38), Parent = acts }, "🏘️ Visit town", "garage", function()
+				close()
+				kit.visit(userId)
+			end, 16)
+		end
 		if card.here then
 			Ui.buy({ Name = "Visit", LayoutOrder = 2, Size = UDim2.fromOffset(120, 38), Parent = acts }, "🏘️ Visit", "garage", function()
 				close()

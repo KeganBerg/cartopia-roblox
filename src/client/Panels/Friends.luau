@@ -1,7 +1,8 @@
 --!strict
 -- The Social menu's Friends tab, as the web game's FriendsPanel (ui/Friends.tsx), with Roblox's
 -- own friends in place of the web's friend requests: Invite friends, your friends (in this server:
--- Visit; playing Cartopia elsewhere: Join; online in another game or offline: greyed), then the
+-- Visit; playing Cartopia elsewhere: Join; elsewhere or offline: greyed; anyone not here: 🏘️ to see
+-- their town as they last left it, server/AwayTowns), then the
 -- other drivers in this server to visit and help. Leaderboards: client/Social/Leaders; the Car Meet:
 -- client/Social/Meet; Crews: client/Social/Crew.
 
@@ -276,6 +277,13 @@ function Friends.open(ctx: any, arg: any?): Instance
 			if #friends == 0 then
 				note(list, nextOrder(), "No Roblox friends yet. Add the drivers below, or invite yours.")
 			end
+			-- Their town as they last left it, built here on a spare plot (server/AwayTowns).
+			local function awayVisit(id: number): Button
+				return { text = "🏘️ Visit", kind = "garage", width = 88, onClick = function()
+					ctx.toast("Driving to their town…")
+					visit(id)
+				end }
+			end
 			local listed = 0
 			for _, f in friends do
 				if listed >= 40 then
@@ -293,13 +301,13 @@ function Friends.open(ctx: any, arg: any?): Instance
 					end })
 				elseif f.cartopia then
 					line = "🟢 Playing Cartopia"
-					table.insert(buttons, { text = "Join", kind = "green", width = 74, onClick = function()
+					table.insert(buttons, { text = "Join", kind = "green", width = 64, onClick = function()
 						join(f.id, f.name)
 					end })
-				elseif f.online then
-					line = "🟢 Online"
+					table.insert(buttons, awayVisit(f.id))
 				else
-					line = "Offline"
+					line = if f.online then "🟢 Online" else "Offline"
+					table.insert(buttons, awayVisit(f.id))
 				end
 				mailButtons(buttons, f.id, f.name)
 				row(list, nextOrder(), { name = f.name, userId = f.id, on = f.online, line = line, badge = badge(f.id), dim = not f.online, buttons = buttons })
