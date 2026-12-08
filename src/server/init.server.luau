@@ -1009,6 +1009,34 @@ local function payInvites(player: Player)
 	push(player)
 end
 
+-- Rate My Town prizes (server/Ratings.PRIZES): gems for last week's top three towns, paid when
+-- the owner is here (on joining, or when the Hall of Fame refreshes), once a week.
+local prizeChecked: { [number]: string } = {}
+local function payTownPrize(player: Player)
+	local userId = player.UserId
+	if not towns:isOpen(userId) or not views[player] then
+		return
+	end
+	local week = lastWeek()
+	if prizeChecked[userId] == week then
+		return
+	end
+	for _, r in ratings:hall(week) do
+		if r.id == userId then
+			prizeChecked[userId] = week
+			local gems = ratings:claimPrize(week, userId, r.place)
+			if gems > 0 and towns:isOpen(userId) then
+				towns:_with(userId, function(s: any)
+					(require(Game.store) :: any).useGame.setState({ bucks = (s.bucks or 0) + gems })
+					s.toast(`🏆 +{gems} Gems · your town was #{r.place} in last week's Top Towns!`)
+				end)
+				push(player)
+			end
+			return
+		end
+	end
+end
+
 Players.PlayerAdded:Connect(function(player)
 	-- Their town was up as an away town for visitors: it goes, before their real one opens.
 	local awayTown = away:of(player.UserId)
@@ -1070,6 +1098,7 @@ Players.PlayerAdded:Connect(function(player)
 		end)
 		while player.Parent do
 			pcall(payInvites, player)
+			pcall(payTownPrize, player)
 			task.wait(120)
 		end
 	end)
@@ -2030,7 +2059,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return out
 			end
 			local own = ratings:stars(week, player.UserId, player.UserId)
-			return { week = rows(ratings:top(week)), hall = rows(ratings:hall(lastWeek())), mine = { avg = own.avg, n = own.n }, left = weekLeft() }, nil
+			return { week = rows(ratings:top(week)), hall = rows(ratings:hall(lastWeek())), mine = { avg = own.avg, n = own.n }, left = weekLeft(), prizes = Ratings.PRIZES }, nil
 		elseif op == "mail" then
 			-- The gift bell's mail, and who they've sent a gift or postcard today.
 			local box = mail:inbox(player.UserId)
@@ -2508,6 +2537,9 @@ task.spawn(function()
 				table.insert(list, { id = r.id, name = r.name, town = r.town, level = r.level, car = r.car, avg = math.round(r.avg * 10) / 10, n = r.n, place = r.place })
 			end
 			remotes:SetAttribute("HallOfFame", HttpService:JSONEncode({ week = lastWeek(), towns = list }))
+			for _, player in Players:GetPlayers() do
+				task.spawn(pcall, payTownPrize, player)
+			end
 		end
 		task.wait(600)
 	end

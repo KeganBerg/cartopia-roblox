@@ -788,7 +788,7 @@ local function socialDesk(op, arg)
 				r.mine = r.id == 1
 			end
 			local own = rateDesk:stars("2026-W42", 1, 1)
-			return { week = rows, hall = rateDesk:top("2026-W42", 3), mine = { avg = own.avg, n = own.n }, left = 3 * 86400 + 5 * 3600 }, nil
+			return { week = rows, hall = rateDesk:top("2026-W42", 3), mine = { avg = own.avg, n = own.n }, left = 3 * 86400 + 5 * 3600, prizes = { 100, 60, 30 } }, nil
 		elseif op == "meet" then
 			local out = {}
 			for _, d in meetDesk:displays() do

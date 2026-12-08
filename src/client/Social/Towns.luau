@@ -58,7 +58,9 @@ function Towns.draw(list: Instance, kit: any)
 			Size = UDim2.new(1, -24, 0, 20),
 			Parent = mine,
 		})
-		kit.note(list, 2, "Drive into anyone's town and tap the stars to rate it. Last week's top 3 stand in the Hall of Fame on the hub.")
+		local p = res.prizes or {}
+		local prizes = if #p >= 3 then ` Prizes every Monday: 🥇 {p[1]} 💎 · 🥈 {p[2]} 💎 · 🥉 {p[3]} 💎.` else ""
+		kit.note(list, 2, `Rate towns by driving in and tapping the stars. Last week's top 3 stand in the Hall of Fame on the hub.{prizes}`)
 
 		local order = 3
 		local function rows(entries: { any })
