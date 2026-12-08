@@ -587,7 +587,8 @@ if (S.gui) {
     move(b)
     draw(b)
   }
-  for (const n of nodes) if (!n.billboard) draw(n)
+  // A screen's top-level frames stack by ZIndex too (GetChildren order isn't creation order in Lune).
+  for (const [n] of nodes.map((n, i) => [n, i]).sort((a, b) => (a[0].z ?? 1) - (b[0].z ?? 1) || a[1] - b[1])) if (!n.billboard) draw(n)
 }
 await document.fonts.ready
 await new Promise((r) => setTimeout(r, 300))
