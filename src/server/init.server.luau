@@ -29,7 +29,9 @@
 --                          visitors, their prizes rolled here (see Visitors)
 --   WebLink RemoteFunction client -> server: (code) -> ok, or why not: brings the player's web
 --                          town over, earned progress only (see WebLink)
---   Trial  RemoteEvent     time trials on the world's roads (server/Trials)
+--   Trial  RemoteEvent     time trials on the world's roads (server/Trials), and the Hub Grand
+--                          Prix's races (server/HubEvents)
+--   HubEvent RemoteEvent   the hub's hourly events: toasts, thrown snowballs, hits (HubEvents)
 --   AdminRemote            only in the owner's own PlayerGui.CartopiaAdmin: the admin panel's
 --                          testing tools, checked by user id on every call (see Admin)
 --
@@ -90,6 +92,7 @@ local World = require(script.World)
 local Landscape = require(script.Landscape)
 local Stunts = require(script.Stunts)
 local Trials = require(script.Trials)
+local HubEvents = require(script.HubEvents)
 local GoldenKeys = require(script.GoldenKeys)
 local Soccer = require(script.Soccer)
 local AwayTowns = require(script.AwayTowns)
@@ -553,7 +556,16 @@ do
 	end)
 end
 -- Time trials on the world's roads (server/Trials): start gates, checkpoints, best-time boards.
-Trials.start(remotes, world, World.PITCH)
+local trials = Trials.start(remotes, world, World.PITCH)
+-- The hub's hourly events (server/HubEvents, shared/HubEvents): the Car Meet, the Hub Grand Prix
+-- from the START arch and the Snowball Fight. Titles only, no rewards.
+do
+	local catalog = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Models"):FindFirstChild("Catalog")
+	local season = if catalog then (require(catalog) :: any).SEASON else nil
+	HubEvents.start(remotes, world, World.PITCH, season, function(userId: number): boolean
+		return trials:running(userId) ~= nil
+	end)
+end
 -- Golden Keys hidden round the world (server/GoldenKeys, shared/GoldenKeys): found by reaching
 -- them, kept per player, a gold "Key Master" title for all of them. Cosmetic only.
 GoldenKeys.start()

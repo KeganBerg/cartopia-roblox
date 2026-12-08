@@ -1,0 +1,550 @@
+--!strict
+-- Hub events: three things that happen in and round the hub at set times every hour, the same
+-- in every server (the clock is UTC, so players can meet up):
+--   :00  Car Meet      park your car in a bay round the Meet Lot's stage, walk round and vote
+--                      for the best car; the most-voted car is Best in Show.
+--   :20  Hub Grand Prix  stop your car on the grid behind the big START arch on the hub's -z
+--                      road; everyone on the grid starts together, one lap of the ring road
+--                      round the hub and back through the arch. A new race every few minutes.
+--   :40  Snowball Fight  on foot in the hub's square: throw snowballs (click, tap or F), a hit
+--                      is a point. Snow forts go up on the lawn. Out of winter it's a Water
+--                      Balloon Fight with the same rules.
+-- Each winner gets a title over their head until the same event comes round again. Nothing here
+-- pays money, gems or XP (ask Kegan before adding prizes).
+--
+-- server/HubEvents runs them (server/HubRace keeps the race), client/HubEvents shows the next
+-- event, the throwing and the splats; client/Trials draws the race's rings, timer and result.
+--
+-- The layout and the timetable are plain numbers, so plain Luau can load this (the tests,
+-- client/WorldLife keeping trees off the lot). Colours and parts are made only in the build
+-- functions (Roblox only). Preview: tools/emulate/hub.luau (the event-* cameras).
+
+local HubEvents = {}
+
+-- ---------- The timetable ----------
+
+export type Kind = { id: string, name: string, emoji: string, at: number, len: number, blurb: string }
+
+-- at: minutes past each hour; len: minutes it runs.
+HubEvents.LIST = {
+	{ id = "meet", name = "Car Meet", emoji = "🚗", at = 0, len = 10, blurb = "Park in a bay at the Meet Lot, then vote for the best car!" },
+	{ id = "race", name = "Hub Grand Prix", emoji = "🏁", at = 20, len = 10, blurb = "Stop on the grid at the START arch. Everyone races together!" },
+	{ id = "snow", name = "Snowball Fight", emoji = "❄️", at = 40, len = 8, blurb = "On foot in the Hub: click, tap or press F to throw!" },
+} :: { Kind }
+-- "Starting soon" shows this many seconds before.
+HubEvents.SOON = 120
+
+function HubEvents.get(id: string): Kind?
+	for _, k in HubEvents.LIST do
+		if k.id == id then
+			return k
+		end
+	end
+	return nil
+end
+
+-- The fight's name and what's thrown, by season (Catalog.SEASON): snowballs in winter.
+function HubEvents.fight(season: string?): (string, string)
+	if season == "winter" then
+		return "Snowball Fight", "❄️"
+	end
+	return "Water Balloon Fight", "🎈"
+end
+
+export type State = {
+	id: string?, -- the event running or starting soon
+	phase: string?, -- "live" or "soon"
+	from: number, -- when it starts (s, UTC)
+	to: number, -- when it ends
+	nextId: string, -- the next one to start after now
+	nextAt: number,
+}
+
+-- What's on at t (seconds, UTC): the event running, else the one starting within SOON, and the
+-- next to start.
+function HubEvents.state(t: number): State
+	local hour = math.floor(t / 3600) * 3600
+	local runs: { { id: string, from: number, to: number } } = {}
+	for h = -1, 1 do
+		for _, k in HubEvents.LIST do
+			local from = hour + h * 3600 + k.at * 60
+			table.insert(runs, { id = k.id, from = from, to = from + k.len * 60 })
+		end
+	end
+	table.sort(runs, function(a, b)
+		return a.from < b.from
+	end)
+	local out: State = { id = nil, phase = nil, from = 0, to = 0, nextId = "meet", nextAt = 0 }
+	local found = false
+	for _, r in runs do
+		if r.from > t and out.nextAt == 0 then
+			out.nextId, out.nextAt = r.id, r.from
+		end
+		if not found and t >= r.from and t < r.to then
+			out.id, out.phase, out.from, out.to = r.id, "live", r.from, r.to
+			found = true
+		end
+	end
+	if not found and out.nextAt - t <= HubEvents.SOON then
+		local k = HubEvents.get(out.nextId) :: Kind
+		out.id, out.phase, out.from, out.to = out.nextId, "soon", out.nextAt, out.nextAt + k.len * 60
+	end
+	return out
+end
+
+-- Seconds as "4:05".
+function HubEvents.clock(s: number): string
+	s = math.max(0, math.floor(s + 0.5))
+	return string.format("%d:%02d", math.floor(s / 60), s % 60)
+end
+
+-- Rows of a score table ({ [userId] = score }) best first, ties by who got there first
+-- (order: { [userId] = when }). Returns { { id, score, place } }.
+function HubEvents.rank(scores: { [number]: number }, order: { [number]: number }?): { { id: number, score: number, place: number } }
+	local rows = {}
+	for id, s in scores do
+		table.insert(rows, { id = id, score = s, place = 0 })
+	end
+	table.sort(rows, function(a, b)
+		if a.score ~= b.score then
+			return a.score > b.score
+		end
+		local oa, ob = order and order[a.id] or 0, order and order[b.id] or 0
+		if oa ~= ob then
+			return oa < ob
+		end
+		return a.id < b.id
+	end)
+	for i, r in rows do
+		r.place = i
+	end
+	return rows
+end
+
+-- ---------- The Meet Lot ----------
+-- A round paved lot in the meadow off the hub's +x, +z corner (the Hall of Fame's), reached by
+-- a path from the square's corner. Ten bays face a round stage in its middle.
+
+HubEvents.LOT = { x = 480, z = 480, r = 112, top = 0.1 }
+HubEvents.LOT_PATH = { from = 300, w = 30 } -- the path along the diagonal: from this far out, wide
+HubEvents.BAYS = 10
+HubEvents.BAY_IN = 46 -- a bay's inner end (by the stage), from the lot's middle
+HubEvents.BAY_OUT = 86 -- its outer end, where cars drive in
+HubEvents.BAY_W = 24
+HubEvents.STAGE_R = 26
+
+local R2 = math.sqrt(0.5)
+
+-- Bay i's middle (x, z) and the way into it (dx, dz: from its outer end toward the stage).
+function HubEvents.bay(i: number): (number, number, number, number)
+	local L = HubEvents.LOT
+	-- Bay 1 faces the hub's corner, then round.
+	local a = math.atan2(-1, -1) + (i - 1) * 2 * math.pi / HubEvents.BAYS + math.pi / HubEvents.BAYS
+	local r = (HubEvents.BAY_IN + HubEvents.BAY_OUT) / 2
+	local ox, oz = math.cos(a), math.sin(a)
+	return L.x + ox * r, L.z + oz * r, -ox, -oz
+end
+
+-- Which bay (x, z) is in, or nil.
+function HubEvents.bayAt(x: number, z: number): number?
+	for i = 1, HubEvents.BAYS do
+		local bx, bz, dx, dz = HubEvents.bay(i)
+		local rx, rz = x - bx, z - bz
+		local along = rx * dx + rz * dz
+		local across = rx * -dz + rz * dx
+		if math.abs(along) <= (HubEvents.BAY_OUT - HubEvents.BAY_IN) / 2 + 2 and math.abs(across) <= HubEvents.BAY_W / 2 then
+			return i
+		end
+	end
+	return nil
+end
+
+-- Whether (x, z) is on the lot or its path, or within margin studs of them.
+function HubEvents.onLot(x: number, z: number, margin: number?): boolean
+	local m = margin or 0
+	local L = HubEvents.LOT
+	local dx, dz = x - L.x, z - L.z
+	if dx * dx + dz * dz <= (L.r + m) ^ 2 then
+		return true
+	end
+	-- Along the diagonal toward the hub (-1, -1)/sqrt2, and across it.
+	local toward = -(dx + dz) * R2
+	local across = (dx - dz) * R2
+	return math.abs(across) <= HubEvents.LOT_PATH.w / 2 + m and toward >= 0 and toward <= HubEvents.LOT_PATH.from + m
+end
+
+-- ---------- The Hub Grand Prix ----------
+-- Corners in half-pitch steps, as shared/TrialRoutes (1 = 700 studs): out of the hub down its -z
+-- road, round the ring road and back in to finish under the arch.
+
+HubEvents.RACE = {
+	id = "hubgp",
+	name = "Hub Grand Prix",
+	blurb = "One lap round the Hub. Everyone starts together!",
+	loop = true,
+	color = "#ff3b5c",
+	race = true,
+	corners = { { 0, -0.6 }, { 0, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 }, { -1, -1 }, { 0, -1 }, { 0, -0.6 } },
+}
+-- The START arch over the road, and the grid behind it (toward the hub), where cars wait.
+HubEvents.ARCH = { x = 0, z = -420 }
+HubEvents.GRID = { x0 = -24, x1 = 24, z0 = -412, z1 = -300 }
+HubEvents.HEAT = 200 -- a race every this many seconds while the event runs
+HubEvents.OPEN = 45 -- the grid is open this long, then GO
+HubEvents.CAP = 190 -- a race is called off this long after its heat began
+
+function HubEvents.onGrid(x: number, z: number): boolean
+	local g = HubEvents.GRID
+	return x >= g.x0 and x <= g.x1 and z >= g.z0 and z <= g.z1
+end
+
+-- Whether (x, z) is by the START arch's towers or the grid's banner poles (client/WorldLife keeps
+-- its lamps off them).
+function HubEvents.nearArch(x: number, z: number): boolean
+	return math.abs(x - HubEvents.ARCH.x) < 50 and z > HubEvents.ARCH.z - 14 and z < HubEvents.GRID.z1 + 10
+end
+
+-- The heats of an event that runs from `from` to `to`: { start, goAt, stop }.
+function HubEvents.heats(from: number, to: number): { { start: number, goAt: number, stop: number } }
+	local out = {}
+	local s = from
+	while s + HubEvents.CAP <= to do
+		table.insert(out, { start = s, goAt = s + HubEvents.OPEN, stop = s + HubEvents.CAP })
+		s += HubEvents.HEAT
+	end
+	return out
+end
+
+-- ---------- The snowball fight ----------
+
+HubEvents.ARENA = 250 -- the hub's square (half its side, less the border): |x| and |z| under this
+HubEvents.THROW = { speed = 120, lift = 14, gravity = 70, life = 2.5, every = 0.45 }
+-- Snow forts on the lawn, between its paths and the flower beds: (angle in degrees, radius).
+HubEvents.FORTS = { { 22.5, 108 }, { 67.5, 108 }, { 112.5, 108 }, { 157.5, 108 }, { 202.5, 108 }, { 247.5, 108 }, { 292.5, 108 }, { 337.5, 108 } }
+
+function HubEvents.inArena(x: number, z: number): boolean
+	return math.abs(x) < HubEvents.ARENA and math.abs(z) < HubEvents.ARENA
+end
+
+-- Where a ball thrown from p0 with velocity v is t seconds later ({ x, y, z } tables).
+function HubEvents.ballAt(p0: { number }, v: { number }, t: number): (number, number, number)
+	local g = HubEvents.THROW.gravity
+	return p0[1] + v[1] * t, p0[2] + v[2] * t - 0.5 * g * t * t, p0[3] + v[3] * t
+end
+
+-- The velocity for a throw along (dx, dy, dz) (any length): THROW.speed along it, plus a lift.
+function HubEvents.throwVelocity(dx: number, dy: number, dz: number): (number, number, number)
+	local m = math.sqrt(dx * dx + dy * dy + dz * dz)
+	if m < 1e-6 or m ~= m then
+		return 0, HubEvents.THROW.lift, 0
+	end
+	local s = HubEvents.THROW.speed / m
+	-- Don't throw straight up or down.
+	local y = math.clamp(dy * s, -40, 60)
+	return dx * s, y + HubEvents.THROW.lift, dz * s
+end
+
+-- ---------- Roblox only: the parts ----------
+
+local INK = "#14213d"
+
+local function newPart(parent: Instance, name: string, size: Vector3, cf: CFrame, color: string, opts: { [string]: any }?): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Size = size
+	p.CFrame = cf
+	p.Color = Color3.fromHex(color)
+	p.Material = Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	if opts then
+		for k, v in opts do
+			(p :: any)[k] = v
+		end
+	end
+	p.Parent = parent
+	return p
+end
+
+-- Words on a part's Back (+Z) face (the face the previews draw).
+local function words(p: BasePart, text: string, color: string, pps: number?)
+	local g = Instance.new("SurfaceGui")
+	g.Face = Enum.NormalId.Back
+	g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	g.PixelsPerStud = pps or 20
+	g.LightInfluence = 0
+	g.MaxDistance = 900
+	g.Parent = p
+	local t = Instance.new("TextLabel")
+	t.Name = "Text"
+	t.Size = UDim2.fromScale(0.94, 0.84)
+	t.Position = UDim2.fromScale(0.03, 0.08)
+	t.BackgroundTransparency = 1
+	t.Text = text
+	t.TextScaled = true
+	t.Font = Enum.Font.FredokaOne
+	t.TextColor3 = Color3.fromHex(color)
+	t.TextStrokeColor3 = Color3.fromHex(INK)
+	t.TextStrokeTransparency = 0
+	t.Parent = g
+end
+
+local function cyl(parent: Instance, name: string, d: number, h: number, at: Vector3, color: string, opts: { [string]: any }?): Part
+	local p = newPart(parent, name, Vector3.new(h, d, d), CFrame.new(at) * CFrame.Angles(0, 0, math.pi / 2), color, opts)
+	p.Shape = Enum.PartType.Cylinder
+	return p
+end
+
+-- The Meet Lot: round paving, ten bays split by glowing kerbs, a post at each bay's head (its
+-- name and votes, and the vote prompt: server/HubEvents), a round stage with a turntable and a
+-- tall CAR MEET sign, and a gate where the path comes in.
+function HubEvents.buildLot(parent: Instance, season: string?): Model
+	local L = HubEvents.LOT
+	local M = Enum.Material
+	local winter = season == "winter"
+	local m = Instance.new("Model")
+	m.Name = "MeetLot"
+	local centre = Vector3.new(L.x, 0, L.z)
+	local toHub = Vector3.new(-1, 0, -1).Unit
+
+	-- The paving, a darker ring at its edge (laid beside it at the same top), and the path.
+	cyl(m, "Lot", (L.r - 6) * 2, 1, centre + Vector3.new(0, L.top - 0.5, 0), "#4a4f5c", { Material = M.Asphalt })
+	for k = 0, 35 do
+		local a = k * math.pi / 18
+		local at = centre + Vector3.new(math.cos(a), 0, math.sin(a)) * (L.r - 3) + Vector3.new(0, L.top - 0.5, 0)
+		newPart(m, "Edge", Vector3.new(6, 1, 2 * math.pi * L.r / 36 + 1.5), CFrame.lookAt(at, Vector3.new(L.x, at.Y, L.z)) * CFrame.Angles(0, math.pi / 2, 0), if k % 2 == 0 then "#ffc531" else "#2b3238", { Material = M.Concrete })
+	end
+	local pathLen = HubEvents.LOT_PATH.from - L.r + 4
+	local pathMid = centre + toHub * (L.r - 2 + pathLen / 2) + Vector3.new(0, L.top - 0.5, 0)
+	newPart(m, "Path", Vector3.new(HubEvents.LOT_PATH.w, 1, pathLen), CFrame.lookAt(pathMid, pathMid + toHub), "#5a5f6c", { Material = M.Asphalt })
+
+	-- Bays: kerbs between them (raised, not painted, so nothing lies flat on the paving), a stop
+	-- block at the head and a post with the bay's number.
+	local function along(a: number, r: number, y: number): Vector3
+		return centre + Vector3.new(math.cos(a) * r, y, math.sin(a) * r)
+	end
+	local base = math.atan2(-1, -1)
+	for i = 1, HubEvents.BAYS do
+		local a0 = base + (i - 1) * 2 * math.pi / HubEvents.BAYS
+		local mid = (HubEvents.BAY_IN + HubEvents.BAY_OUT) / 2
+		local kerbAt = along(a0, mid, L.top + 0.5)
+		newPart(m, "Kerb", Vector3.new(1.6, 1, HubEvents.BAY_OUT - HubEvents.BAY_IN), CFrame.lookAt(kerbAt, Vector3.new(L.x, kerbAt.Y, L.z)), if i % 2 == 0 then "#ff3b8d" else "#2fd4ff", { Material = M.Neon })
+		local bx, bz = HubEvents.bay(i)
+		local head = Vector3.new(bx, 0, bz) + (centre - Vector3.new(bx, 0, bz)).Unit * ((HubEvents.BAY_OUT - HubEvents.BAY_IN) / 2 + 2)
+		local face = CFrame.lookAt(head + Vector3.new(0, L.top, 0), Vector3.new(bx, L.top, bz))
+		newPart(m, "Stop", Vector3.new(HubEvents.BAY_W - 6, 1.2, 2), face * CFrame.new(0, 0.6, 1), "#ffc531", { Material = M.Concrete })
+		local post = newPart(m, "BayPost", Vector3.new(3, 9, 3), face * CFrame.new(0, 4.5, -3), INK, { Material = M.Metal })
+		post:SetAttribute("Bay", i)
+		local plate = newPart(m, "BayPlate", Vector3.new(7, 5, 0.8), face * CFrame.new(0, 10.5, -3) * CFrame.Angles(0, math.pi, 0), "#ffffff", { Material = M.SmoothPlastic })
+		words(plate, tostring(i), "#ff3b5c", 24)
+		newPart(m, "BayLamp", Vector3.new(3.4, 0.8, 3.4), face * CFrame.new(0, 13.4, -3), "#ffd98a", { Material = M.Neon })
+	end
+
+	-- The stage: a raised drum with a gold rim, a turntable, and the sign pylon behind.
+	local stageTop = L.top + 3
+	cyl(m, "Stage", HubEvents.STAGE_R * 2, 3, centre + Vector3.new(0, L.top + 1.5, 0), "#1c3f94", { Material = M.Metal, CastShadow = true })
+	cyl(m, "StageRim", HubEvents.STAGE_R * 2 + 1.2, 0.8, centre + Vector3.new(0, stageTop - 0.2, 0), "#ffc531", { Material = M.Metal })
+	cyl(m, "Turntable", HubEvents.STAGE_R * 2 - 12, 0.6, centre + Vector3.new(0, stageTop + 0.5, 0), if winter then "#e9f0f4" else "#f6ecd6", { Material = M.Marble })
+	local away = -toHub
+	local pylonAt = centre + away * (HubEvents.STAGE_R - 6)
+	local face = CFrame.lookAt(pylonAt + Vector3.new(0, stageTop, 0), Vector3.new(L.x, stageTop, L.z) + toHub * 200)
+	-- Two pylons behind the sign (away from the hub), gold caps with a glowing ball.
+	for _, sx in { -18, 18 } do
+		newPart(m, "Pylon", Vector3.new(6, 48, 6), face * CFrame.new(sx, 24, 3), "#1c3f94", { Material = M.Metal, CastShadow = true })
+		newPart(m, "PylonBand", Vector3.new(6.6, 2, 6.6), face * CFrame.new(sx, 12, 3), "#ffc531", { Material = M.Metal })
+		newPart(m, "PylonCap", Vector3.new(7.4, 2, 7.4), face * CFrame.new(sx, 49, 3), "#ffc531", { Material = M.Metal })
+		local orb = newPart(m, "PylonOrb", Vector3.new(4, 4, 4), face * CFrame.new(sx, 52, 3), "#ffd98a", { Material = M.Neon, CanCollide = false })
+		orb.Shape = Enum.PartType.Ball
+	end
+	local board = newPart(m, "MeetSign", Vector3.new(46, 14, 1.5), face * CFrame.new(0, 38, 0) * CFrame.Angles(0, math.pi, 0), "#e53950", { Material = M.SmoothPlastic })
+	words(board, "CAR MEET", "#ffffff", 16)
+	newPart(m, "SignTrim", Vector3.new(48, 1.4, 2), face * CFrame.new(0, 45.6, 0), "#ffd98a", { Material = M.Neon })
+	newPart(m, "SignTrim", Vector3.new(48, 1.4, 2), face * CFrame.new(0, 30.4, 0), "#ffd98a", { Material = M.Neon })
+	local sub = newPart(m, "MeetTimes", Vector3.new(40, 5, 1), face * CFrame.new(0, 26, 0) * CFrame.Angles(0, math.pi, 0), "#14213d")
+	words(sub, "EVERY HOUR AT :00", "#ffd23f", 16)
+	-- The BEST IN SHOW plinth on the turntable (its name: server/HubEvents).
+	local plinth = newPart(m, "BestPlinth", Vector3.new(24, 3.4, 4), face * CFrame.new(0, 2.2, -2) * CFrame.Angles(0, math.pi, 0), "#ffc531", { Material = M.Metal })
+	words(plinth, "BEST IN SHOW", "#14213d", 16)
+	-- A giant gold trophy in the middle of the turntable.
+	local cup = centre + Vector3.new(0, stageTop + 0.8, 0)
+	cyl(m, "TrophyBase", 10, 2, cup + Vector3.new(0, 1, 0), "#2b3238", { Material = M.Marble })
+	cyl(m, "TrophyFoot", 6, 1.2, cup + Vector3.new(0, 2.6, 0), "#ffc531", { Material = M.Metal })
+	cyl(m, "TrophyStem", 2, 5, cup + Vector3.new(0, 5.6, 0), "#ffc531", { Material = M.Metal })
+	local bowl = newPart(m, "TrophyCup", Vector3.new(9, 9, 9), CFrame.new(cup + Vector3.new(0, 11, 0)), "#ffc531", { Material = M.Metal, CastShadow = true })
+	bowl.Shape = Enum.PartType.Ball
+	cyl(m, "TrophyRim", 9.4, 1, cup + Vector3.new(0, 14.6, 0), "#ffe066", { Material = M.Metal })
+	for _, sx in { -1, 1 } do
+		local h = newPart(m, "TrophyHandle", Vector3.new(1.2, 6, 3), CFrame.new(cup + Vector3.new(0, 11.5, 0)) * CFrame.Angles(0, math.atan2(toHub.X, toHub.Z) + math.pi / 2, 0) * CFrame.new(0, 0, sx * 5.4), "#ffc531", { Material = M.Metal })
+		h.CanCollide = false
+	end
+	local star = newPart(m, "TrophyStar", Vector3.new(2.6, 2.6, 2.6), CFrame.new(cup + Vector3.new(0, 16.6, 0)) * CFrame.Angles(0, 0, math.pi / 4), "#fff3b0", { Material = M.Neon, CanCollide = false })
+	star.Shape = Enum.PartType.Block
+
+	-- A gate where the path meets the lot.
+	local gateAt = centre + toHub * (L.r + 4)
+	local gface = CFrame.lookAt(gateAt + Vector3.new(0, L.top, 0), gateAt + Vector3.new(0, L.top, 0) + toHub)
+	local span = HubEvents.LOT_PATH.w + 8
+	for _, s in { -1, 1 } do
+		newPart(m, "GatePost", Vector3.new(4, 26, 4), gface * CFrame.new(s * span / 2, 13, 0), "#1c3f94", { Material = M.Metal, CastShadow = true })
+		newPart(m, "GateCap", Vector3.new(5.4, 2, 5.4), gface * CFrame.new(s * span / 2, 26.5, 0), "#ffc531", { Material = M.Metal })
+	end
+	local beam = newPart(m, "GateBeam", Vector3.new(span + 6, 7, 2), gface * CFrame.new(0, 22, 0) * CFrame.Angles(0, math.pi, 0), "#e53950")
+	words(beam, "CAR MEET", "#ffffff", 16)
+	newPart(m, "GateGlow", Vector3.new(span + 6, 1, 2.4), gface * CFrame.new(0, 18, 0), "#ffd98a", { Material = M.Neon })
+
+	-- Lamps round the edge, string-light colours.
+	local bulbs = { "#ffd98a", "#ff7aa8", "#7fd8ff", "#b8ff7a" }
+	local tops: { Vector3 } = {}
+	for k = 0, 7 do
+		local a = base + (k + 0.5) * math.pi / 4
+		local at = along(a, L.r - 10, L.top)
+		if (Vector3.new(at.X, 0, at.Z) - (centre + toHub * L.r)).Magnitude > 30 then
+			newPart(m, "LampPost", Vector3.new(1.6, 20, 1.6), CFrame.new(at + Vector3.new(0, 10, 0)), "#2b3238", { Material = M.Metal })
+			local b = newPart(m, "Lantern", Vector3.new(3, 3, 3), CFrame.new(at + Vector3.new(0, 21, 0)), bulbs[k % 4 + 1], { Material = M.Neon, CanCollide = false })
+			local l = Instance.new("PointLight")
+			l.Range = 30
+			l.Brightness = 1.2
+			l.Color = b.Color
+			l.Parent = b
+			table.insert(tops, at + Vector3.new(0, 22.6, 0))
+		end
+	end
+	-- String lights from each lamp up to the trophy's star, sagging, bulbs along them.
+	local hub = cup + Vector3.new(0, 26, 0)
+	for k, a in tops do
+		local n = 6
+		local prev = a
+		for i = 1, n do
+			local f = i / n
+			local pt = a:Lerp(hub, f) - Vector3.new(0, math.sin(f * math.pi) * 6, 0)
+			local wire = newPart(m, "Wire", Vector3.new(0.25, 0.25, (pt - prev).Magnitude), CFrame.lookAt((pt + prev) / 2, pt), "#2b3238", { CanCollide = false, CanQuery = false })
+			wire.Name = "Wire"
+			if i < n then
+				local bulb = newPart(m, "Bulb", Vector3.new(1.1, 1.1, 1.1), CFrame.new(pt - Vector3.new(0, 0.6, 0)), bulbs[(k + i) % 4 + 1], { Material = M.Neon, CanCollide = false, CanQuery = false })
+				bulb.Shape = Enum.PartType.Ball
+			end
+			prev = pt
+		end
+	end
+	m.Parent = parent
+	return m
+end
+
+-- The Hub Grand Prix's START arch over the hub's -z road: two chunky chequered towers, a beam
+-- with five start lights (Light1..5: server/HubEvents lights them), its name on both faces, and
+-- banners along the grid. Nothing collides.
+function HubEvents.buildArch(parent: Instance, roadTop: number): Model
+	local M = Enum.Material
+	local m = Instance.new("Model")
+	m.Name = "RaceArch"
+	local A = HubEvents.ARCH
+	-- Facing the way the race leaves (-z).
+	local face = CFrame.lookAt(Vector3.new(A.x, roadTop, A.z), Vector3.new(A.x, roadTop, A.z - 1))
+	local span, high = 72, 40
+	local function p(name: string, size: Vector3, cf: CFrame, color: string, opts: { [string]: any }?): Part
+		local q = newPart(m, name, size, cf, color, opts)
+		q.CanCollide = false
+		q.CanQuery = false
+		return q
+	end
+	for _, s in { -1, 1 } do
+		p("Foot", Vector3.new(10, 3, 10), face * CFrame.new(s * span / 2, 1.5, 0), INK, { Material = M.Metal })
+		-- A chequered tower: black and white blocks.
+		for k = 0, 8 do
+			for c = 0, 1 do
+				local white = (k + c) % 2 == 0
+				p("Check", Vector3.new(3.5, 4, 7), face * CFrame.new(s * span / 2 + (c - 0.5) * 3.5, 3 + 2 + k * 4, 0), if white then "#ffffff" else "#14213d")
+			end
+		end
+		p("TowerCap", Vector3.new(9, 3, 9), face * CFrame.new(s * span / 2, high + 1.5, 0), "#ff3b5c", { Material = M.Metal })
+		p("Flag", Vector3.new(0.6, 8, 12), face * CFrame.new(s * span / 2, high + 10, 6), "#ffc531", { Material = M.Fabric })
+		p("FlagPole", Vector3.new(0.8, 14, 0.8), face * CFrame.new(s * span / 2, high + 8, 0), "#2b3238", { Material = M.Metal })
+	end
+	local beam = p("Beam", Vector3.new(span + 10, 12, 4), face * CFrame.new(0, high - 4, 0), "#ff3b5c")
+	words(beam, "🏁 HUB GRAND PRIX", "#ffffff", 12)
+	-- The other face (seen from the hub, where the grid is).
+	local back = p("BeamBack", Vector3.new(span + 10, 12, 0.2), face * CFrame.new(0, high - 4, -2.2) * CFrame.Angles(0, math.pi, 0), "#ff3b5c")
+	words(back, "START  /  FINISH", "#ffffff", 12)
+	p("Glow", Vector3.new(span + 10, 1.2, 4.4), face * CFrame.new(0, high - 10.6, 0), "#ffd98a", { Material = M.Neon })
+	-- Start lights under the beam, facing the grid.
+	p("LightBar", Vector3.new(34, 6, 3), face * CFrame.new(0, high - 14, 0), INK, { Material = M.Metal })
+	for i = 1, 5 do
+		local l = p(`Light{i}`, Vector3.new(4, 4, 1), face * CFrame.new((i - 3) * 6.4, high - 14, 1.6), "#3a0d12", { Material = M.Neon })
+		l.Shape = Enum.PartType.Block
+	end
+	-- Banners on poles down either side of the grid, off the road.
+	local g = HubEvents.GRID
+	local k = 0
+	for z = g.z0 + 10, g.z1, 26 do
+		for _, s in { -1, 1 } do
+			k += 1
+			local at = Vector3.new(A.x + s * (span / 2 + 2), roadTop, z)
+			p("BannerPole", Vector3.new(1.2, 18, 1.2), CFrame.new(at + Vector3.new(0, 9, 0)), "#2b3238", { Material = M.Metal })
+			p("Banner", Vector3.new(0.4, 10, 5), CFrame.new(at + Vector3.new(0, 12, 2.8)), if k % 2 == 0 then "#ff3b5c" else "#ffc531", { Material = M.Fabric })
+		end
+	end
+	-- A sign over the grid, seen from the hub.
+	local sign = Instance.new("BillboardGui")
+	sign.Name = "Sign"
+	sign.Size = UDim2.fromOffset(260, 74)
+	sign.StudsOffsetWorldSpace = Vector3.new(0, 26, 0)
+	sign.MaxDistance = 900
+	sign.LightInfluence = 0
+	sign.Adornee = beam
+	local function line(text: string, size: number, color: string, y: number)
+		local t = Instance.new("TextLabel")
+		t.BackgroundTransparency = 1
+		t.Size = UDim2.new(1, 0, 0, size + 8)
+		t.Position = UDim2.fromOffset(0, y)
+		t.Text = text
+		t.TextSize = size
+		t.Font = Enum.Font.FredokaOne
+		t.TextColor3 = Color3.fromHex(color)
+		t.TextStrokeColor3 = Color3.fromHex(INK)
+		t.TextStrokeTransparency = 0
+		t.Parent = sign
+	end
+	line("HUB GRAND PRIX", 30, "#ff3b5c", 0)
+	line("Every hour at :20", 18, "#ffffff", 40)
+	sign.Parent = beam
+	m.Parent = parent
+	return m
+end
+
+-- Snow forts on the hub's lawn for the fight (server/HubEvents puts them up and takes them down):
+-- chunky walls with battlements, a pile of snowballs behind. Water balloon season: hay bales.
+function HubEvents.buildForts(parent: Instance, lawnTop: number, season: string?): Model
+	local M = Enum.Material
+	local winter = season == "winter"
+	local m = Instance.new("Model")
+	m.Name = "Forts"
+	for _, f in HubEvents.FORTS do
+		local a = math.rad(f[1])
+		local at = Vector3.new(math.cos(a) * f[2], lawnTop, math.sin(a) * f[2])
+		local face = CFrame.lookAt(at, Vector3.new(0, lawnTop, 0))
+		local col = if winter then "#f4f8fb" else "#e2b84a"
+		local mat = if winter then M.Snow else M.Fabric
+		newPart(m, "Wall", Vector3.new(22, 6, 4), face * CFrame.new(0, 3, 0), col, { Material = mat, CastShadow = true })
+		for c = -2, 2 do
+			if c ~= 0 then
+				newPart(m, "Battlement", Vector3.new(3.4, 2.4, 4.4), face * CFrame.new(c * 4.6, 7.2, 0), col, { Material = mat })
+			end
+		end
+		newPart(m, "Side", Vector3.new(4, 5, 9), face * CFrame.new(-11, 2.5, 4.5), col, { Material = mat })
+		newPart(m, "Side", Vector3.new(4, 5, 9), face * CFrame.new(11, 2.5, 4.5), col, { Material = mat })
+		-- A little flag on top.
+		newPart(m, "FlagPole", Vector3.new(0.5, 7, 0.5), face * CFrame.new(-11, 8.5, 4.5), "#7a4b2c")
+		newPart(m, "Flag", Vector3.new(0.2, 2.6, 3.6), face * CFrame.new(-11, 10.6, 6.3), if winter then "#e53950" else "#2f6fe4", { Material = M.Fabric })
+		for k = 0, 2 do
+			local b = newPart(m, "Ammo", Vector3.new(1.8, 1.8, 1.8), face * CFrame.new((k - 1) * 2, 0.9, 5), if winter then "#ffffff" else "#4fc3f7", { Material = if winter then M.Snow else M.SmoothPlastic, CanCollide = false })
+			b.Shape = Enum.PartType.Ball
+		end
+	end
+	m.Parent = parent
+	return m
+end
+
+return HubEvents

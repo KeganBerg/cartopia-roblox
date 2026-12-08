@@ -34,6 +34,10 @@ local RollMachine = if roblox
 local MotorRow = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MotorRow")) :: any
 	else nil
+-- The hub's hourly events: the Meet Lot and the Grand Prix's START arch (Roblox only).
+local HubEvents = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HubEvents")) :: any
+	else nil
 local TownLink = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TownLink")) :: any
 	else (require :: any)("../shared/TownLink")
@@ -423,6 +427,12 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	-- shop (shared/MotorRow; their desks open menus, client/MotorRow).
 	if MotorRow then
 		MotorRow.build(root, season)
+	end
+	-- The hub events' places (shared/HubEvents, run by server/HubEvents): the Meet Lot off the
+	-- hub's +x, +z corner and the Hub Grand Prix's START arch over its -z road.
+	if HubEvents then
+		HubEvents.buildLot(root, season)
+		HubEvents.buildArch(root, GROUND_TOP + 0.4)
 	end
 
 	-- Every plot's town square (shared/TownSquare): paving at the town's front, on the hub side,

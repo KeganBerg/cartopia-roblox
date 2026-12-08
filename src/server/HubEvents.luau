@@ -1,0 +1,611 @@
+--!strict
+-- Runs the hub's hourly events (shared/HubEvents has the timetable and the layout): the Car Meet
+-- at the Meet Lot, the Hub Grand Prix from the START arch (server/HubRace), and the Snowball
+-- Fight in the hub's square. Every server keeps the same clock (UTC), so the same event is on
+-- everywhere at once. Score and titles only: nothing pays money, gems or XP.
+--
+-- Players see what's on through Workspace's HubEvent attribute (JSON: id, phase, from, to,
+-- nextId, nextAt, name, scores, votes, heat), and these through the HubEvent RemoteEvent
+-- (ReplicatedStorage.Cartopia):
+--   server -> client  { op = "toast", text }                   an announcement
+--                     { op = "ball", id, p, v, t0, by, snow }  a ball thrown (p, v: { x, y, z })
+--                     { op = "pop", id, at }                   a ball hit something
+--                     { op = "splat", by }                     you were hit (by: their name)
+--                     { op = "hit", name, score }              your ball hit someone
+--   client -> server  ("throw", direction: Vector3)  ("go")   go to the event
+-- The race itself talks through the time trials' Trial remote (client/Trials draws it).
+
+local HubEvents = {}
+
+function HubEvents.start(remotes: Instance, world: Instance, pitch: number, season: string?, busy: (userId: number) -> boolean)
+	local Players = game:GetService("Players")
+	local RunService = game:GetService("RunService")
+	local HttpService = game:GetService("HttpService")
+	local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+	local Ev = require(Shared:WaitForChild("HubEvents")) :: any
+	local HubRace = require(script.Parent.HubRace) :: any
+
+	local remote = Instance.new("RemoteEvent")
+	remote.Name = "HubEvent"
+	remote.Parent = remotes
+	local trial = remotes:WaitForChild("Trial", 30) :: RemoteEvent?
+
+	local roadTop = world:GetAttribute("RoadTop")
+	local road = if type(roadTop) == "number" then roadTop else -0.5
+	local LAWN_TOP = 0.5 -- server/World's lawn (GROUND_TOP + 1.4)
+	local fightName, fightIcon = Ev.fight(season)
+	local snowy = season == "winter"
+
+	local function now(): number
+		return workspace:GetServerTimeNow()
+	end
+	local function toastAll(text: string)
+		remote:FireAllClients({ op = "toast", text = text })
+	end
+
+	-- ---------- Titles over the winners' heads ----------
+	local titles: { [number]: { text: string, kind: string } } = {}
+	local function showTitle(player: Player)
+		local character = player.Character
+		local head = character and character:FindFirstChild("Head")
+		if not head then
+			return
+		end
+		local old = head:FindFirstChild("HubTitle")
+		if old then
+			old:Destroy()
+		end
+		local t = titles[player.UserId]
+		player:SetAttribute("HubTitle", if t then t.text else nil)
+		if not t then
+			return
+		end
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "HubTitle"
+		gui.Size = UDim2.fromOffset(200, 34)
+		gui.StudsOffset = Vector3.new(0, if player:GetAttribute("KeyMaster") then 5.4 else 3.4, 0)
+		gui.MaxDistance = 160
+		gui.LightInfluence = 0
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.Font = Enum.Font.FredokaOne
+		label.TextScaled = true
+		label.Text = t.text
+		label.TextColor3 = Color3.fromHex("#ff7ad9")
+		label.TextStrokeColor3 = Color3.fromHex("#3a0d2e")
+		label.TextStrokeTransparency = 0
+		label.Parent = gui
+		gui.Parent = head
+	end
+	local function setTitle(player: Player, kind: string, text: string)
+		titles[player.UserId] = { text = text, kind = kind }
+		showTitle(player)
+	end
+	local function clearTitles(kind: string)
+		for id, t in titles do
+			if t.kind == kind then
+				titles[id] = nil
+				local p = Players:GetPlayerByUserId(id)
+				if p then
+					showTitle(p)
+				end
+			end
+		end
+	end
+	local function watch(player: Player)
+		player.CharacterAdded:Connect(function(character)
+			character:WaitForChild("Head", 10)
+			showTitle(player)
+		end)
+	end
+	Players.PlayerAdded:Connect(watch)
+	for _, p in Players:GetPlayers() do
+		watch(p)
+	end
+
+	-- ---------- Where each player is ----------
+	local function rootOf(player: Player): BasePart?
+		local character = player.Character
+		return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	end
+	local function driving(player: Player): boolean
+		return player:GetAttribute("Driving") == true
+	end
+	local function flatSpeed(root: BasePart): number
+		local v = root.AssemblyLinearVelocity
+		return Vector3.new(v.X, 0, v.Z).Magnitude
+	end
+
+	-- ---------- The Car Meet ----------
+	local lot = world:FindFirstChild("MeetLot")
+	local bays: { [number]: { owner: number?, name: string?, at: number, post: BasePart?, prompt: ProximityPrompt?, label: TextLabel? } } = {}
+	local votes: { [number]: number } = {} -- voter -> the owner they voted for
+	local meetOn = false
+	for i = 1, Ev.BAYS do
+		bays[i] = { at = 0 }
+	end
+	if lot then
+		for _, post in lot:GetChildren() do
+			local i = post:GetAttribute("Bay")
+			if post:IsA("BasePart") and type(i) == "number" and bays[i] then
+				local b = bays[i]
+				b.post = post
+				local gui = Instance.new("BillboardGui")
+				gui.Name = "BayCard"
+				gui.Size = UDim2.fromOffset(170, 46)
+				gui.StudsOffset = Vector3.new(0, 13, 0)
+				gui.MaxDistance = 220
+				gui.LightInfluence = 0
+				gui.Enabled = false
+				local label = Instance.new("TextLabel")
+				label.BackgroundTransparency = 1
+				label.Size = UDim2.fromScale(1, 1)
+				label.Font = Enum.Font.FredokaOne
+				label.TextScaled = true
+				label.TextColor3 = Color3.new(1, 1, 1)
+				label.TextStrokeColor3 = Color3.fromHex("#14213d")
+				label.TextStrokeTransparency = 0
+				label.Parent = gui
+				gui.Parent = post
+				b.label = label
+				local prompt = Instance.new("ProximityPrompt")
+				prompt.Name = "Vote"
+				prompt.ActionText = "Vote ❤"
+				prompt.ObjectText = `Bay {i}`
+				prompt.KeyboardKeyCode = Enum.KeyCode.E
+				prompt.HoldDuration = 0
+				prompt.MaxActivationDistance = 16
+				prompt.RequiresLineOfSight = false
+				prompt.Enabled = false
+				prompt.Parent = post
+				b.prompt = prompt
+				prompt.Triggered:Connect(function(voter: Player)
+					if not meetOn or not b.owner or b.owner == voter.UserId then
+						return
+					end
+					votes[voter.UserId] = b.owner
+					remote:FireClient(voter, { op = "toast", text = `❤ You voted for {b.name}'s car!` })
+				end)
+			end
+		end
+	end
+	local function tally(): { [number]: number }
+		local n: { [number]: number } = {}
+		for voter, owner in votes do
+			if Players:GetPlayerByUserId(voter) then
+				n[owner] = (n[owner] or 0) + 1
+			end
+		end
+		return n
+	end
+	local function showBays()
+		local n = tally()
+		for i, b in bays do
+			if b.label then
+				b.label.Parent.Enabled = meetOn
+				b.label.Text = if b.owner then `{b.name}  ❤ {n[b.owner] or 0}` else `Bay {i}: park here!`
+			end
+			if b.prompt then
+				b.prompt.Enabled = meetOn and b.owner ~= nil
+				b.prompt.ObjectText = if b.owner then `{b.name}'s car` else `Bay {i}`
+			end
+		end
+	end
+	local function bayOf(userId: number): number?
+		for i, b in bays do
+			if b.owner == userId then
+				return i
+			end
+		end
+		return nil
+	end
+	local function meetTick()
+		for _, player in Players:GetPlayers() do
+			local root = rootOf(player)
+			local mine = bayOf(player.UserId)
+			if not root then
+				continue
+			end
+			local p = root.Position
+			local here = Ev.bayAt(p.X, p.Z)
+			if driving(player) then
+				if mine and here ~= mine then
+					bays[mine].owner = nil
+					mine = nil
+				end
+				if not mine and here and not bays[here].owner and flatSpeed(root) < 4 then
+					bays[here].owner, bays[here].name, bays[here].at = player.UserId, player.DisplayName, now()
+					remote:FireClient(player, { op = "toast", text = `🚗 You're in bay {here}! Hop out and vote for the other cars.` })
+				end
+			elseif mine then
+				local bx, bz = Ev.bay(mine)
+				if (p.X - bx) ^ 2 + (p.Z - bz) ^ 2 > 160 ^ 2 then
+					bays[mine].owner = nil
+				end
+			end
+		end
+		for _, b in bays do
+			if b.owner and not Players:GetPlayerByUserId(b.owner) then
+				b.owner = nil
+			end
+		end
+		showBays()
+	end
+	local plinthText: TextLabel? = nil
+	if lot then
+		local plinth = lot:FindFirstChild("BestPlinth")
+		local g = plinth and plinth:FindFirstChildOfClass("SurfaceGui")
+		plinthText = g and g:FindFirstChild("Text") :: TextLabel?
+	end
+	local function meetStart()
+		meetOn = true
+		votes = {}
+		clearTitles("meet")
+		for _, b in bays do
+			b.owner = nil
+		end
+		showBays()
+	end
+	local function meetEnd()
+		local n = tally()
+		local scores: { [number]: number } = {}
+		local order: { [number]: number } = {}
+		for _, b in bays do
+			if b.owner then
+				scores[b.owner] = n[b.owner] or 0
+				order[b.owner] = b.at
+			end
+		end
+		local rows = Ev.rank(scores, order)
+		local top = rows[1]
+		local winner = top and top.score > 0 and Players:GetPlayerByUserId(top.id)
+		if winner then
+			setTitle(winner, "meet", "🚗 Best in Show")
+			toastAll(`🏆 Best in Show: {winner.DisplayName}'s car with {top.score} ❤!`)
+			if plinthText then
+				plinthText.Text = `BEST IN SHOW: {string.upper(winner.DisplayName)}`
+			end
+		else
+			toastAll("🚗 The Car Meet is over. Next one at :00!")
+		end
+		meetOn = false
+		for _, b in bays do
+			b.owner = nil
+		end
+		showBays()
+	end
+
+	-- ---------- The Hub Grand Prix ----------
+	local race = HubRace.new(Ev.RACE, pitch, Ev.onGrid)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { world, workspace.Terrain }
+	race:setHeights(function(x: number, z: number): number
+		local hit = workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -1200, 0), params)
+		return if hit then hit.Position.Y else road
+	end)
+	local arch = world:FindFirstChild("RaceArch")
+	local lights: { BasePart } = {}
+	if arch then
+		for i = 1, 5 do
+			local l = arch:FindFirstChild(`Light{i}`)
+			if l and l:IsA("BasePart") then
+				lights[i] = l
+			end
+		end
+	end
+	local OFF, RED, GREEN = Color3.fromHex("#3a0d12"), Color3.fromHex("#ff2a3a"), Color3.fromHex("#3dff6a")
+	local function setLights(t: number)
+		local heat = race.heat
+		for i, l in lights do
+			local c = OFF
+			if heat then
+				local left = heat.goAt - t
+				if left <= 0 and left > -4 then
+					c = GREEN
+				elseif left > 0 and left <= 5 then
+					c = if i <= 5 - math.floor(left) then RED else OFF
+				end
+			end
+			if l.Color ~= c then
+				l.Color = c
+			end
+		end
+	end
+	local function sendRace(player: Player, events: { any })
+		if not trial then
+			return
+		end
+		for _, e in events do
+			trial:FireClient(player, e)
+		end
+	end
+	local function sendRaceAll(out: { [number]: { any } })
+		for id, events in out do
+			local p = Players:GetPlayerByUserId(id)
+			if p then
+				sendRace(p, events)
+			end
+		end
+	end
+	local heatIdx = 0
+	local heats: { any } = {}
+	local announced = false
+	local function heatOver()
+		local first = race.finished[1]
+		if first and not announced then
+			announced = true
+			local p = Players:GetPlayerByUserId(first.id)
+			if p then
+				setTitle(p, "race", "🏁 Grand Prix Winner")
+			end
+			toastAll(`🏁 {first.name} wins the Hub Grand Prix!`)
+		end
+	end
+	local function raceStart(from: number, to: number)
+		clearTitles("race")
+		heats = Ev.heats(from, to)
+		heatIdx = 0
+	end
+	local function raceTick(t: number)
+		-- The next heat, when it's time.
+		local nextHeat = heats[heatIdx + 1]
+		if nextHeat and t >= nextHeat.start then
+			heatOver()
+			heatIdx += 1
+			announced = false
+			sendRaceAll(race:open(nextHeat))
+			toastAll("🏁 The Hub Grand Prix grid is open! Stop your car under the START arch.")
+		end
+		local heat = race.heat
+		if heat and t >= heat.stop then
+			heatOver()
+			sendRaceAll(race:close("time"))
+			return
+		end
+		if not heat then
+			return
+		end
+		local day = tostring(math.floor(t / 86400))
+		for _, player in Players:GetPlayers() do
+			local root = rootOf(player)
+			if not root then
+				if race:running(player.UserId) then
+					sendRace(player, race:tick(player.UserId, player.DisplayName, 0, 0, 0, false, t, day))
+				end
+				continue
+			end
+			if not race:running(player.UserId) and busy(player.UserId) then
+				continue
+			end
+			local p = root.Position
+			sendRace(player, race:tick(player.UserId, player.DisplayName, p.X, p.Z, flatSpeed(root), driving(player), t, day))
+		end
+		-- Everyone's finished (or out): the winner's announced now, not at the cap.
+		if t > heat.goAt and next(race.racers) == nil and #race.finished > 0 then
+			heatOver()
+		end
+	end
+	local function raceEnd()
+		heatOver()
+		sendRaceAll(race:close("time"))
+		heats = {}
+	end
+	if trial then
+		trial.OnServerEvent:Connect(function(player: Player, op: any)
+			if op == "quit" and race:running(player.UserId) then
+				sendRace(player, race:quit(player.UserId))
+			end
+		end)
+	end
+
+	-- ---------- The snowball fight ----------
+	local forts: Instance? = nil
+	local fightOn = false
+	local hits: { [number]: number } = {}
+	local firstHit: { [number]: number } = {}
+	local lastThrow: { [number]: number } = {}
+	type Ball = { id: number, by: Player, p0: { number }, v: { number }, t0: number, last: Vector3 }
+	local balls: { Ball } = {}
+	local seq = 0
+	local function fightStart()
+		fightOn = true
+		hits, firstHit = {}, {}
+		clearTitles("snow")
+		if forts then
+			forts:Destroy()
+		end
+		local hub = world:FindFirstChild("Hub")
+		local ok, m = pcall(Ev.buildForts, hub or world, LAWN_TOP, season)
+		forts = if ok then m else nil
+	end
+	local function fightEnd()
+		fightOn = false
+		balls = {}
+		if forts then
+			forts:Destroy()
+			forts = nil
+		end
+		local rows = Ev.rank(hits, firstHit)
+		local top = rows[1]
+		local winner = top and Players:GetPlayerByUserId(top.id)
+		if winner then
+			setTitle(winner, "snow", if snowy then "❄️ Snow Champ" else "🎈 Splash Champ")
+			toastAll(`{fightIcon} {winner.DisplayName} wins the {fightName} with {top.score} hits!`)
+		else
+			toastAll(`{fightIcon} The {fightName} is over. Next one at :40!`)
+		end
+	end
+	local function canFight(player: Player): BasePart?
+		local root = rootOf(player)
+		if not root or driving(player) or not Ev.inArena(root.Position.X, root.Position.Z) then
+			return nil
+		end
+		return root
+	end
+	local ballParams = RaycastParams.new()
+	ballParams.FilterType = Enum.RaycastFilterType.Exclude
+	local function stepBalls(t: number)
+		local keep = {}
+		for _, b in balls do
+			local age = t - b.t0
+			local x, y, z = Ev.ballAt(b.p0, b.v, age)
+			local pos = Vector3.new(x, y, z)
+			local done = age > Ev.THROW.life or y < -20
+			if not done then
+				ballParams.FilterDescendantsInstances = { b.by.Character :: any }
+				local hit = workspace:Raycast(b.last, pos - b.last, ballParams)
+				if hit then
+					done = true
+					local model = hit.Instance:FindFirstAncestorOfClass("Model")
+					local target = model and Players:GetPlayerFromCharacter(model)
+					if target and target ~= b.by and canFight(target) and b.by.Parent then
+						hits[b.by.UserId] = (hits[b.by.UserId] or 0) + 1
+						firstHit[b.by.UserId] = firstHit[b.by.UserId] or t
+						remote:FireClient(target, { op = "splat", by = b.by.DisplayName })
+						remote:FireClient(b.by, { op = "hit", name = target.DisplayName, score = hits[b.by.UserId] })
+					end
+					remote:FireAllClients({ op = "pop", id = b.id, at = { hit.Position.X, hit.Position.Y, hit.Position.Z } })
+				end
+			end
+			b.last = pos
+			if not done then
+				table.insert(keep, b)
+			end
+		end
+		balls = keep
+	end
+
+	-- ---------- Requests ----------
+	remote.OnServerEvent:Connect(function(player: Player, op: any, arg: any)
+		if op == "throw" then
+			if not fightOn or typeof(arg) ~= "Vector3" then
+				return
+			end
+			local root = canFight(player)
+			local t = now()
+			if not root or t - (lastThrow[player.UserId] or 0) < Ev.THROW.every then
+				return
+			end
+			lastThrow[player.UserId] = t
+			local dir = arg :: Vector3
+			if dir.Magnitude < 1e-3 or dir.Magnitude ~= dir.Magnitude then
+				return
+			end
+			dir = dir.Unit
+			local head = player.Character and player.Character:FindFirstChild("Head") :: BasePart?
+			local from = (if head then head.Position else root.Position + Vector3.new(0, 1.5, 0)) + Vector3.new(dir.X, 0, dir.Z) * 2.5
+			local vx, vy, vz = Ev.throwVelocity(dir.X, dir.Y, dir.Z)
+			seq += 1
+			local b = { id = seq, by = player, p0 = { from.X, from.Y, from.Z }, v = { vx, vy, vz }, t0 = t, last = from }
+			table.insert(balls, b)
+			remote:FireAllClients({ op = "ball", id = b.id, p = b.p0, v = b.v, t0 = t, by = player.UserId, snow = snowy })
+		elseif op == "go" then
+			local s = Ev.state(now())
+			local root = rootOf(player)
+			if not s.id or not root then
+				return
+			end
+			local cf: CFrame
+			if s.id == "meet" then
+				local L = Ev.LOT
+				local at = Vector3.new(L.x, 0, L.z) + Vector3.new(-1, 0, -1).Unit * (L.r + 40)
+				cf = CFrame.lookAt(at + Vector3.new(0, 5, 0), Vector3.new(L.x, 5, L.z))
+			elseif s.id == "race" then
+				local g = Ev.GRID
+				cf = CFrame.lookAt(Vector3.new(0, road + 5, g.z1 - 20), Vector3.new(0, road + 5, g.z0 - 100))
+			else
+				cf = CFrame.lookAt(Vector3.new(0, 5, 180), Vector3.new(0, 5, 0))
+			end
+			player.Character:PivotTo(cf)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		race:leave(player.UserId)
+		votes[player.UserId] = nil
+		lastThrow[player.UserId] = nil
+		titles[player.UserId] = nil
+	end)
+
+	-- ---------- The clock ----------
+	local current: string? = nil -- the event running here
+	local shown = ""
+	local acc, slow = 0, 0
+	RunService.Heartbeat:Connect(function(dt: number)
+		local t = now()
+		if fightOn and #balls > 0 then
+			stepBalls(t)
+		end
+		acc += dt
+		if acc < 0.1 then
+			return
+		end
+		acc = 0
+		local s = Ev.state(t)
+		local live = if s.phase == "live" then s.id else nil
+		if live ~= current then
+			-- The old one ends, the new one starts.
+			if current == "meet" then
+				meetEnd()
+			elseif current == "race" then
+				raceEnd()
+			elseif current == "snow" then
+				fightEnd()
+			end
+			current = live
+			if live == "meet" then
+				meetStart()
+				toastAll("🚗 The Car Meet is on! Park in a bay at the Meet Lot and vote for the best car.")
+			elseif live == "race" then
+				raceStart(s.from, s.to)
+			elseif live == "snow" then
+				fightStart()
+				toastAll(`{fightIcon} The {fightName} is on in the Hub! Click, tap or press F to throw.`)
+			end
+		end
+		if current == "race" then
+			raceTick(t)
+		end
+		setLights(t)
+		slow += 0.1
+		if slow < 0.5 then
+			return
+		end
+		slow = 0
+		if current == "meet" then
+			meetTick()
+		end
+		-- What the clients show.
+		local info: { [string]: any } = { id = s.id, phase = s.phase, from = s.from, to = s.to, nextId = s.nextId, nextAt = s.nextAt, fight = fightName, icon = fightIcon }
+		if current == "snow" then
+			local rows = Ev.rank(hits, firstHit)
+			local top = {}
+			for i, r in rows do
+				if i > 3 then
+					break
+				end
+				local p = Players:GetPlayerByUserId(r.id)
+				table.insert(top, { n = if p then p.DisplayName else "?", s = r.score })
+			end
+			info.scores = top
+		elseif current == "race" and race.heat then
+			info.heat = { goAt = race.heat.goAt, stop = race.heat.stop, n = race:count() }
+		elseif current == "meet" then
+			local n = 0
+			for _, b in bays do
+				if b.owner then
+					n += 1
+				end
+			end
+			info.cars = n
+		end
+		local json = HttpService:JSONEncode(info)
+		if json ~= shown then
+			shown = json
+			workspace:SetAttribute("HubEvent", json)
+		end
+	end)
+end
+
+return HubEvents

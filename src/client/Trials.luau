@@ -23,7 +23,18 @@ local WHY = {
 	lost = "Time trial stopped: follow the glowing rings.",
 	warp = "Time trial stopped.",
 	quit = "Time trial stopped.",
+	time = "Race over: out of time.",
 }
+-- The Hub Grand Prix (server/HubRace) uses the same events, with its own words.
+local RACE_WHY = {
+	["false"] = "You left the grid before GO! Join the next race.",
+	car = "Out of the race: you left your car.",
+	lost = "Out of the race: follow the glowing rings.",
+	warp = "Out of the race.",
+	quit = "You left the race.",
+	time = "Race over: out of time.",
+}
+local PLACES = { "🥇 1st place!", "🥈 2nd place!", "🥉 3rd place!" }
 
 local player = Players.LocalPlayer
 local remote: RemoteEvent? = nil
@@ -171,7 +182,7 @@ local function showTimer()
 		Parent = parent,
 	}, { radius = 16, stroke = 2.5, drop = 4, dark = 0.3, color = Ui.WHITE })
 	Ui.gradient("#24345c", "#14213d").Parent = face
-	Ui.text({ Text = `⏱ {string.upper(route.name)}`, TextSize = 15, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 18), TextColor3 = Color3.fromHex(route.color), Parent = face })
+	Ui.text({ Text = `{if route.race then "🏁" else "⏱"} {string.upper(route.name)}`, TextSize = 15, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 18), TextColor3 = Color3.fromHex(route.color), Parent = face })
 	timeLabel = Ui.text({ Text = "0.00", TextSize = 40, Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 42), Stroke = 2, Shadow = 3, Parent = face })
 	cpLabel = Ui.text({ Text = "", TextSize = 14, Body = true, Weight = "heavy", Position = UDim2.fromOffset(0, 66), Size = UDim2.new(1, 0, 0, 18), TextColor3 = Color3.fromHex("#c6d7ee"), Parent = face })
 	-- Quit: a small red X on its corner.
@@ -256,7 +267,7 @@ end
 local function showCard(e: any)
 	closeCard()
 	local parent = root()
-	local r = TrialRoutes.get(e.route)
+	local r = TrialRoutes.get(e.route) or e.info
 	if not parent or not r then
 		return
 	end
@@ -269,19 +280,23 @@ local function showCard(e: any)
 		Parent = parent,
 	}, { radius = 22, stroke = 3, drop = 6, dark = 0.35, color = Ui.WHITE })
 	Ui.gradient("#2a3d6b", "#14213d").Parent = face
-	Ui.text({ Text = `⏱ {string.upper(r.name)}`, TextSize = 22, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 26), TextColor3 = Color3.fromHex(r.color), Stroke = 1.5, Parent = face })
+	Ui.text({ Text = `{if e.race then "🏁" else "⏱"} {string.upper(r.name)}`, TextSize = 22, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 26), TextColor3 = Color3.fromHex(r.color), Stroke = 1.5, Parent = face })
 	Ui.text({ Text = TrialRoutes.format(e.ms), TextSize = 64, Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 0, 68), Stroke = 3, Shadow = 5, Parent = face })
-	local line = if e.first
+	local line = if e.race
+		then `{PLACES[e.place] or `#{e.place}`} ({e.place} of {e.of or e.place})`
+		elseif e.first
 		then "🎉 Your first time on this route!"
 		elseif e.pb then "🎉 NEW PERSONAL BEST!"
 		else `Your best: {TrialRoutes.format(e.best or e.ms)}  (+{TrialRoutes.format(e.ms - (e.best or e.ms))})`
 	Ui.text({ Text = line, TextSize = 20, Position = UDim2.fromOffset(0, 112), Size = UDim2.new(1, 0, 0, 26), TextColor3 = if e.pb then Color3.fromHex("#7CFC6A") else Color3.fromHex("#c6d7ee"), Stroke = 1.5, Parent = face })
-	if e.place then
+	if e.race then
+		Ui.text({ Text = if e.pb then "🎉 Your best time today!" else `Your best today: {TrialRoutes.format(e.best or e.ms)}`, TextSize = 16, Body = true, Weight = "heavy", Position = UDim2.fromOffset(0, 138), Size = UDim2.new(1, 0, 0, 20), TextColor3 = Color3.fromHex("#ffd23f"), Parent = face })
+	elseif e.place then
 		Ui.text({ Text = `#{e.place} of all time!`, TextSize = 16, Body = true, Weight = "heavy", Position = UDim2.fromOffset(0, 138), Size = UDim2.new(1, 0, 0, 20), TextColor3 = Color3.fromHex("#ffd23f"), Parent = face })
 	end
 	local boards = Ui.new("Frame", { Position = UDim2.fromOffset(24, 166), Size = UDim2.new(1, -48, 0, 160), BackgroundTransparency = 1, Parent = face })
-	boardColumn(boards, "THIS SERVER", e.server or {}, 0)
-	boardColumn(boards, "ALL TIME", e.all or {}, 216)
+	boardColumn(boards, if e.race then "THIS RACE" else "THIS SERVER", e.server or {}, 0)
+	boardColumn(boards, if e.race then "TODAY'S BEST" else "ALL TIME", e.all or {}, 216)
 	Ui.buy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(150, 40), Parent = face }, "OK", "green", closeCard)
 	card = shadow
 	local mine = shadow
@@ -302,6 +317,10 @@ local function onEvent(e: any)
 		closeCard()
 		stop()
 		route = TrialRoutes.get(e.route)
+		if not route and type(e.info) == "table" then
+			-- A Hub Grand Prix race (server/HubRace): its look comes with it.
+			route = { id = e.route, name = e.info.name, color = e.info.color, race = true }
+		end
 		if not route then
 			return
 		end
@@ -314,6 +333,7 @@ local function onEvent(e: any)
 	elseif e.op == "go" then
 		startAt = e.startAt
 		goAt = nil
+		setCp()
 		bigText("GO!", Color3.fromHex("#7CFC6A"))
 		safe(function()
 			Sfx.countdown(true)
@@ -343,8 +363,9 @@ local function onEvent(e: any)
 			Sfx.win()
 		end)
 	elseif e.op == "cancel" then
+		local race = route and route.race
 		stop()
-		toast(WHY[e.why] or "Time trial stopped.")
+		toast((if race then RACE_WHY[e.why] else WHY[e.why]) or "Time trial stopped.")
 		if e.why == "false" then
 			safe(function()
 				Sfx.error()
@@ -385,7 +406,11 @@ function Trials.start()
 				end)
 			end
 			if timeLabel then
-				Ui.setText(timeLabel, "0.00")
+				-- A race's grid waits for the others: show how long till GO.
+				Ui.setText(timeLabel, if left > 3 then `GO in {left}` else "0.00")
+			end
+			if cpLabel and route.race then
+				Ui.setText(cpLabel, if left > 3 then "Wait on the grid for GO!" else "Get ready...")
 			end
 		elseif startAt and timeLabel then
 			Ui.setText(timeLabel, TrialRoutes.format((now - startAt) * 1000))
