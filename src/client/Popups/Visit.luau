@@ -8,6 +8,10 @@
 -- "Visiting" attribute (server/init's plot watch) and this asks for the town's details; Visit in
 -- the Friends menu drives you over and hands them in with ctx.setVisit. Tapping a bubble, or the
 -- building itself, helps there. Home takes you back to the view over your own town.
+--
+-- Rate My Town (server/Ratings): a row of five stars over the banner rates the town for this week,
+-- once the visitor has had a short look round; the owner hears about it. Social's Top Towns tab
+-- shows the week's best.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -84,15 +88,16 @@ function Visit.start(ctx: any)
 	local scenery: Instance? = nil
 	local bubbles: Folder? = nil
 	local banner: Frame? = nil
+	local rater: Frame? = nil
 	local meter: { pips: { Frame }, label: TextLabel, box: Frame }? = nil
 
 	local function clear()
-		for _, inst in { scenery, bubbles, banner } :: { Instance? } do
+		for _, inst in { scenery, bubbles, banner, rater } :: { Instance? } do
 			if inst then
 				inst:Destroy()
 			end
 		end
-		scenery, bubbles, banner, meter = nil, nil, nil, nil
+		scenery, bubbles, banner, rater, meter = nil, nil, nil, nil, nil
 	end
 
 	local setVisit: (any?) -> ()
@@ -144,6 +149,77 @@ function Visit.start(ctx: any)
 				setVisit(nil)
 			end
 		end, 15)
+	end
+
+	-- The star row over the banner: "Rate this town", five stars, and the town's stars this week.
+	local function drawRater(info: any)
+		local w = 360
+		local shadow, face = Ui.shadowed({ Name = "RateTown", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14 - 64 - 10), Size = UDim2.fromOffset(w, 48), Parent = ctx.gui }, { radius = 16, stroke = 3, drop = 4, dark = 0.3, color = Color3.fromHex("#fff8e1") })
+		rater = shadow
+		local label = Ui.text({ Name = "Label", Text = "Rate this town", TextSize = 15, TextColor3 = Color3.fromHex("#795548"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 0), Size = UDim2.fromOffset(110, 48), Parent = face })
+		local score = Ui.text({ Name = "Score", Text = "", Body = true, TextSize = 13, TextColor3 = Color3.fromHex("#8d6e63"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 0), Size = UDim2.fromOffset(60, 48), Parent = face })
+		local stars: { TextButton } = {}
+		local mine: number? = nil
+		local waitUntil = 0
+		local busy = false
+		local function paint(hover: number?)
+			local n = hover or mine or 0
+			for i, b in stars do
+				b.TextTransparency = if i <= n then 0 else 0.65
+			end
+		end
+		local function show(r: any)
+			mine = r.mine
+			Ui.setText(score, if (r.n or 0) > 0 then `⭐{string.format("%.1f", r.avg)} ({r.n})` else "")
+			Ui.setText(label, if mine then "Your stars" else "Rate this town")
+			paint()
+		end
+		for i = 1, 5 do
+			local b = Ui.new("TextButton", { Name = `Star{i}`, Text = "⭐", TextSize = 24, Font = Enum.Font.FredokaOne, TextColor3 = Ui.WHITE, BackgroundTransparency = 1, AutoButtonColor = false, Position = UDim2.fromOffset(118 + (i - 1) * 34, 7), Size = UDim2.fromOffset(34, 34), Parent = face })
+			b:SetAttribute("NoMotion", true)
+			stars[i] = b
+			b.MouseEnter:Connect(function()
+				paint(i)
+			end)
+			b.MouseLeave:Connect(function()
+				paint()
+			end)
+			b.Activated:Connect(function()
+				if busy or town ~= info then
+					return
+				end
+				if os.clock() < waitUntil then
+					ctx.toast(`Have a look round {info.townName} first ({math.ceil(waitUntil - os.clock())}s)`)
+					return
+				end
+				busy = true
+				local before = mine
+				mine = i
+				paint()
+				local ok, r = Remote.social("rateTown", { id = info.host, stars = i })
+				busy = false
+				if town ~= info then
+					return
+				end
+				if ok then
+					show(r)
+					if before == nil then
+						ctx.toast(`You gave {info.townName} {i} star{if i == 1 then "" else "s"}!`)
+					end
+				else
+					mine = before
+					paint()
+				end
+			end)
+		end
+		paint()
+		task.spawn(function()
+			local ok, r = Remote.social("townStars", info.host, true)
+			if ok and town == info then
+				waitUntil = os.clock() + (r.wait or 0)
+				show(r)
+			end
+		end)
 	end
 
 	local function refreshMeter()
@@ -221,6 +297,7 @@ function Visit.start(ctx: any)
 			return
 		end
 		drawBanner()
+		drawRater(info)
 		refreshMeter()
 		bubbles = Ui.new("Folder", { Name = "HelpBadges", Parent = me:WaitForChild("PlayerGui") })
 		refreshBubbles()

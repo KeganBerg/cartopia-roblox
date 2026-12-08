@@ -72,6 +72,7 @@ local Splash = require(script.Splash)
 local Social = require(script.Social)
 local Leaders = require(script.Leaders)
 local Meet = require(script.Meet)
+local Ratings = require(script.Ratings)
 local Mail = require(script.Mail)
 local Duels = require(script.Duels)
 local Invites = require(script.Invites)
@@ -667,6 +668,40 @@ local function cardOf(userId: number): any
 	end)
 end
 
+-- Rate My Town (server/Ratings): stars for the towns players visit, ranked each week, and last
+-- week's top three in the Hall of Fame on the hub (client/HallOfFame reads the Cartopia folder's
+-- HallOfFame attribute).
+local ratings = Ratings.new({
+	ordered = function(name: string): any
+		return DataStoreService:GetOrderedDataStore(name)
+	end,
+	plain = function(name: string): any
+		return DataStoreService:GetDataStore(name)
+	end,
+}, os.time)
+-- How long a visitor looks round a town before they can rate it, in seconds.
+local RATE_AFTER = 15
+local visitSince: { [Player]: number } = {}
+local function lastWeek(): string
+	return (require(Game.data) :: any).weekKey((os.time() - 7 * 86400) * 1000)
+end
+-- Seconds until this week's ratings close (Monday 00:00 UTC, as weekKey's weeks).
+local function weekLeft(): number
+	local t = os.date("!*t") :: any
+	local since = ((t.wday + 5) % 7) * 86400 + t.hour * 3600 + t.min * 60 + t.sec
+	return 7 * 86400 - since
+end
+local function rateInfo(userId: number, name: string): Ratings.Info
+	local s = towns:save(userId)
+	local car = showcase(userId)[1]
+	return {
+		name = name,
+		town = if type(s.townName) == "string" then s.townName else "My Town",
+		level = math.floor(tonumber(s.level) or 1),
+		car = if car then Meet.carOf(car) else nil,
+	}
+end
+
 -- Crews (server/Crews): kept in one DataStore every server shares.
 local crews = Crews.new({
 	plain = function(name: string): any
@@ -1122,6 +1157,7 @@ Players.PlayerRemoving:Connect(function(player)
 	sent[player] = nil
 	budget[player] = nil
 	leaving[player] = nil
+	visitSince[player] = nil
 	social:forget(player.UserId)
 	-- Anyone visiting their town is just on an empty plot now.
 	for _, other in Players:GetPlayers() do
@@ -1453,6 +1489,7 @@ local function setVisiting(player: Player, host: number?)
 		return
 	end
 	player:SetAttribute("Visiting", host)
+	visitSince[player] = if host then os.clock() else nil
 	-- The businesses they've already helped there today (the help bubbles show a tick).
 	player:SetAttribute("Helped", if host then table.concat(social:helped(player.UserId, host), ",") else nil)
 end
@@ -1887,6 +1924,50 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return nil, if r == "limit" then "like limit" elseif r == "already" then "liked" else "no"
 			end
 			return { likes = meet:likes(arg) }, nil
+		elseif op == "townStars" and type(arg) == "number" then
+			-- The visit banner's stars: the town's this week, and the player's own.
+			if player:GetAttribute("Visiting") ~= arg then
+				return nil, "not here"
+			end
+			local st = ratings:stars(leaders.week(), player.UserId, arg)
+			return { avg = st.avg, n = st.n, mine = st.mine, wait = math.max(0, RATE_AFTER - (os.clock() - (visitSince[player] or os.clock()))) }, nil
+		elseif op == "rateTown" and type(arg) == "table" and type(arg.id) == "number" and type(arg.stars) == "number" then
+			-- Stars for the town they're visiting (in this server, or an away town), once they've
+			-- had a look round.
+			local owner = Players:GetPlayerByUserId(arg.id)
+			if player:GetAttribute("Visiting") ~= arg.id or not towns:isOpen(arg.id) then
+				return nil, "not here"
+			end
+			if os.clock() - (visitSince[player] or os.clock()) < RATE_AFTER then
+				return nil, "look first"
+			end
+			local week = leaders.week()
+			local was = ratings:stars(week, player.UserId, arg.id).mine
+			local r = ratings:rate(week, player.UserId, arg.id, arg.stars, rateInfo(arg.id, if owner then owner.DisplayName else nameOf(arg.id)))
+			if r ~= "rated" then
+				return nil, if r == "limit" then "rate limit" else "no"
+			end
+			if was == nil and owner and views[owner] then
+				towns:_with(arg.id, function(st: any)
+					st.toast(`{string.rep("⭐", arg.stars)} {player.DisplayName} rated your town!`)
+				end)
+				push(owner :: Player)
+			end
+			local st = ratings:stars(week, player.UserId, arg.id)
+			return { avg = st.avg, n = st.n, mine = st.mine }, nil
+		elseif op == "topTowns" then
+			-- Social's Top Towns tab: this week's best towns, last week's Hall of Fame and your own stars.
+			local week = leaders.week()
+			local function rows(list: { any }): { any }
+				local out = {}
+				for _, r in list do
+					local here = Players:GetPlayerByUserId(r.id)
+					table.insert(out, { id = r.id, name = r.name, town = r.town, level = r.level, car = r.car, avg = r.avg, n = r.n, place = r.place, here = here ~= nil and here ~= player and views[here] ~= nil, mine = r.id == player.UserId })
+				end
+				return out
+			end
+			local own = ratings:stars(week, player.UserId, player.UserId)
+			return { week = rows(ratings:top(week)), hall = rows(ratings:hall(lastWeek())), mine = { avg = own.avg, n = own.n }, left = weekLeft() }, nil
 		elseif op == "mail" then
 			-- The gift bell's mail, and who they've sent a gift or postcard today.
 			local box = mail:inbox(player.UserId)
@@ -2347,6 +2428,24 @@ task.spawn(function()
 		for _, player in Players:GetPlayers() do
 			task.spawn(save, player)
 		end
+	end
+end)
+
+-- The Hall of Fame on the hub (client/HallOfFame): last week's top three towns, refreshed every
+-- ten minutes so a new week's winners go up soon after Monday begins.
+task.spawn(function()
+	while true do
+		local ok, rows = pcall(function()
+			return ratings:hall(lastWeek())
+		end)
+		if ok then
+			local list = {}
+			for _, r in rows do
+				table.insert(list, { id = r.id, name = r.name, town = r.town, level = r.level, car = r.car, avg = math.round(r.avg * 10) / 10, n = r.n, place = r.place })
+			end
+			remotes:SetAttribute("HallOfFame", HttpService:JSONEncode({ week = lastWeek(), towns = list }))
+		end
+		task.wait(600)
 	end
 end)
 
