@@ -73,8 +73,9 @@ function worldReach() {
   const src = readFileSync(join(ROOT, 'src/server/World.luau'), 'utf8')
   const pitch = Number(src.match(/World\.PITCH = (\d+)/)?.[1])
   const rings = Number(src.match(/local RINGS = (\d+)/)?.[1])
-  if (!pitch || !rings) throw new Error('server/World.luau has no PITCH or RINGS')
-  return (rings + 0.5) * pitch + 600
+  const outskirts = Number(src.match(/local OUTSKIRTS = (\d+)/)?.[1])
+  if (!pitch || !rings || !outskirts) throw new Error('server/World.luau has no PITCH, RINGS or OUTSKIRTS')
+  return (rings + 0.5) * pitch + outskirts
 }
 
 function render(web) {

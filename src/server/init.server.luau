@@ -85,6 +85,7 @@ local CrewBattles = require(script.CrewBattles)
 local CrewParts = require(script.CrewParts)
 local CrewChat = require(script.CrewChat)
 local World = require(script.World)
+local Landscape = require(script.Landscape)
 local Stunts = require(script.Stunts)
 local AwayTowns = require(script.AwayTowns)
 local TownSquare = require(ReplicatedStorage.Shared.TownSquare)
@@ -510,6 +511,17 @@ TownView.sharedGround = true
 local world = World.build(workspace, TownView.MEADOW, function(p)
 	TownView.groundTexture(p, "meadow", Vector3.new(80, 0, 80))
 end, TownView.GRASS)
+-- The countryside past the last ring road (server/Landscape): hills, a mountain pass, a lake with
+-- a bridge and a forest, built in the background; its trees once the meshes are in.
+do
+	local catalog = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Models"):FindFirstChild("Catalog")
+	local season = if catalog then (require(catalog) :: any).SEASON else nil
+	Landscape.build(world, TownView.MEADOW, season, function()
+		while not meshesReady do
+			task.wait(1)
+		end
+	end)
+end
 
 -- The stunt park's top runs this week (server/Stunts; the park is shared/StuntPark, scored on the
 -- driver's client by client/StuntPark). Score only: no rewards.
