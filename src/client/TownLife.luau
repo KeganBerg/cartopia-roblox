@@ -19,6 +19,7 @@ local CarDetail = require(script.Parent:WaitForChild("CarDetail"))
 local lualib = require(Game:WaitForChild("lualib_bundle")) :: any
 local data = require(Game:WaitForChild("data")) :: any
 local placement = require(Game:WaitForChild("placement")) :: any
+local TownLink = require(Shared:WaitForChild("TownLink")) :: any
 local clock = require(Game:WaitForChild("clock")) :: any
 -- The real date's season (scene/season.ts SEASON), as SeasonLook paints the town: beanies in winter.
 local WINTER = (require(Game:WaitForChild("scene_season")) :: any).SEASON == "winter"
@@ -78,8 +79,27 @@ local guests: { any } = {}
 -- ShowcaseStars).
 local stars: { string } = {}
 
-local function updateTraffic(save: any)
+-- The town's roads for its traffic: in the shared world with the lane out to the world's roads
+-- (shared/TownLink) too, so the town's cars use it and give way where it joins.
+local function drivenRoads(save: any): { string }
 	local roads = save.roads or {}
+	if not townOrigin or not workspace:FindFirstChild("World") then
+		return roads
+	end
+	local o = townOrigin :: Vector3
+	local lane = TownLink.tiles(o.X, o.Z, roads, TownLink.blockedOf(save.buildings or {}, data.buildingDef))
+	if #lane == 0 then
+		return roads
+	end
+	local all = table.clone(roads)
+	for _, k in lane do
+		table.insert(all, k)
+	end
+	return all
+end
+
+local function updateTraffic(save: any)
+	local roads = drivenRoads(save)
 	local buildings = save.buildings or {}
 	local parts = {}
 	for _, b in buildings do
@@ -1566,7 +1586,7 @@ function TownLife.attach(town: Folder): ((save: any) -> (), (rawDt: number) -> (
 		end
 		lastSave = save
 		updateTraffic(save)
-		drawSignals(origin, save.roads or {})
+		drawSignals(origin, drivenRoads(save))
 		updatePeople(save)
 	end
 	refresh = function()

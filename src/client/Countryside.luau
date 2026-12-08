@@ -14,6 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local Catalog = require(Shared.Models:WaitForChild("Catalog")) :: any
 local data = require(Shared:WaitForChild("Game"):WaitForChild("data")) :: any
+local TownLink = require(Shared:WaitForChild("TownLink")) :: any
 
 local Countryside = {}
 
@@ -68,6 +69,10 @@ local function townLine(into: Instance, origin: Vector3, land: { string }, roads
 		owned[k] = true
 	end
 	local road = exitsOf(roads)
+	local isRoad: { [string]: boolean } = {}
+	for _, k in roads do
+		isRoad[k] = true
+	end
 	local function at(x: number, y: number, z: number): Vector3
 		return origin + Vector3.new(x, y, z) * S
 	end
@@ -87,7 +92,7 @@ local function townLine(into: Instance, origin: Vector3, land: { string }, roads
 			t += 1.6
 		end
 	end
-	local gates: { { x: number, z: number, along: boolean, out: number } } = {}
+	local gates: { { x: number, z: number, along: boolean, out: number, open: boolean } } = {}
 	for _, key in land do
 		local sx, sz = string.match(key, "^(-?%d+),(-?%d+)$")
 		if not sx then
@@ -121,7 +126,11 @@ local function townLine(into: Instance, origin: Vector3, land: { string }, roads
 					end
 					if exit then
 						local c = (if alongX then x0 else z0) + i * TILE + HALF_TILE
-						table.insert(gates, { x = if alongX then c else fixed, z = if alongX then fixed else c, along = alongX, out = if alongX then dz else dx })
+						-- Open: the road carries on past the town line (the lane out to the world's
+						-- roads, shared/TownLink), so no gravel lane over it.
+						local tx, tz = string.match(tileAt(i), "^(-?%d+),(-?%d+)$")
+						local open = isRoad[`{(tonumber(tx) :: number) + dx},{(tonumber(tz) :: number) + dz}`] == true
+						table.insert(gates, { x = if alongX then c else fixed, z = if alongX then fixed else c, along = alongX, out = if alongX then dz else dx, open = open })
 					end
 					runStart = i + 1
 				end
@@ -134,8 +143,13 @@ local function townLine(into: Instance, origin: Vector3, land: { string }, roads
 		-- In the shared world (server/World) it stops short of the world's textured ground past
 		-- the town's land: nothing may lie on a Texture.
 		local len = if workspace:FindFirstChild("World") then 11.5 else 14
+		if g.open then
+			len = 0
+		end
 		local laneSize = if g.along then Vector3.new(1.6, 0.02, len) else Vector3.new(len, 0.02, 1.6)
-		block(into, laneSize * S, CFrame.new(at(g.x + ux * len / 2, 0.005, g.z + uz * len / 2)), Color3.fromHex("#b49a7c"), Enum.Material.Pebble)
+		if len > 0 then
+			block(into, laneSize * S, CFrame.new(at(g.x + ux * len / 2, 0.005, g.z + uz * len / 2)), Color3.fromHex("#b49a7c"), Enum.Material.Pebble)
+		end
 		for _, sd in { -1, 1 } do
 			local px = if g.along then sd * (HALF_TILE + 0.15) else 0
 			local pz = if g.along then 0 else sd * (HALF_TILE + 0.15)
@@ -177,6 +191,7 @@ function Countryside.draw(origin: Vector3, parent: Instance): (save: any) -> ()
 	fence.Parent = root
 	local plots: { [string]: Model } = {}
 	local lastFence = ""
+	local lastLane = ""
 
 	return function(save: any)
 		if not save then
@@ -186,6 +201,25 @@ function Countryside.draw(origin: Vector3, parent: Instance): (save: any) -> ()
 		local owned: { [string]: boolean } = {}
 		for _, k in land do
 			owned[k] = true
+		end
+		-- In the shared world, the lane out to the world's roads (shared/TownLink): through the
+		-- fence like any road out of town, and clear of the wild meadow's plants.
+		local roads: { string } = save.roads or {}
+		local laneSet: { [string]: boolean } = {}
+		if workspace:FindFirstChild("World") then
+			local all, lane = TownLink.roadsFor(origin.X, origin.Z, roads, TownLink.blockedOf(save.buildings or {}, data.buildingDef))
+			roads = all
+			for _, k in lane do
+				laneSet[k] = true
+			end
+			local laneKey = table.concat(lane, ";")
+			if laneKey ~= lastLane then
+				lastLane = laneKey
+				for k, m in plots do
+					m:Destroy()
+					plots[k] = nil
+				end
+			end
 		end
 		-- Wild meadow on the plots not bought that touch the town; buying one clears it. Only
 		-- those: all 48 plots of wild meadow were thousands of trees and stones, too many for
@@ -220,6 +254,7 @@ function Countryside.draw(origin: Vector3, parent: Instance): (save: any) -> ()
 							end
 						end
 						m:PivotTo(CFrame.new(origin))
+						TownLink.clearWilds(m, origin.X, origin.Z, laneSet)
 						m.Parent = wilds
 						plots[k] = m
 					end
@@ -230,7 +265,6 @@ function Countryside.draw(origin: Vector3, parent: Instance): (save: any) -> ()
 			end
 		end
 		-- The fence only moves when the land or a road out of town changes.
-		local roads: { string } = save.roads or {}
 		local exits = {}
 		for k in exitsOf(roads) do
 			table.insert(exits, k)

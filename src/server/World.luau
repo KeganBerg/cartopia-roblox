@@ -18,6 +18,9 @@ local TownSquare = if roblox
 local HubPlaza = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HubPlaza")) :: any
 	else nil
+local TownLink = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TownLink")) :: any
+	else (require :: any)("../shared/TownLink")
 
 local World = {}
 
@@ -197,27 +200,34 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 		fill(into, cx - outer, cx - inner, cz - inner, cz + inner)
 	end
 	local verge = World.PITCH / 2 - (World.ROAD_W / 2 + KERB) -- from a plot's middle to its roads' kerbs
-	-- A textured piece over x0..x1, z0..z1 less the rectangle h (cut into up to four pieces).
-	local function fillMinus(into: Instance, x0: number, x1: number, z0: number, z1: number, h: { number })
-		local hx0, hx1, hz0, hz1 = math.max(x0, h[1]), math.min(x1, h[2]), math.max(z0, h[3]), math.min(z1, h[4])
-		if hx0 >= hx1 or hz0 >= hz1 then
+	-- A textured piece over x0..x1, z0..z1 less the rectangles in holes (cut into pieces round each).
+	local function fillMinus(into: Instance, x0: number, x1: number, z0: number, z1: number, holes: { { number } }, from: number?)
+		local n = from or 1
+		local h = holes[n]
+		if not h then
 			fill(into, x0, x1, z0, z1)
 			return
 		end
-		fill(into, x0, x1, z0, hz0)
-		fill(into, x0, x1, hz1, z1)
-		fill(into, x0, hx0, hz0, hz1)
-		fill(into, hx1, x1, hz0, hz1)
+		local hx0, hx1, hz0, hz1 = math.max(x0, h[1]), math.min(x1, h[2]), math.max(z0, h[3]), math.min(z1, h[4])
+		if hx0 >= hx1 or hz0 >= hz1 then
+			fillMinus(into, x0, x1, z0, z1, holes, n + 1)
+			return
+		end
+		for _, r in { { x0, x1, z0, hz0 }, { x0, x1, hz1, z1 }, { x0, hx0, hz0, hz1 }, { hx1, x1, hz0, hz1 } } do
+			if r[2] - r[1] > 0.01 and r[4] - r[3] > 0.01 then
+				fillMinus(into, r[1], r[2], r[3], r[4], holes, n + 1)
+			end
+		end
 	end
 	for i = 0, World.COUNT - 1 do
 		local cx, cz = World.originXZ(i)
-		-- The frame round the town, less its town square (paved below).
-		local x0, x1, z0, z1 = TownSquare.rectXZ(cx, cz)
-		local hole = { x0, x1, z0, z1 }
-		fillMinus(ground, cx - verge, cx + verge, cz + TOWN, cz + verge, hole)
-		fillMinus(ground, cx - verge, cx + verge, cz - verge, cz - TOWN, hole)
-		fillMinus(ground, cx + TOWN, cx + verge, cz - TOWN, cz + TOWN, hole)
-		fillMinus(ground, cx - verge, cx - TOWN, cz - TOWN, cz + TOWN, hole)
+		-- The frame round the town, less its town square (paved below) and the spur out to its
+		-- road (shared/TownLink).
+		local holes = { { TownSquare.rectXZ(cx, cz) }, { TownLink.rectXZ(cx, cz) } }
+		fillMinus(ground, cx - verge, cx + verge, cz + TOWN, cz + verge, holes)
+		fillMinus(ground, cx - verge, cx + verge, cz - verge, cz - TOWN, holes)
+		fillMinus(ground, cx + TOWN, cx + verge, cz - TOWN, cz + TOWN, holes)
+		fillMinus(ground, cx - verge, cx - TOWN, cz - TOWN, cz + TOWN, holes)
 		local own = Instance.new("Model")
 		own.Name = `Plot{i}`
 		own.Parent = ground
@@ -331,6 +341,45 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 		end
 		for _, x in { -1, 1 } do
 			part(squares, "Border", Vector3.new(4, 0.9, depth - 8), f * CFrame.new(x * (TownSquare.WIDTH / 2 - 2), -0.15, 0), PAVING_DARK)
+		end
+	end
+
+	-- Every plot's spur (shared/TownLink): a short road from the world road in front of the town,
+	-- beside its square, up to the edge of its land, where the town's own road tiles take over. It
+	-- climbs gently from the world road's top to the town's asphalt (0.7 studs over 118), with
+	-- sidewalks and white dashes down the middle as the town's own streets.
+	local spurs = Instance.new("Model")
+	spurs.Name = "Spurs"
+	spurs.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	spurs.Parent = root
+	for i = 0, World.COUNT - 1 do
+		local ox, oz = World.originXZ(i)
+		local ax, az, bx, bz = TownLink.spurXZ(ox, oz)
+		local length = TownLink.FAR - TownLink.NEAR
+		local rise = TownLink.TOWN_TOP - TownLink.ROAD_TOP
+		local midTop = (TownLink.TOWN_TOP + TownLink.ROAD_TOP) / 2
+		-- Looking from the world road toward the town, tipped up by the climb.
+		local mid = Vector3.new((ax + bx) / 2, midTop, (az + bz) / 2)
+		local f = CFrame.lookAt(mid, Vector3.new(ax, midTop, az)) * CFrame.Angles(math.atan2(rise, length), 0, 0)
+		-- 1.2 deep, so it reaches down over the world road's kerb where it joins it.
+		local road = part(spurs, "Road", Vector3.new(TownLink.WIDTH, 1.2, length), f * CFrame.new(0, -0.6, 0), ROAD)
+		road:SetAttribute("Plot", i)
+		for _, side in { -1, 1 } do
+			-- Sidewalks as the town's road tiles have them (the web's walk pieces: 4 studs of
+			-- paving, 0.6 over the asphalt, with a pale kerb along the road), so the spur runs on
+			-- into the town's street without a seam. Nothing to bump into: wide cars pass.
+			local walk = part(spurs, "Walk", Vector3.new(4, 1.2, length), f * CFrame.new(side * 8, 0, 0), PAVING, Enum.Material.Pavement)
+			walk.CanCollide = false
+			local kerb = part(spurs, "Kerb", Vector3.new(0.64, 1.2, length), f * CFrame.new(side * 6.28, 0.1, 0), Color3.fromHex("#cfd8dc"))
+			kerb.CanCollide = false
+		end
+		-- Dashes down the middle, clear of the world road's edge line at the far end. Paint tops sit
+		-- 0.3 over the asphalt (flat layers 0.25 apart at least).
+		local n = 6
+		for d = 0, n - 1 do
+			local z = -length / 2 + 12 + d * (length - 24) / (n - 1)
+			local dash = part(spurs, "Line", Vector3.new(0.8, 0.4, 9), f * CFrame.new(0, 0.1, z), EDGE)
+			dash.CanCollide = false
 		end
 	end
 
