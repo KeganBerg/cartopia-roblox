@@ -83,6 +83,7 @@ export type Shop = {
 	setAngle: (degrees: number) -> (),
 	kick: () -> (),
 	won: (index: number?, color: Color3?) -> (),
+	hits: (origin: Vector3, direction: Vector3) -> boolean,
 	camera: (viewport: Vector2) -> (CFrame, boolean),
 	setWide: (wide: boolean) -> (),
 	step: (dt: number) -> (),
@@ -461,12 +462,18 @@ local function buildShop(world: Folder): { BasePart }
 	-- The lights: the spot on the wheel from the front, pink and cyan either side, gold by the sign.
 	local target = P(0, CY, 0)
 	local spotAt = P(0, 5.5, 4)
+	-- Roblox lights reach 60 studs at most and fade to nothing at their edge, so they stand much
+	-- nearer the wheel than the web's (whose lights carry across the room): from the web's spots
+	-- the wheel sat at the very edge of every light's reach and showed near black.
 	light(world, "SpotLight", CFrame.lookAt(spotAt, target), { Angle = 55, Range = 60, Brightness = 2.5, Color = hex("#fff1d6"), Shadows = true })
-	light(world, "PointLight", CFrame.new(P(-3.5, 3, 2.5)), { Range = 40, Brightness = 3, Color = hex("#ff4fd8") })
-	light(world, "PointLight", CFrame.new(P(3.5, 3, 2.5)), { Range = 40, Brightness = 3, Color = hex("#4fc3f7") })
+	-- The wheel's own key light: an even wash over its whole face from just in front of it, so the
+	-- slices show their bright colours, as the web's spot gives them.
+	light(world, "SurfaceLight", CFrame.lookAt(P(0, CY, 3.2), target), { Face = Enum.NormalId.Front, Angle = 70, Range = 60, Brightness = 2.2, Color = hex("#fff6e8") })
+	light(world, "PointLight", CFrame.new(P(-2.4, 3, 1.6)), { Range = 45, Brightness = 2.5, Color = hex("#ff4fd8") })
+	light(world, "PointLight", CFrame.new(P(2.4, 3, 1.6)), { Range = 45, Brightness = 2.5, Color = hex("#4fc3f7") })
 	light(world, "PointLight", CFrame.new(P(0, 6.35, -5)), { Range = 30, Brightness = 2, Color = hex("#ffc400") })
 	-- A soft fill so the room isn't black beyond the lamps (the web's hemisphere light).
-	light(world, "PointLight", CFrame.new(P(0, 6, 6)), { Range = 60, Brightness = 0.6, Color = hex("#6b7cc0") })
+	light(world, "PointLight", CFrame.new(P(0, 5, 2.5)), { Range = 60, Brightness = 0.8, Color = hex("#8a9ae0") })
 	return sign
 end
 
@@ -525,6 +532,22 @@ function WheelShop.build(level: number): Shop
 		end
 		workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 		world:SetAttribute("Angle", deg % 360)
+	end
+
+	-- Whether a ray (a tap through the camera) lands on the wheel's face, tyre included: where it
+	-- meets the wheel's upright plane, within the tyre's outer edge. The wheel's parts can't be
+	-- hit by a raycast (Kit parts don't take queries), so this is plain geometry.
+	function shop.hits(origin: Vector3, direction: Vector3): boolean
+		local c = centre.Position
+		if math.abs(direction.Z) < 1e-4 then
+			return false
+		end
+		local t = (c.Z + 0.3 * S - origin.Z) / direction.Z
+		if t <= 0 then
+			return false
+		end
+		local at = origin + direction * t
+		return Vector2.new(at.X - c.X, at.Y - c.Y).Magnitude <= TYRE_OUT * S
 	end
 
 	function shop.kick()

@@ -51,7 +51,9 @@ local SNOW_NIGHT = Color3.fromHex("#9fabc4")
 local SPLASH = Color3.fromHex("#e3edf7")
 local HAZE_DAY = Color3.fromHex("#cacbd2")
 local HAZE_SNOW = Color3.fromHex("#eef2f7")
-local HAZE_NIGHT = Color3.fromHex("#201f3a")
+-- Lighter than the web's night haze (#201f3a): in Roblox a navy Atmosphere that thick blacked
+-- out the town and the sky on a snowy night.
+local HAZE_NIGHT = Color3.fromHex("#4a4e78")
 local HAZE_DUST = Color3.fromHex("#d6b48c")
 local FLASH_SKY = Color3.fromHex("#dfe6ff")
 local DUST_SUN = Color3.fromHex("#ffb070")
@@ -184,7 +186,9 @@ local function light(w: any, night: number, fx: { banks: number, low: number, ra
 	local heat = w.mix.heat or 0
 	local flash = w.flash or 0
 	nudge(Lighting, "Brightness", function(v)
-		return v * (1 - 0.72 * c) * (1 + 0.08 * heat)
+		-- Gentler than the web's 0.72: Roblox's light has far less fill, so a full overcast at
+		-- night left almost nothing.
+		return v * (1 - 0.45 * c) * (1 + 0.08 * heat)
 	end)
 	nudge(Lighting, "ColorShift_Top", function(v)
 		local sun = grey(v, 0.7 * c)
@@ -208,7 +212,7 @@ local function light(w: any, night: number, fx: { banks: number, low: number, ra
 	end)
 	local grade = Lighting:FindFirstChild("Grade")
 	nudge(grade, "Saturation", function(v)
-		return v - 0.35 * c - 0.06 * heat
+		return v - 0.2 * c - 0.06 * heat
 	end)
 	nudge(grade, "Contrast", function(v)
 		-- DayNight writes (contrast - 1) * 1.5.

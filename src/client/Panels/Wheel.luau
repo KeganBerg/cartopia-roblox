@@ -11,6 +11,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
@@ -250,7 +251,7 @@ function Wheel.open(ctx: any): Instance
 	end
 	local cam, giveBack = Kit.takeCamera(WheelShop.FOV)
 	-- The shop's dark air (WheelScene's fog, 13 to 30 m) and its own light, not the town's sun.
-	DayNight.setRaceFog({ color = WheelShop.BG, near = 130, far = 300, room = { ambient = Color3.fromHex("#3c3a58") } })
+	DayNight.setRaceFog({ color = WheelShop.BG, near = 130, far = 300, room = { ambient = Color3.fromHex("#5a5878") } })
 
 	-- ── The top bar: title, wallet, close ───────────────────────────────────────────────────────
 	local top = Ui.new("Frame", { Name = "Top", Size = UDim2.new(1, 0, 0, 64), BackgroundColor3 = Color3.fromHex("#0a1e3c"), BorderSizePixel = 0, ZIndex = 20, Parent = page }, {
@@ -554,6 +555,21 @@ function Wheel.open(ctx: any): Instance
 			end
 		end)
 	end
+
+	-- Tapping or clicking the wheel itself spins it too, as the Spin button does.
+	table.insert(conns, UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if processed or phase ~= "idle" then
+			return
+		end
+		local t = input.UserInputType
+		if t ~= Enum.UserInputType.MouseButton1 and t ~= Enum.UserInputType.Touch then
+			return
+		end
+		local ray = cam:ScreenPointToRay(input.Position.X, input.Position.Y)
+		if shop.hits(ray.Origin, ray.Direction) then
+			spin()
+		end
+	end))
 
 	-- A save that says today's spin is taken (spun elsewhere) while nothing is spinning: close.
 	table.insert(conns, Remote.changed:Connect(function()
