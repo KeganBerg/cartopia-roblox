@@ -18,8 +18,8 @@ Catalog.MEADOW = "#8c9a43"
 -- the meadow past it, and the custom paint patterns (pattern_<id>). span = studs one image covers;
 -- image = 0 until upload.mjs uploads it.
 Catalog.TEXTURES = {
-	grass = { image = 85990956040597, span = 80, name = "grass-8d4df18749de3f60" },
-	meadow = { image = 126466781599294, span = 160, name = "meadow-564d6ac022e7d429" },
+	grass = { image = 77901679216906, span = 80, name = "grass-8d4df18749de3f60" },
+	meadow = { image = 98023493858021, span = 160, name = "meadow-564d6ac022e7d429" },
 	pattern_camo = { image = 116439056584662, span = 20, name = "pattern-camo-67141cb0beff3cc7" },
 	pattern_digicamo = { image = 83981435733226, span = 20, name = "pattern-digicamo-22d0d1f16d838af8" },
 	pattern_tiger = { image = 135165968104774, span = 20, name = "pattern-tiger-9e4fed600b0a2292" },
