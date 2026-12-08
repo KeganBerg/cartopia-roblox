@@ -23,6 +23,7 @@ local HallOfFame = {}
 HallOfFame.CORNER = Vector3.new(1, 0, 1)
 local MIDDLE = 168
 local PAD = 62 -- the plaza's radius
+local SIGN_Y = 50 -- the sign's middle, over the podium's cards
 local CAR_SCALE = 1.25 -- the cars on show, against their town size
 local SPIN = math.rad(14) -- turntables, per second
 local SPIN_NEAR = 700 -- turntables only turn with the camera this near
@@ -93,13 +94,14 @@ function HallOfFame.attach(top: number): Model
 
 	-- The sign behind the podium.
 	local back = face * CFrame.new(0, 0, 30)
+	-- (High enough that the podium's name cards, under it, never cover its words.)
 	for _, x in { -43, 43 } do
-		part(m, "Post", Vector3.new(6, 38, 6), back * CFrame.new(x, 19, 0), Color3.fromHex("#4a148c"))
-		part(m, "PostCap", Vector3.new(8, 3, 8), back * CFrame.new(x, 39.5, 0), GOLD)
+		part(m, "Post", Vector3.new(6, SIGN_Y + 12, 6), back * CFrame.new(x, (SIGN_Y + 12) / 2, 0), Color3.fromHex("#4a148c"))
+		part(m, "PostCap", Vector3.new(8, 3, 8), back * CFrame.new(x, SIGN_Y + 13.5, 0), GOLD)
 	end
 	-- (Turned round so its Back face, which carries the words, looks at the fountain.)
-	local board = part(m, "Sign", Vector3.new(86, 22, 2), back * CFrame.new(0, 28, 0) * CFrame.Angles(0, math.pi, 0), Color3.fromHex("#6a1b9a"))
-	local trim = part(m, "SignTrim", Vector3.new(90, 26, 1.6), back * CFrame.new(0, 28, 0.4), GOLD)
+	local board = part(m, "Sign", Vector3.new(86, 22, 2), back * CFrame.new(0, SIGN_Y, 0) * CFrame.Angles(0, math.pi, 0), Color3.fromHex("#6a1b9a"))
+	local trim = part(m, "SignTrim", Vector3.new(90, 26, 1.6), back * CFrame.new(0, SIGN_Y, 0.4), GOLD)
 	trim.CanCollide = false
 	-- The sign's other side (seen from the roads) says what the plaza is too.
 	local backGui = Instance.new("SurfaceGui")
@@ -123,28 +125,69 @@ function HallOfFame.attach(top: number): Model
 	label(signGui, { Name = "Title", Text = "🏆 HALL OF FAME", Size = UDim2.new(1, -20, 0.6, 0), Position = UDim2.new(0, 10, 0.06, 0), TextColor3 = Color3.fromHex("#ffe082") })
 	local sub = label(signGui, { Name = "Sub", Text = "", Size = UDim2.new(1, -30, 0.26, 0), Position = UDim2.new(0, 15, 0.68, 0) })
 
+	-- A red carpet from the plaza's edge up to the podium, between velvet ropes on gold posts.
+	local carpet = part(m, "Carpet", Vector3.new(16, 0.2, 46), face * CFrame.new(0, 0.4, -36), Color3.fromHex("#c62828"), Enum.Material.Fabric)
+	carpet.CanCollide = false
+	for _, sx in { -1, 1 } do
+		part(m, "CarpetEdge", Vector3.new(0.8, 0.22, 46), face * CFrame.new(sx * 8.4, 0.41, -36), GOLD, Enum.Material.Fabric).CanCollide = false
+		local last: Vector3? = nil
+		for _, z in { -14, -27, -40, -53 } do
+			local foot = (face * CFrame.new(sx * 11, 0, z)).Position
+			local post = part(m, "RopePost", Vector3.new(5, 1.2, 1.2), CFrame.new(foot + Vector3.new(0, 2.8, 0)) * flat, GOLD, Enum.Material.Metal)
+			post.Shape = Enum.PartType.Cylinder
+			local base = part(m, "RopeFoot", Vector3.new(0.6, 3, 3), CFrame.new(foot + Vector3.new(0, 0.6, 0)) * flat, GOLD, Enum.Material.Metal)
+			base.Shape = Enum.PartType.Cylinder
+			local knob = part(m, "RopeKnob", Vector3.new(1.8, 1.8, 1.8), CFrame.new(foot + Vector3.new(0, 5.6, 0)), GOLD, Enum.Material.Metal)
+			knob.Shape = Enum.PartType.Ball
+			local hook = foot + Vector3.new(0, 4.8, 0)
+			if last then
+				-- The rope dips between posts: two pieces down to a low middle.
+				local low = (last + hook) / 2 - Vector3.new(0, 1.6, 0)
+				for _, pair in { { last, low }, { low, hook } } do
+					local a, b = pair[1], pair[2]
+					local rope = part(m, "Rope", Vector3.new(0.5, 0.5, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), Color3.fromHex("#8e0000"), Enum.Material.Fabric)
+					rope.CanCollide = false
+				end
+			end
+			last = hook
+		end
+	end
+
 	-- The podium: a plinth for each place, a turntable on top, a board over it.
 	type Spot = { plinth: Part, table: Part, at: CFrame, car: Model?, gui: BillboardGui, title: TextLabel, line: TextLabel, pic: ImageLabel, id: number? }
 	local spots: { Spot } = {}
 	for i, st in STEPS do
 		local base = face * CFrame.new(st.along, 0, 0) * CFrame.Angles(0, math.pi, 0)
-		local plinth = part(m, `Plinth{i}`, Vector3.new(26, st.h, 20), base * CFrame.new(0, st.h / 2, 0), Color3.fromHex("#f5f1e8"), Enum.Material.Marble)
-		local band = part(m, `Band{i}`, Vector3.new(26.4, 1.2, 20.4), base * CFrame.new(0, st.h - 0.8, 0), st.color, Enum.Material.Metal)
+		-- A darker stone step under each plinth, and gold edging down its front corners.
+		part(m, `Step{i}`, Vector3.new(30, 1.2, 24), base * CFrame.new(0, 0.6, 0), Color3.fromHex("#b9b2a6"), Enum.Material.Slate)
+		local plinth = part(m, `Plinth{i}`, Vector3.new(26, st.h, 20), base * CFrame.new(0, st.h / 2 + 1.2, 0), Color3.fromHex("#f5f1e8"), Enum.Material.Marble)
+		for _, sx in { -1, 1 } do
+			local edge = part(m, `Edge{i}`, Vector3.new(1, st.h, 1), base * CFrame.new(sx * 13, st.h / 2 + 1.2, 10), st.color, Enum.Material.Metal)
+			edge.CanCollide = false
+		end
+		local band = part(m, `Band{i}`, Vector3.new(26.4, 1.2, 20.4), base * CFrame.new(0, st.h + 0.4, 0), st.color, Enum.Material.Metal)
 		band.CanCollide = false
 		local numGui = Instance.new("SurfaceGui")
 		numGui.Face = Enum.NormalId.Back
-		numGui.CanvasSize = Vector2.new(120, 60)
+		-- (By pixels per stud, so the digit keeps its shape on plinths of every height: a fixed
+		-- canvas stretched it to the face.)
+		numGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		numGui.PixelsPerStud = 20
 		numGui.LightInfluence = 0
 		numGui.Parent = plinth
-		label(numGui, { Text = tostring(i), Size = UDim2.fromScale(1, 0.8), Position = UDim2.fromScale(0, 0.1), TextColor3 = st.color })
-		local turn = part(m, `Turntable{i}`, Vector3.new(0.6, 18, 18), base * CFrame.new(0, st.h + 0.3, 0) * flat, Color3.fromHex("#37474f"), Enum.Material.Metal)
+		local num = label(numGui, { Text = tostring(i), Size = UDim2.fromScale(1, 0.84), Position = UDim2.fromScale(0, 0.08), TextColor3 = st.color })
+		local outline = Instance.new("UIStroke")
+		outline.Color = Color3.fromHex("#3a2a10")
+		outline.Thickness = 2
+		outline.Parent = num
+		local turn = part(m, `Turntable{i}`, Vector3.new(0.6, 18, 18), base * CFrame.new(0, st.h + 1.5, 0) * flat, Color3.fromHex("#37474f"), Enum.Material.Metal)
 		turn.Shape = Enum.PartType.Cylinder
 		turn.CanCollide = false
 		local gui = Instance.new("BillboardGui")
 		gui.Name = "Board"
 		gui.Adornee = plinth
-		gui.Size = UDim2.new(30, 0, 11, 0)
-		gui.StudsOffsetWorldSpace = Vector3.new(0, st.h / 2 + 16, 0)
+		gui.Size = UDim2.new(24, 0, 7.5, 0)
+		gui.StudsOffsetWorldSpace = Vector3.new(0, st.h / 2 + 15, 0)
 		gui.MaxDistance = 600
 		gui.LightInfluence = 0
 		gui.Parent = plinth
@@ -173,7 +216,7 @@ function HallOfFame.attach(top: number): Model
 		aspect.Parent = pic
 		local title = label(card, { Name = "Town", Text = "", TextColor3 = Color3.fromHex("#263238"), TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromScale(0.66, 0.46), Position = UDim2.fromScale(0.32, 0.08) })
 		local line = label(card, { Name = "Line", Text = "", TextColor3 = Color3.fromHex("#6d4c41"), TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromScale(0.66, 0.34), Position = UDim2.fromScale(0.32, 0.56) })
-		spots[i] = { plinth = plinth, table = turn, at = base * CFrame.new(0, st.h + 0.6, 0), gui = gui, title = title, line = line, pic = pic }
+		spots[i] = { plinth = plinth, table = turn, at = base * CFrame.new(0, st.h + 1.8, 0), gui = gui, title = title, line = line, pic = pic }
 	end
 
 	-- The car in its owner's look (the model library's copy), or plainly painted until that arrives.
@@ -210,12 +253,27 @@ function HallOfFame.attach(top: number): Model
 				spot.title.Text = `{STEPS[i].medal} Your town?`
 				spot.line.Text = "Rate towns to get here!"
 				spot.pic.Image = ""
+				-- No face yet: the words take the whole card rather than sit by an empty circle.
+				spot.pic.Visible = false
+				spot.title.Position = UDim2.fromScale(0.05, 0.08)
+				spot.line.Position = UDim2.fromScale(0.05, 0.56)
+				spot.title.Size = UDim2.fromScale(0.9, 0.46)
+				spot.line.Size = UDim2.fromScale(0.9, 0.34)
+				spot.title.TextXAlignment = Enum.TextXAlignment.Center
+				spot.line.TextXAlignment = Enum.TextXAlignment.Center
 				continue
 			end
 			filled += 1
 			spot.title.Text = `{STEPS[i].medal} {t.town}`
 			spot.line.Text = `{t.name} · ⭐ {string.format("%.1f", tonumber(t.avg) or 0)} ({t.n})`
 			spot.pic.Image = `rbxthumb://type=AvatarHeadShot&id={t.id}&w=150&h=150`
+			spot.pic.Visible = true
+			spot.title.Position = UDim2.fromScale(0.32, 0.08)
+			spot.line.Position = UDim2.fromScale(0.32, 0.56)
+			spot.title.Size = UDim2.fromScale(0.66, 0.46)
+			spot.line.Size = UDim2.fromScale(0.66, 0.34)
+			spot.title.TextXAlignment = Enum.TextXAlignment.Left
+			spot.line.TextXAlignment = Enum.TextXAlignment.Left
 			local c = t.car
 			if type(c) == "table" and type(c.model) == "string" then
 				local car = carOf(c)
