@@ -9,8 +9,8 @@
 -- with setTutorial, which the server only accepts once the step is done. Buttons the hand can
 -- point at carry a `Tut` attribute naming them (set where each button is made).
 --
--- Each step's spoken line plays through Sounds/Voice (Voice.forStep picks it, as the web's
--- voiceLine does), and a step that moves on by itself gives the little step sound (Sfx.step).
+-- The tutorial has no spoken lines (Kegan asked for the voice to go); a step that moves on by
+-- itself gives the little step sound (Sfx.step).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,7 +29,6 @@ local Ui = require(Client.Ui)
 local Placement = require(Client.Placement)
 local TownCamera = require(Client.TownCamera)
 local Kit = require(script.Parent.Kit)
-local Voice = require(Client.Sounds.Voice)
 local Sfx = require(Client.Sounds.Sfx)
 
 local Tutorial = {}
@@ -40,7 +39,6 @@ local PAD = 6 -- the ring's gap round its target
 
 local TOUCH = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 
-local lineNow: string? = nil -- the spoken line playing now (Sounds/Voice)
 
 -- ── Where things are on screen (the emulator swaps these for its own layout) ───────────────────
 
@@ -266,21 +264,6 @@ function Tutorial.press(s: any, layer: GuiObject): (GuiButton?, Vector2?)
 		return el, nil
 	end
 	return el:FindFirstChildWhichIsA("GuiButton", true), nil
-end
-
--- The line to say now: the step's, while the town or the step's own menu shows; none in any other
--- menu, on a visit or over a level-up.
-local function voiceLine(s: any): string?
-	local st = Rules.step(s)
-	if not st or s.visiting or s.levelUp then
-		return nil
-	end
-	local panel = panelNow()
-	if panel and not Rules.inStepPanel(panel, s.tutorial) then
-		return nil
-	end
-	local mode = Placement.mode()
-	return Voice.forStep(s.tutorial + 1, { placing = mode == "place", touch = TOUCH, editing = editing() })
 end
 
 -- ── The card ───────────────────────────────────────────────────────────────────────────────────
@@ -519,16 +502,6 @@ function Tutorial.start(ctx: any)
 			end
 			if not hidden then
 				card = drawCard(root, s, redraw)
-			end
-		end
-		-- The line to say.
-		local l = voiceLine(s)
-		if l ~= lineNow then
-			lineNow = l
-			if l then
-				Voice.say(l)
-			else
-				Voice.stop()
 			end
 		end
 		advance()
