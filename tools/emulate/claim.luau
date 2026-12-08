@@ -69,34 +69,20 @@ Emu.resumeWaits()
 local map = player.PlayerGui:FindFirstChild("PlotMap")
 assert(map, "no plot map")
 local claims, names = 0, 0
+local picked = 0
 for _, lot in map.Board:GetChildren() do
 	if string.match(lot.Name, "^Plot%d+$") then
-		local claim, name = false, false
-		for _, d in lot:GetDescendants() do
-			if d:IsA("TextLabel") or d:IsA("TextButton") then
-				claim = claim or string.find(d.Text, "Claim") ~= nil
-				name = name or string.find(d.Text, "🏠") ~= nil
-			end
-		end
-		claims += if claim then 1 else 0
-		names += if name then 1 else 0
+		claims += if lot:FindFirstChild("Sign") and lot:FindFirstChild("Tap") then 1 else 0
+		names += if lot:FindFirstChild("Owner") then 1 else 0
+		picked += if lot:FindFirstChild("Picked") then 1 else 0
 	end
 end
-print(`{claims} Claim buttons, {names} town names; 3D drawing turned {if three[#three] == false then "off" else "on"}`)
+assert(picked == 1, `one plot should be picked to start with, not {picked}`)
+assert(map:FindFirstChild("Card", true), "no card")
+print(`{claims} plots for sale, {names} towns with their owner; 3D drawing turned {if three[#three] == false then "off" else "on"}`)
 assert(claims == World.COUNT - 2 and names == 2, "expected a button on every free plot and a name on every town")
 assert(three[#three] == false, "the 3D world should be off behind the map")
--- Banner (in the HUD) over the map, shrunk as the HUD shrinks it on a small screen.
-local banner = hud:FindFirstChild("ClaimBanner")
-local hs = math.clamp(math.min(W / 1280, H / 800), 0.55, 1)
-if banner and hs < 1 then
-	local u = Instance.new("UIScale")
-	u.Scale = hs
-	u.Parent = banner
-end
 local nodes = Gui.dump(map, W, H)
-for _, n in Gui.dump(hud, W, H) do
-	table.insert(nodes, n)
-end
 fs.writeFile("build/claim.json", serde.encode("json", { parts = {} }))
 fs.writeFile("build/claim-gui.json", serde.encode("json", { nodes = nodes, bubbles = {} }))
 print("ok")
