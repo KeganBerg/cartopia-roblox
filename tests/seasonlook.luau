@@ -17,8 +17,14 @@ return function(test)
 	test("season look: fall lawn, leaves and flowers turn to spring's", function()
 		-- The models are drawn in their season's own palette (not the web's blend into the next one),
 		-- whichever season the last conversion ran in, so SeasonLook's maps find their colours.
-		local built = P[Catalog.SEASON] and SeasonColours.palette(Catalog.SEASON, P[Catalog.SEASON])
-		assert(built and Catalog.GRASS == built.grass and Catalog.MEADOW == built.ground, `{Catalog.SEASON} {Catalog.GRASS} {Catalog.MEADOW}`)
+		-- Either the Roblox palette (winter's frost) or, for models converted before the frost
+		-- reached the export (a conversion that ran on older tools), the web's own.
+		local raw = P[Catalog.SEASON]
+		local built = raw and SeasonColours.palette(Catalog.SEASON, raw)
+		local function same(pal): boolean
+			return Catalog.GRASS == pal.grass and Catalog.MEADOW == pal.ground
+		end
+		assert(built and (same(built) or same(raw)), `{Catalog.SEASON} {Catalog.GRASS} {Catalog.MEADOW}`)
 		local m = SeasonColours.maps("fall", P.fall, "spring", P.spring)
 		assert(m.ground["a9b552"] == "86d05a" and m.ground["8c9a43"] == "68b444")
 		assert(m.leaves["ef6c00"] == "8bd96a" and m.leaves["fbc02d"] == "f8bbd0")
