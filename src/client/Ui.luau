@@ -169,21 +169,33 @@ function Ui.setColor(l: TextLabel, color: Color3)
 	end
 end
 
--- A face with the web's drop shadow under it (box-shadow: 0 Npx 0 rgba(0,0,0,a)). The shadow is
--- the frame that's laid out; the face sits on it, `drop` px higher. Returns shadow, face.
--- opts: radius, stroke (outline px), drop, dark (shadow opacity), class ("TextButton" for a
--- button face), colors (a gradient name) or color, strokeColor.
+-- A raised block: a face standing on a solid base of its own darker colour (the side of a chunky
+-- 3D key it presses down onto), as the plot picker's cards. The base is the frame that's laid out;
+-- the face sits on it, `drop` px higher. Returns base, face.
+-- opts: radius, stroke (outline px), drop, dark (shadow opacity, for softShadow), class
+-- ("TextButton" for a button face), colors (a gradient name) or color, strokeColor, baseColor (the
+-- side's colour), soft (px: a see-through drop shadow under the block too, for menus and the big
+-- HUD buttons), softShadow (the old see-through black shadow instead of a solid side).
+local SIDE = Color3.fromHex("#22365e")
 function Ui.shadowed(props: { [string]: any }, opts: { [string]: any }): (Frame, any)
 	local r = opts.radius or 12
 	local th = opts.stroke or 0
 	local drop = opts.drop or 3
+	local soft = opts.soft
 	local shadow = Ui.new("Frame", {
 		BackgroundColor3 = Ui.BLACK,
-		BackgroundTransparency = 1 - (opts.dark or 0.35),
+		BackgroundTransparency = if soft then 1 else 1 - (opts.dark or 0.35),
 		BorderSizePixel = 0,
 	}, { Ui.new("UICorner", { CornerRadius = UDim.new(0, r) }) })
+	-- With a soft drop, the laid-out frame only holds the layers: the see-through drop, then the
+	-- solid side, then the face (explicit ZIndex, as same-ZIndex siblings have no set order).
+	local base: Frame = shadow
+	if soft then
+		Ui.new("Frame", { Name = "SoftDrop", ZIndex = -1, Position = UDim2.fromOffset(math.floor(soft * 0.6), soft), Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 1 - (opts.dark or 0.3), BorderSizePixel = 0, Parent = shadow }, { Ui.new("UICorner", { CornerRadius = UDim.new(0, r) }) })
+		base = Ui.new("Frame", { Name = "Base", ZIndex = 0, Size = UDim2.fromScale(1, 1), BackgroundColor3 = SIDE, BorderSizePixel = 0, Parent = shadow }, { Ui.new("UICorner", { CornerRadius = UDim.new(0, r) }) })
+	end
 	if th > 0 then
-		Ui.stroke(th, Ui.BLACK, 1 - (opts.dark or 0.35)).Parent = shadow
+		Ui.stroke(th, Ui.BLACK, 1 - (opts.dark or 0.35)).Parent = base
 	end
 	for k, v in props do
 		if k ~= "Parent" then
@@ -195,6 +207,7 @@ function Ui.shadowed(props: { [string]: any }, opts: { [string]: any }): (Frame,
 		Size = UDim2.fromScale(1, 1),
 		Position = UDim2.fromOffset(0, -drop),
 		BorderSizePixel = 0,
+		ZIndex = if soft then 1 else nil,
 		BackgroundColor3 = if opts.colors then Ui.WHITE else (opts.color or Ui.WHITE),
 	}, { Ui.new("UICorner", { CornerRadius = UDim.new(0, r) }) })
 	if face:IsA("TextButton") then
@@ -204,39 +217,48 @@ function Ui.shadowed(props: { [string]: any }, opts: { [string]: any }): (Frame,
 	if opts.colors then
 		local c = Ui.colors(opts.colors)
 		Ui.gradient(c[1], c[2], opts.split).Parent = face
-		-- A coloured button stands on a solid base of its own darker colour (a chunky 3D key it
-		-- presses down onto), not a see-through black shadow that greys whatever is behind it.
-		if face:IsA("TextButton") and not opts.softShadow then
-			shadow.BackgroundTransparency = 0
-			local ss = shadow:FindFirstChildOfClass("UIStroke")
-			if ss then
-				ss.Color = opts.strokeColor or Ui.LINE
-				ss.Transparency = opts.strokeTransparency or 0
+	end
+	-- Every raised block stands on a solid side of its own darker colour (a chunky 3D key it
+	-- presses down onto), not a see-through black shadow that greys whatever is behind it.
+	if not opts.softShadow and (drop >= 2 or soft) then
+		base.BackgroundTransparency = 0
+		local ss = base:FindFirstChildOfClass("UIStroke")
+		if ss then
+			ss.Color = opts.strokeColor or Ui.LINE
+			ss.Transparency = opts.strokeTransparency or 0
+		end
+		-- Screens recolour a block by changing (or swapping) its face's gradient or colour; the
+		-- side follows, so a greyed-out button never stands on a green base.
+		local function follow()
+			if opts.baseColor then
+				base.BackgroundColor3 = opts.baseColor
+				return
 			end
-			-- Screens recolour a button by changing (or swapping) its face's gradient; the base
-			-- follows, so a greyed-out button never stands on a green base.
-			local function follow()
-				local g = face:FindFirstChildOfClass("UIGradient")
-				if g then
-					local keys = g.Color.Keypoints
-					shadow.BackgroundColor3 = keys[#keys].Value:Lerp(Ui.BLACK, 0.38)
-				end
+			local g = face:FindFirstChildOfClass("UIGradient")
+			if g then
+				local keys = g.Color.Keypoints
+				base.BackgroundColor3 = keys[#keys].Value:Lerp(Ui.BLACK, 0.38)
+			else
+				base.BackgroundColor3 = face.BackgroundColor3:Lerp(SIDE, 0.42)
 			end
-			local watched: UIGradient? = nil
-			local function watch()
-				local g = face:FindFirstChildOfClass("UIGradient")
-				if g and g ~= watched then
-					watched = g
-					g:GetPropertyChangedSignal("Color"):Connect(follow)
-				end
-				follow()
+		end
+		local watched: UIGradient? = nil
+		local function watch()
+			local g = face:FindFirstChildOfClass("UIGradient")
+			if g and g ~= watched then
+				watched = g
+				g:GetPropertyChangedSignal("Color"):Connect(follow)
 			end
-			watch()
-			face.ChildAdded:Connect(function(ch)
-				if ch:IsA("UIGradient") then
-					task.defer(watch)
-				end
-			end)
+			follow()
+		end
+		watch()
+		face.ChildAdded:Connect(function(ch)
+			if ch:IsA("UIGradient") then
+				task.defer(watch)
+			end
+		end)
+		if not opts.colors then
+			face:GetPropertyChangedSignal("BackgroundColor3"):Connect(follow)
 		end
 	end
 	if th > 0 then
@@ -245,6 +267,121 @@ function Ui.shadowed(props: { [string]: any }, opts: { [string]: any }): (Frame,
 	face.Parent = shadow
 	shadow.Parent = props.Parent
 	return shadow, face
+end
+
+-- Raises a card that's already built (a plain Frame or button with a background): its fill moves
+-- into a child, and a solid side of a darker shade shows `px` below it, so it reads as a block
+-- standing on the sheet (the plot picker's look). Its own children stay on top. Cards that clip
+-- what's in them are left flat (the side would be cut off).
+function Ui.lift(card: GuiObject, px: number?, side: Color3?): GuiObject
+	local d = px or 3
+	if card.ClipsDescendants or card.BackgroundTransparency >= 1 or card:FindFirstChild("Fill") then
+		return card
+	end
+	local corner = card:FindFirstChildOfClass("UICorner")
+	local radius = if corner then corner.CornerRadius else UDim.new(0, 0)
+	local stroke: UIStroke? = nil
+	for _, c in card:GetChildren() do
+		if c:IsA("UIStroke") and c.ApplyStrokeMode == Enum.ApplyStrokeMode.Border then
+			stroke = c
+		end
+	end
+	local function sideColor(): Color3
+		return side or card.BackgroundColor3:Lerp(SIDE, 0.38)
+	end
+	local sideFrame = Ui.new("Frame", { Name = "Side", ZIndex = -10, BorderSizePixel = 0, Position = UDim2.fromOffset(0, d), Size = UDim2.fromScale(1, 1), BackgroundColor3 = sideColor(), BackgroundTransparency = card.BackgroundTransparency }, { Ui.new("UICorner", { CornerRadius = radius }) })
+	local fill = Ui.new("Frame", { Name = "Fill", ZIndex = -9, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), BackgroundColor3 = card.BackgroundColor3, BackgroundTransparency = card.BackgroundTransparency }, { Ui.new("UICorner", { CornerRadius = radius }) })
+	if stroke then
+		local s2 = stroke:Clone()
+		s2.Parent = sideFrame
+		stroke.Parent = fill
+	end
+	local g = card:FindFirstChildOfClass("UIGradient")
+	if g then
+		g.Parent = fill
+	end
+	sideFrame.Parent = card
+	fill.Parent = card
+	card.BackgroundTransparency = 1
+	-- A screen that recolours the card later recolours its fill and side.
+	card:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
+		fill.BackgroundColor3 = card.BackgroundColor3
+		sideFrame.BackgroundColor3 = sideColor()
+	end)
+	card:GetPropertyChangedSignal("BackgroundTransparency"):Connect(function()
+		local t = card.BackgroundTransparency
+		if t < 1 then
+			fill.BackgroundTransparency = t
+			sideFrame.BackgroundTransparency = t
+			card.BackgroundTransparency = 1
+		end
+	end)
+	return card
+end
+
+-- Raises every card in a menu as it's drawn (Ui.lift): a light, rounded, outlined box in a list
+-- or grid, at least card-sized. Attribute Flat on a box keeps it flat.
+local function liftable(g: Instance): boolean
+	if not (g:IsA("Frame") or (g:IsA("TextButton") and g.Text == "")) then
+		return false
+	end
+	local f = g :: GuiObject
+	if f.Name == "Face" or f.Name == "Fill" or f.Name == "Side" or f:GetAttribute("Flat") or f.ClipsDescendants then
+		return false
+	end
+	if f.BackgroundTransparency > 0.3 or not f:FindFirstChildOfClass("UICorner") or f:FindFirstChild("Face") then
+		return false
+	end
+	local c = f.BackgroundColor3
+	if c.R + c.G + c.B < 2.4 then
+		return false
+	end
+	local hasStroke = false
+	for _, ch in f:GetChildren() do
+		if ch:IsA("UIStroke") and ch.ApplyStrokeMode == Enum.ApplyStrokeMode.Border then
+			hasStroke = true
+		end
+	end
+	local parent = f.Parent
+	local inList = parent ~= nil and (parent:FindFirstChildOfClass("UIListLayout") ~= nil or parent:FindFirstChildOfClass("UIGridLayout") ~= nil)
+	local sz = f.Size
+	-- (A grid sets its cells' size itself.)
+	local tall = sz.Y.Scale > 0 or sz.Y.Offset >= 36 or (parent ~= nil and parent:FindFirstChildOfClass("UIGridLayout") ~= nil)
+	return hasStroke and inList and tall
+end
+-- Raised cards stacked in a column get room between them (crowded menus read as one block).
+local function roomy(d: Instance)
+	local list = d.Parent and d.Parent:FindFirstChildOfClass("UIListLayout")
+	if list and list.FillDirection == Enum.FillDirection.Vertical and list.Padding.Scale == 0 and list.Padding.Offset < 10 then
+		list.Padding = UDim.new(0, 10)
+	end
+end
+function Ui.autoLift(root: Instance)
+	local function try(d: Instance)
+		if d.Parent and liftable(d) then
+			Ui.lift(d :: GuiObject, 3)
+			roomy(d)
+		end
+	end
+	-- At once (Ui.new parents a box after its children), and again a moment later for a box whose
+	-- outline or list comes after it.
+	local function check(d: Instance)
+		try(d)
+		task.defer(try, d)
+	end
+	for _, d in root:GetDescendants() do
+		check(d)
+	end
+	root.DescendantAdded:Connect(check)
+end
+-- Lifts what's there now (the previews, whose stand-in engine never fires DescendantAdded).
+function Ui.liftAll(root: Instance)
+	for _, d in root:GetDescendants() do
+		if d.Parent and d:IsDescendantOf(root) and liftable(d) and d:FindFirstAncestor("Body") then
+			Ui.lift(d :: GuiObject, 3)
+			roomy(d)
+		end
+	end
 end
 
 -- The glossy bevel inside a button: a light line along the top and a darker band along the bottom
@@ -286,7 +423,7 @@ function Ui.button(props: { [string]: any }, colors: string, onClick: (() -> ())
 	local o: { [string]: any } = opts or {}
 	local r = o.radius or 14
 	local drop = o.drop or 3
-	local shadow, face = Ui.shadowed(props, { radius = r, stroke = o.stroke or 2.5, drop = drop, dark = o.dark or 0.3, class = "TextButton", colors = colors, split = o.split, strokeColor = o.strokeColor })
+	local shadow, face = Ui.shadowed(props, { radius = r, stroke = o.stroke or 2.5, drop = drop, dark = o.dark or 0.3, class = "TextButton", colors = colors, split = o.split, strokeColor = o.strokeColor, soft = o.soft })
 	if not o.flat then
 		Ui.bevel(face, r, o.gloss, o.shade)
 	end
@@ -386,7 +523,9 @@ function Ui.panel(gui: Instance, title: string, opts: { [string]: any }): (TextB
 		Position = UDim2.new(0.5, 0, 0.5, 4),
 		Size = UDim2.new(1, -40, 1, -40),
 		Parent = overlay,
-	}, { radius = 24, stroke = 4, drop = 8, dark = 0.35, color = Ui.SHEET, class = "TextButton" })
+	}, { radius = 24, stroke = 4, drop = 8, soft = 10, dark = 0.4, color = Ui.WHITE, baseColor = Color3.fromHex("#2b5cb5"), class = "TextButton" })
+	-- A soft light from the top, as the plot picker's card.
+	Ui.gradient("#f4f8fe", "#dbe7f7").Parent = sheet
 	-- The sheet takes taps so they don't fall through to the overlay and close it.
 	sheet.Selectable = false
 	sheet:SetAttribute("SinkTaps", true)
@@ -414,7 +553,7 @@ function Ui.panel(gui: Instance, title: string, opts: { [string]: any }): (TextB
 		Ui.gradient("#3a86ea", Ui.COLORS.head[2]),
 	})
 	Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 3), Position = UDim2.new(0, 0, 1, -3), BorderSizePixel = 0, BackgroundColor3 = Ui.LINE, ZIndex = 2, Parent = head })
-	Ui.new("Frame", { ZIndex = 0, BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.65, Position = UDim2.fromOffset(16, 1), Size = UDim2.new(1, -32, 0, 3), Parent = head }, { Ui.round() })
+	Ui.new("Frame", { Name = "Gloss", ZIndex = 0, BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.55, Position = UDim2.fromOffset(18, 5), Size = UDim2.new(1, -150, 0, 5), Parent = head }, { Ui.round() })
 	local long = #title > 14
 	-- Anchored 60% down its height, where the web's title grows from when it pops in.
 	local titleLabel = Ui.text({
@@ -447,6 +586,8 @@ function Ui.panel(gui: Instance, title: string, opts: { [string]: any }): (TextB
 		Size = UDim2.new(1, -pad * 2, 1, -61 - (opts.bodyTop or 10) - 14),
 		Parent = sheet,
 	})
+	-- Its cards stand up off the sheet as raised blocks.
+	Ui.autoLift(body)
 	-- It rises in with the menu sound (Motion, UIMotion).
 	Motion.panelIn(overlay, shadow, titleLabel)
 	return overlay, sheet, body, extras
@@ -473,6 +614,8 @@ Ui.TEXT = { seg = 14, sm = 14, md = 16, lg = 18 }
 -- props: Position/Size/LayoutOrder/Name for the track (height defaults to Ui.SIZE.seg).
 function Ui.seg(parent: Instance, props: { [string]: any }, items: { { id: string, label: string } }, value: string, onPick: (string) -> ()): Frame
 	local box = Ui.new("Frame", { Name = "Seg", Size = UDim2.new(1, 0, 0, Ui.SIZE.seg), BackgroundColor3 = Ui.SEG, Parent = parent }, { Ui.corner(12) })
+	-- Sunk into the sheet: a shade along the track's top edge.
+	Ui.new("Frame", { Name = "Inset", ZIndex = 0, BorderSizePixel = 0, BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.9, Position = UDim2.fromOffset(6, 1), Size = UDim2.new(1, -12, 0, 3), Parent = box }, { Ui.round() })
 	for k, v in props do
 		if k ~= "TextSize" then
 			(box :: any)[k] = v
@@ -482,12 +625,17 @@ function Ui.seg(parent: Instance, props: { [string]: any }, items: { { id: strin
 	local textSize = props.TextSize or Ui.TEXT.seg
 	for i, it in items do
 		local sel = it.id == value
+		-- The picked pill is a little raised block: a blue-grey side under its face.
+		if sel then
+			Ui.new("Frame", { Name = "Side", ZIndex = 1, BorderSizePixel = 0, BackgroundColor3 = Ui.TAB_EDGE, Position = UDim2.new((i - 1) / n, 3, 0, 5), Size = UDim2.new(1 / n, -6, 1, -7), Parent = box }, { Ui.corner(9) })
+		end
 		local b = Ui.new("TextButton", {
+			ZIndex = 2,
 			Name = it.id,
 			Text = "",
 			AutoButtonColor = false,
-			Position = UDim2.new((i - 1) / n, 3, 0, 3),
-			Size = UDim2.new(1 / n, -6, 1, -6),
+			Position = UDim2.new((i - 1) / n, 3, 0, if sel then 2 else 3),
+			Size = UDim2.new(1 / n, -6, 1, -7),
 			BackgroundColor3 = Ui.WHITE,
 			BackgroundTransparency = if sel then 0 else 1,
 			Parent = box,

@@ -1663,7 +1663,7 @@ local function shot(name, world, w, h)
 		end
 	end
 	local raceGui = player.PlayerGui:FindFirstChild("Race") or player.PlayerGui:FindFirstChild("DailySpin") or player.PlayerGui:FindFirstChild("RescueSearch")
-	if name:find("^depot%-") or name:find("^page%-") or name:find("^panel%-") or name:find("^cards") or name:find("^crew%-") or name:find("^visit$") or name:find("^visit%-phone") then
+	if name:find("^m%-") or name:find("^depot%-") or name:find("^page%-") or name:find("^panel%-") or name:find("^cards") or name:find("^crew%-") or name:find("^visit$") or name:find("^visit%-phone") then
 		-- The crate depot, race pages and menus are on the HUD, whatever screen an earlier check
 		-- left behind.
 		raceGui = nil
@@ -1694,9 +1694,16 @@ do
 			left.Visible = true
 		end
 		shot("m-hud", nil)
-		for _, p in { "deals", "season", "cars" } do
+		-- MENU_LIST=a,b,c: which menus (default Deals, Star Pass, the garage).
+		local list = { "deals", "season", "cars" }
+		if process.env.MENU_LIST then
+			list = string.split(process.env.MENU_LIST, ",")
+		end
+		for _, p in list do
 			hud.ctx.close()
 			hud.openPanel(p)
+			-- (Lune never fires DescendantAdded: raise the menu's cards as Roblox would.)
+			emu.require(client.Ui).liftAll(hud.gui)
 			shot(`m-{p}`, nil)
 		end
 		hud.ctx.close()

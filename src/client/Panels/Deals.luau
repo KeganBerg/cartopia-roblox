@@ -154,6 +154,8 @@ local function card(parent: Instance, ctx: any, order: number, deal: any, slot: 
 		Ui.corner(14),
 		Ui.stroke(2, Color3.fromHex(if used then "#e0e0e0" else "#ffcc80")),
 	})
+	-- A raised card, like every menu's (Ui.lift).
+	Ui.lift(box, 3, Color3.fromHex(if used then "#c5ced3" else "#e39a45"))
 	-- Used deals fade (opacity .6), locked ones go grey.
 	local fade = if used then 0.4 elseif locked then 0.25 else 0
 	Ui.text({ Text = string.upper(slot), TextSize = 12, TextColor3 = Color3.fromHex("#8d6e63"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(6, 4), Size = UDim2.new(1, -12, 0, 15), ZIndex = 3, Parent = box })
