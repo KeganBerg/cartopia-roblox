@@ -356,19 +356,20 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	-- The square, and a darker band of paving round its edge beside it at the same top (laid on
 	-- it, the band flickered from the towns round the hub).
 	local band = 14
-	part(hub, "Square", Vector3.new(HUB - band * 2, 0.6, HUB - band * 2), CFrame.new(0, GROUND_TOP + 0.3, 0), PAVING)
+	-- (Roblox's own materials give the paving its texture: slabs, a brick edge, cobbles.)
+	part(hub, "Square", Vector3.new(HUB - band * 2, 0.6, HUB - band * 2), CFrame.new(0, GROUND_TOP + 0.3, 0), PAVING, Enum.Material.Pavement)
 	for _, side in { -1, 1 } do
-		part(hub, "Border", Vector3.new(HUB, 0.6, band), CFrame.new(0, GROUND_TOP + 0.3, side * (HUB / 2 - band / 2)), PAVING_DARK)
-		part(hub, "Border", Vector3.new(band, 0.6, HUB - band * 2), CFrame.new(side * (HUB / 2 - band / 2), GROUND_TOP + 0.3, 0), PAVING_DARK)
+		part(hub, "Border", Vector3.new(HUB, 0.6, band), CFrame.new(0, GROUND_TOP + 0.3, side * (HUB / 2 - band / 2)), PAVING_DARK, Enum.Material.Brick)
+		part(hub, "Border", Vector3.new(band, 0.6, HUB - band * 2), CFrame.new(side * (HUB / 2 - band / 2), GROUND_TOP + 0.3, 0), PAVING_DARK, Enum.Material.Brick)
 	end
 	-- A round path round the lawn.
-	local circle = part(hub, "Path", Vector3.new(1, 300, 300), CFrame.new(0, GROUND_TOP + 0.5, 0) * flat, PAVING_DARK)
+	local circle = part(hub, "Path", Vector3.new(1, 300, 300), CFrame.new(0, GROUND_TOP + 0.5, 0) * flat, PAVING_DARK, Enum.Material.Cobblestone)
 	circle.Shape = Enum.PartType.Cylinder
 	local lawn = part(hub, "Lawn", Vector3.new(1.4, 270, 270), CFrame.new(0, GROUND_TOP + 0.7, 0) * flat, lawnColor)
 	lawn.Shape = Enum.PartType.Cylinder
 	-- Paths across the lawn from each road to the fountain.
-	part(hub, "Path", Vector3.new(270, 1.8, 22), CFrame.new(0, GROUND_TOP + 0.9, 0), PAVING)
-	part(hub, "Path", Vector3.new(22, 1.8, 270), CFrame.new(0, GROUND_TOP + 0.9, 0), PAVING)
+	part(hub, "Path", Vector3.new(270, 1.8, 22), CFrame.new(0, GROUND_TOP + 0.9, 0), PAVING, Enum.Material.Pavement)
+	part(hub, "Path", Vector3.new(22, 1.8, 270), CFrame.new(0, GROUND_TOP + 0.9, 0), PAVING, Enum.Material.Pavement)
 	-- The fountain, arches, lamps, benches, flower beds and trees (shared/HubPlaza), on the paving.
 	local season = nil
 	if roblox then

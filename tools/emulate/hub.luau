@@ -71,4 +71,7 @@ cam("above", Vector3.new(330, 260, 420), Vector3.new(0, 0, 0), 50)
 cam("walk", Vector3.new(8, 12, 330), Vector3.new(0, 18, 120), 70)
 cam("fountain", Vector3.new(70, 22, 110), Vector3.new(0, 20, 0), 70)
 cam("arch", Vector3.new(60, 30, -360), Vector3.new(0, 30, -250), 70)
+-- Close up: a lamp, benches and string lights; the Hall of Fame's podium.
+cam("bench", Vector3.new(150, 14, 60), Vector3.new(150, 16, 130), 70)
+cam("fame", Vector3.new(95, 22, 95), Vector3.new(180, 26, 180), 70)
 print("cameras written")

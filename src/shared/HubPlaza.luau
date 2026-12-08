@@ -1,17 +1,20 @@
 --!strict
 -- The hub plaza's dressing (server/World builds the square, lawn and paths, then calls this): a
--- tall three-tier fountain with water jets, a CARTOPIA arch over each road into the square,
--- chunky lamp posts that glow, benches, raised flower beds, round hedges and fat layered trees.
+-- tall three-tier fountain with water jets, a CARTOPIA arch over each road into the square, double
+-- lamp posts with string lights between them, slatted benches, bins, raised flower beds, banner
+-- poles round the edge, round hedges and fat layered trees.
 --
--- Built from plain parts in the style of popular Roblox games (big readable shapes, thick trims,
--- saturated colours, glowing accents), so it needs no uploaded meshes, looks the same on every
--- device, and stays cheap: about 330 parts, shadows only on the big pieces, no lights.
+-- Built from plain parts in the style of popular Roblox games: big readable shapes, layered with
+-- trims, steps, bands and small props so nothing is a bare block, Roblox's own materials for
+-- texture (marble, slate, brick, wood planks, metal, grass, snow), saturated colours and glowing
+-- accents. No uploaded meshes, so it looks the same on every device. Kept cheap: simple shapes
+-- Roblox batches, shadows only on the big pieces, a light only in each lamp.
 -- Preview: tools/emulate/hub.luau.
 
 local HubPlaza = {}
 
 local CREAM = Color3.fromHex("#f6ecd6")
-local STONE = Color3.fromHex("#cbbda3")
+local STONE = Color3.fromHex("#d9ccb2")
 local STONE_DARK = Color3.fromHex("#9c8f7a")
 local WATER = Color3.fromHex("#3cc3f5")
 local WATER_FALL = Color3.fromHex("#a8e6ff")
@@ -19,11 +22,12 @@ local GOLD = Color3.fromHex("#ffc531")
 local GOLD_DARK = Color3.fromHex("#d8901c")
 local BLUE = Color3.fromHex("#2f6fe4")
 local BLUE_DARK = Color3.fromHex("#1c3f94")
+local BLUE_INSET = Color3.fromHex("#2558c0")
 local TEAL = Color3.fromHex("#16807f")
 local TEAL_DARK = Color3.fromHex("#0d4f55")
+local IRON = Color3.fromHex("#2b3238")
 local GLOW = Color3.fromHex("#ffd98a")
 local WOOD = Color3.fromHex("#c7773b")
-local WOOD_DARK = Color3.fromHex("#8a4a22")
 local TERRACOTTA = Color3.fromHex("#e0673a")
 local SOIL = Color3.fromHex("#5a3a28")
 local HEDGE = Color3.fromHex("#4f9a3a")
@@ -31,6 +35,8 @@ local HEDGE_LIGHT = Color3.fromHex("#6fbb45")
 local TRUNK = Color3.fromHex("#7a4b2c")
 local TILE_A = Color3.fromHex("#f0a35e")
 local TILE_B = Color3.fromHex("#fbd36b")
+local BANNERS = { Color3.fromHex("#e53950"), Color3.fromHex("#2f6fe4"), Color3.fromHex("#ffb300"), Color3.fromHex("#16a085") }
+local BULBS = { Color3.fromHex("#ffd98a"), Color3.fromHex("#ff7aa8"), Color3.fromHex("#7fd8ff"), Color3.fromHex("#b8ff7a") }
 -- Blooms in the flower beds by season (winter: snow and holly berries).
 local FLOWERS: { [string]: { string } } = {
 	summer = { "#ff5c8a", "#ffd23f", "#b06cff", "#ffffff", "#ff8a3d" },
@@ -50,10 +56,14 @@ local LEAVES: { [string]: { string } } = {
 	spring = { "#ffa9c9", "#8fd14f", "#ff8fb8", "#6fc243" },
 	summer = { "#5cb83a", "#7bcf48", "#47a23a", "#8edb57" },
 }
+local EVERGREEN = Color3.fromHex("#3f6f4a")
 
 local LAWN_R = 135 -- the lawn's radius (server/World)
 local LAMP_R = 158 -- the round path's outer edge, where lamps and benches stand
 local ENTRY = 252 -- the arches, in from the square's edge (half the square, 260, less its border)
+local LAMP_TOP = 33 -- the lamps' crossarm, where the string lights hang from
+
+local M = Enum.Material
 
 local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, opts: { [string]: any }?): Part
 	local p = Instance.new("Part")
@@ -64,7 +74,7 @@ local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, c
 	p.Size = size
 	p.CFrame = cf
 	p.Color = color
-	p.Material = Enum.Material.SmoothPlastic
+	p.Material = M.SmoothPlastic
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	if opts then
@@ -89,6 +99,11 @@ local function ball(parent: Instance, name: string, d: number, at: Vector3, colo
 	local p = part(parent, name, Vector3.new(d, d, d), CFrame.new(at), color, opts)
 	p.Shape = Enum.PartType.Ball
 	return p
+end
+
+-- A thin rod from a to b (wires, chains, branches).
+local function rod(parent: Instance, name: string, a: Vector3, b: Vector3, thick: number, color: Color3, opts: { [string]: any }?): Part
+	return part(parent, name, Vector3.new(thick, thick, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), color, opts)
 end
 
 -- Water drops: a soft round spray that falls back under gravity.
@@ -117,69 +132,96 @@ local function attachment(parent: BasePart, cf: CFrame): Attachment
 	return a
 end
 
--- The fountain: a wide pool with a chunky segmented rim and a ring of bright tiles round it, a
--- pedestal carrying two bowls that spill water sheets into the tier below, a golden crown on top
--- shooting a jet up, and eight jets arcing in from the rim.
+-- A warm glow round a lantern, for the evening.
+local function glow(parent: BasePart, range: number)
+	local l = Instance.new("PointLight")
+	l.Color = GLOW
+	l.Range = range
+	l.Brightness = 1.4
+	l.Shadows = false
+	l.Parent = parent
+end
+
+-- A bowl of the fountain at height y: a tapered underside of stacked drums, the bowl, a gold
+-- lip with a row of drips round it, and its water.
+local function bowl(f: Instance, d: number, y: number, drips: number)
+	drum(f, "BowlFoot", d * 0.42, 2, Vector3.new(0, y - 4, 0), STONE, { Material = M.Marble })
+	drum(f, "BowlUnder", d * 0.7, 2, Vector3.new(0, y - 2, 0), STONE, { Material = M.Marble })
+	drum(f, "Bowl", d, 4, Vector3.new(0, y, 0), CREAM, { Material = M.Marble, CastShadow = true })
+	drum(f, "BowlLip", d + 4, 1.3, Vector3.new(0, y + 3.4, 0), GOLD, { Material = M.Metal })
+	drum(f, "BowlWater", d - 4, 0.8, Vector3.new(0, y + 4.1, 0), WATER, { Material = M.Glass, Transparency = 0.1, CanCollide = false })
+	for k = 0, drips - 1 do
+		local a = (k + 0.5) * math.pi * 2 / drips
+		ball(f, "Drip", 3, Vector3.new(math.cos(a) * (d / 2 + 1.2), y + 2.6, math.sin(a) * (d / 2 + 1.2)), GOLD_DARK, { Material = M.Metal })
+	end
+end
+
+-- The fountain: a round paved apron with a ring of bright tiles, a stepped pool with a chunky
+-- marble rim, eight jets on little plinths arcing in, a banded pedestal carrying two bowls that
+-- spill water sheets into the tier below, and a golden crown shooting a jet up.
 local function fountain(m: Instance, top: number)
 	local f = Instance.new("Model")
 	f.Name = "Fountain"
 	f.Parent = m
 	local y = top
-	-- A round paved apron under it all, and a ring of tiles in two warm colours.
-	drum(f, "Apron", 176, 0.6, Vector3.new(0, y + 1.0, 0), CREAM)
+	drum(f, "Apron", 176, 0.6, Vector3.new(0, y + 1.0, 0), CREAM, { Material = M.Pavement })
 	for k = 0, 23 do
 		local a = (k + 0.5) * math.pi / 12
-		local at = Vector3.new(math.cos(a) * 74, y + 1.6 + 0.15, math.sin(a) * 74)
-		part(f, "Tile", Vector3.new(12, 0.3, 17), CFrame.lookAt(at, Vector3.new(0, at.Y, 0)), if k % 2 == 0 then TILE_A else TILE_B)
+		local at = Vector3.new(math.cos(a) * 74, y + 1.75, math.sin(a) * 74)
+		part(f, "Tile", Vector3.new(12, 0.3, 17), CFrame.lookAt(at, Vector3.new(0, at.Y, 0)), if k % 2 == 0 then TILE_A else TILE_B, { Material = M.Slate })
+		-- A dark stud between tiles, out at the ring's edge.
+		local b = k * math.pi / 12
+		ball(f, "Stud", 2.4, Vector3.new(math.cos(b) * 84, y + 1.7, math.sin(b) * 84), STONE_DARK)
 	end
-	-- The pool: its floor, the water, and a rim of 24 chunky blocks with a lighter cap.
+	-- The pool: its floor, the water, a low step round it and a rim of 24 marble blocks.
 	local base = y + 1.6
-	drum(f, "PoolFloor", 124, 1.4, Vector3.new(0, base, 0), STONE_DARK)
-	local water = drum(f, "Water", 116, 2.2, Vector3.new(0, base + 1.4, 0), WATER, { Transparency = 0.12, Reflectance = 0.15, CanCollide = false })
-	water.Material = Enum.Material.Glass
+	drum(f, "PoolFloor", 124, 1.4, Vector3.new(0, base, 0), STONE_DARK, { Material = M.Slate })
+	local water = drum(f, "Water", 116, 2.2, Vector3.new(0, base + 1.4, 0), WATER, { Transparency = 0.12, Reflectance = 0.15, CanCollide = false, Material = M.Glass })
 	for k = 0, 23 do
 		local a = k * math.pi / 12
 		local at = Vector3.new(math.cos(a) * 61, base + 2.6, math.sin(a) * 61)
 		local face = CFrame.lookAt(at, Vector3.new(0, at.Y, 0))
-		part(f, "Rim", Vector3.new(16.6, 5.2, 7), face, STONE, { CastShadow = true })
-		part(f, "RimCap", Vector3.new(17.2, 1.2, 8.4), face * CFrame.new(0, 3.2, 0), CREAM)
+		part(f, "Step", Vector3.new(17.6, 1.6, 4), face * CFrame.new(0, -1.8, 5), STONE_DARK, { Material = M.Slate })
+		part(f, "Rim", Vector3.new(16.6, 5.2, 7), face, STONE, { CastShadow = true, Material = M.Marble })
+		part(f, "RimCap", Vector3.new(17.2, 1.2, 8.4), face * CFrame.new(0, 3.2, 0), CREAM, { Material = M.Marble })
 	end
-	-- Jets from the rim, arcing in towards the pedestal.
+	-- Jets on little plinths in the water, arcing in towards the pedestal.
 	for k = 0, 7 do
 		local a = (k + 0.5) * math.pi / 4
-		local at = Vector3.new(math.cos(a) * 54, base + 4.2, math.sin(a) * 54)
-		local nozzle = ball(f, "Nozzle", 3.2, at, GOLD)
-		-- Pointing up and in: Top is the attachment's +Y.
+		local at = Vector3.new(math.cos(a) * 52, base + 1.4, math.sin(a) * 52)
+		drum(f, "JetPlinth", 5, 3.4, at, STONE, { Material = M.Marble })
+		drum(f, "JetRing", 5.8, 0.8, at + Vector3.new(0, 3.4, 0), GOLD, { Material = M.Metal })
+		local nozzle = ball(f, "Nozzle", 3, at + Vector3.new(0, 5, 0), GOLD, { Material = M.Metal })
+		-- Pointing up and in: an emitter's Top is its attachment's +Y.
 		local inward = Vector3.new(-math.cos(a), 0, -math.sin(a))
 		local dir = (Vector3.new(0, 1, 0) + inward * 0.75).Unit
 		local right = Vector3.new(-inward.Z, 0, inward.X)
 		local att = attachment(nozzle, CFrame.fromMatrix(Vector3.zero, right, dir))
 		spray(att, { Rate = 22, Speed = NumberRange.new(34, 38), Lifetime = NumberRange.new(1.1, 1.3), SpreadAngle = Vector2.new(3, 3) })
 	end
-	-- The pedestal and its two bowls, each with a falling sheet of water round it.
+	-- The pedestal: a stepped plinth, a column with gold bands, and the two bowls, each with a
+	-- falling sheet of water round it.
 	local w = base + 3.6
-	drum(f, "Plinth", 26, 4, Vector3.new(0, w - 1, 0), STONE, { CastShadow = true })
-	drum(f, "Column", 13, 20, Vector3.new(0, w + 3, 0), CREAM, { CastShadow = true })
+	drum(f, "Plinth", 30, 2.4, Vector3.new(0, w - 1, 0), STONE_DARK, { Material = M.Slate, CastShadow = true })
+	drum(f, "Plinth", 22, 2.4, Vector3.new(0, w + 1.4, 0), STONE, { Material = M.Marble })
+	drum(f, "Column", 13, 14, Vector3.new(0, w + 3.8, 0), CREAM, { Material = M.Marble, CastShadow = true })
+	drum(f, "ColumnBand", 14.4, 1.2, Vector3.new(0, w + 7, 0), GOLD, { Material = M.Metal })
+	drum(f, "ColumnBand", 14.4, 1.2, Vector3.new(0, w + 13, 0), GOLD, { Material = M.Metal })
 	local b1 = w + 22
-	drum(f, "BowlFoot", 22, 3, Vector3.new(0, b1 - 3, 0), STONE)
-	drum(f, "Bowl", 54, 4.5, Vector3.new(0, b1, 0), CREAM, { CastShadow = true })
-	drum(f, "BowlLip", 58, 1.4, Vector3.new(0, b1 + 3.6, 0), GOLD)
-	drum(f, "BowlWater", 50, 0.8, Vector3.new(0, b1 + 4.6, 0), WATER, { Material = Enum.Material.Glass, Transparency = 0.1, CanCollide = false })
-	drum(f, "Sheet", 55, b1 - w + 0.5, Vector3.new(0, w, 0), WATER_FALL, { Transparency = 0.62, CanCollide = false, CanQuery = false })
-	drum(f, "Column", 9, 14, Vector3.new(0, b1 + 5, 0), CREAM, { CastShadow = true })
-	local b2 = b1 + 19
-	drum(f, "BowlFoot", 14, 2, Vector3.new(0, b2 - 2, 0), STONE)
-	drum(f, "Bowl", 28, 3.5, Vector3.new(0, b2, 0), CREAM, { CastShadow = true })
-	drum(f, "BowlLip", 31, 1.2, Vector3.new(0, b2 + 2.8, 0), GOLD)
-	drum(f, "BowlWater", 25, 0.6, Vector3.new(0, b2 + 3.6, 0), WATER, { Material = Enum.Material.Glass, Transparency = 0.1, CanCollide = false })
-	drum(f, "Sheet", 29, b2 - b1 - 4.5, Vector3.new(0, b1 + 4.6, 0), WATER_FALL, { Transparency = 0.62, CanCollide = false, CanQuery = false })
+	bowl(f, 54, b1, 16)
+	drum(f, "Sheet", 55, b1 - w - 4, Vector3.new(0, w, 0), WATER_FALL, { Transparency = 0.7, CanCollide = false, CanQuery = false })
+	drum(f, "Column", 9, 13, Vector3.new(0, b1 + 4.9, 0), CREAM, { Material = M.Marble, CastShadow = true })
+	drum(f, "ColumnBand", 10.2, 1, Vector3.new(0, b1 + 10, 0), GOLD, { Material = M.Metal })
+	local b2 = b1 + 21
+	bowl(f, 28, b2, 10)
+	drum(f, "Sheet", 29, b2 - b1 - 8.5, Vector3.new(0, b1 + 4.9, 0), WATER_FALL, { Transparency = 0.7, CanCollide = false, CanQuery = false })
 	-- The golden crown: a stem, a ring of balls and a big orb, shooting a jet up.
-	drum(f, "Stem", 4, 7, Vector3.new(0, b2 + 4, 0), GOLD_DARK)
+	drum(f, "Stem", 4, 7, Vector3.new(0, b2 + 4, 0), GOLD_DARK, { Material = M.Metal })
 	for k = 0, 5 do
 		local a = k * math.pi / 3
-		ball(f, "Crown", 3.4, Vector3.new(math.cos(a) * 5, b2 + 9, math.sin(a) * 5), GOLD)
+		ball(f, "Crown", 3.4, Vector3.new(math.cos(a) * 5, b2 + 9, math.sin(a) * 5), GOLD, { Material = M.Metal })
 	end
-	local orb = ball(f, "Orb", 8, Vector3.new(0, b2 + 13, 0), GOLD, { Reflectance = 0.2, CastShadow = true })
+	local orb = ball(f, "Orb", 8, Vector3.new(0, b2 + 13, 0), GOLD, { Reflectance = 0.2, CastShadow = true, Material = M.Metal })
 	local att = attachment(orb, CFrame.new(0, 3.5, 0))
 	spray(att, { Rate = 40, Speed = NumberRange.new(30, 36), Lifetime = NumberRange.new(1.3, 1.6), SpreadAngle = Vector2.new(9, 9) })
 	-- Splashes where the sheets land.
@@ -188,29 +230,48 @@ local function fountain(m: Instance, top: number)
 end
 
 -- A CARTOPIA arch over the road into the square at `cf` (its middle on the ground, facing out).
-local function arch(m: Instance, cf: CFrame)
+local function arch(m: Instance, cf: CFrame, n: number)
 	local a = Instance.new("Model")
 	a.Name = "Arch"
 	a.Parent = m
 	local SPAN, H = 72, 46
 	for _, s in { -1, 1 } do
 		local x = s * SPAN / 2
-		part(a, "PillarBase", Vector3.new(16, 7, 16), cf * CFrame.new(x, 3.5, 0), BLUE_DARK, { CastShadow = true })
+		-- A stepped brick foot, a painted shaft with sunken panels and gold bands, a stepped cap.
+		part(a, "PillarFoot", Vector3.new(18, 3, 18), cf * CFrame.new(x, 1.5, 0), BLUE_DARK, { Material = M.Brick, CastShadow = true })
+		part(a, "PillarBase", Vector3.new(15, 4, 15), cf * CFrame.new(x, 5, 0), BLUE_DARK, { Material = M.Brick, CastShadow = true })
 		part(a, "Pillar", Vector3.new(11, H - 7, 11), cf * CFrame.new(x, 7 + (H - 7) / 2, 0), BLUE, { CastShadow = true })
-		part(a, "Band", Vector3.new(12.4, 2.4, 12.4), cf * CFrame.new(x, 20, 0), GOLD)
-		part(a, "Band", Vector3.new(12.4, 2.4, 12.4), cf * CFrame.new(x, 32, 0), GOLD)
-		part(a, "PillarCap", Vector3.new(15, 4, 15), cf * CFrame.new(x, H + 2, 0), GOLD)
-		ball(a, "Finial", 8, (cf * CFrame.new(x, H + 8, 0)).Position, GOLD, { Reflectance = 0.15 })
+		-- Sunken panels on the sides and the inner face (the outer face carries a banner).
+		for _, f in { CFrame.new(0, 0, 5.6), CFrame.new(-5.6, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), CFrame.new(5.6, 0, 0) * CFrame.Angles(0, math.pi / 2, 0) } do
+			part(a, "Panel", Vector3.new(7, 14, 0.5), cf * CFrame.new(x, 19.5, 0) * f, BLUE_INSET)
+		end
+		part(a, "Band", Vector3.new(12.4, 2.2, 12.4), cf * CFrame.new(x, 9.6, 0), GOLD, { Material = M.Metal })
+		part(a, "Band", Vector3.new(12.4, 1.6, 12.4), cf * CFrame.new(x, 28.6, 0), GOLD, { Material = M.Metal })
+		part(a, "PillarCap", Vector3.new(13.6, 2, 13.6), cf * CFrame.new(x, H + 1, 0), GOLD_DARK, { Material = M.Metal })
+		part(a, "PillarCap", Vector3.new(15.4, 2.4, 15.4), cf * CFrame.new(x, H + 3.2, 0), GOLD, { Material = M.Metal })
+		drum(a, "FinialFoot", 6, 2, (cf * CFrame.new(x, H + 4.4, 0)).Position, GOLD_DARK, { Material = M.Metal })
+		ball(a, "Finial", 7, (cf * CFrame.new(x, H + 9, 0)).Position, GOLD, { Reflectance = 0.15, Material = M.Metal })
+		-- A banner hung on the pillar's outer face, the colours turning from arch to arch.
+		local face = cf * CFrame.new(x, 0, -5.85)
+		local colour = BANNERS[(n + (if s > 0 then 1 else 0)) % #BANNERS + 1]
+		part(a, "BannerRod", Vector3.new(9, 0.8, 0.8), face * CFrame.new(0, 26.6, -0.4), GOLD, { Material = M.Metal })
+		part(a, "Banner", Vector3.new(7.4, 13.4, 0.3), face * CFrame.new(0, 19.6, -0.3), colour, { Material = M.Fabric })
+		part(a, "BannerFringe", Vector3.new(7.6, 1, 0.5), face * CFrame.new(0, 12.6, -0.35), GOLD, { Material = M.Fabric })
+		local medal = part(a, "BannerBadge", Vector3.new(0.5, 4.4, 4.4), face * CFrame.new(0, 20.4, -0.5) * CFrame.Angles(0, math.pi / 2, 0), CREAM)
+		medal.Shape = Enum.PartType.Cylinder
 	end
-	-- The beam, with a gold trim along its top and bottom and the name on both faces.
+	-- The beam: a cornice of gold dentils along its top, gold trims, the name on both faces.
 	part(a, "Beam", Vector3.new(SPAN + 8, 15, 8), cf * CFrame.new(0, H - 9.5, 0), BLUE, { CastShadow = true })
-	part(a, "Trim", Vector3.new(SPAN + 12, 2.2, 9.4), cf * CFrame.new(0, H - 1, 0), GOLD)
-	part(a, "Trim", Vector3.new(SPAN + 4, 1.8, 9.4), cf * CFrame.new(0, H - 17.6, 0), GOLD)
+	part(a, "Trim", Vector3.new(SPAN + 12, 2.2, 9.4), cf * CFrame.new(0, H - 1, 0), GOLD, { Material = M.Metal })
+	part(a, "Trim", Vector3.new(SPAN + 4, 1.8, 9.4), cf * CFrame.new(0, H - 17.6, 0), GOLD, { Material = M.Metal })
+	for k = -5, 5 do
+		part(a, "Dentil", Vector3.new(2.2, 1.6, 10), cf * CFrame.new(k * 7, H - 2.9, 0), GOLD_DARK, { Material = M.Metal })
+	end
 	-- A raised name panel on each face of the beam: a gold frame round a dark blue board.
 	for _, side in { -1, 1 } do
 		-- (Its Back face, +Z, looks out from the beam.)
 		local at = cf * CFrame.new(0, H - 9.5, side * 4.4) * (if side < 0 then CFrame.Angles(0, math.pi, 0) else CFrame.identity)
-		part(a, "SignFrame", Vector3.new(62, 12.4, 0.8), at, GOLD)
+		part(a, "SignFrame", Vector3.new(62, 12.4, 0.8), at, GOLD, { Material = M.Metal })
 		local board = part(a, "Sign", Vector3.new(59, 10, 1.2), at * CFrame.new(0, 0, 0.3), BLUE_DARK)
 		local gui = Instance.new("SurfaceGui")
 		gui.Face = Enum.NormalId.Back
@@ -228,73 +289,165 @@ local function arch(m: Instance, cf: CFrame)
 		text.TextStrokeColor3 = Color3.fromHex("#0b1f4d")
 		text.TextStrokeTransparency = 0
 		text.Parent = gui
+		-- Gold rivets in the frame's corners.
+		for _, c in { Vector2.new(-29.6, 4.9), Vector2.new(29.6, 4.9), Vector2.new(-29.6, -4.9), Vector2.new(29.6, -4.9) } do
+			ball(a, "Rivet", 1.4, (at * CFrame.new(c.X, c.Y, 0.6)).Position, GOLD_DARK, { Material = M.Metal })
+		end
 	end
-	-- Glowing bulbs along the underside.
+	-- Glowing bulbs along the underside, in little gold cups.
 	for k = -4, 4 do
-		ball(a, "Bulb", 2.6, (cf * CFrame.new(k * 7.6, H - 19.6, 0)).Position, GLOW, { Material = Enum.Material.Neon, CanCollide = false })
+		part(a, "BulbCup", Vector3.new(2.4, 0.8, 2.4), cf * CFrame.new(k * 7.6, H - 18.9, 0), GOLD_DARK, { Material = M.Metal })
+		ball(a, "Bulb", 2.6, (cf * CFrame.new(k * 7.6, H - 20, 0)).Position, GLOW, { Material = M.Neon, CanCollide = false })
 	end
-	-- A golden wheel badge on top, the game's car in a word.
-	local badge = part(a, "Badge", Vector3.new(3, 20, 20), cf * CFrame.new(0, H + 8, 0) * CFrame.Angles(0, math.pi / 2, 0), GOLD, { CastShadow = true })
-	badge.Shape = Enum.PartType.Cylinder
-	local hub = part(a, "BadgeHub", Vector3.new(3.6, 10, 10), cf * CFrame.new(0, H + 8, 0) * CFrame.Angles(0, math.pi / 2, 0), BLUE_DARK)
+	-- A wheel on top, the game's car in a word: a tyre, a gold rim, spokes and a glowing hub.
+	local wheel = cf * CFrame.new(0, H + 9, 0) * CFrame.Angles(0, math.pi / 2, 0)
+	local tyre = part(a, "Tyre", Vector3.new(3.4, 21, 21), wheel, IRON, { CastShadow = true })
+	tyre.Shape = Enum.PartType.Cylinder
+	local rim = part(a, "Rim", Vector3.new(3.8, 15, 15), wheel, GOLD, { Material = M.Metal })
+	rim.Shape = Enum.PartType.Cylinder
+	local inner = part(a, "RimInner", Vector3.new(4, 11.6, 11.6), wheel, BLUE_DARK)
+	inner.Shape = Enum.PartType.Cylinder
+	for k = 0, 4 do
+		local ang = k * math.pi * 2 / 5
+		part(a, "Spoke", Vector3.new(4.2, 1.4, 5.6), wheel * CFrame.Angles(ang, 0, 0) * CFrame.new(0, 0, 3), GOLD, { Material = M.Metal })
+	end
+	local hub = part(a, "WheelHub", Vector3.new(4.4, 4.4, 4.4), wheel, GLOW, { Material = M.Neon })
 	hub.Shape = Enum.PartType.Cylinder
-	local glow = part(a, "BadgeGlow", Vector3.new(4.2, 5, 5), cf * CFrame.new(0, H + 8, 0) * CFrame.Angles(0, math.pi / 2, 0), GLOW, { Material = Enum.Material.Neon })
-	glow.Shape = Enum.PartType.Cylinder
 end
 
--- A lamp post: a dark base, a teal post with gold bands, a glowing lantern under a cap.
-local function lamp(m: Instance, at: Vector3)
-	part(m, "LampBase", Vector3.new(6, 3, 6), CFrame.new(at + Vector3.new(0, 1.5, 0)), TEAL_DARK)
-	local post = part(m, "LampPost", Vector3.new(24, 2.6, 2.6), CFrame.new(at + Vector3.new(0, 15, 0)) * UP, TEAL)
+-- A lantern hanging at `at` (its middle): a cap, a glowing core between corner posts, a foot.
+local function lantern(m: Instance, at: Vector3, lit: boolean)
+	part(m, "LanternCap", Vector3.new(4.6, 1, 4.6), CFrame.new(at + Vector3.new(0, 2.6, 0)), TEAL_DARK, { Material = M.Metal })
+	ball(m, "LanternTop", 1.8, at + Vector3.new(0, 3.4, 0), GOLD, { Material = M.Metal })
+	local core = part(m, "Lantern", Vector3.new(3.2, 4.2, 3.2), CFrame.new(at), GLOW, { Material = M.Neon, CanCollide = false })
+	for _, c in { Vector3.new(1.7, 0, 1.7), Vector3.new(-1.7, 0, 1.7), Vector3.new(1.7, 0, -1.7), Vector3.new(-1.7, 0, -1.7) } do
+		part(m, "LanternPost", Vector3.new(0.5, 4.4, 0.5), CFrame.new(at + c), TEAL_DARK, { Material = M.Metal })
+	end
+	part(m, "LanternFoot", Vector3.new(3.8, 0.8, 3.8), CFrame.new(at + Vector3.new(0, -2.5, 0)), TEAL_DARK, { Material = M.Metal })
+	if lit then
+		glow(core, 30)
+	end
+end
+
+-- A double lamp post: a stepped base, a teal post with gold bands, a crossarm with a lantern
+-- hanging from each end, and a finial on top. `along`: the direction the arm runs.
+local function lamp(m: Instance, at: Vector3, along: Vector3)
+	part(m, "LampFoot", Vector3.new(7, 1.6, 7), CFrame.new(at + Vector3.new(0, 0.8, 0)), TEAL_DARK, { Material = M.Metal })
+	part(m, "LampBase", Vector3.new(4.6, 3.4, 4.6), CFrame.new(at + Vector3.new(0, 3.3, 0)), TEAL_DARK, { Material = M.Metal })
+	local post = part(m, "LampPost", Vector3.new(LAMP_TOP - 5, 2.4, 2.4), CFrame.new(at + Vector3.new(0, (LAMP_TOP + 5) / 2, 0)) * UP, TEAL, { Material = M.Metal })
 	post.Shape = Enum.PartType.Cylinder
-	part(m, "LampBand", Vector3.new(3.8, 1.2, 3.8), CFrame.new(at + Vector3.new(0, 8, 0)), GOLD)
-	part(m, "LampBand", Vector3.new(4.4, 1.4, 4.4), CFrame.new(at + Vector3.new(0, 27, 0)), GOLD)
-	part(m, "Lantern", Vector3.new(5, 6, 5), CFrame.new(at + Vector3.new(0, 30.7, 0)), GLOW, { Material = Enum.Material.Neon, CanCollide = false })
-	part(m, "LampCap", Vector3.new(7.4, 1.8, 7.4), CFrame.new(at + Vector3.new(0, 34.6, 0)), TEAL_DARK)
-	ball(m, "LampTop", 2.6, at + Vector3.new(0, 36.2, 0), GOLD)
+	for _, h in { 7, 12, LAMP_TOP - 3 } do
+		drum(m, "LampBand", 3.4, 0.9, at + Vector3.new(0, h, 0), GOLD, { Material = M.Metal })
+	end
+	local arm = CFrame.lookAt(at + Vector3.new(0, LAMP_TOP, 0), at + Vector3.new(0, LAMP_TOP, 0) + along)
+	part(m, "LampArm", Vector3.new(1.2, 1.2, 15), arm, TEAL_DARK, { Material = M.Metal })
+	for _, s in { -1, 1 } do
+		local tip = (arm * CFrame.new(0, 0, s * 7)).Position
+		ball(m, "ArmEnd", 1.8, tip, GOLD, { Material = M.Metal })
+		rod(m, "Chain", tip, tip - Vector3.new(0, 2.2, 0), 0.4, IRON)
+		lantern(m, tip - Vector3.new(0, 5.6, 0), s > 0)
+	end
+	drum(m, "LampCrown", 2.8, 2.6, at + Vector3.new(0, LAMP_TOP + 0.6, 0), GOLD_DARK, { Material = M.Metal })
+	ball(m, "LampTop", 2.6, at + Vector3.new(0, LAMP_TOP + 4.2, 0), GOLD, { Material = M.Metal })
 end
 
--- A bench facing `face`'s front: stone feet, a chunky wooden seat and back, armrests.
+-- String lights from a to b: a sagging wire with coloured bulbs along it.
+local function lights(m: Instance, a: Vector3, b: Vector3, sag: number, bulbs: number, k0: number)
+	local function at(t: number): Vector3
+		return a:Lerp(b, t) - Vector3.new(0, sag * 4 * t * (1 - t), 0)
+	end
+	local SEG = 5
+	for i = 0, SEG - 1 do
+		rod(m, "Wire", at(i / SEG), at((i + 1) / SEG), 0.25, IRON, { CanCollide = false, CanQuery = false })
+	end
+	for i = 1, bulbs do
+		ball(m, "Bulb", 1.5, at(i / (bulbs + 1)) - Vector3.new(0, 0.8, 0), BULBS[(i + k0) % #BULBS + 1], { Material = M.Neon, CanCollide = false, CanQuery = false })
+	end
+end
+
+-- A park bench facing `face`'s front: iron sides with armrests, a seat of three wooden slats and
+-- a back of two.
 local function bench(m: Instance, face: CFrame)
 	for _, s in { -1, 1 } do
-		part(m, "BenchFoot", Vector3.new(2.4, 3, 5.4), face * CFrame.new(s * 6.5, 1.5, 0), STONE_DARK)
-		part(m, "BenchArm", Vector3.new(1.6, 1.2, 5.4), face * CFrame.new(s * 7.6, 5.2, 0), WOOD_DARK)
+		part(m, "BenchLeg", Vector3.new(1, 4.2, 5), face * CFrame.new(s * 7, 2.1, 0), IRON, { Material = M.Metal })
+		part(m, "BenchArm", Vector3.new(1.2, 0.8, 5.4), face * CFrame.new(s * 7, 5.8, -0.2), IRON, { Material = M.Metal })
+		part(m, "BenchBrace", Vector3.new(0.9, 6, 0.9), face * CFrame.new(s * 7, 6.4, 2.4) * CFrame.Angles(math.rad(-12), 0, 0), IRON, { Material = M.Metal })
 	end
-	part(m, "BenchSeat", Vector3.new(16, 1.6, 5.6), face * CFrame.new(0, 3.8, 0), WOOD)
-	part(m, "BenchBack", Vector3.new(16, 4.4, 1.2), face * CFrame.new(0, 7, 2.6) * CFrame.Angles(math.rad(-12), 0, 0), WOOD)
+	for i = -1, 1 do
+		part(m, "BenchSlat", Vector3.new(15, 0.7, 1.5), face * CFrame.new(0, 4.4, i * 1.75), WOOD, { Material = M.WoodPlanks })
+	end
+	for i = 0, 1 do
+		part(m, "BenchBack", Vector3.new(15, 1.5, 0.6), face * CFrame.new(0, 6.6 + i * 2.2, 2.4 + i * 0.45) * CFrame.Angles(math.rad(-12), 0, 0), WOOD, { Material = M.WoodPlanks })
+	end
 end
 
--- A raised round flower bed: a terracotta drum with a cream rim, soil, a round bush in the middle
--- and blooms round it.
-local function planter(m: Instance, at: Vector3, rng: Random, flowers: { string }, bush: Color3)
-	drum(m, "Planter", 34, 4.5, at, TERRACOTTA, { CastShadow = true })
-	drum(m, "PlanterRim", 36, 1, at + Vector3.new(0, 4.5, 0), CREAM)
-	drum(m, "Soil", 31, 0.6, at + Vector3.new(0, 5.3, 0), SOIL, { CanCollide = false })
-	ball(m, "Bush", 14, at + Vector3.new(0, 10, 0), bush, { CanCollide = false, CastShadow = true })
-	for k = 0, 6 do
-		local a = k * math.pi * 2 / 7 + rng:NextNumber(-0.2, 0.2)
-		local r = rng:NextNumber(10, 12)
+-- A park bin: an iron drum with a gold band and a domed lid.
+local function bin(m: Instance, at: Vector3)
+	drum(m, "BinFoot", 4.6, 0.6, at, IRON, { Material = M.Metal })
+	drum(m, "Bin", 4, 5, at + Vector3.new(0, 0.6, 0), TEAL, { Material = M.Metal })
+	drum(m, "BinBand", 4.3, 0.6, at + Vector3.new(0, 4.6, 0), GOLD, { Material = M.Metal })
+	ball(m, "BinLid", 3.8, at + Vector3.new(0, 5.6, 0), TEAL_DARK, { Material = M.Metal })
+end
+
+-- A raised round flower bed: a brick drum with a cream rim, soil, a round bush in the middle,
+-- blooms round it and ivy spilling over the edge.
+local function planter(m: Instance, at: Vector3, rng: Random, flowers: { string }, bush: Color3, leafy: Enum.Material)
+	drum(m, "PlanterFoot", 37, 1, at, STONE_DARK, { Material = M.Slate })
+	drum(m, "Planter", 34, 4.5, at + Vector3.new(0, 1, 0), TERRACOTTA, { Material = M.Brick, CastShadow = true })
+	drum(m, "PlanterRim", 36.4, 1, at + Vector3.new(0, 5.5, 0), CREAM, { Material = M.Marble })
+	drum(m, "Soil", 31, 0.6, at + Vector3.new(0, 6.3, 0), SOIL, { CanCollide = false, Material = M.Ground })
+	ball(m, "Bush", 14, at + Vector3.new(0, 11, 0), bush, { CanCollide = false, CastShadow = true, Material = leafy })
+	ball(m, "Bush", 8, at + Vector3.new(3, 16.5, 2), bush, { CanCollide = false, Material = leafy })
+	for k = 0, 8 do
+		local a = k * math.pi * 2 / 9 + rng:NextNumber(-0.15, 0.15)
+		local r = rng:NextNumber(10, 12.5)
 		local c = Color3.fromHex(flowers[(k % #flowers) + 1])
-		ball(m, "Bloom", rng:NextNumber(4.4, 5.6), at + Vector3.new(math.cos(a) * r, 7.2, math.sin(a) * r), c, { CanCollide = false })
+		ball(m, "Bloom", rng:NextNumber(4, 5.2), at + Vector3.new(math.cos(a) * r, 8.2, math.sin(a) * r), c, { CanCollide = false })
+	end
+	for k = 0, 3 do
+		local a = k * math.pi / 2 + 0.4
+		ball(m, "Ivy", 4.6, at + Vector3.new(math.cos(a) * 17.6, 5.2, math.sin(a) * 17.6), HEDGE, { CanCollide = false, Material = M.Grass })
 	end
 end
 
--- A fat round tree: a thick trunk and a crown of three overlapping balls in the season's colours.
+-- A banner pole on the square's edge: a stone foot, an iron pole, a gold ball and a long banner
+-- on a crossbar, `face` turned so the banner faces into the square.
+local function pole(m: Instance, at: Vector3, face: CFrame, colour: Color3)
+	drum(m, "PoleFoot", 5, 2, at, STONE, { Material = M.Marble })
+	local p = part(m, "Pole", Vector3.new(44, 1.4, 1.4), CFrame.new(at + Vector3.new(0, 24, 0)) * UP, IRON, { Material = M.Metal })
+	p.Shape = Enum.PartType.Cylinder
+	ball(m, "PoleTop", 2.6, at + Vector3.new(0, 47, 0), GOLD, { Material = M.Metal })
+	local f = face.Rotation + at
+	part(m, "PoleBar", Vector3.new(10, 0.6, 0.6), f * CFrame.new(4.4, 42, 0), GOLD, { Material = M.Metal })
+	part(m, "PoleBanner", Vector3.new(8, 18, 0.3), f * CFrame.new(4.8, 32.4, 0), colour, { Material = M.Fabric })
+	part(m, "PoleStripe", Vector3.new(8.1, 1.2, 0.4), f * CFrame.new(4.8, 37, 0), CREAM, { Material = M.Fabric })
+	part(m, "PoleFringe", Vector3.new(8.2, 1, 0.4), f * CFrame.new(4.8, 23, 0), GOLD, { Material = M.Fabric })
+end
+
+-- A fat round tree: a thick trunk on root flares, a branch, and a crown of overlapping balls in
+-- the season's colours (in winter, snow lying on an evergreen).
 local function tree(m: Instance, at: Vector3, size: number, leaves: { string }, rng: Random, winter: boolean)
-	local trunk = part(m, "Trunk", Vector3.new(size * 0.55, size * 0.2, size * 0.2), CFrame.new(at + Vector3.new(0, size * 0.27, 0)) * UP, TRUNK)
+	local trunk = part(m, "Trunk", Vector3.new(size * 0.6, size * 0.2, size * 0.2), CFrame.new(at + Vector3.new(0, size * 0.3, 0)) * UP, TRUNK, { Material = M.Wood })
 	trunk.Shape = Enum.PartType.Cylinder
+	for k = 0, 2 do
+		local a = k * math.pi * 2 / 3 + rng:NextNumber(0, 1)
+		ball(m, "Root", size * 0.13, at + Vector3.new(math.cos(a) * size * 0.1, size * 0.03, math.sin(a) * size * 0.1), TRUNK, { Material = M.Wood })
+	end
 	local c = Color3.fromHex(leaves[rng:NextInteger(1, #leaves)])
 	local h, s, v = c:ToHSV()
-	-- (In winter the lower ball is the evergreen under the snow.)
-	local dark = if winter then Color3.fromHex("#3f6f4a") else Color3.fromHSV(h, s, v * 0.82)
-	ball(m, "Crown", size * 0.78, at + Vector3.new(0, size * 0.8, 0), c, { CanCollide = false, CastShadow = true })
+	local dark = if winter then EVERGREEN else Color3.fromHSV(h, s, v * 0.82)
+	local leafy = if winter then M.Snow else M.Grass
+	local under = if winter then M.Grass else leafy
 	local a = rng:NextNumber(0, math.pi * 2)
-	ball(m, "Crown", size * 0.55, at + Vector3.new(math.cos(a) * size * 0.3, size * 0.62, math.sin(a) * size * 0.3), dark, { CanCollide = false })
-	ball(m, "Crown", size * 0.5, at + Vector3.new(-math.cos(a) * size * 0.26, size * 1.08, -math.sin(a) * size * 0.26), c, { CanCollide = false })
+	rod(m, "Branch", at + Vector3.new(0, size * 0.45, 0), at + Vector3.new(math.cos(a) * size * 0.3, size * 0.7, math.sin(a) * size * 0.3), size * 0.07, TRUNK, { Material = M.Wood })
+	ball(m, "Crown", size * 0.78, at + Vector3.new(0, size * 0.85, 0), c, { CanCollide = false, CastShadow = true, Material = leafy })
+	ball(m, "Crown", size * 0.55, at + Vector3.new(math.cos(a) * size * 0.32, size * 0.66, math.sin(a) * size * 0.32), dark, { CanCollide = false, Material = under })
+	ball(m, "Crown", size * 0.5, at + Vector3.new(-math.cos(a) * size * 0.28, size * 1.1, -math.sin(a) * size * 0.28), c, { CanCollide = false, Material = leafy })
+	ball(m, "Crown", size * 0.42, at + Vector3.new(-math.sin(a) * size * 0.34, size * 0.78, math.cos(a) * size * 0.34), dark, { CanCollide = false, Material = under })
 end
 
 -- Dresses the hub's square, whose paving's top is at `top`. skip: the corner (x, z signs) the Hall
--- of Fame stands in (client/HallOfFame), kept clear of trees.
+-- of Fame stands in (client/HallOfFame), kept clear of trees and poles.
 function HubPlaza.build(hub: Instance, top: number, season: string?, skip: Vector3?): Model
 	local m = Instance.new("Model")
 	m.Name = "Plaza"
@@ -303,35 +456,59 @@ function HubPlaza.build(hub: Instance, top: number, season: string?, skip: Vecto
 	local now = if season and LEAVES[season] then season else "summer"
 	local leaves = LEAVES[now]
 	local hedge = HEDGES[now] or { HEDGE, HEDGE_LIGHT }
+	local leafy = if now == "winter" then M.Snow else M.Grass
 	fountain(m, top)
 	-- An arch over each road into the square, facing out along it.
-	for _, d in { Vector3.new(0, 0, -1), Vector3.new(0, 0, 1), Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0) } do
+	for n, d in { Vector3.new(0, 0, -1), Vector3.new(0, 0, 1), Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0) } do
 		local at = d * ENTRY + Vector3.new(0, top, 0)
-		arch(m, CFrame.lookAt(at, at + d))
+		arch(m, CFrame.lookAt(at, at + d), n)
 	end
-	-- Round the lawn's path: lamps on the diagonals and either side of each path, benches between.
+	-- Round the lawn's path: lamps on the diagonals and either side of each path, string lights
+	-- from lamp to lamp, benches either side of each lamp and a bin by it.
+	local tops: { Vector3 } = {}
 	for k = 0, 7 do
 		local a = k * math.pi / 4 + math.pi / 8
 		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
-		lamp(m, dir * LAMP_R + Vector3.new(0, top, 0))
+		local at = dir * LAMP_R + Vector3.new(0, top, 0)
+		lamp(m, at, Vector3.new(-dir.Z, 0, dir.X))
+		tops[k + 1] = at + Vector3.new(0, LAMP_TOP + 1.6, 0)
 		for _, off in { -1, 1 } do
 			local b = a + off * math.rad(11)
-			local at = Vector3.new(math.cos(b), 0, math.sin(b)) * (LAMP_R + 2) + Vector3.new(0, top, 0)
+			local spot = Vector3.new(math.cos(b), 0, math.sin(b)) * (LAMP_R + 2) + Vector3.new(0, top, 0)
 			-- Facing the fountain (lookAt's front), its back (+Z) away from it.
-			bench(m, CFrame.lookAt(at, Vector3.new(0, top, 0)))
+			bench(m, CFrame.lookAt(spot, Vector3.new(0, top, 0)))
 		end
+		local c = a + math.rad(4.5)
+		bin(m, Vector3.new(math.cos(c), 0, math.sin(c)) * (LAMP_R + 3) + Vector3.new(0, top, 0))
+	end
+	for k = 1, 8 do
+		lights(m, tops[k], tops[k % 8 + 1], 9, 7, k)
 	end
 	-- Flower beds on the lawn between the paths, round hedges along the lawn's edge.
 	local lawnTop = top + 0.8
 	for _, q in { Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) } do
-		planter(m, q.Unit * 104 + Vector3.new(0, lawnTop, 0), rng, FLOWERS[now], hedge[2])
+		planter(m, q.Unit * 104 + Vector3.new(0, lawnTop, 0), rng, FLOWERS[now], hedge[2], leafy)
 	end
 	for k = 0, 3 do
 		for _, off in { 18, 30, 60, 72 } do
 			local a = k * math.pi / 2 + math.rad(off)
 			local r = LAWN_R - 8
 			local d = rng:NextNumber(10, 13)
-			ball(m, "Hedge", d, Vector3.new(math.cos(a) * r, lawnTop + d * 0.35, math.sin(a) * r), if off % 20 == 0 then hedge[2] else hedge[1], { CanCollide = false })
+			local at = Vector3.new(math.cos(a) * r, lawnTop + d * 0.35, math.sin(a) * r)
+			ball(m, "Hedge", d, at, hedge[1], { CanCollide = false, Material = M.Grass })
+			ball(m, "Hedge", d * 0.6, at + Vector3.new(0, d * 0.32, 0), hedge[2], { CanCollide = false, Material = leafy })
+		end
+	end
+	-- Banner poles along the square's edge, either side of each arch, facing in.
+	local n = 0
+	for _, d in { Vector3.new(0, 0, -1), Vector3.new(0, 0, 1), Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0) } do
+		local side = Vector3.new(-d.Z, 0, d.X)
+		for _, s in { -1, 1 } do
+			local at = d * 236 + side * s * 96 + Vector3.new(0, top, 0)
+			if not (skip and math.sign(at.X) == skip.X and math.sign(at.Z) == skip.Z and math.min(math.abs(at.X), math.abs(at.Z)) > 60) then
+				n += 1
+				pole(m, at, CFrame.lookAt(at, at - d), BANNERS[n % #BANNERS + 1])
+			end
 		end
 	end
 	-- Trees in the square's corners, outside the round path (but the Hall of Fame's).
