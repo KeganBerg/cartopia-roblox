@@ -281,7 +281,7 @@ function Claim.start(ctx: any)
 			view = cam.ViewportSize
 		end
 		local hs = math.clamp(math.min(view.X / 1280, view.Y / 800), 0.55, 1)
-		local CARD_W, CARD_H = 360, 246
+		local CARD_W, CARD_H = 384, 262
 		-- A short, wide screen (a phone held sideways) has the card down the right; others along
 		-- the foot.
 		local side = view.X > view.Y * 1.3 and view.Y < 640
@@ -382,7 +382,7 @@ function Claim.start(ctx: any)
 		NOTE = detail
 
 		-- Browse: ◀ and ▶ either side of the big button.
-		local BTN_Y = HEAD + 72
+		local BTN_Y = HEAD + 76
 		local function go(step: number)
 			if #free < 2 then
 				return
@@ -392,7 +392,7 @@ function Claim.start(ctx: any)
 			draw()
 		end
 		local function arrow(name: string, x: UDim, anchorX: number, flip: boolean, step: number)
-			local s, f = Ui.button({ Name = name, AnchorPoint = Vector2.new(anchorX, 0), Position = UDim2.new(x.Scale, x.Offset, 0, BTN_Y + 4), Size = UDim2.fromOffset(56, 58), Parent = card }, if #free > 1 then "garage" else "grey", function()
+			local s, f = Ui.button({ Name = name, AnchorPoint = Vector2.new(anchorX, 0), Position = UDim2.new(x.Scale, x.Offset, 0, BTN_Y + 4), Size = UDim2.fromOffset(54, 58), Parent = card }, if #free > 1 then "garage" else "grey", function()
 				go(step)
 			end, { radius = 16, stroke = 3, drop = 5, dark = 1, strokeColor = Ui.LINE })
 			local icon = Icons.draw("back", f, 26, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
@@ -401,9 +401,9 @@ function Claim.start(ctx: any)
 			end
 			return s
 		end
-		arrow("Prev", UDim.new(0, 16), 0, false, -1)
-		arrow("Next", UDim.new(1, -16), 1, true, 1)
-		local bShadow = Ui.button({ Name = "Build", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, BTN_Y + 4), Size = UDim2.new(1, -32 - 2 * 64, 0, 58), Parent = card }, if sel then "green" else "grey", function()
+		arrow("Prev", UDim.new(0, 20), 0, false, -1)
+		arrow("Next", UDim.new(1, -20), 1, true, 1)
+		local bShadow = Ui.button({ Name = "Build", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, BTN_Y + 4), Size = UDim2.new(1, -2 * (20 + 54 + 16), 0, 58), Parent = card }, if sel then "green" else "grey", function()
 			if sel then
 				claimPicked(sel.i)
 			end
@@ -422,7 +422,7 @@ function Claim.start(ctx: any)
 		})
 		local _b = bShadow
 		-- The flat map, for the whole picture.
-		local mShadow, mFace = Ui.button({ Name = "MapButton", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, BTN_Y + 4 + 58 + 14), Size = UDim2.fromOffset(150, 34), Parent = card }, "white", function()
+		local mShadow, mFace = Ui.button({ Name = "MapButton", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, BTN_Y + 4 + 58 + 22), Size = UDim2.fromOffset(160, 36), Parent = card }, "white", function()
 			mode = "map"
 			draw()
 		end, { radius = 17, stroke = 2, drop = 4, dark = 1, flat = true, strokeColor = Color3.fromHex("#8aa3c7"), text = "See the map", textSize = 16, textColor = Ui.BLUE })
@@ -560,7 +560,7 @@ function Claim.start(ctx: any)
 		local hs = math.clamp(math.min(view.X / 1280, view.Y / 800), 0.55, 1)
 		-- Clear of the HUD's top middle (town name, MY CARS, the goal tracker end near 110).
 		local top, foot = 118 * hs, 12 * hs
-		local CARD_W, CARD_H = 340, 330
+		local CARD_W, CARD_H = 340, 338
 		local wide = view.X >= view.Y * 1.15
 		local side, mapAt, cardAt
 		local cs
@@ -857,7 +857,7 @@ function Claim.start(ctx: any)
 			bStroke.Color = Color3.fromHex(if sel then "#0f3d14" else "#78909c")
 			bStroke.Transparency = 0
 		end
-		local oShadow, other = Ui.button({ Name = "SurpriseButton", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, BTN_Y + 6 + 58 + 14), Size = UDim2.fromOffset(210, 36), Parent = card }, "white", function()
+		local oShadow, other = Ui.button({ Name = "SurpriseButton", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, BTN_Y + 6 + 58 + 22), Size = UDim2.fromOffset(210, 36), Parent = card }, "white", function()
 			mode = "fly"
 			draw()
 		end, { radius = 18, stroke = 2, drop = 4, dark = 1, flat = true, strokeColor = Color3.fromHex("#8aa3c7"), text = "Back to the view", textSize = 16, textColor = Ui.BLUE })
