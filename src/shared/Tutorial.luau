@@ -162,6 +162,9 @@ Tutorial.UNLOCKS = {
 	gems = function(s: any) return (s.tutorial or DONE) >= DONE end,
 	trophies = function(s: any) return (s.tutorial or DONE) >= DONE or stat(s, "races") > 0 end,
 	social = function(s: any) return (s.tutorial or DONE) >= DONE and (s.level or 1) >= 2 end,
+	-- Drive and the free camera (the different views) come with the finished tutorial, not level 2:
+	-- a new player at level 1 had no way to switch views.
+	views = function(s: any) return (s.tutorial or DONE) >= DONE end,
 	season = function(s: any) return (s.tutorial or DONE) >= DONE and (s.level or 1) >= 3 end,
 	-- The Bank and Car Packs (real money) wait for the town's own Crew House.
 	bank = function(s: any) return (s.tutorial or DONE) >= DONE and crewHouse(s) end,

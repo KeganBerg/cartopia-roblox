@@ -77,7 +77,41 @@ local function now(): number
 	return workspace:GetServerTimeNow() * 1000
 end
 
+-- A pill's width from its words, set by hand: an AutomaticSize pill whose face and gloss are
+-- sized by scale grew far wider than its words on real Roblox (MY CARS and trophies stretched).
+-- fixed: everything in the row but the words (padding, icons, gaps); minW: the narrowest it gets.
+local refit: { [TextLabel]: () -> () } = {}
+local function fitPill(shadow: GuiObject, row: GuiObject, label: TextLabel, fixed: number, minW: number?)
+	local function apply()
+		-- A little slack so the words never touch the + or the edge.
+		local tw = math.ceil(Ui.textWidth(label.Text, label.TextSize) * 1.06) + 6
+		local w = math.max(minW or 0, fixed + tw)
+		label.AutomaticSize = Enum.AutomaticSize.None
+		label.Size = UDim2.fromOffset(tw, label.Size.Y.Offset)
+		shadow.AutomaticSize = Enum.AutomaticSize.None
+		shadow.Size = UDim2.fromOffset(w, shadow.Size.Y.Offset)
+		row.AutomaticSize = Enum.AutomaticSize.None
+		row.Size = UDim2.fromOffset(w, row.Size.Y.Offset)
+	end
+	apply()
+	refit[label] = apply
+	label:GetPropertyChangedSignal("Text"):Connect(apply)
+end
+-- Sets a fitted pill's words and resizes it straight away.
+local function setPill(label: TextLabel, text: string)
+	Ui.setText(label, text)
+	local f = refit[label]
+	if f then
+		f()
+	end
+end
+
 function Hud.start()
+	-- Roblox's own player list sat over the top-right HUD (trophies, codes, sound) on computers;
+	-- the game has its own players list and leaderboards under Social.
+	pcall(function()
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+	end)
 	local gui: ScreenGui = Ui.new("ScreenGui", {
 		Name = "Cartopia",
 		ResetOnSpawn = false,
@@ -231,6 +265,8 @@ function Hud.start()
 		Ui.new("Frame", { Position = UDim2.fromOffset(3, 1), Size = UDim2.new(1, -6, 0, 1.5), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.55, BorderSizePixel = 0, Parent = plus }, { Ui.round() })
 		Icons.draw("plus", plus, 12, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 		row.Activated:Connect(onClick)
+		-- 2 + icon 24 + 6 + words + 6 + plus 22 + 10.
+		fitPill(shadow, row, value, 70, 115)
 		return value
 	end
 	local coins = counter(1, "coin", function()
@@ -273,6 +309,8 @@ function Hud.start()
 	carsRow.Activated:Connect(function()
 		openPanel("garage")
 	end)
+	-- 14 + car 18 + 5 + words + 14.
+	fitPill(carsShadow, carsRow, carsText, 51)
 	Ui.new("Frame", { Size = UDim2.fromOffset(1, 6), BackgroundTransparency = 1, LayoutOrder = 4, Parent = center })
 	local goalShadow, goalFace = Ui.shadowed({ Name = "GoalTracker", Size = UDim2.fromOffset(0, 25), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 5, Parent = center }, { radius = 14, stroke = 2.5, drop = 3, colors = "navy" })
 	local goalRow = Ui.new("TextButton", { Name = "Row", Text = "", AutoButtonColor = false, ZIndex = 2, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -3), Size = UDim2.fromOffset(0, 25), AutomaticSize = Enum.AutomaticSize.X, Parent = goalShadow }, {
@@ -285,6 +323,8 @@ function Hud.start()
 	local gtBar = Ui.new("Frame", { Size = UDim2.fromOffset(44, 6), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.75, LayoutOrder = 3, Parent = goalRow }, { Ui.corner(3) })
 	local gtFill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromHex("#76ff03"), BorderSizePixel = 0, Parent = gtBar }, { Ui.corner(3) })
 	-- Pulses amber while there's something to collect (the web's chest-glow).
+	-- 2 + icon 22 + 6 + words + 6 + bar 44 + 8.
+	fitPill(goalShadow, goalRow, gtText, 88)
 	local gtGlow = Fly.glow(goalFace, 14)
 	gtGlow.Visible = false
 	-- Tapping it collects (opens Goals) when it's done, else takes you where it gets done.
@@ -330,6 +370,8 @@ function Hud.start()
 		openPanel("friends", "leaders")
 	end)
 	TapTip.hold(trophyRow, "Leaderboards")
+	-- 9 + trophy 16 + 5 + words + 10.
+	fitPill(trophyShadow, trophyRow, trophyText, 40)
 	-- Sound on/off: mutes the game's sounds (they play through the Cartopia sound group).
 	local soundGroup = SoundService:FindFirstChild("Cartopia") or Ui.new("SoundGroup", { Name = "Cartopia", Volume = 1, Parent = SoundService })
 	local soundSlot = Ui.new("Frame", { Size = UDim2.fromOffset(40, 43), BackgroundTransparency = 1, LayoutOrder = 10, Parent = rightRow })
@@ -632,13 +674,13 @@ function Hud.start()
 			Ui.setText(xpText, `{Ui.commas(s.xp)} XP`)
 			speedo:SetAttribute("Tip", `Menu · {Ui.commas(s.xp)} / {Ui.commas(need)} XP to level {s.level + 1}`)
 		end
-		Ui.setText(coins, Ui.compact(s.coins))
-		Ui.setText(gems, Ui.compact(s.bucks))
-		Ui.setText(parts, Ui.compact(s.parts))
+		setPill(coins, Ui.compact(s.coins))
+		setPill(gems, Ui.compact(s.bucks))
+		setPill(parts, Ui.compact(s.parts))
 		local visiting = ctx.visiting
 		Ui.setText(townName, if visiting then visiting.townName else s.townName)
 		carsShadow.Visible = not visiting
-		Ui.setText(carsText, `MY CARS: {#s.cars}`)
+		setPill(carsText, `MY CARS: {#s.cars}`)
 		local g = Goals.tracked(s)
 		tracked = g
 		-- Hidden while visiting, editing, or while the tutorial runs (web Goals.tsx GoalTracker).
@@ -663,7 +705,7 @@ function Hud.start()
 			local done = have >= g.target
 			gtGlow.Visible = done
 			Ui.setText(gtEmoji, if done then "✔" else g.icon)
-			Ui.setText(gtText, g.text)
+			setPill(gtText, g.text)
 			gtFill.Size = UDim2.fromScale(have / math.max(1, g.target), 1)
 			local grad = goalFace:FindFirstChildOfClass("UIGradient")
 			if grad then
@@ -681,7 +723,7 @@ function Hud.start()
 			local wait = math.max(0, data.fuelRegenSeconds(s.level) - math.floor((now() - s.fuelUpdatedAt) / 1000))
 			Ui.setText(fuelSub, `+1 fuel in {math.ceil(wait)}s · {data.fuelPerMin(s.level)}/min`)
 		end
-		Ui.setText(trophyText, Ui.compact(s.trophies or 0))
+		setPill(trophyText, Ui.compact(s.trophies or 0))
 		for _, f in panelButtons do
 			f(s)
 		end
@@ -742,12 +784,12 @@ function Hud.start()
 		bar.Visible = not editing and not visiting and not picking
 		race.Visible = not editing and not visiting and not picking and on("race")
 		dock.Visible = not editing and not visiting and not picking and on("gems")
-		walk.Visible = not editing and not picking and on("social")
+		walk.Visible = not editing and not picking and on("views")
 		-- Building tools need the bird's-eye view (the web's FreeCam turns off out of play mode).
 		if editing and TownCamera.isFree() then
 			TownCamera.setFree(false)
 		end
-		cam.Visible = not editing and not picking and on("social") and not TownCamera.isWalking()
+		cam.Visible = not editing and not picking and on("views") and not TownCamera.isWalking()
 		-- Screenshot mode and Save picture come with the free camera, as on the web.
 		shotDock.Visible = cam.Visible and TownCamera.isFree() and not inTutorial
 		socialButton.Visible = on("social")

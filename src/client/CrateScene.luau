@@ -213,10 +213,12 @@ local function light(class: string, parent: BasePart, props: { [string]: any }):
 	return l
 end
 
--- A sign on the front of a part: text in a colour on a background.
+-- A sign on the side of a part that faces the camera: text in a colour on a background. The
+-- camera looks down -Z, so that's the part's Back face (+Z); on Front (-Z) the words faced the
+-- wall and the signs showed up blank.
 local function sign(p: BasePart, text: string, fg: string, bg: string, font: Enum.Font, face: Enum.NormalId?)
 	local g = Instance.new("SurfaceGui")
-	g.Face = face or Enum.NormalId.Front
+	g.Face = face or Enum.NormalId.Back
 	g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	g.PixelsPerStud = 40
 	g.LightInfluence = 0
@@ -585,7 +587,8 @@ local function CrateModel(folder: Instance, def: any, glow: string): CrateParts
 			-- A stencilled shipping label: the crate's name over a barcode and a FRAGILE glass.
 			local label = block(folder, panel, 0.72, 0.36, 0.01, 0, S * 0.55, 0.125, { color = "#f5eedc", shadow = false })
 			local g = Instance.new("SurfaceGui")
-			g.Face = Enum.NormalId.Front
+			-- The side facing out of the crate, toward the camera (+Z).
+			g.Face = Enum.NormalId.Back
 			g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 			g.PixelsPerStud = 60
 			local ink = hex(if def.id == "garage" then "#f5f5f5" else "#3e2723")
@@ -1208,8 +1211,11 @@ function CrateScene.shoot(pos: Vector3, aim: Vector3): CFrame
 	local cam = workspace.CurrentCamera
 	local look = CFrame.lookAt(pos, aim)
 	local f = (raw.viewH / 2) / math.tan(math.rad(cam.FieldOfView / 2))
-	local turn = CFrame.Angles(0, math.atan(raw.cx / f), 0) * CFrame.Angles(math.atan(raw.cy / f), 0, 0)
-	return CFrame.new(ORIGIN + pos * K) * look.Rotation * turn
+	-- Turn left/right about the world's up and tilt about the camera's own sideways axis, so the
+	-- view stays level: turning about the camera's (tilted-down) up rolled the whole depot.
+	local yaw = CFrame.Angles(0, math.atan(raw.cx / f), 0)
+	local pitch = CFrame.Angles(math.atan(raw.cy / f), 0, 0)
+	return CFrame.new(ORIGIN + pos * K) * yaw * look.Rotation * pitch
 end
 
 -- Whether the depot is laid out wide (picker on the right): a screen at least 900 wide and wider

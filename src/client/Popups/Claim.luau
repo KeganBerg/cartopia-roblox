@@ -255,10 +255,16 @@ function Claim.start(ctx: any)
 		-- the HUD along the top and the screen's foot. The HUD is drawn at 1280x800 and shrunk to
 		-- fit, as Hud does, to no less than 0.55. The card is the one thing to read here, so on a
 		-- phone it keeps as much of its full size as the screen has room for (cs), not the HUD's.
+		-- The screen the GUI is drawn on (the camera's view can be bigger than it, which pushed
+		-- the board's bottom row off the screen on a computer).
 		local cam = workspace.CurrentCamera
-		local view = if cam then cam.ViewportSize else gui.AbsoluteSize
+		local view = gui.AbsoluteSize
+		if (view.X < 2 or view.Y < 2) and cam then
+			view = cam.ViewportSize
+		end
 		local hs = math.clamp(math.min(view.X / 1280, view.Y / 800), 0.55, 1)
-		local top, foot = 104 * hs, 12 * hs
+		-- Clear of the HUD's top middle (town name, MY CARS, the goal tracker end near 110).
+		local top, foot = 118 * hs, 12 * hs
 		local CARD_W, CARD_H = 340, 330
 		local wide = view.X >= view.Y * 1.15
 		local side, mapAt, cardAt

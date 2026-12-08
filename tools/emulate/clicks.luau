@@ -5090,7 +5090,8 @@ do
 	-- splash seen), and Let's go! finishes it.
 	Emu.resumeWaits()
 	if hud.ctx.panel() then
-		local x = find(hud.root, function(d)
+		-- The open menu's own X (a hidden picker elsewhere on the HUD has one too).
+		local x = find(hud.root:FindFirstChild("Panel") or hud.root, function(d)
 			return d:IsA("GuiButton") and d:GetAttribute("Tut") == "close" and d.Visible
 		end)
 		print(`  (no pointer at step 9: close the {hud.ctx.panel()} menu)`)

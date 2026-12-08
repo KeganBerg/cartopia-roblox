@@ -68,6 +68,8 @@ local function showAll()
 	if coreWas ~= false then
 		pcall(function()
 			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, true)
+			-- The game keeps Roblox's player list off (Hud.start): it sat over the top-right HUD.
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
 		end)
 	end
 	coreWas = nil
