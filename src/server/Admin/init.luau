@@ -20,6 +20,8 @@
 --     "liveStart" kind, minutes, payload  a live event in every server (server/LiveEvents)
 --     "liveEnd"   kind or nil            ends the running live events of that kind, or all
 --     "live"                         the live events running now (server clock, ms)
+--     "codes"  op, a, b              codes and like goals (server/Codes.admin): list, set, remove,
+--                                    goal, removeGoal, floor, poll
 --     "tp"     target, kind, value   moves target to the hub, a plot, or another player
 --     "inspect" target               their save, summed up
 --     "reset"  target, "RESET"       a brand new town in place of theirs (saved at once)
@@ -62,6 +64,8 @@ export type Mods = {
 	rave: (player: any) -> (boolean, string?),
 	-- Live events for every server (server/LiveEvents).
 	live: any,
+	-- Codes and like goals (server/Codes).
+	codes: any,
 	-- The server's own numbers for the debug view.
 	stats: () -> { [string]: any },
 	now: () -> number,
@@ -140,6 +144,11 @@ function Admin.run(self: Admin, caller: any, op: any, target: any, a: any, b: an
 		return true, { players = list, cars = cars, plots = m.plots, server = m.stats() }
 	elseif op == "rave" then
 		return m.rave(caller)
+	elseif op == "codes" then
+		if not m.codes then
+			return false, "unknown"
+		end
+		return m.codes:admin(target, a, b)
 	elseif op == "liveStart" or op == "liveEnd" or op == "live" then
 		if not m.live then
 			return false, "unknown"

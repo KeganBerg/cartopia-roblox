@@ -64,6 +64,14 @@ local WHY = {
 	["bad weather"] = "Pick a weather.",
 	["bad season"] = "Pick a season.",
 	["not allowed words"] = "Roblox's filter won't let that message be shown.",
+	["bad code"] = "Codes are 1 to 20 letters or numbers.",
+	["bad reward"] = "Give the reward at least one amount (within the limits).",
+	["bad days"] = "Days run from 1 to 365 (or blank for no end).",
+	["bad likes"] = "Type a number of likes.",
+	["too many"] = "That's the most there can be. Remove one first.",
+	["no such code"] = "No code by that name.",
+	["no such goal"] = "No goal at that many likes.",
+	["store down"] = "Roblox's data store didn't answer. Try again.",
 }
 local function call(op: string, ...: any): (boolean, any)
 	local sent, ok, result = pcall(remote.InvokeServer, remote, op, ...)
@@ -347,6 +355,7 @@ local PAGES = {
 	{ id = "move", label = "Move" },
 	{ id = "people", label = "Players" },
 	{ id = "live", label = "Live" },
+	{ id = "codes", label = "Codes" },
 }
 
 local FIELDS = {
@@ -799,7 +808,165 @@ local function pageLive(list: Instance, redraw: () -> ())
 	end)
 end
 
-local BUILD = { money = pageMoney, items = pageItems, world = pageWorld, move = pageMove, people = pagePeople, live = pageLive }
+-- ---------- Codes and like goals (server/Codes) ----------
+local REWARD_FIELDS = { { "coins", "💰 Coins" }, { "bucks", "💎 Gems" }, { "parts", "⚙ Parts" }, { "fuel", "⛽ Fuel" }, { "crates", "🎁 Crates" } }
+local codeForm = { code = "", days = "", likes = "", floor = "", reward = {} :: { [string]: string } }
+
+local function fmt(n: number): string
+	local t = tostring(math.floor(n))
+	while true do
+		local next, k = string.gsub(t, "^(%-?%d+)(%d%d%d)", "%1,%2")
+		t = next
+		if k == 0 then
+			return t
+		end
+	end
+end
+
+local function bound(b: TextBox, key: string, into: { [string]: string })
+	b.Text = into[key] or ""
+	b:GetPropertyChangedSignal("Text"):Connect(function()
+		into[key] = b.Text
+	end)
+end
+
+local function pageCodes(list: Instance, redraw: () -> ())
+	local ok, got = call("codes", "list")
+	if not ok or type(got) ~= "table" then
+		label(row(list, 1), "Couldn't load the codes. Try again in a moment.", 480)
+		return
+	end
+	local now = got.now or DateTime.now().UnixTimestampMillis
+
+	heading(list, `👍 Like goals · {fmt(got.count or 0)} likes now`, 1)
+	local note = if got.fetched then `Roblox's count: {fmt(got.likes or 0)}` else "Roblox's count hasn't come in yet"
+	if got.likesFloor then
+		note ..= ` · your floor: {fmt(got.likesFloor)}`
+	end
+	label(row(list, 2, 24), note, 500)
+	for i, g in got.goals or {} do
+		local r = row(list, 2 + i)
+		label(r, `{if (got.count or 0) >= g.likes then "✅" else "🔒"} {fmt(g.likes)} → {g.text}`, 380)
+		careful(r, "Remove", 90, function()
+			if call("codes", "removeGoal", g.likes) then
+				say(`Removed the {fmt(g.likes)} likes goal`)
+				redraw()
+			end
+		end)
+	end
+
+	heading(list, "Reward (for a new code or goal)", 40)
+	local rr = row(list, 41)
+	for _, f in REWARD_FIELDS do
+		local b = box(rr, f[2], 96)
+		bound(b, f[1], codeForm.reward)
+	end
+	local function reward(): { [string]: number }?
+		local out: { [string]: number } = {}
+		local any = false
+		for _, f in REWARD_FIELDS do
+			local t = codeForm.reward[f[1]] or ""
+			if t:match("%S") then
+				local v = amount(t)
+				if not v or v < 0 then
+					say(`{f[2]}: that amount won't work.`)
+					return nil
+				end
+				if v > 0 then
+					out[f[1]] = v
+					any = true
+				end
+			end
+		end
+		if not any then
+			say("Type at least one amount for the reward.")
+			return nil
+		end
+		return out
+	end
+
+	local cr = row(list, 42)
+	bound(box(cr, "🎟 Code (e.g. SUMMER)", 200), "code", codeForm :: any)
+	bound(box(cr, "Days (blank = no end)", 170), "days", codeForm :: any)
+	button(cr, "Save code", 110, "green", function()
+		local r = reward()
+		if not r then
+			return
+		end
+		local days = if codeForm.days:match("%S") then amount(codeForm.days) else 0
+		if days == nil then
+			say("Days run from 1 to 365 (or blank for no end).")
+			return
+		end
+		if call("codes", "set", codeForm.code, { reward = r, days = days }) then
+			say(`🎟 Code {string.upper(codeForm.code)} saved`)
+			codeForm.code, codeForm.days = "", ""
+			redraw()
+		end
+	end)
+	local gr = row(list, 43)
+	bound(box(gr, "👍 Likes (e.g. 2000)", 200), "likes", codeForm :: any)
+	button(gr, "Save goal", 110, "green", function()
+		local r = reward()
+		local likes = amount(codeForm.likes)
+		if not r then
+			return
+		end
+		if not likes or likes < 1 then
+			say("Type a number of likes.")
+			return
+		end
+		if call("codes", "goal", likes, r) then
+			say(`👍 Goal at {fmt(likes)} likes saved`)
+			codeForm.likes = ""
+			redraw()
+		end
+	end)
+
+	heading(list, "🎟 Codes (each player can use each once)", 60)
+	local codes = got.codes or {}
+	if #codes == 0 then
+		label(row(list, 61), "No codes yet.", 300)
+	end
+	for i, c in codes do
+		local r = row(list, 61 + i)
+		local ends = ""
+		if c.ends then
+			local left_ = c.ends - now
+			ends = if left_ <= 0 then " · ended" elseif left_ < 86400000 then ` · ends in {math.ceil(left_ / 3600000)}h` else ` · ends in {math.floor(left_ / 86400000)}d`
+		end
+		label(r, `{c.code}: {c.text}{ends}`, 380)
+		careful(r, "Remove", 90, function()
+			if call("codes", "remove", c.code) then
+				say(`Removed {c.code}`)
+				redraw()
+			end
+		end)
+	end
+
+	heading(list, "Testing", 200)
+	local fr = row(list, 201)
+	bound(box(fr, "Like floor (0 = off)", 170), "floor", codeForm :: any)
+	button(fr, "Set floor", 100, "garage", function()
+		local n = amount(codeForm.floor)
+		if not n or n < 0 then
+			say("Type a number of likes.")
+			return
+		end
+		if call("codes", "floor", n) then
+			say(if n > 0 then `Likes count as at least {fmt(n)}` else "Floor off")
+			codeForm.floor = ""
+			redraw()
+		end
+	end)
+	button(fr, "Check likes now", 150, "garage", function()
+		if call("codes", "poll") then
+			redraw()
+		end
+	end)
+end
+
+local BUILD = { money = pageMoney, items = pageItems, world = pageWorld, move = pageMove, people = pagePeople, live = pageLive, codes = pageCodes }
 
 -- ---------- The panel ----------
 local page = "money"
@@ -858,7 +1025,7 @@ local function show()
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	for i, p in PAGES do
-		button(tabs, p.label, 84, if p.id == page then "green" else "grey", function()
+		button(tabs, p.label, 70, if p.id == page then "green" else "grey", function()
 			page = p.id
 			show()
 		end, i)
