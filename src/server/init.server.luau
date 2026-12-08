@@ -86,6 +86,7 @@ local CrewParts = require(script.CrewParts)
 local CrewChat = require(script.CrewChat)
 local World = require(script.World)
 local AwayTowns = require(script.AwayTowns)
+local TownSquare = require(ReplicatedStorage.Shared.TownSquare)
 local Drive = require(script.Drive)
 local Sky = require(script.Sky)
 local Prefs = require(script.Prefs)
@@ -1962,6 +1963,26 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			return info, nil
 		elseif op == "home" then
 			goHome(player)
+			return true, nil
+		elseif op == "walk" and (arg == "square" or arg == "hub") then
+			-- On foot (Warp menu): out of any car, standing in their own town square, between the
+			-- Crate Carousel and the warp pad, facing the town; or on the hub plaza, facing the
+			-- fountain. The client hands them Roblox's own walking camera and controls.
+			local i = slotOf(player)
+			local character = player.Character
+			if not i or not character then
+				return nil, "claim first"
+			end
+			Drive.set(player, false)
+			setVisiting(player, nil)
+			local at: CFrame
+			if arg == "square" then
+				local f = TownSquare.frame(World.origin(i))
+				at = CFrame.lookAt(f.Position + Vector3.new(0, 5, 0), f.Position + f.LookVector * 50 + Vector3.new(0, 5, 0))
+			else
+				at = CFrame.lookAt(Vector3.new(0, 5, 160), Vector3.new(0, 5, 0))
+			end
+			character:PivotTo(at)
 			return true, nil
 		elseif op == "drive" then
 			if not views[player] then

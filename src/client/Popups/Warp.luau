@@ -1,6 +1,7 @@
 --!strict
 -- Warp pads (server/World.warpPad): one at the front of every town. Step or drive onto one, tap it,
--- or tap the HUD's 🌀 WARP button, and a picker asks "Where to?": your own town, a surprise, the
+-- or tap the HUD's 🌀 WARP button, and a picker asks "Where to?": your own town, your town square
+-- or the hub plaza on foot (Roblox's own walking), a surprise, the
 -- towns of everyone in this server, then your Roblox friends' towns wherever they are (offline or
 -- on another server they show as last saved, server/AwayTowns). Picking one warps you there: the
 -- screen swirls into spinning rainbow colour, you land at their town's gate, and it clears again.
@@ -158,7 +159,18 @@ function Warp.start(ctx: any)
 		end
 		swirl(true)
 		local ok, res
-		if to == "home" then
+		if to == "square" or to == "hub" then
+			-- On foot, with Roblox's own walking camera and controls.
+			ok = Remote.social("walk", to)
+			if ok then
+				ctx.setVisit(nil)
+				if TownCamera.isWalking() then
+					-- Already walking or driving: just there now (the server took them out of the car).
+				else
+					TownCamera.setWalking(true, true)
+				end
+			end
+		elseif to == "home" then
 			ok = true
 			if TownCamera.isWalking() then
 				-- (Going back to the town view takes them home: Hud's onWalking.)
@@ -235,6 +247,13 @@ function Warp.start(ctx: any)
 		local visiting = ctx.visiting
 		row(list, nextOrder(), { name = "My Town", line = if visiting then "Back home" else "You're home already", icon = "🏠", kind = "green", onGo = function()
 			go("home", "your town")
+		end })
+		-- On foot: Roblox's own walking, in their town square or on the hub plaza.
+		row(list, nextOrder(), { name = "Town center on foot", line = "Walk your town square, by the crates", icon = "🚶", kind = "green", onGo = function()
+			go("square", "your town square")
+		end })
+		row(list, nextOrder(), { name = "Hub plaza on foot", line = "The fountain in the middle of the world", icon = "⛲", onGo = function()
+			go("hub", "the hub")
 		end })
 		local loading = Ui.text({ Name = "Loading", Text = "Finding towns…", Body = true, TextSize = 15, TextColor3 = Ui.MUTED, LayoutOrder = 50, Size = UDim2.new(1, 0, 0, 40), Parent = list })
 		task.spawn(function()
