@@ -230,7 +230,7 @@ local function fountain(m: Instance, top: number)
 end
 
 -- A CARTOPIA arch over the road into the square at `cf` (its middle on the ground, facing out).
-local function arch(m: Instance, cf: CFrame, n: number)
+local function arch(m: Instance, cf: CFrame, n: number): { Vector3 }
 	local a = Instance.new("Model")
 	a.Name = "Arch"
 	a.Parent = m
@@ -313,6 +313,8 @@ local function arch(m: Instance, cf: CFrame, n: number)
 	end
 	local hub = part(a, "WheelHub", Vector3.new(4.4, 4.4, 4.4), wheel, GLOW, { Material = M.Neon })
 	hub.Shape = Enum.PartType.Cylinder
+	-- Where bunting can hang from: just under each pillar's cap.
+	return { (cf * CFrame.new(-SPAN / 2, H - 2, 0)).Position, (cf * CFrame.new(SPAN / 2, H - 2, 0)).Position }
 end
 
 -- A lantern hanging at `at` (its middle): a cap, a glowing core between corner posts, a foot.
@@ -446,6 +448,224 @@ local function tree(m: Instance, at: Vector3, size: number, leaves: { string }, 
 	ball(m, "Crown", size * 0.42, at + Vector3.new(-math.sin(a) * size * 0.34, size * 0.78, math.cos(a) * size * 0.34), dark, { CanCollide = false, Material = under })
 end
 
+-- Bunting from a to b: a sagging cord with little diamond flags in bright colours.
+local function bunting(m: Instance, a: Vector3, b: Vector3, k0: number)
+	local function at(t: number): Vector3
+		return a:Lerp(b, t) - Vector3.new(0, 7 * 4 * t * (1 - t), 0)
+	end
+	for i = 0, 3 do
+		rod(m, "Cord", at(i / 4), at((i + 1) / 4), 0.3, CREAM, { CanCollide = false, CanQuery = false })
+	end
+	local flat = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
+	local count = math.max(4, math.floor(flat.Magnitude / 9))
+	for i = 1, count do
+		local p = at(i / (count + 1))
+		local face = CFrame.lookAt(p, p + flat) * CFrame.Angles(0, math.pi / 2, 0)
+		part(m, "Pennant", Vector3.new(2.6, 2.6, 0.2), face * CFrame.new(0, -1.9, 0) * CFrame.Angles(0, 0, math.pi / 4), BANNERS[(i + k0) % #BANNERS + 1], { Material = M.Fabric, CanCollide = false, CanQuery = false })
+	end
+end
+
+-- A market stall facing the fountain (`cf`'s front, -Z): a wooden counter under a striped
+-- awning with a scalloped edge, a name board on top, and a few of its wares on the counter.
+local STALLS = {
+	{ name = "Cocoa Corner", colour = Color3.fromHex("#8d4a2b"), wares = { "#6d3b1f", "#f6ecd6", "#6d3b1f" } },
+	{ name = "Pop Balloons", colour = Color3.fromHex("#e53950"), wares = { "#ff7aa8", "#7fd8ff", "#ffd23f" }, balloons = true },
+	{ name = "Snack Shack", colour = Color3.fromHex("#ffb300"), wares = { "#ff8a3d", "#ffd23f", "#e53950" } },
+	{ name = "Turbo Parts", colour = Color3.fromHex("#2f6fe4"), wares = { "#2b3238", "#c0c6cc", "#2b3238" } },
+	{ name = "Sweet Treats", colour = Color3.fromHex("#16a085"), wares = { "#ffa9c9", "#fff176", "#b39ddb" } },
+}
+local function stall(m: Instance, cf: CFrame, kind: any, rng: Random)
+	local s = Instance.new("Model")
+	s.Name = "Stall"
+	s.Parent = m
+	local c = kind.colour
+	part(s, "StallFloor", Vector3.new(24, 0.6, 15), cf * CFrame.new(0, 0.3, 0.5), STONE, { Material = M.Pavement })
+	part(s, "StallBack", Vector3.new(21, 12, 1), cf * CFrame.new(0, 6.6, 6), c, { Material = M.WoodPlanks, CastShadow = true })
+	part(s, "Counter", Vector3.new(21, 5, 4), cf * CFrame.new(0, 3.1, -3.5), c, { Material = M.WoodPlanks, CastShadow = true })
+	part(s, "CounterPanel", Vector3.new(17, 3, 0.4), cf * CFrame.new(0, 3.1, -5.6), CREAM, { Material = M.WoodPlanks })
+	part(s, "CounterTop", Vector3.new(22, 0.6, 5), cf * CFrame.new(0, 5.9, -3.5), CREAM, { Material = M.Marble })
+	for _, px in { -10.5, 10.5 } do
+		for _, pz in { -5.6, 6 } do
+			part(s, "StallPost", Vector3.new(1, 15, 1), cf * CFrame.new(px, 7.8, pz), WOOD, { Material = M.Wood })
+		end
+	end
+	-- The awning: five stripes sloping down to the front, a scalloped edge under it.
+	local tilt = cf * CFrame.new(0, 16, 0.2) * CFrame.Angles(math.rad(14), 0, 0)
+	for i = -2, 2 do
+		part(s, "Awning", Vector3.new(4.6, 0.5, 15), tilt * CFrame.new(i * 4.6, 0, 0), if i % 2 == 0 then c else Color3.new(1, 1, 1), { Material = M.Fabric, CastShadow = i == 0 })
+	end
+	for i = -5, 5 do
+		ball(s, "Scallop", 2.2, (tilt * CFrame.new(i * 2.1, -0.6, -7.4)).Position, if i % 2 == 0 then c else Color3.new(1, 1, 1), { Material = M.Fabric, CanCollide = false })
+	end
+	-- The name board over the awning (turned round: its Back face, +Z, carries the words).
+	local board = part(s, "StallSign", Vector3.new(17, 4.4, 0.8), cf * CFrame.new(0, 20.6, -4) * CFrame.Angles(0, math.pi, 0), Color3.fromHex("#1a2340"))
+	part(s, "StallSignFrame", Vector3.new(18, 5.4, 0.5), cf * CFrame.new(0, 20.6, -3.4), GOLD, { Material = M.Metal })
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Back
+	gui.CanvasSize = Vector2.new(340, 88)
+	gui.LightInfluence = 0
+	gui.Parent = board
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.fromScale(0.94, 0.84)
+	t.Position = UDim2.fromScale(0.03, 0.08)
+	t.BackgroundTransparency = 1
+	t.Text = kind.name
+	t.TextScaled = true
+	t.Font = Enum.Font.FredokaOne
+	t.TextColor3 = Color3.new(1, 1, 1)
+	t.Parent = gui
+	-- Wares on the counter.
+	for i, w in kind.wares do
+		local x = (i - 2) * 6
+		drum(s, "Ware", 3, 2.4, (cf * CFrame.new(x, 6.2, -3.5)).Position, Color3.fromHex(w), { CanCollide = false })
+		ball(s, "Ware", 2.4, (cf * CFrame.new(x, 9.2, -3.5)).Position, Color3.fromHex(kind.wares[(i % #kind.wares) + 1]), { CanCollide = false })
+	end
+	-- A bunch of balloons on strings tied to the corner post.
+	if kind.balloons then
+		local knot = (cf * CFrame.new(10.5, 15, -5.6)).Position
+		for k = 0, 6 do
+			local a = k * math.pi * 2 / 7
+			local up = knot + Vector3.new(math.cos(a) * 4 + 2, 12 + rng:NextNumber(0, 5), math.sin(a) * 4)
+			rod(s, "String", knot, up, 0.15, Color3.new(1, 1, 1), { CanCollide = false, CanQuery = false })
+			ball(s, "Balloon", 4.4, up + Vector3.new(0, 2, 0), BULBS[k % #BULBS + 1], { Material = M.Glass, Reflectance = 0.2, CanCollide = false, CanQuery = false })
+		end
+	end
+end
+
+-- The show car's stage: a round two-step stage with a glowing ring, spotlights round it, and a
+-- turntable on top (named ShowTable: client/HubShow stands a car on it and turns it).
+local function stage(m: Instance, at: Vector3)
+	local s = Instance.new("Model")
+	s.Name = "ShowStage"
+	s.Parent = m
+	drum(s, "StageStep", 36, 1.6, at, STONE_DARK, { Material = M.Slate, CastShadow = true })
+	drum(s, "StageGlow", 31.6, 0.6, at + Vector3.new(0, 1.6, 0), GOLD, { Material = M.Neon })
+	drum(s, "Stage", 30, 2.2, at + Vector3.new(0, 1.8, 0), Color3.fromHex("#1a2340"), { Material = M.Metal, CastShadow = true })
+	drum(s, "ShowTable", 24, 0.6, at + Vector3.new(0, 4, 0), Color3.fromHex("#e9edf2"), { Material = M.Metal, CanCollide = false })
+	for k = 0, 3 do
+		local a = k * math.pi / 2 + math.pi / 4
+		local foot = at + Vector3.new(math.cos(a) * 22, 0, math.sin(a) * 22)
+		part(s, "SpotPole", Vector3.new(1.2, 12, 1.2), CFrame.new(foot + Vector3.new(0, 6, 0)), IRON, { Material = M.Metal })
+		local head = CFrame.lookAt(foot + Vector3.new(0, 12.5, 0), at + Vector3.new(0, 5, 0))
+		local can = part(s, "SpotCan", Vector3.new(4, 3, 3), head * CFrame.Angles(0, math.pi / 2, 0), IRON, { Material = M.Metal })
+		can.Shape = Enum.PartType.Cylinder
+		local lens = part(s, "SpotLens", Vector3.new(0.4, 2.4, 2.4), head * CFrame.new(0, 0, -2.1) * CFrame.Angles(0, math.pi / 2, 0), GLOW, { Material = M.Neon })
+		lens.Shape = Enum.PartType.Cylinder
+	end
+	-- A sign at the stage's foot, facing out from the square's middle... and into it.
+	local face = CFrame.lookAt(at, Vector3.new(0, at.Y, 0))
+	local board = part(s, "StageSign", Vector3.new(14, 3.4, 0.6), face * CFrame.new(0, 3, -18.2) * CFrame.Angles(0, math.pi, 0), GOLD, { Material = M.Metal })
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Back
+	gui.CanvasSize = Vector2.new(280, 68)
+	gui.LightInfluence = 0
+	gui.Parent = board
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.fromScale(1, 0.86)
+	t.Position = UDim2.fromScale(0, 0.07)
+	t.BackgroundTransparency = 1
+	t.Text = "CAR OF THE DAY"
+	t.TextScaled = true
+	t.Font = Enum.Font.FredokaOne
+	t.TextColor3 = Color3.fromHex("#1a2340")
+	t.Parent = gui
+end
+
+-- The season's centrepiece: in winter a giant decorated pine (stacked tiers, snow on each,
+-- baubles, a glowing star, presents under it); otherwise a giant tree of the season's colours.
+local function centrepiece(m: Instance, at: Vector3, now: string, leaves: { string }, rng: Random)
+	local t = Instance.new("Model")
+	t.Name = "Centrepiece"
+	t.Parent = m
+	if now ~= "winter" then
+		drum(t, "TreeRing", 34, 1.6, at, STONE, { Material = M.Marble })
+		drum(t, "TreeSoil", 30, 0.4, at + Vector3.new(0, 1.6, 0), SOIL, { Material = M.Ground })
+		tree(t, at + Vector3.new(0, 1.6, 0), 64, leaves, rng, false)
+		return
+	end
+	drum(t, "TreeRing", 40, 1.6, at, STONE, { Material = M.Marble })
+	drum(t, "TreeTrunk", 8, 6, at + Vector3.new(0, 1.6, 0), TRUNK, { Material = M.Wood })
+	-- Five tiers, each a ring of eight wedges sloping out from the trunk (an eight-sided cone),
+	-- with baubles hung on the slopes.
+	local TIERS = 5
+	for i = 0, TIERS - 1 do
+		local r = 25 - i * 4
+		local h = 15 - i * 1.6
+		local y = at.Y + 6 + i * 8.4
+		local w = r * 0.9
+		for k = 0, 7 do
+			local a = k * math.pi / 4 + i * 0.2
+			local wedge = part(t, "Tier", Vector3.new(w, h, r), CFrame.new(at.X, y, at.Z) * CFrame.Angles(0, a, 0) * CFrame.new(0, h / 2, -r / 2), if k % 2 == 0 then EVERGREEN else Color3.fromHex("#356243"), { Material = M.Grass, CastShadow = i < 2 })
+			wedge.Shape = Enum.PartType.Wedge
+			-- Snow along the slope's lower edge, and a bauble on it.
+			part(t, "TierSnow", Vector3.new(w * 0.9, 0.8, 2.2), CFrame.new(at.X, y, at.Z) * CFrame.Angles(0, a, 0) * CFrame.new(0, 1.4, -r + 1.3), Color3.fromHex("#f4f8fb"), { Material = M.Snow, CanCollide = false })
+			local ba = a + math.pi / 8
+			ball(t, "Bauble", 2.6, Vector3.new(at.X + math.sin(ba) * -r * 0.62, y + h * 0.42, at.Z + math.cos(ba) * -r * 0.62), BULBS[(k + i) % #BULBS + 1], { Material = if k % 2 == 0 then M.Neon else M.Metal, CanCollide = false })
+		end
+	end
+	local topY = at.Y + 6 + (TIERS - 1) * 8.4 + 15 - (TIERS - 1) * 1.6 - 3
+	ball(t, "Star", 6, Vector3.new(at.X, topY + 3, at.Z), GOLD, { Material = M.Neon })
+	for k = 0, 4 do
+		local a = k * math.pi * 2 / 5
+		part(t, "StarPoint", Vector3.new(1.6, 4.4, 1.6), CFrame.new(at.X, topY + 3, at.Z) * CFrame.Angles(0, math.pi / 2, a) * CFrame.new(0, 3.4, 0), GOLD, { Material = M.Neon, CanCollide = false })
+	end
+	glow(part(t, "StarLight", Vector3.new(1, 1, 1), CFrame.new(at.X, topY + 3, at.Z), GOLD, { Transparency = 1, CanCollide = false, CanQuery = false }), 40)
+	-- Presents round the foot.
+	for k = 0, 6 do
+		local a = k * math.pi * 2 / 7 + 0.3
+		local size = rng:NextNumber(3.4, 5.2)
+		local p = at + Vector3.new(math.cos(a) * 22, 1.6 + size / 2, math.sin(a) * 22)
+		local box = CFrame.new(p) * CFrame.Angles(0, rng:NextNumber(0, 1.5), 0)
+		part(t, "Present", Vector3.new(size, size, size), box, BANNERS[k % #BANNERS + 1], { Material = M.SmoothPlastic })
+		part(t, "Ribbon", Vector3.new(size + 0.2, size + 0.2, 0.8), box, GOLD, { Material = M.Fabric, CanCollide = false })
+		part(t, "Ribbon", Vector3.new(0.8, size + 0.2, size + 0.2), box, GOLD, { Material = M.Fabric, CanCollide = false })
+		ball(t, "Bow", 1.6, p + Vector3.new(0, size / 2 + 0.6, 0), GOLD, { Material = M.Fabric, CanCollide = false })
+	end
+end
+
+-- Drifting in the air over the whole square: snowflakes in winter, blossom in spring, leaves in
+-- autumn, motes of pollen in summer; and fireflies over the lawn. One emitter each, from an
+-- invisible box (so cheap: about 300 specks in the air at once).
+local DRIFT: { [string]: { colour: { Color3 }, size: number, rate: number, fall: number } } = {
+	winter = { colour = { Color3.fromHex("#ffffff"), Color3.fromHex("#e6f2ff") }, size = 1.1, rate = 45, fall = 5 },
+	spring = { colour = { Color3.fromHex("#ffb3d1"), Color3.fromHex("#ffffff") }, size = 0.9, rate = 22, fall = 3 },
+	fall = { colour = { Color3.fromHex("#ff8a3d"), Color3.fromHex("#e8452c") }, size = 1.2, rate = 18, fall = 4 },
+	summer = { colour = { Color3.fromHex("#fff6b0"), Color3.fromHex("#ffffff") }, size = 0.6, rate = 16, fall = 1 },
+}
+local function air(m: Instance, top: number, now: string)
+	local d = DRIFT[now] or DRIFT.summer
+	local sky = part(m, "Drift", Vector3.new(480, 2, 480), CFrame.new(0, top + 80, 0), Color3.new(1, 1, 1), { Transparency = 1, CanCollide = false, CanQuery = false })
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Drift"
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.EmissionDirection = Enum.NormalId.Bottom
+	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	e.Color = ColorSequence.new(d.colour[1], d.colour[2])
+	e.Size = NumberSequence.new(d.size)
+	e.Rate = d.rate
+	e.Lifetime = NumberRange.new(14, 18)
+	e.Speed = NumberRange.new(d.fall, d.fall * 1.4)
+	e.SpreadAngle = Vector2.new(25, 25)
+	e.Acceleration = Vector3.new(1.2, 0, 0.6)
+	e.RotSpeed = NumberRange.new(-60, 60)
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.1, 0.1), NumberSequenceKeypoint.new(0.85, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	e.Parent = sky
+	local lawn = part(m, "Fireflies", Vector3.new(250, 14, 250), CFrame.new(0, top + 10, 0), GLOW, { Transparency = 1, CanCollide = false, CanQuery = false })
+	local f = Instance.new("ParticleEmitter")
+	f.Name = "Fireflies"
+	f.Shape = Enum.ParticleEmitterShape.Box
+	f.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	f.Color = ColorSequence.new(Color3.fromHex("#fff2a8"))
+	f.LightEmission = 1
+	f.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.5, 0.9), NumberSequenceKeypoint.new(1, 0.2) })
+	f.Rate = 10
+	f.Lifetime = NumberRange.new(4, 6)
+	f.Speed = NumberRange.new(0.5, 1.6)
+	f.SpreadAngle = Vector2.new(180, 180)
+	f.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.2), NumberSequenceKeypoint.new(0.7, 0.3), NumberSequenceKeypoint.new(1, 1) })
+	f.Parent = lawn
+end
+
 -- Dresses the hub's square, whose paving's top is at `top`. skip: the corner (x, z signs) the Hall
 -- of Fame stands in (client/HallOfFame), kept clear of trees and poles.
 function HubPlaza.build(hub: Instance, top: number, season: string?, skip: Vector3?): Model
@@ -459,9 +679,12 @@ function HubPlaza.build(hub: Instance, top: number, season: string?, skip: Vecto
 	local leafy = if now == "winter" then M.Snow else M.Grass
 	fountain(m, top)
 	-- An arch over each road into the square, facing out along it.
+	local pillars: { Vector3 } = {}
 	for n, d in { Vector3.new(0, 0, -1), Vector3.new(0, 0, 1), Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0) } do
 		local at = d * ENTRY + Vector3.new(0, top, 0)
-		arch(m, CFrame.lookAt(at, at + d), n)
+		for _, p in arch(m, CFrame.lookAt(at, at + d), n) do
+			table.insert(pillars, p)
+		end
 	end
 	-- Round the lawn's path: lamps on the diagonals and either side of each path, string lights
 	-- from lamp to lamp, benches either side of each lamp and a bin by it.
@@ -508,9 +731,39 @@ function HubPlaza.build(hub: Instance, top: number, season: string?, skip: Vecto
 			if not (skip and math.sign(at.X) == skip.X and math.sign(at.Z) == skip.Z and math.min(math.abs(at.X), math.abs(at.Z)) > 60) then
 				n += 1
 				pole(m, at, CFrame.lookAt(at, at - d), BANNERS[n % #BANNERS + 1])
+				-- Bunting from the pole's top to the nearest arch pillar.
+				local near, best = nil, math.huge
+				for _, p in pillars do
+					local dist = (Vector3.new(p.X, 0, p.Z) - Vector3.new(at.X, 0, at.Z)).Magnitude
+					if dist < best then
+						near, best = p, dist
+					end
+				end
+				if near and best < 100 then
+					bunting(m, at + Vector3.new(0, 41, 0), near, n)
+				end
 			end
 		end
 	end
+	-- Market stalls, the show car's stage and the season's centrepiece on the open paving
+	-- between the lamps and the square's edge, either side of each road in.
+	local function spot(d: Vector3, side: number): Vector3
+		return d * 208 + Vector3.new(-d.Z, 0, d.X) * side * 62 + Vector3.new(0, top, 0)
+	end
+	local stalls = {
+		{ Vector3.new(1, 0, 0), -1 },
+		{ Vector3.new(1, 0, 0), 1 },
+		{ Vector3.new(-1, 0, 0), -1 },
+		{ Vector3.new(-1, 0, 0), 1 },
+		{ Vector3.new(0, 0, 1), 1 },
+	}
+	for i, st in stalls do
+		local at = spot(st[1], st[2])
+		stall(m, CFrame.lookAt(at, Vector3.new(0, top, 0)), STALLS[i], rng)
+	end
+	stage(m, spot(Vector3.new(0, 0, 1), -1))
+	centrepiece(m, spot(Vector3.new(0, 0, -1), 1) + Vector3.new(0, 0, -6), now, leaves, rng)
+	air(m, top, now)
 	-- Trees in the square's corners, outside the round path (but the Hall of Fame's).
 	for _, q in { Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) } do
 		if not (skip and q.X == skip.X and q.Z == skip.Z) then

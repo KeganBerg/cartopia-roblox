@@ -27,6 +27,8 @@ require(script.WorldLife).start()
 require(script.TownSquare).start()
 require(script.GetIn).start()
 require(script.StuntPark).start()
+-- The hub's Car of the Day on its stage (client/HubShow).
+require(script.HubShow).start()
 require(script.SpeedwayLife).start()
 require(script.ClubLife).start()
 require(script.CampusLife).start()

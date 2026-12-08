@@ -31,9 +31,9 @@ local SPIN_NEAR = 700 -- turntables only turn with the camera this near
 local GOLD, SILVER, BRONZE = Color3.fromHex("#f5b400"), Color3.fromHex("#b8c3cf"), Color3.fromHex("#c97c3d")
 -- Place: its colour, height and where it stands along the podium (studs across the plaza).
 local STEPS = {
-	{ color = GOLD, h = 10, along = 0, medal = "🥇" },
-	{ color = SILVER, h = 7, along = -32, medal = "🥈" },
-	{ color = BRONZE, h = 5, along = 32, medal = "🥉" },
+	{ color = GOLD, h = 13, along = 0, medal = "🥇" },
+	{ color = SILVER, h = 10, along = -32, medal = "🥈" },
+	{ color = BRONZE, h = 8, along = 32, medal = "🥉" },
 }
 
 local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?): Part
@@ -167,17 +167,22 @@ function HallOfFame.attach(top: number): Model
 		end
 		local band = part(m, `Band{i}`, Vector3.new(26.4, 1.2, 20.4), base * CFrame.new(0, st.h + 0.4, 0), st.color, Enum.Material.Metal)
 		band.CanCollide = false
+		-- A number plaque on the plinth's front (its Back face, towards the fountain): the same size
+		-- on every plinth, so the digits match, in the place's metal with a dark frame. (Drawn on the
+		-- plinth's face, the digit stretched with the face and was tiny on the short ones.)
+		local PH = 6.4
+		local plaqueAt = base * CFrame.new(0, 1.2 + st.h / 2, 10)
+		part(m, `PlaqueFrame{i}`, Vector3.new(10.6, PH + 1.2, 0.4), plaqueAt * CFrame.new(0, 0, 0.2), st.color, Enum.Material.Metal).CanCollide = false
+		local plaque = part(m, `Plaque{i}`, Vector3.new(9.4, PH, 0.6), plaqueAt * CFrame.new(0, 0, 0.45), Color3.fromHex("#1a2340"), Enum.Material.SmoothPlastic)
+		plaque.CanCollide = false
 		local numGui = Instance.new("SurfaceGui")
 		numGui.Face = Enum.NormalId.Back
-		-- (By pixels per stud, so the digit keeps its shape on plinths of every height: a fixed
-		-- canvas stretched it to the face.)
-		numGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		numGui.PixelsPerStud = 20
+		numGui.CanvasSize = Vector2.new(188, 128) -- the plaque's shape (9.4 by 6.4)
 		numGui.LightInfluence = 0
-		numGui.Parent = plinth
-		local num = label(numGui, { Text = tostring(i), Size = UDim2.fromScale(1, 0.84), Position = UDim2.fromScale(0, 0.08), TextColor3 = st.color })
+		numGui.Parent = plaque
+		local num = label(numGui, { Text = tostring(i), Size = UDim2.fromScale(1, 0.92), Position = UDim2.fromScale(0, 0.04), TextColor3 = st.color:Lerp(Color3.new(1, 1, 1), 0.25) })
 		local outline = Instance.new("UIStroke")
-		outline.Color = Color3.fromHex("#3a2a10")
+		outline.Color = Color3.fromHex("#0b1020")
 		outline.Thickness = 2
 		outline.Parent = num
 		local turn = part(m, `Turntable{i}`, Vector3.new(0.6, 18, 18), base * CFrame.new(0, st.h + 1.5, 0) * flat, Color3.fromHex("#37474f"), Enum.Material.Metal)

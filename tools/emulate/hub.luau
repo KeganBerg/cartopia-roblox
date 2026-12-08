@@ -77,6 +77,10 @@ cam("arch", Vector3.new(60, 30, -360), Vector3.new(0, 30, -250), 70)
 -- Car Soccer: from the hub side, and low on the pitch.
 cam("soccer", Vector3.new(330, 120, -240), Vector3.new(480, 0, -480), 60)
 cam("soccer-low", Vector3.new(400, 14, -420), Vector3.new(560, 10, -500), 70)
+-- The stalls, the centrepiece and the show stage.
+cam("stalls", Vector3.new(150, 18, -10), Vector3.new(215, 10, 50), 70)
+cam("tree", Vector3.new(20, 20, -140), Vector3.new(62, 25, -214), 70)
+cam("stage", Vector3.new(30, 14, 150), Vector3.new(62, 8, 208), 70)
 -- Close up: a lamp, benches and string lights; the Hall of Fame's podium.
 cam("bench", Vector3.new(150, 14, 60), Vector3.new(150, 16, 130), 70)
 cam("fame", Vector3.new(95, 22, 95), Vector3.new(180, 26, 180), 70)
