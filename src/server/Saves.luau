@@ -29,6 +29,7 @@ Saves.WRITE_WAIT = 2
 export type Record = { save: any?, lock: { job: string, at: number }?, version: number?, receipts: { string }?, seen: number? }
 export type Store = {
 	UpdateAsync: (self: any, key: string, fn: (old: Record?) -> Record?) -> any,
+	GetAsync: ((self: any, key: string) -> any)?,
 }
 export type Options = { store: Store, job: string, now: () -> number, wait: ((seconds: number) -> ())? }
 
@@ -172,6 +173,23 @@ end
 -- an older save: how long they were away, for the welcome back.
 function Saves.lastSeen(self: Saves, userId: number): number?
 	return self.seen[keyOf(userId)]
+end
+
+-- Reads a player's save without taking its lock (nil for a player who never played), for showing
+-- their town to visitors while they're away (server/AwayTowns). Never written back.
+function Saves.peek(self: Saves, userId: number): any?
+	local key = keyOf(userId)
+	local record: Record? = nil
+	local store = self.store :: any
+	if store.GetAsync then
+		record = store:GetAsync(key)
+	else
+		store:UpdateAsync(key, function(old: Record?): Record?
+			record = old
+			return nil -- leave it untouched
+		end)
+	end
+	return if type(record) == "table" then record.save else nil
 end
 
 function Saves.holds(self: Saves, userId: number): boolean

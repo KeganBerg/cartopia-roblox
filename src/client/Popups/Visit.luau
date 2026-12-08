@@ -109,7 +109,7 @@ function Visit.start(ctx: any)
 		local title = `Visiting {town.townName}`
 		Ui.text({ Text = title, TextSize = 18, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(14, 9), Size = UDim2.fromOffset(250, 24), Parent = face })
 		local host = Players:GetPlayerByUserId(town.host)
-		local who = if host then `{host.DisplayName} · ` else ""
+		local who = if host then `{host.DisplayName} · ` elseif town.away and town.hostName then `{town.hostName} (away) · ` else ""
 		Ui.text({ Text = `{who}Lvl {town.level} · 🏆 {town.trophies} · {town.cars} cars`, Body = true, TextSize = 13, TextColor3 = Color3.fromHex("#607d8b"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(14, 33), Size = UDim2.fromOffset(250, 18), Parent = face })
 		local row = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, -1), Size = UDim2.fromOffset(w - 280, 40), BackgroundTransparency = 1, Parent = face }, {
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),

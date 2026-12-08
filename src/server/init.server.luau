@@ -39,6 +39,7 @@ local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
+local UserService = game:GetService("UserService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
@@ -80,6 +81,7 @@ local CrewBattles = require(script.CrewBattles)
 local CrewParts = require(script.CrewParts)
 local CrewChat = require(script.CrewChat)
 local World = require(script.World)
+local AwayTowns = require(script.AwayTowns)
 local Drive = require(script.Drive)
 local Sky = require(script.Sky)
 local Prefs = require(script.Prefs)
@@ -487,6 +489,10 @@ local world = World.build(workspace, TownView.MEADOW, function(p)
 end, TownView.GRASS)
 local views: { [Player]: any } = {}
 local slots: { [number]: Player } = {}
+-- Towns of friends and crewmates who aren't in this server, shown read-only on spare plots
+-- (server/AwayTowns; built in visitAway below).
+local away = AwayTowns.new(os.time)
+local clearAway: (plot: number) -> ()
 
 local function viewOf(userId: number): any
 	for p, v in views do
@@ -968,6 +974,12 @@ local function payInvites(player: Player)
 end
 
 Players.PlayerAdded:Connect(function(player)
+	-- Their town was up as an away town for visitors: it goes, before their real one opens.
+	local awayTown = away:of(player.UserId)
+	if awayTown then
+		clearAway(awayTown.plot)
+		towns:close(player.UserId)
+	end
 	task.spawn(policies.load, policies, player)
 	-- What friends left in the mail, checked now and then (other servers can't tell this one).
 	task.spawn(function()
@@ -1463,17 +1475,164 @@ local function startDriving(player: Player)
 	end
 end
 
--- Drives the player over to the host's plot: in their car, on the road outside the town.
-local function driveTo(player: Player, host: Player): any
-	local i = slotOf(host)
+-- Drives the player over to plot i, hostId's town: in their car, on the road outside the town.
+local function driveToPlot(player: Player, i: number, hostId: number): any
 	local character = player.Character
-	if not i or not character then
+	if not character then
 		return nil
 	end
 	character:PivotTo(World.gate(i) + Vector3.new(0, 6, 0))
 	startDriving(player)
-	setVisiting(player, host.UserId)
-	return social:townInfo(player.UserId, host.UserId)
+	setVisiting(player, hostId)
+	return social:townInfo(player.UserId, hostId)
+end
+
+-- Drives the player over to the host's plot.
+local function driveTo(player: Player, host: Player): any
+	local i = slotOf(host)
+	if not i then
+		return nil
+	end
+	return driveToPlot(player, i, host.UserId)
+end
+
+-- Away towns (server/AwayTowns): a friend's or crewmate's town as they last saved it, when
+-- they're offline or on another server. Read-only: opened without the save's lock, so it is never
+-- written back, and anyone visiting can still lend a hand (that pays the helper, as any visit).
+
+-- Clears the away town on plot i: its town, its drawing and its plot sign.
+clearAway = function(i: number)
+	local e = away:remove(i)
+	if not e then
+		return
+	end
+	if e.view then
+		pcall(e.view.destroy, e.view)
+	end
+	-- Unless its owner has just joined and opened their own town in its place.
+	if not Players:GetPlayerByUserId(e.userId) then
+		towns:close(e.userId)
+	end
+	if not slots[i] then
+		World.setOwner(world, i, nil)
+	end
+	for _, other in Players:GetPlayers() do
+		if other:GetAttribute("Visiting") == e.userId then
+			other:SetAttribute("Visiting", nil)
+			other:SetAttribute("Helped", nil)
+		end
+	end
+end
+
+-- Whether the player may see userId's town while they're away: Roblox friends and crewmates.
+local function canVisitAway(player: Player, userId: number): boolean
+	if userId == player.UserId or userId <= 0 then
+		return false
+	end
+	if areFriends(player, userId) then
+		return true
+	end
+	local ok, same = pcall(function()
+		local mine = crews:mineId(player.UserId)
+		return mine ~= nil and crews:mineId(userId) == mine
+	end)
+	return ok and same == true
+end
+
+-- A Roblox display name for a player who isn't here, for their plot's sign and the visit banner.
+local awayNames: { [number]: string } = {}
+local function nameOf(userId: number): string
+	if awayNames[userId] then
+		return awayNames[userId]
+	end
+	local ok, infos = pcall(UserService.GetUserInfosByUserIdsAsync, UserService, { userId })
+	local name = if ok and type(infos) == "table" and infos[1] then infos[1].DisplayName else nil
+	if type(name) ~= "string" or name == "" then
+		local okName, user = pcall(Players.GetNameFromUserIdAsync, Players, userId)
+		name = if okName and type(user) == "string" then user else "Driver"
+	end
+	awayNames[userId] = name :: string
+	return name :: string
+end
+
+-- Away towns being loaded right now (one load per town at a time).
+local awayLoading: { [number]: boolean } = {}
+
+-- Drives the player to userId's away town, building it on a spare plot first if need be.
+local function visitAway(player: Player, userId: number): (any?, string?)
+	if not canVisitAway(player, userId) then
+		return nil, "friends only"
+	end
+	local have = away:of(userId)
+	if not have then
+		if awayLoading[userId] then
+			return nil, "loading"
+		end
+		awayLoading[userId] = true
+		local okPeek, save = pcall(saves.peek, saves, userId)
+		local start = os.clock()
+		while not meshesReady and os.clock() - start < 45 do
+			task.wait(0.2)
+		end
+		local name = nameOf(userId)
+		awayLoading[userId] = nil
+		if not okPeek then
+			warn(`[Cartopia] away town {userId}: {save}`)
+			return nil, "couldn't load"
+		end
+		if save == nil then
+			return nil, "no town"
+		end
+		-- While it loaded: they may have joined this server, or its plot may have gone.
+		local host = Players:GetPlayerByUserId(userId)
+		if host then
+			if views[host] then
+				return driveTo(player, host), nil
+			end
+			return nil, "not here"
+		end
+		if not player.Parent then
+			return nil, "left"
+		end
+		have = away:of(userId)
+		if not have then
+			local i, evict = away:pick(World.COUNT, function(n: number): boolean
+				return slots[n] ~= nil
+			end)
+			if not i then
+				return nil, "no plots"
+			end
+			if evict then
+				clearAway(i)
+			end
+			local okOpen, err = pcall(towns.open, towns, userId, save)
+			if not okOpen then
+				warn(`[Cartopia] away town {userId}: {err}`)
+				towns:close(userId)
+				return nil, "couldn't load"
+			end
+			local view = TownView.new(townsFolder, `Away{userId}`, World.origin(i), userId, function() end, function(visitor, uid)
+				if visitor:GetAttribute("Visiting") == userId then
+					helpAt(visitor, uid)
+				end
+			end)
+			view.folder:SetAttribute("Away", true)
+			have = away:add(userId, i, view)
+			local okDraw, drawErr = pcall(view.render, view, towns:save(userId))
+			if not okDraw then
+				warn(`[Cartopia] drawing away town {userId}: {drawErr}`)
+			end
+			World.setOwner(world, i, userId, name)
+		end
+	end
+	local e = have :: AwayTowns.Entry
+	away:touch(e.plot)
+	local info = driveToPlot(player, e.plot, userId)
+	if info then
+		info.away = true
+		info.hostName = nameOf(userId)
+	end
+	return info, nil
 end
 
 -- Back to the town view over their own town: out of the car, home, wherever they'd driven to.
@@ -1512,14 +1671,22 @@ local function claim(player: Player, want: any): (number?, string?)
 		end
 		i = want
 	else
+		-- The first plot with nothing on it; away towns give way to players when that's all left.
 		i = 0
-		while slots[i] do
+		while i < World.COUNT and (slots[i] or away:at(i)) do
 			i += 1
+		end
+		if i >= World.COUNT then
+			i = 0
+			while slots[i] do
+				i += 1
+			end
 		end
 		if i >= World.COUNT then
 			return nil, "no plots"
 		end
 	end
+	clearAway(i)
 	slots[i] = player
 	views[player] = TownView.new(townsFolder, player.Name, World.origin(i), player.UserId, function(uid)
 		tap(player, uid)
@@ -1548,8 +1715,18 @@ task.spawn(function()
 			if root then
 				local i = World.plotAt(root.Position)
 				local owner = if i then slots[i] else nil
-				setVisiting(player, if owner and owner ~= player and towns:isOpen(owner.UserId) then owner.UserId else nil)
+				local awayHost = if i and not owner then away:at(i) else nil
+				if awayHost and i then
+					away:touch(i)
+					setVisiting(player, awayHost)
+				else
+					setVisiting(player, if owner and owner ~= player and towns:isOpen(owner.UserId) then owner.UserId else nil)
+				end
 			end
+		end
+		-- Away towns nobody has been to for a while go.
+		for _, e in away:idle() do
+			clearAway(e.plot)
 		end
 	end
 end)
@@ -1627,7 +1804,11 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			return out, nil
 		elseif op == "visit" and type(arg) == "number" then
 			local host = Players:GetPlayerByUserId(arg)
-			if not host or host == player or not towns:isOpen(arg) or not views[host] then
+			if not host then
+				-- Offline or on another server: their town as they last left it (visitAway).
+				return visitAway(player, arg)
+			end
+			if host == player or not towns:isOpen(arg) or not views[host] then
 				return nil, "not here"
 			end
 			return driveTo(player, host), nil
@@ -1636,7 +1817,12 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			if player:GetAttribute("Visiting") ~= arg or not towns:isOpen(arg) then
 				return nil, "not here"
 			end
-			return social:townInfo(player.UserId, arg), nil
+			local info = social:townInfo(player.UserId, arg)
+			if away:of(arg) and not Players:GetPlayerByUserId(arg) then
+				info.away = true
+				info.hostName = nameOf(arg)
+			end
+			return info, nil
 		elseif op == "home" then
 			goHome(player)
 			return true, nil
@@ -1969,6 +2155,8 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			end
 			card.id = arg
 			card.here = other ~= nil and other ~= player and views[other] ~= nil
+			-- Not here: friends and crewmates can still see their town as last saved.
+			card.away = other == nil and canVisitAway(player, arg)
 			card.mine = arg == player.UserId
 			card.likes = meet:likesFor(player.UserId, { arg })[tostring(arg)]
 			card.crew = crews:badge(arg)
