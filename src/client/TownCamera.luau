@@ -649,10 +649,11 @@ local function follow()
 end
 
 -- Hands the camera to another screen (true) or takes it back (false).
-function TownCamera.setPaused(on: boolean)
+-- quiet: the town's sounds carry on (the plot picker flying over the world).
+function TownCamera.setPaused(on: boolean, quiet: boolean?)
 	paused = on
 	-- Another screen (a race, an arcade game) has the camera: the town's music and sounds hush.
-	Mixer.hold("camera", on)
+	Mixer.hold("camera", on and not quiet)
 	if not on and walking then
 		follow()
 	end
