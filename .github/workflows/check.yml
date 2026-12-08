@@ -29,5 +29,8 @@ jobs:
           luau-analyze src/shared/RaceFloors.luau src/server/Towns.luau
           node tools/check/globals.mjs
 
+      - name: Slow patterns (warnings only)
+        run: node tools/check/slow-patterns.mjs
+
       - name: Test
         run: luau tests/run.luau
