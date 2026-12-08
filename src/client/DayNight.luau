@@ -60,7 +60,11 @@ end
 -- look.ts DAY, DUSK and NIGHT (the town's keys).
 local DAY = key({ sun = "#ffd9a2", sunIntensity = 1.8, sky = "#cfd2ea", ground = "#b09868", hemi = 0.74, env = 0.4, exposure = 0.94, contrast = 1.01, saturation = 0.96, vibrance = 0.12, highlights = { 0.05, 0.022, -0.02 }, bloom = 0.32, threshold = 0.95 })
 local DUSK = key({ sun = "#ff9a50", sunIntensity = 1.85, sky = "#b890c8", ground = "#74563e", hemi = 0.52, env = 0.3, exposure = 0.97, contrast = 1.07, saturation = 1.08, vibrance = 0.18, highlights = { 0.1, 0.04, -0.045 }, bloom = 0.85, threshold = 0.72 })
-local NIGHT = key({ sun = "#a4a8f0", sunIntensity = 0.38, sky = "#5858b0", ground = "#221c2e", hemi = 0.5, env = 0.1, exposure = 1.06, contrast = 1.08, saturation = 0.6, vibrance = 0.05, highlights = { 0.09, 0.04, -0.03 }, bloom = 1.9, threshold = 0.4 })
+-- NIGHT is lifted for Roblox: at the web's own numbers (moon 0.38, saturation 0.6) Roblox's light
+-- left the town near black for the nine minutes of every twenty that are night, and a winter
+-- blizzard on top blacked it out. The moon here is brighter and the colour stays, so the town
+-- still reads as night (blue light, lamps glowing) but you can see it.
+local NIGHT = key({ sun = "#a4a8f0", sunIntensity = 0.95, sky = "#7478c8", ground = "#3a3450", hemi = 0.62, env = 0.25, exposure = 1.1, contrast = 1.05, saturation = 0.8, vibrance = 0.05, highlights = { 0.09, 0.04, -0.03 }, bloom = 0.9, threshold = 0.75 })
 
 -- look.ts SEASON_NUDGE: the season's sun colour and how strongly it shows by day.
 local NUDGE = {
@@ -139,7 +143,7 @@ local function apply(now: number)
 	Lighting.Brightness = look.sunIntensity * 1.4
 	Lighting.ColorShift_Top = sun
 	Lighting.OutdoorAmbient = look.sky:Lerp(look.ground, 0.35):Lerp(Color3.new(0, 0, 0), 1 - math.clamp(look.hemi + 0.35, 0, 1))
-	Lighting.Ambient = Lighting.OutdoorAmbient:Lerp(Color3.new(0, 0, 0), 0.5)
+	Lighting.Ambient = Lighting.OutdoorAmbient:Lerp(Color3.new(0, 0, 0), 0.5 - 0.15 * night)
 	Lighting.EnvironmentDiffuseScale = look.env
 	Lighting.EnvironmentSpecularScale = look.env
 	Lighting.ExposureCompensation = math.log(look.exposure, 2)
