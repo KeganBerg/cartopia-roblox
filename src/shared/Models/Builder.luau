@@ -241,32 +241,17 @@ end
 -- mesh for a copy drawn at full detail (server only, after Builder.loadMeshes), a few at a time
 -- in the background, and hands each one on to the clients through MeshLibrary as it's made.
 -- Call it again for meshes whose packs came in late; each mesh is only asked for once.
-local sharpening = false
 local sharpened: { [string]: boolean } = {}
-function Builder.sharpenRaces()
-	if sharpening then
-		return
-	end
-	local keys: { string } = {}
-	for _, parts in RaceScenery.MODELS do
-		for _, p in parts do
-			local key = p[13]
-			if p[1] == "m" and not sharpened[key] and meshParts[key] then
-				sharpened[key] = true
-				table.insert(keys, key)
-			end
-		end
-	end
-	if #keys == 0 then
-		return
-	end
+
+-- Swaps each of these meshes for a full-detail copy, six at a time, handing each on to the clients
+-- through MeshLibrary; calls done once all are through (yields; server only).
+local function sharpen(keys: { string })
 	local found, AssetService = pcall(game.GetService, game, "AssetService")
-	if not found then
+	if not found or #keys == 0 then
 		return
 	end
-	sharpening = true
 	local library = game:GetService("ReplicatedStorage"):FindFirstChild("MeshLibrary")
-	local function sharpen(key: string)
+	local function one(key: string)
 		local old = meshParts[key]
 		local ok, made = pcall(function()
 			return (AssetService :: any):CreateMeshPartAsync(old.MeshId, {
@@ -290,17 +275,88 @@ function Builder.sharpenRaces()
 		end
 	end
 	local nextKey, running = 0, 6
+	local finished = Instance.new("BindableEvent")
 	for _ = 1, running do
 		task.spawn(function()
 			while nextKey < #keys do
 				nextKey += 1
-				sharpen(keys[nextKey])
+				one(keys[nextKey])
 			end
 			running -= 1
 			if running == 0 then
-				sharpening = false
+				finished:Fire()
 			end
 		end)
+	end
+	if running > 0 then
+		finished.Event:Wait()
+	end
+	finished:Destroy()
+end
+
+-- The meshes of these Scenery/RaceScenery models not sharpened yet (and marks them).
+local function unsharpened(models: { [string]: { any } }, only: string?): { string }
+	local keys: { string } = {}
+	for name, parts in models do
+		if only and name ~= only then
+			continue
+		end
+		for _, p in parts do
+			local key = p[13]
+			if p[1] == "m" and not sharpened[key] and meshParts[key] then
+				sharpened[key] = true
+				table.insert(keys, key)
+			end
+		end
+	end
+	return keys
+end
+
+local sharpening = false
+function Builder.sharpenRaces()
+	if sharpening then
+		return
+	end
+	local keys = unsharpened(RaceScenery.MODELS)
+	if #keys == 0 then
+		return
+	end
+	sharpening = true
+	task.spawn(function()
+		sharpen(keys)
+		sharpening = false
+	end)
+end
+
+-- The far land (Scenery "horizon:land", client/Horizon) is merged into big patches, each drawn
+-- 4,000 to 15,000 studs off, so Automatic fidelity always drew them at their coarsest: each patch
+-- was simplified on its own, its edges pulled away from its neighbours', and the sky showed
+-- through in black jagged cracks down the hills. Waits (up to timeout seconds) for the far
+-- land's late packs (Builder.loadLate), swaps its meshes for full-detail copies (about 200,000
+-- triangles in all), then sets MeshLibrary's HorizonSharp, for the clients to draw it again.
+function Builder.sharpenHorizon(timeout: number)
+	local land = Scenery.MODELS["horizon:land"]
+	if not land then
+		return
+	end
+	local deadline = os.clock() + timeout
+	while os.clock() < deadline do
+		local missing = false
+		for _, p in land do
+			if p[1] == "m" and not meshParts[p[13]] then
+				missing = true
+				break
+			end
+		end
+		if not missing then
+			break
+		end
+		task.wait(2)
+	end
+	sharpen(unsharpened(Scenery.MODELS, "horizon:land"))
+	local library = game:GetService("ReplicatedStorage"):FindFirstChild("MeshLibrary")
+	if library then
+		library:SetAttribute("HorizonSharp", true)
 	end
 end
 
@@ -320,13 +376,13 @@ function Builder.useLibrary(timeout: number?): boolean
 	end
 	table.clear(templates)
 	-- Meshes the server loads later (a car's mods, Builder.loadFor) arrive one by one. So do the
-	-- race venues' full-detail copies (Builder.sharpenRaces), replacing the ones already here: race
-	-- models built from then on use them.
+	-- race venues' and far land's full-detail copies (Builder.sharpenRaces, sharpenHorizon), replacing
+	-- the ones already here: race and far-land models built from then on use them.
 	library.ChildAdded:Connect(function(d: Instance)
 		if d:IsA("MeshPart") and fits(d) then
 			if meshParts[d.Name] and meshParts[d.Name] ~= d then
 				for name in templates do
-					if name:sub(1, 5) == "race:" then
+					if name:sub(1, 5) == "race:" or name:sub(1, 8) == "horizon:" then
 						templates[name] = nil
 					end
 				end
