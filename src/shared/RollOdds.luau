@@ -1,0 +1,202 @@
+--!strict
+-- Lucky Roll (Roblox only; Kegan's numbers, approved 2026-12-08): a FREE car roll machine in the
+-- style of popular Roblox RNG games. Rolls are earned by playing and potions only drop from play,
+-- so nothing here is ever sold for Robux or gems.
+--
+-- Every car has a true base chance of exactly "1 in X" (the number on the machine); luck divides
+-- X. The Commons share whatever is left. `chances` gives the exact odds a roll uses, so the
+-- "your odds now" numbers on the machine are the real ones too.
+--
+-- Shared: the server rolls with it and the client's menu shows the same table.
+
+local RollOdds = {}
+
+export type Tier = { id: string, name: string, x: number, color: string, cars: { string } }
+
+-- Rarest first. x: each car's base "1 in X" (the Commons have none: they're what's left).
+RollOdds.TIERS = {
+	{ id = "divine", name = "Divine", x = 25000000, color = "#ffffff", cars = { "eclat", "fulmine" } },
+	{ id = "celestial", name = "Celestial", x = 2500000, color = "#7df9ff", cars = { "wraith", "zenith", "orafo" } },
+	{ id = "mythic", name = "Mythic", x = 250000, color = "#ff3d7f", cars = { "monoposto", "raiden", "hyper", "tomahawk", "lambo", "sovereign" } },
+	{
+		id = "legendary",
+		name = "Legendary",
+		x = 25000,
+		color = "#ffb300",
+		cars = { "tusker", "rattler", "gtr", "revenant", "shinden", "cottonmouth", "pontone", "ringmeister", "salon" },
+	},
+	{ id = "epic", name = "Epic", x = 2500, color = "#a64dff", cars = { "gullwing", "stomper", "charger", "kreis", "vette", "current", "bergmeister", "hellcat", "sprint" } },
+	{ id = "rare", name = "Rare", x = 250, color = "#2f8bff", cars = { "ridgeback", "speedster", "baron", "stallion", "crusher", "lemans", "kitsune", "rally" } },
+	{ id = "uncommon", name = "Uncommon", x = 40, color = "#3cc85a", cars = { "cruiser", "schoolbus", "scoops", "buggy", "bandit", "hotshot", "miata", "shaggy" } },
+	{ id = "common", name = "Common", x = 0, color = "#b8c2cc", cars = { "pip", "bug", "civic", "camper", "zippy", "woodie", "hauler", "courier", "trail" } },
+} :: { Tier }
+
+-- Luck (all multiply together, then capped).
+RollOdds.MAX_LUCK = 100
+RollOdds.LEVEL_LUCK = 0.02 -- per level: level 10 = x1.2, level 40 = x1.8
+RollOdds.BONUS_EVERY = 10 -- every 10th roll...
+RollOdds.BONUS_LUCK = 2 -- ...is x2
+RollOdds.SERVER_LUCK = 2 -- the whole server, after anyone pulls Legendary or better
+RollOdds.SERVER_SECONDS = 180
+RollOdds.SERVER_FROM = 25000 -- base 1 in X that sets it off (Legendary)
+
+-- Rolls: one every 30 seconds in the game, up to 200 saved.
+RollOdds.ROLL_EVERY = 30
+RollOdds.MAX_ROLLS = 200
+-- The fastest one player can roll (the reel needs a moment; Auto Roll waits this long too).
+RollOdds.ROLL_GAP = 1.2
+
+-- Potions. luck: the multiplier; seconds: how long one lasts (more of the same adds time);
+-- rolls: lasts this many rolls instead. drop: the chance a roll drops one (1 in drop).
+RollOdds.POTIONS = {
+	{ id = "lucky", name = "Lucky Potion", icon = "🧪", luck = 2, seconds = 300, drop = 50, color = "#3cc85a" },
+	{ id = "super", name = "Super Lucky Potion", icon = "⚗️", luck = 5, seconds = 180, drop = 500, color = "#2f8bff" },
+	{ id = "miracle", name = "Miracle Potion", icon = "🌟", luck = 25, rolls = 1, drop = 5000, color = "#ffb300" },
+} :: { { id: string, name: string, icon: string, luck: number, seconds: number?, rolls: number?, drop: number, color: string } }
+
+-- A duplicate pays back this share of the car's price (coins; gems for a car sold for gems).
+RollOdds.DUPE_SHARE = 0.05
+
+function RollOdds.potion(id: string): any
+	for _, p in RollOdds.POTIONS do
+		if p.id == id then
+			return p
+		end
+	end
+	return nil
+end
+
+-- The tier a car is in, or nil if it isn't in the machine.
+function RollOdds.tierOf(model: string): Tier?
+	for _, t in RollOdds.TIERS do
+		if table.find(t.cars, model) then
+			return t
+		end
+	end
+	return nil
+end
+
+-- The permanent luck from a player's level.
+function RollOdds.levelLuck(level: number): number
+	return 1 + RollOdds.LEVEL_LUCK * math.max(0, level)
+end
+
+-- Every multiplier that applies to a roll, and the total (capped). bits: "level", "lucky",
+-- "super", "miracle", "bonus", "server" (only the ones that are on).
+export type Luck = { total: number, raw: number, bits: { { id: string, luck: number } } }
+function RollOdds.luck(level: number, potions: { [string]: boolean }, bonus: boolean, server: boolean): Luck
+	local bits = { { id = "level", luck = RollOdds.levelLuck(level) } }
+	for _, p in RollOdds.POTIONS do
+		if potions[p.id] then
+			table.insert(bits, { id = p.id, luck = p.luck })
+		end
+	end
+	if bonus then
+		table.insert(bits, { id = "bonus", luck = RollOdds.BONUS_LUCK })
+	end
+	if server then
+		table.insert(bits, { id = "server", luck = RollOdds.SERVER_LUCK })
+	end
+	local raw = 1
+	for _, b in bits do
+		raw *= b.luck
+	end
+	return { total = math.min(raw, RollOdds.MAX_LUCK), raw = raw, bits = bits }
+end
+
+-- The exact chance of each tier and of each single car in it, at this luck:
+-- { [tierId] = { tier = p, car = p } }. Rarest first, each car takes luck / X of the roll; once
+-- those add up to the whole roll the commoner cars get what's left (often nothing at huge luck).
+function RollOdds.chances(luck: number): { [string]: { tier: number, car: number } }
+	local out = {}
+	local left = 1
+	for _, t in RollOdds.TIERS do
+		local n = #t.cars
+		local pTier = if t.x > 0 then math.min(left, n * luck / t.x) else left
+		out[t.id] = { tier = pTier, car = pTier / n }
+		left -= pTier
+	end
+	return out
+end
+
+-- A chance as "1 in X" (X rounded: 1 in 9.6 -> 10, 1 in 24,987 -> 24,987).
+function RollOdds.oneIn(p: number): number
+	if p <= 0 then
+		return math.huge
+	end
+	return math.max(1, math.floor(1 / p + 0.5))
+end
+
+-- A car's shown base number: its tier's X, or the Commons' real 1 in X at no luck.
+function RollOdds.baseX(t: Tier): number
+	if t.x > 0 then
+		return t.x
+	end
+	return RollOdds.oneIn(RollOdds.chances(1)[t.id].car)
+end
+
+-- 25000000 -> "25,000,000".
+function RollOdds.commas(n: number): string
+	local s = tostring(math.floor(n))
+	while true do
+		local nxt, k = string.gsub(s, "^(-?%d+)(%d%d%d)", "%1,%2")
+		s = nxt
+		if k == 0 then
+			return s
+		end
+	end
+end
+
+-- 25000000 -> "25M", 2500 -> "2,500" (for small labels).
+function RollOdds.short(n: number): string
+	if n >= 1e6 then
+		local v = n / 1e6
+		return (if v == math.floor(v) then tostring(v) else string.format("%.1f", v)) .. "M"
+	end
+	return RollOdds.commas(n)
+end
+
+-- One roll at this luck. rand() returns [0, 1). Returns the car and its tier.
+function RollOdds.roll(luck: number, rand: () -> number): (string, Tier)
+	local c = RollOdds.chances(luck)
+	local u = rand()
+	local last = RollOdds.TIERS[#RollOdds.TIERS]
+	local pick = last
+	for _, t in RollOdds.TIERS do
+		local p = c[t.id].tier
+		if u < p then
+			pick = t
+			break
+		end
+		u -= p
+	end
+	return pick.cars[math.floor(rand() * #pick.cars) + 1], pick
+end
+
+-- Whether a roll drops a potion (each checked on its own, rarest first; at most one).
+function RollOdds.drop(rand: () -> number): string?
+	for i = #RollOdds.POTIONS, 1, -1 do
+		local p = RollOdds.POTIONS[i]
+		if rand() < 1 / p.drop then
+			return p.id
+		end
+	end
+	return nil
+end
+
+-- What a level up from `from` to `to` gives: a Super Lucky Potion on every 5th level, a Miracle
+-- Potion on levels 10, 20, 30 and 40.
+function RollOdds.levelPotions(from: number, to: number): { string }
+	local out = {}
+	for lv = from + 1, to do
+		if lv % 5 == 0 then
+			table.insert(out, "super")
+		end
+		if lv % 10 == 0 and lv <= 40 then
+			table.insert(out, "miracle")
+		end
+	end
+	return out
+end
+
+return RollOdds

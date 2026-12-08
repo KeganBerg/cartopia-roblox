@@ -159,7 +159,7 @@ function Towns.check(name: any, args: { any }, n: number): (boolean, string?)
 end
 
 export type Towns = typeof(setmetatable(
-	{} :: { store: any, saveOf: (any) -> any, base: any, now: () -> number, states: { [number]: any }, sound: any, sounds: { [number]: { any } }, onLevelUp: ((any, number, number) -> ())?, opening: boolean? },
+	{} :: { store: any, saveOf: (any) -> any, base: any, now: () -> number, states: { [number]: any }, sound: any, sounds: { [number]: { any } }, onLevelUp: ((any, number, number, number) -> ())?, onChange: ((number, any, any) -> ())?, opening: boolean? },
 	Towns
 ))
 
@@ -194,14 +194,15 @@ function Towns._with(self: Towns, userId: number, fn: (any) -> ...any): ...any
 			end
 		end
 	end
-	local levelBefore = self.states[userId].level
+	local before = self.states[userId]
+	local levelBefore = before.level
 	local result = table.pack(pcall(fn, game.getState()))
 	-- A level gained by this action (not by loading a save): onLevelUp may add gifts (Generous).
 	local onLevelUp = self.onLevelUp
 	if onLevelUp and result[1] and not self.opening then
 		local levelNow = game.getState().level
 		if type(levelBefore) == "number" and type(levelNow) == "number" and levelNow > levelBefore then
-			onLevelUp(game, levelBefore, levelNow)
+			onLevelUp(game, levelBefore, levelNow, userId)
 		end
 	end
 	if sound then
@@ -209,6 +210,12 @@ function Towns._with(self: Towns, userId: number, fn: (any) -> ...any): ...any
 	end
 	self.states[userId] = game.getState()
 	game.setState(self.base, true)
+	-- What changed (Lucky Roll gives potions for goal chests): after the town is put away, so it
+	-- may open the town again itself. Not while a save is loading.
+	local onChange = self.onChange
+	if onChange and result[1] and not self.opening and before ~= self.states[userId] then
+		onChange(userId, before, self.states[userId])
+	end
 	if not result[1] then
 		error(result[2], 0)
 	end

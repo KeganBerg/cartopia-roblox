@@ -636,6 +636,38 @@ do
 	meetDesk:like(7, 2)
 	meetDesk:like(1, 7)
 end
+-- Lucky Roll (server/Rolls, in memory): player 1 has 37 rolls and some potions; the first roll
+-- the desk makes lands on a Legendary (for the reveal's picture), the rest are random.
+Emu.rollsDesk = (function()
+	local first = true
+	local desk = emu.require(SSS.Server.Rolls).new({
+		now = function()
+			return math.floor(NOW / 1000)
+		end,
+		rand = function()
+			if first then
+				first = false
+				return 0.0001
+			end
+			return math.random()
+		end,
+		load = function()
+			return { rolls = 37, total = 128, potions = { lucky = 2, super = 1, miracle = 0 }, best = { model = "vette", x = 2500 } }
+		end,
+		save = function() end,
+		level = function()
+			return 12
+		end,
+		grant = function(_, model)
+			return { dupe = model == "pip", coins = if model == "pip" then 40 else nil }
+		end,
+		shout = function() end,
+		board = function() end,
+		changed = function() end,
+	})
+	desk:join(1)
+	return desk
+end)()
 -- Codes and like goals (server/Codes, in memory): 640 likes, so two gifts wait and the bar heads
 -- for 1,000. Rewards go into player 1's town, as init.server.luau pays them.
 -- (Kept on Emu: the file's top level is out of local slots.)
@@ -795,6 +827,20 @@ local function socialDesk(op, arg)
 				table.insert(out, d)
 			end
 			return { displays = out, likes = meetDesk:likesFor(1, { 1, 2, 7 }) }, nil
+		elseif op == "rolls" then
+			local info = Emu.rollsDesk:info(1)
+			info.board = { { name = "kbergy", car = "Liberty Rattler GT", model = "rattler", x = 25000 }, { name = "Mia", car = "Liberty Sidewinder", model = "vette", x = 2500, me = true }, { name = "Theo", car = "Kodiak Gravel Rex", model = "rally", x = 250 } }
+			return info, nil
+		elseif op == "roll" then
+			Emu.rollsDesk.last[1] = nil
+			local got, why = Emu.rollsDesk:roll(1)
+			if got then
+				got.info = Emu.rollsDesk:info(1)
+			end
+			return got, why
+		elseif op == "drink" then
+			local ok, why = Emu.rollsDesk:drink(1, arg)
+			return if ok then Emu.rollsDesk:info(1) else nil, why
 		elseif op == "codes" then
 			return Emu.codesDesk:info(1), nil
 		elseif op == "redeem" then
@@ -2039,6 +2085,36 @@ do
 		g.Parent = player.PlayerGui
 	end
 	root.Size = roblox.UDim2.fromOffset(1280, 800)
+end
+-- Lucky Roll: the 🎲 button, the menu, a Lucky Potion, then a roll (a Legendary) and its reveal.
+do
+	hud.ctx.close()
+	local rollButton = hud.gui:FindFirstChild("RollButton", true)
+	assert(rollButton and rollButton.Parent.Visible, "no 🎲 Lucky Roll button in the HUD")
+	hud.openPanel("roll")
+	Emu.resumeWaits()
+	shot("panel-roll", nil)
+	local panel = hud.root:FindFirstChild("Panel")
+	local drink = panel:FindFirstChild("lucky", true):FindFirstChild("Drink", true)
+	signalFor(if drink:IsA("GuiButton") then drink else drink:FindFirstChildWhichIsA("GuiButton", true), "Activated"):Fire()
+	Emu.resumeWaits()
+	assert(Emu.rollsDesk:luckOf(1).total > 2, "the Lucky Potion didn't add luck")
+	local bar = panel:FindFirstChild("Bar", true)
+	local roll = bar:FindFirstChild("RollButton", true)
+	signalFor(if roll:IsA("GuiButton") then roll else roll:FindFirstChildWhichIsA("GuiButton", true), "Activated"):Fire()
+	local t0 = os.clock()
+	while os.clock() - t0 < 4.5 do
+		Emu.resumeWaits()
+	end
+	shot("panel-roll-reveal", nil)
+	local list = panel:FindFirstChild("List", true)
+	if list then
+		list.CanvasPosition = roblox.Vector2.new(0, 560)
+	end
+	shot("panel-roll-odds", nil)
+	assert(Emu.rollsDesk:info(1).rolls == 36, "the roll wasn't spent")
+	hud.ctx.close()
+	print("rolls: drank a potion and rolled")
 end
 if SHOTS then
 	for _, p in { "shop", "goals", "menu", "cars" } do
