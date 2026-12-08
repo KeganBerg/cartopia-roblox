@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
 local data = require(Game.data) :: any
+local Generous = require(ReplicatedStorage.Shared.Generous) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Thumb = require(script.Parent.Parent.Thumb)
 local Remote = require(script.Parent.Parent.Remote)
@@ -314,6 +315,10 @@ local function show(ctx: any, lu: any, done: () -> ())
 	end
 	if (lu.bucks or 0) > 0 then
 		table.insert(chips, { text = `💎 +{lu.bucks}` })
+	end
+	-- Every level up drops a free Street Crate at the Crate Depot (shared/Generous).
+	if type(from) == "number" and type(to) == "number" and #Generous.levelGifts(from, to) > 0 then
+		table.insert(chips, { text = "🎁 Free Street Crate", color = "#2e9e4f" })
 	end
 	table.insert(chips, { text = if fuel > 0 then `⛽ Full · +{fuel}` else "⛽ Full" })
 	if rateUp then
