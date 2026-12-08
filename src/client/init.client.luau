@@ -43,6 +43,8 @@ require(script.Fps).start()
 require(script.Hud).start()
 -- Time trials on the world's roads: countdown, checkpoint rings, timer and results (server/Trials).
 require(script.Trials).start()
+-- Golden Keys hidden round the world (server/GoldenKeys decides when one is found).
+require(script.GoldenKeys).start()
 -- The town's weather and Rave Mode, over what DayNight and the HUD draw.
 require(script.TownWeather).start()
 require(script.Rave).start()
