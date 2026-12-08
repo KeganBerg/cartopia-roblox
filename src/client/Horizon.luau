@@ -342,9 +342,30 @@ function Horizon.start()
 		-- Round this player's town, or in the shared world round its middle, past its ground.
 		local reach = worldReach()
 		local origin: Vector3 = if reach then Vector3.zero else (folder :: Folder):GetAttribute("Origin") :: any
-		local land = Horizon.draw(origin, workspace, reach)
-		if land then
-			land.Name = "Horizon"
+		local land: Model? = nil
+		local function redraw()
+			local was = land
+			land = Horizon.draw(origin, workspace, reach)
+			if land then
+				land.Name = "Horizon"
+			end
+			if was then
+				was:Destroy()
+			end
+		end
+		-- Drawn now, then again once the server has swapped in full-detail meshes (Builder
+		-- sharpenHorizon): the first copies crack apart from afar.
+		local library = ReplicatedStorage:FindFirstChild("MeshLibrary")
+		redraw()
+		if library and not library:GetAttribute("HorizonSharp") then
+			task.spawn(function()
+				while not library:GetAttribute("HorizonSharp") do
+					library:GetAttributeChangedSignal("HorizonSharp"):Wait()
+				end
+				-- (Let the last swapped meshes replicate.)
+				task.wait(3)
+				redraw()
+			end)
 		end
 		local move = Horizon.movers(origin, workspace)
 		local t = 0

@@ -497,6 +497,8 @@ task.spawn(function()
 	library:SetAttribute("Ready", true)
 	-- The far land past the countryside (client/Horizon) comes in behind, while players are already in.
 	Builder.loadLate()
+	-- ...then at full detail, so its patches don't crack apart (Builder.sharpenHorizon).
+	Builder.sharpenHorizon(300)
 end)
 
 local townsFolder = Instance.new("Folder")
