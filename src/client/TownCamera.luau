@@ -42,8 +42,9 @@ local controls: any = nil
 -- The furthest the camera stands from what it looks at (studs). On a slow frame rate Roblox's
 -- automatic graphics quality drops and stops drawing a town's buildings and roads much past this
 -- (only their shadows and the big ground parts stayed, then only the far land's red hills), so
--- zooming out further widens the view instead of backing the camera off.
-local MAX_DIST = 560
+-- zooming out further widens the view instead of backing the camera off. At 560 a slow PC at
+-- the lowest quality still dropped the whole town, so it stays well inside that.
+local MAX_DIST = 320
 -- The widest that zooming out opens the view (degrees): any wider and the edges stretch. Zooming
 -- out stops there.
 local MAX_FOV = 72
