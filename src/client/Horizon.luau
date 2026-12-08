@@ -112,8 +112,9 @@ end
 -- under the meadow, lies along the ground's edge and the hills rise from there), so nothing of it
 -- lies on the world's ground and there's land all the way out under the hills.
 -- Under the seam between the world's ground and the far land, a flat frame of meadow, well below
--- both, so no sky shows between them.
-local APRON_TOP = -14
+-- both, so no sky shows between them. Well below the far land's lakes and sea too, which lie flat
+-- at -14: at -14 itself the apron flickered through the water in blue stripes.
+local APRON_TOP = -24
 local APRON_IN, APRON_OUT = 500, 900
 
 -- How far (studs, each way from its middle) the shared world's ground reaches, or nil outside it.
