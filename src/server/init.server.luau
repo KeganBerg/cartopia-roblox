@@ -90,6 +90,7 @@ local World = require(script.World)
 local Landscape = require(script.Landscape)
 local Stunts = require(script.Stunts)
 local Trials = require(script.Trials)
+local GoldenKeys = require(script.GoldenKeys)
 local Soccer = require(script.Soccer)
 local AwayTowns = require(script.AwayTowns)
 local TownSquare = require(ReplicatedStorage.Shared.TownSquare)
@@ -553,6 +554,9 @@ do
 end
 -- Time trials on the world's roads (server/Trials): start gates, checkpoints, best-time boards.
 Trials.start(remotes, world, World.PITCH)
+-- Golden Keys hidden round the world (server/GoldenKeys, shared/GoldenKeys): found by reaching
+-- them, kept per player, a gold "Key Master" title for all of them. Cosmetic only.
+GoldenKeys.start()
 -- Car Soccer beside the hub (server/Soccer): the ball, the goals and the scoreboard. No rewards.
 Soccer.start(world)
 local views: { [Player]: any } = {}
