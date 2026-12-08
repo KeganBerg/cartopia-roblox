@@ -13,6 +13,7 @@ local Ui = require(script.Parent.Parent.Ui)
 local Remote = require(script.Parent.Parent.Remote)
 local TownCamera = require(script.Parent.Parent.TownCamera)
 local Motion = require(script.Parent.Parent.Motion)
+local Icons = require(script.Parent.Parent.Icons)
 
 local Claim = {}
 
@@ -62,6 +63,7 @@ function Claim.start(ctx: any)
 		busy = false
 		if ok then
 			clear()
+			TownCamera.setPaused(false)
 			TownCamera.setOverview(false)
 			ctx.toast("Welcome to your plot! Your town is built.")
 		end
@@ -141,6 +143,292 @@ function Claim.start(ctx: any)
 				confetti()
 			end
 		end)
+	end
+
+	-- ── The fly-over picker (the first thing a new player sees) ──────────────────────────────
+	-- Hit games drop you into the real world straight away and point at the next step in it, so
+	-- the camera glides low over the real town world to the best free plot and circles it, a gold
+	-- beacon rises from it, and big arrows fly from one free plot to the next. One tap on the big
+	-- button builds there. The camera stays close (about 650 studs back): from much further a slow
+	-- computer's automatic quality stops drawing the world (the old black overview). A Map button
+	-- opens the flat board (below) for the whole picture.
+	local mode = "fly" -- or "map"
+	local camAt: Vector3? = nil -- where the camera looks; glides to the picked plot
+	local yaw = math.rad(35)
+	local GROUND = -0.9 -- the meadow's top (server/World GROUND_TOP)
+	local GOLD = Color3.fromHex("#ffc928")
+
+	local function beacon(parent: Instance, at: Vector3, isBest: boolean, label: string): (BasePart, BillboardGui)
+		local function bare(p: BasePart)
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.CastShadow = false
+			p.Material = Enum.Material.Neon
+			p.Color = GOLD
+			p.Parent = parent
+		end
+		-- A tall see-through column of light, and a glowing ring on the grass round its foot.
+		local beam = Instance.new("Part")
+		beam.Name = "Beam"
+		beam.Shape = Enum.PartType.Cylinder
+		beam.Size = Vector3.new(170, 36, 36)
+		beam.CFrame = CFrame.new(at + Vector3.new(0, GROUND + 85, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		beam.Transparency = 0.55
+		bare(beam)
+		local ring = Instance.new("Part")
+		ring.Name = "Ring"
+		ring.Shape = Enum.PartType.Cylinder
+		ring.Size = Vector3.new(1, 150, 150)
+		ring.CFrame = CFrame.new(at + Vector3.new(0, GROUND + 1.2, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		ring.Transparency = 0.45
+		bare(ring)
+		-- A see-through blue "hologram" of the little town that will grow here: a few houses
+		-- round the beacon (a dozen plain parts), so the empty lawn shows what it's for.
+		local holo = Color3.fromHex("#7fd4ff")
+		local spots = { { -170, -100, 52 }, { 150, -150, 46 }, { -150, 150, 58 }, { 190, 120, 50 }, { 10, 220, 42 }, { -260, 30, 44 } }
+		for n, s in spots do
+			local w = s[3]
+			local h = w * 0.8
+			local c = CFrame.new(at + Vector3.new(s[1], GROUND, s[2])) * CFrame.Angles(0, math.rad(n * 37), 0)
+			local walls = Instance.new("Part")
+			walls.Name = "Holo"
+			walls.Size = Vector3.new(w, h, w * 0.9)
+			walls.CFrame = c * CFrame.new(0, h / 2, 0)
+			bare(walls)
+			walls.Color = holo
+			walls.Material = Enum.Material.ForceField
+			walls.Transparency = 0.15
+			local roof = Instance.new("WedgePart")
+			roof.Name = "HoloRoof"
+			roof.Size = Vector3.new(w * 1.1, h * 0.6, w * 0.5)
+			roof.CFrame = c * CFrame.new(0, h + h * 0.3, -w * 0.225)
+			bare(roof)
+			roof.Color = holo
+			roof.Material = Enum.Material.ForceField
+			roof.Transparency = 0.15
+			local back = roof:Clone()
+			back.CFrame = c * CFrame.new(0, h + h * 0.3, w * 0.225) * CFrame.Angles(0, math.rad(180), 0)
+			back.Parent = parent
+		end
+		-- A chunky gold tag floating over it.
+		local tag = Instance.new("BillboardGui")
+		tag.Name = "Tag"
+		tag.Size = UDim2.fromOffset(190, 62)
+		tag.StudsOffsetWorldSpace = Vector3.new(0, 105, 0)
+		tag.AlwaysOnTop = true
+		tag.LightInfluence = 0
+		tag.MaxDistance = 3000
+		tag.Adornee = beam
+		tag.Parent = beam
+		local base = Ui.new("Frame", { Name = "Base", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.new(1, -8, 1, -8), BackgroundColor3 = Color3.fromHex("#c98a00"), BorderSizePixel = 0, Parent = tag }, { Ui.corner(999), Ui.stroke(3, Color3.fromHex("#5c3d00")) })
+		local face = Ui.new("Frame", { Name = "Face", Position = UDim2.fromOffset(0, -5), Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = base }, { Ui.corner(999), Ui.stroke(3, Color3.fromHex("#5c3d00")), Ui.gradient("#fff09a", "#ffb800") })
+		Ui.text({ Text = if isBest then "BEST SPOT" else label, TextSize = 26, TextColor3 = Color3.fromHex("#4a2f00"), Size = UDim2.fromScale(1, 1), Parent = face })
+		return beam, tag
+	end
+
+	local function drawFly(lots: { any }, best: any, sel: any, friendNear: (any) -> any?, pitch: number)
+		threeD(true)
+		TownCamera.setPaused(true, true)
+		local hudGui = ctx.gui :: any
+		local gui = Ui.new("ScreenGui", {
+			Name = "PlotPicker",
+			IgnoreGuiInset = true,
+			ResetOnSpawn = false,
+			ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+			DisplayOrder = (if hudGui and hudGui:IsA("ScreenGui") then hudGui.DisplayOrder else 0) - 1,
+			Parent = me:WaitForChild("PlayerGui"),
+		}) :: ScreenGui
+		table.insert(shown, gui)
+		local folder = Instance.new("Folder")
+		folder.Name = "ClaimBeacon"
+		folder.Parent = workspace
+		table.insert(shown, folder)
+
+		-- The free plots in the order the arrows step through them: the best first, then nearest
+		-- the hub outwards.
+		local free = {}
+		for _, l in lots do
+			if l.free then
+				table.insert(free, l)
+			end
+		end
+		table.sort(free, function(a, b)
+			if best and a.i == best.i then
+				return true
+			elseif best and b.i == best.i then
+				return false
+			end
+			local da, db = a.o.Magnitude, b.o.Magnitude
+			if math.abs(da - db) > 1 then
+				return da < db
+			end
+			return a.i < b.i
+		end)
+		local at = 1
+		for n, l in free do
+			if sel and l.i == sel.i then
+				at = n
+			end
+		end
+
+		-- Sizes: the HUD's scale for the margins, and as much of the card's full size as the screen
+		-- has room for (a phone keeps it big and readable).
+		local cam = workspace.CurrentCamera
+		local view = gui.AbsoluteSize
+		if (view.X < 2 or view.Y < 2) and cam then
+			view = cam.ViewportSize
+		end
+		local hs = math.clamp(math.min(view.X / 1280, view.Y / 800), 0.55, 1)
+		local CARD_W, CARD_H = 360, 246
+		-- A short, wide screen (a phone held sideways) has the card down the right; others along
+		-- the foot.
+		local side = view.X > view.Y * 1.3 and view.Y < 640
+		local cs = if side
+			then math.clamp(math.min((view.Y - 24) / CARD_H, view.X * 0.45 / CARD_W, 1), 0.5, 1)
+			else math.clamp(math.min((view.X - 24) / CARD_W, view.Y * 0.5 / CARD_H, 1), 0.5, 1)
+		local foot = 14 * hs
+
+		-- The beacon over the picked plot, bobbing and pulsing.
+		local beam: BasePart? = nil
+		local tag: BillboardGui? = nil
+		if sel then
+			local isBest = best ~= nil and sel.i == best.i
+			beam, tag = beacon(folder, sel.o, isBest, "FREE PLOT")
+		end
+
+		-- The camera: circles the picked plot slowly; after an arrow it glides over to the next.
+		Motion.loop(gui, function(t: number, dt: number)
+			local c = workspace.CurrentCamera
+			if not c or not sel then
+				return
+			end
+			local target = sel.o + Vector3.new(0, GROUND, 0)
+			if camAt == nil or Motion.reduced() then
+				camAt = target
+			else
+				camAt = (camAt :: Vector3):Lerp(target, 1 - math.exp(-dt * 3.2))
+			end
+			yaw += dt * 0.12
+			local off = Vector3.new(math.sin(yaw) * 520, 390, math.cos(yaw) * 520)
+			c.CameraType = Enum.CameraType.Scriptable
+			-- A tall phone sees a narrow slice: a wider lens keeps the whole plot in.
+			local vp = c.ViewportSize
+			local fov = if vp.X < vp.Y then 72 else 50
+			c.FieldOfView = fov
+			local look = camAt :: Vector3
+			-- Turned so the plot sits in the clear space beside the card (short, wide screens) or
+			-- above it (the rest).
+			local cf = CFrame.lookAt(look + off, look + Vector3.new(0, 40, 0))
+			if side then
+				local hfov = 2 * math.atan(math.tan(math.rad(fov / 2)) * vp.X / math.max(1, vp.Y))
+				local frac = math.clamp((CARD_W * cs + 24) / math.max(1, vp.X), 0, 0.6)
+				cf *= CFrame.Angles(0, -hfov * frac / 2, 0)
+			else
+				local frac = math.clamp(CARD_H * cs / math.max(1, vp.Y), 0, 0.6)
+				cf *= CFrame.Angles(-math.rad(fov * frac / 3), 0, 0)
+			end
+			c.CFrame = cf
+			c.Focus = CFrame.new(look)
+			local s = 0.5 + 0.5 * math.sin(t * 3)
+			local b = beam
+			if b then
+				b.Transparency = 0.45 + 0.25 * s
+			end
+			local g = tag
+			if g then
+				g.StudsOffsetWorldSpace = Vector3.new(0, 105 + 8 * s, 0)
+			end
+		end)
+
+		-- The card along the foot of the screen.
+		local holder = Ui.new("Frame", { Name = "CardHolder", AnchorPoint = if side then Vector2.new(1, 1) else Vector2.new(0.5, 1), Position = if side then UDim2.new(1, -foot, 1, -foot) else UDim2.new(0.5, 0, 1, -foot), Size = UDim2.fromOffset(CARD_W, CARD_H), BackgroundTransparency = 1, ZIndex = 4, Parent = gui })
+		Ui.new("UIScale", { Scale = cs, Parent = holder })
+		local BASE = 8
+		Ui.new("Frame", { Name = "CardDrop", Position = UDim2.fromOffset(6, BASE + 8), Size = UDim2.new(1, 0, 1, -BASE), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.65, BorderSizePixel = 0, ZIndex = 0, Parent = holder }, { Ui.corner(24) })
+		Ui.new("Frame", { Name = "CardBase", Position = UDim2.fromOffset(0, BASE), Size = UDim2.new(1, 0, 1, -BASE), BackgroundColor3 = Color3.fromHex("#22365e"), BorderSizePixel = 0, ZIndex = 1, Parent = holder }, { Ui.corner(24), Ui.stroke(3, Ui.LINE) })
+		local card = Ui.new("Frame", { Name = "Card", Size = UDim2.new(1, 0, 1, -BASE), BackgroundColor3 = Ui.SHEET, BorderSizePixel = 0, ZIndex = 2, Parent = holder }, { Ui.corner(24), Ui.stroke(3, Ui.LINE), Ui.gradient("#ffffff", "#dbe7f7") })
+		local HEAD = 52
+		local banner = Ui.new("Frame", { Name = "Banner", Size = UDim2.new(1, 0, 0, HEAD), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = card }, { Ui.corner(22), Ui.gradient("#6cb6ff", "#2263d6") })
+		Ui.new("Frame", { Name = "Square", Position = UDim2.new(0, 0, 1, -22), Size = UDim2.new(1, 0, 0, 22), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = banner }, { Ui.gradient("#3d86e6", "#2263d6") })
+		Ui.new("Frame", { Name = "Rule", Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = Ui.LINE, BorderSizePixel = 0, ZIndex = 2, Parent = banner })
+		Ui.new("Frame", { Name = "Gloss", Position = UDim2.fromOffset(18, 5), Size = UDim2.new(1, -36, 0, 5), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 2, Parent = banner }, { Ui.round() })
+		Ui.text({ Text = "Pick your spot!", TextSize = 28, Stroke = 2.5, StrokeColor = Ui.LINE, Shadow = 3, Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, HEAD - 6), ZIndex = 3, Parent = banner })
+
+		-- What's picked, and where it is in the list of free plots.
+		local headline, detail
+		local isBest = sel ~= nil and best ~= nil and sel.i == best.i
+		if sel then
+			local friend = friendNear(sel)
+			headline = if isBest then "Best spot" else `Plot {sel.i + 1}`
+			detail = if friend then `Next to {friend.name}'s town` elseif (sel.o.Magnitude <= pitch * 1.5) then "Right by the Hub" else "Room to grow on the edge of town"
+		else
+			headline, detail = "Every plot is taken", "Look out for one coming free"
+		end
+		local head = Ui.text({ Text = headline, TextSize = 24, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, HEAD + 10), Size = UDim2.new(1, -36, 0, 28), Parent = card })
+		local _ = head
+		if isBest then
+			local w = Ui.textWidth(headline, 24)
+			local badge = Ui.new("Frame", { Name = "BestTag", Position = UDim2.fromOffset(18 + w + 8, HEAD + 15), Size = UDim2.fromOffset(46, 20), BackgroundColor3 = Color3.fromHex("#c98a00"), BorderSizePixel = 0, Parent = card }, { Ui.corner(999), Ui.stroke(1.5, Color3.fromHex("#5c3d00")) })
+			local f = Ui.new("Frame", { Name = "Face", Position = UDim2.fromOffset(0, -2), Size = UDim2.fromScale(1, 1), BackgroundColor3 = GOLD, BorderSizePixel = 0, ZIndex = 2, Parent = badge }, { Ui.corner(999), Ui.stroke(1.5, Color3.fromHex("#5c3d00")), Ui.gradient("#fff09a", "#ffb800") })
+			Ui.text({ Text = "BEST", TextSize = 14, TextColor3 = Color3.fromHex("#5c3d00"), Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = f })
+		end
+		if #free > 0 then
+			Ui.text({ Text = `{at} of {#free} free`, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromOffset(18, HEAD + 14), Size = UDim2.new(1, -36, 0, 20), Parent = card })
+		end
+		busyLabel = Ui.text({ Text = detail, Body = true, TextSize = 16, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(18, HEAD + 40), Size = UDim2.new(1, -36, 0, 20), Parent = card })
+		note = busyLabel
+		NOTE = detail
+
+		-- Browse: ◀ and ▶ either side of the big button.
+		local BTN_Y = HEAD + 72
+		local function go(step: number)
+			if #free < 2 then
+				return
+			end
+			local n = (at - 1 + step) % #free + 1
+			picked = free[n].i
+			draw()
+		end
+		local function arrow(name: string, x: UDim, anchorX: number, flip: boolean, step: number)
+			local s, f = Ui.button({ Name = name, AnchorPoint = Vector2.new(anchorX, 0), Position = UDim2.new(x.Scale, x.Offset, 0, BTN_Y + 4), Size = UDim2.fromOffset(56, 58), Parent = card }, if #free > 1 then "garage" else "grey", function()
+				go(step)
+			end, { radius = 16, stroke = 3, drop = 5, dark = 1, strokeColor = Ui.LINE })
+			local icon = Icons.draw("back", f, 26, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+			if flip then
+				icon.Rotation = 180
+			end
+			return s
+		end
+		arrow("Prev", UDim.new(0, 16), 0, false, -1)
+		arrow("Next", UDim.new(1, -16), 1, true, 1)
+		local bShadow = Ui.button({ Name = "Build", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, BTN_Y + 4), Size = UDim2.new(1, -32 - 2 * 64, 0, 58), Parent = card }, if sel then "green" else "grey", function()
+			if sel then
+				claimPicked(sel.i)
+			end
+		end, {
+			radius = 16,
+			stroke = 3,
+			drop = 5,
+			dark = 1,
+			strokeColor = Color3.fromHex(if sel then "#0f3d14" else "#78909c"),
+			text = "Build here!",
+			textSize = 25,
+			textColor = if sel then Ui.WHITE else Color3.fromHex("#546e7a"),
+			textShadow = if sel then 2.5 else nil,
+			textStroke = if sel then 2 else nil,
+			textStrokeColor = Color3.fromHex("#0f3d14"),
+		})
+		local _b = bShadow
+		-- The flat map, for the whole picture.
+		local mShadow, mFace = Ui.button({ Name = "MapButton", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, BTN_Y + 4 + 58 + 14), Size = UDim2.fromOffset(150, 34), Parent = card }, "white", function()
+			mode = "map"
+			draw()
+		end, { radius = 17, stroke = 2, drop = 4, dark = 1, flat = true, strokeColor = Color3.fromHex("#8aa3c7"), text = "See the map", textSize = 16, textColor = Ui.BLUE })
+		local _m = mShadow
+		mFace.Name = "Map"
+		Motion.pop(holder, 0.3, 0.85)
 	end
 
 	draw = function()
@@ -236,6 +524,13 @@ function Claim.start(ctx: any)
 				end
 			end)
 		end
+
+		if mode == "fly" then
+			drawFly(lots, best, sel, friendNear, pitch)
+			return
+		end
+		TownCamera.setPaused(false)
+		TownCamera.setOverview(true)
 
 		local hudGui = ctx.gui :: any
 		local gui = Ui.new("ScreenGui", {
@@ -429,10 +724,10 @@ function Claim.start(ctx: any)
 				end
 				local tap = Ui.new("TextButton", { Name = "Tap", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 12, Parent = lot })
 				tap.Activated:Connect(function()
-					if picked ~= l.i then
-						picked = l.i
-						draw()
-					end
+					-- Fly over to look at it.
+					picked = l.i
+					mode = "fly"
+					draw()
 				end)
 				if best and l.i == best.i then
 					-- A gold "BEST" tag on the plot's corner (a word where there's room, else a dot).
@@ -503,7 +798,7 @@ function Claim.start(ctx: any)
 		Ui.new("Frame", { Name = "Rule", Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = Ui.LINE, BorderSizePixel = 0, ZIndex = 2, Parent = banner })
 		Ui.new("Frame", { Name = "Gloss", Position = UDim2.fromOffset(18, 5), Size = UDim2.new(1, -36, 0, 5), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 2, Parent = banner }, { Ui.round() })
 		Ui.text({ Text = "Welcome to Cartopia!", TextSize = 29, Stroke = 2.5, StrokeColor = Ui.LINE, Shadow = 3, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, HEAD - 10), ZIndex = 3, Parent = banner })
-		Ui.text({ Text = "Pick a spot for your town", Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.MUTED, Position = UDim2.fromOffset(0, HEAD + 10), Size = UDim2.new(1, 0, 0, 20), Parent = card })
+		Ui.text({ Text = "Tap a plot to fly over it", Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.MUTED, Position = UDim2.fromOffset(0, HEAD + 10), Size = UDim2.new(1, 0, 0, 20), Parent = card })
 
 		-- What's picked: a raised white chip with a little plot block on its left.
 		local CHIP = 70
@@ -563,15 +858,16 @@ function Claim.start(ctx: any)
 			bStroke.Transparency = 0
 		end
 		local oShadow, other = Ui.button({ Name = "SurpriseButton", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, BTN_Y + 6 + 58 + 14), Size = UDim2.fromOffset(210, 36), Parent = card }, "white", function()
-			claimPicked(nil)
-		end, { radius = 18, stroke = 2, drop = 4, dark = 1, flat = true, strokeColor = Color3.fromHex("#8aa3c7"), text = "Or pick one for me", textSize = 16, textColor = Ui.BLUE })
+			mode = "fly"
+			draw()
+		end, { radius = 18, stroke = 2, drop = 4, dark = 1, flat = true, strokeColor = Color3.fromHex("#8aa3c7"), text = "Back to the view", textSize = 16, textColor = Ui.BLUE })
 		oShadow.BackgroundColor3 = Color3.fromHex("#9fb5d6")
 		local oStroke = oShadow:FindFirstChildOfClass("UIStroke")
 		if oStroke then
 			oStroke.Color = Color3.fromHex("#8aa3c7")
 			oStroke.Transparency = 0
 		end
-		other.Name = "Surprise"
+		other.Name = "Back"
 		Motion.pop(holder, 0.3, 0.85)
 		threeD(false)
 	end
@@ -582,6 +878,7 @@ function Claim.start(ctx: any)
 			draw()
 		elseif #shown > 0 then
 			clear()
+			TownCamera.setPaused(false)
 			TownCamera.setOverview(false)
 		end
 	end
@@ -595,18 +892,49 @@ function Claim.start(ctx: any)
 			end
 		end)
 	end
-	-- Others claiming while you look: their plots turn into town names.
-	local plots = workspace:FindFirstChild("World") and (workspace :: any).World:FindFirstChild("Plots")
-	if plots then
-		for _, m in plots:GetChildren() do
-			m:GetAttributeChangedSignal("Free"):Connect(function()
-				if me:GetAttribute("NeedsPlot") == true then
-					draw()
-				end
-			end)
+	-- Plots reach this device one by one as the player joins (the world streams in), so the
+	-- picker draws again as each arrives (a lone player saw only the 8 that had come in by then,
+	-- the rest as bare grass), and again whenever someone claims one while you look.
+	local again = false
+	local function redraw()
+		if again then
+			return
 		end
+		again = true
+		task.delay(0.25, function()
+			again = false
+			if #shown > 0 and me:GetAttribute("NeedsPlot") == true then
+				draw()
+			end
+		end)
 	end
+	local function watch(m: Instance)
+		m:GetAttributeChangedSignal("Free"):Connect(redraw)
+		m:GetAttributeChangedSignal("Index"):Connect(redraw)
+		redraw()
+	end
+	task.spawn(function()
+		local world = workspace:WaitForChild("World", 60)
+		local plots = world and world:WaitForChild("Plots", 60)
+		if not plots then
+			return
+		end
+		for _, m in plots:GetChildren() do
+			watch(m)
+		end
+		plots.ChildAdded:Connect(watch)
+		if #shown == 0 then
+			update()
+		end
+	end)
 	update()
+	-- (For previews: open the flat map as its button does.)
+	return {
+		map = function()
+			mode = "map"
+			draw()
+		end,
+	}
 end
 
 return Claim
