@@ -27,11 +27,12 @@ local Models = Shared:WaitForChild("Models")
 local Catalog = require(Models:WaitForChild("Catalog")) :: any
 local Builder = require(Models:WaitForChild("Builder")) :: any
 local SeasonColours = require(Shared:WaitForChild("SeasonColours"))
+local WinterProps = require(script.Parent.WinterProps)
 
 local SeasonLook = {}
 
 local BUILT = Catalog.SEASON or "fall"
-local REAL = { name = season.SEASON, pal = season.PAL }
+local REAL = { name = season.SEASON }
 
 local maps: SeasonColours.Maps = {}
 local target = BUILT
@@ -206,7 +207,35 @@ end
 -- ---------- the lawn's wildflower drifts ----------
 local lawns: { [Instance]: Model | false } = setmetatable({}, { __mode = "k" }) :: any
 
-local function bloom(folder: Instance)
+local bloom: (folder: Instance) -> ()
+
+-- Winter's things where the drifts would grow (client/WinterProps): one to a drift of six.
+local function winter(folder: Instance, list: string)
+	local drift = Instance.new("Model")
+	drift.Name = "Blooms"
+	local i = 0
+	for item in string.gmatch(list, "[^;]+") do
+		i += 1
+		if i % 6 ~= 1 then
+			continue
+		end
+		local x, y, z, _, s = string.match(item, "^([^,]+),([^,]+),([^,]+),([^,]+),([^,]+),")
+		local px, pz = tonumber(x) :: number, tonumber(z) :: number
+		local roll = (math.abs(math.sin(px * 12.9898 + pz * 78.233)) * 43758.5453) % 1
+		local pick = math.floor((tonumber(s) :: number) * 1000) % 97
+		local at = Vector3.new(px, tonumber(y) :: number, pz)
+		-- A holiday tree whose pine hasn't loaded on this screen yet is a snowman instead.
+		local made = WinterProps.build(WinterProps.kindOf(roll), at, roll * math.pi * 2, pick, extra)
+			or WinterProps.build("snowman", at, roll * math.pi * 2, pick, extra)
+		if made then
+			made.Parent = drift
+		end
+	end
+	drift.Parent = folder
+	lawns[folder] = drift
+end
+
+bloom = function(folder: Instance)
 	local old = lawns[folder]
 	if old then
 		old.Parent = nil
@@ -215,6 +244,10 @@ local function bloom(folder: Instance)
 	lawns[folder] = false
 	local colours = SeasonColours.BLOOMS[target]
 	local list = folder:GetAttribute("Blooms")
+	if type(list) == "string" and list ~= "" and target == "winter" then
+		winter(folder, list)
+		return
+	end
 	if not colours or type(list) ~= "string" or list == "" then
 		return
 	end
@@ -285,9 +318,9 @@ end
 
 -- Shows `name`'s look (nil: the real season's).
 function SeasonLook.set(name: string?)
-	local pal = if name then season.PALETTES[name] else REAL.pal
+	local pal = if name then SeasonColours.palette(name, season.PALETTES[name]) else SeasonColours.real(season)
 	target = name or REAL.name
-	maps = SeasonColours.maps(BUILT, season.PALETTES[BUILT], target, pal)
+	maps = SeasonColours.maps(BUILT, SeasonColours.palette(BUILT, season.PALETTES[BUILT]), target, pal)
 	for p, s in seen do
 		if p.Parent then
 			paint(p, s)

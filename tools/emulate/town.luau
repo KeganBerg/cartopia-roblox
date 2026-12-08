@@ -106,6 +106,13 @@ end))
 while not drawn do
 	Emu.resumeWaits()
 end
+-- SEASON=<name>: the season's look on this screen as well (client/SeasonLook: recolouring, what
+-- the season adds to trees, and the lawn's wildflowers or winter things).
+if process.env.SEASON then
+	local SeasonLook = emu.require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.SeasonLook)
+	SeasonLook._scan(folder)
+	SeasonLook.set(process.env.SEASON)
+end
 -- HORIZON=<sky step>: the far land and the sky (client Horizon) as well, at that step of the day
 -- (1 is noon; see Shared.Models.SkyImages). Written to the JSON as sky and fog for render.mjs.
 -- HORIZON_T=<seconds> moves the rotors and balloons on that far.
