@@ -278,6 +278,63 @@ function SoccerField.build(parent: Instance): Model
 	label("Dash", "-", UDim2.fromScale(0.12, 0.44), UDim2.fromScale(0.44, 0.3), Color3.new(1, 1, 1))
 	label("Orange", "0", UDim2.fromScale(0.3, 0.44), UDim2.fromScale(0.62, 0.3), ORANGE)
 	label("Line", "Drive into the ball! First to 5 wins", UDim2.fromScale(0.94, 0.2), UDim2.fromScale(0.03, 0.77), Color3.new(1, 1, 1))
+	-- Polish pass (2026-12-08): a striped canopy over the grandstand, an arch over each gate in the
+	-- +z wall, and side banners along both ends' walls.
+	local CREAM = Color3.fromHex("#fff4cc")
+	local NAVY = Color3.fromHex("#10204a")
+	local function words(p: BasePart, face: Enum.NormalId, text: string, canvas: Vector2)
+		local g = Instance.new("SurfaceGui")
+		g.Face = face
+		g.CanvasSize = canvas
+		g.LightInfluence = 0
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = 1
+		l.Size = UDim2.fromScale(0.92, 0.84)
+		l.Position = UDim2.fromScale(0.04, 0.08)
+		l.Font = Enum.Font.FredokaOne
+		l.TextScaled = true
+		l.TextColor3 = CREAM
+		l.Text = text
+		local st = Instance.new("UIStroke")
+		st.Thickness = 3
+		st.Color = NAVY
+		st.Parent = l
+		l.Parent = g
+		g.Parent = p
+	end
+	local roofBack = standZ - 24
+	for _, s in { -1, 0, 1 } do
+		part("RoofPost", Vector3.new(1.6, 22, 1.6), CFrame.new(cx + s * 72, top + 11, roofBack), POST, { Material = M.Metal })
+	end
+	local STRIPES = 10
+	for k = 0, STRIPES - 1 do
+		local w = 156 / STRIPES
+		local x = cx - 78 + (k + 0.5) * w
+		local roof = part("Roof", Vector3.new(w, 1.2, 32), CFrame.new(x, top + 22.4, standZ - 9) * CFrame.Angles(math.rad(-5), 0, 0), if k % 2 == 0 then (if x < cx then BLUE else ORANGE) else Color3.new(1, 1, 1), { CastShadow = true })
+		roof.CanCollide = false
+	end
+	part("RoofEdge", Vector3.new(158, 1.6, 1), CFrame.new(cx, top + 21.2, standZ + 7.2), GOLD, { Material = M.Metal, CanCollide = false })
+	-- The gate arches: blue and orange posts, a navy beam reading KICK OFF to drivers coming in.
+	for _, gs in { -1, 1 } do
+		local gx = cx + gs * ga
+		local colour = if gs < 0 then BLUE else ORANGE
+		for _, ps in { -1, 1 } do
+			part("GatePost", Vector3.new(3.4, 30, 3.4), CFrame.new(gx + ps * (gate + 2), top + 15, z1), colour, { Material = M.Metal, CastShadow = true })
+			part("GateCap", Vector3.new(4.6, 2, 4.6), CFrame.new(gx + ps * (gate + 2), top + 31, z1), GOLD, { Material = M.Metal })
+		end
+		local beam = part("GateBeam", Vector3.new(gate * 2 + 8, 6, 2.4), CFrame.new(gx, top + 27, z1), NAVY, { CanCollide = false })
+		words(beam, Enum.NormalId.Back, "KICK OFF", Vector2.new(500, 60))
+		part("GateTrim", Vector3.new(gate * 2 + 9, 1, 2.8), CFrame.new(gx, top + 30.4, z1), GOLD, { Material = M.Metal, CanCollide = false })
+		part("GateTrim", Vector3.new(gate * 2 + 9, 1, 2.8), CFrame.new(gx, top + 23.6, z1), GOLD, { Material = M.Metal, CanCollide = false })
+	end
+	-- Banners on the long +z wall's posts between the gates and the corners, facing the hub.
+	for _, bx in { cx - 150, cx, cx + 150 } do
+		local b = part("WallBanner", Vector3.new(36, 5, 0.6), CFrame.new(bx, top + WALL_H + 4, z1 + 1.2), if bx < cx then BLUE elseif bx > cx then ORANGE else NAVY, { CanCollide = false })
+		words(b, Enum.NormalId.Back, if bx == cx then "CAR SOCCER" else "GOAL!", Vector2.new(400, 56))
+		for _, ls in { -1, 1 } do
+			part("BannerLeg", Vector3.new(0.8, 5, 0.8), CFrame.new(bx + ls * 15, top + WALL_H + 0.5, z1 + 1.2), POST, { Material = M.Metal, CanCollide = false })
+		end
+	end
 	-- Floodlights on the corners.
 	for _, c in { { x0 - 10, z0 - 10 }, { x1 + 10, z0 - 10 }, { x0 - 10, z1 + 10 }, { x1 + 10, z1 + 10 } } do
 		local foot = Vector3.new(c[1], top, c[2])

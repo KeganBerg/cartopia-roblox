@@ -93,6 +93,27 @@ function TrialGates.build(parent: Instance, route: any, gate: any, _pitch: numbe
 		local g = surface(beam, side, 12)
 		label(g, `⏱ {string.upper(route.name)}`, 76, WHITE, UDim2.fromScale(0, 0), UDim2.fromScale(1, 1))
 	end
+	-- Polish (2026-12-08): gold caps on the posts, a chequered start strip under the beam with
+	-- marquee bulbs, and a gold trim along the beam's top.
+	local GOLD = Color3.fromHex("#ffc531")
+	for _, side in { -1, 1 } do
+		local base = at + right * side * SPAN / 2
+		part(m, "Cap", Vector3.new(6.6, 2, 6.6), face.Rotation + base + Vector3.new(0, HIGH + 3.4, 0), GOLD, Enum.Material.Metal)
+	end
+	part(m, "BeamTrim", Vector3.new(SPAN + 9, 1.2, 3.6), face + Vector3.new(0, HIGH + 12.6, 0), GOLD, Enum.Material.Metal)
+	local CHECKS = 16
+	local w = (SPAN - 6) / CHECKS
+	for k = 0, CHECKS - 1 do
+		for row = 0, 1 do
+			local x = -(SPAN - 6) / 2 + (k + 0.5) * w
+			part(m, "Check", Vector3.new(w, 1.6, 2.6), face * CFrame.new(x, HIGH + 1.2 - row * 1.6, 0), if (k + row) % 2 == 0 then WHITE else INK)
+		end
+	end
+	for k = 0, 9 do
+		local x = -(SPAN - 4) / 2 + k * (SPAN - 4) / 9
+		local bulb = part(m, "Bulb", Vector3.new(1.4, 1.4, 1.4), face * CFrame.new(x, HIGH - 1.4, 0), Color3.fromHex("#fff4cc"), Enum.Material.Neon)
+		bulb.Shape = Enum.PartType.Ball
+	end
 	-- "Stop here" over the gate, readable from down the road.
 	local sign = Instance.new("BillboardGui")
 	sign.Name = "Sign"
@@ -109,9 +130,14 @@ function TrialGates.build(parent: Instance, route: any, gate: any, _pitch: numbe
 	-- The board, beside the road just before the gate, facing the cars coming up to it.
 	local spot = at + right * (SPAN / 2 + 26) - dir * 24
 	local boardCf = CFrame.lookAt(spot, spot - dir)
-	part(m, "Leg", Vector3.new(2.5, 12, 2.5), boardCf + Vector3.new(0, 6, 0), INK)
+	for _, s in { -1, 1 } do
+		part(m, "Leg", Vector3.new(2.2, 13, 2.2), boardCf * CFrame.new(s * 11, 6.5, 0.6), INK)
+		part(m, "LegFoot", Vector3.new(4, 1.2, 4), boardCf * CFrame.new(s * 11, 0.6, 0.6), dark)
+	end
 	local panel = part(m, "Board", Vector3.new(30, 22, 1.5), boardCf + Vector3.new(0, 12 + 11, 0), Color3.fromHex("#1b2a4a"))
-	part(m, "Trim", Vector3.new(31.5, 1.6, 2), boardCf + Vector3.new(0, 12 + 22, 0), color, Enum.Material.Neon)
+	-- A frame in the route's colour round the board, and a lit strip on top.
+	part(m, "Frame", Vector3.new(32.4, 24.4, 1.2), boardCf * CFrame.new(0, 12 + 11, 0.9), dark)
+	part(m, "Trim", Vector3.new(33, 1.6, 2.4), boardCf + Vector3.new(0, 12 + 23, 0), color, Enum.Material.Neon)
 	local g = surface(panel, Enum.NormalId.Front, 16)
 	local bg = Instance.new("Frame")
 	bg.Size = UDim2.fromScale(1, 1)
