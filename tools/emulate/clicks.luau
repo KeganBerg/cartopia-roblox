@@ -2423,9 +2423,13 @@ if SHOTS then
 		print(`crews: {#problems} problems {table.concat(problems, "; ")}`)
 		bad += #problems
 	end
-	-- Codes and like goals: CARTOPIA pays once, then the 100 likes gift is collected.
+	-- Codes and like goals: CARTOPIA pays once, then the 100 likes gift is collected (640 likes: three reached, two left).
 	do
 		hud.ctx.close()
+		local codesButton = hud.gui:FindFirstChild("CodesButton", true)
+		assert(codesButton and codesButton.Parent.Visible, "no 🎟 Codes button in the HUD")
+		local tray = codesButton.Parent.Parent
+		print(`codes button: in {tray.Name} with {#tray:GetChildren()} items`)
 		hud.openPanel("codes")
 		shot("panel-codes", nil)
 		local coins = store.useGame.getState().coins
@@ -2443,7 +2447,7 @@ if SHOTS then
 		signalFor(if collect:IsA("GuiButton") then collect else collect:FindFirstChildWhichIsA("GuiButton", true), "Activated"):Fire()
 		Emu.resumeWaits()
 		shot("panel-codes-after", nil)
-		assert(Emu.codesDesk:waiting(1) == 1, "the like gift wasn't collected")
+		assert(Emu.codesDesk:waiting(1) == 2, "the like gift wasn't collected")
 		hud.ctx.close()
 		print("codes: redeemed and collected")
 	end

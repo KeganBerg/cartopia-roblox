@@ -28,7 +28,8 @@ Codes.MAX_DAYS = 365
 Codes.TRIES = 5
 Codes.TRY_EVERY = 6
 
--- What a brand new game starts with, until the owner changes them (Kegan approved these amounts).
+-- What a brand new game starts with (Kegan chose these, 2026-12-08), until the owner changes them
+-- from the admin panel.
 Codes.START_CODES = {
 	CARTOPIA = { reward = { coins = 1000, bucks = 25, fuel = 10 } },
 } :: { [string]: any }

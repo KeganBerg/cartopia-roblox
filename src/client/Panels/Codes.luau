@@ -30,7 +30,7 @@ local GREEN = Color3.fromHex("#2e7d32")
 local RED = Color3.fromHex("#c62828")
 
 function Codes.open(ctx: any): Instance
-	local overlay, _sheet, body = Ui.panel(ctx.gui, "Codes & Gifts", { width = 520, height = 640, onClose = ctx.close })
+	local overlay, _sheet, body = Ui.panel(ctx.gui, "Codes & Gifts", { width = 520, height = 580, onClose = ctx.close })
 	local list = Ui.scroller({ Name = "List", Size = UDim2.fromScale(1, 1), Parent = body })
 	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 10), Parent = list })
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = list })
