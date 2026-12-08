@@ -199,15 +199,15 @@ local function light(w: any, night: number, fx: { banks: number, low: number, ra
 	end)
 	nudge(Lighting, "OutdoorAmbient", function(v)
 		-- The sky's fill greys under cloud and rises off lying snow; a flash lights the whole sky.
-		local k = (1 - 0.1 * c) * (1 + 0.3 * w.snow)
+		local k = (1 - 0.1 * c) * (1 + 0.15 * w.snow)
 		return scale(grey(v, 0.6 * c), k):Lerp(FLASH_SKY, math.min(1, flash * 0.8))
 	end)
 	nudge(Lighting, "Ambient", function(v)
-		return scale(grey(v, 0.6 * c), 1 + 0.3 * w.snow):Lerp(FLASH_SKY, math.min(1, flash * 0.5))
+		return scale(grey(v, 0.6 * c), 1 + 0.15 * w.snow):Lerp(FLASH_SKY, math.min(1, flash * 0.5))
 	end)
 	nudge(Lighting, "ExposureCompensation", function(v)
 		local exposure = 2 ^ v
-		local e = exposure * (1 - 0.22 * c) * (1 + 0.16 * w.snow) * (1 + 0.05 * heat) + 0.3 * flash
+		local e = exposure * (1 - 0.22 * c) * (1 + 0.05 * w.snow) * (1 + 0.05 * heat) + 0.3 * flash
 		return math.log(math.max(e, 0.05), 2)
 	end)
 	local grade = Lighting:FindFirstChild("Grade")
@@ -236,11 +236,13 @@ local function light(w: any, night: number, fx: { banks: number, low: number, ra
 		-- DayNight thins the air the further back the camera stands (0.08 by the streets), so the
 		-- weather's haze thins with it: from the town view a shower used to drown the town in murk.
 		nudge(air, "Density", function(v)
-			local thick = 0.42 * math.clamp(v / 0.08, 0, 1)
+			-- Thinner than the web's fog: Roblox's Atmosphere at 0.42 and Haze 2.6 swallowed
+			-- everything past a hundred studs in a white wall (a snowy day race on Main Street).
+			local thick = 0.24 * math.clamp(v / 0.08, 0, 1)
 			return v + (thick - v) * k
 		end)
 		nudge(air, "Haze", function(v)
-			return v + (2.6 - v) * k
+			return v + (1.4 - v) * k
 		end)
 		nudge(air, "Color", function(v)
 			return v:Lerp(haze, math.min(1, k * 1.5 + c * 0.3))

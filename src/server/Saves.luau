@@ -56,9 +56,21 @@ local function keyOf(userId: number): string
 	return `town_{userId}`
 end
 
+-- The job a Studio play test holds locks as (server/init). A Studio test is often stopped or
+-- closed without saving, which left its lock behind and kept the owner out of the live game
+-- ("still open on another server") for up to LOCK_TTL. So a live server takes a Studio lock over
+-- at once; the Studio test then can't write (it no longer holds the lock) and the live copy wins.
+Saves.STUDIO_JOB = "studio"
+
 local function lockedByOther(self: Saves, record: Record?): boolean
 	local lock = record and record.lock
-	return lock ~= nil and lock.job ~= self.job and self.now() - lock.at < Saves.LOCK_TTL
+	if lock == nil or lock.job == self.job then
+		return false
+	end
+	if lock.job == Saves.STUDIO_JOB then
+		return false
+	end
+	return self.now() - lock.at < Saves.LOCK_TTL
 end
 
 -- Why a load failed: another server holds the lock, or the DataStore itself failed. "off" is a
