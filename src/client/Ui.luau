@@ -356,7 +356,65 @@ local function roomy(d: Instance)
 		list.Padding = UDim.new(0, 10)
 	end
 end
+-- A card, tile or row worth popping in when its menu opens: a sizeable box in a list or grid, or
+-- a raised tile (Ui.shadowed), not inside another one that pops.
+local function poppable(g: Instance): boolean
+	if not g:IsA("GuiObject") or g:IsA("TextLabel") or g:IsA("TextBox") or g:IsA("ScrollingFrame") or g:GetAttribute("Flat") then
+		return false
+	end
+	local f = g :: GuiObject
+	if f.Name == "Face" or f.Name == "Fill" or f.Name == "Side" or f.Name == "SoftDrop" or f.Name == "Base" then
+		return false
+	end
+	local parent = f.Parent
+	if not parent then
+		return false
+	end
+	local inList = parent:FindFirstChildOfClass("UIListLayout") ~= nil or parent:FindFirstChildOfClass("UIGridLayout") ~= nil
+	local raised = f:FindFirstChild("Face") ~= nil
+	if not (inList and (f.BackgroundTransparency < 1 or raised)) and not raised then
+		return false
+	end
+	local sz = f.Size
+	if not (sz.Y.Scale > 0 or sz.Y.Offset >= 30 or parent:FindFirstChildOfClass("UIGridLayout") ~= nil) then
+		return false
+	end
+	local p: Instance? = parent
+	while p do
+		if p:GetAttribute("Popped") then
+			return false
+		end
+		if p.Name == "Body" then
+			break
+		end
+		p = p.Parent
+	end
+	return true
+end
+-- Cards pop in one after another as a menu opens (the first moment only: a list redrawn later
+-- just appears, so a menu that updates itself never jiggles).
+local POP_WINDOW, POP_STEP, POP_MAX = 0.6, 0.035, 0.42
 function Ui.autoLift(root: Instance)
+	local born = os.clock()
+	local popped = 0
+	local function pop(d: Instance)
+		if not Motion.live() or os.clock() - born > POP_WINDOW or not poppable(d) then
+			return
+		end
+		local g = d :: GuiObject
+		g:SetAttribute("Popped", true)
+		local sc = Motion.scaleOf(g)
+		sc.Scale = 0.55
+		local delay = math.min(popped * POP_STEP, POP_MAX)
+		popped += 1
+		task.delay(delay, function()
+			if g.Parent then
+				Motion.tween(sc, 0.32, { Scale = 1 }, "Back")
+			else
+				sc.Scale = 1
+			end
+		end)
+	end
 	local function try(d: Instance)
 		if d.Parent and liftable(d) then
 			Ui.lift(d :: GuiObject, 3)
@@ -368,6 +426,7 @@ function Ui.autoLift(root: Instance)
 	local function check(d: Instance)
 		try(d)
 		task.defer(try, d)
+		task.defer(pop, d)
 	end
 	for _, d in root:GetDescendants() do
 		check(d)
@@ -440,7 +499,7 @@ end
 -- The web's green "buy" button (theme.css .buy): a green bevel with a dark green outline and white
 -- lettering. kind: "green", "garage" (the blue .alt), "broke" or "grey" (locked).
 local BUY_EDGE = { green = "#1d6b22", garage = "#123d8a", broke = "#8a1020", grey = "#b0bec5" }
-function Ui.buy(props: { [string]: any }, text: string, kind: string?, onClick: (() -> ())?, textSize: number?): (Frame, TextButton)
+local function plainBuy(props: { [string]: any }, text: string, kind: string?, onClick: (() -> ())?, textSize: number?): (Frame, TextButton)
 	local k = kind or "green"
 	local grey = k == "grey"
 	return Ui.button(props, k, onClick, {
@@ -456,6 +515,41 @@ function Ui.buy(props: { [string]: any }, text: string, kind: string?, onClick: 
 		textShadow = if grey then nil else 1.5,
 		textStrokeColor = Color3.fromHex("#0f2a12"),
 	})
+end
+-- (Ready-to-take buttons shine: see Ui.buy's wrapper below.)
+local READY = { "Collect", "Claim", "Redeem", "Open" }
+function Ui.buy(props: { [string]: any }, text: string, kind: string?, onClick: (() -> ())?, textSize: number?): (Frame, TextButton)
+	local shadow, face = plainBuy(props, text, kind, onClick, textSize)
+	if (kind or "green") == "green" then
+		for _, w in READY do
+			if string.find(text, w, 1, true) then
+				Ui.shine(face)
+				break
+			end
+		end
+	end
+	return shadow, face
+end
+
+-- A light that sweeps across a button now and then, and the words breathe: something is ready to
+-- take (Collect, Claim, a free roll). Off with Reduced Motion.
+function Ui.shine(face: GuiObject, every: number?)
+	local r = face:FindFirstChildOfClass("UICorner")
+	local shine = Ui.new("Frame", { Name = "Shine", ZIndex = 5, BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.35, Size = UDim2.fromScale(1, 1), Active = false, Parent = face }, {
+		Ui.new("UICorner", { CornerRadius = if r then r.CornerRadius else UDim.new(0, 12) }),
+	})
+	local grad = Ui.new("UIGradient", { Rotation = 20, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 1), NumberSequenceKeypoint.new(0.5, 0.2), NumberSequenceKeypoint.new(0.6, 1), NumberSequenceKeypoint.new(1, 1) }), Offset = Vector2.new(-1, 0), Parent = shine })
+	local label = face:FindFirstChild("Label") :: GuiObject?
+	local ls = if label then Motion.scaleOf(label) else nil
+	local period = every or 2.4
+	Motion.loop(face, function(t: number)
+		local k = (t % period) / 0.7
+		grad.Offset = Vector2.new(if k < 1 then -1 + 2 * k else 1, 0)
+		if ls then
+			ls.Scale = 1 + 0.05 * math.max(0, math.sin(t * 4))
+		end
+	end)
+	return shine
 end
 
 -- The red close button with a white X (theme.css .close).

@@ -1693,7 +1693,17 @@ do
 		if left then
 			left.Visible = true
 		end
-		shot("m-hud", nil)
+		-- PHONE=1: a phone on its side (844x390; render with SIZE=844x390).
+		local pw, ph = nil, nil
+		if process.env.PHONE then
+			pw, ph = 844, 390
+			game.Workspace.CurrentCamera.ViewportSize = roblox.Vector2.new(844, 390)
+			local root = hud.gui:FindFirstChild("Root")
+			-- (The HUD's phone floor, 0.66: 844x390 is 1279x591 of its units.)
+			root.Size = roblox.UDim2.fromOffset(1279, 591)
+			root:FindFirstChildOfClass("UIScale").Scale = 0.66
+		end
+		shot("m-hud", nil, pw, ph)
 		-- MENU_LIST=a,b,c: which menus (default Deals, Star Pass, the garage).
 		local list = { "deals", "season", "cars" }
 		if process.env.MENU_LIST then
@@ -1701,10 +1711,13 @@ do
 		end
 		for _, p in list do
 			hud.ctx.close()
-			hud.openPanel(p)
+			-- (name:arg opens a menu on a page, e.g. race:hub.)
+			local name, arg = string.match(p, "^([^:]+):?(.*)$")
+			hud.openPanel(name, if arg ~= "" then arg else nil)
+			p = string.gsub(p, ":", "-")
 			-- (Lune never fires DescendantAdded: raise the menu's cards as Roblox would.)
 			emu.require(client.Ui).liftAll(hud.gui)
-			shot(`m-{p}`, nil)
+			shot(`m-{p}`, nil, pw, ph)
 		end
 		hud.ctx.close()
 		process.exit(0)

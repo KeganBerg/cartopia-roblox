@@ -32,9 +32,9 @@ local UIMotion = {}
 UIMotion.Timing = {
 	overlayIn = 0.2, -- .overlay: ov-in .2s ease-out
 	overlayOut = 0.17, -- ov-out .17s ease-in
-	panelIn = 0.26, -- panel-in .26s cubic-bezier(.2,1,.3,1): from 24px lower, 94% size, transparent
+	panelIn = 0.34, -- pops open: from 24px lower and 82% size with a little overshoot (Back), fading in
 	panelOut = 0.17, -- panel-out .17s ease-in: to 18px lower, 95% size, transparent
-	sheetIn = 0.3, -- phones, sheet-in .3s: slides up from below the screen
+	sheetIn = 0.38, -- phones: slides up from below the screen and settles with a small bounce
 	sheetOut = 0.17, -- sheet-out .17s ease-in
 	stillWindow = 0.25, -- a menu opening within this of another closing is just there (Menus.tsx `still`)
 	press = 0.06, -- .big-btn:active: pushed 2px down while held
@@ -43,7 +43,7 @@ UIMotion.Timing = {
 	bump = 0.25, -- count-bump: from 135% back to 100%
 	shake = 0.3, -- pitShake: 5px left and right
 }
-UIMotion.Panel = { rise = 24, drop = 18, scaleIn = 0.94, scaleOut = 0.95 }
+UIMotion.Panel = { rise = 24, drop = 18, scaleIn = 0.82, scaleOut = 0.95 }
 -- maxGrow: the most a button grows past its edges under a mouse, in pixels a side. A 4% grow is
 -- a few pixels on a small button but sticks out of the menu (and over the next tab) on a wide one.
 UIMotion.Button = { pressDown = 2, pressScale = 0.96, hoverScale = 1.04, maxGrow = 3 }
@@ -225,14 +225,14 @@ function UIMotion.open(panel, opts)
 		panel.Position = UDim2.new(home.X.Scale, home.X.Offset, home.Y.Scale + 1, home.Y.Offset)
 		scale.Scale = 1
 		setFade(panel, 0)
-		tween(panel, T.sheetIn, QUINT_OUT, OUT, { Position = home })
+		tween(panel, T.sheetIn, Enum.EasingStyle.Back, OUT, { Position = home })
 	else
 		local P = UIMotion.Panel
 		panel.Position = home + UDim2.fromOffset(0, P.rise)
 		scale.Scale = P.scaleIn
 		setFade(panel, 1)
 		tween(panel, T.panelIn, QUINT_OUT, OUT, { Position = home })
-		tween(scale, T.panelIn, QUINT_OUT, OUT, { Scale = 1 })
+		tween(scale, T.panelIn, Enum.EasingStyle.Back, OUT, { Scale = 1 })
 		fadeTo(panel, T.panelIn * 0.6, OUT, 0)
 	end
 end
