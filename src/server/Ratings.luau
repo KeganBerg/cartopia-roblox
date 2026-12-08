@@ -20,6 +20,8 @@ Ratings.PRIOR_AVG = 3
 Ratings.PER_WEEK = 60
 Ratings.TOP = 10
 Ratings.HALL = 3
+-- Gems for last week's 1st, 2nd and 3rd (Kegan's pick, 2026-12-08), paid once a week.
+Ratings.PRIZES = { 100, 60, 30 }
 local FRESH = 60
 
 export type Backend = {
@@ -233,6 +235,35 @@ function Ratings.top(self: Ratings, week: string, count: number?): { Row }
 	end
 	self.cache[key] = { at = now, value = out, count = fetch }
 	return table.move(out, 1, math.min(want, #out), 1, {})
+end
+
+-- Takes a Hall of Fame prize: the gems for place (1-3) in week, once (0 when already taken or no
+-- prize). Kept in "TownPrizes_v1" (by player: the weeks paid).
+function Ratings.claimPrize(self: Ratings, week: string, userId: number, place: number): number
+	local gems = Ratings.PRIZES[place] or 0
+	if gems <= 0 then
+		return 0
+	end
+	local paid = false
+	local v = self:_update("TownPrizes_v1", tostring(userId), function(old: any): any
+		local t = if type(old) == "table" then old else {}
+		if t[week] then
+			return nil
+		end
+		t[week] = place
+		-- Only the last few weeks are kept.
+		local weeks = {}
+		for k in t do
+			table.insert(weeks, k)
+		end
+		table.sort(weeks)
+		for i = 1, #weeks - 8 do
+			t[weeks[i]] = nil
+		end
+		paid = true
+		return t
+	end)
+	return if paid and type(v) == "table" then gems else 0
 end
 
 -- The Hall of Fame: last week's top three.
