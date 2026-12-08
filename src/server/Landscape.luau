@@ -1,0 +1,373 @@
+--!strict
+--!native
+-- Builds the countryside round the shared world (shared/Landscape has its shape) into Roblox:
+-- the ground as Terrain (smooth hills, cuttings, the lake's water, the roads' asphalt laid into
+-- it, so nothing lies flat on anything else and nothing flickers), the bridge over the lake as
+-- parts, and the trees as the towns' own pine and oak models, scaled up.
+--
+-- Terrain draws cheaply (Roblox keeps a low-detail copy for far away, and streams the rest), and
+-- the trees stream in and out as players come near (StreamingMesh shows far ones as a rough
+-- copy). It's built in the background after the world, a slice at a time, so the server never
+-- stalls; the land past the ring road is only reached by driving out to it.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Land = require(Shared:WaitForChild("Landscape")) :: any
+
+local Landscape = {}
+
+local V = 4 -- a voxel's size
+local CHUNK = 32 -- voxels across a chunk (128 studs)
+local SAMPLE = 2 -- the shape is worked out every SAMPLE voxels (8 studs) and filled in between
+
+local MATERIALS: { [string]: Enum.Material } = {
+	Asphalt = Enum.Material.Asphalt,
+	Pavement = Enum.Material.Pavement,
+	Sand = Enum.Material.Sand,
+	Snow = Enum.Material.Snow,
+	Rock = Enum.Material.Rock,
+	Ground = Enum.Material.Ground,
+	Grass = Enum.Material.Grass,
+}
+
+-- The Terrain's colours: the meadow's own green (frosted in winter) so the land runs on from the
+-- towns' ground, the world roads' asphalt and kerbs, and natural rock, sand and snow.
+local function colours(terrain: Terrain, meadow: Color3)
+	terrain:SetMaterialColor(Enum.Material.Grass, meadow)
+	terrain:SetMaterialColor(Enum.Material.Ground, meadow:Lerp(Color3.fromHex("#6d5a45"), 0.55))
+	terrain:SetMaterialColor(Enum.Material.Asphalt, Color3.fromHex("#8a9097"))
+	terrain:SetMaterialColor(Enum.Material.Pavement, Color3.fromHex("#d6d2c8"))
+	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromHex("#8a8580"))
+	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromHex("#d9c9a0"))
+	terrain:SetMaterialColor(Enum.Material.Snow, Color3.fromHex("#f4f7fa"))
+	terrain:SetMaterialColor(Enum.Material.Glacier, Color3.fromHex("#b9e1f5"))
+	terrain.WaterColor = Color3.fromHex("#2f8fb5")
+	terrain.WaterTransparency = 0.35
+	terrain.WaterWaveSize = 0.08
+	terrain.WaterWaveSpeed = 6
+	terrain.WaterReflectance = 0.6
+	-- No grass blades: thousands of them, all over the land, cost every screen.
+	terrain.Decoration = false
+end
+
+-- One chunk of ground: x0, z0 its corner (studs, on the voxel grid).
+local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
+	-- Samples every SAMPLE voxels, one row past each side (for slopes and cliff sides).
+	local ns = CHUNK // SAMPLE + 3
+	local hs: { { number } } = {}
+	local roads: { { number } } = {}
+	local lakes: { { number } } = {}
+	local any = false
+	for i = 1, ns do
+		local hr, rr, lr = {}, {}, {}
+		for j = 1, ns do
+			local x, z = x0 + (i - 2) * SAMPLE * V, z0 + (j - 2) * SAMPLE * V
+			if Land.inside(x, z) or Land.inside(x + SAMPLE * V, z + SAMPLE * V) then
+				any = true
+			end
+			local s = Land.sample(x, z)
+			hr[j], rr[j], lr[j] = s.h, s.road, s.lake
+		end
+		hs[i], roads[i], lakes[i] = hr, rr, lr
+	end
+	if not any then
+		return
+	end
+	-- Each voxel column's values, filled in between the samples. (u, v: voxel columns from the
+	-- chunk's corner, -1..CHUNK so the edges see their neighbours.)
+	local function at(grid: { { number } }, u: number, v: number): number
+		-- (Sample i sits at voxel (i - 2) * SAMPLE's corner; a column's middle is half a voxel in.)
+		local fu, fv = u / SAMPLE + 2 + 0.5 / SAMPLE, v / SAMPLE + 2 + 0.5 / SAMPLE
+		local iu, iv = math.clamp(math.floor(fu), 1, ns - 1), math.clamp(math.floor(fv), 1, ns - 1)
+		local tu, tv = fu - iu, fv - iv
+		local a, b = grid[iu][iv], grid[iu + 1][iv]
+		local c, d = grid[iu][iv + 1], grid[iu + 1][iv + 1]
+		return (a + (b - a) * tu) + ((c + (d - c) * tu) - (a + (b - a) * tu)) * tv
+	end
+	local H: { { number } } = {}
+	for u = -1, CHUNK do
+		local row = {}
+		for v = -1, CHUNK do
+			row[v + 2] = at(hs, u, v)
+		end
+		H[u + 2] = row
+	end
+	local top, bottom = -math.huge, math.huge
+	local tops: { { number } } = {}
+	local floors: { { number } } = {}
+	local mats: { { Enum.Material } } = {}
+	local wet: { { boolean } } = {}
+	for u = 0, CHUNK - 1 do
+		local tr, fr, mr, wr = {}, {}, {}, {}
+		for v = 0, CHUNK - 1 do
+			local x, z = x0 + u * V + V / 2, z0 + v * V + V / 2
+			local h = H[u + 2][v + 2]
+			if not Land.inside(x, z) then
+				tr[v + 1] = nil :: any
+				continue
+			end
+			local l, r, dn, up = H[u + 1][v + 2], H[u + 3][v + 2], H[u + 2][v + 1], H[u + 2][v + 3]
+			local slope = math.sqrt((r - l) ^ 2 + (up - dn) ^ 2) / (2 * V)
+			local s = { h = h, road = at(roads, u, v), lake = at(lakes, u, v) }
+			local m = MATERIALS[Land.material(x, z, s, slope, season)] or Enum.Material.Grass
+			local water = s.lake < 1 and h < Land.WATER
+			-- Solid down past the lowest neighbour, so cliffs and cuttings have sides; no deeper.
+			local low = math.min(h, l, r, dn, up) - 12
+			tr[v + 1], fr[v + 1], mr[v + 1], wr[v + 1] = h, low, m, water
+			top = math.max(top, if water then Land.WATER else h)
+			bottom = math.min(bottom, low)
+		end
+		tops[u + 1], floors[u + 1], mats[u + 1], wet[u + 1] = tr, fr, mr, wr
+	end
+	if top == -math.huge then
+		return
+	end
+	local y0 = math.floor(bottom / V) * V
+	local y1 = math.ceil((top + V) / V) * V
+	local ny = (y1 - y0) // V
+	local material, occupancy = {}, {}
+	local Air, Water = Enum.Material.Air, Enum.Material.Water
+	local frozen = season == "winter"
+	for u = 1, CHUNK do
+		local mx, ox = {}, {}
+		for y = 1, ny do
+			local my, oy = table.create(CHUNK, Air), table.create(CHUNK, 0)
+			mx[y], ox[y] = my, oy
+		end
+		material[u], occupancy[u] = mx, ox
+		for v = 1, CHUNK do
+			local h = tops[u][v]
+			if h == nil then
+				continue
+			end
+			local floor, m, water = floors[u][v], mats[u][v], wet[u][v]
+			for y = 1, ny do
+				local lo = y0 + (y - 1) * V
+				local hi = lo + V
+				if hi <= floor then
+					continue
+				end
+				local solid = math.clamp((h - lo) / V, 0, 1)
+				if solid > 0 then
+					-- The top two voxels are the surface's material; under that, rock (cuttings
+					-- show stone) except under roads, which sit on packed ground.
+					local deep = h - hi > V * 1.5
+					local fill = if not deep then m elseif m == Enum.Material.Asphalt or m == Enum.Material.Pavement then Enum.Material.Ground elseif m == Enum.Material.Sand then Enum.Material.Sand else Enum.Material.Rock
+					if water and solid < 0.5 then
+						-- Mostly lake: water, not a sliver of ground.
+						material[u][y][v], occupancy[u][y][v] = Water, 1
+					else
+						material[u][y][v], occupancy[u][y][v] = fill, solid
+					end
+				elseif water and lo < Land.WATER then
+					local level = math.clamp((Land.WATER - lo) / V, 0, 1)
+					if frozen and hi >= Land.WATER then
+						-- Winter: the lake's top is ice, solid enough to drive on.
+						material[u][y][v], occupancy[u][y][v] = Enum.Material.Glacier, level
+					else
+						material[u][y][v], occupancy[u][y][v] = Water, if hi >= Land.WATER then level else 1
+					end
+				end
+			end
+		end
+	end
+	local region = Region3.new(Vector3.new(x0, y0, z0), Vector3.new(x0 + CHUNK * V, y1, z0 + CHUNK * V))
+	terrain:WriteVoxels(region, V, material, occupancy)
+end
+
+-- The bridge over the lake: a straight deck along the loop, with pale walkways beside it at the
+-- same top (not on it), red railings, pillars down into the lake, and two red towers with cables.
+local function bridge(parent: Instance)
+	local b = Land.BRIDGE
+	local m = Instance.new("Model")
+	m.Name = "Bridge"
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	local RED = Color3.fromHex("#c62828")
+	local function part(name: string, size: Vector3, at: Vector3, color: Color3, material: Enum.Material?): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Anchored = true
+		p.Size = size
+		p.Position = at
+		p.Color = color
+		p.Material = material or Enum.Material.SmoothPlastic
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.CanTouch = false
+		p.Parent = m
+		return p
+	end
+	local top = -0.6 + Land.DECK
+	local length = b.z1 - b.z0
+	local mid = (b.z0 + b.z1) / 2
+	part("Road", Vector3.new(Land.ROAD_HALF * 2, 2, length), Vector3.new(b.x, top - 1, mid), Color3.fromHex("#8a9097"))
+	for _, side in { -1, 1 } do
+		local walkX = b.x + side * (Land.ROAD_HALF + 2)
+		part("Walk", Vector3.new(4, 2, length), Vector3.new(walkX, top - 1, mid), Color3.fromHex("#d6d2c8"), Enum.Material.Pavement)
+		-- Railings: a top rail on posts.
+		local railX = b.x + side * (Land.ROAD_HALF + 4.5)
+		part("Rail", Vector3.new(1, 1, length), Vector3.new(railX, top + 4, mid), RED)
+		part("Rail", Vector3.new(1, 0.6, length), Vector3.new(railX, top + 2, mid), RED).CanCollide = false
+		local z = b.z0 + 8
+		while z < b.z1 do
+			part("Post", Vector3.new(1, 4.5, 1), Vector3.new(railX, top + 2.25, z), RED).CanCollide = false
+			z += 48
+		end
+	end
+	-- Pillars, in pairs, down into the lake bed.
+	local z = b.z0 + 80
+	while z < b.z1 - 40 do
+		for _, side in { -1, 1 } do
+			local p = part("Pillar", Vector3.new(50, 7, 7), Vector3.new(b.x + side * 9, top - 2 - 25, z) , Color3.fromHex("#b0aaa0"), Enum.Material.Concrete)
+			p.Shape = Enum.PartType.Cylinder
+			p.CFrame = CFrame.new(p.Position) * CFrame.Angles(0, 0, math.pi / 2)
+		end
+		part("Beam", Vector3.new(Land.ROAD_HALF * 2 + 8, 2.5, 6), Vector3.new(b.x, top - 3.25, z), Color3.fromHex("#b0aaa0"), Enum.Material.Concrete)
+		z += 128
+	end
+	-- Two towers astride the road, with cables down to the deck either side of each.
+	local TOWER = 78
+	for _, tz in { mid - 230, mid + 230 } do
+		for _, side in { -1, 1 } do
+			local tx = b.x + side * (Land.ROAD_HALF + 7)
+			part("Tower", Vector3.new(5, TOWER, 5), Vector3.new(tx, top + TOWER / 2 - 2, tz), RED)
+			for _, dir in { -1, 1 } do
+				for k = 1, 3 do
+					local foot = Vector3.new(tx, top + 4.5, tz + dir * (40 + k * 45))
+					local head = Vector3.new(tx, top + TOWER - 8 - k * 4, tz)
+					local cable = part("Cable", Vector3.new(0.6, 0.6, (head - foot).Magnitude), (head + foot) / 2, Color3.fromHex("#eeeeee"))
+					cable.CFrame = CFrame.lookAt((head + foot) / 2, head)
+					cable.CanCollide = false
+					cable.CanQuery = false
+				end
+			end
+		end
+		part("Crossbeam", Vector3.new(Land.ROAD_HALF * 2 + 19, 4, 5), Vector3.new(b.x, top + TOWER - 6, tz), RED)
+		part("Crossbeam", Vector3.new(Land.ROAD_HALF * 2 + 19, 3, 4), Vector3.new(b.x, top + TOWER - 26, tz), RED)
+	end
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CastShadow = d.Name == "Tower" or d.Name == "Road"
+		end
+	end
+	m.Parent = parent
+	return m
+end
+
+-- The trees: the towns' own pine and oak (Shared.Models), scaled up, in streamed groups of
+-- 600 studs square. Parts the season leaves out (Catalog.SEASON_HIDE, "Hide") are dropped, and in
+-- winter the pines wear their snow.
+local function trees(parent: Instance, season: string?)
+	local Models = Shared:WaitForChild("Models")
+	local Builder = require(Models:WaitForChild("Builder")) :: any
+	local folder = Instance.new("Folder")
+	folder.Name = "Trees"
+	folder.Parent = parent
+	local groups: { [string]: Model } = {}
+	local GROUP = 600
+	local names = { pine = "pine@1", oak = "tree@1" }
+	local made = 0
+	for _, t in Land.trees(season) do
+		local x, z, y, kind, scale, turn = t[1], t[2], t[3], t[4], t[5], t[6]
+		local tree = Builder.build(names[kind])
+		if not tree then
+			continue
+		end
+		-- Never stand-in boxes for a tree whose meshes didn't load.
+		if Builder.boxed(tree) then
+			tree:Destroy()
+			continue
+		end
+		if season then
+			for _, d in tree:GetDescendants() do
+				local hide = d:GetAttribute("Hide")
+				if typeof(hide) == "string" and string.find(hide, season, 1, true) then
+					d:Destroy()
+				end
+			end
+			local extra = Builder.build(`season:{names[kind]}:{season}`)
+			if extra then
+				for _, d in extra:GetChildren() do
+					d.Parent = tree
+				end
+				extra:Destroy()
+			end
+		end
+		for _, d in tree:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+				d.CanTouch = false
+				d.CanQuery = false
+				-- Trunks stop cars; the boughs above don't matter.
+				d.CanCollide = false
+				-- Hundreds of shadows over the hills cost more than they show.
+				d.CastShadow = false
+			end
+		end
+		tree:ScaleTo(scale)
+		-- A little sunk, so the trunk stands in the slope.
+		tree:PivotTo(CFrame.new(x, y - 1.5, z) * CFrame.Angles(0, turn, 0))
+		local key = `{x // GROUP},{z // GROUP}`
+		local group = groups[key]
+		if not group then
+			group = Instance.new("Model")
+			group.Name = `Trees{key}`
+			group.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
+			group.Parent = folder
+			groups[key] = group
+		end
+		tree.Parent = group
+		made += 1
+		if made % 40 == 0 then
+			task.wait()
+		end
+	end
+end
+
+-- Builds the countryside into workspace (Terrain) and parent (the bridge and trees), in the
+-- background. meadow: the towns' meadow colour; season: Catalog.SEASON; meshes: waits till the
+-- mesh packs are in (the trees are built from them).
+function Landscape.build(parent: Instance, meadow: Color3, season: string?, meshes: (() -> ())?)
+	local terrain = workspace.Terrain
+	colours(terrain, meadow)
+	local folder = Instance.new("Folder")
+	folder.Name = "Landscape"
+	folder.Parent = parent
+	bridge(folder)
+	task.spawn(function()
+		local started = os.clock()
+		local R = Land.REACH
+		local lo = math.floor(-R / (CHUNK * V)) * CHUNK * V
+		local hi = math.ceil(R / (CHUNK * V)) * CHUNK * V
+		local inner = Land.INNER - CHUNK * V
+		local budget = os.clock()
+		local x = lo
+		while x < hi do
+			local z = lo
+			while z < hi do
+				-- Chunks wholly inside the ring road have nothing to fill.
+				if math.max(math.abs(x), math.abs(x + CHUNK * V)) > inner or math.max(math.abs(z), math.abs(z + CHUNK * V)) > inner then
+					chunk(terrain, x, z, season)
+					-- A slice of the server's time each frame, no more.
+					if os.clock() - budget > 0.012 then
+						RunService.Heartbeat:Wait()
+						budget = os.clock()
+					end
+				end
+				z += CHUNK * V
+			end
+			x += CHUNK * V
+		end
+		folder:SetAttribute("TerrainSeconds", math.floor((os.clock() - started) * 10) / 10)
+		if meshes then
+			meshes()
+		end
+		trees(folder, season)
+		folder:SetAttribute("Ready", true)
+	end)
+	return folder
+end
+
+return Landscape

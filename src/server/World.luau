@@ -32,6 +32,11 @@ local HUB = 520 -- the hub's square, across
 local LOT = 480 -- a new town's land, across (START_LAND: 3 by 3 plots of 160 studs)
 local KERB = 3
 local TOWN = 560 -- how far a town's land reaches from its middle (land plots -2..4)
+-- The countryside past the last ring road (shared/Landscape, built by server/Landscape): the
+-- ground reaches this far past the last ring road's middle. (tools/models/build.mjs and
+-- client/Horizon read it too, to push the far land out past it.)
+local OUTSKIRTS = 1200
+World.OUTSKIRTS = OUTSKIRTS
 -- The plain ground under everything, only there so nothing falls out of the world: every bit of
 -- it is covered (meadow, roads, the hub, the plots, the towns), so it lies far under all of them.
 -- Even 0.5 studs under the meadow, it flickered through it far off. (client/Horizon's apron round
@@ -160,13 +165,19 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	-- each plot outside its town's land (+-560), round the hub's square and its spokes, and past
 	-- the last ring. A free plot's town land gets its own pieces round its lawn, taken away when
 	-- it's claimed (setOwner), when the town draws meadow on its own unbought land (TownView).
-	local reach = (RINGS + 0.5) * World.PITCH + 600
+	local reach = (RINGS + 0.5) * World.PITCH + OUTSKIRTS
+	root:SetAttribute("Reach", reach)
 	local TILE = 2000 -- a part is at most 2,048 studs
 	local n = math.ceil(reach * 2 / TILE)
 	local size = reach * 2 / n
-	for ix = 0, n - 1 do
-		for iz = 0, n - 1 do
-			part(ground, "Base", Vector3.new(size, 4, size), CFrame.new(-reach + (ix + 0.5) * size, BASE_TOP - 2, -reach + (iz + 0.5) * size), meadow)
+	-- The plain ground only reaches a little past the last ring road: the countryside past it is
+	-- Terrain, solid of itself, with a lake (that a flat floor would show through).
+	local baseReach = (RINGS + 0.5) * World.PITCH + World.ROAD_W / 2 + KERB + 60
+	local nb = math.ceil(baseReach * 2 / TILE)
+	local bsize = baseReach * 2 / nb
+	for ix = 0, nb - 1 do
+		for iz = 0, nb - 1 do
+			part(ground, "Base", Vector3.new(bsize, 4, bsize), CFrame.new(-baseReach + (ix + 0.5) * bsize, BASE_TOP - 2, -baseReach + (iz + 0.5) * bsize), meadow)
 		end
 	end
 	-- Invisible walls round the ground's edge, so no one drives off the end of the world.
@@ -248,9 +259,7 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 			quad(spokeEdge, HUB / 2, HUB / 2, verge)
 		end
 	end
-	-- Past the last ring road.
-	local last = (RINGS + 0.5) * World.PITCH + World.ROAD_W / 2 + KERB
-	frame(ground, 0, 0, last, reach)
+	-- (Past the last ring road is the countryside: server/Landscape.)
 
 	-- Roads along every gap between plots, out to the last ring, and round the hub: the town's
 	-- asphalt (TownView ASPHALT) between pale kerbs, white edge lines and a yellow middle line.

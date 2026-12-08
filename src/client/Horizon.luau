@@ -118,15 +118,12 @@ local APRON_TOP = -24
 local APRON_IN, APRON_OUT = 500, 900
 
 -- How far (studs, each way from its middle) the shared world's ground reaches, or nil outside it.
--- As server/World works it out: half a plot past the last ring, and 600 more.
+-- As server/World works it out (its Reach attribute): half a plot past the last ring, and the
+-- countryside's width (World.OUTSKIRTS) more.
 local function worldReach(): number?
 	local world = workspace:FindFirstChild("World")
-	local pitch = world and world:GetAttribute("Pitch")
-	local rings = world and world:GetAttribute("Rings")
-	if type(pitch) ~= "number" or type(rings) ~= "number" then
-		return nil
-	end
-	return (rings + 0.5) * pitch + 600
+	local reach = world and world:GetAttribute("Reach")
+	return if type(reach) == "number" then reach else nil
 end
 
 -- The frame of meadow under the seam, from APRON_IN inside the ground's edge to APRON_OUT past

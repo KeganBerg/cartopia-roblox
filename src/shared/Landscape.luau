@@ -1,0 +1,461 @@
+--!strict
+--!native
+-- The countryside round the shared world (server/World): a band of land past the last ring road,
+-- out to the world's edge, with something different on each side and a road looping through it.
+--
+--   north  a mountain pass: snowy peaks behind, high hills in front, the road climbing between
+--   east   a lake, crossed by a long bridge, with lower mountains behind it
+--   south  a pine forest on rolling hills
+--   west   rolling hills dotted with trees
+--
+-- The Country Loop runs right round the band (a rounded square, wiggling gently), and four
+-- straight roads join it to the ring road, each carrying on one of the grid's road lines.
+--
+-- Everything here is plain arithmetic (no Roblox calls), so the tests and the preview tools can
+-- use it: the ground's height and what it's made of at any (x, z), where the roads, the bridge and
+-- the trees are. server/Landscape turns it into Roblox Terrain and parts.
+--
+-- Rules it keeps:
+-- - The ring road and everything inside it stay as they are: the land starts flat beside the
+--   ring road's kerb (just under it) and only rises past a verge.
+-- - It sinks back to the ground's level at the world's edge, where the far land (client/Horizon)
+-- 	 carries on from the same level.
+-- - The road's grades are gentle (under 6 degrees), so cars driven as walking avatars (server/Drive)
+--   climb them easily.
+
+local Landscape = {}
+
+-- Kept in step with server/World (tests/landscape checks): the plots' pitch, rings, road width
+-- and kerb, and how far the ground reaches past the last ring road's middle.
+Landscape.PITCH = 1400
+Landscape.RINGS = 2
+Landscape.OUTSKIRTS = 1200
+local RING = (Landscape.RINGS + 0.5) * Landscape.PITCH -- the last ring road's middle line
+Landscape.INNER = RING + 22 + 3 -- its outer kerb: the band starts here
+Landscape.REACH = RING + Landscape.OUTSKIRTS -- the world's edge
+local BAND = Landscape.REACH - Landscape.INNER
+
+Landscape.WATER = -2 -- the lake's surface
+Landscape.ROAD_HALF = 14 -- the loop is 28 studs across (asphalt)
+Landscape.SHOULDER = 17.5 -- with a pale verge to here
+local BED = 20 -- land this close to a road lies at the road's level
+local ROAD0 = -0.6 -- the roads' top where they leave the ring road (its top is -0.5)
+local GROUND0 = -1.2 -- the land beside the ring road, just under its kerb (top -0.8)
+local EDGE_Y = -3 -- the land at the world's edge, a little under the far land's first ring
+
+-- The loop: a square of half-side LOOP with corners rounded to CORNER.
+local LOOP = Landscape.INNER + 435
+local CORNER = 560
+local WIGGLE = 70
+
+-- The lake, on the east side, and the bridge across it along the loop (x = LOOP).
+local LAKE_X, LAKE_Z, LAKE_A, LAKE_B = LOOP + 120, -650, 360, 600
+Landscape.DECK = 9 -- the bridge's road top over the roads' start level
+Landscape.BRIDGE = { x = LOOP, z0 = LAKE_Z - 640, z1 = LAKE_Z + 640 }
+local RAMP = 170
+
+-- ---------------------------------------------------------------------------------------------
+-- Noise (our own, so plain Luau and Roblox give the same land)
+
+local function hash(ix: number, iz: number, seed: number): number
+	local n = bit32.bxor(ix * 73856093 % 4294967296, iz * 19349663 % 4294967296, seed * 83492791 % 4294967296)
+	n = bit32.bxor(n, bit32.rshift(n, 13))
+	n = (n * 1103515) % 4294967296
+	n = bit32.bxor(n, bit32.rshift(n, 16))
+	return n / 4294967296
+end
+Landscape.hash = hash
+
+local function smooth(e0: number, e1: number, x: number): number
+	local t = math.clamp((x - e0) / (e1 - e0), 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+local function lerp(a: number, b: number, t: number): number
+	return a + (b - a) * t
+end
+
+-- Smooth value noise, 0..1.
+local function vnoise(x: number, z: number, seed: number): number
+	local ix, iz = math.floor(x), math.floor(z)
+	local fx, fz = x - ix, z - iz
+	local ux, uz = fx * fx * (3 - 2 * fx), fz * fz * (3 - 2 * fz)
+	local a, b = hash(ix, iz, seed), hash(ix + 1, iz, seed)
+	local c, d = hash(ix, iz + 1, seed), hash(ix + 1, iz + 1, seed)
+	return lerp(lerp(a, b, ux), lerp(c, d, ux), uz)
+end
+
+-- Layers of it, finer and fainter each time, 0..1.
+local function fbm(x: number, z: number, seed: number, octaves: number): number
+	local sum, amp, norm = 0, 0.5, 0
+	for o = 1, octaves do
+		sum += vnoise(x, z, seed + o * 17) * amp
+		norm += amp
+		amp *= 0.5
+		x, z = x * 2.03 + 11.7, z * 2.03 - 5.3
+	end
+	return sum / norm
+end
+
+-- Sharp ridges (mountains), 0..1.
+local function ridge(x: number, z: number, seed: number, octaves: number): number
+	local sum, amp, norm, weight = 0, 0.5, 0, 1
+	for o = 1, octaves do
+		local n = 1 - math.abs(vnoise(x, z, seed + o * 31) * 2 - 1)
+		n = n * n * weight
+		weight = math.clamp(n * 1.6, 0, 1)
+		sum += n * amp
+		norm += amp
+		amp *= 0.5
+		x, z = x * 2.11 - 7.1, z * 2.11 + 3.9
+	end
+	return sum / norm
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Sides: how much of each side's look a point has (they blend round the corners).
+
+local function sides(x: number, z: number): (number, number, number, number)
+	local r = math.max(1, math.sqrt(x * x + z * z))
+	local cx, cz = x / r, z / r
+	local n, s = math.max(0, -cz), math.max(0, cz)
+	local e, w = math.max(0, cx), math.max(0, -cx)
+	n, s, e, w = n * n, s * s, e * e, w * w
+	local sum = n + s + e + w
+	return n / sum, e / sum, s / sum, w / sum
+end
+
+-- How far into the lake (x, z) is: under 1 is water, 1..1.6 its shore.
+local function lakeQ(x: number, z: number): number
+	local dx, dz = (x - LAKE_X) / LAKE_A, (z - LAKE_Z) / LAKE_B
+	local q = dx * dx + dz * dz
+	if q > 4 then
+		return q
+	end
+	return q * (1 + 0.3 * (fbm(x / 220, z / 220, 40, 3) - 0.5))
+end
+Landscape.lakeQ = lakeQ
+
+-- ---------------------------------------------------------------------------------------------
+-- The roads: polylines of points { x, z, top } (top: the road's top there).
+
+-- The loop's own height over ROAD0 at (x, z) on it.
+local function loopRise(x: number, z: number): number
+	local r = math.max(1, math.sqrt(x * x + z * z))
+	local north, south = smooth(0.5, 0.8, -z / r), smooth(0.5, 0.8, z / r)
+	local east, west = smooth(0.5, 0.8, x / r), smooth(0.5, 0.8, -x / r)
+	local rise = 0
+	-- The pass: one long climb to 95 studs and down again, centred west of the north road.
+	local u = (x + 900) / 1700
+	if math.abs(u) < 1 then
+		rise += 95 * 0.5 * (1 + math.cos(math.pi * u)) * north
+	end
+	-- Up and down the forest's hills.
+	rise += 14 * (1 + math.sin(x * 2 * math.pi / 1400)) * south
+	rise += 10 * (1 + math.sin(z * 2 * math.pi / 1100 + 1)) * west
+	-- Up onto the bridge.
+	local off = math.abs(z - LAKE_Z) - (Landscape.BRIDGE.z1 - LAKE_Z)
+	rise += Landscape.DECK * (1 - smooth(0, RAMP, off)) * east
+	return rise
+end
+
+-- How far the loop wiggles out from its square at (x, z): not at all along the bridge.
+local function wiggleAt(s: number, x: number, z: number): number
+	local nearLake = 1 - smooth(Landscape.BRIDGE.z1 - LAKE_Z + RAMP, Landscape.BRIDGE.z1 - LAKE_Z + RAMP + 300, math.abs(z - LAKE_Z))
+	local east = smooth(0.5, 0.8, x / math.max(1, math.sqrt(x * x + z * z)))
+	return WIGGLE * math.sin(s * 2 * math.pi / 1650 + 0.7) * (1 - nearLake * east)
+end
+
+local STEP = 10
+local function buildLoop(): { { number } }
+	-- Walk the rounded square anticlockwise (seen from above with z down) from the middle of the
+	-- east side, a point every STEP studs, then push each out by the wiggle.
+	local pts: { { number } } = {}
+	local straight = LOOP - CORNER
+	local s = 0
+	local function add(x: number, z: number, nx: number, nz: number)
+		local w = wiggleAt(s, x, z)
+		local px, pz = x + nx * w, z + nz * w
+		table.insert(pts, { px, pz, ROAD0 + loopRise(px, pz) })
+	end
+	-- Four sides, each a straight and then a quarter round the next corner.
+	local dirs = { { 0, 1 }, { -1, 0 }, { 0, -1 }, { 1, 0 } } -- along: +z, -x, -z, +x
+	local outs = { { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 } } -- the side's outward normal
+	for k = 1, 4 do
+		local d, o = dirs[k], outs[k]
+		-- The straight: from -straight to +straight along d, at LOOP along o.
+		local from = if k == 1 then 0 else -straight
+		local to = straight
+		local t = from
+		while t < to do
+			add(o[1] * LOOP + d[1] * t, o[2] * LOOP + d[2] * t, o[1], o[2])
+			t += STEP
+			s += STEP
+		end
+		-- The corner: round from normal o to the next side's normal.
+		local o2 = outs[k % 4 + 1]
+		local cx, cz = (o[1] + o2[1]) * straight, (o[2] + o2[2]) * straight
+		local a0 = math.atan2(o[2], o[1])
+		local a1 = math.atan2(o2[2], o2[1])
+		if a1 < a0 then
+			a1 += 2 * math.pi
+		end
+		local arc = (a1 - a0) * CORNER
+		local steps = math.ceil(arc / STEP)
+		for q = 0, steps - 1 do
+			local a = a0 + (a1 - a0) * q / steps
+			add(cx + math.cos(a) * CORNER, cz + math.sin(a) * CORNER, math.cos(a), math.sin(a))
+			s += arc / steps
+		end
+		if k == 4 then
+			-- Back along the east side's first half.
+			local tt = -straight
+			while tt < 0 do
+				add(o2[1] * LOOP + dirs[1][1] * tt, o2[2] * LOOP + dirs[1][2] * tt, o2[1], o2[2])
+				tt += STEP
+				s += STEP
+			end
+		end
+	end
+	table.insert(pts, pts[1])
+	return pts
+end
+
+-- The four roads in from the ring road: along the grid lines x = 2100 (north), z = 2100 (east),
+-- x = -2100 (south), z = -2100 (west), from the ring road's kerb to the loop.
+local JOINS: { { any } } = { { 2100, -1, "x" }, { 2100, 1, "z" }, { -2100, 1, "x" }, { -2100, -1, "z" } }
+
+local function buildRoads(): { { { number } } }
+	local loop = buildLoop()
+	local roads = { loop }
+	for _, j in JOINS do
+		local line, sign, axis = j[1], j[2], j[3]
+		-- Where the loop crosses the line: the loop point closest to it on that side.
+		local best, bestD = nil, math.huge
+		for _, p in loop do
+			local along, across = if axis == "x" then p[1] else p[2], if axis == "x" then p[2] else p[1]
+			if across * sign > 0 then
+				local d = math.abs(along - line)
+				if d < bestD then
+					best, bestD = p, d
+				end
+			end
+		end
+		assert(best, "the loop never crosses a join")
+		local endAcross = if axis == "x" then best[2] else best[1]
+		local startAcross = sign * (Landscape.INNER - 4)
+		local length = math.abs(endAcross - startAcross)
+		local n = math.ceil(length / STEP)
+		local pts = {}
+		for q = 0, n do
+			local f = q / n
+			local across = lerp(startAcross, endAcross, f)
+			-- Level for a verge first, then an even climb to meet the loop.
+			local top = lerp(ROAD0, best[3], smooth(0.12, 1, f))
+			if axis == "x" then
+				table.insert(pts, { line, across, top })
+			else
+				table.insert(pts, { across, line, top })
+			end
+		end
+		-- Onto the loop's own middle.
+		pts[#pts] = { best[1], best[2], best[3] }
+		table.insert(roads, pts)
+	end
+	return roads
+end
+
+local ROADS = buildRoads()
+Landscape.ROADS = ROADS
+
+-- Segments bucketed by 100-stud cell, so the nearest road is found quickly.
+local CELL = 100
+local buckets: { [number]: { { number } } } = {}
+local function key(cx: number, cz: number): number
+	return (cx + 1000) * 4096 + (cz + 1000)
+end
+for _, road in ROADS do
+	for i = 1, #road - 1 do
+		local a, b = road[i], road[i + 1]
+		local seg = { a[1], a[2], a[3], b[1], b[2], b[3] }
+		local reachOut = BED + 260 -- the widest a road's embankment blends out
+		local x0, x1 = math.floor((math.min(a[1], b[1]) - reachOut) / CELL), math.floor((math.max(a[1], b[1]) + reachOut) / CELL)
+		local z0, z1 = math.floor((math.min(a[2], b[2]) - reachOut) / CELL), math.floor((math.max(a[2], b[2]) + reachOut) / CELL)
+		for cx = x0, x1 do
+			for cz = z0, z1 do
+				local k = key(cx, cz)
+				local list = buckets[k]
+				if not list then
+					list = {}
+					buckets[k] = list
+				end
+				table.insert(list, seg)
+			end
+		end
+	end
+end
+
+-- The nearest road to (x, z): how far its middle is, and its top there (or huge, nil far away).
+function Landscape.road(x: number, z: number): (number, number?)
+	local list = buckets[key(math.floor(x / CELL), math.floor(z / CELL))]
+	if not list then
+		return math.huge, nil
+	end
+	local bestD, bestTop = math.huge, nil
+	for _, s in list do
+		local dx, dz = s[4] - s[1], s[5] - s[2]
+		local len2 = dx * dx + dz * dz
+		local t = if len2 > 0 then math.clamp(((x - s[1]) * dx + (z - s[2]) * dz) / len2, 0, 1) else 0
+		local px, pz = s[1] + dx * t - x, s[2] + dz * t - z
+		local d = math.sqrt(px * px + pz * pz)
+		if d < bestD then
+			bestD, bestTop = d, s[3] + (s[6] - s[3]) * t
+		end
+	end
+	return bestD, bestTop
+end
+
+-- Whether (x, z) is under the bridge (the loop's stretch over the lake, and the land just round
+-- it), where the ground isn't levelled to the road.
+function Landscape.underBridge(x: number, z: number): boolean
+	local b = Landscape.BRIDGE
+	return math.abs(x - b.x) < BED + 30 and z > b.z0 and z < b.z1
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The ground
+
+-- Whether (x, z) is in the band at all (past the ring road's kerb, inside the world's edge).
+function Landscape.inside(x: number, z: number): boolean
+	local m = math.max(math.abs(x), math.abs(z))
+	return m >= Landscape.INNER and m <= Landscape.REACH
+end
+
+-- The land's own shape at (x, z), before the roads level it.
+local function natural(x: number, z: number): number
+	local m = math.max(math.abs(x), math.abs(z))
+	local t = m - Landscape.INNER
+	local n, e, s, w = sides(x, z)
+	local rise = smooth(40, 280, t) -- a level verge beside the ring road first
+	local fall = 1 - smooth(BAND - 300, BAND - 6, t) -- and down to the edge
+	local behind = smooth(470, 760, t) -- past the loop
+	-- Rolling hills everywhere, higher in the west and south.
+	local hills = 48 * fbm(x / 400, z / 400, 1, 4) * (0.5 * n + 0.6 * e + 1.2 * s + 1.5 * w)
+	-- The pass's high hills, in front of the road in the north.
+	local front = 150 * n * n * ridge(x / 520, z / 520, 3, 4) * smooth(60, 300, t)
+	-- Mountains behind the loop: tallest and snowiest in the north.
+	local peaks = ridge(x / 760, z / 760, 2, 5)
+	local mountains = (430 * n + 270 * e + 220 * s + 260 * w) * peaks ^ 1.15
+	local h = GROUND0 + rise * hills + rise * front + behind * mountains
+	h = lerp(EDGE_Y, h, fall)
+	-- The lake: a bowl, with a sandy shore round it.
+	local q = lakeQ(x, z)
+	if q < 1 then
+		-- (No deeper than -18.5: client/Horizon's apron lies at -24 under the world's edge.)
+		h = Landscape.WATER - 2.5 - 14 * (1 - q)
+	elseif q < 1.7 then
+		h = lerp(Landscape.WATER + 0.8, h, smooth(1, 1.7, q))
+	end
+	return h
+end
+
+-- What the ground at a point is: its height, and facts for its material.
+export type Sample = {
+	h: number, -- the ground's top
+	road: number, -- how far it is from the nearest road's middle
+	lake: number, -- lakeQ: under 1 is water
+}
+
+-- The ground's top at (x, z), with the roads levelled into it: flat across each road and its
+-- verges, then blending into the land (cuttings into hills, embankments over dips).
+function Landscape.sample(x: number, z: number): Sample
+	local h = natural(x, z)
+	local d, top = Landscape.road(x, z)
+	if top and not Landscape.underBridge(x, z) then
+		-- The road's bed is a little under its top, so the asphalt's voxels reach it.
+		local bed = top
+		local diff = math.abs(h - bed)
+		local blend = math.min(40 + diff * 1.3, 260)
+		h = lerp(bed, h, smooth(BED, BED + blend, d))
+	end
+	return { h = h, road = d, lake = lakeQ(x, z) }
+end
+
+-- The snow line: higher outside the winter.
+function Landscape.snowLine(season: string?): number
+	return if season == "winter" then 190 else 255
+end
+
+-- What the top of the ground at a point is made of: "Asphalt", "Pavement", "Sand", "Snow",
+-- "Rock", "Ground" (forest floor) or "Grass". slope: rise over run there.
+function Landscape.material(x: number, z: number, s: Sample, slope: number, season: string?): string
+	if s.road < Landscape.ROAD_HALF and not Landscape.underBridge(x, z) then
+		return "Asphalt"
+	end
+	if s.road < Landscape.SHOULDER and not Landscape.underBridge(x, z) then
+		return "Pavement"
+	end
+	if s.lake < 1.25 and s.h < Landscape.WATER + 2 then
+		return "Sand"
+	end
+	local snowy = Landscape.snowLine(season) + 40 * (fbm(x / 160, z / 160, 50, 2) - 0.5)
+	if s.h > snowy and slope < 1.3 then
+		return "Snow"
+	end
+	if slope > 0.85 or (slope > 0.55 and s.h > 110) then
+		return "Rock"
+	end
+	local _, _, south = sides(x, z)
+	if south > 0.45 and fbm(x / 300, z / 300, 60, 3) > 0.48 then
+		return "Ground"
+	end
+	return "Grass"
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Trees: { x, z, y (ground), kind ("pine" | "oak"), scale, turn }
+
+function Landscape.trees(season: string?): { { any } }
+	local out: { { any } } = {}
+	local CELL_T = 85
+	local lo = math.floor(-Landscape.REACH / CELL_T)
+	local hi = math.ceil(Landscape.REACH / CELL_T)
+	for ix = lo, hi do
+		for iz = lo, hi do
+			local x = (ix + 0.15 + 0.7 * hash(ix, iz, 7)) * CELL_T
+			local z = (iz + 0.15 + 0.7 * hash(ix, iz, 8)) * CELL_T
+			local m = math.max(math.abs(x), math.abs(z))
+			local t = m - Landscape.INNER
+			if t < 90 or t > BAND - 40 then
+				continue
+			end
+			local n, e, s, w = sides(x, z)
+			-- Forests come in clumps.
+			local clump = smooth(0.42, 0.62, fbm(x / 650, z / 650, 70, 3))
+			local density = (0.34 * s + 0.12 * w + 0.1 * e + 0.1 * n) * (0.2 + 0.8 * clump)
+			if hash(ix, iz, 9) > density then
+				continue
+			end
+			local here = Landscape.sample(x, z)
+			if here.road < 34 or here.lake < 1.35 or here.h > Landscape.snowLine(season) - 30 then
+				continue
+			end
+			if Landscape.underBridge(x, z) then
+				continue
+			end
+			local dx = Landscape.sample(x + 6, z).h - Landscape.sample(x - 6, z).h
+			local dz = Landscape.sample(x, z + 6).h - Landscape.sample(x, z - 6).h
+			local slope = math.sqrt(dx * dx + dz * dz) / 12
+			if slope > 0.6 then
+				continue
+			end
+			local kind = if w > 0.5 and hash(ix, iz, 10) < 0.55 then "oak" else "pine"
+			local scale = 3.6 + 3 * hash(ix, iz, 11)
+			local tree: { any } = { x, z, here.h, kind, scale, hash(ix, iz, 12) * 2 * math.pi }
+			table.insert(out, tree)
+		end
+	end
+	return out
+end
+
+return Landscape
