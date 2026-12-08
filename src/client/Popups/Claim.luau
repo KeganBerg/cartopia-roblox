@@ -247,34 +247,47 @@ function Claim.start(ctx: any)
 			Parent = me:WaitForChild("PlayerGui"),
 		}) :: ScreenGui
 		table.insert(shown, gui)
-		Ui.new("Frame", { Name = "Ground", BorderSizePixel = 0, BackgroundColor3 = C.field, Size = UDim2.fromScale(1, 1), Parent = gui }, {
+		Ui.new("Frame", { Name = "Ground", ZIndex = 0, BorderSizePixel = 0, BackgroundColor3 = C.field, Size = UDim2.fromScale(1, 1), Parent = gui }, {
 			Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, C.sky), ColorSequenceKeypoint.new(0.18, Color3.fromHex("#c9e7a0")), ColorSequenceKeypoint.new(0.32, C.field), ColorSequenceKeypoint.new(1, Color3.fromHex("#7f9a3b")) }) }),
 		})
 
 		-- Layout: the map and a card beside it (wide screens) or under it (tall ones), between
 		-- the HUD along the top and the screen's foot. The HUD is drawn at 1280x800 and shrunk to
-		-- fit, as Hud does, to no less than 0.55; the card shrinks with it.
+		-- fit, as Hud does, to no less than 0.55. The card is the one thing to read here, so on a
+		-- phone it keeps as much of its full size as the screen has room for (cs), not the HUD's.
 		local cam = workspace.CurrentCamera
 		local view = if cam then cam.ViewportSize else gui.AbsoluteSize
 		local hs = math.clamp(math.min(view.X / 1280, view.Y / 800), 0.55, 1)
 		local top, foot = 104 * hs, 12 * hs
-		local CARD_W, CARD_H = 330, 250
+		local CARD_W, CARD_H = 340, 330
 		local wide = view.X >= view.Y * 1.15
 		local side, mapAt, cardAt
+		local cs
 		if wide then
-			side = math.max(120, math.min(view.Y - top - foot, view.X - (CARD_W + 60) * hs))
-			local total = side + (CARD_W + 24) * hs
+			cs = math.clamp(math.min((view.Y - top - foot) * 0.94 / (CARD_H + 8), view.X * 0.42 / CARD_W), math.min(hs, 0.55), 1)
+			side = math.max(120, math.min(view.Y - top - foot - 26 * hs, view.X - (CARD_W + 60) * cs))
+			local total = side + 24 * hs + CARD_W * cs
 			local x0 = (view.X - total) / 2
-			mapAt = Vector2.new(x0, top + (view.Y - top - foot - side) / 2)
-			cardAt = Vector2.new(x0 + side + 24 * hs, mapAt.Y + (side - CARD_H * hs) / 2)
+			mapAt = Vector2.new(x0, top + (view.Y - top - foot - side - 20 * hs) / 2)
+			local cy = mapAt.Y + (side - CARD_H * cs) / 2
+			cardAt = Vector2.new(x0 + side + 24 * hs, math.clamp(cy, top, math.max(top, view.Y - foot - CARD_H * cs)))
 		else
-			side = math.max(120, math.min(view.X - 24, view.Y - top - foot - (CARD_H + 16) * hs))
+			cs = math.clamp((view.X - 24) / CARD_W, hs, 1)
+			side = math.max(120, math.min(view.X - 24, view.Y - top - foot - (CARD_H + 16) * cs - 26 * hs))
 			mapAt = Vector2.new((view.X - side) / 2, top)
-			cardAt = Vector2.new((view.X - CARD_W * hs) / 2, top + side + 12 * hs)
+			cardAt = Vector2.new((view.X - CARD_W * cs) / 2, top + side + 30 * hs)
 		end
 
-		-- The board: a lawn with a dark rim and a soft drop.
-		Ui.new("Frame", { Name = "Drop", Position = UDim2.fromOffset(mapAt.X + 4, mapAt.Y + 7), Size = UDim2.fromOffset(side, side), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.72, BorderSizePixel = 0, Parent = gui }, { Ui.corner(18) })
+		-- The board: a chunky slab of turf standing on the ground (a darker side below its top,
+		-- a soft drop under that), so the whole map reads as a toy board, not a flat drawing.
+		local thick = math.max(6, math.floor(side * 0.026))
+		local RIM = Color3.fromHex("#2f4410")
+		Ui.new("Frame", { Name = "Drop", Position = UDim2.fromOffset(mapAt.X + 8, mapAt.Y + thick + 12), Size = UDim2.fromOffset(side, side), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.7, BorderSizePixel = 0, ZIndex = 1, Parent = gui }, { Ui.corner(22) })
+		Ui.new("Frame", { Name = "BoardSide", Position = UDim2.fromOffset(mapAt.X, mapAt.Y + thick), Size = UDim2.fromOffset(side, side), BackgroundColor3 = C.edge, BorderSizePixel = 0, ZIndex = 2, Parent = gui }, {
+			Ui.corner(22),
+			Ui.stroke(3, RIM),
+			Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 150, 150)) }) }),
+		})
 		local board = Ui.new("Frame", {
 			Name = "Board",
 			Position = UDim2.fromOffset(mapAt.X, mapAt.Y),
@@ -282,8 +295,14 @@ function Claim.start(ctx: any)
 			BackgroundColor3 = C.board,
 			BorderSizePixel = 0,
 			ClipsDescendants = true,
+			ZIndex = 3,
 			Parent = gui,
-		}, { Ui.corner(18), Ui.stroke(4, C.edge) })
+		}, {
+			Ui.corner(22),
+			Ui.stroke(3, RIM),
+			-- Lit from above: the far edge a touch brighter than the near one.
+			Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(1, Color3.fromRGB(214, 214, 214)) }) }),
+		})
 		local k = side / span
 		local function at(x: number, z: number): UDim2
 			return UDim2.fromOffset((x + span / 2) * k, (z + span / 2) * k)
@@ -300,21 +319,35 @@ function Claim.start(ctx: any)
 				Parent = parent,
 			})
 		end
-		-- Trees in the corners between the roads (always the same ones).
+		local function darker(c: Color3, by: number): Color3
+			return c:Lerp(Color3.new(0, 0, 0), by)
+		end
+		local function lighter(c: Color3, by: number): Color3
+			return c:Lerp(Color3.new(1, 1, 1), by)
+		end
+		local SHADE = Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(1, Color3.fromRGB(222, 222, 222)) }) })
+		-- Trees in the corners between the roads (always the same ones): round crowns with a lit
+		-- top and a shadow on the grass.
 		local rng = Random.new(7)
 		local cell = pitch
 		for gx = -rings, rings do
 			for gz = -rings, rings do
-				for _ = 1, 3 do
+				for _ = 1, 2 do
 					local cx = gx * cell + (if rng:NextNumber() < 0.5 then -1 else 1) * rng:NextNumber(0.33, 0.43) * cell
 					local cz = gz * cell + (if rng:NextNumber() < 0.5 then -1 else 1) * rng:NextNumber(0.33, 0.43) * cell
-					local r = rng:NextNumber(90, 150)
-					local t = rect(board, "Tree", cx, cz, r, r, Color3.fromHex(TREES[rng:NextInteger(1, #TREES)]), 2)
+					local r = rng:NextNumber(100, 160)
+					local col = Color3.fromHex(TREES[rng:NextInteger(1, #TREES)])
+					local sh = rect(board, "TreeShadow", cx + r * 0.18, cz + r * 0.42, r * 1.05, r * 0.5, Color3.new(0, 0, 0), 1)
+					sh.BackgroundTransparency = 0.72
+					Ui.corner(999).Parent = sh
+					local t = rect(board, "Tree", cx, cz, r, r, darker(col, 0.08), 2)
 					Ui.corner(999).Parent = t
+					Ui.stroke(1.5, darker(col, 0.45), 0.2).Parent = t
+					Ui.new("Frame", { Name = "Lit", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.42, 0.38), Size = UDim2.fromScale(0.55, 0.55), BorderSizePixel = 0, BackgroundColor3 = lighter(col, 0.3), ZIndex = 2, Parent = t }, { Ui.corner(999) })
 				end
 			end
 		end
-		-- Roads with a dashed middle line.
+		-- Roads sunk into the turf, with a dashed middle line.
 		local roadW = math.max(5, 44 * k * 3) / k
 		for r = -rings, rings + 1 do
 			local line = (r - 0.5) * pitch
@@ -331,32 +364,64 @@ function Claim.start(ctx: any)
 				n += pitch * 0.33
 			end
 		end
-		-- The hub: a round plaza with a pond in the middle.
-		local plaza = rect(board, "Hub", 0, 0, 640, 640, C.plaza, 5)
+		-- The hub: a raised round plaza with a pond in the middle.
+		local hubLift = math.max(2, math.floor(640 * k * 0.06))
+		local hubSide = rect(board, "HubSide", 0, 0, 640, 640, darker(C.plaza, 0.25), 5)
+		hubSide.Position += UDim2.fromOffset(0, hubLift)
+		Ui.corner(999).Parent = hubSide
+		local plaza = rect(board, "Hub", 0, 0, 640, 640, C.plaza, 6)
 		Ui.corner(999).Parent = plaza
-		Ui.stroke(2, C.edge, 0.3).Parent = plaza
+		Ui.stroke(2, darker(C.plaza, 0.45), 0.2).Parent = plaza
 		local pond = rect(plaza, "Pond", 0, 0, 0, 0, C.water, 6)
 		pond.Position = UDim2.fromScale(0.5, 0.5)
-		pond.Size = UDim2.fromScale(0.42, 0.42)
+		pond.Size = UDim2.fromScale(0.44, 0.44)
 		Ui.corner(999).Parent = pond
+		Ui.stroke(2, darker(C.water, 0.35), 0.1).Parent = pond
+		Ui.new("Frame", { Name = "Glint", Position = UDim2.fromScale(0.22, 0.2), Size = UDim2.fromScale(0.3, 0.16), BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.35, ZIndex = 7, Parent = pond }, { Ui.corner(999) })
 		local small = side < 330
 
+		-- Each plot is a raised block of turf (its side shows below its top); the picked one stands
+		-- taller, with a gold rim and a glow under it.
 		local selRing: Frame? = nil
+		local selGlow: Frame? = nil
+		local px = 1020 * k
+		local lift = math.max(3, math.floor(px * 0.055))
 		for _, l in lots do
 			local free = l.free
-			local lot = rect(board, `Plot{l.i}`, l.o.X, l.o.Z, 1020, 1020, if free then C.lawn else C.taken, 5)
+			local isSel = sel ~= nil and l.i == sel.i
+			local up = if isSel then lift * 2 else 0
+			local top = if free then C.lawn else C.taken
+			if isSel then
+				local glow = rect(board, "Glow", l.o.X, l.o.Z, 1020, 1020, C.gold, 4)
+				glow.Size += UDim2.fromOffset(16, 16 + lift)
+				glow.Position += UDim2.fromOffset(0, lift / 2)
+				glow.BackgroundTransparency = 0.45
+				Ui.corner(16).Parent = glow
+				selGlow = glow
+			end
+			local sideFrame = rect(board, `PlotSide{l.i}`, l.o.X, l.o.Z, 1020, 1020, darker(top, 0.32), 5)
+			sideFrame.Position += UDim2.fromOffset(0, lift - up)
+			sideFrame.Size += UDim2.fromOffset(0, up)
+			Ui.corner(10).Parent = sideFrame
+			Ui.stroke(2, darker(top, 0.55), 0.1).Parent = sideFrame
+			local lot = rect(board, `Plot{l.i}`, l.o.X, l.o.Z, 1020, 1020, top, 6)
+			lot.Position += UDim2.fromOffset(0, -up)
 			Ui.corner(10).Parent = lot
-			Ui.stroke(2, if free then C.lawnEdge else Color3.fromHex("#b39b62"), 0.2).Parent = lot
-			local px = 1020 * k
+			Ui.stroke(2, darker(top, 0.5), 0.1).Parent = lot
+			SHADE:Clone().Parent = lot
 			if free then
-				-- A little "for sale" sign on a post (words on it where there's room for them).
-				local sw, sh = math.max(14, px * 0.46), math.max(8, px * 0.2)
-				local sign = Ui.new("Frame", { Name = "Sign", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(sw, sh), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 7, Parent = lot }, { Ui.corner(3), Ui.stroke(1.5, Color3.fromHex("#b23a2e")) })
-				Ui.new("Frame", { Name = "Post", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(math.max(2, px * 0.04), math.max(4, px * 0.14)), BackgroundColor3 = Color3.fromHex("#8d6e63"), BorderSizePixel = 0, ZIndex = 6, Parent = sign })
+				-- A "for sale" sign on a post: a white board with a grey edge under it, and its
+				-- shadow on the grass.
+				local sw, sh = math.max(14, px * 0.48), math.max(8, px * 0.21)
+				local edge = math.max(2, math.floor(sh * 0.14))
+				Ui.new("Frame", { Name = "SignShadow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, sw * 0.08, 0.68, 0), Size = UDim2.fromOffset(sw * 0.8, math.max(3, sh * 0.35)), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.78, BorderSizePixel = 0, ZIndex = 6, Parent = lot }, { Ui.corner(999) })
+				local sign = Ui.new("Frame", { Name = "Sign", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromOffset(sw, sh), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 8, Parent = lot }, { Ui.corner(4), Ui.stroke(1.5, Color3.fromHex("#8e2a20")) })
+				Ui.new("Frame", { Name = "Edge", Position = UDim2.new(0, 0, 1, -2), Size = UDim2.new(1, 0, 0, edge + 2), BackgroundColor3 = Color3.fromHex("#c9ccd3"), BorderSizePixel = 0, ZIndex = 7, Parent = sign }, { Ui.corner(4), Ui.stroke(1.5, Color3.fromHex("#8e2a20")) })
+				Ui.new("Frame", { Name = "Post", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, edge), Size = UDim2.fromOffset(math.max(3, px * 0.05), math.max(4, px * 0.16)), BackgroundColor3 = Color3.fromHex("#8d6e63"), BorderSizePixel = 0, ZIndex = 6, Parent = sign }, { Ui.stroke(1, Color3.fromHex("#4e342e"), 0.2) })
 				if sh >= 14 then
-					Ui.text({ Text = "FOR SALE", Body = true, TextSize = math.floor(math.min(sh * 0.62, sw / 6.2)), TextColor3 = Color3.fromHex("#c0392b"), Size = UDim2.fromScale(1, 1), ZIndex = 8, Parent = sign })
+					Ui.text({ Text = "FOR SALE", TextSize = math.floor(math.min(sh * 0.6, sw / 5.6)), TextColor3 = Color3.fromHex("#d63a2b"), Size = UDim2.fromScale(1, 1), ZIndex = 9, Parent = sign })
 				end
-				local tap = Ui.new("TextButton", { Name = "Tap", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 9, Parent = lot })
+				local tap = Ui.new("TextButton", { Name = "Tap", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 12, Parent = lot })
 				tap.Activated:Connect(function()
 					if picked ~= l.i then
 						picked = l.i
@@ -364,68 +429,143 @@ function Claim.start(ctx: any)
 					end
 				end)
 				if best and l.i == best.i then
-					local star = Ui.text({ Text = "⭐", TextSize = math.floor(math.max(10, px * 0.22)), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 2, 0, -2), Size = UDim2.fromOffset(math.max(12, px * 0.3), math.max(12, px * 0.3)), ZIndex = 10, Parent = lot })
-					star.Name = "Best"
+					-- A gold "BEST" tag on the plot's corner (a word where there's room, else a dot).
+					local bh = math.max(10, math.floor(px * 0.17))
+					local bw = if px >= 60 then math.floor(bh * 2.6) else bh
+					local badge = Ui.new("Frame", { Name = "Best", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(bw, bh), BackgroundColor3 = Color3.fromHex("#c98a00"), BorderSizePixel = 0, ZIndex = 10, Parent = lot }, { Ui.corner(999), Ui.stroke(1.5, Color3.fromHex("#5c3d00")) })
+					local face = Ui.new("Frame", { Name = "Face", Position = UDim2.fromOffset(0, -2), Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.gold, BorderSizePixel = 0, ZIndex = 11, Parent = badge }, { Ui.corner(999), Ui.stroke(1.5, Color3.fromHex("#5c3d00")), Ui.gradient("#fff09a", "#ffb800") })
+					if px >= 60 then
+						Ui.text({ Text = "BEST", TextSize = math.floor(bh * 0.72), TextColor3 = Color3.fromHex("#5c3d00"), Size = UDim2.fromScale(1, 1), ZIndex = 12, Parent = face })
+					end
 				end
 			else
-				-- Rooftops of the town built there, and its owner.
+				-- Little houses of the town built there (walls, a roof, a shadow), and its owner.
 				local r2 = Random.new(l.i * 31 + 5)
-				for _ = 1, 5 do
-					local roof = Ui.new("Frame", { Name = "Roof", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(r2:NextNumber(0.2, 0.8), r2:NextNumber(0.2, 0.8)), Size = UDim2.fromOffset(px * r2:NextNumber(0.14, 0.22), px * r2:NextNumber(0.14, 0.22)), BackgroundColor3 = Color3.fromHex(ROOFS[r2:NextInteger(1, #ROOFS)]), BorderSizePixel = 0, ZIndex = 6, Parent = lot }, { Ui.corner(3) })
-					roof.Rotation = 0
+				local spots = { Vector2.new(0.28, 0.3), Vector2.new(0.68, 0.26), Vector2.new(0.36, 0.6), Vector2.new(0.74, 0.56) }
+				for _, s in spots do
+					local w = px * r2:NextNumber(0.17, 0.22)
+					local roof = Color3.fromHex(ROOFS[r2:NextInteger(1, #ROOFS)])
+					Ui.new("Frame", { Name = "HouseShadow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(s.X, w * 0.18, s.Y, w * 0.5), Size = UDim2.fromOffset(w * 1.15, w * 0.45), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.75, BorderSizePixel = 0, ZIndex = 6, Parent = lot }, { Ui.corner(999) })
+					local wall = Ui.new("Frame", { Name = "House", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(s.X, s.Y), Size = UDim2.fromOffset(w, w * 0.8), BackgroundColor3 = Color3.fromHex("#fff4df"), BorderSizePixel = 0, ZIndex = 7, Parent = lot }, { Ui.corner(2), Ui.stroke(1.5, Color3.fromHex("#6d4c2f"), 0.1) })
+					Ui.new("Frame", { Name = "Roof", Position = UDim2.new(-0.12, 0, -0.32, 0), Size = UDim2.new(1.24, 0, 0.62, 0), BackgroundColor3 = roof, BorderSizePixel = 0, ZIndex = 8, Parent = wall }, {
+						Ui.corner(3),
+						Ui.stroke(1.5, darker(roof, 0.5), 0.1),
+						Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(0.51, Color3.fromRGB(190, 190, 190)), ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 190, 190)) }) }),
+					})
+					Ui.new("Frame", { Name = "Door", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromScale(0.26, 0.4), BackgroundColor3 = Color3.fromHex("#6d4c2f"), BorderSizePixel = 0, ZIndex = 8, Parent = wall })
 				end
-				local tag = Ui.new("Frame", { Name = "Owner", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -2), Size = UDim2.new(1, -6, 0, math.max(12, px * 0.28)), BackgroundColor3 = Ui.INK, BackgroundTransparency = 0.1, BorderSizePixel = 0, ZIndex = 8, Parent = lot }, { Ui.corner(6) })
 				local face = math.max(12, px * 0.28)
+				local tag = Ui.new("Frame", { Name = "Owner", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -3), Size = UDim2.new(1, -8, 0, face), BackgroundColor3 = Ui.INK, BorderSizePixel = 0, ZIndex = 9, Parent = lot }, { Ui.corner(999), Ui.stroke(2, Ui.WHITE) })
 				if l.owner and l.owner > 0 then
-					Ui.new("ImageLabel", { Name = "Face", Image = `rbxthumb://type=AvatarHeadShot&id={l.owner}&w=48&h=48`, BackgroundColor3 = Color3.fromHex("#d8e6f5"), Size = UDim2.fromOffset(face, face), ZIndex = 9, Parent = tag }, { Ui.corner(999) })
+					Ui.new("ImageLabel", { Name = "Face", Image = `rbxthumb://type=AvatarHeadShot&id={l.owner}&w=48&h=48`, BackgroundColor3 = Color3.fromHex("#d8e6f5"), Size = UDim2.fromOffset(face, face), ZIndex = 10, Parent = tag }, { Ui.corner(999) })
 				end
-				Ui.text({ Text = if friends[l.owner or 0] then `💛 {l.name}` else l.name, TextSize = math.floor(math.max(8, math.min(face * 0.62, 16))), TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(face + 3, 1), Size = UDim2.new(1, -face - 5, 1, -2), ZIndex = 9, Parent = tag })
+				Ui.text({ Text = if friends[l.owner or 0] then `💛 {l.name}` else l.name, TextSize = math.floor(math.max(8, math.min(face * 0.6, 16))), TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(face + 4, 0), Size = UDim2.new(1, -face - 10, 1, 0), ZIndex = 10, Parent = tag })
 			end
-			if sel and l.i == sel.i then
-				local ring = Ui.new("Frame", { Name = "Picked", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 10, 1, 10), BackgroundTransparency = 1, ZIndex = 11, Parent = lot }, { Ui.corner(14), Ui.stroke(if small then 2.5 else 4, C.pick) })
+			if isSel then
+				local ring = Ui.new("Frame", { Name = "Picked", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 6, 1, 6), BackgroundTransparency = 1, ZIndex = 11, Parent = lot }, { Ui.corner(13), Ui.stroke(if small then 2.5 else 4, C.gold) })
 				selRing = ring
 			end
 		end
-		-- The picked plot's ring breathes a little.
+		-- The picked plot breathes: its glow pulses and its rim shimmers.
 		if selRing then
 			local ring = selRing
+			local glow = selGlow
 			local stroke = ring:FindFirstChildOfClass("UIStroke")
 			Motion.loop(ring, function(t)
-				ring.Size = UDim2.new(1, 10 + math.sin(t * 4) * 3, 1, 10 + math.sin(t * 4) * 3)
+				local s = 0.5 + 0.5 * math.sin(t * 4)
 				if stroke then
-					stroke.Transparency = 0.15 + 0.25 * (0.5 + 0.5 * math.sin(t * 4))
+					stroke.Color = C.gold:Lerp(Ui.WHITE, 0.55 * s)
+				end
+				if glow then
+					glow.BackgroundTransparency = 0.35 + 0.35 * s
 				end
 			end)
 		end
 
-		-- The card: welcome, what's picked, and one big button.
-		local holder = Ui.new("Frame", { Name = "CardHolder", Position = UDim2.fromOffset(cardAt.X, cardAt.Y), Size = UDim2.fromOffset(CARD_W, CARD_H), BackgroundTransparency = 1, Parent = gui })
-		Ui.new("UIScale", { Scale = hs, Parent = holder })
-		local _, card = Ui.shadowed({ Name = "Card", Size = UDim2.fromScale(1, 1), Parent = holder }, { radius = 20, stroke = 3, drop = 6, dark = 0.3, color = Ui.SHEET })
-		Ui.text({ Text = "Welcome to Cartopia!", TextSize = 26, TextColor3 = Ui.INK, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 30), Parent = card })
-		Ui.text({ Text = "Pick a spot for your town", Body = true, TextSize = 15, TextColor3 = Color3.fromHex("#607d8b"), Position = UDim2.fromOffset(0, 46), Size = UDim2.new(1, 0, 0, 20), Parent = card })
-		local info = Ui.new("Frame", { Name = "Picked", Position = UDim2.fromOffset(16, 78), Size = UDim2.new(1, -32, 0, 66), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = card }, { Ui.corner(12), Ui.stroke(2, Ui.EDGE) })
+		-- The card: a chunky sign standing on a navy base, a blue banner across its top with the
+		-- welcome on it, what's picked, and one big button.
+		local holder = Ui.new("Frame", { Name = "CardHolder", Position = UDim2.fromOffset(cardAt.X, cardAt.Y), Size = UDim2.fromOffset(CARD_W, CARD_H), BackgroundTransparency = 1, ZIndex = 4, Parent = gui })
+		Ui.new("UIScale", { Scale = cs, Parent = holder })
+		local BASE = 8
+		Ui.new("Frame", { Name = "CardDrop", Position = UDim2.fromOffset(6, BASE + 8), Size = UDim2.new(1, 0, 1, -BASE), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.72, BorderSizePixel = 0, ZIndex = 0, Parent = holder }, { Ui.corner(24) })
+		Ui.new("Frame", { Name = "CardBase", Position = UDim2.fromOffset(0, BASE), Size = UDim2.new(1, 0, 1, -BASE), BackgroundColor3 = Color3.fromHex("#22365e"), BorderSizePixel = 0, ZIndex = 1, Parent = holder }, { Ui.corner(24), Ui.stroke(3, Ui.LINE) })
+		local card = Ui.new("Frame", { Name = "Card", Size = UDim2.new(1, 0, 1, -BASE), BackgroundColor3 = Ui.SHEET, BorderSizePixel = 0, ZIndex = 2, Parent = holder }, { Ui.corner(24), Ui.stroke(3, Ui.LINE), Ui.gradient("#ffffff", "#dbe7f7") })
+		local HEAD = 62
+		local banner = Ui.new("Frame", { Name = "Banner", Size = UDim2.new(1, 0, 0, HEAD), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = card }, { Ui.corner(22), Ui.gradient("#6cb6ff", "#2263d6") })
+		-- Square off the banner's lower corners, then a dark line under it.
+		Ui.new("Frame", { Name = "Square", Position = UDim2.new(0, 0, 1, -22), Size = UDim2.new(1, 0, 0, 22), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = banner }, { Ui.gradient("#3d86e6", "#2263d6") })
+		Ui.new("Frame", { Name = "Rule", Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = Ui.LINE, BorderSizePixel = 0, ZIndex = 2, Parent = banner })
+		Ui.new("Frame", { Name = "Gloss", Position = UDim2.fromOffset(18, 5), Size = UDim2.new(1, -36, 0, 5), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 2, Parent = banner }, { Ui.round() })
+		Ui.text({ Text = "Welcome to Cartopia!", TextSize = 29, Stroke = 2.5, StrokeColor = Ui.LINE, Shadow = 3, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, HEAD - 10), ZIndex = 3, Parent = banner })
+		Ui.text({ Text = "Pick a spot for your town", Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.MUTED, Position = UDim2.fromOffset(0, HEAD + 10), Size = UDim2.new(1, 0, 0, 20), Parent = card })
+
+		-- What's picked: a raised white chip with a little plot block on its left.
+		local CHIP = 70
+		Ui.new("Frame", { Name = "PickedBase", Position = UDim2.fromOffset(16, HEAD + 42), Size = UDim2.new(1, -32, 0, CHIP), BackgroundColor3 = Color3.fromHex("#b4c7e2"), BorderSizePixel = 0, ZIndex = 1, Parent = card }, { Ui.corner(14), Ui.stroke(2, Color3.fromHex("#8aa3c7")) })
+		local info = Ui.new("Frame", { Name = "Picked", Position = UDim2.fromOffset(16, HEAD + 38), Size = UDim2.new(1, -32, 0, CHIP), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 2, Parent = card }, { Ui.corner(14), Ui.stroke(2, Color3.fromHex("#8aa3c7")) })
+		local mini = 46
+		local miniSide = Ui.new("Frame", { Name = "MiniSide", Position = UDim2.fromOffset(12, 14), Size = UDim2.fromOffset(mini, mini - 4), BackgroundColor3 = darker(C.lawn, 0.32), BorderSizePixel = 0, Parent = info }, { Ui.corner(8), Ui.stroke(1.5, darker(C.lawn, 0.55)) })
+		local miniTop = Ui.new("Frame", { Name = "MiniTop", Position = UDim2.fromOffset(12, 8), Size = UDim2.fromOffset(mini, mini - 4), BackgroundColor3 = if sel then C.lawn else C.taken, BorderSizePixel = 0, ZIndex = 2, Parent = info }, { Ui.corner(8), Ui.stroke(1.5, darker(C.lawn, 0.55)), SHADE:Clone() })
+		local _ = miniSide
+		local miniSign = Ui.new("Frame", { Name = "Sign", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(28, 12), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 4, Parent = miniTop }, { Ui.corner(3), Ui.stroke(1.5, Color3.fromHex("#8e2a20")) })
+		Ui.new("Frame", { Name = "Post", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromOffset(3, 8), BackgroundColor3 = Color3.fromHex("#8d6e63"), BorderSizePixel = 0, ZIndex = 3, Parent = miniSign })
 		local headline, detail
+		local isBest = sel ~= nil and best ~= nil and sel.i == best.i
 		if sel then
 			local friend = friendNear(sel)
-			headline = if best and sel.i == best.i then "⭐ Best spot" else `Plot {sel.i + 1}`
+			headline = if isBest then "Best spot" else `Plot {sel.i + 1}`
 			detail = if friend then `Next to {friend.name}'s town` elseif (sel.o.Magnitude <= pitch * 1.5) then "Right by the Hub" else "Room to grow on the edge of the map"
 		else
 			headline, detail = "Every plot is taken", "Look out for one coming free"
 		end
-		Ui.text({ Text = headline, TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -28, 0, 26), Parent = info })
-		busyLabel = Ui.text({ Text = detail, Body = true, TextSize = 14, TextColor3 = Color3.fromHex("#607d8b"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 36), Size = UDim2.new(1, -28, 0, 20), Parent = info })
+		local tx = 12 + mini + 12
+		local head = Ui.text({ Text = headline, TextSize = 22, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(tx, 10), Size = UDim2.new(1, -tx - 12, 0, 26), Parent = info })
+		if isBest then
+			local w = Ui.textWidth(headline, 22)
+			local badge = Ui.new("Frame", { Name = "BestTag", Position = UDim2.fromOffset(tx + w + 8, 14), Size = UDim2.fromOffset(46, 20), BackgroundColor3 = Color3.fromHex("#c98a00"), BorderSizePixel = 0, Parent = info }, { Ui.corner(999), Ui.stroke(1.5, Color3.fromHex("#5c3d00")) })
+			local f = Ui.new("Frame", { Name = "Face", Position = UDim2.fromOffset(0, -2), Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.gold, BorderSizePixel = 0, ZIndex = 2, Parent = badge }, { Ui.corner(999), Ui.stroke(1.5, Color3.fromHex("#5c3d00")), Ui.gradient("#fff09a", "#ffb800") })
+			Ui.text({ Text = "BEST", TextSize = 14, TextColor3 = Color3.fromHex("#5c3d00"), Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = f })
+		end
+		local _ = head
+		busyLabel = Ui.text({ Text = detail, Body = true, TextSize = 15, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(tx, 38), Size = UDim2.new(1, -tx - 12, 0, 20), Parent = info })
 		note = busyLabel
 		NOTE = detail
-		Ui.buy({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 158), Size = UDim2.new(1, -32, 0, 56), Parent = card }, "🏡 Build my town here", if sel then "green" else "grey", function()
+
+		-- One big green button on a deep dark-green base, and a small white one under it.
+		local BTN_Y = HEAD + 38 + CHIP + 20
+		local bShadow = Ui.button({ Name = "Build", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, BTN_Y + 6), Size = UDim2.new(1, -32, 0, 58), Parent = card }, if sel then "green" else "grey", function()
 			if sel then
 				claimPicked(sel.i)
 			end
-		end, 22)
-		local other = Ui.new("TextButton", { Name = "Surprise", Text = "or let us pick one for you", FontFace = Ui.BODY, TextSize = 14, TextColor3 = Ui.BLUE, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 220), Size = UDim2.fromOffset(240, 22), Parent = card })
-		other.Activated:Connect(function()
+		end, {
+			radius = 16,
+			stroke = 3,
+			drop = 6,
+			dark = 1,
+			strokeColor = Color3.fromHex(if sel then "#1d6b22" else "#90a4ae"),
+			text = "Build my town here!",
+			textSize = 25,
+			textColor = if sel then Ui.WHITE else Color3.fromHex("#546e7a"),
+			textShadow = if sel then 2.5 else nil,
+			textStroke = if sel then 2 else nil,
+			textStrokeColor = Color3.fromHex("#0f3d14"),
+		})
+		bShadow.BackgroundColor3 = Color3.fromHex(if sel then "#1d6b22" else "#90a4ae")
+		local bStroke = bShadow:FindFirstChildOfClass("UIStroke")
+		if bStroke then
+			bStroke.Color = Color3.fromHex(if sel then "#0f3d14" else "#78909c")
+			bStroke.Transparency = 0
+		end
+		local oShadow, other = Ui.button({ Name = "SurpriseButton", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, BTN_Y + 6 + 58 + 14), Size = UDim2.fromOffset(210, 36), Parent = card }, "white", function()
 			claimPicked(nil)
-		end)
+		end, { radius = 18, stroke = 2, drop = 4, dark = 1, flat = true, strokeColor = Color3.fromHex("#8aa3c7"), text = "Or pick one for me", textSize = 16, textColor = Ui.BLUE })
+		oShadow.BackgroundColor3 = Color3.fromHex("#9fb5d6")
+		local oStroke = oShadow:FindFirstChildOfClass("UIStroke")
+		if oStroke then
+			oStroke.Color = Color3.fromHex("#8aa3c7")
+			oStroke.Transparency = 0
+		end
+		other.Name = "Surprise"
 		Motion.pop(holder, 0.3, 0.85)
 		threeD(false)
 	end
