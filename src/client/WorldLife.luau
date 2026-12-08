@@ -20,6 +20,7 @@ local Paint = require(Shared.Models:WaitForChild("Paint")) :: any
 local Catalog = require(Shared.Models:WaitForChild("Catalog")) :: any
 local TownCamera = require(script.Parent:WaitForChild("TownCamera")) :: any
 local CarDetail = require(script.Parent:WaitForChild("CarDetail"))
+local HallOfFame = require(script.Parent:WaitForChild("HallOfFame"))
 
 -- Leaves for the season the models were made in (Catalog.SEASON), like the countryside's trees.
 local LEAVES: { [string]: { string } } = {
@@ -363,8 +364,8 @@ local function dressHub(g: Grid): Model
 	for _, q in { Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) } do
 		placeModel(m, "flowers@1", q * 62 + Vector3.new(0, top + 1.4, 0), rng:NextNumber(0, 6.28), 3)
 	end
-	-- Trees in the square's corners, outside the round path.
-	for _, q in { Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) } do
+	-- Trees in the square's corners, outside the round path (but the Hall of Fame's, HallOfFame).
+	for _, q in { Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) } do
 		for _ = 1, 4 do
 			local p = q * rng:NextNumber(150, 225) + Vector3.new(q.Z, 0, -q.X) * rng:NextNumber(-60, 60)
 			if math.abs(p.X) < 240 and math.abs(p.Z) < 240 and p.Magnitude > 175 then
@@ -563,6 +564,10 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 	verges.Parent = workspace
 	spawnCars(g, folder)
 	dressHub(g)
+	-- Rate My Town's Hall of Fame, on the hub's square.
+	local hub = world:FindFirstChild("Hub")
+	local square = hub and hub:FindFirstChild("Square")
+	HallOfFame.attach(if square and square:IsA("BasePart") then square.CFrame.Position.Y + square.Size.Y / 2 else g.top - 0.4)
 	-- (A free plot's meadow comes back when its town leaves: it takes the setting as it arrives.)
 	local ground = world:FindFirstChild("Ground")
 	local textureFade = 0

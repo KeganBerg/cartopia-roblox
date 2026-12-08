@@ -614,6 +614,15 @@ for i, d in { { 2, "Rosa", "Rosaville", 640, 31, 52, 14 }, { 7, "Kai", "Kai Harb
 end
 -- The Car Meet (server/Meet, in memory): two displays, one already liked.
 local Meet = emu.require(SSS.Server.Meet)
+-- Rate My Town (server/Ratings): Kai's town already rated this week, Rosa's for the visit. (A
+-- global: this chunk is at Luau's 200-local limit.)
+rateDesk = emu.require(SSS.Server.Ratings).new(nil, function()
+	return 0
+end)
+for v = 10, 18 do
+	rateDesk:rate("2026-W42", v, 7, 5, { name = "Kai", town = "Kai Harbour", level = 30, car = { uid = "k", model = "pip", color = "#1e88e5" } })
+end
+rateDesk:rate("2026-W42", 11, 1, 4, { name = "You", town = "Home", level = 3 })
 local meetDesk = Meet.new(nil, function()
 	return 0
 end, function()
@@ -763,6 +772,23 @@ local function socialDesk(op, arg)
 				return { crews = Leaders.crews(crewDesk:browse(), arg.metric, arg.period, "2026-W42"), myCrew = crewDesk:mineId(1) }, nil
 			end
 			return { rows = rows, mine = mine }, nil
+		elseif op == "townStars" then
+			local st = rateDesk:stars("2026-W42", 1, arg)
+			return { avg = st.avg, n = st.n, mine = st.mine, wait = 0 }, nil
+		elseif op == "rateTown" then
+			local r = rateDesk:rate("2026-W42", 1, arg.id, arg.stars, { name = "Rosa", town = "Rosaville", level = 12 })
+			if r ~= "rated" then
+				return nil, r
+			end
+			return rateDesk:stars("2026-W42", 1, arg.id), nil
+		elseif op == "topTowns" then
+			local rows = rateDesk:top("2026-W42")
+			for _, r in rows do
+				r.here = r.id == 2
+				r.mine = r.id == 1
+			end
+			local own = rateDesk:stars("2026-W42", 1, 1)
+			return { week = rows, hall = rateDesk:top("2026-W42", 3), mine = { avg = own.avg, n = own.n }, left = 3 * 86400 + 5 * 3600 }, nil
 		elseif op == "meet" then
 			local out = {}
 			for _, d in meetDesk:displays() do
@@ -1592,7 +1618,7 @@ local function shot(name, world, w, h)
 		end
 	end
 	local raceGui = player.PlayerGui:FindFirstChild("Race") or player.PlayerGui:FindFirstChild("DailySpin") or player.PlayerGui:FindFirstChild("RescueSearch")
-	if name:find("^depot%-") or name:find("^page%-") or name:find("^panel%-") or name:find("^cards") or name:find("^crew%-") then
+	if name:find("^depot%-") or name:find("^page%-") or name:find("^panel%-") or name:find("^cards") or name:find("^crew%-") or name:find("^visit$") or name:find("^visit%-phone") then
 		-- The crate depot, race pages and menus are on the HUD, whatever screen an earlier check
 		-- left behind.
 		raceGui = nil
@@ -2485,7 +2511,23 @@ if SHOTS then
 	local shop = info.asking[1]
 	assert(shop, "Rosa's town has no business to help")
 	socialDesk("help", shop)
+	-- Rate Rosa's town four stars from the star row over the banner.
+	do
+		local star4 = hud.gui:FindFirstChild("RateTown", true)
+		star4 = star4 and star4:FindFirstChild("Star4", true)
+		assert(star4, "no star row over the visit banner")
+		signalFor(star4, "Activated"):Fire()
+	end
+	assert(rateDesk:stars("2026-W42", 1, 2).mine == 4, "tapping the fourth star didn't rate Rosa's town 4")
 	shot("visit", nil)
+	-- And on a phone (844 x 390: the HUD lays out at 1535 x 709, as for the Bank below).
+	do
+		local root = hud.gui:FindFirstChild("Root")
+		root.Size = roblox.UDim2.fromOffset(1535, 709)
+		shot("visit-phone", nil, 1535, 709)
+		root.Size = roblox.UDim2.fromOffset(1280, 800)
+	end
+	print("ratings: rated a town from the visit banner")
 	local home
 	for _, d in hud.gui:GetDescendants() do
 		if d:IsA("TextLabel") and d.Text == "🏠 Home" and d.Parent:IsA("GuiButton") then
@@ -2496,6 +2538,13 @@ if SHOTS then
 	signalFor(home, "Activated"):Fire()
 	assert(hud.ctx.visiting == nil, "going home didn't end the visit")
 	print("social: friends, visit, help, home")
+	-- The Top Towns tab: your stars, the Hall of Fame and this week's best (Kai, then Rosa).
+	hud.openPanel("friends", "towns")
+	assert(hud.gui:FindFirstChild("Kai Harbour", true), "Kai's town isn't on the Top Towns tab")
+	assert(hud.gui:FindFirstChild("Rosaville", true), "Rosa's town isn't on the Top Towns tab after rating it")
+	shot("panel-towns", nil)
+	hud.ctx.close()
+	print("ratings: top towns")
 	-- The Bank, wide and on a phone: an 844 x 390 screen scales the HUD by 0.55, so it lays out at
 	-- 1535 x 709 (render at that size, then shrink the picture to 844 x 390).
 	local root = hud.gui:FindFirstChild("Root")
