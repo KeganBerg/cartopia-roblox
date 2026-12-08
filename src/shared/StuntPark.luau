@@ -124,6 +124,173 @@ local function landing(m: Instance, top: Vector3, dir: Vector3, length: number, 
 	part(m, "LandingDeck", Vector3.new(w, h, deck), CFrame.lookAt(d, d + dir), color, { CastShadow = true })
 end
 
+-- Sign text on a part's Back (+Z) face.
+local function signText(p: BasePart, text: string, color: Color3, canvas: Vector2)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Back
+	gui.CanvasSize = canvas
+	gui.LightInfluence = 0
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(0.92, 0.84)
+	label.Position = UDim2.fromScale(0.04, 0.08)
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = color
+	label.Text = text
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 3
+	stroke.Color = Color3.fromHex("#10204a")
+	stroke.Parent = label
+	label.Parent = gui
+	gui.Parent = p
+end
+
+-- The crowd's side of the park (polish pass, 2026-12-08): grandstands outside the two edges that
+-- face the hub, floodlight towers, banner boards on the barriers, a start arch over the Kicker's
+-- lane and a tyre wall at its run-out. All outside the lanes, ramps, loop and drift ring.
+-- Plain parts, shadows only on the big pieces, about 150 parts.
+function StuntPark.dress(m: Instance, o: { winter: boolean, flags: { Color3 } })
+	local T = StuntPark.TOP
+	local x0, x1, z0, z1 = StuntPark.rectXZ()
+	local CONCRETE = Color3.fromHex("#c9ccd6")
+	local CONCRETE_DARK = Color3.fromHex("#9aa0ad")
+	local BLUE = Color3.fromHex("#2f6fe4")
+	local BLUE_DARK = Color3.fromHex("#1c3f94")
+	local GOLD = Color3.fromHex("#ffc531")
+	local GOLD_DARK = Color3.fromHex("#d8901c")
+	local WHITE = Color3.fromHex("#f7f3ea")
+	local RED = Color3.fromHex("#e8323c")
+	local STEEL = Color3.fromHex("#3a4150")
+	local LIGHT = Color3.fromHex("#fff4cc")
+	local TYRE = Color3.fromHex("#26282d")
+	local CREAM = Color3.fromHex("#fff4cc")
+	local SNOW = Color3.fromHex("#f4f8fb")
+	local SEATS = { o.flags[1], BLUE, o.flags[3] or RED, GOLD }
+	local UP = CFrame.Angles(0, 0, math.pi / 2)
+
+	-- A block lying along `along` (unit, flat) at `at`, `len` long, `h` tall, `d` deep.
+	local function block(name: string, at: Vector3, along: Vector3, len: number, h: number, d: number, color: Color3, opts: { [string]: any }?): BasePart
+		local cf = CFrame.lookAt(at, at + along)
+		return part(m, name, Vector3.new(d, h, len), cf, color, opts)
+	end
+
+	-- A grandstand: front edge's middle at `front` (on the ground), facing `face` (toward the pad),
+	-- `len` studs long. Four stepped tiers of seats, a back wall, a roof on posts and a banner.
+	local function grandstand(front: Vector3, face: Vector3, len: number, title: string)
+		local along = Vector3.new(-face.Z, 0, face.X)
+		local TIER, RISE = 7, 3
+		for k = 0, 3 do
+			local h = RISE * (k + 1)
+			local mid = front - face * (TIER * (k + 0.5)) + Vector3.new(0, T + h / 2, 0)
+			block("StandTier", mid, along, len, h, TIER, if k % 2 == 0 then CONCRETE else CONCRETE_DARK, { CastShadow = k == 3 })
+			-- A row of seats along the tier's front half, in blocks of colour.
+			local SEG = 6
+			for s = 0, SEG - 1 do
+				local off = (s + 0.5) / SEG * len - len / 2
+				local at = mid + along * off + face * (TIER / 2 - 2.2) + Vector3.new(0, h / 2 + 0.7, 0)
+				block("Seats", at, along, len / SEG - 1.2, 1.4, 2.6, SEATS[(s + k) % #SEATS + 1])
+			end
+		end
+		local depth = TIER * 4
+		local back = front - face * (depth + 0.75)
+		block("StandWall", back + Vector3.new(0, T + 9, 0), along, len + 2, 18, 1.5, BLUE_DARK, { CastShadow = true })
+		block("StandWallTrim", back + Vector3.new(0, T + 18.4, 0), along, len + 3, 1.2, 2.2, GOLD)
+		-- Roof posts at the back and the roof leaning out over the seats.
+		for _, s in { -0.5, 0, 0.5 } do
+			local p = back + along * (s * len) + face * 1.5
+			part(m, "RoofPost", Vector3.new(1.6, 26, 1.6), CFrame.new(p + Vector3.new(0, T + 13, 0)), STEEL)
+		end
+		-- The roof: a striped canopy, leaning a little toward the pad.
+		local roofMid = front - face * (depth / 2) + Vector3.new(0, T + 26.5, 0)
+		local STRIPES = 10
+		for k = 0, STRIPES - 1 do
+			local off = ((k + 0.5) / STRIPES - 0.5) * (len + 4)
+			local stripe = block("Roof", roofMid + along * off, along, (len + 4) / STRIPES, 1.2, depth + 6, if k % 2 == 0 then RED elseif o.winter then SNOW else WHITE, { CastShadow = true })
+			stripe.CFrame = stripe.CFrame * CFrame.Angles(0, 0, math.rad(if face.X + face.Z > 0 then -4 else 4))
+		end
+		-- The park's name on the back wall too, for everyone walking up from the hub.
+		local backSign = back - face * 1 + Vector3.new(0, T + 11, 0)
+		part(m, "BackSignTrim", Vector3.new(len * 0.42 + 1.6, 7.6, 0.4), CFrame.lookAt(backSign + face * 0.2, backSign + face * 1.2), GOLD)
+		local bs = part(m, "BackSign", Vector3.new(len * 0.42, 6.2, 0.6), CFrame.lookAt(backSign - face * 0.2, backSign + face), RED)
+		signText(bs, "STUNT PARK", CREAM, Vector2.new(560, 70))
+		block("RoofEdge", front + face * 3 + Vector3.new(0, T + 25.6, 0), along, len + 4, 1.6, 1, RED)
+		-- The banner hanging from the roof's front edge, text toward the pad.
+		local bAt = front + face * 3.2 + Vector3.new(0, T + 22.4, 0)
+		local banner = part(m, "StandBanner", Vector3.new(len * 0.5, 5, 0.6), CFrame.lookAt(bAt, bAt - face), BLUE)
+		signText(banner, title, CREAM, Vector2.new(600, 60))
+		part(m, "StandBannerTrim", Vector3.new(len * 0.5 + 1.6, 6.4, 0.4), CFrame.lookAt(bAt - face * 0.4, bAt - face * 1.4), GOLD)
+	end
+	-- South stand (outside the south edge, west of the Mega Ramp's way in), facing north.
+	grandstand(Vector3.new(-530, 0, z0 - 6), Vector3.new(0, 0, 1), 220, "STUNT PARK")
+	-- East stand (outside the east edge, north of the Kicker's way in), facing west.
+	grandstand(Vector3.new(x1 + 6, 0, 540), Vector3.new(-1, 0, 0), 220, "AIR TIME!")
+
+	-- Floodlight towers: a steel mast, a crossbar and four glowing lamp heads facing the middle.
+	local centre = Vector3.new(StuntPark.CX, T, StuntPark.CZ)
+	local function tower(x: number, z: number)
+		local base = Vector3.new(x, T, z)
+		part(m, "TowerFoot", Vector3.new(6, 2, 6), CFrame.new(base + Vector3.new(0, 1, 0)), CONCRETE_DARK)
+		part(m, "TowerMast", Vector3.new(2.2, 62, 2.2), CFrame.new(base + Vector3.new(0, 32, 0)), STEEL, { CastShadow = true })
+		local toMid = (centre - base) * Vector3.new(1, 0, 1)
+		local headAt = base + Vector3.new(0, 62, 0)
+		local head = CFrame.lookAt(headAt, headAt + toMid.Unit)
+		part(m, "TowerFrame", Vector3.new(15, 8, 1.6), head, STEEL)
+		for i = 0, 3 do
+			local lx, ly = if i % 2 == 0 then -3.4 else 3.4, if i < 2 then 1.9 else -1.9
+			part(m, "TowerLamp", Vector3.new(5.6, 3, 0.6), head * CFrame.new(lx, ly, -1), LIGHT, { Material = Enum.Material.Neon })
+		end
+		part(m, "TowerCap", Vector3.new(16, 0.8, 3), head * CFrame.new(0, 4.4, 0.2), GOLD)
+	end
+	tower(x0 + 20, z1 - 20)
+	tower(x1 + 16, z1 - 8)
+	tower(x0 + 8, z0 - 16)
+
+	-- Banner boards on the barriers' inner sides (north and west), facing into the park.
+	local BOARDS = { "FULL SEND", "BIG AIR", "LOOP IT!", "DRIFT ZONE", "NO BRAKES", "STUNT PARK" }
+	local n = 0
+	local function wallBoard(x: number, z: number, inward: Vector3)
+		n += 1
+		local at = Vector3.new(x, T + 7.5, z)
+		local along = Vector3.new(-inward.Z, 0, inward.X)
+		for _, s in { -1, 1 } do
+			part(m, "BoardLeg", Vector3.new(1, 6, 1), CFrame.new(at + along * (s * 8) + Vector3.new(0, -4.5, 0)), STEEL)
+		end
+		part(m, "WallBoardTrim", Vector3.new(19, 6.6, 0.4), CFrame.lookAt(at - inward * 0.4, at - inward * 1.4), GOLD)
+		local b = part(m, "WallBoard", Vector3.new(18, 5.6, 0.6), CFrame.lookAt(at, at - inward), if n % 2 == 0 then RED else BLUE_DARK)
+		signText(b, BOARDS[(n - 1) % #BOARDS + 1], CREAM, Vector2.new(360, 110))
+	end
+	local south = Vector3.new(0, 0, -1)
+	for _, x in { -625, -575, -425, -365 } do
+		wallBoard(x, z1 - 5, south)
+	end
+	for _, z in { 470, 620 } do
+		wallBoard(x0 + 5, z, Vector3.new(1, 0, 0))
+	end
+
+	-- A start arch over the Kicker's lane, like the Mega Ramp's.
+	local archAt = Vector3.new(-392, T, 340)
+	local across = Vector3.new(0, 0, 1)
+	for _, s in { -1, 1 } do
+		part(m, "KickArchPost", Vector3.new(4, 24, 4), CFrame.new(archAt + across * (s * 20) + Vector3.new(0, 12, 0)), BLUE)
+		part(m, "KickArchFoot", Vector3.new(6, 2, 6), CFrame.new(archAt + across * (s * 20) + Vector3.new(0, 1, 0)), GOLD_DARK)
+	end
+	local beamAt = archAt + Vector3.new(0, 26, 0)
+	local east = Vector3.new(1, 0, 0)
+	local beam = part(m, "KickArchBeam", Vector3.new(46, 6, 4), CFrame.lookAt(beamAt, beamAt - east), BLUE_DARK)
+	signText(beam, "THE KICKER", CREAM, Vector2.new(460, 60))
+	part(m, "KickArchTrim", Vector3.new(4.4, 1.4, 48), CFrame.new(beamAt + Vector3.new(0, 3.7, 0)), GOLD)
+	part(m, "KickArchTrim", Vector3.new(4.4, 1.4, 48), CFrame.new(beamAt + Vector3.new(0, -3.7, 0)), GOLD)
+
+	-- A tyre wall at the Kicker's run-out, against the west barrier.
+	for i = 0, 5 do
+		for j = 0, 1 do
+			local at = Vector3.new(x0 + 6, T + 1.5 + j * 3, 322 + i * 7.2)
+			part(m, "TyreWall", Vector3.new(3, 6.6, 6.6), CFrame.new(at) * UP, if (i + j) % 2 == 0 then TYRE else RED, { Shape = Enum.PartType.Cylinder })
+		end
+	end
+end
+
 function StuntPark.build(parent: Instance, season: string?): Model
 	local ASPHALT = Color3.fromHex("#4d5666")
 	local KERB_A = Color3.fromHex("#e8412c")
@@ -334,6 +501,8 @@ function StuntPark.build(parent: Instance, season: string?): Model
 	part(m, "BoardTrim", Vector3.new(60, 34, 1.6), CFrame.lookAt(mid - toHub * 0.4, mid - toHub * 1.4), GOLD)
 	local board = part(m, "Board", Vector3.new(56, 30, 2), CFrame.lookAt(mid, mid - toHub), BLUE_DARK)
 	board:SetAttribute("StuntBoard", true)
+
+	StuntPark.dress(m, { winter = winter, flags = flags })
 	m.Parent = parent
 	return m
 end
