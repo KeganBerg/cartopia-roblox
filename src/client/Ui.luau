@@ -204,6 +204,40 @@ function Ui.shadowed(props: { [string]: any }, opts: { [string]: any }): (Frame,
 	if opts.colors then
 		local c = Ui.colors(opts.colors)
 		Ui.gradient(c[1], c[2], opts.split).Parent = face
+		-- A coloured button stands on a solid base of its own darker colour (a chunky 3D key it
+		-- presses down onto), not a see-through black shadow that greys whatever is behind it.
+		if face:IsA("TextButton") and not opts.softShadow then
+			shadow.BackgroundTransparency = 0
+			local ss = shadow:FindFirstChildOfClass("UIStroke")
+			if ss then
+				ss.Color = opts.strokeColor or Ui.LINE
+				ss.Transparency = opts.strokeTransparency or 0
+			end
+			-- Screens recolour a button by changing (or swapping) its face's gradient; the base
+			-- follows, so a greyed-out button never stands on a green base.
+			local function follow()
+				local g = face:FindFirstChildOfClass("UIGradient")
+				if g then
+					local keys = g.Color.Keypoints
+					shadow.BackgroundColor3 = keys[#keys].Value:Lerp(Ui.BLACK, 0.38)
+				end
+			end
+			local watched: UIGradient? = nil
+			local function watch()
+				local g = face:FindFirstChildOfClass("UIGradient")
+				if g and g ~= watched then
+					watched = g
+					g:GetPropertyChangedSignal("Color"):Connect(follow)
+				end
+				follow()
+			end
+			watch()
+			face.ChildAdded:Connect(function(ch)
+				if ch:IsA("UIGradient") then
+					task.defer(watch)
+				end
+			end)
+		end
 	end
 	if th > 0 then
 		Ui.stroke(th, opts.strokeColor or Ui.LINE, opts.strokeTransparency).Parent = face
@@ -275,7 +309,7 @@ function Ui.buy(props: { [string]: any }, text: string, kind: string?, onClick: 
 	return Ui.button(props, k, onClick, {
 		radius = 12,
 		stroke = 2,
-		drop = 2,
+		drop = 3,
 		dark = 0.2,
 		strokeColor = Color3.fromHex(BUY_EDGE[k] or BUY_EDGE.green),
 		flat = grey,
@@ -579,12 +613,14 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 				label.TextColor3 = if on then Ui.LINE else Ui.MUTED
 			end
 			local shadow = face.Parent :: Frame
-			shadow.BackgroundColor3 = if on then Ui.BLACK else Ui.TAB_EDGE
-			shadow.BackgroundTransparency = if on then 0.7 else 0
+			-- Every tab stands on a solid base: amber under the picked one, blue-grey under the rest
+			-- (never a see-through black slab, which read as a dark smear on the dark rows).
+			shadow.BackgroundColor3 = if on then Color3.fromHex("#c97a00") else Ui.TAB_EDGE
+			shadow.BackgroundTransparency = 0
 			local ss = shadow:FindFirstChildOfClass("UIStroke")
 			if ss then
-				ss.Color = shadow.BackgroundColor3
-				ss.Transparency = shadow.BackgroundTransparency
+				ss.Color = if on then Ui.LINE else shadow.BackgroundColor3
+				ss.Transparency = 0
 			end
 			local gloss = face:FindFirstChild("Gloss") :: Frame?
 			if gloss then

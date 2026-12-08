@@ -302,7 +302,22 @@ function UIMotion.bindButton(button, sfxName)
 	end
 	button:SetAttribute("UIMotionBound", true)
 	local B, T = UIMotion.Button, UIMotion.Timing
-	local scale = scaleOf(button)
+	-- A raised face on its own base (Ui.shadowed: a "Face" sitting `drop` px up inside the frame
+	-- that's its shadow). It presses straight down onto the base, the chunky 3D key press, and
+	-- grows together with the base on hover, so the base never peeks out round a shrunk face or
+	-- hides under a grown one.
+	local base = button.Parent
+	local raised = button.Name == "Face"
+		and base ~= nil
+		and base:IsA("GuiObject")
+		and button.Position.Y.Scale == 0
+		and button.Position.Y.Offset < 0
+		and button.Size == UDim2.fromScale(1, 1)
+		and not (function()
+			local other = (base :: Instance):FindFirstChildOfClass("UIScale")
+			return other ~= nil and other.Name ~= "UIMotionScale"
+		end)()
+	local scale = if raised then scaleOf(base :: GuiObject) else scaleOf(button)
 	local hovering = false
 	-- The hover grow for this button's size, and whether the release may spring past it (Back
 	-- overshoots by about a tenth of the change, too much for a wide button).
@@ -348,6 +363,11 @@ function UIMotion.bindButton(button, sfxName)
 			return
 		end
 		local home = homeOf(button)
+		if raised then
+			tween(button, T.press, Enum.EasingStyle.Quad, OUT, { Position = UDim2.new(home.X.Scale, home.X.Offset, 0, 0) })
+			tween(scale, T.press, Enum.EasingStyle.Quad, OUT, { Scale = 1 })
+			return
+		end
 		tween(button, T.press, Enum.EasingStyle.Quad, OUT, { Position = home + UDim2.fromOffset(0, B.pressDown) })
 		tween(scale, T.press, Enum.EasingStyle.Quad, OUT, { Scale = B.pressScale })
 	end)
