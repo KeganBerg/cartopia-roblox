@@ -26,6 +26,10 @@ local StuntPark = if roblox
 local SoccerField = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SoccerField")) :: any
 	else nil
+-- The Lucky Roll machine in the hub (Roblox only: built from Roblox parts).
+local RollMachine = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("RollMachine")) :: any
+	else nil
 local TownLink = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TownLink")) :: any
 	else (require :: any)("../shared/TownLink")
@@ -396,6 +400,10 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	-- (The Hall of Fame's corner, client/HallOfFame.CORNER, is kept clear of trees.)
 	if HubPlaza then
 		HubPlaza.build(hub, GROUND_TOP + 0.6, season, Vector3.new(1, 0, 1))
+	end
+	-- The Lucky Roll machine in the old Sweet Treats stall slot (shared/RollMachine).
+	if RollMachine then
+		RollMachine.build(hub, GROUND_TOP + 0.6)
 	end
 	-- The stunt park in the meadow off the hub's -x, +z corner (shared/StuntPark; scored by
 	-- client/StuntPark, its board kept by server/Stunts).

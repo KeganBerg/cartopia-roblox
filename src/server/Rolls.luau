@@ -1,0 +1,336 @@
+--!strict
+-- Lucky Roll on the server (the odds are shared/RollOdds): each player's stash of free rolls,
+-- their potions and timers, the roll itself, and what a pull gives.
+--
+--   * A roll every 30 seconds in the game (up to 200 saved), a Lucky Potion on the first visit of
+--     each day, potions from goal chests, level ups and drops (see RollOdds).
+--   * Rolling needs a roll; a new car goes into the town's garage, a car they already have pays
+--     back 5% of its price.
+--   * Anyone pulling Legendary or better gives the whole server x2 luck for 3 minutes, with a
+--     shout-out.
+--
+-- Each player's record is kept in its own DataStore key, read on join and written on leave (and
+-- every few minutes). Without DataStores (tests, the emulator) it lives in memory.
+
+local RollOdds = (if (getfenv(1) :: any).game
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("RollOdds"))
+	else (require :: any)("../shared/RollOdds")) :: any
+
+local Rolls = {}
+Rolls.__index = Rolls
+
+export type Record = {
+	rolls: number, -- in the stash
+	total: number, -- ever rolled (every 10th is a bonus roll)
+	potions: { [string]: number }, -- not drunk yet
+	ends: { [string]: number }, -- when a drunk timed potion runs out (os.time)
+	miracle: number, -- rolls left on a drunk Miracle Potion
+	day: number?, -- the last day (days since the epoch) their daily Lucky Potion was given
+	best: { model: string, x: number }?, -- their rarest pull ever
+	tick: number, -- seconds played toward the next roll
+}
+
+export type Grant = { dupe: boolean, coins: number?, bucks: number? }
+
+export type Mods = {
+	now: () -> number, -- seconds (os.time)
+	rand: () -> number,
+	load: (userId: number) -> any, -- the stored record, nil for none, or false if the store failed
+	save: (userId: number, record: Record) -> (),
+	level: (userId: number) -> number,
+	-- Puts the car in the town (or pays the duplicate). nil if the town isn't open.
+	grant: (userId: number, model: string) -> Grant?,
+	-- A Legendary-or-better pull, for the shout-out and the board.
+	shout: (userId: number, model: string, x: number) -> (),
+	-- A Rare-or-better pull, for this week's rarest-pulls board.
+	board: (userId: number, model: string, x: number) -> (),
+	-- The stash or potions changed (for the HUD badge).
+	changed: (userId: number, record: Record) -> (),
+}
+
+export type Rolls = typeof(setmetatable(
+	{} :: { mods: Mods, records: { [number]: Record }, last: { [number]: number }, serverUntil: number, dirty: { [number]: boolean } },
+	Rolls
+))
+
+local function count(v: any, hi: number): number
+	return if type(v) == "number" and v == v and v >= 0 then math.min(math.floor(v), hi) else 0
+end
+
+-- A stored record, cleaned (anything odd is dropped).
+function Rolls.clean(raw: any): Record
+	local t = if type(raw) == "table" then raw else {}
+	local potions, ends = {}, {}
+	for _, p in RollOdds.POTIONS do
+		potions[p.id] = count(type(t.potions) == "table" and t.potions[p.id], 9999)
+		if p.seconds and type(t.ends) == "table" and type(t.ends[p.id]) == "number" then
+			ends[p.id] = t.ends[p.id]
+		end
+	end
+	local best = nil
+	if type(t.best) == "table" and type(t.best.model) == "string" and RollOdds.tierOf(t.best.model) and type(t.best.x) == "number" then
+		best = { model = t.best.model, x = t.best.x }
+	end
+	return {
+		rolls = count(t.rolls, RollOdds.MAX_ROLLS),
+		total = count(t.total, 2 ^ 40),
+		potions = potions,
+		ends = ends,
+		miracle = count(t.miracle, 99),
+		day = if type(t.day) == "number" then t.day else nil,
+		best = best,
+		tick = count(t.tick, RollOdds.ROLL_EVERY),
+	}
+end
+
+function Rolls.new(mods: Mods): Rolls
+	return setmetatable({ mods = mods, records = {}, last = {}, serverUntil = 0, dirty = {} }, Rolls)
+end
+
+local function today(now: number): number
+	return math.floor(now / 86400)
+end
+
+-- A player joins: their record is read (a new player starts with 10 rolls to try it).
+-- Returns false if the store couldn't be read (they'll be tried again later).
+function Rolls.join(self: Rolls, userId: number): boolean
+	local raw = self.mods.load(userId)
+	if raw == false then
+		return false
+	end
+	local rec = Rolls.clean(raw)
+	if raw == nil then
+		rec.rolls = 10
+	end
+	self.records[userId] = rec
+	self:_daily(userId)
+	self.mods.changed(userId, rec)
+	return true
+end
+
+-- The daily Lucky Potion, once per day (on join, or at midnight while playing).
+function Rolls._daily(self: Rolls, userId: number)
+	local rec = self.records[userId]
+	local d = today(self.mods.now())
+	if rec and rec.day ~= d then
+		rec.day = d
+		rec.potions.lucky += 1
+		self.dirty[userId] = true
+	end
+end
+
+function Rolls.has(self: Rolls, userId: number): boolean
+	return self.records[userId] ~= nil
+end
+
+-- Writes a player's record (if it changed).
+function Rolls.flush(self: Rolls, userId: number)
+	local rec = self.records[userId]
+	if rec and self.dirty[userId] then
+		self.dirty[userId] = nil
+		self.mods.save(userId, rec)
+	end
+end
+
+function Rolls.leave(self: Rolls, userId: number)
+	self:flush(userId)
+	self.records[userId] = nil
+	self.last[userId] = nil
+	self.dirty[userId] = nil
+end
+
+-- Time played: `dt` seconds for each player here. A roll every ROLL_EVERY seconds.
+function Rolls.tick(self: Rolls, dt: number)
+	for userId, rec in self.records do
+		self:_daily(userId)
+		if rec.rolls >= RollOdds.MAX_ROLLS then
+			rec.tick = 0
+		else
+			rec.tick += dt
+			local n = math.floor(rec.tick / RollOdds.ROLL_EVERY)
+			if n > 0 then
+				rec.tick -= n * RollOdds.ROLL_EVERY
+				rec.rolls = math.min(RollOdds.MAX_ROLLS, rec.rolls + n)
+				self.dirty[userId] = true
+				self.mods.changed(userId, rec)
+			end
+		end
+	end
+end
+
+-- Gives potions (level ups, goal chests). Returns false if the player isn't loaded.
+function Rolls.give(self: Rolls, userId: number, id: string, n: number?): boolean
+	local rec = self.records[userId]
+	if not rec or not RollOdds.potion(id) then
+		return false
+	end
+	rec.potions[id] += n or 1
+	self.dirty[userId] = true
+	self.mods.changed(userId, rec)
+	return true
+end
+
+-- Which potions are working right now.
+function Rolls._active(self: Rolls, rec: Record): { [string]: boolean }
+	local now = self.mods.now()
+	local on = {}
+	for _, p in RollOdds.POTIONS do
+		if p.seconds then
+			on[p.id] = (rec.ends[p.id] or 0) > now
+		else
+			on[p.id] = rec.miracle > 0
+		end
+	end
+	return on
+end
+
+function Rolls.serverLuck(self: Rolls): boolean
+	return self.serverUntil > self.mods.now()
+end
+
+-- The luck the player's next roll will have.
+function Rolls.luckOf(self: Rolls, userId: number): any
+	local rec = self.records[userId]
+	if not rec then
+		return nil
+	end
+	local bonus = (rec.total + 1) % RollOdds.BONUS_EVERY == 0
+	return RollOdds.luck(self.mods.level(userId), self:_active(rec), bonus, self:serverLuck())
+end
+
+-- What the menu shows: the stash, potions, timers, luck and best pull.
+function Rolls.info(self: Rolls, userId: number): any
+	local rec = self.records[userId]
+	if not rec then
+		return nil
+	end
+	local now = self.mods.now()
+	local left = {}
+	for id, at in rec.ends do
+		if at > now then
+			left[id] = at - now
+		end
+	end
+	return {
+		rolls = rec.rolls,
+		max = RollOdds.MAX_ROLLS,
+		nextIn = if rec.rolls >= RollOdds.MAX_ROLLS then nil else RollOdds.ROLL_EVERY - rec.tick,
+		total = rec.total,
+		bonusIn = RollOdds.BONUS_EVERY - (rec.total % RollOdds.BONUS_EVERY),
+		potions = table.clone(rec.potions),
+		left = left,
+		miracle = rec.miracle,
+		luck = self:luckOf(userId),
+		server = if self:serverLuck() then self.serverUntil - now else nil,
+		best = rec.best,
+		level = self.mods.level(userId),
+	}
+end
+
+-- Drinks a potion. Timed ones add their time to any left; a Miracle Potion lasts the next roll.
+-- Returns true, or false and why: "none", "unknown", "not loaded".
+function Rolls.drink(self: Rolls, userId: number, id: any): (boolean, string?)
+	local rec = self.records[userId]
+	if not rec then
+		return false, "not loaded"
+	end
+	local p = type(id) == "string" and RollOdds.potion(id)
+	if not p then
+		return false, "unknown"
+	end
+	if rec.potions[p.id] < 1 then
+		return false, "none"
+	end
+	rec.potions[p.id] -= 1
+	if p.seconds then
+		local now = self.mods.now()
+		rec.ends[p.id] = math.max(rec.ends[p.id] or 0, now) + p.seconds
+	else
+		rec.miracle += p.rolls or 1
+	end
+	self.dirty[userId] = true
+	self.mods.changed(userId, rec)
+	return true, nil
+end
+
+-- One roll. Returns what came out, or nil and why: "no rolls", "slow", "not loaded", "busy"
+-- (the town couldn't take the car; the roll isn't spent).
+function Rolls.roll(self: Rolls, userId: number): (any, string?)
+	local rec = self.records[userId]
+	if not rec then
+		return nil, "not loaded"
+	end
+	local now = os.clock()
+	if self.last[userId] and now - self.last[userId] < RollOdds.ROLL_GAP - 0.05 then
+		return nil, "slow"
+	end
+	if rec.rolls < 1 then
+		return nil, "no rolls"
+	end
+	local luck = self:luckOf(userId)
+	local model, tier = RollOdds.roll(luck.total, self.mods.rand)
+	local grant = self.mods.grant(userId, model)
+	if not grant then
+		return nil, "busy"
+	end
+	self.last[userId] = now
+	rec.rolls -= 1
+	rec.total += 1
+	if rec.miracle > 0 then
+		rec.miracle -= 1
+	end
+	local x = RollOdds.baseX(tier)
+	local drop = RollOdds.drop(self.mods.rand)
+	if drop then
+		rec.potions[drop] += 1
+	end
+	local best = false
+	if not rec.best or x > rec.best.x then
+		rec.best = { model = model, x = x }
+		best = true
+	end
+	self.dirty[userId] = true
+	if x >= RollOdds.SERVER_FROM then
+		self.serverUntil = self.mods.now() + RollOdds.SERVER_SECONDS
+		self.mods.shout(userId, model, x)
+	end
+	if tier.x >= 250 then
+		self.mods.board(userId, model, x)
+	end
+	self.mods.changed(userId, rec)
+	local chance = RollOdds.chances(luck.total)[tier.id].car
+	return {
+		model = model,
+		tier = tier.id,
+		x = x,
+		now = RollOdds.oneIn(chance),
+		luck = luck.total,
+		bonus = (rec.total % RollOdds.BONUS_EVERY) == 0,
+		dupe = grant.dupe,
+		coins = grant.coins,
+		bucks = grant.bucks,
+		drop = drop,
+		best = best,
+	},
+		nil
+end
+
+-- Level ups: a Super Lucky Potion every 5th level, a Miracle Potion at 10, 20, 30 and 40.
+function Rolls.levelUp(self: Rolls, userId: number, from: number, to: number): { string }
+	local got = RollOdds.levelPotions(from, to)
+	for _, id in got do
+		self:give(userId, id)
+	end
+	return got
+end
+
+-- A daily goal chest gives a Lucky Potion, a weekly one a Super Lucky Potion.
+function Rolls.chest(self: Rolls, userId: number, period: string): string?
+	local id = if period == "daily" then "lucky" elseif period == "weekly" then "super" else nil
+	if id and self:give(userId, id) then
+		return id
+	end
+	return nil
+end
+
+return Rolls
