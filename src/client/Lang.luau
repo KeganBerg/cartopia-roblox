@@ -112,6 +112,19 @@ local function skipped(inst: Instance): boolean
 	return false
 end
 
+-- Emoji newer than Roblox's emoji font draw as nothing (the tip card's tire showed an empty
+-- circle): swap each for one that draws.
+local EMOJI_FALLBACK = { ["🛞"] = "⚙️" }
+local function drawable(text: string): string
+	for from, to in EMOJI_FALLBACK do
+		if string.find(text, from, 1, true) then
+			text = string.gsub(text, from, to)
+		end
+	end
+	return text
+end
+Lang.drawable = drawable
+
 local function doText(t: TextLabel | TextButton | TextBox)
 	if t:IsA("TextBox") then
 		local now = t.PlaceholderText
@@ -136,6 +149,7 @@ local function doText(t: TextLabel | TextButton | TextBox)
 	if dict and en ~= "" and not skipped(t) then
 		to = Translate.text(dict, en) or en
 	end
+	to = drawable(to)
 	wrote[t] = to
 	if t.Text ~= to then
 		t.Text = to
@@ -157,7 +171,7 @@ local function hook(d: Instance)
 			doText(t)
 		end)
 	end
-	if dict then
+	if dict or string.find(t.Text, "\xF0\x9F\x9B\x9E", 1, true) then
 		doText(t)
 	end
 end

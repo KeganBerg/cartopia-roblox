@@ -1040,7 +1040,7 @@ local function show()
 end
 
 -- The little button only the admin has: a spanner on the left edge, under the top bar.
-local toggle = Ui.button({ Name = "AdminButton", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.42, 0), Size = UDim2.fromOffset(40, 40), Parent = holder }, "navy", function()
+local toggle = Ui.button({ Name = "AdminButton", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(40, 40), Parent = holder }, "navy", function()
 	if open then
 		close()
 	else

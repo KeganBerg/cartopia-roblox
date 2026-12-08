@@ -320,6 +320,9 @@ function Admin.start(self: Admin, Players: Players)
 		holder.ResetOnSpawn = false
 		holder.DisplayOrder = 50
 		holder.IgnoreGuiInset = true
+		-- Children draw over their parents, as in the HUD. A new ScreenGui defaults to Global, where
+		-- the menu's backdrop (ZIndex 20) drew over the whole panel and dimmed it grey.
+		holder.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		local remote = Instance.new("RemoteFunction")
 		remote.Name = "AdminRemote"
 		remote.OnServerInvoke = function(caller: Player, op: any, target: any, a: any, b: any)

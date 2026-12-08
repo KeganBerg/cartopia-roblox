@@ -254,10 +254,16 @@ function Claim.start(ctx: any)
 		-- Layout: the map and a card beside it (wide screens) or under it (tall ones), between
 		-- the HUD along the top and the screen's foot. The HUD is drawn at 1280x800 and shrunk to
 		-- fit, as Hud does, to no less than 0.55; the card shrinks with it.
+		-- The screen the GUI is drawn on (the camera's view can be bigger than it, which pushed
+		-- the board's bottom row off the screen on a computer).
 		local cam = workspace.CurrentCamera
-		local view = if cam then cam.ViewportSize else gui.AbsoluteSize
+		local view = gui.AbsoluteSize
+		if (view.X < 2 or view.Y < 2) and cam then
+			view = cam.ViewportSize
+		end
 		local hs = math.clamp(math.min(view.X / 1280, view.Y / 800), 0.55, 1)
-		local top, foot = 104 * hs, 12 * hs
+		-- Clear of the HUD's top middle (town name, MY CARS, the goal tracker end near 110).
+		local top, foot = 120 * hs, 16 * hs
 		local CARD_W, CARD_H = 330, 250
 		local wide = view.X >= view.Y * 1.15
 		local side, mapAt, cardAt
@@ -265,6 +271,11 @@ function Claim.start(ctx: any)
 			side = math.max(120, math.min(view.Y - top - foot, view.X - (CARD_W + 60) * hs))
 			local total = side + (CARD_W + 24) * hs
 			local x0 = (view.X - total) / 2
+			-- With room either side, the board sits in the middle of the screen (under the town
+			-- name) and the card beside it.
+			if (view.X - side) / 2 >= (CARD_W + 48) * hs then
+				x0 = (view.X - side) / 2
+			end
 			mapAt = Vector2.new(x0, top + (view.Y - top - foot - side) / 2)
 			cardAt = Vector2.new(x0 + side + 24 * hs, mapAt.Y + (side - CARD_H * hs) / 2)
 		else
