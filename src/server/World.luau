@@ -22,6 +22,10 @@ local HubPlaza = if roblox
 local StuntPark = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("StuntPark")) :: any
 	else nil
+-- Car Soccer beside the hub (Roblox only: built from Roblox parts).
+local SoccerField = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SoccerField")) :: any
+	else nil
 local TownLink = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TownLink")) :: any
 	else (require :: any)("../shared/TownLink")
@@ -397,6 +401,11 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	-- client/StuntPark, its board kept by server/Stunts).
 	if StuntPark then
 		StuntPark.build(root, season)
+	end
+	-- Car Soccer in the meadow off the hub's +x, -z corner (shared/SoccerField; the ball and the
+	-- score are server/Soccer's).
+	if SoccerField then
+		SoccerField.build(root)
 	end
 
 	-- Every plot's town square (shared/TownSquare): paving at the town's front, on the hub side,

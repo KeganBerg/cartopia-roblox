@@ -35,6 +35,9 @@ local world = World.build(game.Workspace, TownView.MEADOW, function(p)
 	TownView.groundTexture(p, "meadow", Vector3.new(80, 0, 80))
 end, TownView.GRASS)
 
+-- Car Soccer's ball (server/Soccer adds it in the game).
+emu.require(RS.Shared.SoccerField).ball(world)
+
 local player = roblox.Instance.new("Player")
 player.Name = "Player1"
 player.UserId = 1
@@ -52,7 +55,7 @@ local parts, n = {}, 0
 for _, d in game.Workspace:GetDescendants() do
 	if d:IsA("BasePart") and d.Transparency < 1 then
 		local p = d.CFrame.Position
-		if math.abs(p.X) < 900 and math.abs(p.Z) < 900 then
+		if math.abs(p.X) < 1000 and math.abs(p.Z) < 1000 then
 			table.insert(parts, Gui.partOf(d))
 			if math.abs(p.X) < 270 and math.abs(p.Z) < 270 then
 				n += 1
@@ -71,6 +74,9 @@ cam("above", Vector3.new(330, 260, 420), Vector3.new(0, 0, 0), 50)
 cam("walk", Vector3.new(8, 12, 330), Vector3.new(0, 18, 120), 70)
 cam("fountain", Vector3.new(70, 22, 110), Vector3.new(0, 20, 0), 70)
 cam("arch", Vector3.new(60, 30, -360), Vector3.new(0, 30, -250), 70)
+-- Car Soccer: from the hub side, and low on the pitch.
+cam("soccer", Vector3.new(330, 120, -240), Vector3.new(480, 0, -480), 60)
+cam("soccer-low", Vector3.new(400, 14, -420), Vector3.new(560, 10, -500), 70)
 -- Close up: a lamp, benches and string lights; the Hall of Fame's podium.
 cam("bench", Vector3.new(150, 14, 60), Vector3.new(150, 16, 130), 70)
 cam("fame", Vector3.new(95, 22, 95), Vector3.new(180, 26, 180), 70)
