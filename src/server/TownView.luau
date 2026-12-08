@@ -398,25 +398,29 @@ function TownView._renderLawn(self: TownView, land: { string }, roads: { string 
 				local function spot(k2: number, spread: number): Vector3
 					return c + Vector3.new((hash(x, z, k2) - 0.5) * TILE * spread, 0, (hash(x, z, k2 + 101) - 0.5) * TILE * spread)
 				end
-				local tufts = if winter then math.floor(hash(x, z, 0) * 2) else 3 + math.floor(hash(x, z, 0) * 3)
+				-- Far fewer clumps than the web's 3 to 5 a tile: every town's lawn reaches every
+				-- player, and thousands of little parts cost phones and slow PCs their frame rate
+				-- and their load time. One clump on about a third of the tiles, a little bigger,
+				-- over the grass picture still reads as a lawn.
+				local tufts = if hash(x, z, 0) < (if winter then 0.15 else 0.35) then 1 else 0
 				if GREENS > 0 then
 					for t = 0, tufts - 1 do
 						local tint = ((x + z + t) % GREENS + GREENS) % GREENS + 1
-						scatter(folder, `tuft:{tint}`, spot(t + 1, 0.85), hash(x, z, t + 30) * 6, 1 + hash(x, z, t + 40) * 0.6, 0.7 + hash(x, z, t + 50) * 0.6)
+						scatter(folder, `tuft:{tint}`, spot(t + 1, 0.85), hash(x, z, t + 30) * 6, 1.3 + hash(x, z, t + 40) * 0.6, 0.7 + hash(x, z, t + 50) * 0.6)
 					end
 				end
 				local roll = hash(x, z, 7)
-				if (fall or winter) and roll > 0.86 then
+				if (fall or winter) and roll > 0.95 then
 					scatter(folder, "heap", spot(11, 0.6), hash(x, z, 12) * 6, 0.6 + hash(x, z, 13) * 0.5, 1)
 				end
-				if fall and roll > 0.5 and roll < 0.53 then
+				if fall and roll > 0.5 and roll < 0.515 then
 					local mid = spot(14, 0.4)
 					for i = 0, 5 do
 						local a = i / 6 * math.pi * 2
 						scatter(folder, "mushroom", mid + Vector3.new(math.cos(a), 0, math.sin(a)) * 0.3 * SCALE, a, 0.7 + hash(x, z, i + 90) * 0.5, 1)
 					end
 				end
-				if roll < 0.22 then
+				if roll < 0.08 then
 					-- A drift of six wildflowers, which only grows in spring and summer: each one's foot,
 					-- turn, size and which of the season's colours, for the players' screens to draw then
 					-- (client/SeasonLook), so the other half of the year costs nothing.
@@ -427,7 +431,7 @@ function TownView._renderLawn(self: TownView, land: { string }, roads: { string 
 						table.insert(blooms, string.format("%.2f,%.2f,%.2f,%d,%.3f,%d", at.X, at.Y, at.Z, f, 0.7 + hash(x, z, f + 80) * 0.4, tint))
 					end
 				end
-				if hash(x, z, 15) < 0.12 then
+				if hash(x, z, 15) < 0.06 then
 					scatter(folder, `rock:{(x + z) % 3 + 1}`, spot(16, 0.85), hash(x, z, 17) * 6, 0.22 + hash(x, z, 18) * 0.2, 1)
 				end
 			end

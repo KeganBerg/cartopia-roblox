@@ -187,22 +187,36 @@ function Countryside.draw(origin: Vector3, parent: Instance): (save: any) -> ()
 		for _, k in land do
 			owned[k] = true
 		end
-		-- Wild meadow on every plot not bought; buying one clears it.
+		-- Wild meadow on the plots not bought that touch the town; buying one clears it. Only
+		-- those: all 48 plots of wild meadow were thousands of trees and stones, too many for
+		-- phones and slow PCs, and the plots further out are bare meadow anyway once zoomed in.
+		local function touches(px: number, pz: number): boolean
+			for dx = -1, 1 do
+				for dz = -1, 1 do
+					if owned[`{px + dx},{pz + dz}`] then
+						return true
+					end
+				end
+			end
+			return false
+		end
 		for px = PLOT_MIN, PLOT_MAX do
 			for pz = PLOT_MIN, PLOT_MAX do
 				local k = `{px},{pz}`
-				if owned[k] and plots[k] then
+				local wild = not owned[k] and touches(px, pz)
+				if not wild and plots[k] then
 					plots[k]:Destroy()
 					plots[k] = nil
-				elseif not owned[k] and not plots[k] then
+				elseif wild and not plots[k] then
 					local m = Builder.build(`wilds:{k}`)
 					if m then
-						-- Its long grass and stones reach down into the ground; like the lawn's
-						-- tufts they cast no shadow: thousands of thin blades in the shadow map
-						-- drew dark, blocky smears over the meadow that crawled as the camera moved.
+						-- No shadows: thin blades in the shadow map drew dark, blocky smears over
+						-- the meadow, and every shadow-casting piece is drawn twice a frame.
 						for _, d in m:GetDescendants() do
-							if d:IsA("BasePart") and d.CFrame.Y - d.Size.Y / 2 < -0.5 then
+							if d:IsA("BasePart") then
 								d.CastShadow = false
+								d.CanTouch = false
+								d.CanQuery = false
 							end
 						end
 						m:PivotTo(CFrame.new(origin))

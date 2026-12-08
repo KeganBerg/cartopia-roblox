@@ -151,6 +151,12 @@ end
 for id, v in views do
 	census(v.folder, `  town {id}`)
 end
+-- What a fresh town is made of.
+for _, c in views[1].folder:GetChildren() do
+	if #c:GetDescendants() > 20 then
+		census(c, "    town 1 " .. c.Name)
+	end
+end
 local list = {}
 for k, n in all do
 	table.insert(list, { k, n })

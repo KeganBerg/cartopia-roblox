@@ -386,7 +386,8 @@ end
 -- at driving or walking height: each plot's grass is a few big merged meshes, which Roblox draws
 -- coarsely from far off (Automatic render fidelity, see Builder.sharpenRaces), so from a town
 -- camera they came out as flat dark slabs, a patch of them round wherever the camera looked.
-local WILDS_MIN, WILDS_MAX, WILDS_MAX_PHONE = 900, 1400, 1000
+-- (Kept tight: out to 1,400 studs it was over a hundred plots of trees, too many for slow PCs.)
+local WILDS_MIN, WILDS_MAX, WILDS_MAX_PHONE = 450, 650, 500
 local WILDS_TOP = 400
 local LAND_W = data.PLOT * data.TILE * Catalog.SCALE -- a land plot, across, in studs
 local START: { [string]: boolean } = {}
@@ -691,6 +692,7 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 								if x:IsA("BasePart") then
 									x.CanTouch = false
 									x.CanQuery = false
+									x.CastShadow = false
 								end
 							end
 							m:PivotTo(CFrame.new(origin))
