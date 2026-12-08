@@ -30,6 +30,10 @@ local SoccerField = if roblox
 local RollMachine = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("RollMachine")) :: any
 	else nil
+-- Motor Row's walk-in shops beside the hub (Roblox only: built from Roblox parts).
+local MotorRow = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MotorRow")) :: any
+	else nil
 local TownLink = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TownLink")) :: any
 	else (require :: any)("../shared/TownLink")
@@ -414,6 +418,11 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	-- score are server/Soccer's).
 	if SoccerField then
 		SoccerField.build(root)
+	end
+	-- Motor Row in the meadow off the hub's -x, -z corner: a car showroom, a car wash and a paint
+	-- shop (shared/MotorRow; their desks open menus, client/MotorRow).
+	if MotorRow then
+		MotorRow.build(root, season)
 	end
 
 	-- Every plot's town square (shared/TownSquare): paving at the town's front, on the hub side,

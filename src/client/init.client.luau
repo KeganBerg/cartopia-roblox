@@ -29,6 +29,8 @@ require(script.GetIn).start()
 require(script.StuntPark).start()
 -- The hub's top-car stages: best car in the game and in this server (client/HubShow).
 require(script.HubShow).start()
+-- Motor Row's walk-in shops by the hub: desk prompts, show cars, the wash's brushes (client/MotorRow).
+require(script.MotorRow).start()
 require(script.SpeedwayLife).start()
 require(script.ClubLife).start()
 require(script.CampusLife).start()

@@ -77,6 +77,14 @@ local WorldLife = emu.require(Client.WorldLife)
 pcall(Builder.useLibrary, 1)
 local step = WorldLife.attach(world)
 step(0.1, Vector3.new(0, 60, 300), nil)
+-- Motor Row's show cars, wash car and booth car (client/MotorRow), a few frames in.
+local MotorRowClient = emu.require(Client.MotorRow)
+MotorRowClient.start()
+if MotorRowClient.step then
+	for _ = 1, 20 do
+		MotorRowClient.step(0.25, Vector3.new(-480, 20, -480))
+	end
+end
 
 local parts, n = {}, 0
 for _, d in game.Workspace:GetDescendants() do
@@ -121,4 +129,14 @@ cam("stunt-board", Vector3.new(-150, 18, 150), Vector3.new(-276, 28, 276), 60)
 -- The Lucky Roll machine (shared/RollMachine) in the -x, +z stall slot: from the path, and close.
 cam("roll", Vector3.new(-34, 16, 168), Vector3.new(-62, 12, 208), 70)
 cam("roll-close", Vector3.new(-48, 9, 186), Vector3.new(-62, 13, 208), 70)
+-- Motor Row (shared/MotorRow) off the -x, -z corner: from over the hub, down the path through the
+-- gate, and each shop up close.
+cam("motor-above", Vector3.new(-170, 190, -170), Vector3.new(-480, 0, -480), 55)
+cam("motor-path", Vector3.new(-300, 12, -300), Vector3.new(-430, 12, -430), 70)
+cam("motor-showroom", Vector3.new(-416, 16, -416), Vector3.new(-501, 14, -501), 70)
+cam("motor-inside", Vector3.new(-482, 9, -482), Vector3.new(-530, 6, -530), 75)
+cam("motor-wash", Vector3.new(-374, 12, -445), Vector3.new(-395, 12, -508), 70)
+cam("motor-wash-in", Vector3.new(-381, 7, -494), Vector3.new(-423, 6, -537), 75)
+cam("motor-paint", Vector3.new(-452, 12, -381), Vector3.new(-523, 12, -409), 70)
+cam("motor-paint-in", Vector3.new(-505, 8, -391), Vector3.new(-544, 5, -430), 75)
 print("cameras written")
