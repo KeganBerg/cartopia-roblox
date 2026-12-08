@@ -125,9 +125,17 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Convert the latest web game"
           # main may have moved during a long upload; replay this commit on top rather than lose
-          # the uploaded shapes' ids.
+          # the uploaded shapes' ids. The generated files are then put back exactly as this run
+          # made them: a rebase over another run's conversion merged the two builds' hunks, and
+          # Catalog's parts pointed past the end of its LOOKS (2026-12-08, red main).
+          OURS=$(git rev-parse HEAD)
+          FILES=$(git diff --name-only HEAD~1 HEAD)
           for i in 1 2 3 4 5; do
-            git pull --rebase -X theirs origin main && git push && exit 0
+            if git pull --rebase -X theirs origin main; then
+              git checkout "$OURS" -- $FILES
+              git diff --cached --quiet || git commit -q --amend --no-edit
+              git push && exit 0
+            fi
             sleep $((i * 5))
           done
           exit 1
