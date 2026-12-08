@@ -91,13 +91,12 @@ function World.gate(i: number): CFrame
 	return CFrame.lookAt(at, o)
 end
 
--- Where plot i's warp pad stands (WarpPad below): on the town's front, beside the town square,
--- 620 studs out towards the hub and 35 to the right as you look from the road at the town.
+-- Where plot i's warp pad stands (warpPad below): the right half of the town square, at the
+-- town's front on the hub side (the Crate Carousel has the left), facing the town.
 function World.warp(i: number): CFrame
-	local gate = World.gate(i)
-	local o = World.origin(i)
-	local out = (gate.Position - o).Unit
-	return CFrame.lookAt(o + out * 620 + gate.RightVector * 35, o)
+	-- Its slot on the town square (shared/TownSquare), lifted from the paving's top to y = 0.
+	local pad = TownSquare.slots(World.origin(i)).pad
+	return pad + Vector3.new(0, -pad.Position.Y, 0)
 end
 
 local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?): Part
