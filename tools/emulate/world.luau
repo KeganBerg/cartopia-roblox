@@ -192,3 +192,20 @@ end
 fs.writeFile("build/world-hall-gui.json", '{"nodes":[],"bubbles":' .. serde.encode("json", hallBubbles) .. "}")
 cam("hall", Vector3.new(70, 34, 70), Vector3.new(175, 14, 175), 60)
 print("cameras written")
+
+-- The warp pad at Rosaville's front (World.warpPad; client/Popups/Warp spins its halos).
+do
+	local pad = World.warp(0)
+	local near = {}
+	for _, p in parts do
+		local dx, dz = p.cf[1] - pad.Position.X, p.cf[3] - pad.Position.Z
+		if math.sqrt(dx * dx + dz * dz) < 700 then
+			table.insert(near, p)
+		end
+	end
+	fs.writeFile("build/world-warp.json", serde.encode("json", { parts = near }))
+	local from = (pad * CFrame.new(38, 26, 52)).Position
+	cam("warp", from, pad.Position + Vector3.new(0, 7, 0), 60)
+	local top = pad.Position + Vector3.new(0, 27, 0)
+	fs.writeFile("build/world-warp-gui.json", '{"nodes":[],"bubbles":' .. serde.encode("json", { { at = { top.X, top.Y, top.Z }, text = "🌀 WARP PAD", size = { 150, 44 } } }) .. "}")
+end

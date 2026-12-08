@@ -91,6 +91,15 @@ function World.gate(i: number): CFrame
 	return CFrame.lookAt(at, o)
 end
 
+-- Where plot i's warp pad stands (WarpPad below): on the town's front, beside the town square,
+-- 620 studs out towards the hub and 35 to the right as you look from the road at the town.
+function World.warp(i: number): CFrame
+	local gate = World.gate(i)
+	local o = World.origin(i)
+	local out = (gate.Position - o).Unit
+	return CFrame.lookAt(o + out * 620 + gate.RightVector * 35, o)
+end
+
 local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?): Part
 	local p = Instance.new("Part")
 	p.Name = name
@@ -393,8 +402,121 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 		label.Parent = surface
 		m.Parent = plots
 	end
+	local warps = Instance.new("Folder")
+	warps.Name = "Warps"
+	warps.Parent = root
+	for i = 0, World.COUNT - 1 do
+		World.warpPad(warps, `Warp{i}`, World.warp(i), i)
+	end
 	root.Parent = parent
 	return root
+end
+
+-- A warp pad: step or drive onto it (or tap it) and pick a town to warp to (client/Popups/Warp,
+-- which also spins its rings and makes it sparkle). A chequered racing ring round a glowing
+-- portal, three halos stacked over it, and a sign. Nothing on it collides, so cars roll straight
+-- on. Its disc's top sits at +0.1, a little over the town square's paving (top -0.3); the portal
+-- and chequers' tops at +0.35, clear of the disc so nothing flickers.
+World.WARP_RADIUS = 18
+function World.warpPad(parent: Instance, name: string, at: CFrame, plot: number?): Model
+	local m = Instance.new("Model")
+	m.Name = name
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	m:SetAttribute("Warp", true)
+	if plot then
+		m:SetAttribute("Plot", plot)
+	end
+	local flat = at * CFrame.Angles(0, 0, math.rad(90)) -- a cylinder's round faces point along its X
+	local r = World.WARP_RADIUS
+	local base = part(m, "Base", Vector3.new(0.5, r * 2, r * 2), flat * CFrame.new(-0.15, 0, 0), Color3.fromHex("#263238"))
+	base.Shape = Enum.PartType.Cylinder
+	base.CanCollide = false
+	m.PrimaryPart = base
+	-- The chequered rim, like a finish line bent into a circle.
+	local CHECKS = 24
+	for k = 0, CHECKS - 1 do
+		local a = (k + 0.5) / CHECKS * math.pi * 2
+		local tile = part(m, "Check", Vector3.new(4.4, 0.3, 4.1), at * CFrame.Angles(0, -a, 0) * CFrame.new(r - 2.4, 0.2, 0), if k % 2 == 0 then Color3.new(1, 1, 1) else Color3.fromHex("#111111"))
+		tile.CanCollide = false
+	end
+	-- The portal itself: a glowing disc, a bright ring round it, and a light.
+	local glow = part(m, "Portal", Vector3.new(0.3, (r - 5) * 2, (r - 5) * 2), flat * CFrame.new(0.2, 0, 0), Color3.fromHex("#40c4ff"), Enum.Material.Neon)
+	glow.Shape = Enum.PartType.Cylinder
+	glow.CanCollide = false
+	glow.Transparency = 0.15
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromHex("#80d8ff")
+	light.Range = 40
+	light.Brightness = 2
+	light.Parent = glow
+	-- Sparkles rising out of it.
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Name = "Sparks"
+	sparks.Rate = 18
+	sparks.Lifetime = NumberRange.new(1.6, 2.6)
+	sparks.Speed = NumberRange.new(6, 12)
+	sparks.SpreadAngle = Vector2.new(12, 12)
+	sparks.EmissionDirection = Enum.NormalId.Right -- up, on the turned cylinder
+	sparks.LightEmission = 1
+	sparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 0) })
+	sparks.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	sparks.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromHex("#80d8ff")), ColorSequenceKeypoint.new(0.5, Color3.fromHex("#ea80fc")), ColorSequenceKeypoint.new(1, Color3.fromHex("#ffff8d")) })
+	sparks.Parent = glow
+	-- Three halos of neon blocks over the portal (the client spins them, each its own way).
+	for h, spec in { { y = 5, rad = 13, n = 14 }, { y = 11, rad = 10, n = 12 }, { y = 17, rad = 7, n = 10 } } do
+		local halo = Instance.new("Model")
+		halo.Name = `Halo{h}`
+		for k = 0, spec.n - 1 do
+			local a = k / spec.n * math.pi * 2
+			-- Long round the ring, so each halo reads as a dashed hoop.
+			local b = part(halo, "Bit", Vector3.new(1, 1, 2 * math.pi * spec.rad / spec.n * 0.62), at * CFrame.new(0, spec.y, 0) * CFrame.Angles(0, -a, 0) * CFrame.new(spec.rad, 0, 0), Color3.fromHSV(((h - 1) * 0.28 + k / spec.n * 0.15) % 1, 0.8, 1), Enum.Material.Neon)
+			b.CanCollide = false
+			b.CanQuery = false
+		end
+		halo.Parent = m
+	end
+	-- The sign over it.
+	local top = part(m, "Top", Vector3.new(1, 1, 1), at * CFrame.new(0, 24, 0), Color3.new(1, 1, 1))
+	top.Transparency = 1
+	top.CanCollide = false
+	top.CanQuery = false
+	local sign = Instance.new("BillboardGui")
+	sign.Name = "Sign"
+	sign.Size = UDim2.fromOffset(150, 44)
+	sign.StudsOffset = Vector3.new(0, 3, 0)
+	sign.MaxDistance = 500
+	sign.LightInfluence = 0
+	sign.Parent = top
+	local label = Instance.new("TextLabel")
+	label.Name = "Label"
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundColor3 = Color3.fromHex("#1a237e")
+	label.BackgroundTransparency = 0.1
+	label.Text = "🌀 WARP PAD"
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.Parent = sign
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = label
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromHex("#80d8ff")
+	stroke.Thickness = 2.5
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = label
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 10)
+	pad.PaddingRight = UDim.new(0, 10)
+	pad.PaddingTop = UDim.new(0, 5)
+	pad.PaddingBottom = UDim.new(0, 5)
+	pad.Parent = label
+	-- Tapping it from anywhere in view opens the picker too.
+	local click = Instance.new("ClickDetector")
+	click.MaxActivationDistance = 2000
+	click.Parent = base
+	m.Parent = parent
+	return m
 end
 
 -- Each claimed plot's meadow pieces, while they're out of the world.
