@@ -9,6 +9,12 @@
 -- Each plot has a marker (Workspace.World.Plots.Plot<i>) with Index, Free and Owner attributes,
 -- which the clients read for the claim screen.
 
+-- Roblox's `game`, looked up so plain Luau (the tests) can load this too (as server/Towns does).
+local roblox: any = (getfenv(1) :: any).game
+local TownSquare = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TownSquare")) :: any
+	else (require :: any)("../shared/TownSquare")
+
 local World = {}
 
 World.PITCH = 1400
@@ -179,9 +185,27 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 		fill(into, cx - outer, cx - inner, cz - inner, cz + inner)
 	end
 	local verge = World.PITCH / 2 - (World.ROAD_W / 2 + KERB) -- from a plot's middle to its roads' kerbs
+	-- A textured piece over x0..x1, z0..z1 less the rectangle h (cut into up to four pieces).
+	local function fillMinus(into: Instance, x0: number, x1: number, z0: number, z1: number, h: { number })
+		local hx0, hx1, hz0, hz1 = math.max(x0, h[1]), math.min(x1, h[2]), math.max(z0, h[3]), math.min(z1, h[4])
+		if hx0 >= hx1 or hz0 >= hz1 then
+			fill(into, x0, x1, z0, z1)
+			return
+		end
+		fill(into, x0, x1, z0, hz0)
+		fill(into, x0, x1, hz1, z1)
+		fill(into, x0, hx0, hz0, hz1)
+		fill(into, hx1, x1, hz0, hz1)
+	end
 	for i = 0, World.COUNT - 1 do
 		local cx, cz = World.originXZ(i)
-		frame(ground, cx, cz, TOWN, verge)
+		-- The frame round the town, less its town square (paved below).
+		local x0, x1, z0, z1 = TownSquare.rectXZ(cx, cz)
+		local hole = { x0, x1, z0, z1 }
+		fillMinus(ground, cx - verge, cx + verge, cz + TOWN, cz + verge, hole)
+		fillMinus(ground, cx - verge, cx + verge, cz - verge, cz - TOWN, hole)
+		fillMinus(ground, cx + TOWN, cx + verge, cz - TOWN, cz + TOWN, hole)
+		fillMinus(ground, cx - verge, cx - TOWN, cz - TOWN, cz + TOWN, hole)
 		local own = Instance.new("Model")
 		own.Name = `Plot{i}`
 		own.Parent = ground
@@ -290,6 +314,25 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	text.Parent = gui
 	part(hub, "Post", Vector3.new(3, 30, 3), CFrame.new(-30, GROUND_TOP + 15, -200), WOOD)
 	part(hub, "Post", Vector3.new(3, 30, 3), CFrame.new(30, GROUND_TOP + 15, -200), WOOD)
+
+	-- Every plot's town square (shared/TownSquare): paving at the town's front, on the hub side,
+	-- with a darker edge. The Crate Carousel on it is drawn by the clients (client/TownSquare).
+	local squares = Instance.new("Model")
+	squares.Name = "Squares"
+	squares.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	squares.Parent = root
+	for i = 0, World.COUNT - 1 do
+		local f = TownSquare.frame(World.origin(i))
+		local depth = TownSquare.FAR - TownSquare.NEAR
+		local sq = part(squares, "Square", Vector3.new(TownSquare.WIDTH, 0.6, depth), f * CFrame.new(0, -0.3, 0), PAVING)
+		sq:SetAttribute("Plot", i)
+		for _, z in { -1, 1 } do
+			part(squares, "Border", Vector3.new(TownSquare.WIDTH, 0.9, 4), f * CFrame.new(0, -0.15, z * (depth / 2 - 2)), PAVING_DARK)
+		end
+		for _, x in { -1, 1 } do
+			part(squares, "Border", Vector3.new(4, 0.9, depth - 8), f * CFrame.new(x * (TownSquare.WIDTH / 2 - 2), -0.15, 0), PAVING_DARK)
+		end
+	end
 
 	-- Every plot: while it's free, a mown lawn the size of a new town's land (the web game's
 	-- START_LAND, 3 by 3 plots), fenced, with a sign at the corner facing the camera. The lawn is

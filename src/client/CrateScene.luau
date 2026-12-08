@@ -1709,6 +1709,31 @@ function CrateScene.leave()
 	TownCamera.setPaused(false)
 end
 
+-- One of the depot's crates on show somewhere else (the town squares' Crate Carousel,
+-- client/TownSquare): built into `folder`, then posed with pose(at, scale, open), where `at` is
+-- where the crate's floor sits, `scale` its size against the depot's and `open` (0 to 1) how far
+-- its lid lifts and tips back for a peek, with the glow inside showing through.
+export type Showpiece = { pose: (at: CFrame, scale: number, open: number) -> (), core: BasePart, light: PointLight }
+function CrateScene.showpiece(folder: Instance, def: any): Showpiece
+	local glow = def.look.glow
+	local c = CrateModel(folder, def, glow)
+	local rest = c.lid.cf
+	local half = S / 2 * K
+	return {
+		pose = function(at: CFrame, scale: number, open: number)
+			-- Hinged along the lid's back edge: its front comes up.
+			c.lid.cf = rest * CFrame.new(0, open * 0.12 * K, -half) * CFrame.Angles(-open * 0.6, 0, 0) * CFrame.new(0, 0, half)
+			c.core.Transparency = 1 - open * 0.75
+			c.coreLight.Brightness = open * 3
+			local parts, cfs = {}, {}
+			flush(c.root, at, Vector3.one * scale, true, parts, cfs)
+			moveAll(parts, cfs)
+		end,
+		core = c.core,
+		light = c.coreLight,
+	}
+end
+
 -- Moves the scene on by `dt` seconds (the previews step it by hand).
 CrateScene.step = tick
 
