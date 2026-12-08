@@ -75,6 +75,7 @@ local Policy = require(ReplicatedStorage.Shared.Policy)
 local Splash = require(script.Splash)
 local Social = require(script.Social)
 local Leaders = require(script.Leaders)
+local TopCars = require(script.TopCars)
 local Meet = require(script.Meet)
 local Ratings = require(script.Ratings)
 local Mail = require(script.Mail)
@@ -710,6 +711,22 @@ local function leaderStats(userId: number): any
 	return Leaders.stats(s, (require(Game.data) :: any).garagePower(s.cars or {}))
 end
 
+-- The hub's top-car stages (server/TopCars, client/HubShow): the best car in the game and here.
+local topCars = TopCars.new({
+	ordered = function(name: string): any
+		return DataStoreService:GetOrderedDataStore(name)
+	end,
+	plain = function(name: string): any
+		return DataStoreService:GetDataStore(name)
+	end,
+}, os.clock)
+local function topCarOf(userId: number, name: string): any
+	local data = require(Game.data) :: any
+	return TopCars.entryOf(userId, name, towns:save(userId), (require(Game.raceCar) :: any).carPi, function(model: string): string
+		return data.carDef(model).name
+	end)
+end
+
 -- The Car Meet (server/Meet): everyone's display of three cars, and likes.
 local meet = Meet.new({
 	ordered = function(name: string): any
@@ -992,6 +1009,9 @@ local function saveId(userId: number, release: boolean?): boolean
 				meet:saveCard(userId, player.DisplayName, cardOf(userId))
 			end)
 			task.spawn(pcall, crews.touch, crews, userId, crewWho(userId))
+			task.spawn(pcall, function()
+				topCars:record(topCarOf(userId, player.DisplayName))
+			end)
 		end
 		if wrote then
 			pcall(crewPoints, userId)
@@ -2605,6 +2625,31 @@ task.spawn(function()
 		for _, player in Players:GetPlayers() do
 			task.spawn(save, player)
 		end
+	end
+end)
+
+-- The hub's top cars (client/HubShow reads the Cartopia folder's TopCars attribute): this
+-- server's best car from the open towns every 15 seconds, the game's from its board.
+task.spawn(function()
+	local last = ""
+	while true do
+		local ok, shown = pcall(function()
+			local online = {}
+			for _, player in Players:GetPlayers() do
+				if towns:isOpen(player.UserId) then
+					table.insert(online, topCarOf(player.UserId, player.DisplayName))
+				end
+			end
+			return topCars:show(online)
+		end)
+		if ok then
+			local json = HttpService:JSONEncode(shown)
+			if json ~= last then
+				last = json
+				remotes:SetAttribute("TopCars", json)
+			end
+		end
+		task.wait(15)
 	end
 end)
 

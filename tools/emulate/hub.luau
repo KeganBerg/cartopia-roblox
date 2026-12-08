@@ -13,6 +13,7 @@ local Emu = require("./roblox")
 local roblox = require("@lune/roblox")
 local Gui = require("./gui")
 local Vector3 = roblox.Vector3
+local CFrame, Vector2, UDim2, Enum = roblox.CFrame, roblox.Vector2, roblox.UDim2, roblox.Enum
 
 local emu = Emu.load(process.args[1] or "build/place.rbxl")
 local game = emu.game
@@ -38,6 +39,32 @@ end, TownView.GRASS)
 -- Car Soccer's ball (server/Soccer adds it in the game).
 emu.require(RS.Shared.SoccerField).ball(world)
 
+-- The top-car stages' backdrops as client/HubShow fills them (sample rows; the cars themselves
+-- are drawn on the clients).
+for name, row in { ShowStage = { "Nebula GT", "PI 912", "owned by Kbergy" }, ServerStage = { "Thunder Coupe", "PI 655", "owned by Player1" } } do
+	local gui = world.Hub.Plaza[name].Info:FindFirstChildOfClass("SurfaceGui")
+	gui.Car.Text, gui.Pi.Text, gui.Owner.Text = row[1], row[2], row[3]
+	-- render.mjs draws one label a part: show each line on its own see-through strip.
+	local info = gui.Parent
+	gui.Enabled = false
+	for _, l in gui:GetChildren() do
+		local h = l.Size.Y.Scale * info.Size.Y
+		local strip = roblox.Instance.new("Part")
+		strip.Size = Vector3.new(info.Size.X * l.Size.X.Scale, h, 0.1)
+		strip.CFrame = info.CFrame * CFrame.new(0, info.Size.Y / 2 - (l.Position.Y.Scale * info.Size.Y + h / 2), 0.3)
+		strip.Transparency = 1
+		strip.Parent = info.Parent
+		local g = roblox.Instance.new("SurfaceGui")
+		g.Face = Enum.NormalId.Back
+		g.CanvasSize = Vector2.new(gui.CanvasSize.X * l.Size.X.Scale, gui.CanvasSize.Y * l.Size.Y.Scale)
+		g.Parent = strip
+		local c = l:Clone()
+		c.Size = UDim2.fromScale(1, 1)
+		c.Position = UDim2.new()
+		c.Parent = g
+	end
+end
+
 local player = roblox.Instance.new("Player")
 player.Name = "Player1"
 player.UserId = 1
@@ -53,7 +80,7 @@ step(0.1, Vector3.new(0, 60, 300), nil)
 
 local parts, n = {}, 0
 for _, d in game.Workspace:GetDescendants() do
-	if d:IsA("BasePart") and d.Transparency < 1 then
+	if d:IsA("BasePart") and (d.Transparency < 1 or d:FindFirstChildOfClass("SurfaceGui")) then
 		local p = d.CFrame.Position
 		if math.abs(p.X) < 1000 and math.abs(p.Z) < 1000 then
 			table.insert(parts, Gui.partOf(d))
@@ -80,7 +107,8 @@ cam("soccer-low", Vector3.new(400, 14, -420), Vector3.new(560, 10, -500), 70)
 -- The stalls, the centrepiece and the show stage.
 cam("stalls", Vector3.new(150, 18, -10), Vector3.new(215, 10, 50), 70)
 cam("tree", Vector3.new(20, 20, -140), Vector3.new(62, 25, -214), 70)
-cam("stage", Vector3.new(30, 14, 150), Vector3.new(62, 8, 208), 70)
+cam("stage", Vector3.new(30, 14, 150), Vector3.new(62, 14, 208), 70)
+cam("stage-server", Vector3.new(-30, 14, -150), Vector3.new(-62, 14, -208), 70)
 -- Close up: a lamp, benches and string lights; the Hall of Fame's podium.
 cam("bench", Vector3.new(150, 14, 60), Vector3.new(150, 16, 130), 70)
 cam("fame", Vector3.new(95, 22, 95), Vector3.new(180, 26, 180), 70)

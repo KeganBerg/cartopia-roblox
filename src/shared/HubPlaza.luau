@@ -472,7 +472,6 @@ local STALLS = {
 	{ name = "Pop Balloons", colour = Color3.fromHex("#e53950"), wares = { "#ff7aa8", "#7fd8ff", "#ffd23f" }, balloons = true },
 	{ name = "Snack Shack", colour = Color3.fromHex("#ffb300"), wares = { "#ff8a3d", "#ffd23f", "#e53950" } },
 	{ name = "Turbo Parts", colour = Color3.fromHex("#2f6fe4"), wares = { "#2b3238", "#c0c6cc", "#2b3238" } },
-	{ name = "Sweet Treats", colour = Color3.fromHex("#16a085"), wares = { "#ffa9c9", "#fff176", "#b39ddb" } },
 }
 local function stall(m: Instance, cf: CFrame, kind: any, rng: Random)
 	local s = Instance.new("Model")
@@ -534,14 +533,37 @@ end
 
 -- The show car's stage: a round two-step stage with a glowing ring, spotlights round it, and a
 -- turntable on top (named ShowTable: client/HubShow stands a car on it and turns it).
-local function stage(m: Instance, at: Vector3)
+-- A text label on a board's SurfaceGui (scaled text, Fredoka).
+local function words(gui: Instance, name: string, text: string, y: number, h: number, color: Color3, stroke: Color3?)
+	local t = Instance.new("TextLabel")
+	t.Name = name
+	t.Size = UDim2.fromScale(0.92, h)
+	t.Position = UDim2.fromScale(0.04, y)
+	t.BackgroundTransparency = 1
+	t.Text = text
+	t.TextScaled = true
+	t.Font = Enum.Font.FredokaOne
+	t.TextColor3 = color
+	if stroke then
+		t.TextStrokeColor3 = stroke
+		t.TextStrokeTransparency = 0
+	end
+	t.Parent = gui
+	return t
+end
+
+-- A showcase stage for one of the top cars (client/HubShow puts the car on its ShowTable and fills
+-- the backdrop's Info board): a lit turntable, spotlights, the title at its foot and a tall
+-- gold-framed backdrop behind it, facing the square's middle.
+local function stage(m: Instance, at: Vector3, name: string, title: string, accent: Color3)
 	local s = Instance.new("Model")
-	s.Name = "ShowStage"
+	s.Name = name
 	s.Parent = m
 	drum(s, "StageStep", 36, 1.6, at, STONE_DARK, { Material = M.Slate, CastShadow = true })
-	drum(s, "StageGlow", 31.6, 0.6, at + Vector3.new(0, 1.6, 0), GOLD, { Material = M.Neon })
+	drum(s, "StageGlow", 31.6, 0.6, at + Vector3.new(0, 1.6, 0), accent, { Material = M.Neon })
 	drum(s, "Stage", 30, 2.2, at + Vector3.new(0, 1.8, 0), Color3.fromHex("#1a2340"), { Material = M.Metal, CastShadow = true })
 	drum(s, "ShowTable", 24, 0.6, at + Vector3.new(0, 4, 0), Color3.fromHex("#e9edf2"), { Material = M.Metal, CanCollide = false })
+	local face = CFrame.lookAt(at, Vector3.new(0, at.Y, 0))
 	for k = 0, 3 do
 		local a = k * math.pi / 2 + math.pi / 4
 		local foot = at + Vector3.new(math.cos(a) * 22, 0, math.sin(a) * 22)
@@ -552,23 +574,36 @@ local function stage(m: Instance, at: Vector3)
 		local lens = part(s, "SpotLens", Vector3.new(0.4, 2.4, 2.4), head * CFrame.new(0, 0, -2.1) * CFrame.Angles(0, math.pi / 2, 0), GLOW, { Material = M.Neon })
 		lens.Shape = Enum.PartType.Cylinder
 	end
-	-- A sign at the stage's foot, facing out from the square's middle... and into it.
-	local face = CFrame.lookAt(at, Vector3.new(0, at.Y, 0))
-	local board = part(s, "StageSign", Vector3.new(14, 3.4, 0.6), face * CFrame.new(0, 3, -18.2) * CFrame.Angles(0, math.pi, 0), GOLD, { Material = M.Metal })
+	-- The title at the stage's foot, its text (Back face) turned to the square's middle.
+	local board = part(s, "StageSign", Vector3.new(20, 3.4, 0.6), face * CFrame.new(0, 3, -18.2) * CFrame.Angles(0, math.pi, 0), accent, { Material = M.Metal })
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Back
-	gui.CanvasSize = Vector2.new(280, 68)
+	gui.CanvasSize = Vector2.new(400, 68)
 	gui.LightInfluence = 0
 	gui.Parent = board
-	local t = Instance.new("TextLabel")
-	t.Size = UDim2.fromScale(1, 0.86)
-	t.Position = UDim2.fromScale(0, 0.07)
-	t.BackgroundTransparency = 1
-	t.Text = "CAR OF THE DAY"
-	t.TextScaled = true
-	t.Font = Enum.Font.FredokaOne
-	t.TextColor3 = Color3.fromHex("#1a2340")
-	t.Parent = gui
+	words(gui, "Title", title, 0.07, 0.86, Color3.fromHex("#1a2340"))
+	-- The backdrop: two posts, a navy board in a thick gold frame with a crown of lights on top.
+	local back = face * CFrame.new(0, 0, 21)
+	for _, x in { -15.5, 15.5 } do
+		part(s, "BackPost", Vector3.new(2.4, 30, 2.4), back * CFrame.new(x, 15, 0), GOLD_DARK, { Material = M.Metal, CastShadow = true })
+		ball(s, "BackKnob", 3.6, (back * CFrame.new(x, 31, 0)).Position, GOLD, { Material = M.Metal })
+	end
+	part(s, "BackFrame", Vector3.new(30, 15, 1.2), back * CFrame.new(0, 21, 0), GOLD, { Material = M.Metal, CastShadow = true })
+	part(s, "BackEdge", Vector3.new(30.8, 0.8, 1.6), back * CFrame.new(0, 13.6, 0), accent, { Material = M.Neon })
+	part(s, "BackEdge", Vector3.new(30.8, 0.8, 1.6), back * CFrame.new(0, 28.4, 0), accent, { Material = M.Neon })
+	local info = part(s, "Info", Vector3.new(27.4, 12.6, 0.4), back * CFrame.new(0, 21, -0.75) * CFrame.Angles(0, math.pi, 0), Color3.fromHex("#1a2340"), { Material = M.SmoothPlastic })
+	local ig = Instance.new("SurfaceGui")
+	ig.Face = Enum.NormalId.Back
+	ig.CanvasSize = Vector2.new(548, 252)
+	ig.LightInfluence = 0
+	ig.Parent = info
+	words(ig, "Head", title, 0.05, 0.2, GOLD)
+	words(ig, "Car", "Loading...", 0.27, 0.27, Color3.new(1, 1, 1), Color3.fromHex("#0d1428"))
+	words(ig, "Pi", "", 0.55, 0.2, accent, Color3.fromHex("#0d1428"))
+	words(ig, "Owner", "", 0.77, 0.17, Color3.fromHex("#c9d4ff"))
+	for k = -3, 3 do
+		ball(s, "BackBulb", 1.4, (back * CFrame.new(k * 4, 29.6, 0)).Position, if k % 2 == 0 then GLOW else accent, { Material = M.Neon, CanCollide = false })
+	end
 end
 
 -- The season's centrepiece: in winter a giant decorated pine (stacked tiers, snow on each,
@@ -755,13 +790,14 @@ function HubPlaza.build(hub: Instance, top: number, season: string?, skip: Vecto
 		{ Vector3.new(1, 0, 0), 1 },
 		{ Vector3.new(-1, 0, 0), -1 },
 		{ Vector3.new(-1, 0, 0), 1 },
-		{ Vector3.new(0, 0, 1), 1 },
+		-- (spot((0, 0, 1), 1) is the Lucky Roll machine's, shared/RollMachine.)
 	}
 	for i, st in stalls do
 		local at = spot(st[1], st[2])
 		stall(m, CFrame.lookAt(at, Vector3.new(0, top, 0)), STALLS[i], rng)
 	end
-	stage(m, spot(Vector3.new(0, 0, 1), -1))
+	stage(m, spot(Vector3.new(0, 0, 1), -1), "ShowStage", "TOP CAR IN CARTOPIA", GOLD)
+	stage(m, spot(Vector3.new(0, 0, -1), -1), "ServerStage", "TOP CAR IN THIS SERVER", Color3.fromHex("#2fd4ff"))
 	centrepiece(m, spot(Vector3.new(0, 0, -1), 1) + Vector3.new(0, 0, -6), now, leaves, rng)
 	air(m, top, now)
 	-- Trees in the square's corners, outside the round path (but the Hall of Fame's).
