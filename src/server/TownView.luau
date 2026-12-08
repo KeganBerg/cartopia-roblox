@@ -53,6 +53,10 @@ local GRASS = Color3.fromHex(Catalog.GRASS)
 -- meadow only the plots not bought, and under roads and lots lies plain untextured ground (BASE).
 local LAND_TOP = -0.4
 local MEADOW_TOP = -0.9
+-- The plain ground on each plot the town owns lies well under all of that (1.5 studs under the
+-- turf): from the towns round a player's own, half a stud under the turf flickered through it.
+-- The turf, asphalt and lots reach down to it, so no gap shows at their edges.
+local LAND_BASE = MEADOW_TOP - 1
 local MEADOW = Color3.fromHex(Catalog.MEADOW)
 -- The meadow reaches 2,000 studs out from the town's middle; the plots span PLOT_LO to PLOT_HI.
 local MEADOW_REACH = 2000
@@ -237,7 +241,7 @@ function TownView._renderLand(self: TownView, land: { string })
 				self.land[k] = part({
 					Name = k,
 					Size = Vector3.new(PLOT * TILE, 4, PLOT * TILE),
-					CFrame = CFrame.new(c + Vector3.new(0, MEADOW_TOP - 2, 0)),
+					CFrame = CFrame.new(c + Vector3.new(0, LAND_BASE - 2, 0)),
 					Color = GRASS,
 					Material = Enum.Material.SmoothPlastic,
 					CastShadow = false,
@@ -373,8 +377,8 @@ function TownView._renderLawn(self: TownView, land: { string }, roads: { string 
 				end
 				local turf = part({
 					Name = "Turf",
-					Size = Vector3.new((x1 - x + 1) * TILE, LAND_TOP - MEADOW_TOP, (z1 - z + 1) * TILE),
-					CFrame = CFrame.new(self:tileToWorld((x + x1) / 2, (z + z1) / 2) + Vector3.new(0, (LAND_TOP + MEADOW_TOP) / 2, 0)),
+					Size = Vector3.new((x1 - x + 1) * TILE, LAND_TOP - LAND_BASE, (z1 - z + 1) * TILE),
+					CFrame = CFrame.new(self:tileToWorld((x + x1) / 2, (z + z1) / 2) + Vector3.new(0, (LAND_TOP + LAND_BASE) / 2, 0)),
 					Color = GRASS,
 					Material = Enum.Material.SmoothPlastic,
 					CastShadow = false,
@@ -454,8 +458,9 @@ local DIRS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
 local CORNERS = { { 1, 3, 1, 1 }, { 1, 4, 1, -1 }, { 2, 4, -1, -1 }, { 2, 3, -1, 1 } }
 local HALF = data.TILE / 2 -- web units, as the pieces are measured
 local WALK = 0.4
--- Lane paint and kerb grime sit clearly above the asphalt, for the same reason as LAND_TOP.
-local PAINT_Y = 0.02 * SCALE + 0.25
+-- Lane paint and kerb grime sit clearly above the asphalt (half a stud), for the same reason as
+-- LAND_TOP.
+local PAINT_Y = 0.02 * SCALE + 0.5
 
 -- A flat strip of paint lying on the asphalt, at (x, z) web units from the tile's middle.
 local function paint(m: Model, c: Vector3, x: number, z: number, w: number, d: number, color: string)
@@ -500,8 +505,8 @@ function TownView._roadModel(self: TownView, t: any): Model
 	-- Asphalt, its top just above the grass (LAYER.lot).
 	part({
 		Name = "Asphalt",
-		Size = Vector3.new(TILE, 0.4, TILE),
-		CFrame = CFrame.new(c + Vector3.new(0, 0.02 * SCALE - 0.2, 0)),
+		Size = Vector3.new(TILE, 0.02 * SCALE - LAND_BASE, TILE),
+		CFrame = CFrame.new(c + Vector3.new(0, (0.02 * SCALE + LAND_BASE) / 2, 0)),
 		Color = ASPHALT,
 		Material = Enum.Material.Asphalt,
 		CastShadow = false,
@@ -736,8 +741,9 @@ local function blockModel(b: any, g: any, turn: number, level: number): Model?
 	return model
 end
 
--- Flat layers closer than this (studs) flicker against each other from Roblox's camera.
-local LAYER_GAP = 0.25
+-- Flat layers closer than this (studs) flicker against each other from Roblox's camera (0.25
+-- still did from the neighbouring towns).
+local LAYER_GAP = 0.5
 
 -- The web's models stack flat layers (a yard on a slab, a stripe on a yard) a few hundredths of a
 -- unit apart, which flicker in Roblox (Rusty's yard did). Raises the top of each thin flat block or
@@ -926,8 +932,8 @@ function TownView._buildingModel(self: TownView, b: any, turn: number, g: any, c
 		-- one under the whole of a merged block.
 		part({
 			Name = "Lot",
-			Size = Vector3.new(w * TILE - 0.1 * SCALE, 0.4, h * TILE - 0.1 * SCALE),
-			CFrame = CFrame.new(c + Vector3.new(0, 0.02 * SCALE - 0.2, 0)),
+			Size = Vector3.new(w * TILE - 0.1 * SCALE, 0.02 * SCALE - LAND_BASE, h * TILE - 0.1 * SCALE),
+			CFrame = CFrame.new(c + Vector3.new(0, (0.02 * SCALE + LAND_BASE) / 2, 0)),
 			Color = PAVING,
 			Material = Enum.Material.Pavement,
 			CastShadow = false,

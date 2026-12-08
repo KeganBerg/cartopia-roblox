@@ -25,7 +25,13 @@ local HUB = 520 -- the hub's square, across
 local LOT = 480 -- a new town's land, across (START_LAND: 3 by 3 plots of 160 studs)
 local KERB = 3
 local TOWN = 560 -- how far a town's land reaches from its middle (land plots -2..4)
-local BASE_TOP = -1.4 -- the plain ground under everything, well under the meadow's level
+-- The plain ground under everything, only there so nothing falls out of the world: every bit of
+-- it is covered (meadow, roads, the hub, the plots, the towns), so it lies far under all of them.
+-- Even 0.5 studs under the meadow, it flickered through it far off. (client/Horizon's apron round
+-- the ground's edge lies at -24.)
+local BASE_TOP = -6
+-- How far each of the hub's layers lies over the one under it (client/WorldLife knows it too).
+local HUB_STEP = 1
 
 -- Grid cells (gx, gz) of the plots in claim order: nearest the hub first, then round each ring.
 local CELLS: { { number } } = {}
@@ -136,6 +142,7 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	root:SetAttribute("RoadWidth", World.ROAD_W)
 	root:SetAttribute("Rings", RINGS)
 	root:SetAttribute("RoadTop", GROUND_TOP + 0.4)
+	root:SetAttribute("HubStep", HUB_STEP)
 	-- Ground and roads are kept on every client (they're few, flat parts): far towns stream in
 	-- and out, the land between them never does.
 	local ground = Instance.new("Model")
@@ -237,47 +244,95 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	-- Roads along every gap between plots, out to the last ring, and round the hub: the town's
 	-- asphalt (TownView ASPHALT) between pale kerbs, white edge lines and a yellow middle line.
 	-- (Matt paint, not Neon: from the zoomed-out view Neon glows into a smear.)
+	--
+	-- Nothing on a road lies on anything else: the paint is laid side by side with the asphalt at
+	-- the same top, not over it, and the roads stop at every crossroads, which gets a plain square
+	-- of its own. Layers stacked even a stud apart blend into one far from the camera (the paint
+	-- speckled through the asphalt, and crossing roads through each other), and the world's roads
+	-- are seen right out to the horizon.
 	local roads = Instance.new("Model")
 	roads.Name = "Roads"
 	roads.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	roads.Parent = root
-	-- One straight piece of road from a to b (on the ground, along x or z).
-	local function road(mid: Vector3, length: number, alongX: boolean)
-		local function strip(name: string, across: number, offset: number, y: number, h: number, color: Color3)
+	local TOP = GROUND_TOP + 0.4 -- the road's top (RoadTop)
+	local half = World.ROAD_W / 2
+	local edgeAt = half - 2.5 -- the middle of each white edge line
+	-- Bands across a road, from its middle out: { from, to, name, colour }.
+	local BANDS = {
+		{ 0, 0.6, "Line", LINE },
+		{ 0.6, edgeAt - 0.5, "Road", ROAD },
+		{ edgeAt - 0.5, edgeAt + 0.5, "Edge", EDGE },
+		{ edgeAt + 0.5, half, "Road", ROAD },
+	}
+	-- One straight piece of road between two crossroads, a to b along x (alongX) or z, at `line`
+	-- on the other axis. The paint bands are as thick as the asphalt, so every top is the same.
+	local function road(a: number, b: number, line: number, alongX: boolean)
+		local length = b - a
+		if length < 1 then
+			return
+		end
+		local mid = (a + b) / 2
+		local function strip(name: string, from: number, to: number, top: number, h: number, color: Color3)
+			local across, offset = to - from, (from + to) / 2
 			local sz = if alongX then Vector3.new(length, h, across) else Vector3.new(across, h, length)
-			local at = mid + (if alongX then Vector3.new(0, y, offset) else Vector3.new(offset, y, 0))
+			local at = if alongX then Vector3.new(mid, top - h / 2, line + offset) else Vector3.new(line + offset, top - h / 2, mid)
 			local p = part(roads, name, sz, CFrame.new(at), color)
-			if name ~= "Road" then
-				p.CanCollide = false
+		end
+		for _, band in BANDS do
+			for _, side in { -1, 1 } do
+				if band[1] == 0 and side == -1 then
+					-- The middle line is one strip across the middle.
+					continue
+				end
+				local from, to = if band[1] == 0 then -band[2] else (if side > 0 then band[1] else -band[2]), if band[1] == 0 then band[2] else (if side > 0 then band[2] else -band[1])
+				strip(band[3], from, to, TOP, 1, band[4])
 			end
 		end
-		-- Flat layers at least 0.25 apart where they cross at a junction: kerbs (top -0.85) under
-		-- the crossing road (-0.5), white edges (-0.2) under the yellow middle line (0.1).
-		strip("Road", World.ROAD_W, 0, GROUND_TOP + 0.2, 0.4, ROAD)
 		for _, side in { -1, 1 } do
-			strip("Kerb", KERB, side * (World.ROAD_W + KERB) / 2, GROUND_TOP - 0.1, 0.3, KERB_COLOR)
-			strip("Edge", 1, side * (World.ROAD_W / 2 - 2.5), GROUND_TOP + 0.6, 0.2, EDGE)
+			local from = if side > 0 then half else -half - KERB
+			strip("Kerb", from, from + KERB, GROUND_TOP + 0.1, 1, KERB_COLOR)
 		end
-		strip("Line", 1.2, 0, GROUND_TOP + 0.9, 0.2, LINE)
 	end
-	local length = (2 * RINGS + 1) * World.PITCH
+	-- Where the roads along each line stop: every crossroads on it, and where a spoke from the hub
+	-- meets the ring road round it.
+	local lines: { number } = {}
 	for k = -RINGS, RINGS + 1 do
-		local at = (k - 0.5) * World.PITCH
-		for _, along in { "x", "z" } do
-			-- Each road in pieces of at most 2,000 studs.
-			local pieces = math.ceil(length / TILE)
-			local each = length / pieces
-			for j = 0, pieces - 1 do
-				local mid = -length / 2 + (j + 0.5) * each
-				road(if along == "x" then Vector3.new(mid, 0, at) else Vector3.new(at, 0, mid), each, along == "x")
+		table.insert(lines, (k - 0.5) * World.PITCH)
+	end
+	local inner = World.PITCH / 2
+	local cross = half + KERB -- a crossroads' square reaches this far each way from its middle
+	for _, at in lines do
+		for _, alongX in { true, false } do
+			local stops = table.clone(lines)
+			if math.abs(at) == inner then
+				table.insert(stops, 0)
+				table.sort(stops)
+			end
+			for j = 1, #stops - 1 do
+				-- In pieces of at most 2,000 studs.
+				local a, b = stops[j] + cross, stops[j + 1] - cross
+				local pieces = math.ceil((b - a) / TILE)
+				for q = 0, pieces - 1 do
+					road(a + (b - a) * q / pieces, a + (b - a) * (q + 1) / pieces, at, alongX)
+				end
+			end
+			-- The crossroads squares along this line (each drawn once: on the lines along x).
+			if alongX then
+				for _, s in stops do
+					part(roads, "Road", Vector3.new(cross * 2, 1, cross * 2), CFrame.new(s, TOP - 0.5, at), ROAD)
+				end
 			end
 		end
+	end
+	-- The spokes meet the ring road on lines along z at x = +-inner too (z = 0): their squares.
+	for _, x in { -inner, inner } do
+		part(roads, "Road", Vector3.new(cross * 2, 1, cross * 2), CFrame.new(x, TOP - 0.5, 0), ROAD)
 	end
 
 	-- Four roads out of the hub's square to the ring road round it.
-	local spoke = World.PITCH / 2 - HUB / 2
-	for _, d in { Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(0, 0, -1) } do
-		road(d * (HUB / 2 + spoke / 2), spoke, d.X ~= 0)
+	for _, d in { 1, -1 } do
+		road(math.min(d * HUB / 2, d * (inner - cross)), math.max(d * HUB / 2, d * (inner - cross)), 0, true)
+		road(math.min(d * HUB / 2, d * (inner - cross)), math.max(d * HUB / 2, d * (inner - cross)), 0, false)
 	end
 
 	-- The hub: a paved square where everyone arrives and picks a plot, with a round lawn and a
@@ -288,24 +343,34 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	hub.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	hub.Parent = root
 	local flat = CFrame.Angles(0, 0, math.pi / 2) -- a cylinder standing up
-	part(hub, "Square", Vector3.new(HUB, 0.6, HUB), CFrame.new(0, GROUND_TOP + 0.3, 0), PAVING)
-	-- A darker band of paving round the edge, and a round path round the lawn.
-	for _, side in { -1, 1 } do
-		part(hub, "Border", Vector3.new(HUB, 0.9, 14), CFrame.new(0, GROUND_TOP + 0.45, side * (HUB / 2 - 7)), PAVING_DARK)
-		part(hub, "Border", Vector3.new(14, 0.9, HUB), CFrame.new(side * (HUB / 2 - 7), GROUND_TOP + 0.45, 0), PAVING_DARK)
+	-- Each layer lies a whole stud (HUB_STEP) over the one under it, and every piece reaches down to
+	-- the ground: closer layers blended into one from the towns round the hub. client/WorldLife
+	-- stands the fountain, benches and flowers on these tops.
+	local S = HUB_STEP
+	local function slab(name: string, size: Vector3, x: number, z: number, top: number, color: Color3): Part
+		return part(hub, name, Vector3.new(size.X, top - GROUND_TOP, size.Z), CFrame.new(x, (top + GROUND_TOP) / 2, z), color)
 	end
-	local circle = part(hub, "Path", Vector3.new(1, 300, 300), CFrame.new(0, GROUND_TOP + 0.5, 0) * flat, PAVING_DARK)
-	circle.Shape = Enum.PartType.Cylinder
-	local lawn = part(hub, "Lawn", Vector3.new(1.4, 270, 270), CFrame.new(0, GROUND_TOP + 0.7, 0) * flat, lawnColor)
-	lawn.Shape = Enum.PartType.Cylinder
-	-- Paths across the lawn from each road to the fountain.
-	part(hub, "Path", Vector3.new(270, 1.8, 22), CFrame.new(0, GROUND_TOP + 0.9, 0), PAVING)
-	part(hub, "Path", Vector3.new(22, 1.8, 270), CFrame.new(0, GROUND_TOP + 0.9, 0), PAVING)
-	-- The fountain's pool (the web fountain stands in it on the clients).
-	local rim = part(hub, "Rim", Vector3.new(4, 110, 110), CFrame.new(0, GROUND_TOP + 2, 0) * flat, Color3.fromHex("#b9b2a6"))
-	rim.Shape = Enum.PartType.Cylinder
-	local water = part(hub, "Water", Vector3.new(0.4, 102, 102), CFrame.new(0, GROUND_TOP + 4.1, 0) * flat, Color3.fromHex("#4fb3e8"))
-	water.Shape = Enum.PartType.Cylinder
+	local function disc(name: string, across: number, top: number, color: Color3): Part
+		local p = part(hub, name, Vector3.new(top - GROUND_TOP, across, across), CFrame.new(0, (top + GROUND_TOP) / 2, 0) * flat, color)
+		p.Shape = Enum.PartType.Cylinder
+		return p
+	end
+	-- The square, and a darker band of paving round its edge, side by side at the same top.
+	local band = 14
+	local squareTop = GROUND_TOP + 0.6
+	slab("Square", Vector3.new(HUB - band * 2, 0, HUB - band * 2), 0, 0, squareTop, PAVING)
+	for _, side in { -1, 1 } do
+		slab("Border", Vector3.new(HUB, 0, band), 0, side * (HUB / 2 - band / 2), squareTop, PAVING_DARK)
+		slab("Border", Vector3.new(band, 0, HUB - band * 2), side * (HUB / 2 - band / 2), 0, squareTop, PAVING_DARK)
+	end
+	-- A round path round the lawn, the lawn on it, paths across the lawn from each road to the
+	-- fountain, and the fountain's pool (the web fountain stands in it on the clients).
+	disc("Path", 300, squareTop + S, PAVING_DARK)
+	disc("Lawn", 270, squareTop + 2 * S, lawnColor)
+	slab("Path", Vector3.new(270, 0, 22), 0, 0, squareTop + 3 * S, PAVING)
+	slab("Path", Vector3.new(22, 0, 270), 0, 0, squareTop + 3 * S, PAVING)
+	disc("Rim", 110, squareTop + 4.2 * S, Color3.fromHex("#b9b2a6"))
+	local water = disc("Water", 102, squareTop + 5.2 * S, Color3.fromHex("#4fb3e8"))
 	water.CanCollide = false
 	local sign = part(hub, "Sign", Vector3.new(80, 24, 2), CFrame.new(0, GROUND_TOP + 30, -200), Color3.fromHex("#2263d6"))
 	local gui = Instance.new("SurfaceGui")
@@ -332,13 +397,14 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	for i = 0, World.COUNT - 1 do
 		local f = TownSquare.frame(World.origin(i))
 		local depth = TownSquare.FAR - TownSquare.NEAR
-		local sq = part(squares, "Square", Vector3.new(TownSquare.WIDTH, 0.6, depth), f * CFrame.new(0, -0.3, 0), PAVING)
+		-- The edge lies beside the paving at the same top, not on it (layers on layers flicker).
+		local sq = part(squares, "Square", Vector3.new(TownSquare.WIDTH - 8, 0.6, depth - 8), f * CFrame.new(0, -0.3, 0), PAVING)
 		sq:SetAttribute("Plot", i)
 		for _, z in { -1, 1 } do
-			part(squares, "Border", Vector3.new(TownSquare.WIDTH, 0.9, 4), f * CFrame.new(0, -0.15, z * (depth / 2 - 2)), PAVING_DARK)
+			part(squares, "Border", Vector3.new(TownSquare.WIDTH, 0.6, 4), f * CFrame.new(0, -0.3, z * (depth / 2 - 2)), PAVING_DARK)
 		end
 		for _, x in { -1, 1 } do
-			part(squares, "Border", Vector3.new(4, 0.9, depth - 8), f * CFrame.new(x * (TownSquare.WIDTH / 2 - 2), -0.15, 0), PAVING_DARK)
+			part(squares, "Border", Vector3.new(4, 0.6, depth - 8), f * CFrame.new(x * (TownSquare.WIDTH / 2 - 2), -0.3, 0), PAVING_DARK)
 		end
 	end
 
@@ -356,8 +422,9 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 		m:SetAttribute("Index", i)
 		m:SetAttribute("Free", true)
 		m:SetAttribute("Origin", o)
-		local pad = part(m, "Pad", Vector3.new(LOT, 0.3, LOT), CFrame.new(o + Vector3.new(0, GROUND_TOP + 0.15, 0)), lawnColor)
-		pad.CanCollide = false
+		-- (It's the ground there, so it's solid while the plot's free: the plain ground under it lies
+		-- far down.)
+		local pad = part(m, "Pad", Vector3.new(LOT, 1.3, LOT), CFrame.new(o + Vector3.new(0, GROUND_TOP + 0.3 - 0.65, 0)), lawnColor)
 		m.PrimaryPart = pad
 		local fence = Instance.new("Model")
 		fence.Name = "Fence"
@@ -435,11 +502,12 @@ function World.warpPad(parent: Instance, name: string, at: CFrame, plot: number?
 	local CHECKS = 24
 	for k = 0, CHECKS - 1 do
 		local a = (k + 0.5) / CHECKS * math.pi * 2
-		local tile = part(m, "Check", Vector3.new(4.4, 0.3, 4.1), at * CFrame.Angles(0, -a, 0) * CFrame.new(r - 2.4, 0.2, 0), if k % 2 == 0 then Color3.new(1, 1, 1) else Color3.fromHex("#111111"))
+		local tile = part(m, "Check", Vector3.new(4.4, 0.3, 4.1), at * CFrame.Angles(0, -a, 0) * CFrame.new(r - 2.4, 0.45, 0), if k % 2 == 0 then Color3.new(1, 1, 1) else Color3.fromHex("#111111"))
 		tile.CanCollide = false
 	end
-	-- The portal itself: a glowing disc, a bright ring round it, and a light.
-	local glow = part(m, "Portal", Vector3.new(0.3, (r - 5) * 2, (r - 5) * 2), flat * CFrame.new(0.2, 0, 0), Color3.fromHex("#40c4ff"), Enum.Material.Neon)
+	-- The portal itself: a glowing disc inside the rim (beside it, not under it: and both half a
+	-- stud over the base, as flat layers any closer flicker), and a light.
+	local glow = part(m, "Portal", Vector3.new(0.3, (r - 4.7) * 2, (r - 4.7) * 2), flat * CFrame.new(0.45, 0, 0), Color3.fromHex("#40c4ff"), Enum.Material.Neon)
 	glow.Shape = Enum.PartType.Cylinder
 	glow.CanCollide = false
 	glow.Transparency = 0.15
@@ -540,7 +608,7 @@ function World.setOwner(root: Instance, i: number, userId: number?, name: string
 	for _, p in m:GetDescendants() do
 		if p:IsA("BasePart") then
 			p.Transparency = if userId then 1 else 0
-			p.CanCollide = userId == nil and p.Name ~= "Pad"
+			p.CanCollide = userId == nil
 		elseif p:IsA("SurfaceGui") then
 			-- A see-through part still shows its SurfaceGui: the FREE PLOT words go too.
 			p.Enabled = userId == nil
