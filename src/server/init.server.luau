@@ -92,6 +92,7 @@ local Visitors = require(script.Visitors)
 local Admin = require(script.Admin)
 local Rave = require(script.Rave)
 local LiveEvents = require(script.LiveEvents)
+local Codes = require(script.Codes)
 
 local AUTOSAVE = 5 * 60 -- seconds; well inside Saves.LOCK_TTL
 local TICK = 1 -- seconds between town clock ticks, as on the web
@@ -1774,6 +1775,57 @@ TeleportService.TeleportInitFailed:Connect(function(player: Player)
 	end
 end)
 
+-- Codes and like goals (server/Codes): a reward per code once per player, and a gift for
+-- everyone at each like goal. Rewards go straight into the town, saved at once.
+local codes: any
+-- The Codes button's badge: like-goal gifts waiting for this player (their "LikeGifts" attribute).
+local function likeBadge(player: Player)
+	local n = codes:waiting(player.UserId)
+	if n and player.Parent then
+		player:SetAttribute("LikeGifts", n)
+	end
+end
+codes = Codes.roblox(game.GameId, function(userId: number, reward: any, why: string): boolean
+	if not towns:isOpen(userId) then
+		return false
+	end
+	local gameStore = require(Game.store).useGame
+	towns:_with(userId, function(s: any)
+		local change: { [string]: any } = { updatedAt = now() }
+		for _, k in { "coins", "bucks", "parts", "fuel" } do
+			if reward[k] then
+				change[k] = (s[k] or 0) + reward[k]
+			end
+		end
+		if reward.crates then
+			local free = table.clone(s.freeCrates or {})
+			for _ = 1, reward.crates do
+				-- An "arcade:" source opens a Gold Crate (game/cups.ts freeCrateOf).
+				table.insert(free, `arcade:code-{HttpService:GenerateGUID(false)}`)
+			end
+			change.freeCrates = free
+		end
+		gameStore.setState(change)
+		s.toast(`🎁 {why}: {Codes.describe(reward)}!`)
+	end)
+	saveId(userId)
+	local player = Players:GetPlayerByUserId(userId)
+	if player then
+		push(player, true)
+	end
+	return true
+end, function()
+	for _, p in Players:GetPlayers() do
+		task.spawn(likeBadge, p)
+	end
+end)
+Players.PlayerAdded:Connect(function(player)
+	task.delay(10, likeBadge, player)
+end)
+Players.PlayerRemoving:Connect(function(player)
+	codes:forget(player.UserId)
+end)
+
 socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 	if not towns:isOpen(player.UserId) or leaving[player] then
 		return false, "town not loaded"
@@ -1887,6 +1939,17 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return nil, if r == "limit" then "like limit" elseif r == "already" then "liked" else "no"
 			end
 			return { likes = meet:likes(arg) }, nil
+		elseif op == "codes" then
+			-- The Codes menu: the like count, the like goals and the codes they've used.
+			local info = codes:info(player.UserId)
+			return info, if info then nil else "busy"
+		elseif op == "redeem" then
+			local reward, why = codes:redeem(player.UserId, arg)
+			return if reward then { reward = reward, text = Codes.describe(reward) } else nil, why
+		elseif op == "likeGift" then
+			local reward, why = codes:claim(player.UserId, arg)
+			task.spawn(likeBadge, player)
+			return if reward then { reward = reward, text = Codes.describe(reward) } else nil, why
 		elseif op == "mail" then
 			-- The gift bell's mail, and who they've sent a gift or postcard today.
 			local box = mail:inbox(player.UserId)
@@ -2304,6 +2367,7 @@ local admin = Admin.new({
 		return Rave.go(player)
 	end,
 	live = live,
+	codes = codes,
 	stats = function(): { [string]: any }
 		local Stats = game:GetService("Stats")
 		return {
