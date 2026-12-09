@@ -475,7 +475,7 @@ local function buildStretch(g: Grid, folder: Folder, along: "x" | "z", line: num
 				return true
 			end
 		end
-		return math.abs(s) < 300 and math.abs(line) < 300
+		return math.abs(s) < 200 and math.abs(line) < 200
 	end
 	local function place(name: string, p: Vector3, turn: number, scale: number?)
 		placeModel(m, name, p, turn, scale)

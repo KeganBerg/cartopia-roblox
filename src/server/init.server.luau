@@ -2821,7 +2821,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				local f = TownSquare.frame(World.origin(i))
 				at = CFrame.lookAt(f.Position + Vector3.new(0, 5, 0), f.Position + f.LookVector * 50 + Vector3.new(0, 5, 0))
 			else
-				at = CFrame.lookAt(Vector3.new(0, 5, 160), Vector3.new(0, 5, 0))
+				at = CFrame.lookAt(Vector3.new(0, 5, 110), Vector3.new(0, 5, 0))
 			end
 			character:PivotTo(at)
 			return true, nil

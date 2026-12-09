@@ -51,11 +51,11 @@ return function(test)
 
 	test("the park sits in the meadow off the hub, clear of roads and towns", function()
 		local x0, x1, z0, z1 = StuntPark.rectXZ()
-		-- Off the hub's square (+-260) and its spoke roads (|x|, |z| < 25), inside the ring road
+		-- Off the hub's square (+-160) and its spoke roads (|x|, |z| < 25), inside the ring road
 		-- (its kerb at 700 - 25).
-		assert(x1 < -260 and z0 > 260, "off the square")
+		assert(x1 < -160 and z0 > 160, "off the square")
 		assert(x0 > -675 and z1 < 675, "inside the ring road")
-		assert(StuntPark.inside(-480, 480) and not StuntPark.inside(0, 0))
+		assert(StuntPark.inside(-380, 380) and not StuntPark.inside(0, 0))
 		-- The loop's way in and out stay on the pad.
 		for k = 0, 16 do
 			local feet = StuntPark.loopPoint(k / 16 * 2 * math.pi)
@@ -79,12 +79,12 @@ return function(test)
 			return speed * t
 		end
 		local K, M = StuntPark.LAUNCH.Kicker, StuntPark.LAUNCH.MegaRamp
-		-- The Kicker: lip at x -436, 8 high; landing deck x -510..-516 (8 high), ramp down to -552.
+		-- The Kicker: lip at x -336, 8 high; landing deck x -410..-416 (8 high), ramp down to -452.
 		for _, v in { K[1], K[2] } do
 			local d = reach(StuntPark.KICK, v, 8, 4)
 			assert(d >= 74 and d <= 116, `Kicker at {v}: {d}`)
 		end
-		-- The Mega Ramp: lip at z 440, 16 high; deck z 520..530 (16 high), ramp down to 580.
+		-- The Mega Ramp: lip at z 340, 16 high; deck z 420..430 (16 high), ramp down to 480.
 		for _, v in { M[1], M[2] } do
 			local d = reach(StuntPark.MEGA, v, 16, 8)
 			assert(d >= 80 and d <= 140, `Mega at {v}: {d}`)

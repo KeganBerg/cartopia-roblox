@@ -21,10 +21,13 @@ local HallOfFame = {}
 
 -- The corner of the hub's square it stands in (x, z signs), and its middle there.
 HallOfFame.CORNER = Vector3.new(1, 0, 1)
-local MIDDLE = 168
-local PAD = 62 -- the plaza's radius
+local MIDDLE = 112
+local PAD = 50 -- the plaza's radius
 local SIGN_Y = 50 -- the sign's middle, over the podium's cards
-local CAR_SCALE = 1.25 -- the cars on show, against their town size
+local CAR_SCALE = 1.25 -- the cars on show, against their town size (before SIZE)
+-- The whole plaza, cars and all, is built at full size and then shrunk to this, so it fits the
+-- hub's corner since the square shrank to 320 across (2026-12-09).
+local SIZE = 0.8
 local SPIN = math.rad(14) -- turntables, per second
 local SPIN_NEAR = 700 -- turntables only turn with the camera this near
 
@@ -291,7 +294,7 @@ function HallOfFame.attach(top: number): Model
 							d.CanQuery = false
 						end
 					end
-					car:ScaleTo(car:GetScale() * CAR_SCALE)
+					car:ScaleTo(car:GetScale() * CAR_SCALE * SIZE)
 					-- Stand it on the turntable: its lowest point on the top.
 					car:PivotTo(spot.at)
 					local cf, size = car:GetBoundingBox()
@@ -305,6 +308,22 @@ function HallOfFame.attach(top: number): Model
 		sub.Text = if filled > 0 then "Last week's best-rated towns · rate towns to get here!" else "Visit towns and rate them! Top 3 go up every Monday"
 	end
 
+	-- Shrink it all toward the middle (parts, and the boards' heights over the plinths).
+	local function smaller(cf: CFrame): CFrame
+		return (cf - cf.Position) + middle + (cf.Position - middle) * SIZE
+	end
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			local cf = d.CFrame
+			d.Size *= SIZE
+			d.CFrame = smaller(cf)
+		elseif d:IsA("BillboardGui") then
+			d.StudsOffsetWorldSpace *= SIZE
+		end
+	end
+	for _, spot in spots do
+		spot.at = smaller(spot.at)
+	end
 	m.Parent = workspace
 	draw()
 	task.spawn(function()

@@ -74,7 +74,7 @@ local function blocked(x: number, z: number, pad: number): boolean
 		or MotorRow.inside(x, z, pad)
 		or HubEvents.onLot(x, z, pad)
 		or HubEvents.nearArch(x, z)
-		or (math.abs(x) < 330 and math.abs(z) < 330) -- the hub's square
+		or (math.abs(x) < 230 and math.abs(z) < 230) -- the hub's square
 end
 
 local function part(parent: Instance, size: Vector3, cf: CFrame, color: Color3, collide: boolean?, shape: Enum.PartType?, material: Enum.Material?): Part

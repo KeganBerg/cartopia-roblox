@@ -52,7 +52,8 @@ World.PITCH = 1400
 World.ROAD_W = 44
 local GROUND_TOP = -0.9 -- the towns' meadow level (TownView MEADOW_TOP)
 local RINGS = 2
-local HUB = 520 -- the hub's square, across
+local HUB = 320 -- the hub's square, across (520 until 2026-12-09: too far to walk)
+World.HUB = HUB
 local LOT = 480 -- a new town's land, across (START_LAND: 3 by 3 plots of 160 studs)
 local KERB = 3
 local TOWN = 560 -- how far a town's land reaches from its middle (land plots -2..4)
@@ -397,13 +398,13 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 		part(hub, "Border", Vector3.new(band, 0.6, HUB - band * 2), CFrame.new(side * (HUB / 2 - band / 2), GROUND_TOP + 0.3, 0), PAVING_DARK, Enum.Material.Brick)
 	end
 	-- A round path round the lawn.
-	local circle = part(hub, "Path", Vector3.new(1, 300, 300), CFrame.new(0, GROUND_TOP + 0.5, 0) * flat, PAVING_DARK, Enum.Material.Cobblestone)
+	local circle = part(hub, "Path", Vector3.new(1, 200, 200), CFrame.new(0, GROUND_TOP + 0.5, 0) * flat, PAVING_DARK, Enum.Material.Cobblestone)
 	circle.Shape = Enum.PartType.Cylinder
-	local lawn = part(hub, "Lawn", Vector3.new(1.4, 270, 270), CFrame.new(0, GROUND_TOP + 0.7, 0) * flat, lawnColor)
+	local lawn = part(hub, "Lawn", Vector3.new(1.4, 176, 176), CFrame.new(0, GROUND_TOP + 0.7, 0) * flat, lawnColor)
 	lawn.Shape = Enum.PartType.Cylinder
 	-- Paths across the lawn from each road to the fountain.
-	part(hub, "Path", Vector3.new(270, 1.8, 22), CFrame.new(0, GROUND_TOP + 0.9, 0), PAVING, Enum.Material.Pavement)
-	part(hub, "Path", Vector3.new(22, 1.8, 270), CFrame.new(0, GROUND_TOP + 0.9, 0), PAVING, Enum.Material.Pavement)
+	part(hub, "Path", Vector3.new(176, 1.8, 22), CFrame.new(0, GROUND_TOP + 0.9, 0), PAVING, Enum.Material.Pavement)
+	part(hub, "Path", Vector3.new(22, 1.8, 176), CFrame.new(0, GROUND_TOP + 0.9, 0), PAVING, Enum.Material.Pavement)
 	-- The fountain, arches, lamps, benches, flower beds and trees (shared/HubPlaza), on the paving.
 	local season = nil
 	if roblox then

@@ -125,7 +125,7 @@ end
 -- A round paved lot in the meadow off the hub's +x, +z corner (the Hall of Fame's), reached by
 -- a path from the square's corner. Ten bays face a round stage in its middle.
 
-HubEvents.LOT = { x = 480, z = 480, r = 112, top = 0.1 }
+HubEvents.LOT = { x = 380, z = 380, r = 112, top = 0.1 }
 HubEvents.LOT_PATH = { from = 300, w = 30 } -- the path along the diagonal: from this far out, wide
 HubEvents.BAYS = 10
 HubEvents.BAY_IN = 46 -- a bay's inner end (by the stage), from the lot's middle
@@ -184,11 +184,11 @@ HubEvents.RACE = {
 	loop = true,
 	color = "#ff3b5c",
 	race = true,
-	corners = { { 0, -0.6 }, { 0, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 }, { -1, -1 }, { 0, -1 }, { 0, -0.6 } },
+	corners = { { 0, -0.46 }, { 0, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 }, { -1, -1 }, { 0, -1 }, { 0, -0.46 } },
 }
 -- The START arch over the road, and the grid behind it (toward the hub), where cars wait.
-HubEvents.ARCH = { x = 0, z = -420 }
-HubEvents.GRID = { x0 = -24, x1 = 24, z0 = -412, z1 = -300 }
+HubEvents.ARCH = { x = 0, z = -322 } -- (RACE's first corner: -0.46 * 700)
+HubEvents.GRID = { x0 = -24, x1 = 24, z0 = -314, z1 = -202 }
 HubEvents.HEAT = 200 -- a race every this many seconds while the event runs
 HubEvents.OPEN = 45 -- the grid is open this long, then GO
 HubEvents.CAP = 190 -- a race is called off this long after its heat began
@@ -217,10 +217,10 @@ end
 
 -- ---------- The snowball fight ----------
 
-HubEvents.ARENA = 250 -- the hub's square (half its side, less the border): |x| and |z| under this
+HubEvents.ARENA = 146 -- the hub's square (half its side, less the border): |x| and |z| under this
 HubEvents.THROW = { speed = 120, lift = 14, gravity = 70, life = 2.5, every = 0.45 }
 -- Snow forts on the lawn, between its paths and the flower beds: (angle in degrees, radius).
-HubEvents.FORTS = { { 22.5, 108 }, { 67.5, 108 }, { 112.5, 108 }, { 157.5, 108 }, { 202.5, 108 }, { 247.5, 108 }, { 292.5, 108 }, { 337.5, 108 } }
+HubEvents.FORTS = { { 22.5, 64 }, { 67.5, 64 }, { 112.5, 64 }, { 157.5, 64 }, { 202.5, 64 }, { 247.5, 64 }, { 292.5, 64 }, { 337.5, 64 } }
 
 function HubEvents.inArena(x: number, z: number): boolean
 	return math.abs(x) < HubEvents.ARENA and math.abs(z) < HubEvents.ARENA

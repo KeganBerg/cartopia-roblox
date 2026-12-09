@@ -46,12 +46,12 @@ GoldenKeys.AREAS = { "Hub", "Stunt Park", "Mountain Pass", "Lake", "Forest", "Hi
 
 GoldenKeys.LIST = {
 	-- The hub (its fountain's plinth top is 7.5 over the square: shared/HubPlaza).
-	{ id = "fountain", area = "Hub", hint = "Behind the fountain's waterfall", x = 0, z = -9.5, y = 10.5 },
-	{ id = "hedge", area = "Hub", hint = "Tucked in a hedge round the hub lawn", x = 120.8, z = 39.2, y = 3.6 },
-	{ id = "goal", area = "Hub", hint = "At the back of a Car Soccer goal", x = 662, z = -500, y = 3.6 },
+	{ id = "fountain", area = "Hub", hint = "Behind the fountain's waterfall", x = 0, z = -5.2, y = 5.6 },
+	{ id = "hedge", area = "Hub", hint = "Tucked in a hedge round the hub lawn", x = 76.1, z = 24.7, y = 3.6 },
+	{ id = "goal", area = "Hub", hint = "At the back of a Car Soccer goal", x = 562, z = -400, y = 3.6 },
 	-- The stunt park (shared/StuntPark): over the Mega Ramp's landing lane, and the loop's top.
-	{ id = "mega", area = "Stunt Park", hint = "High in the air off the Mega Ramp", x = -340, z = 482, y = 34, air = true },
-	{ id = "loop", area = "Stunt Park", hint = "At the very top of the loop", x = -500, z = 621, y = 46, air = true },
+	{ id = "mega", area = "Stunt Park", hint = "High in the air off the Mega Ramp", x = -240, z = 382, y = 34, air = true },
+	{ id = "loop", area = "Stunt Park", hint = "At the very top of the loop", x = -400, z = 521, y = 46, air = true },
 	-- The north: the mountain pass and its peaks.
 	{ id = "pass", area = "Mountain Pass", hint = "Beside the road at the top of the pass", x = -900, z = -3990 },
 	{ id = "summit", area = "Mountain Pass", hint = "On the tallest snowy peak of all", x = 1300, z = -4350 },

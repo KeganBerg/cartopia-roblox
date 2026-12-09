@@ -58,9 +58,18 @@ local LEAVES: { [string]: { string } } = {
 }
 local EVERGREEN = Color3.fromHex("#3f6f4a")
 
-local LAWN_R = 135 -- the lawn's radius (server/World)
-local LAMP_R = 158 -- the round path's outer edge, where lamps and benches stand
-local ENTRY = 252 -- the arches, in from the square's edge (half the square, 260, less its border)
+local LAWN_R = 88 -- the lawn's radius (server/World)
+local LAMP_R = 104 -- the round path's outer edge, where lamps and benches stand
+local ENTRY = 153 -- the arches, in from the square's edge (half the square, 160, less a little)
+-- The fountain and the lawn's flower beds are built full size, then shrunk to these (the square
+-- shrank from 520 to 320 across on 2026-12-09, so it's a short walk; benches, lamps, stalls and
+-- arches kept their size, as they're sized for the players).
+local FOUNTAIN = 0.55
+local PLANTER = 0.6
+local CENTREPIECE = 0.7
+-- Where the stalls, stages and booths stand: SPOT_OUT out along a road into the square and
+-- SPOT_SIDE to either side of it.
+local SPOT_OUT, SPOT_SIDE = 124, 54
 local LAMP_TOP = 33 -- the lamps' crossarm, where the string lights hang from
 
 local M = Enum.Material
@@ -140,6 +149,30 @@ local function glow(parent: BasePart, range: number)
 	l.Brightness = 1.4
 	l.Shadows = false
 	l.Parent = parent
+end
+
+-- Shrinks everything in `model` by k toward `origin` (parts' sizes and places, and the attachments
+-- in them), keeping each part's turn.
+local function shrink(model: Instance, origin: Vector3, k: number)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			local cf = d.CFrame
+			d.Size *= k
+			d.CFrame = (cf - cf.Position) + origin + (cf.Position - origin) * k
+		elseif d:IsA("Attachment") then
+			local cf = d.CFrame
+			d.CFrame = (cf - cf.Position) + cf.Position * k
+		elseif d:IsA("ParticleEmitter") then
+			-- Sprays reach a k as far, with drops a k as big.
+			d.Speed = NumberRange.new(d.Speed.Min * k, d.Speed.Max * k)
+			d.Acceleration *= k
+			local keys = {}
+			for _, p in d.Size.Keypoints do
+				table.insert(keys, NumberSequenceKeypoint.new(p.Time, p.Value * k, p.Envelope * k))
+			end
+			d.Size = NumberSequence.new(keys)
+		end
+	end
 end
 
 -- A bowl of the fountain at height y: a tapered underside of stacked drums, the bowl, a gold
@@ -653,7 +686,7 @@ local DRIFT: { [string]: { colour: { Color3 }, size: number, rate: number, fall:
 }
 local function air(m: Instance, top: number, now: string)
 	local d = DRIFT[now] or DRIFT.summer
-	local sky = part(m, "Drift", Vector3.new(480, 2, 480), CFrame.new(0, top + 80, 0), Color3.new(1, 1, 1), { Transparency = 1, CanCollide = false, CanQuery = false })
+	local sky = part(m, "Drift", Vector3.new(300, 2, 300), CFrame.new(0, top + 80, 0), Color3.new(1, 1, 1), { Transparency = 1, CanCollide = false, CanQuery = false })
 	local e = Instance.new("ParticleEmitter")
 	e.Name = "Drift"
 	e.Shape = Enum.ParticleEmitterShape.Box
@@ -697,6 +730,7 @@ function HubPlaza.build(hub: Instance, top: number, season: string?, skip: Vecto
 	local hedge = HEDGES[now] or { HEDGE, HEDGE_LIGHT }
 	local leafy = if now == "winter" then M.Snow else M.Grass
 	fountain(m, top)
+	shrink(m:FindFirstChild("Fountain") :: Instance, Vector3.new(0, top, 0), FOUNTAIN)
 	-- An arch over each road into the square, facing out along it.
 	local pillars: { Vector3 } = {}
 	for n, d in { Vector3.new(0, 0, -1), Vector3.new(0, 0, 1), Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0) } do
@@ -729,7 +763,12 @@ function HubPlaza.build(hub: Instance, top: number, season: string?, skip: Vecto
 	-- Flower beds on the lawn between the paths, round hedges along the lawn's edge.
 	local lawnTop = top + 0.8
 	for _, q in { Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) } do
-		planter(m, q.Unit * 104 + Vector3.new(0, lawnTop, 0), rng, FLOWERS[now], hedge[2], leafy)
+		local at = q.Unit * 60 + Vector3.new(0, lawnTop, 0)
+		local bed = Instance.new("Model")
+		bed.Name = "Planter"
+		bed.Parent = m
+		planter(bed, at, rng, FLOWERS[now], hedge[2], leafy)
+		shrink(bed, at, PLANTER)
 	end
 	for k = 0, 3 do
 		for _, off in { 18, 30, 60, 72 } do
@@ -746,7 +785,7 @@ function HubPlaza.build(hub: Instance, top: number, season: string?, skip: Vecto
 	for _, d in { Vector3.new(0, 0, -1), Vector3.new(0, 0, 1), Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0) } do
 		local side = Vector3.new(-d.Z, 0, d.X)
 		for _, s in { -1, 1 } do
-			local at = d * 236 + side * s * 96 + Vector3.new(0, top, 0)
+			local at = d * 136 + side * s * 84 + Vector3.new(0, top, 0)
 			if not (skip and math.sign(at.X) == skip.X and math.sign(at.Z) == skip.Z and math.min(math.abs(at.X), math.abs(at.Z)) > 60) then
 				n += 1
 				pole(m, at, CFrame.lookAt(at, at - d), BANNERS[n % #BANNERS + 1])
@@ -767,7 +806,7 @@ function HubPlaza.build(hub: Instance, top: number, season: string?, skip: Vecto
 	-- Market stalls, the show car's stage and the season's centrepiece on the open paving
 	-- between the lamps and the square's edge, either side of each road in.
 	local function spot(d: Vector3, side: number): Vector3
-		return d * 208 + Vector3.new(-d.Z, 0, d.X) * side * 62 + Vector3.new(0, top, 0)
+		return d * SPOT_OUT + Vector3.new(-d.Z, 0, d.X) * side * SPOT_SIDE + Vector3.new(0, top, 0)
 	end
 	local stalls = {
 		{ Vector3.new(1, 0, 0), -1 },
@@ -782,13 +821,15 @@ function HubPlaza.build(hub: Instance, top: number, season: string?, skip: Vecto
 	end
 	stage(m, spot(Vector3.new(0, 0, 1), -1), "ShowStage", "TOP CAR IN CARTOPIA", GOLD)
 	stage(m, spot(Vector3.new(0, 0, -1), -1), "ServerStage", "TOP CAR IN THIS SERVER", Color3.fromHex("#2fd4ff"))
-	centrepiece(m, spot(Vector3.new(0, 0, -1), 1) + Vector3.new(0, 0, -6), now, leaves, rng)
+	local treeAt = spot(Vector3.new(0, 0, -1), 1)
+	centrepiece(m, treeAt, now, leaves, rng)
+	shrink(m:FindFirstChild("Centrepiece") :: Instance, treeAt, CENTREPIECE)
 	air(m, top, now)
 	-- Trees in the square's corners, outside the round path (but the Hall of Fame's).
 	for _, q in { Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) } do
 		if not (skip and q.X == skip.X and q.Z == skip.Z) then
-			for _, spot in { { 212, 212 }, { 232, 170 }, { 170, 232 }, { 196, 150 }, { 150, 196 } } do
-				local at = Vector3.new(q.X * (spot[1] + rng:NextNumber(-6, 6)), top, q.Z * (spot[2] + rng:NextNumber(-6, 6)))
+			for _, spot in { { 136, 136 }, { 124, 104 }, { 104, 124 } } do
+				local at = Vector3.new(q.X * (spot[1] + rng:NextNumber(-3, 3)), top, q.Z * (spot[2] + rng:NextNumber(-3, 3)))
 				tree(m, at, rng:NextNumber(30, 40), leaves, rng, now == "winter")
 			end
 		end
