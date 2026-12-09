@@ -934,7 +934,9 @@ local function searchScreen(ctx: any, q: any, root: Instance, rerender: () -> ()
 	if not scene then
 		scene = RescueLot.open(q, magnet, {
 			onArrive = function(i: number)
-				Remote.act("revealPin", i - 1)
+				-- (Called from the lot's render step: the server call runs on its own thread so the
+				-- frame never waits on it.)
+				task.spawn(Remote.act, "revealPin", i - 1)
 			end,
 			onFound = onFound,
 			onLeft = function()
@@ -946,7 +948,7 @@ local function searchScreen(ctx: any, q: any, root: Instance, rerender: () -> ()
 					end
 				end
 				recap = { items = items, piece = cur.piece }
-				Remote.act("towHome")
+				task.spawn(Remote.act, "towHome")
 			end,
 			onBusy = function(b: boolean)
 				busyNow = b

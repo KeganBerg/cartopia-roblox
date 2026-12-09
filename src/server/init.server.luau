@@ -647,7 +647,10 @@ local sent: { [Player]: string } = {}
 
 local function push(player: Player, force: boolean?)
 	local snap = towns:snapshot(player.UserId)
-	local key = HttpService:JSONEncode(snap.save)
+	-- Rusty's search in progress isn't part of the save, but each tarp the truck uncovers
+	-- (revealPin) changes only the search: without it here, the find waited for the next tick
+	-- that changed the save, so searches felt slow and delayed.
+	local key = HttpService:JSONEncode({ save = snap.save, search = snap.search or false })
 	if force or #snap.toasts > 0 or #snap.sounds > 0 or snap.panel ~= nil or snap.need ~= nil or sent[player] ~= key then
 		sent[player] = key
 		townEvent:FireClient(player, snap)
