@@ -473,10 +473,9 @@ function Advent.hudButton(row: Instance, ctx: any): (any) -> ()
 	local slot = Ui.new("Frame", { Name = "Advent", Size = UDim2.fromOffset(40, 43), BackgroundTransparency = 1, LayoutOrder = Advent.hudOrder, Visible = false, Parent = row })
 	local _, face = Ui.button({ Name = "AdventButton", Position = UDim2.fromOffset(2.5, 5.5), Size = UDim2.fromOffset(35, 35), Parent = slot }, "xmas", function()
 		ctx.open("advent")
-	end, { radius = 12, stroke = 2.5, drop = 3, split = 0.5, flat = true, strokeColor = Color3.fromHex("#5a0610") })
+	end, { radius = 12, stroke = 2.5, drop = 3, split = 0.5, flat = true })
 	local tree = Ui.text({ Text = "🎄", TextSize = 20, Size = UDim2.fromScale(1, 1), Parent = face })
-	local badge = Ui.new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 6, 0, -6), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Color3.fromHex("#ffb300"), Visible = false, ZIndex = 3, Parent = face }, { Ui.corner(10), Ui.stroke(2, Ui.WHITE) })
-	local badgeText = Ui.text({ Text = "", TextSize = 12, TextColor3 = Color3.fromHex("#5a2a00"), Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = badge })
+	local badge, badgeText = Ui.badge(face, Color3.fromHex("#ffb300"), Color3.fromHex("#5a2a00"))
 	local waiting = 0
 	Motion.loop(face, function(t: number)
 		local k = t % 3

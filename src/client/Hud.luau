@@ -229,14 +229,19 @@ function Hud.start()
 		Ui.gradient(Ui.COLORS.navy[1], Ui.COLORS.navy[2]),
 	})
 	local xpText = Ui.text({ Text = "0 XP", TextSize = 12, Size = UDim2.fromScale(1, 1), Parent = xpBox })
-	local _, menuFace = Ui.shadowed({ Name = "MenuBadge", Position = UDim2.fromOffset(82, -4), Size = UDim2.fromOffset(19, 19), Parent = speedo }, { radius = 10, stroke = 2.5, drop = 2, colors = "menu" })
+	-- The ≡ badge sits beside the dial, clear of it (it overlapped the dial's rim), and opens the
+	-- menu itself, being outside the speedometer's own tap area.
+	local _, menuFace = Ui.shadowed({ Name = "MenuBadge", Position = UDim2.fromOffset(89, 0), Size = UDim2.fromOffset(20, 20), Parent = speedo }, { radius = 10, stroke = 2.5, drop = 2, colors = "menu", class = "TextButton" })
+	;(menuFace :: any).Activated:Connect(function()
+		openPanel("account")
+	end)
 	Icons.draw("menu", menuFace, 13, LINE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	speedo.Activated:Connect(function()
 		openPanel("account")
 	end)
 
 	local pills = Ui.new("Frame", { Name = "Pills", Position = UDim2.fromOffset(116, 4), Size = UDim2.fromOffset(150, 120), BackgroundTransparency = 1, Parent = left }, {
-		Ui.new("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
+		Ui.new("UIListLayout", { Padding = UDim.new(0, 9), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	-- A counter pill: icon, the number, and the green + (all of it opens "how to get more").
 	local function counter(order: number, icon: string, onClick: () -> ()): TextLabel
@@ -253,11 +258,12 @@ function Hud.start()
 			Parent = shadow,
 		}, {
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
-			-- The coin (gem, part) is bigger than the pill and pokes out past its left end.
-			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, -7), PaddingRight = UDim.new(0, 10) }),
+			-- The coin (gem, part) sits inside the pill's left end, a little smaller than the pill
+			-- (Kegan: the big ones spilled out and crowded the next pill).
+			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 10) }),
 		})
 		local _ = face
-		Icons.picture(icon, row, 34).LayoutOrder = 1
+		Icons.picture(icon, row, 24).LayoutOrder = 1
 		local value = Ui.text({ Name = "Value", Text = "0", TextSize = 19, Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, Stroke = 1.5, StrokeColor = Ui.LINE, Shadow = 2, Parent = row })
 		local plusSlot = Ui.new("Frame", { Size = UDim2.fromOffset(22, 20), BackgroundTransparency = 1, LayoutOrder = 3, Parent = row })
 		local plus = Ui.new("Frame", { Position = UDim2.fromOffset(4, 2), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = Ui.WHITE, Parent = plusSlot }, {
@@ -269,8 +275,8 @@ function Hud.start()
 		Ui.new("Frame", { Position = UDim2.fromOffset(3, 1), Size = UDim2.new(1, -6, 0, 1.5), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.55, BorderSizePixel = 0, Parent = plus }, { Ui.round() })
 		Icons.draw("plus", plus, 12, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 		row.Activated:Connect(onClick)
-		-- 2 + icon 24 + 6 + words + 6 + plus 22 + 10.
-		fitPill(shadow, row, value, 70, 115)
+		-- 4 + icon 24 + 5 + words + 5 + plus 22 + 10.
+		fitPill(shadow, row, value, 70, 110)
 		return value
 	end
 	local coins = counter(1, "coin", function()
@@ -607,8 +613,7 @@ function Hud.start()
 	Icons.draw("goals", goalsFace, 34, Ui.WHITE, Color3.fromHex("#3e86ea"), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	goalsFace:SetAttribute("Tut", "goals")
 	TapTip.hold(goalsFace, "Goals")
-	local goalBadge = Ui.new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 8, 0, -8), Size = UDim2.fromOffset(18, 18), BackgroundColor3 = Color3.fromHex("#ff5252"), Visible = false, ZIndex = 3, Parent = goalsFace }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
-	local goalBadgeText = Ui.text({ Text = "", TextSize = 12, Size = UDim2.fromScale(1, 1), Parent = goalBadge })
+	local goalBadge, goalBadgeText = Ui.badge(goalsFace, Color3.fromHex("#ff5252"))
 	-- The gift bell (web GiftBell): friends' helps, gifts and new postcards waiting (server/Mail
 	-- keeps the count in the player's "Mail" attribute). Opens the mail once a session by itself.
 	local bell = Ui.new("Frame", { Name = "GiftBell", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -94, 1, -194), Size = UDim2.fromOffset(50, 50), BackgroundTransparency = 1, Visible = false, Parent = root })
@@ -616,8 +621,8 @@ function Hud.start()
 		openPanel("gifts")
 	end, { radius = 14, stroke = 3, drop = 4, dark = 0.3 })
 	Ui.text({ Text = "🎁", TextSize = 26, Size = UDim2.fromScale(1, 1), Parent = bellFace })
-	local bellBadge = Ui.new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 8, 0, -8), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Color3.fromHex("#e53935"), ZIndex = 3, Parent = bellFace }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
-	local bellText = Ui.text({ Text = "", TextSize = 12, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = bellBadge })
+	local bellBadge, bellText = Ui.badge(bellFace)
+	bellBadge.Visible = true
 	local mailShown = false
 	-- The challenge bell (web ChallengeBell): live drag races other players here have asked for
 	-- (client/LiveDuels). It sits beside the gift bell, or in its place when there's no mail.
@@ -626,8 +631,8 @@ function Hud.start()
 		openPanel("invites")
 	end, { radius = 14, stroke = 3, drop = 4, dark = 0.3 })
 	Ui.text({ Text = "🏁", TextSize = 26, Size = UDim2.fromScale(1, 1), Parent = duelFace })
-	local duelBadge = Ui.new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 8, 0, -8), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Color3.fromHex("#e53935"), ZIndex = 3, Parent = duelFace }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
-	local duelText = Ui.text({ Text = "", TextSize = 12, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = duelBadge })
+	local duelBadge, duelText = Ui.badge(duelFace)
+	duelBadge.Visible = true
 	local duelsSeen = 0
 	-- After the welcome-back and daily screens have had their turn.
 	local startedAt = os.clock()
@@ -639,8 +644,7 @@ function Hud.start()
 	})
 	local bolt = Icons.draw("bolt", collect, 30, Color3.fromHex("#7a4a00"), nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	TapTip.hold(collect, "Do it all: fix, fuel, collect, restart")
-	local readyBadge = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 7, 0, -7), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = Color3.fromHex("#e53935"), Visible = false, ZIndex = 3, Parent = collect }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
-	local readyText = Ui.text({ Text = "", TextSize = 12, Size = UDim2.fromScale(1, 1), Parent = readyBadge })
+	local readyBadge, readyText = Ui.badge(collect)
 	-- The recharge countdown: a corner badge on the tile (as Goals' count), not words under it.
 	local coolChip = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 8, 1, 6), Size = UDim2.fromOffset(32, 18), BackgroundColor3 = Color3.fromHex("#263238"), Visible = false, ZIndex = 3, Parent = collect }, { Ui.corner(9), Ui.stroke(2, Ui.WHITE) })
 	local coolText = Ui.text({ Text = "", TextSize = 12, Size = UDim2.fromScale(1, 1), Parent = coolChip })

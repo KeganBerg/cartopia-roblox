@@ -222,8 +222,7 @@ function Codes.hudButton(row: Instance, ctx: any): (any) -> ()
 		ctx.open("codes")
 	end, { radius = 12, stroke = 2.5, drop = 3, split = 0.5, flat = true })
 	Ui.text({ Text = "🎟", TextSize = 20, Size = UDim2.fromScale(1, 1), Parent = face })
-	local badge = Ui.new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 6, 0, -6), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Color3.fromHex("#e53935"), Visible = false, ZIndex = 3, Parent = face }, { Ui.corner(10), Ui.stroke(2, Ui.WHITE) })
-	local badgeText = Ui.text({ Text = "", TextSize = 12, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = badge })
+	local badge, badgeText = Ui.badge(face, Color3.fromHex("#e53935"))
 	local me = Players.LocalPlayer
 	return function(s: any)
 		-- Once the tutorial is done (codes are often a new player's first stop).
