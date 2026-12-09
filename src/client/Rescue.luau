@@ -16,6 +16,7 @@ local data = require(Game.data) :: any
 local resto = require(Game.resto) :: any
 local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
+local SceneCard = require(script.Parent.SceneCard)
 local Thumb = require(script.Parent.Thumb)
 local Confirm = require(script.Parent.Confirm)
 local BuildArt = require(script.Parent.BuildArt)
@@ -31,6 +32,8 @@ local BAY_TOP, BAY_BOTTOM = "#41506a", "#2a3550"
 local RARITY_ORDER = { common = 0, scarce = 1, rare = 2 }
 local RARITY_EDGE = { common = "#90a4ae", scarce = "#1e88e5", rare = "#ff6d00" }
 -- Each lot's colours, standing in for the web's postcard renders of its search scene.
+-- Each spot's drawn picture (client/SceneCard).
+local SPOT_SCENE = { suburbs = "suburbs", farm = "farm", downtown = "downtown", desert = "desert", track = "track" }
 local SPOT_LOOK = {
 	suburbs = { "#8fc46a", "#4f8a3c" },
 	farm = { "#e6c25a", "#a8822c" },
@@ -456,7 +459,7 @@ local function truckRow(parent: Instance, order: number, s: any)
 	end
 end
 
-local function spotCard(parent: Instance, order: number, s: any, sp: any, hot: string)
+local function spotCard(parent: Instance, order: number, s: any, sp: any, hot: string, picW: number)
 	local gate = store.gateLevel(s)
 	local locked = gate < sp.unlockLevel
 	local broke = not locked and s.coins < sp.cost
@@ -478,78 +481,79 @@ local function spotCard(parent: Instance, order: number, s: any, sp: any, hot: s
 	local paid = table.find(s.claimedSets or {}, set.id) ~= nil
 	local isHot = hot == sp.id and not locked
 
-	local card = Ui.new("TextButton", { Name = sp.id, LayoutOrder = order, Text = "", AutoButtonColor = false, BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, ZIndex = 4, Parent = parent }, {
-		Ui.corner(16),
-		Ui.stroke(2.5, LINE),
-	})
-	if not locked and not broke and not full then
-		card:SetAttribute("Tut", "rsc-spot")
-	end
-	card.Activated:Connect(function()
+	-- The card in the Race menu's look (client/SceneCard): a drawn picture of the place in a white
+	-- frame, its name bottom left on a dark fade, badges top left, the price bottom right, and the
+	-- cars it can turn up along the bottom.
+	local STRIP = 50
+	local face, card = SceneCard.card(parent, { Name = sp.id, LayoutOrder = order, ZIndex = 4 }, function()
 		if full and not locked then
 			return
 		end
 		seenPins, found = nil, nil
 		Remote.act("startSearch", sp.id)
 	end)
-	local look = SPOT_LOOK[sp.id] or SPOT_LOOK.suburbs
-	local art = Ui.new("Frame", { Size = UDim2.new(1, 0, 1, -50), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = card }, {
-		Ui.corner(14),
-		Ui.gradient(look[1], look[2]),
+	if not locked and not broke and not full then
+		card:SetAttribute("Tut", "rsc-spot")
+	end
+	face.BackgroundColor3 = Color3.fromHex("#eef2f8")
+	local art = SceneCard.picture(face, STRIP)
+	if not SceneCard.scene(art, SPOT_SCENE[sp.id] or "suburbs") then
+		local look = SPOT_LOOK[sp.id] or SPOT_LOOK.suburbs
+		art.BackgroundTransparency = 0
+		Ui.gradient(look[1], look[2]).Parent = art
+	end
+	SceneCard.fade(art, 0.3)
+	local PAD = SceneCard.PAD
+	local top = art.ZIndex + 5
+	-- Price (or the level it opens at), bottom right.
+	local priceText = if locked then `🔒 Lv {sp.unlockLevel}` else `🪙 {Ui.commas(sp.cost)}`
+	local goW = math.ceil(Ui.textWidth(priceText, 18)) + 26
+	local go = Ui.new("Frame", { Name = "Price", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -PAD + 2, 1, -PAD + 2), Size = UDim2.fromOffset(goW, 34), BackgroundColor3 = Ui.WHITE, ZIndex = top, Parent = art }, {
+		Ui.corner(12),
+		Ui.stroke(2.5, LINE),
+		Ui.gradient(if locked then "#90a4ae" elseif broke then "#ff9a8a" else "#8ef05c", if locked then "#546e7a" elseif broke then "#d6383b" else "#2fae35"),
 	})
-	Ui.text({ Text = sp.icon, TextSize = 64, TextTransparency = 0.55, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = art })
-	Ui.text({ Text = `{sp.icon} {sp.name}`, TextSize = 21, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(10, 6), Size = UDim2.new(1, -90, 0, 28), Shadow = 2, ZIndex = 5, Parent = art })
-	if not locked then
-		if done and not paid then
-			local claim = Ui.new("TextButton", { Name = "Claim", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(84, 26), BackgroundColor3 = Ui.WHITE, ZIndex = 5, Parent = art }, {
-				Ui.round(),
-				Ui.stroke(2, LINE),
-				Ui.gradient("#8ef05c", "#2fae35"),
-			})
-			Ui.text({ Text = `🎁 💎{set.bucks}`, TextSize = 15, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = claim })
-			claim.Activated:Connect(function()
-				Remote.act("claimSet", set.id)
-			end)
-		else
-			local got = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(70, 24), BackgroundColor3 = if paid then Ui.WHITE else LINE, BackgroundTransparency = if paid then 0 else 0.28, ZIndex = 5, Parent = art }, {
-				Ui.round(),
-				Ui.stroke(2, if paid then LINE else Ui.WHITE, if paid then 0 else 0.5),
-				if paid then Ui.gradient("#ffd54f", "#ff9800") else nil,
-			})
-			Ui.text({ Text = `{if paid then "👑" else "✔"} {n}/{#set.cars}`, TextSize = 15, TextColor3 = if paid then LINE else Ui.WHITE, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = got })
+	go:SetAttribute("Flat", true)
+	Ui.text({ Text = priceText, TextSize = 18, Size = UDim2.fromScale(1, 1), Stroke = 2, Shadow = 2, ZIndex = top, Parent = go })
+	-- Set progress (or its prize to claim), bottom left under the name.
+	local chipH = SceneCard.CHIP_H
+	if not locked and done and not paid then
+		local cw = math.ceil(Ui.textWidth(`🎁 💎{set.bucks}`, 15)) + 22
+		local claim = Ui.new("TextButton", { Name = "Claim", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, PAD, 1, -PAD + 2), Size = UDim2.fromOffset(cw, 30), BackgroundColor3 = Ui.WHITE, ZIndex = top, Parent = art }, {
+			Ui.round(),
+			Ui.stroke(2.5, LINE),
+			Ui.gradient("#ffe082", "#ff9800"),
+		})
+		Ui.text({ Text = `🎁 💎{set.bucks}`, TextSize = 15, Size = UDim2.fromScale(1, 1), Stroke = 2, Shadow = 2, ZIndex = top, Parent = claim })
+		claim.Activated:Connect(function()
+			Remote.act("claimSet", set.id)
+		end)
+		chipH = 30
+	elseif not locked then
+		-- (Left out where the price leaves it no room: the ticks along the bottom say it too.)
+		local chipText = `{if paid then "👑" else "✔"} {n}/{#set.cars}`
+		if Ui.textWidth(chipText, 14) + 18 + goW + 3 * PAD <= picW then
+			SceneCard.chip(art, chipText, if paid then "#ffb300" else nil)
 		end
 	end
-	if sp.id == PIECE_SPOT then
-		local piece = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, if isHot then -44 else -8), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Ui.WHITE, ZIndex = 5, Parent = art }, {
-			Ui.round(),
-			Ui.stroke(2, LINE),
-			Ui.gradient("#b388ff", "#6a1b9a"),
-		})
-		Ui.text({ Text = "🧩", TextSize = 19, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = piece })
-	end
+	-- The name sits above the chip and the price, so nothing runs into either.
+	SceneCard.title(art, sp.name, PAD + math.max(chipH, 34) + 2, picW - 2 * PAD, 20)
+	-- Badges, top left: Rusty's hot tip this hour, and the spot where resto-mod pieces turn up.
+	local tagX = PAD - 2
 	if isHot then
-		local tip = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -8), Size = UDim2.fromOffset(0, 28), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = Ui.WHITE, ZIndex = 5, Parent = art }, {
-			Ui.round(),
-			Ui.stroke(2, LINE),
-			Ui.gradient("#ff8a50", "#e64a19"),
-			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) }),
-		})
-		Ui.text({ Text = `🔥 {data.HOT_RARE}× Rare`, TextSize = 15, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 5, Parent = tip })
+		local _, w = SceneCard.tag(art, `🔥 {data.HOT_RARE}× Rare`, "#ff7043", tagX)
+		tagX += w + 6
 	end
-	local go = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, -8), Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = Ui.WHITE, ZIndex = 5, Parent = art }, {
-		Ui.corner(12),
-		Ui.stroke(2, LINE),
-		Ui.gradient(if locked then "#90a4ae" elseif broke then "#ff9a8a" else "#8ef05c", if locked then "#546e7a" elseif broke then "#d6383b" else "#2fae35"),
-		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }),
-	})
-	Ui.text({ Text = if locked then `🔒 Lv {sp.unlockLevel}` else `🪙 {Ui.commas(sp.cost)}`, TextSize = 19, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, Shadow = 2, ZIndex = 5, Parent = go })
+	if sp.id == PIECE_SPOT then
+		SceneCard.tag(art, "🧩", "#8e5bd8", tagX)
+	end
 
 	-- The cars this lot can turn up: ticked when restored, rusty until then.
-	local strip = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = Color3.fromHex("#eef2f8"), ZIndex = 4, Parent = card }, {
+	local strip = Ui.new("Frame", { Name = "Strip", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, STRIP), BackgroundColor3 = Color3.fromHex("#eef2f8"), ZIndex = 4, Parent = face }, {
 		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }),
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalFlex = Enum.UIFlexAlignment.Fill, Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 2.5), BackgroundColor3 = LINE, BorderSizePixel = 0, ZIndex = 4, Position = UDim2.new(0, 0, 1, -50), Parent = card })
+	Ui.new("Frame", { Name = "Rule", Size = UDim2.new(1, 0, 0, 2.5), BackgroundColor3 = LINE, BorderSizePixel = 0, ZIndex = 5, Position = UDim2.new(0, 0, 1, -STRIP), Parent = face })
 	for i, c in sp.cars do
 		local own = hasCar(s.cars, c.model)
 		local cell = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.new(0, 10, 1, 0), BackgroundColor3 = if c.rarity == "rare" then Color3.fromHex("#fff6e0") else Ui.WHITE, ZIndex = 4, Parent = strip }, {
@@ -564,7 +568,7 @@ local function spotCard(parent: Instance, order: number, s: any, sp: any, hot: s
 	end
 	-- A full lot: the open spots fade, as the web's disabled cards.
 	if full and not locked then
-		Ui.new("Frame", { Name = "Dim", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.SHEET, BackgroundTransparency = 0.4, BorderSizePixel = 0, ZIndex = 7, Parent = card }, { Ui.corner(16) })
+		Ui.new("Frame", { Name = "Dim", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.SHEET, BackgroundTransparency = 0.4, BorderSizePixel = 0, ZIndex = 30, Parent = face })
 	end
 end
 
@@ -608,13 +612,31 @@ local function findTab(parent: Instance, order: number, s: any, onTab: (string) 
 	Ui.new("Frame", { Size = UDim2.new(got / #ALL_FINDS, 6, 1, 0), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = bar }, { Ui.round(), Ui.gradient("#ffe082", "#ffa000") })
 	Ui.text({ Text = `{got}/{#ALL_FINDS}`, TextSize = 20, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(64, 30), ZIndex = 4, Parent = dex })
 	truckRow(parent, order + 2, s)
+	-- Three cards a row, two on a phone held upright (widths in the HUD's own units).
+	local k = 1
+	local up: Instance? = parent
+	while up do
+		local sc = up:FindFirstChildOfClass("UIScale")
+		if sc and sc.Scale > 0 then
+			k *= sc.Scale
+		end
+		up = up.Parent
+	end
+	local W = (parent :: GuiObject).AbsoluteSize.X / k
+	if W < 50 then
+		local root = parent:FindFirstAncestor("Root")
+		local rw = if root and root:IsA("GuiObject") then root.Size.X.Offset else 1280
+		W = math.min(860, rw - 40) - 48
+	end
+	local cols = if W < 600 then 2 else 3
+	local picW = (W - 12 * (cols - 1)) / cols - 2 * SceneCard.INSET
 	local grid = Ui.new("Frame", { LayoutOrder = order + 3, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 4, Parent = parent }, {
-		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -10, 0, 168), CellPadding = UDim2.fromOffset(12, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
+		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / cols, -12 * (cols - 1) / cols, 0, 218), CellPadding = UDim2.fromOffset(12, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
 		Ui.new("UIPadding", { PaddingBottom = UDim.new(0, 6) }),
 	})
 	local hot = data.hotSpot(s.level)
 	for i, sp in data.RESCUE_SPOTS do
-		spotCard(grid, i, s, sp, hot)
+		spotCard(grid, i, s, sp, hot, picW)
 	end
 end
 

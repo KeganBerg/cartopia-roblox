@@ -21,6 +21,7 @@ local raceCar = require(Game.raceCar) :: any
 local arcade = require(Game.arcade) :: any
 local Paint = require(ReplicatedStorage.Shared.Models.Paint)
 local Ui = require(script.Parent.Ui)
+local SceneCard = require(script.Parent.SceneCard)
 local Thumb = require(script.Parent.Thumb)
 local Sfx = require(script.Parent.Sounds.Sfx)
 
@@ -295,29 +296,12 @@ function Arcade.open(ctx: any, arg: any?): Instance
 	end
 
 	-- A game tile (arc-tile): its colours, art, name, tip, best and play button.
+	-- A game's card, in the Race menu's card look (client/SceneCard): a drawn scene of the game in
+	-- a white frame, its name and best bottom left on a dark fade, Play bottom right. The whole
+	-- card opens the game too.
 	local function tile(parent: Instance, g: GameInfo, x: number, y: number, w: number, h: number)
-		local shadow = Ui.new("Frame", { Name = g.id, Position = UDim2.fromOffset(x, y + 4), Size = UDim2.fromOffset(w, h), BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.8, BorderSizePixel = 0, Parent = parent }, { Ui.corner(18) })
-		local face = Ui.new("Frame", { Name = "Face", Position = UDim2.fromOffset(0, -4), Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = shadow }, {
-			Ui.corner(18),
-			Ui.stroke(3, Ui.WHITE),
-			Ui.new("UIGradient", { Rotation = 70, Color = Ui.seq(g.colors[1], g.colors[2]) }),
-		})
-		local yy = px(10)
-		Ui.text({ Name = "Art", Text = g.art, TextSize = px(38), Position = UDim2.fromOffset(0, yy), Size = UDim2.new(1, 0, 0, px(44)), Parent = face })
-		yy += px(48)
-		Ui.text({ Name = "Name", Text = g.name, TextSize = px(20), Position = UDim2.fromOffset(4, yy), Size = UDim2.new(1, -8, 0, px(24)), TextScaled = false, Shadow = 2, ShadowTransparency = 0.6, Parent = face })
-		yy += px(26)
-		Ui.text({ Name = "Tip", Text = g.tip, Body = true, TextSize = px(13), TextWrapped = true, TextTransparency = 0.1, Position = UDim2.fromOffset(6, yy), Size = UDim2.new(1, -12, 0, px(34)), TextYAlignment = Enum.TextYAlignment.Top, Parent = face })
-		yy += px(36)
-		local best = bestText(state, g.id)
-		local bw = Ui.textWidth(best, px(16)) + px(24)
-		local pill = Ui.new("Frame", { Name = "Best", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, yy), Size = UDim2.fromOffset(math.min(w - 12, bw), px(24)), BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.75, BorderSizePixel = 0, Parent = face }, { Ui.round() })
-		Ui.text({ Text = best, TextSize = px(16), Size = UDim2.fromScale(1, 1), Parent = pill })
 		local mod = Arcade.module(g.id)
-		local label = if not mod then "Coming soon" elseif g.id == "park" then "Pick a lot ›" else `Play · {cost(state, g.id)}`
-		local bh = px(36)
-		local bWidth = math.min(w - px(20), Ui.textWidth(label, px(16)) + px(30))
-		local _, button = Ui.buy({ Name = "Play", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -px(12)), Size = UDim2.fromOffset(bWidth, bh), Parent = face }, label, if mod then "green" else "grey", function()
+		local function go()
 			if not mod then
 				ctx.toast("Coming to Roblox soon")
 				return
@@ -328,8 +312,29 @@ function Arcade.open(ctx: any, arg: any?): Instance
 			else
 				play(g.id)
 			end
-		end, px(16))
+		end
+		local face = SceneCard.card(parent, { Name = g.id, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h) }, go)
+		local pic = SceneCard.picture(face)
+		if not SceneCard.scene(pic, g.id) then
+			pic.BackgroundTransparency = 0
+			pic.BackgroundColor3 = Ui.WHITE
+			Ui.new("UIGradient", { Rotation = 70, Color = Ui.seq(g.colors[1], g.colors[2]), Parent = pic })
+			Ui.text({ Name = "Art", Text = g.art, TextSize = px(38), Position = UDim2.fromScale(0, 0.2), Size = UDim2.new(1, 0, 0, px(44)), Parent = pic })
+		end
+		SceneCard.fade(pic, 0.5)
+		local PAD = SceneCard.PAD
+		local label = if not mod then "Coming soon" elseif g.id == "park" then "Pick a lot ›" else `Play · {cost(state, g.id)}`
+		local bh = px(36)
+		local bWidth = math.min(w - px(20), Ui.textWidth(label, px(16)) + px(30))
+		local _, button = Ui.buy({ Name = "Play", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -PAD, 1, -PAD), Size = UDim2.fromOffset(bWidth, bh), ZIndex = pic.ZIndex + 5, Parent = pic }, label, if mod then "green" else "grey", go, px(16))
 		button.Name = "PlayButton"
+		-- Best so far, bottom left (left out until there is one), the name above it.
+		local best = bestText(state, g.id)
+		local chipRoom = w - bWidth - 3 * PAD
+		if best ~= "" and Ui.textWidth(best, 14) + 18 <= chipRoom then
+			SceneCard.chip(pic, best).Name = "Best"
+		end
+		SceneCard.title(pic, g.name, PAD + bh + 6, w - 2 * PAD, px(21))
 	end
 
 	local function gamesView(parent: Instance)
