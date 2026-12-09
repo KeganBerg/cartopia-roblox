@@ -1908,7 +1908,11 @@ do
 			if name == "rescue" then
 				rustyTown()
 				towns:_with(1, function()
-					store.useGame.setState({ junkyard = {}, restoring = nil, coins = 4215, level = 30 })
+					-- RESCUE_DONE=1: a finished car on the lift; RESCUE_LOT=1: three cars on the lot and one
+					-- being restored (for the My lot tab: MENU_LIST="rescue@My lot").
+					local lotCars = if process.env.RESCUE_LOT then { { uid = "j1", model = "woodie", rarity = "scarce" }, { uid = "j2", model = "pip", rarity = "common" }, { uid = "j3", model = "miata", rarity = "rare" } } else {}
+					local bayCar = if process.env.RESCUE_DONE then { uid = "r1", model = "bug", rarity = "common", minutes = 5, endsAt = 0 } elseif process.env.RESCUE_LOT then { uid = "r1", model = "bug", rarity = "common", minutes = 5, endsAt = NOW + 120000 } else nil
+					store.useGame.setState({ junkyard = lotCars, restoring = bayCar, coins = 4215, level = 30 })
 				end)
 				-- (An earlier check can leave a search going: this shows the spots.)
 				local snap = towns:snapshot(1)

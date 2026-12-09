@@ -191,6 +191,81 @@ end
 
 -- ── Restore bays ───────────────────────────────────────────────────────────────────────────────
 
+-- A list's width in the HUD's own units (the HUD scales down to fit small screens), or, before
+-- the first layout (and in the previews), from the sheet's own sizing.
+local function menuWidth(parent: Instance): number
+	local k = 1
+	local up: Instance? = parent
+	while up do
+		local sc = up:FindFirstChildOfClass("UIScale")
+		if sc and sc.Scale > 0 then
+			k *= sc.Scale
+		end
+		up = up.Parent
+	end
+	local W = (parent :: GuiObject).AbsoluteSize.X / k
+	if W < 50 then
+		local root = parent:FindFirstAncestor("Root")
+		local rw = if root and root:IsA("GuiObject") then root.Size.X.Offset else 1280
+		W = math.min(860, rw - 40) - 48
+	end
+	return W
+end
+
+-- The biggest size from `size` down (to `least`) at which `text` fits `room` wide.
+local function fit(text: string, size: number, room: number, least: number?): number
+	local n = size
+	while n > (least or 14) and Ui.textWidth(text, n) > room do
+		n -= 1
+	end
+	return n
+end
+
+-- A lit garage for a showcase card (client/SceneCard face): back wall with a roll-up door, a
+-- spotlight from above, a hazard stripe, the car standing on its shadow; a glow and sparkles
+-- (hidden until shown) for a finished car. Returns the garage, the car's box, glows, sparkles.
+local function showcase(face: Frame, z: number, size: UDim2, compact: boolean, height: number?): (Frame, Frame, Frame, Frame, { TextLabel })
+	local show = SceneCard.px(face, { name = "Showcase", w = size.X.Scale, ow = size.X.Offset, h = size.Y.Scale, oh = size.Y.Offset, c = "#2b3650", z = z + 1 })
+	local door = SceneCard.px(show, { name = "Door", x = 0.5, ax = 0.5, w = 0.8, h = 0.62, c = "#3c4a68", z = z + 1 })
+	for i = 1, 6 do
+		SceneCard.px(door, { y = i / 7, w = 1, oh = 2, c = "#2b3650", z = z + 1 })
+	end
+	SceneCard.px(show, { name = "Floor", y = 0.62, w = 1, h = 0.38, c = "#4b5878", z = z + 1, grad = { "#56658a", "#3a4664" } })
+	SceneCard.px(show, { name = "Stripe", y = 0.62, w = 1, oh = 4, c = "#ffca28", z = z + 2 })
+	local beam = SceneCard.px(show, { name = "Beam", x = 0.5, ax = 0.5, w = 0.56, h = 1, c = "#fff3c4", z = z + 2 })
+	Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 0.95) }), Parent = beam })
+	SceneCard.px(show, { name = "Lamp", x = 0.5, ax = 0.5, w = 0.3, oh = 6, c = "#fff8e1", r = 3, z = z + 3 })
+	-- (Sized from the card's height, so a wide garage doesn't get a glow taller than the card.)
+	local gh = (height or 100) - 20
+	local glow = SceneCard.px(show, { name = "Glow", x = 0.5, y = 0.52, ax = 0.5, ay = 0.5, ow = gh, oh = gh, c = "#fff176", t = 0.55, r = "round", z = z + 2 })
+	local glow2 = SceneCard.px(show, { name = "Glow2", x = 0.5, y = 0.52, ax = 0.5, ay = 0.5, ow = math.round(gh * 0.62), oh = math.round(gh * 0.62), c = "#ffffff", t = 0.5, r = "round", z = z + 2 })
+	glow.Visible, glow2.Visible = false, false
+	SceneCard.px(show, { name = "Shadow", x = 0.5, y = 0.84, ax = 0.5, ay = 0.5, w = 0.66, h = 0.1, c = "#000000", t = 0.6, r = "round", z = z + 3 })
+	local sparkles: { TextLabel } = {}
+	for i, sp in { { 0.16, 0.2, 18 }, { 0.84, 0.26, 22 }, { 0.24, 0.7, 14 }, { 0.8, 0.68, 16 } } do
+		sparkles[i] = Ui.text({ Name = "Sparkle", Text = "✨", TextSize = if compact then sp[3] - 4 else sp[3], AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(sp[1], sp[2]), Size = UDim2.fromOffset(28, 28), Visible = false, ZIndex = z + 5, Parent = show })
+	end
+	local picBox = Ui.new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.94), Size = UDim2.fromScale(0.92, 0.9), BackgroundTransparency = 1, ZIndex = z + 4, Parent = show })
+	return show, picBox, glow, glow2, sparkles
+end
+
+-- A big rarity badge (pill), w wide x h tall.
+local function rarityBadge(parent: Instance, r: string, size: number, z: number, props: { [string]: any }): Frame
+	local text = data.RARITY[r].name
+	local w = math.ceil(Ui.textWidth(text, size)) + 24
+	local badge = Ui.new("Frame", { Name = "Rarity", Size = UDim2.fromOffset(w, size + 13), BackgroundColor3 = Ui.WHITE, ZIndex = z }, {
+		Ui.round(),
+		Ui.stroke(2.5, LINE),
+		Ui.gradient(if r == "rare" then "#ffb74d" elseif r == "scarce" then "#64b5f6" else "#b0bec5", if r == "rare" then "#e65100" elseif r == "scarce" then "#1565c0" else "#607d8b"),
+	})
+	badge:SetAttribute("Flat", true)
+	Ui.text({ Text = text, TextSize = size, Size = UDim2.fromScale(1, 1), Stroke = 2, Shadow = 2, ZIndex = z, Parent = badge })
+	for k, v in props do
+		(badge :: any)[k] = v
+	end
+	return badge
+end
+
 -- One bay: the car on the lift with its timer and Finish now, or Collect when it's done. compact:
 -- the slim row over the lots. Returns its height, and a function that moves its timer on.
 local function bayHero(parent: Instance, order: number, s: any, bay: number, compact: boolean, ctx: any, onTab: (string) -> ()): (number, (() -> ())?)
@@ -199,62 +274,98 @@ local function bayHero(parent: Instance, order: number, s: any, bay: number, com
 		if compact then
 			return 0, nil
 		end
-		local b = Ui.new("TextButton", { LayoutOrder = order, Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 0, 96), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = parent }, {
-			Ui.corner(18),
-			Ui.stroke(2.5, Color3.fromHex("#9fb6d6")),
-		})
-		Ui.new("Frame", { Position = UDim2.fromOffset(10, 10), Size = UDim2.new(0.55, -10, 1, -20), BackgroundColor3 = Ui.SHEET, ZIndex = 4, Parent = b }, {
-			Ui.corner(12),
-			Ui.text({ Text = "🔧", TextSize = 34, Size = UDim2.fromScale(1, 1), ZIndex = 4 }),
-		})
-		Ui.text({ Text = if bay == 1 then "Bay 2 is free" else "Bay is free", TextSize = 22, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0.55, 14, 0, 20), Size = UDim2.new(0.45, -24, 0, 28), ZIndex = 4, Parent = b })
-		Ui.text({ Text = "Pick a car from your lot ↓", TextSize = 14, TextColor3 = Color3.fromHex("#607d8b"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0.55, 14, 0, 52), Size = UDim2.new(0.45, -24, 0, 20), ZIndex = 4, Parent = b })
-		-- Tapping a free bay brings the lot's Restore button into view.
-		b.Activated:Connect(function()
+		-- An empty bay: the garage with its lamp on and nothing on the lift, a bold "free" and a
+		-- button down to the lot. (The whole card does the same.)
+		local function toLot()
 			if scrollToPick then
 				scrollToPick()
 			end
-		end)
+		end
+		local narrowFree = menuWidth(parent) < 600
+		local face = SceneCard.card(parent, { Name = if bay == 1 then "Bay2" else "Bay", LayoutOrder = order, Size = UDim2.new(1, 0, 0, 96), ZIndex = 4 }, toLot)
+		face.BackgroundColor3 = Ui.WHITE
+		Ui.gradient("#ffffff", "#e8eef7").Parent = face
+		local z = face.ZIndex
+		local SW = if narrowFree then 100 else 170
+		local show = showcase(face, z, UDim2.new(0, SW, 1, 0), true)
+		Ui.text({ Text = "+", TextSize = 46, TextColor3 = Color3.fromHex("#ffca28"), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Stroke = 3, ZIndex = z + 5, Parent = show })
+		Ui.text({ Text = if bay == 1 then "Bay 2 is free" else "Bay is free", TextSize = if narrowFree then 20 else 26, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, SW + 14, 0.5, 0), Size = UDim2.new(0.5, -(SW + 14), 0, 32), ZIndex = z + 3, Parent = face })
+		local _, pickB = Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.new(0.48, -12, 0, 48), ZIndex = z + 3, Parent = face }, if narrowFree then "Your lot" else "Pick a car from your lot ↓", "garage", toLot, if narrowFree then 18 else 16)
+		pickB.Name = "PickCar"
 		return 96, nil
 	end
+	-- A car on the lift: a bold showcase card in the Race menu's frame (client/SceneCard). The car
+	-- stands big in a lit garage on the left; its name, a big rarity badge, ONE thick progress bar
+	-- with the time inside it, and one big button on the right. Finished, the card turns green, a
+	-- glow and sparkles come up behind the car, the bar reads Good as new! and the button is Collect.
 	local d = data.carDef(r.model)
-	local h = if compact then 84 else 196
-	local card = darkCard({ LayoutOrder = order, Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = parent })
-	local grad = (card:FindFirstChildOfClass("UIGradient") or card:FindFirstChild("UIGradient", true)) :: UIGradient
-	local stage = Ui.new("Frame", {
-		Position = UDim2.fromOffset(if compact then 8 else 12, if compact then 8 else 12),
-		Size = if compact then UDim2.fromOffset(92, h - 16) else UDim2.new(0.55, -18, 1, -24),
-		BackgroundColor3 = Color3.fromHex("#5b6a86"),
-		ClipsDescendants = true,
-		ZIndex = 4,
-		Parent = card,
-	}, { Ui.corner(12) })
-	-- The lift's yellow arm and the hazard stripe along the floor.
-	Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, if compact then -12 else -18), Size = UDim2.new(0.72, 0, 0, if compact then 4 else 6), BackgroundColor3 = Color3.fromHex("#ffb300"), ZIndex = 4, Parent = stage }, { Ui.round(), Ui.stroke(2, LINE) })
-	Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, if compact then 7 else 10), BackgroundColor3 = Color3.fromHex("#ffca28"), ZIndex = 4, Parent = stage })
-	local picBox = Ui.new("Frame", { Size = UDim2.new(1, 0, 1, if compact then -14 else -24), BackgroundTransparency = 1, ZIndex = 5, Parent = stage })
-	local pic = carPic(picBox, r.model, UDim2.fromScale(1, 1), true, 5)
-
-	local side = Ui.new("Frame", {
-		Position = if compact then UDim2.fromOffset(112, 8) else UDim2.new(0.55, 4, 0, 14),
-		Size = if compact then UDim2.new(1, -120, 1, -16) else UDim2.new(0.45, -16, 1, -28),
-		BackgroundTransparency = 1,
-		ZIndex = 5,
-		Parent = card,
-	})
-	Ui.text({ Text = d.name, TextSize = if compact then 17 else 22, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, 0, 0, if compact then 22 else 30), Shadow = 2, ZIndex = 5, Parent = side })
-	local barBack = Ui.new("Frame", { Position = UDim2.fromOffset(0, if compact then 28 else 44), Size = UDim2.new(if compact then 0.45 else 1, 0, 0, 14), BackgroundColor3 = Color3.fromHex("#1b2438"), ZIndex = 5, Parent = side }, { Ui.round(), Ui.stroke(2, LINE) })
-	local bar = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromHex("#ffca28"), ZIndex = 5, Parent = barBack }, { Ui.round() })
-	local timeText = Ui.text({ Text = "", TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(if compact then 0 else 0, if compact then 46 else 64), Size = UDim2.new(if compact then 0.45 else 1, 0, 0, 20), ZIndex = 5, Parent = side })
-	if not compact then
-		rarityTag(side, r.rarity, { Position = UDim2.fromOffset(0, 90) })
+	local W = menuWidth(parent)
+	local narrow = W < 600
+	local h = if compact then 118 else 210
+	local doneNow = false
+	local function collect()
+		naming = bay
+		Sfx.rescue.fanfare(r.rarity ~= "common")
+		ctx.open("rescue")
 	end
-	local btnHolder = Ui.new("Frame", {
-		AnchorPoint = Vector2.new(if compact then 1 else 0, 1),
-		Position = if compact then UDim2.fromScale(1, 1) else UDim2.fromScale(0, 1),
-		Size = UDim2.fromOffset(if compact then 170 else 210, if compact then 36 else 42),
+	local face, card = SceneCard.card(parent, { Name = if bay == 1 then "Bay2" else "Bay", LayoutOrder = order, Size = UDim2.new(1, 0, 0, h), ZIndex = 4 }, function()
+		if doneNow then
+			collect()
+		end
+	end)
+	face.BackgroundColor3 = Ui.WHITE
+	local grad = Ui.gradient(BAY_TOP, BAY_BOTTOM)
+	grad.Parent = face
+	local z = face.ZIndex
+	local showW = if compact then (if narrow then 110 else 150) else 0
+	local showScale = if compact then 0 elseif narrow then 0.4 else 0.5
+	local _show, picBox, glow, glow2, sparkles = showcase(face, z, UDim2.new(showScale, showW, 1, 0), compact, h - 2 * SceneCard.INSET)
+	local pic = carPic(picBox, r.model, UDim2.fromScale(1, 1), true, z + 4)
+	-- A thin rule between the garage and the words.
+	SceneCard.px(face, { name = "Rule", x = showScale, ox = showW, w = 0, ow = 3, h = 1, c = "#1b2438", z = z + 2 })
+
+	local PAD = if compact then 12 else 16
+	local side = Ui.new("Frame", {
+		Name = "Side",
+		Position = if compact then UDim2.fromOffset(showW + PAD, PAD - 2) else UDim2.new(showScale, PAD, 0, PAD),
+		Size = if compact then UDim2.new(1, -(showW + 2 * PAD), 1, -(2 * PAD - 4)) else UDim2.new(1 - showScale, -2 * PAD, 1, -2 * PAD),
 		BackgroundTransparency = 1,
-		ZIndex = 5,
+		ZIndex = z + 3,
+		Parent = face,
+	})
+	local nameSize = if compact then 22 else 30
+	-- Compact (Find tab): name, badge and bar on the left 58%, the button on the right, centred.
+	-- Full (My lot): name and badge on one line, the bar under them, the button along the bottom.
+	local info = if compact
+		then Ui.new("Frame", { Name = "Info", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.new(0.58, -8, 0, nameSize + 6 + 10 + 26), BackgroundTransparency = 1, ZIndex = z + 3, Parent = side })
+		else side
+	-- (The Find tab's slim bay leaves the rarity to the My lot tab, so the name has the room.)
+	local tagSize = 17
+	local tagW = if compact then 0 else math.ceil(Ui.textWidth(data.RARITY[r.rarity].name, tagSize)) + 24
+	local tagH = tagSize + 13
+	local cardW = W - 2 * SceneCard.INSET
+	local infoW = if compact then (cardW - showW - 2 * PAD) * 0.58 - 8 else cardW * (1 - showScale) - 2 * PAD
+	local nameFit = fit(d.name, nameSize, infoW - tagW - 10 - 6, 14)
+	Ui.text({ Name = "Name", Text = d.name, TextSize = nameFit, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -(tagW + 10), 0, nameSize + 6), Stroke = 3, Shadow = 3, ZIndex = z + 3, Parent = info })
+	if not compact then
+		rarityBadge(info, r.rarity, tagSize, z + 3, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, math.floor((nameSize + 6 - tagH) / 2)), Parent = info })
+	end
+	-- One thick progress bar, the time (or Good as new!) inside it.
+	local barH = if compact then 26 else 32
+	local barY = nameSize + (if compact then 10 else 18)
+	local barBack = Ui.new("Frame", { Name = "Progress", Position = UDim2.fromOffset(0, barY), Size = UDim2.new(1, 0, 0, barH), BackgroundColor3 = Color3.fromHex("#141b2b"), ClipsDescendants = true, ZIndex = z + 3, Parent = info }, { Ui.round(), Ui.stroke(2.5, LINE) })
+	barBack:SetAttribute("Flat", true)
+	local bar = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.WHITE, ZIndex = z + 3, Parent = barBack }, { Ui.round() })
+	local barGrad = Ui.gradient("#ffe082", "#ffa000")
+	barGrad.Parent = bar
+	local timeText = Ui.text({ Name = "Time", Text = "", TextSize = if compact then 16 else 19, Size = UDim2.fromScale(1, 1), Stroke = 2, Shadow = 2, ZIndex = z + 4, Parent = barBack })
+	local btnHolder = Ui.new("Frame", {
+		Name = "Action",
+		AnchorPoint = if compact then Vector2.new(1, 0.5) else Vector2.new(1, 1),
+		Position = if compact then UDim2.fromScale(1, 0.5) else UDim2.fromScale(1, 1),
+		Size = if compact then UDim2.new(0.42, -8, 0, 50) else UDim2.new(1, 0, 0, 54),
+		BackgroundTransparency = 1,
+		ZIndex = z + 3,
 		Parent = side,
 	})
 	local lastDone: boolean? = nil
@@ -262,8 +373,9 @@ local function bayHero(parent: Instance, order: number, s: any, bay: number, com
 	local function update()
 		local left = r.endsAt - now()
 		local done = left <= 0
-		bar.Size = UDim2.fromScale(if done then 1 else math.clamp(1 - left / (r.minutes * 60000), 0, 1), 1)
-		Ui.setText(timeText, if done then "✨ Good as new!" else `⏱ {clock(left)}  Rusty's on it`)
+		doneNow = done
+		bar.Size = UDim2.fromScale(if done then 1 else math.clamp(1 - left / (r.minutes * 60000), 0.04, 1), 1)
+		Ui.setText(timeText, if done then "Good as new!" else `⏱ {clock(left)}`)
 		if rushLabel and not done then
 			Ui.setText(rushLabel, `Finish now · 💎{data.rushBucks(left)}`)
 		end
@@ -274,20 +386,21 @@ local function bayHero(parent: Instance, order: number, s: any, bay: number, com
 				c:Destroy()
 			end
 			grad.Color = if done then Ui.seq("#5ccf5c", "#2a9a39") else Ui.seq(BAY_TOP, BAY_BOTTOM)
-			stage.BackgroundColor3 = if done then Color3.fromHex("#d9efc6") else Color3.fromHex("#5b6a86")
+			barGrad.Color = if done then Ui.seq("#b9f6ca", "#2fae35") else Ui.seq("#ffe082", "#ffa000")
+			glow.Visible = done
+			glow2.Visible = done
+			for _, l in sparkles do
+				l.Visible = done
+			end
 			pic.Parent = nil
-			pic = carPic(picBox, r.model, UDim2.fromScale(1, 1), not done, 5)
+			pic = carPic(picBox, r.model, UDim2.fromScale(1, 1), not done, z + 4)
 			if done then
-				local _, face = Ui.button({ Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = btnHolder }, "tab", function()
-					naming = bay
-					Sfx.rescue.fanfare(r.rarity ~= "common")
-					ctx.open("rescue")
-				end, { radius = 12, stroke = 2.5, drop = 3, text = "✨ Collect", textSize = if compact then 15 else 18, textColor = LINE })
-				face.Name = "Collect"
+				local _, faceB = Ui.buy({ Size = UDim2.fromScale(1, 1), ZIndex = z + 3, Parent = btnHolder }, "✨ Collect", "green", collect, if compact then (if narrow then 16 else 18) else 24)
+				faceB.Name = "Collect"
 			else
-				local _, rush = Ui.buy({ Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = btnHolder }, `Finish now · 💎{data.rushBucks(left)}`, "garage", function()
+				local _, rush = Ui.buy({ Size = UDim2.fromScale(1, 1), ZIndex = z + 3, Parent = btnHolder }, `Finish now · 💎{data.rushBucks(left)}`, "garage", function()
 					Remote.act("rushRestore", bay)
-				end, if compact then 14 else 16)
+				end, if compact then (if narrow then 13 else 15) else (if narrow then 17 else 20))
 				rush.Name = "Rush"
 				rushLabel = rush:FindFirstChild("Label") :: TextLabel?
 			end
@@ -295,10 +408,10 @@ local function bayHero(parent: Instance, order: number, s: any, bay: number, com
 	end
 	update()
 	local _ = onTab
+	local _ = card
 	return h, update
 end
 
--- Both bays; the second opens at BAY2_LEVEL, and before then a lock says when.
 local function bays(parent: Instance, order: number, s: any, compact: boolean, ctx: any, onTab: (string) -> (), tickers: { () -> () }): number
 	local open2 = store.gateLevel(s) >= data.BAY2_LEVEL
 	local total = 0
@@ -329,10 +442,11 @@ local picked: string? = nil
 
 local function lot(parent: Instance, order: number, s: any, onTab: (string) -> ())
 	local junk = s.junkyard or {}
+	local LOT_COLS = if menuWidth(parent) < 600 then 3 else 6
 	local busy = not (not s.restoring or (not s.restoring2 and store.gateLevel(s) >= data.BAY2_LEVEL))
-	local head = Ui.new("Frame", { LayoutOrder = order, Size = UDim2.new(1, 0, 0, 26), BackgroundTransparency = 1, ZIndex = 4, Parent = parent })
-	Ui.text({ Text = "Your lot", TextSize = 19, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromScale(0.5, 1), ZIndex = 4, Parent = head })
-	Ui.text({ Text = if #junk > 0 then "Tap a car to fix it up" else "Rusty tows finds here", TextSize = 13, TextColor3 = Color3.fromHex("#607d8b"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromScale(0.5, 1), ZIndex = 4, Parent = head })
+	local head = Ui.new("Frame", { LayoutOrder = order, Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, ZIndex = 4, Parent = parent })
+	Ui.text({ Text = "Your lot", TextSize = 26, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromScale(0.6, 1), ZIndex = 4, Parent = head })
+	Ui.text({ Text = `🚗 {#junk}/{data.STORAGE_MAX}`, TextSize = 20, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromScale(0.4, 1), ZIndex = 4, Parent = head })
 
 	local best: any = nil
 	for _, c in junk do
@@ -347,41 +461,59 @@ local function lot(parent: Instance, order: number, s: any, onTab: (string) -> (
 		end
 	end
 	if pick then
+		-- The picked car, big: its showcase on the left, then its name, rarity, what it is and
+		-- how long it takes, and one big Restore button (Scrap small beside it).
 		local d = data.carDef(pick.model)
 		local cost = data.restoreCost(d)
-		local row = Ui.new("Frame", { Name = "LotPick", LayoutOrder = order + 1, Size = UDim2.new(1, 0, 0, 76), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = parent }, {
-			Ui.corner(14),
-			Ui.stroke(2.5, Color3.fromHex(RARITY_EDGE[pick.rarity])),
+		local face, row = SceneCard.card(parent, { Name = "LotPick", LayoutOrder = order + 1, Size = UDim2.new(1, 0, 0, 176), ZIndex = 4 })
+		local _ = row
+		face.BackgroundColor3 = Ui.WHITE
+		Ui.gradient("#ffffff", "#e8eef7").Parent = face
+		local z = face.ZIndex
+		local lotW = menuWidth(parent)
+		local SHOW = if lotW < 600 then 140 else 210
+		local _show, picBox = showcase(face, z, UDim2.new(0, SHOW, 1, 0), false)
+		carPic(picBox, pick.model, UDim2.fromScale(1, 1), true, z + 4)
+		local side = Ui.new("Frame", { Name = "Side", Position = UDim2.fromOffset(SHOW + 16, 12), Size = UDim2.new(1, -(SHOW + 28), 1, -24), BackgroundTransparency = 1, ZIndex = z + 3, Parent = face })
+		local tagSize = 17
+		local tagW = math.ceil(Ui.textWidth(data.RARITY[pick.rarity].name, tagSize)) + 24
+		local sideW = lotW - 2 * SceneCard.INSET - SHOW - 28
+		Ui.text({ Name = "Name", Text = d.name, TextSize = fit(d.name, 28, sideW - tagW - 16, 16), TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -(tagW + 10), 0, 34), ZIndex = z + 3, Parent = side })
+		rarityBadge(side, pick.rarity, tagSize, z + 3, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 2), Parent = side })
+		local tags = Ui.new("Frame", { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 26), BackgroundTransparency = 1, ZIndex = z + 3, Parent = side }, {
+			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
-		Ui.text({ Text = d.name, TextSize = 19, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -330, 0, 24), ZIndex = 4, Parent = row })
-		local tags = Ui.new("Frame", { Position = UDim2.fromOffset(14, 34), Size = UDim2.new(1, -330, 0, 17), BackgroundTransparency = 1, ZIndex = 4, Parent = row }, {
-			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
-		})
-		rarityTag(tags, pick.rarity, { LayoutOrder = 1 })
-		skillTag(tags, pick.model, { LayoutOrder = 2 })
-		if d.rescueOnly then
-			local classic = Ui.new("Frame", { LayoutOrder = 3, Size = UDim2.fromOffset(0, 17), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = Color3.fromHex("#6d4c41"), ZIndex = 4, Parent = tags }, { Ui.corner(6), Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }) })
-			Ui.text({ Text = "Classic", TextSize = 11, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 4, Parent = classic })
+		local function stat(text: string, n: number, color: string?)
+			local w = math.ceil(Ui.textWidth(text, 15)) + 20
+			local f = Ui.new("Frame", { LayoutOrder = n, Size = UDim2.fromOffset(w, 26), BackgroundColor3 = Color3.fromHex(color or "#2a3550"), ZIndex = z + 3, Parent = tags }, { Ui.corner(9) })
+			f:SetAttribute("Flat", true)
+			Ui.text({ Text = text, TextSize = 15, Size = UDim2.fromScale(1, 1), ZIndex = z + 3, Parent = f })
 		end
 		local pi = data.performance(d, { engine = 0, turbo = 0, tires = 0, weight = 0 })
-		Ui.text({ Text = `PI {pi}   ⏱ {restoreTime(data.RARITY[pick.rarity].minutes)}`, TextSize = 13, TextColor3 = Color3.fromHex("#546e7a"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 54), Size = UDim2.new(1, -330, 0, 16), ZIndex = 4, Parent = row })
-		local scrap = Ui.new("TextButton", { Name = "Scrap", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -184, 0.5, 0), Size = UDim2.fromOffset(96, 40), BackgroundColor3 = Color3.fromHex("#efebe9"), ZIndex = 4, Parent = row }, {
-			Ui.corner(10),
-			Ui.stroke(2, Color3.fromHex("#d7ccc8")),
+		stat(`PI {pi}`, 1)
+		stat(`⏱ {restoreTime(data.RARITY[pick.rarity].minutes)}`, 2)
+		if d.rescueOnly then
+			stat("Classic", 3, "#6d4c41")
+		end
+		skillTag(tags, pick.model, { LayoutOrder = 4 })
+		local scrap = Ui.new("TextButton", { Name = "Scrap", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromOffset(104, 52), BackgroundColor3 = Color3.fromHex("#efebe9"), ZIndex = z + 3, Parent = side }, {
+			Ui.corner(12),
+			Ui.stroke(2.5, Color3.fromHex("#bcaaa4")),
 		})
-		Ui.text({ Text = `♻ +{data.RARITY[pick.rarity].scrapParts} ⚙️`, TextSize = 15, TextColor3 = Color3.fromHex("#6d4c41"), Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = scrap })
+		scrap:SetAttribute("Flat", true)
+		Ui.text({ Text = `♻ +{data.RARITY[pick.rarity].scrapParts} ⚙️`, TextSize = 17, TextColor3 = Color3.fromHex("#6d4c41"), Size = UDim2.fromScale(1, 1), ZIndex = z + 3, Parent = scrap })
 		scrap.Activated:Connect(function()
 			picked = nil
 			Remote.act("scrapCar", pick.uid)
 		end)
 		local label = if busy then "🔧 Bay busy" else `Restore · ${Ui.commas(cost)}`
-		local _, go = Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(166, 44), ZIndex = 4, Parent = row }, label, if busy then "grey" elseif s.coins < cost then "broke" else "green", function()
+		local _, go = Ui.buy({ AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1), Size = UDim2.new(1, -116, 0, 52), ZIndex = z + 3, Parent = side }, label, if busy then "grey" elseif s.coins < cost then "broke" else "green", function()
 			if busy then
 				return
 			end
 			picked = nil
 			Remote.act("restoreCar", pick.uid)
-		end, 16)
+		end, fit(label, 22, sideW - 116 - 30, 14))
 		go.Name = "Restore"
 		-- Where the tutorial's pointing hand goes (client/Popups/Tutorial), as the web's .junk-go.
 		if not busy then
@@ -393,19 +525,25 @@ local function lot(parent: Instance, order: number, s: any, onTab: (string) -> (
 	local spots = Ui.new("Frame", { LayoutOrder = order + 2, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Color3.fromHex("#444b5a"), ZIndex = 4, Parent = parent }, {
 		Ui.corner(16),
 		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10) }),
-		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / 6, -7, 0, 112), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / LOT_COLS, -math.ceil(8 * (LOT_COLS - 1) / LOT_COLS) - 1, 0, 124), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	for i, c in junk do
 		local cd = data.carDef(c.model)
 		local sel = pick and pick.uid == c.uid
-		local b = Ui.new("TextButton", { LayoutOrder = i, Text = "", AutoButtonColor = false, BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = spots }, {
+		local edge = Color3.fromHex(if sel then "#ffca28" else RARITY_EDGE[c.rarity])
+		local b = Ui.new("TextButton", { LayoutOrder = i, Text = "", AutoButtonColor = false, BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, ZIndex = 4 }, {
 			Ui.corner(12),
-			Ui.stroke(if sel then 3.5 else 3, Color3.fromHex(if sel then "#ffca28" else RARITY_EDGE[c.rarity])),
+			Ui.stroke(if sel then 4 else 3, edge),
 		})
-		local box = Ui.new("Frame", { Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 0, 62), BackgroundColor3 = Color3.fromHex("#f6ebdf"), ZIndex = 4, Parent = b }, { Ui.corner(8) })
+		b:SetAttribute("Flat", true)
+		local box = Ui.new("Frame", { Size = UDim2.new(1, 0, 1, -30), BackgroundColor3 = Color3.fromHex("#f6ebdf"), ZIndex = 4, Parent = b }, { Ui.gradient("#fbf3ea", "#ead8c4") })
 		carPic(box, c.model, UDim2.fromScale(1, 1), true, 4)
-		Ui.text({ Text = cd.name, TextSize = 12, TextColor3 = LINE, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(3, 68), Size = UDim2.new(1, -6, 0, 15), ZIndex = 4, Parent = b })
-		rarityTag(b, c.rarity, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 87), ZIndex = 4 })
+		-- The rarity as a coloured band along the bottom, the car's name on it.
+		local band = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = b }, {
+			Ui.gradient(if c.rarity == "rare" then "#ffb74d" elseif c.rarity == "scarce" then "#64b5f6" else "#b0bec5", if c.rarity == "rare" then "#e65100" elseif c.rarity == "scarce" then "#1565c0" else "#607d8b"),
+		})
+		Ui.text({ Text = cd.name, TextSize = 14, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, -8, 1, 0), Stroke = 2, ZIndex = 4, Parent = band })
+		b.Parent = spots
 		b:SetAttribute("Tut", "lot-spot")
 		b.Activated:Connect(function()
 			picked = c.uid
@@ -417,15 +555,15 @@ local function lot(parent: Instance, order: number, s: any, onTab: (string) -> (
 			Ui.corner(12),
 			Ui.stroke(3, Color3.fromHex("#b9b4a8"), 0.3),
 		})
-		Ui.text({ Text = "P", TextSize = 28, TextColor3 = Color3.fromHex("#b9b4a8"), Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = e })
+		Ui.text({ Text = "P", TextSize = 40, TextColor3 = Color3.fromHex("#8a8577"), Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = e })
 		e.Activated:Connect(function()
 			onTab("find")
 		end)
 	end
 	if not pick then
-		Ui.buy({ LayoutOrder = order + 3, Size = UDim2.fromOffset(260, 42), ZIndex = 4, Parent = parent }, "🔍 Search a lot for cars", "garage", function()
+		Ui.buy({ LayoutOrder = order + 3, Size = UDim2.new(1, 0, 0, 56), ZIndex = 4, Parent = parent }, "🔍 Search a lot for cars", "green", function()
 			onTab("find")
-		end, 17)
+		end, 22)
 	end
 end
 
@@ -621,25 +759,11 @@ local function findTab(parent: Instance, order: number, s: any, onTab: (string) 
 	Ui.text({ Text = `{got}/{#ALL_FINDS}`, TextSize = 20, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(64, 30), ZIndex = 4, Parent = dex })
 	truckRow(parent, order + 2, s)
 	-- Three cards a row, two on a phone held upright (widths in the HUD's own units).
-	local k = 1
-	local up: Instance? = parent
-	while up do
-		local sc = up:FindFirstChildOfClass("UIScale")
-		if sc and sc.Scale > 0 then
-			k *= sc.Scale
-		end
-		up = up.Parent
-	end
-	local W = (parent :: GuiObject).AbsoluteSize.X / k
-	if W < 50 then
-		local root = parent:FindFirstAncestor("Root")
-		local rw = if root and root:IsA("GuiObject") then root.Size.X.Offset else 1280
-		W = math.min(860, rw - 40) - 48
-	end
+	local W = menuWidth(parent)
 	local cols = if W < 600 then 2 else 3
 	local picW = (W - 12 * (cols - 1)) / cols - 2 * SceneCard.INSET
 	local grid = Ui.new("Frame", { LayoutOrder = order + 3, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 4, Parent = parent }, {
-		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / cols, -12 * (cols - 1) / cols, 0, 218), CellPadding = UDim2.fromOffset(12, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
+		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / cols, -math.ceil(12 * (cols - 1) / cols) - 1, 0, 218), CellPadding = UDim2.fromOffset(12, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
 		Ui.new("UIPadding", { PaddingBottom = UDim.new(0, 6) }),
 	})
 	local hot = data.hotSpot(s.level)
