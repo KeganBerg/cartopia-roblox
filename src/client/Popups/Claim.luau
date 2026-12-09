@@ -203,16 +203,24 @@ function Claim.start(ctx: any)
 			d.Transparency = 0.1
 			table.insert(dashes, d)
 		end
-		-- A chunky gold tag floating over it.
+		-- A chunky gold tag floating over it. It hangs off its own unturned, invisible anchor right
+		-- over the plot's middle: on the beam (a cylinder laid on its side to stand up) its "up"
+		-- offset was turned sideways with the beam, so the tag floated off the plot and circled the
+		-- beam as the camera went round (Kegan, 2026-12-09).
+		local anchor = Instance.new("Part")
+		anchor.Name = "TagAnchor"
+		anchor.Size = Vector3.new(1, 1, 1)
+		anchor.CFrame = CFrame.new(at + Vector3.new(0, GROUND + TAG_Y, 0))
+		bare(anchor)
+		anchor.Transparency = 1
 		local tag = Instance.new("BillboardGui")
 		tag.Name = "Tag"
 		tag.Size = UDim2.fromOffset(150, 48)
-		tag.StudsOffsetWorldSpace = Vector3.new(0, TAG_Y, 0)
 		tag.AlwaysOnTop = true
 		tag.LightInfluence = 0
 		tag.MaxDistance = 3000
-		tag.Adornee = beam
-		tag.Parent = beam
+		tag.Adornee = anchor
+		tag.Parent = anchor
 		local base = Ui.new("Frame", { Name = "Base", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.new(1, -8, 1, -8), BackgroundColor3 = Color3.fromHex("#c98a00"), BorderSizePixel = 0, Parent = tag }, { Ui.corner(999), Ui.stroke(3, Color3.fromHex("#5c3d00")) })
 		local face = Ui.new("Frame", { Name = "Face", Position = UDim2.fromOffset(0, -4), Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = base }, { Ui.corner(999), Ui.stroke(3, Color3.fromHex("#5c3d00")), Ui.gradient("#fff09a", "#ffb800") })
 		Ui.text({ Text = if isBest then "BEST SPOT" else label, TextSize = 20, TextColor3 = Color3.fromHex("#4a2f00"), Size = UDim2.fromScale(1, 1), Parent = face })
@@ -349,7 +357,7 @@ function Claim.start(ctx: any)
 			end
 			local g = tag
 			if g then
-				g.StudsOffsetWorldSpace = Vector3.new(0, TAG_Y + 6 * s, 0)
+				g.StudsOffset = Vector3.new(0, 6 * s, 0)
 			end
 			if not Motion.reduced() then
 				placeRing(dashes, sel.o, t * 0.25)

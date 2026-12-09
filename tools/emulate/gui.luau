@@ -488,7 +488,10 @@ function Gui.dump(screenGui, w: number, h: number, leanDump: boolean?)
 			if b:IsA("BillboardGui") and b.Adornee then
 				local bw, bh = b.Size.X.Offset, b.Size.Y.Offset
 				local a = b.Adornee
-				local at = (if a:IsA("Model") then a:GetPivot() else a.CFrame).Position + b.StudsOffsetWorldSpace
+				-- As Roblox draws it: StudsOffsetWorldSpace turns with the adornee (a board on a part laid
+				-- on its side goes sideways: the plot picker's tag, 2026-12-09); StudsOffset is added
+				-- after, here taken as straight up.
+				local at = (if a:IsA("Model") then a:GetPivot() else a.CFrame):PointToWorldSpace(b.StudsOffsetWorldSpace) + require("@lune/roblox").Vector3.new(0, b.StudsOffset.Y, 0)
 				local box = rect(0, 0, bw, bh)
 				local kids = {}
 				for _, k in guiKids(b) do
