@@ -21,6 +21,7 @@ local Juice = require(script.Parent.Parent.Juice)
 local RollOdds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RollOdds")) :: any
 local HttpService = game:GetService("HttpService")
 local Auras = require(script.Parent.Parent.Auras)
+local SkinShop = require(script.Parent.Parent.SkinShop)
 local Data = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("data")) :: any
 
 local Roll = {}
@@ -91,7 +92,7 @@ local function chanceText(p: number): string
 		return `{math.floor(p * 100 + 0.5)}%`
 	end
 	local x = RollOdds.oneIn(p)
-	return if x == math.huge then "—" else `1 in {RollOdds.commas(x)}`
+	return if x == math.huge then "—" else `1 in {RollOdds.short(x)}`
 end
 
 local KINDS = { { id = "cars", label = "🏎️ Cars" }, { id = "skins", label = "🎨 Skins" }, { id = "auras", label = "✨ Auras" } }
@@ -255,13 +256,13 @@ function Roll.open(ctx: any): Instance
 	local meterFill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromHex("#a64dff"), Parent = meter }, { Ui.corner(7) })
 
 	local doRoll: () -> ()
-	local rollShadow, rollFace = Ui.button({ Name = "RollButton", Position = UDim2.fromOffset(12, 104), Size = UDim2.new(0.62, -22, 0, 44), Parent = bar }, "green", function()
+	local rollShadow, rollFace = Ui.button({ Name = "RollButton", Position = UDim2.fromOffset(12, 104), Size = UDim2.new(0.62, -26, 0, 44), Parent = bar }, "green", function()
 		if not auto then
 			task.spawn(doRoll)
 		end
 	end, { text = "ROLL", textSize = 24, textShadow = 1.5, radius = 12 })
 	local _ = rollShadow
-	local autoShadow, autoFace = Ui.button({ Name = "AutoButton", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 104), Size = UDim2.new(0.38, -8, 0, 44), Parent = bar }, "navy", nil, { text = "AUTO: OFF", textSize = 17, textShadow = 1.5, radius = 12 })
+	local autoShadow, autoFace = Ui.button({ Name = "AutoButton", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 104), Size = UDim2.new(0.38, -12, 0, 44), Parent = bar }, "navy", nil, { text = "AUTO: OFF", textSize = 17, textShadow = 1.5, radius = 12 })
 	local _2 = autoShadow
 	-- A shine sweeps across ROLL now and then; the gold window glows in and out.
 	Ui.shine(rollFace, 3)
@@ -377,12 +378,20 @@ function Roll.open(ctx: any): Instance
 		local count = Ui.new("Frame", { Name = "Count", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 6), Size = UDim2.fromOffset(30, 20), BackgroundColor3 = color, Visible = false, ZIndex = 3, Parent = card }, { Ui.corner(10), Ui.stroke(1.5, Ui.WHITE) })
 		local countText = Ui.text({ Text = "", TextSize = 13, Size = UDim2.fromScale(1, 1), ZIndex = 3, Stroke = 1, StrokeColor = color:Lerp(Ui.BLACK, 0.5), Parent = count })
 		Ui.text({ Text = times(p.luck), TextSize = 24, TextColor3 = color, Stroke = 1.5, StrokeColor = color:Lerp(Ui.BLACK, 0.45), Position = UDim2.fromOffset(4, 40), Size = UDim2.new(1, -8, 0, 24), Parent = card })
-		Ui.text({ Text = if p.seconds then `⏱ {math.floor(p.seconds / 60)}m` else "🎲 1", Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Ui.MUTED, Position = UDim2.fromOffset(4, 64), Size = UDim2.new(1, -8, 0, 14), Parent = card })
-		local status = Ui.text({ Name = "Status", Text = "", Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Ui.MUTED, Position = UDim2.fromOffset(4, 80), Size = UDim2.new(1, -8, 0, 15), Parent = card })
-		local _s, face = Ui.buy({ Name = "Drink", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -7), Size = UDim2.new(1, -14, 0, 30), Parent = card }, "Drink", "green", function()
+		-- One line under the multiplier: how long it lasts, or the time left while it's on.
+		local plain = if p.seconds then `⏱ {math.floor(p.seconds / 60)}m` else "🎲 1"
+		local status = Ui.text({ Name = "Status", Text = plain, Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Ui.MUTED, Position = UDim2.fromOffset(4, 66), Size = UDim2.new(1, -8, 0, 16), Parent = card })
+		local _s, face = Ui.buy({ Name = "Drink", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -16, 0, 30), Parent = card }, "Drink", "green", function()
 			drink(p.id)
 		end, 14)
-		potionCards[p.id] = { count = count, countText = countText, status = status, icon = icon, face = face, shadow = _s }
+		-- None left: a grey "?" in the button's place (where to get more).
+		local empty = Ui.new("TextButton", { Name = "Empty", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -16, 0, 30), BackgroundColor3 = Color3.fromHex("#e6ebf5"), Parent = card }, { Ui.corner(10) })
+		Ui.text({ Text = "❓", TextSize = 15, Size = UDim2.fromScale(1, 1), Parent = empty })
+		empty.Activated:Connect(function()
+			Sfx.click()
+			sourcesCard.Visible = true
+		end)
+		potionCards[p.id] = { count = count, countText = countText, status = status, plain = plain, icon = icon, face = face, shadow = _s, empty = empty }
 	end
 	-- Where potions come from, and the other kinds of luck.
 	sourcesCard = Ui.new("Frame", { Name = "Sources", LayoutOrder = 9, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Color3.fromHex("#f4f7ff"), Visible = false, Parent = list }, {
@@ -404,7 +413,7 @@ function Roll.open(ctx: any): Instance
 		Ui.text({ Text = text, Body = true, TextSize = 12, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(34, 18), Size = UDim2.new(1, -34, 0, 16), Parent = row })
 	end
 	for i, p in RollOdds.POTIONS do
-		sourceRow(i, p.icon, potionShort(p.name), `{POTION_FROM[p.id] or ""} · 1 in {RollOdds.commas(p.drop)} rolls`)
+		sourceRow(i, p.icon, potionShort(p.name), `{POTION_FROM[p.id] or ""} · 1 in {RollOdds.short(p.drop)} rolls`)
 	end
 	sourceRow(9, "🍀", "More luck", "Roll streaks, Golden Keys, friends or crewmates here, hub events, playing days in a row")
 
@@ -569,10 +578,11 @@ function Roll.open(ctx: any): Instance
 			local on = left ~= nil or (id == "miracle" and (info.miracle or 0) > 0)
 			c.count.Visible = n > 0
 			Ui.setText(c.countText, `x{n}`)
-			c.status.Text = if left then `✅ {Ui.clock(left)}` elseif on then "✅ ON" else ""
+			c.status.Text = if left then `✅ {Ui.clock(left)}` elseif on then "✅ ON" else c.plain
 			c.status.TextColor3 = if on then GREEN else Ui.MUTED
 			c.icon.TextTransparency = if n > 0 or on then 0 else 0.45
 			c.shadow.Visible = n > 0
+			c.empty.Visible = n == 0
 		end
 		drawAuras()
 		local c = RollOdds.chances(luck.total, kind)
@@ -594,6 +604,71 @@ function Roll.open(ctx: any): Instance
 		else
 			setResult(WHY[got] or "Couldn't load your rolls. Try again in a moment.")
 		end
+	end
+
+	-- ── Animated pictures for auras and skins ───────────────────────────────────────────────
+	-- An aura: a glowing orb in its colours whose light turns, a halo that breathes, and three
+	-- sparks circling it (one mover for every orb in the menu).
+	local orbs: { any } = {}
+	local function auraArt(id: string, color: Color3, size: number): Frame
+		local look = Auras.LOOKS[id]
+		local colors = if look then look.colors else { "#ffffff" }
+		local root = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1 })
+		local halo = Ui.new("Frame", { Name = "Halo", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.25, 1.25), BackgroundColor3 = Color3.fromHex(colors[1]), BackgroundTransparency = 0.7, Parent = root }, { Ui.round() })
+		local haloScale = Ui.new("UIScale", { Parent = halo })
+		local core = Ui.new("Frame", { Name = "Core", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, Parent = root }, {
+			Ui.round(),
+			Ui.stroke(math.max(2, size / 22), color),
+		})
+		local grad = Ui.new("UIGradient", { Color = Auras.seq(colors), Rotation = 45, Parent = core })
+		Ui.text({ Text = "✨", TextSize = math.floor(size * 0.45), Size = UDim2.fromScale(1, 1), Parent = core })
+		local sparks = {}
+		for i = 1, 3 do
+			local c = Color3.fromHex(colors[(i - 1) % #colors + 1])
+			table.insert(sparks, Ui.new("Frame", { Name = "Spark", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(math.max(5, size / 9), math.max(5, size / 9)), BackgroundColor3 = c:Lerp(Ui.WHITE, 0.35), ZIndex = 2, Parent = root }, { Ui.round() }))
+		end
+		table.insert(orbs, { root = root, grad = grad, halo = haloScale, sparks = sparks, phase = math.random() * 6 })
+		return root
+	end
+	local function moveOrbs(t: number)
+		local keep = {}
+		for _, o in orbs do
+			local r = o.root
+			if r.Parent then
+				o.grad.Rotation = (t * 120 + o.phase * 40) % 360
+				o.halo.Scale = 1 + 0.1 * math.sin(t * 3 + o.phase)
+				for i, sp in o.sparks do
+					local a = t * 2.2 + o.phase + i * (2 * math.pi / 3)
+					sp.Position = UDim2.fromScale(0.5 + math.cos(a) * 0.62, 0.5 + math.sin(a) * 0.62)
+				end
+			end
+			-- (A pooled reel picture waits off-screen; anything else gone is dropped.)
+			if r.Parent or r:GetAttribute("Key") then
+				table.insert(keep, o)
+			end
+		end
+		orbs = keep
+	end
+	pcall(function()
+		local con = RunService.Heartbeat:Connect(function()
+			moveOrbs(os.clock())
+		end)
+		overlay.Destroying:Connect(function()
+			con:Disconnect()
+		end)
+	end)
+	-- A skin: its swatch (the skin's own picture, with the shop's light sweeping over it) and a
+	-- little badge: 🎨 for a body skin, ⚙️ for a part skin.
+	local function skinArt(id: string, color: Color3, size: number): Frame
+		local def = Data.skinDef(id) or Data.modSkinDef(id)
+		local root = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromOffset(size, size), BackgroundColor3 = color, Parent = nil }, {
+			Ui.round(),
+			Ui.stroke(math.max(2, size / 22), Ui.WHITE),
+		})
+		pcall(SkinShop.swatch, root, id, def and def.swatch)
+		local badge = Ui.new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1.05, 1.05), Size = UDim2.fromOffset(size * 0.38, size * 0.38), BackgroundColor3 = color, ZIndex = 3, Parent = root }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
+		Ui.text({ Text = if Data.skinDef(id) then "🎨" else "⚙️", TextSize = math.floor(size * 0.22), Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = badge })
+		return root
 	end
 
 	-- ── The reel's tiles ────────────────────────────────────────────────────────────────────
@@ -620,16 +695,11 @@ function Roll.open(ctx: any): Instance
 			end
 			a = if ok and vp then vp else Thumb.new("Cars", id, UDim2.fromScale(1, 1), Color3.fromHex(paint))
 		elseif what == "auras" then
-			local aura = Auras.LOOKS[id]
-			a = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromOffset(58, 58), BackgroundColor3 = Ui.WHITE }, {
-				Ui.round(),
-				Ui.stroke(3, color),
-				Ui.new("UIGradient", { Color = Auras.seq(if aura then aura.colors else { "#ffffff" }), Rotation = 45 }),
-				Ui.text({ Text = "✨", TextSize = 28, Size = UDim2.fromScale(1, 1) }),
-			})
+			a = auraArt(id, color, 60)
+		elseif what == "skins" then
+			a = skinArt(id, color, 64)
 		else
-			local icon = if what ~= "skins" then "🚗" elseif Data.skinDef(id) then "🎨" else "⚙️"
-			a = Ui.text({ Text = icon, TextSize = 44, Size = UDim2.new(1, 0, 1, -10) })
+			a = Ui.text({ Text = "🚗", TextSize = 44, Size = UDim2.new(1, 0, 1, -10) })
 		end
 		a.Name = "Art"
 		if not look then
@@ -798,7 +868,7 @@ function Roll.open(ctx: any): Instance
 		if got.x < 2 then
 			oddsLabel.Text = `{chanceText(RollOdds.chances(1, what)[tier.id].car)} of rolls`
 		else
-			oddsLabel.Text = `1 in {RollOdds.commas(got.x)}`
+			oddsLabel.Text = `1 in {RollOdds.short(got.x)}`
 		end
 		local bits = {}
 		if what == "auras" then
@@ -829,24 +899,16 @@ function Roll.open(ctx: any): Instance
 		extraLabel.Text = table.concat(bits, "  ·  ")
 		local ok, vp
 		if what == "auras" then
-			-- An aura: a glowing orb in its colours.
-			local look = Auras.LOOKS[got.model]
-			ok, vp = true, Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(110, 110), BackgroundColor3 = Ui.WHITE }, {
-				Ui.round(),
-				Ui.stroke(4, color),
-				Ui.new("UIGradient", { Color = Auras.seq(if look then look.colors else { "#ffffff" }), Rotation = 45 }),
-				Ui.text({ Text = "✨", TextSize = 54, Size = UDim2.fromScale(1, 1) }),
-			})
-		elseif what == "skins" and Data.skinDef(got.model) then
+			-- An aura: its glowing orb, turning and sparking.
+			ok, vp = true, auraArt(got.model, color, 104)
+			vp.Position = UDim2.fromScale(0.5, 0.5)
+		elseif what == "skins" and Data.skinDef(got.model) and Thumb.has("Cars", "speedster") then
 			-- A body skin, shown on a car.
 			ok, vp = pcall(Thumb.car, "speedster", UDim2.fromScale(1, 1), { color = "#e53935", finish = "gloss", stripe = nil } :: any, nil, nil, nil, nil, got.model, nil)
 		elseif what == "skins" then
-			-- A part skin: a badge in its tier's colour.
-			ok, vp = true, Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(110, 110), BackgroundColor3 = color }, {
-				Ui.round(),
-				Ui.stroke(4, Ui.WHITE),
-				Ui.text({ Text = "🎨", TextSize = 54, Size = UDim2.fromScale(1, 1) }),
-			})
+			-- A part skin (or the car isn't here yet): the skin's own swatch.
+			ok, vp = true, skinArt(got.model, color, 108)
+			vp.Position = UDim2.fromScale(0.5, 0.5)
 		elseif Thumb.has("Cars", got.model) then
 			ok, vp = pcall(Thumb.car, got.model, UDim2.fromScale(1, 1), { color = got.color or "#e53935", finish = got.variant or "gloss", stripe = nil } :: any)
 			if not ok then
@@ -1062,7 +1124,7 @@ local function shout(gui: Instance, s: any)
 	}, { Ui.corner(16), Ui.stroke(3, color), Ui.new("UISizeConstraint", { MaxSize = Vector2.new(560, 64) }) })
 	banner = b
 	local who = if s.id == Players.LocalPlayer.UserId then "You" else tostring(s.name)
-	Ui.text({ Text = `🎉 {who} pulled a 1 in {RollOdds.commas(s.x)} {s.car}{if s.kind == "auras" then " aura" elseif s.kind == "skins" then " skin" else ""}!`, TextSize = 18, TextScaled = true, ZIndex = 51, Position = UDim2.fromOffset(10, 6), Size = UDim2.new(1, -20, 0, 30), TextColor3 = color, Stroke = 1.5, StrokeColor = Ui.BLACK, Parent = b })
+	Ui.text({ Text = `🎉 {who} pulled a 1 in {RollOdds.short(s.x)} {s.car}{if s.kind == "auras" then " aura" elseif s.kind == "skins" then " skin" else ""}!`, TextSize = 18, TextScaled = true, ZIndex = 51, Position = UDim2.fromOffset(10, 6), Size = UDim2.new(1, -20, 0, 30), TextColor3 = color, Stroke = 1.5, StrokeColor = Ui.BLACK, Parent = b })
 	Ui.text({ Text = `🍀 Everyone here gets x{RollOdds.SERVER_LUCK} luck for {math.floor((s.seconds or 180) / 60)} minutes!`, Body = true, Weight = "heavy", TextSize = 14, ZIndex = 51, Position = UDim2.fromOffset(10, 36), Size = UDim2.new(1, -20, 0, 20), TextColor3 = Ui.WHITE, Parent = b })
 	Sfx.roll.shout()
 	task.delay(1.2, Sfx.roll.luckUp)

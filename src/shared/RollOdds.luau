@@ -262,11 +262,18 @@ function RollOdds.commas(n: number): string
 	end
 end
 
--- 25000000 -> "25M", 2500 -> "2,500" (for small labels).
+-- 25000000 -> "25M", 2500 -> "2.5K", 1e9 -> "1B", 250 -> "250" (Kegan: K/M/B wherever odds show).
 function RollOdds.short(n: number): string
-	if n >= 1e6 then
-		local v = n / 1e6
-		return (if v == math.floor(v) then tostring(v) else string.format("%.1f", v)) .. "M"
+	local units: { { size: number, mark: string } } = { { size = 1e9, mark = "B" }, { size = 1e6, mark = "M" }, { size = 1e3, mark = "K" } }
+	for _, u in units do
+		if n >= u.size then
+			local v = math.floor(n / u.size * 10 + 0.5) / 10
+			-- (999,950 rounds up to "1000K": say "1M".)
+			if v >= 1000 and u.mark ~= "B" then
+				return RollOdds.short(v * u.size)
+			end
+			return (if v == math.floor(v) then tostring(math.floor(v)) else string.format("%.1f", v)) .. u.mark
+		end
 	end
 	return RollOdds.commas(n)
 end
