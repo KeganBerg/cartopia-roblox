@@ -181,20 +181,18 @@ function Codes.open(ctx: any): Instance
 	end
 
 	-- What each goal gives, in words (the server sends the amounts).
-	local NAMES = { coins = "coins", bucks = "gems", parts = "parts", fuel = "fuel", crates = "Gold Crate" }
+	-- (An amount with its icon, not the word: 🪙 1,000, 💎 25.)
+	local ICONS = { coins = "🪙", bucks = "💎", parts = "⚙️", fuel = "⛽" }
 	local ORDER = { "coins", "bucks", "parts", "fuel", "crates" }
 	local function describe(r: any): string
 		local bits = {}
 		for _, k in ORDER do
 			local v = type(r) == "table" and r[k]
 			if type(v) == "number" then
-				table.insert(bits, `{Ui.commas(v)} {NAMES[k]}{if k == "crates" and v > 1 then "s" else ""}`)
+				table.insert(bits, if k == "crates" then `📦 {v} Gold Crate{if v > 1 then "s" else ""}` else `{ICONS[k]} {Ui.commas(v)}`)
 			end
 		end
-		if #bits <= 1 then
-			return bits[1] or ""
-		end
-		return table.concat(bits, ", ", 1, #bits - 1) .. " and " .. bits[#bits]
+		return table.concat(bits, "   ")
 	end
 
 	task.spawn(function()

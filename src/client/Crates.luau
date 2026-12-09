@@ -185,15 +185,16 @@ end
 local function prizeInfo(d: any, cars: { any }): (string, string, string)
 	local k = d.kind
 	if k == "coins" then
-		return `{Ui.commas(d.coins)} coins`, if d.jackpot then "Jackpot!" else "Coins", "🪙"
+		-- (Amounts with their coin, not the word "coins": the picture says it.)
+		return Ui.commas(d.coins), if d.jackpot then "Jackpot!" else "", "🪙"
 	elseif k == "dupe" then
-		return `{Ui.commas(d.coins)} coins`, `{data.carDef(d.model).name} · already yours`, "🔁"
+		return `🪙 {Ui.commas(d.coins)}`, `{data.carDef(d.model).name} · already yours`, "🔁"
 	elseif k == "skin" or k == "skindupe" then
 		local def = crates.skinOf(d.skin, d.part)
 		local kind = if d.part then "Mod Paint" elseif d.skin == data.CUSTOM_PAINT.id then "Unlock" else "Car Paint"
 		local name = if def then def.name else ""
 		if k == "skindupe" then
-			return `{Ui.commas(d.coins)} coins`, `{name} {kind} · already yours`, "🎨"
+			return `🪙 {Ui.commas(d.coins)}`, `{name} {kind} · already yours`, "🎨"
 		end
 		local tier = if def then data.SKIN_TIERS[def.tier].name:lower() else ""
 		return `{name} {kind}`, `New {tier} {kind:lower()}!`, "🎨"
@@ -202,7 +203,7 @@ local function prizeInfo(d: any, cars: { any }): (string, string, string)
 	elseif k == "piece" or k == "piecedupe" then
 		local piece = resto.RESTO_PIECES[d.piece + 1]
 		if k == "piecedupe" then
-			return `{Ui.commas(d.coins)} coins`, `{piece.name} · already yours`, "🧩"
+			return `🪙 {Ui.commas(d.coins)}`, `{piece.name} · already yours`, "🧩"
 		elseif d.uid then
 			return data.carDef(d.model).name, "Built! Secret car", "🧩"
 		end

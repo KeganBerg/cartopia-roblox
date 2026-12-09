@@ -123,7 +123,8 @@ local function gemsTab(list: Instance, s: any, shop: any, buy: (any) -> ())
 		Ui.gradient("#81d4fa", "#0277bd"),
 	})
 	Ui.text({ Text = "💎", TextSize = 22, Size = UDim2.fromScale(1, 1), Parent = ico })
-	Ui.text({ Text = `You have {Ui.commas(s.bucks)} gems`, TextSize = 18, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(64, 10), Size = UDim2.new(1, -76, 0, 24), Parent = head })
+	-- (The gem beside it says what the number is.)
+	Ui.text({ Text = Ui.commas(s.bucks), TextSize = 22, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(64, 10), Size = UDim2.new(1, -76, 0, 24), Parent = head })
 	Ui.text({ Text = "🔧 ⛽ 🚚 🚗 🎨", TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(64, 34), Size = UDim2.new(1, -76, 0, 20), Parent = head })
 
 	local g = grid(list, 2, 3, 236)
@@ -137,7 +138,7 @@ local function gemsTab(list: Instance, s: any, shop: any, buy: (any) -> ())
 		Ui.text({ Text = p.art, TextSize = 34, Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 40), Parent = face })
 		Ui.text({ Text = p.name, TextSize = 15, TextColor3 = LINE, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(6, 54), Size = UDim2.new(1, -12, 0, 20), Parent = face })
 		Ui.text({ Text = `💎 {Ui.commas(grant.bucks)}`, TextSize = 25, TextColor3 = Color3.fromHex("#1e5fbf"), Position = UDim2.fromOffset(0, 76), Size = UDim2.new(1, 0, 0, 32), Parent = face })
-		local bonus = if p.bonus > 0 then `+{math.floor(p.bonus / p.bucks * 100 + 0.5)}% bonus` else `{Ui.commas(p.bucks)} gems`
+		local bonus = if p.bonus > 0 then `+{math.floor(p.bonus / p.bucks * 100 + 0.5)}% bonus` else ""
 		Ui.text({ Text = bonus, Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Color3.fromHex(if p.bonus > 0 then "#2e7d32" else "#78909c"), Position = UDim2.fromOffset(0, 108), Size = UDim2.new(1, 0, 0, 18), Parent = face })
 		local extras = Ui.new("Frame", { Position = UDim2.fromOffset(4, 130), Size = UDim2.new(1, -8, 0, 20), BackgroundTransparency = 1, Parent = face }, {
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
