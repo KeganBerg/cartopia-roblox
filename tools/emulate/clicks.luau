@@ -1886,6 +1886,17 @@ do
 			-- or tile whose words start with Tab, e.g. roll@Skins.)
 			local spec, tap = string.match(p, "^([^@]+)@?(.*)$")
 			local name, arg = string.match(spec, "^([^:]+):?(.*)$")
+			-- Rusty's Rescue needs its building (and an empty lot, so the spots aren't dimmed).
+			if name == "rescue" then
+				rustyTown()
+				towns:_with(1, function()
+					store.useGame.setState({ junkyard = {}, restoring = nil, coins = 4215, level = 30 })
+				end)
+				-- (An earlier check can leave a search going: this shows the spots.)
+				local snap = towns:snapshot(1)
+				snap.search = nil
+				signalFor(townEvent, "OnClientEvent"):Fire(snap)
+			end
 			hud.openPanel(name, if arg ~= "" then arg else nil)
 			if tap ~= "" then
 				local hit = nil
