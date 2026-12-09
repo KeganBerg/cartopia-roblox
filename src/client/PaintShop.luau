@@ -14,6 +14,7 @@ local Paint = require(ReplicatedStorage.Shared.Models.Paint)
 local ColourPicker = require(script.Parent.ColourPicker)
 local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
+local Kit = require(script.Parent.GarageKit)
 
 local PaintShop = {}
 
@@ -54,15 +55,7 @@ local function sheen(parent: GuiObject, finish: string)
 	end
 end
 
-local function header(parent: Instance, order: number, text: string, note: string?)
-	local row = Ui.new("Frame", { Name = "H" .. order, LayoutOrder = order, Size = UDim2.new(1, -8, 0, 26), BackgroundTransparency = 1, ZIndex = 3, Parent = parent }, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }),
-	})
-	Ui.text({ Text = text, TextSize = 16, TextColor3 = LINE, LayoutOrder = 1, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 3, Parent = row })
-	if note then
-		Ui.text({ Text = note, Body = true, Weight = "heavy", TextSize = 12, TextColor3 = SOFT, LayoutOrder = 2, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 3, Parent = row })
-	end
-end
+local header = Kit.header
 
 local function grid(parent: Instance, order: number, cell: UDim2, pad: number): Frame
 	return Ui.new("Frame", { LayoutOrder = order, Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 3, Parent = parent }, {
@@ -121,56 +114,35 @@ function PaintShop.draw(parent: Instance, ctx: any, car: any, job: Paint.Job, se
 		if job.stripe ~= now.stripe then
 			table.insert(bits, if job.stripe then "stripes" else "no stripes")
 		end
-		local bar = Ui.new("Frame", { Name = "TryBar", LayoutOrder = 1, Size = UDim2.new(1, -8, 0, 46), BackgroundColor3 = Color3.fromHex("#fff8e1"), ZIndex = 3, Parent = body }, {
-			Ui.corner(12),
-			Ui.stroke(1.5, Color3.fromHex("#ffcc80")),
-		})
-		local what = Ui.text({ Text = `Trying <b>{table.concat(bits, " · ")}</b>`, Body = true, TextSize = 13, TextColor3 = Color3.fromHex("#37474f"), TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -230, 1, 0), ZIndex = 3, Parent = bar })
-		what.RichText = true
-		local undo = Ui.new("TextButton", { Name = "Undo", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -140, 0.5, 0), Size = UDim2.fromOffset(52, 30), BackgroundTransparency = 1, ZIndex = 3, Parent = bar })
-		Ui.text({ Text = "<u>Undo</u>", Body = true, Weight = "heavy", TextSize = 13, TextColor3 = SOFT, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = undo }).RichText = true
-		undo.Activated:Connect(function()
+		local bar, go = Kit.tryBar(body, table.concat(bits, " · "), function()
 			setJob(nil)
 		end)
-		local go = { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(126, 32), Parent = bar }
 		local lockedBy = if open(job.color) then nil else paintRivals.rivalForPaint(job.color)
 		local _shadow, button
 		if lockedBy then
+			-- Won by beating a paint rival: a flag and the rival's first name.
 			local first = string.split(lockedBy.name, " ")[1]
-			_shadow, button = Ui.buy(go, `🏁 {lockedBy.icon} {first}`, "green", function()
+			_shadow, button = Kit.button(go, "green", { { kind = "flag", text = first } }, function()
 				ctx.toast(`Beat {lockedBy.name} in the Race menu to win {paintBy[job.color].name}`)
 				ctx.open("race")
-			end, 14)
+			end, 16)
 		elseif not open(job.color) then
 			local p = paintBy[job.color]
-			_shadow, button = Ui.buy(go, "🔒 Locked", "grey", function()
+			_shadow, button = Kit.button(go, "navy", { { kind = "lock" } }, function()
 				ctx.toast(if p and p.earn then `{p.name}: {paintRivals.earnHint(job.color)}` else "That colour is locked")
-			end, 14)
+			end, 18)
 		else
 			local cost = store.paintPrice(s, car, job)
-			local parts = {}
-			if cost.coins and cost.coins > 0 then
-				table.insert(parts, `${Ui.commas(cost.coins)}`)
-			end
-			if cost.bucks and cost.bucks > 0 then
-				table.insert(parts, `💎 {cost.bucks}`)
-			end
-			local price = if #parts > 0 then table.concat(parts, " + ") else "Free"
-			if cost.free then
-				price = "🎁 " .. price
-			elseif cost.deal then
-				price = "DEAL " .. price
-			end
 			local function buy()
-				local ok = Remote.act("paintCar", car.uid, { color = job.color, finish = job.finish or "gloss", stripe = job.stripe or false })				if ok then
-					ctx.toast("Fresh paint! 🎨")
+				local ok = Remote.act("paintCar", car.uid, { color = job.color, finish = job.finish or "gloss", stripe = job.stripe or false })
+				if ok then
+					ctx.toast("Fresh paint!")
 					setJob(nil)
 				end
 			end
-			if cost.bucks and cost.bucks > 0 then
-				_shadow, button = Ui.button(go, "ten", buy, { radius = 12, stroke = 2, drop = 2, dark = 0.2, strokeColor = Color3.fromHex("#4a148c"), text = price, textSize = 14, textShadow = 1.5 })
-			else
-				_shadow, button = Ui.buy(go, price, "green", buy, 14)
+			_shadow, button = Kit.price(go, if cost.free then {} else { coins = cost.coins, bucks = cost.bucks }, buy)
+			if cost.deal and not cost.free then
+				Kit.dealTag(button)
 			end
 		end
 		button.Name = "Go"
@@ -180,7 +152,7 @@ function PaintShop.draw(parent: Instance, ctx: any, car: any, job: Paint.Job, se
 
 	-- Finishes: a chip of the colour in each one, its name, and its price or lock.
 	header(body, 2, "Finish")
-	local fins = grid(body, 3, UDim2.fromOffset(112, 74), 6)
+	local fins = grid(body, 3, UDim2.fromOffset(112, 78), 6)
 	for i, f in data.FINISHES do
 		local earn = if f.mastery then mastery.CLASS_TIERS[f.mastery] else nil
 		local shut = earn ~= nil and tier < f.mastery and now.finish ~= f.id
@@ -195,22 +167,22 @@ function PaintShop.draw(parent: Instance, ctx: any, car: any, job: Paint.Job, se
 			Ui.stroke(2, Ui.WHITE),
 		})
 		sheen(chip, f.id)
-		Ui.text({ Text = f.name, TextSize = 14, TextColor3 = Color3.fromHex("#37474f"), TextTransparency = if locked then 0.45 else 0, Position = UDim2.fromOffset(0, 32), Size = UDim2.new(1, 0, 0, 18), ZIndex = 3, Parent = b })
-		local note
+		Ui.text({ Text = f.name, TextSize = 16, TextColor3 = LINE, TextTransparency = if locked then 0.4 else 0, Position = UDim2.fromOffset(0, 33), Size = UDim2.new(1, 0, 0, 20), ZIndex = 3, Parent = b })
+		-- Its price, lock or tick, as an icon and a number.
+		local note: { Kit.Item }
 		if shut then
-			note = `🔒 {earn.icon}`
+			note = { { kind = "lock", text = earn.name } }
 		elseif locked then
-			note = `🔒 Level {f.unlockLevel}`
+			note = { { kind = "lock", text = `LV {f.unlockLevel}` } }
 		elseif now.finish == f.id then
-			note = "Yours"
+			note = { { kind = "check" } }
 		elseif earn then
-			note = `{earn.icon} Free`
+			note = { { text = "FREE" } }
 		else
 			local deal = store.liveDeal(s, "paint", f.id)
-			note = if deal then `<s>${Ui.commas(f.coins)}</s> <b>${Ui.commas(data.dealOffer(deal).now.coins)}</b>` else `${Ui.commas(f.coins)}`
+			note = { { kind = "coin", text = Ui.commas(if deal then data.dealOffer(deal).now.coins else f.coins) } }
 		end
-		local n = Ui.text({ Text = note, Body = true, TextSize = 12, TextColor3 = SOFT, TextTransparency = if locked then 0.3 else 0, Position = UDim2.fromOffset(0, 51), Size = UDim2.new(1, 0, 0, 16), ZIndex = 3, Parent = b })
-		n.RichText = true
+		Kit.foot(b, note, { Position = UDim2.fromOffset(0, 54), Size = UDim2.new(1, 0, 0, 18) }, 14, if locked then Color3.fromHex("#5f6f86") else LINE)
 		b.Activated:Connect(function()
 			if locked then
 				ctx.toast(if shut then f.blurb else `{f.name} unlocks at level {f.unlockLevel}`)
@@ -221,7 +193,7 @@ function PaintShop.draw(parent: Instance, ctx: any, car: any, job: Paint.Job, se
 	end
 
 	-- Colours: the chart, locked ones dimmed with a lock (won from paint rivals and prizes).
-	header(body, 4, "Colour", `🎨 {paintRivals.paintsOpen(s)}/{paintRivals.PAINTS_TO_COLLECT}`)
+	header(body, 4, "Colour", { { kind = "paint", text = `{paintRivals.paintsOpen(s)}/{paintRivals.PAINTS_TO_COLLECT}` } })
 	local dots = grid(body, 5, UDim2.fromOffset(32, 32), 8)
 	for i, p in data.PAINTS do
 		local locked = not open(p.color)
@@ -233,7 +205,7 @@ function PaintShop.draw(parent: Instance, ctx: any, car: any, job: Paint.Job, se
 			d.BackgroundTransparency = 0.35
 		end
 		if locked then
-			Ui.text({ Name = "Lock", Text = "🔒", TextSize = 11, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 6, 1, 6), Size = UDim2.fromOffset(14, 14), ZIndex = 3, Parent = d })
+			Kit.lockBadge(d)
 		end
 	end
 	-- Custom Colour at the end of the row: any colour, once won.
@@ -248,7 +220,7 @@ function PaintShop.draw(parent: Instance, ctx: any, car: any, job: Paint.Job, se
 	})
 
 	-- Stripes: none, then each stripe colour shown as two bars down the car's colour.
-	header(body, 7, "Racing stripes", `${data.STRIPE_COST}`)
+	header(body, 7, "Racing stripes", { { kind = "coin", text = Ui.commas(data.STRIPE_COST) } })
 	local stripes = grid(body, 8, UDim2.fromOffset(32, 32), 8)
 	for i, st in data.STRIPES do
 		local d = dot(stripes, i, if st then `stripe{i}` else "nostripe", Color3.fromHex(job.color), job.stripe == st, false, function()

@@ -8,10 +8,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
 local hats = require(Game.hats) :: any
-local classes = require(Game.classes) :: any
 local Paint = require(ReplicatedStorage.Shared.Models.Paint)
 local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
+local Kit = require(script.Parent.GarageKit)
 local Thumb = require(script.Parent.Thumb)
 
 local HatShop = {}
@@ -23,14 +23,14 @@ local SOFT = Color3.fromHex("#607d8b")
 local twoTone: boolean? = nil
 local toneFor: string? = nil
 
--- How a hat you don't have is won: its challenge's icon and progress, or 🔒 📦 for crates only.
-local function how(d: any, n: number): string
+-- How a hat you don't have is won: a lock and its challenge's progress, or "Crates" for crates
+-- only (a tap names the challenge).
+local function how(d: any, n: number): { Kit.Item }
 	local c = d.challenge
 	if not c then
-		return "🔒 📦"
+		return { { kind = "lock", text = "Crates" } }
 	end
-	local cls = if c.cls then classes.carClass(c.cls).icon else ""
-	return `{c.icon}{cls} {math.min(n, c.goal)}/{c.goal}`
+	return { { kind = "lock", text = `{math.min(n, c.goal)}/{c.goal}` } }
 end
 
 local function hint(d: any): string
@@ -45,13 +45,7 @@ local function hint(d: any): string
 end
 
 local function header(parent: Instance, order: number, text: string, note: string?)
-	local row = Ui.new("Frame", { LayoutOrder = order, Size = UDim2.new(1, -8, 0, 26), BackgroundTransparency = 1, ZIndex = 3, Parent = parent }, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }),
-	})
-	Ui.text({ Text = text, TextSize = 16, TextColor3 = LINE, LayoutOrder = 1, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 3, Parent = row })
-	if note then
-		Ui.text({ Text = note, Body = true, Weight = "heavy", TextSize = 12, TextColor3 = SOFT, LayoutOrder = 2, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 3, Parent = row })
-	end
+	Kit.header(parent, order, text, if note then { { kind = "hats", text = note } } else nil)
 end
 
 local function grid(parent: Instance, order: number, cell: UDim2, pad: number): Frame
@@ -118,38 +112,29 @@ function HatShop.draw(parent: Instance, ctx: any, car: any, trying: any, setTryi
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = body })
 
 	if changed then
-		local bar = Ui.new("Frame", { Name = "TryBar", LayoutOrder = 1, Size = UDim2.new(1, -8, 0, 46), BackgroundColor3 = Color3.fromHex("#fff8e1"), ZIndex = 3, Parent = body }, {
-			Ui.corner(12),
-			Ui.stroke(1.5, Color3.fromHex("#ffcc80")),
-		})
-		local what = Ui.text({ Text = if d then `{d.icon} <b>{d.name}</b>` else "No hat", Body = true, TextSize = 13, TextColor3 = Color3.fromHex("#37474f"), TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -230, 1, 0), ZIndex = 3, Parent = bar })
-		what.RichText = true
-		local undo = Ui.new("TextButton", { Name = "Undo", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -124, 0.5, 0), Size = UDim2.fromOffset(52, 30), BackgroundTransparency = 1, ZIndex = 3, Parent = bar })
-		Ui.text({ Text = "<u>Undo</u>", Body = true, Weight = "heavy", TextSize = 13, TextColor3 = SOFT, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = undo }).RichText = true
-		undo.Activated:Connect(function()
+		local _bar, go = Kit.tryBar(body, if d then d.name else "No hat", function()
 			setTrying(nil)
 		end)
-		local go = { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(110, 32), Parent = bar }
 		if not d then
-			local _, b = Ui.buy(go, "Take off", "green", wear, 15)
+			local _, b = Kit.button(go, "green", { { text = "TAKE OFF" } }, wear, 16)
 			b.Name = "Go"
 			b.ZIndex = 3
 		elseif owned[d.id] then
-			local _, b = Ui.buy(go, "Wear", "green", wear, 15)
+			local _, b = Kit.button(go, "green", { { text = "WEAR" } }, wear, 18)
 			b.Name = "Go"
 			b.ZIndex = 3
 		else
-			local chip = Ui.new("TextButton", { Name = "How", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(110, 30), BackgroundColor3 = Color3.fromHex("#eceff1"), ZIndex = 3, Parent = bar }, { Ui.corner(10) })
-			Ui.text({ Text = how(d, hats.hatProgress(d, quest)), Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Color3.fromHex("#37474f"), Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = chip })
-			chip.Activated:Connect(function()
+			-- Not yours yet: how it's won, on a navy button (a tap says how).
+			local _, chip = Kit.button(go, "navy", how(d, hats.hatProgress(d, quest)), function()
 				ctx.toast(hint(d))
-			end)
+			end, 17)
+			chip.Name = "How"
 		end
 	end
 
 	header(body, 2, "Hats", `{count}/{#hats.HATS}`)
 	local g = grid(body, 3, UDim2.fromOffset(84, 98), 6)
-	local function cell(order: number, name: string, sel: boolean, mine: boolean, label: string, foot: string, thumb: (Instance) -> (), onTap: () -> ())
+	local function cell(order: number, name: string, sel: boolean, mine: boolean, label: string, foot: { Kit.Item }, thumb: (Instance) -> (), onTap: () -> ())
 		local b = Ui.new("TextButton", { Name = name, Text = "", AutoButtonColor = false, LayoutOrder = order, BackgroundColor3 = Ui.WHITE, ZIndex = 3, Parent = g }, {
 			Ui.corner(12),
 			Ui.stroke(if sel then 2.5 else 1.5, if sel then Ui.BLUE else Color3.fromHex("#dfe5ea")),
@@ -165,11 +150,11 @@ function HatShop.draw(parent: Instance, ctx: any, car: any, trying: any, setTryi
 				end
 			end
 		end
-		Ui.text({ Text = label, TextSize = 12, TextColor3 = Color3.fromHex("#37474f"), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(3, 56), Size = UDim2.new(1, -6, 0, 18), ZIndex = 3, Parent = b })
-		Ui.text({ Text = foot, Body = true, Weight = "heavy", TextSize = 11, TextColor3 = if foot == "✔" then Color3.fromHex("#2e7d32") else SOFT, Position = UDim2.fromOffset(0, 75), Size = UDim2.new(1, 0, 0, 16), ZIndex = 3, Parent = b })
+		Ui.text({ Text = label, Body = true, Weight = "heavy", TextSize = Kit.fitSize(label, 14, 76), TextColor3 = LINE, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(3, 56), Size = UDim2.new(1, -6, 0, 18), ZIndex = 3, Parent = b })
+		Kit.foot(b, foot, { Position = UDim2.fromOffset(0, 76), Size = UDim2.new(1, 0, 0, 18) }, 14, if mine then LINE else Color3.fromHex("#5f6f86"))
 		b.Activated:Connect(onTap)
 	end
-	cell(0, "nohat", pick == nil, true, "None", "", function(art)
+	cell(0, "nohat", pick == nil, true, "None", {}, function(art)
 		Ui.text({ Text = "∅", TextSize = 30, TextColor3 = SOFT, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = art })
 	end, function()
 		tryOn(nil)
@@ -177,7 +162,7 @@ function HatShop.draw(parent: Instance, ctx: any, car: any, trying: any, setTryi
 	for i, h in hats.HATS do
 		local mine = owned[h.id] == true
 		local shown = if pick and pick.id == h.id then pick elseif now and now.id == h.id then now else { id = h.id }
-		cell(i, h.id, pick ~= nil and pick.id == h.id, mine, h.name, if mine then "✔" else how(h, hats.hatProgress(h, quest)), function(art)
+		cell(i, h.id, pick ~= nil and pick.id == h.id, mine, h.name, if mine then { { kind = "check" } } else how(h, hats.hatProgress(h, quest)), function(art)
 			local t = Thumb.hat(Paint.hatName(shown) :: string, UDim2.fromScale(1, 1), h.icon)
 			t.ZIndex = 3
 			t.Parent = art

@@ -10,15 +10,14 @@ local data = require(Game.data) :: any
 local Remote = require(script.Parent.Remote)
 local SkinShop = require(script.Parent.SkinShop)
 local Ui = require(script.Parent.Ui)
+local Kit = require(script.Parent.GarageKit)
 
 local ModShop = {}
 
 local LINE = Ui.LINE
-local SOFT = Color3.fromHex("#607d8b")
-local GREEN = Color3.fromHex("#2e7d32")
 
 local STAT_NAME = { power = "Power", grip = "Grip", weight = "Weight" }
-local TREAD_NAME = { wet = "🌧️ Rain", snow = "❄️ Snow", dust = "🏜️ Sand" }
+local TREAD_NAME = { wet = "Rain", snow = "Snow", dust = "Sand" }
 
 -- The slot the tab is on (kept while the garage stays open).
 local slot = "spoiler"
@@ -46,7 +45,8 @@ function ModShop.reset()
 	slot = "spoiler"
 end
 
-local function statLine(m: any): string
+-- What a part does, one chip each ("+2 Grip", "Rain 80%").
+local function statBits(m: any): { string }
 	local bits = {}
 	if m.tread then
 		-- Tires add no PI; they hold the strip in bad weather.
@@ -64,7 +64,7 @@ local function statLine(m: any): string
 			end
 		end
 	end
-	return table.concat(bits, " · ")
+	return bits
 end
 
 -- Cheapest first, coin parts before gem parts, so each card down the list is a step up.
@@ -106,27 +106,28 @@ function ModShop.draw(parent: Instance, ctx: any, car: any, trying: string?, set
 	local body = Ui.scroller({ Name = "ModShop", Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = parent })
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = body })
 
+	-- The slots: big drawn icons (tank slots use their wheel, pad and hood ones), the picked
+	-- slot's name as the heading under them.
 	local tabs = Ui.new("Frame", { Name = "Slots", LayoutOrder = 1, Size = UDim2.new(1, -8, 0, 48), BackgroundTransparency = 1, ZIndex = 3, Parent = body }, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalFlex = Enum.UIFlexAlignment.Fill, Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }),
+		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalFlex = Enum.UIFlexAlignment.Fill, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	for i, x in slots do
-		local si = data.slotInfo(x.id, def.body)
 		local on = x.id == slot
-		local t = Ui.new("TextButton", { Name = x.id, Text = "", AutoButtonColor = false, LayoutOrder = i, Size = UDim2.fromOffset(30, 48), BackgroundColor3 = if on then Color3.fromHex("#fff8e1") else Color3.fromHex("#fafafa"), ZIndex = 3, Parent = tabs }, {
-			Ui.corner(10),
-			Ui.stroke(2, if on then Color3.fromHex("#ff9f1a") else Color3.fromHex("#e0e0e0")),
+		local t = Ui.new("TextButton", { Name = x.id, Text = "", AutoButtonColor = false, LayoutOrder = i, Size = UDim2.fromOffset(30, 48), BackgroundColor3 = if on then Color3.fromHex("#fff3d6") else Ui.WHITE, ZIndex = 3, Parent = tabs }, {
+			Ui.corner(11),
+			Ui.stroke(if on then 3 else 2, if on then Color3.fromHex("#ff9f1a") else Kit.CARD_EDGE),
 		})
-		Ui.text({ Text = si.icon, TextSize = 18, Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 20), ZIndex = 3, Parent = t })
-		Ui.text({ Text = si.name, Body = true, Weight = "heavy", TextSize = 9, TextColor3 = if on then Color3.fromHex("#263238") else Color3.fromHex("#455a64"), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(1, 28), Size = UDim2.new(1, -2, 0, 14), ZIndex = 3, Parent = t })
+		t:SetAttribute("MaxGrow", 0)
+		Kit.icon(if x.id == "spoiler" then "mods" else x.id, t, 32, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
 		if fit[x.id] then
-			Ui.new("Frame", { Name = "Dot", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.fromHex("#43a047"), ZIndex = 3, Parent = t }, { Ui.round() })
+			Kit.icon("check", t, 16, { Name = "Dot", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 3, 0, -3), ZIndex = 4 })
 		end
 		t.Activated:Connect(function()
 			slot = x.id
 			setTrying(nil)
 		end)
 	end
-	Ui.text({ Text = info.stat, Body = true, TextSize = 13, TextColor3 = SOFT, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 2, Size = UDim2.new(1, -8, 0, 20), ZIndex = 3, Parent = body })
+	Kit.header(body, 2, info.name)
 
 	local list = {}
 	for _, m in data.MODS do
@@ -148,28 +149,31 @@ function ModShop.draw(parent: Instance, ctx: any, car: any, trying: string?, set
 			Text = "",
 			AutoButtonColor = false,
 			LayoutOrder = 10 + i,
-			Size = UDim2.new(1, -8, 0, 70),
-			BackgroundColor3 = if fitted then Color3.fromHex("#f1f8e9") elseif isTrying then Color3.fromHex("#e3f2fd") else Ui.WHITE,
+			Size = UDim2.new(1, -8, 0, 78),
+			BackgroundColor3 = if fitted then Color3.fromHex("#f1f8e9") elseif isTrying then Color3.fromHex("#e3f2fd") elseif locked then Color3.fromHex("#eef2f6") else Ui.WHITE,
 			ZIndex = 3,
 			Parent = body,
 		}, {
-			Ui.corner(12),
-			Ui.stroke(2, if fitted then Color3.fromHex("#66bb6a") elseif isTrying then Color3.fromHex("#42a5f5") else Color3.fromHex("#e0e0e0")),
+			Ui.corner(14),
+			Ui.stroke(if fitted or isTrying then 2.5 else 2, if fitted then Color3.fromHex("#66bb6a") elseif isTrying then Color3.fromHex("#42a5f5") else Kit.CARD_EDGE),
 		})
-		local fade = if locked then 0.25 else 0
-		Ui.text({ Text = data.modName(m, def.body), TextSize = 15, TextColor3 = Color3.fromHex("#263238"), TextTransparency = fade, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(10, 6), Size = UDim2.new(1, -130, 0, 20), ZIndex = 3, Parent = card })
-		Ui.text({ Text = statLine(m), Body = true, Weight = "heavy", TextSize = 12, TextColor3 = GREEN, TextTransparency = fade, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(10, 27), Size = UDim2.new(1, -130, 0, 16), ZIndex = 3, Parent = card })
-		local piText = if fitted then `PI {basePi}` else `PI {basePi} → {pi}`
-		if not fitted and gain > 0 then
-			piText ..= ` <font color="#2e7d32"><b>+{gain}</b></font>`
+		local fade = if locked then 0.35 else 0
+		Ui.text({ Text = data.modName(m, def.body), TextSize = 19, TextColor3 = LINE, TextTransparency = fade, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -150, 0, 26), ZIndex = 3, Parent = card })
+		-- What it does, then how much PI it adds: chips, not a grey line.
+		local chips = Ui.new("Frame", { Name = "Chips", Position = UDim2.fromOffset(12, 40), Size = UDim2.new(1, -150, 0, 28), BackgroundTransparency = 1, ZIndex = 3, Parent = card }, {
+			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }),
+		})
+		for k, bit in statBits(m) do
+			Kit.chip(chips, { { text = bit } }, if locked then "#e3e9f0" else "#e3f5e1", if locked then "#5f6f86" else "#1b5e20", { LayoutOrder = k }, 14)
 		end
-		local piLabel = Ui.text({ Text = piText, Body = true, TextSize = 12, TextColor3 = SOFT, TextTransparency = fade, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(10, 45), Size = UDim2.new(1, -130, 0, 16), ZIndex = 3, Parent = card })
-		piLabel.RichText = true
+		if not fitted and gain > 0 then
+			Kit.chip(chips, { { text = `PI +{gain}` } }, if locked then "#e3e9f0" else "#dceaff", if locked then "#5f6f86" else "#123d8a", { LayoutOrder = 9 }, 14)
+		end
 		card.Activated:Connect(function()
 			setTrying(if isTrying or fitted then nil else m.id)
 		end)
 
-		local go = { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(110, 40), Parent = card }
+		local go = { Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(130, 48), Parent = card }
 		local function fitIt()
 			local ok, done = Remote.act("modCar", car.uid, m.id)
 			if ok and done then
@@ -178,36 +182,32 @@ function ModShop.draw(parent: Instance, ctx: any, car: any, trying: string?, set
 		end
 		local button: TextButton
 		if fitted then
-			button = Ui.new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = go.AnchorPoint, Position = go.Position, Size = UDim2.fromOffset(110, 36), BackgroundColor3 = Color3.fromHex("#c5e1a5"), ZIndex = 3, Parent = card }, { Ui.corner(9) })
-			Ui.text({ Text = "✔ Fitted · Take off", Body = true, Weight = "heavy", TextSize = 11, TextColor3 = Color3.fromHex("#33691e"), Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = button })
-			button.Activated:Connect(function()
+			-- On the car: a tap takes it off.
+			local _shadow, b = Kit.button(go, "white", { { kind = "check", text = "ON" } }, function()
 				Remote.act("modCar", car.uid, m.id, true)
 				setTrying(nil)
-			end)
+			end, 18)
+			button = b
 		elseif have then
-			local _shadow, b = Ui.buy(go, "Equip", "green", fitIt, 14)
+			local _shadow, b = Kit.button(go, "green", { { text = "EQUIP" } }, fitIt, 18)
 			button = b
 		elseif locked then
-			local _shadow, b = Ui.buy(go, `🔒 Level {m.unlockLevel}`, "grey", function()
+			local _shadow, b = Kit.locked(go, m.unlockLevel, function()
 				Remote.act("modCar", car.uid, m.id)
-			end, 13)
+			end)
 			button = b
 		elseif m.bucks > 0 then
-			local _shadow, b = Ui.button(go, "ten", fitIt, { radius = 12, stroke = 2, drop = 2, dark = 0.2, strokeColor = Color3.fromHex("#4a148c"), text = `💎 {deal.bucks}`, textSize = 14, textShadow = 1.5 })
+			local _shadow, b = Kit.price(go, { bucks = deal.bucks }, fitIt)
 			button = b
 		else
-			local price = `${Ui.commas(deal.coins)}`
-			if m.parts > 0 then
-				price ..= `\n+ {deal.parts}⚙`
-			end
-			local _shadow, b = Ui.buy(go, price, "green", fitIt, if m.parts > 0 then 12 else 14)
+			local _shadow, b = Kit.price(go, { coins = deal.coins, parts = if m.parts > 0 then deal.parts else 0 }, fitIt)
 			button = b
 		end
 		button.Name = "Go"
 		button.ZIndex = 3
 		if deal.deal and not fitted and not have then
-			local tag = Ui.new("Frame", { Name = "Deal", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -86, 0, 2), Size = UDim2.fromOffset(38, 16), BackgroundColor3 = Color3.fromHex("#e53935"), ZIndex = 4, Parent = card }, { Ui.corner(5) })
-			Ui.text({ Text = "DEAL", TextSize = 10, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = tag })
+			local tag = Ui.new("Frame", { Name = "Deal", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -86, 0, -2), Size = UDim2.fromOffset(52, 22), BackgroundColor3 = Color3.fromHex("#e53935"), ZIndex = 5, Parent = card }, { Ui.corner(7), Ui.stroke(2, Ui.WHITE) })
+			Ui.text({ Text = "DEAL", TextSize = 16, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = tag })
 		end
 	end
 	-- The fitted part's mod skin, in the slots that take one.
@@ -217,7 +217,7 @@ function ModShop.draw(parent: Instance, ctx: any, car: any, trying: string?, set
 				setSkinTry(if skin == nil then nil else { slot = slot, skin = skin })
 			end)
 		else
-			Ui.text({ Text = `🎨 Fit a {string.lower(info.name)} part to give it a mod skin.`, Body = true, TextSize = 13, TextColor3 = SOFT, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 900, Size = UDim2.new(1, -8, 0, 20), ZIndex = 3, Parent = body })
+			Kit.line(body, { { kind = "paint", text = "Fit one to give it a skin" } }, 16, { color = LINE, align = "left" }, { LayoutOrder = 900, Size = UDim2.new(1, -8, 0, 30) })
 		end
 	end
 	-- A tank's tracks take a track skin, under its Tracks (rims) slot.

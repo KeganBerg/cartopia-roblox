@@ -13,32 +13,27 @@ local Skins = require(ReplicatedStorage.Shared.Models.Skins)
 local Pictures = require(ReplicatedStorage.Shared.Pictures)
 local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
+local Kit = require(script.Parent.GarageKit)
 
 local SkinShop = {}
 
 local LINE = Ui.LINE
-local SOFT = Color3.fromHex("#607d8b")
 
--- Where a locked skin comes from, as a short tag.
-local function source(d: any): string
+-- Where a locked skin comes from, as a lock (or flag, or gem) and a short word.
+local function source(d: any): { Kit.Item }
 	local u = d.unlock
 	if u.level then
-		return `🔒 Lv {u.level}`
+		return { { kind = "lock", text = `LV {u.level}` } }
 	elseif u.set then
-		for _, s in data.CAR_SETS do
-			if s.id == u.set then
-				return `📘 {s.name}`
-			end
-		end
-		return "📘 Set"
+		return { { kind = "lock", text = "Set" } }
 	elseif u.season then
-		return `🏁 Tier {u.season}`
+		return { { kind = "flag", text = `Tier {u.season}` } }
 	elseif u.bucks then
-		return `💎 {u.bucks}`
+		return { { kind = "bucks", text = Ui.commas(u.bucks) } }
 	elseif u.event then
-		return "📅 Event"
+		return { { kind = "lock", text = "Event" } }
 	end
-	return "🎁 Crates"
+	return { { kind = "lock", text = "Crates" } }
 end
 
 -- Paints skin `id`'s swatch (the web's SkinDef.swatch, drawn by tools/models/skins.mjs) into the
@@ -196,40 +191,28 @@ local function chooser(parent: Instance, order: number, opts: {
 	local box = Ui.new("Frame", { Name = opts.name, LayoutOrder = order, Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 3, Parent = parent }, {
 		Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	local head = Ui.new("Frame", { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 24), BackgroundTransparency = 1, ZIndex = 3, Parent = box }, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
-	})
-	Ui.text({ Text = opts.title, TextSize = 16, TextColor3 = LINE, LayoutOrder = 1, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 3, Parent = head })
-	Ui.text({ Text = `{#opts.owned}/{#opts.defs}`, Body = true, Weight = "heavy", TextSize = 12, TextColor3 = SOFT, LayoutOrder = 2, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 3, Parent = head })
+	Kit.header(box, 1, opts.title, { { kind = "paint", text = `{#opts.owned}/{#opts.defs}` } })
 
 	if changed then
-		local bar = Ui.new("Frame", { Name = "TryBar", LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 46), BackgroundColor3 = Color3.fromHex("#fff8e1"), ZIndex = 3, Parent = box }, {
-			Ui.corner(12),
-			Ui.stroke(1.5, Color3.fromHex("#ffcc80")),
-		})
 		local tier = d and data.SKIN_TIERS[d.tier]
-		local what = Ui.text({ Text = if d and tier then `<b>{d.name}</b> <font color="{tier.color}">{tier.name}</font>` else "Back to plain", Body = true, TextSize = 13, TextColor3 = Color3.fromHex("#37474f"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -230, 1, 0), ZIndex = 3, Parent = bar })
-		what.RichText = true
-		local undo = Ui.new("TextButton", { Name = "Undo", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -140, 0.5, 0), Size = UDim2.fromOffset(52, 30), BackgroundTransparency = 1, ZIndex = 3, Parent = bar })
-		Ui.text({ Text = "<u>Undo</u>", Body = true, Weight = "heavy", TextSize = 13, TextColor3 = SOFT, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = undo }).RichText = true
-		undo.Activated:Connect(function()
+		local bar, at = Kit.tryBar(box, if d and tier then `{d.name} · {tier.name}` else "Plain", function()
 			opts.setTrying(nil)
 		end)
+		bar.LayoutOrder = 2
 		local function go()
 			if opts.apply(if d then d.id else nil) then
 				opts.setTrying(nil)
 			end
 		end
-		local at = { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(126, 32), Parent = bar }
 		local button
 		if not d or has[d.id] then
-			local _s, b = Ui.buy(at, if d then "Put on" else "Take off", "green", go, 14)
+			local _s, b = Kit.button(at, "green", { { text = if d then "PUT ON" else "TAKE OFF" } }, go, 16)
 			button = b
 		elseif d.unlock.bucks then
-			local _s, b = Ui.button(at, "ten", go, { radius = 12, stroke = 2, drop = 2, dark = 0.2, strokeColor = Color3.fromHex("#4a148c"), text = `💎 {d.unlock.bucks}`, textSize = 14, textShadow = 1.5 })
+			local _s, b = Kit.price(at, { bucks = d.unlock.bucks }, go)
 			button = b
 		else
-			local _s, b = Ui.buy(at, source(d), "grey", nil, 13)
+			local _s, b = Kit.button(at, "navy", source(d), nil, 16)
 			button = b
 		end
 		button.Name = "Go"
@@ -262,9 +245,9 @@ local function chooser(parent: Instance, order: number, opts: {
 			Ui.text({ Text = "∅", TextSize = 16, TextColor3 = Color3.fromHex("#90a4ae"), Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = c })
 		end
 		if locked then
-			Ui.text({ Name = "Lock", Text = "🔒", TextSize = 12, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(14, 14), ZIndex = 4, Parent = b })
+			Kit.icon("lock", b, 18, { Name = "Lock", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -2, 0, 2), ZIndex = 4 })
 		end
-		Ui.text({ Text = name, TextSize = 11, TextColor3 = Color3.fromHex("#37474f"), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(2, 45), Size = UDim2.new(1, -4, 0, 14), ZIndex = 3, Parent = b })
+		Ui.text({ Text = name, Body = true, Weight = "heavy", TextSize = Kit.fitSize(name, 13, 56), TextColor3 = LINE, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(2, 45), Size = UDim2.new(1, -4, 0, 16), ZIndex = 3, Parent = b })
 		b.Activated:Connect(onTap)
 	end
 	option(0, nil, "None", pick == nil, nil, false, function()

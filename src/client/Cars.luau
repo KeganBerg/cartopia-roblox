@@ -17,6 +17,7 @@ local raceCar = require(Game.raceCar) :: any
 local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
 local Icons = require(script.Parent.Icons)
+local Kit = require(script.Parent.GarageKit)
 local Thumb = require(script.Parent.Thumb)
 local TapTip = require(script.Parent.TapTip)
 local Confirm = require(script.Parent.Confirm)
@@ -109,20 +110,16 @@ end
 
 -- A chip like the web's .skill-tag / .loves-tag / .body-chip.
 local function tag(parent: Instance, order: number, text: string, bg: string, fg: string, edge: string?): Frame
-	local f = Ui.new("Frame", { Size = UDim2.fromOffset(0, 28), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = Color3.fromHex(bg), LayoutOrder = order, ZIndex = 3, Parent = parent }, {
-		Ui.round(),
-		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
-	})
+	local f = Kit.chip(parent, { { text = text } }, bg, fg, { LayoutOrder = order }, 15)
 	if edge then
 		Ui.stroke(1.5, Color3.fromHex(edge)).Parent = f
 	end
-	Ui.text({ Text = text, Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Color3.fromHex(fg), Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 3, Parent = f })
 	return f
 end
 
 local function traits(parent: Instance, def: any, y: number, body: boolean): Frame
 	local row = Ui.new("Frame", { Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1, ZIndex = 3, Parent = parent }, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	if body then
 		tag(row, 1, bodyLabel(def.body), "#eceff1", "#37474f")
@@ -135,11 +132,10 @@ local function traits(parent: Instance, def: any, y: number, body: boolean): Fra
 		end
 	end
 	if def.likes and #def.likes > 0 then
-		local icons = "❤️"
-		for _, id in def.likes do
-			icons ..= BUILDING_ICONS[id] or "🏪"
-		end
-		TapTip.loves(tag(row, 3, icons, "#fde4ef", "#ad1457"), def.likes, BUILDING_ICONS)
+		-- A heart and how many jobs it loves (a row of tiny emoji read as a jumble, and some
+		-- phones can't draw them all); a tap names them.
+		local n = #def.likes
+		TapTip.loves(Kit.chip(row, { { kind = "heart", text = if n == 1 then "1 job" else `{n} jobs` } }, "#fde4ef", "#ad1457", { LayoutOrder = 3 }, 15), def.likes, BUILDING_ICONS)
 	end
 	return row
 end
@@ -158,7 +154,7 @@ local function picker(parent: Instance, icon: string, x: number, label: string, 
 end
 
 -- One row in the car list: picture, name, and a line under it.
-local function listItem(parent: Instance, order: number, model: string, color: string, name: string, sub: string, right: string?, selected: boolean, dim: boolean, onTap: () -> ())
+local function listItem(parent: Instance, order: number, model: string, color: string, name: string, sub: { Kit.Item }, right: string?, selected: boolean, dim: boolean, onTap: () -> (), owned: boolean?)
 	local h = 62
 	local b = Ui.new("TextButton", {
 		Text = "",
@@ -177,12 +173,18 @@ local function listItem(parent: Instance, order: number, model: string, color: s
 	end
 	pic.Parent = box
 	local ink = if dim then Color3.fromHex("#78849a") else LINE
-	Ui.text({ Text = name, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = ink, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, TextYAlignment = if sub ~= "" then Enum.TextYAlignment.Bottom else Enum.TextYAlignment.Center, Position = UDim2.fromOffset(74, 4), Size = UDim2.new(1, -80 - (if right then 44 else 0), 0, if sub ~= "" then 34 else h - 8), ZIndex = 3, Parent = b })
-	if sub ~= "" then
-		Ui.text({ Text = sub, Body = true, Weight = "heavy", TextSize = 13, TextColor3 = if dim then Color3.fromHex("#8c97a8") else Color3.fromHex("#37474f"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(74, 38), Size = UDim2.new(1, -80, 0, 18), ZIndex = 3, Parent = b })
+	local hasSub = #sub > 0
+	local nameW = -80 - (if right then 52 elseif owned then 26 else 0)
+	Ui.text({ Text = name, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = ink, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, TextYAlignment = if hasSub then Enum.TextYAlignment.Bottom else Enum.TextYAlignment.Center, Position = UDim2.fromOffset(74, 3), Size = UDim2.new(1, nameW, 0, if hasSub then 32 else h - 8), ZIndex = 3, Parent = b })
+	if hasSub then
+		Kit.line(b, sub, 14, { color = if dim then Color3.fromHex("#5f6f86") else LINE, align = "left" }, { Position = UDim2.fromOffset(74, 36), Size = UDim2.new(1, -80, 0, 20) })
 	end
 	if right then
-		Ui.text({ Text = right, Body = true, Weight = "heavy", TextSize = 13, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 0), Size = UDim2.fromOffset(44, h), ZIndex = 3, Parent = b })
+		-- The car's PI, as the stage's blue badge.
+		local pi = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(44, 30), ZIndex = 3, Parent = b }, { Ui.corner(8), Ui.gradient("#3d8bff", "#1e5fd0"), Ui.new("UIStroke", { Thickness = 1.5, Color = Color3.fromHex("#123d8a") }) })
+		Ui.text({ Text = right, TextSize = 17, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = pi })
+	elseif owned then
+		Kit.icon("check", b, 22, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 6) })
 	end
 	b.Activated:Connect(onTap)
 end
@@ -225,12 +227,13 @@ function Cars.open(ctx: any, tab: any): Instance
 	local extras = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -66, 0.5, -1), Size = UDim2.fromOffset(240, 34), BackgroundTransparency = 1, ZIndex = 6, Parent = head }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	local power = Ui.new("Frame", { Size = UDim2.fromOffset(0, 26), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = Color3.fromHex("#0a1e46"), BackgroundTransparency = 0.55, LayoutOrder = 1, ZIndex = 6, Parent = extras }, {
+	local power = Ui.new("Frame", { Size = UDim2.fromOffset(92, 34), BackgroundColor3 = Color3.fromHex("#0a1e46"), BackgroundTransparency = 0.55, LayoutOrder = 1, ZIndex = 6, Parent = extras }, {
 		Ui.round(),
 		Ui.stroke(2, LINE, 0.45),
-		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
 	})
-	local powerText = Ui.text({ Text = "⚡0", Body = true, Weight = "heavy", TextSize = 15, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 6, Parent = power })
+	-- The garage's power: a bolt and the number.
+	Kit.icon("bolt", power, 24, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0), ZIndex = 6 })
+	local powerText = Ui.text({ Text = "0", TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -40, 1, 0), ZIndex = 6, Parent = power })
 	local hasJobs = false
 	for _, b in s0.buildings do
 		local d = data.buildingDef(b.def)
@@ -239,17 +242,16 @@ function Cars.open(ctx: any, tab: any): Instance
 		end
 	end
 	if #s0.cars > 0 and hasJobs then
-		local auto = Ui.new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = Color3.fromHex("#effbea"), LayoutOrder = 2, ZIndex = 6, Parent = extras }, {
+		local auto = Ui.new("TextButton", { Name = "Auto", Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(102, 36), BackgroundColor3 = Color3.fromHex("#effbea"), LayoutOrder = 2, ZIndex = 6, Parent = extras }, {
 			Ui.round(),
-			Ui.stroke(2, Color3.fromHex("#2e7d32")),
-			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 12) }),
+			Ui.stroke(2.5, Color3.fromHex("#2e7d32")),
 		})
-		Ui.text({ Text = "🧑‍✈️ Auto", Body = true, Weight = "heavy", TextSize = 15, TextColor3 = LINE, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 6, Parent = auto })
+		Kit.line(auto, { { kind = "car", text = "AUTO" } }, 17, { color = LINE }, { ZIndex = 6 })
 		auto.Activated:Connect(function()
 			-- Auto jobs: the best car on every business, cars that love a place first.
 			local ok = Remote.act("autoAssign")
 			if ok then
-				ctx.toast("🧑‍✈️ Best car on every business")
+				ctx.toast("Best car on every business")
 			end
 		end)
 	end
@@ -299,26 +301,17 @@ function Cars.open(ctx: any, tab: any): Instance
 				place()
 			end)
 		end
-		local badge = Ui.new("Frame", { Name = "PI", Position = UDim2.fromOffset(286, 14), Size = UDim2.fromOffset(48, 42), BackgroundColor3 = Ui.WHITE, Visible = dynoOn == nil, ZIndex = 3, Parent = content }, {
+		local badge = Ui.new("Frame", { Name = "PI", Position = UDim2.fromOffset(286, 14), Size = UDim2.fromOffset(60, 46), BackgroundColor3 = Ui.WHITE, Visible = dynoOn == nil, ZIndex = 3, Parent = content }, {
 			Ui.corner(9),
 			Ui.stroke(2.5, Ui.WHITE),
 			Ui.gradient("#3d8bff", "#1e5fd0"),
 		})
-		Ui.text({ Text = tostring(pi), TextSize = 22, Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 24), ZIndex = 3, Parent = badge })
-		Ui.text({ Text = "PI", TextSize = 11, Position = UDim2.fromOffset(0, 25), Size = UDim2.new(1, 0, 0, 14), ZIndex = 3, Parent = badge })
+		Ui.text({ Text = tostring(pi), TextSize = 26, Position = UDim2.fromOffset(0, 3), Size = UDim2.new(1, 0, 0, 28), ZIndex = 3, Parent = badge })
+		Ui.text({ Text = "PI", TextSize = 13, Position = UDim2.fromOffset(0, 29), Size = UDim2.new(1, 0, 0, 14), ZIndex = 3, Parent = badge })
 		if owned and owned > 0 then
-			local ok = Ui.new("Frame", { Position = UDim2.fromOffset(286, 64), Size = UDim2.fromOffset(0, 24), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = Color3.fromHex("#2e8b34"), ZIndex = 3, Parent = content }, {
-				Ui.round(),
-				Ui.stroke(2, Ui.WHITE),
-				Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) }),
-			})
-			Ui.text({ Text = if owned > 1 then `✔ ×{owned}` else "✔", Body = true, Weight = "heavy", TextSize = 13, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 3, Parent = ok })
+			-- Owned: a tick (and how many, past one).
+			Kit.chip(content, { { kind = "check", text = if owned > 1 then `×{owned}` else nil } }, "#ffffff", "#2e7d32", { Name = "Owned", Position = UDim2.fromOffset(286, 66) }, 16)
 		end
-		local hint = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, -6, 1, -14), Size = UDim2.fromOffset(0, 24), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = Color3.fromHex("#eceff1"), BackgroundTransparency = 0.1, ZIndex = 3, Parent = content }, {
-			Ui.round(),
-			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }),
-		})
-		Ui.text({ Text = "It turns on its own", Body = true, TextSize = 13, TextColor3 = Color3.fromHex("#37474f"), Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 3, Parent = hint })
 	end
 
 	-- After an upgrade or a part goes on, the car does a dyno pull over the stage showing its old and
@@ -462,7 +455,8 @@ function Cars.open(ctx: any, tab: any): Instance
 		car = car or list[1] or rows[1]
 		if not car then
 			local empty = glass(content, "Empty", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 40), Size = UDim2.fromOffset(420, 120) })
-			Ui.text({ Text = "🚗 No cars yet. Buy one under For Sale.", TextSize = 18, TextColor3 = LINE, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = empty })
+			Kit.line(empty, { { kind = "car", text = "No cars yet" } }, 22, { color = LINE }, { Size = UDim2.new(1, 0, 0, 60), Position = UDim2.fromOffset(0, 10) })
+			Ui.text({ Text = "Buy one under For Sale", Body = true, Weight = "heavy", TextSize = 16, TextColor3 = LINE, Position = UDim2.fromOffset(0, 66), Size = UDim2.new(1, 0, 0, 30), ZIndex = 3, Parent = empty })
 			return
 		end
 		local tryJob = if painting and painting.uid == car.c.uid and garageTab == "paint" then painting.job else nil
@@ -531,7 +525,7 @@ function Cars.open(ctx: any, tab: any): Instance
 		Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = scroll })
 		Ui.new("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2), Parent = scroll })
 		for i, r in list do
-			listItem(scroll, i, r.c.model, r.c.color, r.d.name, "", `PI {r.pi}`, r == car, false, function()
+			listItem(scroll, i, r.c.model, r.c.color, r.d.name, {}, tostring(r.pi), r == car, false, function()
 				selected = r.c.uid
 				render()
 			end)
@@ -540,36 +534,46 @@ function Cars.open(ctx: any, tab: any): Instance
 		-- The details: name, traits, the racing and show-off toggles, then the tabs.
 		local detail = glass(content, "Detail", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 16), Size = UDim2.new(0, 400, 1, -28) })
 		local pad = Ui.new("Frame", { Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -24, 1, -24), BackgroundTransparency = 1, ZIndex = 3, Parent = detail })
-		Ui.text({ Text = car.d.name, TextSize = 22, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 0, 26), ZIndex = 3, Parent = pad })
-		traits(pad, car.d, 34, false)
+		Ui.text({ Text = car.d.name, TextSize = 28, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -116, 0, 32), ZIndex = 3, Parent = pad })
+		traits(pad, car.d, 40, false)
 		local racing = raceCar.raceCarOf(s.cars, s.raceCar)
 		local isRace = racing ~= nil and racing.uid == car.c.uid
 		local onShow = table.find(s.showcase or {}, car.c.uid) ~= nil
-		local _, raceFace = Ui.button({ Position = UDim2.new(0, 0, 0, 74), Size = UDim2.new(0.5, -6, 0, 38), Parent = pad }, if isRace then "green" else "white", function()
+		-- Race with it / show it off: a flag and a star beside the name, lit up (green, gold) when
+		-- on, so the tabs and their list get the room on a phone. Held, each says what it is.
+		local _, raceFace = Kit.button({ Name = "Race", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -58, 0, 0), Size = UDim2.fromOffset(52, 46), Parent = pad }, if isRace then "green" else "white", { { kind = "flag" } }, function()
 			if not isRace then
 				Remote.act("setRaceCar", car.c.uid)
+				ctx.toast(`{car.d.name} is your race car`)
 				render()
 			end
-		end, { radius = 10, stroke = 2, drop = 2, dark = 0.25, strokeColor = if isRace then Color3.fromHex("#1d6b22") else Ui.EDGE, flat = not isRace })
+		end, 24)
 		raceFace.ZIndex = 3
-		Ui.text({ Text = if isRace then "🏁 Racing" else "🏁 Race with", Body = true, Weight = "heavy", TextSize = 15, TextColor3 = if isRace then Ui.WHITE else LINE, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = raceFace })
-		local _, showFace = Ui.button({ Position = UDim2.new(0.5, 6, 0, 74), Size = UDim2.new(0.5, -6, 0, 38), Parent = pad }, if onShow then "edit" else "white", function()
+		TapTip.hold(raceFace, if isRace then "Your race car" else "Race with this car")
+		local _, showFace = Kit.button({ Name = "Show", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(52, 46), Parent = pad }, if onShow then "gold" else "white", { { kind = "star" } }, function()
 			Remote.act("toggleShowcase", car.c.uid)
+			ctx.toast(if onShow then "Off show" else "On show in your town")
 			render()
-		end, { radius = 10, stroke = 2, drop = 2, dark = 0.25, strokeColor = if onShow then LINE else Ui.EDGE, flat = not onShow })
-		Ui.text({ Text = if onShow then "⭐ On show" else "☆ Show off", Body = true, Weight = "heavy", TextSize = 15, TextColor3 = LINE, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = showFace })
+		end, 24)
+		TapTip.hold(showFace, if onShow then "On show in your town" else "Show it off in your town")
 
-		local tabs = Ui.new("Frame", { Position = UDim2.fromOffset(0, 124), Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = Ui.SEG, ZIndex = 3, Parent = pad }, {
-			Ui.corner(12),
+		-- The tabs: the game's own drawn icons (emoji like the wing for Mods didn't exist on every
+		-- phone, so tabs showed a gap), the word under each.
+		local tabs = Ui.new("Frame", { Name = "GarageTabs", Position = UDim2.fromOffset(0, 80), Size = UDim2.new(1, 0, 0, 66), BackgroundColor3 = Ui.SEG, ZIndex = 3, Parent = pad }, {
+			Ui.corner(14),
 			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }),
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalFlex = Enum.UIFlexAlignment.Fill, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
-		local GTABS = { { "tune", "🔧", "Upgrades" }, { "mods", "🪽", "Mods" }, { "paint", "🎨", "Paint" }, { "custom", "🖌️", "Custom" }, { "trim", "✨", "Trim" }, { "hats", "🎩", "Hats" } }
+		local GTABS = { { "tune", "Upgrades" }, { "mods", "Mods" }, { "paint", "Paint" }, { "custom", "Custom" }, { "trim", "Trim" }, { "hats", "Hats" } }
 		for i, t in GTABS do
 			local on = garageTab == t[1]
-			local b = Ui.new("TextButton", { Name = t[1], Text = "", AutoButtonColor = false, LayoutOrder = i, Size = UDim2.fromOffset(40, 44), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = if on then 0 else 1, ZIndex = 3, Parent = tabs }, { Ui.corner(9) })
-			Ui.text({ Text = t[2], TextSize = 16, Position = UDim2.fromOffset(0, 3), Size = UDim2.new(1, 0, 0, 20), ZIndex = 3, Parent = b })
-			Ui.text({ Text = t[3], TextSize = 12, TextColor3 = if on then Color3.fromHex("#263238") else Color3.fromHex("#546e7a"), Position = UDim2.fromOffset(0, 24), Size = UDim2.new(1, 0, 0, 16), ZIndex = 3, Parent = b })
+			local b = Ui.new("TextButton", { Name = t[1], Text = "", AutoButtonColor = false, LayoutOrder = i, Size = UDim2.fromOffset(40, 58), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = if on then 0 else 1, ZIndex = 3, Parent = tabs }, { Ui.corner(11) })
+			b:SetAttribute("MaxGrow", 0)
+			if on then
+				Ui.stroke(2.5, Ui.BLUE).Parent = b
+			end
+			Kit.icon(t[1], b, 30, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4) })
+			Ui.text({ Text = t[2], Body = true, Weight = "heavy", TextSize = 13, TextColor3 = if on then LINE else Color3.fromHex("#3d5272"), Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 18), ZIndex = 3, Parent = b })
 			b.Activated:Connect(function()
 				if garageTab ~= t[1] then
 					HatShop.reset()
@@ -582,36 +586,75 @@ function Cars.open(ctx: any, tab: any): Instance
 				render()
 			end)
 		end
-		local y = 190
+		local y = 156
 		if garageTab == "tune" then
-			for _, u in data.UPGRADE_SLOTS do
+			-- Upgrades: one card per part, its level as chunky bars, the price on a big button.
+			local list = Ui.scroller({ Name = "Tune", Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 4, 1, -y), ZIndex = 3, Parent = pad })
+			Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
+			for i, u in data.UPGRADE_SLOTS do
 				local lvl = car.c.upgrades[u.id] or 0
-				local row = Ui.new("Frame", { Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 46), BackgroundTransparency = 1, ZIndex = 3, Parent = pad })
-				Ui.new("Frame", { Position = UDim2.new(0, 0, 1, -1), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Color3.fromHex("#e3e9f0"), BorderSizePixel = 0, ZIndex = 3, Parent = row })
-				Ui.text({ Text = u.name, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, -200, 1, 0), ZIndex = 3, Parent = row })
-				local pips = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -96, 0.5, 0), Size = UDim2.fromOffset(5 * 13, 14), BackgroundTransparency = 1, ZIndex = 3, Parent = row }, {
-					Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }),
+				local row = Ui.new("Frame", { Name = u.id, LayoutOrder = i, Size = UDim2.new(1, -8, 0, 66), BackgroundColor3 = Ui.WHITE, ZIndex = 3, Parent = list }, { Ui.corner(14), Ui.stroke(2, Kit.CARD_EDGE) })
+				Ui.text({ Text = u.name, TextSize = 20, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 7), Size = UDim2.new(1, -170, 0, 26), ZIndex = 3, Parent = row })
+				local pips = Ui.new("Frame", { Position = UDim2.fromOffset(12, 38), Size = UDim2.fromOffset(data.MAX_UPGRADE * 26, 16), BackgroundTransparency = 1, ZIndex = 3, Parent = row }, {
+					Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 				})
 				for p = 1, data.MAX_UPGRADE do
-					Ui.new("Frame", { Size = UDim2.fromOffset(10, 14), BackgroundColor3 = if p <= lvl then Color3.fromHex("#ff9f1a") else Color3.fromHex("#dfe5ea"), LayoutOrder = p, ZIndex = 3, Parent = pips }, { Ui.corner(3) })
+					local lit = p <= lvl
+					Ui.new("Frame", { Size = UDim2.fromOffset(22, 16), BackgroundColor3 = Color3.fromHex(if lit then "#ff9f1a" else "#e3e9f0"), LayoutOrder = p, ZIndex = 3, Parent = pips }, { Ui.corner(5), Ui.stroke(1.5, Color3.fromHex(if lit then "#c46a00" else "#c9d3de")) })
 				end
 				if lvl < data.MAX_UPGRADE then
 					local cost = data.upgradeCost(car.d, lvl)
 					local broke = s.coins < cost.coins or s.parts < cost.parts
-					local _, f = Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 1), Size = UDim2.fromOffset(84, 30), Parent = row }, `${Ui.commas(cost.coins)} + {cost.parts}⚙`, "green", function()
+					local _, f = Kit.price({ Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(150, 46), Parent = row }, { coins = cost.coins, parts = cost.parts }, function()
 						if broke then
 							ctx.open("need", if s.coins < cost.coins then { res = "coins", missing = cost.coins - s.coins, what = "that upgrade" } else { res = "parts", missing = cost.parts - s.parts, what = "that upgrade" })
 							return
 						end
 						Remote.act("upgradeCar", car.c.uid, u.id)
 						render()
-					end, 13)
+					end)
 					f.ZIndex = 3
 				else
-					Ui.text({ Text = "MAX", TextSize = 14, TextColor3 = Color3.fromHex("#2e7d32"), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 0), Size = UDim2.fromOffset(60, 46), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3, Parent = row })
+					Kit.chip(row, { { kind = "check", text = "MAX" } }, "#e8f5e9", "#2e7d32", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0) }, 18)
 				end
-				y += 46
 			end
+			if not car.d.bucks then
+				local value = math.floor(car.d.price * 0.5)
+				local _, sellFace = Kit.button({ Name = "Sell", LayoutOrder = 50, Size = UDim2.fromOffset(190, 42), Parent = list }, "white", { { text = "SELL" }, { kind = "coin", text = Ui.commas(value) } }, function()
+					local uid, c, d = car.c.uid, car.c, car.d
+					-- "Sell this car?" first (Confirm, Settings > Ask first > Selling a car), as the web.
+					Confirm.ask(overlay, {
+						pref = "askSell",
+						icon = "💰",
+						title = "Sell this car?",
+						ok = `Sell · ${Ui.commas(value)}`,
+						bodyHeight = 64,
+						body = function(box: Frame)
+							local thumb = Thumb.car(c.model, UDim2.fromOffset(84, 44), { color = c.color, finish = c.finish, stripe = c.stripe }, nil, c.mods, c.panels)
+							thumb.Position = UDim2.fromOffset(0, 0)
+							thumb.ZIndex = 41
+							thumb.Parent = box
+							Ui.text({ Text = d.name, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(94, 0), Size = UDim2.new(1, -94, 1, 0), ZIndex = 41, Parent = box })
+						end,
+						onOk = function()
+							Remote.act("sellCar", uid)
+							selected = nil
+							render()
+						end,
+					})
+				end, 16)
+				sellFace.ZIndex = 3
+				local label = sellFace:FindFirstChild("Line")
+				if label then
+					for _, t in label:GetChildren() do
+						if t:IsA("TextLabel") then
+							t.TextColor3 = Color3.fromHex("#c62828")
+						end
+					end
+				end
+			end
+			Ui.new("Frame", { LayoutOrder = 99, Size = UDim2.new(1, 0, 0, 6), BackgroundTransparency = 1, Parent = list })
+			return
 		elseif garageTab == "mods" then
 			local space = Ui.new("Frame", { Name = "Shop", Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 4, 1, -y), BackgroundTransparency = 1, ZIndex = 3, Parent = pad })
 			ModShop.draw(space, ctx, car.c, tryMod, function(id: string?)
@@ -655,38 +698,6 @@ function Cars.open(ctx: any, tab: any): Instance
 				end)
 			end)
 			return
-		else
-			Ui.text({ Text = "🛠 This shop is coming to Roblox soon.", Body = true, TextSize = 14, TextColor3 = Color3.fromHex("#546e7a"), TextWrapped = true, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 40), ZIndex = 3, Parent = pad })
-			y += 46
-		end
-		if not car.d.bucks then
-			local value = math.floor(car.d.price * 0.5)
-			local sell = Ui.new("TextButton", { Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(0, y + 14), Size = UDim2.fromOffset(0, 18), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, ZIndex = 3, Parent = pad })
-			Ui.text({ Text = `Sell for ${Ui.commas(value)}`, TextSize = 13, TextColor3 = Color3.fromHex("#c62828"), Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 3, Parent = sell })
-			Ui.new("Frame", { Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 1.5), BackgroundColor3 = Color3.fromHex("#c62828"), BorderSizePixel = 0, ZIndex = 3, Parent = sell })
-			-- "Sell this car?" first (Confirm, Settings > Ask first > Selling a car), as the web.
-			sell.Activated:Connect(function()
-				local uid, c, d = car.c.uid, car.c, car.d
-				Confirm.ask(overlay, {
-					pref = "askSell",
-					icon = "💰",
-					title = "Sell this car?",
-					ok = `Sell · ${Ui.commas(value)}`,
-					bodyHeight = 64,
-					body = function(box: Frame)
-						local thumb = Thumb.car(c.model, UDim2.fromOffset(84, 44), { color = c.color, finish = c.finish, stripe = c.stripe }, nil, c.mods, c.panels)
-						thumb.Position = UDim2.fromOffset(0, 0)
-						thumb.ZIndex = 41
-						thumb.Parent = box
-						Ui.text({ Text = d.name, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(94, 0), Size = UDim2.new(1, -94, 1, 0), ZIndex = 41, Parent = box })
-					end,
-					onOk = function()
-						Remote.act("sellCar", uid)
-						selected = nil
-						render()
-					end,
-				})
-			end)
 		end
 	end
 
@@ -808,18 +819,18 @@ function Cars.open(ctx: any, tab: any): Instance
 			local x = r.c
 			local lock = gate < x.unlockLevel
 			local n = owned[x.id] or 0
-			local price = if (x.bucks or 0) > 0 then `💎 {Ui.commas(x.bucks)}` else `${Ui.commas(x.price)}`
-			listItem(scroll, i, x.id, colorFor[x.id] or x.colors[1], x.name .. (if n > 0 then " ✔" else ""), if lock then `🔒 Lv {x.unlockLevel}` else `PI {r.pi} · {price}`, nil, r == row, lock, function()
+			local price: Kit.Item = if (x.bucks or 0) > 0 then { kind = "bucks", text = Ui.commas(x.bucks) } else { kind = "coin", text = Ui.commas(x.price) }
+			listItem(scroll, i, x.id, colorFor[x.id] or x.colors[1], x.name, if lock then { { kind = "lock", text = `LV {x.unlockLevel}` } } else { { text = `PI {r.pi}` }, price }, nil, r == row, lock, function()
 				lastSale = x.id
 				render()
-			end)
+			end, n > 0)
 		end
 
-		local detail = glass(content, "Detail", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 16), Size = UDim2.fromOffset(400, if rusty then 196 else 214) })
+		local detail = glass(content, "Detail", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 16), Size = UDim2.fromOffset(400, if rusty then 204 else 218) })
 		local pad = Ui.new("Frame", { Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -24, 1, -24), BackgroundTransparency = 1, ZIndex = 3, Parent = detail })
-		Ui.text({ Text = c.name, TextSize = 22, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 0, 26), ZIndex = 3, Parent = pad })
-		traits(pad, c, 34, true)
-		local dots = Ui.new("Frame", { Position = UDim2.fromOffset(2, 76), Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, ZIndex = 3, Parent = pad }, {
+		Ui.text({ Text = c.name, TextSize = 28, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, 0, 0, 32), ZIndex = 3, Parent = pad })
+		traits(pad, c, 38, true)
+		local dots = Ui.new("Frame", { Position = UDim2.fromOffset(2, 78), Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, ZIndex = 3, Parent = pad }, {
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }),
 		})
 		for i, hex in c.colors do
@@ -840,21 +851,21 @@ function Cars.open(ctx: any, tab: any): Instance
 				Ui.corner(14),
 				Ui.stroke(2.5, Color3.fromHex("#ff9f1a")),
 			})
-			Ui.text({ Text = "🔧", TextSize = 26, Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(40, 62), ZIndex = 3, Parent = box })
+			Kit.icon("tune", box, 34, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0) })
 			Ui.text({ Text = "Build Rusty's Rescue first", Body = true, Weight = "heavy", TextSize = 15, TextColor3 = LINE, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(56, 0), Size = UDim2.new(1, -200, 1, 0), ZIndex = 3, Parent = box })
-			local _, b = Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 1), Size = UDim2.fromOffset(124, 32), Parent = box }, `Build · ${Ui.commas(data.buildingDef("rescue").price)}`, "green", function()
+			local _, b = Kit.button({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(150, 44), Parent = box }, "green", { { text = "BUILD" }, { kind = "coin", text = Ui.commas(data.buildingDef("rescue").price) } }, function()
 				ctx.open("shop", "rescue")
 			end, 15)
 			b.ZIndex = 3
 		else
-			local label, kindName
+			local items: { Kit.Item }, kindName
 			if locked then
-				label, kindName = `🔒 Level {c.unlockLevel}`, "grey"
+				items, kindName = { { kind = "lock", text = `LEVEL {c.unlockLevel}` } }, "navy"
 			else
-				label = "Buy " .. (if (c.bucks or 0) > 0 then `💎 {Ui.commas(c.bucks)}` else `${Ui.commas(c.price)}`)
-				kindName = if afford(c) then "green" else "broke"
+				items = { { text = "BUY" }, if (c.bucks or 0) > 0 then { kind = "bucks", text = Ui.commas(c.bucks) } else { kind = "coin", text = Ui.commas(c.price) } }
+				kindName = if not afford(c) then "red" elseif (c.bucks or 0) > 0 then "ten" else "green"
 			end
-			Ui.buy({ Position = UDim2.fromOffset(0, 124), Size = UDim2.new(1, 0, 0, 50), Parent = pad }, label, kindName, function()
+			Kit.button({ Name = "Buy", Position = UDim2.fromOffset(0, 126), Size = UDim2.new(1, 0, 0, 52), Parent = pad }, kindName, items, function()
 				if locked then
 					ctx.open("need", { res = "level", missing = c.unlockLevel, what = c.name })
 				elseif not afford(c) then
@@ -887,7 +898,7 @@ function Cars.open(ctx: any, tab: any): Instance
 		end
 		page.BackgroundTransparency = if current == "crates" then 1 else 0
 		local s = store.useGame.getState()
-		Ui.setText(powerText, `⚡{Ui.compact(data.garagePower(s.cars))}`)
+		Ui.setText(powerText, Ui.compact(data.garagePower(s.cars)))
 		if current == "shop" then
 			sale()
 		elseif current == "book" then

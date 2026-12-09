@@ -20,6 +20,7 @@ local Panels = require(Models.Panels)
 local ColourPicker = require(script.Parent.ColourPicker)
 local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
+local Kit = require(script.Parent.GarageKit)
 
 local CustomShop = {}
 
@@ -40,7 +41,7 @@ function CustomShop.same(a: any, b: any): boolean
 end
 
 local function header(parent: Instance, order: number, text: string)
-	Ui.text({ Name = "H" .. order, Text = text, TextSize = 16, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = order, Size = UDim2.new(1, -8, 0, 24), ZIndex = 3, Parent = parent })
+	Kit.header(parent, order, text)
 end
 
 local function grid(parent: Instance, order: number, cell: UDim2, pad: number): Frame
@@ -144,51 +145,30 @@ function CustomShop.draw(parent: Instance, ctx: any, car: any, panels: any, setP
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = body })
 
 	if changed then
-		local bar = Ui.new("Frame", { Name = "TryBar", LayoutOrder = 1, Size = UDim2.new(1, -8, 0, 46), BackgroundColor3 = Color3.fromHex("#fff8e1"), ZIndex = 3, Parent = body }, {
-			Ui.corner(12),
-			Ui.stroke(1.5, Color3.fromHex("#ffcc80")),
-		})
-		local what = Ui.text({ Text = "Trying <b>custom paint</b>", Body = true, TextSize = 13, TextColor3 = Color3.fromHex("#37474f"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -230, 1, 0), ZIndex = 3, Parent = bar })
-		what.RichText = true
-		local undo = Ui.new("TextButton", { Name = "Undo", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -140, 0.5, 0), Size = UDim2.fromOffset(52, 30), BackgroundTransparency = 1, ZIndex = 3, Parent = bar })
-		Ui.text({ Text = "<u>Undo</u>", Body = true, Weight = "heavy", TextSize = 13, TextColor3 = SOFT, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = undo }).RichText = true
-		undo.Activated:Connect(function()
+		local bar, go = Kit.tryBar(body, "Custom paint", function()
 			setPanels(nil)
 		end)
-		local go = { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(126, 32), Parent = bar }
 		local _shadow, button
 		if trialFor then
-			_shadow, button = Ui.buy(go, `🏁 {trialFor.icon} {trialFor.name}`, "green", function()
+			_shadow, button = Kit.button(go, "green", { { kind = "flag", text = trialFor.name } }, function()
 				ctx.toast(`Win {trialFor.name} to unlock that pattern`)
 				ctx.open("race")
-			end, 13)
+			end, 14)
 		elseif lockedBy then
 			local first = string.split(lockedBy.name, " ")[1]
-			_shadow, button = Ui.buy(go, `🏁 {lockedBy.icon} {first}`, "green", function()
+			_shadow, button = Kit.button(go, "green", { { kind = "flag", text = first } }, function()
 				ctx.toast(`Beat {lockedBy.name} in the Race menu to win that colour`)
 				ctx.open("race")
-			end, 14)
+			end, 16)
 		else
-			local bits = {}
-			if cost.coins > 0 then
-				table.insert(bits, `${Ui.commas(cost.coins)}`)
-			end
-			if cost.bucks > 0 then
-				table.insert(bits, `💎 {cost.bucks}`)
-			end
-			local price = if #bits > 0 then table.concat(bits, " + ") else "Free"
 			local function buy()
 				local ok, done = Remote.act("paintPanels", car.uid, panels or {})
 				if ok and done then
-					ctx.toast("Fresh paint! 🎨")
+					ctx.toast("Fresh paint!")
 					setPanels(nil)
 				end
 			end
-			if cost.bucks > 0 then
-				_shadow, button = Ui.button(go, "ten", buy, { radius = 12, stroke = 2, drop = 2, dark = 0.2, strokeColor = Color3.fromHex("#4a148c"), text = price, textSize = 14, textShadow = 1.5 })
-			else
-				_shadow, button = Ui.buy(go, price, "green", buy, 14)
-			end
+			_shadow, button = Kit.price(go, { coins = cost.coins, bucks = cost.bucks }, buy)
 		end
 		button.Name = "Go"
 		button.ZIndex = 3
@@ -210,9 +190,9 @@ function CustomShop.draw(parent: Instance, ctx: any, car: any, panels: any, setP
 			Ui.corner(5),
 			Ui.stroke(1, Color3.fromHex("#546e7a")),
 		})
-		Ui.text({ Text = p.name, Body = true, Weight = "heavy", TextSize = 11, TextColor3 = if on then Color3.fromHex("#263238") else Color3.fromHex("#455a64"), Position = UDim2.fromOffset(0, 27), Size = UDim2.new(1, 0, 0, 14), ZIndex = 3, Parent = t })
+		Ui.text({ Text = p.name, Body = true, Weight = "heavy", TextSize = 13, TextColor3 = LINE, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(1, 26), Size = UDim2.new(1, -2, 0, 18), ZIndex = 3, Parent = t })
 		if panels and panels[p.id] then
-			Ui.new("Frame", { Name = "Dot", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.fromHex("#43a047"), ZIndex = 3, Parent = t }, { Ui.round() })
+			Kit.icon("check", t, 16, { Name = "Dot", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 3, 0, -3), ZIndex = 4 })
 		end
 		t.Activated:Connect(function()
 			part = p.id
@@ -222,7 +202,7 @@ function CustomShop.draw(parent: Instance, ctx: any, car: any, panels: any, setP
 
 	if info.pattern then
 		header(body, 3, "Pattern")
-		local g = grid(body, 4, UDim2.fromOffset(84, 72), 6)
+		local g = grid(body, 4, UDim2.fromOffset(84, 80), 6)
 		local list: { any } = { false }
 		for _, pt in data.PATTERNS do
 			table.insert(list, pt)
@@ -231,9 +211,9 @@ function CustomShop.draw(parent: Instance, ctx: any, car: any, panels: any, setP
 			local id: string? = if pt then pt.id else nil
 			local on = (mine and mine.pattern or nil) == id
 			local had = now and now[info.id] and now[info.id].pattern == id
-			local earn = nil
+			local earn: { Kit.Item }? = nil
 			if pt and not earned(info.id, pt) then
-				earn = if pt.mastery then `🔒 {mastery.MASTERY_TIERS[pt.mastery].icon}` else "🔒 🛣️"
+				earn = { { kind = "lock", text = if pt.mastery then mastery.MASTERY_TIERS[pt.mastery].name else "Road" } }
 			end
 			local locked = (pt and gate < pt.unlockLevel and not had) or earn ~= nil
 			local trial = if pt then shut(info.id, pt.id) else nil
@@ -242,12 +222,12 @@ function CustomShop.draw(parent: Instance, ctx: any, car: any, panels: any, setP
 				Ui.stroke(if on then 2.5 else 1.5, if on then Color3.fromHex("#ff9f1a") else Color3.fromHex("#dfe5ea")),
 			})
 			swatch(b, id, colour(info.id))
-			Ui.text({ Text = if pt then pt.name else "Solid", TextSize = 12, TextColor3 = Color3.fromHex("#37474f"), TextTransparency = if locked then 0.3 else 0, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(2, 40), Size = UDim2.new(1, -4, 0, 14), ZIndex = 3, Parent = b })
-			local foot = earn
-				or (if locked and pt then `🔒 Lv {pt.unlockLevel}` else nil)
-				or (if trial then `🏁 {trial.icon}` else nil)
-				or (if not pt or (pt.coins or 0) == 0 then "Free" elseif had then "✔" else `${Ui.commas(pt.coins)}`)
-			Ui.text({ Text = foot, Body = true, Weight = "heavy", TextSize = 11, TextColor3 = SOFT, Position = UDim2.fromOffset(0, 54), Size = UDim2.new(1, 0, 0, 14), ZIndex = 3, Parent = b })
+			Ui.text({ Text = if pt then pt.name else "Solid", Body = true, Weight = "heavy", TextSize = Kit.fitSize(if pt then pt.name else "Solid", 14, 78), TextColor3 = LINE, TextTransparency = if locked then 0.35 else 0, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(2, 39), Size = UDim2.new(1, -4, 0, 18), ZIndex = 3, Parent = b })
+			local foot: { Kit.Item } = earn
+				or (if locked and pt then { { kind = "lock", text = `LV {pt.unlockLevel}` } } else nil)
+				or (if trial then { { kind = "flag" } } else nil)
+				or (if not pt or (pt.coins or 0) == 0 then { { text = "FREE" } } elseif had then { { kind = "check" } } else { { kind = "coin", text = Ui.commas(pt.coins) } })
+			Kit.foot(b, foot, { Position = UDim2.fromOffset(0, 57), Size = UDim2.new(1, 0, 0, 18) }, 14, if locked then Color3.fromHex("#5f6f86") else LINE)
 			b.Activated:Connect(function()
 				if locked then
 					ctx.toast(if earn and pt and pt.mastery then `{pt.name}: reach {mastery.MASTERY_TIERS[pt.mastery].name} with this car` elseif earn then `{pt.name}: win it on the Trophy Road` else `{pt.name} unlocks at level {pt.unlockLevel}`)
@@ -281,7 +261,7 @@ function CustomShop.draw(parent: Instance, ctx: any, car: any, panels: any, setP
 			end)
 			if locked then
 				d.BackgroundTransparency = 0.35
-				Ui.text({ Name = "Lock", Text = "🔒", TextSize = 11, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 6, 1, 6), Size = UDim2.fromOffset(14, 14), ZIndex = 3, Parent = d })
+				Kit.lockBadge(d)
 			end
 		end
 		-- Custom Colour at the end of the row: any colour, once won.
