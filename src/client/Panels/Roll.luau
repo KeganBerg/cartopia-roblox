@@ -662,7 +662,11 @@ function Roll.open(ctx: any): Instance
 		if ok and type(got) == "table" then
 			info = got
 			draw()
-			Sfx.reward()
+			if id then
+				Sfx.roll.aura()
+			else
+				Sfx.click()
+			end
 			setResult(if id then `✨ Wearing {itemName("auras", id)}` else "Aura taken off", true)
 		else
 			setResult(if got == "none" then "You don't have that aura yet" else WHY[got] or "That didn't work. Try again.")
