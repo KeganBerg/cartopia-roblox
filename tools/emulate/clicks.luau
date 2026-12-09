@@ -1796,7 +1796,7 @@ do
 			clearFx()
 			-- The first welcome splash, as a new town sees it.
 			towns:_with(1, function()
-				store.useGame.setState({ tutorial = 0, coins = 2500, townName = "Maple Bay" })
+				store.useGame.setState({ tutorial = 0, coins = 2500, townName = "My Town" })
 			end)
 			signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
 			emu.require(client.Popups.FirstWelcome).show(hud.ctx, function() end)
