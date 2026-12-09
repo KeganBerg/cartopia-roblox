@@ -5173,6 +5173,10 @@ end
 do
 	closeRace()
 	hud.ctx.close()
+	-- A new account's saved settings, as server/Prefs sets them on join (the welcome splash waits
+	-- for them, so it never decides on an empty tips list).
+	player:SetAttribute("UiPrefs", serde.encode("json", { graphics = "auto", fps = false, flashHide = false, askLeave = true, askSell = true, tips = {} }))
+	emu.require(client.Prefs).load()
 	Emu.resumeWaits()
 	local before = bad
 	local Tut = emu.require(client.Popups.Tutorial)
