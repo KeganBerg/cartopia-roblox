@@ -99,7 +99,7 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
   if (scene.sky) {
     for (const face of ['Lf', 'Bk', 'Rt', 'Ft', 'Up', 'Dn']) sky[face] = 'data:image/png;base64,' + readFileSync(join(ROOT, 'build/sky', `${scene.sky.season}-${scene.sky.step}-${face}.png`)).toString('base64')
   }
-  writeFileSync(join(dir, 'scene.js'), `window.SCENE = ${JSON.stringify({ ...scene, meshes: used, textures, images, imageSize, sky, gui: gui ?? null, camera: camera ?? null })}`)
+  writeFileSync(join(dir, 'scene.js'), `window.SCENE = ${JSON.stringify({ ...scene, meshes: used, textures, images, imageSize, sky, gui: gui ?? null, camera: camera ?? null, topbar: !!process.env.TOPBAR })}`)
   writeFileSync(join(dir, 'scene.html'), PAGE)
   const server = createServer((q, r) => {
     const f = join(dir, decodeURIComponent(new URL(q.url, 'http://x').pathname))
@@ -592,6 +592,15 @@ if (S.gui) {
   }
   // A screen's top-level frames stack by ZIndex too (GetChildren order isn't creation order in Lune).
   for (const [n] of nodes.map((n, i) => [n, i]).sort((a, b) => (a[0].z ?? 1) - (b[0].z ?? 1) || a[1] - b[1])) if (!n.billboard) draw(n)
+}
+// TOPBAR=1: Roblox's own menu and chat buttons over the top bar's left end (12 px in, 44 px
+// round buttons on a dark pill), so a preview shows what they cover.
+if (S.topbar) {
+  const ui = document.getElementById('ui')
+  const pill = document.createElement('div')
+  Object.assign(pill.style, { left: '12px', top: '7px', width: '88px', height: '44px', borderRadius: '22px', background: 'rgba(18,18,21,0.72)', zIndex: 99999, justifyContent: 'space-around', color: '#fff', fontFamily: 'system-ui', fontSize: '20px' })
+  pill.innerHTML = '<span>&#9776;</span><span>&#128172;</span>'
+  ui.append(pill)
 }
 await document.fonts.ready
 await new Promise((r) => setTimeout(r, 300))

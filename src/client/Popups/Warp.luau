@@ -306,10 +306,15 @@ function Warp.start(ctx: any)
 	end
 
 	-- The HUD's 🌀 WARP button, over the free camera button in the right-hand column.
-	local holder = Ui.new("Frame", { Name = "Warp", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -26, 1, -410), Size = UDim2.fromOffset(60, 72), BackgroundTransparency = 1, Parent = ctx.gui })
-	local _, face = Ui.button({ Name = "WarpButton", Position = UDim2.fromOffset(2.5, 5.5), Size = UDim2.fromOffset(55, 55), Parent = holder }, "friends", pick, { radius = 16, stroke = 2.5, drop = 3 })
-	local spin = Ui.text({ Name = "Icon", Text = "🌀", TextSize = 30, Size = UDim2.fromScale(1, 1), Parent = face })
-	Ui.text({ Text = "WARP", TextSize = 13, Position = UDim2.fromOffset(-10, 60), Size = UDim2.new(1, 20, 0, 14), Shadow = 2, Stroke = 0.6, Parent = holder })
+	-- (Same tile as the rest of the column, no words under it: a held tap or hover names it.)
+	local tile = ctx.tile or 56
+	local holder = Ui.new("Frame", { Name = "Warp", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -22, 1, -410), Size = UDim2.fromOffset(60, tile + 5), BackgroundTransparency = 1, Parent = ctx.gui })
+	local _, face = Ui.button({ Name = "WarpButton", Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(tile, tile), Parent = holder }, "friends", pick, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6 })
+	local spin = Ui.text({ Name = "Icon", Text = "🌀", TextSize = 32, Size = UDim2.fromScale(1, 1), Parent = face })
+	face:SetAttribute("Tip", "Warp")
+	if ctx.column then
+		ctx.column(holder, 4)
+	end
 	-- Shown with the HUD's Drive button (hidden while editing, in the tutorial, or picking a plot).
 	local drive = ctx.gui:FindFirstChild("Walk") :: GuiObject?
 	local function showButton()

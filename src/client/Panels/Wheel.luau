@@ -258,6 +258,7 @@ function Wheel.open(ctx: any): Instance
 		Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 1) }) }),
 	})
 	local title = Ui.text({ Name = "Title", Text = "🎡 Daily Spin", TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -300, 0, 42), Shadow = 2, ShadowColor = Ui.BLACK, ShadowTransparency = 0.65, ZIndex = 21, Parent = top })
+	Ui.clearTopLeft(title, 14)
 	local wallet = Ui.new("Frame", { Name = "Wallet", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -66, 0, 16), Size = UDim2.fromOffset(240, 28), BackgroundTransparency = 1, ZIndex = 21, Parent = top }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
@@ -394,7 +395,7 @@ function Wheel.open(ctx: any): Instance
 		local changed = isWide ~= wide or dock == nil
 		wide = isWide
 		shop.setWide(wide)
-		title.TextSize = if vp.Y < 500 then 16 elseif vp.X >= 900 then 24 else 20
+		Ui.setTextSize(title, if vp.Y < 500 then 16 elseif vp.X >= 900 then 24 else 20)
 		if phase ~= "won" and changed then
 			buildDock(vp)
 		elseif dock then

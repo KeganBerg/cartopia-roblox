@@ -255,7 +255,9 @@ local function carsTab(list: Instance, shop: any, buy: (any) -> (), alive: () ->
 			local st = stage(face, car, { Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 0, 120) })
 			badge(st, `{pi} PI`, { Position = UDim2.fromOffset(6, 6) })
 			badge(st, `+ {Ui.compact(p.bucks)} 💎`, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 6) })
-			Ui.text({ Text = car.name, TextSize = 17, TextColor3 = LINE, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(6, 130), Size = UDim2.new(1, -12, 0, 24), Parent = face })
+			-- A long name shrinks to fit the card rather than losing its end.
+			local nameText = Ui.text({ Text = car.name, TextSize = 17, TextScaled = true, TextColor3 = LINE, Position = UDim2.fromOffset(6, 132), Size = UDim2.new(1, -12, 0, 20), Parent = face })
+			Ui.new("UITextSizeConstraint", { MaxTextSize = 17, MinTextSize = 11, Parent = nameText })
 			local tag = p.tag or (if tier == "New" then "Pack only" else tier)
 			Ui.text({ Text = tag:upper(), TextSize = 12, TextColor3 = Color3.fromHex(if p.tag then "#e65100" elseif tier == "Hyper" then "#00838f" elseif tier == "Super" then "#c62828" else "#5e35b1"), Position = UDim2.fromOffset(6, 154), Size = UDim2.new(1, -12, 0, 16), Parent = face })
 			buyButton(face, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -20, 0, 40) }, p, info, buy)

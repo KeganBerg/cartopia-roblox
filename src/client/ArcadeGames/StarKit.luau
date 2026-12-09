@@ -371,7 +371,8 @@ local CHIP = Color3.fromRGB(27, 31, 36)
 function Kit.topBar(gui: ScreenGui, title: string, onClose: () -> ())
 	local bar = Ui.new("Frame", { Name = "Top", Size = UDim2.new(1, 0, 0, 70), BackgroundColor3 = Color3.fromRGB(10, 30, 60), BackgroundTransparency = 0, BorderSizePixel = 0, ZIndex = 5, Parent = gui })
 	Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.45, 1), Parent = bar })
-	Ui.text({ Name = "Title", Text = title, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -80, 0, 40), Shadow = 2, ShadowColor = Color3.new(0, 0, 0), ShadowTransparency = 0.65, ZIndex = 6, Parent = bar })
+	local topTitle = Ui.text({ Name = "Title", Text = title, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -80, 0, 40), Shadow = 2, ShadowColor = Color3.new(0, 0, 0), ShadowTransparency = 0.65, ZIndex = 6, Parent = bar })
+	Ui.clearTopLeft(topTitle, 14)
 	Ui.closeButton({ Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 6), Size = UDim2.fromOffset(44, 44), ZIndex = 6, Parent = bar }, onClose)
 end
 

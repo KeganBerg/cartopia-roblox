@@ -144,10 +144,7 @@ function Hud.start()
 		scale.Scale = s
 		root.Size = UDim2.fromOffset(view.X / s, view.Y / s)
 		-- Roblox's own buttons (menu, chat) sit in the top bar's left end: start below them there.
-		local ok, inset = pcall(function()
-			return GuiService.TopbarInset
-		end)
-		local top = if ok and inset then inset.Height else 0
+		local _, top = Ui.topbarInset()
 		left.Position = UDim2.fromOffset(10, 10 + (if top > 0 then top / s - 4 else 0))
 	end
 	fit()
@@ -197,6 +194,9 @@ function Hud.start()
 		end,
 		-- The HUD counter a collected reward flies into (set once the counters are made).
 		flyTarget = (nil :: any) :: (string) -> GuiObject?,
+		-- The right-hand column: a tile holder joins it with ctx.column(frame, order, height?).
+		column = (nil :: any) :: (GuiObject, number, number?) -> (),
+		tile = 56,
 		-- The menu open now, by the web's panel name (nil over the plain town).
 		panel = function(): string?
 			return if open and open.Parent then current else nil
@@ -446,8 +446,36 @@ function Hud.start()
 		local s = store.useGame.getState()
 		Placement.edit(root, ctx, if (s.tutorial or 99) >= 99 then nil else "move")
 	end)
-	local race = Ui.new("Frame", { Name = "Race", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -10), Size = UDim2.fromOffset(84, 66 + 5), BackgroundTransparency = 1, Parent = root })
-	local _, raceFace = Ui.button({ Position = UDim2.fromOffset(3, 8), Size = UDim2.fromOffset(84, 61), Parent = race }, "green", function()
+	-- ── The right-hand column: Race at the foot, then Goals, Collect All, Drive, the free camera
+	-- and Warp, every tile the same size on one centre line, evenly spaced, no words under them.
+	-- Hidden tiles close the gap (restack).
+	local COL_RIGHT = 10 + 42 -- the column's centre line, from the right edge (Race is 84 wide)
+	local TILE = 56
+	local TILE_H = TILE + 5 -- with its drop
+	local COL_GAP = 12
+	local column: { { frame: GuiObject, order: number, height: number } } = {}
+	local function restack()
+		table.sort(column, function(a, b)
+			return a.order < b.order
+		end)
+		local y = 10 + 61 + 5 + COL_GAP -- above Race
+		for _, it in column do
+			if it.frame.Visible then
+				it.frame.Position = UDim2.new(1, -(COL_RIGHT - 30), 1, -y)
+				y += it.height + COL_GAP
+			end
+		end
+	end
+	-- A tile holder (60 wide, the tile at x 2) joins the column at `order` (1 = lowest).
+	local function joinColumn(frame: GuiObject, order: number, height: number?)
+		frame.AnchorPoint = Vector2.new(1, 1)
+		table.insert(column, { frame = frame, order = order, height = height or TILE_H })
+		frame:GetPropertyChangedSignal("Visible"):Connect(restack)
+		restack()
+	end
+	ctx.column = joinColumn
+	local race = Ui.new("Frame", { Name = "Race", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -10), Size = UDim2.fromOffset(84, 66), BackgroundTransparency = 1, Parent = root })
+	local _, raceFace = Ui.button({ Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(84, 61), Parent = race }, "green", function()
 		openPanel("race")
 	end, { radius = 18, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.55, shade = 0.82 })
 	raceFace:SetAttribute("Tut", "race")
@@ -456,10 +484,10 @@ function Hud.start()
 
 	-- Drive: hops in your race car to drive round the shared world (server/Drive), with the camera
 	-- behind it; My Town always brings you back to the view over your own town, wherever you were.
-	local walk = Ui.new("Frame", { Name = "Walk", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -26, 1, -250), Size = UDim2.fromOffset(60, 78), BackgroundTransparency = 1, Parent = root })
-	local walkLabel: TextLabel
+	local walk = Ui.new("Frame", { Name = "Walk", AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(60, TILE_H), BackgroundTransparency = 1, Parent = root })
+	joinColumn(walk, 2)
 	local walkIcon: GuiObject? = nil
-	local _, walkFace = Ui.button({ Name = "WalkButton", Position = UDim2.fromOffset(2.5, 5.5), Size = UDim2.fromOffset(55, 55), Parent = walk }, "gem", function()
+	local _, walkFace = Ui.button({ Name = "WalkButton", Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(TILE, TILE), Parent = walk }, "gem", function()
 		TownCamera.setWalking(not TownCamera.isWalking())
 	end, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6 })
 	-- The car (or the town), centred in the tile: a baked picture, as emoji sit high and to one side.
@@ -472,10 +500,11 @@ function Hud.start()
 		walkIcon.Position = UDim2.fromScale(0.5, 0.5)
 	end
 	setWalkIcon("car")
-	walkLabel = Ui.text({ Text = "DRIVE", TextSize = 15, Position = UDim2.fromOffset(-10, 63), Size = UDim2.new(1, 20, 0, 16), Shadow = 2, Stroke = 1.5, StrokeColor = LINE, Parent = walk })
+	-- (No words under the tile: the icon says it, and a held tap or hover names it.)
+	walkFace:SetAttribute("Tip", "Drive")
 	TownCamera.onWalking(function(on: boolean)
 		setWalkIcon(if on then "town" else "car")
-		Ui.setText(walkLabel, if on then "MY TOWN" else "DRIVE")
+		walkFace:SetAttribute("Tip", if on then "My Town" else "Drive")
 		-- The server puts them in their car, or takes them out and back home.
 		-- (A walk on foot from the Warp menu stays on foot.)
 		if not on or (Players.LocalPlayer:GetAttribute("Driving") ~= true and not TownCamera.isFootWalk()) then
@@ -485,9 +514,10 @@ function Hud.start()
 	-- The free camera (the web's FreeCamButton): swaps the bird's-eye view for one you can zoom,
 	-- pan, turn and tilt down to street level; tapped again, back to the bird's-eye view. It sits
 	-- over Drive, which it leaves as it is. The first couple of times a toast says how to steer.
-	local cam = Ui.new("Frame", { Name = "FreeCam", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -26, 1, -334), Size = UDim2.fromOffset(60, 62), BackgroundTransparency = 1, Parent = root })
+	local cam = Ui.new("Frame", { Name = "FreeCam", AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(60, TILE_H), BackgroundTransparency = 1, Parent = root })
+	joinColumn(cam, 3)
 	local camTips = 0
-	local _, camFace = Ui.button({ Name = "FreeCamButton", Position = UDim2.fromOffset(2.5, 5.5), Size = UDim2.fromOffset(55, 55), Parent = cam }, "navy", function()
+	local _, camFace = Ui.button({ Name = "FreeCamButton", Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(TILE, TILE), Parent = cam }, "navy", function()
 		local on = not TownCamera.isFree()
 		TownCamera.setFree(on)
 		if on and TownCamera.isFree() and camTips < 2 then
@@ -553,6 +583,7 @@ function Hud.start()
 	-- only while the free camera is on.
 	local shotDock = ShotMode.dock(root, ctx)
 	shotDock.Visible = false
+	joinColumn(shotDock, 9, TILE_H * 2 + COL_GAP)
 	TownCamera.onFree(function(on: boolean)
 		shotDock.Visible = on and cam.Visible
 	end)
@@ -567,8 +598,10 @@ function Hud.start()
 		end
 	end)
 
-	local dock = Ui.new("Frame", { Name = "Dock", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -26, 1, -104), Size = UDim2.fromOffset(60, 136), BackgroundTransparency = 1, Parent = root })
-	local _, goalsFace = Ui.button({ Name = "Goals", Position = UDim2.fromOffset(2.5, 2.5 + 3), Size = UDim2.fromOffset(55, 55), Parent = dock }, "garage", function()
+	-- Goals over Collect All, one block of the column.
+	local dock = Ui.new("Frame", { Name = "Dock", AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(60, TILE_H * 2 + COL_GAP), BackgroundTransparency = 1, Parent = root })
+	joinColumn(dock, 1, TILE_H * 2 + COL_GAP)
+	local _, goalsFace = Ui.button({ Name = "Goals", Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(TILE, TILE), Parent = dock }, "garage", function()
 		openPanel("goals")
 	end, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6 })
 	Icons.draw("goals", goalsFace, 34, Ui.WHITE, Color3.fromHex("#3e86ea"), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
@@ -578,7 +611,7 @@ function Hud.start()
 	local goalBadgeText = Ui.text({ Text = "", TextSize = 12, Size = UDim2.fromScale(1, 1), Parent = goalBadge })
 	-- The gift bell (web GiftBell): friends' helps, gifts and new postcards waiting (server/Mail
 	-- keeps the count in the player's "Mail" attribute). Opens the mail once a session by itself.
-	local bell = Ui.new("Frame", { Name = "GiftBell", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -96, 1, -207), Size = UDim2.fromOffset(50, 50), BackgroundTransparency = 1, Visible = false, Parent = root })
+	local bell = Ui.new("Frame", { Name = "GiftBell", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -94, 1, -194), Size = UDim2.fromOffset(50, 50), BackgroundTransparency = 1, Visible = false, Parent = root })
 	local _, bellFace = Ui.button({ Name = "Bell", Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(48, 48), Parent = bell }, "chat", function()
 		openPanel("gifts")
 	end, { radius = 14, stroke = 3, drop = 4, dark = 0.3 })
@@ -588,7 +621,7 @@ function Hud.start()
 	local mailShown = false
 	-- The challenge bell (web ChallengeBell): live drag races other players here have asked for
 	-- (client/LiveDuels). It sits beside the gift bell, or in its place when there's no mail.
-	local duelBell = Ui.new("Frame", { Name = "RaceBell", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -96, 1, -207), Size = UDim2.fromOffset(50, 50), BackgroundTransparency = 1, Visible = false, Parent = root })
+	local duelBell = Ui.new("Frame", { Name = "RaceBell", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -94, 1, -194), Size = UDim2.fromOffset(50, 50), BackgroundTransparency = 1, Visible = false, Parent = root })
 	local _, duelFace = Ui.button({ Name = "Bell", Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(48, 48), Parent = duelBell }, "garage", function()
 		openPanel("invites")
 	end, { radius = 14, stroke = 3, drop = 4, dark = 0.3 })
@@ -598,17 +631,18 @@ function Hud.start()
 	local duelsSeen = 0
 	-- After the welcome-back and daily screens have had their turn.
 	local startedAt = os.clock()
-	local collectShadow, collect = Ui.shadowed({ Name = "CollectAll", Position = UDim2.fromOffset(3, 76 + 4), Size = UDim2.fromOffset(54, 54), Parent = dock }, { radius = 27, stroke = 3, drop = 4, dark = 0.3, class = "TextButton", color = Color3.fromHex("#ffca28") })
+	local collectShadow, collect = Ui.shadowed({ Name = "CollectAll", Position = UDim2.fromOffset(2, TILE_H + COL_GAP), Size = UDim2.fromOffset(TILE, TILE), Parent = dock }, { radius = 16, stroke = 3, drop = 5, dark = 0.3, class = "TextButton", color = Color3.fromHex("#ffca28") })
 	local _ = collectShadow
 	local inner = Ui.new("Frame", { Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 1, -4), BackgroundColor3 = Ui.WHITE, ZIndex = 0, Parent = collect }, {
-		Ui.round(),
+		Ui.corner(14),
 		Ui.new("UIGradient", { Rotation = 70, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromHex("#fff3b0")), ColorSequenceKeypoint.new(0.6, Color3.fromHex("#ffc21a")), ColorSequenceKeypoint.new(1, Color3.fromHex("#f39b00")) }) }),
 	})
 	local bolt = Icons.draw("bolt", collect, 30, Color3.fromHex("#7a4a00"), nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	TapTip.hold(collect, "Do it all: fix, fuel, collect, restart")
 	local readyBadge = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 7, 0, -7), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = Color3.fromHex("#e53935"), Visible = false, ZIndex = 3, Parent = collect }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
 	local readyText = Ui.text({ Text = "", TextSize = 12, Size = UDim2.fromScale(1, 1), Parent = readyBadge })
-	local coolChip = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -5), Size = UDim2.fromOffset(34, 16), BackgroundColor3 = Color3.fromHex("#263238"), Visible = false, ZIndex = 3, Parent = collect }, { Ui.corner(8) })
+	-- The recharge countdown: a corner badge on the tile (as Goals' count), not words under it.
+	local coolChip = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 8, 1, 6), Size = UDim2.fromOffset(32, 18), BackgroundColor3 = Color3.fromHex("#263238"), Visible = false, ZIndex = 3, Parent = collect }, { Ui.corner(9), Ui.stroke(2, Ui.WHITE) })
 	local coolText = Ui.text({ Text = "", TextSize = 12, Size = UDim2.fromScale(1, 1), Parent = coolChip })
 	-- The server keeps Collect All to once a minute; the ring greys while it recharges.
 	local lastCollect = -math.huge
