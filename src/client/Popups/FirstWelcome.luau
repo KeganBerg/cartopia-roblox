@@ -140,23 +140,21 @@ local function show(ctx: any, done: () -> ())
 	})
 	local glow = Fly.glow(tf, 22, Color3.fromHex("#fff59d"))
 	glow.ZIndex = 4
-	-- The coin and the amount as one group, centred in the tile below the ribbon: the coin on the
-	-- left, the number over COINS on the right, both centred in a column sized for the final total
-	-- (so nothing shifts as it counts up).
+	-- The coin and the amount side by side, centred in the tile below the ribbon. No "COINS"
+	-- label: the coin says it. The number's box is sized for the final total, so nothing shifts
+	-- as it counts up.
 	local finalText = Ui.commas(coins)
-	local NUM, COIN, GAP = 60, 80, 14
-	local colW = math.max(Ui.textWidth(finalText, NUM), Ui.textWidth("COINS", 24)) + 12
-	local groupW = COIN + GAP + colW
+	local NUM, COIN, GAP = 64, 84, 12
+	local numW = Ui.textWidth(finalText, NUM) + 10
+	local groupW = COIN + GAP + numW
 	local gx = math.floor((PW - groupW) / 2)
-	local top, bottom = 24, PH - 10 -- clear of the ribbon, and of the tile's bottom lip
+	local top, bottom = 20, PH - 8 -- clear of the ribbon, and of the tile's bottom lip
 	local mid = math.floor((top + bottom) / 2)
 	local coinHolder = Ui.new("Frame", { Name = "CoinHolder", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(gx, mid), Size = UDim2.fromOffset(COIN, COIN), BackgroundTransparency = 1, ZIndex = 5, Parent = tf })
 	local coin = Icons.picture("coin", coinHolder, COIN)
 	coin.ZIndex = 5
-	local blockH = 64 + 26
-	local by = mid - math.floor(blockH / 2)
-	local amount = Ui.text({ Name = "Amount", Text = if Juice.reduced() then finalText else "0", TextSize = NUM, Position = UDim2.fromOffset(gx + COIN + GAP, by), Size = UDim2.fromOffset(colW, 64), Stroke = 3.5, StrokeColor = BROWN, Shadow = 5, ShadowColor = BROWN, ZIndex = 6, Parent = tf })
-	Ui.text({ Name = "Coins", Text = "COINS", TextSize = 24, TextColor3 = BROWN, Position = UDim2.fromOffset(gx + COIN + GAP, by + 64), Size = UDim2.fromOffset(colW, 26), ZIndex = 6, Parent = tf })
+	-- (The outlined number's shadow hangs 5 below: lift it by half that so the pair looks centred.)
+	local amount = Ui.text({ Name = "Amount", Text = if Juice.reduced() then finalText else "0", TextSize = NUM, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(gx + COIN + GAP, mid + 2), Size = UDim2.fromOffset(numW, 70), Stroke = 3.5, StrokeColor = BROWN, Shadow = 5, ShadowColor = BROWN, ZIndex = 6, Parent = tf })
 	-- The red ribbon over its top edge.
 	local ribbon, ribbonFace = Ui.shadowed({ Name = "Ribbon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(200, 36), ZIndex = 8, Parent = card }, { radius = 18, stroke = 3, drop = 3, colors = "red" })
 	local _r = ribbon
@@ -166,7 +164,7 @@ local function show(ctx: any, done: () -> ())
 	local lastTick = -1
 	Motion.loop(tf, function(t: number)
 		burst.Rotation = t * 18
-		coinHolder.Position = UDim2.fromOffset(gx, mid + math.round(math.sin(t * 3) * 4))
+		coinHolder.Position = UDim2.fromOffset(gx, mid + math.round(math.sin(t * 3) * 3))
 		if counted then
 			return
 		end
