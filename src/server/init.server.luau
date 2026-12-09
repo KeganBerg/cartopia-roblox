@@ -113,6 +113,8 @@ local Rolls = require(script.Rolls)
 local BossClaims = require(script.BossClaims)
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local Trades = require(script.Trades)
+local QuestHooks = require(script.QuestHooks)
+local WorldQuests = require(ReplicatedStorage.Shared:WaitForChild("WorldQuests")) :: any
 
 local AUTOSAVE = 5 * 60 -- seconds; well inside Saves.LOCK_TTL
 local TICK = 1 -- seconds between town clock ticks, as on the web
@@ -648,6 +650,49 @@ local function push(player: Player, force: boolean?)
 			end
 		end
 	end
+end
+
+-- World quests (shared/WorldQuests): the stats the server modules count (server/QuestHooks) go
+-- into the town's s.stats, where Daily and Weekly Goals read them.
+QuestHooks.sink = function(userId: number, stat: string, n: number, set: boolean?): boolean
+	if not towns:isOpen(userId) then
+		return false
+	end
+	local useGame = (require(Game.store) :: any).useGame
+	local changed = false
+	local ok, err = pcall(towns._with, towns, userId, function(s: any)
+		local stats = table.clone(s.stats or {})
+		local v = if set then n else (tonumber(stats[stat]) or 0) + n
+		if stats[stat] ~= v then
+			stats[stat] = v
+			changed = true
+		end
+		-- Every key already found but this week's goals ask for one (drawn before we knew): it
+		-- counts as done, since there's none left to find.
+		if set and stat == "goldenKeysAll" and v >= WorldQuests.KEYS_TOTAL then
+			for _, slot in (type(s.quests) == "table" and s.quests.weekly) or {} do
+				if slot.id == "w_key" then
+					local base = s.quests.weekBase or {}
+					if (tonumber(stats.goldenKeys) or 0) - (tonumber(base.goldenKeys) or 0) < slot.n then
+						stats.goldenKeys = (tonumber(base.goldenKeys) or 0) + slot.n
+						changed = true
+					end
+				end
+			end
+		end
+		if changed then
+			useGame.setState({ stats = stats })
+		end
+	end)
+	if not ok then
+		warn(`[Cartopia] quest stat {stat}: {err}`)
+		return false
+	end
+	local player = Players:GetPlayerByUserId(userId)
+	if changed and player then
+		push(player)
+	end
+	return true
 end
 
 -- A kart party's prizes reach the town's snapshot at once.
@@ -1200,6 +1245,7 @@ Players.PlayerAdded:Connect(function(player)
 	purchases:load(player.UserId, receipts)
 	local newPlayer = data == nil
 	towns:open(player.UserId, data)
+	QuestHooks.flush(player.UserId)
 	pcall(crewPoints, player.UserId)
 	-- Joined from a friend's invite with no town yet: theirs (server/Invites). Then any invite
 	-- gems waiting, now and every couple of minutes (other servers can't tell this one).
@@ -2719,6 +2765,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 		elseif op == "roll" then
 			local got, why = rolls:roll(player.UserId)
 			if got then
+				QuestHooks.count(player.UserId, "luckyRolls", 1)
 				got.info = rolls:info(player.UserId)
 			end
 			return got, why

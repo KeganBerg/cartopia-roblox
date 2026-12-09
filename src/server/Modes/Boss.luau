@@ -121,6 +121,16 @@ function Boss.finish(self: any, s: any, p: any, won: boolean, myTime: number, _t
 		cur.losses += 1
 	end
 	local state = bosses(self).after(cur.wins, cur.losses)
+	-- The world quests (shared/WorldQuests): every boss race, and every series won.
+	do
+		local st = useGame.getState()
+		local stats = table.clone(st.stats or {})
+		stats.bossRaces = (stats.bossRaces or 0) + 1
+		if state == "won" then
+			stats.bossWins = (stats.bossWins or 0) + 1
+		end
+		useGame.setState({ stats = stats })
+	end
 	local out: any = { boss = e.boss, week = e.week, wins = cur.wins, losses = cur.losses, state = state }
 	if won and m.boards and m.boards.boss then
 		local car = m.raceCar.raceCarOf(s.cars, s.raceCar)

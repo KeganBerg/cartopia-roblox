@@ -22,6 +22,26 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 	local RunService = game:GetService("RunService")
 	local HttpService = game:GetService("HttpService")
 	local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+	local QuestHooks = require(script.Parent.QuestHooks) :: any
+	-- Taking part in an event counts once per event per hour for the world quests
+	-- (shared/WorldQuests "Join # hourly Hub events").
+	local joinedAt: { [string]: boolean } = {}
+	local function joined(player: Player, kind: string)
+		local key = `{player.UserId}:{kind}:{math.floor(os.time() / 3600)}`
+		if joinedAt[key] then
+			return
+		end
+		joinedAt[key] = true
+		QuestHooks.count(player.UserId, "hubEvents", 1)
+	end
+	Players.PlayerRemoving:Connect(function(player: Player)
+		local prefix = `{player.UserId}:`
+		for k in joinedAt do
+			if string.sub(k, 1, #prefix) == prefix then
+				joinedAt[k] = nil
+			end
+		end
+	end)
 	local Ev = require(Shared:WaitForChild("HubEvents")) :: any
 	local HubRace = require(script.Parent.HubRace) :: any
 
@@ -216,6 +236,7 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 				end
 				if not mine and here and not bays[here].owner and flatSpeed(root) < 4 then
 					bays[here].owner, bays[here].name, bays[here].at = player.UserId, player.DisplayName, now()
+					joined(player, "meet")
 					remote:FireClient(player, { op = "toast", text = `🚗 You're in bay {here}! Hop out and vote for the other cars.` })
 				end
 			elseif mine then
@@ -318,6 +339,9 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 			return
 		end
 		for _, e in events do
+			if e.op == "count" then
+				joined(player, "gp")
+			end
 			trial:FireClient(player, e)
 		end
 	end
@@ -489,6 +513,7 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 				return
 			end
 			lastThrow[player.UserId] = t
+			joined(player, "snow")
 			local dir = arg :: Vector3
 			if dir.Magnitude < 1e-3 or dir.Magnitude ~= dir.Magnitude then
 				return
