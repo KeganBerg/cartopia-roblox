@@ -44,7 +44,7 @@ local function show(ctx: any, done: () -> ())
 	Prefs.seeTip(FirstWelcome.KEY)
 	local overlay: Instance
 	local leaving = false
-	local W, H = 540, 434
+	local W, H = 540, 452
 	local card: Frame
 	local coins = s.coins or 0
 	local function close(from: GuiObject?)
@@ -90,18 +90,18 @@ local function show(ctx: any, done: () -> ())
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 38, MinTextSize = 20, Parent = title })
 	y += 50
 	Kit.line(card, "Your town is ready. Build it up, collect cars and race!", y, 17, Color3.fromHex("#37474f"))
-	y += 64
+	y += 76
 
 	-- ── The prize: a glowing gold tile on a turning sunburst, the coins counting up ────────────
 	local PW, PH = 340, 150
 	local BROWN = Color3.fromHex("#6d3b00")
 	-- A deep blue stage behind it (a CanvasGroup, so the turning rays stay inside its corners).
-	local stage = Ui.new("CanvasGroup", { Name = "Stage", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y - 20), Size = UDim2.fromOffset(W - 44, PH + 40), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 2, Parent = card }, {
+	local stage = Ui.new("CanvasGroup", { Name = "Stage", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y - 36), Size = UDim2.fromOffset(W - 44, PH + 58), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 2, Parent = card }, {
 		Ui.corner(20),
 		Ui.gradient("#3b5fa0", "#1c2e52"),
 	})
 	-- A warm glow in the middle of the stage.
-	Ui.new("Frame", { Name = "Halo", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(PW + 60, PH + 60), BackgroundColor3 = Color3.fromHex("#ffca28"), BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 2, Parent = stage }, {
+	Ui.new("Frame", { Name = "Halo", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -2), Size = UDim2.fromOffset(PW + 60, PH + 60), BackgroundColor3 = Color3.fromHex("#ffca28"), BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 2, Parent = stage }, {
 		Ui.round(),
 		Ui.new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }),
 	})
@@ -132,19 +132,29 @@ local function show(ctx: any, done: () -> ())
 	local _t = tile
 	local tf = tileFace :: GuiObject
 	-- A shine across its top half, and a gold ring breathing round it.
-	Ui.new("Frame", { Name = "Gloss", Position = UDim2.fromOffset(6, 5), Size = UDim2.new(1, -12, 0.42, 0), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 4, Parent = tf }, {
+	Ui.new("Frame", { Name = "Gloss", Position = UDim2.fromOffset(8, 6), Size = UDim2.new(1, -16, 0.34, 0), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.72, BorderSizePixel = 0, ZIndex = 4, Parent = tf }, {
 		Ui.corner(18),
 		Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.1, 1) }),
 	})
 	local glow = Fly.glow(tf, 22, Color3.fromHex("#fff59d"))
 	glow.ZIndex = 4
-	-- The big coin, bobbing.
-	local coinHolder = Ui.new("Frame", { Name = "CoinHolder", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 20, 0.5, 4), Size = UDim2.fromOffset(92, 92), BackgroundTransparency = 1, ZIndex = 5, Parent = tf })
-	local coin = Icons.picture("coin", coinHolder, 92)
+	-- The coin and the amount as one group, centred in the tile below the ribbon: the coin on the
+	-- left, the number over COINS on the right, both centred in a column sized for the final total
+	-- (so nothing shifts as it counts up).
+	local finalText = Ui.commas(coins)
+	local NUM, COIN, GAP = 60, 80, 14
+	local colW = math.max(Ui.textWidth(finalText, NUM), Ui.textWidth("COINS", 24)) + 12
+	local groupW = COIN + GAP + colW
+	local gx = math.floor((PW - groupW) / 2)
+	local top, bottom = 24, PH - 10 -- clear of the ribbon, and of the tile's bottom lip
+	local mid = math.floor((top + bottom) / 2)
+	local coinHolder = Ui.new("Frame", { Name = "CoinHolder", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(gx, mid), Size = UDim2.fromOffset(COIN, COIN), BackgroundTransparency = 1, ZIndex = 5, Parent = tf })
+	local coin = Icons.picture("coin", coinHolder, COIN)
 	coin.ZIndex = 5
-	-- The amount: big chunky white numbers with a brown outline, counting up from 0.
-	local amount = Ui.text({ Name = "Amount", Text = if Juice.reduced() then Ui.commas(coins) else "0", TextSize = 62, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(122, 22), Size = UDim2.fromOffset(PW - 132, 66), Stroke = 3.5, StrokeColor = BROWN, Shadow = 5, ShadowColor = BROWN, ZIndex = 6, Parent = tf })
-	Ui.text({ Name = "Coins", Text = "COINS", TextSize = 26, TextColor3 = BROWN, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(126, 92), Size = UDim2.fromOffset(PW - 136, 30), ZIndex = 6, Parent = tf })
+	local blockH = 64 + 26
+	local by = mid - math.floor(blockH / 2)
+	local amount = Ui.text({ Name = "Amount", Text = if Juice.reduced() then finalText else "0", TextSize = NUM, Position = UDim2.fromOffset(gx + COIN + GAP, by), Size = UDim2.fromOffset(colW, 64), Stroke = 3.5, StrokeColor = BROWN, Shadow = 5, ShadowColor = BROWN, ZIndex = 6, Parent = tf })
+	Ui.text({ Name = "Coins", Text = "COINS", TextSize = 24, TextColor3 = BROWN, Position = UDim2.fromOffset(gx + COIN + GAP, by + 64), Size = UDim2.fromOffset(colW, 26), ZIndex = 6, Parent = tf })
 	-- The red ribbon over its top edge.
 	local ribbon, ribbonFace = Ui.shadowed({ Name = "Ribbon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(200, 36), ZIndex = 8, Parent = card }, { radius = 18, stroke = 3, drop = 3, colors = "red" })
 	local _r = ribbon
@@ -154,7 +164,7 @@ local function show(ctx: any, done: () -> ())
 	local lastTick = -1
 	Motion.loop(tf, function(t: number)
 		burst.Rotation = t * 18
-		coinHolder.Position = UDim2.new(0, 20, 0.5, 4 + math.round(math.sin(t * 3) * 4))
+		coinHolder.Position = UDim2.fromOffset(gx, mid + math.round(math.sin(t * 3) * 4))
 		if counted then
 			return
 		end
@@ -177,7 +187,7 @@ local function show(ctx: any, done: () -> ())
 			end
 		end
 	end)
-	y += PH + 40
+	y += PH + 46
 	local button: Frame
 	button = Kit.button(card, "Collect!", 0, y, 250, 54, "green", function()
 		close(button)
