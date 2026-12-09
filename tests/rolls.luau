@@ -52,6 +52,18 @@ local function fake(opts: any?)
 	return t
 end
 
+-- A player's luck without the login and roll streaks (tested on their own below).
+local function core(rolls, id)
+	local l = rolls:luckOf(id)
+	local v = 1
+	for _, b in l.bits do
+		if b.id ~= "login" and b.id ~= "streak" then
+			v *= b.luck
+		end
+	end
+	return math.floor(v * 1000 + 0.5) / 1000
+end
+
 return function(test)
 	test("rolls: every machine car is a real car, in one tier only, and no paid car is in it", function()
 		local data = require("../src/shared/Game/data")
@@ -169,28 +181,28 @@ return function(test)
 		local f = fake({ level = 0 })
 		f.rolls:join(1)
 		assert(f.rolls:drink(1, "lucky"))
-		assert(f.rolls:luckOf(1).total == 2, "lucky x2")
+		assert(core(f.rolls, 1) == 2, "lucky x2")
 		local ok, why = f.rolls:drink(1, "lucky")
 		assert(not ok and why == "none")
 		f.rolls:give(1, "lucky")
 		f.rolls:drink(1, "lucky")
 		assert(f.rolls:info(1).left.lucky == 600, "drinking again adds time")
 		f.now += 601
-		assert(f.rolls:luckOf(1).total == 1, "ran out")
+		assert(core(f.rolls, 1) == 1, "ran out")
 		f.rolls:give(1, "miracle")
 		f.rolls:drink(1, "miracle")
-		assert(f.rolls:luckOf(1).total == 25, "miracle")
+		assert(core(f.rolls, 1) == 25, "miracle")
 		f.rolls.last[1] = nil
 		f.rolls:roll(1)
-		assert(f.rolls:luckOf(1).total == 1, "miracle used up")
+		assert(core(f.rolls, 1) == 1, "miracle used up")
 	end)
 
 	test("rolls: every 10th roll is a bonus roll", function()
 		local f = fake({ level = 0, stored = { [1] = { rolls = 50, total = 9 } } })
 		f.rolls:join(1)
-		assert(f.rolls:luckOf(1).total == 2, "10th roll x2")
+		assert(core(f.rolls, 1) == 2, "10th roll x2")
 		f.rolls:roll(1)
-		assert(f.rolls:luckOf(1).total == 1)
+		assert(core(f.rolls, 1) == 1)
 	end)
 
 	test("rolls: a Legendary pull shouts and gives the server x2 luck for 3 minutes", function()
@@ -200,13 +212,13 @@ return function(test)
 		end })
 		f.rolls:join(1)
 		local r = f.rolls:roll(1)
-		assert(r.tier == "divine" and r.x == 25000000)
+		assert(r.tier == "divine" and r.x == 25000000 * 1000)
 		assert(#f.shouts == 1 and #f.boards == 1)
 		assert(f.rolls:serverLuck(), "server luck on")
-		assert(f.rolls:luckOf(1).total == 2)
+		assert(core(f.rolls, 1) == 2)
 		f.now += 181
 		assert(not f.rolls:serverLuck(), "off after 3 minutes")
-		assert(f.rolls:info(1).best.x == 25000000, "best pull kept")
+		assert(f.rolls:info(1).best.x == 25000000 * 1000, "best pull kept")
 	end)
 
 	test("rolls: level ups and chests give potions", function()
@@ -224,5 +236,73 @@ return function(test)
 	test("rolls: a messy saved record is cleaned", function()
 		local rec = Rolls.clean({ rolls = 1e9, potions = { lucky = -3, super = "x" }, best = { model = "nope", x = 5 }, miracle = 0 / 0 })
 		assert(rec.rolls == 200 and rec.potions.lucky == 0 and rec.potions.super == 0 and rec.best == nil and rec.miracle == 0)
+	end)
+
+	test("rolls: streaks, keys, friends, events and login days add a little luck, capped", function()
+		local l = RollOdds.luck(0, {}, false, false, { streak = 100, keys = 20, keyMaster = true, friends = 9, event = true, login = 30 })
+		local want = 1.25 * 1.2 * 1.1 * 1.2 * 1.5 * 1.2
+		assert(math.abs(l.raw - want) < 1e-9, `extras {l.raw} vs {want}`)
+		local f = fake({ level = 0 })
+		f.rolls:join(1)
+		assert(f.rolls:info(1).login == 1, "first day")
+		f.rolls:roll(1)
+		f.now += 30
+		assert(f.rolls:streakOf(1) == 1, "one in a row")
+		f.now += 61
+		assert(f.rolls:streakOf(1) == 0, "a minute idle ends it")
+		f.now += 86400
+		f.rolls:tick(1)
+		assert(f.rolls:info(1).login == 2, "two days in a row")
+		f.now += 3 * 86400
+		f.rolls:tick(1)
+		assert(f.rolls:info(1).login == 1, "a missed day starts again")
+	end)
+
+	test("rolls: the Lucky Meter makes the 300th dry roll Epic or rarer", function()
+		local f = fake({ stored = { [1] = { rolls = 5, dry = 300 } } })
+		f.rolls:join(1)
+		local r = f.rolls:roll(1)
+		assert(r.pity, "meter used")
+		local ok = false
+		for _, t in RollOdds.TIERS do
+			if t.id == r.tier then
+				ok = true
+			end
+			if t.id == "epic" then
+				break
+			end
+		end
+		assert(ok, `pity gave {r.tier}`)
+		assert(f.rolls:info(1).dry == 0, "meter emptied")
+		-- with u near 1 the pity roll still lands on Epic, not lower
+		math.randomseed(3)
+		for _ = 1, 2000 do
+			local _, t = RollOdds.roll(1, math.random, "epic")
+			assert(t.id == "epic" or t.x > 2500, t.id)
+		end
+	end)
+
+	test("rolls: shiny versions are exactly 10, 100 and 1,000 times rarer", function()
+		local n, hits = 400000, {}
+		math.randomseed(11)
+		for _ = 1, n do
+			local v = RollOdds.variant(math.random) or "plain"
+			hits[v] = (hits[v] or 0) + 1
+		end
+		assert(math.abs(hits.gold / n - 0.1) < 0.003, "gold")
+		assert(math.abs(hits.diamond / n - 0.01) < 0.001, "diamond")
+		assert(math.abs(hits.galaxy / n - 0.001) < 0.0003, "galaxy")
+		local f = fake({ rand = function()
+			return 0
+		end })
+		f.rolls:join(1)
+		local r = f.rolls:roll(1)
+		assert(r.variant == "galaxy" and r.x == 25000000 * 1000, "rand 0: a Galaxy Divine")
+	end)
+
+	test("rolls: crew chests give a Mega Lucky Potion", function()
+		local f = fake()
+		f.rolls:join(1)
+		assert(f.rolls:chest(1, "crew") == "mega" and f.rolls:info(1).potions.mega == 1)
 	end)
 end

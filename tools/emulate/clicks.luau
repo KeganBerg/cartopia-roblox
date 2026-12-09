@@ -639,27 +639,30 @@ end
 -- Lucky Roll (server/Rolls, in memory): player 1 has 37 rolls and some potions; the first roll
 -- the desk makes lands on a Legendary (for the reveal's picture), the rest are random.
 Emu.rollsDesk = (function()
-	local first = true
+	-- The first roll: a Legendary (tier, then car), then a Gold one.
+	local script = { 0.0001, 0.0001, 0.05 }
 	local desk = emu.require(SSS.Server.Rolls).new({
 		now = function()
 			return math.floor(NOW / 1000)
 		end,
 		rand = function()
-			if first then
-				first = false
-				return 0.0001
+			if #script > 0 then
+				return table.remove(script, 1)
 			end
 			return math.random()
 		end,
+		extras = function()
+			return { keys = 6, friends = 1 }
+		end,
 		load = function()
-			return { rolls = 37, total = 128, potions = { lucky = 2, super = 1, miracle = 0 }, best = { model = "vette", x = 2500 } }
+			return { rolls = 37, total = 128, potions = { lucky = 2, super = 1, mega = 1, miracle = 0 }, best = { model = "vette", x = 2500 }, dry = 212, login = 4, day = math.floor(NOW / 1000 / 86400) - 1 }
 		end,
 		save = function() end,
 		level = function()
 			return 12
 		end,
 		grant = function(_, model)
-			return { dupe = model == "pip", coins = if model == "pip" then 40 else nil }
+			return { dupe = model == "pip", coins = if model == "pip" then 40 else nil, color = "#1e88e5" }
 		end,
 		shout = function() end,
 		board = function() end,
@@ -829,7 +832,7 @@ local function socialDesk(op, arg)
 			return { displays = out, likes = meetDesk:likesFor(1, { 1, 2, 7 }) }, nil
 		elseif op == "rolls" then
 			local info = Emu.rollsDesk:info(1)
-			info.board = { { name = "kbergy", car = "Liberty Rattler GT", model = "rattler", x = 25000 }, { name = "Mia", car = "Liberty Sidewinder", model = "vette", x = 2500, me = true }, { name = "Theo", car = "Kodiak Gravel Rex", model = "rally", x = 250 } }
+			info.board = { { name = "kbergy", car = "Gold Liberty Rattler GT", model = "rattler", x = 250000 }, { name = "Mia", car = "Liberty Sidewinder", model = "vette", x = 2500, me = true }, { name = "Theo", car = "Kodiak Gravel Rex", model = "rally", x = 250 } }
 			return info, nil
 		elseif op == "roll" then
 			Emu.rollsDesk.last[1] = nil

@@ -28,9 +28,11 @@ export type Record = {
 	day: number?, -- the last day (days since the epoch) their daily Lucky Potion was given
 	best: { model: string, x: number }?, -- their rarest pull ever
 	tick: number, -- seconds played toward the next roll
+	dry: number, -- rolls in a row with nothing Epic or rarer (the Lucky Meter)
+	login: number, -- days in a row played (counting today)
 }
 
-export type Grant = { dupe: boolean, coins: number?, bucks: number? }
+export type Grant = { dupe: boolean, coins: number?, bucks: number?, color: string? }
 
 export type Mods = {
 	now: () -> number, -- seconds (os.time)
@@ -38,18 +40,21 @@ export type Mods = {
 	load: (userId: number) -> any, -- the stored record, nil for none, or false if the store failed
 	save: (userId: number, record: Record) -> (),
 	level: (userId: number) -> number,
-	-- Puts the car in the town (or pays the duplicate). nil if the town isn't open.
-	grant: (userId: number, model: string) -> Grant?,
+	-- Puts the car in the town, in its shiny finish if any (or pays the duplicate). nil if the
+	-- town isn't open.
+	grant: (userId: number, model: string, finish: string?) -> Grant?,
+	-- Luck from outside the machine: Golden Keys, friends here, a hub event on.
+	extras: ((userId: number) -> { keys: number?, keyMaster: boolean?, friends: number?, event: boolean? })?,
 	-- A Legendary-or-better pull, for the shout-out and the board.
-	shout: (userId: number, model: string, x: number) -> (),
+	shout: (userId: number, model: string, x: number, variant: string?) -> (),
 	-- A Rare-or-better pull, for this week's rarest-pulls board.
-	board: (userId: number, model: string, x: number) -> (),
+	board: (userId: number, model: string, x: number, variant: string?) -> (),
 	-- The stash or potions changed (for the HUD badge).
 	changed: (userId: number, record: Record) -> (),
 }
 
 export type Rolls = typeof(setmetatable(
-	{} :: { mods: Mods, records: { [number]: Record }, last: { [number]: number }, serverUntil: number, dirty: { [number]: boolean } },
+	{} :: { mods: Mods, records: { [number]: Record }, last: { [number]: number }, serverUntil: number, dirty: { [number]: boolean }, streak: { [number]: { n: number, at: number } } },
 	Rolls
 ))
 
@@ -80,11 +85,13 @@ function Rolls.clean(raw: any): Record
 		day = if type(t.day) == "number" then t.day else nil,
 		best = best,
 		tick = count(t.tick, RollOdds.ROLL_EVERY),
+		dry = count(t.dry, RollOdds.PITY),
+		login = count(t.login, 9999),
 	}
 end
 
 function Rolls.new(mods: Mods): Rolls
-	return setmetatable({ mods = mods, records = {}, last = {}, serverUntil = 0, dirty = {} }, Rolls)
+	return setmetatable({ mods = mods, records = {}, last = {}, serverUntil = 0, dirty = {}, streak = {} }, Rolls)
 end
 
 local function today(now: number): number
@@ -113,6 +120,7 @@ function Rolls._daily(self: Rolls, userId: number)
 	local rec = self.records[userId]
 	local d = today(self.mods.now())
 	if rec and rec.day ~= d then
+		rec.login = if rec.day == d - 1 then rec.login + 1 else 1
 		rec.day = d
 		rec.potions.lucky += 1
 		self.dirty[userId] = true
@@ -137,6 +145,7 @@ function Rolls.leave(self: Rolls, userId: number)
 	self.records[userId] = nil
 	self.last[userId] = nil
 	self.dirty[userId] = nil
+	self.streak[userId] = nil
 end
 
 -- Time played: `dt` seconds for each player here. A roll every ROLL_EVERY seconds.
@@ -195,7 +204,20 @@ function Rolls.luckOf(self: Rolls, userId: number): any
 		return nil
 	end
 	local bonus = (rec.total + 1) % RollOdds.BONUS_EVERY == 0
-	return RollOdds.luck(self.mods.level(userId), self:_active(rec), bonus, self:serverLuck())
+	local get = self.mods.extras
+	local extra: any = if get then table.clone(get(userId) or {}) else {}
+	extra.streak = self:streakOf(userId)
+	extra.login = rec.login
+	return RollOdds.luck(self.mods.level(userId), self:_active(rec), bonus, self:serverLuck(), extra)
+end
+
+-- Rolls in a row so far (0 once STREAK_GAP has passed since the last).
+function Rolls.streakOf(self: Rolls, userId: number): number
+	local st = self.streak[userId]
+	if not st or self.mods.now() - st.at > RollOdds.STREAK_GAP then
+		return 0
+	end
+	return st.n
 end
 
 -- What the menu shows: the stash, potions, timers, luck and best pull.
@@ -224,6 +246,10 @@ function Rolls.info(self: Rolls, userId: number): any
 		server = if self:serverLuck() then self.serverUntil - now else nil,
 		best = rec.best,
 		level = self.mods.level(userId),
+		dry = rec.dry,
+		pity = RollOdds.PITY,
+		streak = self:streakOf(userId),
+		login = rec.login,
 	}
 end
 
@@ -268,8 +294,10 @@ function Rolls.roll(self: Rolls, userId: number): (any, string?)
 		return nil, "no rolls"
 	end
 	local luck = self:luckOf(userId)
-	local model, tier = RollOdds.roll(luck.total, self.mods.rand)
-	local grant = self.mods.grant(userId, model)
+	local pity = rec.dry >= RollOdds.PITY
+	local model, tier = RollOdds.roll(luck.total, self.mods.rand, if pity then RollOdds.PITY_TIER else nil)
+	local variant = RollOdds.variant(self.mods.rand)
+	local grant = self.mods.grant(userId, model, variant)
 	if not grant then
 		return nil, "busy"
 	end
@@ -279,7 +307,21 @@ function Rolls.roll(self: Rolls, userId: number): (any, string?)
 	if rec.miracle > 0 then
 		rec.miracle -= 1
 	end
-	local x = RollOdds.baseX(tier)
+	local shiny = RollOdds.shiny(variant)
+	local x = RollOdds.baseX(tier) * (if shiny then shiny.times else 1)
+	-- The Lucky Meter: Epic or rarer empties it.
+	local rareEnough = false
+	for _, t in RollOdds.TIERS do
+		if t.id == tier.id then
+			rareEnough = true
+		end
+		if t.id == RollOdds.PITY_TIER then
+			break
+		end
+	end
+	rec.dry = if rareEnough then 0 else math.min(RollOdds.PITY, rec.dry + 1)
+	-- The streak: this roll counts if it came soon enough after the last.
+	self.streak[userId] = { n = self:streakOf(userId) + 1, at = self.mods.now() }
 	local drop = RollOdds.drop(self.mods.rand)
 	if drop then
 		rec.potions[drop] += 1
@@ -292,16 +334,19 @@ function Rolls.roll(self: Rolls, userId: number): (any, string?)
 	self.dirty[userId] = true
 	if x >= RollOdds.SERVER_FROM then
 		self.serverUntil = self.mods.now() + RollOdds.SERVER_SECONDS
-		self.mods.shout(userId, model, x)
+		self.mods.shout(userId, model, x, variant)
 	end
-	if tier.x >= 250 then
-		self.mods.board(userId, model, x)
+	if x >= 250 then
+		self.mods.board(userId, model, x, variant)
 	end
 	self.mods.changed(userId, rec)
-	local chance = RollOdds.chances(luck.total)[tier.id].car
+	local chance = RollOdds.chances(luck.total)[tier.id].car / (if shiny then shiny.times else 1)
 	return {
 		model = model,
 		tier = tier.id,
+		variant = variant,
+		color = grant.color,
+		pity = pity,
 		x = x,
 		now = RollOdds.oneIn(chance),
 		luck = luck.total,
@@ -324,9 +369,10 @@ function Rolls.levelUp(self: Rolls, userId: number, from: number, to: number): {
 	return got
 end
 
--- A daily goal chest gives a Lucky Potion, a weekly one a Super Lucky Potion.
+-- A daily goal chest gives a Lucky Potion, a weekly one a Super Lucky Potion, a crew chest a
+-- Mega Lucky Potion.
 function Rolls.chest(self: Rolls, userId: number, period: string): string?
-	local id = if period == "daily" then "lucky" elseif period == "weekly" then "super" else nil
+	local id = if period == "daily" then "lucky" elseif period == "weekly" then "super" elseif period == "crew" then "mega" else nil
 	if id and self:give(userId, id) then
 		return id
 	end

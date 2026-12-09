@@ -2009,7 +2009,8 @@ do
 	local shoutEvent = Instance.new("RemoteEvent")
 	shoutEvent.Name = "RollShout"
 	shoutEvent.Parent = remotes
-	local board = Boards.new("Rolls", {
+	-- ("Rolls2": values on a wider scale, so shiny pulls up to 1 in 25 billion still sort.)
+	local board = Boards.new("Rolls2", {
 		ordered = function(name: string): any
 			return DataStoreService:GetOrderedDataStore(name)
 		end,
@@ -2020,15 +2021,47 @@ do
 	local function week(): string
 		return data.weekKey(os.time() * 1000)
 	end
-	-- The board keeps the lowest value: 1e6 / X, so the rarest pull is first.
+	-- The board keeps the lowest value: 1e12 / X (seconds; stored as ms), so the rarest pull is first.
 	local function boardValue(x: number): number
-		return 1e6 / x
+		return 1e12 / x
 	end
 	local function carName(model: string): string
 		local def = data.carDef(model)
 		return if def then def.name else model
 	end
 	local rand = Random.new()
+	-- Friends or crewmates in this server, per player (counted every 30 seconds below).
+	local together: { [number]: number } = {}
+	task.spawn(function()
+		while true do
+			local list = Players:GetPlayers()
+			-- Each player's crew (crewBadge is cached for a few minutes, so this reads little).
+			local crewOf: { [number]: any } = {}
+			for _, p in list do
+				local b = crewBadge(p.UserId)
+				crewOf[p.UserId] = if type(b) == "table" then b.id else nil
+			end
+			for _, p in list do
+				local n = 0
+				local crew = crewOf[p.UserId]
+				for _, o in list do
+					if o ~= p then
+						local mate = crew ~= nil and crewOf[o.UserId] == crew
+						if mate or areFriends(p, o.UserId) then
+							n += 1
+						end
+					end
+				end
+				together[p.UserId] = n
+			end
+			for id in together do
+				if not Players:GetPlayerByUserId(id) then
+					together[id] = nil
+				end
+			end
+			task.wait(30)
+		end
+	end)
 	rolls = Rolls.new({
 		now = os.time,
 		rand = function(): number
@@ -2061,7 +2094,7 @@ do
 			end)
 			return if ok and type(lv) == "number" then lv else 1
 		end,
-		grant = function(userId: number, model: string): any
+		grant = function(userId: number, model: string, finish: string?): any
 			if not towns:isOpen(userId) then
 				return nil
 			end
@@ -2069,26 +2102,31 @@ do
 			if not def then
 				return nil
 			end
+			local shiny = { gold = true, diamond = true, galaxy = true }
 			local ok, got = pcall(towns._with, towns, userId, function(s: any): any
 				for _, c in s.cars or {} do
-					if c.model == model then
+					-- The plain car is owned by any one not in a shiny finish; a shiny one by one
+					-- in that finish.
+					local same = if finish then c.finish == finish else not shiny[c.finish or "gloss"]
+					if c.model == model and same then
 						-- A duplicate pays back part of its price (gems for a car sold for gems).
 						local coins = math.floor((def.price or 0) * RollOdds.DUPE_SHARE)
 						local bucks = if coins == 0 then math.ceil((def.bucks or 0) * RollOdds.DUPE_SHARE) else 0
 						local stats = table.clone(s.stats or {})
 						stats.coinsEarned = (stats.coinsEarned or 0) + coins
 						gameStore.setState({ coins = (s.coins or 0) + coins, bucks = (s.bucks or 0) + bucks, stats = stats, updatedAt = now() })
-						return { dupe = true, coins = if coins > 0 then coins else nil, bucks = if bucks > 0 then bucks else nil }
+						return { dupe = true, coins = if coins > 0 then coins else nil, bucks = if bucks > 0 then bucks else nil, color = c.color }
 					end
 				end
 				local cars = table.clone(s.cars or {})
 				local colors = def.colors or { "#e53935" }
 				local uid = "r" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
-				table.insert(cars, { uid = uid, model = model, color = colors[rand:NextInteger(1, #colors)], upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
+				local color = colors[rand:NextInteger(1, #colors)]
+				table.insert(cars, { uid = uid, model = model, color = color, finish = finish, upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
 				local stats = table.clone(s.stats or {})
 				stats.carsBought = (stats.carsBought or 0) + 1
 				gameStore.setState({ cars = cars, stats = stats, updatedAt = now() })
-				return { dupe = false }
+				return { dupe = false, color = color }
 			end)
 			if not ok then
 				warn(`[Cartopia] roll grant: {got}`)
@@ -2101,7 +2139,26 @@ do
 			end
 			return got
 		end,
-		shout = function(userId: number, model: string, x: number)
+		-- Golden Keys found (and the Key Master title), friends or crewmates here, a hub event on.
+		extras = function(userId: number): any
+			local player = Players:GetPlayerByUserId(userId)
+			if not player then
+				return {}
+			end
+			local found = player:GetAttribute("GoldenKeys")
+			local keys = 0
+			if type(found) == "string" and #found > 0 then
+				keys = #string.split(found, ",")
+			end
+			local ev = workspace:GetAttribute("HubEvent")
+			local live = false
+			if type(ev) == "string" then
+				local okEv, st = pcall(HttpService.JSONDecode, HttpService, ev)
+				live = okEv and type(st) == "table" and st.phase == "live"
+			end
+			return { keys = keys, keyMaster = player:GetAttribute("KeyMaster") == true, friends = together[userId] or 0, event = live }
+		end,
+		shout = function(userId: number, model: string, x: number, variant: string?)
 			local player = Players:GetPlayerByUserId(userId)
 			local tier = RollOdds.tierOf(model)
 			workspace:SetAttribute("ServerLuckUntil", os.time() + RollOdds.SERVER_SECONDS)
@@ -2109,17 +2166,18 @@ do
 				id = userId,
 				name = if player then player.DisplayName else "Someone",
 				model = model,
-				car = carName(model),
+				car = (if RollOdds.shiny(variant) then RollOdds.shiny(variant).name .. " " else "") .. carName(model),
+				variant = variant,
 				x = x,
 				tier = if tier then tier.id else nil,
 				seconds = RollOdds.SERVER_SECONDS,
 			})
 		end,
-		board = function(userId: number, model: string, x: number)
+		board = function(userId: number, model: string, x: number, variant: string?)
 			local player = Players:GetPlayerByUserId(userId)
 			task.spawn(function()
 				pcall(function()
-					board:submit(week(), userId, boardValue(x), { town = if player then player.DisplayName else "", car = model })
+					board:submit(week(), userId, boardValue(x), { town = if player then player.DisplayName else "", car = model, look = variant })
 				end)
 			end)
 		end,
@@ -2147,6 +2205,12 @@ do
 			end
 			if aq.weekChest and not (type(bq) == "table" and bq.weekChest) then
 				rolls:chest(userId, "weekly")
+			end
+		end
+		local crewBefore, crewAfter = before.crewChests or 0, after.crewChests or 0
+		if crewAfter > crewBefore and crewAfter - crewBefore <= 10 then
+			for _ = 1, crewAfter - crewBefore do
+				rolls:chest(userId, "crew")
 			end
 		end
 		if type(before.level) == "number" and type(after.level) == "number" and after.level > before.level and after.level - before.level <= Generous.GIFT_MAX_JUMP then
@@ -2195,8 +2259,9 @@ do
 		local rows = {}
 		if ok and type(b) == "table" then
 			for _, r in b.top or {} do
-				local x = math.floor(1e6 / r.t + 0.5)
-				table.insert(rows, { name = r.town or "", car = carName(r.car or ""), model = r.car, x = x, me = r.owner == player.UserId })
+				local x = math.floor(1e12 / r.t + 0.5)
+				local shiny = RollOdds.shiny(r.look)
+				table.insert(rows, { name = r.town or "", car = (if shiny then shiny.name .. " " else "") .. carName(r.car or ""), model = r.car, x = x, me = r.owner == player.UserId })
 			end
 		end
 		info.board = rows
