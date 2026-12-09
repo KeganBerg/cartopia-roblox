@@ -136,6 +136,13 @@ function Ui.text(props: { [string]: any }): TextLabel
 		face = f
 		l.TextColor3 = props.ShadowColor or props.StrokeColor or Ui.LINE
 		l.TextTransparency = props.ShadowTransparency or 0
+		-- The letters follow their shadow when code resizes or rewrites it later: a shadow that
+		-- grew on its own drew a second, bigger word behind the first (the Daily Spin's title).
+		for _, prop in { "TextSize", "Text", "TextXAlignment", "TextYAlignment", "TextWrapped", "TextScaled", "TextTruncate", "FontFace" } do
+			l:GetPropertyChangedSignal(prop):Connect(function()
+				(f :: any)[prop] = (l :: any)[prop]
+			end)
+		end
 	end
 	if props.Stroke then
 		Ui.textStroke(props.Stroke, props.StrokeColor, props.StrokeTransparency).Parent = l
@@ -157,6 +164,15 @@ function Ui.setText(l: TextLabel, text: string)
 	local face = l:FindFirstChild("Face")
 	if face and face:IsA("TextLabel") then
 		face.Text = text
+	end
+end
+
+-- Sets a label's text size, and its letters' too when it's shadowed.
+function Ui.setTextSize(l: TextLabel, size: number)
+	l.TextSize = size
+	local face = l:FindFirstChild("Face")
+	if face and face:IsA("TextLabel") then
+		face.TextSize = size
 	end
 end
 
@@ -627,10 +643,7 @@ function Ui.panel(gui: Instance, title: string, opts: { [string]: any }): (TextB
 	Ui.new("UISizeConstraint", { MaxSize = Vector2.new(w, h), Parent = shadow })
 	-- Keep the sheet clear of Roblox's own buttons in the top bar.
 	local function clearTopbar()
-		local ok, inset = pcall(function()
-			return game:GetService("GuiService").TopbarInset
-		end)
-		local top = if ok and inset then inset.Height else 0
+		local _, top = Ui.topbarInset()
 		shadow.Position = UDim2.new(0.5, 0, 0.5, 4 + top / 2)
 		shadow.Size = UDim2.new(1, -40, 1, -40 - top)
 	end
@@ -693,6 +706,46 @@ local TextService = game:GetService("TextService")
 Ui.translate = function(text: string): string
 	return text
 end
+-- Roblox's own buttons (menu, chat) at the top bar's left end: how far right they reach and how
+-- tall the bar is, in screen pixels (0, 0 where there's no bar). The emulator sets Ui.topbar.
+Ui.topbar = nil :: { left: number, height: number }?
+function Ui.topbarInset(): (number, number)
+	if Ui.topbar then
+		return Ui.topbar.left, Ui.topbar.height
+	end
+	local ok, inset = pcall(function()
+		return game:GetService("GuiService").TopbarInset
+	end)
+	if ok and inset and inset.Height > 0 then
+		return inset.Min.X, inset.Height
+	end
+	return 0, 0
+end
+
+-- Keeps a full-screen page's top-left item (a title, a back button) clear of Roblox's own buttons:
+-- on a screen that ignores the GUI inset it starts right of them, `pad` past their end. `scale`
+-- is the item's UIScale (its offsets are in scaled units).
+function Ui.clearTopLeft(g: GuiObject, x: number, pad: number?, scale: number?)
+	-- (A stretched item gives up the width it moved by, so its right end stays put.)
+	local w0 = g.Size.X.Offset
+	local function fit()
+		local left = Ui.topbarInset()
+		local s = scale or 1
+		local want = if left > 0 then math.max(x, (left + (pad or 8)) / s) else x
+		g.Position = UDim2.new(g.Position.X.Scale, want, g.Position.Y.Scale, g.Position.Y.Offset)
+		if g.Size.X.Scale > 0 then
+			g.Size = UDim2.new(g.Size.X.Scale, w0 - (want - x), g.Size.Y.Scale, g.Size.Y.Offset)
+		end
+	end
+	fit()
+	pcall(function()
+		local c = game:GetService("GuiService"):GetPropertyChangedSignal("TopbarInset"):Connect(fit)
+		g.Destroying:Connect(function()
+			c:Disconnect()
+		end)
+	end)
+end
+
 function Ui.textWidth(text: string, size: number): number
 	return TextService:GetTextSize(Ui.translate(text), size, Enum.Font.FredokaOne, Vector2.new(10000, 1000)).X
 end

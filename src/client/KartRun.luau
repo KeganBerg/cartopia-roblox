@@ -337,7 +337,8 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 		Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 1) }) }),
 	})
 	local _ = band
-	Ui.text({ Name = "Title", Text = started.title, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -90, 0, 44), Shadow = 2, ShadowColor = Ui.BLACK, ShadowTransparency = 0.65, Parent = screen })
+	local topTitle = Ui.text({ Name = "Title", Text = started.title, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -90, 0, 44), Shadow = 2, ShadowColor = Ui.BLACK, ShadowTransparency = 0.65, Parent = screen })
+	Ui.clearTopLeft(topTitle, 14)
 	Ui.closeButton({ Name = "Leave", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 8), Size = UDim2.fromOffset(44, 44), Parent = screen }, function()
 		close()
 	end)
