@@ -472,10 +472,10 @@ renderer.render(scene, cam)
 // letters), UIGradient colour stops and rotation, and Roblox's Fredoka One and Nunito fonts.
 const fonts = document.createElement('link')
 fonts.rel = 'stylesheet'
-fonts.href = 'https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700;800;900&display=block'
+fonts.href = 'https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700;800;900&family=Bangers&family=Luckiest+Guy&family=Michroma&family=Oswald:wght@400;700&family=Sarpanch:wght@400;900&display=block'
 document.head.append(fonts)
 const ui = document.getElementById('ui')
-const FAMILY = { FredokaOne: "'Fredoka One','Arial Rounded MT Bold',system-ui,sans-serif", Nunito: "Nunito,system-ui,sans-serif" }
+const FAMILY = { FredokaOne: "'Fredoka One','Arial Rounded MT Bold',system-ui,sans-serif", Nunito: "Nunito,system-ui,sans-serif", Bangers: 'Bangers,sans-serif', LuckiestGuy: "'Luckiest Guy',sans-serif", Michroma: 'Michroma,sans-serif', Oswald: 'Oswald,sans-serif', Sarpanch: 'Sarpanch,sans-serif' }
 const rgba = (h, t = 0) => { const n = parseInt(h, 16); return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + (1 - t).toFixed(3) + ')' }
 function fill(node) {
   if (node.bg == null || node.bgT >= 1) return null
@@ -530,7 +530,7 @@ function draw(node, into = ui, ox = 0, oy = 0) {
   if (node.text) {
     const t = document.createElement('span')
     t.textContent = node.text
-    Object.assign(t.style, { color: rgba(node.textColor, node.textT || 0), fontSize: node.textSize + 'px', fontFamily: FAMILY[node.font] || FAMILY.FredokaOne, fontWeight: node.font === 'Nunito' ? node.weight : 400, lineHeight: '1.15', textAlign: node.xAlign === 'Left' ? 'left' : node.xAlign === 'Right' ? 'right' : 'center', whiteSpace: node.wrapped ? 'normal' : 'pre', position: 'static', width: node.wrapped ? '100%' : 'auto' })
+    Object.assign(t.style, { color: rgba(node.textColor, node.textT || 0), fontSize: node.textSize + 'px', fontFamily: FAMILY[node.font] || FAMILY.FredokaOne, fontWeight: node.font === 'Nunito' || node.font === 'Oswald' || node.font === 'Sarpanch' ? node.weight : 400, lineHeight: '1.15', textAlign: node.xAlign === 'Left' ? 'left' : node.xAlign === 'Right' ? 'right' : 'center', whiteSpace: node.wrapped ? 'normal' : 'pre', position: 'static', width: node.wrapped ? '100%' : 'auto' })
     el.style.justifyContent = node.xAlign === 'Left' ? 'flex-start' : node.xAlign === 'Right' ? 'flex-end' : 'center'
     el.style.alignItems = node.yAlign === 'Top' ? 'flex-start' : node.yAlign === 'Bottom' ? 'flex-end' : 'center'
     // Roblox's text stroke is an outline of that thickness around each letter.
