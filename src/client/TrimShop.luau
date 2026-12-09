@@ -12,11 +12,12 @@ local trim = require(Game.trim) :: any
 local Remote = require(script.Parent.Remote)
 local Thumb = require(script.Parent.Thumb)
 local Ui = require(script.Parent.Ui)
+local Kit = require(script.Parent.GarageKit)
+local Icons = require(script.Parent.Icons)
 
 local TrimShop = {}
 
 local LINE = Ui.LINE
-local SOFT = Color3.fromHex("#607d8b")
 
 -- Whether two trims are the same once tidied.
 function TrimShop.same(a: any, b: any): boolean
@@ -24,7 +25,7 @@ function TrimShop.same(a: any, b: any): boolean
 end
 
 local function header(parent: Instance, order: number, text: string)
-	Ui.text({ Name = "H" .. order, Text = text, TextSize = 16, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = order, Size = UDim2.new(1, -8, 0, 24), ZIndex = 3, Parent = parent })
+	Kit.header(parent, order, text)
 end
 
 local function grid(parent: Instance, order: number, cell: UDim2, pad: number): Frame
@@ -55,20 +56,10 @@ function TrimShop.draw(parent: Instance, ctx: any, car: any, want: any, setTrim:
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = body })
 
 	if changed then
-		local bar = Ui.new("Frame", { Name = "TryBar", LayoutOrder = 1, Size = UDim2.new(1, -8, 0, 46), BackgroundColor3 = Color3.fromHex("#fff8e1"), ZIndex = 3, Parent = body }, {
-			Ui.corner(12),
-			Ui.stroke(1.5, Color3.fromHex("#ffcc80")),
-		})
-		local what = Ui.text({ Text = "Trying <b>new trim</b>", Body = true, TextSize = 13, TextColor3 = Color3.fromHex("#37474f"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -230, 1, 0), ZIndex = 3, Parent = bar })
-		what.RichText = true
-		local undo = Ui.new("TextButton", { Name = "Undo", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -140, 0.5, 0), Size = UDim2.fromOffset(52, 30), BackgroundTransparency = 1, ZIndex = 3, Parent = bar })
-		Ui.text({ Text = "<u>Undo</u>", Body = true, Weight = "heavy", TextSize = 13, TextColor3 = SOFT, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = undo }).RichText = true
-		undo.Activated:Connect(function()
+		local _bar, go = Kit.tryBar(body, "New trim", function()
 			setTrim(nil)
 		end)
-		local go = { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(126, 32), Parent = bar }
-		local label = if lock then `🔒 Level {lock.level}` elseif cost > 0 then `${Ui.commas(cost)}` else "Free"
-		local _shadow, button = Ui.buy(go, label, if lock then "grey" else "green", function()
+		local function buy()
 			if lock then
 				ctx.toast(`{lock.name} unlocks at level {lock.level}`)
 				return
@@ -79,10 +70,16 @@ function TrimShop.draw(parent: Instance, ctx: any, car: any, want: any, setTrim:
 			end
 			local ok, done = Remote.act("setTrim", car.uid, want or {})
 			if ok and done then
-				ctx.toast("Looking sharp! ✨")
+				ctx.toast("Looking sharp!")
 				setTrim(nil)
 			end
-		end, 14)
+		end
+		local _shadow, button
+		if lock then
+			_shadow, button = Kit.locked(go, lock.level, buy)
+		else
+			_shadow, button = Kit.price(go, { coins = cost }, buy)
+		end
 		button.Name = "Go"
 		button.ZIndex = 3
 	end
@@ -95,7 +92,7 @@ function TrimShop.draw(parent: Instance, ctx: any, car: any, want: any, setTrim:
 		end
 		local kind: string = k.id
 		header(body, order, k.name)
-		local g = grid(body, order + 1, UDim2.fromOffset(74, 74), 6)
+		local g = grid(body, order + 1, UDim2.fromOffset(84, 80), 6)
 		g.Name = k.id
 		order += 2
 		for i, d in k.list do
@@ -114,9 +111,9 @@ function TrimShop.draw(parent: Instance, ctx: any, car: any, want: any, setTrim:
 			if kind == "lights" then
 				Ui.new("UIStroke", { Thickness = 3, Color = Color3.fromHex(d.color), Transparency = 0.6, Parent = chip })
 			end
-			Ui.text({ Text = d.name, TextSize = 12, TextColor3 = Color3.fromHex("#37474f"), TextTransparency = if locked then 0.3 else 0, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(2, 38), Size = UDim2.new(1, -4, 0, 14), ZIndex = 3, Parent = b })
-			local foot = if locked then `🔒 Lv {d.level}` elseif had then "✔" elseif d.coins > 0 then `${Ui.commas(d.coins)}` else "Free"
-			Ui.text({ Text = foot, Body = true, Weight = "heavy", TextSize = 11, TextColor3 = SOFT, Position = UDim2.fromOffset(0, 54), Size = UDim2.new(1, 0, 0, 14), ZIndex = 3, Parent = b })
+			Ui.text({ Text = d.name, Body = true, Weight = "heavy", TextSize = Kit.fitSize(d.name, 14, 78), TextColor3 = LINE, TextTransparency = if locked then 0.35 else 0, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(2, 37), Size = UDim2.new(1, -4, 0, 18), ZIndex = 3, Parent = b })
+			local foot: { Kit.Item } = if locked then { { kind = "lock", text = `LV {d.level}` } } elseif had then { { kind = "check" } } elseif d.coins > 0 then { { kind = "coin", text = Ui.commas(d.coins) } } else { { text = "FREE" } }
+			Kit.foot(b, foot, { Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 18) }, 14, if locked then Color3.fromHex("#5f6f86") else LINE)
 			b.Activated:Connect(function()
 				if locked then
 					ctx.toast(`{d.name} unlocks at level {d.level}`)
@@ -156,18 +153,19 @@ function TrimShop.draw(parent: Instance, ctx: any, car: any, want: any, setTrim:
 				act("applyPreset", i, car.uid)
 			end, 13)
 			use.Name = "Use"
-			local _b, save = Ui.buy({ Size = UDim2.fromOffset(30, 30), LayoutOrder = 2, Parent = row }, "💾", "garage", function()
+			local _b, save = Ui.buy({ Size = UDim2.fromOffset(30, 30), LayoutOrder = 2, Parent = row }, "", "garage", function()
 				act("savePreset", i, car.uid)
 			end, 13)
+			Icons.draw("save", save, 18, Ui.WHITE, Color3.fromHex("#2263d6"), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)).ZIndex = save.ZIndex + 1
 			save.Name = "Save"
 			local _c, clear = Ui.buy({ Size = UDim2.fromOffset(30, 30), LayoutOrder = 3, Parent = row }, "✕", "grey", function()
 				act("clearPreset", i)
 			end, 13)
 			clear.Name = "Clear"
 		else
-			local _d, save = Ui.buy({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -12, 0, 34), Parent = box }, "💾 Save look", "garage", function()
+			local _d, save = Ui.buy({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -12, 0, 44), Parent = box }, "SAVE", "garage", function()
 				act("savePreset", i, car.uid)
-			end, 13)
+			end, 18)
 			save.Name = "Save"
 		end
 	end
