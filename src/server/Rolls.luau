@@ -297,12 +297,19 @@ function Rolls.roll(self: Rolls, userId: number): (any, string?)
 	local pity = rec.dry >= RollOdds.PITY
 	local model, tier = RollOdds.roll(luck.total, self.mods.rand, if pity then RollOdds.PITY_TIER else nil)
 	local variant = RollOdds.variant(self.mods.rand)
-	local grant = self.mods.grant(userId, model, variant)
-	if not grant then
-		return nil, "busy"
-	end
+	-- The roll is spent before the car is given: giving it saves the town, which waits on the
+	-- DataStore, and a second roll sent meanwhile must not find the same roll still there (one roll,
+	-- many cars). It's handed back if the town couldn't take the car.
 	self.last[userId] = now
 	rec.rolls -= 1
+	local grant = self.mods.grant(userId, model, variant)
+	if not grant then
+		if self.records[userId] == rec then
+			rec.rolls = math.min(RollOdds.MAX_ROLLS, rec.rolls + 1)
+		end
+		self.last[userId] = nil
+		return nil, "busy"
+	end
 	rec.total += 1
 	if rec.miracle > 0 then
 		rec.miracle -= 1
