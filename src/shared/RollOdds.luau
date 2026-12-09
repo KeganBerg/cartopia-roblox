@@ -51,8 +51,55 @@ RollOdds.ROLL_GAP = 1.2
 RollOdds.POTIONS = {
 	{ id = "lucky", name = "Lucky Potion", icon = "🧪", luck = 2, seconds = 300, drop = 50, color = "#3cc85a" },
 	{ id = "super", name = "Super Lucky Potion", icon = "⚗️", luck = 5, seconds = 180, drop = 500, color = "#2f8bff" },
+	{ id = "mega", name = "Mega Lucky Potion", icon = "🔮", luck = 10, seconds = 120, drop = 2000, color = "#a64dff" },
 	{ id = "miracle", name = "Miracle Potion", icon = "🌟", luck = 25, rolls = 1, drop = 5000, color = "#ffb300" },
 } :: { { id: string, name: string, icon: string, luck: number, seconds: number?, rolls: number?, drop: number, color: string } }
+
+-- More luck (Kegan's second round, 2026-12-08; kept small so the rare tiers stay rare):
+RollOdds.STREAK_LUCK = 0.01 -- per roll in a row (each within STREAK_GAP of the last)...
+RollOdds.STREAK_MAX = 1.25 -- ...up to this
+RollOdds.STREAK_GAP = 60 -- seconds without a roll ends the streak
+RollOdds.KEY_LUCK = 0.01 -- per Golden Key found...
+RollOdds.KEY_MAX = 1.2
+RollOdds.KEY_MASTER = 1.1 -- the Key Master title, on top
+RollOdds.FRIEND_LUCK = 0.05 -- per friend or crewmate in the server...
+RollOdds.FRIEND_MAX = 1.2
+RollOdds.EVENT_LUCK = 1.5 -- while an hourly hub event is on
+RollOdds.LOGIN_LUCK = 0.02 -- per day in a row played...
+RollOdds.LOGIN_MAX = 1.2
+-- The Lucky Meter: this many rolls in a row with nothing Epic or rarer, and the next roll is one.
+RollOdds.PITY = 300
+RollOdds.PITY_TIER = "epic"
+
+-- Shiny versions: a pulled car comes in one of these finishes (already painted) this often, luck
+-- or not, so a Gold car is exactly 10 times rarer than the car itself. Rarest first.
+RollOdds.SHINY = {
+	{ id = "galaxy", name = "Galaxy", icon = "🌌", times = 1000, color = "#7b5cff" },
+	{ id = "diamond", name = "Diamond", icon = "💎", times = 100, color = "#7fe3ff" },
+	{ id = "gold", name = "Gold", icon = "✨", times = 10, color = "#ffc531" },
+} :: { { id: string, name: string, icon: string, times: number, color: string } }
+
+function RollOdds.shiny(id: string?): any
+	for _, v in RollOdds.SHINY do
+		if v.id == id then
+			return v
+		end
+	end
+	return nil
+end
+
+-- Which shiny version a pull comes in (nil: the plain car).
+function RollOdds.variant(rand: () -> number): string?
+	local u = rand()
+	for _, v in RollOdds.SHINY do
+		local p = 1 / v.times
+		if u < p then
+			return v.id
+		end
+		u -= p
+	end
+	return nil
+end
 
 -- A duplicate pays back this share of the car's price (coins; gems for a car sold for gems).
 RollOdds.DUPE_SHARE = 0.05
@@ -84,8 +131,23 @@ end
 -- Every multiplier that applies to a roll, and the total (capped). bits: "level", "lucky",
 -- "super", "miracle", "bonus", "server" (only the ones that are on).
 export type Luck = { total: number, raw: number, bits: { { id: string, luck: number } } }
-function RollOdds.luck(level: number, potions: { [string]: boolean }, bonus: boolean, server: boolean): Luck
+-- extra: { streak = rolls in a row so far, keys = Golden Keys found, keyMaster, friends = friends
+-- or crewmates in the server, event = a hub event is on, login = days in a row played }.
+export type Extra = { streak: number?, keys: number?, keyMaster: boolean?, friends: number?, event: boolean?, login: number? }
+function RollOdds.luck(level: number, potions: { [string]: boolean }, bonus: boolean, server: boolean, extra: Extra?): Luck
 	local bits = { { id = "level", luck = RollOdds.levelLuck(level) } }
+	local e: Extra = extra or {}
+	local function add(id: string, v: number)
+		if v > 1 then
+			table.insert(bits, { id = id, luck = v })
+		end
+	end
+	add("streak", math.min(RollOdds.STREAK_MAX, 1 + RollOdds.STREAK_LUCK * (e.streak or 0)))
+	add("keys", math.min(RollOdds.KEY_MAX, 1 + RollOdds.KEY_LUCK * (e.keys or 0)))
+	add("keyMaster", if e.keyMaster then RollOdds.KEY_MASTER else 1)
+	add("friends", math.min(RollOdds.FRIEND_MAX, 1 + RollOdds.FRIEND_LUCK * (e.friends or 0)))
+	add("event", if e.event then RollOdds.EVENT_LUCK else 1)
+	add("login", math.min(RollOdds.LOGIN_MAX, 1 + RollOdds.LOGIN_LUCK * (e.login or 0)))
 	for _, p in RollOdds.POTIONS do
 		if potions[p.id] then
 			table.insert(bits, { id = p.id, luck = p.luck })
@@ -157,11 +219,29 @@ function RollOdds.short(n: number): string
 end
 
 -- One roll at this luck. rand() returns [0, 1). Returns the car and its tier.
-function RollOdds.roll(luck: number, rand: () -> number): (string, Tier)
+-- atLeast: a tier id; the roll is then one of that tier or rarer (the Lucky Meter), in the same
+-- proportions as a normal roll.
+function RollOdds.roll(luck: number, rand: () -> number, atLeast: string?): (string, Tier)
 	local c = RollOdds.chances(luck)
 	local u = rand()
-	local last = RollOdds.TIERS[#RollOdds.TIERS]
-	local pick = last
+	if atLeast then
+		local total = 0
+		for _, t in RollOdds.TIERS do
+			total += c[t.id].tier
+			if t.id == atLeast then
+				break
+			end
+		end
+		u *= total
+	end
+	local pick = RollOdds.TIERS[#RollOdds.TIERS]
+	if atLeast then
+		for _, t in RollOdds.TIERS do
+			if t.id == atLeast then
+				pick = t
+			end
+		end
+	end
 	for _, t in RollOdds.TIERS do
 		local p = c[t.id].tier
 		if u < p then
