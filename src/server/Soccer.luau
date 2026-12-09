@@ -114,6 +114,9 @@ function Soccer.start(world: Instance)
 				ball.AssemblyAngularVelocity = Vector3.new(out.z, 0, -out.x) / (SoccerField.BALL / 2)
 				lastKick[player] = now
 				lastKicker = player
+				-- For the clients' sounds (client/HubSounds): a count of knocks and how hard (0..1).
+				ball:SetAttribute("KickPower", math.clamp(math.round(Vector3.new(out.x, out.y, out.z).Magnitude / 160 * 100) / 100, 0, 1))
+				ball:SetAttribute("Kicks", ((ball:GetAttribute("Kicks") or 0) :: number) + 1)
 				idleSince = now
 			end
 		end
@@ -122,6 +125,7 @@ function Soccer.start(world: Instance)
 		if side then
 			score[side] += 1
 			cheer(side)
+			ball:SetAttribute("Goals", ((ball:GetAttribute("Goals") or 0) :: number) + 1)
 			local who = if lastKicker then lastKicker.DisplayName else nil
 			-- The last to touch it scored (world quests, shared/WorldQuests).
 			if lastKicker then
@@ -130,6 +134,7 @@ function Soccer.start(world: Instance)
 			local name = if side == "blue" then "BLUE" else "ORANGE"
 			if score[side] >= SoccerField.WIN then
 				show(`🏆 {name} WINS THE MATCH!` .. (if who then ` Winner by {who}` else ""))
+				ball:SetAttribute("Wins", ((ball:GetAttribute("Wins") or 0) :: number) + 1)
 				frozenUntil = now + 6
 				task.delay(6, function()
 					score.blue, score.orange = 0, 0

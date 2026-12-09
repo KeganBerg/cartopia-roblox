@@ -86,6 +86,16 @@ local function open(shop: string)
 	if not Hud.open then
 		return
 	end
+	-- The shop's door bell, and the wash's jets or the paint can's hiss (Sounds/Sfx).
+	pcall(function()
+		local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
+		Sfx.shop.bell()
+		if shop == "wash" then
+			task.delay(0.3, Sfx.shop.wash)
+		elseif shop == "paint" then
+			task.delay(0.3, Sfx.shop.spray)
+		end
+	end)
 	if shop == "showroom" then
 		Hud.open("showroom")
 	else

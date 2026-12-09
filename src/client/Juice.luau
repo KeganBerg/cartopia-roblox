@@ -24,6 +24,8 @@ local GuiService = game:GetService("GuiService")
 local Ui = require(script.Parent.Ui)
 local Icons = require(script.Parent.Icons)
 local UIMotion = require(script.Parent.UIMotion)
+-- The popper's crack and the twinkle (quiet: true leaves them out, as when a sound already plays).
+local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
 
 local Juice = {}
 
@@ -192,13 +194,16 @@ local rng = Random.new()
 
 -- ── Confetti ───────────────────────────────────────────────────────────────────────────────────
 
-export type ConfettiOpts = { count: number?, power: number?, colors: { string }?, spread: number?, angle: number? }
+export type ConfettiOpts = { count: number?, power: number?, colors: { string }?, spread: number?, angle: number?, quiet: boolean? }
 
 -- Paper bursting up from `at` (screen pixels; default: the bottom middle) and fluttering down.
 function Juice.confetti(at: Vector2?, opts: ConfettiOpts?)
 	local o = opts or {}
 	local n = scaled(o.count or 40)
 	local root = gui()
+	if not o.quiet then
+		pcall(Sfx.confetti)
+	end
 	if n <= 0 or not root then
 		return
 	end
@@ -365,7 +370,7 @@ local function twinkle(root: Instance, at: Vector2, size: number, color: Color3,
 	end)
 end
 
-export type SparkleOpts = { count: number?, color: Color3?, spread: number?, size: number? }
+export type SparkleOpts = { count: number?, color: Color3?, spread: number?, size: number?, quiet: boolean? }
 
 -- Star twinkles round a button or counter (or a screen point).
 function Juice.sparkles(target: GuiObject | Vector2, opts: SparkleOpts?)
@@ -373,6 +378,9 @@ function Juice.sparkles(target: GuiObject | Vector2, opts: SparkleOpts?)
 	local root = gui()
 	if not root then
 		return
+	end
+	if not o.quiet then
+		pcall(Sfx.sparkle)
 	end
 	-- Reduce Motion still gets a couple, standing still and fading (no flying, no flashing).
 	local n = if reduced() then 0 else math.max(2, scaled(o.count or 6))
@@ -475,7 +483,7 @@ function Juice.gain(pill: GuiObject, label: GuiObject?, res: string, amount: num
 	end
 	gainAt[res] = t
 	local big = amount >= (BIG[res] or math.huge)
-	Juice.sparkles(pill, { count = if big then 9 else 5, color = SPARK_COLOR[res] })
+	Juice.sparkles(pill, { count = if big then 9 else 5, color = SPARK_COLOR[res], quiet = true })
 	local at = Juice.centerOf(pill)
 	if at then
 		-- A few coins for any win, more (up to 12) for a big one.

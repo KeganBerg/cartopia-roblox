@@ -271,6 +271,7 @@ local function ride(dt: number, root: BasePart, humanoid: Humanoid): boolean
 			CarDrive.setSpeed(r.speed)
 			riding = nil
 			addTrick(StuntScore.loop(), 1.5)
+			Sfx.stunt.perfect()
 			return false
 		end
 		local feet, tangent, inward = StuntPark.loopAt(r.t)
@@ -300,6 +301,7 @@ local function ride(dt: number, root: BasePart, humanoid: Humanoid): boolean
 		end
 		return false
 	end
+	Sfx.stunt.trick()
 	riding = { t = 0, speed = math.max(speed, LOOP_SPEED) }
 	humanoid.PlatformStand = true
 	Sfx.arcade.air()
@@ -358,6 +360,13 @@ local function ground(dt: number, throttle: number, steer: number, speed: number
 				local whole = StuntScore.flips(a.flip)
 				settle = a.flip - math.sign(a.flip) * whole * 2 * math.pi
 				Sfx.arcade.land()
+				-- A spin or a flip swishes; a landing worth three tricks or more rings out.
+				if math.abs(a.spin) > math.pi or whole > 0 then
+					Sfx.stunt.trick()
+				end
+				if #tricks >= 3 or whole > 0 then
+					task.delay(0.08, Sfx.stunt.perfect)
+				end
 				for _, t in tricks do
 					addTrick(t)
 				end

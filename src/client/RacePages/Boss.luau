@@ -97,7 +97,9 @@ function Boss.intro(parent: Instance, b: any, go: () -> ())
 	local fast = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	task.spawn(function()
 		TweenService:Create(root, fast, { BackgroundTransparency = 0.08 }):Play()
-		pcall(Sfx.thunder, 1)
+		-- Drums, a dark brass stab and a rumble (Sounds/Sfx boss), with a thunderclap.
+		pcall(Sfx.boss)
+		pcall(Sfx.thunder, 0.5)
 		task.wait(0.25)
 		if done then
 			return
@@ -269,6 +271,12 @@ function Boss.extras(_ctx: any, _which: any, started: any, again: (string, any) 
 			local bs = res.boss
 			if not bs then
 				return y
+			end
+			-- The week's first series won: the title's fanfare under the result's own sound.
+			if bs.state == "won" and bs.prize then
+				task.delay(0.8, function()
+					pcall(Sfx.title)
+				end)
 			end
 			if bs.prize and prizeText(bs.prize) ~= "" then
 				Ui.text({ Text = `🎁 {prizeText(bs.prize)}`, TextSize = 18, TextColor3 = Color3.fromHex("#e65100"), Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 24), Parent = card })

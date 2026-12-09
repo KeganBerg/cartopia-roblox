@@ -42,4 +42,23 @@ return function(test)
 		expectEq(sound.heard, nil, "nothing listens outside an action")
 		towns:close(7)
 	end)
+
+	test("sounds: every newer feature's sound is in the features sprite", function()
+		local Assets = require("../src/shared/AudioAssets")
+		local f = Assets.sprites.features
+		assert(f, "a features sprite")
+		-- The names client/Sounds/Sfx plays (tools/audio/synth.mjs makes them).
+		for _, name in { "roll-tick", "roll-pull", "roll-riser", "roll-shiny", "potion", "luck-up", "aura", "shout", "key-found", "title", "trade-request", "trade-put", "trade-ready", "trade-unready", "trade-tick", "trade-done", "trade-cancel", "event-bell", "snow-throw", "snow-hit", "advent-open", "stunt-trick", "stunt-perfect", "ball-kick", "goal", "whistle", "shop-bell", "car-wash", "paint-spray", "boss", "confetti", "sparkle" } do
+			local r = f.regions[name]
+			assert(r and r.length > 0.05 and r.length < 6, `{name} is in the sprite`)
+			assert(Assets.sprites.sfx.regions[name] == nil, `{name} isn't also in the old sprite`)
+		end
+		for _, tier in { "common", "uncommon", "rare", "epic", "legendary", "mythic", "celestial", "divine" } do
+			assert(f.regions[`roll-reveal-{tier}`], `a reveal for {tier}`)
+		end
+		local crowd = f.regions["hub-crowd-loop"]
+		assert(crowd and crowd.loop and crowd.length > 10, "the hub's crowd loops")
+		-- The old effects keep their sprite (and its uploaded id), untouched.
+		assert(Assets.sprites.sfx.regions.coin and Assets.sprites.sfx.id ~= 0, "the old sprite stays")
+	end)
 end

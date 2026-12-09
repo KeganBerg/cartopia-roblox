@@ -24,34 +24,63 @@ local Sfx = {}
 Sfx.lastAt = -math.huge
 
 local SPRITE = Assets.sprites.sfx
-local loaded: Sound? = nil
+-- The newer features' own sounds (tools/audio/synth.mjs): Lucky Roll, keys, trades, events...
+local FEATURES = Assets.sprites.features or { id = 0, regions = {} }
+local loaded = false
 
--- Loads the sprite once, so the first click isn't silent while it downloads.
+-- Loads the sprites once, so the first click isn't silent while they download.
 function Sfx.preload()
-	if loaded or SPRITE.id == 0 then
+	if loaded then
 		return
 	end
-	local s = Mixer.sound(SPRITE.id, Mixer.effects, "SfxSprite")
-	loaded = s
-	if s then
+	loaded = true
+	local list = {}
+	for _, sp in { SPRITE, FEATURES } do
+		local s = if sp.id ~= 0 then Mixer.sound(sp.id, Mixer.effects, "SfxSprite") else nil
+		if s then
+			table.insert(list, s)
+		end
+	end
+	if #list > 0 then
 		task.spawn(function()
-			pcall(ContentProvider.PreloadAsync, ContentProvider, { s })
+			pcall(ContentProvider.PreloadAsync, ContentProvider, list)
 		end)
 	end
 end
 
--- Plays one sound from the sprite: `name` is its recording's name ("coin", "crate-open-gold").
--- opts: volume (1 = as recorded), speed (pitch and pace), length (cut it short, s), group.
--- Returns the Sound playing, or nil when it isn't uploaded yet or there's no such sound.
-function Sfx.play(name: string, opts: { volume: number?, speed: number?, length: number?, group: SoundGroup? }?): Sound?
+-- Which sprite holds a sound, and where in it.
+local function find(name: string): (any, any)
 	local part = SPRITE.regions[name]
+	if part then
+		return SPRITE, part
+	end
+	part = FEATURES.regions[name]
+	if part then
+		return FEATURES, part
+	end
+	return nil, nil
+end
+Sfx.find = find
+
+-- Plays one sound from the sprites: `name` is its recording's name ("coin", "crate-open-gold").
+-- opts: volume (1 = as recorded), speed (pitch and pace), length (cut it short, s), group, and
+-- at: a part or attachment to play it from (heard louder near it, as in the world).
+-- Returns the Sound playing, or nil when it isn't uploaded yet or there's no such sound.
+function Sfx.play(name: string, opts: { volume: number?, speed: number?, length: number?, group: SoundGroup?, at: Instance? }?): Sound?
+	local sp, part = find(name)
 	if not part then
 		return nil
 	end
 	local o = opts or {}
-	local s = Mixer.sound(SPRITE.id, o.group or Mixer.effects, name)
+	local s = Mixer.sound(sp.id, o.group or Mixer.effects, name)
 	if not s then
 		return nil
+	end
+	if o.at then
+		s.RollOffMode = Enum.RollOffMode.InverseTapered
+		s.RollOffMinDistance = 20
+		s.RollOffMaxDistance = 260
+		s.Parent = o.at
 	end
 	local length = if o.length then math.min(o.length, part.length) else part.length
 	Mixer.region(s, part.start, length)
@@ -219,6 +248,91 @@ Sfx.arcade = {
 		Sfx.play("arcade-rev", { length = secs })
 	end,
 }
+
+-- ── The newer features (tools/audio/synth.mjs) ────────────────────────────────────────────
+
+-- Lucky Roll. tier: a RollOdds tier id ("common" ... "divine").
+Sfx.roll = {
+	pull = plain("roll-pull"),
+	-- One name flicking past on the reel; speed 0 (crawling) to 1 (full spin).
+	tick = function(speed: number?)
+		local s = math.clamp(speed or 0, 0, 1)
+		Sfx.play("roll-tick", { speed = 0.9 + s * 0.35 })
+	end,
+	-- Tension under the reel's last stretch before a big pull (len: how long until the reveal).
+	riser = function(len: number?)
+		Sfx.play("roll-riser", { length = len })
+	end,
+	reveal = function(tier: string?)
+		if not Sfx.play(`roll-reveal-{tier or "common"}`) then
+			Sfx.play("roll-reveal-common")
+		end
+	end,
+	shiny = plain("roll-shiny"),
+	potion = plain("potion"),
+	-- Luck going up for everyone here (a big pull's server boost).
+	luckUp = plain("luck-up", "luck-up", 3000),
+	aura = plain("aura", "aura", 400),
+	-- Someone in the server pulled Legendary or better.
+	shout = plain("shout", "shout", 2000),
+}
+-- A Golden Key picked up.
+Sfx.key = plain("key-found")
+-- A title earned: Key Master, Advent Champion, Boss Slayer.
+Sfx.title = plain("title", "title", 3000)
+-- The Trading Post.
+Sfx.trade = {
+	request = plain("trade-request", "trade-request", 1500),
+	put = plain("trade-put", "trade-put", 60),
+	ready = function(on: boolean?)
+		Sfx.play(if on == false then "trade-unready" else "trade-ready")
+	end,
+	tick = plain("trade-tick"),
+	done = plain("trade-done"),
+	cancel = plain("trade-cancel", "trade-cancel", 800),
+}
+-- The hourly Hub events: the bell as one starts; the snowball fight.
+Sfx.event = {
+	bell = plain("event-bell", "event-bell", 5000),
+	throw = plain("snow-throw", "snow-throw", 80),
+	-- A snowball landing; at: where (heard from there), or on you.
+	hit = function(at: Instance?)
+		Sfx.play("snow-hit", { at = at, speed = 0.9 + math.random() * 0.2 })
+	end,
+}
+-- The Advent Calendar's door opening.
+Sfx.advent = plain("advent-open")
+-- The stunt park: a flip or the loop, and a clean landing.
+Sfx.stunt = {
+	trick = function()
+		Sfx.play("stunt-trick", { speed = 0.92 + math.random() * 0.16 })
+	end,
+	perfect = plain("stunt-perfect", "stunt-perfect", 400),
+}
+-- Car Soccer (played from the ball, so it's heard around the pitch).
+Sfx.soccer = {
+	kick = function(at: Instance?, hard: number?)
+		local h = math.clamp(hard or 0.5, 0, 1)
+		Sfx.play("ball-kick", { at = at, volume = 0.5 + 0.5 * h, speed = 1.1 - 0.2 * h })
+	end,
+	goal = function(at: Instance?)
+		Sfx.play("goal", { at = at })
+	end,
+	whistle = function(at: Instance?)
+		Sfx.play("whistle", { at = at })
+	end,
+}
+-- Motor Row: a shop's door bell, the car wash, the paint shop's spray.
+Sfx.shop = {
+	bell = plain("shop-bell", "shop-bell", 1500),
+	wash = plain("car-wash", "car-wash", 1500),
+	spray = plain("paint-spray", "paint-spray", 600),
+}
+-- The weekly boss rolling up.
+Sfx.boss = plain("boss", "boss", 2000)
+-- Reward bursts (client/Juice): a party popper with the confetti, a twinkle with the sparkles.
+Sfx.confetti = plain("confetti", "confetti", 500)
+Sfx.sparkle = plain("sparkle", "sparkle", 350)
 
 -- Thunder, louder and nearer as loud goes 0..1 (the weather's strikes, see Ambience).
 function Sfx.thunder(loud: number?)

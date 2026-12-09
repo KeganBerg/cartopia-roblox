@@ -133,6 +133,8 @@ local function waiting(): { any }
 	return out
 end
 
+local heard: (any, any) -> ()
+
 local function say(ctx: any, why: any)
 	ctx.toast(WHY[why] or "That didn't work. Try again.")
 end
@@ -471,7 +473,7 @@ function Trade.open(ctx: any): Instance
 				else
 					table.insert(picked, c.uid)
 				end
-				Sfx.click()
+				Sfx.trade.put()
 				task.spawn(sendOffer)
 			end)
 		end
@@ -519,6 +521,7 @@ function Trade.open(ctx: any): Instance
 			task.wait(1)
 			if state and state.kind == "trade" and state.stage == "count" and state.left then
 				state.left = math.max(0, state.left - 1)
+				Sfx.trade.tick()
 				if redraw then
 					redraw()
 				end
@@ -526,6 +529,30 @@ function Trade.open(ctx: any): Instance
 		end
 	end)
 	return overlay
+end
+
+-- Sounds for what changed between two of the server's trade messages: a car put in or taken out,
+-- Ready or Confirm pressed (by either side), the countdown starting.
+heard = function(before: any, after: any)
+	if not (before and before.kind == "trade" and after.me and after.them and before.me and before.them) then
+		return
+	end
+	local ready = nil
+	for _, k in { "me", "them" } do
+		local a, b = after[k], before[k]
+		if #(a.offer or {}) ~= #(b.offer or {}) and k == "them" then
+			Sfx.trade.put()
+		end
+		if (a.ready and true or false) ~= (b.ready and true or false) then
+			ready = a.ready and true or false
+		end
+		if a.confirm and not b.confirm then
+			ready = true
+		end
+	end
+	if ready ~= nil then
+		Sfx.trade.ready(ready)
+	end
 end
 
 -- A small banner at the top of the screen for a trade request, with Accept and No thanks.
@@ -566,7 +593,7 @@ local function inviteBanner(ctx: any, inv: any)
 		end
 		x.ZIndex = 52
 	end
-	Sfx.notify()
+	Sfx.trade.request()
 	TweenService:Create(b, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Position = UDim2.new(0.5, 0, 0, 70) }):Play()
 	task.delay(inv.left or 30, done)
 end
@@ -624,6 +651,7 @@ function Trade.hudButton(row: Instance, ctx: any): (any) -> ()
 					inviteBanner(ctx, msg)
 				end
 			elseif msg.kind == "trade" then
+				pcall(heard, state, msg)
 				state = msg
 				if ctx.panel() ~= "trade" then
 					ctx.open("trade")
@@ -636,7 +664,7 @@ function Trade.hudButton(row: Instance, ctx: any): (any) -> ()
 					ctx.close()
 				end
 				ctx.toast(`🤝 Trade done with {msg.name}! {msg.got} new car{if msg.got == 1 then "" else "s"} in your garage.`)
-				Sfx.reward()
+				Sfx.trade.done()
 				pcall(Juice.celebrate, 1)
 			elseif msg.kind == "closed" then
 				local was = state and state.kind == "trade"
@@ -645,6 +673,9 @@ function Trade.hudButton(row: Instance, ctx: any): (any) -> ()
 					ctx.close()
 				end
 				local text = CLOSED[msg.why] or WHY[msg.why] or "The trade closed"
+				if was then
+					Sfx.trade.cancel()
+				end
 				ctx.toast(if msg.why == "cancelled" then `{msg.name or "They"} {text}` else text)
 			elseif msg.kind == "declined" then
 				ctx.toast(`{msg.name} said no thanks to trading`)

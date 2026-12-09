@@ -181,11 +181,12 @@ local function sync()
 		end
 		if n >= Keys.TOTAL then
 			Juice.celebrate(3)
-			Sfx.win()
+			Sfx.key()
+			task.delay(0.6, Sfx.title)
 			toast(`👑 All {Keys.TOTAL} Golden Keys! You're a {Keys.TITLE}!`, true)
 		else
 			Juice.confetti(nil, { count = 26, power = 0.8 })
-			Sfx.coin()
+			Sfx.key()
 			toast(`🔑 Golden Key found! {n} / {Keys.TOTAL}`)
 		end
 	end

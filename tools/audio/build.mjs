@@ -6,8 +6,9 @@
 //
 // The folder (the project's cartopia-roblox-music) holds town/ (the town music, season-time-name),
 // club/ (the nightclub's tracks, 01-deep...), rave/ (Rave Mode's build-up and looping drop),
-// ambience/ (season-time-weather loops, plus thunder), sfx/ (one file per sound effect) and voice/
-// (the tutorial's lines). Roblox caps how many sounds an account can upload a month, so the short
+// ambience/ (season-time-weather loops, plus thunder), sfx/ (one file per sound effect), voice/
+// (the tutorial's lines) and features/ (tools/audio/synth.mjs's effects for the newer features).
+// Roblox caps how many sounds an account can upload a month, so the short
 // ones share a file: every sound effect goes in one sprite, the voice lines in another, and each
 // season's weather loops in a third, with where each sound starts and how long it runs. The game
 // plays a part of a sprite with a Sound's PlaybackRegion.
@@ -125,6 +126,14 @@ function build(src) {
   const s = sprite(fx)
   encode(s.pcm, join(OUT, 'sprites', 'sfx.mp3'), 160)
   add('sprites/sfx.mp3', { regions: s.regions })
+  // The sounds of the features made after the web game (tools/audio/synth.mjs): their own sprite,
+  // so adding them didn't change (and re-upload) the sprite above. "-loop" ones loop (the Hub crowd).
+  const feats = mp3s(join(src, 'features')).map((f) => ({ name: stem(f), pcm: decode(join(src, 'features', f)), loop: f.endsWith('-loop.mp3') }))
+  if (feats.length) {
+    const fs = sprite(feats)
+    encode(fs.pcm, join(OUT, 'sprites', 'features.mp3'), 160)
+    add('sprites/features.mp3', { regions: fs.regions })
+  }
   const voice = sprite(mp3s(join(src, 'voice')).map((f) => ({ name: stem(f), pcm: decode(join(src, 'voice', f)) })))
   encode(voice.pcm, join(OUT, 'sprites', 'voice.mp3'), 96)
   add('sprites/voice.mp3', { regions: voice.regions })
