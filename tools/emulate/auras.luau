@@ -83,26 +83,37 @@ print(`auras: {#ids} auras, {#fx.emitters} emitters, {#fx.beams} ring beams`)
 
 -- The looks themselves (client/Auras.LOOKS, as the game reads them) for tools/emulate/aurafx.mjs,
 -- which plays the particles over time.
+-- Plain JSON: Vector3s as {x, y, z}; spark sizes scaled as the game scales them.
+local function plain(v)
+	if typeof(v) == "Vector3" then
+		return { v.X, v.Y, v.Z }
+	elseif type(v) == "table" then
+		local out = {}
+		for k, x in v do
+			out[k] = plain(x)
+		end
+		return out
+	end
+	return v
+end
+local function scaled(list)
+	for _, e in list do
+		local k = if e.locked then 1 else Auras.SPARK_SCALE
+		e.size = { e.size[1] * k, e.size[2] * k }
+		e.spread = e.spread or 0
+		e.accel = e.accel or { 0, 0, 0 }
+		e.light, e.spin, e.drag = e.light or 0, e.spin or 0, e.drag or 0
+	end
+end
 local looks = {}
 for id, look in Auras.LOOKS do
-	local emit = {}
-	for _, e in look.emit do
-		table.insert(emit, {
-			at = { e.at.X, e.at.Y, e.at.Z },
-			tex = e.tex,
-			rate = e.rate,
-			life = e.life,
-			speed = e.speed,
-			spread = e.spread or 0,
-			size = { e.size[1] * (if e.locked then 1 else 2.2), e.size[2] * (if e.locked then 1 else 2.2) },
-			accel = if e.accel then { e.accel.X, e.accel.Y, e.accel.Z } else { 0, 0, 0 },
-			light = e.light or 0,
-			spin = e.spin or 0,
-			drag = e.drag or 0,
-			colors = e.colors or look.colors,
-			locked = e.locked == true,
-		})
+	local l = plain(look)
+	scaled(l.emit)
+	for _, o in l.orbits or {} do
+		scaled(o.emit)
 	end
-	looks[id] = { name = RollOdds.AURA_NAMES[id], tier = RollOdds.tierOf(id, "auras").name, tierColor = RollOdds.tierOf(id, "auras").color, emit = emit, ring = look.ring, trail = look.trail }
+	local tier = RollOdds.tierOf(id, "auras")
+	l.name, l.tier, l.tierColor = RollOdds.AURA_NAMES[id], tier.name, tier.color
+	looks[id] = l
 end
 fs.writeFile("build/aura-looks.json", serde.encode("json", looks))
