@@ -602,12 +602,11 @@ end
 -- The 🤝 button in the top-right row: only there while a trade request waits (with a count).
 -- Also listens for the booth's prompt and the server's trade messages.
 function Trade.hudButton(row: Instance, ctx: any): (any) -> ()
-	local slot = Ui.new("Frame", { Name = "Trade", Size = UDim2.fromOffset(40, 43), BackgroundTransparency = 1, LayoutOrder = Trade.hudOrder, Visible = false, Parent = row })
-	local _, face = Ui.button({ Name = "TradeButton", Position = UDim2.fromOffset(2.5, 5.5), Size = UDim2.fromOffset(35, 35), Parent = slot }, "green", function()
+	local slot, face = Ui.hudTile(row, "Trade", Trade.hudOrder, "🤝", function()
 		ctx.open("trade")
-	end, { radius = 12, stroke = 2.5, drop = 3, split = 0.5, flat = true })
-	Ui.text({ Text = "🤝", TextSize = 20, Size = UDim2.fromScale(1, 1), Parent = face })
-	local badge, badgeText = Ui.badge(face, Color3.fromHex("#e53935"))
+	end)
+	slot.Visible = false
+	local badge, badgeText = Ui.badge(face)
 	badge.Visible = true
 	local tutorialDone = false
 	local function show()

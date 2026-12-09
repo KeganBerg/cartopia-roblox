@@ -1153,11 +1153,9 @@ end
 -- The 🎲 button in the top-right row, with a badge of rolls waiting. Also listens for the
 -- hub machine's prompt and the server's shout-outs.
 function Roll.hudButton(row: Instance, ctx: any): (any) -> ()
-	local slot = Ui.new("Frame", { Name = "Roll", Size = UDim2.fromOffset(40, 43), BackgroundTransparency = 1, LayoutOrder = Roll.hudOrder, Parent = row })
-	local _, face = Ui.button({ Name = "RollButton", Position = UDim2.fromOffset(2.5, 5.5), Size = UDim2.fromOffset(35, 35), Parent = slot }, "gold", function()
+	local slot, face = Ui.hudTile(row, "Roll", Roll.hudOrder, "🎲", function()
 		ctx.open("roll")
-	end, { radius = 12, stroke = 2.5, drop = 3, split = 0.5, flat = true })
-	Ui.text({ Text = "🎲", TextSize = 20, Size = UDim2.fromScale(1, 1), Parent = face })
+	end)
 	local badge, badgeText = Ui.badge(face)
 	local me = Players.LocalPlayer
 	-- (pcall: the preview emulator has no prompts.)

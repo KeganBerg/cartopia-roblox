@@ -454,12 +454,12 @@ end
 
 -- The 🎄 button in the top-right row (December only), with a badge and a wiggle while a door waits.
 function Advent.hudButton(row: Instance, ctx: any): (any) -> ()
-	local slot = Ui.new("Frame", { Name = "Advent", Size = UDim2.fromOffset(40, 43), BackgroundTransparency = 1, LayoutOrder = Advent.hudOrder, Visible = false, Parent = row })
-	local _, face = Ui.button({ Name = "AdventButton", Position = UDim2.fromOffset(2.5, 5.5), Size = UDim2.fromOffset(35, 35), Parent = slot }, "xmas", function()
+	local slot, face, icon = Ui.hudTile(row, "Advent", Advent.hudOrder, "🎄", function()
 		ctx.open("advent")
-	end, { radius = 12, stroke = 2.5, drop = 3, split = 0.5, flat = true })
-	local tree = Ui.text({ Text = "🎄", TextSize = 20, Size = UDim2.fromScale(1, 1), Parent = face })
-	local badge, badgeText = Ui.badge(face, Color3.fromHex("#ffb300"), Color3.fromHex("#5a2a00"))
+	end)
+	slot.Visible = false
+	local tree = icon :: TextLabel
+	local badge, badgeText = Ui.badge(face)
 	local waiting = 0
 	Motion.loop(face, function(t: number)
 		local k = t % 3

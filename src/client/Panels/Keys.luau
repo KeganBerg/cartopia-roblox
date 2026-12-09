@@ -99,13 +99,11 @@ end
 
 -- The 🔑 button in the top-right row, with the count found on a little gold tag.
 function Keys.hudButton(row: Instance, ctx: any): (any) -> ()
-	local slot = Ui.new("Frame", { Name = "Keys", Size = UDim2.fromOffset(40, 43), BackgroundTransparency = 1, LayoutOrder = Keys.hudOrder, Parent = row })
-	local _, face = Ui.button({ Name = "KeysButton", Position = UDim2.fromOffset(2.5, 5.5), Size = UDim2.fromOffset(35, 35), Parent = slot }, "white", function()
+	local slot, face = Ui.hudTile(row, "Keys", Keys.hudOrder, "🔑", function()
 		ctx.open("keys")
-	end, { radius = 12, stroke = 2.5, drop = 3, split = 0.5, flat = true })
-	Ui.text({ Text = "🔑", TextSize = 20, Size = UDim2.fromScale(1, 1), Parent = face })
-	local tag = Ui.new("Frame", { Name = "Count", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.fromOffset(34, 16), BackgroundColor3 = GOLD, Visible = false, ZIndex = 3, Parent = face }, { Ui.corner(8), Ui.stroke(2, Ui.WHITE) })
-	local tagText = Ui.text({ Text = "", TextSize = 11, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = tag })
+	end)
+	-- The keys found, on the same corner badge as every other key in the row (gold, not red).
+	local tag, tagText = Ui.badge(face, GOLD, Color3.fromHex("#5a2a00"), "Count")
 	local function refresh()
 		local n = GoldenKeys.count(found())
 		tag.Visible = n > 0

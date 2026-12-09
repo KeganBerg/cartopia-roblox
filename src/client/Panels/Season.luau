@@ -376,12 +376,10 @@ end
 -- Shown from level 3, as the web's 'season' unlock. Returns the refresh the HUD runs.
 Season.hudOrder = 3
 function Season.hudButton(row: Instance, ctx: any): (any) -> ()
-	local slot = Ui.new("Frame", { Name = "Season", Size = UDim2.fromOffset(40, 43), BackgroundTransparency = 1, LayoutOrder = Season.hudOrder, Parent = row })
-	local _, face = Ui.button({ Name = "SeasonButton", Position = UDim2.fromOffset(2.5, 5.5), Size = UDim2.fromOffset(35, 35), Parent = slot }, "white", function()
+	local slot, face = Ui.hudTile(row, "Season", Season.hudOrder, "⭐", function()
 		ctx.open("season")
-	end, { radius = 12, stroke = 2.5, drop = 3, split = 0.5, flat = true })
-	Ui.text({ Text = "★", Body = true, Weight = "heavy", TextSize = 26, TextColor3 = Ui.BLUE, Position = UDim2.fromOffset(0, -1), Size = UDim2.fromScale(1, 1), Parent = face })
-	local badge, badgeText = Ui.badge(face, Color3.fromHex("#ff5252"))
+	end)
+	local badge, badgeText = Ui.badge(face)
 	return function(s: any)
 		-- The Star Pass and Deals arrive after the tutorial, at level 3 (web game/unlocks.ts "season").
 		slot.Visible = require(ReplicatedStorage.Shared.Tutorial).unlocked(s, "season")

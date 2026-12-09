@@ -236,16 +236,10 @@ end
 -- Shown from level 3, as the web's 'season' unlock. Returns the refresh the HUD runs.
 Deals.hudOrder = 4
 function Deals.hudButton(row: Instance, ctx: any): (any) -> ()
-	local slot = Ui.new("Frame", { Name = "Deals", Size = UDim2.fromOffset(40, 43), BackgroundTransparency = 1, LayoutOrder = Deals.hudOrder, Parent = row })
-	local _, face = Ui.button({ Name = "DealsButton", Position = UDim2.fromOffset(2.5, 5.5), Size = UDim2.fromOffset(35, 35), Parent = slot }, "white", function()
+	local slot, face = Ui.hudTile(row, "Deals", Deals.hudOrder, "🏷️", function()
 		ctx.open("deals")
-	end, { radius = 12, stroke = 2.5, drop = 3, split = 0.5, flat = true })
-	-- The tag: a body with a pointed end and a hole, tilted like the web's icon.
-	local tag = Ui.new("Frame", { Name = "Tag", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(20, 13), Rotation = 45, BackgroundTransparency = 1, Parent = face })
-	Ui.new("Frame", { Position = UDim2.fromOffset(5, 0), Size = UDim2.fromOffset(15, 13), BackgroundColor3 = Ui.BLUE, BorderSizePixel = 0, Parent = tag }, { Ui.corner(3) })
-	Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(6.5, 6.5), Size = UDim2.fromOffset(9.2, 9.2), Rotation = 45, BackgroundColor3 = Ui.BLUE, BorderSizePixel = 0, Parent = tag }, { Ui.corner(2) })
-	Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(7, 6.5), Size = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.fromHex("#f3f7fc"), BorderSizePixel = 0, ZIndex = 2, Parent = tag }, { Ui.round() })
-	local badge, badgeText = Ui.badge(face, Color3.fromHex("#e53935"))
+	end)
+	local badge, badgeText = Ui.badge(face)
 	return function(s: any)
 		-- The Star Pass and Deals arrive after the tutorial, at level 3 (web game/unlocks.ts "season").
 		slot.Visible = require(ReplicatedStorage.Shared.Tutorial).unlocked(s, "season")
