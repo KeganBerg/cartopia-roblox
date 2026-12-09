@@ -633,13 +633,21 @@ function Ui.pill(props: { [string]: any }, radius: number?): (Frame, Frame)
 	return shadow, face
 end
 
--- A one-line toast, as the web's .toast: navy with an outline.
+-- A toast, as the web's .toast: navy with an outline.
+-- Toast words: 20px (at 16 a phone, with the HUD shrunk to two thirds, drew 10px words), and
+-- wrapped past 540 so a long one never runs off an upright phone (591 of the HUD's units across).
+Ui.TOAST_TEXT = 20
+Ui.TOAST_MAX = 540
 function Ui.toast(parent: Instance, text: string, order: number): Frame
-	local shadow, face = Ui.shadowed({ Size = UDim2.fromOffset(0, 37), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = order, Parent = parent }, { radius = 14, stroke = 2.5, drop = 3, colors = "navy" })
-	face.AutomaticSize = Enum.AutomaticSize.X
-	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16), Parent = shadow })
-	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16), Parent = face })
-	Ui.text({ Text = text, TextSize = 16, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, Shadow = 2, Parent = face })
+	-- Sized from the measured words, not AutomaticSize: padding on both the base and the face
+	-- pushed the face 16px in from each end, so a dark slab stuck out both sides of every toast.
+	local fit = game:GetService("TextService"):GetTextSize(Ui.translate(text), Ui.TOAST_TEXT, Ui.displayEnum(Ui.TOAST_TEXT), Vector2.new(Ui.TOAST_MAX, 1000))
+	-- (A measure that didn't wrap still counts its lines.)
+	local lines = math.ceil(fit.X / Ui.TOAST_MAX - 0.001)
+	local w = math.min(math.ceil(fit.X), Ui.TOAST_MAX) + 4
+	local h = math.max(44, math.ceil(fit.Y) * math.max(1, lines) + 20)
+	local shadow, face = Ui.shadowed({ Size = UDim2.fromOffset(w + 36, h), LayoutOrder = order, Parent = parent }, { radius = 14, stroke = 2.5, drop = 3, colors = "navy" })
+	Ui.text({ Text = text, TextSize = Ui.TOAST_TEXT, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 1), Size = UDim2.fromOffset(w, h - 8), Shadow = 2, Parent = face })
 	-- It pops in (the web's .toast animation: pop). Motion.out sends it away.
 	Motion.pop(shadow, 0.22, 0.8)
 	return shadow

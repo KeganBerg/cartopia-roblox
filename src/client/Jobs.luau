@@ -86,7 +86,7 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 		AlwaysOnTop = true,
 		Active = true,
 		LightInfluence = 0,
-		Size = UDim2.fromOffset(150, 52),
+		Size = UDim2.fromOffset(170, 52),
 		StudsOffsetWorldSpace = Vector3.new(0, ((model:GetAttribute("Height") :: number?) or 10) + 4, 0),
 		MaxDistance = MAX_DISTANCE,
 		ResetOnSpawn = false,
@@ -261,7 +261,15 @@ local function update(holder: Instance)
 			local total = data.jobSeconds(d, data.jobLevel(b), jobsDone)
 			local pct = math.clamp(1 - left / math.max(1, total), 0, 1)
 			badge.fill.Size = UDim2.fromScale(pct, 1)
-			Ui.setText(badge.time, fmt(left))
+			local tt = fmt(left)
+			-- Long times ("12m 30s") widen the dark badge instead of running past its end.
+			local ww = if badge.time.Text == tt then badge.working.Size.X.Offset else math.max(132, 80 + Ui.textWidth(tt, 14) + 10)
+			Ui.setText(badge.time, tt)
+			if badge.working.Size.X.Offset ~= ww then
+				badge.working.Size = UDim2.fromOffset(ww, 26)
+				badge.look = ""
+				setLook(badge, "working")
+			end
 		else
 			setLook(badge, "idle")
 			local text
@@ -272,9 +280,10 @@ local function update(holder: Instance)
 			else
 				text = `⛽ {(d.fuelCost or 0) * idle}`
 			end
+			-- The grey badge hugs its text. (Measured: counting bytes made emoji like 🌙 and 🚜
+			-- three or four letters wide.)
+			local w = if badge.idleText.Text == text then badge.idle.Size.X.Offset else math.max(48, Ui.textWidth(text, 14) + 20)
 			Ui.setText(badge.idleText, text)
-			-- The grey badge hugs its text.
-			local w = math.max(48, #text * 7 + 10)
 			if badge.idle.Size.X.Offset ~= w then
 				badge.idle.Size = UDim2.fromOffset(w, 26)
 				badge.look = ""

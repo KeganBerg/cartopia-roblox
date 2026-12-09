@@ -158,11 +158,35 @@ function Hud.start()
 	local toasts = Ui.new("Frame", { Name = "Toasts", ZIndex = 30, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 120), Size = UDim2.fromOffset(700, 200), BackgroundTransparency = 1, Parent = root }, {
 		Ui.new("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
+	-- At most three at once, newest at the bottom: quick collects round the town used to stack a
+	-- tall pile of toasts down the middle of the screen. The same words twice only restart the one.
+	local MAX_TOASTS = 3
 	local toastN = 0
+	local shown: { { frame: Frame, text: string, n: number } } = {}
 	local function toast(text: string)
 		toastN += 1
-		local t = Ui.toast(toasts, text, toastN)
+		local n = toastN
+		for i = #shown, 1, -1 do
+			local e = shown[i]
+			if not e.frame.Parent or e.text == text then
+				if e.frame.Parent then
+					Motion.out(e.frame)
+				end
+				table.remove(shown, i)
+			end
+		end
+		while #shown >= MAX_TOASTS do
+			Motion.out(table.remove(shown, 1).frame)
+		end
+		local t = Ui.toast(toasts, text, n)
+		table.insert(shown, { frame = t, text = text, n = n })
 		task.delay(3.5, function()
+			for i, e in shown do
+				if e.n == n then
+					table.remove(shown, i)
+					break
+				end
+			end
 			Motion.out(t)
 		end)
 	end
