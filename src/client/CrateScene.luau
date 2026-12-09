@@ -1325,8 +1325,9 @@ local function dressPrize(s: Stage)
 				end
 			end
 			local _, size = m:GetBoundingBox()
-			-- 2.3 m long, as the web's prizeScale.
-			s.prizeSize = 2.3 * K / math.max(size.X, size.Z, 0.1)
+			-- 2.3 m long, as the web's prizeScale, but never more than 1.15 m tall: a bike with its
+			-- rider scaled up to car length stood over the depot's sign.
+			s.prizeSize = math.min(2.3 * K / math.max(size.X, size.Z, 0.1), 1.15 * K / math.max(size.Y, 0.1))
 			m:PivotTo(HIDE)
 			m.Parent = s.folder
 			s.prize = m
@@ -1488,7 +1489,7 @@ local function tick(dt: number)
 	local after = if s.burstAt then now - s.burstAt else -1
 	local core = s.crate.core
 	core.Transparency = 1 - (if after >= 0 then math.max(0, 1 - after * 1.5) else charge * 0.95) * 0.85
-	s.crate.coreLight.Brightness = (if after >= 0 then 6 + math.max(0, 30 * (1 - after * 2)) else charge * 14) / 14
+	s.crate.coreLight.Brightness = (if after >= 0 then 6 * math.max(0.35, 1 - after * 0.4) + math.max(0, 30 * (1 - after * 2)) else charge * 14) / 14
 	s.flash.Brightness = if after >= 0 then math.max(0, drama.flash * (1 - after * 3)) / 20 else 0
 
 	-- Burst: the crate opens its own way and the bands snap away.
@@ -1583,8 +1584,17 @@ local function tick(dt: number)
 		local keyPart, rimPart = (s :: any).keyPart :: BasePart, (s :: any).rimPart :: BasePart
 		keyPart.CFrame = at * CF(0.8, 2.6, 3.2)
 		rimPart.CFrame = at * CF(0, 2.4, -2.4)
-		s.key.Brightness = ease * 1
-		s.rim.Brightness = ease * 0.8
+		-- Pale paint (white, pink, yellow) took the full key and rim and burned to pure white in
+		-- the live game's bloom: dim both the paler the prize.
+		local lum = 0.5
+		if s.look and s.look.color then
+			local ok, c = pcall(Color3.fromHex, s.look.color)
+			if ok then
+				lum = 0.3 * c.R + 0.59 * c.G + 0.11 * c.B
+			end
+		end
+		s.key.Brightness = ease * (0.75 - 0.45 * lum)
+		s.rim.Brightness = ease * (0.5 - 0.25 * lum)
 		if not st.revealed and after > Pc.settle - Pc.charge then
 			st.revealed = true
 			if s.onReveal then
