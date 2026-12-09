@@ -52,47 +52,47 @@ Auras.LOOKS = {
 	glow = {
 		colors = { "#fff6c8", "#ffe082" },
 		blurb = "A soft warm glow",
-		emit = { { at = V(0, 0, 0), tex = GLOW, rate = 2, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 5, 6 }, light = 0.6, colors = { "#fff3c4" }, locked = true } },
+		emit = { { at = V(0, 0, 0), tex = GLOW, rate = 3, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 5, 6.5 }, light = 0.4, colors = { "#fff3c4" }, locked = true } },
 	},
 	breeze = {
 		colors = { "#d9fbff", "#7fd8ff" },
 		blurb = "Wisps of wind swirling round you",
-		emit = { { at = V(0, -1.5, 0), tex = SMOKE, rate = 5, life = { 1, 1.4 }, speed = { 3, 5 }, spread = 180, size = { 0.6, 1.4 }, accel = V(0, 3, 0), spin = 160, colors = { "#e9fcff" }, drag = 2 } },
+		emit = { { at = V(0, -1.5, 0), tex = SMOKE, rate = 8, life = { 1, 1.4 }, speed = { 3, 5 }, spread = 180, size = { 0.8, 1.8 }, accel = V(0, 3, 0), spin = 160, colors = { "#e9fcff" }, drag = 2 } },
 		trail = { width = 2, life = 0.5, colors = { "#e9fcff", "#7fd8ff" } },
 	},
 	leaves = {
 		colors = { "#ffb347", "#c0392b" },
 		blurb = "Autumn leaves drifting down",
-		emit = { { at = V(0, 4, 0), tex = SPARK, rate = 4, life = { 2, 2.6 }, speed = { 1, 2 }, spread = 70, size = { 0.5, 0.4 }, accel = V(0, -3, 0), spin = 120, colors = { "#ff9f1c", "#e85d04", "#c0392b" } } },
+		emit = { { at = V(0, 4, 0), tex = SPARK, rate = 8, life = { 2, 2.6 }, speed = { 1, 2 }, spread = 70, size = { 0.6, 0.5 }, accel = V(0, -3, 0), spin = 120, colors = { "#ff9f1c", "#e85d04", "#c0392b" } } },
 		trail = { width = 2, life = 0.6, colors = { "#ffb347", "#c0392b" } },
 	},
 	ember = {
 		colors = { "#ffd166", "#ff4d00" },
 		blurb = "Glowing embers rising off you",
-		emit = { { at = V(0, -2, 0), tex = SPARK, rate = 7, life = { 1, 1.6 }, speed = { 2, 4 }, spread = 25, size = { 0.35, 0.1 }, accel = V(0, 4, 0), light = 1, colors = { "#ffd166", "#ff4d00" } } },
+		emit = { { at = V(0, -2, 0), tex = SPARK, rate = 14, life = { 1, 1.6 }, speed = { 2, 4 }, spread = 35, size = { 0.45, 0.15 }, accel = V(0, 4, 0), light = 0.6, colors = { "#ffd166", "#ff4d00" } } },
 		trail = { width = 2.4, life = 0.6, colors = { "#ffd166", "#ff4d00" } },
 	},
 	frost = {
 		colors = { "#ffffff", "#7ec8ff" },
 		blurb = "Snowflakes and a frosty breath",
 		emit = {
-			{ at = V(0, 3, 0), tex = SPARK, rate = 5, life = { 1.6, 2.2 }, speed = { 1, 2 }, spread = 90, size = { 0.4, 0.3 }, accel = V(0, -2, 0), spin = 90, light = 0.5, colors = { "#ffffff", "#bfe6ff" } },
-			{ at = V(0, -2.6, 0), tex = SMOKE, rate = 2, life = { 1.4, 1.8 }, speed = { 1, 1.5 }, spread = 180, size = { 1, 2.2 }, colors = { "#dff3ff" }, drag = 2 },
+			{ at = V(0, 3, 0), tex = SPARK, rate = 10, life = { 1.6, 2.2 }, speed = { 1, 2 }, spread = 90, size = { 0.5, 0.35 }, accel = V(0, -2, 0), spin = 90, light = 0.3, colors = { "#ffffff", "#bfe6ff" } },
+			{ at = V(0, -2.6, 0), tex = SMOKE, rate = 3, life = { 1.4, 1.8 }, speed = { 1, 1.5 }, spread = 180, size = { 1, 2.2 }, colors = { "#dff3ff" }, drag = 2 },
 		},
 		trail = { width = 2.4, life = 0.7, colors = { "#ffffff", "#7ec8ff" } },
 	},
 	bubbles = {
 		colors = { "#bdf3ff", "#ff9de6" },
 		blurb = "Bubbles floating up and popping",
-		emit = { { at = V(0, -1, 0), tex = GLOW, rate = 4, life = { 1.6, 2.2 }, speed = { 1.5, 2.5 }, spread = 60, size = { 0.5, 0.9 }, accel = V(0, 1.5, 0), light = 0.4, colors = { "#bdf3ff", "#ff9de6", "#b9ffcc" } } },
+		emit = { { at = V(0, -1, 0), tex = GLOW, rate = 8, life = { 1.6, 2.2 }, speed = { 1.5, 2.5 }, spread = 60, size = { 0.6, 1 }, accel = V(0, 1.5, 0), light = 0.2, colors = { "#bdf3ff", "#ff9de6", "#b9ffcc" } } },
 		trail = { width = 2.4, life = 0.7, colors = { "#bdf3ff", "#ff9de6" } },
 	},
 	thunder = {
 		colors = { "#fff59d", "#5c6bff" },
 		blurb = "Crackling sparks of lightning",
 		emit = {
-			{ at = V(0, 0, 0), tex = SPARK, rate = 8, life = { 0.25, 0.45 }, speed = { 6, 10 }, spread = 180, size = { 0.7, 0 }, light = 1, colors = { "#fffbe0", "#8fa8ff" } },
-			{ at = V(0, 0, 0), tex = GLOW, rate = 2, life = { 0.6, 0.9 }, speed = { 0, 0 }, size = { 4.5, 5.5 }, light = 1, colors = { "#7d8cff" }, locked = true },
+			{ at = V(0, 0, 0), tex = SPARK, rate = 16, life = { 0.3, 0.5 }, speed = { 5, 9 }, spread = 180, size = { 0.9, 0.1 }, light = 0.8, colors = { "#fffbe0", "#8fa8ff" } },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 3, life = { 0.6, 0.9 }, speed = { 0, 0 }, size = { 5, 6 }, light = 0.5, colors = { "#7d8cff" }, locked = true },
 		},
 		ring = { y = -2.8, r = 2.4, width = 0.25, colors = { "#fff59d", "#5c6bff" }, speed = 3 },
 		trail = { width = 2.8, life = 0.5, colors = { "#fff59d", "#5c6bff" } },
@@ -101,10 +101,10 @@ Auras.LOOKS = {
 		colors = { "#ffe066", "#ff2d00" },
 		blurb = "A ring of fire at your feet",
 		emit = {
-			{ at = V(2.2, -2.8, 0), tex = FIRE, rate = 3, life = { 0.6, 0.9 }, speed = { 2, 3 }, spread = 10, size = { 1.1, 0.2 }, light = 1, colors = { "#ffcf40", "#ff3d00" } },
-			{ at = V(-2.2, -2.8, 0), tex = FIRE, rate = 3, life = { 0.6, 0.9 }, speed = { 2, 3 }, spread = 10, size = { 1.1, 0.2 }, light = 1, colors = { "#ffcf40", "#ff3d00" } },
-			{ at = V(0, -2.8, 2.2), tex = FIRE, rate = 3, life = { 0.6, 0.9 }, speed = { 2, 3 }, spread = 10, size = { 1.1, 0.2 }, light = 1, colors = { "#ffcf40", "#ff3d00" } },
-			{ at = V(0, -2.8, -2.2), tex = FIRE, rate = 3, life = { 0.6, 0.9 }, speed = { 2, 3 }, spread = 10, size = { 1.1, 0.2 }, light = 1, colors = { "#ffcf40", "#ff3d00" } },
+			{ at = V(2.2, -2.8, 0), tex = FIRE, rate = 6, life = { 0.6, 0.9 }, speed = { 2, 3 }, spread = 10, size = { 1.4, 0.3 }, light = 0.7, colors = { "#ffcf40", "#ff3d00" } },
+			{ at = V(-2.2, -2.8, 0), tex = FIRE, rate = 6, life = { 0.6, 0.9 }, speed = { 2, 3 }, spread = 10, size = { 1.4, 0.3 }, light = 0.7, colors = { "#ffcf40", "#ff3d00" } },
+			{ at = V(0, -2.8, 2.2), tex = FIRE, rate = 6, life = { 0.6, 0.9 }, speed = { 2, 3 }, spread = 10, size = { 1.4, 0.3 }, light = 0.7, colors = { "#ffcf40", "#ff3d00" } },
+			{ at = V(0, -2.8, -2.2), tex = FIRE, rate = 6, life = { 0.6, 0.9 }, speed = { 2, 3 }, spread = 10, size = { 1.4, 0.3 }, light = 0.7, colors = { "#ffcf40", "#ff3d00" } },
 		},
 		ring = { y = -2.9, r = 2.2, width = 0.5, colors = { "#ffe066", "#ff2d00" }, speed = 2 },
 		trail = { width = 3, life = 0.8, colors = { "#ffe066", "#ff2d00" } },
@@ -112,15 +112,15 @@ Auras.LOOKS = {
 	halo = {
 		colors = { "#fffbe6", "#ffd54f" },
 		blurb = "A golden halo and soft light",
-		emit = { { at = V(0, 2.9, 0), tex = SPARK, rate = 4, life = { 1, 1.4 }, speed = { 0.5, 1 }, spread = 180, size = { 0.3, 0 }, light = 1, colors = { "#fff3b0" } } },
-		ring = { y = 2.9, r = 0.9, width = 0.28, colors = { "#fffbe6", "#ffd54f" }, speed = 1 },
+		emit = { { at = V(0, 2.9, 0), tex = SPARK, rate = 8, life = { 1, 1.4 }, speed = { 0.5, 1 }, spread = 180, size = { 0.4, 0.05 }, light = 0.6, colors = { "#fff3b0" } } },
+		ring = { y = 2.9, r = 1.1, width = 0.22, colors = { "#fffbe6", "#ffd54f" }, speed = 1 },
 		trail = { width = 3, life = 0.9, colors = { "#fffbe6", "#ffd54f" } },
 	},
 	blossom = {
 		colors = { "#ffd1e8", "#ff5fa2" },
 		blurb = "A swirling storm of petals",
 		emit = {
-			{ at = V(0, 1, 0), tex = SPARK, rate = 9, life = { 1.6, 2.2 }, speed = { 3, 5 }, spread = 180, size = { 0.45, 0.35 }, accel = V(0, -1.5, 0), spin = 200, drag = 1.5, colors = { "#ffd1e8", "#ff8cc6", "#ffffff" } },
+			{ at = V(0, 1, 0), tex = SPARK, rate = 16, life = { 1.6, 2.2 }, speed = { 3, 5 }, spread = 180, size = { 0.5, 0.4 }, accel = V(0, -1.5, 0), spin = 200, drag = 1.5, colors = { "#ffd1e8", "#ff8cc6", "#ffffff" } },
 		},
 		ring = { y = -2.6, r = 2.6, width = 0.2, colors = { "#ffd1e8", "#ff5fa2" }, speed = 1.5 },
 		trail = { width = 3.2, life = 1, colors = { "#ffd1e8", "#ff5fa2" } },
@@ -129,8 +129,8 @@ Auras.LOOKS = {
 		colors = { "#b388ff", "#1a237e" },
 		blurb = "Stars and a nebula orbiting you",
 		emit = {
-			{ at = V(0, 0, 0), tex = SPARK, rate = 8, life = { 1.4, 2 }, speed = { 0.5, 1.5 }, spread = 180, size = { 0.35, 0.05 }, light = 1, colors = { "#ffffff", "#b3e5fc" } },
-			{ at = V(0, 0, 0), tex = SMOKE, rate = 2, life = { 2, 2.6 }, speed = { 0.4, 0.8 }, spread = 180, size = { 3, 4.5 }, light = 0.6, colors = { "#7c4dff", "#1a237e" }, locked = true },
+			{ at = V(0, 0, 0), tex = SPARK, rate = 18, life = { 1.4, 2 }, speed = { 0.5, 1.5 }, spread = 180, size = { 0.45, 0.05 }, light = 0.8, colors = { "#ffffff", "#b3e5fc" } },
+			{ at = V(0, 0, 0), tex = SMOKE, rate = 3, life = { 2, 2.6 }, speed = { 0.4, 0.8 }, spread = 180, size = { 3, 5 }, light = 0.8, colors = { "#b388ff", "#536dfe" }, locked = true },
 		},
 		ring = { y = 0, r = 3, width = 0.22, colors = { "#e1bee7", "#536dfe" }, speed = 2 },
 		trail = { width = 3.4, life = 1.1, colors = { "#b388ff", "#1a237e" } },
@@ -139,8 +139,8 @@ Auras.LOOKS = {
 		colors = { "#ffffff", "#ff6d00" },
 		blurb = "A blazing star, bursting with light",
 		emit = {
-			{ at = V(0, 0, 0), tex = GLOW, rate = 3, life = { 0.8, 1.1 }, speed = { 0, 0 }, size = { 5, 9 }, light = 1, colors = { "#fff3e0", "#ff6d00" }, locked = true },
-			{ at = V(0, 0, 0), tex = SPARK, rate = 10, life = { 0.6, 1 }, speed = { 8, 12 }, spread = 180, size = { 0.6, 0 }, light = 1, drag = 3, colors = { "#ffffff", "#ffab40" } },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 3, life = { 0.8, 1.1 }, speed = { 0, 0 }, size = { 5, 9 }, light = 0.5, colors = { "#fff3e0", "#ff6d00" }, locked = true },
+			{ at = V(0, 0, 0), tex = SPARK, rate = 16, life = { 0.6, 1 }, speed = { 8, 12 }, spread = 180, size = { 0.7, 0.05 }, light = 0.8, drag = 3, colors = { "#ffffff", "#ffab40" } },
 		},
 		ring = { y = -0.5, r = 3.2, width = 0.35, colors = { "#ffffff", "#ff6d00" }, speed = 4 },
 		trail = { width = 3.6, life = 1.2, colors = { "#ffffff", "#ff6d00" } },
@@ -149,10 +149,10 @@ Auras.LOOKS = {
 		colors = { "#ff5252", "#7c4dff" },
 		blurb = "A rainbow crown and a trail of every colour",
 		emit = {
-			{ at = V(0, 2.7, 0), tex = SPARK, rate = 6, life = { 1, 1.4 }, speed = { 1, 2 }, spread = 180, size = { 0.4, 0 }, light = 1, colors = { "#ff5252", "#ffd740", "#69f0ae", "#40c4ff", "#e040fb" } },
-			{ at = V(0, -1, 0), tex = SPARK, rate = 6, life = { 1.4, 1.8 }, speed = { 2, 3 }, spread = 180, size = { 0.35, 0.05 }, accel = V(0, 2, 0), light = 1, colors = { "#ff5252", "#ffd740", "#69f0ae", "#40c4ff", "#e040fb" } },
+			{ at = V(0, 2.7, 0), tex = SPARK, rate = 10, life = { 1, 1.4 }, speed = { 1, 2 }, spread = 180, size = { 0.45, 0.05 }, light = 0.6, colors = { "#ff5252", "#ffd740", "#69f0ae", "#40c4ff", "#e040fb" } },
+			{ at = V(0, -1, 0), tex = SPARK, rate = 12, life = { 1.4, 1.8 }, speed = { 2, 3 }, spread = 180, size = { 0.45, 0.05 }, accel = V(0, 2, 0), light = 0.6, colors = { "#ff5252", "#ffd740", "#69f0ae", "#40c4ff", "#e040fb" } },
 		},
-		ring = { y = 2.55, r = 0.75, width = 0.45, colors = { "#ff5252", "#ffd740", "#69f0ae", "#40c4ff", "#e040fb" }, speed = 2 },
+		ring = { y = 2.55, r = 0.8, width = 0.3, colors = { "#ff5252", "#ffd740", "#69f0ae", "#40c4ff", "#e040fb" }, speed = 2 },
 		trail = { width = 4, life = 1.4, colors = { "#ff5252", "#ffd740", "#69f0ae", "#40c4ff", "#e040fb" } },
 	},
 } :: { [string]: Look }
@@ -200,7 +200,7 @@ function Auras.build(id: string, root: BasePart, head: BasePart?, thin: number, 
 		p.Speed = NumberRange.new(e.speed[1], e.speed[2])
 		p.SpreadAngle = Vector2.new(e.spread or 0, e.spread or 0)
 		-- Sparks and embers drawn a little bigger than listed so they read on a phone screen.
-		local k = if e.locked then 1 else 1.6
+		local k = if e.locked then 1 else 2.2
 		p.Size = NumberSequence.new(e.size[1] * k, e.size[2] * k)
 		p.Transparency = fade()
 		p.Color = seq(e.colors or look.colors)
@@ -227,23 +227,24 @@ function Auras.build(id: string, root: BasePart, head: BasePart?, thin: number, 
 		a1.CFrame = CFrame.new(a1.Position) * turn
 		table.insert(made, a0)
 		table.insert(made, a1)
+		-- Each half twice: a solid bright core and a wide faint glow round it.
 		for half = 0, 1 do
 			local s = if half == 0 then 1 else -1
-			local b = Instance.new("Beam")
-			b.Name = `AuraRing{half}`
-			b.Attachment0, b.Attachment1 = a0, a1
-			b.CurveSize0, b.CurveSize1 = k * s, -k * s
-			b.Width0, b.Width1 = ring.width, ring.width
-			b.Segments = 16
-			b.FaceCamera = true
-			b.Color = seq(ring.colors)
-			b.LightEmission = 1
-			b.Transparency = NumberSequence.new(0.1)
-			b.Texture = SPARK
-			b.TextureMode = Enum.TextureMode.Wrap
-			b.TextureLength = 1.5
-			b.TextureSpeed = ring.speed or 1
-			b.Parent = a0
+			for layer = 0, 1 do
+				local b = Instance.new("Beam")
+				b.Name = if layer == 0 then `AuraRing{half}` else `AuraRingGlow{half}`
+				b.Attachment0, b.Attachment1 = a0, a1
+				b.CurveSize0, b.CurveSize1 = k * s, -k * s
+				local w = if layer == 0 then ring.width else ring.width * 2.2
+				b.Width0, b.Width1 = w, w
+				b.Segments = 16
+				b.FaceCamera = true
+				b.Color = seq(ring.colors)
+				-- A little light on the core keeps its colour (full light turns it white in daylight).
+				b.LightEmission = if layer == 0 then 0.3 else 1
+				b.Transparency = NumberSequence.new(if layer == 0 then 0 else 0.8)
+				b.Parent = a0
+			end
 		end
 	end
 	-- The name over their head, in the tier's colour, close up only.
