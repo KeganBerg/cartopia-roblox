@@ -2,7 +2,7 @@
 -- The first minute's welcome: the moment a brand new town first appears (tutorial step 0, after
 -- the plot picker's own confetti), a gold splash says "Welcome to <town>!" over turning light
 -- rays, shows the starter coins every new town already has (store.ts's new town: no new reward,
--- only what's in the save), and on "Let's go!" the coins burst off the button into the HUD's coin
+-- only what's in the save) as a gold prize tile that counts the coins up, and on "Collect!" the coins burst off the button into the HUD's coin
 -- counter and paper flies. Then the tutorial's first card. Shown once per account (client/Prefs).
 
 local Players = game:GetService("Players")
@@ -19,6 +19,8 @@ local Prefs = require(Client.Prefs)
 local Juice = require(Client.Juice)
 local Fly = require(Client.Fly)
 local Sfx = require(Client.Sounds.Sfx)
+local Motion = require(Client.Motion)
+local UIMotion = require(Client.UIMotion)
 local Kit = require(script.Parent.Kit)
 
 local FirstWelcome = {}
@@ -42,31 +44,34 @@ local function show(ctx: any, done: () -> ())
 	Prefs.seeTip(FirstWelcome.KEY)
 	local overlay: Instance
 	local leaving = false
-	local W, H = 520, 300
+	local W, H = 540, 434
 	local card: Frame
+	local coins = s.coins or 0
 	local function close(from: GuiObject?)
 		if leaving or overlay.Parent == nil then
 			return
 		end
 		leaving = true
 		-- The starter coins burst into the counter (they're already in it: this shows where they went).
-		if from and (s.coins or 0) > 0 then
-			Fly.from(ctx, from, { coins = s.coins })
+		if from and coins > 0 then
+			Fly.from(ctx, from, { coins = coins })
 			local target = ctx.flyTarget and ctx.flyTarget("coins")
 			if target then
 				task.delay(0.95, function()
-					Juice.sparkles(target, { count = 8 })
+					Juice.sparkles(target, { count = 10 })
+					UIMotion.bump(target)
+					Sfx.coins(coins)
 				end)
 			end
 		end
 		local at = if from then Juice.centerOf(from) else nil
-		Juice.confetti(at, { count = 36, power = 0.9 })
+		Juice.confetti(at, { count = 44, power = 1 })
 		Sfx.reward()
 		overlay:Destroy()
 		done()
 	end
 	overlay = Kit.overlay(ctx, true)
-	local shadow, face = Kit.card(overlay, W, H, 20)
+	local shadow, face = Kit.card(overlay, W, H, 10)
 	card = face :: any
 	local _ = shadow
 	-- The splash's sound and the first paper as the card lands.
@@ -77,34 +82,106 @@ local function show(ctx: any, done: () -> ())
 		end
 	end)
 	local name = if s.townName and s.townName ~= "" and s.townName ~= "My Town" then s.townName else "Cartopia"
-	local y = 22
+	local y = 20
 	Kit.line(card, "WELCOME TO", y, 18, Kit.SUB, true)
 	y += 26
 	local title = Kit.title(card, `{name}!`, y, 38)
 	title.TextScaled = true
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 38, MinTextSize = 20, Parent = title })
-	y += 52
+	y += 50
 	Kit.line(card, "Your town is ready. Build it up, collect cars and race!", y, 17, Color3.fromHex("#37474f"))
-	y += 34
-	-- The starter coins: a big coin and the amount on a navy chip.
-	local coins = s.coins or 0
-	if coins > 0 then
-		local row = Ui.new("Frame", { Name = "Starter", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(300, 54), BackgroundTransparency = 1, Parent = card })
-		local coin = Icons.picture("coin", row, 52)
-		coin.AnchorPoint = Vector2.new(0, 0.5)
-		coin.Position = UDim2.new(0, 14, 0.5, 0)
-		Ui.text({ Text = `{Ui.commas(coins)} starter coins`, TextSize = 26, TextColor3 = Color3.fromHex("#e65100"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(74, 0), Size = UDim2.new(1, -74, 1, 0), Stroke = 0, Parent = row })
-		task.delay(0.35, function()
-			if row.Parent then
-				Juice.sparkles(coin, { count = 6 })
-			end
-		end)
+	y += 64
+
+	-- ── The prize: a glowing gold tile on a turning sunburst, the coins counting up ────────────
+	local PW, PH = 340, 150
+	local BROWN = Color3.fromHex("#6d3b00")
+	-- A deep blue stage behind it (a CanvasGroup, so the turning rays stay inside its corners).
+	local stage = Ui.new("CanvasGroup", { Name = "Stage", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y - 20), Size = UDim2.fromOffset(W - 44, PH + 40), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 2, Parent = card }, {
+		Ui.corner(20),
+		Ui.gradient("#3b5fa0", "#1c2e52"),
+	})
+	-- A warm glow in the middle of the stage.
+	Ui.new("Frame", { Name = "Halo", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(PW + 60, PH + 60), BackgroundColor3 = Color3.fromHex("#ffca28"), BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 2, Parent = stage }, {
+		Ui.round(),
+		Ui.new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }),
+	})
+	local burst = Ui.new("Frame", { Name = "Burst", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(10, 10), BackgroundTransparency = 1, ZIndex = 2, Parent = stage })
+	for i = 0, 11 do
+		Ui.new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(640, 46),
+			Rotation = i * 15,
+			BackgroundColor3 = Color3.fromHex("#ffe082"),
+			BorderSizePixel = 0,
+			ZIndex = 2,
+			Parent = burst,
+		}, {
+			Ui.new("UIGradient", {
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 1),
+					NumberSequenceKeypoint.new(0.22, 0.55),
+					NumberSequenceKeypoint.new(0.5, 0.2),
+					NumberSequenceKeypoint.new(0.78, 0.55),
+					NumberSequenceKeypoint.new(1, 1),
+				}),
+			}),
+		})
 	end
-	y += 70
+	local tile, tileFace = Ui.shadowed({ Name = "Prize", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(PW, PH), ZIndex = 3, Parent = card }, { radius = 22, stroke = 3.5, drop = 6, colors = "gold" })
+	local _t = tile
+	local tf = tileFace :: GuiObject
+	-- A shine across its top half, and a gold ring breathing round it.
+	Ui.new("Frame", { Name = "Gloss", Position = UDim2.fromOffset(6, 5), Size = UDim2.new(1, -12, 0.42, 0), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 4, Parent = tf }, {
+		Ui.corner(18),
+		Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.1, 1) }),
+	})
+	local glow = Fly.glow(tf, 22, Color3.fromHex("#fff59d"))
+	glow.ZIndex = 4
+	-- The big coin, bobbing.
+	local coinHolder = Ui.new("Frame", { Name = "CoinHolder", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 20, 0.5, 4), Size = UDim2.fromOffset(92, 92), BackgroundTransparency = 1, ZIndex = 5, Parent = tf })
+	local coin = Icons.picture("coin", coinHolder, 92)
+	coin.ZIndex = 5
+	-- The amount: big chunky white numbers with a brown outline, counting up from 0.
+	local amount = Ui.text({ Name = "Amount", Text = if Juice.reduced() then Ui.commas(coins) else "0", TextSize = 62, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(122, 22), Size = UDim2.fromOffset(PW - 132, 66), Stroke = 3.5, StrokeColor = BROWN, Shadow = 5, ShadowColor = BROWN, ZIndex = 6, Parent = tf })
+	Ui.text({ Name = "Coins", Text = "COINS", TextSize = 26, TextColor3 = BROWN, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(126, 92), Size = UDim2.fromOffset(PW - 136, 30), ZIndex = 6, Parent = tf })
+	-- The red ribbon over its top edge.
+	local ribbon, ribbonFace = Ui.shadowed({ Name = "Ribbon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(200, 36), ZIndex = 8, Parent = card }, { radius = 18, stroke = 3, drop = 3, colors = "red" })
+	local _r = ribbon
+	Ui.text({ Text = "🎁 STARTER GIFT", TextSize = 19, Size = UDim2.fromScale(1, 1), Stroke = 2, StrokeColor = Color3.fromHex("#7f0000"), ZIndex = 9, Parent = ribbonFace })
+	-- Turning rays, the bobbing coin, and the count-up with coin ticks, then a burst on the total.
+	local counted = Juice.reduced()
+	local lastTick = -1
+	Motion.loop(tf, function(t: number)
+		burst.Rotation = t * 18
+		coinHolder.Position = UDim2.new(0, 20, 0.5, 4 + math.round(math.sin(t * 3) * 4))
+		if counted then
+			return
+		end
+		local k = math.clamp((t - 0.45) / 1.1, 0, 1)
+		local eased = 1 - (1 - k) ^ 3
+		Ui.setText(amount, Ui.commas(math.floor(coins * eased + 0.5)))
+		local tick = math.floor(k * 10)
+		if k > 0 and tick ~= lastTick and k < 1 then
+			lastTick = tick
+			Sfx.coin()
+		end
+		if k >= 1 then
+			counted = true
+			UIMotion.bump(amount)
+			Sfx.reward()
+			Juice.sparkles(tf, { count = 12, spread = 1.05 })
+			local c = Juice.centerOf(coinHolder)
+			if c then
+				Juice.coins(c, "coins", 12)
+			end
+		end
+	end)
+	y += PH + 40
 	local button: Frame
-	button = Kit.button(card, "Let's go!", 0, y, 220, 48, "green", function()
+	button = Kit.button(card, "Collect!", 0, y, 250, 54, "green", function()
 		close(button)
-	end, 22)
+	end, 26)
 	;(button :: any):SetAttribute("Tut", "welcome-go")
 end
 

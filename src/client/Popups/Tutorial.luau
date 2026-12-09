@@ -127,7 +127,7 @@ end
 -- The names to look for, first found wins; "lot" for the see-through Rusty's; nil to rest.
 function Tutorial.target(s: any): { string } | string | nil
 	local st = Rules.step(s)
-	-- The first welcome splash (Popups/FirstWelcome) comes before step 0: its Let's go!
+	-- The first welcome splash (Popups/FirstWelcome) comes before step 0: its Collect!
 	if st and Kit.showing() == "firstWelcome" then
 		return { "welcome-go" }
 	end
