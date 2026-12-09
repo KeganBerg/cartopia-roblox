@@ -974,7 +974,7 @@ end
 
 -- The Inventory: buildings that were bulldozed or picked up, ready to place again.
 function Placement.inventory(c: any): Instance
-	local overlay, sheet, body = Ui.panel(c.gui, "Inventory", { width = 456, onClose = c.close })
+	local overlay, sheet, body = Ui.panel(c.gui, "Inventory", { width = 540, onClose = c.close })
 	local limit = (sheet.Parent :: Instance):FindFirstChildOfClass("UISizeConstraint") :: UISizeConstraint
 	local s = state()
 	local groups: { { def: string, uids: { string } } } = {}
@@ -989,25 +989,27 @@ function Placement.inventory(c: any): Instance
 		table.insert(groups[i].uids, b.uid)
 	end
 	if #groups == 0 then
-		Ui.text({ Text = "Nothing in storage. Bulldozed buildings wait here to be placed again.", Body = true, TextSize = 14, TextColor3 = Color3.fromHex("#546e7a"), TextWrapped = true, Size = UDim2.new(1, 0, 0, 44), Parent = body })
-		limit.MaxSize = Vector2.new(limit.MaxSize.X, 61 + 10 + 44 + 24)
+		-- Empty: a big box and one short line, not a paragraph.
+		Ui.text({ Text = "📦", TextSize = 64, Size = UDim2.new(1, 0, 0, 80), Parent = body })
+		Ui.text({ Text = "Bulldozed buildings land here", TextSize = 22, TextColor3 = Ui.INK, TextWrapped = true, Position = UDim2.fromOffset(0, 84), Size = UDim2.new(1, 0, 0, 32), Parent = body })
+		limit.MaxSize = Vector2.new(limit.MaxSize.X, 61 + 10 + 120 + 24)
 		return overlay
 	end
 	local list = Ui.scroller({ Size = UDim2.fromScale(1, 1), Parent = body })
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
 	for i, g in groups do
 		local d = data.buildingDef(g.def)
-		local row = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.new(1, -8, 0, 64), BackgroundColor3 = Ui.WHITE, Parent = list }, { Ui.corner(12), Ui.stroke(2, Ui.EDGE) })
-		local pic = Ui.new("Frame", { Position = UDim2.fromOffset(6, 6), Size = UDim2.fromOffset(60, 52), BackgroundColor3 = Color3.fromHex("#dcecfb"), Parent = row }, { Ui.corner(10) })
+		local row = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.new(1, -8, 0, 88), BackgroundColor3 = Ui.WHITE, Parent = list }, { Ui.corner(16), Ui.stroke(3, Ui.EDGE) })
+		local pic = Ui.new("Frame", { Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(84, 72), BackgroundColor3 = Color3.fromHex("#dcecfb"), Parent = row }, { Ui.corner(14) })
 		Thumb.new("Buildings", d.id, UDim2.fromScale(1, 1), nil).Parent = pic
-		Ui.text({ Text = d.name, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(76, 0), Size = UDim2.new(1, -170, 1, 0), Parent = row })
-		Ui.text({ Text = `×{#g.uids}`, TextSize = 18, TextColor3 = Ui.INK, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -96, 0.5, 0), Size = UDim2.fromOffset(40, 24), Parent = row })
-		Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 1), Size = UDim2.fromOffset(74, 30), Parent = row }, "Place", "green", function()
+		Ui.text({ Text = d.name, TextSize = 21, TextColor3 = Ui.INK, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(104, 0), Size = UDim2.new(1, -290, 1, 0), Parent = row })
+		Ui.text({ Text = `×{#g.uids}`, TextSize = 26, TextColor3 = Ui.INK, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -132, 0.5, 0), Size = UDim2.fromOffset(60, 32), Parent = row })
+		Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 1), Size = UDim2.fromOffset(110, 50), Parent = row }, "Place", "green", function()
 			c.close()
 			Placement.placeStored(g.uids[1], g.def, root or c.gui, c)
-		end, 14)
+		end, 22)
 	end
-	limit.MaxSize = Vector2.new(limit.MaxSize.X, 61 + 10 + #groups * 72 + 24)
+	limit.MaxSize = Vector2.new(limit.MaxSize.X, 61 + 10 + #groups * 96 + 24)
 	return overlay
 end
 

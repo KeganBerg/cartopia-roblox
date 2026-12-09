@@ -131,7 +131,7 @@ function Season.open(ctx: any): Instance
 	if current then
 		current()
 	end
-	local overlay, _, body = Ui.panel(ctx.gui, "⭐ Star Pass", { width = 460, height = 61 + 10 + 30 + 8 + SCENE_H + 8 + 56 + 8 + 44 + 16, onClose = ctx.close })
+	local overlay, _, body = Ui.panel(ctx.gui, "⭐ Star Pass", { width = 540, height = 61 + 10 + 30 + 8 + SCENE_H + 8 + 56 + 8 + 44 + 16, onClose = ctx.close })
 	local count = #data.SEASON_TIERS
 	local last = count - 1
 	local per = data.STARS_PER_TIER
@@ -149,10 +149,10 @@ function Season.open(ctx: any): Instance
 	local head = Ui.new("Frame", { Name = "Head", Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, Parent = body })
 	local countLabel = Ui.text({ Name = "Count", Text = "", TextSize = 26, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, Parent = head })
 	local ends = Ui.new("Frame", { Name = "Ends", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -3, 0.5, 0), BackgroundColor3 = Color3.fromHex("#311b92"), Parent = head }, { Ui.round(), Ui.stroke(3, LINE) })
-	local endsLabel = Ui.text({ Text = "", Body = true, Weight = "heavy", TextSize = 16, Size = UDim2.fromScale(1, 1), Parent = ends })
+	local endsLabel = Ui.text({ Text = "", TextSize = 18, Size = UDim2.fromScale(1, 1), Parent = ends })
 	local bar = Ui.new("Frame", { Name = "Bar", AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Color3.fromHex("#dfe7f2"), ClipsDescendants = true, Parent = head }, { Ui.round(), Ui.stroke(3, LINE) })
 	local fill = Ui.new("Frame", { Name = "Fill", BackgroundColor3 = Color3.fromHex("#ffb300"), BorderSizePixel = 0, Parent = bar }, { Ui.round() })
-	local toGo = Ui.text({ Name = "ToGo", Text = "", Body = true, Weight = "heavy", TextSize = 14, TextColor3 = LINE, Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = bar })
+	local toGo = Ui.text({ Name = "ToGo", Text = "", TextSize = 17, TextColor3 = LINE, Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = bar })
 	local function drawHead(p: any)
 		local reached = math.min(count, p.stars // per)
 		local into = if reached >= count then per else p.stars % per
@@ -161,14 +161,14 @@ function Season.open(ctx: any): Instance
 		Ui.setText(countLabel, countText)
 		countLabel.Size = UDim2.new(0, countW, 1, 0)
 		local endsText = `⏱ {left(data.seasonEndsAt(p.n) - now())}`
-		local endsW = Ui.textWidth(endsText, 16) + 30
+		local endsW = Ui.textWidth(endsText, 18) + 30
 		Ui.setText(endsLabel, endsText)
-		ends.Size = UDim2.fromOffset(endsW, 24)
+		ends.Size = UDim2.fromOffset(endsW, 30)
 		bar.Position = UDim2.new(0, countW + 3, 0.5, 0)
-		bar.Size = UDim2.new(1, -(countW + endsW + 22), 0, 22)
+		bar.Size = UDim2.new(1, -(countW + endsW + 22), 0, 28)
 		fill.Size = UDim2.fromScale(into / per, 1)
 		fill.Visible = into > 0
-		Ui.setText(toGo, if reached >= count then "Max" else `{per - into} to go`)
+		Ui.setText(toGo, if reached >= count then "Max" else `⭐ {into}/{per}`)
 	end
 
 	-- ── Main Street at midnight ────────────────────────────────────────────────────────────────
@@ -227,16 +227,16 @@ function Season.open(ctx: any): Instance
 			face:SetAttribute("MaxGrow", 0)
 			local faded = if t.state == "locked" then 0.45 else 0
 			if t.car then
-				Ui.text({ Name = "Prize", Text = "🚗", TextSize = 20, TextTransparency = faded, Size = UDim2.fromScale(1, 1), Parent = face })
+				Ui.text({ Name = "Prize", Text = "🚗", TextSize = 26, TextTransparency = faded, Size = UDim2.fromScale(1, 1), Parent = face })
 			elseif t.skin then
 				Season.swatch(face, t.skin, 22, { Name = "Prize", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = faded })
 			elseif t.gems > 0 or t.parts > 0 then
-				Ui.text({ Name = "Prize", Text = if t.gems > 0 then "💎" else "⚙️", TextSize = 20, TextTransparency = faded, Size = UDim2.fromScale(1, 1), Parent = face })
+				Ui.text({ Name = "Prize", Text = if t.gems > 0 then "💎" else "⚙️", TextSize = 26, TextTransparency = faded, Size = UDim2.fromScale(1, 1), Parent = face })
 			else
-				local coin = Icons.draw("coin", face, 24, nil, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+				local coin = Icons.draw("coin", face, 28, nil, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 				coin.Name = "Prize"
 			end
-			Ui.text({ Name = "N", Text = tostring(t.n), TextSize = 11, TextColor3 = fg, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -2, 1, 0), Size = UDim2.fromOffset(20, 14), TextXAlignment = Enum.TextXAlignment.Right, Parent = face })
+			Ui.text({ Name = "N", Text = tostring(t.n), TextSize = 14, TextColor3 = fg, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -3, 1, 1), Size = UDim2.fromOffset(22, 16), TextXAlignment = Enum.TextXAlignment.Right, Parent = face })
 			local ring = Ui.new("Frame", { Name = "On", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 10, 1, 10), BackgroundTransparency = 1, Visible = false, Parent = face }, { Ui.corner(16), Ui.stroke(3, Color3.fromHex("#2f7ff0")) })
 			table.insert(rings, ring)
 			face.Activated:Connect(function()
