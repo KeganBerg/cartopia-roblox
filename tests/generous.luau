@@ -61,6 +61,38 @@ return function(test)
 		assert(#Generous.levelGifts(1, 30) == 0, "a big jump gives none")
 	end)
 
+	test("saves: a town blanked on 2026-12-09 gets its save from before back", function()
+		local Saves = require("../src/server/Saves")
+		local function storeWith(record, old)
+			local st = { data = { town_7 = record } }
+			function st:UpdateAsync(key, fn)
+				local v = fn(self.data[key])
+				if v ~= nil then
+					self.data[key] = v
+				end
+			end
+			function st:ListVersionsAsync(_key, _dir, _min, maxMs)
+				assert(maxMs == Saves.GOOD_BEFORE * 1000)
+				return { GetCurrentPage = function()
+					return { { Version = "v1", IsDeleted = false } }
+				end }
+			end
+			function st:GetVersionAsync()
+				return { save = old }
+			end
+			return st
+		end
+		local real = { level = 30, cars = { {}, {}, {} } }
+		local blank = { level = 1, cars = { {} } }
+		local function load(record)
+			local s = Saves.new({ store = storeWith(record, real), job = "j", now = function() return Saves.BAD_FROM + 900 end, wait = function() end })
+			return (s:load(7))
+		end
+		assert(load({ save = blank, seen = Saves.BAD_FROM + 600 }).level == 30, "blank save in the window: put back")
+		assert(load({ save = blank, seen = Saves.BAD_FROM - 600 }).level == 1, "written before the window: left alone")
+		assert(load({ save = { level = 31, cars = { {}, {}, {} } }, seen = Saves.BAD_FROM + 600 }).level == 31, "real progress in the window: kept")
+	end)
+
 	test("generous: a level up adds a free Street Crate, loading a save doesn't", function()
 		local towns = Towns.new(store, function()
 			return NOW
