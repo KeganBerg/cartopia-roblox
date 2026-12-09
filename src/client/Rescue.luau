@@ -131,7 +131,15 @@ end
 
 -- A dark rounded strip, like the web's truck row and bays.
 local function darkCard(props: { [string]: any }): Frame
+	local parent = props.Parent
+	props.Parent = nil
 	local f = Ui.new("Frame", props, { Ui.corner(16), Ui.stroke(2.5, LINE), Ui.gradient(BAY_TOP, BAY_BOTTOM) })
+	-- Flat: the menu's auto-lift (Ui.autoLift) would move its gradient into a "Fill" child, and the
+	-- bay's finished look (green, Collect) recolours that gradient. Live, the lift ran first, the
+	-- bay's update hit a missing gradient and the whole menu stopped drawing (no spots, and the
+	-- close button did nothing as the menu never finished opening).
+	f:SetAttribute("Flat", true)
+	f.Parent = parent
 	return f
 end
 
@@ -212,7 +220,7 @@ local function bayHero(parent: Instance, order: number, s: any, bay: number, com
 	local d = data.carDef(r.model)
 	local h = if compact then 84 else 196
 	local card = darkCard({ LayoutOrder = order, Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = parent })
-	local grad = card:FindFirstChildOfClass("UIGradient") :: UIGradient
+	local grad = (card:FindFirstChildOfClass("UIGradient") or card:FindFirstChild("UIGradient", true)) :: UIGradient
 	local stage = Ui.new("Frame", {
 		Position = UDim2.fromOffset(if compact then 8 else 12, if compact then 8 else 12),
 		Size = if compact then UDim2.fromOffset(92, h - 16) else UDim2.new(0.55, -18, 1, -24),
