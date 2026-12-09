@@ -108,6 +108,7 @@ local Admin = require(script.Admin)
 local Rave = require(script.Rave)
 local LiveEvents = require(script.LiveEvents)
 local Codes = require(script.Codes)
+local Advent = require(script.Advent)
 local Rolls = require(script.Rolls)
 
 local AUTOSAVE = 5 * 60 -- seconds; well inside Saves.LOCK_TTL
@@ -2269,6 +2270,54 @@ do
 	end
 end
 
+-- The December Advent Calendar (server/Advent, gifts in shared/Advent): one free gift a day, paid
+-- straight into the town (rolls and potions into Lucky Roll's stash), saved at once.
+local AdventGifts = require(ReplicatedStorage.Shared:WaitForChild("Advent")) :: any
+local advent = Advent.roblox(function(userId: number, gift: any, day: number, year: number): boolean
+	if not towns:isOpen(userId) then
+		return false
+	end
+	local gameStore = require(Game.store).useGame
+	local level = towns:save(userId).level or 1
+	local text = AdventGifts.describe(gift, level)
+	towns:_with(userId, function(s: any)
+		local change: { [string]: any } = { updatedAt = now() }
+		local add = { coins = AdventGifts.coinsFor(gift.coins, level), bucks = gift.bucks, parts = gift.parts, fuel = gift.fuel }
+		for k, v in add do
+			if type(v) == "number" and v > 0 then
+				change[k] = (s[k] or 0) + v
+			end
+		end
+		if gift.crate then
+			local free = table.clone(s.freeCrates or {})
+			local prefix = AdventGifts.CRATE_SOURCE[gift.crate] or "advent"
+			for i = 1, gift.crates or 1 do
+				-- The prefix picks the crate (game/cups.ts freeCrateOf, shared/Generous).
+				table.insert(free, `{prefix}-{year}-{day}-{i}-{HttpService:GenerateGUID(false)}`)
+			end
+			change.freeCrates = free
+		end
+		gameStore.setState(change)
+		s.toast(`🎄 Day {day} gift: {text}!`)
+	end)
+	if gift.rolls then
+		rolls:addRolls(userId, gift.rolls)
+	end
+	if gift.potion then
+		rolls:give(userId, gift.potion, gift.potions or 1)
+	end
+	saveId(userId)
+	local player = Players:GetPlayerByUserId(userId)
+	if player then
+		push(player, true)
+	end
+	return true
+end, function(userId: number): boolean
+	return towns:isOpen(userId) and rolls:has(userId)
+end, function(userId: number): number
+	return towns:save(userId).level or 1
+end)
+
 socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 	if not towns:isOpen(player.UserId) or leaving[player] then
 		return false, "town not loaded"
@@ -2415,6 +2464,14 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 		elseif op == "drink" then
 			local ok, why = rolls:drink(player.UserId, arg)
 			return if ok then rolls:info(player.UserId) else nil, why
+		elseif op == "advent" then
+			-- Opens one Advent Calendar door (server/Advent).
+			local gift, why = advent:open(player.UserId, arg)
+			if not gift then
+				return nil, why
+			end
+			local level = towns:save(player.UserId).level or 1
+			return { day = arg, items = AdventGifts.items(gift, level), text = AdventGifts.describe(gift, level) }, nil
 		elseif op == "codes" then
 			-- The Codes menu: the like count, the like goals and the codes they've used.
 			local info = codes:info(player.UserId)

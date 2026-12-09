@@ -179,6 +179,19 @@ function Rolls.give(self: Rolls, userId: number, id: string, n: number?): boolea
 	return true
 end
 
+-- Puts free rolls in the stash (the Advent Calendar), up to the stash's cap. Returns false if
+-- the player isn't loaded.
+function Rolls.addRolls(self: Rolls, userId: number, n: number): boolean
+	local rec = self.records[userId]
+	if not rec or type(n) ~= "number" or n <= 0 then
+		return false
+	end
+	rec.rolls = math.min(RollOdds.MAX_ROLLS, rec.rolls + math.floor(n))
+	self.dirty[userId] = true
+	self.mods.changed(userId, rec)
+	return true
+end
+
 -- Which potions are working right now.
 function Rolls._active(self: Rolls, rec: Record): { [string]: boolean }
 	local now = self.mods.now()
