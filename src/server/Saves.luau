@@ -18,8 +18,11 @@ Saves.__index = Saves
 local warn: (...any) -> () = (warn :: any) or print
 
 Saves.LOCK_TTL = 30 * 60
-Saves.RETRIES = 5
-Saves.RETRY_WAIT = 6
+-- A save still locked by the server the player just left (its last write, which lets the lock go,
+-- is often a moment behind them) is tried again every RETRY_WAIT seconds, for about 30 in all.
+-- (Every 6 seconds before 2026-12-09, which added up to 6-12 s to a quick rejoin.)
+Saves.RETRIES = 15
+Saves.RETRY_WAIT = 2
 -- A write that the DataStore turns down (throttled, or a hiccup) is tried again a couple of times:
 -- a leaving player's last write is the one that lets their lock go, and if it's lost they can't
 -- get back in on another server until the lock goes stale (LOCK_TTL).
@@ -110,6 +113,8 @@ function Saves.load(self: Saves, userId: number): (any?, { string })
 			end)
 		end)
 		if ok and not busy then
+			self.tries = self.tries or {}
+			;(self.tries :: any)[key] = attempt
 			self.held[key] = true
 			self.seen[key] = seen
 			local fixed = Saves._repair(self, key, save, seen)
@@ -245,6 +250,12 @@ function Saves.write(self: Saves, userId: number, save: any, release: boolean?, 
 		self.held[key] = nil
 	end
 	return wrote
+end
+
+-- How many reads the last load of this player's save took (1 when it wasn't locked).
+function Saves.triesOf(self: Saves, userId: number): number?
+	local t = (self :: any).tries
+	return if t then t[keyOf(userId)] else nil
 end
 
 -- When the save loaded last was written before (the clock's units), or nil for a new player or
