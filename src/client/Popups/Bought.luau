@@ -53,10 +53,10 @@ end
 local function show(ctx: any, rows: { any }, done: () -> ())
 	local overlay: Instance
 	local function close()
-		if overlay.Parent == nil then
+		if Kit.closing(overlay) then
 			return
 		end
-		overlay:Destroy()
+		Kit.dismiss(overlay)
 		-- Packs paid while this showed get their own turn.
 		local now = store.useGame.getState().bought
 		if now == rows then

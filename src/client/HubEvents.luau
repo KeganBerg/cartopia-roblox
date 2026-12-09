@@ -17,6 +17,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Ev = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HubEvents")) :: any
+local Motion = require(script.Parent.Motion)
 local Ui = require(script.Parent.Ui)
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 
@@ -53,7 +54,7 @@ local function toast(text: string)
 	end
 	local t = Ui.toast(list, text, math.floor(os.clock() * 10) % 100000)
 	task.delay(4, function()
-		t:Destroy()
+		Motion.out(t)
 	end)
 end
 

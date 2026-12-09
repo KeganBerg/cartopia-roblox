@@ -67,7 +67,7 @@ local function show(ctx: any, done: () -> ())
 		local at = if from then Juice.centerOf(from) else nil
 		Juice.confetti(at, { count = 44, power = 1 })
 		Sfx.reward()
-		overlay:Destroy()
+		Kit.dismiss(overlay)
 		done()
 	end
 	overlay = Kit.overlay(ctx, true)

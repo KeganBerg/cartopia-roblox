@@ -407,25 +407,30 @@ local function poppable(g: Instance): boolean
 	end
 	return true
 end
--- Cards pop in one after another as a menu opens (the first moment only: a list redrawn later
--- just appears, so a menu that updates itself never jiggles).
-local POP_WINDOW, POP_STEP, POP_MAX = 0.6, 0.035, 0.42
+-- Cards grow in one after another as a menu opens (the first moment only: a list redrawn later
+-- just appears, so a menu that updates itself never jiggles). They ease out like the sheet
+-- (Quint, from 88%) and finish with it: a Back bounce from 55% on every card on top of the
+-- sheet's own grow read as jiggly, and the last cards landed well after the menu had. A menu
+-- taking another's place (Motion.swapping) is just there, cards and all.
+local POP_WINDOW = 0.4
 function Ui.autoLift(root: Instance)
 	local born = os.clock()
 	local popped = 0
+	local still = Motion.swapping
+	local T = Motion.Timing
 	local function pop(d: Instance)
-		if not Motion.live() or os.clock() - born > POP_WINDOW or not poppable(d) then
+		if still or not Motion.live() or os.clock() - born > POP_WINDOW or not poppable(d) then
 			return
 		end
 		local g = d :: GuiObject
 		g:SetAttribute("Popped", true)
 		local sc = Motion.scaleOf(g)
-		sc.Scale = 0.55
-		local delay = math.min(popped * POP_STEP, POP_MAX)
+		sc.Scale = 0.88
+		local delay = math.min(popped * T.cardStep, T.cardMax)
 		popped += 1
 		task.delay(delay, function()
 			if g.Parent then
-				Motion.tween(sc, 0.32, { Scale = 1 }, "Back")
+				Motion.tween(sc, T.card, { Scale = 1 }, "Quint")
 			else
 				sc.Scale = 1
 			end
@@ -602,8 +607,8 @@ function Ui.toast(parent: Instance, text: string, order: number): Frame
 	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16), Parent = shadow })
 	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16), Parent = face })
 	Ui.text({ Text = text, TextSize = 16, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, Shadow = 2, Parent = face })
-	-- It pops in (the web's .toast animation: pop).
-	Motion.pop(shadow)
+	-- It pops in (the web's .toast animation: pop). Motion.out sends it away.
+	Motion.pop(shadow, 0.22, 0.8)
 	return shadow
 end
 

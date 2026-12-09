@@ -163,7 +163,7 @@ function Hud.start()
 		toastN += 1
 		local t = Ui.toast(toasts, text, toastN)
 		task.delay(3.5, function()
-			t:Destroy()
+			Motion.out(t)
 		end)
 	end
 

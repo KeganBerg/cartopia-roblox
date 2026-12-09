@@ -10,6 +10,7 @@
 local TweenService = game:GetService("TweenService")
 
 local Ui = require(script.Parent.Parent.Ui)
+local Motion = require(script.Parent.Parent.Motion)
 local Icons = require(script.Parent.Parent.Icons)
 local Remote = require(script.Parent.Parent.Remote)
 
@@ -153,8 +154,14 @@ function Kit.overlay(ctx: any, rays: boolean?, onTap: (() -> ())?): TextButton
 		Parent = ctx.gui,
 	})
 	o.Selectable = false
+	o:SetAttribute("NoMotion", true)
 	if onTap then
 		o.Activated:Connect(onTap)
+	end
+	-- The dim fades in (as a menu's does) rather than the screen going dark in one frame.
+	if Motion.live() then
+		o.BackgroundTransparency = 1
+		Motion.tween(o, Motion.Timing.overlayIn, { BackgroundTransparency = 0.3 })
 	end
 	if rays then
 		local spin = Ui.new("Frame", { Name = "Rays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromOffset(10, 10), BackgroundTransparency = 1, Parent = o })
@@ -205,7 +212,69 @@ function Kit.card(overlay: Instance, w: number, h: number, yOffset: number?): (F
 		BackgroundTransparency = 1,
 		Parent = face,
 	}, { Ui.corner(22), Ui.stroke(4, Kit.GOLD) })
+	Kit.popIn(shadow)
 	return shadow, face
+end
+
+-- A pop-up's card coming up: from 85% with a little overshoot (a pop-up that moves its own card
+-- in sets its own scale over this).
+function Kit.popIn(card: GuiObject)
+	if Motion.live() then
+		local sc = Motion.scaleOf(card)
+		sc.Scale = 0.85
+		Motion.tween(sc, Motion.Timing.pop, { Scale = 1 }, "Back")
+	end
+end
+
+-- Whether a pop-up's overlay is gone or on its way out (Kit.dismiss).
+function Kit.closing(overlay: Instance?): boolean
+	return overlay == nil or overlay.Parent == nil or overlay:GetAttribute("Closing") == true
+end
+
+-- A pop-up closing: taps stop at once, the dim fades and the card shrinks away quickly, then it's
+-- destroyed. It stops being the "Popup" straight away, so the next one in the queue can come.
+function Kit.dismiss(overlay: Instance?)
+	if Kit.closing(overlay) then
+		return
+	end
+	local o = overlay :: Instance
+	o:SetAttribute("Closing", true)
+	o.Name = "PopupClosing"
+	if not o:IsA("GuiObject") or not Motion.live() then
+		o:Destroy()
+		return
+	end
+	local g = o :: GuiObject
+	pcall(function()
+		(g :: any).Interactable = false
+	end)
+	-- Under the next pop-up, if one comes up while this one fades.
+	g.ZIndex = 39
+	local T = Motion.Timing
+	Motion.tween(g, T.out, { BackgroundTransparency = 1 }, "Quad", "In")
+	local rays = g:FindFirstChild("Rays")
+	if rays then
+		(rays :: any).Visible = false
+	end
+	-- Everything on it (the card, a car riding on top) shrinks to the middle and fades together.
+	local group = Instance.new("CanvasGroup")
+	group.Name = "Leaving"
+	group.BackgroundTransparency = 1
+	group.Size = UDim2.fromScale(1, 1)
+	group.ZIndex = 2
+	for _, c in g:GetChildren() do
+		if c:IsA("GuiObject") then
+			c.Parent = group
+		end
+	end
+	group.Parent = g
+	Motion.tween(group, T.out, { GroupTransparency = 1 }, "Quad", "In")
+	Motion.tween(Motion.scaleOf(group), T.out, { Scale = 0.9 }, "Quad", "In")
+	task.delay(T.out + 0.02, function()
+		if g.Parent then
+			g:Destroy()
+		end
+	end)
 end
 
 -- The big orange title (.lvl-title, .prize h2), centred at y.

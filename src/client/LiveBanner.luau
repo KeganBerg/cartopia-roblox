@@ -140,7 +140,7 @@ local function toast(text: string)
 	end
 	local t = Ui.toast(toasts, text, 0)
 	task.delay(3.5, function()
-		t:Destroy()
+		Motion.out(t)
 	end)
 end
 
