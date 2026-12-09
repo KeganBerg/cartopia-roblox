@@ -290,6 +290,14 @@ function Claim.start(ctx: any)
 			else math.clamp(math.min((view.X - 24) / CARD_W, view.Y * 0.5 / CARD_H, 1), 0.5, 1)
 		local foot = 14 * hs
 
+		-- The world round the picked plot streamed in: the player stands at the hub, and a plot
+		-- out past the streaming radius was drawn black (nothing there yet, and at night no sky).
+		if sel and workspace.StreamingEnabled then
+			local at = sel.o
+			task.spawn(function()
+				pcall(me.RequestStreamAroundAsync, me, at, 5)
+			end)
+		end
 		-- The beacon over the picked plot, bobbing and pulsing.
 		local beam: BasePart? = nil
 		local tag: BillboardGui? = nil

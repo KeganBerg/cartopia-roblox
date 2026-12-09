@@ -15,6 +15,10 @@ local Placement = require(Client.Placement)
 local DailySpin = {}
 
 local function busy(ctx: any): boolean
+	-- Still picking a plot (Popups/Claim): it opens once their town is built instead.
+	if Players.LocalPlayer:GetAttribute("NeedsPlot") == true then
+		return true
+	end
 	if ctx.gui:FindFirstChild("Panel") or Placement.active() then
 		return true
 	end
@@ -37,6 +41,16 @@ function DailySpin.start(ctx: any)
 	if due(ctx) then
 		ctx.open("daily")
 	end
+	-- A plot picked: their town is up, so the spin they were due opens a moment later.
+	Players.LocalPlayer:GetAttributeChangedSignal("NeedsPlot"):Connect(function()
+		if Players.LocalPlayer:GetAttribute("NeedsPlot") ~= true then
+			task.delay(1.5, function()
+				if due(ctx) then
+					ctx.open("daily")
+				end
+			end)
+		end
+	end)
 	-- The tutorial ending (Let's go! or Skip): the first spin opens a moment later.
 	local was = store.useGame.getState().tutorial or 99
 	Remote.changed:Connect(function()
