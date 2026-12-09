@@ -366,16 +366,14 @@ function Hud.start()
 	fitPill(goalShadow, goalRow, gtText, 88)
 	local gtGlow = Fly.glow(goalFace, 14)
 	-- New towns: the tutorial's hand and a NEXT GOAL tag bob under the tracker when idle (client/Guide).
-	Guide.goalArrow(ctx, goalShadow, goalRow)
+	Guide.goalArrow(ctx, goalShadow, goalRow, function()
+		openPanel("goals")
+	end)
 	gtGlow.Visible = false
-	-- Tapping it collects (opens Goals) when it's done, else takes you where it gets done.
+	-- Tapping it opens the Goals menu (Kegan, 2026-12-09: the tracker and NEXT GOAL both go there).
 	local tracked: any = nil
 	goalRow.Activated:Connect(function()
-		if tracked and tracked.have < tracked.target then
-			tracked.go(ctx)
-		else
-			openPanel("goals")
-		end
+		openPanel("goals")
 	end)
 
 	-- ── Top right: fuel, trophies, sound ──────────────────────────────────────────────────────

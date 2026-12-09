@@ -5687,6 +5687,38 @@ do
 		sig:Fire()
 	end
 	Emu.resumeWaits()
+	-- The goal tracker and its NEXT GOAL hint both open the Goals menu.
+	;(function()
+	for _, name in { "Row", "GoalHand" } do
+		local tracker = hud.root:FindFirstChild("GoalTracker", true)
+		local b = tracker and tracker:FindFirstChild(name, true)
+		if not b then
+			bad += 1
+			print(`[tutorial] no {name} on the goal tracker`)
+			continue
+		end
+		signalFor(b, "Activated"):Fire()
+		Emu.resumeWaits()
+		local opened = hud.ctx.panel()
+		print(`goal tracker {name}: opens {tostring(opened)}`)
+		if opened ~= "goals" then
+			bad += 1
+			print(`[tutorial] tapping the goal tracker's {name} didn't open Goals`)
+		end
+		local closingGoals = {}
+		for _, c in hud.root:GetChildren() do
+			if c.Name == "Panel" then
+				table.insert(closingGoals, signalFor(c, "Destroying"))
+			end
+		end
+		hud.ctx.close()
+		Emu.resumeWaits()
+		for _, sig in closingGoals do
+			sig:Fire()
+		end
+		Emu.resumeWaits()
+	end
+	end)()
 	Gui.onNode = nil
 	TownCamera.lookAt = lookAt
 	townsFolder:Destroy()
