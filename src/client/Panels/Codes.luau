@@ -30,37 +30,37 @@ local GREEN = Color3.fromHex("#2e7d32")
 local RED = Color3.fromHex("#c62828")
 
 function Codes.open(ctx: any): Instance
-	local overlay, _sheet, body = Ui.panel(ctx.gui, "Codes & Gifts", { width = 520, height = 580, onClose = ctx.close })
+	local overlay, _sheet, body = Ui.panel(ctx.gui, "Codes & Gifts", { width = 580, height = 640, onClose = ctx.close })
 	local list = Ui.scroller({ Name = "List", Size = UDim2.fromScale(1, 1), Parent = body })
 	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 10), Parent = list })
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = list })
 
 	-- ── The code box ─────────────────────────────────────────────────────────────────────────
-	local card = Ui.new("Frame", { Name = "CodeCard", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 132), BackgroundColor3 = Ui.WHITE, Parent = list }, {
+	local card = Ui.new("Frame", { Name = "CodeCard", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 150), BackgroundColor3 = Ui.WHITE, Parent = list }, {
 		Ui.corner(14),
 		Ui.stroke(2, Ui.EDGE),
 	})
-	Ui.text({ Text = "🎟 Enter a code", TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -28, 0, 26), Parent = card })
+	Ui.text({ Text = "🎟 Codes", TextSize = 26, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -32, 0, 32), Parent = card })
 	local input = Ui.new("TextBox", {
 		Name = "Code",
 		PlaceholderText = "Type a code",
 		Text = "",
 		ClearTextOnFocus = false,
 		FontFace = Ui.BODY,
-		TextSize = 20,
+		TextSize = 24,
 		TextColor3 = Ui.INK,
-		PlaceholderColor3 = Ui.MUTED,
-		BackgroundColor3 = Color3.fromHex("#f3f7fc"),
-		Position = UDim2.fromOffset(14, 42),
-		Size = UDim2.new(1, -168, 0, 44),
+		PlaceholderColor3 = Color3.fromHex("#8aa0b8"),
+		BackgroundColor3 = Color3.fromHex("#eaf1fb"),
+		Position = UDim2.fromOffset(16, 50),
+		Size = UDim2.new(1, -196, 0, 56),
 		Parent = card,
-	}, { Ui.corner(10), Ui.stroke(2, Ui.EDGE), Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }) }) :: TextBox
+	}, { Ui.corner(14), Ui.stroke(3, Ui.EDGE), Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }) }) :: TextBox
 	input:GetPropertyChangedSignal("Text"):Connect(function()
 		if #input.Text > 24 then
 			input.Text = string.sub(input.Text, 1, 24)
 		end
 	end)
-	local result = Ui.text({ Name = "Result", Text = "Codes give free coins, gems and more. Each works once.", Body = true, TextSize = 14, TextColor3 = Ui.MUTED, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 92), Size = UDim2.new(1, -28, 0, 32), Parent = card })
+	local result = Ui.text({ Name = "Result", Text = "", TextSize = 18, TextColor3 = GREEN, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16, 112), Size = UDim2.new(1, -32, 0, 30), Parent = card })
 	local busy = false
 	local function redeem()
 		if busy then
@@ -86,7 +86,7 @@ function Codes.open(ctx: any): Instance
 			result.Text = WHY[got] or "That didn't work. Try again."
 		end
 	end
-	Ui.buy({ Name = "Redeem", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 42), Size = UDim2.fromOffset(140, 44), Parent = card }, "Redeem", "green", redeem, 19)
+	Ui.buy({ Name = "Redeem", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 50), Size = UDim2.fromOffset(164, 56), Parent = card }, "Redeem", "green", redeem, 24)
 	input.FocusLost:Connect(function(enter: boolean)
 		if enter then
 			redeem()
@@ -100,21 +100,20 @@ function Codes.open(ctx: any): Instance
 		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 12) }),
 		Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	Ui.text({ Text = "👍 Like goals", LayoutOrder = 1, TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 0, 26), Parent = goalsCard })
-	Ui.text({ Text = "When the game reaches each goal, everyone gets a free gift!", LayoutOrder = 2, Body = true, TextSize = 14, TextColor3 = Ui.MUTED, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 0, 20), Parent = goalsCard })
+	Ui.text({ Text = "👍 Like goals", LayoutOrder = 1, TextSize = 26, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 0, 32), Parent = goalsCard })
 	-- The bar to the next goal.
-	local barBox = Ui.new("Frame", { Name = "Bar", LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = Color3.fromHex("#dfe8f5"), Parent = goalsCard }, {
-		Ui.corner(15),
-		Ui.stroke(2, Ui.LINE),
+	local barBox = Ui.new("Frame", { Name = "Bar", LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = Color3.fromHex("#c9d6e6"), Parent = goalsCard }, {
+		Ui.round(),
+		Ui.stroke(3, Ui.LINE),
 	})
 	barBox.ClipsDescendants = true
 	local fill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = barBox }, {
-		Ui.corner(15),
+		Ui.round(),
 		Ui.gradient("#8bea5a", "#3fae2a"),
 	})
-	local barText = Ui.text({ Name = "Count", Text = "", TextSize = 16, Size = UDim2.fromScale(1, 1), ZIndex = 2, Stroke = 2, StrokeColor = Ui.LINE, Parent = barBox })
+	local barText = Ui.text({ Name = "Count", Text = "", TextSize = 20, Size = UDim2.fromScale(1, 1), ZIndex = 2, Stroke = 2, StrokeColor = Ui.LINE, Parent = barBox })
 	local rows = Ui.new("Frame", { Name = "Goals", LayoutOrder = 4, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = goalsCard }, {
-		Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+		Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	local loading = Ui.text({ Text = "Loading…", Body = true, TextSize = 15, TextColor3 = Ui.MUTED, Size = UDim2.new(1, 0, 0, 30), Parent = rows })
 
@@ -138,26 +137,26 @@ function Codes.open(ctx: any): Instance
 		end
 		if to then
 			fill.Size = UDim2.fromScale(math.clamp((likes - from) / math.max(1, to - from), 0.04, 1), 1)
-			Ui.setText(barText, `{Ui.commas(likes)} / {Ui.commas(to)} likes`)
+			Ui.setText(barText, `👍 {Ui.commas(likes)} / {Ui.commas(to)}`)
 		else
 			fill.Size = UDim2.fromScale(1, 1)
-			Ui.setText(barText, if #goals > 0 then `{Ui.commas(likes)} likes · every goal reached!` else `{Ui.commas(likes)} likes`)
+			Ui.setText(barText, if #goals > 0 then `👍 {Ui.commas(likes)} ✔` else `👍 {Ui.commas(likes)}`)
 		end
 		if #goals == 0 then
 			Ui.text({ Text = "New goals are coming soon.", Body = true, TextSize = 15, TextColor3 = Ui.MUTED, Size = UDim2.new(1, 0, 0, 30), Parent = rows })
 		end
 		for i, g in goals do
-			local r = Ui.new("Frame", { Name = `Goal{g.likes}`, LayoutOrder = i, Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = if g.reached and not g.claimed then Color3.fromHex("#fff8e1") else Color3.fromHex("#f3f7fc"), Parent = rows }, {
-				Ui.corner(10),
-				Ui.stroke(2, if g.reached and not g.claimed then Color3.fromHex("#ffb300") else Ui.EDGE),
+			local r = Ui.new("Frame", { Name = `Goal{g.likes}`, LayoutOrder = i, Size = UDim2.new(1, 0, 0, 72), BackgroundColor3 = if g.reached and not g.claimed then Color3.fromHex("#fff8e1") else Color3.fromHex("#f3f7fc"), Parent = rows }, {
+				Ui.corner(14),
+				Ui.stroke(3, if g.reached and not g.claimed then Color3.fromHex("#ffb300") else Ui.EDGE),
 			})
-			Ui.text({ Text = `👍 {Ui.commas(g.likes)}`, TextSize = 17, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -150, 0, 22), Parent = r })
-			Ui.text({ Text = g.text or "", Body = true, TextSize = 13, TextColor3 = Ui.MUTED, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(10, 26), Size = UDim2.new(1, -150, 0, 18), Parent = r })
+			Ui.text({ Text = `👍 {Ui.commas(g.likes)}`, TextSize = 22, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -180, 0, 30), Parent = r })
+			Ui.text({ Text = g.text or "", TextSize = 19, TextColor3 = Color3.fromHex("#37506a"), TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 38), Size = UDim2.new(1, -180, 0, 26), Parent = r })
 			if g.claimed then
-				Ui.text({ Text = "✔ Collected", TextSize = 15, TextColor3 = GREEN, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(128, 24), Parent = r })
+				Ui.text({ Text = "✔", TextSize = 34, TextColor3 = GREEN, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(150, 48), Parent = r })
 			elseif g.reached then
 				local claiming = false
-				Ui.buy({ Name = "Collect", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(128, 36), Parent = r }, "🎁 Collect", "green", function()
+				Ui.buy({ Name = "Collect", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, -1), Size = UDim2.fromOffset(150, 48), Parent = r }, "🎁 Collect", "green", function()
 					if claiming then
 						return
 					end
@@ -173,9 +172,9 @@ function Codes.open(ctx: any): Instance
 					else
 						ctx.toast(WHY[got] or "That didn't work. Try again.")
 					end
-				end, 16)
+				end, 20)
 			else
-				Ui.text({ Text = "🔒", TextSize = 20, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(40, 24), Parent = r })
+				Ui.text({ Text = "🔒", TextSize = 30, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(150, 48), Parent = r })
 			end
 		end
 	end
@@ -189,7 +188,7 @@ function Codes.open(ctx: any): Instance
 		for _, k in ORDER do
 			local v = type(r) == "table" and r[k]
 			if type(v) == "number" then
-				table.insert(bits, if k == "crates" then `📦 {v} Gold Crate{if v > 1 then "s" else ""}` else `{ICONS[k]} {Ui.commas(v)}`)
+				table.insert(bits, if k == "crates" then `📦 {v}` else `{ICONS[k]} {Ui.commas(v)}`)
 			end
 		end
 		return table.concat(bits, "   ")
