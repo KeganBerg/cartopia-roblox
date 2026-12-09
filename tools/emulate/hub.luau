@@ -134,6 +134,9 @@ cam("stunt-board", Vector3.new(-150, 18, 150), Vector3.new(-276, 28, 276), 60)
 -- The Lucky Roll machine (shared/RollMachine) in the -x, +z stall slot: from the path, and close.
 cam("roll", Vector3.new(-34, 16, 168), Vector3.new(-62, 12, 208), 70)
 cam("roll-close", Vector3.new(-48, 9, 186), Vector3.new(-62, 13, 208), 70)
+-- The Trading Post (shared/TradingPost) in the -x side stall slot: from the path, and close.
+cam("trade", Vector3.new(-160, 20, -34), Vector3.new(-208, 11, -62), 70)
+cam("trade-close", Vector3.new(-180, 10, -50), Vector3.new(-208, 12, -62), 70)
 -- Motor Row (shared/MotorRow) off the -x, -z corner: from over the hub, down the path through the
 -- gate, and each shop up close.
 cam("motor-above", Vector3.new(-170, 190, -170), Vector3.new(-480, 0, -480), 55)

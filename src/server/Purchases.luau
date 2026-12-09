@@ -153,6 +153,35 @@ function Purchases.saved(self: Purchases, userId: number, list: { string })
 	end
 end
 
+-- Car trades (server/Trades) leave their id ("trade:<id>") in the same list, so a trade is in a
+-- save exactly when its mark is: the journal applies a trade again on join only if it isn't.
+-- Only the newest TRADE_KEEP trade marks are kept, so trades never push out purchases.
+Purchases.TRADE_KEEP = 40
+function Purchases.mark(self: Purchases, userId: number, id: string)
+	local r = self.receipts[userId]
+	if not r or r.has[id] then
+		return
+	end
+	table.insert(r.list, id)
+	r.has[id] = "pending"
+	local marks = 0
+	for i = #r.list, 1, -1 do
+		local x = r.list[i]
+		if x:sub(1, 6) == "trade:" then
+			marks += 1
+			if marks > Purchases.TRADE_KEEP then
+				table.remove(r.list, i)
+				r.has[x] = nil
+			end
+		end
+	end
+end
+
+function Purchases.has(self: Purchases, userId: number, id: string): boolean
+	local r = self.receipts[userId]
+	return r ~= nil and r.has[id] ~= nil
+end
+
 function Purchases.forget(self: Purchases, userId: number)
 	self.receipts[userId] = nil
 end
