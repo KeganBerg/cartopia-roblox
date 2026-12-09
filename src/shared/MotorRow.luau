@@ -594,6 +594,287 @@ function MotorRow.build(parent: Instance, season: string?): Model
 		plant(s, X1 - 2, Z0 - 6, T, 1.1)
 	end
 
+	-- ── Detail: the things that make it look lived in ──────────────────────────────────────────
+	do
+		local d = Instance.new("Model")
+		d.Name = "Detail"
+		d.Parent = m
+		local CHROME = Color3.fromHex("#dfe6ee")
+		local ROPE = Color3.fromHex("#c62828")
+		local YELLOW = Color3.fromHex("#ffd23f")
+		local ORANGE = Color3.fromHex("#ff7a1a")
+
+		-- A park bench facing the frame's +z (seat toward the shops) or -z.
+		local function bench(x: number, z: number, faceBack: boolean)
+			local s = if faceBack then 1 else -1
+			for _, ox in { -3.6, 3.6 } do
+				box(d, "BenchLeg", Vector3.new(0.6, 2.4, 2.6), x + ox, T + 1.2, z, IRON, { Material = M.Metal })
+				box(d, "BenchArm", Vector3.new(0.6, 0.5, 2.8), x + ox, T + 3, z, IRON, { Material = M.Metal })
+			end
+			for k = -1, 1 do
+				box(d, "BenchSlat", Vector3.new(8.6, 0.35, 0.7), x, T + 2.5, z + k * 0.85, WOOD, { Material = M.WoodPlanks })
+			end
+			for k = 0, 1 do
+				box(d, "BenchBack", Vector3.new(8.6, 0.7, 0.35), x, T + 3.4 + k * 1, z - s * 1.4, WOOD, { Material = M.WoodPlanks })
+			end
+		end
+		local function bin(x: number, z: number)
+			drum(d, "Bin", 2.4, 3.4, x, T, z, NAVY, { Material = M.Metal })
+			drum(d, "BinBand", 2.6, 0.5, x, T + 2.4, z, GOLD, { Material = M.Metal })
+			drum(d, "BinLid", 2.7, 0.4, x, T + 3.4, z, NAVY_DARK, { Material = M.Metal })
+		end
+		-- Benches and bins round the hot car's ramp, facing the shops.
+		for _, sx in { -1, 1 } do
+			bench(sx * 22, -76, true)
+			bin(sx * 28.5, -76)
+		end
+
+		-- Bunting between the flags and from the gate to the nearest flags.
+		local tops = { -90, -62, -36, -(MotorRow.PATH_W / 2 + 4), MotorRow.PATH_W / 2 + 4, 36, 62, 90 }
+		for i = 1, #tops - 1 do
+			if i ~= 4 then
+				local ya = if math.abs(tops[i]) < 20 then T + 22.6 else T + 21.6
+				local yb = if math.abs(tops[i + 1]) < 20 then T + 22.6 else T + 21.6
+				local za = if math.abs(tops[i]) < 20 then -H + 2 else -H + 4
+				local zb = if math.abs(tops[i + 1]) < 20 then -H + 2 else -H + 4
+				local a, b = Vector3.new(tops[i], ya, za), Vector3.new(tops[i + 1], yb, zb)
+				local function at(t: number): Vector3
+					return a:Lerp(b, t) - Vector3.new(0, 3 * 4 * t * (1 - t), 0)
+				end
+				for k = 0, 3 do
+					rod(d, "Wire", at(k / 4), at((k + 1) / 4), 0.2, IRON, { CanCollide = false, CanQuery = false })
+				end
+				for k = 1, 6 do
+					local p = at(k / 7)
+					box(d, "Pennant", Vector3.new(1.6, 1.6, 0.15), p.X, p.Y - 1, p.Z, RAINBOW[(i + k) % #RAINBOW + 1], { CanCollide = false, CanQuery = false }, CFrame.Angles(0, 0, math.rad(45)))
+				end
+			end
+		end
+
+		-- Low hedges with flowers along the forecourt's front, between the flags.
+		for _, seg in { { -86, -66 }, { -58, -40 }, { 40, 58 }, { 66, 86 } } do
+			local x0, x1 = seg[1], seg[2]
+			box(d, "HedgeBox", Vector3.new(x1 - x0, 1.2, 3.6), (x0 + x1) / 2, T + 0.6, -H + 9, CREAM, { Material = M.Brick })
+			box(d, "Hedge", Vector3.new(x1 - x0 - 0.6, 2.4, 3), (x0 + x1) / 2, T + 2.4, -H + 9, LEAF, { Material = M.Grass })
+			for k = 0, 3 do
+				local x = x0 + 2.4 + k * (x1 - x0 - 4.8) / 3
+				ball(d, "Bloom", 1.2, x, T + 3.8, -H + 8 + (k % 2) * 1.6, if winter then SNOW else RAINBOW[(k * 3 + math.floor(x0)) % #RAINBOW + 1], { CanCollide = false })
+			end
+		end
+
+		-- A signpost inside the gate pointing to each shop.
+		do
+			local px, pz = -18, -90
+			drum(d, "SignFoot", 2.4, 0.8, px, T, pz, NAVY_DARK, { Material = M.Metal })
+			box(d, "SignPost", Vector3.new(0.8, 16, 0.8), px, T + 8, pz, WHITE, { Material = M.Metal })
+			ball(d, "SignTop", 1.4, px, T + 16.4, pz, GOLD, { Material = M.Metal })
+			sign(d, "Arrow", 11, 2.2, px - 3, T + 14, pz - 0.6, NAVY, "◀ CAR WASH 🫧", WHITE)
+			sign(d, "Arrow", 11, 2.2, px, T + 11.2, pz - 0.6, Color3.fromHex("#e8323c"), "▲ SHOWROOM 🚗", WHITE)
+			sign(d, "Arrow", 11, 2.2, px + 3, T + 8.4, pz - 0.6, ORANGE, "PAINT SHOP 🎨 ▶", WHITE)
+		end
+
+		-- Balloon bunches tied to the showroom's canopy columns.
+		for _, sx in { -1, 1 } do
+			local x, z = sx * 16, -1
+			for k, off in { { 0, 0 }, { 1.6, 1 }, { -1.4, 1.4 }, { 0.4, 2.6 } } do
+				local top = Vector3.new(x + off[1], T + 1 + 26 + off[2], z - 1.4)
+				ball(d, "Balloon", 2.6, top.X, top.Y, top.Z, ({ Color3.fromHex("#e8323c"), GOLD, BLUE, WHITE })[k], { CanCollide = false })
+				rod(d, "String", Vector3.new(x, T + 1 + 19, z - 1.2), top - Vector3.new(0, 1.3, 0), 0.1, WHITE, { CanCollide = false, CanQuery = false })
+			end
+		end
+
+		-- ── Trees round it, and along the path ──
+		local CROWNS: { [string]: { Color3 } } = {
+			fall = { Color3.fromHex("#ff7a1a"), Color3.fromHex("#e8452c"), Color3.fromHex("#ffb627") },
+			spring = { Color3.fromHex("#ffa9c9"), Color3.fromHex("#8fd14f"), Color3.fromHex("#ff8fb8") },
+			winter = { Color3.fromHex("#3f6f4a"), Color3.fromHex("#f4f8fb"), Color3.fromHex("#e6eef3") },
+			summer = { Color3.fromHex("#5cb83a"), Color3.fromHex("#7bcf48"), Color3.fromHex("#47a23a") },
+		}
+		local crowns = CROWNS[season or "summer"] or CROWNS.summer
+		local rng = Random.new(7)
+		local function tree(x: number, z: number, size: number)
+			drum(d, "Trunk", size * 0.12, size * 0.5, x, T - 1, z, Color3.fromHex("#7a4b2c"), { Material = M.Wood })
+			for k = 1, 3 do
+				local o = Vector3.new(rng:NextNumber(-0.18, 0.18), 0, rng:NextNumber(-0.18, 0.18)) * size
+				local dd = size * (0.62 - k * 0.1)
+				ball(d, "Crown", dd, x + o.X, T + size * (0.42 + k * 0.14), z + o.Z, crowns[(k - 1) % #crowns + 1], { Material = if winter and k > 1 then M.Snow else M.Grass, CanCollide = false, CastShadow = k == 1 })
+			end
+		end
+		-- Along the path (outside its lamps), and in rows behind and beside the forecourt.
+		for k = 0, 3 do
+			local z = -H - 22 - k * 46
+			for _, sx in { -1, 1 } do
+				tree(sx * 26, z + (if sx > 0 then 12 else 0), rng:NextNumber(22, 28))
+			end
+		end
+		for k = 0, 6 do
+			local t = -H + 15 + k * (2 * H - 30) / 6
+			tree(t, H + 16, rng:NextNumber(26, 34))
+			if t < H - 40 then
+				tree(-H - 16, t + 20, rng:NextNumber(24, 32))
+				tree(H + 16, t + 20, rng:NextNumber(24, 32))
+			end
+		end
+		-- A hedge along the back kerb.
+		box(d, "BackHedge", Vector3.new(2 * H - 12, 3, 4), 0, T + 1.5, H - 3.5, LEAF, { Material = M.Grass })
+
+		-- ── Showroom inside ──
+		local F0 = T + 1
+		-- Strip lights across the ceiling and a warm glow for the evening.
+		for _, z in { 22, 40, 58 } do
+			local strip = box(d, "CeilingLight", Vector3.new(90, 0.3, 1.4), 0, F0 + 27.8, z, Color3.fromHex("#fff4d0"), { Material = M.Neon, CanCollide = false })
+			if z == 40 then
+				light(strip, 50)
+			end
+		end
+		-- Posters either side of the big screen.
+		framed(d, "Poster", 18, 7, -36, F0 + 15, 72 - 2.6, BLUE, "🏁 RACE READY", WHITE)
+		framed(d, "Poster", 18, 7, 36, F0 + 15, 72 - 2.6, Color3.fromHex("#e8323c"), "✨ SHINE ON", WHITE)
+		-- NEW ARRIVALS banners hanging over the turntables.
+		for _, x in { -15, 15 } do
+			framed(d, "Banner", 13, 3.2, x, F0 + 21, 40, NAVY_DARK, "NEW ARRIVALS", GOLD)
+			for _, ox in { -5, 5 } do
+				rod(d, "BannerWire", Vector3.new(x + ox, F0 + 22.6, 40.4), Vector3.new(x + ox, F0 + 27.6, 40.4), 0.15, IRON, { CanCollide = false })
+			end
+		end
+		-- Chrome posts and red ropes round each turntable (open at the front, by its plate).
+		for _, cx in { -30, 0, 30 } do
+			local cz = 46
+			local posts = {}
+			for k = 0, 4 do
+				local a = math.rad(-30 + k * 60) + math.pi / 2 -- from front-right round the back to front-left
+				local p = Vector3.new(cx + math.cos(a) * 13, F0, cz + math.sin(a) * 13)
+				drum(d, "Stanchion", 0.6, 3.4, p.X, F0, p.Z, CHROME, { Material = M.Metal })
+				drum(d, "StanchionFoot", 1.6, 0.3, p.X, F0, p.Z, CHROME, { Material = M.Metal })
+				ball(d, "StanchionTop", 0.9, p.X, F0 + 3.5, p.Z, GOLD, { Material = M.Metal })
+				table.insert(posts, p + Vector3.new(0, 3.1, 0))
+			end
+			for k = 1, #posts - 1 do
+				local a, b = posts[k], posts[k + 1]
+				local mid = (a + b) / 2 - Vector3.new(0, 0.8, 0)
+				rod(d, "Rope", a, mid, 0.35, ROPE, { Material = M.Fabric, CanCollide = false })
+				rod(d, "Rope", mid, b, 0.35, ROPE, { Material = M.Fabric, CanCollide = false })
+			end
+		end
+		-- A water cooler and a brochure stand by the desk.
+		box(d, "CoolerBody", Vector3.new(2, 4, 2), -48, F0 + 2, 22, WHITE, {})
+		drum(d, "CoolerJug", 1.8, 2.4, -48, F0 + 4, 22, Color3.fromHex("#7fd6ff"), { Material = M.Glass, Transparency = 0.25 })
+		box(d, "Brochures", Vector3.new(3, 4.6, 1), -26, F0 + 2.3, 14, NAVY, {})
+		for k = 0, 2 do
+			box(d, "Brochure", Vector3.new(2.4, 1.2, 0.3), -26, F0 + 1.4 + k * 1.4, 13.4, RAINBOW[k * 2 + 1], {})
+		end
+
+		-- ── Car wash ──
+		local X = MotorRow.WASH.x
+		-- A rubber duck on the roof.
+		do
+			local y, z = T + 19.6, 12
+			ball(d, "DuckBody", 9, X - 2, y + 3.6, z, YELLOW, { CastShadow = true })
+			ball(d, "DuckTail", 4, X - 2, y + 5.6, z + 4.4, YELLOW, {})
+			ball(d, "DuckHead", 6, X - 2, y + 9.4, z - 2.6, YELLOW, {})
+			box(d, "DuckBeak", Vector3.new(2.6, 1, 2.6), X - 2, y + 9, z - 5.8, ORANGE, {})
+			for _, sx in { -1, 1 } do
+				ball(d, "DuckEye", 1.1, X - 2 + sx * 1.4, y + 10.4, z - 5.2, IRON, {})
+				ball(d, "DuckShine", 0.4, X - 2 + sx * 1.4 - 0.2, y + 10.7, z - 5.7, WHITE, { Material = M.Neon })
+			end
+		end
+		-- Soap bubbles drifting up off the roof.
+		local big = box(d, "BubbleMaker", Vector3.new(2, 2, 2), X + 2, T + 24, -20, AQUA, { Transparency = 1, CanCollide = false, CanQuery = false })
+		local att = Instance.new("Attachment")
+		att.Parent = big
+		local fx = Instance.new("ParticleEmitter")
+		fx.Name = "Bubbles"
+		fx.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		fx.Color = ColorSequence.new(Color3.fromHex("#ffffff"), Color3.fromHex("#ffb3e0"))
+		fx.LightEmission = 0.4
+		fx.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 2.4) })
+		fx.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(0.8, 0.5), NumberSequenceKeypoint.new(1, 1) })
+		fx.Lifetime = NumberRange.new(3, 5)
+		fx.Rate = 5
+		fx.Speed = NumberRange.new(3, 6)
+		fx.SpreadAngle = Vector2.new(40, 40)
+		fx.Acceleration = Vector3.new(0.6, 1.2, 0)
+		fx.EmissionDirection = Enum.NormalId.Top
+		fx.Parent = att
+		-- A traffic light on the way in's left pillar: red over green.
+		do
+			local x, z = X - 16, -73.4
+			box(d, "Signal", Vector3.new(2, 5.4, 1.4), x, T + 12, z, IRON, {})
+			box(d, "SignalRed", Vector3.new(1.2, 1.2, 0.3), x, T + 13.4, z - 0.8, Color3.fromHex("#5a1212"), {})
+			box(d, "SignalGreen", Vector3.new(1.2, 1.2, 0.3), x, T + 10.6, z - 0.8, Color3.fromHex("#3bff7a"), { Material = M.Neon })
+			box(d, "SignalHood", Vector3.new(1.6, 0.3, 0.8), x, T + 11.4, z - 1, IRON, {})
+		end
+		-- Spray pipes along the inside of the roof, with nozzles.
+		for _, sx in { -1, 1 } do
+			bar(d, "Pipe", 0.8, 86, X + sx * 6, T + 17, -25, CHROME, true, { Material = M.Metal, CanCollide = false })
+			for k = 0, 5 do
+				box(d, "Nozzle", Vector3.new(0.6, 1, 0.6), X + sx * 6, T + 16.2, -62 + k * 15, CHROME, { Material = M.Metal, CanCollide = false })
+			end
+		end
+		-- Two vacuum stations behind the wash.
+		for k, z in { 34, 48 } do
+			local x = X - 6
+			box(d, "VacBase", Vector3.new(5, 1, 5), x, T + 0.5, z, CONCRETE_DARK, { Material = M.Concrete })
+			box(d, "Vacuum", Vector3.new(3, 7, 3), x, T + 4.5, z, if k == 1 then PINK else TEAL, {})
+			box(d, "VacTop", Vector3.new(3.6, 0.8, 3.6), x, T + 8.4, z, WHITE, {})
+			drum(d, "VacDial", 1.6, 0.3, x, T + 6, z - 1.6, YELLOW, {}).CFrame = F * CFrame.new(x, T + 6, z - 1.65) * CFrame.Angles(0, math.pi / 2, 0)
+			local a, b, c = Vector3.new(x + 1.6, T + 7, z), Vector3.new(x + 7, T + 9, z), Vector3.new(x + 9, T + 3, z)
+			rod(d, "Hose", a, b, 0.6, IRON, { CanCollide = false })
+			rod(d, "Hose", b, c, 0.6, IRON, { CanCollide = false })
+			box(d, "Nozzle", Vector3.new(0.8, 2, 0.8), c.X, c.Y - 1, c.Z, YELLOW, { CanCollide = false })
+		end
+		sign(d, "VacSign", 10, 2.4, X - 6, T + 12, 27, TEAL_DARK, "VACUUM 🌀", WHITE)
+		box(d, "VacSignPost", Vector3.new(0.6, 3, 0.6), X - 6, T + 9.6, 27.6, STEEL, { Material = M.Metal })
+
+		-- ── Paint shop ──
+		local X0, X1, Z0 = 58, 104, -40
+		local XM = (X0 + X1) / 2
+		-- Striped awnings over the windows.
+		for _, sx in { -1, 1 } do
+			local wx = if sx < 0 then (X0 + XM - 12) / 2 else (XM + 12 + X1) / 2
+			for k = -2, 2 do
+				box(d, "Awning", Vector3.new(1.7, 0.3, 3.4), wx + k * 1.7, T + 13.2, Z0 - 1.6, if k % 2 == 0 then Color3.fromHex("#e8323c") else WHITE, { CanCollide = false }, CFrame.Angles(math.rad(-25), 0, 0))
+			end
+		end
+		-- A ladder against the front, a pallet of paint and a pyramid of cans by the door.
+		do
+			local lx = X1 - 3
+			for _, ox in { -1.2, 1.2 } do
+				box(d, "LadderRail", Vector3.new(0.4, 18, 0.4), lx + ox, T + 8.6, Z0 - 3, WOOD, { Material = M.Wood }, CFrame.Angles(math.rad(-10), 0, 0))
+			end
+			for k = 0, 5 do
+				local y = T + 2 + k * 2.8
+				box(d, "LadderRung", Vector3.new(2.4, 0.3, 0.3), lx, y, Z0 - 4.4 + (y - T) * math.tan(math.rad(10)), WOOD, { Material = M.Wood })
+			end
+		end
+		for k = 0, 2 do
+			box(d, "Pallet", Vector3.new(6, 0.4, 1.4), X0 + 6, T + 0.2 + (k % 2) * 0.4, Z0 - 5 + (k - 1) * 2, WOOD, { Material = M.WoodPlanks })
+		end
+		for k = 0, 3 do
+			drum(d, "PalletCan", 2, 2.4, X0 + 4.4 + (k % 2) * 3, T + 0.8, Z0 - 6 + math.floor(k / 2) * 2.4, RAINBOW[k * 2 + 1], {})
+		end
+		local stack = { { -2, 0 }, { 0, 0 }, { 2, 0 }, { -1, 1 }, { 1, 1 }, { 0, 2 } }
+		for k, c in stack do
+			drum(d, "StackCan", 1.9, 2.2, XM + 15 + c[1], T + c[2] * 2.2, Z0 - 4, RAINBOW[(k + 3) % #RAINBOW + 1], {})
+		end
+		-- Vents on the roof.
+		for _, x in { X0 + 8, X1 - 8 } do
+			box(d, "Vent", Vector3.new(5, 3, 5), x, T + 24.9, -2, STEEL, { Material = M.Metal })
+			box(d, "VentCap", Vector3.new(6, 0.6, 6), x, T + 26.7, -2, IRON, { Material = M.Metal })
+		end
+		-- A colour wheel over the swatches inside.
+		for k = 0, 7 do
+			local a = k * math.pi / 8
+			box(d, "Wheel", Vector3.new(7, 1.2, 0.3), X0 + 17, T + 18, 10 - 2.3, RAINBOW[k + 1], { CanCollide = false }, CFrame.Angles(0, 0, a))
+		end
+		ball(d, "WheelHub", 1.6, X0 + 17, T + 18, 10 - 2.6, WHITE, {})
+		-- A warm light in the booth for the evening.
+		local glowPart = d:FindFirstChild("Wheel")
+		if glowPart then
+			light(glowPart :: BasePart, 30)
+		end
+	end
+
 	m.Parent = parent
 	return m
 end
