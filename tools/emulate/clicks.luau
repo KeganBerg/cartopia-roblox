@@ -2310,15 +2310,38 @@ do
 	local roll = bar:FindFirstChild("RollButton", true)
 	signalFor(if roll:IsA("GuiButton") then roll else roll:FindFirstChildWhichIsA("GuiButton", true), "Activated"):Fire()
 	local t0 = os.clock()
+	local spun = false
 	while os.clock() - t0 < 4.5 do
 		Emu.resumeWaits()
+		-- Mid-spin: the reel's tiles sliding past the window.
+		if not spun and os.clock() - t0 > 1.2 then
+			spun = true
+			assert(panel:FindFirstChild("Reel", true).Visible, "the reel isn't showing while it spins")
+			shot("panel-roll-spin", nil)
+		end
 	end
+	assert(not panel:FindFirstChild("Reel", true).Visible, "the reel didn't make way for the reveal")
 	shot("panel-roll-reveal", nil)
 	local list = panel:FindFirstChild("List", true)
 	if list then
 		list.CanvasPosition = roblox.Vector2.new(0, 560)
 	end
 	shot("panel-roll-odds", nil)
+	-- The "i" cards: where the luck comes from, and where potions come from; then all the names.
+	signalFor(bar:FindFirstChild("Luck", true), "Activated"):Fire()
+	local more = panel:FindFirstChild("Head", true)
+	for _, h in panel:FindFirstChild("List", true):GetChildren() do
+		if h.Name == "Head" and h.LayoutOrder == 7 then
+			more = h
+		end
+	end
+	signalFor(more:FindFirstChild("More"), "Activated"):Fire()
+	Emu.resumeWaits()
+	assert(panel:FindFirstChild("LuckList", true).Visible and panel:FindFirstChild("Sources", true).Visible, "the info cards didn't open")
+	if list then
+		list.CanvasPosition = roblox.Vector2.new(0, 330)
+	end
+	shot("panel-roll-info", nil)
 	assert(Emu.rollsDesk:info(1).rolls == 36, "the roll wasn't spent")
 	-- The Skins tab: a Legendary skin (Wyrmscale), then the Auras tab: a Galaxy, then wear Halo.
 	local RollOdds = emu.require(RS.Shared.RollOdds)
