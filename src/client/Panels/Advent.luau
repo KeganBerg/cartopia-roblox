@@ -105,6 +105,11 @@ function Advent.open(ctx: any): Instance
 	Ui.text({ Name = "Label", Text = "Next gift in", Body = true, TextSize = 13, TextColor3 = Color3.fromHex("#8a5a00"), Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 16), ZIndex = 4, Parent = clockPill })
 	local clockText = Ui.text({ Name = "Clock", Text = "", TextSize = 24, TextColor3 = Color3.fromHex("#a3121f"), Position = UDim2.fromOffset(0, 20), Size = UDim2.new(1, 0, 0, 28), ZIndex = 4, Parent = clockPill })
 
+	-- ── Open All (shown while 2+ doors are waiting) ──────────────────────────────────────────
+	local allRow = Ui.new("Frame", { Name = "OpenAllRow", Position = UDim2.fromOffset(0, 88), Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1, Visible = false, Parent = body })
+	allRow:SetAttribute("Flat", true)
+	local allText: TextLabel?
+
 	-- ── The doors ────────────────────────────────────────────────────────────────────────────
 	local list = Ui.scroller({ Name = "Doors", Position = UDim2.fromOffset(0, 92), Size = UDim2.new(1, 0, 1, -92), Parent = body })
 	list:SetAttribute("Flat", true)
@@ -114,7 +119,7 @@ function Advent.open(ctx: any): Instance
 
 	local tiles: { [number]: Frame } = {}
 	local busy = false
-	local reveal: (day: number, got: any, from: GuiObject) -> ()
+	local reveal: (days: { number }, got: any, froms: { GuiObject }) -> ()
 	local redraw: (first: boolean?) -> ()
 
 	local function drawDoor(day: number, state: string, today: number, first: boolean)
@@ -198,7 +203,7 @@ function Advent.open(ctx: any): Instance
 					return
 				end
 				if ok and type(got) == "table" then
-					reveal(day, got, face)
+					reveal({ day }, got, { face })
 				else
 					UIMotion.shake(cell)
 					ctx.toast(WHY[got] or "That didn't work. Try again.")
@@ -238,31 +243,58 @@ function Advent.open(ctx: any): Instance
 		for day = Shared.FIRST, Shared.LAST do
 			drawDoor(day, Shared.state(day, year, today, have), today, first == true)
 		end
+		local waiting = Shared.waiting(year, today, have)
+		allRow.Visible = waiting >= 2
+		if allRow.Visible and allText then
+			Ui.setText(allText, `🎁 Open All ({waiting})`)
+		end
+		local top = if allRow.Visible then 146 else 92
+		list.Position = UDim2.fromOffset(0, top)
+		list.Size = UDim2.new(1, 0, 1, -top)
 	end
 
 	-- ── The gift popping out ─────────────────────────────────────────────────────────────────
-	reveal = function(day: number, got: any, from: GuiObject)
+	-- One door (days = { day }) or Open All (every door just opened, one card adding them up).
+	reveal = function(days: { number }, got: any, froms: { GuiObject })
+		local many = #days > 1
+		local day = days[1]
 		local gift = Shared.GIFTS[day]
-		local at = Juice.centerOf(from)
-		-- The door swings open (squashes flat on its hinge), then the card pops.
-		local fs = Motion.scaleOf(from)
+		local isBig = false
+		local gifts = {}
+		for _, d in days do
+			isBig = isBig or Shared.GIFTS[d].big == true
+			table.insert(gifts, Shared.GIFTS[d])
+		end
+		local at = Juice.centerOf(froms[1])
+		-- The doors swing open (squash flat on their hinges), then the card pops.
 		-- Paper tearing, then sleigh bells (Sounds/Sfx advent-open).
 		UIMotion.playSfx("advent-open")
 		if Motion.live() then
-			Motion.tween(fs, 0.18, { Scale = 1.18 }, "Quad")
+			for _, from in froms do
+				Motion.tween(Motion.scaleOf(from), 0.18, { Scale = 1.18 }, "Quad")
+			end
 			task.wait(0.16)
-			Motion.tween(from, 0.2, { Rotation = -14 }, "Back")
-			Motion.tween(fs, 0.2, { Scale = 0.05 }, "Back", "In")
+			for _, from in froms do
+				if from.Parent then
+					Motion.tween(from, 0.2, { Rotation = -14 }, "Back")
+					Motion.tween(Motion.scaleOf(from), 0.2, { Scale = 0.05 }, "Back", "In")
+				end
+			end
 			task.wait(0.2)
 		end
 		if not overlay.Parent then
 			return
 		end
-		Juice.confetti(at, { count = if gift.big then 60 else 36, power = 0.8 })
-		if gift.big then
-			Juice.celebrate(if day == Shared.LAST then 3 else 2)
+		if many then
+			for i, from in froms do
+				if i <= 6 and from.Parent then
+					Juice.confetti(Juice.centerOf(from), { count = 18, power = 0.6 })
+				end
+			end
 		end
-		if gift.big then
+		Juice.confetti(if many then Juice.centerOf(sheet) else at, { count = if isBig or many then 60 else 36, power = 0.8 })
+		if isBig then
+			Juice.celebrate(if table.find(days, Shared.LAST) then 3 else 2)
 			UIMotion.playSfx("reward")
 		end
 
@@ -277,22 +309,24 @@ function Advent.open(ctx: any): Instance
 				Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }),
 			})
 		end
-		local items = if type(got.items) == "table" then got.items else Shared.items(gift, level)
-		local card, cardFace = Ui.shadowed({ Name = "Card", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(360, 190 + 40 * #items), ZIndex = 42, Parent = dim }, { radius = 22, stroke = 3, drop = 6, soft = 8, colors = "white", baseColor = Color3.fromHex("#2b5cb5"), class = "Frame" })
+		local items = if type(got.items) == "table" then got.items elseif many then Shared.itemsAll(gifts, level) else Shared.items(gift, level)
+		-- Rows shrink a little when Open All adds up many parts.
+		local rowH = if #items > 5 then 34 else 40
+		local card, cardFace = Ui.shadowed({ Name = "Card", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(360, 190 + rowH * #items), ZIndex = 42, Parent = dim }, { radius = 22, stroke = 3, drop = 6, soft = 8, colors = "white", baseColor = Color3.fromHex("#2b5cb5"), class = "Frame" })
 		local banner = Ui.new("Frame", { Name = "Banner", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.new(1, -40, 0, 44), BackgroundColor3 = Ui.WHITE, ZIndex = 45, Parent = cardFace }, {
 			Ui.corner(14),
 			Ui.gradient("#e8453c", "#a3121f"),
 			Ui.stroke(3, Color3.fromHex("#5a0610")),
 		})
-		Ui.text({ Text = if gift.big then `⭐ DAY {day} GIFT ⭐` else `DAY {day} GIFT`, TextSize = 24, Stroke = 2.5, StrokeColor = Color3.fromHex("#5a0610"), Shadow = 2, Size = UDim2.fromScale(1, 1), ZIndex = 46, Parent = banner })
-		local big = Ui.text({ Name = "Icon", Text = items[1] and items[1].icon or "🎁", TextSize = 64, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(90, 80), ZIndex = 44, Parent = cardFace })
+		Ui.text({ Text = if many then `🎄 {#days} GIFTS! 🎄` elseif gift.big then `⭐ DAY {day} GIFT ⭐` else `DAY {day} GIFT`, TextSize = 24, Stroke = 2.5, StrokeColor = Color3.fromHex("#5a0610"), Shadow = 2, Size = UDim2.fromScale(1, 1), ZIndex = 46, Parent = banner })
+		local big = Ui.text({ Name = "Icon", Text = if many then "🎁" else (items[1] and items[1].icon or "🎁"), TextSize = 64, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(90, 80), ZIndex = 44, Parent = cardFace })
 		local rows = {}
 		for i, it in items do
-			local row = Ui.new("Frame", { Name = `Item{i}`, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 112 + 40 * (i - 1)), Size = UDim2.new(1, -40, 0, 34), BackgroundColor3 = Color3.fromHex("#fff8e1"), ZIndex = 43, Parent = cardFace }, {
+			local row = Ui.new("Frame", { Name = `Item{i}`, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 112 + rowH * (i - 1)), Size = UDim2.new(1, -40, 0, rowH - 6), BackgroundColor3 = Color3.fromHex("#fff8e1"), ZIndex = 43, Parent = cardFace }, {
 				Ui.corner(10),
 				Ui.stroke(2, Color3.fromHex("#ffd23f")),
 			})
-			Ui.text({ Text = `{it.icon}  {it.text}`, TextSize = 19, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), ZIndex = 44, Parent = row })
+			Ui.text({ Text = `{it.icon}  {it.text}`, TextSize = if rowH < 40 then 18 else 19, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), ZIndex = 44, Parent = row })
 			table.insert(rows, row)
 		end
 		local done = false
@@ -307,12 +341,14 @@ function Advent.open(ctx: any): Instance
 			end
 			dim:Destroy()
 			redraw()
-			-- Bring the new state's door in with a pop.
-			local cell = tiles[day]
-			local door = cell and cell:FindFirstChild("Door", true)
-			if door and door:IsA("GuiObject") then
-				Motion.pop(door, 0.35, 0.4)
-				Juice.sparkles(door)
+			-- Bring the new state's doors in with a pop.
+			for _, d in days do
+				local cell = tiles[d]
+				local door = cell and cell:FindFirstChild("Door", true)
+				if door and door:IsA("GuiObject") then
+					Motion.pop(door, 0.35, 0.4)
+					Juice.sparkles(door)
+				end
 			end
 		end
 		Ui.buy({ Name = "Collect", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(200, 48), ZIndex = 44, Parent = cardFace }, "Collect!", "green", finish, 22)
@@ -345,12 +381,60 @@ function Advent.open(ctx: any): Instance
 		end
 	end
 
+	-- Open All: one tap opens every waiting door (the server marks them all at once).
+	local _, allFace = Ui.buy({ Name = "OpenAll", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(260, 46), Parent = allRow }, "🎁 Open All", "green", function()
+		if busy then
+			return
+		end
+		local year, today = Shared.today(serverNow())
+		local have = claimed()
+		local froms = {}
+		for d = Shared.FIRST, Shared.LAST do
+			if Shared.canOpen(d, year, today, have) then
+				local door = tiles[d] and tiles[d]:FindFirstChild("Door", true)
+				if door and door:IsA("GuiObject") then
+					table.insert(froms, door)
+				end
+			end
+		end
+		busy = true
+		local ok, got = Remote.social("adventAll", nil, true)
+		busy = false
+		if not overlay.Parent then
+			return
+		end
+		if ok and type(got) == "table" and type(got.days) == "table" and #got.days > 0 then
+			-- Only the doors the server actually opened swing open.
+			local opened = {}
+			for _, d in got.days do
+				local door = tiles[d] and tiles[d]:FindFirstChild("Door", true)
+				if door and door:IsA("GuiObject") then
+					table.insert(opened, door)
+				end
+			end
+			reveal(got.days, got, if #opened > 0 then opened else froms)
+		else
+			UIMotion.shake(allRow)
+			ctx.toast(if got == "none" then "Nothing to open right now" else WHY[got] or "That didn't work. Try again.")
+		end
+	end, 22)
+	allText = allFace:FindFirstChild("Label", true) :: any
+
 	-- The doors pop in one by one as the menu opens.
 	redraw(true)
 	-- (For the preview harness: the gift card for a day, as if just opened.)
 	Advent.preview = function(day: number)
 		local cell = tiles[day]
-		reveal(day, { items = Shared.items(Shared.GIFTS[day], level) }, (cell and cell:FindFirstChild("Door", true) or cell) :: any)
+		reveal({ day }, { items = Shared.items(Shared.GIFTS[day], level) }, { (cell and cell:FindFirstChild("Door", true) or cell) :: any })
+	end
+	-- (And the Open All card for these days.)
+	Advent.previewAll = function(days: { number })
+		local froms = {}
+		for _, d in days do
+			local cell = tiles[d]
+			table.insert(froms, (cell and cell:FindFirstChild("Door", true) or cell) :: any)
+		end
+		reveal(days, {}, froms)
 	end
 	-- Scroll today's door into view on small screens.
 	task.defer(pcall, function()

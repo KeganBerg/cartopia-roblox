@@ -1904,6 +1904,13 @@ do
 			if p == "advent" then
 				emu.require(client.Panels.Advent).preview(25)
 				shot("m-advent-reveal", nil, pw, ph)
+				-- And the Open All card (today + the launch catch-up).
+				local shown = hud.gui:FindFirstChild("Reveal", true)
+				if shown then
+					shown:Destroy()
+				end
+				emu.require(client.Panels.Advent).previewAll({ 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+				shot("m-advent-all", nil, pw, ph)
 			end
 		end
 		hud.ctx.close()
