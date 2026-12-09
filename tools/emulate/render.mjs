@@ -321,7 +321,10 @@ for (const p of parts) {
     const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace
     const face = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: tex, transparent: !!p.text.clear }))
     face.matrixAutoUpdate = false
-    face.matrix.copy(m4).multiply(new T.Matrix4().makeTranslation(0, 0, p.size[2] / 2 + 0.02)).multiply(new T.Matrix4().makeScale(p.size[0], p.size[1], 1))
+    // On the face its SurfaceGui is on (Back, +Z, when not said: older scenes).
+    const turn = { Right: Math.PI / 2, Left: -Math.PI / 2, Front: Math.PI }[p.text.face] ?? 0
+    const across = turn === 0 || turn === Math.PI ? p.size[0] : p.size[2], depth = turn === 0 || turn === Math.PI ? p.size[2] : p.size[0]
+    face.matrix.copy(m4).multiply(new T.Matrix4().makeRotationY(turn)).multiply(new T.Matrix4().makeTranslation(0, 0, depth / 2 + 0.02)).multiply(new T.Matrix4().makeScale(across, p.size[1], 1))
     scene.add(face)
   }
 }

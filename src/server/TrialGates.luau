@@ -89,7 +89,7 @@ function TrialGates.build(parent: Instance, route: any, gate: any, _pitch: numbe
 	-- The beam over the road, its name on both faces.
 	local beam = part(m, "Beam", Vector3.new(SPAN + 8, 9, 3), face + Vector3.new(0, HIGH + 7.5, 0), dark)
 	part(m, "Glow", Vector3.new(SPAN + 8, 1.2, 3.4), face + Vector3.new(0, HIGH + 2.6, 0), color, Enum.Material.Neon)
-	for _, side in { Enum.NormalId.Front, Enum.NormalId.Back } do
+	for _, side in { Enum.NormalId.Back, Enum.NormalId.Front } do
 		local g = surface(beam, side, 12)
 		label(g, `⏱ {string.upper(route.name)}`, 76, WHITE, UDim2.fromScale(0, 0), UDim2.fromScale(1, 1))
 	end

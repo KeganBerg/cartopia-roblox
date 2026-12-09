@@ -25,6 +25,11 @@ local Trials = emu.require(SSS.Server.Trials)
 local Gates = emu.require(SSS.Server.TrialGates)
 local TrialRoutes = emu.require(RS.Shared.TrialRoutes)
 
+local Builder = emu.require(RS.Shared.Models.Builder)
+if process.env.NO_MESHES == nil then
+	Emu.fakeMeshPacks(emu)
+	Builder.loadMeshes(1)
+end
 TownView.sharedGround = true
 local world = World.build(game.Workspace, TownView.MEADOW, function(p)
 	TownView.groundTexture(p, "meadow", Vector3.new(80, 0, 80))
@@ -72,11 +77,29 @@ CTrials._event({ op = "go", route = route, startAt = 0, n = #t.points[route] })
 CTrials._event({ op = "cp", route = route, i = 1, n = #t.points[route], ms = 9000 })
 fs.writeFile("build/trials-timer-gui.json", serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))
 
+-- The roadside round the camera at the route's start: the world's verges and wild meadow
+-- (client/WorldLife) and the route's race-track dressing (client/TrialScenery).
+pcall(Builder.useLibrary, 1)
+-- EYE=x,z puts the camera somewhere else along the routes.
+local eyeAt = Vector3.new(t.gates[route].x, 12, t.gates[route].z)
+if process.env.EYE and process.env.EYE ~= "" then
+	local ex, ez = string.match(process.env.EYE, "([-%d.]+),([-%d.]+)")
+	eyeAt = Vector3.new(tonumber(ex), 12, tonumber(ez))
+end
+local WorldLife = emu.require(Client.WorldLife)
+local ok, err = pcall(function()
+	WorldLife.attach(world)(0.1, eyeAt, nil, nil)
+end)
+if not ok then
+	print("WorldLife:", err)
+end
+emu.require(Client.TrialScenery).attach(world)(eyeAt)
+
 local parts = {}
 for _, d in game.Workspace:GetDescendants() do
 	if d:IsA("BasePart") and d.Transparency < 1 then
 		local p = d.CFrame.Position
-		if math.abs(p.X) < 2600 and math.abs(p.Z) < 2600 then
+		if (Vector3.new(p.X, 0, p.Z) - Vector3.new(eyeAt.X, 0, eyeAt.Z)).Magnitude < 1600 then
 			table.insert(parts, Gui.partOf(d))
 		end
 	end
@@ -105,3 +128,31 @@ local p1 = t.points[route][2]
 cam("ring", Vector3.new(p1.x, top, p1.z) - Vector3.new(p1.dx, 0, p1.dz) * 90 + Vector3.new(0, 12, 0), Vector3.new(p1.x, top + 20, p1.z), 70)
 cam("above", Vector3.new(0, 4200, 900), Vector3.new(0, 0, 0), 60)
 print("cameras written")
+local sc = game.Workspace:FindFirstChild("TrialScenery")
+if sc then
+	local n, chunks = 0, #sc:GetChildren()
+	for _, d in sc:GetDescendants() do
+		if d:IsA("BasePart") then
+			n += 1
+		end
+	end
+	print(`race dressing: {n} parts in {chunks} chunks round the camera`)
+end
+if process.env.BREAKDOWN and sc then
+	local by = {}
+	for _, ch in sc:GetChildren() do
+		for _, x in ch:GetChildren() do
+			local k = if x:IsA("Model") then (x.Name ~= "" and x.Name or "model") else "part"
+			local n = if x:IsA("BasePart") then 1 else 0
+			for _, d in x:GetDescendants() do
+				if d:IsA("BasePart") then
+					n += 1
+				end
+			end
+			by[k] = (by[k] or 0) + n
+		end
+	end
+	for k, n in by do
+		print(`  {k}: {n}`)
+	end
+end
