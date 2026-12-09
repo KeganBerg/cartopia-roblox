@@ -24,9 +24,9 @@ return function(test)
 	end)
 	test("soccer: the pitch keeps off the hub's square and the stunt park", function()
 		local x0, x1, z0, z1 = SoccerField.rectXZ()
-		assert(x0 - SoccerField.GOAL_D > 260 + 10, "clear of the hub square")
+		assert(x0 - SoccerField.GOAL_D > 160 + 10, "clear of the hub square")
 		assert(x1 + SoccerField.GOAL_D < 700 - 25, "inside the ring road's kerb")
-		assert(z1 < -260 - 10 and z0 > -700 + 25, "between the hub and the ring road")
+		assert(z1 < -160 - 10 and z0 > -700 + 25, "between the hub and the ring road")
 		for _, c in { { x0, z0 }, { x1, z1 }, { x0, z1 }, { x1, z0 } } do
 			assert(not StuntPark.inside(c[1], c[2], 20), "not on the stunt park")
 		end

@@ -20,8 +20,8 @@ local MotorRow = {}
 
 -- The forecourt's middle (x, z), half its side, and its top (1 stud over the meadow, -0.9). It is
 -- turned 45 degrees so its front faces the hub's corner.
-MotorRow.CX = -480
-MotorRow.CZ = -480
+MotorRow.CX = -380
+MotorRow.CZ = -380
 MotorRow.HALF = 105
 MotorRow.TOP = 0.1
 -- The path from the hub square's corner: how far from the middle it starts (along the diagonal),

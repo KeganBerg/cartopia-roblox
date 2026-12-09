@@ -10,7 +10,7 @@
 local RollMachine = {}
 
 -- Where it stands (world X/Z; the paving's top is passed in) and what it faces.
-RollMachine.AT = Vector3.new(-62, 0, 208)
+RollMachine.AT = Vector3.new(-54, 0, 124)
 
 local M = Enum.Material
 local PURPLE = Color3.fromHex("#9b4dff")

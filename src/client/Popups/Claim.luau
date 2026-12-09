@@ -680,11 +680,11 @@ function Claim.start(ctx: any)
 			end
 		end
 		-- The hub: a raised round plaza with a pond in the middle.
-		local hubLift = math.max(2, math.floor(640 * k * 0.06))
-		local hubSide = rect(board, "HubSide", 0, 0, 640, 640, darker(C.plaza, 0.25), 5)
+		local hubLift = math.max(2, math.floor(420 * k * 0.06))
+		local hubSide = rect(board, "HubSide", 0, 0, 420, 420, darker(C.plaza, 0.25), 5)
 		hubSide.Position += UDim2.fromOffset(0, hubLift)
 		Ui.corner(999).Parent = hubSide
-		local plaza = rect(board, "Hub", 0, 0, 640, 640, C.plaza, 6)
+		local plaza = rect(board, "Hub", 0, 0, 420, 420, C.plaza, 6)
 		Ui.corner(999).Parent = plaza
 		Ui.stroke(2, darker(C.plaza, 0.45), 0.2).Parent = plaza
 		local pond = rect(plaza, "Pond", 0, 0, 0, 0, C.water, 6)

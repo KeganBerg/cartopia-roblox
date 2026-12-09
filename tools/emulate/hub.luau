@@ -82,7 +82,7 @@ local MotorRowClient = emu.require(Client.MotorRow)
 MotorRowClient.start()
 if MotorRowClient.step then
 	for _ = 1, 20 do
-		MotorRowClient.step(0.25, Vector3.new(-480, 20, -480))
+		MotorRowClient.step(0.25, Vector3.new(-380, 20, -380))
 	end
 end
 
@@ -97,7 +97,7 @@ for _, d in game.Workspace:GetDescendants() do
 		local p = d.CFrame.Position
 		if math.abs(p.X) < 1000 and math.abs(p.Z) < 1000 then
 			table.insert(parts, Gui.partOf(d))
-			if math.abs(p.X) < 270 and math.abs(p.Z) < 270 then
+			if math.abs(p.X) < 170 and math.abs(p.Z) < 170 then
 				n += 1
 			end
 		end
@@ -109,49 +109,53 @@ local function cam(name, from, at, fov)
 	fs.writeFile(`build/hub-{name}-cam.json`, serde.encode("json", { from = { from.X, from.Y, from.Z }, at = { at.X, at.Y, at.Z }, fov = fov, far = 12000 }))
 end
 -- Like Kegan's screenshot: high over a corner of the square.
-cam("above", Vector3.new(330, 260, 420), Vector3.new(0, 0, 0), 50)
+cam("above", Vector3.new(220, 170, 280), Vector3.new(0, 0, 0), 50)
+-- Straight down over the whole hub cell (the square and the four corner areas, out to the ring road).
+cam("top", Vector3.new(0, 1700, 1), Vector3.new(0, 0, 0), 50)
 -- Walking in from the south road, under the arch.
-cam("walk", Vector3.new(8, 12, 330), Vector3.new(0, 18, 120), 70)
-cam("fountain", Vector3.new(70, 22, 110), Vector3.new(0, 20, 0), 70)
-cam("arch", Vector3.new(60, 30, -360), Vector3.new(0, 30, -250), 70)
+cam("walk", Vector3.new(8, 12, 220), Vector3.new(0, 18, 60), 70)
+-- On foot by the fountain, a player's eye height.
+cam("eye", Vector3.new(0, 6, 110), Vector3.new(0, 8, 0), 70)
+cam("fountain", Vector3.new(45, 16, 70), Vector3.new(0, 12, 0), 70)
+cam("arch", Vector3.new(50, 30, -250), Vector3.new(0, 30, -150), 70)
 -- Car Soccer: from the hub side, and low on the pitch.
-cam("soccer", Vector3.new(330, 120, -240), Vector3.new(480, 0, -480), 60)
-cam("soccer-low", Vector3.new(400, 14, -420), Vector3.new(560, 10, -500), 70)
+cam("soccer", Vector3.new(230, 120, -140), Vector3.new(380, 0, -380), 60)
+cam("soccer-low", Vector3.new(300, 14, -320), Vector3.new(460, 10, -400), 70)
 -- The stalls, the centrepiece and the show stage.
-cam("stalls", Vector3.new(150, 18, -10), Vector3.new(215, 10, 50), 70)
-cam("tree", Vector3.new(20, 20, -140), Vector3.new(62, 25, -214), 70)
-cam("stage", Vector3.new(30, 14, 150), Vector3.new(62, 14, 208), 70)
-cam("stage-server", Vector3.new(-30, 14, -150), Vector3.new(-62, 14, -208), 70)
+cam("stalls", Vector3.new(80, 14, -10), Vector3.new(124, 10, 54), 70)
+cam("tree", Vector3.new(15, 16, -80), Vector3.new(54, 20, -124), 70)
+cam("stage", Vector3.new(20, 12, 90), Vector3.new(54, 12, 124), 70)
+cam("stage-server", Vector3.new(-20, 12, -90), Vector3.new(-54, 12, -124), 70)
 -- Close up: a lamp, benches and string lights; the Hall of Fame's podium.
-cam("bench", Vector3.new(150, 14, 60), Vector3.new(150, 16, 130), 70)
-cam("fame", Vector3.new(95, 22, 95), Vector3.new(180, 26, 180), 70)
+cam("bench", Vector3.new(90, 12, 30), Vector3.new(96, 14, 80), 70)
+cam("fame", Vector3.new(60, 18, 60), Vector3.new(125, 22, 125), 70)
 -- The stunt park (shared/StuntPark) off the -x, +z corner: from over the hub, along the Kicker's
 -- lane, at the loop, and the board from the square.
-cam("stunt-above", Vector3.new(-120, 260, 160), Vector3.new(-480, 0, 480), 55)
-cam("stunt-kicker", Vector3.new(-330, 22, 352), Vector3.new(-520, 6, 340), 70)
-cam("stunt-loop", Vector3.new(-420, 30, 560), Vector3.new(-500, 24, 620), 70)
-cam("stunt-board", Vector3.new(-150, 18, 150), Vector3.new(-276, 28, 276), 60)
+cam("stunt-above", Vector3.new(-20, 260, 60), Vector3.new(-380, 0, 380), 55)
+cam("stunt-kicker", Vector3.new(-230, 22, 252), Vector3.new(-420, 6, 240), 70)
+cam("stunt-loop", Vector3.new(-320, 30, 460), Vector3.new(-400, 24, 520), 70)
+cam("stunt-board", Vector3.new(-90, 18, 90), Vector3.new(-176, 28, 176), 60)
 -- The Lucky Roll machine (shared/RollMachine) in the -x, +z stall slot: from the path, and close.
-cam("roll", Vector3.new(-34, 16, 168), Vector3.new(-62, 12, 208), 70)
-cam("roll-close", Vector3.new(-48, 9, 186), Vector3.new(-62, 13, 208), 70)
+cam("roll", Vector3.new(-30, 14, 90), Vector3.new(-54, 12, 124), 70)
+cam("roll-close", Vector3.new(-42, 9, 104), Vector3.new(-54, 13, 124), 70)
 -- The Trading Post (shared/TradingPost) in the -x side stall slot: from the path, and close.
-cam("trade", Vector3.new(-160, 20, -34), Vector3.new(-208, 11, -62), 70)
-cam("trade-close", Vector3.new(-180, 10, -50), Vector3.new(-208, 12, -62), 70)
+cam("trade", Vector3.new(-90, 16, -30), Vector3.new(-124, 11, -54), 70)
+cam("trade-close", Vector3.new(-100, 10, -42), Vector3.new(-124, 12, -54), 70)
 -- Motor Row (shared/MotorRow) off the -x, -z corner: from over the hub, down the path through the
 -- gate, and each shop up close.
-cam("motor-above", Vector3.new(-170, 190, -170), Vector3.new(-480, 0, -480), 55)
-cam("motor-path", Vector3.new(-300, 12, -300), Vector3.new(-430, 12, -430), 70)
-cam("motor-showroom", Vector3.new(-416, 16, -416), Vector3.new(-501, 14, -501), 70)
-cam("motor-inside", Vector3.new(-482, 9, -482), Vector3.new(-530, 6, -530), 75)
-cam("motor-wash", Vector3.new(-374, 12, -445), Vector3.new(-395, 12, -508), 70)
-cam("motor-wash-in", Vector3.new(-381, 7, -494), Vector3.new(-423, 6, -537), 75)
-cam("motor-paint", Vector3.new(-452, 12, -381), Vector3.new(-523, 12, -409), 70)
-cam("motor-paint-in", Vector3.new(-505, 8, -391), Vector3.new(-544, 5, -430), 75)
+cam("motor-above", Vector3.new(-70, 190, -70), Vector3.new(-380, 0, -380), 55)
+cam("motor-path", Vector3.new(-200, 12, -200), Vector3.new(-330, 12, -330), 70)
+cam("motor-showroom", Vector3.new(-316, 16, -316), Vector3.new(-401, 14, -401), 70)
+cam("motor-inside", Vector3.new(-382, 9, -382), Vector3.new(-430, 6, -430), 75)
+cam("motor-wash", Vector3.new(-274, 12, -345), Vector3.new(-295, 12, -408), 70)
+cam("motor-wash-in", Vector3.new(-281, 7, -394), Vector3.new(-323, 6, -437), 75)
+cam("motor-paint", Vector3.new(-352, 12, -281), Vector3.new(-423, 12, -309), 70)
+cam("motor-paint-in", Vector3.new(-405, 8, -291), Vector3.new(-444, 5, -330), 75)
 -- The hub events (shared/HubEvents): the Meet Lot, the Grand Prix's START arch and grid, the forts.
-cam("event-lot-above", Vector3.new(250, 200, 250), Vector3.new(480, 0, 480), 55)
-cam("event-lot-low", Vector3.new(330, 16, 330), Vector3.new(480, 10, 480), 70)
-cam("event-lot-bays", Vector3.new(520, 30, 380), Vector3.new(470, 4, 500), 70)
-cam("event-arch", Vector3.new(30, 18, -270), Vector3.new(0, 24, -420), 70)
-cam("event-arch-out", Vector3.new(-40, 22, -520), Vector3.new(0, 24, -420), 70)
-cam("event-forts", Vector3.new(160, 40, 160), Vector3.new(0, 4, 0), 60)
+cam("event-lot-above", Vector3.new(150, 200, 150), Vector3.new(380, 0, 380), 55)
+cam("event-lot-low", Vector3.new(230, 16, 230), Vector3.new(380, 10, 380), 70)
+cam("event-lot-bays", Vector3.new(420, 30, 280), Vector3.new(370, 4, 400), 70)
+cam("event-arch", Vector3.new(30, 18, -170), Vector3.new(0, 24, -322), 70)
+cam("event-arch-out", Vector3.new(-40, 22, -422), Vector3.new(0, 24, -322), 70)
+cam("event-forts", Vector3.new(100, 40, 100), Vector3.new(0, 4, 0), 60)
 print("cameras written")

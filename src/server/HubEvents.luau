@@ -541,7 +541,7 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 				local g = Ev.GRID
 				cf = CFrame.lookAt(Vector3.new(0, road + 5, g.z1 - 20), Vector3.new(0, road + 5, g.z0 - 100))
 			else
-				cf = CFrame.lookAt(Vector3.new(0, 5, 180), Vector3.new(0, 5, 0))
+				cf = CFrame.lookAt(Vector3.new(0, 5, 110), Vector3.new(0, 5, 0))
 			end
 			player.Character:PivotTo(cf)
 		end

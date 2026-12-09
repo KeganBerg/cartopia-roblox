@@ -17,8 +17,8 @@
 local StuntPark = {}
 
 -- The pad: its middle (x, z), half its width, and its top (1 stud over the meadow, -0.9).
-StuntPark.CX = -480
-StuntPark.CZ = 480
+StuntPark.CX = -380
+StuntPark.CZ = 380
 StuntPark.HALF = 190
 StuntPark.TOP = 0.1
 
@@ -36,11 +36,11 @@ end
 
 -- The loop: where the wheels touch down to start it (x, z), the way in (along -x), its radius (to
 -- the wheels) and how far it shifts sideways (+z) by the top, so the way out misses the way in.
-StuntPark.LOOP = { x = -500, z = 612, dirX = -1, dirZ = 0, r = 24, shift = 18, minSpeed = 30 }
+StuntPark.LOOP = { x = -400, z = 512, dirX = -1, dirZ = 0, r = 24, shift = 18, minSpeed = 30 }
 -- The drift ring: its middle and the band to drift in (inner island to the cones).
-StuntPark.DRIFT = { x = -540, z = 472, inner = 14, outer = 74 }
+StuntPark.DRIFT = { x = -440, z = 372, inner = 14, outer = 74 }
 -- The board, by the pad's corner nearest the hub, facing it.
-StuntPark.BOARD = { x = -276, z = 276 }
+StuntPark.BOARD = { x = -176, z = 176 }
 
 -- Kick strengths (client/StuntPark: up speed = 12 + Kick * speed, capped).
 StuntPark.KICK = 0.62
@@ -53,8 +53,8 @@ StuntPark.FLOAT = 0.55 -- of gravity taken off while flying off a ramp
 StuntPark.MAX_UP = 80 -- the fastest a ramp throws the car up, studs a second
 StuntPark.LIFT = 12 -- up speed = LIFT + Kick * speed
 StuntPark.LAUNCH = {
-	Kicker = { 65, 78 }, -- lip x -436, landing deck from x -510, ramp down to -552
-	MegaRamp = { 60, 78 }, -- lip z 440, landing deck from z 520, ramp down to 580
+	Kicker = { 65, 78 }, -- lip x -336, landing deck from x -410, ramp down to -452
+	MegaRamp = { 60, 78 }, -- lip z 340, landing deck from z 420, ramp down to 480
 	MiniKicker = { 40, 90 }, -- flat ground past them
 }
 
@@ -247,9 +247,9 @@ function StuntPark.dress(m: Instance, o: { winter: boolean, flags: { Color3 } })
 		part(m, "StandBannerTrim", Vector3.new(len * 0.5 + 1.6, 6.4, 0.4), CFrame.lookAt(bAt - face * 0.4, bAt - face * 1.4), GOLD)
 	end
 	-- South stand (outside the south edge, west of the Mega Ramp's way in), facing north.
-	grandstand(Vector3.new(-530, 0, z0 - 6), Vector3.new(0, 0, 1), 220, "STUNT PARK")
+	grandstand(Vector3.new(-430, 0, z0 - 6), Vector3.new(0, 0, 1), 220, "STUNT PARK")
 	-- East stand (outside the east edge, north of the Kicker's way in), facing west.
-	grandstand(Vector3.new(x1 + 6, 0, 540), Vector3.new(-1, 0, 0), 220, "AIR TIME!")
+	grandstand(Vector3.new(x1 + 6, 0, 440), Vector3.new(-1, 0, 0), 220, "AIR TIME!")
 
 	-- Floodlight towers: a steel mast, a crossbar and four glowing lamp heads facing the middle.
 	local centre = Vector3.new(StuntPark.CX, T, StuntPark.CZ)
@@ -286,15 +286,15 @@ function StuntPark.dress(m: Instance, o: { winter: boolean, flags: { Color3 } })
 		signText(b, BOARDS[(n - 1) % #BOARDS + 1], CREAM, Vector2.new(360, 110))
 	end
 	local south = Vector3.new(0, 0, -1)
-	for _, x in { -625, -575, -425, -365 } do
+	for _, x in { -525, -475, -325, -265 } do
 		wallBoard(x, z1 - 5, south)
 	end
-	for _, z in { 470, 620 } do
+	for _, z in { 370, 520 } do
 		wallBoard(x0 + 5, z, Vector3.new(1, 0, 0))
 	end
 
 	-- A start arch over the Kicker's lane, like the Mega Ramp's.
-	local archAt = Vector3.new(-392, T, 340)
+	local archAt = Vector3.new(-292, T, 240)
 	local across = Vector3.new(0, 0, 1)
 	for _, s in { -1, 1 } do
 		part(m, "KickArchPost", Vector3.new(4, 24, 4), CFrame.new(archAt + across * (s * 20) + Vector3.new(0, 12, 0)), BLUE)
@@ -310,7 +310,7 @@ function StuntPark.dress(m: Instance, o: { winter: boolean, flags: { Color3 } })
 	-- A tyre wall at the Kicker's run-out, against the west barrier.
 	for i = 0, 5 do
 		for j = 0, 1 do
-			local at = Vector3.new(x0 + 6, T + 1.5 + j * 3, 322 + i * 7.2)
+			local at = Vector3.new(x0 + 6, T + 1.5 + j * 3, 222 + i * 7.2)
 			part(m, "TyreWall", Vector3.new(3, 6.6, 6.6), CFrame.new(at) * UP, if (i + j) % 2 == 0 then TYRE else RED, { Shape = Enum.PartType.Cylinder })
 		end
 	end
@@ -397,8 +397,8 @@ function StuntPark.build(parent: Instance, season: string?): Model
 		end
 	end
 	local inset = 1.5
-	barrierEdge(Vector3.new(x1 - inset, 0, z0), Vector3.new(x1 - inset, 0, z1), { { 300, 390 } }) -- east: Kicker lane
-	barrierEdge(Vector3.new(x0, 0, z0 + inset), Vector3.new(x1, 0, z0 + inset), { { -390, -300 } }) -- south: Mega lane
+	barrierEdge(Vector3.new(x1 - inset, 0, z0), Vector3.new(x1 - inset, 0, z1), { { 200, 290 } }) -- east: Kicker lane
+	barrierEdge(Vector3.new(x0, 0, z0 + inset), Vector3.new(x1, 0, z0 + inset), { { -290, -200 } }) -- south: Mega lane
 	barrierEdge(Vector3.new(x0 + inset, 0, z0), Vector3.new(x0 + inset, 0, z1), {})
 	barrierEdge(Vector3.new(x0, 0, z1 - inset), Vector3.new(x1, 0, z1 - inset), {})
 
@@ -412,17 +412,17 @@ function StuntPark.build(parent: Instance, season: string?): Model
 	flag(x0 + 6, z1 - 6, 2)
 	flag(x1 - 6, z1 - 6, 3)
 	flag(x1 - 6, z0 + 6, 1)
-	flag(x1 - 6, 300 - 4, 2)
-	flag(x1 - 6, 390 + 4, 3)
-	flag(-390 - 4, z0 + 6, 2)
-	flag(-300 + 4, z0 + 6, 3)
+	flag(x1 - 6, 200 - 4, 2)
+	flag(x1 - 6, 290 + 4, 3)
+	flag(-290 - 4, z0 + 6, 2)
+	flag(-200 + 4, z0 + 6, 3)
 
-	-- The Kicker (lane along -x at z = 340): a yellow ramp, three buses, a landing ramp.
+	-- The Kicker (lane along -x at z = 240): a yellow ramp, three buses, a landing ramp.
 	local west = Vector3.new(-1, 0, 0)
-	local kick = ramp(m, "Kicker", Vector3.new(-400, T, 340), west, 36, 8, 30, YELLOW, ORANGE, StuntPark.KICK)
+	local kick = ramp(m, "Kicker", Vector3.new(-300, T, 240), west, 36, 8, 30, YELLOW, ORANGE, StuntPark.KICK)
 	kick.CastShadow = true
-	for i, x in { -462, -477, -492 } do
-		local at = Vector3.new(x, T + 3.6, 340)
+	for i, x in { -362, -377, -392 } do
+		local at = Vector3.new(x, T + 3.6, 240)
 		part(m, "Bus", Vector3.new(11, 7.2, 28), CFrame.new(at), if i == 2 then YELLOW else LIME, { CastShadow = true })
 		-- Windows down both sides and a white roof.
 		for _, s in { -1, 1 } do
@@ -435,15 +435,15 @@ function StuntPark.build(parent: Instance, season: string?): Model
 			end
 		end
 	end
-	landing(m, Vector3.new(-510, T, 340), west, 36, 8, 30, 6, YELLOW, ORANGE)
-	arrows(m, Vector3.new(-312, T, 340), west, 4, 20, YELLOW)
+	landing(m, Vector3.new(-410, T, 240), west, 36, 8, 30, 6, YELLOW, ORANGE)
+	arrows(m, Vector3.new(-212, T, 240), west, 4, 20, YELLOW)
 
-	-- The Mega Ramp (lane along +z at x = -340): tall and red, over stacked crates.
+	-- The Mega Ramp (lane along +z at x = -240): tall and red, over stacked crates.
 	local north = Vector3.new(0, 0, 1)
-	local mega = ramp(m, "MegaRamp", Vector3.new(-340, T, 390), north, 50, 16, 34, RED, WHITE, StuntPark.MEGA)
+	local mega = ramp(m, "MegaRamp", Vector3.new(-240, T, 290), north, 50, 16, 34, RED, WHITE, StuntPark.MEGA)
 	mega.CastShadow = true
 	-- A gold arch over the take-off, with the name on it.
-	local archAt = Vector3.new(-340, T, 395)
+	local archAt = Vector3.new(-240, T, 295)
 	for _, s in { -1, 1 } do
 		part(m, "ArchPost", Vector3.new(4, 26, 4), CFrame.new(archAt + Vector3.new(s * 22, 13, 0)), BLUE)
 		part(m, "ArchFoot", Vector3.new(6, 2, 6), CFrame.new(archAt + Vector3.new(s * 22, 1, 0)), GOLD_DARK)
@@ -466,12 +466,12 @@ function StuntPark.build(parent: Instance, season: string?): Model
 	sign.Parent = beam
 	for k = 0, 2 do
 		for j = 0, 1 do
-			local at = Vector3.new(-340 + (j - 0.5) * 16, T + 5, 478 + k * 16)
+			local at = Vector3.new(-240 + (j - 0.5) * 16, T + 5, 378 + k * 16)
 			part(m, "Crate", Vector3.new(14, 10, 14), CFrame.new(at), CRATES[(k + j) % #CRATES + 1], { CastShadow = true })
 		end
 	end
-	landing(m, Vector3.new(-340, T, 520), north, 50, 16, 34, 10, RED, WHITE)
-	arrows(m, Vector3.new(-340, T, 312), north, 4, 20, RED)
+	landing(m, Vector3.new(-240, T, 420), north, 50, 16, 34, 10, RED, WHITE)
+	arrows(m, Vector3.new(-240, T, 212), north, 4, 20, RED)
 
 	-- The Loop: a corkscrew of blue and teal pieces round the wheels' path, on gold legs.
 	local L = StuntPark.LOOP
@@ -526,10 +526,10 @@ function StuntPark.build(parent: Instance, season: string?): Model
 	end
 
 	-- Two little kickers on the far side, heading north.
-	ramp(m, "MiniKicker", Vector3.new(-640, T, 400), north, 20, 4, 18, ORANGE, YELLOW, StuntPark.MINI)
-	ramp(m, "MiniKicker", Vector3.new(-640, T, 540), north, 20, 4, 18, TEAL, YELLOW, StuntPark.MINI)
-	arrows(m, Vector3.new(-640, T, 360), north, 2, 16, ORANGE)
-	arrows(m, Vector3.new(-640, T, 500), north, 2, 16, TEAL)
+	ramp(m, "MiniKicker", Vector3.new(-540, T, 300), north, 20, 4, 18, ORANGE, YELLOW, StuntPark.MINI)
+	ramp(m, "MiniKicker", Vector3.new(-540, T, 440), north, 20, 4, 18, TEAL, YELLOW, StuntPark.MINI)
+	arrows(m, Vector3.new(-540, T, 260), north, 2, 16, ORANGE)
+	arrows(m, Vector3.new(-540, T, 400), north, 2, 16, TEAL)
 
 	-- The board (server/Stunts fills in the rows), on two blue posts by the corner, facing the hub.
 	local B = StuntPark.BOARD

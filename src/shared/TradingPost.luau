@@ -12,7 +12,7 @@
 local TradingPost = {}
 
 -- Where it stands (world X/Z; the paving's top is passed in).
-TradingPost.AT = Vector3.new(-208, 0, -62)
+TradingPost.AT = Vector3.new(-124, 0, -54)
 
 local M = Enum.Material
 local TEAL = Color3.fromHex("#16a3a0")

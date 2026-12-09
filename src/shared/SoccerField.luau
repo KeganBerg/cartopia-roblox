@@ -13,8 +13,8 @@
 
 local SoccerField = {}
 
-SoccerField.CX = 480
-SoccerField.CZ = -480
+SoccerField.CX = 380
+SoccerField.CZ = -380
 SoccerField.LEN = 340 -- along x, goal line to goal line
 SoccerField.WID = 220 -- along z
 SoccerField.TOP = 0.1 -- the pitch's top (a stud over the meadow, as the stunt pad)

@@ -17,9 +17,9 @@ local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) ::
 
 local HubSounds = {}
 
--- The hub's square is 520 across round the origin (server/World): full inside FULL, none past NONE.
-HubSounds.FULL = 230
-HubSounds.NONE = 420
+-- The hub's square is 320 across round the origin (server/World): full inside FULL, none past NONE.
+HubSounds.FULL = 140
+HubSounds.NONE = 320
 HubSounds.VOLUME = 0.55
 
 -- How much of the crowd to hear at (x, z), 0..1.

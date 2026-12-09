@@ -18,13 +18,13 @@ return function(test)
 			local z = MotorRow.CZ + side * r2 - back * r2
 			local s2, b2 = MotorRow.localXZ(x, z)
 			assert(math.abs(s2 - side) < 1e-6 and math.abs(b2 - back) < 1e-6, "localXZ inverts the frame")
-			assert(x < -260 - 25 or z < -260 - 25, "off the hub's square")
+			assert(x < -160 - 25 or z < -160 - 25, "off the hub's square")
 			assert(x < -25 and z < -25, "off the spoke roads")
 			assert(x > -700 + 25 and z > -700 + 25, "inside the ring road")
 			assert(not StuntPark.inside(x, z, 20) and not SoccerField.inside(x, z, 20), "clear of the stunt park and soccer")
 		end
-		assert(MotorRow.inside(-480, -480), "the middle")
-		assert(not MotorRow.inside(0, 0) and not MotorRow.inside(-480, 480) and not MotorRow.inside(480, -480), "not the hub, stunt park or soccer")
+		assert(MotorRow.inside(-380, -380), "the middle")
+		assert(not MotorRow.inside(0, 0) and not MotorRow.inside(-380, 380) and not MotorRow.inside(380, -380), "not the hub, stunt park or soccer")
 	end)
 
 	test("the path runs from the hub square's corner to the forecourt", function()
@@ -34,11 +34,11 @@ return function(test)
 		end
 		local x, z = onDiagonal(MotorRow.PATH_FROM - 1)
 		assert(MotorRow.inside(x, z), "path start")
-		assert(x < -260 and z < -260, "starts outside the square")
+		assert(x < -160 and z < -160, "starts outside the square")
 		-- Its far corners don't reach into the square.
 		local w = MotorRow.PATH_W / 2
 		local cx, cz = x - w * r2, z + w * r2
-		assert(cx < -260 or cz < -260, "corner off the square")
+		assert(cx < -160 or cz < -160, "corner off the square")
 		local x2, z2 = onDiagonal(MotorRow.PATH_FROM + 5)
 		assert(not MotorRow.inside(x2, z2), "stops at the square")
 	end)
