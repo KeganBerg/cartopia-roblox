@@ -49,6 +49,8 @@ Generous.QUEST_PAY = {
 -- Every level up drops a free Street Crate at the Crate Depot ("gift:lv<N>" in freeCrates).
 Generous.GIFT_PREFIX = "gift:"
 Generous.GIFT_CRATE = "street"
+-- A free crate source starting with this opens a Diamond Crate (the Advent Calendar's day 25).
+Generous.DIAMOND_PREFIX = "advent-diamond:"
 -- A jump of more than this many levels at once (a web town brought over) gives no gift crates.
 Generous.GIFT_MAX_JUMP = 5
 
@@ -104,6 +106,10 @@ function Generous.apply(req: ((string) -> any)?)
 	cups.freeCrateOf = function(source)
 		if type(source) == "string" and string.sub(source, 1, #Generous.GIFT_PREFIX) == Generous.GIFT_PREFIX then
 			return Generous.GIFT_CRATE
+		end
+		-- The Advent Calendar's Christmas Diamond Crate (shared/Advent).
+		if type(source) == "string" and string.sub(source, 1, #Generous.DIAMOND_PREFIX) == Generous.DIAMOND_PREFIX then
+			return "diamond"
 		end
 		return webFreeCrateOf(source)
 	end

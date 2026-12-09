@@ -1815,6 +1815,11 @@ do
 		if process.env.MENU_LIST then
 			list = string.split(process.env.MENU_LIST, ",")
 		end
+		-- The Advent Calendar on 2026-12-09 14:00 UTC with days 1, 2 and 4 opened.
+		emu.require(client.Panels.Advent).now = function()
+			return 1796824800
+		end
+		player:SetAttribute("Advent", "1,2,4")
 		for _, p in list do
 			hud.ctx.close()
 			-- (name:arg opens a menu on a page, e.g. race:hub.)
@@ -1824,6 +1829,10 @@ do
 			-- (Lune never fires DescendantAdded: raise the menu's cards as Roblox would.)
 			emu.require(client.Ui).liftAll(hud.gui)
 			shot(`m-{p}`, nil, pw, ph)
+			if p == "advent" then
+				emu.require(client.Panels.Advent).preview(25)
+				shot("m-advent-reveal", nil, pw, ph)
+			end
 		end
 		hud.ctx.close()
 		process.exit(0)
