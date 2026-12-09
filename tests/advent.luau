@@ -151,4 +151,54 @@ return function(test)
 		assert(cups.freeCrateOf(Shared.CRATE_SOURCE.garage .. "-2026-5-1-x") == "garage")
 		assert(Shared.DIAMOND_PREFIX == Generous.DIAMOND_PREFIX)
 	end)
+	test("advent: Open All opens today + catch-up once, quietly, never twice", function()
+		local adv, box = setup(at(12, 9))
+		box.t += 5
+		assert(adv:open(1, 4), "door 4 by hand first")
+		box.t += 5
+		local got, why = adv:openAll(1)
+		assert(got and not why, tostring(why))
+		assert(#got == 8, `8 doors (1-9 minus 4), got {#got}`)
+		for _, o in got do
+			assert(o.day ~= 4 and o.day <= 9, `day {o.day}`)
+		end
+		assert(#box.paid == 9, "4 once + 8")
+		box.t += 5
+		assert(select(2, adv:openAll(1)) == "none", "nothing left")
+		-- Another server with stale memory pays nothing.
+		local other = Server.new(adv.mods)
+		other.doors[1] = { year = 2026, days = {} }
+		box.t += 5
+		assert(select(2, other:openAll(1)) == "opened")
+		assert(#box.paid == 9, "paid once each")
+		assert(other:days(1)[7], "stale server learns the doors")
+		-- Never opens a locked door; just today after the catch-up ends.
+		local adv2, box2 = setup(at(12, 20))
+		box2.t += 5
+		local g2 = adv2:openAll(1)
+		assert(g2 and #g2 == 1 and g2[1].day == 20)
+		-- Slow, broken store, town not loaded.
+		assert(select(2, adv2:openAll(1)) == "slow down")
+		local adv3, box3 = setup(at(12, 9))
+		box3.down = true
+		assert(select(2, adv3:openAll(1)) == "busy" and #box3.paid == 0)
+		local adv4, box4 = setup(at(12, 9))
+		box4.ready = false
+		assert(select(2, adv4:openAll(1)) == "town not loaded" and #box4.paid == 0)
+	end)
+
+	test("advent: Open All adds the gifts up", function()
+		local gifts = {}
+		for d = 1, 9 do
+			table.insert(gifts, Shared.GIFTS[d])
+		end
+		local items = Shared.itemsAll(gifts, 10)
+		local text = {}
+		for _, it in items do
+			table.insert(text, it.text)
+		end
+		local all = table.concat(text, "|")
+		assert(all == "Garage Crate|2 Street Crates|2 Lucky Potions|15 gems|11 Lucky Rolls|4,000 coins|20 parts|5 fuel", all)
+		assert(Shared.itemsAll({ Shared.GIFTS[14] }, 1)[1].text == "2 Lucky Potions")
+	end)
 end

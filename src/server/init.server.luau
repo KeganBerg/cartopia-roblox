@@ -2447,7 +2447,7 @@ end
 -- The December Advent Calendar (server/Advent, gifts in shared/Advent): one free gift a day, paid
 -- straight into the town (rolls and potions into Lucky Roll's stash), saved at once.
 local AdventGifts = require(ReplicatedStorage.Shared:WaitForChild("Advent")) :: any
-local advent = Advent.roblox(function(userId: number, gift: any, day: number, year: number): boolean
+local advent = Advent.roblox(function(userId: number, gift: any, day: number, year: number, quiet: boolean?): boolean
 	if not towns:isOpen(userId) then
 		return false
 	end
@@ -2472,13 +2472,19 @@ local advent = Advent.roblox(function(userId: number, gift: any, day: number, ye
 			change.freeCrates = free
 		end
 		gameStore.setState(change)
-		s.toast(`🎄 Day {day} gift: {text}!`)
+		if not quiet then
+			s.toast(`🎄 Day {day} gift: {text}!`)
+		end
 	end)
 	if gift.rolls then
 		rolls:addRolls(userId, gift.rolls)
 	end
 	if gift.potion then
 		rolls:give(userId, gift.potion, gift.potions or 1)
+	end
+	-- Open All saves and refreshes once, after every door is paid.
+	if quiet then
+		return true
 	end
 	saveId(userId)
 	local player = Players:GetPlayerByUserId(userId)
@@ -2910,6 +2916,22 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			end
 			local level = towns:save(player.UserId).level or 1
 			return { day = arg, items = AdventGifts.items(gift, level), text = AdventGifts.describe(gift, level) }, nil
+		elseif op == "adventAll" then
+			-- Open All: every Advent door that can be opened now, as one gift (server/Advent).
+			local opened, why = advent:openAll(player.UserId)
+			if not opened then
+				return nil, why
+			end
+			saveId(player.UserId)
+			push(player, true)
+			local level = towns:save(player.UserId).level or 1
+			local gifts, days = {}, {}
+			for _, o in opened do
+				table.insert(gifts, o.gift)
+				table.insert(days, o.day)
+			end
+			local items = AdventGifts.itemsAll(gifts, level)
+			return { days = days, items = items }, nil
 		elseif op == "codes" then
 			-- The Codes menu: the like count, the like goals and the codes they've used.
 			local info = codes:info(player.UserId)

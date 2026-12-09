@@ -212,6 +212,56 @@ function Advent.items(gift: Gift, level: number): { { icon: string, text: string
 	return out
 end
 
+-- Several gifts added up (Open All), drawn like one gift's parts: { icon, text } each.
+function Advent.itemsAll(gifts: { Gift }, level: number): { { icon: string, text: string } }
+	local crates: { [string]: number } = {}
+	local potions: { [string]: number } = {}
+	local sum = { bucks = 0, rolls = 0, coins = 0, parts = 0, fuel = 0 }
+	for _, g in gifts do
+		if g.crate then
+			crates[g.crate] = (crates[g.crate] or 0) + (g.crates or 1)
+		end
+		if g.potion then
+			potions[g.potion] = (potions[g.potion] or 0) + (g.potions or 1)
+		end
+		sum.bucks += g.bucks or 0
+		sum.rolls += g.rolls or 0
+		sum.coins += Advent.coinsFor(g.coins, level)
+		sum.parts += g.parts or 0
+		sum.fuel += g.fuel or 0
+	end
+	local out = {}
+	local function plural(n: number, name: string): string
+		return `{if n > 1 then `{n} ` else ""}{name}{if n > 1 then "s" else ""}`
+	end
+	for _, kind in { "diamond", "gold", "garage", "street" } do
+		if crates[kind] then
+			table.insert(out, { icon = Advent.CRATE_ICON[kind], text = plural(crates[kind], Advent.CRATE_NAME[kind]) })
+		end
+	end
+	for _, kind in { "miracle", "mega", "super", "lucky" } do
+		if potions[kind] then
+			table.insert(out, { icon = Advent.POTION_ICON[kind], text = plural(potions[kind], Advent.POTION_NAME[kind]) })
+		end
+	end
+	if sum.bucks > 0 then
+		table.insert(out, { icon = "💎", text = `{sum.bucks} gems` })
+	end
+	if sum.rolls > 0 then
+		table.insert(out, { icon = "🎲", text = `{sum.rolls} Lucky Rolls` })
+	end
+	if sum.coins > 0 then
+		table.insert(out, { icon = "🪙", text = `{commas(sum.coins)} coins` })
+	end
+	if sum.parts > 0 then
+		table.insert(out, { icon = "🔩", text = `{sum.parts} parts` })
+	end
+	if sum.fuel > 0 then
+		table.insert(out, { icon = "⛽", text = `{sum.fuel} fuel` })
+	end
+	return out
+end
+
 -- The gift in words for a toast: "Garage Crate and 15 gems".
 function Advent.describe(gift: Gift, level: number): string
 	local bits = {}

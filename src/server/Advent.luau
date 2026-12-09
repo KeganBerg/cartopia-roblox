@@ -27,7 +27,9 @@ export type Mods = {
 	update: (key: string, fn: (old: any) -> any) -> boolean, -- false if the store failed
 	ready: (userId: number) -> boolean, -- their town is open (so the gift can be paid)
 	level: (userId: number) -> number,
-	pay: (userId: number, gift: any, day: number, year: number) -> boolean,
+	-- quiet: one of several doors opened together (Open All): no toast or save per door, the
+	-- caller saves and tells the player once.
+	pay: (userId: number, gift: any, day: number, year: number, quiet: boolean?) -> boolean,
 	changed: ((userId: number) -> ())?, -- their doors changed (attributes, title)
 }
 
@@ -160,6 +162,73 @@ function Advent.open(self: Advent, userId: number, day: any): (any, string?)
 	return gift, nil
 end
 
+-- Open All: opens every door that can be opened now (today's and any catch-up doors), marking
+-- them all in ONE UpdateAsync before anything is paid, so a door marked by another server (or an
+-- earlier tap) is never paid twice. Returns the opened { day, gift } list (day order), or nil and
+-- why ("slow down", "busy", "none", "town not loaded").
+function Advent.openAll(self: Advent, userId: number): ({ { day: number, gift: any } }?, string?)
+	local t = self.mods.now()
+	if self.last[userId] and t - self.last[userId] < Advent.GAP then
+		return nil, "slow down"
+	end
+	self.last[userId] = t
+	if not self:load(userId) then
+		return nil, "busy"
+	end
+	local have = self.doors[userId]
+	local year, today = Shared.today(t)
+	local want: { number } = {}
+	for d = Shared.FIRST, Shared.LAST do
+		if Shared.canOpen(d, year, today, have.days) then
+			table.insert(want, d)
+		end
+	end
+	if #want == 0 then
+		return nil, "none"
+	end
+	if not self.mods.ready(userId) then
+		return nil, "town not loaded"
+	end
+	-- Mark them first; only the doors this call marked get paid.
+	local mine: { number } = {}
+	local ok = self.mods.update(keyOf(userId, year), function(old: any): any
+		local days = clean(old)
+		table.clear(mine)
+		for _, d in want do
+			if days[d] then
+				have.days[d] = have.days[d] or days[d]
+			else
+				days[d] = t
+				table.insert(mine, d)
+			end
+		end
+		if #mine == 0 then
+			return nil
+		end
+		return stored(days)
+	end)
+	if not ok then
+		return nil, "busy"
+	end
+	if #mine == 0 then
+		if self.mods.changed then
+			self.mods.changed(userId)
+		end
+		return nil, "opened"
+	end
+	local out = {}
+	for _, d in mine do
+		have.days[d] = t
+		local gift = Shared.GIFTS[d]
+		self.mods.pay(userId, gift, d, year, true)
+		table.insert(out, { day = d, gift = gift })
+	end
+	if self.mods.changed then
+		self.mods.changed(userId)
+	end
+	return out, nil
+end
+
 -- ---------------------------------------------------------------------------------------------
 -- Roblox
 
@@ -189,7 +258,7 @@ local function title(character: Model)
 end
 
 -- pay/ready/level: the server's town hooks (init.server).
-function Advent.roblox(pay: (userId: number, gift: any, day: number, year: number) -> boolean, ready: (userId: number) -> boolean, level: (userId: number) -> number): Advent
+function Advent.roblox(pay: (userId: number, gift: any, day: number, year: number, quiet: boolean?) -> boolean, ready: (userId: number) -> boolean, level: (userId: number) -> number): Advent
 	local Players = game:GetService("Players")
 	local DataStoreService = game:GetService("DataStoreService")
 	local store: any = nil
