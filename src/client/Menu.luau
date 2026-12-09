@@ -605,7 +605,7 @@ end
 local TABS = { { id = "town", label = "🏠 Town" }, { id = "settings", label = "⚙️ Settings" }, { id = "account", label = "👤 Account" }, { id = "help", label = "❓ Help" } }
 
 function Menu.open(ctx: any): Instance
-	local overlay, sheet, body = Ui.panel(ctx.gui, "Menu", { width = W, onClose = ctx.close, bodyTop = 0 })
+	local overlay, sheet, body = Ui.panel(ctx.gui, "Menu", { width = W, keepWidth = true, onClose = ctx.close, bodyTop = 0 })
 	local limit = (sheet.Parent :: Instance):FindFirstChildOfClass("UISizeConstraint") :: UISizeConstraint
 	local list = column(body, 64)
 	local tab = lastTab
@@ -801,7 +801,7 @@ function Menu.need(ctx: any, need: any?): Instance?
 	if not need or not LABEL[need.res] then
 		return nil
 	end
-	local overlay, sheet, body = Ui.panel(ctx.gui, `How to get {LABEL[need.res]}`, { width = W, onClose = ctx.close })
+	local overlay, sheet, body = Ui.panel(ctx.gui, `How to get {LABEL[need.res]}`, { width = W, keepWidth = true, onClose = ctx.close })
 	local limit = (sheet.Parent :: Instance):FindFirstChildOfClass("UISizeConstraint") :: UISizeConstraint
 	local list = column(body, 0)
 	local drawn = ""

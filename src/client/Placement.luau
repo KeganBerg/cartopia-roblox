@@ -990,7 +990,7 @@ function Placement.inventory(c: any): Instance
 	end
 	if #groups == 0 then
 		Ui.text({ Text = "Nothing in storage. Bulldozed buildings wait here to be placed again.", Body = true, TextSize = 14, TextColor3 = Color3.fromHex("#546e7a"), TextWrapped = true, Size = UDim2.new(1, 0, 0, 44), Parent = body })
-		limit.MaxSize = Vector2.new(456, 61 + 10 + 44 + 24)
+		limit.MaxSize = Vector2.new(limit.MaxSize.X, 61 + 10 + 44 + 24)
 		return overlay
 	end
 	local list = Ui.scroller({ Size = UDim2.fromScale(1, 1), Parent = body })
@@ -1007,7 +1007,7 @@ function Placement.inventory(c: any): Instance
 			Placement.placeStored(g.uids[1], g.def, root or c.gui, c)
 		end, 14)
 	end
-	limit.MaxSize = Vector2.new(456, 61 + 10 + #groups * 72 + 24)
+	limit.MaxSize = Vector2.new(limit.MaxSize.X, 61 + 10 + #groups * 72 + 24)
 	return overlay
 end
 
