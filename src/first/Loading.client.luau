@@ -3,8 +3,7 @@
 -- everything the player will see has arrived, so nobody sees the town pop in piece by piece:
 --   1. the place itself (game.Loaded)
 --   2. the server's 3D shapes (it sets ShapesLoaded / ShapesTotal on Workspace as they come in)
---   3. the player's own town, drawn by the server (their TownReady attribute), and the shop's
---      model library; or, in a new server, the shared world's hub where they pick a plot first
+--   3. the player's own town, drawn by the server (their TownReady attribute); or, in a new server, the shared world's hub where they pick a plot first
 --      (NeedsPlot: their town is built once they've claimed one, see client/Popups/Claim). The
 --      plot map has no 3D shapes in it, so a player picking doesn't wait for them (2) here: a
 --      server that's just started keeps loading them while they pick.
@@ -13,15 +12,17 @@
 --      what's in view: the whole mesh library is thousands of meshes, most of them never seen
 --      from the town, and waiting for all of it kept phones on this screen for minutes.
 -- Then the player's car drives off and it fades away. If something never arrives it still lifts
--- after MAX seconds.
+-- after MAX seconds. Not waited for: the shop's model library (every car and building, a big
+-- download that kept players here; the shop's pictures fill in once it's in, client/Thumb), and
+-- any download past PRELOAD seconds (what's left pops in while they play).
 
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local MAX = 120 -- seconds before the cover lifts whatever is still missing
+local MAX = 40 -- seconds before the cover lifts whatever is still missing
+local PRELOAD = 8 -- seconds the downloads in step 5 may take
 local LABEL = "Loading your town…" -- the web's words; the bar shows how far along it is
 
 local player = Players.LocalPlayer
@@ -130,10 +131,7 @@ end)
 -- 3. The player's town.
 screen:set(LABEL, 0.45)
 waitFor(function()
-	-- And the server's model library, which the shop's pictures are drawn from (it's handed on as
-	-- it's built, and marked Ready once it's whole).
-	local lib = ReplicatedStorage:FindFirstChild("ModelLibrary")
-	return player:GetAttribute("NeedsPlot") == true or (player:GetAttribute("TownReady") == true and lib ~= nil and lib:GetAttribute("Ready") == true)
+	return player:GetAttribute("NeedsPlot") == true or player:GetAttribute("TownReady") == true
 end)
 local picking = player:GetAttribute("TownReady") ~= true
 
@@ -157,7 +155,7 @@ screen:set(LABEL, 0.5)
 local town = myTown()
 local origin = if town then town:GetAttribute("Origin") :: Vector3? elseif picking then Vector3.zero else nil
 if origin and workspace.StreamingEnabled then
-	pcall(player.RequestStreamAroundAsync, player, origin, math.max(1, math.min(30, timeLeft())))
+	pcall(player.RequestStreamAroundAsync, player, origin, math.max(1, math.min(10, timeLeft())))
 end
 screen:set(LABEL, 0.55)
 waitFor(function()
@@ -218,8 +216,9 @@ if total > 0 then
 			end)
 		end
 	end
+	local until_ = os.clock() + PRELOAD
 	waitFor(function()
-		return running == 0
+		return running == 0 or os.clock() > until_
 	end)
 end
 
