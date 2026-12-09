@@ -21,7 +21,8 @@ local Goals = {}
 
 local GREEN = Color3.fromHex("#43a047")
 local PURPLE = Color3.fromHex("#7e57c2")
-local ROW_H, GAP = 70, 8
+local ROW_H, GAP = 96, 10
+local HEAD_H = 30
 local lastTab: string? = nil
 
 local function now(): number
@@ -268,50 +269,62 @@ local function endlessThumb(s: any, g: any): ((Frame) -> ())?
 	return nil
 end
 
--- A row of rewards: coin and count, gems, parts, then XP and stars in purple (Reward).
+-- A row of rewards, big and bold: coin and count, gems, parts, then XP and stars on purple chips.
 local function reward(parent: Instance, pos: UDim2, r: { coins: number, xp: number?, bucks: number?, parts: number?, stars: number? })
-	local line = Ui.new("Frame", { Name = "Pay", BackgroundTransparency = 1, Position = pos, Size = UDim2.new(1, 0, 0, 20), Parent = parent }, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+	local line = Ui.new("Frame", { Name = "Pay", BackgroundTransparency = 1, Position = pos, Size = UDim2.new(1, 0, 0, 26), Parent = parent }, {
+		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	local n = 0
-	local function word(text: string, color: Color3, gap: number?)
+	local function word(text: string, gap: number?)
 		n += 1
-		local l = Ui.text({ Text = text, TextSize = 15, TextColor3 = color, Size = UDim2.fromOffset(0, 20), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = n, Parent = line })
+		local l = Ui.text({ Text = text, TextSize = 20, TextColor3 = Ui.INK, Size = UDim2.fromOffset(0, 26), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = n, Parent = line })
 		if gap then
-			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, gap), Parent = l })
+			Ui.new("UIPadding", { PaddingRight = UDim.new(0, gap), Parent = l })
 		end
 	end
 	local function icon(text: string)
 		n += 1
-		Ui.text({ Text = text, TextSize = 14, Size = UDim2.fromOffset(20, 20), LayoutOrder = n, Parent = line })
+		Ui.text({ Text = text, TextSize = 20, Size = UDim2.fromOffset(24, 26), LayoutOrder = n, Parent = line })
+	end
+	local function chip(text: string)
+		n += 1
+		local c = Ui.new("Frame", { Name = "Chip", BackgroundColor3 = PURPLE, Size = UDim2.fromOffset(0, 24), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = n, Parent = line }, {
+			Ui.round(),
+			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) }),
+		})
+		Ui.text({ Text = text, TextSize = 16, Size = UDim2.fromOffset(0, 24), AutomaticSize = Enum.AutomaticSize.X, Parent = c })
 	end
 	n += 1
-	local coin = Ui.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(20, 20), LayoutOrder = n, Parent = line })
-	Icons.draw("coin", coin, 20)
-	word(Ui.commas(r.coins), Color3.fromHex("#455a64"))
+	local coin = Ui.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(24, 24), LayoutOrder = n, Parent = line })
+	Icons.draw("coin", coin, 24)
+	word(Ui.commas(r.coins), 6)
 	if (r.bucks or 0) > 0 then
 		icon("💎")
-		word(tostring(r.bucks), Color3.fromHex("#455a64"))
+		word(tostring(r.bucks), 6)
 	end
 	if (r.parts or 0) > 0 then
 		icon("⚙️")
-		word(tostring(r.parts), Color3.fromHex("#455a64"))
+		word(tostring(r.parts), 6)
 	end
 	if (r.xp or 0) > 0 then
-		word(`+{Ui.commas(r.xp :: number)} XP`, PURPLE, 4)
+		chip(`+{Ui.commas(r.xp :: number)} XP`)
 	end
 	if (r.stars or 0) > 0 then
-		word(`+{r.stars} ⭐`, PURPLE, 4)
+		chip(`+{r.stars} ⭐`)
 	end
 end
 
 -- A thin rounded bar with a green fill.
-local function bar(parent: Instance, props: { [string]: any }, pct: number, back: string)
+local function bar(parent: Instance, props: { [string]: any }, pct: number, back: string, label: string?)
 	local b = Ui.new("Frame", { Name = "Bar", BackgroundColor3 = Color3.fromHex(back), BorderSizePixel = 0, ClipsDescendants = true, Parent = parent }, { Ui.round() })
 	for k, v in props do
 		(b :: any)[k] = v
 	end
-	Ui.new("Frame", { Size = UDim2.fromScale(math.clamp(pct, 0, 1), 1), BackgroundColor3 = GREEN, BorderSizePixel = 0, Visible = pct > 0, Parent = b }, { Ui.round() })
+	Ui.new("Frame", { Size = UDim2.fromScale(math.clamp(pct, 0, 1), 1), BackgroundColor3 = GREEN, BorderSizePixel = 0, Visible = pct > 0, Parent = b }, { Ui.round(), Ui.gradient("#7ccf5a", "#3f9a2e") })
+	-- A chunky bar carries its count inside, in white with a dark edge.
+	if label then
+		Ui.text({ Name = "Count", Text = label, TextSize = 15, Size = UDim2.fromScale(1, 1), ZIndex = 2, Stroke = 2, StrokeColor = Color3.fromHex("#29414f"), Parent = b })
+	end
 	return b
 end
 
@@ -321,8 +334,8 @@ local function row(ctx: any, list: Instance, order: number, o: RowOpts)
 	-- A raised block: a 4px side in a deeper shade than the outline.
 	local edge = if o.done and not o.claimed then GREEN else Color3.fromHex("#a9bfdd")
 	local shadow, r = Ui.shadowed({ Name = "Goal", LayoutOrder = order, Size = UDim2.new(1, 0, 0, ROW_H + 4), Parent = list }, {
-		radius = 12,
-		stroke = 1.5,
+		radius = 16,
+		stroke = 2,
 		drop = 0,
 		color = if o.done and not o.claimed then Color3.fromHex("#f1f8e9") else Ui.WHITE,
 		strokeColor = edge,
@@ -336,38 +349,33 @@ local function row(ctx: any, list: Instance, order: number, o: RowOpts)
 	end
 	r.Size = UDim2.new(1, 0, 1, -4)
 	r.BackgroundTransparency = if o.claimed then 0.45 else 0
-	-- A building or car shows the real thing in a wider box (.goal-thumb); the rest an emoji.
-	local iconW, iconH = if o.thumb then 56 else 40, if o.thumb then 48 else 40
-	local icon = Ui.new("Frame", { Name = "Icon", Position = UDim2.new(0, 6, 0.5, -iconH / 2), Size = UDim2.fromOffset(iconW, iconH), BackgroundColor3 = if o.done then Color3.fromHex("#dcedc8") else Ui.SHEET, ClipsDescendants = o.thumb ~= nil, Parent = r }, {
-		Ui.corner(10),
+	-- A building or car shows the real thing in a wider box (.goal-thumb); the rest a big emoji.
+	local iconW, iconH = if o.thumb then 84 else 72, 72
+	local icon = Ui.new("Frame", { Name = "Icon", Position = UDim2.new(0, 10, 0.5, -iconH / 2 - 2), Size = UDim2.fromOffset(iconW, iconH), BackgroundColor3 = if o.done then Color3.fromHex("#c5e7a8") else Color3.fromHex("#dbe8fa"), ClipsDescendants = o.thumb ~= nil, Parent = r }, {
+		Ui.corner(16),
 	})
 	if o.thumb then
 		o.thumb(icon)
 	else
-		Ui.text({ Text = o.icon, TextSize = 22, Size = UDim2.fromScale(1, 1), Parent = icon })
+		Ui.text({ Text = o.icon, TextSize = 40, Size = UDim2.fromScale(1, 1), Parent = icon })
 	end
-	local left = 6 + iconW + 10
-	local main = Ui.new("TextButton", { Name = "Main", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromOffset(left, 8), Size = UDim2.new(1, -left - 84, 1, -16), Parent = r })
+	local left = 10 + iconW + 14
+	local main = Ui.new("TextButton", { Name = "Main", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromOffset(left, 8), Size = UDim2.new(1, -left - 112, 1, -16), Parent = r })
 	main.Activated:Connect(function()
 		if not o.done then
 			o.onGo()
 		end
 	end)
-	Ui.text({ Text = o.text, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, 0, 0, 18), Parent = main })
+	Ui.text({ Text = o.text, Body = true, Weight = "heavy", TextSize = 19, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, 0, 0, 24), Parent = main })
 	local have = math.min(o.have, o.target)
-	-- The count takes the room it needs and the bar the rest (2,000/2,000 is wider than 0/3).
-	local count = `{Ui.commas(have)}/{Ui.commas(o.target)}`
-	local cw = math.max(28, math.ceil(Ui.textWidth(count, 12)) + 2)
-	bar(main, { Position = UDim2.fromOffset(0, 25), Size = UDim2.new(1, -cw - 6, 0, 8) }, have / math.max(1, o.target), "#e0e6ea")
-	Ui.text({ Text = count, TextSize = 12, TextColor3 = Color3.fromHex("#78909c"), TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -cw, 0, 21), Size = UDim2.fromOffset(cw, 16), Parent = main })
-	reward(main, UDim2.fromOffset(0, 37), o.pay)
-	local at = { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 1), Size = UDim2.fromOffset(if o.wait then 70 else 50, 28), Parent = r }
+	bar(main, { Position = UDim2.fromOffset(0, 29), Size = UDim2.new(1, 0, 0, 20) }, have / math.max(1, o.target), "#c9d6e6", `{Ui.commas(have)}/{Ui.commas(o.target)}`)
+	reward(main, UDim2.fromOffset(0, 54), o.pay)
+	local at = { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, -1), Size = UDim2.fromOffset(96, 48), Parent = r }
 	if o.claimed then
-		Ui.text({ Text = "✔", TextSize = 20, TextColor3 = GREEN, AnchorPoint = at.AnchorPoint, Position = at.Position, Size = UDim2.fromOffset(36, 28), Parent = r })
+		Ui.text({ Text = "✔", TextSize = 34, TextColor3 = GREEN, AnchorPoint = at.AnchorPoint, Position = at.Position, Size = at.Size, Parent = r })
 	elseif o.done and o.wait then
-		Ui.buy(at, `🔒 {o.wait}`, "grey", nil, 14)
+		Ui.buy(at, `🔒 {o.wait}`, "grey", nil, 17)
 	elseif o.done then
-		at.Size = UDim2.fromOffset(66, 28)
 		local button: GuiObject
 		_, button = Ui.buy(at, "Collect", "green", function()
 			-- The reward flies off the button into the HUD's counters, with a sparkle and a pop of paper.
@@ -378,20 +386,20 @@ local function row(ctx: any, list: Instance, order: number, o: RowOpts)
 				Juice.confetti(at, { count = 16, power = 0.5, spread = 1.4 })
 			end
 			o.onClaim()
-		end, 14)
+		end, 20)
 	else
-		Ui.buy(at, "Go ›", "garage", o.onGo, 14)
+		Ui.buy(at, "Go", "garage", o.onGo, 22)
 	end
 end
 
 -- "Story 3/59" (or a task timer) with its bar, over the rows.
 local function head(list: Instance, order: number, text: string, pct: number?)
-	local h = Ui.new("Frame", { Name = "Head", LayoutOrder = order, Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1, Parent = list })
-	local l = Ui.text({ Text = text, TextSize = 14, TextColor3 = Color3.fromHex("#546e7a"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(0, 20), AutomaticSize = Enum.AutomaticSize.X, Parent = h })
+	local h = Ui.new("Frame", { Name = "Head", LayoutOrder = order, Size = UDim2.new(1, 0, 0, HEAD_H), BackgroundTransparency = 1, Parent = list })
+	local l = Ui.text({ Text = text, TextSize = 22, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(0, HEAD_H), AutomaticSize = Enum.AutomaticSize.X, Parent = h })
 	if pct then
 		-- The bar fills the rest of the line, as the web's flex: 1.
-		local w = math.max(70, math.ceil(Ui.textWidth(text, 14)) + 16)
-		bar(h, { Position = UDim2.new(0, w, 0.5, -4), Size = UDim2.new(1, -w - 2, 0, 8) }, pct, "#dfe5ea")
+		local w = math.max(90, math.ceil(Ui.textWidth(text, 22)) + 16)
+		bar(h, { Position = UDim2.new(0, w, 0.5, -9), Size = UDim2.new(1, -w - 2, 0, 18) }, pct, "#c9d6e6")
 	end
 	return l
 end
@@ -402,17 +410,17 @@ local function endlessHead(list: Instance, order: number, s: any, storyDone: num
 	local done = if s.endless then s.endless.n or 0 else 0
 	local pay = endless.ENDLESS_PAY
 	local at = done % pay.bucksEvery
-	local h = Ui.new("Frame", { Name = "Endless", LayoutOrder = order, Size = UDim2.new(1, 0, 0, 26), BackgroundTransparency = 1, Parent = list })
+	local h = Ui.new("Frame", { Name = "Endless", LayoutOrder = order, Size = UDim2.new(1, 0, 0, 32), BackgroundTransparency = 1, Parent = list })
 	local x = 2
 	if storyDone then
-		local chip = Ui.new("Frame", { Name = "StoryDone", Position = UDim2.new(0, x, 0.5, -11), Size = UDim2.fromOffset(52, 22), BackgroundColor3 = Color3.fromHex("#e8f5e9"), Parent = h }, { Ui.corner(10) })
-		Ui.text({ Text = "📖 ✔", TextSize = 13, TextColor3 = Color3.fromHex("#2e7d32"), Size = UDim2.fromScale(1, 1), Parent = chip })
-		x += 52 + 10
+		local chip = Ui.new("Frame", { Name = "StoryDone", Position = UDim2.new(0, x, 0.5, -14), Size = UDim2.fromOffset(64, 28), BackgroundColor3 = GREEN, Parent = h }, { Ui.round() })
+		Ui.text({ Text = "📖 ✔", TextSize = 17, Size = UDim2.fromScale(1, 1), Parent = chip })
+		x += 64 + 10
 	end
 	local count = `♾ {Ui.commas(done)}`
-	local size = if storyDone then 17 else 15
+	local size = 22
 	local w = math.ceil(Ui.textWidth(count, size)) + 4
-	Ui.text({ Text = count, TextSize = size, TextColor3 = Color3.fromHex("#5e35b1"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 0), Size = UDim2.fromOffset(w, 26), Parent = h })
+	Ui.text({ Text = count, TextSize = size, TextColor3 = Color3.fromHex("#5e35b1"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 0), Size = UDim2.fromOffset(w, 32), Parent = h })
 	x += w + 10
 	local pips = Ui.new("Frame", { Position = UDim2.fromOffset(x, 0), Size = UDim2.new(1, -x - 2, 1, 0), BackgroundTransparency = 1, Parent = h }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalFlex = Enum.UIFlexAlignment.Fill, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -422,13 +430,13 @@ local function endlessHead(list: Instance, order: number, s: any, storyDone: num
 		local on = i <= at
 		local p = Ui.new("Frame", {
 			LayoutOrder = i,
-			Size = UDim2.fromOffset(if mark then 24 else 10, if mark then 24 else 10),
-			BackgroundColor3 = Color3.fromHex(if on then (if mark then "#d1c4e9" else "#7e57c2") else "#e0e6ea"),
+			Size = UDim2.fromOffset(if mark then 30 else 14, if mark then 30 else 14),
+			BackgroundColor3 = Color3.fromHex(if on then (if mark then "#b39ddb" else "#7e57c2") else "#c9d6e6"),
 			Parent = pips,
 		}, { Ui.round() })
 		if mark then
 			Ui.new("UIFlexItem", { FlexMode = Enum.UIFlexMode.None, Parent = p })
-			Ui.text({ Text = mark, TextSize = 13, Size = UDim2.fromScale(1, 1), Parent = p })
+			Ui.text({ Text = mark, TextSize = 17, Size = UDim2.fromScale(1, 1), Parent = p })
 		end
 	end
 end
@@ -455,10 +463,10 @@ local function storyTab(ctx: any, list: Instance, s: any): number
 	end
 	if claimed >= total then
 		-- The story's full bar says nothing new: a ✔ chip joins the endless line instead.
-		add(26)
+		add(32)
 		endlessHead(list, order, s, total)
 	else
-		add(20)
+		add(HEAD_H)
 		head(list, order, `Story {claimed}/{total}`, claimed / math.max(1, total))
 	end
 	for _, g in store.activeGoals(s) do
@@ -480,7 +488,7 @@ local function storyTab(ctx: any, list: Instance, s: any): number
 	end
 	local active = store.activeEndless(s)
 	if claimed < total and #active > 0 then
-		add(26)
+		add(32)
 		endlessHead(list, order, s)
 	end
 	local t = now()
@@ -522,8 +530,8 @@ local function tasksTab(ctx: any, list: Instance, s: any, period: string): numbe
 	local daily = period == "daily"
 	local h = 0
 	local order = 1
-	head(list, order, `{if daily then "New tasks" else "New week"} in {left(if daily then data.msToNextDay(t) else data.msToNextWeek(t))}`)
-	h += 20 + GAP
+	head(list, order, `⏱ {left(if daily then data.msToNextDay(t) else data.msToNextWeek(t))}`)
+	h += HEAD_H + GAP
 	for _, slot in slots do
 		local d = store.taskDef(period, slot.id)
 		if not d then
@@ -550,36 +558,38 @@ local function tasksTab(ctx: any, list: Instance, s: any, period: string): numbe
 	end
 	-- The chest: opens once every task in the period is done.
 	order += 1
-	h += 2 + ROW_H + GAP
+	local CHEST_H = 122
+	h += 2 + CHEST_H + GAP
 	local c = Ui.new("Frame", {
 		Name = "Chest",
 		LayoutOrder = order,
-		Size = UDim2.new(1, 0, 0, ROW_H),
+		Size = UDim2.new(1, 0, 0, CHEST_H),
 		BackgroundColor3 = Color3.fromHex(if ready then "#fff8e1" else "#ffffff"),
 		BackgroundTransparency = if opened then 0.45 else 0,
 		Parent = list,
-	}, { Ui.corner(12), Ui.stroke(if ready then 2 else 1.5, Color3.fromHex(if ready then "#ffb300" else "#b0bec5")) })
+	}, { Ui.corner(16), Ui.stroke(if ready then 3 else 2, Color3.fromHex(if ready then "#ffb300" else "#a9bfdd")) })
 	if ready then
 		Fly.glow(c, 12)
 	end
-	Ui.text({ Text = if opened then "📭" elseif daily then "🎁" else "💎", TextSize = 26, Position = UDim2.new(0, 6, 0.5, -20), Size = UDim2.fromOffset(40, 40), Parent = c })
-	Ui.text({ Text = if daily then "Daily chest" else "Weekly chest", Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(56, 8), Size = UDim2.new(1, -140, 0, 18), Parent = c })
-	local pips = Ui.new("Frame", { Position = UDim2.fromOffset(56, 29), Size = UDim2.fromOffset(200, 6), BackgroundTransparency = 1, Parent = c }, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4) }),
+	local box = Ui.new("Frame", { Name = "Icon", Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(72, 72), BackgroundColor3 = Color3.fromHex(if ready then "#ffe08a" else "#dbe8fa"), Parent = c }, { Ui.corner(16) })
+	Ui.text({ Text = if opened then "📭" elseif daily then "🎁" else "💎", TextSize = 42, Size = UDim2.fromScale(1, 1), Parent = box })
+	Ui.text({ Text = if daily then "Daily chest" else "Weekly chest", TextSize = 21, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(96, 14), Size = UDim2.new(1, -210, 0, 26), Parent = c })
+	local pips = Ui.new("Frame", { Position = UDim2.fromOffset(96, 50), Size = UDim2.new(1, -210, 0, 14), BackgroundTransparency = 1, Parent = c }, {
+		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalFlex = Enum.UIFlexAlignment.Fill, Padding = UDim.new(0, 5) }),
 	})
 	for i = 1, data.TASKS_PER_PERIOD do
-		Ui.new("Frame", { Size = UDim2.fromOffset(22, 6), BackgroundColor3 = Color3.fromHex(if i <= #done then "#ffb300" else "#cfd8dc"), Parent = pips }, { Ui.corner(3) })
+		Ui.new("Frame", { Size = UDim2.fromOffset(30, 14), BackgroundColor3 = Color3.fromHex(if i <= #done then "#ffb300" else "#c9d6e6"), Parent = pips }, { Ui.round() })
 	end
-	reward(c, UDim2.fromOffset(56, 41), {
+	reward(c, UDim2.fromOffset(14, 88), {
 		coins = chestPay.coins,
 		xp = data.chestXp(period, s.level),
 		bucks = qp.chest.bucks,
 		parts = qp.chest.parts,
 		stars = if daily then data.SEASON_STARS.dailyChest else data.SEASON_STARS.weeklyChest,
 	})
-	local at = { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 1), Size = UDim2.fromOffset(56, 28), Parent = c }
+	local at = { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 14), Size = UDim2.fromOffset(96, 48), Parent = c }
 	if opened then
-		Ui.text({ Text = "✔", TextSize = 20, TextColor3 = GREEN, AnchorPoint = at.AnchorPoint, Position = at.Position, Size = UDim2.fromOffset(36, 28), Parent = c })
+		Ui.text({ Text = "✔", TextSize = 34, TextColor3 = GREEN, AnchorPoint = at.AnchorPoint, Position = at.Position, Size = at.Size, Parent = c })
 	elseif ready then
 		local button: GuiObject
 		_, button = Ui.buy(at, "Open", "green", function()
@@ -590,9 +600,9 @@ local function tasksTab(ctx: any, list: Instance, s: any, period: string): numbe
 				Juice.confetti(at, { count = 28, power = 0.7, spread = 1.4 })
 			end
 			Remote.act("claimChest", period)
-		end, 14)
+		end, 20)
 	else
-		Ui.buy(at, "🔒", "grey", nil, 14)
+		Ui.buy(at, "🔒", "grey", nil, 22)
 	end
 	return h
 end
@@ -601,11 +611,11 @@ local function eventTab(ctx: any, list: Instance, s: any): number
 	local t = now()
 	local e = data.activeEvent(t)
 	if not e then
-		head(list, 1, "No event is running right now.")
-		return 28
+		head(list, 1, "No event right now")
+		return HEAD_H + GAP
 	end
-	head(list, 1, `{e.icon} {e.name} ends in {left(data.eventEndsAt(e, t) - t)}`)
-	local h = 20 + GAP
+	head(list, 1, `{e.icon} {e.name}  ⏱ {left(data.eventEndsAt(e, t) - t)}`)
+	local h = HEAD_H + GAP
 	for i, g in store.eventGoals(t) do
 		local locked = s.level < (g.level or 1)
 		h += ROW_H + 4 + GAP
@@ -669,7 +679,7 @@ local function dots(s: any): { [string]: number }
 end
 
 function Goals.open(ctx: any): Instance
-	local overlay, sheet, body = Ui.panel(ctx.gui, "Goals", { width = 456, onClose = ctx.close, bodyTop = 0 })
+	local overlay, sheet, body = Ui.panel(ctx.gui, "Goals", { width = 560, onClose = ctx.close, bodyTop = 0 })
 	local limit = (sheet.Parent :: Instance):FindFirstChildOfClass("UISizeConstraint") :: UISizeConstraint
 	local s = store.useGame.getState()
 	local ev = data.activeEvent(now())
@@ -684,7 +694,7 @@ function Goals.open(ctx: any): Instance
 		tab = "story"
 	end
 
-	local list = Ui.scroller({ Name = "List", Position = UDim2.fromOffset(-6, 64), Size = UDim2.new(1, 12, 1, -64), Parent = body })
+	local list = Ui.scroller({ Name = "List", Position = UDim2.fromOffset(-6, 70), Size = UDim2.new(1, 12, 1, -70), Parent = body })
 	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 4), Parent = list })
 	Ui.new("UIListLayout", { Padding = UDim.new(0, GAP), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
 
@@ -696,14 +706,11 @@ function Goals.open(ctx: any): Instance
 			local dot = face:FindFirstChild("Dot") :: Frame?
 			local c = counts[it.id] or 0
 			if c > 0 and not dot then
-				dot = Ui.new("Frame", { Name = "Dot", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 6, 0, -7), Size = UDim2.fromOffset(18, 18), BackgroundColor3 = Color3.fromHex("#e53935"), ZIndex = 3, Parent = face }, {
-					Ui.round(),
-					Ui.text({ Name = "N", Text = "", TextSize = 12, Size = UDim2.fromScale(1, 1), ZIndex = 3 }),
-				})
+				dot = Ui.badge(face, nil, nil, "Dot")
 			end
 			if dot then
 				dot.Visible = c > 0
-				Ui.setText(dot:FindFirstChild("N") :: TextLabel, tostring(c))
+				Ui.setText(dot:FindFirstChildOfClass("TextLabel") :: TextLabel, tostring(c))
 			end
 		end
 	end
@@ -716,14 +723,14 @@ function Goals.open(ctx: any): Instance
 		local st = store.useGame.getState()
 		local h = if tab == "story" then storyTab(ctx, list, st) elseif tab == "event" then eventTab(ctx, list, st) else tasksTab(ctx, list, st, tab)
 		-- The sheet hugs its rows, as the web's panel, up to the screen's height.
-		limit.MaxSize = Vector2.new(limit.MaxSize.X, 61 + 64 + h + 18)
+		limit.MaxSize = Vector2.new(limit.MaxSize.X, 61 + 70 + h + 18)
 		badges(st)
 	end
 	row = Ui.tabs(body, items, tab, function(id)
 		tab = id
 		lastTab = id
 		show()
-	end, { position = UDim2.fromOffset(-14, 0), size = UDim2.new(1, 28, 0, 54) })
+	end, { position = UDim2.fromOffset(-14, 0), size = UDim2.new(1, 28, 0, 60), textSize = 18 })
 	show()
 	local conn = Remote.changed:Connect(show)
 	overlay.Destroying:Connect(function()
