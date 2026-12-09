@@ -168,13 +168,13 @@ function Roll.open(ctx: any): Instance
 	-- What the machine rolls: "cars", "skins" or "auras" (each roll spends one from the same stash).
 	local kind = "cars"
 	local setKind: (string) -> ()
-	local tabRow = Ui.new("Frame", { Name = "Kinds", LayoutOrder = 0, Size = UDim2.new(1, 0, 0, 52), BackgroundTransparency = 1, Parent = list })
+	local tabRow = Ui.new("Frame", { Name = "Kinds", LayoutOrder = 0, Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, Parent = list })
 	Ui.tabs(tabRow, KINDS, kind, function(id: string)
 		setKind(id)
 	end, { size = UDim2.fromScale(1, 1) })
 
 	-- ── The stage: the reel, then the car ───────────────────────────────────────────────────
-	local stage = Ui.new("Frame", { Name = "Stage", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 250), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = list }, {
+	local stage = Ui.new("Frame", { Name = "Stage", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 236), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = list }, {
 		Ui.corner(16),
 		Ui.stroke(3, GOLD),
 		Ui.gradient("#2a2f6e", "#0c1028"),
@@ -193,12 +193,12 @@ function Roll.open(ctx: any): Instance
 			end
 		end
 	end
-	local carHolder = Ui.new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 34), Size = UDim2.fromOffset(240, 130), BackgroundTransparency = 1, Parent = stage })
+	local carHolder = Ui.new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 32), Size = UDim2.fromOffset(240, 120), BackgroundTransparency = 1, Parent = stage })
 	local tierLabel = Ui.text({ Name = "Tier", Text = "", TextSize = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.new(1, -20, 0, 24), Stroke = 1.5, StrokeColor = Ui.BLACK, Parent = stage })
-	local nameLabel = Ui.text({ Name = "CarName", Text = "Press ROLL!", TextSize = 28, TextScaled = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 160), Size = UDim2.new(1, -24, 0, 34), Stroke = 2, StrokeColor = Ui.BLACK, Parent = stage })
+	local nameLabel = Ui.text({ Name = "CarName", Text = "Press ROLL!", TextSize = 28, TextScaled = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 152), Size = UDim2.new(1, -24, 0, 34), Stroke = 2, StrokeColor = Ui.BLACK, Parent = stage })
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 30, Parent = nameLabel })
-	local oddsLabel = Ui.text({ Name = "Odds", Text = "Rare cars are 1 in thousands. Luck makes them closer.", Body = true, Weight = "heavy", TextSize = 16, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 196), Size = UDim2.new(1, -24, 0, 22), TextColor3 = Color3.fromHex("#dfe7ff"), Parent = stage })
-	local extraLabel = Ui.text({ Name = "Extra", Text = "", Body = true, TextSize = 14, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 220), Size = UDim2.new(1, -24, 0, 22), TextColor3 = GOLD, Parent = stage })
+	local oddsLabel = Ui.text({ Name = "Odds", Text = "Rare cars are 1 in thousands. Luck makes them closer.", Body = true, Weight = "heavy", TextSize = 16, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 186), Size = UDim2.new(1, -24, 0, 22), TextColor3 = Color3.fromHex("#dfe7ff"), Parent = stage })
+	local extraLabel = Ui.text({ Name = "Extra", Text = "", Body = true, TextSize = 14, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 208), Size = UDim2.new(1, -24, 0, 22), TextColor3 = GOLD, Parent = stage })
 
 	-- ── Rolls, luck and the buttons ─────────────────────────────────────────────────────────
 	local bar = Ui.new("Frame", { Name = "Bar", LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 160), BackgroundColor3 = Ui.WHITE, Parent = list }, { Ui.corner(14), Ui.stroke(2, Ui.EDGE) })
@@ -211,16 +211,16 @@ function Roll.open(ctx: any): Instance
 	-- The Lucky Meter: fills with each roll that isn't Epic or rarer; full = the next one is.
 	local meter = Ui.new("Frame", { Name = "Meter", Position = UDim2.fromOffset(14, 84), Size = UDim2.new(1, -28, 0, 18), BackgroundColor3 = Color3.fromHex("#e6ecf7"), Parent = bar }, { Ui.corner(9), Ui.stroke(1.5, Ui.EDGE) })
 	local meterFill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromHex("#a64dff"), Parent = meter }, { Ui.corner(9) })
-	local meterText = Ui.text({ Name = "Text", Text = "", Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Ui.INK, ZIndex = 2, Size = UDim2.fromScale(1, 1), Parent = meter })
+	local meterText = Ui.text({ Name = "Text", Text = "", Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Ui.WHITE, Stroke = 1.5, StrokeColor = Ui.INK, ZIndex = 2, Size = UDim2.fromScale(1, 1), Parent = meter })
 
 	local doRoll: () -> ()
-	local rollShadow, rollFace = Ui.button({ Name = "RollButton", Position = UDim2.fromOffset(12, 110), Size = UDim2.new(0.62, -18, 0, 42), Parent = bar }, "green", function()
+	local rollShadow, rollFace = Ui.button({ Name = "RollButton", Position = UDim2.fromOffset(12, 110), Size = UDim2.new(0.62, -22, 0, 42), Parent = bar }, "green", function()
 		if not auto then
 			task.spawn(doRoll)
 		end
 	end, { text = "ROLL", textSize = 22, textShadow = 1.5, radius = 12 })
 	local _ = rollShadow
-	local autoShadow, autoFace = Ui.button({ Name = "AutoButton", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 110), Size = UDim2.new(0.38, -6, 0, 42), Parent = bar }, "navy", nil, { text = "AUTO: OFF", textSize = 17, textShadow = 1.5, radius = 12 })
+	local autoShadow, autoFace = Ui.button({ Name = "AutoButton", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 110), Size = UDim2.new(0.38, -8, 0, 42), Parent = bar }, "navy", nil, { text = "AUTO: OFF", textSize = 17, textShadow = 1.5, radius = 12 })
 	local _2 = autoShadow
 	local result = Ui.text({ Name = "Result", Text = "", Body = true, TextSize = 14, TextColor3 = RED, TextWrapped = true, LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Visible = false, Parent = list })
 

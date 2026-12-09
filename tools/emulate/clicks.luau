@@ -1728,6 +1728,13 @@ do
 			-- (The HUD's phone floor, 0.66: 844x390 is 1279x591 of its units.)
 			root.Size = roblox.UDim2.fromOffset(1279, 591)
 			root:FindFirstChildOfClass("UIScale").Scale = 0.66
+		elseif process.env.TALL then
+			-- A phone held upright: 390x844 is 591x1279 of the HUD's units.
+			pw, ph = 390, 844
+			game.Workspace.CurrentCamera.ViewportSize = roblox.Vector2.new(390, 844)
+			local root = hud.gui:FindFirstChild("Root")
+			root.Size = roblox.UDim2.fromOffset(591, 1279)
+			root:FindFirstChildOfClass("UIScale").Scale = 0.66
 		end
 		shot("m-hud", nil, pw, ph)
 		-- JUICE_SHOTS=1: the reward effects (client/Juice) and the first minute (Popups/FirstWelcome,
@@ -1845,10 +1852,29 @@ do
 		player:SetAttribute("Advent", "1,2,4")
 		for _, p in list do
 			hud.ctx.close()
-			-- (name:arg opens a menu on a page, e.g. race:hub.)
-			local name, arg = string.match(p, "^([^:]+):?(.*)$")
+			-- (name:arg opens a menu on a page, e.g. race:hub; name@Tab then taps the tab, button
+			-- or tile whose words start with Tab, e.g. roll@Skins.)
+			local spec, tap = string.match(p, "^([^@]+)@?(.*)$")
+			local name, arg = string.match(spec, "^([^:]+):?(.*)$")
 			hud.openPanel(name, if arg ~= "" then arg else nil)
-			p = string.gsub(p, ":", "-")
+			if tap ~= "" then
+				local hit = nil
+				for _, d in hud.gui:GetDescendants() do
+					if d:IsA("TextLabel") and string.find(d.Text, tap, 1, true) then
+						local b = d:FindFirstAncestorWhichIsA("GuiButton")
+						if b then
+							hit = b
+							break
+						end
+					end
+				end
+				if hit then
+					signalFor(hit, "Activated"):Fire()
+				else
+					print(`no "{tap}" to tap in {name}`)
+				end
+			end
+			p = string.gsub(string.gsub(p, ":", "-"), "@", "-")
 			-- (Lune never fires DescendantAdded: raise the menu's cards as Roblox would.)
 			emu.require(client.Ui).liftAll(hud.gui)
 			shot(`m-{p}`, nil, pw, ph)

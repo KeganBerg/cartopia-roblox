@@ -329,7 +329,18 @@ function PassStreet.new(scene: Frame, height: number, count: number): Street
 				p.m.Parent = if keep then world else nil
 			end
 		end
-		-- The scene before the HUD's scaling: signs are laid out in its units.
+		-- The scene before the HUD's scaling: signs are laid out in its units. (Its height in
+		-- them, as laid out now: the Star Pass gives the street what a short phone leaves.)
+		local k2 = 1
+		local p: Instance? = scene
+		while p do
+			local sc = p:FindFirstChildOfClass("UIScale")
+			if sc and sc.Scale > 0 then
+				k2 *= sc.Scale
+			end
+			p = p.Parent
+		end
+		local height = if vf.AbsoluteSize.Y >= 2 then vf.AbsoluteSize.Y / k2 else height
 		local w = height * size.X / size.Y
 		local t = math.tan(math.rad(FOV) / 2)
 		for _, s in signs do

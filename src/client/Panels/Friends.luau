@@ -31,7 +31,7 @@ local INVITE_GEMS = 100
 local INVITE_LEVEL = 10
 Friends.id = "friends"
 
-local ROW_H = 52
+local ROW_H = 58
 local GAP = 6
 local HELPS_PER_TOWN = 5
 
@@ -68,12 +68,14 @@ local function row(list: Instance, order: number, o: { name: string, userId: num
 	avatar(r, o.name, o.userId, o.on)
 	local right = 10
 	for _, b in o.buttons do
-		Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -right, 0.5, -1), Size = UDim2.fromOffset(b.width, 34), Parent = r }, b.text, b.kind, b.onClick, 15)
-		right += b.width + 6
+		-- Never narrower than a thumb on a phone (icon buttons were 34px: 22px at phone scale).
+		local bw = math.max(b.width, 48)
+		Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -right, 0.5, -1), Size = UDim2.fromOffset(bw, 40), Parent = r }, b.text, b.kind, b.onClick, 15)
+		right += bw + 8
 	end
 	local ink = if o.dim then Ui.MUTED else Ui.INK
-	Ui.text({ Text = o.name .. (if o.badge then ` {o.badge}` else ""), Body = true, Weight = "heavy", TextSize = 16, TextColor3 = ink, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(54, 7), Size = UDim2.new(1, -54 - right, 0, 20), Parent = r })
-	Ui.text({ Text = o.line, Body = true, TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(54, 27), Size = UDim2.new(1, -54 - right, 0, 17), Parent = r })
+	Ui.text({ Text = o.name .. (if o.badge then ` {o.badge}` else ""), Body = true, Weight = "heavy", TextSize = 16, TextColor3 = ink, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(54, 10), Size = UDim2.new(1, -54 - right, 0, 20), Parent = r })
+	Ui.text({ Text = o.line, Body = true, TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(54, 30), Size = UDim2.new(1, -54 - right, 0, 17), Parent = r })
 	return r
 end
 

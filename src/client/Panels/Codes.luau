@@ -112,7 +112,7 @@ function Codes.open(ctx: any): Instance
 		Ui.corner(15),
 		Ui.gradient("#8bea5a", "#3fae2a"),
 	})
-	local barText = Ui.text({ Name = "Count", Text = "", TextSize = 16, Size = UDim2.fromScale(1, 1), ZIndex = 2, Shadow = 1.5, Parent = barBox })
+	local barText = Ui.text({ Name = "Count", Text = "", TextSize = 16, Size = UDim2.fromScale(1, 1), ZIndex = 2, Stroke = 2, StrokeColor = Ui.LINE, Parent = barBox })
 	local rows = Ui.new("Frame", { Name = "Goals", LayoutOrder = 4, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = goalsCard }, {
 		Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})

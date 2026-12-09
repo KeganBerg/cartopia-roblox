@@ -172,7 +172,7 @@ function Season.open(ctx: any): Instance
 	end
 
 	-- ── Main Street at midnight ────────────────────────────────────────────────────────────────
-	local scene = Ui.new("Frame", { Name = "Scene", Active = true, Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 0, SCENE_H), BackgroundColor3 = Color3.fromHex("#101a3a"), ClipsDescendants = true, Parent = body }, {
+	local scene = Ui.new("Frame", { Name = "Scene", Active = true, Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 1, -(38 + 4 + 66 + 4 + 44)), BackgroundColor3 = Color3.fromHex("#101a3a"), ClipsDescendants = true, Parent = body }, {
 		Ui.corner(16),
 		Ui.stroke(3, LINE),
 	})
@@ -181,7 +181,8 @@ function Season.open(ctx: any): Instance
 	-- ── The tier chips: each prize as a picture, its tier in the corner ─────────────────────────
 	local chips = Ui.new("ScrollingFrame", {
 		Name = "Chips",
-		Position = UDim2.fromOffset(0, 38 + SCENE_H + 4),
+		-- (From the bottom: on a short phone the street gets shorter, never the buttons.)
+		Position = UDim2.new(0, 0, 1, -(66 + 4 + 44)),
 		Size = UDim2.new(1, 0, 0, 66),
 		CanvasSize = UDim2.fromOffset(count * 52 + 8, 0),
 		ScrollingDirection = Enum.ScrollingDirection.X,
@@ -201,7 +202,16 @@ function Season.open(ctx: any): Instance
 		end
 		-- Keeps the tier being looked at in the middle of the chip row.
 		-- (The row is the sheet's width less its padding until it's been laid out.)
-		local scale = if scene.AbsoluteSize.Y > 0 then scene.AbsoluteSize.Y / SCENE_H else 1
+		-- (The HUD's scale: the chip row's width in its own units.)
+		local scale = 1
+		local p: Instance? = chips
+		while p do
+			local sc = p:FindFirstChildOfClass("UIScale")
+			if sc and sc.Scale > 0 then
+				scale *= sc.Scale
+			end
+			p = p.Parent
+		end
 		local w = if chips.AbsoluteSize.X > 0 then chips.AbsoluteSize.X / scale else 432
 		local x = 6 + i * 52 - (w - 46) / 2
 		chips.CanvasPosition = Vector2.new(math.clamp(x, 0, math.max(0, count * 52 + 8 - w)) * scale, 0)
@@ -241,7 +251,7 @@ function Season.open(ctx: any): Instance
 		if go then
 			go:Destroy()
 		end
-		local at = { Name = "Go", Position = UDim2.new(0, 0, 0, 38 + SCENE_H + 4 + 66 + 4), Size = UDim2.new(1, 0, 0, 44), Parent = body }
+		local at = { Name = "Go", Position = UDim2.new(0, 0, 1, -44), Size = UDim2.new(1, 0, 0, 44), Parent = body }
 		if #ready > 0 then
 			go = Ui.buy(at, `🎁 Collect {#ready}`, "green", function()
 				for _, i in ready do
