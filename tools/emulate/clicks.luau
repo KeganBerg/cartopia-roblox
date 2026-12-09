@@ -830,6 +830,11 @@ local function socialDesk(op, arg)
 				table.insert(out, d)
 			end
 			return { displays = out, likes = meetDesk:likesFor(1, { 1, 2, 7 }) }, nil
+		elseif op == "tradeState" then
+			-- The Trading Post (Panels/Trade): the view the block below sets, or the lobby.
+			return Emu.tradeView or { kind = "lobby", invites = { { id = "q1", from = 2, name = "Rosa", left = 25 } }, players = { { id = 2, name = "Rosa", level = 7, friend = true } } }, nil
+		elseif op == "tradeOffer" or op == "tradeReady" or op == "tradeCancel" or op == "tradeAsk" then
+			return true, nil
 		elseif op == "rolls" then
 			local info = Emu.rollsDesk:info(1)
 			info.board = { { name = "kbergy", car = "Gold Liberty Rattler GT", model = "rattler", x = 250000 }, { name = "Mia", car = "Liberty Sidewinder", model = "vette", x = 2500, me = true }, { name = "Theo", car = "Kodiak Gravel Rex", model = "rally", x = 250 } }
@@ -2250,6 +2255,34 @@ do
 	assert(Emu.rollsDesk:info(1).rolls == 36, "the roll wasn't spent")
 	hud.ctx.close()
 	print("rolls: drank a potion and rolled")
+end
+-- The Trading Post: the lobby, then a trade with Rosa (a shiny on her side).
+do
+	hud.ctx.close()
+	hud.openPanel("trade")
+	Emu.resumeWaits()
+	shot("panel-trade-lobby", nil)
+	hud.ctx.close()
+	local mine, hers = towns:save(1).cars, towns:save(2).cars
+	local function view(c, finish)
+		return { uid = c.uid, model = c.model, color = c.color, finish = finish or c.finish }
+	end
+	Emu.tradeView = {
+		kind = "trade",
+		id = "t1",
+		stage = "count",
+		left = 4,
+		me = { offer = { view(mine[1]) }, ready = true, confirm = false },
+		them = { id = 2, name = "Rosa", offer = { view(hers[1], "diamond"), view(hers[#hers]) }, ready = true, confirm = false },
+	}
+	hud.openPanel("trade")
+	Emu.resumeWaits()
+	shot("panel-trade", nil)
+	local panel = hud.root:FindFirstChild("Panel")
+	assert(panel and panel:FindFirstChild("Offers", true) and panel:FindFirstChild("Garage", true), "the trade screen didn't draw")
+	Emu.tradeView = nil
+	hud.ctx.close()
+	print("trades: lobby and a trade drawn")
 end
 if SHOTS then
 	for _, p in { "shop", "goals", "menu", "cars" } do
