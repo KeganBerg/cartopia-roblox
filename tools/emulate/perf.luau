@@ -151,6 +151,36 @@ end
 for id, v in views do
 	census(v.folder, `  town {id}`)
 end
+-- What the shared world is made of.
+for _, c in world:GetChildren() do
+	if #c:GetDescendants() > 50 then
+		census(c, "    World " .. c.Name)
+	end
+end
+-- The hub's biggest pieces, by part count.
+do
+	local hub = world:FindFirstChild("Hub")
+	local byName = {}
+	for _, d in (if hub then hub:GetChildren() else {}) do
+		local n = if d:IsA("BasePart") then 1 else 0
+		for _, x in d:GetDescendants() do
+			if x:IsA("BasePart") then
+				n += 1
+			end
+		end
+		byName[d.Name] = (byName[d.Name] or 0) + n
+	end
+	local rows = {}
+	for k, n in byName do
+		table.insert(rows, { k, n })
+	end
+	table.sort(rows, function(a, b)
+		return a[2] > b[2]
+	end)
+	for i = 1, math.min(10, #rows) do
+		print(string.format("      hub %-24s %d parts", rows[i][1], rows[i][2]))
+	end
+end
 -- What a fresh town is made of.
 for _, c in views[1].folder:GetChildren() do
 	if #c:GetDescendants() > 20 then
