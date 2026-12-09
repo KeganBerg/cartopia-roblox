@@ -10,7 +10,7 @@ local process = require("@lune/process")
 local Emu = require("./roblox")
 local roblox = require("@lune/roblox")
 local Gui = require("./gui")
-local Instance, Vector2 = roblox.Instance, roblox.Vector2
+local Instance, Vector2, Vector3 = roblox.Instance, roblox.Vector2, roblox.Vector3
 
 local emu = Emu.load(process.args[1] or "build/place.rbxl")
 local game = emu.game
@@ -24,7 +24,9 @@ end
 local TownView = emu.require(SSS.Server.TownView)
 local World = emu.require(SSS.Server.World)
 TownView.sharedGround = true
-local world = World.build(game.Workspace, TownView.MEADOW, nil, TownView.GRASS)
+local world = World.build(game.Workspace, TownView.MEADOW, nil, TownView.GRASS, function(p)
+	TownView.groundTexture(p, "grass", Vector3.zero)
+end)
 World.setOwner(world, 0, 2, "Rosa")
 World.setOwner(world, 3, 3, "Milo the Magnificent")
 
