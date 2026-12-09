@@ -20,7 +20,8 @@ local function money(n: number): string
 end
 
 function Invites.open(ctx: any): Instance
-	local overlay, _sheet, body = Ui.panel(ctx.gui, "Race challenges", { width = 560, height = 560, onClose = ctx.close })
+	local overlay, sheet, body = Ui.panel(ctx.gui, "Race challenges", { width = 600, height = 600, onClose = ctx.close })
+	local limit = (sheet.Parent :: Instance):FindFirstChildOfClass("UISizeConstraint") :: UISizeConstraint
 	local list = Ui.scroller({ Name = "List", Size = UDim2.fromScale(1, 1), Parent = body })
 	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 8), Parent = list })
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = list })
@@ -35,38 +36,42 @@ function Invites.open(ctx: any): Instance
 		table.clear(clocks)
 		local waiting = LiveDuels.waiting()
 		if #waiting == 0 then
-			Ui.text({ Name = "Empty", LayoutOrder = 1, Text = "🏁 No challenges right now. Race another driver here from the Race menu's Live page!", Body = true, TextSize = 15, TextColor3 = Ui.MUTED, TextWrapped = true, Size = UDim2.new(1, 0, 0, 60), Parent = list })
+			-- Empty: the sheet hugs a big flag and one line, not a tall blank page.
+			Ui.text({ Name = "Empty", LayoutOrder = 1, Text = "🏁", TextSize = 64, Size = UDim2.new(1, 0, 0, 84), Parent = list })
+			Ui.text({ Name = "EmptyLine", LayoutOrder = 2, Text = "No challenges right now", TextSize = 22, TextColor3 = Ui.INK, TextWrapped = true, Size = UDim2.new(1, 0, 0, 32), Parent = list })
+			limit.MaxSize = Vector2.new(limit.MaxSize.X, 61 + 10 + 140 + 24)
 			return
 		end
+		limit.MaxSize = Vector2.new(limit.MaxSize.X, 61 + 10 + #waiting * 116 + 30)
 		for i, inv in waiting do
-			local row = Ui.new("Frame", { Name = `Invite{i}`, LayoutOrder = i, Size = UDim2.new(1, 0, 0, 92), BackgroundColor3 = Ui.WHITE, Parent = list }, {
-				Ui.corner(12),
-				Ui.stroke(2, Color3.fromHex("#e0e0e0")),
+			local row = Ui.new("Frame", { Name = `Invite{i}`, LayoutOrder = i, Size = UDim2.new(1, 0, 0, 108), BackgroundColor3 = Ui.WHITE, Parent = list }, {
+				Ui.corner(16),
+				Ui.stroke(3, Ui.EDGE),
 			})
 			if inv.model then
 				local ok, pic = pcall(function()
-					return Thumb.new("Cars", inv.model, UDim2.fromOffset(96, 66), if inv.color then Color3.fromHex(inv.color) else nil)
+					return Thumb.new("Cars", inv.model, UDim2.fromOffset(112, 78), if inv.color then Color3.fromHex(inv.color) else nil)
 				end)
 				if ok and pic then
-					pic.Position = UDim2.fromOffset(6, 13)
+					pic.Position = UDim2.fromOffset(8, 15)
 					pic.Parent = row
 				end
 			end
 			local name = tostring(inv.name or "A driver")
-			Ui.text({ Text = name, TextSize = 18, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(110, 8), Size = UDim2.new(1, -250, 0, 24), Parent = row })
-			Ui.text({ Text = `{inv.carName or "Car"} · PI {inv.pi or 0}`, Body = true, TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(110, 33), Size = UDim2.new(1, -250, 0, 18), Parent = row })
+			Ui.text({ Text = name, TextSize = 22, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(130, 8), Size = UDim2.new(1, -290, 0, 30), Parent = row })
+			Ui.text({ Text = `{inv.carName or "Car"} · PI {inv.pi or 0}`, Body = true, Weight = "heavy", TextSize = 17, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(130, 40), Size = UDim2.new(1, -290, 0, 24), Parent = row })
 			local prize = `🏆 {money(Invites.prize(inv.pi or 0))}`
-			local clock = Ui.text({ Name = "Left", Text = `⏳ {inv.left}s · {prize}`, Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Color3.fromHex("#e65100"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(110, 56), Size = UDim2.new(1, -250, 0, 18), Parent = row })
+			local clock = Ui.text({ Name = "Left", Text = `⏳ {inv.left}s · {prize}`, TextSize = 19, TextColor3 = Color3.fromHex("#e65100"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(130, 68), Size = UDim2.new(1, -290, 0, 28), Parent = row })
 			clocks[inv.id] = { label = clock, prize = prize }
-			local acts = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(130, 84), BackgroundTransparency = 1, Parent = row }, {
+			local acts = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(146, 94), BackgroundTransparency = 1, Parent = row }, {
 				Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 			})
-			Ui.buy({ Name = "Race", LayoutOrder = 1, Size = UDim2.fromOffset(130, 40), Parent = acts }, "🏁 Race!", "green", function()
+			Ui.buy({ Name = "Race", LayoutOrder = 1, Size = UDim2.fromOffset(146, 50), Parent = acts }, "🏁 Race!", "green", function()
 				LiveDuels.answer(inv.id, true)
-			end, 17)
-			Ui.buy({ Name = "No", LayoutOrder = 2, Size = UDim2.fromOffset(130, 36), Parent = acts }, "Not now", "garage", function()
+			end, 21)
+			Ui.buy({ Name = "No", LayoutOrder = 2, Size = UDim2.fromOffset(146, 38), Parent = acts }, "✕", "garage", function()
 				LiveDuels.answer(inv.id, false)
-			end, 15)
+			end, 20)
 		end
 	end
 	draw()

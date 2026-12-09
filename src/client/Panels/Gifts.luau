@@ -18,23 +18,23 @@ local function avatar(parent: Instance, userId: number, name: string, kind: stri
 	for _, c in utf8.codes(name) do
 		hue = (hue * 31 + c) % 360
 	end
-	local holder = Ui.new("Frame", { Name = "Avatar", Position = UDim2.fromOffset(10, 7), Size = UDim2.fromOffset(36, 36), BackgroundColor3 = Color3.fromHSV(hue / 360, 0.6, 0.85), Parent = parent }, {
+	local holder = Ui.new("Frame", { Name = "Avatar", Position = UDim2.fromOffset(12, 10), Size = UDim2.fromOffset(56, 56), BackgroundColor3 = Color3.fromHSV(hue / 360, 0.6, 0.85), Parent = parent }, {
 		Ui.round(),
-		Ui.new("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = `rbxthumb://type=AvatarHeadShot&id={userId}&w=48&h=48` }, { Ui.round() }),
+		Ui.new("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = `rbxthumb://type=AvatarHeadShot&id={userId}&w=60&h=60` }, { Ui.round() }),
 	})
-	Ui.new("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1.15, 1.1), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Ui.WHITE, ZIndex = 2, Parent = holder }, {
+	Ui.new("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1.15, 1.1), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = Ui.WHITE, ZIndex = 2, Parent = holder }, {
 		Ui.round(),
-		Ui.text({ Text = ICON[kind] or "🎁", TextSize = 12, Size = UDim2.fromScale(1, 1), ZIndex = 2 }),
+		Ui.text({ Text = ICON[kind] or "🎁", TextSize = 17, Size = UDim2.fromScale(1, 1), ZIndex = 2 }),
 	})
 end
 
 function Gifts.open(ctx: any): Instance
 	local overlay, _sheet, body = Ui.panel(ctx.gui, "Friends helped you!", { width = 560, height = 720, onClose = ctx.close })
-	local list = Ui.scroller({ Name = "List", Size = UDim2.new(1, 0, 1, -58), Parent = body })
+	local list = Ui.scroller({ Name = "List", Size = UDim2.new(1, 0, 1, -64), Parent = body })
 	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 8), Parent = list })
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = list })
-	local foot = Ui.new("Frame", { Name = "Foot", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 50), BackgroundTransparency = 1, Parent = body })
-	local loading = Ui.text({ Name = "Loading", Text = "Checking the mail…", Body = true, TextSize = 15, TextColor3 = Ui.MUTED, Size = UDim2.new(1, 0, 0, 40), Parent = list })
+	local foot = Ui.new("Frame", { Name = "Foot", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 58), BackgroundTransparency = 1, Parent = body })
+	local loading = Ui.text({ Name = "Loading", Text = "…", TextSize = 32, TextColor3 = Ui.INK, Size = UDim2.new(1, 0, 0, 40), Parent = list })
 
 	local function draw(box: any)
 		for _, holder in { list, foot } do
@@ -56,35 +56,35 @@ function Gifts.open(ctx: any): Instance
 			end
 		end
 		if #notes == 0 and #cards == 0 then
-			Ui.text({ Name = "Empty", LayoutOrder = 1, Text = "📭 Nothing in the mail yet. Help a friend's town or send them a gift, and they can do the same for you!", Body = true, TextSize = 15, TextColor3 = Ui.MUTED, TextWrapped = true, Size = UDim2.new(1, 0, 0, 60), Parent = list })
+			Ui.text({ Name = "Empty", LayoutOrder = 1, Text = "📭", TextSize = 64, Size = UDim2.new(1, 0, 0, 90), Parent = list })
 		end
 		if fuel > 0 or parts > 0 then
-			local totals = Ui.new("Frame", { Name = "Totals", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, Parent = list }, {
+			local totals = Ui.new("Frame", { Name = "Totals", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 54), BackgroundTransparency = 1, Parent = list }, {
 				Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 			})
 			for i, t in { { fuel, "⛽", "#e3f2fd", "#1565c0" }, { parts, "⚙", "#fff3e0", "#e65100" } } do
 				if (t[1] :: number) > 0 then
-					Ui.new("Frame", { Name = if i == 1 then "Fuel" else "Parts", LayoutOrder = i, Size = UDim2.fromOffset(110, 38), BackgroundColor3 = Color3.fromHex(t[3] :: string), Parent = totals }, {
-						Ui.corner(19),
-						Ui.stroke(2, Color3.fromHex(t[4] :: string)),
-						Ui.text({ Text = `{t[2]} +{t[1]}`, TextSize = 20, TextColor3 = Color3.fromHex(t[4] :: string), Size = UDim2.fromScale(1, 1) }),
+					Ui.new("Frame", { Name = if i == 1 then "Fuel" else "Parts", LayoutOrder = i, Size = UDim2.fromOffset(150, 52), BackgroundColor3 = Color3.fromHex(t[3] :: string), Parent = totals }, {
+						Ui.round(),
+						Ui.stroke(3, Color3.fromHex(t[4] :: string)),
+						Ui.text({ Text = `{t[2]} +{t[1]}`, TextSize = 28, TextColor3 = Color3.fromHex(t[4] :: string), Size = UDim2.fromScale(1, 1) }),
 					})
 				end
 			end
 		end
 		for i, n in notes do
-			local r = Ui.new("Frame", { Name = `Note{n.id}`, LayoutOrder = 10 + i, Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = Ui.WHITE, Parent = list }, {
-				Ui.corner(12),
-				Ui.stroke(2, Color3.fromHex("#e0e0e0")),
+			local r = Ui.new("Frame", { Name = `Note{n.id}`, LayoutOrder = 10 + i, Size = UDim2.new(1, 0, 0, 76), BackgroundColor3 = Ui.WHITE, Parent = list }, {
+				Ui.corner(16),
+				Ui.stroke(3, Ui.EDGE),
 			})
 			local name = tostring(n.name or n.town or "A friend")
 			avatar(r, tonumber(n.from) or 0, name, n.kind)
-			Ui.text({ Text = name, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(58, 6), Size = UDim2.new(1, -150, 0, 20), Parent = r })
-			Ui.text({ Text = if n.kind == "help" then `helped {n.town or "your town"}` else "sent you a gift", Body = true, TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(58, 26), Size = UDim2.new(1, -150, 0, 17), Parent = r })
-			Ui.text({ Text = `+{n.amount} {if n.kind == "parts" then "⚙" else "⛽"}`, TextSize = 18, TextColor3 = Color3.fromHex("#2e7d32"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(80, 24), Parent = r })
+			Ui.text({ Text = name, TextSize = 21, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(84, 10), Size = UDim2.new(1, -210, 0, 28), Parent = r })
+			Ui.text({ Text = if n.kind == "help" then `🏘️ {n.town or "your town"}` else "🎁", Body = true, Weight = "heavy", TextSize = 17, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(84, 40), Size = UDim2.new(1, -210, 0, 24), Parent = r })
+			Ui.text({ Text = `{if n.kind == "parts" then "⚙️" else "⛽"} +{n.amount}`, TextSize = 26, TextColor3 = Color3.fromHex("#2e7d32"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.5, 0), Size = UDim2.fromOffset(110, 34), Parent = r })
 		end
 		if #cards > 0 then
-			Ui.text({ Name = "CardsHead", LayoutOrder = 100, Text = "💌 Postcards", TextSize = 19, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 0, 26), Parent = list })
+			Ui.text({ Name = "CardsHead", LayoutOrder = 100, Text = "💌 Postcards", TextSize = 24, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 0, 32), Parent = list })
 			local grid = Ui.new("Frame", { Name = "Cards", LayoutOrder = 101, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = list }, {
 				Ui.new("UIGridLayout", { CellSize = UDim2.new(0.5, -5, 0, 140), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 			})
@@ -94,7 +94,7 @@ function Gifts.open(ctx: any): Instance
 		end
 		if #notes > 0 then
 			local busy = false
-			Ui.buy({ Name = "Collect", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.fromOffset(220, 44), Parent = foot }, "🎁 Collect", "green", function()
+			Ui.buy({ Name = "Collect", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(260, 52), Parent = foot }, "🎁 Collect", "green", function()
 				if busy then
 					return
 				end
@@ -113,9 +113,9 @@ function Gifts.open(ctx: any): Instance
 					rest[j] = notes[j]
 				end
 				draw({ notes = rest, cards = cards })
-			end, 20)
+			end, 24)
 		else
-			Ui.buy({ Name = "Nice", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.fromOffset(180, 44), Parent = foot }, "👍 Nice", "garage", ctx.close, 20)
+			Ui.buy({ Name = "Nice", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(220, 52), Parent = foot }, "👍 Nice", "garage", ctx.close, 24)
 		end
 	end
 
@@ -126,7 +126,7 @@ function Gifts.open(ctx: any): Instance
 		end
 		loading:Destroy()
 		if not ok then
-			Ui.text({ Name = "Note", Text = "Couldn't check the mail right now. Try again in a moment.", Body = true, TextSize = 15, TextColor3 = Ui.MUTED, TextWrapped = true, Size = UDim2.new(1, 0, 0, 40), Parent = list })
+			Ui.text({ Name = "Note", Text = "Couldn't check the mail. Try again soon.", TextSize = 20, TextColor3 = Ui.INK, TextWrapped = true, Size = UDim2.new(1, 0, 0, 40), Parent = list })
 			return
 		end
 		draw(box)
