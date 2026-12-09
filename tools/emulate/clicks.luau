@@ -1792,6 +1792,11 @@ do
 			end)
 			signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
 			emu.require(client.Popups.FirstWelcome).show(hud.ctx, function() end)
+			-- (No frames here: show the count-up finished.)
+			local amount = hud.gui:FindFirstChild("Amount", true)
+			if amount then
+				emu.require(client.Ui).setText(amount, "2,500")
+			end
 			Juice.celebrate(1)
 			for _ = 1, 3 do
 				Juice.advance(0.1)
