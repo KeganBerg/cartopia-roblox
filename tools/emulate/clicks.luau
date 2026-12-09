@@ -1919,6 +1919,23 @@ do
 				snap.search = nil
 				signalFor(townEvent, "OnClientEvent"):Fire(snap)
 			end
+			-- upgrade:<def> (e.g. upgrade:pizza): one of those built, and its upgrade sheet.
+			if name == "upgrade" and arg ~= "" and not string.find(arg, "%d") then
+				local def = arg
+				towns:run(1, "placeBuilding", def, 4, 4)
+				towns:_with(1, function()
+					store.useGame.setState({ coins = 4215 })
+				end)
+				signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+				for _, b in store.useGame.getState().buildings do
+					if b.def == def then
+						arg = b.uid
+					end
+				end
+			end
+			if name == "flat" and arg == "" then
+				arg = stuckCar("flat")
+			end
 			hud.openPanel(name, if arg ~= "" then arg else nil)
 			if tap ~= "" then
 				local hit = nil

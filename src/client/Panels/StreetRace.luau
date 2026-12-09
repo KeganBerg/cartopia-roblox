@@ -16,8 +16,8 @@ local Visitors = require(script.Parent.Parent.Visitors)
 local StreetRace = {}
 StreetRace.id = "streetRace"
 
-local W = 460
-local CHIP_H = 28
+local W = 540
+local CHIP_H = 44
 local EDGE = Color3.fromHex("#cfd8dc")
 
 -- The web's odds line: against the town's best car.
@@ -31,12 +31,12 @@ end
 
 -- A .chip: white with a grey edge (green for the free race).
 local function chip(parent: Instance, text: string, x: number, y: number, free: boolean?): number
-	local w = math.ceil(Ui.textWidth(text, 15)) + 20
+	local w = math.ceil(Ui.textWidth(text, 21)) + 28
 	local f = Ui.new("Frame", { Name = "Chip", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, CHIP_H), BackgroundColor3 = if free then Color3.fromHex("#e8f5e9") else Ui.WHITE, Parent = parent }, {
-		Ui.corner(14),
+		Ui.corner(22),
 		Ui.stroke(2, if free then Color3.fromHex("#a5d6a7") else EDGE),
 	})
-	Ui.text({ Text = text, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), Parent = f })
+	Ui.text({ Text = text, TextSize = 21, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), Parent = f })
 	return w
 end
 
@@ -51,32 +51,32 @@ function StreetRace.open(ctx: any): Instance?
 	local def = data.carDef(v.model)
 
 	-- Who: the car and its driver (.street-card).
-	local head = Ui.new("Frame", { Name = "StreetCard", Size = UDim2.new(1, 0, 0, 60), BackgroundTransparency = 1, Parent = body })
-	local well = Ui.new("Frame", { Size = UDim2.fromOffset(76, 56), Position = UDim2.new(0, 0, 0.5, -28), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = head }, { Ui.corner(10) })
+	local head = Ui.new("Frame", { Name = "StreetCard", Size = UDim2.new(1, 0, 0, 84), BackgroundTransparency = 1, Parent = body })
+	local well = Ui.new("Frame", { Size = UDim2.fromOffset(108, 80), Position = UDim2.new(0, 0, 0.5, -40), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = head }, { Ui.corner(10) })
 	Thumb.car(v.model, UDim2.fromScale(1, 1), { color = v.color, finish = "gloss", stripe = "#fafafa" }).Parent = well
-	Ui.text({ Name = "Name", Text = v.name, Body = true, Weight = "heavy", TextSize = 18, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(88, 8), Size = UDim2.new(1, -88, 0, 22), Parent = head })
-	Ui.text({ Name = "Car", Text = `{def.name} · PI {v.pi} · {StreetRace.odds(v.pi, s.cars or {})}`, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(88, 32), Size = UDim2.new(1, -88, 0, 18), Parent = head })
+	Ui.text({ Name = "Name", Text = v.name, TextSize = 24, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(122, 10), Size = UDim2.new(1, -122, 0, 30), Parent = head })
+	Ui.text({ Name = "Car", Text = `🚗 {def.name}  ·  PI {v.pi}  ·  {StreetRace.odds(v.pi, s.cars or {})}`, Body = true, Weight = "heavy", TextSize = 17, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(122, 46), Size = UDim2.new(1, -122, 0, 24), Parent = head })
 
 	-- What winning pays on top of the race prize (.street-prize), wrapping like the web's row.
-	local prize = Ui.new("Frame", { Name = "StreetPrize", Position = UDim2.fromOffset(0, 72), Size = UDim2.new(1, 0, 0, CHIP_H), BackgroundTransparency = 1, Parent = body })
-	local lead = "Win: race prize +"
+	local prize = Ui.new("Frame", { Name = "StreetPrize", Position = UDim2.fromOffset(0, 96), Size = UDim2.new(1, 0, 0, CHIP_H), BackgroundTransparency = 1, Parent = body })
+	local lead = "🏆 +"
 	local width = W - 28 - 8
 	local x, y = 0, 0
-	Ui.text({ Text = lead, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(math.ceil(Ui.textWidth(lead, 16)) + 4, CHIP_H), Parent = prize })
-	x = math.ceil(Ui.textWidth(lead, 16)) + 10
+	Ui.text({ Text = lead, TextSize = 24, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(math.ceil(Ui.textWidth(lead, 24)) + 4, CHIP_H), Parent = prize })
+	x = math.ceil(Ui.textWidth(lead, 24)) + 10
 	local chips: { { any } } = {}
 	if v.coins > 0 then
-		table.insert(chips, { `${Ui.commas(v.coins)}`, false })
+		table.insert(chips, { `🪙 {Ui.commas(v.coins)}`, false })
 	end
 	if v.parts > 0 then
-		table.insert(chips, { `⚙ {v.parts}`, false })
+		table.insert(chips, { `⚙️ {v.parts}`, false })
 	end
 	if v.bucks > 0 then
-		table.insert(chips, { `💎{v.bucks}`, false })
+		table.insert(chips, { `💎 {v.bucks}`, false })
 	end
-	table.insert(chips, { "⛽ Free race", true })
+	table.insert(chips, { "⛽ Free", true })
 	for _, c in chips do
-		local w = math.ceil(Ui.textWidth(c[1], 15)) + 20
+		local w = math.ceil(Ui.textWidth(c[1], 21)) + 28
 		if x + w > width then
 			x, y = 0, y + CHIP_H + 6
 		end
@@ -85,24 +85,23 @@ function StreetRace.open(ctx: any): Instance?
 	prize.Size = UDim2.new(1, 0, 0, y + CHIP_H)
 
 	-- Race! or No thanks (.street-actions).
-	local by = 72 + y + CHIP_H + 14
-	local actions = Ui.new("Frame", { Name = "StreetActions", Position = UDim2.fromOffset(0, by), Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, Parent = body })
-	local noText = "No thanks"
-	local noW = math.ceil(Ui.textWidth(noText, 16)) + 28
-	Ui.buy({ Name = "Race", Size = UDim2.new(1, -(noW + 10), 0, 42), Parent = actions }, "Race!", "green", function()
+	local by = 96 + y + CHIP_H + 16
+	local actions = Ui.new("Frame", { Name = "StreetActions", Position = UDim2.fromOffset(0, by), Size = UDim2.new(1, 0, 0, 58), BackgroundTransparency = 1, Parent = body })
+	local noW = 76
+	Ui.buy({ Name = "Race", Size = UDim2.new(1, -(noW + 12), 0, 56), Parent = actions }, "🏁 Race!", "green", function()
 		Visitors.race(ctx)
-	end, 18)
-	local no = Ui.new("TextButton", { Name = "NoThanks", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(noW, 42), BackgroundTransparency = 1, Parent = actions }, {
-		Ui.corner(12),
+	end, 24)
+	local no = Ui.new("TextButton", { Name = "NoThanks", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(noW, 56), BackgroundColor3 = Ui.WHITE, Parent = actions }, {
+		Ui.corner(14),
 		Ui.stroke(2, EDGE),
 	})
-	Ui.text({ Text = noText, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), Parent = no })
+	Ui.text({ Text = "✕", TextSize = 26, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), Parent = no })
 	no.Activated:Connect(function()
 		ctx.close()
 		Visitors.leave()
 	end)
 	-- The sheet hugs its rows, as the web's panel.
-	limit.MaxSize = Vector2.new(W, 61 + 10 + by + 44 + 18)
+	limit.MaxSize = Vector2.new(W, 61 + 10 + by + 58 + 18)
 
 	-- They left (their time ran out, or they were sent off): nothing to race.
 	local conn = Visitors.changed:Connect(function(now: any)
