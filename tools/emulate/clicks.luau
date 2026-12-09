@@ -1686,7 +1686,8 @@ local function shot(name, world, w, h)
 	local room = if lighting.Brightness == 0 then { ambient = lighting.OutdoorAmbient:ToHex() } else nil
 	fs.writeFile(`build/shot-{name}.json`, serde.encode("json", { parts = parts, fog = fog, lights = lights, room = room, beams = if #beams > 0 then beams else nil }))
 	local toasts = hud.gui:FindFirstChild("Toasts", true)
-	if toasts then
+	-- (Toasts are cleared before each picture, but for TOAST_SHOTS's.)
+	if toasts and not (process.env.TOAST_SHOTS and name == "m-toasts") then
 		for _, t in toasts:GetChildren() do
 			if t:IsA("GuiObject") then
 				t:Destroy()
@@ -1762,6 +1763,17 @@ do
 			root:FindFirstChildOfClass("UIScale").Scale = 0.66
 		end
 		shot("m-hud", nil, pw, ph)
+		-- TOAST_SHOTS=1: the toasts a few quick collects in the town leave (Hud's toast list).
+		if process.env.TOAST_SHOTS then
+			local tl = hud.gui:FindFirstChild("Toasts", true)
+			tl.Visible = true
+			tl:ClearAllChildren()
+			emu.require(client.Ui).new("UIListLayout", { Padding = roblox.UDim.new(0, 6), HorizontalAlignment = roblox.Enum.HorizontalAlignment.Center, SortOrder = roblox.Enum.SortOrder.LayoutOrder, Parent = tl })
+			for _, text in { "+120 coins, +2 parts, +15 XP", "+85 coins, +12 XP", "Goal complete! +1,500 coins, +5 gems, +120 XP", "+240 coins, +3 parts, +18 XP", "Fuel for 3 of 5 jobs. The rest start when you tap again." } do
+				hud.ctx.toast(text)
+			end
+			shot("m-toasts", nil, pw, ph)
+		end
 		-- WELCOME_SHOTS=1: the Welcome back popup (Panels/Welcome) with a car Rusty restored and a full tank.
 		if process.env.WELCOME_SHOTS then
 			local data = emu.require(RS.Shared.Game.data)
