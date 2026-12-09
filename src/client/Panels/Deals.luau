@@ -39,13 +39,13 @@ end
 local function cost(c: any, parts: number?): string
 	local bits = {}
 	if (c.coins or 0) > 0 then
-		table.insert(bits, `${Ui.commas(c.coins)}`)
+		table.insert(bits, `🪙 {Ui.commas(c.coins)}`)
 	end
 	if (c.bucks or 0) > 0 then
 		table.insert(bits, `💎 {c.bucks}`)
 	end
 	if (parts or 0) > 0 then
-		table.insert(bits, `{parts}⚙`)
+		table.insert(bits, `⚙️ {parts}`)
 	end
 	return if #bits > 0 then table.concat(bits, " + ") else "Free"
 end
@@ -65,7 +65,7 @@ local function button(props: { [string]: any }, text: string, kind: string, onCl
 		dark = 0.2,
 		strokeColor = Color3.fromHex(k.edge),
 		text = text,
-		textSize = 14,
+		textSize = 22,
 		textShadow = 1.5,
 		textStrokeColor = Color3.fromHex("#0f2a12"),
 	})
@@ -106,7 +106,7 @@ local function art(parent: Instance, deal: any, offer: any)
 		return
 	end
 	-- The parts gear as the emoji, which every device draws.
-	Ui.text({ Text = if offer.icon == "⚙" then "⚙️" else offer.icon, TextSize = 40, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = parent })
+	Ui.text({ Text = if offer.icon == "⚙" then "⚙️" else offer.icon, TextSize = 72, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = parent })
 end
 
 -- What a deal's button does, as go() in DealCard.
@@ -135,7 +135,7 @@ local function go(ctx: any, deal: any, offer: any)
 	ctx.toast(if deal.kind == "mod" then `Pick a car, then the {offer.name} is on sale in Mods` else `Pick a car, then {offer.name} is on sale in Paint`)
 end
 
-local CARD_H = 206
+local CARD_H = 286
 
 local function card(parent: Instance, ctx: any, order: number, deal: any, slot: string)
 	local s = store.useGame.getState()
@@ -151,50 +151,46 @@ local function card(parent: Instance, ctx: any, order: number, deal: any, slot: 
 		ZIndex = 2,
 		Parent = parent,
 	}, {
-		Ui.corner(14),
-		Ui.stroke(2, Color3.fromHex(if used then "#e0e0e0" else "#ffcc80")),
+		Ui.corner(16),
+		Ui.stroke(3, Color3.fromHex(if used then "#c5ced3" else "#ffb74d")),
 	})
 	-- A raised card, like every menu's (Ui.lift).
 	Ui.lift(box, 3, Color3.fromHex(if used then "#c5ced3" else "#e39a45"))
 	-- Used deals fade (opacity .6), locked ones go grey.
 	local fade = if used then 0.4 elseif locked then 0.25 else 0
-	Ui.text({ Text = string.upper(slot), TextSize = 12, TextColor3 = Color3.fromHex("#8d6e63"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(6, 4), Size = UDim2.new(1, -12, 0, 15), ZIndex = 3, Parent = box })
 	if not used then
 		-- The web tilts this pill 6 degrees, but Roblox draws turned text and corners soft and
 		-- jagged, so it stays level here: whole pixels, a white rim and a dark edge on the text.
-		local w = Ui.textWidth(`-{pct}%`, 14) + 16
-		local off = Ui.new("Frame", { Name = "Off", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 6, 0, -10), Size = UDim2.fromOffset(math.ceil(w), 22), BackgroundColor3 = Color3.fromHex("#e53935"), ZIndex = 5, Parent = box }, {
-			Ui.corner(11),
-			Ui.stroke(1.5, Ui.WHITE),
+		local w = Ui.textWidth(`-{pct}%`, 20) + 20
+		local off = Ui.new("Frame", { Name = "Off", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 8, 0, -12), Size = UDim2.fromOffset(math.ceil(w), 32), BackgroundColor3 = Color3.fromHex("#e53935"), ZIndex = 5, Parent = box }, {
+			Ui.round(),
+			Ui.stroke(2.5, Ui.WHITE),
 		})
-		Ui.new("Frame", { Position = UDim2.fromOffset(0, 2), Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.75, ZIndex = 4, Parent = off }, { Ui.corner(11) })
-		Ui.text({ Text = `-{pct}%`, TextSize = 14, Size = UDim2.fromScale(1, 1), Stroke = 1, StrokeColor = Color3.fromHex("#8e1b18"), ZIndex = 6, Parent = off })
+		Ui.new("Frame", { Position = UDim2.fromOffset(0, 3), Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.75, ZIndex = 4, Parent = off }, { Ui.round() })
+		Ui.text({ Text = `-{pct}%`, TextSize = 20, Size = UDim2.fromScale(1, 1), Stroke = 2, StrokeColor = Color3.fromHex("#8e1b18"), ZIndex = 6, Parent = off })
 	end
-	local pic = Ui.new("Frame", { Name = "Art", Position = UDim2.fromOffset(6, 22), Size = UDim2.new(1, -12, 0, 72), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 3, Parent = box })
+	local pic = Ui.new("Frame", { Name = "Art", Position = UDim2.fromOffset(8, 14), Size = UDim2.new(1, -16, 0, 110), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 3, Parent = box })
 	art(pic, deal, o)
-	Ui.text({ Name = "DealName", Text = o.name, TextSize = 15, TextColor3 = LINE, TextWrapped = true, Position = UDim2.fromOffset(6, 98), Size = UDim2.new(1, -12, 0, 34), ZIndex = 3, Parent = box })
+	Ui.text({ Name = "DealName", Text = o.name, TextSize = 20, TextColor3 = LINE, TextWrapped = true, Position = UDim2.fromOffset(8, 128), Size = UDim2.new(1, -16, 0, 48), ZIndex = 3, Parent = box })
 	Ui.text({
 		Name = "Cost",
-		Text = `<font color="#9e9e9e"><s>{cost(o.was, o.parts)}</s></font> <font color="#2e7d32">{cost(o.now, o.parts)}</font>`,
-		RichText = true,
-		Body = true,
-		Weight = "heavy",
-		TextSize = 13,
+		Text = cost(o.now, o.parts),
+		TextSize = 22,
 		TextColor3 = Color3.fromHex("#2e7d32"),
 		TextWrapped = true,
-		Position = UDim2.fromOffset(4, 134),
-		Size = UDim2.new(1, -8, 0, 32),
+		Position = UDim2.fromOffset(4, 178),
+		Size = UDim2.new(1, -8, 0, 44),
 		ZIndex = 3,
 		Parent = box,
 	})
-	local at = { Name = "Go", Position = UDim2.new(0, 6, 1, -38), Size = UDim2.new(1, -12, 0, 30), ZIndex = 3, Parent = box }
+	local at = { Name = "Go", Position = UDim2.new(0, 8, 1, -60), Size = UDim2.new(1, -16, 0, 50), ZIndex = 3, Parent = box }
 	if used then
 		-- Disabled on the web: a plain face, not a button.
 		local _, face = Ui.shadowed(at, { radius = 12, stroke = 2, drop = 2, dark = 0.2, colors = KINDS.owned.colors, strokeColor = Color3.fromHex(KINDS.owned.edge) })
-		Ui.text({ Text = "✔ Got it", TextSize = 14, Size = UDim2.fromScale(1, 1), Shadow = 1.5, ZIndex = 4, Parent = face })
+		Ui.text({ Text = "✔", TextSize = 28, Size = UDim2.fromScale(1, 1), Shadow = 1.5, ZIndex = 4, Parent = face })
 	elseif locked then
 		local b = Ui.new("TextButton", { Name = "Go", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = at.Position, Size = at.Size, ZIndex = 3, Parent = box })
-		Ui.text({ Text = `🔒 Level {o.unlockLevel}`, TextSize = 15, TextColor3 = Color3.fromHex("#8d5a00"), Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = b })
+		Ui.text({ Text = `🔒 {o.unlockLevel}`, TextSize = 24, TextColor3 = Color3.fromHex("#8d5a00"), Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = b })
 		b.Activated:Connect(function()
 			ctx.open("need", { res = "level", missing = o.unlockLevel, what = o.name })
 		end)
@@ -211,11 +207,11 @@ local function card(parent: Instance, ctx: any, order: number, deal: any, slot: 
 end
 
 function Deals.open(ctx: any): Instance
-	local overlay, _, body = Ui.panel(ctx.gui, "🏷️ Daily Deals", { width = 460, height = 61 + 10 + CARD_H + 12 + 26 + 18, onClose = ctx.close })
-	local grid = Ui.new("Frame", { Name = "Deals", Position = UDim2.fromOffset(0, 9), Size = UDim2.new(1, 0, 0, CARD_H), BackgroundTransparency = 1, Parent = body }, {
-		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 1, 0), CellPadding = UDim2.fromOffset(8, 0), SortOrder = Enum.SortOrder.LayoutOrder }),
+	local overlay, _, body = Ui.panel(ctx.gui, "🏷️ Daily Deals", { width = 640, height = 61 + 22 + CARD_H + 14 + 32 + 18, onClose = ctx.close })
+	local grid = Ui.new("Frame", { Name = "Deals", Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, CARD_H), BackgroundTransparency = 1, Parent = body }, {
+		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -10, 1, 0), CellPadding = UDim2.fromOffset(14, 0), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	local foot = Ui.text({ Name = "Foot", Text = "", Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Color3.fromHex("#546e7a"), Position = UDim2.fromOffset(0, 9 + CARD_H + 10), Size = UDim2.new(1, 0, 0, 18), Parent = body })
+	local foot = Ui.text({ Name = "Foot", Text = "", TextSize = 22, TextColor3 = Ui.INK, Position = UDim2.fromOffset(0, 12 + CARD_H + 14), Size = UDim2.new(1, 0, 0, 32), Parent = body })
 	local function render()
 		for _, c in grid:GetChildren() do
 			if c:IsA("GuiObject") then
@@ -226,7 +222,7 @@ function Deals.open(ctx: any): Instance
 		for i, d in data.dealsFor(store.today()) do
 			card(grid, ctx, i, d, slots[i].name)
 		end
-		Ui.setText(foot, `⏱ New deals in {left(data.msToNextDay(now()))}`)
+		Ui.setText(foot, `⏱ {left(data.msToNextDay(now()))}`)
 	end
 	render()
 	local conn = Remote.changed:Connect(render)
