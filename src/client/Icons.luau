@@ -321,6 +321,22 @@ DRAW.sort = function(c)
 end
 
 -- Full-colour coin: the web's CoinIcon, a gold coin with a $.
+-- The Robux mark: a thick hexagon (points up and down) with a square window in the middle.
+DRAW.robux = function(c)
+	local pts = {}
+	for i = 0, 5 do
+		local a = math.rad(-90 + 60 * i)
+		table.insert(pts, { 12 + 9.4 * math.cos(a), 12 + 9.4 * math.sin(a) })
+	end
+	for i = 1, 6 do
+		local a, b = pts[i], pts[i % 6 + 1]
+		bar(c, a[1], a[2], b[1], b[2], 4.4)
+	end
+	-- The square window, outlined.
+	part(c, 8.6, 8.6, 6.8, 6.8, 0.8)
+	part(c, 10.5, 10.5, 3, 3, 0.4, 0, c.cut)
+end
+
 DRAW.coin = function(c)
 	circle(c, 12, 12.8, 10.5, Color3.fromHex("#b86e00"))
 	circle(c, 12, 11.6, 10.5, Color3.fromHex("#ffc533"))
