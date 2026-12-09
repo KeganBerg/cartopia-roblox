@@ -545,7 +545,9 @@ townsFolder.Parent = workspace
 TownView.sharedGround = true
 local world = World.build(workspace, TownView.MEADOW, function(p)
 	TownView.groundTexture(p, "meadow", Vector3.new(80, 0, 80))
-end, TownView.GRASS)
+end, TownView.GRASS, function(p)
+	TownView.groundTexture(p, "grass", Vector3.zero)
+end)
 -- The countryside past the last ring road (server/Landscape): hills, a mountain pass, a lake with
 -- a bridge and a forest, built in the background; its trees once the meshes are in.
 do

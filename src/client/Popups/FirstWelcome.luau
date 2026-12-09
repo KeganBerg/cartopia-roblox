@@ -67,7 +67,7 @@ local function show(ctx: any, done: () -> ())
 		local at = if from then Juice.centerOf(from) else nil
 		Juice.confetti(at, { count = 44, power = 1 })
 		Sfx.reward()
-		overlay:Destroy()
+		Kit.dismiss(overlay)
 		done()
 	end
 	overlay = Kit.overlay(ctx, true)
@@ -85,11 +85,13 @@ local function show(ctx: any, done: () -> ())
 	local y = 20
 	Kit.line(card, "WELCOME TO", y, 18, Kit.SUB, true)
 	y += 26
-	local title = Kit.title(card, `{name}!`, y, 38)
-	title.TextScaled = true
-	Ui.new("UITextSizeConstraint", { MaxTextSize = 38, MinTextSize = 20, Parent = title })
+	-- A long town name gets a smaller size that fits (not TextScaled: that resizes the shadow copy
+	-- but not the letters over it, and the two drift apart).
+	local text = `{name}!`
+	local size = math.clamp(math.floor(38 * (W - 48) / math.max(1, Ui.textWidth(text, 38))), 22, 38)
+	Kit.title(card, text, y + math.floor((38 - size) / 2), size)
 	y += 50
-	Kit.line(card, "Your town is ready. Build it up, collect cars and race!", y, 17, Color3.fromHex("#37474f"))
+	Kit.line(card, "Your town is ready! Build, collect cars and race.", y, 17, Color3.fromHex("#37474f"))
 	y += 76
 
 	-- ── The prize: a glowing gold tile on a turning sunburst, the coins counting up ────────────

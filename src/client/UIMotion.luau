@@ -27,25 +27,31 @@ local SoundService = game:GetService("SoundService")
 
 local UIMotion = {}
 
--- Timings and easing from the web game's CSS. The web's panel curve, cubic-bezier(.2,1,.3,1),
--- is a fast start with a long soft landing: Quint Out is the closest Roblox easing.
+-- Timings and easing. One family everywhere (2026-12-09 polish pass): things that move or
+-- grow in ease out on Quint (a fast start and a soft landing, the web's cubic-bezier(.2,1,.3,1)),
+-- things that leave ease in on Quad and are quicker than they came, and only small things (a
+-- reward, a toast, a title) overshoot with Back. Big sheets never bounce: a full-screen slide with
+-- Back overshot by ~40px on phones and read as a wobble.
 UIMotion.Timing = {
-	overlayIn = 0.2, -- .overlay: ov-in .2s ease-out
-	overlayOut = 0.17, -- ov-out .17s ease-in
-	panelIn = 0.34, -- pops open: from 24px lower and 82% size with a little overshoot (Back), fading in
-	panelOut = 0.17, -- panel-out .17s ease-in: to 18px lower, 95% size, transparent
-	sheetIn = 0.38, -- phones: slides up from below the screen and settles with a small bounce
-	sheetOut = 0.17, -- sheet-out .17s ease-in
+	overlayIn = 0.18, -- the dim behind a menu fades in
+	overlayOut = 0.15, -- and out
+	panelIn = 0.26, -- rises 16px and grows from 92%, fading in (Quint Out)
+	panelOut = 0.15, -- drops 12px and shrinks to 96%, fading out (Quad In)
+	sheetIn = 0.3, -- phones: slides up from below the screen (Quint Out, no bounce)
+	sheetOut = 0.18, -- and back down (Quad In)
 	stillWindow = 0.25, -- a menu opening within this of another closing is just there (Menus.tsx `still`)
 	press = 0.06, -- .big-btn:active: pushed 2px down while held
 	release = 0.12,
-	pop = 0.35, -- unlockPop: 0 -> 115% -> 100%
-	bump = 0.25, -- count-bump: from 135% back to 100%
+	pop = 0.3, -- unlockPop: 0 -> overshoot -> 100%
+	bump = 0.22, -- count-bump: from 135% back to 100%
 	shake = 0.3, -- pitShake: 5px left and right
+	title = 0.26, -- a menu's title pops in from 80% (Back)
+	card = 0.22, -- a menu's cards grow in from 88%, one after another (Quint Out)
+	cardStep = 0.025, -- between one card and the next
+	cardMax = 0.15, -- the last card starts by then
+	out = 0.12, -- a toast or pop-up card leaving
 }
-UIMotion.Panel = { rise = 24, drop = 18, scaleIn = 0.82, scaleOut = 0.95 }
--- maxGrow: the most a button grows past its edges under a mouse, in pixels a side. A 4% grow is
--- a few pixels on a small button but sticks out of the menu (and over the next tab) on a wide one.
+UIMotion.Panel = { rise = 16, drop = 12, scaleIn = 0.92, scaleOut = 0.96 }
 UIMotion.Button = { pressDown = 2, pressScale = 0.96, hoverScale = 1.04, maxGrow = 3 }
 -- Phones get the bottom sheet: narrow screens, or touch screens short enough to be a phone.
 UIMotion.SheetWidth = 700
@@ -225,14 +231,14 @@ function UIMotion.open(panel, opts)
 		panel.Position = UDim2.new(home.X.Scale, home.X.Offset, home.Y.Scale + 1, home.Y.Offset)
 		scale.Scale = 1
 		setFade(panel, 0)
-		tween(panel, T.sheetIn, Enum.EasingStyle.Back, OUT, { Position = home })
+		tween(panel, T.sheetIn, QUINT_OUT, OUT, { Position = home })
 	else
 		local P = UIMotion.Panel
 		panel.Position = home + UDim2.fromOffset(0, P.rise)
 		scale.Scale = P.scaleIn
 		setFade(panel, 1)
 		tween(panel, T.panelIn, QUINT_OUT, OUT, { Position = home })
-		tween(scale, T.panelIn, Enum.EasingStyle.Back, OUT, { Scale = 1 })
+		tween(scale, T.panelIn, QUINT_OUT, OUT, { Scale = 1 })
 		fadeTo(panel, T.panelIn * 0.6, OUT, 0)
 	end
 end
@@ -292,6 +298,27 @@ function UIMotion.swap(from, to)
 end
 
 -- Buttons -----------------------------------------------------------------------------------
+
+-- Buttons held down now, and how each springs back: let go anywhere and they all come up.
+local pressedNow: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local pressedRelease: { [Instance]: () -> () } = setmetatable({}, { __mode = "k" }) :: any
+UserInputService.InputEnded:Connect(function(input: InputObject)
+	local t = input.UserInputType
+	if t ~= Enum.UserInputType.Touch and t ~= Enum.UserInputType.MouseButton1 then
+		return
+	end
+	for b in pressedNow do
+		local f = pressedRelease[b]
+		if f then
+			-- After the button's own MouseButton1Up (which fires first when let go over it).
+			task.defer(function()
+				if pressedNow[b] then
+					f()
+				end
+			end)
+		end
+	end
+end)
 
 -- Pushed down while held, springs back on release, grows a touch under a mouse, and taps.
 -- `sfxName` overrides the tap sound; a button whose own handler plays a sound within a
@@ -363,6 +390,7 @@ function UIMotion.bindButton(button, sfxName)
 			return
 		end
 		local home = homeOf(button)
+		pressedNow[button] = true
 		if raised then
 			tween(button, T.press, Enum.EasingStyle.Quad, OUT, { Position = UDim2.new(home.X.Scale, home.X.Offset, 0, 0) })
 			tween(scale, T.press, Enum.EasingStyle.Quad, OUT, { Scale = 1 })
@@ -372,11 +400,21 @@ function UIMotion.bindButton(button, sfxName)
 		tween(scale, T.press, Enum.EasingStyle.Quad, OUT, { Scale = B.pressScale })
 	end)
 	local function release()
+		pressedNow[button] = nil
 		local home = homeOf(button)
 		tween(button, T.release, Enum.EasingStyle.Back, OUT, { Position = home })
 		tween(scale, T.release, if springy() then Enum.EasingStyle.Back else Enum.EasingStyle.Quad, OUT, { Scale = rest() })
 	end
 	button.MouseButton1Up:Connect(release)
+	-- A finger (or the mouse) let go somewhere off the button: MouseButton1Up only fires over it,
+	-- and touch screens don't always send MouseLeave, so the key stayed pushed in.
+	pressedRelease[button] = function()
+		hovering = false
+		release()
+	end
+	button.Destroying:Connect(function()
+		pressedRelease[button] = nil
+	end)
 	button.MouseLeave:Connect(function()
 		hovering = false
 		release()

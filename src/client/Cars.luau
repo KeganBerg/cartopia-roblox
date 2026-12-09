@@ -210,12 +210,10 @@ function Cars.open(ctx: any, tab: any): Instance
 	local title = Ui.text({ Name = "Title", Text = "Cars", TextSize = 32, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 6), Size = UDim2.fromOffset(300, 47), Stroke = 3, Shadow = 4, ZIndex = 6, Parent = head })
 	-- Roblox's own buttons (menu, chat) sit over the bar's left end: the title starts after them.
 	local function clearTopbar()
-		local ok, inset = pcall(function()
-			return GuiService.TopbarInset
-		end)
+		local barLeft, barHeight = Ui.topbarInset()
 		local hudScale = (ctx.gui :: Instance):FindFirstChildOfClass("UIScale")
 		local k = if hudScale then hudScale.Scale else 1
-		local left = if ok and inset and inset.Height > 0 then inset.Min.X / k + 6 else 0
+		local left = if barHeight > 0 then barLeft / k + 6 else 0
 		title.Position = UDim2.fromOffset(math.max(18, left), 6)
 	end
 	clearTopbar()

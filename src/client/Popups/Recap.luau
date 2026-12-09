@@ -63,7 +63,7 @@ function Recap.show(ctx: any, r: any, close: () -> ())
 	overlay.Name = "Popup"
 	local cellH, gap = 64, 6
 	local h = 18 + 16 + 2 + 30 + 10 + cellH * 2 + gap + 10 + 36 + 8 + 44 + 18
-	local _, face = Ui.shadowed({ Name = "Recap", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, h), ZIndex = 2, Parent = overlay }, {
+	local card, face = Ui.shadowed({ Name = "Recap", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, h), ZIndex = 2, Parent = overlay }, {
 		radius = 22,
 		stroke = 4,
 		drop = 0,
@@ -73,6 +73,7 @@ function Recap.show(ctx: any, r: any, close: () -> ())
 		class = "TextButton",
 	})
 	face.Selectable = false
+	Kit.popIn(card)
 	local y = 18
 	Ui.text({ Name = "Eyebrow", Text = "SEASON RECAP", Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Color3.fromHex("#8a6d00"), Position = UDim2.fromOffset(22, y), Size = UDim2.new(1, -44, 0, 16), Parent = face })
 	y += 18
@@ -118,9 +119,7 @@ function Recap.start(ctx: any)
 				end
 				closed = true
 				task.spawn(Remote.act, "closeRecap")
-				if overlay then
-					overlay:Destroy()
-				end
+				Kit.dismiss(overlay)
 				done()
 			end)
 		end)

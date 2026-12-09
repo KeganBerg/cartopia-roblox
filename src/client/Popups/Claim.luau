@@ -158,7 +158,15 @@ function Claim.start(ctx: any)
 	local GROUND = -0.9 -- the meadow's top (server/World GROUND_TOP)
 	local GOLD = Color3.fromHex("#ffc928")
 
-	local function beacon(parent: Instance, at: Vector3, isBest: boolean, label: string): (BasePart, BillboardGui)
+	local RING_R = 72 -- the gold ring round the beacon's foot
+	local RING_N = 18
+	local TAG_Y = 186 -- the FREE PLOT tag floats just over the beam's top (170)
+
+	-- The beacon: a slim column of light with a brighter core, a ring of gold dashes on the lawn
+	-- round its foot (it turns slowly), and a gold tag over the top. A flat glowing disc read as a
+	-- blurry blob and the see-through "hologram" houses as glitches (Kegan, 2026-12-09), so they're
+	-- gone; the tag sits above the beam instead of across it.
+	local function beacon(parent: Instance, at: Vector3, isBest: boolean, label: string): (BasePart, BillboardGui, { BasePart })
 		local function bare(p: BasePart)
 			p.Anchored = true
 			p.CanCollide = false
@@ -169,63 +177,54 @@ function Claim.start(ctx: any)
 			p.Color = GOLD
 			p.Parent = parent
 		end
-		-- A tall see-through column of light, and a glowing ring on the grass round its foot.
+		local up = CFrame.new(at + Vector3.new(0, GROUND + 85, 0)) * CFrame.Angles(0, 0, math.rad(90))
 		local beam = Instance.new("Part")
 		beam.Name = "Beam"
 		beam.Shape = Enum.PartType.Cylinder
-		beam.Size = Vector3.new(170, 36, 36)
-		beam.CFrame = CFrame.new(at + Vector3.new(0, GROUND + 85, 0)) * CFrame.Angles(0, 0, math.rad(90))
-		beam.Transparency = 0.55
+		beam.Size = Vector3.new(170, 26, 26)
+		beam.CFrame = up
+		beam.Transparency = 0.7
 		bare(beam)
-		local ring = Instance.new("Part")
-		ring.Name = "Ring"
-		ring.Shape = Enum.PartType.Cylinder
-		ring.Size = Vector3.new(1, 150, 150)
-		ring.CFrame = CFrame.new(at + Vector3.new(0, GROUND + 1.2, 0)) * CFrame.Angles(0, 0, math.rad(90))
-		ring.Transparency = 0.45
-		bare(ring)
-		-- A see-through blue "hologram" of the little town that will grow here: a few houses
-		-- round the beacon (a dozen plain parts), so the empty lawn shows what it's for.
-		local holo = Color3.fromHex("#7fd4ff")
-		local spots = { { -170, -100, 52 }, { 150, -150, 46 }, { -150, 150, 58 }, { 190, 120, 50 }, { 10, 220, 42 }, { -260, 30, 44 } }
-		for n, s in spots do
-			local w = s[3]
-			local h = w * 0.8
-			local c = CFrame.new(at + Vector3.new(s[1], GROUND, s[2])) * CFrame.Angles(0, math.rad(n * 37), 0)
-			local walls = Instance.new("Part")
-			walls.Name = "Holo"
-			walls.Size = Vector3.new(w, h, w * 0.9)
-			walls.CFrame = c * CFrame.new(0, h / 2, 0)
-			bare(walls)
-			walls.Color = holo
-			walls.Material = Enum.Material.ForceField
-			walls.Transparency = 0.15
-			local roof = Instance.new("WedgePart")
-			roof.Name = "HoloRoof"
-			roof.Size = Vector3.new(w * 1.1, h * 0.6, w * 0.5)
-			roof.CFrame = c * CFrame.new(0, h + h * 0.3, -w * 0.225)
-			bare(roof)
-			roof.Color = holo
-			roof.Material = Enum.Material.ForceField
-			roof.Transparency = 0.15
-			local back = roof:Clone()
-			back.CFrame = c * CFrame.new(0, h + h * 0.3, w * 0.225) * CFrame.Angles(0, math.rad(180), 0)
-			back.Parent = parent
+		local core = Instance.new("Part")
+		core.Name = "Core"
+		core.Shape = Enum.PartType.Cylinder
+		core.Size = Vector3.new(170, 8, 8)
+		core.CFrame = up
+		core.Transparency = 0.25
+		bare(core)
+		core.Color = Color3.fromHex("#fff3b0")
+		-- (Their bottoms at 1.4 over the meadow, 1.1 clear of the free plot's lawn: no flicker.)
+		local dashes = {}
+		for _ = 1, RING_N do
+			local d = Instance.new("Part")
+			d.Name = "Dash"
+			d.Size = Vector3.new(6, 0.8, RING_R * 2 * math.pi / RING_N * 0.6)
+			bare(d)
+			d.Transparency = 0.1
+			table.insert(dashes, d)
 		end
 		-- A chunky gold tag floating over it.
 		local tag = Instance.new("BillboardGui")
 		tag.Name = "Tag"
-		tag.Size = UDim2.fromOffset(190, 62)
-		tag.StudsOffsetWorldSpace = Vector3.new(0, 105, 0)
+		tag.Size = UDim2.fromOffset(150, 48)
+		tag.StudsOffsetWorldSpace = Vector3.new(0, TAG_Y, 0)
 		tag.AlwaysOnTop = true
 		tag.LightInfluence = 0
 		tag.MaxDistance = 3000
 		tag.Adornee = beam
 		tag.Parent = beam
 		local base = Ui.new("Frame", { Name = "Base", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.new(1, -8, 1, -8), BackgroundColor3 = Color3.fromHex("#c98a00"), BorderSizePixel = 0, Parent = tag }, { Ui.corner(999), Ui.stroke(3, Color3.fromHex("#5c3d00")) })
-		local face = Ui.new("Frame", { Name = "Face", Position = UDim2.fromOffset(0, -5), Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = base }, { Ui.corner(999), Ui.stroke(3, Color3.fromHex("#5c3d00")), Ui.gradient("#fff09a", "#ffb800") })
-		Ui.text({ Text = if isBest then "BEST SPOT" else label, TextSize = 26, TextColor3 = Color3.fromHex("#4a2f00"), Size = UDim2.fromScale(1, 1), Parent = face })
-		return beam, tag
+		local face = Ui.new("Frame", { Name = "Face", Position = UDim2.fromOffset(0, -4), Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = base }, { Ui.corner(999), Ui.stroke(3, Color3.fromHex("#5c3d00")), Ui.gradient("#fff09a", "#ffb800") })
+		Ui.text({ Text = if isBest then "BEST SPOT" else label, TextSize = 20, TextColor3 = Color3.fromHex("#4a2f00"), Size = UDim2.fromScale(1, 1), Parent = face })
+		return beam, tag, dashes
+	end
+
+	-- Lays the ring's dashes round `at`, turned by `spin` (radians).
+	local function placeRing(dashes: { BasePart }, at: Vector3, spin: number)
+		for k, d in dashes do
+			local a = spin + (k - 1) / #dashes * math.pi * 2
+			d.CFrame = CFrame.new(at + Vector3.new(math.cos(a) * RING_R, GROUND + 1.8, math.sin(a) * RING_R)) * CFrame.Angles(0, -a, 0)
+		end
 	end
 
 	local function drawFly(lots: { any }, best: any, sel: any, friendNear: (any) -> any?, pitch: number)
@@ -295,15 +294,19 @@ function Claim.start(ctx: any)
 		if sel and workspace.StreamingEnabled then
 			local at = sel.o
 			task.spawn(function()
-				pcall(me.RequestStreamAroundAsync, me, at, 5)
+				pcall(function()
+					me:RequestStreamAroundAsync(at, 5)
+				end)
 			end)
 		end
 		-- The beacon over the picked plot, bobbing and pulsing.
 		local beam: BasePart? = nil
 		local tag: BillboardGui? = nil
+		local dashes: { BasePart } = {}
 		if sel then
 			local isBest = best ~= nil and sel.i == best.i
-			beam, tag = beacon(folder, sel.o, isBest, "FREE PLOT")
+			beam, tag, dashes = beacon(folder, sel.o, isBest, "FREE PLOT")
+			placeRing(dashes, sel.o, 0)
 		end
 
 		-- The camera: circles the picked plot slowly; after an arrow it glides over to the next.
@@ -342,11 +345,14 @@ function Claim.start(ctx: any)
 			local s = 0.5 + 0.5 * math.sin(t * 3)
 			local b = beam
 			if b then
-				b.Transparency = 0.45 + 0.25 * s
+				b.Transparency = 0.62 + 0.15 * s
 			end
 			local g = tag
 			if g then
-				g.StudsOffsetWorldSpace = Vector3.new(0, 105 + 8 * s, 0)
+				g.StudsOffsetWorldSpace = Vector3.new(0, TAG_Y + 6 * s, 0)
+			end
+			if not Motion.reduced() then
+				placeRing(dashes, sel.o, t * 0.25)
 			end
 		end)
 

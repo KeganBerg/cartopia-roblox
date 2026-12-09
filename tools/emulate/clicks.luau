@@ -1140,6 +1140,11 @@ end)
 local client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local Remote = emu.require(client.Remote)
 signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+-- TOPBAR=1: Roblox's own menu and chat buttons take the top bar's left end, as on a real screen
+-- (render with TOPBAR=1 too, to draw them).
+if process.env.TOPBAR then
+	emu.require(client.Ui).topbar = { left = 104, height = 58 }
+end
 local hud = emu.require(client.Hud).start()
 
 -- The admin panel (server/Admin): the server puts it in the owner's PlayerGui only. Here player 1
@@ -1688,11 +1693,14 @@ local function shot(name, world, w, h)
 			end
 		end
 	end
-	local raceGui = player.PlayerGui:FindFirstChild("Race") or player.PlayerGui:FindFirstChild("DailySpin") or player.PlayerGui:FindFirstChild("RescueSearch")
+	local raceGui = _G.spinShot or player.PlayerGui:FindFirstChild("Race") or player.PlayerGui:FindFirstChild("DailySpin") or player.PlayerGui:FindFirstChild("RescueSearch")
 	if name:find("^m%-") or name:find("^depot%-") or name:find("^page%-") or name:find("^panel%-") or name:find("^cards") or name:find("^crew%-") or name:find("^visit$") or name:find("^visit%-phone") then
 		-- The crate depot, race pages and menus are on the HUD, whatever screen an earlier check
 		-- left behind.
 		raceGui = nil
+	end
+	if _G.spinShot then
+		raceGui = _G.spinShot
 	end
 	fs.writeFile(`build/shot-{name}-gui.json`, serde.encode("json", { nodes = Gui.dump(raceGui or hud.gui, w or 1280, h or 800), bubbles = {} }))
 	local cam = game.Workspace.CurrentCamera
@@ -1788,7 +1796,7 @@ do
 			clearFx()
 			-- The first welcome splash, as a new town sees it.
 			towns:_with(1, function()
-				store.useGame.setState({ tutorial = 0, coins = 2500, townName = "Maple Bay" })
+				store.useGame.setState({ tutorial = 0, coins = 2500, townName = "My Town" })
 			end)
 			signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
 			emu.require(client.Popups.FirstWelcome).show(hud.ctx, function() end)
@@ -1880,6 +1888,16 @@ do
 				end
 			end
 			p = string.gsub(string.gsub(p, ":", "-"), "@", "-")
+			-- The Daily Spin takes its own screen and the tyre shop (not the HUD).
+			if name == "daily" then
+				local spinGui = player.PlayerGui:FindFirstChild("DailySpin")
+				if spinGui then
+					_G.spinShot = spinGui
+					shot("m-daily", game.Workspace:FindFirstChild("DailySpinShop"), pw, ph)
+					_G.spinShot = nil
+				end
+				continue
+			end
 			-- (Lune never fires DescendantAdded: raise the menu's cards as Roblox would.)
 			emu.require(client.Ui).liftAll(hud.gui)
 			shot(`m-{p}`, nil, pw, ph)

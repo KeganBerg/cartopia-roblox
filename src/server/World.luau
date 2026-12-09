@@ -159,8 +159,9 @@ end
 -- Builds the shared ground, roads, hub and plot markers into Workspace.World. meadow: the
 -- ground's colour (the towns' own meadow colour, so the land between them matches); texture lays
 -- the meadow's picture over a ground part (TownView.groundTexture); grass: the towns' lawn colour,
--- for the free plots and the hub's lawn.
-function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> ())?, grass: Color3?): Folder
+-- for the free plots and the hub's lawn; lawnTexture lays the towns' lawn picture over a free
+-- plot's lawn (a flat colour read as bare dirt on the claim screen).
+function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> ())?, grass: Color3?, lawnTexture: ((BasePart) -> ())?): Folder
 	local lawnColor = grass or Color3.fromHex("#a9b552")
 	local ROAD = Color3.fromHex("#8a9097") -- TownView's asphalt, a shade darker for the long roads
 	local KERB_COLOR = Color3.fromHex("#d6d2c8")
@@ -520,6 +521,9 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 		-- far down.)
 		local pad = part(m, "Pad", Vector3.new(LOT, 1.3, LOT), CFrame.new(o + Vector3.new(0, GROUND_TOP + 0.3 - 0.65, 0)), lawnColor)
 		m.PrimaryPart = pad
+		if lawnTexture then
+			lawnTexture(pad)
+		end
 		local fence = Instance.new("Model")
 		fence.Name = "Fence"
 		fence.Parent = m
@@ -706,6 +710,9 @@ function World.setOwner(root: Instance, i: number, userId: number?, name: string
 		elseif p:IsA("SurfaceGui") then
 			-- A see-through part still shows its SurfaceGui: the FREE PLOT words go too.
 			p.Enabled = userId == nil
+		elseif p:IsA("Texture") then
+			-- And its Texture: the lawn's picture would draw through the town's roads and lots.
+			p.Transparency = if userId then 1 else 0
 		end
 	end
 end

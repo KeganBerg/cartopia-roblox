@@ -37,14 +37,21 @@ local LEAVES: { [string]: { string } } = {
 	spring = { "#7cb342", "#9ccc65", "#f8bbd0", "#558b2f" },
 	summer = { "#558b2f", "#689f38", "#33691e", "#7cb342" },
 }
-local SPONSORS = {
-	{ "ZOOMBERRY", "#e91e63", "#ffffff" },
-	{ "TURBO TOAST", "#ff9800", "#3e2723" },
-	{ "GEARHEAD GUM", "#00bcd4", "#ffffff" },
-	{ "NITRO NOODLES", "#ffeb3b", "#d32f2f" },
-	{ "PISTON PIZZA", "#4caf50", "#ffffff" },
-	{ "SKIDDY SODA", "#3f51b5", "#ffeb3b" },
+-- The sponsors (invented brands), each with its own logo: colours (top and bottom of the board),
+-- letters, an accent, a font, a badge and a slogan.
+type Sponsor = { name: string, slogan: string, top: string, bottom: string, ink: string, accent: string, font: Font, icon: string, size: number, outline: string? }
+local function family(name: string, weight: Enum.FontWeight?, italic: boolean?): Font
+	return Font.new(`rbxasset://fonts/families/{name}.json`, weight or Enum.FontWeight.Regular, if italic then Enum.FontStyle.Italic else Enum.FontStyle.Normal)
+end
+local SPONSORS: { Sponsor } = {
+	{ name = "ZOOMBERRY", slogan = "FUEL FOR FAST", top = "#ff4d8d", bottom = "#c2185b", ink = "#ffffff", accent = "#ffe14d", font = family("Bangers"), icon = "🍓", size = 130 },
+	{ name = "TURBO TOAST", slogan = "BREAKFAST AT FULL THROTTLE", top = "#ffc233", bottom = "#f57c00", ink = "#4e2a12", accent = "#fff3c4", font = family("LuckiestGuy"), icon = "🍞", size = 84, outline = "#ffffff" },
+	{ name = "GEARHEAD GUM", slogan = "CHEW  •  SHIFT  •  WIN", top = "#1fd4ea", bottom = "#00838f", ink = "#ffffff", accent = "#b2ff59", font = family("Michroma", Enum.FontWeight.Regular), icon = "⚙️", size = 50 },
+	{ name = "NITRO NOODLES", slogan = "SLURP THE SPEED", top = "#fff06a", bottom = "#fbc02d", ink = "#c62828", accent = "#c62828", font = family("Bangers"), icon = "🍜", size = 108, outline = "#ffffff" },
+	{ name = "PISTON PIZZA", slogan = "HOT IN 60 SECONDS", top = "#4fd06f", bottom = "#2e7d32", ink = "#ffffff", accent = "#ff5252", font = family("LuckiestGuy"), icon = "🍕", size = 82 },
+	{ name = "SKIDDY SODA", slogan = "POP THE CLUTCH", top = "#536dfe", bottom = "#283593", ink = "#ffeb3b", accent = "#ff4081", font = family("Sarpanch", Enum.FontWeight.Heavy, true), icon = "🥤", size = 80 },
 }
+TrialScenery.SPONSORS = SPONSORS
 local FANS = { "#e53935", "#1e88e5", "#fdd835", "#43a047", "#8e24aa", "#fb8c00", "#ffffff", "#00acc1", "#f06292" }
 local RED, WHITE = Color3.fromHex("#e53935"), Color3.fromHex("#f5f5f5")
 local INK = Color3.fromHex("#263238")
@@ -164,8 +171,95 @@ local function tyres(parent: Instance, at: Vector3, top: Color3)
 	end
 end
 
+-- A sponsor's logo, laid out on a board's SurfaceGui (960 x 280 px): a gradient in its colours
+-- with speed stripes, a round badge with its icon, its name in its own font with an outline and a
+-- drop shadow, its slogan underneath and an accent band along the bottom.
+function TrialScenery.logo(g: SurfaceGui, s: Sponsor)
+	local INK_DARK = Color3.fromHex("#14213d")
+	local bg = Instance.new("Frame")
+	bg.Name = "Logo"
+	bg.Size = UDim2.fromScale(1, 1)
+	bg.BackgroundColor3 = Color3.new(1, 1, 1)
+	bg.BorderSizePixel = 0
+	bg.ClipsDescendants = true
+	local grad = Instance.new("UIGradient")
+	grad.Rotation = 90
+	grad.Color = ColorSequence.new(Color3.fromHex(s.top), Color3.fromHex(s.bottom))
+	grad.Parent = bg
+	for i, x in { 0.74, 0.83, 0.92 } do
+		local stripe = Instance.new("Frame")
+		stripe.AnchorPoint = Vector2.new(0.5, 0.5)
+		stripe.Position = UDim2.fromScale(x, 0.5)
+		stripe.Size = UDim2.new(0, 34 - i * 6, 1.6, 0)
+		stripe.Rotation = 24
+		stripe.BackgroundColor3 = Color3.new(1, 1, 1)
+		stripe.BackgroundTransparency = 0.82
+		stripe.BorderSizePixel = 0
+		stripe.Parent = bg
+	end
+	local band = Instance.new("Frame")
+	band.Position = UDim2.new(0, 0, 1, -22)
+	band.Size = UDim2.new(1, 0, 0, 22)
+	band.BackgroundColor3 = Color3.fromHex(s.accent)
+	band.BorderSizePixel = 0
+	band.Parent = bg
+	-- The badge.
+	local badge = Instance.new("Frame")
+	badge.Position = UDim2.fromOffset(26, 24)
+	badge.Size = UDim2.fromOffset(212, 212)
+	badge.BackgroundColor3 = Color3.fromHex(s.accent)
+	badge.BorderSizePixel = 0
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(1, 0)
+	round.Parent = badge
+	local ring = Instance.new("UIStroke")
+	ring.Thickness = 10
+	ring.Color = Color3.new(1, 1, 1)
+	ring.Parent = badge
+	local icon = Instance.new("TextLabel")
+	icon.BackgroundTransparency = 1
+	icon.Size = UDim2.fromScale(1, 1)
+	icon.Text = s.icon
+	icon.TextSize = 130
+	icon.FontFace = Font.fromEnum(Enum.Font.GothamBlack)
+	icon.Parent = badge
+	badge.Parent = bg
+	-- The name: a shadow copy, then the letters with an outline.
+	-- (Scaled to fit in Roblox; textSize is about what that comes to, for previews.)
+	local outline = if s.outline then Color3.fromHex(s.outline) else INK_DARK
+	local function words(text: string, font: Font, color: Color3, pos: UDim2, size: UDim2, textSize: number, yAlign: Enum.TextYAlignment, stroke: number?): TextLabel
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = 1
+		l.Position = pos
+		l.Size = size
+		l.Text = text
+		l.TextSize = textSize
+		l.TextScaled = true
+		l.TextXAlignment = Enum.TextXAlignment.Left
+		l.TextYAlignment = yAlign
+		l.FontFace = font
+		l.TextColor3 = color
+		if stroke then
+			local st = Instance.new("UIStroke")
+			st.Thickness = stroke
+			st.Color = outline
+			st.LineJoinMode = Enum.LineJoinMode.Round
+			st.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+			st.Parent = l
+		end
+		l.Parent = bg
+		return l
+	end
+	local bottom = Enum.TextYAlignment.Bottom
+	local shadow = words(s.name, s.font, INK_DARK, UDim2.fromOffset(278, 32), UDim2.fromOffset(650, 140), s.size, bottom)
+	shadow.TextTransparency = 0.45
+	words(s.name, s.font, Color3.fromHex(s.ink), UDim2.fromOffset(270, 24), UDim2.fromOffset(650, 140), s.size, bottom, 6)
+	words(s.slogan, family("Oswald", Enum.FontWeight.Bold), Color3.fromHex(s.ink), UDim2.fromOffset(274, 176), UDim2.fromOffset(600, 54), 46, Enum.TextYAlignment.Top, 3)
+	bg.Parent = g
+end
+
 -- A sponsor board on legs, turned toward the cars coming (`face`: from the board to where it
--- should be read from), with a white frame and a stripe.
+-- should be read from), in a white frame.
 local function board(parent: Instance, at: Vector3, face: Vector3, rng: Random)
 	local s = SPONSORS[rng:NextInteger(1, #SPONSORS)]
 	local cf = CFrame.lookAt(at, at + face)
@@ -173,31 +267,14 @@ local function board(parent: Instance, at: Vector3, face: Vector3, rng: Random)
 		part(parent, Vector3.new(0.8, 9, 0.8), cf * CFrame.new(side * 10, 4.5, 0.6), POST, false, nil, Enum.Material.Metal)
 	end
 	part(parent, Vector3.new(25.4, 8.4, 0.6), cf * CFrame.new(0, 12.5, 0.4), WHITE)
-	local b = part(parent, Vector3.new(24, 7, 0.6), cf * CFrame.new(0, 12.5, 0), Color3.fromHex(s[2]))
-	part(parent, Vector3.new(24, 1, 0.7), cf * CFrame.new(0, 9.4, 0), Color3.fromHex(s[3]))
+	local b = part(parent, Vector3.new(24, 7, 0.6), cf * CFrame.new(0, 12.5, 0), Color3.fromHex(s.bottom))
 	local g = Instance.new("SurfaceGui")
 	g.Face = Enum.NormalId.Front
 	g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	g.PixelsPerStud = 14
+	g.PixelsPerStud = 40 -- 960 x 280: crisp letters up close
 	g.LightInfluence = 0
 	g.MaxDistance = 500
-	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
-	l.Size = UDim2.fromScale(1, 0.86)
-	l.Text = s[1]
-	l.TextScaled = true
-	l.FontFace = Font.fromEnum(Enum.Font.FredokaOne)
-	l.TextColor3 = Color3.fromHex(s[3])
-	local st = Instance.new("UIStroke")
-	st.Thickness = 3
-	st.Color = Color3.fromHex("#14213d")
-	st.Transparency = 0.4
-	st.Parent = l
-	local pad = Instance.new("UIPadding")
-	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.1, 0), UDim.new(0.04, 0)
-	pad.PaddingLeft, pad.PaddingRight = UDim.new(0.06, 0), UDim.new(0.06, 0)
-	pad.Parent = l
-	l.Parent = g
+	TrialScenery.logo(g, s)
 	g.Parent = b
 end
 
@@ -242,16 +319,23 @@ local function stand(parent: Instance, at: Vector3, inward: Vector3, color: Colo
 	local g = Instance.new("SurfaceGui")
 	g.Face = Enum.NormalId.Front
 	g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	g.PixelsPerStud = 14
+	g.PixelsPerStud = 30
 	g.LightInfluence = 0
 	g.MaxDistance = 600
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
 	l.Size = UDim2.fromScale(1, 1)
-	l.Text = `🏁 {string.upper(name)} 🏁`
+	l.Text = `🏁  {string.upper(name)}  🏁`
 	l.TextScaled = true
-	l.FontFace = Font.fromEnum(Enum.Font.FredokaOne)
+	l.FontFace = family("Bangers")
 	l.TextColor3 = color
+	local st = Instance.new("UIStroke")
+	st.Thickness = 3
+	st.Color = Color3.new(1, 1, 1)
+	st.Parent = l
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.12, 0), UDim.new(0.08, 0)
+	pad.Parent = l
 	l.Parent = g
 	g.Parent = fascia
 	for _, x in { -W / 2, 0, W / 2 } do

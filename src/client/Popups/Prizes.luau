@@ -38,7 +38,7 @@ local H2 = Color3.fromHex("#e65100")
 -- The card: cream, gold-edged (.prize), centred; returns the overlay and the card's face.
 local function prizeCard(ctx: any, h: number): (TextButton, any)
 	local overlay = Kit.overlay(ctx, false)
-	local _, face = Ui.shadowed({ Name = "Prize", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, h), ZIndex = 2, Parent = overlay }, {
+	local card, face = Ui.shadowed({ Name = "Prize", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, h), ZIndex = 2, Parent = overlay }, {
 		radius = 22,
 		stroke = 4,
 		drop = 0,
@@ -48,6 +48,7 @@ local function prizeCard(ctx: any, h: number): (TextButton, any)
 		class = "TextButton",
 	})
 	face.Selectable = false
+	Kit.popIn(card)
 	return overlay, face
 end
 
@@ -458,10 +459,7 @@ function Prizes.start(ctx: any)
 						if store.useGame.getState()[key] == p then
 							store.useGame.getState()[CLOSE[key]]()
 						end
-						local o = ctx.gui:FindFirstChild("Popup")
-						if o then
-							o:Destroy()
-						end
+						Kit.dismiss(ctx.gui:FindFirstChild("Popup"))
 						done()
 					end
 					SHOW[key](ctx, p, close)

@@ -343,7 +343,8 @@ function PassStreet.new(scene: Frame, height: number, count: number): Street
 	cars.Name = "Cars"
 	cars.Parent = world
 	local overlay = Ui.new("Frame", { Name = "Signs", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2, Parent = scene })
-	local signs: { { f: Frame, scale: UIScale, at: Vector3, h: number } } = {}
+	local probe = Ui.new("Frame", { Name = "Probe", Size = UDim2.fromOffset(1, 100), BackgroundTransparency = 1, Visible = true, Parent = overlay })
+	local signs: { { f: Frame, scale: UIScale, at: Vector3, half: number, h: number } } = {}
 
 	local want, at: number? = 0, nil
 	local culled = -1e9
@@ -366,7 +367,7 @@ function PassStreet.new(scene: Frame, height: number, count: number): Street
 			local big = t.car ~= nil
 			local tall = if big then 3.4 else 2.7
 			local f, scale = signFrame(t, overlay)
-			table.insert(signs, { f = f, scale = scale, at = Vector3.new(0, tall - 0.75, z - 0.08) * S, h = if big then 1.66 else 1.19 })
+			table.insert(signs, { f = f, scale = scale, at = Vector3.new(0, tall - 0.75, z - 0.08) * S, half = (ROAD + (if big then 0.45 else 0.25)) * S, h = if big then 1.66 else 1.19 })
 		end
 	end
 
@@ -408,18 +409,12 @@ function PassStreet.new(scene: Frame, height: number, count: number): Street
 				p.m.Parent = if keep then world else nil
 			end
 		end
-		-- The scene before the HUD's scaling: signs are laid out in its units. (Its height in
-		-- them, as laid out now: the Star Pass gives the street what a short phone leaves.)
-		local k2 = 1
-		local p: Instance? = scene
-		while p do
-			local sc = p:FindFirstChildOfClass("UIScale")
-			if sc and sc.Scale > 0 then
-				k2 *= sc.Scale
-			end
-			p = p.Parent
-		end
-		local height = if vf.AbsoluteSize.Y >= 2 then vf.AbsoluteSize.Y / k2 else height
+		-- The signs are laid out in the overlay's own units, which the HUD's and the menu's
+		-- scaling (UIScales, a CanvasGroup while it moves) turn into pixels. A probe 100 units
+		-- tall says exactly how many pixels a unit is now, whatever is scaling it. (Adding up the
+		-- ancestors' UIScales missed some in the live game: the signs drifted down and sideways.)
+		local unit = probe.AbsoluteSize.Y / 100
+		local height = if vf.AbsoluteSize.Y >= 2 and unit > 0 then vf.AbsoluteSize.Y / unit else height
 		local w = height * size.X / size.Y
 		local t = math.tan(math.rad(FOV) / 2)
 		for _, s in signs do
@@ -429,8 +424,19 @@ function PassStreet.new(scene: Frame, height: number, count: number): Street
 				s.f.Visible = false
 			else
 				local px = height / 2 / (t * depth)
-				local x = w / 2 + rel.X * px
-				local y = height / 2 - rel.Y * px
+				-- Centred between the arch's two posts as they look on screen. The camera rides off to
+				-- one side, so the near post is bigger and the bar's true middle sits nearer the far
+				-- post; a flat sign there looked pushed to one side.
+				local function project(v: Vector3): (number, number)
+					local r = cf:PointToObjectSpace(v)
+					local d = math.max(1, -r.Z)
+					local k = height / 2 / (t * d)
+					return w / 2 + r.X * k, height / 2 - r.Y * k
+				end
+				local lx, ly = project(s.at - Vector3.new(s.half, 0, 0))
+				local rx, ry = project(s.at + Vector3.new(s.half, 0, 0))
+				local x = (lx + rx) / 2
+				local y = (ly + ry) / 2
 				local scale = px * s.h * S / 76
 				s.f.Visible = x > -200 * scale and x < w + 200 * scale and y > -200 * scale and y < height + 200 * scale
 				s.f.Position = UDim2.fromOffset(x, y)

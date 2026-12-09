@@ -71,6 +71,9 @@ function Motion.scaleOf(g: GuiObject): UIScale
 	return n
 end
 
+-- The shared timings (UIMotion.Timing), for screens that move things themselves.
+Motion.Timing = UIMotion.Timing
+
 -- Set by the HUD while one menu takes another's place: the new one is just there, with the tab tick.
 Motion.swapping = false
 
@@ -130,15 +133,17 @@ function Motion.panelIn(overlay: GuiObject, sheet: GuiObject, title: GuiObject?)
 		local dim = overlay.BackgroundTransparency
 		overlay.BackgroundTransparency = 1
 		Motion.tween(overlay, UIMotion.Timing.overlayIn, { BackgroundTransparency = dim })
+		-- The title pops in with the sheet (from 80%, a little overshoot). It used to start at 55%
+		-- with a tilt and run longer than the sheet, so it was still wobbling after the menu
+		-- landed, and Roblox draws tilted text jagged.
 		if title then
 			local ts = Motion.scaleOf(title)
-			ts.Scale = 0.55
-			title.Rotation = -4
-			Motion.tween(ts, 0.38, { Scale = 1 }, "Back")
-			Motion.tween(title, 0.38, { Rotation = 0 }, "Back")
+			ts.Scale = 0.8
+			Motion.tween(ts, UIMotion.Timing.title, { Scale = 1 }, "Back")
 		end
 	end
-	task.delay(if moving then UIMotion.Timing.sheetIn + 0.05 else 0, function()
+	local T = UIMotion.Timing
+	task.delay(if moving then math.max(T.sheetIn, T.panelIn, T.title) + 0.03 else 0, function()
 		if g.Parent and sheet.Parent == g and g:GetAttribute("UIMotionOpen") then
 			sheet.Parent = overlay
 			sheet:SetAttribute("UIMotionOpen", true)
@@ -218,6 +223,30 @@ function Motion.pop(g: GuiObject, time: number?, from: number?)
 	local s = Motion.scaleOf(g)
 	s.Scale = from or 0.7
 	Motion.tween(s, time or 0.25, { Scale = 1 }, "Back")
+end
+
+-- Something leaving (a toast): it shrinks away quickly, then is destroyed. Taps stop at once.
+function Motion.out(g: GuiObject, time: number?)
+	if not g.Parent then
+		return
+	end
+	if not live() then
+		g:Destroy()
+		return
+	end
+	pcall(function()
+		(g :: any).Interactable = false
+	end)
+	local t = Motion.tween(Motion.scaleOf(g), time or UIMotion.Timing.out, { Scale = 0.6 }, "Quad", "In")
+	t.Completed:Once(function()
+		g:Destroy()
+	end)
+	-- In case the tween is cut short and never completes.
+	task.delay((time or UIMotion.Timing.out) + 0.2, function()
+		if g.Parent then
+			g:Destroy()
+		end
+	end)
 end
 
 -- Runs fn(t, dt) every frame while `owner` is on screen, t in seconds since it started; stops for
