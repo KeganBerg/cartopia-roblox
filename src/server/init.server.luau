@@ -61,6 +61,8 @@ local function now(): number
 end
 Js.setClock(now)
 
+-- When this server started (os.clock), for the load times the owner sees (LoadInfo).
+local BOOT = os.clock()
 local Saves = require(script.Saves)
 local Towns = require(script.Towns)
 local TownView = require(script.TownView)
@@ -478,6 +480,7 @@ task.spawn(function()
 		workspace:SetAttribute("ShapesTotal", total)
 	end)
 	meshesReady = true
+	workspace:SetAttribute("ShapesSeconds", math.floor((os.clock() - BOOT) * 10) / 10)
 	workspace:SetAttribute("ShapesReady", true)
 	-- The race venues' and rescue lot's own meshes come in next, then the race venues' at full
 	-- detail (Builder.sharpenRaces), again for any that came late.
@@ -1202,7 +1205,20 @@ local function payTownPrize(player: Player)
 	end
 end
 
+-- When each player joined (os.clock), for the town's own time in LoadInfo (claim).
+local joinClock: { [Player]: number } = {}
+Players.PlayerRemoving:Connect(function(player)
+	joinClock[player] = nil
+end)
 Players.PlayerAdded:Connect(function(player)
+	-- How long each step of their join takes on the server (LoadInfo; the loading screen shows it
+	-- to the owner): how old this server was, the save read and its tries, the town opening.
+	local joinAt = os.clock()
+	local function note(text: string)
+		local was = player:GetAttribute("LoadInfo")
+		player:SetAttribute("LoadInfo", (if type(was) == "string" then was .. " · " else "") .. text)
+	end
+	note(`server {math.floor(joinAt - BOOT)}s old`)
 	-- Their town was up as an away town for visitors: it goes, before their real one opens.
 	local awayTown = away:of(player.UserId)
 	if awayTown then
@@ -1242,9 +1258,11 @@ Players.PlayerAdded:Connect(function(player)
 		saves:write(player.UserId, data, true)
 		return
 	end
+	note(string.format("save %.1fs (%d tries)", os.clock() - joinAt, saves:triesOf(player.UserId) or 0))
 	purchases:load(player.UserId, receipts)
 	local newPlayer = data == nil
 	towns:open(player.UserId, data)
+	note(string.format("open %.1fs", os.clock() - joinAt))
 	QuestHooks.flush(player.UserId)
 	pcall(crewPoints, player.UserId)
 	-- Joined from a friend's invite with no town yet: theirs (server/Invites). Then any invite
@@ -1289,6 +1307,8 @@ Players.PlayerAdded:Connect(function(player)
 	-- They pick a plot first (the claim screen, Popups/Claim); the loading screen lifts for it
 	-- straight away, without waiting for the server's 3D shapes: the plot map has none, and they
 	-- keep loading while the player picks (claim waits for any still missing).
+	note(string.format("plot picker %.1fs", os.clock() - joinAt))
+	joinClock[player] = joinAt
 	player:SetAttribute("NeedsPlot", true)
 	spawnAt(player)
 	player.CharacterAdded:Connect(function()
@@ -1941,6 +1961,11 @@ local function claim(player: Player, want: any): (number?, string?)
 	push(player, true)
 	Drive.set(player, false)
 	spawnAt(player)
+	local joined = joinClock[player]
+	if joined then
+		local was = player:GetAttribute("LoadInfo")
+		player:SetAttribute("LoadInfo", (if type(was) == "string" then was .. " · " else "") .. string.format("town %.1fs (claim %.1fs)", os.clock() - joined, os.clock() - start))
+	end
 	player:SetAttribute("TownReady", true)
 	return i, nil
 end

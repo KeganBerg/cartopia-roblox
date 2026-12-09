@@ -96,6 +96,14 @@ if player.Character then
 end
 
 local started = os.clock()
+-- How long each step took (seconds), shown to the game's owner once it lifts, with the server's
+-- own times (the player's LoadInfo attribute), so a slow load can be traced to its step.
+local steps: { string } = {}
+local stepAt = os.clock()
+local function stepDone(name: string)
+	table.insert(steps, string.format("%s %.1fs", name, os.clock() - stepAt))
+	stepAt = os.clock()
+end
 local spin = RunService.RenderStepped:Connect(function(dt)
 	screen:step(dt)
 end)
@@ -117,6 +125,7 @@ if not game:IsLoaded() then
 	game.Loaded:Wait()
 end
 
+stepDone("place")
 -- 2. The 3D shapes, which the server loads once when it starts.
 screen:set(LABEL, 0.05)
 waitFor(function()
@@ -128,6 +137,7 @@ waitFor(function()
 	return workspace:GetAttribute("ShapesReady") == true or player:GetAttribute("NeedsPlot") == true
 end)
 
+stepDone("shapes")
 -- 3. The player's town. No time limit here: lifting the cover before the server has loaded their
 -- save would drop them into an empty town. (The server only sets TownReady once it's loaded.)
 screen:set(LABEL, 0.45)
@@ -139,6 +149,7 @@ while player:GetAttribute("NeedsPlot") ~= true and player:GetAttribute("TownRead
 	task.wait(0.1)
 end
 local picking = player:GetAttribute("TownReady") ~= true
+stepDone(if picking then "save" else "town")
 -- The steps after it get their own time from here.
 started = math.max(started, os.clock() - MAX / 2)
 
@@ -157,6 +168,7 @@ waitFor(function()
 	return picking or myTown() ~= nil
 end)
 
+stepDone("drawn")
 -- 4. Its parts streamed in round its middle, and the countryside round it.
 screen:set(LABEL, 0.5)
 local town = myTown()
@@ -170,6 +182,7 @@ waitFor(function()
 	return picking or (c ~= nil and c:GetAttribute("Drawn") == true)
 end)
 
+stepDone("streamed")
 -- 5. Every mesh, texture and picture in them, downloaded together.
 local function contentOf(root: Instance?, into: { [string]: boolean })
 	if not root then
@@ -255,5 +268,35 @@ do
 		root.Anchored = false
 	end
 end
+stepDone("downloads")
 screen:finish()
 spin:Disconnect()
+-- The owner (Kegan) sees where the time went, for half a minute in the corner.
+local OWNER = 122354997
+local line = string.format("Load %.0fs: %s", os.clock() - started, table.concat(steps, " · "))
+local server = player:GetAttribute("LoadInfo")
+local shapes = workspace:GetAttribute("ShapesSeconds")
+local full = line .. "\nServer: " .. (if type(server) == "string" then server else "?") .. (if type(shapes) == "number" then string.format(" · shapes ready %.0fs after start", shapes) else "")
+print("[Cartopia] " .. full)
+if player.UserId == OWNER then
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "LoadTimes"
+	gui.DisplayOrder = 50
+	gui.ResetOnSpawn = false
+	local label = Instance.new("TextLabel")
+	label.AnchorPoint = Vector2.new(0.5, 1)
+	label.Position = UDim2.new(0.5, 0, 1, -8)
+	label.Size = UDim2.new(0.9, 0, 0, 44)
+	label.BackgroundColor3 = Color3.new(0, 0, 0)
+	label.BackgroundTransparency = 0.35
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.Font = Enum.Font.GothamMedium
+	label.TextScaled = true
+	label.TextWrapped = true
+	label.Text = full
+	label.Parent = gui
+	gui.Parent = playerGui
+	task.delay(30, function()
+		gui:Destroy()
+	end)
+end
