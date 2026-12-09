@@ -110,6 +110,8 @@ local LiveEvents = require(script.LiveEvents)
 local Codes = require(script.Codes)
 local Advent = require(script.Advent)
 local Rolls = require(script.Rolls)
+local BossClaims = require(script.BossClaims)
+local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local Trades = require(script.Trades)
 
 local AUTOSAVE = 5 * 60 -- seconds; well inside Saves.LOCK_TTL
@@ -219,6 +221,10 @@ local duels = Duels.new({
 		task.wait(s)
 	end,
 })
+-- The weekly boss race's prize, once a week per player, and the Boss Slayer title (Modes/Boss).
+local bossClaims = BossClaims.start(function(): string
+	return (require(Game.trial) :: any).trialWeek()
+end, Bosses.TITLE)
 local races = Races.new(towns, {
 	store = require(Game.store),
 	data = require(Game.data),
@@ -233,6 +239,8 @@ local races = Races.new(towns, {
 	distance = require(Game.distance),
 	DragRace = require(ReplicatedStorage.Shared.DragRace),
 	tourRivals = require(ReplicatedStorage.Shared.TourRivals),
+	bosses = Bosses,
+	bossClaims = bossClaims,
 	random = Random.new(),
 	clock = os.clock,
 	-- The other race modes, by name (server/Modes: each module's `id`).
@@ -251,6 +259,15 @@ local races = Races.new(towns, {
 	end,
 	boards = {
 		trial = Boards.new("Trial", {
+			ordered = function(name: string): any
+				return DataStoreService:GetOrderedDataStore(name)
+			end,
+			plain = function(name: string): any
+				return DataStoreService:GetDataStore(name)
+			end,
+		}, os.clock),
+		-- The weekly boss's fastest beats (Modes/Boss).
+		boss = Boards.new("Boss", {
 			ordered = function(name: string): any
 				return DataStoreService:GetOrderedDataStore(name)
 			end,

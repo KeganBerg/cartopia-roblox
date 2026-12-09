@@ -87,6 +87,9 @@ export type Mods = {
 	visitors: any?,
 	-- The crew war (server/CrewBattles), for war races (Modes/War): { battles, crewOf, nameOf }.
 	crewWar: any?,
+	-- The weekly boss (shared/Bosses) and who has beaten it (server/BossClaims), for Modes/Boss.
+	bosses: any?,
+	bossClaims: any?,
 }
 
 -- A race mode beyond the ones built in here (server/Modes/*.luau). Each is a table of functions
