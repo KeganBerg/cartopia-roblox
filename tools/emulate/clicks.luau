@@ -1070,6 +1070,12 @@ do
 		table.insert(list, { name = p.name, product = i, robux = math.floor(p.price * 80 + 0.5) })
 	end
 	bankDesk:setProducts(list)
+	-- The car packs as Game Passes too, so their cards show prices rather than "Soon".
+	local passes = {}
+	for i, p in emu.require(G.bucksPacks).CAR_PACKS do
+		table.insert(passes, { id = p.id, pass = 9000 + i, robux = math.floor(p.price * 80 + 0.5) })
+	end
+	bankDesk:setPasses(passes)
 	bankDesk:load(1, {})
 end
 -- The admin panel's remote (server/Admin), answered further down.

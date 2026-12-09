@@ -1,6 +1,7 @@
 --!strict
--- The Bank, as the web game's BankPanel and CarPacksPanel (ui/Bank.tsx, ui/CarPacks.tsx): two tabs
--- of one menu. Gems: the gem packs as cards, each with its art, the gems it gives (bonus included),
+-- The Store (the web game's BankPanel and CarPacksPanel, ui/Bank.tsx, ui/CarPacks.tsx), laid out
+-- as a Roblox game's Robux store: two tabs of one menu, Car Passes first. Prices show the Robux
+-- mark and the number on a big green button; BEST VALUE / MOST POPULAR tags sit on the cards. Gems: the gem packs as cards, each with its art, the gems it gives (bonus included),
 -- the bonus, the coins and parts for the player's level, and one Robux price button. Car Packs: the
 -- pack-only cars on coloured stages, the super and hyper cars taking turns on a big stage first, one
 -- of each per account.
@@ -17,6 +18,7 @@ local store = require(Game.store) :: any
 local data = require(Game.data) :: any
 local packs = require(Game.bucksPacks) :: any
 local Ui = require(script.Parent.Ui)
+local Icons = require(script.Parent.Icons)
 local Thumb = require(script.Parent.Thumb)
 local Remote = require(script.Parent.Remote)
 
@@ -75,92 +77,161 @@ local function priceText(robux: number?): string
 end
 
 -- A ribbon on a card's top edge (the web's .ribbon), in the featured gold.
-local function ribbon(face: Instance, text: string, colors: { string })
-	local r = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -11), Size = UDim2.fromOffset(Ui.textWidth(text, 12) + 20, 20), BackgroundColor3 = Ui.WHITE, ZIndex = 6, Parent = face }, {
-		Ui.corner(9),
-		Ui.stroke(2),
-		Ui.gradient(colors[1], colors[2]),
+-- Big and upper case, as a Roblox store's BEST VALUE / MOST POPULAR tags.
+local TAG_COLORS: { [string]: { string } } = {
+	["MOST POPULAR"] = { "#ff6b9a", "#e0245e" },
+	["BEST VALUE"] = { "#ffe066", "#f0a400" },
+}
+local function ribbon(face: Instance, text: string, colors: { string }?)
+	text = string.upper(text)
+	local c = colors or TAG_COLORS[text] or { "#ffb02e", "#ff8f00" }
+	local r = Ui.new("Frame", { Name = "Tag", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -14), Size = UDim2.fromOffset(Ui.textWidth(text, 16) + 26, 28), BackgroundColor3 = Ui.WHITE, ZIndex = 6, Parent = face }, {
+		Ui.corner(10),
+		Ui.stroke(2.5),
+		Ui.gradient(c[1], c[2]),
 	})
-	Ui.text({ Text = text, TextSize = 12, Size = UDim2.fromScale(1, 1), ZIndex = 6, Shadow = 1, ShadowColor = Ui.BLACK, ShadowTransparency = 0.65, Parent = r })
+	Ui.text({ Text = text, TextSize = 16, Size = UDim2.fromScale(1, 1), ZIndex = 6, Stroke = 1.5, StrokeColor = LINE, Shadow = 1.5, Parent = r })
+	return r
 end
 
 -- A grid of `cols` columns with cards `h` tall. (The HUD is laid out at the web's 1280x800 and
 -- scaled down to fit a phone, so the sheet is never narrow enough to need fewer.)
 local function grid(parent: Instance, order: number, cols: number, h: number): Frame
 	local g = Ui.new("Frame", { Name = "Grid", Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = order, Parent = parent })
-	Ui.new("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 4), Parent = g })
+	Ui.new("UIPadding", { PaddingTop = UDim.new(0, 18), PaddingBottom = UDim.new(0, 4), Parent = g })
 	-- (A pixel to spare, so rounding never pushes the last card of a row onto the next.)
 	Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / cols, -10 * (cols - 1) / cols - 1, 0, h), CellPadding = UDim2.fromOffset(10, 18), SortOrder = Enum.SortOrder.LayoutOrder, Parent = g })
 	return g
 end
 
-local function heading(parent: Instance, order: number, text: string, color: string)
-	Ui.text({ Text = text, TextSize = 20, TextColor3 = Color3.fromHex(color), TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 0, 30), LayoutOrder = order, Parent = parent })
+-- A section heading: a drawn icon on a round coloured badge, then the words.
+local function heading(parent: Instance, order: number, text: string, color: string, icon: string?)
+	local row = Ui.new("Frame", { Name = "Heading", Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, LayoutOrder = order, Parent = parent })
+	local x = 0
+	if icon then
+		local disc = Ui.new("Frame", { Position = UDim2.fromOffset(0, 2), Size = UDim2.fromOffset(36, 36), BackgroundColor3 = Color3.fromHex(color), Parent = row }, { Ui.round(), Ui.stroke(2.5) })
+		Icons.draw(icon, disc, 22, Ui.WHITE, Color3.fromHex(color), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		x = 46
+	end
+	Ui.text({ Text = text, TextSize = 26, TextColor3 = Color3.fromHex(color), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 0), Size = UDim2.new(1, -x, 1, 0), Parent = row })
+end
+
+-- An amount as its picture and number side by side ("bucks" for gems, "coin", "parts"), the
+-- baked icons rather than emoji. align: "center" (default) or "left".
+local function amount(parent: Instance, kind: string, text: string, size: number, props: { [string]: any }, align: string?): Frame
+	local tw = Ui.textWidth(text, size)
+	local row = Ui.new("Frame", { Name = "Amount", BackgroundTransparency = 1, Size = props.Size or UDim2.new(1, 0, 0, size + 8), Position = props.Position or UDim2.new(), ZIndex = props.ZIndex or 1, Parent = parent }, {
+		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = if align == "left" then Enum.HorizontalAlignment.Left else Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, math.floor(size * 0.2)), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	local icon = Icons.picture(kind, row, math.floor(size * 1.15)) :: GuiObject
+	icon.LayoutOrder = 1
+	icon.ZIndex = row.ZIndex
+	Ui.text({ Text = text, TextSize = size, TextColor3 = props.TextColor3, Size = UDim2.fromOffset(tw + 6, size + 8), LayoutOrder = 2, ZIndex = row.ZIndex, Stroke = props.Stroke, StrokeColor = LINE, Shadow = props.Shadow, Parent = row })
+	return row
+end
+
+-- A stage's backdrop detail: soft light rays from behind the art, and a gloss along the top.
+local function rays(stageF: GuiObject, cy: number)
+	local holder = Ui.new("Frame", { Name = "Rays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, cy), Size = UDim2.fromOffset(1, 1), BackgroundTransparency = 1, ZIndex = 1, Parent = stageF })
+	for i = 0, 11 do
+		Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(420, 22), Rotation = i * 15, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.86, BorderSizePixel = 0, ZIndex = 1, Parent = holder })
+	end
+	Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(110, 110), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.8, ZIndex = 1, Parent = holder }, { Ui.round() })
+	Ui.new("Frame", { Name = "Gloss", Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0.42, 0), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.82, BorderSizePixel = 0, ZIndex = 1, Parent = stageF })
+end
+
+-- The gem packs' art: a pile of gems, one more for each bigger pack (front gems bigger).
+local PILES: { { { number } } } = {
+	{ { 0, 0, 1 } },
+	{ { -24, 4, 0.85 }, { 24, 4, 0.85 } },
+	{ { -30, 10, 0.75 }, { 30, 10, 0.75 }, { 0, -4, 0.95 } },
+	{ { -36, -10, 0.7 }, { 36, -10, 0.7 }, { -18, 12, 0.85 }, { 18, 12, 0.85 } },
+	{ { -42, 0, 0.65 }, { 42, 0, 0.65 }, { -22, -14, 0.75 }, { 22, -14, 0.75 }, { 0, 12, 0.95 } },
+	{ { -46, 10, 0.65 }, { 46, 10, 0.65 }, { -26, -12, 0.7 }, { 26, -12, 0.7 }, { 0, -22, 0.75 }, { -16, 16, 0.85 }, { 16, 16, 0.85 } },
+}
+local function pile(stageF: GuiObject, n: number, cy: number)
+	local spots = PILES[math.clamp(n, 1, #PILES)]
+	for k, at in spots do
+		local size = math.floor(70 * at[3])
+		local g = Icons.picture("bucks", stageF, size) :: GuiObject
+		g.AnchorPoint = Vector2.new(0.5, 0.5)
+		g.Position = UDim2.new(0.5, at[1], 0, cy + at[2])
+		g.ZIndex = 2 + k
+	end
 end
 
 local function buyButton(parent: Instance, props: { [string]: any }, p: any, info: any, buy: (any) -> ())
 	local owned = info and info.owned
 	local robux = info and info.robux
-	local label = if owned then "✓ Owned" else priceText(robux)
+	local label = if owned then "✓ Owned" elseif robux then Ui.commas(robux) else priceText(robux)
 	local kind = if owned or not robux then "grey" else "green"
 	props.Parent = parent
-	Ui.buy(props, label, kind, function()
+	local _, face = Ui.buy(props, label, kind, function()
 		if not owned then
 			buy(p)
 		end
-	end, 18)
+	end, 22)
+	-- A price is the Robux mark and the number, side by side in the middle (no "R$").
+	if robux and not owned then
+		local tw = Ui.textWidth(label, 22)
+		local text = face:FindFirstChild("Label") :: GuiObject?
+		if text then
+			text.Position = UDim2.fromOffset(15, 0)
+		end
+		Icons.draw("robux", face, 26, Ui.WHITE, Color3.fromHex("#2fae35"), UDim2.new(0.5, -tw / 2 - 4, 0.5, 0), Vector2.new(0.5, 0.5)).ZIndex = 3
+	end
 end
 
--- The Gems tab.
+-- The Gems tab: what you have, then the packs as big cards (art, gems, bonus sticker, the coins
+-- and parts that come with it, and the Robux price).
 local function gemsTab(list: Instance, s: any, shop: any, buy: (any) -> ())
-	local head = Ui.new("Frame", { Name = "Head", Size = UDim2.new(1, 0, 0, 64), BackgroundColor3 = Color3.fromHex("#e3f2fd"), LayoutOrder = 1, Parent = list }, {
-		Ui.corner(14),
-		Ui.stroke(2, Color3.fromHex("#90caf9")),
+	local head = Ui.new("Frame", { Name = "Head", Size = UDim2.new(1, 0, 0, 60), BackgroundColor3 = Ui.WHITE, LayoutOrder = 1, Parent = list }, {
+		Ui.corner(16),
+		Ui.stroke(3),
+		Ui.gradient("#4fc3f7", "#1565c0"),
 	})
-	local ico = Ui.new("Frame", { Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = Ui.WHITE, Parent = head }, {
-		Ui.round(),
-		Ui.stroke(2),
-		Ui.gradient("#81d4fa", "#0277bd"),
-	})
-	Ui.text({ Text = "💎", TextSize = 22, Size = UDim2.fromScale(1, 1), Parent = ico })
 	-- (The gem beside it says what the number is.)
-	Ui.text({ Text = Ui.commas(s.bucks), TextSize = 22, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(64, 10), Size = UDim2.new(1, -76, 0, 24), Parent = head })
-	Ui.text({ Text = "🔧 ⛽ 🚚 🚗 🎨", TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(64, 34), Size = UDim2.new(1, -76, 0, 20), Parent = head })
+	amount(head, "bucks", Ui.commas(s.bucks), 30, { Size = UDim2.fromScale(1, 1), Stroke = 2, Shadow = 3 })
 
-	local g = grid(list, 2, 3, 236)
+	local g = grid(list, 2, 3, 272)
 	for i, p in packs.BUCKS_PACKS do
 		local grant = packs.packGrant(p, s.level)
 		local featured = p.tag ~= nil
-		local _, face = Ui.shadowed({ LayoutOrder = i, Parent = g }, { radius = 16, stroke = 3, drop = 4, dark = 0.25, color = if featured then Color3.fromHex("#fffde7") else Ui.WHITE, strokeColor = Color3.fromHex(if featured then "#ffca28" else "#e0e0e0") })
-		if p.tag then
-			ribbon(face, p.tag, { "#ffb02e", "#ff8f00" })
-		end
-		Ui.text({ Text = p.art, TextSize = 34, Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 40), Parent = face })
-		Ui.text({ Text = p.name, TextSize = 15, TextColor3 = LINE, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(6, 54), Size = UDim2.new(1, -12, 0, 20), Parent = face })
-		Ui.text({ Text = `💎 {Ui.commas(grant.bucks)}`, TextSize = 25, TextColor3 = Color3.fromHex("#1e5fbf"), Position = UDim2.fromOffset(0, 76), Size = UDim2.new(1, 0, 0, 32), Parent = face })
-		local bonus = if p.bonus > 0 then `+{math.floor(p.bonus / p.bucks * 100 + 0.5)}% bonus` else ""
-		Ui.text({ Text = bonus, Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Color3.fromHex(if p.bonus > 0 then "#2e7d32" else "#78909c"), Position = UDim2.fromOffset(0, 108), Size = UDim2.new(1, 0, 0, 18), Parent = face })
-		local extras = Ui.new("Frame", { Position = UDim2.fromOffset(4, 130), Size = UDim2.new(1, -8, 0, 20), BackgroundTransparency = 1, Parent = face }, {
-			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+		local _, face = Ui.shadowed({ LayoutOrder = i, Parent = g }, { radius = 18, stroke = 3, drop = 5, dark = 0.3, color = Ui.WHITE, strokeColor = if featured then Color3.fromHex("#ffb300") else LINE })
+		-- The art on a blue stage across the top half.
+		local stageF = Ui.new("Frame", { Name = "Stage", Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 0, 132), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = face }, {
+			Ui.corner(14),
+			Ui.gradient(if featured then "#ffd54f" else "#81d4fa", if featured then "#ff8f00" else "#1e5fbf"),
 		})
-		for j, t in { if grant.coins > 0 then `+ ${Ui.commas(grant.coins)}` else "", if grant.parts > 0 then `+ {grant.parts}⚙` else "" } do
-			if t ~= "" then
-				local w = Ui.textWidth(t, 13) + 12
-				local chip = Ui.new("Frame", { Size = UDim2.fromOffset(w, 20), BackgroundColor3 = Color3.fromHex("#fff3e0"), LayoutOrder = j, Parent = extras }, { Ui.corner(8) })
-				Ui.text({ Text = t, Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Color3.fromHex("#6d4c41"), Size = UDim2.fromScale(1, 1), Parent = chip })
+		rays(stageF, 46)
+		pile(stageF, i, 46)
+		amount(stageF, "bucks", Ui.commas(grant.bucks), 30, { Position = UDim2.fromOffset(0, 88), Size = UDim2.new(1, 0, 0, 38), ZIndex = 9, Stroke = 2.5, Shadow = 3 })
+		if p.tag then
+			ribbon(face, p.tag)
+		end
+		-- The bonus as a round green sticker on the stage's corner.
+		if p.bonus > 0 then
+			local pct = `+{math.floor(p.bonus / p.bucks * 100 + 0.5)}%`
+			local sticker = Ui.new("Frame", { Name = "Bonus", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -36, 0, 34), Size = UDim2.fromOffset(58, 58), Rotation = 12, BackgroundColor3 = Ui.WHITE, ZIndex = 7, Parent = face }, {
+				Ui.round(),
+				Ui.stroke(2.5),
+				Ui.gradient("#8ef05c", "#2fae35"),
+			})
+			Ui.text({ Text = pct, TextSize = 18, Size = UDim2.fromScale(1, 1), ZIndex = 7, Stroke = 1.5, StrokeColor = LINE, Shadow = 1.5, Parent = sticker })
+		end
+		-- What comes with it, for the player's level: coins and parts, bold, side by side.
+		local extras = Ui.new("Frame", { Position = UDim2.fromOffset(4, 146), Size = UDim2.new(1, -8, 0, 30), BackgroundTransparency = 1, Parent = face }, {
+			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+		})
+		for j, it in { { "coin", if grant.coins > 0 then `+{Ui.compact(grant.coins)}` else "" }, { "parts", if grant.parts > 0 then `+{grant.parts}` else "" } } do
+			if it[2] ~= "" then
+				local w = Ui.textWidth(it[2], 18) + 50
+				local chip = Ui.new("Frame", { Size = UDim2.fromOffset(w, 30), BackgroundColor3 = Color3.fromHex("#fff3e0"), LayoutOrder = j, Parent = extras }, { Ui.corner(10), Ui.stroke(2, Color3.fromHex("#ffb74d")) })
+				amount(chip, it[1], it[2], 18, { Size = UDim2.fromScale(1, 1), TextColor3 = Color3.fromHex("#6d4c41") })
 			end
 		end
-		buyButton(face, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -20, 0, 42) }, p, shop and shop.packs[p.id], buy)
+		buyButton(face, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.new(1, -20, 0, 54) }, p, shop and shop.packs[p.id], buy)
 	end
-
-	-- Free gems: where they come from without paying.
-	local free = Ui.new("Frame", { Name = "Free", Size = UDim2.new(1, 0, 0, 58), BackgroundColor3 = Ui.WHITE, LayoutOrder = 3, Parent = list }, {
-		Ui.corner(14),
-		Ui.stroke(2, LINE, 0.86),
-	})
-	Ui.text({ Text = "⭐", TextSize = 24, Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(32, 58), Parent = free })
-	Ui.text({ Text = "Free gems", TextSize = 17, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(50, 8), Size = UDim2.new(1, -60, 0, 22), Parent = free })
-	Ui.text({ Text = "⬆ Levels · 🎯 Goals · 🔥 Streaks", Body = true, TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(50, 30), Size = UDim2.new(1, -60, 0, 18), Parent = free })
 end
 
 -- A car on its coloured stage, with the PI and gems badges along the top.
@@ -171,23 +242,56 @@ local function stage(parent: Instance, car: any, props: { [string]: any }, big: 
 	props.Parent = parent
 	local st = Ui.new("Frame", props, { Ui.corner(12), Ui.gradient(t[1], t[2]) })
 	local lift = if big then 34 else 0
-	Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4 - lift), Size = UDim2.new(if big then 0.36 else 0.8, 0, 0, if big then 18 else 14), BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.6, Parent = st }, { Ui.round() })
+	-- Light rays in the car's glow colour behind it, and a gloss along the top.
+	rays(st, if big then 110 else 64)
+	for _, f in (st:FindFirstChild("Rays") :: Instance):GetChildren() do
+		(f :: Frame).BackgroundColor3 = Color3.fromHex(t[3])
+	end
+	Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4 - lift), Size = UDim2.new(if big then 0.36 else 0.8, 0, 0, if big then 18 else 14), BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.6, ZIndex = 2, Parent = st }, { Ui.round() })
 	local pic = Thumb.new("Cars", car.id, UDim2.new(1, 0, if big then 1 else 0.86, -lift), Color3.fromHex(car.colors[1]))
 	pic.AnchorPoint = Vector2.new(0.5, 1)
 	pic.Position = UDim2.new(0.5, 0, 1, -lift)
 	pic.BackgroundTransparency = 1
+	pic.ZIndex = 3
 	pic.Parent = st
 	return st
 end
 
-local function badge(parent: Instance, text: string, props: { [string]: any })
-	props.Size = UDim2.fromOffset(Ui.textWidth(text, 13) + 14, 22)
+-- A dark badge on a stage: an icon ("bolt" for PI, drawn; "bucks" for gems, baked) and a number.
+local function badge(parent: Instance, text: string, props: { [string]: any }, icon: string?)
+	local tw = Ui.textWidth(text, 16)
+	props.Size = UDim2.fromOffset(tw + 16 + (if icon then 22 else 0), 26)
 	props.BackgroundColor3 = Ui.BLACK
-	props.BackgroundTransparency = 0.45
+	props.BackgroundTransparency = 0.4
 	props.ZIndex = 4
 	props.Parent = parent
 	local b = Ui.new("Frame", props, { Ui.corner(9) })
-	Ui.text({ Text = text, TextSize = 13, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = b })
+	if icon == "bolt" then
+		Icons.draw("bolt", b, 18, Color3.fromHex("#ffd54f"), nil, UDim2.new(0, 6, 0.5, 0), Vector2.new(0, 0.5)).ZIndex = 4
+	elseif icon then
+		local g = Icons.picture(icon, b, 20) :: GuiObject
+		g.AnchorPoint = Vector2.new(0, 0.5)
+		g.Position = UDim2.new(0, 5, 0.5, 0)
+		g.ZIndex = 4
+	end
+	Ui.text({ Text = text, TextSize = 16, Position = UDim2.fromOffset(if icon then 22 else 0, 0), Size = UDim2.new(1, if icon then -22 else 0, 1, 0), ZIndex = 4, Parent = b })
+end
+
+-- The tier as a coloured pill (SUPER red, HYPER teal, PACK ONLY purple).
+local TIER_COLORS: { [string]: { string } } = {
+	Hyper = { "#4dd0e1", "#00838f" },
+	Super = { "#ff6b6b", "#c62828" },
+	New = { "#b48cff", "#5e35b1" },
+}
+local function tierPill(parent: Instance, tier: string, props: { [string]: any })
+	local text = string.upper(if tier == "New" then "Pack only" else tier)
+	local c = TIER_COLORS[tier] or TIER_COLORS.New
+	props.Size = UDim2.fromOffset(Ui.textWidth(text, 15) + 22, 24)
+	props.BackgroundColor3 = Ui.WHITE
+	props.Parent = parent
+	local f = Ui.new("Frame", props, { Ui.corner(12), Ui.stroke(2), Ui.gradient(c[1], c[2]) })
+	Ui.text({ Text = text, TextSize = 15, Size = UDim2.fromScale(1, 1), Stroke = 1.5, StrokeColor = LINE, ZIndex = props.ZIndex, Parent = f })
+	return f
 end
 
 -- The Car Packs tab: the showcase, then the super and hyper cards, then the street ones.
@@ -214,10 +318,17 @@ local function carsTab(list: Instance, shop: any, buy: (any) -> (), alive: () ->
 		local pi = data.performance(car, ZERO)
 		stage(hero, car, { Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 1, -12) }, true)
 		local tier = tierOf(pi)
-		badge(hero, tier:upper(), { Position = UDim2.fromOffset(16, 16) })
+		tierPill(hero, tier, { Position = UDim2.fromOffset(16, 16), ZIndex = 4 })
 		Ui.text({ Text = car.name, TextSize = 26, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16, 42), Size = UDim2.new(0.6, 0, 0, 32), ZIndex = 4, Stroke = 2.5, Shadow = 3, Parent = hero })
-		Ui.text({ Text = `{pi} PI   + {Ui.commas(p.bucks)} 💎`, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16, 76), Size = UDim2.new(0.6, 0, 0, 24), ZIndex = 4, Stroke = 2, Parent = hero })
-		buyButton(hero, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -36), Size = UDim2.fromOffset(150, 44), ZIndex = 5 }, p, shop and shop.packs[p.id], buy)
+		badge(hero, `{pi} PI`, { Position = UDim2.fromOffset(16, 80) }, "bolt")
+		badge(hero, `+{Ui.commas(p.bucks)}`, { Position = UDim2.fromOffset(Ui.textWidth(`{pi} PI`, 16) + 62, 80) }, "bucks")
+		if p.tag then
+			-- (Inside the showcase: the list would clip it above the top edge.)
+			local r = ribbon(hero, p.tag)
+			r.AnchorPoint = Vector2.new(1, 0)
+			r.Position = UDim2.new(1, -16, 0, 16)
+		end
+		buyButton(hero, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -36), Size = UDim2.fromOffset(180, 54), ZIndex = 5 }, p, shop and shop.packs[p.id], buy)
 		local dots = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.fromOffset(#top * 26, 16), BackgroundTransparency = 1, ZIndex = 5, Parent = hero }, {
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
@@ -245,35 +356,37 @@ local function carsTab(list: Instance, shop: any, buy: (any) -> (), alive: () ->
 	end)
 
 	local function cards(packList: { any }, order: number, cols: number)
-		local g = grid(list, order, cols, 230)
+		local g = grid(list, order, cols, 262)
 		for i, p in packList do
 			local car = data.carDef(p.car)
 			local pi = data.performance(car, ZERO)
 			local tier = tierOf(pi)
 			local info = shop and shop.packs[p.id]
 			local owned = info and info.owned
-			local _, face = Ui.shadowed({ LayoutOrder = i, Parent = g }, { radius = 16, stroke = 3, drop = 4, dark = 0.3, color = Color3.fromHex(if owned then "#eceff1" else "#ffffff"), strokeColor = Color3.fromHex(if p.tag then "#ffca28" else "#14213d") })
-			local st = stage(face, car, { Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 0, 120) })
-			badge(st, `{pi} PI`, { Position = UDim2.fromOffset(6, 6) })
-			badge(st, `+ {Ui.compact(p.bucks)} 💎`, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 6) })
+			local _, face = Ui.shadowed({ LayoutOrder = i, Parent = g }, { radius = 18, stroke = 3, drop = 5, dark = 0.3, color = Color3.fromHex(if owned then "#eceff1" else "#ffffff"), strokeColor = Color3.fromHex(if p.tag then "#ffb300" else "#14213d") })
+			local st = stage(face, car, { Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 0, 128) })
+			badge(st, `{pi}`, { Position = UDim2.fromOffset(6, 6) }, "bolt")
+			badge(st, `+{Ui.compact(p.bucks)}`, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 6) }, "bucks")
+			if p.tag then
+				ribbon(face, p.tag)
+			end
 			-- A long name shrinks to fit the card rather than losing its end.
-			local nameText = Ui.text({ Text = car.name, TextSize = 17, TextScaled = true, TextColor3 = LINE, Position = UDim2.fromOffset(6, 132), Size = UDim2.new(1, -12, 0, 20), Parent = face })
-			Ui.new("UITextSizeConstraint", { MaxTextSize = 17, MinTextSize = 11, Parent = nameText })
-			local tag = p.tag or (if tier == "New" then "Pack only" else tier)
-			Ui.text({ Text = tag:upper(), TextSize = 12, TextColor3 = Color3.fromHex(if p.tag then "#e65100" elseif tier == "Hyper" then "#00838f" elseif tier == "Super" then "#c62828" else "#5e35b1"), Position = UDim2.fromOffset(6, 154), Size = UDim2.new(1, -12, 0, 16), Parent = face })
-			buyButton(face, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -20, 0, 40) }, p, info, buy)
+			local nameText = Ui.text({ Text = car.name, TextSize = 21, TextScaled = true, TextColor3 = LINE, Position = UDim2.fromOffset(6, 136), Size = UDim2.new(1, -12, 0, 26), Parent = face })
+			Ui.new("UITextSizeConstraint", { MaxTextSize = 21, MinTextSize = 13, Parent = nameText })
+			tierPill(face, tier, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 163) })
+			buyButton(face, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.new(1, -20, 0, 52) }, p, info, buy)
 		end
 	end
-	heading(list, 2, "🔥 Super & Hyper", "#c62828")
+	heading(list, 2, "SUPER & HYPER", "#c62828", "trophy")
 	cards(top, 3, 4)
-	heading(list, 4, "🏁 Street", "#14213d")
+	heading(list, 4, "STREET", "#2263d6", "flag")
 	cards(street, 5, 3)
-	Ui.text({ Text = "One of each per account", Body = true, TextSize = 13, TextColor3 = Ui.MUTED, Size = UDim2.new(1, 0, 0, 22), LayoutOrder = 6, Parent = list })
 end
 
 -- Opens the Bank on a tab ("bank" for gems, "carpacks").
 function Bank.open(ctx: any, tab: string?): Instance
-	local overlay, _, body = Ui.panel(ctx.gui, if tab == "carpacks" then "Car Packs" else "Bank", { wide = true, onClose = ctx.close, bodyTop = 0 })
+	-- One Store, as a Roblox game's: car passes and gems, side by side.
+	local overlay, _, body = Ui.panel(ctx.gui, "Store", { wide = true, onClose = ctx.close, bodyTop = 0 })
 	local current = if tab == "carpacks" then "carpacks" else "bank"
 	local shop: any = nil
 	local list = Ui.scroller({ Name = "List", Position = UDim2.fromOffset(0, 58), Size = UDim2.new(1, 0, 1, -58), Parent = body })
@@ -312,14 +425,10 @@ function Bank.open(ctx: any, tab: string?): Instance
 		end
 	end
 
-	Ui.tabs(body, { { id = "bank", label = "💎 Gems" }, { id = "carpacks", label = "🚗 Car Packs" } }, current, function(id)
+	Ui.tabs(body, { { id = "carpacks", label = "Car Passes" }, { id = "bank", label = "Gems" } }, current, function(id)
 		current = id
-		local title = overlay:FindFirstChild("Title", true)
-		if title and title:IsA("TextLabel") then
-			Ui.setText(title, if id == "carpacks" then "Car Packs" else "Bank")
-		end
 		draw()
-	end)
+	end, { textSize = 20 })
 	draw()
 
 	-- Prices and what's owned, from the server; again whenever the town changes (a pack just landed).

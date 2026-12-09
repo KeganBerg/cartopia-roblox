@@ -73,6 +73,8 @@ Ui.COLORS = {
 	white = { "#ffffff", "#e3ecf7" },
 	grey = { "#eceff1", "#eceff1" },
 	gold = { "#ffe066", "#f0a400" },
+	-- The Robux Store button and price buttons: Roblox's own buy green, brighter at the top.
+	robux = { "#62f27a", "#0f9e3a" },
 	-- The Crate Depot's open buttons (crates.css .crate-open.gem, .crate-open.ten).
 	gem = { "#4fc3f7", "#1565c0" },
 	ten = { "#ab47bc", "#6a1b9a" },

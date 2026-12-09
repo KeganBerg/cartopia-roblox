@@ -308,6 +308,18 @@ function Hud.start()
 		return flyTo[res]
 	end
 
+	-- ── The Robux Store: a big green button under the counters, shining now and then, like the
+	-- store button of a Roblox hit. Opens the Store on its passes (the gems pill opens it on gems).
+	-- Shown once real-money buys are open (Bank.unlocked: tutorial done, a Crew House).
+	local robuxStore = Ui.new("Frame", { Name = "RobuxStore", Position = UDim2.fromOffset(4, 184), Size = UDim2.fromOffset(84, 96), BackgroundTransparency = 1, Visible = false, Parent = left })
+	local _, robuxFace = Ui.button({ Name = "Tile", Position = UDim2.fromOffset(6, 0), Size = UDim2.fromOffset(72, 72), Parent = robuxStore }, "robux", function()
+		openPanel("carpacks")
+	end, { radius = 20, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6, shade = 0.82 })
+	Icons.draw("robux", robuxFace, 46, Ui.WHITE, Color3.fromHex("#16a540"), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	Ui.shine(robuxFace, 3.2)
+	robuxFace:SetAttribute("Tip", "Store")
+	Ui.text({ Text = "STORE", TextSize = 18, Position = UDim2.fromOffset(-8, 74), Size = UDim2.new(1, 16, 0, 20), Shadow = 2, Stroke = 1.5, StrokeColor = LINE, Parent = robuxStore })
+
 	-- ── Top middle: town name, MY CARS, the goal tracker ──────────────────────────────────────
 	local center = Ui.new("Frame", { Name = "Center", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(420, 120), BackgroundTransparency = 1, Parent = root }, {
 		Ui.new("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 0) }),
@@ -750,6 +762,7 @@ function Hud.start()
 		carsShadow.Visible = not visiting and on("cars")
 		trophyShadow.Visible = on("trophies")
 		shopButton.Visible = on("shop")
+		robuxStore.Visible = Bank.unlocked(s)
 		carsButton.Visible = on("cars")
 		editButton.Visible = on("edit")
 		if g then
