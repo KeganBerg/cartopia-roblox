@@ -685,6 +685,176 @@ return {
 				},
 			},
 		},
+		features = {
+			id = 0,
+			regions = {
+				["advent-open"] = {
+					start = 0.28,
+					length = 1.88,
+				},
+				aura = {
+					start = 2.38,
+					length = 1.28,
+				},
+				["ball-kick"] = {
+					start = 3.88,
+					length = 0.4,
+				},
+				boss = {
+					start = 4.5,
+					length = 3.08,
+				},
+				["car-wash"] = {
+					start = 7.8,
+					length = 2.6,
+				},
+				confetti = {
+					start = 10.62,
+					length = 1.18,
+				},
+				["event-bell"] = {
+					start = 12.02,
+					length = 2.28,
+				},
+				goal = {
+					start = 14.52,
+					length = 3.08,
+				},
+				["hub-crowd-loop"] = {
+					start = 18.34,
+					length = 16,
+					loop = true,
+				},
+				["key-found"] = {
+					start = 35.12,
+					length = 1.68,
+				},
+				["luck-up"] = {
+					start = 37.02,
+					length = 1.38,
+				},
+				["paint-spray"] = {
+					start = 38.62,
+					length = 1.39,
+				},
+				potion = {
+					start = 40.23,
+					length = 1.48,
+				},
+				["roll-pull"] = {
+					start = 41.93,
+					length = 0.98,
+				},
+				["roll-reveal-celestial"] = {
+					start = 43.13,
+					length = 3.88,
+				},
+				["roll-reveal-common"] = {
+					start = 47.23,
+					length = 0.88,
+				},
+				["roll-reveal-divine"] = {
+					start = 48.33,
+					length = 4.88,
+				},
+				["roll-reveal-epic"] = {
+					start = 53.43,
+					length = 2.08,
+				},
+				["roll-reveal-legendary"] = {
+					start = 55.73,
+					length = 2.88,
+				},
+				["roll-reveal-mythic"] = {
+					start = 58.83,
+					length = 3.48,
+				},
+				["roll-reveal-rare"] = {
+					start = 62.53,
+					length = 1.48,
+				},
+				["roll-reveal-uncommon"] = {
+					start = 64.23,
+					length = 1.08,
+				},
+				["roll-riser"] = {
+					start = 65.53,
+					length = 1.68,
+				},
+				["roll-shiny"] = {
+					start = 67.43,
+					length = 1.48,
+				},
+				["roll-tick"] = {
+					start = 69.13,
+					length = 0.16,
+				},
+				["shop-bell"] = {
+					start = 69.51,
+					length = 1.38,
+				},
+				shout = {
+					start = 71.11,
+					length = 1.48,
+				},
+				["snow-hit"] = {
+					start = 72.81,
+					length = 0.4,
+				},
+				["snow-throw"] = {
+					start = 73.43,
+					length = 0.45,
+				},
+				sparkle = {
+					start = 74.1,
+					length = 0.88,
+				},
+				["stunt-perfect"] = {
+					start = 75.2,
+					length = 1.28,
+				},
+				["stunt-trick"] = {
+					start = 76.7,
+					length = 0.72,
+				},
+				title = {
+					start = 77.64,
+					length = 2.68,
+				},
+				["trade-cancel"] = {
+					start = 80.54,
+					length = 0.88,
+				},
+				["trade-done"] = {
+					start = 81.64,
+					length = 1.88,
+				},
+				["trade-put"] = {
+					start = 83.74,
+					length = 0.2,
+				},
+				["trade-ready"] = {
+					start = 84.16,
+					length = 0.58,
+				},
+				["trade-request"] = {
+					start = 84.96,
+					length = 1.58,
+				},
+				["trade-tick"] = {
+					start = 86.76,
+					length = 0.23,
+				},
+				["trade-unready"] = {
+					start = 87.21,
+					length = 0.58,
+				},
+				whistle = {
+					start = 88.01,
+					length = 1.48,
+				},
+			},
+		},
 		voice = {
 			id = 118039442784814,
 			regions = {

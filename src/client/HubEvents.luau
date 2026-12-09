@@ -205,6 +205,13 @@ local function puff(at: Vector3, snow: boolean)
 	p.Size = Vector3.new(1.5, 1.5, 1.5)
 	p.CFrame = CFrame.new(at)
 	p.Parent = workspace
+	safe(function()
+		if snow then
+			Sfx.event.hit(p)
+		else
+			Sfx.play("arcade-splash", { at = p, volume = 0.6 })
+		end
+	end)
 	local tw = TweenService:Create(p, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(6, 6, 6), Transparency = 1 })
 	tw.Completed:Connect(function()
 		p:Destroy()
@@ -252,6 +259,9 @@ local function addBall(e: any)
 	local at = Vector3.new(e.p[1], e.p[2], e.p[3])
 	p.CFrame = CFrame.new(at)
 	p.Parent = folder
+	safe(function()
+		Sfx.play("snow-throw", { at = p })
+	end)
 	balls[e.id] = { part = p, p0 = e.p, v = e.v, t0 = e.t0, by = e.by, last = at }
 end
 
@@ -311,7 +321,11 @@ local function splat(by: string)
 	tw:Play()
 	toast(`💥 SPLAT! {by} got you!`)
 	safe(function()
-		Sfx.error()
+		if snow then
+			Sfx.event.hit()
+		else
+			Sfx.arcade.splash()
+		end
 	end)
 end
 
@@ -352,6 +366,10 @@ local function readInfo()
 		return HttpService:JSONDecode(raw)
 	end)
 	if ok and type(v) == "table" then
+		-- The event bell when one starts (not on joining part way through one).
+		if info and v.phase == "live" and (info.phase ~= "live" or info.id ~= v.id) then
+			safe(Sfx.event.bell)
+		end
 		info = v
 	end
 end

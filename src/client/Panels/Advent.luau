@@ -246,6 +246,8 @@ function Advent.open(ctx: any): Instance
 		local at = Juice.centerOf(from)
 		-- The door swings open (squashes flat on its hinge), then the card pops.
 		local fs = Motion.scaleOf(from)
+		-- Paper tearing, then sleigh bells (Sounds/Sfx advent-open).
+		UIMotion.playSfx("advent-open")
 		if Motion.live() then
 			Motion.tween(fs, 0.18, { Scale = 1.18 }, "Quad")
 			task.wait(0.16)
@@ -260,7 +262,9 @@ function Advent.open(ctx: any): Instance
 		if gift.big then
 			Juice.celebrate(if day == Shared.LAST then 3 else 2)
 		end
-		UIMotion.playSfx("reward")
+		if gift.big then
+			UIMotion.playSfx("reward")
+		end
 
 		local dim = Ui.new("TextButton", { Name = "Reveal", Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#0a1630"), BackgroundTransparency = 0.35, ZIndex = 40, Parent = sheet })
 		dim:SetAttribute("NoMotion", true)

@@ -47,6 +47,8 @@ require(script.Hud).start()
 require(script.Trials).start()
 -- The hub's hourly events: the next-event pill, the snowball fight's throwing (server/HubEvents).
 require(script.HubEvents).start()
+-- The Hub's crowd and Car Soccer's ball and goals (client/HubSounds).
+require(script.HubSounds).start()
 -- Golden Keys hidden round the world (server/GoldenKeys decides when one is found).
 require(script.GoldenKeys).start()
 require(script.Auras).start()

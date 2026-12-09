@@ -480,6 +480,14 @@ function Roll.open(ctx: any): Instance
 				table.insert(pool, { m, t })
 			end
 		end
+		-- The lever (not on every Auto roll), and a riser under the last stretch before a big pull.
+		if not quick then
+			Sfx.roll.pull()
+		end
+		if tier.x >= 2500 or shiny then
+			local rise = math.min(spin, 1.5)
+			task.delay(spin - rise, Sfx.roll.riser, rise)
+		end
 		local start = os.clock()
 		local nextAt = 0
 		while alive and os.clock() - start < spin do
@@ -490,7 +498,7 @@ function Roll.open(ctx: any): Instance
 				tierLabel.Text = string.upper(pick[2].name)
 				tierLabel.TextColor3 = Color3.fromHex(pick[2].color)
 				nameLabel.TextColor3 = Ui.WHITE
-				Sfx.wheel.tick(1 - t)
+				Sfx.roll.tick(1 - t)
 				nextAt = os.clock() + 0.04 + t * t * 0.22
 			end
 			task.wait()
@@ -596,10 +604,11 @@ function Roll.open(ctx: any): Instance
 				sheet.Position = home
 			end)
 		end
-		if fx.sfx > 0 or not got.dupe then
-			Sfx.crate.reveal(math.max(fx.sfx, if got.dupe then 0 else 1))
+		-- Each tier has its own sting, bigger the rarer (Sounds/Sfx roll-reveal-*); a shiny sparkles on top.
+		Sfx.roll.reveal(tier.id)
+		if shiny then
+			task.delay(0.2, Sfx.roll.shiny)
 		end
-		Sfx.wheel.win(fx.wheel)
 		if fx.rainbow or (shiny and shiny.id ~= "gold") then
 			task.spawn(function()
 				local t0 = os.clock()
@@ -695,7 +704,7 @@ function Roll.open(ctx: any): Instance
 			info = got
 			draw()
 			local p = RollOdds.potion(id)
-			Sfx.reward()
+			Sfx.roll.potion()
 			setResult(`{p.icon} {p.name} on! Luck is now {times(got.luck.total)}.`, true)
 		else
 			setResult(WHY[got] or "That didn't work. Try again.")
@@ -753,7 +762,8 @@ local function shout(gui: Instance, s: any)
 	local who = if s.id == Players.LocalPlayer.UserId then "You" else tostring(s.name)
 	Ui.text({ Text = `🎉 {who} pulled a 1 in {RollOdds.commas(s.x)} {s.car}{if s.kind == "auras" then " aura" elseif s.kind == "skins" then " skin" else ""}!`, TextSize = 18, TextScaled = true, ZIndex = 51, Position = UDim2.fromOffset(10, 6), Size = UDim2.new(1, -20, 0, 30), TextColor3 = color, Stroke = 1.5, StrokeColor = Ui.BLACK, Parent = b })
 	Ui.text({ Text = `🍀 Everyone here gets x{RollOdds.SERVER_LUCK} luck for {math.floor((s.seconds or 180) / 60)} minutes!`, Body = true, Weight = "heavy", TextSize = 14, ZIndex = 51, Position = UDim2.fromOffset(10, 36), Size = UDim2.new(1, -20, 0, 20), TextColor3 = Ui.WHITE, Parent = b })
-	Sfx.notify()
+	Sfx.roll.shout()
+	task.delay(1.2, Sfx.roll.luckUp)
 	TweenService:Create(b, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Position = UDim2.new(0.5, 0, 0, 70) }):Play()
 	task.delay(6, function()
 		if b.Parent then
