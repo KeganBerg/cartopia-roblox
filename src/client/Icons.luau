@@ -321,20 +321,21 @@ DRAW.sort = function(c)
 end
 
 -- Full-colour coin: the web's CoinIcon, a gold coin with a $.
--- The Robux mark: a thick hexagon (points up and down) with a square window in the middle.
+-- The Robux mark: a solid hexagon (points up and down) with a hexagon hole, and a square in
+-- the hole with its own window. Each hexagon is three bars turned 0, 60 and 120 degrees: sharp
+-- corners, no rings or round ends.
+local function hexagon(c: Ctx, r: number, color: Color3?, z: number)
+	local w = r * math.sqrt(3) -- flat side to flat side
+	for _, rot in { 0, 60, 120 } do
+		part(c, 12 - w / 2, 12 - r / 2, w, r, 0, rot, color).ZIndex = z
+	end
+end
+-- (Explicit ZIndex on every layer: same-ZIndex siblings have no reliable draw order.)
 DRAW.robux = function(c)
-	local pts = {}
-	for i = 0, 5 do
-		local a = math.rad(-90 + 60 * i)
-		table.insert(pts, { 12 + 9.4 * math.cos(a), 12 + 9.4 * math.sin(a) })
-	end
-	for i = 1, 6 do
-		local a, b = pts[i], pts[i % 6 + 1]
-		bar(c, a[1], a[2], b[1], b[2], 4.4)
-	end
-	-- The square window, outlined.
-	part(c, 8.6, 8.6, 6.8, 6.8, 0.8)
-	part(c, 10.5, 10.5, 3, 3, 0.4, 0, c.cut)
+	hexagon(c, 11.5, nil, 1)
+	hexagon(c, 8, c.cut, 2)
+	part(c, 9.1, 9.1, 5.8, 5.8, 0.4).ZIndex = 3
+	part(c, 10.9, 10.9, 2.2, 2.2, 0, 0, c.cut).ZIndex = 4
 end
 
 DRAW.coin = function(c)
