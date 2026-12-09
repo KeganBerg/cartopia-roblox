@@ -69,7 +69,12 @@ local function setup()
 			ghost = require("../src/server/Modes/Ghost"),
 			tour = require("../src/server/Modes/Tour"),
 			event = require("../src/server/Modes/Event"),
+			boss = require("../src/server/Modes/Boss"),
 		},
+		bosses = require("../src/shared/Bosses"),
+		bossClaims = require("../src/server/BossClaims").new(nil, function()
+			return 1700000000 + t
+		end),
 		ghosts = ghosts,
 		people = function(userId)
 			local out = {}
@@ -82,6 +87,9 @@ local function setup()
 		end,
 		boards = {
 			trial = require("../src/server/Boards").new("Trial", nil, function()
+				return t
+			end),
+			boss = require("../src/server/Boards").new("Boss", nil, function()
 				return t
 			end),
 		},
@@ -332,6 +340,70 @@ return function(test)
 		assert(wins == events.EVENT_RACES, `won {wins}`)
 		local again, why = races:start(1, "event", nil)
 		assert(again == nil and why:find("next week"), tostring(why))
+	end)
+
+	test("races: the weekly boss is a best-of-three at the perfect-run edge, paid once a week", function()
+		require("../src/server/Modes/Boss").reset()
+		local races, towns, wait = setup()
+		local store = require(G .. "store")
+		local trial = require(G .. "trial")
+		local events = require(G .. "events")
+		local raceCar = require(G .. "raceCar")
+		local fairPi = require(G .. "fairPi")
+		local Bosses = require("../src/shared/Bosses")
+		local week = trial.trialWeek()
+		local b = Bosses.forWeek(week)
+		towns:_with(1, function()
+			store.useGame.setState({ fuel = 1000 })
+		end)
+		local before = towns:snapshot(1).save
+		local base = raceCar.carPi(raceCar.bestCar(before.cars))
+		local page = races:list(1, "boss", nil)
+		assert(page and page.boss == b.id and page.wins == 0 and page.losses == 0 and not page.slain, "page")
+		assert(page.prize.coins == events.eventBonus(base) * Bosses.PRIZE.coinsX, "prize")
+
+		-- Two losses (never launching) lose the series.
+		for i = 1, 2 do
+			local started = assert(races:start(1, "boss", nil))
+			assert(started.rival.id == `boss-{b.id}-{i - 1}` and started.venue.id == b.venue, started.rival.id)
+			assert(started.rival.shift == 1 and started.rival.skill ~= nil, "perfect shifts and a skill")
+			wait(60)
+			local result = assert(races:finish(1, {}))
+			assert(not result.won and result.boss.losses == i, "a loss")
+			assert(result.boss.state == (if i == 2 then "lost" else "on"), result.boss.state)
+		end
+		assert(races:list(1, "boss", nil).losses == 0, "a new series after a lost one")
+
+		-- Good driving wins a series (two wins before two losses) and the prize, once.
+		local function series(): any
+			local last
+			for _ = 1, 3 do
+				local started = assert(races:start(1, "boss", nil))
+				local myPi = started.spec.myPi
+				assert(started.rival.pi <= myPi, `boss PI {started.rival.pi} at or under the car's {myPi}`)
+				if b.dist == "quarter" then
+					assert(started.rival.pi == fairPi.fairRivalPi(250, myPi, 1, started.rival.skill), "the perfect-run edge")
+				end
+				local run = drive(started.spec)
+				wait(60)
+				last = assert(races:finish(1, run.events))
+				if last.boss.state ~= "on" then
+					break
+				end
+			end
+			return last
+		end
+		local coins, bucks = towns:snapshot(1).save.coins, towns:snapshot(1).save.bucks
+		local crates = #(towns:snapshot(1).save.freeCrates or {})
+		local won = series()
+		assert(won.boss.state == "won", `series {won.boss.state} {won.boss.wins}-{won.boss.losses}`)
+		assert(won.boss.prize and won.boss.place == 1, "prize and board")
+		local save = towns:snapshot(1).save
+		assert(save.coins >= coins + won.boss.prize.coins and save.bucks == bucks + Bosses.PRIZE.bucks, "paid coins and gems")
+		assert(#(save.freeCrates or {}) == crates + Bosses.PRIZE.crates, "gold crate")
+		assert(races:list(1, "boss", nil).slain, "slain this week")
+		local again = series()
+		assert(again.boss.state == "won" and again.boss.prize == nil, "no second prize this week")
 	end)
 
 	test("races: the Daily Run races the day's loaner against par and pays the first run", function()

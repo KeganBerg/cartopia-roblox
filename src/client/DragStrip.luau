@@ -642,7 +642,8 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		line(`Launch {launchWord}  ·  Perfect {res.perfect}/{math.max(res.shifts, 1)}  ·  Top {race.kmh(res.top)} km/h`, y, 15, Ui.MUTED, { Body = true })
 		y += 30
 		local coins = res.coins or 0
-		local loot = if coins < 0 then `💸 -{money(-coins)}` else `💵 +{money(coins)}`
+		-- (No coins line on a race that pays none, the weekly boss's.)
+		local loot = if coins < 0 then `💸 -{money(-coins)}` elseif coins > 0 then `💵 +{money(coins)}` else ""
 		if (res.bucks or 0) > 0 then
 			loot ..= `   💎 +{res.bucks}`
 		end
@@ -657,7 +658,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		end
 		-- A solo run pays nothing, so it shows no loot.
 		if coins ~= 0 or (res.bucks or 0) > 0 or (res.trophies or 0) > 0 or (res.xp or 0) > 0 then
-			line(loot, y, 22, Ui.INK)
+			line((string.gsub(loot, "^%s+", "")), y, 22, Ui.INK)
 			y += 40
 		end
 		-- A paint rival's colour, won (PaintRivals.tsx PaintPrizePopup).

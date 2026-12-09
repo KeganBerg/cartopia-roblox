@@ -7,6 +7,7 @@
 -- The rivals and prizes come from the server (server/Races), which also starts the race and pays
 -- it.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
@@ -27,6 +28,7 @@ local Mastery = require(script.Parent.Mastery)
 local tour = require(Game.tour) :: any
 local events = require(Game.events) :: any
 local trial = require(Game.trial) :: any
+local Bosses = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Bosses")) :: any
 local rivals = require(Game.rivals) :: any
 local distance = require(Game.distance) :: any
 local fairRace = require(Game.fairRace) :: any
@@ -996,6 +998,23 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local trialBest = PAGES.trial and PAGES.trial.last and PAGES.trial.last.week == week and PAGES.trial.last.board.me
 		chip(trialFace, `{if trialBest then string.format("⏱️ %.3fs", trialBest.t) else "⏱️ --"} · ⏳ {trial.shortLeft(data.msToNextWeek())}`, { AnchorPoint = Vector2.new(if phone then 1 else 0, 1), Position = if phone then UDim2.new(1, -10, 1, -12) else UDim2.new(0, 10, 1, -12) })
 		y += tileH + TG + 4
+
+		-- The weekly boss (RacePages/Boss): a full-width night tile with the boss's car.
+		if PAGES.boss then
+			local boss = Bosses.forWeek(week)
+			local bossCar = data.carDef(boss.car)
+			local bossFace = hubTile(at(1, 0, 1, y, tileH), "Boss", function()
+				show("boss")
+			end)
+			scene(bossFace, { night = true, horizon = 0.5, hills = "#3a1020", groundTop = "#3b2a33", groundBottom = "#1a1016", cars = { { model = bossCar.id, color = boss.color } }, carsAt = 0.8, carsH = 0.5 })
+			local glow = Ui.new("Frame", { Name = "BossGlow", BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex(boss.color), BackgroundTransparency = 0.72, ZIndex = 2, Parent = bossFace })
+			Ui.new("UIGradient", { Rotation = 0, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(0.6, 0.8), NumberSequenceKeypoint.new(1, 1) }), Parent = glow })
+			hubTag(bossFace, "👹 WEEKLY BOSS", "#e53935")
+			title(bossFace, `{boss.icon} {boss.name}`, 46, 22)
+			local slain = Players.LocalPlayer and Players.LocalPlayer:GetAttribute("BossSlayer") == week
+			chip(bossFace, if slain then `✔ Beaten · ⏳ {trial.shortLeft(data.msToNextWeek())}` else `{boss.title} · Best of {Bosses.BEST_OF} · ⏳ {trial.shortLeft(data.msToNextWeek())}`, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -12) })
+			y += tileH + TG + 4
+		end
 
 		-- ── The small buttons (.rm-mini): blue game buttons with a coloured icon disc ──────────────
 		-- A mode with its own page opens it; modes still to come show the next one locked with the

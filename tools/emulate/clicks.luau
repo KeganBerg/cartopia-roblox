@@ -176,6 +176,10 @@ local races = emu.require(SSS.Server.Races).new(towns, {
 	distance = emu.require(G.distance),
 	DragRace = emu.require(RS.Shared.DragRace),
 	tourRivals = emu.require(RS.Shared.TourRivals),
+	bosses = emu.require(RS.Shared.Bosses),
+	bossClaims = emu.require(SSS.Server.BossClaims).new(nil, function()
+		return NOW // 1000
+	end),
 	random = {
 		NextNumber = function()
 			seed = (seed * 1103515245 + 12345) % 2147483648
@@ -201,6 +205,9 @@ local races = emu.require(SSS.Server.Races).new(towns, {
 	end,
 	boards = {
 		trial = emu.require(SSS.Server.Boards).new("Trial", nil, function()
+			return raceClock
+		end),
+		boss = emu.require(SSS.Server.Boards).new("Boss", nil, function()
 			return raceClock
 		end),
 	},
@@ -3978,6 +3985,51 @@ do
 	print(`pro tour: {towns:snapshot(1).save.tour or 0} races won`)
 	pageRace("event", "Event")
 	print(`weekly event: {store.useGame.getState().event and store.useGame.getState().event.won or 0} won`)
+	-- The weekly boss: the intro plays (a tap skips it), then the first race of the series.
+	do
+		local f, _, res = runRace("boss", { [60] = true }, function()
+			-- The boss's tile on the front page, scrolled to.
+			topUp()
+			hud.ctx.close()
+			hud.openPanel("race", "hub")
+			Emu.resumeWaits()
+			local sc = hud.gui:FindFirstChild("Hub", true)
+			local tile = find(hud.gui, function(d)
+				return d.Name == "Boss" and d:FindFirstAncestor("Canvas") ~= nil
+			end)
+			if sc and tile then
+				sc.CanvasPosition = roblox.Vector2.new(0, math.max(0, tile.Position.Y.Offset - 220))
+			end
+			shot("page-boss-hub", nil)
+			hubPage("boss", "Boss")
+			for _ = 1, 5 do
+				Emu.resumeWaits()
+			end
+			shot("page-boss-page", nil)
+			local b = find(hud.gui, function(d)
+				return d:IsA("TextButton") and d.Visible and string.find(label(d), "Race", 1, true) ~= nil and d:FindFirstAncestor("Series") ~= nil
+			end)
+			assert(b, `no race button on the boss page ({table.concat(calls, ", ")})`)
+			-- The intro (played only in a running game), drawn here by hand.
+			local page = emu.require(client.RacePages.Boss)
+			local bosses = emu.require(RS.Shared.Bosses)
+			page.intro(hud.root, bosses.LIST[1], function() end)
+			for _ = 1, 80 do
+				Emu.resumeWaits()
+			end
+			local intro = find(hud.gui, function(d)
+				return d.Name == "BossIntro"
+			end)
+			assert(intro, "no boss intro")
+			shot("page-boss-intro", nil)
+			signalFor(intro, "Activated"):Fire()
+			signalFor(b, "Activated"):Fire()
+			Emu.resumeWaits()
+		end)
+		print(`boss: {f} frames; card: {cardText(res)}`)
+		print(`boss calls: {table.concat(calls, ", ")} {table.concat(handlerErrors, "; ")}`)
+		closeRace()
+	end
 	towns:_with(1, function()
 		store.useGame.setState({ campaign = before })
 	end)
