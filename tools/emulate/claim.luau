@@ -78,6 +78,18 @@ local c = game.Workspace.CurrentCamera
 local look = c.Focus.Position
 print(`fly-over: camera {math.floor((c.CFrame.Position - look).Magnitude)} studs from the plot at {look}`)
 assert((c.CFrame.Position - look).Magnitude < 800, "the camera stands too far back (slow PCs stop drawing the world)")
+-- The FREE PLOT tag hangs straight over the beam, wherever the camera turns: its board's offset
+-- turns with whatever it's on, and the beam is a cylinder laid on its side (2026-12-09 the tag
+-- drifted off sideways and circled the beam).
+do
+	local beam = game.Workspace.ClaimBeacon:FindFirstChild("Beam", true)
+	local board = game.Workspace.ClaimBeacon:FindFirstChild("Tag", true)
+	local a = board.Adornee
+	local at = a.CFrame:PointToWorldSpace(board.StudsOffsetWorldSpace)
+	local b = beam.CFrame.Position
+	assert(math.abs(at.X - b.X) < 0.5 and math.abs(at.Z - b.Z) < 0.5, `the tag sits {math.floor((Vector3.new(at.X, 0, at.Z) - Vector3.new(b.X, 0, b.Z)).Magnitude)} studs off the beam`)
+	assert(at.Y > b.Y + beam.Size.X / 2, "the tag should float over the beam's top")
+end
 -- Its 3D scene near the plot (the town world as built; car/building meshes aren't in the sandbox).
 local parts = {}
 for _, d in game.Workspace:GetDescendants() do
