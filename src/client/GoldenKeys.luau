@@ -13,6 +13,7 @@ local TweenService = game:GetService("TweenService")
 local Keys = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GoldenKeys")) :: any
 local Ui = require(script.Parent.Ui)
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
+local Juice = require(script.Parent.Juice)
 
 local GoldenKeys = {}
 
@@ -173,10 +174,17 @@ local function sync()
 	known = found
 	if #fresh > 0 then
 		local n = Keys.count(found)
+		-- Gold sparkles where the key was, and paper on screen (client/Juice).
+		local spot = Juice.playerSpot()
+		if spot then
+			Juice.world(spot, { big = true, size = 10 })
+		end
 		if n >= Keys.TOTAL then
+			Juice.celebrate(3)
 			Sfx.win()
 			toast(`👑 All {Keys.TOTAL} Golden Keys! You're a {Keys.TITLE}!`, true)
 		else
+			Juice.confetti(nil, { count = 26, power = 0.8 })
 			Sfx.coin()
 			toast(`🔑 Golden Key found! {n} / {Keys.TOTAL}`)
 		end

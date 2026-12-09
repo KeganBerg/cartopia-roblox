@@ -14,6 +14,7 @@ local Ui = require(script.Parent.Ui)
 local Icons = require(script.Parent.Icons)
 local Thumb = require(script.Parent.Thumb)
 local Fly = require(script.Parent.Fly)
+local Juice = require(script.Parent.Juice)
 local Paint = require(ReplicatedStorage.Shared.Models.Paint)
 
 local Goals = {}
@@ -350,8 +351,13 @@ local function row(ctx: any, list: Instance, order: number, o: RowOpts)
 		at.Size = UDim2.fromOffset(66, 28)
 		local button: GuiObject
 		_, button = Ui.buy(at, "Collect", "green", function()
-			-- The reward flies off the button into the HUD's counters.
+			-- The reward flies off the button into the HUD's counters, with a sparkle and a pop of paper.
 			Fly.from(ctx, button, o.pay)
+			Juice.sparkles(button, { count = 6 })
+			local at = Juice.centerOf(button)
+			if at then
+				Juice.confetti(at, { count = 16, power = 0.5, spread = 1.4 })
+			end
 			o.onClaim()
 		end, 14)
 	else
@@ -559,6 +565,11 @@ local function tasksTab(ctx: any, list: Instance, s: any, period: string): numbe
 		local button: GuiObject
 		_, button = Ui.buy(at, "Open", "green", function()
 			Fly.from(ctx, button, { coins = chestPay.coins, xp = data.chestXp(period, s.level), bucks = qp.chest.bucks, parts = qp.chest.parts })
+			Juice.sparkles(button, { count = 8 })
+			local at = Juice.centerOf(button)
+			if at then
+				Juice.confetti(at, { count = 28, power = 0.7, spread = 1.4 })
+			end
 			Remote.act("claimChest", period)
 		end, 14)
 	else

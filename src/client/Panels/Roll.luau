@@ -17,6 +17,7 @@ local Ui = require(script.Parent.Parent.Ui)
 local Remote = require(script.Parent.Parent.Remote)
 local Thumb = require(script.Parent.Parent.Thumb)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
+local Juice = require(script.Parent.Parent.Juice)
 local RollOdds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RollOdds")) :: any
 local Data = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("data")) :: any
 
@@ -428,6 +429,12 @@ function Roll.open(ctx: any): Instance
 		end
 		if fx.flash then
 			flash(ctx.gui, if shiny then Color3.fromHex(shiny.color) else color, got.x >= 25000)
+		end
+		-- Paper for a new car or a rare pull, more the rarer it is (client/Juice).
+		if tier.x >= 250 then
+			Juice.celebrate(if tier.x >= 25000 then 3 elseif tier.x >= 2500 then 2 else 1)
+		elseif not got.dupe and not quick then
+			Juice.confetti(nil, { count = 24, power = 0.7 })
 		end
 		if fx.shake > 0 then
 			shakeCamera(fx.shake, 0.4 + fx.shake * 0.05)

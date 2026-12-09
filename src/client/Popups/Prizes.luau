@@ -27,6 +27,7 @@ local Remote = require(script.Parent.Parent.Remote)
 local Kit = require(script.Parent.Kit)
 local Thumb = require(script.Parent.Parent.Thumb)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
+local Juice = require(script.Parent.Parent.Juice)
 
 local Prizes = {}
 
@@ -400,6 +401,12 @@ SHOW.gpPrize = function(ctx, prize, close)
 	box.Activated:Connect(function()
 		wobble = false
 		Sfx.win()
+		-- The box bursts: paper and sparkles from where it stood (client/Juice).
+		local at = Juice.centerOf(box)
+		if at then
+			Juice.confetti(at, { count = 40, power = 0.9 })
+			Juice.sparkles(at, { count = 8, spread = 2.5 })
+		end
 		-- Everything drawn on the card, not its corner and edge.
 		for _, d in card:GetChildren() do
 			if d:IsA("GuiObject") then
