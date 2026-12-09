@@ -162,8 +162,13 @@ local function buildStreet(world: Model, last: number)
 				local body = part({ Name = "Shop", Size = Vector3.new(depth, h, w - 0.12) * S, CFrame = CFrame.new((front + sd * depth / 2) * S, h / 2 * S, mid * S), Color = col:Lerp(hex("#1d2340"), 0.35) }, c)
 				-- Roof trim and the glowing shop window with its awning.
 				part({ Name = "Trim", Size = Vector3.new(depth + 0.1, 0.14, w - 0.02) * S, CFrame = CFrame.new((front + sd * depth / 2) * S, (h + 0.07) * S, mid * S), Color = col:Lerp(hex("#141a33"), 0.55) }, c)
-				-- A rooftop box, so the roofs seen from above aren't bare.
-				part({ Name = "RoofBox", Size = Vector3.new(0.6, 0.3, 0.7) * S, CFrame = CFrame.new((front + sd * (0.6 + rnd(seed + 5) * 0.8)) * S, (h + 0.29) * S, (mid + (rnd(seed + 6) - 0.5) * (w - 1)) * S), Color = hex("#5b6487") }, c)
+				-- A low wall round the roof in the shop's colour, so roofs seen from above read as tops
+				-- of buildings, not flat tiles.
+				local rim = col:Lerp(Color3.new(1, 1, 1), 0.15)
+				for _, e in { -1, 1 } do
+					part({ Name = "Rim", Size = Vector3.new(0.12, 0.16, w - 0.12) * S, CFrame = CFrame.new((front + sd * depth / 2 + e * (depth / 2 - 0.06)) * S, (h + 0.22) * S, mid * S), Color = rim }, c)
+					part({ Name = "Rim", Size = Vector3.new(depth, 0.16, 0.12) * S, CFrame = CFrame.new((front + sd * depth / 2) * S, (h + 0.22) * S, (mid + e * ((w - 0.12) / 2 - 0.06)) * S), Color = rim }, c)
+				end
 				part({ Name = "Window", Size = Vector3.new(0.05, 0.75, (w - 0.12) * 0.68) * S, CFrame = CFrame.new((front - sd * 0.02) * S, 0.55 * S, mid * S), Color = hex("#ffe7a8"), Material = Enum.Material.Neon }, c)
 				part({ Name = "Door", Size = Vector3.new(0.06, 0.9, 0.36) * S, CFrame = CFrame.new((front - sd * 0.02) * S, 0.45 * S, (mid + (w - 0.12) * 0.42) * S), Color = hex("#3b2a4f") }, c)
 				for st = 0, 5 do
