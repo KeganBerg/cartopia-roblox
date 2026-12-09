@@ -24,6 +24,8 @@ require(script.Horizon).start()
 require(script.SkyExtras).start()
 require(script.TownLife).start()
 require(script.WorldLife).start()
+-- The time trial routes dressed as race tracks: barriers, trees, sponsor boards, grandstands.
+require(script.TrialScenery).start()
 require(script.TownSquare).start()
 require(script.GetIn).start()
 require(script.StuntPark).start()
