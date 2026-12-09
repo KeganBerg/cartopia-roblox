@@ -3,7 +3,10 @@
 --
 -- The store is one zustand-style singleton, and its actions only ever read and write that one state.
 -- So each player keeps their own state table, and running an action swaps it in, calls the action,
--- and takes the new state back out. Actions never yield, so two players' turns can't interleave.
+-- and takes the new state back out. Two players' turns must never interleave: a turn that waits
+-- (a DataStore read in a race mode, say) would come back to the other player's state, or the blank
+-- starting town, and keep that as its own. So while a turn is running, another thread's turn waits
+-- for it to end (Towns._with).
 --
 -- Clients only ask for actions on the ALLOWED list, with their arguments checked against a shape.
 -- Results that come from somewhere the server doesn't run yet (races, crates, gem purchases)
@@ -159,7 +162,7 @@ function Towns.check(name: any, args: { any }, n: number): (boolean, string?)
 end
 
 export type Towns = typeof(setmetatable(
-	{} :: { store: any, saveOf: (any) -> any, base: any, now: () -> number, states: { [number]: any }, sound: any, sounds: { [number]: { any } }, onLevelUp: ((any, number, number, number) -> ())?, onChange: ((number, any, any) -> ())?, opening: boolean? },
+	{} :: { store: any, saveOf: (any) -> any, base: any, now: () -> number, states: { [number]: any }, sound: any, sounds: { [number]: { any } }, onLevelUp: ((any, number, number, number) -> ())?, onChange: ((number, any, any) -> ())?, opening: boolean?, holder: thread?, wait: ((number?) -> number)? },
 	Towns
 ))
 
@@ -176,13 +179,45 @@ function Towns.new(store: any, now: () -> number, sound: any?): Towns
 		base = store.useGame.getState(),
 		now = now,
 		states = {},
+		-- The thread whose turn is running (see _with), and how another one waits for it: Roblox's
+		-- task.wait (the tests, which don't wait, can set their own).
+		holder = nil,
+		wait = (function(): any
+			local t = (getfenv(1) :: any).task
+			return if t then t.wait else nil
+		end)(),
 	}, Towns)
 end
 
 -- Swaps a player's state in, runs fn on it, and keeps whatever state the store ends up with.
 function Towns._with(self: Towns, userId: number, fn: (any) -> ...any): ...any
+	-- Another thread's turn is still running (it waited inside): this one waits until it's over.
+	-- A turn inside a turn on the same thread runs straight away, as before.
+	local me = coroutine.running()
+	if self.holder and self.holder ~= me then
+		local pause = self.wait
+		if not pause then
+			error("another town's turn is still running", 0)
+		end
+		local waited = 0
+		while self.holder do
+			waited += pause()
+			if waited > 30 then
+				error("another town's turn took too long", 0)
+			end
+		end
+	end
+	local outer = self.holder
+	self.holder = me
 	local game = self.store.useGame
-	game.setState(assert(self.states[userId], "town not open"), true)
+	local okIn, current = pcall(function()
+		return assert(self.states[userId], "town not open")
+	end)
+	if not okIn then
+		self.holder = outer
+		error(current, 0)
+	end
+	game.setState(current, true)
 	local sound = self.sound
 	if sound then
 		sound.heard = function(name: string, ...: any)
@@ -202,7 +237,11 @@ function Towns._with(self: Towns, userId: number, fn: (any) -> ...any): ...any
 	if onLevelUp and result[1] and not self.opening then
 		local levelNow = game.getState().level
 		if type(levelBefore) == "number" and type(levelNow) == "number" and levelNow > levelBefore then
-			onLevelUp(game, levelBefore, levelNow, userId)
+			-- (Caught, so a failing gift can't leave this turn running for good.)
+			local okUp, errUp = pcall(onLevelUp :: any, game, levelBefore, levelNow, userId)
+			if not okUp then
+				print(`[Cartopia] level-up gifts for {userId}: {errUp}`)
+			end
 		end
 	end
 	if sound then
@@ -210,6 +249,7 @@ function Towns._with(self: Towns, userId: number, fn: (any) -> ...any): ...any
 	end
 	self.states[userId] = game.getState()
 	game.setState(self.base, true)
+	self.holder = outer
 	-- What changed (Lucky Roll gives potions for goal chests): after the town is put away, so it
 	-- may open the town again itself. Not while a save is loading.
 	local onChange = self.onChange
