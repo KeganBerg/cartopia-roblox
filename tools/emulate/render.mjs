@@ -566,11 +566,19 @@ function draw(node, into = ui, ox = 0, oy = 0) {
     }
     el.append(wrap)
   }
-  if (node.clip || (node.image && node.corner != null)) el.style.overflow = 'hidden'
+  if (node.image && node.corner != null) el.style.overflow = 'hidden'
   into.append(el)
-  // Children nest inside so a clipping frame (a scrolling list) hides what runs past it.
+  // Children nest inside so a clipping frame (a scrolling list) hides what runs past it. Roblox's
+  // ClipsDescendants cuts along the square box, never the UICorner's rounding, so the children sit
+  // in a square clip of their own (a picture's corners poke out of a rounded tile as in the game).
+  let holder = el
+  if (node.clip) {
+    holder = document.createElement('div')
+    Object.assign(holder.style, { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', overflow: 'hidden' })
+    el.append(holder)
+  }
   const kids = (Array.isArray(node.children) ? node.children : []).map((k, i) => [k, i]).sort((a, b) => (a[0].z ?? 1) - (b[0].z ?? 1) || a[1] - b[1])
-  for (const [k] of kids) draw(k, el, px, py)
+  for (const [k] of kids) draw(k, holder, px, py)
 }
 if (S.gui) {
   const nodes = [].concat(S.gui.nodes || S.gui)
