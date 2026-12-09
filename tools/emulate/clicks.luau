@@ -1727,6 +1727,23 @@ do
 		if left then
 			left.Visible = true
 		end
+		-- (And the top-right keys, with a count on each badge, to check them.)
+		local rightKeys = hud.gui:FindFirstChild("Right", true)
+		if rightKeys then
+			rightKeys.Visible = true
+			for _, d in rightKeys:GetDescendants() do
+				if d:IsA("GuiObject") and (d.Name == "Advent" or d.Name == "Trade") then
+					d.Visible = true
+				end
+				if d.Name == "Badge" and d:IsA("Frame") then
+					d.Visible = true
+					local l = d:FindFirstChildOfClass("TextLabel")
+					if l and l.Text == "" then
+						emu.require(client.Ui).setText(l, "9")
+					end
+				end
+			end
+		end
 		-- PHONE=1: a phone on its side (844x390; render with SIZE=844x390).
 		local pw, ph = nil, nil
 		if process.env.PHONE then

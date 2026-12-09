@@ -711,6 +711,20 @@ local TextService = game:GetService("TextService")
 Ui.translate = function(text: string): string
 	return text
 end
+-- The count badge on a HUD key's top-right corner (Goals, Codes, Deals, mail...): one size, one
+-- spot, a white ring, and as wide as its number needs (20 px round for one digit). Returns the
+-- badge and its label; Ui.setText on the label resizes it.
+function Ui.badge(face: GuiObject, color: Color3?, textColor: Color3?, name: string?): (Frame, TextLabel)
+	local b = Ui.new("Frame", { Name = name or "Badge", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 7, 0, -7), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = color or Color3.fromHex("#e53935"), Visible = false, ZIndex = 5, Parent = face }, { Ui.corner(10), Ui.stroke(2, Ui.WHITE) })
+	local l = Ui.text({ Text = "", TextSize = 12, TextColor3 = textColor or Ui.WHITE, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = b })
+	local function fit()
+		b.Size = UDim2.fromOffset(math.max(20, math.ceil(Ui.textWidth(l.Text, 12)) + 10), 20)
+	end
+	l:GetPropertyChangedSignal("Text"):Connect(fit)
+	fit()
+	return b, l
+end
+
 -- Roblox's own buttons (menu, chat) at the top bar's left end: how far right they reach and how
 -- tall the bar is, in screen pixels (0, 0 where there's no bar). The emulator sets Ui.topbar.
 Ui.topbar = nil :: { left: number, height: number }?
