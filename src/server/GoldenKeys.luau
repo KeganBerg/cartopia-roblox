@@ -149,7 +149,7 @@ local function title(character: Model)
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.FredokaOne
+	label.Font = Enum.Font.LuckiestGuy
 	label.TextScaled = true
 	label.Text = "🔑 " .. Keys.TITLE
 	label.TextColor3 = Color3.fromHex("#ffd23f")

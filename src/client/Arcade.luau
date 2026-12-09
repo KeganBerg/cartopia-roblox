@@ -370,7 +370,7 @@ function Arcade.open(ctx: any, arg: any?): Instance
 	end
 
 	local function backButton(parent: Instance, onClick: () -> ()): number
-		local b = Ui.new("TextButton", { Name = "Back", Text = "‹ Back", TextSize = px(15), FontFace = Ui.DISPLAY, TextColor3 = Color3.fromHex("#1e5fbf"), TextXAlignment = Enum.TextXAlignment.Left, BackgroundTransparency = 1, Size = UDim2.fromOffset(px(90), px(26)), Parent = parent })
+		local b = Ui.new("TextButton", { Name = "Back", Text = "‹ Back", TextSize = px(15), FontFace = Ui.HEAVY, TextColor3 = Color3.fromHex("#1e5fbf"), TextXAlignment = Enum.TextXAlignment.Left, BackgroundTransparency = 1, Size = UDim2.fromOffset(px(90), px(26)), Parent = parent })
 		b.Activated:Connect(onClick)
 		return px(32)
 	end

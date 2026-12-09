@@ -38,7 +38,7 @@ local function label(parent: Instance, text: string, size: number, color: Color3
 	l.Text = text
 	l.TextSize = size
 	l.TextColor3 = color
-	l.FontFace = Font.fromEnum(Enum.Font.FredokaOne)
+	l.FontFace = Font.fromEnum(Enum.Font.LuckiestGuy)
 	l.Position = pos
 	l.Size = sz
 	l.TextXAlignment = align or Enum.TextXAlignment.Center

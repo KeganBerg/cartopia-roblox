@@ -561,7 +561,7 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 		label.BackgroundTransparency = 1
 		label.Text = "FREE PLOT"
 		label.TextScaled = true
-		label.Font = Enum.Font.FredokaOne
+		label.Font = Enum.Font.LuckiestGuy
 		label.TextColor3 = Color3.fromHex("#2e7d32")
 		label.Parent = surface
 		m.Parent = plots
@@ -659,7 +659,7 @@ function World.warpPad(parent: Instance, name: string, at: CFrame, plot: number?
 	label.BackgroundTransparency = 0.1
 	label.Text = "🌀 WARP PAD"
 	label.TextScaled = true
-	label.Font = Enum.Font.FredokaOne
+	label.Font = Enum.Font.LuckiestGuy
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.Parent = sign
 	local corner = Instance.new("UICorner")

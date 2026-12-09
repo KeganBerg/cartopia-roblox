@@ -176,7 +176,7 @@ function MotorRow.build(parent: Instance, season: string?): Model
 		t.BackgroundTransparency = 1
 		t.Text = text
 		t.TextScaled = true
-		t.Font = Enum.Font.FredokaOne
+		t.Font = Enum.Font.LuckiestGuy
 		t.TextColor3 = color
 		t.TextStrokeColor3 = Color3.fromHex("#0b1430")
 		t.TextStrokeTransparency = 0.2

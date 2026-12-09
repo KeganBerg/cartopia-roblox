@@ -549,7 +549,7 @@ function Delivery.play(ctx: any)
 		end))
 		-- The brake (.dc-brake), above the slider on a tall screen, bottom right on a wide one.
 		local brake = Ui.new("TextButton", {
-			Name = "Brake", Text = "BRAKE", TextSize = 13, FontFace = Ui.DISPLAY, TextColor3 = Ui.WHITE, AutoButtonColor = false,
+			Name = "Brake", Text = "BRAKE", TextSize = 13, FontFace = Ui.HEAVY, TextColor3 = Ui.WHITE, AutoButtonColor = false,
 			BackgroundColor3 = hex("#b71c1c"), BackgroundTransparency = 0.35,
 			AnchorPoint = Vector2.new(if tall then 0 else 1, 1),
 			Position = if tall then UDim2.new(0, 16, 1, -(math.max(150, view.Y * 0.3) - 40)) else UDim2.new(1, -130, 1, -18),

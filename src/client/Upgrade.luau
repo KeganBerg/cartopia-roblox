@@ -78,7 +78,7 @@ local function driverBox(parent: Instance, order: number, s: any, b: any, d: any
 	end
 	Ui.text({ Text = if car then "🚗 New driver" else "🚗 Driver", TextSize = 15, TextColor3 = pink, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(10, 8), Size = UDim2.new(1, -20, 0, 20), Parent = box })
 	if picking then
-		local cancel = Ui.new("TextButton", { Text = "Cancel", FontFace = Ui.DISPLAY, TextSize = 13, TextColor3 = Color3.fromHex("#607d8b"), BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8), Size = UDim2.fromOffset(60, 20), Parent = box })
+		local cancel = Ui.new("TextButton", { Text = "Cancel", FontFace = Ui.HEAVY, TextSize = 13, TextColor3 = Color3.fromHex("#607d8b"), BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8), Size = UDim2.fromOffset(60, 20), Parent = box })
 		cancel.Activated:Connect(function()
 			repick(false)
 		end)

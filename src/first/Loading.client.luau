@@ -290,7 +290,7 @@ if player.UserId == OWNER then
 	label.BackgroundColor3 = Color3.new(0, 0, 0)
 	label.BackgroundTransparency = 0.35
 	label.TextColor3 = Color3.new(1, 1, 1)
-	label.Font = Enum.Font.GothamMedium
+	label.FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
 	label.TextScaled = true
 	label.TextWrapped = true
 	label.Text = full

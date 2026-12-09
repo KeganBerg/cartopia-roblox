@@ -55,7 +55,7 @@ function Kit.sign(p: BasePart, text: string, fg: string, bg: string)
 	label.BorderSizePixel = 0
 	label.TextColor3 = Kit.hex(fg)
 	label.Text = text
-	label.Font = Enum.Font.FredokaOne
+	label.Font = Enum.Font.LuckiestGuy
 	label.TextScaled = true
 	local pad = Instance.new("UIPadding")
 	pad.PaddingTop = UDim.new(0.12, 0)

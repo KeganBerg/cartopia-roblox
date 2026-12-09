@@ -1762,6 +1762,18 @@ do
 			root:FindFirstChildOfClass("UIScale").Scale = 0.66
 		end
 		shot("m-hud", nil, pw, ph)
+		-- WELCOME_SHOTS=1: the Welcome back popup (Panels/Welcome) with a car Rusty restored and a full tank.
+		if process.env.WELCOME_SHOTS then
+			local data = emu.require(RS.Shared.Game.data)
+			towns:_with(1, function()
+				local st = store.useGame.getState()
+				store.useGame.setState({ fuel = store.fuelCap(st), restoring = { model = data.CARS[2].id, endsAt = 0 } })
+			end)
+			signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+			hud.ctx.open("welcome", 7 * 60000)
+			shot("m-welcome", nil, pw, ph)
+			hud.ctx.close()
+		end
 		-- JUICE_SHOTS=1: the reward effects (client/Juice) and the first minute (Popups/FirstWelcome,
 		-- client/Guide), drawn with the HUD (the effects' own layer is moved into it for the picture).
 		if process.env.JUICE_SHOTS then

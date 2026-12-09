@@ -198,7 +198,7 @@ local function sign(p: BasePart, text: string, fg: string, bg: string, face: Enu
 	l.TextColor3 = hex(fg)
 	l.Text = text
 	l.TextScaled = true
-	l.Font = Enum.Font.FredokaOne
+	l.Font = Enum.Font.LuckiestGuy
 	l.Parent = g
 	g.Parent = p
 end
@@ -381,7 +381,7 @@ local function barrier(into: Instance, t: any, o: number, wall: Color3, cap: Col
 			l.TextColor3 = hex(AD_COLORS[c][2])
 			l.Text = ADS[c]
 			l.TextScaled = true
-			l.Font = Enum.Font.FredokaOne
+			l.Font = Enum.Font.LuckiestGuy
 			l.Parent = g
 		end
 		g.Parent = p

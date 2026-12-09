@@ -130,7 +130,7 @@ local function sign(parent: BasePart): TextLabel
 	title.Size = UDim2.fromScale(1, 0.62)
 	title.Text = "📦 CRATES"
 	title.TextScaled = true
-	title.FontFace = Font.fromEnum(Enum.Font.FredokaOne)
+	title.FontFace = Font.fromEnum(Enum.Font.LuckiestGuy)
 	title.TextColor3 = Color3.new(1, 1, 1)
 	title.Parent = board
 	local grad = Instance.new("UIGradient")
@@ -159,7 +159,7 @@ local function sign(parent: BasePart): TextLabel
 	label.Size = UDim2.fromScale(0.88, 0.76)
 	label.Text = "Walk up to open!"
 	label.TextScaled = true
-	label.FontFace = Font.new(Font.fromEnum(Enum.Font.Nunito).Family, Enum.FontWeight.Heavy)
+	label.FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.ExtraBold)
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.Parent = pill
 	return label

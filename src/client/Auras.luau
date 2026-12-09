@@ -461,7 +461,7 @@ function Auras.build(id: string, root: BasePart, head: BasePart?, thin: number, 
 		local t = Instance.new("TextLabel")
 		t.BackgroundTransparency = 1
 		t.Size = UDim2.fromScale(1, 1)
-		t.Font = Enum.Font.FredokaOne
+		t.Font = Enum.Font.LuckiestGuy
 		t.TextScaled = true
 		t.Text = "✨ " .. name
 		t.TextColor3 = Color3.fromHex(tierColor or look.colors[1])

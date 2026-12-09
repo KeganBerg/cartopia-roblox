@@ -77,7 +77,7 @@ local function sign(parent: Instance, name: string, size: Vector3, cf: CFrame, c
 		t.BackgroundTransparency = 1
 		t.Text = l.text
 		t.TextScaled = true
-		t.Font = Enum.Font.FredokaOne
+		t.Font = Enum.Font.LuckiestGuy
 		t.TextColor3 = l.color
 		t.TextStrokeColor3 = INK
 		t.TextStrokeTransparency = 0

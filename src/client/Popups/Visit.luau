@@ -175,7 +175,7 @@ function Visit.start(ctx: any)
 			paint()
 		end
 		for i = 1, 5 do
-			local b = Ui.new("TextButton", { Name = `Star{i}`, Text = "⭐", TextSize = 24, Font = Enum.Font.FredokaOne, TextColor3 = Ui.WHITE, BackgroundTransparency = 1, AutoButtonColor = false, Position = UDim2.fromOffset(118 + (i - 1) * 34, 7), Size = UDim2.fromOffset(34, 34), Parent = face })
+			local b = Ui.new("TextButton", { Name = `Star{i}`, Text = "⭐", TextSize = 24, Font = Enum.Font.LuckiestGuy, TextColor3 = Ui.WHITE, BackgroundTransparency = 1, AutoButtonColor = false, Position = UDim2.fromOffset(118 + (i - 1) * 34, 7), Size = UDim2.fromOffset(34, 34), Parent = face })
 			b:SetAttribute("NoMotion", true)
 			stars[i] = b
 			b.MouseEnter:Connect(function()

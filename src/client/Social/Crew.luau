@@ -980,7 +980,7 @@ function Crew.warMap(parent: Instance, nextOrder: () -> number, battle: any, me:
 				if peek.side == "them" and story.stars < 3 then
 					chip(`{string.rep("☆", 3 - story.stars)} left`, Color3.fromHex("#b0bec5"), false)
 				end
-				local xb = Ui.new("TextButton", { Name = "CloseStory", Text = "✕", TextSize = 12, TextColor3 = Color3.new(1, 1, 1), FontFace = Ui.DISPLAY, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -3, 0.5, 0), Size = UDim2.fromOffset(24, 24), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.88, Parent = bar }, { Ui.round() }) :: TextButton
+				local xb = Ui.new("TextButton", { Name = "CloseStory", Text = "✕", TextSize = 12, TextColor3 = Color3.new(1, 1, 1), FontFace = Ui.HEAVY, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -3, 0.5, 0), Size = UDim2.fromOffset(24, 24), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.88, Parent = bar }, { Ui.round() }) :: TextButton
 				xb.Activated:Connect(function()
 					peek = nil
 					draw()
