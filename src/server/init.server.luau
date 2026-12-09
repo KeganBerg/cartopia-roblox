@@ -112,6 +112,7 @@ local Advent = require(script.Advent)
 local Rolls = require(script.Rolls)
 local BossClaims = require(script.BossClaims)
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
+local Trades = require(script.Trades)
 
 local AUTOSAVE = 5 * 60 -- seconds; well inside Saves.LOCK_TTL
 local TICK = 1 -- seconds between town clock ticks, as on the web
@@ -2334,6 +2335,223 @@ end, function(userId: number): boolean
 end, function(userId: number): number
 	return towns:save(userId).level or 1
 end)
+-- Car trades between players here (server/Trades; the booth is shared/TradingPost, the menu
+-- client/Panels/Trade). The swap writes a journal (DataStore Trades_v1, key p_<userId>: the trades
+-- not yet known to be in that player's save) for both players BEFORE either town changes, then
+-- changes both towns and saves both, each save carrying the trade's mark ("trade:<id>", with the
+-- purchase receipts). If the server stops between the two saves, the journal is applied when that
+-- player next joins, unless their save already has the mark. So a car is never copied or lost.
+local trades: any
+do
+	local data = require(Game.data) :: any
+	local gameStore = require(Game.store).useGame
+	local store: any = nil
+	pcall(function()
+		store = DataStoreService:GetDataStore("Trades_v1")
+	end)
+	local tradeEvent = Instance.new("RemoteEvent")
+	tradeEvent.Name = "Trade"
+	tradeEvent.Parent = remotes
+	local JOURNAL_DAYS = 60
+	-- Players whose journal has been checked since they joined (they can trade from then on).
+	local checked: { [number]: boolean } = {}
+	local function journalEdit(userId: number, fn: (list: { any }) -> { any }): boolean
+		if not store then
+			return true
+		end
+		for attempt = 1, 3 do
+			local ok, err = pcall(function()
+				store:UpdateAsync(`p_{userId}`, function(old: any): any
+					local list = {}
+					local cutoff = os.time() - JOURNAL_DAYS * 86400
+					for _, e in (if type(old) == "table" then old else {}) do
+						if type(e) == "table" and type(e.id) == "string" and (e.at or 0) > cutoff then
+							table.insert(list, e)
+						end
+					end
+					return fn(list)
+				end)
+			end)
+			if ok then
+				return true
+			end
+			warn(`[Cartopia] trade journal {userId}: {err}`)
+			if attempt < 3 then
+				task.wait(1)
+			end
+		end
+		return false
+	end
+	local function journalDrop(userId: number, ids: { [string]: boolean })
+		journalEdit(userId, function(list)
+			local out = {}
+			for _, e in list do
+				if not ids[e.id] then
+					table.insert(out, e)
+				end
+			end
+			return out
+		end)
+	end
+	-- Gives away `give` (uids) and takes `get` (cars) in the player's open town, and marks the trade.
+	local function applyEntry(userId: number, e: any)
+		towns:_with(userId, function(s: any)
+			local nextState = Trades.apply(s, e.give or {}, e.get or {})
+			nextState.updatedAt = now()
+			gameStore.setState(nextState, true)
+		end)
+		purchases:mark(userId, `trade:{e.id}`)
+	end
+	-- On join: any trade in the journal that their save doesn't have yet goes in now.
+	local function reconcile(userId: number)
+		if not store then
+			return
+		end
+		local ok, list = pcall(function()
+			return store:GetAsync(`p_{userId}`)
+		end)
+		if not ok then
+			error(list, 0)
+		end
+		if type(list) ~= "table" or #list == 0 then
+			return
+		end
+		local ids: { [string]: boolean } = {}
+		local changed = false
+		for _, e in list do
+			if type(e) == "table" and type(e.id) == "string" then
+				ids[e.id] = true
+				if not purchases:has(userId, `trade:{e.id}`) then
+					applyEntry(userId, e)
+					changed = true
+				end
+			end
+		end
+		if changed and not saveId(userId) then
+			return -- tried again on their next join
+		end
+		journalDrop(userId, ids)
+		local player = Players:GetPlayerByUserId(userId)
+		if changed and player then
+			push(player, true)
+		end
+	end
+	local function carsOf(userId: number): { any }?
+		if not towns:isOpen(userId) then
+			return nil
+		end
+		return towns:save(userId).cars or {}
+	end
+	trades = Trades.new({
+		clock = os.clock,
+		send = function(userId: number, payload: any)
+			local player = Players:GetPlayerByUserId(userId)
+			if player then
+				tradeEvent:FireClient(player, payload)
+			end
+		end,
+		here = function(userId: number): boolean
+			local player = Players:GetPlayerByUserId(userId)
+			return player ~= nil and not leaving[player] and towns:isOpen(userId) and saves:holds(userId) and checked[userId] == true
+		end,
+		cars = carsOf,
+		def = function(model: string): any
+			return data.carDef(model)
+		end,
+		name = function(userId: number): string
+			local player = Players:GetPlayerByUserId(userId)
+			return if player then player.DisplayName else "Someone"
+		end,
+		commit = function(a: number, aGive: { string }, b: number, bGive: { string }): (boolean, string?)
+			for _, u in { a, b } do
+				if not (towns:isOpen(u) and saves:holds(u)) then
+					return false, "not here"
+				end
+			end
+			local function pick(userId: number, uids: { string }): { any }
+				local out = {}
+				local cars = carsOf(userId) or {}
+				for _, uid in uids do
+					for _, c in cars do
+						if c.uid == uid then
+							-- A fresh uid in the new garage, so it can't clash with one there.
+							local copy = Trades.deepClone(c)
+							copy.uid = "t" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+							table.insert(out, copy)
+						end
+					end
+				end
+				return out
+			end
+			local toB, toA = pick(a, aGive), pick(b, bGive)
+			if #toB ~= #aGive or #toA ~= #bGive then
+				return false, "gone"
+			end
+			local id = string.lower(string.gsub(HttpService:GenerateGUID(false), "-", ""))
+			local at = os.time()
+			local entryA = { id = id, give = table.clone(aGive), get = toA, at = at, with = b }
+			local entryB = { id = id, give = table.clone(bGive), get = toB, at = at, with = a }
+			-- The journal first, for both. If the second can't be written, take the first back.
+			if not journalEdit(a, function(list)
+				table.insert(list, entryA)
+				return list
+			end) then
+				return false, "busy"
+			end
+			if not journalEdit(b, function(list)
+				table.insert(list, entryB)
+				return list
+			end) then
+				journalDrop(a, { [id] = true })
+				return false, "busy"
+			end
+			-- Each town still open here changes and saves now. One whose player left while the
+			-- journal was written gets it on their next join.
+			for _, side in { { a, entryA }, { b, entryB } } do
+				local u = side[1] :: number
+				if towns:isOpen(u) then
+					applyEntry(u, side[2])
+					if saveId(u) then
+						task.spawn(journalDrop, u, { [id] = true })
+					end
+					local player = Players:GetPlayerByUserId(u)
+					if player then
+						push(player, true)
+					end
+				end
+			end
+			return true, nil
+		end,
+	})
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			pcall(trades.tick, trades)
+		end
+	end)
+	Players.PlayerAdded:Connect(function(player)
+		-- Once their town is open: the journal first, then they can trade.
+		for _ = 1, 60 do
+			if not player.Parent then
+				return
+			end
+			if towns:isOpen(player.UserId) and saves:holds(player.UserId) then
+				local ok, err = pcall(reconcile, player.UserId)
+				if ok then
+					checked[player.UserId] = true
+				else
+					warn(`[Cartopia] trade journal for {player.Name}: {err}`)
+				end
+				return
+			end
+			task.wait(5)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		checked[player.UserId] = nil
+		pcall(trades.leave, trades, player.UserId)
+	end)
+end
 
 socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 	if not towns:isOpen(player.UserId) or leaving[player] then
@@ -2468,6 +2686,32 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return nil, if r == "limit" then "like limit" elseif r == "already" then "liked" else "no"
 			end
 			return { likes = meet:likes(arg) }, nil
+		elseif op == "tradeAsk" and type(arg) == "number" then
+			-- Car trades (server/Trades).
+			return trades:request(player.UserId, arg)
+		elseif op == "tradeAnswer" and type(arg) == "table" and type(arg.id) == "string" then
+			return trades:answer(player.UserId, arg.id, arg.yes == true)
+		elseif op == "tradeOffer" then
+			return trades:offer(player.UserId, arg)
+		elseif op == "tradeReady" then
+			return trades:setReady(player.UserId, arg == true)
+		elseif op == "tradeConfirm" then
+			return trades:confirm(player.UserId)
+		elseif op == "tradeCancel" then
+			return trades:cancel(player.UserId), nil
+		elseif op == "tradeState" then
+			-- The menu opening: the trade they're in, or the requests waiting and who's here.
+			local t = trades:tradeOf(player.UserId)
+			if t then
+				return trades:view(t, player.UserId), nil
+			end
+			local here = {}
+			for _, other in Players:GetPlayers() do
+				if other ~= player and towns:isOpen(other.UserId) then
+					table.insert(here, { id = other.UserId, name = other.DisplayName, level = towns:save(other.UserId).level or 1, friend = areFriends(player, other.UserId), busy = trades:tradeOf(other.UserId) ~= nil })
+				end
+			end
+			return { kind = "lobby", invites = trades:invitesFor(player.UserId), players = here }, nil
 		elseif op == "rolls" then
 			-- Lucky Roll's menu (server/Rolls).
 			local info = rollsInfo(player)

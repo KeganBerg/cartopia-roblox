@@ -30,6 +30,10 @@ local SoccerField = if roblox
 local RollMachine = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("RollMachine")) :: any
 	else nil
+-- The Trading Post booth in the hub (Roblox only: built from Roblox parts).
+local TradingPost = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TradingPost")) :: any
+	else nil
 -- Motor Row's walk-in shops beside the hub (Roblox only: built from Roblox parts).
 local MotorRow = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MotorRow")) :: any
@@ -412,6 +416,10 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	-- The Lucky Roll machine in the old Sweet Treats stall slot (shared/RollMachine).
 	if RollMachine then
 		RollMachine.build(hub, GROUND_TOP + 0.6)
+	end
+	-- The Trading Post in the old Turbo Parts stall slot (shared/TradingPost).
+	if TradingPost then
+		TradingPost.build(hub, GROUND_TOP + 0.6)
 	end
 	-- The stunt park in the meadow off the hub's -x, +z corner (shared/StuntPark; scored by
 	-- client/StuntPark, its board kept by server/Stunts).

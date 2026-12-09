@@ -12,6 +12,7 @@ local Ui = require(script.Parent.Parent.Ui)
 local Remote = require(script.Parent.Parent.Remote)
 local Thumb = require(script.Parent.Parent.Thumb)
 local LiveDuels = require(script.Parent.Parent.LiveDuels)
+local Trade = require(script.Parent.Parent.Panels.Trade)
 local CrewTab = require(script.Parent.Crew)
 
 local Card = {}
@@ -167,14 +168,18 @@ function Card.open(parent: Instance, userId: number, who: { name: string, town: 
 			end, 16)
 		end
 		if card.here then
-			Ui.buy({ Name = "Visit", LayoutOrder = 2, Size = UDim2.fromOffset(120, 38), Parent = acts }, "🏘️ Visit", "garage", function()
+			Ui.buy({ Name = "Visit", LayoutOrder = 2, Size = UDim2.fromOffset(110, 38), Parent = acts }, "🏘️ Visit", "garage", function()
 				close()
 				kit.visit(userId)
 			end, 16)
 			-- A live drag race (client/LiveDuels): it waits in their 🏁 bell.
 			if not card.mine and kit.ctx then
-				Ui.buy({ Name = "Challenge", LayoutOrder = 3, Size = UDim2.fromOffset(120, 38), Parent = acts }, "⚔️ Race", "green", function()
+				Ui.buy({ Name = "Challenge", LayoutOrder = 3, Size = UDim2.fromOffset(110, 38), Parent = acts }, "⚔️ Race", "green", function()
 					task.spawn(LiveDuels.challenge, kit.ctx, userId, who.name)
+				end, 16)
+				-- A car trade (Panels/Trade): it pops up on their screen.
+				Ui.buy({ Name = "Trade", LayoutOrder = 4, Size = UDim2.fromOffset(110, 38), Parent = acts }, "🤝 Trade", "green", function()
+					task.spawn(Trade.ask, kit.ctx, userId, who.name)
 				end, 16)
 			end
 		end

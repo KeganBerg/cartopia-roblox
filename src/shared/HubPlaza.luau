@@ -456,7 +456,6 @@ local STALLS = {
 	{ name = "Cocoa Corner", colour = Color3.fromHex("#8d4a2b"), wares = { "#6d3b1f", "#f6ecd6", "#6d3b1f" } },
 	{ name = "Pop Balloons", colour = Color3.fromHex("#e53950"), wares = { "#ff7aa8", "#7fd8ff", "#ffd23f" }, balloons = true },
 	{ name = "Snack Shack", colour = Color3.fromHex("#ffb300"), wares = { "#ff8a3d", "#ffd23f", "#e53950" } },
-	{ name = "Turbo Parts", colour = Color3.fromHex("#2f6fe4"), wares = { "#2b3238", "#c0c6cc", "#2b3238" } },
 }
 local function stall(m: Instance, cf: CFrame, kind: any, rng: Random)
 	local s = Instance.new("Model")
@@ -774,7 +773,7 @@ function HubPlaza.build(hub: Instance, top: number, season: string?, skip: Vecto
 		{ Vector3.new(1, 0, 0), -1 },
 		{ Vector3.new(1, 0, 0), 1 },
 		{ Vector3.new(-1, 0, 0), -1 },
-		{ Vector3.new(-1, 0, 0), 1 },
+		-- (spot((-1, 0, 0), 1) is the Trading Post's, shared/TradingPost.)
 		-- (spot((0, 0, 1), 1) is the Lucky Roll machine's, shared/RollMachine.)
 	}
 	for i, st in stalls do
