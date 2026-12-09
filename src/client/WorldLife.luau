@@ -313,6 +313,49 @@ local function placeModel(parent: Instance, name: string, p: Vector3, turn: numb
 	return piece
 end
 
+-- A street lamp by a world road, in plain parts (the web prop:lamp mesh read as a dark slab in
+-- Roblox): a dark teal post on a foot, a gold band, an arm reaching over the verge toward the
+-- road and a glowing lamp head under a cap. `inward` points from the lamp to the road. Seven parts.
+local LAMP_POST = Color3.fromHex("#1f4d4a")
+local LAMP_GOLD = Color3.fromHex("#ffc531")
+local LAMP_GLOW = Color3.fromHex("#fff4cc")
+local function makeLamp(parent: Instance, p: Vector3, inward: Vector3)
+	local m = Instance.new("Model")
+	m.Name = "Lamp"
+	local function piece(name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?): Part
+		local q = Instance.new("Part")
+		q.Name = name
+		q.Anchored = true
+		q.CanCollide = false
+		q.CanTouch = false
+		q.CanQuery = false
+		q.CastShadow = false
+		q.TopSurface = Enum.SurfaceType.Smooth
+		q.BottomSurface = Enum.SurfaceType.Smooth
+		if shape then
+			q.Shape = shape
+		end
+		q.Size = size
+		q.CFrame = cf
+		q.Color = color
+		q.Material = material or Enum.Material.SmoothPlastic
+		q.Parent = m
+		return q
+	end
+	local H = 30
+	local face = CFrame.lookAt(p, p + inward)
+	piece("Foot", Vector3.new(3.4, 1.6, 3.4), face * CFrame.new(0, 0.8, 0), LAMP_POST)
+	local post = piece("Post", Vector3.new(H, 1.3, 1.3), CFrame.new(p + Vector3.new(0, H / 2, 0)) * CFrame.Angles(0, 0, math.pi / 2), LAMP_POST, nil, Enum.PartType.Cylinder)
+	post.CanCollide = true
+	piece("Band", Vector3.new(2, 0.8, 2), face * CFrame.new(0, 6, 0), LAMP_GOLD, Enum.Material.Metal)
+	piece("Arm", Vector3.new(0.8, 0.8, 9), face * CFrame.new(0, H - 0.6, -4.2), LAMP_POST)
+	piece("Head", Vector3.new(3.4, 1.2, 4.4), face * CFrame.new(0, H - 1.6, -8.2), LAMP_POST)
+	piece("Glow", Vector3.new(2.8, 0.5, 3.6), face * CFrame.new(0, H - 2.35, -8.2), LAMP_GLOW, Enum.Material.Neon)
+	piece("Top", Vector3.new(1.6, 1.6, 1.6), face * CFrame.new(0, H + 0.6, 0), LAMP_GOLD, Enum.Material.Metal, Enum.PartType.Ball)
+	m.Parent = parent
+	return m
+end
+
 -- A low-poly tree like the town's: a short trunk and a round crown of leaves in the season's
 -- colours. Two parts.
 local function makeTree(parent: Instance, p: Vector3, size: number, rng: Random)
@@ -446,10 +489,9 @@ local function buildStretch(g: Grid, folder: Folder, along: "x" | "z", line: num
 		if not near(s) then
 			-- A lamp facing the road, sides taking turns (not in the mouth of a town's spur road,
 			-- shared/TownLink).
-			local face = if along == "x" then (if side > 0 then math.pi else 0) else (if side > 0 then -math.pi / 2 else math.pi / 2)
 			local lamp = at(s, side, 6)
 			if not TownLink.covers(lamp.X, lamp.Z, 8) and not TownSquare.covers(lamp.X, lamp.Z, 8) and not StuntPark.inside(lamp.X, lamp.Z, 8) and not SoccerField.inside(lamp.X, lamp.Z, 8) and not MotorRow.inside(lamp.X, lamp.Z, 8) and not HubEvents.onLot(lamp.X, lamp.Z, 8) and not HubEvents.nearArch(lamp.X, lamp.Z) then
-				place("prop:lamp", lamp, face, 2.2)
+				makeLamp(m, lamp, if along == "x" then Vector3.new(0, 0, -side) else Vector3.new(-side, 0, 0))
 			end
 			-- Something growing further out: mostly trees in little clumps.
 			local other = -side
