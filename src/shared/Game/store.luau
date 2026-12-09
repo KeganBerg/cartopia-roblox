@@ -3570,7 +3570,10 @@ ____exports.useGame = __ns______zustand_1.create()(__ns______zustand_middleware_
                 if __truthy(__ns___data_1.carDef(car.model).bucks) then
                     return s.toast("Gem cars stay in your garage")
                 end
-                local value = math.floor(__ns___data_1.carDef(car.model).price * 0.5)
+                local value = __ns___data_1.sellValue(car.model)
+                if not __truthy(value) then
+                    return s.toast("Pack cars stay in your garage")
+                end
                 local buildings = __TS__ArrayMap(
                     s.buildings,
                     function(____, b) return if b.car == cuid then __obj(

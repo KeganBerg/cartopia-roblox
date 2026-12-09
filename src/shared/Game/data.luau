@@ -2902,6 +2902,7 @@ ____exports.carDef = function(id) return __TS__ArrayFind(
     ____exports.CARS,
     function(____, c) return c.id == id end
 ) or parkedCar(id) end
+____exports.sellValue = function(id) return if __truthy(____exports.carDef(id).bucks) then 0 else math.floor(____exports.carDef(id).price * 0.5) end
 ____exports.DRIVER_BONUS = 0.1
 ____exports.FAVORITE_BONUS = 0.25
 ____exports.isOpen = function(d, now)
@@ -2942,10 +2943,7 @@ ____exports.upgradePartsMult = function(car) return math.min(
     ) ^ 2
 ) end
 local showroomByPi = nil
-local function upgradeValue(car)
-    if not car.pack then
-        return car.price + (car.bucks or 0) * ____exports.GEM_BUILD_COINS
-    end
+____exports.packWorth = function(car)
     if showroomByPi == nil then
         showroomByPi = __TS__ArrayMap(
             __TS__ArrayFilter(
@@ -2964,6 +2962,9 @@ local function upgradeValue(car)
         function(____, best, c) return if c.pi <= pi and c.price > best then c.price else best end,
         0
     )
+end
+local function upgradeValue(car)
+    return if car.pack then ____exports.packWorth(car) else car.price + (car.bucks or 0) * ____exports.GEM_BUILD_COINS
 end
 ____exports.upgradeCost = function(car, level)
     local mult = ____exports.upgradePartsMult(car)
@@ -6712,9 +6713,9 @@ ____exports.offGems = function(n, off) return math.max(
 ) end
 function ____exports.dealOffer(d)
     repeat
-        local ____switch296 = d.kind
-        local ____cond296 = ____switch296 == "parts"
-        if ____cond296 then
+        local ____switch297 = d.kind
+        local ____cond297 = ____switch297 == "parts"
+        if ____cond297 then
             do
                 local n = d.n or 0
                 return {
@@ -6730,8 +6731,8 @@ function ____exports.dealOffer(d)
                 }
             end
         end
-        ____cond296 = ____cond296 or ____switch296 == "fuel"
-        if ____cond296 then
+        ____cond297 = ____cond297 or ____switch297 == "fuel"
+        if ____cond297 then
             return {
                 name = "Full tank",
                 icon = "⛽",
@@ -6744,8 +6745,8 @@ function ____exports.dealOffer(d)
                 parts = 0
             }
         end
-        ____cond296 = ____cond296 or ____switch296 == "decor"
-        if ____cond296 then
+        ____cond297 = ____cond297 or ____switch297 == "decor"
+        if ____cond297 then
             do
                 local b = ____exports.buildingDef(d.item or "")
                 return {
@@ -6761,8 +6762,8 @@ function ____exports.dealOffer(d)
                 }
             end
         end
-        ____cond296 = ____cond296 or ____switch296 == "mod"
-        if ____cond296 then
+        ____cond297 = ____cond297 or ____switch297 == "mod"
+        if ____cond297 then
             do
                 local m = ____exports.modDef(d.item or "")
                 return {
@@ -6778,8 +6779,8 @@ function ____exports.dealOffer(d)
                 }
             end
         end
-        ____cond296 = ____cond296 or ____switch296 == "paint"
-        if ____cond296 then
+        ____cond297 = ____cond297 or ____switch297 == "paint"
+        if ____cond297 then
             do
                 local f = ____exports.finishDef(d.item)
                 return {
