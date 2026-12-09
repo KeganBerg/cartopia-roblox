@@ -428,7 +428,7 @@ function Upgrade.open(ctx: any, uid: string?): Instance?
 			end) + GAP
 		end
 		-- The sheet hugs what's in it, as the web's panel, up to the screen's height.
-		limit.MaxSize = Vector2.new(W, 61 + 10 + h + 14)
+		limit.MaxSize = Vector2.new(limit.MaxSize.X, 61 + 10 + h + 14)
 	end
 	show = draw
 	draw()

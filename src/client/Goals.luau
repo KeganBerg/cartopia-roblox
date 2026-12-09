@@ -716,7 +716,7 @@ function Goals.open(ctx: any): Instance
 		local st = store.useGame.getState()
 		local h = if tab == "story" then storyTab(ctx, list, st) elseif tab == "event" then eventTab(ctx, list, st) else tasksTab(ctx, list, st, tab)
 		-- The sheet hugs its rows, as the web's panel, up to the screen's height.
-		limit.MaxSize = Vector2.new(456, 61 + 64 + h + 18)
+		limit.MaxSize = Vector2.new(limit.MaxSize.X, 61 + 64 + h + 18)
 		badges(st)
 	end
 	row = Ui.tabs(body, items, tab, function(id)

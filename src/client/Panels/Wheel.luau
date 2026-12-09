@@ -311,7 +311,8 @@ function Wheel.open(ctx: any): Instance
 		if dock then
 			dock:Destroy()
 		end
-		local rowH = if wide then 34 else 64
+		-- (Tall tiles fit the crowned jackpot's icon, amount and odds without touching the edge.)
+		local rowH = if wide then 34 else 72
 		local cols = if wide then 2 else 4
 		local oddsH = (N / cols) * rowH + (N / cols - 1) * 5 + 10
 		local w = if wide then 384 else math.min(520, vp.X - 16)

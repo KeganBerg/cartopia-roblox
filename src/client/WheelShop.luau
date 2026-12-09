@@ -576,7 +576,8 @@ function WheelShop.build(level: number): Shop
 	-- Where the camera stands for this screen (the web's useFitCamera and view offset: on a wide
 	-- screen the wheel sits left of the dock, on a tall one high above it); and whether it's wide.
 	function shop.camera(vp: Vector2): (CFrame, boolean)
-		local wide = vp.X >= 900 and vp.X > vp.Y * 1.25
+		-- (A phone on its side counts as wide too: the odds beside the wheel, not over half of it.)
+		local wide = vp.X > vp.Y * 1.25 and (vp.X >= 900 or vp.X > vp.Y * 1.6)
 		local aspect = vp.X / math.max(1, vp.Y)
 		local t = math.tan(math.rad(FOV / 2))
 		local halfW, halfH = if wide then 4.6 else 2.45, if wide then 2.95 else 2.85
