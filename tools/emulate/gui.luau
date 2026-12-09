@@ -42,7 +42,8 @@ local function fontOf(g)
 	return family, weights[enumName(f.Weight)] or 400
 end
 
--- Rough advance widths, as a share of the text size, for Fredoka One and Nunito ExtraBold.
+-- Rough advance widths, as a share of the text size, for Fredoka One, Luckiest Guy (its lower
+-- case is small capitals) and the plain sans faces (Builder Sans, Nunito).
 local function charWidth(ch, family)
 	local b = string.byte(ch)
 	if b and b >= 0xF0 then
@@ -57,10 +58,12 @@ local function charWidth(ch, family)
 		return 0.58
 	elseif ch:match("[MWmw]") then
 		return 0.86
+	elseif family == "LuckiestGuy" then
+		return 0.59
 	elseif ch:match("%u") then
-		return if family == "Nunito" then 0.66 else 0.64
+		return if family == "FredokaOne" then 0.64 else 0.66
 	end
-	return if family == "Nunito" then 0.54 else 0.55
+	return if family == "FredokaOne" then 0.55 else 0.54
 end
 
 local function textWidth(text, size, family)

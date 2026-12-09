@@ -233,7 +233,7 @@ function SoccerField.build(parent: Instance): Model
 		t.BackgroundTransparency = 1
 		t.Text = if s < 0 then "BLUE" else "ORANGE"
 		t.TextScaled = true
-		t.Font = Enum.Font.FredokaOne
+		t.Font = Enum.Font.LuckiestGuy
 		t.TextColor3 = Color3.new(1, 1, 1)
 		t.Parent = gui
 	end
@@ -268,7 +268,7 @@ function SoccerField.build(parent: Instance): Model
 		t.BackgroundTransparency = 1
 		t.Text = text
 		t.TextScaled = true
-		t.Font = Enum.Font.FredokaOne
+		t.Font = Enum.Font.LuckiestGuy
 		t.TextColor3 = colour
 		t.Parent = gui
 		return t
@@ -291,7 +291,7 @@ function SoccerField.build(parent: Instance): Model
 		l.BackgroundTransparency = 1
 		l.Size = UDim2.fromScale(0.92, 0.84)
 		l.Position = UDim2.fromScale(0.04, 0.08)
-		l.Font = Enum.Font.FredokaOne
+		l.Font = Enum.Font.LuckiestGuy
 		l.TextScaled = true
 		l.TextColor3 = CREAM
 		l.Text = text

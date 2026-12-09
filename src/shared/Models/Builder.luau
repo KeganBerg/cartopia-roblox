@@ -609,7 +609,7 @@ local function addText(part: BasePart, text: { text: string, fg: string, bg: str
 	label.BorderSizePixel = 0
 	label.TextColor3 = color(text.fg)
 	label.Text = text.text
-	label.Font = Enum.Font.FredokaOne
+	label.Font = Enum.Font.LuckiestGuy
 	label.TextScaled = true
 	local pad = Instance.new("UIPadding")
 	pad.PaddingTop = UDim.new(0.12, 0)

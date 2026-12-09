@@ -212,7 +212,7 @@ local function drawBoard(board: BasePart, rows: { Row })
 		title.BackgroundTransparency = 1
 		title.Position = UDim2.fromOffset(0, 6)
 		title.Size = UDim2.new(1, 0, 0, 50)
-		title.Font = Enum.Font.FredokaOne
+		title.Font = Enum.Font.LuckiestGuy
 		title.TextScaled = true
 		title.TextColor3 = Color3.fromHex("#ffc531")
 		title.Text = "STUNT PARK"
@@ -222,7 +222,7 @@ local function drawBoard(board: BasePart, rows: { Row })
 		sub.BackgroundTransparency = 1
 		sub.Position = UDim2.fromOffset(0, 54)
 		sub.Size = UDim2.new(1, 0, 0, 22)
-		sub.Font = Enum.Font.GothamBold
+		sub.FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
 		sub.TextScaled = true
 		sub.TextColor3 = Color3.fromHex("#dfe8ff")
 		sub.Text = "Top runs this week · ramps, flips, the loop and drifts"
@@ -237,7 +237,7 @@ local function drawBoard(board: BasePart, rows: { Row })
 			local line = (i - 1) % 5
 			row.Position = UDim2.fromOffset(14 + col * 272, 84 + line * 42)
 			row.Size = UDim2.fromOffset(260, 38)
-			row.Font = Enum.Font.GothamBold
+			row.FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
 			row.TextScaled = true
 			row.TextXAlignment = Enum.TextXAlignment.Left
 			row.TextColor3 = Color3.new(1, 1, 1)

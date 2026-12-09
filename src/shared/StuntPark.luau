@@ -159,7 +159,7 @@ local function signText(p: BasePart, text: string, color: Color3, canvas: Vector
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(0.92, 0.84)
 	label.Position = UDim2.fromScale(0.04, 0.08)
-	label.Font = Enum.Font.FredokaOne
+	label.Font = Enum.Font.LuckiestGuy
 	label.TextScaled = true
 	label.TextColor3 = color
 	label.Text = text
@@ -458,7 +458,7 @@ function StuntPark.build(parent: Instance, season: string?): Model
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.FredokaOne
+	label.Font = Enum.Font.LuckiestGuy
 	label.TextScaled = true
 	label.TextColor3 = Color3.fromHex("#fff4cc")
 	label.Text = "MEGA RAMP"

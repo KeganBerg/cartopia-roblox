@@ -622,7 +622,7 @@ local function showHeadsUp()
 	local x = 12 + textW + 10
 	Ui.text({ Name = "ReduceLabel", Text = "Reduce", TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 0), Size = UDim2.new(0, reduceW + 2, 1, 0), Parent = box })
 	switch(box, x + reduceW + 6)
-	local close = Ui.new("TextButton", { Name = "Close", Text = "✕", TextSize = 12, FontFace = Ui.DISPLAY, TextColor3 = Color3.new(1, 1, 1), AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromOffset(w - 8 - 26, 10), Size = UDim2.fromOffset(26, 26), Parent = box }, {
+	local close = Ui.new("TextButton", { Name = "Close", Text = "✕", TextSize = 12, FontFace = Ui.HEAVY, TextColor3 = Color3.new(1, 1, 1), AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromOffset(w - 8 - 26, 10), Size = UDim2.fromOffset(26, 26), Parent = box }, {
 		Ui.corner(8),
 		Ui.stroke(2, Color3.new(1, 1, 1), 0.5),
 	})

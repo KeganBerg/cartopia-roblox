@@ -50,7 +50,7 @@ end)
 
 -- Text is measured with the same estimate the screen dumps use (tools/emulate/gui.luau).
 pcall(roblox.implementMethod, "TextService", "GetTextSize", function(_, text, size, font)
-	local family = if font == roblox.Enum.Font.FredokaOne then "FredokaOne" else "Nunito"
+	local family = if font == roblox.Enum.Font.FredokaOne then "FredokaOne" elseif font == roblox.Enum.Font.LuckiestGuy then "LuckiestGuy" else "BuilderSans"
 	return roblox.Vector2.new(require("./gui").textWidth(text, size, family), size)
 end)
 

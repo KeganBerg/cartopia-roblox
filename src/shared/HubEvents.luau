@@ -285,7 +285,7 @@ local function words(p: BasePart, text: string, color: string, pps: number?)
 	t.BackgroundTransparency = 1
 	t.Text = text
 	t.TextScaled = true
-	t.Font = Enum.Font.FredokaOne
+	t.Font = Enum.Font.LuckiestGuy
 	t.TextColor3 = Color3.fromHex(color)
 	t.TextStrokeColor3 = Color3.fromHex(INK)
 	t.TextStrokeTransparency = 0
@@ -501,7 +501,7 @@ function HubEvents.buildArch(parent: Instance, roadTop: number): Model
 		t.Position = UDim2.fromOffset(0, y)
 		t.Text = text
 		t.TextSize = size
-		t.Font = Enum.Font.FredokaOne
+		t.Font = Enum.Font.LuckiestGuy
 		t.TextColor3 = Color3.fromHex(color)
 		t.TextStrokeColor3 = Color3.fromHex(INK)
 		t.TextStrokeTransparency = 0

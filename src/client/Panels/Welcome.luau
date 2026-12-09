@@ -16,7 +16,6 @@ local Welcome = {}
 Welcome.id = "welcome"
 
 local INK = Ui.INK
-local MUTED = Color3.fromHex("#546e7a")
 
 function Welcome.awayText(ms: number): string
 	local m = math.floor(ms / 60000)
@@ -74,22 +73,24 @@ function Welcome.open(ctx: any, away: any?): Instance?
 		return nil
 	end
 
-	local rows: { { thumb: string?, icon: string?, name: string, stat: string, price: string? } } = {}
+	-- One bold line per thing that finished, with a big picture: no grey second lines (Kegan,
+	-- 2026-12-09: simple, bold, minimal, like other Roblox games).
+	local rows: { { thumb: string?, icon: string?, name: string, price: string? } } = {}
 	for _, j in r.jobs do
 		local d = data.buildingDef(j.def)
-		table.insert(rows, { thumb = d.id, name = d.name, stat = `{j.n} job{if j.n > 1 then "s" else ""} finished`, price = `$ {Ui.commas(j.coins)}` })
+		table.insert(rows, { thumb = d.id, name = if j.n > 1 then `{d.name} ×{j.n}` else d.name, price = `$ {Ui.commas(j.coins)}` })
 	end
 	if r.cleared > 0 then
-		table.insert(rows, { icon = "🪓", name = `{r.cleared} obstacle{if r.cleared > 1 then "s" else ""} cleared`, stat = "More room to build" })
+		table.insert(rows, { icon = "🪓", name = `{r.cleared} obstacle{if r.cleared > 1 then "s" else ""} cleared` })
 	end
 	if r.filled > 0 then
-		table.insert(rows, { icon = "⛽", name = `{r.filled} car{if r.filled > 1 then "s" else ""} out of gas`, stat = "Your Gas Station fills them up" })
+		table.insert(rows, { icon = "⛽", name = `{r.filled} car{if r.filled > 1 then "s" else ""} refuelled` })
 	end
 	if restored then
-		table.insert(rows, { icon = "🔧", name = `Rusty restored your {restored.name}`, stat = "Give it a plate to drive it" })
+		table.insert(rows, { icon = "🔧", name = `{restored.name} restored!` })
 	end
 	if s.fuel >= store.fuelCap(s) then
-		table.insert(rows, { icon = "⛽", name = "Fuel tank refilled", stat = "Ready for more jobs" })
+		table.insert(rows, { icon = "⛽", name = "Fuel tank full!" })
 	end
 	local chips: { string } = {}
 	local welcome = (s.boosts and s.boosts.welcome) or 0
@@ -105,16 +106,15 @@ function Welcome.open(ctx: any, away: any?): Instance?
 	end
 	local hasChips = coinChip or #chips > 0
 
-	local ROW = 62
+	local ROW = 64
+	local CHIP = 44
 	local listH = #rows * (ROW + 8)
-	local bodyH = 24 + (if hasChips then 40 else 0) + listH + 64
+	local bodyH = 4 + (if hasChips then CHIP + 14 else 0) + listH + 70
 	local height = 61 + 10 + bodyH + 14
 	local overlay, _, body = Ui.panel(ctx.gui, "Welcome back!", { width = 460, height = math.min(640, height), onClose = close })
-	local y = 0
-	Ui.text({ Text = `⏱ Away {Welcome.awayText(tonumber(away) or 0)}`, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = MUTED, Size = UDim2.new(1, 0, 0, 20), Parent = body })
-	y += 24
+	local y = 4
 	if hasChips then
-		-- The reward chips (.lvl-chip), centred.
+		-- The rewards, big and centred.
 		local items: { { text: string, coin: boolean } } = {}
 		if coinChip then
 			table.insert(items, { text = `+{Ui.commas(r.coins)}`, coin = true })
@@ -124,55 +124,54 @@ function Welcome.open(ctx: any, away: any?): Instance?
 		end
 		local widths, total = {}, 0
 		for i, it in items do
-			widths[i] = Ui.textWidth(it.text, 15) + 20 + (if it.coin then 24 else 0)
-			total += widths[i] + (if i > 1 then 6 else 0)
+			widths[i] = Ui.textWidth(it.text, 24) + 28 + (if it.coin then 34 else 0)
+			total += widths[i] + (if i > 1 then 8 else 0)
 		end
-		local row = Ui.new("Frame", { Name = "Chips", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(total, 28), BackgroundTransparency = 1, Parent = body })
+		local row = Ui.new("Frame", { Name = "Chips", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(total, CHIP), BackgroundTransparency = 1, Parent = body })
 		local x = 0
 		for i, it in items do
-			local chip = Ui.new("Frame", { Position = UDim2.fromOffset(x, 0), Size = UDim2.fromOffset(widths[i], 28), BackgroundColor3 = Ui.WHITE, Parent = row }, {
+			local chip = Ui.new("Frame", { Position = UDim2.fromOffset(x, 0), Size = UDim2.fromOffset(widths[i], CHIP), BackgroundColor3 = Ui.WHITE, Parent = row }, {
 				Ui.round(),
-				Ui.stroke(2, Ui.LINE),
+				Ui.stroke(2.5, Ui.LINE),
 				Ui.gradient(Ui.COLORS.navy[1], Ui.COLORS.navy[2]),
 			})
-			local tx = 10
+			local tx = 14
 			if it.coin then
 				local Icons = require(script.Parent.Parent.Icons) :: any
-				Icons.draw("coin", chip, 22, nil, nil, UDim2.fromOffset(3, 3))
-				tx = 28
+				Icons.draw("coin", chip, 32, nil, nil, UDim2.fromOffset(6, 6))
+				tx = 42
 			end
-			Ui.text({ Text = it.text, TextSize = 15, Position = UDim2.fromOffset(tx, 0), Size = UDim2.new(1, -tx - 8, 1, 0), Shadow = 1.5, ShadowColor = Ui.BLACK, ShadowTransparency = 0.6, Parent = chip })
-			x += widths[i] + 6
+			Ui.text({ Text = it.text, TextSize = 24, Position = UDim2.fromOffset(tx, 2), Size = UDim2.new(1, -tx - 12, 1, 0), Shadow = 2, ShadowColor = Ui.BLACK, ShadowTransparency = 0.5, Parent = chip })
+			x += widths[i] + 8
 		end
-		y += 40
+		y += CHIP + 14
 	end
-	local list = Ui.scroller({ Name = "List", Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 1, -y - 64), CanvasSize = UDim2.fromOffset(0, listH + 4), Parent = body })
+	local list = Ui.scroller({ Name = "List", Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 1, -y - 70), CanvasSize = UDim2.fromOffset(0, listH + 8), Parent = body })
 	for i, row in rows do
-		local shadow, card = Ui.shadowed({ Name = "Row", Position = UDim2.fromOffset(0, 2 + (i - 1) * (ROW + 8)), Size = UDim2.new(1, -8, 0, ROW), Parent = list }, {
-			radius = 12,
-			stroke = 1.5,
-			drop = 2,
+		local shadow, card = Ui.shadowed({ Name = "Row", Position = UDim2.fromOffset(2, 4 + (i - 1) * (ROW + 8)), Size = UDim2.new(1, -10, 0, ROW), Parent = list }, {
+			radius = 14,
+			stroke = 2,
+			drop = 3,
 			dark = 1,
 			color = Ui.WHITE,
 			strokeColor = Ui.EDGE,
 		})
 		shadow.BackgroundColor3 = Ui.EDGE
 		if row.thumb then
-			local v = Thumb.new("Buildings", row.thumb, UDim2.fromOffset(76, ROW - 6))
+			local v = Thumb.new("Buildings", row.thumb, UDim2.fromOffset(72, ROW - 6))
 			v.Position = UDim2.fromOffset(4, 1)
 			v.Parent = card
 		else
-			Ui.text({ Text = row.icon or "", TextSize = 30, Position = UDim2.fromOffset(4, 0), Size = UDim2.fromOffset(76, ROW - 2), Parent = card })
+			Ui.text({ Text = row.icon or "", TextSize = 38, Position = UDim2.fromOffset(4, 0), Size = UDim2.fromOffset(72, ROW - 2), Parent = card })
 		end
-		local priceW = if row.price then Ui.textWidth(row.price, 15) + 16 else 0
-		Ui.text({ Text = row.name, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(88, 10), Size = UDim2.new(1, -96 - priceW, 0, 20), Parent = card })
-		Ui.text({ Text = row.stat, Body = true, TextSize = 13, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(88, 32), Size = UDim2.new(1, -96 - priceW, 0, 18), Parent = card })
+		local priceW = if row.price then Ui.textWidth(row.price, 22) + 16 else 0
+		Ui.text({ Text = row.name, Body = true, Weight = "heavy", TextSize = 20, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(82, 0), Size = UDim2.new(1, -90 - priceW, 1, -2), Parent = card })
 		if row.price then
-			Ui.text({ Text = row.price, TextSize = 15, TextColor3 = Color3.fromHex("#8d5a00"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(priceW, 20), Parent = card })
+			Ui.text({ Text = row.price, TextSize = 22, TextColor3 = Color3.fromHex("#8d5a00"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 1), Size = UDim2.fromOffset(priceW, 26), Parent = card })
 		end
 	end
 	local label = if some then "Collect all" else "Go to Rusty's"
-	Ui.buy({ Name = "Collect", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.fromOffset(math.max(180, Ui.textWidth(label, 20) + 64), 46), Parent = body }, label, "green", function()
+	Ui.buy({ Name = "Collect", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.fromOffset(math.max(220, Ui.textWidth(label, 26) + 72), 54), Parent = body }, label, "green", function()
 		if some then
 			Remote.act("collectAll", true)
 		end
@@ -182,7 +181,7 @@ function Welcome.open(ctx: any, away: any?): Instance?
 		else
 			close()
 		end
-	end, 20)
+	end, 26)
 	return overlay
 end
 

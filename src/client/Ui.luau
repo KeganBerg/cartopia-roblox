@@ -23,11 +23,35 @@ Ui.BLUE = Color3.fromHex("#2f6fd6")
 Ui.WHITE = Color3.new(1, 1, 1)
 Ui.BLACK = Color3.new(0, 0, 0)
 
--- The web game's display face is Lilita One, which Roblox doesn't have; Fredoka One is Roblox's
--- closest rounded heavy face. Body text is Nunito, as on the web.
-Ui.DISPLAY = Font.fromEnum(Enum.Font.FredokaOne)
-Ui.BODY = Font.new(Font.fromEnum(Enum.Font.Nunito).Family, Enum.FontWeight.ExtraBold)
-Ui.HEAVY = Font.new(Font.fromEnum(Enum.Font.Nunito).Family, Enum.FontWeight.Heavy)
+-- Roblox-hit fonts (Kegan, 2026-12-09): Luckiest Guy for titles and big numbers, Builder Sans
+-- (Roblox's own face) for everything smaller. Display text picks its face by size: from TITLE_MIN
+-- up it's Luckiest Guy, below that Builder Sans ExtraBold, which stays readable on a phone.
+local BUILDER = "rbxasset://fonts/families/BuilderSans.json"
+Ui.TITLE = Font.fromEnum(Enum.Font.LuckiestGuy)
+Ui.BODY = Font.new(BUILDER, Enum.FontWeight.Bold)
+Ui.HEAVY = Font.new(BUILDER, Enum.FontWeight.ExtraBold)
+Ui.DISPLAY = Ui.TITLE
+Ui.TITLE_MIN = 16
+
+-- The face for display text this big (TextScaled labels count as big).
+function Ui.displayFont(size: number): Font
+	return if size >= Ui.TITLE_MIN then Ui.TITLE else Ui.HEAVY
+end
+
+-- Old Enum.Font of the same faces, for TextService:GetTextSize and Instance.Font (a missing enum
+-- item falls back to Fredoka One rather than erroring).
+local function enumFont(name: string): Enum.Font
+	local ok, v = pcall(function()
+		return (Enum.Font :: any)[name]
+	end)
+	return if ok and v then v else Enum.Font.FredokaOne
+end
+Ui.TITLE_ENUM = enumFont("LuckiestGuy")
+Ui.HEAVY_ENUM = enumFont("BuilderSansExtraBold")
+Ui.BODY_ENUM = enumFont("BuilderSansBold")
+function Ui.displayEnum(size: number): Enum.Font
+	return if size >= Ui.TITLE_MIN then Ui.TITLE_ENUM else Ui.HEAVY_ENUM
+end
 
 -- Gradients from theme.css (top, bottom).
 Ui.COLORS = {
@@ -107,7 +131,7 @@ function Ui.colors(name: string): { string }
 	return Ui.COLORS[name] or Ui.COLORS.green
 end
 
--- Text. Extra props: Body (Nunito instead of the display face), Weight ("heavy"), Stroke (outline
+-- Text. Extra props: Body (Builder Sans Bold instead of the display face), Weight ("heavy"), Stroke (outline
 -- thickness), StrokeColor, StrokeTransparency, Shadow (a drop shadow that many px down, in the
 -- outline colour: the web's text-shadow 0 Npx 0). A shadowed label is the shadow, with the letters
 -- in a child named Face on top; change its text with Ui.setText.
@@ -122,6 +146,15 @@ function Ui.text(props: { [string]: any }): TextLabel
 		if not OWN[k] then
 			(l :: any)[k] = v
 		end
+	end
+	-- Display text takes its face from its size, and again when code resizes it later.
+	if not props.Body and props.FontFace == nil and props.Font == nil then
+		local function pick()
+			l.FontFace = Ui.displayFont(if l.TextScaled then 99 else l.TextSize)
+		end
+		pick()
+		l:GetPropertyChangedSignal("TextSize"):Connect(pick)
+		l:GetPropertyChangedSignal("TextScaled"):Connect(pick)
 	end
 	local face: TextLabel? = nil
 	if props.Shadow then
@@ -773,7 +806,7 @@ function Ui.clearTopLeft(g: GuiObject, x: number, pad: number?, scale: number?)
 end
 
 function Ui.textWidth(text: string, size: number): number
-	return TextService:GetTextSize(Ui.translate(text), size, Enum.Font.FredokaOne, Vector2.new(10000, 1000)).X
+	return TextService:GetTextSize(Ui.translate(text), size, Ui.displayEnum(size), Vector2.new(10000, 1000)).X
 end
 
 -- One sizing scale for menu controls, so buttons stay in proportion across menus (phone first):

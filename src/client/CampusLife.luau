@@ -375,7 +375,7 @@ local function learner(parent: Instance, i: number, n: number, len: number): (Le
 		label.BackgroundTransparency = 1
 		label.TextColor3 = Color3.fromHex("#212121")
 		label.Text = "STUDENT"
-		label.Font = Enum.Font.FredokaOne
+		label.Font = Enum.Font.LuckiestGuy
 		label.TextScaled = true
 		label.Parent = gui
 		gui.Parent = board

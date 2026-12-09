@@ -16,7 +16,7 @@ local LoadingScreen = {}
 LoadingScreen.__index = LoadingScreen
 
 local INK = Color3.fromHex("#14213d")
-local FONT = Font.fromEnum(Enum.Font.FredokaOne)
+local FONT = Font.fromEnum(Enum.Font.LuckiestGuy)
 local HERO_W = 572 -- the Hot Shot's render width; other cars scale against it, as on the web
 local WORDMARK_AR = 1150 / 4070 -- height over width of the wordmark's picture
 local SETTLE = 2 -- seconds before the layout stays as it is (see LoadingScreen.centred)
@@ -502,7 +502,7 @@ end
 
 local function textWidth(text: string, size: number): number
 	local ok, v = pcall(function()
-		return game:GetService("TextService"):GetTextSize(text, size, Enum.Font.FredokaOne, Vector2.new(2000, 200)).X
+		return game:GetService("TextService"):GetTextSize(text, size, Enum.Font.LuckiestGuy, Vector2.new(2000, 200)).X
 	end)
 	return if ok and v and v > 0 then v else #text * size * 0.55
 end
