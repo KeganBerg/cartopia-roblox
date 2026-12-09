@@ -163,6 +163,8 @@ jobs:
               -H "x-api-key: $API_KEY" \
               -H "Content-Type: application/octet-stream" \
               --data-binary @Cartopia.rbxl)
+            # (It now also says "Server is busy" as a 400: that's worth another try too.)
+            if [ "$code" = 400 ] && grep -qi "busy" response.txt; then code=409; fi
             case "$code" in 409|429|5??) echo "Roblox answered $code, retrying in a minute"; sleep 60 ;; *) break ;; esac
           done
           # Roblox's answer goes in an annotation, so it shows on the run page without opening logs.
