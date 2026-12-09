@@ -523,7 +523,7 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 				while t <= half + 0.01 do
 					local at = if alongX then Vector3.new(t, 0, side * half) else Vector3.new(side * half, 0, t)
 					part(fence, "Post", Vector3.new(1.6, 9, 1.6), CFrame.new(o + at + Vector3.new(0, GROUND_TOP + 4.5, 0)), WOOD)
-					t += 60
+					t += 120 -- (every 60 was 864 posts across the world's plots, all always loaded)
 				end
 				for _, y in { 3.5, 7 } do
 					local at = if alongX then Vector3.new(0, 0, side * half) else Vector3.new(side * half, 0, 0)
@@ -585,10 +585,10 @@ function World.warpPad(parent: Instance, name: string, at: CFrame, plot: number?
 	base.CanCollide = false
 	m.PrimaryPart = base
 	-- The chequered rim, like a finish line bent into a circle.
-	local CHECKS = 24
+	local CHECKS = 12 -- (24 made 288 parts across the world's pads)
 	for k = 0, CHECKS - 1 do
 		local a = (k + 0.5) / CHECKS * math.pi * 2
-		local tile = part(m, "Check", Vector3.new(4.4, 0.3, 4.1), at * CFrame.Angles(0, -a, 0) * CFrame.new(r - 2.4, 0.45, 0), if k % 2 == 0 then Color3.new(1, 1, 1) else Color3.fromHex("#111111"))
+		local tile = part(m, "Check", Vector3.new(4.4, 0.3, 8.2), at * CFrame.Angles(0, -a, 0) * CFrame.new(r - 2.4, 0.45, 0), if k % 2 == 0 then Color3.new(1, 1, 1) else Color3.fromHex("#111111"))
 		tile.CanCollide = false
 	end
 	-- The portal itself: a glowing disc inside the rim (beside it, not under it: and both half a
@@ -616,7 +616,7 @@ function World.warpPad(parent: Instance, name: string, at: CFrame, plot: number?
 	sparks.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromHex("#80d8ff")), ColorSequenceKeypoint.new(0.5, Color3.fromHex("#ea80fc")), ColorSequenceKeypoint.new(1, Color3.fromHex("#ffff8d")) })
 	sparks.Parent = glow
 	-- Three halos of neon blocks over the portal (the client spins them, each its own way).
-	for h, spec in { { y = 5, rad = 13, n = 14 }, { y = 11, rad = 10, n = 12 }, { y = 17, rad = 7, n = 10 } } do
+	for h, spec in { { y = 5, rad = 13, n = 8 }, { y = 11, rad = 10, n = 7 }, { y = 17, rad = 7, n = 6 } } do
 		local halo = Instance.new("Model")
 		halo.Name = `Halo{h}`
 		for k = 0, spec.n - 1 do

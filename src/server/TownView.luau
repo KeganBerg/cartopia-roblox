@@ -714,6 +714,13 @@ function TownView._renderRoads(self: TownView, roads: { string }, skip: string?)
 		seen[key] = true
 		if not self.roads[key] then
 			local m = self:_roadModel(tile)
+			-- Kerbs, sidewalks and paint lie nearly flat: their shadows can't be seen, but every
+			-- shadow-casting part is drawn a second time each frame (half a town's were these).
+			for _, d in m:GetDescendants() do
+				if d:IsA("BasePart") and d.CastShadow and d.Size.Y < 1.5 then
+					d.CastShadow = false
+				end
+			end
 			m.Parent = (self.folder :: any).Roads
 			self.roads[key] = m
 		end
