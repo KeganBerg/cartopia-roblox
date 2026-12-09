@@ -238,6 +238,9 @@ function Towns.open(self: Towns, userId: number, save: any?)
 	end)
 	self.opening = false
 	if not ok then
+		-- Never leave the blank starting town open in its place: it would be shown and saved over
+		-- the real one.
+		self.states[userId] = nil
 		error(err, 0)
 	end
 	self:recapCheck(userId)

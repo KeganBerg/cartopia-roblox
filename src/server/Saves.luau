@@ -112,6 +112,11 @@ function Saves.load(self: Saves, userId: number): (any?, { string })
 		if ok and not busy then
 			self.held[key] = true
 			self.seen[key] = seen
+			local fixed = Saves._repair(self, key, save, seen)
+			if fixed then
+				save = fixed
+				self.seen[key] = nil
+			end
 			return save, receipts
 		end
 		if ok then
@@ -128,6 +133,67 @@ function Saves.load(self: Saves, userId: number): (any?, { string })
 		end
 	end
 	error(failure)
+end
+
+-- 2026-12-09, about 05:26 to 06:00 UTC (#215, undone in #221): a town that waited too long to
+-- open was left as the blank starting town, and that blank town could be saved over the real one.
+-- A save written in that window that is behind the last one written before it (a lower level, or
+-- fewer cars) gets that earlier save back, from the DataStore's own version history. Roblox only
+-- (the tests' stores have no ListVersionsAsync). Once repaired it's written as usual, so a later
+-- load is past the window and leaves it alone.
+Saves.BAD_FROM = 1796793600 -- 2026-12-09 05:20 UTC (s)
+Saves.BAD_UNTIL = 1796803200 -- 2026-12-09 08:00 UTC (s)
+-- Roblox keeps one version per key per UTC hour, holding that hour's LAST write, so the 05:00 hour's
+-- version may already be the blank town: the save comes from a version made before 05:00.
+Saves.GOOD_BEFORE = 1796792400 -- 2026-12-09 05:00 UTC (s)
+
+local function behind(now: any, before: any): boolean
+	if type(before) ~= "table" then
+		return false
+	end
+	if type(now) ~= "table" then
+		return true
+	end
+	local lvNow, lvBefore = tonumber(now.level) or 1, tonumber(before.level) or 1
+	local carsNow = if type(now.cars) == "table" then #now.cars else 0
+	local carsBefore = if type(before.cars) == "table" then #before.cars else 0
+	return lvBefore > lvNow or carsBefore > carsNow
+end
+Saves._behind = behind
+
+function Saves._repair(self: Saves, key: string, save: any, seen: number?): any?
+	local store = self.store :: any
+	local okHas, list = pcall(function(): any
+		return store.ListVersionsAsync
+	end)
+	if not okHas or list == nil then
+		return nil
+	end
+	if not seen or seen < Saves.BAD_FROM or seen > Saves.BAD_UNTIL then
+		return nil
+	end
+	local ok, found = pcall(function(): any
+		-- The newest version made before the window's hour.
+		local pages = store:ListVersionsAsync(key, if (getfenv(1) :: any).Enum then (getfenv(1) :: any).Enum.SortDirection.Descending else "Descending", nil, Saves.GOOD_BEFORE * 1000, 10)
+		for _, v in pages:GetCurrentPage() do
+			if not v.IsDeleted then
+				local record = store:GetVersionAsync(key, v.Version)
+				if type(record) == "table" and type(record.save) == "table" then
+					return record.save
+				end
+			end
+		end
+		return nil
+	end)
+	if not ok then
+		warn(`[Cartopia] checking {key}'s history: {found}`)
+		return nil
+	end
+	if found and behind(save, found) then
+		warn(`[Cartopia] {key}: put back the save from before 2026-12-09 05:00 UTC (level {found.level})`)
+		return found
+	end
+	return nil
 end
 
 -- Writes the save and refreshes the lock (release = true lets it go). Returns false without
