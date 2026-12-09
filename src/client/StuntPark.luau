@@ -25,8 +25,8 @@ local StuntPark_ = {}
 
 local player = Players.LocalPlayer
 
-local FLOAT = 0.55 -- of gravity taken off while flying off a ramp
-local MAX_UP = 80 -- the fastest a ramp throws the car up, studs a second
+local FLOAT = StuntPark.FLOAT
+local MAX_UP = StuntPark.MAX_UP
 local FLIP_RATE = 6.2 -- radians a second with the stick held
 local SPIN_RATE = 4.6
 local TRICKS_AFTER = 0.2 -- seconds in the air before the stick flips and spins (not on bumps)
@@ -41,7 +41,11 @@ type Air = { t: number, spin: number, flip: number, launched: boolean }
 local chain = StuntScore.new()
 local air: Air? = nil
 local settle = 0 -- the flip left to ease out after a landing
-local lastKick = { at = -1, kick = 0 }
+local lastKick = { at = -1, kick = 0, min = 0, max = math.huge }
+-- The ground's slope under the car, as the body's tilt (radians: nose up, right side up), so it
+-- sits on a ramp instead of poking its nose into it.
+local tiltPitch, tiltRoll = 0, 0
+local wantPitch, wantRoll = 0, 0
 local riding: { t: number, speed: number }? = nil
 local drift = { secs = 0, pts = 0, idle = 0, on = false }
 local slip = 0
@@ -54,6 +58,7 @@ local inPark = false
 
 local gui: ScreenGui
 local chip: TextLabel
+local chipShownAt = 0
 local chainLabel: TextLabel
 local listLabel: TextLabel
 
@@ -87,7 +92,9 @@ local function makeHud()
 	gui.DisplayOrder = 2
 	gui.Enabled = false
 	gui.Parent = player:WaitForChild("PlayerGui")
-	chip = label(gui, "Chip", UDim2.new(0.6, 0, 0, 26), UDim2.new(0.5, 0, 0, 96), nil, Color3.fromHex("#ffe17a"))
+	-- Under the HUD's top-centre block (Hud "Center", 10 to 130 px), and only for a few seconds
+	-- after driving in (showChip), so it never sits over the HUD.
+	chip = label(gui, "Chip", UDim2.new(0.6, 0, 0, 26), UDim2.new(0.5, 0, 0.19, 0), nil, Color3.fromHex("#ffe17a"))
 	local c = Instance.new("UITextSizeConstraint")
 	c.MaxTextSize = 24
 	c.Parent = chip
@@ -157,6 +164,14 @@ local function showChip()
 	local head = Ui.translate("Stunt Park")
 	local tip = Ui.translate("In the air: up/down flips, left/right spins")
 	chip.Text = if type(best) == "number" and best > 0 then `🏁 {head} · {Ui.translate("Best")} {fmt(best)} · {tip}` else `🏁 {head} · {tip}`
+	chip.Visible = true
+	chipShownAt = os.clock()
+	local shownAt = chipShownAt
+	task.delay(7, function()
+		if chipShownAt == shownAt and chip then
+			chip.Visible = false
+		end
+	end)
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -244,12 +259,11 @@ end
 -- What's under the car (ramps carry a Kick).
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
-local function under(root: BasePart, humanoid: Humanoid): BasePart?
+local function under(root: BasePart, humanoid: Humanoid): RaycastResult?
 	local character = player.Character
 	local driven = workspace:FindFirstChild("DrivenCar")
 	rayParams.FilterDescendantsInstances = if driven then { character :: any, driven } else { character :: any }
-	local hit = workspace:Raycast(root.Position, Vector3.new(0, -(lift(root, humanoid) + 3), 0), rayParams)
-	return hit and hit.Instance :: BasePart?
+	return workspace:Raycast(root.Position, Vector3.new(0, -(lift(root, humanoid) + 3), 0), rayParams)
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -303,6 +317,7 @@ local function ride(dt: number, root: BasePart, humanoid: Humanoid): boolean
 	end
 	Sfx.stunt.trick()
 	riding = { t = 0, speed = math.max(speed, LOOP_SPEED) }
+	tiltPitch, tiltRoll, wantPitch, wantRoll = 0, 0, 0, 0
 	humanoid.PlatformStand = true
 	Sfx.arcade.air()
 	return ride(dt, root, humanoid)
@@ -319,10 +334,15 @@ local function inAir(dt: number, throttle: number, steer: number): number
 		air = a
 		-- Off a ramp: thrown up, harder the faster the car goes.
 		if os.clock() - lastKick.at < 0.3 then
+			-- Off the lip at the ramp's speed (shared/StuntPark.LAUNCH): fast enough to clear the
+			-- gap even from a slow run-up, never so fast it overshoots the landing.
 			local v = root.AssemblyLinearVelocity
-			local speed = Vector3.new(v.X, 0, v.Z).Magnitude
-			local upward = math.min(12 + lastKick.kick * speed, MAX_UP)
-			root.AssemblyLinearVelocity = Vector3.new(v.X, math.max(v.Y, upward), v.Z)
+			local flatV = Vector3.new(v.X, 0, v.Z)
+			local speed = math.clamp(flatV.Magnitude, lastKick.min, lastKick.max)
+			local way = if flatV.Magnitude > 1 then flatV.Unit else root.CFrame.LookVector * Vector3.new(1, 0, 1)
+			local upward = math.min(StuntPark.LIFT + lastKick.kick * speed, MAX_UP)
+			root.AssemblyLinearVelocity = way * speed + Vector3.new(0, math.max(v.Y, upward), 0)
+			CarDrive.setSpeed(speed)
 			a.launched = true
 			lastKick.at = -1
 			Sfx.arcade.air()
@@ -376,10 +396,22 @@ local function ground(dt: number, throttle: number, steer: number, speed: number
 		end
 	end
 	local hit = under(root, humanoid)
-	local kick = hit and hit:GetAttribute("Kick")
-	if type(kick) == "number" then
+	local floor = hit and hit.Instance
+	local kick = floor and floor:GetAttribute("Kick")
+	if type(kick) == "number" and floor then
 		lastKick.at = os.clock()
 		lastKick.kick = kick
+		local lo, hi = floor:GetAttribute("LaunchMin"), floor:GetAttribute("LaunchMax")
+		lastKick.min = if type(lo) == "number" then lo else 0
+		lastKick.max = if type(hi) == "number" then hi else math.huge
+	end
+	-- Sit the body on the slope (ramps and landings).
+	if hit and hit.Normal.Y > 0.5 then
+		local n = hit.Normal
+		wantPitch = math.asin(math.clamp(-root.CFrame.LookVector:Dot(n), -1, 1))
+		wantRoll = math.asin(math.clamp(-root.CFrame.RightVector:Dot(n), -1, 1))
+	else
+		wantPitch, wantRoll = 0, 0
 	end
 	-- Drifting round the ring.
 	local D = StuntPark.DRIFT
@@ -415,10 +447,10 @@ end
 local function pose(): CFrame?
 	local a = air
 	local flip = if a then a.flip else settle
-	if math.abs(flip) < 1e-3 and math.abs(slip) < 1e-3 then
+	if math.abs(flip) < 1e-3 and math.abs(slip) < 1e-3 and math.abs(tiltPitch) < 1e-3 and math.abs(tiltRoll) < 1e-3 then
 		return nil
 	end
-	return CFrame.Angles(flip, 0, 0) * CFrame.Angles(0, slip, 0)
+	return CFrame.Angles(flip + tiltPitch, 0, tiltRoll) * CFrame.Angles(0, slip, 0)
 end
 
 local hooks = { ride = ride, air = inAir, ground = ground, pose = pose }
@@ -427,6 +459,12 @@ local hooks = { ride = ride, air = inAir, ground = ground, pose = pose }
 
 local function step(dt: number)
 	settle *= math.exp(-14 * dt)
+	local ease = if air then 1 - math.exp(-2.5 * dt) else 1 - math.exp(-12 * dt)
+	if air then
+		wantPitch, wantRoll = 0, 0
+	end
+	tiltPitch += (wantPitch - tiltPitch) * ease
+	tiltRoll += (wantRoll - tiltRoll) * ease
 	local humanoid, root = parts()
 	local driving = CarDrive.isActive() and player:GetAttribute("Driving") == true and humanoid ~= nil and root ~= nil
 	local here = driving and root and StuntPark.inside(root.Position.X, root.Position.Z, 20)
@@ -446,6 +484,7 @@ local function step(dt: number)
 		if not inPark then
 			-- Leaving the park banks the run so far; anything mid-air is dropped.
 			air, settle, slip = nil, 0, 0
+			tiltPitch, tiltRoll, wantPitch, wantRoll = 0, 0, 0, 0
 			drift.secs, drift.pts, drift.on = 0, 0, false
 			bank()
 		else
