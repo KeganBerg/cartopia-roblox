@@ -317,7 +317,10 @@ local function trees(parent: Instance, season: string?)
 		if not group then
 			group = Instance.new("Model")
 			group.Name = `Trees{key}`
-			group.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
+			-- Plugin-only property (a game script errors "lacking capability"), so only try it.
+			pcall(function()
+				(group :: any).LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
+			end)
 			group.Parent = folder
 			groups[key] = group
 		end
