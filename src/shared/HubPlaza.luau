@@ -264,7 +264,7 @@ local function arch(m: Instance, cf: CFrame, n: number): { Vector3 }
 	part(a, "Beam", Vector3.new(SPAN + 8, 15, 8), cf * CFrame.new(0, H - 9.5, 0), BLUE, { CastShadow = true })
 	part(a, "Trim", Vector3.new(SPAN + 12, 2.2, 9.4), cf * CFrame.new(0, H - 1, 0), GOLD, { Material = M.Metal })
 	part(a, "Trim", Vector3.new(SPAN + 4, 1.8, 9.4), cf * CFrame.new(0, H - 17.6, 0), GOLD, { Material = M.Metal })
-	for k = -5, 5 do
+	for k = -5, 5, 2 do
 		part(a, "Dentil", Vector3.new(2.2, 1.6, 10), cf * CFrame.new(k * 7, H - 2.9, 0), GOLD_DARK, { Material = M.Metal })
 	end
 	-- A raised name panel on each face of the beam: a gold frame round a dark blue board.
@@ -289,14 +289,9 @@ local function arch(m: Instance, cf: CFrame, n: number): { Vector3 }
 		text.TextStrokeColor3 = Color3.fromHex("#0b1f4d")
 		text.TextStrokeTransparency = 0
 		text.Parent = gui
-		-- Gold rivets in the frame's corners.
-		for _, c in { Vector2.new(-29.6, 4.9), Vector2.new(29.6, 4.9), Vector2.new(-29.6, -4.9), Vector2.new(29.6, -4.9) } do
-			ball(a, "Rivet", 1.4, (at * CFrame.new(c.X, c.Y, 0.6)).Position, GOLD_DARK, { Material = M.Metal })
-		end
 	end
-	-- Glowing bulbs along the underside, in little gold cups.
+	-- Glowing bulbs along the underside.
 	for k = -4, 4 do
-		part(a, "BulbCup", Vector3.new(2.4, 0.8, 2.4), cf * CFrame.new(k * 7.6, H - 18.9, 0), GOLD_DARK, { Material = M.Metal })
 		ball(a, "Bulb", 2.6, (cf * CFrame.new(k * 7.6, H - 20, 0)).Position, GLOW, { Material = M.Neon, CanCollide = false })
 	end
 	-- A wheel on top, the game's car in a word: a tyre, a gold rim, spokes and a glowing hub.
@@ -322,9 +317,7 @@ local function lantern(m: Instance, at: Vector3, lit: boolean)
 	part(m, "LanternCap", Vector3.new(4.6, 1, 4.6), CFrame.new(at + Vector3.new(0, 2.6, 0)), TEAL_DARK, { Material = M.Metal })
 	ball(m, "LanternTop", 1.8, at + Vector3.new(0, 3.4, 0), GOLD, { Material = M.Metal })
 	local core = part(m, "Lantern", Vector3.new(3.2, 4.2, 3.2), CFrame.new(at), GLOW, { Material = M.Neon, CanCollide = false })
-	for _, c in { Vector3.new(1.7, 0, 1.7), Vector3.new(-1.7, 0, 1.7), Vector3.new(1.7, 0, -1.7), Vector3.new(-1.7, 0, -1.7) } do
-		part(m, "LanternPost", Vector3.new(0.5, 4.4, 0.5), CFrame.new(at + c), TEAL_DARK, { Material = M.Metal })
-	end
+	-- (No corner posts: 64 of them across the square, too small to see from a car or the sky.)
 	part(m, "LanternFoot", Vector3.new(3.8, 0.8, 3.8), CFrame.new(at + Vector3.new(0, -2.5, 0)), TEAL_DARK, { Material = M.Metal })
 	if lit then
 		glow(core, 30)
@@ -358,7 +351,7 @@ local function lights(m: Instance, a: Vector3, b: Vector3, sag: number, bulbs: n
 	local function at(t: number): Vector3
 		return a:Lerp(b, t) - Vector3.new(0, sag * 4 * t * (1 - t), 0)
 	end
-	local SEG = 5
+	local SEG = 3
 	for i = 0, SEG - 1 do
 		rod(m, "Wire", at(i / SEG), at((i + 1) / SEG), 0.25, IRON, { CanCollide = false, CanQuery = false })
 	end
@@ -373,14 +366,11 @@ local function bench(m: Instance, face: CFrame)
 	for _, s in { -1, 1 } do
 		part(m, "BenchLeg", Vector3.new(1, 4.2, 5), face * CFrame.new(s * 7, 2.1, 0), IRON, { Material = M.Metal })
 		part(m, "BenchArm", Vector3.new(1.2, 0.8, 5.4), face * CFrame.new(s * 7, 5.8, -0.2), IRON, { Material = M.Metal })
-		part(m, "BenchBrace", Vector3.new(0.9, 6, 0.9), face * CFrame.new(s * 7, 6.4, 2.4) * CFrame.Angles(math.rad(-12), 0, 0), IRON, { Material = M.Metal })
 	end
-	for i = -1, 1 do
-		part(m, "BenchSlat", Vector3.new(15, 0.7, 1.5), face * CFrame.new(0, 4.4, i * 1.75), WOOD, { Material = M.WoodPlanks })
-	end
-	for i = 0, 1 do
-		part(m, "BenchBack", Vector3.new(15, 1.5, 0.6), face * CFrame.new(0, 6.6 + i * 2.2, 2.4 + i * 0.45) * CFrame.Angles(math.rad(-12), 0, 0), WOOD, { Material = M.WoodPlanks })
-	end
+	-- One plank seat and one plank back (the planks' own texture draws the slats): every bench
+	-- piece is always loaded, and the square has 16 benches.
+	part(m, "BenchSlat", Vector3.new(15, 0.7, 5), face * CFrame.new(0, 4.4, 0), WOOD, { Material = M.WoodPlanks })
+	part(m, "BenchBack", Vector3.new(15, 3.7, 0.6), face * CFrame.new(0, 7.7, 2.6) * CFrame.Angles(math.rad(-12), 0, 0), WOOD, { Material = M.WoodPlanks })
 end
 
 -- A park bin: an iron drum with a gold band and a domed lid.
@@ -400,8 +390,8 @@ local function planter(m: Instance, at: Vector3, rng: Random, flowers: { string 
 	drum(m, "Soil", 31, 0.6, at + Vector3.new(0, 6.3, 0), SOIL, { CanCollide = false, Material = M.Ground })
 	ball(m, "Bush", 14, at + Vector3.new(0, 11, 0), bush, { CanCollide = false, CastShadow = true, Material = leafy })
 	ball(m, "Bush", 8, at + Vector3.new(3, 16.5, 2), bush, { CanCollide = false, Material = leafy })
-	for k = 0, 8 do
-		local a = k * math.pi * 2 / 9 + rng:NextNumber(-0.15, 0.15)
+	for k = 0, 5 do
+		local a = k * math.pi * 2 / 6 + rng:NextNumber(-0.15, 0.15)
 		local r = rng:NextNumber(10, 12.5)
 		local c = Color3.fromHex(flowers[(k % #flowers) + 1])
 		ball(m, "Bloom", rng:NextNumber(4, 5.2), at + Vector3.new(math.cos(a) * r, 8.2, math.sin(a) * r), c, { CanCollide = false })
@@ -431,10 +421,6 @@ end
 local function tree(m: Instance, at: Vector3, size: number, leaves: { string }, rng: Random, winter: boolean)
 	local trunk = part(m, "Trunk", Vector3.new(size * 0.6, size * 0.2, size * 0.2), CFrame.new(at + Vector3.new(0, size * 0.3, 0)) * UP, TRUNK, { Material = M.Wood })
 	trunk.Shape = Enum.PartType.Cylinder
-	for k = 0, 2 do
-		local a = k * math.pi * 2 / 3 + rng:NextNumber(0, 1)
-		ball(m, "Root", size * 0.13, at + Vector3.new(math.cos(a) * size * 0.1, size * 0.03, math.sin(a) * size * 0.1), TRUNK, { Material = M.Wood })
-	end
 	local c = Color3.fromHex(leaves[rng:NextInteger(1, #leaves)])
 	local h, s, v = c:ToHSV()
 	local dark = if winter then EVERGREEN else Color3.fromHSV(h, s, v * 0.82)
@@ -445,7 +431,6 @@ local function tree(m: Instance, at: Vector3, size: number, leaves: { string }, 
 	ball(m, "Crown", size * 0.78, at + Vector3.new(0, size * 0.85, 0), c, { CanCollide = false, CastShadow = true, Material = leafy })
 	ball(m, "Crown", size * 0.55, at + Vector3.new(math.cos(a) * size * 0.32, size * 0.66, math.sin(a) * size * 0.32), dark, { CanCollide = false, Material = under })
 	ball(m, "Crown", size * 0.5, at + Vector3.new(-math.cos(a) * size * 0.28, size * 1.1, -math.sin(a) * size * 0.28), c, { CanCollide = false, Material = leafy })
-	ball(m, "Crown", size * 0.42, at + Vector3.new(-math.sin(a) * size * 0.34, size * 0.78, math.cos(a) * size * 0.34), dark, { CanCollide = false, Material = under })
 end
 
 -- Bunting from a to b: a sagging cord with little diamond flags in bright colours.
@@ -493,8 +478,8 @@ local function stall(m: Instance, cf: CFrame, kind: any, rng: Random)
 	for i = -2, 2 do
 		part(s, "Awning", Vector3.new(4.6, 0.5, 15), tilt * CFrame.new(i * 4.6, 0, 0), if i % 2 == 0 then c else Color3.new(1, 1, 1), { Material = M.Fabric, CastShadow = i == 0 })
 	end
-	for i = -5, 5 do
-		ball(s, "Scallop", 2.2, (tilt * CFrame.new(i * 2.1, -0.6, -7.4)).Position, if i % 2 == 0 then c else Color3.new(1, 1, 1), { Material = M.Fabric, CanCollide = false })
+	for i = -5, 5, 2 do
+		ball(s, "Scallop", 3.2, (tilt * CFrame.new(i * 2.1, -0.6, -7.4)).Position, if i % 2 == 0 then c else Color3.new(1, 1, 1), { Material = M.Fabric, CanCollide = false })
 	end
 	-- The name board over the awning (turned round: its Back face, +Z, carries the words).
 	local board = part(s, "StallSign", Vector3.new(17, 4.4, 0.8), cf * CFrame.new(0, 20.6, -4) * CFrame.Angles(0, math.pi, 0), Color3.fromHex("#1a2340"))
