@@ -85,10 +85,10 @@ local function show(ctx: any, done: () -> ())
 
 	local overlay: Instance
 	local function close()
-		if overlay.Parent == nil then
+		if Kit.closing(overlay) then
 			return
 		end
-		overlay:Destroy()
+		Kit.dismiss(overlay)
 		store.useGame.setState({ tutorial = 99 })
 		Remote.act("setTutorial", 99)
 		done()

@@ -163,10 +163,10 @@ local function show(ctx: any, lu: any, done: () -> ())
 	local s = store.useGame.getState()
 	local overlay: Instance
 	local function close()
-		if overlay.Parent == nil then
+		if Kit.closing(overlay) then
 			return
 		end
-		overlay:Destroy()
+		Kit.dismiss(overlay)
 		-- A second level-up that came while this one showed stays for its own turn.
 		if store.useGame.getState().levelUp == lu then
 			store.useGame.getState().closeLevelUp()
