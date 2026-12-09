@@ -1377,6 +1377,9 @@ local function filtered(player: Player, text: string): string?
 	return if ok then result else nil
 end
 
+-- Players whose car trade is being written (server/Trades, the commit below): their town takes no
+-- actions until it's done, so a car can't be sold or scrapped after the other side was given a copy.
+local tradeLock: { [number]: boolean } = {}
 act.OnServerInvoke = function(player: Player, name: any, ...: any)
 	if not towns:isOpen(player.UserId) or leaving[player] then
 		return false, "town not loaded"
@@ -1396,6 +1399,9 @@ act.OnServerInvoke = function(player: Player, name: any, ...: any)
 			return false, "filter"
 		end
 		args[typed] = clean
+	end
+	if tradeLock[player.UserId] then
+		return false, "busy"
 	end
 	local ran, result = pcall(towns.run, towns, player.UserId, name, table.unpack(args, 1, args.n))
 	if not ran then
@@ -2542,6 +2548,7 @@ do
 		end
 		return towns:save(userId).cars or {}
 	end
+	local commitTrade: (number, { string }, number, { string }) -> (boolean, string?)
 	trades = Trades.new({
 		clock = os.clock,
 		send = function(userId: number, payload: any)
@@ -2563,66 +2570,81 @@ do
 			return if player then player.DisplayName else "Someone"
 		end,
 		commit = function(a: number, aGive: { string }, b: number, bGive: { string }): (boolean, string?)
-			for _, u in { a, b } do
-				if not (towns:isOpen(u) and saves:holds(u)) then
-					return false, "not here"
-				end
+			-- Neither town takes actions while this runs (it waits on DataStores): the cars picked
+			-- here are the ones given away below.
+			tradeLock[a], tradeLock[b] = true, true
+			local ok, done, why = pcall(commitTrade, a, aGive, b, bGive)
+			tradeLock[a], tradeLock[b] = nil, nil
+			if not ok then
+				error(done, 0)
 			end
-			local function pick(userId: number, uids: { string }): { any }
-				local out = {}
-				local cars = carsOf(userId) or {}
-				for _, uid in uids do
-					for _, c in cars do
-						if c.uid == uid then
-							-- A fresh uid in the new garage, so it can't clash with one there.
-							local copy = Trades.deepClone(c)
-							copy.uid = "t" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
-							table.insert(out, copy)
-						end
-					end
-				end
-				return out
-			end
-			local toB, toA = pick(a, aGive), pick(b, bGive)
-			if #toB ~= #aGive or #toA ~= #bGive then
-				return false, "gone"
-			end
-			local id = string.lower(string.gsub(HttpService:GenerateGUID(false), "-", ""))
-			local at = os.time()
-			local entryA = { id = id, give = table.clone(aGive), get = toA, at = at, with = b }
-			local entryB = { id = id, give = table.clone(bGive), get = toB, at = at, with = a }
-			-- The journal first, for both. If the second can't be written, take the first back.
-			if not journalEdit(a, function(list)
-				table.insert(list, entryA)
-				return list
-			end) then
-				return false, "busy"
-			end
-			if not journalEdit(b, function(list)
-				table.insert(list, entryB)
-				return list
-			end) then
-				journalDrop(a, { [id] = true })
-				return false, "busy"
-			end
-			-- Each town still open here changes and saves now. One whose player left while the
-			-- journal was written gets it on their next join.
-			for _, side in { { a, entryA }, { b, entryB } } do
-				local u = side[1] :: number
-				if towns:isOpen(u) then
-					applyEntry(u, side[2])
-					if saveId(u) then
-						task.spawn(journalDrop, u, { [id] = true })
-					end
-					local player = Players:GetPlayerByUserId(u)
-					if player then
-						push(player, true)
-					end
-				end
-			end
-			return true, nil
+			return done, why
 		end,
 	})
+	function commitTrade(a: number, aGive: { string }, b: number, bGive: { string }): (boolean, string?)
+		for _, u in { a, b } do
+			if not (towns:isOpen(u) and saves:holds(u)) then
+				return false, "not here"
+			end
+		end
+		local function pick(userId: number, uids: { string }): { any }
+			local out = {}
+			local cars = carsOf(userId) or {}
+			for _, uid in uids do
+				for _, c in cars do
+					if c.uid == uid then
+						-- A fresh uid in the new garage, so it can't clash with one there.
+						local copy = Trades.deepClone(c)
+						copy.uid = "t" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+						table.insert(out, copy)
+					end
+				end
+			end
+			return out
+		end
+		local toB, toA = pick(a, aGive), pick(b, bGive)
+		if #toB ~= #aGive or #toA ~= #bGive then
+			return false, "gone"
+		end
+		local id = string.lower(string.gsub(HttpService:GenerateGUID(false), "-", ""))
+		local at = os.time()
+		local entryA = { id = id, give = table.clone(aGive), get = toA, at = at, with = b }
+		local entryB = { id = id, give = table.clone(bGive), get = toB, at = at, with = a }
+		-- The journal first, for both. If the second can't be written, take the first back.
+		if not journalEdit(a, function(list)
+			table.insert(list, entryA)
+			return list
+		end) then
+			return false, "busy"
+		end
+		if not journalEdit(b, function(list)
+			table.insert(list, entryB)
+			return list
+		end) then
+			journalDrop(a, { [id] = true })
+			return false, "busy"
+		end
+		-- Each town still open here changes now, both before either save (a save waits), then
+		-- saves. One whose player left while the journal was written gets it on their next join.
+		local applied = {}
+		for _, side in { { a, entryA }, { b, entryB } } do
+			local u = side[1] :: number
+			if towns:isOpen(u) then
+				applyEntry(u, side[2])
+				table.insert(applied, u)
+			end
+		end
+		for _, u in applied do
+			if saveId(u) then
+				task.spawn(journalDrop, u, { [id] = true })
+			end
+			local player = Players:GetPlayerByUserId(u)
+			if player then
+				push(player, true)
+			end
+		end
+		return true, nil
+	end
 	task.spawn(function()
 		while true do
 			task.wait(1)

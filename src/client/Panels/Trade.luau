@@ -519,7 +519,7 @@ function Trade.open(ctx: any): Instance
 	task.spawn(function()
 		while alive do
 			task.wait(1)
-			if state and state.kind == "trade" and state.stage == "count" and state.left then
+			if state and state.kind == "trade" and state.stage == "count" and state.left and state.left > 0 then
 				state.left = math.max(0, state.left - 1)
 				Sfx.trade.tick()
 				if redraw then
