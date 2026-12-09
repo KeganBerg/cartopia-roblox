@@ -252,6 +252,19 @@ function Saves.write(self: Saves, userId: number, save: any, release: boolean?, 
 	return wrote
 end
 
+-- Lets this server's lock on a save go without writing it (a save that couldn't be opened).
+function Saves.release(self: Saves, userId: number)
+	local key = keyOf(userId)
+	self.held[key] = nil
+	self.store:UpdateAsync(key, function(old: Record?): Record?
+		if old and old.lock and old.lock.job == self.job then
+			old.lock = nil
+			return old
+		end
+		return nil
+	end)
+end
+
 -- How many reads the last load of this player's save took (1 when it wasn't locked).
 function Saves.triesOf(self: Saves, userId: number): number?
 	local t = (self :: any).tries

@@ -1210,7 +1210,7 @@ local joinClock: { [Player]: number } = {}
 Players.PlayerRemoving:Connect(function(player)
 	joinClock[player] = nil
 end)
-Players.PlayerAdded:Connect(function(player)
+local function joinPlayer(player: Player)
 	-- How long each step of their join takes on the server (LoadInfo; the loading screen shows it
 	-- to the owner): how old this server was, the save read and its tries, the town opening.
 	local joinAt = os.clock()
@@ -1261,7 +1261,15 @@ Players.PlayerAdded:Connect(function(player)
 	note(string.format("save %.1fs (%d tries)", os.clock() - joinAt, saves:triesOf(player.UserId) or 0))
 	purchases:load(player.UserId, receipts)
 	local newPlayer = data == nil
-	towns:open(player.UserId, data)
+	local opened, openErr = pcall(towns.open, towns, player.UserId, data)
+	if not opened then
+		-- Their save couldn't be opened: let the lock go without writing anything (their save stays
+		-- as it is) and say why, rather than leave them on the loading screen for good.
+		warn(`[Cartopia] opening {player.Name}'s town: {openErr}`)
+		pcall(saves.release, saves, player.UserId)
+		player:Kick(`Couldn't open your town (your save is safe). Please tell the developer: {string.sub(tostring(openErr), 1, 160)}`)
+		return
+	end
 	note(string.format("open %.1fs", os.clock() - joinAt))
 	QuestHooks.flush(player.UserId)
 	pcall(crewPoints, player.UserId)
@@ -1315,6 +1323,17 @@ Players.PlayerAdded:Connect(function(player)
 		task.wait()
 		spawnAt(player)
 	end)
+end
+Players.PlayerAdded:Connect(function(player)
+	-- Anything that goes wrong opening their town ends with them told why, never on the loading
+	-- screen for good (it waits for the town with no time limit).
+	local ok, err = pcall(joinPlayer, player)
+	if not ok then
+		warn(`[Cartopia] {player.Name} joining: {err}`)
+		if player.Parent and player:GetAttribute("NeedsPlot") ~= true and player:GetAttribute("TownReady") ~= true then
+			player:Kick(`Couldn't open your town (your save is safe). Please tell the developer: {string.sub(tostring(err), 1, 160)}`)
+		end
+	end
 end)
 
 -- Web codes tried per player this session, and when last: a code can't be guessed by trying.
