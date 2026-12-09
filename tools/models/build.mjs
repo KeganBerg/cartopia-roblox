@@ -48,6 +48,16 @@ const HORIZON_SHADE = 20
 // distance (RGB, of 255) of it. Every look is a mesh per patch, so fewer looks are far fewer parts
 // (5,249 to about 1,900), and the land's main colours, the most used, stay exactly as they were.
 const HORIZON_NEAR = 34
+// Under the far land, a backing: per HULL_CHUNK studs of ground, all its triangles welded into
+// one closed surface of one colour (their average), simplified to within HULL_ERROR studs and
+// sunk HULL_SINK studs in along its normals. Roblox draws far meshes in less detail and drops
+// whole triangles from the land's colour meshes (each triangle there is an island of its own),
+// which left black holes down the hills; the backing shows through them instead. A welded
+// surface keeps closed when Roblox simplifies it, and sunk deeper than its error it stays hidden
+// under the land wherever the land is whole.
+const HULL_CHUNK = 2000
+const HULL_ERROR = 12
+const HULL_SINK = 30
 // Countryside colours are rounded to steps of this much (of 255) so near shades merge.
 const MERGE_SHADE = 14
 // Race venue pieces smaller than this (studs, longest side) are merged like the countryside, plain
@@ -653,7 +663,8 @@ export function convert(data) {
     }
     // The far land's pieces are huge (the terrain is one mesh, split only by colour), so its
     // triangles are sorted into patches one by one; elsewhere a piece goes whole to its patch.
-    for (const list of horizon ? regroup(groups) : groups.values()) {
+    const hulls = horizon ? new Map() : null
+    for (const list of horizon ? regroup(groups, hulls) : groups.values()) {
       let pos = [], nrm = [], idx = []
       const flush = () => {
         if (!idx.length) return
@@ -674,7 +685,80 @@ export function convert(data) {
       }
       flush()
     }
+    if (hulls) for (const h of hulls.values()) out.push(...hull(h, owner))
     return out
+  }
+
+  // The backing for one chunk of the far land (see HULL_CHUNK): parts to draw.
+  function hull(h, owner) {
+    // Weld: corners within a tenth of a stud are one vertex.
+    const ids = new Map()
+    let pos = []
+    const idx = []
+    const vert = (v) => {
+      const k = v.map((x) => Math.round(x * 10)).join(',')
+      let id = ids.get(k)
+      if (id === undefined) {
+        id = pos.length / 3
+        ids.set(k, id)
+        pos.push(...v)
+      }
+      return id
+    }
+    for (const tri of h.tris) {
+      const [a, b, c] = tri.map(vert)
+      if (a !== b && b !== c && a !== c) idx.push(a, b, c)
+    }
+    if (!idx.length) return []
+    // Simplified (edges along the chunk's border kept, so neighbouring chunks still meet).
+    let out = idx
+    const target = Math.min(MERGE_TRIS, Math.max(1, Math.floor(idx.length / 3 / 4))) * 3
+    const [simple] = MeshoptSimplifier.simplify(new Uint32Array(idx), new Float32Array(pos), 3, target, HULL_ERROR, ['ErrorAbsolute'])
+    if (simple.length) out = Array.from(simple)
+    if (out.length / 3 > MERGE_TRIS) return []
+    // Smooth normals (by area), then sunk in along them.
+    const nrm = new Array(pos.length).fill(0)
+    for (let t = 0; t < out.length; t += 3) {
+      const [a, b, c] = [out[t], out[t + 1], out[t + 2]].map((i) => pos.slice(i * 3, i * 3 + 3))
+      const e1 = b.map((x, k) => x - a[k]), e2 = c.map((x, k) => x - a[k])
+      const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]
+      for (const i of [out[t], out[t + 1], out[t + 2]]) for (let k = 0; k < 3; k++) nrm[i * 3 + k] += n[k]
+    }
+    const remap = new Map()
+    const P = [], N = [], I = []
+    for (const v of out) {
+      let id = remap.get(v)
+      if (id === undefined) {
+        id = P.length / 3
+        remap.set(v, id)
+        const n = nrm.slice(v * 3, v * 3 + 3)
+        const l = Math.hypot(...n) || 1
+        const u = n.map((x) => x / l)
+        P.push(...[0, 1, 2].map((k) => pos[v * 3 + k] - u[k] * HULL_SINK))
+        N.push(...u)
+      }
+      I.push(id)
+    }
+    // One colour: the chunk's looks averaged by area, as a look of the most-used one's kind.
+    if (!h.colour.size) for (const tri of h.tris.slice(0, 1)) h.colour.set(h.firstLook, 1)
+    let total = 0, top = null, best = -1
+    const sum = [0, 0, 0]
+    for (const [look, area] of h.colour) {
+      const c = [1, 3, 5].map((i) => parseInt(looks[look - 1].color.slice(i, i + 2), 16))
+      for (let k = 0; k < 3; k++) sum[k] += c[k] * area
+      total += area
+      if (area > best) (best = area), (top = look)
+    }
+    const l = looks[top - 1]
+    const color = '#' + sum.map((x) => Math.min(255, Math.round(x / (total || 1) / HORIZON_SHADE) * HORIZON_SHADE).toString(16).padStart(2, '0')).join('')
+    const lk = JSON.stringify({ ...l, color })
+    const look = lookIds.get(lk) ?? (looks.push({ ...l, color }), lookIds.set(lk, looks.length), looks.length)
+    const b = bounds(P)
+    for (let v = 0; v < P.length; v += 3) for (let k = 0; k < 3; k++) P[v + k] = (P[v + k] - b.c[k]) / SCALE
+    const m = { pos: P, nrm: N, idx: I, size: b.s.map((x) => x / SCALE) }
+    // (Packed apart, as "horizon:hull": the game leaves these at Roblox's own detail.)
+    const key = remember(m, 'horizon:hull')
+    return [['m', ...b.c, 0, 0, 0, 1, ...b.s.map((x) => Math.max(THIN, x)), look, key]]
   }
 
   // A merged piece's mesh moved into place: positions in studs, as the patch holds them.
@@ -725,12 +809,23 @@ export function convert(data) {
 
   // The far land's groups again, each triangle in the patch (a cube, mountains being tall) its middle lies in. Each patch's
   // triangles come back as pieces of their own (world set), at most MERGE_TRIS a piece.
-  function* regroup(groups) {
+  function* regroup(groups, hulls) {
     const patches = new Map()
     for (const list of groups.values()) {
       for (const p of list) {
         const m = split(placed(p))
         for (let t = 0; t < m.idx.length; t += 3) {
+          if (hulls) {
+            const tri = [0, 1, 2].map((j) => m.pos.slice(m.idx[t + j] * 3, m.idx[t + j] * 3 + 3))
+            const hk = [0, 2].map((k) => Math.floor((tri[0][k] + tri[1][k] + tri[2][k]) / 3 / HULL_CHUNK)).join(',')
+            let h = hulls.get(hk)
+            if (!h) hulls.set(hk, (h = { tris: [], colour: new Map(), firstLook: p[11] }))
+            h.tris.push(tri)
+            const e1 = tri[1].map((x, k) => x - tri[0][k]), e2 = tri[2].map((x, k) => x - tri[0][k])
+            const area = Math.hypot(e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]) / 2
+            // (Its colour from the land, not the sea lying flat under it at -14 studs.)
+            if (tri.some((v) => v[1] > -10)) h.colour.set(p[11], (h.colour.get(p[11]) ?? 0) + area)
+          }
           const c = [0, 1, 2].map((k) => Math.floor((m.pos[m.idx[t] * 3 + k] + m.pos[m.idx[t + 1] * 3 + k] + m.pos[m.idx[t + 2] * 3 + k]) / 3 / HORIZON_CHUNK))
           const key = `${c.join(',')}/${p[11]}`
           let into = patches.get(key)
@@ -1014,7 +1109,7 @@ Meshes.MESHES = {
   for (const pk of list) {
     const asset = assets[pk.name] ?? 0
     writeFileSync(join(GLB_DIR, `${pk.name}.glb`), glb(pk.meshes))
-    const lazy = pk.owner.startsWith('mod:') ? ', lazy = true' : pk.owner.startsWith('horizon:') ? ', late = true' : ''
+    const lazy = pk.owner.startsWith('mod:') ? ', lazy = true' : pk.owner === 'horizon:hull' ? ', late = true, hull = true' : pk.owner.startsWith('horizon:') ? ', late = true' : ''
     for (const m of pk.meshes) mesh += `\t[${str(m.key)}] = { asset = ${asset}, size = Vector3.new(${m.size.map((x) => num(x * SCALE)).join(', ')})${lazy} },\n`
   }
   mesh += '}\n\nreturn Meshes\n'

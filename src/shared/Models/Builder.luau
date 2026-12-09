@@ -242,6 +242,9 @@ end
 -- in the background, and hands each one on to the clients through MeshLibrary as it's made.
 -- Call it again for meshes whose packs came in late; each mesh is only asked for once.
 local sharpened: { [string]: boolean } = {}
+-- How many swaps worked and failed so far (also MeshLibrary's SharpMade/SharpFailed attributes,
+-- to look at in a live server's console).
+local sharpMade, sharpFailed = 0, 0
 
 -- Swaps each of these meshes for a full-detail copy, six at a time, handing each on to the clients
 -- through MeshLibrary; calls done once all are through (yields; server only).
@@ -251,16 +254,56 @@ local function sharpen(keys: { string })
 		return
 	end
 	local library = game:GetService("ReplicatedStorage"):FindFirstChild("MeshLibrary")
+	local options = {
+		RenderFidelity = Enum.RenderFidelity.Precise,
+		CollisionFidelity = Enum.CollisionFidelity.Box,
+	}
+	-- Roblox now types the mesh as Content; a plain id string is tried too, for engines before it.
+	local ContentType: any = (Content :: any)
+	local function create(id: string): (boolean, any)
+		local ok, made = false, nil
+		if ContentType and ContentType.fromUri then
+			ok, made = pcall(function()
+				return (AssetService :: any):CreateMeshPartAsync(ContentType.fromUri(id), options)
+			end)
+		end
+		if not ok or not made then
+			ok, made = pcall(function()
+				return (AssetService :: any):CreateMeshPartAsync(id, options)
+			end)
+		end
+		return ok, made
+	end
 	local function one(key: string)
 		local old = meshParts[key]
-		local ok, made = pcall(function()
-			return (AssetService :: any):CreateMeshPartAsync(old.MeshId, {
-				RenderFidelity = Enum.RenderFidelity.Precise,
-				CollisionFidelity = Enum.CollisionFidelity.Box,
-			})
-		end)
-		if not ok or not made then
+		-- (Once a dozen have failed and none worked, Roblox isn't making any: the rest are left.)
+		if sharpMade == 0 and sharpFailed >= 12 then
+			sharpFailed += 1
 			return
+		end
+		-- (Retried, a little later each time: Roblox refuses some when asked for hundreds at once.)
+		local ok, made = false, nil
+		for attempt = 1, 3 do
+			ok, made = create(old.MeshId)
+			if ok and made then
+				break
+			end
+			task.wait(attempt * 2)
+		end
+		if not ok or not made then
+			sharpFailed += 1
+			if sharpFailed == 1 then
+				warn(`[Cartopia] couldn't sharpen mesh {key}: {made}`)
+			end
+			if library then
+				library:SetAttribute("SharpFailed", sharpFailed)
+				library:SetAttribute("SharpError", tostring(made):sub(1, 200))
+			end
+			return
+		end
+		sharpMade += 1
+		if library then
+			library:SetAttribute("SharpMade", sharpMade)
 		end
 		made.Name = key
 		made.Anchored = true
@@ -303,7 +346,9 @@ local function unsharpened(models: { [string]: { any } }, only: string?): { stri
 		end
 		for _, p in parts do
 			local key = p[13]
-			if p[1] == "m" and not sharpened[key] and meshParts[key] then
+			-- (The far land's backing is welded whole, so it keeps closed at Roblox's own detail.)
+			local mesh = Meshes.MESHES[key] :: any
+			if p[1] == "m" and not sharpened[key] and meshParts[key] and not (mesh and mesh.hull) then
 				sharpened[key] = true
 				table.insert(keys, key)
 			end
