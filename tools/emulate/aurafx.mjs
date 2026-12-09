@@ -48,6 +48,8 @@ function tex(kind) {
     g.save(); g.translate(64, 76); g.scale(0.75, 1.25)
     const gr = g.createRadialGradient(0, 0, 0, 0, 0, 50); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)')
     g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 50, 0, Math.PI * 2); g.fill(); g.restore()
+  } else if (kind.includes('shockwave')) {
+    radial(62, [[0, 'rgba(255,255,255,0)'], [0.7, 'rgba(255,255,255,0)'], [0.86, 'rgba(255,255,255,1)'], [1, 'rgba(255,255,255,0)']])
   } else if (kind.includes('smoke')) {
     for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, x = 64 + Math.cos(a) * 18, y = 64 + Math.sin(a) * 18; const gr = g.createRadialGradient(x, y, 0, x, y, 34); gr.addColorStop(0, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128) }
   } else {
@@ -63,6 +65,20 @@ const fade = (f) => f < 0.15 ? lerp(1, 0.2, f / 0.15) : f < 0.75 ? lerp(0.2, 0.3
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
 const range = (r) => lerp(r[0], r[1], rnd())
 
+// A ribbon along points, facing the camera: colours along it, opacity per point.
+function ribbon(pts, width, colorsAt, opAt, cam, additive) {
+  const pos = [], col = [], idx = []
+  pts.forEach((p, i) => {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]
+    const side = b.clone().sub(a).cross(cam.position.clone().sub(p)).normalize().multiplyScalar(width(i / (pts.length - 1)) / 2)
+    const c = colorsAt(i / (pts.length - 1)), op = opAt(i / (pts.length - 1))
+    for (const q of [p.clone().sub(side), p.clone().add(side)]) { pos.push(q.x, q.y, q.z); col.push(c.r, c.g, c.b, op) }
+    if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2)
+  })
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 4)); g.setIndex(idx)
+  return new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: additive ? T.AdditiveBlending : T.NormalBlending, depthWrite: false, side: T.DoubleSide }))
+}
+const FEET = -2.9
 window.play = (look, frames, fps, warm) => {
   const scene = new T.Scene()
   scene.background = new T.Color('#9fd0f5')
@@ -71,31 +87,65 @@ window.play = (look, frames, fps, warm) => {
   const sun = new T.DirectionalLight('#fff4dc', 1.6); sun.position.set(8, 20, 12); scene.add(sun)
   const ground = new T.Mesh(new T.PlaneGeometry(200, 200), new T.MeshLambertMaterial({ color: '#c9c2b4' })); ground.rotation.x = -Math.PI / 2; scene.add(ground)
   // The hub plaza's stone underfoot. A stand-in player, root at y 3 (as a Roblox R6 rig).
-  const box = (w, h, d, x, y, z, c) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshLambertMaterial({ color: c })); m.position.set(x, y, z); scene.add(m) }
+  const box = (w, h, d, x, y, z, c) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshLambertMaterial({ color: c })); m.position.set(x, y, z); scene.add(m); return m }
   box(2, 2, 1, 0, 3, 0, '#2f6fd6'); box(1, 2, 1, -0.5, 1, 0, '#253a5e'); box(1, 2, 1, 0.5, 1, 0, '#253a5e'); box(1, 2, 1, -1.5, 3, 0, '#f5c99b'); box(1, 2, 1, 1.5, 3, 0, '#f5c99b')
   const head = new T.Mesh(new T.SphereGeometry(0.62, 24, 16), new T.MeshLambertMaterial({ color: '#f5c99b' })); head.position.set(0, 4.6, 0); scene.add(head)
   const cam = new T.PerspectiveCamera(42, 1, 0.1, 200); cam.position.set(0, 9.5, 13); cam.lookAt(0, 3.4, 0)
   const ROOT = new T.Vector3(0, 3, 0)
-  // The rings: two cubic half-circles per ring, each a ribbon facing the camera, core and glow.
-  if (look.ring) {
-    const r = look.ring, k = r.r * 4 / 3, y = ROOT.y + r.y
-    for (const [w, op, glow] of [[r.width, 1, false], [r.width * 2.2, 0.2, true]]) for (const s of [1, -1]) {
-      const p0 = new T.Vector3(-r.r, y, 0), p3 = new T.Vector3(r.r, y, 0), p1 = p0.clone().add(new T.Vector3(0, 0, k * s)), p2 = p3.clone().add(new T.Vector3(0, 0, k * s))
-      const curve = new T.CubicBezierCurve3(p0, p1, p2, p3), pts = curve.getPoints(16)
-      const pos = [], col = [], idx = []
-      pts.forEach((p, i) => {
-        const t = curve.getTangent(i / 16), side = t.clone().cross(cam.position.clone().sub(p)).normalize().multiplyScalar(w / 2)
-        const c = colorAt(r.colors, i / 16)
-        for (const q of [p.clone().sub(side), p.clone().add(side)]) { pos.push(q.x, q.y, q.z); col.push(c.r * op, c.g * op, c.b * op) }
-        if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2)
-      })
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx)
-      scene.add(new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: glow ? T.AdditiveBlending : T.NormalBlending, depthWrite: false, side: T.DoubleSide })))
+  // The crown's points: Neon parts round the top of the head.
+  if (look.crown) {
+    const c = look.crown
+    for (let i = 0; i < c.n; i++) {
+      const a = i / c.n * Math.PI * 2
+      const m = new T.Mesh(new T.BoxGeometry(0.26, 0.7, 0.26), new T.MeshBasicMaterial({ color: c.colors[i % c.colors.length] }))
+      m.position.set(Math.cos(a) * c.r, 4.6 + 0.75, Math.sin(a) * c.r); m.rotation.set(0, -a, -12 * Math.PI / 180); scene.add(m)
     }
   }
-  const ems = look.emit.map((e) => ({ e, acc: 0, parts: [], map: texCache[e.tex] ??= tex(e.tex) }))
+  // Pillars: one straight beam from the feet up, fading as it climbs (0.5 -> 0.75 -> 1).
+  for (const pl of look.pillars || []) {
+    const pts = []; for (let i = 0; i <= 8; i++) pts.push(new T.Vector3(pl.x, ROOT.y + FEET + pl.height * i / 8, pl.z))
+    const tr = (f) => f < 0.5 ? lerp(0.5, 0.75, f / 0.5) : lerp(0.75, 1, (f - 0.5) / 0.5)
+    scene.add(ribbon(pts, (f) => lerp(pl.width, pl.width * 0.4, f), (f) => colorAt(pl.colors, f), (f) => 1 - tr(f), cam, true))
+  }
+  // Rings (rebuilt each frame when they spin): two cubic half-circles, core and glow.
+  const ringMeshes = []
+  const drawRings = (t) => {
+    for (const m of ringMeshes) { scene.remove(m); m.geometry.dispose() }
+    ringMeshes.length = 0
+    for (const r of look.rings || []) {
+      const f = new T.Matrix4().makeTranslation(0, ROOT.y + r.y, 0).multiply(new T.Matrix4().makeRotationY((r.spin || 0) * t * Math.PI * 2)).multiply(new T.Matrix4().makeRotationX((r.tilt || 0) * Math.PI / 180))
+      const k = r.r * 4 / 3
+      for (const [w, op, glow] of [[r.width, 1, false], [r.width * 2.2, 0.2, true]]) for (const s of [1, -1]) {
+        const P = (x, z) => new T.Vector3(x, 0, z).applyMatrix4(f)
+        const curve = new T.CubicBezierCurve3(P(-r.r, 0), P(-r.r, k * s), P(r.r, k * s), P(r.r, 0))
+        const m = ribbon(curve.getPoints(16), () => w, (q) => colorAt(r.colors, q), () => op, cam, glow)
+        scene.add(m); ringMeshes.push(m)
+      }
+    }
+  }
+  // Lightning: three short beams zigzagging from high on one side down to the ground.
+  const bolts = []
+  if (look.bolts) for (let i = 0; i < look.bolts.n; i++) bolts.push({ nextAt: 0, offAt: 0, mesh: null })
+  const drawBolts = (now) => {
+    for (const b of bolts) {
+      if (now >= b.nextAt) {
+        if (b.mesh) scene.remove(b.mesh)
+        const a = rnd() * Math.PI * 2, r = look.bolts.r, pts = []
+        for (let j = 0; j < 4; j++) { const f = j / 3, jit = j === 0 || j === 3 ? 0 : (rnd() - 0.5) * 1.6; pts.push(new T.Vector3(Math.cos(a + jit * 0.3) * (r + jit), ROOT.y + 2.5 - f * 5.3, Math.sin(a + jit * 0.3) * (r + jit))) }
+        b.mesh = ribbon(pts, (f) => lerp(0.22, 0.12, f), (f) => colorAt(look.bolts.colors, f), () => 1, cam, true); scene.add(b.mesh)
+        b.offAt = now + 0.12; b.nextAt = now + 0.35 + rnd() * 0.8
+      } else if (now >= b.offAt && b.mesh) { scene.remove(b.mesh); b.mesh = null }
+    }
+  }
+  // Emitters: the body's own, and each orbiter's (which move).
+  const orbitAt = (o, i, t) => { const a = o.speed * t * Math.PI * 2 + i * Math.PI * 2 / o.n; return new T.Vector3(Math.cos(a) * o.r, 0, Math.sin(a) * o.r).applyEuler(new T.Euler((o.tilt || 0) * Math.PI / 180, 0, 0)).add(new T.Vector3(0, o.y, 0)) }
+  const ems = look.emit.map((e) => ({ e, at: () => new T.Vector3(...e.at), acc: 0, parts: [] }))
+  for (const o of look.orbits || []) for (let i = 0; i < o.n; i++) for (const e of o.emit) ems.push({ e, at: (t) => orbitAt(o, i, t), acc: 0, parts: [] })
+  for (const em of ems) em.map = texCache[em.e.tex] ??= tex(em.e.tex)
   const dt = 1 / fps
+  let t = 0
   const step = () => {
+    t += dt
     for (const em of ems) {
       const e = em.e
       em.acc += e.rate * dt
@@ -103,9 +153,13 @@ window.play = (look, frames, fps, warm) => {
         em.acc -= 1
         const s = e.spread * Math.PI / 180
         const dir = new T.Vector3(0, 1, 0).applyEuler(new T.Euler((rnd() * 2 - 1) * s, 0, (rnd() * 2 - 1) * s))
-        const mat = new T.SpriteMaterial({ map: em.map, transparent: true, depthWrite: false, blending: e.light >= 0.75 ? T.AdditiveBlending : T.NormalBlending })
-        const sp = new T.Sprite(mat); scene.add(sp)
-        em.parts.push({ sp, pos: ROOT.clone().add(new T.Vector3(...e.at)), vel: dir.multiplyScalar(range(e.speed)), age: 0, life: range(e.life), rot: rnd() * Math.PI * 2, spin: (rnd() * 2 - 1) * e.spin * Math.PI / 180 })
+        const mat = (e.flat ? T.MeshBasicMaterial : T.SpriteMaterial)
+        const m = new mat({ map: em.map, transparent: true, depthWrite: false, blending: e.light >= 0.75 ? T.AdditiveBlending : T.NormalBlending, side: T.DoubleSide })
+        // A flat one lies on the ground, facing up (VelocityPerpendicular, moving up).
+        const sp = e.flat ? new T.Mesh(new T.PlaneGeometry(1, 1), m) : new T.Sprite(m)
+        if (e.flat) sp.rotation.x = -Math.PI / 2
+        scene.add(sp)
+        em.parts.push({ sp, pos: ROOT.clone().add(em.at(t)), vel: dir.multiplyScalar(range(e.speed)), age: 0, life: range(e.life), rot: rnd() * Math.PI * 2, spin: (rnd() * 2 - 1) * e.spin * Math.PI / 180 })
       }
       for (const p of em.parts) {
         p.age += dt
@@ -113,14 +167,17 @@ window.play = (look, frames, fps, warm) => {
         p.pos.addScaledVector(p.vel, dt); p.rot += p.spin * dt
       }
       em.parts = em.parts.filter((p) => { if (p.age < p.life) return true; scene.remove(p.sp); p.sp.material.dispose(); return false })
+      const fk = e.fade || [1, 0.2, 0.35, 1]
+      const fadeOf = (f) => f < 0.15 ? lerp(fk[0], fk[1], f / 0.15) : f < 0.75 ? lerp(fk[1], fk[2], (f - 0.15) / 0.6) : lerp(fk[2], fk[3], (f - 0.75) / 0.25)
       for (const p of em.parts) {
         const f = p.age / p.life, sz = lerp(e.size[0], e.size[1], f), c = colorAt(e.colors, f)
         // LightEmission: 0.75 and up drawn as added light, below as plain colour.
-        const op = 1 - fade(f)
         p.sp.position.copy(p.pos); p.sp.scale.set(sz, sz, 1)
-        p.sp.material.color.copy(c); p.sp.material.opacity = op; p.sp.material.rotation = p.rot
+        p.sp.material.color.copy(c); p.sp.material.opacity = 1 - fadeOf(f)
+        if (e.flat) p.sp.rotation.z = p.rot; else p.sp.material.rotation = p.rot
       }
     }
+    drawRings(t); drawBolts(t)
   }
   for (let i = 0; i < warm * fps; i++) step()
   const out = []
