@@ -95,7 +95,6 @@ local function chanceText(p: number): string
 end
 
 local KINDS = { { id = "cars", label = "🏎️ Cars" }, { id = "skins", label = "🎨 Skins" }, { id = "auras", label = "✨ Auras" } }
-local WHAT = { cars = "car", skins = "skin", auras = "aura" }
 
 -- 1.84 -> "x1.84", 2 -> "x2".
 local function times(v: number): string
@@ -235,8 +234,8 @@ function Roll.open(ctx: any): Instance
 	local tierLabel = Ui.text({ Name = "Tier", Text = "", TextSize = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.new(1, -20, 0, 24), Stroke = 1.5, StrokeColor = Ui.BLACK, Parent = stage })
 	local nameLabel = Ui.text({ Name = "CarName", Text = "Press ROLL!", TextSize = 28, TextScaled = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 152), Size = UDim2.new(1, -24, 0, 34), Stroke = 2, StrokeColor = Ui.BLACK, Parent = stage })
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 30, Parent = nameLabel })
-	local oddsLabel = Ui.text({ Name = "Odds", Text = "Rare cars are 1 in thousands. Luck makes them closer.", Body = true, Weight = "heavy", TextSize = 16, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 186), Size = UDim2.new(1, -24, 0, 22), TextColor3 = Color3.fromHex("#dfe7ff"), Parent = stage })
-	local extraLabel = Ui.text({ Name = "Extra", Text = "", Body = true, TextSize = 14, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 208), Size = UDim2.new(1, -24, 0, 22), TextColor3 = GOLD, Parent = stage })
+	local oddsLabel = Ui.text({ Name = "Odds", Text = "", Body = true, Weight = "heavy", TextSize = 16, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 186), Size = UDim2.new(1, -24, 0, 22), TextColor3 = Color3.fromHex("#dfe7ff"), Parent = stage })
+	local extraLabel = Ui.text({ Name = "Extra", Text = "", TextSize = 17, Stroke = 1.2, StrokeColor = Ui.BLACK, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 208), Size = UDim2.new(1, -24, 0, 22), TextColor3 = GOLD, Parent = stage })
 
 	-- ── Rolls, luck and the buttons ─────────────────────────────────────────────────────────
 	local bar = Ui.new("Frame", { Name = "Bar", LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 156), BackgroundColor3 = Ui.WHITE, Parent = list }, { Ui.corner(14), Ui.stroke(2, Ui.EDGE) })
@@ -264,6 +263,12 @@ function Roll.open(ctx: any): Instance
 	local _ = rollShadow
 	local autoShadow, autoFace = Ui.button({ Name = "AutoButton", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 104), Size = UDim2.new(0.38, -8, 0, 44), Parent = bar }, "navy", nil, { text = "AUTO: OFF", textSize = 17, textShadow = 1.5, radius = 12 })
 	local _2 = autoShadow
+	-- A shine sweeps across ROLL now and then; the gold window glows in and out.
+	Ui.shine(rollFace, 3)
+	local windowStroke = window:FindFirstChildOfClass("UIStroke")
+	if windowStroke then
+		TweenService:Create(windowStroke, TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Thickness = 5 }):Play()
+	end
 
 	-- Where the luck comes from (the luck chip opens it): a pill per boost.
 	local luckCard = Ui.new("Frame", { Name = "LuckList", LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = Color3.fromHex("#eefbf0"), Visible = false, Parent = list }, {
@@ -308,7 +313,6 @@ function Roll.open(ctx: any): Instance
 				c:Destroy()
 			end
 		end
-		Ui.text({ Text = "The one you wear shows around you and behind your car, for everyone nearby, and adds its luck.", Body = true, TextSize = 12, TextColor3 = Ui.MUTED, TextWrapped = true, LayoutOrder = 0, Size = UDim2.new(1, 0, 0, 30), Parent = auraCard })
 		local tiers = RollOdds.tiersOf("auras")
 		local n = 0
 		for ti = #tiers, 1, -1 do
@@ -344,11 +348,11 @@ function Roll.open(ctx: any): Instance
 		if not button then
 			return nil
 		end
-		local b = Ui.new("TextButton", { Name = "More", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(150, 28), BackgroundColor3 = Color3.fromHex("#e8eefc"), Parent = row }, {
+		local b = Ui.new("TextButton", { Name = "More", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(40, 28), BackgroundColor3 = Color3.fromHex("#e8eefc"), Parent = row }, {
 			Ui.corner(14),
 			Ui.stroke(1.5, Ui.EDGE),
 		})
-		local label = Ui.text({ Text = button, Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Ui.BLUE, Size = UDim2.fromScale(1, 1), Parent = b })
+		local label = Ui.text({ Text = button, TextSize = 15, TextColor3 = Ui.BLUE, Size = UDim2.fromScale(1, 1), Parent = b })
 		b.Activated:Connect(function()
 			Sfx.click()
 			if onClick then
@@ -358,7 +362,7 @@ function Roll.open(ctx: any): Instance
 		return label
 	end
 	local sourcesCard: Frame
-	local sourcesLabel = header(7, "🧪 Luck potions", "ⓘ  Where to get", function()
+	local sourcesLabel = header(7, "🧪 Potions", "❓", function()
 		sourcesCard.Visible = not sourcesCard.Visible
 	end)
 	local potionRow = Ui.new("Frame", { Name = "Potions", LayoutOrder = 8, Size = UDim2.new(1, 0, 0, 132), BackgroundTransparency = 1, Parent = list }, {
@@ -372,9 +376,8 @@ function Roll.open(ctx: any): Instance
 		local icon = Ui.text({ Name = "Icon", Text = p.icon, TextSize = 30, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 34), Parent = card })
 		local count = Ui.new("Frame", { Name = "Count", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 6), Size = UDim2.fromOffset(30, 20), BackgroundColor3 = color, Visible = false, ZIndex = 3, Parent = card }, { Ui.corner(10), Ui.stroke(1.5, Ui.WHITE) })
 		local countText = Ui.text({ Text = "", TextSize = 13, Size = UDim2.fromScale(1, 1), ZIndex = 3, Stroke = 1, StrokeColor = color:Lerp(Ui.BLACK, 0.5), Parent = count })
-		Ui.text({ Text = potionShort(p.name), TextSize = 16, TextColor3 = Ui.INK, Position = UDim2.fromOffset(4, 42), Size = UDim2.new(1, -8, 0, 18), Parent = card })
-		local effect = if p.seconds then `{times(p.luck)} · {math.floor(p.seconds / 60)} min` else `{times(p.luck)} · next roll`
-		Ui.text({ Text = effect, Body = true, Weight = "heavy", TextSize = 12, TextColor3 = color:Lerp(Ui.INK, 0.35), Position = UDim2.fromOffset(4, 61), Size = UDim2.new(1, -8, 0, 15), Parent = card })
+		Ui.text({ Text = times(p.luck), TextSize = 24, TextColor3 = color, Stroke = 1.5, StrokeColor = color:Lerp(Ui.BLACK, 0.45), Position = UDim2.fromOffset(4, 40), Size = UDim2.new(1, -8, 0, 24), Parent = card })
+		Ui.text({ Text = if p.seconds then `⏱ {math.floor(p.seconds / 60)}m` else "🎲 1", Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Ui.MUTED, Position = UDim2.fromOffset(4, 64), Size = UDim2.new(1, -8, 0, 14), Parent = card })
 		local status = Ui.text({ Name = "Status", Text = "", Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Ui.MUTED, Position = UDim2.fromOffset(4, 80), Size = UDim2.new(1, -8, 0, 15), Parent = card })
 		local _s, face = Ui.buy({ Name = "Drink", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -7), Size = UDim2.new(1, -14, 0, 30), Parent = card }, "Drink", "green", function()
 			drink(p.id)
@@ -391,7 +394,7 @@ function Roll.open(ctx: any): Instance
 	sourcesCard:SetAttribute("Flat", true)
 	sourcesCard:GetPropertyChangedSignal("Visible"):Connect(function()
 		if sourcesLabel then
-			Ui.setText(sourcesLabel, if sourcesCard.Visible then "✕  Close" else "ⓘ  Where to get")
+			Ui.setText(sourcesLabel, if sourcesCard.Visible then "✕" else "❓")
 		end
 	end)
 	local function sourceRow(order: number, icon: string, title: string, text: string)
@@ -408,7 +411,7 @@ function Roll.open(ctx: any): Instance
 	-- ── The odds table: one line a tier, the items behind "Show all" ───────────────────────
 	local showItems = false
 	local drawOdds: () -> ()
-	local itemsLabel = header(10, "📊 Odds", "Show all", function()
+	local itemsLabel = header(10, "📊 Odds", "👁", function()
 		showItems = not showItems
 		drawOdds()
 	end)
@@ -419,9 +422,8 @@ function Roll.open(ctx: any): Instance
 		Ui.new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	local oddsHead = Ui.new("Frame", { Name = "Columns", LayoutOrder = 0, Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, Parent = oddsCard })
-	local oddsWhat = Ui.text({ Text = "", Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(0.4, 0, 1, 0), Parent = oddsHead })
 	Ui.text({ Text = "Base", Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -112, 0, 0), Size = UDim2.fromOffset(104, 16), Parent = oddsHead })
-	Ui.text({ Text = "🍀 With luck", Body = true, Weight = "heavy", TextSize = 12, TextColor3 = GREEN, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(104, 16), Parent = oddsHead })
+	Ui.text({ Text = "🍀 You", Body = true, Weight = "heavy", TextSize = 12, TextColor3 = GREEN, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(104, 16), Parent = oddsHead })
 	local nowLabels: { [string]: TextLabel } = {}
 	local oddsRows: { Instance } = {}
 	-- The rows for what's being rolled, rarest first. The last tier shares what's left.
@@ -431,9 +433,8 @@ function Roll.open(ctx: any): Instance
 		end
 		table.clear(oddsRows)
 		table.clear(nowLabels)
-		oddsWhat.Text = `Each {WHAT[kind]}`
 		if itemsLabel then
-			Ui.setText(itemsLabel, if showItems then "Hide names" else `Show all {WHAT[kind]}s`)
+			Ui.setText(itemsLabel, if showItems then "✕" else "👁")
 		end
 		for i, t in RollOdds.tiersOf(kind) do
 			local tall = showItems
@@ -442,11 +443,8 @@ function Roll.open(ctx: any): Instance
 			local color = Color3.fromHex(t.color)
 			local tag = Ui.new("Frame", { Name = "Tier", Position = UDim2.fromOffset(0, 2), Size = UDim2.fromOffset(104, 24), BackgroundColor3 = Ui.WHITE, Parent = row }, { Ui.corner(12), Ui.gradient(t.color, "#" .. color:Lerp(Ui.BLACK, 0.18):ToHex()) })
 			Ui.text({ Text = t.name, TextSize = 14, Size = UDim2.fromScale(1, 1), Stroke = 1.4, StrokeColor = color:Lerp(Ui.BLACK, 0.55), Parent = tag })
-			local count = #t.cars
 			if kind == "auras" and (t.luck or 1) > 1 then
 				Ui.text({ Text = `+{math.floor((t.luck - 1) * 100 + 0.5)}% luck`, Body = true, Weight = "heavy", TextSize = 12, TextColor3 = GREEN, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(112, 6), Size = UDim2.fromOffset(80, 16), Parent = row })
-			elseif count > 1 then
-				Ui.text({ Text = `{count} {WHAT[kind]}s`, Body = true, TextSize = 12, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(112, 6), Size = UDim2.fromOffset(80, 16), Parent = row })
 			end
 			Ui.text({ Text = chanceShort(RollOdds.chances(1, kind)[t.id].car), Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -112, 0, 5), Size = UDim2.fromOffset(104, 18), Parent = row })
 			nowLabels[t.id] = Ui.text({ Text = "", Body = true, Weight = "heavy", TextSize = 14, TextColor3 = GREEN, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 5), Size = UDim2.fromOffset(104, 18), Parent = row })
@@ -468,7 +466,7 @@ function Roll.open(ctx: any): Instance
 	drawOdds()
 
 	local shinyNote = Ui.text({
-		Text = "Shiny cars: ✨ Gold 10x rarer · 💎 Diamond 100x · 🌌 Galaxy 1,000x (luck doesn't change these)",
+		Text = "Shiny: ✨ 10x  💎 100x  🌌 1,000x rarer",
 		Body = true,
 		TextSize = 12,
 		TextColor3 = Ui.MUTED,
@@ -478,7 +476,7 @@ function Roll.open(ctx: any): Instance
 		Parent = oddsCard,
 	})
 	-- ── This week's rarest pulls ────────────────────────────────────────────────────────────
-	Ui.text({ Text = "🏆 Rarest pulls this week", TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 12, Size = UDim2.new(1, 0, 0, 24), Parent = list })
+	Ui.text({ Text = "🏆 Top pulls this week", TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 12, Size = UDim2.new(1, 0, 0, 24), Parent = list })
 	local boardCard = Ui.new("Frame", { Name = "Board", LayoutOrder = 13, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Ui.WHITE, Parent = list }, {
 		Ui.corner(14),
 		Ui.stroke(2, Ui.EDGE),
@@ -518,7 +516,7 @@ function Roll.open(ctx: any): Instance
 			return
 		end
 		Ui.setText(rollsText, `🎲 {info.rolls}`)
-		nextText.Text = `roll{if info.rolls == 1 then "" else "s"} · ` .. (if info.nextIn then `+1 in {math.max(0, math.ceil(info.nextIn))}s` else `full ({info.max})`)
+		nextText.Text = if info.nextIn then `+1 in {math.max(0, math.ceil(info.nextIn))}s` else "FULL"
 		local luck = info.luck
 		Ui.setText(luckText, `🍀 Luck {times(luck.total)}`)
 		-- The luck card: a pill per boost (redrawn only when one changes).
@@ -530,9 +528,9 @@ function Roll.open(ctx: any): Instance
 				table.insert(bits, `{name} {times(b.luck)}{if left then `  {Ui.clock(left)}` else ""}`)
 			end
 		end
-		luckHead.Text = `🍀 Your luck: {times(luck.total)}` .. (if luck.raw > luck.total then ` (the most there is)` else "")
+		luckHead.Text = `🍀 {times(luck.total)}` .. (if luck.raw > luck.total then " MAX" else "")
 		if #bits == 0 then
-			table.insert(bits, "Level up and drink potions for more")
+			table.insert(bits, "🧪 Drink a potion!")
 		end
 		local key = table.concat(bits, "|")
 		if key ~= luckSeen then
@@ -551,13 +549,13 @@ function Roll.open(ctx: any): Instance
 		local dry, pity = info.dry or 0, info.pity or 300
 		meterFill.Size = UDim2.fromScale(math.clamp(dry / pity, 0, 1), 1)
 		if kind ~= "cars" then
-			meterLabel.Text = "🔮 Lucky Meter: car rolls only"
+			meterLabel.Text = "🔮 Lucky Meter (cars)"
 			meterCount.Text = `{dry} / {pity}`
 		elseif dry >= pity then
-			meterLabel.Text = "🔮 Lucky Meter FULL!"
-			meterCount.Text = "Next roll: Epic+"
+			meterLabel.Text = "🔮 FULL! Next: Epic+"
+			meterCount.Text = `{pity} / {pity}`
 		else
-			meterLabel.Text = "🔮 Lucky Meter · full = a sure Epic"
+			meterLabel.Text = "🔮 Lucky Meter → Epic"
 			meterCount.Text = `{dry} / {pity}`
 		end
 		luckChip.BackgroundColor3 = if luck.total >= 10 then Color3.fromHex("#ffb300") elseif luck.total >= 2 then Color3.fromHex("#2f8bff") else Color3.fromHex("#3cc85a")
@@ -571,7 +569,7 @@ function Roll.open(ctx: any): Instance
 			local on = left ~= nil or (id == "miracle" and (info.miracle or 0) > 0)
 			c.count.Visible = n > 0
 			Ui.setText(c.countText, `x{n}`)
-			c.status.Text = if left then `⏱ On · {Ui.clock(left)}` elseif on then "⏱ On · next roll" elseif n > 0 then "" else "None yet"
+			c.status.Text = if left then `✅ {Ui.clock(left)}` elseif on then "✅ ON" else ""
 			c.status.TextColor3 = if on then GREEN else Ui.MUTED
 			c.icon.TextTransparency = if n > 0 or on then 0 else 0.45
 			c.shadow.Visible = n > 0
@@ -581,7 +579,7 @@ function Roll.open(ctx: any): Instance
 		for id, l in nowLabels do
 			l.Text = chanceShort(c[id].car)
 		end
-		bestText.Text = if info.best then `Your rarest pull ever: {carName(info.best.model)} (1 in {RollOdds.commas(info.best.x)})` else ""
+		bestText.Text = if info.best then `⭐ Your best: {carName(info.best.model)} · 1 in {RollOdds.short(info.best.x)}` else ""
 	end
 
 	local function refresh()
@@ -800,32 +798,32 @@ function Roll.open(ctx: any): Instance
 		if got.x < 2 then
 			oddsLabel.Text = `{chanceText(RollOdds.chances(1, what)[tier.id].car)} of rolls`
 		else
-			oddsLabel.Text = `1 in {RollOdds.commas(got.x)}` .. (if got.luck > 1 then `  ·  with your {times(got.luck)} luck: 1 in {RollOdds.commas(got.now)}` else "")
+			oddsLabel.Text = `1 in {RollOdds.commas(got.x)}`
 		end
 		local bits = {}
 		if what == "auras" then
 			if got.dupe then
-				table.insert(bits, `You have {got.count or 2} of these`)
+				table.insert(bits, `x{got.count or 2}`)
 			else
-				table.insert(bits, if info and info.aura == got.model then "NEW AURA! You're wearing it" else "NEW AURA! Wear it below")
+				table.insert(bits, "✨ NEW!")
 			end
 		elseif got.dupe then
 			if got.coins then
-				table.insert(bits, `Already yours: +{Ui.commas(got.coins)} coins`)
+				table.insert(bits, `+{Ui.commas(got.coins)} 🪙`)
 			elseif got.bucks then
-				table.insert(bits, `Already yours: +{got.bucks} gems`)
+				table.insert(bits, `+{got.bucks} 💎`)
 			else
-				table.insert(bits, "Already yours")
+				table.insert(bits, "Dupe")
 			end
 		elseif what == "skins" then
-			table.insert(bits, if Data.skinDef(got.model) then "NEW SKIN! Put it on any car in your garage" else "NEW PART SKIN! For spoilers, hoods, kits and exhausts")
+			table.insert(bits, "✨ NEW!")
 		else
-			table.insert(bits, "NEW CAR! It's in your garage")
+			table.insert(bits, "✨ NEW CAR!")
 		end
 		if got.drop then
 			local p = RollOdds.potion(got.drop)
 			if p then
-				table.insert(bits, `{p.icon} Found a {p.name}!`)
+				table.insert(bits, `+1 {p.icon}`)
 			end
 		end
 		extraLabel.Text = table.concat(bits, "  ·  ")
@@ -975,7 +973,7 @@ function Roll.open(ctx: any): Instance
 		shinyNote.Visible = kind == "cars"
 		auraHead.Visible = kind == "auras"
 		auraCard.Visible = kind == "auras"
-		oddsLabel.Text = if kind == "skins" then "21 skins: Rare, Epic and Legendary." elseif kind == "auras" then "Auras glow around you and add luck." else "Rare cars are 1 in thousands. Luck makes them closer."
+		oddsLabel.Text = ""
 		if not rolling then
 			idleReel()
 		end
