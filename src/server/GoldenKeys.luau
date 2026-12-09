@@ -160,6 +160,7 @@ local function title(character: Model)
 end
 
 function GoldenKeys.start()
+	local QuestHooks = require(script.Parent.QuestHooks) :: any
 	local Players = game:GetService("Players")
 	local DataStoreService = game:GetService("DataStoreService")
 	local RunService = game:GetService("RunService")
@@ -178,6 +179,8 @@ function GoldenKeys.start()
 
 	local function show(player: Player)
 		player:SetAttribute("GoldenKeys", self:text(player.UserId))
+		-- How many they've found, so the key quest is only drawn while keys are left.
+		QuestHooks.set(player.UserId, "goldenKeysAll", Keys.count(self.found[player.UserId] or {}))
 		local master = self:complete(player.UserId)
 		player:SetAttribute("KeyMaster", master)
 		if master and player.Character then
@@ -243,6 +246,7 @@ function GoldenKeys.start()
 				local p = root.Position
 				local got = self:touch(player.UserId, p.X, p.Y, p.Z)
 				if #got > 0 then
+					QuestHooks.count(player.UserId, "goldenKeys", #got)
 					show(player)
 					local id = player.UserId
 					if not dirty[id] then

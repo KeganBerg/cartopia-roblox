@@ -10,6 +10,8 @@ local RunService = game:GetService("RunService")
 
 local SoccerField = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SoccerField")) :: any
 
+local QuestHooks = require(script.Parent.QuestHooks) :: any
+
 local Soccer = {}
 
 local KICK_GAP = 0.25 -- seconds between one player's kicks
@@ -121,6 +123,10 @@ function Soccer.start(world: Instance)
 			score[side] += 1
 			cheer(side)
 			local who = if lastKicker then lastKicker.DisplayName else nil
+			-- The last to touch it scored (world quests, shared/WorldQuests).
+			if lastKicker then
+				QuestHooks.count(lastKicker.UserId, "soccerGoals", 1)
+			end
 			local name = if side == "blue" then "BLUE" else "ORANGE"
 			if score[side] >= SoccerField.WIN then
 				show(`🏆 {name} WINS THE MATCH!` .. (if who then ` Winner by {who}` else ""))

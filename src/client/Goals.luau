@@ -165,6 +165,25 @@ local function goTo(ctx: any, stat: string, def: string?)
 		race(ctx, "campaign")
 	elseif stat == "gpWins" then
 		race(ctx, "gp")
+	-- World quests (shared/WorldQuests): out in the shared world.
+	elseif stat == "luckyRolls" then
+		ctx.open("roll")
+	elseif stat == "goldenKeys" then
+		ctx.open("keys")
+	elseif stat == "bossRaces" or stat == "bossWins" then
+		ctx.open("race", "boss")
+	elseif stat == "trialsDone" then
+		ctx.close()
+		ctx.toast("⏱ Drive out on the world roads and stop under a time trial's START gate.")
+	elseif stat == "bigStunts" then
+		ctx.close()
+		ctx.toast("🛹 Head to the stunt park by the Hub: chain jumps, flips and drifts for 2,500+ points.")
+	elseif stat == "soccerGoals" then
+		ctx.close()
+		ctx.toast("⚽ Car Soccer is beside the Hub: knock the ball into a goal with your car.")
+	elseif stat == "hubEvents" then
+		ctx.close()
+		ctx.toast("🎉 Hub events start every hour: Car Meet at :00, Grand Prix at :20, Snowball Fight at :40.")
 	else
 		ctx.open("race")
 	end

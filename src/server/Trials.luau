@@ -399,6 +399,7 @@ function Trials.start(remotes: Instance, world: Instance, pitch: number)
 	local DataStoreService = game:GetService("DataStoreService")
 	local RunService = game:GetService("RunService")
 	local Gates = require(script.Parent.TrialGates) :: any
+	local QuestHooks = require(script.Parent.QuestHooks) :: any
 
 	local self = Trials.new({
 		ordered = function(name: string): any
@@ -449,6 +450,8 @@ function Trials.start(remotes: Instance, world: Instance, pitch: number)
 		for _, e in events do
 			if e.op == "finish" then
 				-- The DataStore calls yield; the next tick carries on meanwhile.
+				-- A finished trial counts for the world quests (shared/WorldQuests).
+				QuestHooks.count(player.UserId, "trialsDone", 1)
 				task.spawn(function()
 					local done = self:finish(player.UserId, player.DisplayName, e.route, e.ms, os.clock())
 					if player.Parent then

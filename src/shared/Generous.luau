@@ -7,6 +7,8 @@
 -- random items). Both the server and the client call apply() at start-up, before anything rolls
 -- or draws. The web game is not touched.
 
+local WorldQuests = require("./WorldQuests") :: any
+
 local Generous = {}
 
 -- Crate odds. Weights are the web's own (they need not sum to 100: crateOdds/crateOddsShown turn
@@ -101,6 +103,8 @@ function Generous.apply(req: ((string) -> any)?)
 			end
 		end
 	end
+	-- World quests mixed into Daily and Weekly Goals (shared/WorldQuests).
+	WorldQuests.apply(data, need("store"))
 	local cups = need("cups")
 	local webFreeCrateOf = cups.freeCrateOf
 	cups.freeCrateOf = function(source)

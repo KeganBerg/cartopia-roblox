@@ -278,6 +278,8 @@ end
 -- Hooks the park up in Roblox: the Stunt remote in `remotes`, and the board in the built park.
 -- inPark(player): whether the player's car is in (or just by) the park.
 function Stunts.attach(self: Stunts, remotes: Instance, park: Instance?, inPark: (Player) -> boolean)
+	local QuestHooks = require(script.Parent.QuestHooks) :: any
+	local WorldQuests = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("WorldQuests")) :: any
 	local event = Instance.new("RemoteEvent")
 	event.Name = "Stunt"
 	event.Parent = remotes
@@ -300,6 +302,10 @@ function Stunts.attach(self: Stunts, remotes: Instance, park: Instance?, inPark:
 		if not ok then
 			local _ = why
 			return
+		end
+		-- A big run counts for the world quests (shared/WorldQuests).
+		if ok >= WorldQuests.BIG_STUNT then
+			QuestHooks.count(player.UserId, "bigStunts", 1)
 		end
 		local best, beat = self:submit(player.UserId, player.DisplayName, ok)
 		player:SetAttribute("StuntBest", best)
