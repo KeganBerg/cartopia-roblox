@@ -40,27 +40,36 @@ function Towns.draw(list: Instance, kit: any)
 			return
 		end
 		-- Your town this week.
-		local mine = Ui.new("Frame", { Name = "Mine", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 62), BackgroundColor3 = Color3.fromHex("#fff8e1"), Parent = list }, {
-			Ui.corner(12),
-			Ui.stroke(2, Color3.fromHex("#ffd54f")),
+		local mine = Ui.new("Frame", { Name = "Mine", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 84), BackgroundColor3 = Color3.fromHex("#fff8e1"), Parent = list }, {
+			Ui.corner(16),
+			Ui.stroke(3, Color3.fromHex("#ffb300")),
 		})
-		Ui.text({ Text = "Your town this week", TextSize = 17, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 22), Parent = mine })
+		Ui.text({ Text = "🏘️ Your town", TextSize = 22, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -32, 0, 30), Parent = mine })
 		local own = res.mine or { avg = 0, n = 0 }
 		Ui.text({
 			Name = "Stars",
-			Text = if own.n > 0 then `{Towns.starsLine(own.avg, own.n)} · ends in {left(res.left or 0)}` else `No stars yet. Invite friends to visit and rate it! Ends in {left(res.left or 0)}`,
+			Text = if own.n > 0 then `{Towns.starsLine(own.avg, own.n)}  ·  ⏱ {left(res.left or 0)}` else `⭐ —  ·  ⏱ {left(res.left or 0)}`,
 			Body = true,
-			TextSize = 14,
-			TextColor3 = Color3.fromHex("#795548"),
+			Weight = "heavy",
+			TextSize = 18,
+			TextColor3 = Color3.fromHex("#6d4c00"),
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
-			Position = UDim2.fromOffset(12, 33),
-			Size = UDim2.new(1, -24, 0, 20),
+			Position = UDim2.fromOffset(16, 44),
+			Size = UDim2.new(1, -32, 0, 28),
 			Parent = mine,
 		})
 		local p = res.prizes or {}
-		local prizes = if #p >= 3 then ` Prizes every Monday: 🥇 {p[1]} 💎 · 🥈 {p[2]} 💎 · 🥉 {p[3]} 💎.` else ""
-		kit.note(list, 2, `Rate towns by driving in and tapping the stars. Last week's top 3 stand in the Hall of Fame on the hub.{prizes}`)
+		-- The Monday prizes as big medal chips (no paragraph).
+		if #p >= 3 then
+			local chips = Ui.new("Frame", { Name = "Prizes", LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 48), BackgroundTransparency = 1, Parent = list }, {
+				Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalFlex = Enum.UIFlexAlignment.Fill, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+			})
+			for i, medal in { "🥇", "🥈", "🥉" } do
+				local c = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.fromOffset(100, 48), BackgroundColor3 = Ui.WHITE, Parent = chips }, { Ui.round(), Ui.stroke(3, Ui.EDGE) })
+				Ui.text({ Text = `{medal} {p[i]} 💎`, TextSize = 21, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), Parent = c })
+			end
+		end
 
 		local order = 3
 		local function rows(entries: { any })

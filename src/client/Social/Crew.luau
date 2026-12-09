@@ -1483,12 +1483,13 @@ function Crew.draw(list: Instance, kit: any, state: any)
 		Crew.goal(list, nextOrder, res.goal, openChest)
 		Crew.battleChests(list, nextOrder, res.battle, claimBattle)
 		if not res.house then
-			local lock = box(list, nextOrder(), 120, "Locked")
-			Ui.text({ Text = "🔒 Crews open with a Crew House", TextSize = 19, TextColor3 = Ui.INK, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 26), Parent = lock })
-			Ui.text({ Text = "Build one in your town to start or join a crew of up to 20 drivers.", Body = true, TextSize = 14, TextColor3 = Ui.MUTED, TextWrapped = true, Position = UDim2.fromOffset(16, 42), Size = UDim2.new(1, -32, 0, 22), Parent = lock })
-			Ui.buy({ Name = "Build", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 70), Size = UDim2.fromOffset(220, 40), Parent = lock }, "🏗️ Build a Crew House", "green", function()
+			-- Locked: a big shield, one line and the button (no paragraph).
+			local lock = box(list, nextOrder(), 210, "Locked")
+			Ui.text({ Text = "🛡️", TextSize = 56, Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 64), Parent = lock })
+			Ui.text({ Text = "🔒 Needs a Crew House", TextSize = 24, TextColor3 = Ui.INK, Position = UDim2.fromOffset(0, 78), Size = UDim2.new(1, 0, 0, 32), Parent = lock })
+			Ui.buy({ Name = "Build", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 124), Size = UDim2.fromOffset(300, 56), Parent = lock }, "🏗️ Build a Crew House", "green", function()
 				kit.ctx.open("shop", "crew")
-			end, 16)
+			end, 22)
 			return
 		end
 

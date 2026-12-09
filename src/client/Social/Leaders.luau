@@ -89,22 +89,22 @@ function Leaders.draw(list: Instance, kit: any, state: any)
 
 	-- The switches: what the board counts, then all time or this week beside players or crews.
 	-- Compact segmented pills (Ui.seg), so the results get the room.
-	local H = Ui.SIZE.seg
+	local H = 44
 	local controls = Ui.new("Frame", { Name = "Controls", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, H * 2 + 8), BackgroundTransparency = 1, Parent = list })
 	local metrics = {}
 	for _, m in METRICS do
 		table.insert(metrics, { id = m.id, label = `{m.icon} {m.label}` })
 	end
-	Ui.seg(controls, { Name = "Metric", Size = UDim2.new(1, 0, 0, H) }, metrics, state.metric, function(id)
+	Ui.seg(controls, { Name = "Metric", Size = UDim2.new(1, 0, 0, H), TextSize = 18 }, metrics, state.metric, function(id)
 		state.metric = id
 		redraw()
 	end)
-	Ui.seg(controls, { Name = "Period", Position = UDim2.fromOffset(0, H + 8), Size = UDim2.new(0.5, -4, 0, H) }, { { id = "all", label = "All time" }, { id = "week", label = "This week" } }, state.period, function(id)
+	Ui.seg(controls, { Name = "Period", Position = UDim2.fromOffset(0, H + 8), Size = UDim2.new(0.5, -4, 0, H), TextSize = 18 }, { { id = "all", label = "All time" }, { id = "week", label = "This week" } }, state.period, function(id)
 		state.period = id
 		redraw()
 	end)
 	-- Players or crews (web: "Ranked by members combined").
-	Ui.seg(controls, { Name = "Scope", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, H + 8), Size = UDim2.new(0.5, -4, 0, H) }, { { id = "players", label = "Players" }, { id = "crews", label = "Crews" } }, state.scope, function(id)
+	Ui.seg(controls, { Name = "Scope", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, H + 8), Size = UDim2.new(0.5, -4, 0, H), TextSize = 18 }, { { id = "players", label = "Players" }, { id = "crews", label = "Crews" } }, state.scope, function(id)
 		state.scope = id
 		redraw()
 	end)

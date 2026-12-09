@@ -47,7 +47,7 @@ function Card.like(parent: Instance, owner: number, l: { likes: number, liked: b
 			l.liked, l.likes = true, r.likes
 			Ui.setText(label, `❤️ {l.likes}`)
 		end
-	end, 15)
+	end, 20)
 	label = face:FindFirstChildWhichIsA("TextLabel", true) :: TextLabel
 	return frame
 end
