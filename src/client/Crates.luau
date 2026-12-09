@@ -151,6 +151,12 @@ local function crateIcon(parent: Instance, def: any, w: number, h: number, props
 	return f
 end
 
+-- (Daily Rewards draws its crates with this too: Panels/Login.)
+Crates.crateIcon = function(parent: Instance, id: string, w: number, h: number, props: { [string]: any }): Frame?
+	local def = crates.crateDef(id)
+	return if def then crateIcon(parent, def, w, h, props) else nil
+end
+
 -- A dark rounded piece of the dock (rgba(24,18,38,.82), a faint white edge).
 local function glass(parent: Instance, props: { [string]: any }, edge: Color3?, edgeAlpha: number?, thick: number?): Frame
 	local f = Ui.new("Frame", { BackgroundColor3 = DOCK, BackgroundTransparency = 0.18, ZIndex = 5, Parent = parent }, {
