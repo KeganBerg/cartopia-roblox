@@ -27,7 +27,6 @@ local WHY = {
 }
 
 local GREEN = Color3.fromHex("#2e7d32")
-local RED = Color3.fromHex("#c62828")
 
 function Codes.open(ctx: any): Instance
 	local overlay, _sheet, body = Ui.panel(ctx.gui, "Codes & Gifts", { width = 580, height = 640, onClose = ctx.close })
@@ -36,7 +35,7 @@ function Codes.open(ctx: any): Instance
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = list })
 
 	-- ── The code box ─────────────────────────────────────────────────────────────────────────
-	local card = Ui.new("Frame", { Name = "CodeCard", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 150), BackgroundColor3 = Ui.WHITE, Parent = list }, {
+	local card = Ui.new("Frame", { Name = "CodeCard", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 122), BackgroundColor3 = Ui.WHITE, Parent = list }, {
 		Ui.corner(14),
 		Ui.stroke(2, Ui.EDGE),
 	})
@@ -60,15 +59,13 @@ function Codes.open(ctx: any): Instance
 			input.Text = string.sub(input.Text, 1, 24)
 		end
 	end)
-	local result = Ui.text({ Name = "Result", Text = "", TextSize = 18, TextColor3 = GREEN, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16, 112), Size = UDim2.new(1, -32, 0, 30), Parent = card })
 	local busy = false
 	local function redeem()
 		if busy then
 			return
 		end
 		if not string.match(input.Text, "%w") then
-			result.TextColor3 = RED
-			result.Text = WHY.bad
+			ctx.toast(WHY.bad)
 			return
 		end
 		busy = true
@@ -78,12 +75,10 @@ function Codes.open(ctx: any): Instance
 			return
 		end
 		if ok and type(got) == "table" then
-			result.TextColor3 = GREEN
-			result.Text = `🎉 You got {got.text}!`
+			ctx.toast(`🎉 {got.text}`)
 			input.Text = ""
 		else
-			result.TextColor3 = RED
-			result.Text = WHY[got] or "That didn't work. Try again."
+			ctx.toast(WHY[got] or "That didn't work. Try again.")
 		end
 	end
 	Ui.buy({ Name = "Redeem", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 50), Size = UDim2.fromOffset(164, 56), Parent = card }, "Redeem", "green", redeem, 24)
