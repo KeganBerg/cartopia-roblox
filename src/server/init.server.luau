@@ -2895,7 +2895,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			local info = rollsInfo(player)
 			return info, if info then nil else "busy"
 		elseif op == "roll" then
-			local got, why = rolls:roll(player.UserId, if arg == "skins" or arg == "auras" then arg else "cars")
+			local got, why = rolls:roll(player.UserId, if arg == "skins" or arg == "auras" or arg == "all" then arg else "cars")
 			if got then
 				QuestHooks.count(player.UserId, "luckyRolls", 1)
 				got.info = rolls:info(player.UserId)

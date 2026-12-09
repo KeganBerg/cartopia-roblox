@@ -314,8 +314,10 @@ end
 
 -- One roll. Returns what came out, or nil and why: "no rolls", "slow", "not loaded", "busy"
 -- (the town couldn't take the car; the roll isn't spent).
--- kind: "cars" (the default), "skins" or "auras".
+-- kind: "all" (one roll for a car, a skin or an aura: the machine's), or only "cars" (the
+-- default), "skins" or "auras".
 function Rolls.roll(self: Rolls, userId: number, kind: any): (any, string?)
+	local all = kind == "all"
 	local pool = if kind == "skins" or kind == "auras" then kind else "cars"
 	local rec = self.records[userId]
 	if not rec then
@@ -329,10 +331,15 @@ function Rolls.roll(self: Rolls, userId: number, kind: any): (any, string?)
 		return nil, "no rolls"
 	end
 	local luck = self:luckOf(userId)
+	-- The Lucky Meter and shiny versions are for cars only: a full meter rolls an Epic-or-rarer car.
+	local pity = (all or pool == "cars") and rec.dry >= RollOdds.PITY
+	local model, tier
+	if all and not pity then
+		pool, model, tier = RollOdds.rollAll(luck.total, self.mods.rand)
+	else
+		model, tier = RollOdds.roll(luck.total, self.mods.rand, if pity then RollOdds.PITY_TIER else nil, pool)
+	end
 	local cars = pool == "cars"
-	-- The Lucky Meter and shiny versions are for cars only.
-	local pity = cars and rec.dry >= RollOdds.PITY
-	local model, tier = RollOdds.roll(luck.total, self.mods.rand, if pity then RollOdds.PITY_TIER else nil, pool)
 	local variant = if cars then RollOdds.variant(self.mods.rand) else nil
 	-- The roll is spent before the car is given: giving it saves the town, which waits on the
 	-- DataStore, and a second roll sent meanwhile must not find the same roll still there (one roll,
@@ -365,12 +372,12 @@ function Rolls.roll(self: Rolls, userId: number, kind: any): (any, string?)
 		rec.miracle -= 1
 	end
 	local shiny = RollOdds.shiny(variant)
-	local x = RollOdds.baseX(tier, pool) * (if shiny then shiny.times else 1)
-	-- The Lucky Meter: Epic or rarer empties it.
-	if cars then
+	local x = (if all then RollOdds.baseXAll(tier, pool) else RollOdds.baseX(tier, pool)) * (if shiny then shiny.times else 1)
+	-- The Lucky Meter: an Epic-or-rarer car empties it; on the one roll every other roll fills it.
+	if cars or all then
 		local rareEnough = false
 		for _, t in RollOdds.TIERS do
-			if t.id == tier.id then
+			if cars and t.id == tier.id then
 				rareEnough = true
 			end
 			if t.id == RollOdds.PITY_TIER then
@@ -399,7 +406,7 @@ function Rolls.roll(self: Rolls, userId: number, kind: any): (any, string?)
 		self.mods.board(userId, model, x, if cars then variant else pool)
 	end
 	self.mods.changed(userId, rec)
-	local chance = RollOdds.chances(luck.total, pool)[tier.id].car / (if shiny then shiny.times else 1)
+	local chance = (if all and not pity then RollOdds.chancesAll(luck.total)[pool] else RollOdds.chances(luck.total, pool))[tier.id].car / (if shiny then shiny.times else 1)
 	return {
 		kind = pool,
 		model = model,
