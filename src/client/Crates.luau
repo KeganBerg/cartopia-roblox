@@ -766,6 +766,174 @@ local function prizeActions(row: Instance, d: any, ctx: any, sz: number?, h: num
 	end
 end
 
+-- ── The results look (2026-12-09 "Roblox hit" pass) ───────────────────────────────────────────────
+-- Prizes are named the way big hatch screens do it: a rarity ribbon and one huge name under the
+-- prize on the lift, big rarity-coloured cards for a ×10, and three big buttons.
+
+local RARITY = { "COMMON", "RARE", "EPIC", "LEGENDARY" }
+-- Card faces by tier (top, bottom), and the edge round them.
+local RARITY_FACE = { { "#7fd8ff", "#1e88e5" }, { "#c9a7ff", "#7c3aed" }, { "#ff9be8", "#d81b9c" }, { "#ffe680", "#ff9800" } }
+local RARITY_EDGE = { "#bfeaff", "#e6d6ff", "#ffd3f4", "#fff3c4" }
+local INK = Color3.fromHex("#120c2a")
+-- Kinds that are only ever won once (a car, a built resto car), worth a NEW! tag; turned to coins
+-- because they were already yours, a DUPE tag.
+local function tagOf(d: any): (string?, string?)
+	local k = d.kind
+	if k == "car" or (k == "piece" and d.uid) then
+		return "NEW!", "#ff3d57"
+	elseif k == "dupe" or k == "skindupe" or k == "piecedupe" then
+		return "DUPE", "#3a3f63"
+	end
+	return nil, nil
+end
+
+-- The name under the prize: rarity ribbon, the name in big outlined letters, and its short line.
+-- Anchored by its bottom at `pos`; `big` is the name's text size.
+local function banner(root: Instance, d: any, pos: UDim2, big: number, maxW: number): Frame
+	local tier = crates.dropTier(d) + 1
+	local title, sub = prizeInfo(d, state.carsAt)
+	-- Coins (and prizes that turned to coins) show the coin itself beside the amount.
+	local coin = d.coins ~= nil and (d.kind == "coins" or d.kind == "dupe" or d.kind == "skindupe" or d.kind == "piecedupe")
+	if coin then
+		title = `+{Ui.commas(d.coins)}`
+	end
+	local face = RARITY_FACE[tier]
+	local size = big
+	while size > 22 and Ui.textWidth(title, size) > maxW do
+		size -= 2
+	end
+	local ribH = math.floor(big * 0.5)
+	local subH = if sub ~= "" then math.floor(big * 0.42) else 0
+	local h = ribH + size + 6 + subH
+	local f = Ui.new("Frame", { Name = "Banner", AnchorPoint = Vector2.new(0.5, 1), Position = pos, Size = UDim2.fromOffset(maxW, h), BackgroundTransparency = 1, ZIndex = 6, Parent = root })
+	local rw = Ui.textWidth(RARITY[tier], ribH - 6) + 34
+	local rib = Ui.new("Frame", { Name = "Rarity", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(rw, ribH), Rotation = -3, BackgroundColor3 = Ui.WHITE, ZIndex = 7, Parent = f }, {
+		Ui.corner(10),
+		Ui.stroke(3, Ui.WHITE),
+		Ui.gradient(face[1], face[2]),
+	})
+	Ui.text({ Text = RARITY[tier], TextSize = ribH - 6, Size = UDim2.fromScale(1, 1), Stroke = 2, StrokeColor = INK, ZIndex = 8, Parent = rib })
+	local name = Ui.text({ Name = "Title", Text = title:upper(), TextSize = size, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, ribH + 2), Size = UDim2.new(1, 0, 0, size + 4), Stroke = 3.5, StrokeColor = INK, ZIndex = 7, Parent = f })
+	if tier == 4 then
+		Ui.new("UIGradient", { Rotation = 90, Color = Ui.seq("#ffffff", "#ffd54f"), Parent = name })
+	end
+	if coin then
+		local tw = Ui.textWidth(title:upper(), size)
+		local ic = Icons.draw("coin", f, size, nil, nil, UDim2.new(0.5, -tw / 2 - 2, 0, ribH + 2 + (size + 4) / 2), Vector2.new(1, 0.5))
+		for _, x in ic:GetDescendants() do
+			if x:IsA("GuiObject") then
+				x.ZIndex = 8
+			end
+		end
+		ic.ZIndex = 8
+	end
+	if subH > 0 then
+		Ui.text({ Text = sub:upper(), TextSize = subH, TextColor3 = Color3.fromHex(RARITY_EDGE[tier]), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.new(1, 0, 0, subH + 2), Stroke = 2.5, StrokeColor = INK, ZIndex = 7, Parent = f })
+	end
+	-- It lands with a little punch.
+	local sc = Ui.new("UIScale", { Scale = 0.6, Parent = f })
+	TweenService:Create(sc, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	return f
+end
+
+-- A big button row (centred at `x`): the prize's own action, Again, Done.
+local function bigRow(root: Instance, x: number, bottom: number, h: number): Frame
+	return Ui.new("Frame", { Name = "Buttons", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(x, 0, 1, -bottom), Size = UDim2.fromOffset(0, h), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, ZIndex = 6, Parent = root }, {
+		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+end
+
+-- Green "Again" with its price (or Free/Next), `ts` text size, `h` tall.
+local function againButton(row: Instance, order: number, label: string, priced: boolean, def: any, level: number, n: number, ts: number, h: number, onClick: () -> ())
+	local w = Ui.textWidth(label, ts) + 36 + (if priced then moneyWidth(def, level, n, ts) else 0)
+	local _, face = Ui.buy({ LayoutOrder = order, Size = UDim2.fromOffset(w, h), ZIndex = 6, Parent = row }, if priced then "" else label, "green", onClick, ts)
+	if priced then
+		local line = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(0, ts + 6), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, ZIndex = 6, Parent = face }, {
+			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+		})
+		Ui.text({ Text = label, TextSize = ts, LayoutOrder = 1, Size = UDim2.fromOffset(Ui.textWidth(label, ts), ts + 4), Stroke = 2, StrokeColor = Color3.fromHex("#0f2a12"), ZIndex = 6, Parent = line })
+		money(line, def, level, n, ts, nil, { LayoutOrder = 2 })
+	end
+end
+
+-- One prize as a big card in the ×10 results: rarity face, the prize in a dark window, its name.
+local summaryPopped: any = nil
+local function prizeCard(parent: Instance, i: number, d: any, x: number, y: number, cw: number, ch: number, sel: boolean, pop: boolean): TextButton
+	local tier = crates.dropTier(d) + 1
+	local face = RARITY_FACE[tier]
+	local card = Ui.new("TextButton", { Name = `Tile{i}`, Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x + cw / 2, y + ch / 2 - (if sel then 12 else 0)), Size = UDim2.fromOffset(cw, ch), BackgroundColor3 = Ui.WHITE, ZIndex = 6, Parent = parent }, {
+		Ui.corner(16),
+		Ui.stroke(if sel then 5 else 3, if sel then Ui.WHITE else Color3.fromHex(RARITY_EDGE[tier])),
+		Ui.gradient(face[1], face[2]),
+	})
+	-- Its solid side, a few px under it.
+	Ui.new("Frame", { Name = "Side", Position = UDim2.fromOffset(0, 6), Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex(face[2]):Lerp(Ui.BLACK, 0.45), ZIndex = 5, Parent = card }, {
+		Ui.corner(16),
+	})
+	local pad = math.max(5, math.floor(cw * 0.06))
+	local winH = math.floor(ch * 0.62)
+	local win = Ui.new("Frame", { Name = "Art", Position = UDim2.fromOffset(pad, pad), Size = UDim2.new(1, -pad * 2, 0, winH), BackgroundColor3 = INK, ZIndex = 7, Parent = card }, {
+		Ui.corner(12),
+		Ui.stroke(2, Ui.WHITE, 0.6),
+	})
+	local title, _, icon = prizeInfo(d, state.carsAt)
+	local coinish = d.kind == "coins" or d.kind == "skindupe" or d.kind == "piecedupe"
+	if coinish then
+		local ic = Icons.draw("coin", win, math.floor(winH * 0.62), nil, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		for _, x2 in ic:GetDescendants() do
+			if x2:IsA("GuiObject") then
+				x2.ZIndex = 8
+			end
+		end
+		ic.ZIndex = 8
+	else
+		local look = if d.kind == "skin" or d.kind == "hat" or d.kind == "mod" then CrateScene.prizeLook(d, state.carsAt, paintCar()) else nil
+		prizeArt(win, d, cw - pad * 2 - 4, winH - 4, icon, look)
+		for _, x2 in win:GetDescendants() do
+			if x2:IsA("GuiObject") then
+				x2.ZIndex = 8
+			end
+		end
+	end
+	-- What kind of prize it is, where the picture alone can't say (a paint, a part, a hat).
+	local badge = if d.kind == "mod" then "⚙️" elseif d.kind == "skin" then "🎨" elseif d.kind == "hat" then "🎩" elseif d.kind == "callcard" then "🃏" else nil
+	if badge then
+		local bs = math.floor(winH * 0.34)
+		Ui.text({ Text = badge, TextSize = bs, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -2, 1, -2), Size = UDim2.fromOffset(bs + 2, bs + 2), ZIndex = 9, Parent = win })
+	end
+	-- Coins show their amount in the big face; everything else its name.
+	local line = if coinish or d.kind == "dupe" then `+{Ui.compact(d.coins or 0)}` elseif d.kind == "skin" then (crates.skinOf(d.skin, d.part) or { name = title }).name else title
+	local nameH = ch - winH - pad * 2
+	local ts = if coinish or d.kind == "dupe" then math.min(26, math.floor(nameH * 0.8)) else math.min(17, math.floor(nameH * 0.48))
+	-- A long name shrinks until it fits in two lines (it spilled up over the picture).
+	while ts > 11 and Ui.textWidth(line, ts) > (cw - 10) * (if coinish or d.kind == "dupe" then 1 else 1.75) do
+		ts -= 1
+	end
+	Ui.text({ Name = "Name", Text = line, TextSize = ts, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, LineHeight = 0.95, Position = UDim2.fromOffset(3, pad + winH + 2), Size = UDim2.new(1, -6, 0, nameH), Stroke = 2, StrokeColor = INK, ZIndex = 7, Parent = card })
+	local tag, tagColor = tagOf(d)
+	if tag and tagColor then
+		local tw = Ui.textWidth(tag, 16) + 16
+		local t = Ui.new("Frame", { Name = "Tag", Position = UDim2.fromOffset(-8, -12), Size = UDim2.fromOffset(tw, 24), Rotation = -8, BackgroundColor3 = Color3.fromHex(tagColor), ZIndex = 10, Parent = card }, {
+			Ui.corner(8),
+			Ui.stroke(2, Ui.WHITE),
+		})
+		Ui.text({ Text = tag, TextSize = 16, Size = UDim2.fromScale(1, 1), Stroke = 1.5, StrokeColor = INK, ZIndex = 11, Parent = t })
+	end
+	if sel then
+		-- Picked: a warm glow round it.
+		Ui.new("Frame", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 16, 1, 16), BackgroundTransparency = 1, ZIndex = 4, Parent = card }, {
+			Ui.corner(22),
+			Ui.stroke(8, Color3.fromHex(TIER_GLOW[tier]), 0.45),
+		})
+	end
+	if pop then
+		-- One by one, left to right, with a bounce.
+		local sc = Ui.new("UIScale", { Scale = 0.01, Parent = card })
+		TweenService:Create(sc, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, (i - 1) * 0.07), { Scale = 1 }):Play()
+	end
+	return card
+end
+
 function Crates.draw(parent: Instance, ctx: any)
 	drawn += 1
 	local me = drawn
@@ -890,57 +1058,31 @@ function Crates.draw(parent: Instance, ctx: any)
 		end
 
 		if state.phase == "open" and state.shown and open and not state.ten then
-			-- The prize card under the reveal (beside it on a wide screen), edged in the prize's glow.
+			-- One prize: its name under it, big, and three big buttons.
 			local d = open.drop
-			local tier = crates.dropTier(d) + 1
-			local glow = Color3.fromHex(TIER_GLOW[tier])
-			local title, sub, icon = prizeInfo(d, state.carsAt)
-			local cw = if wide then 360 else dockW
-			local card = Ui.new("Frame", { Name = "Prize", AnchorPoint = if wide then Vector2.new(1, 0.5) else Vector2.new(0.5, 1), Position = if wide then UDim2.new(1, -16, 0.5, 0) else UDim2.new(0.5, 0, 1, -12), Size = UDim2.fromOffset(cw, 108), BackgroundColor3 = CARD, BackgroundTransparency = 0.1, ZIndex = 5, Parent = root }, {
-				Ui.corner(18),
-				Ui.stroke(3, glow),
-			})
-			-- Its glow, spilling out round the edge.
-			Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 18, 1, 18), BackgroundTransparency = 1, ZIndex = 4, Parent = card }, {
-				Ui.corner(24),
-				Ui.stroke(8, glow, 0.75),
-			})
-			local art = Ui.new("Frame", { Position = UDim2.fromOffset(12, 10), Size = UDim2.fromOffset(46, 46), BackgroundTransparency = 1, ZIndex = 6, Parent = card })
-			prizeArt(art, d, 46, 40, icon, nil)
-			Ui.text({ Text = sub:upper(), TextSize = 13, TextColor3 = glow, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(68, 12), Size = UDim2.new(1, -80, 0, 16), ZIndex = 6, Parent = card })
-			local t = Ui.text({ Text = title, TextSize = 22, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(68, 28), Size = UDim2.new(1, -80, 0, 28), ZIndex = 6, Parent = card })
-			if tier == 4 then
-				Ui.new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Ui.WHITE), ColorSequenceKeypoint.new(0.5, Color3.fromHex("#ffe082")), ColorSequenceKeypoint.new(1, Ui.WHITE) }), Parent = t })
-			end
-			local row = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -10), Size = UDim2.new(1, -24, 0, 36), BackgroundTransparency = 1, ZIndex = 6, Parent = card }, {
-				Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
-			})
-			prizeActions(row, d, ctx)
+			local bh = if wide then 56 else 48
+			local ts = if wide then 26 else 22
+			local row = bigRow(root, midX, 18, bh)
+			prizeActions(row, d, ctx, ts, bh)
 			-- (Again only for the crate still picked: a free gem crate, once opened, leaves the dock.)
 			local rest = #state.queue > 1
 			local againFree = #freeHere > 0
 			local againDef = crates.crateDef(open.crate) or def
 			if rest or (open.crate == def.id and (againFree or (buyable and level >= def.unlockLevel))) then
-				local label = if rest then "Next" elseif againFree then `🎁 Free · {#freeHere}` else "Again · "
-				local w = Ui.textWidth(label, 15) + 22 + (if rest or againFree then 0 else moneyWidth(againDef, level, 1, 15))
-				local again = Ui.buy({ LayoutOrder = 2, Size = UDim2.fromOffset(w, 34), ZIndex = 6, Parent = row }, if rest or againFree then label else "", "green", function()
+				local label = if rest then "Next" elseif againFree then `🎁 Free · {#freeHere}` else "Again "
+				againButton(row, 2, label, not (rest or againFree), againDef, level, 1, ts, bh, function()
 					if rest then
 						nextOne()
 					else
 						go(1, freeHere[1], true)
 					end
-				end, 15)
-				if not (rest or againFree) then
-					local face = again:FindFirstChildWhichIsA("TextButton", true) :: Instance
-					local line = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(0, 20), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, ZIndex = 6, Parent = face }, {
-						Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }),
-					})
-					Ui.text({ Text = label, TextSize = 15, LayoutOrder = 1, Size = UDim2.fromOffset(Ui.textWidth(label, 15), 20), Stroke = 1.5, StrokeColor = Color3.fromHex("#0f2a12"), ZIndex = 6, Parent = line })
-					money(line, againDef, level, 1, 15, nil, { LayoutOrder = 2 })
-				end
+				end)
 			end
-			sell(row, { LayoutOrder = 3, Size = UDim2.fromOffset(70, 34), ZIndex = 6 }, "Done", nextOne)
-			popIn(card, if wide then 30 else 0, if wide then 0 else 30)
+			sell(row, { LayoutOrder = 3, Size = UDim2.fromOffset(Ui.textWidth("Done", ts) + 40, bh), ZIndex = 6 }, "Done", nextOne, ts)
+			if open.drop.kind ~= "callcard" then
+				banner(root, d, UDim2.new(midX, 0, 1, -(18 + bh + 22)), if wide then 60 else 44, math.min(W * (if wide then 0.6 else 0.92), 760))
+			end
+			popIn(row, 0, 30)
 			return
 		end
 
@@ -948,113 +1090,76 @@ function Crates.draw(parent: Instance, ctx: any)
 		if ten and state.summary == nil then
 			-- A ×10 run: a slot per crate along the top, lit with each prize's icon once it's out.
 			local at = if state.shown then state.tenAt else state.tenAt - 1
-			local strip = Ui.new("Frame", { Name = "TenStrip", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(midX, 0, 0, 54), Size = UDim2.fromOffset(#ten * 31 + 11, 40), BackgroundColor3 = Color3.fromHex("#120c1c"), BackgroundTransparency = 0.22, ZIndex = 5, Parent = root }, {
-				Ui.corner(22),
-				Ui.stroke(2, Ui.WHITE, 0.8),
+			local step = 42
+			local strip = Ui.new("Frame", { Name = "TenStrip", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(midX, 0, 0, 54), Size = UDim2.fromOffset(#ten * step + 12, 52), BackgroundColor3 = INK, BackgroundTransparency = 0.2, ZIndex = 5, Parent = root }, {
+				Ui.corner(26),
+				Ui.stroke(3, Ui.WHITE, 0.5),
 			})
 			for i, o in ten do
 				local tier = crates.dropTier(o.drop) + 1
 				local got = i <= at
 				local nowOn = i == at + 1
-				local dot = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(8 + (i - 1) * 31 + 15, 20), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = Color3.fromHex("#120c1c"), BackgroundTransparency = 0.3, ZIndex = 6, Parent = strip }, {
+				local dot = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(6 + (i - 1) * step + step / 2, 26), Size = UDim2.fromOffset(36, 36), BackgroundColor3 = if got then Color3.fromHex(RARITY_FACE[tier][2]) else INK, BackgroundTransparency = if got then 0 else 0.3, ZIndex = 6, Parent = strip }, {
 					Ui.round(),
-					Ui.stroke(2, if got then Color3.fromHex(TIER_GLOW[tier]) elseif nowOn then Ui.WHITE else Ui.WHITE, if got or nowOn then 0 else 0.75),
+					Ui.stroke(3, if got then Color3.fromHex(RARITY_EDGE[tier]) else Ui.WHITE, if got or nowOn then 0 else 0.7),
 				})
 				if got then
-					Ui.text({ Text = DROP_ICON[o.drop.kind] or "🪙", TextSize = 14, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = dot })
+					Ui.text({ Text = DROP_ICON[o.drop.kind] or "🪙", TextSize = 20, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = dot })
 					if i == at and state.shown then
-						dot.Size = UDim2.fromOffset(44, 44)
-						TweenService:Create(dot, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(26, 26) }):Play()
+						dot.Size = UDim2.fromOffset(58, 58)
+						TweenService:Create(dot, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(36, 36) }):Play()
 					end
 				end
 			end
-			if state.shown and open then
-				-- The name of the prize just shown, for a moment, under the crate.
-				local tier = crates.dropTier(open.drop) + 1
-				local glow = Color3.fromHex(TIER_GLOW[tier])
-				local title, _, icon = prizeInfo(open.drop, state.carsAt)
-				local fw = math.min(Ui.textWidth(title, 19) + 60, W - 96)
-				local flash = Ui.new("Frame", { Name = "TenFlash", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(midX, 0, 1, -26), Size = UDim2.fromOffset(fw, 44), BackgroundColor3 = CARD, BackgroundTransparency = 0.1, ZIndex = 5, Parent = root }, {
-					Ui.corner(22),
-					Ui.stroke(3, glow),
-				})
-				local ic = Ui.new("Frame", { Position = UDim2.fromOffset(8, 7), Size = UDim2.fromOffset(30, 30), BackgroundTransparency = 1, ZIndex = 6, Parent = flash })
-				prizeArt(ic, open.drop, 30, 30, icon, nil)
-				Ui.text({ Text = title, TextSize = 19, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(44, 0), Size = UDim2.new(1, -56, 1, 0), ZIndex = 6, Parent = flash })
-				popIn(flash, 0, 20)
+			if state.shown and open and open.drop.kind ~= "callcard" then
+				-- The name of the prize just shown, for a moment, under it.
+				banner(root, open.drop, UDim2.new(midX, 0, 1, -28), if wide then 48 else 36, math.min(W * (if wide then 0.6 else 0.92), 700))
 			end
-			local _, skipFace = Ui.button({ Name = "TenSkip", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -14, 1, -22), Size = UDim2.fromOffset(48, 48), ZIndex = 6, Parent = root }, "navy", tenSkip, { radius = 24, stroke = 3, drop = 3, strokeColor = Ui.WHITE, text = "⏭", textSize = 22, flat = true })
+			local _, skipFace = Ui.button({ Name = "TenSkip", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -22), Size = UDim2.fromOffset(60, 60), ZIndex = 6, Parent = root }, "navy", tenSkip, { radius = 30, stroke = 3, drop = 4, strokeColor = Ui.WHITE, text = "⏭", textSize = 28, flat = true })
 			skipFace.Name = "Skip"
 			return
 		elseif ten and state.summary ~= nil then
-			-- The ×10 summary: all ten prizes as tiles, the one on the lift picked out.
-			local sw = if wide then 440 else dockW
-			local tileH = if wide then 98 else 90
-			local cellW = (sw - 16 - 4 * 5) / 5
-			local sum = Ui.new("Frame", { Name = "Summary", AnchorPoint = if wide then Vector2.new(1, 0.5) else Vector2.new(0.5, 1), Position = if wide then UDim2.new(1, -16, 0.5, 0) else UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(sw, 8 + tileH * 2 + 5 + 8 + 36 + 8), BackgroundColor3 = CARD, BackgroundTransparency = 0.1, ZIndex = 5, Parent = root }, {
-				Ui.corner(18),
-				Ui.stroke(2, Ui.WHITE, 0.7),
+			-- The ×10 results: all ten prizes as big rarity cards along the bottom (two rows of five
+			-- on a narrow screen), the one on the lift raised and named over them.
+			local n = #ten
+			local perRow = if wide and W >= 1000 then n else math.ceil(n / 2)
+			local rows = math.ceil(n / perRow)
+			local gap = 12
+			local cw = math.floor(math.min(132, (W - 32 - (perRow - 1) * gap) / perRow))
+			local ch = math.floor(cw * 1.2)
+			local bh = if wide then 56 else 46
+			local ts = if wide then 26 else 21
+			local gridW = perRow * cw + (perRow - 1) * gap
+			local gridH = rows * ch + (rows - 1) * (gap + 6)
+			local grid = Ui.new("Frame", { Name = "Summary", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -(16 + bh + 22)), Size = UDim2.fromOffset(gridW, gridH), BackgroundTransparency = 1, ZIndex = 5, Parent = root })
+			-- A dark wash up from the bottom so the cards and names stand off the depot floor.
+			Ui.new("Frame", { Name = "Wash", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, gridH + bh + 160), BackgroundColor3 = INK, BorderSizePixel = 0, ZIndex = 4, Parent = root }, {
+				Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.15) }) }),
 			})
+			local pop = summaryPopped ~= ten
+			summaryPopped = ten
 			for i, o in ten do
-				local d = o.drop
-				local tier = crates.dropTier(d) + 1
-				local glow = Color3.fromHex(TIER_GLOW[tier])
-				local sel = i == state.summary
-				local col, rowN = (i - 1) % 5, math.floor((i - 1) / 5)
-				local tile = Ui.new("TextButton", { Name = `Tile{i}`, Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(8 + col * (cellW + 5), 8 + rowN * (tileH + 5)), Size = UDim2.fromOffset(cellW, tileH), BackgroundColor3 = if sel then glow:Lerp(CARD, 0.72) else Ui.WHITE, BackgroundTransparency = if sel then 0 else 0.93, ZIndex = 6, Parent = sum }, {
-					Ui.corner(12),
-					Ui.stroke(2, if sel then Ui.WHITE else glow, if sel then 0 else 0.45),
-				})
-				tile.Activated:Connect(function()
+				local col, rowN = (i - 1) % perRow, math.floor((i - 1) / perRow)
+				local card = prizeCard(grid, i, o.drop, col * (cw + gap), rowN * (ch + gap + 6), cw, ch, i == state.summary, pop)
+				card.Activated:Connect(function()
 					inspect(i)
 				end)
-				local title, _, icon = prizeInfo(d, state.carsAt)
-				local look = if d.kind == "skin" or d.kind == "hat" or d.kind == "mod" then CrateScene.prizeLook(d, state.carsAt, paintCar()) else nil
-				local art = Ui.new("Frame", { Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, if wide then 52 else 46), BackgroundTransparency = 1, ZIndex = 6, Parent = tile })
-				local coinish = d.kind == "coins" or d.kind == "dupe" or d.kind == "skindupe" or d.kind == "piecedupe"
-				if coinish and d.kind ~= "dupe" then
-					Icons.draw("coin", art, if d.jackpot then 38 else 32, nil, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-					for _, x in art:GetDescendants() do
-						if x:IsA("GuiObject") then
-							x.ZIndex = 6
-						end
-					end
-				else
-					prizeArt(art, d, cellW - 6, if wide then 50 else 44, icon, look)
-				end
-				local badge = if d.kind == "mod" then "⚙️" elseif d.kind == "skin" or d.kind == "skindupe" then "🎨" elseif d.kind == "hat" then "🎩" elseif d.kind == "callcard" then "🃏" else nil
-				if badge then
-					Ui.text({ Text = badge, TextSize = 13, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -1, 0, if wide then 56 else 50), Size = UDim2.fromOffset(16, 16), ZIndex = 7, Parent = tile })
-				end
-				if d.kind == "dupe" or d.kind == "skindupe" then
-					Ui.text({ Text = "🔁", TextSize = 13, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 1, 0, if wide then 56 else 50), Size = UDim2.fromOffset(16, 16), ZIndex = 7, Parent = tile })
-				end
-				local line = if coinish then `🪙{Ui.compact(d.coins)}` elseif d.kind == "skin" then (crates.skinOf(d.skin, d.part) or { name = title }).name else title
-				Ui.text({ Text = line, TextSize = 11, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(2, if wide then 57 else 51), Size = UDim2.new(1, -4, 0, 26), ZIndex = 6, Parent = tile })
-				if not coinish then
-					local act = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 2), Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1, ZIndex = 7, Parent = tile }, {
-						Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
-					})
-					prizeActions(act, d, ctx, 11, 20)
+			end
+			local picked = ten[state.summary]
+			local row = bigRow(root, 0.5, 16, bh)
+			if picked then
+				prizeActions(row, picked.drop, ctx, ts, bh)
+				if picked.drop.kind ~= "callcard" then
+					banner(root, picked.drop, UDim2.new(midX, 0, 1, -(16 + bh + 22 + gridH + 26)), if wide then 52 else 36, math.min(W * (if wide then 0.6 else 0.92), 700))
 				end
 			end
-			local row = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, -8), Size = UDim2.new(1, -16, 0, 36), BackgroundTransparency = 1, ZIndex = 6, Parent = sum }, {
-				Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
-			})
 			if buyable and level >= def.unlockLevel then
-				local label = "Again ×10 · "
-				local again = Ui.buy({ LayoutOrder = 1, Size = UDim2.fromOffset(Ui.textWidth(label, 15) + 24 + moneyWidth(def, level, 10, 15), 34), ZIndex = 6, Parent = row }, "", "green", function()
+				againButton(row, 2, "Again ×10 ", true, def, level, 10, ts, bh, function()
 					go(10, nil, true)
-				end, 15)
-				local face = again:FindFirstChildWhichIsA("TextButton", true) :: Instance
-				local line = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(0, 20), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, ZIndex = 6, Parent = face }, {
-					Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }),
-				})
-				Ui.text({ Text = label, TextSize = 15, LayoutOrder = 1, Size = UDim2.fromOffset(Ui.textWidth(label, 15), 20), Stroke = 1.5, StrokeColor = Color3.fromHex("#0f2a12"), ZIndex = 6, Parent = line })
-				money(line, def, level, 10, 15, nil, { LayoutOrder = 2 })
+				end)
 			end
-			sell(row, { LayoutOrder = 2, Size = UDim2.fromOffset(70, 34), ZIndex = 6 }, "Done", nextOne)
-			popIn(sum, if wide then 30 else 0, if wide then 0 else 30)
+			sell(row, { LayoutOrder = 3, Size = UDim2.fromOffset(Ui.textWidth("Done", ts) + 40, bh), ZIndex = 6 }, "Done", nextOne, ts)
+			popIn(row, 0, 30)
 			return
 		end
 		if state.phase == "open" or state.chained then
