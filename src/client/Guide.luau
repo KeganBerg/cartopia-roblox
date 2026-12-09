@@ -248,20 +248,32 @@ Guide.GOAL_LEVELS = 4
 Guide.GOAL_TAPS = 3
 local IDLE = 4 -- seconds without input before the hand comes back
 
-function Guide.goalArrow(ctx: any, tracker: GuiObject, button: GuiButton?)
+function Guide.goalArrow(ctx: any, tracker: GuiObject, button: GuiButton?, open: (() -> ())?)
 	local store = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("store")) :: any
-	local holder = Ui.new("Frame", { Name = "GoalHand", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.fromOffset(120, 74), BackgroundTransparency = 1, Visible = false, ZIndex = 8, Parent = tracker })
-	local hand = Ui.text({ Name = "Hand", Text = "👆", TextSize = 36, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(44, 40), ZIndex = 8, Parent = holder })
-	local tagShadow, tagFace = Ui.shadowed({ Name = "Tag", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 42), Size = UDim2.fromOffset(104, 24), ZIndex = 8, Parent = holder }, { radius = 12, stroke = 2.5, drop = 3, colors = "gold" })
+	-- The whole hint is a button: tapping it opens Goals, like the tracker above it.
+	local holder = Ui.new("TextButton", { Name = "GoalHand", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.fromOffset(120, 74), BackgroundTransparency = 1, Visible = false, ZIndex = 8, Parent = tracker })
+	-- The hand and tag bob together in one mover frame, so they never drift apart.
+	local mover = Ui.new("Frame", { Name = "Bob", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 8, Parent = holder })
+	Ui.text({ Name = "Hand", Text = "👆", TextSize = 36, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(44, 40), ZIndex = 8, Parent = mover })
+	local tagShadow, tagFace = Ui.shadowed({ Name = "Tag", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 42), Size = UDim2.fromOffset(104, 24), ZIndex = 8, Parent = mover }, { radius = 12, stroke = 2.5, drop = 3, colors = "gold" })
 	local _ = tagShadow
 	Ui.text({ Text = "NEXT GOAL", TextSize = 14, TextColor3 = Color3.fromHex("#4a2f00"), Size = UDim2.fromScale(1, 1), ZIndex = 9, Parent = tagFace })
 	local taps = 0
-	if button then
-		button.Activated:Connect(function()
-			taps += 1
-			holder.Visible = false
-		end)
+	local function tapped()
+		taps += 1
+		holder.Visible = false
 	end
+	if button then
+		button.Activated:Connect(tapped)
+	end
+	holder.Activated:Connect(function()
+		tapped()
+		if open then
+			open()
+		elseif ctx.open then
+			ctx.open("goals")
+		end
+	end)
 	local lastInput = os.clock()
 	UserInputService.InputBegan:Connect(function(input)
 		if input.UserInputType ~= Enum.UserInputType.MouseMovement then
@@ -269,7 +281,9 @@ function Guide.goalArrow(ctx: any, tracker: GuiObject, button: GuiButton?)
 		end
 	end)
 	local shownAt = 0
-	RunService.Heartbeat:Connect(function()
+	-- Every rendered frame, with sub-pixel positions: a gentle sine bob (no rounding to whole
+	-- pixels and no bounce corner, which read as jitter).
+	RunService.RenderStepped:Connect(function()
 		local s = store.useGame.getState()
 		local want = s.level ~= nil
 			and (s.tutorial or 99) >= 99
@@ -286,11 +300,20 @@ function Guide.goalArrow(ctx: any, tracker: GuiObject, button: GuiButton?)
 				Juice.sparkles(tracker, { count = 5 })
 			end
 		end
-		if want and not Juice.reduced() then
-			local t = os.clock() - shownAt
-			hand.Position = UDim2.new(0.5, 0, 0, math.round(math.abs(math.sin(t * math.pi)) * -8 + 6))
+		if want then
+			mover.Position = UDim2.fromOffset(0, Guide.bob(os.clock() - shownAt, Juice.reduced()))
 		end
 	end)
+end
+
+-- The hint's drop in pixels at t seconds: eases down and up once every BOB_PERIOD, starting at rest.
+Guide.BOB_PERIOD = 1.2
+Guide.BOB_PX = 7
+function Guide.bob(t: number, still: boolean?): number
+	if still then
+		return 0
+	end
+	return Guide.BOB_PX * (0.5 - 0.5 * math.cos(t * 2 * math.pi / Guide.BOB_PERIOD))
 end
 
 return Guide
