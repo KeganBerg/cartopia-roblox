@@ -128,12 +128,19 @@ waitFor(function()
 	return workspace:GetAttribute("ShapesReady") == true or player:GetAttribute("NeedsPlot") == true
 end)
 
--- 3. The player's town.
+-- 3. The player's town. No time limit here: lifting the cover before the server has loaded their
+-- save would drop them into an empty town. (The server only sets TownReady once it's loaded.)
 screen:set(LABEL, 0.45)
-waitFor(function()
-	return player:GetAttribute("NeedsPlot") == true or player:GetAttribute("TownReady") == true
-end)
+local waited = os.clock()
+while player:GetAttribute("NeedsPlot") ~= true and player:GetAttribute("TownReady") ~= true do
+	if os.clock() - waited > 20 then
+		screen:set("Still loading your town…", 0.45)
+	end
+	task.wait(0.1)
+end
 local picking = player:GetAttribute("TownReady") ~= true
+-- The steps after it get their own time from here.
+started = math.max(started, os.clock() - MAX / 2)
 
 local function myTown(): Instance?
 	local towns = workspace:FindFirstChild("Towns")
