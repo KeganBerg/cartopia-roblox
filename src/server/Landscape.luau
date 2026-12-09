@@ -48,8 +48,11 @@ local function colours(terrain: Terrain, meadow: Color3)
 	terrain.WaterWaveSize = 0.08
 	terrain.WaterWaveSpeed = 6
 	terrain.WaterReflectance = 0.6
-	-- No grass blades: thousands of them, all over the land, cost every screen.
-	terrain.Decoration = false
+	-- No grass blades: thousands of them, all over the land, cost every screen. Only plugins may
+	-- write Decoration (a game script errors "lacking capability PluginOrOpenCloud"), so try it.
+	pcall(function()
+		(terrain :: any).Decoration = false
+	end)
 end
 
 -- One chunk of ground: x0, z0 its corner (studs, on the voxel grid).

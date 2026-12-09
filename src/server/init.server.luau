@@ -551,11 +551,15 @@ end, TownView.GRASS)
 do
 	local catalog = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Models"):FindFirstChild("Catalog")
 	local season = if catalog then (require(catalog) :: any).SEASON else nil
-	Landscape.build(world, TownView.MEADOW, season, function()
+	-- Scenery only: if it ever errors, warn and carry on, so joins and purchases below still start.
+	local ok, err = pcall(Landscape.build, world, TownView.MEADOW, season, function()
 		while not meshesReady do
 			task.wait(1)
 		end
 	end)
+	if not ok then
+		warn(`Landscape: {err}`)
+	end
 end
 
 -- The stunt park's top runs this week (server/Stunts; the park is shared/StuntPark, scored on the
