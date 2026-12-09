@@ -21,7 +21,7 @@ const ROOT = resolve(HERE, '../..')
 const [web = '/tmp/rweb', ...want] = process.argv.slice(2)
 const looks = JSON.parse(readFileSync(join(ROOT, 'build/aura-looks.json'), 'utf8'))
 const ids = want.length ? want : Object.keys(looks)
-const SIZE = 420, FPS = 15, SECONDS = 2.4
+const SIZE = 420, FPS = Number(process.env.FPS || 30), SECONDS = Number(process.env.SECONDS || 3)
 
 const dir = join(resolve(web), '.aura-fx')
 mkdirSync(dir, { recursive: true })
@@ -207,7 +207,7 @@ for (const id of ids) {
   frames.forEach((d, i) => writeFileSync(join(fdir, `${String(i).padStart(3, '0')}.png`), Buffer.from(d.split(',')[1], 'base64')))
   copyFileSync(join(fdir, `${String(Math.floor(frames.length / 2)).padStart(3, '0')}.png`), join(ROOT, 'build', `aura-${id}.png`))
   // A label strip under the picture: the aura's name, tier and odds come from the menu, not here.
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(fdir, '%03d.png'), '-vf', 'split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer', '-loop', '0', join(ROOT, 'build', `aura-${id}.gif`)])
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(fdir, '%03d.png'), '-vf', 'split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=sierra2_4a', '-loop', '0', join(ROOT, 'build', `aura-${id}.gif`)])
   console.log(`aura-${id}.gif: ${frames.length} frames`)
 }
 await browser.close(); server.close()
