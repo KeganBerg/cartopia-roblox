@@ -80,3 +80,29 @@ fs.writeFile("build/auras-cam.json", serde.encode("json", { from = { 0, 16, 58 }
 fs.writeFile("build/auras-back-cam.json", serde.encode("json", { from = { 0, 9, 16 }, at = { 0, 3.5, -10 }, fov = 75 }))
 fs.writeFile("build/auras-front-cam.json", serde.encode("json", { from = { 6, 9, 34 }, at = { 6, 3.5, 10 }, fov = 75 }))
 print(`auras: {#ids} auras, {#fx.emitters} emitters, {#fx.beams} ring beams`)
+
+-- The looks themselves (client/Auras.LOOKS, as the game reads them) for tools/emulate/aurafx.mjs,
+-- which plays the particles over time.
+local looks = {}
+for id, look in Auras.LOOKS do
+	local emit = {}
+	for _, e in look.emit do
+		table.insert(emit, {
+			at = { e.at.X, e.at.Y, e.at.Z },
+			tex = e.tex,
+			rate = e.rate,
+			life = e.life,
+			speed = e.speed,
+			spread = e.spread or 0,
+			size = { e.size[1] * (if e.locked then 1 else 2.2), e.size[2] * (if e.locked then 1 else 2.2) },
+			accel = if e.accel then { e.accel.X, e.accel.Y, e.accel.Z } else { 0, 0, 0 },
+			light = e.light or 0,
+			spin = e.spin or 0,
+			drag = e.drag or 0,
+			colors = e.colors or look.colors,
+			locked = e.locked == true,
+		})
+	end
+	looks[id] = { name = RollOdds.AURA_NAMES[id], tier = RollOdds.tierOf(id, "auras").name, tierColor = RollOdds.tierOf(id, "auras").color, emit = emit, ring = look.ring, trail = look.trail }
+end
+fs.writeFile("build/aura-looks.json", serde.encode("json", looks))
