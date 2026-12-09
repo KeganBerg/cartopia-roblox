@@ -10,8 +10,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
-local data = require(Game.data) :: any
-local Builder = require(ReplicatedStorage.Shared.Models.Builder) :: any
 local Paint = require(ReplicatedStorage.Shared.Models.Paint) :: any
 local Ui = require(script.Parent.Ui)
 local Icons = require(script.Parent.Icons)
@@ -33,8 +31,6 @@ local INK = { got = "#ffffff", ready = "#14213d", locked = "#4a6283" }
 local STAR = { got = "#ffd54f", ready = "#ffb300", locked = "#78909c" }
 local POST = { got = "#2e7d32", ready = "#ff8f00", locked = "#546e7a" }
 local NAVY = Color3.fromHex("#14213d")
--- The web draws the signs through #c8c8c8, a little under full brightness.
-local DIM = 200 / 255
 
 export type Tier = { n: number, coins: number, parts: number, gems: number, skin: string?, car: string?, state: string }
 export type Street = {
@@ -51,9 +47,6 @@ local function hex(h: string): Color3
 	return Color3.fromHex(h)
 end
 
-local function dim(c: Color3): Color3
-	return Color3.new(c.R * DIM, c.G * DIM, c.B * DIM)
-end
 
 local function part(props: { [string]: any }, parent: Instance): Part
 	local p = Instance.new("Part")
@@ -97,8 +90,8 @@ local function windows(tower: BasePart, into: Instance)
 	local side = if cf.Position.X > 0 then -1 else 1
 	local seed = math.floor(math.abs(cf.Position.Z) + math.abs(cf.Position.X) * 7)
 	local warm = { hex("#ffe08a"), hex("#ffd166"), hex("#fff1c1") }
-	local cols = math.max(1, math.floor((size.Z - 4) / 6))
-	local rows = math.max(1, math.floor((size.Y - 8) / 8))
+	local cols = math.clamp(math.floor((size.Z - 4) / 6), 1, 4)
+	local rows = math.clamp(math.floor((size.Y - 8) / 10), 1, 8)
 	for i = 0, cols - 1 do
 		for j = 0, rows - 1 do
 			if (seed * 73856093 + i * 19349663 + j * 83492791) % 1000 < 420 then
@@ -110,50 +103,103 @@ local function windows(tower: BasePart, into: Instance)
 	end
 end
 
--- Main Street itself: the venue's road, kerbs, banners and skyline (the drag race's own scenery),
--- the shops down both sides, lamps pooling light on the pavement, and lit windows up the towers.
+-- Main Street itself, built from plain parts so it looks the same whether or not the game's
+-- meshes have arrived (the drag race's venue mesh came in as bare white slabs on slow joins):
+-- dark asphalt with a dashed centre line, raised kerbs, warm paving, a row of lit shopfronts with
+-- striped awnings down both sides, lamps pooling light on the pavement, and navy towers with lit
+-- windows behind. Everything is cut into chunks along the road, shown only near the view.
+local SHOP_COLS = { "#ff7a59", "#4f8cff", "#ffc233", "#8e6cff", "#2ec27e", "#ff5fa2", "#26c6da" }
+local function rnd(seed: number): number
+	return ((seed * 1103515245 + 12345) % 2147483648) / 2147483648
+end
 local function buildStreet(world: Model, last: number)
-	local scene = Builder.build("race:main")
-	if scene then
-		scene.Name = "Venue"
-		scene:PivotTo(CFrame.new())
-		for _, d in scene:GetDescendants() do
-			if d:IsA("BasePart") then
-				local p = d.CFrame.Position
-				if math.abs(p.X) > 90 and d.Size.Y > 40 then
-					-- A skyline tower: kept in its own piece with its windows, near the view only.
-					if p.Z / S > -20 and p.Z / S < last + FAR then
-						local c = chunk(world, "Tower", p.Z / S)
-						d.Parent = c
-						windows(d, c)
-					else
-						d:Destroy()
-					end
-				elseif math.abs(p.Z - 1000) < 1 and math.abs(p.X) < 19 and d.Size.Z < 5 then
-					-- The quarter mile's finish (its banner, posts and line) moves to the last
-					-- arch, where the Star Pass's road ends.
-					d.CFrame += Vector3.new(0, 0, last * S - 1000)
-				elseif d.Material == Enum.Material.Neon then
-					-- The lamps' bulbs, lit.
-					d.Color = hex("#ffe2a0")
-				end
+	local len = last + 40
+	local CH = 12 -- web units per chunk
+	local ground = Instance.new("Model")
+	ground.Name = "Ground"
+	ground.Parent = world
+	-- One long floor under everything (cheap), then the chunked dressing.
+	part({ Name = "Asphalt", Size = Vector3.new(ROAD * 2, 0.2, len + 30) * S, CFrame = CFrame.new(0, -0.1 * S, (len / 2 - 5) * S), Color = hex("#2a2f45") }, ground)
+	for _, sd in { -1, 1 } do
+		part({ Name = "Kerb", Size = Vector3.new(0.22, 0.32, len + 30) * S, CFrame = CFrame.new(sd * (ROAD + 0.11) * S, 0.06 * S, (len / 2 - 5) * S), Color = hex("#c9d3e6") }, ground)
+		part({ Name = "Pave", Size = Vector3.new(1.3, 0.3, len + 30) * S, CFrame = CFrame.new(sd * (ROAD + 0.22 + 0.65) * S, 0.05 * S, (len / 2 - 5) * S), Color = hex("#8c7f99") }, ground)
+		part({ Name = "Back", Size = Vector3.new(14, 0.2, len + 30) * S, CFrame = CFrame.new(sd * (ROAD + 1.52 + 7) * S, -0.05 * S, (len / 2 - 5) * S), Color = hex("#1f2440") }, ground)
+	end
+	-- The start line and the finish under the last arch: chequered strips across the road.
+	for _, z in { 0.6, last } do
+		for i = 0, 11 do
+			for j = 0, 1 do
+				part({ Name = "Check", Size = Vector3.new(ROAD * 2 / 12, 0.04, 0.27) * S, CFrame = CFrame.new((-ROAD + (i + 0.5) * ROAD * 2 / 12) * S, 0.02 * S, (z + (j - 0.5) * 0.27) * S), Color = if (i + j) % 2 == 0 then hex("#f5f7fb") else hex("#1b1f2e") }, ground)
 			end
 		end
-		scene.Parent = world
 	end
-	-- The shops, then a lamp on the kerb after every other one with its pool of light on the road.
-	local shops = Instance.new("Model")
-	DragStrip.mainStreet(shops, math.max(0, last + 40 - 180), Vector3.zero)
-	for _, slot in shops:GetChildren() do
-		slot.Parent = world
-	end
-	shops:Destroy()
-	for i, sl in DragStrip.streetSlots(last + 40) do
-		if (i - 1) % 2 == 0 then
-			local z = sl.z + data.buildingDef(sl.def).w + 0.7
-			local c = chunk(world, "Lamp", z)
-			part({ Name = "Pool", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.05, 2.2, 2.2) * S, CFrame = CFrame.new(sl.side * (ROAD + 0.15 - 0.6) * S, 0.5, z * S) * CFrame.Angles(0, 0, math.pi / 2), Color = hex("#ffd98a"), Material = Enum.Material.Neon, Transparency = 0.86 }, c)
+	local z0 = -10
+	local n = 0
+	while z0 < len do
+		n += 1
+		local c = chunk(world, "Block", z0 + CH / 2)
+		-- Centre dashes.
+		local z = z0
+		while z < z0 + CH do
+			part({ Name = "Dash", Size = Vector3.new(0.08, 0.03, 0.7) * S, CFrame = CFrame.new(0, 0.015 * S, (z + 0.35) * S), Color = hex("#ffd166"), Material = Enum.Material.Neon, Transparency = 0.25 }, c)
+			z += 1.6
 		end
+		for _, sd in { -1, 1 } do
+			-- Shopfronts, 2.2 to 3 units wide, edge to edge.
+			local sz = z0
+			local k = 0
+			while sz < z0 + CH - 1 do
+				k += 1
+				local seed = n * 131 + k * 17 + (if sd > 0 then 7 else 0)
+				local w = 2.2 + rnd(seed) * 0.8
+				w = math.min(w, z0 + CH - sz)
+				-- The camera rides above the +x side, so those shops stay low and keep the road in view.
+				local h = if sd > 0 then 1.25 + rnd(seed + 3) * 0.35 else 1.7 + rnd(seed + 3) * 1.3
+				local col = hex(SHOP_COLS[seed % #SHOP_COLS + 1])
+				local front = sd * (ROAD + 1.52)
+				local mid = sz + w / 2
+				local depth = 2
+				local body = part({ Name = "Shop", Size = Vector3.new(depth, h, w - 0.12) * S, CFrame = CFrame.new((front + sd * depth / 2) * S, h / 2 * S, mid * S), Color = col:Lerp(hex("#1d2340"), 0.35) }, c)
+				-- Roof trim and the glowing shop window with its awning.
+				part({ Name = "Trim", Size = Vector3.new(depth + 0.1, 0.14, w - 0.02) * S, CFrame = CFrame.new((front + sd * depth / 2) * S, (h + 0.07) * S, mid * S), Color = col:Lerp(hex("#141a33"), 0.55) }, c)
+				-- A rooftop box, so the roofs seen from above aren't bare.
+				part({ Name = "RoofBox", Size = Vector3.new(0.6, 0.3, 0.7) * S, CFrame = CFrame.new((front + sd * (0.6 + rnd(seed + 5) * 0.8)) * S, (h + 0.29) * S, (mid + (rnd(seed + 6) - 0.5) * (w - 1)) * S), Color = hex("#5b6487") }, c)
+				part({ Name = "Window", Size = Vector3.new(0.05, 0.75, (w - 0.12) * 0.68) * S, CFrame = CFrame.new((front - sd * 0.02) * S, 0.55 * S, mid * S), Color = hex("#ffe7a8"), Material = Enum.Material.Neon }, c)
+				part({ Name = "Door", Size = Vector3.new(0.06, 0.9, 0.36) * S, CFrame = CFrame.new((front - sd * 0.02) * S, 0.45 * S, (mid + (w - 0.12) * 0.42) * S), Color = hex("#3b2a4f") }, c)
+				for st = 0, 5 do
+					part({ Name = "Awning", Size = Vector3.new(0.55, 0.06, (w - 0.12) / 6) * S, CFrame = CFrame.new((front - sd * 0.26) * S, 1.16 * S, (sz + 0.06 + (st + 0.5) * (w - 0.12) / 6) * S) * CFrame.Angles(0, 0, sd * 0.35), Color = if st % 2 == 0 then col else hex("#fff6e8") }, c)
+				end
+				-- A neon sign strip over the awning, on some.
+				if rnd(seed + 9) > 0.45 then
+					part({ Name = "Neon", Size = Vector3.new(0.05, 0.16, (w - 0.12) * 0.5) * S, CFrame = CFrame.new((front - sd * 0.03) * S, (h - 0.35) * S, mid * S), Color = col:Lerp(Color3.new(1, 1, 1), 0.35), Material = Enum.Material.Neon }, c)
+				end
+				local _ = body
+				sz += w
+			end
+			-- Lamps on the kerb with a pool of light.
+			for lz = z0 + 1.5, z0 + CH - 1, 6 do
+				local x = sd * (ROAD + 0.45)
+				part({ Name = "LampPost", Size = Vector3.new(0.09, 2.2, 0.09) * S, CFrame = CFrame.new(x * S, 1.1 * S, lz * S), Color = hex("#2b3350") }, c)
+				part({ Name = "LampArm", Size = Vector3.new(0.5, 0.07, 0.07) * S, CFrame = CFrame.new((x - sd * 0.22) * S, 2.18 * S, lz * S), Color = hex("#2b3350") }, c)
+				part({ Name = "Bulb", Shape = Enum.PartType.Ball, Size = Vector3.new(0.24, 0.24, 0.24) * S, CFrame = CFrame.new((x - sd * 0.44) * S, 2.1 * S, lz * S), Color = hex("#ffe2a0"), Material = Enum.Material.Neon }, c)
+				part({ Name = "Pool", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.02, 2.4, 2.4) * S, CFrame = CFrame.new((x - sd * 0.5) * S, 0.02 * S, lz * S) * CFrame.Angles(0, 0, math.pi / 2), Color = hex("#ffd98a"), Material = Enum.Material.Neon, Transparency = 0.82 }, c)
+			end
+			-- Towers behind the shops, navy with warm windows.
+			local tz = z0 + 1
+			local t = 0
+			while tz < z0 + CH - 1 do
+				t += 1
+				local seed = n * 977 + t * 31 + (if sd > 0 then 3 else 0)
+				local w = 3 + rnd(seed) * 2.5
+				local h = 6 + rnd(seed + 1) * 9
+				local x = sd * (ROAD + 1.52 + 3.2 + rnd(seed + 2) * 2.5)
+				local tower = part({ Name = "Tower", Size = Vector3.new(3, h, w) * S, CFrame = CFrame.new((x + sd * 1.5) * S, h / 2 * S, (tz + w / 2) * S), Color = hex(if seed % 3 == 0 then "#2c3566" elseif seed % 3 == 1 then "#33306a" else "#253a6a") }, c)
+				windows(tower, c)
+				part({ Name = "Roof", Size = Vector3.new(3.1, 0.2, w + 0.1) * S, CFrame = CFrame.new((x + sd * 1.5) * S, (h + 0.1) * S, (tz + w / 2) * S), Color = hex("#4a5590") }, c)
+				tz += w + 0.4
+			end
+		end
+		z0 += CH
 	end
 end
 
@@ -163,23 +209,40 @@ local function archParts(t: Tier, z: number, into: Instance)
 	local half = ROAD + (if big then 0.45 else 0.25)
 	local tall = if big then 3.4 else 2.7
 	local post = hex(POST[t.state])
-	local thick = if big then 0.22 else 0.14
+	local thick = if big then 0.3 else 0.22
+	local glow = if t.state == "locked" then nil else hex(STAR[t.state])
 	for _, sd in { -1, 1 } do
+		-- A chunky post on a footing, with a ball on top.
+		part({ Name = "Foot", Size = Vector3.new(thick * 1.8, 0.25, thick * 1.8) * S, CFrame = CFrame.new(sd * half * S, 0.125 * S, z * S), Color = post:Lerp(Color3.new(0, 0, 0), 0.35) }, into)
 		part({ Name = "Post", Size = Vector3.new(thick, tall, thick) * S, CFrame = CFrame.new(sd * half * S, tall / 2 * S, z * S), Color = post }, into)
+		part({ Name = "Cap", Shape = Enum.PartType.Ball, Size = Vector3.new(thick, thick, thick) * 1.6 * S, CFrame = CFrame.new(sd * half * S, (tall + 0.05) * S, z * S), Color = glow or post, Material = if glow then Enum.Material.Neon else Enum.Material.SmoothPlastic }, into)
 	end
-	part({ Name = "Bar", Size = Vector3.new(half * 2 + 0.2, if big then 0.2 else 0.12, 0.12) * S, CFrame = CFrame.new(0, (tall - 0.08) * S, z * S), Color = post }, into)
+	part({ Name = "Bar", Size = Vector3.new(half * 2, if big then 0.26 else 0.18, thick * 0.9) * S, CFrame = CFrame.new(0, (tall - 0.12) * S, z * S), Color = post }, into)
+	if glow then
+		-- Reached arches glow along the bar's underside.
+		part({ Name = "Glow", Size = Vector3.new(half * 2 - thick, 0.05, thick * 0.5) * S, CFrame = CFrame.new(0, (tall - 0.12 - (if big then 0.15 else 0.11)) * S, z * S), Color = glow, Material = Enum.Material.Neon }, into)
+	end
 end
 
 -- The lit sign as the web's signTex draws it: a navy edge, the tier's colour, the tier number big,
 -- the prize under it (a skin swatch, then coins, parts or gems, or the season car's name), and a
 -- tick or lock in the corner; the star above it. 128x76 at the size of a small sign.
 local function signFrame(t: Tier, parent: Instance): (Frame, UIScale)
-	local holder = Ui.new("Frame", { Name = `Sign{t.n}`, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(128, 76), BackgroundColor3 = NAVY, Visible = false, Parent = parent }, { Ui.corner(10) })
+	local holder = Ui.new("Frame", { Name = `Sign{t.n}`, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(128, 76), BackgroundTransparency = 1, Visible = false, Parent = parent })
 	local scale = Ui.new("UIScale", { Parent = holder }) :: UIScale
-	local face = Ui.new("Frame", { Name = "Face", Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -6), BackgroundColor3 = dim(hex(BG[t.state])), Parent = holder }, { Ui.corner(7) })
-	local ink = dim(hex(INK[t.state]))
-	Ui.text({ Name = "Number", Text = tostring(t.n), TextSize = 32, TextColor3 = ink, Position = UDim2.fromOffset(0, 3), Size = UDim2.new(1, 0, 0, 36), Parent = face })
-	local line = Ui.new("Frame", { Name = "Prize", Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, Parent = face }, {
+	-- A raised block: a solid side in the post's colour under the face, as the menus' cards.
+	local bg = hex(BG[t.state])
+	Ui.new("Frame", { Name = "Side", Position = UDim2.fromOffset(0, 6), Size = UDim2.fromScale(1, 1), BackgroundColor3 = hex(POST[t.state]):Lerp(NAVY, 0.25), ZIndex = 0, Parent = holder }, { Ui.corner(12), Ui.stroke(3, NAVY) })
+	local face = Ui.new("Frame", { Name = "Face", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, ZIndex = 1, Parent = holder }, {
+		Ui.corner(12),
+		Ui.stroke(3, NAVY),
+		Ui.gradient(bg:Lerp(Color3.new(1, 1, 1), 0.25):ToHex(), bg:Lerp(Color3.new(0, 0, 0), 0.08):ToHex()),
+	})
+	Ui.new("Frame", { Name = "Gloss", Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -20, 0, 4), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.5, BorderSizePixel = 0, ZIndex = 2, Parent = face }, { Ui.round() })
+	local ink = hex(INK[t.state])
+	local light = t.state == "got"
+	Ui.text({ Name = "Number", Text = tostring(t.n), TextSize = 34, TextColor3 = ink, Stroke = if light then 2.5 else nil, StrokeColor = if light then NAVY else nil, Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 36), ZIndex = 3, Parent = face })
+	local line = Ui.new("Frame", { Name = "Prize", Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, ZIndex = 3, Parent = face }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	if t.car then
@@ -223,21 +286,32 @@ local function signFrame(t: Tier, parent: Instance): (Frame, UIScale)
 	local big = t.car ~= nil
 	local up = if big then 1.25 / 1.66 * 76 else 1.11 / 1.19 * 76
 	local starSize = if big then 0.72 * 1.5 / 1.66 * 76 else 0.72 / 1.19 * 76
-	Ui.text({ Name = "Star", Text = "★", Body = true, Weight = "heavy", TextSize = starSize * 1.25, TextColor3 = hex(STAR[t.state]), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -up), Size = UDim2.fromOffset(starSize * 1.3, starSize * 1.3), Parent = holder })
+	Ui.text({ Name = "Star", ZIndex = 4, Text = "★", Body = true, Weight = "heavy", TextSize = starSize * 1.25, TextColor3 = hex(STAR[t.state]), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -up), Size = UDim2.fromOffset(starSize * 1.3, starSize * 1.3), Parent = holder })
 	return holder, scale
 end
 
 -- The street in `scene` (a frame `height` tall before the HUD's scaling) for `count` tiers.
 function PassStreet.new(scene: Frame, height: number, count: number): Street
 	local last = FIRST + (count - 1) * GAP
+	-- A night sky behind the street: deep blue up top, a violet glow at the horizon, stars.
+	local sky = Ui.new("Frame", { Name = "Sky", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 0, Parent = scene }, {
+		Ui.gradient("#13205a", "#6a4a9e"),
+	})
+	for i = 1, 26 do
+		local x, y = rnd(i * 7 + 1), rnd(i * 13 + 5) * 0.4
+		local big = rnd(i * 3) > 0.8
+		Ui.new("Frame", { Name = "StarDot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.fromOffset(if big then 3 else 2, if big then 3 else 2), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = if big then 0 else 0.35, BorderSizePixel = 0, ZIndex = 0, Parent = sky }, { Ui.round() })
+	end
+	Ui.new("Frame", { Name = "Moon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.16, 0.12), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = Color3.fromHex("#fff4cf"), BorderSizePixel = 0, ZIndex = 0, Parent = sky }, { Ui.round() })
 	local vf = Ui.new("ViewportFrame", {
 		Name = "Street",
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = hex("#0b1230"),
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		-- Midnight: a cool, dim moonlight over everything, the lamps and windows glowing.
-		Ambient = Color3.fromRGB(78, 88, 130),
-		LightColor = Color3.fromRGB(120, 132, 190),
+		ZIndex = 1,
+		-- Evening: a soft blue light over everything, the lamps and windows glowing.
+		Ambient = Color3.fromRGB(120, 126, 178),
+		LightColor = Color3.fromRGB(190, 196, 240),
 		LightDirection = Vector3.new(-0.5, -1, 0.7),
 		Parent = scene,
 	}) :: ViewportFrame
@@ -366,6 +440,7 @@ function PassStreet.new(scene: Frame, height: number, count: number): Street
 			p.m:Destroy()
 		end
 		vf:Destroy()
+		sky:Destroy()
 		overlay:Destroy()
 	end
 
