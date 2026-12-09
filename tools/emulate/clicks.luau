@@ -1892,6 +1892,12 @@ do
 			return 1796824800
 		end
 		player:SetAttribute("Advent", "1,2,4")
+		-- Daily Rewards the same day: Days 1-3 taken in a row, Day 4 waiting.
+		emu.require(client.Panels.Login).now = function()
+			return 1796824800
+		end
+		player:SetAttribute("Login", `{1796824800 // 86400 - 1},3,3`)
+		signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
 		for _, p in list do
 			hud.ctx.close()
 			-- (name:arg opens a menu on a page, e.g. race:hub; name@Tab then taps the tab, button
@@ -1941,6 +1947,13 @@ do
 			-- (Lune never fires DescendantAdded: raise the menu's cards as Roblox would.)
 			emu.require(client.Ui).liftAll(hud.gui)
 			shot(`m-{p}`, nil, pw, ph)
+			if p == "login" then
+				-- And once Day 4 is claimed (the countdown in the button's place).
+				player:SetAttribute("Login", `{1796824800 // 86400},4,4`)
+				emu.require(client.Panels.Login).redrawOpen()
+				emu.require(client.Ui).liftAll(hud.gui)
+				shot("m-login-claimed", nil, pw, ph)
+			end
 			if p == "advent" then
 				emu.require(client.Panels.Advent).preview(25)
 				shot("m-advent-reveal", nil, pw, ph)

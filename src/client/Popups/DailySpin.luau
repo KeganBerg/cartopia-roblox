@@ -30,7 +30,21 @@ end
 -- spin is the tutorial's reward: it opens once the tutorial is done or skipped, App.tsx).
 local function due(ctx: any): boolean
 	local s = store.useGame.getState()
+	-- Daily Rewards go first (Popups/LoginRewards opens the spin once that menu closes).
+	if DailySpin.waitForLogin and DailySpin.waitForLogin() then
+		return false
+	end
 	return s.level ~= nil and s.lastDaily ~= store.today() and (s.tutorial or 99) >= 99 and not busy(ctx)
+end
+
+-- Set by Popups/LoginRewards: true while today's Daily Reward is (or may be) about to open.
+DailySpin.waitForLogin = nil :: (() -> boolean)?
+
+-- Opens the spin if it's due now (after the Daily Rewards menu closes).
+function DailySpin.tryOpen(ctx: any)
+	if due(ctx) then
+		ctx.open("daily")
+	end
 end
 
 function DailySpin.start(ctx: any)

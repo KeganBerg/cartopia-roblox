@@ -111,6 +111,7 @@ local Rave = require(script.Rave)
 local LiveEvents = require(script.LiveEvents)
 local Codes = require(script.Codes)
 local Advent = require(script.Advent)
+local LoginRewards = require(script.LoginRewards)
 local Rolls = require(script.Rolls)
 local BossClaims = require(script.BossClaims)
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
@@ -2450,7 +2451,10 @@ end
 -- The December Advent Calendar (server/Advent, gifts in shared/Advent): one free gift a day, paid
 -- straight into the town (rolls and potions into Lucky Roll's stash), saved at once.
 local AdventGifts = require(ReplicatedStorage.Shared:WaitForChild("Advent")) :: any
-local advent = Advent.roblox(function(userId: number, gift: any, day: number, year: number, quiet: boolean?): boolean
+-- Pays a gift in the Advent gift shape (coins "s"/"b", bucks, parts, fuel, crate(s), rolls,
+-- potion(s)) into the town and Lucky Roll's stash. sources: crate kind -> free crate prefix; tag
+-- makes each free crate id unique; toast: words shown (nil = none). quiet: the caller saves.
+local function payGift(userId: number, gift: any, sources: { [string]: string }, tag: string, toast: ((text: string) -> string)?, quiet: boolean?): boolean
 	if not towns:isOpen(userId) then
 		return false
 	end
@@ -2467,16 +2471,16 @@ local advent = Advent.roblox(function(userId: number, gift: any, day: number, ye
 		end
 		if gift.crate then
 			local free = table.clone(s.freeCrates or {})
-			local prefix = AdventGifts.CRATE_SOURCE[gift.crate] or "advent"
+			local prefix = sources[gift.crate] or "advent"
 			for i = 1, gift.crates or 1 do
 				-- The prefix picks the crate (game/cups.ts freeCrateOf, shared/Generous).
-				table.insert(free, `{prefix}-{year}-{day}-{i}-{HttpService:GenerateGUID(false)}`)
+				table.insert(free, `{prefix}-{tag}-{i}-{HttpService:GenerateGUID(false)}`)
 			end
 			change.freeCrates = free
 		end
 		gameStore.setState(change)
-		if not quiet then
-			s.toast(`🎄 Day {day} gift: {text}!`)
+		if not quiet and toast then
+			s.toast(toast(text))
 		end
 	end)
 	if gift.rolls then
@@ -2495,10 +2499,25 @@ local advent = Advent.roblox(function(userId: number, gift: any, day: number, ye
 		push(player, true)
 	end
 	return true
+end
+local advent = Advent.roblox(function(userId: number, gift: any, day: number, year: number, quiet: boolean?): boolean
+	return payGift(userId, gift, AdventGifts.CRATE_SOURCE, `{year}-{day}`, function(text: string): string
+		return `🎄 Day {day} gift: {text}!`
+	end, quiet)
 end, function(userId: number): boolean
 	return towns:isOpen(userId) and rolls:has(userId)
 end, function(userId: number): number
 	return towns:save(userId).level or 1
+end)
+-- Daily Rewards, the 7-day login streak (server/LoginRewards, gifts in shared/LoginRewards): its
+-- own DataStore, moved on before paying; paid like an Advent gift and saved at once.
+local LoginGifts = require(ReplicatedStorage.Shared:WaitForChild("LoginRewards")) :: any
+local loginRewards = LoginRewards.roblox(function(userId: number, gift: any, step: number, day: number): boolean
+	return payGift(userId, gift, LoginGifts.CRATE_SOURCE, `{day}-{step}`, function(text: string): string
+		return `📅 Day {step} reward: {text}!`
+	end)
+end, function(userId: number): boolean
+	return towns:isOpen(userId) and rolls:has(userId)
 end)
 -- Car trades between players here (server/Trades; the booth is shared/TradingPost, the menu
 -- client/Panels/Trade). The swap writes a journal (DataStore Trades_v1, key p_<userId>: the trades
@@ -2911,6 +2930,14 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			-- Wear an aura they own (nil takes it off).
 			local ok, why = rolls:wear(player.UserId, if type(arg) == "string" then arg else nil)
 			return if ok then rolls:info(player.UserId) else nil, why
+		elseif op == "login" then
+			-- Claims today's Daily Reward (server/LoginRewards).
+			local got, why = loginRewards:claim(player.UserId)
+			if not got then
+				return nil, why
+			end
+			local level = towns:save(player.UserId).level or 1
+			return { step = got.step, run = got.run, items = LoginGifts.items(got.step, level), text = LoginGifts.describe(got.step, level) }, nil
 		elseif op == "advent" then
 			-- Opens one Advent Calendar door (server/Advent).
 			local gift, why = advent:open(player.UserId, arg)
