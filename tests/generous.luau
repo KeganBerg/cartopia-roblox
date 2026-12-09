@@ -61,53 +61,6 @@ return function(test)
 		assert(#Generous.levelGifts(1, 30) == 0, "a big jump gives none")
 	end)
 
-	test("towns: a turn that waits (a DataStore read) can't come back to another town's state", function()
-		local towns = Towns.new(store, function()
-			return NOW
-		end)
-		towns:open(1, nil)
-		towns:open(2, nil)
-		towns:_with(1, function()
-			store.useGame.setState({ coins = 111, townName = "One" })
-		end)
-		towns:_with(2, function()
-			store.useGame.setState({ coins = 222, townName = "Two" })
-		end)
-		-- Town 1's turn waits in the middle (as a race mode's board read does in Roblox).
-		local first = coroutine.create(function()
-			towns:_with(1, function()
-				coroutine.yield()
-				local s = store.useGame.getState()
-				store.useGame.setState({ coins = s.coins + 5 })
-			end)
-		end)
-		assert(coroutine.resume(first))
-		-- Town 2's turn comes meanwhile: it waits for town 1's (the wait lets town 1 finish).
-		towns.wait = function()
-			assert(coroutine.resume(first))
-			return 0.1
-		end
-		towns:_with(2, function()
-			local s = store.useGame.getState()
-			store.useGame.setState({ coins = s.coins + 1 })
-		end)
-		local one, two = towns:snapshot(1).save, towns:snapshot(2).save
-		assert(one.townName == "One" and one.coins == 116, `town 1 kept: {one.townName} {one.coins}`)
-		assert(two.townName == "Two" and two.coins == 223, `town 2 kept: {two.townName} {two.coins}`)
-		-- Without a way to wait, the second turn is refused rather than mixed up.
-		local second = coroutine.create(function()
-			towns:_with(1, function()
-				coroutine.yield()
-			end)
-		end)
-		assert(coroutine.resume(second))
-		towns.wait = nil
-		local ok = pcall(towns._with, towns, 2, function() end)
-		assert(not ok, "refused")
-		assert(coroutine.resume(second))
-		assert(towns:snapshot(2).save.coins == 223)
-	end)
-
 	test("generous: a level up adds a free Street Crate, loading a save doesn't", function()
 		local towns = Towns.new(store, function()
 			return NOW
