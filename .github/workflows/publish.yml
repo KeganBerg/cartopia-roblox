@@ -30,7 +30,9 @@ permissions:
 
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04 on 2026-12-09, where the web repo's Playwright can't
+    # install Chromium's system packages ("Failed to install browsers"), so every publish failed.
+    runs-on: ubuntu-24.04
     env:
       # Until the key is set, runs still regenerate and test but skip the publish.
       CAN_PUBLISH: ${{ secrets.ROBLOX_API_KEY != '' }}
