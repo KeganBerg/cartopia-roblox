@@ -147,6 +147,7 @@ function Gui.partOf(d)
 				bg = label.BackgroundColor3:ToHex(),
 				clear = label.BackgroundTransparency >= 1 or nil,
 				stroke = if label.TextStrokeTransparency < 1 then label.TextStrokeColor3:ToHex() else nil,
+				face = enumName(surface.Face),
 			}
 			elseif surface and surface:GetAttribute("Checker") then (function()
 				local back = surface:FindFirstChildOfClass("Frame")

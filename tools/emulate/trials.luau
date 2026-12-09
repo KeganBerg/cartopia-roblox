@@ -25,6 +25,11 @@ local Trials = emu.require(SSS.Server.Trials)
 local Gates = emu.require(SSS.Server.TrialGates)
 local TrialRoutes = emu.require(RS.Shared.TrialRoutes)
 
+local Builder = emu.require(RS.Shared.Models.Builder)
+if process.env.NO_MESHES == nil then
+	Emu.fakeMeshPacks(emu)
+	Builder.loadMeshes(1)
+end
 TownView.sharedGround = true
 local world = World.build(game.Workspace, TownView.MEADOW, function(p)
 	TownView.groundTexture(p, "meadow", Vector3.new(80, 0, 80))
@@ -74,7 +79,6 @@ fs.writeFile("build/trials-timer-gui.json", serde.encode("json", { nodes = Gui.d
 
 -- The roadside round the camera at the route's start: the world's verges and wild meadow
 -- (client/WorldLife) and the route's race-track dressing (client/TrialScenery).
-local Builder = emu.require(RS.Shared.Models.Builder)
 pcall(Builder.useLibrary, 1)
 -- EYE=x,z puts the camera somewhere else along the routes.
 local eyeAt = Vector3.new(t.gates[route].x, 12, t.gates[route].z)
@@ -133,4 +137,22 @@ if sc then
 		end
 	end
 	print(`race dressing: {n} parts in {chunks} chunks round the camera`)
+end
+if process.env.BREAKDOWN and sc then
+	local by = {}
+	for _, ch in sc:GetChildren() do
+		for _, x in ch:GetChildren() do
+			local k = if x:IsA("Model") then (x.Name ~= "" and x.Name or "model") else "part"
+			local n = if x:IsA("BasePart") then 1 else 0
+			for _, d in x:GetDescendants() do
+				if d:IsA("BasePart") then
+					n += 1
+				end
+			end
+			by[k] = (by[k] or 0) + n
+		end
+	end
+	for k, n in by do
+		print(`  {k}: {n}`)
+	end
 end

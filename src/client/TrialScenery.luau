@@ -25,11 +25,10 @@ local HubEvents = require(Shared:WaitForChild("HubEvents")) :: any
 local TrialScenery = {}
 
 local CHUNK = 350 -- studs of route per chunk
-local NEAR, FAR = 800, 1100 -- chunks within NEAR of the camera are built, past FAR cleared
+local NEAR, FAR = 700, 1000 -- chunks within NEAR of the camera are built, past FAR cleared
 local NEAR_PHONE = 650
 local TOP_Y = 500 -- above this (the town or claim view), none is drawn
 local KERB = 3
-local BAR_LEN, BAR_H, BAR_T = 20, 2.4, 1.2
 local TREE_GAP, TREE_GAP_PHONE = 34, 50
 
 local LEAVES: { [string]: { string } } = {
@@ -91,21 +90,91 @@ local function part(parent: Instance, size: Vector3, cf: CFrame, color: Color3, 
 	return p
 end
 
--- A low-poly tree (as client/WorldLife's): a trunk and a round crown. Two parts.
-local function tree(parent: Instance, p: Vector3, size: number, rng: Random)
-	local leaves = LEAVES[Catalog.SEASON or "summer"] or LEAVES.summer
-	part(parent, Vector3.new(size * 0.6, size * 0.16, size * 0.16), CFrame.new(p + Vector3.new(0, size * 0.3, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromHex("#6d4c41"), true, Enum.PartType.Cylinder)
-	part(parent, Vector3.new(size * 0.85, size * 0.85, size * 0.85), CFrame.new(p + Vector3.new(0, size * 0.85, 0)), Color3.fromHex(leaves[rng:NextInteger(1, #leaves)]), false, Enum.PartType.Ball)
+local Builder = require(Shared.Models:WaitForChild("Builder")) :: any
+
+local METAL = Color3.fromHex("#dfe6ec")
+local POST = Color3.fromHex("#5f6b76")
+local CONCRETE = Color3.fromHex("#d7d3cc")
+local SKIN = { "#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac" }
+
+-- One of the game's own models (the towns' trees, bushes, rocks), in this season: parts the
+-- season leaves out dropped and what it adds put on (as server/Landscape does). Nil while its
+-- meshes haven't reached this screen (never stand-in boxes).
+local function plant(parent: Instance, name: string, at: Vector3, turn: number, scale: number): Model?
+	local m = Builder.build(name)
+	if not m then
+		return nil
+	end
+	if Builder.boxed(m) then
+		m:Destroy()
+		return nil
+	end
+	local season = Catalog.SEASON
+	if season then
+		for _, d in m:GetDescendants() do
+			local hide = d:GetAttribute("Hide")
+			if typeof(hide) == "string" and string.find(hide, season, 1, true) then
+				d:Destroy()
+			end
+		end
+		local extra = Builder.build(`season:{name}:{season}`)
+		if extra then
+			for _, d in extra:GetChildren() do
+				d.Parent = m
+			end
+			extra:Destroy()
+		end
+	end
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanTouch = false
+			d.CanQuery = false
+			d.CanCollide = false
+			d.CastShadow = false
+		end
+	end
+	m:ScaleTo(scale)
+	m:PivotTo(CFrame.new(at) * CFrame.Angles(0, turn, 0))
+	m.Parent = parent
+	return m
 end
 
--- A sponsor board on two legs, facing the road. `face` looks from the board toward the road.
-local function board(parent: Instance, at: Vector3, face: CFrame, rng: Random)
-	local s = SPONSORS[rng:NextInteger(1, #SPONSORS)]
-	local cf = CFrame.lookAt(at, at + face.LookVector)
-	for _, side in { -1, 1 } do
-		part(parent, Vector3.new(1, 8, 1), cf * CFrame.new(side * 10, 4, 0), INK)
+-- A crash barrier along the kerb: a steel rail on posts, from a to b (on the ground).
+local function rail(parent: Instance, a: Vector3, b: Vector3)
+	local len = (b - a).Magnitude
+	if len < 4 then
+		return
 	end
-	local b = part(parent, Vector3.new(24, 7, 0.8), cf * CFrame.new(0, 10.5, 0), Color3.fromHex(s[2]))
+	local mid = (a + b) / 2
+	local cf = CFrame.lookAt(mid, mid + (b - a))
+	part(parent, Vector3.new(0.4, 1.3, len), cf * CFrame.new(0, 2.3, 0), METAL, true)
+	part(parent, Vector3.new(0.45, 0.3, len), cf * CFrame.new(0, 1.5, 0), METAL)
+	local posts = math.max(1, math.floor(len / 28))
+	for i = 0, posts do
+		local f = i / posts
+		part(parent, Vector3.new(0.6, 2.6, 0.6), CFrame.new(a:Lerp(b, f) + Vector3.new(0, 1.3, 0)) * cf.Rotation * CFrame.new(0.45, 0, 0), POST, false, nil, Enum.Material.Metal)
+	end
+end
+
+-- A stack of three tyres, the top one painted, where a barrier ends at a crossroads.
+local function tyres(parent: Instance, at: Vector3, top: Color3)
+	for i = 0, 2 do
+		part(parent, Vector3.new(1.4, 3.4, 3.4), CFrame.new(at + Vector3.new(0, 0.7 + i * 1.4, 0)) * CFrame.Angles(0, 0, math.pi / 2), if i == 2 then top else Color3.fromHex("#1c1c1c"), true, Enum.PartType.Cylinder)
+	end
+end
+
+-- A sponsor board on legs, turned toward the cars coming (`face`: from the board to where it
+-- should be read from), with a white frame and a stripe.
+local function board(parent: Instance, at: Vector3, face: Vector3, rng: Random)
+	local s = SPONSORS[rng:NextInteger(1, #SPONSORS)]
+	local cf = CFrame.lookAt(at, at + face)
+	for _, side in { -1, 1 } do
+		part(parent, Vector3.new(0.8, 9, 0.8), cf * CFrame.new(side * 10, 4.5, 0.6), POST, false, nil, Enum.Material.Metal)
+	end
+	part(parent, Vector3.new(25.4, 8.4, 0.6), cf * CFrame.new(0, 12.5, 0.4), WHITE)
+	local b = part(parent, Vector3.new(24, 7, 0.6), cf * CFrame.new(0, 12.5, 0), Color3.fromHex(s[2]))
+	part(parent, Vector3.new(24, 1, 0.7), cf * CFrame.new(0, 9.4, 0), Color3.fromHex(s[3]))
 	local g = Instance.new("SurfaceGui")
 	g.Face = Enum.NormalId.Front
 	g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -114,42 +183,81 @@ local function board(parent: Instance, at: Vector3, face: CFrame, rng: Random)
 	g.MaxDistance = 500
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
-	l.Size = UDim2.fromScale(1, 1)
+	l.Size = UDim2.fromScale(1, 0.86)
 	l.Text = s[1]
 	l.TextScaled = true
 	l.FontFace = Font.fromEnum(Enum.Font.FredokaOne)
 	l.TextColor3 = Color3.fromHex(s[3])
+	local st = Instance.new("UIStroke")
+	st.Thickness = 3
+	st.Color = Color3.fromHex("#14213d")
+	st.Transparency = 0.4
+	st.Parent = l
 	local pad = Instance.new("UIPadding")
-	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.12, 0), UDim.new(0.12, 0)
-	pad.PaddingLeft, pad.PaddingRight = UDim.new(0.05, 0), UDim.new(0.05, 0)
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.1, 0), UDim.new(0.04, 0)
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0.06, 0), UDim.new(0.06, 0)
 	pad.Parent = l
 	l.Parent = g
 	g.Parent = b
 end
 
--- A grandstand of three steps with a roof, its seats full of fans, facing the road. `at` is the
--- middle of its front edge; `inward` points to the road.
-local function stand(parent: Instance, at: Vector3, inward: Vector3, color: Color3, rng: Random)
+-- A grandstand: a concrete base, three tiers of blue seats full of fans, side walls, a striped
+-- canopy on steel legs with the route's name along its front and flags on top. `at` is the middle
+-- of its front edge; `inward` points to the road.
+local function stand(parent: Instance, at: Vector3, inward: Vector3, color: Color3, name: string, rng: Random)
 	local cf = CFrame.lookAt(at, at + inward)
-	local W, STEP_D, STEP_H = 46, 6, 3
+	local W, D, H = 46, 6, 3.2
+	part(parent, Vector3.new(W + 2, 1.6, 3), cf * CFrame.new(0, 0.8, -1.5), CONCRETE, true)
 	for i = 0, 2 do
-		local h = (i + 1) * STEP_H
-		part(parent, Vector3.new(W, h, STEP_D), cf * CFrame.new(0, h / 2, i * STEP_D + STEP_D / 2), if i % 2 == 0 then Color3.fromHex("#cfd8dc") else Color3.fromHex("#b0bec5"), true)
-		-- A row of fans on the step, some standing up.
-		local x = -W / 2 + 2.5
-		while x < W / 2 - 2 do
-			local tall = if rng:NextNumber() < 0.3 then 3.6 else 2.6
-			part(parent, Vector3.new(1.6, tall, 1.4), cf * CFrame.new(x + rng:NextNumber(-0.4, 0.4), h + tall / 2, i * STEP_D + STEP_D / 2), Color3.fromHex(FANS[rng:NextInteger(1, #FANS)]))
-			x += rng:NextNumber(3.8, 5)
+		local h = 1.6 + (i + 1) * H
+		local z = i * D + D / 2
+		part(parent, Vector3.new(W, h, D), cf * CFrame.new(0, h / 2, z), CONCRETE, true, nil, Enum.Material.Concrete)
+		part(parent, Vector3.new(W - 1, 0.9, 2.2), cf * CFrame.new(0, h + 0.45, z + 1.2), Color3.fromHex("#1e63c6"))
+		local x = -W / 2 + 2
+		while x < W / 2 - 1.5 do
+			if rng:NextNumber() < 0.85 then
+				local up = rng:NextNumber() < 0.3
+				local bh = if up then 2.6 else 1.8
+				local base = cf * CFrame.new(x + rng:NextNumber(-0.3, 0.3), h + 0.9, z + 0.6)
+				part(parent, Vector3.new(1.5, bh, 1.1), base * CFrame.new(0, bh / 2, 0), Color3.fromHex(FANS[rng:NextInteger(1, #FANS)]))
+				part(parent, Vector3.new(1.15, 1.15, 1.15), base * CFrame.new(0, bh + 0.55, 0), Color3.fromHex(SKIN[rng:NextInteger(1, #SKIN)]), false, Enum.PartType.Ball)
+			end
+			x += rng:NextNumber(2.4, 3.2)
 		end
 	end
-	local back = 3 * STEP_D
-	part(parent, Vector3.new(W, 16, 1.2), cf * CFrame.new(0, 8, back + 0.6), color, true)
+	local back = 3 * D
+	local wallH = 1.6 + 3 * H + 6
+	part(parent, Vector3.new(W, wallH, 1), cf * CFrame.new(0, wallH / 2, back + 0.5), color:Lerp(Color3.new(0, 0, 0), 0.25), true)
 	for _, side in { -1, 1 } do
-		part(parent, Vector3.new(1.2, 18, 1.2), cf * CFrame.new(side * (W / 2 - 0.6), 9, 0.6), INK)
+		part(parent, Vector3.new(1, wallH, back + 1), cf * CFrame.new(side * (W / 2 + 0.5), wallH / 2, back / 2), color:Lerp(Color3.new(0, 0, 0), 0.25), true)
+		part(parent, Vector3.new(0.8, 22, 0.8), cf * CFrame.new(side * (W / 2 - 1), 11, -0.8), POST, false, nil, Enum.Material.Metal)
 	end
-	part(parent, Vector3.new(W + 4, 1.2, back + 4), cf * CFrame.new(0, 18.6, back / 2), color)
-	part(parent, Vector3.new(W + 4, 1.4, 0.6), cf * CFrame.new(0, 17.6, -1.4), WHITE, false, nil, Enum.Material.Neon)
+	-- The canopy, in stripes of the route's colour and white, tipped toward the road.
+	local stripes = 6
+	for i = 0, stripes - 1 do
+		local x = -W / 2 - 2 + (W + 4) * (i + 0.5) / stripes
+		part(parent, Vector3.new((W + 4) / stripes, 0.8, back + 5), cf * CFrame.new(x, 22.5, back / 2 - 1) * CFrame.Angles(math.rad(-8), 0, 0), if i % 2 == 0 then color else WHITE)
+	end
+	local fascia = part(parent, Vector3.new(W + 4, 3, 0.6), cf * CFrame.new(0, 21.2, -3.6), Color3.fromHex("#14213d"))
+	local g = Instance.new("SurfaceGui")
+	g.Face = Enum.NormalId.Front
+	g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	g.PixelsPerStud = 14
+	g.LightInfluence = 0
+	g.MaxDistance = 600
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Size = UDim2.fromScale(1, 1)
+	l.Text = `🏁 {string.upper(name)} 🏁`
+	l.TextScaled = true
+	l.FontFace = Font.fromEnum(Enum.Font.FredokaOne)
+	l.TextColor3 = color
+	l.Parent = g
+	g.Parent = fascia
+	for _, x in { -W / 2, 0, W / 2 } do
+		part(parent, Vector3.new(0.4, 8, 0.4), cf * CFrame.new(x, 27, back - 2), POST, false, nil, Enum.Material.Metal)
+		part(parent, Vector3.new(0.2, 2.4, 4), cf * CFrame.new(x, 29.6, back - 4), if x == 0 then WHITE else color)
+	end
 end
 
 -- Every route leg, in route order.
@@ -189,38 +297,82 @@ local function buildChunk(c: Chunk, top: number, half: number, pitch: number, fo
 	end
 	local alongX = math.abs(leg.dx) > 0.5
 	for _, side in { -1, 1 } do
-		-- Barriers just past the kerb, red and white blocks.
+		-- A crash barrier just past the kerb, in runs between the gaps (crossroads, town roads
+		-- out, the hub's attractions), with tyre stacks at each end.
+		local runFrom: number? = nil
 		local s = c.s0
-		local n = 0
-		while s < c.s1 do
-			local p = at(s + BAR_LEN / 2, side, KERB + 0.6 + BAR_T / 2)
-			local v = if alongX then p.X else p.Z
-			if not crossing(v, pitch, half) and not blocked(p.X, p.Z, 6) then
-				part(m, Vector3.new(BAR_T, BAR_H, BAR_LEN), CFrame.lookAt(p + Vector3.new(0, BAR_H / 2, 0), p + Vector3.new(0, BAR_H / 2, 0) + Vector3.new(leg.dx, 0, leg.dz)), if n % 2 == 0 then RED else WHITE, true)
+		-- Tyres only where a run really starts or stops (not where a long one is split).
+		local function close(to: number, ends: boolean, starts: boolean)
+			if runFrom and to - runFrom > 6 then
+				rail(m, at(runFrom, side, KERB + 1), at(to, side, KERB + 1))
+				if starts and runFrom > c.s0 + 2 then
+					tyres(m, at(runFrom - 2, side, KERB + 2.2), if side > 0 then RED else WHITE)
+				end
+				if ends then
+					tyres(m, at(to + 2, side, KERB + 2.2), if side > 0 then RED else WHITE)
+				end
 			end
-			n += 1
-			s += BAR_LEN
+			runFrom = nil
 		end
-		-- Sponsor boards every so often.
+		local fresh = false
+		while s <= c.s1 do
+			local p = at(s, side, KERB + 1)
+			local v = if alongX then p.X else p.Z
+			local open = not crossing(v, pitch, half) and not blocked(p.X, p.Z, 6)
+			if open and not runFrom then
+				runFrom = s
+				fresh = true
+			elseif not open and runFrom then
+				close(s - 4, true, fresh)
+			elseif runFrom and s - runFrom >= 56 then
+				-- (Rails at most 56 long, so a long straight isn't one huge part.)
+				close(s, false, fresh)
+				runFrom = s
+				fresh = false
+			end
+			s += 4
+		end
+		close(math.min(s, c.s1), false, fresh)
+		-- Sponsor boards every so often, turned toward the cars coming.
 		local b = c.s0 + rng:NextNumber(40, 140)
 		while b < c.s1 - 20 do
-			local p = at(b, side, 12)
+			local p = at(b, side, 13)
 			local v = if alongX then p.X else p.Z
 			if not crossing(v, pitch, half + 14) and not blocked(p.X, p.Z, 14) then
-				board(m, p, CFrame.lookAt(p, p - Vector3.new(rx * side, 0, rz * side)), rng)
+				local inward = Vector3.new(-rx * side, 0, -rz * side)
+				board(m, p, (inward - Vector3.new(leg.dx, 0, leg.dz) * 0.7).Unit, rng)
 			end
-			b += rng:NextNumber(150, 230)
+			b += rng:NextNumber(160, 240)
 		end
-		-- A wall of trees behind, in two staggered rows.
+		-- Bushes, rocks and grass between the barrier and the trees.
+		local u = c.s0 + rng:NextNumber(0, 20)
+		while u < c.s1 do
+			local p = at(u, side, rng:NextNumber(7, 20))
+			local v = if alongX then p.X else p.Z
+			if not crossing(v, pitch, half + 30) and not blocked(p.X, p.Z, 10) then
+				local r = rng:NextNumber()
+				if r < 0.55 then
+					plant(m, "bush", p, rng:NextNumber(0, 6.28), rng:NextNumber(2, 3.2))
+				elseif r < 0.8 then
+					plant(m, `tuft:{rng:NextInteger(1, 5)}`, p, rng:NextNumber(0, 6.28), 3)
+				else
+					plant(m, `rock:{rng:NextInteger(1, 3)}`, p, rng:NextNumber(0, 6.28), rng:NextNumber(1, 1.8))
+				end
+			end
+			u += rng:NextNumber(22, 38)
+		end
+		-- A wall of the towns' own oaks and pines behind, in two staggered rows.
 		local gap = if phone() then TREE_GAP_PHONE else TREE_GAP
 		for row = 0, 1 do
 			local t = c.s0 + rng:NextNumber(0, gap) + row * gap / 2
 			while t < c.s1 do
-				local out = (if row == 0 then 28 else 52) + rng:NextNumber(0, 18)
-				local p = at(t + rng:NextNumber(-5, 5), side, out)
+				local out = (if row == 0 then 30 else 56) + rng:NextNumber(0, 16)
+				local p = at(t + rng:NextNumber(-6, 6), side, out)
 				local v = if alongX then p.X else p.Z
 				if not crossing(v, pitch, half + out + 10) and not blocked(p.X, p.Z, 14) then
-					tree(m, p, rng:NextNumber(18, 30), rng)
+					-- (More evergreens in winter, when the oaks are bare.)
+					local pine = rng:NextNumber() < (if Catalog.SEASON == "winter" then (if row == 1 then 0.6 else 0.3) else (if row == 1 then 0.3 else 0))
+					plant(m, if pine then "pine@1" else "tree@1", p - Vector3.new(0, 0.5, 0), rng:NextNumber(0, 6.28), if pine then rng:NextNumber(2.4, 3.4) else rng:NextNumber(1.6, 2.4))
 				end
 				t += gap
 			end
@@ -240,7 +392,7 @@ local function buildChunk(c: Chunk, top: number, half: number, pitch: number, fo
 				local r = (half + KERB + 4) * math.sqrt(2) + 23
 				local p = Vector3.new(cx + ox * r, ground, cz + oz * r)
 				if not blocked(p.X, p.Z, 30) then
-					stand(m, p, Vector3.new(-ox, 0, -oz), Color3.fromHex(leg.route.color), rng)
+					stand(m, p, Vector3.new(-ox, 0, -oz), Color3.fromHex(leg.route.color), leg.route.name, rng)
 				end
 			end
 		end
@@ -249,7 +401,7 @@ local function buildChunk(c: Chunk, top: number, half: number, pitch: number, fo
 		-- Beside the start gate, across the road from its board.
 		local p = at(30, -1, 34)
 		if not blocked(p.X, p.Z, 30) then
-			stand(m, p, Vector3.new(rx, 0, rz), Color3.fromHex(leg.route.color), rng)
+			stand(m, p, Vector3.new(rx, 0, rz), Color3.fromHex(leg.route.color), leg.route.name, rng)
 		end
 	end
 	m.Parent = folder
@@ -297,6 +449,10 @@ function TrialScenery.attach(world: Instance): (eye: Vector3) -> ()
 	folder.Name = "TrialScenery"
 	folder.Parent = workspace
 	local built: { [string]: Model } = {}
+	-- Built once the trees' and bushes' meshes are here, so they never come out as boxes.
+	local function ready(): boolean
+		return Builder.complete("tree@1") and Builder.complete("pine@1") and Builder.complete("bush")
+	end
 	return function(eye: Vector3)
 		local near = if eye.Y > TOP_Y then -1 else (if phone() then NEAR_PHONE else NEAR)
 		for _, c in chunks do
@@ -306,7 +462,7 @@ function TrialScenery.attach(world: Instance): (eye: Vector3) -> ()
 					built[c.key]:Destroy()
 					built[c.key] = nil
 				end
-			elseif d < near then
+			elseif d < near and ready() then
 				built[c.key] = buildChunk(c, top, half, pitch, folder)
 			end
 		end
