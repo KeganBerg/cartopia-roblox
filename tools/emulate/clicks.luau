@@ -653,6 +653,11 @@ Emu.rollsDesk = (function()
 			return math.floor(NOW / 1000)
 		end,
 		rand = function()
+			if Emu.rollsScript then
+				local r = Emu.rollsScript
+				Emu.rollsScript = nil
+				return r
+			end
 			if #script > 0 then
 				return table.remove(script, 1)
 			end
@@ -662,7 +667,7 @@ Emu.rollsDesk = (function()
 			return { keys = 6, friends = 1 }
 		end,
 		load = function()
-			return { rolls = 37, total = 128, potions = { lucky = 2, super = 1, mega = 1, miracle = 0 }, best = { model = "vette", x = 2500 }, dry = 212, login = 4, day = math.floor(NOW / 1000 / 86400) - 1 }
+			return { rolls = 37, total = 128, potions = { lucky = 2, super = 1, mega = 1, miracle = 0 }, best = { model = "vette", x = 2500 }, dry = 212, login = 4, day = math.floor(NOW / 1000 / 86400) - 1, auras = { breeze = 3, ember = 1, halo = 1 }, aura = "ember" }
 		end,
 		save = function() end,
 		level = function()
@@ -670,6 +675,9 @@ Emu.rollsDesk = (function()
 		end,
 		grant = function(_, model)
 			return { dupe = model == "pip", coins = if model == "pip" then 40 else nil, color = "#1e88e5" }
+		end,
+		grantSkin = function(_, skin)
+			return { dupe = skin == "hexcore", coins = if skin == "hexcore" then 100 else nil }
 		end,
 		shout = function() end,
 		board = function() end,
@@ -848,13 +856,16 @@ local function socialDesk(op, arg)
 			return info, nil
 		elseif op == "roll" then
 			Emu.rollsDesk.last[1] = nil
-			local got, why = Emu.rollsDesk:roll(1)
+			local got, why = Emu.rollsDesk:roll(1, arg)
 			if got then
 				got.info = Emu.rollsDesk:info(1)
 			end
 			return got, why
 		elseif op == "drink" then
 			local ok, why = Emu.rollsDesk:drink(1, arg)
+			return if ok then Emu.rollsDesk:info(1) else nil, why
+		elseif op == "wear" then
+			local ok, why = Emu.rollsDesk:wear(1, arg)
 			return if ok then Emu.rollsDesk:info(1) else nil, why
 		elseif op == "codes" then
 			return Emu.codesDesk:info(1), nil
@@ -2260,8 +2271,45 @@ do
 	end
 	shot("panel-roll-odds", nil)
 	assert(Emu.rollsDesk:info(1).rolls == 36, "the roll wasn't spent")
+	-- The Skins tab: a Legendary skin (Wyrmscale), then the Auras tab: a Galaxy, then wear Halo.
+	local RollOdds = emu.require(RS.Shared.RollOdds)
+	local function tab(id)
+		local b = panel:FindFirstChild("Kinds", true):FindFirstChild(id, true)
+		signalFor(if b:IsA("GuiButton") then b else b:FindFirstChildWhichIsA("GuiButton", true), "Activated"):Fire()
+		Emu.resumeWaits()
+	end
+	local function rollNow(r)
+		Emu.rollsScript = r
+		signalFor(if roll:IsA("GuiButton") then roll else roll:FindFirstChildWhichIsA("GuiButton", true), "Activated"):Fire()
+		local t1 = os.clock()
+		while os.clock() - t1 < 5.5 do
+			Emu.resumeWaits()
+		end
+	end
+	if list then
+		list.CanvasPosition = roblox.Vector2.new(0, 0)
+	end
+	tab("skins")
+	local c = RollOdds.chances(Emu.rollsDesk:luckOf(1).total, "skins")
+	rollNow(c.legendary.car * 0.5)
+	shot("panel-roll-skin", nil)
+	assert(Emu.rollsDesk:info(1).rolls == 35, "the skin roll wasn't spent")
+	tab("auras")
+	local a = RollOdds.chances(Emu.rollsDesk:luckOf(1).total, "auras")
+	rollNow(a.divine.car + a.celestial.car + a.mythic.car * 0.5)
+	shot("panel-roll-aura", nil)
+	assert(Emu.rollsDesk:info(1).auras.galaxy == 1, "no Galaxy aura")
+	local halo = panel:FindFirstChild("AuraList", true):FindFirstChild("halo", true)
+	local wearB = halo:FindFirstChild("Wear", true)
+	signalFor(if wearB:IsA("GuiButton") then wearB else wearB:FindFirstChildWhichIsA("GuiButton", true), "Activated"):Fire()
+	Emu.resumeWaits()
+	assert(Emu.rollsDesk:info(1).aura == "halo", "Halo isn't worn")
+	if list then
+		list.CanvasPosition = roblox.Vector2.new(0, 400)
+	end
+	shot("panel-roll-auras", nil)
 	hud.ctx.close()
-	print("rolls: drank a potion and rolled")
+	print("rolls: drank a potion and rolled a car, a skin and an aura, and wore Halo")
 end
 -- The Trading Post: the lobby, then a trade with Rosa (a shiny on her side).
 do

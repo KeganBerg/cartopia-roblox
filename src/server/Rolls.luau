@@ -30,6 +30,8 @@ export type Record = {
 	tick: number, -- seconds played toward the next roll
 	dry: number, -- rolls in a row with nothing Epic or rarer (the Lucky Meter)
 	login: number, -- days in a row played (counting today)
+	auras: { [string]: number }, -- auras rolled (how many of each)
+	aura: string?, -- the one worn
 }
 
 export type Grant = { dupe: boolean, coins: number?, bucks: number?, color: string? }
@@ -43,6 +45,8 @@ export type Mods = {
 	-- Puts the car in the town, in its shiny finish if any (or pays the duplicate). nil if the
 	-- town isn't open.
 	grant: (userId: number, model: string, finish: string?) -> Grant?,
+	-- Puts a skin in the town (or pays the duplicate). nil if the town isn't open.
+	grantSkin: (userId: number, skin: string, tier: string) -> Grant?,
 	-- Luck from outside the machine: Golden Keys, friends here, a hub event on.
 	extras: ((userId: number) -> { keys: number?, keyMaster: boolean?, friends: number?, event: boolean? })?,
 	-- A Legendary-or-better pull, for the shout-out and the board.
@@ -72,6 +76,17 @@ function Rolls.clean(raw: any): Record
 			ends[p.id] = t.ends[p.id]
 		end
 	end
+	local auras = {}
+	if type(t.auras) == "table" then
+		for id, n in t.auras do
+			if type(id) == "string" and RollOdds.tierOf(id, "auras") then
+				local c = count(n, 1e9)
+				if c > 0 then
+					auras[id] = c
+				end
+			end
+		end
+	end
 	local best = nil
 	if type(t.best) == "table" and type(t.best.model) == "string" and RollOdds.tierOf(t.best.model) and type(t.best.x) == "number" then
 		best = { model = t.best.model, x = t.best.x }
@@ -87,6 +102,8 @@ function Rolls.clean(raw: any): Record
 		tick = count(t.tick, RollOdds.ROLL_EVERY),
 		dry = count(t.dry, RollOdds.PITY),
 		login = count(t.login, 9999),
+		auras = auras,
+		aura = if type(t.aura) == "string" and auras[t.aura] then t.aura else nil,
 	}
 end
 
@@ -221,6 +238,7 @@ function Rolls.luckOf(self: Rolls, userId: number): any
 	local extra: any = if get then table.clone(get(userId) or {}) else {}
 	extra.streak = self:streakOf(userId)
 	extra.login = rec.login
+	extra.aura = rec.aura
 	return RollOdds.luck(self.mods.level(userId), self:_active(rec), bonus, self:serverLuck(), extra)
 end
 
@@ -263,6 +281,8 @@ function Rolls.info(self: Rolls, userId: number): any
 		pity = RollOdds.PITY,
 		streak = self:streakOf(userId),
 		login = rec.login,
+		auras = table.clone(rec.auras),
+		aura = rec.aura,
 	}
 end
 
@@ -294,7 +314,9 @@ end
 
 -- One roll. Returns what came out, or nil and why: "no rolls", "slow", "not loaded", "busy"
 -- (the town couldn't take the car; the roll isn't spent).
-function Rolls.roll(self: Rolls, userId: number): (any, string?)
+-- kind: "cars" (the default), "skins" or "auras".
+function Rolls.roll(self: Rolls, userId: number, kind: any): (any, string?)
+	local pool = if kind == "skins" or kind == "auras" then kind else "cars"
 	local rec = self.records[userId]
 	if not rec then
 		return nil, "not loaded"
@@ -307,15 +329,30 @@ function Rolls.roll(self: Rolls, userId: number): (any, string?)
 		return nil, "no rolls"
 	end
 	local luck = self:luckOf(userId)
-	local pity = rec.dry >= RollOdds.PITY
-	local model, tier = RollOdds.roll(luck.total, self.mods.rand, if pity then RollOdds.PITY_TIER else nil)
-	local variant = RollOdds.variant(self.mods.rand)
+	local cars = pool == "cars"
+	-- The Lucky Meter and shiny versions are for cars only.
+	local pity = cars and rec.dry >= RollOdds.PITY
+	local model, tier = RollOdds.roll(luck.total, self.mods.rand, if pity then RollOdds.PITY_TIER else nil, pool)
+	local variant = if cars then RollOdds.variant(self.mods.rand) else nil
 	-- The roll is spent before the car is given: giving it saves the town, which waits on the
 	-- DataStore, and a second roll sent meanwhile must not find the same roll still there (one roll,
 	-- many cars). It's handed back if the town couldn't take the car.
 	self.last[userId] = now
 	rec.rolls -= 1
-	local grant = self.mods.grant(userId, model, variant)
+	local grant: Grant?
+	if pool == "skins" then
+		grant = self.mods.grantSkin(userId, model, tier.id)
+	elseif pool == "auras" then
+		local had = rec.auras[model] or 0
+		rec.auras[model] = had + 1
+		-- A first aura is worn straight away.
+		if not rec.aura then
+			rec.aura = model
+		end
+		grant = { dupe = had > 0 }
+	else
+		grant = self.mods.grant(userId, model, variant)
+	end
 	if not grant then
 		if self.records[userId] == rec then
 			rec.rolls = math.min(RollOdds.MAX_ROLLS, rec.rolls + 1)
@@ -328,18 +365,20 @@ function Rolls.roll(self: Rolls, userId: number): (any, string?)
 		rec.miracle -= 1
 	end
 	local shiny = RollOdds.shiny(variant)
-	local x = RollOdds.baseX(tier) * (if shiny then shiny.times else 1)
+	local x = RollOdds.baseX(tier, pool) * (if shiny then shiny.times else 1)
 	-- The Lucky Meter: Epic or rarer empties it.
-	local rareEnough = false
-	for _, t in RollOdds.TIERS do
-		if t.id == tier.id then
-			rareEnough = true
+	if cars then
+		local rareEnough = false
+		for _, t in RollOdds.TIERS do
+			if t.id == tier.id then
+				rareEnough = true
+			end
+			if t.id == RollOdds.PITY_TIER then
+				break
+			end
 		end
-		if t.id == RollOdds.PITY_TIER then
-			break
-		end
+		rec.dry = if rareEnough then 0 else math.min(RollOdds.PITY, rec.dry + 1)
 	end
-	rec.dry = if rareEnough then 0 else math.min(RollOdds.PITY, rec.dry + 1)
 	-- The streak: this roll counts if it came soon enough after the last.
 	self.streak[userId] = { n = self:streakOf(userId) + 1, at = self.mods.now() }
 	local drop = RollOdds.drop(self.mods.rand)
@@ -347,21 +386,22 @@ function Rolls.roll(self: Rolls, userId: number): (any, string?)
 		rec.potions[drop] += 1
 	end
 	local best = false
-	if not rec.best or x > rec.best.x then
+	if cars and (not rec.best or x > rec.best.x) then
 		rec.best = { model = model, x = x }
 		best = true
 	end
 	self.dirty[userId] = true
 	if x >= RollOdds.SERVER_FROM then
 		self.serverUntil = self.mods.now() + RollOdds.SERVER_SECONDS
-		self.mods.shout(userId, model, x, variant)
+		self.mods.shout(userId, model, x, if cars then variant else pool)
 	end
 	if x >= 250 then
-		self.mods.board(userId, model, x, variant)
+		self.mods.board(userId, model, x, if cars then variant else pool)
 	end
 	self.mods.changed(userId, rec)
-	local chance = RollOdds.chances(luck.total)[tier.id].car / (if shiny then shiny.times else 1)
+	local chance = RollOdds.chances(luck.total, pool)[tier.id].car / (if shiny then shiny.times else 1)
 	return {
+		kind = pool,
 		model = model,
 		tier = tier.id,
 		variant = variant,
@@ -376,8 +416,24 @@ function Rolls.roll(self: Rolls, userId: number): (any, string?)
 		bucks = grant.bucks,
 		drop = drop,
 		best = best,
+		count = if pool == "auras" then rec.auras[model] else nil,
 	},
 		nil
+end
+
+-- Wears an aura the player has (or none, with nil). Returns true, or false and why.
+function Rolls.wear(self: Rolls, userId: number, id: any): (boolean, string?)
+	local rec = self.records[userId]
+	if not rec then
+		return false, "not loaded"
+	end
+	if id ~= nil and (type(id) ~= "string" or not rec.auras[id]) then
+		return false, "none"
+	end
+	rec.aura = id
+	self.dirty[userId] = true
+	self.mods.changed(userId, rec)
+	return true, nil
 end
 
 -- Level ups: a Super Lucky Potion every 5th level, a Miracle Potion at 10, 20, 30 and 40.

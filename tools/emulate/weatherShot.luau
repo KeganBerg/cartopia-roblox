@@ -60,10 +60,22 @@ function W.effects(folder)
 	for _, d in folder:GetDescendants() do
 		if d:IsA("ParticleEmitter") and d.Enabled and d.Rate > 0 then
 			local part = d.Parent
+			local where, size
+			if part:IsA("Attachment") then
+				-- An emitter on an attachment throws from a point: pictured as a cloud as wide as
+				-- its particles travel sideways (its spread) in a lifetime.
+				where = part.Parent.CFrame * part.CFrame
+				local reach = d.Speed.Max * (d.Lifetime.Min + d.Lifetime.Max) / 2 * math.sin(math.rad(math.min(90, d.SpreadAngle.X)))
+				local s = math.clamp(reach * 2, 0.4, 8)
+				size = { s, s, s }
+			else
+				where = part.CFrame
+				size = { part.Size.X, part.Size.Y, part.Size.Z }
+			end
 			table.insert(emitters, {
 				name = d.Name,
-				cf = cf(part.CFrame),
-				size = { part.Size.X, part.Size.Y, part.Size.Z },
+				cf = cf(where),
+				size = size,
 				dir = enumName(d.EmissionDirection),
 				orientation = enumName(d.Orientation),
 				rate = d.Rate,

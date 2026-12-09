@@ -2127,6 +2127,17 @@ do
 			task.wait(30)
 		end
 	end)
+	-- What a pull is called: "Gold Raiden", a skin's name, or an aura's.
+	local function rollName(model: string, look: string?): string
+		if look == "skins" then
+			local def = data.skinDef(model) or data.modSkinDef(model)
+			return if def and def.name then def.name else model
+		elseif look == "auras" then
+			return RollOdds.AURA_NAMES[model] or model
+		end
+		local shiny = RollOdds.shiny(look)
+		return (if shiny then shiny.name .. " " else "") .. carName(model)
+	end
 	rolls = Rolls.new({
 		now = os.time,
 		rand = function(): number
@@ -2204,6 +2215,46 @@ do
 			end
 			return got
 		end,
+		-- A rolled skin joins the town's skins; one already owned (bought, crate or unlocked by
+		-- level) pays coins by its tier instead (RollOdds.SKIN_DUPE).
+		grantSkin = function(userId: number, skin: string, tier: string): any
+			-- Body skins go in `skins`, part skins (for spoilers, hoods...) in `modSkins`, as from crates.
+			local part = data.skinDef(skin) == nil
+			if not towns:isOpen(userId) or (part and not data.modSkinDef(skin)) then
+				return nil
+			end
+			local key = if part then "modSkins" else "skins"
+			local ok, got = pcall(towns._with, towns, userId, function(s: any): any
+				local owned = false
+				for _, id in (if part then data.ownedModSkins(s) else data.ownedSkins(s)) do
+					if id == skin then
+						owned = true
+						break
+					end
+				end
+				if owned then
+					local coins = RollOdds.SKIN_DUPE[tier] or 0
+					local stats = table.clone(s.stats or {})
+					stats.coinsEarned = (stats.coinsEarned or 0) + coins
+					gameStore.setState({ coins = (s.coins or 0) + coins, stats = stats, updatedAt = now() })
+					return { dupe = true, coins = if coins > 0 then coins else nil }
+				end
+				local skins = table.clone(s[key] or {})
+				table.insert(skins, skin)
+				gameStore.setState({ [key] = skins, updatedAt = now() })
+				return { dupe = false }
+			end)
+			if not ok then
+				warn(`[Cartopia] roll skin: {got}`)
+				return nil
+			end
+			saveId(userId)
+			local player = Players:GetPlayerByUserId(userId)
+			if player then
+				push(player, true)
+			end
+			return got
+		end,
 		-- Golden Keys found (and the Key Master title), friends or crewmates here, a hub event on.
 		extras = function(userId: number): any
 			local player = Players:GetPlayerByUserId(userId)
@@ -2225,13 +2276,15 @@ do
 		end,
 		shout = function(userId: number, model: string, x: number, variant: string?)
 			local player = Players:GetPlayerByUserId(userId)
-			local tier = RollOdds.tierOf(model)
+			local pool = if variant == "skins" or variant == "auras" then variant else "cars"
+			local tier = RollOdds.tierOf(model, pool)
 			workspace:SetAttribute("ServerLuckUntil", os.time() + RollOdds.SERVER_SECONDS)
 			shoutEvent:FireAllClients({
 				id = userId,
 				name = if player then player.DisplayName else "Someone",
 				model = model,
-				car = (if RollOdds.shiny(variant) then RollOdds.shiny(variant).name .. " " else "") .. carName(model),
+				kind = pool,
+				car = rollName(model, variant),
 				variant = variant,
 				x = x,
 				tier = if tier then tier.id else nil,
@@ -2250,6 +2303,8 @@ do
 			local player = Players:GetPlayerByUserId(userId)
 			if player then
 				player:SetAttribute("Rolls", rec.rolls)
+				-- The aura worn, drawn around the player and behind their car by client/Auras.
+				player:SetAttribute("Aura", rec.aura)
 				local n = 0
 				for _, v in rec.potions do
 					n += v
@@ -2325,8 +2380,7 @@ do
 		if ok and type(b) == "table" then
 			for _, r in b.top or {} do
 				local x = math.floor(1e12 / r.t + 0.5)
-				local shiny = RollOdds.shiny(r.look)
-				table.insert(rows, { name = r.town or "", car = (if shiny then shiny.name .. " " else "") .. carName(r.car or ""), model = r.car, x = x, me = r.owner == player.UserId })
+				table.insert(rows, { name = r.town or "", car = rollName(r.car or "", r.look), model = r.car, kind = if r.look == "skins" or r.look == "auras" then r.look else "cars", x = x, me = r.owner == player.UserId })
 			end
 		end
 		info.board = rows
@@ -2763,7 +2817,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			local info = rollsInfo(player)
 			return info, if info then nil else "busy"
 		elseif op == "roll" then
-			local got, why = rolls:roll(player.UserId)
+			local got, why = rolls:roll(player.UserId, if arg == "skins" or arg == "auras" then arg else "cars")
 			if got then
 				QuestHooks.count(player.UserId, "luckyRolls", 1)
 				got.info = rolls:info(player.UserId)
@@ -2771,6 +2825,10 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			return got, why
 		elseif op == "drink" then
 			local ok, why = rolls:drink(player.UserId, arg)
+			return if ok then rolls:info(player.UserId) else nil, why
+		elseif op == "wear" then
+			-- Wear an aura they own (nil takes it off).
+			local ok, why = rolls:wear(player.UserId, if type(arg) == "string" then arg else nil)
 			return if ok then rolls:info(player.UserId) else nil, why
 		elseif op == "advent" then
 			-- Opens one Advent Calendar door (server/Advent).

@@ -39,6 +39,13 @@ local function fake(opts: any?)
 			t.owned[model] = true
 			return { dupe = false }
 		end,
+		grantSkin = function(_, skin, tier)
+			if t.owned["skin:" .. skin] then
+				return { dupe = true, coins = RollOdds.SKIN_DUPE[tier] }
+			end
+			t.owned["skin:" .. skin] = true
+			return { dupe = false }
+		end,
 		shout = function(id, model, x)
 			table.insert(t.shouts, { id, model, x })
 		end,
@@ -336,5 +343,88 @@ return function(test)
 		local f = fake()
 		f.rolls:join(1)
 		assert(f.rolls:chest(1, "crew") == "mega" and f.rolls:info(1).potions.mega == 1)
+	end)
+	test("rolls: skins and auras are real, each in one tier, and their shown odds are rolled odds", function()
+		local data = require("../src/shared/Game/data")
+		for _, pool in { "skins", "auras" } do
+			local seen = {}
+			for _, t in RollOdds.tiersOf(pool) do
+				for _, id in t.cars do
+					assert(not seen[id], `{id} twice`)
+					seen[id] = true
+					if pool == "skins" then
+						local def = data.skinDef(id) or data.modSkinDef(id)
+						assert(def, `{id} isn't a skin`)
+						assert(def.unlock.bucks == nil and def.unlock.season == nil, `{id} is sold or a Star Pass skin`)
+						assert(def.tier == t.id, `{id} is {def.tier}, rolled as {t.id}`)
+					else
+						assert(RollOdds.AURA_NAMES[id], `{id} has no name`)
+					end
+				end
+			end
+			-- Each tier's chance at luck 1 is exactly 1/X per item; the rest share what's left.
+			local ch = RollOdds.chances(1, pool)
+			local sum = 0
+			for _, t in RollOdds.tiersOf(pool) do
+				sum += ch[t.id].car * #t.cars
+				if t.x > 0 then
+					assert(math.abs(ch[t.id].car - 1 / t.x) < 1e-12, `{pool} {t.id}`)
+				end
+			end
+			assert(math.abs(sum - 1) < 1e-9, `{pool} adds to {sum}`)
+		end
+		-- Sampled: an Epic skin comes out about 8 in 400.
+		math.randomseed(5)
+		local n, epic = 200000, 0
+		for _ = 1, n do
+			local _, t = RollOdds.roll(1, math.random, nil, "skins")
+			if t.id == "epic" then
+				epic += 1
+			end
+		end
+		assert(math.abs(epic / n - 8 / 400) < 0.002, `epic skins {epic / n}`)
+	end)
+
+	test("rolls: a skin roll gives a skin, then coins for a duplicate; it spends one roll", function()
+		local f = fake({ rand = function()
+			return 0.99
+		end })
+		f.rolls:join(1)
+		local before = f.rolls:info(1).rolls
+		local a = f.rolls:roll(1, "skins")
+		assert(a.kind == "skins" and a.tier == "rare" and not a.dupe and a.variant == nil, "a rare skin")
+		f.now += 5
+		f.rolls.last[1] = nil
+		local b = f.rolls:roll(1, "skins")
+		assert(b.model == a.model and b.dupe and b.coins == 100, "duplicate pays 100")
+		assert(f.rolls:info(1).rolls == before - 2)
+		assert(f.rolls:info(1).dry == 0, "skins don't fill the car Lucky Meter")
+	end)
+
+	test("rolls: auras are counted, the first is worn, wearing needs one owned, and it adds luck", function()
+		local f = fake({ rand = function()
+			return 0
+		end })
+		f.rolls:join(1)
+		local base = core(f.rolls, 1)
+		local a = f.rolls:roll(1, "auras")
+		assert(a.kind == "auras" and a.model == "crown" and a.count == 1, "rand 0 is the Rainbow Crown")
+		assert(f.rolls:info(1).aura == "crown", "first aura worn")
+		f.rolls.serverUntil = 0 -- (the crown's shout-out turned on server luck)
+		assert(math.abs(core(f.rolls, 1) - base * 1.15) < 0.01, "crown adds 15%")
+		f.rolls.last[1] = nil
+		local b = f.rolls:roll(1, "auras")
+		assert(b.dupe and b.count == 2, "second crown counted")
+		f.rolls.serverUntil = 0
+		assert(f.rolls:info(1).auras.crown == 2)
+		assert(not f.rolls:wear(1, "halo"), "can't wear one not owned")
+		assert(f.rolls:wear(1, nil) and f.rolls:info(1).aura == nil, "taken off")
+		assert(math.abs(core(f.rolls, 1) - base) < 0.01, "no aura, no luck")
+		assert(f.rolls:wear(1, "crown"))
+		-- Saved and loaded back.
+		f.rolls:flush(1)
+		local g = fake({ stored = { [1] = f.saved[1] } })
+		g.rolls:join(1)
+		assert(g.rolls:info(1).aura == "crown" and g.rolls:info(1).auras.crown == 2, "aura saved")
 	end)
 end

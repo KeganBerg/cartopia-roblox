@@ -31,6 +31,57 @@ RollOdds.TIERS = {
 	{ id = "common", name = "Common", x = 0, color = "#b8c2cc", cars = { "pip", "bug", "civic", "camper", "zippy", "woodie", "hauler", "courier", "trail" } },
 } :: { Tier }
 
+-- Skins (Kegan's third round, 2026-12-09): the car skins that aren't sold for gems or given by
+-- the Star Pass or live events. Every skin roll gives a skin; the Rares share what's left.
+RollOdds.SKIN_TIERS = {
+	{ id = "legendary", name = "Legendary", x = 8000, color = "#ffc94d", cars = { "wyrmscale", "kaleido" } },
+	{ id = "epic", name = "Epic", x = 400, color = "#c77dff", cars = { "faultline", "thunderhead", "biolume", "petalstorm", "starlight", "toxic", "stormcell", "biobloom" } },
+	{
+		id = "rare",
+		name = "Rare",
+		x = 0,
+		color = "#4fc3f7",
+		cars = { "hexcore", "riptide", "overclock", "contour", "cascade", "ghostcamo", "ember", "hexplate", "neonpulse", "tracer", "checkered" },
+	},
+} :: { Tier }
+-- What a duplicate skin pays (coins), by tier.
+RollOdds.SKIN_DUPE = { rare = 100, epic = 500, legendary = 2500 }
+
+-- Auras: an animated effect round the player (and a trail behind their car), one worn at a time,
+-- each tier adding a little luck while worn (client/Auras draws them).
+RollOdds.AURA_TIERS = {
+	{ id = "divine", name = "Divine", x = 10000000, color = "#ffffff", luck = 1.15, cars = { "crown" } },
+	{ id = "celestial", name = "Celestial", x = 1000000, color = "#7df9ff", luck = 1.10, cars = { "supernova" } },
+	{ id = "mythic", name = "Mythic", x = 100000, color = "#ff3d7f", luck = 1.07, cars = { "galaxy" } },
+	{ id = "legendary", name = "Legendary", x = 10000, color = "#ffb300", luck = 1.05, cars = { "halo", "blossom" } },
+	{ id = "epic", name = "Epic", x = 1000, color = "#a64dff", luck = 1.03, cars = { "thunder", "flamering" } },
+	{ id = "rare", name = "Rare", x = 100, color = "#2f8bff", luck = 1.02, cars = { "ember", "frost", "bubbles" } },
+	{ id = "uncommon", name = "Uncommon", x = 10, color = "#3cc85a", luck = 1.01, cars = { "breeze", "leaves" } },
+	{ id = "common", name = "Common", x = 0, color = "#b8c2cc", luck = 1, cars = { "glow" } },
+} :: { any }
+RollOdds.AURA_NAMES = {
+	glow = "Glow",
+	breeze = "Breeze",
+	leaves = "Falling Leaves",
+	ember = "Ember",
+	frost = "Frost",
+	bubbles = "Bubbles",
+	thunder = "Thunder",
+	flamering = "Flame Ring",
+	halo = "Halo",
+	blossom = "Blossom Storm",
+	galaxy = "Galaxy",
+	supernova = "Supernova",
+	crown = "Rainbow Crown",
+}
+
+-- The machine's three kinds of roll.
+RollOdds.POOLS = { cars = RollOdds.TIERS, skins = RollOdds.SKIN_TIERS, auras = RollOdds.AURA_TIERS } :: { [string]: { Tier } }
+local function tiersOf(pool: string?): { Tier }
+	return RollOdds.POOLS[pool or "cars"] or RollOdds.TIERS
+end
+RollOdds.tiersOf = tiersOf
+
 -- Luck (all multiply together, then capped).
 RollOdds.MAX_LUCK = 100
 RollOdds.LEVEL_LUCK = 0.02 -- per level: level 10 = x1.2, level 40 = x1.8
@@ -114,8 +165,8 @@ function RollOdds.potion(id: string): any
 end
 
 -- The tier a car is in, or nil if it isn't in the machine.
-function RollOdds.tierOf(model: string): Tier?
-	for _, t in RollOdds.TIERS do
+function RollOdds.tierOf(model: string, pool: string?): Tier?
+	for _, t in tiersOf(pool) do
 		if table.find(t.cars, model) then
 			return t
 		end
@@ -133,7 +184,7 @@ end
 export type Luck = { total: number, raw: number, bits: { { id: string, luck: number } } }
 -- extra: { streak = rolls in a row so far, keys = Golden Keys found, keyMaster, friends = friends
 -- or crewmates in the server, event = a hub event is on, login = days in a row played }.
-export type Extra = { streak: number?, keys: number?, keyMaster: boolean?, friends: number?, event: boolean?, login: number? }
+export type Extra = { streak: number?, keys: number?, keyMaster: boolean?, friends: number?, event: boolean?, login: number?, aura: string? }
 function RollOdds.luck(level: number, potions: { [string]: boolean }, bonus: boolean, server: boolean, extra: Extra?): Luck
 	local bits = { { id = "level", luck = RollOdds.levelLuck(level) } }
 	local e: Extra = extra or {}
@@ -148,6 +199,8 @@ function RollOdds.luck(level: number, potions: { [string]: boolean }, bonus: boo
 	add("friends", math.min(RollOdds.FRIEND_MAX, 1 + RollOdds.FRIEND_LUCK * (e.friends or 0)))
 	add("event", if e.event then RollOdds.EVENT_LUCK else 1)
 	add("login", math.min(RollOdds.LOGIN_MAX, 1 + RollOdds.LOGIN_LUCK * (e.login or 0)))
+	local aura = if e.aura then RollOdds.tierOf(e.aura, "auras") else nil
+	add("aura", if aura then (aura :: any).luck or 1 else 1)
 	for _, p in RollOdds.POTIONS do
 		if potions[p.id] then
 			table.insert(bits, { id = p.id, luck = p.luck })
@@ -169,10 +222,10 @@ end
 -- The exact chance of each tier and of each single car in it, at this luck:
 -- { [tierId] = { tier = p, car = p } }. Rarest first, each car takes luck / X of the roll; once
 -- those add up to the whole roll the commoner cars get what's left (often nothing at huge luck).
-function RollOdds.chances(luck: number): { [string]: { tier: number, car: number } }
+function RollOdds.chances(luck: number, pool: string?): { [string]: { tier: number, car: number } }
 	local out = {}
 	local left = 1
-	for _, t in RollOdds.TIERS do
+	for _, t in tiersOf(pool) do
 		local n = #t.cars
 		local pTier = if t.x > 0 then math.min(left, n * luck / t.x) else left
 		out[t.id] = { tier = pTier, car = pTier / n }
@@ -190,11 +243,11 @@ function RollOdds.oneIn(p: number): number
 end
 
 -- A car's shown base number: its tier's X, or the Commons' real 1 in X at no luck.
-function RollOdds.baseX(t: Tier): number
+function RollOdds.baseX(t: Tier, pool: string?): number
 	if t.x > 0 then
 		return t.x
 	end
-	return RollOdds.oneIn(RollOdds.chances(1)[t.id].car)
+	return RollOdds.oneIn(RollOdds.chances(1, pool)[t.id].car)
 end
 
 -- 25000000 -> "25,000,000".
@@ -221,12 +274,13 @@ end
 -- One roll at this luck. rand() returns [0, 1). Returns the car and its tier.
 -- atLeast: a tier id; the roll is then one of that tier or rarer (the Lucky Meter), in the same
 -- proportions as a normal roll.
-function RollOdds.roll(luck: number, rand: () -> number, atLeast: string?): (string, Tier)
-	local c = RollOdds.chances(luck)
+function RollOdds.roll(luck: number, rand: () -> number, atLeast: string?, pool: string?): (string, Tier)
+	local tiers = tiersOf(pool)
+	local c = RollOdds.chances(luck, pool)
 	local u = rand()
 	if atLeast then
 		local total = 0
-		for _, t in RollOdds.TIERS do
+		for _, t in tiers do
 			total += c[t.id].tier
 			if t.id == atLeast then
 				break
@@ -234,15 +288,15 @@ function RollOdds.roll(luck: number, rand: () -> number, atLeast: string?): (str
 		end
 		u *= total
 	end
-	local pick = RollOdds.TIERS[#RollOdds.TIERS]
+	local pick = tiers[#tiers]
 	if atLeast then
-		for _, t in RollOdds.TIERS do
+		for _, t in tiers do
 			if t.id == atLeast then
 				pick = t
 			end
 		end
 	end
-	for _, t in RollOdds.TIERS do
+	for _, t in tiers do
 		local p = c[t.id].tier
 		if u < p then
 			pick = t
