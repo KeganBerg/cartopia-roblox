@@ -63,7 +63,7 @@ local function label(p: BasePart, text: string, color: string, stroke: string?)
 	l.BackgroundTransparency = 1
 	l.Text = text
 	l.TextColor3 = hex(color)
-	l.Font = Enum.Font.FredokaOne
+	l.Font = Enum.Font.LuckiestGuy
 	l.TextScaled = true
 	if stroke then
 		l.TextStrokeColor3 = hex(stroke)
@@ -418,7 +418,7 @@ local function buildShop(world: Folder): { BasePart }
 	l.BorderSizePixel = 0
 	l.Text = "DAILY SPIN"
 	l.TextColor3 = hex("#ffc400")
-	l.Font = Enum.Font.FredokaOne
+	l.Font = Enum.Font.LuckiestGuy
 	l.TextScaled = true
 	l.Parent = gui
 	gui.Parent = face

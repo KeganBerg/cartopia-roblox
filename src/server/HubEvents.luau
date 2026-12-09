@@ -89,7 +89,7 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 		local label = Instance.new("TextLabel")
 		label.BackgroundTransparency = 1
 		label.Size = UDim2.fromScale(1, 1)
-		label.Font = Enum.Font.FredokaOne
+		label.Font = Enum.Font.LuckiestGuy
 		label.TextScaled = true
 		label.Text = t.text
 		label.TextColor3 = Color3.fromHex("#ff7ad9")
@@ -161,7 +161,7 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 				local label = Instance.new("TextLabel")
 				label.BackgroundTransparency = 1
 				label.Size = UDim2.fromScale(1, 1)
-				label.Font = Enum.Font.FredokaOne
+				label.Font = Enum.Font.LuckiestGuy
 				label.TextScaled = true
 				label.TextColor3 = Color3.new(1, 1, 1)
 				label.TextStrokeColor3 = Color3.fromHex("#14213d")

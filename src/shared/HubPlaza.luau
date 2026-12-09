@@ -284,7 +284,7 @@ local function arch(m: Instance, cf: CFrame, n: number): { Vector3 }
 		text.BackgroundTransparency = 1
 		text.Text = "CARTOPIA"
 		text.TextScaled = true
-		text.Font = Enum.Font.FredokaOne
+		text.Font = Enum.Font.LuckiestGuy
 		text.TextColor3 = Color3.new(1, 1, 1)
 		text.TextStrokeColor3 = Color3.fromHex("#0b1f4d")
 		text.TextStrokeTransparency = 0
@@ -494,7 +494,7 @@ local function stall(m: Instance, cf: CFrame, kind: any, rng: Random)
 	t.BackgroundTransparency = 1
 	t.Text = kind.name
 	t.TextScaled = true
-	t.Font = Enum.Font.FredokaOne
+	t.Font = Enum.Font.LuckiestGuy
 	t.TextColor3 = Color3.new(1, 1, 1)
 	t.Parent = gui
 	-- Wares on the counter.
@@ -526,7 +526,7 @@ local function words(gui: Instance, name: string, text: string, y: number, h: nu
 	t.BackgroundTransparency = 1
 	t.Text = text
 	t.TextScaled = true
-	t.Font = Enum.Font.FredokaOne
+	t.Font = Enum.Font.LuckiestGuy
 	t.TextColor3 = color
 	if stroke then
 		t.TextStrokeColor3 = stroke

@@ -16,9 +16,9 @@ local Thumb = require(script.Parent.Parent.Thumb)
 local Flat = {}
 Flat.id = "flat"
 
-local W = 456
-local CAR_H, ROW_H, GAP = 56, 58, 8
-local MUTED = Color3.fromHex("#546e7a")
+local W = 540
+local CAR_H, ROW_H, GAP = 80, 84, 10
+local SUB = Color3.fromHex("#37506a")
 
 type Source = { icon: string, title: string, detail: string, label: string?, kind: string?, run: (() -> ())? }
 
@@ -63,7 +63,7 @@ local function sources(ctx: any, s: any, car: any): { Source }
 		end
 	end
 	local function earns(kind: string): string
-		return `+${Ui.commas(data.servicePay(s.level, kind))} · ⭐ {Ui.commas(data.xpGain(s.level, data.serviceXp(kind, s.level)))} XP`
+		return `🪙 +{Ui.commas(data.servicePay(s.level, kind))}  ·  ⭐ {Ui.commas(data.xpGain(s.level, data.serviceXp(kind, s.level)))} XP`
 	end
 	if not car.flat then
 		local gas = owns("gas")
@@ -72,11 +72,11 @@ local function sources(ctx: any, s: any, car: any): { Source }
 			{
 				icon = "⛽",
 				title = "Fill up at your Gas Station",
-				detail = if gas then earns("gas") else "Earns on every fill-up",
-				label = if gas then `Fill up · +${Ui.commas(pay)}` else "Build",
+				detail = if gas then earns("gas") else "🪙 Earns on every fill-up",
+				label = if gas then `⛽ +{Ui.commas(pay)}` else "Build",
 				run = if gas then act("serviceCar", "gas") else build("gas"),
 			},
-			{ icon = "🛢️", title = "Bring a gas can", detail = "Quick, but it costs you.", label = `Gas can · ${Ui.commas(data.gasCanCost(s.level))}`, kind = "garage", run = act("serviceCar", "can") },
+			{ icon = "🛢️", title = "Bring a gas can", detail = "⚡ Right now", label = `🪙 {Ui.commas(data.gasCanCost(s.level))}`, kind = "garage", run = act("serviceCar", "can") },
 		}
 	end
 	local tires = owns("tires")
@@ -85,19 +85,19 @@ local function sources(ctx: any, s: any, car: any): { Source }
 		{
 			icon = "🛞",
 			title = "Send it to your Tire Shop",
-			detail = if tires then earns("tires") elseif s.level < 2 then "🔒 Level 2" else "Earns on every flat",
-			label = if tires then `Fix · +${Ui.commas(data.servicePay(s.level, "tires"))}` elseif s.level >= 2 then "Build" else nil,
+			detail = if tires then earns("tires") elseif s.level < 2 then "🔒 Level 2" else "🪙 Earns on every flat",
+			label = if tires then `🛞 +{Ui.commas(data.servicePay(s.level, "tires"))}` elseif s.level >= 2 then "Build" else nil,
 			run = if tires then act("serviceCar", "tires") else build("tires"),
 		},
 		{
 			icon = "🔧",
 			title = "Call Rusty's tow",
 			detail = if rusty then `Free · ⭐ {Ui.commas(data.xpGain(s.level, data.serviceXp("tow", s.level)))} XP` else "🔒 Needs Rusty's Rescue",
-			label = "Tow · free",
+			label = "Free",
 			kind = if rusty then "garage" else "grey",
 			run = if rusty then act("fixFlat", true) else nil,
 		},
-		{ icon = "💵", title = "Pay a mechanic", detail = "Fixed on the spot.", label = `Fix · ${Ui.commas(data.flatFixCost(s.level))}`, kind = "garage", run = act("fixFlat", false) },
+		{ icon = "💵", title = "Pay a mechanic", detail = "⚡ Right now", label = `🪙 {Ui.commas(data.flatFixCost(s.level))}`, kind = "garage", run = act("fixFlat", false) },
 	}
 end
 
@@ -140,9 +140,9 @@ function Flat.open(ctx: any, uid: string?): Instance?
 		-- The car: its picture and name (.need-car).
 		local def = data.carDef(car.model)
 		local head = Ui.new("Frame", { Name = "NeedCar", Size = UDim2.new(1, 0, 0, CAR_H), BackgroundTransparency = 1, Parent = body })
-		local well = Ui.new("Frame", { Size = UDim2.fromOffset(64, 52), Position = UDim2.new(0, 0, 0.5, -26), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = head }, { Ui.corner(10) })
+		local well = Ui.new("Frame", { Size = UDim2.fromOffset(100, 76), Position = UDim2.new(0, 0, 0.5, -38), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = head }, { Ui.corner(10) })
 		Thumb.car(car.model, UDim2.fromScale(1, 1), Paint.jobOf(car), nil, nil, nil, nil, car.skin).Parent = well
-		Ui.text({ Text = def.name, TextSize = 18, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(76, 0), Size = UDim2.new(1, -76, 1, 0), Parent = head })
+		Ui.text({ Text = `{if car.flat then "🛞" else "⛽"} {def.name}`, TextSize = 24, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(116, 0), Size = UDim2.new(1, -116, 1, 0), Parent = head })
 		local y = CAR_H + GAP
 		for i, src in sources(ctx, s, car) do
 			local r = Ui.new("Frame", { Name = "Source", Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, ROW_H), BackgroundColor3 = Ui.WHITE, Parent = body }, {
@@ -150,13 +150,13 @@ function Flat.open(ctx: any, uid: string?): Instance?
 				Ui.stroke(2, Ui.EDGE),
 			})
 			r.LayoutOrder = i
-			Ui.text({ Text = src.icon, TextSize = 24, Position = UDim2.new(0, 10, 0.5, -16), Size = UDim2.fromOffset(32, 32), Parent = r })
-			local bw = if src.label then math.ceil(Ui.textWidth(src.label, 14)) + 26 else 0
-			Ui.text({ Text = src.title, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(52, 9), Size = UDim2.new(1, -52 - bw - 16, 0, 20), Parent = r })
-			Ui.text({ Text = src.detail, Body = true, Weight = "heavy", TextSize = 12, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(52, 30), Size = UDim2.new(1, -52 - bw - 16, 0, 16), Parent = r })
+			Ui.text({ Text = src.icon, TextSize = 38, Position = UDim2.new(0, 12, 0.5, -26), Size = UDim2.fromOffset(52, 52), Parent = r })
+			local bw = if src.label then math.max(110, math.ceil(Ui.textWidth(src.label, 20)) + 32) else 0
+			Ui.text({ Text = src.title, TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(74, 14), Size = UDim2.new(1, -74 - bw - 20, 0, 26), Parent = r })
+			Ui.text({ Text = src.detail, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = SUB, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(74, 44), Size = UDim2.new(1, -74 - bw - 20, 0, 22), Parent = r })
 			if src.label then
 				local kind = src.kind or "green"
-				Ui.buy({ Name = "Act", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 1), Size = UDim2.fromOffset(bw, 30), Parent = r }, src.label, kind, if kind == "grey" then nil else src.run, 14)
+				Ui.buy({ Name = "Act", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 1), Size = UDim2.fromOffset(bw, 50), Parent = r }, src.label, kind, if kind == "grey" then nil else src.run, 20)
 			end
 			y += ROW_H + GAP
 		end

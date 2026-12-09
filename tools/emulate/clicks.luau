@@ -1768,6 +1768,18 @@ do
 			root:FindFirstChildOfClass("UIScale").Scale = 0.66
 		end
 		shot("m-hud", nil, pw, ph)
+		-- WELCOME_SHOTS=1: the Welcome back popup (Panels/Welcome) with a car Rusty restored and a full tank.
+		if process.env.WELCOME_SHOTS then
+			local data = emu.require(RS.Shared.Game.data)
+			towns:_with(1, function()
+				local st = store.useGame.getState()
+				store.useGame.setState({ fuel = store.fuelCap(st), restoring = { model = data.CARS[2].id, endsAt = 0 } })
+			end)
+			signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+			hud.ctx.open("welcome", 7 * 60000)
+			shot("m-welcome", nil, pw, ph)
+			hud.ctx.close()
+		end
 		-- JUICE_SHOTS=1: the reward effects (client/Juice) and the first minute (Popups/FirstWelcome,
 		-- client/Guide), drawn with the HUD (the effects' own layer is moved into it for the picture).
 		if process.env.JUICE_SHOTS then
@@ -1886,6 +1898,12 @@ do
 			return 1796824800
 		end
 		player:SetAttribute("Advent", "1,2,4")
+		-- Daily Rewards the same day: Days 1-3 taken in a row, Day 4 waiting.
+		emu.require(client.Panels.Login).now = function()
+			return 1796824800
+		end
+		player:SetAttribute("Login", `{1796824800 // 86400 - 1},3,3`)
+		signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
 		for _, p in list do
 			hud.ctx.close()
 			-- (name:arg opens a menu on a page, e.g. race:hub; name@Tab then taps the tab, button
@@ -1896,12 +1914,33 @@ do
 			if name == "rescue" then
 				rustyTown()
 				towns:_with(1, function()
-					store.useGame.setState({ junkyard = {}, restoring = nil, coins = 4215, level = 30 })
+					-- RESCUE_DONE=1: a finished car on the lift; RESCUE_LOT=1: three cars on the lot and one
+					-- being restored (for the My lot tab: MENU_LIST="rescue@My lot").
+					local lotCars = if process.env.RESCUE_LOT then { { uid = "j1", model = "woodie", rarity = "scarce" }, { uid = "j2", model = "pip", rarity = "common" }, { uid = "j3", model = "miata", rarity = "rare" } } else {}
+					local bayCar = if process.env.RESCUE_DONE then { uid = "r1", model = "bug", rarity = "common", minutes = 5, endsAt = 0 } elseif process.env.RESCUE_LOT then { uid = "r1", model = "bug", rarity = "common", minutes = 5, endsAt = NOW + 120000 } else nil
+					store.useGame.setState({ junkyard = lotCars, restoring = bayCar, coins = 4215, level = 30 })
 				end)
 				-- (An earlier check can leave a search going: this shows the spots.)
 				local snap = towns:snapshot(1)
 				snap.search = nil
 				signalFor(townEvent, "OnClientEvent"):Fire(snap)
+			end
+			-- upgrade:<def> (e.g. upgrade:pizza): one of those built, and its upgrade sheet.
+			if name == "upgrade" and arg ~= "" and not string.find(arg, "%d") then
+				local def = arg
+				towns:run(1, "placeBuilding", def, 4, 4)
+				towns:_with(1, function()
+					store.useGame.setState({ coins = 4215 })
+				end)
+				signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+				for _, b in store.useGame.getState().buildings do
+					if b.def == def then
+						arg = b.uid
+					end
+				end
+			end
+			if name == "flat" and arg == "" then
+				arg = stuckCar("flat")
 			end
 			hud.openPanel(name, if arg ~= "" then arg else nil)
 			if tap ~= "" then
@@ -1935,6 +1974,13 @@ do
 			-- (Lune never fires DescendantAdded: raise the menu's cards as Roblox would.)
 			emu.require(client.Ui).liftAll(hud.gui)
 			shot(`m-{p}`, nil, pw, ph)
+			if p == "login" then
+				-- And once Day 4 is claimed (the countdown in the button's place).
+				player:SetAttribute("Login", `{1796824800 // 86400},4,4`)
+				emu.require(client.Panels.Login).redrawOpen()
+				emu.require(client.Ui).liftAll(hud.gui)
+				shot("m-login-claimed", nil, pw, ph)
+			end
 			if p == "advent" then
 				emu.require(client.Panels.Advent).preview(25)
 				shot("m-advent-reveal", nil, pw, ph)
@@ -5167,6 +5213,10 @@ end
 do
 	closeRace()
 	hud.ctx.close()
+	-- A new account's saved settings, as server/Prefs sets them on join (the welcome splash waits
+	-- for them, so it never decides on an empty tips list).
+	player:SetAttribute("UiPrefs", serde.encode("json", { graphics = "auto", fps = false, flashHide = false, askLeave = true, askSell = true, tips = {} }))
+	emu.require(client.Prefs).load()
 	Emu.resumeWaits()
 	local before = bad
 	local Tut = emu.require(client.Popups.Tutorial)

@@ -28,7 +28,13 @@ local FirstWelcome = {}
 FirstWelcome.KEY = "first-welcome"
 
 -- A brand new town: the tutorial's first step, nothing done yet, and the welcome not seen.
+-- Only once the real town and the saved settings are both in: before the first snapshot the store
+-- holds a blank new game (tutorial 0, no stats), and before UiPrefs arrives no tip reads as seen,
+-- so deciding earlier showed the welcome on every join.
 function FirstWelcome.due(s: any): boolean
+	if Remote.last == nil or not Prefs.loaded then
+		return false
+	end
 	if s.level == nil or s.visiting or s.tutorial ~= 0 then
 		return false
 	end
@@ -215,6 +221,7 @@ function FirstWelcome.start(ctx: any)
 		end)
 	end
 	Remote.changed:Connect(look)
+	Prefs.changed:Connect(look)
 	look()
 end
 

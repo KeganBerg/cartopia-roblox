@@ -125,7 +125,7 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
 }
 
 const PAGE = `<!doctype html><html><head><meta charset="utf-8">
-<style>html,body{margin:0;overflow:hidden;background:#87b7e0}#ui{position:fixed;inset:0;pointer-events:none;font-family:'Fredoka One','Arial Rounded MT Bold',system-ui,sans-serif}
+<style>html,body{margin:0;overflow:hidden;background:#87b7e0}#ui{position:fixed;inset:0;pointer-events:none;font-family:'Luckiest Guy','Fredoka One','Arial Rounded MT Bold',system-ui,sans-serif}
 #ui div{position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;white-space:nowrap}</style>
 <script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
 <script src="scene.js"></script></head><body><div id="ui"></div>
@@ -472,10 +472,11 @@ renderer.render(scene, cam)
 // letters), UIGradient colour stops and rotation, and Roblox's Fredoka One and Nunito fonts.
 const fonts = document.createElement('link')
 fonts.rel = 'stylesheet'
-fonts.href = 'https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700;800;900&family=Bangers&family=Luckiest+Guy&family=Michroma&family=Oswald:wght@400;700&family=Sarpanch:wght@400;900&display=block'
+fonts.href = 'https://fonts.googleapis.com/css2?family=Fredoka+One&family=Figtree:wght@400;700;800;900&family=Nunito:wght@400;700;800;900&family=Bangers&family=Luckiest+Guy&family=Michroma&family=Oswald:wght@400;700&family=Sarpanch:wght@400;900&display=block'
 document.head.append(fonts)
 const ui = document.getElementById('ui')
-const FAMILY = { FredokaOne: "'Fredoka One','Arial Rounded MT Bold',system-ui,sans-serif", Nunito: "Nunito,system-ui,sans-serif", Bangers: 'Bangers,sans-serif', LuckiestGuy: "'Luckiest Guy',sans-serif", Michroma: 'Michroma,sans-serif', Oswald: 'Oswald,sans-serif', Sarpanch: 'Sarpanch,sans-serif' }
+// Builder Sans (Roblox's own face) isn't on Google Fonts: Figtree is the closest stand-in here.
+const FAMILY = { BuilderSans: 'Figtree,system-ui,sans-serif', FredokaOne: "'Fredoka One','Arial Rounded MT Bold',system-ui,sans-serif", Nunito: "Nunito,system-ui,sans-serif", Bangers: 'Bangers,sans-serif', LuckiestGuy: "'Luckiest Guy',sans-serif", Michroma: 'Michroma,sans-serif', Oswald: 'Oswald,sans-serif', Sarpanch: 'Sarpanch,sans-serif' }
 const rgba = (h, t = 0) => { const n = parseInt(h, 16); return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + (1 - t).toFixed(3) + ')' }
 function fill(node) {
   if (node.bg == null || node.bgT >= 1) return null
@@ -530,7 +531,7 @@ function draw(node, into = ui, ox = 0, oy = 0) {
   if (node.text) {
     const t = document.createElement('span')
     t.textContent = node.text
-    Object.assign(t.style, { color: rgba(node.textColor, node.textT || 0), fontSize: node.textSize + 'px', fontFamily: FAMILY[node.font] || FAMILY.FredokaOne, fontWeight: node.font === 'Nunito' || node.font === 'Oswald' || node.font === 'Sarpanch' ? node.weight : 400, lineHeight: '1.15', textAlign: node.xAlign === 'Left' ? 'left' : node.xAlign === 'Right' ? 'right' : 'center', whiteSpace: node.wrapped ? 'normal' : 'pre', position: 'static', width: node.wrapped ? '100%' : 'auto' })
+    Object.assign(t.style, { color: rgba(node.textColor, node.textT || 0), fontSize: node.textSize + 'px', fontFamily: FAMILY[node.font] || FAMILY.FredokaOne, fontWeight: node.font === 'Nunito' || node.font === 'BuilderSans' || node.font === 'Oswald' || node.font === 'Sarpanch' ? node.weight : 400, lineHeight: '1.15', textAlign: node.xAlign === 'Left' ? 'left' : node.xAlign === 'Right' ? 'right' : 'center', whiteSpace: node.wrapped ? 'normal' : 'pre', position: 'static', width: node.wrapped ? '100%' : 'auto' })
     el.style.justifyContent = node.xAlign === 'Left' ? 'flex-start' : node.xAlign === 'Right' ? 'flex-end' : 'center'
     el.style.alignItems = node.yAlign === 'Top' ? 'flex-start' : node.yAlign === 'Bottom' ? 'flex-end' : 'center'
     // Roblox's text stroke is an outline of that thickness around each letter.

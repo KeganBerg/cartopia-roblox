@@ -47,18 +47,18 @@ function Card.like(parent: Instance, owner: number, l: { likes: number, liked: b
 			l.liked, l.likes = true, r.likes
 			Ui.setText(label, `❤️ {l.likes}`)
 		end
-	end, 15)
+	end, 20)
 	label = face:FindFirstChildWhichIsA("TextLabel", true) :: TextLabel
 	return frame
 end
 
 local function stat(parent: Instance, order: number, icon: string, n: number, tip: string)
 	local box = Ui.new("Frame", { Name = tip, LayoutOrder = order, Size = UDim2.new(0.25, -6, 1, 0), BackgroundColor3 = Ui.WHITE, Parent = parent }, {
-		Ui.corner(12),
-		Ui.stroke(2, Color3.fromHex("#e0e0e0")),
+		Ui.corner(16),
+		Ui.stroke(3, Ui.EDGE),
 	})
-	Ui.text({ Text = `{icon} {n}`, TextSize = 20, TextColor3 = Ui.INK, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 26), Parent = box })
-	Ui.text({ Text = tip, Body = true, TextSize = 12, TextColor3 = Ui.MUTED, Position = UDim2.fromOffset(0, 32), Size = UDim2.new(1, 0, 0, 16), Parent = box })
+	-- The icon says what it counts; the name is the tile's tip.
+	Ui.text({ Text = `{icon} {n}`, TextSize = 24, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), Parent = box })
 end
 
 -- Opens the card of userId over parent. who: the name and town to show while it loads, and the car
@@ -74,7 +74,7 @@ function Card.open(parent: Instance, userId: number, who: { name: string, town: 
 	local list = Ui.scroller({ Name = "List", Size = UDim2.fromScale(1, 1), Parent = body })
 	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 8), Parent = list })
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = list })
-	local loading = Ui.text({ Name = "Loading", Text = "Loading their garage…", Body = true, TextSize = 15, TextColor3 = Ui.MUTED, Size = UDim2.new(1, 0, 0, 40), Parent = list })
+	local loading = Ui.text({ Name = "Loading", Text = "…", TextSize = 32, TextColor3 = Ui.INK, Size = UDim2.new(1, 0, 0, 40), Parent = list })
 
 	task.spawn(function()
 		local ok, card = Remote.social("card", userId, true)
@@ -142,7 +142,7 @@ function Card.open(parent: Instance, userId: number, who: { name: string, town: 
 					Ui.stroke(2, Color3.fromHex("#e0e0e0")),
 				})
 				Card.thumb(c, CHIP, chip).Position = UDim2.fromOffset(4, 2)
-				Ui.text({ Text = `{if on then "⭐" else ""}{c.pi or 0}`, Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Ui.INK, Position = UDim2.fromOffset(0, CHIP + 3), Size = UDim2.new(1, 0, 0, 18), Parent = chip })
+				Ui.text({ Text = `{if on then "⭐" else ""}{c.pi or 0}`, TextSize = 16, TextColor3 = Ui.INK, Position = UDim2.fromOffset(0, CHIP + 3), Size = UDim2.new(1, 0, 0, 18), Parent = chip })
 				chips[c.uid] = chip
 				chip.Activated:Connect(function()
 					pick(c)

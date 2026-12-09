@@ -69,20 +69,20 @@ function Postcards.pick(parent: Instance, to: number, name: string, onSent: () -
 	local function close()
 		overlay:Destroy()
 	end
-	local o, _sheet, body = Ui.panel(parent, "💌 Postcard", { width = 500, height = 620, onClose = close })
+	local o, _sheet, body = Ui.panel(parent, "💌 Postcard", { width = 560, height = 700, onClose = close })
 	overlay = o
 	o.Name = "PostcardPicker"
 	local card, msg = Postcards.CARDS[1].id, 0
 	local list = Ui.scroller({ Name = "List", Size = UDim2.fromScale(1, 1), Parent = body })
 	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 8), Parent = list })
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = list })
-	Ui.text({ Name = "To", LayoutOrder = 1, Text = `To {name}`, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.INK, Size = UDim2.new(1, 0, 0, 20), Parent = list })
+	Ui.text({ Name = "To", LayoutOrder = 1, Text = `💌 {name}`, TextSize = 24, TextColor3 = Ui.INK, Size = UDim2.new(1, 0, 0, 32), Parent = list })
 	local preview = Ui.new("Frame", { Name = "Preview", LayoutOrder = 2, Size = UDim2.fromOffset(300, 170), BackgroundTransparency = 1, Parent = list })
-	local cards = Ui.new("Frame", { Name = "Cards", LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 52), BackgroundTransparency = 1, Parent = list }, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	local cards = Ui.new("Frame", { Name = "Cards", LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 64), BackgroundTransparency = 1, Parent = list }, {
+		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	local msgs = Ui.new("Frame", { Name = "Messages", LayoutOrder = 4, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = list }, {
-		Ui.new("UIGridLayout", { CellSize = UDim2.new(0.5, -4, 0, 36), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+		Ui.new("UIGridLayout", { CellSize = UDim2.new(0.5, -5, 0, 50), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	local draw: () -> ()
 	draw = function()
@@ -96,8 +96,8 @@ function Postcards.pick(parent: Instance, to: number, name: string, onSent: () -
 		Postcards.face(preview, card, msg, "You", UDim2.fromScale(1, 1))
 		for i, c in Postcards.CARDS do
 			local on = c.id == card
-			local b = Ui.new("TextButton", { Name = c.id, Text = c.icon, TextSize = 22, LayoutOrder = i, Size = UDim2.fromOffset(48, 48), BackgroundColor3 = Ui.WHITE, Parent = cards }, {
-				Ui.corner(10),
+			local b = Ui.new("TextButton", { Name = c.id, Text = c.icon, TextSize = 30, LayoutOrder = i, Size = UDim2.fromOffset(60, 60), BackgroundColor3 = Ui.WHITE, Parent = cards }, {
+				Ui.corner(14),
 				Ui.stroke(if on then 4 else 2, if on then Color3.fromHex("#f5b400") else Ui.WHITE),
 				gradient(c.colors),
 			})
@@ -108,9 +108,9 @@ function Postcards.pick(parent: Instance, to: number, name: string, onSent: () -
 		end
 		for i, m in Postcards.MESSAGES do
 			local on = i - 1 == msg
-			local b = Ui.new("TextButton", { Name = `Msg{i}`, Text = m, FontFace = Ui.HEAVY, TextSize = 14, TextColor3 = Ui.INK, LayoutOrder = i, BackgroundColor3 = if on then Color3.fromHex("#fff3c4") else Ui.WHITE, Parent = msgs }, {
-				Ui.corner(10),
-				Ui.stroke(2, if on then Color3.fromHex("#f5b400") else Color3.fromHex("#e0e0e0")),
+			local b = Ui.new("TextButton", { Name = `Msg{i}`, Text = m, FontFace = Ui.HEAVY, TextSize = 18, TextColor3 = Ui.INK, TextWrapped = true, LayoutOrder = i, BackgroundColor3 = if on then Color3.fromHex("#fff3c4") else Ui.WHITE, Parent = msgs }, {
+				Ui.corner(14),
+				Ui.stroke(3, if on then Color3.fromHex("#f5b400") else Ui.EDGE),
 			})
 			b.Activated:Connect(function()
 				msg = i - 1
@@ -119,12 +119,12 @@ function Postcards.pick(parent: Instance, to: number, name: string, onSent: () -
 		end
 	end
 	draw()
-	local acts = Ui.new("Frame", { Name = "Acts", LayoutOrder = 5, Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, Parent = list }, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+	local acts = Ui.new("Frame", { Name = "Acts", LayoutOrder = 5, Size = UDim2.new(1, 0, 0, 58), BackgroundTransparency = 1, Parent = list }, {
+		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	Ui.buy({ Name = "Cancel", LayoutOrder = 1, Size = UDim2.fromOffset(120, 40), Parent = acts }, "Cancel", "grey", close, 17)
+	Ui.buy({ Name = "Cancel", LayoutOrder = 1, Size = UDim2.fromOffset(80, 52), Parent = acts }, "✕", "grey", close, 24)
 	local busy = false
-	Ui.buy({ Name = "Send", LayoutOrder = 2, Size = UDim2.fromOffset(140, 40), Parent = acts }, "💌 Send", "green", function()
+	Ui.buy({ Name = "Send", LayoutOrder = 2, Size = UDim2.fromOffset(200, 52), Parent = acts }, "💌 Send", "green", function()
 		if busy then
 			return
 		end
@@ -135,7 +135,7 @@ function Postcards.pick(parent: Instance, to: number, name: string, onSent: () -
 			close()
 			onSent()
 		end
-	end, 17)
+	end, 23)
 	return overlay
 end
 
@@ -145,16 +145,16 @@ function Postcards.gift(parent: Instance, to: number, name: string, onSent: () -
 	local function close()
 		overlay:Destroy()
 	end
-	local o, _sheet, body = Ui.panel(parent, "🎁 Gift", { width = 420, height = 300, onClose = close })
+	local o, _sheet, body = Ui.panel(parent, "🎁 Gift", { width = 480, height = 300, onClose = close })
 	overlay = o
 	o.Name = "GiftPicker"
-	Ui.text({ Name = "To", Text = `A gift for {name}, once a day`, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.INK, TextWrapped = true, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 40), Parent = body })
+	Ui.text({ Name = "To", Text = `🎁 {name}`, TextSize = 24, TextColor3 = Ui.INK, TextWrapped = true, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 40), Parent = body })
 	local row = Ui.new("Frame", { Name = "Choices", Position = UDim2.fromOffset(0, 60), Size = UDim2.new(1, 0, 0, 90), BackgroundTransparency = 1, Parent = body }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	local busy = false
 	for i, g in Postcards.GIFTS do
-		Ui.buy({ Name = g.item, LayoutOrder = i, Size = UDim2.fromOffset(150, 80), Parent = row }, `{g.icon} {g.amount} {g.item}`, "green", function()
+		Ui.buy({ Name = g.item, LayoutOrder = i, Size = UDim2.fromOffset(170, 90), Parent = row }, `{g.icon} {g.amount}`, "green", function()
 			if busy then
 				return
 			end
@@ -165,7 +165,7 @@ function Postcards.gift(parent: Instance, to: number, name: string, onSent: () -
 				close()
 				onSent()
 			end
-		end, 20)
+		end, 30)
 	end
 	return overlay
 end

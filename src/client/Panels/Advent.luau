@@ -87,7 +87,7 @@ function Advent.open(ctx: any): Instance
 	end)
 	local dayText = Ui.text({ Name = "Today", Text = "", TextSize = 26, Stroke = 2.5, StrokeColor = Color3.fromHex("#5a0610"), Shadow = 2, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16, 8), Size = UDim2.new(0.5, -16, 0, 32), ZIndex = 3, Parent = topFace })
 	-- Progress to the title.
-	local barBox = Ui.new("Frame", { Name = "Bar", Position = UDim2.fromOffset(16, 46), Size = UDim2.new(0.55, -16, 0, 20), BackgroundColor3 = Color3.fromHex("#5a0610"), ZIndex = 3, Parent = topFace }, {
+	local barBox = Ui.new("Frame", { Name = "Bar", Position = UDim2.fromOffset(16, 44), Size = UDim2.new(0.55, -16, 0, 24), BackgroundColor3 = Color3.fromHex("#5a0610"), ZIndex = 3, Parent = topFace }, {
 		Ui.corner(10),
 		Ui.stroke(2, Color3.fromHex("#3d040b")),
 	})
@@ -96,14 +96,13 @@ function Advent.open(ctx: any): Instance
 		Ui.corner(10),
 		Ui.gradient("#8ef05c", "#2fae35"),
 	})
-	local barText = Ui.text({ Name = "Count", Text = "", TextSize = 13, Shadow = 1.5, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = barBox })
+	local barText = Ui.text({ Name = "Count", Text = "", TextSize = 16, Shadow = 1.5, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = barBox })
 	-- The countdown pill.
 	local clockPill = Ui.new("Frame", { Name = "Next", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.new(0.42, -12, 0, 52), BackgroundColor3 = Color3.fromHex("#fff4d6"), ZIndex = 3, Parent = topFace }, {
 		Ui.corner(14),
 		Ui.stroke(2.5, Color3.fromHex("#ffd23f")),
 	})
-	Ui.text({ Name = "Label", Text = "Next gift in", Body = true, TextSize = 13, TextColor3 = Color3.fromHex("#8a5a00"), Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 16), ZIndex = 4, Parent = clockPill })
-	local clockText = Ui.text({ Name = "Clock", Text = "", TextSize = 24, TextColor3 = Color3.fromHex("#a3121f"), Position = UDim2.fromOffset(0, 20), Size = UDim2.new(1, 0, 0, 28), ZIndex = 4, Parent = clockPill })
+	local clockText = Ui.text({ Name = "Clock", Text = "", TextSize = 28, TextColor3 = Color3.fromHex("#a3121f"), Position = UDim2.fromOffset(0, 0), Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = clockPill })
 
 	-- ── Open All (shown while 2+ doors are waiting) ──────────────────────────────────────────
 	local allRow = Ui.new("Frame", { Name = "OpenAllRow", Position = UDim2.fromOffset(0, 88), Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1, Visible = false, Parent = body })
@@ -143,38 +142,23 @@ function Advent.open(ctx: any): Instance
 		face:SetAttribute("Day", day)
 		face:SetAttribute("State", state)
 		-- DAY n
-		Ui.text({ Name = "Day", Text = `DAY {day}`, TextSize = 17, Stroke = 2, StrokeColor = Color3.fromHex(look.edge), Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 20), ZIndex = 3, Parent = face })
+		Ui.text({ Name = "Day", Text = tostring(day), TextSize = 26, Stroke = 2.5, StrokeColor = Color3.fromHex(look.edge), Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 28), ZIndex = 3, Parent = face })
 		-- The picture: wrapped until it's been opened (or its day passed).
 		local shown = state == "claimed" or state == "missed"
-		local pic = Ui.text({ Name = "Pic", Text = if shown then iconOf(day) else "🎁", TextSize = 34, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(46, 46), ZIndex = 3, Parent = face })
+		local pic = Ui.text({ Name = "Pic", Text = if shown then iconOf(day) else "🎁", TextSize = 46, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 8), Size = UDim2.fromOffset(60, 56), ZIndex = 3, Parent = face })
 		if state == "missed" then
 			pic.TextTransparency = 0.45
 		end
-		-- Under the picture: what it was, or when it opens.
-		local sub: string
-		if state == "claimed" or state == "missed" then
-			local items = Shared.items(gift, level)
-			sub = if items[1] then items[1].text else ""
-			if #items > 1 then
-				sub ..= ` +{#items - 1}`
-			end
-		elseif state == "locked" then
-			local wait = day - math.max(today, 0)
-			sub = if today <= 0 then "December" elseif wait == 1 then "Tomorrow" else `In {wait} days`
-		else
-			sub = "Tap to open!"
-		end
-		Ui.text({ Name = "Sub", Text = sub, Body = true, TextSize = 12, TextScaled = false, TextTruncate = Enum.TextTruncate.AtEnd, Stroke = 1.5, StrokeColor = Color3.fromHex(look.edge), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.new(1, -8, 0, 16), ZIndex = 3, Parent = face })
 		-- A gold star on the big days.
 		if gift.big then
-			Ui.text({ Name = "Star", Text = "⭐", TextSize = 18, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -6, 0, 6), Size = UDim2.fromOffset(24, 24), ZIndex = 4, Parent = face })
+			Ui.text({ Name = "Star", Text = "⭐", TextSize = 24, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -6, 0, 6), Size = UDim2.fromOffset(30, 30), ZIndex = 4, Parent = face })
 		end
 		-- The ribbon across the bottom edge.
-		local ribbon = Ui.new("Frame", { Name = "Ribbon", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.new(1, 4, 0, 22), BackgroundColor3 = Color3.fromHex(look.ribbon), ZIndex = 5, Parent = cell }, {
+		local ribbon = Ui.new("Frame", { Name = "Ribbon", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.new(1, 4, 0, 26), BackgroundColor3 = Color3.fromHex(look.ribbon), ZIndex = 5, Parent = cell }, {
 			Ui.corner(7),
 			Ui.stroke(2, Color3.fromHex(look.edge)),
 		})
-		Ui.text({ Name = "Word", Text = look.word, TextSize = 14, TextColor3 = Color3.fromHex(look.ribbonInk), Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = ribbon })
+		Ui.text({ Name = "Word", Text = look.word, TextSize = 16, TextColor3 = Color3.fromHex(look.ribbonInk), Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = ribbon })
 
 		local canOpen = state == "open" or state == "catchup"
 		if canOpen then

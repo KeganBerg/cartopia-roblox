@@ -92,10 +92,10 @@ end
 
 local function measure(text: string, size: number, width: number): Vector2
 	local ok, v = pcall(function()
-		return TextService:GetTextSize(text, size, Enum.Font.Nunito, Vector2.new(width, 10000))
+		return TextService:GetTextSize(text, size, Ui.BODY_ENUM, Vector2.new(width, 10000))
 	end)
 	if ok and v then
-		-- Bold Nunito runs a little wider than the plain face measured here.
+		-- A little slack, so a measured line never wraps.
 		return Vector2.new(math.ceil(v.X * 1.08) + 2, v.Y + 2)
 	end
 	return Vector2.new(math.min(width, #text * size * 0.55), size * 1.4)
