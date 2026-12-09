@@ -21,6 +21,7 @@ local Juice = require(script.Parent.Parent.Juice)
 local RollOdds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RollOdds")) :: any
 local HttpService = game:GetService("HttpService")
 local Auras = require(script.Parent.Parent.Auras)
+local Pictures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Pictures")) :: any
 local SkinShop = require(script.Parent.Parent.SkinShop)
 local Data = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("data")) :: any
 
@@ -621,8 +622,38 @@ function Roll.open(ctx: any): Instance
 	end
 
 	-- ── Animated pictures for auras and skins ───────────────────────────────────────────────
-	-- An aura: a glowing orb in its colours whose light turns, a halo that breathes, and three
-	-- sparks circling it (one mover for every orb in the menu).
+	-- An aura: a glowing orb in its colours whose light turns, a halo that breathes, its own
+	-- picture in the middle (a maple leaf, a snowflake, a bubble...) and three more of it circling
+	-- (one mover for every orb in the menu). Leaves and petals tumble, as they do in the world.
+	-- Until the pictures are uploaded: an emoji and round sparks.
+	local AURA_EMOJI: { [string]: string } = {
+		breeze = "💨",
+		leaves = "🍁",
+		ember = "🔥",
+		frost = "❄️",
+		thunder = "⚡",
+		flamering = "🔥",
+		halo = "😇",
+		blossom = "🌸",
+		galaxy = "🌌",
+		supernova = "💥",
+		crown = "👑",
+	}
+	-- An ImageLabel showing aura picture `key` (frame 0 of a flipbook), or nil before it's uploaded.
+	local function auraPic(key: string?, props: { [string]: any }): ImageLabel?
+		local pic = key and Auras.TEXTURES[key]
+		if not pic or pic.id == 0 then
+			return nil
+		end
+		local img = Ui.new("ImageLabel", props) :: ImageLabel
+		img.BackgroundTransparency = 1
+		img.ScaleType = Enum.ScaleType.Fit
+		if pic.grid then
+			img.ImageRectSize = Vector2.new(1024 / pic.grid, 1024 / pic.grid)
+		end
+		Pictures.set(img, "Image", pic.id)
+		return img
+	end
 	local orbs: { any } = {}
 	auraArt = function(id: string, color: Color3, size: number): Frame
 		local look = Auras.LOOKS[id]
@@ -635,13 +666,31 @@ function Roll.open(ctx: any): Instance
 			Ui.stroke(math.max(2, size / 22), color),
 		})
 		local grad = Ui.new("UIGradient", { Color = Auras.seq(colors), Rotation = 45, Parent = core })
-		Ui.text({ Text = "✨", TextSize = math.floor(size * 0.45), Size = UDim2.fromScale(1, 1), Parent = core })
+		local icon = look and look.icon
+		local grid = icon and Auras.TEXTURES[icon] and Auras.TEXTURES[icon].grid
+		local pics: { ImageLabel } = {}
+		local mid = auraPic(icon, { Name = "Pic", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.78, 0.78), Parent = core })
+		if mid then
+			mid.ImageColor3 = Ui.WHITE
+			table.insert(pics, mid)
+		else
+			Ui.text({ Text = AURA_EMOJI[id] or "✨", TextSize = math.floor(size * 0.45), Size = UDim2.fromScale(1, 1), Parent = core })
+		end
 		local sparks = {}
 		for i = 1, 3 do
 			local c = Color3.fromHex(colors[(i - 1) % #colors + 1])
-			table.insert(sparks, Ui.new("Frame", { Name = "Spark", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(math.max(5, size / 9), math.max(5, size / 9)), BackgroundColor3 = c:Lerp(Ui.WHITE, 0.35), ZIndex = 2, Parent = root }, { Ui.round() }))
+			local s = math.max(6, size / 4)
+			local sp = auraPic(icon, { Name = "Spark", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(s, s), ZIndex = 2, Parent = root })
+			if sp then
+				-- The bubble keeps its own rainbow; the rest take the aura's colours.
+				sp.ImageColor3 = if icon == "bubble" then Ui.WHITE else c:Lerp(Ui.WHITE, 0.2)
+				table.insert(pics, sp)
+			else
+				sp = Ui.new("Frame", { Name = "Spark", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(math.max(5, size / 9), math.max(5, size / 9)), BackgroundColor3 = c:Lerp(Ui.WHITE, 0.35), ZIndex = 2, Parent = root }, { Ui.round() })
+			end
+			table.insert(sparks, sp)
 		end
-		table.insert(orbs, { root = root, grad = grad, halo = haloScale, sparks = sparks, phase = math.random() * 6 })
+		table.insert(orbs, { root = root, grad = grad, halo = haloScale, sparks = sparks, pics = pics, grid = grid, phase = math.random() * 6 })
 		return root
 	end
 	local function moveOrbs(t: number)
@@ -654,6 +703,17 @@ function Roll.open(ctx: any): Instance
 				for i, sp in o.sparks do
 					local a = t * 2.2 + o.phase + i * (2 * math.pi / 3)
 					sp.Position = UDim2.fromScale(0.5 + math.cos(a) * 0.62, 0.5 + math.sin(a) * 0.62)
+					if o.pics[1] and not o.grid then
+						sp.Rotation = (a * 40) % 360
+					end
+				end
+				-- Leaves and petals tumbling: step through their flipbook (16 frames, 4 a row).
+				if o.grid then
+					for i, img in o.pics do
+						local f = math.floor(t * 9 + o.phase * 3 + i * 5) % 16
+						local cell = 1024 / o.grid
+						img.ImageRectOffset = Vector2.new((f % 4) * cell, math.floor(f / 4) * cell)
+					end
 				end
 			end
 			-- (A pooled reel picture waits off-screen; anything else gone is dropped.)

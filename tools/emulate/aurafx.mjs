@@ -3,7 +3,8 @@
 // short GIF of each. It runs each emitter the way Roblox does: its Rate, Lifetime, Speed,
 // SpreadAngle, Acceleration, Drag, RotSpeed, Size and Color over life, the fade every aura uses,
 // and LightEmission as additive light. Each ring is drawn as its two curved beams (core + glow).
-// Textures are drawn stand-ins for Roblox's built-in sparkles/fire/smoke/glow, close but not exact.
+// The auras' own pictures (build/auratex, from tools/auratex/build.mjs: run it first) are used as
+// they are, flipbooks included; Roblox's built-in sparkles/fire/smoke/glow are drawn stand-ins.
 //
 //   node tools/emulate/aurafx.mjs <dir with three installed> [ids...]   (default: every aura)
 //
@@ -21,13 +22,16 @@ const ROOT = resolve(HERE, '../..')
 const [web = '/tmp/rweb', ...want] = process.argv.slice(2)
 const looks = JSON.parse(readFileSync(join(ROOT, 'build/aura-looks.json'), 'utf8'))
 const ids = want.length ? want : Object.keys(looks)
-const SIZE = 420, FPS = 15, SECONDS = 2.4
+const SIZE = 420, FPS = 30, SECONDS = 2.4
 
 const dir = join(resolve(web), '.aura-fx')
 mkdirSync(dir, { recursive: true })
 const req = createRequire(join(resolve(web), 'package.json'))
 const threeDir = dirname(req.resolve('three'))
 for (const f of ['three.module.js', 'three.core.js']) copyFileSync(join(threeDir, f), join(dir, f))
+const AURATEX = JSON.parse(readFileSync(join(ROOT, 'build/auratex/list.json'), 'utf8')).map((t) => t.key)
+for (const k of AURATEX) copyFileSync(join(ROOT, 'build/auratex', `${k}.png`), join(dir, `${k}.png`))
+const GRIDS = { leaf: 4, petal: 4 }
 
 const page = `<!doctype html><html><body style="margin:0;background:#000">
 <canvas id="c" width="${SIZE}" height="${SIZE}"></canvas>
@@ -58,6 +62,9 @@ function tex(kind) {
   const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; return t
 }
 const texCache = {}
+const OWN = new Set(${JSON.stringify(AURATEX)}), GRID = ${JSON.stringify(GRIDS)}
+const loader = new T.TextureLoader()
+window.loadOwn = async () => { for (const k of OWN) { const t = await loader.loadAsync('./' + k + '.png'); t.colorSpace = T.SRGBColorSpace; texCache[k] = t } }
 const lerp = (a, b, f) => a + (b - a) * f
 const colorAt = (cols, f) => { const n = cols.length - 1; if (n === 0) return new T.Color(cols[0]); const x = Math.min(n, f * n), i = Math.min(n - 1, Math.floor(x)); return new T.Color(cols[i]).lerp(new T.Color(cols[i + 1]), x - i) }
 // The fade every aura particle uses (client/Auras fade()): 1 -> .2 at 15% -> .35 at 75% -> 1.
@@ -130,9 +137,12 @@ window.play = (look, frames, fps, warm) => {
     for (const b of bolts) {
       if (now >= b.nextAt) {
         if (b.mesh) scene.remove(b.mesh)
-        const a = rnd() * Math.PI * 2, r = look.bolts.r, pts = []
-        for (let j = 0; j < 4; j++) { const f = j / 3, jit = j === 0 || j === 3 ? 0 : (rnd() - 0.5) * 1.6; pts.push(new T.Vector3(Math.cos(a + jit * 0.3) * (r + jit), ROOT.y + 2.5 - f * 5.3, Math.sin(a + jit * 0.3) * (r + jit))) }
-        b.mesh = ribbon(pts, (f) => lerp(0.22, 0.12, f), (f) => colorAt(look.bolts.colors, f), () => 1, cam, true); scene.add(b.mesh)
+        // As client/Auras: 6 joints from the storm cloud (y 4.4) down to the ground, a core and glow.
+        const a = rnd() * Math.PI * 2, r = look.bolts.r, pts = [], n = 6
+        for (let j = 0; j < n; j++) { const f = j / (n - 1), jit = j === 0 || j === n - 1 ? 0 : (rnd() - 0.5) * 1.2, rr = r * Math.min(1, 0.25 + f * 1.5) + jit; pts.push(new T.Vector3(Math.cos(a + jit * 0.25) * rr, ROOT.y + 4.4 - f * 7.25, Math.sin(a + jit * 0.25) * rr)) }
+        b.mesh = new T.Group()
+        b.mesh.add(ribbon(pts, () => 0.7, (f) => colorAt(look.bolts.colors, f), () => 0.35, cam, true))
+        b.mesh.add(ribbon(pts, () => 0.16, () => new T.Color('#ffffff'), () => 1, cam, true)); scene.add(b.mesh)
         b.offAt = now + 0.12; b.nextAt = now + 0.35 + rnd() * 0.8
       } else if (now >= b.offAt && b.mesh) { scene.remove(b.mesh); b.mesh = null }
     }
@@ -154,12 +164,15 @@ window.play = (look, frames, fps, warm) => {
         const s = e.spread * Math.PI / 180
         const dir = new T.Vector3(0, 1, 0).applyEuler(new T.Euler((rnd() * 2 - 1) * s, 0, (rnd() * 2 - 1) * s))
         const mat = (e.flat ? T.MeshBasicMaterial : T.SpriteMaterial)
-        const m = new mat({ map: em.map, transparent: true, depthWrite: false, blending: e.light >= 0.75 ? T.AdditiveBlending : T.NormalBlending, side: T.DoubleSide })
+        const grid = GRID[e.tex]
+        let map = em.map
+        if (grid) { map = em.map.clone(); map.repeat.set(1 / grid, 1 / grid); map.needsUpdate = true }
+        const m = new mat({ map, transparent: true, depthWrite: false, blending: e.light >= 0.75 ? T.AdditiveBlending : T.NormalBlending, side: T.DoubleSide })
         // A flat one lies on the ground, facing up (VelocityPerpendicular, moving up).
         const sp = e.flat ? new T.Mesh(new T.PlaneGeometry(1, 1), m) : new T.Sprite(m)
         if (e.flat) sp.rotation.x = -Math.PI / 2
         scene.add(sp)
-        em.parts.push({ sp, pos: ROOT.clone().add(em.at(t)), vel: dir.multiplyScalar(range(e.speed)), age: 0, life: range(e.life), rot: rnd() * Math.PI * 2, spin: (rnd() * 2 - 1) * e.spin * Math.PI / 180 })
+        em.parts.push({ sp, pos: ROOT.clone().add(em.at(t)), vel: dir.multiplyScalar(range(e.speed)), age: 0, life: range(e.life), rot: rnd() * Math.PI * 2, spin: (rnd() * 2 - 1) * (e.spin || 0) * Math.PI / 180, frame0: Math.floor(rnd() * 16), fps: (e.flip || 10) * lerp(0.7, 1.3, rnd()), grid })
       }
       for (const p of em.parts) {
         p.age += dt
@@ -168,9 +181,11 @@ window.play = (look, frames, fps, warm) => {
       }
       em.parts = em.parts.filter((p) => { if (p.age < p.life) return true; scene.remove(p.sp); p.sp.material.dispose(); return false })
       const fk = e.fade || [1, 0.2, 0.35, 1]
-      const fadeOf = (f) => f < 0.15 ? lerp(fk[0], fk[1], f / 0.15) : f < 0.75 ? lerp(fk[1], fk[2], (f - 0.15) / 0.6) : lerp(fk[2], fk[3], (f - 0.75) / 0.25)
+      const keysAt = (keys, f) => { for (let i = 1; i < keys.length; i++) if (f <= keys[i][0]) return lerp(keys[i - 1][1], keys[i][1], (f - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0] || 1)); return keys[keys.length - 1][1] }
+      const fadeOf = (f) => e.fadeKeys ? keysAt(e.fadeKeys, f) : f < 0.15 ? lerp(fk[0], fk[1], f / 0.15) : f < 0.75 ? lerp(fk[1], fk[2], (f - 0.15) / 0.6) : lerp(fk[2], fk[3], (f - 0.75) / 0.25)
       for (const p of em.parts) {
-        const f = p.age / p.life, sz = lerp(e.size[0], e.size[1], f), c = colorAt(e.colors, f)
+        const f = p.age / p.life, sz = (e.sizeKeys ? keysAt(e.sizeKeys, f) * e.size[0] : lerp(e.size[0], e.size[1], f)), c = colorAt(e.colors, f)
+        if (p.grid) { const fr = Math.floor(p.frame0 + p.age * p.fps) % 16; p.sp.material.map.offset.set((fr % 4) / 4, 1 - (Math.floor(fr / 4) + 1) / 4) }
         // LightEmission: 0.75 and up drawn as added light, below as plain colour.
         p.sp.position.copy(p.pos); p.sp.scale.set(sz, sz, 1)
         p.sp.material.color.copy(c); p.sp.material.opacity = 1 - fadeOf(f)
@@ -200,6 +215,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, ar
 const tab = await browser.newPage({ viewport: { width: SIZE, height: SIZE } })
 await tab.goto(`http://localhost:${port}/`)
 await tab.waitForFunction(() => window.ready)
+await tab.evaluate(() => window.loadOwn())
 for (const id of ids) {
   const frames = await tab.evaluate(([l, n, fps]) => window.play(l, n, fps, 2.5), [looks[id], Math.round(SECONDS * FPS), FPS])
   const fdir = join(ROOT, 'build', `aura-${id}-frames`)
@@ -207,7 +223,7 @@ for (const id of ids) {
   frames.forEach((d, i) => writeFileSync(join(fdir, `${String(i).padStart(3, '0')}.png`), Buffer.from(d.split(',')[1], 'base64')))
   copyFileSync(join(fdir, `${String(Math.floor(frames.length / 2)).padStart(3, '0')}.png`), join(ROOT, 'build', `aura-${id}.png`))
   // A label strip under the picture: the aura's name, tier and odds come from the menu, not here.
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(fdir, '%03d.png'), '-vf', 'split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer', '-loop', '0', join(ROOT, 'build', `aura-${id}.gif`)])
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(fdir, '%03d.png'), '-vf', 'split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=sierra2_4a', '-loop', '0', join(ROOT, 'build', `aura-${id}.gif`)])
   console.log(`aura-${id}.gif: ${frames.length} frames`)
 }
 await browser.close(); server.close()
