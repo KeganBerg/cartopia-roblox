@@ -177,6 +177,38 @@ return function(test)
 		assert(r == nil and why == "slow")
 	end)
 
+	test("rolls: a second roll sent while the first car is being given can't reuse the roll", function()
+		local f = fake({ stored = { [1] = { rolls = 1, day = math.floor(1760000000 / 86400) } } })
+		f.rolls:join(1)
+		local inner, innerWhy
+		local grant = f.rolls.mods.grant
+		local given = 0
+		f.rolls.mods.grant = function(id, model, finish)
+			given += 1
+			if given == 1 then
+				-- Giving the car waits on the town's save; another roll arrives then.
+				f.rolls.last[1] = nil
+				inner, innerWhy = f.rolls:roll(1)
+			end
+			return grant(id, model, finish)
+		end
+		assert(f.rolls:roll(1), "the first roll")
+		assert(inner == nil and innerWhy == "no rolls", `the second roll: {innerWhy}`)
+		assert(given == 1, "one car")
+		assert(f.rolls:info(1).rolls == 0)
+	end)
+
+	test("rolls: a roll the town couldn't take is handed back", function()
+		local f = fake({ stored = { [1] = { rolls = 2, day = math.floor(1760000000 / 86400) } } })
+		f.rolls:join(1)
+		f.rolls.mods.grant = function()
+			return nil
+		end
+		local r, why = f.rolls:roll(1)
+		assert(r == nil and why == "busy")
+		assert(f.rolls:info(1).rolls == 2 and f.rolls:info(1).total == 0)
+	end)
+
 	test("rolls: potions add luck for their time, a Miracle lasts one roll", function()
 		local f = fake({ level = 0 })
 		f.rolls:join(1)
