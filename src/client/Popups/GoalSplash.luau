@@ -13,6 +13,7 @@ local Thumb = require(script.Parent.Parent.Thumb)
 local Remote = require(script.Parent.Parent.Remote)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local Kit = require(script.Parent.Kit)
+local Juice = require(script.Parent.Parent.Juice)
 
 local GoalSplash = {}
 
@@ -97,6 +98,7 @@ local function show(ctx: any, done: () -> ())
 	task.delay(0.25, function()
 		if overlay.Parent ~= nil then
 			Sfx.levelUp()
+			Juice.celebrate(1)
 		end
 	end)
 	local W, CW, CH, GAP = 600, 176, 130, 10

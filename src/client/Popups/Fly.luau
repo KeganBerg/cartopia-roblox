@@ -13,6 +13,7 @@ local Ui = require(script.Parent.Parent.Ui)
 local Icons = require(script.Parent.Parent.Icons)
 local Remote = require(script.Parent.Parent.Remote)
 local Kit = require(script.Parent.Kit)
+local Juice = require(script.Parent.Parent.Juice)
 
 local Fly = {}
 
@@ -206,6 +207,25 @@ function Fly.start(ctx: any)
 		end
 		local root = ctx.gui :: GuiObject
 		local sc = root:FindFirstChildOfClass("UIScale")
+		-- Gold sparkles and a ring burst off the roofs that paid (client/Juice), a few at most.
+		local towns = workspace:FindFirstChild("Towns")
+		local mine = towns and towns:FindFirstChild(Players.LocalPlayer.Name)
+		if mine then
+			local want: { [string]: boolean } = {}
+			for i, uid in paid do
+				if i <= 4 then
+					want[uid] = true
+				end
+			end
+			for _, d in mine:GetDescendants() do
+				local uid = d:IsA("Model") and d:GetAttribute("Uid")
+				if uid and want[uid] then
+					want[uid] = nil
+					local h = (d:GetAttribute("Height") :: number?) or 10
+					Juice.world(d:GetPivot().Position + Vector3.new(0, h + 2, 0), { big = gain.coins >= 1000 })
+				end
+			end
+		end
 		local froms = {}
 		for _, uid in paid do
 			local p = source(root, if sc then sc.Scale else 1, uid)

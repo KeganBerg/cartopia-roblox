@@ -14,6 +14,7 @@ local Remote = require(script.Parent.Parent.Remote)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local Motion = require(script.Parent.Parent.Motion)
 local Kit = require(script.Parent.Kit)
+local Juice = require(script.Parent.Parent.Juice)
 
 local LevelUp = {}
 
@@ -194,6 +195,8 @@ local function show(ctx: any, lu: any, done: () -> ())
 	task.delay(0.25, function()
 		if overlay.Parent ~= nil then
 			Sfx.levelUp()
+			-- Paper from both corners and falling from the top (client/Juice).
+			Juice.celebrate(1)
 		end
 	end)
 	local shown = if #items > 0 then items elseif teaser then teaser.items else {}

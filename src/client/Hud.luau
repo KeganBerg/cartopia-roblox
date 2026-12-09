@@ -29,6 +29,8 @@ local Shop = require(script.Parent.Shop)
 local Cars = require(script.Parent.Cars)
 local Goals = require(script.Parent.Goals)
 local Fly = require(script.Parent.Fly)
+local Juice = require(script.Parent.Juice)
+local Guide = require(script.Parent.Guide)
 local Rescue = require(script.Parent.Rescue)
 local Menu = require(script.Parent.Menu)
 local Upgrade = require(script.Parent.Upgrade)
@@ -291,6 +293,11 @@ function Hud.start()
 	TapTip.hold(speedo, "Menu")
 	-- Where collected rewards fly to (Fly.from): the counters, and the XP box for XP.
 	local flyTo: { [string]: GuiObject } = { coins = coins.Parent :: GuiObject, bucks = gems.Parent :: GuiObject, parts = parts.Parent :: GuiObject, xp = xpBox }
+	local juicePills = {
+		coins = { pill = (coins.Parent :: any).Parent :: GuiObject, label = coins :: GuiObject },
+		bucks = { pill = (gems.Parent :: any).Parent :: GuiObject, label = gems :: GuiObject },
+		parts = { pill = (parts.Parent :: any).Parent :: GuiObject, label = parts :: GuiObject },
+	}
 	ctx.flyTarget = function(res: string): GuiObject?
 		return flyTo[res]
 	end
@@ -328,6 +335,8 @@ function Hud.start()
 	-- 2 + icon 22 + 6 + words + 6 + bar 44 + 8.
 	fitPill(goalShadow, goalRow, gtText, 88)
 	local gtGlow = Fly.glow(goalFace, 14)
+	-- New towns: the tutorial's hand and a NEXT GOAL tag bob under the tracker when idle (client/Guide).
+	Guide.goalArrow(ctx, goalShadow, goalRow)
 	gtGlow.Visible = false
 	-- Tapping it collects (opens Goals) when it's done, else takes you where it gets done.
 	local tracked: any = nil
@@ -680,6 +689,8 @@ function Hud.start()
 		setPill(coins, Ui.compact(s.coins))
 		setPill(gems, Ui.compact(s.bucks))
 		setPill(parts, Ui.compact(s.parts))
+		-- Earning sparkles: a counter that went up bumps, bursts coins and floats its "+120" (client/Juice).
+		Juice.watch(s, juicePills, ctx.visiting ~= nil or s.visiting ~= nil)
 		local visiting = ctx.visiting
 		Ui.setText(townName, if visiting then visiting.townName else s.townName)
 		carsShadow.Visible = not visiting

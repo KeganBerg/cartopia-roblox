@@ -29,6 +29,7 @@ local Ui = require(Client.Ui)
 local Placement = require(Client.Placement)
 local TownCamera = require(Client.TownCamera)
 local Kit = require(script.Parent.Kit)
+local Guide = require(Client.Guide)
 local Sfx = require(Client.Sounds.Sfx)
 
 local Tutorial = {}
@@ -126,6 +127,10 @@ end
 -- The names to look for, first found wins; "lot" for the see-through Rusty's; nil to rest.
 function Tutorial.target(s: any): { string } | string | nil
 	local st = Rules.step(s)
+	-- The first welcome splash (Popups/FirstWelcome) comes before step 0: its Let's go!
+	if st and Kit.showing() == "firstWelcome" then
+		return { "welcome-go" }
+	end
 	if not st or s.visiting or s.levelUp or popupUp() then
 		return nil
 	end
@@ -247,6 +252,27 @@ function Tutorial.box(s: any, layer: GuiObject): ({ x: number, y: number, w: num
 	end
 	local x, y, w, h = Tutorial.rectOf(el, layer)
 	return { x = x, y = y, w = w, h = h }, el, nil
+end
+
+-- Where in the town the target is, for the 3D beacon: the glowing lot, the building a bubble
+-- floats over (on screen or off it), or nil for a HUD button or a card.
+function Tutorial.worldSpot(s: any, el: GuiObject?, off: Vector3?): Vector3?
+	if Tutorial.target(s) == "lot" then
+		return Placement.tutorialLot()
+	end
+	if el then
+		local board = el:FindFirstAncestorOfClass("BillboardGui")
+		local a = board and board.Adornee
+		-- (The bubble's own spot: over the building's roof.)
+		local up = if board then board.StudsOffsetWorldSpace else Vector3.zero
+		if a and a:IsA("BasePart") then
+			return a.Position + up
+		elseif a and a:IsA("Model") then
+			return a:GetPivot().Position + up
+		end
+		return nil
+	end
+	return off
 end
 
 -- The button to press for the target (the emulator walks the tutorial with it): the GuiButton
@@ -489,7 +515,8 @@ function Tutorial.start(ctx: any)
 		end
 		-- The card: hidden behind menus (they carry their own pointers) and on visits.
 		local st = Rules.step(s)
-		local hidden = st == nil or ctx.panel() ~= nil or raceScreen() ~= nil or s.visiting
+		-- (Also hidden under the first welcome splash, Popups/FirstWelcome.)
+		local hidden = st == nil or ctx.panel() ~= nil or raceScreen() ~= nil or s.visiting or Kit.showing() == "firstWelcome"
 		if st == nil or not st.pick then
 			paint, rim = nil, nil
 		end
@@ -512,6 +539,7 @@ function Tutorial.start(ctx: any)
 		local s = store.useGame.getState()
 		local layer = layerNow()
 		if s.level == nil or (s.tutorial or 99) >= 99 or s.visiting or not layer then
+			Guide.point(nil)
 			ring.Visible, hand.Visible = false, false
 			for _, p in panes do
 				p.Visible = false
@@ -531,6 +559,9 @@ function Tutorial.start(ctx: any)
 			lastInput = os.clock()
 		end
 		local box, el, off = Tutorial.box(s, layer)
+		-- The glowing beacon in the town over what to tap (client/Guide): the bubble's building, the
+		-- lot for Rusty's. Not over a menu or another screen.
+		Guide.point(if ctx.panel() == nil and layer == ctx.gui then Tutorial.worldSpot(s, el, off) else nil)
 		-- Each step that points into the town brings its spot on screen (scene/TutorialCamera.tsx).
 		local glideKey = `{s.tutorial}:{k}`
 		if off and glided ~= glideKey and not ctx.panel() then

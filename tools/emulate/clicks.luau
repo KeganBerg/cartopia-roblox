@@ -1707,6 +1707,109 @@ do
 			root:FindFirstChildOfClass("UIScale").Scale = 0.66
 		end
 		shot("m-hud", nil, pw, ph)
+		-- JUICE_SHOTS=1: the reward effects (client/Juice) and the first minute (Popups/FirstWelcome,
+		-- client/Guide), drawn with the HUD (the effects' own layer is moved into it for the picture).
+		if process.env.JUICE_SHOTS then
+			local Juice = emu.require(client.Juice)
+			local function adopt()
+				local layer = player.PlayerGui:FindFirstChild("Juice")
+				if layer then
+					for _, c in layer:GetChildren() do
+						c.ZIndex = 90
+						for _, d in c:GetDescendants() do
+							if d:IsA("GuiObject") then
+								d.ZIndex = 91
+							end
+						end
+						c.Parent = hud.gui
+					end
+				end
+			end
+			local function clearFx()
+				for _, c in hud.gui:GetChildren() do
+					if c.Name == "Confetti" or c.Name == "Coin" or c.Name == "Sparkle" or c.Name == "Gain" then
+						c:Destroy()
+					end
+				end
+			end
+			-- A counter going up by a big win: the number, coins bursting, sparkles and paper.
+			towns:_with(1, function()
+				store.useGame.setState({ coins = 9215 + 5000, bucks = 145 + 60 })
+			end)
+			signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+			-- (The emulator lays nothing out, so the effects are aimed at the coin pill's spot by hand.)
+			local pill = roblox.Vector2.new(188, 25)
+			Juice.floatText(pill + roblox.Vector2.new(68, 4), "+5,000", roblox.Color3.fromHex("#ffe082"))
+			Juice.sparkles(pill, { count = 9 })
+			Juice.coins(pill - roblox.Vector2.new(48, 0), "coins", 12)
+			Juice.confetti(pill + roblox.Vector2.new(0, 10), { count = 18, power = 0.55, spread = 1.6 })
+			Juice.advance(0.12)
+			Juice.advance(0.12)
+			adopt()
+			shot("m-juice-gain", nil, pw, ph)
+			clearFx()
+			-- The level-up shower.
+			Juice.celebrate(1)
+			for _ = 1, 4 do
+				Juice.advance(0.1)
+			end
+			adopt()
+			shot("m-juice-celebrate", nil, pw, ph)
+			clearFx()
+			-- The first welcome splash, as a new town sees it.
+			towns:_with(1, function()
+				store.useGame.setState({ tutorial = 0, coins = 2500, townName = "Maple Bay" })
+			end)
+			signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+			emu.require(client.Popups.FirstWelcome).show(hud.ctx, function() end)
+			Juice.celebrate(1)
+			for _ = 1, 3 do
+				Juice.advance(0.1)
+			end
+			adopt()
+			shot("m-juice-welcome", nil, pw, ph)
+			-- The tutorial's beacon over a building in the town (client/Guide).
+			hud.ctx.close()
+			for _, c in hud.gui:GetChildren() do
+				if c.Name == "Popup" then
+					c:Destroy()
+				end
+			end
+			clearFx()
+			-- (No town in this run: a lawn and a stand-in building at the town's scale, 20-stud tiles,
+			-- seen from the town camera's corner and distance.)
+			local stage = Instance.new("Folder")
+			stage.Name = "BeaconStage"
+			stage.Parent = game.Workspace
+			local function block(size, at, color)
+				local p = Instance.new("Part")
+				p.Anchored = true
+				p.Size = size
+				p.CFrame = roblox.CFrame.new(at)
+				p.Color = roblox.Color3.fromHex(color)
+				p.Parent = stage
+			end
+			block(roblox.Vector3.new(400, 1, 400), roblox.Vector3.new(0, -0.5, 0), "#7cb342")
+			block(roblox.Vector3.new(36, 18, 30), roblox.Vector3.new(0, 9, 0), "#e57373")
+			block(roblox.Vector3.new(30, 12, 30), roblox.Vector3.new(60, 6, -20), "#90caf9")
+			block(roblox.Vector3.new(30, 14, 26), roblox.Vector3.new(-50, 7, 40), "#ffe082")
+			block(roblox.Vector3.new(400, 1.2, 16), roblox.Vector3.new(0, -0.3, 40), "#616161")
+			local lit = game:GetService("Lighting")
+			lit.ClockTime = 13
+			lit.Brightness = 2
+			lit.FogEnd = 100000
+			local cam = game.Workspace.CurrentCamera
+			cam.CameraType = roblox.Enum.CameraType.Scriptable
+			cam.FieldOfView = 30
+			cam.CFrame = roblox.CFrame.lookAt(roblox.Vector3.new(75, 80, 75).Unit * 330, roblox.Vector3.new(0, 10, 0))
+			emu.require(client.Guide).point(roblox.Vector3.new(0, 22, 0))
+			local g = game.Workspace:FindFirstChild("Guide")
+			if g then
+				g.Parent = stage
+			end
+			shot("m-juice-beacon", stage, pw, ph)
+			process.exit(0)
+		end
 		-- MENU_LIST=a,b,c: which menus (default Deals, Star Pass, the garage).
 		local list = { "deals", "season", "cars" }
 		if process.env.MENU_LIST then

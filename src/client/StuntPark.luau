@@ -19,6 +19,7 @@ local StuntScore = require(Shared:WaitForChild("StuntScore")) :: any
 local CarDrive = require(script.Parent:WaitForChild("CarDrive")) :: any
 local Ui = require(script.Parent:WaitForChild("Ui")) :: any
 local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
+local Juice = require(script.Parent:WaitForChild("Juice")) :: any
 
 local StuntPark_ = {}
 
@@ -477,6 +478,7 @@ function StuntPark_.start()
 				local text = Ui.translate("New best!")
 				pop(if type(place) == "number" then `{text} #{place}` else text, Color3.fromHex("#7dff8a"), true)
 				Sfx.win()
+				Juice.confetti(nil, { count = 30 })
 			end
 		end)
 	end)

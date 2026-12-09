@@ -11,6 +11,7 @@ local TweenService = game:GetService("TweenService")
 local TrialRoutes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TrialRoutes")) :: any
 local Ui = require(script.Parent.Ui)
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
+local Juice = require(script.Parent.Juice)
 
 local Trials = {}
 
@@ -361,6 +362,7 @@ local function onEvent(e: any)
 		showCard(e)
 		safe(function()
 			Sfx.win()
+			Juice.confetti(nil, { count = 34 })
 		end)
 	elseif e.op == "cancel" then
 		local race = route and route.race
