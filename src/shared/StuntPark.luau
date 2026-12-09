@@ -36,7 +36,7 @@ end
 
 -- The loop: where the wheels touch down to start it (x, z), the way in (along -x), its radius (to
 -- the wheels) and how far it shifts sideways (+z) by the top, so the way out misses the way in.
-StuntPark.LOOP = { x = -500, z = 612, dirX = -1, dirZ = 0, r = 24, shift = 18, minSpeed = 45 }
+StuntPark.LOOP = { x = -500, z = 612, dirX = -1, dirZ = 0, r = 24, shift = 18, minSpeed = 30 }
 -- The drift ring: its middle and the band to drift in (inner island to the cones).
 StuntPark.DRIFT = { x = -540, z = 472, inner = 14, outer = 74 }
 -- The board, by the pad's corner nearest the hub, facing it.
@@ -46,6 +46,17 @@ StuntPark.BOARD = { x = -276, z = 276 }
 StuntPark.KICK = 0.62
 StuntPark.MEGA = 0.8
 StuntPark.MINI = 0.5
+-- The speed each ramp throws the car off at (studs a second, along the ground): at least min, so
+-- any car that reaches the lip clears the gap, and at most max, so a boosted car still lands on
+-- the landing ramp and not in the barrier. Fitted to the gaps (tests/stunts.luau flies them).
+StuntPark.FLOAT = 0.55 -- of gravity taken off while flying off a ramp
+StuntPark.MAX_UP = 80 -- the fastest a ramp throws the car up, studs a second
+StuntPark.LIFT = 12 -- up speed = LIFT + Kick * speed
+StuntPark.LAUNCH = {
+	Kicker = { 65, 78 }, -- lip x -436, landing deck from x -510, ramp down to -552
+	MegaRamp = { 60, 78 }, -- lip z 440, landing deck from z 520, ramp down to 580
+	MiniKicker = { 40, 90 }, -- flat ground past them
+}
 
 -- The loop's maths in plain numbers (tests/stunts.luau): the car's feet round the loop at angle t
 -- (0 to 2 pi), the way it faces and its up, each { x, y, z }.
@@ -106,6 +117,20 @@ local function ramp(m: Instance, name: string, low: Vector3, dir: Vector3, lengt
 	local r = part(m, name, Vector3.new(w, h, length), CFrame.lookAt(mid, mid - dir), color, { wedge = true, CastShadow = true })
 	if kick then
 		r:SetAttribute("Kick", kick)
+		local launch = StuntPark.LAUNCH[name]
+		if launch then
+			r:SetAttribute("LaunchMin", launch[1])
+			r:SetAttribute("LaunchMax", launch[2])
+		end
+		-- A glowing bar along the lip, so the take-off reads from far back. Drive-through (it
+		-- doesn't bump the car or count as ground).
+		local slope = (dir * length + Vector3.new(0, h, 0)).Unit
+		local normal = slope:Cross(Vector3.new(-dir.Z, 0, dir.X)).Unit
+		if normal.Y < 0 then
+			normal = -normal
+		end
+		local lip = low + dir * length + Vector3.new(0, h, 0) - slope * 1
+		part(m, name .. "Lip", Vector3.new(w, 0.5, 1.6), CFrame.lookAt(lip + normal * 0.3, lip + normal * 0.3 + slope, normal), Color3.fromHex("#fff1a8"), { Material = Enum.Material.Neon, CanCollide = false, CanQuery = false })
 	end
 	-- Thick side rails, a little taller than the slope, along both edges.
 	local across = Vector3.new(-dir.Z, 0, dir.X)
@@ -291,6 +316,21 @@ function StuntPark.dress(m: Instance, o: { winter: boolean, flags: { Color3 } })
 	end
 end
 
+-- Glowing arrows on the pad pointing the way into a feature: count of them from `from`, spacing
+-- apart along dir. Drive-through, and not ground (CanQuery off), so they never bump the car.
+local function arrows(m: Instance, from: Vector3, dir: Vector3, count: number, spacing: number, color: Color3)
+	local side = Vector3.new(-dir.Z, 0, dir.X)
+	local a = math.rad(40)
+	for k = 0, count - 1 do
+		local tip = from + dir * (k * spacing) + Vector3.new(0, 0.4, 0)
+		for _, s in { -1, 1 } do
+			local bar = (-dir * math.cos(a) + side * (s * math.sin(a))).Unit
+			local c = tip + bar * 4.5
+			part(m, "Arrow", Vector3.new(1.6, 0.8, 9.5), CFrame.lookAt(c, c + bar), color, { Material = Enum.Material.Neon, CanCollide = false, CanQuery = false })
+		end
+	end
+end
+
 function StuntPark.build(parent: Instance, season: string?): Model
 	local ASPHALT = Color3.fromHex("#4d5666")
 	local KERB_A = Color3.fromHex("#e8412c")
@@ -396,6 +436,7 @@ function StuntPark.build(parent: Instance, season: string?): Model
 		end
 	end
 	landing(m, Vector3.new(-510, T, 340), west, 36, 8, 30, 6, YELLOW, ORANGE)
+	arrows(m, Vector3.new(-312, T, 340), west, 4, 20, YELLOW)
 
 	-- The Mega Ramp (lane along +z at x = -340): tall and red, over stacked crates.
 	local north = Vector3.new(0, 0, 1)
@@ -430,6 +471,7 @@ function StuntPark.build(parent: Instance, season: string?): Model
 		end
 	end
 	landing(m, Vector3.new(-340, T, 520), north, 50, 16, 34, 10, RED, WHITE)
+	arrows(m, Vector3.new(-340, T, 312), north, 4, 20, RED)
 
 	-- The Loop: a corkscrew of blue and teal pieces round the wheels' path, on gold legs.
 	local L = StuntPark.LOOP
@@ -465,6 +507,7 @@ function StuntPark.build(parent: Instance, season: string?): Model
 			part(m, "ConeBand", Vector3.new(2.8, 0.7, 2.8), CFrame.new(at + Vector3.new(0, 2, 0)), WHITE)
 		end
 	end
+	arrows(m, Vector3.new(L.x + 70, T, L.z), Vector3.new(L.dirX, 0, L.dirZ), 3, 18, TEAL)
 
 	-- The Drift Ring: a tyre-stack island in the middle and a ring of cones round the outside.
 	local D = StuntPark.DRIFT
@@ -485,6 +528,8 @@ function StuntPark.build(parent: Instance, season: string?): Model
 	-- Two little kickers on the far side, heading north.
 	ramp(m, "MiniKicker", Vector3.new(-640, T, 400), north, 20, 4, 18, ORANGE, YELLOW, StuntPark.MINI)
 	ramp(m, "MiniKicker", Vector3.new(-640, T, 540), north, 20, 4, 18, TEAL, YELLOW, StuntPark.MINI)
+	arrows(m, Vector3.new(-640, T, 360), north, 2, 16, ORANGE)
+	arrows(m, Vector3.new(-640, T, 500), north, 2, 16, TEAL)
 
 	-- The board (server/Stunts fills in the rows), on two blue posts by the corner, facing the hub.
 	local B = StuntPark.BOARD

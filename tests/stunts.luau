@@ -69,6 +69,29 @@ return function(test)
 		assert(math.abs(top.y - StuntPark.TOP - 2 * StuntPark.LOOP.r) < 1e-6, "over the top")
 	end)
 
+	test("every ramp's launch speeds land on its landing (with lighter gravity in flight)", function()
+		local g = 196.2 * (1 - StuntPark.FLOAT)
+		-- Where a car off the lip comes back down to height `land` (studs past the lip).
+		local function reach(kick, speed, lipH, landH)
+			local up = math.min(StuntPark.LIFT + kick * speed, StuntPark.MAX_UP)
+			-- lipH + up t - g t^2 / 2 = landH
+			local t = (up + math.sqrt(up * up + 2 * g * (lipH - landH))) / g
+			return speed * t
+		end
+		local K, M = StuntPark.LAUNCH.Kicker, StuntPark.LAUNCH.MegaRamp
+		-- The Kicker: lip at x -436, 8 high; landing deck x -510..-516 (8 high), ramp down to -552.
+		for _, v in { K[1], K[2] } do
+			local d = reach(StuntPark.KICK, v, 8, 4)
+			assert(d >= 74 and d <= 116, `Kicker at {v}: {d}`)
+		end
+		-- The Mega Ramp: lip at z 440, 16 high; deck z 520..530 (16 high), ramp down to 580.
+		for _, v in { M[1], M[2] } do
+			local d = reach(StuntPark.MEGA, v, 16, 8)
+			assert(d >= 80 and d <= 140, `Mega at {v}: {d}`)
+		end
+		assert(StuntPark.LOOP.minSpeed <= 35, "the loop takes an ordinary run-up")
+	end)
+
 	test("the board keeps each player's best run this week", function()
 		local t, week = 0, "2026-W50"
 		local s = Stunts.new(nil, function()
