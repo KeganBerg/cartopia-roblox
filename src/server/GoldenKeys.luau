@@ -202,17 +202,30 @@ function GoldenKeys.start()
 	for _, p in Players:GetPlayers() do
 		join(p)
 	end
+	-- Writes still going (a server shutting down waits for them).
+	local writing = 0
 	Players.PlayerRemoving:Connect(function(player: Player)
 		local id = player.UserId
 		if dirty[id] then
 			dirty[id] = nil
-			self:write(id)
+			writing += 1
+			pcall(self.write, self, id)
+			writing -= 1
 		end
 		self:leave(id)
 	end)
 	game:BindToClose(function()
 		for id in dirty do
-			self:write(id)
+			dirty[id] = nil
+			writing += 1
+			task.spawn(function()
+				pcall(self.write, self, id)
+				writing -= 1
+			end)
+		end
+		local waited = 0
+		while writing > 0 and waited < 25 do
+			waited += task.wait(0.2)
 		end
 	end)
 

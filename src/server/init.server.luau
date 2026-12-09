@@ -2477,9 +2477,17 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			local info = codes:info(player.UserId)
 			return info, if info then nil else "busy"
 		elseif op == "redeem" then
+			-- Only once their town is open: a code is marked used before it pays, and paying needs
+			-- the town (a code typed while it loads would be used up for nothing).
+			if not towns:isOpen(player.UserId) then
+				return nil, "busy"
+			end
 			local reward, why = codes:redeem(player.UserId, arg)
 			return if reward then { reward = reward, text = Codes.describe(reward) } else nil, why
 		elseif op == "likeGift" then
+			if not towns:isOpen(player.UserId) then
+				return nil, "busy"
+			end
 			local reward, why = codes:claim(player.UserId, arg)
 			task.spawn(likeBadge, player)
 			return if reward then { reward = reward, text = Codes.describe(reward) } else nil, why
