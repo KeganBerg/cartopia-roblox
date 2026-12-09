@@ -14,6 +14,8 @@ local Remote = require(script.Parent.Parent.Remote)
 local Motion = require(script.Parent.Parent.Motion)
 local UIMotion = require(script.Parent.Parent.UIMotion) :: any
 local Juice = require(script.Parent.Parent.Juice) :: any
+local Icons = require(script.Parent.Parent.Icons) :: any
+local Crates = require(script.Parent.Parent.Crates) :: any
 local Shared = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LoginRewards")) :: any
 
 local Login = {}
@@ -58,6 +60,58 @@ end
 
 local INK = Color3.fromHex("#14213d")
 
+-- Potion glows (shared/RollOdds potion ids).
+local POTION_GLOW = { lucky = "#3ddc84", super = "#b06bff", mega = "#ff4fa3", miracle = "#ffd23f" }
+
+-- A part's picture, size px square, centred on `at`: the game's own baked coin/gem/parts/fuel art
+-- (Icons.picture), the Crate Depot's crate, a glowing potion, or the emoji. (Roblox has no 🪙.)
+local function picture(kind: string, icon: string, parent: Instance, size: number, at: UDim2, z: number): GuiObject
+	local holder = Ui.new("Frame", { Name = "Pic", AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, ZIndex = z, Parent = parent })
+	local base = string.match(kind, "^(%a+)")
+	local id = string.match(kind, ":(%a+)$")
+	if kind == "coin" or kind == "bucks" or kind == "parts" or kind == "fuel" then
+		local img = Icons.picture(kind, holder, size)
+		img.Position = UDim2.fromScale(0, 0)
+		for _, d in (img :: Instance):GetDescendants() do
+			if d:IsA("GuiObject") then
+				d.ZIndex = z
+			end
+		end
+		img.ZIndex = z
+	elseif kind == "bigcoin" then
+		-- A stack: three baked coins, fanned.
+		for i, off in { { -0.22, 0.12 }, { 0.22, 0.12 }, { 0, -0.1 } } do
+			local c = Icons.picture("coin", holder, math.floor(size * 0.72))
+			c.AnchorPoint = Vector2.new(0.5, 0.5)
+			c.Position = UDim2.fromScale(0.5 + off[1], 0.5 + off[2])
+			c.ZIndex = z + i
+		end
+	elseif base == "crate" and id then
+		local w = math.floor(size * 0.86)
+		local crate = Crates.crateIcon(holder, id, w, math.floor(w * 0.8), { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55) })
+		if crate then
+			for _, d in crate:GetDescendants() do
+				if d:IsA("GuiObject") then
+					d.ZIndex = z + 1
+				end
+			end
+			crate.ZIndex = z
+		else
+			Ui.text({ Text = icon, TextSize = size * 0.9, Size = UDim2.fromScale(1, 1), ZIndex = z, Parent = holder })
+		end
+	elseif base == "potion" then
+		local glow = Color3.fromHex(POTION_GLOW[id or ""] or "#3ddc84")
+		Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.92), BackgroundColor3 = glow, BackgroundTransparency = 0.35, ZIndex = z, Parent = holder }, {
+			Ui.round(),
+			Ui.stroke(3, INK),
+		})
+		Ui.text({ Text = icon, TextSize = size * 0.66, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Rotation = -12, ZIndex = z + 1, Parent = holder })
+	else
+		Ui.text({ Text = icon, TextSize = size * 0.9, Size = UDim2.fromScale(1, 1), ZIndex = z, Parent = holder })
+	end
+	return holder
+end
+
 function Login.open(ctx: any, arg: any?): Instance
 	local overlay, sheet, body = Ui.panel(ctx.gui, "Daily Rewards", { width = 780, height = 500, onClose = ctx.close })
 
@@ -79,45 +133,73 @@ function Login.open(ctx: any, arg: any?): Instance
 
 	-- Width units: days 1-6 take 1, Day 7 takes 1.5.
 	local UNITS = 6 + 1.5
+	local claim: () -> ()
 	local function drawTile(step: number, state: string, first: boolean)
 		local big = Shared.GIFTS[step].big == true
 		local colors = if state == "done" then "loginDone" elseif state == "today" then "loginToday" elseif big then "loginBig" else "loginLater"
 		local w = if big then 1.5 else 1
-		local holder = Ui.new("Frame", { Name = `Day{step}`, LayoutOrder = step, Size = UDim2.new(w / UNITS, -10 * 6 / UNITS, 1, if state == "today" then 0 else -22), BackgroundTransparency = 1, Parent = row })
+		-- Every card the same height; today's stands out by colour, its glow and its bobbing prize.
+		local holder = Ui.new("Frame", { Name = `Day{step}`, LayoutOrder = step, Size = UDim2.new(w / UNITS, -10 * 6 / UNITS, 1, -14), BackgroundTransparency = 1, Parent = row })
 		holder:SetAttribute("Flat", true)
-		local _, face = Ui.shadowed({ Name = "Tile", Size = UDim2.new(1, 0, 1, -6), Parent = holder }, { radius = 18, stroke = 3.5, drop = 6, colors = colors, class = "Frame" })
+		local today = state == "today"
+		if today then
+			local glow = Ui.new("Frame", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.49), Size = UDim2.new(1, 14, 1, 12), BackgroundColor3 = Color3.fromHex("#ffd23f"), BackgroundTransparency = 0.45, ZIndex = 0, Parent = holder }, { Ui.corner(24) })
+			Motion.loop(glow, function(t: number)
+				glow.BackgroundTransparency = 0.4 + 0.25 * math.sin(t * 3)
+			end)
+		end
+		-- Today's card is a button too (tap it to claim), pressing down like the CLAIM! key.
+		local _, face = Ui.shadowed({ Name = "Tile", Size = UDim2.new(1, 0, 1, 0), Parent = holder }, { radius = 18, stroke = 3.5, drop = 6, colors = colors, class = if today then "TextButton" else "Frame" })
 		face:SetAttribute("State", state)
+		if today then
+			(face :: any).Text = "";
+			(face :: any).AutoButtonColor = false;
+			(face :: any).Activated:Connect(function()
+				claim()
+			end)
+		end
 		local light = state == "later" and not big
 		local ink = if light then INK else Ui.WHITE
 		Ui.text({ Name = "Day", Text = `DAY {step}`, TextSize = 24, TextColor3 = ink, Stroke = if light then nil else 2, StrokeColor = INK, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 28), ZIndex = 3, Parent = face })
 		local chips = Shared.chips(step, level)
-		local pic = Ui.text({ Name = "Pic", Text = if chips[1] then chips[1].icon else "🎁", TextSize = if big then 64 else 52, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.44), Size = UDim2.fromOffset(80, 70), ZIndex = 3, Parent = face })
-		-- Under the picture: each part as icon + amount (no words).
-		local lines = {}
-		for i, c in chips do
-			if c.text ~= "" then
-				table.insert(lines, `{c.icon} {c.text}`)
-			elseif i > 1 then
-				table.insert(lines, c.icon)
-			end
+		local main = chips[1]
+		-- The main prize: a big picture with its amount right under it.
+		local picSize = if big then 76 else 64
+		local pic = picture(main.kind, main.icon, face, picSize, UDim2.new(0.5, 0, 0, 44 + picSize / 2), 3)
+		Ui.text({ Name = "Amount", Text = main.text, TextSize = 26, TextColor3 = ink, Stroke = if light then nil else 2, StrokeColor = INK, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 48 + picSize), Size = UDim2.new(1, -6, 0, 28), ZIndex = 4, Parent = face })
+		-- The rest: small picture + amount, one per line along the bottom.
+		local rest = {}
+		for i = 2, #chips do
+			table.insert(rest, chips[i])
 		end
-		local n = math.min(#lines, 2)
-		for i = 1, n do
-			Ui.text({ Name = `Line{i}`, Text = if big and i == n and #lines > n then table.concat(lines, "  ", n) else lines[i], TextSize = 20, TextColor3 = ink, Stroke = if light then nil else 2, StrokeColor = INK, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10 - 24 * (n - i)), Size = UDim2.new(1, -6, 0, 24), ZIndex = 3, Parent = face })
+		for i, c in rest do
+			local line = Ui.new("Frame", { Name = `Line{i}`, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10 - 28 * (#rest - i)), Size = UDim2.new(1, -6, 0, 26), BackgroundTransparency = 1, ZIndex = 3, Parent = face })
+			local label = Ui.text({ Text = c.text, TextSize = 22, TextColor3 = ink, Stroke = if light then nil else 2, StrokeColor = INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0.5, -2, 0, 0), Size = UDim2.new(0.5, 2, 1, 0), ZIndex = 4, Parent = line })
+			local _ = label
+			picture(c.kind, c.icon, line, 24, UDim2.new(0.5, -16, 0.5, 0), 4)
 		end
 		if state == "done" then
-			pic.TextTransparency = 0.6
-			Ui.text({ Name = "Tick", Text = "✔", TextSize = 64, TextColor3 = Ui.WHITE, Stroke = 4, StrokeColor = Color3.fromHex("#1d6b22"), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.44), Size = UDim2.fromOffset(80, 70), ZIndex = 4, Parent = face })
-		elseif state == "today" then
-			Ui.shine(face, 2.5)
-			local s = Motion.scaleOf(face)
-			Motion.loop(face, function(t: number)
-				s.Scale = 1 + 0.03 * math.sin(t * 4)
-				pic.Rotation = 8 * math.sin(t * 3.2)
+			for _, d in pic:GetDescendants() do
+				if d:IsA("GuiObject") then
+					d.BackgroundTransparency = math.max(d.BackgroundTransparency, 0.55)
+					if d:IsA("TextLabel") then
+						d.TextTransparency = 0.55
+					elseif d:IsA("ImageLabel") then
+						d.ImageTransparency = 0.55
+					end
+				end
+			end
+			Ui.text({ Name = "Tick", Text = "✔", TextSize = 64, TextColor3 = Ui.WHITE, Stroke = 4, StrokeColor = Color3.fromHex("#1d6b22"), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 44 + picSize / 2), Size = UDim2.fromOffset(80, 70), ZIndex = 8, Parent = face })
+		elseif today then
+			-- The prize bobs and tilts; the card itself stays put (no fighting the press).
+			local home = pic.Position
+			Motion.loop(pic, function(t: number)
+				pic.Position = home + UDim2.fromOffset(0, -4 * math.abs(math.sin(t * 2.6)))
+				pic.Rotation = 6 * math.sin(t * 2.6)
 			end)
 		end
 		if big and state ~= "done" then
-			Ui.text({ Name = "Star", Text = "⭐", TextSize = 26, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(30, 30), ZIndex = 5, Parent = face })
+			Ui.text({ Name = "Star", Text = "⭐", TextSize = 26, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(30, 30), ZIndex = 9, Parent = face })
 		end
 		tiles[step] = face
 		if first and Motion.live() then
@@ -131,7 +213,7 @@ function Login.open(ctx: any, arg: any?): Instance
 		end
 	end
 
-	local function claim()
+	claim = function()
 		if busy then
 			return
 		end
@@ -155,16 +237,15 @@ function Login.open(ctx: any, arg: any?): Instance
 			Juice.celebrate(3)
 		end
 		redraw()
+		-- The claimed card: the whole card (shadow and all) bounces, and the tick stamps down.
 		local tile = tiles[step]
-		if tile then
-			Motion.pop(tile, 0.35, 0.4)
-			Juice.sparkles(tile)
-			if type(got.items) == "table" then
-				local bits = {}
-				for _, it in got.items do
-					table.insert(bits, `{it.icon} {it.text}`)
-				end
-				Juice.floatText(tile, table.concat(bits, "  "))
+		local card = tile and tile.Parent and tile.Parent.Parent
+		if card and card:IsA("GuiObject") then
+			Motion.pop(card, 0.35, 0.85)
+			Juice.sparkles(card)
+			local tick = tile:FindFirstChild("Tick")
+			if tick and tick:IsA("GuiObject") then
+				Motion.pop(tick, 0.4, 2.2)
 			end
 		end
 	end

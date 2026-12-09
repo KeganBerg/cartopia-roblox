@@ -106,31 +106,35 @@ function Login.coinsFor(kind: string?, level: number): number
 	return Advent.coinsFor(kind, level)
 end
 
--- Short "icon amount" bits for a day's tile ("🪙 2,000", "💎 5", crates/potions as just their icon).
-function Login.chips(step: number, level: number): { { icon: string, text: string } }
+-- A day's parts for its tile, biggest first: { kind, icon, text }. kind picks the picture
+-- ("coin", "bigcoin", "bucks", "parts", "fuel", "rolls", "crate:<id>", "potion:<id>"); icon is the
+-- emoji stand-in; text is the amount ("950", "×1").
+function Login.chips(step: number, level: number): { { kind: string, icon: string, text: string } }
 	local g = Login.GIFTS[step]
 	local out = {}
+	local function short(n: number): string
+		return if n >= 10000 then `{math.floor(n / 100) / 10}K` else tostring(n)
+	end
 	if g.crate then
-		table.insert(out, { icon = Advent.CRATE_ICON[g.crate] or "🎁", text = "" })
+		table.insert(out, { kind = `crate:{g.crate}`, icon = Advent.CRATE_ICON[g.crate] or "🎁", text = `×{g.crates or 1}` })
 	end
 	if g.potion then
-		table.insert(out, { icon = Advent.POTION_ICON[g.potion] or "🧪", text = "" })
+		table.insert(out, { kind = `potion:{g.potion}`, icon = "🧪", text = `×{g.potions or 1}` })
 	end
 	if g.coins then
-		local c = Advent.coinsFor(g.coins, level)
-		table.insert(out, { icon = if g.coins == "b" then "💰" else "🪙", text = if c >= 10000 then `{math.floor(c / 100) / 10}K` else tostring(c) })
+		table.insert(out, { kind = if g.coins == "b" then "bigcoin" else "coin", icon = if g.coins == "b" then "💰" else "🪙", text = short(Advent.coinsFor(g.coins, level)) })
 	end
 	if g.bucks then
-		table.insert(out, { icon = "💎", text = tostring(g.bucks) })
+		table.insert(out, { kind = "bucks", icon = "💎", text = tostring(g.bucks) })
 	end
 	if g.rolls then
-		table.insert(out, { icon = "🎲", text = tostring(g.rolls) })
+		table.insert(out, { kind = "rolls", icon = "🎲", text = tostring(g.rolls) })
 	end
 	if g.parts then
-		table.insert(out, { icon = "🔩", text = tostring(g.parts) })
+		table.insert(out, { kind = "parts", icon = "🔩", text = tostring(g.parts) })
 	end
 	if g.fuel then
-		table.insert(out, { icon = "⛽", text = tostring(g.fuel) })
+		table.insert(out, { kind = "fuel", icon = "⛽", text = tostring(g.fuel) })
 	end
 	return out
 end
