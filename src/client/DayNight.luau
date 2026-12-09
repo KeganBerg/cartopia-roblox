@@ -156,13 +156,6 @@ local function apply(now: number)
 	-- Warm highlights: the web adds a signed tint to bright tones; a gentle multiply comes closest.
 	local h = look.highlights
 	grade.TintColor = Color3.new(1, math.clamp(1 - (h.X - h.Y) * 1.2, 0.85, 1), math.clamp(1 - (h.X - h.Z) * 1.2, 0.8, 1))
-	-- Roblox pop (polish pass, 2026-12-08): the web's grade runs through three.js's filmic tone
-	-- mapping, which Roblox doesn't have, so the same numbers read flat and greyish here (worst in
-	-- winter, whose nudge takes colour away). A little more colour and contrast by day, less at
-	-- night, gives the bright, punchy look of popular Roblox games without changing any hue.
-	local day = 1 - night
-	grade.Saturation += 0.04 + 0.1 * day
-	grade.Contrast += 0.05 * day
 
 	local bloom = effect("BloomEffect", "Glow") :: BloomEffect
 	bloom.Intensity = look.bloom * 0.6
