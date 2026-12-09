@@ -765,6 +765,22 @@ function Ui.badge(face: GuiObject, color: Color3?, textColor: Color3?, name: str
 	return b, l
 end
 
+-- A key in the top-right HUD row. Every key there is this one tile: white, HUD_TILE square, the
+-- same corner, outline and drop, a 24px full-colour icon in the middle, and its count on Ui.badge
+-- at the same corner. The slot is HUD_TILE + 8 tall so the faces share one centre line with the
+-- trophy pill (Hud.luau).
+Ui.HUD_TILE = 38
+function Ui.hudTile(row: Instance, name: string, order: number, icon: string?, onClick: (() -> ())?): (Frame, TextButton, TextLabel?)
+	local t = Ui.HUD_TILE
+	local slot = Ui.new("Frame", { Name = name, Size = UDim2.fromOffset(t + 5, t + 8), BackgroundTransparency = 1, LayoutOrder = order, Parent = row })
+	local _, face = Ui.button({ Name = `{name}Button`, Position = UDim2.fromOffset(2.5, 5.5), Size = UDim2.fromOffset(t, t), Parent = slot }, "white", onClick, { radius = 12, stroke = 2.5, drop = 3, split = 0.5, flat = true })
+	local label: TextLabel? = nil
+	if icon then
+		label = Ui.text({ Name = "Icon", Text = icon, TextSize = 24, Size = UDim2.fromScale(1, 1), Parent = face })
+	end
+	return slot, face :: TextButton, label
+end
+
 -- Roblox's own buttons (menu, chat) at the top bar's left end: how far right they reach and how
 -- tall the bar is, in screen pixels (0, 0 where there's no bar). The emulator sets Ui.topbar.
 Ui.topbar = nil :: { left: number, height: number }?

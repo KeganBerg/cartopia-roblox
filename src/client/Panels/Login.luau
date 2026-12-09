@@ -313,12 +313,13 @@ Login.after = nil :: (() -> ())?
 
 -- The 📅 button in the top-right row, with a badge and a wiggle while today's reward waits.
 function Login.hudButton(row: Instance, ctx: any): (any) -> ()
-	local slot = Ui.new("Frame", { Name = "Login", Size = UDim2.fromOffset(40, 43), BackgroundTransparency = 1, LayoutOrder = Login.hudOrder, Visible = false, Parent = row })
-	local _, face = Ui.button({ Name = "LoginButton", Position = UDim2.fromOffset(2.5, 5.5), Size = UDim2.fromOffset(35, 35), Parent = slot }, "loginToday", function()
+	-- 🎁, not 📅: Roblox draws the calendar emoji with a made-up date on it.
+	local slot, face, gift = Ui.hudTile(row, "Login", Login.hudOrder, "🎁", function()
 		ctx.open("login")
-	end, { radius = 12, stroke = 2.5, drop = 3, split = 0.5, flat = true })
+	end)
+	slot.Visible = false
 	face:SetAttribute("Tip", "Daily Rewards")
-	local icon = Ui.text({ Text = "📅", TextSize = 20, Size = UDim2.fromScale(1, 1), Parent = face })
+	local icon = gift :: TextLabel
 	local badge, badgeText = Ui.badge(face)
 	local waiting = false
 	local lastState: any = nil

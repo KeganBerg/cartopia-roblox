@@ -209,12 +209,10 @@ end
 
 -- The 🎟 button in the top-right row, with a badge while like gifts wait to be collected.
 function Codes.hudButton(row: Instance, ctx: any): (any) -> ()
-	local slot = Ui.new("Frame", { Name = "Codes", Size = UDim2.fromOffset(40, 43), BackgroundTransparency = 1, LayoutOrder = Codes.hudOrder, Parent = row })
-	local _, face = Ui.button({ Name = "CodesButton", Position = UDim2.fromOffset(2.5, 5.5), Size = UDim2.fromOffset(35, 35), Parent = slot }, "white", function()
+	local slot, face = Ui.hudTile(row, "Codes", Codes.hudOrder, "🎟️", function()
 		ctx.open("codes")
-	end, { radius = 12, stroke = 2.5, drop = 3, split = 0.5, flat = true })
-	Ui.text({ Text = "🎟", TextSize = 20, Size = UDim2.fromScale(1, 1), Parent = face })
-	local badge, badgeText = Ui.badge(face, Color3.fromHex("#e53935"))
+	end)
+	local badge, badgeText = Ui.badge(face)
 	local me = Players.LocalPlayer
 	return function(s: any)
 		-- Once the tutorial is done (codes are often a new player's first stop).

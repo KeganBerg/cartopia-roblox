@@ -373,28 +373,36 @@ function Hud.start()
 	fuelButton:SetAttribute("Tut", "fuel")
 	local fuelSub = Ui.text({ Name = "FuelSub", Text = "", TextSize = 13, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 28), Size = UDim2.fromOffset(260, 16), TextXAlignment = Enum.TextXAlignment.Right, Shadow = 2, Parent = right })
 	TapTip.mark(fuelSub, "Fuel refill rate: faster at levels 15, 30, 50 and 75")
-	local rightRow = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 50), Size = UDim2.fromOffset(360, 43), BackgroundTransparency = 1, Parent = right }, {
+	local rightRow = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 48), Size = UDim2.fromOffset(360, Ui.HUD_TILE + 8), BackgroundTransparency = 1, Parent = right }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	local trophyShadow = Ui.pill({ Name = "Trophies", Size = UDim2.fromOffset(0, 23), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 1, Parent = rightRow })
-	local trophyRow = Ui.new("TextButton", { Name = "Row", Text = "", AutoButtonColor = false, ZIndex = 2, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -3), Size = UDim2.fromOffset(0, 23), AutomaticSize = Enum.AutomaticSize.X, Parent = trophyShadow }, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
-		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 10) }),
+	-- Trophies first (far left), as tall as the keys beside it and on their centre line (Ui.hudTile).
+	local tile = Ui.HUD_TILE
+	local trophySlot = Ui.new("Frame", { Name = "TrophySlot", Size = UDim2.fromOffset(60, tile + 8), BackgroundTransparency = 1, LayoutOrder = -10, Parent = rightRow })
+	local trophyShadow = Ui.pill({ Name = "Trophies", Position = UDim2.fromOffset(0, 5.5), Size = UDim2.fromOffset(0, tile), AutomaticSize = Enum.AutomaticSize.X, Parent = trophySlot }, 12)
+	local trophyRow = Ui.new("TextButton", { Name = "Row", Text = "", AutoButtonColor = false, ZIndex = 2, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -3), Size = UDim2.fromOffset(0, tile), AutomaticSize = Enum.AutomaticSize.X, Parent = trophyShadow }, {
+		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 12) }),
 	})
-	Icons.draw("trophy", trophyRow, 16, Ui.WHITE).LayoutOrder = 1
-	local trophyText = Ui.text({ Text = "0", TextSize = 17, Size = UDim2.fromOffset(0, 23), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, Shadow = 2, ShadowColor = Ui.BLACK, ShadowTransparency = 0.55, Parent = trophyRow })
+	Icons.draw("trophy", trophyRow, 22, Ui.WHITE).LayoutOrder = 1
+	local trophyText = Ui.text({ Text = "0", TextSize = 22, Size = UDim2.fromOffset(0, tile), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, Shadow = 2, ShadowColor = Ui.BLACK, ShadowTransparency = 0.55, Parent = trophyRow })
 	trophyRow.Activated:Connect(function()
 		openPanel("friends", "leaders")
 	end)
 	TapTip.hold(trophyRow, "Leaderboards")
-	-- 9 + trophy 16 + 5 + words + 10.
-	fitPill(trophyShadow, trophyRow, trophyText, 40)
+	-- 10 + trophy 22 + 6 + words + 12.
+	fitPill(trophyShadow, trophyRow, trophyText, 50)
+	local function fitSlot()
+		trophySlot.Size = UDim2.fromOffset(trophyShadow.Size.X.Offset, tile + 8)
+	end
+	trophyShadow:GetPropertyChangedSignal("Size"):Connect(fitSlot)
+	fitSlot()
 	-- Sound on/off: mutes the game's sounds (they play through the Cartopia sound group).
 	local soundGroup = SoundService:FindFirstChild("Cartopia") or Ui.new("SoundGroup", { Name = "Cartopia", Volume = 1, Parent = SoundService })
-	local soundSlot = Ui.new("Frame", { Size = UDim2.fromOffset(40, 43), BackgroundTransparency = 1, LayoutOrder = 10, Parent = rightRow })
-	local _, soundFace = Ui.button({ Name = "Sound", Position = UDim2.fromOffset(2.5, 5.5), Size = UDim2.fromOffset(35, 35), Parent = soundSlot }, "white", nil, { radius = 12, stroke = 2.5, drop = 3, split = 0.5, flat = true })
-	local soundOn = Icons.draw("soundOn", soundFace, 21, Ui.BLUE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-	local soundOff = Icons.draw("soundOff", soundFace, 21, Ui.BLUE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	local _, soundFace = Ui.hudTile(rightRow, "SoundSlot", 10)
+	soundFace.Name = "Sound"
+	local soundOn = Ui.text({ Name = "On", Text = "🔊", TextSize = 24, Size = UDim2.fromScale(1, 1), Parent = soundFace })
+	local soundOff = Ui.text({ Name = "Off", Text = "🔇", TextSize = 24, Size = UDim2.fromScale(1, 1), Parent = soundFace })
 	soundOff.Visible = false
 	soundFace.Activated:Connect(function()
 		local muted = not soundOff.Visible
@@ -748,7 +756,7 @@ function Hud.start()
 		fuelButton.Visible = on("fuel")
 		fuelSub.Visible = on("fuel")
 		carsShadow.Visible = not visiting and on("cars")
-		trophyShadow.Visible = on("trophies")
+		trophySlot.Visible = on("trophies")
 		shopButton.Visible = on("shop")
 		carsButton.Visible = on("cars")
 		editButton.Visible = on("edit")
