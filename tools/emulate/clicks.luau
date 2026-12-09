@@ -2371,7 +2371,12 @@ do
 	local RollOdds = emu.require(RS.Shared.RollOdds)
 	local function tab(id)
 		local b = panel:FindFirstChild("Kinds", true):FindFirstChild(id, true)
-		signalFor(if b:IsA("GuiButton") then b else b:FindFirstChildWhichIsA("GuiButton", true), "Activated"):Fire()
+		if b and not b:IsA("GuiButton") then
+			b = b:FindFirstChildWhichIsA("GuiButton", true)
+		end
+		if b then
+			signalFor(b, "Activated"):Fire()
+		end
 		Emu.resumeWaits()
 	end
 	local function rollNow(r)
@@ -2385,14 +2390,25 @@ do
 	if list then
 		list.CanvasPosition = roblox.Vector2.new(0, 0)
 	end
-	tab("skins")
-	local c = RollOdds.chances(Emu.rollsDesk:luckOf(1).total, "skins")
-	rollNow(c.legendary.car * 0.5)
+	-- One roll gives anything: the scripted number picks the kind and tier (RollOdds.rollAll's order:
+	-- cars, skins, auras; rarest first in each).
+	local function at(kind, tierId)
+		local c = RollOdds.chancesAll(Emu.rollsDesk:luckOf(1).total)
+		local u = 0
+		for _, k in RollOdds.KINDS do
+			for _, t in RollOdds.tiersOf(k) do
+				if k == kind and t.id == tierId then
+					return u + c[k][t.id].tier * 0.5
+				end
+				u += c[k][t.id].tier
+			end
+		end
+	end
+	rollNow(at("skins", "legendary"))
 	shot("panel-roll-skin", nil)
 	assert(Emu.rollsDesk:info(1).rolls == 35, "the skin roll wasn't spent")
 	tab("auras")
-	local a = RollOdds.chances(Emu.rollsDesk:luckOf(1).total, "auras")
-	rollNow(a.divine.car + a.celestial.car + a.mythic.car * 0.5)
+	rollNow(at("auras", "mythic"))
 	shot("panel-roll-aura", nil)
 	assert(Emu.rollsDesk:info(1).auras.galaxy == 1, "no Galaxy aura")
 	local halo = panel:FindFirstChild("AuraList", true):FindFirstChild("halo", true)

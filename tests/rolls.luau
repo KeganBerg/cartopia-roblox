@@ -427,4 +427,66 @@ return function(test)
 		g.rolls:join(1)
 		assert(g.rolls:info(1).aura == "crown" and g.rolls:info(1).auras.crown == 2, "aura saved")
 	end)
+
+	test("rolls: one roll for everything keeps every 1 in X and fills the rest by kind", function()
+		local c = RollOdds.chancesAll(1)
+		local sum, fill = 0, 0
+		for _, kind in RollOdds.KINDS do
+			local tiers = RollOdds.tiersOf(kind)
+			for _, t in tiers do
+				sum += c[kind][t.id].tier
+				if t.x > 0 then
+					assert(math.abs(c[kind][t.id].car - 1 / t.x) < 1e-12, `{kind} {t.id}`)
+					assert(RollOdds.baseXAll(t, kind) == t.x)
+				end
+			end
+			fill += c[kind][tiers[#tiers].id].tier
+		end
+		assert(math.abs(sum - 1) < 1e-9, "sums to 1")
+		local glow = c.auras.common.tier
+		assert(math.abs(c.cars.common.tier / fill - RollOdds.FILL.cars) < 1e-9 and math.abs(glow / fill - RollOdds.FILL.auras) < 1e-9, "fill shares")
+		-- Luck still divides X, and the cap never takes more than the whole roll.
+		assert(math.abs(RollOdds.chancesAll(5).cars.legendary.car - 5 / 25000) < 1e-12)
+		local big = RollOdds.chancesAll(100)
+		local s2 = 0
+		for _, kind in RollOdds.KINDS do
+			for _, t in RollOdds.tiersOf(kind) do
+				s2 += big[kind][t.id].tier
+				assert(big[kind][t.id].tier >= 0)
+			end
+		end
+		assert(math.abs(s2 - 1) < 1e-9, "x100 sums to 1")
+		-- Many rolls land near those odds.
+		local rand = seeded(11)
+		local n, hits = 200000, {}
+		for _ = 1, n do
+			local kind, _, t = RollOdds.rollAll(1, rand)
+			hits[kind .. t.id] = (hits[kind .. t.id] or 0) + 1
+		end
+		for _, k in { { "cars", "uncommon" }, { "auras", "uncommon" }, { "skins", "rare" }, { "cars", "common" } } do
+			local want = c[k[1]][k[2]].tier
+			local got = (hits[k[1] .. k[2]] or 0) / n
+			assert(math.abs(got - want) < want * 0.05, `{k[1]} {k[2]}: {got} vs {want}`)
+		end
+	end)
+
+	test("rolls: the one roll gives cars, skins and auras, and a full Lucky Meter gives an Epic+ car", function()
+		local f = fake({ rand = seeded(3) })
+		f.rolls:join(1)
+		f.rolls:addRolls(1, 100)
+		local kinds = {}
+		for _ = 1, 60 do
+			f.rolls.last[1] = nil
+			local got = f.rolls:roll(1, "all")
+			assert(got, "rolled")
+			kinds[got.kind] = true
+			assert(got.x >= 1 and got.now >= 1)
+		end
+		assert(kinds.cars and kinds.skins and kinds.auras, "all three kinds come out")
+		f.rolls.records[1].dry = RollOdds.PITY
+		f.rolls.last[1] = nil
+		local p = f.rolls:roll(1, "all")
+		assert(p.kind == "cars" and p.pity and p.x >= 2500, "meter: an Epic-or-rarer car")
+		assert(f.rolls:info(1).dry == 0, "meter emptied")
+	end)
 end

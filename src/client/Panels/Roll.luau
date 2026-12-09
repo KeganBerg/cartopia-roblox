@@ -195,13 +195,10 @@ function Roll.open(ctx: any): Instance
 	local info: any = nil
 	local rolling = false
 	local auto = false
-	-- What the machine rolls: "cars", "skins" or "auras" (each roll spends one from the same stash).
+	-- Every roll can be a car, a skin or an aura (RollOdds.rollAll); `kind` is only which odds
+	-- the table shows.
 	local kind = "cars"
 	local setKind: (string) -> ()
-	local tabRow = Ui.new("Frame", { Name = "Kinds", LayoutOrder = 0, Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, Parent = list })
-	Ui.tabs(tabRow, KINDS, kind, function(id: string)
-		setKind(id)
-	end, { size = UDim2.fromScale(1, 1) })
 
 	-- ── The stage: the reel, then the car ───────────────────────────────────────────────────
 	local stage = Ui.new("Frame", { Name = "Stage", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 236), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = list }, {
@@ -289,14 +286,13 @@ function Roll.open(ctx: any): Instance
 	end)
 	local result = Ui.text({ Name = "Result", Text = "", Body = true, TextSize = 14, TextColor3 = RED, TextWrapped = true, LayoutOrder = 4, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Visible = false, Parent = list })
 
-	-- ── Your auras (Auras tab): wear one, see how many of each ─────────────────────────────
-	local auraHead = Ui.text({ Text = "✨ Your auras", TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 5, Size = UDim2.new(1, 0, 0, 24), Visible = false, Parent = list })
-	local auraCard = Ui.new("Frame", { Name = "AuraList", LayoutOrder = 6, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Ui.WHITE, Visible = false, Parent = list }, {
-		Ui.corner(14),
-		Ui.stroke(2, Ui.EDGE),
-		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }),
-		Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+	-- ── Your auras: a grid of glowing orbs; tap one you own to wear it ─────────────────────
+	local auraArt: (string, Color3, number) -> Frame
+	local auraHead = Ui.text({ Text = "✨ Auras", TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 15, Size = UDim2.new(1, 0, 0, 24), Parent = list })
+	local auraCard = Ui.new("Frame", { Name = "AuraList", LayoutOrder = 16, Size = UDim2.new(1, 0, 0, 0), BackgroundTransparency = 1, Parent = list }, {
+		Ui.new("UIGridLayout", { CellSize = UDim2.new(0.25, -6, 0, 100), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
+	local _ = auraHead
 	local wear: (string?) -> ()
 	local auraSeen = ""
 	local function drawAuras()
@@ -310,36 +306,53 @@ function Roll.open(ctx: any): Instance
 		end
 		auraSeen = key
 		for _, c in auraCard:GetChildren() do
-			if c:IsA("Frame") or c:IsA("TextLabel") then
+			if c:IsA("GuiObject") then
 				c:Destroy()
 			end
 		end
 		local tiers = RollOdds.tiersOf("auras")
 		local n = 0
-		for ti = #tiers, 1, -1 do
+		for ti = 1, #tiers do
 			local t = tiers[ti]
 			for _, id in t.cars do
 				n += 1
 				local have = (info.auras or {})[id] or 0
-				local look = Auras.LOOKS[id]
-				local row = Ui.new("Frame", { Name = id, LayoutOrder = n, Size = UDim2.new(1, 0, 0, 46), BackgroundTransparency = 1, Parent = auraCard })
-				local dot = Ui.new("Frame", { Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(0, 3), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = if have > 0 then 0 else 0.6, Parent = row }, { Ui.round(), Ui.stroke(2, Color3.fromHex(t.color)) })
-				if look then
-					Ui.new("UIGradient", { Color = Auras.seq(look.colors), Rotation = 45, Parent = dot })
+				local on = info.aura == id
+				local color = Color3.fromHex(t.color)
+				local tile = Ui.new("TextButton", { Name = id, Text = "", AutoButtonColor = false, LayoutOrder = n, BackgroundColor3 = if on then Color3.fromHex("#fff7d6") else Ui.WHITE, Parent = auraCard }, {
+					Ui.corner(14),
+					Ui.stroke(if on then 3 else 2, if on then GOLD else color, if have > 0 then 0 else 0.5),
+				})
+				tile:SetAttribute("Flat", true)
+				local orb = auraArt(id, color, 40)
+				orb.Position = UDim2.new(0.5, 0, 0, 32)
+				orb.Parent = tile
+				if have == 0 then
+					orb.Visible = false
+					Ui.text({ Text = "🔒", TextSize = 24, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 32), Size = UDim2.fromOffset(40, 40), TextTransparency = 0.3, Parent = tile })
 				end
-				Ui.text({ Text = if have > 0 then "✨" else "🔒", TextSize = 18, Size = UDim2.fromScale(1, 1), Parent = dot })
-				local name = itemName("auras", id)
-				Ui.text({ Text = if have > 1 then `{name}  x{have}` else name, TextSize = 16, TextColor3 = if have > 0 then Ui.INK else Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(48, 2), Size = UDim2.new(1, -170, 0, 20), Parent = row })
-				local luck = if (t.luck or 1) > 1 then `+{math.floor((t.luck - 1) * 100 + 0.5)}% luck · ` else ""
-				Ui.text({ Text = `{t.name} · {luck}{chanceText(RollOdds.chances(1, "auras")[t.id].car)}`, Body = true, TextSize = 12, TextColor3 = Color3.fromHex(t.color):Lerp(Ui.INK, 0.4), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(48, 22), Size = UDim2.new(1, -170, 0, 16), Parent = row })
+				Ui.text({ Text = itemName("auras", id), TextSize = 12, TextScaled = true, TextColor3 = if have > 0 then Ui.INK else Ui.MUTED, Position = UDim2.fromOffset(4, 62), Size = UDim2.new(1, -8, 0, 15), Parent = tile })
+				Ui.text({
+					Name = "State",
+					Text = if on then "✅ ON" elseif have > 1 then `x{have}` elseif have > 0 then "" else chanceShort(RollOdds.chancesAll(1).auras[t.id].car),
+					Body = true,
+					Weight = "heavy",
+					TextSize = 12,
+					TextColor3 = if on then GREEN else color:Lerp(Ui.INK, 0.4),
+					Position = UDim2.fromOffset(4, 79),
+					Size = UDim2.new(1, -8, 0, 15),
+					Parent = tile,
+				})
 				if have > 0 then
-					local on = info.aura == id
-					Ui.buy({ Name = "Wear", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(112, 36), Parent = row }, if on then "Take off" else "Wear", if on then "navy" else "green", function()
+					-- (Named "Wear": the click test finds it.)
+					local hit = Ui.new("TextButton", { Name = "Wear", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = tile })
+					hit.Activated:Connect(function()
 						wear(if on then nil else id)
-					end, 14)
+					end)
 				end
 			end
 		end
+		auraCard.Size = UDim2.new(1, 0, 0, math.ceil(n / 4) * 108 - 8)
 	end
 
 	-- ── Potions: four tiles in a row; where they come from sits behind the "i" button ──────
@@ -430,6 +443,10 @@ function Roll.open(ctx: any): Instance
 		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }),
 		Ui.new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
+	local kindRow = Ui.new("Frame", { Name = "Kinds", LayoutOrder = -1, Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, Parent = oddsCard })
+	Ui.seg(kindRow, { Size = UDim2.new(1, 0, 0, 34) }, KINDS, kind, function(id: string)
+		setKind(id)
+	end)
 	local oddsHead = Ui.new("Frame", { Name = "Columns", LayoutOrder = 0, Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, Parent = oddsCard })
 	Ui.text({ Text = "Base", Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -112, 0, 0), Size = UDim2.fromOffset(104, 16), Parent = oddsHead })
 	Ui.text({ Text = "🍀 You", Body = true, Weight = "heavy", TextSize = 12, TextColor3 = GREEN, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(104, 16), Parent = oddsHead })
@@ -455,7 +472,7 @@ function Roll.open(ctx: any): Instance
 			if kind == "auras" and (t.luck or 1) > 1 then
 				Ui.text({ Text = `+{math.floor((t.luck - 1) * 100 + 0.5)}% luck`, Body = true, Weight = "heavy", TextSize = 12, TextColor3 = GREEN, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(112, 6), Size = UDim2.fromOffset(80, 16), Parent = row })
 			end
-			Ui.text({ Text = chanceShort(RollOdds.chances(1, kind)[t.id].car), Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -112, 0, 5), Size = UDim2.fromOffset(104, 18), Parent = row })
+			Ui.text({ Text = chanceShort(RollOdds.chancesAll(1)[kind][t.id].car), Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -112, 0, 5), Size = UDim2.fromOffset(104, 18), Parent = row })
 			nowLabels[t.id] = Ui.text({ Text = "", Body = true, Weight = "heavy", TextSize = 14, TextColor3 = GREEN, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 5), Size = UDim2.fromOffset(104, 18), Parent = row })
 			if tall then
 				local names = {}
@@ -466,7 +483,7 @@ function Roll.open(ctx: any): Instance
 			end
 		end
 		if info then
-			local c = RollOdds.chances(info.luck.total, kind)
+			local c = RollOdds.chancesAll(info.luck.total)[kind]
 			for id, l in nowLabels do
 				l.Text = chanceShort(c[id].car)
 			end
@@ -557,10 +574,7 @@ function Roll.open(ctx: any): Instance
 		end
 		local dry, pity = info.dry or 0, info.pity or 300
 		meterFill.Size = UDim2.fromScale(math.clamp(dry / pity, 0, 1), 1)
-		if kind ~= "cars" then
-			meterLabel.Text = "🔮 Lucky Meter (cars)"
-			meterCount.Text = `{dry} / {pity}`
-		elseif dry >= pity then
+		if dry >= pity then
 			meterLabel.Text = "🔮 FULL! Next: Epic+"
 			meterCount.Text = `{pity} / {pity}`
 		else
@@ -585,7 +599,7 @@ function Roll.open(ctx: any): Instance
 			c.empty.Visible = n == 0
 		end
 		drawAuras()
-		local c = RollOdds.chances(luck.total, kind)
+		local c = RollOdds.chancesAll(luck.total)[kind]
 		for id, l in nowLabels do
 			l.Text = chanceShort(c[id].car)
 		end
@@ -610,7 +624,7 @@ function Roll.open(ctx: any): Instance
 	-- An aura: a glowing orb in its colours whose light turns, a halo that breathes, and three
 	-- sparks circling it (one mover for every orb in the menu).
 	local orbs: { any } = {}
-	local function auraArt(id: string, color: Color3, size: number): Frame
+	auraArt = function(id: string, color: Color3, size: number): Frame
 		local look = Auras.LOOKS[id]
 		local colors = if look then look.colors else { "#ffffff" }
 		local root = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1 })
@@ -737,7 +751,7 @@ function Roll.open(ctx: any): Instance
 			tile.stroke.Color = color
 			tile.band.BackgroundColor3 = color
 			tile.frame.BackgroundColor3 = color
-			art(what, it.id, it.tier, it.look).Parent = tile.frame
+			art(it.kind or what, it.id, it.tier, it.look).Parent = tile.frame
 		end
 		reelItems = items
 		reelKind = what
@@ -747,11 +761,13 @@ function Roll.open(ctx: any): Instance
 		strip.Position = UDim2.new(0.5, -TILE / 2 - (at - 1) * STEP, 0, 4)
 	end
 	-- A strip of random tiles from every tier (rare ones too, so the reel teases big pulls).
-	local function randomItems(what: string): { any }
+	local function randomItems(_what: string?): { any }
 		local pool = {}
-		for _, t in RollOdds.tiersOf(what) do
-			for _, m in t.cars do
-				table.insert(pool, { id = m, tier = t })
+		for _, k in RollOdds.KINDS do
+			for _, t in RollOdds.tiersOf(k) do
+				for _, m in t.cars do
+					table.insert(pool, { id = m, tier = t, kind = k })
+				end
 			end
 		end
 		local items = {}
@@ -768,7 +784,7 @@ function Roll.open(ctx: any): Instance
 			thumb = nil
 		end
 		setGlow(nil, false)
-		fillStrip(kind, randomItems(kind))
+		fillStrip("all", randomItems())
 		centre = 3
 		placeStrip(centre)
 		reel.Visible = true
@@ -801,7 +817,7 @@ function Roll.open(ctx: any): Instance
 		-- A fresh strip with the pull on its tile; the tiles in the window now stay where they are.
 		local items = randomItems(what)
 		local from = 3
-		if reelKind == what then
+		if reelKind == "all" then
 			for d = -2, 2 do
 				local it = reelItems[centre + d]
 				if it then
@@ -809,8 +825,8 @@ function Roll.open(ctx: any): Instance
 				end
 			end
 		end
-		items[REEL_WIN] = { id = got.model, tier = tier, look = got }
-		fillStrip(what, items)
+		items[REEL_WIN] = { id = got.model, tier = tier, look = got, kind = what }
+		fillStrip("all", items)
 		placeStrip(from)
 		reel.Visible = true
 		window.Visible = true
@@ -834,7 +850,7 @@ function Roll.open(ctx: any): Instance
 			if idx ~= last then
 				last = idx
 				local it = items[idx]
-				nameLabel.Text = itemName(what, it.id)
+				nameLabel.Text = itemName(it.kind or what, it.id)
 				tierLabel.Text = string.upper(it.tier.name)
 				tierLabel.TextColor3 = Color3.fromHex(it.tier.color)
 				nameLabel.TextColor3 = Ui.WHITE
@@ -866,7 +882,7 @@ function Roll.open(ctx: any): Instance
 		nameLabel.Text = title
 		nameLabel.TextColor3 = color
 		if got.x < 2 then
-			oddsLabel.Text = `{chanceText(RollOdds.chances(1, what)[tier.id].car)} of rolls`
+			oddsLabel.Text = `{chanceText(RollOdds.chancesAll(1)[what][tier.id].car)} of rolls`
 		else
 			oddsLabel.Text = `1 in {RollOdds.short(got.x)}`
 		end
@@ -987,7 +1003,7 @@ function Roll.open(ctx: any): Instance
 		if list.CanvasPosition.Y > 0 then
 			list.CanvasPosition = Vector2.new(0, 0)
 		end
-		local ok, got = Remote.social("roll", kind, true)
+		local ok, got = Remote.social("roll", "all", true)
 		if not alive then
 			rolling = false
 			return
@@ -1033,12 +1049,6 @@ function Roll.open(ctx: any): Instance
 		kind = id
 		drawOdds()
 		shinyNote.Visible = kind == "cars"
-		auraHead.Visible = kind == "auras"
-		auraCard.Visible = kind == "auras"
-		oddsLabel.Text = ""
-		if not rolling then
-			idleReel()
-		end
 		draw()
 	end
 

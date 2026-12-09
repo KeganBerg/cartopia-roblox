@@ -314,6 +314,77 @@ function RollOdds.roll(luck: number, rand: () -> number, atLeast: string?, pool:
 	return pick.cars[math.floor(rand() * #pick.cars) + 1], pick
 end
 
+-- ── One roll for everything (Kegan, 2026-12-09: "Keep every 1 in X the same") ─────────────
+-- Each roll checks every car, skin and aura above the commonest tier of its kind at its own
+-- "1 in X" (luck divides X), rarest first; if none hits, the rest of the roll is a Common car, a
+-- Rare skin or a Glow aura, shared out by FILL.
+RollOdds.KINDS = { "cars", "skins", "auras" }
+RollOdds.FILL = { cars = 0.6, skins = 0.25, auras = 0.15 } :: { [string]: number }
+
+-- The exact chance of each tier of each kind on one roll at this luck:
+-- { [kind] = { [tierId] = { tier = p, car = p } } }.
+function RollOdds.chancesAll(luck: number): { [string]: { [string]: { tier: number, car: number } } }
+	local rare = {}
+	for _, kind in RollOdds.KINDS do
+		for _, t in tiersOf(kind) do
+			if t.x > 0 then
+				table.insert(rare, { kind = kind, t = t })
+			end
+		end
+	end
+	-- Rarest first (a steady order for ties).
+	table.sort(rare, function(a, b)
+		if a.t.x ~= b.t.x then
+			return a.t.x > b.t.x
+		end
+		return a.kind < b.kind
+	end)
+	local out: { [string]: { [string]: { tier: number, car: number } } } = { cars = {}, skins = {}, auras = {} }
+	local left = 1
+	for _, r in rare do
+		local n = #r.t.cars
+		local p = math.min(left, n * luck / r.t.x)
+		out[r.kind][r.t.id] = { tier = p, car = p / n }
+		left -= p
+	end
+	for _, kind in RollOdds.KINDS do
+		local tiers = tiersOf(kind)
+		local t = tiers[#tiers]
+		local p = left * RollOdds.FILL[kind]
+		out[kind][t.id] = { tier = p, car = p / #t.cars }
+	end
+	return out
+end
+
+-- The shown base "1 in X" of an item on the one roll: its tier's X, or the fill's real share.
+function RollOdds.baseXAll(t: Tier, kind: string): number
+	if t.x > 0 then
+		return t.x
+	end
+	return RollOdds.oneIn(RollOdds.chancesAll(1)[kind][t.id].car)
+end
+
+-- One roll for everything. Returns the kind, the item and its tier.
+function RollOdds.rollAll(luck: number, rand: () -> number): (string, string, Tier)
+	local c = RollOdds.chancesAll(luck)
+	local u = rand()
+	local all = {}
+	for _, kind in RollOdds.KINDS do
+		for _, t in tiersOf(kind) do
+			table.insert(all, { kind = kind, t = t, p = c[kind][t.id].tier })
+		end
+	end
+	local pick = all[#all]
+	for _, e in all do
+		if u < e.p then
+			pick = e
+			break
+		end
+		u -= e.p
+	end
+	return pick.kind, pick.t.cars[math.floor(rand() * #pick.t.cars) + 1], pick.t
+end
+
 -- Whether a roll drops a potion (each checked on its own, rarest first; at most one).
 function RollOdds.drop(rand: () -> number): string?
 	for i = #RollOdds.POTIONS, 1, -1 do
