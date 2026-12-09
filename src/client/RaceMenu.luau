@@ -509,33 +509,60 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			-- Each mode has its own place: Campaign the town's back streets, the Pro Tour a stadium,
 			-- the Grand Prix a podium under falling confetti (drawn once the ground is down).
 			if o.kind == "streets" then
-				-- Shops and flats crowding both sides of the street, lit windows, a awning or two.
-				local FRONTS = { "#e9a66b", "#d8735a", "#f3d49a", "#b9664c", "#c7b3e6", "#8fc1d9", "#f0b8c4" }
+				-- Shops and flats down both sides of the street: tall at the card's edges, smaller
+				-- toward the far end, each with a shaded side wall facing the road, a cornice, rows of
+				-- windows, a shop window and door on the ground floor, an awning or a roof tank.
+				local FRONTS = { "#e9a66b", "#d8735a", "#f3d49a", "#b9664c", "#c7b3e6", "#8fc1d9", "#f0b8c4", "#a5d6a7" }
+				local WIDE = { 0.15, 0.12, 0.095, 0.075 }
+				local TALL = { 1.08, 0.86, 0.68, 0.52 }
+				local AWN = { "#e53935", "#1e88e5", "#43a047", "#fb8c00" }
 				for side = 0, 1 do
-					local x0 = if side == 0 then 0 else 0.58
-					for i = 0, 4 do
-						local k = side * 5 + i
-						local bw = 0.09 + ((k * 0.37) % 1) * 0.03
-						local bh = 0.5 + ((k * 0.61) % 1) * 0.55
-						local bx = x0 + i * 0.085
-						local front = Color3.fromHex(FRONTS[k % #FRONTS + 1])
+					local x = -0.02
+					for i = 1, 4 do
+						local k = side * 4 + i
+						local bw, bh = WIDE[i], horizon * TALL[i]
+						local front = Color3.fromHex(FRONTS[(k * 3) % #FRONTS + 1])
 						if night then
 							front = front:Lerp(Color3.fromHex("#1b2140"), 0.55)
 						end
-						local b = Ui.new("Frame", { Name = "Shop", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(bx, horizon + 0.03), Size = UDim2.new(bw, 0, horizon * bh, 0), BorderSizePixel = 0, BackgroundColor3 = front, ZIndex = 4, Parent = face })
-						-- A flat roof edge and two columns of windows.
-						Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 3), BorderSizePixel = 0, BackgroundColor3 = front:Lerp(Ui.BLACK, 0.3), Parent = b })
-						for wy = 0, 2 do
-							for wx = 0, 1 do
-								Ui.new("Frame", { Position = UDim2.fromScale(0.2 + wx * 0.38, 0.2 + wy * 0.24), Size = UDim2.fromScale(0.22, 0.13), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex(if night or (k + wy + wx) % 3 == 0 then "#ffe9a8" else "#cfe8ff"), BackgroundTransparency = 0.05, Parent = b })
+						local dark = front:Lerp(Ui.BLACK, 0.32)
+						local left = if side == 0 then x else 1 - x - bw
+						local b = Ui.new("Frame", { Name = "Shop", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(left, horizon + 0.03), Size = UDim2.fromScale(bw, bh), BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = face })
+						Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(front:Lerp(Ui.WHITE, 0.12), front:Lerp(Ui.BLACK, 0.08)), Parent = b })
+						-- The side wall facing the road, in shade.
+						Ui.new("Frame", { Name = "Side", AnchorPoint = Vector2.new(if side == 0 then 0 else 1, 1), Position = UDim2.fromScale(if side == 0 then 1 else 0, 1), Size = UDim2.new(0.16, 0, 0.94, 0), BorderSizePixel = 0, BackgroundColor3 = dark, Parent = b })
+						-- Cornice along the top.
+						Ui.new("Frame", { Name = "Cornice", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(1.06, 0, 0.06, 2), BorderSizePixel = 0, BackgroundColor3 = dark, Parent = b })
+						-- Windows above the shop: two or three columns, frames and a sill.
+						local cols = if i <= 2 then 3 else 2
+						local rows = if i == 1 then 3 elseif i <= 3 then 2 else 1
+						for wy = 0, rows - 1 do
+							for wx = 0, cols - 1 do
+								local lit = night or (k + wy * 2 + wx) % 4 == 0
+								local w = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale((wx + 0.5) / cols * 0.84 + (if side == 0 then 0 else 0.16), 0.14 + wy * 0.2), Size = UDim2.fromScale(0.5 / cols, 0.12), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex(if lit then "#ffe9a8" else "#bcdcf5"), Parent = b }, { Ui.stroke(1, dark) })
+								Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 1), Size = UDim2.new(1.2, 0, 0, 2), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#fdf6ec"), Parent = w })
 							end
 						end
-						if (k % 3) == 1 then
-							local aw = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.new(1.1, 0, 0.12, 0), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#e53935"), Parent = b })
-							Ui.new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromHex("#e53935")), ColorSequenceKeypoint.new(0.49, Color3.fromHex("#e53935")), ColorSequenceKeypoint.new(0.5, Ui.WHITE), ColorSequenceKeypoint.new(1, Ui.WHITE) }), Parent = aw })
+						-- Ground floor: a dark shop window and a door.
+						local shopX = if side == 0 then 0.06 else 0.22
+						Ui.new("Frame", { Name = "Window", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(shopX, 0.97), Size = UDim2.fromScale(0.46, 0.2), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex(if night then "#ffd98a" else "#2f4a66"), Parent = b }, { Ui.stroke(1, dark) })
+						Ui.new("Frame", { Name = "Door", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(shopX + 0.52, 0.97), Size = UDim2.fromScale(0.18, 0.24), BorderSizePixel = 0, BackgroundColor3 = dark:Lerp(Ui.BLACK, 0.3), Parent = b })
+						if k % 2 == 1 then
+							-- A striped awning over the shop.
+							local c = Color3.fromHex(AWN[(k // 2) % #AWN + 1])
+							local aw = Ui.new("Frame", { Name = "Awning", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(shopX - 0.04, 0.75), Size = UDim2.fromScale(0.58, 0.08), BorderSizePixel = 0, BackgroundColor3 = c, Parent = b })
+							for st = 0, 2 do
+								Ui.new("Frame", { Position = UDim2.fromScale((st * 2 + 1) / 6, 0), Size = UDim2.fromScale(1 / 6, 1), BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, Parent = aw })
+							end
+						else
+							-- A water tank on the roof.
+							Ui.new("Frame", { Name = "Tank", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(if side == 0 then 0.35 else 0.65, 0), Size = UDim2.new(0.22, 0, 0.12, 0), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex(if night then "#3b3f55" else "#8d6e63"), Parent = b }, { Ui.corner(2) })
 						end
+						x += bw
 					end
 				end
+				-- A pavement kerb along the foot of the buildings.
+				Ui.new("Frame", { Name = "Pavement", Position = UDim2.fromScale(0, horizon + 0.02), Size = UDim2.new(1, 0, 0, 3), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex(if night then "#555a70" else "#eee4d2"), ZIndex = 9, Parent = face })
 			elseif o.kind == "stadium" then
 				-- A grandstand along the horizon: a roof, three tiers of crowd, floodlights at the ends.
 				local standTop = horizon - 0.15
@@ -544,12 +571,12 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 				local CROWD = { "#ff6b6b", "#ffd54f", "#4fc3f7", "#ffffff", "#81c784", "#ba68c8", "#ff8a65" }
 				for row = 0, 1 do
 					Ui.new("Frame", { Position = UDim2.fromScale(0, 0.08 + row * 0.42), Size = UDim2.new(1, 0, 0, 1), BorderSizePixel = 0, BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.7, Parent = stand })
-					for i = 0, 21 do
-						local c = Color3.fromHex(CROWD[(i * 3 + row * 5) % #CROWD + 1])
-						Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale((i + 0.5 + (row % 2) * 0.5) / 22, 0.3 + row * 0.4), Size = UDim2.fromOffset(4, 4), BorderSizePixel = 0, BackgroundColor3 = if night then c:Lerp(Ui.BLACK, 0.35) else c, Parent = stand }, { Ui.round() })
+					for i = 0, 13 do
+						local c = Color3.fromHex(CROWD[(i * 3 + row * 5) % #CROWD + 1]):Lerp(Color3.fromHex("#4a5370"), 0.35)
+						Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale((i + 0.5 + (row % 2) * 0.5) / 14, 0.3 + row * 0.4), Size = UDim2.fromOffset(4, 4), BorderSizePixel = 0, BackgroundColor3 = if night then c:Lerp(Ui.BLACK, 0.35) else c, Parent = stand }, { Ui.round() })
 					end
 				end
-				for _, fx in { 0.06, 0.94 } do
+				for _, fx in { 0.06 } do
 					local pole = Ui.new("Frame", { Name = "Floodlight", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(fx, horizon), Size = UDim2.new(0, 3, horizon * 0.75, 0), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#2c3348"), ZIndex = 4, Parent = face })
 					Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(16, 7), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#fff7d1"), Parent = pole }, { Ui.corner(2), Ui.stroke(1.5, Color3.fromHex("#2c3348")) })
 					Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(40, 40), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#fff3c4"), BackgroundTransparency = if night then 0.55 else 0.8, ZIndex = 0, Parent = pole }, { Ui.round() })
@@ -857,7 +884,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			-- The words sit above the button on a phone, beside it on wider screens; the cars
 			-- stand on the right, above the button.
 			local foot = if phone then PAD + BTN_H + 8 else PAD
-			local carsAt = { h = lh, big = true, carsBottom = PAD + BTN_H + 6, carsH = 0.4, slots = { { x = 0.6, w = 0.24 }, { x = 0.82, w = 0.24 } }, fade = lh - 40 }
+			local carsAt = { h = lh, big = true, carsBottom = PAD + BTN_H + 6, carsH = 0.4, slots = { { x = 0.6, w = 0.24 }, { x = 0.82, w = 0.24 } }, fade = 128 }
 			local hero: { [string]: any }
 			if pick == "campaign" and list and nextRace and rv then
 				local ch = list[ci]
