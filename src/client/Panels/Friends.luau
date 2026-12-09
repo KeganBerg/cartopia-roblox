@@ -31,8 +31,9 @@ local INVITE_GEMS = 100
 local INVITE_LEVEL = 10
 Friends.id = "friends"
 
-local ROW_H = 58
-local GAP = 6
+local ROW_H = 80
+local GAP = 8
+local SUB = Color3.fromHex("#37506a")
 local HELPS_PER_TOWN = 5
 
 -- The web's Avatar: a coloured circle with the name's first letter (hue from the name), under
@@ -42,15 +43,15 @@ local function avatar(parent: Instance, name: string, userId: number?, on: boole
 	for _, c in utf8.codes(name) do
 		hue = (hue * 31 + c) % 360
 	end
-	local holder = Ui.new("Frame", { Name = "Avatar", Position = UDim2.fromOffset(10, (ROW_H - 34) / 2), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Color3.fromHSV(hue / 360, 0.6, 0.85), Parent = parent }, {
+	local holder = Ui.new("Frame", { Name = "Avatar", Position = UDim2.fromOffset(12, (ROW_H - 56) / 2), Size = UDim2.fromOffset(56, 56), BackgroundColor3 = Color3.fromHSV(hue / 360, 0.6, 0.85), Parent = parent }, {
 		Ui.round(),
-		Ui.text({ Text = string.upper(string.sub(name, 1, 1)), TextSize = 18, Size = UDim2.fromScale(1, 1) }),
+		Ui.text({ Text = string.upper(string.sub(name, 1, 1)), TextSize = 28, Size = UDim2.fromScale(1, 1) }),
 	})
 	if userId and userId > 0 then
-		Ui.new("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = `rbxthumb://type=AvatarHeadShot&id={userId}&w=48&h=48`, Parent = holder }, { Ui.round() })
+		Ui.new("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = `rbxthumb://type=AvatarHeadShot&id={userId}&w=60&h=60`, Parent = holder }, { Ui.round() })
 	end
 	if on then
-		Ui.new("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1.05, 1.05), Size = UDim2.fromOffset(12, 12), BackgroundColor3 = Color3.fromHex("#43a047"), ZIndex = 2, Parent = holder }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
+		Ui.new("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1.05, 1.05), Size = UDim2.fromOffset(18, 18), BackgroundColor3 = Color3.fromHex("#43a047"), ZIndex = 2, Parent = holder }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
 	end
 end
 
@@ -59,37 +60,37 @@ end
 type Button = { text: string, kind: string, width: number, onClick: () -> () }
 local function row(list: Instance, order: number, o: { name: string, userId: number?, on: boolean, line: string, badge: string?, dim: boolean?, buttons: { Button }, onTap: (() -> ())? })
 	local r = Ui.new("Frame", { Name = o.name, LayoutOrder = order, Size = UDim2.new(1, 0, 0, ROW_H), BackgroundColor3 = Ui.WHITE, Parent = list }, {
-		Ui.corner(12),
-		Ui.stroke(2, Color3.fromHex("#e0e0e0")),
+		Ui.corner(16),
+		Ui.stroke(3, Ui.EDGE),
 	})
 	if o.onTap then
 		Ui.new("TextButton", { Name = "Open", Text = "", BackgroundTransparency = 1, ZIndex = 0, Size = UDim2.fromScale(1, 1), Parent = r }).Activated:Connect(o.onTap)
 	end
 	avatar(r, o.name, o.userId, o.on)
-	local right = 10
+	local right = 12
 	for _, b in o.buttons do
 		-- Never narrower than a thumb on a phone (icon buttons were 34px: 22px at phone scale).
-		local bw = math.max(b.width, 48)
-		Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -right, 0.5, -1), Size = UDim2.fromOffset(bw, 40), Parent = r }, b.text, b.kind, b.onClick, 15)
+		local bw = math.max(math.round(b.width * 1.2), 58)
+		Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -right, 0.5, -1), Size = UDim2.fromOffset(bw, 50), Parent = r }, b.text, b.kind, b.onClick, 20)
 		right += bw + 8
 	end
 	local ink = if o.dim then Ui.MUTED else Ui.INK
-	Ui.text({ Text = o.name .. (if o.badge then ` {o.badge}` else ""), Body = true, Weight = "heavy", TextSize = 16, TextColor3 = ink, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(54, 10), Size = UDim2.new(1, -54 - right, 0, 20), Parent = r })
-	Ui.text({ Text = o.line, Body = true, TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(54, 30), Size = UDim2.new(1, -54 - right, 0, 17), Parent = r })
+	Ui.text({ Text = o.name .. (if o.badge then ` {o.badge}` else ""), TextSize = 21, TextColor3 = ink, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(80, 12), Size = UDim2.new(1, -80 - right, 0, 28), Parent = r })
+	Ui.text({ Text = o.line, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = SUB, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(80, 42), Size = UDim2.new(1, -80 - right, 0, 22), Parent = r })
 	return r
 end
 
 local function heading(list: Instance, order: number, text: string, small: string?)
-	local h = Ui.new("Frame", { Name = "Heading", LayoutOrder = order, Size = UDim2.new(1, 0, 0, 26), BackgroundTransparency = 1, Parent = list })
-	local w = Ui.textWidth(text, 19)
-	Ui.text({ Text = text, TextSize = 19, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(2, 2), Size = UDim2.new(0, w + 4, 1, 0), Parent = h })
+	local h = Ui.new("Frame", { Name = "Heading", LayoutOrder = order, Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, Parent = list })
+	local w = Ui.textWidth(text, 24)
+	Ui.text({ Text = text, TextSize = 24, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(2, 2), Size = UDim2.new(0, w + 4, 1, 0), Parent = h })
 	if small then
-		Ui.text({ Text = small, Body = true, TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(w + 12, 5), Size = UDim2.new(1, -w - 12, 1, 0), Parent = h })
+		Ui.text({ Text = small, Body = true, Weight = "heavy", TextSize = 17, TextColor3 = SUB, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(w + 14, 4), Size = UDim2.new(1, -w - 12, 1, 0), Parent = h })
 	end
 end
 
 local function note(list: Instance, order: number, text: string)
-	Ui.text({ Name = "Note", Text = text, Body = true, TextSize = 14, TextColor3 = Ui.MUTED, TextWrapped = true, LayoutOrder = order, Size = UDim2.new(1, 0, 0, 34), Parent = list })
+	Ui.text({ Name = "Note", Text = text, Body = true, Weight = "heavy", TextSize = 18, TextColor3 = SUB, TextWrapped = true, LayoutOrder = order, Size = UDim2.new(1, 0, 0, 48), Parent = list })
 end
 
 -- The friendship badge for a player (game/friendship.ts: helps, gifts and postcards add up).
@@ -162,9 +163,9 @@ function Friends.open(ctx: any, arg: any?): Instance
 			return
 		end
 		show(id)
-	end, { position = UDim2.fromOffset(-14, 0), size = UDim2.new(1, 28, 0, 54) })
+	end, { position = UDim2.fromOffset(-14, 0), size = UDim2.new(1, 28, 0, 60), textSize = 18 })
 
-	local list = Ui.scroller({ Name = "List", Position = UDim2.fromOffset(-6, 64), Size = UDim2.new(1, 12, 1, -64), Parent = body })
+	local list = Ui.scroller({ Name = "List", Position = UDim2.fromOffset(-6, 70), Size = UDim2.new(1, 12, 1, -70), Parent = body })
 	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 4), Parent = list })
 	Ui.new("UIListLayout", { Padding = UDim.new(0, GAP), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
 
@@ -208,7 +209,7 @@ function Friends.open(ctx: any, arg: any?): Instance
 		list.CanvasPosition = Vector2.zero
 	end
 	local function drawFriends()
-		local loading = Ui.text({ Name = "Loading", Text = "Finding your friends…", Body = true, TextSize = 15, TextColor3 = Ui.MUTED, LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 40), Parent = list })
+		local loading = Ui.text({ Name = "Loading", Text = "…", TextSize = 32, TextColor3 = SUB, LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 40), Parent = list })
 		task.spawn(function()
 			local rules = Policy.fromAttributes(function(name)
 				return me:GetAttribute(name)
@@ -259,12 +260,12 @@ function Friends.open(ctx: any, arg: any?): Instance
 			if canInvite then
 				-- Invite rewards (server/Invites, the web's lib/invite.ts): both get the gems once a
 				-- new player who joins from the invite reaches the level.
-				local holder = Ui.new("Frame", { Name = "Invite", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 46), BackgroundTransparency = 1, Parent = list })
-				Ui.buy({ Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 40), Parent = holder }, `🔗 Invite friends · 💎{INVITE_GEMS} each`, "green", function()
+				local holder = Ui.new("Frame", { Name = "Invite", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 60), BackgroundTransparency = 1, Parent = list })
+				Ui.buy({ Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 54), Parent = holder }, `🔗 Invite  ·  💎 {INVITE_GEMS} each`, "green", function()
 					pcall(SocialService.PromptGameInvite, SocialService, me)
-				end, 18)
+				end, 22)
 				local hint = if okInvites and stats.joined > 0 then `👥 {stats.joined} joined · ⭐ {stats.reached} reached level {INVITE_LEVEL} · 💎 {stats.gems} earned` else `You both get 💎{INVITE_GEMS} when a new player you invite reaches level {INVITE_LEVEL}`
-				Ui.text({ Name = "InviteNote", LayoutOrder = nextOrder(), Text = hint, Body = true, TextSize = 13, TextColor3 = Ui.MUTED, TextWrapped = true, Size = UDim2.new(1, 0, 0, 20), Parent = list })
+				Ui.text({ Name = "InviteNote", LayoutOrder = nextOrder(), Text = hint, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = SUB, TextWrapped = true, Size = UDim2.new(1, 0, 0, 24), Parent = list })
 			end
 
 			local byId: { [number]: any } = {}

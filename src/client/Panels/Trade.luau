@@ -253,29 +253,30 @@ function Trade.open(ctx: any): Instance
 
 	local function lobby()
 		clear()
-		local rules = Ui.new("Frame", { Name = "Rules", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 96), BackgroundColor3 = Ui.WHITE, Parent = list }, { Ui.corner(14), Ui.stroke(3, TEAL), Ui.gradient("#13827f", "#0b4b50") })
-		Ui.text({ Text = "Swap cars with players here!", TextSize = 20, TextScaled = true, Stroke = 1.5, StrokeColor = Ui.BLACK, Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 26), Parent = rules })
+		local rules = Ui.new("Frame", { Name = "Rules", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 104), BackgroundColor3 = Ui.WHITE, Parent = list }, { Ui.corner(16), Ui.stroke(3, TEAL), Ui.gradient("#13827f", "#0b4b50") })
+		Ui.text({ Text = "🚗 ⇄ 🚗", TextSize = 34, Stroke = 2, StrokeColor = Ui.BLACK, Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 44), Parent = rules })
+		-- The rules in one bold line (the garage greys out cars that can't be traded).
 		Ui.text({
-			Text = `Cars for cars, up to {MAX} each. Shinies welcome! Robux pack, gem and Star Pass cars stay in your garage. Both press Ready, then Confirm.`,
-			Body = true,
-			TextSize = 14,
+			Text = `Up to {MAX} each  ·  ✅ Ready, then Confirm`,
+			TextSize = 20,
 			TextWrapped = true,
-			TextColor3 = Color3.fromHex("#e6fffd"),
-			Position = UDim2.fromOffset(12, 38),
-			Size = UDim2.new(1, -24, 0, 52),
+			Stroke = 2,
+			StrokeColor = Color3.fromHex("#063236"),
+			Position = UDim2.fromOffset(12, 56),
+			Size = UDim2.new(1, -24, 0, 40),
 			Parent = rules,
 		})
 		local n = 1
 		local function heading(text: string)
 			n += 1
-			Ui.text({ Text = text, TextSize = 18, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = n, Size = UDim2.new(1, 0, 0, 24), Parent = list })
+			Ui.text({ Text = text, TextSize = 24, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = n, Size = UDim2.new(1, 0, 0, 34), Parent = list })
 		end
 		local function row(text: string, sub: string?): Frame
 			n += 1
-			local r = Ui.new("Frame", { Name = "Row", LayoutOrder = n, Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = Ui.WHITE, Parent = list }, { Ui.corner(12), Ui.stroke(2, Ui.EDGE) })
-			Ui.text({ Text = text, TextSize = 16, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -220, 0, 22), Parent = r })
+			local r = Ui.new("Frame", { Name = "Row", LayoutOrder = n, Size = UDim2.new(1, 0, 0, 76), BackgroundColor3 = Ui.WHITE, Parent = list }, { Ui.corner(16), Ui.stroke(3, Ui.EDGE) })
+			Ui.text({ Text = text, TextSize = 22, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(16, if sub then 10 else 0), Size = UDim2.new(1, -260, if sub then 0 else 1, if sub then 30 else 0), Parent = r })
 			if sub then
-				Ui.text({ Text = sub, Body = true, TextSize = 12, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 28), Size = UDim2.new(1, -220, 0, 16), Parent = r })
+				Ui.text({ Text = sub, Body = true, Weight = "heavy", TextSize = 17, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16, 42), Size = UDim2.new(1, -260, 0, 24), Parent = r })
 			end
 			return r
 		end
@@ -283,13 +284,13 @@ function Trade.open(ctx: any): Instance
 		if #asks > 0 then
 			heading("Trade requests")
 			for _, inv in asks do
-				local r = row(`🤝 {inv.name}`, "wants to trade cars with you")
-				Ui.buy({ Name = "Accept", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -112, 0.5, 0), Size = UDim2.fromOffset(96, 38), Parent = r }, "Accept", "green", function()
+				local r = row(`🤝 {inv.name}`)
+				Ui.buy({ Name = "Accept", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -82, 0.5, -1), Size = UDim2.fromOffset(130, 50), Parent = r }, "Accept", "green", function()
 					task.spawn(answer, ctx, inv.id, true)
-				end, 15)
-				Ui.buy({ Name = "Decline", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(96, 38), Parent = r }, "No thanks", "grey", function()
+				end, 21)
+				Ui.buy({ Name = "Decline", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, -1), Size = UDim2.fromOffset(60, 50), Parent = r }, "✕", "grey", function()
 					task.spawn(answer, ctx, inv.id, false)
-				end, 14)
+				end, 22)
 			end
 		end
 		heading("Players here")
@@ -302,16 +303,16 @@ function Trade.open(ctx: any): Instance
 		end)
 		if #players == 0 then
 			n += 1
-			Ui.text({ Text = "Nobody else is here yet. Invite friends from the Friends menu!", Body = true, TextSize = 14, TextWrapped = true, TextColor3 = Ui.MUTED, LayoutOrder = n, Size = UDim2.new(1, 0, 0, 40), Parent = list })
+			Ui.text({ Text = "Nobody else here yet", TextSize = 20, TextWrapped = true, TextColor3 = Color3.fromHex("#37506a"), LayoutOrder = n, Size = UDim2.new(1, 0, 0, 40), Parent = list })
 		end
 		for _, p in players do
-			local r = row(`{if p.friend then "⭐ " else ""}{p.name}`, `Level {p.level or 1}`)
+			local r = row(`{if p.friend then "⭐ " else ""}{p.name}`, `Lvl {p.level or 1}`)
 			if p.busy then
-				Ui.buy({ Name = "Busy", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(120, 38), Parent = r }, "Trading…", "grey", nil, 14)
+				Ui.buy({ Name = "Busy", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, -1), Size = UDim2.fromOffset(150, 50), Parent = r }, "Trading…", "grey", nil, 19)
 			else
-				Ui.buy({ Name = "Ask", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(120, 38), Parent = r }, "🤝 Trade", "green", function()
+				Ui.buy({ Name = "Ask", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, -1), Size = UDim2.fromOffset(150, 50), Parent = r }, "🤝 Trade", "green", function()
 					task.spawn(Trade.ask, ctx, p.id, p.name)
-				end, 15)
+				end, 21)
 			end
 		end
 	end

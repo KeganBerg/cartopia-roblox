@@ -806,41 +806,41 @@ function Menu.need(ctx: any, need: any?): Instance?
 		clear(list)
 		local h = 0
 		-- The head: the resource's icon and what's short.
-		local headH = 48
+		local headH = 64
 		h += headH + GAP
 		local head = Ui.new("Frame", { Name = "NeedHead", LayoutOrder = 0, Size = UDim2.new(1, 0, 0, headH), BackgroundTransparency = 1, Parent = list })
 		local bg = ICON_BG[need.res]
-		local ico = Ui.new("Frame", { Position = UDim2.new(0, 0, 0.5, -22), Size = UDim2.fromOffset(44, 44), BackgroundColor3 = Ui.WHITE, Parent = head }, {
+		local ico = Ui.new("Frame", { Position = UDim2.new(0, 0, 0.5, -30), Size = UDim2.fromOffset(60, 60), BackgroundColor3 = Ui.WHITE, Parent = head }, {
 			if need.res == "fuel" then Ui.corner(10) else Ui.round(),
 			Ui.gradient(bg[1], bg[2]),
 		})
 		if need.res == "coins" then
-			Icons.draw("coin", ico, 44)
+			Icons.draw("coin", ico, 60)
 		else
-			Ui.text({ Text = ICON[need.res], TextSize = 22, Size = UDim2.fromScale(1, 1), Parent = ico })
+			Ui.text({ Text = ICON[need.res], TextSize = 32, Size = UDim2.fromScale(1, 1), Parent = ico })
 		end
-		Ui.text({ Text = summary, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Position = UDim2.fromOffset(56, 0), Size = UDim2.new(1, -56, 1, 0), Parent = head })
+		Ui.text({ Text = summary, TextSize = 21, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Position = UDim2.fromOffset(74, 0), Size = UDim2.new(1, -74, 1, 0), Parent = head })
 		for i, src in sources do
 			-- The button sized to its words, and the words beside it wrapped to what's left.
-			local bw = if src.action then math.clamp(math.ceil(Ui.textWidth(src.action.label, 14)) + 26, 64, 140) else 0
-			local textW = if src.action then -(52 + bw + 20) else -62
+			local bw = if src.action then math.clamp(math.ceil(Ui.textWidth(src.action.label, 19)) + 30, 84, 180) else 0
+			local textW = if src.action then -(66 + bw + 24) else -76
 			local room = W - 28 + textW
-			local lines = math.ceil(Ui.textWidth(src.detail, 12) / (room - 8))
-			local rh = 26 + math.max(1, lines) * 16 + 10
-			h += rh + 6
+			local lines = math.ceil(Ui.textWidth(src.detail, 15) / (room - 8))
+			local rh = math.max(76, 36 + math.max(1, lines) * 20 + 12)
+			h += rh + 8
 			local r = Ui.new("Frame", { Name = "Source", LayoutOrder = i, Size = UDim2.new(1, 0, 0, rh), BackgroundColor3 = Ui.WHITE, Parent = list }, {
-				Ui.corner(12),
-				Ui.stroke(2, Ui.EDGE),
+				Ui.corner(16),
+				Ui.stroke(3, Ui.EDGE),
 			})
-			Ui.text({ Text = src.icon, TextSize = 24, Position = UDim2.new(0, 10, 0.5, -16), Size = UDim2.fromOffset(32, 32), Parent = r })
-			Ui.text({ Text = src.title, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(52, 7), Size = UDim2.new(1, textW, 0, 20), Parent = r })
-			Ui.text({ Text = src.detail, Body = true, TextSize = 12, TextColor3 = Color3.fromHex("#546e7a"), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, Position = UDim2.fromOffset(52, 28), Size = UDim2.new(1, textW, 1, -32), Parent = r })
+			Ui.text({ Text = src.icon, TextSize = 34, Position = UDim2.new(0, 12, 0.5, -22), Size = UDim2.fromOffset(44, 44), Parent = r })
+			Ui.text({ Text = src.title, TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(66, 8), Size = UDim2.new(1, textW, 0, 26), Parent = r })
+			Ui.text({ Text = src.detail, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, Position = UDim2.fromOffset(66, 36), Size = UDim2.new(1, textW, 1, -40), Parent = r })
 			local a = src.action
 			if a then
-				Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 1), Size = UDim2.fromOffset(bw, 30), Parent = r }, a.label, if a.disabled then "grey" else "green", if a.disabled then nil else a.run, 14)
+				Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, -1), Size = UDim2.fromOffset(bw, 48), Parent = r }, a.label, if a.disabled then "grey" else "green", if a.disabled then nil else a.run, 19)
 			end
 		end
-		(list:FindFirstChildOfClass("UIListLayout") :: UIListLayout).Padding = UDim.new(0, 6)
+		(list:FindFirstChildOfClass("UIListLayout") :: UIListLayout).Padding = UDim.new(0, 8)
 		limit.MaxSize = Vector2.new(W, 61 + 10 + h + 24)
 	end
 	draw()

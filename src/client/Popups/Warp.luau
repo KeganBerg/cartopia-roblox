@@ -23,7 +23,7 @@ local Warp = {}
 local RADIUS = 16 -- how close to a pad's middle counts as on it (its disc is 18 across)
 local LEAVE = 26 -- how far to get off it before it can open again
 local ANIMATE = 700 -- pads further than this from the camera keep still
-local ROW_H = 58
+local ROW_H = 80
 local MAX_FRIENDS = 30
 
 type Pad = { model: Model, at: Vector3, halos: { { model: Model, base: CFrame, speed: number, phase: number } }, portal: BasePart? }
@@ -195,22 +195,22 @@ function Warp.start(ctx: any)
 
 	local function row(list: Instance, order: number, o: { name: string, line: string, userId: number?, icon: string?, onGo: () -> (), kind: string? })
 		local r = Ui.new("Frame", { Name = o.name, LayoutOrder = order, Size = UDim2.new(1, 0, 0, ROW_H), BackgroundColor3 = Ui.WHITE, Parent = list }, {
-			Ui.corner(14),
-			Ui.stroke(2, Color3.fromHex("#d1c4e9")),
+			Ui.corner(16),
+			Ui.stroke(3, Color3.fromHex("#b39ddb")),
 		})
-		local pic = Ui.new("Frame", { Position = UDim2.fromOffset(10, (ROW_H - 38) / 2), Size = UDim2.fromOffset(38, 38), BackgroundColor3 = Color3.fromHex("#ede7f6"), Parent = r }, { Ui.round() })
+		local pic = Ui.new("Frame", { Position = UDim2.fromOffset(12, (ROW_H - 56) / 2), Size = UDim2.fromOffset(56, 56), BackgroundColor3 = Color3.fromHex("#ede7f6"), Parent = r }, { Ui.round() })
 		if o.userId then
-			Ui.new("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = `rbxthumb://type=AvatarHeadShot&id={o.userId}&w=48&h=48`, Parent = pic }, { Ui.round() })
+			Ui.new("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = `rbxthumb://type=AvatarHeadShot&id={o.userId}&w=60&h=60`, Parent = pic }, { Ui.round() })
 		else
-			Ui.text({ Text = o.icon or "🏠", TextSize = 22, Size = UDim2.fromScale(1, 1), Parent = pic })
+			Ui.text({ Text = o.icon or "🏠", TextSize = 32, Size = UDim2.fromScale(1, 1), Parent = pic })
 		end
-		Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, -1), Size = UDim2.fromOffset(96, 38), Parent = r }, "Go!", o.kind or "garage", o.onGo, 16)
-		Ui.text({ Text = o.name, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(58, 9), Size = UDim2.new(1, -170, 0, 20), Parent = r })
-		Ui.text({ Text = o.line, Body = true, TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(58, 30), Size = UDim2.new(1, -170, 0, 17), Parent = r })
+		Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, -1), Size = UDim2.fromOffset(112, 50), Parent = r }, "Go!", o.kind or "garage", o.onGo, 22)
+		Ui.text({ Text = o.name, TextSize = 21, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(80, 12), Size = UDim2.new(1, -206, 0, 28), Parent = r })
+		Ui.text({ Text = o.line, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(80, 42), Size = UDim2.new(1, -206, 0, 22), Parent = r })
 	end
 
 	local function heading(list: Instance, order: number, text: string)
-		Ui.text({ Name = "Heading", Text = text, TextSize = 18, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = order, Size = UDim2.new(1, 0, 0, 26), Parent = list })
+		Ui.text({ Name = "Heading", Text = text, TextSize = 24, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = order, Size = UDim2.new(1, 0, 0, 34), Parent = list })
 	end
 
 	-- The picker: "Where to?"
@@ -255,7 +255,7 @@ function Warp.start(ctx: any)
 		row(list, nextOrder(), { name = "Hub plaza on foot", line = "The fountain in the middle of the world", icon = "⛲", onGo = function()
 			go("hub", "the hub")
 		end })
-		local loading = Ui.text({ Name = "Loading", Text = "Finding towns…", Body = true, TextSize = 15, TextColor3 = Ui.MUTED, LayoutOrder = 50, Size = UDim2.new(1, 0, 0, 40), Parent = list })
+		local loading = Ui.text({ Name = "Loading", Text = "…", TextSize = 32, TextColor3 = Ui.INK, LayoutOrder = 50, Size = UDim2.new(1, 0, 0, 40), Parent = list })
 		task.spawn(function()
 			local okHere, here = Remote.social("players", nil, true)
 			local friends = friendsAway()
@@ -283,7 +283,7 @@ function Warp.start(ctx: any)
 			end
 			heading(list, nextOrder(), "🚗 In this server")
 			if #towns == 0 then
-				Ui.text({ Name = "Note", Text = "Nobody else is here yet. Invite friends from the Social menu!", Body = true, TextSize = 14, TextColor3 = Ui.MUTED, TextWrapped = true, LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 34), Parent = list })
+				Ui.text({ Name = "Note", Text = "Nobody else here yet", TextSize = 20, TextColor3 = Color3.fromHex("#37506a"), TextWrapped = true, LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 40), Parent = list })
 			end
 			for _, p in towns do
 				row(list, nextOrder(), { name = p.townName or p.name, line = `{p.name} · Lvl {p.level} · 🏆 {p.trophies}`, userId = p.id, onGo = function()
