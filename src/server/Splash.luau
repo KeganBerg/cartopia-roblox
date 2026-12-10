@@ -12,6 +12,7 @@ local Images = require(ReplicatedFirst:WaitForChild("Loading"):WaitForChild("Spl
 local Catalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local CallCardLooks = require(ReplicatedStorage.Shared:WaitForChild("CallCardLooks")) :: any
 local IconImages = require(ReplicatedStorage.Shared:WaitForChild("IconImages")) :: any
+local AuraTextures = require(ReplicatedStorage.Shared:WaitForChild("AuraTextures")) :: any
 local Pictures = require(script.Parent.Pictures)
 
 local Splash = {}
@@ -57,6 +58,10 @@ function Splash.start()
 	end
 	for _, t in textures do
 		Pictures.resolve(t.image)
+	end
+	-- The auras' particle pictures (leaves, petals, snowflakes...).
+	for _, t in AuraTextures do
+		Pictures.resolve(t.id)
 	end
 	-- Then the Call Cards' sheets.
 	for _, id in CallCardLooks.sheets do

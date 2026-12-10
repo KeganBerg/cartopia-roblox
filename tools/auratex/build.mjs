@@ -1,0 +1,265 @@
+// Draws the Lucky Roll auras' particle pictures (client/Auras), so each aura looks like its name:
+// real maple leaves and cherry petals that tumble as they fall (4x4 flipbooks), six-armed
+// snowflakes, see-through bubbles with a rainbow sheen and a highlight, twinkling stars, embers,
+// wind curls, lightning crackles, a soft glowing ring and a nebula cloud. All but the bubble are
+// drawn white or grey so the game tints them (ParticleEmitter.Color); the bubble keeps its own
+// colours.
+// Writes build/auratex/<name>.png and build/auratex/list.json for tools/models/upload.mjs
+// ("auratex:<name>-<hash>"), and src/shared/AuraTextures.luau with each uploaded id from
+// tools/models/assets.json. Run it again after uploading to fill the ids in; until then the game
+// draws Roblox's own sparkle/glow pictures instead.
+//
+//   node tools/auratex/build.mjs
+
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { dirname, join, resolve } from 'node:path'
+import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const ROOT = resolve(HERE, '../..')
+const sharp = createRequire(join(ROOT, 'tools/models/package.json'))('sharp')
+const OUT = join(ROOT, 'build/auratex')
+mkdirSync(OUT, { recursive: true })
+
+const svgPng = (svg, size) => sharp(Buffer.from(svg), { density: 72 }).resize(size, size).png({ compressionLevel: 9 }).toBuffer()
+// A picture from a function of (x, y) in -1..1 giving [r, g, b, a] in 0..1.
+const pixels = (size, f) => {
+  const buf = Buffer.alloc(size * size * 4)
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const [r, g, b, a] = f(((i + 0.5) / size) * 2 - 1, ((j + 0.5) / size) * 2 - 1)
+    const o = (j * size + i) * 4
+    buf[o] = Math.round(Math.min(1, Math.max(0, r)) * 255)
+    buf[o + 1] = Math.round(Math.min(1, Math.max(0, g)) * 255)
+    buf[o + 2] = Math.round(Math.min(1, Math.max(0, b)) * 255)
+    buf[o + 3] = Math.round(Math.min(1, Math.max(0, a)) * 255)
+  }
+  return sharp(buf, { raw: { width: size, height: size, channels: 4 } }).png({ compressionLevel: 9 }).toBuffer()
+}
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+const gauss = (x, w) => Math.exp(-(x / w) * (x / w))
+let seed = 11
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+
+// ── Shapes (in a 100-unit box, stem or base at the bottom) ──────────────────────────────────
+// A maple leaf: five pointed lobes, a serrated edge, a notch where the stem meets it.
+function maple() {
+  const pts = []
+  for (let k = 0; k < 360; k++) {
+    const t = (k / 360) * Math.PI * 2
+    const phi = t // 0 = straight up
+    const lobe = Math.pow(Math.abs(Math.cos(2.5 * phi)), 1.5)
+    const top = 0.82 + 0.18 * Math.cos(phi)
+    const saw = 1 + 0.12 * (Math.abs(((k * 18) / 360) % 1 - 0.5) * 2 - 0.5)
+    const r = 44 * (0.4 + 0.6 * lobe) * top * saw
+    pts.push([50 + Math.sin(phi) * r, 56 - Math.cos(phi) * r])
+  }
+  return `M${pts.map((p) => p.map((v) => v.toFixed(2)).join(' ')).join('L')}Z`
+}
+const MAPLE = maple()
+const MAPLE_VEINS = [0, 72, -72, 144, -144].map((d) => {
+  const a = (d * Math.PI) / 180, r = d === 0 ? 40 : Math.abs(d) === 72 ? 36 : 22
+  return `M50 58 L${(50 + Math.sin(a) * r).toFixed(1)} ${(56 - Math.cos(a) * r).toFixed(1)}`
+}).join(' ')
+// A cherry petal: wide, with the little notch at its tip.
+const PETAL = 'M50 94 C26 78 14 46 24 24 C30 12 40 8 46 12 L50 20 L54 12 C60 8 70 12 76 24 C86 46 74 78 50 94 Z'
+
+// One frame of a flat shape tumbling as it falls: turned `a` round its long axis (squashed
+// sideways, the back paler), and rocked a little.
+function tumbleFrame(kind, a) {
+  const c = Math.cos(a)
+  const sx = Math.sign(c || 1) * Math.max(0.08, Math.abs(c))
+  const back = c < 0
+  const rock = Math.sin(a) * 18
+  const id = `g${Math.round(a * 1000)}`
+  if (kind === 'leaf') {
+    const [c0, c1, vein] = back ? ['#f4f4f4', '#c4c4c4', '#d8d8d8'] : ['#ffffff', '#a8a8a8', '#6e6e6e']
+    return `<g transform="translate(128 128) rotate(${rock.toFixed(1)}) scale(${(sx * 2.3).toFixed(3)} 2.3) translate(-50 -54)">
+<defs><radialGradient id="${id}" cx="50" cy="52" r="46" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${c0}"/><stop offset=".7" stop-color="${c0}" stop-opacity="1"/><stop offset="1" stop-color="${c1}"/></radialGradient></defs>
+<path d="M50 58 L50 96" stroke="#7a7a7a" stroke-width="3" stroke-linecap="round"/>
+<path d="${MAPLE}" fill="url(#${id})" stroke="${c1}" stroke-width="1.2" stroke-linejoin="round"/>
+<path d="${MAPLE_VEINS}" stroke="${vein}" stroke-width="1.6" stroke-linecap="round" fill="none" opacity=".8"/></g>`
+  }
+  const [c0, c1] = back ? ['#ffffff', '#dcdcdc'] : ['#ffffff', '#b4b4b4']
+  return `<g transform="translate(128 128) rotate(${rock.toFixed(1)}) scale(${(sx * 2.3).toFixed(3)} 2.3) translate(-50 -52)">
+<defs><linearGradient id="${id}" x1="0" y1="12" x2="0" y2="94" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${c0}"/><stop offset=".55" stop-color="${c0}"/><stop offset="1" stop-color="${c1}"/></linearGradient></defs>
+<path d="${PETAL}" fill="url(#${id})" stroke="${c1}" stroke-width="1" stroke-linejoin="round"/>
+<path d="M50 88 L50 40" stroke="${c1}" stroke-width="1.2" opacity=".6"/></g>`
+}
+// 16 frames in a 4x4 grid (1024 px, 256 a frame), for FlipbookLayout Grid4x4.
+async function tumble(kind) {
+  const layers = []
+  for (let k = 0; k < 16; k++) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">${tumbleFrame(kind, (k / 16) * Math.PI * 2)}</svg>`
+    layers.push({ input: await svgPng(svg, 256), left: (k % 4) * 256, top: Math.floor(k / 4) * 256 })
+  }
+  return sharp({ create: { width: 1024, height: 1024, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(layers).png({ compressionLevel: 9 }).toBuffer()
+}
+
+// A six-armed snowflake: each arm with two pairs of side branches, a soft glow behind.
+function snowflake() {
+  let arm = 'M0 0 L0 -44 M0 -16 L-11 -26 M0 -16 L11 -26 M0 -29 L-8 -37 M0 -29 L8 -37'
+  const arms = [0, 60, 120, 180, 240, 300].map((d) => `<path d="${arm}" transform="rotate(${d})"/>`).join('')
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="-50 -50 100 100">
+<defs><filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2"/></filter></defs>
+<g stroke="#ffffff" stroke-linecap="round" fill="none"><g stroke-width="7" opacity=".55" filter="url(#b)">${arms}</g><g stroke-width="3.6">${arms}</g></g>
+<polygon points="${[0, 60, 120, 180, 240, 300].map((d) => `${(Math.sin((d * Math.PI) / 180) * 7).toFixed(2)},${(-Math.cos((d * Math.PI) / 180) * 7).toFixed(2)}`).join(' ')}" fill="#ffffff"/></svg>`
+}
+
+// A bubble: nearly clear in the middle, a thin rim with a soap-film rainbow, a bright highlight
+// at the top left and a small one at the bottom right.
+const film = (h) => {
+  const t = h * Math.PI * 2
+  return [0.75 + 0.25 * Math.cos(t), 0.75 + 0.25 * Math.cos(t - 2.1), 0.8 + 0.2 * Math.cos(t + 2.1)]
+}
+const bubble = () => pixels(256, (x, y) => {
+  const d = Math.hypot(x, y) / 0.94
+  if (d > 1.04) return [0, 0, 0, 0]
+  const rim = smooth(0.72, 0.97, d) * (1 - smooth(0.985, 1.03, d))
+  const h = (Math.atan2(y, x) / (Math.PI * 2) + d * 0.6 + 1) % 1
+  const [r, g, b] = film(h)
+  let a = 0.07 + 0.78 * rim
+  // Highlights: a curved streak at the top left and a dot at the bottom right.
+  const hx = x + 0.38, hy = y + 0.42
+  const u = (hx + hy) * 0.7071, v = (hx - hy) * 0.7071
+  const hi = Math.max(gauss(u, 0.07) * gauss(v, 0.2), 0.8 * gauss(Math.hypot(x - 0.42, y - 0.4), 0.07))
+  a = Math.min(1, a + hi)
+  const w = Math.min(1, hi * 1.4)
+  return [r + (1 - r) * w, g + (1 - g) * w, b + (1 - b) * w, a]
+})
+
+// A four-pointed twinkle with thinner diagonal rays and a round glow.
+const star = () => pixels(256, (x, y) => {
+  const d = Math.hypot(x, y)
+  const ax = Math.abs(x), ay = Math.abs(y)
+  const ray = (along, across) => Math.max(0, 1 - along / 0.95) ** 1.6 * gauss(across, 0.035 + 0.05 * Math.max(0, 0.4 - along))
+  const u = Math.abs(x + y) * 0.7071, v = Math.abs(x - y) * 0.7071
+  const a = Math.max(ray(ax, ay), ray(ay, ax), 0.55 * ray(u * 1.6, v), 0.55 * ray(v * 1.6, u)) + 0.9 * gauss(d, 0.12) + 0.35 * gauss(d, 0.32)
+  return [1, 1, 1, Math.min(1, a)]
+})
+
+// An ember: a small glowing fleck, a little ragged, hot in the middle.
+const ember = () => pixels(128, (x, y) => {
+  const ang = Math.atan2(y, x)
+  const r = Math.hypot(x, y) / (0.42 + 0.05 * Math.sin(ang * 3 + 1) + 0.03 * Math.sin(ang * 5))
+  const a = Math.min(1, gauss(r, 0.5) * 1.3 + 0.35 * gauss(r, 1.4))
+  return [1, 1, 1, a]
+})
+
+// A curl of wind: a tapering stroke that sweeps round into a little spiral.
+function wisp() {
+  const pts = []
+  for (let i = 0; i <= 60; i++) {
+    const f = i / 60
+    const a = -Math.PI * 0.95 + f * Math.PI * 2.3
+    const r = 40 - f * 30
+    pts.push([Math.cos(a) * r + (1 - f) * -6, Math.sin(a) * r * 0.75])
+  }
+  let paths = ''
+  for (let i = 0; i < 60; i++) {
+    const f = i / 60, w = 1.2 + 6.5 * Math.sin(Math.PI * Math.min(1, f * 1.15))
+    paths += `<path d="M${pts[i][0].toFixed(2)} ${pts[i][1].toFixed(2)} L${pts[i + 1][0].toFixed(2)} ${pts[i + 1][1].toFixed(2)}" stroke-width="${w.toFixed(2)}" opacity="${(0.25 + 0.75 * Math.sin(Math.PI * f)).toFixed(2)}"/>`
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="-50 -50 100 100">
+<defs><filter id="b" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.1"/></filter></defs>
+<g stroke="#ffffff" stroke-linecap="round" fill="none" filter="url(#b)">${paths}</g></svg>`
+}
+
+// A crackle of lightning: a jagged bolt with two forks, white with a glow round it.
+function arc() {
+  seed = 23
+  const bolt = (x, y, dx, dy, n, jag) => {
+    const p = [[x, y]]
+    for (let i = 1; i <= n; i++) p.push([x + (dx * i) / n + (rnd() - 0.5) * jag, y + (dy * i) / n + (rnd() - 0.5) * jag])
+    return p
+  }
+  const main = bolt(-8, -46, 14, 92, 9, 16)
+  const f1 = bolt(...main[3], 26, 18, 4, 10)
+  const f2 = bolt(...main[6], -24, 14, 3, 9)
+  const d = (p) => `M${p.map((q) => q.map((v) => v.toFixed(1)).join(' ')).join('L')}`
+  const all = (k) => `<path d="${d(main)}" stroke-width="${3.4 * k}"/><path d="${d(f1)}" stroke-width="${2 * k}"/><path d="${d(f2)}" stroke-width="${1.8 * k}"/>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="-50 -50 100 100">
+<defs><filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter></defs>
+<g stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round" fill="none"><g opacity=".7" filter="url(#b)">${all(3)}</g>${all(1)}</g></svg>`
+}
+
+// Across a beam: a bright thin core and a soft glow either side (for the lightning bolts).
+const beamGlow = () => pixels(128, (x, y) => [1, 1, 1, Math.min(1, gauss(y, 0.12) + 0.45 * gauss(y, 0.42))])
+
+// A soft glowing ring (a halo seen from above, a ring of heat on the ground).
+const ring = () => pixels(256, (x, y) => {
+  const d = Math.hypot(x, y)
+  return [1, 1, 1, Math.min(1, gauss(d - 0.74, 0.07) + 0.35 * gauss(d - 0.74, 0.2))]
+})
+
+// A nebula: soft cloud made of layered noise, fading out towards the edge.
+function noise2(seedOff) {
+  const N = 64, g = []
+  seed = 97 + seedOff
+  for (let i = 0; i < N * N; i++) g.push(rnd())
+  const at = (i, j) => g[((j % N) + N) % N * N + (((i % N) + N) % N)]
+  return (x, y) => {
+    const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy)
+    const a = at(i, j) + (at(i + 1, j) - at(i, j)) * sx
+    const b = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * sx
+    return a + (b - a) * sy
+  }
+}
+const nebula = () => {
+  const n = noise2(0)
+  return pixels(256, (x, y) => {
+    let v = 0, amp = 0.5, f = 3
+    for (let o = 0; o < 5; o++) { v += amp * n(x * f + 20, y * f + 20); amp *= 0.5; f *= 2 }
+    const d = Math.hypot(x, y)
+    const a = Math.max(0, v - 0.28) * 1.9 * (1 - smooth(0.35, 0.98, d))
+    const lit = 0.75 + 0.25 * v
+    return [lit, lit, lit, Math.min(1, a)]
+  })
+}
+
+// grid: frames per side, for a flipbook.
+const TEXTURES = [
+  { key: 'leaf', grid: 4, make: () => tumble('leaf') },
+  { key: 'petal', grid: 4, make: () => tumble('petal') },
+  { key: 'snowflake', make: () => svgPng(snowflake(), 256) },
+  { key: 'bubble', make: bubble },
+  { key: 'star', make: star },
+  { key: 'ember', make: ember },
+  { key: 'wisp', make: () => svgPng(wisp(), 256) },
+  { key: 'arc', make: () => svgPng(arc(), 256) },
+  { key: 'beam', make: beamGlow },
+  { key: 'ring', make: ring },
+  { key: 'nebula', make: nebula },
+]
+
+const assets = JSON.parse(readFileSync(join(ROOT, 'tools/models/assets.json'), 'utf8'))
+const IMAGES = join(ROOT, 'tools/models/images.json')
+const images = existsSync(IMAGES) ? JSON.parse(readFileSync(IMAGES, 'utf8')) : {}
+const list = []
+const lines = [
+  '--!strict',
+  '-- Generated by tools/auratex/build.mjs (the auras\' particle pictures); do not edit.',
+  '-- id is 0 until tools/models/upload.mjs uploads it; client/Auras then draws Roblox\'s own',
+  '-- pictures instead. grid: frames per side of a flipbook (FlipbookLayout Grid4x4).',
+  '',
+  'return {',
+]
+let uploaded = 0
+for (const t of TEXTURES) {
+  const png = await t.make()
+  const hash = createHash('sha1').update(png).digest('hex').slice(0, 8)
+  const file = `${t.key}.png`
+  writeFileSync(join(OUT, file), png)
+  const name = `${t.key}-${hash}`
+  list.push({ key: t.key, name, file })
+  const decal = assets[`auratex:${name}`]
+  const id = decal ? images[decal] ?? decal : 0
+  if (id) uploaded++
+  lines.push(`\t${t.key} = { id = ${id}${t.grid ? `, grid = ${t.grid}` : ''} },`)
+}
+lines.push('}', '')
+writeFileSync(join(OUT, 'list.json'), JSON.stringify(list, null, 1))
+writeFileSync(join(ROOT, 'src/shared/AuraTextures.luau'), lines.join('\n'))
+console.log(`${TEXTURES.length} aura pictures, ${uploaded} uploaded`)
