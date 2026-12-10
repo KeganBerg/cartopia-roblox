@@ -35,7 +35,7 @@ return function(test)
 			local sum = o.coins + o.hat + o.card + o.mod + o.car + o.skin
 			assert(math.abs(sum - 100) <= 3, `{c.id} shown odds add up to ~100 ({sum})`)
 		end
-		assert(crates.crateOddsShown(crates.crateDef("diamond"), 1).skin == 22, "diamond skins 22%")
+		assert(crates.crateOddsShown(crates.crateDef("diamond"), 1).skin == 40, "diamond skins 40% (shared/GemCrates)")
 	end)
 
 	test("generous: daily spin, level gems and chest pay", function()

@@ -1,7 +1,8 @@
 --!nocheck
 -- Checks that everything on the hub's square fits (2026-12-09, when the square shrank from 520 to
 -- 320 across): builds the shared world (server/World + shared/HubPlaza, the Lucky Roll machine,
--- the Trading Post), the Hall of Fame (client/WorldLife) and the snowball forts, then checks
+-- the Trading Post), the Hall of Fame (client/WorldLife), the Crate Carousel (client/TownSquare)
+-- and the snowball forts, then checks
 --
 --   - inside: no solid part reaches past the square's edge (it would float over the meadow, or
 --     stand on a spoke road),
@@ -47,6 +48,10 @@ pcall(Builder.useLibrary, 1)
 WorldLife.attach(world)(0.1, Vector3.new(0, 60, 300), nil)
 local fame = game.Workspace:FindFirstChild("HallOfFame", true)
 assert(fame, "no Hall of Fame")
+-- The Crate Carousel (client/TownSquare, at shared/TownSquare.hubCrates since 2026-12-10).
+local TownSquareView = emu.require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.TownSquare)
+local Square = emu.require(RS.Shared.TownSquare)
+TownSquareView.preview(Square.hubCrates(), hub, 0)
 
 local HALF = World.HUB / 2
 local problems = {}
@@ -104,7 +109,7 @@ local function solid(p): boolean
 end
 
 -- What each solid part belongs to: one of the features (a model of its own), or a loose prop.
-local FEATURES = { Arch = true, Fountain = true, Planter = true, ShowStage = true, ServerStage = true, Centrepiece = true, Forts = true, LuckyRoll = true, TradingPost = true, HallOfFame = true }
+local FEATURES = { Arch = true, Fountain = true, Planter = true, ShowStage = true, ServerStage = true, Centrepiece = true, Forts = true, LuckyRoll = true, TradingPost = true, HallOfFame = true, CrateCarousel = true }
 local function owner(p): (string, Instance?)
 	local a = p.Parent
 	while a and a ~= hub and a ~= game.Workspace do

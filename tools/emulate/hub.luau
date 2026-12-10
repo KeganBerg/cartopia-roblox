@@ -86,6 +86,9 @@ if MotorRowClient.step then
 	end
 end
 
+-- The hub's Crate Carousel (client/TownSquare, at shared/TownSquare.hubCrates since 2026-12-10).
+emu.require(Client.TownSquare).preview(emu.require(RS.Shared.TownSquare).hubCrates(), game.Workspace, 1.2)
+
 -- FORTS=1: the snowball fight's forts on the lawn, as server/HubEvents puts them up.
 if process.env.FORTS then
 	emu.require(RS.Shared.HubEvents).buildForts(world.Hub, 0.5, emu.require(RS.Shared.Models.Catalog).SEASON)
@@ -138,6 +141,9 @@ cam("stunt-board", Vector3.new(-90, 18, 90), Vector3.new(-176, 28, 176), 60)
 -- The Lucky Roll machine (shared/RollMachine) in the -x, +z stall slot: from the path, and close.
 cam("roll", Vector3.new(-30, 14, 90), Vector3.new(-54, 12, 124), 70)
 cam("roll-close", Vector3.new(-42, 9, 104), Vector3.new(-54, 13, 124), 70)
+-- The Crate Carousel (client/TownSquare) in the -x side's +z stall slot: from the path, and close.
+cam("crates", Vector3.new(-80, 16, 20), Vector3.new(-124, 10, 54), 70)
+cam("crates-close", Vector3.new(-100, 8, 40), Vector3.new(-124, 12, 54), 70)
 -- The Trading Post (shared/TradingPost) in the -x side stall slot: from the path, and close.
 cam("trade", Vector3.new(-90, 16, -30), Vector3.new(-124, 11, -54), 70)
 cam("trade-close", Vector3.new(-100, 10, -42), Vector3.new(-124, 12, -54), 70)

@@ -1,5 +1,6 @@
 --!strict
--- The Crate Carousel on every town square (shared/TownSquare, paved by server/World): the Crate
+-- The Crate Carousel in the hub (moved there from every town square on 2026-12-10, Kegan's call;
+-- shared/TownSquare.hubCrates says where): the Crate
 -- Depot's own crates (client/CrateScene.showpiece) hovering over a slowly turning carousel, each
 -- spinning on its pedestal, with chasing marquee lights round the rim, a striped mast with the
 -- CRATES sign on top and, every few seconds, one crate peeking its lid open in a puff of sparkles.
@@ -48,6 +49,7 @@ local CREAM = Color3.fromHex("#fff4e0")
 local CANDY = Color3.fromHex("#e53935")
 local TABLE = Color3.fromHex("#2c3557")
 local GOLD = Color3.fromHex("#ffcf40")
+local FLAGS = { CANDY, GOLD, Color3.fromHex("#4fc3f7"), Color3.fromHex("#69f0ae"), Color3.fromHex("#b388ff") }
 
 type Carousel = {
 	folder: Folder,
@@ -173,75 +175,9 @@ local function openCrates()
 	end
 end
 
--- Builds the carousel standing at `at` (its middle, on the paving), into a new folder.
-local function build(at: CFrame, parent: Instance): Carousel
-	local folder = Instance.new("Folder")
-	folder.Name = "CrateCarousel"
-	-- The dais: a cream drum you step up onto, ringed with marquee bulbs.
-	local dais = disc(folder, "Dais", DAIS_R, DAIS_H, at * CFrame.new(0, DAIS_H / 2, 0), CREAM)
-	dais.CanCollide = true
-	disc(folder, "Skirt", DAIS_R + 0.6, 0.5, at * CFrame.new(0, 0.25, 0), CANDY)
-	local bulbs = {}
-	for i = 0, BULBS - 1 do
-		local a = i / BULBS * math.pi * 2
-		local b = block(folder, "Bulb", Vector3.new(0.9, 0.9, 0.9), at * CFrame.new(math.cos(a) * (DAIS_R + 0.15), DAIS_H * 0.55, math.sin(a) * (DAIS_R + 0.15)), CREAM, Enum.Material.Neon, Enum.PartType.Ball)
-		table.insert(bulbs, b)
-	end
-	-- The turning table, its pedestals and the striped mast in the middle.
-	local spin = Instance.new("Model")
-	spin.Name = "Spin"
-	spin.Parent = folder
-	local base = at * CFrame.new(0, TABLE_TOP, 0)
-	disc(spin, "Table", TABLE_R, 0.6, base * CFrame.new(0, -0.3, 0), TABLE, Enum.Material.SmoothPlastic).CanCollide = true
-	disc(spin, "Inlay", TABLE_R - 2, 0.6, base, Color3.fromHex("#3a4570"))
-	local list = shown()
-	local glows = {}
-	for i, def in list do
-		local a = (i - 1) / #list * math.pi * 2
-		local p = base * CFrame.new(math.cos(a) * ARM, 0, math.sin(a) * ARM)
-		disc(spin, "Pedestal", 3.6, PEDESTAL_H, p * CFrame.new(0, PEDESTAL_H / 2, 0), CREAM).CanCollide = true
-		local glow = Color3.fromHex(def.look.glow)
-		disc(spin, "Ring", 3.9, 0.5, p * CFrame.new(0, PEDESTAL_H - 0.15, 0), glow, Enum.Material.Neon)
-		disc(spin, "Puddle", 4.6, 0.1, p * CFrame.new(0, 0.5, 0), glow, Enum.Material.Neon).Transparency = 0.6
-		disc(spin, "Beam", 2.8, HOVER + 0.6, p * CFrame.new(0, PEDESTAL_H + (HOVER + 0.6) / 2, 0), glow, Enum.Material.Neon).Transparency = 0.55
-		glows[i] = glow
-	end
-	-- The mast: candy stripes up to a gold ball, the sign over it.
-	local STRIPES = 6
-	for k = 0, STRIPES - 1 do
-		local h = (MAST_H - 2) / STRIPES
-		disc(spin, "Mast", 1.1, h, base * CFrame.new(0, h * (k + 0.5), 0), if k % 2 == 0 then CANDY else CREAM)
-	end
-	local top = block(folder, "Top", Vector3.new(4, 4, 4), base * CFrame.new(0, MAST_H, 0), GOLD, Enum.Material.Neon, Enum.PartType.Ball)
-	local label = sign(top)
-	local light = Instance.new("PointLight")
-	light.Color = GOLD
-	light.Range = 30
-	light.Brightness = 1.2
-	light.Shadows = false
-	light.Parent = top
-	-- Bunting: strings of flags from the mast's top down to four poles round the dais, like a
-	-- fairground ride's.
-	local FLAGS = { CANDY, GOLD, Color3.fromHex("#4fc3f7"), Color3.fromHex("#69f0ae"), Color3.fromHex("#b388ff") }
-	local from = (base * CFrame.new(0, MAST_H - 1.5, 0)).Position
-	for k = 0, 3 do
-		local a = math.pi / 4 + k * math.pi / 2
-		local foot = at * CFrame.new(math.cos(a) * (DAIS_R + 3), 0, math.sin(a) * (DAIS_R + 3))
-		local POLE = 11
-		disc(folder, "Pole", 0.45, POLE, foot * CFrame.new(0, POLE / 2, 0), CREAM)
-		block(folder, "Knob", Vector3.new(1.3, 1.3, 1.3), foot * CFrame.new(0, POLE, 0), CANDY, nil, Enum.PartType.Ball)
-		local to = (foot * CFrame.new(0, POLE - 0.5, 0)).Position
-		local line = to - from
-		local rope = block(folder, "Rope", Vector3.new(0.15, 0.15, line.Magnitude), CFrame.lookAt(from + line / 2, to), CREAM)
-		rope.Material = Enum.Material.Fabric
-		local N = 9
-		for f = 1, N do
-			local p = from + line * (f / (N + 1))
-			-- A diamond hanging under the string, facing across it.
-			local flat = CFrame.lookAt(p, p + Vector3.new(line.X, 0, line.Z)) * CFrame.Angles(0, math.pi / 2, 0)
-			block(folder, "Flag", Vector3.new(1.5, 1.5, 0.12), flat * CFrame.new(0, -1.05, 0) * CFrame.Angles(0, 0, math.pi / 4), FLAGS[(f + k) % #FLAGS + 1], Enum.Material.Fabric)
-		end
-	end
+-- A town square's dressing round where its carousel used to stand (`at`): planters, lamp posts,
+-- benches and hedges. The carousel itself moved to the hub (2026-12-10); the square keeps these.
+local function dress(folder: Instance, at: CFrame)
 	-- Planters at the square's corners: a wooden box, a mound of green and flowers on top.
 	local square = at * CFrame.new(-Square.CRATES, 0, 0)
 	local half = Vector2.new(Square.WIDTH / 2 - 12, (Square.FAR - Square.NEAR) / 2 - 12)
@@ -305,6 +241,76 @@ local function build(at: CFrame, parent: Instance): Carousel
 		for f = 0, 5 do
 			local z = (f + 0.5) / 6 * (run - 4) - (run - 4) / 2
 			block(folder, "Flower", Vector3.new(1.3, 1.3, 1.3), c * CFrame.new(0, 4.3, z), FLAGS[(f + (sx + 1)) % #FLAGS + 1], nil, Enum.PartType.Ball)
+		end
+	end
+end
+
+-- Builds the carousel standing at `at` (its middle, on the paving), into a new folder.
+local function build(at: CFrame, parent: Instance): Carousel
+	local folder = Instance.new("Folder")
+	folder.Name = "CrateCarousel"
+	-- The dais: a cream drum you step up onto, ringed with marquee bulbs.
+	local dais = disc(folder, "Dais", DAIS_R, DAIS_H, at * CFrame.new(0, DAIS_H / 2, 0), CREAM)
+	dais.CanCollide = true
+	disc(folder, "Skirt", DAIS_R + 0.6, 0.5, at * CFrame.new(0, 0.25, 0), CANDY)
+	local bulbs = {}
+	for i = 0, BULBS - 1 do
+		local a = i / BULBS * math.pi * 2
+		local b = block(folder, "Bulb", Vector3.new(0.9, 0.9, 0.9), at * CFrame.new(math.cos(a) * (DAIS_R + 0.15), DAIS_H * 0.55, math.sin(a) * (DAIS_R + 0.15)), CREAM, Enum.Material.Neon, Enum.PartType.Ball)
+		table.insert(bulbs, b)
+	end
+	-- The turning table, its pedestals and the striped mast in the middle.
+	local spin = Instance.new("Model")
+	spin.Name = "Spin"
+	spin.Parent = folder
+	local base = at * CFrame.new(0, TABLE_TOP, 0)
+	disc(spin, "Table", TABLE_R, 0.6, base * CFrame.new(0, -0.3, 0), TABLE, Enum.Material.SmoothPlastic).CanCollide = true
+	disc(spin, "Inlay", TABLE_R - 2, 0.6, base, Color3.fromHex("#3a4570"))
+	local list = shown()
+	local glows = {}
+	for i, def in list do
+		local a = (i - 1) / #list * math.pi * 2
+		local p = base * CFrame.new(math.cos(a) * ARM, 0, math.sin(a) * ARM)
+		disc(spin, "Pedestal", 3.6, PEDESTAL_H, p * CFrame.new(0, PEDESTAL_H / 2, 0), CREAM).CanCollide = true
+		local glow = Color3.fromHex(def.look.glow)
+		disc(spin, "Ring", 3.9, 0.5, p * CFrame.new(0, PEDESTAL_H - 0.15, 0), glow, Enum.Material.Neon)
+		disc(spin, "Puddle", 4.6, 0.1, p * CFrame.new(0, 0.5, 0), glow, Enum.Material.Neon).Transparency = 0.6
+		disc(spin, "Beam", 2.8, HOVER + 0.6, p * CFrame.new(0, PEDESTAL_H + (HOVER + 0.6) / 2, 0), glow, Enum.Material.Neon).Transparency = 0.55
+		glows[i] = glow
+	end
+	-- The mast: candy stripes up to a gold ball, the sign over it.
+	local STRIPES = 6
+	for k = 0, STRIPES - 1 do
+		local h = (MAST_H - 2) / STRIPES
+		disc(spin, "Mast", 1.1, h, base * CFrame.new(0, h * (k + 0.5), 0), if k % 2 == 0 then CANDY else CREAM)
+	end
+	local top = block(folder, "Top", Vector3.new(4, 4, 4), base * CFrame.new(0, MAST_H, 0), GOLD, Enum.Material.Neon, Enum.PartType.Ball)
+	local label = sign(top)
+	local light = Instance.new("PointLight")
+	light.Color = GOLD
+	light.Range = 30
+	light.Brightness = 1.2
+	light.Shadows = false
+	light.Parent = top
+	-- Bunting: strings of flags from the mast's top down to four poles round the dais, like a
+	-- fairground ride's.
+	local from = (base * CFrame.new(0, MAST_H - 1.5, 0)).Position
+	for k = 0, 3 do
+		local a = math.pi / 4 + k * math.pi / 2
+		local foot = at * CFrame.new(math.cos(a) * (DAIS_R + 3), 0, math.sin(a) * (DAIS_R + 3))
+		local POLE = 11
+		disc(folder, "Pole", 0.45, POLE, foot * CFrame.new(0, POLE / 2, 0), CREAM)
+		block(folder, "Knob", Vector3.new(1.3, 1.3, 1.3), foot * CFrame.new(0, POLE, 0), CANDY, nil, Enum.PartType.Ball)
+		local to = (foot * CFrame.new(0, POLE - 0.5, 0)).Position
+		local line = to - from
+		local rope = block(folder, "Rope", Vector3.new(0.15, 0.15, line.Magnitude), CFrame.lookAt(from + line / 2, to), CREAM)
+		rope.Material = Enum.Material.Fabric
+		local N = 9
+		for f = 1, N do
+			local p = from + line * (f / (N + 1))
+			-- A diamond hanging under the string, facing across it.
+			local flat = CFrame.lookAt(p, p + Vector3.new(line.X, 0, line.Z)) * CFrame.Angles(0, math.pi / 2, 0)
+			block(folder, "Flag", Vector3.new(1.5, 1.5, 0.12), flat * CFrame.new(0, -1.05, 0) * CFrame.Angles(0, 0, math.pi / 4), FLAGS[(f + k) % #FLAGS + 1], Enum.Material.Fabric)
 		end
 	end
 	-- The crates, from the depot, each with a puff of sparkles in its colour for its peek.
@@ -425,7 +431,8 @@ function TownSquare.preview(at: CFrame, parent: Instance, t: number): Folder
 	return c.folder
 end
 
--- Starts drawing the carousels near the camera, once the world (server/World) is in.
+-- Starts drawing the hub's carousel and the town squares' dressing near the camera, once the
+-- world (server/World) is in.
 function TownSquare.start()
 	task.spawn(function()
 		local world = workspace:WaitForChild("World", 120)
@@ -436,20 +443,21 @@ function TownSquare.start()
 		local root = Instance.new("Folder")
 		root.Name = "TownSquares"
 		root.Parent = workspace
-		local built: { [number]: Carousel } = {}
+		local dressed: { [number]: Folder } = {}
+		local hub: Carousel? = nil
+		local hubAt = Square.hubCrates()
 		local clock = 0
 		local nextCheck = 0
 		local nextHint = 0
 		local line = hint()
-		local function clear()
-			for k, c in built do
-				c.folder:Destroy()
-				built[k] = nil
-			end
-		end
 		-- The crates on show follow the player's rules, which arrive after they join.
 		for _, name in { Policy.ATTR.ready, Policy.ATTR.paidRandomRestricted } do
-			Players.LocalPlayer:GetAttributeChangedSignal(name):Connect(clear)
+			Players.LocalPlayer:GetAttributeChangedSignal(name):Connect(function()
+				if hub then
+					hub.folder:Destroy()
+					hub = nil
+				end
+			end)
 		end
 		RunService.RenderStepped:Connect(function(dt: number)
 			clock += dt
@@ -467,7 +475,17 @@ function TownSquare.start()
 			if nextCheck <= 0 then
 				nextCheck = 0.5
 				local near = if phone() then NEAR_PHONE else NEAR
-				local made = false
+				-- The one carousel, in the hub.
+				local d = (hubAt.Position - eye).Magnitude
+				if hub and d > FAR then
+					hub.folder:Destroy()
+					hub = nil
+				elseif not hub and d < near then
+					hub = build(hubAt, root)
+					pose(hub, clock, line)
+					return
+				end
+				-- Each town square's planters, lamps, benches and hedges.
 				for _, plot in plots:GetChildren() do
 					local i = plot:GetAttribute("Index")
 					local origin = plot:GetAttribute("Origin")
@@ -475,19 +493,23 @@ function TownSquare.start()
 						continue
 					end
 					local at = Square.slots(origin).crates
-					local d = (at.Position - eye).Magnitude
-					if built[i] and d > FAR then
-						built[i].folder:Destroy()
-						built[i] = nil
-					elseif not built[i] and d < near and not made then
+					local dd = (at.Position - eye).Magnitude
+					if dressed[i] and dd > FAR then
+						dressed[i]:Destroy()
+						dressed[i] = nil
+					elseif not dressed[i] and dd < near then
 						-- One a check, so a hitch never stacks up.
-						built[i] = build(at, root)
-						pose(built[i], clock, line)
-						made = true
+						local f = Instance.new("Folder")
+						f.Name = "SquareDressing"
+						dress(f, at)
+						f.Parent = root
+						dressed[i] = f
+						break
 					end
 				end
 			end
-			for _, c in built do
+			local c = hub
+			if c then
 				-- Far off it stands still; a menu over the screen (the Crate Depot) freezes it too.
 				local moving = (c.at.Position - eye).Magnitude < MOVING and not TownCamera.isPaused()
 				if moving then
