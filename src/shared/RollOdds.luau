@@ -13,17 +13,19 @@ local RollOdds = {}
 
 export type Tier = { id: string, name: string, x: number, color: string, cars: { string } }
 
--- Rarest first. x: each car's base "1 in X" (the Commons have none: they're what's left).
+-- Rarest first. x: each car's base "1 in X" (the Commons have none: they're what's left). The
+-- five gem cars (salon, lambo, sovereign, orafo, fulmine) left on 2026-12-10: they only come from
+-- the Gold and Diamond Crates or a gem buy now (shared/GemCrates, Kegan's call).
 RollOdds.TIERS = {
-	{ id = "divine", name = "Divine", x = 25000000, color = "#ffffff", cars = { "eclat", "fulmine" } },
-	{ id = "celestial", name = "Celestial", x = 2500000, color = "#7df9ff", cars = { "wraith", "zenith", "orafo" } },
-	{ id = "mythic", name = "Mythic", x = 250000, color = "#ff3d7f", cars = { "monoposto", "raiden", "hyper", "tomahawk", "lambo", "sovereign" } },
+	{ id = "divine", name = "Divine", x = 25000000, color = "#ffffff", cars = { "eclat" } },
+	{ id = "celestial", name = "Celestial", x = 2500000, color = "#7df9ff", cars = { "wraith", "zenith" } },
+	{ id = "mythic", name = "Mythic", x = 250000, color = "#ff3d7f", cars = { "monoposto", "raiden", "hyper", "tomahawk" } },
 	{
 		id = "legendary",
 		name = "Legendary",
 		x = 25000,
 		color = "#ffb300",
-		cars = { "tusker", "rattler", "gtr", "revenant", "shinden", "cottonmouth", "pontone", "ringmeister", "salon" },
+		cars = { "tusker", "rattler", "gtr", "revenant", "shinden", "cottonmouth", "pontone", "ringmeister" },
 	},
 	{ id = "epic", name = "Epic", x = 2500, color = "#a64dff", cars = { "gullwing", "stomper", "charger", "kreis", "vette", "current", "bergmeister", "hellcat", "sprint" } },
 	{ id = "rare", name = "Rare", x = 250, color = "#2f8bff", cars = { "ridgeback", "speedster", "baron", "stallion", "crusher", "lemans", "kitsune", "rally" } },

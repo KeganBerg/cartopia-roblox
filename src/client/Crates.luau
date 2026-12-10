@@ -26,12 +26,22 @@ local resto = require(Game.resto) :: any
 local cups = require(Game.cups) :: any
 local raceCar = require(Game.raceCar) :: any
 local Policy = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Policy"))
+local GemCrates = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GemCrates")) :: any
 local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
 local Icons = require(script.Parent.Icons)
 local Thumb = require(script.Parent.Thumb)
 local CallCardArt = require(script.Parent.CallCardArt)
 local CrateScene = require(script.Parent.CrateScene)
+local TownCamera = require(script.Parent.TownCamera) :: any
+local Square = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TownSquare")) :: any
+
+-- Whether this player is on foot by the hub's Crate Carousel already.
+local function nearHubCrates(): boolean
+	local ch = Players.LocalPlayer.Character
+	local root = ch and ch:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return root ~= nil and (root.Position - Square.hubCrates().Position).Magnitude < 90
+end
 
 local Crates = {}
 
@@ -595,8 +605,13 @@ local function odds(dock: Instance, order: number, def: any, s: any, width: numb
 		Ui.text({ Text = label, TextSize = textSize, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = pill })
 		x += it.w + gap
 	end
-	if left then
-		local what = if def.pity.tier == "legendary" then "🌟" else "✨"
+	-- A gem crate with every prize won (shared/GemCrates): nothing left to buy.
+	local gem = GemCrates.is(def.id)
+	local done = gem and GemCrates.left(def.id, GemCrates.ownedOf(s)) == 0
+	if done then
+		Ui.text({ Text = "✔ All won!", TextSize = 13, Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 20), ZIndex = 6, Parent = box })
+	elseif left then
+		local what = if def.pity.tier == "legendary" then "🌟" elseif def.pity.tier == "car" then "🚗" else "✨"
 		Ui.text({ Text = if left <= 1 then `{what} Next one` else `{what} ≤ {left}`, TextSize = 13, Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 20), ZIndex = 6, Parent = box })
 	end
 	if not open then
@@ -657,10 +672,11 @@ local function odds(dock: Instance, order: number, def: any, s: any, width: numb
 			return a.p > b.p
 		end)
 		for _, c in carList do
-			cell(carArt(c.model), if have[c.model] then `🪙 {pct(c.p * o.car)}%` else `{pct(c.p * o.car)}%`, have[c.model])
+			cell(carArt(c.model), if gem and have[c.model] then "✔" elseif have[c.model] then `🪙 {pct(c.p * o.car)}%` else `{pct(c.p * o.car)}%`, have[c.model])
 		end
 		local locked = {}
-		for _, d in crates.homeCars(def) do
+		-- (A gem crate's cars come at any level.)
+		for _, d in if gem then {} else crates.homeCars(def) do
 			if d.unlockLevel > level then
 				table.insert(locked, d)
 			end
@@ -724,7 +740,7 @@ local function odds(dock: Instance, order: number, def: any, s: any, width: numb
 					if e.part then Ui.round() else Ui.corner(8),
 					Ui.stroke(2, Ui.WHITE, 0.3),
 				})
-			end, `{pct(e.p * o.skin)}%`, owned[key], "#e1bee7")
+			end, if gem and owned[key] then "✔" else `{pct(e.p * o.skin)}%`, owned[key], "#e1bee7")
 		end
 	elseif open == "piece" then
 		for _, d in resto.restoCars() do
@@ -1292,6 +1308,30 @@ function Crates.draw(parent: Instance, ctx: any)
 			Ui.text({ Text = "×10", TextSize = 22, LayoutOrder = 1, Size = UDim2.fromOffset(Ui.textWidth("×10", 22), 26), Stroke = 2, ZIndex = 6, Parent = tl })
 			money(tl, def, level, 10, 17, nil, { LayoutOrder = 2 })
 			tenFace.Name = "Ten"
+		end
+		-- The crates live in the hub (Kegan, 2026-12-10): walk there, to the Crate Carousel.
+		if not nearHubCrates() then
+			local walk = Ui.new("Frame", { Name = "GoHub", LayoutOrder = 5, Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, ZIndex = 5, Parent = dock }, {
+				Ui.new("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Center }),
+			})
+			small(walk, 1, "🚶 Go to the Hub crates", "garage", function()
+				if waiting then
+					return
+				end
+				task.spawn(function()
+					local ok = Remote.social("walk", "crates")
+					if ok then
+						if ctx.setVisit then
+							ctx.setVisit(nil)
+						end
+						if not TownCamera.isWalking() then
+							TownCamera.setWalking(true, true)
+						end
+						ctx.close()
+					end
+				end)
+			end, 15, 34)
+			total += 34 + 6
 		end
 		dock.Size = UDim2.fromOffset(dockW, total)
 	end

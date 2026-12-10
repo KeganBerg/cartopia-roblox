@@ -9,6 +9,12 @@
 -- them; coin crates and free crates still open. That check is here, before the store runs,
 -- whatever the client's menu showed.
 
+-- Gold and Diamond hold only prizes the Lucky Roll never gives, and never a duplicate
+-- (shared/GemCrates, plugged into the web's crate code by shared/Generous).
+local GemCrates = (if (getfenv(1) :: any).game
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("GemCrates"))
+	else (require :: any)("../shared/GemCrates")) :: any
+
 local Crates = {}
 Crates.__index = Crates
 
@@ -53,6 +59,15 @@ function Crates.open(self: Crates, userId: number, id: any, free: any, count: an
 	local n = if count == 10 and free == nil then 10 else 1
 	return self.towns:_with(userId, function(s: any): (any, string?)
 		s.tick(self.towns.now())
+		-- A gem crate with every prize already won isn't sold; an x10 with fewer than ten prizes
+		-- left opens (and charges for) only those.
+		if GemCrates.is(id) and (free == nil or free == "") then
+			local left = GemCrates.left(id, GemCrates.ownedOf(s))
+			if left <= 0 then
+				return nil, "crate complete"
+			end
+			n = math.min(n, left)
+		end
 		local opened: any = nil
 		-- No await happens on this path (no server opener is plugged in), so the promise has
 		-- settled by the time openCrate returns.

@@ -8,6 +8,7 @@
 -- or draws. The web game is not touched.
 
 local WorldQuests = require("./WorldQuests") :: any
+local GemCrates = require("./GemCrates") :: any
 
 local Generous = {}
 
@@ -17,8 +18,10 @@ local Generous = {}
 Generous.CRATES = {
 	street = { odds = { coins = 40, jackpot = 10, mod = 30, car = 20, skin = 0, piece = 0 }, carShare = 0.5 },
 	garage = { odds = { coins = 25, jackpot = 10, mod = 30, car = 25, skin = 10, piece = 0.1 }, carShare = 0.5 },
-	gold = { odds = { coins = 20, jackpot = 8, mod = 26, car = 28, skin = 18, piece = 0.05 }, carShare = 0.5, pity = 5 },
-	diamond = { odds = { coins = 14, jackpot = 8, mod = 20, car = 36, skin = 22, piece = 0.1 }, carShare = 0.6, pity = 7 },
+	-- Gold and Diamond only roll these if every gem crate prize is already won (a free one then);
+	-- their real prizes and pity are shared/GemCrates' (Kegan's table, 2026-12-10).
+	gold = { odds = { coins = 20, jackpot = 8, mod = 26, car = 28, skin = 18, piece = 0.05 }, carShare = 0.5, pity = 6 },
+	diamond = { odds = { coins = 14, jackpot = 8, mod = 20, car = 36, skin = 22, piece = 0.1 }, carShare = 0.6, pity = 11 },
 }
 
 -- Daily Spin slice weights (out of 100).
@@ -117,6 +120,8 @@ function Generous.apply(req: ((string) -> any)?)
 		end
 		return webFreeCrateOf(source)
 	end
+	-- Gold and Diamond Crates hold only prizes the Lucky Roll never gives (shared/GemCrates).
+	GemCrates.apply(need)
 end
 
 -- The free crate sources a level up from `from` to `to` adds (none for a big jump).

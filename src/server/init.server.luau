@@ -2805,7 +2805,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 		elseif op == "home" then
 			goHome(player)
 			return true, nil
-		elseif op == "walk" and (arg == "square" or arg == "hub") then
+		elseif op == "walk" and (arg == "square" or arg == "hub" or arg == "crates") then
 			-- On foot (Warp menu): out of any car, standing in their own town square, between the
 			-- Crate Carousel and the warp pad, facing the town; or on the hub plaza, facing the
 			-- fountain. The client hands them Roblox's own walking camera and controls.
@@ -2820,6 +2820,11 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			if arg == "square" then
 				local f = TownSquare.frame(World.origin(i))
 				at = CFrame.lookAt(f.Position + Vector3.new(0, 5, 0), f.Position + f.LookVector * 50 + Vector3.new(0, 5, 0))
+			elseif arg == "crates" then
+				-- In front of the hub's Crate Carousel, on the fountain's side, facing it.
+				local c = TownSquare.hubCrates()
+				local stand = c.Position + c.LookVector * 36 + Vector3.new(0, 5, 0)
+				at = CFrame.lookAt(stand, c.Position + Vector3.new(0, 5, 0))
 			else
 				at = CFrame.lookAt(Vector3.new(0, 5, 110), Vector3.new(0, 5, 0))
 			end

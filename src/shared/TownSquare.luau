@@ -5,8 +5,9 @@
 -- the one spot that's always free and always on the way in.
 --
 -- The plaza is paved by server/World (its meadow Texture is cut away under it). The left half,
--- looking from the road at the town, holds the Crate Carousel (client/TownSquare); the right
--- half is kept for the teleport pad to other towns (server/World.warp).
+-- looking from the road at the town, held the Crate Carousel until 2026-12-10, when the crates
+-- moved to the hub (HUB_CRATES below); its benches, lamps and planters stay (client/TownSquare).
+-- The right half is kept for the teleport pad to other towns (server/World.warp).
 
 local TownSquare = {}
 
@@ -17,6 +18,15 @@ TownSquare.FAR = 675 -- ...to the road's kerb (PITCH / 2 - (ROAD_W / 2 + KERB))
 TownSquare.TOP = -0.3 -- the paving's top (the hub square's)
 TownSquare.CRATES = -40 -- the carousel's middle, studs right of the plaza's (so on the left)
 TownSquare.PAD = 35 -- the teleport pad's (server/World.warp)
+-- The hub's Crate Carousel (Kegan, 2026-12-10: "put the crates at the HUB"): on the -X road's +Z
+-- side (world X, Z), the old Snack Shack stall's spot (shared/HubPlaza), across the corner from the Lucky Roll.
+TownSquare.HUB_CRATES_X, TownSquare.HUB_CRATES_Z = -124, 54
+
+-- The hub carousel's middle on the paving, facing the fountain.
+function TownSquare.hubCrates(): CFrame
+	local at = Vector3.new(TownSquare.HUB_CRATES_X, TownSquare.TOP, TownSquare.HUB_CRATES_Z)
+	return CFrame.lookAt(at, Vector3.new(0, TownSquare.TOP, 0))
+end
 
 -- The way from a town's middle (ox, oz) to the hub, along the grid (as server/World.gate picks
 -- its road): dx, dz, one of them 0 and the other +-1.

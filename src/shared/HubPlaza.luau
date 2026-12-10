@@ -811,7 +811,8 @@ function HubPlaza.build(hub: Instance, top: number, season: string?, skip: Vecto
 	local stalls = {
 		{ Vector3.new(1, 0, 0), -1 },
 		{ Vector3.new(1, 0, 0), 1 },
-		{ Vector3.new(-1, 0, 0), -1 },
+		-- (spot((-1, 0, 0), -1), the Snack Shack's until 2026-12-10, is the Crate Carousel's:
+		-- shared/TownSquare.hubCrates, drawn by client/TownSquare.)
 		-- (spot((-1, 0, 0), 1) is the Trading Post's, shared/TradingPost.)
 		-- (spot((0, 0, 1), 1) is the Lucky Roll machine's, shared/RollMachine.)
 	}
