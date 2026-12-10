@@ -4,15 +4,15 @@
 -- pictures instead. grid: frames per side of a flipbook (FlipbookLayout Grid4x4).
 
 return {
-	leaf = { id = 0, grid = 4 },
-	petal = { id = 0, grid = 4 },
-	snowflake = { id = 0 },
-	bubble = { id = 0 },
-	star = { id = 0 },
-	ember = { id = 0 },
-	wisp = { id = 0 },
-	arc = { id = 0 },
-	beam = { id = 0 },
-	ring = { id = 0 },
-	nebula = { id = 0 },
+	leaf = { id = 97165478361944, grid = 4 },
+	petal = { id = 111692721886333, grid = 4 },
+	snowflake = { id = 101080267906110 },
+	bubble = { id = 113951172733563 },
+	star = { id = 104990549595503 },
+	ember = { id = 123816631556769 },
+	wisp = { id = 87466072090034 },
+	arc = { id = 138997941041695 },
+	beam = { id = 131887108380168 },
+	ring = { id = 72046517431923 },
+	nebula = { id = 86145800381217 },
 }
