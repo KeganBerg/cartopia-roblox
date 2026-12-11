@@ -59,8 +59,9 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 	local function now(): number
 		return workspace:GetServerTimeNow()
 	end
-	local function toastAll(text: string)
-		remote:FireAllClients({ op = "toast", text = text })
+	-- nextOf: an event id; each client adds its next start on the player's own clock.
+	local function toastAll(text: string, nextOf: string?)
+		remote:FireAllClients({ op = "toast", text = text, nextOf = nextOf })
 	end
 
 	-- ---------- Titles over the winners' heads ----------
@@ -292,7 +293,7 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 				plinthText.Text = `BEST IN SHOW: {string.upper(winner.DisplayName)}`
 			end
 		else
-			toastAll("🚗 The Car Meet is over. Next one at :00!")
+			toastAll("🚗 The Car Meet is over.", "meet")
 		end
 		meetOn = false
 		for _, b in bays do
@@ -462,7 +463,7 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 			setTitle(winner, "snow", if snowy then "❄️ Snow Champ" else "🎈 Splash Champ")
 			toastAll(`{fightIcon} {winner.DisplayName} wins the {fightName} with {top.score} hits!`)
 		else
-			toastAll(`{fightIcon} The {fightName} is over. Next one at :40!`)
+			toastAll(`{fightIcon} The {fightName} is over.`, "snow")
 		end
 	end
 	local function canFight(player: Player): BasePart?
