@@ -46,7 +46,7 @@ local player = Players.LocalPlayer
 
 local CAM_DIST = 30 -- studs behind the car
 local CAM_HIGH = 10 -- and above its middle
-local CAM_SWING = 5 -- how fast the camera swings round behind the car
+local CAM_SWING = 4 -- how fast the camera swings round behind the car
 local LOOK_AHEAD = 10
 local FOV = 70
 local MAX_BODY_PARTS = 600

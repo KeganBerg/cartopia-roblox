@@ -13,7 +13,7 @@
 local Drift = {}
 
 Drift.MIN_SPEED = 24 -- slower than this, holding drift does nothing (studs a second)
-Drift.TURN = 1.3 -- extra swing of the nose at full lock, radians a second
+Drift.TURN = 1.0 -- extra swing of the nose at full lock, radians a second
 Drift.SLIDE_GRIP = 2.2 -- how fast the slide lines up while drifting (each second)
 Drift.GRIP = 7 -- and once it's let go
 Drift.MAX_SLIP = math.rad(52) -- the most the tail swings out
