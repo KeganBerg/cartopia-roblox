@@ -440,7 +440,18 @@ local function layout(g, r)
 	end
 	-- A scrolled list shows from where it's scrolled to.
 	if g:IsA("ScrollingFrame") then
-		local dx, dy = g.CanvasPosition.X, g.CanvasPosition.Y
+		-- (CanvasPosition is in screen pixels, after every UIScale above; this layout is in the
+		-- units before them.)
+		local k = 1
+		local p = g
+		while p do
+			local sc = p:FindFirstChildOfClass("UIScale")
+			if sc and sc.Scale > 0 then
+				k *= sc.Scale
+			end
+			p = p.Parent
+		end
+		local dx, dy = g.CanvasPosition.X / k, g.CanvasPosition.Y / k
 		if dx ~= 0 or dy ~= 0 then
 			local function shift(c)
 				c.abs[1] -= dx

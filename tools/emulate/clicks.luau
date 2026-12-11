@@ -1739,6 +1739,15 @@ do
 		local data = emu.require(RS.Shared.Game.data)
 		towns:_with(1, function()
 			store.useGame.setState({ coins = 4215, bucks = 145, parts = 35, deals = { day = "2000-01-01", used = {} }, season = { n = data.seasonNumber(NOW), stars = 45, claimed = { 0, 1 } } })
+			-- SEASON_STARS=n: the Star Pass with n stars, every tier reached taken but the last two.
+			local stars = tonumber(process.env.SEASON_STARS)
+			if stars then
+				local claimed = {}
+				for i = 0, stars // data.STARS_PER_TIER - 3 do
+					table.insert(claimed, i)
+				end
+				store.useGame.setState({ season = { n = data.seasonNumber(NOW), stars = stars, claimed = claimed } })
+			end
 		end)
 		signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
 		-- The coin, gem and parts pills, whatever this point of the run hides.
@@ -2013,6 +2022,31 @@ do
 			end
 			-- (Lune never fires DescendantAdded: raise the menu's cards as Roblox would.)
 			emu.require(client.Ui).liftAll(hud.gui)
+			-- The Star Pass fits its tier chips and street to their real sizes: give them those.
+			if name == "season" then
+				local rel = {}
+				Gui.onNode = function(g, n)
+					rel[idOf(g)] = n
+				end
+				Gui.dump(hud.gui, pw or 1280, ph or 800)
+				Gui.onNode = nil
+				for _, d in hud.gui:GetDescendants() do
+					local n = d:IsA("GuiObject") and rel[idOf(d)]
+					if n then
+						d.AbsoluteSize = roblox.Vector2.new(n.abs[3], n.abs[4])
+					end
+				end
+				emu.require(client.Panels.Season).resized()
+				-- SEASON_AT=n: then tier n's chip tapped, to look along the road.
+				local at = process.env.SEASON_AT and hud.gui:FindFirstChild(`Tier{process.env.SEASON_AT}`, true)
+				local face = at and at:FindFirstChildWhichIsA("TextButton", true)
+				if face then
+					signalFor(face, "Activated"):Fire()
+				end
+				for _ = 1, 60 do
+					renderSteps.StarPass(1 / 30)
+				end
+			end
 			shot(`m-{p}`, nil, pw, ph)
 			-- CAR_DRAG=1: the garage's car dragged round and tilted, then zoomed out with the wheel.
 			if name == "cars" and process.env.CAR_DRAG then
@@ -4995,13 +5029,21 @@ do
 	end)
 	local streetCam = street and street:FindFirstChildOfClass("Camera")
 	assert(streetCam, "no street on the Star Pass")
-	local signs = 0
+	-- The nearest arches' signs show, and never on top of each other (further ones up the road,
+	-- where the arches close in, wait until they're clear).
+	local signs, boxes = 0, {}
 	for _, d in hud.gui:GetDescendants() do
 		if d.Name:match("^Sign%d+$") and d.Visible then
 			signs += 1
+			local k = d:FindFirstChildOfClass("UIScale").Scale
+			local x, y = d.Position.X.Offset, d.Position.Y.Offset
+			for _, b in boxes do
+				assert(not (x - 64 * k < b[3] and x + 64 * k > b[1] and y - 38 * k < b[4] and y + 38 * k > b[2]), `{d.Name} overlaps {b[5]}`)
+			end
+			table.insert(boxes, { x - 64 * k, y - 38 * k, x + 64 * k, y + 38 * k, d.Name })
 		end
 	end
-	assert(signs >= 3, `only {signs} arch signs in view`)
+	assert(signs >= 2, `only {signs} arch signs in view`)
 	local root = hud.gui:FindFirstChild("Root")
 	if SHOTS then
 		shot("season", nil)
