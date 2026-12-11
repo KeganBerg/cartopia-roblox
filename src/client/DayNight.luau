@@ -258,6 +258,15 @@ function DayNight.setRaceFog(fog: Fog?)
 	apply(ClockShift.now())
 end
 
+-- Ends `fog` only if it is still the one up: a scene closing late (the Daily Spin, Rusty's lot, an
+-- arcade game or an older race screen) must not take down the race that has started since, or
+-- that race is drawn in the town's air (a blown-out white sky over a dark street).
+function DayNight.endRaceFog(fog: Fog)
+	if DayNight.raceFog == fog then
+		DayNight.setRaceFog(nil)
+	end
+end
+
 export type Indoor = { ambient: Color3, brightness: number, exposure: number, bloom: number, threshold: number, saturation: number, contrast: number, fog: Color3, fogStart: number, fogEnd: number }
 
 -- Starts or ends an indoor scene's light (CrateScene), at once.
