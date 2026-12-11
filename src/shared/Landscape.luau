@@ -415,6 +415,8 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- Trees: { x, z, y (ground), kind ("pine" | "oak"), scale, turn }
 
+Landscape.CROWN = 6.6 -- how far a tree's crown reaches from its trunk, at scale 1
+
 function Landscape.trees(season: string?): { { any } }
 	local out: { { any } } = {}
 	local CELL_T = 85
@@ -437,7 +439,10 @@ function Landscape.trees(season: string?): { { any } }
 				continue
 			end
 			local here = Landscape.sample(x, z)
-			if here.road < 34 or here.lake < 1.35 or here.h > Landscape.snowLine(season) - 30 then
+			local scale = 3.6 + 3 * hash(ix, iz, 11)
+			-- Its whole crown (the towns' oak and pine reach about 6.6 studs round at scale 1) kept
+			-- off the road and its shoulders (shared/RoadClear's rule for everything that grows).
+			if here.road < Landscape.SHOULDER + Landscape.CROWN * scale + 2 or here.lake < 1.35 or here.h > Landscape.snowLine(season) - 30 then
 				continue
 			end
 			if Landscape.underBridge(x, z) then
@@ -450,7 +455,6 @@ function Landscape.trees(season: string?): { { any } }
 				continue
 			end
 			local kind = if w > 0.5 and hash(ix, iz, 10) < 0.55 then "oak" else "pine"
-			local scale = 3.6 + 3 * hash(ix, iz, 11)
 			local tree: { any } = { x, z, here.h, kind, scale, hash(ix, iz, 12) * 2 * math.pi }
 			table.insert(out, tree)
 		end
