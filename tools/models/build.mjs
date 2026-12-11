@@ -312,6 +312,49 @@ function cleanMesh(pos, nrm, idx, keep = false) {
   return { pos: P2, nrm: N2, idx: I2 }
 }
 
+// Roblox can't make a part bigger than 2,048 studs on any side: a bigger one is quietly shrunk to
+// fit, mesh and all. Over half the far land's patches measured 2,050 to 2,450 (a patch takes every
+// triangle whose middle lies in it, and those reach past its edges), so Roblox drew them shrunk
+// towards their middles and black gaps opened between them down the mountains (Kegan's screenshots,
+// 2026-12-08 to 12-11). Every merged mesh is cut to at most PART_MAX on each side (see fit).
+const PART_MAX = 2000
+// The backing, sunk HULL_SINK into the land, may reach that far past its chunk.
+const HULL_MAX = 2040
+export const unfit = []
+
+// A mesh (positions in studs) as one or more meshes no bigger than PART_MAX on any side: cut in two
+// across its longest side, by each triangle's middle, until every piece fits.
+function fit(m, max = PART_MAX) {
+  const b = bounds(m.pos)
+  const axis = b.s.indexOf(Math.max(...b.s))
+  if (b.s[axis] <= max || m.idx.length <= 3) return [m]
+  const mids = []
+  for (let t = 0; t < m.idx.length; t += 3) mids.push((m.pos[m.idx[t] * 3 + axis] + m.pos[m.idx[t + 1] * 3 + axis] + m.pos[m.idx[t + 2] * 3 + axis]) / 3)
+  let cut = b.c[axis]
+  if (mids.every((x) => x < cut) || mids.every((x) => x >= cut)) cut = [...mids].sort((x, y) => x - y)[mids.length >> 1]
+  // (Triangles all with one middle can't be parted: left as they are, and counted.)
+  if (mids.every((x) => x < cut) || mids.every((x) => x >= cut)) {
+    unfit.push(b.s.map(Math.round))
+    return [m]
+  }
+  const halves = [{ pos: [], nrm: [], idx: [], ids: new Map() }, { pos: [], nrm: [], idx: [], ids: new Map() }]
+  for (let t = 0, f = 0; t < m.idx.length; t += 3, f++) {
+    const h = halves[mids[f] < cut ? 0 : 1]
+    for (let j = 0; j < 3; j++) {
+      const v = m.idx[t + j]
+      let i = h.ids.get(v)
+      if (i === undefined) {
+        i = h.pos.length / 3
+        h.ids.set(v, i)
+        h.pos.push(m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2])
+        h.nrm.push(m.nrm[v * 3], m.nrm[v * 3 + 1], m.nrm[v * 3 + 2])
+      }
+      h.idx.push(i)
+    }
+  }
+  return halves.filter((h) => h.idx.length).flatMap((h) => fit({ pos: h.pos, nrm: h.nrm, idx: h.idx }, max))
+}
+
 function bounds(pos) {
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]
   for (let i = 0; i < pos.length; i += 3) for (let k = 0; k < 3; k++) {
@@ -671,11 +714,13 @@ export function convert(data) {
       let pos = [], nrm = [], idx = []
       const flush = () => {
         if (!idx.length) return
-        const b = bounds(pos)
-        for (let v = 0; v < pos.length; v += 3) for (let k = 0; k < 3; k++) pos[v + k] = (pos[v + k] - b.c[k]) / SCALE
-        const m = { pos, nrm, idx, size: b.s.map((x) => x / SCALE) }
-        const key = remember(m, owner)
-        out.push(['m', ...b.c, 0, 0, 0, 1, ...b.s.map((x) => Math.max(THIN, x)), list[0][11], key])
+        for (const piece of fit({ pos, nrm, idx })) {
+          const b = bounds(piece.pos)
+          const P = piece.pos.map((x, i) => (x - b.c[i % 3]) / SCALE)
+          const m = { pos: P, nrm: piece.nrm, idx: piece.idx, size: b.s.map((x) => x / SCALE) }
+          const key = remember(m, owner)
+          out.push(['m', ...b.c, 0, 0, 0, 1, ...b.s.map((x) => Math.max(THIN, x)), list[0][11], key])
+        }
         pos = []; nrm = []; idx = []
       }
       for (const p of list) {
@@ -756,12 +801,16 @@ export function convert(data) {
     const color = '#' + sum.map((x) => Math.min(255, Math.round(x / (total || 1) / HORIZON_SHADE) * HORIZON_SHADE).toString(16).padStart(2, '0')).join('')
     const lk = JSON.stringify({ ...l, color })
     const look = lookIds.get(lk) ?? (looks.push({ ...l, color }), lookIds.set(lk, looks.length), looks.length)
-    const b = bounds(P)
-    for (let v = 0; v < P.length; v += 3) for (let k = 0; k < 3; k++) P[v + k] = (P[v + k] - b.c[k]) / SCALE
-    const m = { pos: P, nrm: N, idx: I, size: b.s.map((x) => x / SCALE) }
     // (Packed apart, as "horizon:hull": the game leaves these at Roblox's own detail.)
-    const key = remember(m, 'horizon:hull')
-    return [['m', ...b.c, 0, 0, 0, 1, ...b.s.map((x) => Math.max(THIN, x)), look, key]]
+    // (Sunk along its normals it can reach a little past its chunk; anything past Roblox's limit is
+    // cut, long triangles first.)
+    const whole = { pos: P, nrm: N, idx: I }
+    return (Math.max(...bounds(P).s) <= HULL_MAX ? [whole] : fit(split(whole), HULL_MAX)).map((piece) => {
+      const b = bounds(piece.pos)
+      const m = { pos: piece.pos.map((x, i) => (x - b.c[i % 3]) / SCALE), nrm: piece.nrm, idx: piece.idx, size: b.s.map((x) => x / SCALE) }
+      const key = remember(m, 'horizon:hull')
+      return ['m', ...b.c, 0, 0, 0, 1, ...b.s.map((x) => Math.max(THIN, x)), look, key]
+    })
   }
 
   // A merged piece's mesh moved into place: positions in studs, as the patch holds them.
@@ -810,13 +859,70 @@ export function convert(data) {
     return { pos, nrm, idx }
   }
 
+  // Cuts triangles where they cross the patch grid (every HORIZON_CHUNK studs on each axis; the
+  // backing's chunks lie on the same lines), so no patch reaches past its own cube and every one
+  // stays inside Roblox's largest part (see PART_MAX).
+  function clip(m) {
+    const pos = [], nrm = [], idx = []
+    const lerp = (a, b, t) => [a[0].map((x, k) => x + (b[0][k] - x) * t), a[1].map((x, k) => x + (b[1][k] - x) * t)]
+    // Splits a polygon (corners [pos, nrm]) by the plane axis = c into the parts below and above.
+    const cut = (poly, axis, c) => {
+      const lo = [], hi = []
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], b = poly[(i + 1) % poly.length]
+        const da = a[0][axis] - c, db = b[0][axis] - c
+        if (da < 0) lo.push(a)
+        else hi.push(a)
+        if ((da < 0 && db > 0) || (da > 0 && db < 0)) {
+          const x = lerp(a, b, da / (da - db))
+          lo.push(x)
+          hi.push(x)
+        }
+      }
+      return [lo, hi].filter((q) => q.length >= 3)
+    }
+    const put = (poly) => {
+      for (let i = 1; i + 1 < poly.length; i++)
+        for (const [p, n] of [poly[0], poly[i], poly[i + 1]]) {
+          idx.push(pos.length / 3)
+          pos.push(...p)
+          nrm.push(...n)
+        }
+    }
+    for (let t = 0; t < m.idx.length; t += 3) {
+      let polys = [[0, 1, 2].map((j) => [m.pos.slice(m.idx[t + j] * 3, m.idx[t + j] * 3 + 3), m.nrm.slice(m.idx[t + j] * 3, m.idx[t + j] * 3 + 3)])]
+      for (let axis = 0; axis < 3; axis++) {
+        const next = []
+        for (const poly of polys) {
+          const vals = poly.map((v) => v[0][axis])
+          const lo = Math.floor(Math.min(...vals) / HORIZON_CHUNK), hi = Math.floor(Math.max(...vals) / HORIZON_CHUNK)
+          let rest = [poly]
+          for (let g = lo + 1; g <= hi; g++) {
+            const c = g * HORIZON_CHUNK
+            const more = []
+            for (const q of rest) {
+              const parts = cut(q, axis, c)
+              // (The part below this line is done; the rest may cross the next.)
+              for (const part of parts) (part.every((v) => v[0][axis] <= c) ? next : more).push(part)
+            }
+            rest = more
+          }
+          next.push(...rest)
+        }
+        polys = next
+      }
+      for (const poly of polys) put(poly)
+    }
+    return { pos, nrm, idx }
+  }
+
   // The far land's groups again, each triangle in the patch (a cube, mountains being tall) its middle lies in. Each patch's
   // triangles come back as pieces of their own (world set), at most MERGE_TRIS a piece.
   function* regroup(groups, hulls) {
     const patches = new Map()
     for (const list of groups.values()) {
       for (const p of list) {
-        const m = split(placed(p))
+        const m = clip(split(placed(p)))
         for (let t = 0; t < m.idx.length; t += 3) {
           if (hulls) {
             const tri = [0, 1, 2].map((j) => m.pos.slice(m.idx[t + j] * 3, m.idx[t + j] * 3 + 3))

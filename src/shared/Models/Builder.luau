@@ -346,9 +346,9 @@ local function unsharpened(models: { [string]: { any } }, only: string?): { stri
 		end
 		for _, p in parts do
 			local key = p[13]
-			-- (The far land's backing is welded whole, so it keeps closed at Roblox's own detail.)
-			local mesh = Meshes.MESHES[key] :: any
-			if p[1] == "m" and not sharpened[key] and meshParts[key] and not (mesh and mesh.hull) then
+			-- (The far land's backing too: left at Roblox's own detail, its coarse copy poked through
+			-- the full-detail land in jagged slabs.)
+			if p[1] == "m" and not sharpened[key] and meshParts[key] then
 				sharpened[key] = true
 				table.insert(keys, key)
 			end
