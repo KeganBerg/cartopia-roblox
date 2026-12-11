@@ -63,6 +63,8 @@ pcall(roblox.implementMethod, "HttpService", "JSONEncode", function(_, value)
 end)
 
 -- Property change signals never fire here either.
+-- A BindableEvent fired with nobody listening in a preview: nothing happens.
+pcall(roblox.implementMethod, "BindableEvent", "Fire", function() end)
 pcall(roblox.implementMethod, "Instance", "GetPropertyChangedSignal", function()
 	return signal()
 end)
@@ -318,7 +320,10 @@ function Emu.load(placeFile: string)
 		if cache[key] ~= nil then
 			return cache[key]
 		end
-		local fn = luau.load(module.Source, { debugName = module:GetFullName(), environment = env(module) })
+		-- Optimization level 0: Lune 0.10.x's Luau traps (ud2, "Illegal instruction") on some
+		-- optimized bytecode run with a custom environment (data.luau's table.unpack spreads).
+		local code = luau.compile(module.Source, { optimizationLevel = 0 })
+		local fn = luau.load(code, { debugName = module:GetFullName(), environment = env(module) })
 		local result = fn()
 		cache[key] = result
 		return result

@@ -116,12 +116,24 @@ function Kit.car(car: any, len: number, wid: number?, parent: Instance): (Model,
 	return m, { w = w2 / Kit.S, l = l2 / Kit.S, cz = cz / Kit.S }
 end
 
--- A soft dark patch under a car (ArcadeScenery CarShadow).
+-- A soft dark pool under a car (ArcadeScenery CarShadow: a glow texture tinted black, fading out
+-- to nothing at its edge). A see-through part carries the picture on its top face, so there's no
+-- hard-edged slab on the road.
+Kit.SHADOW_TEX = "rbxasset://textures/particles/forcefield_glow_main.dds"
 function Kit.shadow(len: number, wid: number, parent: Instance): Part
-	return Kit.part({ Name = "Shadow", Size = Vector3.new(wid * 1.3 * Kit.S, 0.05, len * 1.15 * Kit.S), Color = Color3.new(0, 0, 0), Transparency = 0.6, Material = Enum.Material.SmoothPlastic }, parent)
+	local p = Kit.part({ Name = "Shadow", Size = Vector3.new(wid * 1.6 * Kit.S, 0.05, len * 1.35 * Kit.S), Transparency = 1 }, parent)
+	local d = Instance.new("Decal")
+	d.Name = "Pool"
+	d.Face = Enum.NormalId.Top
+	d.Texture = Kit.SHADOW_TEX
+	d.Color3 = Color3.new(0, 0, 0)
+	d.Transparency = 0.35
+	d.Parent = p
+	return p
 end
 
--- A tree (the town's) or a palm, at web units (x, z) from `at`.
+-- The town's tree (in its season's look, as every street in the game has it), at web units (x, z)
+-- from `at`. Palms only where the scene is a beach (palm = true).
 function Kit.tree(at: CFrame, x: number, z: number, palm: boolean, scale: number, parent: Instance)
 	local t = Kit.library("Buildings", if palm then "palm" else "tree")
 	if t then
@@ -131,6 +143,24 @@ function Kit.tree(at: CFrame, x: number, z: number, palm: boolean, scale: number
 	else
 		Kit.part({ Name = "Trunk", Size = Vector3.new(0.2, 1, 0.2) * Kit.S, CFrame = at * CFrame.new(x * Kit.S, 0.5 * Kit.S, z * Kit.S), Color = Color3.fromHex("#6d4c41") }, parent)
 		Kit.part({ Name = "Leaves", Shape = Enum.PartType.Ball, Size = Vector3.new(1.2, 1.2, 1.2) * Kit.S, CFrame = at * CFrame.new(x * Kit.S, 1.3 * Kit.S, z * Kit.S), Color = Color3.fromHex("#43a047") }, parent)
+	end
+end
+
+-- The sky and haze for an arcade scene (the web's ArcadeSky: fog #d9f2ff from `near` to `far` web
+-- units, going navy at night with the town clock, as races do). Returns the function that ends it
+-- (only if it is still the one up: a race started since keeps its own).
+function Kit.sky(near: number, far: number): () -> ()
+	local fog = { color = Color3.fromHex("#d9f2ff"), near = near * Kit.S, far = far * Kit.S }
+	local ok, DayNight = pcall(function()
+		return require(script.Parent.DayNight) :: any
+	end)
+	if ok and DayNight then
+		pcall(DayNight.setRaceFog, fog)
+	end
+	return function()
+		if ok and DayNight then
+			pcall(DayNight.endRaceFog, fog)
+		end
 	end
 end
 

@@ -28,6 +28,7 @@ local Catalog = require(Shared.Models.Catalog) :: any
 local Pictures = require(Shared.Pictures) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
+local ArcadeKit = require(script.Parent.Parent.ArcadeKit)
 
 local Stunt = { id = "stunt" }
 
@@ -297,7 +298,9 @@ function Stunt.play(ctx: any)
 	carModel.Name = "Player"
 	carModel.Parent = world
 	local _, carSize = carModel:GetBoundingBox()
-	local shadowPart = part({ Name = "CarShadow", Size = Vector3.new(LEN * 1.25 * S, 0.02, carSize.X * 1.2), Color = Ui.BLACK, Transparency = 0.7 }, world)
+	-- A soft dark pool under the car (no hard-edged slab); it runs along x here.
+	local shadowPart = ArcadeKit.shadow(carSize.X / S * 0.9, LEN * 0.85, world)
+	local shadowPool = shadowPart:FindFirstChildOfClass("Decal") :: Decal
 	world.Parent = workspace
 
 	local s = {
@@ -339,6 +342,7 @@ function Stunt.play(ctx: any)
 	end
 	cam.CameraType = Enum.CameraType.Scriptable
 	cam.FieldOfView = FOV
+	local endSky = ArcadeKit.sky(30, 120)
 	local camPos: Vector3? = nil
 
 	-- ── HUD ──
@@ -455,6 +459,7 @@ function Stunt.play(ctx: any)
 		end
 		world:Destroy()
 		root:Destroy()
+		endSky()
 		cam.CameraType = old.type
 		cam.CFrame = old.cf
 		cam.FieldOfView = old.fov
@@ -599,7 +604,7 @@ function Stunt.play(ctx: any)
 		carModel:PivotTo(at(s.x, s.y, 0) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(-s.pitch, 0, 0) * CFrame.Angles(0, 0, s.roll))
 		local ground = if s.x >= LAND_X and s.x <= DECK_END + 0.5 then H elseif s.x > 0.5 and s.x < LAND_X then 0.9 elseif s.x >= -RUN and s.x <= 0 then (s.x + RUN) * math.tan(ANGLE) else 0
 		shadowPart.CFrame = at(s.x, ground, 0) * CFrame.new(0, 0.15, 0) * (if s.x >= -RUN and s.x < 0 then CFrame.Angles(0, 0, ANGLE) else CFrame.identity)
-		shadowPart.Transparency = if ground > 0.85 and ground < 0.95 then 1 else 0.7
+		shadowPool.Transparency = if ground > 0.85 and ground < 0.95 then 1 else 0.35
 		local j = math.min(M.STUNT_JUMPS - 1, s.jump - (if s.phase == "roll" or s.phase == "crash" then 1 else 0))
 		local bump = 1 + math.sin(t * 4) * 0.04
 		target:PivotTo(at(M.targetX(math.max(0, j)), H + 0.012, 0))

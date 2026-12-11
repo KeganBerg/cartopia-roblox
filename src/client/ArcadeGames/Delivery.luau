@@ -29,6 +29,7 @@ local Pictures = require(Shared.Pictures) :: any
 local Catalog = require(Shared.Models.Catalog) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
+local ArcadeKit = require(script.Parent.Parent.ArcadeKit)
 
 local Delivery = { id = "delivery" }
 
@@ -386,7 +387,8 @@ function Delivery.play(ctx: any)
 		part({ Name = "PizzaBox", Size = Vector3.new(0.46, 0.1, 0.46) * S, Color = hex("#d7a86e"), Transparency = 1 }, world),
 		part({ Name = "PizzaLabel", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.02, 0.28, 0.28) * S, Color = hex("#e53935"), Transparency = 1 }, world),
 	}
-	local shadowPart = part({ Name = "CarShadow", Size = Vector3.new(foot.w * 1.2, 0.02, LEN * 1.1) * S, Color = Ui.BLACK, Transparency = 0.7 }, world)
+	-- A soft dark pool under the car (no hard-edged slab).
+	local shadowPart = ArcadeKit.shadow(LEN * 0.9, foot.w * 0.85, world)
 
 	local looks = trafficLooks()
 	local trafficModels: { Model } = {}
@@ -446,6 +448,7 @@ function Delivery.play(ctx: any)
 	end
 	cam.CameraType = Enum.CameraType.Scriptable
 	cam.FieldOfView = FOV
+	local endSky = ArcadeKit.sky(18, 60)
 	local camPos: Vector3? = nil
 
 	-- ── HUD ──
@@ -632,6 +635,7 @@ function Delivery.play(ctx: any)
 		end
 		world:Destroy()
 		root:Destroy()
+		endSky()
 		cam.CameraType = old.type
 		cam.CFrame = old.cf
 		cam.FieldOfView = old.fov
