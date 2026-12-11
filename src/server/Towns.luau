@@ -16,6 +16,8 @@ Towns.__index = Towns
 -- in Roblox and the emulator, by path in the tests.
 -- (Roblox's `game`, looked up so plain Luau's checker, which has no such global, passes it.)
 local roblox: any = (getfenv(1) :: any).game
+-- Roblox's warn, or print in plain Luau (the tests).
+local warnOf: (...any) -> () = (getfenv(1) :: any).warn or print
 local Tutorial = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Tutorial")) :: any
 	else (require :: any)("../shared/Tutorial")
@@ -159,7 +161,7 @@ function Towns.check(name: any, args: { any }, n: number): (boolean, string?)
 end
 
 export type Towns = typeof(setmetatable(
-	{} :: { store: any, saveOf: (any) -> any, base: any, now: () -> number, states: { [number]: any }, sound: any, sounds: { [number]: { any } }, onLevelUp: ((any, number, number, number) -> ())?, onChange: ((number, any, any) -> ())?, opening: boolean? },
+	{} :: { store: any, saveOf: (any) -> any, base: any, now: () -> number, states: { [number]: any }, sound: any, sounds: { [number]: { any } }, onLevelUp: ((any, number, number, number) -> ())?, onChange: ((number, any, any) -> ())?, opening: boolean?, turn: any, turnUser: number? },
 	Towns
 ))
 
@@ -180,9 +182,25 @@ function Towns.new(store: any, now: () -> number, sound: any?): Towns
 end
 
 -- Swaps a player's state in, runs fn on it, and keeps whatever state the store ends up with.
+--
+-- fn must not yield (a DataStore call, task.wait): while it waits, another player's turn would
+-- swap their own town into the one store, and this turn would carry on with, and keep, theirs (or
+-- the blank starting town). Anything that waits goes through Towns.outside. A turn that yields
+-- anyway and gets interrupted keeps the town as it was when the other turn came in, and fails
+-- instead of keeping the wrong town.
 function Towns._with(self: Towns, userId: number, fn: (any) -> ...any): ...any
 	local game = self.store.useGame
-	game.setState(assert(self.states[userId], "town not open"), true)
+	local state = assert(self.states[userId], "town not open")
+	-- A turn already in progress here yielded without Towns.outside: keep its town as it is now.
+	local stuck = self.turnUser
+	if self.turn ~= nil and stuck ~= nil and self.states[stuck] ~= nil then
+		self.states[stuck] = game.getState()
+		state = self.states[userId]
+		warnOf(`[Cartopia] a town turn for {stuck} yielded; {userId}'s turn came in during it`)
+	end
+	local token = {}
+	self.turn, self.turnUser = token, userId
+	game.setState(state, true)
 	local sound = self.sound
 	if sound then
 		sound.heard = function(name: string, ...: any)
@@ -197,6 +215,16 @@ function Towns._with(self: Towns, userId: number, fn: (any) -> ...any): ...any
 	local before = self.states[userId]
 	local levelBefore = before.level
 	local result = table.pack(pcall(fn, game.getState()))
+	if self.turn ~= token then
+		-- Another turn came in while this one waited: the store holds some other town now.
+		if self.turn == nil then
+			game.setState(self.base, true)
+		end
+		if sound then
+			sound.heard = nil
+		end
+		error(if result[1] then `town turn for {userId} interrupted (it yielded)` else result[2], 0)
+	end
 	-- A level gained by this action (not by loading a save): onLevelUp may add gifts (Generous).
 	local onLevelUp = self.onLevelUp
 	if onLevelUp and result[1] and not self.opening then
@@ -208,13 +236,52 @@ function Towns._with(self: Towns, userId: number, fn: (any) -> ...any): ...any
 	if sound then
 		sound.heard = nil
 	end
-	self.states[userId] = game.getState()
+	-- A town closed while this turn waited in Towns.outside stays closed.
+	if self.states[userId] ~= nil then
+		self.states[userId] = game.getState()
+	end
 	game.setState(self.base, true)
+	self.turn, self.turnUser = nil, nil
 	-- What changed (Lucky Roll gives potions for goal chests): after the town is put away, so it
 	-- may open the town again itself. Not while a save is loading.
 	local onChange = self.onChange
-	if onChange and result[1] and not self.opening and before ~= self.states[userId] then
+	if onChange and result[1] and not self.opening and self.states[userId] ~= nil and before ~= self.states[userId] then
 		onChange(userId, before, self.states[userId])
+	end
+	if not result[1] then
+		error(result[2], 0)
+	end
+	return table.unpack(result, 2, result.n)
+end
+
+-- Runs fn, which may yield (DataStores), from inside a turn: the town is put away while it waits,
+-- so other players' turns (and this player's own) can run meanwhile, and taken back out, with
+-- anything they changed, after. Outside a turn it just runs fn. Code after it must read the town
+-- again (useGame.getState()), not keep using a state it read before.
+function Towns.outside(self: Towns, fn: (...any) -> ...any, ...: any): ...any
+	local token, userId = self.turn, self.turnUser
+	if token == nil or userId == nil then
+		return fn(...)
+	end
+	local game = self.store.useGame
+	local sound = self.sound
+	local heard = if sound then sound.heard else nil
+	self.states[userId] = game.getState()
+	game.setState(self.base, true)
+	self.turn, self.turnUser = nil, nil
+	local result = table.pack(pcall(fn, ...))
+	if self.turn ~= nil then
+		-- Some other turn is in the store, waiting on something itself: this one can't go on.
+		error(`town turn for {userId} interrupted (another turn yielded)`, 0)
+	end
+	local state = self.states[userId]
+	if state == nil then
+		error("town closed", 0)
+	end
+	game.setState(state, true)
+	self.turn, self.turnUser = token, userId
+	if sound then
+		sound.heard = heard
 	end
 	if not result[1] then
 		error(result[2], 0)

@@ -31,7 +31,7 @@ local function rng(seed)
 end
 
 local G = "../src/shared/Game/"
-local function setup()
+local function setup(backend)
 	local store = require(G .. "store")
 	local towns = Towns.new(store, function()
 		return NOW
@@ -86,10 +86,10 @@ local function setup()
 			return out
 		end,
 		boards = {
-			trial = require("../src/server/Boards").new("Trial", nil, function()
+			trial = require("../src/server/Boards").new("Trial", backend, function()
 				return t
 			end),
-			boss = require("../src/server/Boards").new("Boss", nil, function()
+			boss = require("../src/server/Boards").new("Boss", backend, function()
 				return t
 			end),
 		},
@@ -124,6 +124,72 @@ local function drive(spec)
 		DragRace.step(r)
 	end
 	return r
+end
+
+-- DataStores that yield on every call, as Roblox's do, kept in memory. Each call yields once
+-- (coroutine.yield), so a test can run another player's turn while a board read is in flight.
+local function yieldingBackend()
+	local stores = {}
+	local function storeOf(name)
+		local st = stores[name] or {}
+		stores[name] = st
+		return st
+	end
+	local function plain(name)
+		local st = storeOf(name)
+		return {
+			GetAsync = function(_, key)
+				coroutine.yield()
+				return st[key]
+			end,
+			SetAsync = function(_, key, v)
+				coroutine.yield()
+				st[key] = v
+			end,
+			UpdateAsync = function(_, key, fn)
+				coroutine.yield()
+				local v = fn(st[key])
+				if v ~= nil then
+					st[key] = v
+				end
+				return st[key]
+			end,
+			GetSortedAsync = function(_, ascending, size, lo, hi)
+				coroutine.yield()
+				local rows = {}
+				for k, v in st do
+					if (lo == nil or v >= lo) and (hi == nil or v <= hi) then
+						table.insert(rows, { key = k, value = v })
+					end
+				end
+				table.sort(rows, function(a, b)
+					return if ascending then a.value < b.value else a.value > b.value
+				end)
+				return {
+					IsFinished = true,
+					GetCurrentPage = function()
+						return rows
+					end,
+					AdvanceToNextPageAsync = function() end,
+				}
+			end,
+		}
+	end
+	return { ordered = plain, plain = plain }
+end
+
+-- Runs fn in a coroutine, and every time it yields (a DataStore call) runs between() first.
+local function interleaved(fn, between)
+	local co = coroutine.create(fn)
+	local out = table.pack(coroutine.resume(co))
+	local yields = 0
+	while coroutine.status(co) == "suspended" do
+		yields += 1
+		between()
+		out = table.pack(coroutine.resume(co))
+	end
+	assert(out[1], out[2])
+	return yields, table.unpack(out, 2, out.n)
 end
 
 return function(test)
@@ -685,4 +751,80 @@ return function(test)
 		assert(races:start(1, "campaign", { chapter = won.next.chapter, race = won.next.race }), "the next race starts")
 	end)
 end)
+	test("races: a board's DataStore calls never run inside a town's turn (another player's turn can't swap towns)", function()
+		require("../src/server/Modes/Boss").reset()
+		local races, towns, wait = setup(yieldingBackend())
+		local store = require(G .. "store")
+		towns:_with(1, function()
+			store.useGame.setState({ fuel = 1000, coins = 11111, townName = "Oneville" })
+		end)
+		towns:_with(2, function()
+			store.useGame.setState({ coins = 22222, townName = "Twoburg" })
+		end)
+		-- While player 1's call waits on a DataStore, player 2 does something in their town.
+		local n = 0
+		local function other()
+			n += 1
+			towns:_with(2, function(s)
+				store.useGame.setState({ coins = s.coins + 1 })
+			end)
+		end
+		local function check(what)
+			local one, two = towns:snapshot(1).save, towns:snapshot(2).save
+			assert(one.townName == "Oneville", `{what}: player 1's town became {one.townName}`)
+			assert(two.townName == "Twoburg" and two.coins == 22222 + n, `{what}: player 2's town {two.townName} {two.coins}`)
+		end
+		local yields = interleaved(function()
+			return races:list(1, "trial")
+		end, other)
+		assert(yields > 0, "the backend yields")
+		check("trial page")
+		local started = select(2, interleaved(function()
+			return races:start(1, "trial")
+		end, other))
+		assert(started, "trial start")
+		check("trial start")
+		local run = drive(started.spec)
+		wait(60)
+		local result = select(2, interleaved(function()
+			return races:finish(1, run.events)
+		end, other))
+		assert(result and result.trial and result.trial.place == 1, "trial posted")
+		check("trial finish")
+		NOW += 7 * 86400000
+		local page = select(2, interleaved(function()
+			return races:list(1, "trial")
+		end, other))
+		assert(#page.prizes == 1, "prize waiting")
+		local bucks = towns:snapshot(1).save.bucks
+		local got = select(2, interleaved(function()
+			return races:act(1, "trial", { claim = page.prizes[1].week })
+		end, other))
+		NOW -= 7 * 86400000
+		assert(got and towns:snapshot(1).save.bucks == bucks + got.bucks, "trial prize paid")
+		check("trial prize")
+		-- The boss: its page, and a won series paying the prize.
+		select(2, interleaved(function()
+			return races:list(1, "boss", nil)
+		end, other))
+		check("boss page")
+		local coins = towns:snapshot(1).save.coins
+		local last
+		for _ = 1, 3 do
+			local st = select(2, interleaved(function()
+				return races:start(1, "boss", nil)
+			end, other))
+			local r = drive(st.spec)
+			wait(60)
+			last = select(2, interleaved(function()
+				return races:finish(1, r.events)
+			end, other))
+			check("boss race")
+			if last.boss.state ~= "on" then
+				break
+			end
+		end
+		assert(last.boss.state == "won" and last.boss.prize, `series {last.boss.state}`)
+		assert(towns:snapshot(1).save.coins >= coins + last.boss.prize.coins, "boss prize paid")
+	end)
 end
