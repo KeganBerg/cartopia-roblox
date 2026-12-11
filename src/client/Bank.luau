@@ -165,7 +165,9 @@ local function buyButton(parent: Instance, props: { [string]: any }, p: any, inf
 		if text then
 			text.Position = UDim2.fromOffset(15, 0)
 		end
-		Icons.draw("robux", face, 26, Ui.WHITE, Color3.fromHex("#2fae35"), UDim2.new(0.5, -tw / 2 - 4, 0.5, 0), Vector2.new(0.5, 0.5)).ZIndex = 3
+		local mark = Icons.robux(face, 26, Ui.WHITE, UDim2.new(0.5, -tw / 2 - 4, 0.5, 0), Vector2.new(0.5, 0.5))
+		mark.ZIndex = 3
+		Ui.textStroke(2, LINE).Parent = mark
 	end
 end
 
@@ -244,26 +246,16 @@ local function boostCard(g: Instance, i: number, it: any, info: any, buy: (any) 
 	local both = (it.coins or 0) > 0 and (it.xp or 0) > 0
 	local big = if both then "2X + 2X" else "2X"
 	Ui.text({ Text = big, TextSize = if both then 44 else 64, Size = UDim2.new(1, 0, 0, 80), Position = UDim2.fromOffset(0, 12), ZIndex = 4, Stroke = 3, StrokeColor = LINE, Shadow = 4, Parent = stageF })
-	-- What it doubles, as pictures under the 2X.
-	local kinds = {}
+	-- What it doubles, as one centred word under the 2X ("COINS", "XP", "COINS + XP"): no picture
+	-- beside it, which pushed the word off the card's middle (Kegan, 2026-12-11).
+	local words = {}
 	if (it.coins or 0) > 0 or it.forever == "coins" then
-		table.insert(kinds, "coin")
+		table.insert(words, "COINS")
 	end
 	if (it.xp or 0) > 0 or it.forever == "xp" then
-		table.insert(kinds, "star")
+		table.insert(words, "XP")
 	end
-	local row = Ui.new("Frame", { Position = UDim2.fromOffset(0, 94), Size = UDim2.new(1, 0, 0, 32), BackgroundTransparency = 1, ZIndex = 4, Parent = stageF }, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
-	})
-	-- Each as its picture and word ("COINS", "XP"), as a Roblox store's 2X CASH card.
-	local ws = if #kinds > 1 then 20 else 26
-	for k, kind in kinds do
-		local pic = Icons.picture(kind, row, ws + 4) :: GuiObject
-		pic.LayoutOrder = k * 2 - 1
-		pic.ZIndex = 4
-		local word = if kind == "coin" then "COINS" else "XP"
-		Ui.text({ Text = word, TextSize = ws, Size = UDim2.fromOffset(Ui.textWidth(word, ws) + 4, 32), LayoutOrder = k * 2, ZIndex = 4, Stroke = 2.5, StrokeColor = LINE, Shadow = 3, Parent = row })
-	end
+	Ui.text({ Text = table.concat(words, " + "), TextSize = if #words > 1 then 24 else 28, Position = UDim2.fromOffset(0, 92), Size = UDim2.new(1, 0, 0, 34), ZIndex = 4, Stroke = 2.5, StrokeColor = LINE, Shadow = 3, Parent = stageF })
 	if forever then
 		ribbon(face, "FOREVER", { "#ffe066", "#f0a400" })
 	elseif it.tag then

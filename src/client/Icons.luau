@@ -384,6 +384,26 @@ end
 
 -- Draws icon `name` in a size-by-size frame. color: the glyph's colour; cut: the colour behind it,
 -- for the holes (a door, a window, the checks of the flag).
+-- The real Robux mark: Roblox's own glyph U+E002, which every Roblox font draws (Kegan,
+-- 2026-12-11: "make sure the Robux icon is the real one"). A label `size` tall, centred on its box.
+Icons.ROBUX = utf8.char(0xE002)
+function Icons.robux(parent: Instance, size: number, color: Color3?, position: UDim2?, anchor: Vector2?): TextLabel
+	local t = Instance.new("TextLabel")
+	t.Name = "Robux"
+	t.BackgroundTransparency = 1
+	t.Size = UDim2.fromOffset(size, size)
+	t.Position = position or UDim2.new()
+	t.AnchorPoint = anchor or Vector2.zero
+	t.FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
+	t.Text = Icons.ROBUX
+	t.TextSize = size
+	t.TextColor3 = color or Color3.new(1, 1, 1)
+	t.TextXAlignment = Enum.TextXAlignment.Center
+	t.TextYAlignment = Enum.TextYAlignment.Center
+	t.Parent = parent
+	return t
+end
+
 function Icons.draw(name: string, parent: Instance, size: number, color: Color3?, cut: Color3?, position: UDim2?, anchor: Vector2?): Frame
 	local holder = Instance.new("Frame")
 	holder.Name = "Icon"
