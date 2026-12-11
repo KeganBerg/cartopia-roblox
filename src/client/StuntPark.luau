@@ -416,7 +416,11 @@ local function ground(dt: number, throttle: number, steer: number, speed: number
 	-- Drifting round the ring.
 	local D = StuntPark.DRIFT
 	local off = Vector3.new(root.Position.X - D.x, 0, root.Position.Z - D.z).Magnitude
-	local drifting = off > D.inner and off < D.outer + 6 and speed > DRIFT_SPEED and math.abs(steer) > DRIFT_STEER and throttle > 0.1
+	-- A real drift (Space / DRIFT, client/CarDrive) scores too, and then the park adds no slide
+	-- of its own.
+	local real = CarDrive.drifting() and math.abs(CarDrive.slip()) > 0.15
+	local inRing = off > D.inner and off < D.outer + 6 and speed > DRIFT_SPEED
+	local drifting = inRing and (real or (math.abs(steer) > DRIFT_STEER and throttle > 0.1))
 	local extra = 0
 	if drifting then
 		if not drift.on then
@@ -427,7 +431,7 @@ local function ground(dt: number, throttle: number, steer: number, speed: number
 		drift.pts += StuntScore.driftPoints(dt, speed)
 		drift.idle = 0
 		chain.last = os.clock()
-		extra = -steer * DRIFT_TURN * dt
+		extra = if real then 0 else -steer * DRIFT_TURN * dt
 	else
 		drift.on = false
 		drift.idle += dt
@@ -439,7 +443,7 @@ local function ground(dt: number, throttle: number, steer: number, speed: number
 			drift.secs, drift.pts = 0, 0
 		end
 	end
-	local want = if drifting then -steer * DRIFT_SLIP else 0
+	local want = if drifting and not real then -steer * DRIFT_SLIP else 0
 	slip += (want - slip) * (1 - math.exp(-8 * dt))
 	return extra
 end
@@ -492,7 +496,7 @@ local function step(dt: number)
 		end
 	end
 	if inPark and root then
-		if drift.on then
+		if drift.on and not CarDrive.drifting() then
 			local back = root.CFrame * CFrame.new(0, -lift(root, humanoid :: Humanoid) + 0.5, 9)
 			smokeAt(back)
 		else
