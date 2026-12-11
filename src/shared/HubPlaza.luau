@@ -62,11 +62,19 @@ local LAWN_R = 88 -- the lawn's radius (server/World)
 local LAMP_R = 104 -- the round path's outer edge, where lamps and benches stand
 local ENTRY = 153 -- the arches, in from the square's edge (half the square, 160, less a little)
 -- The fountain and the lawn's flower beds are built full size, then shrunk to these (the square
--- shrank from 520 to 320 across on 2026-12-09, so it's a short walk; benches, lamps, stalls and
--- arches kept their size, as they're sized for the players).
+-- shrank from 520 to 320 across on 2026-12-09, so it's a short walk).
 local FOUNTAIN = 0.55
-local PLANTER = 0.6
+local PLANTER = 0.32
 local CENTREPIECE = 0.7
+-- The street furniture, built at the old size and shrunk to fit a Roblox avatar (about 5 studs
+-- tall; 2026-12-11, Kegan: a bench's seat was at his head). Bench seat 2 studs up, lamps' arms
+-- about 16.5, bins 3, stall counters about chest high, banner poles 28.
+local BENCH = 0.45
+local BIN = 0.55
+local LAMP = 0.5
+local STALL = 0.6
+local POLE = 0.6
+local HEDGE_K = 0.5
 -- Where the stalls, stages and booths stand: SPOT_OUT out along a road into the square and
 -- SPOT_SIDE to either side of it.
 local SPOT_OUT, SPOT_SIDE = 124, 54
@@ -173,6 +181,16 @@ local function shrink(model: Instance, origin: Vector3, k: number)
 			d.Size = NumberSequence.new(keys)
 		end
 	end
+end
+
+-- Builds a prop with `build` into a model of its own named `name`, then shrinks it by k toward
+-- `origin` (its foot).
+local function scaled(m: Instance, name: string, origin: Vector3, k: number, build: (Instance) -> ())
+	local p = Instance.new("Model")
+	p.Name = name
+	p.Parent = m
+	build(p)
+	shrink(p, origin, k)
 end
 
 -- A bowl of the fountain at height y: a tapered underside of stacked drums, the bowl, a gold
@@ -389,7 +407,7 @@ local function lights(m: Instance, a: Vector3, b: Vector3, sag: number, bulbs: n
 		rod(m, "Wire", at(i / SEG), at((i + 1) / SEG), 0.25, IRON, { CanCollide = false, CanQuery = false })
 	end
 	for i = 1, bulbs do
-		ball(m, "Bulb", 1.5, at(i / (bulbs + 1)) - Vector3.new(0, 0.8, 0), BULBS[(i + k0) % #BULBS + 1], { Material = M.Neon, CanCollide = false, CanQuery = false })
+		ball(m, "Bulb", 1.1, at(i / (bulbs + 1)) - Vector3.new(0, 0.6, 0), BULBS[(i + k0) % #BULBS + 1], { Material = M.Neon, CanCollide = false, CanQuery = false })
 	end
 end
 
@@ -746,19 +764,26 @@ function HubPlaza.build(hub: Instance, top: number, season: string?, skip: Vecto
 		local a = k * math.pi / 4 + math.pi / 8
 		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
 		local at = dir * LAMP_R + Vector3.new(0, top, 0)
-		lamp(m, at, Vector3.new(-dir.Z, 0, dir.X))
-		tops[k + 1] = at + Vector3.new(0, LAMP_TOP + 1.6, 0)
+		scaled(m, "Lamp", at, LAMP, function(p)
+			lamp(p, at, Vector3.new(-dir.Z, 0, dir.X))
+		end)
+		tops[k + 1] = at + Vector3.new(0, (LAMP_TOP + 1.6) * LAMP, 0)
 		for _, off in { -1, 1 } do
 			local b = a + off * math.rad(11)
 			local spot = Vector3.new(math.cos(b), 0, math.sin(b)) * (LAMP_R + 2) + Vector3.new(0, top, 0)
 			-- Facing the fountain (lookAt's front), its back (+Z) away from it.
-			bench(m, CFrame.lookAt(spot, Vector3.new(0, top, 0)))
+			scaled(m, "Bench", spot, BENCH, function(p)
+				bench(p, CFrame.lookAt(spot, Vector3.new(0, top, 0)))
+			end)
 		end
 		local c = a + math.rad(4.5)
-		bin(m, Vector3.new(math.cos(c), 0, math.sin(c)) * (LAMP_R + 3) + Vector3.new(0, top, 0))
+		local binAt = Vector3.new(math.cos(c), 0, math.sin(c)) * (LAMP_R + 3) + Vector3.new(0, top, 0)
+		scaled(m, "Bin", binAt, BIN, function(p)
+			bin(p, binAt)
+		end)
 	end
 	for k = 1, 8 do
-		lights(m, tops[k], tops[k % 8 + 1], 9, 7, k)
+		lights(m, tops[k], tops[k % 8 + 1], 9 * LAMP, 7, k)
 	end
 	-- Flower beds on the lawn between the paths, round hedges along the lawn's edge.
 	local lawnTop = top + 0.8
@@ -774,7 +799,7 @@ function HubPlaza.build(hub: Instance, top: number, season: string?, skip: Vecto
 		for _, off in { 18, 30, 60, 72 } do
 			local a = k * math.pi / 2 + math.rad(off)
 			local r = LAWN_R - 8
-			local d = rng:NextNumber(10, 13)
+			local d = rng:NextNumber(10, 13) * HEDGE_K
 			local at = Vector3.new(math.cos(a) * r, lawnTop + d * 0.35, math.sin(a) * r)
 			ball(m, "Hedge", d, at, hedge[1], { CanCollide = false, Material = M.Grass })
 			ball(m, "Hedge", d * 0.6, at + Vector3.new(0, d * 0.32, 0), hedge[2], { CanCollide = false, Material = leafy })
@@ -788,7 +813,9 @@ function HubPlaza.build(hub: Instance, top: number, season: string?, skip: Vecto
 			local at = d * 136 + side * s * 84 + Vector3.new(0, top, 0)
 			if not (skip and math.sign(at.X) == skip.X and math.sign(at.Z) == skip.Z and math.min(math.abs(at.X), math.abs(at.Z)) > 60) then
 				n += 1
-				pole(m, at, CFrame.lookAt(at, at - d), BANNERS[n % #BANNERS + 1])
+				scaled(m, "Pole", at, POLE, function(p)
+					pole(p, at, CFrame.lookAt(at, at - d), BANNERS[n % #BANNERS + 1])
+				end)
 				-- Bunting from the pole's top to the nearest arch pillar.
 				local near, best = nil, math.huge
 				for _, p in pillars do
@@ -798,7 +825,7 @@ function HubPlaza.build(hub: Instance, top: number, season: string?, skip: Vecto
 					end
 				end
 				if near and best < 100 then
-					bunting(m, at + Vector3.new(0, 41, 0), near, n)
+					bunting(m, at + Vector3.new(0, 41 * POLE, 0), near, n)
 				end
 			end
 		end
@@ -818,7 +845,9 @@ function HubPlaza.build(hub: Instance, top: number, season: string?, skip: Vecto
 	}
 	for i, st in stalls do
 		local at = spot(st[1], st[2])
-		stall(m, CFrame.lookAt(at, Vector3.new(0, top, 0)), STALLS[i], rng)
+		scaled(m, "StallScaled", at, STALL, function(p)
+			stall(p, CFrame.lookAt(at, Vector3.new(0, top, 0)), STALLS[i], rng)
+		end)
 	end
 	stage(m, spot(Vector3.new(0, 0, 1), -1), "ShowStage", "TOP CAR IN CARTOPIA", GOLD)
 	stage(m, spot(Vector3.new(0, 0, -1), -1), "ServerStage", "TOP CAR IN THIS SERVER", Color3.fromHex("#2fd4ff"))

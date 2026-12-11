@@ -94,6 +94,46 @@ if process.env.FORTS then
 	emu.require(RS.Shared.HubEvents).buildForts(world.Hub, 0.5, emu.require(RS.Shared.Models.Catalog).SEASON)
 end
 
+-- A stand-in avatar (5 studs tall, Roblox's usual size) in front of a bench by the round path, and
+-- a camera as Roblox's on-foot camera starts (TownCamera: 14 studs back, FOV 60): writes
+-- build/hub-player-cam.json, to check the hub's props against a player.
+local avatarAt
+for _, seat in world.Hub.Plaza:GetDescendants() do
+	if seat.Name == "BenchSlat" then
+		local b = seat.Parent
+		local cf = seat.CFrame
+		local foot = (cf * CFrame.new(1.5, 0, -4)).Position
+		local top = cf.Position.Y - seat.Size.Y / 2 - (b:FindFirstChild("BenchLeg").Size.Y)
+		avatarAt = { pos = Vector3.new(foot.X, top, foot.Z), face = cf }
+		break
+	end
+end
+if avatarAt then
+	local y = avatarAt.pos.Y
+	local base = CFrame.new(avatarAt.pos) * (avatarAt.face - avatarAt.face.Position)
+	local function bodyPart(name, size, off, colour)
+		local q = roblox.Instance.new("Part")
+		q.Name = name
+		q.Size = size
+		q.CFrame = base * CFrame.new(off)
+		q.Color = colour
+		q.Anchored = true
+		q.Parent = game.Workspace
+	end
+	local skin, shirt, legs = roblox.Color3.fromRGB(245, 205, 48), roblox.Color3.fromRGB(30, 30, 40), roblox.Color3.fromRGB(40, 60, 120)
+	bodyPart("AvatarLegL", Vector3.new(0.9, 2, 0.9), Vector3.new(-0.5, 1, 0), legs)
+	bodyPart("AvatarLegR", Vector3.new(0.9, 2, 0.9), Vector3.new(0.5, 1, 0), legs)
+	bodyPart("AvatarTorso", Vector3.new(2, 2, 1), Vector3.new(0, 3, 0), shirt)
+	bodyPart("AvatarArmL", Vector3.new(0.9, 2, 0.9), Vector3.new(-1.45, 3, 0), skin)
+	bodyPart("AvatarArmR", Vector3.new(0.9, 2, 0.9), Vector3.new(1.45, 3, 0), skin)
+	bodyPart("AvatarHead", Vector3.new(1.2, 1.2, 1.2), Vector3.new(0, 4.6, 0), skin)
+	local eye = avatarAt.pos + Vector3.new(0, 4.5, 0)
+	local back = (base * CFrame.new(0, 0, -1)).Position - avatarAt.pos -- away from the bench
+	local camFrom = eye + (back.Unit * 13 + Vector3.new(0, 5, 0))
+	fs.writeFile("build/hub-player-cam.json", serde.encode("json", { from = { camFrom.X, camFrom.Y, camFrom.Z }, at = { eye.X, eye.Y, eye.Z }, fov = 60, far = 12000 }))
+	print(`hub: stand-in avatar at {avatarAt.pos}, floor {y}`)
+end
+
 local parts, n = {}, 0
 for _, d in game.Workspace:GetDescendants() do
 	if d:IsA("BasePart") and (d.Transparency < 1 or d:FindFirstChildOfClass("SurfaceGui")) then
