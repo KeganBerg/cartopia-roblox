@@ -1727,6 +1727,85 @@ local function shot(name, world, w, h)
 	local at = cf.Position + cf.LookVector * 50
 	fs.writeFile(`build/shot-{name}-cam.json`, serde.encode("json", { from = { cf.Position.X, cf.Position.Y, cf.Position.Z }, at = { at.X, at.Y, at.Z }, fov = cam.FieldOfView }))
 end
+-- A stack in the Inventory places one after another: after each copy, placing goes on with the
+-- next (the hint counts what's left) until none are left, then it ends in Move as before.
+do
+	local Placement = emu.require(client.Placement)
+	hud.ctx.close()
+	Placement.cancel()
+	local spots = {}
+	towns:_with(1, function()
+		local s = store.useGame.getState()
+		local stored = table.clone(s.stored or {})
+		for i = 1, 4 do
+			table.insert(stored, { uid = `stack{i}`, def = "house", x = 0, z = 0 })
+		end
+		store.useGame.setState({ stored = stored })
+	end)
+	signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+	local s = towns:snapshot(1).save
+	for tz = -20, 30, 3 do
+		for tx = -20, 30, 3 do
+			if #spots < 4 and store.canPlace(s, "house", tx, tz, nil) then
+				-- (Three apart, so the spots found here don't overlap one another.)
+				table.insert(spots, { tx, tz })
+			end
+		end
+	end
+	hud.openPanel("inventory")
+	local placeButton
+	for _, d in hud.gui:GetDescendants() do
+		if d:IsA("GuiButton") then
+			local l = d:FindFirstChildWhichIsA("TextLabel", true)
+			if (l and l.Text == "Place") or (d:IsA("TextButton") and d.Text == "Place") then
+				placeButton = d
+			end
+		end
+	end
+	local hintOf = function()
+		local bar = hud.gui:FindFirstChild("EditBar", true)
+		local h = bar and bar:FindFirstChild("Hint", true)
+		local l = h and h:FindFirstChildWhichIsA("TextLabel", true)
+		return if l then l.Text else ""
+	end
+	if not placeButton then
+		bad += 1
+		print("[stack] no Place button in the Inventory")
+	else
+		signalFor(placeButton, "Activated"):Fire()
+		shot("m-stack-1", game.Workspace)
+		local placed = 0
+		for i, at in spots do
+			local mode0, def0 = Placement.mode()
+			if mode0 ~= "place" or def0 ~= "house" then
+				bad += 1
+				print(`[stack] copy {i}: not placing a house (mode {mode0})`)
+				break
+			end
+			print(`[stack] copy {i}: hint "{hintOf()}"`)
+			Placement._placeTile(at[1], at[2], nil)
+			signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+			placed += 1
+			if i == 2 then
+				shot("m-stack-2", game.Workspace)
+			end
+		end
+		local left = 0
+		for _, b in towns:snapshot(1).save.stored or {} do
+			if b.def == "house" then
+				left += 1
+			end
+		end
+		local modeEnd = Placement.mode()
+		print(`[stack] placed {placed}, {left} houses left, mode now {modeEnd}`)
+		if placed ~= 4 or left ~= 0 or modeEnd ~= "move" then
+			bad += 1
+			print("[stack] PROBLEM: the stack didn't place in a row")
+		end
+		shot("m-stack-done", game.Workspace)
+	end
+	Placement.cancel()
+end
 -- Walk: the camera follows the avatar, and the second press brings the town view back.
 do
 	hud.ctx.close()

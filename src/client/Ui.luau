@@ -654,7 +654,8 @@ end
 
 -- A light that sweeps across a button now and then, and the words breathe: something is ready to
 -- take (Collect, Claim, a free roll). Off with Reduced Motion.
-function Ui.shine(face: GuiObject, every: number?, still: boolean?)
+-- (`phase`: seconds into the cycle it starts, so a row of shines sweeps one after another.)
+function Ui.shine(face: GuiObject, every: number?, still: boolean?, phase: number?)
 	local r = face:FindFirstChildOfClass("UICorner")
 	local shine = Ui.new("Frame", { Name = "Shine", ZIndex = 5, BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.35, Size = UDim2.fromScale(1, 1), Active = false, Parent = face }, {
 		Ui.new("UICorner", { CornerRadius = if r then r.CornerRadius else UDim.new(0, 12) }),
@@ -665,7 +666,7 @@ function Ui.shine(face: GuiObject, every: number?, still: boolean?)
 	local ls = if label and not still then Motion.scaleOf(label) else nil
 	local period = every or 2.4
 	Motion.loop(face, function(t: number)
-		local k = (t % period) / 0.7
+		local k = ((t + (phase or 0)) % period) / 0.7
 		grad.Offset = Vector2.new(if k < 1 then -1 + 2 * k else 1, 0)
 		if ls then
 			ls.Scale = 1 + 0.05 * math.max(0, math.sin(t * 4))
