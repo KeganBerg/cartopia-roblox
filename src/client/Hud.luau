@@ -805,11 +805,13 @@ function Hud.start()
 			Ui.setText(xpText, `{Ui.commas(s.xp)} XP`)
 			speedo:SetAttribute("Tip", `Menu · {Ui.commas(s.xp)} / {Ui.commas(need)} XP to level {s.level + 1}`)
 		end
-		setPill(coins, Ui.compact(s.coins))
-		setPill(gems, Ui.compact(s.bucks))
-		setPill(parts, Ui.compact(s.parts))
+		-- (Held still while Lucky Roll's reel spins: Juice.money.)
+		local money = Juice.money(s)
+		setPill(coins, Ui.compact(money.coins))
+		setPill(gems, Ui.compact(money.bucks))
+		setPill(parts, Ui.compact(money.parts))
 		-- Earning sparkles: a counter that went up bumps, bursts coins and floats its "+120" (client/Juice).
-		Juice.watch(s, juicePills, ctx.visiting ~= nil or s.visiting ~= nil)
+		Juice.watch(money, juicePills, ctx.visiting ~= nil or s.visiting ~= nil)
 		local visiting = ctx.visiting
 		Ui.setText(townName, if visiting then visiting.townName else s.townName)
 		carsShadow.Visible = not visiting
@@ -945,6 +947,7 @@ function Hud.start()
 		end
 	end)
 	Remote.failed:Connect(toast)
+	Juice.released:Connect(refresh)
 	Placement.onChange(function()
 		refresh()
 		Jobs.refresh()

@@ -498,6 +498,31 @@ end
 -- Watches the HUD's counters: call with the town's state on every refresh. The first call (the
 -- town loading) and a visit only remember the numbers.
 local last: { [string]: number }? = nil
+-- Lucky Roll holds the money counters still while its reel spins (Kegan, 2026-12-11: the coins
+-- going up gave away a duplicate before the reveal). While held, the HUD shows the numbers from
+-- when the hold began; releasing lets the HUD catch up (its "+N" and coin burst then play).
+local held: { [string]: number }? = nil
+local released = Instance.new("BindableEvent")
+Juice.released = released.Event
+function Juice.holdMoney()
+	if not held then
+		held = if last then table.clone(last) else nil
+	end
+end
+function Juice.releaseMoney()
+	if held then
+		held = nil
+		released:Fire()
+	end
+end
+-- The money the HUD should show now: the held numbers, or the store's.
+function Juice.money(s: any): any
+	if held then
+		return { coins = held.coins, bucks = held.bucks, parts = held.parts }
+	end
+	return { coins = s.coins or 0, bucks = s.bucks or 0, parts = s.parts or 0 }
+end
+
 function Juice.watch(s: any, pills: { [string]: { pill: GuiObject, label: GuiObject } }, quiet: boolean?)
 	if quiet then
 		-- (Coming home from a visit, the next numbers are only remembered too.)
