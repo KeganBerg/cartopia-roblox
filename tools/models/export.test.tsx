@@ -919,9 +919,7 @@ it('exports every building and car', async () => {
   }
   const stanceOf: Record<string, Record<string, number>> = {}
   // Each car twice in two paints: the pieces that change colour are its paint.
-  // RBX_ONLY=cars draws only the cars (RBX_CARS=a,b: only those), a quick look while drawing one.
-  const carsOnly = process.env.RBX_CARS?.split(',')
-  if (!only || only === 'cars') for (const c of CARS.filter((c) => !carsOnly || carsOnly.includes(c.id))) {
+  if (!only) for (const c of CARS) {
     const a = await render(<CarModel body={c.body} model={c.id} color="#ff00ff" />)
     const b = await render(<CarModel body={c.body} model={c.id} color="#00ff00" />)
     const paint = a.flatMap((p, i) => (b[i] && b[i].look.c !== p.look.c ? [i] : []))

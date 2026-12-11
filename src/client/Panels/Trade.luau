@@ -82,7 +82,7 @@ local function lockOf(def: any): string?
 	if type(def) ~= "table" then
 		return "unknown"
 	end
-	if def.pack and not def.roll then
+	if def.pack then
 		return "pack"
 	end
 	if type(def.bucks) == "number" and def.bucks > 0 then

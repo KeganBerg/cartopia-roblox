@@ -94,8 +94,8 @@ local function room(parent: Instance): Frame
 	number(-276, "7", "#d32f2f", "#ffffff")
 	number(138, "1", "#1e4fbf", "#ffd84a")
 	-- The turntable: a pale disc with a darker rim, seen from above at an angle.
-	Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 560), Size = UDim2.fromOffset(980, 340), BackgroundColor3 = Color3.fromHex("#c9d3e0"), BackgroundTransparency = 0.35, BorderSizePixel = 0, Parent = r }, { Ui.round() })
-	Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 552), Size = UDim2.fromOffset(820, 280), BackgroundColor3 = Color3.fromHex("#8d97a8"), BorderSizePixel = 0, Parent = r }, { Ui.round(), Ui.stroke(3, Color3.fromHex("#dfe7f1"), 0.3) })
+	Ui.new("Frame", { Name = "Turntable", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 560), Size = UDim2.fromOffset(980, 340), BackgroundColor3 = Color3.fromHex("#c9d3e0"), BackgroundTransparency = 0.35, BorderSizePixel = 0, Parent = r }, { Ui.round() })
+	Ui.new("Frame", { Name = "Turntable", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 552), Size = UDim2.fromOffset(820, 280), BackgroundColor3 = Color3.fromHex("#8d97a8"), BorderSizePixel = 0, Parent = r }, { Ui.round(), Ui.stroke(3, Color3.fromHex("#dfe7f1"), 0.3) })
 	return r
 end
 
@@ -280,6 +280,12 @@ function Cars.open(ctx: any, tab: any): Instance
 	end
 	local function clear()
 		unspin()
+		-- (The painted turntable shows again on pages without the 3D one.)
+		for _, f in showroom:GetChildren() do
+			if f.Name == "Turntable" then
+				(f :: Frame).Visible = true
+			end
+		end
 		for _, c in content:GetChildren() do
 			c:Destroy()
 		end
@@ -312,8 +318,29 @@ function Cars.open(ctx: any, tab: any): Instance
 					if not (m and c) then
 						return
 					end
-					local cf = m:GetBoundingBox()
+					local cf, ext = m:GetBoundingBox()
 					centre = cf.Position
+					-- The turntable is 3D, under the car in its own picture, so it turns and zooms
+					-- with it (a painted one stayed put while the car shrank off it).
+					local size = math.max(ext.X, ext.Z) * 1.15
+					local floor = cf.Position.Y - ext.Y / 2
+					local function disc(d: number, top: number, color: string)
+						local p = Instance.new("Part")
+						p.Shape = Enum.PartType.Cylinder
+						p.Anchored = true
+						p.Material = Enum.Material.SmoothPlastic
+						p.Color = Color3.fromHex(color)
+						p.Size = Vector3.new(0.5, d, d)
+						p.CFrame = CFrame.new(cf.Position.X, top - 0.25, cf.Position.Z) * CFrame.Angles(0, 0, math.pi / 2)
+						p.Parent = v
+					end
+					disc(size * 1.12, floor - 0.06, "#c9d3e0")
+					disc(size, floor, "#8d97a8")
+					for _, f in showroom:GetChildren() do
+						if f.Name == "Turntable" then
+							(f :: Frame).Visible = false
+						end
+					end
 					dist = (c.CFrame.Position - centre).Magnitude * 0.92
 					cam = c
 				end
@@ -1028,9 +1055,6 @@ function Cars.open(ctx: any, tab: any): Instance
 				if def.season then
 					-- The season's car: the Star Pass's last tier.
 					ctx.open("season")
-				elseif def.roll then
-					-- A Lucky Roll car: the machine.
-					ctx.open("roll")
 				elseif def.secret then
 					pickTab("crates")
 					current = "crates"
