@@ -159,6 +159,41 @@ local function glow(parent: BasePart, range: number)
 	l.Parent = parent
 end
 
+-- A prompt that lets a player use a hub prop (server/HubProps does what it does, client/HubProps
+-- plays its sound). kind: the attribute HubProp it carries.
+local function usePrompt(parent: BasePart, kind: string, action: string, object: string, reach: number): ProximityPrompt
+	local p = Instance.new("ProximityPrompt")
+	p.Name = "HubPropPrompt"
+	p.ActionText = action
+	p.ObjectText = object
+	p.KeyboardKeyCode = Enum.KeyCode.E
+	p.GamepadKeyCode = Enum.KeyCode.ButtonX
+	p.HoldDuration = 0
+	p.MaxActivationDistance = reach
+	p.RequiresLineOfSight = false
+	p:SetAttribute("HubProp", kind)
+	p.Parent = parent
+	return p
+end
+
+-- A burst of sparkles on `parent` (an attachment), fired by server/HubProps with :Emit (named Burst).
+local function burst(parent: Instance, colours: { Color3 }, size: number, speed: number)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Burst"
+	e.Rate = 0
+	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	e.Color = ColorSequence.new(colours[1], colours[#colours])
+	e.LightEmission = 0.6
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size), NumberSequenceKeypoint.new(1, size * 0.2) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.7, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	e.Lifetime = NumberRange.new(0.8, 1.4)
+	e.Speed = NumberRange.new(speed * 0.6, speed)
+	e.SpreadAngle = Vector2.new(50, 50)
+	e.Acceleration = Vector3.new(0, -speed * 1.2, 0)
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Parent = parent
+end
+
 -- Shrinks everything in `model` by k toward `origin` (parts' sizes and places, and the attachments
 -- in them), keeping each part's turn.
 local function shrink(model: Instance, origin: Vector3, k: number)
@@ -235,6 +270,13 @@ local function fountain(m: Instance, top: number)
 		part(f, "Step", Vector3.new(17.6, 1.6, 4), face * CFrame.new(0, -1.8, 5), STONE_DARK, { Material = M.Slate })
 		part(f, "Rim", Vector3.new(16.6, 5.2, 7), face, STONE, { CastShadow = true, Material = M.Marble })
 		part(f, "RimCap", Vector3.new(17.2, 1.2, 8.4), face * CFrame.new(0, 3.2, 0), CREAM, { Material = M.Marble })
+	end
+	-- Eight wishing spots round the rim (anyone at the rim is near one): toss a coin, a splash.
+	for k = 0, 7 do
+		local a = (k + 0.5) * math.pi / 4
+		local spot = part(f, "WishSpot", Vector3.new(2, 2, 2), CFrame.new(math.cos(a) * 56, base + 2.6, math.sin(a) * 56), WATER, { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
+		burst(attachment(spot, CFrame.new()), { Color3.fromHex("#ffe17a"), WATER_FALL }, 1.6, 22)
+		usePrompt(spot, "fountain", "Make a wish", "Fountain", 14)
 	end
 	-- Jets on little plinths in the water, arcing in towards the pedestal.
 	for k = 0, 7 do
@@ -422,6 +464,20 @@ local function bench(m: Instance, face: CFrame)
 	-- piece is always loaded, and the square has 16 benches.
 	part(m, "BenchSlat", Vector3.new(15, 0.7, 5), face * CFrame.new(0, 4.4, 0), WOOD, { Material = M.WoodPlanks })
 	part(m, "BenchBack", Vector3.new(15, 3.7, 0.6), face * CFrame.new(0, 7.7, 2.6) * CFrame.Angles(math.rad(-12), 0, 0), WOOD, { Material = M.WoodPlanks })
+	-- Two places to sit, facing the bench's front: the E prompt sits you down (server/HubProps);
+	-- walking into one doesn't (CanTouch off), and jump gets you up.
+	for _, s in { -1, 1 } do
+		local seat = Instance.new("Seat")
+		seat.Name = "BenchSeat"
+		seat.Size = Vector3.new(5, 0.4, 4)
+		seat.CFrame = face * CFrame.new(s * 3.6, 4.95, 0)
+		seat.Anchored = true
+		seat.CanCollide = false
+		seat.CanTouch = false
+		seat.Transparency = 1
+		seat.Parent = m
+		usePrompt(seat, "bench", "Sit", "Bench", 7)
+	end
 end
 
 -- A park bin: an iron drum with a gold band and a domed lid.
@@ -429,7 +485,9 @@ local function bin(m: Instance, at: Vector3)
 	drum(m, "BinFoot", 4.6, 0.6, at, IRON, { Material = M.Metal })
 	drum(m, "Bin", 4, 5, at + Vector3.new(0, 0.6, 0), TEAL, { Material = M.Metal })
 	drum(m, "BinBand", 4.3, 0.6, at + Vector3.new(0, 4.6, 0), GOLD, { Material = M.Metal })
-	ball(m, "BinLid", 3.8, at + Vector3.new(0, 5.6, 0), TEAL_DARK, { Material = M.Metal })
+	local lid = ball(m, "BinLid", 3.8, at + Vector3.new(0, 5.6, 0), TEAL_DARK, { Material = M.Metal })
+	burst(attachment(lid, CFrame.new()), { Color3.fromHex("#ffffff"), Color3.fromHex("#b8ff7a") }, 1, 10)
+	usePrompt(lid, "bin", "Tidy up", "Bin", 7)
 end
 
 -- A raised round flower bed: a brick drum with a cream rim, soil, a round bush in the middle,
@@ -504,9 +562,9 @@ end
 -- A market stall facing the fountain (`cf`'s front, -Z): a wooden counter under a striped
 -- awning with a scalloped edge, a name board on top, and a few of its wares on the counter.
 local STALLS = {
-	{ name = "Cocoa Corner", colour = Color3.fromHex("#8d4a2b"), wares = { "#6d3b1f", "#f6ecd6", "#6d3b1f" } },
-	{ name = "Pop Balloons", colour = Color3.fromHex("#e53950"), wares = { "#ff7aa8", "#7fd8ff", "#ffd23f" }, balloons = true },
-	{ name = "Snack Shack", colour = Color3.fromHex("#ffb300"), wares = { "#ff8a3d", "#ffd23f", "#e53950" } },
+	{ name = "Cocoa Corner", colour = Color3.fromHex("#8d4a2b"), wares = { "#6d3b1f", "#f6ecd6", "#6d3b1f" }, give = "cocoa", action = "Grab a cocoa" },
+	{ name = "Pop Balloons", colour = Color3.fromHex("#e53950"), wares = { "#ff7aa8", "#7fd8ff", "#ffd23f" }, balloons = true, give = "balloon", action = "Grab a balloon" },
+	{ name = "Snack Shack", colour = Color3.fromHex("#ffb300"), wares = { "#ff8a3d", "#ffd23f", "#e53950" }, give = "snack", action = "Grab a snack" },
 }
 local function stall(m: Instance, cf: CFrame, kind: any, rng: Random)
 	local s = Instance.new("Model")
@@ -517,7 +575,8 @@ local function stall(m: Instance, cf: CFrame, kind: any, rng: Random)
 	part(s, "StallBack", Vector3.new(21, 12, 1), cf * CFrame.new(0, 6.6, 6), c, { Material = M.WoodPlanks, CastShadow = true })
 	part(s, "Counter", Vector3.new(21, 5, 4), cf * CFrame.new(0, 3.1, -3.5), c, { Material = M.WoodPlanks, CastShadow = true })
 	part(s, "CounterPanel", Vector3.new(17, 3, 0.4), cf * CFrame.new(0, 3.1, -5.6), CREAM, { Material = M.WoodPlanks })
-	part(s, "CounterTop", Vector3.new(22, 0.6, 5), cf * CFrame.new(0, 5.9, -3.5), CREAM, { Material = M.Marble })
+	local top = part(s, "CounterTop", Vector3.new(22, 0.6, 5), cf * CFrame.new(0, 5.9, -3.5), CREAM, { Material = M.Marble })
+	usePrompt(top, kind.give, kind.action, kind.name, 12)
 	for _, px in { -10.5, 10.5 } do
 		for _, pz in { -5.6, 6 } do
 			part(s, "StallPost", Vector3.new(1, 15, 1), cf * CFrame.new(px, 7.8, pz), WOOD, { Material = M.Wood })
@@ -647,6 +706,12 @@ local function centrepiece(m: Instance, at: Vector3, now: string, leaves: { stri
 	local t = Instance.new("Model")
 	t.Name = "Centrepiece"
 	t.Parent = m
+	-- Shake it (server/HubProps): a burst from its crown, snow in winter, leaves otherwise.
+	local shake = part(t, "ShakeSpot", Vector3.new(2, 2, 2), CFrame.new(at + Vector3.new(0, 34, 0)), GOLD, { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
+	local colours = if now == "winter" then { Color3.fromHex("#ffffff"), Color3.fromHex("#ffd98a") } else { Color3.fromHex(leaves[1]), Color3.fromHex(leaves[#leaves]) }
+	burst(attachment(shake, CFrame.new()), colours, 2.4, 26)
+	local ring = part(t, "ShakeHere", Vector3.new(2, 2, 2), CFrame.new(at + Vector3.new(0, 3, 0)), GOLD, { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
+	usePrompt(ring, "tree", "Shake the tree", if now == "winter" then "Holiday Tree" else "Big Tree", 24)
 	if now ~= "winter" then
 		drum(t, "TreeRing", 34, 1.6, at, STONE, { Material = M.Marble })
 		drum(t, "TreeSoil", 30, 0.4, at + Vector3.new(0, 1.6, 0), SOIL, { Material = M.Ground })
