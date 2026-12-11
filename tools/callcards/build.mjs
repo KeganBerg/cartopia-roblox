@@ -139,7 +139,10 @@ window.cc = {
     const items = [{ kind: 'root', o: 0 }]
     const is = [...root.children].map((el, n) => ({ el, n, z: parseInt(getComputedStyle(el).zIndex) || 0 })).sort((a, b) => a.z - b.z || a.n - b.n)
     let o = 1
-    for (const { el: i } of is) {
+    // The still pieces drawn under a piece: a flipbook is baked over them (and the card's
+    // backdrop), so its frames are solid and Roblox can fade one into the next.
+    const stillUnder = (k) => is.slice(0, k).map((x) => x.el).filter((el) => ![el, ...el.children].some((e) => anims(e).length)).map((el) => els.indexOf(el))
+    for (const [k, { el: i }] of is.entries()) {
       const kids = [...i.children].filter(paints)
       const moving = kids.some((b) => anims(b).length)
       const flat3d = is3d(i) || kids.some(is3d)
@@ -162,7 +165,7 @@ window.cc = {
         }
       }
       if (flat3d || (kids.length && clipsKids(i) && moving)) {
-        items.push({ kind: 'flip', idx, p: loopOf([i, ...kids].flatMap(anims)) / 1000, o: o++ })
+        items.push({ kind: 'flip', idx, under: stillUnder(k), p: loopOf([i, ...kids].flatMap(anims)) / 1000, o: o++ })
         continue
       }
       if (kids.length && clipsKids(i)) {
@@ -173,7 +176,7 @@ window.cc = {
       // every frame, which Roblox can't do: a flipbook then.
       const kt = kids.map((b) => track([i, b]))
       if (kt.some((t) => t.spread > 0.05)) {
-        items.push({ kind: 'flip', idx, p: loopOf([i, ...kids].flatMap(anims)) / 1000, o: o++ })
+        items.push({ kind: 'flip', idx, under: stillUnder(k), p: loopOf([i, ...kids].flatMap(anims)) / 1000, o: o++ })
         continue
       }
       if (paints(i)) items.push({ kind: 'el', idx, track: track([i]), o: o++ })
@@ -191,7 +194,9 @@ window.cc = {
     if (opt.all) return
     if (opt.flip != null) {
       const i = els[opt.flip]
-      for (const el of els) if (el !== i && el.parentElement !== i) S(el, 'visibility', 'hidden')
+      const keep = opt.under ? [root, ...opt.under.map((n) => els[n])] : []
+      for (const el of els) if (el !== i && el.parentElement !== i && !keep.includes(el) && !keep.includes(el.parentElement)) S(el, 'visibility', 'hidden')
+      for (const el of keep) S(el, 'visibility', 'visible')
       S(i, 'visibility', 'visible')
       setTime([i, ...i.children].flatMap(anims), opt.t * 1000)
       return
@@ -234,9 +239,12 @@ async function bake() {
   if (cut < 0) throw new Error("call-cards.css changed: no \"A tier's frame\" section")
   // Pseudo-elements become real elements (b.pb, b.pa) so the browser can say where they are.
   const pseudo = (s) => s.replaceAll('::before', ' > b.pb').replaceAll('::after', ' > b.pa')
-  const scenes = pseudo(cssAll.slice(0, cut))
+  // Roblox's own polish (soft horizons, feathered stripes, eased glows and blinks) goes on top.
+  const smooth = readFileSync(join(HERE, 'smooth.css'), 'utf8')
+  const scenes = pseudo(cssAll.slice(0, cut) + '\n' + smooth)
   const groundRule = cssAll.match(/\.cc-ground \{[\s\S]*?\}\n/)?.[0]
   if (!groundRule) throw new Error('call-cards.css has no .cc-ground')
+  const groundSmooth = smooth.match(/\.cc-ground \{[\s\S]*?\}\n/)?.[0] ?? ''
   const callSrc = readFileSync(join(web, 'src/game/callCards.ts'), 'utf8')
   const ids = [...callSrc.matchAll(/\{ id: (?:STOCK_CARD|'(\w+)'), name:/g)].map((m) => m[1] ?? 'showroom')
   // Where each card's ground is (--f), its light (--cc-glow) and bottom colour (--cc-base).
@@ -271,7 +279,7 @@ async function bake() {
   <style id="plain">${scenes}</style>
   <style id="tint" media="not all">${variant(true)}</style>
   <style id="untinted" media="not all">${variant(false)}</style>
-  <style>${groundRule}</style>
+  <style>${groundRule}${groundSmooth}</style>
   </head><body><div id="stage"></div><script>${PAGE_JS}</script></body></html>`
   const server = createServer((q, r) => r.writeHead(200, { 'content-type': 'text/html' }).end(page))
   await new Promise((res) => server.listen(0, '127.0.0.1', res))
@@ -317,10 +325,28 @@ async function bake() {
       w = Math.max(1, Math.round(w * fit)); h = Math.max(1, Math.round(h * fit))
       buf = await img.resize(w, h, { fit: 'fill' }).png().toBuffer()
     }
+    buf = await dither(buf)
     const n = images.length
     images.push({ buf, w, h, card: current })
     hashes.set(hash, n)
     return n
+  }
+  // A dark, slow gradient (a glow, a dusk sky) on an 8-bit texture shows steps (bands). Adding a
+  // fixed pattern of noise under one step to every pixel, colour and see-through-ness alike, hides
+  // them; it's too faint to see as noise. Seeded, so a bake is the same every time.
+  const dither = async (buf) => {
+    const { data: px, info } = await sharp(buf).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+    let seed = 0x9e3779b9
+    const rnd = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >>> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296 }
+    for (let i = 0; i < px.length; i += 4) {
+      const a = px[i + 3]
+      if (a === 0) continue
+      // Triangular noise, -1..1 steps.
+      const n = rnd() - rnd()
+      for (let c = 0; c < 3; c++) px[i + c] = Math.max(0, Math.min(255, Math.round(px[i + c] + n)))
+      if (a < 255) px[i + 3] = Math.max(1, Math.min(254, Math.round(a + rnd() - rnd())))
+    }
+    return sharp(px, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer()
   }
   // The box of pixels that aren't see-through, or null for an empty picture.
   const trim = async (buf) => {
@@ -407,11 +433,13 @@ async function bake() {
           if (item.kind === 'flip') {
             // The whole piece as the browser draws it on the card, frame by frame, cropped to
             // where it ever shows.
-            const F = item.p ? Math.max(12, Math.min(24, Math.round(item.p * 30))) : 1
-            const bufs = []
+            const F = item.p ? Math.max(12, Math.min(32, Math.round(item.p * 30))) : 1
+            const bufs = [], solid = []
             for (let k = 0; k < F; k++) {
               await pg.evaluate(([idx, t]) => window.cc.prep({ flip: idx, t }), [item.idx, (k / F) * (item.p || 0)])
               bufs.push(await shot({ x: AT[0], y: AT[1], width: W, height: H }))
+              await pg.evaluate(([idx, t, under]) => window.cc.prep({ flip: idx, t, under }), [item.idx, (k / F) * (item.p || 0), item.under])
+              solid.push(await shot({ x: AT[0], y: AT[1], width: W, height: H }))
             }
             let box = null
             for (const buf of bufs) {
@@ -422,8 +450,9 @@ async function bake() {
             const rect = { left: box.x0, top: box.y0, width: box.x1 - box.x0, height: box.y1 - box.y0 }
             // A flipbook's frames at CSS size: it's many pictures, and its motion hides the rest.
             const frames = []
-            for (const buf of bufs) frames.push(await addImage(await sharp(buf).extract(rect).png().toBuffer(), 1 / DPR, true))
-            layers.push({ o: item.o + (tint ? 0.5 : 0), flip: frames, x: rect.left / DPR, y: rect.top / DPR, w: rect.width / DPR, h: rect.height / DPR, p: item.p || 1, tint })
+            // Solid frames (over the backdrop) where the card's backdrop is, so Roblox can fade between them.
+            for (const buf of solid) frames.push(await addImage(await sharp(buf).extract(rect).png().toBuffer(), 1 / DPR, true))
+            layers.push({ o: item.o + (tint ? 0.5 : 0), fade: true, flip: frames, x: rect.left / DPR, y: rect.top / DPR, w: rect.width / DPR, h: rect.height / DPR, p: item.p || 1, tint })
             continue
           }
           if (item.kind === 'clip') {
@@ -565,7 +594,7 @@ const lua = (v, ind = '') => {
 // A layer as the Luau reads it: pictures counted from 1, loops rounded.
 const r3 = (x) => Math.round(x * 1000) / 1000
 const layerOut = (l) => {
-  if (l.flip) return { flip: l.flip.map((i) => i + 1), x: l.x, y: l.y, w: l.w, h: l.h, p: r3(l.p), tint: l.tint || undefined }
+  if (l.flip) return { flip: l.flip.map((i) => i + 1), x: l.x, y: l.y, w: l.w, h: l.h, p: r3(l.p), fade: l.fade || undefined, tint: l.tint || undefined }
   if (l.clip) return { clip: { cx: r3(l.clip.cx), cy: r3(l.clip.cy), w: r3(l.clip.w), h: r3(l.clip.h), r: r3(l.clip.r) }, kids: l.kids.map(layerOut), tint: l.tint || undefined }
   return { img: l.img + 1, tint: l.tint || undefined, step: l.step, p: r3(l.p), cx: l.cx, cy: l.cy, w: l.w, h: l.h, r: l.r, a: l.a }
 }
@@ -577,7 +606,8 @@ const lines = [
   '-- sheet). A moving layer gives its middle (cx, cy), size (w, h), turn (r, degrees) and opacity',
   '-- (a) through its loop of p seconds: a number when fixed, else { t, value, t, value, ... } with t',
   '-- from 0 to 1 (`step`: hold each value instead of easing between). A flipbook layer plays its',
-  '-- frames (pictures covering x, y, w, h of the card) evenly through p seconds. A clip layer is a',
+  '-- frames (pictures covering x, y, w, h of the card) evenly through p seconds (`fade`: the frames',
+  '-- are solid, so each fades into the next). A clip layer is a',
   '-- window (middle cx, cy, size w, h, turned r) its kids move behind, in the window\'s own pixels.',
   '-- `tint` layers take the wearer\'s colour. The ground (CallCardGround) is for a car H px tall,',
   '-- placed from where its wheels touch.',
