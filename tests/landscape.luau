@@ -9,6 +9,7 @@ return function(test)
 	test("landscape: in step with the world's plots, roads and edge", function()
 		assert(Landscape.PITCH == World.PITCH, "pitch")
 		assert(Landscape.OUTSKIRTS == World.OUTSKIRTS, "outskirts")
+		assert(Landscape.FARMLAND == World.FARMLAND, "farmland")
 		local _, gz = World.originXZ(World.COUNT - 1)
 		local ring = math.max(math.abs(gz), math.abs(select(1, World.originXZ(World.COUNT - 1)))) + World.PITCH / 2
 		assert(Landscape.INNER == ring + World.ROAD_W / 2 + 3, `band starts at {Landscape.INNER}, ring kerb at {ring + World.ROAD_W / 2 + 3}`)
@@ -46,7 +47,7 @@ return function(test)
 			end
 		end
 		-- Each road in starts level with the ring road.
-		for r = 2, #Landscape.ROADS do
+		for r = 2, Landscape.FARM_ROAD - 1 do
 			assert(math.abs(Landscape.ROADS[r][1][3] - -0.6) < 0.01, `road {r} starts at {Landscape.ROADS[r][1][3]}`)
 		end
 	end)
@@ -85,5 +86,100 @@ return function(test)
 			assert(Landscape.lakeQ(t[1], t[2]) > 1.3, "tree in the lake")
 			assert(Landscape.inside(t[1], t[2]), "tree outside the band")
 		end
+	end)
+
+	test("landscape: farmland past the mountains, with farms on level yards off the Farm Loop", function()
+		assert(#Landscape.ROADS == Landscape.FARM_ROAD + 4, `{#Landscape.ROADS} roads`)
+		-- Each gorge road joins the Country Loop to the Farm Loop.
+		for r = Landscape.FARM_ROAD + 1, #Landscape.ROADS do
+			local g = Landscape.ROADS[r]
+			local a, b = g[1], g[#g]
+			assert(math.max(math.abs(a[1]), math.abs(a[2])) < Landscape.COUNTRY - 400, `gorge {r} starts at {a[1]},{a[2]}`)
+			assert(math.max(math.abs(b[1]), math.abs(b[2])) > Landscape.COUNTRY + 400, `gorge {r} ends at {b[1]},{b[2]}`)
+		end
+		-- Fields lie low: no mountains past the foot.
+		for k = 0, 99 do
+			local a = k / 100 * 2 * math.pi
+			local dx, dz = math.cos(a), math.sin(a)
+			local m = math.max(math.abs(dx), math.abs(dz))
+			for _, out in { 300, 800, 1300 } do
+				local x, z = dx / m * (Landscape.COUNTRY + out), dz / m * (Landscape.COUNTRY + out)
+				local s = Landscape.sample(x, z)
+				assert(s.h > -4 and s.h < 40, `field at {x},{z} is {s.h}`)
+			end
+		end
+		local farms = Landscape.FARMS
+		assert(#farms > 40 and #farms < 90, `{#farms} farms`)
+		local kinds = {}
+		for _, f in farms do
+			kinds[f.kind] = true
+			-- The yard is level at the road's top, clear of the roads, inside the farmland.
+			for _, c in { { 0, 0 }, { 1, 1 }, { -1, 1 }, { 1, -1 }, { -1, -1 } } do
+				local x = f.x + f.ax * c[1] * (Landscape.YARD_W / 2 - 2) + f.ox * c[2] * (Landscape.YARD_D / 2 - 2)
+				local z = f.z + f.az * c[1] * (Landscape.YARD_W / 2 - 2) + f.oz * c[2] * (Landscape.YARD_D / 2 - 2)
+				local s = Landscape.sample(x, z)
+				assert(math.abs(s.h - f.y) < 0.5, `farm {f.seed} yard at {x},{z}: {s.h} vs {f.y}`)
+				assert(s.road > Landscape.SHOULDER, `farm {f.seed} yard on a road`)
+				local m = math.max(math.abs(x), math.abs(z))
+				assert(m > Landscape.COUNTRY + 100 and m < Landscape.REACH - 60, `farm {f.seed} at {m}`)
+			end
+		end
+		for _, k in { "barn", "dairy", "windmill", "orchard", "hay" } do
+			assert(kinds[k], `no {k} farm`)
+		end
+		-- Two farms never share ground.
+		for i = 1, #farms do
+			for j = i + 1, #farms do
+				local d = math.sqrt((farms[i].x - farms[j].x) ^ 2 + (farms[i].z - farms[j].z) ^ 2)
+				assert(d > Landscape.YARD_W + 30, `farms {i} and {j} overlap`)
+			end
+		end
+	end)
+
+	test("landscape: each farm's pieces stand in its yard, with a simple far shape and few parts", function()
+		local FarmProps = require("../src/shared/FarmProps")
+		for _, kind in { "barn", "dairy", "windmill", "orchard", "hay" } do
+			for _, season in { "winter", "summer" } do
+				local near, mid = 0, 0
+				for _, p in FarmProps.pieces(kind, 7, season) do
+					assert(p.w > 0 and p.h > 0 and p.d > 0, `{kind} {p.n} has no size`)
+					assert(math.abs(p.u) < Landscape.YARD_W / 2 + 5, `{kind} {p.n} off the yard at u {p.u}`)
+					assert(p.v > -(Landscape.YARD_GAP + Landscape.YARD_D / 2) + Landscape.SHOULDER and p.v < Landscape.YARD_D / 2 + 5, `{kind} {p.n} off the yard at v {p.v}`)
+					if p.lod ~= "mid" then
+						near += 1
+					end
+					if p.lod ~= "near" then
+						mid += 1
+					end
+				end
+				assert(near > 30 and near < 120, `{kind}: {near} near parts`)
+				assert(mid >= 3 and mid < 16, `{kind}: {mid} far parts`)
+			end
+		end
+	end)
+
+	test("landscape: the fields' trees and animals stay off the roads, with a sane part count", function()
+		local FarmProps = require("../src/shared/FarmProps")
+		local C = FarmProps.CELL
+		local total, animals, cells = 0, 0, 0
+		for ix = -16, 15 do
+			for _, iz in { -15, -14, -13, 12, 13, 14 } do
+				local pieces, herd = FarmProps.cell(Landscape, ix, iz, "summer")
+				cells += 1
+				total += #pieces
+				animals += #herd
+				assert(#pieces < 140, `cell {ix},{iz}: {#pieces} pieces`)
+				for _, p in pieces do
+					if not p.a then
+						assert(Landscape.road(p.u, p.v) > 24, `{p.n} on a road at {p.u},{p.v}`)
+					end
+				end
+				for _, a in herd do
+					assert(Landscape.road(a.x, a.z) > 30, `{a.kind} on a road`)
+				end
+			end
+		end
+		assert(animals > cells / 2, `only {animals} animals in {cells} cells`)
+		assert(total / cells < 70, `{total / cells} pieces a cell`)
 	end)
 end

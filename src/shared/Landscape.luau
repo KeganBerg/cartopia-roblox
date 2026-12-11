@@ -11,6 +11,11 @@
 -- The Country Loop runs right round the band (a rounded square, wiggling gently), and four
 -- straight roads join it to the ring road, each carrying on one of the grid's road lines.
 --
+-- Past the mountains lies farmland (FARMLAND wide), out to the world's edge: low rolling fields in
+-- a patchwork (pasture, crops, ploughed rows; snow in winter), the Farm Loop round it, and the four
+-- roads in carrying on out through gorges cut in the mountains to meet it. Farmsteads stand along
+-- the Farm Loop on level yards (Landscape.farms; client/Farmland draws them).
+--
 -- Everything here is plain arithmetic (no Roblox calls), so the tests and the preview tools can
 -- use it: the ground's height and what it's made of at any (x, z), where the roads, the bridge and
 -- the trees are. server/Landscape turns it into Roblox Terrain and parts.
@@ -30,10 +35,13 @@ local Landscape = {}
 Landscape.PITCH = 1400
 Landscape.RINGS = 2
 Landscape.OUTSKIRTS = 1200
+Landscape.FARMLAND = 1600
 local RING = (Landscape.RINGS + 0.5) * Landscape.PITCH -- the last ring road's middle line
 Landscape.INNER = RING + 22 + 3 -- its outer kerb: the band starts here
-Landscape.REACH = RING + Landscape.OUTSKIRTS -- the world's edge
-local BAND = Landscape.REACH - Landscape.INNER
+Landscape.COUNTRY = RING + Landscape.OUTSKIRTS -- the mountains' outer foot: farmland past it
+Landscape.REACH = Landscape.COUNTRY + Landscape.FARMLAND -- the world's edge
+local BAND = Landscape.COUNTRY - Landscape.INNER
+local FARM_W = Landscape.FARMLAND
 
 Landscape.WATER = -2 -- the lake's surface
 Landscape.ROAD_HALF = 14 -- the loop is 28 studs across (asphalt)
@@ -53,6 +61,16 @@ local LAKE_X, LAKE_Z, LAKE_A, LAKE_B = LOOP + 120, -650, 360, 600
 Landscape.DECK = 9 -- the bridge's road top over the roads' start level
 Landscape.BRIDGE = { x = LOOP, z0 = LAKE_Z - 640, z1 = LAKE_Z + 640 }
 local RAMP = 170
+
+-- The Farm Loop: a rounded square through the middle of the farmland.
+local FARM_LOOP = Landscape.COUNTRY + 780
+local FARM_CORNER = 900
+local FARM_WIGGLE = 90
+Landscape.FARM_LOOP = FARM_LOOP
+-- Farmsteads: a level yard YARD_W along the road by YARD_D deep, its near side YARD_GAP from the
+-- road's middle, one every FARM_EVERY studs along the Farm Loop (some spots left empty).
+Landscape.YARD_W, Landscape.YARD_D, Landscape.YARD_GAP = 150, 120, 40
+local FARM_EVERY = 560
 
 -- ---------------------------------------------------------------------------------------------
 -- Noise (our own, so plain Luau and Roblox give the same land)
@@ -166,8 +184,23 @@ local function wiggleAt(s: number, x: number, z: number): number
 	return WIGGLE * math.sin(s * 2 * math.pi / 1650 + 0.7) * (1 - nearLake * east)
 end
 
+-- The farmland's big rolling hills (0..HILL tall), that the Farm Loop rides over; smaller rolls
+-- on top of them are levelled under the road.
+local HILL = 22
+local function farmHills(x: number, z: number): number
+	return HILL * smooth(0.22, 0.85, fbm(x / 1300, z / 1300, 95, 2))
+end
+local function farmRise(x: number, z: number): number
+	return 2 + farmHills(x, z)
+end
+-- (A whole number of waves round the loop, so it meets itself where it starts.)
+local FARM_PERIOD = (8 * (FARM_LOOP - FARM_CORNER) + 2 * math.pi * FARM_CORNER) / 16
+local function farmWiggle(s: number, _x: number, _z: number): number
+	return FARM_WIGGLE * math.sin(s * 2 * math.pi / FARM_PERIOD + 2.1)
+end
+
 local STEP = 10
-local function buildLoop(): { { number } }
+local function buildLoop(LOOP: number, CORNER: number, wiggleAt: (number, number, number) -> number, rise: (number, number) -> number, base: number): { { number } }
 	-- Walk the rounded square anticlockwise (seen from above with z down) from the middle of the
 	-- east side, a point every STEP studs, then push each out by the wiggle.
 	local pts: { { number } } = {}
@@ -176,7 +209,7 @@ local function buildLoop(): { { number } }
 	local function add(x: number, z: number, nx: number, nz: number)
 		local w = wiggleAt(s, x, z)
 		local px, pz = x + nx * w, z + nz * w
-		table.insert(pts, { px, pz, ROAD0 + loopRise(px, pz) })
+		table.insert(pts, { px, pz, base + rise(px, pz) })
 	end
 	-- Four sides, each a straight and then a quarter round the next corner.
 	local dirs = { { 0, 1 }, { -1, 0 }, { 0, -1 }, { 1, 0 } } -- along: +z, -x, -z, +x
@@ -225,9 +258,11 @@ end
 -- x = -2100 (south), z = -2100 (west), from the ring road's kerb to the loop.
 local JOINS: { { any } } = { { 2100, -1, "x" }, { 2100, 1, "z" }, { -2100, 1, "x" }, { -2100, -1, "z" } }
 
-local function buildRoads(): { { { number } } }
-	local loop = buildLoop()
+local function buildRoads(): ({ { { number } } }, { { number } })
+	local loop = buildLoop(LOOP, CORNER, wiggleAt, loopRise, ROAD0)
+	local farmLoop = buildLoop(FARM_LOOP, FARM_CORNER, farmWiggle, farmRise, 0)
 	local roads = { loop }
+	local gorges: { { { number } } } = {}
 	for _, j in JOINS do
 		local line, sign, axis = j[1], j[2], j[3]
 		-- Where the loop crosses the line: the loop point closest to it on that side.
@@ -261,12 +296,128 @@ local function buildRoads(): { { { number } } }
 		-- Onto the loop's own middle.
 		pts[#pts] = { best[1], best[2], best[3] }
 		table.insert(roads, pts)
+		-- And on out the far side, through a gorge in the mountains, to the Farm Loop: from the
+		-- loop's middle, level a while, then easing down to the Farm Loop where it crosses the line.
+		local far, farD = nil, math.huge
+		for _, p in farmLoop do
+			local along, across = if axis == "x" then p[1] else p[2], if axis == "x" then p[2] else p[1]
+			if across * sign > 0 then
+				local d = math.abs(along - line)
+				if d < farD then
+					far, farD = p, d
+				end
+			end
+		end
+		assert(far, "the Farm Loop never crosses a join")
+		local farAcross = if axis == "x" then far[2] else far[1]
+		local gl = math.abs(farAcross - endAcross)
+		local gn = math.ceil(gl / STEP)
+		local g = {}
+		for q = 0, gn do
+			local f = q / gn
+			local across = lerp(endAcross, farAcross, f)
+			local top = lerp(best[3], far[3], smooth(0.08, 0.95, f))
+			-- Bend smoothly from the loop's point onto the line, and from the line onto the Farm
+			-- Loop's point (both lie a wiggle off it).
+			local off = lerp(if axis == "x" then best[1] else best[2], line, smooth(0, 0.15, f))
+			off = lerp(off, if axis == "x" then far[1] else far[2], smooth(0.85, 1, f))
+			if axis == "x" then
+				table.insert(g, { off, across, top })
+			else
+				table.insert(g, { across, off, top })
+			end
+		end
+		g[1] = { best[1], best[2], best[3] }
+		g[#g] = { far[1], far[2], far[3] }
+		table.insert(gorges, g)
 	end
-	return roads
+	table.insert(roads, farmLoop)
+	for _, g in gorges do
+		table.insert(roads, g)
+	end
+	return roads, farmLoop
 end
 
 local ROADS = buildRoads()
 Landscape.ROADS = ROADS
+-- Landscape.ROADS[2..5] are the roads in from the ring road; [6] the Farm Loop; [7..10] the gorges.
+Landscape.FARM_ROAD = 6
+
+-- ---------------------------------------------------------------------------------------------
+-- Farmsteads along the Farm Loop: { x, z (the yard's middle), y (its level: the road's top), ax,
+-- az (along the road), ox, oz (away from it), kind, seed }. The yard and a drive to it are levelled
+-- into the fields; client/Farmland builds the farm on it (shared/FarmProps).
+
+export type Farm = { x: number, z: number, y: number, ax: number, az: number, ox: number, oz: number, kind: string, seed: number }
+local KINDS = { "barn", "dairy", "windmill", "orchard", "hay", "barn", "dairy", "hay" }
+
+local function buildFarms(): { Farm }
+	local road = ROADS[Landscape.FARM_ROAD]
+	local farms: { Farm } = {}
+	local gorgeEnds: { { number } } = {}
+	for r = Landscape.FARM_ROAD + 1, #ROADS do
+		local g = ROADS[r]
+		table.insert(gorgeEnds, g[#g])
+	end
+	local s, nextAt, k = 0, FARM_EVERY / 2, 0
+	for i = 2, #road - 1 do
+		local a, b = road[i - 1], road[i + 1]
+		s += math.sqrt((road[i][1] - a[1]) ^ 2 + (road[i][2] - a[2]) ^ 2)
+		if s < nextAt then
+			continue
+		end
+		nextAt += FARM_EVERY
+		k += 1
+		local p = road[i]
+		local tx, tz = b[1] - a[1], b[2] - a[2]
+		local tl = math.sqrt(tx * tx + tz * tz)
+		tx, tz = tx / tl, tz / tl
+		local nx, nz = tz, -tx
+		if nx * p[1] + nz * p[2] < 0 then
+			nx, nz = -nx, -nz
+		end
+		-- Clear of the gorge roads where they meet the loop, and some spots left as open fields.
+		local near = false
+		for _, e in gorgeEnds do
+			if (e[1] - p[1]) ^ 2 + (e[2] - p[2]) ^ 2 < 320 * 320 then
+				near = true
+			end
+		end
+		if near or hash(k, 3, 81) < 0.12 then
+			continue
+		end
+		local side = if hash(k, 4, 82) < 0.5 then 1 else -1
+		local ox, oz = nx * side, nz * side
+		-- Along the road, turned so (along, up, away) is a right-handed frame (a CFrame's X, Y, Z).
+		local ax, az = oz, -ox
+		local back = Landscape.YARD_GAP + Landscape.YARD_D / 2
+		local kind = KINDS[1 + math.floor(hash(k, 5, 83) * #KINDS) % #KINDS]
+		table.insert(farms, {
+			x = p[1] + ox * back,
+			z = p[2] + oz * back,
+			y = p[3],
+			ax = ax,
+			az = az,
+			ox = ox,
+			oz = oz,
+			kind = kind,
+			seed = k,
+		})
+		-- Level the road past the farm's gate to the yard: flat RUN either way, easing back over EASE.
+		local RUN, EASE = 130, 120
+		-- (Round the loop's start: its last point is its first.)
+		local n = #road - 1
+		for dj = -(RUN + EASE) // STEP, (RUN + EASE) // STEP do
+			local q = road[(i - 1 + dj) % n + 1]
+			local w = 1 - smooth(RUN, RUN + EASE, math.abs(dj) * STEP)
+			q[3] = lerp(q[3], p[3], w)
+		end
+	end
+	return farms
+end
+local FARMS = buildFarms()
+Landscape.FARMS = FARMS
+
 
 -- Segments bucketed by 100-stud cell, so the nearest road is found quickly.
 local CELL = 100
@@ -334,6 +485,13 @@ end
 -- The land's own shape at (x, z), before the roads level it.
 local function natural(x: number, z: number): number
 	local m = math.max(math.abs(x), math.abs(z))
+	if m >= Landscape.COUNTRY then
+		-- The farmland: low rolling fields, rising from the mountains' foot and back down at the
+		-- world's edge, where the far land carries on.
+		local tf = m - Landscape.COUNTRY
+		local rolls = 2 + farmHills(x, z) + 14 * fbm(x / 380, z / 380, 90, 3)
+		return EDGE_Y + rolls * smooth(0, 240, tf) * (1 - smooth(FARM_W - 280, FARM_W - 6, tf))
+	end
 	local t = m - Landscape.INNER
 	local n, e, s, w = sides(x, z)
 	local rise = smooth(40, 280, t) -- a level verge beside the ring road first
@@ -359,17 +517,73 @@ local function natural(x: number, z: number): number
 	return h
 end
 
+-- Yards bucketed by 200-stud cell.
+local YCELL = 200
+local yards: { [number]: { Farm } } = {}
+for _, f in FARMS do
+	local r = Landscape.YARD_W / 2 + Landscape.YARD_D + 120
+	for cx = math.floor((f.x - r) / YCELL), math.floor((f.x + r) / YCELL) do
+		for cz = math.floor((f.z - r) / YCELL), math.floor((f.z + r) / YCELL) do
+			local kk = key(cx, cz)
+			local list = yards[kk]
+			if not list then
+				list = {}
+				yards[kk] = list
+			end
+			table.insert(list, f)
+		end
+	end
+end
+
+-- The farm whose yard (or drive) is nearest (x, z): how far outside it the point is (0 inside;
+-- the drive counts as yard), and the farm. huge, nil far from any.
+function Landscape.yard(x: number, z: number): (number, Farm?, boolean)
+	local list = yards[key(math.floor(x / YCELL), math.floor(z / YCELL))]
+	if not list then
+		return math.huge, nil, false
+	end
+	local best, bestF, drive = math.huge, nil, false
+	for _, f in list do
+		local dx, dz = x - f.x, z - f.z
+		local u = dx * f.ax + dz * f.az
+		local v = dx * f.ox + dz * f.oz
+		-- The yard: YARD_W by YARD_D round its middle.
+		local du = math.max(0, math.abs(u) - Landscape.YARD_W / 2)
+		local dv = math.max(0, math.abs(v) - Landscape.YARD_D / 2)
+		local d = math.sqrt(du * du + dv * dv)
+		local isDrive = false
+		-- The drive: 14 wide, from the road's middle to the yard.
+		local back = Landscape.YARD_GAP + Landscape.YARD_D / 2
+		local du2 = math.max(0, math.abs(u) - 7)
+		local dv2 = math.max(0, -back - v, v + Landscape.YARD_D / 2)
+		local d2 = math.sqrt(du2 * du2 + dv2 * dv2)
+		if d2 < d then
+			d, isDrive = d2, d2 == 0
+		end
+		if d < best then
+			best, bestF, drive = d, f, isDrive
+		end
+	end
+	return best, bestF, drive
+end
+
 -- What the ground at a point is: its height, and facts for its material.
 export type Sample = {
 	h: number, -- the ground's top
 	road: number, -- how far it is from the nearest road's middle
 	lake: number, -- lakeQ: under 1 is water
+	yard: number?, -- how far outside a farmstead's yard or drive (0 in it)
 }
 
 -- The ground's top at (x, z), with the roads levelled into it: flat across each road and its
 -- verges, then blending into the land (cuttings into hills, embankments over dips).
 function Landscape.sample(x: number, z: number): Sample
 	local h = natural(x, z)
+	-- Farm yards first, so the road's levelling beside them wins.
+	local yd, farm = Landscape.yard(x, z)
+	if farm and yd < 60 then
+		h = lerp(farm.y, h, smooth(0, 60, yd))
+	end
 	local d, top = Landscape.road(x, z)
 	if top and not Landscape.underBridge(x, z) then
 		-- The road's bed is a little under its top, so the asphalt's voxels reach it.
@@ -378,7 +592,7 @@ function Landscape.sample(x: number, z: number): Sample
 		local blend = math.min(40 + diff * 1.3, 260)
 		h = lerp(bed, h, smooth(BED, BED + blend, d))
 	end
-	return { h = h, road = d, lake = lakeQ(x, z) }
+	return { h = h, road = d, lake = lakeQ(x, z), yard = yd }
 end
 
 -- The snow line: higher outside the winter.
@@ -386,14 +600,65 @@ function Landscape.snowLine(season: string?): number
 	return if season == "winter" then 190 else 255
 end
 
+-- The farmland's patchwork: fields FIELD_X by FIELD_Z (each row slid along a little), parted by
+-- grass margins, each a crop (LeafyGrass, the season's crop colour), pasture (Grass), ploughed
+-- rows (Mud and Ground) or a crop in rows. In winter all but the ploughed rows lie under snow.
+local FIELD_X, FIELD_Z, MARGIN = 240, 180, 5
+-- Which field (x, z) is in: "margin" (the grass between fields), "pasture", "crop", "plough" or
+-- "rows"; and the field's cell.
+function Landscape.fieldKind(x: number, z: number): (string, number, number)
+	local iz = math.floor(z / FIELD_Z)
+	local slide = hash(iz, 0, 92) * FIELD_X
+	local ix = math.floor((x + slide) / FIELD_X)
+	local fx, fz = (x + slide) - ix * FIELD_X, z - iz * FIELD_Z
+	if fx < MARGIN or fz < MARGIN then
+		return "margin", ix, iz
+	end
+	local kind = hash(ix, iz, 91)
+	return if kind < 0.3 then "pasture" elseif kind < 0.55 then "crop" elseif kind < 0.8 then "plough" else "rows", ix, iz
+end
+Landscape.FIELD_X, Landscape.FIELD_Z = FIELD_X, FIELD_Z
+function Landscape.fieldSlide(iz: number): number
+	return hash(iz, 0, 92) * FIELD_X
+end
+
+function Landscape.field(x: number, z: number, season: string?): string
+	local iz = math.floor(z / FIELD_Z)
+	local slide = hash(iz, 0, 92) * FIELD_X
+	local ix = math.floor((x + slide) / FIELD_X)
+	local fx, fz = (x + slide) - ix * FIELD_X, z - iz * FIELD_Z
+	if fx < MARGIN or fz < MARGIN then
+		return "Grass"
+	end
+	local kind = hash(ix, iz, 91)
+	local across = hash(ix, iz, 93) < 0.5
+	local stripe = math.floor((if across then x else z) / 8) % 2 == 0
+	local winter = season == "winter"
+	if kind < 0.3 then
+		return if winter then "Snow" else "Grass"
+	elseif kind < 0.55 then
+		return if winter then "Snow" else "LeafyGrass"
+	elseif kind < 0.8 then
+		return if stripe then "Mud" elseif winter then "Snow" else "Ground"
+	end
+	return if winter then "Snow" elseif stripe then "LeafyGrass" else "Ground"
+end
+
 -- What the top of the ground at a point is made of: "Asphalt", "Pavement", "Sand", "Snow",
--- "Rock", "Ground" (forest floor) or "Grass". slope: rise over run there.
+-- "Rock", "Ground" (forest floor, farm yards), "Grass", or in the farmland's fields also
+-- "LeafyGrass" (crops) and "Mud" (ploughed rows). slope: rise over run there.
 function Landscape.material(x: number, z: number, s: Sample, slope: number, season: string?): string
 	if s.road < Landscape.ROAD_HALF and not Landscape.underBridge(x, z) then
 		return "Asphalt"
 	end
 	if s.road < Landscape.SHOULDER and not Landscape.underBridge(x, z) then
 		return "Pavement"
+	end
+	if s.yard and s.yard < 3 then
+		return "Ground"
+	end
+	if math.max(math.abs(x), math.abs(z)) > Landscape.COUNTRY + 60 and slope < 0.35 then
+		return Landscape.field(x, z, season)
 	end
 	if s.lake < 1.25 and s.h < Landscape.WATER + 2 then
 		return "Sand"
@@ -420,8 +685,8 @@ Landscape.CROWN = 6.6 -- how far a tree's crown reaches from its trunk, at scale
 function Landscape.trees(season: string?): { { any } }
 	local out: { { any } } = {}
 	local CELL_T = 85
-	local lo = math.floor(-Landscape.REACH / CELL_T)
-	local hi = math.ceil(Landscape.REACH / CELL_T)
+	local lo = math.floor(-Landscape.COUNTRY / CELL_T)
+	local hi = math.ceil(Landscape.COUNTRY / CELL_T)
 	for ix = lo, hi do
 		for iz = lo, hi do
 			local x = (ix + 0.15 + 0.7 * hash(ix, iz, 7)) * CELL_T

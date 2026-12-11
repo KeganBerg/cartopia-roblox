@@ -30,16 +30,23 @@ local MATERIALS: { [string]: Enum.Material } = {
 	Rock = Enum.Material.Rock,
 	Ground = Enum.Material.Ground,
 	Grass = Enum.Material.Grass,
+	LeafyGrass = Enum.Material.LeafyGrass,
+	Mud = Enum.Material.Mud,
 }
+
+-- The farmland's crops (LeafyGrass) through the year.
+local CROP = { spring = "#9ccc65", summer = "#d8bd62", fall = "#c99a4c", winter = "#c9b98a" }
 
 -- The Terrain's colours: the meadow's own green (frosted in winter) so the land runs on from the
 -- towns' ground, the world roads' asphalt and kerbs, and natural rock, sand and snow.
-local function colours(terrain: Terrain, meadow: Color3)
+local function colours(terrain: Terrain, meadow: Color3, season: string?)
 	terrain:SetMaterialColor(Enum.Material.Grass, meadow)
 	terrain:SetMaterialColor(Enum.Material.Ground, meadow:Lerp(Color3.fromHex("#6d5a45"), 0.55))
 	terrain:SetMaterialColor(Enum.Material.Asphalt, Color3.fromHex("#8a9097"))
 	terrain:SetMaterialColor(Enum.Material.Pavement, Color3.fromHex("#d6d2c8"))
 	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromHex("#8a8580"))
+	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromHex(CROP[season or "summer"] or CROP.summer))
+	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromHex("#6b5038"))
 	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromHex("#d9c9a0"))
 	terrain:SetMaterialColor(Enum.Material.Snow, Color3.fromHex("#f4f7fa"))
 	terrain:SetMaterialColor(Enum.Material.Glacier, Color3.fromHex("#b9e1f5"))
@@ -62,18 +69,19 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 	local hs: { { number } } = {}
 	local roads: { { number } } = {}
 	local lakes: { { number } } = {}
+	local yards: { { number } } = {}
 	local any = false
 	for i = 1, ns do
-		local hr, rr, lr = {}, {}, {}
+		local hr, rr, lr, yr = {}, {}, {}, {}
 		for j = 1, ns do
 			local x, z = x0 + (i - 2) * SAMPLE * V, z0 + (j - 2) * SAMPLE * V
 			if Land.inside(x, z) or Land.inside(x + SAMPLE * V, z + SAMPLE * V) then
 				any = true
 			end
 			local s = Land.sample(x, z)
-			hr[j], rr[j], lr[j] = s.h, s.road, s.lake
+			hr[j], rr[j], lr[j], yr[j] = s.h, s.road, s.lake, math.min(s.yard or 1000, 1000)
 		end
-		hs[i], roads[i], lakes[i] = hr, rr, lr
+		hs[i], roads[i], lakes[i], yards[i] = hr, rr, lr, yr
 	end
 	if not any then
 		return
@@ -113,7 +121,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 			end
 			local l, r, dn, up = H[u + 1][v + 2], H[u + 3][v + 2], H[u + 2][v + 1], H[u + 2][v + 3]
 			local slope = math.sqrt((r - l) ^ 2 + (up - dn) ^ 2) / (2 * V)
-			local s = { h = h, road = at(roads, u, v), lake = at(lakes, u, v) }
+			local s = { h = h, road = at(roads, u, v), lake = at(lakes, u, v), yard = at(yards, u, v) }
 			local m = MATERIALS[Land.material(x, z, s, slope, season)] or Enum.Material.Grass
 			local water = s.lake < 1 and h < Land.WATER
 			-- Solid down past the lowest neighbour, so cliffs and cuttings have sides; no deeper.
@@ -337,7 +345,7 @@ end
 -- mesh packs are in (the trees are built from them).
 function Landscape.build(parent: Instance, meadow: Color3, season: string?, meshes: (() -> ())?)
 	local terrain = workspace.Terrain
-	colours(terrain, meadow)
+	colours(terrain, meadow, season)
 	local folder = Instance.new("Folder")
 	folder.Name = "Landscape"
 	folder.Parent = parent
@@ -348,23 +356,32 @@ function Landscape.build(parent: Instance, meadow: Color3, season: string?, mesh
 		local lo = math.floor(-R / (CHUNK * V)) * CHUNK * V
 		local hi = math.ceil(R / (CHUNK * V)) * CHUNK * V
 		local inner = Land.INNER - CHUNK * V
-		local budget = os.clock()
+		-- Nearest the ring road first (the countryside, then the farmland out to the edge), so the
+		-- land players reach first is there first. Chunks wholly inside the ring road have nothing.
+		local chunks: { { number } } = {}
 		local x = lo
 		while x < hi do
 			local z = lo
 			while z < hi do
-				-- Chunks wholly inside the ring road have nothing to fill.
+				local out = math.max(math.min(math.abs(x), math.abs(x + CHUNK * V)), math.min(math.abs(z), math.abs(z + CHUNK * V)))
 				if math.max(math.abs(x), math.abs(x + CHUNK * V)) > inner or math.max(math.abs(z), math.abs(z + CHUNK * V)) > inner then
-					chunk(terrain, x, z, season)
-					-- A slice of the server's time each frame, no more.
-					if os.clock() - budget > 0.012 then
-						RunService.Heartbeat:Wait()
-						budget = os.clock()
-					end
+					table.insert(chunks, { x, z, out })
 				end
 				z += CHUNK * V
 			end
 			x += CHUNK * V
+		end
+		table.sort(chunks, function(a, b)
+			return a[3] < b[3]
+		end)
+		local budget = os.clock()
+		for _, c in chunks do
+			chunk(terrain, c[1], c[2], season)
+			-- A slice of the server's time each frame, no more.
+			if os.clock() - budget > 0.012 then
+				RunService.Heartbeat:Wait()
+				budget = os.clock()
+			end
 		end
 		folder:SetAttribute("TerrainSeconds", math.floor((os.clock() - started) * 10) / 10)
 		if meshes then
