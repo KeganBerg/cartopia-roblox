@@ -13,6 +13,8 @@ local Meshes = require(script.Parent.Meshes)
 local Scenery = require(script.Parent.Scenery)
 local RaceScenery = require(script.Parent.RaceScenery)
 local Insert = require(script.Parent.Insert)
+local Landmarks = require(script.Parent.Landmarks)
+local Pictures = require(script.Parent.Parent.Pictures)
 
 local Builder = {}
 
@@ -24,6 +26,33 @@ local PANEL_DROPS: { [string]: any } = (Catalog :: any).PANEL_DROPS or {}
 local TRIM: { [string]: any } = (Catalog :: any).TRIM or {}
 -- Parts left out in some seasons (part index -> seasons): marked "Hide" for client/SeasonLook.
 local SEASON_HIDE: { [string]: { [number]: string } } = (Catalog :: any).SEASON_HIDE or {}
+
+-- Landmarks drawn from their finished 3D files (tools/landmarks: the Vanguard Tower exactly as the
+-- web game draws it, window textures and all) in place of the converted parts, once every one of
+-- their meshes and pictures is uploaded. Their looks join Catalog.LOOKS, their meshes Meshes.
+for name, parts in (Landmarks :: any).MODELS do
+	local ready = true
+	for _, p in parts do
+		local mesh = (Landmarks :: any).MESHES[p[13]]
+		if not mesh or mesh.asset == 0 or p[12].texture == 0 then
+			ready = false
+		end
+	end
+	if ready then
+		local list = {}
+		for _, p in parts do
+			table.insert(Catalog.LOOKS, p[12])
+			local q = table.clone(p)
+			q[12] = #Catalog.LOOKS
+			table.insert(list, q)
+		end
+		for key, mesh in (Landmarks :: any).MESHES do
+			(Meshes.MESHES :: any)[key] = mesh
+		end
+		Catalog.MODELS[name] = list
+		SEASON_HIDE[name] = nil
+	end
+end
 
 local templates: { [string]: Model } = {}
 local meshParts: { [string]: MeshPart } = {}
@@ -686,6 +715,12 @@ local function makePart(p: { any }): BasePart
 	part.CastShadow = look.transparency < 0.5 and math.max(size.X, size.Y, size.Z) > 1.5
 	if look.paint then
 		part:SetAttribute("Paint", true)
+	end
+	-- A landmark's textured piece (windows): its picture by the mesh's own coordinates, tinted
+	-- already, so nothing recolours it (CityTint, the window glazing).
+	if look.texture and part:IsA("MeshPart") then
+		Pictures.set(part, "TextureID", look.texture)
+		part:SetAttribute("Textured", true)
 	end
 	if look.text then
 		addText(part, look.text)

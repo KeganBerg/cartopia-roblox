@@ -102,6 +102,10 @@ const iconList = existsSync(join(ICON_DIR, 'list.json')) ? JSON.parse(readFileSy
 // The auras' particle pictures (tools/auratex/build.mjs).
 const AURA_DIR = join(ROOT, 'build/auratex')
 const auraList = existsSync(join(AURA_DIR, 'list.json')) ? JSON.parse(readFileSync(join(AURA_DIR, 'list.json'), 'utf8')) : []
+// The landmarks drawn from finished 3D files (tools/landmarks/build.mjs): a mesh pack and its
+// pictures each, as "landmark:<name>:<hash>" and "landmarktex:<name>:<n>:<hash>".
+const LANDMARK_DIR = join(ROOT, 'build/landmarks')
+const landmarkList = existsSync(join(LANDMARK_DIR, 'list.json')) ? JSON.parse(readFileSync(join(LANDMARK_DIR, 'list.json'), 'utf8')) : []
 // Textures and pictures share assets.json with the packs, as "texture:<name>", "splash:<name>",
 // "sky:<name>", "callcard:<name>", "icons:<name>" and "auratex:<name>".
 const packs = [
@@ -112,6 +116,7 @@ const packs = [
   ...cardList.map((t) => ({ name: `callcard:${t.name}`, path: join(CARD_DIR, t.file), image: true })),
   ...iconList.map((t) => ({ name: `icons:${t.name}`, path: join(ICON_DIR, t.file), image: true })),
   ...auraList.map((t) => ({ name: `auratex:${t.name}`, path: join(AURA_DIR, t.file), image: true })),
+  ...landmarkList.map((t) => ({ name: t.name, path: join(LANDMARK_DIR, t.file), image: !!t.image })),
 ]
 // The game's music and sounds (tools/audio/build.mjs), as "audio:<file>:<hash>". Roblox caps
 // how many sounds an account uploads a month, so they go up after everything else, the effects and
