@@ -375,7 +375,7 @@ function Purchases.process(self: Purchases, userId: number, productId: number, p
 		-- The boost's seconds and the receipt go into the same save write (Saves.write boosts).
 		self.boosts:add(userId, it)
 		self.towns:_with(userId, function(s)
-			s.toast(`{it.name} on`)
+			s.toast(if it.potions then `{it.name} added to your potions` else `{it.name} on`)
 		end)
 		table.insert(r.list, purchaseId)
 		r.has[purchaseId] = "pending"

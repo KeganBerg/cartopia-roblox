@@ -41,7 +41,9 @@ Boosts.EARN = {
 	"visitorPrize",
 }
 
-export type State = { coins: number, xp: number, coinsForever: boolean, xpForever: boolean }
+-- potions: every luck-pack potion ever bought, by potion id (only goes up). The Lucky Roll's own
+-- record keeps how many of those it has handed out (Rolls.claimPaid), so each is given once.
+export type State = { coins: number, xp: number, coinsForever: boolean, xpForever: boolean, potions: { [string]: number } }
 
 export type Boosts = typeof(setmetatable(
 	{} :: {
@@ -69,11 +71,20 @@ end
 function Boosts.load(self: Boosts, userId: number, saved: any)
 	local was = self.states[userId]
 	local t = if type(saved) == "table" then saved else {}
+	local potions = {}
+	if type(t.potions) == "table" then
+		for id, n in t.potions do
+			if type(id) == "string" and type(n) == "number" and n == n and n > 0 then
+				potions[id] = math.floor(n)
+			end
+		end
+	end
 	self.states[userId] = {
 		coins = seconds(t.coins),
 		xp = seconds(t.xp),
 		coinsForever = was ~= nil and was.coinsForever,
 		xpForever = was ~= nil and was.xpForever,
+		potions = potions,
 	}
 end
 
@@ -84,19 +95,19 @@ end
 function Boosts.state(self: Boosts, userId: number): State
 	local st = self.states[userId]
 	if not st then
-		st = { coins = 0, xp = 0, coinsForever = false, xpForever = false }
+		st = { coins = 0, xp = 0, coinsForever = false, xpForever = false, potions = {} }
 		self.states[userId] = st
 	end
 	return st
 end
 
 -- What to write with the save: the seconds left (nil when nothing's loaded for them).
-function Boosts.toSave(self: Boosts, userId: number): { coins: number, xp: number }?
+function Boosts.toSave(self: Boosts, userId: number): { coins: number, xp: number, potions: { [string]: number } }?
 	local st = self.states[userId]
 	if not st then
 		return nil
 	end
-	return { coins = st.coins, xp = st.xp }
+	return { coins = st.coins, xp = st.xp, potions = table.clone(st.potions) }
 end
 
 -- One timed boost bought: adds its seconds.
@@ -104,6 +115,9 @@ function Boosts.add(self: Boosts, userId: number, item: any)
 	local st = self:state(userId)
 	st.coins = math.min(st.coins + seconds(item.coins), BoostShop.MAX_SECONDS)
 	st.xp = math.min(st.xp + seconds(item.xp), BoostShop.MAX_SECONDS)
+	for id, n in item.potions or {} do
+		st.potions[id] = (st.potions[id] or 0) + n
+	end
 end
 
 function Boosts.setForever(self: Boosts, userId: number, kind: string, on: boolean)

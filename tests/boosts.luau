@@ -9,6 +9,7 @@ local Purchases = require("../src/server/Purchases")
 local Towns = require("../src/server/Towns")
 local Saves = require("../src/server/Saves")
 local Js = require("../src/shared/Game/__js")
+local Rolls = require("../src/server/Rolls")
 
 local NOW = 1760000000000
 Js.setClock(function()
@@ -52,7 +53,7 @@ return function(test)
 			assert(it.robux > 0 and it.robux == math.floor(it.robux), it.id .. " price")
 			if it.kind == "pass" then
 				assert(it.forever == "coins" or it.forever == "xp", it.id .. " forever kind")
-			else
+			elseif not BoostShop.isLuck(it) then
 				assert((it.coins or 0) + (it.xp or 0) > 0, it.id .. " adds time")
 			end
 			assert(not string.find(it.name, "·", 1, true), "no dots")
@@ -214,5 +215,53 @@ return function(test)
 		b:load(7)
 		local got = b:boostsOf(7)
 		assert(got and got.coins == 900, "read back")
+	end)
+
+	test("boosts: the luck ladder runs 10 to 2,000 Robux, each step dearer, potions only", function()
+		local last = 0
+		for _, it in BoostShop.ITEMS do
+			if BoostShop.isLuck(it) then
+				assert(it.robux > last, it.id .. " dearer than the one before")
+				last = it.robux
+				assert(it.kind == "product" and not it.coins and not it.xp, it.id .. " potions only")
+			end
+		end
+		assert(BoostShop.item("luck-10").robux == 10 and last == 2000, "10 to 2,000")
+	end)
+
+	test("boosts: a luck pack's potions reach the Lucky Roll once, even read twice", function()
+		local _, boosts = setup()
+		boosts:add(1, BoostShop.item("luck-500"))
+		boosts:add(1, BoostShop.item("luck-10"))
+		local st = boosts:state(1)
+		assert(st.potions.mega == 3 and st.potions.miracle == 1 and st.potions.lucky == 1, "kept by potion")
+		local saved = {}
+		local rolls = Rolls.new({
+			now = function() return 1760000000 end,
+			rand = math.random,
+			load = function() return nil end,
+			save = function(id, rec) saved[id] = rec end,
+			level = function() return 1 end,
+			grant = function() return { dupe = false } end,
+			grantSkin = function() return { dupe = false } end,
+			shout = function() end,
+			board = function() end,
+			changed = function() end,
+		})
+		assert(rolls:join(1), "joined")
+		local before = table.clone(rolls.records[1].potions)
+		assert(rolls:claimPaid(1, st.potions) == 5, "five handed over")
+		assert(rolls:claimPaid(1, st.potions) == 0, "not again")
+		local rec = rolls.records[1]
+		assert(rec.potions.mega == before.mega + 3 and rec.potions.miracle == before.miracle + 1, "in the stash")
+		assert(saved[1] and saved[1].paid.mega == 3, "saved with what was handed over")
+		-- On another server: the saved record already has them.
+		local again = Rolls.clean(saved[1])
+		assert(again.paid.mega == 3 and again.potions.mega == rec.potions.mega, "round trip")
+		-- Bought more later: only the new ones.
+		boosts:add(1, BoostShop.item("luck-200"))
+		assert(rolls:claimPaid(1, boosts:state(1).potions) == 1, "just the new one")
+		-- And the totals are saved with the town.
+		assert(boosts:toSave(1).potions.mega == 4, "saved with the town")
 	end)
 end
