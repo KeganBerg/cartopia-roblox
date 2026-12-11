@@ -22,6 +22,29 @@ CarFeel.STEER_IN = 4.5 -- how fast the wheel turns in (lock fractions a second)
 CarFeel.STEER_OUT = 7 -- and back to straight when let go
 CarFeel.MAX_TURN = 1.7 -- the fastest the car swings round, radians a second
 
+-- Each car's own top speed and pull come from its PI (performance index: the number on its card,
+-- upgrades and mods included), so a starter car is slower than a supercar. A straight line from
+-- PI 30 (the cheapest cars) to PI 120 (the best stock cars), held inside the limits past them.
+CarFeel.PI_LOW, CarFeel.PI_HIGH = 30, 120
+CarFeel.TOP_LOW, CarFeel.TOP_HIGH = 58, 100 -- top speed at PI 30 and at PI 120
+CarFeel.TOP_MIN, CarFeel.TOP_MAX = 55, 115
+CarFeel.ACCEL_LOW, CarFeel.ACCEL_HIGH = 24, 49 -- pull at PI 30 and at PI 120
+CarFeel.ACCEL_MIN, CarFeel.ACCEL_MAX = 22, 56
+
+export type Tune = { top: number, accel: number }
+
+-- The tune for a car of this PI (no PI known: the old middle-of-the-road car, TOP and ACCEL).
+function CarFeel.tune(pi: number?): Tune
+	if type(pi) ~= "number" or pi ~= pi then
+		return { top = CarFeel.TOP, accel = CarFeel.ACCEL }
+	end
+	local t = (pi - CarFeel.PI_LOW) / (CarFeel.PI_HIGH - CarFeel.PI_LOW)
+	return {
+		top = math.clamp(CarFeel.TOP_LOW + (CarFeel.TOP_HIGH - CarFeel.TOP_LOW) * t, CarFeel.TOP_MIN, CarFeel.TOP_MAX),
+		accel = math.clamp(CarFeel.ACCEL_LOW + (CarFeel.ACCEL_HIGH - CarFeel.ACCEL_LOW) * t, CarFeel.ACCEL_MIN, CarFeel.ACCEL_MAX),
+	}
+end
+
 export type State = {
 	speed: number, -- studs a second along the nose; negative backwards
 	steer: number, -- -1 (full left) to 1 (full right)
@@ -42,16 +65,19 @@ end
 
 -- One step. throttle: 1 forward, -1 back or brake (analog sticks give in between); steer: -1
 -- left to 1 right; boost: Shift held. Returns the new state; the car's heading changes by
--- -state.turn * dt (Roblox turns left for a positive angle round Y).
-function CarFeel.step(s: State, dt: number, throttle: number, steer: number, boost: boolean): State
+-- -state.turn * dt (Roblox turns left for a positive angle round Y). tune: the car's own top speed
+-- and pull (CarFeel.tune); left out, the middle-of-the-road car.
+function CarFeel.step(s: State, dt: number, throttle: number, steer: number, boost: boolean, tune: Tune?): State
 	throttle = math.clamp(throttle, -1, 1)
 	steer = math.clamp(steer, -1, 1)
-	local top = CarFeel.TOP * (if boost then CarFeel.BOOST else 1)
+	local base = if tune then tune.top else CarFeel.TOP
+	local accel = if tune then tune.accel else CarFeel.ACCEL
+	local top = base * (if boost then CarFeel.BOOST else 1)
 	local speed = s.speed
 	local before = speed
 	if throttle > 0.05 and speed >= -0.5 then
 		-- Forward: strong pull at first, fading near the top speed.
-		local pull = CarFeel.ACCEL * (if boost then CarFeel.BOOST_ACCEL else 1) * throttle
+		local pull = accel * (if boost then CarFeel.BOOST_ACCEL else 1) * throttle
 		if speed < top then
 			local room = 1 - (math.max(speed, 0) / top) ^ 2
 			speed = math.min(speed + pull * math.max(room, 0.08) * dt, top)
@@ -62,7 +88,7 @@ function CarFeel.step(s: State, dt: number, throttle: number, steer: number, boo
 		speed = math.max(speed - CarFeel.BRAKE * -throttle * dt, 0)
 	elseif throttle < -0.05 then
 		-- Stopped (or backing up): reverse, gently.
-		speed = math.max(speed - CarFeel.ACCEL * 0.6 * -throttle * dt, -CarFeel.REVERSE)
+		speed = math.max(speed - accel * 0.6 * -throttle * dt, -CarFeel.REVERSE)
 	elseif throttle > 0.05 then
 		-- Forward pressed while rolling backwards: brake first.
 		speed = math.min(speed + CarFeel.BRAKE * throttle * dt, 0)
