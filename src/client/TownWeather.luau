@@ -747,6 +747,31 @@ local function groundRestore()
 end
 
 local GROUND_NAMES = { Turf = true, Lot = true, Asphalt = true }
+-- Ground the town has just put down (placing, moving or bulldozing a building lays the whole lawn
+-- again, and new lots and roads arrive), coated on the next frame rather than at the next scan, so
+-- the snow never blinks off. A lawn's picture that lands after its part counts too.
+local groundNew: { BasePart } = {}
+local watching: Instance? = nil
+local function watchTowns(towns: Instance)
+	if watching == towns then
+		return
+	end
+	watching = towns
+	towns.DescendantAdded:Connect(function(d: Instance)
+		if watching ~= towns then
+			return
+		end
+		if d:IsA("BasePart") and GROUND_NAMES[d.Name] then
+			table.insert(groundNew, d)
+		elseif d:IsA("Texture") and d.Name == "Ground" then
+			local p = d.Parent
+			if p and p:IsA("BasePart") and GROUND_NAMES[p.Name] then
+				table.insert(groundNew, p)
+			end
+		end
+	end)
+end
+
 local function ground(w: any, t: number)
 	local wet = math.clamp(w.wet or 0, 0, 1)
 	local cover = math.clamp(w.cover or 0, 0, 1)
@@ -755,13 +780,34 @@ local function ground(w: any, t: number)
 			groundRestore()
 		end
 		groundWas.wet, groundWas.cover = 0, 0
+		table.clear(groundNew)
 		return
 	end
+	local towns = workspace:FindFirstChild("Towns")
+	if towns then
+		watchTowns(towns)
+	end
+	-- What the town has just put down: coat it now, with the weather as it is.
+	if #groundNew > 0 and #groundParts > 0 then
+		local known = {}
+		for _, p in groundParts do
+			known[p] = true
+		end
+		for _, p in groundNew do
+			if p.Parent then
+				groundLook(p, groundWas.wet, groundWas.cover)
+				if not known[p] then
+					known[p] = true
+					table.insert(groundParts, p)
+				end
+			end
+		end
+	end
+	table.clear(groundNew)
 	-- New plots and roads turn up now and then: look again every few seconds.
 	local fresh = false
 	if t - groundScan > 4 then
 		groundScan = t
-		local towns = workspace:FindFirstChild("Towns")
 		local seen = {}
 		for _, p in groundParts do
 			seen[p] = true
