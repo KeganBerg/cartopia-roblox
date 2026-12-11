@@ -126,13 +126,25 @@ local function place(p: any, W: number, H: number, t: number)
 	local l = p.l
 	if l.flip then
 		local u = (t % l.p) / l.p
-		local f = math.floor(u * #l.flip) % #l.flip + 1
+		local n = #l.flip
+		local x = u * n
+		local f = math.floor(x) % n + 1
 		if p.f ~= f then
 			p.f = f
 			show(p.img, l.flip[f])
+			if p.next then
+				show(p.next, l.flip[f % n + 1])
+			end
 		end
-		p.img.Position = UDim2.fromScale((l.x + l.w / 2) / W, (l.y + l.h / 2) / H)
-		p.img.Size = UDim2.fromScale(l.w / W, l.h / H)
+		local pos, size = UDim2.fromScale((l.x + l.w / 2) / W, (l.y + l.h / 2) / H), UDim2.fromScale(l.w / W, l.h / H)
+		p.img.Position = pos
+		p.img.Size = size
+		if p.next then
+			-- Solid frames: the next one fades in over this one, so the flipbook flows instead of ticking.
+			p.next.Position = pos
+			p.next.Size = size
+			p.next.ImageTransparency = 1 - (x - math.floor(x))
+		end
 		return
 	end
 	if l.clip then
@@ -181,7 +193,12 @@ local function build(parent: Instance, l: any, z: number, tint: Color3): any
 		return { l = l, win = win, kids = kids }
 	end
 	local img = picture(parent, if l.flip then l.flip[1] else l.img, z, if l.tint then tint else nil)
-	return { l = l, img = img, f = 1 }
+	local nextImg = nil
+	if l.flip and l.fade and #l.flip > 1 then
+		nextImg = picture(parent, l.flip[2], z, if l.tint then tint else nil)
+		nextImg.ImageTransparency = 1
+	end
+	return { l = l, img = img, next = nextImg, f = 1 }
 end
 
 -- A holder's width over its height: measured once Roblox has laid it out, else what the caller

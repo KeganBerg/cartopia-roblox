@@ -18,7 +18,7 @@ const [webArg, out, tArg, ...only] = process.argv.slice(2)
 const web = resolve(webArg ?? 'web')
 const T = Number(tArg ?? 0.7)
 const { data, list } = JSON.parse(readFileSync(join(ROOT, 'build/callcards/bake.json'), 'utf8'))
-const css = readFileSync(join(web, 'src/ui/call-cards.css'), 'utf8')
+const css = readFileSync(join(web, 'src/ui/call-cards.css'), 'utf8') + '\n' + readFileSync(join(HERE, 'smooth.css'), 'utf8')
 const ids = only.length ? only : Object.keys(data.cards)
 const TINT = '#5aa9ff'
 
@@ -52,8 +52,10 @@ function pic(parent, img, x, y, w, h, r, a, tint) {
 }
 function layer(parent, l, t) {
   if (l.flip) {
-    const u = (t % l.p) / l.p
-    pic(parent, l.flip[Math.floor(u * l.flip.length) % l.flip.length], l.x, l.y, l.w, l.h, 0, 1, l.tint)
+    const n = l.flip.length, x = ((t % l.p) / l.p) * n, f = Math.floor(x) % n
+    pic(parent, l.flip[f], l.x, l.y, l.w, l.h, 0, 1, l.tint)
+    // As CallCardArt: solid frames fade into the next.
+    if (l.fade) pic(parent, l.flip[(f + 1) % n], l.x, l.y, l.w, l.h, 0, x - Math.floor(x), l.tint)
     return
   }
   if (l.clip) {
