@@ -747,6 +747,11 @@ local function groundRestore()
 end
 
 local GROUND_NAMES = { Turf = true, Lot = true, Asphalt = true }
+-- A town's own plots of land (TownView: parts in its Land folder, under the turf and lots) are
+-- coated too, so a gap in the lawn while it's laid again shows snow, not green.
+local function isGround(d: Instance): boolean
+	return d:IsA("BasePart") and (GROUND_NAMES[d.Name] == true or (d.Parent ~= nil and d.Parent.Name == "Land"))
+end
 -- Ground the town has just put down (placing, moving or bulldozing a building lays the whole lawn
 -- again, and new lots and roads arrive), coated on the next frame rather than at the next scan, so
 -- the snow never blinks off. A lawn's picture that lands after its part counts too.
@@ -761,11 +766,11 @@ local function watchTowns(towns: Instance)
 		if watching ~= towns then
 			return
 		end
-		if d:IsA("BasePart") and GROUND_NAMES[d.Name] then
-			table.insert(groundNew, d)
+		if isGround(d) then
+			table.insert(groundNew, d :: BasePart)
 		elseif d:IsA("Texture") and d.Name == "Ground" then
 			local p = d.Parent
-			if p and p:IsA("BasePart") and GROUND_NAMES[p.Name] then
+			if p and p:IsA("BasePart") and isGround(p) then
 				table.insert(groundNew, p)
 			end
 		end
@@ -814,8 +819,8 @@ local function ground(w: any, t: number)
 		end
 		if towns then
 			for _, d in towns:GetDescendants() do
-				if GROUND_NAMES[d.Name] and d:IsA("BasePart") and not seen[d] then
-					table.insert(groundParts, d)
+				if isGround(d) and not seen[d] then
+					table.insert(groundParts, d :: BasePart)
 					fresh = true
 				end
 			end

@@ -409,7 +409,9 @@ function TownView._renderLawn(self: TownView, land: { string }, roads: { string 
 	end
 	self.lawnKey = key
 	local folder = (self.folder :: any).Lawn :: Folder
-	folder:ClearAllChildren()
+	-- The old lawn goes only once the new one is down, so no player's screen ever catches the bare
+	-- land under it between the two (it flashed green through the winter snow on every placement).
+	local old = folder:GetChildren()
 	-- The lawn's turf, textured, over every tile that isn't paved: each plot's free tiles in as few
 	-- rectangles as rows allow. Never under a road or lot (see LAND_TOP).
 	local corner = self:tileToWorld(-0.5, -0.5)
@@ -515,6 +517,9 @@ function TownView._renderLawn(self: TownView, land: { string }, roads: { string 
 		end
 	end
 	folder:SetAttribute("Blooms", table.concat(blooms, ";"))
+	for _, o in old do
+		o:Destroy()
+	end
 end
 
 -- Road tiles, put together the way World.tsx's RoadTile does: asphalt, a sidewalk on every side
