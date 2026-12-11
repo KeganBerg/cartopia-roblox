@@ -5,6 +5,10 @@
 local RollOdds = require("../src/shared/RollOdds")
 local Rolls = require("../src/server/Rolls")
 
+local function expectEq(a, b, what)
+	assert(a == b, `{what or "value"}: expected {tostring(b)}, got {tostring(a)}`)
+end
+
 local function seeded(seed: number)
 	math.randomseed(seed)
 	return function()
@@ -251,13 +255,13 @@ return function(test)
 		end })
 		f.rolls:join(1)
 		local r = f.rolls:roll(1)
-		assert(r.tier == "divine" and r.x == 25000000 * 1000)
+		assert(r.tier == "divine" and r.x == 25000000 * 2400000000, "rand 0: a Cosmic Divine")
 		assert(#f.shouts == 1 and #f.boards == 1)
 		assert(f.rolls:serverLuck(), "server luck on")
 		assert(core(f.rolls, 1) == 2)
 		f.now += 181
 		assert(not f.rolls:serverLuck(), "off after 3 minutes")
-		assert(f.rolls:info(1).best.x == 25000000 * 1000, "best pull kept")
+		assert(f.rolls:info(1).best.x == 25000000 * 2400000000, "best pull kept")
 	end)
 
 	test("rolls: level ups and chests give potions", function()
@@ -321,7 +325,7 @@ return function(test)
 		end
 	end)
 
-	test("rolls: shiny versions are exactly 10, 100 and 1,000 times rarer", function()
+	test("rolls: shiny versions are exactly 10, 100, 1,000, 1.5M and 2.4B times rarer", function()
 		local n, hits = 400000, {}
 		math.randomseed(11)
 		for _ = 1, n do
@@ -336,7 +340,34 @@ return function(test)
 		end })
 		f.rolls:join(1)
 		local r = f.rolls:roll(1)
-		assert(r.variant == "galaxy" and r.x == 25000000 * 1000, "rand 0: a Galaxy Divine")
+		assert(r.variant == "cosmic" and r.x == 25000000 * 2400000000, "rand 0: a Cosmic Divine")
+		-- Just past Cosmic's and Void's shares: a Galaxy one.
+		local u = 1 / 2400000000 + 1 / 1500000 + 1e-12
+		expectEq(RollOdds.variant(function()
+			return u
+		end), "galaxy", "galaxy after the two rarest")
+		expectEq(RollOdds.variant(function()
+			return 1 / 2400000000 + 1e-12
+		end), "void", "void")
+	end)
+
+	test("rolls: odds read K, M, B, T, Qa, Qi, Sx, Sp", function()
+		expectEq(RollOdds.short(2500), "2.5K")
+		expectEq(RollOdds.short(125e6), "125M")
+		expectEq(RollOdds.short(1.2e9), "1.2B")
+		expectEq(RollOdds.short(25e12), "25T")
+		expectEq(RollOdds.short(3.3e15), "3.3Qa")
+		expectEq(RollOdds.short(16e24), "16Sp")
+		expectEq(RollOdds.short(999950), "1M")
+		-- Each aura's shown 1 in X is its own tier's; tier ids unique.
+		local seen = {}
+		for _, t in RollOdds.AURA_TIERS do
+			assert(not seen[t.id], t.id)
+			seen[t.id] = true
+			for _, id in t.cars do
+				assert(RollOdds.AURA_NAMES[id], `no name for {id}`)
+			end
+		end
 	end)
 
 	test("rolls: crew chests give a Mega Lucky Potion", function()
@@ -408,24 +439,24 @@ return function(test)
 		f.rolls:join(1)
 		local base = core(f.rolls, 1)
 		local a = f.rolls:roll(1, "auras")
-		assert(a.kind == "auras" and a.model == "crown" and a.count == 1, "rand 0 is the Rainbow Crown")
-		assert(f.rolls:info(1).aura == "crown", "first aura worn")
-		f.rolls.serverUntil = 0 -- (the crown's shout-out turned on server luck)
-		assert(math.abs(core(f.rolls, 1) - base * 1.15) < 0.01, "crown adds 15%")
+		assert(a.kind == "auras" and a.model == "genesis" and a.count == 1, "rand 0 is Genesis")
+		assert(f.rolls:info(1).aura == "genesis", "first aura worn")
+		f.rolls.serverUntil = 0 -- (Genesis's shout-out turned on server luck)
+		assert(math.abs(core(f.rolls, 1) - base * 1.5) < 0.01, "genesis adds 50%")
 		f.rolls.last[1] = nil
 		local b = f.rolls:roll(1, "auras")
-		assert(b.dupe and b.count == 2, "second crown counted")
+		assert(b.dupe and b.count == 2, "second Genesis counted")
 		f.rolls.serverUntil = 0
-		assert(f.rolls:info(1).auras.crown == 2)
+		assert(f.rolls:info(1).auras.genesis == 2)
 		assert(not f.rolls:wear(1, "halo"), "can't wear one not owned")
 		assert(f.rolls:wear(1, nil) and f.rolls:info(1).aura == nil, "taken off")
 		assert(math.abs(core(f.rolls, 1) - base) < 0.01, "no aura, no luck")
-		assert(f.rolls:wear(1, "crown"))
+		assert(f.rolls:wear(1, "genesis"))
 		-- Saved and loaded back.
 		f.rolls:flush(1)
 		local g = fake({ stored = { [1] = f.saved[1] } })
 		g.rolls:join(1)
-		assert(g.rolls:info(1).aura == "crown" and g.rolls:info(1).auras.crown == 2, "aura saved")
+		assert(g.rolls:info(1).aura == "genesis" and g.rolls:info(1).auras.genesis == 2, "aura saved")
 	end)
 
 	test("rolls: one roll for everything keeps every 1 in X and fills the rest by kind", function()

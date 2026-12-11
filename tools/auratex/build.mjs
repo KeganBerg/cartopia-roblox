@@ -219,6 +219,40 @@ const nebula = () => {
   })
 }
 
+// A raindrop: a teardrop, round at the bottom, with a bright glint (Rain Cloud).
+function drop() {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="-50 -50 100 100">
+<defs><filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.5"/></filter>
+<linearGradient id="g" x1="0" y1="-44" x2="0" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff" stop-opacity=".35"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs>
+<path d="M0 -44 C10 -20 22 0 22 16 C22 30 12 40 0 40 C-12 40 -22 30 -22 16 C-22 0 -10 -20 0 -44 Z" fill="#ffffff" opacity=".45" filter="url(#b)"/>
+<path d="M0 -44 C10 -20 22 0 22 16 C22 30 12 40 0 40 C-12 40 -22 30 -22 16 C-22 0 -10 -20 0 -44 Z" fill="url(#g)"/>
+<ellipse cx="-8" cy="18" rx="4" ry="8" fill="#ffffff"/></svg>`
+}
+
+// A feather: a curved quill with soft barbs either side, brighter at the tip (Phoenix).
+function feather() {
+  let barbs = ''
+  for (let i = 0; i < 18; i++) {
+    const f = i / 17, y = 38 - f * 78, w = 16 * Math.sin(Math.PI * Math.min(1, 0.15 + f * 0.95))
+    const bend = f * f * 10
+    barbs += `<path d="M${bend.toFixed(1)} ${y.toFixed(1)} Q${(bend - w * 0.6).toFixed(1)} ${(y - 3).toFixed(1)} ${(bend - w).toFixed(1)} ${(y - 9).toFixed(1)}"/><path d="M${bend.toFixed(1)} ${y.toFixed(1)} Q${(bend + w * 0.6).toFixed(1)} ${(y - 3).toFixed(1)} ${(bend + w).toFixed(1)} ${(y - 9).toFixed(1)}"/>`
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="-50 -50 100 100">
+<defs><filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter></defs>
+<g stroke="#ffffff" stroke-linecap="round" fill="none"><g stroke-width="5" opacity=".5" filter="url(#b)">${barbs}</g><g stroke-width="2.4" opacity=".9">${barbs}</g>
+<path d="M0 46 Q2 0 10 -44" stroke-width="3"/></g></svg>`
+}
+
+// A diamond glint: a small faceted gem with a cross of light (Sparkle Dust).
+function shard() {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="-50 -50 100 100">
+<defs><filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter></defs>
+<path d="M0 -30 L20 0 L0 30 L-20 0 Z" fill="#ffffff" opacity=".6" filter="url(#b)"/>
+<path d="M0 -30 L20 0 L0 30 L-20 0 Z" fill="#ffffff"/>
+<path d="M0 -30 L8 0 L0 30 M-20 0 L20 0" stroke="#c8c8c8" stroke-width="1.6" fill="none"/>
+<path d="M0 -48 L0 48 M-48 0 L48 0" stroke="#ffffff" stroke-width="2" opacity=".7" filter="url(#b)"/></svg>`
+}
+
 // grid: frames per side, for a flipbook.
 const TEXTURES = [
   { key: 'leaf', grid: 4, make: () => tumble('leaf') },
@@ -232,6 +266,9 @@ const TEXTURES = [
   { key: 'beam', make: beamGlow },
   { key: 'ring', make: ring },
   { key: 'nebula', make: nebula },
+  { key: 'drop', make: () => svgPng(drop(), 128) },
+  { key: 'feather', make: () => svgPng(feather(), 256) },
+  { key: 'shard', make: () => svgPng(shard(), 128) },
 ]
 
 const assets = JSON.parse(readFileSync(join(ROOT, 'tools/models/assets.json'), 'utf8'))

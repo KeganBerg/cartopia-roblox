@@ -21,6 +21,10 @@ local FINISH: { [string]: { material: Enum.Material, toward: string?, lift: numb
 	gold = { material = Enum.Material.Foil, toward = "#ffc83d", lift = 0.62, reflect = 0.25 },
 	diamond = { material = Enum.Material.Glass, toward = "#e6f7ff", lift = 0.6, reflect = 0.3 },
 	galaxy = { material = Enum.Material.Glass, toward = "#3b1f8f", lift = 0.6, reflect = 0.2 },
+	-- Lucky Roll's rarest finishes (Roblox only): Void near-black with a violet sheen, Cosmic
+	-- glowing pink-violet.
+	void = { material = Enum.Material.Glass, toward = "#12001f", lift = 0.82, reflect = 0.45 },
+	cosmic = { material = Enum.Material.Neon, toward = "#ff4fd8", lift = 0.55, reflect = 0 },
 }
 
 -- The colour a paint job shows in its finish.

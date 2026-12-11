@@ -2136,8 +2136,9 @@ do
 	local shoutEvent = Instance.new("RemoteEvent")
 	shoutEvent.Name = "RollShout"
 	shoutEvent.Parent = remotes
-	-- ("Rolls2": values on a wider scale, so shiny pulls up to 1 in 25 billion still sort.)
-	local board = Boards.new("Rolls2", {
+	-- ("Rolls3": a log scale, so pulls from 1 in 2 up to 1 in septillions all sort and none round
+	-- to 0, the Rolls2 scale's limit past 1 in a trillion.)
+	local board = Boards.new("Rolls3", {
 		ordered = function(name: string): any
 			return DataStoreService:GetOrderedDataStore(name)
 		end,
@@ -2148,9 +2149,13 @@ do
 	local function week(): string
 		return data.weekKey(os.time() * 1000)
 	end
-	-- The board keeps the lowest value: 1e12 / X (seconds; stored as ms), so the rarest pull is first.
+	-- The board keeps the lowest value: 40 - log10(X), in tens of thousands of a step (seconds;
+	-- stored as ms), so the rarest pull is first; boardX turns one back into X.
 	local function boardValue(x: number): number
-		return 1e12 / x
+		return (40 - math.log10(math.max(1, x))) * 10
+	end
+	local function boardX(t: number): number
+		return 10 ^ (40 - t / 10)
 	end
 	local function carName(model: string): string
 		local def = data.carDef(model)
@@ -2240,7 +2245,10 @@ do
 			if not def then
 				return nil
 			end
-			local shiny = { gold = true, diamond = true, galaxy = true }
+			local shiny = {}
+			for _, v in RollOdds.SHINY do
+				shiny[v.id] = true
+			end
 			local ok, got = pcall(towns._with, towns, userId, function(s: any): any
 				for _, c in s.cars or {} do
 					-- The plain car is owned by any one not in a shiny finish; a shiny one by one
@@ -2441,7 +2449,7 @@ do
 		local rows = {}
 		if ok and type(b) == "table" then
 			for _, r in b.top or {} do
-				local x = math.floor(1e12 / r.t + 0.5)
+				local x = math.floor(boardX(r.t) + 0.5)
 				table.insert(rows, { name = r.town or "", car = rollName(r.car or "", r.look), model = r.car, kind = if r.look == "skins" or r.look == "auras" then r.look else "cars", x = x, me = r.owner == player.UserId })
 			end
 		end
