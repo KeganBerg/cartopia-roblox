@@ -40,7 +40,7 @@ end
 
 -- CityTint.tsx keeps(): lit (Neon), see-through and lettered parts, and greens.
 local function keeps(p: BasePart): boolean
-	if p.Transparency > 0.05 or p.Material == Enum.Material.Neon or p:FindFirstChildOfClass("SurfaceGui") then
+	if p.Transparency > 0.05 or p.Material == Enum.Material.Neon or p:FindFirstChildOfClass("SurfaceGui") or p:GetAttribute("Textured") then
 		return true
 	end
 	local h, s, l = hsl(linear(p.Color))

@@ -203,7 +203,7 @@ for (const p of parts) {
   let scale = p.size
   if (p.mesh && S.meshes[p.mesh]) {
     const m = S.meshes[p.mesh]
-    geo = geoCache[p.mesh] ??= (() => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(m.pos, 3)); g.setIndex(m.idx); g.computeVertexNormals(); return g })()
+    geo = geoCache[p.mesh] ??= (() => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(m.pos, 3)); if (m.uv) g.setAttribute('uv', new T.Float32BufferAttribute(m.uv, 2)); g.setIndex(m.idx); g.computeVertexNormals(); return g })()
     scale = p.size.map((v, i) => (m.size[i] < 1e-4 ? 1 : v / m.size[i]))
   }
   const look = MAT[p.material] || {}
@@ -212,6 +212,14 @@ for (const p of parts) {
     ? new T.MeshBasicMaterial({ color: '#' + p.color, transparent: true, opacity: 1 - p.transparency, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false })
     : new T.MeshStandardMaterial({ color: '#' + p.color, transparent: p.transparency > 0, opacity: 1 - p.transparency, roughness: look.roughness ?? 0.6, metalness: look.metalness ?? 0, emissive: look.emissive ? '#' + p.color : '#000', emissiveIntensity: look.emissive ?? 0, flatShading: !!p.mesh })
   if (p.shape === 'Wedge') mat.side = T.DoubleSide
+  // A MeshPart's TextureID (tools/landmarks): its picture laid on by the mesh's own coordinates.
+  if (p.mesh && p.texture && TEX[p.texture.image] && S.meshes[p.mesh]?.uv) {
+    const t = TEX[p.texture.image].clone()
+    t.flipY = false
+    t.needsUpdate = true
+    mat.map = t
+    mat.color.set('#ffffff')
+  }
   let mats = !p.mesh && (p.shape === 'Block' || !p.shape) ? patterned(mat, p.material, p.size) : mat
   if (p.texture && TEX[p.texture.image] && !p.mesh && (p.shape === 'Block' || !p.shape)) {
     const t = TEX[p.texture.image].clone()
