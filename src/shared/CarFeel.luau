@@ -29,6 +29,8 @@ CarFeel.TURN_PEAK = 1.9 -- about 110 degrees a second
 CarFeel.TURN_PEAK_SPEED = 28
 CarFeel.TURN_TOP = 1.2 -- about 70 degrees a second at full speed
 CarFeel.TURN_TOP_SPEED = 110
+-- Never less than the old wheel-angle model gave at speed (boosting supercars kept their bite).
+CarFeel.TURN_FLOOR = math.tan(math.rad(9)) / 16 -- radians a second for each stud a second
 CarFeel.MAX_TURN = CarFeel.TURN_PEAK -- the fastest the car ever swings round, radians a second
 
 -- Each car's own top speed and pull come from its PI (performance index: the number on its card,
@@ -60,7 +62,7 @@ function CarFeel.turnRate(speed: number): number
 	local low = speed / CarFeel.TURN_RADIUS
 	local t = math.clamp((speed - CarFeel.TURN_PEAK_SPEED) / (CarFeel.TURN_TOP_SPEED - CarFeel.TURN_PEAK_SPEED), 0, 1)
 	local high = CarFeel.TURN_PEAK + (CarFeel.TURN_TOP - CarFeel.TURN_PEAK) * t
-	return math.min(low, high)
+	return math.min(low, math.max(high, math.min(speed * CarFeel.TURN_FLOOR, CarFeel.MAX_TURN)))
 end
 
 export type State = {
