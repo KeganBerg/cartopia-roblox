@@ -21,7 +21,7 @@ export const ROLL_CARS = [
   {
     id: 'paddle', name: 'Harbor Paddle', body: 'paddle', geo: 'paddleGeo', price: 14000, unlockLevel: 10,
     power: 55, grip: 56, weight: 52, skill: 'slipstream', likes: ['icecream', 'motel', 'diner'], colors: ['#0277bd', '#d32f2f', '#f9a825'],
-    shape: { len: 1.36, wid: 0.74, body: 0.24, lift: 0.1, cabinLen: 0.5, cabinH: 0.1, cabinZ: -0.1, taper: 0.7, hood: 0, wheel: 0.15, drop: 0, nose: 0.1, open: true },
+    shape: { len: 1.4, wid: 0.74, body: 0.24, lift: 0.1, cabinLen: 0.5, cabinH: 0.1, cabinZ: -0.1, taper: 0.7, hood: 0, wheel: 0.15, drop: 0, nose: 0.1, open: true },
   },
   {
     id: 'stretch', name: 'Grandview Stretch', body: 'stretch', geo: 'stretchGeo', price: 21000, unlockLevel: 12,

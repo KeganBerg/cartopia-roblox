@@ -32,7 +32,7 @@ export function stretchGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     glassRing(-0.8, 0.33, 0.345, 0.32, 0.36, false),
   ], 3)
   k.add('glass', glass.geometry({ capFront: true, capBack: true }))
-  greenhouse(k, h, glass, { roof: [0.36, -0.66], pillar: [0.5, 0.36], belt: [0.5, -0.8], mirror: [0.46, 0.34, 0.36] })
+  greenhouse(k, h, glass, { roof: [0.36, -0.66], pillar: [0.5, 0.36], belt: [0.5, -0.8], mirror: [0.46, 0.26, 0.37] })
   for (const sd of SIDES) {
     // Pillars between the side windows, door cuts and handles under them, a chrome belt.
     for (const z of [0.1, -0.17, -0.44]) {
@@ -41,7 +41,6 @@ export function stretchGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
       k.add('chrome', rbox(0.006, 0.012, 0.045, 0.003), [sd * 0.363, 0.3, z - 0.05])
     }
     k.add('chrome', box(0.008, 0.01, 1.85), [sd * 0.362, 0.34, 0])
-    if (!fit.kit) k.add('chrome', box(0.008, 0.01, 1.6), [sd * 0.362, 0.12, 0])
   }
   cabin(k, h, { seatY: 0.17, seatZ: 0.18, dashZ: 0.42, dashY: 0.33 })
   // Two long facing benches in the back.

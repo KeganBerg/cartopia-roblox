@@ -37,7 +37,7 @@ export function nightwingGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   greenhouse(k, h, glass, { roof: [0.04, -0.3], pillar: [0.14, 0.04], belt: [0.14, -0.46], mirror: [0.1, 0.3, 0.28], roofPart: 'black' })
   cabin(k, h, { seatY: 0.13, seatZ: -0.14, dashZ: 0.08, dashY: 0.25 })
   // The hood's middle ridge: a raised black fin down to the nose.
-  for (let i = 0; i < 6; i++) {
+  if (!fit.hood) for (let i = 0; i < 6; i++) {
     const z0 = 0.66 - i * 0.09
     h.bar(k, 'black', [0, S.y(0, z0) + 0.006, z0], [0, S.y(0, z0 - 0.09) + 0.006, z0 - 0.09], 0.014)
   }
@@ -63,6 +63,6 @@ export function nightwingGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   // Tail: a red bar across, quad pipes.
   slot(k, 'tail', 0, 0.22, tz, 0.5, 0.02, -1)
   k.add('black', box(0.56, 0.06, 0.004), [0, 0.14, tz - 0.002])
-  if (!fit.exhaust) for (const x of [-0.18, -0.12, 0.12, 0.18]) pipe(k, x, 0.13, tz - 0.01, 0.018)
+  if (!fit.exhaust && !fit.kit) for (const x of [-0.18, -0.12, 0.12, 0.18]) pipe(k, x, 0.13, tz - 0.01, 0.018)
   brakes(k, h, well, wz, r)
 }

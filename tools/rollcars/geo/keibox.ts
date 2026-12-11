@@ -32,8 +32,8 @@ export function keiboxGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     k.add('dark', box(0.004, 0.3, 0.004), [sd * 0.317, 0.3, 0.12])
     k.add('black', rbox(0.006, 0.012, 0.04, 0.003), [sd * 0.318, 0.36, 0.15])
     // Mirror on a stalk off the front corner.
-    h.bar(k, 'black', [sd * 0.3, 0.44, 0.45], [sd * 0.38, 0.46, 0.44], 0.01)
-    k.add('black', rbox(0.03, 0.07, 0.03, 0.008), [sd * 0.39, 0.46, 0.44])
+    h.bar(k, 'black', [sd * 0.3, 0.44, 0.45], [sd * 0.35, 0.46, 0.44], 0.01)
+    k.add('black', rbox(0.03, 0.07, 0.03, 0.008), [sd * 0.36, 0.46, 0.44])
   }
   cabin(k, h, { seatY: 0.2, seatZ: 0.22, dashZ: 0.42, dashY: 0.38, x: 0.12 })
   // Face: round lamps low down, a slatted grille between them, amber corners, a black bumper.

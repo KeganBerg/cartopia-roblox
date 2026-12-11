@@ -45,7 +45,7 @@ export function prismGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   }
   // Faceted canopy.
   const g = (z: number, w: number, base: number, top: number): Section => ({ z, pts: [[0, base], [w, base, true], [w * 0.78, top - 0.04, true], [w * 0.38, top, true], [0, top + 0.004]] })
-  const glass = new Loft([g(0.32, 0.2, 0.25, 0.27), g(0.12, 0.3, 0.27, 0.41), g(-0.2, 0.31, 0.28, 0.43), g(-0.42, 0.24, 0.28, 0.32)], 1)
+  const glass = new Loft([g(0.26, 0.2, 0.26, 0.28), g(0.08, 0.3, 0.27, 0.41), g(-0.2, 0.31, 0.28, 0.43), g(-0.42, 0.24, 0.28, 0.32)], 1)
   k.add('glass', glass.geometry({ capFront: true, capBack: true }))
   cabin(k, h, { seatY: 0.14, seatZ: -0.08, dashZ: 0.14, dashY: 0.27 })
   // Diamond lamps at the nose and tail.
@@ -55,7 +55,7 @@ export function prismGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     k.add('lamp', poly(dia(sd * 0.13, 0.13, 0.04, 0.018)), [0, 0, fz + 0.004])
     k.add('tail', poly(dia(sd * 0.17, 0.16, 0.06, 0.025)), [0, 0, tz - 0.003], [0, Math.PI, 0])
   }
-  k.add('black', box(0.3, 0.02, 0.004), [0, 0.095, fz + 0.002])
+  if (!fit.kit) k.add('black', box(0.3, 0.02, 0.004), [0, 0.095, fz + 0.002])
   // Three crystals on the engine deck, the middle one tallest.
   const crystals: [number, number, number][] = [[0, 0.2, -0.5], [-0.12, 0.13, -0.52], [0.12, 0.13, -0.52]]
   if (!fit.spoiler) for (const [x, hgt, z] of crystals) {

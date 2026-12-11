@@ -37,7 +37,6 @@ export function sunskateGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     S.top('screen', box(cw - 0.012, cl - 0.012, 0.004), x, z, 0.005)
   }
   // The driver's bubble.
-  k.add('black', box(0.3, 0.02, 0.6), [0, 0.185, 0.03])
   dome(k, [0, 0.2, 0.03], [0.15, 0.14, 0.3])
   cabin(k, h, { seatY: 0.11, seatZ: -0.05, dashZ: 0.18, dashY: 0.21, seats: 1, back: 0.11 })
   // A thin light across the nose, side markers, a tail lamp band and a small fin.
@@ -46,7 +45,7 @@ export function sunskateGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   for (const sd of SIDES) slot(k, 'amber', sd * 0.25, 0.135, fz - 0.002, 0.06, 0.014, 1)
   if (!fit.spoiler) {
     k.add('paint', slab([[-0.4, 0.18], [tz + 0.02, 0.16], [tz + 0.01, 0.33], [tz + 0.08, 0.33]], 0.014), [0, 0, 0], [0, -Math.PI / 2, 0])
-    k.add('tail', box(0.022, 0.02, 0.06), [0, 0.32, tz + 0.05])
+    k.add('tail', box(0.022, 0.02, 0.06), [0, 0.326, tz + 0.05])
   }
   // Under-tray: a dark skid under the middle.
   k.add('dark', box(0.4, 0.02, 1.1), [0, 0.09, 0])

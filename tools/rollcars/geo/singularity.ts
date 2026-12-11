@@ -35,7 +35,7 @@ export function singularityGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   for (const sd of SIDES) h.bar(k, 'black', [sd * 0.3, 0.26, 0.27], [sd * 0.29, 0.265, -0.42], 0.012)
   cabin(k, h, { seatY: 0.14, seatZ: -0.1, dashZ: 0.14, dashY: 0.27 })
   // The ring: leaning back round the rear half, a glowing line round its inside, on two arms.
-  const ry = 0.52
+  const ry = 0.58
   const rz = -0.22
   const R = 0.5
   k.add('paint', new TorusGeometry(R, 0.04, 10, 48), [0, ry, rz], [-0.3, 0, 0])
@@ -56,7 +56,8 @@ export function singularityGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     k.add('black', poly(q([[0.06, 0.12], [0.22, 0.13], [0.22, 0.15], [0.06, 0.14]])), [0, 0, fz + 0.002])
     k.add('display', poly(q([[0.07, 0.135], [0.21, 0.143], [0.21, 0.148], [0.07, 0.14]])), [0, 0, fz + 0.004])
   }
+  for (const sd of SIDES) slot(k, 'lamp', sd * 0.12, 0.105, fz + 0.004, 0.06, 0.012, 1)
   slot(k, 'tail', 0, 0.17, tz, 0.5, 0.016, -1)
-  k.add('black', box(0.5, 0.05, 0.004), [0, 0.12, tz - 0.002])
+  if (!fit.kit) k.add('black', box(0.5, 0.05, 0.004), [0, 0.12, tz - 0.002])
   brakes(k, h, well, wz, r)
 }

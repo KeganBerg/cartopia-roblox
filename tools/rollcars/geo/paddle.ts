@@ -8,7 +8,7 @@ import type { Section } from '../loft'
 // Harbor Paddle: a car that is also a boat. A V hull that comes to a raised point at the
 // bow, an open cockpit behind a chrome-framed windscreen, portholes, a chrome rub rail, twin
 // tail fins and an outboard motor hung on the flat transom.
-export const PADDLE = { len: 1.36, wid: 0.74, wheel: 0.15 }
+export const PADDLE = { len: 1.4, wid: 0.74, wheel: 0.15 }
 
 // A hull section: a V bottom rising to upright topsides and a crowned deck. 8 points.
 const hull = (z: number, w: number, yb: number, yt: number): Section => ({
@@ -67,10 +67,10 @@ export function paddleGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   // Transom: tail lamps, and the outboard motor up on its bracket.
   for (const sd of SIDES) slot(k, 'tail', sd * 0.24, 0.29, tz, 0.08, 0.03, -1)
   if (!fit.exhaust) {
-    k.add('dark', box(0.08, 0.06, 0.04), [0, 0.33, tz - 0.02])
-    k.add('black', rbox(0.11, 0.15, 0.13, 0.04), [0, 0.42, tz - 0.08])
-    k.add('chrome', box(0.118, 0.012, 0.138), [0, 0.45, tz - 0.08])
-    k.add('dark', box(0.04, 0.12, 0.05), [0, 0.3, tz - 0.09])
+    k.add('dark', box(0.08, 0.06, 0.03), [0, 0.33, tz - 0.015])
+    k.add('black', rbox(0.11, 0.15, 0.1, 0.035), [0, 0.42, tz - 0.065])
+    k.add('chrome', box(0.118, 0.012, 0.108), [0, 0.45, tz - 0.065])
+    k.add('dark', box(0.04, 0.12, 0.04), [0, 0.3, tz - 0.07])
   }
   brakes(k, h, well, wz, r)
 }
