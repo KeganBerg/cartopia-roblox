@@ -1980,6 +1980,45 @@ do
 			-- (Lune never fires DescendantAdded: raise the menu's cards as Roblox would.)
 			emu.require(client.Ui).liftAll(hud.gui)
 			shot(`m-{p}`, nil, pw, ph)
+			-- CAR_DRAG=1: the garage's car dragged round and tilted, then zoomed out with the wheel.
+			if name == "cars" and process.env.CAR_DRAG then
+				local vp = nil
+				for _, d in hud.gui:GetDescendants() do
+					if d:IsA("ViewportFrame") and d.Active then
+						vp = d
+					end
+				end
+				assert(vp, "the garage's car can't be dragged")
+				-- (The emulator has no car library: a stand-in body and camera, as the library brings.)
+				local cam = vp:FindFirstChildOfClass("Camera")
+				if not cam then
+					local body = Instance.new("Model")
+					local box = Instance.new("Part")
+					box.Size = roblox.Vector3.new(4, 1.4, 8)
+					box.Parent = body
+					body.Parent = vp
+					cam = Instance.new("Camera")
+					cam.CFrame = roblox.CFrame.lookAt(roblox.Vector3.new(14, 10, 16), roblox.Vector3.zero)
+					cam.Parent = vp
+				end
+				local before = cam.CFrame
+				local MB1, MOVE, WHEEL = roblox.Enum.UserInputType.MouseButton1, roblox.Enum.UserInputType.MouseMovement, roblox.Enum.UserInputType.MouseWheel
+				local UIS = game:GetService("UserInputService")
+				local RS = game:GetService("RunService")
+				local press = { UserInputType = MB1, Position = roblox.Vector3.new(500, 300, 0) }
+				signalFor(vp, "InputBegan"):Fire(press)
+				signalFor(UIS, "InputChanged"):Fire({ UserInputType = MOVE, Position = roblox.Vector3.new(700, 360, 0) })
+				signalFor(RS, "RenderStepped"):Fire(1 / 60)
+				signalFor(UIS, "InputEnded"):Fire(press)
+				for _ = 1, 4 do
+					signalFor(vp, "InputChanged"):Fire({ UserInputType = WHEEL, Position = roblox.Vector3.new(500, 300, -1) })
+				end
+				signalFor(RS, "RenderStepped"):Fire(1 / 60)
+				local after = cam.CFrame
+				print(`car view moved {math.floor((after.Position - before.Position).Magnitude * 10) / 10} studs`)
+				assert((after.Position - before.Position).Magnitude > 1, "dragging the garage's car didn't turn it")
+				shot(`m-{p}-spun`, nil, pw, ph)
+			end
 			if p == "login" then
 				-- And once Day 4 is claimed (the countdown in the button's place).
 				player:SetAttribute("Login", `{1796824800 // 86400},4,4`)
