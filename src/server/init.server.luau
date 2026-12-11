@@ -1121,7 +1121,7 @@ local function saveId(userId: number, release: boolean?): boolean
 	end
 	return false
 end
-purchases = Purchases.new(towns, require(Game.store), require(Game.bucksPacks), function(userId)
+purchases = Purchases.new(towns, require(Game.store), require(ReplicatedStorage.Shared.PackNames).apply(require(Game.bucksPacks)), function(userId)
 	return saveId(userId)
 end)
 purchases.boosts = boosts

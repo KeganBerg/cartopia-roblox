@@ -42,6 +42,9 @@ const PACKS = [...luau.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]).filter((b) =>
 }))
 // Every pack still sold (ALL_PACKS: the first copy of each id; RETIRED_PACKS come after and stay unsold).
 const retired = luau.slice(luau.indexOf('RETIRED_PACKS'))
+// Roblox-only renames (src/shared/PackNames.luau): `["id"] = { "New name", "Old name" },`.
+const renames = Object.fromEntries([...readFileSync(resolve(HERE, '../../src/shared/PackNames.luau'), 'utf8').matchAll(/\["([^"]+)"\] = \{ "([^"]+)", "([^"]+)" \}/g)].map((m) => [m[1], { name: m[2], old: m[3] }]))
+for (const p of PACKS) if (renames[p.id]) Object.assign(p, renames[p.id])
 const sold = PACKS.filter((p, i, all) => all.findIndex((q) => q.id === p.id) === i && !new RegExp(`id = "${p.id}"`).test(retired))
 if (prices.rule !== 'match-dollars') throw new Error(`prices.json: unknown rule ${prices.rule}`)
 const unknown = Object.keys(prices.overrides ?? {}).filter((id) => !sold.some((p) => p.id === id))
@@ -101,6 +104,22 @@ const passes = await list(PASSES, 'gamePasses', 'listing game passes')
 console.log(`${passes.size} game passes on Roblox now`)
 
 let changed = 0
+// Renamed packs: a product or pass still under the old name gets the new one (same id, so owners and
+// receipts carry over; the server matches either name meanwhile).
+for (const p of sold.filter((q) => q.old)) {
+  for (const [map, url, idKey, what] of [[have, API, 'productId', 'product'], [passes, PASSES, 'gamePassId', 'pass']]) {
+    const d = map.get(p.old)
+    if (!d || map.has(p.name)) continue
+    console.log(`${p.old}: renaming to ${p.name} (${what} ${d[idKey]})`)
+    const form = new FormData()
+    form.append('name', p.name)
+    form.append('description', describe(p))
+    if (!CHECK) await call('PATCH', `${url}/${d[idKey]}`, form, p.name)
+    map.delete(p.old)
+    map.set(p.name, { ...d, name: p.name })
+    changed++
+  }
+}
 // Car packs: Game Passes, and their old Developer Product (if any) off sale.
 const ids = {}
 for (const p of sold.filter((q) => q.car)) {
