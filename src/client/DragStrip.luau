@@ -352,7 +352,8 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	local look = venues.venue(venue.id or "main")
 	local world, far = buildStrip(look.id, venue.dist)
 	-- The venue's haze, as RaceScene's fog: the far end of the road is lost in it.
-	DayNight.setRaceFog({ color = hex(look.fog), near = look.fogNear * S, far = look.fogFar * S })
+	local fog = { color = hex(look.fog), near = look.fogNear * S, far = look.fogFar * S }
+	DayNight.setRaceFog(fog)
 	local carsFolder = Instance.new("Folder")
 	carsFolder.Name = "RaceCars"
 	carsFolder.Parent = world
@@ -407,7 +408,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		raceGui:Destroy()
 		carsFolder:Destroy()
 		hudGui.Enabled = true
-		DayNight.setRaceFog(nil)
+		DayNight.endRaceFog(fog)
 		cam.FieldOfView = oldFov
 		TownCamera.setPaused(false)
 		onExit()

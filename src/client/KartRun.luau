@@ -179,7 +179,8 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 	local folder = Instance.new("Folder")
 	folder.Name = "KartRace"
 	folder.Parent = world
-	DayNight.setRaceFog({ color = hex(KartWorld.FOG), near = 100 * S, far = 340 * S })
+	local fog = { color = hex(KartWorld.FOG), near = 100 * S, far = 340 * S }
+	DayNight.setRaceFog(fog)
 	local views = {}
 	for i, f in field do
 		views[i] = KartWorld.kart(f, folder)
@@ -256,7 +257,7 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 		raceGui:Destroy()
 		folder:Destroy()
 		hudGui.Enabled = true
-		DayNight.setRaceFog(nil)
+		DayNight.endRaceFog(fog)
 		cam.FieldOfView = oldFov
 		TownCamera.setPaused(false)
 		onExit()

@@ -251,7 +251,8 @@ function Wheel.open(ctx: any): Instance
 	end
 	local cam, giveBack = Kit.takeCamera(WheelShop.FOV)
 	-- The shop's dark air (WheelScene's fog, 13 to 30 m) and its own light, not the town's sun.
-	DayNight.setRaceFog({ color = WheelShop.BG, near = 130, far = 300, room = { ambient = Color3.fromHex("#5a5878") } })
+	local fog = { color = WheelShop.BG, near = 130, far = 300, room = { ambient = Color3.fromHex("#5a5878") } }
+	DayNight.setRaceFog(fog)
 
 	-- ── The top bar: title, wallet, close ───────────────────────────────────────────────────────
 	local top = Ui.new("Frame", { Name = "Top", Size = UDim2.new(1, 0, 0, 64), BackgroundColor3 = Color3.fromHex("#0a1e3c"), BorderSizePixel = 0, ZIndex = 20, Parent = page }, {
@@ -596,7 +597,7 @@ function Wheel.open(ctx: any): Instance
 		RunService:UnbindFromRenderStep(SCENE_STEP)
 		gui:Destroy()
 		shop.destroy()
-		DayNight.setRaceFog(nil)
+		DayNight.endRaceFog(fog)
 		giveBack()
 		if hudGui then
 			hudGui.Enabled = true

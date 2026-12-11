@@ -331,11 +331,19 @@ function Kit.takeCamera(fov: number): (Camera, () -> ())
 	end
 end
 
--- The race fog for an arcade scene (the web's ArcadeSky fog), in web units; nil clears it.
+-- The race fog for an arcade scene (the web's ArcadeSky fog), in web units; nil clears it (only
+-- if it is still this kit's: a race started since keeps its own).
+local kitFog: any = nil
 function Kit.fog(color: string?, near: number?, far: number?)
 	pcall(function()
 		local DayNight = require(script.Parent.Parent.DayNight) :: any
-		DayNight.setRaceFog(if color then { color = Kit.hex(color), near = (near :: number) * Kit.S, far = (far :: number) * Kit.S } else nil)
+		if color then
+			kitFog = { color = Kit.hex(color), near = (near :: number) * Kit.S, far = (far :: number) * Kit.S }
+			DayNight.setRaceFog(kitFog)
+		elseif kitFog then
+			DayNight.endRaceFog(kitFog)
+			kitFog = nil
+		end
 	end)
 end
 
