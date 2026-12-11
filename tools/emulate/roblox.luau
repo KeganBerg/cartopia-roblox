@@ -295,6 +295,10 @@ function Emu.load(placeFile: string)
 		uis.TouchEnabled = false
 		uis.MouseEnabled = true
 	end)
+	-- (A desktop has a keyboard too: the Hud's "Your car (V)" tip reads it.)
+	pcall(function()
+		game:GetService("UserInputService").KeyboardEnabled = true
+	end)
 	-- Cameras report the reference screen size (no default otherwise).
 	local ws = game:GetService("Workspace")
 	pcall(function()
