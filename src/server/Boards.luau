@@ -74,10 +74,13 @@ function Boards.best(self: Boards, week: string, userId: number): number?
 		local m = (self.mem[week] or {})[userId]
 		return if m then m / 1000 else nil
 	end
-	local ok, v = pcall(function()
-		return b.ordered(`{self.name}_{week}`):GetAsync(tostring(userId))
+	-- Cached like the rest (a page reads it more than once); a time posted here clears it.
+	return self:_cached(`best:{week}:{userId}`, function()
+		local ok, v = pcall(function()
+			return b.ordered(`{self.name}_{week}`):GetAsync(tostring(userId))
+		end)
+		return if ok and type(v) == "number" then v / 1000 else nil
 	end)
-	return if ok and type(v) == "number" then v / 1000 else nil
 end
 
 -- Posts a time; the board keeps the player's best. row: what the board shows for them (town,
@@ -198,16 +201,35 @@ function Boards._sorted(self: Boards, week: string, limit: number, below: number
 	return out
 end
 
+-- Every time on a week's board (up to COUNT_CAP), lowest first, in milliseconds: one read of the
+-- whole board, shared by every place and total asked for while it's fresh (each read of a big
+-- board is up to 50 pages of GetSortedAsync, so one per player's time would use up the budget).
+function Boards._values(self: Boards, week: string): { number }
+	return self:_cached(`all:{week}`, function()
+		local out = {}
+		for i, e in self:_sorted(week, COUNT_CAP) do
+			out[i] = e.value
+		end
+		return out
+	end)
+end
+
 -- A time's place on a week's board (1 = fastest), and how many are on it.
 function Boards.place(self: Boards, week: string, t: number): (number, number)
 	local value = ms(t)
-	local faster = self:_cached(`place:{week}:{value}`, function()
-		return #self:_sorted(week, COUNT_CAP, value)
-	end)
-	local total = self:_cached(`total:{week}`, function()
-		return #self:_sorted(week, COUNT_CAP)
-	end)
-	return faster + 1, math.max(total, faster + 1)
+	local all = self:_values(week)
+	-- How many are faster: the first index whose value isn't below this one, less one.
+	local lo, hi = 1, #all + 1
+	while lo < hi do
+		local mid = (lo + hi) // 2
+		if all[mid] < value then
+			lo = mid + 1
+		else
+			hi = mid
+		end
+	end
+	local faster = lo - 1
+	return faster + 1, math.max(#all, faster + 1)
 end
 
 -- The week's board: the top `n` with their details, and the player's own time and place.
@@ -238,9 +260,7 @@ function Boards.board(self: Boards, week: string, userId: number, n: number?): B
 		me = { t = mine, place = place }
 		total = all
 	else
-		total = self:_cached(`total:{week}`, function()
-			return #self:_sorted(week, COUNT_CAP)
-		end)
+		total = #self:_values(week)
 	end
 	return { week = week, total = total, top = top, me = me }
 end

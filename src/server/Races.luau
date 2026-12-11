@@ -125,7 +125,56 @@ export type Races = typeof(setmetatable(
 	Races
 ))
 
+-- What the modes (server/Modes) use that waits on DataStores or Roblox's web calls: boards, ghosts,
+-- boss claims and the people list. Modes run inside the player's town turn (towns:_with), which
+-- must never yield, so each call on these runs through towns:outside.
+local WAITS = { "boards", "ghosts", "bossClaims", "people" }
+
+local function outside(towns: any, v: any): any
+	if type(v) == "function" then
+		return function(...)
+			return towns:outside(v, ...)
+		end
+	end
+	if type(v) ~= "table" then
+		return v
+	end
+	local proxy = {}
+	return setmetatable(proxy, {
+		__index = function(_, k)
+			local f = v[k]
+			if type(f) == "table" and getmetatable(f) ~= nil then
+				-- A board in mods.boards.
+				local inner = outside(towns, f)
+				rawset(proxy, k, inner)
+				return inner
+			end
+			if type(f) ~= "function" then
+				return f
+			end
+			local wrapped = function(first, ...)
+				-- Method calls (board:submit(...)) get the real object as self.
+				if first == proxy then
+					return towns:outside(f, v, ...)
+				end
+				return towns:outside(f, first, ...)
+			end
+			rawset(proxy, k, wrapped)
+			return wrapped
+		end,
+	})
+end
+
 function Races.new(towns: any, mods: Mods): Races
+	if type(towns) == "table" and towns.outside then
+		local m = table.clone(mods :: any)
+		for _, k in WAITS do
+			if m[k] ~= nil then
+				m[k] = outside(towns, m[k])
+			end
+		end
+		mods = m
+	end
 	return setmetatable({ towns = towns, mods = mods, quick = {}, pending = {}, nextUp = {} }, Races)
 end
 
