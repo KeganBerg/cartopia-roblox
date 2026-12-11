@@ -27,24 +27,10 @@ local Bank = {}
 local LINE = Ui.LINE
 local ZERO = { engine = 0, turbo = 0, tires = 0, weight = 0 }
 
--- Real-money buys wait for the town's Crew House, built or packed away (web game/payGate.ts), and
--- the end of the tutorial (web game/unlocks.ts "bank").
-function Bank.hasCrewHouse(s: any): boolean
-	if s.admin then
-		return true
-	end
-	for _, list in { s.buildings or {}, s.stored or {} } do
-		for _, b in list do
-			if type(b) == "table" and b.def == "crew" then
-				return true
-			end
-		end
-	end
-	return false
-end
-
-function Bank.unlocked(s: any): boolean
-	return (s.tutorial or 0) >= 99 and Bank.hasCrewHouse(s)
+-- Robux buys (gem packs, car packs) are always open: no Crew House or tutorial step needed.
+-- (The gems pill that opens the Bank still appears with the finished tutorial, shared/Tutorial.)
+function Bank.unlocked(_s: any): boolean
+	return true
 end
 
 -- Each car pack's stage colours (CarPacks.tsx THEME): the backdrop's two ends and the glow.
@@ -67,7 +53,6 @@ end
 
 local WHY = {
 	soon = "Packs aren't on sale yet. You weren't charged.",
-	crew = "Build a Crew House to open the Bank.",
 	owned = "Already yours. Check your garage.",
 	["slow down"] = "Slow down a little",
 }

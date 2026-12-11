@@ -137,20 +137,6 @@ end
 -- ── Unlocks (game/unlocks.ts) ──────────────────────────────────────────────────────────────────
 -- New players start with a nearly empty screen: coins and their level. Each button and counter
 -- arrives when the game first needs it. Built only from the save, so nothing new is stored.
-local function crewHouse(s: any): boolean
-	if s.admin then
-		return true
-	end
-	for _, list in { s.buildings or {}, s.stored or {} } do
-		for _, b in list do
-			if b.def == "crew" then
-				return true
-			end
-		end
-	end
-	return false
-end
-
 local DONE = Tutorial.DONE
 Tutorial.UNLOCKS = {
 	fuel = function(s: any) return (s.tutorial or DONE) >= 1 end,
@@ -166,8 +152,8 @@ Tutorial.UNLOCKS = {
 	-- a new player at level 1 had no way to switch views.
 	views = function(s: any) return (s.tutorial or DONE) >= DONE end,
 	season = function(s: any) return (s.tutorial or DONE) >= DONE and (s.level or 1) >= 3 end,
-	-- The Bank and Car Packs (real money) wait for the town's own Crew House.
-	bank = function(s: any) return (s.tutorial or DONE) >= DONE and crewHouse(s) end,
+	-- The Bank and Car Packs (Robux) are always open: no Crew House needed.
+	bank = function(_s: any) return true end,
 } :: { [string]: (any) -> boolean }
 
 -- Is `id` unlocked? A friend's town shows everything but the Bank.

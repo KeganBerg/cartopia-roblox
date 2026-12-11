@@ -186,7 +186,8 @@ function Purchases.forget(self: Purchases, userId: number)
 	self.receipts[userId] = nil
 end
 
--- Real-money buys open with the town's Crew House, built or packed away (web game/payGate.ts).
+-- Whether the town has a Crew House, built or packed away (starting a crew needs one). Robux buys
+-- never wait for it.
 function Purchases.hasCrewHouse(save: any): boolean
 	if save.admin then
 		return true
@@ -211,7 +212,7 @@ local function owns(save: any, car: string): boolean
 end
 
 -- The shop as this player sees it: every pack on sale with its Robux price (nil until its product
--- exists) and whether they already own its car. open: false until the town has a Crew House.
+-- exists) and whether they already own its car. open: always true (nothing gates Robux buys).
 function Purchases.shop(self: Purchases, userId: number): { open: boolean, packs: { [string]: { robux: number?, owned: boolean? } } }
 	local save = self.towns:save(userId)
 	local packs = {}
@@ -219,12 +220,12 @@ function Purchases.shop(self: Purchases, userId: number): { open: boolean, packs
 		local d = if p.car then self.passes[p.id] else self.products[p.id]
 		packs[p.id] = { robux = d and d.robux, owned = if p.car then owns(save, p.car) else nil }
 	end
-	return { open = Purchases.hasCrewHouse(save), packs = packs }
+	return { open = true, packs = packs }
 end
 
 -- Whether a player may buy a pack now: the id to prompt and whether it's a "product" or a "pass",
--- or nil and why ("unknown", "soon" for a pack whose product or pass isn't made yet, "crew",
--- "owned").
+-- or nil and why ("unknown", "soon" for a pack whose product or pass isn't made yet, "owned").
+-- No Crew House or tutorial step is needed: Robux buys are never blocked.
 function Purchases.canBuy(self: Purchases, userId: number, id: any): (number?, string?, ("product" | "pass")?)
 	local p = if type(id) == "string" then self:pack(id) else nil
 	if not p or not table.find(self.packs.ALL_PACKS, p) then
@@ -236,9 +237,6 @@ function Purchases.canBuy(self: Purchases, userId: number, id: any): (number?, s
 		return nil, "soon"
 	end
 	local save = self.towns:save(userId)
-	if not Purchases.hasCrewHouse(save) then
-		return nil, "crew"
-	end
 	local r = self.receipts[userId]
 	if p.car and (owns(save, p.car) or (r and r.has[passReceipt(p.id)])) then
 		return nil, "owned"
