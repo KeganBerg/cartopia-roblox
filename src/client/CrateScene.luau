@@ -1160,6 +1160,10 @@ local hidden: { [GuiObject]: boolean } = {}
 local hudRoot: Instance? = nil
 local hudKeep: Instance? = nil
 local oldFov = 70
+-- The depot's exposure, and the extra it opens with while its lamps' light builds up (seconds).
+local BASE_EXPOSURE = 0.15
+local WARM_EXPOSURE = 0.45
+local WARM_TIME = 1.6
 local frame: { x: number, y: number, w: number, h: number } = { x = 0, y = 0, w = 1, h = 1 }
 
 local function tierOf(drop: any): number
@@ -1678,12 +1682,15 @@ function CrateScene.enter(area: { x: number, y: number, w: number, h: number }, 
 	hidden = {}
 	hideHud()
 	TownCamera.setPaused(true)
-	DayNight.setIndoor({
-		-- Brighter than the web's room fill (#3d4060, exposure -0.1): in Roblox that left the
-		-- depot near black, with only the neon showing.
-		ambient = hex("#62668c"),
+	-- Brighter than the web's room fill (#3d4060, exposure -0.1): in Roblox that left the depot near
+	-- black, with only the neon showing. The ambient is what lights it from the very first frame:
+	-- the lamps' light (Lighting.Technology ShadowMap works local lights into a grid round the
+	-- camera) only builds up over a second or so after the camera jumps up here, so the room
+	-- opened dark (Kegan, 2026-12-11). The exposure starts higher and eases down as the lamps come in.
+	local look = {
+		ambient = hex("#8186b0"),
 		brightness = 0,
-		exposure = 0.1,
+		exposure = BASE_EXPOSURE + WARM_EXPOSURE,
 		bloom = 0.45,
 		threshold = 1.6,
 		saturation = 0.1,
@@ -1691,7 +1698,9 @@ function CrateScene.enter(area: { x: number, y: number, w: number, h: number }, 
 		fog = hex("#120c1c"),
 		fogStart = 12 * K,
 		fogEnd = 30 * K,
-	})
+	}
+	DayNight.setIndoor(look)
+	local warm = 0
 	local cam = workspace.CurrentCamera
 	cam.CameraType = Enum.CameraType.Scriptable
 	oldFov = cam.FieldOfView
@@ -1699,6 +1708,11 @@ function CrateScene.enter(area: { x: number, y: number, w: number, h: number }, 
 	cam.CFrame = base
 	RunService:BindToRenderStep("CrateDepot", Enum.RenderPriority.Camera.Value + 2, function(dt: number)
 		hideHud()
+		if warm < WARM_TIME then
+			warm = math.min(WARM_TIME, warm + math.min(dt, 0.1))
+			local k = 1 - warm / WARM_TIME
+			look.exposure = BASE_EXPOSURE + WARM_EXPOSURE * k * k
+		end
 		tick(math.min(dt, 1 / 20))
 	end)
 end
