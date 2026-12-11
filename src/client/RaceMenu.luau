@@ -685,13 +685,39 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 				local w = if slot then slot.w elseif n == 1 then 0.62 else 0.48
 				local x = if slot then slot.x elseif n == 1 then 0.5 else (i - 0.5) / n
 				local stand = if podiumTop and i == 1 then UDim2.new(x, 0, 1, -podiumTop) elseif o.carsBottom then UDim2.new(x, 0, 1, -o.carsBottom) else UDim2.fromScale(x, o.carsAt or 0.8)
-				-- A shadow under each car, so it sits on the road instead of floating.
-				-- Seen low from the front corner, wheels on the picture's bottom edge, each car turned to
-				-- show its side towards the middle of the road.
 				local carsH = o.carsH or 0.42
-				-- Its shadow: a soft dark pool exactly where the wheels meet the road (Thumb.pose says
-				-- where), dark in the middle and fading out, in a layer the size of the car's picture.
-				local sh = Ui.new("Frame", { Name = "CarShadow", AnchorPoint = Vector2.new(0.5, 1), Position = stand, Size = UDim2.fromScale(w, carsH), BackgroundTransparency = 1, ZIndex = 7, Parent = face })
+				local size = UDim2.fromScale(w, carsH)
+				local aspect: number? = nil
+				local yaw = if x >= 0.5 then -34 else 34
+				local pitch = 9
+				-- On a road the cars drive in its lanes, at the size the road is where they stand, seen
+				-- from the same eye as the road (looking down it, a little from above), so they sit in
+				-- the picture instead of being pasted on it.
+				if o.road ~= false and not podiumTop then
+					-- The first car stands at the front, a second one behind it in the other lane (a
+					-- race, not a parade); each as wide as the road there allows, kept between 40% and
+					-- 52% of the card's height so it reads on small tiles and doesn't swamp a big one.
+					local cardH = o.h or 150
+					local cardW = o.w or cardH * 1.7
+					local front = if o.carsBottom then 1 - o.carsBottom / cardH else (o.carsAt or 0.8)
+					local back = i > 1
+					local sy = if back then math.max(horizon + 0.04, front - 0.08) else front
+					local v = math.clamp((sy - horizon) / (1 - horizon), 0.02, 1)
+					local roadW = 0.16 + 0.78 * v
+					local cw = math.clamp(roadW / 2 * 0.94 * cardW, cardH * 0.4, cardH * 0.52) * (if back then 0.78 else 1)
+					local side = if n > 1 and back then -1 else 1
+					x = 0.5 + side * math.max(roadW / 4, cw / cardW * 0.56)
+					w = cw / cardW
+					stand = UDim2.new(x, 0, sy, 0)
+					aspect = 1.15
+					size = UDim2.fromScale(w, 1)
+					yaw = -(x - 0.5) * 110
+					pitch = 13
+				end
+				local sh = Ui.new("Frame", { Name = "CarShadow", AnchorPoint = Vector2.new(0.5, 1), Position = stand, Size = size, BackgroundTransparency = 1, ZIndex = 7, Parent = face })
+				if aspect then
+					Ui.new("UIAspectRatioConstraint", { AspectRatio = aspect, Parent = sh })
+				end
 				local pools = {}
 				for k = 1, 8 do
 					table.insert(pools, Ui.new("Frame", { Name = "Pool", AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#05070d"), BackgroundTransparency = 0.8, Visible = false, ZIndex = 7, Parent = sh }, { Ui.round() }))
@@ -711,8 +737,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 						pool.Visible = true
 					end
 				end
-				local hint = w * (o.w or (o.h or 150) * 1.7) / (carsH * (o.h or 150))
-				local yaw = if x >= 0.5 then -34 else 34
+				local hint = aspect or w * (o.w or (o.h or 150) * 1.7) / (carsH * (o.h or 150))
 				local pic: ViewportFrame
 				local posed: Model? = nil
 				local function pose()
@@ -720,19 +745,35 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 						return
 					end
 					local abs = pic.AbsoluteSize
-					shade(Thumb.pose(pic, posed, { yaw = yaw, aspect = if abs.X > 0 and abs.Y > 0 then abs.X / abs.Y else hint }))
+					shade(Thumb.pose(pic, posed, { yaw = yaw, pitch = pitch, aspect = if abs.X > 0 and abs.Y > 0 then abs.X / abs.Y else hint }))
 				end
-				pic = Thumb.new("Cars", c.model, UDim2.fromScale(w, carsH), Color3.fromHex(c.color), nil, function(m)
+				pic = Thumb.new("Cars", c.model, size, Color3.fromHex(c.color), nil, function(m)
 					posed = m
 					if pic then
 						pose()
 					end
 				end)
+				if aspect then
+					Ui.new("UIAspectRatioConstraint", { AspectRatio = aspect, Parent = pic })
+				end
+				-- Lit like the scene around it: cool moonlight at night, warm low sun at a sunset,
+				-- bright day otherwise, from the sun's side.
+				if night then
+					pic.Ambient = Color3.fromRGB(92, 100, 150)
+					pic.LightColor = Color3.fromRGB(185, 195, 255)
+				elseif o.warm then
+					pic.Ambient = Color3.fromRGB(196, 160, 150)
+					pic.LightColor = Color3.fromRGB(255, 214, 170)
+				else
+					pic.Ambient = Color3.fromRGB(178, 184, 196)
+					pic.LightColor = Color3.fromRGB(255, 250, 238)
+				end
+				pic.LightDirection = Vector3.new(if (o.sunX or 0.8) >= 0.5 then -1 else 1, -1.6, -0.7)
 				pose()
 				pic:GetPropertyChangedSignal("AbsoluteSize"):Connect(pose)
 				pic.AnchorPoint = Vector2.new(0.5, 1)
 				pic.Position = stand
-				pic.ZIndex = 8
+				pic.ZIndex = if i > 1 then 7 else 8
 				pic.Parent = face
 				table.insert(pics, { pic = pic, at = pic.Position, shadow = sh, sat = sh.Position })
 			end
@@ -897,6 +938,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			o.night = ev.night
 			o.horizon = 0.5
 			o.skyTop = "#ff9a5a"
+			o.warm = true
 			o.skyBottom = "#ffe3b8"
 			o.sunX = 0.7
 			o.hills = "#c9a27a"
