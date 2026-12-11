@@ -16,6 +16,7 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local Ui = require(script.Parent.Parent.Ui)
 local Remote = require(script.Parent.Parent.Remote)
 local Thumb = require(script.Parent.Parent.Thumb)
+local Icons = require(script.Parent.Parent.Icons) :: any
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local Juice = require(script.Parent.Parent.Juice)
 local RollOdds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RollOdds")) :: any
@@ -179,6 +180,14 @@ local POTION_FROM = {
 	miracle = "Levels 10, 20, 30, 40",
 }
 
+-- The same, short enough for an empty potion's button.
+local POTION_GET = {
+	lucky = "Daily login",
+	super = "Weekly chest",
+	mega = "Crew chest",
+	miracle = "Level 10, 20...",
+}
+
 local function rainbow(t: number): Color3
 	return Color3.fromHSV((t * 0.6) % 1, 0.65, 1)
 end
@@ -234,7 +243,33 @@ function Roll.open(ctx: any): Instance
 	local nameLabel = Ui.text({ Name = "CarName", Text = "Press ROLL!", TextSize = 28, TextScaled = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 152), Size = UDim2.new(1, -24, 0, 34), Stroke = 2, StrokeColor = Ui.BLACK, Parent = stage })
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 30, Parent = nameLabel })
 	local oddsLabel = Ui.text({ Name = "Odds", Text = "", Body = true, Weight = "heavy", TextSize = 16, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 186), Size = UDim2.new(1, -24, 0, 22), TextColor3 = Color3.fromHex("#dfe7ff"), Parent = stage })
-	local extraLabel = Ui.text({ Name = "Extra", Text = "", TextSize = 17, Stroke = 1.2, StrokeColor = Ui.BLACK, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 208), Size = UDim2.new(1, -24, 0, 22), TextColor3 = GOLD, Parent = stage })
+	-- Under the odds, one centred row: "NEW CAR!" or a dupe's refund with its coin/gem icon,
+	-- the car's PI on a pill, a potion drop.
+	local extraRow = Ui.new("Frame", { Name = "Extra", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 208), Size = UDim2.new(1, -24, 0, 24), BackgroundTransparency = 1, Parent = stage }, {
+		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	-- items: { text, icon? (Icons.picture kind), pill? (colour behind the text), color? }
+	local function setExtra(items: { any })
+		for _, c in extraRow:GetChildren() do
+			if c:IsA("GuiObject") then
+				c:Destroy()
+			end
+		end
+		for i, it in items do
+			local holder = Ui.new("Frame", { Name = `Bit{i}`, LayoutOrder = i, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 24), BackgroundTransparency = if it.pill then 0 else 1, BackgroundColor3 = it.pill or Ui.WHITE, Parent = extraRow }, {
+				Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
+			})
+			if it.pill then
+				Ui.corner(12).Parent = holder
+				Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), Parent = holder })
+			end
+			if it.icon then
+				local ic = Icons.picture(it.icon, holder, 22)
+				ic.LayoutOrder = 1
+			end
+			Ui.text({ Name = "Text", Text = it.text, TextSize = 18, Stroke = 1.2, StrokeColor = Ui.BLACK, LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 24), TextColor3 = it.color or GOLD, Parent = holder })
+		end
+	end
 
 	-- ── Rolls, luck and the buttons ─────────────────────────────────────────────────────────
 	local bar = Ui.new("Frame", { Name = "Bar", LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 156), BackgroundColor3 = Ui.WHITE, Parent = list }, { Ui.corner(14), Ui.stroke(2, Ui.EDGE) })
@@ -262,8 +297,12 @@ function Roll.open(ctx: any): Instance
 	local _ = rollShadow
 	local autoShadow, autoFace = Ui.button({ Name = "AutoButton", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 104), Size = UDim2.new(0.38, -12, 0, 44), Parent = bar }, "navy", nil, { text = "AUTO: OFF", textSize = 17, textShadow = 1.5, radius = 12 })
 	local _2 = autoShadow
-	-- A shine sweeps across ROLL now and then; the gold window glows in and out.
-	Ui.shine(rollFace, 3)
+	-- A shine sweeps across ROLL now and then (the word stays still: it breathed on top of the
+	-- press and hover grow, and wobbled); the gold window glows in and out.
+	Ui.shine(rollFace, 3, true)
+	-- Every 10th roll: a gold BONUS tag on the button's corner (the word ROLL never changes size).
+	local bonusTag = Ui.new("Frame", { Name = "BonusTag", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0, 2), Size = UDim2.fromOffset(74, 22), BackgroundColor3 = GOLD, Visible = false, ZIndex = 6, Parent = rollFace }, { Ui.corner(11), Ui.stroke(2, Ui.WHITE) })
+	Ui.text({ Text = "✨ BONUS", TextSize = 13, Body = true, Weight = "heavy", TextColor3 = Color3.fromHex("#5a3a00"), Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = bonusTag })
 	local windowStroke = window:FindFirstChildOfClass("UIStroke")
 	if windowStroke then
 		TweenService:Create(windowStroke, TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Thickness = 5 }):Play()
@@ -398,9 +437,9 @@ function Roll.open(ctx: any): Instance
 		local _s, face = Ui.buy({ Name = "Drink", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -16, 0, 30), Parent = card }, "Drink", "green", function()
 			drink(p.id)
 		end, 14)
-		-- None left: a grey "?" in the button's place (where to get more).
+		-- None left: where to get more, in the button's place (tap for the full list).
 		local empty = Ui.new("TextButton", { Name = "Empty", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -16, 0, 30), BackgroundColor3 = Color3.fromHex("#e6ebf5"), Parent = card }, { Ui.corner(10) })
-		Ui.text({ Text = "❓", TextSize = 15, Size = UDim2.fromScale(1, 1), Parent = empty })
+		Ui.text({ Text = POTION_GET[p.id] or "Get more", Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Ui.MUTED, TextWrapped = true, Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, -8, 1, 0), Parent = empty })
 		empty.Activated:Connect(function()
 			Sfx.click()
 			sourcesCard.Visible = true
@@ -427,7 +466,7 @@ function Roll.open(ctx: any): Instance
 		Ui.text({ Text = text, Body = true, TextSize = 12, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(34, 18), Size = UDim2.new(1, -34, 0, 16), Parent = row })
 	end
 	for i, p in RollOdds.POTIONS do
-		sourceRow(i, p.icon, potionShort(p.name), `{POTION_FROM[p.id] or ""} · 1 in {RollOdds.short(p.drop)} rolls`)
+		sourceRow(i, p.icon, potionShort(p.name), `{POTION_FROM[p.id] or ""}, or 1 in {RollOdds.short(p.drop)} rolls`)
 	end
 	sourceRow(9, "🍀", "More luck", "Roll streaks, Golden Keys, friends or crewmates here, hub events, playing days in a row")
 
@@ -583,10 +622,7 @@ function Roll.open(ctx: any): Instance
 			meterCount.Text = `{dry} / {pity}`
 		end
 		luckChip.BackgroundColor3 = if luck.total >= 10 then Color3.fromHex("#ffb300") elseif luck.total >= 2 then Color3.fromHex("#2f8bff") else Color3.fromHex("#3cc85a")
-		local label = rollFace:FindFirstChild("Label") :: TextLabel?
-		if label then
-			Ui.setText(label, if info.bonusIn == 1 then "ROLL ✨ BONUS" else "ROLL")
-		end
+		bonusTag.Visible = info.bonusIn == 1
 		for id, c in potionCards do
 			local n = info.potions[id] or 0
 			local left = info.left and info.left[id]
@@ -604,7 +640,7 @@ function Roll.open(ctx: any): Instance
 		for id, l in nowLabels do
 			l.Text = chanceShort(c[id].car)
 		end
-		bestText.Text = if info.best then `⭐ Your best: {carName(info.best.model)} · 1 in {RollOdds.short(info.best.x)}` else ""
+		bestText.Text = if info.best then `⭐ Your best: {carName(info.best.model)}, 1 in {RollOdds.short(info.best.x)}` else ""
 	end
 
 	local function refresh()
@@ -867,7 +903,7 @@ function Roll.open(ctx: any): Instance
 		tierLabel.Text = ""
 		nameLabel.Text = "Press ROLL!"
 		nameLabel.TextColor3 = Ui.WHITE
-		extraLabel.Text = ""
+		setExtra({})
 	end
 
 	-- The reel slides past the window, slowing down, and stops on the pull; then the big reveal.
@@ -887,7 +923,7 @@ function Roll.open(ctx: any): Instance
 			thumb = nil
 		end
 		setGlow(nil, false)
-		extraLabel.Text = ""
+		setExtra({})
 		oddsLabel.Text = ""
 		-- A fresh strip with the pull on its tile; the tiles in the window now stay where they are.
 		local items = randomItems(what)
@@ -952,7 +988,7 @@ function Roll.open(ctx: any): Instance
 		window.Visible = false
 		-- The car.
 		local color = Color3.fromHex(tier.color)
-		tierLabel.Text = (if shiny then `{shiny.icon} {string.upper(shiny.name)} · ` else "") .. string.upper(tier.name) .. (if got.pity then " · LUCKY METER" elseif got.bonus then " · BONUS ROLL" else "")
+		tierLabel.Text = (if shiny then `{shiny.icon} {string.upper(shiny.name)}  ` else "") .. string.upper(tier.name) .. (if got.pity then "  LUCKY METER" elseif got.bonus then "  BONUS ROLL" else "")
 		tierLabel.TextColor3 = if shiny then Color3.fromHex(shiny.color) else color
 		nameLabel.Text = title
 		nameLabel.TextColor3 = color
@@ -964,30 +1000,40 @@ function Roll.open(ctx: any): Instance
 		local bits = {}
 		if what == "auras" then
 			if got.dupe then
-				table.insert(bits, `x{got.count or 2}`)
+				table.insert(bits, { text = `x{got.count or 2}` })
 			else
-				table.insert(bits, "✨ NEW!")
+				table.insert(bits, { text = "✨ NEW!" })
 			end
 		elseif got.dupe then
 			if got.coins then
-				table.insert(bits, `+{Ui.commas(got.coins)} 🪙`)
+				table.insert(bits, { text = `+{Ui.commas(got.coins)}`, icon = "coin" })
 			elseif got.bucks then
-				table.insert(bits, `+{got.bucks} 💎`)
+				table.insert(bits, { text = `+{Ui.commas(got.bucks)}`, icon = "bucks" })
 			else
-				table.insert(bits, "Dupe")
+				table.insert(bits, { text = "Dupe" })
 			end
 		elseif what == "skins" then
-			table.insert(bits, "✨ NEW!")
+			table.insert(bits, { text = "✨ NEW!" })
 		else
-			table.insert(bits, "✨ NEW CAR!")
+			table.insert(bits, { text = "✨ NEW CAR!" })
+		end
+		-- A car's PI, the number races and the Garage use.
+		if what == "cars" then
+			local def = Data.carDef(got.model)
+			local ok, pi = pcall(function()
+				return Data.performance(def, { engine = 0, turbo = 0, tires = 0, weight = 0 })
+			end)
+			if def and ok and type(pi) == "number" then
+				table.insert(bits, { text = `PI {math.floor(pi + 0.5)}`, pill = color, color = Ui.WHITE })
+			end
 		end
 		if got.drop then
 			local p = RollOdds.potion(got.drop)
 			if p then
-				table.insert(bits, `+1 {p.icon}`)
+				table.insert(bits, { text = `+1 {p.icon}` })
 			end
 		end
-		extraLabel.Text = table.concat(bits, "  ·  ")
+		setExtra(bits)
 		local ok, vp
 		if what == "auras" then
 			-- An aura: its glowing orb, turning and sparking.
