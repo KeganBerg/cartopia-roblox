@@ -16,7 +16,7 @@ export const JETSETTER = { len: 1.46, wid: 0.76, wheel: 0.15 }
 // A jet pod lying along z: a rounded nose, a long body and a flared exhaust, r across.
 function pod(r: number, l: number) {
   const p: [number, number][] = [[0.001, l / 2], [r * 0.45, l / 2 - r * 0.15], [r * 0.8, l / 2 - r * 0.55], [r, l / 2 - r * 1.2], [r, -l / 2 + r * 0.6], [r * 0.92, -l / 2 + r * 0.15], [r * 0.9, -l / 2]]
-  const g = new LatheGeometry(p.map(([x, y]) => new Vector2(x, y)), 20)
+  const g = new LatheGeometry(p.reverse().map(([x, y]) => new Vector2(x, y)), 24)
   g.rotateX(Math.PI / 2)
   return g
 }
