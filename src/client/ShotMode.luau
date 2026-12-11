@@ -180,14 +180,17 @@ end
 
 -- The two buttons (.shot-dock): place them with the returned frame.
 function ShotMode.dock(root: Instance, ctx: any): Frame
-	local dock = Ui.new("Frame", { Name = "ShotDock", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -26, 1, -408), Size = UDim2.fromOffset(60, 60 * 2 + 12), BackgroundTransparency = 1, Parent = root })
+	-- Two tiles laid out exactly as the HUD's right-hand column lays out its own (56 tiles, 5 of
+	-- drop, 12 apart), so the gaps above and below them match the rest (Kegan, 2026-12-11).
+	local TILE, TILE_H, GAP = 56, 61, 12
+	local dock = Ui.new("Frame", { Name = "ShotDock", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -26, 1, -408), Size = UDim2.fromOffset(60, TILE_H * 2 + GAP), BackgroundTransparency = 1, Parent = root })
 	local function button(name: string, icon: string, y: number, onClick: () -> ())
-		local _, face = Ui.button({ Name = name, Position = UDim2.fromOffset(2.5, y + 5.5), Size = UDim2.fromOffset(55, 55), Parent = dock }, "white", onClick, { radius = 16, stroke = 2.5, drop = 3, split = 0.5, flat = true })
+		local _, face = Ui.button({ Name = name, Position = UDim2.fromOffset(2, y), Size = UDim2.fromOffset(TILE, TILE), Parent = dock }, "white", onClick, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6 })
 		Icons.draw(icon, face, 30, Ui.BLUE, Color3.fromHex("#f3f7fc"), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 		return face
 	end
 	-- (column-reverse on the web: the shutter nearest the camera button, Save above it.)
-	local shutter = button("ShotShutter", "shutter", 60 + 12, function()
+	local shutter = button("ShotShutter", "shutter", TILE_H + GAP, function()
 		ctx.close()
 		ShotMode.enter()
 	end)
