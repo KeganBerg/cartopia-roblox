@@ -164,6 +164,8 @@ cam("arch", Vector3.new(50, 30, -250), Vector3.new(0, 30, -150), 70)
 -- Car Soccer: from the hub side, and low on the pitch.
 cam("soccer", Vector3.new(230, 120, -140), Vector3.new(380, 0, -380), 60)
 cam("soccer-low", Vector3.new(300, 14, -320), Vector3.new(460, 10, -400), 70)
+cam("soccer-park", Vector3.new(560, 110, 40), Vector3.new(380, 0, -250), 60)
+cam("soccer-stand", Vector3.new(380, 12, -150), Vector3.new(380, 6, -300), 60)
 -- The stalls, the centrepiece and the show stage.
 cam("stalls", Vector3.new(80, 14, -10), Vector3.new(124, 10, 54), 70)
 cam("tree", Vector3.new(15, 16, -80), Vector3.new(54, 20, -124), 70)

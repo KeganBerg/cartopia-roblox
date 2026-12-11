@@ -39,7 +39,7 @@ TrialRoutes.LIST = {
 		blurb = "One lap of the ring road round the Hub.",
 		loop = true,
 		color = "#ffd23f",
-		corners = { { 1, -0.5 }, { 1, 1 }, { -1, 1 }, { -1, -1 }, { 1, -1 }, { 1, -0.5 } },
+		corners = { { 1, 0.5 }, { 1, 1 }, { -1, 1 }, { -1, -1 }, { 1, -1 }, { 1, 0.5 } }, -- (started at -0.5 until 2026-12-11: right beside Car Soccer)
 	},
 	{
 		id = "comet",

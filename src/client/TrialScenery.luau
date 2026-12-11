@@ -70,7 +70,7 @@ local function blocked(x: number, z: number, pad: number): boolean
 	return TownSquare.covers(x, z, pad)
 		or TownLink.covers(x, z, pad)
 		or StuntPark.inside(x, z, pad)
-		or SoccerField.inside(x, z, pad)
+		or SoccerField.covers(x, z, pad)
 		or MotorRow.inside(x, z, pad)
 		or HubEvents.onLot(x, z, pad)
 		or HubEvents.nearArch(x, z)
