@@ -686,10 +686,31 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 				local x = if slot then slot.x elseif n == 1 then 0.5 else (i - 0.5) / n
 				local stand = if podiumTop and i == 1 then UDim2.new(x, 0, 1, -podiumTop) elseif o.carsBottom then UDim2.new(x, 0, 1, -o.carsBottom) else UDim2.fromScale(x, o.carsAt or 0.8)
 				-- A shadow under each car, so it sits on the road instead of floating.
-				local sh = Ui.new("Frame", { Name = "CarShadow", AnchorPoint = Vector2.new(0.5, 0.5), Position = stand + UDim2.fromOffset(0, -5), Size = UDim2.new(w * 0.62, 0, 0, 12), BorderSizePixel = 0, BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.6, ZIndex = 7, Parent = face }, { Ui.round() })
-				-- Seen low from the front corner, wheels on the picture's bottom edge (on the shadow),
-				-- each car turned to show its side towards the middle of the road.
+				-- Seen low from the front corner, wheels on the picture's bottom edge, each car turned to
+				-- show its side towards the middle of the road.
 				local carsH = o.carsH or 0.42
+				-- Its shadow: a soft dark pool exactly where the wheels meet the road (Thumb.pose says
+				-- where), dark in the middle and fading out, in a layer the size of the car's picture.
+				local sh = Ui.new("Frame", { Name = "CarShadow", AnchorPoint = Vector2.new(0.5, 1), Position = stand, Size = UDim2.fromScale(w, carsH), BackgroundTransparency = 1, ZIndex = 7, Parent = face })
+				local pools = {}
+				for k = 1, 8 do
+					table.insert(pools, Ui.new("Frame", { Name = "Pool", AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#05070d"), BackgroundTransparency = 0.8, Visible = false, ZIndex = 7, Parent = sh }, { Ui.round() }))
+				end
+				local function shade(fp: { x0: number, x1: number, y0: number, y1: number }?)
+					if not fp then
+						return
+					end
+					local cx, cy = (fp.x0 + fp.x1) / 2, fp.y0 + (fp.y1 - fp.y0) * 0.62
+					local fw, fh = (fp.x1 - fp.x0) * 1.1, math.max(0.08, (fp.y1 - fp.y0) * 0.95)
+					for k, pool in pools do
+						-- Rings from wide and faint to small and dark: a smooth fall-off, no hard edge.
+						local f = 1 - (k - 1) * 0.1
+						pool.Position = UDim2.fromScale(cx, cy)
+						pool.Size = UDim2.fromScale(fw * f, fh * f)
+						pool.BackgroundTransparency = if k >= 7 then 0.8 else 0.9
+						pool.Visible = true
+					end
+				end
 				local hint = w * (o.w or (o.h or 150) * 1.7) / (carsH * (o.h or 150))
 				local yaw = if x >= 0.5 then -34 else 34
 				local pic: ViewportFrame
@@ -699,7 +720,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 						return
 					end
 					local abs = pic.AbsoluteSize
-					Thumb.pose(pic, posed, { yaw = yaw, aspect = if abs.X > 0 and abs.Y > 0 then abs.X / abs.Y else hint })
+					shade(Thumb.pose(pic, posed, { yaw = yaw, aspect = if abs.X > 0 and abs.Y > 0 then abs.X / abs.Y else hint }))
 				end
 				pic = Thumb.new("Cars", c.model, UDim2.fromScale(w, carsH), Color3.fromHex(c.color), nil, function(m)
 					posed = m

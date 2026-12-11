@@ -68,7 +68,7 @@ end
 -- corner, the car's wheels on the picture's bottom edge and its middle in the middle, as big as
 -- fits (fill: share of the picture). yaw: degrees round from straight ahead (+ shows its right
 -- side, - its left); aspect: the picture's width over its height.
-function Thumb.pose(vp: ViewportFrame, m: Model, o: { yaw: number?, pitch: number?, aspect: number?, fill: number? })
+function Thumb.pose(vp: ViewportFrame, m: Model, o: { yaw: number?, pitch: number?, aspect: number?, fill: number? }): { x0: number, x1: number, y0: number, y1: number }?
 	local cam = vp:FindFirstChildOfClass("Camera") or Instance.new("Camera")
 	cam.FieldOfView = 26
 	local cf, ext = m:GetBoundingBox()
@@ -88,7 +88,7 @@ function Thumb.pose(vp: ViewportFrame, m: Model, o: { yaw: number?, pitch: numbe
 		end
 	end
 	if #corners == 0 then
-		return
+		return nil
 	end
 	local yaw = math.rad(o.yaw or 32)
 	local pitch = math.rad(o.pitch or 8)
@@ -128,6 +128,24 @@ function Thumb.pose(vp: ViewportFrame, m: Model, o: { yaw: number?, pitch: numbe
 	cam.CFrame = CFrame.lookAt(from, from + look, Vector3.yAxis)
 	cam.Parent = vp
 	vp.CurrentCamera = cam
+	-- Where the car meets the ground in the picture (0-1 across and down): the corners of its
+	-- lowest parts, for a shadow drawn right under its wheels.
+	local lowY, highY = math.huge, -math.huge
+	for _, c in corners do
+		lowY, highY = math.min(lowY, c.Y), math.max(highY, c.Y)
+	end
+	local cx, cy, cz = cam.CFrame.RightVector, cam.CFrame.UpVector, cam.CFrame.LookVector
+	local fx0, fx1, fy0, fy1 = math.huge, -math.huge, math.huge, -math.huge
+	for _, c in corners do
+		if c.Y <= lowY + (highY - lowY) * 0.12 then
+			local v = c - from
+			local z = v:Dot(cz)
+			local px = (1 + v:Dot(cx) / (z * tv * aspect)) / 2
+			local py = (1 - v:Dot(cy) / (z * tv)) / 2
+			fx0, fx1, fy0, fy1 = math.min(fx0, px), math.max(fx1, px), math.min(fy0, py), math.max(fy1, py)
+		end
+	end
+	return { x0 = fx0, x1 = fx1, y0 = fy0, y1 = math.min(fy1, 1) }
 end
 
 -- theme: a building's colour theme (cityLook.themeFor), to show it in the colours it wears in town.
