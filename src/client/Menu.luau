@@ -757,8 +757,9 @@ local function needSources(ctx: any, need: any): (string, { Source })
 	elseif need.res == "bucks" then
 		summary = if missing > 0 then `You need {missing} more gems{if what then ` for {what}` else ""}.` else `You have {Ui.commas(s.bucks)} gems.`
 		sources = {}
-		if Bank.unlocked(s) then
-			table.insert(sources, { icon = "🏦", title = "Visit the Bank", detail = "Buy gems in packs. Bigger packs come with bonus gems, coins and parts.", action = { label = "Bank", run = function() ctx.open("bank") end } })
+		-- The Store's gem packs, first, for everyone past the tutorial (as the HUD's STORE button).
+		if (s.tutorial or 0) >= 99 then
+			table.insert(sources, { icon = "💎", title = "Buy gems", detail = "Gem packs in the Store. Bigger packs give bonus coins and parts.", action = { label = "Store", run = function() ctx.open("bank") end } })
 		end
 		table.insert(sources, { icon = "⭐", title = "Level up", detail = `Every new level gives +{data.LEVEL_GEMS} gems.` })
 		table.insert(sources, { icon = "📋", title = "Finish goals", detail = "Bigger goals pay gems.", action = { label = "Goals", run = function() ctx.open("goals") end } })
@@ -825,8 +826,8 @@ function Menu.need(ctx: any, need: any?): Instance?
 			local bw = if src.action then math.clamp(math.ceil(Ui.textWidth(src.action.label, 19)) + 30, 84, 180) else 0
 			local textW = if src.action then -(66 + bw + 24) else -76
 			local room = W - 28 + textW
-			local lines = math.ceil(Ui.textWidth(src.detail, 15) / (room - 8))
-			local rh = math.max(76, 36 + math.max(1, lines) * 20 + 12)
+			local lines = math.ceil(Ui.textWidth(src.detail, 17) / (room - 8))
+			local rh = math.max(76, 36 + math.max(1, lines) * 22 + 12)
 			h += rh + 8
 			local r = Ui.new("Frame", { Name = "Source", LayoutOrder = i, Size = UDim2.new(1, 0, 0, rh), BackgroundColor3 = Ui.WHITE, Parent = list }, {
 				Ui.corner(16),
@@ -834,7 +835,7 @@ function Menu.need(ctx: any, need: any?): Instance?
 			})
 			Ui.text({ Text = src.icon, TextSize = 34, Position = UDim2.new(0, 12, 0.5, -22), Size = UDim2.fromOffset(44, 44), Parent = r })
 			Ui.text({ Text = src.title, TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(66, 8), Size = UDim2.new(1, textW, 0, 26), Parent = r })
-			Ui.text({ Text = src.detail, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, Position = UDim2.fromOffset(66, 36), Size = UDim2.new(1, textW, 1, -40), Parent = r })
+			Ui.text({ Text = src.detail, Body = true, Weight = "heavy", TextSize = 17, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, Position = UDim2.fromOffset(66, 36), Size = UDim2.new(1, textW, 1, -40), Parent = r })
 			local a = src.action
 			if a then
 				Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, -1), Size = UDim2.fromOffset(bw, 48), Parent = r }, a.label, if a.disabled then "grey" else "green", if a.disabled then nil else a.run, 19)

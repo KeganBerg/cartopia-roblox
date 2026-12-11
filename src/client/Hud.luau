@@ -321,9 +321,11 @@ function Hud.start()
 	local coins = counter(1, "coin", function()
 		openPanel("need", { res = "coins", missing = 0 })
 	end)
-	-- Gems open the Bank once it's unlocked (web Hud.tsx openGems), else how to earn them.
+	-- Gems open the Store's gems tab after the tutorial, else how to earn them.
 	local gems = counter(2, "bucks", function()
-		if Bank.unlocked(store.useGame.getState()) then
+		-- (The Store's gem packs once the tutorial is done, as the STORE button: not only with a
+		-- Crew House, or players never found how to buy gems.)
+		if (store.useGame.getState().tutorial or 0) >= 99 then
 			openPanel("bank")
 		else
 			openPanel("need", { res = "bucks", missing = 0 })
