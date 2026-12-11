@@ -72,6 +72,15 @@ Landscape.FARM_LOOP = FARM_LOOP
 Landscape.YARD_W, Landscape.YARD_D, Landscape.YARD_GAP = 150, 120, 40
 local FARM_EVERY = 560
 
+-- Downtown Highvale: a few city blocks in the farmland's -x/-z corner, outside the Farm Loop and in
+-- front of the far land's skyline. Streets on a grid (CITY_LINES each way, both x and z), two
+-- avenues in from the Farm Loop's corner, the ground level at CITY_Y (the Farm Loop's top where the
+-- avenues meet it). shared/Downtown puts the buildings on the blocks.
+local CITY_LINES = { -5370, -5575, -5780, -5985, -6190 }
+Landscape.CITY_LINES = CITY_LINES
+Landscape.CITY_LO, Landscape.CITY_HI = -6190 - 40, -5370 + 40 -- the district's square, each way
+local CITY_BLEND = 90
+
 -- ---------------------------------------------------------------------------------------------
 -- Noise (our own, so plain Luau and Roblox give the same land)
 
@@ -383,6 +392,10 @@ local function buildFarms(): { Farm }
 				near = true
 			end
 		end
+		-- And off downtown's corner.
+		if p[1] < Landscape.CITY_HI + 400 and p[2] < Landscape.CITY_HI + 400 then
+			near = true
+		end
 		if near or hash(k, 3, 81) < 0.12 then
 			continue
 		end
@@ -417,6 +430,70 @@ local function buildFarms(): { Farm }
 end
 local FARMS = buildFarms()
 Landscape.FARMS = FARMS
+
+-- Downtown's streets: the grid, at CITY_Y, then an avenue from each of the two inner lines out to
+-- the Farm Loop, easing from its top there down to CITY_Y.
+local CITY_Y = 0
+do
+	local loop = ROADS[Landscape.FARM_ROAD]
+	local inner = CITY_LINES[1]
+	local function meet(axis: string): { number }
+		-- Where the loop crosses the line (x or z = inner) on the city's side.
+		local best, bestD = loop[1], math.huge
+		for _, q in loop do
+			local along, across = if axis == "x" then q[1] else q[2], if axis == "x" then q[2] else q[1]
+			if across < 0 and math.abs(along - inner) < bestD then
+				best, bestD = q, math.abs(along - inner)
+			end
+		end
+		return best
+	end
+	local mx, mz = meet("x"), meet("z")
+	CITY_Y = (mx[3] + mz[3]) / 2
+	Landscape.CITY_Y = CITY_Y
+	local lo, hi = CITY_LINES[#CITY_LINES], CITY_LINES[1]
+	Landscape.CITY_STREET = #ROADS + 1
+	for _, line in CITY_LINES do
+		local a, b = {}, {}
+		local s = lo
+		while s <= hi + 0.01 do
+			table.insert(a, { line, s, CITY_Y })
+			table.insert(b, { s, line, CITY_Y })
+			s += STEP * 2
+		end
+		table.insert(ROADS, a)
+		table.insert(ROADS, b)
+	end
+	-- The avenues: along x = inner from the grid's edge up to the loop, and along z = inner.
+	for _, axis in { "x", "z" } do
+		local q = if axis == "x" then mx else mz
+		local from = hi
+		local to = if axis == "x" then q[2] else q[1]
+		local n = math.ceil(math.abs(to - from) / STEP)
+		local pts = {}
+		for k = 0, n do
+			local f = k / n
+			local s = lerp(from, to, f)
+			local top = lerp(CITY_Y, q[3], smooth(0.1, 1, f))
+			local off = lerp(inner, if axis == "x" then q[1] else q[2], smooth(0.8, 1, f))
+			if axis == "x" then
+				table.insert(pts, { off, s, top })
+			else
+				table.insert(pts, { s, off, top })
+			end
+		end
+		pts[#pts] = { q[1], q[2], q[3] }
+		table.insert(ROADS, pts)
+	end
+end
+-- Landscape.ROADS[CITY_STREET ..] are downtown's streets (x and z lines in turn), then its two avenues.
+
+-- How far (x, z) is outside downtown's square (0 inside).
+function Landscape.cityDistance(x: number, z: number): number
+	local dx = math.max(0, Landscape.CITY_LO - x, x - Landscape.CITY_HI)
+	local dz = math.max(0, Landscape.CITY_LO - z, z - Landscape.CITY_HI)
+	return math.sqrt(dx * dx + dz * dz)
+end
 
 
 -- Segments bucketed by 100-stud cell, so the nearest road is found quickly.
@@ -490,7 +567,9 @@ local function natural(x: number, z: number): number
 		-- world's edge, where the far land carries on.
 		local tf = m - Landscape.COUNTRY
 		local rolls = 2 + farmHills(x, z) + 14 * fbm(x / 380, z / 380, 90, 3)
-		return EDGE_Y + rolls * smooth(0, 240, tf) * (1 - smooth(FARM_W - 280, FARM_W - 6, tf))
+		local h = EDGE_Y + rolls * smooth(0, 240, tf) * (1 - smooth(FARM_W - 280, FARM_W - 6, tf))
+		-- Downtown lies level, and the land eases into it.
+		return lerp(CITY_Y, h, smooth(0, CITY_BLEND, Landscape.cityDistance(x, z)))
 	end
 	local t = m - Landscape.INNER
 	local n, e, s, w = sides(x, z)
@@ -656,6 +735,9 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 	end
 	if s.yard and s.yard < 3 then
 		return "Ground"
+	end
+	if Landscape.cityDistance(x, z) <= 0 then
+		return "Pavement"
 	end
 	if math.max(math.abs(x), math.abs(z)) > Landscape.COUNTRY + 60 and slope < 0.35 then
 		return Landscape.field(x, z, season)

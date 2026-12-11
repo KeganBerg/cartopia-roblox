@@ -22,12 +22,20 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local FarmProps = require(Shared:WaitForChild("FarmProps")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
+local Downtown = require(Shared:WaitForChild("Downtown")) :: any
+local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 
 local Farmland = {}
 
 local NEAR, OUT_NEAR = 450, 560
 local MID, OUT_MID = 1000, 1100
 local SINK = 0.6 -- everything stands this far into the yard, so no gap shows under a wall
+-- Downtown's buildings are tall: their simple shapes show from further off.
+local CITY_MID, CITY_OUT_MID = 2600, 2800
+-- Downtown's windows: the far city's window picture (Catalog.TEXTURES tower), smaller here, so a
+-- window is about as tall as a floor at street level.
+local WINDOW_SPAN = 56
+local SIDES = { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }
 
 type Farm = {
 	at: Vector3,
@@ -38,6 +46,8 @@ type Farm = {
 	blades: { any },
 	animals: { any }?,
 	moving: { any },
+	midAt: number?, -- how far its simple shape shows (MID if nil)
+	outMid: number?,
 }
 
 local function material(name: string?): Enum.Material
@@ -79,6 +89,41 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 	part.CanTouch = false
 	part.CanQuery = p.solid == true
 	part.CastShadow = p.shadow == true
+	if p.win then
+		local tower = (Catalog.TEXTURES or {}).tower
+		if tower and tower.image ~= 0 then
+			for _, face in SIDES do
+				local across = if face == Enum.NormalId.Left or face == Enum.NormalId.Right then p.d else p.w
+				local tex = Instance.new("Texture")
+				tex.Face = face
+				Pictures.set(tex, "Texture", tower.image)
+				tex.StudsPerTileU = WINDOW_SPAN
+				tex.StudsPerTileV = WINDOW_SPAN * 2
+				tex.OffsetStudsU = (WINDOW_SPAN - across % WINDOW_SPAN) / 2
+				tex.Color3 = part.Color
+				tex.Parent = part
+			end
+		end
+	end
+	if p.text then
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Front
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 20
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.Text = p.text
+		label.TextScaled = true
+		label.TextColor3 = Color3.new(1, 1, 1)
+		label.FontFace = Font.fromEnum(Enum.Font.LuckiestGuy)
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = 6
+		stroke.Color = Color3.fromHex("#0d1b2a")
+		stroke.Parent = label
+		label.Parent = gui
+		gui.Parent = part
+	end
 	return part, cf
 end
 
@@ -146,6 +191,19 @@ function Farmland.start()
 				moving = {},
 			})
 		end
+		-- Downtown Highvale's buildings and blocks.
+		for _, s in Downtown.spots(Landscape, Catalog.SEASON) do
+			local at = Vector3.new(s.x, s.y - SINK, s.z)
+			table.insert(farms, {
+				at = at,
+				frame = CFrame.new(at),
+				pieces = s.pieces,
+				blades = {},
+				moving = {},
+				midAt = if s.tall > 0 then CITY_MID else nil,
+				outMid = if s.tall > 0 then CITY_OUT_MID else nil,
+			})
+		end
 		-- The fields' cells, made as the camera comes near and dropped once it's well away.
 		local CELL = FarmProps.CELL
 		local cells: { [number]: Farm } = {}
@@ -197,7 +255,7 @@ function Farmland.start()
 		end
 		local function place(f: Farm, d: number)
 			local wantNear = if f.near then d < OUT_NEAR else d < NEAR
-			local wantMid = not wantNear and (if f.mid and f.mid.Parent then d < OUT_MID else d < MID)
+			local wantMid = not wantNear and (if f.mid and f.mid.Parent then d < (f.outMid or OUT_MID) else d < (f.midAt or MID))
 			if wantNear and not f.near then
 				f.near = build(f, "near", folder)
 			elseif not wantNear and f.near then
