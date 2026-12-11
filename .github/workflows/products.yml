@@ -7,7 +7,7 @@ name: Bank products
 on:
   push:
     branches: [main]
-    paths: ['tools/products/**', 'store/badges/**', '.github/workflows/products.yml']
+    paths: ['tools/products/**', 'store/badges/**', 'src/shared/BoostShop.luau', '.github/workflows/products.yml']
   workflow_dispatch:
     inputs:
       check:

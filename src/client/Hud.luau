@@ -355,7 +355,7 @@ function Hud.start()
 	-- find the store at all; Kegan, 2026-12-11).
 	local robuxStore = Ui.new("Frame", { Name = "RobuxStore", Position = UDim2.fromOffset(4, 184), Size = UDim2.fromOffset(84, 96), BackgroundTransparency = 1, Visible = false, Parent = left })
 	local _, robuxFace = Ui.button({ Name = "Tile", Position = UDim2.fromOffset(6, 0), Size = UDim2.fromOffset(72, 72), Parent = robuxStore }, "robux", function()
-		openPanel("carpacks")
+		openPanel("store")
 	end, { radius = 20, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6, shade = 0.82 })
 	Icons.draw("robux", robuxFace, 46, Ui.WHITE, Color3.fromHex("#16a540"), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	Ui.shine(robuxFace, 3.2)
