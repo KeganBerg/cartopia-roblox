@@ -1728,11 +1728,22 @@ do
 		towns:_with(1, function()
 			store.useGame.setState({ coins = 4215, bucks = 145, parts = 35, deals = { day = "2000-01-01", used = {} }, season = { n = data.seasonNumber(NOW), stars = 45, claimed = { 0, 1 } } })
 		end)
+		-- (A player Roblox lets chat, so the CHAT tile is in the picture.)
+		player:SetAttribute("CanChat", true)
 		signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
 		-- The coin, gem and parts pills, whatever this point of the run hides.
 		local left = hud.gui:FindFirstChild("Left", true)
 		if left then
 			left.Visible = true
+		end
+		-- The town name and MY CARS up top.
+		local centre = hud.gui:FindFirstChild("Center", true)
+		if centre then
+			centre.Visible = true
+			local mc = centre:FindFirstChild("MyCars")
+			if mc then
+				mc.Visible = true
+			end
 		end
 		-- (And the top-right keys, with a count on each badge, to check them.)
 		local rightKeys = hud.gui:FindFirstChild("Right", true)

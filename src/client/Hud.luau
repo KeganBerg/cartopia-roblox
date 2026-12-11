@@ -303,7 +303,7 @@ function Hud.start()
 		})
 		local _ = face
 		Icons.picture(icon, row, 24).LayoutOrder = 1
-		local value = Ui.text({ Name = "Value", Text = "0", TextSize = 19, Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, Stroke = 1.5, StrokeColor = Ui.LINE, Shadow = 2, Parent = row })
+		local value = Ui.text({ Name = "Value", Text = "0", TextSize = 22, Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, Stroke = 2.5, StrokeColor = Ui.LINE, Shadow = 2.5, Parent = row })
 		local plusSlot = Ui.new("Frame", { Size = UDim2.fromOffset(22, 20), BackgroundTransparency = 1, LayoutOrder = 3, Parent = row })
 		local plus = Ui.new("Frame", { Position = UDim2.fromOffset(4, 2), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = Ui.WHITE, Parent = plusSlot }, {
 			Ui.corner(6),
@@ -353,14 +353,14 @@ function Hud.start()
 	-- store button of a Roblox hit. Opens the Store on its passes (the gems pill opens it on gems).
 	-- Shown once the tutorial is done (not only with a Crew House, as the gems Bank: players couldn't
 	-- find the store at all; Kegan, 2026-12-11).
-	local robuxStore = Ui.new("Frame", { Name = "RobuxStore", Position = UDim2.fromOffset(4, 184), Size = UDim2.fromOffset(84, 96), BackgroundTransparency = 1, Visible = false, Parent = left })
-	local _, robuxFace = Ui.button({ Name = "Tile", Position = UDim2.fromOffset(6, 0), Size = UDim2.fromOffset(72, 72), Parent = robuxStore }, "robux", function()
+	local robuxStore = Ui.new("Frame", { Name = "RobuxStore", Position = UDim2.fromOffset(4, 184), Size = UDim2.fromOffset(156, 52), BackgroundTransparency = 1, Visible = false, Parent = left })
+	local _, robuxFace = Ui.button({ Name = "Tile", Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 46), Parent = robuxStore }, "robux", function()
 		openPanel("carpacks")
-	end, { radius = 20, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6, shade = 0.82 })
-	Icons.draw("robux", robuxFace, 46, Ui.WHITE, Color3.fromHex("#16a540"), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	end, { radius = 14, stroke = 3.5, drop = 5, soft = 4, dark = 0.3, gloss = 0.6, shade = 0.82 })
+	Icons.draw("robux", robuxFace, 30, Ui.WHITE, Color3.fromHex("#16a540"), UDim2.new(0, 10, 0.5, 0), Vector2.new(0, 0.5))
+	Ui.text({ Text = "STORE", TextSize = 24, Position = UDim2.fromOffset(42, 0), Size = UDim2.new(1, -48, 1, 0), Shadow = 2.5, Stroke = 3, StrokeColor = LINE, Parent = robuxFace })
 	Ui.shine(robuxFace, 3.2)
 	robuxFace:SetAttribute("Tip", "Store")
-	Ui.text({ Text = "STORE", TextSize = 18, Position = UDim2.fromOffset(-8, 74), Size = UDim2.new(1, 16, 0, 20), Shadow = 2, Stroke = 1.5, StrokeColor = LINE, Parent = robuxStore })
 
 	-- ── Top middle: town name, MY CARS, the goal tracker ──────────────────────────────────────
 	local center = Ui.new("Frame", { Name = "Center", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(420, 120), BackgroundTransparency = 1, Parent = root }, {
@@ -368,18 +368,19 @@ function Hud.start()
 	})
 	local townName = Ui.text({ Name = "TownName", Text = "My Town", TextSize = 28, Size = UDim2.fromOffset(420, 34), Stroke = 1.5, Shadow = 4, LayoutOrder = 1, Parent = center })
 	Ui.new("Frame", { Size = UDim2.fromOffset(1, 4), BackgroundTransparency = 1, LayoutOrder = 2, Parent = center })
-	local carsShadow = Ui.pill({ Name = "MyCars", Size = UDim2.fromOffset(0, 29), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 3, Parent = center })
-	local carsRow = Ui.new("TextButton", { Name = "Row", Text = "", AutoButtonColor = false, ZIndex = 2, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -3), Size = UDim2.fromOffset(0, 29), AutomaticSize = Enum.AutomaticSize.X, Parent = carsShadow }, {
+	local carsShadow = Ui.shadowed({ Name = "MyCars", Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 3, Parent = center }, { radius = 12, stroke = 3, drop = 4, colors = "gem" })
+	Ui.bevel(carsShadow:FindFirstChild("Face") :: GuiObject, 12, 0.6, 0.82)
+	local carsRow = Ui.new("TextButton", { Name = "Row", Text = "", AutoButtonColor = false, ZIndex = 2, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -4), Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, Parent = carsShadow }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
 		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }),
 	})
-	Icons.draw("car", carsRow, 18, Ui.WHITE, Color3.fromHex("#2a4370")).LayoutOrder = 1
-	local carsText = Ui.text({ Text = "MY CARS: 0", TextSize = 16, Size = UDim2.fromOffset(0, 29), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, Shadow = 2, ShadowColor = Ui.BLACK, ShadowTransparency = 0.55, Parent = carsRow })
+	Icons.draw("car", carsRow, 24, Ui.WHITE, Color3.fromHex("#2a8ad8")).LayoutOrder = 1
+	local carsText = Ui.text({ Text = "MY CARS: 0", TextSize = 21, Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, Shadow = 2.5, Stroke = 2.5, StrokeColor = LINE, Parent = carsRow })
 	carsRow.Activated:Connect(function()
 		openPanel("garage")
 	end)
-	-- 14 + car 18 + 5 + words + 14.
-	fitPill(carsShadow, carsRow, carsText, 51)
+	-- 14 + car 24 + 5 + words + 14.
+	fitPill(carsShadow, carsRow, carsText, 57)
 	Ui.new("Frame", { Size = UDim2.fromOffset(1, 12), BackgroundTransparency = 1, LayoutOrder = 4, Parent = center })
 	local goalShadow, goalFace = Ui.shadowed({ Name = "GoalTracker", Size = UDim2.fromOffset(0, 25), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 5, Parent = center }, { radius = 14, stroke = 2.5, drop = 3, colors = "navy" })
 	local goalRow = Ui.new("TextButton", { Name = "Row", Text = "", AutoButtonColor = false, ZIndex = 2, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -3), Size = UDim2.fromOffset(0, 25), AutomaticSize = Enum.AutomaticSize.X, Parent = goalShadow }, {
@@ -472,17 +473,30 @@ function Hud.start()
 		end
 	end
 
-	-- ── Bottom: SHOP, CARS, SOCIAL, CHAT, EDIT and RACE; Goals and Collect All on the right ───
-	local bar = Ui.new("Frame", { Name = "BottomBar", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -10), Size = UDim2.fromOffset(5 * 66 + 4 * 8, 80), BackgroundTransparency = 1, Parent = root }, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	-- ── Left side: SHOP, CARS, SOCIAL, CHAT and EDIT as a grid of big colour tiles, the Robux
+	-- STORE as a wide green bar under them (the look of a Roblox hit, Kegan 2026-12-11). Off the
+	-- bottom-left corner, where a phone's thumbstick goes. (Still "BottomBar": Rave and the tutorial
+	-- find it by that name.)
+	local GRID_TILE = 70
+	local CELL_W, CELL_H, GRID_GAP = 78, 84, 6
+	local bar = Ui.new("Frame", { Name = "BottomBar", Position = UDim2.fromOffset(10, 150), Size = UDim2.fromOffset(CELL_W * 2 + GRID_GAP, CELL_H * 3 + GRID_GAP * 2 + 64), BackgroundTransparency = 1, Parent = root })
+	local grid = Ui.new("Frame", { Name = "Grid", Size = UDim2.fromOffset(CELL_W * 2 + GRID_GAP, CELL_H * 3 + GRID_GAP * 2), BackgroundTransparency = 1, Parent = bar }, {
+		Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(CELL_W, CELL_H), CellPadding = UDim2.fromOffset(GRID_GAP, GRID_GAP), FillDirectionMaxCells = 2, SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
+	-- Follows the counters down under Roblox's top bar (fit() moves `left`).
+	local function placeBar()
+		bar.Position = UDim2.fromOffset(left.Position.X.Offset, left.Position.Y.Offset + 140)
+	end
+	placeBar()
+	left:GetPropertyChangedSignal("Position"):Connect(placeBar)
 	local function iconButton(order: number, colors: string, icon: string, label: string, onClick: () -> ()): Frame
-		local holder = Ui.new("Frame", { Name = label, Size = UDim2.fromOffset(66, 80), BackgroundTransparency = 1, LayoutOrder = order, Parent = bar })
+		local holder = Ui.new("Frame", { Name = label, Size = UDim2.fromOffset(CELL_W, CELL_H), BackgroundTransparency = 1, LayoutOrder = order, Parent = grid })
 		local c = Ui.colors(colors)
-		local _, face = Ui.button({ Position = UDim2.fromOffset(9, 15), Size = UDim2.fromOffset(48, 48), Parent = holder }, colors, onClick, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6, shade = 0.82 })
+		local _, face = Ui.button({ Position = UDim2.fromOffset((CELL_W - GRID_TILE) / 2, 5), Size = UDim2.fromOffset(GRID_TILE, GRID_TILE), Parent = holder }, colors, onClick, { radius = 14, stroke = 3.5, drop = 5, soft = 4, dark = 0.3, gloss = 0.6, shade = 0.82 })
 		local mid = Color3.fromHex(c[1]):Lerp(Color3.fromHex(c[2]), 0.5)
-		Icons.draw(icon, face, 31, Ui.WHITE, mid, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-		Ui.text({ Text = label, TextSize = 15, Position = UDim2.fromOffset(-10, 64), Size = UDim2.new(1, 20, 0, 16), Shadow = 2, Stroke = 1.5, StrokeColor = LINE, Parent = holder })
+		Icons.draw(icon, face, 42, Ui.WHITE, mid, UDim2.fromScale(0.5, 0.4), Vector2.new(0.5, 0.5))
+		-- The big outlined word sits across the tile's bottom edge.
+		Ui.text({ Text = label, TextSize = 21, ZIndex = 3, Position = UDim2.fromOffset(-6, CELL_H - 30), Size = UDim2.new(1, 12, 0, 24), Shadow = 2, Stroke = 2.5, StrokeColor = LINE, Parent = holder })
 		-- Where the tutorial's hand points (client/Popups/Tutorial): "shop", "cars", "edit".
 		face:SetAttribute("Tut", string.lower(label))
 		return holder
@@ -512,6 +526,27 @@ function Hud.start()
 		local s = store.useGame.getState()
 		Placement.edit(root, ctx, if (s.tutorial or 99) >= 99 then nil else "move")
 	end)
+	-- The Robux STORE: the wide green bar under the grid, shining now and then.
+	robuxStore.Parent = bar
+	robuxStore.Position = UDim2.fromOffset((CELL_W - GRID_TILE) / 2, CELL_H * 3 + GRID_GAP * 2 + 6)
+	robuxStore.Size = UDim2.fromOffset(CELL_W * 2 + GRID_GAP - (CELL_W - GRID_TILE), 52)
+	-- It sits right under the last row of tiles shown (CHAT is only there for players who can chat).
+	local function placeStore()
+		local shown = 0
+		for _, t in grid:GetChildren() do
+			if t:IsA("GuiObject") and t.Visible then
+				shown += 1
+			end
+		end
+		local rows = math.max(1, math.ceil(shown / 2))
+		robuxStore.Position = UDim2.fromOffset((CELL_W - GRID_TILE) / 2, rows * (CELL_H + GRID_GAP))
+	end
+	for _, t in grid:GetChildren() do
+		if t:IsA("GuiObject") then
+			t:GetPropertyChangedSignal("Visible"):Connect(placeStore)
+		end
+	end
+	placeStore()
 	-- ── The right-hand column: Race at the foot, then Goals, Collect All, Drive, the free camera
 	-- and Warp, every tile the same size on one centre line, evenly spaced, no words under them.
 	-- Hidden tiles close the gap (restack).
@@ -546,7 +581,7 @@ function Hud.start()
 	end, { radius = 18, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.55, shade = 0.82 })
 	raceFace:SetAttribute("Tut", "race")
 	Icons.draw("flag", raceFace, 30, Ui.WHITE, Color3.fromHex("#5cce47"), UDim2.new(0.5, 0, 0, 6), Vector2.new(0.5, 0))
-	Ui.text({ Text = "RACE", TextSize = 22, Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 22), Shadow = 2.5, Stroke = 2, StrokeColor = Color3.fromHex("#14501a"), Parent = raceFace })
+	Ui.text({ Text = "RACE", TextSize = 24, Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 24), Shadow = 2.5, Stroke = 3, StrokeColor = LINE, Parent = raceFace })
 
 	-- Drive: hops in your race car to drive round the shared world (server/Drive), with the camera
 	-- behind it; My Town always brings you back to the view over your own town, wherever you were.

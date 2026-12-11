@@ -125,7 +125,7 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
 }
 
 const PAGE = `<!doctype html><html><head><meta charset="utf-8">
-<style>html,body{margin:0;overflow:hidden;background:#87b7e0}#ui{position:fixed;inset:0;pointer-events:none;font-family:'Luckiest Guy','Fredoka One','Arial Rounded MT Bold',system-ui,sans-serif}
+<style>html,body{margin:0;overflow:hidden;background:#87b7e0 url(${process.env.BG?('data:image/png;base64,'+readFileSync(process.env.BG).toString('base64')):''}) center/cover}canvas{opacity:${process.env.BG?0:1}}#ui{position:fixed;inset:0;pointer-events:none;font-family:'Luckiest Guy','Fredoka One','Arial Rounded MT Bold',system-ui,sans-serif}
 #ui div{position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;white-space:nowrap}</style>
 <script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
 <script src="scene.js"></script></head><body><div id="ui"></div>
@@ -607,6 +607,7 @@ if (S.gui) {
   // A screen's top-level frames stack by ZIndex too (GetChildren order isn't creation order in Lune).
   for (const [n] of nodes.map((n, i) => [n, i]).sort((a, b) => (a[0].z ?? 1) - (b[0].z ?? 1) || a[1] - b[1])) if (!n.billboard) draw(n)
 }
+// BG=<png>: a picture of the game behind the GUI instead of the 3D scene (HUD previews over a real town).
 // TOPBAR=1: Roblox's own menu and chat buttons over the top bar's left end (12 px in, 44 px
 // round buttons on a dark pill), so a preview shows what they cover.
 if (S.topbar) {

@@ -13,7 +13,8 @@ local Sfx = require(script.Parent.Sounds.Sfx)
 local Ui = {}
 
 Ui.INK = Color3.fromHex("#1b2a4a")
-Ui.LINE = Color3.fromHex("#14213d")
+-- Outlines: near-black, as the chunky Roblox-hit look (Kegan's reference, 2026-12-11).
+Ui.LINE = Color3.fromHex("#0b0e1a")
 Ui.SHEET = Color3.fromHex("#e8f1fc")
 Ui.SEG = Color3.fromHex("#d3e2f5")
 Ui.EDGE = Color3.fromHex("#c6d7ee")
@@ -790,7 +791,7 @@ function Ui.panel(gui: Instance, title: string, opts: { [string]: any }): (TextB
 		AnchorPoint = Vector2.new(0, 0.6),
 		Position = UDim2.new(0, 18, 0.6, -1.2),
 		Size = UDim2.new(1, -170, 1, -12),
-		Stroke = if long then 2.5 else 3,
+		Stroke = if long then 3 else 3.5,
 		Shadow = 4,
 		Parent = head,
 	})
@@ -843,14 +844,19 @@ end
 -- same corner, outline and drop, a 24px full-colour icon in the middle, and its count on Ui.badge
 -- at the same corner. The slot is HUD_TILE + 8 tall so the faces share one centre line with the
 -- trophy pill (Hud.luau).
-Ui.HUD_TILE = 38
+Ui.HUD_TILE = 40
+-- Each key has its own bright colour (the reference's colourful tiles); unknown keys are blue.
+Ui.KEY_COLORS = {
+	Roll = "ten", Season = "gold", Deals = "shop", Codes = "chat", Keys = "edit", Trade = "crates",
+	Login = "red", Advent = "green", SoundSlot = "navy",
+}
 function Ui.hudTile(row: Instance, name: string, order: number, icon: string?, onClick: (() -> ())?): (Frame, TextButton, TextLabel?)
 	local t = Ui.HUD_TILE
 	local slot = Ui.new("Frame", { Name = name, Size = UDim2.fromOffset(t + 5, t + 8), BackgroundTransparency = 1, LayoutOrder = order, Parent = row })
-	local _, face = Ui.button({ Name = `{name}Button`, Position = UDim2.fromOffset(2.5, 5.5), Size = UDim2.fromOffset(t, t), Parent = slot }, "white", onClick, { radius = 12, stroke = 2.5, drop = 3, split = 0.5, flat = true })
+	local _, face = Ui.button({ Name = `{name}Button`, Position = UDim2.fromOffset(2.5, 5.5), Size = UDim2.fromOffset(t, t), Parent = slot }, Ui.KEY_COLORS[name] or "garage", onClick, { radius = 11, stroke = 3, drop = 4, gloss = 0.6, shade = 0.82 })
 	local label: TextLabel? = nil
 	if icon then
-		label = Ui.text({ Name = "Icon", Text = icon, TextSize = 24, Size = UDim2.fromScale(1, 1), Parent = face })
+		label = Ui.text({ Name = "Icon", Text = icon, TextSize = 25, Size = UDim2.fromScale(1, 1), Parent = face })
 	end
 	return slot, face :: TextButton, label
 end
@@ -1039,9 +1045,10 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 		for tid, face in faces do
 			local on = tid == id
 			local g = face:FindFirstChildOfClass("UIGradient")
-			local c = if on then Ui.COLORS.tab else Ui.COLORS.white
+			-- Chunky colour keys (Kegan's Roblox-hit reference): blue, the picked one yellow.
+			local c = if on then Ui.COLORS.tab else Ui.COLORS.garage
 			if g then
-				g.Color = Ui.seq(c[1], if on then c[2] else c[1])
+				g.Color = Ui.seq(c[1], c[2])
 			end
 			if not on and o.dark then
 				face.BackgroundTransparency = 0.12
@@ -1050,25 +1057,21 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 			end
 			local s = face:FindFirstChildOfClass("UIStroke")
 			if s then
-				s.Color = if on then Ui.LINE else Ui.TAB_EDGE
-			end
-			local label = face:FindFirstChild("Label") :: TextLabel?
-			if label then
-				label.TextColor3 = if on then Ui.LINE else Ui.MUTED
+				s.Color = Ui.LINE
 			end
 			local shadow = face.Parent :: Frame
 			-- Every tab stands on a solid base: amber under the picked one, blue-grey under the rest
 			-- (never a see-through black slab, which read as a dark smear on the dark rows).
-			shadow.BackgroundColor3 = if on then Color3.fromHex("#c97a00") else Ui.TAB_EDGE
+			shadow.BackgroundColor3 = if on then Color3.fromHex("#c97a00") else Color3.fromHex("#16418f")
 			shadow.BackgroundTransparency = 0
 			local ss = shadow:FindFirstChildOfClass("UIStroke")
 			if ss then
-				ss.Color = if on then Ui.LINE else shadow.BackgroundColor3
+				ss.Color = Ui.LINE
 				ss.Transparency = 0
 			end
 			local gloss = face:FindFirstChild("Gloss") :: Frame?
 			if gloss then
-				gloss.Visible = on
+				gloss.Visible = true
 			end
 		end
 		-- Bring the picked tab into view, clear of the › strip.
@@ -1093,17 +1096,17 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 	for i, it in items do
 		local shadow, face = Ui.shadowed({ Name = it.id, Size = UDim2.fromOffset(widths[i], 34), LayoutOrder = i, Parent = row }, {
 			radius = 12,
-			stroke = 2,
-			drop = 2,
+			stroke = 2.5,
+			drop = 3,
 			class = "TextButton",
-			colors = "white",
+			colors = "garage",
 		})
 		face:SetAttribute("MaxGrow", 0)
 		-- Tabs grow into spare room but never shrink below their label.
 		Ui.new("UIFlexItem", { FlexMode = Enum.UIFlexMode.Grow, Parent = shadow })
 		local gloss = Ui.new("Frame", { Name = "Gloss", ZIndex = 0, BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.5, Position = UDim2.fromOffset(8, 1), Size = UDim2.new(1, -16, 0, 2), Parent = face }, { Ui.round() })
 		gloss.Visible = false
-		Ui.text({ Name = "Label", Text = it.label, TextSize = textSize, Size = UDim2.fromScale(1, 1), TextColor3 = Ui.MUTED, Parent = face })
+		Ui.text({ Name = "Label", Text = it.label, TextSize = textSize, Size = UDim2.fromScale(1, 1), TextColor3 = Ui.WHITE, Stroke = 1.5, StrokeColor = Ui.LINE, Parent = face })
 		faces[it.id] = face
 		face.Activated:Connect(function()
 			Sfx.tab()

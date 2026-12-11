@@ -221,7 +221,7 @@ function Shop.open(ctx: any, focus: string?): Instance
 			if r.sale.deal and not r.locked then
 				ribbon(face, "DEAL", { "#ff5252", "#d50000" })
 			end
-			Ui.text({ Text = b.name, TextSize = 17, TextColor3 = if dim then Color3.fromHex("#5b6475") else LINE, TextWrapped = true, Position = UDim2.fromOffset(6, 125), Size = UDim2.new(1, -12, 0, 38), Parent = face })
+			Ui.text({ Text = b.name, TextSize = 20, TextColor3 = if dim then Color3.fromHex("#c3cad6") else Ui.WHITE, TextWrapped = true, Position = UDim2.fromOffset(6, 125), Size = UDim2.new(1, -12, 0, 38), Stroke = 2.5, StrokeColor = LINE, Shadow = 2, Parent = face })
 			local chips = Ui.new("Frame", { Position = UDim2.fromOffset(4, 167), Size = UDim2.new(1, -8, 0, 22), BackgroundTransparency = 1, Parent = face }, {
 				Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }),
 			})
