@@ -41,6 +41,7 @@ local RaceMenu = require(script.Parent.RaceMenu)
 local Bank = require(script.Parent.Bank)
 local TapTip = require(script.Parent.TapTip)
 local ShotMode = require(script.Parent.ShotMode)
+local GetIn = require(script.Parent.GetIn) :: any
 local Tutorial = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Tutorial")) :: any
 
 local Hud = {}
@@ -637,6 +638,27 @@ function Hud.start()
 	TownCamera.onFree(function(on: boolean)
 		shotDock.Visible = on and cam.Visible
 	end)
+	-- Your car, to you (client/GetIn.call): on foot out in the world, a car tile just over Race
+	-- brings the car you left (or the last you drove, or your race car) to the road beside you.
+	-- V does the same on a keyboard.
+	local callTile = Ui.new("Frame", { Name = "CallCar", AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(60, TILE_H), BackgroundTransparency = 1, Visible = false, Parent = root })
+	local _, callFace = Ui.button({ Name = "CallCarButton", Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(TILE, TILE), Parent = callTile }, "showroom", function()
+		task.spawn(GetIn.call)
+	end, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6 })
+	local callIcon = Icons.picture("car", callFace, 38)
+	callIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+	callIcon.Position = UDim2.fromScale(0.5, 0.5)
+	callFace:SetAttribute("Tip", if UserInputService.KeyboardEnabled then "Your car (V)" else "Your car")
+	joinColumn(callTile, 0.5)
+	local callAllowed = false
+	local function paintCall()
+		callTile.Visible = callAllowed and GetIn.canCall()
+	end
+	TownCamera.onWalking(function()
+		task.defer(paintCall)
+	end)
+	Players.LocalPlayer:GetAttributeChangedSignal("Driving"):Connect(paintCall)
+	GetIn.onChange(paintCall)
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 	local touch = playerGui:FindFirstChild("TouchGui")
 	if touch then
@@ -881,6 +903,8 @@ function Hud.start()
 		race.Visible = not editing and not visiting and not picking and on("race")
 		dock.Visible = not editing and not visiting and not picking and on("gems")
 		walk.Visible = not editing and not picking and on("views")
+		callAllowed = not editing and not picking and not inTutorial
+		paintCall()
 		-- Building tools need the bird's-eye view (the web's FreeCam turns off out of play mode).
 		if editing and TownCamera.isFree() then
 			TownCamera.setFree(false)

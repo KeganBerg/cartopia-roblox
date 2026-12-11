@@ -32,6 +32,7 @@ local TrimShop = require(script.Parent.TrimShop)
 local SkinShop = require(script.Parent.SkinShop)
 local Dyno = require(script.Parent.Dyno)
 local Paint = require(ReplicatedStorage.Shared.Models.Paint)
+local GetIn = require(script.Parent.GetIn) :: any
 
 local Cars = {}
 
@@ -661,6 +662,20 @@ function Cars.open(ctx: any, tab: any): Instance
 			render()
 		end, 24)
 		TapTip.hold(showFace, if onShow then "On show in your town" else "Show it off in your town")
+		-- On foot out in the world: DRIVE brings this car to the road beside you and sits you in it
+		-- (client/GetIn.spawn), RECALL the one you got out of. Under the turntable, big and green.
+		local call = GetIn.stateOf(car.c.uid)
+		if call == "spawn" or call == "recall" then
+			local uid = car.c.uid
+			local _, callFace = Kit.button({ Name = "CallCar", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, -70, 1, -22), Size = UDim2.fromOffset(230, 58), Parent = content }, "green", { { kind = "car" }, { text = if call == "recall" then "RECALL" else "DRIVE" } }, function()
+				task.spawn(function()
+					if GetIn.spawn(uid) then
+						ctx.close()
+					end
+				end)
+			end, 26)
+			TapTip.hold(callFace, if call == "recall" then "Bring it back to you" else "Bring it to you")
+		end
 
 		-- The tabs: the game's own drawn icons (emoji like the wing for Mods didn't exist on every
 		-- phone, so tabs showed a gap), the word under each.

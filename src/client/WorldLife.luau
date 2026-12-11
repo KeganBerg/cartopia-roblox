@@ -563,13 +563,14 @@ end
 
 -- A parking spot on the verge of the road nearest world point p, just off the asphalt on p's side,
 -- facing along the road with the verge on its right (car models face +Z).
-function WorldLife.roadsideNear(p: Vector3): CFrame?
+function WorldLife.roadsideNear(p: Vector3, lane: boolean?): CFrame?
 	local g = theGrid
 	if not g then
 		return nil
 	end
 	local lx, lz = nearestLine(g, p.X), nearestLine(g, p.Z)
-	local off = g.width / 2 + 9
+	-- On the verge, or (lane) in the middle of the road's right-hand lane.
+	local off = if lane then g.width / 4 else g.width / 2 + 9
 	if math.abs(p.X - lx) <= math.abs(p.Z - lz) then
 		-- A road running along z at x = lx.
 		local side = if p.X >= lx then 1 else -1

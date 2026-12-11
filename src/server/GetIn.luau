@@ -4,7 +4,10 @@
 -- the shared world's (server/Drive): the car is welded round the hidden avatar.
 --
 -- Remote Cartopia.GetIn (RemoteFunction): ("enter", { uid, model, color, cf }) -> ok or why not;
--- ("exit") -> ok, where the car was left (CFrame, nose along +Z), and the uid it was got in by.
+-- ("exit") -> ok, where the car was left (CFrame, nose along +Z), and the uid it was got in by;
+-- ("spawn", { uid, spots }) -> ok or why not (and seconds to wait): one of the player's own cars
+-- brought to them on foot (shared/CarCall), at the first of the spots (nearest road first) with
+-- room for it, the player sat in it. Already in a car, the new one takes its place.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,6 +22,7 @@ local Panels = require(Shared.Models.Panels) :: any
 local Trim = require(Shared.Models.Trim) :: any
 local Skins = require(Shared.Models.Skins) :: any
 local Drive = require(script.Parent.Drive) :: any
+local CarCall = require(Shared.CarCall) :: any
 
 local GetIn = {}
 
@@ -29,6 +33,8 @@ local EVERYDAY_MAX = 22000
 
 -- The uid of the car each player got in on foot.
 local riding: { [Player]: string } = {}
+-- When each player last called a car to them (os.clock()).
+local called: { [Player]: number } = {}
 
 local function everyday(id: string): boolean
 	local c = data.carDef(id)
@@ -57,6 +63,26 @@ local function build(car: any): Model?
 		end)
 	end
 	return m
+end
+
+-- A car still missing some shapes is swapped for the real one as soon as they're in.
+local function whenBuilt(player: Player, character: Model, car: any, m: Model)
+	if not Builder.boxed(m) then
+		return
+	end
+	task.spawn(function()
+		local deadline = os.clock() + 120
+		while os.clock() < deadline and not Builder.loadCar(car.model, 10) do
+			task.wait(5)
+		end
+		local now = character:FindFirstChild("Car")
+		if now == m and Builder.complete(car.model) then
+			local fresh = build(car)
+			if fresh then
+				Drive.set(player, fresh)
+			end
+		end
+	end)
 end
 
 function GetIn.enter(player: Player, towns: any, spec: any): (boolean, string?)
@@ -107,23 +133,89 @@ function GetIn.enter(player: Player, towns: any, spec: any): (boolean, string?)
 	character:PivotTo(CFrame.new(cf.Position + Vector3.new(0, up + 0.1, 0)) * CFrame.Angles(0, turn + math.pi, 0))
 	Drive.set(player, m)
 	riding[player] = if type(spec.uid) == "string" then spec.uid else nil
-	if Builder.boxed(m) then
-		-- Still missing some shapes: swapped for the real car as soon as they're in.
-		task.spawn(function()
-			local deadline = os.clock() + 120
-			while os.clock() < deadline and not Builder.loadCar(car.model, 10) do
-				task.wait(5)
-			end
-			local now = character:FindFirstChild("Car")
-			if now == m and Builder.complete(car.model) then
-				local fresh = build(car)
-				if fresh then
-					Drive.set(player, fresh)
-				end
-			end
-		end)
-	end
+	whenBuilt(player, character, car, m)
 	return true, nil
+end
+
+-- Room for a car at `cf` (on the ground, nose along +Z): solid ground under it, and nothing solid
+-- (a wall, a building, another player) in the box it would fill, from just above the ground.
+local function roomAt(cf: CFrame, character: Model): boolean
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	params.RespectCanCollide = true
+	local ground = workspace:Raycast(cf.Position + Vector3.new(0, 6, 0), Vector3.new(0, -14, 0), params)
+	if not ground then
+		return false
+	end
+	local room = Vector3.new(CarCall.ROOM[1], CarCall.ROOM[2], CarCall.ROOM[3])
+	local flat = CFrame.new(ground.Position) * cf.Rotation
+	local box = flat * CFrame.new(0, 1 + room.Y / 2, 0)
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Exclude
+	overlap.FilterDescendantsInstances = { character }
+	overlap.RespectCanCollide = true
+	return #workspace:GetPartBoundsInBox(box, room, overlap) == 0
+end
+
+-- One of the player's own cars (by uid) brought to them on foot, at the first spot with room, with
+-- them in it. Returns ok, or why not and (for "wait") the seconds left.
+function GetIn.spawn(player: Player, towns: any, spec: any): (boolean, string?, number?)
+	if type(spec) ~= "table" or type(spec.uid) ~= "string" or string.find(spec.uid, "^visitor:") then
+		return false, "bad car", nil
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not (character and humanoid and root) or humanoid.Health <= 0 then
+		return false, "no avatar", nil
+	end
+	local now = os.clock()
+	local left = CarCall.wait(called[player], now)
+	if left > 0 then
+		return false, "wait", left
+	end
+	local car: any = nil
+	local ok, save = pcall(function()
+		return towns:save(player.UserId)
+	end)
+	for _, c in (ok and save and save.cars) or {} do
+		if c.uid == spec.uid then
+			car = c
+		end
+	end
+	if not car then
+		return false, "not your car", nil
+	end
+	local here = root.Position
+	local feet = here.Y - root.Size.Y / 2 - humanoid.HipHeight
+	local spot: CFrame? = CarCall.pick(spec.spots, function(cf: any): boolean
+		if typeof(cf) ~= "CFrame" then
+			return false
+		end
+		local p = (cf :: CFrame).Position
+		-- Near the player, at about their level (not up on a roof).
+		return p == p and (p - here).Magnitude <= CarCall.RANGE and math.abs(p.Y - feet) <= CarCall.STEP
+	end, function(cf: CFrame): boolean
+		return roomAt(cf, character :: Model)
+	end)
+	if not spot then
+		return false, "no room", nil
+	end
+	local m = build(car)
+	if not m then
+		return false, "no model", nil
+	end
+	called[player] = now
+	-- Sat in it where it pulled up, facing its nose (cars face +Z, avatars -Z).
+	local turn = select(2, spot:ToEulerAnglesYXZ())
+	local up = humanoid.HipHeight + root.Size.Y / 2
+	root.AssemblyLinearVelocity = Vector3.zero
+	character:PivotTo(CFrame.new(spot.Position + Vector3.new(0, up + 0.1, 0)) * CFrame.Angles(0, turn + math.pi, 0))
+	Drive.set(player, m)
+	riding[player] = spec.uid
+	whenBuilt(player, character :: Model, car, m)
+	return true, nil, nil
 end
 
 -- Out of the car on foot, beside it. Returns where the car was (nose along +Z) and its uid.
@@ -161,11 +253,14 @@ function GetIn.start(towns: any)
 		elseif op == "exit" then
 			local at, uid = GetIn.exit(player)
 			return at ~= nil, at, uid
+		elseif op == "spawn" then
+			return GetIn.spawn(player, towns, spec)
 		end
 		return false, "bad op"
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		riding[player] = nil
+		called[player] = nil
 	end)
 end
 

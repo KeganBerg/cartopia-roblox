@@ -7,6 +7,11 @@
 -- the nearest road and on with the traffic; elsewhere to the verge of the nearest road, where it
 -- stays parked until the player walks well away, then rejoins the traffic.
 --
+-- Calling your own car on foot (server/GetIn "spawn", shared/CarCall): GetIn.spawn(uid) from the
+-- CARS menu's DRIVE button, and V or the car tile over RACE (GetIn.call) for the car you left, or
+-- else the last one you drove, or else your race car. It pulls up on the nearest clear road beside
+-- you, facing the way the camera looks, and you're in it. One car out at a time; 10 s between calls.
+--
 -- Also Shift: a sprint on foot and a boost in a car, held (and the drag race's boost, DragStrip).
 -- Phones get a SPRINT/BOOST button for it: tap to sprint on foot, hold to boost. Shift lock is off
 -- (default.project.json EnableMouseLockOption) so Shift is free for this.
@@ -26,6 +31,9 @@ local TownLife = require(script.Parent.TownLife) :: any
 local WorldLife = require(script.Parent.WorldLife) :: any
 local CarDrive = require(script.Parent.CarDrive) :: any
 local ShotMode = require(script.Parent.ShotMode) :: any
+local store = require(Game:WaitForChild("store")) :: any
+local raceCar = require(Game:WaitForChild("raceCar")) :: any
+local CarCall = require(Shared:WaitForChild("CarCall")) :: any
 
 -- Where the cars come from: the town's traffic, and the roads between the plots. Road cars'
 -- uids start "visitor:road:".
@@ -68,6 +76,18 @@ type Away = {
 }
 local away: Away? = nil
 local busy = false
+-- The player's own car they drove last (for V when none is left out), and when they last called one.
+local lastOwn: string? = nil
+local lastCall: number? = nil
+-- Listeners told when the car out changes (the CARS menu's button, the HUD's car tile).
+local listeners: { () -> () } = {}
+local function changed()
+	for _, fn in listeners do
+		task.spawn(fn)
+	end
+end
+-- A short line at the top of the screen (set up with the buttons).
+local toast: (string) -> () = function(_text: string) end
 
 local function boosting(): boolean
 	return shiftHeld or buttonOn
@@ -104,6 +124,7 @@ local function giveBack()
 	if left then
 		source(left.uid).give(left.uid)
 		left = nil
+		changed()
 	end
 end
 
@@ -117,6 +138,7 @@ local function park(uid: string, at: CFrame)
 	end
 	left = { uid = uid, at = at.Position }
 	away = nil
+	changed()
 	if not m then
 		return
 	end
@@ -261,7 +283,11 @@ function GetIn.enter(uid: string, model: Model)
 	-- The town's copy hides while the player drives the real one.
 	model:PivotTo(CFrame.new(0, -10000, 0))
 	riding = uid
+	if not string.find(uid, "^visitor:") then
+		lastOwn = uid
+	end
 	applySpeed()
+	changed()
 end
 
 -- Out of the car, on foot beside it (only out in the world: TOWN goes home instead).
@@ -283,6 +309,162 @@ function GetIn.exit()
 		source(was).give(was)
 	end
 	applySpeed()
+	changed()
+end
+
+---------------------------------------------------------------------------------------------------
+-- Calling your own car to you on foot.
+
+local function ownsCar(uid: string): boolean
+	for _, c in store.useGame.getState().cars or {} do
+		if c.uid == uid then
+			return true
+		end
+	end
+	return false
+end
+
+-- Where the car could pull up, best first: the nearest road (in your town, its nearest road tile;
+-- out in the world, the near lane of the nearest road), then right beside you, ahead, to the left
+-- and behind. On the ground, nose the way the camera looks (or along the road).
+local function spotsNear(root: BasePart): { CFrame }
+	local character = player.Character
+	local skip: { Instance } = if character then { character } else {}
+	local cam = workspace.CurrentCamera
+	local look = if cam then cam.CFrame.LookVector else root.CFrame.LookVector
+	look = Vector3.new(look.X, 0, look.Z)
+	if look.Magnitude < 0.1 then
+		look = Vector3.new(0, 0, -1)
+	end
+	look = look.Unit
+	local right = Vector3.new(-look.Z, 0, look.X)
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local feet = root.Position.Y - root.Size.Y / 2 - (if humanoid then humanoid.HipHeight else 2)
+	local out: { CFrame } = {}
+	local function add(p: Vector3, nose: Vector3)
+		if (p - root.Position).Magnitude > CarCall.RANGE then
+			return
+		end
+		local y = groundUnder(p, skip)
+		-- Not up on a roof or down a drop: about the level the player stands on.
+		if not y or math.abs(y - feet) > CarCall.STEP then
+			return
+		end
+		local at = Vector3.new(p.X, y, p.Z)
+		table.insert(out, CFrame.lookAt(at, at + Vector3.new(nose.X, 0, nose.Z)) * CFrame.Angles(0, math.pi, 0))
+	end
+	local road = TownLife.roadNear(root.Position)
+	if road then
+		add(road, look)
+	end
+	local lane = WorldLife.roadsideNear(root.Position, true)
+	if lane then
+		add(lane.Position, lane.ZVector)
+	end
+	add(root.Position + right * 9, look)
+	add(root.Position + look * 13, look)
+	add(root.Position - right * 9, look)
+	add(root.Position - look * 13, look)
+	return out
+end
+
+-- What the CARS menu's button says for car `uid`: "recall" for the one you left out, "driving" for
+-- the one you're in, "spawn" for the rest, or nil when you can't call a car (not out in the world).
+function GetIn.stateOf(uid: string): string?
+	if not TownCamera.isWalking() then
+		return nil
+	end
+	if driving() and riding == uid then
+		return "driving"
+	end
+	if left and left.uid == uid then
+		return "recall"
+	end
+	return "spawn"
+end
+
+-- Calls one of your own cars to you and sits you in it. Returns whether it came.
+function GetIn.spawn(uid: string): boolean
+	local rem = remote()
+	local root = rootPart()
+	if busy or not rem or not root or not TownCamera.isWalking() then
+		return false
+	end
+	if driving() and riding == uid then
+		return false
+	end
+	local wait = CarCall.wait(lastCall, os.clock())
+	if wait > 0 then
+		toast(CarCall.why("wait", wait))
+		return false
+	end
+	busy = true
+	local spots = spotsNear(root)
+	local ok, good, why, secs = pcall(function()
+		return rem:InvokeServer("spawn", { uid = uid, spots = spots })
+	end)
+	busy = false
+	if not (ok and good == true) then
+		toast(CarCall.why(if ok then why else nil, if ok then secs else nil))
+		return false
+	end
+	lastCall = os.clock()
+	-- One car out at a time: the one you were in, or left out, goes back to the town's traffic.
+	if riding and riding ~= uid then
+		source(riding).give(riding)
+	end
+	if left and left.uid ~= uid then
+		giveBack()
+	end
+	left = nil
+	away = nil
+	-- The town's copy of this car hides while you drive the real one.
+	local m = TownLife.take(uid)
+	if m then
+		m:PivotTo(CFrame.new(0, -10000, 0))
+	end
+	riding = uid
+	lastOwn = uid
+	applySpeed()
+	changed()
+	return true
+end
+
+-- The car V (or the HUD's car tile) calls: the one you left out, else the last you drove, else your
+-- race car. nil: none.
+function GetIn.callUid(): string?
+	if left and not string.find(left.uid, "^visitor:") and ownsCar(left.uid) then
+		return left.uid
+	end
+	if lastOwn and ownsCar(lastOwn) then
+		return lastOwn
+	end
+	local s = store.useGame.getState()
+	local car = raceCar.raceCarOf(s.cars or {}, s.raceCar)
+	return car and car.uid
+end
+
+-- V / the car tile: your car, to you.
+function GetIn.call()
+	if driving() then
+		return
+	end
+	local uid = GetIn.callUid()
+	if not uid then
+		toast("Buy a car first")
+		return
+	end
+	GetIn.spawn(uid)
+end
+
+-- Whether you can call a car right now (on foot out in the world).
+function GetIn.canCall(): boolean
+	return TownCamera.isWalking() and not driving()
+end
+
+-- Runs fn whenever the car you're in or left out changes.
+function GetIn.onChange(fn: () -> ())
+	table.insert(listeners, fn)
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -441,7 +623,7 @@ local function makeButtons()
 	-- then a white flash and "📸 Photo saved!".
 	local note = Ui.text({ Name = "PhotoNote", Text = "", TextSize = 18, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 90), Size = UDim2.fromOffset(240, 36), BackgroundColor3 = Color3.fromHex("#1b2440"), BackgroundTransparency = 0.15, Visible = false, Parent = gui })
 	Ui.corner(18).Parent = note
-	local function toast(text: string)
+	toast = function(text: string)
 		note.Text = text
 		note.Size = UDim2.fromOffset(Ui.textWidth(text, 18) + 36, 36)
 		note.Visible = true
@@ -524,6 +706,8 @@ function GetIn.start()
 			applySpeed()
 		elseif input.KeyCode == Enum.KeyCode.E and not processed and driving() and TownCamera.isWalking() then
 			task.spawn(GetIn.exit)
+		elseif input.KeyCode == Enum.KeyCode.V and not processed and GetIn.canCall() then
+			task.spawn(GetIn.call)
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input: InputObject)
