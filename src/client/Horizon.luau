@@ -25,6 +25,8 @@ local Game = Shared:WaitForChild("Game")
 local clock = require(Game:WaitForChild("clock")) :: any
 local weather = require(Game:WaitForChild("weather")) :: any
 local ClockShift = require(script.Parent.ClockShift)
+local Pictures = require(Shared:WaitForChild("Pictures")) :: any
+local Catalog = require(Models:WaitForChild("Catalog")) :: any
 
 local Horizon = {}
 
@@ -319,6 +321,163 @@ function Horizon.movers(origin: Vector3, parent: Instance): (dt: number, t: numb
 	end
 end
 
+-- ---- The far city -----------------------------------------------------------------------------
+-- Horizon.tsx City: towers tallest in the middle, stepping back in tiers, low blocks round their
+-- feet, a radio mast on the tallest with a blinking red light and red aircraft lights on the next
+-- eight. Built here from plain parts (Scenery.CITY, about 200) rather than baked into the land, so
+-- each tower wears the web's window picture (Catalog.TEXTURES tower) tiled four windows across
+-- and eight floors up, and after dark about half its windows light up (towerGlow, drawn unlit
+-- through a SurfaceGui), fading in with the dusk as the web's emissive windows do. Only the faces
+-- turned towards the world get windows: the far sides are never seen.
+
+-- Towers shorter than this (studs) are plant rooms and tanks on the roofs: no windows or caps.
+local CITY_WINDOWS_FROM = 60
+-- Lit windows only on towers at least this tall (studs), on faces turned at least this much
+-- towards the town (the dot of their outward normal with the way to it): about 150 of them.
+local CITY_GLOW_FROM = 100
+local CITY_GLOW_FACING = 0.15
+-- Window pictures drawn at this many pixels a stud (a SurfaceGui's canvas).
+local CITY_PPS = 0.5
+local SIDES = { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }
+
+-- Builds the city round a town whose middle is at origin, into parent, and returns a function to
+-- call every frame (t: seconds since it appeared) that blinks its lights and lights its windows.
+function Horizon.city(origin: Vector3, parent: Instance): (t: number) -> ()
+	local rows = Scenery.CITY or {}
+	local folder = Instance.new("Folder")
+	folder.Name = "HorizonCity"
+	local textures = Catalog.TEXTURES or {}
+	local day, glow = textures.tower, textures.towerGlow
+	local hasDay = day and day.image ~= 0
+	local hasGlow = glow and glow.image ~= 0
+	local panes: { Texture } = {}
+	local glows: { SurfaceGui } = {}
+	local glowPics: { ImageLabel } = {}
+	local tallest, tops = nil, {}
+	for _, r in rows do
+		local size = Vector3.new(r[4], r[5], r[6])
+		local cf = CFrame.new(origin + Vector3.new(r[1], r[2], r[3])) * CFrame.fromEulerAnglesYXZ(0, r[7], 0)
+		local colour = Color3.fromHex(r[8])
+		local p = part(folder, size, colour)
+		p.Name = "Tower"
+		p.CFrame = cf
+		if size.Y < CITY_WINDOWS_FROM then
+			continue
+		end
+		table.insert(tops, { cf = cf, size = size })
+		if not tallest or cf.Y + size.Y / 2 > tallest.cf.Y + tallest.size.Y / 2 then
+			tallest = tops[#tops]
+		end
+		-- A cornice: a slightly wider, darker slab round the roof's edge.
+		local h, s, v = colour:ToHSV()
+		local cap = part(folder, Vector3.new(size.X + 6, 8, size.Z + 6), Color3.fromHSV(h, s, v * 0.78))
+		cap.Name = "Cornice"
+		cap.CFrame = cf * CFrame.new(0, size.Y / 2 - 2, 0)
+		local toTown = (origin - cf.Position) * Vector3.new(1, 0, 1)
+		toTown = if toTown.Magnitude > 0 then toTown.Unit else Vector3.zAxis
+		for _, face in SIDES do
+			local facing = cf:VectorToWorldSpace(Vector3.fromNormalId(face)):Dot(toTown)
+			if facing < -0.2 then
+				continue
+			end
+			local across = if face == Enum.NormalId.Left or face == Enum.NormalId.Right then size.Z else size.X
+			if hasDay then
+				local tex = Instance.new("Texture")
+				tex.Face = face
+				Pictures.set(tex, "Texture", day.image)
+				tex.StudsPerTileU = day.span
+				tex.StudsPerTileV = day.span * 2
+				-- (Centred across the face, so its windows sit evenly in from both edges.)
+				tex.OffsetStudsU = (day.span - across % day.span) / 2
+				tex.Color3 = colour
+				tex:SetAttribute("Image", day.name)
+				tex.Parent = p
+				table.insert(panes, tex)
+			end
+			-- (Lit windows on the faces looking the town's way, on the taller towers only: each is
+			-- a SurfaceGui, drawn only after dark.)
+			if hasGlow and facing >= CITY_GLOW_FACING and size.Y >= CITY_GLOW_FROM then
+				local gui = Instance.new("SurfaceGui")
+				gui.Face = face
+				gui.LightInfluence = 0
+				gui.Brightness = 1.4
+				gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+				gui.PixelsPerStud = CITY_PPS
+				gui.Enabled = false
+				gui.Adornee = p
+				local pic = Instance.new("ImageLabel")
+				pic.BackgroundTransparency = 1
+				pic.ScaleType = Enum.ScaleType.Tile
+				pic.TileSize = UDim2.fromOffset(glow.span * CITY_PPS, glow.span * 2 * CITY_PPS)
+				pic.Position = UDim2.fromOffset(-(glow.span - across % glow.span) / 2 * CITY_PPS, 0)
+				pic.Size = UDim2.new(1, (glow.span - across % glow.span) * CITY_PPS, 1, 0)
+				pic.ImageTransparency = 1
+				Pictures.set(pic, "Image", glow.image)
+				pic.Parent = gui
+				gui.Parent = p
+				table.insert(glows, gui)
+				table.insert(glowPics, pic)
+			end
+		end
+	end
+	-- Red lights: a beacon on a mast over the tallest, and one on each of the next eight tops.
+	local beacon: BasePart? = nil
+	local blinkers: { BasePart } = {}
+	if tallest then
+		table.sort(tops, function(a, b)
+			return a.cf.Y + a.size.Y / 2 > b.cf.Y + b.size.Y / 2
+		end)
+		local red = Color3.fromHex("#ff3030")
+		local top = tallest.cf.Position + Vector3.new(0, tallest.size.Y / 2, 0)
+		local b = part(folder, Vector3.new(44, 44, 44), red, Enum.PartType.Ball)
+		b.Name = "Beacon"
+		b.Material = Enum.Material.Neon
+		b.CFrame = CFrame.new(top + Vector3.new(0, 290, 0))
+		beacon = b
+		for i = 2, math.min(9, #tops) do
+			local t = tops[i]
+			local l = part(folder, Vector3.new(30, 30, 30), red, Enum.PartType.Ball)
+			l.Name = "AircraftLight"
+			l.Material = Enum.Material.Neon
+			l.CFrame = CFrame.new(t.cf.Position + Vector3.new(0, t.size.Y / 2 + 12, 0))
+			table.insert(blinkers, l)
+		end
+	end
+	folder.Parent = parent
+
+	local lit = -1
+	local beaconOn, blinkOn = true, true
+	return function(t: number)
+		local on = math.sin(t * 3) > 0.2
+		if beacon and on ~= beaconOn then
+			beaconOn = on
+			beacon.Transparency = if on then 0 else 1
+		end
+		on = math.sin(t * 2.1 + 1) > 0.1
+		if on ~= blinkOn then
+			blinkOn = on
+			for _, l in blinkers do
+				l.Transparency = if on then 0 else 1
+			end
+		end
+		-- The windows light as the web's do: with the night, and a little under heavy cloud.
+		local night = clock.nightAmount(clock.dayPhase(ClockShift.now()))
+		local want = math.clamp(math.max(night, weather.weatherNow().cloud * 0.4) * 1.2, 0, 1)
+		want = math.floor(want * 50 + 0.5) / 50
+		if want == lit then
+			return
+		end
+		lit = want
+		for _, tex in panes do
+			tex.Transparency = want * 0.6
+		end
+		for i, gui in glows do
+			gui.Enabled = want > 0
+			glowPics[i].ImageTransparency = 1 - want
+		end
+	end
+end
+
 function Horizon.start()
 	local Town = require(script.Parent.Town)
 	task.spawn(function()
@@ -365,10 +524,12 @@ function Horizon.start()
 			end)
 		end
 		local move = Horizon.movers(origin, workspace)
+		local city = Horizon.city(origin, workspace)
 		local t = 0
 		RunService.RenderStepped:Connect(function(dt)
 			t += dt
 			move(dt, t)
+			city(t)
 		end)
 	end)
 end
