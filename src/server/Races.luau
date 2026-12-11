@@ -31,6 +31,8 @@ export type RivalCard = {
 	skill: string?,
 	boss: boolean?,
 	prize: number,
+	-- The PI the race pays by when the rival was scaled up to the race car (TourRivals.scaled).
+	payPi: number?,
 	-- Paint rivals (game/paintRivals.ts): their colour (also `color`), tier, venue and distance.
 	icon: string?,
 	tier: number?,
@@ -70,6 +72,8 @@ export type Mods = {
 	paintRivals: any,
 	rivals: any,
 	distance: any,
+	-- shared/TourRivals: the Pro Tour's rivals and the rivals-match-your-car rule.
+	tourRivals: any,
 	DragRace: any,
 	random: Random,
 	clock: () -> number, -- seconds, for how long a race took
@@ -282,8 +286,17 @@ function Races._campaignRival(self: Races, s: any, ci: number, i: number): Rival
 	end
 	car = car or fairRace.carNear(target)
 	local shift = if data.rookieRace(ci, i, s.racesWon) then data.ROOKIE_SHIFT else data.campaignShift(ci, i)
-	local skill = if data.campaignRivalSkills(ci, i) then car.skill else nil
-	local pi = fairRace.fairNow(target, shift, skill)
+	local skills = data.campaignRivalSkills(ci, i)
+	-- What the race pays by: the chapter's own rival, eased as always.
+	local payPi = fairRace.fairNow(target, shift, if skills then car.skill else nil)
+	-- Rivals match your car: past the chapter's ladder they bring a car near the raised PI.
+	local _, myPi = self:_car(s)
+	local scaled = if self.mods.tourRivals then self.mods.tourRivals.scaled(target, if myPi > 0 then myPi else nil) else target
+	if scaled > target then
+		car = fairRace.carNear(scaled)
+	end
+	local skill = if skills then car.skill else nil
+	local pi = fairRace.fairNow(scaled, shift, skill)
 	local first = (s.campaign[data.campaignRaceId(ch, i)] or 0) == 0
 	return {
 		id = `camp-{ch.id}-{i}`,
@@ -295,7 +308,8 @@ function Races._campaignRival(self: Races, s: any, ci: number, i: number): Rival
 		shift = shift,
 		skill = skill,
 		boss = i == data.CAMPAIGN_RACES - 1,
-		prize = data.campaignReward(ch, i, first, pi),
+		prize = data.campaignReward(ch, i, first, payPi),
+		payPi = payPi,
 	}
 end
 
@@ -386,18 +400,31 @@ function Races._townCard(self: Races, s: any): (RivalCard?, string?)
 	for _, c in s.cars do
 		best = math.max(best, data.performance(data.carDef(c.model), c.upgrades, c.mods))
 	end
-	local ladder = rv.rivalPi(cur.def, cur.visit, best)
-	local car, gap = nil, math.huge
-	for _, c in data.CARS do
-		local d = math.abs(data.performance(c, STOCK) - ladder)
-		if d < gap then
-			car, gap = c, d
+	local function nearest(target: number): any
+		local car, gap = nil, math.huge
+		for _, c in data.CARS do
+			local d = math.abs(data.performance(c, STOCK) - target)
+			if d < gap then
+				car, gap = c, d
+			end
 		end
+		return car
 	end
+	local ladder = rv.rivalPi(cur.def, cur.visit, best)
+	local car = nearest(ladder)
 	local idx = (table.find(rv.RIVALS, cur.def) or 1) - 1
-	local skill = if idx >= 2 or cur.visit == rv.RIVAL_VISITS - 1 then car.skill else nil
+	local skills = idx >= 2 or cur.visit == rv.RIVAL_VISITS - 1
 	local shift = rv.rivalShift(cur.def, cur.visit)
-	local pi = fairRace.fairNow(ladder, shift, skill)
+	-- The prize stays what the rival's own ladder pays.
+	local payPi = fairRace.fairNow(ladder, shift, if skills then car.skill else nil)
+	-- Rivals match your car: past the rival's ladder they bring a car a few PI under the race car.
+	local _, myPi = self:_car(s)
+	local scaled = if self.mods.tourRivals then self.mods.tourRivals.scaled(ladder, if myPi > 0 then myPi else nil) else ladder
+	if scaled > ladder then
+		car = nearest(scaled)
+	end
+	local skill = if skills then car.skill else nil
+	local pi = fairRace.fairNow(scaled, shift, skill)
 	return {
 		id = `rival-{cur.def.id}`,
 		name = `{cur.def.icon} {cur.def.name}`,
@@ -408,7 +435,8 @@ function Races._townCard(self: Races, s: any): (RivalCard?, string?)
 		shift = shift,
 		skill = skill,
 		boss = cur.visit == rv.RIVAL_VISITS - 1,
-		prize = rv.rivalPrize(pi),
+		prize = rv.rivalPrize(payPi),
+		payPi = payPi,
 		icon = cur.def.icon,
 		visit = cur.visit,
 	},
@@ -604,7 +632,7 @@ function Races.finish(self: Races, userId: number, events: any): (any?, string?)
 		local modeDef: Mode? = if self.mods.modes then self.mods.modes[p.mode] else nil
 		local store = self.mods.store.useGame.getState
 		if p.mode == "campaign" then
-			result.stars = store().campaignResult(p.chapter, p.race, myTime, theirTime, p.rival.pi)
+			result.stars = store().campaignResult(p.chapter, p.race, myTime, theirTime, p.rival.payPi or p.rival.pi)
 			-- The result card's next race in the chapter once this one has ever been won, else a
 			-- retry (Race.tsx campNextOf); nothing after the boss.
 			local data = self.mods.data

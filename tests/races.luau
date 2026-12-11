@@ -244,6 +244,49 @@ return function(test)
 		assert(type(result.stars) == "number", "stars")
 	end)
 
+	test("races: campaign and town rivals match a lucky car, but pay as before", function()
+		local races, towns = setup()
+		local store = require(G .. "store")
+		local data = require(G .. "data")
+		local TourRivals = require("../src/shared/TourRivals")
+		local before = races:campaign(1)[1].races[1].rival
+		local stockPi = towns:_with(1, function(s)
+			local _, pi = races:_car(s)
+			return pi
+		end)
+		-- The starter car sits under Chapter 1's ladder: no change.
+		assert(before.pi <= data.campaignRivalPi(data.CAMPAIGN[1], 0), `starter rival {before.pi}`)
+		-- Swap the race car for a Mythic (PI 90).
+		towns:_with(1, function()
+			local s = store.useGame.getState()
+			local cars = table.clone(s.cars)
+			local car = table.clone(cars[1])
+			car.model = "raiden"
+			car.upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 }
+			car.mods = {}
+			cars[1] = car
+			store.useGame.setState({ cars = cars, raceCar = car.uid })
+		end)
+		local myPi = towns:_with(1, function(s)
+			local _, pi = races:_car(s)
+			return pi
+		end)
+		assert(myPi > stockPi and myPi >= 80, `mythic pi {myPi}`)
+		local after = races:campaign(1)[1].races[1].rival
+		local want = TourRivals.scaled(data.campaignRivalPi(data.CAMPAIGN[1], 0), myPi)
+		assert(want == myPi - 10, `scaled {want}`)
+		assert(after.pi >= want - 20 and after.pi > before.pi + 20, `rival {before.pi} -> {after.pi}`)
+		assert(after.model ~= before.model, "a matching car")
+		assert(after.prize == before.prize, `prize {before.prize} -> {after.prize}`)
+		-- The boss of the last chapter stays at its ladder.
+		local last = data.CAMPAIGN[#data.CAMPAIGN]
+		assert(TourRivals.scaled(data.campaignRivalPi(last, 4), myPi) == data.campaignRivalPi(last, 4), "last boss")
+		-- The race starts at the raised PI.
+		local started, why = races:start(1, "campaign", { chapter = 0, race = 0 })
+		assert(started, `start: {why}`)
+		assert(started.spec.rival.pi > before.pi + 20, `race pi {started.spec.rival.pi}`)
+	end)
+
 	test("races: paint rivals race at their venue over their distance, and a first win opens the colour", function()
 		local races, towns, wait = setup()
 		local list = races:rows(1)
