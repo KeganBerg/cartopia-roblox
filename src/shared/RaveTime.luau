@@ -44,4 +44,34 @@ function RaveTime.weekly(now: number, weekly: { day: number, hour: number, minut
 	return nil
 end
 
+-- The recorded rave music (client/Sounds/Rave) against techno's beat grid. Kegan's drop loop
+-- (audio/rave/drop-loop.mp3) runs at techno.TECHNO_BPM (150) for 24 bars, 38.4 s, the same shape
+-- as techno.sectionOf (20 bars of kick, then a 4-bar break), but its first kick lands 0.3 s after
+-- the loop starts (kick onsets measured at 0.30 + 0.4k s into the loop), so the lights' beat grid
+-- starts there, not at the drop.
+RaveTime.FIRST_BEAT_MS = 300
+
+-- How far `pos` (where a sound is, s) is ahead of `want` (where it should be), the shorter way
+-- round a loop `loop` s long.
+function RaveTime.drift(pos: number, want: number, loop: number?): number
+	local d = pos - want
+	if loop then
+		d = (d + loop / 2) % loop - loop / 2
+	end
+	return d
+end
+
+-- A colour change that lands on the beat without a hard cut: 0 at the beat, easing to 1 over
+-- the next fadeMs (90 by default).
+function RaveTime.slide(sinceMs: number, fadeMs: number?): number
+	local f = math.clamp(sinceMs / (fadeMs or 90), 0, 1)
+	return f * f * (3 - 2 * f)
+end
+
+-- The beat's hue (degrees), theme.css --tk-h: 67 more on each step `idx` (a beat, or a bar with
+-- Reduce flashing), sliding over from the last step's in the first moments after it.
+function RaveTime.hue(idx: number, sinceMs: number): number
+	return (((idx - 1 + RaveTime.slide(sinceMs)) * 67) % 360 + 360) % 360
+end
+
 return RaveTime

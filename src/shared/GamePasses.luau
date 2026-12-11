@@ -1,6 +1,6 @@
 --!strict
--- Made by tools/products/sync.mjs (the "Bank products" workflow): each car pack's Game Pass id, by
--- pack id. Empty until the passes are made.
+-- Made by tools/products/sync.mjs (the "Bank products" workflow): each car pack's and forever
+-- boost's Game Pass id, by pack / boost id. Empty until the passes are made.
 return {
 	["car-firebolt"] = 2114719497,
 	["car-hayate"] = 2115073402,
@@ -12,4 +12,6 @@ return {
 	["car-sturm"] = 2114585434,
 	["car-thunderjet"] = 2114773380,
 	["car-vanta"] = 2114621391,
+	["pass-coins-forever"] = 2121368307,
+	["pass-xp-forever"] = 2121188308,
 } :: { [string]: number }

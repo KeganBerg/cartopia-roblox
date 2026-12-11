@@ -16,7 +16,7 @@ local Grand = {}
 -- (client/CentreLife, StoreDoorLife, SpeedwayLife, FairCrowd, ClubLife, CampusLife), or they're
 -- open-air venues a building would make no sense of.
 local KEEP: { [string]: boolean } = {
-	gas = true, carwash = true, market = true, motel = true, club = true, stadium = true, funfair = true,
+	gas = true, carwash = true, market = true, motel = true, club = true, stadium = true, funfair = true, trailer = true,
 	academy = true, school = true, highschool = true, university = true,
 	helipad = true, minigolf = true, pool = true, waterpark = true, junkyard = true, busdepot = true,
 	parkade = true, cinema = true, racefab = true,
@@ -183,7 +183,7 @@ local function wing(parent: Instance, cx: number, cz: number, w: number, d: numb
 	gable(parent, cx, cz, 1.2 + h, w, d, math.min(d * 0.45, 9), roof, gold)
 end
 
--- A merged home: a grand manor (main house with a columned porch, wings either side, a garden
+-- A merged home that's still a house: a grand manor (main house with a columned porch, wings either side, a garden
 -- with a path, hedges and lamps; a fountain and gold trim as it levels up).
 local function manor(model: Model, def: any, level: number, W: number, D: number)
 	local wall = lighter(Color3.fromHex(def.color or "#fff3e0"), 0.05)
@@ -287,67 +287,8 @@ local function sign(parent: Instance, size: Vector3, cf: CFrame, text: string, b
 	gui.Parent = board
 end
 
--- A merged business: a flagship store. A glass shop floor with an awning and a big name sign,
--- office floors of window bands above, a parapet, rooftop plant and planters out front.
-local function flagship(model: Model, def: any, level: number, W: number, D: number)
-	local wall = Color3.fromHex(def.color or "#eceff1")
-	local accent = Color3.fromHex(def.roof or "#455a64")
-	local big = math.min(W, D) >= 70
-	local gold = level >= 5
-	local upper = 2 + (if level >= 6 then 1 else 0) + (if big then 2 else 0)
-	local bw = W - 6
-	local bd = math.clamp(D * 0.62, 18, 50)
-	local bz = -(D / 2 - 3 - bd / 2)
-	local front = bz + bd / 2
-	local h = SHOP_FLOOR + upper * STOREY
-	local trim = if (wall.R + wall.G + wall.B) / 3 > 0.75 then darker(wall, 0.25) else lighter(wall, 0.55)
-	part(model, Vector3.new(bw + 0.6, 1, bd + 0.6), CFrame.new(0, 0.5, bz), STONE, Enum.Material.Concrete)
-	part(model, Vector3.new(bw, h, bd), CFrame.new(0, 1 + h / 2, bz), wall, Enum.Material.SmoothPlastic)
-	-- Shop floor: glass bays between pillars and a glass double door in the middle.
-	local bays = math.max(2, math.floor(bw / 9))
-	local step = bw / bays
-	for i = 0, bays - 1 do
-		local x = -bw / 2 + step * (i + 0.5)
-		pane(model, Vector3.new(step - 1.6, SHOP_FLOOR - 3.5, 0.3), CFrame.new(x, 1 + (SHOP_FLOOR - 3.5) / 2 + 0.6, front + 0.2))
-	end
-	for i = 0, bays do
-		local x = -bw / 2 + step * i
-		part(model, Vector3.new(1.2, SHOP_FLOOR, 0.8), CFrame.new(x, 1 + SHOP_FLOOR / 2, front + 0.3), trim, Enum.Material.SmoothPlastic)
-	end
-	part(model, Vector3.new(5, 7.5, 0.4), CFrame.new(0, 1 + 3.75, front + 0.45), darker(accent, 0.35), Enum.Material.SmoothPlastic, { reflect = 0.3 })
-	-- Awning along the front, in the accent colour.
-	part(model, Vector3.new(bw + 1, 3, 3.5), CFrame.new(0, 1 + SHOP_FLOOR - 2.2, front + 1.75) * CFrame.Angles(0, math.pi, 0), accent, Enum.Material.Fabric, { wedge = true })
-	-- The name, big, over the shop floor.
-	local sw = math.min(bw - 4, 46)
-	sign(model, Vector3.new(sw, 4.6, 0.6), CFrame.new(0, 1 + SHOP_FLOOR + 2.8, front + 0.35), def.name, accent, Color3.new(1, 1, 1))
-	-- Office floors: a glass band each, with mullions across the front.
-	for s = 0, upper - 1 do
-		local y = 1 + SHOP_FLOOR + s * STOREY
-		if s > 0 then
-			pane(model, Vector3.new(bw - 3, STOREY - 4, 0.3), CFrame.new(0, y + STOREY / 2, front + 0.15))
-			local n = math.max(2, math.floor((bw - 3) / 7))
-			for i = 1, n - 1 do
-				part(model, Vector3.new(0.6, STOREY - 4, 0.6), CFrame.new(-(bw - 3) / 2 + i * (bw - 3) / n, y + STOREY / 2, front + 0.3), trim, Enum.Material.SmoothPlastic)
-			end
-		end
-		-- Bands round the sides and back (the front's first office floor is behind the sign).
-		for _, sx in { -1, 1 } do
-			pane(model, Vector3.new(0.3, STOREY - 4, bd - 4), CFrame.new(sx * (bw / 2 + 0.15), y + STOREY / 2, bz))
-		end
-		pane(model, Vector3.new(bw - 3, STOREY - 4, 0.3), CFrame.new(0, y + STOREY / 2, bz - bd / 2 - 0.15))
-		part(model, Vector3.new(bw + 0.8, 0.6, bd + 0.8), CFrame.new(0, y + STOREY, bz), trim, Enum.Material.SmoothPlastic)
-	end
-	-- The top: a parapet (gold once levelled up), rooftop plant and a beacon.
-	local top = 1 + h
-	part(model, Vector3.new(bw + 1, 1.6, bd + 1), CFrame.new(0, top + 0.8, bz), if gold then GOLD else trim, if gold then Enum.Material.Foil else Enum.Material.SmoothPlastic, { reflect = if gold then 0.15 else 0 })
-	part(model, Vector3.new(bw - 1, 0.4, bd - 1), CFrame.new(0, top + 1.4, bz), darker(wall, 0.4), Enum.Material.Concrete)
-	part(model, Vector3.new(6, 3, 4), CFrame.new(-bw * 0.25, top + 3, bz - bd * 0.2), Color3.fromHex("#b0bec5"), Enum.Material.Metal)
-	part(model, Vector3.new(4, 2.4, 4), CFrame.new(bw * 0.22, top + 2.6, bz - bd * 0.15), Color3.fromHex("#90a4ae"), Enum.Material.Metal)
-	-- A rooftop sign facing the street.
-	sign(model, Vector3.new(math.min(bw * 0.7, 40), 6, 0.6), CFrame.new(0, top + 5.5, front - 3), def.name, accent, if gold then GOLD else Color3.new(1, 1, 1))
-	part(model, Vector3.new(0.6, 3, 0.6), CFrame.new(-math.min(bw * 0.7, 40) * 0.3, top + 2.5, front - 3.4), LAMP, Enum.Material.Metal)
-	part(model, Vector3.new(0.6, 3, 0.6), CFrame.new(math.min(bw * 0.7, 40) * 0.3, top + 2.5, front - 3.4), LAMP, Enum.Material.Metal)
-	-- Out front: a paved forecourt with planters and lamps.
+-- Out front of a store, apartment block or tower: a paved forecourt with planters and lamps.
+local function forecourt(model: Model, W: number, D: number, bw: number, front: number)
 	local fz = (front + D / 2) / 2
 	local fd = D / 2 - front - 1
 	if fd > 1 then
@@ -360,25 +301,181 @@ local function flagship(model: Model, def: any, level: number, W: number, D: num
 	end
 end
 
--- Whether a merged block of this building gets a new design (not one of the KEEP ones).
-function Grand.has(def: any): boolean
-	if KEEP[def.id] then
-		return false
-	end
-	return def.kind == "house" or def.kind == "business" or def.kind == "parts"
+local function trimOf(wall: Color3): Color3
+	return if (wall.R + wall.G + wall.B) / 3 > 0.75 then darker(wall, 0.25) else lighter(wall, 0.55)
 end
 
--- The new design of a merged block, `w` by `d` studs (w along its front), or nil.
-function Grand.build(def: any, level: number, w: number, d: number): Model?
-	if not Grand.has(def) then
+-- A merged shop: a flagship store. A glass shop floor with an awning and a big name sign, office
+-- floors of window bands above, a parapet, rooftop plant and planters out front. `home`: an
+-- apartment block instead (Apartments, Row Houses, Lofts…): a lobby door under a canopy, framed
+-- windows and balconies, a roof garden, and only a small name plaque.
+local function flagship(model: Model, def: any, level: number, W: number, D: number, name: string, home: boolean)
+	local wall = Color3.fromHex(def.color or "#eceff1")
+	local accent = Color3.fromHex(def.roof or "#455a64")
+	local big = math.min(W, D) >= 70
+	local gold = level >= 5
+	local upper = 2 + (if level >= 6 then 1 else 0) + (if big then 2 else 0)
+	local bw = W - 6
+	local bd = math.clamp(D * 0.62, 18, 50)
+	local bz = -(D / 2 - 3 - bd / 2)
+	local front = bz + bd / 2
+	local ground = if home then STOREY else SHOP_FLOOR
+	local h = ground + upper * STOREY
+	local trim = trimOf(wall)
+	local mat = if def.id == "townhouse" then Enum.Material.Brick else Enum.Material.SmoothPlastic
+	part(model, Vector3.new(bw + 0.6, 1, bd + 0.6), CFrame.new(0, 0.5, bz), STONE, Enum.Material.Concrete)
+	part(model, Vector3.new(bw, h, bd), CFrame.new(0, 1 + h / 2, bz), wall, mat)
+	if home then
+		-- Lobby: a door under a canopy, framed windows either side, the name on a plaque.
+		local up = CFrame.new(0, 1, 0)
+		for _, sx in { -1, 1 } do
+			local wx = (bw / 2 + 4) / 2
+			windowRow(model, up * CFrame.new(sx * wx, 0, front) * CFrame.Angles(0, math.pi, 0), bw / 2 - 5, 1, 0, STOREY, 6.5)
+		end
+		part(model, Vector3.new(5, 8, 0.4), CFrame.new(0, 1 + 4, front + 0.15), DOOR, Enum.Material.WoodPlanks)
+		pane(model, Vector3.new(3.6, 5, 0.3), CFrame.new(0, 1 + 4.2, front + 0.4))
+		part(model, Vector3.new(9, 0.6, 5), CFrame.new(0, 1 + 8.8, front + 2.5), accent, Enum.Material.SmoothPlastic)
+		for _, sx in { -1, 1 } do
+			part(model, Vector3.new(0.5, 8.5, 0.5), CFrame.new(sx * 4, 1 + 4.25, front + 4.6), LAMP, Enum.Material.Metal)
+		end
+		sign(model, Vector3.new(math.min(bw * 0.5, 22), 2.6, 0.4), CFrame.new(0, 1 + 8.8 + 1.8, front + 0.25), name, accent, Color3.new(1, 1, 1))
+		for s = 0, upper - 1 do
+			local y = 1 + ground + s * STOREY
+			windowRow(model, CFrame.new(0, y, front) * CFrame.Angles(0, math.pi, 0), bw - 2, 1, 0, STOREY, 6.5)
+			-- A balcony along the middle of the front.
+			part(model, Vector3.new(bw * 0.6, 0.5, 3), CFrame.new(0, y + 0.25, front + 1.5), trim, Enum.Material.SmoothPlastic)
+			part(model, Vector3.new(bw * 0.6, 1.8, 0.25), CFrame.new(0, y + 1.4, front + 2.9), LAMP, Enum.Material.Metal, { transparency = 0.1 })
+		end
+		local sides = CFrame.new(0, 1, 0)
+		windowRow(model, sides * CFrame.new(-bw / 2, 0, bz) * CFrame.Angles(0, -math.pi / 2, 0), bd - 4, upper + 1, 0, STOREY, 8)
+		windowRow(model, sides * CFrame.new(bw / 2, 0, bz) * CFrame.Angles(0, math.pi / 2, 0), bd - 4, upper + 1, 0, STOREY, 8)
+		windowRow(model, sides * CFrame.new(0, 0, bz - bd / 2), bw - 2, upper + 1, 0, STOREY, 8, true)
+		for s = 1, upper do
+			part(model, Vector3.new(bw + 0.8, 0.6, bd + 0.8), CFrame.new(0, 1 + ground + s * STOREY - STOREY, bz), trim, Enum.Material.SmoothPlastic)
+		end
+	else
+		-- Shop floor: glass bays between pillars and a glass double door in the middle.
+		local bays = math.max(2, math.floor(bw / 9))
+		local step = bw / bays
+		for i = 0, bays - 1 do
+			local x = -bw / 2 + step * (i + 0.5)
+			pane(model, Vector3.new(step - 1.6, SHOP_FLOOR - 3.5, 0.3), CFrame.new(x, 1 + (SHOP_FLOOR - 3.5) / 2 + 0.6, front + 0.2))
+		end
+		for i = 0, bays do
+			local x = -bw / 2 + step * i
+			part(model, Vector3.new(1.2, SHOP_FLOOR, 0.8), CFrame.new(x, 1 + SHOP_FLOOR / 2, front + 0.3), trim, Enum.Material.SmoothPlastic)
+		end
+		part(model, Vector3.new(5, 7.5, 0.4), CFrame.new(0, 1 + 3.75, front + 0.45), darker(accent, 0.35), Enum.Material.SmoothPlastic, { reflect = 0.3 })
+		-- Awning along the front, in the accent colour.
+		part(model, Vector3.new(bw + 1, 3, 3.5), CFrame.new(0, 1 + SHOP_FLOOR - 2.2, front + 1.75) * CFrame.Angles(0, math.pi, 0), accent, Enum.Material.Fabric, { wedge = true })
+		-- The name, big, over the shop floor.
+		local sw = math.min(bw - 4, 46)
+		sign(model, Vector3.new(sw, 4.6, 0.6), CFrame.new(0, 1 + SHOP_FLOOR + 2.8, front + 0.35), name, accent, Color3.new(1, 1, 1))
+		-- Office floors: a glass band each, with mullions across the front.
+		for s = 0, upper - 1 do
+			local y = 1 + SHOP_FLOOR + s * STOREY
+			if s > 0 then
+				pane(model, Vector3.new(bw - 3, STOREY - 4, 0.3), CFrame.new(0, y + STOREY / 2, front + 0.15))
+				local n = math.max(2, math.floor((bw - 3) / 7))
+				for i = 1, n - 1 do
+					part(model, Vector3.new(0.6, STOREY - 4, 0.6), CFrame.new(-(bw - 3) / 2 + i * (bw - 3) / n, y + STOREY / 2, front + 0.3), trim, Enum.Material.SmoothPlastic)
+				end
+			end
+			-- Bands round the sides and back (the front's first office floor is behind the sign).
+			for _, sx in { -1, 1 } do
+				pane(model, Vector3.new(0.3, STOREY - 4, bd - 4), CFrame.new(sx * (bw / 2 + 0.15), y + STOREY / 2, bz))
+			end
+			pane(model, Vector3.new(bw - 3, STOREY - 4, 0.3), CFrame.new(0, y + STOREY / 2, bz - bd / 2 - 0.15))
+			part(model, Vector3.new(bw + 0.8, 0.6, bd + 0.8), CFrame.new(0, y + STOREY, bz), trim, Enum.Material.SmoothPlastic)
+		end
+	end
+	-- The top: a parapet (gold once levelled up), then a rooftop sign and plant for a shop, a roof
+	-- garden for homes.
+	local top = 1 + h
+	part(model, Vector3.new(bw + 1, 1.6, bd + 1), CFrame.new(0, top + 0.8, bz), if gold then GOLD else trim, if gold then Enum.Material.Foil else Enum.Material.SmoothPlastic, { reflect = if gold then 0.15 else 0 })
+	part(model, Vector3.new(bw - 1, 0.4, bd - 1), CFrame.new(0, top + 1.4, bz), darker(wall, 0.4), Enum.Material.Concrete)
+	if home then
+		for _, sx in { -1, 1 } do
+			part(model, Vector3.new(bw * 0.3, 2, 3), CFrame.new(sx * bw * 0.22, top + 2.4, bz + bd * 0.2), HEDGE, Enum.Material.LeafyGrass)
+		end
+		part(model, Vector3.new(8, 3, 6), CFrame.new(0, top + 3, bz - bd * 0.2), trim, Enum.Material.SmoothPlastic)
+	else
+		part(model, Vector3.new(6, 3, 4), CFrame.new(-bw * 0.25, top + 3, bz - bd * 0.2), Color3.fromHex("#b0bec5"), Enum.Material.Metal)
+		part(model, Vector3.new(4, 2.4, 4), CFrame.new(bw * 0.22, top + 2.6, bz - bd * 0.15), Color3.fromHex("#90a4ae"), Enum.Material.Metal)
+		local rw = math.min(bw * 0.7, 40)
+		sign(model, Vector3.new(rw, 6, 0.6), CFrame.new(0, top + 5.5, front - 3), name, accent, if gold then GOLD else Color3.new(1, 1, 1))
+		part(model, Vector3.new(0.6, 3, 0.6), CFrame.new(-rw * 0.3, top + 2.5, front - 3.4), LAMP, Enum.Material.Metal)
+		part(model, Vector3.new(0.6, 3, 0.6), CFrame.new(rw * 0.3, top + 2.5, front - 3.4), LAMP, Enum.Material.Metal)
+	end
+	forecourt(model, W, D, bw, front)
+end
+
+-- Homes that stay houses when merged become a manor; these multi-home names become an apartment
+-- block instead (data.ts levelName / growth.ts GROWTH).
+local BLOCK_NAMES = { "Apartments", "Row Houses", "Fourplex", "Lofts", "Terrace", "Court", "Lane", "Residences", "Condos", "Townhouse", "Duplex" }
+
+-- Which design a merged building gets: "tower" (its level is a tower: by name, or a model much
+-- taller than its lot is wide), "manor", "apartments" or "store"; nil keeps the grown model.
+-- `name`: its name at this level (data.levelName), `single`: one building's model height (studs).
+function Grand.style(def: any, name: string, single: number): string?
+	if KEEP[def.id] or not (def.kind == "house" or def.kind == "business" or def.kind == "parts") then
+		return nil
+	end
+	local lot = math.max(def.w or 1, def.h or 1) * 20
+	if string.find(name, "Tower") or string.find(name, "Supertall") or single >= lot * 2.2 then
+		return "tower"
+	end
+	if def.kind ~= "house" then
+		return if def.id == "haunted" then "manor" else "store"
+	end
+	for _, n in BLOCK_NAMES do
+		if string.find(name, n) then
+			return "apartments"
+		end
+	end
+	return "manor"
+end
+
+-- Whether a merged block of this building can get a new design (not one of the KEEP ones).
+function Grand.has(def: any): boolean
+	return Grand.style(def, def.name, 0) ~= nil
+end
+
+-- One building's model height (studs), from its parts as Catalog.MODELS lists them.
+function Grand.height(parts: { { any } }?): number
+	local top = 0
+	for _, p in parts or {} do
+		top = math.max(top, (p[3] :: number) + (p[10] :: number) / 2)
+	end
+	return top
+end
+
+-- The new design of a merged block, `w` by `d` studs (w along its front), or nil to keep the
+-- grown model. `name`: the building's name at this level; `single`: one building's model height.
+function Grand.build(def: any, level: number, w: number, d: number, name: string?, single: number?): Model?
+	local title = name or def.name
+	local style = Grand.style(def, title, single or 0)
+	-- A tower keeps the game's own tower model, grown to the block (the Sky Tower, Pizza Tower...
+	-- exactly as designed; Kegan 2026-12-11: "it needs to be exact"). Tall buildings read right
+	-- grown; it's the low ones whose doors and fences dwarfed the townspeople.
+	if not style or style == "tower" then
 		return nil
 	end
 	local model = Instance.new("Model")
 	model.Name = `grand:{def.id}`
-	if def.kind == "house" or def.id == "haunted" then
+	if style == "manor" then
 		manor(model, def, level, w, d)
+		if def.id == "cabin" then
+			-- A log lodge: wooden walls.
+			local wall = lighter(Color3.fromHex(def.color), 0.05)
+			for _, p in model:GetDescendants() do
+				if p:IsA("BasePart") and p.Color == wall and p.Material == Enum.Material.SmoothPlastic then
+					p.Material = Enum.Material.WoodPlanks
+				end
+			end
+		end
 	else
-		flagship(model, def, level, w, d)
+		flagship(model, def, level, w, d, title, style == "apartments")
 	end
 	model.WorldPivot = CFrame.new()
 	return model

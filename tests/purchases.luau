@@ -75,6 +75,23 @@ local function productOf(id)
 end
 
 return function(test)
+	test("purchases: a renamed pack's product is found by its new or its old name", function()
+		local PackNames = require("../src/shared/PackNames")
+		local packs = PackNames.apply(require(G .. "bucksPacks"))
+		local tanker
+		for _, pack in packs.ALL_PACKS do
+			if pack.id == "tanker" then
+				tanker = pack
+			end
+		end
+		assert(tanker.name == "Tanker of Gems", "new name on the pack")
+		for _, name in { "Golden Tanker", "Tanker of Gems" } do
+			local p = Purchases.new(Towns.new(require(G .. "store"), function() return NOW end), require(G .. "store"), packs, function() return true end)
+			p:setProducts({ { name = name, product = 77, robux = 10000 } })
+			assert(p.byProduct[77] == "tanker", `found by {name}`)
+		end
+	end)
+
 	test("purchases: a gem pack pays its gems, coins and parts for the level, once", function()
 		local p, towns, disk = setup()
 		local before = towns:save(1)

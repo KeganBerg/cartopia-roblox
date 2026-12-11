@@ -1075,6 +1075,18 @@ do
 	for i, p in emu.require(G.bucksPacks).CAR_PACKS do
 		table.insert(passes, { id = p.id, pass = 9000 + i, robux = math.floor(p.price * 80 + 0.5) })
 	end
+	-- The Store's boosts (shared/BoostShop): products and passes at their listed prices.
+	local boostDesk = emu.require(SSS.Server.Boosts).new()
+	bankDesk.boosts = boostDesk
+	boostDesk:load(1, nil)
+	for i, it in emu.require(game:GetService("ReplicatedStorage").Shared.BoostShop).ITEMS do
+		if it.kind == "pass" then
+			table.insert(passes, { id = it.id, pass = 9500 + i, robux = it.robux })
+		else
+			table.insert(list, { name = it.name, product = 500 + i, robux = it.robux })
+		end
+	end
+	bankDesk:setProducts(list)
 	bankDesk:setPasses(passes)
 	bankDesk:load(1, {})
 end
@@ -1715,6 +1727,85 @@ local function shot(name, world, w, h)
 	local at = cf.Position + cf.LookVector * 50
 	fs.writeFile(`build/shot-{name}-cam.json`, serde.encode("json", { from = { cf.Position.X, cf.Position.Y, cf.Position.Z }, at = { at.X, at.Y, at.Z }, fov = cam.FieldOfView }))
 end
+-- A stack in the Inventory places one after another: after each copy, placing goes on with the
+-- next (the hint counts what's left) until none are left, then it ends in Move as before.
+do
+	local Placement = emu.require(client.Placement)
+	hud.ctx.close()
+	Placement.cancel()
+	local spots = {}
+	towns:_with(1, function()
+		local s = store.useGame.getState()
+		local stored = table.clone(s.stored or {})
+		for i = 1, 4 do
+			table.insert(stored, { uid = `stack{i}`, def = "house", x = 0, z = 0 })
+		end
+		store.useGame.setState({ stored = stored })
+	end)
+	signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+	local s = towns:snapshot(1).save
+	for tz = -20, 30, 3 do
+		for tx = -20, 30, 3 do
+			if #spots < 4 and store.canPlace(s, "house", tx, tz, nil) then
+				-- (Three apart, so the spots found here don't overlap one another.)
+				table.insert(spots, { tx, tz })
+			end
+		end
+	end
+	hud.openPanel("inventory")
+	local placeButton
+	for _, d in hud.gui:GetDescendants() do
+		if d:IsA("GuiButton") then
+			local l = d:FindFirstChildWhichIsA("TextLabel", true)
+			if (l and l.Text == "Place") or (d:IsA("TextButton") and d.Text == "Place") then
+				placeButton = d
+			end
+		end
+	end
+	local hintOf = function()
+		local bar = hud.gui:FindFirstChild("EditBar", true)
+		local h = bar and bar:FindFirstChild("Hint", true)
+		local l = h and h:FindFirstChildWhichIsA("TextLabel", true)
+		return if l then l.Text else ""
+	end
+	if not placeButton then
+		bad += 1
+		print("[stack] no Place button in the Inventory")
+	else
+		signalFor(placeButton, "Activated"):Fire()
+		shot("m-stack-1", game.Workspace)
+		local placed = 0
+		for i, at in spots do
+			local mode0, def0 = Placement.mode()
+			if mode0 ~= "place" or def0 ~= "house" then
+				bad += 1
+				print(`[stack] copy {i}: not placing a house (mode {mode0})`)
+				break
+			end
+			print(`[stack] copy {i}: hint "{hintOf()}"`)
+			Placement._placeTile(at[1], at[2], nil)
+			signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+			placed += 1
+			if i == 2 then
+				shot("m-stack-2", game.Workspace)
+			end
+		end
+		local left = 0
+		for _, b in towns:snapshot(1).save.stored or {} do
+			if b.def == "house" then
+				left += 1
+			end
+		end
+		local modeEnd = Placement.mode()
+		print(`[stack] placed {placed}, {left} houses left, mode now {modeEnd}`)
+		if placed ~= 4 or left ~= 0 or modeEnd ~= "move" then
+			bad += 1
+			print("[stack] PROBLEM: the stack didn't place in a row")
+		end
+		shot("m-stack-done", game.Workspace)
+	end
+	Placement.cancel()
+end
 -- Walk: the camera follows the avatar, and the second press brings the town view back.
 do
 	hud.ctx.close()
@@ -1727,6 +1818,15 @@ do
 		local data = emu.require(RS.Shared.Game.data)
 		towns:_with(1, function()
 			store.useGame.setState({ coins = 4215, bucks = 145, parts = 35, deals = { day = "2000-01-01", used = {} }, season = { n = data.seasonNumber(NOW), stars = 45, claimed = { 0, 1 } } })
+			-- SEASON_STARS=n: the Star Pass with n stars, every tier reached taken but the last two.
+			local stars = tonumber(process.env.SEASON_STARS)
+			if stars then
+				local claimed = {}
+				for i = 0, stars // data.STARS_PER_TIER - 3 do
+					table.insert(claimed, i)
+				end
+				store.useGame.setState({ season = { n = data.seasonNumber(NOW), stars = stars, claimed = claimed } })
+			end
 		end)
 		signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
 		-- The coin, gem and parts pills, whatever this point of the run hides.
@@ -2001,6 +2101,31 @@ do
 			end
 			-- (Lune never fires DescendantAdded: raise the menu's cards as Roblox would.)
 			emu.require(client.Ui).liftAll(hud.gui)
+			-- The Star Pass fits its tier chips and street to their real sizes: give them those.
+			if name == "season" then
+				local rel = {}
+				Gui.onNode = function(g, n)
+					rel[idOf(g)] = n
+				end
+				Gui.dump(hud.gui, pw or 1280, ph or 800)
+				Gui.onNode = nil
+				for _, d in hud.gui:GetDescendants() do
+					local n = d:IsA("GuiObject") and rel[idOf(d)]
+					if n then
+						d.AbsoluteSize = roblox.Vector2.new(n.abs[3], n.abs[4])
+					end
+				end
+				emu.require(client.Panels.Season).resized()
+				-- SEASON_AT=n: then tier n's chip tapped, to look along the road.
+				local at = process.env.SEASON_AT and hud.gui:FindFirstChild(`Tier{process.env.SEASON_AT}`, true)
+				local face = at and at:FindFirstChildWhichIsA("TextButton", true)
+				if face then
+					signalFor(face, "Activated"):Fire()
+				end
+				for _ = 1, 60 do
+					renderSteps.StarPass(1 / 30)
+				end
+			end
 			shot(`m-{p}`, nil, pw, ph)
 			-- CAR_DRAG=1: the garage's car dragged round and tilted, then zoomed out with the wheel.
 			if name == "cars" and process.env.CAR_DRAG then
@@ -2011,30 +2136,52 @@ do
 					end
 				end
 				assert(vp, "the garage's car can't be dragged")
+				local UIS = game:GetService("UserInputService")
+				local RS = game:GetService("RunService")
 				-- (The emulator has no car library: a stand-in body and camera, as the library brings.)
 				local cam = vp:FindFirstChildOfClass("Camera")
 				if not cam then
 					local body = Instance.new("Model")
 					local box = Instance.new("Part")
-					box.Size = roblox.Vector3.new(4, 1.4, 8)
+					box.Size = roblox.Vector3.new(8, 1.6, 4)
+					box.Color = roblox.Color3.fromHex("#2f7dd1")
+					box.CFrame = roblox.CFrame.new(0, 0.3, 0)
 					box.Parent = body
+					local top = Instance.new("Part")
+					top.Size = roblox.Vector3.new(4, 1.2, 3.4)
+					top.Color = roblox.Color3.fromHex("#9fd3ff")
+					top.CFrame = roblox.CFrame.new(-0.4, 1.7, 0)
+					top.Parent = body
+					for _, w in { { 2.6, 2 }, { -2.6, 2 }, { 2.6, -2 }, { -2.6, -2 } } do
+						local wheel = Instance.new("Part")
+						wheel.Shape = roblox.Enum.PartType.Cylinder
+						wheel.Size = roblox.Vector3.new(0.8, 2, 2)
+						wheel.Color = roblox.Color3.fromHex("#222222")
+						wheel.CFrame = roblox.CFrame.new(w[1], -0.5, w[2]) * roblox.CFrame.Angles(0, math.pi / 2, 0)
+						wheel.Parent = body
+					end
 					body.Parent = vp
 					cam = Instance.new("Camera")
-					cam.CFrame = roblox.CFrame.lookAt(roblox.Vector3.new(14, 10, 16), roblox.Vector3.zero)
+					cam.FieldOfView = 30
+					local r = 9.6 / 2
+					cam.CFrame = roblox.CFrame.lookAt(roblox.Vector3.new(1, 0.75, 1.15).Unit * r * 3.6, roblox.Vector3.zero)
 					cam.Parent = vp
 				end
+				signalFor(RS, "RenderStepped"):Fire(1 / 60)
+				shot(`m-{p}-stage`, nil, pw, ph)
 				local before = cam.CFrame
 				local MB1, MOVE, WHEEL = roblox.Enum.UserInputType.MouseButton1, roblox.Enum.UserInputType.MouseMovement, roblox.Enum.UserInputType.MouseWheel
-				local UIS = game:GetService("UserInputService")
-				local RS = game:GetService("RunService")
+				-- Zoomed out first (from where it starts), then dragged round and tilted.
+				for _ = 1, 6 do
+					signalFor(vp, "InputChanged"):Fire({ UserInputType = WHEEL, Position = roblox.Vector3.new(500, 300, -1) })
+				end
+				signalFor(RS, "RenderStepped"):Fire(1 / 60)
+				shot(`m-{p}-zoomed`, nil, pw, ph)
 				local press = { UserInputType = MB1, Position = roblox.Vector3.new(500, 300, 0) }
 				signalFor(vp, "InputBegan"):Fire(press)
 				signalFor(UIS, "InputChanged"):Fire({ UserInputType = MOVE, Position = roblox.Vector3.new(700, 360, 0) })
 				signalFor(RS, "RenderStepped"):Fire(1 / 60)
 				signalFor(UIS, "InputEnded"):Fire(press)
-				for _ = 1, 4 do
-					signalFor(vp, "InputChanged"):Fire({ UserInputType = WHEEL, Position = roblox.Vector3.new(500, 300, -1) })
-				end
 				signalFor(RS, "RenderStepped"):Fire(1 / 60)
 				local after = cam.CFrame
 				print(`car view moved {math.floor((after.Position - before.Position).Magnitude * 10) / 10} studs`)
@@ -2580,6 +2727,21 @@ do
 	Emu.tradeView = nil
 	hud.ctx.close()
 	print("trades: lobby and a trade drawn")
+end
+-- The Robux Store's four tabs (client/Bank), with a 2x Coins boost running.
+-- (Pictures only with SHOTS=1 or SHOTS_ONLY=panel-store.)
+do
+	local only = process.env.SHOTS_ONLY
+	if SHOTS or (only and string.sub("panel-store", 1, #only) == only) then
+		game:GetService("Players").LocalPlayer:SetAttribute("Boosts", "1453,0,0,1")
+		for _, tab in { "featured", "boosts", "luck", "bank", "carpacks" } do
+			hud.ctx.close()
+			hud.openPanel("store", tab)
+			Emu.resumeWaits()
+			shot(`panel-store-{tab}`, nil)
+		end
+		hud.ctx.close()
+	end
 end
 if SHOTS then
 	for _, p in { "shop", "goals", "menu", "cars" } do
@@ -4946,13 +5108,21 @@ do
 	end)
 	local streetCam = street and street:FindFirstChildOfClass("Camera")
 	assert(streetCam, "no street on the Star Pass")
-	local signs = 0
+	-- The nearest arches' signs show, and never on top of each other (further ones up the road,
+	-- where the arches close in, wait until they're clear).
+	local signs, boxes = 0, {}
 	for _, d in hud.gui:GetDescendants() do
 		if d.Name:match("^Sign%d+$") and d.Visible then
 			signs += 1
+			local k = d:FindFirstChildOfClass("UIScale").Scale
+			local x, y = d.Position.X.Offset, d.Position.Y.Offset
+			for _, b in boxes do
+				assert(not (x - 64 * k < b[3] and x + 64 * k > b[1] and y - 38 * k < b[4] and y + 38 * k > b[2]), `{d.Name} overlaps {b[5]}`)
+			end
+			table.insert(boxes, { x - 64 * k, y - 38 * k, x + 64 * k, y + 38 * k, d.Name })
 		end
 	end
-	assert(signs >= 3, `only {signs} arch signs in view`)
+	assert(signs >= 2, `only {signs} arch signs in view`)
 	local root = hud.gui:FindFirstChild("Root")
 	if SHOTS then
 		shot("season", nil)

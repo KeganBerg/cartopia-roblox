@@ -1,7 +1,8 @@
 --!strict
 -- How a car drives out in the world (client/CarDrive): speed that builds and fades instead of
--- jumping, brakes, reverse, and steering that turns the car round its back wheels like a real
--- one, tighter when slow and gentler when fast. Plain maths, so tests/drive.luau can check it.
+-- jumping, brakes, reverse, and steering that bites quickly but rolls smoothly into and out of
+-- turns: a tight circle when slow, a natural swing at speed that eases for the fastest cars. Plain maths, so
+-- tests/drive.luau can check it.
 --
 -- Distances are studs: the cars are drawn at 0.8 scale (server/Drive.SCALE), about 27 studs long.
 
@@ -16,11 +17,24 @@ CarFeel.BRAKE = 75 -- braking
 CarFeel.COAST = 9 -- slowing with nothing pressed
 CarFeel.OVER = 22 -- slowing back to the top speed after a boost ends
 CarFeel.WHEELBASE = 16
-CarFeel.STEER_SLOW = math.rad(38) -- front wheels' lock when slow...
-CarFeel.STEER_FAST = math.rad(9) -- ...and at top speed
-CarFeel.STEER_IN = 4.5 -- how fast the wheel turns in (lock fractions a second)
-CarFeel.STEER_OUT = 7 -- and back to straight when let go
-CarFeel.MAX_TURN = 1.7 -- the fastest the car swings round, radians a second
+CarFeel.STEER_SLOW = math.rad(38) -- front wheels' drawn lock when slow...
+CarFeel.STEER_FAST = math.rad(9) -- ...and at top speed (only how the wheels look)
+CarFeel.STEER_IN = 5.5 -- how fast the wheel turns in (lock fractions a second; full in ~0.18 s)
+CarFeel.STEER_OUT = 8 -- and back to straight when let go, or flicked the other way
+-- How fast the car swings round at full lock (arcade, snappy): slow, it turns round a tight
+-- circle (TURN_RADIUS studs, never on the spot); from TURN_PEAK_SPEED it swings TURN_PEAK
+-- radians a second, easing to TURN_TOP at TURN_TOP_SPEED and past it, so fast cars still corner.
+CarFeel.TURN_RADIUS = 14
+CarFeel.TURN_PEAK = 1.4 -- about 80 degrees a second
+CarFeel.TURN_PEAK_SPEED = 28
+CarFeel.TURN_TOP = 0.95 -- about 55 degrees a second at full speed
+CarFeel.TURN_TOP_SPEED = 110
+-- Never less than the old wheel-angle model gave at speed (boosting supercars kept their bite).
+CarFeel.TURN_FLOOR = math.tan(math.rad(9)) / 16 -- radians a second for each stud a second
+CarFeel.MAX_TURN = CarFeel.TURN_PEAK -- the fastest the car ever swings round, radians a second
+-- The car's swing has weight: it follows the wheel this fast (each second), so it rolls into a
+-- turn and out of it smoothly instead of snapping round (organic, not robotic).
+CarFeel.TURN_EASE = 7
 
 -- Each car's own top speed and pull come from its PI (performance index: the number on its card,
 -- upgrades and mods included), so a starter car is slower than a supercar. A straight line from
@@ -43,6 +57,15 @@ function CarFeel.tune(pi: number?): Tune
 		top = math.clamp(CarFeel.TOP_LOW + (CarFeel.TOP_HIGH - CarFeel.TOP_LOW) * t, CarFeel.TOP_MIN, CarFeel.TOP_MAX),
 		accel = math.clamp(CarFeel.ACCEL_LOW + (CarFeel.ACCEL_HIGH - CarFeel.ACCEL_LOW) * t, CarFeel.ACCEL_MIN, CarFeel.ACCEL_MAX),
 	}
+end
+
+-- At full lock and this speed (studs a second), how fast the car swings round (radians a second).
+function CarFeel.turnRate(speed: number): number
+	speed = math.abs(speed)
+	local low = speed / CarFeel.TURN_RADIUS
+	local t = math.clamp((speed - CarFeel.TURN_PEAK_SPEED) / (CarFeel.TURN_TOP_SPEED - CarFeel.TURN_PEAK_SPEED), 0, 1)
+	local high = CarFeel.TURN_PEAK + (CarFeel.TURN_TOP - CarFeel.TURN_PEAK) * t
+	return math.min(low, math.max(high, math.min(speed * CarFeel.TURN_FLOOR, CarFeel.MAX_TURN)))
 end
 
 export type State = {
@@ -102,10 +125,11 @@ function CarFeel.step(s: State, dt: number, throttle: number, steer: number, boo
 	-- The wheel turns in and back at a steady rate, so a key press doesn't snap the car round.
 	local rate = if math.abs(steer) > math.abs(s.steer) and steer * s.steer >= 0 then CarFeel.STEER_IN else CarFeel.STEER_OUT
 	local wheel = toward(s.steer, steer, rate * dt)
-	local t = math.clamp(math.abs(speed) / CarFeel.TOP, 0, 1)
-	local lock = CarFeel.STEER_SLOW + (CarFeel.STEER_FAST - CarFeel.STEER_SLOW) * t
-	local turn = speed / CarFeel.WHEELBASE * math.tan(wheel * lock)
-	turn = math.clamp(turn, -CarFeel.MAX_TURN, CarFeel.MAX_TURN)
+	local want = math.sign(speed) * CarFeel.turnRate(math.abs(speed)) * wheel
+	local turn = s.turn + (want - s.turn) * (1 - math.exp(-CarFeel.TURN_EASE * dt))
+	if math.abs(turn) < 1e-4 and want == 0 then
+		turn = 0
+	end
 
 	return { speed = speed, steer = wheel, accel = if dt > 0 then (speed - before) / dt else 0, turn = turn }
 end

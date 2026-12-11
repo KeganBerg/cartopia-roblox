@@ -66,8 +66,8 @@ end
 local function pitLine(e: { time: number, grade: string, react: number, slips: number }): string
 	local emoji = if e.grade == "perfect" then "🎯" elseif e.grade == "good" then "👍" else "😬"
 	local words = if e.grade == "perfect" then "Perfect stop" elseif e.grade == "good" then "Good stop" else "Pushed"
-	local slips = if e.slips > 0 then ` · {e.slips} slip{if e.slips > 1 then "s" else ""}` else ""
-	return `⏱ {string.format("%.1f", e.time)}s · {emoji} {words} · ⚡ {string.format("%.2f", e.react)}s{slips}`
+	local slips = if e.slips > 0 then `   {e.slips} slip{if e.slips > 1 then "s" else ""}` else ""
+	return `⏱ {string.format("%.1f", e.time)}s   {emoji} {words}   ⚡ {string.format("%.2f", e.react)}s{slips}`
 end
 Pit.line = pitLine
 

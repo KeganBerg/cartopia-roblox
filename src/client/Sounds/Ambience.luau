@@ -1,7 +1,8 @@
 --!strict
 -- The town's sounds under the music: a bed for the season and the time of day (Kegan's recordings
--- of the web game's lib/ambience.ts soundscape: birds and traffic by day, crickets and owls at
--- night), which turns to rain, a storm, wind or snow with the weather, and thunder on a strike.
+-- of the web game's lib/ambience.ts soundscape: traffic by day, crickets at night; the synthesised
+-- birds were taken out by tools/audio/debird.py, and Birds plays real recorded ones), which
+-- turns to rain, a storm, wind or snow with the weather, and thunder on a strike.
 --
 -- Each season's beds are one uploaded sprite (tools/audio/build.mjs): "day-calm", "night-rain",
 -- "day-storm" (summer), "day-wind" (fall), "night-snow" (winter)... They all loop at once and
@@ -27,6 +28,7 @@ local weather = require(Game:WaitForChild("weather")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local Mixer = require(script.Parent.Mixer)
 local Sfx = require(script.Parent.Sfx)
+local Birds = require(script.Parent.Birds)
 
 local Ambience = {}
 
@@ -106,6 +108,7 @@ function Ambience.start()
 			end
 		end
 	end
+	Birds.start(Catalog.SEASON)
 	weather.onThunder(function(delay: number, loud: number)
 		Ambience.thunder(loud, delay)
 	end)
@@ -115,6 +118,7 @@ function Ambience.start()
 		-- Quiet while held, and half under Rave Mode; fades in and out over about a second.
 		level += ((if on then (if rave then 0.5 else 1) else 0) - level) * (1 - math.exp(-dt / 0.8))
 		if level < 0.001 then
+			Birds.update(dt, 0, 0, 0)
 			if started then
 				for _, b in beds do
 					b.sound.Volume = 0
@@ -145,6 +149,7 @@ function Ambience.start()
 			-- Equal-power cross-fades, so the town doesn't dip halfway through one.
 			b.sound.Volume = level * math.sqrt(share)
 		end
+		Birds.update(dt, level, night, mix.calm)
 	end)
 end
 

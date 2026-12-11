@@ -36,6 +36,7 @@ export type Record = {
 	played: number, -- seconds played, for Rookie Luck (counted only up to ROOKIE_SECONDS)
 	raceDay: number?, -- the day of the race-win potions below
 	raceWins: number, -- Lucky Potions from race wins that day
+	paid: { [string]: number }, -- Robux luck-pack potions already put in `potions` (claimPaid)
 }
 
 export type Grant = { dupe: boolean, coins: number?, bucks: number?, color: string? }
@@ -125,6 +126,13 @@ function Rolls.clean(raw: any): Record
 		played = if t.played == nil and raw ~= nil then RollOdds.ROOKIE_SECONDS else count(t.played, RollOdds.ROOKIE_SECONDS),
 		raceDay = if type(t.raceDay) == "number" then t.raceDay else nil,
 		raceWins = count(t.raceWins, RollOdds.RACE_POTIONS),
+		paid = (function()
+			local paid = {}
+			for _, p in RollOdds.POTIONS do
+				paid[p.id] = count(type(t.paid) == "table" and t.paid[p.id], 1e9)
+			end
+			return paid
+		end)(),
 	}
 end
 
@@ -235,6 +243,33 @@ function Rolls.give(self: Rolls, userId: number, id: string, n: number?): boolea
 	self.dirty[userId] = true
 	self.mods.changed(userId, rec)
 	return true
+end
+
+-- Potions bought with Robux (server/Boosts keeps every one ever bought, by potion id, with the
+-- town's save and its receipts): hands over the ones this record hasn't had yet. What was handed
+-- over is kept in the same record as the potions, so each is given exactly once, even across
+-- servers. Returns how many were given (0 if the player isn't loaded).
+function Rolls.claimPaid(self: Rolls, userId: number, bought: { [string]: number }?): number
+	local rec = self.records[userId]
+	if not rec or type(bought) ~= "table" then
+		return 0
+	end
+	local given = 0
+	for _, p in RollOdds.POTIONS do
+		local total = bought[p.id]
+		if type(total) == "number" and total > (rec.paid[p.id] or 0) then
+			local n = math.floor(total) - (rec.paid[p.id] or 0)
+			rec.potions[p.id] = math.min(rec.potions[p.id] + n, 9999)
+			rec.paid[p.id] = math.floor(total)
+			given += n
+		end
+	end
+	if given > 0 then
+		self.dirty[userId] = true
+		self:flush(userId)
+		self.mods.changed(userId, rec)
+	end
+	return given
 end
 
 -- A race won: a Lucky Potion, up to RACE_POTIONS a day. Returns true if one was given.

@@ -277,6 +277,7 @@ function Park.play(ctx: any)
 	local cam = workspace.CurrentCamera
 	local oldType, oldCf, oldFov = cam.CameraType, cam.CFrame, cam.FieldOfView
 	TownCamera.setPaused(true)
+	local endSky = Kit.sky(40, 140)
 	cam.CameraType = Enum.CameraType.Scriptable
 	cam.FieldOfView = FOV
 	local eyeAt: Vector3? = nil
@@ -384,6 +385,7 @@ function Park.play(ctx: any)
 		RunService:UnbindFromRenderStep("ArcadePark")
 		drive.destroy()
 		world:Destroy()
+		endSky()
 		cam.CameraType = oldType
 		cam.CFrame = oldCf
 		cam.FieldOfView = oldFov

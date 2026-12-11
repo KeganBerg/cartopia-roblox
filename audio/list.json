@@ -278,7 +278,7 @@
  },
  {
   "file": "sprites/weather-spring.mp3",
-  "hash": "b56888659f",
+  "hash": "05daf1f738",
   "regions": {
    "day-calm": {
     "start": 0.8,
@@ -304,7 +304,7 @@
  },
  {
   "file": "sprites/weather-summer.mp3",
-  "hash": "1d599a670c",
+  "hash": "07f6b2c23f",
   "regions": {
    "day-calm": {
     "start": 0.8,
@@ -340,7 +340,7 @@
  },
  {
   "file": "sprites/weather-fall.mp3",
-  "hash": "9cd1f37da8",
+  "hash": "35f7bd31bf",
   "regions": {
    "day-calm": {
     "start": 0.8,
@@ -376,7 +376,7 @@
  },
  {
   "file": "sprites/weather-winter.mp3",
-  "hash": "5407a04b6e",
+  "hash": "322bf70d15",
   "regions": {
    "day-calm": {
     "start": 0.8,

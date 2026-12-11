@@ -272,8 +272,12 @@ for _, def in data.BUILDINGS do
 end
 lib.Parent = RS
 
--- A phone held upright, with a touch screen.
+-- A phone held upright, with a touch screen (ARCADE_SIZE=WxH for another screen, e.g. 1280x800).
 local W, H = 390, 844
+if process.env.ARCADE_SIZE then
+	local w, h = string.match(process.env.ARCADE_SIZE, "(%d+)x(%d+)")
+	W, H = tonumber(w), tonumber(h)
+end
 local cam = game.Workspace.CurrentCamera
 cam.ViewportSize = Vector2.new(W, H)
 game:GetService("UserInputService").TouchEnabled = true

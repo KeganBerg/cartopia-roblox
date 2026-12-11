@@ -174,6 +174,29 @@ local function myCar(): any?
 	return raceCar.raceCarOf(cars, s.raceCar)
 end
 
+-- Real cars on each game's card, as the Race menu's cards stand them (SceneCard.ride): the
+-- player's picked car ("me") and any extra everyday cars (body: the first showroom car with that
+-- body, in its first colour). x, w, h: shares of the picture; up: px above the card's words where
+-- the wheels stand (y instead: share of the picture's height, for a car in the air); yaw: degrees.
+local RIDES: { [string]: { { [string]: any } } } = {
+	chase = { { who = "cop", x = 0.25, w = 0.34, h = 0.24, up = 24, yaw = 30 }, { who = "me", x = 0.7, w = 0.5, h = 0.34, up = 0, yaw = -32 } },
+	park = { { body = "suv", x = 0.25, w = 0.2, h = 0.17, y = 0.56, yaw = 12 }, { body = "hatch", x = 5.5 / 6, w = 0.2, h = 0.17, y = 0.56, yaw = -12 }, { who = "me", x = 0.66, w = 0.46, h = 0.32, up = 0, yaw = -42 } },
+	pit = { { who = "me", x = 0.55, w = 0.52, h = 0.34, up = 4, yaw = -30 } },
+	wash = { { who = "me", x = 0.5, w = 0.48, h = 0.32, up = 6, yaw = -24 } },
+	delivery = { { who = "me", x = 0.7, w = 0.48, h = 0.33, up = 0, yaw = -36 } },
+	stunt = { { who = "me", x = 0.52, w = 0.42, h = 0.3, y = 0.5, rot = -12, yaw = -38, shadow = false } },
+}
+
+-- The first showroom car with that body (not a parked prop), as { model, color }.
+local function carOfBody(body: string): any?
+	for _, c in data.CARS do
+		if c.body == body and not c.parked then
+			return { model = c.id, color = c.colors[1] }
+		end
+	end
+	return nil
+end
+
 -- A pill button (the web's .arc-weekly / .arc-claim).
 local function pillButton(parent: Instance, text: string, bg: Color3, fg: Color3, size: number, props: { [string]: any }, onClick: () -> ()): TextButton
 	local w = Ui.textWidth(text, size) + size * 1.8
@@ -315,7 +338,8 @@ function Arcade.open(ctx: any, arg: any?): Instance
 		end
 		local face = SceneCard.card(parent, { Name = g.id, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h) }, go)
 		local pic = SceneCard.picture(face)
-		if not SceneCard.scene(pic, g.id) then
+		local rides = RIDES[g.id]
+		if not SceneCard.scene(pic, g.id, { real = rides ~= nil }) then
 			pic.BackgroundTransparency = 0
 			pic.BackgroundColor3 = Ui.WHITE
 			Ui.new("UIGradient", { Rotation = 70, Color = Ui.seq(g.colors[1], g.colors[2]), Parent = pic })
@@ -323,8 +347,20 @@ function Arcade.open(ctx: any, arg: any?): Instance
 		end
 		SceneCard.fade(pic, 0.5)
 		local PAD = SceneCard.PAD
-		local label = if not mod then "Coming soon" elseif g.id == "park" then "Pick a lot ›" else `Play · {cost(state, g.id)}`
+		local label = if not mod then "Coming soon" elseif g.id == "park" then "Pick a lot ›" else `Play  {cost(state, g.id)}`
 		local bh = px(36)
+		-- The cars, standing just above the name.
+		if rides then
+			local picH = h - 2 * SceneCard.INSET
+			local above = PAD + bh + 6 + px(21) + 12
+			local me = myCar()
+			-- One layer between the scene and the dark fade, the cars ordered inside it.
+			local layer = SceneCard.px(pic, { name = "Rides", w = 1, h = 1, t = 1, z = pic.ZIndex + 1 })
+			for i, r in rides do
+				local car = if r.who == "me" then me elseif r.who == "cop" then { model = "civic", color = "#f5f5f5" } else carOfBody(r.body)
+				SceneCard.ride(layer, car, { name = `Car{i}`, x = r.x, w = r.w, h = r.h, bottom = if r.y then nil else above + r.up, y = r.y, yaw = r.yaw, rot = r.rot, shadow = r.shadow, z = layer.ZIndex + i * 2, cardW = w - 2 * SceneCard.INSET, cardH = picH })
+			end
+		end
 		local bWidth = math.min(w - px(20), Ui.textWidth(label, px(16)) + px(30))
 		local _, button = Ui.buy({ Name = "Play", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -PAD, 1, -PAD), Size = UDim2.fromOffset(bWidth, bh), ZIndex = pic.ZIndex + 5, Parent = pic }, label, if mod then "green" else "grey", go, px(16))
 		button.Name = "PlayButton"
@@ -650,9 +686,11 @@ function Arcade.result(ctx: any, gui: ScreenGui, hudGui: ScreenGui, id: string, 
 			y += 56
 		end
 		local sub = if id == "park"
-			then string.format("⏱ %.1fs · 💥 %d", result, detail.bumps or 0)
+			then string.format("⏱ %.1fs   💥 %d", result, detail.bumps or 0)
 			else (detail.line or (if id == "pit" then string.format("⏱ %.1fs", result) else tostring(result)))
-		line(sub, 16, Color3.fromHex("#607d8b"), { Name = "Sub" })
+		-- Bold and dark, no dots between the parts (a game's own line may have them).
+		sub = (string.gsub(sub, " · ", "   "))
+		line(sub, 19, Color3.fromHex("#1e3a5f"), { Name = "Sub" })
 	end
 	if res and (res.coins or 0) + (res.xp or 0) > 0 then
 		local pay = Ui.new("Frame", { Name = "Pay", Position = UDim2.fromOffset(0, y + 2), Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1, ZIndex = 3, Parent = card }, {
@@ -684,16 +722,16 @@ function Arcade.result(ctx: any, gui: ScreenGui, hudGui: ScreenGui, id: string, 
 	local buttons: { { text: string, kind: string, go: (() -> ())? } } = { { text = "Back", kind = "sell" } }
 	if id == "park" then
 		local n = lot or 1
-		table.insert(buttons, { text = `Retry · {nextCost}`, kind = "garage", go = function()
+		table.insert(buttons, { text = `Retry  {nextCost}`, kind = "garage", go = function()
 			Arcade.play(ctx, id, n)
 		end })
 		if win and n < #arcade.PARK_LOTS then
-			table.insert(buttons, { text = `Next · {nextCost}`, kind = "green", go = function()
+			table.insert(buttons, { text = `Next  {nextCost}`, kind = "green", go = function()
 				Arcade.play(ctx, id, n + 1)
 			end })
 		end
 	else
-		table.insert(buttons, { text = `Again · {nextCost}`, kind = "green", go = function()
+		table.insert(buttons, { text = `Again  {nextCost}`, kind = "green", go = function()
 			Arcade.play(ctx, id, nil)
 		end })
 	end

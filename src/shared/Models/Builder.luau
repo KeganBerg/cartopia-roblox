@@ -346,9 +346,9 @@ local function unsharpened(models: { [string]: { any } }, only: string?): { stri
 		end
 		for _, p in parts do
 			local key = p[13]
-			-- (The far land's backing is welded whole, so it keeps closed at Roblox's own detail.)
-			local mesh = Meshes.MESHES[key] :: any
-			if p[1] == "m" and not sharpened[key] and meshParts[key] and not (mesh and mesh.hull) then
+			-- (The far land's backing too: left at Roblox's own detail, its coarse copy poked through
+			-- the full-detail land in jagged slabs.)
+			if p[1] == "m" and not sharpened[key] and meshParts[key] then
 				sharpened[key] = true
 				table.insert(keys, key)
 			end
@@ -405,9 +405,149 @@ function Builder.sharpenHorizon(timeout: number)
 	end
 end
 
+-- Every car's wheels: the tyres and rims Catalog.WHEELS names, and the whole of each rims mod
+-- (a "mod:<car>:<rims>" model, which takes the stock rims' place: its MOD_DROPS are the car's RIMS).
+-- Left at Roblox's own (Automatic) detail, a 3-stud wheel is simplified so hard that close up it
+-- showed as a plain cylinder with a flat grey face, no tread, rim or spokes (Kegan, 2026-12-11).
+-- These are drawn at full detail instead (Builder.sharpenWheels); built wheel parts carry their
+-- mesh's key as the "Sharp" attribute so a car built before that can catch up (sharpenParts).
+local RIMS: { [string]: { number } } = (Catalog :: any).RIMS or {}
+local wheelSet: { [string]: boolean }? = nil
+local function wheelKeys(): { [string]: boolean }
+	if wheelSet then
+		return wheelSet
+	end
+	local set: { [string]: boolean } = {}
+	local function sameList(a: { number }, b: { number }): boolean
+		if #a ~= #b then
+			return false
+		end
+		for i, v in a do
+			if b[i] ~= v then
+				return false
+			end
+		end
+		return true
+	end
+	for car, ids in WHEELS do
+		local parts = Catalog.MODELS[car]
+		if not parts then
+			continue
+		end
+		for _, i in ids do
+			local p = parts[i]
+			if p and p[1] == "m" then
+				set[p[13]] = true
+			end
+		end
+		local rims = RIMS[car]
+		for mod, dropped in MOD_DROPS[car] or {} do
+			local fitted = rims and sameList(dropped, rims) and Catalog.MODELS[`mod:{car}:{mod}`]
+			if fitted then
+				for _, p in fitted do
+					if p[1] == "m" then
+						set[p[13]] = true
+					end
+				end
+			end
+		end
+	end
+	wheelSet = set
+	return set
+end
+Builder.wheelKeys = wheelKeys
+
+-- Puts the full-detail wheels on parts built before they were made: every wheel part under
+-- these roots still at Roblox's own detail takes its full-detail mesh (MeshPart:ApplyMesh keeps
+-- the part itself, so turning-wheel rigs and leaning copies still hold it). Returns how many.
+function Builder.sharpenParts(roots: { Instance }): number
+	local n = 0
+	for _, root in roots do
+		for _, d in root:GetDescendants() do
+			if not d:IsA("MeshPart") then
+				continue
+			end
+			local key = d:GetAttribute("Sharp")
+			local sharp = type(key) == "string" and meshParts[key]
+			if not sharp or sharp.RenderFidelity ~= Enum.RenderFidelity.Precise or d.RenderFidelity == Enum.RenderFidelity.Precise then
+				continue
+			end
+			local cf, size = d.CFrame, d.Size
+			local ok = pcall(function()
+				(d :: any):ApplyMesh(sharp)
+			end)
+			if ok then
+				d.Size = size
+				d.CFrame = cf
+				n += 1
+			end
+		end
+	end
+	return n
+end
+
+-- Swaps every car's wheel meshes loaded so far for full-detail copies (server only, yields), then
+-- puts them on the cars already built. Call again after a car's lazy mod packs load (loadFor):
+-- each mesh is only asked for once.
+local wheelsBusy, wheelsAgain = false, false
+function Builder.sharpenWheels()
+	if wheelsBusy then
+		wheelsAgain = true
+		return
+	end
+	wheelsBusy = true
+	repeat
+		wheelsAgain = false
+		local keys: { string } = {}
+		for key in wheelKeys() do
+			if not sharpened[key] and meshParts[key] then
+				sharpened[key] = true
+				table.insert(keys, key)
+			end
+		end
+		if #keys > 0 then
+			sharpen(keys)
+			-- Models built from here on use them...
+			table.clear(templates)
+			-- ...and the ones already out catch up.
+			local roots: { Instance } = { workspace }
+			local library = game:GetService("ReplicatedStorage"):FindFirstChild("ModelLibrary")
+			if library then
+				table.insert(roots, library)
+			end
+			Builder.sharpenParts(roots)
+		end
+	until not wheelsAgain
+	wheelsBusy = false
+end
+
 -- Goes up each time a mesh reaches a client after Builder.useLibrary (late packs, a car's mods,
 -- Builder.sharpenRaces), so a model it keeps can be built again.
 Builder.meshVersion = 0
+
+-- On a client, the cars already drawn here (the town, garage and card viewports, the driven car's
+-- leaning copy) take full-detail wheels as they arrive from the server: one pass a second at most.
+local catchUpQueued = false
+local function clientCatchUp()
+	if catchUpQueued then
+		return
+	end
+	catchUpQueued = true
+	task.delay(1, function()
+		catchUpQueued = false
+		local roots: { Instance } = { workspace }
+		local library = game:GetService("ReplicatedStorage"):FindFirstChild("ModelLibrary")
+		if library then
+			table.insert(roots, library)
+		end
+		local player = game:GetService("Players").LocalPlayer
+		local gui = player and player:FindFirstChildOfClass("PlayerGui")
+		if gui then
+			table.insert(roots, gui)
+		end
+		Builder.sharpenParts(roots)
+	end)
+end
 
 function Builder.useLibrary(timeout: number?): boolean
 	local library = game:GetService("ReplicatedStorage"):WaitForChild("MeshLibrary", timeout or 60)
@@ -426,10 +566,14 @@ function Builder.useLibrary(timeout: number?): boolean
 	library.ChildAdded:Connect(function(d: Instance)
 		if d:IsA("MeshPart") and fits(d) then
 			if meshParts[d.Name] and meshParts[d.Name] ~= d then
+				local wheel = wheelKeys()[d.Name] == true
 				for name in templates do
-					if name:sub(1, 5) == "race:" or name:sub(1, 8) == "horizon:" then
+					if wheel or name:sub(1, 5) == "race:" or name:sub(1, 8) == "horizon:" then
 						templates[name] = nil
 					end
+				end
+				if wheel then
+					clientCatchUp()
 				end
 			end
 			meshParts[d.Name] = d
@@ -560,6 +704,10 @@ function Builder.loadFor(car: string, timeout: number?)
 	while not Builder.modsReady(car) and os.clock() - start < (timeout or 20) do
 		task.wait(0.1)
 	end
+	-- Its rims mods' wheels at full detail too, in the background.
+	if game:GetService("RunService"):IsServer() then
+		task.spawn(Builder.sharpenWheels)
+	end
 end
 
 -- Whether a mesh has a real MeshPart (false: it's drawn as a box).
@@ -647,6 +795,9 @@ local function makePart(p: { any }): BasePart
 			-- Not uploaded yet (or didn't load): a box of the mesh's size stands in.
 			part = Instance.new("Part")
 			part:SetAttribute("Mesh", p[13])
+		end
+		if wheelKeys()[p[13]] then
+			part:SetAttribute("Sharp", p[13])
 		end
 	elseif kind == "c" then
 		local c = Instance.new("Part")

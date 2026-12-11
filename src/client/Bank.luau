@@ -16,11 +16,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
 local data = require(Game.data) :: any
-local packs = require(Game.bucksPacks) :: any
+local packs = require(ReplicatedStorage.Shared.PackNames).apply(require(Game.bucksPacks)) :: any
 local Ui = require(script.Parent.Ui)
 local Icons = require(script.Parent.Icons)
 local Thumb = require(script.Parent.Thumb)
 local Remote = require(script.Parent.Remote)
+local BoostShop = require(ReplicatedStorage.Shared.BoostShop) :: any
+local Players = game:GetService("Players")
 
 local Bank = {}
 
@@ -61,6 +63,55 @@ local function priceText(robux: number?): string
 	return if robux then `R$ {Ui.commas(robux)}` else "Soon"
 end
 
+-- Everything in the Store moves a little, as the animated skins do (Kegan, 2026-12-11: "make
+-- everything shine and animated"): each card's sunburst turns slowly and its glow breathes, the art
+-- on it (gems, potions, the car) bobs gently, and a soft light sweeps across the card, its price
+-- button and its tag now and then, one card after another. One frame loop per card; all of it
+-- stops with Reduced Motion (Motion.loop) and when the Store closes.
+local Motion = require(script.Parent.Motion) :: any
+local shines = 0
+local function nextPhase(): number
+	shines += 1
+	return (shines * 0.45) % 4.2
+end
+local function alive(stageF: GuiObject, holder: GuiObject)
+	local glow = holder:FindFirstChild("Glow") :: GuiObject?
+	local rays: { GuiObject } = {}
+	for _, c in holder:GetChildren() do
+		if c:IsA("GuiObject") and c ~= glow then
+			table.insert(rays, c)
+		end
+	end
+	table.sort(rays, function(a, b)
+		return a.Rotation < b.Rotation
+	end)
+	local base: { [GuiObject]: UDim2 } = {}
+	local seed = shines * 1.7
+	Motion.loop(stageF, function(t: number)
+		-- (Each ray turned on its own: a parent's Rotation isn't something to lean on for its children.)
+		for k, ray in rays do
+			ray.Rotation = (k - 1) * 15 + t * 10
+		end
+		if glow then
+			local k = 1 + 0.08 * math.sin(t * 2.2 + seed)
+			glow.Size = UDim2.fromOffset(110 * k, 110 * k)
+		end
+		for _, c in stageF:GetChildren() do
+			if c:IsA("GuiObject") and (c:IsA("ImageLabel") or c:IsA("ViewportFrame") or c:GetAttribute("Bob")) then
+				local b = base[c]
+				if not b then
+					b = c.Position
+					base[c] = b
+				end
+				-- (Each piece on its own beat, so a pile shimmers rather than moving as one block.)
+				local off = math.sin(t * 2 + seed + b.X.Offset * 0.05) * 3
+				c.Position = UDim2.new(b.X.Scale, b.X.Offset, b.Y.Scale, b.Y.Offset + off)
+			end
+		end
+	end)
+	Ui.shine(stageF, 4.2, true, nextPhase()).BackgroundTransparency = 0.5
+end
+
 -- A ribbon on a card's top edge (the web's .ribbon), in the featured gold.
 -- Big and upper case, as a Roblox store's BEST VALUE / MOST POPULAR tags.
 local TAG_COLORS: { [string]: { string } } = {
@@ -76,6 +127,7 @@ local function ribbon(face: Instance, text: string, colors: { string }?)
 		Ui.gradient(c[1], c[2]),
 	})
 	Ui.text({ Text = text, TextSize = 16, Size = UDim2.fromScale(1, 1), ZIndex = 6, Stroke = 1.5, StrokeColor = LINE, Shadow = 1.5, Parent = r })
+	Ui.shine(r, 4.2, true, nextPhase()).ZIndex = 7
 	return r
 end
 
@@ -121,8 +173,9 @@ local function rays(stageF: GuiObject, cy: number)
 	for i = 0, 11 do
 		Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(420, 22), Rotation = i * 15, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.86, BorderSizePixel = 0, ZIndex = 1, Parent = holder })
 	end
-	Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(110, 110), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.8, ZIndex = 1, Parent = holder }, { Ui.round() })
+	Ui.new("Frame", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(110, 110), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.8, ZIndex = 1, Parent = holder }, { Ui.round() })
 	Ui.new("Frame", { Name = "Gloss", Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0.42, 0), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.82, BorderSizePixel = 0, ZIndex = 1, Parent = stageF })
+	alive(stageF, holder)
 end
 
 -- The gem packs' art: a pile of gems, one more for each bigger pack (front gems bigger).
@@ -163,9 +216,14 @@ local function buyButton(parent: Instance, props: { [string]: any }, p: any, inf
 		if text then
 			text.Position = UDim2.fromOffset(15, 0)
 		end
-		Icons.draw("robux", face, 26, Ui.WHITE, Color3.fromHex("#2fae35"), UDim2.new(0.5, -tw / 2 - 4, 0.5, 0), Vector2.new(0.5, 0.5)).ZIndex = 3
+		local mark = Icons.robux(face, 26, Ui.WHITE, UDim2.new(0.5, -tw / 2 - 4, 0.5, 0), Vector2.new(0.5, 0.5))
+		mark.ZIndex = 3
+		Ui.textStroke(2, LINE).Parent = mark
+		Ui.shine(face, 4.2, true, nextPhase())
 	end
 end
+
+local gemCard: (Instance, number, number, any, any, any, (any) -> ()) -> ()
 
 -- The Gems tab: what you have, then the packs as big cards (art, gems, bonus sticker, the coins
 -- and parts that come with it, and the Robux price).
@@ -180,6 +238,13 @@ local function gemsTab(list: Instance, s: any, shop: any, buy: (any) -> ())
 
 	local g = grid(list, 2, 3, 272)
 	for i, p in packs.BUCKS_PACKS do
+		gemCard(g, i, i, p, s, shop, buy)
+	end
+end
+
+-- One gem pack's card. pileSize: how many gems its art piles up (its place in the list).
+function gemCard(g: Instance, i: number, pileSize: number, p: any, s: any, shop: any, buy: (any) -> ())
+	do
 		local grant = packs.packGrant(p, s.level)
 		local featured = p.tag ~= nil
 		local _, face = Ui.shadowed({ LayoutOrder = i, Parent = g }, { radius = 18, stroke = 3, drop = 5, dark = 0.3, color = Ui.WHITE, strokeColor = if featured then Color3.fromHex("#ffb300") else LINE })
@@ -189,7 +254,7 @@ local function gemsTab(list: Instance, s: any, shop: any, buy: (any) -> ())
 			Ui.gradient(if featured then "#ffd54f" else "#81d4fa", if featured then "#ff8f00" else "#1e5fbf"),
 		})
 		rays(stageF, 46)
-		pile(stageF, i, 46)
+		pile(stageF, pileSize, 46)
 		amount(stageF, "bucks", Ui.commas(grant.bucks), 30, { Position = UDim2.fromOffset(0, 88), Size = UDim2.new(1, 0, 0, 38), ZIndex = 9, Stroke = 2.5, Shadow = 3 })
 		if p.tag then
 			ribbon(face, p.tag)
@@ -216,6 +281,171 @@ local function gemsTab(list: Instance, s: any, shop: any, buy: (any) -> ())
 			end
 		end
 		buyButton(face, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.new(1, -20, 0, 54) }, p, shop and shop.packs[p.id], buy)
+	end
+end
+
+-- A boost's card: its colours, big "2X" (or "2X + 2X") with the coin / star beside it, how long,
+-- and the Robux price. Forever passes get a gold FOREVER tag and a purple edge.
+local function boostCard(g: Instance, i: number, it: any, info: any, buy: (any) -> ())
+	local forever = it.kind == "pass"
+	local edge = if forever then Color3.fromHex("#7a3cff") elseif it.tag then Color3.fromHex("#ffb300") else LINE
+	local _, face = Ui.shadowed({ LayoutOrder = i, Parent = g }, { radius = 18, stroke = 3, drop = 5, dark = 0.3, color = Ui.WHITE, strokeColor = edge })
+	local stageF = Ui.new("Frame", { Name = "Stage", Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 0, 132), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = face }, {
+		Ui.corner(14),
+		Ui.gradient(it.colors[1], it.colors[2]),
+	})
+	rays(stageF, 60)
+	local both = (it.coins or 0) > 0 and (it.xp or 0) > 0
+	local big = if both then "2X + 2X" else "2X"
+	Ui.text({ Text = big, TextSize = if both then 44 else 64, Size = UDim2.new(1, 0, 0, 80), Position = UDim2.fromOffset(0, 12), ZIndex = 4, Stroke = 3, StrokeColor = LINE, Shadow = 4, Parent = stageF })
+	-- What it doubles, as one centred word under the 2X ("COINS", "XP", "COINS + XP"): no picture
+	-- beside it, which pushed the word off the card's middle (Kegan, 2026-12-11).
+	local words = {}
+	if (it.coins or 0) > 0 or it.forever == "coins" then
+		table.insert(words, "COINS")
+	end
+	if (it.xp or 0) > 0 or it.forever == "xp" then
+		table.insert(words, "XP")
+	end
+	Ui.text({ Text = table.concat(words, " + "), TextSize = if #words > 1 then 24 else 28, Position = UDim2.fromOffset(0, 92), Size = UDim2.new(1, 0, 0, 34), ZIndex = 4, Stroke = 2.5, StrokeColor = LINE, Shadow = 3, Parent = stageF })
+	if forever then
+		ribbon(face, "FOREVER", { "#ffe066", "#f0a400" })
+	elseif it.tag then
+		ribbon(face, it.tag, { "#ff6b9a", "#e0245e" })
+	end
+	-- How long: "30 MIN", "2 HOURS", or ALWAYS ON.
+	local secs = math.max(it.coins or 0, it.xp or 0)
+	local long = if forever then "ALWAYS ON" elseif secs >= 3600 then `{secs // 3600} HOUR{if secs >= 7200 then "S" else ""}` else `{secs // 60} MIN`
+	Ui.text({ Text = long, TextSize = 24, TextColor3 = if forever then Color3.fromHex("#7a3cff") else Color3.fromHex("#2263d6"), Position = UDim2.fromOffset(6, 146), Size = UDim2.new(1, -12, 0, 30), Parent = face })
+	buyButton(face, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.new(1, -20, 0, 54) }, it, info, buy)
+end
+
+-- The boosts running now, as pills with a live clock ("2X COINS 24:13"); nothing when none run.
+local function running(list: Instance, order: number, alive: () -> boolean)
+	local st = BoostShop.decode(Players.LocalPlayer:GetAttribute("Boosts"))
+	if st.coins <= 0 and st.xp <= 0 and not st.coinsForever and not st.xpForever then
+		return
+	end
+	local row = Ui.new("Frame", { Name = "Running", Size = UDim2.new(1, 0, 0, 52), BackgroundTransparency = 1, LayoutOrder = order, Parent = list }, {
+		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	local clocks: { { label: TextLabel, left: number } } = {}
+	for k, b in { { "coin", st.coins, st.coinsForever, "#ffd23f", "#f0a400" }, { "star", st.xp, st.xpForever, "#4fd2ff", "#1f8de0" } } do
+		local left, forever = b[2] :: number, b[3] :: boolean
+		if left > 0 or forever then
+			local m = BoostShop.mult(left, forever)
+			local text = if left > 0 then `{m}X  {BoostShop.clock(left)}` else `{m}X`
+			local pill = Ui.new("Frame", { Size = UDim2.fromOffset(Ui.textWidth(text, 24) + 70, 46), BackgroundColor3 = Ui.WHITE, LayoutOrder = k, Parent = row }, {
+				Ui.corner(14),
+				Ui.stroke(3),
+				Ui.gradient(b[4] :: string, b[5] :: string),
+			})
+			local pic = Icons.picture(b[1] :: string, pill, 30) :: GuiObject
+			pic.AnchorPoint = Vector2.new(0, 0.5)
+			pic.Position = UDim2.new(0, 10, 0.5, 0)
+			local label = Ui.text({ Text = text, TextSize = 24, Position = UDim2.fromOffset(46, 0), Size = UDim2.new(1, -54, 1, 0), Stroke = 2, StrokeColor = LINE, Parent = pill })
+			if left > 0 then
+				table.insert(clocks, { label = label, left = left })
+			end
+		end
+	end
+	if #clocks > 0 then
+		task.spawn(function()
+			local started = os.clock()
+			while true do
+				task.wait(1)
+				if not (alive() and row.Parent) then
+					return
+				end
+				for _, c in clocks do
+					local now = math.max(0, c.left - (os.clock() - started))
+					local text = c.label.Text
+					c.label.Text = (string.match(text, "^(%S+)") or "2X") .. "  " .. BoostShop.clock(now)
+				end
+			end
+		end)
+	end
+end
+
+-- The Boosts tab: what's running, then the timed boosts, then the forever passes.
+local function boostsTab(list: Instance, shop: any, buy: (any) -> (), alive: () -> boolean)
+	running(list, 1, alive)
+	local timed, forever = {}, {}
+	for _, it in BoostShop.ITEMS do
+		if not BoostShop.isLuck(it) then
+			table.insert(if it.kind == "pass" then forever else timed, it)
+		end
+	end
+	heading(list, 2, "TIMED BOOSTS", "#2263d6", "bolt")
+	local g = grid(list, 3, 4, 260)
+	for i, it in timed do
+		boostCard(g, i, it, shop and shop.boosts and shop.boosts[it.id], buy)
+	end
+	heading(list, 4, "FOREVER", "#7a3cff", "trophy")
+	-- (As many columns as cards, so the row is full: no grey gaps.)
+	local g2 = grid(list, 5, math.max(#forever, 1), 260)
+	for i, it in forever do
+		boostCard(g2, i, it, shop and shop.boosts and shop.boosts[it.id], buy)
+	end
+end
+
+-- A luck pack's card: the potions in it as their bottles with a count each, how strong the best
+-- one is ("10X LUCK"), and the Robux price.
+local RollOdds = require(ReplicatedStorage.Shared.RollOdds) :: any
+local function luckCard(g: Instance, i: number, it: any, info: any, buy: (any) -> ())
+	local _, face = Ui.shadowed({ LayoutOrder = i, Parent = g }, { radius = 18, stroke = 3, drop = 5, dark = 0.3, color = Ui.WHITE, strokeColor = if it.tag then Color3.fromHex("#ffb300") else LINE })
+	local stageF = Ui.new("Frame", { Name = "Stage", Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 0, 132), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = face }, {
+		Ui.corner(14),
+		Ui.gradient(it.colors[1], it.colors[2]),
+	})
+	rays(stageF, 56)
+	-- The bottles, strongest last, each with its count ("x3").
+	local list = {}
+	local best = nil
+	for _, p in RollOdds.POTIONS do
+		local n = it.potions[p.id]
+		if n and n > 0 then
+			table.insert(list, { p = p, n = n })
+			if not best or p.luck > best.luck then
+				best = p
+			end
+		end
+	end
+	local size = if #list > 3 then 28 elseif #list > 1 then 40 else 46
+	local row = Ui.new("Frame", { Position = UDim2.fromOffset(0, if it.tag then 26 else 18), Size = UDim2.new(1, 0, 0, size + 26), BackgroundTransparency = 1, ZIndex = 4, Parent = stageF }, {
+		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	row:SetAttribute("Bob", true)
+	for k, e in list do
+		local cell = Ui.new("Frame", { Size = UDim2.fromOffset(size + 6, size + 26), BackgroundTransparency = 1, LayoutOrder = k, ZIndex = 4, Parent = row })
+		Ui.text({ Text = e.p.icon, TextSize = size, Size = UDim2.new(1, 0, 0, size), ZIndex = 4, Parent = cell })
+		Ui.text({ Text = `x{e.n}`, TextSize = 20, Position = UDim2.fromOffset(0, size), Size = UDim2.new(1, 0, 0, 24), ZIndex = 5, Stroke = 2, StrokeColor = LINE, Parent = cell })
+	end
+	if best then
+		local word = `{best.luck}X LUCK`
+		Ui.text({ Text = word, TextSize = 28, Position = UDim2.fromOffset(0, 98), Size = UDim2.new(1, 0, 0, 32), ZIndex = 4, Stroke = 2.5, StrokeColor = LINE, Shadow = 3, Parent = stageF })
+	end
+	if it.tag then
+		ribbon(face, it.tag, { "#ff6b9a", "#e0245e" })
+	end
+	-- How long the best one lasts ("5 MIN", "1 ROLL").
+	-- (A pack of several kinds says PACK: each bottle lasts its own time.)
+	local long = if #list > 1 then "PACK" elseif best and best.rolls then "1 ROLL" elseif best and best.seconds then `{best.seconds // 60} MIN` else ""
+	Ui.text({ Text = long, TextSize = 24, TextColor3 = Color3.fromHex("#2263d6"), Position = UDim2.fromOffset(6, 146), Size = UDim2.new(1, -12, 0, 30), Parent = face })
+	buyButton(face, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.new(1, -20, 0, 54) }, it, info, buy)
+end
+
+-- The Luck tab: the potion ladder, 10 to 2,000 Robux, four to a row.
+local function luckTab(list: Instance, shop: any, buy: (any) -> ())
+	local items = {}
+	for _, it in BoostShop.ITEMS do
+		if BoostShop.isLuck(it) then
+			table.insert(items, it)
+		end
+	end
+	local g = grid(list, 2, 4, 260)
+	for i, it in items do
+		luckCard(g, i, it, shop and shop.boosts and shop.boosts[it.id], buy)
 	end
 end
 
@@ -278,6 +508,8 @@ local function tierPill(parent: Instance, tier: string, props: { [string]: any }
 	Ui.text({ Text = text, TextSize = 15, Size = UDim2.fromScale(1, 1), Stroke = 1.5, StrokeColor = LINE, ZIndex = props.ZIndex, Parent = f })
 	return f
 end
+
+local carCard: (Instance, number, any, any, (any) -> ()) -> ()
 
 -- The Car Packs tab: the showcase, then the super and hyper cards, then the street ones.
 local function carsTab(list: Instance, shop: any, buy: (any) -> (), alive: () -> boolean)
@@ -343,6 +575,19 @@ local function carsTab(list: Instance, shop: any, buy: (any) -> (), alive: () ->
 	local function cards(packList: { any }, order: number, cols: number)
 		local g = grid(list, order, cols, 262)
 		for i, p in packList do
+			carCard(g, i, p, shop, buy)
+		end
+	end
+	heading(list, 2, "SUPER & HYPER", "#c62828", "trophy")
+	cards(top, 3, 4)
+	heading(list, 4, "STREET", "#2263d6", "flag")
+	cards(street, 5, 3)
+end
+
+-- One car pack's card: the car on its stage, PI and gems, name, tier and price.
+function carCard(g: Instance, i: number, p: any, shop: any, buy: (any) -> ())
+	do
+		do
 			local car = data.carDef(p.car)
 			local pi = data.performance(car, ZERO)
 			local tier = tierOf(pi)
@@ -377,20 +622,86 @@ local function carsTab(list: Instance, shop: any, buy: (any) -> (), alive: () ->
 			buyButton(face, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.new(1, -20, 0, 52) }, p, info, buy)
 		end
 	end
-	heading(list, 2, "SUPER & HYPER", "#c62828", "trophy")
-	cards(top, 3, 4)
-	heading(list, 4, "STREET", "#2263d6", "flag")
-	cards(street, 5, 3)
 end
 
--- Opens the Bank on a tab ("bank" for gems, "carpacks").
+-- The Featured tab: the best of each tab on one page, every row full (no grey gaps): four boosts
+-- (best value, both forever passes, the 2 hour coins), three gem packs (the two tagged and the
+-- biggest other), and the four super cars (the tagged one first).
+Bank.FEATURED_BOOSTS = { "boost-mega-120", "pass-coins-forever", "pass-xp-forever", "boost-coins-120" }
+local function featuredTab(list: Instance, s: any, shop: any, buy: (any) -> (), alive: () -> boolean)
+	running(list, 1, alive)
+	-- (Headings without icons here, so every row's title starts at the same left edge.)
+	heading(list, 2, "BOOSTS", "#2263d6")
+	local g = grid(list, 3, #Bank.FEATURED_BOOSTS, 260)
+	for i, id in Bank.FEATURED_BOOSTS do
+		local it = BoostShop.item(id)
+		if it then
+			boostCard(g, i, it, shop and shop.boosts and shop.boosts[it.id], buy)
+		end
+	end
+	-- Four of the luck ladder: the cheapest, two from the middle, and the biggest.
+	heading(list, 4, "LUCK", "#2fae35")
+	local gl = grid(list, 5, 4, 260)
+	for i, id in { "luck-10", "luck-100", "luck-500", "luck-2000" } do
+		local it = BoostShop.item(id)
+		if it then
+			luckCard(gl, i, it, shop and shop.boosts and shop.boosts[it.id], buy)
+		end
+	end
+	heading(list, 6, "GEMS", "#1565c0")
+	local g2 = grid(list, 7, 3, 272)
+	local picks: { number } = {}
+	for i, p in packs.BUCKS_PACKS do
+		if p.tag then
+			table.insert(picks, i)
+		end
+	end
+	for i = #packs.BUCKS_PACKS, 1, -1 do
+		if #picks >= 3 then
+			break
+		end
+		if not table.find(picks, i) then
+			table.insert(picks, i)
+		end
+	end
+	table.sort(picks)
+	for n, i in picks do
+		gemCard(g2, n, i, packs.BUCKS_PACKS[i], s, shop, buy)
+	end
+	local cars = {}
+	for _, p in packs.CAR_PACKS do
+		if p.tag then
+			table.insert(cars, p)
+		end
+	end
+	for _, p in packs.CAR_PACKS do
+		if #cars >= 4 then
+			break
+		end
+		if p.tier == "super" and not table.find(cars, p) then
+			table.insert(cars, p)
+		end
+	end
+	if #cars > 0 then
+		heading(list, 8, "CARS", "#c62828")
+		local g3 = grid(list, 9, #cars, 262)
+		for i, p in cars do
+			carCard(g3, i, p, shop, buy)
+		end
+	end
+end
+
+-- Opens the Store on a tab: "featured" (the default), "boosts", "bank" for gems, "carpacks".
 function Bank.open(ctx: any, tab: string?): Instance
-	-- One Store, as a Roblox game's: car passes and gems, side by side.
+	-- One Store, as a Roblox game's: Featured, Boosts, Gems and Cars, side by side.
 	local overlay, _, body = Ui.panel(ctx.gui, "Store", { wide = true, onClose = ctx.close, bodyTop = 0 })
-	local current = if tab == "carpacks" then "carpacks" else "bank"
+	local current = if tab == "carpacks" or tab == "bank" or tab == "boosts" or tab == "luck" then tab else "featured"
 	local shop: any = nil
-	local list = Ui.scroller({ Name = "List", Position = UDim2.fromOffset(0, 58), Size = UDim2.new(1, 0, 1, -58), Parent = body })
-	Ui.new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingBottom = UDim.new(0, 12), Parent = list })
+	-- (The scroll bar gets its own lane, and the cards the same room on both sides: the bar used to
+	-- sit over the right-hand cards and cut their edge off: 10 on the left, 4 + the 6 bar on the right.
+	-- Kegan, 2026-12-11.)
+	local list = Ui.scroller({ Name = "List", Position = UDim2.fromOffset(0, 58), Size = UDim2.new(1, 0, 1, -58), VerticalScrollBarInset = Enum.ScrollBarInset.Always, Parent = body })
+	Ui.new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 4), PaddingBottom = UDim.new(0, 12), Parent = list })
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
 
 	local busy = false
@@ -407,6 +718,10 @@ function Bank.open(ctx: any, tab: string?): Instance
 	end
 
 	local drawn = 0
+	local lastKey = (function()
+		local st = BoostShop.decode(Players.LocalPlayer:GetAttribute("Boosts"))
+		return `{st.coins > 0}{st.xp > 0}{st.coinsForever}{st.xpForever}`
+	end)()
 	local function draw()
 		drawn += 1
 		local me = drawn
@@ -416,16 +731,23 @@ function Bank.open(ctx: any, tab: string?): Instance
 			end
 		end
 		local s = store.useGame.getState()
+		local function alive(): boolean
+			return me == drawn and overlay.Parent ~= nil
+		end
 		if current == "carpacks" then
-			carsTab(list, shop, buy, function()
-				return me == drawn and overlay.Parent ~= nil
-			end)
+			carsTab(list, shop, buy, alive)
+		elseif current == "boosts" then
+			boostsTab(list, shop, buy, alive)
+		elseif current == "luck" then
+			luckTab(list, shop, buy)
+		elseif current == "featured" then
+			featuredTab(list, s, shop, buy, alive)
 		else
 			gemsTab(list, s, shop, buy)
 		end
 	end
 
-	Ui.tabs(body, { { id = "carpacks", label = "Car Passes" }, { id = "bank", label = "Gems" } }, current, function(id)
+	Ui.tabs(body, { { id = "featured", label = "Featured" }, { id = "boosts", label = "Boosts" }, { id = "luck", label = "Luck" }, { id = "bank", label = "Gems" }, { id = "carpacks", label = "Cars" } }, current, function(id)
 		current = id
 		draw()
 	end, { textSize = 20 })
@@ -450,6 +772,23 @@ function Bank.open(ctx: any, tab: string?): Instance
 		end
 		if snap.toasts and #snap.toasts > 0 then
 			refresh()
+		end
+	end)
+	-- A boost bought or run out: redraw the clocks (Boosts tab and Featured only).
+	local boostConn
+	boostConn = Players.LocalPlayer:GetAttributeChangedSignal("Boosts"):Connect(function()
+		if not overlay.Parent then
+			boostConn:Disconnect()
+			return
+		end
+		local st = BoostShop.decode(Players.LocalPlayer:GetAttribute("Boosts"))
+		-- (The clock ticks on its own; only a change in what's running needs a redraw.)
+		local key = `{st.coins > 0}{st.xp > 0}{st.coinsForever}{st.xpForever}`
+		if key ~= lastKey then
+			lastKey = key
+			if current == "boosts" or current == "featured" then
+				draw()
+			end
 		end
 	end)
 	return overlay

@@ -121,7 +121,10 @@ local function stretch(seed: number, pool: { string }, parent: Instance): Model
 				b.Parent = m
 			end
 			z -= w
-			Kit.tree(at, sd * (HALF + WALK - 0.45), z - 0.8, r() < 0.25, K, m)
+			-- The town's own tree only (a palm here and there looked out of place on a town street);
+			-- r() still turns, so the street is laid out as the web lays it.
+			local _palm = r() < 0.25
+			Kit.tree(at, sd * (HALF + WALK - 0.45), z - 0.8, false, K, m)
 			if n % 2 == 0 then
 				Kit.lamp(at, sd * (HALF + 0.25), z - 0.8, if sd > 0 then -math.pi / 2 else math.pi / 2, m)
 			end
@@ -129,8 +132,11 @@ local function stretch(seed: number, pool: { string }, parent: Instance): Model
 			z -= 1.6
 		end
 	end
-	-- Taller blocks behind the shops so the skyline is never empty.
-	local tints = { "#b0bec5", "#cfd8dc", "#90a4ae", "#d7ccc8", "#bcaaa4", "#9fa8da", "#a5d6a7" }
+	-- Taller blocks behind the shops so the skyline is never empty: office towers in the town's
+	-- soft colours, each with glass bands round every floor and a roof cap, so none is a bare box.
+	local tints = { "#f2e6d0", "#e8d5c4", "#d6e4ee", "#f4dcc8", "#e3ddd2", "#d9e7d6", "#eadbe6" }
+	local glass = { "#8ec9f0", "#9fd3f5", "#7fbfe8" }
+	local trims = { "#c9b79c", "#b9a493", "#a8bccb", "#c8ab94", "#b8b0a3", "#a9bfa4", "#bfa9b8" }
 	for _, sd in { -1, 1 } do
 		local z = -cross - 1
 		while z > -STRETCH + 3 do
@@ -138,8 +144,17 @@ local function stretch(seed: number, pool: { string }, parent: Instance): Model
 			local x = sd * (HALF + WALK + 6.5 + r() * 3)
 			local dd = 3 + r() * 2
 			local h = 4 + r() * 7
-			local c = tints[math.floor(r() * #tints) + 1]
-			box("Tower", x, h / 2, z - w / 2, dd, h, w, Color3.fromHex(c), Enum.Material.Concrete)
+			local pick = math.floor(r() * #tints) + 1
+			box("Tower", x, h / 2, z - w / 2, dd, h, w, Color3.fromHex(tints[pick]))
+			-- Glass bands (one part wraps all four sides), a floor every 1.1 units.
+			local band = Color3.fromHex(glass[pick % #glass + 1])
+			local floors = math.floor((h - 0.9) / 1.1)
+			for f = 1, floors do
+				Kit.part({ Name = "Glass", Size = Vector3.new((dd + 0.06) * S, 0.5 * S, (w + 0.06) * S), CFrame = CFrame.new(x * S, (f * 1.1 - 0.25) * S, (z - w / 2) * S), Color = band, Reflectance = 0.15 }, m)
+			end
+			-- The roof: a cap a little wider than the walls, and a plant box on top.
+			box("Roof", x, h + 0.09, z - w / 2, dd + 0.2, 0.18, w + 0.2, Color3.fromHex(trims[pick]))
+			box("Plant", x + (r() - 0.5) * dd * 0.4, h + 0.38, z - w / 2 + (r() - 0.5) * w * 0.4, math.min(1.2, dd * 0.4), 0.4, math.min(1.4, w * 0.35), Color3.fromHex("#cfd8dc"))
 			z -= w + 0.6 + r() * 1.5
 		end
 	end
@@ -165,8 +180,14 @@ local function cruiser(parent: Instance): (Model, any, BasePart, BasePart, BaseP
 	Kit.part({ Name = "Bar", Size = Vector3.new(0.62, 0.04, 0.16) * S, CFrame = CFrame.new(0, top + 0.02 * S, 0), Color = Color3.fromHex("#cfd8dc") }, m)
 	local red = Kit.part({ Name = "Red", Size = Vector3.new(0.28, 0.07, 0.13) * S, CFrame = CFrame.new(-0.16 * S, top + 0.07 * S, 0), Color = Color3.fromHex("#ff1744"), Material = Enum.Material.Neon }, m)
 	local blue = Kit.part({ Name = "Blue", Size = Vector3.new(0.28, 0.07, 0.13) * S, CFrame = CFrame.new(0.16 * S, top + 0.07 * S, 0), Color = Color3.fromHex("#2979ff"), Material = Enum.Material.Neon }, m)
-	-- The light bar's glow on the road.
-	local glow = Kit.part({ Name = "Glow", Size = Vector3.new(2.2 * S, 0.02, 2.8 * S), CFrame = CFrame.new(0, 0.05 * S, 0), Color = Color3.fromHex("#ff1744"), Material = Enum.Material.Neon, Transparency = 0.8 }, m)
+	-- The light bar's glow on the road: a real light (no flat see-through slab with hard edges).
+	local glow = Kit.part({ Name = "Glow", Size = Vector3.new(0.2, 0.2, 0.2) * S, CFrame = CFrame.new(0, top + 0.3 * S, 0), Color = Color3.fromHex("#ff1744"), Transparency = 1 }, m)
+	local beam = Instance.new("PointLight")
+	beam.Range = 2.6 * S
+	beam.Brightness = 2.5
+	beam.Shadows = false
+	beam.Color = glow.Color
+	beam.Parent = glow
 	return m, foot, red, blue, glow
 end
 
@@ -197,11 +218,12 @@ function Chase.play(ctx: any)
 	local player, foot = Kit.car(ctx.car, LEN, nil, world)
 	Kit.shadow(foot.l, foot.w, player)
 	local cop, copFoot, red, blue, glow = cruiser(world)
+	local copLight = glow:FindFirstChildOfClass("PointLight")
 	-- Coins (gold discs with a rim), nitro cans (blue bottles with a white band), smoke and sparkle
 	-- puffs and wind streaks, each a pool parked out of sight when unused.
 	local coinParts: { BasePart } = {}
 	for i = 1, COINS do
-		coinParts[i] = Kit.part({ Name = "Coin", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.09, 0.52, 0.52) * S, Color = Color3.fromHex("#ffd54f"), Material = Enum.Material.Neon, CFrame = base * CFrame.new(0, -100 * S, 0) }, world)
+		coinParts[i] = Kit.part({ Name = "Coin", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.09, 0.52, 0.52) * S, Color = Color3.fromHex("#ffc928"), Material = Enum.Material.SmoothPlastic, Reflectance = 0.2, CFrame = base * CFrame.new(0, -100 * S, 0) }, world)
 	end
 	local canParts: { Model } = {}
 	for i = 1, CANS do
@@ -210,7 +232,14 @@ function Chase.play(ctx: any)
 		Kit.part({ Name = "Bottle", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 0.32, 0.32) * S, CFrame = CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromHex("#1e88e5"), Material = Enum.Material.Metal }, can)
 		Kit.part({ Name = "Band", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, 0.33, 0.33) * S, CFrame = CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromHex("#fafafa") }, can)
 		Kit.part({ Name = "Valve", Size = Vector3.new(0.12, 0.12, 0.12) * S, CFrame = CFrame.new(0, 0.3 * S, 0), Color = Color3.fromHex("#e53935") }, can)
-		Kit.part({ Name = "Glow", Size = Vector3.new(1.2 * S, 0.02, 1.2 * S), CFrame = CFrame.new(0, -0.5 * S, 0), Color = Color3.fromHex("#40c4ff"), Material = Enum.Material.Neon, Transparency = 0.6 }, can)
+		-- Its blue glow: a small light, not a flat see-through square.
+		local glow = Kit.part({ Name = "Glow", Size = Vector3.new(0.2, 0.2, 0.2) * S, CFrame = CFrame.new(0, 0.1 * S, 0), Color = Color3.fromHex("#40c4ff"), Transparency = 1 }, can)
+		local light = Instance.new("PointLight")
+		light.Range = 1.4 * S
+		light.Brightness = 2
+		light.Shadows = false
+		light.Color = glow.Color
+		light.Parent = glow
 		can.WorldPivot = CFrame.new()
 		can:PivotTo(base * CFrame.new(0, -100 * S, 0))
 		can.Parent = world
@@ -354,6 +383,7 @@ function Chase.play(ctx: any)
 	local oldType, oldCf, oldFov = cam.CameraType, cam.CFrame, cam.FieldOfView
 	TownCamera.setPaused(true)
 	cam.CameraType = Enum.CameraType.Scriptable
+	local endSky = Kit.sky(30, 95)
 	local function baseFov(): number
 		local v = cam.ViewportSize
 		return if v.X < v.Y then 70 else 50
@@ -643,6 +673,9 @@ function Chase.play(ctx: any)
 		red.Transparency = if flash then 0 else 0.75
 		blue.Transparency = if flash then 0.75 else 0
 		glow.Color = if flash then Color3.fromHex("#ff1744") else Color3.fromHex("#2979ff")
+		if copLight then
+			copLight.Color = glow.Color
+		end
 
 		-- The chase camera, with a little shake on a crash; it drops back and widens on nitro.
 		st.shake = math.max(0, st.shake - dt)
@@ -731,6 +764,7 @@ function Chase.play(ctx: any)
 			c:Disconnect()
 		end
 		world:Destroy()
+		endSky()
 		cam.CameraType = oldType
 		cam.CFrame = oldCf
 		cam.FieldOfView = oldFov

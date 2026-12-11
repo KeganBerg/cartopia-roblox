@@ -122,6 +122,17 @@ local function tileAt(screen: Vector2): (number?, number?)
 	return Town.worldToTile(p)
 end
 
+-- Copies of a building still in the Inventory, leaving out one uid (the one just placed).
+local function storedLeft(def: string, skip: string?): { string }
+	local left = {}
+	for _, b in (state().stored or {}) do
+		if b.def == def and b.uid ~= skip then
+			table.insert(left, b.uid)
+		end
+	end
+	return left
+end
+
 local function hintText(): string
 	local m = mode
 	if m == "land" then
@@ -139,7 +150,15 @@ local function hintText(): string
 		return if selected then "Drag to move, or rotate it" else "Drag a building, or tap one to pick it"
 	end
 	local name = if placing then data.buildingDef(placing).name else ""
-	return `{if TOUCH then "Tap to preview, tap again to build" else "Click to place"} {name}`
+	local text = `{if TOUCH then "Tap to preview, tap again to build" else "Click to place"} {name}`
+	-- From the Inventory: how many copies are left counting this one, so a stack places in a row.
+	if placing and storedUid then
+		local n = #storedLeft(placing, nil)
+		if n > 1 then
+			text ..= `   ×{n} left`
+		end
+	end
+	return text
 end
 
 -- ── The plate under the pointer, the ghost, the marks ───────────────────────────────────────
@@ -716,18 +735,16 @@ local function brush(screen: Vector2)
 	end
 end
 
-local function place(screen: Vector2)
+local function placeTile(tx: number, tz: number, screen: Vector2?)
 	if not placing then
-		return
-	end
-	local tx, tz = tileAt(screen)
-	if not tx or not tz then
 		return
 	end
 	-- Touch: the first tap previews the spot, a tap on the same spot builds.
 	if TOUCH and not (preview and preview.x == tx and preview.z == tz) then
 		preview = { x = tx, z = tz }
-		hover(screen)
+		if screen then
+			hover(screen)
+		end
 		return
 	end
 	local def = placing
@@ -738,6 +755,21 @@ local function place(screen: Vector2)
 	end
 	local ok = if storedUid then Remote.act("placeStored", storedUid, x, z, chosen()) else Remote.act("placeBuilding", def, x, z, chosen())
 	if ok then
+		-- From the Inventory with more copies of it left: keep placing the next one, so a stack
+		-- goes down without reopening the Inventory. Done or Esc stops any time.
+		if storedUid then
+			local left = storedLeft(def, storedUid)
+			if #left > 0 then
+				Sfx.click()
+				storedUid = left[1]
+				preview = nil
+				if screen then
+					hover(screen)
+				end
+				Placement.refresh()
+				return
+			end
+		end
 		-- As on the web: straight into Move with the new building picked, and Again to build another.
 		local wasStored = storedUid ~= nil
 		local built: any = nil
@@ -752,6 +784,15 @@ local function place(screen: Vector2)
 		Placement.refresh()
 	end
 end
+
+local function place(screen: Vector2)
+	local tx, tz = tileAt(screen)
+	if tx and tz then
+		placeTile(tx, tz, screen)
+	end
+end
+-- (For tools/emulate/clicks.luau, which has no pointer: a tap on a tile.)
+Placement._placeTile = placeTile
 
 local function began(input: InputObject, processed: boolean)
 	if processed or not mode then
@@ -970,6 +1011,8 @@ end
 function Placement.placeStored(suid: string, def: string, gui: GuiObject, c: any)
 	Placement.place(def, gui, c)
 	storedUid = suid
+	-- (Again with storedUid set, for the hint's count of copies left.)
+	Placement.refresh()
 end
 
 -- The Inventory: buildings that were bulldozed or picked up, ready to place again.

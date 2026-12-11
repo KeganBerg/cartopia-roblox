@@ -810,7 +810,9 @@ local function blockModel(b: any, g: any, turn: number, level: number): Model?
 	local lw = (if turn % 2 == 0 then g.w else g.h) * TILE
 	local ld = (if turn % 2 == 0 then g.h else g.w) * TILE
 	if g.cols * g.rows >= 4 then
-		local grand = Grand.build(def, level, lw, ld)
+		-- (Keeping its type: a Sky Tower stays a tower, a house a house; by its name at this level
+		-- and one building's height.)
+		local grand = Grand.build(def, level, lw, ld, data.levelName(def, level), Grand.height(Catalog.MODELS[name]))
 		if grand then
 			grand:PivotTo(facing)
 			return grand
