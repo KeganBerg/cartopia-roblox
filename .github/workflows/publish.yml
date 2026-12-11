@@ -49,6 +49,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Give the everyday cars their own body shapes (Roblox only)
+        run: node tools/carbodies/apply.mjs web
+
       - name: Convert the web game to Luau and record golden data from it
         run: |
           npm ci --prefix web
