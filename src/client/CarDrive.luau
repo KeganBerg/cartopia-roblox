@@ -80,6 +80,9 @@ local body: { car: Model, copy: Model, parts: { BasePart }, rel: { CFrame }, hid
 -- Set when more of the car arrives after the copy was made (streaming): the copy is made again.
 local stale = false
 local roll, rollV, pitch, pitchV = 0, 0, 0, 0
+-- Stunts (hooks set): carried round the loop, or flying off a ramp. The camera then follows the
+-- way the car flies, not its spinning nose, and doesn't pull in on the loop's own legs and beam.
+local carried, flying = false, false
 
 local quietControls: (any) -> ()
 
@@ -279,6 +282,7 @@ end
 
 local function finish()
 	active = false
+	carried, flying = false, false
 	quietControls(nil)
 	dropBody()
 	orbitTouch = nil
@@ -325,11 +329,14 @@ local function physicsStep(dt: number)
 		move = Vector3.zero
 	end
 	local hooks = CarDrive.hooks
+	carried, flying = false, false
 	if hooks and hooks.ride(dt, root, humanoid) then
+		carried = true
 		humanoid:Move(Vector3.zero, false)
 		return
 	end
 	if hooks and humanoid.FloorMaterial == Enum.Material.Air then
+		flying = true
 		-- In the air: the speed and the way the car flies are held (the physics' own), and the
 		-- stick spins it round.
 		drift = Drift.new()
@@ -418,7 +425,14 @@ local function renderStep(dt: number)
 	end
 	local swing = CAM_SWING * (0.35 + 0.65 * math.clamp(math.abs(state.speed) / 30, 0, 1))
 	-- Drifting, it looks half way between the nose and the way the car is going.
-	camYaw = wrap(camYaw + wrap(yaw + drift.slip * 0.5 + orbit - camYaw) * (1 - math.exp(-swing * dt)))
+	local aim = yaw + drift.slip * 0.5
+	if flying then
+		local v = flat(root.AssemblyLinearVelocity)
+		if v.Magnitude > 5 then
+			aim = math.atan2(-v.X, -v.Z)
+		end
+	end
+	camYaw = wrap(camYaw + wrap(aim + orbit - camYaw) * (1 - math.exp(-swing * dt)))
 	local target = here.Position
 	-- Smooth only the height, so bumps and kerbs don't shake the view.
 	camY = if camY then camY + (target.Y - camY) * (1 - math.exp(-8 * dt)) else target.Y
@@ -435,7 +449,7 @@ local function renderStep(dt: number)
 	params.RespectCanCollide = true
 	params.FilterDescendantsInstances = if body then { character, body.copy } else { character }
 	local from = centre + Vector3.new(0, 4, 0)
-	local hit = workspace:Raycast(from, want - from, params)
+	local hit = if carried then nil else workspace:Raycast(from, want - from, params)
 	if hit then
 		want = hit.Position + (from - want).Unit * 1.5
 	end
