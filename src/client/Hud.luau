@@ -321,9 +321,11 @@ function Hud.start()
 	local coins = counter(1, "coin", function()
 		openPanel("need", { res = "coins", missing = 0 })
 	end)
-	-- Gems open the Bank once it's unlocked (web Hud.tsx openGems), else how to earn them.
+	-- Gems open the Store's gems tab after the tutorial, else how to earn them.
 	local gems = counter(2, "bucks", function()
-		if Bank.unlocked(store.useGame.getState()) then
+		-- (The Store's gem packs once the tutorial is done, as the STORE button: not only with a
+		-- Crew House, or players never found how to buy gems.)
+		if (store.useGame.getState().tutorial or 0) >= 99 then
 			openPanel("bank")
 		else
 			openPanel("need", { res = "bucks", missing = 0 })
@@ -346,6 +348,19 @@ function Hud.start()
 	ctx.flyTarget = function(res: string): GuiObject?
 		return flyTo[res]
 	end
+
+	-- ── The Robux Store: a big green button under the counters, shining now and then, like the
+	-- store button of a Roblox hit. Opens the Store on its passes (the gems pill opens it on gems).
+	-- Shown once the tutorial is done (not only with a Crew House, as the gems Bank: players couldn't
+	-- find the store at all; Kegan, 2026-12-11).
+	local robuxStore = Ui.new("Frame", { Name = "RobuxStore", Position = UDim2.fromOffset(4, 184), Size = UDim2.fromOffset(84, 96), BackgroundTransparency = 1, Visible = false, Parent = left })
+	local _, robuxFace = Ui.button({ Name = "Tile", Position = UDim2.fromOffset(6, 0), Size = UDim2.fromOffset(72, 72), Parent = robuxStore }, "robux", function()
+		openPanel("carpacks")
+	end, { radius = 20, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6, shade = 0.82 })
+	Icons.draw("robux", robuxFace, 46, Ui.WHITE, Color3.fromHex("#16a540"), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	Ui.shine(robuxFace, 3.2)
+	robuxFace:SetAttribute("Tip", "Store")
+	Ui.text({ Text = "STORE", TextSize = 18, Position = UDim2.fromOffset(-8, 74), Size = UDim2.new(1, 16, 0, 20), Shadow = 2, Stroke = 1.5, StrokeColor = LINE, Parent = robuxStore })
 
 	-- ── Top middle: town name, MY CARS, the goal tracker ──────────────────────────────────────
 	local center = Ui.new("Frame", { Name = "Center", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(420, 120), BackgroundTransparency = 1, Parent = root }, {
@@ -816,6 +831,7 @@ function Hud.start()
 		carsShadow.Visible = not visiting and on("cars")
 		trophySlot.Visible = on("trophies")
 		shopButton.Visible = on("shop")
+		robuxStore.Visible = (s.tutorial or 0) >= 99
 		carsButton.Visible = on("cars")
 		editButton.Visible = on("edit")
 		if g then
