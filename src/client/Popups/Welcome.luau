@@ -2,7 +2,7 @@
 -- Welcome back (ui/WelcomeBack.tsx): after five minutes or more away, and when something finished
 -- meanwhile, the "welcome" menu (Panels/Welcome) opens shortly after the town loads. How long the
 -- player was away comes from the server (the AwayMs attribute: since their save was last written).
--- Not over another menu, the level-up splash, edit mode, or a new player's tutorial (no Rusty's).
+-- Not over the plot picker, another menu, the level-up splash, edit mode, or a new player's tutorial (no Rusty's).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -48,7 +48,8 @@ function Welcome.start(ctx: any)
 				open.Destroying:Connect(done)
 			end, function()
 				local s = store.useGame.getState()
-				return not Kit.menuOpen(ctx) and not s.levelUp and not Placement.active() and not s.visiting
+				-- Not over the plot picker (Popups/Claim): it waits until their town is built.
+				return player:GetAttribute("NeedsPlot") ~= true and not Kit.menuOpen(ctx) and not s.levelUp and not Placement.active() and not s.visiting
 			end)
 		end)
 	end
