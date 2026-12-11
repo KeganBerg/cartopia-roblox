@@ -34,6 +34,8 @@ require(script.DriftFx).start()
 require(script.HubShow).start()
 -- Motor Row's walk-in shops by the hub: desk prompts, show cars, the wash's brushes (client/MotorRow).
 require(script.MotorRow).start()
+-- The sounds of using the hub's benches, fountain, bins, big tree and stalls (client/HubProps).
+require(script.HubProps).start()
 require(script.SpeedwayLife).start()
 require(script.ClubLife).start()
 require(script.CampusLife).start()
