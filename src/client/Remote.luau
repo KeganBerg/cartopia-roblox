@@ -183,7 +183,7 @@ end
 
 -- The Bank's gem and car packs (server/Purchases): "shop" -> { open, packs = { [id] = { robux,
 -- owned } } }, or "buy" with a pack id, which opens Roblox's purchase prompt. Returns ok and the
--- answer or why not ("soon", "crew", "owned").
+-- answer or why not ("soon", "owned").
 function Remote.bank(op: string, id: string?): (boolean, any)
 	local bankRemote = remotes:FindFirstChild("Bank") :: RemoteFunction?
 	if not bankRemote then
