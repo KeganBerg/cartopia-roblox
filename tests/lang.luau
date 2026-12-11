@@ -47,4 +47,12 @@ return function(test)
 			assert(Translate.lookup(pt, en) ~= nil, `pt lacks {en}`)
 		end
 	end)
+	test("lang: no dots between parts of a line, in any language", function()
+		assert(Translate.nodots("⚔️ Challenger · $500") == "⚔️ Challenger   $500")
+		assert(Translate.nodots("Chapter 2/5 · ⭐ 3/9") == "Chapter 2/5   ⭐ 3/9")
+		assert(Translate.nodots("· Boss race ·") == "Boss race")
+		assert(Translate.nodots("No dots here") == "No dots here")
+		local es_line = Translate.text(es, "Chapter 2 · Back Streets") or "Chapter 2 · Back Streets"
+		assert(not string.find(Translate.nodots(es_line), "\xC2\xB7", 1, true), es_line)
+	end)
 end

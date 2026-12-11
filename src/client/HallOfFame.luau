@@ -273,7 +273,7 @@ function HallOfFame.attach(top: number): Model
 			end
 			filled += 1
 			spot.title.Text = `{STEPS[i].medal} {t.town}`
-			spot.line.Text = `{t.name} · ⭐ {string.format("%.1f", tonumber(t.avg) or 0)} ({t.n})`
+			spot.line.Text = `{t.name}   ⭐ {string.format("%.1f", tonumber(t.avg) or 0)} ({t.n})`
 			spot.pic.Image = `rbxthumb://type=AvatarHeadShot&id={t.id}&w=150&h=150`
 			spot.pic.Visible = true
 			spot.title.Position = UDim2.fromScale(0.32, 0.08)
@@ -305,7 +305,7 @@ function HallOfFame.attach(top: number): Model
 				end
 			end
 		end
-		sub.Text = if filled > 0 then "Last week's best-rated towns · rate towns to get here!" else "Visit towns and rate them! Top 3 go up every Monday"
+		sub.Text = if filled > 0 then "Last week's best-rated towns. Rate towns to get here!" else "Visit towns and rate them! Top 3 go up every Monday"
 	end
 
 	-- Shrink it all toward the middle (parts, and the boards' heights over the plinths).
