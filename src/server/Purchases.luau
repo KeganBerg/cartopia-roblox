@@ -25,6 +25,10 @@ local BoostShop = (
 	if roblox then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("BoostShop")) else (require :: any)("../shared/BoostShop")
 ) :: any
 
+local PackNames = (
+	if roblox then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("PackNames")) else (require :: any)("../shared/PackNames")
+) :: any
+
 local Purchases = {}
 Purchases.__index = Purchases
 
@@ -98,6 +102,11 @@ function Purchases.setProducts(self: Purchases, list: { { name: string, product:
 	for _, l in { self.packs.ALL_PACKS, self.packs.RETIRED_PACKS } do
 		for _, p in l do
 			byName[p.name] = p.id
+			-- A renamed pack's product may still carry its old name on Roblox for a moment.
+			local old = PackNames.old(p.id)
+			if old and byName[old] == nil then
+				byName[old] = p.id
+			end
 		end
 	end
 	self.products, self.byProduct = {}, {}
