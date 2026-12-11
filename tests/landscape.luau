@@ -105,7 +105,7 @@ return function(test)
 			for _, out in { 300, 800, 1300 } do
 				local x, z = dx / m * (Landscape.COUNTRY + out), dz / m * (Landscape.COUNTRY + out)
 				local s = Landscape.sample(x, z)
-				assert(s.h > -4 and s.h < 12, `field at {x},{z} is {s.h}`)
+				assert(s.h > -4 and s.h < 40, `field at {x},{z} is {s.h}`)
 			end
 		end
 		local farms = Landscape.FARMS
@@ -156,5 +156,30 @@ return function(test)
 				assert(mid >= 3 and mid < 16, `{kind}: {mid} far parts`)
 			end
 		end
+	end)
+
+	test("landscape: the fields' trees and animals stay off the roads, with a sane part count", function()
+		local FarmProps = require("../src/shared/FarmProps")
+		local C = FarmProps.CELL
+		local total, animals, cells = 0, 0, 0
+		for ix = -16, 15 do
+			for _, iz in { -15, -14, -13, 12, 13, 14 } do
+				local pieces, herd = FarmProps.cell(Landscape, ix, iz, "summer")
+				cells += 1
+				total += #pieces
+				animals += #herd
+				assert(#pieces < 140, `cell {ix},{iz}: {#pieces} pieces`)
+				for _, p in pieces do
+					if not p.a then
+						assert(Landscape.road(p.u, p.v) > 24, `{p.n} on a road at {p.u},{p.v}`)
+					end
+				end
+				for _, a in herd do
+					assert(Landscape.road(a.x, a.z) > 30, `{a.kind} on a road`)
+				end
+			end
+		end
+		assert(animals > cells / 2, `only {animals} animals in {cells} cells`)
+		assert(total / cells < 70, `{total / cells} pieces a cell`)
 	end)
 end

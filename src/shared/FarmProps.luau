@@ -30,6 +30,8 @@ export type Piece = {
 	lod: string, -- "near" | "mid" | "both"
 	spin: number?, -- windmill blades: turns per second about the v axis through (u, y)
 	shadow: boolean?,
+	a: number?, -- an animal's piece: its index in FarmProps.cell's animals
+	flap: number?, -- a bird's wing: which side
 }
 
 local function hash(a: number, b: number): number
@@ -227,6 +229,175 @@ local function windmill(out: { Piece }, u: number, v: number, seed: number)
 		table.insert(out, { n = "Blade", s = "Block", u = u, y = H - 3, v = v - 5, w = 3.6, h = 34, d = 0.4, rz = k * HALF_PI, c = "#fafafa", lod = "both", spin = speed })
 	end
 	table.insert(out, { n = "Door", s = "Block", u = u, y = 3.5, v = v - 4.15, w = 3.6, h = 7, d = 0.3, c = DARK, lod = "near" })
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Life in the fields: hedgerow trees and bushes along the field margins, copses, and animals
+-- (sheep, cows and horses grazing in pastures, deer by the copses, birds circling), cell by cell.
+-- Static pieces are in the world's frame (u = x, v = z, y the ground's height); an animal's pieces
+-- carry a = its index in the animals list and are in its own frame (facing -v, feet at y = 0).
+
+FarmProps.CELL = 400
+
+export type Animal = { kind: string, x: number, y: number, z: number, r: number, speed: number, phase: number }
+
+local function sheep(out: { Piece }, winter: boolean)
+	local wool = if winter then "#ece7dc" else "#f5f1e8"
+	table.insert(out, { n = "Sheep", s = "Block", u = 0, y = 2.1, v = 0, w = 2.8, h = 2.2, d = 3.8, c = wool, m = "Fabric", lod = "near" })
+	table.insert(out, { n = "Head", s = "Block", u = 0, y = 2.7, v = -2.4, w = 1.2, h = 1.3, d = 1.4, c = "#3e3a36", lod = "near" })
+	for _, lv in { -1.2, 1.2 } do
+		table.insert(out, { n = "Legs", s = "Block", u = 0, y = 0.6, v = lv, w = 2, h = 1.2, d = 0.5, c = "#3e3a36", lod = "near" })
+	end
+end
+
+local function horse(out: { Piece }, coat: string, small: boolean)
+	local k = if small then 0.8 else 1
+	table.insert(out, { n = "Body", s = "Block", u = 0, y = 4.6 * k, v = 0, w = 2.4 * k, h = 2.8 * k, d = 6.6 * k, c = coat, lod = "near" })
+	table.insert(out, { n = "Neck", s = "Block", u = 0, y = 6.4 * k, v = -3.3 * k, w = 1.3 * k, h = 3.2 * k, d = 1.6 * k, c = coat, lod = "near" })
+	table.insert(out, { n = "Head", s = "Block", u = 0, y = 7.6 * k, v = -4.4 * k, w = 1.2 * k, h = 1.3 * k, d = 2.8 * k, c = coat, lod = "near" })
+	for _, l in { { -0.8, -2.6 }, { 0.8, -2.6 }, { -0.8, 2.6 }, { 0.8, 2.6 } } do
+		table.insert(out, { n = "Leg", s = "Block", u = l[1] * k, y = 1.6 * k, v = l[2] * k, w = 0.55 * k, h = 3.2 * k, d = 0.55 * k, c = coat, lod = "near" })
+	end
+	if small then
+		-- Antlers.
+		for _, side in { -1, 1 } do
+			table.insert(out, { n = "Antler", s = "Block", u = side * 0.6, y = 8.4, v = -3.6, w = 0.25, h = 1.8, d = 0.25, rz = side * 0.5, c = "#d7ccc8", lod = "near" })
+		end
+	else
+		table.insert(out, { n = "Tail", s = "Block", u = 0, y = 4.2, v = 3.6, w = 0.5, h = 2.6, d = 0.5, c = "#3e2723", lod = "near" })
+	end
+end
+
+local function bird(out: { Piece })
+	table.insert(out, { n = "Bird", s = "Block", u = 0, y = 0, v = 0, w = 0.6, h = 0.6, d = 1.8, c = "#37474f", lod = "near" })
+	for _, side in { -1, 1 } do
+		table.insert(out, { n = "Wing", s = "Block", u = side * 1.4, y = 0.1, v = 0.1, w = 2.4, h = 0.15, d = 1, c = "#455a64", lod = "near", flap = side })
+	end
+end
+
+-- The pieces and animals of farmland cell (ix, iz) (CELL studs square from ix * CELL, iz * CELL).
+-- Land: shared/Landscape.
+function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ Piece }, { Animal })
+	local out: { Piece } = {}
+	local animals: { Animal } = {}
+	local winter = season == "winter"
+	local C = FarmProps.CELL
+	local x0, z0 = ix * C, iz * C
+	local function ground(x: number, z: number, clear: number): number?
+		local m = math.max(math.abs(x), math.abs(z))
+		if m < Land.COUNTRY + 120 or m > Land.REACH - 50 then
+			return nil
+		end
+		local s = Land.sample(x, z)
+		if s.road < 26 + clear or (s.yard or 1000) < 10 + clear then
+			return nil
+		end
+		return s.h
+	end
+	local function oak(x: number, z: number, size: number, salt: number)
+		local y = ground(x, z, size * 0.5)
+		if not y then
+			return
+		end
+		local leaf = if winter then "#e3eaee" elseif hash(salt, 5) < 0.5 then "#4f8a33" else "#5f9a3a"
+		table.insert(out, { n = "Trunk", s = "Cylinder", u = x, y = y + size * 0.4, v = z, w = size * 0.9, h = size * 0.16, d = size * 0.16, rz = HALF_PI, c = "#6d4c41", m = "Wood", lod = "near", solid = true })
+		table.insert(out, { n = "Leaves", s = "Ball", u = x, y = y + size, v = z, w = size * 0.9, h = size * 0.9, d = size * 0.9, c = leaf, m = if winter then "Snow" else "Grass", lod = "both" })
+	end
+	local function bush(x: number, z: number, size: number)
+		local y = ground(x, z, 2)
+		if not y then
+			return
+		end
+		table.insert(out, { n = "Bush", s = "Ball", u = x, y = y + size * 0.3, v = z, w = size, h = size, d = size, c = if winter then "#dfe6e9" else "#4a7f2e", m = if winter then "Snow" else "Grass", lod = "near" })
+	end
+	local seed = ix * 7919 + iz * 104729
+	-- Hedgerows: along each field row's margin that crosses the cell.
+	local FZ = Land.FIELD_Z
+	for row = math.ceil(z0 / FZ), math.floor((z0 + C - 1) / FZ) do
+		local z = row * FZ + 2.5
+		local x = x0 + 13
+		local k = 0
+		while x < x0 + C do
+			k += 1
+			local h = hash(seed + row, k)
+			if h < 0.2 then
+				oak(x + h * 20, z, 11 + 7 * hash(seed, k + 50), seed + k)
+			elseif h < 0.42 then
+				bush(x + h * 10, z, 4 + 3 * hash(seed, k + 70))
+			end
+			x += 26
+		end
+	end
+	-- A copse now and then, and deer by it.
+	local copse: { number }? = nil
+	if hash(seed, 1) < 0.35 then
+		local cx, cz = x0 + 80 + hash(seed, 2) * (C - 160), z0 + 80 + hash(seed, 3) * (C - 160)
+		local n = 6 + math.floor(hash(seed, 4) * 6)
+		for k = 1, n do
+			local a, r = hash(seed, 10 + k) * math.pi * 2, 8 + hash(seed, 20 + k) * 38
+			oak(cx + math.cos(a) * r, cz + math.sin(a) * r, 12 + 8 * hash(seed, 30 + k), seed + 100 + k)
+		end
+		copse = { cx, cz }
+	end
+	local function herd(kind: string, cx: number, cz: number, n: number, spread: number)
+		for k = 1, n do
+			local x = cx + (hash(seed, 200 + k) - 0.5) * spread
+			local z = cz + (hash(seed, 220 + k) - 0.5) * spread
+			local y = ground(x, z, 12)
+			if not y then
+				continue
+			end
+			local a = #animals + 1
+			local first = #out + 1
+			if kind == "sheep" then
+				sheep(out, winter)
+			elseif kind == "cow" then
+				cow(out, 0, 0, 0)
+			elseif kind == "horse" then
+				local coats = { "#6d4c41", "#3e2723", "#bcaaa4", "#8d6e63" }
+				horse(out, coats[1 + math.floor(hash(seed, 240 + k) * #coats)], false)
+			elseif kind == "deer" then
+				horse(out, "#a1887f", true)
+			else
+				bird(out)
+			end
+			for q = first, #out do
+				out[q].a = a
+			end
+			local isBird = kind == "bird"
+			table.insert(animals, {
+				kind = kind,
+				x = x,
+				y = if isBird then y + 38 + hash(seed, 260 + k) * 14 else y,
+				z = z,
+				r = if isBird then 40 + hash(seed, 280 + k) * 40 else 3 + hash(seed, 280 + k) * 8,
+				speed = (if hash(seed, 300 + k) < 0.5 then -1 else 1) * (if isBird then 0.22 + 0.1 * hash(seed, 320 + k) else 0.03 + 0.05 * hash(seed, 320 + k)),
+				phase = hash(seed, 340 + k) * math.pi * 2,
+			})
+		end
+	end
+	-- Grazing: a herd in a pasture, if the cell has one.
+	for k = 1, 4 do
+		local x, z = x0 + 40 + hash(seed, 400 + k) * (C - 80), z0 + 40 + hash(seed, 420 + k) * (C - 80)
+		if Land.fieldKind(x, z) == "pasture" and ground(x, z, 20) then
+			local h = hash(seed, 440)
+			if h < 0.45 then
+				herd("sheep", x, z, 5 + math.floor(hash(seed, 441) * 4), 40)
+			elseif h < 0.72 then
+				herd("cow", x, z, 3 + math.floor(hash(seed, 442) * 2), 50)
+			else
+				herd("horse", x, z, 2 + math.floor(hash(seed, 443) * 2), 50)
+			end
+			break
+		end
+	end
+	if copse and hash(seed, 450) < 0.6 then
+		herd("deer", copse[1] + 55, copse[2], 2 + math.floor(hash(seed, 451) * 2), 30)
+	end
+	if hash(seed, 460) < 0.3 then
+		herd("bird", x0 + C / 2, z0 + C / 2, 4 + math.floor(hash(seed, 461) * 3), 30)
+	end
+	return out, animals
 end
 
 -- The pieces of one farm. farm: a Landscape.FARMS entry (kind, seed); season: Catalog.SEASON.
