@@ -1945,6 +1945,22 @@ do
 					end
 				end
 			end
+			-- BOOK=1: a collection with sets done, ready and part-way (MENU_LIST="cars@Collection").
+			if name == "cars" and process.env.BOOK then
+				towns:_with(1, function()
+					local st = store.useGame.getState()
+					local cars = table.clone(st.cars)
+					local base = cars[1]
+					for k, m in { "trail", "miata", "bug", "woodie", "hauler", "cruiser", "buggy", "zippy", "baron", "bandit" } do
+						local c = table.clone(base)
+						c.uid = `book{k}`
+						c.model = m
+						table.insert(cars, c)
+					end
+					store.useGame.setState({ cars = cars, claimedSets = { "classics" } })
+				end)
+				signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+			end
 			if name == "flat" and arg == "" then
 				arg = stuckCar("flat")
 			end

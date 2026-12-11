@@ -114,6 +114,9 @@ const SVG = {
 <circle cx="12" cy="15" r="1.8" fill="#7a4a00"/><rect x="11.1" y="15.5" width="1.8" height="3.8" rx=".8" fill="#7a4a00"/>`,
   bolt: `<path d="M14 1.5 4.5 13.6h6.3l-1.6 8.9 10.3-12.8h-6.6Z" fill="#b86e00" transform="translate(0 1)"/><path d="M14 1.5 4.5 13.6h6.3l-1.6 8.9 10.3-12.8h-6.6Z" fill="#ffd54f" stroke="#e8a20c" stroke-width=".8" stroke-linejoin="round"/>`,
   check: `<circle cx="12" cy="13" r="10" fill="#1b5e20"/><circle cx="12" cy="12" r="10" fill="#43a047"/><path d="m6.8 12.4 3.5 3.5 7-7.4" stroke="#fff" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  trophy: `<g fill="none" stroke-width="2.2" stroke-linecap="round"><path d="M6.4 5.2H3.6v1.4a4 4 0 0 0 4 4" stroke="#b86e00" transform="translate(0 1)"/><path d="M17.6 5.2h2.8v1.4a4 4 0 0 1-4 4" stroke="#b86e00" transform="translate(0 1)"/><path d="M6.4 5.2H3.6v1.4a4 4 0 0 0 4 4" stroke="#ffc533"/><path d="M17.6 5.2h2.8v1.4a4 4 0 0 1-4 4" stroke="#ffc533"/></g>
+<g transform="translate(0 1)" fill="#b86e00"><path d="M6 2.5h12v6a6 6 0 0 1-12 0Z"/><rect x="10.5" y="14" width="3" height="4"/><rect x="6.5" y="17.5" width="11" height="4" rx="1.2"/></g>
+<path d="M6 2.5h12v6a6 6 0 0 1-12 0Z" fill="#ffc533" stroke="#e8a20c" stroke-width=".8" stroke-linejoin="round"/><rect x="10.5" y="14" width="3" height="4" fill="#e8a20c"/><rect x="6.5" y="17.5" width="11" height="4" rx="1.2" fill="#8d5a2b"/><rect x="8.5" y="18.8" width="7" height="1.4" rx=".7" fill="#ffc533"/><path d="M9 4.5v3.6a3 3 0 0 0 1.6 2.6" stroke="#fff" stroke-opacity=".7" stroke-width="1.2" fill="none" stroke-linecap="round"/>`,
 }
 const names = Object.keys(SVG)
 
