@@ -17,7 +17,10 @@
 -- can follow along with Rave.onChange(fn), called fn(on, window) when Rave Mode starts or stops,
 -- or the LocalPlayer's RaveOn, RaveDrop and RaveUntil attributes (Unix ms).
 -- The beat itself is techno.technoBeat(now) / techno.technoDrop() from Shared.Game.techno: the
--- music runs on the wall clock from the drop, so everyone hears the same bar.
+-- music runs on the wall clock from the drop, so everyone hears the same bar. The lights draw at
+-- Sounds.Rave.beatNow(now): the recording's own beat grid (its first kick is 0.3 s after the
+-- drop), nudged onto wherever the playing sound really is, so every colour change, kick swell,
+-- laser sweep and the drop flash land on the beat you hear, after a hitch or a loop too.
 --
 -- Reduce flashing (web game/flashing.ts) is the LocalPlayer's CalmFlashing attribute: the glow
 -- swells slowly, the colour moves on once a bar, no strobe, lasers or title. Roblox's reduced
@@ -240,13 +243,12 @@ local LASERS = {
 }
 
 local droppedAt: number? = nil
-local function drawLayer(L: Layer, b: any, toDrop: number, t: number, soft: boolean, calmish: boolean)
+local function drawLayer(L: Layer, b: any, toDrop: number, t: number, soft: boolean, calmish: boolean, h: number)
 	local view = screen()
 	local phone = view.X <= 600
 	-- --tk: the kick (a slow swell with Reduce flashing), --tk-h: a new colour each beat (each bar).
 	local swell = 0.2 + 0.12 * math.sin((b.n / 32) * math.pi)
 	local tk = if soft then swell elseif calmish then b.kick * 0.4 else b.kick
-	local h = ((if soft then b.bar * 67 else b.beat * 67) % 360 + 360) % 360
 	local c = hsl(h, 0.55)
 	local build = b.build
 	local drop = if calmish then 0 else b.drop
@@ -513,9 +515,11 @@ local function hudDance(b: any, h: number, tk: number, calmish: boolean)
 		local sign = if i % 2 == 0 then -1 else 1
 		o.Rotation = (o:GetAttribute("RaveRot") :: number) + m * b.side * 2.5 * sign
 	end
-	-- The nav tiles' colours, once a beat.
-	if h ~= hudHue then
-		hudHue = h
+	-- The nav tiles' colours, once a beat (a few steps through its quick slide, not every frame).
+	local th = math.floor(h / 20 + 0.5) * 20
+	if th ~= hudHue then
+		hudHue = th
+		h = th
 		for _, tile in tiles(root) do
 			for _, d in tile:GetDescendants() do
 				if d:IsA("UIGradient") then
@@ -708,6 +712,7 @@ local wasOn = false
 local step = 0 -- the club's colour moves on with every kick (clubBeat.ts clubPulse)
 local stepBeat = math.huge
 local t0 = os.clock()
+local was: Color3? = nil -- the club colour before this kick's, and when it changed
 local serverFrom: number? = nil
 local weeklyDrop: number? = nil
 
@@ -751,6 +756,17 @@ local function sources(now: number)
 	end
 end
 
+-- client/Sounds' Rave (the music), once it's loaded.
+local soundsRave: any = nil
+local function music(): any
+	if soundsRave == nil then
+		local s = script.Parent:FindFirstChild("Sounds")
+		local ok, Sounds = pcall(require, s :: any)
+		soundsRave = if ok and type(Sounds) == "table" and Sounds.Rave then Sounds.Rave else false
+	end
+	return soundsRave or nil
+end
+
 -- One frame of Rave Mode at `now` (ms), `t` seconds into the session.
 function Rave.step(now: number, t: number)
 	local on = Rave.isOn(now)
@@ -772,6 +788,7 @@ function Rave.step(now: number, t: number)
 			end
 		else
 			stepBeat = math.huge
+			was = nil
 			-- Only for the build-up: someone loading in after the drop is already seeing it.
 			if techno.technoToDrop(now) > 0 then
 				showHeadsUp()
@@ -785,26 +802,36 @@ function Rave.step(now: number, t: number)
 	end
 	local soft = Rave.calm()
 	local calmish = soft or reducedMotion()
-	local b = techno.technoBeat(now)
+	-- The beat clock: the music's, not the wall's (see the top).
+	local m = music()
+	local bnow = if m and m.beatNow then m.beatNow(now) else now
+	local b = techno.technoBeat(bnow)
+	local beatMs = techno.SIXTEENTH_MS * 4
+	local sinceBeat = (bnow - techno.technoDrop()) - b.beat * beatMs
 	if b.kick > 0 and b.beat ~= stepBeat then
+		was = Color3.fromHex(RAINBOW[((if soft then step // 4 else step) % #RAINBOW) + 1])
 		step += 1
 		stepBeat = b.beat
 	end
+	local hue = RaveTime.hue(if soft then b.bar else b.beat, if soft then (bnow - techno.technoDrop()) - b.bar * techno.BAR_MS else sinceBeat)
 	local L = layer or buildLayer()
 	layer = L
 	L.gui.Enabled = true
-	drawLayer(L, b, techno.technoToDrop(now), t, soft, calmish)
+	-- The lasers sweep on the music too: 3.2 s is two bars at 150 BPM.
+	drawLayer(L, b, techno.technoToDrop(bnow), (bnow - techno.technoDrop()) / 1000, soft, calmish, hue)
 	tag = tag or buildTag()
 	local tk = if soft then 0.2 + 0.12 * math.sin((b.n / 32) * math.pi) else b.kick
-	local hue = ((if soft then b.bar * 67 else b.beat * 67) % 360 + 360) % 360
 	if tag then
-		drawTag(tag, b, now, tk, hue)
+		drawTag(tag, b, bnow, tk, hue)
 	end
 	hudDance(b, hue, tk, calmish)
 	scan(t)
 	local n = clock.nightAmount(clock.dayPhase(now))
 	local hit = if soft then 0.25 else math.max(b.kick, b.drop)
 	local colour = Color3.fromHex(RAINBOW[((if soft then step // 4 else step) % #RAINBOW) + 1])
+	if was and stepBeat == b.beat then
+		colour = (was :: Color3):Lerp(colour, RaveTime.slide(sinceBeat))
+	end
 	drawLights(colour, hit, n)
 end
 
