@@ -16,8 +16,8 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   // Steel front: a narrow round hood; the wood body from the doors back.
   const S = body(k, [
     ring(fz, 0.2, 0.14, 0.27, 0.31, { rt: 0.05, rb: 0.03, soft: true }),
-    ring(0.6, 0.23, 0.13, 0.3, 0.335, { rt: 0.05, soft: true }),
-    ring(0.3, 0.26, 0.13, 0.32, 0.35, { rt: 0.045, soft: true }),
+    ring(0.6, 0.23, 0.12, 0.3, 0.335, { rt: 0.05, soft: true }),
+    ring(0.3, 0.26, 0.11, 0.32, 0.35, { rt: 0.045, soft: true }),
     ring(0.24, 0.33, 0.11, 0.33, 0.35, { rt: 0.025 }),
     ring(-0.6, 0.33, 0.11, 0.335, 0.352, { rt: 0.02 }),
     ring(tz, 0.32, 0.12, 0.33, 0.35, { rt: 0.015, rb: 0.02 }),
@@ -34,9 +34,9 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   // The wood: panels framed in lighter strips down each side and across the tailgate.
   for (const sd of SIDES) {
     const wx = faceX(S, -0.63, 0.23, 0.14, 0.34)
-    k.add('wood', box(0.006, 0.2, 0.86), [sd * (wx + 0.0035), 0.24, -0.2])
-    for (const z of [0.22, -0.06, -0.3, -0.63]) k.add('cream', box(0.01, 0.2, 0.02), [sd * (wx + 0.008), 0.24, z])
-    for (const y of [0.15, 0.335]) k.add('cream', box(0.01, 0.02, 0.86), [sd * (wx + 0.008), y, -0.2])
+    k.add('wood', box(0.006, 0.18, 0.86), [sd * (wx + 0.0035), 0.25, -0.2])
+    for (const z of [0.215, -0.06, -0.3, -0.6]) k.add('cream', box(0.01, 0.2, 0.02), [sd * (wx + 0.008), 0.2475, z])
+    for (const y of [0.155, 0.335]) k.add('cream', box(0.01, 0.02, 0.87), [sd * (wx + 0.008), y, -0.2])
   }
   k.add('wood', box(0.56, 0.18, 0.006), [0, 0.25, tz - 0.0045])
   const glass = house(k, h, { zf: 0.22, rf: 0.12, rr: -0.62, zb: -0.66, base: 0.352, wb: 0.31, wr: 0.285, top: 0.6, sag: 0.006 })
@@ -57,6 +57,6 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   if (!fit.kit) plate(k, 0.18, fz + 0.05, 1)
   for (const sd of SIDES) roundLamp(k, sd * 0.3, 0.3, tz - 0.003, 0.025, -1, 'tail', 'chrome')
   plate(k, 0.2, tz - 0.006, -1)
-  dress(k, h, S, { cowl: [0.22, 0.352, 0.5], badge: [0.31, fz - 0.01, 0.34, tz] })
+  dress(k, h, S, { cowl: [0.22, 0.352, 0.5], badge: [0.31, fz - 0.01, 0.34, tz - 0.006] })
   brakes(k, h, (z) => (z > 0 ? 0.33 : well(z)), wz, r)
 }

@@ -25,7 +25,7 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   house(k, h, { zf: 0.27, rf: 0.1, rr: -0.33, zb: -0.43, base: 0.345, tb: 0.345, wb: 0.29, wr: 0.235, top: 0.62, sag: 0.03 })
   cabin(k, h, { seatY: 0.17, seatZ: -0.05, dashZ: 0.18, dashY: 0.33, x: 0.11, w: 0.13 })
   if (!fit.spoiler) {
-    for (const sd of SIDES) k.add('black', box(0.016, 0.016, 0.34), [sd * 0.17, 0.645, -0.1])
+    for (const sd of SIDES) k.add('black', box(0.016, 0.016, 0.34), [sd * 0.17, 0.642, -0.1])
     k.add('black', rbox(0.3, 0.07, 0.24, 0.03), [0, 0.685, -0.1])
   }
   // Big round eyes, a smile of a grille, round lamps at the back.
@@ -39,6 +39,6 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   if (!fit.exhaust) pipe(k, -0.16, 0.11, tip(fit, tz - 0.02), 0.014)
   for (const sd of SIDES) k.add('black', rbox(0.11, 0.008, 0.05, 0.004), [sd * 0.1, 0.61, 0.08], [0.2, 0, 0])
   h.bar(k, 'black', [0, 0.4, -0.44], [0.1, 0.47, -0.42], 0.008)
-  dress(k, h, S, { cowl: [0.27, 0.345, 0.44], doors: [0.22, -0.16, 0.12, 0.33], rep: [0.14, 0.27], badge: [0.25, 0.475, 0.33, -0.475], brake: [0.6, -0.38] })
+  dress(k, h, S, { cowl: [0.27, 0.345, 0.44], doors: [0.15, -0.11, 0.12, 0.33], rep: [0.14, 0.27], badge: [0.25, 0.475, 0.33, -0.475], brake: [0.6, -0.38] })
   brakes(k, h, well, wz, r)
 }

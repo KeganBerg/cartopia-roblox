@@ -6,6 +6,8 @@ import { SIDES, body, box, brakes, cabin, dress, house, nose, plate, rbox, ring,
 // Liberty Cottonmouth ACR: a brutal long-nose V10 track car. A huge long hood with big heat vents
 // and a snake-eye pair of slanted lamps, wide front wings with gills, the double-bubble cabin
 // sitting right over the rear wheels, side pipes, a splitter, canards and a tall wing. Our own drawing.
+// A roof bar stands its feet in from the edges of the narrow roof.
+export const FRAME = { roofW: 0.605 }
 export const SHAPE = { body: 0.2, cabinZ: -0.25, cabinLen: 0.52, cabinH: 0.16, taper: 0.46, fastback: 0.58, hood: 0.04, drop: 0.02, nose: 0.07, ducktail: true, bubbles: true }
 
 export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
@@ -35,7 +37,7 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     S.top('black', box(0.12, 0.07, 0.004), 0, 0.5, 0.0045)
   }
   for (const sd of SIDES) for (let i = 0; i < 3; i++) k.add('black', box(0.008, 0.07, 0.012), [sd * 0.37, 0.22, 0.2 - i * 0.03], [0.35, 0, 0])
-  if (!fit.exhaust) for (const sd of SIDES) k.add('chrome', new CylinderGeometry(0.018, 0.018, 0.38, 10), [sd * 0.375, 0.12, 0.0], [Math.PI / 2, 0, 0])
+  if (!fit.exhaust && !fit.kit) for (const sd of SIDES) k.add('chrome', new CylinderGeometry(0.018, 0.018, 0.38, 10), [sd * 0.375, 0.12, 0.0], [Math.PI / 2, 0, 0])
   if (!fit.spoiler) {
     for (const sd of SIDES) h.bar(k, 'black', [sd * 0.22, 0.335, -0.6], [sd * 0.22, 0.44, -0.64], 0.02)
     k.add('black', rbox(0.7, 0.014, 0.11, 0.006), [0, 0.445, -0.645], [0.1, 0, 0])
@@ -53,6 +55,6 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   for (const sd of SIDES) slot(k, 'tail', sd * 0.22, 0.28, tz, 0.18, 0.03, -1)
   if (!fit.kit) for (let i = -3; i <= 3; i++) k.add('black', box(0.008, 0.06, 0.07), [i * 0.07, 0.11, tz + 0.02])
   plate(k, 0.2, tz - 0.004, -1)
-  dress(k, h, S, { doors: [-0.06, -0.38, 0.09, 0.28], badge: [0.16, fz - 0.01, 0.32, tz] })
+  dress(k, h, S, { doors: [-0.06, -0.25, 0.09, 0.28], badge: [0.16, fz - 0.01, 0.32, tz] })
   brakes(k, h, well, wz, r)
 }

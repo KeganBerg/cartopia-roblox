@@ -79,7 +79,9 @@ it('measures every redrawn car', () => {
     // A nose that narrows ahead of the wheels: the lip is cut to its width and set under it.
     const nz = front - 0.03
     // (Measured up where canards bolt to its corners.)
-    const nose = hits(t, 0, lift + 0.12, nz).at(-1) ?? 0
+    // (A low wedge nose doesn't reach that high: then its width as high up as it goes.)
+    let nose = 0
+    for (let dy = 0.12; dy >= 0.02 && !nose; dy -= 0.01) nose = hits(t, 0, lift + dy, nz).at(-1) ?? 0
     if (nose < side - 0.04) {
       m.nose = nose
       m.noseY = Math.min(bottom(0.1, nz), bottom(-0.1, nz))
@@ -88,7 +90,7 @@ it('measures every redrawn car', () => {
     const hz = f.hoodZ
     if (own.hint?.hoodTop === undefined) m.hoodTop = Math.min(...[-0.12, 0, 0.12].flatMap((x) => [-0.07, 0, 0.07].map((dz) => top(x * f.hs, Math.min(hz + dz * f.hs, front - 0.02)))).filter((y) => y > 0))
     const px = (f.postW ?? f.deckW) * 0.3
-    m.deck = Math.min(...[px, -px, px * 0.67, -px * 0.67].flatMap((x) => [-0.05, 0, 0.04].map((dz) => top(x, f.deckZ + dz))).filter((y) => y > 0))
+    if (own.hint?.deck === undefined) m.deck = Math.min(...[px, -px, px * 0.67, -px * 0.67].flatMap((x) => [-0.05, 0, 0.04].map((dz) => top(x, f.deckZ + dz))).filter((y) => y > 0))
     // The roof: the run of the top line within a little of its highest point (closed cars).
     if (own.body !== 'roadster' && !own.hint?.roofZ) {
       const zs = Array.from({ length: Math.round(f.len * 100) + 1 }, (_, i) => -f.len / 2 + i * 0.01)
@@ -101,13 +103,14 @@ it('measures every redrawn car', () => {
       m.roofLen = Math.max(0.12, zs[b] - zs[a])
     }
     const rz = (m.roofZ ?? f.roofZ) + (m.roofLen ?? f.roofLen) * 0.32
-    m.roof = Math.min(...[0, 0.32, -0.32].map((x) => roofTop(f.roofW * x, rz)).filter((y) => y > 0))
+    // (Raised a touch so the feet's soles stay clear of a thin roof panel's underside.)
+    m.roof = Math.min(...[0, 0.32, -0.32].map((x) => roofTop(f.roofW * x, rz)).filter((y) => y > 0)) + 0.004
     if (process.env.FRAMES_DEBUG) console.log(id, JSON.stringify(m), f.roofZ, f.roofLen, f.roofW)
     for (const [k, v] of Object.entries(m)) {
       expect(Number.isFinite(v), `${id} ${k}`).toBe(true)
       m[k] = r3(v)
     }
-    out[id] = { ...own.hint, ...m }
+    out[id] = { ...m, ...own.hint }
   }
   writeFileSync(process.env.FRAMES_OUT ?? 'frames.json', JSON.stringify(out, null, 1) + '\n')
 }, 300_000)

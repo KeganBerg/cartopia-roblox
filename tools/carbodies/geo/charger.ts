@@ -49,7 +49,7 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   k.add('black', box(0.62, 0.15, 0.006), [0, 0.255, fz + 0.002])
   for (const y of [0.183, 0.327]) k.add('chrome', box(0.63, 0.01, 0.008), [0, y, fz + 0.005])
   for (const x of [-0.31, 0, 0.31]) k.add('chrome', box(0.01, 0.16, 0.008), [x, 0.255, fz + 0.0065])
-  for (let i = 1; i < 6; i++) k.add('dark', box(0.6, 0.004, 0.004), [0, 0.183 + i * 0.024, fz + 0.0055])
+  for (let i = 1; i < 6; i++) k.add('dark', box(0.46, 0.004, 0.004), [0, 0.185 + i * 0.024, fz + 0.0055])
   if (!fit.kit) bumper(k, 'chrome', 0.66, 0.15, fz + 0.012, 0.03, 0.03)
   if (!fit.kit) plate(k, 0.12, fz + 0.03, 1)
   else plate(k, 0.255, fz + 0.011, 1)

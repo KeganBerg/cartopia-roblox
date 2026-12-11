@@ -45,7 +45,7 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   if (!fit.kit) for (let i = -3; i <= 3; i++) k.add('black', box(0.008, 0.06, 0.07), [i * 0.07, 0.11, tz + 0.02])
   plate(k, 0.2, tz - 0.004, -1)
   if (!fit.exhaust) for (const sd of SIDES) pipe(k, sd * 0.25, 0.12, tip(fit, tz - 0.02), 0.022)
-  dress(k, h, S, { cowl: [0.22, 0.305, 0.46], doors: [0.18, -0.16, 0.09, 0.28], badge: [0.15, fz + 0.008, 0.31, tz] })
+  dress(k, h, S, { cowl: fit.hood ? undefined : [0.22, 0.305, 0.46], doors: [0.18, -0.16, 0.09, 0.28], badge: [0.15, fz + 0.008, 0.31, tz] })
   void slot
   brakes(k, h, well, wz, r)
 }

@@ -32,7 +32,7 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   cabin(k, h, { seatY: 0.14, seatZ: -0.06, dashZ: 0.17, dashY: 0.31 })
   roundel(k, S, 0.2, 0.0)
   // Shark nose: twin round lamps a side in a black band, two small grilles in the middle.
-  k.add('black', box(0.6, 0.075, 0.008), [0, 0.25, fz + 0.002])
+  k.add('black', box(0.6, 0.075, 0.008), [0, 0.255, fz + 0.002])
   for (const sd of SIDES) for (const x of [0.15, 0.24]) roundLamp(k, sd * x, 0.25, fz + 0.006, 0.027, 1)
   for (const sd of SIDES) grille(k, sd * 0.035, 0.25, fz + 0.004, 0.05, 0.06, 4, true, 'chrome')
   if (!fit.kit) {

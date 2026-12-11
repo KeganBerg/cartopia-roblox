@@ -6,6 +6,8 @@ import { SIDES, body, box, brakes, cabin, chevron, dress, house, nose, pipe, pla
 // quad round lamps sunk in two black pockets, a shaker scoop standing up through the hood, a
 // fastback with two dark glass roof panels and a bar between, flares over every wheel, and a
 // ducktail spoiler wrapping round the raised tail. Our own drawing.
+// A skid plate narrow enough to pass between the fog lamps; a kit lip a touch further out.
+export const FRAME = { nose: 0.27, front: 0.668 }
 export const SHAPE = { body: 0.265, cabinZ: -0.19, cabinLen: 0.62, cabinH: 0.17, taper: 0.29, fastback: 0.6, hood: 0.07, drop: 0.045, nose: 0.085 }
 
 export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
@@ -46,7 +48,7 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   // Beak: no grille, two black pockets with two round lamps each, slots in the air dam below.
   for (const sd of SIDES) {
     k.add('black', box(0.16, 0.07, 0.01), [sd * 0.17, 0.195, fz + 0.002])
-    for (const x of [0.12, 0.215]) roundLamp(k, sd * x, 0.195, fz + 0.006, 0.027, 1)
+    for (const x of [0.12, 0.215]) roundLamp(k, sd * x, 0.195, fz + 0.009, 0.027, 1)
   }
   k.add('black', box(0.38, 0.03, 0.006), [0, 0.15, fz + 0.002])
   plate(k, 0.25, nose(S, 0, 0.25, 0.12, 0.045), 1)

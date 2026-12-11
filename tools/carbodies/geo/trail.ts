@@ -23,13 +23,13 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   // The bed: two walls, a floor and a tailgate.
   for (const sd of SIDES) k.add('paint', rbox(0.03, 0.25, 0.66, 0.01), [sd * 0.355, 0.33, -0.37])
   k.add('dark', box(0.68, 0.02, 0.62), [0, 0.3, -0.365])
-  k.add('paint', rbox(0.7, 0.25, 0.03, 0.01), [0, 0.33, tz + 0.015])
-  k.add('paint', box(0.7, 0.04, 0.66), [0, 0.225, -0.37])
+  k.add('paint', rbox(0.7, 0.25, 0.03, 0.01), [0, 0.333, tz + 0.0145], [-0.04, 0, 0])
+  k.add('paint', box(0.7, 0.04, 0.66), [0, 0.231, -0.37])
   // Frame rails under the cab and bed.
   for (const sd of SIDES) k.add('black', box(0.05, 0.035, 1.28), [sd * 0.2, 0.1975, -0.02])
   const well = wells(k, S, wz, r, r * 1.12, [wz])
   for (const sd of SIDES) {
-    k.add('black', box(0.02, 0.26, 0.26), [sd * 0.371, 0.2, -wz])
+    k.add('black', box(0.02, 0.26, 0.26), [sd * 0.375, 0.2, -wz])
     for (const z of [-0.12, -0.36, -0.6]) k.add('black', box(0.012, 0.018, 0.022), [sd * 0.355, 0.452, z])
   }
   house(k, h, { zf: 0.16, rf: 0.12, rr: -0.0, zb: -0.03, base: 0.456, wb: 0.34, wr: 0.322, top: 0.72, sag: 0.004 })
@@ -41,8 +41,8 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   k.add('chrome', box(0.34, 0.12, 0.008), [0, 0.36, fz + 0.002])
   grille(k, 0, 0.36, fz + 0.004, 0.31, 0.1, 4, false, 'chrome')
   if (!fit.kit) {
-    k.add('chrome', rbox(0.74, 0.06, 0.05, 0.015), [0, 0.25, fz + 0.02])
-    k.add('chrome', rbox(0.74, 0.06, 0.07, 0.015), [0, 0.24, tz - 0.03])
+    k.add('chrome', rbox(0.74, 0.06, 0.05, 0.015), [0, 0.25, fz + 0.023])
+    k.add('chrome', rbox(0.74, 0.06, 0.07, 0.015), [0, 0.237, tz - 0.025])
   }
   if (!fit.kit) plate(k, 0.25, fz + 0.048, 1)
   else plate(k, 0.36, fz + 0.014, 1)

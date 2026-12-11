@@ -36,7 +36,7 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   if (!fit.kit) k.add('black', rbox(0.56, 0.04, 0.03, 0.012), [0, 0.12, tz - 0.004])
   for (const sd of SIDES) k.add('black', box(0.004, 0.012, 0.06), [sd * (faceX(S, -0.01, 0.05, 0.244, 0.256) + 0.0025), 0.25, 0.02])
   // Creases down the hood.
-  for (const sd of SIDES) S.top('dark', box(0.004, 0.24, 0.003), sd * 0.13, 0.45, 0.005)
-  dress(k, h, S, { doors: [0.24, -0.2, 0.11, 0.3], badge: [0.22, 0.63, 0.31, -0.63], antenna: [0, 0.5, -0.4] })
+  if (!fit.hood) for (const sd of SIDES) S.top('dark', box(0.004, 0.24, 0.003), sd * 0.13, 0.45, 0.005)
+  dress(k, h, S, { doors: [0.2, -0.2, 0.11, 0.3], badge: [0.22, 0.63, 0.31, -0.63], antenna: [0, 0.5, -0.4] })
   brakes(k, h, well, wz, r)
 }

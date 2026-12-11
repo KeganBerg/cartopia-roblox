@@ -40,15 +40,15 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
 
   // Side scoops ahead of the rear wheels and a thin chrome sill.
   for (const sd of SIDES) {
-    k.add('black', box(0.012, 0.05, 0.1), [sd * 0.351, 0.26, -0.2])
-    k.add('paint', rbox(0.02, 0.014, 0.11, 0.005), [sd * 0.355, 0.29, -0.2])
+    k.add('black', box(0.012, 0.05, 0.1), [sd * 0.351, 0.26, -0.23])
+    k.add('paint', rbox(0.02, 0.014, 0.11, 0.005), [sd * 0.355, 0.29, -0.23])
     if (!fit.kit) k.add('chrome', box(0.008, 0.01, 0.5), [sd * 0.35, 0.115, 0.0])
   }
 
   // Nose: a deep-set grille right across, the round lamps in its ends, a chrome blade bumper.
   grille(k, 0, 0.235, fz, 0.58, 0.115, 5, false, 'dark')
   k.add('chrome', box(0.6, 0.008, 0.008), [0, 0.295, fz + 0.004])
-  for (const sd of SIDES) roundLamp(k, sd * 0.235, 0.238, fz + 0.007, 0.042, 1)
+  for (const sd of SIDES) roundLamp(k, sd * 0.235, 0.238, fz + 0.009, 0.042, 1)
   k.add('chrome', box(0.05, 0.03, 0.006), [0, 0.238, fz + 0.01])
   if (!fit.kit) bumper(k, 'chrome', 0.64, 0.155, fz + 0.01, 0.026, 0.03)
   if (!fit.kit) plate(k, 0.135, fz + 0.03, 1)

@@ -239,11 +239,11 @@ export function spare(k: Kit, y: number, z: number, r: number) {
 
 // Racing stripes (drawn only when the player paints them on): two bands lying along the top
 // surface from z0 back to z1, `gap` apart, in short pieces so they follow its curve.
-export function stripes(k: Kit, S: Surface, z0: number, z1: number, gap = 0.05, w = 0.045, n = 8) {
+export function stripes(k: Kit, S: Surface, z0: number, z1: number, gap = 0.05, w = 0.045, n = Math.max(8, Math.ceil((z0 - z1) / 0.035))) {
   const seg = (z0 - z1) / n
   for (let i = 0; i < n; i++) {
     const z = z0 - seg * (i + 0.5)
-    for (const sd of SIDES) S.top('stripe', box(w, seg + 0.002, 0.002), sd * gap, z, 0.0025)
+    for (const sd of SIDES) S.top('stripe', box(w, seg + 0.002, 0.002), sd * gap, z, 0.003)
   }
 }
 

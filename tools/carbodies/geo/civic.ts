@@ -18,7 +18,7 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     ring(0.32, 0.33, 0.1, 0.305, 0.322, { rt: 0.025, pin: 0.01 }),
     ring(0.0, 0.33, 0.1, 0.315, 0.335, { rt: 0.025, pin: 0.012 }),
     ring(-0.35, 0.33, 0.1, 0.322, 0.345, { rt: 0.025, pin: 0.01 }),
-    ring(-0.56, 0.322, 0.105, 0.325, 0.348, { rt: 0.02 }),
+    ring(-0.56, 0.322, 0.1, 0.325, 0.348, { rt: 0.02 }),
     ring(tz, 0.31, 0.12, 0.322, 0.345, { rt: 0.015, rb: 0.03 }),
   ])
   const well = wells(k, S, wz, r)
@@ -28,9 +28,9 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     const p = glass.near(-0.02).pts
     h.bar(k, 'black', [sd * (p[1][0] + 0.004), p[1][1], -0.02], [sd * (p[2][0] + 0.004), p[2][1], -0.02], 0.02)
   }
-  if (!fit.kit) sideStrip(k, S, 'chrome', 0.2, 0.012, 0.45, -0.49, wz, r)
+  if (!fit.kit) sideStrip(k, S, 'chrome', 0.22, 0.012, 0.45, -0.49, wz, r)
   cabin(k, h, { seatY: 0.16, seatZ: -0.06, dashZ: 0.17, dashY: 0.32 })
-  for (const sd of SIDES) headlamp(k, sd * 0.2, 0.232, fz + 0.002, 0.15, 0.055, { amber: !fit.kit })
+  for (const sd of SIDES) headlamp(k, sd * 0.2, 0.235, fz + 0.002, 0.15, 0.055, { amber: !fit.kit })
   grille(k, 0, 0.232, fz, 0.19, 0.045, 3, false, 'dark')
   dress(k, h, S, { cowl: [0.25, 0.335, 0.5], doors: [0.2, -0.03, 0.11, 0.315], rep: [0.225, 0.27], badge: [0.232, fz + 0.004, 0.33, tz], antenna: [0.3, 0.345, -0.5], brake: [0.535, -0.27], gas: [-0.42, 0.27] })
   // Sunroof, a chrome strip down each side, two creases down the hood.

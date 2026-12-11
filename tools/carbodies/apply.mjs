@@ -39,7 +39,7 @@ export function apply(web) {
     "import type { Kit, ModFrame, Shape } from '../CarModel'",
     "import type { ExoticFit, ExoticHelpers } from '../exoticCars'",
     ...BODIES.map((c) => `import * as ${c.id}_ from './${c.file}'`),
-    'type Own = { body: Body; geo: (k: Kit, fit: ExoticFit, h: ExoticHelpers) => void; shape: Partial<Shape>; frame?: Partial<ModFrame>; hint?: Partial<ModFrame> }',
+    'type Own = { body: Body; geo: (k: Kit, fit: ExoticFit, h: ExoticHelpers) => void; shape: Partial<Shape>; frame?: Partial<ModFrame> & { noCanards?: number; cowlZ?: number }; hint?: Partial<ModFrame> & { noCanards?: number; cowlZ?: number } }',
     'export const MODEL_BODIES: Record<string, Own> = {',
     ...BODIES.map((c) => `  ${c.id}: { body: '${c.body}', geo: ${c.id}_.geo, shape: ${c.id}_.SHAPE${hasHint(c.file) ? `, hint: ${c.id}_.FRAME` : ''}${frames[c.id] ? `, frame: ${JSON.stringify(frames[c.id])}` : ''} },`),
     '}',
@@ -53,9 +53,24 @@ export function apply(web) {
     model = model.replace(find, `  ${MARK}\n  const own = model && MODEL_BODIES[model]?.body === body && MODEL_SHAPE[model]?.body === body ? MODEL_BODIES[model].geo : undefined\n  const exotic = own ?? EXOTIC[body] ?? ODDBALL[body] ?? RESTO[body] ?? PACK_CARS[body]\n`)
     const frameAt = 'export function carFrame(body: Body, model?: string): ModFrame {\n'
     if (!model.includes(frameAt)) throw new Error("carbodies: can't find carFrame in CarModel.tsx")
-    model = model.replace(frameAt, `${MARK}\nexport function carFrame(body: Body, model?: string): ModFrame {\n  const own = model ? MODEL_BODIES[model] : undefined\n  const f = baseFrame(body, model)\n  return own?.frame && own.body === body && MODEL_SHAPE[model!]?.body === body ? { ...f, ...own.frame } : f\n}\nexport function baseFrame(body: Body, model?: string): ModFrame {\n`)
+    model = model.replace(frameAt, `${MARK}\nexport function carFrame(body: Body, model?: string): ModFrame {\n  const own = model ? MODEL_BODIES[model] : undefined\n  const f = baseFrame(body, model)\n  return own?.frame && own.body === body && MODEL_SHAPE[model!]?.body === body ? { ...f, ...own.frame, ...own.hint } : f\n}\nexport function baseFrame(body: Body, model?: string): ModFrame {\n`)
     model = model.replace("import { MODEL_SHAPE } from './carLooks'\n", `import { MODEL_SHAPE } from './carLooks'\nimport { MODEL_BODIES } from './carBodies' ${MARK}\n`)
     write('scene/CarModel.tsx', model)
+  }
+
+  // A nose too low to hold canards on its corners (the low wedges) opts out of them with
+  // `noCanards` in its FRAME, as round noses do.
+  let mods = read('scene/CarMods.tsx')
+  if (!mods.includes(MARK)) {
+    const at = 'if (!ROUND_NOSE.includes(f.body))'
+    if (mods.split(at).length !== 3) throw new Error("carbodies: can't find the canards in CarMods.tsx")
+    mods = mods.replaceAll(at, 'if (!ROUND_NOSE.includes(f.body) && !(f as { noCanards?: number }).noCanards)')
+    // A drawing can say where its windshield's foot is (`cowlZ`), where the web works it out
+    // from the hood's middle (a bus's short ledge of a hood is nowhere near len * 0.4).
+    const cowl = '2 * f.hoodZ - f.len * 0.4'
+    if (!mods.includes(cowl)) throw new Error("carbodies: can't find the windshield's foot in CarMods.tsx")
+    mods = mods.replaceAll(cowl, `((f as { cowlZ?: number }).cowlZ ?? ${cowl})`) + `\n${MARK}\n`
+    write('scene/CarMods.tsx', mods)
   }
 
   let looks = read('scene/carLooks.ts')

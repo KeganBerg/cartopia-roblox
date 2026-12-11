@@ -5,6 +5,8 @@ import { SIDES, body, box, brakes, cabin, dress, house, nose, pipe, plate, rbox,
 // Aether Nightfall: a sleek night-racer. The lowest car of all: a long, smooth teardrop canopy
 // of dark glass from the nose right back to the tail, thin lit lines for lamps at both ends, fins
 // of vents behind the front wheels, louvres over the engine and a lip in place of a wing. Our own drawing.
+// The nose is too low to hold canards on its corners.
+export const FRAME = { noCanards: 1 }
 export const SHAPE = { body: 0.14, cabinZ: -0.06, cabinLen: 0.7, cabinH: 0.13, taper: 0.55, fastback: 0.85, drop: 0.04, nose: 0.05, lightbar: true, spoiler: false, ducktail: true }
 
 export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
@@ -31,11 +33,11 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   // Thin lit lines at both ends.
   for (const sd of SIDES) {
     S.top('black', box(0.15, 0.03, 0.004), sd * 0.23, 0.585, 0.0045, sd * 0.35)
-    S.top('lamp', box(0.13, 0.012, 0.004), sd * 0.23, 0.585, 0.004, sd * 0.35)
+    S.top('lamp', box(0.13, 0.012, 0.004), sd * 0.23, 0.585, 0.0075, sd * 0.35)
   }
   k.add('black', rbox(0.34, 0.035, 0.01, 0.015), [0, 0.1, fz])
   if (!fit.kit) k.add('black', box(0.62, 0.01, 0.07), [0, 0.065, fz - 0.02])
-  if (!fit.kit) plate(k, 0.11, nose(S, 0, 0.11, 0.12, 0.045), 1)
+  if (!fit.kit) plate(k, 0.11, Math.max(nose(S, 0, 0.11, 0.12, 0.045), fz + 0.0055), 1)
   slot(k, 'tail', 0, 0.255, tz, 0.64, 0.014, -1)
   if (!fit.kit) for (let i = -4; i <= 4; i++) k.add('black', box(0.008, 0.06, 0.07), [i * 0.07, 0.11, tz + 0.02])
   plate(k, 0.18, tz - 0.004, -1)

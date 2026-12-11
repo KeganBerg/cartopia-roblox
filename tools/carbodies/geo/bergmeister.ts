@@ -6,6 +6,8 @@ import { SIDES, body, box, brakes, cabin, dress, house, nose, pipe, plate, rbox,
 // raised wings with the short sloping trunk lid low between them, a small round cabin under a
 // long fastback running all the way down to the tail, a louvred engine lid with a ducktail
 // lip, wide hips and a lamp bar across the back. Our own drawing.
+// A wing's posts stand a touch down into the roof.
+export const FRAME = { deck: 0.474 }
 export const SHAPE = { body: 0.2, cabinZ: -0.13, cabinLen: 0.72, cabinH: 0.2, taper: 0.4, fastback: 0.68, hood: 0, drop: 0.03, nose: 0.1, ducktail: true }
 
 export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {

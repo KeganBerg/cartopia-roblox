@@ -37,8 +37,8 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     for (const z of [0.18, -0.14, -0.46]) k.add('black', box(0.6, 0.012, 0.018), [0, 0.74, z])
   }
   // Snorkel up the right windshield pillar.
-  h.bar(k, 'black', [-0.372, 0.36, 0.4], [-0.372, 0.43, 0.33], 0.035)
-  h.bar(k, 'black', [-0.372, 0.43, 0.33], [-0.345, 0.68, 0.26], 0.035)
+  h.bar(k, 'black', [-0.379, 0.36, 0.4], [-0.379, 0.43, 0.33], 0.035)
+  h.bar(k, 'black', [-0.379, 0.43, 0.33], [-0.345, 0.68, 0.26], 0.035)
   k.add('black', rbox(0.05, 0.05, 0.06, 0.015), [-0.345, 0.69, 0.27])
   // Clamshell hood line and a flat bonnet vent.
   for (const sd of SIDES) k.add('dark', box(0.004, 0.004, 0.3), [sd * 0.3, 0.437, 0.44])
@@ -68,6 +68,6 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     for (const sd of SIDES) k.add('black', rbox(0.06, 0.02, 0.4, 0.008), [sd * 0.39, 0.2, 0.0])
   }
   h.bar(k, 'black', [0, 0.48, -0.575], [0.12, 0.55, -0.575], 0.008)
-  dress(k, h, S, { cowl: [0.3, 0.436, 0.6], doors: [0.26, -0.27, 0.2, 0.42], rep: [0.14, 0.4], badge: [0.41, 0.59, 0.42, -0.59] })
+  dress(k, h, S, { cowl: fit.hood ? undefined : [0.3, 0.436, 0.6], doors: [0.165, -0.16, 0.2, 0.42], rep: [0.14, 0.4], badge: [0.41, 0.59, 0.42, -0.59] })
   brakes(k, h, well, wz, r)
 }

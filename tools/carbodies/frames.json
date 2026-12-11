@@ -10,7 +10,7 @@
   "deck": 0.555,
   "roofZ": -0.11,
   "roofLen": 0.16,
-  "roof": 0.559
+  "roof": 0.563
  },
  "charger": {
   "lift": 0.1,
@@ -23,22 +23,22 @@
   "deck": 0.371,
   "roofZ": -0.18,
   "roofLen": 0.22,
-  "roof": 0.556
+  "roof": 0.56
  },
  "bandit": {
   "lift": 0.1,
   "side": 0.358,
   "bodyW": 0.716,
-  "front": 0.665,
+  "front": 0.668,
   "rear": -0.66,
   "pipeY": 0.16,
-  "nose": 0.315,
+  "nose": 0.27,
   "noseY": 0.128,
   "hoodTop": 0.343,
   "deck": 0.367,
   "roofZ": -0.125,
   "roofLen": 0.15,
-  "roof": 0.535
+  "roof": 0.539
  },
  "rattler": {
   "lift": 0.09,
@@ -53,7 +53,7 @@
   "deck": 0.356,
   "roofZ": -0.19,
   "roofLen": 0.16,
-  "roof": 0.488
+  "roof": 0.492
  },
  "hotshot": {
   "lift": 0.095,
@@ -66,7 +66,7 @@
   "deck": 0.555,
   "roofZ": -0.19,
   "roofLen": 0.32,
-  "roof": 0.575
+  "roof": 0.579
  },
  "ridgeback": {
   "lift": 0.19,
@@ -79,7 +79,7 @@
   "deck": 0.654,
   "roofZ": -0.14,
   "roofLen": 0.56,
-  "roof": 0.715
+  "roof": 0.719
  },
  "gtr": {
   "lift": 0.085,
@@ -92,7 +92,7 @@
   "deck": 0.348,
   "roofZ": -0.125,
   "roofLen": 0.25,
-  "roof": 0.53
+  "roof": 0.534
  },
  "kitsune": {
   "lift": 0.085,
@@ -105,7 +105,7 @@
   "deck": 0.336,
   "roofZ": -0.09,
   "roofLen": 0.18,
-  "roof": 0.51
+  "roof": 0.514
  },
  "gullwing": {
   "lift": 0.09,
@@ -120,7 +120,7 @@
   "deck": 0.308,
   "roofZ": -0.165,
   "roofLen": 0.17,
-  "roof": 0.526
+  "roof": 0.53
  },
  "pip": {
   "lift": 0.104,
@@ -133,7 +133,7 @@
   "deck": 0.586,
   "roofZ": -0.115,
   "roofLen": 0.28,
-  "roof": 0.624
+  "roof": 0.628
  },
  "civic": {
   "lift": 0.1,
@@ -146,7 +146,7 @@
   "deck": 0.347,
   "roofZ": -0.09,
   "roofLen": 0.24,
-  "roof": 0.571
+  "roof": 0.575
  },
  "kreis": {
   "lift": 0.09,
@@ -159,33 +159,33 @@
   "deck": 0.33,
   "roofZ": -0.07,
   "roofLen": 0.3,
-  "roof": 0.574
+  "roof": 0.578
  },
  "trail": {
   "lift": 0.19,
   "side": 0.377,
   "bodyW": 0.754,
   "front": 0.69,
-  "rear": -0.69,
+  "rear": -0.7,
   "pipeY": 0.25,
   "hoodTop": 0.454,
   "deck": 0.31,
   "roofZ": 0.06,
   "roofLen": 0.12,
-  "roof": 0.737
+  "roof": 0.741
  },
  "stomper": {
   "lift": 0.24,
-  "side": 0.377,
-  "bodyW": 0.754,
+  "side": 0.375,
+  "bodyW": 0.749,
   "front": 0.69,
-  "rear": -0.69,
+  "rear": -0.684,
   "pipeY": 0.3,
   "hoodTop": 0.508,
   "deck": 0.31,
   "roofZ": 0,
   "roofLen": 0.26,
-  "roof": 0.784
+  "roof": 0.788
  },
  "hauler": {
   "lift": 0.2,
@@ -195,21 +195,21 @@
   "rear": -0.69,
   "pipeY": 0.26,
   "hoodTop": 0.471,
-  "deck": 0.28,
   "roofZ": 0.05,
   "roofLen": 0.12,
-  "roof": 0.729
+  "roof": 0.733,
+  "deck": 0.46
  },
  "miata": {
   "lift": 0.08,
   "side": 0.331,
   "bodyW": 0.662,
-  "front": 0.54,
+  "front": 0.543,
   "rear": -0.54,
   "pipeY": 0.14,
   "hoodTop": 0.282,
   "deck": 0.292,
-  "roof": 0.292
+  "roof": 0.296
  },
  "speedster": {
   "lift": 0.085,
@@ -222,7 +222,7 @@
   "noseY": 0.109,
   "hoodTop": 0.273,
   "deck": 0.26,
-  "roof": 0.308
+  "roof": 0.312
  },
  "rally": {
   "lift": 0.115,
@@ -235,7 +235,7 @@
   "deck": 0.361,
   "roofZ": -0.085,
   "roofLen": 0.27,
-  "roof": 0.592
+  "roof": 0.596
  },
  "vette": {
   "lift": 0.08,
@@ -244,13 +244,13 @@
   "front": 0.615,
   "rear": -0.61,
   "pipeY": 0.14,
-  "nose": 0,
+  "nose": 0.269,
   "noseY": 0.093,
   "hoodTop": 0.259,
   "deck": 0.465,
   "roofZ": -0.155,
   "roofLen": 0.13,
-  "roof": 0.468
+  "roof": 0.472
  },
  "hellcat": {
   "lift": 0.085,
@@ -263,21 +263,23 @@
   "deck": 0.379,
   "roofZ": -0.16,
   "roofLen": 0.22,
-  "roof": 0.55
+  "roof": 0.554
  },
  "camper": {
-  "hoodZ": 0.58,
-  "hoodTop": 0.385,
   "lift": 0.119,
   "side": 0.366,
   "bodyW": 0.732,
   "front": 0.647,
   "rear": -0.64,
   "pipeY": 0.179,
-  "deck": 0.559,
-  "roofZ": -0.295,
-  "roofLen": 0.21,
-  "roof": 0.684
+  "deck": 0.561,
+  "roofZ": -0.32,
+  "roofLen": 0.43,
+  "roof": 0.688,
+  "hoodZ": 0.57,
+  "hoodTop": 0.385,
+  "hs": 0.7,
+  "cowlZ": 0.5
  },
  "current": {
   "lift": 0.085,
@@ -292,7 +294,7 @@
   "deck": 0.534,
   "roofZ": -0.1,
   "roofLen": 0.24,
-  "roof": 0.534
+  "roof": 0.538
  },
  "salon": {
   "lift": 0.104,
@@ -305,7 +307,7 @@
   "deck": 0.39,
   "roofZ": -0.17,
   "roofLen": 0.5,
-  "roof": 0.633
+  "roof": 0.637
  },
  "zenith": {
   "lift": 0.065,
@@ -320,7 +322,7 @@
   "deck": 0.311,
   "roofZ": 0,
   "roofLen": 0.2,
-  "roof": 0.258
+  "roof": 0.262
  },
  "hyper": {
   "lift": 0.07,
@@ -335,7 +337,7 @@
   "deck": 0.305,
   "roofZ": -0.035,
   "roofLen": 0.12,
-  "roof": 0.376
+  "roof": 0.38
  },
  "ringmeister": {
   "lift": 0.07,
@@ -346,9 +348,9 @@
   "pipeY": 0.13,
   "hoodTop": 0.275,
   "deck": 0.317,
-  "roofZ": -0.09,
-  "roofLen": 0.22,
-  "roof": 0.487
+  "roofZ": -0.095,
+  "roofLen": 0.31,
+  "roof": 0.466
  },
  "sovereign": {
   "lift": 0.075,
@@ -361,9 +363,9 @@
   "noseY": 0.085,
   "hoodTop": 0.263,
   "deck": 0.324,
-  "roofZ": -0.065,
-  "roofLen": 0.17,
-  "roof": 0.488
+  "roofZ": -0.08,
+  "roofLen": 0.16,
+  "roof": 0.523
  },
  "lemans": {
   "lift": 0.065,
@@ -372,28 +374,31 @@
   "front": 0.64,
   "rear": -0.64,
   "pipeY": 0.125,
-  "nose": 0,
+  "nose": 0.315,
   "noseY": 0.068,
   "hoodTop": 0.197,
   "deck": 0.298,
   "roofZ": -0.005,
   "roofLen": 0.17,
-  "roof": 0.386
+  "roof": 0.39,
+  "noCanards": 1
  },
  "lambo": {
   "lift": 0.065,
   "side": 0.387,
   "bodyW": 0.774,
-  "front": 0.655,
+  "front": 0.65,
   "rear": -0.65,
   "pipeY": 0.125,
-  "nose": 0,
+  "nose": 0.337,
   "noseY": 0.069,
-  "hoodTop": 0.218,
   "deck": 0.321,
   "roofZ": -0.055,
   "roofLen": 0.25,
-  "roof": 0.473
+  "roof": 0.477,
+  "noCanards": 1,
+  "hoodTop": 0.207,
+  "roofW": 0.62
  },
  "wraith": {
   "lift": 0.065,
@@ -402,13 +407,14 @@
   "front": 0.651,
   "rear": -0.65,
   "pipeY": 0.125,
-  "nose": 0,
+  "nose": 0.275,
   "noseY": 0.068,
   "hoodTop": 0.207,
   "deck": 0.321,
   "roofZ": -0.09,
   "roofLen": 0.28,
-  "roof": 0.509
+  "roof": 0.513,
+  "noCanards": 1
  },
  "nightfall": {
   "lift": 0.065,
@@ -417,13 +423,14 @@
   "front": 0.655,
   "rear": -0.65,
   "pipeY": 0.125,
-  "nose": 0,
+  "nose": 0.295,
   "noseY": 0.069,
   "hoodTop": 0.195,
   "deck": 0.288,
   "roofZ": -0.02,
   "roofLen": 0.14,
-  "roof": 0.387
+  "roof": 0.391,
+  "noCanards": 1
  },
  "bergmeister": {
   "lift": 0.08,
@@ -435,10 +442,10 @@
   "nose": 0.294,
   "noseY": 0.091,
   "hoodTop": 0.243,
-  "deck": 0.47,
   "roofZ": -0.1,
   "roofLen": 0.12,
-  "roof": 0.482
+  "roof": 0.486,
+  "deck": 0.474
  },
  "cottonmouth": {
   "lift": 0.075,
@@ -453,7 +460,8 @@
   "deck": 0.332,
   "roofZ": -0.25,
   "roofLen": 0.14,
-  "roof": 0.479
+  "roof": 0.483,
+  "roofW": 0.605
  },
  "raiden": {
   "lift": 0.055,
@@ -466,20 +474,20 @@
   "deck": 0.215,
   "roofZ": -0.025,
   "roofLen": 0.19,
-  "roof": 0.191
+  "roof": 0.195
  },
  "woodie": {
-  "lift": 0.108,
+  "lift": 0.109,
   "side": 0.344,
-  "bodyW": 0.687,
+  "bodyW": 0.688,
   "front": 0.68,
   "rear": -0.687,
-  "pipeY": 0.168,
+  "pipeY": 0.169,
   "hoodTop": 0.342,
   "deck": 0.582,
   "roofZ": -0.24,
   "roofLen": 0.56,
-  "roof": 0.613
+  "roof": 0.617
  },
  "cruiser": {
   "lift": 0.105,
@@ -492,6 +500,6 @@
   "deck": 0.366,
   "roofZ": -0.095,
   "roofLen": 0.29,
-  "roof": 0.563
+  "roof": 0.567
  }
 }

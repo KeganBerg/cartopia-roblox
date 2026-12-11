@@ -20,8 +20,8 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     ring(0.12, 0.34, 0.095, 0.325, 0.352, { rt: 0.03, pin: 0.008 }),
     ring(-0.14, 0.346, 0.095, 0.332, 0.358, { rt: 0.03 }),
     ring(-0.38, 0.344, 0.1, 0.334, 0.36, { rt: 0.03 }),
-    ring(-0.5, 0.326, 0.12, 0.33, 0.356, { rt: 0.025 }),
-    ring(tz, 0.31, 0.14, 0.325, 0.35, { rt: 0.02, rb: 0.02 }),
+    ring(-0.5, 0.326, 0.11, 0.33, 0.356, { rt: 0.025 }),
+    ring(tz, 0.31, 0.12, 0.325, 0.35, { rt: 0.02, rb: 0.02 }),
   ])
   const well = wells(k, S, wz, r)
   if (!fit.hood) stripes(k, S, 0.5, 0.18, 0.04, 0.035, 5)
@@ -51,9 +51,9 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   if (!fit.exhaust) for (const sd of SIDES) pipe(k, sd * 0.045, 0.14, tip(fit, tz - 0.025), 0.026)
   // Hood vents, a stripe down each side, a tow strap and a rear wiper.
   if (!fit.hood) for (const sd of SIDES) for (let i = 0; i < 3; i++) S.top('black', box(0.07, 0.012, 0.004), sd * 0.1, 0.38 - i * 0.025, 0.0045)
-  sideStrip(k, S, 'black', 0.3, 0.02, 0.29, -0.41, wz, r, 0.003)
+  sideStrip(k, S, 'black', 0.305, 0.02, 0.29, -0.41, wz, r)
   if (!fit.kit) k.add('amber', box(0.025, 0.05, 0.01), [-0.2, 0.13, 0.535])
   h.bar(k, 'black', [0, 0.38, -0.5], [0.12, 0.44, -0.47], 0.008)
-  dress(k, h, S, { cowl: [0.2, 0.352, 0.46], doors: [0.14, -0.16, 0.11, 0.33], rep: [0.18, 0.26], badge: [0.255, 0.53, 0.37, -0.53], brake: [0.555, -0.4] })
+  dress(k, h, S, { cowl: [0.2, 0.352, 0.46], doors: [0.14, -0.15, 0.11, 0.36], rep: [0.18, 0.26], badge: [0.255, 0.53, 0.37, -0.53], brake: [0.555, -0.4] })
   brakes(k, h, well, wz, r)
 }

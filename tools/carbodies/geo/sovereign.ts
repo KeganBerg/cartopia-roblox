@@ -39,7 +39,7 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   if (!fit.spoiler) k.add('black', rbox(0.12, 0.035, 0.12, 0.012), [0, 0.525, -0.08])
   // Horseshoe grille, two pairs of small round lamps a side.
   const hs: [number, number][] = [[-0.07, 0.09], [-0.085, 0.15], [-0.06, 0.2], [0, 0.215], [0.06, 0.2], [0.085, 0.15], [0.07, 0.09]]
-  k.add('black', rbox(0.16, 0.12, 0.008, 0.03), [0, 0.15, fz + 0.002])
+  k.add('black', rbox(0.16, 0.12, 0.008, 0.03), [0, 0.155, fz + 0.002])
   for (let i = 0; i + 1 < hs.length; i++) h.bar(k, 'chrome', [hs[i][0], hs[i][1], fz + 0.008], [hs[i + 1][0], hs[i + 1][1], fz + 0.008], 0.014)
   for (const sd of SIDES) {
     k.add('black', rbox(0.12, 0.05, 0.01, 0.02), [sd * 0.21, 0.17, nose(S, sd * 0.21, 0.17, 0.12, 0.05) - 0.001])

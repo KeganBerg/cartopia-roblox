@@ -39,7 +39,7 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     k.add('black', box(0.12, 0.035, 0.008), [sd * 0.265, 0.295, fz + 0.002], [0, 0, sd * -0.12])
     k.add('lamp', box(0.105, 0.018, 0.006), [sd * 0.265, 0.297, fz + 0.006], [0, 0, sd * -0.12])
   }
-  k.add('black', box(0.6, 0.06, 0.008), [0, 0.17, fz + 0.002])
+  k.add('black', box(0.6, 0.06, 0.008), [0, 0.165, fz + 0.002])
   if (!fit.kit) k.add('black', box(0.7, 0.012, 0.06), [0, 0.1, fz])
   plate(k, 0.2, fz + 0.006, 1)
   // Tail: a light bar right across, a black diffuser, two big pipes.
@@ -47,7 +47,7 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   plate(k, 0.25, tz - 0.002, -1)
   if (!fit.kit) k.add('black', rbox(0.66, 0.07, 0.04, 0.012), [0, 0.15, tz - 0.01])
   if (!fit.exhaust) for (const sd of SIDES) pipe(k, sd * 0.24, 0.14, tip(fit, tz - 0.035), 0.028)
-  if (!fit.kit) for (const x of [-0.18, -0.06, 0.06, 0.18]) k.add('dark', box(0.008, 0.05, 0.05), [x, 0.15, tz - 0.035])
+  if (!fit.kit && !fit.exhaust) for (const x of [-0.18, -0.06, 0.06, 0.18]) k.add('dark', box(0.008, 0.05, 0.05), [x, 0.15, tz - 0.035])
   dress(k, h, S, { cowl: [0.12, 0.372, 0.52], doors: [0.08, -0.24, 0.12, 0.35], badge: [0.3, 0.68, 0.36, -0.68], antenna: [0.3, 0.38, -0.55] })
   brakes(k, h, well, wz, r)
 }

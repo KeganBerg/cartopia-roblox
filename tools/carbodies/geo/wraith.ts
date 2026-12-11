@@ -6,6 +6,8 @@ import { SIDES, body, box, brakes, cabin, dress, house, nose, pipe, plate, rbox,
 // two raised wing blades, quad slit lamps, a tall upright cabin with a roof scoop, two fins
 // running back off the roof edges to a swan-neck wing hung from above, and a red arc tail lamp.
 // Our own drawing.
+// The nose is too low to hold canards on its corners.
+export const FRAME = { noCanards: 1 }
 export const SHAPE = { body: 0.18, cabinZ: -0.07, cabinLen: 0.5, cabinH: 0.17, taper: 0.56, fastback: 0.6, hood: 0, drop: 0, nose: 0.1, quad: true }
 
 export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
@@ -40,11 +42,11 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   }
   k.add('black', rbox(0.3, 0.035, 0.01, 0.015), [0, 0.1, fz])
   if (!fit.kit) k.add('black', box(0.6, 0.01, 0.07), [0, 0.065, fz - 0.02])
-  if (!fit.kit) plate(k, 0.11, nose(S, 0, 0.11, 0.12, 0.045), 1)
+  if (!fit.kit) plate(k, 0.11, Math.max(nose(S, 0, 0.11, 0.12, 0.045), fz + 0.0055), 1)
   for (let i = 0; i < 9; i++) { const a = -0.9 + (i / 8) * 1.8; slot(k, 'tail', Math.sin(a) * 0.3, 0.24 + Math.cos(a) * 0.04, tz, 0.07, 0.016, -1, false) }
   if (!fit.kit) for (let i = -4; i <= 4; i++) k.add('black', box(0.008, 0.06, 0.07), [i * 0.07, 0.11, tz + 0.02])
   plate(k, 0.17, tz - 0.004, -1)
   if (!fit.exhaust) pipe(k, 0, 0.16, tz - 0.02, 0.026)
-  dress(k, h, S, { doors: [0.18, -0.2, 0.09, 0.28], badge: [0.12, fz, 0.3, tz] })
+  dress(k, h, S, { doors: [0.18, -0.2, 0.09, 0.28], badge: [0.15, fz, 0.3, tz] })
   brakes(k, h, well, wz, r)
 }

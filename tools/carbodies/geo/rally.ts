@@ -22,8 +22,8 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     ring(tz, 0.315, 0.135, 0.34, 0.358, { rt: 0.015, rb: 0.03 }),
   ])
   const well = wells(k, S, wz, r)
-  flare(k, h, 'paint', 0.345, r - 0.004, wz, r * 1.22, 0.03)
-  flare(k, h, 'paint', 0.345, r - 0.004, -wz, r * 1.22, 0.03)
+  flare(k, h, 'paint', 0.352, r - 0.004, wz, r * 1.22, 0.03)
+  flare(k, h, 'paint', 0.352, r - 0.004, -wz, r * 1.22, 0.03)
   if (!fit.hood) stripes(k, S, 0.58, 0.24)
   house(k, h, { zf: 0.24, rf: 0.07, rr: -0.24, zb: -0.4, base: 0.358, tb: 0.362, wb: 0.305, wr: 0.265, top: 0.58, sag: 0.006 })
   roundel(k, S, 0.23, -0.02)
@@ -51,7 +51,7 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   if (!fit.kit) k.add('dark', rbox(0.64, 0.07, 0.04, 0.02), [0, 0.17, tz - 0.012])
   if (!fit.exhaust) pipe(k, -0.22, 0.13, tip(fit, tz - 0.035), 0.024)
   if (!fit.spoiler) k.add('black', rbox(0.12, 0.035, 0.1, 0.012), [0, 0.6, -0.05])
-  k.add('amber', box(0.025, 0.05, 0.01), [0.22, 0.13, 0.615])
+  if (!fit.kit) k.add('amber', box(0.025, 0.05, 0.01), [0.22, 0.13, 0.615])
   dress(k, h, S, { cowl: [0.24, 0.358, 0.5], doors: [0.2, -0.18, 0.13, 0.34], rep: [0.21, 0.29], badge: [0.29, 0.6, 0.36, -0.6], antenna: [-0.25, 0.58, -0.2], gas: [-0.38, 0.3] })
   brakes(k, h, well, wz, r)
 }

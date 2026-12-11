@@ -19,8 +19,8 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     ring(0.12, 0.33, 0.085, 0.285, 0.305, { rt: 0.06, soft: true, crown: -0.01 }),
     ring(-0.2, 0.33, 0.085, 0.29, 0.31, { rt: 0.06, soft: true }),
     ring(-0.42, 0.315, 0.09, 0.28, 0.3, { rt: 0.07, soft: true }),
-    ring(-0.51, 0.27, 0.11, 0.24, 0.26, { rt: 0.06, soft: true }),
-    ring(tz, 0.2, 0.13, 0.19, 0.21, { rt: 0.04, rb: 0.04, soft: true }),
+    ring(-0.51, 0.29, 0.1, 0.24, 0.26, { rt: 0.06, soft: true }),
+    ring(tz, 0.26, 0.105, 0.19, 0.21, { rt: 0.04, rb: 0.04, soft: true }),
   ])
   const well = wells(k, S, wz, r)
   if (!fit.hood) stripes(k, S, 0.48, 0.1, 0.04, 0.035, 5)

@@ -6,6 +6,9 @@ import { SIDES, body, box, brakes, cabin, dress, faceX, house, pipe, plate, rbox
 // one straight line to the base of the windshield and on up over a flat roof, pop-up lamps lying
 // flush in the nose, NACA ducts in the doors, slatted louvres over the engine, square-cut arches,
 // a big wing over a squared tail with six lamps and one centre exhaust. Our own drawing.
+// The nose is too low to hold canards on its corners; hood parts sit down on its sloping hood;
+// a roof bar stands its feet in from the edges of the narrow roof.
+export const FRAME = { noCanards: 1, hoodTop: 0.207, roofW: 0.62 }
 export const SHAPE = { body: 0.14, cabinZ: 0.02, cabinLen: 0.56, cabinH: 0.15, taper: 0.42, fastback: 0.5, hood: 0, drop: 0.02, nose: 0.08, spoiler: true }
 
 export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
@@ -36,8 +39,8 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   // Pop-up lids flush in the nose, slim lamps along the bumper, a splitter.
   for (const sd of SIDES) {
     S.top('dark', box(0.1, 0.07, 0.003), sd * 0.22, 0.52, 0.005)
-    slot(k, 'lamp', sd * 0.2, 0.08, fz + 0.002, 0.13, 0.016, 1)
-    slot(k, 'amber', sd * 0.3, 0.08, fz + 0.002, 0.04, 0.016, 1)
+    if (!fit.kit) slot(k, 'lamp', sd * 0.2, 0.08, fz + 0.002, 0.13, 0.016, 1)
+    if (!fit.kit) slot(k, 'amber', sd * 0.3, 0.08, fz + 0.002, 0.04, 0.016, 1)
   }
   if (!fit.kit) k.add('black', box(0.68, 0.01, 0.07), [0, 0.065, fz - 0.02])
   if (!fit.kit) plate(k, 0.12, 0.59, 1)

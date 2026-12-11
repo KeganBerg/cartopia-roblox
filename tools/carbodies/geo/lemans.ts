@@ -6,6 +6,8 @@ import { SIDES, body, box, brakes, cabin, dress, house, nose, pipe, plate, rbox,
 // cabin forward with a roof scoop, round lamp pods on the nose, a long flat tail running out far
 // behind the rear wheels with a shark fin and a wide wing on two posts, a door number and
 // a slatted diffuser. Our own drawing.
+// The nose is too low to hold canards on its corners.
+export const FRAME = { noCanards: 1 }
 export const SHAPE = { body: 0.15, lift: 0.065, cabinZ: -0.02, cabinLen: 0.5, cabinH: 0.13, taper: 0.62, fastback: 0.76, hood: 0, drop: 0, nose: 0.045 }
 
 export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {

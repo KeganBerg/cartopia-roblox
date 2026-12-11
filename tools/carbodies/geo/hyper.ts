@@ -31,18 +31,18 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   // Side intakes ahead of the rear wheels, slim lamps under the wing tips, canards.
   for (const sd of SIDES) {
     k.add('black', rbox(0.012, 0.07, 0.14, 0.02), [sd * 0.362, 0.185, -0.18])
-    k.add('black', box(0.11, 0.03, 0.03), [sd * 0.24, 0.19, 0.6], [0.3, sd * -0.35, 0])
-    k.add('lamp', box(0.1, 0.016, 0.02), [sd * 0.24, 0.193, 0.618], [0.3, sd * -0.35, 0])
+    k.add('black', box(0.11, 0.03, 0.02), [sd * 0.24, 0.19, 0.6], [0.3, sd * -0.35, 0])
+    k.add('lamp', box(0.08, 0.012, 0.02), [sd * 0.24, 0.19, 0.624], [0.3, sd * -0.35, 0])
     if (!fit.kit) k.add('black', box(0.06, 0.006, 0.05), [sd * 0.3, 0.12, 0.62], [0, sd * 0.3, sd * 0.15])
   }
   k.add('black', rbox(0.36, 0.04, 0.01, 0.018), [0, 0.105, fz])
   if (!fit.kit) k.add('black', box(0.6, 0.01, 0.06), [0, 0.075, fz - 0.01])
-  if (!fit.kit) plate(k, 0.11, Math.max(nose(S, 0, 0.11, 0.12, 0.045), fz + 0.0055), 1)
+  if (!fit.kit) plate(k, 0.095, Math.max(nose(S, 0, 0.095, 0.12, 0.045), fz + 0.0055), 1)
   if (!fit.spoiler) k.add('paint', rbox(0.6, 0.014, 0.05, 0.006), [0, 0.31, -0.625], [-0.35, 0, 0])
   slot(k, 'tail', 0, 0.26, tz, 0.56, 0.02, -1)
   if (!fit.kit) for (let i = -3; i <= 3; i++) k.add('black', box(0.008, 0.06, 0.07), [i * 0.07, 0.11, tz + 0.02])
   plate(k, 0.19, tz - 0.004, -1)
   if (!fit.exhaust) for (const sd of SIDES) pipe(k, sd * 0.06, 0.15, tip(fit, tz - 0.02), 0.022)
-  dress(k, h, S, { cowl: [0.22, 0.235, 0.4], doors: [0.18, -0.12, 0.09, 0.24], badge: [0.13, fz - 0.005, 0.29, tz] })
+  dress(k, h, S, { cowl: [0.22, 0.235, 0.4], doors: [0.18, -0.12, 0.09, 0.24], badge: [0.14, fz - 0.005, 0.29, tz] })
   brakes(k, h, well, wz, r)
 }

@@ -21,15 +21,15 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     ring(-0.24, 0.362, 0.24, 0.5, 0.515, { rt: 0.02, pin: 0.006 }),
   ], 'paint', 3)
   // The short bed.
-  for (const sd of SIDES) k.add('paint', rbox(0.03, 0.22, 0.44, 0.01), [sd * 0.35, 0.37, -0.47])
+  for (const sd of SIDES) k.add('paint', rbox(0.015, 0.22, 0.44, 0.006), [sd * 0.355, 0.37, -0.47])
   k.add('dark', box(0.68, 0.02, 0.425), [0, 0.3, -0.4675])
-  k.add('paint', box(0.7, 0.05, 0.44), [0, 0.27, -0.47])
-  k.add('paint', rbox(0.7, 0.22, 0.03, 0.01), [0, 0.37, tz + 0.015])
+  k.add('paint', box(0.7, 0.05, 0.44), [0, 0.266, -0.47])
+  k.add('paint', rbox(0.7, 0.22, 0.03, 0.01), [0, 0.37, tz + 0.0185], [-0.04, 0, 0])
   spare(k, 0.47, -0.42, 0.15)
   // Frame rails under the cab and bed.
-  for (const sd of SIDES) k.add('black', box(0.05, 0.035, 1.28), [sd * 0.2, 0.2425, -0.02])
+  for (const sd of SIDES) k.add('black', box(0.05, 0.035, 1.28), [sd * 0.2, 0.248, -0.02])
   const well = wells(k, S, wz, r, r * 1.12, [wz])
-  for (const z of [wz, -wz]) flare(k, h, 'black', 0.38, r - 0.004, z, r * 1.3, 0.06)
+  for (const z of [wz, -wz]) flare(k, h, 'black', 0.379, r - 0.004, z, r * 1.3, 0.054)
   house(k, h, { zf: 0.24, rf: 0.17, rr: -0.18, zb: -0.22, base: 0.515, wb: 0.34, wr: 0.315, top: 0.77, sag: 0.004 })
   cabin(k, h, { seatY: 0.33, seatZ: 0.06, dashZ: 0.2, dashY: 0.5 })
   // Light bar on the roof, a cage hoop behind the cab.
@@ -50,7 +50,7 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   plate(k, 0.31, fz + 0.002, 1)
   for (const sd of SIDES) slot(k, 'tail', sd * 0.32, 0.4, tz - 0.001, 0.04, 0.1, -1)
   plate(k, 0.34, tz - 0.002, -1)
-  dress(k, h, S, { cowl: [0.24, 0.515, 0.6], doors: [0.2, -0.17, 0.26, 0.5], rep: [0.32, 0.46], badge: [0.44, fz, 0.45, tz] })
+  dress(k, h, S, { cowl: [0.24, 0.515, 0.6], doors: [0.21, -0.17, 0.26, 0.5], rep: [0.32, 0.46], badge: [0.44, fz, 0.45, tz] })
   brakes(k, h, well, wz, r)
   h.brakes(k, 0.315, -wz, r, 0.14)
 }

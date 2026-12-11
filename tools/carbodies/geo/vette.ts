@@ -39,8 +39,8 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   if (!fit.kit) k.add('black', rbox(0.52, 0.04, 0.03, 0.012), [0, 0.13, tz - 0.004])
   if (!fit.exhaust) for (const x of [-0.06, -0.02, 0.02, 0.06]) pipe(k, x, 0.13, tip(fit, tz - 0.025), 0.014)
   // Side pipes under the doors, T-top panels.
-  if (!fit.exhaust) for (const sd of SIDES) k.add('chrome', new CylinderGeometry(0.016, 0.016, 0.42, 10), [sd * 0.355, 0.11, -0.02], [Math.PI / 2, 0, 0])
+  if (!fit.exhaust && !fit.kit) for (const sd of SIDES) k.add('chrome', new CylinderGeometry(0.016, 0.016, 0.42, 10), [sd * 0.355, 0.11, -0.02], [Math.PI / 2, 0, 0])
   for (const sd of SIDES) k.add('black', rbox(0.1, 0.006, 0.13, 0.003), [sd * 0.07, 0.4735, -0.15])
-  dress(k, h, S, { cowl: [0.1, 0.29, 0.48], doors: [0.06, -0.22, 0.1, 0.28], badge: [0.15, 0.61, 0.32, -0.61], rep: [0.25, 0.25] })
+  dress(k, h, S, { cowl: [0.1, 0.29, 0.48], doors: [0.06, -0.22, 0.1, 0.28], badge: [0.19, 0.6, 0.32, -0.61], rep: [0.25, 0.25] })
   brakes(k, h, well, wz, r)
 }

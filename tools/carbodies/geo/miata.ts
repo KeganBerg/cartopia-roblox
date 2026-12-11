@@ -5,6 +5,8 @@ import { SIDES, body, box, brakes, dress, hoop, nose, pipe, plate, rbox, ring, s
 // Kazumi Zephyr: a small, happy two-seat roadster. Soft round lines, a smiling oval mouth,
 // pop-up lamps lying flush in the hood, a low raked windscreen, two seats open to the sky with
 // hoops behind them, and a short round tail with a slim lamp band. Our own drawing.
+// Its kit lip stands a touch further out.
+export const FRAME = { front: 0.543 }
 export const SHAPE = { body: 0.2, cabinZ: -0.12, cabinLen: 0.4, cabinH: 0.15, taper: 0.7, hood: 0.01, drop: 0.02, nose: 0.07, open: true }
 
 export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
@@ -43,6 +45,6 @@ export function geo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   for (let i = 0; i < 4; i++) k.add('chrome', box(0.006, 0.006, 0.13), [-0.09 + i * 0.06, 0.3, -0.45])
   for (const z of [-0.39, -0.51]) k.add('chrome', box(0.2, 0.006, 0.006), [0, 0.3, z])
   if (!fit.hood) for (let i = 0; i < 4; i++) S.top('black', box(0.08, 0.008, 0.003), 0, 0.3 - i * 0.02, 0.005)
-  dress(k, h, S, { doors: [0.1, -0.22, 0.1, 0.27], rep: [0.18, 0.22], badge: [0.165, 0.54, 0.26, -0.54] })
+  dress(k, h, S, { doors: [0.1, -0.17, 0.1, 0.27], rep: [0.18, 0.22], badge: [0.165, 0.54, 0.26, -0.54] })
   brakes(k, h, well, wz, r)
 }
