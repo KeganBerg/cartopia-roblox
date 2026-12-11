@@ -488,6 +488,8 @@ task.spawn(function()
 	meshesReady = true
 	workspace:SetAttribute("ShapesSeconds", math.floor((os.clock() - BOOT) * 10) / 10)
 	workspace:SetAttribute("ShapesReady", true)
+	-- Every car's tyres and rims at full detail (Roblox's own detail drew them as flat grey discs).
+	task.spawn(Builder.sharpenWheels)
 	-- The race venues' and rescue lot's own meshes come in next, then the race venues' at full
 	-- detail (Builder.sharpenRaces), again for any that came late.
 	task.spawn(function()
