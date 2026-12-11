@@ -1,8 +1,8 @@
 import { CircleGeometry, CylinderGeometry, ExtrudeGeometry, Shape, Vector2 } from 'three'
 import type { Kit } from '../CarModel'
 import { Loft } from '../loft'
-import { Surface, arch, bodyRing, box, disc, flatWell, frame, glassRing, greenhouse, honey, interior, plane, poly, rbox, slab, spine, vent, type ExoticFit, type ExoticHelpers } from '../exoticCars'
-import { SIDES, band, tube, wellX, type V3 } from './kit'
+import { Surface, arch, bodyRing, box, disc, flatWell, frame, glassRing, greenhouse, honey, interior, plane, poly, slab, spine, vent, type ExoticFit, type ExoticHelpers } from '../exoticCars'
+import { SIDES, rbox, band, tube, wellX, type V3 } from './kit'
 
 // Vesper Nightwing: a dark gothic grand tourer. A long, low hood sunk between two tall front
 // fenders, a black spine down its middle and two louvred vents either side; slit lamps under
@@ -95,7 +95,7 @@ export function nightwingGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   k.add('chrome', frame(outer, inner, 0.01), [0, 0.08, fz + 0.004])
   k.add('black', poly(inner), [0, 0.08, fz + 0.002])
   for (let i = 0; i < 4; i++) k.add('dash', box(0.06 - i * 0.012, 0.004, 0.004), [0, 0.098 + i * 0.016, fz + 0.004])
-  honey(k, 0, 0.098, fz + 0.0005, 0.34, 0.024, 0.006, 1)
+  honey(k, 0, 0.098, fz + 0.002, 0.34, 0.024, 0.006, 1)
   if (!fit.kit) {
     k.add('black', box(0.6, 0.01, 0.06), [0, 0.078, fz - 0.018])
     for (const sd of SIDES) k.add('black', box(0.008, 0.03, 0.05), [sd * 0.29, 0.09, fz - 0.03])

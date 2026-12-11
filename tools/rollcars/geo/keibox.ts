@@ -1,8 +1,8 @@
 import { CircleGeometry, CylinderGeometry, SphereGeometry } from 'three'
 import type { Kit } from '../CarModel'
 import { Loft } from '../loft'
-import { Surface, bodyRing, box, disc, flatWell, glassRing, plane, poly, rbox, type ExoticFit, type ExoticHelpers } from '../exoticCars'
-import { SIDES, beam, cabin, canopy, lampPod, tube, wellX } from './kit'
+import { Surface, bodyRing, box, disc, flatWell, glassRing, plane, poly, type ExoticFit, type ExoticHelpers } from '../exoticCars'
+import { SIDES, rbox, beam, cabin, canopy, lampPod, tube, wellX } from './kit'
 
 // Kipper Kei Box: a tiny cab-over work truck. A tall, soft-cornered cab stands right over the
 // front wheels with a big raked windscreen under a sun visor, round lamps in chrome buckets on
@@ -81,7 +81,7 @@ export function keiboxGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     // Corner mirror on a bent stalk off the front of the cab.
     tube(k, 'black', [[sd * 0.3, 0.37, 0.47], [sd * 0.33, 0.4, 0.49], [sd * 0.345, 0.45, 0.49]], 0.0055, 10, 6)
     k.add('black', rbox(0.022, 0.06, 0.036, 0.008), [sd * 0.35, 0.47, 0.49], [0, sd * 0.3, 0])
-    k.add('glass', plane(0.028, 0.05), [sd * 0.346, 0.47, 0.4715], [0, Math.PI + sd * 0.3, 0])
+    k.add('glass', plane(0.028, 0.05), [sd * 0.346, 0.47, 0.468], [0, Math.PI + sd * 0.3, 0])
   }
   cabin(k, h, { seatY: 0.27, seatZ: 0.2, dashZ: 0.43, dashY: 0.38, x: 0.12 })
 
@@ -101,16 +101,14 @@ export function keiboxGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   if (!fit.kit) {
     // Wrap-round bumper with rubber end caps and a plate.
     k.add('black', rbox(0.6, 0.05, 0.05, 0.016), [0, 0.138, fz + 0.01])
-    for (const sd of SIDES) k.add('dark', rbox(0.05, 0.05, 0.08, 0.016), [sd * 0.28, 0.138, fz - 0.01])
     k.add('chrome', rbox(0.12, 0.034, 0.004, 0.004), [0, 0.142, fz + 0.036])
-    k.add('black', box(0.11, 0.024, 0.002), [0, 0.142, fz + 0.0385])
+    k.add('black', box(0.11, 0.024, 0.002), [0, 0.142, fz + 0.041])
   }
 
   // Chassis: a black ladder frame from the front bumper to the tail, crossmembers, the rear
   // axle on leaf springs with shocks, a fuel tank and the exhaust running back on the left.
   for (const sd of SIDES) beam(k, 'black', [sd * 0.17, 0.165, 0.44], [sd * 0.17, 0.165, -0.49], 0.035, 0.05)
   for (const z of [0.3, 0.02, -0.2, -0.46]) k.add('black', box(0.34, 0.03, 0.035), [0, 0.165, z])
-  k.add('dark', new CylinderGeometry(0.03, 0.03, 0.56, 12), [0, r - 0.005, -wz], [0, 0, Math.PI / 2])
   k.add('dark', new SphereGeometry(0.055, 14, 10), [0, r - 0.005, -wz], [0, 0, 0], [0.9, 1, 1])
   for (const sd of SIDES) {
     for (let i = 0; i < 3; i++) k.add('dark', box(0.04, 0.008, 0.26 - i * 0.05), [sd * 0.22, r + 0.02 + i * 0.009, -wz])
@@ -128,7 +126,7 @@ export function keiboxGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   const bc = (bz0 + bz1) / 2
   const by = 0.3
   k.add('paint', box(0.62, 0.03, bl), [0, by, bc])
-  for (let i = 0; i < 7; i++) k.add('dark', rbox(0.018, 0.008, bl - 0.04, 0.003), [-0.24 + i * 0.08, by + 0.017, bc])
+  for (let i = 0; i < 7; i++) k.add('dark', box(0.018, 0.006, bl - 0.04), [-0.24 + i * 0.08, by + 0.018, bc])
   const gate = 0.1
   for (const sd of SIDES) {
     const x = sd * 0.302
@@ -136,7 +134,7 @@ export function keiboxGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     for (const y of [by + 0.05, by + 0.085]) k.add('paint', rbox(0.006, 0.012, bl - 0.08, 0.003), [sd * 0.311, y, bc])
     for (const z of [bz0 - 0.08, bc, bz1 + 0.08]) k.add('dark', new CylinderGeometry(0.007, 0.007, 0.05, 10), [sd * 0.31, by + 0.01, z], [Math.PI / 2, 0, 0])
     for (const z of [bz0 - 0.005, bz1 + 0.005]) k.add('chrome', rbox(0.01, 0.03, 0.012, 0.003), [sd * 0.311, by + 0.08, z])
-    for (const z of [-0.02, -0.2, -0.38]) k.add('black', new CylinderGeometry(0.004, 0.004, 0.02, 6), [sd * 0.314, by - 0.012, z], [0, 0, Math.PI / 2])
+    for (const z of [-0.02, -0.2, -0.38]) k.add('black', new CylinderGeometry(0.004, 0.004, 0.02, 6), [sd * 0.314, by - 0.022, z], [0, 0, Math.PI / 2])
   }
   k.add('paint', rbox(0.62, gate, 0.016, 0.005), [0, by + 0.015 + gate / 2, bz1])
   for (const y of [by + 0.05, by + 0.085]) k.add('paint', rbox(0.52, 0.012, 0.006, 0.003), [0, y, bz1 - 0.011])
@@ -167,7 +165,7 @@ export function keiboxGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   }
 
   // Tail: a combination lamp under each corner of the bed (tail, indicator, reversing), a
-  // step bumper, a plate with its lamp and a tow ball.
+  // step bumper, a plate and its lamp.
   const tz = bz1 - 0.012
   for (const sd of SIDES) {
     k.add('black', rbox(0.11, 0.05, 0.035, 0.008), [sd * 0.24, 0.255, tz + 0.01])
@@ -179,10 +177,8 @@ export function keiboxGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     k.add('black', rbox(0.52, 0.035, 0.04, 0.01), [0, 0.165, tz])
   }
   k.add('chrome', rbox(0.1, 0.034, 0.004, 0.004), [0, 0.225, tz + 0.012])
-  k.add('black', box(0.09, 0.024, 0.002), [0, 0.225, tz + 0.0095])
+  k.add('black', box(0.09, 0.024, 0.002), [0, 0.225, tz + 0.007])
   k.add('lamp', box(0.03, 0.006, 0.006), [0, 0.248, tz + 0.012])
-  k.add('chrome', new SphereGeometry(0.012, 12, 8), [0, 0.18, tz - 0.045])
-  k.add('black', box(0.03, 0.012, 0.05), [0, 0.165, tz - 0.02])
 
   // A pin stripe along the bed sides.
   for (const sd of SIDES) k.add('stripe', box(0.004, 0.012, bl - 0.06), [sd * 0.3125, by + 0.115, bc])

@@ -1,8 +1,8 @@
 import { CircleGeometry, CylinderGeometry, SphereGeometry } from 'three'
 import type { Kit } from '../CarModel'
 import { Loft } from '../loft'
-import { Surface, bodyRing, box, disc, flatWell, frame, glassRing, plane, poly, rbox, slab, type ExoticFit, type ExoticHelpers } from '../exoticCars'
-import { SIDES, band, canopy, lampPod, tube, wellX, type V3 } from './kit'
+import { Surface, bodyRing, box, disc, flatWell, frame, glassRing, plane, poly, slab, type ExoticFit, type ExoticHelpers } from '../exoticCars'
+import { SIDES, rbox, band, canopy, lampPod, tube, wellX, type V3 } from './kit'
 
 // Grandview Stretch: a stretched luxury limousine. An upright chrome grille with a standing
 // ornament and twin pennant flags on the front fenders, slim paired lamps, a long, level
@@ -105,7 +105,7 @@ export function stretchGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   const gout: [number, number][] = [[-0.11, 0], [0.11, 0], [0.11, 0.105], [0.09, 0.115], [-0.09, 0.115], [-0.11, 0.105]]
   const gin: [number, number][] = [[-0.095, 0.012], [0.095, 0.012], [0.095, 0.1], [-0.095, 0.1]]
   k.add('chrome', frame(gout, gin, 0.014), [0, 0.125, fz + 0.004])
-  k.add('black', poly(gin), [0, 0.125, fz + 0.001])
+  k.add('black', poly(gin), [0, 0.125, fz + 0.003])
   for (let i = 0; i < 12; i++) k.add('chrome', box(0.005, 0.088, 0.006), [-0.088 + i * 0.016, 0.181, fz + 0.004])
   for (const sd of SIDES) {
     k.add('black', rbox(0.13, 0.05, 0.008, 0.008), [sd * 0.21, 0.19, fz + 0.001])
@@ -120,16 +120,16 @@ export function stretchGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     k.add('black', box(0.6, 0.008, 0.004), [0, 0.11, fz + 0.0375])
   }
   k.add('chrome', rbox(0.12, 0.034, 0.004, 0.004), [0, 0.11, fz + 0.042])
-  k.add('black', box(0.11, 0.024, 0.002), [0, 0.11, fz + 0.0445])
+  k.add('black', box(0.11, 0.024, 0.002), [0, 0.11, fz + 0.047])
 
   // Sides: four door cuts with chrome handles, chrome rockers, a crest on the back pillar and
   // a fine pinstripe along the shoulder.
   for (const sd of SIDES) {
-    for (const z of [0.42, 0.06, -0.3, -0.62]) S.wall('dark', plane(0.004, 0.16), sd, z, 0.165, 0.003)
+    for (const z of [0.42, 0.06, -0.3, -0.46]) S.wall('dark', plane(0.004, 0.16), sd, z, 0.165, 0.003)
     for (const z of [0.1, -0.26]) S.wall('chrome', rbox(0.05, 0.01, 0.008, 0.004), sd, z, 0.235, 0.003)
     if (!fit.kit) k.add('chrome', rbox(0.012, 0.022, wz * 2 - R * 2.3, 0.006), [sd * (S.side(0) + 0.002), 0.1, 0])
     S.wall('chrome', new CircleGeometry(0.014, 12), sd, -0.72, 0.31, 0.002)
-    for (const [z0, z1] of [[0.92, 0.45], [0.45, 0], [0, -0.45], [-0.45, -0.94]]) S.wall('stripe', plane(z0 - z1, 0.008), sd, (z0 + z1) / 2, 0.248, 0.002)
+    for (const [z0, z1] of [[0.46, 0], [0, -0.46]]) S.wall('stripe', plane(z0 - z1, 0.008), sd, (z0 + z1) / 2, 0.248, 0.002)
     S.wall('amber', plane(0.035, 0.012), sd, 0.95, 0.16, 0.003)
     S.wall('tail', plane(0.035, 0.012), sd, -0.95, 0.2, 0.003)
   }
@@ -145,7 +145,7 @@ export function stretchGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   k.add('chrome', rbox(0.2, 0.03, 0.006, 0.006), [0, 0.21, tz - 0.002])
   if (!fit.kit) k.add('chrome', rbox(0.7, 0.045, 0.05, 0.016), [0, 0.115, tz - 0.012])
   k.add('chrome', rbox(0.12, 0.034, 0.004, 0.004), [0, 0.165, tz - 0.002])
-  k.add('black', box(0.11, 0.024, 0.002), [0, 0.165, tz - 0.0045])
+  k.add('black', box(0.11, 0.024, 0.002), [0, 0.165, tz - 0.007])
   if (!fit.exhaust) for (const sd of SIDES) {
     k.add('chrome', new CylinderGeometry(0.014, 0.014, 0.05, 14), [sd * 0.22, 0.075, tz - 0.01], [Math.PI / 2, 0, 0])
     k.add('black', disc(0.011, 14), [sd * 0.22, 0.075, tz - 0.0355], [0, Math.PI, 0])

@@ -1,8 +1,8 @@
 import { CircleGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from 'three'
 import type { Kit } from '../CarModel'
 import { Loft } from '../loft'
-import { Surface, bodyRing, box, glassRing, greenhouse, honey, interior, plane, poly, rbox, slab, vent, type ExoticFit, type ExoticHelpers } from '../exoticCars'
-import { SIDES, band, tube, type V3 } from './kit'
+import { Surface, bodyRing, box, glassRing, greenhouse, honey, interior, plane, poly, slab, vent, type ExoticFit, type ExoticHelpers } from '../exoticCars'
+import { SIDES, rbox, band, tube, type V3 } from './kit'
 
 // Halcyon Hover: a hover car. A wide, smooth pod whose sides run right down over the wheels
 // as skirts, a cyan glow running round its whole underside, a lift fan bulging out of each
@@ -57,14 +57,14 @@ export function hoverGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   }
   tube(k, 'display', glow, 0.006, 80, 5)
   for (const sd of SIDES) {
-    for (const [z0, z1] of [[0.55, 0.2], [0.2, -0.2], [-0.2, -0.56]]) S.wall('black', plane(z0 - z1, 0.04), sd, (z0 + z1) / 2, 0.095, 0.002)
+    for (const [z0, z1] of [[0.55, 0.2], [0.2, -0.2], [-0.2, -0.56]]) S.wall('black', plane(z0 - z1, 0.04), sd, (z0 + z1) / 2, 0.095, 0.0035)
     // Lift fans: a body-colour bulge out of each corner, a chrome ring and a glowing core.
     for (const zz of [0.42, -0.42]) {
       const x = sd * (S.side(zz) - 0.01)
       k.add('paint', new SphereGeometry(1, 24, 12, 0, Math.PI), [x, 0.15, zz], [0, sd > 0 ? 0 : Math.PI, 0], [0.045, 0.07, 0.13])
-      k.add('chrome', new TorusGeometry(0.048, 0.006, 6, 20), [x + sd * 0.042, 0.15, zz], [0, Math.PI / 2, 0], [1, 1, 1])
-      k.add('display', new CircleGeometry(0.042, 20), [x + sd * 0.044, 0.15, zz], [0, sd * Math.PI / 2, 0])
-      for (let i = 0; i < 3; i++) k.add('dark', box(0.004, 0.006, 0.08), [x + sd * 0.047, 0.15, zz], [i * Math.PI / 3, 0, 0])
+      k.add('chrome', new TorusGeometry(0.048, 0.006, 6, 20), [x + sd * 0.047, 0.15, zz], [0, Math.PI / 2, 0], [1, 1, 1])
+      k.add('display', new CircleGeometry(0.042, 20), [x + sd * 0.048, 0.15, zz], [0, sd * Math.PI / 2, 0])
+      for (let i = 0; i < 3; i++) k.add('dark', box(0.004, 0.006, 0.08), [x + sd * 0.051, 0.15, zz], [i * Math.PI / 3, 0, 0])
     }
     // Door cut, flush handle, mirror-cam stalk and a cyan marker.
     S.wall('dark', plane(0.004, 0.12), sd, 0.24, 0.19, 0.003, 0.15)
@@ -108,11 +108,11 @@ export function hoverGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   tube(k, 'tail', blade2, 0.007, 32, 6)
   if (!fit.exhaust) for (const sd of SIDES) {
     k.add('chrome', new CylinderGeometry(0.045, 0.05, 0.05, 20, 1, true), [sd * 0.16, 0.145, tz - 0.005], [Math.PI / 2, 0, 0])
-    k.add('display', new CircleGeometry(0.044, 20), [sd * 0.16, 0.145, tz + 0.005], [0, Math.PI, 0])
-    k.add('dark', new CircleGeometry(0.02, 16), [sd * 0.16, 0.145, tz + 0.004], [0, Math.PI, 0])
+    k.add('display', new CircleGeometry(0.044, 20), [sd * 0.16, 0.145, tz - 0.006], [0, Math.PI, 0])
+    k.add('dark', new CircleGeometry(0.02, 16), [sd * 0.16, 0.145, tz - 0.009], [0, Math.PI, 0])
   }
   k.add('black', rbox(0.11, 0.03, 0.006, 0.004), [0, 0.15, tz - 0.001])
-  k.add('chrome', box(0.1, 0.022, 0.002), [0, 0.15, tz - 0.0045])
+  k.add('chrome', box(0.1, 0.022, 0.002), [0, 0.15, tz - 0.007])
   if (!fit.spoiler) {
     const wy = 0.33, wzc = -0.6
     for (const sd of SIDES) {

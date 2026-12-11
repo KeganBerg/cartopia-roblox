@@ -1,8 +1,8 @@
 import { CircleGeometry, ConeGeometry, CylinderGeometry, ExtrudeGeometry, LatheGeometry, Shape, SphereGeometry, TorusGeometry, Vector2 } from 'three'
 import type { Kit } from '../CarModel'
 import { Loft } from '../loft'
-import { Surface, bodyRing, box, disc, flatWell, glassRing, poly, rbox, type ExoticFit, type ExoticHelpers } from '../exoticCars'
-import { SIDES, band, lampPod, tube, wellX, type V3 } from './kit'
+import { Surface, bodyRing, box, disc, flatWell, glassRing, plane, poly, type ExoticFit, type ExoticHelpers } from '../exoticCars'
+import { SIDES, rbox, band, lampPod, tube, wellX, type V3 } from './kit'
 
 // Atomo Jetsetter: a 1950s space-age dream car. A round, smooth pontoon body, a clear bubble
 // over the whole cabin crossed by chrome hoops, an oval chrome mouth with two bullet cones
@@ -101,7 +101,7 @@ export function jetsetterGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   }
   if (!fit.kit) {
     tube(k, 'chrome', [[-0.36, 0.11, fz - 0.08], [-0.3, 0.105, fz + 0.005], [0, 0.1, fz + 0.022], [0.3, 0.105, fz + 0.005], [0.36, 0.11, fz - 0.08]], 0.02, 24, 8)
-    for (const sd of SIDES) k.add('chrome', new ConeGeometry(0.022, 0.07, 16), [sd * 0.12, 0.115, fz + 0.06], [Math.PI / 2, 0, 0])
+    for (const sd of SIDES) k.add('chrome', new ConeGeometry(0.02, 0.045, 16), [sd * 0.12, 0.112, fz + 0.03], [Math.PI / 2, 0, 0])
   }
 
   // Sides: a cream cove from behind the front wheel to the rear wheel, a chrome spear over it,
@@ -123,7 +123,7 @@ export function jetsetterGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
       spear.push([sd * (S.side(z) + 0.004), 0.21 - 0.03 * Math.sin((i / 14) * Math.PI), z])
     }
     tube(k, 'chrome', spear, 0.0045, 28, 5)
-    S.wall('dark', new CircleGeometry(0.005, 10).scale(1, 30, 1), sd, 0.24, 0.17, 0.003)
+    S.wall('dark', plane(0.004, 0.13), sd, 0.24, 0.165, 0.003)
     S.wall('chrome', new CircleGeometry(0.008, 12), sd, -0.1, 0.225, 0.004)
     k.add('chrome', new SphereGeometry(0.014, 12, 8), [sd * 0.34, S.y(0.34, 0.3) + 0.012, 0.3], [0, 0, 0], [1, 0.8, 1.8])
   }
@@ -147,14 +147,14 @@ export function jetsetterGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   }
   for (const sd of SIDES) {
     k.add('tail', new ConeGeometry(0.024, 0.06, 16), [sd * 0.25, 0.2, tz - 0.015], [-Math.PI / 2, 0, 0])
-    k.add('chrome', new TorusGeometry(0.024, 0.005, 6, 16), [sd * 0.25, 0.2, tz + 0.012])
+    k.add('chrome', new TorusGeometry(0.024, 0.005, 6, 16), [sd * 0.25, 0.2, tz + 0.02])
   }
 
   // Tail: a chrome strip across the deck's edge, the plate in a chrome bezel, the wrap-round
   // bumper with the pipes coming out through it.
   S.top('chrome', box(0.4, 0.008, 0.004), 0, -0.71, 0.004)
   k.add('chrome', rbox(0.13, 0.042, 0.006, 0.008), [0, 0.18, tz - 0.001])
-  k.add('black', box(0.11, 0.026, 0.002), [0, 0.18, tz - 0.0045])
+  k.add('black', box(0.11, 0.026, 0.002), [0, 0.18, tz - 0.007])
   if (!fit.kit) tube(k, 'chrome', [[-0.36, 0.115, tz + 0.08], [-0.3, 0.11, tz - 0.005], [0, 0.105, tz - 0.022], [0.3, 0.11, tz - 0.005], [0.36, 0.115, tz + 0.08]], 0.02, 24, 8)
   if (!fit.exhaust) for (const sd of SIDES) {
     k.add('chrome', new CylinderGeometry(0.013, 0.013, 0.04, 14), [sd * 0.13, 0.085, tz - 0.02], [Math.PI / 2, 0, 0])

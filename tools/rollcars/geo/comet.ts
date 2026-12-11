@@ -114,7 +114,7 @@ export function cometGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
       k.add('paint', turned([[0.001, -0.3], [0.02, -0.33], [0.035, -0.4], [0.038, -0.6], [0.035, -0.68]].reverse() as [number, number][]), [bx, by - yc + yc, 0].map((v, i) => (i === 1 ? by : v)) as V3)
       k.add('chrome', new CylinderGeometry(0.03, 0.036, 0.03, 18, 1, true), [bx, by, -0.695], [Math.PI / 2, 0, 0])
       k.add('amber', disc(0.028, 18), [bx, by, -0.684], [0, Math.PI, 0])
-      k.add('lamp', disc(0.012, 12), [bx, by, -0.6845], [0, Math.PI, 0])
+      k.add('lamp', disc(0.012, 12), [bx, by, -0.687], [0, Math.PI, 0])
     }
   }
 

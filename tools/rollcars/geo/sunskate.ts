@@ -1,8 +1,8 @@
 import { CylinderGeometry, ExtrudeGeometry, Shape, SphereGeometry, TorusGeometry, Vector2 } from 'three'
 import type { Kit } from '../CarModel'
 import { Loft } from '../loft'
-import { Surface, bodyRing, box, flatWell, glassRing, plane, poly, rbox, slab, type ExoticFit, type ExoticHelpers } from '../exoticCars'
-import { SIDES, band, tube, wellX, type V3 } from './kit'
+import { Surface, bodyRing, box, flatWell, glassRing, plane, poly, slab, type ExoticFit, type ExoticHelpers } from '../exoticCars'
+import { SIDES, rbox, band, tube, wellX, type V3 } from './kit'
 
 // Solenne Sunskate: a solar racer. One wide, thin, smooth wing of a body, its top covered in
 // four great panels of solar cells laid out on a fine silver grid, a clear bubble canopy in

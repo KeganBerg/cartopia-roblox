@@ -1,8 +1,8 @@
 import { CircleGeometry, CylinderGeometry, ExtrudeGeometry, LatheGeometry, Shape, SphereGeometry, TorusGeometry, Vector2 } from 'three'
 import type { Kit } from '../CarModel'
 import { Loft, type Pt, type Section } from '../loft'
-import { box, disc, glassRing, plane, rbox, slab, type ExoticFit, type ExoticHelpers } from '../exoticCars'
-import { SIDES, tube, type V3 } from './kit'
+import { box, disc, glassRing, plane, slab, type ExoticFit, type ExoticHelpers } from '../exoticCars'
+import { SIDES, rbox, tube, type V3 } from './kit'
 
 // Saltflat Lancer: a land-speed record car. A long, smooth needle of a fuselage with a pitot
 // probe on its nose, an air intake scooped into each flank, a small bubble for the driver
@@ -63,7 +63,7 @@ export function lancerGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   }
 
   // Pitot probe on the nose.
-  k.add('chrome', new CylinderGeometry(0.0025, 0.004, 0.05, 8), [0, 0.23, fz + 0.02], [Math.PI / 2, 0, 0])
+  k.add('chrome', new CylinderGeometry(0.0025, 0.004, 0.03, 8), [0, 0.23, fz + 0.012], [Math.PI / 2, 0, 0])
   // Intakes scooped into the flanks: a black mouth in a body-colour lip.
   for (const sd of SIDES) {
     const [x, y] = at(0.3, 5)
@@ -92,11 +92,12 @@ export function lancerGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
 
   // Spats: each wheel shut inside a streamlined spat out on two airfoil struts, a black slot
   // underneath for the tyre, a red light at each spat's tail.
-  const sx = 0.29, sy = 0.17, sr = 0.13
+  const sx = 0.29, sy = 0.17, sr = 0.124
   for (const sd of SIDES) for (const zz of [wz, -wz]) {
     k.add('paint', spat(sr, 0.5), [sd * sx, sy, zz])
     k.add('black', box(0.15, 0.004, 0.34), [sd * sx, sy - sr + 0.012, zz])
     if (zz < 0) k.add('tail', new SphereGeometry(0.008, 10, 6), [sd * sx, sy + 0.01, zz - 0.27])
+    else k.add('lamp', new SphereGeometry(0.028, 16, 10), [sd * sx, sy + 0.035, zz + 0.2], [0, 0, 0], [1, 0.7, 1.2])
     for (const dz of [0.06, -0.05]) {
       const foil: [number, number][] = [[0.035, 0], [0.02, 0.008], [-0.035, 0.003], [-0.04, 0], [-0.035, -0.003], [0.02, -0.008]]
       const len = sx - 0.08
@@ -113,16 +114,16 @@ export function lancerGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     fin.translate(0, 0, -0.003)
     k.add('paint', fin, [0, 0, 0], [0, -Math.PI / 2, 0])
     for (const sd of SIDES) {
-      k.add('cream', new CircleGeometry(0.05, 20), [sd * 0.0095, 0.43, -0.72], [0, sd * Math.PI / 2, 0])
-      k.add('black', slab([[-0.012, -0.03], [0.012, -0.03], [0.012, 0.03], [-0.012, 0.03]], 0.002), [sd * 0.011, 0.43, -0.72], [0, Math.PI / 2, 0])
+      k.add('cream', new CircleGeometry(0.05, 20), [sd * 0.0115, 0.43, -0.72], [0, sd * Math.PI / 2, 0])
+      k.add('black', slab([[-0.012, -0.03], [0.012, -0.03], [0.012, 0.03], [-0.012, 0.03]], 0.002), [sd * 0.0135, 0.43, -0.72], [0, Math.PI / 2, 0])
     }
     k.add('tail', new SphereGeometry(0.01, 10, 6), [0, 0.586, -0.83])
   }
-  k.add('dark', new CylinderGeometry(0.045, 0.05, 0.08, 18), [0, 0.262, tz - 0.035], [Math.PI / 2, 0, 0])
-  k.add('tail', new SphereGeometry(0.044, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), [0, 0.262, tz - 0.075], [-Math.PI / 2, 0, 0], [1, 0.6, 1])
+  k.add('dark', new CylinderGeometry(0.045, 0.05, 0.05, 18), [0, 0.262, tz - 0.02], [Math.PI / 2, 0, 0])
+  k.add('tail', new SphereGeometry(0.044, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), [0, 0.262, tz - 0.045], [-Math.PI / 2, 0, 0], [1, 0.4, 1])
   if (!fit.exhaust) for (const sd of SIDES) {
     k.add('chrome', new CylinderGeometry(0.018, 0.016, 0.05, 14), [sd * 0.07, 0.2, tz + 0.03], [Math.PI / 2, 0, 0])
-    k.add('amber', disc(0.014, 14), [sd * 0.07, 0.2, tz + 0.004], [0, Math.PI, 0])
+    k.add('amber', disc(0.014, 14), [sd * 0.07, 0.2, tz + 0.012], [0, Math.PI, 0])
   }
 
   // A long racing stripe down the top of the fuselage, and black panel lines.

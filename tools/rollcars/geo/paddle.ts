@@ -1,8 +1,8 @@
 import { CircleGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from 'three'
 import type { Kit } from '../CarModel'
 import { Loft, type Pt, type Section } from '../loft'
-import { Surface, box, disc, flatWell, plane, poly, rbox, slab, type ExoticFit, type ExoticHelpers } from '../exoticCars'
-import { SIDES, band, lampPod, tube, wellX, type V3 } from './kit'
+import { Surface, box, disc, flatWell, plane, poly, slab, type ExoticFit, type ExoticHelpers } from '../exoticCars'
+import { SIDES, rbox, band, lampPod, tube, wellX, type V3 } from './kit'
 
 // Harbor Paddle: a car that is also a boat. A varnished-wood deck over a V hull that rises to a
 // sharp bow, lamps set into the bow's flanks with red and green running lights behind them, a
@@ -111,11 +111,11 @@ export function paddleGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
       S.wall('chrome', new TorusGeometry(0.02, 0.005, 6, 16), sd, z, 0.215, 0.003)
       S.wall('glass', new CircleGeometry(0.018, 16), sd, z, 0.215, 0.002)
     }
-    for (const [z0, z1] of [[0.6, 0.3], [0.3, 0.0], [0.0, -0.3], [-0.3, -0.66]]) {
+    for (const [z0, z1] of [[0.27, 0.0], [0.0, -0.27]]) {
       const n = 4
       for (let i = 0; i < n; i++) {
         const za = z0 + ((z1 - z0) * i) / n, zb = z0 + ((z1 - z0) * (i + 1)) / n
-        S.wall('stripe', plane(Math.abs(zb - za) + 0.002, 0.016), sd, (za + zb) / 2, 0.175, 0.002)
+        S.wall('stripe', plane(Math.abs(zb - za) + 0.002, 0.016), sd, (za + zb) / 2, 0.175, 0.0035)
       }
     }
     for (const z of [-0.25, -0.5]) {
@@ -150,7 +150,7 @@ export function paddleGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     k.add('tail', rbox(0.05, 0.03, 0.006, 0.006), [sd * 0.27, 0.24, tz - 0.006])
   }
   k.add('chrome', rbox(0.1, 0.03, 0.004, 0.004), [0, 0.25, tz - 0.003])
-  k.add('black', box(0.09, 0.02, 0.002), [0, 0.25, tz - 0.0055])
+  k.add('black', box(0.09, 0.02, 0.002), [0, 0.25, tz - 0.008])
   if (!fit.kit) k.add('black', rbox(0.6, 0.022, 0.016, 0.008), [0, 0.175, tz - 0.004])
   if (!fit.exhaust) {
     const mz = tz - 0.04

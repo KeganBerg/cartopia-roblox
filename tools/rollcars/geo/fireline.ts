@@ -1,8 +1,8 @@
 import { CircleGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from 'three'
 import type { Kit } from '../CarModel'
 import { Loft } from '../loft'
-import { Surface, bodyRing, box, disc, flatWell, glassRing, plane, rbox, type ExoticFit, type ExoticHelpers } from '../exoticCars'
-import { SIDES, canopy, lampPod, tube, wellX } from './kit'
+import { Surface, bodyRing, box, disc, flatWell, glassRing, plane, type ExoticFit, type ExoticHelpers } from '../exoticCars'
+import { SIDES, rbox, canopy, lampPod, tube, wellX } from './kit'
 
 // Ferro Fireline: a compact ladder rescue truck. A tall cab-over cab with a deep windscreen,
 // a red-and-white light bar and siren on its roof, big chrome mirrors, a chrome grille over a
@@ -65,18 +65,17 @@ export function firelineGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     S.wall('dark', plane(0.004, 0.26), sd, 0.265, 0.27, 0.003)
     S.wall('black', rbox(0.05, 0.012, 0.008, 0.004), sd, 0.3, 0.38, 0.003)
     S.wall('stripe', plane(0.26, 0.03), sd, 0.4, 0.4, 0.003)
-    S.wall('cream', plane(0.18, 0.024), sd, 0.33, 0.165, 0.003)
     k.add('chrome', rbox(0.04, 0.012, 0.1, 0.004), [sd * 0.385, 0.12, 0.3])
     h.bar(k, 'chrome', [sd * 0.37, 0.48, 0.66], [sd * 0.41, 0.5, 0.66], 0.006)
     h.bar(k, 'chrome', [sd * 0.37, 0.62, 0.66], [sd * 0.41, 0.6, 0.66], 0.006)
     k.add('chrome', rbox(0.02, 0.14, 0.05, 0.008), [sd * 0.415, 0.55, 0.66])
-    k.add('glass', plane(0.04, 0.12), [sd * 0.415, 0.55, 0.6865])
+    k.add('glass', plane(0.04, 0.12), [sd * 0.415, 0.55, 0.689])
   }
 
   // Face: a chrome grille of bars, round lamps in chrome buckets, amber indicators, the badge,
   // and a deep bumper with a winch and two tow hooks.
   k.add('chrome', rbox(0.3, 0.14, 0.01, 0.012), [0, 0.28, fz + 0.002])
-  k.add('black', box(0.27, 0.115, 0.004), [0, 0.28, fz + 0.006])
+  k.add('black', plane(0.27, 0.115), [0, 0.28, fz + 0.0075])
   for (let i = 0; i < 6; i++) k.add('chrome', box(0.26, 0.008, 0.006), [0, 0.236 + i * 0.018, fz + 0.008])
   for (const sd of SIDES) {
     lampPod(k, sd * 0.25, 0.3, fz, 0.042, 1)
@@ -84,9 +83,8 @@ export function firelineGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   }
   k.add('chrome', new SphereGeometry(0.014, 12, 8), [0, 0.365, fz + 0.004], [0, 0, 0], [1.6, 1, 0.5])
   if (!fit.kit) {
-    k.add('chrome', rbox(0.74, 0.08, 0.06, 0.016), [0, 0.15, fz + 0.025])
-    k.add('dark', new CylinderGeometry(0.03, 0.03, 0.14, 14), [0, 0.15, fz + 0.065], [0, 0, Math.PI / 2])
-    k.add('black', box(0.16, 0.03, 0.03), [0, 0.15, fz + 0.05])
+    k.add('chrome', rbox(0.74, 0.08, 0.06, 0.016), [0, 0.15, fz + 0.015])
+    k.add('black', box(0.16, 0.03, 0.03), [0, 0.15, fz + 0.033])
   }
 
   // The body behind the cab.
@@ -103,10 +101,10 @@ export function firelineGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   // rear wheel, two short ones over it.
   const locker = (sd: number, z: number, y: number, w: number, hgt: number) => {
     const x = sd * (bw + 0.002)
-    k.add('black', box(0.004, hgt, w), [x, y, z])
-    const n = Math.floor(hgt / 0.016)
-    for (let i = 0; i < n; i++) k.add('chrome', rbox(0.006, 0.012, w - 0.016, 0.003), [sd * (bw + 0.005), y - hgt / 2 + 0.01 + i * 0.016, z])
-    k.add('dark', rbox(0.012, 0.01, w * 0.5, 0.004), [sd * (bw + 0.011), y - hgt / 2 + 0.018, z])
+    k.add('black', box(0.004, hgt, w), [sd * (bw + 0.001), y, z])
+    const n = Math.floor((hgt - 0.006) / 0.022)
+    for (let i = 0; i < n; i++) k.add('chrome', box(0.006, 0.014, w - 0.016), [sd * (bw + 0.008), y - hgt / 2 + 0.012 + i * 0.022, z])
+    k.add('dark', rbox(0.012, 0.01, w * 0.5, 0.004), [sd * (bw + 0.015), y - hgt / 2 + 0.018, z])
   }
   for (const sd of SIDES) {
     locker(sd, 0.11, 0.39, 0.2, 0.38)
@@ -132,12 +130,12 @@ export function firelineGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   k.add('tail', new TorusGeometry(0.055, 0.012, 6, 18), [0, by1 + 0.065, 0.15], [0, Math.PI / 2, 0])
   k.add('dark', new CylinderGeometry(0.12, 0.13, 0.04, 20), [0, by1 + 0.02, -0.52])
   k.add('chrome', rbox(0.18, 0.05, 0.16, 0.01), [0, by1 + 0.065, -0.52])
-  const ly = by1 + 0.1
+  const ly = by1 + 0.12
   // Two sections: the base ladder, and the fly ladder nested on top of it, a little shorter.
   const ladder = (x: number, y0: number, z0: number, z1: number) => {
     const at = (z: number) => y0 + (z - z1) * 0.03
-    for (const sd of SIDES) h.bar(k, 'chrome', [sd * x, at(z1), z1], [sd * x, at(z0), z0], 0.011)
-    for (let z = z1 + 0.03; z < z0; z += 0.06) k.add('chrome', new CylinderGeometry(0.004, 0.004, x * 2, 6), [0, at(z), z], [0, 0, Math.PI / 2])
+    for (const sd of SIDES) k.add('chrome', new CylinderGeometry(0.011, 0.011, z0 - z1, 10), [sd * x, at((z0 + z1) / 2), (z0 + z1) / 2], [Math.atan2(1, 0.03), 0, 0])
+    for (let z = z1 + 0.03; z < z0; z += 0.06) k.add('chrome', new CylinderGeometry(0.004, 0.004, x * 2, 5), [0, at(z), z], [0, 0, Math.PI / 2])
   }
   ladder(0.13, ly, 0.62, -0.6)
   ladder(0.1, ly + 0.03, 0.56, -0.5)
@@ -152,13 +150,13 @@ export function firelineGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     k.add('lamp', rbox(0.048, 0.044, 0.008, 0.006), [sd * 0.3, 0.25, tz - 0.01])
     k.add('tail', rbox(0.012, 0.3, 0.006, 0.003), [sd * 0.36, 0.42, tz - 0.004])
   }
-  for (let i = 0; i < 6; i++) h.bar(k, 'chrome', [-0.08, 0.24 + i * 0.07, tz - 0.012], [0.08, 0.24 + i * 0.07, tz - 0.012], 0.004)
+  for (let i = 0; i < 6; i++) k.add('chrome', new CylinderGeometry(0.004, 0.004, 0.16, 8), [0, 0.24 + i * 0.07, tz - 0.012], [0, 0, Math.PI / 2])
   if (!fit.kit) {
-    k.add('dark', rbox(0.7, 0.04, 0.08, 0.01), [0, 0.13, tz - 0.03])
-    for (let i = -4; i <= 4; i++) k.add('black', box(0.05, 0.004, 0.07), [i * 0.07, 0.151, tz - 0.03])
+    k.add('dark', rbox(0.7, 0.04, 0.06, 0.01), [0, 0.13, tz - 0.01])
+    for (let i = -4; i <= 4; i++) k.add('black', box(0.05, 0.004, 0.05), [i * 0.07, 0.151, tz - 0.01])
   }
   k.add('chrome', rbox(0.12, 0.034, 0.004, 0.004), [0, 0.2, tz - 0.002])
-  k.add('black', box(0.11, 0.024, 0.002), [0, 0.2, tz - 0.0045])
+  k.add('black', box(0.11, 0.024, 0.002), [0, 0.2, tz - 0.007])
   if (!fit.exhaust) tube(k, 'chrome', [[0.25, 0.12, -0.3], [0.3, 0.1, -0.6], [0.32, 0.1, tz - 0.02]], 0.014, 10, 8)
 
   h.brakes(k, (z) => (z > 0 ? wellX(S, z, R) - 0.025 : bw - 0.02), wz, r, 0.14)

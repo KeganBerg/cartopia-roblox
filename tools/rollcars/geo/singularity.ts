@@ -1,8 +1,8 @@
 import { CircleGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from 'three'
 import type { Kit } from '../CarModel'
 import { Loft } from '../loft'
-import { Surface, bodyRing, box, disc, flatWell, glassRing, greenhouse, honey, interior, plane, poly, rbox, spine, vent, type ExoticFit, type ExoticHelpers } from '../exoticCars'
-import { SIDES, band, tube, wellX, type V3 } from './kit'
+import { Surface, bodyRing, box, disc, flatWell, glassRing, greenhouse, honey, interior, plane, poly, spine, vent, type ExoticFit, type ExoticHelpers } from '../exoticCars'
+import { SIDES, rbox, band, tube, wellX, type V3 } from './kit'
 
 // Nova Singularity: a hypercar built round a black hole. A wide, low, glossy body; a great
 // chrome halo arching right over the cabin from side to side, its inner edge glowing; behind

@@ -1,8 +1,8 @@
 import { CircleGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from 'three'
 import type { Kit } from '../CarModel'
 import { Loft } from '../loft'
-import { Surface, bodyRing, box, disc, flatWell, glassRing, plane, poly, rbox, slab, spine, type ExoticFit, type ExoticHelpers } from '../exoticCars'
-import { SIDES, band, canopy, lampPod, tube, wellX, type V3 } from './kit'
+import { Surface, bodyRing, box, disc, flatWell, glassRing, plane, poly, slab, spine, type ExoticFit, type ExoticHelpers } from '../exoticCars'
+import { SIDES, rbox, band, canopy, lampPod, tube, wellX, type V3 } from './kit'
 
 // Lakeside Lowrider: a long, low 1960s-style hardtop slammed to the ground. A long flat hood
 // with a crease down its middle and a chrome bird on its nose, quad lamps in chrome bezels
@@ -60,7 +60,6 @@ export function lowriderGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
       rail.push([sd * (p[2][0] - 0.008), p[4][1] + 0.002, z])
     }
     tube(k, 'chrome', rail, 0.004, 16, 5)
-    h.bar(k, 'chrome', [sd * 0.338, 0.258, 0.19], [sd * 0.338, 0.258, -0.45], 0.005)
     // Bullet mirror on the door top.
     k.add('chrome', new SphereGeometry(0.016, 12, 8), [sd * 0.355, 0.268, 0.14], [0, 0, 0], [1, 0.8, 1.6])
     k.add('chrome', new CylinderGeometry(0.004, 0.006, 0.02, 8), [sd * 0.352, 0.256, 0.142])
@@ -89,22 +88,21 @@ export function lowriderGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   // Face: quad lamps in chrome bezels, a full-width chrome grille of upright bars between and
   // under them, and the chrome bumper with two bullet guards and a plate.
   for (const sd of SIDES) {
-    for (const x of [0.2, 0.282]) lampPod(k, sd * x, 0.168, fz, 0.032, 1)
-    k.add('chrome', rbox(0.17, 0.07, 0.006, 0.01), [sd * 0.241, 0.168, fz - 0.001])
+    for (const x of [0.2, 0.282]) lampPod(k, sd * x, 0.168, fz + 0.003, 0.032, 1)
     k.add('amber', rbox(0.05, 0.014, 0.006, 0.004), [sd * 0.24, 0.12, fz + 0.002])
   }
   k.add('chrome', rbox(0.28, 0.07, 0.01, 0.008), [0, 0.165, fz + 0.002])
-  k.add('black', box(0.26, 0.054, 0.004), [0, 0.165, fz + 0.006])
-  for (let i = 0; i < 13; i++) k.add('chrome', box(0.006, 0.05, 0.006), [-0.12 + i * 0.02, 0.165, fz + 0.008])
-  k.add('chrome', box(0.26, 0.006, 0.008), [0, 0.165, fz + 0.01])
+  k.add('black', plane(0.26, 0.054), [0, 0.165, fz + 0.0075])
+  for (let i = 0; i < 13; i++) k.add('chrome', box(0.006, 0.05, 0.004), [-0.12 + i * 0.02, 0.165, fz + 0.0105])
+  k.add('chrome', box(0.26, 0.006, 0.004), [0, 0.165, fz + 0.013])
   if (!fit.kit) {
     k.add('chrome', rbox(0.74, 0.045, 0.05, 0.018), [0, 0.098, fz + 0.012])
     for (const sd of SIDES) {
-      k.add('chrome', new SphereGeometry(0.018, 14, 10), [sd * 0.13, 0.11, fz + 0.04], [0, 0, 0], [1, 1, 1.4])
+      k.add('chrome', new SphereGeometry(0.018, 14, 10), [sd * 0.13, 0.11, fz + 0.025], [0, 0, 0], [1, 1, 1.4])
       k.add('chrome', rbox(0.05, 0.045, 0.09, 0.018), [sd * 0.345, 0.098, fz - 0.02])
     }
     k.add('chrome', rbox(0.12, 0.034, 0.004, 0.004), [0, 0.1, fz + 0.04])
-    k.add('black', box(0.11, 0.024, 0.002), [0, 0.1, fz + 0.0425])
+    k.add('black', box(0.11, 0.024, 0.002), [0, 0.1, fz + 0.045])
   }
 
   // Sides: a chrome spear from the front fender back to the fin, chrome tips over the front
@@ -113,7 +111,7 @@ export function lowriderGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     const spear: V3[] = []
     for (let i = 0; i <= 14; i++) {
       const z = 0.64 - (1.32 * i) / 14
-      spear.push([sd * (S.side(z) + 0.004), 0.2 - 0.025 * (i / 14), z])
+      spear.push([sd * (S.side(z) + 0.004), 0.214, z])
     }
     tube(k, 'chrome', spear, 0.005, 28, 5)
     S.wall('chrome', rbox(0.12, 0.008, 0.006, 0.003), sd, 0.67, 0.214, 0.002)
@@ -135,8 +133,8 @@ export function lowriderGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   // bumper behind the trunk.
   const lz = tz - 0.0
   for (const sd of SIDES) {
-    for (const x of [0.2, 0.25, 0.3]) lampPod(k, sd * x, 0.2, lz, 0.022, -1, 'tail')
-    k.add('chrome', rbox(0.15, 0.05, 0.006, 0.008), [sd * 0.25, 0.2, lz + 0.001])
+    for (const x of [0.2, 0.25, 0.3]) lampPod(k, sd * x, 0.2, lz - 0.004, 0.022, -1, 'tail')
+    k.add('chrome', rbox(0.15, 0.05, 0.006, 0.008), [sd * 0.25, 0.2, lz - 0.001])
   }
   k.add('chrome', rbox(0.26, 0.026, 0.006, 0.006), [0, 0.215, lz - 0.002])
   k.add('lamp', box(0.04, 0.012, 0.004), [0, 0.215, lz - 0.0055])
@@ -145,17 +143,17 @@ export function lowriderGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     for (const sd of SIDES) k.add('chrome', rbox(0.05, 0.045, 0.09, 0.018), [sd * 0.345, 0.1, tz + 0.02])
   }
   k.add('chrome', rbox(0.12, 0.034, 0.004, 0.004), [0, 0.16, tz - 0.0015])
-  k.add('black', box(0.11, 0.024, 0.002), [0, 0.16, tz - 0.004])
+  k.add('black', box(0.11, 0.024, 0.002), [0, 0.16, tz - 0.006])
   if (!fit.exhaust) for (const sd of SIDES) {
     k.add('chrome', new CylinderGeometry(0.014, 0.014, 0.05, 14), [sd * 0.24, 0.07, tz - 0.01], [Math.PI / 2, 0, 0])
     k.add('black', disc(0.011, 14), [sd * 0.24, 0.07, tz - 0.0355], [0, Math.PI, 0])
   }
   // Continental kit: a spare wheel in a body-colour cover with a chrome rim and centre cap.
-  const cz = tz - 0.035
+  const cz = tz - 0.024
   const cy = 0.205
-  k.add('paint', new CylinderGeometry(0.085, 0.085, 0.045, 24), [0, cy, cz], [Math.PI / 2, 0, 0])
-  k.add('chrome', new TorusGeometry(0.085, 0.008, 6, 24), [0, cy, cz - 0.022])
-  k.add('chrome', new SphereGeometry(0.03, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), [0, cy, cz - 0.022], [-Math.PI / 2, 0, 0], [1, 0.5, 1])
+  k.add('paint', new CylinderGeometry(0.085, 0.085, 0.04, 24), [0, cy, cz], [Math.PI / 2, 0, 0])
+  k.add('chrome', new TorusGeometry(0.085, 0.008, 6, 24), [0, cy, cz - 0.02])
+  k.add('chrome', new SphereGeometry(0.03, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), [0, cy, cz - 0.02], [-Math.PI / 2, 0, 0], [1, 0.3, 1])
   k.add('black', box(0.05, 0.06, 0.03), [0, 0.14, tz - 0.02])
 
   // Pinstripes: thin lines along the hood's edges curling in at the nose, and on the deck.

@@ -6,7 +6,8 @@ import { BufferGeometry, CatmullRomCurve3, CylinderGeometry, Euler, Float32Buffe
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Kit, Part } from '../CarModel'
 import { Loft, type Pt, type Section } from '../loft'
-import { Surface, box, disc, flatWell, rbox } from '../exoticCars'
+import { Surface, box, disc, flatWell } from '../exoticCars'
+import { roundedBox } from '../roundedBox'
 import type { ExoticHelpers } from '../exoticCars'
 
 export type V3 = [number, number, number]
@@ -227,3 +228,8 @@ export function wellX(S: Surface, zz: number, R: number) {
   for (let i = -10; i <= 10; i++) x = Math.max(x, S.side(zz + (i / 10) * R))
   return x + 0.003
 }
+
+
+// A rounded box with one bevel segment: these cars carry hundreds of small trim parts, and the
+// web game's two-segment rbox would put them over the phone's triangle budget.
+export const rbox = (w: number, h: number, d: number, r: number) => roundedBox(w, h, d, 1, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001))

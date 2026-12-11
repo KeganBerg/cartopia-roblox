@@ -41,11 +41,11 @@ export function paradoxGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
 
   // The pieces: [front z, back z, how far it drifts forward, up, and out].
   const pieces: [number, number, number, number, number][] = [
-    [0.7, 0.56, 0.05, 0.022, 1.0],
+    [0.7, 0.56, 0.03, 0.022, 1.0],
     [0.5, 0.25, 0.022, 0.045, 1.035],
     [0.19, -0.15, 0.0, 0.012, 1.075],
     [-0.21, -0.45, -0.022, 0.04, 1.045],
-    [-0.51, -0.7, -0.05, 0.022, 1.0],
+    [-0.51, -0.7, -0.02, 0.022, 1.0],
   ]
   for (const [z0, z1, dz, dy, sx] of pieces) {
     const keys: Section[] = []
@@ -88,7 +88,7 @@ export function paradoxGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
 
   // Wheel wells, standing just inside the drifting panels.
   const R = 0.17
-  for (const zz of [wz, -wz]) flatWell(k, S, zz, r - 0.004, R, r, wellX(S, zz, R) + 0.012)
+  for (const zz of [wz, -wz]) flatWell(k, S, zz, r - 0.004, R, r, wellX(S, zz, R) + 0.03)
 
   // Nose: slit lamps on the drifting nose, a mesh intake, a floating splitter.
   const nz = fz + pieces[0][2]
@@ -98,7 +98,7 @@ export function paradoxGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     k.add('lamp', poly(m([[0.1, 0.133], [0.22, 0.139], [0.224, 0.148], [0.104, 0.142]])), [0, 0.012, nz + 0.0045])
   }
   honey(k, 0, 0.115, nz + 0.002, 0.26, 0.024, 0.006, 1)
-  if (!fit.kit) k.add('black', slab([[-0.3, 0], [0.3, 0], [0.27, 0.01], [-0.27, 0.01]], 0.06), [0, 0.065, nz - 0.03])
+  if (!fit.kit) k.add('black', slab([[-0.3, 0], [0.3, 0], [0.27, 0.01], [-0.27, 0.01]], 0.06), [0, 0.065, nz - 0.035])
 
   // Tail: a light bar cut in three by the same gaps, a lit badge, pipes and a diffuser hanging
   // apart below.
@@ -108,7 +108,7 @@ export function paradoxGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   k.add('display', new OctahedronGeometry(0.014, 0), [0, 0.18, bz - 0.006], [0, 0, 0], [1, 1.3, 0.4])
   if (!fit.exhaust) for (const sd of SIDES) {
     k.add('chrome', new CylinderGeometry(0.02, 0.02, 0.04, 16), [sd * 0.13, 0.13, bz - 0.005], [Math.PI / 2, 0, 0])
-    k.add('display', disc(0.016, 16), [sd * 0.13, 0.13, bz - 0.0255], [0, Math.PI, 0])
+    k.add('display', disc(0.016, 16), [sd * 0.13, 0.13, bz - 0.015], [0, Math.PI, 0])
   }
   if (!fit.kit) {
     k.add('black', box(0.6, 0.02, 0.07), [0, 0.06, bz + 0.02])
@@ -124,7 +124,7 @@ export function paradoxGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   }
 
   // Shards: crystal splinters drifting off behind the car.
-  for (const [x, y, z, s] of [[0.22, 0.36, -0.76, 0.026], [-0.25, 0.32, -0.77, 0.02], [0.06, 0.52, -0.73, 0.016], [-0.12, 0.47, -0.78, 0.022]]) {
+  for (const [x, y, z, s] of [[0.22, 0.38, -0.7, 0.024], [-0.25, 0.34, -0.71, 0.02], [0.06, 0.52, -0.68, 0.016], [-0.12, 0.48, -0.72, 0.02]]) {
     k.add('display', new OctahedronGeometry(s, 0), [x, y, z], [0.4, 0.6, 0.2], [1, 1.8, 1])
   }
 
@@ -135,5 +135,5 @@ export function paradoxGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   for (const sd of SIDES) for (let z = 0.03; z > -0.3; z -= 0.045) k.add('stripe', box(0.04, 0.004, 0.046), [sd * 0.05, roofY(z) + 0.002, z])
   void TorusGeometry
 
-  h.brakes(k, (z) => wellX(S, z, R) - 0.013, wz, r, 0.14)
+  h.brakes(k, (z) => wellX(S, z, R) + 0.005, wz, r, 0.14)
 }
