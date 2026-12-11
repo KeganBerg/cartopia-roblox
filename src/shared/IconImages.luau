@@ -4,7 +4,7 @@
 -- Each icon is size pixels square, at the given offset in the sheet.
 
 return {
-	sheet = 90717959257359,
+	sheet = 98324965856409,
 	size = 128,
 	at = {
 		coin = Vector2.new(2, 2),
