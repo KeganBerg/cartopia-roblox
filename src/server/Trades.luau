@@ -74,7 +74,9 @@ function Trades.tradable(def: any): (boolean, string?)
 	if type(def) ~= "table" then
 		return false, "unknown"
 	end
-	if def.pack then
+	-- (The Lucky Roll's own cars are pack cars to the web rules, so nothing sells them, but they
+	-- trade like any other rolled car.)
+	if def.pack and not def.roll then
 		return false, "pack"
 	end
 	if type(def.bucks) == "number" and def.bucks > 0 then
