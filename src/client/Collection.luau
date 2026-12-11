@@ -138,10 +138,8 @@ function Collection.draw(parent: Instance, ctx: any, onFind: (string) -> ())
 			Ui.text({ Text = "✔", TextSize = 18, TextColor3 = Color3.fromHex("#2e7d32"), AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(80, 30), ZIndex = 3, Parent = header })
 		elseif ready then
 			Ui.buy({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(80, 30), ZIndex = 3, Parent = header }, "Claim!", "green", function()
-				local ok = Remote.act("claimSet", set.id)
-				if ok then
-					ctx.toast(`{set.icon} {set.name} complete!`)
-				end
+				-- (The game's own toast says it, with the prizes: a second one here stacked on top of it.)
+				Remote.act("claimSet", set.id)
 			end, 15)
 		end
 		local grid = Ui.new("Frame", { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 3, Parent = box }, {

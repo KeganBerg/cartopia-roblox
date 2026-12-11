@@ -156,7 +156,7 @@ function Hud.start()
 
 	-- Toasts, under the town name (the web's .toasts at top: 120px).
 	local toasts = Ui.new("Frame", { Name = "Toasts", ZIndex = 30, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 120), Size = UDim2.fromOffset(700, 200), BackgroundTransparency = 1, Parent = root }, {
-		Ui.new("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
+		Ui.new("UIListLayout", { Padding = UDim.new(0, 12), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	-- At most three at once, newest at the bottom: quick collects round the town used to stack a
 	-- tall pile of toasts down the middle of the screen. The same words twice only restart the one.
@@ -177,6 +177,15 @@ function Hud.start()
 		end
 		while #shown >= MAX_TOASTS do
 			Motion.out(table.remove(shown, 1).frame)
+		end
+		-- Under the town name, or along the bottom while a menu is open: at the top they covered the
+		-- menu's title ("Pizza Place is now Level 2!" over the upgrade sheet's name).
+		local menuOpen = root:FindFirstChild("Panel") ~= nil
+		local layout = toasts:FindFirstChildOfClass("UIListLayout")
+		toasts.AnchorPoint = Vector2.new(0.5, if menuOpen then 1 else 0)
+		toasts.Position = if menuOpen then UDim2.new(0.5, 0, 1, -18) else UDim2.new(0.5, 0, 0, 120)
+		if layout then
+			layout.VerticalAlignment = if menuOpen then Enum.VerticalAlignment.Bottom else Enum.VerticalAlignment.Top
 		end
 		local t = Ui.toast(toasts, text, n)
 		table.insert(shown, { frame = t, text = text, n = n })

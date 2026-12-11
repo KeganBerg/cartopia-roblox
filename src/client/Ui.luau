@@ -398,11 +398,14 @@ local function liftable(g: Instance): boolean
 	local tall = sz.Y.Scale > 0 or sz.Y.Offset >= 36 or (parent ~= nil and parent:FindFirstChildOfClass("UIGridLayout") ~= nil)
 	return hasStroke and inList and tall
 end
--- Raised cards stacked in a column get room between them (crowded menus read as one block).
+-- Raised cards stacked in a column get room between them (crowded menus read as one block). Their
+-- outline is drawn outside the box and the raised side hangs 3px below it, so a gap under 14 left
+-- the cards touching (Codes & Gifts' like goals were 2px apart).
+local ROOMY = 14
 local function roomy(d: Instance)
 	local list = d.Parent and d.Parent:FindFirstChildOfClass("UIListLayout")
-	if list and list.FillDirection == Enum.FillDirection.Vertical and list.Padding.Scale == 0 and list.Padding.Offset < 10 then
-		list.Padding = UDim.new(0, 10)
+	if list and list.FillDirection == Enum.FillDirection.Vertical and list.Padding.Scale == 0 and list.Padding.Offset < ROOMY then
+		list.Padding = UDim.new(0, ROOMY)
 	end
 end
 -- A card, tile or row worth popping in when its menu opens: a sizeable box in a list or grid, or
