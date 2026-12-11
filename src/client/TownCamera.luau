@@ -22,6 +22,13 @@ local FOV = 30
 -- many studs of town fit the screen's height.
 local ZOOM_MIN, ZOOM_MAX = 12, 90
 local STUDS_PER_UNIT = 10
+-- On foot, a calmer lens than Roblox's usual 70 (2026-12-11, Kegan: 70 stretched the screen's
+-- edges and hurt his head; the car still widens to 70+ with speed, client/CarDrive), the camera
+-- starting a little behind the avatar's shoulders, and no further out than WALK_FAR. Every
+-- screen that borrows the camera (a race, the car, the warp swirl) can leave its own lens
+-- behind, so the walk eases back to WALK_FOV whenever it has the camera.
+local WALK_FOV = 60
+local WALK_NEAR, WALK_FAR = 14, 40
 
 local view = Vector3.zero -- the point on the ground the camera looks at
 local zoom = 30
@@ -613,7 +620,14 @@ function TownCamera.start()
 	end)
 
 	RunService:BindToRenderStep("TownCamera", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
-		if paused or walking then
+		if walking and not paused then
+			local cam = workspace.CurrentCamera
+			if cam.CameraType == Enum.CameraType.Custom and math.abs(cam.FieldOfView - WALK_FOV) > 0.05 then
+				cam.FieldOfView += (WALK_FOV - cam.FieldOfView) * (1 - math.exp(-6 * dt))
+			end
+			return
+		end
+		if paused then
 			return
 		end
 		if rig then
@@ -636,15 +650,32 @@ function TownCamera.setPanEnabled(on: boolean)
 	panEnabled = on
 end
 
--- The camera that follows the avatar, for walking.
-local function follow()
+-- Puts Roblox's follow camera WALK_NEAR behind the avatar: pinning the zoom range for a frame
+-- is the only way to set its distance.
+local function nearZoom()
+	local player = Players.LocalPlayer
+	player.CameraMaxZoomDistance = WALK_NEAR
+	player.CameraMinZoomDistance = WALK_NEAR
+	task.spawn(function()
+		RunService.Heartbeat:Wait()
+		RunService.Heartbeat:Wait()
+		player.CameraMinZoomDistance = 0.5
+		player.CameraMaxZoomDistance = WALK_FAR
+	end)
+end
+
+-- The camera that follows the avatar, for walking. near: start close behind them again.
+local function follow(near: boolean?)
 	local cam = workspace.CurrentCamera
 	local character = Players.LocalPlayer.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	cam.CameraType = Enum.CameraType.Custom
-	cam.FieldOfView = 70
+	cam.FieldOfView = WALK_FOV
 	if humanoid then
 		cam.CameraSubject = humanoid
+	end
+	if near then
+		nearZoom()
 	end
 end
 
@@ -670,7 +701,7 @@ end
 -- Roblox's camera on the avatar again (client/CarDrive hands it back after a drive).
 function TownCamera.follow()
 	if walking and not paused then
-		follow()
+		follow(true)
 	end
 end
 
@@ -713,7 +744,7 @@ function TownCamera.setWalking(on: boolean, onFoot: boolean?)
 		end
 	end
 	if on then
-		follow()
+		follow(true)
 	else
 		-- Back over their own town, centred and at the usual zoom, wherever they drove or walked to
 		-- (the server takes the avatar home too).
