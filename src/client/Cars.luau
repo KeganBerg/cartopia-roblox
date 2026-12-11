@@ -1028,9 +1028,6 @@ function Cars.open(ctx: any, tab: any): Instance
 				if def.season then
 					-- The season's car: the Star Pass's last tier.
 					ctx.open("season")
-				elseif def.roll then
-					-- A Lucky Roll car: the machine.
-					ctx.open("roll")
 				elseif def.secret then
 					pickTab("crates")
 					current = "crates"
