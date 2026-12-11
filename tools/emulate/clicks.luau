@@ -2599,7 +2599,7 @@ do
 	local only = process.env.SHOTS_ONLY
 	if SHOTS or (only and string.sub("panel-store", 1, #only) == only) then
 		game:GetService("Players").LocalPlayer:SetAttribute("Boosts", "1453,0,0,1")
-		for _, tab in { "featured", "boosts", "bank", "carpacks" } do
+		for _, tab in { "featured", "boosts", "luck", "bank", "carpacks" } do
 			hud.ctx.close()
 			hud.openPanel("store", tab)
 			Emu.resumeWaits()

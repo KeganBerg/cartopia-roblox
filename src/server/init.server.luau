@@ -2493,6 +2493,8 @@ do
 				return
 			end
 			if towns:isOpen(player.UserId) and rolls:join(player.UserId) then
+				-- Luck-pack potions bought with Robux that this record hasn't had yet.
+				pcall(rolls.claimPaid, rolls, player.UserId, boosts:state(player.UserId).potions)
 				return
 			end
 			task.wait(5)
@@ -3443,6 +3445,10 @@ MarketplaceService.ProcessReceipt = function(info: any)
 	if towns:isOpen(player.UserId) then
 		showBoosts(player)
 		push(player)
+	end
+	-- A luck pack, once it's saved with the town: its potions go to the Lucky Roll (once).
+	if result == "granted" and rolls then
+		task.spawn(pcall, rolls.claimPaid, rolls, player.UserId, boosts:state(player.UserId).potions)
 	end
 	return if result == "granted" then Enum.ProductPurchaseDecision.PurchaseGranted else Enum.ProductPurchaseDecision.NotProcessedYet
 end

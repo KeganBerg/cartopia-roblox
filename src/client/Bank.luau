@@ -328,7 +328,9 @@ local function boostsTab(list: Instance, shop: any, buy: (any) -> (), alive: () 
 	running(list, 1, alive)
 	local timed, forever = {}, {}
 	for _, it in BoostShop.ITEMS do
-		table.insert(if it.kind == "pass" then forever else timed, it)
+		if not BoostShop.isLuck(it) then
+			table.insert(if it.kind == "pass" then forever else timed, it)
+		end
 	end
 	heading(list, 2, "TIMED BOOSTS", "#2263d6", "bolt")
 	local g = grid(list, 3, 4, 260)
@@ -336,9 +338,69 @@ local function boostsTab(list: Instance, shop: any, buy: (any) -> (), alive: () 
 		boostCard(g, i, it, shop and shop.boosts and shop.boosts[it.id], buy)
 	end
 	heading(list, 4, "FOREVER", "#7a3cff", "trophy")
-	local g2 = grid(list, 5, 4, 260)
+	-- (As many columns as cards, so the row is full: no grey gaps.)
+	local g2 = grid(list, 5, math.max(#forever, 1), 260)
 	for i, it in forever do
 		boostCard(g2, i, it, shop and shop.boosts and shop.boosts[it.id], buy)
+	end
+end
+
+-- A luck pack's card: the potions in it as their bottles with a count each, how strong the best
+-- one is ("10X LUCK"), and the Robux price.
+local RollOdds = require(ReplicatedStorage.Shared.RollOdds) :: any
+local function luckCard(g: Instance, i: number, it: any, info: any, buy: (any) -> ())
+	local _, face = Ui.shadowed({ LayoutOrder = i, Parent = g }, { radius = 18, stroke = 3, drop = 5, dark = 0.3, color = Ui.WHITE, strokeColor = if it.tag then Color3.fromHex("#ffb300") else LINE })
+	local stageF = Ui.new("Frame", { Name = "Stage", Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 0, 132), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = face }, {
+		Ui.corner(14),
+		Ui.gradient(it.colors[1], it.colors[2]),
+	})
+	rays(stageF, 56)
+	-- The bottles, strongest last, each with its count ("x3").
+	local list = {}
+	local best = nil
+	for _, p in RollOdds.POTIONS do
+		local n = it.potions[p.id]
+		if n and n > 0 then
+			table.insert(list, { p = p, n = n })
+			if not best or p.luck > best.luck then
+				best = p
+			end
+		end
+	end
+	local size = if #list > 3 then 30 elseif #list > 1 then 44 else 54
+	local row = Ui.new("Frame", { Position = UDim2.fromOffset(0, if it.tag then 22 else 6), Size = UDim2.new(1, 0, 0, size + 26), BackgroundTransparency = 1, ZIndex = 4, Parent = stageF }, {
+		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	for k, e in list do
+		local cell = Ui.new("Frame", { Size = UDim2.fromOffset(size + 6, size + 26), BackgroundTransparency = 1, LayoutOrder = k, ZIndex = 4, Parent = row })
+		Ui.text({ Text = e.p.icon, TextSize = size, Size = UDim2.new(1, 0, 0, size), ZIndex = 4, Parent = cell })
+		Ui.text({ Text = `x{e.n}`, TextSize = 20, Position = UDim2.fromOffset(0, size), Size = UDim2.new(1, 0, 0, 24), ZIndex = 5, Stroke = 2, StrokeColor = LINE, Parent = cell })
+	end
+	if best then
+		local word = `{best.luck}X LUCK`
+		Ui.text({ Text = word, TextSize = 28, Position = UDim2.fromOffset(0, 98), Size = UDim2.new(1, 0, 0, 32), ZIndex = 4, Stroke = 2.5, StrokeColor = LINE, Shadow = 3, Parent = stageF })
+	end
+	if it.tag then
+		ribbon(face, it.tag, { "#ff6b9a", "#e0245e" })
+	end
+	-- How long the best one lasts ("5 MIN", "1 ROLL").
+	-- (A pack of several kinds says PACK: each bottle lasts its own time.)
+	local long = if #list > 1 then "PACK" elseif best and best.rolls then "1 ROLL" elseif best and best.seconds then `{best.seconds // 60} MIN` else ""
+	Ui.text({ Text = long, TextSize = 24, TextColor3 = Color3.fromHex("#2263d6"), Position = UDim2.fromOffset(6, 146), Size = UDim2.new(1, -12, 0, 30), Parent = face })
+	buyButton(face, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.new(1, -20, 0, 54) }, it, info, buy)
+end
+
+-- The Luck tab: the potion ladder, 10 to 2,000 Robux, four to a row.
+local function luckTab(list: Instance, shop: any, buy: (any) -> ())
+	local items = {}
+	for _, it in BoostShop.ITEMS do
+		if BoostShop.isLuck(it) then
+			table.insert(items, it)
+		end
+	end
+	local g = grid(list, 2, 4, 260)
+	for i, it in items do
+		luckCard(g, i, it, shop and shop.boosts and shop.boosts[it.id], buy)
 	end
 end
 
@@ -517,27 +579,48 @@ function carCard(g: Instance, i: number, p: any, shop: any, buy: (any) -> ())
 	end
 end
 
--- The Featured tab: the best of each tab on one page. The best-value boost and the forever
--- coins pass, the two tagged gem packs, then the tagged car passes (or the first super car).
+-- The Featured tab: the best of each tab on one page, every row full (no grey gaps): four boosts
+-- (best value, both forever passes, the 2 hour coins), three gem packs (the two tagged and the
+-- biggest other), and the four super cars (the tagged one first).
+Bank.FEATURED_BOOSTS = { "boost-mega-120", "pass-coins-forever", "pass-xp-forever", "boost-coins-120" }
 local function featuredTab(list: Instance, s: any, shop: any, buy: (any) -> (), alive: () -> boolean)
 	running(list, 1, alive)
 	heading(list, 2, "BOOSTS", "#2263d6", "bolt")
-	local g = grid(list, 3, 4, 260)
-	local n = 0
-	for _, it in BoostShop.ITEMS do
-		if it.tag or it.forever == "coins" then
-			n += 1
-			boostCard(g, n, it, shop and shop.boosts and shop.boosts[it.id], buy)
+	local g = grid(list, 3, #Bank.FEATURED_BOOSTS, 260)
+	for i, id in Bank.FEATURED_BOOSTS do
+		local it = BoostShop.item(id)
+		if it then
+			boostCard(g, i, it, shop and shop.boosts and shop.boosts[it.id], buy)
 		end
 	end
-	heading(list, 4, "GEMS", "#1565c0")
-	local g2 = grid(list, 5, 3, 272)
-	n = 0
+	-- Four of the luck ladder: the cheapest, two from the middle, and the biggest.
+	heading(list, 4, "LUCK", "#2fae35")
+	local gl = grid(list, 5, 4, 260)
+	for i, id in { "luck-10", "luck-100", "luck-500", "luck-2000" } do
+		local it = BoostShop.item(id)
+		if it then
+			luckCard(gl, i, it, shop and shop.boosts and shop.boosts[it.id], buy)
+		end
+	end
+	heading(list, 6, "GEMS", "#1565c0")
+	local g2 = grid(list, 7, 3, 272)
+	local picks: { number } = {}
 	for i, p in packs.BUCKS_PACKS do
 		if p.tag then
-			n += 1
-			gemCard(g2, n, i, p, s, shop, buy)
+			table.insert(picks, i)
 		end
+	end
+	for i = #packs.BUCKS_PACKS, 1, -1 do
+		if #picks >= 3 then
+			break
+		end
+		if not table.find(picks, i) then
+			table.insert(picks, i)
+		end
+	end
+	table.sort(picks)
+	for n, i in picks do
+		gemCard(g2, n, i, packs.BUCKS_PACKS[i], s, shop, buy)
 	end
 	local cars = {}
 	for _, p in packs.CAR_PACKS do
@@ -545,21 +628,18 @@ local function featuredTab(list: Instance, s: any, shop: any, buy: (any) -> (), 
 			table.insert(cars, p)
 		end
 	end
-	if #cars == 0 then
-		for _, p in packs.CAR_PACKS do
-			if p.tier == "super" then
-				table.insert(cars, p)
-				break
-			end
+	for _, p in packs.CAR_PACKS do
+		if #cars >= 4 then
+			break
+		end
+		if p.tier == "super" and not table.find(cars, p) then
+			table.insert(cars, p)
 		end
 	end
 	if #cars > 0 then
-		heading(list, 6, "CARS", "#c62828", "trophy")
-		local g3 = grid(list, 7, 4, 262)
+		heading(list, 8, "CARS", "#c62828", "trophy")
+		local g3 = grid(list, 9, #cars, 262)
 		for i, p in cars do
-			if i > 4 then
-				break
-			end
 			carCard(g3, i, p, shop, buy)
 		end
 	end
@@ -569,7 +649,7 @@ end
 function Bank.open(ctx: any, tab: string?): Instance
 	-- One Store, as a Roblox game's: Featured, Boosts, Gems and Cars, side by side.
 	local overlay, _, body = Ui.panel(ctx.gui, "Store", { wide = true, onClose = ctx.close, bodyTop = 0 })
-	local current = if tab == "carpacks" or tab == "bank" or tab == "boosts" then tab else "featured"
+	local current = if tab == "carpacks" or tab == "bank" or tab == "boosts" or tab == "luck" then tab else "featured"
 	local shop: any = nil
 	local list = Ui.scroller({ Name = "List", Position = UDim2.fromOffset(0, 58), Size = UDim2.new(1, 0, 1, -58), Parent = body })
 	Ui.new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingBottom = UDim.new(0, 12), Parent = list })
@@ -609,6 +689,8 @@ function Bank.open(ctx: any, tab: string?): Instance
 			carsTab(list, shop, buy, alive)
 		elseif current == "boosts" then
 			boostsTab(list, shop, buy, alive)
+		elseif current == "luck" then
+			luckTab(list, shop, buy)
 		elseif current == "featured" then
 			featuredTab(list, s, shop, buy, alive)
 		else
@@ -616,7 +698,7 @@ function Bank.open(ctx: any, tab: string?): Instance
 		end
 	end
 
-	Ui.tabs(body, { { id = "featured", label = "Featured" }, { id = "boosts", label = "Boosts" }, { id = "bank", label = "Gems" }, { id = "carpacks", label = "Cars" } }, current, function(id)
+	Ui.tabs(body, { { id = "featured", label = "Featured" }, { id = "boosts", label = "Boosts" }, { id = "luck", label = "Luck" }, { id = "bank", label = "Gems" }, { id = "carpacks", label = "Cars" } }, current, function(id)
 		current = id
 		draw()
 	end, { textSize = 20 })

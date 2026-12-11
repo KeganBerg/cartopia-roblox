@@ -24,6 +24,10 @@ export type Item = {
 	coins: number?,
 	xp: number?,
 	forever: ("coins" | "xp")?,
+	-- A luck pack (the Luck tab): Lucky Roll potions it puts in the player's potions, by potion id
+	-- (shared/RollOdds.POTIONS). Bought luck still counts to the x100 cap, and the machine shows
+	-- "your odds now" (Roblox's rule for paying to change a random result).
+	potions: { [string]: number }?,
 	tag: string?,
 	-- The card's colours (top, bottom of the stage gradient).
 	colors: { string },
@@ -39,6 +43,16 @@ local ITEMS: { Item } = {
 	{ id = "boost-mega-120", name = "2x Coins + XP (2 hours)", kind = "product", robux = 399, coins = 120 * MIN, xp = 120 * MIN, tag = "BEST VALUE", colors = { "#e3a8ff", "#7a3cff" }, description = "Double coins and XP from jobs and races for 2 hours of play." },
 	{ id = "pass-coins-forever", name = "2x Coins Forever", kind = "pass", robux = 499, forever = "coins", colors = { "#ffe27a", "#f0a400" }, description = "Double coins from jobs and races, forever." },
 	{ id = "pass-xp-forever", name = "2x XP Forever", kind = "pass", robux = 349, forever = "xp", colors = { "#9be8ff", "#1f8de0" }, description = "Double XP from jobs and races, forever." },
+	-- The Luck tab (Kegan, 2026-12-11: "start at 10 robux then the next option is 20 ... cap at
+	-- 2000", "like double luck is 10"): the potions players already earn, from 10 to 2,000 Robux.
+	{ id = "luck-10", name = "1 Lucky Potion", kind = "product", robux = 10, potions = { lucky = 1 }, colors = { "#8ef05c", "#2fae35" }, description = "One Lucky Potion: 2x luck for 5 minutes on the Lucky Roll." },
+	{ id = "luck-20", name = "3 Lucky Potions", kind = "product", robux = 20, potions = { lucky = 3 }, colors = { "#8ef05c", "#2fae35" }, description = "Three Lucky Potions: 2x luck for 5 minutes each on the Lucky Roll." },
+	{ id = "luck-50", name = "1 Super Lucky Potion", kind = "product", robux = 50, potions = { super = 1 }, colors = { "#9be8ff", "#2f8bff" }, description = "One Super Lucky Potion: 5x luck for 3 minutes on the Lucky Roll." },
+	{ id = "luck-100", name = "3 Super Lucky Potions", kind = "product", robux = 100, potions = { super = 3 }, colors = { "#9be8ff", "#2f8bff" }, description = "Three Super Lucky Potions: 5x luck for 3 minutes each on the Lucky Roll." },
+	{ id = "luck-200", name = "1 Mega Lucky Potion", kind = "product", robux = 200, potions = { mega = 1 }, colors = { "#e3a8ff", "#a64dff" }, description = "One Mega Lucky Potion: 10x luck for 2 minutes on the Lucky Roll." },
+	{ id = "luck-500", name = "Mega Luck Pack", kind = "product", robux = 500, potions = { mega = 3, miracle = 1 }, colors = { "#e3a8ff", "#a64dff" }, description = "Three Mega Lucky Potions (10x luck, 2 minutes) and a Miracle Potion (25x luck, one roll)." },
+	{ id = "luck-1000", name = "Miracle Luck Pack", kind = "product", robux = 1000, potions = { mega = 5, miracle = 3 }, colors = { "#ffe27a", "#ffb300" }, description = "Five Mega Lucky Potions (10x luck, 2 minutes) and three Miracle Potions (25x luck, one roll)." },
+	{ id = "luck-2000", name = "Ultimate Luck Pack", kind = "product", robux = 2000, potions = { lucky = 10, super = 10, mega = 10, miracle = 5 }, tag = "BEST VALUE", colors = { "#ffd6ff", "#ff6b9a" }, description = "Ten Lucky, ten Super and ten Mega Lucky Potions, and five Miracle Potions." },
 }
 BoostShop.ITEMS = ITEMS
 
@@ -47,6 +61,11 @@ BoostShop.MULT = 2
 
 -- The most time of one boost that can be stocked up (a year of play is plenty).
 BoostShop.MAX_SECONDS = 365 * 24 * 3600
+
+-- Whether an item is a luck pack (Luck tab) rather than a 2x boost (Boosts tab).
+function BoostShop.isLuck(it: Item): boolean
+	return it.potions ~= nil
+end
 
 function BoostShop.item(id: any): Item?
 	for _, it in BoostShop.ITEMS do
