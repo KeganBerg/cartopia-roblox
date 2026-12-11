@@ -1,7 +1,7 @@
 --!strict
 -- How a car drives out in the world (client/CarDrive): speed that builds and fades instead of
--- jumping, brakes, reverse, and steering that's quick to bite (arcade style): a tight circle when
--- slow, a snappy swing at speed that eases a little for the fastest cars. Plain maths, so
+-- jumping, brakes, reverse, and steering that bites quickly but rolls smoothly into and out of
+-- turns: a tight circle when slow, a natural swing at speed that eases for the fastest cars. Plain maths, so
 -- tests/drive.luau can check it.
 --
 -- Distances are studs: the cars are drawn at 0.8 scale (server/Drive.SCALE), about 27 studs long.
@@ -19,19 +19,22 @@ CarFeel.OVER = 22 -- slowing back to the top speed after a boost ends
 CarFeel.WHEELBASE = 16
 CarFeel.STEER_SLOW = math.rad(38) -- front wheels' drawn lock when slow...
 CarFeel.STEER_FAST = math.rad(9) -- ...and at top speed (only how the wheels look)
-CarFeel.STEER_IN = 6.5 -- how fast the wheel turns in (lock fractions a second; full in ~0.15 s)
-CarFeel.STEER_OUT = 10 -- and back to straight when let go, or flicked the other way
+CarFeel.STEER_IN = 5.5 -- how fast the wheel turns in (lock fractions a second; full in ~0.18 s)
+CarFeel.STEER_OUT = 8 -- and back to straight when let go, or flicked the other way
 -- How fast the car swings round at full lock (arcade, snappy): slow, it turns round a tight
 -- circle (TURN_RADIUS studs, never on the spot); from TURN_PEAK_SPEED it swings TURN_PEAK
 -- radians a second, easing to TURN_TOP at TURN_TOP_SPEED and past it, so fast cars still corner.
 CarFeel.TURN_RADIUS = 14
-CarFeel.TURN_PEAK = 1.9 -- about 110 degrees a second
+CarFeel.TURN_PEAK = 1.4 -- about 80 degrees a second
 CarFeel.TURN_PEAK_SPEED = 28
-CarFeel.TURN_TOP = 1.2 -- about 70 degrees a second at full speed
+CarFeel.TURN_TOP = 0.95 -- about 55 degrees a second at full speed
 CarFeel.TURN_TOP_SPEED = 110
 -- Never less than the old wheel-angle model gave at speed (boosting supercars kept their bite).
 CarFeel.TURN_FLOOR = math.tan(math.rad(9)) / 16 -- radians a second for each stud a second
 CarFeel.MAX_TURN = CarFeel.TURN_PEAK -- the fastest the car ever swings round, radians a second
+-- The car's swing has weight: it follows the wheel this fast (each second), so it rolls into a
+-- turn and out of it smoothly instead of snapping round (organic, not robotic).
+CarFeel.TURN_EASE = 7
 
 -- Each car's own top speed and pull come from its PI (performance index: the number on its card,
 -- upgrades and mods included), so a starter car is slower than a supercar. A straight line from
@@ -122,7 +125,11 @@ function CarFeel.step(s: State, dt: number, throttle: number, steer: number, boo
 	-- The wheel turns in and back at a steady rate, so a key press doesn't snap the car round.
 	local rate = if math.abs(steer) > math.abs(s.steer) and steer * s.steer >= 0 then CarFeel.STEER_IN else CarFeel.STEER_OUT
 	local wheel = toward(s.steer, steer, rate * dt)
-	local turn = math.sign(speed) * CarFeel.turnRate(math.abs(speed)) * wheel
+	local want = math.sign(speed) * CarFeel.turnRate(math.abs(speed)) * wheel
+	local turn = s.turn + (want - s.turn) * (1 - math.exp(-CarFeel.TURN_EASE * dt))
+	if math.abs(turn) < 1e-4 and want == 0 then
+		turn = 0
+	end
 
 	return { speed = speed, steer = wheel, accel = if dt > 0 then (speed - before) / dt else 0, turn = turn }
 end
