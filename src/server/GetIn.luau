@@ -30,6 +30,8 @@ local GetIn = {}
 local REACH = 24
 -- The townsfolk's cars: everyday cars only (no gem or special cars).
 local EVERYDAY_MAX = 22000
+-- No upgrades (the townsfolk's cars, or a save from before upgrades).
+local STOCK = { engine = 0, turbo = 0, tires = 0, weight = 0 }
 
 -- The uid of the car each player got in on foot.
 local riding: { [Player]: string } = {}
@@ -51,6 +53,18 @@ local function build(car: any): Model?
 	end
 	-- Which car it is, for the driver's own view of it (client/CarDrive turns its wheels).
 	m:SetAttribute("Model", car.model)
+	-- Its PI (upgrades and mods included), which sets its top speed and pull (shared/CarFeel.tune).
+	pcall(function()
+		local def = data.carDef(car.model)
+		if def then
+			local up = if type(car.upgrades) == "table" then car.upgrades else {}
+			local ups = {}
+			for k in STOCK do
+				ups[k] = if type(up[k]) == "number" then up[k] else 0
+			end
+			m:SetAttribute("PI", data.performance(def, ups, car.mods))
+		end
+	end)
 	local job = Paint.jobOf(car)
 	Paint.apply(m, job, if type(job.stripe) == "string" then Builder.build(`stripe:{car.model}`) else nil)
 	if car.uid then

@@ -5,9 +5,9 @@ local CarFeel = require("../src/shared/CarFeel")
 
 local DT = 1 / 60
 
-local function run(s, seconds, throttle, steer, boost)
+local function run(s, seconds, throttle, steer, boost, tune)
 	for _ = 1, math.floor(seconds / DT + 0.5) do
-		s = CarFeel.step(s, DT, throttle, steer, boost)
+		s = CarFeel.step(s, DT, throttle, steer, boost, tune)
 	end
 	return s
 end
@@ -71,5 +71,41 @@ return function(test)
 		local free = run(CarFeel.new(), 10, 1, 0, false)
 		CarFeel.blocked(free, free.speed - 1)
 		assert(math.abs(free.speed - CarFeel.TOP) < 0.01, "unchanged when free")
+	end)
+
+	test("a car's PI sets its top speed and pull: higher PI, faster car", function()
+		local data = require("../src/shared/Game/data")
+		local STOCK = { engine = 0, turbo = 0, tires = 0, weight = 0 }
+		local MAXED = { engine = 5, turbo = 5, tires = 5, weight = 5 }
+		local cheap, best = math.huge, -math.huge
+		for _, c in data.CARS do
+			local pi = data.performance(c, STOCK)
+			cheap, best = math.min(cheap, pi), math.max(best, pi)
+		end
+		local lo, hi = CarFeel.tune(cheap), CarFeel.tune(best)
+		assert(lo.top >= CarFeel.TOP_MIN and lo.top < 60, `cheapest car top: {lo.top}`)
+		assert(hi.top > 95 and hi.top <= CarFeel.TOP_MAX, `best car top: {hi.top}`)
+		-- Every step up in PI is a step up in speed, upgrades included.
+		local last = CarFeel.tune(0)
+		for pi = 1, 200 do
+			local t = CarFeel.tune(pi)
+			assert(t.top >= last.top and t.accel >= last.accel, `PI {pi} not slower than {pi - 1}`)
+			last = t
+		end
+		local pip = data.carDef("pip")
+		assert(CarFeel.tune(data.performance(pip, MAXED)).top > CarFeel.tune(data.performance(pip, STOCK)).top, "upgrades speed a car up")
+		-- Driven flat out, the better car really is faster, and quicker off the line.
+		local a = run(CarFeel.new(), 15, 1, 0, false, lo)
+		local b = run(CarFeel.new(), 15, 1, 0, false, hi)
+		assert(math.abs(a.speed - lo.top) < 0.01 and math.abs(b.speed - hi.top) < 0.01, `tops {a.speed} {b.speed}`)
+		local a1 = run(CarFeel.new(), 2, 1, 0, false, lo)
+		local b1 = run(CarFeel.new(), 2, 1, 0, false, hi)
+		assert(b1.speed > a1.speed * 1.5, `after 2 s: {a1.speed} vs {b1.speed}`)
+		-- Boost still lifts each car's own top speed by the same share.
+		local boosted = run(CarFeel.new(), 20, 1, 0, true, lo)
+		assert(math.abs(boosted.speed - lo.top * CarFeel.BOOST) < 0.01, `boosted: {boosted.speed}`)
+		-- No PI known: the old middle-of-the-road car.
+		local none = CarFeel.tune(nil)
+		assert(none.top == CarFeel.TOP and none.accel == CarFeel.ACCEL, "fallback")
 	end)
 end
