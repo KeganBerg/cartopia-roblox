@@ -2023,30 +2023,52 @@ do
 					end
 				end
 				assert(vp, "the garage's car can't be dragged")
+				local UIS = game:GetService("UserInputService")
+				local RS = game:GetService("RunService")
 				-- (The emulator has no car library: a stand-in body and camera, as the library brings.)
 				local cam = vp:FindFirstChildOfClass("Camera")
 				if not cam then
 					local body = Instance.new("Model")
 					local box = Instance.new("Part")
-					box.Size = roblox.Vector3.new(4, 1.4, 8)
+					box.Size = roblox.Vector3.new(8, 1.6, 4)
+					box.Color = roblox.Color3.fromHex("#2f7dd1")
+					box.CFrame = roblox.CFrame.new(0, 0.3, 0)
 					box.Parent = body
+					local top = Instance.new("Part")
+					top.Size = roblox.Vector3.new(4, 1.2, 3.4)
+					top.Color = roblox.Color3.fromHex("#9fd3ff")
+					top.CFrame = roblox.CFrame.new(-0.4, 1.7, 0)
+					top.Parent = body
+					for _, w in { { 2.6, 2 }, { -2.6, 2 }, { 2.6, -2 }, { -2.6, -2 } } do
+						local wheel = Instance.new("Part")
+						wheel.Shape = roblox.Enum.PartType.Cylinder
+						wheel.Size = roblox.Vector3.new(0.8, 2, 2)
+						wheel.Color = roblox.Color3.fromHex("#222222")
+						wheel.CFrame = roblox.CFrame.new(w[1], -0.5, w[2]) * roblox.CFrame.Angles(0, math.pi / 2, 0)
+						wheel.Parent = body
+					end
 					body.Parent = vp
 					cam = Instance.new("Camera")
-					cam.CFrame = roblox.CFrame.lookAt(roblox.Vector3.new(14, 10, 16), roblox.Vector3.zero)
+					cam.FieldOfView = 30
+					local r = 9.6 / 2
+					cam.CFrame = roblox.CFrame.lookAt(roblox.Vector3.new(1, 0.75, 1.15).Unit * r * 3.6, roblox.Vector3.zero)
 					cam.Parent = vp
 				end
+				signalFor(RS, "RenderStepped"):Fire(1 / 60)
+				shot(`m-{p}-stage`, nil, pw, ph)
 				local before = cam.CFrame
 				local MB1, MOVE, WHEEL = roblox.Enum.UserInputType.MouseButton1, roblox.Enum.UserInputType.MouseMovement, roblox.Enum.UserInputType.MouseWheel
-				local UIS = game:GetService("UserInputService")
-				local RS = game:GetService("RunService")
+				-- Zoomed out first (from where it starts), then dragged round and tilted.
+				for _ = 1, 6 do
+					signalFor(vp, "InputChanged"):Fire({ UserInputType = WHEEL, Position = roblox.Vector3.new(500, 300, -1) })
+				end
+				signalFor(RS, "RenderStepped"):Fire(1 / 60)
+				shot(`m-{p}-zoomed`, nil, pw, ph)
 				local press = { UserInputType = MB1, Position = roblox.Vector3.new(500, 300, 0) }
 				signalFor(vp, "InputBegan"):Fire(press)
 				signalFor(UIS, "InputChanged"):Fire({ UserInputType = MOVE, Position = roblox.Vector3.new(700, 360, 0) })
 				signalFor(RS, "RenderStepped"):Fire(1 / 60)
 				signalFor(UIS, "InputEnded"):Fire(press)
-				for _ = 1, 4 do
-					signalFor(vp, "InputChanged"):Fire({ UserInputType = WHEEL, Position = roblox.Vector3.new(500, 300, -1) })
-				end
 				signalFor(RS, "RenderStepped"):Fire(1 / 60)
 				local after = cam.CFrame
 				print(`car view moved {math.floor((after.Position - before.Position).Magnitude * 10) / 10} studs`)
