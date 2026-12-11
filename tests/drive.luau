@@ -59,7 +59,20 @@ return function(test)
 		local rSlow = slow.speed / slow.turn
 		local rFast = fast.speed / fast.turn
 		assert(rFast > rSlow * 2.5, `wider circle when fast: {rSlow} vs {rFast}`)
-		assert(fast.turn <= CarFeel.MAX_TURN and fast.turn > 0.4, `turn at top speed: {fast.turn}`)
+		assert(fast.turn <= CarFeel.MAX_TURN and fast.turn > 1.2, `snappy turn at top speed: {fast.turn}`)
+		-- Quick to bite: the wheel is fully in within a fifth of a second, and flicking it the
+		-- other way swaps sides about as fast.
+		local bite = run(fast, 0.2, 1, 1, false)
+		assert(bite.steer == 1, `full lock in 0.2 s: {bite.steer}`)
+		local flick = run(bite, 0.25, 1, -1, false)
+		assert(flick.steer < -0.9, `flicked the other way in 0.25 s: {flick.steer}`)
+		local centred = run(bite, 0.1, 1, 0, false)
+		assert(math.abs(centred.steer) < 1e-6, `straight again 0.1 s after letting go: {centred.steer}`)
+		-- The fastest cars, boosting, still corner (not a wide drift across the road).
+		local tune = CarFeel.tune(150)
+		local top = run(CarFeel.new(), 20, 1, 0, true, tune)
+		top = run(top, 0.5, 1, 1, true, tune)
+		assert(top.turn >= CarFeel.TURN_TOP - 1e-6, `top car, boosting: {top.turn}`)
 		local back = run(CarFeel.new(), 3, -1, 1, false)
 		assert(back.turn < 0, "backing up with right lock swings the nose the other way")
 	end)
