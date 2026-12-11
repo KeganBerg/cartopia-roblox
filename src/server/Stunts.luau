@@ -225,7 +225,7 @@ local function drawBoard(board: BasePart, rows: { Row })
 		sub.FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
 		sub.TextScaled = true
 		sub.TextColor3 = Color3.fromHex("#dfe8ff")
-		sub.Text = "Top runs this week · ramps, flips, the loop and drifts"
+		sub.Text = "Top runs this week: ramps, flips, the loop and drifts"
 		sub.Parent = g
 		for i = 1, TOP do
 			local row = Instance.new("TextLabel")
@@ -262,7 +262,7 @@ local function drawBoard(board: BasePart, rows: { Row })
 			local r = rows[i]
 			if r then
 				local name = if #r.name > 16 then r.name:sub(1, 15) .. "…" else r.name
-				row.Text = `{medals[i] or `{i}.`}  {name}  ·  {Stunts.format(r.points)}`
+				row.Text = `{medals[i] or `{i}.`}  {name}   {Stunts.format(r.points)}`
 				row.TextColor3 = if i == 1 then Color3.fromHex("#ffe17a") else Color3.new(1, 1, 1)
 			elseif i == 1 then
 				row.Text = "Be the first! Hit a ramp 🚗"

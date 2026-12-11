@@ -781,6 +781,18 @@ function Roll.open(ctx: any): Instance
 		end
 		return a
 	end
+	-- A tile's "1 in X": the same base odds the odds table shows (luck not counted).
+	local oddsText: { [string]: string } = {}
+	local function tileOdds(kind: string, t: any): string
+		local key = kind .. ":" .. t.id
+		local s = oddsText[key]
+		if not s then
+			local c = RollOdds.chancesAll(1)[kind]
+			s = if c and c[t.id] then chanceShort(c[t.id].car) else ""
+			oddsText[key] = s
+		end
+		return s
+	end
 	local tiles: { any } = {}
 	local reelItems: { any } = {}
 	local reelKind = ""
@@ -792,8 +804,10 @@ function Roll.open(ctx: any): Instance
 				local f = Ui.new("Frame", { Name = `Tile{i}`, Position = UDim2.fromOffset((i - 1) * STEP, 0), Size = UDim2.fromOffset(TILE, TILE), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.82, ZIndex = 2, Parent = strip }, { Ui.corner(14) })
 				local stroke = Ui.stroke(2.5, Ui.WHITE)
 				stroke.Parent = f
-				local band = Ui.new("Frame", { Name = "Band", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -5), Size = UDim2.new(1, -28, 0, 5), BackgroundColor3 = Ui.WHITE, ZIndex = 3, Parent = f }, { Ui.corner(3) })
-				tile = { frame = f, stroke = stroke, band = band }
+				-- The tier's colour as a pill along the bottom, with the item's "1 in X" on it.
+				local band = Ui.new("Frame", { Name = "Band", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, -10, 0, 22), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = f }, { Ui.corner(11) })
+				local odds = Ui.text({ Name = "Odds", Text = "", TextSize = 16, Stroke = 1.5, StrokeColor = Ui.BLACK, StrokeTransparency = 0.35, Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(0, 1), ZIndex = 5, Parent = band })
+				tile = { frame = f, stroke = stroke, band = band, odds = odds }
 				tiles[i] = tile
 			end
 			local old = tile.frame:FindFirstChild("Art")
@@ -810,6 +824,7 @@ function Roll.open(ctx: any): Instance
 			local color = Color3.fromHex(it.tier.color)
 			tile.stroke.Color = color
 			tile.band.BackgroundColor3 = color
+			tile.odds.Text = tileOdds(it.kind or what, it.tier)
 			tile.frame.BackgroundColor3 = color
 			art(it.kind or what, it.id, it.tier, it.look).Parent = tile.frame
 		end

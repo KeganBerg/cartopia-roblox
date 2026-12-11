@@ -49,6 +49,10 @@ function Claim.start(ctx: any)
 				local done = workspace:GetAttribute("ShapesLoaded") :: number?
 				local label = note
 				if label and total and done and total > 0 then
+					local tag = label.Parent and label.Parent:FindFirstChild("BestTag")
+					if tag and tag:IsA("GuiObject") then
+						tag.Visible = false
+					end
 					label.Text = `Building your town… {math.floor(100 * done / total)}%`
 				end
 				task.wait(0.2)
@@ -59,6 +63,10 @@ function Claim.start(ctx: any)
 		local label = note
 		if label then
 			label.Text = NOTE
+			local tag = label.Parent and label.Parent:FindFirstChild("BestTag")
+			if tag and tag:IsA("GuiObject") then
+				tag.Visible = true
+			end
 		end
 		busy = false
 		if ok then
@@ -94,7 +102,6 @@ function Claim.start(ctx: any)
 	local friends: { [number]: boolean } = {}
 	local friendsAsked = false
 	local picked: number? = nil
-	local busyLabel: TextLabel? = nil
 
 	local function threeD(on: boolean)
 		pcall(function()
@@ -288,7 +295,7 @@ function Claim.start(ctx: any)
 			view = cam.ViewportSize
 		end
 		local hs = math.clamp(math.min(view.X / 1280, view.Y / 800), 0.55, 1)
-		local CARD_W, CARD_H = 384, 262
+		local CARD_W, CARD_H = 384, 242
 		-- A short, wide screen (a phone held sideways) has the card down the right; others along
 		-- the foot.
 		local side = view.X > view.Y * 1.3 and view.Y < 640
@@ -378,33 +385,31 @@ function Claim.start(ctx: any)
 		Ui.new("Frame", { Name = "Gloss", Position = UDim2.fromOffset(18, 5), Size = UDim2.new(1, -36, 0, 5), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 2, Parent = banner }, { Ui.round() })
 		Ui.text({ Text = "Pick your spot!", TextSize = 28, Stroke = 2.5, StrokeColor = Ui.LINE, Shadow = 3, Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, HEAD - 6), ZIndex = 3, Parent = banner })
 
-		-- What's picked, and where it is in the list of free plots.
-		local headline, detail
+		-- What's picked: one bold title, centred (Kegan: no small grey lines under it). While the
+		-- town builds, the title counts it in.
+		local headline
 		local isBest = sel ~= nil and best ~= nil and sel.i == best.i
 		if sel then
-			local friend = friendNear(sel)
 			headline = if isBest then "Best spot" else `Plot {sel.i + 1}`
-			detail = if friend then `Next to {friend.name}'s town` elseif (sel.o.Magnitude <= pitch * 1.5) then "Right by the Hub" else "Room to grow on the edge of town"
 		else
-			headline, detail = "Every plot is taken", "Look out for one coming free"
+			headline = "Every plot is taken"
 		end
-		local head = Ui.text({ Text = headline, TextSize = 24, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, HEAD + 10), Size = UDim2.new(1, -36, 0, 28), Parent = card })
-		local _ = head
+		-- Title and BEST tag are centred together; the title stays full width so the build
+		-- progress fits in its place.
+		local TAG_W = 46
+		local shift = if isBest then math.floor((8 + TAG_W) / 2) else 0
+		local head = Ui.text({ Text = headline, TextSize = 26, TextColor3 = Ui.INK, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(18 - shift, HEAD + 12), Size = UDim2.new(1, -36, 0, 30), Parent = card })
 		if isBest then
-			local w = Ui.textWidth(headline, 24)
-			local badge = Ui.new("Frame", { Name = "BestTag", Position = UDim2.fromOffset(18 + w + 8, HEAD + 15), Size = UDim2.fromOffset(46, 20), BackgroundColor3 = Color3.fromHex("#c98a00"), BorderSizePixel = 0, Parent = card }, { Ui.corner(999), Ui.stroke(1.5, Color3.fromHex("#5c3d00")) })
+			local w = Ui.textWidth(headline, 26)
+			local badge = Ui.new("Frame", { Name = "BestTag", Position = UDim2.fromOffset(math.floor(CARD_W / 2 - shift + w / 2 + 8), HEAD + 18), Size = UDim2.fromOffset(TAG_W, 20), BackgroundColor3 = Color3.fromHex("#c98a00"), BorderSizePixel = 0, Parent = card }, { Ui.corner(999), Ui.stroke(1.5, Color3.fromHex("#5c3d00")) })
 			local f = Ui.new("Frame", { Name = "Face", Position = UDim2.fromOffset(0, -2), Size = UDim2.fromScale(1, 1), BackgroundColor3 = GOLD, BorderSizePixel = 0, ZIndex = 2, Parent = badge }, { Ui.corner(999), Ui.stroke(1.5, Color3.fromHex("#5c3d00")), Ui.gradient("#fff09a", "#ffb800") })
 			Ui.text({ Text = "BEST", TextSize = 14, TextColor3 = Color3.fromHex("#5c3d00"), Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = f })
 		end
-		if #free > 0 then
-			Ui.text({ Text = `{at} of {#free} free`, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromOffset(18, HEAD + 14), Size = UDim2.new(1, -36, 0, 20), Parent = card })
-		end
-		busyLabel = Ui.text({ Text = detail, Body = true, TextSize = 16, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(18, HEAD + 40), Size = UDim2.new(1, -36, 0, 20), Parent = card })
-		note = busyLabel
-		NOTE = detail
+		note = head
+		NOTE = headline
 
 		-- Browse: ◀ and ▶ either side of the big button.
-		local BTN_Y = HEAD + 76
+		local BTN_Y = HEAD + 56
 		local function go(step: number)
 			if #free < 2 then
 				return
@@ -832,27 +837,24 @@ function Claim.start(ctx: any)
 		local _ = miniSide
 		local miniSign = Ui.new("Frame", { Name = "Sign", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(28, 12), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 4, Parent = miniTop }, { Ui.corner(3), Ui.stroke(1.5, Color3.fromHex("#8e2a20")) })
 		Ui.new("Frame", { Name = "Post", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromOffset(3, 8), BackgroundColor3 = Color3.fromHex("#8d6e63"), BorderSizePixel = 0, ZIndex = 3, Parent = miniSign })
-		local headline, detail
+		local headline
 		local isBest = sel ~= nil and best ~= nil and sel.i == best.i
 		if sel then
-			local friend = friendNear(sel)
 			headline = if isBest then "Best spot" else `Plot {sel.i + 1}`
-			detail = if friend then `Next to {friend.name}'s town` elseif (sel.o.Magnitude <= pitch * 1.5) then "Right by the Hub" else "Room to grow on the edge of the map"
 		else
-			headline, detail = "Every plot is taken", "Look out for one coming free"
+			headline = "Every plot is taken"
 		end
 		local tx = 12 + mini + 12
-		local head = Ui.text({ Text = headline, TextSize = 22, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(tx, 10), Size = UDim2.new(1, -tx - 12, 0, 26), Parent = info })
+		local head = Ui.text({ Text = headline, TextSize = 24, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(tx, 20), Size = UDim2.new(1, -tx - 12, 0, 30), Parent = info })
 		if isBest then
-			local w = Ui.textWidth(headline, 22)
-			local badge = Ui.new("Frame", { Name = "BestTag", Position = UDim2.fromOffset(tx + w + 8, 14), Size = UDim2.fromOffset(46, 20), BackgroundColor3 = Color3.fromHex("#c98a00"), BorderSizePixel = 0, Parent = info }, { Ui.corner(999), Ui.stroke(1.5, Color3.fromHex("#5c3d00")) })
+			local w = Ui.textWidth(headline, 24)
+			local badge = Ui.new("Frame", { Name = "BestTag", Position = UDim2.fromOffset(tx + w + 8, 25), Size = UDim2.fromOffset(46, 20), BackgroundColor3 = Color3.fromHex("#c98a00"), BorderSizePixel = 0, Parent = info }, { Ui.corner(999), Ui.stroke(1.5, Color3.fromHex("#5c3d00")) })
 			local f = Ui.new("Frame", { Name = "Face", Position = UDim2.fromOffset(0, -2), Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.gold, BorderSizePixel = 0, ZIndex = 2, Parent = badge }, { Ui.corner(999), Ui.stroke(1.5, Color3.fromHex("#5c3d00")), Ui.gradient("#fff09a", "#ffb800") })
 			Ui.text({ Text = "BEST", TextSize = 14, TextColor3 = Color3.fromHex("#5c3d00"), Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = f })
 		end
-		local _ = head
-		busyLabel = Ui.text({ Text = detail, Body = true, TextSize = 15, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(tx, 38), Size = UDim2.new(1, -tx - 12, 0, 20), Parent = info })
-		note = busyLabel
-		NOTE = detail
+		-- One bold line, no grey detail under it; it counts the town in while it builds.
+		note = head
+		NOTE = headline
 
 		-- One big green button on a deep dark-green base, and a small white one under it.
 		local BTN_Y = HEAD + 38 + CHIP + 20

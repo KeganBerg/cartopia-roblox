@@ -3,6 +3,7 @@
 -- meanwhile (jobs, obstacles cleared, cars the Gas Station filled, a car Rusty restored), with
 -- Collect all. Opened by Popups/Welcome; arg: how long they were away, in ms.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
@@ -60,8 +61,11 @@ function Welcome.open(ctx: any, away: any?): Instance?
 	local restored = if s.restoring and t >= s.restoring.endsAt then data.carDef(s.restoring.model) else nil
 	local some = r.collected + r.cleared + r.filled > 0
 	-- Closing hands over to the daily bonus if it hasn't been claimed yet.
+	-- Not while the plot picker is up (Popups/Claim): the spin's dark tyre shop over the picker's
+	-- camera turned the whole screen black (2026-12-11). Popups/DailySpin opens it once the town is built.
 	local function close()
-		if s.lastDaily ~= store.today() and hasPanel("daily") then
+		local picking = Players.LocalPlayer:GetAttribute("NeedsPlot") == true
+		if s.lastDaily ~= store.today() and hasPanel("daily") and not picking then
 			ctx.open("daily")
 		else
 			ctx.close()
