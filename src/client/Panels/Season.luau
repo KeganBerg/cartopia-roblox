@@ -36,7 +36,8 @@ local SCENE_H = 416 -- min(52vh, 440px) at 800px
 -- The tier chips: square prize tiles with the tier's number under each, spread so the row always
 -- ends on a whole tile (never one cut in half at the edge). PAD leaves room for the blue ring
 -- round the tier being looked at; ROW is the strip's height with the numbers.
-local TILE, TILE_GAP, PAD, ROW = 50, 12, 8, 84
+local TILE, TILE_GAP, PAD, ROW = 50, 12, 8, 82
+local ABOVE_GO = 14 -- clear room between the tier numbers and the Collect / Earn button
 local SCENE_TOP, UNDER = 40, 6 -- the street's top, and the gap under it
 
 local BG = { got = "#45b649", ready = "#ffc533", locked = "#e3e9f1" }
@@ -140,7 +141,7 @@ function Season.open(ctx: any): Instance
 	if current then
 		current()
 	end
-	local overlay, _, body = Ui.panel(ctx.gui, "⭐ Star Pass", { width = 540, height = 61 + 10 + SCENE_TOP + SCENE_H + UNDER + ROW + 4 + 44 + 14, onClose = ctx.close })
+	local overlay, _, body = Ui.panel(ctx.gui, "⭐ Star Pass", { width = 540, height = 61 + 10 + SCENE_TOP + SCENE_H + UNDER + ROW + ABOVE_GO + 44 + 14, onClose = ctx.close })
 	local count = #data.SEASON_TIERS
 	local last = count - 1
 	local per = data.STARS_PER_TIER
@@ -181,7 +182,7 @@ function Season.open(ctx: any): Instance
 	end
 
 	-- ── Main Street at midnight ────────────────────────────────────────────────────────────────
-	local below = UNDER + ROW + 4 + 44
+	local below = UNDER + ROW + ABOVE_GO + 44
 	local scene = Ui.new("Frame", { Name = "Scene", Active = true, Position = UDim2.fromOffset(0, SCENE_TOP), Size = UDim2.new(1, 0, 1, -(SCENE_TOP + below)), BackgroundColor3 = Color3.fromHex("#101a3a"), ClipsDescendants = true, Parent = body }, {
 		Ui.corner(14),
 	})
@@ -205,7 +206,7 @@ function Season.open(ctx: any): Instance
 	local chips = Ui.new("ScrollingFrame", {
 		Name = "Chips",
 		-- (From the bottom: on a short phone the street gets shorter, never the buttons.)
-		Position = UDim2.new(0, 0, 1, -(ROW + 4 + 44)),
+		Position = UDim2.new(0, 0, 1, -(ROW + ABOVE_GO + 44)),
 		Size = UDim2.new(1, 0, 0, ROW),
 		CanvasSize = UDim2.fromOffset(count * (TILE + TILE_GAP) + PAD * 2, 0),
 		ScrollingDirection = Enum.ScrollingDirection.X,
@@ -303,7 +304,7 @@ function Season.open(ctx: any): Instance
 			local ring = Ui.new("Frame", { Name = "On", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 6, 1, 6), BackgroundTransparency = 1, Visible = false, Parent = face }, { Ui.corner(15), Ui.stroke(3, Color3.fromHex("#2f7ff0")) })
 			table.insert(rings, ring)
 			-- The tier's number under its tile, clear of the outline and the ring.
-			local number = Ui.text({ Name = "N", Text = tostring(t.n), TextSize = 18, TextColor3 = INK, Position = UDim2.fromOffset(-6, PAD + TILE + 7), Size = UDim2.fromOffset(TILE + 12, 20), Parent = slot }) :: TextLabel
+			local number = Ui.text({ Name = "N", Text = tostring(t.n), TextSize = 18, TextColor3 = INK, Position = UDim2.fromOffset(-6, PAD + TILE + 6), Size = UDim2.fromOffset(TILE + 12, 20), Parent = slot }) :: TextLabel
 			table.insert(numbers, number)
 			face.Activated:Connect(function()
 				look(zOf(i - 1))
