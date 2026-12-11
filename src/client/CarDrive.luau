@@ -61,6 +61,7 @@ end
 
 local active = false
 local state = CarFeel.new()
+local tune = CarFeel.tune(nil) -- this car's top speed and pull, from its PI (server/GetIn sets it)
 local drift = Drift.new()
 local yaw = 0 -- the car's heading (radians round Y; 0 faces -Z)
 
@@ -226,6 +227,7 @@ local function begin()
 	humanoid.AutoRotate = false
 	yaw = headingOf(root.CFrame)
 	state = CarFeel.new()
+	tune = CarFeel.tune(car:GetAttribute("PI") :: number?)
 	drift = Drift.new()
 	state.speed = flat(root.AssemblyLinearVelocity):Dot(forwardOf(yaw))
 	camYaw = yaw
@@ -274,6 +276,7 @@ local function physicsStep(dt: number)
 	end
 	if car and ((body and body.car ~= car) or stale) then
 		stale = false
+		tune = CarFeel.tune(car:GetAttribute("PI") :: number?)
 		pcall(makeBody, root, humanoid, car)
 	end
 	local controls = TownCamera.controls()
@@ -301,7 +304,7 @@ local function physicsStep(dt: number)
 	end
 	local actual = flat(root.AssemblyLinearVelocity):Dot(forwardOf(Drift.travel(drift, yaw)))
 	CarFeel.blocked(state, actual)
-	state = CarFeel.step(state, dt, -move.Z, move.X, boosting())
+	state = CarFeel.step(state, dt, -move.Z, move.X, boosting(), tune)
 	local before = yaw
 	yaw = wrap(yaw - state.turn * dt)
 	if hooks then
@@ -398,7 +401,7 @@ local function renderStep(dt: number)
 	end
 	local cam = workspace.CurrentCamera
 	cam.CameraType = Enum.CameraType.Scriptable
-	local wantFov = FOV + 9 * math.min(speedish, 1) + (if boosting() and state.speed > CarFeel.TOP then 6 else 0)
+	local wantFov = FOV + 9 * math.min(speedish, 1) + (if boosting() and state.speed > tune.top then 6 else 0)
 	fov += (wantFov - fov) * (1 - math.exp(-4 * dt))
 	cam.FieldOfView = fov
 	cam.CFrame = CFrame.lookAt(want, look)

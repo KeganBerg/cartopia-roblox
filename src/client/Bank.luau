@@ -372,8 +372,22 @@ local function carsTab(list: Instance, shop: any, buy: (any) -> (), alive: () ->
 				ribbon(face, p.tag)
 			end
 			-- A long name shrinks to fit the card rather than losing its end.
-			local nameText = Ui.text({ Text = car.name, TextSize = 21, TextScaled = true, TextColor3 = LINE, Position = UDim2.fromOffset(6, 136), Size = UDim2.new(1, -12, 0, 26), Parent = face })
-			Ui.new("UITextSizeConstraint", { MaxTextSize = 21, MinTextSize = 13, Parent = nameText })
+			-- (Measured, not TextScaled: the biggest size from 21 down to 12 whose width fits the card,
+			-- found with a 100-unit probe so it holds at any HUD scale; at 12 it still clips, never spills.
+			-- Unmeasured (the previews) it assumes a phone's narrowest card.)
+			local nameText = Ui.text({ Text = car.name, TextSize = 21, TextColor3 = LINE, ClipsDescendants = true, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(6, 136), Size = UDim2.new(1, -12, 0, 26), Parent = face })
+			local probe = Ui.new("Frame", { Name = "Probe", Size = UDim2.fromOffset(100, 1), BackgroundTransparency = 1, Parent = face })
+			local function fitName()
+				local unit = probe.AbsoluteSize.X / 100
+				local room = if unit > 0 and nameText.AbsoluteSize.X > 0 then nameText.AbsoluteSize.X / unit else 96
+				local size = 21
+				while size > 12 and Ui.textWidth(car.name, size) > room do
+					size -= 1
+				end
+				Ui.setTextSize(nameText, size)
+			end
+			nameText:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitName)
+			fitName()
 			tierPill(face, tier, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 163) })
 			buyButton(face, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.new(1, -20, 0, 52) }, p, info, buy)
 		end
