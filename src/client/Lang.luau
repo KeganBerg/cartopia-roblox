@@ -118,8 +118,8 @@ local function skipped(inst: Instance): boolean
 end
 
 -- Emoji newer than Roblox's emoji font draw as nothing (the tip card's tire showed an empty
--- circle): swap each for one that draws.
-local EMOJI_FALLBACK = { ["🛞"] = "⚙️" }
+-- circle; the coin 🪙 drew as an empty box next to every amount): swap each for one that draws.
+local EMOJI_FALLBACK = { ["🛞"] = "⚙️", ["🪙"] = "💰" }
 local function drawable(text: string): string
 	for from, to in EMOJI_FALLBACK do
 		if string.find(text, from, 1, true) then
@@ -180,7 +180,7 @@ local function hook(d: Instance)
 			doText(t)
 		end)
 	end
-	if dict or string.find(t.Text, "\xF0\x9F\x9B\x9E", 1, true) or string.find(t.Text, "\xC2\xB7", 1, true) then
+	if dict or string.find(t.Text, "\xF0\x9F\x9B\x9E", 1, true) or string.find(t.Text, "\xC2\xB7", 1, true) or string.find(t.Text, "🪙", 1, true) then
 		doText(t)
 	end
 end
@@ -214,7 +214,7 @@ end
 function Lang.sweep(root: Instance)
 	for _, d in root:GetDescendants() do
 		hook(d)
-		if hooked[d] and (dict or string.find((d :: any).Text, "\xC2\xB7", 1, true)) then
+		if hooked[d] and (dict or string.find((d :: any).Text, "\xC2\xB7", 1, true) or string.find((d :: any).Text, "🪙", 1, true)) then
 			doText(d :: any)
 		end
 	end

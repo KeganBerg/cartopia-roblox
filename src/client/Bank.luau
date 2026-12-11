@@ -255,7 +255,8 @@ local function carsTab(list: Instance, shop: any, buy: (any) -> (), alive: () ->
 			local _, face = Ui.shadowed({ LayoutOrder = i, Parent = g }, { radius = 16, stroke = 3, drop = 4, dark = 0.3, color = Color3.fromHex(if owned then "#eceff1" else "#ffffff"), strokeColor = Color3.fromHex(if p.tag then "#ffca28" else "#14213d") })
 			local st = stage(face, car, { Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 0, 120) })
 			badge(st, `{pi} PI`, { Position = UDim2.fromOffset(6, 6) })
-			badge(st, `+ {Ui.compact(p.bucks)} 💎`, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 6) })
+			-- (Under the PI badge: side by side they ran into each other on a phone's narrow cards.)
+			badge(st, `+ {Ui.compact(p.bucks)} 💎`, { Position = UDim2.fromOffset(6, 32) })
 			-- A long name shrinks to fit the card rather than losing its end.
 			local nameText = Ui.text({ Text = car.name, TextSize = 17, TextScaled = true, TextColor3 = LINE, Position = UDim2.fromOffset(6, 132), Size = UDim2.new(1, -12, 0, 20), Parent = face })
 			Ui.new("UITextSizeConstraint", { MaxTextSize = 17, MinTextSize = 11, Parent = nameText })

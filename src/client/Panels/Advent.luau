@@ -112,9 +112,31 @@ function Advent.open(ctx: any): Instance
 	-- ── The doors ────────────────────────────────────────────────────────────────────────────
 	local list = Ui.scroller({ Name = "Doors", Position = UDim2.fromOffset(0, 92), Size = UDim2.new(1, 0, 1, -92), Parent = body })
 	list:SetAttribute("Flat", true)
-	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 14), Parent = list })
-	-- (The sheet is at most 640 wide in the HUD's units, so the doors are about 108 x 118.)
-	Ui.new("UIGridLayout", { CellSize = UDim2.new(0.2, -9, 0, 118), CellPadding = UDim2.fromOffset(10, 14), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
+	-- Room round the grid for the glow on today's door and the scroll bar, so nothing is cut off.
+	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 16), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 16), Parent = list })
+	-- (The sheet is at most 640 wide in the HUD's units, so the doors are about 104 x 124, with
+	-- 16px between them: 5 x (w/5 - 12.8) + 4 x 16 = w.)
+	Ui.new("UIGridLayout", { CellSize = UDim2.new(0.2, -13, 0, 124), CellPadding = UDim2.fromOffset(16, 16), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
+	-- A 100-unit probe: AbsoluteSize / 100 is one HUD unit in pixels, for fitting the ribbon words.
+	local probe = Ui.new("Frame", { Name = "Probe", Size = UDim2.fromOffset(100, 1), BackgroundTransparency = 1, Visible = true, Parent = body })
+	probe:SetAttribute("Flat", true)
+	-- The ribbon's word at the biggest size (16 down to 11) that fits across the door.
+	local function fitWord(label: TextLabel, cell: GuiObject)
+		local function fit()
+			local unit = probe.AbsoluteSize.X / 100
+			if unit <= 0 or cell.AbsoluteSize.X <= 0 then
+				return
+			end
+			local room = cell.AbsoluteSize.X / unit - 22
+			local size = 16
+			while size > 11 and Ui.textWidth(label.Text, size) > room do
+				size -= 1
+			end
+			Ui.setTextSize(label, size)
+		end
+		cell:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+		task.defer(fit)
+	end
 
 	local tiles: { [number]: Frame } = {}
 	local busy = false
@@ -142,28 +164,29 @@ function Advent.open(ctx: any): Instance
 		face:SetAttribute("Day", day)
 		face:SetAttribute("State", state)
 		-- DAY n
-		Ui.text({ Name = "Day", Text = tostring(day), TextSize = 26, Stroke = 2.5, StrokeColor = Color3.fromHex(look.edge), Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 28), ZIndex = 3, Parent = face })
+		Ui.text({ Name = "Day", Text = tostring(day), TextSize = 26, Stroke = 2.5, StrokeColor = Color3.fromHex(look.edge), Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 28), ZIndex = 3, Parent = face })
 		-- The picture: wrapped until it's been opened (or its day passed).
 		local shown = state == "claimed" or state == "missed"
-		local pic = Ui.text({ Name = "Pic", Text = if shown then iconOf(day) else "🎁", TextSize = 46, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 8), Size = UDim2.fromOffset(60, 56), ZIndex = 3, Parent = face })
+		local pic = Ui.text({ Name = "Pic", Text = if shown then iconOf(day) else "🎁", TextSize = 44, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 4), Size = UDim2.fromOffset(60, 54), ZIndex = 3, Parent = face })
 		if state == "missed" then
 			pic.TextTransparency = 0.45
 		end
-		-- A gold star on the big days.
+		-- A gold star on the big days, tucked inside the door's top corner (outside it, the list cut it off).
 		if gift.big then
-			Ui.text({ Name = "Star", Text = "⭐", TextSize = 24, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -6, 0, 6), Size = UDim2.fromOffset(30, 30), ZIndex = 4, Parent = face })
+			Ui.text({ Name = "Star", Text = "⭐", TextSize = 18, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -13, 0, 15), Size = UDim2.fromOffset(22, 22), ZIndex = 4, Parent = face })
 		end
-		-- The ribbon across the bottom edge.
-		local ribbon = Ui.new("Frame", { Name = "Ribbon", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.new(1, 4, 0, 26), BackgroundColor3 = Color3.fromHex(look.ribbon), ZIndex = 5, Parent = cell }, {
-			Ui.corner(7),
+		-- The ribbon across the bottom edge, inside the door's width so neighbours never touch.
+		local ribbon = Ui.new("Frame", { Name = "Ribbon", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -2), Size = UDim2.new(1, -8, 0, 26), BackgroundColor3 = Color3.fromHex(look.ribbon), ZIndex = 5, Parent = cell }, {
+			Ui.corner(8),
 			Ui.stroke(2, Color3.fromHex(look.edge)),
 		})
-		Ui.text({ Name = "Word", Text = look.word, TextSize = 16, TextColor3 = Color3.fromHex(look.ribbonInk), Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = ribbon })
+		local word = Ui.text({ Name = "Word", Text = look.word, TextSize = 16, TextColor3 = Color3.fromHex(look.ribbonInk), Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = ribbon })
+		fitWord(word, cell)
 
 		local canOpen = state == "open" or state == "catchup"
 		if canOpen then
 			-- Today's door: a glow behind it, a wiggle and a shine until it's opened.
-			local glow = Ui.new("Frame", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.47), Size = UDim2.new(1, 16, 1, 10), BackgroundColor3 = Color3.fromHex("#ffd23f"), BackgroundTransparency = 0.5, ZIndex = -12, Parent = cell }, { Ui.corner(20) })
+			local glow = Ui.new("Frame", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.47), Size = UDim2.new(1, 10, 1, 6), BackgroundColor3 = Color3.fromHex("#ffd23f"), BackgroundTransparency = 0.5, ZIndex = -12, Parent = cell }, { Ui.corner(20) })
 			Ui.shine(face, 2)
 			local s = Motion.scaleOf(face)
 			Motion.loop(face, function(t: number)
@@ -223,7 +246,8 @@ function Advent.open(ctx: any): Instance
 		local n = Shared.count(have)
 		Ui.setText(dayText, if today <= 0 then "🎄 Coming in December" elseif today > Shared.LAST then "🎄 Merry Christmas!" else `🎄 Day {today} of {Shared.LAST}`)
 		barFill.Size = UDim2.fromScale(math.clamp(n / Shared.CHAMPION, if n > 0 then 0.06 else 0, 1), 1)
-		Ui.setText(barText, if n >= Shared.CHAMPION then `🏆 {Shared.TITLE}! {n} / {Shared.LAST}` else `{n} / {Shared.CHAMPION} for 🎄 {Shared.TITLE}`)
+		-- (Short, so it fits the bar on a phone held upright: the title shows once it's earned.)
+		Ui.setText(barText, if n >= Shared.CHAMPION then `🏆 {Shared.TITLE}!` else `🏆 {n} / {Shared.CHAMPION}`)
 		for day = Shared.FIRST, Shared.LAST do
 			drawDoor(day, Shared.state(day, year, today, have), today, first == true)
 		end

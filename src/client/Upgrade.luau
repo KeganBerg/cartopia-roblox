@@ -18,7 +18,7 @@ local Rave = require(script.Parent.Rave)
 local Upgrade = {}
 
 local W = 520
-local GAP = 10
+local GAP = 14
 
 local function time(sec: number): string
 	if sec >= 60 then
@@ -67,7 +67,7 @@ local function driverBox(parent: Instance, order: number, s: any, b: any, d: any
 		Ui.text({ Text = `🚗 {cd.name}`, TextSize = 21, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(108, 14), Size = UDim2.new(1, -250, 0, 26), Parent = box })
 		local bonus = if broken
 			then "🛞 Fix it first"
-			else `{if data.loves(cd, d.id) then "❤️ +25%" else "+10%"}  ·  🪙 {Ui.commas(data.driverPayout(d, lvl, store.workingDriver(s, b)))}`
+			else `{if data.loves(cd, d.id) then "❤️ +25%" else "+10%"}    🪙 {Ui.commas(data.driverPayout(d, lvl, store.workingDriver(s, b)))}`
 		Ui.text({ Text = bonus, Body = true, Weight = "heavy", TextSize = 18, TextColor3 = Color3.fromHex(if broken then "#e65100" else "#2e7d32"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(108, 46), Size = UDim2.new(1, -250, 0, 24), Parent = box })
 		Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(120, 50), Parent = box }, "Change", "garage", function()
 			repick(true)
@@ -82,15 +82,14 @@ local function driverBox(parent: Instance, order: number, s: any, b: any, d: any
 			repick(false)
 		end)
 	end
-	local base = data.upgradePayout(d, lvl)
-	Ui.text({ Text = `+10%  🪙 {Ui.commas(math.floor(base * 1.1 + 0.5))}   ·   ❤️ +25%  🪙 {Ui.commas(math.floor(base * 1.25 + 0.5))}`, Body = true, Weight = "heavy", TextSize = 17, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 42), Size = UDim2.new(1, -24, 0, 22), Parent = box })
 	local cars = table.clone(s.cars)
 	table.sort(cars, function(x, y)
 		local fx = if data.loves(carDefOf(x), d.id) then 1 else 0
 		local fy = if data.loves(carDefOf(y), d.id) then 1 else 0
 		return fx > fy
 	end)
-	local y = 72
+	-- (No line of small print under the title: each car's row shows its +10% / ❤️ +25%.)
+	local y = 48
 	for _, c in cars do
 		local cd = carDefOf(c)
 		local fan = data.loves(cd, d.id)
@@ -122,7 +121,7 @@ local function driverBox(parent: Instance, order: number, s: any, b: any, d: any
 		end
 		Ui.text({ Text = cd.name, TextSize = 19, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(90, if #notes > 0 then 10 else 0), Size = UDim2.new(1, -200, if #notes > 0 then 0 else 1, if #notes > 0 then 24 else 0), Parent = pick })
 		if #notes > 0 then
-			Ui.text({ Text = table.concat(notes, " · "), Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(90, 36), Size = UDim2.new(1, -200, 0, 20), Parent = pick })
+			Ui.text({ Text = table.concat(notes, "   "), Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(90, 36), Size = UDim2.new(1, -200, 0, 20), Parent = pick })
 		end
 		Ui.text({ Text = if fan then "❤️ +25%" else "+10%", TextSize = 20, TextColor3 = Color3.fromHex(if fan then "#ad1457" else "#37506a"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.new(0, 100, 1, 0), Parent = pick })
 		pick.Activated:Connect(function()
@@ -259,7 +258,7 @@ function Upgrade.open(ctx: any, uid: string?): Instance?
 			table.insert(rows, { "⭐ Upgrade XP", "", `+{data.xpGain(s.level, data.buildingUpgradeXp(lvl) * k)}` })
 		end
 		local name = landmark or (data.levelName(d, lvl) .. (if k > 1 then ` ×{k}` else ""))
-		local heading = if canUp then `{name} · Level {lvl}` else name
+		local heading = if canUp then `{name}  Lvl {lvl}` else name
 		Ui.setText(title, heading)
 		-- A landmark's or a block's name runs long: smaller letters, so it clears the close button.
 		local n = utf8.len(heading) or #heading
