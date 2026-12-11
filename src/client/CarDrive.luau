@@ -76,7 +76,7 @@ local orbitLetGo = 0
 local orbitTouch: InputObject? = nil
 
 -- The leaning body: a local copy of the car moved each frame, the real one hidden.
-local body: { car: Model, copy: Model, parts: { BasePart }, rel: { CFrame }, hidden: { BasePart }, pivot: Vector3, added: RBXScriptConnection, wheels: Wheels.Rig? }? = nil
+local body: { car: Model, copy: Model, parts: { BasePart }, rel: { CFrame }, hidden: { Instance }, switched: { Instance }, pivot: Vector3, added: RBXScriptConnection, wheels: Wheels.Rig? }? = nil
 -- Set when more of the car arrives after the copy was made (streaming): the copy is made again.
 local stale = false
 local roll, rollV, pitch, pitchV = 0, 0, 0, 0
@@ -120,12 +120,42 @@ local function wrap(a: number): number
 	return (a + math.pi) % (2 * math.pi) - math.pi
 end
 
+-- Everything of the real car that draws, hidden while the copy is shown. A part's own
+-- LocalTransparencyModifier doesn't hide the Textures/Decals on it (skins, paint patterns), and
+-- its GUIs and effects draw on regardless: left showing, they drew a second, unturned car inside
+-- the copy as soon as it flipped or tilted (Kegan, 2026-12-11).
+local function seen(d: Instance): boolean
+	return d:IsA("BasePart") or d:IsA("Decal")
+end
+local function switchable(d: Instance): boolean
+	return d:IsA("LayerCollector") or d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Trail") or d:IsA("Highlight")
+		or d:IsA("Fire") or d:IsA("Smoke") or d:IsA("Sparkles")
+end
+
+-- Roblox's own camera scripts set every character part's LocalTransparencyModifier back to 0
+-- whenever anything is added to the character, so the real car is hidden again every frame.
+local function keepHidden()
+	if not body then
+		return
+	end
+	for _, d in body.hidden do
+		if (d :: any).LocalTransparencyModifier ~= 1 then
+			(d :: any).LocalTransparencyModifier = 1
+		end
+	end
+end
+
 local function dropBody()
 	if not body then
 		return
 	end
-	for _, p in body.hidden do
-		p.LocalTransparencyModifier = 0
+	for _, d in body.hidden do
+		(d :: any).LocalTransparencyModifier = 0
+	end
+	for _, d in body.switched do
+		if d.Parent then
+			(d :: any).Enabled = true
+		end
 	end
 	body.added:Disconnect()
 	body.copy:Destroy()
@@ -177,18 +207,27 @@ local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 	end
 	copy.Name = "DrivenCar"
 	copy.Parent = workspace
-	for _, p in originals do
-		p.LocalTransparencyModifier = 1
+	local hidden: { Instance } = {}
+	local switched: { Instance } = {}
+	for _, d in car:GetDescendants() do
+		if seen(d) then
+			(d :: any).LocalTransparencyModifier = 1
+			table.insert(hidden, d)
+		elseif switchable(d) and (d :: any).Enabled then
+			(d :: any).Enabled = false
+			table.insert(switched, d)
+		end
 	end
 	body = {
 		car = car,
 		copy = copy,
 		parts = copies,
 		rel = rel,
-		hidden = originals,
+		hidden = hidden,
+		switched = switched,
 		pivot = Vector3.new(0, -(root.Size.Y / 2 + humanoid.HipHeight), 0),
 		added = car.DescendantAdded:Connect(function(d: Instance)
-			if d:IsA("BasePart") then
+			if seen(d) or switchable(d) then
 				stale = true
 			end
 		end),
@@ -347,6 +386,7 @@ local function renderStep(dt: number)
 	local here = root.CFrame
 
 	if body then
+		keepHidden()
 		-- Lean out of corners, nose up pulling away, nose down braking.
 		local lateral = state.speed * state.turn
 		roll, rollV = spring(roll, rollV, math.clamp(lateral * 0.0011, -0.06, 0.06), dt)
