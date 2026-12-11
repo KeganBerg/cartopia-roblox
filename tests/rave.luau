@@ -115,4 +115,49 @@ return function(test)
 		assert(calm.mix.clear > 0.99 and calm.rain == 0, "the tutorial's sky is clear")
 		weather.setCalmSky(false)
 	end)
+
+	test("rave lights: the beat grid lands on the recording's kicks", function()
+		-- Kick onsets in audio/rave/drop-loop.mp3, seconds after the loop starts (= the drop), read
+		-- off its low-end energy: the first two, the last one before the break, then the break.
+		local drop = NOW + 5000
+		local function beatAt(audioS)
+			return techno.technoBeat(drop + audioS * 1000 - RaveTime.FIRST_BEAT_MS, drop)
+		end
+		for _, loop in { 0, 38.4, 384 } do
+			for _, kickS in { 0.3, 0.7, 31.9 } do
+				local b = beatAt(loop + kickS + 0.01)
+				assert(b.kick > 0.9, `kick swell at {loop + kickS}: {b.kick}`)
+				local before = beatAt(loop + kickS - 0.05)
+				assert(before.kick < 0.75, `no fresh kick just before {loop + kickS}: {before.kick}`)
+			end
+			-- The recording's 4-bar break (no kick from 32.3 s to the loop's end) is techno's.
+			for _, quiet in { 32.5, 35, 38.2 } do
+				local b = beatAt(loop + quiet)
+				assert(b.section == "break" and b.kick == 0, `break at {loop + quiet}: {b.section} {b.kick}`)
+			end
+		end
+		-- The drop flash peaks on the first kick, not 0.3 s before it.
+		assert(beatAt(0.3).drop > 0.99, "drop flash on the first kick")
+		near(RaveTime.FIRST_BEAT_MS + 24 * techno.BAR_MS, 300 + 38400, 1e-6)
+	end)
+
+	test("rave lights: follow the playing sound and change colour smoothly on the beat", function()
+		near(RaveTime.drift(10.05, 10), 0.05, 1e-9)
+		near(RaveTime.drift(0.52, 38.88, 38.4), 0.04, 1e-9) -- just after the loop wrapped
+		near(RaveTime.drift(38.86, 0.52, 38.4), -0.06, 1e-9) -- just before
+		near(RaveTime.slide(0), 0)
+		near(RaveTime.slide(90), 1)
+		near(RaveTime.slide(500), 1)
+		near(RaveTime.slide(45), 0.5)
+		-- On the beat it's still the last beat's colour, then it slides 67 degrees in 90 ms.
+		near(RaveTime.hue(3, 0), 134)
+		near(RaveTime.hue(3, 200), 201)
+		local last = RaveTime.hue(3, 0)
+		for ms = 10, 90, 10 do
+			local h = RaveTime.hue(3, ms)
+			assert(h >= last and h - last < 20, `smooth at {ms} ms: {last} -> {h}`)
+			last = h
+		end
+		assert(RaveTime.hue(-5, 0) >= 0 and RaveTime.hue(-5, 0) < 360, "before the drop too")
+	end)
 end
