@@ -126,7 +126,14 @@ end
 -- a path from the square's corner. Ten bays face a round stage in its middle.
 
 HubEvents.LOT = { x = 380, z = 380, r = 112, top = 0.1 }
-HubEvents.LOT_PATH = { from = 300, w = 30 } -- the path along the diagonal: from this far out, wide
+HubEvents.LOT_PATH = { w = 30 } -- the brick path along the diagonal, this wide
+-- The hub square's +x, +z corner, where the path leaves it (the square reaches 160 each way,
+-- server/World HUB).
+HubEvents.HUB_CORNER = 160
+-- The road in from the hub's +z spoke road (whose kerb is at x 22 to 25, server/World): along x
+-- at z, from the spoke's edge to the lot's -x edge, two lanes half each side of its yellow line,
+-- kerbs kerb wide. It climbs gently from the world road's top to the lot's.
+HubEvents.SPUR = { z = 380, x0 = 22, x1 = 380 - 112, half = 10, kerb = 3 }
 HubEvents.BAYS = 10
 HubEvents.BAY_IN = 46 -- a bay's inner end (by the stage), from the lot's middle
 HubEvents.BAY_OUT = 86 -- its outer end, where cars drive in
@@ -167,10 +174,29 @@ function HubEvents.onLot(x: number, z: number, margin: number?): boolean
 	if dx * dx + dz * dz <= (L.r + m) ^ 2 then
 		return true
 	end
+	-- The road in from the spoke.
+	local S = HubEvents.SPUR
+	if x >= S.x0 - m and x <= S.x1 + m and math.abs(z - S.z) <= S.half + S.kerb + m then
+		return true
+	end
 	-- Along the diagonal toward the hub (-1, -1)/sqrt2, and across it.
 	local toward = -(dx + dz) * R2
 	local across = (dx - dz) * R2
-	return math.abs(across) <= HubEvents.LOT_PATH.w / 2 + m and toward >= 0 and toward <= HubEvents.LOT_PATH.from + m
+	return math.abs(across) <= HubEvents.LOT_PATH.w / 2 + m and toward >= 0 and toward <= HubEvents.pathFrom() + m
+end
+
+-- How far from the lot's middle the path reaches toward the hub: to the square's corner.
+function HubEvents.pathFrom(): number
+	local L = HubEvents.LOT
+	return (L.x + L.z - 2 * HubEvents.HUB_CORNER) * R2
+end
+
+-- The meadow cut away under the road in (x0, x1, z0, z1 each), so it lies beside the meadow
+-- rather than on it (server/World).
+function HubEvents.holes(): { { number } }
+	local S = HubEvents.SPUR
+	local w = S.half + S.kerb
+	return { { S.x0, S.x1, S.z - w, S.z + w } }
 end
 
 -- ---------- The Hub Grand Prix ----------
@@ -298,6 +324,46 @@ local function cyl(parent: Instance, name: string, d: number, h: number, at: Vec
 	return p
 end
 
+-- A flat right-angled triangle of ground with its top at `top`: corner a is the right angle, b and
+-- c the other two (only their x and z count). A WedgePart turned on its side.
+local function flatWedge(parent: Instance, name: string, a: Vector3, b: Vector3, c: Vector3, top: number, color: string, material: Enum.Material)
+	a, b, c = Vector3.new(a.X, 0, a.Z), Vector3.new(b.X, 0, b.Z), Vector3.new(c.X, 0, c.Z)
+	local y, z = (b - a).Unit, -(c - a).Unit
+	if y:Cross(z).Y < 0 then
+		b, c = c, b
+		y, z = (b - a).Unit, -(c - a).Unit
+	end
+	local h = 1
+	local w = Instance.new("WedgePart")
+	w.Name = name
+	w.Anchored = true
+	w.CanTouch = false
+	w.CastShadow = false
+	w.Size = Vector3.new(h, (b - a).Magnitude, (c - a).Magnitude)
+	w.CFrame = CFrame.fromMatrix(a + (b - a) / 2 + (c - a) / 2 + Vector3.new(0, top - h / 2, 0), y:Cross(z), y, z)
+	w.Color = Color3.fromHex(color)
+	w.Material = material
+	w.TopSurface = Enum.SurfaceType.Smooth
+	w.BottomSurface = Enum.SurfaceType.Smooth
+	w.Parent = parent
+	return w
+end
+
+-- A CAR MEET gate across a way in: at `at` on the ground, facing out along `out`, its posts
+-- `span` apart.
+local function gate(m: Instance, at: Vector3, out: Vector3, span: number)
+	local L = HubEvents.LOT
+	local M = Enum.Material
+	local gface = CFrame.lookAt(at + Vector3.new(0, L.top, 0), at + Vector3.new(0, L.top, 0) + out)
+	for _, s in { -1, 1 } do
+		newPart(m, "GatePost", Vector3.new(4, 26, 4), gface * CFrame.new(s * span / 2, 13, 0), "#1c3f94", { Material = M.Metal, CastShadow = true })
+		newPart(m, "GateCap", Vector3.new(5.4, 2, 5.4), gface * CFrame.new(s * span / 2, 26.5, 0), "#ffc531", { Material = M.Metal })
+	end
+	local beam = newPart(m, "GateBeam", Vector3.new(span + 6, 7, 2), gface * CFrame.new(0, 22, 0) * CFrame.Angles(0, math.pi, 0), "#e53950")
+	words(beam, "CAR MEET", "#ffffff", 16)
+	newPart(m, "GateGlow", Vector3.new(span + 6, 1, 2.4), gface * CFrame.new(0, 18, 0), "#ffd98a", { Material = M.Neon })
+end
+
 -- The Meet Lot: round paving, ten bays split by glowing kerbs, a post at each bay's head (its
 -- name and votes, and the vote prompt: server/HubEvents), a round stage with a turntable and a
 -- tall CAR MEET sign, and a gate where the path comes in.
@@ -317,9 +383,26 @@ function HubEvents.buildLot(parent: Instance, season: string?): Model
 		local at = centre + Vector3.new(math.cos(a), 0, math.sin(a)) * (L.r - 3) + Vector3.new(0, L.top - 0.5, 0)
 		newPart(m, "Edge", Vector3.new(6, 1, 2 * math.pi * L.r / 36 + 1.5), CFrame.lookAt(at, Vector3.new(L.x, at.Y, L.z)) * CFrame.Angles(0, math.pi / 2, 0), if k % 2 == 0 then "#ffc531" else "#2b3238", { Material = M.Concrete })
 	end
-	local pathLen = HubEvents.LOT_PATH.from - L.r + 4
-	local pathMid = centre + toHub * (L.r - 2 + pathLen / 2) + Vector3.new(0, L.top - 0.5, 0)
-	newPart(m, "Path", Vector3.new(HubEvents.LOT_PATH.w, 1, pathLen), CFrame.lookAt(pathMid, pathMid + toHub), "#5a5f6c", { Material = M.Asphalt })
+	-- The brick path to the hub (the hub's border brick), laid beside everything at the lot's top:
+	-- from the corner of the lot's edge ring (36 blocks, so a corner lies on the diagonal) out to
+	-- the hub square's corner, with a wedge each side at both ends to meet the ring's slanted
+	-- blocks and the square's two edges (a small step down onto it). On the meadow, a stud under.
+	local BRICK = "#d2c3a3"
+	local w2 = HubEvents.LOT_PATH.w / 2
+	local side = Vector3.new(1, 0, -1).Unit
+	local tIn = L.r / math.cos(math.rad(5))
+	local tOut = HubEvents.pathFrom()
+	local function onPath(t: number, a: number): Vector3
+		return centre + toHub * t + side * a
+	end
+	local pathLen = tOut - tIn
+	local pathMid = onPath((tIn + tOut) / 2, 0) + Vector3.new(0, L.top - 0.5, 0)
+	newPart(m, "Path", Vector3.new(HubEvents.LOT_PATH.w, 1, pathLen), CFrame.lookAt(pathMid, pathMid + toHub), BRICK, { Material = M.Brick })
+	local tEdge = (L.r - w2 * math.sin(math.rad(5))) / math.cos(math.rad(5))
+	for _, s in { -1, 1 } do
+		flatWedge(m, "PathEnd", onPath(tIn, s * w2), onPath(tIn, 0), onPath(tEdge, s * w2), L.top, BRICK, M.Brick)
+		flatWedge(m, "PathEnd", onPath(tOut, s * w2), onPath(tOut, 0), onPath(tOut + w2, s * w2), L.top, BRICK, M.Brick)
+	end
 
 	-- Bays: kerbs between them (raised, not painted, so nothing lies flat on the paving), a stop
 	-- block at the head and a post with the bay's number.
@@ -383,17 +466,10 @@ function HubEvents.buildLot(parent: Instance, season: string?): Model
 	local star = newPart(m, "TrophyStar", Vector3.new(2.6, 2.6, 2.6), CFrame.new(cup + Vector3.new(0, 16.6, 0)) * CFrame.Angles(0, 0, math.pi / 4), "#fff3b0", { Material = M.Neon, CanCollide = false })
 	star.Shape = Enum.PartType.Block
 
-	-- A gate where the path meets the lot.
-	local gateAt = centre + toHub * (L.r + 4)
-	local gface = CFrame.lookAt(gateAt + Vector3.new(0, L.top, 0), gateAt + Vector3.new(0, L.top, 0) + toHub)
-	local span = HubEvents.LOT_PATH.w + 8
-	for _, s in { -1, 1 } do
-		newPart(m, "GatePost", Vector3.new(4, 26, 4), gface * CFrame.new(s * span / 2, 13, 0), "#1c3f94", { Material = M.Metal, CastShadow = true })
-		newPart(m, "GateCap", Vector3.new(5.4, 2, 5.4), gface * CFrame.new(s * span / 2, 26.5, 0), "#ffc531", { Material = M.Metal })
-	end
-	local beam = newPart(m, "GateBeam", Vector3.new(span + 6, 7, 2), gface * CFrame.new(0, 22, 0) * CFrame.Angles(0, math.pi, 0), "#e53950")
-	words(beam, "CAR MEET", "#ffffff", 16)
-	newPart(m, "GateGlow", Vector3.new(span + 6, 1, 2.4), gface * CFrame.new(0, 18, 0), "#ffd98a", { Material = M.Neon })
+	-- A gate where the path meets the lot, and one over the road in.
+	gate(m, centre + toHub * (L.r + 4), toHub, HubEvents.LOT_PATH.w + 8)
+	local S = HubEvents.SPUR
+	gate(m, Vector3.new(S.x1 - 4, 0, S.z), Vector3.new(-1, 0, 0), (S.half + S.kerb + 3) * 2)
 
 	-- Lamps round the edge, string-light colours.
 	local bulbs = { "#ffd98a", "#ff7aa8", "#7fd8ff", "#b8ff7a" }
