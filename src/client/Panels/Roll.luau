@@ -118,6 +118,11 @@ local REVEAL: { [string]: any } = {
 	mythic = { spin = 3.6, shake = 14, flash = true, sfx = 3, wheel = "legendary", rainbow = true },
 	celestial = { spin = 4.2, shake = 18, flash = true, sfx = 3, wheel = "legendary", rainbow = true },
 	divine = { spin = 5, shake = 24, flash = true, sfx = 3, wheel = "legendary", rainbow = true },
+	-- The new rarest auras (Kegan, 2026-12-11): longer spins, harder hits.
+	exotic = { spin = 5.5, shake = 26, flash = true, sfx = 3, wheel = "legendary", rainbow = true },
+	cosmic = { spin = 6, shake = 28, flash = true, sfx = 3, wheel = "legendary", rainbow = true },
+	eternal = { spin = 6.5, shake = 30, flash = true, sfx = 3, wheel = "legendary", rainbow = true },
+	transcendent = { spin = 7, shake = 34, flash = true, sfx = 3, wheel = "legendary", rainbow = true },
 }
 
 -- A quick shake of the camera (added on top of whatever the game's camera did this frame).
@@ -185,7 +190,7 @@ local POTION_GET = {
 	lucky = "Daily login",
 	super = "Weekly chest",
 	mega = "Crew chest",
-	miracle = "Level 10, 20...",
+	miracle = "Every 10 lvls",
 }
 
 local function rainbow(t: number): Color3
@@ -674,6 +679,18 @@ function Roll.open(ctx: any): Instance
 		galaxy = "🌌",
 		supernova = "💥",
 		crown = "👑",
+		sparkle = "💎",
+		raincloud = "🌧️",
+		neon = "🟣",
+		sandstorm = "🏜️",
+		aurora = "🌌",
+		comet = "☄️",
+		blackhole = "🕳️",
+		phoenix = "🐦‍🔥",
+		eclipse = "🌑",
+		quasar = "💫",
+		bigbang = "💥",
+		genesis = "🪽",
 	}
 	-- An ImageLabel showing aura picture `key` (frame 0 of a flipbook), or nil before it's uploaded.
 	local function auraPic(key: string?, props: { [string]: any }): ImageLabel?
@@ -912,10 +929,14 @@ function Roll.open(ctx: any): Instance
 		local tier = tierById(got.tier, what)
 		local shiny = RollOdds.shiny(got.variant)
 		local title = (if shiny then shiny.name .. " " else "") .. itemName(what, got.model)
-		local fx = REVEAL[tier.id] or REVEAL.common
+		local fx = REVEAL[tier.id] or REVEAL[RollOdds.rankOf(tier)] or REVEAL.common
 		-- A shiny pull hits at least as hard as an Epic.
 		if shiny and (fx.shake or 0) < REVEAL.epic.shake then
 			fx = REVEAL.epic
+		end
+		-- ...and a Void or Cosmic one like the rarest auras.
+		if shiny and (shiny.id == "void" or shiny.id == "cosmic") then
+			fx = if shiny.id == "cosmic" then REVEAL.eternal else REVEAL.cosmic
 		end
 		local spin = if quick and got.x < 2500 then 0.45 else fx.spin
 		if thumb then
@@ -1094,7 +1115,7 @@ function Roll.open(ctx: any): Instance
 			end)
 		end
 		-- Each tier has its own sting, bigger the rarer (Sounds/Sfx roll-reveal-*); a shiny sparkles on top.
-		Sfx.roll.reveal(tier.id)
+		Sfx.roll.reveal(RollOdds.rankOf(tier))
 		if shiny then
 			task.delay(0.2, Sfx.roll.shiny)
 		end

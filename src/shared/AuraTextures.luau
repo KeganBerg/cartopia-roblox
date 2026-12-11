@@ -15,4 +15,7 @@ return {
 	beam = { id = 131887108380168 },
 	ring = { id = 72046517431923 },
 	nebula = { id = 86145800381217 },
+	drop = { id = 0 },
+	feather = { id = 0 },
+	shard = { id = 0 },
 }

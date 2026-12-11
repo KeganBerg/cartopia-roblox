@@ -84,6 +84,7 @@ local SHOCK = "rbxasset://textures/particles/explosion01_shockwave_main.dds"
 -- The auras' own pictures (tools/auratex, see Shared.AuraTextures), named by key.
 local LEAF, PETAL, SNOW, BUBBLE, STAR, EMBER = "leaf", "petal", "snowflake", "bubble", "star", "ember"
 local WISP, ARC, RING, NEBULA = "wisp", "arc", "ring", "nebula"
+local DROP, FEATHER, SHARD = "drop", "feather", "shard"
 
 -- A soft disc of light on the ground under the player.
 local function disc(colors: { string }, size: number, light: number?): Emit
@@ -316,6 +317,230 @@ Auras.LOOKS = {
 		pillars = { { x = -0.9, z = 0, height = 60, width = 0.35, colors = { "#ff5252", "#ffd740", "#69f0ae" } }, { x = 0.9, z = 0, height = 60, width = 0.35, colors = { "#40c4ff", "#7c4dff", "#e040fb" } } },
 		trail = { width = 4, life = 1.4, colors = { "#ff5252", "#ffd740", "#69f0ae", "#40c4ff", "#e040fb" } },
 	},
+	-- ── Kegan's twelve new auras (2026-12-11), each its own shape and colours ──────────────
+	sparkle = {
+		colors = { "#ffffff", "#ff9ce6" },
+		blurb = "Diamond dust glinting all round you",
+		icon = SHARD,
+		emit = {
+			-- Tiny gems hanging in the air round the body, flashing as they turn.
+			{ at = V(0, 0, 0), tex = SHARD, rate = 16, life = { 1.2, 1.8 }, speed = { 1.5, 2.5 }, spread = 180, size = { 0.45, 0.45 }, sizeKeys = TWINKLE, drag = 2.5, spin = 120, light = 0.7, colors = { "#ffffff", "#ff9ce6", "#9fe8ff" } },
+			{ at = V(0, 2.4, 0), tex = SHARD, rate = 6, life = { 2, 2.6 }, speed = { 0.5, 1 }, spread = 80, size = { 0.35, 0.25 }, accel = V(0, -0.6, 0), spin = 80, light = 0.6, colors = { "#ffffff", "#ff9ce6" } },
+			disc({ "#ffc8f0" }, 4.5, 0.3),
+		},
+		trail = { width = 1.8, life = 0.5, colors = { "#ffffff", "#ff9ce6" } },
+	},
+	raincloud = {
+		colors = { "#cfd8e3", "#3d7bd9" },
+		blurb = "Your own little rain cloud",
+		icon = DROP,
+		emit = {
+			-- A grey cloud over the head, raining on them, and the splashes at their feet.
+			{ at = V(0, 3.8, 0), tex = NEBULA, rate = 4, life = { 2, 2.6 }, speed = { 0.1, 0.3 }, spread = 180, size = { 4, 4.6 }, spin = 15, colors = { "#9aa6b8", "#6d788b" }, locked = true },
+
+			{ at = V(0, FEET + 0.05, 0), tex = RING, rate = 5, life = { 0.35, 0.45 }, speed = { 0.01, 0.01 }, size = { 0.3, 2.2 }, light = 0.2, colors = { "#cfe3ff" }, locked = true, flat = true, fade = { 0.2, 0.3, 0.6, 1 } },
+		},
+		-- Rain from all under the cloud: five points slowly circling, each letting drops fall.
+		orbits = {
+			{ n = 5, r = 1.5, y = 3.3, speed = 0.12, emit = { { at = V(0, 0, 0), tex = DROP, rate = 6, life = { 0.55, 0.65 }, speed = { 0.2, 0.5 }, spread = 180, size = { 0.45, 0.45 }, accel = V(0, -24, 0), light = 0.3, colors = { "#bfe0ff", "#4f95ff" } } } },
+		},
+		trail = { width = 2, life = 0.5, colors = { "#cfd8e3", "#3d7bd9" } },
+	},
+	neon = {
+		colors = { "#00f0ff", "#ff2bd6" },
+		blurb = "Neon rings pulsing out like a dance floor",
+		icon = RING,
+		emit = {
+			-- Rings of light rolling out from the feet on the beat, cyan and pink in turn.
+			{ at = V(0, FEET + 0.08, 0), tex = RING, rate = 1.5, life = { 0.9, 0.9 }, speed = { 0.01, 0.01 }, size = { 1, 9 }, light = 1, colors = { "#00f0ff" }, locked = true, flat = true, fade = { 0, 0, 0.4, 1 } },
+			{ at = V(0, FEET + 0.1, 0), tex = RING, rate = 1.5, life = { 0.9, 0.9 }, speed = { 0.01, 0.01 }, size = { 0.5, 7 }, light = 1, colors = { "#ff2bd6" }, locked = true, flat = true, fade = { 0, 0, 0.4, 1 } },
+			disc({ "#9b5cff" }, 5, 0.8),
+		},
+		rings = {
+			{ y = 0.8, r = 1.8, width = 0.12, colors = { "#00f0ff", "#ff2bd6" }, tilt = 70, spin = 0.8 },
+			{ y = 0.8, r = 1.8, width = 0.12, colors = { "#ff2bd6", "#00f0ff" }, tilt = -70, spin = -0.8 },
+		},
+		trail = { width = 2.4, life = 0.6, colors = { "#00f0ff", "#ff2bd6" } },
+	},
+	sandstorm = {
+		colors = { "#f3d9a4", "#b5793a" },
+		blurb = "A whirling column of desert sand",
+		icon = WISP,
+		emit = {
+			-- Dust churning round the legs, and grit whipped up the column.
+			{ at = V(0, -2, 0), tex = SMOKE, rate = 6, life = { 1, 1.4 }, speed = { 2, 3 }, spread = 180, size = { 1.2, 2.6 }, accel = V(0, 1.5, 0), drag = 1.5, colors = { "#e8cc94", "#c99a5b" } },
+			{ at = V(0, -2.5, 0), tex = EMBER, rate = 14, life = { 0.8, 1.2 }, speed = { 3, 5 }, spread = 70, size = { 0.12, 0.06 }, accel = V(0, 2, 0), drag = 1, colors = { "#f7e2b5", "#a8702f" } },
+		},
+		orbits = {
+			{ n = 3, r = 1.6, y = -1.6, speed = 1.4, tilt = 5, emit = { { at = V(0, 0, 0), tex = WISP, rate = 6, life = { 0.5, 0.7 }, speed = { 0, 0.5 }, spread = 180, size = { 0.9, 0.5 }, spin = 300, colors = { "#f3d9a4", "#c48b48" } } } },
+			{ n = 3, r = 2.3, y = 0.6, speed = 1.1, tilt = -5, emit = { { at = V(0, 0, 0), tex = WISP, rate = 6, life = { 0.5, 0.7 }, speed = { 0, 0.5 }, spread = 180, size = { 1.1, 0.6 }, spin = 300, colors = { "#f3d9a4", "#b5793a" } } } },
+			{ n = 2, r = 2.9, y = 2.6, speed = 0.9, emit = { { at = V(0, 0, 0), tex = WISP, rate = 5, life = { 0.5, 0.7 }, speed = { 0, 0.5 }, spread = 180, size = { 1.3, 0.7 }, spin = 300, colors = { "#efd29a", "#b5793a" } } } },
+		},
+		trail = { width = 3, life = 0.8, colors = { "#f3d9a4", "#b5793a" } },
+	},
+	aurora = {
+		colors = { "#5effa8", "#9b5cff" },
+		blurb = "Northern lights rippling over you",
+		icon = NEBULA,
+		emit = {
+			-- Soft green and violet light drifting over the head like the sky up north.
+			{ at = V(0, 4.2, 0), tex = NEBULA, rate = 2, life = { 2.4, 3 }, speed = { 0.2, 0.4 }, spread = 180, size = { 4.5, 5.5 }, spin = 10, light = 0.25, colors = { "#2bff8a", "#19c9b5", "#8a3dff" }, locked = true },
+			{ at = V(0, 3.5, 0), tex = STAR, rate = 4, life = { 1, 1.6 }, speed = { 0.2, 0.6 }, spread = 180, size = { 0.25, 0.25 }, sizeKeys = TWINKLE, light = 0.9, colors = { "#e8fff4" } },
+			disc({ "#5effa8" }, 5, 0.5),
+		},
+		-- Curtains of light hanging round them: thin bands of colour, swaying.
+		pillars = {
+			{ x = -1.8, z = 0.6, height = 9, width = 0.9, colors = { "#2bff8a", "#19c9b5", "#8a3dff" } },
+			{ x = 0, z = 1.9, height = 11, width = 1.1, colors = { "#19c9b5", "#2bff8a", "#8a3dff" } },
+			{ x = 1.8, z = 0.6, height = 9, width = 0.9, colors = { "#8a3dff", "#2bff8a", "#19c9b5" } },
+		},
+		trail = { width = 3, life = 1, colors = { "#5effa8", "#9b5cff" } },
+	},
+	comet = {
+		colors = { "#ffffff", "#4fc3ff" },
+		blurb = "A blazing comet looping round you",
+		icon = STAR,
+		emit = {
+			{ at = V(0, 0, 0), tex = STAR, rate = 4, life = { 1, 1.6 }, speed = { 0.2, 0.6 }, spread = 180, size = { 0.25, 0.25 }, sizeKeys = TWINKLE, light = 0.8, colors = { "#ffffff", "#bfe8ff" } },
+			disc({ "#4fc3ff" }, 5, 0.6),
+		},
+		-- One big comet with a long icy tail, flying a wide tilted loop.
+		orbits = {
+			{
+				n = 1,
+				r = 3.2,
+				y = 0.5,
+				speed = 0.6,
+				tilt = 35,
+				emit = {
+					{ at = V(0, 0, 0), tex = GLOW, rate = 30, life = { 0.14, 0.18 }, speed = { 0, 0 }, size = { 1.2, 0.9 }, light = 1, colors = { "#ffffff" } },
+					{ at = V(0, 0, 0), tex = STAR, rate = 30, life = { 0.9, 1.3 }, speed = { 0, 0.2 }, spread = 180, size = { 0.5, 0 }, light = 0.9, spin = 90, colors = { "#ffffff", "#4fc3ff", "#1e5bd9" } },
+					{ at = V(0, 0, 0), tex = SMOKE, rate = 10, life = { 0.8, 1 }, speed = { 0, 0.1 }, size = { 0.8, 1.6 }, light = 0.6, colors = { "#bfe8ff", "#4fc3ff" } },
+				},
+			},
+		},
+		trail = { width = 3, life = 1.4, colors = { "#ffffff", "#4fc3ff" } },
+	},
+	blackhole = {
+		colors = { "#1a0026", "#ff8a1f" },
+		blurb = "A black hole with a burning ring of matter",
+		icon = RING,
+		emit = {
+			-- The dark heart behind them, and a burning disc of matter swirling round it.
+			{ at = V(0, 1.2, 1.2), tex = GLOW, rate = 3, life = { 1, 1.2 }, speed = { 0, 0 }, size = { 3.2, 3.4 }, colors = { "#000000" }, locked = true },
+			{ at = V(0, 1.2, 1.2), tex = NEBULA, rate = 2, life = { 2, 2.4 }, speed = { 0, 0 }, size = { 5.5, 6 }, spin = 120, light = 0.8, colors = { "#ff8a1f", "#b51fff" }, locked = true },
+			{ at = V(0, 0, 0), tex = EMBER, rate = 10, life = { 1, 1.4 }, speed = { 0.5, 1 }, spread = 180, size = { 0.15, 0.03 }, light = 0.9, colors = { "#ffcf6e", "#ff5a1f" } },
+			disc({ "#5a1f8a" }, 6, 0.4),
+		},
+		rings = {
+			{ y = 1.2, r = 2.6, width = 0.5, colors = { "#ffcf6e", "#ff5a1f", "#7a1fff" }, tilt = 75, spin = 1.2 },
+			{ y = 1.2, r = 3.2, width = 0.15, colors = { "#ff8a1f", "#7a1fff" }, tilt = 70, spin = -0.7 },
+		},
+		orbits = { { n = 4, r = 2.6, y = 1.2, speed = 1.2, tilt = 75, emit = comet({ "#ffcf6e", "#ff5a1f" }, 0.6, 0.9) } },
+		trail = { width = 3.2, life = 1, colors = { "#ff8a1f", "#1a0026" } },
+	},
+	phoenix = {
+		colors = { "#ffe14d", "#ff2d1a" },
+		blurb = "Fire wings and burning feathers",
+		icon = FEATHER,
+		emit = {
+			-- Flames licking up the body and glowing feathers drifting down.
+			{ at = V(0, -2, 0), tex = FIRE, rate = 10, life = { 0.6, 0.9 }, speed = { 2, 3 }, spread = 25, size = { 1.6, 0.3 }, light = 0.8, colors = { "#ffe14d", "#ff6a00", "#ff2d1a" } },
+			{ at = V(0, 3, 0), tex = FEATHER, rate = 3, life = { 2.4, 3 }, speed = { 0.5, 1.2 }, spread = 70, size = { 0.7, 0.6 }, accel = V(0, -1.2, 0), drag = 0.8, spin = 60, light = 0.9, colors = { "#fff3a0", "#ff8a1f", "#ff2d1a" } },
+			disc({ "#ff6a00" }, 6, 0.8),
+			-- Two wings of fire: feathers thrown up off the shoulders and swept out to the sides.
+			{ at = V(-0.8, 1.6, 0.6), tex = FEATHER, rate = 12, life = { 0.6, 0.8 }, speed = { 3, 4 }, spread = 20, size = { 1.1, 0.4 }, accel = V(-9, -2, 0), light = 0.9, colors = { "#ffe14d", "#ff6a00", "#ff2d1a" } },
+			{ at = V(0.8, 1.6, 0.6), tex = FEATHER, rate = 12, life = { 0.6, 0.8 }, speed = { 3, 4 }, spread = 20, size = { 1.1, 0.4 }, accel = V(9, -2, 0), light = 0.9, colors = { "#ffe14d", "#ff6a00", "#ff2d1a" } },
+		},
+		rings = { { y = 2.9, r = 0.9, width = 0.25, colors = { "#ffe14d", "#ff2d1a" } } },
+		trail = { width = 3.6, life = 1.2, colors = { "#ffe14d", "#ff2d1a" } },
+	},
+	eclipse = {
+		colors = { "#ffb347", "#2b0010" },
+		blurb = "A total eclipse burning behind you",
+		icon = RING,
+		emit = {
+			-- The dark moon over the sun, its fiery corona, and the sky dimmed round them.
+			{ at = V(0, 3.4, 1.4), tex = GLOW, rate = 2, life = { 1.2, 1.4 }, speed = { 0, 0 }, size = { 3.4, 3.4 }, colors = { "#000000" }, locked = true },
+			{ at = V(0, 3.4, 1.5), tex = RING, rate = 2, life = { 1.2, 1.4 }, speed = { 0, 0 }, size = { 4.6, 4.8 }, light = 1, colors = { "#fff2c0", "#ff8a1f" }, locked = true },
+			{ at = V(0, 3.4, 1.6), tex = STAR, rate = 1.5, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 8, 9 }, spin = 10, light = 1, colors = { "#ffcf6e", "#ff3d00" }, locked = true },
+			{ at = V(0, 0, 0), tex = SMOKE, rate = 3, life = { 2, 2.6 }, speed = { 0.3, 0.6 }, spread = 180, size = { 3, 5 }, colors = { "#2b0010", "#000000" } },
+			disc({ "#ff3d00" }, 7, 0.6),
+		},
+		pillars = { { x = 0, z = 1.5, height = 70, width = 0.5, colors = { "#ffcf6e", "#ff3d00" } } },
+		trail = { width = 3.6, life = 1.2, colors = { "#ffb347", "#2b0010" } },
+	},
+	quasar = {
+		colors = { "#e0fbff", "#00b8ff" },
+		blurb = "A spinning core shooting light up and down",
+		icon = STAR,
+		emit = {
+			-- A white-hot core at the chest, light bursting off it in all directions.
+			{ at = V(0, 0.6, 0), tex = STAR, rate = 3, life = { 0.4, 0.6 }, speed = { 0, 0 }, size = { 5, 6 }, spin = 200, light = 1, colors = { "#ffffff", "#9ff0ff" }, locked = true },
+			{ at = V(0, 0.6, 0), tex = STAR, rate = 18, life = { 0.5, 0.8 }, speed = { 10, 14 }, spread = 180, size = { 0.5, 0.05 }, drag = 4, light = 1, colors = { "#ffffff", "#00b8ff" } },
+			{ at = V(0, FEET + 0.1, 0), tex = SHOCK, rate = 1, life = { 0.8, 0.8 }, speed = { 0.01, 0.01 }, size = { 1, 10 }, light = 1, colors = { "#e0fbff", "#00b8ff" }, locked = true, flat = true, fade = { 0.1, 0.1, 0.5, 1 } },
+			disc({ "#00b8ff" }, 7, 0.9),
+		},
+		rings = {
+			{ y = 0.6, r = 2.4, width = 0.25, colors = { "#ffffff", "#00b8ff" }, tilt = 80, spin = 1.6 },
+			{ y = 0.6, r = 2.4, width = 0.25, colors = { "#00b8ff", "#ffffff" }, tilt = 10, spin = -1.6 },
+			{ y = 0.6, r = 3.4, width = 0.12, colors = { "#9ff0ff", "#00b8ff" }, tilt = 45, spin = 0.9 },
+		},
+		-- The jet straight up into the sky.
+		pillars = { { x = 0, z = 0, height = 90, width = 1.4, colors = { "#ffffff", "#00b8ff" } } },
+		trail = { width = 4, life = 1.4, colors = { "#e0fbff", "#00b8ff" } },
+	},
+	bigbang = {
+		colors = { "#fff6c8", "#ff3df2" },
+		blurb = "The start of everything, going off again and again",
+		icon = STAR,
+		emit = {
+			-- The blast: shockwaves on the ground and in the air, and every colour flying out.
+			{ at = V(0, FEET + 0.1, 0), tex = SHOCK, rate = 1.6, life = { 1.2, 1.2 }, speed = { 0.01, 0.01 }, size = { 1, 20 }, light = 1, colors = { "#ffffff", "#ffe14d", "#ff3df2" }, locked = true, flat = true, fade = { 0.05, 0.05, 0.5, 1 } },
+			{ at = V(0, 0.5, 0), tex = GLOW, rate = 2, life = { 0.5, 0.6 }, speed = { 0, 0 }, size = { 2, 14 }, light = 1, colors = { "#ffffff", "#ffe14d" }, locked = true, fade = { 0.2, 0.3, 0.7, 1 } },
+			{ at = V(0, 0.5, 0), tex = STAR, rate = 24, life = { 0.8, 1.2 }, speed = { 14, 20 }, spread = 180, size = { 0.5, 0.05 }, drag = 3, light = 1, spin = 200, colors = { "#ffffff", "#ffe14d", "#ff5252", "#40c4ff", "#ff3df2" } },
+			{ at = V(0, 0.5, 0), tex = NEBULA, rate = 2, life = { 2.4, 3 }, speed = { 0.5, 1 }, spread = 180, size = { 6, 10 }, spin = 40, light = 0.9, colors = { "#ff3df2", "#7c4dff", "#ffb347" }, locked = true },
+		},
+		rings = { { y = 0.5, r = 3.6, width = 0.35, colors = { "#ffffff", "#ffe14d", "#ff3df2" }, tilt = 20, spin = 0.5 } },
+		orbits = {
+			{ n = 4, r = 3.6, y = 0.5, speed = 0.7, tilt = 20, emit = comet({ "#ffffff", "#ffe14d" }, 1, 1) },
+			{ n = 4, r = 4.4, y = 0, speed = -0.5, tilt = -35, emit = comet({ "#ffffff", "#ff3df2" }, 1, 1) },
+		},
+		pillars = { { x = 0, z = 0, height = 100, width = 2, colors = { "#ffffff", "#ffe14d", "#ff3df2" } } },
+		trail = { width = 4.4, life = 1.6, colors = { "#fff6c8", "#ff3df2" } },
+	},
+	genesis = {
+		colors = { "#ffffff", "#ff4dff" },
+		blurb = "Wings of light, a crown of stars and a world being born",
+		icon = FEATHER,
+		emit = {
+			-- Light pouring off them, white feathers and stars drifting round.
+			{ at = V(0, 0, 0), tex = GLOW, rate = 3, life = { 1.2, 1.6 }, speed = { 0, 0 }, size = { 6, 9 }, light = 1, colors = { "#ffffff", "#ffc8ff" }, locked = true },
+			{ at = V(0, 3.4, 0), tex = FEATHER, rate = 4, life = { 2.4, 3 }, speed = { 0.5, 1 }, spread = 80, size = { 0.6, 0.5 }, accel = V(0, -0.8, 0), drag = 0.8, spin = 50, light = 1, colors = { "#ffffff", "#ffd6ff" } },
+			{ at = V(0, 0, 0), tex = STAR, rate = 14, life = { 1.2, 1.8 }, speed = { 1, 2 }, spread = 180, size = { 0.45, 0.45 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#ff4dff", "#4dd9ff", "#ffe14d" } },
+			flatRing(FEET + 0.1, 3.4, { "#ffffff", "#ff4dff" }, 1),
+			disc({ "#ff4dff" }, 9, 1),
+			-- Wings: white feathers thrown up off the shoulders and swept wide.
+			{ at = V(-0.8, 1.8, 0.6), tex = FEATHER, rate = 16, life = { 0.7, 0.9 }, speed = { 4, 5 }, spread = 25, size = { 1.3, 0.5 }, accel = V(-11, -2, 0), light = 1, colors = { "#ffffff", "#ffc8ff" } },
+			{ at = V(0.8, 1.8, 0.6), tex = FEATHER, rate = 16, life = { 0.7, 0.9 }, speed = { 4, 5 }, spread = 25, size = { 1.3, 0.5 }, accel = V(11, -2, 0), light = 1, colors = { "#ffffff", "#ffc8ff" } },
+		},
+		rings = {
+			{ y = 2.9, r = 1, width = 0.3, colors = { "#ffffff", "#ff4dff" } },
+			{ y = 0.4, r = 3.2, width = 0.2, colors = { "#ffffff", "#ff4dff" }, tilt = 60, spin = 0.6 },
+			{ y = 0.4, r = 3.2, width = 0.2, colors = { "#4dd9ff", "#ffffff" }, tilt = -60, spin = -0.6 },
+			{ y = 0.4, r = 3.8, width = 0.14, colors = { "#ffe14d", "#ff4dff" }, tilt = 5, spin = 0.3 },
+		},
+		crown = { n = 8, r = 0.85, colors = { "#ffffff", "#ff4dff", "#4dd9ff", "#ffe14d" } },
+		orbits = {
+			{ n = 4, r = 3.2, y = 0.4, speed = 0.6, tilt = 60, emit = comet({ "#ffffff", "#ff4dff" }, 1, 1) },
+		},
+		pillars = {
+			{ x = 0, z = 0, height = 120, width = 2.2, colors = { "#ffffff", "#ff4dff" } },
+			{ x = -2.6, z = 0, height = 60, width = 0.4, colors = { "#ffffff", "#4dd9ff" } },
+			{ x = 2.6, z = 0, height = 60, width = 0.4, colors = { "#ffffff", "#ffe14d" } },
+		},
+		trail = { width = 5, life = 2, colors = { "#ffffff", "#ff4dff", "#4dd9ff" } },
+	},
 } :: { [string]: Look }
 
 -- Flame Ring's flames: eight standing evenly round the ring.
@@ -363,6 +588,9 @@ Auras.STAND_IN = {
 	ring = GLOW,
 	nebula = SMOKE,
 	beam = "",
+	drop = SPARK,
+	feather = SPARK,
+	shard = SPARK,
 } :: { [string]: string }
 Auras.TEXTURES = AuraTextures
 

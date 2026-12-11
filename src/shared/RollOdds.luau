@@ -11,7 +11,13 @@
 
 local RollOdds = {}
 
-export type Tier = { id: string, name: string, x: number, color: string, cars: { string } }
+export type Tier = { id: string, name: string, x: number, color: string, cars: { string }, rank: string? }
+
+-- Which of the eight base rarities a tier looks and sounds like (reveal shake, sting): its own id,
+-- or `rank` for the extra tiers (an Uncommon at 1 in 45 hits like an Uncommon).
+function RollOdds.rankOf(t: any): string
+	return t.rank or t.id
+end
 
 -- Rarest first. x: each car's base "1 in X" (the Commons have none: they're what's left). The
 -- five gem cars (salon, lambo, sovereign, orafo, fulmine) left on 2026-12-10: they only come from
@@ -51,13 +57,28 @@ RollOdds.SKIN_DUPE = { rare = 100, epic = 500, legendary = 2500 }
 
 -- Auras: an animated effect round the player (and a trail behind their car), one worn at a time,
 -- each tier adding a little luck while worn (client/Auras draws them).
+-- Kegan, 2026-12-11: more auras, odds up into the septillions, uneven numbers ("like 1.2 billion
+-- or 16 septillion"). The four rarest tiers are past anything a player is likely to pull: goals
+-- to brag about, as in the big RNG games. Rarest first.
 RollOdds.AURA_TIERS = {
+	{ id = "transcendent", name = "Transcendent", x = 16e24, color = "#ff4dff", luck = 1.5, rank = "divine", cars = { "genesis" } },
+	{ id = "eternal", name = "Eternal", x = 3.3e15, color = "#ffe14d", luck = 1.35, rank = "divine", cars = { "bigbang" } },
+	{ id = "cosmic", name = "Cosmic", x = 1.2e9, color = "#4dd9ff", luck = 1.25, rank = "divine", cars = { "quasar" } },
+	{ id = "exotic", name = "Exotic", x = 125e6, color = "#ff7043", luck = 1.2, rank = "divine", cars = { "eclipse" } },
 	{ id = "divine", name = "Divine", x = 10000000, color = "#ffffff", luck = 1.15, cars = { "crown" } },
 	{ id = "celestial", name = "Celestial", x = 1000000, color = "#7df9ff", luck = 1.10, cars = { "supernova" } },
 	{ id = "mythic", name = "Mythic", x = 100000, color = "#ff3d7f", luck = 1.07, cars = { "galaxy" } },
+	{ id = "legendary3", name = "Legendary", x = 77700, color = "#ffb300", luck = 1.06, rank = "legendary", cars = { "phoenix" } },
+	{ id = "legendary2", name = "Legendary", x = 44000, color = "#ffb300", luck = 1.05, rank = "legendary", cars = { "blackhole" } },
 	{ id = "legendary", name = "Legendary", x = 10000, color = "#ffb300", luck = 1.05, cars = { "halo", "blossom" } },
+	{ id = "epic3", name = "Epic", x = 8200, color = "#a64dff", luck = 1.04, rank = "epic", cars = { "comet" } },
+	{ id = "epic2", name = "Epic", x = 3700, color = "#a64dff", luck = 1.03, rank = "epic", cars = { "aurora" } },
 	{ id = "epic", name = "Epic", x = 1000, color = "#a64dff", luck = 1.03, cars = { "thunder", "flamering" } },
+	{ id = "rare3", name = "Rare", x = 650, color = "#2f8bff", luck = 1.02, rank = "rare", cars = { "sandstorm" } },
+	{ id = "rare2", name = "Rare", x = 480, color = "#2f8bff", luck = 1.02, rank = "rare", cars = { "neon" } },
 	{ id = "rare", name = "Rare", x = 100, color = "#2f8bff", luck = 1.02, cars = { "ember", "frost", "bubbles" } },
+	{ id = "uncommon3", name = "Uncommon", x = 72, color = "#3cc85a", luck = 1.01, rank = "uncommon", cars = { "raincloud" } },
+	{ id = "uncommon2", name = "Uncommon", x = 45, color = "#3cc85a", luck = 1.01, rank = "uncommon", cars = { "sparkle" } },
 	{ id = "uncommon", name = "Uncommon", x = 10, color = "#3cc85a", luck = 1.01, cars = { "breeze", "leaves" } },
 	{ id = "common", name = "Common", x = 0, color = "#b8c2cc", luck = 1, cars = { "glow" } },
 } :: { any }
@@ -75,6 +96,18 @@ RollOdds.AURA_NAMES = {
 	galaxy = "Galaxy",
 	supernova = "Supernova",
 	crown = "Rainbow Crown",
+	sparkle = "Sparkle Dust",
+	raincloud = "Rain Cloud",
+	neon = "Neon Pulse",
+	sandstorm = "Sandstorm",
+	aurora = "Aurora",
+	comet = "Comet Tail",
+	blackhole = "Black Hole",
+	phoenix = "Phoenix",
+	eclipse = "Eclipse",
+	quasar = "Quasar",
+	bigbang = "Big Bang",
+	genesis = "Genesis",
 }
 
 -- The machine's three kinds of roll.
@@ -126,7 +159,10 @@ RollOdds.PITY_TIER = "epic"
 
 -- Shiny versions: a pulled car comes in one of these finishes (already painted) this often, luck
 -- or not, so a Gold car is exactly 10 times rarer than the car itself. Rarest first.
+-- Void and Cosmic (Kegan, 2026-12-11): uneven, far rarer finishes, so a car can be 1 in trillions.
 RollOdds.SHINY = {
+	{ id = "cosmic", name = "Cosmic", icon = "🌠", times = 2400000000, color = "#ff4fd8" },
+	{ id = "void", name = "Void", icon = "🕳️", times = 1500000, color = "#6a1b9a" },
 	{ id = "galaxy", name = "Galaxy", icon = "🌌", times = 1000, color = "#7b5cff" },
 	{ id = "diamond", name = "Diamond", icon = "💎", times = 100, color = "#7fe3ff" },
 	{ id = "gold", name = "Gold", icon = "✨", times = 10, color = "#ffc531" },
@@ -266,12 +302,21 @@ end
 
 -- 25000000 -> "25M", 2500 -> "2.5K", 1e9 -> "1B", 250 -> "250" (Kegan: K/M/B wherever odds show).
 function RollOdds.short(n: number): string
-	local units: { { size: number, mark: string } } = { { size = 1e9, mark = "B" }, { size = 1e6, mark = "M" }, { size = 1e3, mark = "K" } }
+	local units: { { size: number, mark: string } } = {
+		{ size = 1e24, mark = "Sp" },
+		{ size = 1e21, mark = "Sx" },
+		{ size = 1e18, mark = "Qi" },
+		{ size = 1e15, mark = "Qa" },
+		{ size = 1e12, mark = "T" },
+		{ size = 1e9, mark = "B" },
+		{ size = 1e6, mark = "M" },
+		{ size = 1e3, mark = "K" },
+	}
 	for _, u in units do
 		if n >= u.size then
 			local v = math.floor(n / u.size * 10 + 0.5) / 10
 			-- (999,950 rounds up to "1000K": say "1M".)
-			if v >= 1000 and u.mark ~= "B" then
+			if v >= 1000 and u.mark ~= "Sp" then
 				return RollOdds.short(v * u.size)
 			end
 			return (if v == math.floor(v) then tostring(math.floor(v)) else string.format("%.1f", v)) .. u.mark

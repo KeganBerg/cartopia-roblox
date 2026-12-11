@@ -30,6 +30,8 @@ local SHEEN: { [string]: { { number } } } = {
 	gold = { { 0, 0.45 }, { 0.45, 1 }, { 0.7, 0.65 }, { 1, 1 } },
 	diamond = { { 0, 0.3 }, { 0.35, 0.85 }, { 0.5, 0.45 }, { 0.7, 0.85 }, { 1, 0.35 } },
 	galaxy = { { 0, 1 }, { 0.5, 0.75 }, { 1, 1 } },
+	void = { { 0, 1 }, { 0.45, 0.8 }, { 0.55, 0.55 }, { 0.65, 0.8 }, { 1, 1 } },
+	cosmic = { { 0, 0.5 }, { 0.3, 1 }, { 0.6, 0.6 }, { 1, 1 } },
 }
 
 local function sheen(parent: GuiObject, finish: string)
@@ -47,7 +49,7 @@ local function sheen(parent: GuiObject, finish: string)
 		table.insert(keys, NumberSequenceKeypoint.new(b[1], b[2]))
 	end
 	Ui.new("UIGradient", { Rotation = 45, Transparency = NumberSequence.new(keys), Parent = glow })
-	if finish == "galaxy" then
+	if finish == "galaxy" or finish == "cosmic" then
 		-- A few stars.
 		for _, at in { { 0.3, 0.3 }, { 0.7, 0.6 }, { 0.55, 0.2 } } do
 			Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(at[1], at[2]), Size = UDim2.fromOffset(3, 3), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = parent.ZIndex, Parent = parent }, { Ui.round() })
