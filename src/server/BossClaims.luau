@@ -121,10 +121,7 @@ local function title(player: Player, text: string)
 	end
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "BossTitle"
-	gui.Size = UDim2.fromOffset(190, 34)
-	local up = 3.4 + (if player:GetAttribute("KeyMaster") then 2 else 0) + (if player:GetAttribute("HubTitle") then 2 else 0)
-	gui.StudsOffset = Vector3.new(0, up, 0)
-	gui.MaxDistance = 140
+	-- Size, height and distance come from HeadTitles.stack below.
 	gui.LightInfluence = 0
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
@@ -137,6 +134,12 @@ local function title(player: Player, text: string)
 	label.TextStrokeTransparency = 0
 	label.Parent = gui
 	gui.Parent = head
+	local ok, HeadTitles = pcall(function()
+		return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HeadTitles")) :: any
+	end)
+	if ok then
+		HeadTitles.stack(head)
+	end
 end
 
 -- Roblox: the DataStore, the attribute and title for this week's slayers, dropped when the week

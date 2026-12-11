@@ -16,6 +16,7 @@ local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local AuraTextures = require(Shared:WaitForChild("AuraTextures")) :: { [string]: { id: number, grid: number? } }
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
+local HeadTitles = require(Shared:WaitForChild("HeadTitles")) :: any
 
 local Auras = {}
 
@@ -581,9 +582,10 @@ function Auras.build(id: string, root: BasePart, head: BasePart?, thin: number, 
 	if head and name then
 		local g = Instance.new("BillboardGui")
 		g.Name = "AuraName"
-		g.Size = UDim2.fromOffset(160, 22)
-		g.StudsOffset = Vector3.new(0, 3.4, 0)
-		g.MaxDistance = 70
+		-- Sized and placed in studs just over the head, stacked under any other titles.
+		g.Size = UDim2.fromScale(HeadTitles.WIDTH, HeadTitles.HEIGHT)
+		g.StudsOffsetWorldSpace = Vector3.new(0, HeadTitles.FIRST, 0)
+		g.MaxDistance = HeadTitles.MAX_DISTANCE
 		g.LightInfluence = 0
 		g.AlwaysOnTop = false
 		local t = Instance.new("TextLabel")
@@ -758,7 +760,20 @@ function Auras.start()
 		end
 	end)
 	Players.PlayerRemoving:Connect(drop)
+	-- Every player's head titles (aura name, Key Master, Advent Champion...) kept in one stack.
+	local function titles(char: Model)
+		task.spawn(function()
+			local head = char:WaitForChild("Head", 20)
+			if head then
+				HeadTitles.watch(head)
+			end
+		end)
+	end
 	local function watch(p: Player)
+		if p.Character then
+			titles(p.Character)
+		end
+		p.CharacterAdded:Connect(titles)
 		p:GetAttributeChangedSignal("Aura"):Connect(function()
 			local cam = workspace.CurrentCamera
 			update(p, cam and cam.CFrame.Position)

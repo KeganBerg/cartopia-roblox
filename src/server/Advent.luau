@@ -240,9 +240,7 @@ local function title(character: Model)
 	end
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "AdventTitle"
-	gui.Size = UDim2.fromOffset(200, 32)
-	gui.StudsOffset = Vector3.new(0, if head:FindFirstChild("KeyMasterTitle") then 4.5 else 3.4, 0)
-	gui.MaxDistance = 140
+	-- Size, height and distance come from HeadTitles.stack below.
 	gui.LightInfluence = 0
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
@@ -255,6 +253,12 @@ local function title(character: Model)
 	label.TextStrokeTransparency = 0
 	label.Parent = gui
 	gui.Parent = head
+	local ok, HeadTitles = pcall(function()
+		return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HeadTitles")) :: any
+	end)
+	if ok then
+		HeadTitles.stack(head)
+	end
 end
 
 -- pay/ready/level: the server's town hooks (init.server).
