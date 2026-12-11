@@ -49,6 +49,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Add the Lucky Roll's own cars to the web game (Roblox only, tools/rollcars)
+        run: node tools/rollcars/apply.mjs web
+
       - name: Convert the web game to Luau and record golden data from it
         run: |
           npm ci --prefix web
