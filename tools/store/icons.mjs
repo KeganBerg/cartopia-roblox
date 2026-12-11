@@ -42,6 +42,9 @@ const PILES = [
   [[-36, -10, 0.7], [36, -10, 0.7], [-18, 12, 0.85], [18, 12, 0.85]],
   [[-42, 0, 0.65], [42, 0, 0.65], [-22, -14, 0.75], [22, -14, 0.75], [0, 12, 0.95]],
   [[-46, 10, 0.65], [46, 10, 0.65], [-26, -12, 0.7], [26, -12, 0.7], [0, -22, 0.75], [-16, 16, 0.85], [16, 16, 0.85]],
+  // Bigger piles, only used by the Gem Stacks (8 steps).
+  [[-58, 14, 0.62], [58, 14, 0.62], [-38, -10, 0.66], [38, -10, 0.66], [-18, -28, 0.7], [18, -28, 0.7], [-20, 16, 0.85], [20, 16, 0.85], [0, -4, 0.8]],
+  [[-66, 18, 0.6], [66, 18, 0.6], [-46, -6, 0.64], [46, -6, 0.64], [-24, -28, 0.68], [24, -28, 0.68], [0, -44, 0.66], [-30, 18, 0.8], [30, 18, 0.8], [0, -6, 0.82], [0, 24, 0.9]],
 ]
 
 // The HUD gem (24-unit grid), outlined in navy and dropped onto a navy shadow.
@@ -57,25 +60,30 @@ const GEM = (x, y, s, z) => `<svg style="position:absolute;left:${x - s / 2}px;t
 // A soft four-point sparkle.
 const star = (x, y, s) => `<svg style="position:absolute;left:${x - s / 2}px;top:${y - s / 2}px;width:${s}px;height:${s}px;z-index:40;filter:drop-shadow(0 0 ${s * 0.15}px rgba(255,255,255,.9))" viewBox="0 0 20 20"><path d="M10 0C11 7 13 9 20 10 13 11 11 13 10 20 9 13 7 11 0 10 7 9 9 7 10 0Z" fill="#fff"/></svg>`
 
-function icon(i, gold) {
+function icon(i, gold, label) {
   const [top, bottom] = gold ? ['#ffe27a', '#ff8f00'] : ['#9ee0ff', '#1e5fbf']
   const glow = gold ? 'rgba(255,250,220,.95)' : 'rgba(230,248,255,.95)'
   const spots = PILES[Math.min(i, PILES.length) - 1]
   // One scale for every pack, so a bigger pack is a bigger pile; centred a touch low.
   const x0 = Math.min(...spots.map(([x, , s]) => x - 35 * s)), x1 = Math.max(...spots.map(([x, , s]) => x + 35 * s))
   const y0 = Math.min(...spots.map(([, y, s]) => y - 35 * s)), y1 = Math.max(...spots.map(([, y, s]) => y + 35 * s))
-  const k = 3
-  const gems = spots.map(([x, y, s], n) => GEM(256 + (x - (x0 + x1) / 2) * k, 268 + (y - (y0 + y1) / 2) * k, 70 * s * k * 1.05, 10 + n)).join('')
-  const sparkles = i >= 3 ? star(392, 118, 54) + star(122, 150, 34) + (i >= 5 ? star(410, 372, 30) : '') : star(380, 130, 40)
-  return `<!doctype html><html><head><style>
+  // With a gem count along the bottom (Gem Stacks), the pile is a little smaller and higher.
+  const k = label ? 2.3 : 3
+  const cy = label ? 196 : 268
+  const gems = spots.map(([x, y, s], n) => GEM(256 + (x - (x0 + x1) / 2) * k, cy + (y - (y0 + y1) / 2) * k, 70 * s * k * 1.05, 10 + n)).join('')
+  const sparkles = i >= 3 ? star(392, 118, 54) + star(122, 150, 34) + (i >= 5 && !label ? star(410, 372, 30) : '') : star(380, 130, 40)
+  const count = label ? `<div class="n" style="font-size:${label.length > 3 ? 104 : 124}px">${label}</div>` : ''
+  return `<!doctype html><html><head>${label ? '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&display=block">' : ''}<style>
 html,body{margin:0;width:512px;height:512px;overflow:hidden}
+.n{position:absolute;left:0;right:0;top:${label && label.length > 3 ? 330 : 318}px;text-align:center;z-index:30;font-family:'Luckiest Guy';line-height:1;color:#fff;
+  -webkit-text-stroke:20px ${N};paint-order:stroke fill;text-shadow:0 9px 0 ${N};letter-spacing:3px}
 .bg{position:absolute;inset:0;background:radial-gradient(circle at 50% 42%, ${glow} 0%, transparent 46%), linear-gradient(${top}, ${bottom})}
 .rays{position:absolute;left:-256px;top:-256px;width:1024px;height:1024px;transform:translateY(-20px);
   background:repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,.22) 0deg 9deg, rgba(255,255,255,0) 13deg 23deg, rgba(255,255,255,.22) 27deg 36deg);
   -webkit-mask:radial-gradient(circle at 50% 50%, #000 0%, rgba(0,0,0,.6) 22%, transparent 48%);filter:blur(3px)}
 .gloss{position:absolute;left:0;right:0;top:0;height:140px;background:linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,0))}
 .vig{position:absolute;inset:0;box-shadow:inset 0 0 90px rgba(20,33,61,.35)}
-</style></head><body><div class="bg"></div><div class="rays"></div><div class="gloss"></div><div class="vig"></div>${gems}${sparkles}</body></html>`
+</style></head><body><div class="bg"></div><div class="rays"></div><div class="gloss"></div><div class="vig"></div>${gems}${sparkles}${count}</body></html>`
 }
 
 // Boosts (thread "Sell boosts and sort the Store into categories"): a big 2X on the boost's colour,
@@ -112,6 +120,13 @@ html,body{margin:0;width:512px;height:512px;overflow:hidden;font-family:'Luckies
 </style></head><body><div class="bg"></div><div class="rays"></div><div class="vig"></div>${art}<div class="x">2X</div><div class="chip">${b.chip}</div></body></html>`
 }
 
+// Gem Stacks (src/shared/GemStacks.luau, thread "Sell boosts and sort the Store into categories"):
+// a growing pile with the gem count on it, gold for the two biggest.
+export const STACKS = [
+  ['gems-10', '15'], ['gems-20', '32'], ['gems-50', '85'], ['gems-100', '180'],
+  ['gems-200', '380'], ['gems-500', '950'], ['gems-1000', '2,000'], ['gems-2000', '4,200'],
+].map(([id, label]) => ({ id, label }))
+
 const browser = await playwright.chromium.launch({ executablePath: process.env.CHROMIUM || undefined })
 try {
   const page = await browser.newPage({ viewport: { width: 512, height: 512 } })
@@ -119,6 +134,12 @@ try {
     await page.setContent(icon(n + 1, !!p.tag))
     await page.screenshot({ path: join(OUT, `${p.id}.png`) })
     console.log(`store/icons/${p.id}.png`)
+  }
+  for (const [n, g] of STACKS.entries()) {
+    await page.setContent(icon(n + 1, n >= 6, g.label), { waitUntil: 'networkidle' })
+    await page.evaluate(() => document.fonts.ready)
+    await page.screenshot({ path: join(OUT, `${g.id}.png`) })
+    console.log(`store/icons/${g.id}.png`)
   }
   for (const b of BOOSTS) {
     await page.setContent(boost(b), { waitUntil: 'networkidle' })
