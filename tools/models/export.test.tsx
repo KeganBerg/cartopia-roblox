@@ -684,6 +684,8 @@ const PATTERN_TILES: [string, number, (u: number, v: number, span: number) => Ov
 ]
 
 const OUT = process.env.RBX_MODELS_OUT ?? 'rbx-models.json'
+// Web units one far-city window tile spans across (4 windows; it's twice as tall: 8 floors).
+const CITY_TILE = 14
 
 it('exports every building and car', async () => {
   const geos = new Map<BufferGeometry, number>()
@@ -691,6 +693,9 @@ it('exports every building and car', async () => {
   const models: { id: string; kind: string; level?: number; block?: string; lot?: number[]; pieces: Piece[]; paint?: number[] }[] = []
   // The far land's wind turbines, for the rotors client/Horizon spins: [x, y, z, yaw, tint].
   const turbines: number[][] = []
+  // The far city's towers, which client/Horizon builds itself (windows by day, lit at night):
+  // [x, y, z (the middle of each box), width, height, depth, yaw, colour].
+  const city: (number | string)[][] = []
   const { BuildingModel } = await import('./scene/BuildingModel')
   const { CarModel } = await import('./scene/CarModel')
   const render = async (el: React.ReactElement) => {
@@ -712,6 +717,29 @@ it('exports every building and car', async () => {
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file, data)
     textures.push({ key, name, file: `${name}.png`, span })
+  }
+  // The far city's windows (Horizon.tsx City: towerTex by day, towerGlowTex lit at night), one image
+  // per 4 windows across and 8 floors up; client/Horizon tiles them over each tower. The night one
+  // is made see-through where it's black, so only its lit windows show over the tower.
+  {
+    const { towerTex, towerGlowTex } = await import('./scene/textures')
+    for (const [key, make, glow] of [['tower', towerTex, false], ['towerGlow', towerGlowTex, true]] as const) {
+      const canvas = make().image as HTMLCanvasElement
+      const img = pixels.get(canvas)
+      if (img && glow) {
+        for (let k = 0; k < img.px.length; k += 4) {
+          const a = Math.max(img.px[k], img.px[k + 1], img.px[k + 2]) / 255
+          if (a > 0) for (let c = 0; c < 3; c++) img.px[k + c] = Math.min(255, img.px[k + c] / a)
+          img.px[k + 3] = a
+        }
+      }
+      const data = png(canvas)
+      const name = `${key}-${createHash('sha1').update(data).digest('hex').slice(0, 16)}`
+      const file = join(dirname(OUT), 'textures', `${name}.png`)
+      mkdirSync(dirname(file), { recursive: true })
+      writeFileSync(file, data)
+      textures.push({ key, name, file: `${name}.png`, span: CITY_TILE })
+    }
   }
   painting = false
   // Custom paint patterns (panelPaint.ts's panPattern), as tiles laid over a panel in its own
@@ -1183,6 +1211,24 @@ it('exports every building and car', async () => {
         }
       })
       if (!turbines.length) throw new Error('horizon: no wind turbine rotors found')
+      // The city's towers (one instanced box each, textured with towerTex) leave the land too.
+      root.updateMatrixWorld(true)
+      root.traverse((o) => {
+        const im = o as InstancedMesh
+        const mat = im.material as MeshStandardMaterial
+        if (!im.isInstancedMesh || im.geometry.type !== 'BoxGeometry' || !mat?.emissiveMap) return
+        im.visible = false
+        const m = new Matrix4(), at = new Vector3(), q = new Quaternion(), s = new Vector3(), c = new Color()
+        for (let i = 0; i < im.count; i++) {
+          im.getMatrixAt(i, m)
+          m.premultiply(im.matrixWorld)
+          m.decompose(at, q, s)
+          const e = new Euler().setFromQuaternion(q, 'YXZ')
+          im.getColorAt(i, c)
+          city.push([r4(at.x), r4(at.y), r4(at.z), r4(s.x), r4(s.y), r4(s.z), r4(e.y), '#' + c.getHexString()])
+        }
+      })
+      if (!city.length) throw new Error('horizon: no city towers found')
       // The towns share one world (server/World): a square of ground reaching RBX_WORLD_REACH
       // studs each way, where the web game has one town's meadow. The land is pushed out to start
       // at its edge: each point moves out along its bearing, the terrain's inner edge (R0, flat
@@ -1243,6 +1289,7 @@ it('exports every building and car', async () => {
           }
         })
         for (const t of turbines) [t[0], t[2]] = out(t[0], t[2]).map(r4) as [number, number]
+        for (const t of city) [t[0], t[2]] = out(t[0] as number, t[2] as number).map(r4) as [number, number]
       }
       // The sky dome (a shader sphere): Roblox shows the baked skybox instead.
       const pieces = walk(root, geos, geoList).filter((p) => {
@@ -1451,7 +1498,7 @@ it('exports every building and car', async () => {
   const fd = openSync(`${OUT}.geos`, 'w')
   for (const g of geoList) writeSync(fd, JSON.stringify(g) + '\n')
   closeSync(fd)
-  writeFileSync(OUT, JSON.stringify({ geosFile: `${basename(OUT)}.geos`, models, hatSpots: hatSpotOf, modDrops, wheelsOf, rimsOf, spinsOf, stanceOf, panelDrops, trimOf, townSizes, turbines, season: SEASON, grass: PAL.grass, ground: PAL.ground, greens, textures }))
+  writeFileSync(OUT, JSON.stringify({ geosFile: `${basename(OUT)}.geos`, models, hatSpots: hatSpotOf, modDrops, wheelsOf, rimsOf, spinsOf, stanceOf, panelDrops, trimOf, townSizes, turbines, city, season: SEASON, grass: PAL.grass, ground: PAL.ground, greens, textures }))
 }, 1_800_000)
 
 // Keep these referenced so tree-shaking type checks don't complain.

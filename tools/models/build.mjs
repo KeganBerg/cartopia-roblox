@@ -55,6 +55,9 @@ const HORIZON_NEAR = 34
 // which left black holes down the hills; the backing shows through them instead. A welded
 // surface keeps closed when Roblox simplifies it, and sunk deeper than its error it stays hidden
 // under the land wherever the land is whole.
+// Where the far land's faces meet at a fold sharper than this (degrees), it stays a hard edge; gentler
+// ones are shaded smooth (see weld).
+const LAND_CREASE = 50
 const HULL_CHUNK = 2000
 const HULL_ERROR = 12
 const HULL_SINK = 30
@@ -839,11 +842,73 @@ export function convert(data) {
         }
       }
     }
+    weld([...patches.values()])
     for (const d of patches.values()) {
       const piece = []
       piece[11] = d.look
       piece.world = { pos: d.pos, nrm: d.nrm, idx: d.idx }
       yield [piece]
+    }
+  }
+
+  // The far land's patches welded, each one surface rather than every triangle an island of its
+  // own: Roblox draws far meshes simplified, and dropped those islands whole, leaving black holes
+  // and slivers down the mountains. Corners at one spot share one vertex and one normal, averaged
+  // (by area) over every patch's faces meeting there within LAND_CREASE degrees, so the hills shade
+  // softly instead of facet by facet, and neighbouring patches and colours shade alike where they
+  // meet. Folds sharper than that (a tree's cone, a building's corner) stay sharp.
+  function weld(list) {
+    const at = (x) => Math.round(x * 20)
+    const keyOf = (pos, v) => `${at(pos[v * 3])},${at(pos[v * 3 + 1])},${at(pos[v * 3 + 2])}`
+    const faces = new Map()
+    const face = (pos, a, b, c) => {
+      const e1 = [0, 1, 2].map((k) => pos[b * 3 + k] - pos[a * 3 + k]), e2 = [0, 1, 2].map((k) => pos[c * 3 + k] - pos[a * 3 + k])
+      return [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]
+    }
+    for (const d of list) for (let t = 0; t < d.idx.length; t += 3) {
+      const tri = [d.idx[t], d.idx[t + 1], d.idx[t + 2]]
+      const n = face(d.pos, ...tri)
+      if (!Math.hypot(...n)) continue
+      for (const v of tri) {
+        const k = keyOf(d.pos, v)
+        let f = faces.get(k)
+        if (!f) faces.set(k, (f = []))
+        f.push(n)
+      }
+    }
+    const crease = Math.cos((LAND_CREASE * Math.PI) / 180)
+    for (const d of list) {
+      const pos = [], nrm = [], idx = [], ids = new Map()
+      for (let t = 0; t < d.idx.length; t += 3) {
+        const tri = [d.idx[t], d.idx[t + 1], d.idx[t + 2]]
+        const n = face(d.pos, ...tri)
+        const l = Math.hypot(...n)
+        if (!l) continue
+        const u = n.map((x) => x / l)
+        const corners = tri.map((v) => {
+          const k = keyOf(d.pos, v)
+          const sum = [0, 0, 0]
+          for (const f of faces.get(k)) {
+            const fl = Math.hypot(...f)
+            if ((f[0] * u[0] + f[1] * u[1] + f[2] * u[2]) / fl >= crease) for (let j = 0; j < 3; j++) sum[j] += f[j]
+          }
+          const sl = Math.hypot(...sum) || 1
+          const w = sum.map((x) => x / sl)
+          const id = `${k}|${w.map((x) => Math.round(x * 40)).join(',')}`
+          let i = ids.get(id)
+          if (i === undefined) {
+            i = pos.length / 3
+            ids.set(id, i)
+            pos.push(d.pos[v * 3], d.pos[v * 3 + 1], d.pos[v * 3 + 2])
+            nrm.push(...w)
+          }
+          return i
+        })
+        if (corners[0] !== corners[1] && corners[1] !== corners[2] && corners[0] !== corners[2]) idx.push(...corners)
+      }
+      d.pos = pos
+      d.nrm = nrm
+      d.idx = idx
     }
   }
 
@@ -887,7 +952,7 @@ export function convert(data) {
   const stance = {}
   for (const [car, byMod] of Object.entries(data.stanceOf ?? {}))
     for (const [mod, rise] of Object.entries(byMod)) (stance[car] ??= {})[mod] = rise * SCALE
-  return { models: out, scenery, races, looks, meshes, stats, ground, seasonHide, hatSpots, modDrops, wheels, rims, panelDrops, trim, stance, spins, townSizes: data.townSizes ?? {}, turbines: (data.turbines ?? []).map(([x, y, z, yaw, tint]) => [x * SCALE, y * SCALE, z * SCALE, yaw, tint]), textures: [...(data.textures ?? []), ...skinTextures()] }
+  return { models: out, scenery, races, looks, meshes, stats, ground, seasonHide, hatSpots, modDrops, wheels, rims, panelDrops, trim, stance, spins, townSizes: data.townSizes ?? {}, turbines: (data.turbines ?? []).map(([x, y, z, yaw, tint]) => [x * SCALE, y * SCALE, z * SCALE, yaw, tint]), city: (data.city ?? []).map(([x, y, z, w, h, d, yaw, c]) => [x * SCALE, y * SCALE, z * SCALE, w * SCALE, h * SCALE, d * SCALE, yaw, c]), textures: [...(data.textures ?? []), ...skinTextures()] }
 }
 
 // The car skins baked by skins.mjs (kept in tools/models/skins/), as textures to upload: each
@@ -1088,6 +1153,11 @@ Scenery.MODELS = {
 -- middle of each rotor in studs from the middle of the town, its heading, and its tint (0-1).
 Scenery.TURBINES = {
 ${(result.turbines ?? []).map((t) => `\t{ ${t.map(num).join(', ')} },\n`).join('')}}
+
+-- The far city's towers (Horizon.tsx City), which client/Horizon builds with lit windows: the middle
+-- of each box in studs from the middle of the town, its width, height and depth, heading and colour.
+Scenery.CITY = {
+${(result.city ?? []).map((t) => `\t{ ${t.slice(0, 7).map(num).join(', ')}, ${str(t[7])} },\n`).join('')}}
 
 return Scenery
 `
