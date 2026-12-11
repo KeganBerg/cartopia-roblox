@@ -257,17 +257,28 @@ function Cars.open(ctx: any, tab: any): Instance
 	end
 
 	local content = Ui.new("Frame", { Name = "Content", Position = UDim2.fromOffset(0, 113), Size = UDim2.new(1, 0, 1, -113), BackgroundTransparency = 1, ZIndex = 2, Parent = page })
-	local spin: RBXScriptConnection? = nil
+	-- The stage's turning and its drag/zoom handlers (dropped whenever the stage is redrawn).
+	local spin: { RBXScriptConnection } = {}
 	-- The dyno run on the stage now (set up with the stage below).
 	local dynoOn: { car: string, before: number, overlay: Instance }? = nil
 	-- The turntable car and how far round it has turned (kept while the same car is shown).
 	local turnModel: string? = nil
 	local turnAngle = 0.7
-	local function clear()
-		if spin then
-			spin:Disconnect()
-			spin = nil
+	-- How high the camera looks down from (radians) and how far out it sits (1 = the usual framing):
+	-- a drag turns and tilts the car, the mouse wheel or a pinch zooms.
+	local TILT0 = math.atan(0.5)
+	local turnTilt = TILT0
+	local turnZoom = 1
+	-- When the player last touched the car: it only turns on its own after a little rest.
+	local handled = -math.huge
+	local function unspin()
+		for _, c in spin do
+			c:Disconnect()
 		end
+		table.clear(spin)
+	end
+	local function clear()
+		unspin()
 		for _, c in content:GetChildren() do
 			c:Destroy()
 		end
@@ -279,27 +290,121 @@ function Cars.open(ctx: any, tab: any): Instance
 		v.Position = UDim2.fromOffset(280, 10)
 		v.ZIndex = 1
 		v.Parent = content
-		local m = v:FindFirstChildOfClass("Model")
-		local cam = v:FindFirstChildOfClass("Camera")
-		if m and cam then
-			local cf = m:GetBoundingBox()
-			local dist = (cam.CFrame.Position - cf.Position).Magnitude * 0.92
-			-- Trying on a paint, hat or part redraws the stage: the same car carries on from where it
-			-- had turned to instead of jumping back to the start. Only the camera moves (the car's
-			-- parts never do), the cheap way for a ViewportFrame to animate on a phone.
-			if turnModel ~= model then
-				turnModel = model
-				turnAngle = 0.7
-			end
+		-- Trying on a paint, hat or part redraws the stage: the same car carries on from where it
+		-- had turned to instead of jumping back to the start. Only the camera moves (the car's
+		-- parts never do), the cheap way for a ViewportFrame to animate on a phone.
+		if turnModel ~= model then
+			turnModel = model
+			turnAngle = 0.7
+			turnTilt = TILT0
+			turnZoom = 1
+		end
+		do
+			-- The car and its camera: there at once, or once the model library reaches this player.
+			local cam: Camera? = nil
+			local centre = Vector3.zero
+			local dist = 0
 			local function place()
-				cam.CFrame = CFrame.lookAt(cf.Position + Vector3.new(math.cos(turnAngle), 0.5, math.sin(turnAngle)).Unit * dist, cf.Position)
+				if not cam then
+					local m = v:FindFirstChildOfClass("Model")
+					local c = v:FindFirstChildOfClass("Camera")
+					if not (m and c) then
+						return
+					end
+					local cf = m:GetBoundingBox()
+					centre = cf.Position
+					dist = (c.CFrame.Position - centre).Magnitude * 0.92
+					cam = c
+				end
+				local c = math.cos(turnTilt)
+				local dir = Vector3.new(math.cos(turnAngle) * c, math.sin(turnTilt), math.sin(turnAngle) * c);
+				(cam :: Camera).CFrame = CFrame.lookAt(centre + dir * dist * turnZoom, centre)
 			end
 			place()
-			spin = RunService.RenderStepped:Connect(function(dt: number)
-				-- A long hitch (a page building) moves it a short way on, never a big jump.
-				turnAngle = (turnAngle + math.min(dt, 0.1) * 0.5) % (math.pi * 2)
+			table.insert(spin, RunService.RenderStepped:Connect(function(dt: number)
+				-- Turns slowly on its own, except while (and just after) the player handles it.
+				if os.clock() - handled > 2.5 then
+					-- A long hitch (a page building) moves it a short way on, never a big jump.
+					turnAngle = (turnAngle + math.min(dt, 0.1) * 0.5) % (math.pi * 2)
+				end
 				place()
-			end)
+			end))
+			-- Drag (mouse or one finger) to spin the car round and tilt it; the wheel or a two
+			-- finger pinch zooms in and out. Active, so a drag here never turns the town camera.
+			v.Active = true
+			local held: { [InputObject]: Vector3 } = {}
+			local function count(): number
+				local n = 0
+				for _ in held do
+					n += 1
+				end
+				return n
+			end
+			local function zoomBy(k: number)
+				turnZoom = math.clamp(turnZoom * k, 0.55, 2.4)
+				handled = os.clock()
+			end
+			table.insert(spin, v.InputBegan:Connect(function(input: InputObject)
+				local t = input.UserInputType
+				if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+					held[input] = input.Position
+					handled = os.clock()
+				end
+			end))
+			table.insert(spin, v.InputChanged:Connect(function(input: InputObject)
+				if input.UserInputType == Enum.UserInputType.MouseWheel then
+					zoomBy(if input.Position.Z > 0 then 0.88 else 1 / 0.88)
+				end
+			end))
+			table.insert(spin, UserInputService.InputChanged:Connect(function(input: InputObject)
+				local t = input.UserInputType
+				local key: InputObject? = nil
+				if t == Enum.UserInputType.Touch and held[input] then
+					key = input
+				elseif t == Enum.UserInputType.MouseMovement then
+					for i in held do
+						if i.UserInputType == Enum.UserInputType.MouseButton1 then
+							key = i
+						end
+					end
+				end
+				if not key then
+					return
+				end
+				local was = held[key]
+				local now = input.Position
+				if count() >= 2 then
+					-- Two fingers: the gap between them grows to zoom in, shrinks to zoom out.
+					local other: Vector3? = nil
+					for i, p in held do
+						if i ~= key then
+							other = p
+						end
+					end
+					if other then
+						local before = (Vector2.new(was.X, was.Y) - Vector2.new(other.X, other.Y)).Magnitude
+						local after = (Vector2.new(now.X, now.Y) - Vector2.new(other.X, other.Y)).Magnitude
+						if before > 8 and after > 8 then
+							zoomBy(before / after)
+						end
+					end
+				else
+					local d = now - was
+					turnAngle = (turnAngle + d.X * 0.012) % (math.pi * 2)
+					turnTilt = math.clamp(turnTilt + d.Y * 0.008, 0.02, 1.25)
+					handled = os.clock()
+				end
+				held[key] = now
+			end))
+			table.insert(spin, UserInputService.InputEnded:Connect(function(input: InputObject)
+				-- (A mouse button's release may come as another object: any left release lets go.)
+				for i in held do
+					if i == input or (input.UserInputType == Enum.UserInputType.MouseButton1 and i.UserInputType == Enum.UserInputType.MouseButton1) then
+						held[i] = nil
+						handled = os.clock()
+					end
+				end
+			end))
 		end
 		local badge = Ui.new("Frame", { Name = "PI", Position = UDim2.fromOffset(286, 14), Size = UDim2.fromOffset(60, 46), BackgroundColor3 = Ui.WHITE, Visible = dynoOn == nil, ZIndex = 3, Parent = content }, {
 			Ui.corner(9),
@@ -975,9 +1080,7 @@ function Cars.open(ctx: any, tab: any): Instance
 	overlay.Destroying:Connect(function()
 		conn:Disconnect()
 		tapConn:Disconnect()
-		if spin then
-			spin:Disconnect()
-		end
+		unspin()
 	end)
 	render()
 	return overlay
