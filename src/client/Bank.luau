@@ -63,6 +63,55 @@ local function priceText(robux: number?): string
 	return if robux then `R$ {Ui.commas(robux)}` else "Soon"
 end
 
+-- Everything in the Store moves a little, as the animated skins do (Kegan, 2026-12-11: "make
+-- everything shine and animated"): each card's sunburst turns slowly and its glow breathes, the art
+-- on it (gems, potions, the car) bobs gently, and a soft light sweeps across the card, its price
+-- button and its tag now and then, one card after another. One frame loop per card; all of it
+-- stops with Reduced Motion (Motion.loop) and when the Store closes.
+local Motion = require(script.Parent.Motion) :: any
+local shines = 0
+local function nextPhase(): number
+	shines += 1
+	return (shines * 0.45) % 4.2
+end
+local function alive(stageF: GuiObject, holder: GuiObject)
+	local glow = holder:FindFirstChild("Glow") :: GuiObject?
+	local rays: { GuiObject } = {}
+	for _, c in holder:GetChildren() do
+		if c:IsA("GuiObject") and c ~= glow then
+			table.insert(rays, c)
+		end
+	end
+	table.sort(rays, function(a, b)
+		return a.Rotation < b.Rotation
+	end)
+	local base: { [GuiObject]: UDim2 } = {}
+	local seed = shines * 1.7
+	Motion.loop(stageF, function(t: number)
+		-- (Each ray turned on its own: a parent's Rotation isn't something to lean on for its children.)
+		for k, ray in rays do
+			ray.Rotation = (k - 1) * 15 + t * 10
+		end
+		if glow then
+			local k = 1 + 0.08 * math.sin(t * 2.2 + seed)
+			glow.Size = UDim2.fromOffset(110 * k, 110 * k)
+		end
+		for _, c in stageF:GetChildren() do
+			if c:IsA("GuiObject") and (c:IsA("ImageLabel") or c:IsA("ViewportFrame") or c:GetAttribute("Bob")) then
+				local b = base[c]
+				if not b then
+					b = c.Position
+					base[c] = b
+				end
+				-- (Each piece on its own beat, so a pile shimmers rather than moving as one block.)
+				local off = math.sin(t * 2 + seed + b.X.Offset * 0.05) * 3
+				c.Position = UDim2.new(b.X.Scale, b.X.Offset, b.Y.Scale, b.Y.Offset + off)
+			end
+		end
+	end)
+	Ui.shine(stageF, 4.2, true, nextPhase()).BackgroundTransparency = 0.5
+end
+
 -- A ribbon on a card's top edge (the web's .ribbon), in the featured gold.
 -- Big and upper case, as a Roblox store's BEST VALUE / MOST POPULAR tags.
 local TAG_COLORS: { [string]: { string } } = {
@@ -78,6 +127,7 @@ local function ribbon(face: Instance, text: string, colors: { string }?)
 		Ui.gradient(c[1], c[2]),
 	})
 	Ui.text({ Text = text, TextSize = 16, Size = UDim2.fromScale(1, 1), ZIndex = 6, Stroke = 1.5, StrokeColor = LINE, Shadow = 1.5, Parent = r })
+	Ui.shine(r, 4.2, true, nextPhase()).ZIndex = 7
 	return r
 end
 
@@ -123,8 +173,9 @@ local function rays(stageF: GuiObject, cy: number)
 	for i = 0, 11 do
 		Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(420, 22), Rotation = i * 15, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.86, BorderSizePixel = 0, ZIndex = 1, Parent = holder })
 	end
-	Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(110, 110), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.8, ZIndex = 1, Parent = holder }, { Ui.round() })
+	Ui.new("Frame", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(110, 110), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.8, ZIndex = 1, Parent = holder }, { Ui.round() })
 	Ui.new("Frame", { Name = "Gloss", Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0.42, 0), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.82, BorderSizePixel = 0, ZIndex = 1, Parent = stageF })
+	alive(stageF, holder)
 end
 
 -- The gem packs' art: a pile of gems, one more for each bigger pack (front gems bigger).
@@ -168,6 +219,7 @@ local function buyButton(parent: Instance, props: { [string]: any }, p: any, inf
 		local mark = Icons.robux(face, 26, Ui.WHITE, UDim2.new(0.5, -tw / 2 - 4, 0.5, 0), Vector2.new(0.5, 0.5))
 		mark.ZIndex = 3
 		Ui.textStroke(2, LINE).Parent = mark
+		Ui.shine(face, 4.2, true, nextPhase())
 	end
 end
 
@@ -363,6 +415,7 @@ local function luckCard(g: Instance, i: number, it: any, info: any, buy: (any) -
 	local row = Ui.new("Frame", { Position = UDim2.fromOffset(0, if it.tag then 26 else 18), Size = UDim2.new(1, 0, 0, size + 26), BackgroundTransparency = 1, ZIndex = 4, Parent = stageF }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
+	row:SetAttribute("Bob", true)
 	for k, e in list do
 		local cell = Ui.new("Frame", { Size = UDim2.fromOffset(size + 6, size + 26), BackgroundTransparency = 1, LayoutOrder = k, ZIndex = 4, Parent = row })
 		Ui.text({ Text = e.p.icon, TextSize = size, Size = UDim2.new(1, 0, 0, size), ZIndex = 4, Parent = cell })
@@ -644,8 +697,11 @@ function Bank.open(ctx: any, tab: string?): Instance
 	local overlay, _, body = Ui.panel(ctx.gui, "Store", { wide = true, onClose = ctx.close, bodyTop = 0 })
 	local current = if tab == "carpacks" or tab == "bank" or tab == "boosts" or tab == "luck" then tab else "featured"
 	local shop: any = nil
-	local list = Ui.scroller({ Name = "List", Position = UDim2.fromOffset(0, 58), Size = UDim2.new(1, 0, 1, -58), Parent = body })
-	Ui.new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingBottom = UDim.new(0, 12), Parent = list })
+	-- (The scroll bar gets its own lane, and the cards the same room on both sides: the bar used to
+	-- sit over the right-hand cards and cut their edge off: 10 on the left, 4 + the 6 bar on the right.
+	-- Kegan, 2026-12-11.)
+	local list = Ui.scroller({ Name = "List", Position = UDim2.fromOffset(0, 58), Size = UDim2.new(1, 0, 1, -58), VerticalScrollBarInset = Enum.ScrollBarInset.Always, Parent = body })
+	Ui.new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 4), PaddingBottom = UDim.new(0, 12), Parent = list })
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
 
 	local busy = false
