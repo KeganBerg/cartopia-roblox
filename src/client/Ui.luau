@@ -335,7 +335,9 @@ function Ui.shadowed(props: { [string]: any }, opts: { [string]: any }): (Frame,
 		base.BackgroundTransparency = 0
 		local ss = base:FindFirstChildOfClass("UIStroke")
 		if ss then
-			ss.Color = opts.strokeColor or Ui.LINE
+			-- The side keeps the dark outline: a coloured edge (a tagged card's gold) drawn on the
+			-- side too showed as a second, offset outline under the card (Kegan, 2026-12-11).
+			ss.Color = opts.sideStroke or Ui.LINE
 			ss.Transparency = opts.strokeTransparency or 0
 		end
 		-- Screens recolour a block by changing (or swapping) its face's gradient or colour; the
