@@ -275,11 +275,13 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 		frame(own, cx, cz, LOT / 2, TOWN)
 	end
 	-- Round the hub's square, between its four spokes.
+	local lotHoles = if HubEvents then HubEvents.holes() else {}
 	local spokeEdge = World.ROAD_W / 2 + KERB
 	for _, sx in { -1, 1 } do
 		for _, sz in { -1, 1 } do
 			local function quad(a0: number, a1: number, b0: number, b1: number)
-				fill(ground, math.min(sx * a0, sx * a1), math.max(sx * a0, sx * a1), math.min(sz * b0, sz * b1), math.max(sz * b0, sz * b1))
+				-- (Less the Meet Lot's landing and road in, shared/HubEvents: they lie beside it.)
+				fillMinus(ground, math.min(sx * a0, sx * a1), math.max(sx * a0, sx * a1), math.min(sz * b0, sz * b1), math.max(sz * b0, sz * b1), lotHoles)
 			end
 			quad(HUB / 2, verge, spokeEdge, verge)
 			quad(spokeEdge, HUB / 2, HUB / 2, verge)
@@ -312,15 +314,20 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	}
 	-- One straight piece of road between two crossroads, a to b along x (alongX) or z, at `line`
 	-- on the other axis. The paint bands are as thick as the asphalt, so every top is the same.
-	local function road(a: number, b: number, line: number, alongX: boolean)
+	-- gap: { side, from, to } leaves that side's kerb open from..to along the road (a road in).
+	local function road(a: number, b: number, line: number, alongX: boolean, gap: { number }?)
 		local length = b - a
 		if length < 1 then
 			return
 		end
-		local mid = (a + b) / 2
-		local function strip(name: string, from: number, to: number, top: number, h: number, color: Color3)
+		local function strip(name: string, from: number, to: number, top: number, h: number, color: Color3, a0: number?, a1: number?)
+			local s0, s1 = a0 or a, a1 or b
+			if s1 - s0 < 0.01 then
+				return
+			end
+			local len, mid = s1 - s0, (s0 + s1) / 2
 			local across, offset = to - from, (from + to) / 2
-			local sz = if alongX then Vector3.new(length, h, across) else Vector3.new(across, h, length)
+			local sz = if alongX then Vector3.new(len, h, across) else Vector3.new(across, h, len)
 			local at = if alongX then Vector3.new(mid, top - h / 2, line + offset) else Vector3.new(line + offset, top - h / 2, mid)
 			local p = part(roads, name, sz, CFrame.new(at), color)
 		end
@@ -336,7 +343,12 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 		end
 		for _, side in { -1, 1 } do
 			local from = if side > 0 then half else -half - KERB
-			strip("Kerb", from, from + KERB, GROUND_TOP + 0.1, 1, KERB_COLOR)
+			if gap and gap[1] == side and gap[2] < b and gap[3] > a then
+				strip("Kerb", from, from + KERB, GROUND_TOP + 0.1, 1, KERB_COLOR, a, math.max(a, gap[2]))
+				strip("Kerb", from, from + KERB, GROUND_TOP + 0.1, 1, KERB_COLOR, math.min(b, gap[3]), b)
+			else
+				strip("Kerb", from, from + KERB, GROUND_TOP + 0.1, 1, KERB_COLOR)
+			end
 		end
 	end
 	-- Where the roads along each line stop: every crossroads on it, and where a spoke from the hub
@@ -376,9 +388,36 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	end
 
 	-- Four roads out of the hub's square to the ring road round it.
+	-- (The +z one's +x kerb is open where the Meet Lot's road comes in, shared/HubEvents.)
+	local spur = if HubEvents then HubEvents.SPUR else nil
+	local spurGap = if spur then { 1, spur.z - spur.half - spur.kerb, spur.z + spur.half + spur.kerb } else nil
 	for _, d in { 1, -1 } do
 		road(math.min(d * HUB / 2, d * (inner - cross)), math.max(d * HUB / 2, d * (inner - cross)), 0, true)
-		road(math.min(d * HUB / 2, d * (inner - cross)), math.max(d * HUB / 2, d * (inner - cross)), 0, false)
+		road(math.min(d * HUB / 2, d * (inner - cross)), math.max(d * HUB / 2, d * (inner - cross)), 0, false, if d > 0 then spurGap else nil)
+	end
+	-- The Meet Lot's road in (shared/HubEvents.SPUR): from the +z spoke's edge along x to the lot,
+	-- the same bands as the world roads (narrower), tilted to climb from the road's top to the
+	-- lot's. Laid in a hole in the meadow (lotHoles), beside the spoke at the same top.
+	if spur then
+		local x0, x1 = spur.x0, spur.x1
+		local rise = HubEvents.LOT.top - TOP
+		local len = x1 - x0
+		local slope = math.sqrt(len * len + rise * rise)
+		local tilt = CFrame.new((x0 + x1) / 2, (TOP + HubEvents.LOT.top) / 2, spur.z) * CFrame.Angles(0, 0, math.atan2(rise, len))
+		local e = spur.half - 2.5
+		local function band(name: string, from: number, to: number, drop: number, color: Color3)
+			part(roads, name, Vector3.new(slope, 1, to - from), tilt * CFrame.new(0, -drop - 0.5, (from + to) / 2), color)
+		end
+		band("Line", -0.6, 0.6, 0, LINE)
+		for _, sd in { -1, 1 } do
+			local function b2(name: string, p: number, q: number, drop: number, color: Color3)
+				band(name, math.min(sd * p, sd * q), math.max(sd * p, sd * q), drop, color)
+			end
+			b2("Road", 0.6, e - 0.5, 0, ROAD)
+			b2("Edge", e - 0.5, e + 0.5, 0, EDGE)
+			b2("Road", e + 0.5, spur.half, 0, ROAD)
+			b2("Kerb", spur.half, spur.half + spur.kerb, 0.3, KERB_COLOR)
+		end
 	end
 
 	-- The hub: a paved square where everyone arrives and picks a plot, with a round lawn and a
