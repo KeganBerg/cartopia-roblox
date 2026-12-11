@@ -722,15 +722,29 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 					local sy = if back then horizon + math.max(0.05, (frontY - horizon) * 0.45) else frontY
 					local v = math.clamp((sy - horizon) / (1 - horizon), 0.02, 1)
 					local lane = roadW(v) / 2
-					local cw = math.min(lane * 0.88 * cardW, cardH * 0.52 * (if back then 0.82 else 1))
+					local cw = math.min(lane * (if o.view == "drift" then 1 else 0.88) * cardW, cardH * (o.carMax or 0.52) * (if back then 0.82 else 1))
 					w = cw / cardW
 					-- (Near the centre line where the lane is wide, so a big card's car stays clear of its button.)
 					x = 0.5 + (if back then -1 else 1) * math.min(lane / 2, w * 0.62 + 0.004)
 					stand = UDim2.new(x, 0, sy, 0)
 					aspect = 1.15
 					size = UDim2.fromScale(w, 1)
-					yaw = -(x - 0.5) * 110
-					pitch = 13
+					-- Each mode sees its cars its own way (o.view), so no two cards look alike: from
+					-- behind as they launch for the lights, nose first over the finish, sideways in a
+					-- drift, from behind on a lone run, and head-on for a boss.
+					local off = (x - 0.5) * 110
+					local view = o.view or "front"
+					if view == "rear" then
+						yaw, pitch = 180 + off, 11
+					elseif view == "front" then
+						yaw, pitch = -off - (if back then -28 else 28), 12
+					elseif view == "drift" then
+						yaw, pitch = -62, 14
+					elseif view == "chase" then
+						yaw, pitch = 148, 13
+					else
+						yaw, pitch = -off * 0.5, 7
+					end
 				end
 				local sh = Ui.new("Frame", { Name = "CarShadow", AnchorPoint = Vector2.new(0.5, 1), Position = stand, Size = size, BackgroundTransparency = 1, ZIndex = 7, Parent = face })
 				if aspect then
@@ -925,6 +939,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			o.kind = "streets"
 			o.banner = "lights"
 			o.move = "start"
+			o.view = "rear"
 			o.cars = campCars
 			o.hills = false
 			o.groundTop = "#d9cbb1"
@@ -937,6 +952,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			o.kind = "stadium"
 			o.banner = "finish"
 			o.move = "finish"
+			o.view = "front"
 			o.night = leg.night
 			o.kerbs = true
 			o.cars = tourCars
@@ -959,6 +975,8 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			o.warm = true
 			o.skyBottom = "#ffe3b8"
 			o.sunX = 0.7
+			o.view = "drift"
+			o.move = "weave"
 			o.hills = "#c9a27a"
 			o.groundTop = "#e3c48c"
 			o.groundBottom = "#b98a55"
@@ -1290,7 +1308,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local trialFace = hubTile(at(2, 1, 1, y, tileH), "Trial", function()
 			show("trial")
 		end)
-		scene(trialFace, { h = th, w = halfW, horizon = 0.46, cars = if car then { { model = car.model, color = car.color } } else {}, slots = { { x = 0.74, w = 0.42 } }, carsBottom = CARS_BOTTOM, carsH = 0.44 })
+		scene(trialFace, { h = th, w = halfW, view = "chase", horizon = 0.46, cars = if car then { { model = car.model, color = car.color } } else {}, slots = { { x = 0.74, w = 0.42 } }, carsBottom = CARS_BOTTOM, carsH = 0.44 })
 		hubTag(trialFace, "TIME TRIAL", "#5ce0d0")
 		title(trialFace, tvn.name, 22, halfW)
 		local trialBest = PAGES.trial and PAGES.trial.last and PAGES.trial.last.week == week and PAGES.trial.last.board.me
@@ -1304,7 +1322,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			local bossFace = hubTile(at(1, 0, 1, y, tileH), "Boss", function()
 				show("boss")
 			end)
-			scene(bossFace, { h = th, w = canvasW - 2 * INSET, night = true, horizon = 0.5, hills = "#3a1020", groundTop = "#3b2a33", groundBottom = "#1a1016", cars = { { model = bossCar.id, color = boss.color } }, slots = { { x = 0.74, w = 0.4 } }, carsBottom = CARS_BOTTOM, carsH = 0.5 })
+			scene(bossFace, { h = th, w = canvasW - 2 * INSET, view = "head", carMax = 0.62, night = true, horizon = 0.5, hills = "#3a1020", groundTop = "#3b2a33", groundBottom = "#1a1016", cars = { { model = bossCar.id, color = boss.color } }, slots = { { x = 0.74, w = 0.4 } }, carsBottom = CARS_BOTTOM, carsH = 0.5 })
 			local glow = Ui.new("Frame", { Name = "BossGlow", BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex(boss.color), BackgroundTransparency = 0.72, ZIndex = 2, Parent = bossFace })
 			Ui.new("UIGradient", { Rotation = 0, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(0.6, 0.8), NumberSequenceKeypoint.new(1, 1) }), Parent = glow })
 			hubTag(bossFace, "👹 WEEKLY BOSS", "#e53935")
