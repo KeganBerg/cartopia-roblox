@@ -89,9 +89,9 @@ return function(test)
 	end)
 
 	test("landscape: farmland past the mountains, with farms on level yards off the Farm Loop", function()
-		assert(#Landscape.ROADS == Landscape.FARM_ROAD + 4, `{#Landscape.ROADS} roads`)
+		assert(Landscape.CITY_STREET == Landscape.FARM_ROAD + 5, `downtown's streets start at road {Landscape.CITY_STREET}`)
 		-- Each gorge road joins the Country Loop to the Farm Loop.
-		for r = Landscape.FARM_ROAD + 1, #Landscape.ROADS do
+		for r = Landscape.FARM_ROAD + 1, Landscape.FARM_ROAD + 4 do
 			local g = Landscape.ROADS[r]
 			local a, b = g[1], g[#g]
 			assert(math.max(math.abs(a[1]), math.abs(a[2])) < Landscape.COUNTRY - 400, `gorge {r} starts at {a[1]},{a[2]}`)
@@ -181,5 +181,60 @@ return function(test)
 		end
 		assert(animals > cells / 2, `only {animals} animals in {cells} cells`)
 		assert(total / cells < 70, `{total / cells} pieces a cell`)
+	end)
+
+	test("landscape: downtown's streets lie level and its avenues reach the Farm Loop", function()
+		local y = Landscape.CITY_Y
+		assert(y > -2 and y < 30, `downtown at {y}`)
+		for r = Landscape.CITY_STREET, #Landscape.ROADS - 2 do
+			for _, p in Landscape.ROADS[r] do
+				assert(math.abs(p[3] - y) < 0.01, `street {r} at {p[3]}`)
+				assert(Landscape.cityDistance(p[1], p[2]) <= 0, `street {r} leaves downtown`)
+			end
+		end
+		local loop = Landscape.ROADS[Landscape.FARM_ROAD]
+		for r = #Landscape.ROADS - 1, #Landscape.ROADS do
+			local e = Landscape.ROADS[r][#Landscape.ROADS[r]]
+			local hit = false
+			for _, q in loop do
+				if q[1] == e[1] and q[2] == e[2] then
+					hit = true
+				end
+			end
+			assert(hit, `avenue {r} doesn't end on the Farm Loop`)
+		end
+		-- No farm in or next to downtown, and the ground there is level.
+		for _, f in Landscape.FARMS do
+			assert(Landscape.cityDistance(f.x, f.z) > 250, `farm {f.seed} by downtown`)
+		end
+		for x = Landscape.CITY_LO, Landscape.CITY_HI, 37 do
+			for z = Landscape.CITY_LO, Landscape.CITY_HI, 41 do
+				assert(math.abs(Landscape.sample(x, z).h - y) < 0.3, `downtown ground at {x},{z}`)
+			end
+		end
+	end)
+
+	test("landscape: downtown's buildings stand on their blocks, clear of the streets", function()
+		local Downtown = require("../src/shared/Downtown")
+		local spots = Downtown.spots(Landscape, "winter")
+		local towers, parts = 0, 0
+		for _, s in spots do
+			for _, p in s.pieces do
+				parts += 1
+				if p.n == "Tower" or p.n == "Shopfloor" then
+					-- Every corner of its footprint is off the street and its pavement.
+					for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+						local x, z = s.x + p.u + c[1] * p.w / 2, s.z + p.v + c[2] * p.d / 2
+						assert(Landscape.road(x, z) > Landscape.SHOULDER + 2, `{p.n} on a street at {x},{z}`)
+						assert(Landscape.cityDistance(x, z) <= 0, `{p.n} outside downtown`)
+					end
+				end
+				if p.n == "Tower" then
+					towers += 1
+				end
+			end
+		end
+		assert(towers >= 25, `{towers} towers`)
+		assert(parts < 2200, `{parts} pieces downtown`)
 	end)
 end

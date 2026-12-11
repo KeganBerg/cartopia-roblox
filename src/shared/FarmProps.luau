@@ -285,7 +285,7 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 	local x0, z0 = ix * C, iz * C
 	local function ground(x: number, z: number, clear: number): number?
 		local m = math.max(math.abs(x), math.abs(z))
-		if m < Land.COUNTRY + 120 or m > Land.REACH - 50 then
+		if m < Land.COUNTRY + 120 or m > Land.REACH - 50 or Land.cityDistance(x, z) < 40 then
 			return nil
 		end
 		local s = Land.sample(x, z)
