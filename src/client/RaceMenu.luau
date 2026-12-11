@@ -686,8 +686,29 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 				local x = if slot then slot.x elseif n == 1 then 0.5 else (i - 0.5) / n
 				local stand = if podiumTop and i == 1 then UDim2.new(x, 0, 1, -podiumTop) elseif o.carsBottom then UDim2.new(x, 0, 1, -o.carsBottom) else UDim2.fromScale(x, o.carsAt or 0.8)
 				-- A shadow under each car, so it sits on the road instead of floating.
-				local sh = Ui.new("Frame", { Name = "CarShadow", AnchorPoint = Vector2.new(0.5, 0.5), Position = stand + UDim2.fromOffset(0, -4), Size = UDim2.new(w * 0.4, 0, 0, 10), BorderSizePixel = 0, BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.65, ZIndex = 7, Parent = face }, { Ui.round() })
-				local pic = Thumb.new("Cars", c.model, UDim2.fromScale(w, o.carsH or 0.42), Color3.fromHex(c.color))
+				local sh = Ui.new("Frame", { Name = "CarShadow", AnchorPoint = Vector2.new(0.5, 0.5), Position = stand + UDim2.fromOffset(0, -5), Size = UDim2.new(w * 0.62, 0, 0, 12), BorderSizePixel = 0, BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.6, ZIndex = 7, Parent = face }, { Ui.round() })
+				-- Seen low from the front corner, wheels on the picture's bottom edge (on the shadow),
+				-- each car turned to show its side towards the middle of the road.
+				local carsH = o.carsH or 0.42
+				local hint = w * (o.w or (o.h or 150) * 1.7) / (carsH * (o.h or 150))
+				local yaw = if x >= 0.5 then -34 else 34
+				local pic: ViewportFrame
+				local posed: Model? = nil
+				local function pose()
+					if not posed then
+						return
+					end
+					local abs = pic.AbsoluteSize
+					Thumb.pose(pic, posed, { yaw = yaw, aspect = if abs.X > 0 and abs.Y > 0 then abs.X / abs.Y else hint })
+				end
+				pic = Thumb.new("Cars", c.model, UDim2.fromScale(w, carsH), Color3.fromHex(c.color), nil, function(m)
+					posed = m
+					if pic then
+						pose()
+					end
+				end)
+				pose()
+				pic:GetPropertyChangedSignal("AbsoluteSize"):Connect(pose)
 				pic.AnchorPoint = Vector2.new(0.5, 1)
 				pic.Position = stand
 				pic.ZIndex = 8
@@ -741,20 +762,21 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 				road(roadAt)
 				-- The cars: an engine's rumble, a racer edging ahead and back, a weave through bends.
 				for i, p in pics do
-					local x, y, r = 0, math.sin(tt * 19 + i * 2) * 0.8, 0
+					-- (The shadow goes where the car goes, so its wheels stay on it; only the engine's
+					-- rumble lifts the body, by under a pixel. No tilting: the cars stay level.)
+					local rumble = math.sin(tt * 19 + i * 2) * 0.6
+					local x, y = 0, 0
 					if move == "finish" or (move == "start" and #pics > 1) then
-						y += math.sin(tt * 0.9 + i * math.pi) * 3
+						y = math.sin(tt * 0.9 + i * math.pi) * 2.5
 					elseif move == "podium" then
-						y = 0
+						rumble = 0
 					elseif move == "weave" then
 						x = math.sin(tt * 1.1) * 10
-						r = math.cos(tt * 1.1) * 5
 					else
-						y += math.sin(tt * 1.4 + i) * 1.5
+						y = math.sin(tt * 1.4 + i) * 1.2
 					end
-					p.pic.Position = p.at + UDim2.fromOffset(x, y)
-					p.pic.Rotation = r
-					p.shadow.Position = p.sat + UDim2.fromOffset(x, 0)
+					p.pic.Position = p.at + UDim2.fromOffset(x, y + rumble)
+					p.shadow.Position = p.sat + UDim2.fromOffset(x, y)
 				end
 				for i, c in clouds do
 					c.f.Position = UDim2.fromScale((c.x + tt * 0.006 * i) % 1.3 - 0.15, c.f.Position.Y.Scale)
@@ -884,7 +906,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			-- The words sit above the button on a phone, beside it on wider screens; the cars
 			-- stand on the right, above the button.
 			local foot = if phone then PAD + BTN_H + 8 else PAD
-			local carsAt = { h = lh, big = true, carsBottom = PAD + BTN_H + 6, carsH = 0.4, slots = { { x = 0.6, w = 0.24 }, { x = 0.82, w = 0.24 } }, fade = 128 }
+			local carsAt = { h = lh, w = canvasW - 2 * INSET, big = true, carsBottom = PAD + BTN_H + 6, carsH = 0.46, slots = { { x = 0.6, w = 0.24 }, { x = 0.82, w = 0.24 } }, fade = 128 }
 			local hero: { [string]: any }
 			if pick == "campaign" and list and nextRace and rv then
 				local ch = list[ci]
@@ -975,7 +997,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local pair = { { x = 0.5, w = 0.32 }, { x = 0.78, w = 0.32 } }
 
 		local camp = hubTile(campAt, "Campaign", campOpen)
-		campScene(camp, { h = th, small = true, slots = pair, carsBottom = CARS_BOTTOM, carsH = 0.3 })
+		campScene(camp, { h = th, w = tileW, small = true, slots = pair, carsBottom = CARS_BOTTOM, carsH = 0.36 })
 		hubTag(camp, "CAMPAIGN", "#ffb21a")
 		if list then
 			local ch = list[ci]
@@ -988,7 +1010,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local tourFace = hubTile(tourAt, "Tour", function()
 			show("tour")
 		end)
-		tourScene(tourFace, { h = th, small = true, slots = pair, carsBottom = CARS_BOTTOM, carsH = 0.3 })
+		tourScene(tourFace, { h = th, w = tileW, small = true, slots = pair, carsBottom = CARS_BOTTOM, carsH = 0.36 })
 		hubTag(tourFace, "PRO TOUR", "#b48cff")
 		title(tourFace, if leg.night then `{tv.name} at Midnight` else `{tv.name} {leg.name}`, 22, tileW)
 		if tourOpen then
@@ -1028,7 +1050,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local gpFace = hubTile(gpAt, "GrandPrix", function()
 			show("gp")
 		end)
-		scene(gpFace, { h = th, small = true, kind = "podium", move = "podium", horizon = 0.42, road = false, groundTop = "#8bd46f", groundBottom = "#3f8c3a", podiumX = if phone then 0.8 else 0.7, podiumBottom = CARS_BOTTOM - 8, slots = { { x = if phone then 0.8 else 0.7, w = if phone then 0.22 else 0.4 } }, carsH = 0.3, cars = if car then { { model = car.model, color = car.color } } else {} })
+		scene(gpFace, { h = th, w = tileW, small = true, kind = "podium", move = "podium", horizon = 0.42, road = false, groundTop = "#8bd46f", groundBottom = "#3f8c3a", podiumX = if phone then 0.8 else 0.7, podiumBottom = CARS_BOTTOM - 8, slots = { { x = if phone then 0.8 else 0.7, w = if phone then 0.22 else 0.4 } }, carsH = 0.3, cars = if car then { { model = car.model, color = car.color } } else {} })
 		hubTag(gpFace, "GRAND PRIX", "#ffd84a")
 		title(gpFace, series.name, 22, tileW)
 		do
@@ -1165,7 +1187,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			show("event")
 		end)
 		local halfW = (canvasW - TG) / 2 - 2 * INSET
-		eventScene(evFace, { h = th, slots = { { x = 0.74, w = 0.42 } }, carsBottom = CARS_BOTTOM, carsH = 0.34 })
+		eventScene(evFace, { h = th, w = halfW, slots = { { x = 0.74, w = 0.42 } }, carsBottom = CARS_BOTTOM, carsH = 0.44 })
 		hubTag(evFace, "WEEKLY EVENT", ev.color or "#ff5fa2")
 		title(evFace, ev.name, 22, halfW)
 		do
@@ -1187,7 +1209,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local trialFace = hubTile(at(2, 1, 1, y, tileH), "Trial", function()
 			show("trial")
 		end)
-		scene(trialFace, { h = th, horizon = 0.46, cars = if car then { { model = car.model, color = car.color } } else {}, slots = { { x = 0.74, w = 0.42 } }, carsBottom = CARS_BOTTOM, carsH = 0.34 })
+		scene(trialFace, { h = th, w = halfW, horizon = 0.46, cars = if car then { { model = car.model, color = car.color } } else {}, slots = { { x = 0.74, w = 0.42 } }, carsBottom = CARS_BOTTOM, carsH = 0.44 })
 		hubTag(trialFace, "TIME TRIAL", "#5ce0d0")
 		title(trialFace, tvn.name, 22, halfW)
 		local trialBest = PAGES.trial and PAGES.trial.last and PAGES.trial.last.week == week and PAGES.trial.last.board.me
@@ -1201,7 +1223,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			local bossFace = hubTile(at(1, 0, 1, y, tileH), "Boss", function()
 				show("boss")
 			end)
-			scene(bossFace, { h = th, night = true, horizon = 0.5, hills = "#3a1020", groundTop = "#3b2a33", groundBottom = "#1a1016", cars = { { model = bossCar.id, color = boss.color } }, slots = { { x = 0.74, w = 0.4 } }, carsBottom = CARS_BOTTOM, carsH = 0.4 })
+			scene(bossFace, { h = th, w = canvasW - 2 * INSET, night = true, horizon = 0.5, hills = "#3a1020", groundTop = "#3b2a33", groundBottom = "#1a1016", cars = { { model = bossCar.id, color = boss.color } }, slots = { { x = 0.74, w = 0.4 } }, carsBottom = CARS_BOTTOM, carsH = 0.5 })
 			local glow = Ui.new("Frame", { Name = "BossGlow", BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex(boss.color), BackgroundTransparency = 0.72, ZIndex = 2, Parent = bossFace })
 			Ui.new("UIGradient", { Rotation = 0, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(0.6, 0.8), NumberSequenceKeypoint.new(1, 1) }), Parent = glow })
 			hubTag(bossFace, "👹 WEEKLY BOSS", "#e53935")
