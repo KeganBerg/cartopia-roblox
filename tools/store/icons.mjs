@@ -112,6 +112,56 @@ html,body{margin:0;width:512px;height:512px;overflow:hidden;font-family:'Luckies
 </style></head><body><div class="bg"></div><div class="rays"></div><div class="vig"></div>${art}<div class="x">2X</div><div class="chip">${b.chip}</div></body></html>`
 }
 
+// Luck potions (BoostShop luck-*, colours from shared/RollOdds.POTIONS): a round flask of the
+// potion's colour with a clover (a star on the Miracle one) on its front, on its colour's stage. Single
+// potions carry their luck as a chip (2X / 5X / 10X) and a "x3" badge when three come; the packs are a
+// cluster of their potions.
+const POT = { lucky: '#3cc85a', super: '#2f8bff', mega: '#a64dff', miracle: '#ffb300' }
+const shade = (hex, f) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * f))).toString(16).padStart(2, '0')).join('')
+const CLOVER = `<g transform="translate(50 74)" fill="#eafff0" stroke="${N}" stroke-width="2.4">${[0, 90, 180, 270].map((a) => `<path transform="rotate(${a}) translate(0 -8)" d="M0 7C-9 3-10-6-5-8-2-9 0-7 0-5 0-7 2-9 5-8 10-6 9 3 0 7Z"/>`).join('')}<circle r="2.6" fill="#8be39d" stroke="none"/></g>`
+const STARF = `<path transform="translate(50 74) scale(1.25)" d="m0-13 3.8 7.7 8.5 1.2-6.2 6 1.5 8.4L0 6.3l-7.6 4 1.5-8.4-6.2-6 8.5-1.2Z" fill="#fff6c8" stroke="${N}" stroke-width="2"/>`
+const bottle = (kind, x, y, h, z) => {
+  const c = POT[kind]
+  return `<svg style="position:absolute;left:${x - h * 0.4}px;top:${y - h / 2}px;width:${h * 0.8}px;height:${h}px;z-index:${z};overflow:visible;filter:drop-shadow(0 ${h * 0.03}px 0 ${N}) drop-shadow(0 ${h * 0.06}px ${h * 0.05}px rgba(20,33,61,.35))" viewBox="0 0 100 125">
+<defs><radialGradient id="l${kind}${z}" cx=".38" cy=".35" r=".75"><stop offset="0" stop-color="${shade(c, 1.35)}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${shade(c, 0.6)}"/></radialGradient></defs>
+<rect x="35" y="4" width="30" height="20" rx="6" fill="#c98a4b" stroke="${N}" stroke-width="5"/><rect x="40" y="8" width="8" height="12" rx="3" fill="#e9b47c"/>
+<path d="M38 24h24v18a38 38 0 1 1-24 0Z" fill="#e8f6ff" stroke="${N}" stroke-width="6" stroke-linejoin="round"/>
+<path d="M41 42a35 35 0 1 0 18 0v-6H41Z" fill="url(#l${kind}${z})"/>
+<path d="M16 72a34 34 0 0 0 68 0c-10 5-22 4-34-1s-24-4-34 1Z" fill="${shade(c, 0.85)}" opacity=".45"/>
+${kind === 'miracle' ? STARF : CLOVER}
+<path d="M27 58a24 24 0 0 1 12-12" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none" opacity=".8"/><circle cx="30" cy="70" r="3.5" fill="#fff" opacity=".7"/>
+</svg>`
+}
+export const LUCK = [
+  { id: 'luck-10', bg: 'lucky', pots: [['lucky', 256, 228, 300]], x: '2X' },
+  { id: 'luck-20', bg: 'lucky', pots: [['lucky', 160, 240, 230], ['lucky', 352, 240, 230], ['lucky', 256, 214, 270]], x: '2X', n: 3 },
+  { id: 'luck-50', bg: 'super', pots: [['super', 256, 228, 300]], x: '5X' },
+  { id: 'luck-100', bg: 'super', pots: [['super', 160, 240, 230], ['super', 352, 240, 230], ['super', 256, 214, 270]], x: '5X', n: 3 },
+  { id: 'luck-200', bg: 'mega', pots: [['mega', 256, 228, 300]], x: '10X' },
+  { id: 'luck-500', bg: 'mega', pots: [['mega', 140, 262, 210], ['mega', 372, 262, 210], ['mega', 200, 210, 220], ['miracle', 300, 228, 270]] },
+  { id: 'luck-1000', bg: 'miracle', pots: [['mega', 112, 270, 190], ['mega', 400, 270, 190], ['mega', 180, 214, 200], ['mega', 332, 214, 200], ['miracle', 256, 196, 220], ['miracle', 178, 300, 200], ['miracle', 334, 300, 200], ['mega', 256, 318, 210]] },
+  { id: 'luck-2000', bg: 'ultimate', pots: [['lucky', 104, 300, 180], ['super', 408, 300, 180], ['mega', 160, 220, 200], ['super', 352, 220, 200], ['lucky', 256, 168, 190], ['mega', 256, 300, 230], ['miracle', 190, 330, 190], ['miracle', 322, 330, 190]] },
+]
+const LUCK_BG = { lucky: ['#9cf0a8', '#1f9a3c'], super: ['#9ed4ff', '#1c5fd0'], mega: ['#e2b3ff', '#6a1fd8'], miracle: ['#ffe27a', '#ff8f00'], ultimate: ['#ffb3e6', '#d0198a'] }
+function luck(item) {
+  const [top, bottom] = LUCK_BG[item.bg]
+  const pots = item.pots.map(([k, x, y, h], i) => bottle(k, x, y, h, 10 + i)).join('')
+  const chip = item.x ? `<div class="chip">${item.x}</div>` : ''
+  const count = item.n ? `<div class="cnt">x${item.n}</div>` : ''
+  return `<!doctype html><html><head><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&display=block"><style>
+html,body{margin:0;width:512px;height:512px;overflow:hidden;font-family:'Luckiest Guy'}
+.bg{position:absolute;inset:0;background:radial-gradient(circle at 50% 40%, rgba(255,255,255,.85) 0%, rgba(255,255,255,0) 50%), linear-gradient(${top}, ${bottom})}
+.rays{position:absolute;left:-256px;top:-256px;width:1024px;height:1024px;transform:translateY(-30px);
+  background:repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,.25) 0deg 9deg, rgba(255,255,255,0) 13deg 23deg, rgba(255,255,255,.25) 27deg 36deg);
+  -webkit-mask:radial-gradient(circle at 50% 50%, #000 0%, rgba(0,0,0,.6) 22%, transparent 48%);filter:blur(3px)}
+.vig{position:absolute;inset:0;box-shadow:inset 0 0 90px rgba(20,33,61,.35)}
+.chip{position:absolute;left:50%;transform:translateX(-50%);top:398px;height:76px;padding:8px 30px 0;box-sizing:border-box;border-radius:38px;z-index:40;
+  background:linear-gradient(#ffffff,#dfe8f5);border:7px solid ${N};box-shadow:0 7px 0 ${N};display:flex;align-items:center;font-size:56px;color:${N}}
+.cnt{position:absolute;right:58px;top:58px;width:104px;height:104px;border-radius:52px;z-index:40;background:linear-gradient(#ff6b6b,#d32f2f);border:7px solid ${N};box-shadow:0 6px 0 ${N};
+  box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding-top:8px;font-size:46px;color:#fff;-webkit-text-stroke:8px ${N};paint-order:stroke fill;transform:rotate(10deg)}
+</style></head><body><div class="bg"></div><div class="rays"></div><div class="vig"></div>${pots}${star(420, 120, 44)}${star(96, 150, 30)}${chip}${count}</body></html>`
+}
+
 const browser = await playwright.chromium.launch({ executablePath: process.env.CHROMIUM || undefined })
 try {
   const page = await browser.newPage({ viewport: { width: 512, height: 512 } })
@@ -119,6 +169,12 @@ try {
     await page.setContent(icon(n + 1, !!p.tag))
     await page.screenshot({ path: join(OUT, `${p.id}.png`) })
     console.log(`store/icons/${p.id}.png`)
+  }
+  for (const l of LUCK) {
+    await page.setContent(luck(l), { waitUntil: 'networkidle' })
+    await page.evaluate(() => document.fonts.ready)
+    await page.screenshot({ path: join(OUT, `${l.id}.png`) })
+    console.log(`store/icons/${l.id}.png`)
   }
   for (const b of BOOSTS) {
     await page.setContent(boost(b), { waitUntil: 'networkidle' })
