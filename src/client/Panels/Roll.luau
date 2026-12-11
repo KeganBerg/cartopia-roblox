@@ -202,6 +202,7 @@ function Roll.open(ctx: any): Instance
 	local alive = true
 	overlay.Destroying:Connect(function()
 		alive = false
+		Juice.releaseMoney()
 	end)
 	local list = Ui.scroller({ Name = "List", Size = UDim2.fromScale(1, 1), Parent = body })
 	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 12), Parent = list })
@@ -798,6 +799,47 @@ function Roll.open(ctx: any): Instance
 		return root
 	end
 
+	-- A part (mod) skin on the part itself (Kegan, 2026-12-11: "show the mod part and the
+	-- animation on the part"): a GT wing fitted to a car from the library, everything but the
+	-- wing taken away, the camera brought in on it. SkinMotion moves the skin in menus too. nil
+	-- when the car isn't here yet (the swatch shows instead).
+	local MOD_CAR, MOD_PART, MOD_SLOT = "speedster", "gtwing", "spoiler"
+	local function modArt(id: string, size: UDim2): ViewportFrame?
+		if not (Data.modSkinDef(id) and Thumb.has("Cars", MOD_CAR)) then
+			return nil
+		end
+		return Thumb.new("Cars", MOD_CAR, size, nil, nil, function(m: Model)
+			Thumb.dress(m, MOD_CAR, { color = "#2b2f38", finish = "gloss", stripe = nil } :: any, nil, { MOD_PART }, nil, nil, nil, { [MOD_SLOT] = id })
+			local keep = m:FindFirstChild(`Mod {MOD_PART}`)
+			if not keep then
+				return
+			end
+			for _, c in m:GetChildren() do
+				if c ~= keep and not c:IsA("Camera") then
+					c:Destroy()
+				end
+			end
+			-- Frame the wing: its parts' box, seen from behind and above, a little to one side.
+			local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
+			for _, d in keep:GetDescendants() do
+				if d:IsA("BasePart") then
+					local half = d.Size / 2
+					lo = lo:Min(d.Position - half)
+					hi = hi:Max(d.Position + half)
+				end
+			end
+			-- (The picture is the model's parent: this can run before Thumb.new returns.)
+			local vp = m.Parent
+			local cam = if vp and vp:IsA("ViewportFrame") then vp.CurrentCamera else nil
+			if cam and lo.X < math.huge then
+				local mid, r = (lo + hi) / 2, (hi - lo).Magnitude / 2
+				local back = m:GetPivot().LookVector
+				local dir = (-back * 1 + Vector3.new(0, 0.7, 0) + m:GetPivot().RightVector * 0.6).Unit
+				cam.CFrame = CFrame.lookAt(mid + dir * r * 3.4, mid)
+			end
+		end)
+	end
+
 	-- ── The reel's tiles ────────────────────────────────────────────────────────────────────
 	-- A tile's picture: the car itself (from the model library), or a badge for a skin, an aura or
 	-- a car whose model hasn't reached this player yet. Plain car pictures are kept for the next
@@ -824,7 +866,7 @@ function Roll.open(ctx: any): Instance
 		elseif what == "auras" then
 			a = auraArt(id, color, 60)
 		elseif what == "skins" then
-			a = skinArt(id, color, 64)
+			a = modArt(id, UDim2.fromScale(1, 1)) or skinArt(id, color, 64)
 		else
 			a = Ui.text({ Text = "🚗", TextSize = 44, Size = UDim2.new(1, 0, 1, -10) })
 		end
@@ -859,7 +901,7 @@ function Roll.open(ctx: any): Instance
 				stroke.Parent = f
 				-- The tier's colour as a pill along the bottom, with the item's "1 in X" on it.
 				local band = Ui.new("Frame", { Name = "Band", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, -10, 0, 22), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = f }, { Ui.corner(11) })
-				local odds = Ui.text({ Name = "Odds", Text = "", TextSize = 16, Stroke = 1.5, StrokeColor = Ui.BLACK, StrokeTransparency = 0.35, Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(0, 1), ZIndex = 5, Parent = band })
+				local odds = Ui.text({ Name = "Odds", Text = "", TextSize = 16, Stroke = 1.5, StrokeColor = Ui.BLACK, StrokeTransparency = 0.35, Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(0, 3), ZIndex = 5, Parent = band })
 				tile = { frame = f, stroke = stroke, band = band, odds = odds }
 				tiles[i] = tile
 			end
@@ -1063,8 +1105,11 @@ function Roll.open(ctx: any): Instance
 		elseif what == "skins" and Data.skinDef(got.model) and Thumb.has("Cars", "speedster") then
 			-- A body skin, shown on a car.
 			ok, vp = pcall(Thumb.car, "speedster", UDim2.fromScale(1, 1), { color = "#e53935", finish = "gloss", stripe = nil } :: any, nil, nil, nil, nil, got.model, nil)
+		elseif what == "skins" and Data.modSkinDef(got.model) and Thumb.has("Cars", MOD_CAR) then
+			-- A part skin: the part itself wearing it.
+			ok, vp = true, modArt(got.model, UDim2.fromScale(1, 1))
 		elseif what == "skins" then
-			-- A part skin (or the car isn't here yet): the skin's own swatch.
+			-- The car isn't here yet: the skin's own swatch.
 			ok, vp = true, skinArt(got.model, color, 108)
 			vp.Position = UDim2.fromScale(0.5, 0.5)
 		elseif Thumb.has("Cars", got.model) then
@@ -1145,9 +1190,12 @@ function Roll.open(ctx: any): Instance
 		if list.CanvasPosition.Y > 0 then
 			list.CanvasPosition = Vector2.new(0, 0)
 		end
+		-- The coin counter stays still until the reveal (a duplicate's refund gave the pull away).
+		Juice.holdMoney()
 		local ok, got = Remote.social("roll", "all", true)
 		if not alive then
 			rolling = false
+			Juice.releaseMoney()
 			return
 		end
 		if ok and type(got) == "table" then
@@ -1156,7 +1204,9 @@ function Roll.open(ctx: any): Instance
 				draw()
 			end
 			reveal(got, auto)
+			Juice.releaseMoney()
 		else
+			Juice.releaseMoney()
 			setResult(WHY[got] or "That didn't work. Try again.")
 			auto = false
 			local label = autoFace:FindFirstChild("Label") :: TextLabel?
