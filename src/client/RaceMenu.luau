@@ -582,6 +582,21 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 					Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(40, 40), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#fff3c4"), BackgroundTransparency = if night then 0.55 else 0.8, ZIndex = 0, Parent = pole }, { Ui.round() })
 				end
 			end
+			-- The road's width (part of the card's) at v, 0 at the horizon and 1 at the bottom edge. Its
+			-- far end is set so the cars, standing where the words leave room, fit inside its lanes
+			-- at a size that reads (about 46% of the card's height wide).
+			local roadTop = 0.16
+			local cardH = o.h or 150
+			local cardW = o.w or cardH * 1.7
+			local frontY = if o.carsBottom then 1 - o.carsBottom / cardH else (o.carsAt or 0.8)
+			local frontV = math.clamp((frontY - horizon) / (1 - horizon), 0.02, 0.98)
+			if o.road ~= false and o.kind ~= "podium" and #(o.cars or {}) > 0 then
+				local need = 2 * (cardH * 0.46 / 0.9) / cardW
+				roadTop = math.clamp((need - 0.94 * frontV) / (1 - frontV), 0.16, 0.7)
+			end
+			local function roadW(v: number): number
+				return roadTop + (0.94 - roadTop) * v
+			end
 			-- Ground: grass either side of a road that narrows toward the horizon.
 			local ground = Ui.new("Frame", { Name = "Ground", BorderSizePixel = 0, Position = UDim2.fromScale(0, horizon), Size = UDim2.fromScale(1, 1 - horizon), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, ZIndex = 5, Parent = face })
 			Ui.gradient(o.groundTop or (if night then "#2f5240" else "#86cf6e"), o.groundBottom or (if night then "#1a2e24" else "#4f9e45")).Parent = ground
@@ -594,7 +609,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 				local kerb = Color3.fromHex(if night then "#c9cfd8" else "#ffffff")
 				for i = 0, N - 1 do
 					local v = (i + 0.5) / N
-					local w = 0.16 + 0.78 * v
+					local w = roadW(v)
 					local yAt = UDim2.new(0.5, 0, i / N, 0)
 					local hh = UDim2.new(0, 0, 1 / N, 1)
 					local slice = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = yAt, Size = UDim2.new(w, 0, 0, 0) + hh, BorderSizePixel = 0, BackgroundColor3 = asphaltTop:Lerp(asphaltLow, v), ZIndex = 1, Parent = ground })
@@ -694,20 +709,18 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 				-- from the same eye as the road (looking down it, a little from above), so they sit in
 				-- the picture instead of being pasted on it.
 				if o.road ~= false and not podiumTop then
-					-- The first car stands at the front, a second one behind it in the other lane (a
-					-- race, not a parade); each as wide as the road there allows, kept between 40% and
-					-- 52% of the card's height so it reads on small tiles and doesn't swamp a big one.
-					local cardH = o.h or 150
-					local cardW = o.w or cardH * 1.7
-					local front = if o.carsBottom then 1 - o.carsBottom / cardH else (o.carsAt or 0.8)
+					-- In the road's lanes: the first car at the front of the right-hand lane, a second
+					-- one behind it in the left-hand lane. Each sits in the middle of its lane, as wide
+					-- as the lane allows there (no wider than 52% of the card's height; the one behind a
+					-- little smaller), seen from the scene's eye, looking down the road.
 					local back = i > 1
-					local sy = if back then math.max(horizon + 0.04, front - 0.08) else front
+					local sy = if back then horizon + math.max(0.05, (frontY - horizon) * 0.45) else frontY
 					local v = math.clamp((sy - horizon) / (1 - horizon), 0.02, 1)
-					local roadW = 0.16 + 0.78 * v
-					local cw = math.clamp(roadW / 2 * 0.94 * cardW, cardH * 0.4, cardH * 0.52) * (if back then 0.78 else 1)
-					local side = if n > 1 and back then -1 else 1
-					x = 0.5 + side * math.max(roadW / 4, cw / cardW * 0.56)
+					local lane = roadW(v) / 2
+					local cw = math.min(lane * 0.88 * cardW, cardH * 0.52 * (if back then 0.82 else 1))
 					w = cw / cardW
+					-- (Near the centre line where the lane is wide, so a big card's car stays clear of its button.)
+					x = 0.5 + (if back then -1 else 1) * math.min(lane / 2, w * 0.62 + 0.004)
 					stand = UDim2.new(x, 0, sy, 0)
 					aspect = 1.15
 					size = UDim2.fromScale(w, 1)
@@ -969,7 +982,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			-- The words sit above the button on a phone, beside it on wider screens; the cars
 			-- stand on the right, above the button.
 			local foot = if phone then PAD + BTN_H + 8 else PAD
-			local carsAt = { h = lh, w = canvasW - 2 * INSET, big = true, carsBottom = PAD + BTN_H + 6, carsH = 0.46, slots = { { x = 0.6, w = 0.24 }, { x = 0.82, w = 0.24 } }, fade = 128 }
+			local carsAt = { h = lh, w = canvasW - 2 * INSET, big = true, carsBottom = if phone then PAD + BTN_H + 6 else PAD + 6, carsH = 0.46, slots = { { x = 0.6, w = 0.24 }, { x = 0.82, w = 0.24 } }, fade = 128 }
 			local hero: { [string]: any }
 			if pick == "campaign" and list and nextRace and rv then
 				local ch = list[ci]
