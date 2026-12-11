@@ -410,81 +410,6 @@ local function flagship(model: Model, def: any, level: number, W: number, D: num
 	forecourt(model, W, D, bw, front)
 end
 
--- A merged tower (Sky Tower, Pizza Tower, Glass Tower…): still a tower, taller and grander than
--- one alone. A glass lobby with the name over the doors, then a shaft of glass floors in three
--- setbacks with corner fins, and a crown with a spire and a beacon. `single`: one tower's height,
--- so the merged one stands half as tall again.
-local function tower(model: Model, def: any, level: number, W: number, D: number, name: string, home: boolean, single: number)
-	local wall = Color3.fromHex(def.color or "#eceff1")
-	local accent = Color3.fromHex(def.roof or "#455a64")
-	local trim = trimOf(wall)
-	local gold = level >= 8
-	local bw = W - 6
-	local bd = math.clamp(D * 0.66, 20, 60)
-	local bz = -(D / 2 - 3 - bd / 2)
-	local front = bz + bd / 2
-	-- Lobby: glass bays between pillars, a canopy and the name.
-	local lobby = SHOP_FLOOR + 2
-	part(model, Vector3.new(bw + 0.6, 1, bd + 0.6), CFrame.new(0, 0.5, bz), STONE, Enum.Material.Granite)
-	part(model, Vector3.new(bw, lobby, bd), CFrame.new(0, 1 + lobby / 2, bz), trim, Enum.Material.SmoothPlastic)
-	local bays = math.max(3, math.floor(bw / 8))
-	local step = bw / bays
-	for i = 0, bays - 1 do
-		local x = -bw / 2 + step * (i + 0.5)
-		pane(model, Vector3.new(step - 1.4, lobby - 5, 0.3), CFrame.new(x, 1 + (lobby - 5) / 2 + 0.6, front + 0.2))
-	end
-	part(model, Vector3.new(bw * 0.5, 0.8, 6), CFrame.new(0, 1 + 9.5, front + 3), accent, Enum.Material.SmoothPlastic)
-	sign(model, Vector3.new(math.min(bw - 4, 40), 3.4, 0.5), CFrame.new(0, 1 + lobby - 1.9, front + 0.3), name, accent, if gold then GOLD else Color3.new(1, 1, 1))
-	-- The shaft: three setbacks, each a box of the building's colour wrapped in glass floor bands.
-	local total = math.max(single * 1.5, lobby + STOREY * 8)
-	local floors = math.max(6, math.floor((total - lobby - 12) / STOREY))
-	local tiers = { { 0.86, 0.55 }, { 0.68, 0.3 }, { 0.5, 0.15 } }
-	local y = 1 + lobby
-	local tw, td = bw, bd
-	local done = 0
-	for t, tier in tiers do
-		local n = if t == #tiers then floors - done else math.max(1, math.floor(floors * tier[2] + 0.5))
-		if n <= 0 then
-			break
-		end
-		-- Slender, even on a wide lot: no wider than about half its height.
-		local cap = math.max(26, total * 0.45)
-		tw, td = math.min(bw, cap) * tier[1], math.min(bd, cap) * tier[1]
-		local h = n * STOREY
-		part(model, Vector3.new(tw, h, td), CFrame.new(0, y + h / 2, bz), wall, Enum.Material.SmoothPlastic)
-		for f = 0, n - 1 do
-			local fy = y + f * STOREY + STOREY / 2 + 0.6
-			-- One pane a side each floor, so at night some floors glow and some don't.
-			pane(model, Vector3.new(tw - 2.4, STOREY - 3, 0.3), CFrame.new(0, fy, bz + td / 2 + 0.15))
-			pane(model, Vector3.new(tw - 2.4, STOREY - 3, 0.3), CFrame.new(0, fy, bz - td / 2 - 0.15))
-			pane(model, Vector3.new(0.3, STOREY - 3, td - 2.4), CFrame.new(tw / 2 + 0.15, fy, bz))
-			pane(model, Vector3.new(0.3, STOREY - 3, td - 2.4), CFrame.new(-tw / 2 - 0.15, fy, bz))
-		end
-		-- Corner fins up the tier and a ledge on top.
-		for _, sx in { -1, 1 } do
-			for _, sz in { -1, 1 } do
-				part(model, Vector3.new(1.4, h, 1.4), CFrame.new(sx * tw / 2, y + h / 2, bz + sz * td / 2), trim, Enum.Material.SmoothPlastic)
-			end
-		end
-		part(model, Vector3.new(tw + 1.6, 1, td + 1.6), CFrame.new(0, y + h + 0.5, bz), if gold and t == #tiers then GOLD else trim, if gold and t == #tiers then Enum.Material.Foil else Enum.Material.SmoothPlastic)
-		y += h + 1
-		done += n
-	end
-	-- The crown: a lit band, a spire and a red beacon (gold once it's high level).
-	part(model, Vector3.new(tw * 0.7, 3, td * 0.7), CFrame.new(0, y + 1.5, bz), BULB, Enum.Material.Neon)
-	part(model, Vector3.new(tw * 0.75, 1, td * 0.75), CFrame.new(0, y + 3.5, bz), trim, Enum.Material.SmoothPlastic)
-	local spire = math.clamp(total * 0.18, 10, 30)
-	part(model, Vector3.new(spire, 1.2, 1.2), CFrame.new(0, y + 4 + spire / 2, bz) * CFrame.Angles(0, 0, math.pi / 2), if gold then GOLD else Color3.fromHex("#cfd8dc"), if gold then Enum.Material.Foil else Enum.Material.Metal, { shape = Enum.PartType.Cylinder })
-	part(model, Vector3.new(1.6, 1.6, 1.6), CFrame.new(0, y + 4.5 + spire, bz), Color3.fromHex("#ff3b30"), Enum.Material.Neon, { shape = Enum.PartType.Ball })
-	if not home then
-		-- A shop's tower carries its name high up the front too.
-		local first = 1 + lobby + STOREY
-		local fw = math.min(bd, math.max(26, total * 0.45)) * tiers[1][1]
-		sign(model, Vector3.new(math.min(bw, math.max(26, total * 0.45)) * tiers[1][1] - 4, 5, 0.6), CFrame.new(0, first + STOREY * 0.5, bz + fw / 2 + 0.5), name, accent, if gold then GOLD else Color3.new(1, 1, 1))
-	end
-	forecourt(model, W, D, bw, front)
-end
-
 -- Homes that stay houses when merged become a manor; these multi-home names become an apartment
 -- block instead (data.ts levelName / growth.ts GROWTH).
 local BLOCK_NAMES = { "Apartments", "Row Houses", "Fourplex", "Lofts", "Terrace", "Court", "Lane", "Residences", "Condos", "Townhouse", "Duplex" }
@@ -530,14 +455,15 @@ end
 function Grand.build(def: any, level: number, w: number, d: number, name: string?, single: number?): Model?
 	local title = name or def.name
 	local style = Grand.style(def, title, single or 0)
-	if not style then
+	-- A tower keeps the game's own tower model, grown to the block (the Sky Tower, Pizza Tower...
+	-- exactly as designed; Kegan 2026-12-11: "it needs to be exact"). Tall buildings read right
+	-- grown; it's the low ones whose doors and fences dwarfed the townspeople.
+	if not style or style == "tower" then
 		return nil
 	end
 	local model = Instance.new("Model")
 	model.Name = `grand:{def.id}`
-	if style == "tower" then
-		tower(model, def, level, w, d, title, def.kind == "house", single or 60)
-	elseif style == "manor" then
+	if style == "manor" then
 		manor(model, def, level, w, d)
 		if def.id == "cabin" then
 			-- A log lodge: wooden walls.
