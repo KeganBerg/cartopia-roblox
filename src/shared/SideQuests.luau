@@ -1,0 +1,391 @@
+--!strict
+-- Side Quests: missions out past the mountains, in the farmland and Downtown Highvale (shared/
+-- Landscape, shared/Downtown). Plain arithmetic, so the tests and the server share it:
+-- server/SideQuests checks where players are and pays; client/SideQuests draws the quest givers,
+-- the markers and the tracker.
+--
+-- A Side Quest starts when you walk or drive up to its giver (a ❗ over their head) and is a few
+-- spots to reach in order, then back to the giver. A secret Side Quest has no giver: it starts at
+-- a clue you happen on, and each spot's note sends you to the next; the last one earns a title.
+--
+-- Rewards (Kegan, 2026-12-11, "like a daily goals chest"): each pays once, 600 coins + 200 per
+-- level; a secret one also pays 15 gems and its title. Ids are saved: never rename them.
+
+local roblox: any = (getfenv(1) :: any).game
+local Landscape = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Landscape"))
+		else (require :: any)("./Landscape")
+) :: any
+
+local SideQuests = {}
+
+SideQuests.PAY = { coins = 600, coinsPerLevel = 200, secretBucks = 15 }
+SideQuests.REACH = 16 -- studs from a spot (across the ground) that count as reaching it
+SideQuests.DONE = 99 -- the step a finished quest is on
+
+export type Step = { x: number, y: number, z: number, text: string }
+export type Quest = {
+	id: string,
+	name: string,
+	secret: boolean,
+	giver: { name: string, x: number, y: number, z: number, say: string }?,
+	steps: { Step },
+	finish: string, -- said when it's done
+	title: string?, -- a secret one's title
+}
+
+local function ground(x: number, z: number): number
+	return Landscape.sample(x, z).h
+end
+
+local function spot(x: number, z: number, text: string): Step
+	return { x = x, y = ground(x, z), z = z, text = text }
+end
+
+-- A farm's gate (where its drive meets the road) and a point in its yard, u along and v back.
+local function farmAt(f: any, u: number, v: number): (number, number)
+	return f.x + f.ax * u + f.ox * v, f.z + f.az * u + f.oz * v
+end
+
+-- The farm of a kind nearest the way (dx, dz) from the world's middle.
+local function farmToward(kind: string, dx: number, dz: number): any
+	local best, bestD = nil, -math.huge
+	for _, f in Landscape.FARMS do
+		if f.kind == kind then
+			local r = math.sqrt(f.x * f.x + f.z * f.z)
+			local d = (f.x * dx + f.z * dz) / r
+			if d > bestD then
+				best, bestD = f, d
+			end
+		end
+	end
+	return best or Landscape.FARMS[1]
+end
+
+-- A point in the middle of the field out beyond a farm, at (u, v) from its yard.
+local function field(f: any, u: number, v: number): (number, number)
+	return farmAt(f, u, v)
+end
+
+local function giverAt(f: any, name: string, say: string): any
+	local x, z = farmAt(f, 0, -44)
+	return { name = name, x = x, y = f.y, z = z, say = say }
+end
+
+local function build(): { Quest }
+	local quests: { Quest } = {}
+	local lines = Landscape.CITY_LINES
+	local cy = Landscape.CITY_Y
+	-- Downtown's corners of blocks, by line index (i, j), a little in off the street.
+	local function corner(i: number, j: number, du: number, dv: number): (number, number)
+		return lines[i] + du, lines[j] + dv
+	end
+
+	-- 1. Runaway cows: three cows got out of a dairy; find each, then tell the farmer.
+	do
+		local f = farmToward("dairy", 1, 0)
+		local ax, az = field(f, 260, 180)
+		local bx, bz = field(f, -300, 240)
+		local cx, cz = field(f, 40, 420)
+		table.insert(quests, {
+			id = "cows",
+			name = "Runaway Cows",
+			secret = false,
+			giver = giverAt(f, "Farmer Mabel", "Three of my cows pushed through the fence! Can you find them?"),
+			steps = {
+				spot(ax, az, "Daisy's mooing over by the hedgerow."),
+				spot(bx, bz, "Clover wandered off the other way."),
+				spot(cx, cz, "Last one: Biscuit, out past the far field."),
+			},
+			finish = "All three home! You're a natural farmhand.",
+		})
+	end
+	-- 2. Pie delivery: from an orchard to the fountain in Highvale Square.
+	do
+		local f = farmToward("orchard", -1, -0.2)
+		local sx, sz = (lines[1] + lines[2]) / 2 + 18, (lines[1] + lines[2]) / 2 + 18
+		table.insert(quests, {
+			id = "pie",
+			name = "Still Warm",
+			secret = false,
+			giver = giverAt(f, "Gran Otto", "My apple pie for the mayor! Get it to Highvale Square while it's warm."),
+			steps = { { x = sx, y = cy, z = sz, text = "Take the pie to the fountain in Highvale Square." } },
+			finish = "The mayor loved it. Here's a slice of the thanks.",
+		})
+	end
+	-- 3. Scarecrow hats: four hats blown off along the Farm Loop.
+	do
+		local f = farmToward("windmill", 0, 1)
+		local road = Landscape.ROADS[Landscape.FARM_ROAD]
+		local steps = {}
+		local n = #road
+		local start = 1
+		local best = math.huge
+		for i, p in road do
+			local d = (p[1] - f.x) ^ 2 + (p[2] - f.z) ^ 2
+			if d < best then
+				best, start = d, i
+			end
+		end
+		local texts = { "One hat landed down the road.", "Another, further along the loop.", "The wind took one past the bend.", "The last hat, by the verge." }
+		for k = 1, 4 do
+			local p = road[(start - 1 + k * 70) % (n - 1) + 1]
+			-- On the verge beside the road.
+			table.insert(steps, spot(p[1] + 26 * math.sign(p[1]), p[2], texts[k]))
+		end
+		table.insert(quests, {
+			id = "hats",
+			name = "Hats Off",
+			secret = false,
+			giver = giverAt(f, "Pip the Miller", "The gale blew my scarecrows' hats all down the Farm Loop!"),
+			steps = steps,
+			finish = "My scarecrows look proper again. Thank you!",
+		})
+	end
+	-- 4. Courier: three parcels to downtown doors.
+	do
+		local gx, gz = (lines[1] + lines[2]) / 2 - 30, lines[1] - 22
+		table.insert(quests, {
+			id = "courier",
+			name = "Rush Hour",
+			secret = false,
+			giver = { name = "Dex the Courier", x = gx, y = cy, z = gz, say = "I'm swamped! Three parcels, three doors downtown." },
+			steps = {
+				(function()
+					local x, z = corner(3, 2, -24, 30)
+					return { x = x, y = cy, z = z, text = "Parcel one: the green tower on 3rd." }
+				end)(),
+				(function()
+					local x, z = corner(4, 4, 30, -24)
+					return { x = x, y = cy, z = z, text = "Parcel two: deep downtown, by the tallest towers." }
+				end)(),
+				(function()
+					local x, z = corner(2, 4, -24, -30)
+					return { x = x, y = cy, z = z, text = "Last parcel: the corner shop on 2nd." }
+				end)(),
+			},
+			finish = "Every parcel on time. You should drive for us!",
+		})
+	end
+	-- 5. Hay run: bales to three farms round the loop.
+	do
+		local f = farmToward("hay", 0, -1)
+		local others = {}
+		for _, g in Landscape.FARMS do
+			if g ~= f and g.kind ~= "hay" then
+				table.insert(others, g)
+			end
+		end
+		table.sort(others, function(a, b)
+			return (a.x - f.x) ^ 2 + (a.z - f.z) ^ 2 < (b.x - f.x) ^ 2 + (b.z - f.z) ^ 2
+		end)
+		local steps = {}
+		local texts = { "First load to the neighbours.", "Next farm along wants some too.", "Last load, a bit further on." }
+		for k = 1, 3 do
+			local g = others[k * 2 - 1] or others[k]
+			local x, z = farmAt(g, 0, -44)
+			table.insert(steps, { x = x, y = g.y, z = z, text = texts[k] })
+		end
+		table.insert(quests, {
+			id = "hay",
+			name = "Hay Day",
+			secret = false,
+			giver = giverAt(f, "Farmer Juno", "Winter's here and my neighbours are short of hay. Run some over?"),
+			steps = steps,
+			finish = "Every barn's full. Good hauling!",
+		})
+	end
+	-- 6. Photo tour: the four gorges' farmland mouths.
+	do
+		local steps = {}
+		local names = { "the north gorge", "the east gorge", "the south gorge", "the west gorge" }
+		for k = 1, 4 do
+			local g = Landscape.ROADS[Landscape.FARM_ROAD + k]
+			local p = g[math.floor(#g * 0.85)]
+			table.insert(steps, { x = p[1], y = p[3], z = p[2], text = `Snap the view from {names[k]}.` })
+		end
+		local f = farmToward("barn", -1, 0)
+		table.insert(quests, {
+			id = "photos",
+			name = "Picture Perfect",
+			secret = false,
+			giver = giverAt(f, "Lu the Photographer", "I'm making a postcard set: one shot from every gorge!"),
+			steps = steps,
+			finish = "Four perfect postcards. Thank you!",
+		})
+	end
+
+	-- Secret: the crop circle. A flattened ring in a far field, a radio on a silo, a hilltop.
+	do
+		local f = farmToward("barn", 1, 1)
+		local cx, cz = field(f, 0, 330)
+		local g = farmToward("dairy", 0.3, 1)
+		local rx, rz = farmAt(g, -50, 30)
+		local hx, hz = 0, Landscape.REACH - 160
+		table.insert(quests, {
+			id = "circle",
+			name = "Strange Signals",
+			secret = true,
+			steps = {
+				spot(cx, cz, "A perfect ring pressed into the field... and static, coming from a silo nearby."),
+				spot(rx, rz, "The old radio on the silo crackles: 'highest field, north, at the world's edge'."),
+				spot(hx, hz, "Lights blink over the edge of the world, then nothing. You were here."),
+			},
+			finish = "Secret Side Quest found!",
+			title = "Stargazer",
+		})
+	end
+	-- Secret: Highvale's lost key. A note on the sign, an alley, a bench in the square.
+	do
+		-- Behind the sign in Highvale Square (shared/Downtown: at the square's +x, +z corner).
+		local mid = (lines[1] + lines[2]) / 2
+		local inner = math.abs(lines[1] - lines[2]) / 2 - 24
+		local sx, sz = mid + inner - 16 - 8, mid + inner - 16 - 8
+		local ax, az = corner(5, 3, 30, 0)
+		local bx, bz = (lines[1] + lines[2]) / 2 + 22, (lines[1] + lines[2]) / 2
+		table.insert(quests, {
+			id = "cityKey",
+			name = "The Founder's Key",
+			secret = true,
+			steps = {
+				{ x = sx, y = cy, z = sz, text = "Scratched on the back of the HIGHVALE sign: 'the key sleeps where the city ends'." },
+				{ x = ax, y = cy, z = az, text = "At the last street, a chalk arrow: 'rest where it all began'." },
+				{ x = bx, y = cy, z = bz, text = "Under the square's bench, an old brass key. The founder's!" },
+			},
+			finish = "Secret Side Quest found!",
+			title = "City Sleuth",
+		})
+	end
+	-- Secret: the lantern trail. A lantern in a hedgerow, a lonely farm, the windmill.
+	do
+		local f = farmToward("orchard", 0, -1)
+		local lx, lz = field(f, 200, 120)
+		local g = farmToward("hay", -1, 1)
+		local gx, gz = farmAt(g, 60, 50)
+		local w = farmToward("windmill", -1, -1)
+		local wx, wz = farmAt(w, 0, -30)
+		table.insert(quests, {
+			id = "lantern",
+			name = "The Lantern Trail",
+			secret = true,
+			steps = {
+				spot(lx, lz, "A lantern, still warm, left in the hedgerow. Boot prints lead off to a far farm."),
+				spot(gx, gz, "Behind the barn, the same boot prints, and a note: 'meet me where the sails turn'."),
+				{ x = wx, y = w.y, z = wz, text = "Nobody here, just the windmill creaking. The lantern's yours now." },
+			},
+			finish = "Secret Side Quest found!",
+			title = "Night Owl",
+		})
+	end
+	return quests
+end
+
+SideQuests.LIST = build()
+SideQuests.byId = {} :: { [string]: Quest }
+for _, q in SideQuests.LIST do
+	SideQuests.byId[q.id] = q
+end
+
+-- What a quest pays at a level.
+function SideQuests.reward(q: Quest, level: number): { coins: number, bucks: number? }
+	return {
+		coins = SideQuests.PAY.coins + SideQuests.PAY.coinsPerLevel * math.max(1, math.floor(level)),
+		bucks = if q.secret then SideQuests.PAY.secretBucks else nil,
+	}
+end
+
+local function near(x: number, z: number, px: number, pz: number): boolean
+	return (x - px) ^ 2 + (z - pz) ^ 2 <= SideQuests.REACH * SideQuests.REACH
+end
+
+-- One move: a player at (x, z) with progress (quest id -> step: 0 not begun, 1..n reaching step n,
+-- n + 1 heading back to the giver, DONE finished). Returns what changed: a list of
+-- { id, step (the new step), event ("start" | "step" | "back" | "finish") }. Doesn't change progress.
+export type Change = { id: string, step: number, event: string }
+function SideQuests.move(progress: { [string]: number }, x: number, z: number): { Change }
+	local out: { Change } = {}
+	for _, q in SideQuests.LIST do
+		local step = progress[q.id] or 0
+		if step >= SideQuests.DONE then
+			continue
+		end
+		local n = #q.steps
+		if step == 0 then
+			if q.giver and near(q.giver.x, q.giver.z, x, z) then
+				table.insert(out, { id = q.id, step = 1, event = "start" })
+			elseif not q.giver and near(q.steps[1].x, q.steps[1].z, x, z) then
+				-- A secret one starts at its first clue, already reached.
+				table.insert(out, { id = q.id, step = if n == 1 then SideQuests.DONE else 2, event = if n == 1 then "finish" else "step" })
+			end
+		elseif step <= n then
+			local s = q.steps[step]
+			if near(s.x, s.z, x, z) then
+				if step < n then
+					table.insert(out, { id = q.id, step = step + 1, event = "step" })
+				elseif q.giver then
+					table.insert(out, { id = q.id, step = n + 1, event = "back" })
+				else
+					table.insert(out, { id = q.id, step = SideQuests.DONE, event = "finish" })
+				end
+			end
+		elseif q.giver and near(q.giver.x, q.giver.z, x, z) then
+			table.insert(out, { id = q.id, step = SideQuests.DONE, event = "finish" })
+		end
+	end
+	return out
+end
+
+-- The player's progress as text for their "SideQuests" attribute ("cows=2,pie=99"), and back.
+function SideQuests.encode(progress: { [string]: number }): string
+	local parts = {}
+	for _, q in SideQuests.LIST do
+		local s = progress[q.id]
+		if s and s > 0 then
+			table.insert(parts, `{q.id}={s}`)
+		end
+	end
+	return table.concat(parts, ",")
+end
+
+function SideQuests.decode(text: string?): { [string]: number }
+	local out: { [string]: number } = {}
+	for id, s in string.gmatch(text or "", "([%w_]+)=(%d+)") do
+		if SideQuests.byId[id] then
+			out[id] = tonumber(s) :: number
+		end
+	end
+	return out
+end
+
+-- What a player should do next on a quest (for the tracker), or nil.
+function SideQuests.hint(q: Quest, step: number): string?
+	if step <= 0 or step >= SideQuests.DONE then
+		return nil
+	end
+	if q.secret then
+		-- What the last spot reached said: the clue to the next.
+		return q.steps[math.max(1, step - 1)].text
+	end
+	if step <= #q.steps then
+		return q.steps[step].text
+	end
+	return if q.giver then `Head back to {q.giver.name}.` else nil
+end
+
+-- Where the next marker goes, or nil.
+function SideQuests.target(q: Quest, step: number): (number?, number?, number?)
+	if step <= 0 or step >= SideQuests.DONE then
+		return nil
+	end
+	if step <= #q.steps then
+		local s = q.steps[step]
+		return s.x, s.y, s.z
+	end
+	if q.giver then
+		return q.giver.x, q.giver.y, q.giver.z
+	end
+	return nil
+end
+
+return SideQuests

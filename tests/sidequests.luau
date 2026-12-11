@@ -1,0 +1,117 @@
+--!nocheck
+-- Tests for Side Quests (shared/SideQuests, server/SideQuests): every spot is out in the farmland or
+-- downtown and reachable, quests move on in order, each pays once and only when the pay goes in.
+
+local Quests = require("../src/shared/SideQuests")
+local Server = require("../src/server/SideQuests")
+local Landscape = require("../src/shared/Landscape")
+local Downtown = require("../src/shared/Downtown")
+
+return function(test)
+	test("side quests: six with givers, three secret, each with a title", function()
+		local side, secret, ids = 0, 0, {}
+		for _, q in Quests.LIST do
+			assert(not ids[q.id], `two quests called {q.id}`)
+			ids[q.id] = true
+			if q.secret then
+				secret += 1
+				assert(q.title and not q.giver, `{q.id}: a secret quest needs a title and no giver`)
+			else
+				side += 1
+				assert(q.giver, `{q.id}: no giver`)
+			end
+			assert(#q.steps >= 1 and #q.steps <= 4, `{q.id}: {#q.steps} steps`)
+		end
+		assert(side == 6 and secret == 3, `{side} side, {secret} secret`)
+	end)
+
+	test("side quests: every spot is past the mountains, inside the world, not in a building", function()
+		local towers = {}
+		for _, s in Downtown.spots(Landscape, "winter") do
+			for _, p in s.pieces do
+				if p.n == "Shopfloor" then
+					table.insert(towers, { s.x + p.u, s.z + p.v, p.w / 2 + 3, p.d / 2 + 3 })
+				end
+			end
+		end
+		local function check(id, x, y, z)
+			local m = math.max(math.abs(x), math.abs(z))
+			assert(m > Landscape.COUNTRY + 100 and m < Landscape.REACH - 40, `{id}: spot at {x},{z} ({m})`)
+			assert(math.abs(Landscape.sample(x, z).h - y) < 1, `{id}: spot at {x},{z} isn't on the ground`)
+			for _, t in towers do
+				assert(not (math.abs(x - t[1]) < t[3] and math.abs(z - t[2]) < t[4]), `{id}: spot at {x},{z} inside a building`)
+			end
+		end
+		for _, q in Quests.LIST do
+			if q.giver then
+				check(q.id .. " giver", q.giver.x, q.giver.y, q.giver.z)
+			end
+			for i, s in q.steps do
+				check(`{q.id} {i}`, s.x, s.y, s.z)
+			end
+		end
+	end)
+
+	test("side quests: start at the giver, spots in order, back to the giver", function()
+		local q = Quests.byId.cows
+		local p = {}
+		local function at(x, z)
+			for _, c in Quests.move(p, x, z) do
+				p[c.id] = c.step
+			end
+		end
+		-- Spots out of order do nothing.
+		at(q.steps[2].x, q.steps[2].z)
+		assert((p.cows or 0) == 0, "moved on before starting")
+		at(q.giver.x, q.giver.z)
+		assert(p.cows == 1, "giver didn't start it")
+		at(q.steps[2].x, q.steps[2].z)
+		assert(p.cows == 1, "skipped a spot")
+		for i = 1, #q.steps do
+			at(q.steps[i].x, q.steps[i].z)
+		end
+		assert(p.cows == #q.steps + 1, `after the spots: {p.cows}`)
+		assert(Quests.hint(q, p.cows) == "Head back to Farmer Mabel.")
+		at(q.giver.x, q.giver.z)
+		assert(p.cows == Quests.DONE, "giver didn't finish it")
+		-- A secret one starts at its first clue.
+		local s = Quests.byId.circle
+		at(s.steps[1].x, s.steps[1].z)
+		assert(p.circle == 2, `secret after its clue: {p.circle}`)
+		assert(Quests.hint(s, 2) == s.steps[1].text)
+		assert(Quests.decode(Quests.encode(p)).circle == 2)
+	end)
+
+	test("side quests: rewards as Kegan picked, paid once, and only when the pay goes in", function()
+		local r = Quests.reward(Quests.byId.pie, 5)
+		assert(r.coins == 600 + 200 * 5 and r.bucks == nil, "side reward")
+		local s = Quests.reward(Quests.byId.lantern, 1)
+		assert(s.coins == 800 and s.bucks == 15, "secret reward")
+		local paid, open = 0, false
+		local sq = Server.new(nil, function(_, q)
+			if not open then
+				return false
+			end
+			paid += 1
+			return true
+		end)
+		sq:load(1)
+		local q = Quests.byId.pie
+		sq:touch(1, q.giver.x, q.giver.z)
+		sq:touch(1, q.steps[1].x, q.steps[1].z)
+		-- Back at the giver with the town not open: not finished, not paid.
+		sq:touch(1, q.giver.x, q.giver.z)
+		assert(paid == 0 and sq.progress[1].pie == 2, `finished without pay: {sq.progress[1].pie}`)
+		open = true
+		sq:touch(1, q.giver.x, q.giver.z)
+		assert(paid == 1 and sq.progress[1].pie == Quests.DONE, "not finished once the pay went in")
+		sq:touch(1, q.giver.x, q.giver.z)
+		sq:touch(1, q.steps[1].x, q.steps[1].z)
+		assert(paid == 1, "paid twice")
+		-- A secret one gives its title.
+		for _, st in Quests.byId.cityKey.steps do
+			sq:touch(1, st.x, st.z)
+		end
+		assert(sq:title(1) == "City Sleuth", `title {sq:title(1)}`)
+	end)
+end
