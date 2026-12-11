@@ -42,13 +42,18 @@ local STUDS = 10 -- per web unit
 local TAU = 2 * math.pi
 
 -- An uploaded picture as Roblox should ask for it (server/Sky looks up the image inside each
--- decal), or nil while it isn't uploaded.
-local function image(id: number?): string?
+-- decal), or nil while it isn't uploaded. `looked` = only once the server has looked it up: the
+-- moon and the northern lights wait for their real image rather than ask for the decal's own id,
+-- which Roblox refuses (a blank moon, an empty band that is never redrawn).
+local function image(id: number?, looked: boolean?): string?
 	if not id or id == 0 then
 		return nil
 	end
 	local found = workspace:GetAttribute(`Sky{id}`)
-	return if type(found) == "string" then found else `rbxassetid://{id}`
+	if type(found) == "string" and found ~= "" then
+		return found
+	end
+	return if looked then nil else `rbxassetid://{id}`
 end
 
 local function night(): number
@@ -98,7 +103,7 @@ local function moon(n: number)
 	local pic = nil
 	if n > 0.5 and #phases > 0 then
 		local phase = extras.moonPhase(ClockShift.now())
-		pic = image(phases[math.floor(phase * #phases + 0.5) % #phases + 1])
+		pic = image(phases[math.floor(phase * #phases + 0.5) % #phases + 1], true)
 	end
 	local want = pic or "rbxasset://sky/sun.jpg"
 	if sky.SunTextureId ~= want then
@@ -183,7 +188,7 @@ local function northernLights(t: number, n: number, w: any, walking: boolean)
 		auroraHour = extras.auroraHour(localDate())
 	end
 	local o = auroraHour * n * (if extras.skyPins:has("aurora") then 1 else extras.skyClear(w))
-	local pic = image(SkyImages.aurora)
+	local pic = image(SkyImages.aurora, true)
 	if not pic then
 		return
 	end
