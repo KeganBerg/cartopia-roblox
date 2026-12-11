@@ -378,7 +378,7 @@ local function drawMarks()
 				Parent = folder,
 			})
 			local sign = Ui.new("BillboardGui", { Adornee = part, AlwaysOnTop = true, Active = true, Size = UDim2.fromOffset(120, 46), StudsOffsetWorldSpace = Vector3.new(0, 8, 0), MaxDistance = 2000, Parent = folder })
-			local _, face = Ui.buy({ Size = UDim2.new(1, 0, 1, -4), Position = UDim2.fromOffset(0, 3), Parent = sign }, `For sale · ${Ui.compact(price)}`, if s.coins >= price then "green" else "broke", function()
+			local _, face = Ui.buy({ Size = UDim2.new(1, 0, 1, -4), Position = UDim2.fromOffset(0, 3), Parent = sign }, `For sale   ${Ui.compact(price)}`, if s.coins >= price then "green" else "broke", function()
 				Remote.act("buyPlot", px, pz)
 			end, 14)
 			local _ = face

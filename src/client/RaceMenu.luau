@@ -123,7 +123,7 @@ local function extrasFor(ctx: any, mode: string, which: any, started: any, back:
 				if not nx then
 					return nil
 				end
-				local label = if nx.challenger then `⚔️ Challenger · {money(nx.prize)}` else "↻ Rematch"
+				local label = if nx.challenger then `⚔️ Challenger   {money(nx.prize)}` else "↻ Rematch"
 				local list: { DragStrip.Button } = { { text = "Back", kind = "garage" }, { text = label, go = again("next", nil) } }
 				return list
 			end,

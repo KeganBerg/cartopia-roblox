@@ -108,20 +108,20 @@ local function refresh()
 	if info.phase == "live" then
 		local name, emoji = nameOf(info.id)
 		Ui.setText(title, `{emoji} {name}: LIVE!`)
-		local line = `{Ev.clock(info.to - t)} left · tap to join`
+		local line = `{Ev.clock(info.to - t)} left   Tap to join`
 		if info.id == "snow" and type(info.scores) == "table" and info.scores[1] then
-			line = `Top: {info.scores[1].n} ({info.scores[1].s}) · {Ev.clock(info.to - t)} left`
+			line = `Top: {info.scores[1].n} ({info.scores[1].s})   {Ev.clock(info.to - t)} left`
 		elseif info.id == "race" and type(info.heat) == "table" then
 			local left = info.heat.goAt - t
 			line = if left > 0 then `Grid open: GO in {Ev.clock(left)}` else `Race on! Next grid soon`
 		elseif info.id == "meet" and type(info.cars) == "number" then
-			line = `{info.cars} cars parked · {Ev.clock(info.to - t)} left`
+			line = `{info.cars} cars parked   {Ev.clock(info.to - t)} left`
 		end
 		Ui.setText(sub, line)
 	elseif info.phase == "soon" then
 		local name, emoji = nameOf(info.id)
 		Ui.setText(title, `{emoji} {name}`)
-		Ui.setText(sub, `Starts in {Ev.clock(info.from - t)} · tap to go`)
+		Ui.setText(sub, `Starts in {Ev.clock(info.from - t)}   Tap to go`)
 	else
 		local name, emoji = nameOf(info.nextId)
 		Ui.setText(title, `{emoji} Next: {name}`)

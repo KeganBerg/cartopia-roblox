@@ -156,6 +156,21 @@ function Translate.lookup(c: Compiled, text: string): string?
 	return out
 end
 
+-- Kegan: no "·" dots between the parts of a line ("Chapter 2 · Back Streets"). The web's words
+-- and the dictionaries still join parts with them (lookup splits on them), so the game's screens
+-- turn each into a plain gap as they draw (client/Lang): "Chapter 2   Back Streets".
+local DOT = "\xC2\xB7"
+Translate.GAP = "   "
+function Translate.nodots(text: string): string
+	if not string.find(text, DOT, 1, true) then
+		return text
+	end
+	local out = string.gsub(text, " *\xC2\xB7 *", Translate.GAP)
+	out = string.gsub(out, "^%s+", "")
+	out = string.gsub(out, "%s+$", "")
+	return out
+end
+
 -- Translate keeping one leading and one trailing space if the text had them.
 function Translate.text(c: Compiled, raw: string): string?
 	local text = string.gsub(string.gsub(raw, "%s+", " "), "^ ", "")
