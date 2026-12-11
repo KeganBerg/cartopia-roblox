@@ -1040,7 +1040,7 @@ function Cars.open(ctx: any, tab: any): Instance
 				elseif def.rescueOnly and store.hasRusty(store.useGame.getState()) then
 					ctx.open("rescue")
 				else
-					ctx.toast(`{def.name}: {data.carSource(def).text}`)
+					ctx.toast(`{def.name}: {Collection.where(def)}`)
 				end
 			end)
 		elseif current == "crates" then

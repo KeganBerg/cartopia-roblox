@@ -32,5 +32,6 @@ return {
 		lock = Vector2.new(134, 398),
 		bolt = Vector2.new(266, 398),
 		check = Vector2.new(398, 398),
+		trophy = Vector2.new(530, 398),
 	},
 }
