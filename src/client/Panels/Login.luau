@@ -189,7 +189,15 @@ function Login.open(ctx: any, arg: any?): Instance
 					end
 				end
 			end
-			Ui.text({ Name = "Tick", Text = "✔", TextSize = 64, TextColor3 = Ui.WHITE, Stroke = 4, StrokeColor = Color3.fromHex("#1d6b22"), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 44 + picSize / 2), Size = UDim2.fromOffset(80, 70), ZIndex = 8, Parent = face })
+			-- The tick hangs below the card (Kegan: over the prize it looked odd), leaving the prize clear.
+			local tick = Ui.new("Frame", { Name = "Tick", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, 10), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = Ui.WHITE, ZIndex = 8, Parent = face }, {
+				Ui.round(),
+				Ui.stroke(3, INK),
+			})
+			local mark = Icons.picture("check", tick, 36)
+			mark.AnchorPoint = Vector2.new(0.5, 0.5)
+			mark.Position = UDim2.fromScale(0.5, 0.5)
+			mark.ZIndex = 9
 		elseif today then
 			-- The prize bobs and tilts; the card itself stays put (no fighting the press).
 			local home = pic.Position
