@@ -471,6 +471,21 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local function scene(face: GuiObject, o: { [string]: any })
 			local night = o.night == true
 			local horizon = o.horizon or 0.6
+			-- The road's width (part of the card's) at v, 0 at the horizon and 1 at the bottom edge. Its
+			-- far end is set so the cars, standing where the words leave room, fit inside its lanes
+			-- at a size that reads (about 46% of the card's height wide).
+			local roadTop = 0.16
+			local cardH = o.h or 150
+			local cardW = o.w or cardH * 1.7
+			local frontY = if o.carsBottom then 1 - o.carsBottom / cardH else (o.carsAt or 0.8)
+			local frontV = math.clamp((frontY - horizon) / (1 - horizon), 0.02, 0.98)
+			if o.road ~= false and o.kind ~= "podium" and #(o.cars or {}) > 0 then
+				local need = 2 * (cardH * 0.46 / 0.9) / cardW
+				roadTop = math.clamp((need - 0.94 * frontV) / (1 - frontV), 0.16, 0.7)
+			end
+			local function roadW(v: number): number
+				return roadTop + (0.94 - roadTop) * v
+			end
 			-- Everything in the picture sits in one layer under the tile's words, with its own
 			-- explicit order (sky, hills, ground, cars, shade) so no two pieces tie.
 			local tileFace = face
@@ -561,8 +576,13 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 						x += bw
 					end
 				end
-				-- A pavement kerb along the foot of the buildings.
-				Ui.new("Frame", { Name = "Pavement", Position = UDim2.fromScale(0, horizon + 0.02), Size = UDim2.new(1, 0, 0, 3), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex(if night then "#555a70" else "#eee4d2"), ZIndex = 9, Parent = face })
+				-- A pavement kerb along the foot of the buildings, either side of the road (it stops
+				-- where the road meets it, and sits behind the cars).
+				local kerbY = horizon + 0.02
+				local gap = roadW(0.02 / (1 - horizon)) / 2
+				for _, side in { 0, 1 } do
+					Ui.new("Frame", { Name = "Pavement", AnchorPoint = Vector2.new(side, 0), Position = UDim2.fromScale(side, kerbY), Size = UDim2.new(0.5 - gap, 0, 0, 3), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex(if night then "#555a70" else "#eee4d2"), ZIndex = 6, Parent = face })
+				end
 			elseif o.kind == "stadium" then
 				-- A grandstand along the horizon: a roof, three tiers of crowd, floodlights at the ends.
 				local standTop = horizon - 0.15
@@ -581,21 +601,6 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 					Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(16, 7), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#fff7d1"), Parent = pole }, { Ui.corner(2), Ui.stroke(1.5, Color3.fromHex("#2c3348")) })
 					Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(40, 40), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#fff3c4"), BackgroundTransparency = if night then 0.55 else 0.8, ZIndex = 0, Parent = pole }, { Ui.round() })
 				end
-			end
-			-- The road's width (part of the card's) at v, 0 at the horizon and 1 at the bottom edge. Its
-			-- far end is set so the cars, standing where the words leave room, fit inside its lanes
-			-- at a size that reads (about 46% of the card's height wide).
-			local roadTop = 0.16
-			local cardH = o.h or 150
-			local cardW = o.w or cardH * 1.7
-			local frontY = if o.carsBottom then 1 - o.carsBottom / cardH else (o.carsAt or 0.8)
-			local frontV = math.clamp((frontY - horizon) / (1 - horizon), 0.02, 0.98)
-			if o.road ~= false and o.kind ~= "podium" and #(o.cars or {}) > 0 then
-				local need = 2 * (cardH * 0.46 / 0.9) / cardW
-				roadTop = math.clamp((need - 0.94 * frontV) / (1 - frontV), 0.16, 0.7)
-			end
-			local function roadW(v: number): number
-				return roadTop + (0.94 - roadTop) * v
 			end
 			-- Ground: grass either side of a road that narrows toward the horizon.
 			local ground = Ui.new("Frame", { Name = "Ground", BorderSizePixel = 0, Position = UDim2.fromScale(0, horizon), Size = UDim2.fromScale(1, 1 - horizon), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, ZIndex = 5, Parent = face })
