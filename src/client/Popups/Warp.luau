@@ -21,22 +21,33 @@ local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local Warp = {}
 
 local RADIUS = 16 -- how close to a pad's middle counts as on it (its disc is 18 across)
-local LEAVE = 26 -- how far to get off it before it can open again
+-- How far from a pad's middle to step before it can open again: just off its disc (it was 26, a
+-- good few steps past the rim, so walking off and back on did nothing; Kegan, 2026-12-11).
+local LEAVE = RADIUS + 3
 local ANIMATE = 700 -- pads further than this from the camera keep still
 local ROW_H = 80
 local MAX_FRIENDS = 30
 
 type Pad = { model: Model, at: Vector3, halos: { { model: Model, base: CFrame, speed: number, phase: number } }, portal: BasePart? }
 
-local function pads(): { Pad }
+-- The pads in the world, keeping the entries in `have` (a halo's resting pivot is read once, before
+-- it starts to spin) and adding any that have arrived since.
+local function pads(have: { Pad }?): { Pad }
 	local out: { Pad } = {}
+	local known: { [Instance]: boolean } = {}
+	for _, p in have or {} do
+		if p.model.Parent then
+			table.insert(out, p)
+			known[p.model] = true
+		end
+	end
 	local world = workspace:FindFirstChild("World")
 	local folder = world and world:FindFirstChild("Warps")
 	if not folder then
 		return out
 	end
 	for _, m in folder:GetChildren() do
-		if m:IsA("Model") and m.PrimaryPart then
+		if m:IsA("Model") and m.PrimaryPart and not known[m] then
 			local pad: Pad = { model = m, at = m.PrimaryPart.Position, halos = {}, portal = m:FindFirstChild("Portal") :: BasePart? }
 			for h = 1, 3 do
 				local halo = m:FindFirstChild(`Halo{h}`)
@@ -85,12 +96,20 @@ end
 
 function Warp.start(ctx: any)
 	local me = Players.LocalPlayer
+	-- The world's pads arrive as it streams in (some may come after this starts): looked for again
+	-- every couple of seconds while any are missing.
 	local all = pads()
-	if #all == 0 then
-		-- The world may still be streaming in.
-		task.delay(3, function()
-			all = pads()
-		end)
+	local lastLook = os.clock()
+	local function lookAgain(t: number)
+		if t - lastLook < 2 then
+			return
+		end
+		lastLook = t
+		local world = workspace:FindFirstChild("World")
+		local folder = world and world:FindFirstChild("Warps")
+		if folder and #folder:GetChildren() ~= #all then
+			all = pads(all)
+		end
 	end
 	local open: Instance? = nil
 	local busy = false
@@ -144,11 +163,7 @@ function Warp.start(ctx: any)
 	end
 
 	-- Warps to a town: a player's id, or "home".
-	local function go(to: number | string, name: string?)
-		if busy then
-			return
-		end
-		busy = true
+	local function travel(to: number | string, name: string?)
 		if open then
 			open:Destroy()
 			open = nil
@@ -190,6 +205,23 @@ function Warp.start(ctx: any)
 		task.wait(0.15)
 		pcall(Sfx.unlock)
 		swirl(false)
+	end
+
+	-- Anything going wrong on the way (the server not answering, a camera hiccup) must never leave
+	-- the pad and the WARP button stuck busy for the rest of the visit.
+	local function go(to: number | string, name: string?)
+		if busy then
+			return
+		end
+		busy = true
+		local ok, err = pcall(travel, to, name)
+		if not ok then
+			warn(`[Cartopia] warp: {err}`)
+			if swirlGui then
+				pcall(swirl, false)
+			end
+			quietUntil = os.clock() + 1
+		end
 		busy = false
 	end
 
@@ -343,6 +375,7 @@ function Warp.start(ctx: any)
 		if #all == 0 then
 			if t - last >= 0.2 then
 				last = t
+				lookAgain(t)
 				showButton()
 			end
 			return
@@ -367,6 +400,7 @@ function Warp.start(ctx: any)
 			return
 		end
 		last = t
+		lookAgain(t)
 		showButton()
 		wire()
 		local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
