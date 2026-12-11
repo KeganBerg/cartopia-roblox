@@ -82,6 +82,10 @@ Ui.COLORS = {
 
 function Ui.new(class: string, props: { [string]: any }, children: { any }?): any
 	local inst = Instance.new(class)
+	-- A text left unset would read Roblox's "Label" / "Button" in the game.
+	if inst:IsA("TextLabel") or inst:IsA("TextButton") then
+		(inst :: any).Text = ""
+	end
 	for k, v in props do
 		if k ~= "Parent" then
 			(inst :: any)[k] = v
@@ -141,6 +145,7 @@ local OWN = { Body = true, Weight = true, Stroke = true, StrokeColor = true, Str
 function Ui.text(props: { [string]: any }): TextLabel
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
+	l.Text = "" -- never Roblox's default "Label"
 	l.FontFace = if props.Body then (if props.Weight == "heavy" then Ui.HEAVY else Ui.BODY) else Ui.DISPLAY
 	l.TextColor3 = Ui.WHITE
 	l.TextSize = 16

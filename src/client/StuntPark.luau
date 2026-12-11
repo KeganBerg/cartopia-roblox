@@ -77,6 +77,9 @@ local function label(parent: Instance, name: string, size: UDim2, pos: UDim2, te
 	l.BackgroundTransparency = 1
 	l.FontFace = Ui.DISPLAY
 	l.TextColor3 = color or Color3.new(1, 1, 1)
+	-- Empty until there's something to say: a new TextLabel reads "Label" (the stunt chain's two
+	-- lines showed LABEL / LABEL on driving into the park, Kegan 2026-12-11).
+	l.Text = ""
 	if textSize then
 		l.TextSize = textSize
 	else

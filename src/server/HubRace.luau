@@ -1,8 +1,10 @@
 --!strict
--- The Hub Grand Prix's races (server/HubEvents runs them; shared/HubEvents has the route, the grid
--- and the heats). A heat opens the grid behind the START arch; a player who stops their car on it
--- joins. At GO everyone on the grid starts together and drives through the glowing checkpoints in
--- order; places go by who crosses the finish first. Score only: no money, gems or XP.
+-- The Hub Grand Prix's races (server/HubEvents runs them; shared/HubEvents has the route and the
+-- grid). While the event's on, the grid behind the START arch waits for a car: the first one to
+-- stop on it starts the countdown (Ev.COUNT s, others can join), then everyone on the grid starts
+-- together and drives through the glowing checkpoints in order; places go by who crosses the
+-- finish first. When they're all in (or out), the grid waits again, so one player alone can race
+-- straight away. Score only: no money, gems or XP.
 --
 -- The server keeps the time from where it sees each car (tick, ten times a second), as
 -- server/Trials does. Racers see it through the same Trial events and client/Trials (rings, the
@@ -27,6 +29,13 @@ HubRace.JUMP = 400
 HubRace.FASTEST = 105 * 1.15
 HubRace.TOP = 8
 
+HubRace.COUNT = 15 -- the countdown the first car on the grid starts (s)
+HubRace.RUN = 170 -- a race is called off this long after GO (s)
+
+-- A heat: the grid opens at start; goAt and stop are set when the first car stops on it. No new
+-- countdown starts after closeAt (the event's end).
+export type Heat = { start: number, goAt: number?, stop: number?, closeAt: number? }
+
 type Racer = { name: string, phase: string, next: number, lastAt: number, x: number?, z: number?, ms: number? }
 
 export type HubRace = typeof(setmetatable(
@@ -35,7 +44,7 @@ export type HubRace = typeof(setmetatable(
 		info: { name: string, color: string },
 		points: { any },
 		onGrid: (x: number, z: number) -> boolean,
-		heat: { start: number, goAt: number, stop: number }?,
+		heat: Heat?,
 		racers: { [number]: Racer },
 		finished: { { id: number, name: string, ms: number, place: number } },
 		dnf: { [number]: boolean }, -- left this heat: can't join it again
@@ -78,9 +87,9 @@ function HubRace.wire(self: HubRace): { any }
 	return out
 end
 
--- Starts a heat (shared/HubEvents.heats); any racers of the last one still out are sent "cancel".
--- Returns { [userId] = events }.
-function HubRace.open(self: HubRace, heat: { start: number, goAt: number, stop: number }): { [number]: { any } }
+-- Opens the grid for a new heat; any racers of the last one still out are sent "cancel". (A heat
+-- given its goAt counts down to it from the start.) Returns { [userId] = events }.
+function HubRace.open(self: HubRace, heat: Heat): { [number]: { any } }
 	local out = self:close("time")
 	self.heat = heat
 	self.racers = {}
@@ -98,6 +107,24 @@ function HubRace.close(self: HubRace, why: string): { [number]: { any } }
 	self.racers = {}
 	self.heat = nil
 	return out
+end
+
+-- Whether a car stopping on the grid now joins.
+function HubRace.gridOpen(self: HubRace, now: number): boolean
+	local heat = self.heat
+	if not heat then
+		return false
+	end
+	if heat.goAt then
+		return now < heat.goAt
+	end
+	return heat.closeAt == nil or now + HubRace.COUNT <= heat.closeAt
+end
+
+-- Whether the heat's cars are off (GO has gone).
+function HubRace.racing(self: HubRace, now: number): boolean
+	local heat = self.heat
+	return heat ~= nil and heat.goAt ~= nil and now >= heat.goAt
 end
 
 function HubRace.running(self: HubRace, userId: number): boolean
@@ -162,8 +189,13 @@ function HubRace.tick(self: HubRace, userId: number, name: string, x: number, z:
 	end
 	local r = self.racers[userId]
 	if not r then
-		-- Joining: the grid's open, a car stopped on it, not out of this heat already.
-		if now < heat.goAt and driving and speed < HubRace.STOP and self.onGrid(x, z) and not self.dnf[userId] then
+		-- Joining: the grid's open, a car stopped on it, not out of this heat already. The first
+		-- one starts the countdown.
+		if self:gridOpen(now) and driving and speed < HubRace.STOP and self.onGrid(x, z) and not self.dnf[userId] then
+			if not heat.goAt then
+				heat.goAt = now + HubRace.COUNT
+				heat.stop = now + HubRace.COUNT + HubRace.RUN
+			end
 			self.racers[userId] = { name = name, phase = "count", next = 1, lastAt = now, x = x, z = z }
 			table.insert(out, { op = "count", route = self.route.id, info = self.info, goAt = heat.goAt, points = self:wire() })
 		end
@@ -179,8 +211,10 @@ function HubRace.tick(self: HubRace, userId: number, name: string, x: number, z:
 		cancel(self, userId, "warp", out)
 		return out
 	end
+	local goAt = heat.goAt :: number
+	local stop = heat.stop or goAt + HubRace.RUN
 	if r.phase == "count" then
-		if now < heat.goAt then
+		if now < goAt then
 			-- Driving off the grid before GO: out (they can't rejoin this heat).
 			if not self.onGrid(x, z) then
 				cancel(self, userId, "false", out)
@@ -188,10 +222,10 @@ function HubRace.tick(self: HubRace, userId: number, name: string, x: number, z:
 			return out
 		end
 		r.phase = "run"
-		r.lastAt = heat.goAt
-		table.insert(out, { op = "go", route = self.route.id, startAt = heat.goAt, n = #self.points })
+		r.lastAt = goAt
+		table.insert(out, { op = "go", route = self.route.id, startAt = goAt, n = #self.points })
 	end
-	if now >= heat.stop then
+	if now >= stop then
 		cancel(self, userId, "time", out)
 		return out
 	end
@@ -208,7 +242,7 @@ function HubRace.tick(self: HubRace, userId: number, name: string, x: number, z:
 		if not TrialRoutes.passed(px, pz, x, z, p.x, p.z, TrialRoutes.RADIUS) then
 			break
 		end
-		local ms = (now - heat.goAt) * 1000
+		local ms = (now - goAt) * 1000
 		r.lastAt = now
 		if r.next == #self.points then
 			-- The finish: a time quicker than any car could drive doesn't count.

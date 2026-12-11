@@ -21,6 +21,7 @@ local StuntPark = require(Shared:WaitForChild("StuntPark")) :: any
 local SoccerField = require(Shared:WaitForChild("SoccerField")) :: any
 local MotorRow = require(Shared:WaitForChild("MotorRow")) :: any
 local HubEvents = require(Shared:WaitForChild("HubEvents")) :: any
+local RoadClear = require(Shared:WaitForChild("RoadClear")) :: any
 
 local TrialScenery = {}
 
@@ -435,12 +436,19 @@ local function buildChunk(c: Chunk, top: number, half: number, pitch: number, fo
 			local v = if alongX then p.X else p.Z
 			if not crossing(v, pitch, half + 30) and not blocked(p.X, p.Z, 10) then
 				local r = rng:NextNumber()
+				local name, scale
 				if r < 0.55 then
-					plant(m, "bush", p, rng:NextNumber(0, 6.28), rng:NextNumber(2, 3.2))
+					name, scale = "bush", rng:NextNumber(2, 3.2)
 				elseif r < 0.8 then
-					plant(m, `tuft:{rng:NextInteger(1, 5)}`, p, rng:NextNumber(0, 6.28), 3)
+					name, scale = `tuft:{rng:NextInteger(1, 5)}`, 3
 				else
-					plant(m, `rock:{rng:NextInteger(1, 3)}`, p, rng:NextNumber(0, 6.28), rng:NextNumber(1, 1.8))
+					name, scale = `rock:{rng:NextInteger(1, 3)}`, rng:NextNumber(1, 1.8)
+				end
+				local turn = rng:NextNumber(0, 6.28)
+				-- Its whole spread kept off this road's kerb and every other road, lane and car
+				-- park in the world (shared/RoadClear).
+				if not RoadClear.blocked(p.X, p.Z, RoadClear.spread(name, scale) + 1) then
+					plant(m, name, p, turn, scale)
 				end
 			end
 			u += rng:NextNumber(22, 38)
@@ -456,7 +464,12 @@ local function buildChunk(c: Chunk, top: number, half: number, pitch: number, fo
 				if not crossing(v, pitch, half + out + 10) and not blocked(p.X, p.Z, 14) then
 					-- (More evergreens in winter, when the oaks are bare.)
 					local pine = rng:NextNumber() < (if Catalog.SEASON == "winter" then (if row == 1 then 0.6 else 0.3) else (if row == 1 then 0.3 else 0))
-					plant(m, if pine then "pine@1" else "tree@1", p - Vector3.new(0, 0.5, 0), rng:NextNumber(0, 6.28), if pine then rng:NextNumber(2.4, 3.4) else rng:NextNumber(1.6, 2.4))
+					local turn = rng:NextNumber(0, 6.28)
+					local scale = if pine then rng:NextNumber(2.4, 3.4) else rng:NextNumber(1.6, 2.4)
+					-- Its whole crown (about 6.6 studs round at scale 1) off every road.
+					if not RoadClear.blocked(p.X, p.Z, RoadClear.spread(if pine then "pine@1" else "tree@1", scale) + 2) then
+						plant(m, if pine then "pine@1" else "tree@1", p - Vector3.new(0, 0.5, 0), turn, scale)
+					end
 				end
 				t += gap
 			end
