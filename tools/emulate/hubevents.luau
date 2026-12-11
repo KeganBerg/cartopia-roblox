@@ -69,6 +69,28 @@ roblox.implementMethod("Workspace", "GetServerTimeNow", function()
 end)
 local now = NOW
 
+-- The Grand Prix waiting for a car: the banner near the arch, the amber lights sweeping.
+game.Workspace:SetAttribute("HubEvent", serde.encode("json", { id = "race", phase = "live", from = now - 60, to = now + 540, nextId = "snow", nextAt = now + 1140, heat = { n = 0, open = true }, fight = "Snowball Fight", icon = "❄️" }))
+CEv._preview(false)
+CEv._previewBanner(0, -150, true)
+fs.writeFile("build/hubevents-wait-gui.json", serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))
+-- Counting down (someone else started it): GO in 9.
+game.Workspace:SetAttribute("HubEvent", serde.encode("json", { id = "race", phase = "live", from = now - 60, to = now + 540, nextId = "snow", nextAt = now + 1140, heat = { n = 1, open = true, goAt = now + 9, stop = now + 179 }, fight = "Snowball Fight", icon = "❄️" }))
+CEv._preview(false)
+CEv._previewBanner(0, -500, true)
+fs.writeFile("build/hubevents-count-gui.json", serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))
+CEv._previewBanner(0, 2000, true)
+-- The start lights mid-countdown (3 red), both faces.
+local arch = world:FindFirstChild("RaceArch")
+for i = 1, 5 do
+	for _, n in { `Light{i}`, `LightB{i}` } do
+		local l = arch and arch:FindFirstChild(n)
+		if l then
+			l.Color = if i <= 3 then roblox.Color3.fromRGB(255, 42, 58) else roblox.Color3.fromRGB(58, 13, 18)
+		end
+	end
+end
+
 -- The race's grid: joined, GO in 0:32.
 local race = HubRace.new(Ev.RACE, World.PITCH, Ev.onGrid)
 race:open({ start = now - 13, goAt = now + 32, stop = now + 177 })
@@ -111,5 +133,8 @@ local function cam(name, from, at, fov)
 	fs.writeFile(`build/hubevents-{name}-cam.json`, serde.encode("json", { from = { from.X, from.Y, from.Z }, at = { at.X, at.Y, at.Z }, fov = fov, far = 12000 }))
 end
 cam("grid", Vector3.new(0, 16, -300), Vector3.new(0, 14, -440), 70)
+cam("outside", Vector3.new(0, 14, -520), Vector3.new(0, 18, -330), 70)
+cam("hubside", Vector3.new(0, 16, -165), Vector3.new(0, 18, -330), 70)
+cam("paint", Vector3.new(0, 90, -170), Vector3.new(0, 0, -268), 60)
 cam("fight", Vector3.new(30, 9, 175), Vector3.new(0, 6, 60), 70)
 print(`hubevents: {#parts} parts`)
