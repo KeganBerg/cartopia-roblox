@@ -20,6 +20,7 @@ local Ev = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HubEve
 local Motion = require(script.Parent.Motion)
 local Ui = require(script.Parent.Ui)
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
+local Trials = require(script.Parent.Trials) :: any
 
 local HubEvents = {}
 
@@ -31,6 +32,8 @@ local pill: Frame? = nil
 local title: TextLabel? = nil
 local sub: TextLabel? = nil
 local throwButton: Frame? = nil
+local raceBanner: Frame? = nil
+local raceLine: TextLabel? = nil
 local lastThrow = 0
 
 local function root(): Instance?
@@ -128,8 +131,14 @@ local function refresh()
 		if info.id == "snow" and type(info.scores) == "table" and info.scores[1] then
 			line = `Top: {info.scores[1].n} ({info.scores[1].s})   {Ev.clock(info.to - t)} left`
 		elseif info.id == "race" and type(info.heat) == "table" then
-			local left = info.heat.goAt - t
-			line = if left > 0 then `Grid open: GO in {Ev.clock(left)}` else `Race on! Next grid soon`
+			local goAt = info.heat.goAt
+			if type(goAt) ~= "number" then
+				line = "Stop in the box at the START arch!"
+			elseif goAt > t then
+				line = `GO in {math.ceil(goAt - t)}! Join now`
+			else
+				line = "Race on! Next one right after"
+			end
 		elseif info.id == "meet" and type(info.cars) == "number" then
 			line = `{info.cars} cars parked   {Ev.clock(info.to - t)} left`
 		end
@@ -152,6 +161,56 @@ local function refresh()
 			stroke.Color = if live then Color3.fromHex("#ffd23f") else Color3.new(0, 0, 0)
 		end
 	end
+end
+
+-- ---------- The Grand Prix banner ----------
+-- Near the START arch while the Grand Prix is on (and this player isn't racing): a big banner
+-- at the top saying what to do, so nobody has to guess.
+
+local function setRaceBanner(text: string?)
+	if not text then
+		if raceBanner then
+			raceBanner:Destroy()
+			raceBanner, raceLine = nil, nil
+		end
+		return
+	end
+	if not raceBanner then
+		local r = root()
+		if not r then
+			return
+		end
+		local shadow, face = Ui.shadowed({
+			Name = "RaceHint",
+			ZIndex = 38,
+			AnchorPoint = Vector2.new(0.5, 0),
+			-- Under the event pill (top left), so they never overlap on a phone.
+			Position = UDim2.new(0.5, 0, 0, 192),
+			Size = UDim2.new(0.9, 0, 0, 64),
+			Parent = r,
+		}, { radius = 18, stroke = 2.5, drop = 4, dark = 0.3, color = Ui.WHITE })
+		local cap = Instance.new("UISizeConstraint")
+		cap.MaxSize = Vector2.new(680, 64)
+		cap.Parent = shadow
+		Ui.gradient("#ff5c76", "#c81e3c").Parent = face
+		raceLine = Ui.text({ Text = "", TextSize = 24, TextWrapped = true, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 1, -12), Stroke = 2, Shadow = 2, ZIndex = 39, Parent = face })
+		raceBanner = shadow
+		Motion.pop(shadow)
+	end
+	if raceLine then
+		Ui.setText(raceLine, text)
+	end
+end
+
+local function updateRaceBanner()
+	local character = player.Character
+	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not hrp then
+		setRaceBanner(nil)
+		return
+	end
+	local p = hrp.Position
+	setRaceBanner(Ev.raceHint(info, p.X, p.Z, player:GetAttribute("Driving") == true, Trials.active(), workspace:GetServerTimeNow()))
 end
 
 -- ---------- Throwing ----------
@@ -405,6 +464,12 @@ function HubEvents._preview(button: boolean)
 	end
 end
 
+-- (tools/emulate/hubevents.luau: the Grand Prix banner for a player at (x, z).)
+function HubEvents._previewBanner(x: number, z: number, driving: boolean)
+	readInfo()
+	setRaceBanner(Ev.raceHint(info, x, z, driving, Trials.active(), workspace:GetServerTimeNow()))
+end
+
 function HubEvents.start()
 	task.spawn(function()
 		local remotes = ReplicatedStorage:WaitForChild("Cartopia")
@@ -444,6 +509,7 @@ function HubEvents.start()
 		safe(function()
 			refresh()
 			setThrowButton(canThrow())
+			updateRaceBanner()
 		end)
 	end)
 end
