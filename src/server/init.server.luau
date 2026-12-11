@@ -2325,6 +2325,32 @@ do
 			end
 			return got
 		end,
+		-- The roll's cars and skins this player owns (Collector luck), read from their open town.
+		owned = function(userId: number): { string }
+			local s = towns.states[userId]
+			local out = {}
+			if type(s) ~= "table" then
+				return out
+			end
+			local seen = {}
+			for _, c in s.cars or {} do
+				if type(c) == "table" and type(c.model) == "string" and not seen[c.model] and RollOdds.tierOf(c.model) then
+					seen[c.model] = true
+					table.insert(out, "cars:" .. c.model)
+				end
+			end
+			local okA, skins = pcall(data.ownedSkins, s)
+			local okB, modSkins = pcall(data.ownedModSkins, s)
+			for _, list in { if okA then skins else {}, if okB then modSkins else {} } do
+				for _, id in list or {} do
+					if type(id) == "string" and not seen["s:" .. id] and RollOdds.tierOf(id, "skins") then
+						seen["s:" .. id] = true
+						table.insert(out, "skins:" .. id)
+					end
+				end
+			end
+			return out
+		end,
 		-- Golden Keys found (and the Key Master title), friends or crewmates here, a hub event on.
 		extras = function(userId: number): any
 			local player = Players:GetPlayerByUserId(userId)
@@ -2405,6 +2431,10 @@ do
 		end
 		if type(before.level) == "number" and type(after.level) == "number" and after.level > before.level and after.level - before.level <= Generous.GIFT_MAX_JUMP then
 			rolls:levelUp(userId, before.level, after.level)
+		end
+		-- A race won: a Lucky Potion (up to 3 a day).
+		if type(before.racesWon) == "number" and type(after.racesWon) == "number" and after.racesWon == before.racesWon + 1 then
+			rolls:raceWin(userId)
 		end
 	end
 	-- Time played: a roll every 30 seconds (checked every 5), and a write every few minutes.

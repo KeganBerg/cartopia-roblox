@@ -68,7 +68,7 @@ local function core(rolls, id)
 	local l = rolls:luckOf(id)
 	local v = 1
 	for _, b in l.bits do
-		if b.id ~= "login" and b.id ~= "streak" then
+		if b.id ~= "login" and b.id ~= "streak" and b.id ~= "rookie" and b.id ~= "session" and b.id ~= "rank" and b.id ~= "collector" then
 			v *= b.luck
 		end
 	end
@@ -301,7 +301,7 @@ return function(test)
 		assert(f.rolls:info(1).login == 1, "a missed day starts again")
 	end)
 
-	test("rolls: the Lucky Meter makes the 300th dry roll Epic or rarer", function()
+	test("rolls: the Lucky Meter makes the 200th dry roll Epic or rarer (an old 300 counts as full)", function()
 		local f = fake({ stored = { [1] = { rolls = 5, dry = 300 } } })
 		f.rolls:join(1)
 		local r = f.rolls:roll(1)
@@ -519,5 +519,114 @@ return function(test)
 		local p = f.rolls:roll(1, "all")
 		assert(p.kind == "cars" and p.pity and p.x >= 2500, "meter: an Epic-or-rarer car")
 		assert(f.rolls:info(1).dry == 0, "meter emptied")
+	end)
+
+	test("rolls: Rookie Luck x2 for a new player's first 2 hours, not for an old record", function()
+		local f = fake()
+		f.rolls:join(1)
+		local function has(id)
+			for _, b in f.rolls:luckOf(1).bits do
+				if b.id == id then
+					return b.luck
+				end
+			end
+			return nil
+		end
+		expectEq(has("rookie"), 2, "rookie on")
+		assert(f.rolls:info(1).left.rookie == RollOdds.ROOKIE_SECONDS, "countdown shown")
+		for _ = 1, 1440 do
+			f.rolls:tick(5)
+		end
+		expectEq(has("rookie"), nil, "rookie over after 2 hours")
+		local g = fake({ stored = { [1] = { rolls = 5, total = 40 } } })
+		g.rolls:join(1)
+		for _, b in g.rolls:luckOf(1).bits do
+			assert(b.id ~= "rookie", "an existing player is past Rookie Luck")
+		end
+	end)
+
+	test("rolls: Stay Lucky grows 10% every 10 minutes this visit to x1.5, and starts over", function()
+		expectEq(RollOdds.sessionLuck(0), 1)
+		expectEq(RollOdds.sessionLuck(599), 1)
+		assert(math.abs(RollOdds.sessionLuck(600) - 1.1) < 1e-9, "10 min")
+		assert(math.abs(RollOdds.sessionLuck(99999) - 1.5) < 1e-9, "capped")
+		local f = fake({ stored = { [1] = { rolls = 5 } } })
+		f.rolls:join(1)
+		f.now += 1800
+		local l = f.rolls:luckOf(1)
+		local got
+		for _, b in l.bits do
+			if b.id == "session" then
+				got = b.luck
+			end
+		end
+		assert(got and math.abs(got - 1.3) < 1e-9, "30 minutes = x1.3")
+		f.rolls:leave(1)
+		f.rolls:join(1)
+		for _, b in f.rolls:luckOf(1).bits do
+			assert(b.id ~= "session", "a new visit starts again")
+		end
+	end)
+
+	test("rolls: Luck Rank adds 1% per 100 rolls ever, to x1.5", function()
+		expectEq(RollOdds.rankOfRolls(99), 0)
+		expectEq(RollOdds.rankOfRolls(100), 1)
+		expectEq(RollOdds.rankOfRolls(1e9), 50)
+		assert(math.abs(RollOdds.rankLuck(2345) - 1.23) < 1e-9, "rank 23")
+		local f = fake({ stored = { [1] = { rolls = 5, total = 799 } } })
+		f.rolls:join(1)
+		local i = f.rolls:info(1)
+		expectEq(i.rank, 7)
+		expectEq(i.rankIn, 1)
+		f.rolls:roll(1, "all")
+		expectEq(f.rolls:info(1).rank, 8)
+	end)
+
+	test("rolls: Collector luck counts different owned roll cars, skins and auras, to x1.5", function()
+		local f = fake({ stored = { [1] = { rolls = 5, auras = { glow = 3, breeze = 1 } } } })
+		f.rolls.mods.owned = function()
+			return { "cars:pip", "cars:bug", "skins:hexcore" }
+		end
+		f.rolls:join(1)
+		expectEq(f.rolls:collected(1), 5)
+		local l = RollOdds.luck(0, {}, false, false, { collected = 5 })
+		assert(math.abs(l.total - 1.025) < 1e-9, "+0.5% each")
+		l = RollOdds.luck(0, {}, false, false, { collected = 500 })
+		assert(math.abs(l.total - 1.5) < 1e-9, "capped")
+		f.rolls.owned[1]["cars:civic"] = nil
+		local r = f.rolls:roll(1, "cars")
+		assert(r, "rolled")
+		assert(f.rolls.owned[1]["cars:" .. r.model], "a rolled car counts")
+	end)
+
+	test("rolls: a full Gold Meter gives a Legendary-or-rarer car and empties both meters", function()
+		local f = fake({ stored = { [1] = { rolls = 5, gold = RollOdds.GOLD_PITY, dry = 50 } } })
+		f.rolls:join(1)
+		local r = f.rolls:roll(1, "all")
+		assert(r.kind == "cars" and r.pity and r.meter == "legendary" and r.x >= 25000, `gold meter gave {r.tier}`)
+		expectEq(f.rolls:info(1).gold, 0, "gold emptied")
+		expectEq(f.rolls:info(1).dry, 0, "lucky meter emptied")
+		-- an Epic empties only the Lucky Meter
+		f.rolls.records[1].dry = RollOdds.PITY
+		f.rolls.records[1].gold = 10
+		f.rolls.last[1] = nil
+		local e = f.rolls:roll(1, "all")
+		assert(e.meter == "epic", "lucky meter")
+		if e.tier == "epic" then
+			expectEq(f.rolls:info(1).gold, 11, "an Epic fills the Gold Meter")
+		end
+	end)
+
+	test("rolls: a race win gives a Lucky Potion, 3 a day", function()
+		local f = fake({ stored = { [1] = { rolls = 5, day = math.floor(1760000000 / 86400) } } })
+		f.rolls:join(1)
+		local before = f.rolls:info(1).potions.lucky
+		for _ = 1, 5 do
+			f.rolls:raceWin(1)
+		end
+		expectEq(f.rolls:info(1).potions.lucky, before + 3, "3 a day")
+		expectEq(f.rolls:info(1).raceLeft, 0)
+		f.now += 86400
+		assert(f.rolls:raceWin(1), "a new day")
 	end)
 end

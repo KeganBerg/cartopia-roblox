@@ -32,6 +32,10 @@ export type Record = {
 	login: number, -- days in a row played (counting today)
 	auras: { [string]: number }, -- auras rolled (how many of each)
 	aura: string?, -- the one worn
+	gold: number, -- rolls in a row with no Legendary-or-rarer car (the Gold Meter)
+	played: number, -- seconds played, for Rookie Luck (counted only up to ROOKIE_SECONDS)
+	raceDay: number?, -- the day of the race-win potions below
+	raceWins: number, -- Lucky Potions from race wins that day
 }
 
 export type Grant = { dupe: boolean, coins: number?, bucks: number?, color: string? }
@@ -49,6 +53,9 @@ export type Mods = {
 	grantSkin: (userId: number, skin: string, tier: string) -> Grant?,
 	-- Luck from outside the machine: Golden Keys, friends here, a hub event on.
 	extras: ((userId: number) -> { keys: number?, keyMaster: boolean?, friends: number?, event: boolean? })?,
+	-- The cars and skins from the roll the player owns now ("cars:<model>", "skins:<id>"), for
+	-- Collector luck. Read when they join; what they roll after is added here.
+	owned: ((userId: number) -> { string })?,
 	-- A Legendary-or-better pull, for the shout-out and the board.
 	shout: (userId: number, model: string, x: number, variant: string?) -> (),
 	-- A Rare-or-better pull, for this week's rarest-pulls board.
@@ -58,7 +65,16 @@ export type Mods = {
 }
 
 export type Rolls = typeof(setmetatable(
-	{} :: { mods: Mods, records: { [number]: Record }, last: { [number]: number }, serverUntil: number, dirty: { [number]: boolean }, streak: { [number]: { n: number, at: number } } },
+	{} :: {
+		mods: Mods,
+		records: { [number]: Record },
+		last: { [number]: number },
+		serverUntil: number,
+		dirty: { [number]: boolean },
+		streak: { [number]: { n: number, at: number } },
+		joined: { [number]: number },
+		owned: { [number]: { [string]: boolean } },
+	},
 	Rolls
 ))
 
@@ -104,11 +120,16 @@ function Rolls.clean(raw: any): Record
 		login = count(t.login, 9999),
 		auras = auras,
 		aura = if type(t.aura) == "string" and auras[t.aura] then t.aura else nil,
+		gold = count(t.gold, RollOdds.GOLD_PITY),
+		-- A record from before Rookie Luck belongs to someone who has played already.
+		played = if t.played == nil and raw ~= nil then RollOdds.ROOKIE_SECONDS else count(t.played, RollOdds.ROOKIE_SECONDS),
+		raceDay = if type(t.raceDay) == "number" then t.raceDay else nil,
+		raceWins = count(t.raceWins, RollOdds.RACE_POTIONS),
 	}
 end
 
 function Rolls.new(mods: Mods): Rolls
-	return setmetatable({ mods = mods, records = {}, last = {}, serverUntil = 0, dirty = {}, streak = {} }, Rolls)
+	return setmetatable({ mods = mods, records = {}, last = {}, serverUntil = 0, dirty = {}, streak = {}, joined = {}, owned = {} }, Rolls)
 end
 
 local function today(now: number): number
@@ -127,6 +148,20 @@ function Rolls.join(self: Rolls, userId: number): boolean
 		rec.rolls = 10
 	end
 	self.records[userId] = rec
+	self.joined[userId] = self.mods.now()
+	local owned = {}
+	local get = self.mods.owned
+	if get then
+		local ok, list = pcall(get, userId)
+		if ok and type(list) == "table" then
+			for _, key in list do
+				if type(key) == "string" then
+					owned[key] = true
+				end
+			end
+		end
+	end
+	self.owned[userId] = owned
 	self:_daily(userId)
 	self.mods.changed(userId, rec)
 	return true
@@ -163,12 +198,18 @@ function Rolls.leave(self: Rolls, userId: number)
 	self.last[userId] = nil
 	self.dirty[userId] = nil
 	self.streak[userId] = nil
+	self.joined[userId] = nil
+	self.owned[userId] = nil
 end
 
 -- Time played: `dt` seconds for each player here. A roll every ROLL_EVERY seconds.
 function Rolls.tick(self: Rolls, dt: number)
 	for userId, rec in self.records do
 		self:_daily(userId)
+		if rec.played < RollOdds.ROOKIE_SECONDS then
+			rec.played = math.min(RollOdds.ROOKIE_SECONDS, rec.played + dt)
+			self.dirty[userId] = true
+		end
 		if rec.rolls >= RollOdds.MAX_ROLLS then
 			rec.tick = 0
 		else
@@ -194,6 +235,40 @@ function Rolls.give(self: Rolls, userId: number, id: string, n: number?): boolea
 	self.dirty[userId] = true
 	self.mods.changed(userId, rec)
 	return true
+end
+
+-- A race won: a Lucky Potion, up to RACE_POTIONS a day. Returns true if one was given.
+function Rolls.raceWin(self: Rolls, userId: number): boolean
+	local rec = self.records[userId]
+	if not rec then
+		return false
+	end
+	local d = today(self.mods.now())
+	if rec.raceDay ~= d then
+		rec.raceDay, rec.raceWins = d, 0
+	end
+	if rec.raceWins >= RollOdds.RACE_POTIONS then
+		return false
+	end
+	rec.raceWins += 1
+	return self:give(userId, "lucky")
+end
+
+-- How many different cars, skins and auras from the roll the player has (Collector luck).
+function Rolls.collected(self: Rolls, userId: number): number
+	local rec = self.records[userId]
+	if not rec then
+		return 0
+	end
+	local n = 0
+	local owned: { [string]: boolean } = self.owned[userId] or {}
+	for _ in owned do
+		n += 1
+	end
+	for _ in rec.auras do
+		n += 1
+	end
+	return n
 end
 
 -- Puts free rolls in the stash (the Advent Calendar), up to the stash's cap. Returns false if
@@ -239,6 +314,10 @@ function Rolls.luckOf(self: Rolls, userId: number): any
 	extra.streak = self:streakOf(userId)
 	extra.login = rec.login
 	extra.aura = rec.aura
+	extra.rookie = rec.played < RollOdds.ROOKIE_SECONDS
+	extra.session = self.mods.now() - (self.joined[userId] or self.mods.now())
+	extra.rolled = rec.total
+	extra.collected = self:collected(userId)
 	return RollOdds.luck(self.mods.level(userId), self:_active(rec), bonus, self:serverLuck(), extra)
 end
 
@@ -264,6 +343,9 @@ function Rolls.info(self: Rolls, userId: number): any
 			left[id] = at - now
 		end
 	end
+	if rec.played < RollOdds.ROOKIE_SECONDS then
+		left.rookie = RollOdds.ROOKIE_SECONDS - rec.played
+	end
 	return {
 		rolls = rec.rolls,
 		max = RollOdds.MAX_ROLLS,
@@ -279,6 +361,13 @@ function Rolls.info(self: Rolls, userId: number): any
 		level = self.mods.level(userId),
 		dry = rec.dry,
 		pity = RollOdds.PITY,
+		gold = rec.gold,
+		goldPity = RollOdds.GOLD_PITY,
+		rank = RollOdds.rankOfRolls(rec.total),
+		rankTop = RollOdds.rankOfRolls(math.huge),
+		rankIn = RollOdds.RANK_STEP - (rec.total % RollOdds.RANK_STEP),
+		collected = self:collected(userId),
+		raceLeft = if rec.raceDay == today(now) then RollOdds.RACE_POTIONS - rec.raceWins else RollOdds.RACE_POTIONS,
 		streak = self:streakOf(userId),
 		login = rec.login,
 		auras = table.clone(rec.auras),
@@ -332,12 +421,18 @@ function Rolls.roll(self: Rolls, userId: number, kind: any): (any, string?)
 	end
 	local luck = self:luckOf(userId)
 	-- The Lucky Meter and shiny versions are for cars only: a full meter rolls an Epic-or-rarer car.
-	local pity = (all or pool == "cars") and rec.dry >= RollOdds.PITY
+	-- The Gold Meter (a Legendary-or-rarer car) comes before the Lucky Meter (Epic or rarer).
+	local carRoll = all or pool == "cars"
+	local pityTier = if carRoll and rec.gold >= RollOdds.GOLD_PITY then RollOdds.GOLD_TIER elseif carRoll and rec.dry >= RollOdds.PITY then RollOdds.PITY_TIER else nil
+	local pity = pityTier ~= nil
 	local model, tier
 	if all and not pity then
 		pool, model, tier = RollOdds.rollAll(luck.total, self.mods.rand)
 	else
-		model, tier = RollOdds.roll(luck.total, self.mods.rand, if pity then RollOdds.PITY_TIER else nil, pool)
+		if pity then
+			pool = "cars"
+		end
+		model, tier = RollOdds.roll(luck.total, self.mods.rand, pityTier, pool)
 	end
 	local cars = pool == "cars"
 	local variant = if cars then RollOdds.variant(self.mods.rand) else nil
@@ -375,16 +470,29 @@ function Rolls.roll(self: Rolls, userId: number, kind: any): (any, string?)
 	local x = (if all then RollOdds.baseXAll(tier, pool) else RollOdds.baseX(tier, pool)) * (if shiny then shiny.times else 1)
 	-- The Lucky Meter: an Epic-or-rarer car empties it; on the one roll every other roll fills it.
 	if cars or all then
-		local rareEnough = false
-		for _, t in RollOdds.TIERS do
-			if cars and t.id == tier.id then
-				rareEnough = true
+		-- Tiers run rarest first: a car at or above a meter's tier empties it.
+		local function atLeast(id: string): boolean
+			if not cars then
+				return false
 			end
-			if t.id == RollOdds.PITY_TIER then
-				break
+			for _, t in RollOdds.TIERS do
+				if t.id == tier.id then
+					return true
+				end
+				if t.id == id then
+					return false
+				end
 			end
+			return false
 		end
+		local rareEnough, goldEnough = atLeast(RollOdds.PITY_TIER), atLeast(RollOdds.GOLD_TIER)
 		rec.dry = if rareEnough then 0 else math.min(RollOdds.PITY, rec.dry + 1)
+		rec.gold = if goldEnough then 0 else math.min(RollOdds.GOLD_PITY, rec.gold + 1)
+	end
+	-- Collector: a new car, skin or aura counts from now on.
+	local owned = self.owned[userId]
+	if owned and pool ~= "auras" then
+		owned[pool .. ":" .. model] = true
 	end
 	-- The streak: this roll counts if it came soon enough after the last.
 	self.streak[userId] = { n = self:streakOf(userId) + 1, at = self.mods.now() }
@@ -414,6 +522,7 @@ function Rolls.roll(self: Rolls, userId: number, kind: any): (any, string?)
 		variant = variant,
 		color = grant.color,
 		pity = pity,
+		meter = pityTier,
 		x = x,
 		now = RollOdds.oneIn(chance),
 		luck = luck.total,
