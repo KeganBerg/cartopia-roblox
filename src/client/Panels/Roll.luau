@@ -60,6 +60,10 @@ local LUCK_NAMES = {
 	event = "Hub event",
 	login = "Login streak",
 	aura = "Aura",
+	rookie = "Rookie Luck",
+	session = "Stay Lucky",
+	rank = "Luck Rank",
+	collector = "Collector",
 }
 
 local function tierById(id: string, kind: string?): any
@@ -179,7 +183,7 @@ end
 
 -- Where each potion comes from (the drop odds come from RollOdds.POTIONS).
 local POTION_FROM = {
-	lucky = "Daily login, daily goal chests",
+	lucky = "Daily login, daily goal chests, race wins (3 a day)",
 	super = "Weekly chests, every 5th level",
 	mega = "Crew chests",
 	miracle = "Levels 10, 20, 30, 40",
@@ -278,7 +282,7 @@ function Roll.open(ctx: any): Instance
 	end
 
 	-- ── Rolls, luck and the buttons ─────────────────────────────────────────────────────────
-	local bar = Ui.new("Frame", { Name = "Bar", LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 156), BackgroundColor3 = Ui.WHITE, Parent = list }, { Ui.corner(14), Ui.stroke(2, Ui.EDGE) })
+	local bar = Ui.new("Frame", { Name = "Bar", LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 240), BackgroundColor3 = Ui.WHITE, Parent = list }, { Ui.corner(14), Ui.stroke(2, Ui.EDGE) })
 	local rollsText = Ui.text({ Name = "Rolls", Text = "🎲 …", TextSize = 24, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(0.5, -14, 0, 26), Parent = bar })
 	local nextText = Ui.text({ Name = "Next", Text = "", Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 34), Size = UDim2.new(0.6, -14, 0, 16), Parent = bar })
 	-- The luck chip: tap it to see where the luck comes from.
@@ -293,6 +297,18 @@ function Roll.open(ctx: any): Instance
 	local meterCount = Ui.text({ Name = "MeterCount", Text = "", Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Color3.fromHex("#7b2fd0"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 56), Size = UDim2.new(0.3, 0, 0, 18), Parent = bar })
 	local meter = Ui.new("Frame", { Name = "Meter", Position = UDim2.fromOffset(14, 78), Size = UDim2.new(1, -28, 0, 14), BackgroundColor3 = Color3.fromHex("#ece4fb"), Parent = bar }, { Ui.corner(7), Ui.stroke(1.5, Color3.fromHex("#d3c2f2")) })
 	local meterFill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromHex("#a64dff"), Parent = meter }, { Ui.corner(7) })
+
+	-- The Luck Rank (more luck every 100 rolls, kept) and the Gold Meter (a Legendary car), under
+	-- the buttons.
+	local function barRow(y: number, name: string, fill: string, back: string, edge: string, ink: string): (TextLabel, TextLabel, Frame)
+		local label = Ui.text({ Name = name .. "Label", Text = "", TextSize = 15, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, y), Size = UDim2.new(0.7, -14, 0, 18), Parent = bar })
+		local countText = Ui.text({ Name = name .. "Count", Text = "", Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Color3.fromHex(ink), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, y), Size = UDim2.new(0.3, 0, 0, 18), Parent = bar })
+		local track = Ui.new("Frame", { Name = name, Position = UDim2.fromOffset(14, y + 22), Size = UDim2.new(1, -28, 0, 14), BackgroundColor3 = Color3.fromHex(back), Parent = bar }, { Ui.corner(7), Ui.stroke(1.5, Color3.fromHex(edge)) })
+		local fillFrame = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromHex(fill), Parent = track }, { Ui.corner(7) })
+		return label, countText, fillFrame
+	end
+	local rankLabel, rankCount, rankFill = barRow(158, "Rank", "#3cc85a", "#e3f6e6", "#9fdcab", "#1d6b22")
+	local goldLabel, goldCount, goldFill = barRow(198, "GoldMeter", "#ffb300", "#fff3d6", "#f2d48a", "#a86f00")
 
 	local doRoll: () -> ()
 	local rollShadow, rollFace = Ui.button({ Name = "RollButton", Position = UDim2.fromOffset(12, 104), Size = UDim2.new(0.62, -26, 0, 44), Parent = bar }, "green", function()
@@ -475,6 +491,10 @@ function Roll.open(ctx: any): Instance
 		sourceRow(i, p.icon, potionShort(p.name), `{POTION_FROM[p.id] or ""}, or 1 in {RollOdds.short(p.drop)} rolls`)
 	end
 	sourceRow(9, "🍀", "More luck", "Roll streaks, Golden Keys, friends or crewmates here, hub events, playing days in a row")
+	sourceRow(10, "🌱", "Rookie Luck x2", "Your first 2 hours of play")
+	sourceRow(11, "⏳", "Stay Lucky", "+10% every 10 minutes you stay, up to x1.5")
+	sourceRow(12, "⭐", "Luck Rank", "+1% every 100 rolls, kept forever, up to x1.5")
+	sourceRow(13, "📚", "Collector", "+0.5% for every different car, skin and aura you own, up to x1.5")
 
 	-- ── The odds table: one line a tier, the items behind "Show all" ───────────────────────
 	local showItems = false
@@ -618,7 +638,7 @@ function Roll.open(ctx: any): Instance
 			end
 			luckCard.Size = UDim2.new(1, 0, 0, 40 + math.ceil(#bits / 2) * 32)
 		end
-		local dry, pity = info.dry or 0, info.pity or 300
+		local dry, pity = info.dry or 0, info.pity or RollOdds.PITY
 		meterFill.Size = UDim2.fromScale(math.clamp(dry / pity, 0, 1), 1)
 		if dry >= pity then
 			meterLabel.Text = "🔮 FULL! Next: Epic+"
@@ -627,6 +647,21 @@ function Roll.open(ctx: any): Instance
 			meterLabel.Text = "🔮 Lucky Meter → Epic"
 			meterCount.Text = `{dry} / {pity}`
 		end
+		local rank, top = info.rank or 0, info.rankTop or 50
+		rankLabel.Text = `⭐ Luck Rank {rank}  +{rank}%`
+		if rank >= top then
+			rankFill.Size = UDim2.fromScale(1, 1)
+			rankCount.Text = "MAX"
+		else
+			local step = RollOdds.RANK_STEP
+			local into = step - (info.rankIn or step)
+			rankFill.Size = UDim2.fromScale(math.clamp(into / step, 0, 1), 1)
+			rankCount.Text = `{into} / {step}`
+		end
+		local gold, goldPity = info.gold or 0, info.goldPity or RollOdds.GOLD_PITY
+		goldFill.Size = UDim2.fromScale(math.clamp(gold / goldPity, 0, 1), 1)
+		goldLabel.Text = if gold >= goldPity then "🏆 FULL! Next: Legendary" else "🏆 Gold Meter → Legendary"
+		goldCount.Text = `{Ui.commas(math.min(gold, goldPity))} / {Ui.commas(goldPity)}`
 		luckChip.BackgroundColor3 = if luck.total >= 10 then Color3.fromHex("#ffb300") elseif luck.total >= 2 then Color3.fromHex("#2f8bff") else Color3.fromHex("#3cc85a")
 		bonusTag.Visible = info.bonusIn == 1
 		for id, c in potionCards do
@@ -1051,7 +1086,7 @@ function Roll.open(ctx: any): Instance
 		window.Visible = false
 		-- The car.
 		local color = Color3.fromHex(tier.color)
-		tierLabel.Text = (if shiny then `{shiny.icon} {string.upper(shiny.name)}  ` else "") .. string.upper(tier.name) .. (if got.pity then "  LUCKY METER" elseif got.bonus then "  BONUS ROLL" else "")
+		tierLabel.Text = (if shiny then `{shiny.icon} {string.upper(shiny.name)}  ` else "") .. string.upper(tier.name) .. (if got.meter == "legendary" then "  GOLD METER" elseif got.pity then "  LUCKY METER" elseif got.bonus then "  BONUS ROLL" else "")
 		tierLabel.TextColor3 = if shiny then Color3.fromHex(shiny.color) else color
 		nameLabel.Text = title
 		nameLabel.TextColor3 = color

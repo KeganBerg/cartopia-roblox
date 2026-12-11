@@ -154,8 +154,24 @@ RollOdds.EVENT_LUCK = 1.5 -- while an hourly hub event is on
 RollOdds.LOGIN_LUCK = 0.02 -- per day in a row played...
 RollOdds.LOGIN_MAX = 1.2
 -- The Lucky Meter: this many rolls in a row with nothing Epic or rarer, and the next roll is one.
-RollOdds.PITY = 300
+RollOdds.PITY = 200
 RollOdds.PITY_TIER = "epic"
+-- More ways to earn luck (Kegan's fourth round, 2026-12-11: "Build all 6 as shown"):
+RollOdds.ROOKIE_LUCK = 2 -- Rookie Luck: a new player's first...
+RollOdds.ROOKIE_SECONDS = 7200 -- ...2 hours played
+RollOdds.SESSION_LUCK = 0.1 -- Stay Lucky: per SESSION_STEP seconds in the game this visit...
+RollOdds.SESSION_STEP = 600
+RollOdds.SESSION_MAX = 1.5 -- ...up to this (starts again on the next visit)
+RollOdds.RANK_LUCK = 0.01 -- Luck Rank: per RANK_STEP rolls ever (kept for good)...
+RollOdds.RANK_STEP = 100
+RollOdds.RANK_MAX = 1.5 -- ...up to this (rank 50, 5,000 rolls)
+RollOdds.COLLECT_LUCK = 0.005 -- Collector: per different car, skin or aura owned from the roll...
+RollOdds.COLLECT_MAX = 1.5
+-- The Gold Meter: this many rolls in a row with no Legendary-or-rarer car, and the next one is.
+RollOdds.GOLD_PITY = 2000
+RollOdds.GOLD_TIER = "legendary"
+-- A race won gives a Lucky Potion, this many a day.
+RollOdds.RACE_POTIONS = 3
 
 -- Shiny versions: a pulled car comes in one of these finishes (already painted) this often, luck
 -- or not, so a Gold car is exactly 10 times rarer than the car itself. Rarest first.
@@ -222,7 +238,22 @@ end
 export type Luck = { total: number, raw: number, bits: { { id: string, luck: number } } }
 -- extra: { streak = rolls in a row so far, keys = Golden Keys found, keyMaster, friends = friends
 -- or crewmates in the server, event = a hub event is on, login = days in a row played }.
-export type Extra = { streak: number?, keys: number?, keyMaster: boolean?, friends: number?, event: boolean?, login: number?, aura: string? }
+export type Extra = { streak: number?, keys: number?, keyMaster: boolean?, friends: number?, event: boolean?, login: number?, aura: string?, rookie: boolean?, session: number?, rolled: number?, collected: number? }
+
+-- Stay Lucky's luck after `seconds` in the game this visit (+10% every 10 minutes, to x1.5).
+function RollOdds.sessionLuck(seconds: number): number
+	return math.min(RollOdds.SESSION_MAX, 1 + RollOdds.SESSION_LUCK * math.floor(math.max(0, seconds) / RollOdds.SESSION_STEP))
+end
+
+-- The Luck Rank after `rolls` rolls ever (rank 0 up), and its luck (+1% a rank, to x1.5).
+function RollOdds.rankOfRolls(rolls: number): number
+	local top = math.floor((RollOdds.RANK_MAX - 1) / RollOdds.RANK_LUCK + 0.5)
+	return math.min(top, math.floor(math.max(0, rolls) / RollOdds.RANK_STEP))
+end
+function RollOdds.rankLuck(rolls: number): number
+	return 1 + RollOdds.RANK_LUCK * RollOdds.rankOfRolls(rolls)
+end
+
 function RollOdds.luck(level: number, potions: { [string]: boolean }, bonus: boolean, server: boolean, extra: Extra?): Luck
 	local bits = { { id = "level", luck = RollOdds.levelLuck(level) } }
 	local e: Extra = extra or {}
@@ -237,6 +268,10 @@ function RollOdds.luck(level: number, potions: { [string]: boolean }, bonus: boo
 	add("friends", math.min(RollOdds.FRIEND_MAX, 1 + RollOdds.FRIEND_LUCK * (e.friends or 0)))
 	add("event", if e.event then RollOdds.EVENT_LUCK else 1)
 	add("login", math.min(RollOdds.LOGIN_MAX, 1 + RollOdds.LOGIN_LUCK * (e.login or 0)))
+	add("rookie", if e.rookie then RollOdds.ROOKIE_LUCK else 1)
+	add("session", RollOdds.sessionLuck(e.session or 0))
+	add("rank", RollOdds.rankLuck(e.rolled or 0))
+	add("collector", math.min(RollOdds.COLLECT_MAX, 1 + RollOdds.COLLECT_LUCK * (e.collected or 0)))
 	local aura = if e.aura then RollOdds.tierOf(e.aura, "auras") else nil
 	add("aura", if aura then (aura :: any).luck or 1 else 1)
 	for _, p in RollOdds.POTIONS do
