@@ -367,8 +367,8 @@ local function luckCard(g: Instance, i: number, it: any, info: any, buy: (any) -
 			end
 		end
 	end
-	local size = if #list > 3 then 30 elseif #list > 1 then 44 else 54
-	local row = Ui.new("Frame", { Position = UDim2.fromOffset(0, if it.tag then 22 else 6), Size = UDim2.new(1, 0, 0, size + 26), BackgroundTransparency = 1, ZIndex = 4, Parent = stageF }, {
+	local size = if #list > 3 then 28 elseif #list > 1 then 40 else 46
+	local row = Ui.new("Frame", { Position = UDim2.fromOffset(0, if it.tag then 26 else 18), Size = UDim2.new(1, 0, 0, size + 26), BackgroundTransparency = 1, ZIndex = 4, Parent = stageF }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	for k, e in list do
@@ -585,7 +585,8 @@ end
 Bank.FEATURED_BOOSTS = { "boost-mega-120", "pass-coins-forever", "pass-xp-forever", "boost-coins-120" }
 local function featuredTab(list: Instance, s: any, shop: any, buy: (any) -> (), alive: () -> boolean)
 	running(list, 1, alive)
-	heading(list, 2, "BOOSTS", "#2263d6", "bolt")
+	-- (Headings without icons here, so every row's title starts at the same left edge.)
+	heading(list, 2, "BOOSTS", "#2263d6")
 	local g = grid(list, 3, #Bank.FEATURED_BOOSTS, 260)
 	for i, id in Bank.FEATURED_BOOSTS do
 		local it = BoostShop.item(id)
@@ -637,7 +638,7 @@ local function featuredTab(list: Instance, s: any, shop: any, buy: (any) -> (), 
 		end
 	end
 	if #cars > 0 then
-		heading(list, 8, "CARS", "#c62828", "trophy")
+		heading(list, 8, "CARS", "#c62828")
 		local g3 = grid(list, 9, #cars, 262)
 		for i, p in cars do
 			carCard(g3, i, p, shop, buy)
