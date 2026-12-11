@@ -490,7 +490,7 @@ local function buildStretch(g: Grid, folder: Folder, along: "x" | "z", line: num
 			-- A lamp facing the road, sides taking turns (not in the mouth of a town's spur road,
 			-- shared/TownLink).
 			local lamp = at(s, side, 6)
-			if not TownLink.covers(lamp.X, lamp.Z, 8) and not TownSquare.covers(lamp.X, lamp.Z, 8) and not StuntPark.inside(lamp.X, lamp.Z, 8) and not SoccerField.inside(lamp.X, lamp.Z, 8) and not MotorRow.inside(lamp.X, lamp.Z, 8) and not HubEvents.onLot(lamp.X, lamp.Z, 8) and not HubEvents.nearArch(lamp.X, lamp.Z) then
+			if not TownLink.covers(lamp.X, lamp.Z, 8) and not TownSquare.covers(lamp.X, lamp.Z, 8) and not StuntPark.inside(lamp.X, lamp.Z, 8) and not SoccerField.covers(lamp.X, lamp.Z, 8) and not MotorRow.inside(lamp.X, lamp.Z, 8) and not HubEvents.onLot(lamp.X, lamp.Z, 8) and not HubEvents.nearArch(lamp.X, lamp.Z) then
 				makeLamp(m, lamp, if along == "x" then Vector3.new(0, 0, -side) else Vector3.new(-side, 0, 0))
 			end
 			-- Something growing further out: mostly trees in little clumps.
@@ -499,7 +499,7 @@ local function buildStretch(g: Grid, folder: Folder, along: "x" | "z", line: num
 				local r = rng:NextNumber()
 				local out = rng:NextNumber(20, 90)
 				local p = at(s + rng:NextNumber(-55, 55), if rng:NextNumber() < 0.7 then other else side, out)
-				if TownSquare.covers(p.X, p.Z, 12) or TownLink.covers(p.X, p.Z, 12) or StuntPark.inside(p.X, p.Z, 12) or SoccerField.inside(p.X, p.Z, 40) or MotorRow.inside(p.X, p.Z, 12) or HubEvents.onLot(p.X, p.Z, 12) then
+				if TownSquare.covers(p.X, p.Z, 12) or TownLink.covers(p.X, p.Z, 12) or StuntPark.inside(p.X, p.Z, 12) or SoccerField.covers(p.X, p.Z, 40) or MotorRow.inside(p.X, p.Z, 12) or HubEvents.onLot(p.X, p.Z, 12) then
 					-- Not on a town square (shared/TownSquare), a spur road (shared/TownLink) or the
 					-- hub's stunt park (shared/StuntPark).
 					continue

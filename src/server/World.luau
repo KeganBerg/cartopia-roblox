@@ -276,6 +276,12 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	end
 	-- Round the hub's square, between its four spokes.
 	local lotHoles = if HubEvents then HubEvents.holes() else {}
+	-- (And Car Soccer's car park and its drive in, shared/SoccerField.)
+	if SoccerField then
+		for _, h in SoccerField.holes() do
+			table.insert(lotHoles, h)
+		end
+	end
 	local spokeEdge = World.ROAD_W / 2 + KERB
 	for _, sx in { -1, 1 } do
 		for _, sz in { -1, 1 } do
@@ -391,8 +397,10 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	-- (The +z one's +x kerb is open where the Meet Lot's road comes in, shared/HubEvents.)
 	local spur = if HubEvents then HubEvents.SPUR else nil
 	local spurGap = if spur then { 1, spur.z - spur.half - spur.kerb, spur.z + spur.half + spur.kerb } else nil
+	-- (And the +x one's -z kerb where Car Soccer's car park drive comes in, shared/SoccerField.)
+	local parkGap = if SoccerField then { -1, SoccerField.DRIVE.x - SoccerField.DRIVE.half, SoccerField.DRIVE.x + SoccerField.DRIVE.half } else nil
 	for _, d in { 1, -1 } do
-		road(math.min(d * HUB / 2, d * (inner - cross)), math.max(d * HUB / 2, d * (inner - cross)), 0, true)
+		road(math.min(d * HUB / 2, d * (inner - cross)), math.max(d * HUB / 2, d * (inner - cross)), 0, true, if d > 0 then parkGap else nil)
 		road(math.min(d * HUB / 2, d * (inner - cross)), math.max(d * HUB / 2, d * (inner - cross)), 0, false, if d > 0 then spurGap else nil)
 	end
 	-- The Meet Lot's road in (shared/HubEvents.SPUR): from the +z spoke's edge along x to the lot,

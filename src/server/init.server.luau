@@ -601,7 +601,7 @@ end
 -- them, kept per player, a gold "Key Master" title for all of them. Cosmetic only.
 GoldenKeys.start()
 -- Car Soccer beside the hub (server/Soccer): the ball, the goals and the scoreboard. No rewards.
-Soccer.start(world)
+Soccer.start(world, remotes)
 -- Hub props to use (server/HubProps): sit on benches, wish at the fountain, stall treats. No rewards.
 require(script.HubProps).start(world)
 local views: { [Player]: any } = {}
