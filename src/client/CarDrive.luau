@@ -11,7 +11,9 @@
 --     zooms;
 --   - the body leans a touch on corners and dips under braking, and the wheels roll with the
 --     speed and the front ones steer (shared/Models/Wheels) (this player's view only).
--- Shift / BOOST (client/GetIn) raises the top speed.
+-- Shift / BOOST (client/GetIn) raises the top speed; Space / DRIFT, held going fast, drifts
+-- (shared/Drift: the tail steps out and the car slides through the corner; client/DriftFx draws the
+-- smoke and skid marks).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,6 +21,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local CarFeel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CarFeel")) :: any
+local Drift = require(ReplicatedStorage.Shared:WaitForChild("Drift")) :: any
 local Wheels = require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Wheels"))
 local TownCamera = require(script.Parent.TownCamera) :: any
 
@@ -52,9 +55,13 @@ local FLIP = CFrame.Angles(0, math.pi, 0) -- car models face +Z, avatars -Z
 local boosting: () -> boolean = function()
 	return false
 end
+local driftHeld: () -> boolean = function()
+	return false
+end
 
 local active = false
 local state = CarFeel.new()
+local drift = Drift.new()
 local yaw = 0 -- the car's heading (radians round Y; 0 faces -Z)
 
 -- Camera.
@@ -219,6 +226,7 @@ local function begin()
 	humanoid.AutoRotate = false
 	yaw = headingOf(root.CFrame)
 	state = CarFeel.new()
+	drift = Drift.new()
 	state.speed = flat(root.AssemblyLinearVelocity):Dot(forwardOf(yaw))
 	camYaw = yaw
 	camY = nil
@@ -282,6 +290,7 @@ local function physicsStep(dt: number)
 	if hooks and humanoid.FloorMaterial == Enum.Material.Air then
 		-- In the air: the speed and the way the car flies are held (the physics' own), and the
 		-- stick spins it round.
+		drift = Drift.new()
 		yaw = wrap(yaw + hooks.air(dt, -move.Z, move.X))
 		root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, yaw, 0)
 		root.AssemblyAngularVelocity = Vector3.zero
@@ -290,26 +299,30 @@ local function physicsStep(dt: number)
 		humanoid:Move(if f.Magnitude > 0.5 then f.Unit else Vector3.zero, false)
 		return
 	end
-	local actual = flat(root.AssemblyLinearVelocity):Dot(forwardOf(yaw))
+	local actual = flat(root.AssemblyLinearVelocity):Dot(forwardOf(Drift.travel(drift, yaw)))
 	CarFeel.blocked(state, actual)
 	state = CarFeel.step(state, dt, -move.Z, move.X, boosting())
+	local before = yaw
 	yaw = wrap(yaw - state.turn * dt)
 	if hooks then
 		yaw = wrap(yaw + hooks.ground(dt, -move.Z, move.X, state.speed))
 	end
+	-- Drifting: the nose swings round harder and the car slides along behind it.
+	yaw, state.speed = Drift.step(drift, dt, before, yaw, state.speed, move.X, driftHeld() and humanoid.FloorMaterial ~= Enum.Material.Air)
 	root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, yaw, 0)
 	root.AssemblyAngularVelocity = Vector3.zero
 	humanoid.WalkSpeed = math.abs(state.speed)
-	local nose = forwardOf(yaw)
+	local going = forwardOf(Drift.travel(drift, yaw))
 	if math.abs(state.speed) > 0.05 then
-		humanoid:Move(nose * math.sign(state.speed), false)
+		humanoid:Move(going * math.sign(state.speed), false)
 	else
 		humanoid:Move(Vector3.zero, false)
 	end
-	-- The car goes exactly where its nose points: no sideways slide while the avatar's own
-	-- walking catches up with a turn (the fall and bumps stay the physics').
+	-- The car goes exactly where its nose points (or, drifting, along the slide): no sideways
+	-- slide while the avatar's own walking catches up with a turn (the fall and bumps stay the
+	-- physics').
 	local v = root.AssemblyLinearVelocity
-	root.AssemblyLinearVelocity = nose * state.speed + Vector3.new(0, v.Y, 0)
+	root.AssemblyLinearVelocity = going * state.speed + Vector3.new(0, v.Y, 0)
 end
 
 local function spring(x: number, v: number, target: number, dt: number): (number, number)
@@ -361,7 +374,8 @@ local function renderStep(dt: number)
 		orbit *= math.exp(-3 * dt)
 	end
 	local swing = CAM_SWING * (0.35 + 0.65 * math.clamp(math.abs(state.speed) / 30, 0, 1))
-	camYaw = wrap(camYaw + wrap(yaw + orbit - camYaw) * (1 - math.exp(-swing * dt)))
+	-- Drifting, it looks half way between the nose and the way the car is going.
+	camYaw = wrap(camYaw + wrap(yaw + drift.slip * 0.5 + orbit - camYaw) * (1 - math.exp(-swing * dt)))
 	local target = here.Position
 	-- Smooth only the height, so bumps and kerbs don't shake the view.
 	camY = if camY then camY + (target.Y - camY) * (1 - math.exp(-8 * dt)) else target.Y
@@ -404,8 +418,21 @@ function CarDrive.isActive(): boolean
 	return active
 end
 
-function CarDrive.start(isBoosting: () -> boolean)
+-- Drifting: whether the drift is held going fast, and how far the car is sliding (radians, +:
+-- going left of the nose; 0 when not driving).
+function CarDrive.drifting(): boolean
+	return active and drift.on
+end
+
+function CarDrive.slip(): number
+	return if active then drift.slip else 0
+end
+
+function CarDrive.start(isBoosting: () -> boolean, isDrifting: (() -> boolean)?)
 	boosting = isBoosting
+	if isDrifting then
+		driftHeld = isDrifting
+	end
 	RunService.PreSimulation:Connect(physicsStep)
 	RunService:BindToRenderStep("CarDrive", Enum.RenderPriority.Camera.Value + 1, renderStep)
 

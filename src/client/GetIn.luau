@@ -57,6 +57,11 @@ local AWAY_GIVE_UP = 45 -- seconds: still not there, it's simply put there
 
 local shiftHeld = false
 local buttonOn = false
+-- Drift (client/CarDrive): Space or a pad's R1 held, or the phone's DRIFT button.
+local spaceHeld = false
+local driftOn = false
+local driftHinted = false
+local hint: (string) -> () = function() end
 -- The uid of the town car the player is in (nil on foot, or in their race car from DRIVE).
 local riding: string? = nil
 -- The car last got out of, left parked.
@@ -95,6 +100,10 @@ end
 
 local function driving(): boolean
 	return player:GetAttribute("Driving") == true
+end
+
+local function drifting(): boolean
+	return (spaceHeld or driftOn) and driving()
 end
 
 local function rootPart(): BasePart?
@@ -548,6 +557,7 @@ local exitButton: GuiObject? = nil
 local photoButton: GuiObject? = nil
 local boostButton: GuiObject? = nil
 local boostLabel: TextLabel? = nil
+local driftButton: GuiObject? = nil
 
 local function paintButtons()
 	if boostButton then
@@ -556,6 +566,10 @@ local function paintButtons()
 	end
 	if boostLabel then
 		boostLabel.Text = if driving() then "BOOST" else "SPRINT"
+	end
+	if driftButton then
+		driftButton.Visible = UserInputService.TouchEnabled and driving() and TownCamera.isWalking()
+		;(driftButton :: any).BackgroundColor3 = if driftOn then Color3.fromHex("#2ec5ff") else Color3.fromHex("#1b1f24")
 	end
 	if exitButton then
 		exitButton.Visible = driving() and TownCamera.isWalking()
@@ -603,6 +617,34 @@ local function makeButtons()
 		if isPress(input) and driving() then
 			buttonOn = false
 			applySpeed()
+			paintButtons()
+		end
+	end)
+	-- DRIFT, beside BOOST on phones: held to drift.
+	local driftB = Ui.new("TextButton", {
+		Name = "Drift",
+		Text = "",
+		AutoButtonColor = false,
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -286, 1, -110),
+		Size = UDim2.fromOffset(72, 72),
+		BackgroundColor3 = Color3.fromHex("#1b1f24"),
+		BackgroundTransparency = 0.25,
+		Visible = false,
+		Parent = gui,
+	}, { Ui.round(), Ui.stroke(3, Color3.fromHex("#2ec5ff")) })
+	Ui.text({ Text = "💨", TextSize = 26, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 32), Parent = driftB })
+	Ui.text({ Text = "DRIFT", TextSize = 12, Position = UDim2.new(0, 0, 1, -26), Size = UDim2.new(1, 0, 0, 16), Parent = driftB })
+	driftButton = driftB
+	driftB.InputBegan:Connect(function(input: InputObject)
+		if isPress(input) then
+			driftOn = true
+			paintButtons()
+		end
+	end)
+	driftB.InputEnded:Connect(function(input: InputObject)
+		if isPress(input) then
+			driftOn = false
 			paintButtons()
 		end
 	end)
@@ -660,6 +702,7 @@ local function makeButtons()
 	end, { text = "📸", textSize = 24, radius = 14 })
 	photo.Visible = false
 	photoButton = photo
+	hint = toast
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -670,7 +713,7 @@ function GetIn.applySpeed()
 end
 
 function GetIn.start()
-	CarDrive.start(boosting)
+	CarDrive.start(boosting, drifting)
 	makePrompt()
 	makeButtons()
 	TownCamera.onWalking(function(on: boolean)
@@ -688,6 +731,15 @@ function GetIn.start()
 	player:GetAttributeChangedSignal("Driving"):Connect(function()
 		if not driving() then
 			buttonOn = false
+			driftOn = false
+		elseif not driftHinted and TownCamera.isWalking() then
+			-- The first drive this visit: how to drift.
+			driftHinted = true
+			task.delay(1.5, function()
+				if driving() then
+					hint(if UserInputService.TouchEnabled then "💨 Hold DRIFT to slide round corners" else "💨 Hold SPACE to drift")
+				end
+			end)
 		end
 		applySpeed()
 		paintButtons()
@@ -704,6 +756,10 @@ function GetIn.start()
 		if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
 			shiftHeld = true
 			applySpeed()
+		elseif (input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.ButtonR1) and not UserInputService:GetFocusedTextBox() then
+			-- (Roblox's own jump action claims Space, so it comes in "processed"; the car can't
+			-- jump anyway.)
+			spaceHeld = true
 		elseif input.KeyCode == Enum.KeyCode.E and not processed and driving() and TownCamera.isWalking() then
 			task.spawn(GetIn.exit)
 		elseif input.KeyCode == Enum.KeyCode.V and not processed and GetIn.canCall() then
@@ -714,6 +770,8 @@ function GetIn.start()
 		if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
 			shiftHeld = false
 			applySpeed()
+		elseif input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.ButtonR1 then
+			spaceHeld = false
 		end
 	end)
 	RunService.RenderStepped:Connect(function(dt: number)
