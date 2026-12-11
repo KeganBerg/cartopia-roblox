@@ -17,6 +17,7 @@ local merge = require(Game.merge) :: any
 local clock = require(Game.clock) :: any
 local wildLand = require(Game.wildLand) :: any
 local Remote = require(script.Parent.Remote)
+local Icons = require(script.Parent.Icons)
 local Town = require(script.Parent.Town)
 local Ui = require(script.Parent.Ui)
 local Placement = require(script.Parent.Placement)
@@ -36,7 +37,8 @@ type Badge = {
 	fill: Frame,
 	time: TextLabel,
 	ready: Frame,
-	coin: TextLabel,
+	coin: GuiObject,
+	check: GuiObject,
 	lvl: Frame,
 	lvlText: TextLabel,
 	driver: TextLabel,
@@ -114,12 +116,14 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 	local rf = (ready :: any).Face
 	Ui.gradient("#fff8e1", "#ffecb3").Parent = rf
 	rf.BackgroundColor3 = Ui.WHITE
-	local coinBox = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Ui.WHITE, Parent = rf }, {
-		Ui.round(),
-		Ui.stroke(2, Color3.fromHex("#fff3c4")),
-		Ui.gradient("#ffe082", "#f9a825"),
-	})
-	local coin = Ui.text({ Text = "$", TextSize = 22, TextColor3 = Color3.fromHex("#8d5a00"), Size = UDim2.fromScale(1, 1), Parent = coinBox })
+	-- The baked coin and tick (tools/icons): a "$" typed in Luckiest Guy sat high and left of the
+	-- coin's middle (Kegan, 2026-12-11). Obstacles cleared show the tick instead.
+	local coinBox = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(34, 34), BackgroundTransparency = 1, Parent = rf })
+	local coin = Icons.picture("coin", coinBox, 34)
+	local check = Icons.picture("check", coinBox, 32)
+	check.AnchorPoint = Vector2.new(0.5, 0.5)
+	check.Position = UDim2.fromScale(0.5, 0.5)
+	check.Visible = false
 
 	-- The building's level, top right, and its driver, top left (badge-lvl, badge-driver).
 	local lvl = Ui.new("Frame", { Name = "Level", AnchorPoint = Vector2.new(0, 0), Size = UDim2.fromOffset(18, 18), BackgroundColor3 = Color3.fromHex("#ff8f00"), Visible = false, ZIndex = 4, Parent = gui }, {
@@ -153,6 +157,7 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 		time = time,
 		ready = ready,
 		coin = coin,
+		check = check,
 		lvl = lvl,
 		lvlText = lvlText,
 		driver = driver,
@@ -254,7 +259,8 @@ local function update(holder: Instance)
 		end
 		if ready then
 			setLook(badge, "ready")
-			Ui.setText(badge.coin, if d.kind == "obstacle" then "✔" else "$")
+			badge.coin.Visible = d.kind ~= "obstacle"
+			badge.check.Visible = d.kind == "obstacle"
 		elseif idle == 0 then
 			setLook(badge, "working")
 			local left = math.ceil((finish - t) / 1000)

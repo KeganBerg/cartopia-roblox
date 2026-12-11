@@ -148,7 +148,8 @@ function Ui.text(props: { [string]: any }): TextLabel
 		end
 	end
 	-- Display text takes its face from its size, and again when code resizes it later.
-	if not props.Body and props.FontFace == nil and props.Font == nil then
+	local auto = not props.Body and props.FontFace == nil and props.Font == nil
+	if auto then
 		local function pick()
 			l.FontFace = Ui.displayFont(if l.TextScaled then 99 else l.TextSize)
 		end
@@ -177,6 +178,14 @@ function Ui.text(props: { [string]: any }): TextLabel
 			end)
 		end
 	end
+	if auto then
+		Ui.centreText(l)
+		for _, prop in { "TextSize", "TextScaled", "Text", "TextYAlignment" } do
+			l:GetPropertyChangedSignal(prop):Connect(function()
+				Ui.centreText(l)
+			end)
+		end
+	end
 	if props.Stroke then
 		Ui.textStroke(props.Stroke, props.StrokeColor, props.StrokeTransparency).Parent = l
 		if face then
@@ -185,6 +194,57 @@ function Ui.text(props: { [string]: any }): TextLabel
 	end
 	l.Parent = props.Parent
 	return l
+end
+
+-- Luckiest Guy's letters sit high in their box on Roblox: its line box (ascent 1440, descent 608
+-- of 2048) is centred 416 units over the baseline, its capitals and "$" around 710, so centred
+-- words and the coin's "$" drew 0.14 of their size above the middle (Kegan, 2026-12-11: "this is
+-- not centered"). A "Lift" UIPadding moves them back down (top +k, bottom -k: the box keeps its
+-- size). Emoji-only labels fall back to the emoji font, so they're left alone. To pad a label made
+-- by Ui.text, use Ui.pad, which adds to this padding rather than a second UIPadding.
+Ui.LIFT = 0.14
+local function liftOne(l: Instance, k: number)
+	local pad = l:FindFirstChild("Lift") :: UIPadding?
+	if not pad then
+		if k == 0 then
+			return
+		end
+		local p = Instance.new("UIPadding")
+		p.Name = "Lift"
+		p.Parent = l
+		pad = p
+	end
+	local p = pad :: UIPadding
+	p.PaddingTop = UDim.new(0, k)
+	p.PaddingBottom = UDim.new(0, -k)
+end
+function Ui.centreText(l: TextLabel)
+	local k = 0
+	if not l.TextScaled and l.TextSize >= Ui.TITLE_MIN and l.TextYAlignment == Enum.TextYAlignment.Center and string.find(l.Text, "[%w%p]") then
+		k = math.floor(l.TextSize * Ui.LIFT + 0.5)
+	end
+	liftOne(l, k)
+	local face = l:FindFirstChild("Face")
+	if face and face:IsA("TextLabel") then
+		liftOne(face, k)
+	end
+end
+
+-- Padding on a label made by Ui.text (its letters' too, when shadowed), kept with the lift.
+function Ui.pad(l: TextLabel, left: number?, right: number?)
+	for _, t in { l, l:FindFirstChild("Face") } do
+		if t then
+			local p = t:FindFirstChild("Lift") :: UIPadding?
+			if not p then
+				local n = Instance.new("UIPadding")
+				n.Name = "Lift"
+				n.Parent = t
+				p = n
+			end
+			(p :: UIPadding).PaddingLeft = UDim.new(0, left or 0);
+			(p :: UIPadding).PaddingRight = UDim.new(0, right or 0)
+		end
+	end
 end
 
 -- Sets a label's text, and its letters' too when it's shadowed. Skips unchanged text so the

@@ -309,6 +309,11 @@ local function node(g, r)
 		n.yAlign = enumName(g.TextYAlignment)
 		n.wrapped = g.TextWrapped
 		n.font, n.weight = fontOf(g)
+		-- A UIPadding moves the letters inside the box (Ui.lift's, for one).
+		local tp = child(g, "UIPadding")
+		if tp then
+			n.textPad = { tp.PaddingLeft.Offset, tp.PaddingRight.Offset, tp.PaddingTop.Offset, tp.PaddingBottom.Offset }
+		end
 		if g:IsA("TextBox") and g.Text == "" then
 			n.text = g.PlaceholderText
 			n.textColor = hex(g.PlaceholderColor3)

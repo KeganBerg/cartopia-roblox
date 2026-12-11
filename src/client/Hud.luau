@@ -89,7 +89,10 @@ local function fitPill(shadow: GuiObject, row: GuiObject, label: TextLabel, fixe
 		local tw = math.ceil(Ui.textWidth(label.Text, label.TextSize) * 1.06) + 6
 		local w = math.max(minW or 0, fixed + tw)
 		label.AutomaticSize = Enum.AutomaticSize.None
-		label.Size = UDim2.fromOffset(tw, label.Size.Y.Offset)
+		-- The words take all the room the pill has, so a short number in a pill held at its
+		-- minimum width sits centred between the icon and the +, and the + stays at the end
+		-- (Kegan, 2026-12-11: parts "57" sat off to the left).
+		label.Size = UDim2.fromOffset(w - fixed, label.Size.Y.Offset)
 		shadow.AutomaticSize = Enum.AutomaticSize.None
 		shadow.Size = UDim2.fromOffset(w, shadow.Size.Y.Offset)
 		row.AutomaticSize = Enum.AutomaticSize.None
@@ -233,9 +236,11 @@ function Hud.start()
 	-- ── Top left: the speedometer (Menu button) and the counters ──────────────────────────────
 	local speedo = Ui.new("TextButton", { Name = "Speedo", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromOffset(88, 100), Parent = left })
 	Ui.new("Frame", { Name = "Dial", Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(82, 82), BackgroundColor3 = Color3.fromHex("#1b1f24"), Parent = speedo }, { Ui.round(), Ui.stroke(3) })
-	-- The arc: dots along it, green up to the needle.
+	-- The arc: round dots packed 1.5px apart so they run together into one smooth band (Kegan,
+	-- 2026-12-11: 34 spaced dots read as "made with dots"), green up to the needle. Unrotated
+	-- circles stay crisp, where rotated bars would draw jagged on Roblox.
 	local dots: { { f: Frame, a: number } } = {}
-	local N_DOTS = 34
+	local N_DOTS = 96
 	for i = 0, N_DOTS - 1 do
 		local a = -210 + 240 * i / (N_DOTS - 1)
 		local x = 44 + 34 * math.cos(math.rad(a))
@@ -350,7 +355,7 @@ function Hud.start()
 	end)
 	-- 14 + car 18 + 5 + words + 14.
 	fitPill(carsShadow, carsRow, carsText, 51)
-	Ui.new("Frame", { Size = UDim2.fromOffset(1, 6), BackgroundTransparency = 1, LayoutOrder = 4, Parent = center })
+	Ui.new("Frame", { Size = UDim2.fromOffset(1, 12), BackgroundTransparency = 1, LayoutOrder = 4, Parent = center })
 	local goalShadow, goalFace = Ui.shadowed({ Name = "GoalTracker", Size = UDim2.fromOffset(0, 25), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 5, Parent = center }, { radius = 14, stroke = 2.5, drop = 3, colors = "navy" })
 	local goalRow = Ui.new("TextButton", { Name = "Row", Text = "", AutoButtonColor = false, ZIndex = 2, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -3), Size = UDim2.fromOffset(0, 25), AutomaticSize = Enum.AutomaticSize.X, Parent = goalShadow }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -516,7 +521,7 @@ function Hud.start()
 	end, { radius = 18, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.55, shade = 0.82 })
 	raceFace:SetAttribute("Tut", "race")
 	Icons.draw("flag", raceFace, 30, Ui.WHITE, Color3.fromHex("#5cce47"), UDim2.new(0.5, 0, 0, 6), Vector2.new(0.5, 0))
-	Ui.text({ Text = "RACE", TextSize = 22, Position = UDim2.fromOffset(0, 33), Size = UDim2.new(1, 0, 0, 22), Shadow = 2.5, Stroke = 2, StrokeColor = Color3.fromHex("#14501a"), Parent = raceFace })
+	Ui.text({ Text = "RACE", TextSize = 22, Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 22), Shadow = 2.5, Stroke = 2, StrokeColor = Color3.fromHex("#14501a"), Parent = raceFace })
 
 	-- Drive: hops in your race car to drive round the shared world (server/Drive), with the camera
 	-- behind it; My Town always brings you back to the view over your own town, wherever you were.

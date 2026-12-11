@@ -536,6 +536,11 @@ function draw(node, into = ui, ox = 0, oy = 0) {
     el.style.alignItems = node.yAlign === 'Top' ? 'flex-start' : node.yAlign === 'Bottom' ? 'flex-end' : 'center'
     // Roblox's text stroke is an outline of that thickness around each letter.
     if (node.textStroke && node.textStroke[2] < 1) Object.assign(t.style, { webkitTextStroke: node.textStroke[0] * 2 + 'px ' + rgba(node.textStroke[1], node.textStroke[2]), paintOrder: 'stroke fill' })
+    // A UIPadding shifts the letters by half the difference of its sides.
+    if (node.textPad) {
+      const [l, r, tp, b] = node.textPad
+      if (l || r || tp || b) Object.assign(t.style, { position: 'relative', left: (l - r) / 2 + 'px', top: (tp - b) / 2 + 'px' })
+    }
     el.append(t)
   }
   if (node.viewport && node.viewport.cam && node.viewport.parts.length && pw > 4 && ph > 4) {

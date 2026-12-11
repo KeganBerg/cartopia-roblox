@@ -322,6 +322,22 @@ end
 
 -- Full-colour coin: the web's CoinIcon, a gold coin with a $.
 DRAW.coin = function(c)
+	-- The baked coin (tools/icons/build.mjs) once its sheet is up: a "$" typed in Luckiest Guy sits
+	-- high and left of the coin's middle on Roblox (Kegan, 2026-12-11), the baked one is centred.
+	local IconImages = require(ReplicatedStorage.Shared.IconImages) :: any
+	local at = IconImages.at.coin
+	if IconImages.sheet ~= 0 and at then
+		local img = Instance.new("ImageLabel")
+		img.Name = "Coin"
+		img.BackgroundTransparency = 1
+		img.Size = UDim2.fromScale(1, 1)
+		img.ImageRectOffset = at
+		img.ImageRectSize = Vector2.new(IconImages.size, IconImages.size)
+		Pictures.set(img, "Image", IconImages.sheet)
+		img:SetAttribute("Key", "icons:icons")
+		img.Parent = c.holder
+		return
+	end
 	circle(c, 12, 12.8, 10.5, Color3.fromHex("#b86e00"))
 	circle(c, 12, 11.6, 10.5, Color3.fromHex("#ffc533"))
 	local face = circle(c, 12, 11.6, 7.6, Color3.fromHex("#ffd95c"))
