@@ -165,6 +165,7 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 				gui.Enabled = false
 				local label = Instance.new("TextLabel")
 				label.BackgroundTransparency = 1
+				label.Text = "" -- filled in when a car parks here (never Roblox's "Label")
 				label.Size = UDim2.fromScale(1, 1)
 				label.Font = Enum.Font.LuckiestGuy
 				label.TextScaled = true

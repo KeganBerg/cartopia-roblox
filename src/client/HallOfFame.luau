@@ -57,6 +57,7 @@ end
 local function label(parent: Instance, props: { [string]: any }): TextLabel
 	local t = Instance.new("TextLabel")
 	t.BackgroundTransparency = 1
+	t.Text = ""
 	t.Font = Enum.Font.LuckiestGuy
 	t.TextScaled = true
 	t.TextColor3 = Color3.new(1, 1, 1)

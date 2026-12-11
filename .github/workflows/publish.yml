@@ -121,6 +121,7 @@ jobs:
         run: |
           luau-analyze src/shared/RaceFloors.luau src/server/Towns.luau
           node tools/check/globals.mjs
+          node tools/check/labels.mjs
           luau tests/run.luau
 
       - name: Commit regenerated files
