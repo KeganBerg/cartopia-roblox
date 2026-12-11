@@ -258,8 +258,22 @@ local function carsTab(list: Instance, shop: any, buy: (any) -> (), alive: () ->
 			-- (Under the PI badge: side by side they ran into each other on a phone's narrow cards.)
 			badge(st, `+ {Ui.compact(p.bucks)} 💎`, { Position = UDim2.fromOffset(6, 32) })
 			-- A long name shrinks to fit the card rather than losing its end.
-			local nameText = Ui.text({ Text = car.name, TextSize = 17, TextScaled = true, TextColor3 = LINE, Position = UDim2.fromOffset(6, 132), Size = UDim2.new(1, -12, 0, 20), Parent = face })
-			Ui.new("UITextSizeConstraint", { MaxTextSize = 17, MinTextSize = 11, Parent = nameText })
+			-- (Measured, not TextScaled: the biggest size from 17 down to 11 whose width fits the card,
+			-- found with a 100-unit probe so it holds at any HUD scale; at 11 it still clips, never spills.
+			-- Unmeasured (the previews) it assumes a phone's narrowest card.)
+			local nameText = Ui.text({ Text = car.name, TextSize = 17, TextColor3 = LINE, ClipsDescendants = true, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(6, 132), Size = UDim2.new(1, -12, 0, 20), Parent = face })
+			local probe = Ui.new("Frame", { Name = "Probe", Size = UDim2.fromOffset(100, 1), BackgroundTransparency = 1, Parent = face })
+			local function fitName()
+				local unit = probe.AbsoluteSize.X / 100
+				local room = if unit > 0 and nameText.AbsoluteSize.X > 0 then nameText.AbsoluteSize.X / unit else 96
+				local size = 17
+				while size > 11 and Ui.textWidth(car.name, size) > room do
+					size -= 1
+				end
+				Ui.setTextSize(nameText, size)
+			end
+			nameText:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitName)
+			fitName()
 			local tag = p.tag or (if tier == "New" then "Pack only" else tier)
 			Ui.text({ Text = tag:upper(), TextSize = 12, TextColor3 = Color3.fromHex(if p.tag then "#e65100" elseif tier == "Hyper" then "#00838f" elseif tier == "Super" then "#c62828" else "#5e35b1"), Position = UDim2.fromOffset(6, 154), Size = UDim2.new(1, -12, 0, 16), Parent = face })
 			buyButton(face, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -20, 0, 40) }, p, info, buy)
