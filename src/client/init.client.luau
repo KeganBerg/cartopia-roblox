@@ -29,6 +29,8 @@ require(script.WorldLife).start()
 require(script.TrialScenery).start()
 -- The farmsteads out in the farmland past the mountains, drawn by distance (client/Farmland).
 require(script.Farmland).start()
+-- Side Quests out there: quest givers, markers, clues, banner and tracker (client/SideQuests).
+require(script.SideQuests).start()
 require(script.TownSquare).start()
 require(script.GetIn).start()
 require(script.StuntPark).start()
