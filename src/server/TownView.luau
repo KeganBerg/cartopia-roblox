@@ -31,6 +31,7 @@ local Panels = require(Shared.Models.Panels)
 local Trim = require(Shared.Models.Trim)
 local Skins = require(Shared.Models.Skins)
 local Ladders = require(Shared.Models.Ladders)
+local Grand = require(Shared.Models.Grand)
 local TownLink = require(Shared.TownLink)
 
 local SCALE = Catalog.SCALE
@@ -803,6 +804,40 @@ local function blockModel(b: any, g: any, turn: number, level: number): Model?
 		end
 		return m
 	end
+	-- A merged home or shop gets its own bigger design at people scale (shared/Models/Grand), and a
+	-- merged park is its own model laid out again at true size, rather than one grown 2x or 4x.
+	local def = data.buildingDef(b.def)
+	local lw = (if turn % 2 == 0 then g.w else g.h) * TILE
+	local ld = (if turn % 2 == 0 then g.h else g.w) * TILE
+	if g.cols * g.rows >= 4 then
+		local grand = Grand.build(def, level, lw, ld)
+		if grand then
+			grand:PivotTo(facing)
+			return grand
+		end
+		if Grand.PARKS[def.id] then
+			local model: Model? = nil
+			for _, at in Grand.tiles(lw, ld, def.w * TILE, def.h * TILE) do
+				local m = Builder.build(name)
+				if not m then
+					return nil
+				end
+				m:PivotTo(facing * CFrame.new(at))
+				if model then
+					for _, d in m:GetChildren() do
+						d.Parent = model
+					end
+					m:Destroy()
+				else
+					model = m
+				end
+			end
+			if model then
+				model.WorldPivot = facing
+			end
+			return model
+		end
+	end
 	local model: Model? = nil
 	for _, part in merge.groupParts(g, turn) do
 		-- The model the web draws for this block (a pair laid out longer, props and people kept at
@@ -1003,6 +1038,8 @@ function TownView._buildingModel(self: TownView, b: any, turn: number, g: any, c
 	end
 	-- In its colour theme, or the city's (CityTint.tsx); the paved lot keeps its own.
 	CityTint.apply(model, cityLook.themeFor(b.tint, cityTheme, def.kind == "decor"))
+	-- Windows of real-looking glass that light up at night (client/WindowLights).
+	Grand.glazeModel(model)
 	local w, h, c
 	if g then
 		w, h = g.w, g.h
