@@ -2,7 +2,8 @@
 // this folder into the web game's src/scene/rollCars/, so these files import the web game's own
 // car parts (exoticCars.ts, loft.ts) and draw the same way its exotics and pack cars do. Every
 // shape here is our own drawing.
-import { CylinderGeometry, SphereGeometry, TorusGeometry } from 'three'
+import { BufferGeometry, CatmullRomCurve3, CylinderGeometry, Euler, Float32BufferAttribute, LatheGeometry, Quaternion, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3 } from 'three'
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Kit, Part } from '../CarModel'
 import { Loft, type Pt, type Section } from '../loft'
 import { Surface, box, disc, flatWell, rbox } from '../exoticCars'
@@ -110,4 +111,119 @@ export function stripes(k: Kit, S: Surface, z0: number, z1: number, gap = 0.05, 
     const z = z0 - seg * (i + 0.5)
     for (const sd of SIDES) S.top('stripe', box(w, seg + 0.002, 0.004), sd * gap, z, 0.004)
   }
+}
+
+// A sheet through a grid of world points (rows of the same count), each triangle turned so
+// it faces out toward dir, shaded smooth.
+export function sheet(grid: V3[][], dir: V3) {
+  const pos: number[] = []
+  const tri = (a: V3, b: V3, c: V3) => {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2]
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]
+    const d = (uy * vz - uz * vy) * dir[0] + (uz * vx - ux * vz) * dir[1] + (ux * vy - uy * vx) * dir[2]
+    pos.push(...a, ...(d < 0 ? [...c, ...b] : [...b, ...c]))
+  }
+  for (let i = 0; i + 1 < grid.length; i++) for (let j = 0; j + 1 < grid[i].length; j++) {
+    tri(grid[i][j], grid[i][j + 1], grid[i + 1][j + 1])
+    tri(grid[i][j], grid[i + 1][j + 1], grid[i + 1][j])
+  }
+  const g = new BufferGeometry()
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2))
+  const m = mergeVertices(g)
+  g.dispose()
+  m.computeVertexNormals()
+  return m
+}
+
+// A patch lying on the body's top, following it: a four-cornered outline in (x, z), sampled
+// n by n and lifted `out` above the surface.
+export function decal(S: Surface, c: [number, number][], out: number, n = 6) {
+  const grid: V3[][] = []
+  for (let i = 0; i <= n; i++) {
+    const u = i / n
+    const row: V3[] = []
+    for (let j = 0; j <= n; j++) {
+      const v = j / n
+      const x = (c[0][0] * (1 - v) + c[1][0] * v) * (1 - u) + (c[3][0] * (1 - v) + c[2][0] * v) * u
+      const z = (c[0][1] * (1 - v) + c[1][1] * v) * (1 - u) + (c[3][1] * (1 - v) + c[2][1] * v) * u
+      row.push([x, S.y(x, z) + out, z])
+    }
+    grid.push(row)
+  }
+  return sheet(grid, [0, 1, 0])
+}
+
+// A long band lying along the top from z0 back to z1, centred at x, w wide, in n pieces
+// (the racing stripe painted down a car).
+export function band(k: Kit, S: Surface, part: Part, x: number, w: number, z0: number, z1: number, n = 6, out = 0.003) {
+  for (let i = 0; i < n; i++) {
+    const a = z0 + ((z1 - z0) * i) / n, b = z0 + ((z1 - z0) * (i + 1)) / n
+    k.add(part, decal(S, [[x - w / 2, a], [x + w / 2, a], [x + w / 2, b], [x - w / 2, b]], out, 3))
+  }
+}
+
+// A straight member from a to b: a box t by d across.
+export function beam(k: Kit, part: Part, a: V3, b: V3, t: number, d = t) {
+  const v = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2])
+  const e = new Euler().setFromQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), v.clone().normalize()))
+  k.add(part, box(t, v.length(), d), [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], [e.x, e.y, e.z])
+}
+
+// A bent pipe through the given points.
+export function tube(k: Kit, part: Part, pts: V3[], r: number, seg = 16, rad = 8) {
+  k.add(part, new TubeGeometry(new CatmullRomCurve3(pts.map((p) => new Vector3(...p))), seg, r, rad, false))
+}
+
+// A round lamp in a chrome bucket facing forward (dir 1) or back (dir -1), with a reflector
+// ring and a bulb cap behind the lens.
+export function lampPod(k: Kit, x: number, y: number, z: number, r: number, dir: 1 | -1, part: Part = 'lamp') {
+  const prof = [[0.001, -r * 1.1], [r * 0.45, -r * 1.04], [r * 0.8, -r * 0.77], [r * 0.97, -r * 0.38], [r, -r * 0.1], [r, 0]].map(([a, b]) => new Vector2(a, b))
+  const g = new LatheGeometry(prof, 18)
+  g.rotateX((dir * Math.PI) / 2)
+  k.add('chrome', g, [x, y, z])
+  const ry = dir < 0 ? Math.PI : 0
+  k.add(part, disc(r * 0.86, 18), [x, y, z + dir * 0.002], [0, ry, 0])
+  k.add('chrome', new TorusGeometry(r * 0.48, r * 0.06, 3, 16), [x, y, z + dir * 0.004])
+  k.add('black', disc(r * 0.2, 10), [x, y, z + dir * 0.0045], [0, ry, 0])
+  k.add('chrome', new TorusGeometry(r * 0.94, r * 0.11, 4, 18), [x, y, z + dir * 0.001])
+}
+
+// A painted roof over a glass loft (narrower than the glass, so the side windows show), black
+// pillars down the windscreen's sides and a black belt under the side glass: the web game's
+// greenhouse() without its door mirrors, for cars that carry their own. Ranges are
+// [front z, back z].
+export function canopy(k: Kit, h: ExoticHelpers, glass: Loft, o: { roof: [number, number]; pillar: [number, number]; belt: [number, number]; roofPart?: Part; inset?: number }) {
+  const roofKeys: Section[] = []
+  const n = 8
+  const i0 = o.inset ?? 0.012
+  for (let i = 0; i <= n; i++) {
+    const z = o.roof[0] + ((o.roof[1] - o.roof[0]) * i) / n
+    const p = glass.near(z).pts
+    const wr = p[2][0]
+    const yt = p[4][1]
+    roofKeys.push({ z, pts: [[0, yt - 0.01], [wr - i0, yt - 0.01, true], [wr - i0, yt + 0.002, true], [wr - i0 - 0.016, yt + 0.008, true], [0, yt + 0.009]] })
+  }
+  k.add(o.roofPart ?? 'paint', new Loft(roofKeys, 4).geometry({ capFront: true, capBack: true }))
+  const line = (part: Part, sd: number, [z0, z1]: [number, number], at: (p: Pt[], z: number) => V3, t: number) => {
+    let prev: V3 | null = null
+    for (let i = 0; i <= 6; i++) {
+      const z = z0 + ((z1 - z0) * i) / 6
+      const v = at(glass.near(z).pts, z)
+      v[0] *= sd
+      if (prev) h.bar(k, part, prev, v, t)
+      prev = v
+    }
+  }
+  for (const sd of SIDES) {
+    line('black', sd, o.pillar, (p, z) => [p[2][0] + 0.002, p[2][1] + 0.004, z], 0.016)
+    line('black', sd, o.belt, (p, z) => [p[1][0] + 0.004, p[1][1] + 0.008, z], 0.012)
+  }
+}
+
+// The black well behind a tyre stands just clear of the widest point of the side round it.
+export function wellX(S: Surface, zz: number, R: number) {
+  let x = 0
+  for (let i = -10; i <= 10; i++) x = Math.max(x, S.side(zz + (i / 10) * R))
+  return x + 0.003
 }
