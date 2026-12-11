@@ -141,9 +141,7 @@ local function title(character: Model)
 	end
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "KeyMasterTitle"
-	gui.Size = UDim2.fromOffset(180, 34)
-	gui.StudsOffset = Vector3.new(0, 3.4, 0)
-	gui.MaxDistance = 140
+	-- Size, height and distance come from HeadTitles.stack below.
 	gui.LightInfluence = 0
 	gui.AlwaysOnTop = false
 	local label = Instance.new("TextLabel")
@@ -157,6 +155,12 @@ local function title(character: Model)
 	label.TextStrokeTransparency = 0
 	label.Parent = gui
 	gui.Parent = head
+	local ok, HeadTitles = pcall(function()
+		return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HeadTitles")) :: any
+	end)
+	if ok then
+		HeadTitles.stack(head)
+	end
 end
 
 function GoldenKeys.start()
