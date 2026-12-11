@@ -601,7 +601,7 @@ end
 -- them, kept per player, a gold "Key Master" title for all of them. Cosmetic only.
 GoldenKeys.start()
 -- Car Soccer beside the hub (server/Soccer): the ball, the goals and the scoreboard. No rewards.
-Soccer.start(world)
+Soccer.start(world, remotes)
 local views: { [Player]: any } = {}
 local slots: { [number]: Player } = {}
 -- Towns of friends and crewmates who aren't in this server, shown read-only on spare plots
