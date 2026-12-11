@@ -29,7 +29,7 @@ end
 
 function Tour.finish(self: any, _s: any, p: any, won: boolean, _myTime: number, _theirTime: number, result: any)
 	local useGame = self.mods.store.useGame
-	useGame.getState().tourResult(won, p.rival.pi)
+	useGame.getState().tourResult(won, p.rival.payPi or p.rival.pi)
 	local after = useGame.getState()
 	result.tour = after.tour or 0
 	-- The boss's leg bonus (TourPrizePopup), shown once the race screen is gone.
