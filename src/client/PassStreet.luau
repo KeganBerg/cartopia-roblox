@@ -232,7 +232,7 @@ end
 -- The lit sign as the web's signTex draws it: a navy edge, the tier's colour, the tier number big,
 -- the prize under it (a skin swatch, then coins, parts or gems, or the season car's name), and a
 -- tick or lock in the corner; the star above it. 128x76 at the size of a small sign.
-local function signFrame(t: Tier, parent: Instance): (Frame, UIScale)
+local function signFrame(t: Tier, parent: Instance): (Frame, UIScale, number)
 	local holder = Ui.new("Frame", { Name = `Sign{t.n}`, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(128, 76), BackgroundTransparency = 1, Visible = false, Parent = parent })
 	local scale = Ui.new("UIScale", { Parent = holder }) :: UIScale
 	-- A raised block: a solid side in the post's colour under the face, as the menus' cards.
@@ -292,7 +292,8 @@ local function signFrame(t: Tier, parent: Instance): (Frame, UIScale)
 	local up = if big then 1.25 / 1.66 * 76 else 1.11 / 1.19 * 76
 	local starSize = if big then 0.72 * 1.5 / 1.66 * 76 else 0.72 / 1.19 * 76
 	Ui.text({ Name = "Star", ZIndex = 4, Text = "★", Body = true, Weight = "heavy", TextSize = starSize * 1.25, TextColor3 = hex(STAR[t.state]), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -up), Size = UDim2.fromOffset(starSize * 1.3, starSize * 1.3), Parent = holder })
-	return holder, scale
+	-- How far above the sign's middle its star reaches (for keeping signs apart on screen).
+	return holder, scale, up + starSize * 0.6
 end
 
 -- The street in `scene` (a frame `height` tall before the HUD's scaling) for `count` tiers.
@@ -344,7 +345,7 @@ function PassStreet.new(scene: Frame, height: number, count: number): Street
 	cars.Parent = world
 	local overlay = Ui.new("Frame", { Name = "Signs", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2, Parent = scene })
 	local probe = Ui.new("Frame", { Name = "Probe", Size = UDim2.fromOffset(1, 100), BackgroundTransparency = 1, Visible = true, Parent = overlay })
-	local signs: { { f: Frame, scale: UIScale, at: Vector3, half: number, h: number } } = {}
+	local signs: { { f: Frame, scale: UIScale, at: Vector3, half: number, h: number, top: number, shown: boolean } } = {}
 
 	local want, at: number? = 0, nil
 	local culled = -1e9
@@ -366,8 +367,8 @@ function PassStreet.new(scene: Frame, height: number, count: number): Street
 			archParts(t, z, arches)
 			local big = t.car ~= nil
 			local tall = if big then 3.4 else 2.7
-			local f, scale = signFrame(t, overlay)
-			table.insert(signs, { f = f, scale = scale, at = Vector3.new(0, tall - 0.75, z - 0.08) * S, half = (ROAD + (if big then 0.45 else 0.25)) * S, h = if big then 1.66 else 1.19 })
+			local f, scale, top = signFrame(t, overlay)
+			table.insert(signs, { f = f, scale = scale, at = Vector3.new(0, tall - 0.75, z - 0.08) * S, half = (ROAD + (if big then 0.45 else 0.25)) * S, h = if big then 1.66 else 1.19, top = top, shown = false })
 		end
 	end
 
@@ -417,11 +418,16 @@ function PassStreet.new(scene: Frame, height: number, count: number): Street
 		local height = if vf.AbsoluteSize.Y >= 2 and unit > 0 then vf.AbsoluteSize.Y / unit else height
 		local w = height * size.X / size.Y
 		local t = math.tan(math.rad(FOV) / 2)
+		-- Where each sign would go, nearest first. Up the road the arches close in on each other,
+		-- so further signs would pile up on the nearer ones (and their stars): a sign is only
+		-- shown where it's clear of every nearer one, and once it's big enough to read.
+		local placed: { { s: any, x: number, y: number, scale: number, depth: number } } = {}
 		for _, s in signs do
 			local rel = cf:PointToObjectSpace(s.at)
 			local depth = -rel.Z
 			if depth < 3 or depth > (FAR + 10) * S then
 				s.f.Visible = false
+				s.shown = false
 			else
 				local px = height / 2 / (t * depth)
 				-- Centred between the arch's two posts as they look on screen. The camera rides off to
@@ -435,13 +441,37 @@ function PassStreet.new(scene: Frame, height: number, count: number): Street
 				end
 				local lx, ly = project(s.at - Vector3.new(s.half, 0, 0))
 				local rx, ry = project(s.at + Vector3.new(s.half, 0, 0))
-				local x = (lx + rx) / 2
-				local y = (ly + ry) / 2
-				local scale = px * s.h * S / 76
-				s.f.Visible = x > -200 * scale and x < w + 200 * scale and y > -200 * scale and y < height + 200 * scale
+				table.insert(placed, { s = s, x = (lx + rx) / 2, y = (ly + ry) / 2, scale = px * s.h * S / 76, depth = depth })
+			end
+		end
+		table.sort(placed, function(a, b)
+			return a.depth < b.depth
+		end)
+		local boxes: { { number } } = {}
+		for _, p in placed do
+			local s, x, y, scale = p.s, p.x, p.y, p.scale
+			-- The sign's box with its outline and raised side, and the star above it. A sign already
+			-- showing keeps its place until it truly touches another (no flicker at the edge).
+			local gap = if s.shown then 0 else 6
+			local box = { x - (64 + 4) * scale - gap, y - s.top * scale - gap, x + (64 + 4) * scale + gap, y + (38 + 10) * scale + gap }
+			local onScreen = box[3] > 0 and box[1] < w and box[4] > 0 and box[2] < height
+			local clear = scale >= 0.4
+			if clear then
+				for _, b in boxes do
+					if box[1] < b[3] and box[3] > b[1] and box[2] < b[4] and box[4] > b[2] then
+						clear = false
+						break
+					end
+				end
+			end
+			local show = onScreen and clear
+			s.f.Visible = show
+			s.shown = show
+			if show then
+				table.insert(boxes, { box[1] + gap, box[2] + gap, box[3] - gap, box[4] - gap })
 				s.f.Position = UDim2.fromOffset(x, y)
 				s.scale.Scale = scale
-				s.f.ZIndex = 10000 - math.floor(depth)
+				s.f.ZIndex = 10000 - math.floor(p.depth)
 			end
 		end
 	end

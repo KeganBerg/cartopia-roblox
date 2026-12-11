@@ -11,6 +11,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
@@ -32,6 +33,11 @@ local INK = Ui.INK
 -- scene/SeasonScene.tsx: world units between tiers, and tier 1 past the start line.
 local GAP, FIRST = PassStreet.GAP, PassStreet.FIRST
 local SCENE_H = 416 -- min(52vh, 440px) at 800px
+-- The tier chips: square prize tiles with the tier's number under each, spread so the row always
+-- ends on a whole tile (never one cut in half at the edge). PAD leaves room for the blue ring
+-- round the tier being looked at; ROW is the strip's height with the numbers.
+local TILE, TILE_GAP, PAD, ROW = 50, 12, 8, 84
+local SCENE_TOP, UNDER = 40, 6 -- the street's top, and the gap under it
 
 local BG = { got = "#45b649", ready = "#ffc533", locked = "#e3e9f1" }
 local SIGN_INK = { got = "#ffffff", ready = "#14213d", locked = "#4a6283" }
@@ -126,12 +132,15 @@ end
 
 -- The open Star Pass's teardown (its street, the frame step), so only one is ever running.
 local current: (() -> ())? = nil
+-- The open Star Pass laid out again for its size (also run by the emulator, where sizes don't
+-- change by themselves).
+Season.resized = function() end
 
 function Season.open(ctx: any): Instance
 	if current then
 		current()
 	end
-	local overlay, _, body = Ui.panel(ctx.gui, "⭐ Star Pass", { width = 540, height = 61 + 10 + 30 + 8 + SCENE_H + 8 + 56 + 8 + 44 + 16, onClose = ctx.close })
+	local overlay, _, body = Ui.panel(ctx.gui, "⭐ Star Pass", { width = 540, height = 61 + 10 + SCENE_TOP + SCENE_H + UNDER + ROW + 4 + 44 + 14, onClose = ctx.close })
 	local count = #data.SEASON_TIERS
 	local last = count - 1
 	local per = data.STARS_PER_TIER
@@ -172,77 +181,135 @@ function Season.open(ctx: any): Instance
 	end
 
 	-- ── Main Street at midnight ────────────────────────────────────────────────────────────────
-	local scene = Ui.new("Frame", { Name = "Scene", Active = true, Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 1, -(38 + 4 + 66 + 4 + 44)), BackgroundColor3 = Color3.fromHex("#101a3a"), ClipsDescendants = true, Parent = body }, {
-		Ui.corner(16),
-		Ui.stroke(3, LINE),
+	local below = UNDER + ROW + 4 + 44
+	local scene = Ui.new("Frame", { Name = "Scene", Active = true, Position = UDim2.fromOffset(0, SCENE_TOP), Size = UDim2.new(1, 0, 1, -(SCENE_TOP + below)), BackgroundColor3 = Color3.fromHex("#101a3a"), ClipsDescendants = true, Parent = body }, {
+		Ui.corner(14),
 	})
 	local street = PassStreet.new(scene, SCENE_H, count)
+	-- The street's rounded frame, drawn over it. ClipsDescendants cuts the 3D picture square, so
+	-- its corners poked past the rounded outline: a band in the sheet's own colour covers them,
+	-- then the navy outline on top.
+	for i, look in { { 7, Color3.fromHex("#e6eef9") }, { 3, LINE } } do
+		local edge = Ui.new("Frame", { Name = if i == 1 then "Mask" else "Edge", Position = scene.Position, Size = scene.Size, BackgroundTransparency = 1, ZIndex = 3 + i, Parent = body }, {
+			Ui.corner(14),
+		})
+		local stroke = Ui.stroke(look[1], look[2])
+		stroke.Parent = edge
+		if i == 1 then
+			-- (The sheet fades from light to a touch deeper blue down its height.)
+			Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromHex("#eef3fb"), Color3.fromHex("#e0eaf8")), Parent = stroke })
+		end
+	end
 
-	-- ── The tier chips: each prize as a picture, its tier in the corner ─────────────────────────
+	-- ── The tier chips: each prize as a picture, its tier's number under it ─────────────────────
 	local chips = Ui.new("ScrollingFrame", {
 		Name = "Chips",
 		-- (From the bottom: on a short phone the street gets shorter, never the buttons.)
-		Position = UDim2.new(0, 0, 1, -(66 + 4 + 44)),
-		Size = UDim2.new(1, 0, 0, 66),
-		CanvasSize = UDim2.fromOffset(count * 52 + 8, 0),
+		Position = UDim2.new(0, 0, 1, -(ROW + 4 + 44)),
+		Size = UDim2.new(1, 0, 0, ROW),
+		CanvasSize = UDim2.fromOffset(count * (TILE + TILE_GAP) + PAD * 2, 0),
 		ScrollingDirection = Enum.ScrollingDirection.X,
 		ScrollBarThickness = 0,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Parent = body,
 	})
+	-- A frame 100 units tall says how many pixels a unit is, whatever scales the menu.
+	local probe = Ui.new("Frame", { Name = "Probe", Size = UDim2.fromOffset(1, 100), BackgroundTransparency = 1, Parent = body })
+	local function unit(): number
+		local u = probe.AbsoluteSize.Y / 100
+		return if u > 0 then u else 1
+	end
 	local rings: { Frame } = {}
+	local numbers: { TextLabel } = {}
+	local slots: { Frame } = {}
+	-- How many whole tiles fit, and the step between them so they fill the row edge to edge.
+	local fit, step = 8, TILE + TILE_GAP
+	local function rowWidth(): number
+		return if chips.AbsoluteSize.X > 0 then chips.AbsoluteSize.X / unit() else 512
+	end
+	local function spread()
+		local w = rowWidth()
+		fit = math.max(1, math.floor((w - PAD * 2 + TILE_GAP) / (TILE + TILE_GAP)))
+		step = if fit > 1 and count > fit then (w - PAD * 2 - TILE) / (fit - 1) else TILE + TILE_GAP
+		for i, f in slots do
+			f.Position = UDim2.fromOffset(PAD + (i - 1) * step, 0)
+		end
+		chips.CanvasSize = UDim2.fromOffset(PAD * 2 + TILE + (count - 1) * step, 0)
+	end
+	-- The row's scroll, in units, kept to whole tiles.
+	local function maxScroll(): number
+		return math.max(0, PAD * 2 + TILE + (count - 1) * step - rowWidth())
+	end
+	local snapping: Tween? = nil
+	local function scrollTo(x: number, ease: boolean)
+		local px = math.clamp(x, 0, maxScroll()) * unit()
+		if snapping then
+			snapping:Cancel()
+			snapping = nil
+		end
+		if ease and math.abs(chips.CanvasPosition.X - px) > 1 then
+			snapping = TweenService:Create(chips, TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { CanvasPosition = Vector2.new(px, 0) })
+			snapping:Play()
+		else
+			chips.CanvasPosition = Vector2.new(px, 0)
+		end
+	end
 	local viewZ = 0
+	local lookedAt = -1
 	local function look(z: number)
 		viewZ = math.clamp(z, 0, zOf(last))
 		street.look(viewZ)
 		local i = math.clamp(math.round((viewZ - FIRST) / GAP), 0, last)
 		for k, r in rings do
 			r.Visible = k - 1 == i
+			numbers[k].TextColor3 = if k - 1 == i then Color3.fromHex("#2f7ff0") else INK
 		end
-		-- Keeps the tier being looked at in the middle of the chip row.
-		-- (The row is the sheet's width less its padding until it's been laid out.)
-		-- (The HUD's scale: the chip row's width in its own units.)
-		local scale = 1
-		local p: Instance? = chips
-		while p do
-			local sc = p:FindFirstChildOfClass("UIScale")
-			if sc and sc.Scale > 0 then
-				scale *= sc.Scale
-			end
-			p = p.Parent
+		-- Keeps the tier being looked at in the middle of the chip row, on a whole tile.
+		if i ~= lookedAt then
+			local ease = lookedAt ~= -1
+			lookedAt = i
+			scrollTo(math.clamp(i - (fit - 1) // 2, 0, math.max(0, count - fit)) * step, ease)
 		end
-		local w = if chips.AbsoluteSize.X > 0 then chips.AbsoluteSize.X / scale else 432
-		local x = 6 + i * 52 - (w - 46) / 2
-		chips.CanvasPosition = Vector2.new(math.clamp(x, 0, math.max(0, count * 52 + 8 - w)) * scale, 0)
 	end
 	local function drawChips(tiers: { PassStreet.Tier })
 		chips:ClearAllChildren()
 		table.clear(rings)
+		table.clear(numbers)
+		table.clear(slots)
 		for i, t in tiers do
 			local colors = if t.car then (if t.state == "got" then BG.got else "#311b92") else BG[t.state]
-			local fg = Color3.fromHex(if t.car then "#ffffff" else SIGN_INK[t.state])
-			local _, face = Ui.shadowed({ Name = `Tier{t.n}`, Position = UDim2.fromOffset(6 + (i - 1) * 52, 9), Size = UDim2.fromOffset(46, 46), Parent = chips }, { radius = 12, stroke = 3, drop = 3, dark = 0.3, class = "TextButton", color = Color3.fromHex(colors) })
-			-- Six pixels apart with thick outlines: no room to grow under the mouse.
+			local slot = Ui.new("Frame", { Name = `Tier{t.n}`, Position = UDim2.fromOffset(PAD + (i - 1) * step, 0), Size = UDim2.fromOffset(TILE, ROW), BackgroundTransparency = 1, Parent = chips })
+			table.insert(slots, slot)
+			local _, face = Ui.shadowed({ Name = "Tile", Position = UDim2.fromOffset(0, PAD), Size = UDim2.fromOffset(TILE, TILE), Parent = slot }, { radius = 12, stroke = 3, drop = 3, dark = 0.3, class = "TextButton", color = Color3.fromHex(colors) })
+			-- Packed with thick outlines: no room to grow under the mouse.
 			face:SetAttribute("MaxGrow", 0)
 			local faded = if t.state == "locked" then 0.45 else 0
 			if t.car then
-				Ui.text({ Name = "Prize", Text = "🚗", TextSize = 26, TextTransparency = faded, Size = UDim2.fromScale(1, 1), Parent = face })
+				Ui.text({ Name = "Prize", Text = "🚗", TextSize = 28, TextTransparency = faded, Size = UDim2.fromScale(1, 1), Parent = face })
 			elseif t.skin then
-				Season.swatch(face, t.skin, 22, { Name = "Prize", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = faded })
+				Season.swatch(face, t.skin, 26, { Name = "Prize", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = faded })
 			elseif t.gems > 0 or t.parts > 0 then
-				Ui.text({ Name = "Prize", Text = if t.gems > 0 then "💎" else "⚙️", TextSize = 26, TextTransparency = faded, Size = UDim2.fromScale(1, 1), Parent = face })
+				Ui.text({ Name = "Prize", Text = if t.gems > 0 then "💎" else "⚙️", TextSize = 28, TextTransparency = faded, Size = UDim2.fromScale(1, 1), Parent = face })
 			else
-				local coin = Icons.draw("coin", face, 28, nil, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+				local coin = Icons.draw("coin", face, 30, nil, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 				coin.Name = "Prize"
 			end
-			Ui.text({ Name = "N", Text = tostring(t.n), TextSize = 14, TextColor3 = fg, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -3, 1, 1), Size = UDim2.fromOffset(22, 16), TextXAlignment = Enum.TextXAlignment.Right, Parent = face })
-			local ring = Ui.new("Frame", { Name = "On", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 10, 1, 10), BackgroundTransparency = 1, Visible = false, Parent = face }, { Ui.corner(16), Ui.stroke(3, Color3.fromHex("#2f7ff0")) })
+			-- A tick on a tier already collected, inside the tile's corner.
+			if t.state == "got" then
+				local tick = Ui.new("Frame", { Name = "Got", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -3, 0, 3), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = Ui.WHITE, ZIndex = 3, Parent = face }, { Ui.round() })
+				Icons.draw("check", tick, 11, Color3.fromHex("#2e7d32"), nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+			end
+			local ring = Ui.new("Frame", { Name = "On", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 6, 1, 6), BackgroundTransparency = 1, Visible = false, Parent = face }, { Ui.corner(15), Ui.stroke(3, Color3.fromHex("#2f7ff0")) })
 			table.insert(rings, ring)
+			-- The tier's number under its tile, clear of the outline and the ring.
+			local number = Ui.text({ Name = "N", Text = tostring(t.n), TextSize = 18, TextColor3 = INK, Position = UDim2.fromOffset(-6, PAD + TILE + 7), Size = UDim2.fromOffset(TILE + 12, 20), Parent = slot }) :: TextLabel
+			table.insert(numbers, number)
 			face.Activated:Connect(function()
 				look(zOf(i - 1))
 			end)
 		end
+		spread()
 	end
 
 	-- ── The button: collect every tier reached, or go and earn stars ────────────────────────────
@@ -342,6 +409,38 @@ function Season.open(ctx: any): Instance
 		end
 	end))
 	table.insert(conns, Remote.changed:Connect(refresh))
+	-- The chip row: spread again when its width changes (a phone turned), and after a swipe comes
+	-- to rest, glide to the nearest whole tile so none is left cut off at the edge.
+	local holding, lastMove = false, nil :: number?
+	function Season.resized()
+		spread()
+		lookedAt = -1
+		look(viewZ)
+	end
+	table.insert(conns, chips:GetPropertyChangedSignal("AbsoluteSize"):Connect(Season.resized))
+	table.insert(conns, chips:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+		if not (snapping and snapping.PlaybackState == Enum.PlaybackState.Playing) then
+			lastMove = os.clock()
+		end
+	end))
+	table.insert(conns, chips.InputBegan:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			holding = true
+		end
+	end))
+	table.insert(conns, UserInputService.InputEnded:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			holding = false
+		end
+	end))
+	local function settle()
+		local moved = lastMove
+		if moved and not holding and os.clock() - moved > 0.15 then
+			lastMove = nil
+			local x = chips.CanvasPosition.X / unit()
+			scrollTo(math.round(x / step) * step, true)
+		end
+	end
 
 	local function close()
 		current = nil
@@ -359,6 +458,7 @@ function Season.open(ctx: any): Instance
 			return
 		end
 		street.step(dt)
+		settle()
 		local _, p = season()
 		drawHead(p)
 	end)
