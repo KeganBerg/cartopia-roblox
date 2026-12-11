@@ -321,6 +321,23 @@ DRAW.sort = function(c)
 end
 
 -- Full-colour coin: the web's CoinIcon, a gold coin with a $.
+-- The Robux mark: a solid hexagon (points up and down) with a hexagon hole, and a square in
+-- the hole with its own window. Each hexagon is three bars turned 0, 60 and 120 degrees: sharp
+-- corners, no rings or round ends.
+local function hexagon(c: Ctx, r: number, color: Color3?, z: number)
+	local w = r * math.sqrt(3) -- flat side to flat side
+	for _, rot in { 0, 60, 120 } do
+		part(c, 12 - w / 2, 12 - r / 2, w, r, 0, rot, color).ZIndex = z
+	end
+end
+-- (Explicit ZIndex on every layer: same-ZIndex siblings have no reliable draw order.)
+DRAW.robux = function(c)
+	hexagon(c, 11.5, nil, 1)
+	hexagon(c, 8, c.cut, 2)
+	part(c, 9.1, 9.1, 5.8, 5.8, 0.4).ZIndex = 3
+	part(c, 10.9, 10.9, 2.2, 2.2, 0, 0, c.cut).ZIndex = 4
+end
+
 DRAW.coin = function(c)
 	-- The baked coin (tools/icons/build.mjs) once its sheet is up: a "$" typed in Luckiest Guy sits
 	-- high and left of the coin's middle on Roblox (Kegan, 2026-12-11), the baked one is centred.
