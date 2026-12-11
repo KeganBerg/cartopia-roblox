@@ -279,7 +279,7 @@ local function reward(parent: Instance, pos: UDim2, r: { coins: number, xp: numb
 		n += 1
 		local l = Ui.text({ Text = text, TextSize = 20, TextColor3 = Ui.INK, Size = UDim2.fromOffset(0, 26), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = n, Parent = line })
 		if gap then
-			Ui.new("UIPadding", { PaddingRight = UDim.new(0, gap), Parent = l })
+			Ui.pad(l, 0, gap)
 		end
 	end
 	local function icon(text: string)

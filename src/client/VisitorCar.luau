@@ -21,6 +21,7 @@ local store = require(Game.store) :: any
 local Remote = require(script.Parent.Remote)
 local Town = require(script.Parent.Town)
 local Ui = require(script.Parent.Ui)
+local Icons = require(script.Parent.Icons)
 local Placement = require(script.Parent.Placement)
 local Visitors = require(script.Parent.Visitors)
 local TownLife = require(script.Parent.TownLife) :: any
@@ -50,7 +51,7 @@ local sizes: { [string]: { number } } = {}
 local shownId: string? = nil
 local folder: Folder? = nil
 
-type Badge = { gui: BillboardGui, shadow: Frame, face: GuiButton, label: TextLabel, coin: Frame?, kind: string, id: string }
+type Badge = { gui: BillboardGui, shadow: Frame, face: GuiButton, label: TextLabel, coin: GuiObject?, kind: string, id: string }
 local badge: Badge? = nil
 
 local function now(): number
@@ -153,16 +154,16 @@ local function makeBadge(parent: Instance, v: any, adornee: Instance): Badge
 	Ui.gradient(look[1], look[2]).Parent = face
 	Ui.new("Frame", { Name = "Tail", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -2), Size = UDim2.fromOffset(11, 11), Rotation = 45, BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 0, Parent = shadow })
 	local label = Ui.text({ Name = "Label", Text = "", TextSize = 15, TextColor3 = Color3.fromHex(look[3]), Size = UDim2.fromScale(1, 1), Shadow = if look[3] == "#ffffff" then 1 else nil, Parent = face })
-	local coin: Frame? = nil
+	local coin: GuiObject? = nil
 	if v.kind == "tourist" then
 		-- 📸 and the gold coin (.coin).
 		label.TextXAlignment = Enum.TextXAlignment.Left
-		coin = Ui.new("Frame", { Name = "Coin", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = Color3.fromHex("#f9a825"), Parent = face }, {
-			Ui.round(),
-			Ui.stroke(2, Color3.fromHex("#fff3c4")),
-			Ui.gradient("#ffe082", "#f9a825"),
-		})
-		Ui.text({ Text = "$", TextSize = 15, TextColor3 = Color3.fromHex("#8d5a00"), Size = UDim2.fromScale(1, 1), Parent = coin })
+		-- The baked coin (tools/icons), centred; a typed "$" sat off the coin's middle.
+		local c = Icons.picture("coin", face, 22)
+		c.Name = "Coin"
+		c.AnchorPoint = Vector2.new(1, 0.5)
+		c.Position = UDim2.new(1, -6, 0.5, 0)
+		coin = c
 	end
 	;(face :: GuiButton).Activated:Connect(function()
 		Visitors.tap()
