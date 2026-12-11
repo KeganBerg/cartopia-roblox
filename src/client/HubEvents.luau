@@ -91,13 +91,29 @@ local function buildPill()
 			end
 		elseif info then
 			local name, emoji = nameOf(info.nextId)
-			toast(`{emoji} {name} starts at :{string.format("%02d", (Ev.get(info.nextId) :: any).at)} every hour.`)
+			toast(`{emoji} {name} starts at {Ev.localTime(info.nextAt)}. One every hour!`)
 		end
 	end)
 	pill = shadow
 end
 
+-- World signs (Meet Lot, START arch) showing each event's next start on this player's clock.
+local CollectionService = game:GetService("CollectionService")
+local function refreshSigns()
+	local t = workspace:GetServerTimeNow()
+	for _, label in CollectionService:GetTagged(Ev.TIME_TAG) do
+		local id = label:GetAttribute("EventId")
+		if label:IsA("TextLabel") and type(id) == "string" then
+			local text = Ev.signText(Ev.nextStart(id, t))
+			if label.Text ~= text then
+				label.Text = text
+			end
+		end
+	end
+end
+
 local function refresh()
+	safe(refreshSigns)
 	if not pill then
 		buildPill()
 	end
@@ -108,24 +124,24 @@ local function refresh()
 	if info.phase == "live" then
 		local name, emoji = nameOf(info.id)
 		Ui.setText(title, `{emoji} {name}: LIVE!`)
-		local line = `{Ev.clock(info.to - t)} left · tap to join`
+		local line = `{Ev.clock(info.to - t)} left, tap to join`
 		if info.id == "snow" and type(info.scores) == "table" and info.scores[1] then
-			line = `Top: {info.scores[1].n} ({info.scores[1].s}) · {Ev.clock(info.to - t)} left`
+			line = `Top: {info.scores[1].n} ({info.scores[1].s}), {Ev.clock(info.to - t)} left`
 		elseif info.id == "race" and type(info.heat) == "table" then
 			local left = info.heat.goAt - t
 			line = if left > 0 then `Grid open: GO in {Ev.clock(left)}` else `Race on! Next grid soon`
 		elseif info.id == "meet" and type(info.cars) == "number" then
-			line = `{info.cars} cars parked · {Ev.clock(info.to - t)} left`
+			line = `{info.cars} cars parked, {Ev.clock(info.to - t)} left`
 		end
 		Ui.setText(sub, line)
 	elseif info.phase == "soon" then
 		local name, emoji = nameOf(info.id)
 		Ui.setText(title, `{emoji} {name}`)
-		Ui.setText(sub, `Starts in {Ev.clock(info.from - t)} · tap to go`)
+		Ui.setText(sub, `At {Ev.localTime(info.from)}, tap to go`)
 	else
 		local name, emoji = nameOf(info.nextId)
 		Ui.setText(title, `{emoji} Next: {name}`)
-		Ui.setText(sub, `In {Ev.clock(info.nextAt - t)}`)
+		Ui.setText(sub, `At {Ev.localTime(info.nextAt)} (in {Ev.clock(info.nextAt - t)})`)
 	end
 	-- The face glows gold while one's on.
 	local face = pill:FindFirstChild("Face") :: Frame?
@@ -337,7 +353,12 @@ local function onEvent(e: any)
 		return
 	end
 	if e.op == "toast" and type(e.text) == "string" then
-		toast(e.text)
+		-- "nextOf": the event that just ended; add when it's next on this player's clock.
+		local text = e.text
+		if type(e.nextOf) == "string" and Ev.get(e.nextOf) then
+			text ..= ` Next one at {Ev.localTime(Ev.nextStart(e.nextOf, workspace:GetServerTimeNow()))}!`
+		end
+		toast(text)
 		safe(function()
 			Sfx.notify()
 		end)

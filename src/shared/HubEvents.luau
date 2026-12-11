@@ -98,6 +98,53 @@ function HubEvents.clock(s: number): string
 	return string.format("%d:%02d", math.floor(s / 60), s % 60)
 end
 
+-- When the event id next starts after t (s, UTC): this hour's start, else next hour's.
+function HubEvents.nextStart(id: string, t: number): number
+	local k = HubEvents.get(id)
+	if not k then
+		return 0
+	end
+	local from = math.floor(t / 3600) * 3600 + k.at * 60
+	if from <= t then
+		from += 3600
+	end
+	return from
+end
+
+-- A clock time as "2:20 PM" (hour 0-23, minute 0-59).
+function HubEvents.ampm(hour: number, minute: number): string
+	local h = hour % 12
+	if h == 0 then
+		h = 12
+	end
+	return string.format("%d:%02d %s", h, minute, if hour < 12 then "AM" else "PM")
+end
+
+-- t (s, UTC) as the player's own clock time, "2:20 PM". On a client Roblox's DateTime gives the
+-- player's time zone; elsewhere (server, plain Luau) it falls back to UTC.
+function HubEvents.localTime(t: number): string
+	local DT = (DateTime :: any)
+	if DT and DT.fromUnixTimestamp then
+		local ok, parts = pcall(function()
+			return DT.fromUnixTimestamp(math.floor(t)):ToLocalTime()
+		end)
+		if ok and type(parts) == "table" then
+			return HubEvents.ampm(parts.Hour, parts.Minute)
+		end
+	end
+	local s = math.floor(t) % 86400
+	return HubEvents.ampm(s // 3600, (s // 60) % 60)
+end
+
+-- World signs that show an event's next start: tagged here, and client/HubEvents writes each
+-- player's own clock time on them (the server can't know the player's time zone).
+HubEvents.TIME_TAG = "HubEventTime"
+-- The sign's text with the time in it ("NEXT AT 2:20 PM"), and before a client fills it in.
+function HubEvents.signText(t: number): string
+	return `NEXT AT {HubEvents.localTime(t)}`
+end
+HubEvents.SIGN_DEFAULT = "EVERY HOUR"
+
 -- Rows of a score table ({ [userId] = score }) best first, ties by who got there first
 -- (order: { [userId] = when }). Returns { { id, score, place } }.
 function HubEvents.rank(scores: { [number]: number }, order: { [number]: number }?): { { id: number, score: number, place: number } }
@@ -270,7 +317,7 @@ local function newPart(parent: Instance, name: string, size: Vector3, cf: CFrame
 end
 
 -- Words on a part's Back (+Z) face (the face the previews draw).
-local function words(p: BasePart, text: string, color: string, pps: number?)
+local function words(p: BasePart, text: string, color: string, pps: number?): TextLabel
 	local g = Instance.new("SurfaceGui")
 	g.Face = Enum.NormalId.Back
 	g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -290,6 +337,17 @@ local function words(p: BasePart, text: string, color: string, pps: number?)
 	t.TextStrokeColor3 = Color3.fromHex(INK)
 	t.TextStrokeTransparency = 0
 	t.Parent = g
+	return t
+end
+
+-- Mark a sign's TextLabel as showing event id's next start (client/HubEvents fills it in).
+local function timeSign(label: Instance?, id: string)
+	if label then
+		label:SetAttribute("EventId", id)
+		pcall(function()
+			game:GetService("CollectionService"):AddTag(label, HubEvents.TIME_TAG)
+		end)
+	end
 end
 
 local function cyl(parent: Instance, name: string, d: number, h: number, at: Vector3, color: string, opts: { [string]: any }?): Part
@@ -364,7 +422,7 @@ function HubEvents.buildLot(parent: Instance, season: string?): Model
 	newPart(m, "SignTrim", Vector3.new(48, 1.4, 2), face * CFrame.new(0, 45.6, 0), "#ffd98a", { Material = M.Neon })
 	newPart(m, "SignTrim", Vector3.new(48, 1.4, 2), face * CFrame.new(0, 30.4, 0), "#ffd98a", { Material = M.Neon })
 	local sub = newPart(m, "MeetTimes", Vector3.new(40, 5, 1), face * CFrame.new(0, 26, 0) * CFrame.Angles(0, math.pi, 0), "#14213d")
-	words(sub, "EVERY HOUR AT :00", "#ffd23f", 16)
+	timeSign(words(sub, HubEvents.SIGN_DEFAULT, "#ffd23f", 16), "meet")
 	-- The BEST IN SHOW plinth on the turntable (its name: server/HubEvents).
 	local plinth = newPart(m, "BestPlinth", Vector3.new(24, 3.4, 4), face * CFrame.new(0, 2.2, -2) * CFrame.Angles(0, math.pi, 0), "#ffc531", { Material = M.Metal })
 	words(plinth, "BEST IN SHOW", "#14213d", 16)
@@ -494,7 +552,7 @@ function HubEvents.buildArch(parent: Instance, roadTop: number): Model
 	sign.MaxDistance = 900
 	sign.LightInfluence = 0
 	sign.Adornee = beam
-	local function line(text: string, size: number, color: string, y: number)
+	local function line(text: string, size: number, color: string, y: number): TextLabel
 		local t = Instance.new("TextLabel")
 		t.BackgroundTransparency = 1
 		t.Size = UDim2.new(1, 0, 0, size + 8)
@@ -506,9 +564,10 @@ function HubEvents.buildArch(parent: Instance, roadTop: number): Model
 		t.TextStrokeColor3 = Color3.fromHex(INK)
 		t.TextStrokeTransparency = 0
 		t.Parent = sign
+		return t
 	end
 	line("HUB GRAND PRIX", 30, "#ff3b5c", 0)
-	line("Every hour at :20", 18, "#ffffff", 40)
+	timeSign(line(HubEvents.SIGN_DEFAULT, 18, "#ffffff", 40), "race")
 	sign.Parent = beam
 	m.Parent = parent
 	return m
