@@ -1,7 +1,8 @@
 --!strict
 -- Player saves in a DataStore, with session locking so two servers never write the same town.
 --
--- Each key holds { save = <the web game's SaveState>, lock = { job, at } | nil, version, receipts, seen }.
+-- Each key holds { save = <the web game's SaveState>, lock = { job, at } | nil, version, receipts, seen, boosts }.
+-- boosts: the Robux boosts' seconds left (server/Boosts), written with the receipts for the same reason.
 -- receipts: the Robux purchases (PurchaseIds) already in this save, written in the same UpdateAsync
 -- as the save itself, so a purchase is either in both or in neither (see Purchases). seen: when the
 -- save was last written, which is about when the player was last here. Loading
@@ -29,7 +30,7 @@ Saves.RETRY_WAIT = 2
 Saves.WRITE_TRIES = 3
 Saves.WRITE_WAIT = 2
 
-export type Record = { save: any?, lock: { job: string, at: number }?, version: number?, receipts: { string }?, seen: number? }
+export type Record = { save: any?, lock: { job: string, at: number }?, version: number?, receipts: { string }?, seen: number?, boosts: any? }
 export type Store = {
 	UpdateAsync: (self: any, key: string, fn: (old: Record?) -> Record?) -> any,
 	GetAsync: ((self: any, key: string) -> any)?,
@@ -37,7 +38,7 @@ export type Store = {
 export type Options = { store: Store, job: string, now: () -> number, wait: ((seconds: number) -> ())? }
 
 export type Saves = typeof(setmetatable(
-	{} :: { store: Store, job: string, now: () -> number, wait: (number) -> (), held: { [string]: boolean }, seen: { [string]: number }, writes: { [string]: number } },
+	{} :: { store: Store, job: string, now: () -> number, wait: (number) -> (), held: { [string]: boolean }, seen: { [string]: number }, writes: { [string]: number }, boosts: { [string]: any } },
 	Saves
 ))
 
@@ -52,6 +53,7 @@ function Saves.new(opts: Options): Saves
 		held = {},
 		seen = {},
 		writes = {},
+		boosts = {},
 	}, Saves)
 end
 
@@ -97,6 +99,7 @@ function Saves.load(self: Saves, userId: number): (any?, { string })
 		local save: any? = nil
 		local seen: number? = nil
 		local receipts: { string } = {}
+		local boosts: any = nil
 		local ok, err = pcall(function()
 			self.store:UpdateAsync(key, function(old: Record?): Record?
 				if lockedByOther(self, old) then
@@ -109,6 +112,7 @@ function Saves.load(self: Saves, userId: number): (any?, { string })
 				save = record.save
 				seen = record.seen
 				receipts = record.receipts or {}
+				boosts = record.boosts
 				return record
 			end)
 		end)
@@ -117,6 +121,7 @@ function Saves.load(self: Saves, userId: number): (any?, { string })
 			;(self.tries :: any)[key] = attempt
 			self.held[key] = true
 			self.seen[key] = seen
+			self.boosts[key] = boosts
 			local fixed = Saves._repair(self, key, save, seen)
 			if fixed then
 				save = fixed
@@ -204,7 +209,7 @@ end
 -- Writes the save and refreshes the lock (release = true lets it go). Returns false without
 -- writing when this server no longer holds the lock, e.g. another server took it over after this
 -- one stalled; that server's copy is the real one now. receipts, when given, replaces the stored list.
-function Saves.write(self: Saves, userId: number, save: any, release: boolean?, receipts: { string }?): boolean
+function Saves.write(self: Saves, userId: number, save: any, release: boolean?, receipts: { string }?, boosts: any?): boolean
 	local key = keyOf(userId)
 	if not self.held[key] then
 		return false
@@ -233,6 +238,9 @@ function Saves.write(self: Saves, userId: number, save: any, release: boolean?, 
 				if receipts then
 					record.receipts = receipts
 				end
+				if boosts then
+					record.boosts = boosts
+				end
 				record.lock = if release then nil else { job = self.job, at = self.now() }
 				return record
 			end)
@@ -250,6 +258,11 @@ function Saves.write(self: Saves, userId: number, save: any, release: boolean?, 
 		self.held[key] = nil
 	end
 	return wrote
+end
+
+-- The Robux boosts (server/Boosts) saved with the record the last load read (nil for none).
+function Saves.boostsOf(self: Saves, userId: number): any?
+	return self.boosts[keyOf(userId)]
 end
 
 -- Lets this server's lock on a save go without writing it (a save that couldn't be opened).

@@ -21,6 +21,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { boostItems } from './boosts.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const KEY = process.env.API_KEY
@@ -154,11 +155,53 @@ for (const p of sold.filter((q) => q.car)) {
   if (!CHECK) await call('PATCH', `${PASSES}/${d.gamePassId}`, form, p.name)
   changed++
 }
+// The Store's boosts (src/shared/BoostShop.luau): forever ones are Game Passes (ids into
+// GamePasses.luau with the car packs'), timed ones Developer Products, at their listed price. An
+// icon at store/icons/<boost id>.png goes with a new one.
+const BOOSTS = boostItems()
+for (const b of BOOSTS) {
+  if (!Number.isInteger(b.robux) || b.robux < 1) throw new Error(`${b.id}: price ${b.robux} isn't a whole number of Robux`)
+  const pass = b.kind === 'pass'
+  const d = pass ? passes.get(b.name) : have.get(b.name)
+  const url = pass ? PASSES : API
+  const key = pass ? d?.gamePassId : d?.productId
+  if (pass && d) ids[b.id] = d.gamePassId
+  const form = new FormData()
+  if (!d) {
+    console.log(`${b.name}: making its ${pass ? 'Game Pass' : 'Developer Product'} at R$ ${b.robux}`)
+    form.append('name', b.name)
+    form.append('description', b.description)
+    form.append('price', String(b.robux))
+    form.append('isForSale', 'true')
+    addIcon(form, b.id)
+    if (!CHECK) {
+      const made = await call('POST', url, form, b.name)
+      console.log(`  ${pass ? `pass ${made.gamePassId}` : `product ${made.productId}`}`)
+      if (pass) ids[b.id] = made.gamePassId
+    }
+    changed++
+    continue
+  }
+  const now = robuxOf(d)
+  const icon = ICONS && newIcon(b.id)
+  if (now === b.robux && d.isForSale && !icon) {
+    console.log(`${b.name}: R$ ${b.robux}, up to date (${pass ? 'pass' : 'product'} ${key})`)
+    continue
+  }
+  if (now !== b.robux || !d.isForSale) console.log(`${b.name}: R$ ${now ?? '?'} -> R$ ${b.robux}${d.isForSale ? '' : ', putting it on sale'} (${pass ? 'pass' : 'product'} ${key})`)
+  if (icon) console.log(`${b.name}: new icon (${pass ? 'pass' : 'product'} ${key})`)
+  form.append('price', String(b.robux))
+  form.append('isForSale', 'true')
+  if (icon) addIcon(form, b.id)
+  if (!CHECK) await call('PATCH', `${url}/${key}`, form, b.name)
+  changed++
+}
+
 if (!CHECK) {
   const rows = Object.keys(ids).sort().map((id) => `\t["${id}"] = ${ids[id]},`)
   writeFileSync(
     resolve(HERE, '../../src/shared/GamePasses.luau'),
-    `--!strict\n-- Made by tools/products/sync.mjs (the "Bank products" workflow): each car pack's Game Pass id, by\n-- pack id. Empty until the passes are made.\nreturn {\n${rows.join('\n')}\n} :: { [string]: number }\n`,
+    `--!strict\n-- Made by tools/products/sync.mjs (the "Bank products" workflow): each car pack's and forever\n-- boost's Game Pass id, by pack / boost id. Empty until the passes are made.\nreturn {\n${rows.join('\n')}\n} :: { [string]: number }\n`,
   )
 }
 

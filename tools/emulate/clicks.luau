@@ -1075,6 +1075,18 @@ do
 	for i, p in emu.require(G.bucksPacks).CAR_PACKS do
 		table.insert(passes, { id = p.id, pass = 9000 + i, robux = math.floor(p.price * 80 + 0.5) })
 	end
+	-- The Store's boosts (shared/BoostShop): products and passes at their listed prices.
+	local boostDesk = emu.require(SSS.Server.Boosts).new()
+	bankDesk.boosts = boostDesk
+	boostDesk:load(1, nil)
+	for i, it in emu.require(game:GetService("ReplicatedStorage").Shared.BoostShop).ITEMS do
+		if it.kind == "pass" then
+			table.insert(passes, { id = it.id, pass = 9500 + i, robux = it.robux })
+		else
+			table.insert(list, { name = it.name, product = 500 + i, robux = it.robux })
+		end
+	end
+	bankDesk:setProducts(list)
 	bankDesk:setPasses(passes)
 	bankDesk:load(1, {})
 end
@@ -2580,6 +2592,21 @@ do
 	Emu.tradeView = nil
 	hud.ctx.close()
 	print("trades: lobby and a trade drawn")
+end
+-- The Robux Store's four tabs (client/Bank), with a 2x Coins boost running.
+-- (Pictures only with SHOTS=1 or SHOTS_ONLY=panel-store.)
+do
+	local only = process.env.SHOTS_ONLY
+	if SHOTS or (only and string.sub("panel-store", 1, #only) == only) then
+		game:GetService("Players").LocalPlayer:SetAttribute("Boosts", "1453,0,0,1")
+		for _, tab in { "featured", "boosts", "bank", "carpacks" } do
+			hud.ctx.close()
+			hud.openPanel("store", tab)
+			Emu.resumeWaits()
+			shot(`panel-store-{tab}`, nil)
+		end
+		hud.ctx.close()
+	end
 end
 if SHOTS then
 	for _, p in { "shop", "goals", "menu", "cars" } do

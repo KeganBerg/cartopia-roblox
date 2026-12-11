@@ -116,6 +116,8 @@ local Rolls = require(script.Rolls)
 local BossClaims = require(script.BossClaims)
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local Trades = require(script.Trades)
+local Boosts = require(script.Boosts)
+local BoostShop = require(ReplicatedStorage.Shared.BoostShop)
 local QuestHooks = require(script.QuestHooks)
 local WorldQuests = require(ReplicatedStorage.Shared:WaitForChild("WorldQuests")) :: any
 
@@ -128,6 +130,9 @@ local saves = Saves.new({
 	now = os.time,
 })
 local towns = Towns.new(require(Game.store), now, require(Game.lib_sound))
+-- Robux boosts (2x Coins / 2x XP, server/Boosts): wraps the earning actions before any town opens.
+local boosts = Boosts.new()
+boosts:install(towns, require(Game.store), require(Game.data))
 -- Every level up drops a free Street Crate at the Crate Depot (shared/Generous).
 towns.onLevelUp = function(store: any, from: number, to: number)
 	local gifts = Generous.levelGifts(from, to)
@@ -1084,7 +1089,7 @@ local function saveId(userId: number, release: boolean?): boolean
 	if towns:isOpen(userId) and saves:holds(userId) then
 		local receipts = purchases:toSave(userId)
 		writing += 1
-		local okWrite, wroteOrErr = pcall(saves.write, saves, userId, towns:save(userId), release, receipts)
+		local okWrite, wroteOrErr = pcall(saves.write, saves, userId, towns:save(userId), release, receipts, boosts:toSave(userId))
 		writing -= 1
 		if not okWrite then
 			warn(`[Cartopia] saving {userId}: {wroteOrErr}`)
@@ -1119,6 +1124,25 @@ end
 purchases = Purchases.new(towns, require(Game.store), require(Game.bucksPacks), function(userId)
 	return saveId(userId)
 end)
+purchases.boosts = boosts
+
+-- The "Boosts" attribute the HUD and the Store read (shared/BoostShop.encode).
+local function showBoosts(player: Player)
+	player:SetAttribute("Boosts", boosts:attribute(player.UserId))
+end
+-- Timed boosts count down only while their player is here with their town open.
+task.spawn(function()
+	local STEP = 5
+	while true do
+		task.wait(STEP)
+		for _, player in Players:GetPlayers() do
+			if towns:isOpen(player.UserId) then
+				boosts:tick(player.UserId, STEP)
+				showBoosts(player)
+			end
+		end
+	end
+end)
 
 -- Car packs' Game Passes: paid when bought in game, and when their owner joins after buying one on
 -- the game page (checkPasses). A pass whose save didn't write yet is tried again a little later.
@@ -1141,9 +1165,16 @@ local function payPass(player: Player, pass: number)
 	end
 end
 local function checkPasses(player: Player)
-	for _, pass in GamePasses do
+	for id, pass in GamePasses do
 		local ok, has = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, pass)
-		if ok and has then
+		local boost = BoostShop.item(id)
+		if boost and boost.forever then
+			-- A forever boost: on while Roblox says they own it.
+			if ok and has then
+				boosts:setForever(player.UserId, boost.forever, true)
+				showBoosts(player)
+			end
+		elseif ok and has then
 			task.spawn(payPass, player, pass)
 		end
 	end
@@ -1272,6 +1303,8 @@ local function joinPlayer(player: Player)
 	end
 	note(string.format("save %.1fs (%d tries)", os.clock() - joinAt, saves:triesOf(player.UserId) or 0))
 	purchases:load(player.UserId, receipts)
+	boosts:load(player.UserId, saves:boostsOf(player.UserId))
+	showBoosts(player)
 	local newPlayer = data == nil
 	local opened, openErr = pcall(towns.open, towns, player.UserId, data)
 	if not opened then
@@ -1390,6 +1423,7 @@ Players.PlayerRemoving:Connect(function(player)
 	writing -= 1
 	towns:close(player.UserId)
 	purchases:forget(player.UserId)
+	boosts:forget(player.UserId)
 	policies:forget(player.UserId)
 	if views[player] then
 		views[player]:destroy()
@@ -3407,6 +3441,7 @@ MarketplaceService.ProcessReceipt = function(info: any)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 	if towns:isOpen(player.UserId) then
+		showBoosts(player)
 		push(player)
 	end
 	return if result == "granted" then Enum.ProductPurchaseDecision.PurchaseGranted else Enum.ProductPurchaseDecision.NotProcessedYet
@@ -3414,9 +3449,24 @@ end
 
 -- A car pack's Game Pass bought in game (payPass above).
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, pass: number, bought: boolean)
-	if bought then
-		payPass(player, pass)
+	if not bought then
+		return
 	end
+	for id, p in GamePasses do
+		local boost = BoostShop.item(id)
+		if p == pass and boost and boost.forever then
+			boosts:setForever(player.UserId, boost.forever, true)
+			showBoosts(player)
+			if towns:isOpen(player.UserId) then
+				pcall(towns._with, towns, player.UserId, function(s)
+					s.toast(`{boost.name} on`)
+				end)
+				push(player)
+			end
+			return
+		end
+	end
+	payPass(player, pass)
 end)
 -- Their prices, looked up again every few minutes like the products below.
 task.spawn(function()

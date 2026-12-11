@@ -20,6 +20,11 @@
 -- stays "pending": the town has it, and the next save of the town (an autosave or leaving) carries
 -- its id; until one does, Roblox is told to ask again rather than counting it as granted.
 
+local roblox: any = (getfenv(1) :: any).game
+local BoostShop = (
+	if roblox then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("BoostShop")) else (require :: any)("../shared/BoostShop")
+) :: any
+
 local Purchases = {}
 Purchases.__index = Purchases
 
@@ -42,6 +47,12 @@ export type Purchases = typeof(setmetatable(
 		passes: { [string]: { pass: number, robux: number? } },
 		byPass: { [number]: string },
 		receipts: { [number]: { list: { string }, has: { [string]: "saved" | "pending" } } },
+		-- The Store's boosts (shared/BoostShop, server/Boosts): boost id -> { product | pass, robux }.
+		boosts: any,
+		boostProducts: { [string]: { product: number, robux: number? } },
+		byBoostProduct: { [number]: string },
+		boostPasses: { [string]: { pass: number, robux: number? } },
+		byBoostPass: { [number]: string },
 	},
 	Purchases
 ))
@@ -59,6 +70,11 @@ function Purchases.new(towns: any, store: any, packs: any, write: (number) -> bo
 		passes = {},
 		byPass = {},
 		receipts = {},
+		boosts = nil,
+		boostProducts = {},
+		byBoostProduct = {},
+		boostPasses = {},
+		byBoostPass = {},
 	}, Purchases)
 end
 
@@ -85,11 +101,17 @@ function Purchases.setProducts(self: Purchases, list: { { name: string, product:
 		end
 	end
 	self.products, self.byProduct = {}, {}
+	self.boostProducts, self.byBoostProduct = {}, {}
 	for _, d in list do
 		local id = byName[d.name]
 		if id then
 			self.products[id] = { product = d.product, robux = d.robux }
 			self.byProduct[d.product] = id
+		end
+		local boost = BoostShop.byName(d.name)
+		if boost and boost.kind == "product" then
+			self.boostProducts[boost.id] = { product = d.product, robux = d.robux }
+			self.byBoostProduct[d.product] = boost.id
 		end
 	end
 end
@@ -99,13 +121,26 @@ end
 -- sold as passes.
 function Purchases.setPasses(self: Purchases, list: { { id: string, pass: number, robux: number? } })
 	self.passes, self.byPass = {}, {}
+	self.boostPasses, self.byBoostPass = {}, {}
 	for _, d in list do
 		local p = self:pack(d.id)
 		if p and p.car then
 			self.passes[d.id] = { pass = d.pass, robux = d.robux }
 			self.byPass[d.pass] = d.id
 		end
+		local boost = BoostShop.item(d.id)
+		if boost and boost.kind == "pass" then
+			self.boostPasses[d.id] = { pass = d.pass, robux = d.robux }
+			self.byBoostPass[d.pass] = d.id
+		end
 	end
+end
+
+-- The forever boost a Game Pass keeps on ("coins" / "xp"), or nil for a pass that isn't a boost's.
+function Purchases.boostPass(self: Purchases, passId: number): string?
+	local id = self.byBoostPass[passId]
+	local it = id and BoostShop.item(id)
+	return it and it.forever
 end
 
 local function passReceipt(id: string): string
@@ -220,13 +255,42 @@ function Purchases.shop(self: Purchases, userId: number): { open: boolean, packs
 		local d = if p.car then self.passes[p.id] else self.products[p.id]
 		packs[p.id] = { robux = d and d.robux, owned = if p.car then owns(save, p.car) else nil }
 	end
-	return { open = true, packs = packs }
+	local boosts = {}
+	local st = self.boosts and self.boosts:state(userId)
+	for _, it in BoostShop.ITEMS do
+		local d = if it.kind == "pass" then self.boostPasses[it.id] else self.boostProducts[it.id]
+		local owned = nil
+		if it.forever and st then
+			owned = if it.forever == "coins" then st.coinsForever else st.xpForever
+		end
+		boosts[it.id] = { robux = d and d.robux, owned = owned }
+	end
+	return { open = true, packs = packs, boosts = boosts }
 end
 
 -- Whether a player may buy a pack now: the id to prompt and whether it's a "product" or a "pass",
 -- or nil and why ("unknown", "soon" for a pack whose product or pass isn't made yet, "owned").
 -- No Crew House or tutorial step is needed: Robux buys are never blocked.
 function Purchases.canBuy(self: Purchases, userId: number, id: any): (number?, string?, ("product" | "pass")?)
+	local boost = BoostShop.item(id)
+	if boost then
+		if boost.kind == "pass" then
+			local d = self.boostPasses[boost.id]
+			if not (d and d.robux) then
+				return nil, "soon"
+			end
+			local st = self.boosts and self.boosts:state(userId)
+			if st and (if boost.forever == "coins" then st.coinsForever else st.xpForever) then
+				return nil, "owned"
+			end
+			return d.pass, nil, "pass"
+		end
+		local d = self.boostProducts[boost.id]
+		if not d or not self.boosts then
+			return nil, "soon"
+		end
+		return d.product, nil, "product"
+	end
 	local p = if type(id) == "string" then self:pack(id) else nil
 	if not p or not table.find(self.packs.ALL_PACKS, p) then
 		return nil, "unknown"
@@ -303,7 +367,19 @@ function Purchases.process(self: Purchases, userId: number, productId: number, p
 	if state == "saved" then
 		return "granted"
 	end
-	if state == nil then
+	if state == nil and self.byBoostProduct[productId] then
+		local it = BoostShop.item(self.byBoostProduct[productId])
+		if not it or not self.boosts then
+			return "later"
+		end
+		-- The boost's seconds and the receipt go into the same save write (Saves.write boosts).
+		self.boosts:add(userId, it)
+		self.towns:_with(userId, function(s)
+			s.toast(`{it.name} on`)
+		end)
+		table.insert(r.list, purchaseId)
+		r.has[purchaseId] = "pending"
+	elseif state == nil then
 		local id = self.byProduct[productId]
 		local p = id and self:pack(id)
 		if not p then
