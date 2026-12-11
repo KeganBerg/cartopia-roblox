@@ -64,6 +64,72 @@ local function fillLater(vp: ViewportFrame, kind: string, id: string, paint: Col
 	end)
 end
 
+-- Points a car picture's camera for a scene on a road (the Race menu's cards): low, from the front
+-- corner, the car's wheels on the picture's bottom edge and its middle in the middle, as big as
+-- fits (fill: share of the picture). yaw: degrees round from straight ahead (+ shows its right
+-- side, - its left); aspect: the picture's width over its height.
+function Thumb.pose(vp: ViewportFrame, m: Model, o: { yaw: number?, pitch: number?, aspect: number?, fill: number? })
+	local cam = vp:FindFirstChildOfClass("Camera") or Instance.new("Camera")
+	cam.FieldOfView = 26
+	local cf, ext = m:GetBoundingBox()
+	-- The corners of every part you can see (the model's box can hold invisible helpers that
+	-- would leave the car floating above the edge).
+	local corners = {}
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 0.95 then
+			local s = d.Size
+			for _, sx in { -0.5, 0.5 } do
+				for _, sy in { -0.5, 0.5 } do
+					for _, sz in { -0.5, 0.5 } do
+						table.insert(corners, d.CFrame:PointToWorldSpace(Vector3.new(s.X * sx, s.Y * sy, s.Z * sz)))
+					end
+				end
+			end
+		end
+	end
+	if #corners == 0 then
+		return
+	end
+	local yaw = math.rad(o.yaw or 32)
+	local pitch = math.rad(o.pitch or 8)
+	local dir = cf:VectorToWorldSpace(Vector3.new(math.sin(yaw) * math.cos(pitch), math.sin(pitch), math.cos(yaw) * math.cos(pitch)))
+	local aspect = math.max(0.3, o.aspect or 2)
+	local fill = o.fill or 0.92
+	local tv = math.tan(math.rad(cam.FieldOfView / 2))
+	local centre = cf.Position
+	local f = -dir
+	local right = f:Cross(Vector3.yAxis).Unit
+	local up = right:Cross(f).Unit
+	-- Where the box's corners land (as parts of the half-width and half-height) from that far away.
+	local function measure(dist: number): (number, number, number, number)
+		local from = centre + dir * dist
+		local x0, x1, y0, y1 = math.huge, -math.huge, math.huge, -math.huge
+		for _, c in corners do
+			local v = c - from
+			local z = v:Dot(f)
+			x0, x1 = math.min(x0, v:Dot(right) / (z * tv * aspect)), math.max(x1, v:Dot(right) / (z * tv * aspect))
+			y0, y1 = math.min(y0, v:Dot(up) / (z * tv)), math.max(y1, v:Dot(up) / (z * tv))
+		end
+		return x0, x1, y0, y1
+	end
+	-- Pull back (or in) until the car fills the picture's width, or its height at most.
+	local dist = ext.Magnitude * 2.5
+	for _ = 1, 5 do
+		local x0, x1, y0, y1 = measure(dist)
+		dist *= math.max((x1 - x0) / (2 * fill), (y1 - y0) / (2 * fill))
+	end
+	-- Then, from that spot, tip the camera up until the wheels touch the bottom edge: the car is
+	-- still seen from the same low angle, it just stands at the foot of the picture.
+	local _, _, y0 = measure(dist)
+	local below = math.atan(-y0 * tv)
+	local tilt = math.atan(tv * 0.985) - below
+	local from = centre + dir * dist
+	local look = (f * math.cos(tilt) + up * math.sin(tilt)).Unit
+	cam.CFrame = CFrame.lookAt(from, from + look, Vector3.yAxis)
+	cam.Parent = vp
+	vp.CurrentCamera = cam
+end
+
 -- theme: a building's colour theme (cityLook.themeFor), to show it in the colours it wears in town.
 -- ready: runs with the model once it's in the picture (at once, or when the library brings it).
 function Thumb.new(kind: "Cars" | "Buildings", id: string, size: UDim2, paint: Color3?, theme: any?, ready: ((Model) -> ())?): ViewportFrame
