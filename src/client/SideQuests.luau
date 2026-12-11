@@ -160,6 +160,7 @@ local function screen(player: Player): (TextLabel, TextLabel, Frame, TextLabel, 
 	local title = Instance.new("TextLabel")
 	title.Name = "Title"
 	title.BackgroundTransparency = 1
+	title.Text = ""
 	title.Size = UDim2.new(1, 0, 0, 30)
 	title.FontFace = Ui.TITLE
 	title.TextSize = 26
@@ -168,6 +169,7 @@ local function screen(player: Player): (TextLabel, TextLabel, Frame, TextLabel, 
 	local body = Instance.new("TextLabel")
 	body.Name = "Body"
 	body.BackgroundTransparency = 1
+	body.Text = ""
 	body.Size = UDim2.new(1, 0, 0, 0)
 	body.AutomaticSize = Enum.AutomaticSize.Y
 	body.FontFace = Ui.BODY
@@ -195,6 +197,7 @@ local function screen(player: Player): (TextLabel, TextLabel, Frame, TextLabel, 
 	local hint = Instance.new("TextLabel")
 	hint.Name = "Hint"
 	hint.BackgroundTransparency = 1
+	hint.Text = ""
 	hint.Size = UDim2.new(1, 0, 0, 0)
 	hint.AutomaticSize = Enum.AutomaticSize.Y
 	hint.FontFace = Ui.BODY
