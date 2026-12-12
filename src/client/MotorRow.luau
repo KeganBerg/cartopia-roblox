@@ -159,19 +159,55 @@ local function carOf(id: string, job: any): Model?
 	return car
 end
 
--- Sets car on a surface: `at` is where its wheels touch, facing at's front.
-local function seat(car: Model, at: CFrame): CFrame
+-- Sets car on a surface, centred on it: `at` is the surface's middle (where the wheels touch),
+-- facing at's front. Centred by the car's real bounds, not its pivot: a car's pivot is often near
+-- one axle, so a car pivoted on a turntable's middle sat off to one side and swung round in a
+-- circle. Returns the pivot's place relative to `at`; put the car at `at * off` (or turn `at`
+-- first, to spin the car about its own middle).
+function MotorRow_.centre(car: Model, at: CFrame): CFrame
 	car:PivotTo(at)
-	local cf, size = car:GetBoundingBox()
-	local lift = at.Position.Y - (cf.Position.Y - size.Y / 2)
-	local base = at + Vector3.new(0, lift, 0)
-	car:PivotTo(base)
-	return base
+	-- The bounds of the parts you can see, measured in at's own frame (exact on a tilted ramp too).
+	local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
+	for _, d in car:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			local h = d.Size / 2
+			for _, sx in { -1, 1 } do
+				for _, sy in { -1, 1 } do
+					for _, sz in { -1, 1 } do
+						local q = at:PointToObjectSpace(d.CFrame:PointToWorldSpace(h * Vector3.new(sx, sy, sz)))
+						lo, hi = lo:Min(q), hi:Max(q)
+					end
+				end
+			end
+		end
+	end
+	if lo.X > hi.X then
+		return CFrame.new()
+	end
+	local mid = (lo + hi) / 2
+	local off = CFrame.new(-mid.X, -lo.Y, -mid.Z)
+	car:PivotTo(at * off)
+	return off
 end
+local seat = MotorRow_.centre
 
-local function topOf(p: BasePart): CFrame
-	return p.CFrame * CFrame.new(0, p.Size.Y / 2, 0)
+-- The middle of a part's top face, turned as the part is. The top is the face that points most
+-- up: a turntable is a cylinder turned on its side (its end faces up, along its X), so its own
+-- +Y points sideways and a car set "on top" of that sat half the turntable's width off it.
+function MotorRow_.topOf(p: BasePart): CFrame
+	local cf = p.CFrame
+	local best, half = cf.UpVector, p.Size.Y / 2
+	for _, a in { { cf.RightVector, p.Size.X / 2 }, { cf.LookVector, p.Size.Z / 2 } } do
+		if math.abs(a[1].Y) > math.abs(best.Y) then
+			best, half = a[1], a[2]
+		end
+	end
+	if best.Y < 0 then
+		best = -best
+	end
+	return cf + best * half
 end
+local topOf = MotorRow_.topOf
 
 function MotorRow_.start()
 	task.spawn(function()
@@ -219,10 +255,10 @@ function MotorRow_.start()
 		end
 
 		-- The cars: the showroom's three and the ramp's, the wash's and the booth's.
-		local shown: { { car: Model, base: CFrame, spin: boolean } } = {}
+		local shown: { { car: Model, at: CFrame, off: CFrame, spin: boolean } } = {}
 		local washCar: Model? = nil
-		local washLift = 0 -- how far its pivot sits over its wheels
-		local booth: { car: Model, base: CFrame }? = nil
+		local washOff = CFrame.new() -- its pivot against its middle, on the floor
+		local booth: { car: Model }? = nil
 		local function clear()
 			for _, s in shown do
 				s.car:Destroy()
@@ -254,10 +290,11 @@ function MotorRow_.start()
 				end
 				local car = c and table_ and carOf(c.id, { color = (c.colors and c.colors[1]) or "#c62828", finish = "gloss" })
 				if car and table_ then
-					local base = seat(car, CFrame.new(topOf(table_).Position) * (F - F.Position) * toHub)
+					local at = CFrame.new(topOf(table_).Position) * (F - F.Position) * toHub
+					local off = seat(car, at)
 					car.Name = "ShowCar"
 					car.Parent = showroom
-					table.insert(shown, { car = car, base = base, spin = true })
+					table.insert(shown, { car = car, at = at, off = off, spin = true })
 				end
 			end
 			local podium = showroom:FindFirstChild("Podium") :: BasePart?
@@ -265,17 +302,18 @@ function MotorRow_.start()
 			local car = hot and podium and carOf(hot.id, { color = (hot.colors and hot.colors[1]) or "#ffc531", finish = "chrome" })
 			if car and podium then
 				-- Nose up the ramp, toward the hub.
-				local base = seat(car, topOf(podium) * toHub)
+				local at = topOf(podium) * toHub
+				local off = seat(car, at)
 				car.Name = "HotCar"
 				car.Parent = showroom
-				table.insert(shown, { car = car, base = base, spin = false })
+				table.insert(shown, { car = car, at = at, off = off, spin = false })
 			end
 			local mid = picks[2] or picks[1]
 			if mid then
 				washCar = carOf(mid.id, { color = (mid.colors and mid.colors[2]) or "#1e88e5", finish = "gloss" })
 				if washCar then
 					local at = F * CFrame.new(W.x, MotorRow.TOP, W.z0)
-					washLift = seat(washCar, at).Position.Y - at.Position.Y
+					washOff = seat(washCar, at)
 					washCar.Name = "WashCar"
 					washCar.Parent = wash
 				end
@@ -284,10 +322,10 @@ function MotorRow_.start()
 			local top = picks[3] or picks[1]
 			local bcar = top and stand and carOf(top.id, { color = BOOTH[1], finish = FINISHES[1] })
 			if bcar and stand then
-				local base = seat(bcar, topOf(stand) * toHub)
+				seat(bcar, topOf(stand) * toHub)
 				bcar.Name = "BoothCar"
 				bcar.Parent = paint
-				booth = { car = bcar, base = base }
+				booth = { car = bcar }
 			end
 		end
 		draw()
@@ -315,7 +353,7 @@ function MotorRow_.start()
 			angle = (angle + SPIN * dt) % (2 * math.pi)
 			for _, s in shown do
 				if s.spin then
-					s.car:PivotTo(s.base * CFrame.Angles(0, angle, 0))
+					s.car:PivotTo(s.at * CFrame.Angles(0, angle, 0) * s.off)
 				end
 			end
 			brush = (brush + BRUSH * dt) % (2 * math.pi)
@@ -329,7 +367,7 @@ function MotorRow_.start()
 					washZ = W.z0
 				end
 				-- Toward the frame's +z (in at the hub's side, out at the back).
-				washCar:PivotTo(F * CFrame.new(W.x, MotorRow.TOP + washLift, washZ))
+				washCar:PivotTo(F * CFrame.new(W.x, MotorRow.TOP, washZ) * washOff)
 			end
 			if booth then
 				paintT += dt
