@@ -165,6 +165,9 @@ end
 -- Pops a hidden piece in: shown at 40% and springing to full size.
 local function popIn(g: GuiObject)
 	g.Visible = true
+	if not g:FindFirstChildOfClass("UIScale") then
+		Ui.centre(g) -- springs out of its middle, not its corner
+	end
 	local scale = g:FindFirstChildOfClass("UIScale") or Ui.new("UIScale", { Parent = g })
 	scale.Scale = 0.4
 	TweenService:Create(scale, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()

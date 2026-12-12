@@ -424,6 +424,7 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 	local wrongWay = Ui.new("Frame", { Name = "WrongWay", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.34), Size = UDim2.fromOffset(math.ceil(Ui.textWidth("↩ WRONG WAY", 28)) + 44, 52), BackgroundColor3 = hex("#d50000"), Visible = false, Parent = screen }, { Ui.corner(14) })
 	Ui.text({ Text = "↩ WRONG WAY", TextSize = 28, Size = UDim2.fromScale(1, 1), Parent = wrongWay })
 	local flash = Ui.text({ Name = "Flash", Text = "", TextSize = 64, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.26), Size = UDim2.new(1, 0, 0, 76), Stroke = 2, StrokeTransparency = 0.7, Shadow = 5, ShadowColor = Ui.BLACK, ShadowTransparency = 0.6, Parent = screen })
+	Ui.centre(flash)
 	local flashScale = Ui.new("UIScale", { Parent = flash })
 	local callout = Ui.text({ Name = "Callout", Text = "", TextSize = 34, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.44), Size = UDim2.new(1, 0, 0, 44), Shadow = 3, ShadowColor = hex("#e65100"), Parent = screen })
 	local fxRow = Ui.new("Frame", { Name = "Effects", Position = UDim2.fromOffset(12, 118), Size = UDim2.fromOffset(400, 40), BackgroundTransparency = 1, Parent = screen })

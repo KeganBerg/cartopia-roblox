@@ -247,7 +247,8 @@ local function updateBadge(t: number)
 	local c = os.clock()
 	if v.kind == "mystery" then
 		local k = 1 + 0.35 * (0.5 - 0.5 * math.cos(c / 0.6 * math.pi * 2))
-		b.shadow.Position = UDim2.new(0.5, 0, 0, 6)
+		-- Swells round its middle: the badge hangs from its top edge, so that edge rises as it grows.
+		b.shadow.Position = UDim2.new(0.5, 0, 0, 6 - (k - 1) * (H + 4) / 2)
 		local scale = b.shadow:FindFirstChildOfClass("UIScale") or Ui.new("UIScale", { Parent = b.shadow })
 		;(scale :: UIScale).Scale = k
 	else
