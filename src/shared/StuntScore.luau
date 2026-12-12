@@ -24,6 +24,8 @@ StuntScore.MAX_MULT = 5
 -- The most a run can score (server/Stunts throws away anything above it): 12 tricks at their
 -- best with the full multiplier is under this.
 StuntScore.MAX_RUN = 60000
+-- The most tricks a run sends (server/Stunts turns down more; a longer chain sends this many).
+StuntScore.MAX_TRICKS = 60
 
 export type Trick = { name: string, points: number }
 export type Chain = { sum: number, count: number, last: number, tricks: { Trick } }
@@ -66,6 +68,16 @@ function StuntScore.flips(angle: number): (number, boolean)
 	local whole = math.floor(turns + 0.5)
 	local off = math.abs(turns - whole) * 2 * math.pi
 	return whole, off <= StuntScore.LAND_SLACK
+end
+
+-- Where a flip let go of in the air comes to rest (radians, a whole number of turns): past a
+-- quarter turn it carries on round the way it was going (dir: +1 back, -1 front), short of that it
+-- tips back; with no way yet, the nearest whole turn.
+function StuntScore.restFlip(angle: number, dir: number): number
+	local tau = 2 * math.pi
+	local turns = angle / tau
+	local whole = if dir > 0 then math.ceil(turns - 0.25) elseif dir < 0 then math.floor(turns + 0.25) else math.floor(turns + 0.5)
+	return whole * tau
 end
 
 local function times(n: number, one: string): string

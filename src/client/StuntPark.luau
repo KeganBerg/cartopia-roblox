@@ -30,13 +30,19 @@ local MAX_UP = StuntPark.MAX_UP
 local FLIP_RATE = 6.2 -- radians a second with the stick held
 local SPIN_RATE = 4.6
 local TRICKS_AFTER = 0.2 -- seconds in the air before the stick flips and spins (not on bumps)
+local TAU = 2 * math.pi
+local PUSH = 0.3 -- how far the stick goes before it flips the car
+local FINISH_RATE = 5 -- radians a second a let-go flip carries on round to the nearest landing
 local LOOP_SPEED = 62 -- the least speed round the loop
 local DRIFT_SPEED = 28
 local DRIFT_STEER = 0.5
 local DRIFT_TURN = 0.6 -- extra turn while drifting, radians a second at full lock
 local DRIFT_SLIP = 0.5 -- how far the tail swings out, radians at full lock
 
-type Air = { t: number, spin: number, flip: number, launched: boolean }
+-- armed: the up/down stick flips the car only once it has been let go in the air, so holding the
+-- throttle over a ramp flies it straight instead of tumbling it into a wipeout. dir: the way the
+-- last flip went (+1 back, -1 front, 0 none), so a let-go flip finishes the way it was going.
+type Air = { t: number, spin: number, flip: number, launched: boolean, armed: boolean, dir: number }
 
 local chain = StuntScore.new()
 local air: Air? = nil
@@ -166,7 +172,7 @@ local function showChip()
 	local best = player:GetAttribute("StuntBest")
 	local head = Ui.translate("Stunt Park")
 	local tip = Ui.translate("In the air: up/down flips, left/right spins")
-	chip.Text = if type(best) == "number" and best > 0 then `🏁 {head} · {Ui.translate("Best")} {fmt(best)} · {tip}` else `🏁 {head} · {tip}`
+	chip.Text = if type(best) == "number" and best > 0 then `🏁 {head}    {Ui.translate("Best")} {fmt(best)}    {tip}` else `🏁 {head}    {tip}`
 	chip.Visible = true
 	chipShownAt = os.clock()
 	local shownAt = chipShownAt
@@ -208,7 +214,7 @@ local function bank()
 	if total > 0 then
 		pop(`{Ui.translate("Run")} {fmt(total)}!`, Color3.fromHex("#ffc531"), true)
 		if remote then
-			remote:FireServer("run", math.min(total, StuntScore.MAX_RUN), count)
+			remote:FireServer("run", math.min(total, StuntScore.MAX_RUN), math.min(count, StuntScore.MAX_TRICKS))
 		end
 	end
 end
@@ -333,7 +339,7 @@ local function inAir(dt: number, throttle: number, steer: number): number
 	end
 	local a = air
 	if not a then
-		a = { t = 0, spin = 0, flip = 0, launched = false }
+		a = { t = 0, spin = 0, flip = 0, launched = false, armed = math.abs(throttle) < PUSH, dir = 0 }
 		air = a
 		-- Off a ramp: thrown up, harder the faster the car goes.
 		if os.clock() - lastKick.at < 0.3 then
@@ -355,10 +361,22 @@ local function inAir(dt: number, throttle: number, steer: number): number
 	if a.launched then
 		root.AssemblyLinearVelocity += Vector3.new(0, workspace.Gravity * FLOAT * dt, 0)
 	end
+	if not a.armed and math.abs(throttle) < PUSH then
+		a.armed = true
+	end
 	if a.t < TRICKS_AFTER then
 		return 0
 	end
-	a.flip += -throttle * FLIP_RATE * dt
+	local push = if a.armed then throttle else 0
+	if math.abs(push) >= PUSH then
+		a.flip += -push * FLIP_RATE * dt
+		a.dir = -math.sign(push)
+	else
+		-- Let go: past a quarter turn the flip carries on round to land on the wheels, short of
+		-- it the car tips back level, smoothly either way.
+		local d = StuntScore.restFlip(a.flip, a.dir) - a.flip
+		a.flip += math.clamp(d, -FINISH_RATE * dt, FINISH_RATE * dt)
+	end
 	local turn = -steer * SPIN_RATE * dt
 	a.spin += turn
 	chain.last = os.clock()
@@ -375,9 +393,14 @@ local function ground(dt: number, throttle: number, steer: number, speed: number
 	if a then
 		air = nil
 		if a.launched or a.t >= StuntScore.AIR_MIN then
+			-- Rolling on along the way it flew: a car landing turned round rolls backwards (W brakes
+			-- and drives it off), one landing sideways scrubs off its speed.
+			local v = root.AssemblyLinearVelocity
+			CarDrive.setSpeed(Vector3.new(v.X, 0, v.Z):Dot(root.CFrame.LookVector))
 			local tricks = StuntScore.jump(a.t, a.spin, a.flip)
 			if not tricks then
-				settle = 0
+				-- The body rolls back onto its wheels instead of snapping upright.
+				settle = a.flip - math.floor(a.flip / TAU + 0.5) * TAU
 				wipeout()
 			else
 				local whole = StuntScore.flips(a.flip)
@@ -479,6 +502,15 @@ local function step(dt: number)
 		riding = nil
 		if humanoid then
 			humanoid.PlatformStand = false
+			-- Got out (or lost the car) part way round: stand up on the ground at the loop's way
+			-- out, not upside down in the air.
+			if root and humanoid.Health > 0 then
+				local L = StuntPark.LOOP
+				local feet = StuntPark.loopAt(TAU) + Vector3.new(L.dirX, 0, L.dirZ) * 10
+				local at = feet + Vector3.new(0, lift(root, humanoid), 0)
+				root.CFrame = CFrame.lookAt(at, at + Vector3.new(L.dirX, 0, L.dirZ))
+				root.AssemblyLinearVelocity = Vector3.zero
+			end
 		end
 	end
 	local now = here or riding ~= nil
