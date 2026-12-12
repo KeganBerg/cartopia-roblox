@@ -1124,6 +1124,10 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 end
 
 -- A scrolling list or grid, with the web's thin scroll bar.
+-- The bar gets its own lane: while the list scrolls, its canvas is that much narrower, so cards end
+-- before the bar instead of running under it (Roblox's default lays the bar over the content, and
+-- on a scaled-down menu the bar's pixels outgrow the list's few units of right-hand room; Kegan's
+-- Collect All list, 2026-12-12). A list that doesn't scroll keeps its full width.
 function Ui.scroller(props: { [string]: any }): ScrollingFrame
 	local s = Ui.new("ScrollingFrame", {
 		BackgroundTransparency = 1,
@@ -1133,6 +1137,8 @@ function Ui.scroller(props: { [string]: any }): ScrollingFrame
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		CanvasSize = UDim2.new(),
 		ScrollingDirection = Enum.ScrollingDirection.Y,
+		VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
+		HorizontalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
 	})
 	for k, v in props do
 		if k ~= "Parent" then
