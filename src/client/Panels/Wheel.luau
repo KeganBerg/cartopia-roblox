@@ -251,11 +251,10 @@ function Wheel.open(ctx: any): Instance
 	end
 	local cam, giveBack = Kit.takeCamera(WheelShop.FOV)
 	-- The shop's dark air (WheelScene's fog, 13 to 30 m) and its own light, not the town's sun.
-	-- The room's even ambient light does most of the lighting: it shows at once. The lamps are
-	-- only accents, because Lighting.Technology is ShadowMap, where lamps are voxel light that
-	-- builds up over the first second after the camera jumps to the shop (it used to open dark,
-	-- then the lamps faded up and washed the wheel out).
-	local fog = { color = WheelShop.BG, near = 130, far = 300, room = { ambient = Color3.fromHex("#8e8cab") } }
+	-- The room's even ambient light is all its lighting: it shows on the first frame. (Lamps are
+	-- voxel light with Lighting.Technology ShadowMap and took a second or two to build up after
+	-- the camera jumped here, so the room opened dark and then brightened; see WheelShop.)
+	local fog = { color = WheelShop.BG, near = 130, far = 300, room = { ambient = Color3.fromHex("#a4a2c0") } }
 	DayNight.setRaceFog(fog)
 
 	-- ── The top bar: title, wallet, close ───────────────────────────────────────────────────────
