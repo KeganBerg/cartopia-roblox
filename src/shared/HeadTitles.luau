@@ -6,7 +6,7 @@
 local HeadTitles = {}
 
 -- Bottom to top. A title not in this list isn't moved.
-HeadTitles.ORDER = { "AuraName", "KeyMasterTitle", "HubTitle", "AdventTitle", "BossTitle" }
+HeadTitles.ORDER = { "AuraName", "KeyMasterTitle", "HubTitle", "AdventTitle", "BossTitle", "SideQuestTitle" }
 -- Studs above the head's centre for the first line (a head is ~1.2 studs tall, so the first
 -- line sits ~1.3 studs over the top of it, clear of hats and helmets).
 HeadTitles.FIRST = 1.9
