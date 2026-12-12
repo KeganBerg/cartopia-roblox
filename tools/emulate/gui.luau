@@ -355,12 +355,13 @@ end
 -- Set while Gui.dump runs for rects only (noBoards): hidden branches are skipped, not laid out.
 local lean = false
 
-local function layout(g, r)
+local function layout(g, r, barW)
 	local n = node(g, r)
 	if lean and not g.Visible then
 		return n
 	end
-	local area = inner(g, r)
+	-- (barW: a scrolling list's canvas is narrower by its scroll bar's lane, VerticalScrollBarInset.)
+	local area = inner(g, if barW then rect(r.x, r.y, r.w - barW, r.h) else r)
 	local kids = guiKids(g)
 	local list = child(g, "UIListLayout")
 	local grid = child(g, "UIGridLayout")
@@ -451,6 +452,37 @@ local function layout(g, r)
 			end
 			p = p.Parent
 		end
+		-- The vertical scroll bar, as Roblox draws it: on the right edge while the content is taller
+		-- than the frame, over the content unless VerticalScrollBarInset gives it its own lane.
+		local thick = g.ScrollBarThickness / k
+		local bar = nil
+		local dir = enumName(g.ScrollingDirection)
+		if thick > 0 and dir ~= "X" then
+			local bottom = r.y + g.CanvasSize.Y.Offset + g.CanvasSize.Y.Scale * r.h
+			local function deepest(c)
+				if c.visible then
+					bottom = math.max(bottom, c.abs[2] + c.abs[4])
+				end
+			end
+			for _, c in n.children do
+				deepest(c)
+			end
+			local pad = child(g, "UIPadding")
+			if pad then
+				bottom += pad.PaddingBottom.Offset
+			end
+			local over = bottom > r.y + r.h + 0.5
+			local inset = enumName(g.VerticalScrollBarInset)
+			if not barW and (inset == "Always" or (inset == "ScrollBar" and over)) then
+				return layout(g, r, thick)
+			end
+			if over and g.ScrollBarImageTransparency < 1 then
+				local total = bottom - r.y
+				local barH = math.max(thick * 2, r.h * r.h / total)
+				local barY = r.y + (r.h - barH) * math.clamp((g.CanvasPosition.Y / k) / math.max(1, total - r.h), 0, 1)
+				bar = { abs = { r.x + r.w - thick, barY, thick, barH }, bg = hex(g.ScrollBarImageColor3), bgT = g.ScrollBarImageTransparency, corner = thick / 2, z = 1e6, rot = 0, visible = true, children = {} }
+			end
+		end
 		local dx, dy = g.CanvasPosition.X / k, g.CanvasPosition.Y / k
 		if dx ~= 0 or dy ~= 0 then
 			local function shift(c)
@@ -463,6 +495,9 @@ local function layout(g, r)
 			for _, c in n.children do
 				shift(c)
 			end
+		end
+		if bar then
+			table.insert(n.children, bar)
 		end
 	end
 	-- A UIScale grows or shrinks the object and everything in it about its anchor point (the HUD's

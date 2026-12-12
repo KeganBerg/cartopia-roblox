@@ -62,7 +62,7 @@ end
 
 function Live.draw(page: Frame, ctx: any, _api: any)
 	local me = Players.LocalPlayer and Players.LocalPlayer.UserId or 0
-	local list = Ui.new("ScrollingFrame", { Name = "Live", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Parent = page }, {
+	local list = Ui.new("ScrollingFrame", { Name = "Live", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Parent = page }, {
 		Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 10), PaddingBottom = UDim.new(0, 8) }),
 	})
