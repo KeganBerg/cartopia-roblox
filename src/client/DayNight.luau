@@ -212,12 +212,13 @@ local function apply(now: number)
 			Lighting.OutdoorAmbient = room.ambient
 			Lighting.EnvironmentDiffuseScale = 0
 			Lighting.EnvironmentSpecularScale = 0.3
-			Lighting.ExposureCompensation = math.log(1.15, 2)
-			-- WheelScene's grade: brighter neon glow, a little more colour.
-			bloom.Intensity = 0.9
-			bloom.Threshold = 0.85
+			Lighting.ExposureCompensation = 0
+			-- WheelScene's grade: a little more colour, and glow only on the neon (sign, bulbs).
+			-- (2026-12-12: bloom 0.9 from 0.85 brightness haloed the whole lit wheel face white.)
+			bloom.Intensity = 0.4
+			bloom.Threshold = 1.15
 			grade.Saturation = 0.15
-			grade.Contrast = 0.1
+			grade.Contrast = 0.08
 		end
 		return
 	elseif airKept then

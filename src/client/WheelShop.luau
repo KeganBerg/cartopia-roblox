@@ -33,6 +33,9 @@ local TYRE_IN = 1.66
 local TYRE_OUT = 2.12
 local FOV = 40
 WheelShop.FOV = FOV
+-- The key light on the wheel face and the pink/cyan accents (tuned on a real Roblox client).
+WheelShop.KEY = 1.3
+WheelShop.ACCENT = 1.2
 
 local hex = Color3.fromHex
 local BG = hex("#120c1c")
@@ -427,7 +430,7 @@ local function buildShop(world: Folder): { BasePart }
 		table.insert(sign, part({ Name = "SignNeon", Size = Vector3.new(b[3], b[4], 0.05) * S, CFrame = CFrame.new(P(b[1], 6.35 + b[2], -5.68)), Color = hex("#ff4fd8"), Material = Enum.Material.Neon }, world))
 	end
 	local sub = part({ Name = "SubSign", Size = Vector3.new(2.6, 0.6, 0.04) * S, CFrame = CFrame.new(P(6.4, 4.6, -5.8)), Color = hex("#263238") }, world)
-	Kit.sign(sub, "TYRES · RIMS · PRIZES", "#4fc3f7", "#263238")
+	Kit.sign(sub, "TYRES & RIMS", "#4fc3f7", "#263238")
 
 	-- The roller door, its dark gap and the hazard posts.
 	part({ Name = "Shutter", Size = Vector3.new(3.4, 2.6, 0.08) * S, CFrame = CFrame.new(P(-7.4, 2.6, -5.84)), Color = hex("#b0bec5"), Material = Enum.Material.Metal }, world)
@@ -463,17 +466,18 @@ local function buildShop(world: Folder): { BasePart }
 	local target = P(0, CY, 0)
 	local spotAt = P(0, 5.5, 4)
 	-- Roblox lights reach 60 studs at most and fade to nothing at their edge, so they stand much
-	-- nearer the wheel than the web's (whose lights carry across the room): from the web's spots
-	-- the wheel sat at the very edge of every light's reach and showed near black.
-	light(world, "SpotLight", CFrame.lookAt(spotAt, target), { Angle = 55, Range = 60, Brightness = 2.5, Color = hex("#fff1d6"), Shadows = true })
-	-- The wheel's own key light: an even wash over its whole face from just in front of it, so the
-	-- slices show their bright colours, as the web's spot gives them.
-	light(world, "SurfaceLight", CFrame.lookAt(P(0, CY, 3.2), target), { Face = Enum.NormalId.Front, Angle = 70, Range = 60, Brightness = 2.2, Color = hex("#fff6e8") })
-	light(world, "PointLight", CFrame.new(P(-2.4, 3, 1.6)), { Range = 45, Brightness = 2.5, Color = hex("#ff4fd8") })
-	light(world, "PointLight", CFrame.new(P(2.4, 3, 1.6)), { Range = 45, Brightness = 2.5, Color = hex("#4fc3f7") })
-	light(world, "PointLight", CFrame.new(P(0, 6.35, -5)), { Range = 30, Brightness = 2, Color = hex("#ffc400") })
+	-- nearer the wheel than the web's (whose lights carry across the room).
+	-- 2026-12-12: the wheel face used to get five lights at once (a SurfaceLight wash at 2.2, the
+	-- spot at 2.5 and pink/cyan points at 2.5 each): together ~10x, so the saturated tier colours
+	-- clipped to white and the glow (bloom) haloed the whole face, prizes unreadable. Now one soft
+	-- key light on the face and gentle colour accents that mostly light the racks; the slices keep
+	-- their own colours (tier blue/green/purple/orange/gold).
+	light(world, "SpotLight", CFrame.lookAt(spotAt, target), { Angle = 55, Range = 60, Brightness = WheelShop.KEY, Color = hex("#fff1d6"), Shadows = true })
+	light(world, "PointLight", CFrame.new(P(-4.2, 3, 0.6)), { Range = 30, Brightness = WheelShop.ACCENT, Color = hex("#ff4fd8") })
+	light(world, "PointLight", CFrame.new(P(4.2, 3, 0.6)), { Range = 30, Brightness = WheelShop.ACCENT, Color = hex("#4fc3f7") })
+	light(world, "PointLight", CFrame.new(P(0, 6.35, -5)), { Range = 24, Brightness = 1.2, Color = hex("#ffc400") })
 	-- A soft fill so the room isn't black beyond the lamps (the web's hemisphere light).
-	light(world, "PointLight", CFrame.new(P(0, 5, 2.5)), { Range = 60, Brightness = 0.8, Color = hex("#8a9ae0") })
+	light(world, "PointLight", CFrame.new(P(0, 5, 2.5)), { Range = 60, Brightness = 0.6, Color = hex("#8a9ae0") })
 	return sign
 end
 
