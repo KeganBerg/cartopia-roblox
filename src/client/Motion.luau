@@ -92,10 +92,14 @@ local function sheetOf(overlay: Instance): (GuiObject?, GuiObject?)
 	return nil, nil
 end
 
--- While it moves, the sheet rides in a screen-sized CanvasGroup so it fades as a whole, as the web
--- menu does; it comes back out once still, so its words stay sharp.
-local function wrap(overlay: GuiObject, sheet: GuiObject): CanvasGroup
-	local g = Instance.new("CanvasGroup")
+-- While it moves, the sheet rides in a screen-sized holder that rises and grows; it comes back out
+-- once still. Opening, the holder is a plain Frame: the sheet is solid from the first frame.
+-- (2026-12-12: it used to be a CanvasGroup fading in, and Roblox draws a CanvasGroup's contents
+-- darker and softer than the real thing, so every menu opened dark and murky over the dim, then
+-- popped bright when it left the group a third of a second later. Kegan: "menus loading in as
+-- darker then going back to normal".) Closing still fades out as a whole in a CanvasGroup.
+local function wrap(overlay: GuiObject, sheet: GuiObject, fade: boolean?): GuiObject
+	local g = Instance.new(if fade then "CanvasGroup" else "Frame") :: GuiObject
 	g.Name = "MotionGroup"
 	g.BackgroundTransparency = 1
 	g.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -175,7 +179,7 @@ function Motion.panelOut(overlay: Instance, instant: boolean?)
 	end)
 	local group = g
 	if not group then
-		local w = wrap(overlay, sheet)
+		local w = wrap(overlay, sheet, true)
 		w:SetAttribute("UIMotionOpen", sheet:GetAttribute("UIMotionOpen"))
 		sheet:SetAttribute("UIMotionOpen", false)
 		group = w

@@ -251,7 +251,11 @@ function Wheel.open(ctx: any): Instance
 	end
 	local cam, giveBack = Kit.takeCamera(WheelShop.FOV)
 	-- The shop's dark air (WheelScene's fog, 13 to 30 m) and its own light, not the town's sun.
-	local fog = { color = WheelShop.BG, near = 130, far = 300, room = { ambient = Color3.fromHex("#5a5878") } }
+	-- The room's even ambient light does most of the lighting: it shows at once. The lamps are
+	-- only accents, because Lighting.Technology is ShadowMap, where lamps are voxel light that
+	-- builds up over the first second after the camera jumps to the shop (it used to open dark,
+	-- then the lamps faded up and washed the wheel out).
+	local fog = { color = WheelShop.BG, near = 130, far = 300, room = { ambient = Color3.fromHex("#8e8cab") } }
 	DayNight.setRaceFog(fog)
 
 	-- ── The top bar: title, wallet, close ───────────────────────────────────────────────────────
@@ -313,7 +317,7 @@ function Wheel.open(ctx: any): Instance
 			dock:Destroy()
 		end
 		-- (Tall tiles fit the crowned jackpot's icon, amount and odds without touching the edge.)
-		local rowH = if wide then 34 else 72
+		local rowH = if wide then 46 else 84
 		local cols = if wide then 2 else 4
 		local oddsH = (N / cols) * rowH + (N / cols - 1) * 5 + 10
 		local w = if wide then 384 else math.min(520, vp.X - 16)
@@ -343,19 +347,27 @@ function Wheel.open(ctx: any): Instance
 			if text == "" then
 				text = if s.kind == "part" then "Part" else "Paint"
 			end
-			local icon = sliceIcon(row, s, 18, 11)
+			local icon = sliceIcon(row, s, if wide then 26 else 24, 11)
 			if wide then
 				icon.AnchorPoint = Vector2.new(0, 0.5)
 				icon.Position = UDim2.new(0, 10, 0.5, 0)
-				Ui.text({ Text = text, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18 + icon.Size.X.Offset, 0), Size = UDim2.new(1, -70, 1, 0), Shadow = 1, ShadowColor = Ui.BLACK, ShadowTransparency = 0.5, ZIndex = 11, Parent = row })
-				Ui.text({ Text = pct(wheel.wheelPct(s)), TextSize = 12, TextTransparency = 0.2, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 0), Size = UDim2.new(0, 50, 1, 0), ZIndex = 11, Parent = row })
+				-- Big bold words (Kegan, 2026-12-12: the odds were tiny).
+				-- (The amount steps down a size or two only if it would run into the odds.)
+				local cellW = (w - 10 - 5) / 2
+				local room = cellW - (16 + icon.Size.X.Offset) - 58
+				local ts = 22
+				while ts > 16 and Ui.textWidth(text, ts) > room do
+					ts -= 1
+				end
+				Ui.text({ Text = text, TextSize = ts, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16 + icon.Size.X.Offset, 0), Size = UDim2.new(1, -(16 + icon.Size.X.Offset) - 58, 1, 0), Stroke = 2, ZIndex = 11, Parent = row })
+				Ui.text({ Text = pct(wheel.wheelPct(s)), TextSize = 20, TextColor3 = Color3.fromHex("#ffe066"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 0), Size = UDim2.new(0, 50, 1, 0), Stroke = 2, ZIndex = 11, Parent = row })
 			else
 				local ih = icon.Size.Y.Offset
-				local top0 = (rowH - (ih + 2 + 15 + 3 + 12)) / 2
+				local top0 = (rowH - (ih + 2 + 20 + 2 + 18)) / 2
 				icon.AnchorPoint = Vector2.new(0.5, 0)
 				icon.Position = UDim2.new(0.5, 0, 0, top0)
-				Ui.text({ Text = text, TextSize = 15, Position = UDim2.fromOffset(0, top0 + ih + 2), Size = UDim2.new(1, 0, 0, 15), Shadow = 1, ShadowColor = Ui.BLACK, ShadowTransparency = 0.5, ZIndex = 11, Parent = row })
-				Ui.text({ Text = pct(wheel.wheelPct(s)), TextSize = 12, TextTransparency = 0.2, Position = UDim2.fromOffset(0, top0 + ih + 20), Size = UDim2.new(1, 0, 0, 12), ZIndex = 11, Parent = row })
+				Ui.text({ Text = text, TextSize = 20, Position = UDim2.fromOffset(0, top0 + ih + 2), Size = UDim2.new(1, 0, 0, 20), Stroke = 2, ZIndex = 11, Parent = row })
+				Ui.text({ Text = pct(wheel.wheelPct(s)), TextSize = 18, TextColor3 = Color3.fromHex("#ffe066"), Position = UDim2.fromOffset(0, top0 + ih + 24), Size = UDim2.new(1, 0, 0, 18), Stroke = 2, ZIndex = 11, Parent = row })
 			end
 		end
 		-- Spin: the depot's big green open button (.crate-open.wh-go).

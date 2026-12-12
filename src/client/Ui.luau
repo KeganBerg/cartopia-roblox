@@ -739,7 +739,8 @@ function Ui.panel(gui: Instance, title: string, opts: { [string]: any }): (TextB
 		ZIndex = 20,
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Color3.fromHex("#0a1630"),
-		BackgroundTransparency = 0.45,
+		-- A light dim (was 0.45, which read as the whole screen going dark).
+		BackgroundTransparency = 0.6,
 		BorderSizePixel = 0,
 		Parent = gui,
 	})
