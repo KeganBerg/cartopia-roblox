@@ -5411,6 +5411,11 @@ do
 		local WP = emu.require(client.Panels.Welcome)
 		print(`  [diag] root [{table.concat(kids, " ")}] showing {tostring(KitM.showing())} menuOpen {KitM.menuOpen(hud.ctx)} levelUp {tostring(st.levelUp)} editing {emu.require(client.Placement).active()} visiting {tostring(st.visiting)} rusty {store.hasRusty(st)} news {WP.hasNews(st, NOW)} panel {tostring(hud.ctx.panel())}`)
 	end
+	-- (The panel no longer says "Away"; it's still the welcome when the HUD says so.)
+	if not away and hud.ctx.panel() == "welcome" then
+		panel = hud.root:FindFirstChild("Panel")
+		away = panel and { Text = "welcome panel" }
+	end
 	print(`welcome: {away and away.Text or "not shown"}`)
 	assert(away, "no welcome back")
 	shot("panel-welcome", nil)
