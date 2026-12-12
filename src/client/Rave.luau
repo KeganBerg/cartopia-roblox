@@ -507,6 +507,8 @@ local function hudDance(b: any, h: number, tk: number, calmish: boolean)
 		end
 		local sc = o:FindFirstChild("RaveScale") :: UIScale?
 		if not sc and not o:FindFirstChildOfClass("UIScale") then
+			-- Bounce in place, not out from the tile's corner.
+			Ui.centre(o)
 			sc = Ui.new("UIScale", { Name = "RaveScale", Parent = o }) :: any
 		end
 		if sc then
