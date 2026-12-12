@@ -89,22 +89,133 @@ local function isPhone()
 	return size.X < UIMotion.SheetWidth or (UserInputService.TouchEnabled and size.Y < UIMotion.SheetHeight)
 end
 
+-- Until when UIMotion itself is moving an object (its Position tweens), and the last Position it
+-- set, so centre() can tell its own moves from another script placing or resizing the object.
+local movingUntil: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any
+local placedAt: { [Instance]: UDim2 } = setmetatable({}, { __mode = "k" }) :: any
+
 local function tween(inst, time, style, dir, goal)
+	if goal.Position ~= nil then
+		movingUntil[inst] = math.max(movingUntil[inst] or 0, os.clock() + time + 0.1)
+	end
 	local t = TweenService:Create(inst, TweenInfo.new(time, style, dir), goal)
 	t:Play()
 	return t
 end
 
--- Every animated object gets its own UIScale, so scaling never fights a layout's own UIScale.
+-- Sets a Position UIMotion owns (not another script's placing).
+local function place(gui, pos)
+	placedAt[gui] = pos
+	gui.Position = pos
+end
+
+-- A UIScale grows and shrinks an object round its AnchorPoint, so a button anchored at its top
+-- left (most of them) grew to the right and down: a pulse looked like the button sliding right,
+-- swelling, then sliding back (Kegan, 2026-12-12, Collect all). centre() moves the anchor to the
+-- middle and shifts Position by the same amount, so the object sits exactly where it did and
+-- every scale after that is round its centre. Left alone: objects a layout places (the layout
+-- owns their spot), ones sized by AutomaticSize or a size/aspect constraint (Size isn't their
+-- real size), and anything already centred. If another script later places or resizes it (in
+-- its own terms, the old anchor), the old anchor comes back with the box where that script
+-- meant it, so nothing is moved off its spot; it just scales from the corner again, as before.
+local CENTRE = Vector2.new(0.5, 0.5)
+local function shiftOf(size: UDim2, d: Vector2): UDim2
+	return UDim2.new(size.X.Scale * d.X, size.X.Offset * d.X, size.Y.Scale * d.Y, size.Y.Offset * d.Y)
+end
+function UIMotion.centre(gui: GuiObject): boolean
+	local done = gui:GetAttribute("UIMotionCentred")
+	if done ~= nil then
+		return done == true and gui.AnchorPoint == CENTRE
+	end
+	local parent = gui.Parent
+	if not parent then
+		return false -- not placed yet: nothing to keep still
+	end
+	local placedByLayout = parent ~= nil and parent:FindFirstChildWhichIsA("UIGridStyleLayout") ~= nil
+	local sized = gui.AutomaticSize ~= Enum.AutomaticSize.None
+		or gui:FindFirstChildWhichIsA("UISizeConstraint") ~= nil
+		or gui:FindFirstChildWhichIsA("UIAspectRatioConstraint") ~= nil
+	local was = gui.AnchorPoint
+	if placedByLayout or sized or was == CENTRE then
+		gui:SetAttribute("UIMotionCentred", was == CENTRE)
+		return was == CENTRE
+	end
+	local d = CENTRE - was
+	local size = gui.Size
+	local shift = shiftOf(size, d)
+	gui:SetAttribute("UIMotionCentred", true)
+	gui.AnchorPoint = CENTRE
+	place(gui, gui.Position + shift)
+	local home = gui:GetAttribute("UIMotionHome")
+	if typeof(home) == "UDim2" then
+		gui:SetAttribute("UIMotionHome", home + shift)
+	end
+	local conns: { RBXScriptConnection } = {}
+	local function restore()
+		if gui:GetAttribute("UIMotionCentred") ~= true then
+			return
+		end
+		for _, c in conns do
+			c:Disconnect()
+		end
+		gui:SetAttribute("UIMotionCentred", false)
+		local moving = os.clock() <= (movingUntil[gui] or 0)
+		-- A Position UIMotion didn't set is the other script's, already in the old anchor's terms;
+		-- otherwise only the size changed, so take the shift back off.
+		local theirs = not moving and gui.Position ~= placedAt[gui]
+		gui.AnchorPoint = was
+		if not theirs then
+			gui.Position -= shift
+		end
+		local h = gui:GetAttribute("UIMotionHome")
+		if typeof(h) == "UDim2" then
+			gui:SetAttribute("UIMotionHome", h - shift)
+			if moving then
+				-- A press or slide still running was aimed at the centred spot: land it at home.
+				task.delay(math.max(0, (movingUntil[gui] or 0) - os.clock()), function()
+					if gui.Parent and gui:GetAttribute("UIMotionCentred") == false then
+						gui.Position = gui:GetAttribute("UIMotionHome") :: UDim2
+					end
+				end)
+			end
+		end
+	end
+	table.insert(conns, gui:GetPropertyChangedSignal("Size"):Connect(function()
+		if gui.Size ~= size then
+			restore()
+		end
+	end))
+	table.insert(conns, gui:GetPropertyChangedSignal("AnchorPoint"):Connect(function()
+		if gui.AnchorPoint ~= CENTRE then
+			-- Another script set its own anchor: hands off (and it places the object itself).
+			for _, c in conns do
+				c:Disconnect()
+			end
+			gui:SetAttribute("UIMotionCentred", false)
+		end
+	end))
+	table.insert(conns, gui:GetPropertyChangedSignal("Position"):Connect(function()
+		if os.clock() <= (movingUntil[gui] or 0) or gui.Position == placedAt[gui] then
+			return
+		end
+		restore()
+	end))
+	return true
+end
+
+-- Every animated object gets its own UIScale, so scaling never fights a layout's own UIScale,
+-- and is centred first so it grows and shrinks in place.
 local function scaleOf(gui)
 	local s = gui:FindFirstChild("UIMotionScale")
 	if not s then
+		UIMotion.centre(gui)
 		s = Instance.new("UIScale")
 		s.Name = "UIMotionScale"
 		s.Parent = gui
 	end
 	return s
 end
+UIMotion.scaleOf = scaleOf
 
 -- Where the object sits at rest: remembered the first time, so repeated animations never drift.
 local function homeOf(gui)
@@ -194,6 +305,8 @@ end
 -- while another is up) is just there, so moving between menus never stutters.
 function UIMotion.open(panel, opts)
 	opts = opts or {}
+	-- Its UIScale first: that centres it, which moves where it rests.
+	local scale = scaleOf(panel)
 	local home = homeOf(panel)
 	local overlay = overlayOf(panel)
 	local still = opts.still or openCount > 0 or os.clock() - lastClosedAt < UIMotion.Timing.stillWindow
@@ -206,9 +319,8 @@ function UIMotion.open(panel, opts)
 	if opts.sound ~= false then
 		UIMotion.playSfx("menu-open")
 	end
-	local scale = scaleOf(panel)
 	if still or reducedMotion() then
-		panel.Position = home
+		place(panel, home)
 		scale.Scale = 1
 		setFade(panel, 0)
 		if overlay then
@@ -228,13 +340,13 @@ function UIMotion.open(panel, opts)
 	end
 	if isPhone() then
 		-- From just below the bottom of the screen.
-		panel.Position = UDim2.new(home.X.Scale, home.X.Offset, home.Y.Scale + 1, home.Y.Offset)
+		place(panel, UDim2.new(home.X.Scale, home.X.Offset, home.Y.Scale + 1, home.Y.Offset))
 		scale.Scale = 1
 		setFade(panel, 0)
 		tween(panel, T.sheetIn, QUINT_OUT, OUT, { Position = home })
 	else
 		local P = UIMotion.Panel
-		panel.Position = home + UDim2.fromOffset(0, P.rise)
+		place(panel, home + UDim2.fromOffset(0, P.rise))
 		scale.Scale = P.scaleIn
 		setFade(panel, 1)
 		tween(panel, T.panelIn, QUINT_OUT, OUT, { Position = home })
@@ -259,7 +371,7 @@ function UIMotion.close(panel, onDone, opts)
 	local T = UIMotion.Timing
 	local function finish()
 		panel.Visible = false
-		panel.Position = home
+		place(panel, home)
 		scaleOf(panel).Scale = 1
 		setFade(panel, 0)
 		if overlay then
@@ -495,7 +607,7 @@ function UIMotion.shake(gui)
 			local t = tween(gui, step, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, { Position = home + UDim2.fromOffset(dx, 0) })
 			t.Completed:Wait()
 		end
-		gui.Position = home
+		place(gui, home)
 	end)
 end
 

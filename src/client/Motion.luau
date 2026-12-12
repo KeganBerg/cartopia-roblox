@@ -59,17 +59,10 @@ function Motion.tween(inst: Instance, time: number, goal: { [string]: any }, sty
 	return t
 end
 
--- The object's own UIScale, shared with UIMotion's.
-function Motion.scaleOf(g: GuiObject): UIScale
-	local s = g:FindFirstChild("UIMotionScale")
-	if s and s:IsA("UIScale") then
-		return s
-	end
-	local n = Instance.new("UIScale")
-	n.Name = "UIMotionScale"
-	n.Parent = g
-	return n
-end
+-- The object's own UIScale, shared with UIMotion's: centred first (UIMotion.centre), so a pulse,
+-- pop or hover grows and shrinks in place rather than out from its top-left corner.
+Motion.scaleOf = UIMotion.scaleOf :: (GuiObject) -> UIScale
+Motion.centre = UIMotion.centre
 
 -- The shared timings (UIMotion.Timing), for screens that move things themselves.
 Motion.Timing = UIMotion.Timing

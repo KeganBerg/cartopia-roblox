@@ -1074,6 +1074,9 @@ function Roll.open(ctx: any): Instance
 		placeStrip(REEL_WIN)
 		local won = tiles[REEL_WIN]
 		if won then
+			if not won.frame:FindFirstChildOfClass("UIScale") then
+				Ui.centre(won.frame)
+			end
 			local sc = won.frame:FindFirstChildOfClass("UIScale") or Ui.new("UIScale", { Parent = won.frame })
 			sc.Scale = 1.15
 			TweenService:Create(sc, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Scale = 1 }):Play()

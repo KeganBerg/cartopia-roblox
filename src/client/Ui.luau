@@ -518,6 +518,10 @@ end
 -- sheet's own grow read as jiggly, and the last cards landed well after the menu had. A menu
 -- taking another's place (Motion.swapping) is just there, cards and all.
 local POP_WINDOW = 0.4
+-- Moves an object's anchor to its middle without moving it, so a UIScale on it grows and shrinks
+-- in place (UIMotion.centre). Motion.scaleOf already does this for its own scales.
+Ui.centre = Motion.centre
+
 function Ui.autoLift(root: Instance)
 	local born = os.clock()
 	local popped = 0

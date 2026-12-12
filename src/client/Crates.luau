@@ -853,6 +853,7 @@ local function banner(root: Instance, d: any, pos: UDim2, big: number, maxW: num
 		Ui.text({ Text = sub:upper(), TextSize = subH, TextColor3 = Color3.fromHex(RARITY_EDGE[tier]), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.new(1, 0, 0, subH + 2), Stroke = 2.5, StrokeColor = INK, ZIndex = 7, Parent = f })
 	end
 	-- It lands with a little punch.
+	Ui.centre(f)
 	local sc = Ui.new("UIScale", { Scale = 0.6, Parent = f })
 	TweenService:Create(sc, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	return f
@@ -950,6 +951,7 @@ local function prizeCard(parent: Instance, i: number, d: any, x: number, y: numb
 	end
 	if pop then
 		-- One by one, left to right, with a bounce.
+		Ui.centre(card)
 		local sc = Ui.new("UIScale", { Scale = 0.01, Parent = card })
 		TweenService:Create(sc, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, (i - 1) * 0.07), { Scale = 1 }):Play()
 	end

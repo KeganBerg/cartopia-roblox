@@ -406,6 +406,7 @@ function Stunt.play(ctx: any)
 	end
 	-- What the jump scored (.arc-callout).
 	local callout = Ui.new("Frame", { Name = "Callout", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.new(1, 0, 0, 100), BackgroundTransparency = 1, Visible = false, Parent = root })
+	Ui.centre(callout) -- pops round its middle
 	local calloutScale = Ui.new("UIScale", { Parent = callout })
 	local calloutBig = Ui.text({ Name = "Points", Text = "", TextSize = if short then 40 else 56, Size = UDim2.new(1, 0, 0, if short then 46 else 62), Shadow = 4, ShadowTransparency = 0.6, ShadowColor = Ui.BLACK, Parent = callout })
 	local calloutSmall = Ui.text({ Name = "Tricks", Text = "", TextSize = 26, Position = UDim2.fromOffset(0, if short then 48 else 64), Size = UDim2.new(1, 0, 0, 30), Shadow = 3, ShadowTransparency = 0.6, ShadowColor = Ui.BLACK, Parent = callout })
