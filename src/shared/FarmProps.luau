@@ -54,6 +54,23 @@ local GLASS = "#9fc6dc"
 local DARK = "#4e342e"
 local WOOD = "#8d6e63"
 local HAY = "#d9b44a"
+local SHUTTER = { "#2e5d4b", "#33506e", "#6d2e2e", "#3e4a3d" }
+local FLOWERS = { "#e57373", "#f06292", "#ffd54f", "#ba68c8", "#ffffff", "#ff8a65" }
+local PINE = "#2f5d3a"
+
+-- Farm names for the gate signs (invented), with what the farm keeps.
+local NAMES = {
+	"SUNNY ACRES", "CLOVER CREEK", "WILLOW BEND", "MAPLE HOLLOW", "RED GATE", "BRAMBLE HILL",
+	"HONEY MEADOW", "OAK RIDGE", "LARKSPUR", "COBBLE HILL", "BLUEBELL", "FOXGLOVE", "GOLDEN MILE",
+	"HAZEL DOWN", "MOSSY BROOK", "PEPPER LANE", "QUILL FIELD", "TUMBLEWEED", "ROSEHIP", "BUTTERCUP",
+	"STONY BROOK", "BRIGHTWATER", "WREN HOLLOW", "TWIN ELMS", "HARVEST MOON", "LITTLE PINES",
+}
+local KEEPS = { barn = "FARM", dairy = "DAIRY", windmill = "MILL", orchard = "ORCHARD", hay = "FARM" }
+
+-- The name on farm seed's gate.
+function FarmProps.name(kind: string, seed: number): string
+	return NAMES[1 + (seed * 7 + 3) % #NAMES] .. " " .. (KEEPS[kind] or "FARM")
+end
 
 -- Adds a gable roof over a box w (along u) by d (along v) whose top is at y, ridge along u.
 local function gable(out: { Piece }, name: string, u: number, y: number, v: number, w: number, d: number, rise: number, c: string, lod: string)
@@ -80,6 +97,24 @@ local function house(out: { Piece }, u: number, v: number, seed: number, winter:
 		table.insert(out, { n = "Post", s = "Block", u = pu, y = 4, v = v - D / 2 - 5.6, w = 0.7, h = 8, d = 0.7, c = TRIM, lod = "near" })
 	end
 	table.insert(out, { n = "Step", s = "Block", u = u - 4, y = 0.4, v = v - D / 2 - 3, w = 12, h = 0.8, d = 6, c = "#bcaaa4", lod = "near", solid = true })
+	-- Shutters beside the windows, and a flower bed along the front each side of the porch.
+	local shutter = SHUTTER[1 + math.floor(hash(seed, 4) * #SHUTTER)]
+	for _, wu in { u - 11, u + 4, u + 11 } do
+		for _, y in { 5, 11 } do
+			for _, side in { -1, 1 } do
+				table.insert(out, { n = "Shutter", s = "Block", u = wu + side * 2.6, y = y, v = v - D / 2 - 0.2, w = 1.4, h = 3.8, d = 0.3, c = shutter, lod = "near" })
+			end
+		end
+	end
+	for _, b in { { u - 13.5, 7 }, { u + 7.5, 13 } } do
+		table.insert(out, { n = "Bed", s = "Block", u = b[1], y = 0.5, v = v - D / 2 - 1.6, w = b[2], h = 1, d = 3, c = "#5d4037", m = "Ground", lod = "near" })
+		if not winter then
+			for k = 0, math.floor(b[2] / 3) - 1 do
+				local bloom = FLOWERS[1 + math.floor(hash(seed, 90 + k + math.floor(b[1])) * #FLOWERS)]
+				table.insert(out, { n = "Flowers", s = "Ball", u = b[1] - b[2] / 2 + 1.5 + k * 3, y = 1.4, v = v - D / 2 - 1.6, w = 2, h = 1.6, d = 2, c = bloom, lod = "near" })
+			end
+		end
+	end
 end
 
 local function barn(out: { Piece }, u: number, v: number, seed: number, winter: boolean)
@@ -231,6 +266,95 @@ local function windmill(out: { Piece }, u: number, v: number, seed: number)
 	table.insert(out, { n = "Door", s = "Block", u = u, y = 3.5, v = v - 4.15, w = 3.6, h = 7, d = 0.3, c = DARK, lod = "near" })
 end
 
+-- A scarecrow: a post and crossbar in a shirt, a sack head under a straw hat.
+local function scarecrowAt(out: { Piece }, u: number, v: number, shirt: string, y0: number?)
+	local y = y0 or 0
+	table.insert(out, { n = "Post", s = "Block", u = u, y = y + 3.5, v = v, w = 0.5, h = 7, d = 0.5, c = WOOD, lod = "near" })
+	table.insert(out, { n = "Arms", s = "Block", u = u, y = y + 5.6, v = v, w = 6, h = 0.5, d = 0.5, c = WOOD, lod = "near" })
+	table.insert(out, { n = "Shirt", s = "Block", u = u, y = y + 5, v = v, w = 2.6, h = 2.8, d = 1.2, c = shirt, m = "Fabric", lod = "near" })
+	table.insert(out, { n = "Head", s = "Ball", u = u, y = y + 7.3, v = v, w = 1.8, h = 1.8, d = 1.8, c = "#d7c29e", m = "Fabric", lod = "near" })
+	table.insert(out, { n = "Brim", s = "Cylinder", u = u, y = y + 8.1, v = v, w = 0.2, h = 3.4, d = 3.4, rz = HALF_PI, c = HAY, m = "Fabric", lod = "near" })
+	table.insert(out, { n = "Crown", s = "Cylinder", u = u, y = y + 8.6, v = v, w = 1, h = 1.6, d = 1.6, rz = HALF_PI, c = HAY, m = "Fabric", lod = "near" })
+end
+
+-- A tiered pine: trunk and three shrinking discs (snow on the top one in winter). lodCrown: how
+-- far off its crown shows.
+local function pineAt(out: { Piece }, u: number, y: number, v: number, size: number, winter: boolean, lodCrown: string)
+	table.insert(out, { n = "Trunk", s = "Cylinder", u = u, y = y + size * 0.3, v = v, w = size * 0.6, h = size * 0.12, d = size * 0.12, rz = HALF_PI, c = "#5d4037", m = "Wood", lod = "near", solid = true })
+	-- Four thin tiers, each narrower: a fir's layered boughs.
+	for k = 0, 3 do
+		local r = size * (0.8 - k * 0.17)
+		local top = winter and k == 3
+		table.insert(out, { n = "Needles", s = "Cylinder", u = u, y = y + size * (0.42 + k * 0.2), v = v, w = size * 0.16, h = r, d = r, rz = HALF_PI, c = if top then SNOW else (if k % 2 == 0 then PINE else "#386b43"), m = if top then "Snow" else "Grass", lod = if k == 0 then lodCrown else "near" })
+	end
+	table.insert(out, { n = "Tip", s = "Block", u = u, y = y + size * 1.12, v = v, w = size * 0.1, h = size * 0.16, d = size * 0.1, c = if winter then SNOW else PINE, lod = "near" })
+end
+
+-- A sign arch over the drive where it meets the yard (v = -60), the farm's name on it.
+local function gate(out: { Piece }, name: string, winter: boolean)
+	local v = -62
+	for _, side in { -1, 1 } do
+		table.insert(out, { n = "GatePost", s = "Block", u = side * 9, y = 7, v = v, w = 1.4, h = 14, d = 1.4, c = WOOD, m = "Wood", lod = "near", solid = true })
+	end
+	table.insert(out, { n = "GateBeam", s = "Block", u = 0, y = 14.3, v = v, w = 21, h = 1.2, d = 1.4, c = WOOD, m = "Wood", lod = "near" })
+	table.insert(out, { n = "GateSign", s = "Block", u = 0, y = 11.4, v = v - 0.2, w = 16, h = 3.6, d = 0.5, c = "#5d4037", m = "WoodPlanks", lod = "near", text = name })
+	if winter then
+		table.insert(out, { n = "Snow", s = "Block", u = 0, y = 15.05, v = v, w = 21, h = 0.3, d = 1.6, c = SNOW, m = "Snow", lod = "near" })
+	end
+end
+
+-- A chicken coop on legs with a ramp, and hens pecking round it.
+local function coop(out: { Piece }, u: number, v: number, seed: number, winter: boolean)
+	table.insert(out, { n = "Coop", s = "Block", u = u, y = 4.5, v = v, w = 9, h = 5, d = 6, c = "#c9a26b", m = "WoodPlanks", lod = "near", solid = true, shadow = true })
+	gable(out, "CoopRoof", u, 7, v, 9, 6, 3, if winter then SNOW else "#7b5e57", "near")
+	for _, l in { { -4, -2.5 }, { 4, -2.5 }, { -4, 2.5 }, { 4, 2.5 } } do
+		table.insert(out, { n = "Leg", s = "Block", u = u + l[1], y = 1, v = v + l[2], w = 0.6, h = 2, d = 0.6, c = WOOD, lod = "near" })
+	end
+	table.insert(out, { n = "Hatch", s = "Block", u = u - 2, y = 3.6, v = v - 3.1, w = 2, h = 2.2, d = 0.3, c = DARK, lod = "near" })
+	table.insert(out, { n = "Ramp", s = "Wedge", u = u - 2, y = 1, v = v - 5.25, w = 2, h = 2, d = 4.5, c = WOOD, lod = "near" })
+	for k = 1, 4 do
+		local a = hash(seed, 120 + k) * math.pi * 2
+		local hu, hv = u + math.cos(a) * (3 + k), v - 4 + math.sin(a) * 3
+		local hen = if hash(seed, 130 + k) < 0.6 then "#fafafa" else "#a1683a"
+		table.insert(out, { n = "Hen", s = "Ball", u = hu, y = 0.9, v = hv, w = 1.6, h = 1.6, d = 2, ry = a, c = hen, lod = "near" })
+		table.insert(out, { n = "Comb", s = "Block", u = hu - math.sin(a) * 0.9, y = 1.9, v = hv - math.cos(a) * 0.9, w = 0.3, h = 0.5, d = 0.6, ry = a, c = "#d32f2f", lod = "near" })
+	end
+end
+
+-- A kitchen garden: dark soil, rows of greens (pumpkins in autumn), a scarecrow keeping watch.
+local function garden(out: { Piece }, u: number, v: number, seed: number, season: string?)
+	local W, D = 18, 12
+	table.insert(out, { n = "Soil", s = "Block", u = u, y = 0.4, v = v, w = W, h = 0.8, d = D, c = "#4e342e", m = "Ground", lod = "near" })
+	if season ~= "winter" then
+		for r = 0, 3 do
+			local rv = v - D / 2 + 1.8 + r * 2.8
+			if season == "fall" and r % 2 == 0 then
+				for k = 0, 3 do
+					table.insert(out, { n = "Pumpkin", s = "Ball", u = u - W / 2 + 2.5 + k * 4.2 + hash(seed, 140 + r * 4 + k), y = 1.5, v = rv, w = 2.2, h = 1.7, d = 2.2, c = "#ef6c00", lod = "near" })
+				end
+			else
+				table.insert(out, { n = "Greens", s = "Block", u = u, y = 1.2, v = rv, w = W - 2, h = 1, d = 1.3, c = if season == "spring" then "#7cb342" else "#558b2f", m = "Grass", lod = "near" })
+			end
+		end
+	end
+	scarecrowAt(out, u + W / 2 - 2, v + D / 2 - 2, if hash(seed, 150) < 0.5 then "#3f6ea8" else "#a83f3f")
+end
+
+-- A woodpile under a little lean-to roof against the house's side wall.
+local function woodpile(out: { Piece }, u: number, v: number, out_: number, winter: boolean)
+	table.insert(out, { n = "Logs", s = "Block", u = u, y = 2, v = v, w = 3, h = 4, d = 10, c = "#8d6e63", m = "WoodPlanks", lod = "near", solid = true })
+	-- Sloping down away from the wall (out_: which way is away, +1 or -1 along u).
+	table.insert(out, { n = "LeanTo", s = "Block", u = u, y = 4.6, v = v, w = 4, h = 0.4, d = 11, rz = -0.25 * out_, c = if winter then SNOW else "#5d4037", lod = "near" })
+end
+
+-- A weathervane on a roof's ridge (y), a rooster on an arrow.
+local function vane(out: { Piece }, u: number, y: number, v: number, seed: number)
+	local a = hash(seed, 160) * math.pi * 2
+	table.insert(out, { n = "VanePole", s = "Block", u = u, y = y + 2.5, v = v, w = 0.3, h = 5, d = 0.3, c = "#37474f", m = "Metal", lod = "near" })
+	table.insert(out, { n = "Arrow", s = "Block", u = u, y = y + 4.2, v = v, w = 4, h = 0.25, d = 0.25, ry = a, c = "#37474f", m = "Metal", lod = "near" })
+	table.insert(out, { n = "Rooster", s = "Block", u = u, y = y + 5.3, v = v, w = 1.8, h = 1.6, d = 0.2, ry = a, c = "#263238", m = "Metal", lod = "near" })
+end
+
 -- ---------------------------------------------------------------------------------------------
 -- Life in the fields: hedgerow trees and bushes along the field margins, copses, and animals
 -- (sheep, cows and horses grazing in pastures, deer by the copses, birds circling), cell by cell.
@@ -273,6 +397,55 @@ local function bird(out: { Piece })
 	for _, side in { -1, 1 } do
 		table.insert(out, { n = "Wing", s = "Block", u = side * 1.4, y = 0.1, v = 0.1, w = 2.4, h = 0.15, d = 1, c = "#455a64", lod = "near", flap = side })
 	end
+end
+
+-- Telephone poles along the Farm Loop's inner side (away from most farms), one every POLE_EVERY
+-- studs: { x, y (the ground), z, yaw (the road's way: a part turned yaw runs its X along it), next
+-- (a wire runs on to the next pole) }. None where another road, a farm's drive or downtown is.
+local POLE_EVERY, POLE_OFF = 80, 21
+local poleCache: { any }? = nil
+function FarmProps.poles(Land: any): { any }
+	if poleCache then
+		return poleCache
+	end
+	local road = Land.ROADS[Land.FARM_ROAD]
+	local out = {}
+	local s, nextAt = 0, 0
+	for i = 2, #road do
+		local a, b = road[i - 1], road[i]
+		local seg = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+		while nextAt <= s + seg and seg > 0 do
+			local f = (nextAt - s) / seg
+			local x, z = a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f
+			local tx, tz = (b[1] - a[1]) / seg, (b[2] - a[2]) / seg
+			local nx, nz = tz, -tx
+			if nx * x + nz * z > 0 then
+				nx, nz = -nx, -nz
+			end
+			local px, pz = x + nx * POLE_OFF, z + nz * POLE_OFF
+			local ok = Land.cityDistance(px, pz) > 60
+			local h = 0
+			if ok then
+				local sm = Land.sample(px, pz)
+				-- Its own road is POLE_OFF away; any nearer road is another one crossing.
+				ok = sm.road > POLE_OFF - 3 and (sm.yard or 1000) > 6
+				h = sm.h
+			end
+			table.insert(out, { x = px, y = h, z = pz, yaw = math.atan2(-tz, tx), ok = ok })
+			nextAt += POLE_EVERY
+		end
+		s += seg
+	end
+	-- Keep the good ones; a wire runs on only between neighbours that both stand.
+	local kept = {}
+	for i, p in out do
+		if p.ok then
+			local q = out[i % #out + 1]
+			table.insert(kept, { x = p.x, y = p.y, z = p.z, yaw = p.yaw, next = q.ok })
+		end
+	end
+	poleCache = kept
+	return kept
 end
 
 -- The pieces and animals of farmland cell (ix, iz) (CELL studs square from ix * CELL, iz * CELL).
@@ -333,9 +506,19 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 	if hash(seed, 1) < 0.35 then
 		local cx, cz = x0 + 80 + hash(seed, 2) * (C - 160), z0 + 80 + hash(seed, 3) * (C - 160)
 		local n = 6 + math.floor(hash(seed, 4) * 6)
+		-- Some copses are a stand of pines, most a mix.
+		local pines = if hash(seed, 5) < 0.25 then 0.9 else 0.3
 		for k = 1, n do
 			local a, r = hash(seed, 10 + k) * math.pi * 2, 8 + hash(seed, 20 + k) * 38
-			oak(cx + math.cos(a) * r, cz + math.sin(a) * r, 12 + 8 * hash(seed, 30 + k), seed + 100 + k)
+			local x, z, size = cx + math.cos(a) * r, cz + math.sin(a) * r, 12 + 8 * hash(seed, 30 + k)
+			if hash(seed, 40 + k) < pines then
+				local y = ground(x, z, size * 0.5)
+				if y then
+					pineAt(out, x, y, z, size * 1.5, winter, "both")
+				end
+			else
+				oak(x, z, size, seed + 100 + k)
+			end
 		end
 		copse = { cx, cz }
 	end
@@ -397,6 +580,63 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 	if hash(seed, 460) < 0.3 then
 		herd("bird", x0 + C / 2, z0 + C / 2, 4 + math.floor(hash(seed, 461) * 3), 30)
 	end
+	-- A scarecrow in a crop field; round bales left on a mown field in summer and autumn.
+	for k = 1, 3 do
+		local x, z = x0 + 40 + hash(seed, 500 + k) * (C - 80), z0 + 40 + hash(seed, 520 + k) * (C - 80)
+		local kind = Land.fieldKind(x, z)
+		if kind == "crop" and hash(seed, 540) < 0.6 then
+			local y = ground(x, z, 6)
+			if y then
+				scarecrowAt(out, x, z, if hash(seed, 541 + k) < 0.5 then "#3f6ea8" else "#a83f3f", y - 0.5)
+			end
+			break
+		elseif kind == "rows" and (season == "summer" or season == "fall") then
+			for b = 1, 3 + math.floor(hash(seed, 560 + k) * 3) do
+				local bx, bz = x + (hash(seed, 570 + b) - 0.5) * 60, z + (hash(seed, 590 + b) - 0.5) * 60
+				local y = ground(bx, bz, 4)
+				if y and Land.fieldKind(bx, bz) == "rows" then
+					table.insert(out, { n = "Bale", s = "Cylinder", u = bx, y = y + 2.2, v = bz, w = 4.5, h = 4.8, d = 4.8, ry = hash(seed, 610 + b) * math.pi, c = HAY, m = "Fabric", lod = "near", solid = true })
+				end
+			end
+			break
+		end
+	end
+	-- Telephone poles along the Farm Loop, wires to the next pole.
+	local poles = FarmProps.poles(Land)
+	for i, p in poles do
+		if p.x < x0 or p.x >= x0 + C or p.z < z0 or p.z >= z0 + C then
+			continue
+		end
+		local top = p.y + 22
+		table.insert(out, { n = "Pole", s = "Cylinder", u = p.x, y = p.y + 11, v = p.z, w = 22.6, h = 1, d = 1, rz = HALF_PI, c = "#6d5a4b", m = "Wood", lod = "near", solid = true })
+		-- The crossarm runs across the road (the wires run along it).
+		table.insert(out, { n = "Crossarm", s = "Block", u = p.x, y = top - 1.2, v = p.z, w = 7, h = 0.5, d = 0.5, ry = p.yaw + HALF_PI, c = "#6d5a4b", m = "Wood", lod = "near" })
+		local q = poles[i % #poles + 1]
+		if p.next and q then
+			local acrossX, acrossZ = math.cos(p.yaw + HALF_PI), -math.sin(p.yaw + HALF_PI)
+			local qtop = q.y + 22
+			for _, side in { -3, 3 } do
+				local ax, az = p.x + acrossX * side, p.z + acrossZ * side
+				local bx, bz = q.x + acrossX * side, q.z + acrossZ * side
+				local dx, dz, dy = bx - ax, bz - az, qtop - top
+				local flat = math.sqrt(dx * dx + dz * dz)
+				table.insert(out, {
+					n = "Wire",
+					s = "Block",
+					u = (ax + bx) / 2,
+					y = (top + qtop) / 2 - 0.9,
+					v = (az + bz) / 2,
+					w = math.sqrt(flat * flat + dy * dy),
+					h = 0.15,
+					d = 0.15,
+					ry = math.atan2(-dz, dx),
+					rz = math.atan2(dy, flat),
+					c = "#263238",
+					lod = "near",
+				})
+			end
+		end
+	end
 	return out, animals
 end
 
@@ -406,8 +646,12 @@ function FarmProps.pieces(kind: string, seed: number, season: string?): { Piece 
 	local winter = season == "winter"
 	local flip = if hash(seed, 50) < 0.5 then 1 else -1 -- which side the house stands
 	house(out, 44 * flip, 18, seed, winter)
-	table.insert(out, { n = "Mailbox", s = "Block", u = 10, y = 3.6, v = -64, w = 1.4, h = 1.2, d = 2, c = "#c62828", lod = "near" })
-	table.insert(out, { n = "MailPost", s = "Block", u = 10, y = 1.5, v = -64, w = 0.4, h = 3, d = 0.4, c = WOOD, lod = "near" })
+	table.insert(out, { n = "Mailbox", s = "Block", u = 13, y = 3.6, v = -64, w = 1.4, h = 1.2, d = 2, c = "#c62828", lod = "near" })
+	table.insert(out, { n = "MailPost", s = "Block", u = 13, y = 1.5, v = -64, w = 0.4, h = 3, d = 0.4, c = WOOD, lod = "near" })
+	gate(out, FarmProps.name(kind, seed), winter)
+	garden(out, 40 * flip, 46, seed, season)
+	coop(out, 64 * flip, 44, seed, winter)
+	woodpile(out, 60.7 * flip, 18, flip, winter)
 	tree(out, 66 * flip, -10, 16, winter, false)
 	tree(out, 22 * flip, 50, 14, winter, false)
 	if kind == "windmill" then
@@ -421,8 +665,10 @@ function FarmProps.pieces(kind: string, seed: number, season: string?): { Piece 
 			end
 		end
 		barn(out, -38 * flip, 42, seed, winter)
+		vane(out, -38 * flip, 34, 42, seed)
 	else
 		barn(out, -22 * flip, 10, seed, winter)
+		vane(out, -22 * flip, 34, 10, seed)
 		if kind ~= "hay" then
 			silo(out, -50 * flip, 20, 34 + 8 * hash(seed, 60), 11)
 		end

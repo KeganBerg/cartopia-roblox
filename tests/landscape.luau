@@ -152,7 +152,7 @@ return function(test)
 						mid += 1
 					end
 				end
-				assert(near > 30 and near < 120, `{kind}: {near} near parts`)
+				assert(near > 30 and near < 170, `{kind}: {near} near parts`)
 				assert(mid >= 3 and mid < 16, `{kind}: {mid} far parts`)
 			end
 		end
@@ -168,9 +168,12 @@ return function(test)
 				cells += 1
 				total += #pieces
 				animals += #herd
-				assert(#pieces < 140, `cell {ix},{iz}: {#pieces} pieces`)
+				assert(#pieces < 180, `cell {ix},{iz}: {#pieces} pieces`)
 				for _, p in pieces do
-					if not p.a then
+					if p.n == "Pole" or p.n == "Crossarm" then
+						-- Telephone poles stand on the verge, just off the road.
+						assert(Landscape.road(p.u, p.v) > Landscape.SHOULDER + 1, `{p.n} on a road at {p.u},{p.v}`)
+					elseif p.n ~= "Wire" and not p.a then
 						assert(Landscape.road(p.u, p.v) > 24, `{p.n} on a road at {p.u},{p.v}`)
 					end
 				end
@@ -232,9 +235,20 @@ return function(test)
 				if p.n == "Tower" then
 					towers += 1
 				end
+				if p.n == "Car" then
+					-- Parked at a kerb, in the street's outer lane, clear of the crossings.
+					local x, z = s.x + p.u, s.z + p.v
+					local r = Landscape.road(x, z)
+					assert(r > Landscape.ROAD_HALF - 7 and r < Landscape.ROAD_HALF - 2, `car at {x},{z} {r} from the street's middle`)
+					for _, a in Landscape.CITY_LINES do
+						for _, b in Landscape.CITY_LINES do
+							assert(math.max(math.abs(x - a), math.abs(z - b)) > Landscape.ROAD_HALF + 12, `car in the crossing at {a},{b}`)
+						end
+					end
+				end
 			end
 		end
 		assert(towers >= 25, `{towers} towers`)
-		assert(parts < 2200, `{parts} pieces downtown`)
+		assert(parts < 2600, `{parts} pieces downtown`)
 	end)
 end
