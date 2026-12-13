@@ -352,7 +352,11 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	local look = venues.venue(venue.id or "main")
 	local world, far = buildStrip(look.id, venue.dist)
 	-- The venue's haze, as RaceScene's fog: the far end of the road is lost in it.
-	local fog = { color = hex(look.fog), near = look.fogNear * S, far = look.fogFar * S }
+	-- Roblox draws the sky in the fog's colour (the web keeps its blue sky dome out of the fog), so the
+	-- venue's pale haze turned the whole sky white-grey and, under the result screen's dim, the race
+	-- looked washed out (Kegan, 2026-12-13). The haze leans halfway to the venue's sky so the sky
+	-- stays blue, and sits a quarter further out so the street keeps its colour.
+	local fog = { color = hex(look.fog):Lerp(hex(look.sky), 0.5), near = look.fogNear * S * 1.25, far = look.fogFar * S * 1.25 }
 	DayNight.setRaceFog(fog)
 	local carsFolder = Instance.new("Folder")
 	carsFolder.Name = "RaceCars"
