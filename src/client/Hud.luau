@@ -25,6 +25,7 @@ local Sfx = require(script.Parent.Sounds.Sfx)
 local Ui = require(script.Parent.Ui)
 local Motion = require(script.Parent.Motion)
 local Icons = require(script.Parent.Icons)
+local Arc = require(script.Parent.Arc)
 local Shop = require(script.Parent.Shop)
 local Cars = require(script.Parent.Cars)
 local Goals = require(script.Parent.Goals)
@@ -246,18 +247,9 @@ function Hud.start()
 	-- ── Top left: the speedometer (Menu button) and the counters ──────────────────────────────
 	local speedo = Ui.new("TextButton", { Name = "Speedo", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromOffset(88, 100), Parent = left })
 	Ui.new("Frame", { Name = "Dial", Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(82, 82), BackgroundColor3 = Color3.fromHex("#1b1f24"), Parent = speedo }, { Ui.round(), Ui.stroke(3) })
-	-- The arc: round dots packed 1.5px apart so they run together into one smooth band (Kegan,
-	-- 2026-12-11: 34 spaced dots read as "made with dots"), green up to the needle. Unrotated
-	-- circles stay crisp, where rotated bars would draw jagged on Roblox.
-	local dots: { { f: Frame, a: number } } = {}
-	local N_DOTS = 96
-	for i = 0, N_DOTS - 1 do
-		local a = -210 + 240 * i / (N_DOTS - 1)
-		local x = 44 + 34 * math.cos(math.rad(a))
-		local y = 44 + 34 * math.sin(math.rad(a))
-		local f = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(7, 7), BackgroundColor3 = Color3.fromHex("#37474f"), BorderSizePixel = 0, Parent = speedo }, { Ui.round() })
-		table.insert(dots, { f = f, a = a })
-	end
+	-- The arc: one smooth band, green up to the needle (Kegan, 2026-12-13: the dots were
+	-- "terrible"). client/Arc draws it from soft-edged bars so it stays smooth on Roblox.
+	local arc = Arc.new({ parent = speedo, center = UDim2.fromOffset(44, 44), radius = 33, thickness = 8, from = -210, to = 30, step = 3 })
 	local needle = Ui.new("Frame", { Name = "Needle", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(44, 44), Size = UDim2.fromOffset(56, 3), BackgroundTransparency = 1, Rotation = -210, Parent = speedo })
 	Ui.new("Frame", { Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.5, 1), BackgroundColor3 = Color3.fromHex("#ff1744"), BorderSizePixel = 0, Parent = needle }, { Ui.round() })
 	Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(44, 44), Size = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.fromHex("#eceff1"), BorderSizePixel = 0, Parent = speedo }, { Ui.round() })
@@ -798,9 +790,9 @@ function Hud.start()
 			local pct = math.min(1, s.xp / need)
 			local angle = -210 + pct * 240
 			needle.Rotation = angle
-			for _, d in dots do
-				d.f.BackgroundColor3 = if pct > 0.01 and d.a <= angle then Color3.fromHex("#76ff03") else Color3.fromHex("#37474f")
-			end
+			arc:paint(function(t)
+				return if pct > 0.01 and t <= pct + 0.001 then Color3.fromHex("#76ff03") else Color3.fromHex("#37474f")
+			end)
 			Ui.setText(levelText, tostring(s.level))
 			Ui.setText(xpText, `{Ui.commas(s.xp)} XP`)
 			speedo:SetAttribute("Tip", `Menu · {Ui.commas(s.xp)} / {Ui.commas(need)} XP to level {s.level + 1}`)

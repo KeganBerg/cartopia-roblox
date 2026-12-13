@@ -21,6 +21,7 @@ local Trim = require(ReplicatedStorage.Shared.Models.Trim)
 local Skins = require(ReplicatedStorage.Shared.Models.Skins)
 local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
+local Arc = require(script.Parent.Arc)
 local Snapshot = require(script.Parent.Snapshot)
 local Mastery = require(script.Parent.Mastery)
 local TownCamera = require(script.Parent.TownCamera)
@@ -499,13 +500,9 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	local dialRing = Ui.stroke(4, Color3.fromHex("#cfd8dc"))
 	local dial = Ui.new("Frame", { Name = "Tach", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(180, 180), BackgroundColor3 = Color3.fromHex("#1b1f24"), BackgroundTransparency = 0.15, Parent = bottom }, { Ui.round(), dialRing })
 	local speed = Ui.text({ Text = "0 km/h", TextSize = 24, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -6), Size = UDim2.fromOffset(220, 30), Stroke = 2.5, Shadow = 2, Parent = dial })
-	-- The arc as dots, every 6 degrees from -210 to 30, coloured for the band each refresh.
-	local dots = {}
-	for a = -210, 30, 6 do
-		local rad = math.rad(a)
-		local d = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, math.cos(rad) * 70, 0.5, math.sin(rad) * 70), Size = UDim2.fromOffset(11, 11), BackgroundColor3 = Color3.fromHex("#37474f"), BorderSizePixel = 0, Parent = dial }, { Ui.round() })
-		table.insert(dots, { f = d, at = (a + 210) / 240 })
-	end
+	-- The arc: one smooth band (client/Arc; Kegan, 2026-12-13: the dots were "terrible"),
+	-- coloured for the shift band and the red line each time the band moves.
+	local arc = Arc.new({ parent = dial, center = UDim2.fromScale(0.5, 0.5), radius = 70, thickness = 13, from = -210, to = 30, step = 2 })
 	local needle = Ui.new("Frame", { Name = "Needle", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(132, 6), BackgroundTransparency = 1, ZIndex = 3, Parent = dial })
 	Ui.new("Frame", { Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.5, 1), BackgroundColor3 = Color3.fromHex("#ff9100"), BorderSizePixel = 0, ZIndex = 3, Parent = needle }, { Ui.round() })
 	Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(14, 14), BackgroundColor3 = Color3.fromHex("#eceff1"), ZIndex = 4, Parent = dial }, { Ui.round() })
@@ -903,9 +900,9 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		if key ~= bandKey then
 			bandKey = key
 			band = b
-			for _, d in dots do
-				d.f.BackgroundColor3 = if d.at >= band.lo and d.at <= band.hi then (if onLine then hex("#ffd54f") else hex("#76ff03")) elseif d.at >= 0.95 then hex("#ff1744") else hex("#37474f")
-			end
+			arc:paint(function(at)
+				return if at >= band.lo and at <= band.hi then (if onLine then hex("#ffd54f") else hex("#76ff03")) elseif at >= 0.95 then hex("#ff1744") else hex("#37474f")
+			end)
 		end
 		dialRing.Color = if light == "now" then hex("#76ff03") elseif light == "late" then hex("#ff1744") elseif light == "soon" then hex("#ffd54f") else hex("#cfd8dc")
 		Ui.setText(shiftText, if onLine then "HOLD ▶" else "SHIFT ▲")
