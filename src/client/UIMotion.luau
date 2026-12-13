@@ -109,6 +109,15 @@ local function place(gui, pos)
 	gui.Position = pos
 end
 
+-- For screens that slide an object they also scale (Motion.scaleOf): a Position set here, or a
+-- Position tween marked here, is in the centred object's own terms, so centre() keeps it centred.
+-- Without this, a pop-up that set a start spot and slid home un-centred the object halfway
+-- through and left it shifted right and down by half its size (Level Up, 2026-12-13).
+UIMotion.place = place
+function UIMotion.moving(gui: Instance, time: number)
+	movingUntil[gui] = math.max(movingUntil[gui] or 0, os.clock() + time + 0.1)
+end
+
 -- A UIScale grows and shrinks an object round its AnchorPoint, so a button anchored at its top
 -- left (most of them) grew to the right and down: a pulse looked like the button sliding right,
 -- swelling, then sliding back (Kegan, 2026-12-12, Collect all). centre() moves the anchor to the

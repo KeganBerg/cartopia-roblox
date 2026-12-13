@@ -54,6 +54,10 @@ Motion.live = live
 -- Plays a tween and returns it. style/dir: Enum names ("Quint", "Out").
 function Motion.tween(inst: Instance, time: number, goal: { [string]: any }, style: string?, dir: string?): Tween
 	local info = TweenInfo.new(time, (Enum.EasingStyle :: any)[style or "Quad"], (Enum.EasingDirection :: any)[dir or "Out"])
+	if goal.Position ~= nil then
+		-- A slide aimed at the object's own (possibly centred) spot: see UIMotion.moving.
+		UIMotion.moving(inst, time)
+	end
 	local t = TweenService:Create(inst, info, goal)
 	t:Play()
 	return t
@@ -63,6 +67,8 @@ end
 -- pop or hover grows and shrinks in place rather than out from its top-left corner.
 Motion.scaleOf = UIMotion.scaleOf :: (GuiObject) -> UIScale
 Motion.centre = UIMotion.centre
+-- Sets the Position of an object Motion.scaleOf centred, in its centred terms (UIMotion.place).
+Motion.place = UIMotion.place :: (GuiObject, UDim2) -> ()
 
 -- The shared timings (UIMotion.Timing), for screens that move things themselves.
 Motion.Timing = UIMotion.Timing
