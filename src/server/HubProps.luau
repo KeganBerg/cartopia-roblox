@@ -128,13 +128,14 @@ function HubProps.start(world: Model)
 	if not plaza then
 		return
 	end
-	-- A taken seat hides its prompt.
+	-- A taken seat hides its prompt: the Taken attribute tells each client (client/HubProps sets
+	-- Enabled, since it also hides the hub's prompts while that player drives).
 	for _, d in plaza:GetDescendants() do
 		if d:IsA("Seat") then
 			local prompt = d:FindFirstChildOfClass("ProximityPrompt")
 			if prompt then
 				d:GetPropertyChangedSignal("Occupant"):Connect(function()
-					prompt.Enabled = d.Occupant == nil
+					prompt:SetAttribute("Taken", d.Occupant ~= nil or nil)
 				end)
 			end
 		end
@@ -142,6 +143,11 @@ function HubProps.start(world: Model)
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, player: Player)
 		local kind = prompt:GetAttribute("HubProp")
 		if typeof(kind) ~= "string" or not prompt:IsDescendantOf(plaza) then
+			return
+		end
+		-- Not from a car: sitting on a bench while driving lifted the whole car onto it (the car
+		-- is welded round the avatar), and E is also the key that gets you out.
+		if player:GetAttribute("Driving") == true then
 			return
 		end
 		local now = os.clock()
