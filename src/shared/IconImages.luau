@@ -6,6 +6,9 @@
 return {
 	sheet = 98324965856409,
 	size = 128,
+	-- The soft-edged white bar the speedometer arcs are drawn from (0 until uploaded).
+	soft = 0,
+	softFade = 0.0625,
 	at = {
 		coin = Vector2.new(2, 2),
 		bucks = Vector2.new(134, 2),
