@@ -48,6 +48,8 @@ local WHY = {
 	["too quick"] = "That race didn't count. Try again.",
 	filter = "Couldn't check that name. Try again.",
 	["paid crates restricted"] = "Gem crates aren't available where you live",
+	["no free crate"] = "No free crates of that kind left",
+	["crate complete"] = "You've won everything in that crate!",
 	["not here"] = "They've left this server",
 	["friends only"] = "You can visit the towns of friends and crewmates",
 	["no town"] = "They haven't built a town in Cartopia yet",
@@ -155,8 +157,9 @@ function Remote.crate(id: string, free: string?, count: number?): { any }?
 	end
 	if not ok then
 		warn(`[Cartopia] crate {id} refused: {result}`)
-		-- Short on coins or level opens the "you need" popup instead (sent with the snapshot).
-		if result ~= "not opened" then
+		-- Short on coins or level opens the "you need" popup instead (sent with the snapshot); a
+		-- free crate never needs anything, so one that didn't open says so.
+		if result ~= "not opened" or (free ~= nil and free ~= "") then
 			failed:Fire(WHY[result] or "Couldn't open the crate. Try again.")
 		end
 		return nil
