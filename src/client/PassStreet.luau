@@ -246,13 +246,23 @@ local function signFrame(t: Tier, parent: Instance): (Frame, UIScale, number)
 	Ui.new("Frame", { Name = "Gloss", Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -20, 0, 4), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.5, BorderSizePixel = 0, ZIndex = 2, Parent = face }, { Ui.round() })
 	local ink = hex(INK[t.state])
 	local light = t.state == "got"
-	Ui.text({ Name = "Number", Text = tostring(t.n), TextSize = 34, TextColor3 = ink, Stroke = if light then 2.5 else nil, StrokeColor = if light then NAVY else nil, Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 36), ZIndex = 3, Parent = face })
-	local line = Ui.new("Frame", { Name = "Prize", Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, ZIndex = 3, Parent = face }, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+	local stroke = if light then 2.5 else nil
+	local strokeColor = if light then NAVY else nil
+	-- The prize, big and centred on the sign: its picture and amount (a skin's swatch first), or
+	-- the season car's name. The tier's number is on the star above (as on the chips below).
+	local line = Ui.new("Frame", { Name = "Prize", Position = UDim2.fromOffset(6, 0), Size = UDim2.new(1, -12, 1, 0), BackgroundTransparency = 1, ZIndex = 3, Parent = face }, {
+		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	if t.car then
-		Ui.text({ Text = t.car, TextSize = 13, TextColor3 = ink, Size = UDim2.new(1, -8, 1, 0), LayoutOrder = 1, Parent = line })
+		Ui.text({ Text = t.car, TextSize = 20, TextWrapped = true, TextColor3 = ink, Stroke = stroke, StrokeColor = strokeColor, Size = UDim2.fromScale(1, 0.9), LayoutOrder = 1, Parent = line })
 	else
+		local text = if t.coins > 0 then short(t.coins) elseif t.parts > 0 then tostring(t.parts) else tostring(t.gems)
+		-- As big as fits across the sign: 30 for most, smaller for a swatch and a long amount.
+		local swatch = if t.skin then 24 + 5 else 0
+		local size = 30
+		while size > 18 and swatch + size + 5 + Ui.textWidth(text, size) > 112 do
+			size -= 2
+		end
 		if t.skin then
 			local cols = {}
 			for h in string.gmatch(t.skin, "#%x%x%x%x?%x?%x?") do
@@ -261,7 +271,7 @@ local function signFrame(t: Tier, parent: Instance): (Frame, UIScale, number)
 					table.insert(cols, c)
 				end
 			end
-			local sw = Ui.new("Frame", { Size = UDim2.fromOffset(16, 16), BackgroundColor3 = cols[1] or hex("#ff4081"), LayoutOrder = 1, Parent = line }, { Ui.round(), Ui.stroke(2, NAVY) })
+			local sw = Ui.new("Frame", { Size = UDim2.fromOffset(24, 24), BackgroundColor3 = cols[1] or hex("#ff4081"), LayoutOrder = 1, Parent = line }, { Ui.round(), Ui.stroke(2, NAVY) })
 			if #cols > 1 then
 				local keys = {}
 				for i, c in cols do
@@ -270,28 +280,21 @@ local function signFrame(t: Tier, parent: Instance): (Frame, UIScale, number)
 				Ui.new("UIGradient", { Color = ColorSequence.new(keys), Rotation = 45, Parent = sw })
 			end
 		end
-		local text = if t.coins > 0 then short(t.coins) elseif t.parts > 0 then tostring(t.parts) else tostring(t.gems)
 		if t.coins > 0 then
-			local c = Icons.draw("coin", line, 18)
+			local c = Icons.draw("coin", line, size)
 			c.LayoutOrder = 2
 		else
-			Ui.text({ Text = if t.parts > 0 then "⚙️" else "💎", TextSize = 15, Size = UDim2.fromOffset(18, 20), LayoutOrder = 2, Parent = line })
+			Ui.text({ Text = if t.parts > 0 then "⚙️" else "💎", Body = true, TextSize = size - 4, Size = UDim2.fromOffset(size, size), LayoutOrder = 2, Parent = line })
 		end
-		Ui.text({ Text = text, TextSize = 18, TextColor3 = ink, Size = UDim2.fromOffset(Ui.textWidth(text, 18) + 2, 22), LayoutOrder = 3, Parent = line })
-	end
-	if t.state ~= "ready" then
-		local corner = Ui.new("Frame", { Name = "Corner", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -16, 0, 16), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = if t.state == "got" then hex("#45b649") else Ui.WHITE, ZIndex = 2, Parent = holder }, { Ui.round(), Ui.stroke(2, NAVY) })
-		if t.state == "got" then
-			Icons.draw("check", corner, 12, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-		else
-			Ui.text({ Text = "🔒", TextSize = 10, Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = corner })
-		end
+		Ui.text({ Text = text, TextSize = size, TextColor3 = ink, Stroke = stroke, StrokeColor = strokeColor, Size = UDim2.fromOffset(Ui.textWidth(text, size) + 2, size + 4), LayoutOrder = 3, Parent = line })
 	end
 	-- The star on top: 1.11 sign heights' worth above the middle, as the web stacks them.
 	local big = t.car ~= nil
 	local up = if big then 1.25 / 1.66 * 76 else 1.11 / 1.19 * 76
 	local starSize = if big then 0.72 * 1.5 / 1.66 * 76 else 0.72 / 1.19 * 76
 	Ui.text({ Name = "Star", ZIndex = 4, Text = "★", Body = true, Weight = "heavy", TextSize = starSize * 1.25, TextColor3 = hex(STAR[t.state]), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -up), Size = UDim2.fromOffset(starSize * 1.3, starSize * 1.3), Parent = holder })
+	-- The tier's number in the star's middle (the glyph's body sits a little below its box's).
+	Ui.text({ Name = "Tier", ZIndex = 5, Text = tostring(t.n), TextSize = math.floor(starSize * 0.48), TextColor3 = Ui.WHITE, Stroke = 2.5, StrokeColor = NAVY, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -up + starSize * 0.1), Size = UDim2.fromOffset(starSize, starSize * 0.6), Parent = holder })
 	-- How far above the sign's middle its star reaches (for keeping signs apart on screen).
 	return holder, scale, up + starSize * 0.6
 end
