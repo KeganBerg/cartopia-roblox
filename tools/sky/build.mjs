@@ -53,6 +53,11 @@ async function bake() {
   }
   const VERT = swap(glsl('SKY_VERT'), 'gl_Position.z = gl_Position.w * 0.99999;', '')
   let FRAG = glsl('SKY_FRAG')
+  // The web's night cosmos (cosmos.ts, pulled into the shader as \${COSMOS_GLSL}): left out, as
+  // the deep sky below is this game's own night. Read raw from the file, the interpolation stayed
+  // in the GLSL, the shader failed to compile and every face baked black (the live sky was black).
+  FRAG = FRAG.replace('${COSMOS_GLSL}', '').replace(/^.*uCosmos > 0\.01.*$/m, '')
+  if (FRAG.includes('${') || VERT.includes('${')) throw new Error(`Horizon.tsx's sky shader pulls in ${(FRAG + VERT).match(/\$\{[^}]*\}/)[0]}: bake it in or leave it out here`)
   // The glow along the horizon, evenly all the way round (about what the sun's side shows, spread).
   FRAG = swap(FRAG, 'uDusk * pow(side, 2.5)', 'uDusk * 0.35')
   // No moon disc (the moon's glow goes with uMoonLit = 0, the sun with uSunCol = 0).
@@ -255,7 +260,13 @@ async function bake() {
   const browser = await chromium.launch({ ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
   const page = await browser.newPage({ viewport: { width: SIZE, height: SIZE } })
   page.on('pageerror', (e) => console.error(e))
-  page.on('console', (m) => m.type() === 'error' && console.error(m.text()))
+  // A shader that doesn't compile draws nothing, and the faces bake black: stop instead.
+  const errors = []
+  page.on('console', (m) => {
+    if (m.type() !== 'error') return
+    console.error(m.text())
+    if (/shader|webgl/i.test(m.text())) errors.push(m.text())
+  })
   await page.goto(`http://127.0.0.1:${server.address().port}/bake.html`)
   await page.waitForFunction('window.READY === true', null, { timeout: 120000 })
 
@@ -272,6 +283,11 @@ async function bake() {
       list.push({ key, name: `${key}-${hash}`, file, step: i, face })
     }
   }
+  if (errors.length) throw new Error(`the sky bake logged ${errors.length} errors (first: ${errors[0].slice(0, 200)})`)
+  // Noon and midnight must differ, and no face may be one flat colour: a broken bake gives the
+  // same black picture for every face (162 of 180 faces were one picture, Oct 2026 to Dec 2026).
+  const names = new Set(list.map((e) => e.name.slice(e.name.lastIndexOf('-') + 1)))
+  if (names.size < list.length / 2) throw new Error(`the sky bake gave only ${names.size} different pictures for ${list.length} faces`)
   // The extras: the moon through its month, the northern lights, and the season's fliers.
   const MOONS = 16
   const extra = async (key, url) => {
