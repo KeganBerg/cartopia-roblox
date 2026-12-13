@@ -430,7 +430,7 @@ local function Depot(folder: Instance)
 		for _, t in { { 0, 0.7, 5.3, 0.05 }, { 0, -0.7, 5.3, 0.05 }, { -2.65, 0, 0.05, 1.4 }, { 2.65, 0, 0.05, 1.4 } } do
 			box(t[3], t[4], 0.05, t[1], 3.3 + t[2], -6.74, { color = "#00e5ff", material = Enum.Material.Neon, shadow = false })
 		end
-		light("PointLight", face, { Color = hex("#ff4fd8"), Brightness = 1, Range = 30 })
+		light("PointLight", face, { Color = hex("#ff4fd8"), Brightness = 0.55, Range = 30 })
 		local sub = box(2.2, 0.55, 0.04, 5.9, 3.0, -6.82, { color = "#263238", shadow = false })
 		sign(sub, "LOADING BAY 3", "#ffc400", "#263238", Enum.Font.GothamBlack)
 	end
@@ -471,11 +471,11 @@ local function Depot(folder: Instance)
 	local lamp = part(folder, Vector3.new(0.3, 0.3, 0.3), CFrame.lookAt(ORIGIN + P(0, 7, 1.2), ORIGIN), { color = "#2e3b43", transparency = 1, shadow = false })
 	-- No shadows from the key: with them on, the lamp's own shade and the crate's lid could throw
 	-- the whole crate into shadow and it showed near black.
-	light("SpotLight", lamp, { Face = Enum.NormalId.Front, Color = hex("#ffe8c2"), Brightness = 2.6, Range = 60, Angle = 57, Shadows = false })
+	light("SpotLight", lamp, { Face = Enum.NormalId.Front, Color = hex("#ffe8c2"), Brightness = 1.8, Range = 60, Angle = 57, Shadows = false })
 	-- A soft key from the camera's side, so the crate's front always reads (Roblox lights fade to
 	-- nothing at their edge, and the spot alone left the depot dark).
 	local front = part(folder, Vector3.new(0.3, 0.3, 0.3), CFrame.lookAt(ORIGIN + P(0, 2.4, 6), ORIGIN + P(0, 0.8, 0)), { transparency = 1, shadow = false })
-	light("SurfaceLight", front, { Face = Enum.NormalId.Front, Color = hex("#fff1de"), Brightness = 1.6, Range = 40, Angle = 75 })
+	light("SurfaceLight", front, { Face = Enum.NormalId.Front, Color = hex("#fff1de"), Brightness = 1, Range = 40, Angle = 75 })
 	-- Fill: the warm lamps over the racking, the sign's pink and a soft light from the camera's side.
 	for _, x in { -6, 6 } do
 		local f = part(folder, Vector3.new(0.1, 0.1, 0.1), at * CF(x, 4.6, -3), { transparency = 1, shadow = false })
@@ -517,12 +517,12 @@ local function CrateModel(folder: Instance, def: any, glow: string): CrateParts
 	local woodLook: Look = {
 		color = def.look.wood,
 		material = if crystal then Enum.Material.Glass elseif gold then Enum.Material.Foil else Enum.Material.WoodPlanks,
-		reflect = if crystal then 0.25 elseif gold then 0.15 else 0,
+		reflect = if crystal then 0.1 elseif gold then 0.15 else 0,
 		transparency = if crystal then 0.15 else 0,
 	}
 	local wood = Color3.fromHex(def.look.wood)
 	local frameLook: Look = if crystal
-		then { color = "#f5f7fa", material = Enum.Material.SmoothPlastic, reflect = 0.2 }
+		then { color = "#7fb8e6", material = Enum.Material.SmoothPlastic, reflect = 0.1 }
 		else { color = "#" .. Color3.new(wood.R * (if gold then 0.8 else 0.72), wood.G * (if gold then 0.8 else 0.72), wood.B * (if gold then 0.8 else 0.72)):ToHex(), material = if gold then Enum.Material.Foil else Enum.Material.Wood }
 	local bandLook: Look = { color = def.look.band, material = Enum.Material.Metal, reflect = if gold or crystal then 0.3 else 0.1 }
 	local boltLook: Look = { color = if gold then "#ffe082" else "#b0bec5", material = Enum.Material.Metal, shadow = false }
@@ -1161,7 +1161,9 @@ local hudRoot: Instance? = nil
 local hudKeep: Instance? = nil
 local oldFov = 70
 -- The depot's exposure, and the extra it opens with while its lamps' light builds up (seconds).
-local BASE_EXPOSURE = 0.15
+-- (Lamps, exposure and colour toned down 2026-12-13: Kegan saw the Diamond Crate blown to white
+-- and a pink haze over the floor; the crates keep their own colours now.)
+local BASE_EXPOSURE = -0.05
 local WARM_EXPOSURE = 0.45
 local WARM_TIME = 1.6
 local frame: { x: number, y: number, w: number, h: number } = { x = 0, y = 0, w = 1, h = 1 }
@@ -1691,10 +1693,10 @@ function CrateScene.enter(area: { x: number, y: number, w: number, h: number }, 
 		ambient = hex("#8186b0"),
 		brightness = 0,
 		exposure = BASE_EXPOSURE + WARM_EXPOSURE,
-		bloom = 0.45,
-		threshold = 1.6,
-		saturation = 0.1,
-		contrast = 0.08,
+		bloom = 0.3,
+		threshold = 2,
+		saturation = 0.22,
+		contrast = 0.1,
 		fog = hex("#120c1c"),
 		fogStart = 12 * K,
 		fogEnd = 30 * K,
