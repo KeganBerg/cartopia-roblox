@@ -119,6 +119,7 @@ local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local Trades = require(script.Trades)
 local Boosts = require(script.Boosts)
 local BoostShop = require(ReplicatedStorage.Shared.BoostShop)
+local GemShop = require(ReplicatedStorage.Shared.GemShop)
 local QuestHooks = require(script.QuestHooks)
 local WorldQuests = require(ReplicatedStorage.Shared:WaitForChild("WorldQuests")) :: any
 
@@ -3457,6 +3458,40 @@ bankRemote.OnServerInvoke = function(player: Player, op: any, id: any)
 		else
 			MarketplaceService:PromptProductPurchase(player, product)
 		end
+		return true, nil
+	elseif op == "gemBuy" then
+		-- A Gem Shop pack (shared/GemShop), paid in gems: the gems go and the pack lands in one
+		-- turn, and the boost time / potions go into the same save write as the town (Saves.write
+		-- boosts), so a crash keeps both or neither.
+		local it = GemShop.item(id)
+		if not it then
+			return false, "unknown"
+		end
+		local paid, why = towns:_with(player.UserId, function(s)
+			local after, whyNot = GemShop.pay(it, s.bucks, s.coins, s.level)
+			if not after then
+				return false, whyNot
+			end
+			(require(Game.store) :: any).useGame.setState({ bucks = after.bucks, coins = after.coins })
+			local got = if it.coinRate then `+{GemShop.commas(GemShop.coinsFor(it, s.level))} Coins` elseif it.potions then `{it.sub} Potion added` else `2x {it.sub} on for 30 min`
+			s.toast(`💎 {got}`)
+			return true, nil
+		end)
+		if not paid then
+			return false, why
+		end
+		if it.coins or it.xp or it.potions then
+			boosts:add(player.UserId, it)
+			showBoosts(player)
+		end
+		push(player)
+		task.spawn(function()
+			save(player)
+			-- Potions go to the Lucky Roll once the save holds them (as the Robux luck packs).
+			if it.potions and rolls then
+				pcall(rolls.claimPaid, rolls, player.UserId, boosts:state(player.UserId).potions)
+			end
+		end)
 		return true, nil
 	end
 	return false, "unknown"
