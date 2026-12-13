@@ -61,6 +61,18 @@ function RaveTime.drift(pos: number, want: number, loop: number?): number
 	return d
 end
 
+-- When to move a playing rave sound back onto the wall clock. Setting TimePosition makes a gap
+-- while the sound finds its place again, and for a moment after it TimePosition still reads the
+-- old place, so a tight leash (80 ms, every frame) kept moving it again and again: the music cut
+-- in and out. Now a sound is only moved when it's well out (half a second: a load or a real
+-- hitch) and never twice inside SEEK_REST seconds; smaller drift is left alone, as the lights
+-- follow the sound itself (Rave.beatNow).
+RaveTime.SEEK_OFF = 0.5
+RaveTime.SEEK_REST = 3
+function RaveTime.needsSeek(off: number, sinceSeek: number): boolean
+	return off > RaveTime.SEEK_OFF and sinceSeek >= RaveTime.SEEK_REST
+end
+
 -- A colour change that lands on the beat without a hard cut: 0 at the beat, easing to 1 over
 -- the next fadeMs (90 by default).
 function RaveTime.slide(sinceMs: number, fadeMs: number?): number
