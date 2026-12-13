@@ -151,25 +151,46 @@ function GetIn.enter(player: Player, towns: any, spec: any): (boolean, string?)
 	return true, nil
 end
 
--- Room for a car at `cf` (on the ground, nose along +Z): solid ground under it, and nothing solid
--- (a wall, a building, another player) in the box it would fill, from just above the ground.
-local function roomAt(cf: CFrame, character: Model): boolean
+-- The solid ground at (x, z) near the level `feet` (within CarCall.STEP), measured here on the
+-- server, where the whole world is loaded. The ray starts STEP + 2 over the feet, never from the
+-- height the client sent: a client spot measured before a road tile streamed in sits on whatever
+-- lies under the road, and a ray from just over that would start inside the asphalt and miss it
+-- (the car, and the player in it, ended up sunk in the road). nil: no ground at about that level.
+-- `rise`: how far over the feet the ground may be (STEP when not given).
+local function groundAt(x: number, z: number, feet: number, character: Model, rise: number?): number?
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { character }
 	params.RespectCanCollide = true
-	local ground = workspace:Raycast(cf.Position + Vector3.new(0, 6, 0), Vector3.new(0, -14, 0), params)
-	if not ground then
-		return false
+	local up = rise or CarCall.STEP
+	local top = feet + up + 2
+	local hit = workspace:Raycast(Vector3.new(x, top, z), Vector3.new(0, -(up + CarCall.STEP + 4), 0), params)
+	if not hit or hit.Position.Y - feet > up or feet - hit.Position.Y > CarCall.STEP then
+		return nil
+	end
+	return hit.Position.Y
+end
+
+-- Where a car at `cf` (nose along +Z) would stand: on the server's own ground there, with nothing
+-- solid (a wall, a building, another player) in the box it would fill from just above the ground.
+-- nil: no ground at the player's level, or no room.
+local function roomAt(cf: CFrame, character: Model, feet: number): CFrame?
+	local p = cf.Position
+	local y = groundAt(p.X, p.Z, feet, character)
+	if not y then
+		return nil
 	end
 	local room = Vector3.new(CarCall.ROOM[1], CarCall.ROOM[2], CarCall.ROOM[3])
-	local flat = CFrame.new(ground.Position) * cf.Rotation
+	local flat = CFrame.new(p.X, y, p.Z) * cf.Rotation
 	local box = flat * CFrame.new(0, 1 + room.Y / 2, 0)
 	local overlap = OverlapParams.new()
 	overlap.FilterType = Enum.RaycastFilterType.Exclude
 	overlap.FilterDescendantsInstances = { character }
 	overlap.RespectCanCollide = true
-	return #workspace:GetPartBoundsInBox(box, room, overlap) == 0
+	if #workspace:GetPartBoundsInBox(box, room, overlap) > 0 then
+		return nil
+	end
+	return flat
 end
 
 -- One of the player's own cars (by uid) brought to them on foot, at the first spot with room, with
@@ -203,7 +224,9 @@ function GetIn.spawn(player: Player, towns: any, spec: any): (boolean, string?, 
 	end
 	local here = root.Position
 	local feet = here.Y - root.Size.Y / 2 - humanoid.HipHeight
-	local spot: CFrame? = CarCall.pick(spec.spots, function(cf: any): boolean
+	-- The spot as it stands on the server's own ground (the client's height is only a hint).
+	local spot: CFrame? = nil
+	CarCall.pick(spec.spots, function(cf: any): boolean
 		if typeof(cf) ~= "CFrame" then
 			return false
 		end
@@ -211,7 +234,8 @@ function GetIn.spawn(player: Player, towns: any, spec: any): (boolean, string?, 
 		-- Near the player, at about their level (not up on a roof).
 		return p == p and (p - here).Magnitude <= CarCall.RANGE and math.abs(p.Y - feet) <= CarCall.STEP
 	end, function(cf: CFrame): boolean
-		return roomAt(cf, character :: Model)
+		spot = roomAt(cf, character :: Model, feet)
+		return spot ~= nil
 	end)
 	if not spot then
 		return false, "no room", nil
@@ -246,12 +270,22 @@ function GetIn.exit(player: Player): (CFrame?, string?)
 	local here = root.CFrame
 	local look = here.LookVector
 	local feet = Vector3.new(here.Position.X, here.Position.Y - up, here.Position.Z)
+	-- On the real ground (a car that ever ended up sunk in a road is parked, and you step out, on
+	-- top of it; a road is about 2 studs deep, so no more than 3 up: never onto an awning).
+	local carY = groundAt(feet.X, feet.Z, feet.Y, character, 3)
+	if carY then
+		feet = Vector3.new(feet.X, carY, feet.Z)
+	end
 	-- The car's nose is the way the avatar faced.
 	local at = CFrame.lookAt(feet, feet - Vector3.new(look.X, 0, look.Z))
 	Drive.set(player, false)
 	-- Out on the driver's side.
 	local side = Vector3.new(-look.Z, 0, look.X).Unit
 	local spot = feet + side * 7
+	local outY = groundAt(spot.X, spot.Z, feet.Y, character, 3)
+	if outY then
+		spot = Vector3.new(spot.X, outY, spot.Z)
+	end
 	character:PivotTo(CFrame.lookAt(spot + Vector3.new(0, up + 0.1, 0), spot + Vector3.new(look.X, up + 0.1, look.Z)))
 	return at, uid
 end
