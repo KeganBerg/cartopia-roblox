@@ -34,6 +34,10 @@ local NEAR, OUT_NEAR = 450, 560
 -- Small trimmings (FarmProps' "fine" pieces: tyre lugs, eyes, window bars, flowers) only this close.
 local FINE, OUT_FINE = 170, 220
 local MID, OUT_MID = 1000, 1100
+-- Seconds of each frame that may go on building farms, cells and city blocks (client/Farmland's
+-- queue), and how far ahead of the camera, in seconds at its speed, the detail is built.
+local BUILD_BUDGET = 0.004
+local LEAD = 1.5
 local SINK = FarmProps.SINK -- the yard frame sits this far into the ground, so no gap shows under a wall
 -- Downtown's buildings are tall: their simple shapes show from further off.
 local CITY_MID, CITY_OUT_MID = 2600, 2800
@@ -256,6 +260,8 @@ function Farmland.start()
 		-- The fields' cells, made as the camera comes near and dropped once it's well away.
 		local CELL = FarmProps.CELL
 		local cells: { [number]: Farm } = {}
+		-- Farms and cells waiting to be built, by how far off they were asked for (see place).
+		local queue: { [Farm]: number } = {}
 		local function updateCells(eye: Vector3)
 			local lo = math.floor((eye.X - OUT_MID) / CELL)
 			local hi = math.floor((eye.X + OUT_MID) / CELL)
@@ -295,6 +301,7 @@ function Farmland.start()
 					if c.mid then
 						c.mid:Destroy()
 					end
+					queue[c] = nil
 					cells[key] = nil
 				end
 			end
@@ -305,7 +312,7 @@ function Farmland.start()
 			local dz = math.max(0, math.abs(c.at.Z - eye.Z) - CELL / 2)
 			return math.sqrt(dx * dx + dz * dz)
 		end
-		local function place(f: Farm, d: number)
+		local function realize(f: Farm, d: number)
 			local wantNear = if f.near then d < OUT_NEAR else d < NEAR
 			local wantFine = wantNear and (if f.fine then d < OUT_FINE else d < FINE)
 			if wantFine and not f.fine then
@@ -332,6 +339,36 @@ function Farmland.start()
 			elseif f.mid then
 				local mid = f.mid :: Model
 				mid.Parent = nil
+			end
+		end
+		-- What's to be built waits in a queue, nearest first, and only BUILD_BUDGET seconds of each
+		-- frame go on building it: driving fast into the farmland no longer stalls a frame while
+		-- whole farms are made at once. Dropping and hiding happen at once (they're cheap).
+		local function place(f: Farm, d: number)
+			local wantNear = if f.near then d < OUT_NEAR else d < NEAR
+			local wantFine = wantNear and (if f.fine then d < OUT_FINE else d < FINE)
+			local wantMid = not wantNear and (if f.mid and f.mid.Parent then d < (f.outMid or OUT_MID) else d < (f.midAt or MID))
+			if (wantNear and not f.near) or (wantFine and not f.fine) or (wantMid and not f.mid) then
+				queue[f] = d
+			else
+				queue[f] = nil
+				realize(f, d)
+			end
+		end
+		local function drain(spent: number)
+			local start = os.clock()
+			while os.clock() - start < BUILD_BUDGET - spent do
+				local best, bestD = nil, math.huge
+				for f, d in queue do
+					if d < bestD then
+						best, bestD = f, d
+					end
+				end
+				if not best then
+					return
+				end
+				queue[best] = nil
+				realize(best, bestD)
 			end
 		end
 		-- Small cells drawn only right round the player, made and dropped as the player moves: the
@@ -393,6 +430,7 @@ function Farmland.start()
 		end)
 		local wait = 0
 		local spin = 0
+		local lastEye: Vector3? = nil
 		RunService.RenderStepped:Connect(function(dt)
 			local cam = workspace.CurrentCamera
 			if not cam then
@@ -400,11 +438,24 @@ function Farmland.start()
 			end
 			wait -= dt
 			if wait <= 0 then
+				local now = cam.CFrame.Position
+				-- Where the camera will be LEAD seconds on at its speed: each farm and cell counts as
+				-- near as the nearer of now and then, so what's ahead is built before it's reached.
+				local moved = if lastEye then (now - lastEye) / (0.5 - wait) else Vector3.zero
+				lastEye = now
 				wait = 0.5
-				local eye = cam.CFrame.Position
+				local flat = Vector3.new(moved.X, 0, moved.Z)
+				if flat.Magnitude > 400 then -- (a teleport, not driving)
+					flat = Vector3.zero
+				end
+				local ahead = now + flat * LEAD
+				local eye = now
+				local function far(at: Vector3): number
+					local d = math.min(Vector2.new(at.X - now.X, at.Z - now.Z).Magnitude, Vector2.new(at.X - ahead.X, at.Z - ahead.Z).Magnitude)
+					return math.max(d, math.abs(now.Y - at.Y) * 0.5)
+				end
 				for _, f in farms do
-					local d = Vector2.new(f.at.X - eye.X, f.at.Z - eye.Z).Magnitude
-					place(f, math.max(d, math.abs(eye.Y - f.at.Y) * 0.5))
+					place(f, far(f.at))
 				end
 				local m = math.max(math.abs(eye.X), math.abs(eye.Z))
 				if m > Landscape.INNER - COVER - GC or next(covers) then
@@ -416,10 +467,11 @@ function Farmland.start()
 				if m > Landscape.INNER - OUT_MID - CELL or next(cells) then
 					updateCells(eye)
 					for _, c in cells do
-						place(c, math.max(cellDistance(c, eye), math.abs(eye.Y) * 0.5))
+						place(c, math.max(math.min(cellDistance(c, now), cellDistance(c, ahead)), math.abs(eye.Y) * 0.5))
 					end
 				end
 			end
+			drain(0)
 			-- The sails of the windmills that are drawn.
 			spin += dt
 			local list: { BasePart } = {}

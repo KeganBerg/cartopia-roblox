@@ -24,6 +24,8 @@ require(script.Countryside).start()
 require(script.Horizon).start()
 require(script.SkyExtras).start()
 require(script.TownLife).start()
+-- Far towns stand on the skyline: each building's far copy shows until the real one streams in.
+require(script.TownFar).start()
 require(script.WorldLife).start()
 -- The time trial routes dressed as race tracks: barriers, trees, sponsor boards, grandstands.
 require(script.TrialScenery).start()

@@ -19,7 +19,7 @@ local Districts = {}
 
 -- Only plain ground and scenery that nothing on the client keeps hold of: the Hub, warp pads and
 -- the like stay Persistent (client scripts find their parts once and keep them).
-local SCENERY = { Ground = true, Roads = true, Squares = true, Spurs = true, Meadow = true, Bridge = true }
+local SCENERY = { Ground = true, Roads = true, Squares = true, Spurs = true, Meadow = true, Bridge = true, Far = true }
 function Districts.scenery(name: string): boolean
 	return SCENERY[name] == true or string.match(name, "^Plot%d+$") ~= nil
 end

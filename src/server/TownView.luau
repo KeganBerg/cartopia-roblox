@@ -126,6 +126,8 @@ export type TownView = typeof(setmetatable(
 		lawnKey: string?,
 		buildings: { [string]: { model: Model, key: string } },
 		cars: { [string]: { model: Model, key: string } },
+		-- Each building's far copy (TownView._farCopy), by uid.
+		far: { [string]: { BasePart } },
 		-- The last save drawn, and the cars whose mod meshes are loading.
 		last: any,
 		waiting: { [string]: boolean },
@@ -176,6 +178,13 @@ function TownView.new(parent: Instance, name: string, origin: Vector3, userId: n
 			meadowPart(meadows, origin, Vector3.new((x0 + x1) / 2, 0, (z0 + z1) / 2), Vector3.new(x1 - x0, 0, z1 - z0))
 		end
 	end
+	-- Each building's far copy (TownView._farCopy): its biggest pieces, persistent, so a town is
+	-- seen from across the world before its real buildings stream in (client/TownFar hides each
+	-- copy while its building is there).
+	local far = Instance.new("Model")
+	far.Name = "Far"
+	far.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	far.Parent = folder
 	folder.Parent = parent
 	return setmetatable({
 		folder = folder,
@@ -188,6 +197,7 @@ function TownView.new(parent: Instance, name: string, origin: Vector3, userId: n
 		roads = {},
 		buildings = {},
 		cars = {},
+		far = {},
 		last = nil,
 		waiting = {},
 	}, TownView)
@@ -1198,6 +1208,57 @@ local function placed(buildings: { any }): ({ any }, any)
 	return list, merge.mergeGroups(list)
 end
 
+-- A building's far copy: its FAR_PIECES biggest solid pieces (no flat lot paving, glass or
+-- trimmings), copied into the town's persistent Far model. Instance streaming only sends a player
+-- the buildings within 1,024 studs, so without these the towns further off were empty ground until
+-- the player came close; with them every town stands on the skyline from anywhere (Roblox draws
+-- far meshes in less detail by itself), and client/TownFar swaps each copy for the real building
+-- as it streams in.
+local FAR_PIECES = 6
+local FAR_MIN = 2 -- studs: pieces thinner than this on any side are left out
+function TownView._farCopy(self: TownView, uid: string, model: Model?)
+	local old = self.far[uid]
+	if old then
+		for _, p in old do
+			p:Destroy()
+		end
+		self.far[uid] = nil
+	end
+	if not model then
+		return
+	end
+	local far = self.folder:FindFirstChild("Far")
+	if not far then
+		return
+	end
+	local pieces: { BasePart } = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 0.2 and d.Size.X >= FAR_MIN and d.Size.Y >= FAR_MIN and d.Size.Z >= FAR_MIN then
+			table.insert(pieces, d)
+		end
+	end
+	table.sort(pieces, function(a, b)
+		return a.Size.X * a.Size.Y * a.Size.Z > b.Size.X * b.Size.Y * b.Size.Z
+	end)
+	local made = {}
+	for i = 1, math.min(FAR_PIECES, #pieces) do
+		local copy = pieces[i]:Clone()
+		for _, c in copy:GetChildren() do
+			c:Destroy()
+		end
+		copy.Anchored = true
+		copy.CanCollide = false
+		copy.CanTouch = false
+		copy.CanQuery = false
+		copy.CastShadow = false
+		copy.Name = "Far"
+		copy:SetAttribute("Uid", uid)
+		copy.Parent = far
+		table.insert(made, copy)
+	end
+	self.far[uid] = made
+end
+
 function TownView._renderBuildings(self: TownView, buildings: { any }, roadSet: any, cityTheme: string?)
 	local seen = {}
 	local list, merges = placed(buildings)
@@ -1225,6 +1286,7 @@ function TownView._renderBuildings(self: TownView, buildings: { any }, roadSet: 
 				have = { model = m, key = key }
 				self.buildings[b.uid] = have
 			end
+			self:_farCopy(b.uid, m)
 		end
 		if have then
 			have.model:SetAttribute("JobEndsAt", b.jobEndsAt)
@@ -1235,6 +1297,7 @@ function TownView._renderBuildings(self: TownView, buildings: { any }, roadSet: 
 		if not seen[uid] then
 			have.model:Destroy()
 			self.buildings[uid] = nil
+			self:_farCopy(uid, nil)
 		end
 	end
 end
