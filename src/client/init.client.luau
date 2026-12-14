@@ -53,6 +53,8 @@ require(script.Raceway).start()
 require(script.RacewayHud).start()
 -- Side Quests out there: quest givers, markers, clues, banner and tracker (client/SideQuests).
 require(script.SideQuests).start()
+-- The secret sewer maze under Meridian's city square and Rat Joe's cistern (client/Sewer, client/RatJoe).
+require(script.Sewer).start()
 require(script.TownSquare).start()
 require(script.GetIn).start()
 require(script.StuntPark).start()

@@ -1,0 +1,1024 @@
+--!strict
+-- Under Meridian on this player's screen (shared/Sewer has the layout, shared/SideQuests the
+-- secret Side Quest "Down the Drain", server/SideQuests moves it on and pays it):
+--
+--   the drain on the city square's lawn (green mist, a rat, press E to climb down) and the manhole
+--   lids over the ladders out;
+--   down below: the dark rock round it all, the maze's cells near the player (built as you walk,
+--   taken down behind you), its lamps, rats and chalk arrows, the three valves (turning as the
+--   quest moves on), the ladders up, the flood gate and the lift in the heart, and Joe's Cistern
+--   under it (client/RatJoe runs the fight there);
+--   the light and echo of being underground (client/DayNight's indoor look, a sewer-pipe reverb).
+--
+-- Everything is built here, on this player's client, and only near them.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Layout = require(Shared:WaitForChild("Sewer")) :: any
+local Quests = require(Shared:WaitForChild("SideQuests")) :: any
+local Metro = require(Shared:WaitForChild("Metro")) :: any
+local Ui = require(script.Parent.Ui) :: any
+local DayNight = require(script.Parent.DayNight) :: any
+local CarDrive = require(script.Parent.CarDrive) :: any
+local Sfx = require(script.Parent.Sounds.Sfx) :: any
+local RatJoe = require(script.Parent.RatJoe) :: any
+
+local SewerClient = {}
+
+local CELL_REACH = 104 -- studs: cells nearer than this are built (the fog closes in before it)
+local BUILD_PER_TICK = 5 -- cells built a tick at most, so walking on never hitches
+local SURFACE_REACH = 650 -- the drain and lids are drawn this near
+local HALF_PI = math.pi / 2
+local QUEST = "sewer"
+
+local INDOOR = {
+	ambient = Color3.fromHex("#3a4a45"),
+	brightness = 0,
+	exposure = 0.35,
+	bloom = 0.9,
+	threshold = 1.6,
+	saturation = 0.05,
+	contrast = 0.12,
+	fog = Color3.fromHex("#0b1513"),
+	fogStart = 26,
+	fogEnd = 118,
+}
+local ARENA_LIGHT = {
+	ambient = Color3.fromHex("#46524e"),
+	brightness = 0,
+	exposure = 0.45,
+	bloom = 0.9,
+	threshold = 1.5,
+	saturation = 0.08,
+	contrast = 0.1,
+	fog = Color3.fromHex("#0d1715"),
+	fogStart = 80,
+	fogEnd = 320,
+}
+
+local function material(name: string?): Enum.Material
+	if name then
+		local ok, m = pcall(function()
+			return (Enum.Material :: any)[name]
+		end)
+		if ok and m then
+			return m
+		end
+	end
+	return Enum.Material.SmoothPlastic
+end
+
+-- Lamps that flicker: { light, bulb, seed }.
+local flickers: { { light: PointLight, bulb: BasePart, seed: number } } = {}
+
+-- A piece (shared/Sewer's world pieces) as a part in `parent`.
+local function make(p: any, parent: Instance): BasePart
+	local part: BasePart
+	if p.s == "Wedge" then
+		part = Instance.new("WedgePart")
+	else
+		local q = Instance.new("Part")
+		if p.s == "Cylinder" then
+			q.Shape = Enum.PartType.Cylinder
+		elseif p.s == "Ball" then
+			q.Shape = Enum.PartType.Ball
+		end
+		part = q
+	end
+	part.Name = p.n or "Piece"
+	part.Anchored = true
+	part.Size = Vector3.new(p.w, p.h, p.d)
+	part.CFrame = CFrame.new(p.x, p.y, p.z) * CFrame.Angles(0, p.ry or 0, 0) * CFrame.Angles(0, 0, p.rz or 0)
+	part.Color = Color3.fromHex(p.c)
+	part.Material = material(p.m)
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.CanCollide = p.solid == true
+	-- Walls the camera must stop at (so it never swings out through the rock).
+	part.CanQuery = p.solid == true or p.wall == true
+	part.CanTouch = false
+	part.CastShadow = p.shadow == true
+	if p.t then
+		part.Transparency = p.t
+	end
+	if p.refl then
+		part.Reflectance = p.refl
+	end
+	if p.s == "Egg" then
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = part
+	end
+	if p.lamp then
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromHex(p.lamp.colour)
+		light.Range = p.lamp.range
+		light.Brightness = p.lamp.brightness
+		light.Shadows = false
+		light.Parent = part
+		if p.lamp.flicker then
+			table.insert(flickers, { light = light, bulb = part, seed = math.random() * 100 })
+		end
+	end
+	part.Parent = parent
+	return part
+end
+SewerClient.make = make
+
+-- A plain part (for the models built here), not solid unless asked.
+local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, colour: string, mat: string?, shape: Enum.PartType?, solid: boolean?): Part
+	local q = Instance.new("Part")
+	q.Name = name
+	q.Anchored = true
+	q.Size = size
+	q.CFrame = cf
+	q.Color = Color3.fromHex(colour)
+	q.Material = material(mat)
+	q.TopSurface = Enum.SurfaceType.Smooth
+	q.BottomSurface = Enum.SurfaceType.Smooth
+	q.CanCollide = solid == true
+	q.CanQuery = solid == true
+	q.CanTouch = false
+	q.CastShadow = false
+	if shape then
+		q.Shape = shape
+	end
+	q.Parent = parent
+	return q
+end
+SewerClient.part = part
+
+-- A sign's text on a part's front face.
+local function sign(p: BasePart, text: string, colour: string?, face: Enum.NormalId?): TextLabel
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = face or Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0.4
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Text = text
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromHex(colour or "#ffffff")
+	label.FontFace = Ui.TITLE
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 4
+	stroke.Color = Color3.fromHex("#0d1b2a")
+	stroke.Parent = label
+	label.Parent = gui
+	gui.Parent = p
+	return label
+end
+SewerClient.sign = sign
+
+-- City-frame CFrame at world (x, y, z) facing city yaw `turn` (0: +v).
+local function at(x: number, y: number, z: number, ry: number?): CFrame
+	return CFrame.new(x, y, z) * CFrame.Angles(0, ry or 0, 0)
+end
+
+-- A prompt on a part: E (or a tap) on foot only.
+local function prompt(parent: BasePart, action: string, object: string, onUse: () -> ()): ProximityPrompt
+	local pr = Instance.new("ProximityPrompt")
+	pr.ActionText = action
+	pr.ObjectText = object
+	pr.KeyboardKeyCode = Enum.KeyCode.E
+	pr.HoldDuration = 0.25
+	pr.MaxActivationDistance = 10
+	pr.RequiresLineOfSight = false
+	pr.Triggered:Connect(function()
+		if CarDrive.isActive() then
+			return
+		end
+		onUse()
+	end)
+	pr.Parent = parent
+	return pr
+end
+SewerClient.prompt = prompt
+
+-- ---- Screen: a fade for climbing, a hint line ----------------------------------------------------
+
+local fade: Frame? = nil
+local hint: TextLabel? = nil
+local hintText = ""
+local function screen()
+	local player = Players.LocalPlayer
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "Sewer"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 6
+	local f = Instance.new("Frame")
+	f.Name = "Fade"
+	f.Size = UDim2.fromScale(1, 1)
+	f.BackgroundColor3 = Color3.new(0, 0, 0)
+	f.BackgroundTransparency = 1
+	f.BorderSizePixel = 0
+	f.Parent = gui
+	fade = f
+	local h = Ui.text({ Name = "Hint", Text = "", TextSize = 20, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -150), Size = UDim2.fromOffset(300, 40), BackgroundColor3 = Color3.fromHex("#13294b"), BackgroundTransparency = 0.12, Visible = false, Parent = gui })
+	Ui.corner(20).Parent = h
+	hint = h
+	gui.Parent = player:WaitForChild("PlayerGui")
+end
+
+-- Shows a short line low on the screen for a few seconds (the same line again just keeps it up).
+local function say(text: string, secs: number?)
+	local h = hint
+	if not h then
+		return
+	end
+	if hintText ~= text then
+		hintText = text
+		h.Text = text
+		h.Size = UDim2.fromOffset(math.min(Ui.textWidth(text, 20) + 44, 560), 40)
+		h.Visible = true
+	end
+	local mine = os.clock()
+	h:SetAttribute("Until", mine)
+	task.delay(secs or 3, function()
+		if h:GetAttribute("Until") == mine then
+			h.Visible = false
+			hintText = ""
+		end
+	end)
+end
+SewerClient.say = say
+
+-- Fades to black, moves the character to `cf`, fades back.
+local moving = false
+local announced = false
+
+local function travel(cf: CFrame, sound: string?)
+	local player = Players.LocalPlayer
+	local character = player.Character
+	local f = fade
+	if moving or not character or not f then
+		return
+	end
+	moving = true
+	TweenService:Create(f, TweenInfo.new(0.35), { BackgroundTransparency = 0 }):Play()
+	if sound then
+		Sfx.play(sound, { volume = 0.7 })
+	end
+	task.wait(0.4)
+	character:PivotTo(cf + Vector3.new(0, 3, 0))
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root then
+		root.AssemblyLinearVelocity = Vector3.zero
+	end
+	task.wait(0.35)
+	TweenService:Create(f, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
+	moving = false
+end
+SewerClient.travel = travel
+
+-- ---- The quest's step ---------------------------------------------------------------------------
+
+local step = 0 -- the "sewer" quest's step: 0 not found, 1 never (found starts at 2), 2..4 at valve
+-- step - 1, 5 at the vault (all valves turned), 99 done
+local listeners: { (number, number) -> () } = {}
+local function readStep(): number
+	local raw = Players.LocalPlayer:GetAttribute("SideQuests")
+	local p = Quests.decode(if type(raw) == "string" then raw else nil)
+	return p[QUEST] or 0
+end
+function SewerClient.step(): number
+	return step
+end
+function SewerClient.onStep(fn: (number, number) -> ())
+	table.insert(listeners, fn)
+end
+-- Valves turned so far (0..3).
+local function turned(s: number): number
+	if s >= Quests.DONE then
+		return 3
+	end
+	return math.clamp(s - 2, 0, 3)
+end
+SewerClient.turned = turned
+
+-- ---- The surface: the drain and the lids --------------------------------------------------------
+
+local function drain(parent: Instance)
+	local g = Layout.GRATE
+	local base = at(g.x, g.y, g.z, Metro.YAW + math.pi / 4)
+	local m = Instance.new("Model")
+	m.Name = "Drain"
+	-- A stone kerb round a dark pit, an iron grate over it, rust stains.
+	for _, s in { { 0, 3.1, 6.8, 0.6 }, { 0, -3.1, 6.8, 0.6 }, { 3.1, 0, 0.6, 5.6 }, { -3.1, 0, 0.6, 5.6 } } do
+		part(m, "Kerb", Vector3.new(s[3], 0.5, s[4]), base * CFrame.new(s[1], 0.1, s[2]), "#8d8a83", "Concrete", nil, true)
+	end
+	part(m, "Pit", Vector3.new(5.6, 0.1, 5.6), base * CFrame.new(0, -0.5, 0), "#030505", "SmoothPlastic")
+	part(m, "Stain", Vector3.new(7.6, 0.05, 7.6), base * CFrame.new(0, -0.02, 0), "#5b4a33", "Ground")
+	part(m, "Frame", Vector3.new(5.8, 0.18, 0.4), base * CFrame.new(0, 0.18, 2.7), "#3b3631", "CorrodedMetal")
+	part(m, "Frame", Vector3.new(5.8, 0.18, 0.4), base * CFrame.new(0, 0.18, -2.7), "#3b3631", "CorrodedMetal")
+	for k = -2, 2 do
+		part(m, "Bar", Vector3.new(0.32, 0.22, 5.2), base * CFrame.new(k * 1.1, 0.2, 0), "#4a403a", "CorrodedMetal")
+	end
+	-- One bar bent up: the way in.
+	part(m, "BentBar", Vector3.new(0.32, 0.22, 3.0), base * CFrame.new(1.6, 0.9, 1.4) * CFrame.Angles(0.55, 0, 0.1), "#4a403a", "CorrodedMetal")
+	-- Green mist rising and a faint glow from below.
+	local glow = part(m, "Glow", Vector3.new(4, 0.2, 4), base * CFrame.new(0, -0.3, 0), "#3fe0a0", "Neon")
+	glow.Transparency = 0.75
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromHex("#5fd6a6")
+	light.Range = 14
+	light.Brightness = 1.2
+	light.Parent = glow
+	local mist = Instance.new("ParticleEmitter")
+	mist.Rate = 7
+	mist.Lifetime = NumberRange.new(2.5, 4)
+	mist.Speed = NumberRange.new(1.2, 2.4)
+	mist.SpreadAngle = Vector2.new(18, 18)
+	mist.EmissionDirection = Enum.NormalId.Top
+	mist.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.6), NumberSequenceKeypoint.new(1, 5) })
+	mist.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(0.4, 0.75), NumberSequenceKeypoint.new(1, 1) })
+	mist.Color = ColorSequence.new(Color3.fromHex("#8fe8c0"))
+	mist.LightEmission = 0.2
+	mist.Drag = 1.5
+	mist.Parent = glow
+	local pr = prompt(glow, "Climb down", "Drain", function()
+		local a = Layout.ARRIVE
+		local look = Layout.ARRIVE_LOOK
+		travel(CFrame.lookAt(Vector3.new(a.x, a.y, a.z), Vector3.new(look.x, a.y, look.z)), "arcade-splash")
+		-- The first time down: the big arrival banner the cities get, in its secret look
+		-- (client/PlaceBanner, from "Guide players to the new places"; skipped if it isn't there).
+		if not announced then
+			announced = true
+			task.delay(1.2, function()
+				local banner = script.Parent:FindFirstChild("PlaceBanner")
+				if banner and banner:IsA("ModuleScript") then
+					pcall(function()
+						(require :: any)(banner).show("UNDER MERIDIAN", "Find the three valves", nil, true)
+					end)
+				end
+			end)
+		end
+	end)
+	pr.MaxActivationDistance = 9
+	m.Parent = parent
+end
+
+-- A manhole lid: iron, with a raised cross-hatch and a rim.
+local function lid(parent: Instance, x: number, y: number, z: number)
+	local base = at(x, y, z, Metro.YAW)
+	part(parent, "Lid", Vector3.new(0.2, 3.6, 3.6), base * CFrame.Angles(0, 0, HALF_PI), "#3a3d40", "Metal", Enum.PartType.Cylinder)
+	part(parent, "Rim", Vector3.new(0.12, 4.0, 4.0), base * CFrame.new(0, -0.04, 0) * CFrame.Angles(0, 0, HALF_PI), "#5c5f62", "Metal", Enum.PartType.Cylinder)
+	for k = -1, 1 do
+		part(parent, "Ridge", Vector3.new(0.2, 0.08, 2.8 - math.abs(k) * 0.8), base * CFrame.new(k * 0.8, 0.13, 0), "#4b4f53", "Metal")
+		part(parent, "Ridge", Vector3.new(2.8 - math.abs(k) * 0.8, 0.08, 0.2), base * CFrame.new(0, 0.13, k * 0.8), "#4b4f53", "Metal")
+	end
+end
+
+-- ---- Ladders ------------------------------------------------------------------------------------
+
+-- An iron ladder up a wall from the floor to the roof, at (x, z) facing `ry`, with a manhole above.
+local function ladder(parent: Instance, x: number, y: number, z: number, ry: number, top: number, label: string, onUse: () -> ())
+	local base = at(x, y, z, ry)
+	for _, s in { -0.9, 0.9 } do
+		part(parent, "Rail", Vector3.new(0.22, top + 0.5, 0.22), base * CFrame.new(s, top / 2, 0), "#5a5048", "CorrodedMetal")
+	end
+	local n = math.floor(top / 1.1)
+	for k = 1, n do
+		part(parent, "Rung", Vector3.new(1.8, 0.14, 0.14), base * CFrame.new(0, k * 1.1 - 0.4, 0), "#6a5e55", "CorrodedMetal")
+	end
+	for _, h in { 2, top - 1.5 } do
+		part(parent, "Bracket", Vector3.new(2.2, 0.2, 0.9), base * CFrame.new(0, h, -0.5), "#3b3631", "Metal")
+	end
+	-- Daylight through the lid's holes above.
+	local hole = part(parent, "Shaft", Vector3.new(0.3, 3.4, 3.4), base * CFrame.new(0, top + 0.25, 0.3) * CFrame.Angles(0, 0, HALF_PI), "#0a0d0c", "SmoothPlastic", Enum.PartType.Cylinder)
+	for k = -1, 1 do
+		local slit = part(parent, "Light", Vector3.new(0.32, 0.25, 0.25), base * CFrame.new(k * 0.7, top + 0.22, 0.3), "#fff3c4", "Neon")
+		slit.Transparency = 0.1
+	end
+	local beam = part(parent, "Beam", Vector3.new(2.6, top, 2.6), base * CFrame.new(0, top / 2, 0.6), "#fff3c4", "Neon")
+	beam.Transparency = 0.94
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromHex("#ffe9b0")
+	light.Range = 12
+	light.Brightness = 0.8
+	light.Parent = hole
+	local grip = part(parent, "Grip", Vector3.new(2, 4, 0.6), base * CFrame.new(0, 3, 0.1), "#000000")
+	grip.Transparency = 1
+	prompt(grip, "Climb up", label, onUse)
+end
+
+-- ---- Valves -------------------------------------------------------------------------------------
+
+type ValveModel = { wheel: { BasePart }, offsets: { CFrame }, hub: CFrame, lamp: BasePart, light: PointLight, k: number, spin: number, turning: number }
+local valves: { [number]: ValveModel } = {}
+
+local NUMERALS = { "I", "II", "III" }
+local function valve(parent: Instance, k: number, v: any)
+	local face = at(v.wx, Layout.FLOOR, v.wz, v.ry)
+	-- (face's +z points out of the wall into the room.)
+	-- (The end wall's face is 1.1 behind this frame's origin.) A thick main along the wall, an
+	-- iron valve body in it between bolted flanges, the stem out toward the room.
+	part(parent, "Main", Vector3.new(14.4, 1.8, 1.8), face * CFrame.new(0, 3.6, -0.15), "#7a4a2a", "CorrodedMetal", Enum.PartType.Cylinder)
+	part(parent, "Body", Vector3.new(2.6, 2.4, 2.4), face * CFrame.new(0, 3.6, 0), "#8a3a2a", "Metal")
+	part(parent, "Bonnet", Vector3.new(1.4, 1.4, 1.2), face * CFrame.new(0, 3.6, 1.0), "#6e2e22", "Metal")
+	for _, s in { -1, 1 } do
+		part(parent, "Flange", Vector3.new(0.4, 3.0, 3.0), face * CFrame.new(s * 1.45, 3.6, -0.15), "#5a3328", "Metal", Enum.PartType.Cylinder)
+		for b = 0, 3 do
+			local a = b * HALF_PI + math.pi / 4
+			part(parent, "Bolt", Vector3.new(0.3, 0.3, 0.3), face * CFrame.new(s * 1.7, 3.6 + math.cos(a) * 1.15, -0.15 + math.sin(a) * 1.15), "#c9a23a", "Metal", Enum.PartType.Ball)
+		end
+		-- Wall clamps holding the main.
+		part(parent, "Clamp", Vector3.new(0.5, 2.2, 0.4), face * CFrame.new(s * 5.2, 3.6, 0.0), "#2f3436", "Metal")
+	end
+	part(parent, "Stem", Vector3.new(1.6, 0.5, 0.5), face * CFrame.new(0, 3.6, 1.6) * CFrame.Angles(0, HALF_PI, 0), "#6b6f72", "Metal", Enum.PartType.Cylinder)
+	-- The wheel: a ring of short bars, a hub, three spokes (spins round the stem).
+	local hub = face * CFrame.new(0, 3.6, 2.35)
+	local wheel: { BasePart } = {}
+	local offsets: { CFrame } = {}
+	local colour = "#c0392b"
+	local R = 1.9
+	for s = 0, 13 do
+		local a = s / 14 * math.pi * 2
+		local off = CFrame.Angles(0, 0, a) * CFrame.new(R, 0, 0)
+		table.insert(wheel, part(parent, "Rim", Vector3.new(0.34, 2 * R * math.sin(math.pi / 14) + 0.22, 0.34), hub * off, colour, "Metal"))
+		table.insert(offsets, off)
+	end
+	for s = 0, 2 do
+		local off = CFrame.Angles(0, 0, s * math.pi / 3)
+		table.insert(wheel, part(parent, "Spoke", Vector3.new(2 * R, 0.24, 0.24), hub * off, colour, "Metal"))
+		table.insert(offsets, off)
+	end
+	local cap = CFrame.Angles(0, HALF_PI, 0)
+	table.insert(wheel, part(parent, "Hub", Vector3.new(0.5, 0.8, 0.8), hub * cap, "#e0b040", "Metal", Enum.PartType.Cylinder))
+	table.insert(offsets, cap)
+	-- A brass plate with its number, and a lamp: red until it's turned, then green.
+	local plate = part(parent, "Plate", Vector3.new(2.8, 1.5, 0.15), face * CFrame.new(0, 6.6, -1.0), "#b08a3a", "Metal")
+	sign(plate, NUMERALS[k], "#fff3c4", Enum.NormalId.Back)
+	part(parent, "LampCage", Vector3.new(0.9, 0.9, 0.5), face * CFrame.new(1.9, 6.6, -0.85), "#2f3436", "Metal")
+	local lamp = part(parent, "Lamp", Vector3.new(0.7, 0.7, 0.7), face * CFrame.new(1.9, 6.6, -0.5), "#ff3b30", "Neon", Enum.PartType.Ball)
+	local light = Instance.new("PointLight")
+	light.Range = 10
+	light.Brightness = 1.2
+	light.Color = Color3.fromHex("#ff3b30")
+	light.Parent = lamp
+	valves[k] = { wheel = wheel, offsets = offsets, hub = hub, lamp = lamp, light = light, k = k, spin = 0, turning = 0 }
+end
+
+local function showValve(vm: ValveModel, done: boolean)
+	local c = Color3.fromHex(if done then "#3fe07a" else "#ff3b30")
+	vm.lamp.Color = c
+	vm.light.Color = c
+end
+
+-- ---- The heart: flood gate, lift room -----------------------------------------------------------
+
+local gate: { bars: { BasePart }, home: { CFrame }, water: BasePart?, open: boolean }? = nil
+local liftSign: TextLabel? = nil
+local liftPrompt: ProximityPrompt? = nil
+
+local function heart(parent: Instance)
+	local c = Layout.LIFT
+	local R = Layout.HEART_R
+	local H = 22
+	local base = at(c.x, Layout.FLOOR, c.z, Metro.YAW)
+	-- (base's +z is city +v: the door from cell (5, 3) is that way.)
+	part(parent, "Floor", Vector3.new(2.4, R * 2 + 2, R * 2 + 2), base * CFrame.new(0, -1.2, 0) * CFrame.Angles(0, 0, HALF_PI), "#4b5557", "Slate", Enum.PartType.Cylinder, true)
+	local ceiling = part(parent, "Ceiling", Vector3.new(1.4, R * 2 + 2, R * 2 + 2), base * CFrame.new(0, H + 0.7, 0) * CFrame.Angles(0, 0, HALF_PI), "#4a3a30", "Brick", Enum.PartType.Cylinder, true)
+	ceiling.CanQuery = true
+	-- The round wall, open at the door.
+	local n = 36
+	local panel = 2 * (R + 0.6) * math.tan(math.pi / n) + 0.25
+	for k = 0, n - 1 do
+		local a = (k + 0.5) / n * math.pi * 2
+		local dx, dz = math.sin(a), math.cos(a)
+		if dz > 0.985 then
+			continue -- the door (city +v)
+		end
+		local p = part(parent, "Wall", Vector3.new(panel, H + 2.4, 1.2), base * CFrame.new(dx * (R + 0.6), H / 2 - 1.2, dz * (R + 0.6)) * CFrame.Angles(0, a, 0), if k % 2 == 0 then "#6e5a48" else "#66523f", "Brick", nil, true)
+		p.CanQuery = true
+		-- Stone ribs up the wall to the ceiling every third panel.
+		if k % 3 == 0 then
+			part(parent, "Rib", Vector3.new(1.4, H, 1.0), base * CFrame.new(dx * (R - 0.1), H / 2, dz * (R - 0.1)) * CFrame.Angles(0, a, 0), "#4b5557", "Slate")
+			part(parent, "Beam", Vector3.new(1.2, 1.0, R), base * CFrame.new(dx * R / 2, H - 0.5, dz * R / 2) * CFrame.Angles(0, a, 0), "#4b5557", "Slate")
+		end
+	end
+	-- Fill over the doorway's arch (the door is a tunnel's height; the room is taller).
+	local door = base * CFrame.new(0, 0, R + 0.6)
+	part(parent, "OverDoor", Vector3.new(16, H - Layout.CROWN + 1.6, 1.2), door * CFrame.new(0, (Layout.CROWN + H + 1.6) / 2, 0), "#6e5a48", "Brick", nil, true).CanQuery = true
+	for _, s in { -1, 1 } do
+		part(parent, "DoorSide", Vector3.new(1.2, Layout.CROWN + 2.4, 1.4), door * CFrame.new(s * 7.9, Layout.CROWN / 2 - 1.2, 0), "#4b5557", "Slate", nil, true)
+	end
+	-- Lamps on the ribs.
+	for k = 0, 5 do
+		local a = k / 6 * math.pi * 2 + 0.3
+		local b = part(parent, "Bulb", Vector3.new(1, 1, 1), base * CFrame.new(math.sin(a) * (R - 2), 12, math.cos(a) * (R - 2)), "#ffc070", "Neon", Enum.PartType.Ball)
+		local l = Instance.new("PointLight")
+		l.Color = Color3.fromHex("#ffc070")
+		l.Range = 40
+		l.Brightness = 1.4
+		l.Parent = b
+	end
+	-- The lift: a round iron platform in a cage, a control post with a sign.
+	local lift = base * CFrame.new(0, 0, 0)
+	part(parent, "Platform", Vector3.new(0.8, 13, 13), lift * CFrame.new(0, 0.3, 0) * CFrame.Angles(0, 0, HALF_PI), "#3b4246", "DiamondPlate", Enum.PartType.Cylinder, true)
+	part(parent, "Ring", Vector3.new(0.4, 14.4, 14.4), lift * CFrame.new(0, 0.1, 0) * CFrame.Angles(0, 0, HALF_PI), "#d6a640", "Metal", Enum.PartType.Cylinder)
+	for k = 0, 9 do
+		local a = k / 10 * math.pi * 2
+		if math.cos(a) > 0.8 then
+			continue -- the cage's open side, toward the door
+		end
+		part(parent, "CageBar", Vector3.new(0.3, H, 0.3), lift * CFrame.new(math.sin(a) * 6.8, H / 2, math.cos(a) * 6.8), "#2f3436", "Metal")
+	end
+	part(parent, "CageTop", Vector3.new(0.6, 14.4, 14.4), lift * CFrame.new(0, H - 1, 0) * CFrame.Angles(0, 0, HALF_PI), "#2f3436", "Metal", Enum.PartType.Cylinder)
+	local post = part(parent, "Post", Vector3.new(1.4, 4.2, 1.4), lift * CFrame.new(4.2, 2.4, 4.6), "#2f3436", "Metal", nil, true)
+	local board = part(parent, "Board", Vector3.new(5.6, 2.2, 0.3), lift * CFrame.new(4.2, 5.6, 4.6) * CFrame.Angles(0, 0, 0), "#1b2a3a", "Metal")
+	liftSign = sign(board, "NO POWER", "#ff6b4a", Enum.NormalId.Back)
+	local lever = part(parent, "Lever", Vector3.new(0.3, 1.8, 0.3), lift * CFrame.new(4.2, 4.6, 5.4) * CFrame.Angles(0.5, 0, 0), "#c0392b", "Metal")
+	local p = prompt(post, "Ride down", "Lift", function()
+		local s = step
+		if s < 5 then
+			say(`Turn all three valves first ({turned(s)}/3)`)
+			return
+		end
+		local land = Layout.ARENA_LIFT
+		travel(CFrame.lookAt(Vector3.new(land.x, land.y, land.z), Vector3.new(Layout.ARENA.x, land.y, Layout.ARENA.z)), "rescue-rumble")
+	end)
+	p.ObjectText = "Lift"
+	liftPrompt = p
+	lever:SetAttribute("Lever", true)
+
+	-- The flood gate across the door, with dirty water held back behind it in the room.
+	local g = Layout.GATE
+	local gcf = at(g.x, Layout.FLOOR, g.z, Metro.YAW)
+	local bars: { BasePart } = {}
+	local home: { CFrame } = {}
+	for k = -6, 6 do
+		local cf = gcf * CFrame.new(k * 1.1, Layout.CROWN / 2 - 1, 0)
+		table.insert(bars, part(parent, "GateBar", Vector3.new(0.4, Layout.CROWN + 2.4, 0.4), cf, "#5b6266", "Metal", nil, true))
+		table.insert(home, cf)
+	end
+	for _, h in { 1.5, Layout.CROWN - 1 } do
+		local cf = gcf * CFrame.new(0, h, 0)
+		table.insert(bars, part(parent, "GateRail", Vector3.new(14.6, 0.6, 0.6), cf, "#3b4246", "Metal", nil, true))
+		table.insert(home, cf)
+	end
+	local water = part(parent, "Flood", Vector3.new(0.4, R * 2, R * 2), base * CFrame.new(0, 4, 0) * CFrame.Angles(0, 0, HALF_PI), "#2a7f6a", "Glass", Enum.PartType.Cylinder)
+	water.Transparency = 0.25
+	local warn = part(parent, "GateSign", Vector3.new(7, 1.4, 0.2), gcf * CFrame.new(0, Layout.CROWN - 1.6, 0.8), "#d6a640", "Metal")
+	sign(warn, "FLOOD GATE", "#1b1b1b", Enum.NormalId.Back)
+	gate = { bars = bars, home = home, water = water, open = false }
+end
+
+-- Opens the flood gate (sliding the bars down into the floor, draining the water), or shuts it.
+local function showGate(open: boolean, now: boolean?)
+	local g = gate
+	if not g or g.open == open then
+		return
+	end
+	g.open = open
+	local info = if now then TweenInfo.new(0) else TweenInfo.new(2.4, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+	for k, b in g.bars do
+		local cf = g.home[k] * (if open then CFrame.new(0, -(Layout.CROWN + 3), 0) else CFrame.identity)
+		TweenService:Create(b, info, { CFrame = cf }):Play()
+		b.CanCollide = not open
+	end
+	local w = g.water
+	if w then
+		local c = Layout.LIFT
+		TweenService:Create(w, info, { CFrame = CFrame.new(c.x, Layout.FLOOR + (if open then -3 else 4), c.z) * CFrame.Angles(0, Metro.YAW, 0) * CFrame.Angles(0, 0, HALF_PI) }):Play()
+	end
+	if not now and open then
+		Sfx.play("rescue-rumble", { volume = 0.8 })
+	end
+	local s = liftSign
+	if s then
+		s.Text = if open then "GOING DOWN" else "NO POWER"
+		s.TextColor3 = Color3.fromHex(if open then "#7dff9a" else "#ff6b4a")
+	end
+end
+
+-- ---- Rats ---------------------------------------------------------------------------------------
+
+type Rat = { model: { BasePart }, offsets: { CFrame }, a: Vector3, b: Vector3, t: number, speed: number, wait: number, gone: number }
+local rats: { [string]: Rat } = {}
+
+local function rat(parent: Instance, a: Vector3, b: Vector3, seed: number): Rat
+	local fur = if seed % 3 == 0 then "#5b4a42" elseif seed % 3 == 1 then "#4a403c" else "#6a5a50"
+	local list: { BasePart } = {}
+	local offsets: { CFrame } = {}
+	local function add(name: string, size: Vector3, off: CFrame, colour: string, egg: boolean)
+		local p = part(parent, name, size, CFrame.identity, colour, if egg then "Fabric" else "SmoothPlastic")
+		if egg then
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = p
+		end
+		table.insert(list, p)
+		table.insert(offsets, off)
+	end
+	-- (Facing +z.)
+	add("Body", Vector3.new(0.9, 0.75, 1.6), CFrame.new(0, 0.42, 0), fur, true)
+	add("Head", Vector3.new(0.6, 0.55, 0.85), CFrame.new(0, 0.5, 0.95), fur, true)
+	add("Nose", Vector3.new(0.14, 0.14, 0.14), CFrame.new(0, 0.5, 1.38), "#d99a9a", true)
+	for _, s in { -1, 1 } do
+		add("Ear", Vector3.new(0.08, 0.32, 0.3), CFrame.new(s * 0.2, 0.82, 0.8), "#d99a9a", true)
+		add("Eye", Vector3.new(0.1, 0.1, 0.1), CFrame.new(s * 0.17, 0.62, 1.2), "#0b0b0b", true)
+	end
+	for k = 1, 4 do
+		add("Tail", Vector3.new(0.09, 0.09, 0.55), CFrame.new(math.sin(k) * 0.12, 0.3 - k * 0.04, -0.8 - k * 0.5), "#d99a9a", false)
+	end
+	return { model = list, offsets = offsets, a = a, b = b, t = math.random(), speed = 0, wait = math.random() * 2, gone = 0 }
+end
+
+-- ---- Chalk arrows -------------------------------------------------------------------------------
+
+-- An arrow chalked on a chamber's floor, pointing city direction (du, dv).
+local function arrow(parent: Instance, x: number, z: number, du: number, dv: number)
+	local yaw = math.atan2(du, dv) + Metro.YAW
+	local base = at(x, Layout.FLOOR + 0.03, z, yaw) * CFrame.new(-3.6, 0, 0)
+	local chalk = "#efeadb"
+	local s = part(parent, "Chalk", Vector3.new(0.35, 0.04, 3.4), base, chalk, "Concrete")
+	s.Transparency = 0.25
+	for _, side in { -1, 1 } do
+		local h = part(parent, "Chalk", Vector3.new(0.35, 0.04, 1.6), base * CFrame.new(side * 0.5, 0, 1.25) * CFrame.Angles(0, side * 0.7, 0), chalk, "Concrete")
+		h.Transparency = 0.25
+	end
+end
+
+-- ---- Start --------------------------------------------------------------------------------------
+
+function SewerClient.start()
+	task.spawn(function()
+		local player = Players.LocalPlayer
+		local world = workspace:WaitForChild("World", math.huge)
+		while type(world:GetAttribute("Reach")) ~= "number" do
+			task.wait(1)
+		end
+		screen()
+		-- Sound down here (client/PlaceSounds, from "Add sound to the city and new places": running
+		-- water, drips, rats, the town's outdoor sounds faded out). Skipped if it isn't there.
+		local sounds = script.Parent:FindFirstChild("PlaceSounds")
+		if sounds and sounds:IsA("ModuleScript") then
+			pcall(function()
+				(require :: any)(sounds).place("sewer", function(p: Vector3): number
+					if Layout.inside(p.X, p.Y, p.Z) then
+						return 1
+					end
+					return if Layout.inside(p.X, p.Y, p.Z, 16) then 0.5 else 0
+				end)
+			end)
+		end
+		local folder = Instance.new("Folder")
+		folder.Name = "Sewer"
+		folder.Parent = workspace
+		local surface: Folder? = nil
+		local under: Folder? = nil
+		local cells: { [string]: Folder } = {}
+		local heartFolder: Folder? = nil
+		local arenaFolder: Folder? = nil
+		local inside, inArena = false, false
+		local towardMap: { [string]: { number } } = {}
+		local towardFor = -1
+		local reverbKept: Enum.ReverbType? = nil
+
+		-- Where the chalk arrows point: to the next valve, then to the heart's door.
+		local function target(s: number): (number, number)
+			local maze = Layout.maze()
+			local t = turned(s)
+			if t < 3 then
+				local v = maze.valves[t + 1]
+				return v[1], v[2]
+			end
+			return 5, 3
+		end
+
+		local function buildCell(i: number, j: number): Folder
+			local f = Instance.new("Folder")
+			f.Name = `{i},{j}`
+			for _, p in Layout.cell(i, j) do
+				make(p, f)
+			end
+			-- The way in's ladder (up to the drain).
+			if i == 0 and j == 0 then
+				local u, v = Layout.cellCity(0, 0)
+				local lx, lz = Metro.toWorld(u + Layout.HALF + 0.1, v)
+				ladder(f, lx, Layout.FLOOR, lz, Metro.YAW - HALF_PI, Layout.CROWN, "Drain", function()
+					local g = Layout.GRATE
+					local out = CFrame.new(g.x, g.y, g.z) * CFrame.Angles(0, Metro.YAW + math.pi / 4, 0) * CFrame.new(0, 0, -5.5)
+					travel(out, "arcade-splash")
+				end)
+			end
+			for _, e in Layout.exits() do
+				if e.i == i and e.j == j then
+					ladder(f, e.x, Layout.FLOOR, e.z, e.ry, Layout.CROWN, "Manhole", function()
+						local t = e.top
+						travel(CFrame.new(t.x, t.y, t.z) * CFrame.Angles(0, Metro.YAW, 0) * CFrame.new(0, 0, 2.6), "arcade-splash")
+					end)
+				end
+			end
+			for k, v in Layout.valves() do
+				if v.i == i and v.j == j then
+					valve(f, k, v)
+					showValve(valves[k], turned(step) >= k)
+				end
+			end
+			-- A chalk arrow toward the next target in about half the chambers (a hint, not a path).
+			local opens = 0
+			for _, d in Layout.DIRS do
+				if Layout.isOpen(i, j, d[1], d[2]) then
+					opens += 1
+				end
+			end
+			local straight = opens == 2 and ((Layout.isOpen(i, j, 1, 0) and Layout.isOpen(i, j, -1, 0)) or (Layout.isOpen(i, j, 0, 1) and Layout.isOpen(i, j, 0, -1)))
+			if opens >= 3 and Layout.hash(i * 13 + 5, j * 7 + 1) < 0.6 and step < Quests.DONE then
+				local d = towardMap[`{i},{j}`]
+				if d then
+					local x, z = Layout.cellWorld(i, j)
+					arrow(f, x, z, -d[1], -d[2])
+				end
+			end
+			-- A rat on some straights, running up and down the walkway.
+			if straight and Layout.hash(i * 3 + 11, j * 5 + 2) < 0.5 then
+				local along = if Layout.isOpen(i, j, 1, 0) then { 1, 0 } else { 0, 1 }
+				local side = if Layout.hash(i, j) < 0.5 then -1 else 1
+				local u, v = Layout.cellCity(i, j)
+				local au, av = along[2] * side * 4.6, along[1] * side * 4.6
+				local ax, az = Metro.toWorld(u + au - along[1] * 13, v + av - along[2] * 13)
+				local bx, bz = Metro.toWorld(u + au + along[1] * 13, v + av + along[2] * 13)
+				local key = `{i},{j}`
+				rats[key] = rat(f, Vector3.new(ax, Layout.FLOOR, az), Vector3.new(bx, Layout.FLOOR, bz), i * 7 + j)
+			end
+			f.Parent = under
+			return f
+		end
+
+		local function buildArena()
+			local f = Instance.new("Folder")
+			f.Name = "Cistern"
+			f.Parent = under
+			RatJoe.build(f, SewerClient)
+			arenaFolder = f
+		end
+
+		local function setStep(s: number, quiet: boolean)
+			local before = step
+			step = s
+			for k, vm in valves do
+				showValve(vm, turned(s) >= k)
+				if not quiet and turned(before) < k and turned(s) >= k then
+					vm.turning = 1.6
+					Sfx.play("rescue-clunk", { volume = 0.9 })
+				end
+			end
+			showGate(s >= 5, quiet)
+			for _, fn in listeners do
+				task.spawn(fn, before, s)
+			end
+		end
+		setStep(readStep(), true)
+		player:GetAttributeChangedSignal("SideQuests"):Connect(function()
+			local s = readStep()
+			if s ~= step then
+				setStep(s, false)
+			end
+		end)
+
+		local function leaveUnder()
+			if under then
+				RatJoe.leave()
+				under:Destroy()
+				under = nil
+				cells = {}
+				heartFolder = nil
+				arenaFolder = nil
+				gate = nil
+				liftSign = nil
+				liftPrompt = nil
+				valves = {}
+				rats = {}
+				table.clear(flickers)
+			end
+		end
+
+		local wait = 0
+		local clock = 0
+		RunService.Heartbeat:Connect(function(dt)
+			clock += dt
+			-- Lamps flicker, valve wheels spin, rats run: every frame, only while down there.
+			if under then
+				for _, f in flickers do
+					local n = math.noise(clock * 3, f.seed)
+					local on = n > -0.35
+					f.light.Brightness = if on then 1.4 + n * 0.5 else 0.1
+					f.bulb.Transparency = if on then 0 else 0.6
+				end
+				for _, vm in valves do
+					if vm.turning > 0 then
+						vm.turning -= dt
+						vm.spin += dt * 4.5
+						for k, p in vm.wheel do
+							p.CFrame = vm.hub * CFrame.Angles(0, 0, vm.spin) * vm.offsets[k]
+						end
+					end
+				end
+				local character = player.Character
+				local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				local me = if root then root.Position else Vector3.zero
+				for _, r in rats do
+					if r.gone > 0 then
+						r.gone -= dt
+						if r.gone <= 0 then
+							r.t = 0
+						end
+						continue
+					end
+					local pos = r.a:Lerp(r.b, r.t)
+					local near = (pos - me).Magnitude < 9
+					if near then
+						r.speed = 16 -- bolt
+					elseif r.wait > 0 then
+						r.wait -= dt
+						r.speed = 0
+					else
+						r.speed = 5
+					end
+					local span = (r.b - r.a).Magnitude
+					local dir = 1
+					r.t += dir * r.speed * dt / span
+					if r.t >= 1 then
+						-- Gone down a drain at the end; back a while later.
+						r.t = 1
+						r.gone = 4 + math.random() * 6
+						r.wait = math.random() * 2
+						for _, p in r.model do
+							p.CFrame = CFrame.new(0, -5000, 0)
+						end
+						continue
+					end
+					if r.speed == 0 and math.random() < dt * 0.6 then
+						r.wait = 0
+					elseif r.speed > 0 and r.speed < 10 and math.random() < dt * 0.25 then
+						r.wait = 0.5 + math.random() * 1.5
+					end
+					local p = r.a:Lerp(r.b, r.t)
+					local hop = if r.speed > 0 then math.abs(math.sin(clock * r.speed * 2.2)) * 0.12 else 0
+					local cf = CFrame.lookAt(p, p + (r.b - r.a)) * CFrame.new(0, hop, 0)
+					for k, part_ in r.model do
+						part_.CFrame = cf * r.offsets[k]
+					end
+				end
+			end
+			wait -= dt
+			if wait > 0 then
+				return
+			end
+			wait = 0.25
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if not root then
+				return
+			end
+			local p = root.Position
+			-- The drain and lids, near the square.
+			local g = Layout.GRATE
+			local nearSquare = (Vector2.new(p.X - g.x, p.Z - g.z)).Magnitude < SURFACE_REACH
+			if nearSquare and not surface then
+				local s = Instance.new("Folder")
+				s.Name = "Surface"
+				drain(s)
+				for _, e in Layout.exits() do
+					lid(s, e.top.x, e.top.y, e.top.z)
+				end
+				s.Parent = folder
+				surface = s
+			elseif not nearSquare and surface then
+				surface:Destroy()
+				surface = nil
+			end
+			-- Down below: while inside, or standing by the drain (built ahead, so the climb down lands
+			-- on a floor).
+			local down = Layout.inside(p.X, p.Y, p.Z, 30)
+			local byDrain = (Vector2.new(p.X - g.x, p.Z - g.z)).Magnitude < 40 and p.Y > Metro.Y - 5
+			if not (down or byDrain) then
+				leaveUnder()
+			else
+				if not under then
+					local u = Instance.new("Folder")
+					u.Name = "Under"
+					for _, piece in Layout.shell() do
+						make(piece, u)
+					end
+					u.Parent = folder
+					under = u
+				end
+				if towardFor ~= turned(step) then
+					towardFor = turned(step)
+					local ti, tj = target(step)
+					towardMap = Layout.toward(ti, tj)
+					-- The arrow at the door cell points in.
+					towardMap["5,3"] = if towardFor >= 3 then { 0, 1 } else towardMap["5,3"]
+				end
+				-- Cells near: build the nearest missing first, take down the far ones.
+				local want: { [string]: boolean } = {}
+				local fromX, fromZ = (if byDrain and not down then Layout.ARRIVE.x else p.X), (if byDrain and not down then Layout.ARRIVE.z else p.Z)
+				local list = Layout.cellsNear(fromX, fromZ, if p.Y < Layout.FLOOR - 10 then 0 else CELL_REACH)
+				local fi, fj = Layout.toCell(fromX, fromZ)
+				table.sort(list, function(a, b)
+					return (a[1] - fi) ^ 2 + (a[2] - fj) ^ 2 < (b[1] - fi) ^ 2 + (b[2] - fj) ^ 2
+				end)
+				local built = 0
+				for _, c in list do
+					local k = `{c[1]},{c[2]}`
+					want[k] = true
+					if not cells[k] and built < BUILD_PER_TICK then
+						cells[k] = buildCell(c[1], c[2])
+						built += 1
+					end
+				end
+				for k, f in cells do
+					if not want[k] then
+						f:Destroy()
+						cells[k] = nil
+						rats[k] = nil
+						for vk, vm in valves do
+							if vm.lamp.Parent == nil or vm.lamp:IsDescendantOf(f) then
+								valves[vk] = nil
+							end
+						end
+					end
+				end
+				-- The heart, when near it (or below it, in the arena).
+				local c = Layout.LIFT
+				local toHeart = Vector2.new(p.X - c.x, p.Z - c.z).Magnitude
+				local a = Layout.ARENA_LIFT
+				local byArenaLift = Vector2.new(p.X - a.x, p.Z - a.z).Magnitude < 40 and Layout.inArena(p.X, p.Y, p.Z)
+				local wantHeart = (toHeart < Layout.HEART_R + CELL_REACH and p.Y > Layout.FLOOR - 12) or byArenaLift
+				if wantHeart and not heartFolder then
+					local h = Instance.new("Folder")
+					h.Name = "Heart"
+					gate = nil
+					heart(h)
+					h.Parent = under
+					heartFolder = h
+					showGate(step >= 5, true)
+				elseif not wantHeart and heartFolder then
+					heartFolder:Destroy()
+					heartFolder = nil
+					gate = nil
+					liftSign = nil
+					liftPrompt = nil
+				end
+				-- The arena: when down in it, or at the lift above it with the valves turned.
+				local wantArena = Layout.inArena(p.X, p.Y, p.Z) or (toHeart < 30 and step >= 5)
+				if wantArena and not arenaFolder then
+					buildArena()
+				elseif not wantArena and arenaFolder then
+					RatJoe.leave()
+					arenaFolder:Destroy()
+					arenaFolder = nil
+				end
+			end
+			-- Light and echo underground.
+			local nowInside = Layout.inside(p.X, p.Y, p.Z)
+			local nowArena = nowInside and Layout.inArena(p.X, p.Y, p.Z)
+			if nowInside ~= inside or nowArena ~= inArena then
+				inside, inArena = nowInside, nowArena
+				if inside then
+					DayNight.setIndoor(if inArena then ARENA_LIGHT else INDOOR)
+					if reverbKept == nil then
+						reverbKept = SoundService.AmbientReverb
+					end
+					SoundService.AmbientReverb = Enum.ReverbType.SewerPipe
+				else
+					if DayNight.indoor == INDOOR or DayNight.indoor == ARENA_LIGHT then
+						DayNight.setIndoor(nil)
+					end
+					if reverbKept ~= nil then
+						SoundService.AmbientReverb = reverbKept
+						reverbKept = nil
+					end
+				end
+				if inArena then
+					RatJoe.enter()
+				end
+			end
+			-- A valve not yet turnable: say which comes first.
+			if inside and not inArena then
+				local t = turned(step)
+				for k, v in Layout.valves() do
+					if k > t + 1 and step < Quests.DONE and (Vector2.new(p.X - v.x, p.Z - v.z)).Magnitude < 12 then
+						say(`Stuck fast! Turn valve {NUMERALS[t + 1]} first`)
+					end
+				end
+				if step >= 2 and step < 5 and (Vector2.new(p.X - Layout.GATE.x, p.Z - Layout.GATE.z)).Magnitude < 14 then
+					say(`The flood gate is shut: {turned(step)}/3 valves turned`)
+				end
+			end
+		end)
+	end)
+end
+
+return SewerClient

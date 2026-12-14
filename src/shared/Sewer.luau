@@ -1,0 +1,648 @@
+--!strict
+-- Under Meridian: the secret sewer maze under Meridian City's square (shared/Metro), on foot only.
+--
+-- A rusty drain on the square's lawn (press E) lets you climb down into an 11 x 11 maze of brick
+-- tunnels 60 studs under the street: Old Brick by the way in, Pipe Works and the Cisterns further
+-- on. Three valves at far dead ends drain Joe's Cistern, the round arena under the maze, and the
+-- lift in the maze's heart takes you down to it. There your car comes down a cargo lift and you
+-- fight Rat Joe (shared/RatJoe, client/RatJoe): drift through bombs to throw them at him. Beat
+-- him and his vault opens: the chest at the end of the secret Side Quest "Down the Drain"
+-- (shared/SideQuests: its steps are the drain, the three valves and the chest).
+--
+-- Everything is plain arithmetic, so the tests and preview tools can use it. Pieces come in world
+-- space ({ n, s, x, y, z, w, h, d, ry, rz, c, m, ... }: client/Sewer turns each into a part at
+-- CFrame.new(x, y, z) * CFrame.Angles(0, ry, 0) * CFrame.Angles(0, 0, rz)), built only near the
+-- player. Shapes: "Block", "Cylinder" (axis along x), "Ball", "Egg" (a sphere mesh stretched to
+-- the size), "Wedge".
+
+local env = (getfenv(1) :: any)
+local function shared(name: string): any
+	if env.game then
+		return require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name)) :: any
+	end
+	return (require :: any)(`./{name}`)
+end
+local Metro = shared("Metro")
+
+local Sewer = {}
+
+type Piece = { [string]: any }
+
+Sewer.NAME = "UNDER MERIDIAN"
+Sewer.N = 11 -- cells each way
+Sewer.CELL = 32 -- studs from one cell's middle to the next
+Sewer.FLOOR = Metro.Y - 60 -- the tunnels' walkways
+Sewer.HALF = 7 -- a tunnel's inside, middle to wall
+Sewer.SPRING = 3 -- where the arched roof starts, over the walkway
+Sewer.CROWN = Sewer.SPRING + Sewer.HALF -- the roof's top inside
+Sewer.CHANNEL = 2.2 -- the water channel, middle to kerb
+Sewer.ARENA_R = 110 -- Joe's Cistern's radius
+Sewer.ARENA_Y = Sewer.FLOOR - 44 -- its floor
+Sewer.ARENA_H = 46 -- its height
+Sewer.HEART = { 4, 6 } -- the heart's cells (each way): the lift room
+
+local HALF_PI = math.pi / 2
+local YAW = Metro.YAW
+
+-- The drain: on the lawn of the city's square (the first block right of the highway's end), between
+-- the park's ring of trees and its hedge, off its paths. Cell (0, 0) lies right under it; the maze
+-- runs from there in -u (i) and -v (j).
+local SQUARE_U, SQUARE_V = Metro.STEP / 2, Metro.V0 + Metro.STEP / 2
+Sewer.GRATE_U, Sewer.GRATE_V = SQUARE_U + 117, SQUARE_V + 94
+
+-- City (u, v) of cell (i, j)'s middle (fractions allowed).
+function Sewer.cellCity(i: number, j: number): (number, number)
+	return Sewer.GRATE_U - Sewer.CELL * i, Sewer.GRATE_V - Sewer.CELL * j
+end
+function Sewer.cellWorld(i: number, j: number): (number, number)
+	return Metro.toWorld(Sewer.cellCity(i, j))
+end
+-- And back: the (fractional) cell at world (x, z).
+function Sewer.toCell(x: number, z: number): (number, number)
+	local u, v = Metro.toCity(x, z)
+	return (Sewer.GRATE_U - u) / Sewer.CELL, (Sewer.GRATE_V - v) / Sewer.CELL
+end
+
+-- The middle of the maze (under the heart) and of the arena under it.
+Sewer.MID_I, Sewer.MID_J = 5, 5
+
+-- ---- The maze -----------------------------------------------------------------------------------
+
+local function inHeart(i: number, j: number): boolean
+	return i >= Sewer.HEART[1] and i <= Sewer.HEART[2] and j >= Sewer.HEART[1] and j <= Sewer.HEART[2]
+end
+Sewer.inHeart = inHeart
+
+local function key(a: number, b: number, c: number, d: number): string
+	if a < c or (a == c and b < d) then
+		return `{a},{b}|{c},{d}`
+	end
+	return `{c},{d}|{a},{b}`
+end
+
+local DIRS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
+Sewer.DIRS = DIRS
+
+export type Maze = {
+	open: { [string]: boolean },
+	valves: { { number } }, -- { i, j } of each valve's dead end, in the order they're turned
+	ladders: { { number } }, -- { i, j } of each way-out ladder's dead end
+	dist: { [string]: number }, -- steps from the way in
+}
+
+local MAZE: Maze? = nil
+-- The maze: a seeded depth-first maze over the cells (the heart left out), with nine extra
+-- openings so it has loops, and one door into the heart from (5, 3).
+function Sewer.maze(): Maze
+	if MAZE then
+		return MAZE
+	end
+	local N = Sewer.N
+	local s = 7
+	local function rnd(): number
+		s = (s * 1664525 + 1013904223) % 4294967296
+		return s / 4294967296
+	end
+	local open: { [string]: boolean } = {}
+	local seen: { [string]: boolean } = { ["0,0"] = true }
+	local stack = { { 0, 0 } }
+	while #stack > 0 do
+		local top = stack[#stack]
+		local i, j = top[1], top[2]
+		local nb = {}
+		for _, d in DIRS do
+			local a, b = i + d[1], j + d[2]
+			if a >= 0 and b >= 0 and a < N and b < N and not inHeart(a, b) and not seen[`{a},{b}`] then
+				table.insert(nb, { a, b })
+			end
+		end
+		if #nb == 0 then
+			table.remove(stack)
+		else
+			local pick = nb[math.floor(rnd() * #nb) + 1]
+			open[key(i, j, pick[1], pick[2])] = true
+			seen[`{pick[1]},{pick[2]}`] = true
+			table.insert(stack, pick)
+		end
+	end
+	local loops = 0
+	while loops < 9 do
+		local i, j = math.floor(rnd() * (N - 1)), math.floor(rnd() * N)
+		if not inHeart(i, j) and not inHeart(i + 1, j) then
+			local k = key(i, j, i + 1, j)
+			if not open[k] then
+				open[k] = true
+				loops += 1
+			end
+		end
+	end
+	open[key(5, 3, 5, 4)] = true
+	local function degree(i: number, j: number): number
+		local n = 0
+		for _, d in DIRS do
+			if open[key(i, j, i + d[1], j + d[2])] then
+				n += 1
+			end
+		end
+		return n
+	end
+	-- Steps from the way in.
+	local dist: { [string]: number } = { ["0,0"] = 0 }
+	local queue = { { 0, 0 } }
+	local head = 1
+	while head <= #queue do
+		local c = queue[head]
+		head += 1
+		for _, d in DIRS do
+			local a, b = c[1] + d[1], c[2] + d[2]
+			if open[key(c[1], c[2], a, b)] and dist[`{a},{b}`] == nil and not inHeart(a, b) then
+				dist[`{a},{b}`] = dist[`{c[1]},{c[2]}`] + 1
+				table.insert(queue, { a, b })
+			end
+		end
+	end
+	local ends = {}
+	for i = 0, N - 1 do
+		for j = 0, N - 1 do
+			if not inHeart(i, j) and degree(i, j) == 1 and not (i == 0 and j == 0) then
+				table.insert(ends, { i, j, dist[`{i},{j}`] or 0 })
+			end
+		end
+	end
+	table.sort(ends, function(a, b)
+		if a[3] ~= b[3] then
+			return a[3] > b[3]
+		end
+		return a[1] * 100 + a[2] < b[1] * 100 + b[2]
+	end)
+	-- Valves: the farthest dead ends, one in each of three different quarters, nearest first so
+	-- the hunt goes out, across and back in.
+	local valves, quarters, taken = {}, {}, {}
+	for _, e in ends do
+		local q = (if e[1] < 5 then 0 else 1) + (if e[2] < 5 then 0 else 2)
+		if not quarters[q] and #valves < 3 then
+			quarters[q] = true
+			taken[e] = true
+			table.insert(valves, e)
+		end
+	end
+	table.sort(valves, function(a, b)
+		return a[3] < b[3]
+	end)
+	local ladders = {}
+	for _, e in ends do
+		if not taken[e] and #ladders < 3 then
+			table.insert(ladders, { e[1], e[2] })
+		end
+	end
+	local vs = {}
+	for _, v in valves do
+		table.insert(vs, { v[1], v[2] })
+	end
+	local made: Maze = { open = open, valves = vs, ladders = ladders, dist = dist }
+	MAZE = made
+	return made
+end
+
+function Sewer.isOpen(i: number, j: number, di: number, dj: number): boolean
+	return Sewer.maze().open[key(i, j, i + di, j + dj)] == true
+end
+
+-- Which of the three looks a cell has.
+function Sewer.zone(i: number, j: number): string
+	if i + j < 8 then
+		return "brick"
+	end
+	return if i > j then "pipes" else "cistern"
+end
+
+-- The way to go from cell (i, j) towards cell (ti, tj) through the maze ({ di, dj }), or nil there.
+function Sewer.toward(ti: number, tj: number): { [string]: { number } }
+	local maze = Sewer.maze()
+	local out: { [string]: { number } } = {}
+	local seen = { [`{ti},{tj}`] = true }
+	local queue = { { ti, tj } }
+	local head = 1
+	while head <= #queue do
+		local c = queue[head]
+		head += 1
+		for _, d in DIRS do
+			local a, b = c[1] + d[1], c[2] + d[2]
+			if not seen[`{a},{b}`] and maze.open[key(c[1], c[2], a, b)] then
+				seen[`{a},{b}`] = true
+				out[`{a},{b}`] = { -d[1], -d[2] }
+				table.insert(queue, { a, b })
+			end
+		end
+	end
+	return out
+end
+
+-- ---- Places -------------------------------------------------------------------------------------
+
+local function world(u: number, v: number): (number, number)
+	return Metro.toWorld(u, v)
+end
+
+-- The drain on the lawn (the grate's top) and where you land at the foot of its ladder.
+Sewer.LAWN_Y = Metro.Y + 1.4 -- the square's lawn top (shared/Metro furniture: sink + kerb + lawn)
+Sewer.GRATE = (function()
+	local x, z = world(Sewer.GRATE_U, Sewer.GRATE_V)
+	return { x = x, y = Sewer.LAWN_Y, z = z }
+end)()
+
+-- A cell's floor point, a little toward (da, db) in city studs.
+local function cellPoint(i: number, j: number, du: number?, dv: number?, y: number?): { x: number, y: number, z: number }
+	local u, v = Sewer.cellCity(i, j)
+	local x, z = world(u + (du or 0), v + (dv or 0))
+	return { x = x, y = Sewer.FLOOR + (y or 0), z = z }
+end
+
+-- The way in's ladder stands on cell (0, 0)'s +u wall (the maze's edge), you land beside it.
+Sewer.ARRIVE = cellPoint(0, 0, 3, 0, 3)
+Sewer.ARRIVE_LOOK = (function()
+	local x, z = world(Sewer.GRATE_U - 10, Sewer.GRATE_V)
+	return { x = x, z = z }
+end)()
+
+-- Dead ends: the wall facing the way in, and which way is "in" (city du, dv of the opening).
+local function deadEnd(i: number, j: number): (number, number)
+	for _, d in DIRS do
+		if Sewer.isOpen(i, j, d[1], d[2]) then
+			-- (grid +i is city -u, +j is city -v)
+			return -d[1], -d[2]
+		end
+	end
+	return 1, 0
+end
+Sewer.deadEnd = deadEnd
+
+export type Valve = { i: number, j: number, x: number, y: number, z: number, wx: number, wz: number, ry: number }
+-- The valves: the spot in the cell's middle (the quest step) and the wheel on the end wall.
+function Sewer.valves(): { Valve }
+	local out = {}
+	for _, c in Sewer.maze().valves do
+		local ou, ov = deadEnd(c[1], c[2])
+		local mid = cellPoint(c[1], c[2])
+		-- The end wall is opposite the opening.
+		local wall = cellPoint(c[1], c[2], -ou * (Sewer.HALF - 0.6), -ov * (Sewer.HALF - 0.6), 3.4)
+		table.insert(out, { i = c[1], j = c[2], x = mid.x, y = mid.y, z = mid.z, wx = wall.x, wz = wall.z, ry = math.atan2(ou, ov) + YAW })
+	end
+	return out
+end
+
+export type Exit = { i: number, j: number, x: number, y: number, z: number, ry: number, top: { x: number, y: number, z: number } }
+-- The ladders out: the foot of each (on its dead end's end wall) and the manhole on the street
+-- above it: on the nearest street's sidewalk (the city's side of an edge street), 17.5 studs out
+-- from its middle (on the brick strip, between the kerb and the street furniture), half way
+-- between two of its furniture spots.
+function Sewer.exits(): { Exit }
+	local out = {}
+	for _, c in Sewer.maze().ladders do
+		local ou, ov = deadEnd(c[1], c[2])
+		local foot = cellPoint(c[1], c[2], -ou * (Sewer.HALF + 0.1), -ov * (Sewer.HALF + 0.1))
+		local u, v = Sewer.cellCity(c[1], c[2])
+		-- The nearest street line each way.
+		local su = Metro.U0 + math.floor((u - Metro.U0) / Metro.STEP + 0.5) * Metro.STEP
+		local sv = Metro.V0 + math.floor((v - Metro.V0) / Metro.STEP + 0.5) * Metro.STEP
+		local tu, tv
+		-- Along the street: half way between furniture spots (every 28 from -156 off a block's middle).
+		local function along(x: number, lo: number): number
+			local block = lo + Metro.STEP / 2
+			local k = math.floor((x - block + 142) / 28 + 0.5)
+			k = math.clamp(k, 0, 10)
+			return block - 142 + 28 * k
+		end
+		if math.abs(su - u) < math.abs(sv - v) then
+			local side = if su <= Metro.U0 then 1 elseif su >= Metro.U1 then -1 elseif u < su then -1 else 1
+			tu = su + side * 17.5
+			local lo = Metro.V0 + math.floor((v - Metro.V0) / Metro.STEP) * Metro.STEP
+			tv = along(v, lo)
+		else
+			local side = if sv <= Metro.V0 then 1 elseif sv >= Metro.V1 then -1 elseif v < sv then -1 else 1
+			tv = sv + side * 17.5
+			local lo = Metro.U0 + math.floor((u - Metro.U0) / Metro.STEP) * Metro.STEP
+			tu = along(u, lo)
+		end
+		local tx, tz = world(tu, tv)
+		table.insert(out, { i = c[1], j = c[2], x = foot.x, y = foot.y, z = foot.z, ry = math.atan2(ou, ov) + YAW, top = { x = tx, y = Metro.Y + 1, z = tz } })
+	end
+	return out
+end
+
+-- The heart: a round lift room over the arena's middle.
+Sewer.HEART_R = 1.5 * Sewer.CELL - 0.5
+Sewer.LIFT = (function()
+	local p = cellPoint(Sewer.MID_I, Sewer.MID_J)
+	return p
+end)()
+-- The flood gate: in the doorway from cell (5, 3) into the heart.
+Sewer.GATE = (function()
+	local u, v = Sewer.cellCity(5, 3.5)
+	local x, z = world(u, v)
+	return { x = x, y = Sewer.FLOOR, z = z, ry = YAW }
+end)()
+
+-- The arena: under the heart. Where you land off the lift (by its wall), the bomb pads, Joe's heap
+-- and the vault behind its gate.
+local function arenaPoint(r: number, a: number, y: number?): { x: number, y: number, z: number }
+	local u, v = Sewer.cellCity(Sewer.MID_I, Sewer.MID_J)
+	local x, z = world(u + math.cos(a) * r, v + math.sin(a) * r)
+	return { x = x, y = Sewer.ARENA_Y + (y or 0), z = z }
+end
+Sewer.arenaPoint = arenaPoint
+Sewer.ARENA = arenaPoint(0, 0)
+-- Angles round the arena (city frame, from +u toward +v): the lift at the -v side, the vault across.
+Sewer.LIFT_A = -HALF_PI
+Sewer.VAULT_A = HALF_PI
+-- The cargo lift: a big deck by the wall that brings you (and the car you call) down.
+Sewer.DECK = 26
+Sewer.ARENA_LIFT = arenaPoint(Sewer.ARENA_R - Sewer.DECK / 2 - 3, Sewer.LIFT_A)
+Sewer.RING = 60 -- the drift ring the bombs sit on
+Sewer.HEAP = 18 -- Joe's junk heap's radius
+function Sewer.pads(): { { x: number, y: number, z: number } }
+	local out = {}
+	for k = 0, 5 do
+		table.insert(out, arenaPoint(Sewer.RING, Sewer.LIFT_A + math.pi / 6 + k * math.pi / 3))
+	end
+	return out
+end
+-- The vault: a room through the arena's wall behind a gate; the chest in its middle.
+Sewer.VAULT_DEPTH = 34
+Sewer.VAULT = arenaPoint(Sewer.ARENA_R + Sewer.VAULT_DEPTH / 2 + 2, Sewer.VAULT_A)
+Sewer.VAULT_GATE = arenaPoint(Sewer.ARENA_R, Sewer.VAULT_A)
+
+-- Is (x, y, z) down in the sewer (the maze, the heart or the arena and vault)? margin: studs further.
+function Sewer.inside(x: number, y: number, z: number, margin: number?): boolean
+	local m = margin or 0
+	if y > Metro.Y - 7 + m or y < Sewer.ARENA_Y - 30 - m then
+		return false
+	end
+	local i, j = Sewer.toCell(x, z)
+	local pad = 0.5 + m / Sewer.CELL
+	if i >= -pad and j >= -pad and i <= Sewer.N - 1 + pad and j <= Sewer.N - 1 + pad then
+		return true
+	end
+	-- The vault reaches past the maze's edge.
+	return (x - Sewer.VAULT.x) ^ 2 + (z - Sewer.VAULT.z) ^ 2 < (Sewer.VAULT_DEPTH + m) ^ 2 and y < Sewer.FLOOR - 10
+end
+
+-- Is (x, y, z) down in the arena (or its vault)?
+function Sewer.inArena(x: number, y: number, z: number): boolean
+	if y > Sewer.ARENA_Y + Sewer.ARENA_H or y < Sewer.ARENA_Y - 30 then
+		return false
+	end
+	local a = Sewer.ARENA
+	if (x - a.x) ^ 2 + (z - a.z) ^ 2 < (Sewer.ARENA_R + 4) ^ 2 then
+		return true
+	end
+	return (x - Sewer.VAULT.x) ^ 2 + (z - Sewer.VAULT.z) ^ 2 < Sewer.VAULT_DEPTH ^ 2
+end
+
+-- ---- Looks --------------------------------------------------------------------------------------
+
+export type Look = { wall: string, wallM: string, rib: string, walk: string, walkM: string, kerb: string, water: string, pipe: string, pipeM: string, small: string, lamp: string }
+Sewer.LOOKS = {
+	brick = { wall = "#8a3e2b", wallM = "Brick", rib = "#6e2f22", walk = "#5f625d", walkM = "Cobblestone", kerb = "#8b8d86", water = "#2f9a6e", pipe = "#8a5530", pipeM = "CorrodedMetal", small = "#3f6f5a", lamp = "#ffb566" },
+	pipes = { wall = "#7d5a3a", wallM = "Brick", rib = "#5e4129", walk = "#56524a", walkM = "Cobblestone", kerb = "#857c6c", water = "#5d8f3a", pipe = "#9a5a2c", pipeM = "CorrodedMetal", small = "#b08a3a", lamp = "#ffc070" },
+	cistern = { wall = "#56656a", wallM = "Slate", rib = "#3f4c50", walk = "#4b5557", walkM = "Slate", kerb = "#7b878a", water = "#2a8592", pipe = "#4d6b70", pipeM = "Metal", small = "#6d7f84", lamp = "#9cf5d0" },
+} :: { [string]: Look }
+
+local function hash(a: number, b: number): number
+	local n = bit32.bxor(a * 73856093 % 4294967296, b * 19349663 % 4294967296)
+	n = bit32.bxor(n, bit32.rshift(n, 13))
+	n = (n * 1103515) % 4294967296
+	n = bit32.bxor(n, bit32.rshift(n, 16))
+	return n / 4294967296
+end
+Sewer.hash = hash
+
+local function shade(hex: string, k: number): string
+	local r, g, b = tonumber(string.sub(hex, 2, 3), 16) :: number, tonumber(string.sub(hex, 4, 5), 16) :: number, tonumber(string.sub(hex, 6, 7), 16) :: number
+	return string.format("#%02x%02x%02x", math.clamp(math.floor(r * k), 0, 255), math.clamp(math.floor(g * k), 0, 255), math.clamp(math.floor(b * k), 0, 255))
+end
+Sewer.shade = shade
+
+-- A writer of pieces in a frame: (cu, cv) the frame's middle in the city, turned `turn` (0: its a
+-- runs along +u, its l along +v; HALF_PI: a along -v, l along +u), y over the sewer's floor.
+local function frame(out: { Piece }, cu: number, cv: number, turn: number, base: number?)
+	local ca, sa = math.cos(turn), math.sin(turn)
+	local y0 = base or Sewer.FLOOR
+	return function(p: Piece, a: number, y: number, l: number)
+		-- local (a, l) -> city (u, v): the same turn as CFrame.Angles(0, turn, 0) on (x, z).
+		local u = cu + a * ca + l * sa
+		local v = cv - a * sa + l * ca
+		p.x, p.z = Metro.toWorld(u, v)
+		p.y = y0 + y
+		p.ry = (p.ry or 0) + turn + YAW
+		table.insert(out, p)
+		return p
+	end
+end
+Sewer.frame = frame
+
+-- A stretch of tunnel `len` long round the frame's l = 0: arched brick roof, walls, walkways with
+-- kerbs, the water channel, pipes along the walls.
+local function tunnel(put: any, look: Look, len: number, seed: number, pipes: string)
+	local H, S, C = Sewer.HALF, Sewer.SPRING, Sewer.CHANNEL
+	-- The roof: eight slats round a half circle, each a shade off the next.
+	local R = H + 0.5
+	local slat = 2 * R * math.sin(math.pi / 16) + 0.3
+	for k = 0, 7 do
+		local phi = (k + 0.5) * math.pi / 8
+		local tone = 0.9 + 0.2 * hash(seed, k)
+		put({ n = "Roof", s = "Block", w = slat, h = 1, d = len, rz = phi - HALF_PI, c = shade(look.wall, tone), m = look.wallM, solid = true, wall = true }, R * math.cos(phi), S + R * math.sin(phi), 0)
+	end
+	for _, side in { -1, 1 } do
+		put({ n = "Wall", s = "Block", w = 1, h = S + 2.4, d = len, c = look.wall, m = look.wallM, solid = true, wall = true }, side * (H + 0.5), (S - 2.4) / 2, 0)
+		-- A dark damp band low on the wall.
+		put({ n = "Damp", s = "Block", w = 0.1, h = 1.1, d = len, c = shade(look.wall, 0.55), m = look.wallM }, side * (H - 0.02), 0.55, 0)
+		put({ n = "Walkway", s = "Block", w = H - C - 0.2, h = 2.2, d = len, c = look.walk, m = look.walkM, solid = true }, side * (C + 0.2 + (H - C - 0.2) / 2), -1.1, 0)
+		put({ n = "Kerb", s = "Block", w = 0.5, h = 0.5, d = len, c = look.kerb, m = "Concrete", solid = true }, side * (C + 0.45), 0.05, 0)
+	end
+	put({ n = "Bed", s = "Block", w = C * 2 + 0.4, h = 0.4, d = len, c = "#1d2a26", m = "Slate", solid = true }, 0, -2.4, 0)
+	put({ n = "Water", s = "Block", w = C * 2, h = 0.25, d = len, c = look.water, m = "Glass", t = 0.18, refl = 0.12 }, 0, -1.15, 0)
+	-- Pipes run along the walls (cylinders: axis turned along the tunnel).
+	if pipes ~= "none" then
+		put({ n = "Pipe", s = "Cylinder", w = len, h = 1.6, d = 1.6, ry = HALF_PI, c = look.pipe, m = look.pipeM }, -(H - 1.4), 5.2, 0)
+		put({ n = "Pipe", s = "Cylinder", w = len, h = 0.7, d = 0.7, ry = HALF_PI, c = look.small, m = "Metal" }, -(H - 2.8), 7.5, 0)
+		if pipes == "more" then
+			put({ n = "Pipe", s = "Cylinder", w = len, h = 1.2, d = 1.2, ry = HALF_PI, c = shade(look.pipe, 0.85), m = look.pipeM }, H - 1.5, 4.6, 0)
+		else
+			put({ n = "Cable", s = "Cylinder", w = len, h = 0.45, d = 0.45, ry = HALF_PI, c = "#222628", m = "Plastic" }, H - 1.1, 4.4, 0)
+		end
+	end
+end
+
+-- Spandrels: fill the corners of a chamber's opening round a tunnel's arch, so you never see past
+-- it: the arch's line in two straight runs each side (0 to 45 and 45 to 90 degrees), wedges under
+-- each run and blocks over them, all in the chamber face's frame (`face`: the l of its middle).
+local function spandrels(put: any, look: Look, face: number)
+	local S, H = Sewer.SPRING, Sewer.HALF
+	local top = Sewer.CROWN + 0.6
+	local mx, my = H * math.cos(math.pi / 4), S + H * math.sin(math.pi / 4) -- the 45 degree point
+	for _, side in { -1, 1 } do
+		-- (Wedges: their slope runs along local z; turned so z points out along a, flipped so the
+		-- right angle sits up at the top: the slope follows the arch.)
+		put({ n = "Arch", s = "Wedge", w = 1, h = my - S, d = H - mx, ry = side * HALF_PI, rz = math.pi, c = look.wall, m = look.wallM, solid = true, wall = true }, side * (H + mx) / 2, (S + my) / 2, face)
+		put({ n = "Arch", s = "Wedge", w = 1, h = Sewer.CROWN - my, d = mx, ry = side * HALF_PI, rz = math.pi, c = look.wall, m = look.wallM, solid = true, wall = true }, side * mx / 2, (my + Sewer.CROWN) / 2, face)
+		put({ n = "Arch", s = "Block", w = H + 0.6 - mx, h = top - my, d = 1, c = look.wall, m = look.wallM, solid = true, wall = true }, side * (mx + H + 0.6) / 2, (my + top) / 2, face)
+		put({ n = "Arch", s = "Block", w = 0.6, h = my - S, d = 1, c = look.wall, m = look.wallM, solid = true, wall = true }, side * (H + 0.3), (S + my) / 2, face)
+		put({ n = "Springer", s = "Block", w = 1.0, h = 0.6, d = 1.3, c = look.rib, m = look.wallM }, side * (H + 0.1), S + 0.1, face)
+	end
+	put({ n = "Arch", s = "Block", w = mx * 2, h = top - Sewer.CROWN, d = 1, c = look.wall, m = look.wallM, solid = true, wall = true }, 0, (Sewer.CROWN + top) / 2, face)
+	-- A keystone at the crown.
+	put({ n = "Keystone", s = "Block", w = 1.6, h = 1.2, d = 1.3, c = look.rib, m = look.wallM }, 0, Sewer.CROWN + 0.1, face)
+end
+
+-- A caged lamp hanging at (a, y, l).
+local function lamp(put: any, look: Look, a: number, y: number, l: number, flicker: boolean)
+	put({ n = "Bulb", s = "Ball", w = 0.9, h = 0.9, d = 0.9, c = look.lamp, m = "Neon", lamp = { colour = look.lamp, range = 34, brightness = 1.6, flicker = flicker } }, a, y, l)
+	for k = 0, 3 do
+		local ang = k * HALF_PI + math.pi / 4
+		put({ n = "Cage", s = "Block", w = 0.1, h = 1.3, d = 0.1, c = "#2b3033", m = "Metal" }, a + math.cos(ang) * 0.6, y, l + math.sin(ang) * 0.6)
+	end
+	put({ n = "Cap", s = "Cylinder", w = 0.2, h = 1.5, d = 1.5, rz = HALF_PI, c = "#2b3033", m = "Metal" }, a, y + 0.75, l)
+	put({ n = "Chain", s = "Block", w = 0.12, h = Sewer.CROWN - y - 0.8, d = 0.12, c = "#2b3033", m = "Metal" }, a, (Sewer.CROWN + y + 0.8) / 2, l)
+end
+
+-- A cell's pieces (the heart's cells have none: client/Sewer builds the heart as one room).
+function Sewer.cell(i: number, j: number): { Piece }
+	local out: { Piece } = {}
+	if inHeart(i, j) then
+		return out
+	end
+	local look = Sewer.LOOKS[Sewer.zone(i, j)]
+	local cu, cv = Sewer.cellCity(i, j)
+	local seed = i * 31 + j * 7 + 3
+	local opens = {}
+	for _, d in DIRS do
+		opens[`{d[1]},{d[2]}`] = Sewer.isOpen(i, j, d[1], d[2])
+	end
+	-- (grid +i is city -u: a tunnel toward (di, dj) runs along city (-di, -dj).)
+	local pipes = if Sewer.zone(i, j) == "pipes" then "more" elseif Sewer.zone(i, j) == "cistern" and hash(seed, 9) < 0.5 then "none" else "some"
+	local straightU = opens["1,0"] and opens["-1,0"] and not opens["0,1"] and not opens["0,-1"]
+	local straightV = opens["0,1"] and opens["0,-1"] and not opens["1,0"] and not opens["-1,0"]
+	if straightU or straightV then
+		-- One tunnel straight through: along v (turn 0: l along +v) or along u (turn HALF_PI).
+		local put = frame(out, cu, cv, if straightU then HALF_PI else 0)
+		tunnel(put, look, Sewer.CELL, seed, pipes)
+		-- A wall lamp on every other straight, a pipe collar, sometimes a drain grate.
+		if hash(seed, 1) < 0.55 then
+			lamp(put, look, Sewer.HALF - 2.2, 7.2, 0, hash(seed, 2) < 0.25)
+		end
+		if pipes ~= "none" then
+			put({ n = "Collar", s = "Cylinder", w = 0.5, h = 2.0, d = 2.0, ry = HALF_PI, c = "#2f3436", m = "Metal" }, -(Sewer.HALF - 1.4), 5.2, 6)
+			put({ n = "Bracket", s = "Block", w = 1.4, h = 0.25, d = 0.35, c = "#2f3436", m = "Metal" }, -(Sewer.HALF - 0.5), 4.3, 6)
+		end
+		if hash(seed, 3) < 0.5 then
+			local side = if hash(seed, 4) < 0.5 then -1 else 1
+			put({ n = "Drain", s = "Block", w = 0.3, h = 1.8, d = 2.4, c = "#101513", m = "Metal" }, side * (Sewer.HALF - 0.05), 0.9, -7)
+			for k = -1, 1 do
+				put({ n = "Bar", s = "Block", w = 0.35, h = 1.8, d = 0.16, c = "#3b4246", m = "Metal" }, side * (Sewer.HALF - 0.1), 0.9, -7 + k * 0.7)
+			end
+			-- Slime spilling out of it.
+			put({ n = "Slime", s = "Block", w = Sewer.HALF - Sewer.CHANNEL - 0.6, h = 0.06, d = 1.4, c = look.water, m = "Glass", t = 0.3 }, side * (Sewer.CHANNEL + (Sewer.HALF - Sewer.CHANNEL) / 2), 0.03, -7)
+		end
+		return out
+	end
+	-- A chamber in the middle, a half tunnel out to each opening.
+	local W = Sewer.HALF + 0.5
+	local put = frame(out, cu, cv, 0)
+	put({ n = "Floor", s = "Block", w = W * 2, h = 2.4, d = W * 2, c = look.walk, m = look.walkM, solid = true }, 0, -1.2, 0)
+	put({ n = "Ceiling", s = "Block", w = W * 2 + 1, h = 1, d = W * 2 + 1, c = shade(look.wall, 0.9), m = look.wallM, solid = true, wall = true }, 0, Sewer.CROWN + 0.5, 0)
+	-- The water drops through an iron grate into a sump in the middle.
+	put({ n = "Sump", s = "Cylinder", w = 0.2, h = 4.6, d = 4.6, rz = HALF_PI, c = "#0d1311", m = "Slate" }, 0, 0.02, 0)
+	for k = -2, 2 do
+		put({ n = "Grate", s = "Block", w = 0.3, h = 0.16, d = 4.2 - math.abs(k) * 0.9, c = "#3b4246", m = "Metal" }, k * 0.8, 0.12, 0)
+	end
+	put({ n = "Grate", s = "Block", w = 4.2, h = 0.16, d = 0.3, c = "#3b4246", m = "Metal" }, 0, 0.14, 0)
+	-- Brick piers in the corners.
+	for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+		put({ n = "Pier", s = "Block", w = 1.4, h = Sewer.CROWN + 2.4, d = 1.4, c = look.rib, m = look.wallM, solid = true, wall = true }, c[1] * (W - 0.4), (Sewer.CROWN - 2.4) / 2, c[2] * (W - 0.4))
+	end
+	lamp(put, look, 0, 7.6, 0, hash(seed, 2) < 0.3)
+	for _, d in DIRS do
+		-- Side faces in the chamber's frame: city direction (-di, -dj) => (a, l) = (-di, -dj) at turn 0.
+		local da, dl = -d[1], -d[2]
+		local turn = if da ~= 0 then HALF_PI else 0
+		-- A frame whose l axis points out of this face: turn 0 (l = +v) or HALF_PI (l = +u).
+		local sign = if da ~= 0 then da else dl
+		local fput = frame(out, cu + da * (W + (Sewer.CELL / 2 - W) / 2), cv + dl * (W + (Sewer.CELL / 2 - W) / 2), turn)
+		if opens[`{d[1]},{d[2]}`] then
+			tunnel(fput, look, Sewer.CELL / 2 - W, seed + d[1] * 3 + d[2] * 5, pipes)
+			local face = frame(out, cu + da * W, cv + dl * W, turn)
+			spandrels(face, look, sign * -0.5)
+		else
+			local wput = frame(out, cu + da * (W + 0.5), cv + dl * (W + 0.5), turn)
+			wput({ n = "EndWall", s = "Block", w = W * 2, h = Sewer.CROWN + 3.4, d = 1, c = look.wall, m = look.wallM, solid = true, wall = true }, 0, (Sewer.CROWN + 1 - 2.4) / 2, 0)
+			wput({ n = "Damp", s = "Block", w = W * 2 - 2.8, h = 1.1, d = 0.1, c = shade(look.wall, 0.55), m = look.wallM }, 0, 0.55, -sign * 0.55)
+		end
+	end
+	-- Dead ends that hold nothing get a junk pile and a rat hole.
+	local maze = Sewer.maze()
+	local special = (i == 0 and j == 0)
+	for _, c in maze.valves do
+		special = special or (c[1] == i and c[2] == j)
+	end
+	for _, c in maze.ladders do
+		special = special or (c[1] == i and c[2] == j)
+	end
+	local n = 0
+	for _, o in opens do
+		if o then
+			n += 1
+		end
+	end
+	if n == 1 and not special then
+		local ou, ov = deadEnd(i, j)
+		local back = frame(out, cu - ou * (W - 2.6), cv - ov * (W - 2.6), math.atan2(ou, ov))
+		back({ n = "Barrel", s = "Cylinder", w = 3.2, h = 2.4, d = 2.4, rz = HALF_PI, c = "#2e5e3a", m = "Metal" }, -3.4, 1.6, 0)
+		back({ n = "Hoop", s = "Cylinder", w = 0.25, h = 2.5, d = 2.5, rz = HALF_PI, c = "#1f2a22", m = "Metal" }, -3.4, 2.6, 0)
+		back({ n = "Barrel", s = "Cylinder", w = 3.2, h = 2.4, d = 2.4, ry = 0.4, c = "#8a3a2a", m = "Metal" }, -2.2, 1.2, 1.6)
+		back({ n = "Crate", s = "Block", w = 2.6, h = 2.2, d = 2.6, ry = 0.3, c = "#7a5a3a", m = "WoodPlanks" }, 3.0, 1.1, -0.4)
+		back({ n = "Crate", s = "Block", w = 1.8, h = 1.6, d = 1.8, ry = -0.2, c = "#6d4f33", m = "WoodPlanks" }, 3.3, 3.0, -0.2)
+		back({ n = "Tyre", s = "Cylinder", w = 0.9, h = 2.6, d = 2.6, rz = HALF_PI, c = "#1b1b1b", m = "Rubber" }, 0.6, 0.45, -1.2)
+		back({ n = "RatHole", s = "Egg", w = 2.2, h = 1.6, d = 0.3, c = "#050707", m = "SmoothPlastic" }, 0.4, 0.8, -2.5)
+		for _, e in { -0.35, 0.35 } do
+			back({ n = "Eyes", s = "Ball", w = 0.18, h = 0.18, d = 0.18, c = "#ff3b30", m = "Neon" }, 0.4 + e, 0.9, -2.36)
+		end
+	end
+	return out
+end
+
+-- The cells within `reach` studs of world (x, z), as { i, j } (the heart's left out).
+function Sewer.cellsNear(x: number, z: number, reach: number): { { number } }
+	local fi, fj = Sewer.toCell(x, z)
+	local r = math.ceil(reach / Sewer.CELL) + 1
+	local out = {}
+	for i = math.max(0, math.floor(fi) - r), math.min(Sewer.N - 1, math.ceil(fi) + r) do
+		for j = math.max(0, math.floor(fj) - r), math.min(Sewer.N - 1, math.ceil(fj) + r) do
+			if not inHeart(i, j) and ((i - fi) ^ 2 + (j - fj) ^ 2) * Sewer.CELL * Sewer.CELL <= reach * reach then
+				table.insert(out, { i, j })
+			end
+		end
+	end
+	return out
+end
+
+-- The dark rock round everything: a box round the maze and arena, so no light or sky ever gets in
+-- and nothing past a wall shows through a gap. Its lid casts the sun's shadow.
+function Sewer.shell(): { Piece }
+	local out: { Piece } = {}
+	local cu, cv = Sewer.cellCity((Sewer.N - 1) / 2, (Sewer.N - 1) / 2)
+	local half = Sewer.CELL * Sewer.N / 2 + 26
+	local top = Metro.Y - 6
+	local bottom = Sewer.ARENA_Y - 6
+	local put = frame(out, cu, cv, 0, 0)
+	local rock = "#0c100f"
+	put({ n = "Rock", s = "Block", w = half * 2, h = 4, d = half * 2, c = rock, m = "Slate", solid = true, shadow = true }, 0, top - 2, 0)
+	put({ n = "Rock", s = "Block", w = half * 2, h = 4, d = half * 2, c = rock, m = "Slate", solid = true }, 0, bottom - 2, 0)
+	for _, s in { -1, 1 } do
+		put({ n = "Rock", s = "Block", w = 4, h = top - bottom, d = half * 2, c = rock, m = "Slate", solid = true, shadow = true }, s * half, (top + bottom) / 2, 0)
+		put({ n = "Rock", s = "Block", w = half * 2, h = top - bottom, d = 4, c = rock, m = "Slate", solid = true, shadow = true }, 0, (top + bottom) / 2, s * half)
+	end
+	return out
+end
+
+return Sewer
