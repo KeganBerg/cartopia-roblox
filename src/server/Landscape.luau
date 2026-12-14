@@ -21,6 +21,10 @@ local Landscape = {}
 local V = 4 -- a voxel's size
 local CHUNK = 32 -- voxels across a chunk (128 studs)
 local SAMPLE = 2 -- the shape is worked out every SAMPLE voxels (8 studs) and filled in between
+-- Roblox draws a column's surface about half a voxel above its filled height (measured in Studio,
+-- 2026-12-14: everything set on shared/Landscape's ground sank ~2 studs into it), so the fill
+-- stops that much lower and the drawn ground lies where Landscape.sample says.
+local SURFACE_LIFT = V / 2
 
 local MATERIALS: { [string]: Enum.Material } = {
 	Asphalt = Enum.Material.Asphalt,
@@ -160,7 +164,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 				if hi <= floor then
 					continue
 				end
-				local solid = math.clamp((h - lo) / V, 0, 1)
+				local solid = math.clamp((h - SURFACE_LIFT - lo) / V, 0, 1)
 				if solid > 0 then
 					-- The top two voxels are the surface's material; under that, rock (cuttings
 					-- show stone) except under roads, which sit on packed ground.
