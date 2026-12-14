@@ -742,6 +742,13 @@ function Landscape.fieldKind(x: number, z: number): (string, number, number)
 	return if kind < 0.3 then "pasture" elseif kind < 0.55 then "crop" elseif kind < 0.8 then "plough" else "rows", ix, iz
 end
 Landscape.FIELD_X, Landscape.FIELD_Z, Landscape.FIELD_MARGIN = FIELD_X, FIELD_Z, MARGIN
+-- A ploughed or row-crop field's stripes are STRIPE wide; they run along z (stripes follow on
+-- from each other along x) where rowsAcross says so, else along x. On a "rows" field the even
+-- stripes are the crop (LeafyGrass), the odd ones bare soil between.
+Landscape.STRIPE = 8
+function Landscape.rowsAcross(ix: number, iz: number): boolean
+	return hash(ix, iz, 93) < 0.5
+end
 function Landscape.fieldSlide(iz: number): number
 	return hash(iz, 0, 92) * FIELD_X
 end
@@ -756,7 +763,7 @@ function Landscape.field(x: number, z: number, season: string?): string
 	end
 	local kind = hash(ix, iz, 91)
 	local across = hash(ix, iz, 93) < 0.5
-	local stripe = math.floor((if across then x else z) / 8) % 2 == 0
+	local stripe = math.floor((if across then x else z) / Landscape.STRIPE) % 2 == 0
 	local winter = season == "winter"
 	if kind < 0.3 then
 		return if winter then "Snow" else "Grass"

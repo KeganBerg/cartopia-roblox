@@ -140,22 +140,99 @@ return function(test)
 		local FarmProps = require("../src/shared/FarmProps")
 		for _, kind in { "barn", "dairy", "windmill", "orchard", "hay" } do
 			for _, season in { "winter", "summer" } do
-				local near, mid = 0, 0
+				local near, mid, fine = 0, 0, 0
 				for _, p in FarmProps.pieces(kind, 7, season) do
 					assert(p.w > 0 and p.h > 0 and p.d > 0, `{kind} {p.n} has no size`)
 					assert(math.abs(p.u) < Landscape.YARD_W / 2 + 5, `{kind} {p.n} off the yard at u {p.u}`)
 					assert(p.v > -(Landscape.YARD_GAP + Landscape.YARD_D / 2) + Landscape.SHOULDER and p.v < Landscape.YARD_D / 2 + 5, `{kind} {p.n} off the yard at v {p.v}`)
-					if p.lod ~= "mid" then
+					if p.lod == "fine" then
+						fine += 1
+					elseif p.lod ~= "mid" then
 						near += 1
 					end
-					if p.lod ~= "near" then
+					if p.lod == "mid" or p.lod == "both" then
 						mid += 1
 					end
+					if p.s == "Ball" then
+						assert(p.w == p.h and p.h == p.d, `{kind} {p.n}: Roblox balls are round`)
+					elseif p.s == "Cylinder" then
+						assert(math.abs(p.h - p.d) < 1e-6, `{kind} {p.n}: Roblox cylinders are round`)
+					end
 				end
-				assert(near > 30 and near < 170, `{kind}: {near} near parts`)
+				assert(near > 120 and near < 260, `{kind}: {near} near parts`)
+				assert(fine < 320, `{kind}: {fine} close-up parts`)
 				assert(mid >= 3 and mid < 16, `{kind}: {mid} far parts`)
 			end
 		end
+	end)
+
+	test("landscape: farm vehicles and animals stand on the ground, not in it or over it", function()
+		local FarmProps = require("../src/shared/FarmProps")
+		-- How low a piece reaches (its corners turned as Roblox turns them).
+		local function bottom(p: any): number
+			local hw, hh, hd = p.w / 2, p.h / 2, p.d / 2
+			if p.s == "Cylinder" then
+				hh, hd = p.h / 2, p.h / 2
+			end
+			local lo = math.huge
+			for _, cx in { -hw, hw } do
+				for _, cy in { -hh, hh } do
+					for _, cz in { -hd, hd } do
+						-- rz about v, then rx about u (ry doesn't change height).
+						local cz_, sz_ = math.cos(p.rz or 0), math.sin(p.rz or 0)
+						local y1 = cx * sz_ + cy * cz_
+						local cxr, sxr = math.cos(p.rx or 0), math.sin(p.rx or 0)
+						local y2 = y1 * cxr - cz * sxr
+						lo = math.min(lo, p.y + y2)
+					end
+				end
+			end
+			return lo
+		end
+		for _, kind in { "tractor", "wagon", "cow", "sheep", "horse", "deer", "pig", "hen", "scarecrow", "bale", "mailbox" } do
+			local lo = math.huge
+			for _, p in FarmProps.gallery(kind, "summer") do
+				if p.s ~= "Ball" then
+					lo = math.min(lo, bottom(p))
+				else
+					lo = math.min(lo, p.y - p.h / 2)
+				end
+			end
+			assert(lo > -0.35 and lo < 0.15, `{kind} stands at {lo}`)
+		end
+		-- In a yard (sunk SINK into the ground) the tractor is lifted back up by SINK.
+		for _, p in FarmProps.pieces("barn", 7, "summer") do
+			if p.n == "Tyre" then
+				assert(p.y - p.h / 2 > FarmProps.SINK - 0.1, `tractor tyre at {p.y - p.h / 2}`)
+			end
+		end
+	end)
+
+	test("landscape: crops stand in the row fields' green stripes, on the ground, a few parts a cell", function()
+		local FarmProps = require("../src/shared/FarmProps")
+		local any = 0
+		for _, season in { "summer", "fall", "spring", "winter" } do
+			for ix = -60, 59, 5 do
+				for _, iz in { -58, -52, 45, 52 } do
+					local drawn = 0
+					for _, p in FarmProps.crops(Landscape, ix, iz, season) do
+						assert(season ~= "winter", "crops in winter")
+						if p.lod ~= "fine" then
+							drawn += 1
+						end
+						assert(Landscape.fieldKind(p.u, p.v) == "rows", `{p.n} off a row field at {p.u},{p.v}`)
+						assert(Landscape.road(p.u, p.v) > Landscape.SHOULDER, `{p.n} on a road`)
+						if p.n == "Crop" then
+							any += 1
+							local g = Landscape.sample(p.u, p.v).h
+							assert(math.abs(p.y - p.h / 2 - (g - 0.4)) < 1, `crop row at {p.y - p.h / 2} on ground {g}`)
+						end
+					end
+					assert(drawn < 260, `crop cell {ix},{iz}: {drawn} parts`)
+				end
+			end
+		end
+		assert(any > 50, `only {any} crop rows`)
 	end)
 
 	test("landscape: the fields' trees and animals stay off the roads, with a sane part count", function()
@@ -166,9 +243,17 @@ return function(test)
 			for _, iz in { -15, -14, -13, -11, 10, 12, 13, 14 } do
 				local pieces, herd = FarmProps.cell(Landscape, ix, iz, "summer")
 				cells += 1
-				total += #pieces
+				for _, p in pieces do
+					total += if p.lod == "fine" then 0 else 1
+				end
 				animals += #herd
-				assert(#pieces < 240, `cell {ix},{iz}: {#pieces} pieces`)
+				local drawn = 0
+				for _, p in pieces do
+					if p.lod ~= "fine" then
+						drawn += 1
+					end
+				end
+				assert(drawn < 260, `cell {ix},{iz}: {drawn} pieces`)
 				for _, p in pieces do
 					if p.n == "Pole" or p.n == "Crossarm" then
 						-- Telephone poles stand on the verge, just off the road.
