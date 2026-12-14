@@ -441,7 +441,7 @@ end
 -- A baked icon (IconImages.at: "coin", "bucks", "parts", "fuel", "car", "town", the garage's), size pixels square: vector
 -- art baked into one picture by tools/icons/build.mjs, so it stays smooth and centred at any size.
 -- Until that picture is uploaded, the coin is drawn with frames and the rest are emoji.
-local EMOJI = { bucks = "💎", parts = "⚙️", fuel = "⛽", car = "🚗", town = "🏙️", lock = "🔒", check = "✔", star = "⭐", heart = "❤", flag = "🏁", bolt = "⚡", trophy = "🏆" }
+local EMOJI = { bucks = "💎", parts = "⚙️", fuel = "⛽", car = "🚗", town = "🏙️", lock = "🔒", check = "✔", star = "⭐", heart = "❤", flag = "🏁", bolt = "⚡", trophy = "🏆", potion_lucky = "🧪", potion_super = "⚗️", potion_mega = "🔮", potion_miracle = "🌟" }
 function Icons.picture(kind: string, parent: Instance, size: number): GuiObject
 	local IconImages = require(ReplicatedStorage.Shared.IconImages) :: any
 	local at = IconImages.at[kind]

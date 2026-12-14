@@ -50,5 +50,9 @@ return {
 		check = Vector2.new(398, 398),
 		trophy = Vector2.new(530, 398),
 		crown = Vector2.new(662, 398),
+		potion_lucky = Vector2.new(794, 398),
+		potion_super = Vector2.new(2, 530),
+		potion_mega = Vector2.new(134, 530),
+		potion_miracle = Vector2.new(266, 530),
 	},
 }

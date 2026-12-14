@@ -400,7 +400,12 @@ local function luckCard(g: Instance, i: number, it: any, info: any, buy: (any) -
 	row:SetAttribute("Bob", true)
 	for k, e in list do
 		local cell = Ui.new("Frame", { Size = UDim2.fromOffset(size + 6, size + 26), BackgroundTransparency = 1, LayoutOrder = k, ZIndex = 4, Parent = row })
-		Ui.text({ Text = e.p.icon, TextSize = size, Size = UDim2.new(1, 0, 0, size), ZIndex = 4, Parent = cell })
+		-- The potion's own drawn picture (tools/icons), a touch bigger than the emoji it replaced
+		-- since the drawing keeps a margin for its outline and sparkles.
+		local pic = Icons.picture(`potion_{e.p.id}`, cell, size + 4) :: GuiObject
+		pic.AnchorPoint = Vector2.new(0.5, 0)
+		pic.Position = UDim2.new(0.5, 0, 0, -2)
+		pic.ZIndex = 4
 		Ui.text({ Text = `x{e.n}`, TextSize = 20, Position = UDim2.fromOffset(0, size), Size = UDim2.new(1, 0, 0, 24), ZIndex = 5, Stroke = 2, StrokeColor = LINE, Parent = cell })
 	end
 	if best then
