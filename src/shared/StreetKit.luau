@@ -107,6 +107,59 @@ function StreetKit.lamp(out: { Piece }, look: Look, u: number, v: number, y: num
 	end
 end
 
+-- Posters on the bus shelters' lit ad panels: the game's own places and invented brands.
+local ADS = {
+	{ "RACE AT\nCARTOPIA\nRACEWAY", "#d84315", "#ffffff" },
+	{ "TURBO\nCOLA", "#c62828", "#fff3e0" },
+	{ "TRY THE\nLUCKY\nROLL", "#6a1b9a", "#ffe082" },
+	{ "DRIFT\nNIGHTS", "#0d47a1", "#80deea" },
+	{ "FRESH\nFROM THE\nFARMS", "#2e7d32", "#fffde7" },
+	{ "MERIDIAN\nCITY ZOO", "#ef6c00", "#ffffff" },
+}
+
+-- A bus shelter at (u, v) on the furniture line, its open side to the street (turn as lamp's):
+-- a steel roof with the stop's name along its front, glass at the back, a lit ad panel at one
+-- end, a bench inside and the BUS STOP sign at the kerb. Reaches 1 toward the shops and 4 out
+-- toward the street from (u, v).
+StreetKit.SHELTER_LEN = 12
+function StreetKit.shelter(out: { Piece }, u: number, v: number, y: number, turn: number, name: string, seed: number)
+	local au, av = math.cos(turn), -math.sin(turn)
+	local tu, tv = -math.sin(turn), -math.cos(turn)
+	local function put(p: Piece, a: number, t: number)
+		p.u, p.v = u + au * a + tu * t, v + av * a + tv * t
+		p.ry = turn + (p.ry or 0)
+		p.lod = p.lod or "near"
+		table.insert(out, p)
+	end
+	local L, steel = StreetKit.SHELTER_LEN, "#2f3438"
+	local back, front = -0.8, 3.4
+	local mid = (back + front) / 2
+	put({ n = "ShelterRoof", s = "Block", y = y + 8.6, w = L + 0.6, h = 0.35, d = front - back + 1, c = steel, m = "Metal" }, 0, mid + 0.3)
+	put({ n = "ShelterRoofGlass", s = "Block", y = y + 8.36, w = L - 0.4, h = 0.12, d = front - back - 0.2, c = "#b9d3e0", m = "Glass", t = 0.4, lod = "fine" }, 0, mid + 0.3)
+	for _, a in { -L / 2 + 0.2, L / 2 - 0.2 } do
+		for _, t in { back, front } do
+			put({ n = "ShelterPost", s = "Block", y = y + 4.3, w = 0.28, h = 8.4, d = 0.28, c = steel, m = "Metal", solid = true }, a, t)
+		end
+	end
+	put({ n = "ShelterGlass", s = "Block", y = y + 4.7, w = L - 0.6, h = 6.2, d = 0.12, c = "#a9c7d6", m = "Glass", t = 0.55, solid = true }, 0, back)
+	put({ n = "ShelterRail", s = "Block", y = y + 1.6, w = L - 0.6, h = 0.18, d = 0.18, c = steel, m = "Metal", lod = "fine" }, 0, back + 0.05)
+	-- The end panel: a lit poster on both faces.
+	local ad = ADS[1 + seed % #ADS]
+	put({ n = "ShelterAdFrame", s = "Block", y = y + 4.4, w = 0.45, h = 6.6, d = front - back - 0.4, c = steel, m = "Metal", solid = true }, L / 2 - 0.2, mid)
+	put({ n = "ShelterAd", s = "Block", y = y + 4.4, w = front - back - 1, h = 5.9, d = 0.6, ry = HALF_PI, c = ad[2], m = "SmoothPlastic", text = ad[1], both = true, font = "Bangers", tc = ad[3], ts = "none", glow = true, pad = 0.06 }, L / 2 - 0.2, mid)
+	-- The stop's name along the roof's front.
+	put({ n = "ShelterName", s = "Block", y = y + 8.1, w = L - 1, h = 0.9, d = 0.12, c = "#163a63", m = "SmoothPlastic", text = name, font = "Oswald", tc = "#ffffff", ts = "none", pad = 0.08 }, 0, front + 0.2)
+	-- A bench along the back glass.
+	put({ n = "ShelterBench", s = "Block", y = y + 1.85, w = L - 4, h = 0.3, d = 1.3, c = "#8d6e63", m = "WoodPlanks", solid = true }, -1, back + 0.9)
+	for _, a in { -L / 2 + 2.6, L / 2 - 4.6 } do
+		put({ n = "ShelterBenchLeg", s = "Block", y = y + 0.85, w = 0.25, h = 1.7, d = 1, c = steel, m = "Metal", lod = "fine" }, a, back + 0.9)
+	end
+	-- The BUS STOP sign by the kerb, at the roof's upstream end.
+	put({ n = "BusStopPole", s = "Cylinder", y = y + 5, w = 10, h = 0.35, d = 0.35, rz = HALF_PI, c = "#8c969e", m = "Metal", solid = true }, -L / 2 - 1.5, front + 0.6)
+	-- (Its faces look along the kerb, to the bus coming.)
+	put({ n = "BusStopSign", s = "Block", y = y + 9.1, w = 1.6, h = 1.9, d = 0.12, ry = HALF_PI, c = "#163a63", m = "SmoothPlastic", text = "BUS\nSTOP", both = true, font = "Oswald", tc = "#ffffff", ts = "none", pad = 0.08 }, -L / 2 - 1.5, front + 0.6)
+end
+
 -- A festoon of bulbs hung across a street from (u0, v0) to (u1, v1), y over the lamp's foot at
 -- each end, sagging sag in the middle.
 function StreetKit.festoon(out: { Piece }, u0: number, v0: number, u1: number, v1: number, y: number, sag: number, seed: number)
