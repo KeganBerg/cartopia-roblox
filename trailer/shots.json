@@ -1,0 +1,40 @@
+{
+  "game": "Cartopia",
+  "title": "CARTOPIA",
+  "notes": "Filmed 2026-12-14 in a Studio solo playtest of place 82604390904451 on Windows. Real gameplay driven with Studio MCP keyboard/mouse input (W/Shift/Space/E/V, the game's own buttons); cinematic cameras were client-side RenderStepped scripts run only inside the playtest (nothing added to the place). Clips are 2078x1168 gdigrab captures of the 16:9 viewport, cleaned (Roblox's own top-left menu buttons painted out with delogo, the roll take's cursor covered) and scaled to 1920x1080p60 in clips/; raw takes in raw/.",
+  "record": { "preroll": 0, "tail": 0, "delay": 0 },
+  "shots": [
+    { "id": "hook_chase", "kind": "gameplay", "dur": 12, "what": "Hub stunt park: full throttle + boost up the Mega Ramp, over the crates, AIR 1.9s +226, chase cam, HUD on" },
+    { "id": "hook_orbit", "kind": "cinematic", "dur": 11, "what": "Same Mega Ramp run, orbiting camera, HUD off" },
+    { "id": "drift", "kind": "gameplay", "dur": 12, "what": "Stunt park drift (Space held + steer): tyre smoke and skid marks, HUD on" },
+    { "id": "race", "kind": "gameplay", "dur": 26, "what": "Campaign drag race vs Big Mike (lost): start lights, launch, shifts, FINISH arch" },
+    { "id": "race2", "kind": "gameplay", "dur": 20, "what": "Retry of the same race (lost again): start lights, side-by-side launch" },
+    { "id": "roll2", "kind": "gameplay", "dur": 42, "what": "Lucky Roll machine in the hub, 7 real pulls; best: Liberty Brawler, EPIC, 1 in 2.5K, NEW CAR (zoomed in on the panel)" },
+    { "id": "crane2", "kind": "cinematic", "dur": 14, "what": "Crane rising over Downtown Highvale at night, HUD off" },
+    { "id": "garage", "kind": "gameplay", "dur": 10, "what": "Cars garage (Cartopia Motors) turntable, Paint tab open; nothing bought or changed" },
+    { "id": "soccer", "kind": "gameplay", "dur": 14, "what": "Car Soccer: car shoves the giant ball into the ORANGE goal" }
+  ],
+  "edit": {
+    "size": [1920, 1080],
+    "fps": 60,
+    "font": "C:/Users/Kegan/CartopiaRoblox/trailer/fonts/LuckiestGuy-Regular.ttf",
+    "music": { "file": "C:/Users/Kegan/CartopiaRoblox/cartopia-roblox/audio/club/11-neon.mp3", "start": 88.0, "gain_db": -2, "fade_out": 1.2 },
+    "duck": [],
+    "loudness": -14,
+    "sequence": [
+      { "shot": "hook_chase", "in": 2.9, "out": 4.15, "speed": 1.25 },
+      { "shot": "hook_orbit", "in": 3.35, "out": 4.45, "speed": 0.5, "transition": { "type": "cut" } },
+      { "shot": "hook_chase", "in": 5.3, "out": 6.6, "speed": 1.0, "transition": { "type": "cut" } },
+      { "shot": "drift", "in": 3.6, "out": 7.0, "speed": 1.0, "transition": { "type": "whip", "dur": 0.2 } },
+      { "shot": "race2", "in": 1.6, "out": 4.9, "speed": 1.3, "transition": { "type": "dip", "dur": 0.2 } },
+      { "shot": "race2", "in": 4.9, "out": 6.3, "speed": 1.0, "transition": { "type": "cut" } },
+      { "shot": "race", "in": 14.15, "out": 14.95, "speed": 1.0, "transition": { "type": "cut" } },
+      { "shot": "roll2", "in": 18.5, "out": 20.9, "speed": 1.5, "transition": { "type": "whip", "dur": 0.2 } },
+      { "shot": "roll2", "in": 21.5, "out": 23.3, "speed": 1.0, "transition": { "type": "cut" } },
+      { "shot": "crane2", "in": 1.6, "out": 8.6, "speed": 1.8, "transition": { "type": "fade", "dur": 0.25 } },
+      { "shot": "garage", "in": 1.0, "out": 4.0, "speed": 1.0, "transition": { "type": "whip", "dur": 0.2 } },
+      { "shot": "soccer", "in": 1.8, "out": 5.0, "speed": 1.0, "transition": { "type": "whip", "dur": 0.2 } },
+      { "card": "title", "text": "CARTOPIA", "dur": 2.6, "bg_shot": "crane2", "bg_t": 7.5, "color": "#ffd23f", "stroke": "#1b2a4a", "transition": { "type": "flash", "dur": 0.3 } }
+    ]
+  }
+}
