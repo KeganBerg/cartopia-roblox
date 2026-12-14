@@ -175,9 +175,13 @@ local function go(t: Tower, index: number)
 	r.AssemblyLinearVelocity = Vector3.zero
 	r.CFrame = target
 	task.wait(0.15)
+	-- The lift's ding at your floor (client/PlaceSounds), or the game's chime if that can't play.
 	pcall(function()
-		local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
-		Sfx.notify()
+		local PlaceSounds = require(script.Parent:WaitForChild("PlaceSounds")) :: any
+		if not PlaceSounds.ding() then
+			local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
+			Sfx.notify()
+		end
 	end)
 	dip(1, 0.45)
 	busy = false
@@ -202,6 +206,11 @@ pick = function(t: Tower, label: string)
 			task.spawn(go, t, index)
 		end,
 	})
+end
+
+-- Whether you're up a tower (on a floor or the roof), not in its lobby or out in the street.
+function Lifts.up(): boolean
+	return here ~= nil
 end
 
 function Lifts.start()

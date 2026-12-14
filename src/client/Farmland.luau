@@ -227,6 +227,28 @@ local function pose(a: any, t: number): CFrame
 	return CFrame.lookAt(at, at + dir)
 end
 
+-- The field cells built round the player (for Farmland.animalsNear).
+local liveCells: { [number]: any } = {}
+
+-- The animals grazing in the fields within reach of p, drawn up close right now: { kind, at }
+-- (client/PlaceSounds calls the moos and baas from them). Birds aren't counted.
+function Farmland.animalsNear(p: Vector3, reach: number): { { kind: string, at: Vector3 } }
+	local out = {}
+	for _, c in liveCells do
+		if c.near and c.animals then
+			for _, a in c.animals do
+				if a.kind ~= "bird" then
+					local at = Vector3.new(a.x, a.y + 2, a.z)
+					if (at - p).Magnitude < reach then
+						table.insert(out, { kind = a.kind, at = at })
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+
 function Farmland.start()
 	task.spawn(function()
 		-- Only in the shared world (server/World sets its Reach).
@@ -281,6 +303,7 @@ function Farmland.start()
 		-- The fields' cells, made as the camera comes near and dropped once it's well away.
 		local CELL = FarmProps.CELL
 		local cells: { [number]: Farm } = {}
+		liveCells = cells
 		-- Farms and cells waiting to be built, by how far off they were asked for (see place).
 		local queue: { [Farm]: number } = {}
 		local function updateCells(eye: Vector3)
