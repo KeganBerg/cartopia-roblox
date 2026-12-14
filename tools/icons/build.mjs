@@ -143,11 +143,11 @@ const entry = { key: 'icons', name: `icons-${hash}`, file: 'icons.png' }
 // A white bar for the speedometer arcs (client/Arc): many of these, rotated and overlapping, make
 // one smooth band. Roblox draws a picture's own outline with jagged edges once it is rotated, so
 // the bar sits inside a clear border on every side and only its insides show: solid across the
-// middle half of its length (neighbours overlap end to end), and fading out over one to two screen
-// pixels along its long edges (wide enough that Roblox, sampling a shrunk picture, never skips it), which become the band's smooth inner and outer edges.
+// middle half of its length (neighbours overlap end to end), and fading out over about a screen
+// pixel along its long edges, which become the band's smooth inner and outer edges.
 const SOFT = 64
-const PAD = 1
-const FADE = 8
+const PAD = 2
+const FADE = 4
 const CORE = 0.5
 const px = Buffer.alloc(SOFT * SOFT * 4)
 const clamp = (v) => Math.max(0, Math.min(1, v))
