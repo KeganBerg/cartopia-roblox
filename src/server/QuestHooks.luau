@@ -12,7 +12,13 @@ QuestHooks.sink = nil :: ((number, string, number, boolean?) -> boolean)?
 
 local pending: { [number]: { [string]: number } } = {}
 
+-- Others that want every count too (server/Events): fn(userId, stat, n).
+QuestHooks.listeners = {} :: { (number, string, number) -> () }
+
 function QuestHooks.count(userId: number, stat: string, n: number?)
+	for _, fn in QuestHooks.listeners do
+		pcall(fn, userId, stat, n or 1)
+	end
 	local sink = QuestHooks.sink
 	if sink then
 		pcall(sink, userId, stat, n or 1, false)

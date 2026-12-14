@@ -53,12 +53,12 @@ export function apply(web) {
     data = data.slice(0, at) + `\n  ${MARK}\n  | ${ROLL_CARS.map((c) => `'${c.body}'`).join(' | ')}` + data.slice(at)
     const packFlag = '  pack?: boolean\n'
     must(data, packFlag, 'data.ts')
-    data = data.replace(packFlag, `${packFlag}  ${MARK}: only ever pulled from the Lucky Roll.\n  roll?: boolean\n`)
+    data = data.replace(packFlag, `${packFlag}  ${MARK}: only ever pulled from the Lucky Roll.\n  roll?: boolean\n  // An event's prize (roll is set too, so nothing sells it).\n  event?: boolean\n`)
     const carsAt = data.indexOf('export const CARS')
     if (carsAt < 0) throw new Error("rollcars: can't find CARS in data.ts")
     const close = data.indexOf('\n]\n', carsAt)
     if (close < 0) throw new Error("rollcars: can't find the end of CARS in data.ts")
-    const rows = ROLL_CARS.map((c) => `  { id: '${c.id}', name: ${JSON.stringify(c.name)}, body: '${c.body}', price: ${c.price}, unlockLevel: ${c.unlockLevel}, pack: true, roll: true, power: ${c.power}, grip: ${c.grip}, weight: ${c.weight}, skill: '${c.skill}', likes: ${JSON.stringify(c.likes).replaceAll('"', "'")}, colors: ${JSON.stringify(c.colors).replaceAll('"', "'")} },`)
+    const rows = ROLL_CARS.map((c) => `  { id: '${c.id}', name: ${JSON.stringify(c.name)}, body: '${c.body}', price: ${c.price}, unlockLevel: ${c.unlockLevel}, pack: true, roll: true,${c.event ? ' event: true,' : ''} power: ${c.power}, grip: ${c.grip}, weight: ${c.weight}, skill: '${c.skill}', likes: ${JSON.stringify(c.likes).replaceAll('"', "'")}, colors: ${JSON.stringify(c.colors).replaceAll('"', "'")} },`)
     data = data.slice(0, close) + `\n  ${MARK}\n${rows.join('\n')}` + data.slice(close)
     write('game/data.ts', data)
   }

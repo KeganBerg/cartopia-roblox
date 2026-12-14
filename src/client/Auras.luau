@@ -541,6 +541,70 @@ Auras.LOOKS = {
 		},
 		trail = { width = 5, life = 2, colors = { "#ffffff", "#ff4dff", "#4dd9ff" } },
 	},
+	-- The weekly events' auras (shared/EventDefs, server/Events): each week's theme gives its own
+	-- at 1,500 points. Never rolled.
+	ev_inferno = {
+		colors = { "#ffe066", "#ff3d00" },
+		blurb = "Inferno Rush: a whirl of fire and rising embers",
+		icon = EMBER,
+		emit = {
+			{ at = V(0, -2.4, 0), tex = FIRE, rate = 9, life = { 0.5, 0.8 }, speed = { 1.5, 2.5 }, spread = 25, size = { 1.3, 0.3 }, light = 0.8, colors = { "#ffd166", "#ff3d00" } },
+			{ at = V(0, -2.4, 0), tex = EMBER, rate = 16, life = { 1.2, 1.8 }, speed = { 2, 4 }, spread = 45, size = { 0.45, 0.12 }, accel = V(0, 3.5, 0), drag = 0.6, light = 0.9, colors = { "#fff1a8", "#ffb02e", "#ff4d00" } },
+			flatRing(FEET + 0.06, 2.4, { "#ff8a1a" }, 0.9),
+			disc({ "#ff5a00" }, 7, 0.7),
+		},
+		rings = { { y = FEET + 0.05, r = 2.4, width = 0.35, colors = { "#ffe066", "#ff2d00" } } },
+		orbits = {
+			{ n = 2, r = 2.2, y = -1.8, speed = 0.9, tilt = 8, emit = comet({ "#ffe08a", "#ff5a00" }, 1, 0.9) },
+			{ n = 2, r = 1.7, y = 1.2, speed = -0.7, tilt = -8, emit = comet({ "#fff1a8", "#ff7a1a" }, 0.8, 0.9) },
+		},
+		trail = { width = 3, life = 0.9, colors = { "#ffe066", "#ff2d00" } },
+	},
+	ev_storm = {
+		colors = { "#e3f2ff", "#2f6bff" },
+		blurb = "Storm Surge: lightning crackling all round you",
+		icon = ARC,
+		emit = {
+			{ at = V(0, 0, 0), tex = ARC, rate = 9, life = { 0.1, 0.18 }, speed = { 0, 0 }, size = { 3.4, 3.8 }, light = 1, spin = 1, colors = { "#ffffff", "#8fc8ff" }, locked = true },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 3, life = { 0.5, 0.8 }, speed = { 0, 0 }, size = { 5.5, 6.5 }, light = 0.6, colors = { "#5c8dff" }, locked = true },
+			{ at = V(0, 0, 0), tex = STAR, rate = 10, life = { 0.4, 0.7 }, speed = { 3, 6 }, spread = 180, size = { 0.35, 0.05 }, drag = 2, light = 0.9, colors = { "#ffffff", "#9fd4ff" } },
+			disc({ "#3f8cff" }, 7, 0.7),
+		},
+		rings = { { y = FEET + 0.1, r = 2.5, width = 0.22, colors = { "#e3f2ff", "#2f6bff" }, spin = 0.6 } },
+		bolts = { n = 3, r = 2.5, colors = { "#ffffff", "#7fb4ff" } },
+		orbits = { { n = 3, r = 2.4, y = 0, speed = 1.1, tilt = 18, emit = comet({ "#e3f2ff", "#4aa8ff" }, 0.8, 1) } },
+		trail = { width = 3, life = 0.7, colors = { "#e3f2ff", "#2f6bff" } },
+	},
+	ev_frost = {
+		colors = { "#ffffff", "#3aa0ff" },
+		blurb = "Frostbite Frenzy: a blizzard of snowflakes and ice",
+		icon = SNOW,
+		emit = {
+			{ at = V(0, 3.4, 0), tex = SNOW, rate = 9, life = { 2.4, 3 }, speed = { 0.3, 0.8 }, spread = 70, size = { 0.5, 0.4 }, accel = V(0, -1.4, 0), spin = 60, light = 0.5, colors = { "#ffffff", "#c8ecff" } },
+			{ at = V(0, FEET + 0.2, 0), tex = SHARD, rate = 5, life = { 0.8, 1.2 }, speed = { 1, 2 }, spread = 30, size = { 0.6, 0.2 }, light = 0.7, colors = { "#e8f8ff", "#7fd8ff" } },
+			{ at = V(0, FEET + 0.1, 0), tex = WISP, rate = 1.5, life = { 1.4, 1.8 }, speed = { 0.01, 0.01 }, size = { 5, 6.5 }, light = 0.3, colors = { "#e8f8ff" }, locked = true, flat = true, spin = 200 },
+			disc({ "#7fd8ff" }, 7, 0.6),
+		},
+		rings = { { y = FEET + 0.1, r = 2.4, width = 0.25, colors = { "#ffffff", "#3aa0ff" } } },
+		orbits = { { n = 3, r = 2.3, y = 0.5, speed = 0.45, tilt = 12, emit = { { at = V(0, 0, 0), tex = SNOW, rate = 5, life = { 0.8, 1.1 }, speed = { 0, 0.3 }, spread = 180, size = { 0.45, 0.2 }, spin = 90, light = 0.6, colors = { "#ffffff", "#bfe9ff" } } } } },
+		trail = { width = 3, life = 0.9, colors = { "#ffffff", "#3aa0ff" } },
+	},
+	ev_starfall = {
+		colors = { "#ffe6a0", "#a64dff" },
+		blurb = "Starfall Fortune: shooting stars round a ring of light",
+		icon = STAR,
+		emit = {
+			{ at = V(0, 0, 0), tex = STAR, rate = 10, life = { 1, 1.5 }, speed = { 0.5, 1.2 }, spread = 180, size = { 0.45, 0.45 }, sizeKeys = TWINKLE, light = 0.9, colors = { "#ffffff", "#ffe6a0" } },
+			{ at = V(0, 4, 0), tex = STAR, rate = 4, life = { 1.2, 1.6 }, speed = { 4, 6 }, spread = 25, size = { 0.5, 0.1 }, accel = V(0, -6, 0), light = 1, colors = { "#ffffff", "#d7a6ff" } },
+			{ at = V(0, FEET, 0), tex = NEBULA, rate = 2, life = { 2.2, 2.8 }, speed = { 0.01, 0.01 }, size = { 6, 8 }, spin = 40, light = 0.7, colors = { "#a64dff", "#ff4ab0" }, locked = true, flat = true },
+		},
+		rings = {
+			{ y = 0.2, r = 2.8, width = 0.16, colors = { "#ffe6a0", "#a64dff" }, tilt = 24, spin = 0.3 },
+			{ y = 0.5, r = 3.2, width = 0.12, colors = { "#ffb8f0", "#7c4dff" }, tilt = -28, spin = -0.22 },
+		},
+		orbits = { { n = 2, r = 2.8, y = 0.2, speed = 0.4, tilt = 24, emit = comet({ "#ffe6a0", "#a64dff" }, 0.9, 0.9) } },
+		trail = { width = 3.2, life = 1, colors = { "#ffe6a0", "#a64dff" } },
+	},
 } :: { [string]: Look }
 
 -- Flame Ring's flames: eight standing evenly round the ring.

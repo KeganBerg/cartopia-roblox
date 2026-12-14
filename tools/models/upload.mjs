@@ -102,8 +102,11 @@ const iconList = existsSync(join(ICON_DIR, 'list.json')) ? JSON.parse(readFileSy
 // The auras' particle pictures (tools/auratex/build.mjs).
 const AURA_DIR = join(ROOT, 'build/auratex')
 const auraList = existsSync(join(AURA_DIR, 'list.json')) ? JSON.parse(readFileSync(join(AURA_DIR, 'list.json'), 'utf8')) : []
+// The event trophies' animated pictures (tools/trophies/build.mjs).
+const TROPHY_DIR = join(ROOT, 'build/trophies')
+const trophyList = existsSync(join(TROPHY_DIR, 'list.json')) ? JSON.parse(readFileSync(join(TROPHY_DIR, 'list.json'), 'utf8')) : []
 // Textures and pictures share assets.json with the packs, as "texture:<name>", "splash:<name>",
-// "sky:<name>", "callcard:<name>", "icons:<name>" and "auratex:<name>".
+// "sky:<name>", "callcard:<name>", "icons:<name>", "auratex:<name>" and "trophy:<name>".
 const packs = [
   ...JSON.parse(readFileSync(join(GLB_DIR, 'packs.json'), 'utf8')).map((p) => ({ ...p, path: join(GLB_DIR, p.file) })),
   ...texList.map((t) => ({ name: `texture:${t.name}`, path: join(TEX_DIR, t.file), image: true })),
@@ -112,6 +115,7 @@ const packs = [
   ...cardList.map((t) => ({ name: `callcard:${t.name}`, path: join(CARD_DIR, t.file), image: true })),
   ...iconList.map((t) => ({ name: `icons:${t.name}`, path: join(ICON_DIR, t.file), image: true })),
   ...auraList.map((t) => ({ name: `auratex:${t.name}`, path: join(AURA_DIR, t.file), image: true })),
+  ...trophyList.map((t) => ({ name: `trophy:${t.name}`, path: join(TROPHY_DIR, t.file), image: true })),
 ]
 // The game's music and sounds (tools/audio/build.mjs), as "audio:<file>:<hash>". Roblox caps
 // how many sounds an account uploads a month, so they go up after everything else, the effects and

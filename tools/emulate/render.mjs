@@ -78,6 +78,16 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
     const file = join(ROOT, 'build/callcards', key.slice(9) + '.png')
     if (existsSync(file)) images[key] = 'data:image/png;base64,' + readFileSync(file).toString('base64')
   }
+  // The event trophies' frame sheets (tools/trophies/build.mjs), as "trophy:<kind>-<grade>".
+  const findTrophies = (n) => {
+    if (!n || typeof n !== 'object') return
+    if (typeof n.image?.key === 'string' && n.image.key.startsWith('trophy:') && !images[n.image.key]) {
+      const file = join(ROOT, 'build/trophies', n.image.key.slice(7) + '.png')
+      if (existsSync(file)) images[n.image.key] = 'data:image/png;base64,' + readFileSync(file).toString('base64')
+    }
+    for (const v of Object.values(n)) if (v && typeof v === 'object') findTrophies(v)
+  }
+  findTrophies(gui)
   // The HUD's currency icons (tools/icons/build.mjs), as "icons:<file>", with the sheet's size
   // (read from the PNG header) since it isn't 1024 square.
   const imageSize = {}

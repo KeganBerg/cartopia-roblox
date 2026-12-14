@@ -191,6 +191,9 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 					if not meetOn or not b.owner or b.owner == voter.UserId then
 						return
 					end
+					if votes[voter.UserId] ~= b.owner then
+						QuestHooks.count(voter.UserId, "meetVotes", 1)
+					end
 					votes[voter.UserId] = b.owner
 					remote:FireClient(voter, { op = "toast", text = `❤ You voted for {b.name}'s car!` })
 				end)
@@ -362,6 +365,9 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 		for _, e in events do
 			if e.op == "count" then
 				joined(player, "gp")
+			elseif e.op == "done" and e.race then
+				-- A Grand Prix finished (shared/EventDefs, Inferno Rush).
+				QuestHooks.count(player.UserId, "hubGP", 1)
 			end
 			trial:FireClient(player, e)
 		end
@@ -539,6 +545,7 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 					local target = model and Players:GetPlayerFromCharacter(model)
 					if target and target ~= b.by and canFight(target) and b.by.Parent then
 						hits[b.by.UserId] = (hits[b.by.UserId] or 0) + 1
+						QuestHooks.count(b.by.UserId, "snowHits", 1)
 						firstHit[b.by.UserId] = firstHit[b.by.UserId] or t
 						remote:FireClient(target, { op = "splat", by = b.by.DisplayName })
 						remote:FireClient(b.by, { op = "hit", name = target.DisplayName, score = hits[b.by.UserId] })
