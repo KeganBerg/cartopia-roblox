@@ -24,6 +24,8 @@ local TownCamera = require(script.Parent.Parent.TownCamera)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 
 local Warp = {}
+-- Opens the "Where to?" picker (set once the HUD's button is built).
+Warp.open = function() end
 
 local RADIUS = 16 -- how close to a pad's middle counts as on it (its disc is 18 across)
 -- How far from a pad's middle to step before it can open again: just off its disc (it was 26, a
@@ -634,6 +636,9 @@ function Warp.start(ctx: any)
 	local _, face = Ui.button({ Name = "WarpButton", Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(tile, tile), Parent = holder }, "friends", pick, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6 })
 	local spin = Ui.text({ Name = "Icon", Text = "🌀", TextSize = 32, Size = UDim2.fromScale(1, 1), Parent = face })
 	face:SetAttribute("Tip", "Warp")
+	-- (What the "warp" tip pulses, client/Popups/Tips; its Show me opens the picker.)
+	face:SetAttribute("Tut", "warp")
+	Warp.open = pick
 	if ctx.column then
 		ctx.column(holder, 4)
 	end
