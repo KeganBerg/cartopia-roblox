@@ -1,6 +1,7 @@
 --!strict
 -- Towns of players who aren't in this server (offline, or playing on another server), built
--- read-only on a spare plot so friends and crewmates can drive over and look round.
+-- read-only on a spare plot so anyone who presses Visit on them can look round it (shown from
+-- above, one plot, as their own town view: client/Popups/Visit, TownCamera.setFocus).
 --
 -- This keeps the bookkeeping only: which away town is on which plot, when someone last stood on
 -- it, and which plot a new one (or a joining player) gets. server/init builds and clears the
@@ -17,6 +18,8 @@ AwayTowns.__index = AwayTowns
 AwayTowns.MAX = 4
 -- An away town nobody has stood on for this long (seconds) is cleared.
 AwayTowns.IDLE = 3 * 60
+-- One somebody stood on this recently (seconds) is in use: a new one never clears it.
+AwayTowns.BUSY = 20
 
 export type Entry = { userId: number, plot: number, at: number, view: any? }
 export type AwayTowns = typeof(setmetatable({} :: { now: () -> number, byPlot: { [number]: Entry } }, AwayTowns))
@@ -51,7 +54,7 @@ end
 
 -- Where a new away town goes: the first plot no player owns and no away town is on, or the plot
 -- of the away town left alone longest when there are already MAX of them (returned as evict, to
--- clear first). nil when every plot is a player's.
+-- clear first). nil when every plot is a player's, or all MAX are in use.
 function AwayTowns.pick(self: AwayTowns, plots: number, owned: (number) -> boolean): (number?, Entry?)
 	if self:count() < AwayTowns.MAX then
 		for i = plots - 1, 0, -1 do
@@ -61,9 +64,11 @@ function AwayTowns.pick(self: AwayTowns, plots: number, owned: (number) -> boole
 			end
 		end
 	end
+	-- Never one somebody is looking round right now (touched within BUSY seconds).
 	local oldest: Entry? = nil
+	local t = self.now()
 	for _, e in self.byPlot do
-		if not oldest or e.at < oldest.at then
+		if t - e.at >= AwayTowns.BUSY and (not oldest or e.at < oldest.at) then
 			oldest = e
 		end
 	end
@@ -72,6 +77,25 @@ function AwayTowns.pick(self: AwayTowns, plots: number, owned: (number) -> boole
 	end
 	return nil, nil
 end
+
+-- What a peek at their save (pcall(Saves.peek)) gives to show: the save, or why not ("no town":
+-- they never played; "couldn't load": the read failed or the save isn't a town). Nothing that
+-- isn't a real town is ever opened, so no blank town is built in its place.
+function AwayTowns.usable(ok: boolean, save: any): (any?, string?)
+	if not ok then
+		return nil, "couldn't load"
+	end
+	if save == nil then
+		return nil, "no town"
+	end
+	if type(save) ~= "table" or type(save.level) ~= "number" or type(save.buildings) ~= "table" then
+		return nil, "couldn't load"
+	end
+	return save, nil
+end
+
+-- How long a visit waits for their save to be read (seconds) before saying to try again.
+AwayTowns.WAIT = 15
 
 function AwayTowns.add(self: AwayTowns, userId: number, plot: number, view: any?): Entry
 	local e: Entry = { userId = userId, plot = plot, at = self.now(), view = view }
