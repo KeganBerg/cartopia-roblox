@@ -62,11 +62,13 @@ local DAY = key({ sun = "#ffd9a2", sunIntensity = 1.8, sky = "#cfd2ea", ground =
 -- DUSK is a notch softer than the web's for Roblox (sun #ff9a50 at 1.85, bloom 0.85): its strong
 -- orange sun and glow washed the whole view gold and turned light ground near white.
 local DUSK = key({ sun = "#ffb478", sunIntensity = 1.5, sky = "#b890c8", ground = "#74563e", hemi = 0.52, env = 0.3, exposure = 0.93, contrast = 1.07, saturation = 1.0, vibrance = 0.12, highlights = { 0.05, 0.02, -0.025 }, bloom = 0.5, threshold = 0.85 })
--- NIGHT is lifted for Roblox: at the web's own numbers (moon 0.38, saturation 0.6) Roblox's light
--- left the town near black for the nine minutes of every twenty that are night, and a winter
--- blizzard on top blacked it out. The moon here is brighter and the colour stays, so the town
--- still reads as night (blue light, lamps glowing) but you can see it.
-local NIGHT = key({ sun = "#a4a8f0", sunIntensity = 0.95, sky = "#7478c8", ground = "#3a3450", hemi = 0.62, env = 0.25, exposure = 1.1, contrast = 1.05, saturation = 0.8, vibrance = 0.05, highlights = { 0.09, 0.04, -0.03 }, bloom = 0.9, threshold = 0.75 })
+-- NIGHT is a moonlit night for Roblox. The web's own numbers (moon 0.38, saturation 0.6) left
+-- the town near black for the nine minutes of every twenty that are night, and a winter blizzard
+-- on top blacked it out; but the lift that fixed that (moon 0.95, a bright blue fill) made snowy
+-- roofs and ground read almost like day (Kegan, 2026-12-14: "shouldn't it be darker?"). So the
+-- moon is dimmer and bluer and the fill a deep navy: the town stays readable, but the lit windows,
+-- street lamps and neon are what stand out.
+local NIGHT = key({ sun = "#94a2f0", sunIntensity = 0.5, sky = "#4c5698", ground = "#1c2034", hemi = 0.45, env = 0.2, exposure = 0.95, contrast = 1.08, saturation = 0.85, vibrance = 0.05, highlights = { 0.09, 0.04, -0.03 }, bloom = 1.0, threshold = 0.7 })
 
 -- look.ts SEASON_NUDGE: the season's sun colour and how strongly it shows by day.
 local NUDGE = {
