@@ -44,6 +44,9 @@ async function report() {
   // The owner's view also says whether moderation has passed the icon.
   const icon = await get(`${API}/game-icon/games/${GAME}`).then((r) => JSON.stringify(r.data), (err) => err.message)
   console.log(`Icon (owner view): ${icon}`)
+  // The owner's view of the game page thumbnails, with each one's moderation state.
+  const shots = await get(`${API}/game-thumbnails/games/${GAME}/language-codes/en/images`).then((r) => JSON.stringify(r.data ?? r), (err) => err.message)
+  console.log(`Thumbnails (owner view): ${shots}`)
 }
 
 await report()
