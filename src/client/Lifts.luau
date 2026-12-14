@@ -21,6 +21,8 @@ local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local Floors = require(Shared:WaitForChild("Floors")) :: any
 local Interiors = require(Shared:WaitForChild("Interiors")) :: any
 
+local InsidePeople = require(script.Parent:WaitForChild("InsidePeople"))
+
 local Lifts = {}
 
 type Tower = { unit: any, yaw: number, base: number, top: number, segs: { { number } }, floors: { any }? }
@@ -101,6 +103,227 @@ local function prompt(part: BasePart, t: Tower, label: string)
 	p.Parent = part
 end
 
+-- The floor counter while you ride: the floors you pass tick by in the middle of the dark screen.
+local counter: TextLabel? = nil
+local function count(labels: { string }, time: number)
+	local f = fade
+	if not f then
+		return
+	end
+	if not counter then
+		local l = Instance.new("TextLabel")
+		l.Name = "Floor"
+		l.BackgroundTransparency = 1
+		l.AnchorPoint = Vector2.new(0.5, 0.5)
+		l.Position = UDim2.fromScale(0.5, 0.5)
+		l.Size = UDim2.fromScale(0.5, 0.22)
+		l.Text = ""
+		l.TextScaled = true
+		l.TextColor3 = Color3.fromHex("#ffe082")
+		l.FontFace = Font.fromEnum(Enum.Font.LuckiestGuy)
+		local size = Instance.new("UITextSizeConstraint")
+		size.MaxTextSize = 120
+		size.Parent = l
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = 3
+		stroke.Color = Color3.fromHex("#3e2723")
+		stroke.Parent = l
+		l.Parent = f
+		counter = l
+	end
+	local l = counter :: TextLabel
+	local stroke = l:FindFirstChildOfClass("UIStroke")
+	l.TextTransparency = 0
+	if stroke then
+		stroke.Transparency = 0
+	end
+	local step = math.max(0.07, time / math.max(1, #labels))
+	for _, label in labels do
+		l.Text = label
+		task.wait(step)
+	end
+end
+local function hideCount()
+	local l = counter
+	if not l then
+		return
+	end
+	local info = TweenInfo.new(0.2, Enum.EasingStyle.Sine)
+	TweenService:Create(l, info, { TextTransparency = 1 }):Play()
+	local stroke = l:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		TweenService:Create(stroke, info, { Transparency = 1 }):Play()
+	end
+	task.wait(0.2)
+end
+
+-- The labels from floor index a to b, the lobby being "G".
+local function between(t: Tower, a: number, b: number): { string }
+	local list = floorsOf(t)
+	local out = {}
+	local step = if b >= a then 1 else -1
+	for i = a, b, step do
+		table.insert(out, if i == 0 then "G" else list[i].label)
+	end
+	return out
+end
+
+-- The lift you step out of opens: its two doors slide apart onto the lit car behind, stay open a
+-- moment and slide shut. (The doors of the pair nearest where you stand, in the floor or lobby.)
+local function open(container: Instance, near: Vector3): boolean
+	local doors: { BasePart } = {}
+	local frames: { BasePart } = {}
+	for _, d in container:GetDescendants() do
+		if d:IsA("BasePart") then
+			if d.Name == "LiftDoor" then
+				table.insert(doors, d)
+			elseif d.Name == "LiftFrame" then
+				table.insert(frames, d)
+			end
+		end
+	end
+	local best: BasePart?, far = nil, math.huge
+	for _, fr in frames do
+		local dist = (fr.Position - near).Magnitude
+		if dist < far then
+			best, far = fr, dist
+		end
+	end
+	if not best or far > 14 then
+		return false
+	end
+	local fr = best :: BasePart
+	local pair: { BasePart } = {}
+	for _, d in doors do
+		local p = fr.CFrame:PointToObjectSpace(d.Position)
+		if math.abs(p.X) < fr.Size.X / 2 and math.abs(p.Z) < 1 then
+			table.insert(pair, d)
+		end
+	end
+	if #pair == 0 then
+		return false
+	end
+	-- The car: a warm lit panel just in front of the frame, hidden inside the shut doors.
+	local out = if fr.CFrame:PointToObjectSpace(pair[1].Position).Z >= 0 then 1 else -1
+	local car = Instance.new("Part")
+	car.Name = "LiftCar"
+	car.Anchored = true
+	car.CanCollide = false
+	car.CanQuery = false
+	car.CanTouch = false
+	car.CastShadow = false
+	car.Material = Enum.Material.SmoothPlastic
+	car.Color = Color3.fromHex("#f3e2c4")
+	car.Size = Vector3.new(pair[1].Size.X * 2, pair[1].Size.Y, 0.04)
+	local mid = fr.CFrame:PointToObjectSpace(pair[1].Position)
+	car.CFrame = fr.CFrame * CFrame.new(0, mid.Y, out * (fr.Size.Z / 2 + 0.03))
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromHex("#ffe0b2")
+	light.Brightness = 0.8
+	light.Range = 9
+	light.Shadows = false
+	light.Parent = car
+	car.Parent = fr.Parent
+	local shut: { [BasePart]: CFrame } = {}
+	local slide = TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	for _, d in pair do
+		shut[d] = d.CFrame
+		local side = if fr.CFrame:PointToObjectSpace(d.Position).X >= 0 then 1 else -1
+		local move = fr.CFrame:VectorToWorldSpace(Vector3.new(side * (d.Size.X - 0.1), 0, 0))
+		TweenService:Create(d, slide, { CFrame = d.CFrame + move }):Play()
+	end
+	task.delay(3.2, function()
+		local close = TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+		for d, cf in shut do
+			if d.Parent then
+				TweenService:Create(d, close, { CFrame = cf }):Play()
+			end
+		end
+		task.wait(0.85)
+		car:Destroy()
+	end)
+	return true
+end
+
+-- The roof's telescope: look through it out over the skyline, drag to look around; jump, walk
+-- off or press E again to stop.
+local looking = false
+local function telescope(part: BasePart, frame: CFrame)
+	local p = Instance.new("ProximityPrompt")
+	p.ActionText = "Look"
+	p.ObjectText = "Telescope"
+	p.KeyboardKeyCode = Enum.KeyCode.E
+	p.HoldDuration = 0
+	p.MaxActivationDistance = 7
+	p.RequiresLineOfSight = false
+	p.Triggered:Connect(function()
+		if looking or busy then
+			return
+		end
+		local r = root()
+		local hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
+		if not r or not hum then
+			return
+		end
+		looking = true
+		p.Enabled = false
+		local UserInputService = game:GetService("UserInputService")
+		local cam = workspace.CurrentCamera
+		local was = { cam.CameraType, cam.FieldOfView }
+		-- Out over the city, away from the middle of the roof.
+		local off = frame:PointToObjectSpace(part.Position)
+		local out = frame:VectorToWorldSpace(Vector3.new(off.X, 0, off.Z))
+		if out.Magnitude < 0.1 then
+			out = frame.LookVector
+		end
+		local yaw0 = math.atan2(-out.X, -out.Z)
+		local yaw, pitch = yaw0, -0.12
+		local eye = part.Position + Vector3.new(0, 1.2, 0)
+		cam.CameraType = Enum.CameraType.Scriptable
+		local zoom = TweenService:Create(cam, TweenInfo.new(0.6, Enum.EasingStyle.Sine), { FieldOfView = 22 })
+		zoom:Play()
+		local from = r.Position
+		local conns: { RBXScriptConnection } = {}
+		local function stop()
+			if not looking then
+				return
+			end
+			looking = false
+			for _, c in conns do
+				c:Disconnect()
+			end
+			RunService:UnbindFromRenderStep("LiftTelescope")
+			zoom:Cancel()
+			cam.FieldOfView = was[2]
+			cam.CameraType = was[1]
+			p.Enabled = true
+		end
+		RunService:BindToRenderStep("LiftTelescope", Enum.RenderPriority.Camera.Value + 1, function()
+			local rr = root()
+			if not rr or (rr.Position - from).Magnitude > 4 or not part.Parent then
+				stop()
+				return
+			end
+			cam.CFrame = CFrame.new(eye) * CFrame.fromOrientation(pitch, yaw, 0)
+		end)
+		table.insert(conns, UserInputService.InputChanged:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.Touch
+				or (input.UserInputType == Enum.UserInputType.MouseMovement and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1))
+			then
+				yaw = math.clamp(yaw - input.Delta.X * 0.003, yaw0 - 1.6, yaw0 + 1.6)
+				pitch = math.clamp(pitch - input.Delta.Y * 0.003, -0.7, 0.35)
+			end
+		end))
+		table.insert(conns, UserInputService.JumpRequest:Connect(stop))
+		table.insert(conns, UserInputService.InputBegan:Connect(function(input, used)
+			if not used and (input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonX) then
+				stop()
+			end
+		end))
+	end)
+	p.Parent = part
+end
+
 -- Ride to the tower's floor index (0: the lobby).
 local function go(t: Tower, index: number)
 	if busy then
@@ -116,7 +339,15 @@ local function go(t: Tower, index: number)
 		Sfx.click()
 	end)
 	dip(0, 0.35)
+	-- The floors you pass tick by while the floor is built.
+	local from = if here and here.tower == t then here.index else 0
+	local ticking = true
+	task.spawn(function()
+		count(between(t, from, index), math.clamp(0.25 * math.abs(index - from), 0.6, 1.4))
+		ticking = false
+	end)
 	leave()
+	local arrive: (() -> ())? = nil
 	-- (Built in a pcall: if anything goes wrong the screen still comes back and the lift still
 	-- works, rather than staying black.)
 	local ok, err = pcall(function()
@@ -126,6 +357,17 @@ local function go(t: Tower, index: number)
 			local u = t.unit
 			local frame = CFrame.new(u.x, u.y, u.z) * CFrame.Angles(0, u.yaw, 0)
 			target = frame * CFrame.new(0, 3, Interiors.DEPTH - 5)
+			local spot = target.Position
+			arrive = function()
+				-- (The lobby may still be being furnished as you get there.)
+				for _ = 1, 15 do
+					local shops = workspace:FindFirstChild("ShopInsides")
+					if shops and open(shops, spot - frame.LookVector * 4) then
+						return
+					end
+					task.wait(0.1)
+				end
+			end
 		else
 			local f = floorsOf(t)[index]
 			local frame = CFrame.new(f.x, f.y, f.z) * CFrame.Angles(0, f.yaw, 0)
@@ -136,7 +378,8 @@ local function go(t: Tower, index: number)
 			local m = Instance.new("Model")
 			m.Name = `{f.kind} {f.label}`
 			local calls: { BasePart } = {}
-			for _, piece in Floors.room(f) do
+			local pieces, spots = Floors.room(f)
+			for _, piece in pieces do
 				local part = make(piece, frame)
 				if piece.n == "LiftCall" then
 					table.insert(calls, part)
@@ -168,9 +411,19 @@ local function go(t: Tower, index: number)
 				end
 			end
 			m.Parent = folder
+			-- Who's up here (client/InsidePeople).
+			InsidePeople.fill(m, frame, spots, f.seed)
 			here = { tower = t, index = index, model = m, frame = frame, hidden = hidden }
 			for _, c in calls do
 				prompt(c, t, f.label)
+			end
+			local scope = m:FindFirstChild("Telescope")
+			if scope and scope:IsA("BasePart") then
+				telescope(scope, frame)
+			end
+			local spot = (frame * CFrame.new(Floors.SPAWN[1], 0, Floors.SPAWN[2])).Position
+			arrive = function()
+				open(m, spot)
 			end
 			-- Out of the lift, facing into the floor.
 			target = frame * CFrame.new(Floors.SPAWN[1], 3, Floors.SPAWN[2]) * CFrame.Angles(0, math.pi, 0)
@@ -181,7 +434,10 @@ local function go(t: Tower, index: number)
 	if not ok then
 		warn("Lifts:", err)
 	end
-	task.wait(0.15)
+	while ticking do
+		task.wait()
+	end
+	hideCount()
 	-- The lift's ding at your floor (client/PlaceSounds), or the game's chime if that can't play.
 	pcall(function()
 		local PlaceSounds = require(script.Parent:WaitForChild("PlaceSounds")) :: any
@@ -190,6 +446,9 @@ local function go(t: Tower, index: number)
 			Sfx.notify()
 		end
 	end)
+	if arrive then
+		task.spawn(pcall, arrive)
+	end
 	dip(1, 0.45)
 	busy = false
 end

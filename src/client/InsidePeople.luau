@@ -1,0 +1,247 @@
+--!strict
+-- People inside the city's shops and the towers' floors: whoever serves behind the counter, the
+-- customers waiting at it, browsing the shelves or sitting at the tables, office workers at their
+-- desks, someone at the piano, runners on the treadmills. They come with the furniture (client/
+-- Interiors builds a shop's insides only near it; client/Lifts a floor only while you're on it) and
+-- go with it; the spots they take are the furniture's own (shared/Interiors, shared/Floors). Drawn
+-- like the townspeople (client/TownLife's figures), posed every frame while near the camera.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
+local Detail = require(script.Parent:WaitForChild("Detail"))
+
+local InsidePeople = {}
+
+local NEAR = 90 -- posed (and shown) this close to the camera
+local MOST = 6 -- people in one shop or floor at most
+local MOST_LOW = 2 -- ... on phones and low graphics
+
+type Who = { fig: any, base: CFrame, role: string, sit: boolean, phase: number, shown: boolean }
+type Group = { model: Instance, people: { Who }, at: Vector3 }
+
+local groups: { Group } = {}
+
+local function hash(a: number, b: number): number
+	local n = bit32.bxor(a * 73856093 % 4294967296, b * 19349663 % 4294967296)
+	n = bit32.bxor(n, bit32.rshift(n, 13))
+	n = (n * 1103515) % 4294967296
+	n = bit32.bxor(n, bit32.rshift(n, 16))
+	return n / 4294967296
+end
+
+-- Sits the local player down on a seat of ours (a seat made on this screen only: if Roblox won't
+-- seat them on it, weld them to it as a seat would, and let go when they jump).
+local function sitOn(seat: Seat)
+	local c = Players.LocalPlayer.Character
+	local hum = c and c:FindFirstChildOfClass("Humanoid")
+	local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not hum or not root or hum.SeatPart or hum.Health <= 0 then
+		return
+	end
+	pcall(function()
+		seat:Sit(hum)
+	end)
+	task.wait(0.15)
+	if hum.SeatPart == seat or not seat.Parent then
+		return
+	end
+	root.CFrame = seat.CFrame * CFrame.new(0, 1.5, 0)
+	local weld = Instance.new("Weld")
+	weld.Name = "SeatWeld"
+	weld.Part0 = seat
+	weld.Part1 = root
+	weld.C0 = CFrame.new(0, 0.5 + root.Size.Y / 2, 0)
+	weld.Parent = seat
+	hum.Sit = true
+	local conn: RBXScriptConnection? = nil
+	conn = hum:GetPropertyChangedSignal("Sit"):Connect(function()
+		if not hum.Sit then
+			weld:Destroy()
+			if conn then
+				conn:Disconnect()
+			end
+		end
+	end)
+	seat.Destroying:Connect(function()
+		if hum.Sit and not hum.SeatPart then
+			hum.Sit = false
+		end
+	end)
+end
+
+-- Puts people on some of a shop's or floor's spots (frame: its frame; seed: steady picks).
+function InsidePeople.fill(model: Instance, frame: CFrame, spots: { any }, seed: number)
+	if not spots or #spots == 0 then
+		return
+	end
+	local most = if Detail.low() then MOST_LOW else MOST
+	-- Staff first (one), then the rest in a steady order, each spot taken about half the time.
+	local order: { any } = {}
+	for _, sp in spots do
+		if sp.role == "staff" then
+			table.insert(order, sp)
+			break
+		end
+	end
+	for i, sp in spots do
+		if sp.role ~= "staff" and hash(seed, i) < 0.55 then
+			table.insert(order, sp)
+		end
+	end
+	local taken: { [any]: boolean } = {}
+	local people: { Who } = {}
+	for i, sp in order do
+		if #people >= most then
+			break
+		end
+		local p = TownLife.person(`{seed}:{i}:inside`, "", { 0, 0 })
+		if p.type == "dog" or p.type == "jogger" then
+			p.type = "walker"
+		end
+		local fig = TownLife.figure(p, model)
+		for _, x in fig.model:GetDescendants() do
+			if x:IsA("BasePart") then
+				x.CanCollide = false
+				x.CanTouch = false
+				x.CanQuery = false
+				x.CastShadow = false
+			end
+		end
+		taken[sp] = true
+		local sit = sp.seat ~= nil and sp.role ~= "run"
+		-- Seated: hips just on the seat; on a treadmill: feet on its belt.
+		local y = if sit then sp.seat + 0.25 - TownLife.SIT_HIP * fig.k elseif sp.role == "run" then sp.seat or 0 else 0
+		table.insert(people, {
+			fig = fig,
+			base = frame * CFrame.new(sp.a, y, sp.b) * CFrame.Angles(0, sp.turn, 0),
+			role = sp.role,
+			sit = sit,
+			phase = hash(seed, 100 + i) * 20,
+			shown = true,
+		})
+	end
+	if #people > 0 then
+		table.insert(groups, { model = model, people = people, at = frame.Position })
+	end
+	-- The seats nobody's in are yours: E to sit, jump to get up.
+	local made = 0
+	for _, sp in spots do
+		if made < 14 and sp.seat and sp.role ~= "run" and not taken[sp] then
+			made += 1
+			local seat = Instance.new("Seat")
+			seat.Name = "ChairSeat"
+			seat:SetAttribute("Chair", true)
+			seat.Size = Vector3.new(1.6, 0.2, 1.6)
+			-- (A seat faces its LookVector: the spot's way, half a turn round from its own +z.)
+			seat.CFrame = frame * CFrame.new(sp.a, sp.seat - 0.1, sp.b) * CFrame.Angles(0, sp.turn + math.pi, 0)
+			seat.Anchored = true
+			seat.CanCollide = false
+			seat.CanTouch = false
+			seat.CanQuery = false
+			seat.Transparency = 1
+			seat.Parent = model
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.ActionText = "Sit"
+			prompt.ObjectText = ""
+			prompt.KeyboardKeyCode = Enum.KeyCode.E
+			prompt.HoldDuration = 0
+			prompt.MaxActivationDistance = 5
+			prompt.RequiresLineOfSight = false
+			prompt.Exclusivity = Enum.ProximityPromptExclusivity.OnePerButton
+			prompt.Triggered:Connect(function()
+				sitOn(seat)
+			end)
+			prompt.Parent = seat
+		end
+	end
+end
+
+local LEGS_SIT = { { -math.pi / 2, math.pi / 2 }, { -math.pi / 2, math.pi / 2 } }
+local LEGS_STAND = { { 0, 0 }, { 0, 0 } }
+
+local function poseOf(w: Who, t: number): any
+	local k = t + w.phase
+	local arms = {}
+	local legs = if w.sit then LEGS_SIT else LEGS_STAND
+	local look = math.sin(k * 0.45) * 0.4
+	local lean = 0
+	if w.role == "work" or w.role == "play" then
+		-- Hands out on the keys, tapping.
+		local tap = if w.role == "play" then 0.18 else 0.05
+		for i, s in { -1, 1 } do
+			arms[i] = CFrame.Angles(-1.15 + math.sin(k * (if w.role == "play" then 9 else 14) + i) * tap, 0, 0) * CFrame.Angles(0, 0, -s * 0.15)
+		end
+		look = math.sin(k * 0.3) * 0.12
+		lean = 0.12
+	elseif w.role == "run" then
+		local stride = k * 9
+		local swing = math.sin(stride) * 0.85
+		legs = {}
+		for i, s in { -1, 1 } do
+			legs[i] = { swing * s, math.max(0, math.cos(stride) * s) * 1.1 }
+			arms[i] = CFrame.Angles(-swing * s * 1.1, 0, 0) * CFrame.Angles(0, 0, s * 0.1)
+		end
+		look = 0
+		lean = 0.16
+	elseif w.sit then
+		-- Hands in the lap, now and then one up (a cup, a fork).
+		local lift = math.max(0, math.sin(k * 0.6)) ^ 6 * 0.9
+		arms[1] = CFrame.Angles(-0.45, 0, 0) * CFrame.Angles(0, 0, -0.1)
+		arms[2] = CFrame.Angles(-0.45 - lift, 0, 0) * CFrame.Angles(0, 0, 0.1)
+	else
+		-- Standing: arms down, a hand now and then to the shelf or the till.
+		local reach = math.max(0, math.sin(k * 0.5)) ^ 8 * 0.8
+		arms[1] = CFrame.Angles(0, 0, -0.1)
+		arms[2] = CFrame.Angles(-reach, 0, 0) * CFrame.Angles(0, 0, 0.1)
+	end
+	return {
+		hip = if w.sit then TownLife.SIT_HIP else TownLife.LEG,
+		lean = lean,
+		twist = 0,
+		nod = if w.role == "work" then 0.15 else 0,
+		look = look,
+		legs = legs,
+		arms = arms,
+	}
+end
+
+function InsidePeople.start()
+	RunService.RenderStepped:Connect(function()
+		if #groups == 0 then
+			return
+		end
+		local cam = workspace.CurrentCamera
+		if not cam then
+			return
+		end
+		local eye = cam.CFrame.Position
+		local t = os.clock()
+		local list: { BasePart } = {}
+		local cfs: { CFrame } = {}
+		for gi = #groups, 1, -1 do
+			local g = groups[gi]
+			if not g.model.Parent then
+				-- (Its shop or floor is gone, and they with it.)
+				table.remove(groups, gi)
+				continue
+			end
+			local near = (g.at - eye).Magnitude < NEAR + 40
+			for _, w in g.people do
+				if near and (w.base.Position - eye).Magnitude < NEAR then
+					TownLife.pose(w.fig, w.base, poseOf(w, t), eye, list, cfs)
+					w.shown = true
+				elseif w.shown then
+					TownLife.hideFigure(w.fig, list, cfs)
+					w.shown = false
+				end
+			end
+		end
+		if #list > 0 then
+			workspace:BulkMoveTo(list, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+		end
+	end)
+end
+
+return InsidePeople
