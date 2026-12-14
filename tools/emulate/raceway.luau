@@ -6,7 +6,7 @@
 --   lune run tools/emulate/raceway.luau build/place.rbxl
 --
 -- writes build/raceway.json (parts), build/raceway-<view>-cam.json and
--- build/raceway-{lap,go,gp,count}-gui.json. SIZE=844x390 lays the screens out at a phone's size.
+-- build/raceway-{lap,go,lapbanner,lapbannerflash,lapgo,gp,count}-gui.json. SIZE=844x390 lays the screens out at a phone's size.
 -- The ground is drawn as 16-stud tiles at Landscape's height in its material's colour (the
 -- emulator has no Terrain).
 
@@ -233,6 +233,7 @@ Hud._event({ op = "start", at = NOW - 23.4 })
 Hud._event({ op = "lap", ms = 42870, best = 42870, pb = true, first = false, place = 2, rows = {} })
 Hud._event({ op = "start", at = NOW - 3.2 })
 dump("lap")
+Hud._event({ op = "off" })
 clear()
 
 -- The Grand Prix is on and this player is in the Hub: the GO card.
@@ -242,6 +243,27 @@ local CEv = emu.require(Client.HubEvents)
 CEv._preview(false)
 Hud._updateGo()
 dump("go")
+-- (At the grid the GO card puts itself away, so the next screens start without it.)
+hrp.CFrame = CFrame.new(R.GRID[1].x, T + 3, R.GRID[1].z)
+Hud._updateGo()
+clear()
+
+-- Free laps past the grid while the Grand Prix is on: the lap card, then the banner under it,
+-- then a lap's flash under both (they used to sit on top of each other).
+hrp.CFrame = CFrame.new(R.GRID[1].x, T + 3, R.GRID[1].z)
+game.Workspace:SetAttribute("HubEvent", serde.encode("json", { id = "race", phase = "live", from = NOW - 30, to = NOW + 540, nextId = "snow", nextAt = NOW + 1140, heat = { n = 0, open = true }, fight = "Snowball Fight", icon = "❄️" }))
+Hud._event({ op = "start", at = NOW - 29.39 })
+CEv._previewBanner(R.GRID[1].x, R.GRID[1].z, true)
+dump("lapbanner")
+Hud._event({ op = "lap", ms = 42870, best = 42870, pb = true, first = false, place = 2, rows = {} })
+Hud._event({ op = "start", at = NOW - 0.4 })
+dump("lapbannerflash")
+-- The same lap card on the far side of the track: the GO card goes under it.
+CEv._previewBanner(0, 0, true)
+hrp.CFrame = CFrame.new(S.x, T + 3, S.z + 900)
+Hud._updateGo()
+dump("lapgo")
+Hud._event({ op = "off" })
 clear()
 
 -- On the grid: GO in 9 (the race's timer, lap line and map).

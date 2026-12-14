@@ -59,12 +59,61 @@ local function toast(text: string)
 	end)
 end
 
+-- ---------- The top-centre stack ----------
+-- Under the HUD's centre column (level pill, goal tracker), top to bottom: the lap card, then the
+-- Grand Prix banner (client/HubEvents' RaceHint) or the GO card, then a lap's flash. Each one starts
+-- GAP below the one above, so none ever covers another, on a phone or a laptop.
+
+local GAP = 14
+local LIFT = 4 -- a card's face sits this far above its frame (Ui.shadowed drop)
+local BANNER_Y = 192 -- a banner's spot when no lap card is up
+local FLASH_Y = 240 -- the flash's spot when no banner is up
+local flashHolder: Frame? = nil
+
+-- Top and bottom edges whatever the anchor (Motion.pop centres a pop-up's anchor while it grows).
+local function topOf(g: GuiObject): number
+	return g.Position.Y.Offset - g.AnchorPoint.Y * g.Size.Y.Offset
+end
+
+local function bottomOf(g: GuiObject): number
+	return topOf(g) + g.Size.Y.Offset
+end
+
+local function setTop(g: GuiObject, y: number)
+	Motion.place(g, UDim2.new(0.5, 0, 0, y + g.AnchorPoint.Y * g.Size.Y.Offset))
+end
+
+function RacewayHud.layout()
+	local r = root()
+	if not r then
+		return
+	end
+	local y = BANNER_Y
+	local lap = r:FindFirstChild("RacewayLap") :: GuiObject?
+	if lap then
+		y = math.max(y, bottomOf(lap) + GAP + LIFT)
+	end
+	local flashY = FLASH_Y
+	for _, name in { "RaceHint", "RacewayGo" } do
+		local b = r:FindFirstChild(name) :: GuiObject?
+		if b and b:IsA("GuiObject") then
+			setTop(b, y)
+			y = bottomOf(b) + GAP + LIFT
+			flashY = math.max(flashY, bottomOf(b) + GAP)
+		end
+	end
+	if flashHolder and flashHolder.Parent then
+		setTop(flashHolder, flashY)
+	end
+end
+
 -- ---------- The lap timer ----------
 
 local function hideCard()
 	if card then
 		card:Destroy()
 		card, timeLabel, bestLabel = nil, nil, nil
+		RacewayHud.layout()
 	end
 end
 
@@ -90,6 +139,7 @@ local function showCard()
 	bestLabel = Ui.text({ Text = "", TextSize = 16, Body = true, Weight = "heavy", TextColor3 = Color3.fromHex("#ffd23f"), Position = UDim2.fromOffset(8, 64), Size = UDim2.new(1, -16, 0, 20), Parent = face })
 	card = shadow
 	Motion.pop(shadow)
+	RacewayHud.layout()
 end
 
 local function setBest()
@@ -98,7 +148,7 @@ local function setBest()
 	end
 end
 
--- A lap's time, big under the lap card for a moment (never over it, even on a phone).
+-- A lap's time, big under the lap card (and any banner) for a moment, never over them.
 local function flash(text: string, sub: string, color: Color3)
 	local parent = root()
 	if not parent then
@@ -107,6 +157,8 @@ local function flash(text: string, sub: string, color: Color3)
 	local holder = Ui.new("Frame", { Name = "RacewayFlash", ZIndex = 45, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 240), Size = UDim2.fromOffset(600, 128), BackgroundTransparency = 1, Parent = parent })
 	Ui.text({ Text = text, TextSize = 80, ZIndex = 45, Size = UDim2.new(1, 0, 0, 86), TextColor3 = color, Stroke = 4, Shadow = 6, Parent = holder })
 	Ui.text({ Text = sub, TextSize = 28, ZIndex = 45, Position = UDim2.fromOffset(0, 88), Size = UDim2.new(1, 0, 0, 36), TextColor3 = Ui.WHITE, Stroke = 2.5, Shadow = 3, Parent = holder })
+	flashHolder = holder
+	RacewayHud.layout()
 	Motion.pop(holder)
 	task.delay(2.6, function()
 		holder:Destroy()
@@ -210,6 +262,7 @@ local function showGo(from: number)
 	end)
 	goCard = shadow
 	Motion.pop(shadow)
+	RacewayHud.layout()
 end
 
 local function updateGo()
