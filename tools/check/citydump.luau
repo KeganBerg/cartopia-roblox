@@ -14,6 +14,10 @@ local MetroEdge = require("../../src/shared/MetroEdge")
 local Interiors = require("../../src/shared/Interiors")
 local Floors = require("../../src/shared/Floors")
 local FarmProps = require("../../src/shared/FarmProps")
+local Homes = require("../../src/shared/Homes")
+local HomeTowers = require("../../src/shared/HomeTowers")
+local HomeRooms = require("../../src/shared/HomeRooms")
+local HomeFurniture = require("../../src/shared/HomeFurniture")
 
 local args = ({ ... } :: any)
 local season = args[1] or "winter"
@@ -66,6 +70,27 @@ for i = 1, #lobbies, 4 do
 	for k = 1, #plan, math.max(1, #plan // 6) do
 		room(`{plan[k].kind} floor {k} of lobby tower {i}`, (Floors.room(plan[k])), 0)
 	end
+end
+-- Players' homes: a storey of each tier (shell, halls, every flat furnished as shown), and every
+-- piece of furniture on its own.
+local towers = HomeTowers.list(Metro, Downtown, Landscape)
+for _, tier in { "loft", "apartment", "penthouse" } do
+	local e = HomeTowers.flats(towers, tier)[1]
+	local st = HomeTowers.storey(e.f)
+	local pieces = {}
+	for _, list in { HomeRooms.shell(st, "#cfd8dc"), HomeRooms.inside(st) } do
+		table.move(list, 1, #list, #pieces + 1, pieces)
+	end
+	if tier ~= "penthouse" then
+		local list = HomeRooms.flat(st, st.flats[1], true)
+		table.move(list, 1, #list, #pieces + 1, pieces)
+	end
+	room(`{tier} home storey`, pieces, 0)
+end
+for _, it in Homes.ITEMS do
+	local out = {}
+	HomeFurniture.draw(HomeRooms.kit(out, 0, 0, 0, 1), it, "#e53935")
+	room(`home furniture {it.id}`, out, 0)
 end
 for _, k in FarmProps.GALLERY do
 	if k ~= "bird" then
