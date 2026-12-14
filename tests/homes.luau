@@ -1,0 +1,170 @@
+-- Players' homes: which towers and storeys (shared/HomeBand), the flats' layout (shared/HomeTowers),
+-- prices and the home state (shared/Homes), the pieces drawn (shared/HomeRooms, HomeFurniture).
+return function(test)
+	local Homes = require("../src/shared/Homes")
+	local HomeBand = require("../src/shared/HomeBand")
+	local HomeTowers = require("../src/shared/HomeTowers")
+	local HomeRooms = require("../src/shared/HomeRooms")
+	local HomeFurniture = require("../src/shared/HomeFurniture")
+	local Metro = require("../src/shared/Metro")
+	local Downtown = require("../src/shared/Downtown")
+	local Landscape = require("../src/shared/Landscape")
+
+	local towers = HomeTowers.list(Metro, Downtown, Landscape)
+
+	test("homes: Kegan's prices (2026-12-14)", function()
+		local T = Homes.TIERS
+		assert(T.loft.rent == 2000 and T.loft.buy == 25000 and T.loft.level == 1 and T.loft.items == 40, "loft")
+		assert(T.apartment.rent == 10000 and T.apartment.buy == 120000 and T.apartment.level == 10 and T.apartment.items == 90, "apartment")
+		assert(T.penthouse.rent == 45000 and T.penthouse.buy == 600000 and T.penthouse.gems == 2500 and T.penthouse.level == 25 and T.penthouse.items == 160, "penthouse")
+		assert(Homes.RENT_DAYS == 7 and Homes.SELL_BACK == 0.5, "rent days / sell back")
+		local gems, n = 0, 0
+		for _, it in Homes.ITEMS do
+			n += 1
+			if it.gems then
+				gems += 1
+				assert(it.gems >= 60 and it.gems <= 300, it.id)
+			else
+				assert(it.coins >= 250 and it.coins <= 12000, it.id)
+			end
+		end
+		assert(gems == 6, `{gems} gem items`)
+		assert(n >= 40, `only {n} items`)
+	end)
+
+	test("homes: home towers in both cities, every tier", function()
+		assert(#towers >= 20, `only {#towers} home towers`)
+		local tiers = { loft = 0, apartment = 0, penthouse = 0 }
+		for _, t in towers do
+			assert(t.band.first >= 2, "homes on the street floor")
+			local last = t.homes[#t.homes]
+			assert(last.homes == "penthouse", "no penthouse on top")
+			for _, f in t.homes do
+				tiers[f.homes] += 1
+			end
+		end
+		for k, n in tiers do
+			assert(n > 0, `no {k}`)
+		end
+		assert(HomeBand.tier({ first = 3, last = 10 }, 3) == "loft" and HomeBand.tier({ first = 3, last = 10 }, 5) == "apartment" and HomeBand.tier({ first = 3, last = 10 }, 10) == "penthouse", "tiers")
+	end)
+
+	test("homes: flats fit their storey, don't overlap, ids are unique and found again", function()
+		local ids = {}
+		for _, t in towers do
+			for _, f in t.homes do
+				local st = HomeTowers.storey(f)
+				assert(st, "no layout")
+				assert(#st.flats >= 1, "no flats")
+				-- The lift hall between the corridors leaves room round the lift core.
+				if st.tier ~= "penthouse" then
+					local s = HomeTowers.SHAPES[st.tier]
+					assert(st.T / 2 - s.d - 1 - HomeTowers.CORRIDOR - 1 >= 8, `hall too tight ({st.T})`)
+					assert(st.span <= st.L / 2 - 1 + 1e-6, "row past the tower's side")
+				end
+				for i, a in st.flats do
+					assert(not ids[a.id], `two flats {a.id}`)
+					ids[a.id] = true
+					for j, b in st.flats do
+						if i < j and a.side == b.side then
+							assert(math.abs(a.u - b.u) >= a.w - 1e-6, "flats overlap")
+						end
+					end
+					-- Its corners inside the storey.
+					for _, c in { { -a.w / 2, 0 }, { a.w / 2, 0 }, { -a.w / 2, a.d }, { a.w / 2, a.d } } do
+						local pa, pb = HomeTowers.toFloor(a, c[1], c[2])
+						assert(math.abs(pa) <= f.W / 2 + 0.01 and math.abs(pb) <= f.D / 2 + 0.01, "flat outside its storey")
+					end
+				end
+			end
+		end
+		local some = HomeTowers.flats(towers, "apartment")[5]
+		local t, f, flat = HomeTowers.find(towers, some.flat.id)
+		assert(t == some.tower and f == some.f and flat == some.flat, "find")
+		assert(HomeTowers.find(towers, "nope") == nil, "find nonsense")
+	end)
+
+	test("homes: the starter set fits every flat", function()
+		for _, tier in Homes.ORDER do
+			for _, e in HomeTowers.flats(towers, tier) do
+				local plan = HomeTowers.plan(e.flat, HomeTowers.storey(e.f))
+				local kept, away = Homes.fitAll(plan, Homes.STARTER)
+				assert(away == 0 and #kept == #Homes.STARTER, `starter doesn't fit {e.flat.id}`)
+			end
+		end
+	end)
+
+	test("homes: renting, buying, moving, furniture", function()
+		local s = Homes.new()
+		local poor = { coins = 100, gems = 0, level = 30 }
+		local rich = { coins = 10000000, gems = 5000, level = 30 }
+		assert(Homes.rentCost(s, "loft", poor, 0) == nil, "rent without coins")
+		assert(Homes.rentCost(s, "apartment", { coins = 1e6, gems = 0, level = 5 }, 0) == nil, "rent under level")
+		local paid = Homes.rentCost(s, "loft", rich, 0)
+		assert(paid and paid.coins == 2000, "loft rent")
+		Homes.rent(s, "loft", 0)
+		assert(Homes.live(s, 10) == "loft" and Homes.live(s, Homes.RENT_SECONDS + 1) == nil, "rent runs 7 days")
+		assert(s.items["double-bed"] == 1 and #s.layouts.loft == #Homes.STARTER, "starter set")
+		-- Rent ahead at most RENT_AHEAD weeks.
+		for _ = 2, Homes.RENT_AHEAD do
+			assert(Homes.rentCost(s, "loft", rich, 0), "rent ahead")
+			Homes.rent(s, "loft", 0)
+		end
+		assert(Homes.rentCost(s, "loft", rich, 0) == nil, "rent too far ahead")
+		local g = Homes.buyCost(s, "penthouse", "gems", rich)
+		assert(g and g.gems == 2500 and g.coins == 0, "penthouse gems")
+		Homes.buy(s, "penthouse")
+		assert(Homes.live(s, 0) == "penthouse" and Homes.title(s) == "Penthouse Club", "penthouse owned")
+		assert(Homes.moveTo(s, "loft", 0) and Homes.live(s, 0) == "loft", "move back to the loft")
+		-- What they own stands in each home; never more than they own in one.
+		assert(Homes.spare(s, "sofa", "loft") == 1 and Homes.spare(s, "sofa", "penthouse") == 1, "spare per home")
+		s.items.sofa = 1
+		table.insert(s.layouts.loft, { i = "sofa", x = 5, z = 5, r = 0, c = 1 })
+		Homes.trim(s)
+		assert(Homes.placed(s, "sofa", "loft") == 1, "trim")
+		assert(Homes.sellValue("sofa").coins == 600, "sell back half")
+		-- Saved and loaded the same; rubbish dropped.
+		local back = Homes.load({ tier = "loft", owned = s.owned, rent = s.rent, items = s.items, layouts = s.layouts, starter = s.starter, door = "open", pref = { loft = "1:2:A1" } })
+		assert(back.owned.penthouse and back.rent and back.door == "open" and back.pref.loft == "1:2:A1", "load")
+		local junk = Homes.load({ owned = { castle = true }, items = { ["gold-throne"] = 3 }, layouts = { loft = { { i = "nope" } } }, door = 7 })
+		assert(next(junk.owned) == nil and next(junk.items) == nil and #(junk.layouts.loft or {}) == 0 and junk.door == "friends", "junk")
+	end)
+
+	test("homes: every piece of furniture has a look, inside its footprint", function()
+		for _, it in Homes.ITEMS do
+			assert(HomeFurniture.has(it.id), `no look for {it.id}`)
+			local list = {}
+			HomeFurniture.draw(HomeRooms.kit(list, 0, 0, 0, 1), it, "#ff0000")
+			assert(#list >= 3, `{it.id} is only {#list} parts`)
+			for _, p in list do
+				assert(p.w == p.w and p.h == p.h and p.d == p.d and p.u == p.u and p.v == p.v, `NaN in {it.id}`)
+				assert(math.abs(p.u) <= it.w / 2 + 2 and math.abs(p.v) <= it.d / 2 + 2, `{it.id}'s {p.n} sticks out`)
+				local tall = if p.s == "Cylinder" and p.rz then p.w else p.h
+				assert(p.y - tall / 2 > -0.5 and p.y + tall / 2 < 11, `{it.id}'s {p.n} off the floor or through the ceiling`)
+			end
+		end
+	end)
+
+	test("homes: storey pieces, part budgets", function()
+		local worstShell, worstFull = 0, 0
+		for _, t in towers do
+			for _, f in t.homes do
+				local st = HomeTowers.storey(f)
+				local shell = HomeRooms.shell(st, "#8a9bb0")
+				local full = #HomeRooms.inside(st)
+				for _, flat in st.flats do
+					full += #HomeRooms.flat(st, flat, true)
+				end
+				local dim = HomeRooms.dim(st)
+				assert(#dim >= #st.flats, "dim")
+				worstShell = math.max(worstShell, #shell)
+				worstFull = math.max(worstFull, full)
+				for _, p in shell do
+					assert(math.abs(p.u) <= f.W / 2 + 9 and math.abs(p.v) <= f.D / 2 + 9, `shell piece {p.n} far off`)
+				end
+			end
+		end
+		assert(worstShell < 700, `a storey's shell is {worstShell} parts`)
+		assert(worstFull < 1600, `a storey's inside is {worstFull} parts`)
+	end)
+end

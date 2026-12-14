@@ -1321,6 +1321,10 @@ homes = (require(script.Homes) :: any).new({
 	save = function(player: Player)
 		save(player)
 	end,
+	-- Out of their car, before the lift takes them home.
+	unseat = function(player: Player)
+		Drive.set(player, false)
+	end,
 })
 homes:start()
 

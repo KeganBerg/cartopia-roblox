@@ -20,6 +20,7 @@ local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local Floors = require(Shared:WaitForChild("Floors")) :: any
 local Interiors = require(Shared:WaitForChild("Interiors")) :: any
+local HomeView = require(script.Parent:WaitForChild("HomeView")) :: any
 
 local InsidePeople = require(script.Parent:WaitForChild("InsidePeople"))
 
@@ -75,6 +76,7 @@ local function leave()
 		return
 	end
 	here = nil
+	pcall(HomeView.left)
 	for part, was in h.hidden do
 		if part.Parent then
 			part.CanCollide = was[1]
@@ -88,6 +90,8 @@ local function leave()
 end
 
 local pick: (Tower, string) -> ()
+-- Every tower with lifts, by its lobby's seed (filled once the world's up).
+local all: { [number]: Tower } = {}
 
 local function prompt(part: BasePart, t: Tower, label: string)
 	local p = Instance.new("ProximityPrompt")
@@ -324,14 +328,27 @@ local function telescope(part: BasePart, frame: CFrame)
 	p.Parent = part
 end
 
--- Ride to the tower's floor index (0: the lobby).
-local function go(t: Tower, index: number)
+-- Ride to the tower's floor index (0: the lobby). at: where on the floor to step out (its frame's
+-- a, b), else out of the lift.
+local function go(t: Tower, index: number, at: Vector2?)
 	if busy then
 		return
 	end
 	local r = root()
 	if not r then
 		return
+	end
+	-- (Someone's home: a penthouse that's theirs is private, client/HomeView.)
+	local f0 = if index > 0 then floorsOf(t)[index] else nil
+	if f0 and f0.homes then
+		local ok, may, why = pcall(HomeView.mayRide, t.unit.seed, f0.label)
+		if ok and not may then
+			local Hud = require(script.Parent:WaitForChild("Hud")) :: any
+			if Hud.toast then
+				Hud.toast(why or "🔒 Private")
+			end
+			return
+		end
 	end
 	busy = true
 	pcall(function()
@@ -378,6 +395,13 @@ local function go(t: Tower, index: number)
 			local m = Instance.new("Model")
 			m.Name = `{f.kind} {f.label}`
 			local calls: { BasePart } = {}
+			-- A home storey: its corridors, flats and glass are client/HomeView's, built now.
+			if f.homes then
+				local okHome, whyNot = pcall(HomeView.arrive, t.unit.seed, f.label)
+				if not okHome then
+					warn("Lifts: homes", whyNot)
+				end
+			end
 			local pieces, spots = Floors.room(f)
 			for _, piece in pieces do
 				local part = make(piece, frame)
@@ -391,7 +415,7 @@ local function go(t: Tower, index: number)
 			local hidden: { [BasePart]: { any } } = {}
 			local params = OverlapParams.new()
 			params.FilterType = Enum.RaycastFilterType.Exclude
-			params.FilterDescendantsInstances = { m, me.Character :: any }
+			params.FilterDescendantsInstances = { m, me.Character :: any, workspace:FindFirstChild("HomeView") :: any }
 			local roof = f.kind == "roof"
 			local size = if roof then Vector3.new(f.W, 13, f.D) else Vector3.new(f.W, Floors.H, f.D)
 			local centre = frame * CFrame.new(0, if roof then 7 else Floors.H / 2, 0)
@@ -425,8 +449,8 @@ local function go(t: Tower, index: number)
 			arrive = function()
 				open(m, spot)
 			end
-			-- Out of the lift, facing into the floor.
-			target = frame * CFrame.new(Floors.SPAWN[1], 3, Floors.SPAWN[2]) * CFrame.Angles(0, math.pi, 0)
+			-- Out of the lift, facing into the floor (or where you were going on it: your home).
+			target = if at then frame * CFrame.new(at.X, 3, at.Y) else frame * CFrame.new(Floors.SPAWN[1], 3, Floors.SPAWN[2]) * CFrame.Angles(0, math.pi, 0)
 		end
 		r.AssemblyLinearVelocity = Vector3.zero
 		r.CFrame = target
@@ -479,6 +503,22 @@ function Lifts.up(): boolean
 	return here ~= nil
 end
 
+-- Rides straight to a tower's floor (by its lobby's seed and the floor's label), stepping out at
+-- at (the floor frame's a, b): the HOMES menu's GO HOME. False when there's no such floor.
+function Lifts.ride(seed: number, label: string, at: Vector2?): boolean
+	local t = all[seed]
+	if not t then
+		return false
+	end
+	for i, f in floorsOf(t) do
+		if f.label == label then
+			task.spawn(go, t, i, at)
+			return true
+		end
+	end
+	return false
+end
+
 function Lifts.start()
 	task.spawn(function()
 		-- Only in the shared world (server/World sets its Reach).
@@ -486,7 +526,7 @@ function Lifts.start()
 		while type(world:GetAttribute("Reach")) ~= "number" do
 			task.wait(1)
 		end
-		local towers: { [number]: Tower } = {}
+		local towers: { [number]: Tower } = all
 		for _, t in Metro.lobbies() do
 			towers[t.unit.seed] = t
 		end

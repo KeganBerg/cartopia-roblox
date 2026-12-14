@@ -505,7 +505,7 @@ function Floors.room(f: Floor): { Piece }
 	-- A homes storey: only the lift core is here (its flats and corridors: shared/HomeRooms).
 	if f.homes and not roof then
 		liftCore(kit, f, info, false)
-		return kit.out
+		return kit.out, {}
 	end
 	-- The floor slab (on the roof, a deck over the tower's top).
 	kit:box("Floor", 0, -0.6, 0, W, 0.6, D, info.floor, info.mat, true)

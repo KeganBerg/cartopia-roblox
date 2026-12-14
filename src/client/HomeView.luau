@@ -184,6 +184,11 @@ local function draw(m: Model, list: { any }, frame: CFrame)
 		if piece.night then
 			part:SetAttribute("Night", true)
 		end
+		if piece.item then
+			part:SetAttribute("Item", piece.item)
+			part:SetAttribute("Flat", piece.flat)
+			part.CanQuery = true
+		end
 		part.Parent = m
 	end
 end
@@ -223,14 +228,20 @@ end
 
 -- One flat's furniture, from a layout.
 local function furnish(list: { any }, flat: any, layout: { any })
-	for _, p in layout do
+	for index, p in layout do
 		local it = Homes.item(p.i)
 		if not it or type(p.x) ~= "number" or type(p.z) ~= "number" then
 			continue
 		end
 		local oa, ob = HomeTowers.toFloor(flat, p.x, p.z)
 		local k = HomeRooms.kit(list, oa, ob, flat.yaw + (p.r or 0) * math.pi / 2, 1)
+		local from = #list
 		HomeFurniture.draw(k, it, if it.tint then Homes.PAINT[p.c or 1] else nil)
+		-- (Which piece it is, for furnish mode to pick: client/HomeFurnish.)
+		for i = from + 1, #list do
+			list[i].item = index
+			list[i].flat = flat.id
+		end
 	end
 end
 HomeView.furnish = furnish
@@ -611,10 +622,11 @@ function HomeView.mayRide(key: number, label: string): (boolean, string?)
 		return true, nil
 	end
 	for _, f in t.homes do
-		if f.label == label and f.homes == "penthouse" then
-			local r = residents[`{key}:{label}:P`]
+		if f.homes == "penthouse" and (f.label == label or label == "R") then
+			-- (The roof terrace and its hot tub go with the penthouse.)
+			local r = residents[`{key}:{f.label}:P`]
 			if r and not mayEnter(r) then
-				return false, `🔒 {r.name}'s penthouse is private`
+				return false, if label == "R" then `🔒 The roof is {r.name}'s penthouse terrace` else `🔒 {r.name}'s penthouse is private`
 			end
 		end
 	end

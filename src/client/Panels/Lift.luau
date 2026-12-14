@@ -14,6 +14,7 @@ local COLOURS = {
 	lobby = "navy",
 	offices = "garage",
 	apartments = "shop",
+	lofts = "edit",
 	gym = "red",
 	restaurant = "edit",
 	lounge = "friends",

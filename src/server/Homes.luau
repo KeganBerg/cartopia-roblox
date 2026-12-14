@@ -28,6 +28,7 @@ export type Deps = {
 	remotes: Instance,
 	push: (Player) -> (),
 	save: (Player) -> (),
+	unseat: ((Player) -> ())?,
 	now: (() -> number)?,
 }
 
@@ -223,6 +224,7 @@ function HomesServer.title(self: any, player: Player)
 		g.AlwaysOnTop = false
 		local label = Instance.new("TextLabel")
 		label.Name = "Label"
+		label.Text = ""
 		label.BackgroundTransparency = 1
 		label.Size = UDim2.fromScale(1, 1)
 		label.Font = Enum.Font.LuckiestGuy
@@ -315,6 +317,11 @@ function HomesServer.handle(self: any, player: Player, op: any, a: any, b: any):
 	local result: any = true
 	if op == "state" then
 		return self:view(userId), nil
+	elseif op == "leaveCar" then
+		if self.deps.unseat then
+			self.deps.unseat(player)
+		end
+		return true, nil
 	elseif op == "rent" and type(a) == "string" and Homes.TIERS[a] then
 		local t = Homes.TIERS[a]
 		local ok, why = self:pay(player, function(p)
