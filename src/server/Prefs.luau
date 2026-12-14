@@ -7,8 +7,30 @@
 -- Loaded on join into the player's SoundPrefs and UiPrefs attributes (JSON) for their client;
 -- the client sends changes on the Prefs remote (the sound settings, or { ui = ... }), and they're
 -- written when the player leaves.
+-- - the cities they've found (Places with a Warp row: Meridian City, Downtown Highvale): kept by
+--   the server only (Prefs.markFound, from Prefs.watchFound), never changed by the client, and
+--   shown to their client in the FoundPlaces attribute (a JSON list). The Warp menu offers a city
+--   only once it's found (Kegan, 2026-12-14).
 
 local Prefs = {}
+Prefs.markFound = nil :: ((Player, string) -> boolean)?
+Prefs.hasFound = function(_player: Player, _id: string): boolean
+	return false
+end
+
+-- The places that can be found (their Warp rows wait until then).
+Prefs.FINDABLE = { meridian = true, highvale = true }
+local function cleanFound(raw: any): { string }
+	local out = {}
+	if type(raw) == "table" then
+		for _, id in raw do
+			if type(id) == "string" and Prefs.FINDABLE[id] and not table.find(out, id) then
+				table.insert(out, id)
+			end
+		end
+	end
+	return out
+end
 
 local function vol(v: any, fallback: number): number
 	return if type(v) == "number" and v == v then math.clamp(v, 0, 1) else fallback
@@ -58,6 +80,7 @@ function Prefs.clean(raw: any): any
 		town = { on = bool(w.on), volume = vol(w.volume, 0.7) },
 		effects = vol(t.effects, 1),
 		ui = Prefs.cleanUi(t.ui),
+		found = cleanFound(t.found),
 	}
 end
 
@@ -74,6 +97,8 @@ function Prefs.merge(current: any, raw: any): any
 	end
 	local next = Prefs.clean(raw)
 	next.ui = base.ui
+	-- (What they've found is the server's to say, not the client's.)
+	next.found = base.found
 	return next
 end
 
@@ -103,7 +128,23 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 		end
 		-- Always set, so the client knows its settings are in (the flashing warning waits on it).
 		player:SetAttribute("UiPrefs", HttpService:JSONEncode(p.ui))
+		player:SetAttribute("FoundPlaces", HttpService:JSONEncode(p.found))
 	end)
+	-- A place this player has found (Prefs.FINDABLE): kept with their settings from now on.
+	Prefs.markFound = function(player: Player, id: string): boolean
+		local p = current[player]
+		if not p or not Prefs.FINDABLE[id] or table.find(p.found, id) then
+			return false
+		end
+		table.insert(p.found, id)
+		changed[player] = true
+		player:SetAttribute("FoundPlaces", HttpService:JSONEncode(p.found))
+		return true
+	end
+	Prefs.hasFound = function(player: Player, id: string): boolean
+		local p = current[player]
+		return p ~= nil and table.find(p.found, id) ~= nil
+	end
 	remote.OnServerEvent:Connect(function(player, raw)
 		changed[player] = true
 		local p = current[player]
@@ -132,6 +173,29 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 		local deadline = os.clock() + 25
 		while writing > 0 and os.clock() < deadline do
 			task.wait()
+		end
+	end)
+end
+
+-- A place is found once the player has been inside it (as its arrival title shows, client/
+-- PlaceBanner): checked every second for everyone with a character. inside(id, x, z) is
+-- shared/Places.inside.
+function Prefs.watchFound(players: Players, inside: (string, number, number) -> boolean)
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			for _, player in players:GetPlayers() do
+				local char = player.Character
+				local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if root and Prefs.markFound then
+					local at = root.Position
+					for id in Prefs.FINDABLE do
+						if not Prefs.hasFound(player, id) and inside(id, at.X, at.Z) then
+							Prefs.markFound(player, id)
+						end
+					end
+				end
+			end
 		end
 	end)
 end
