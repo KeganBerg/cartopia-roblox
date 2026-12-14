@@ -15,6 +15,27 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Land = require(Shared:WaitForChild("Landscape")) :: any
+local Edge = require(Shared:WaitForChild("MetroEdge")) :: any
+local Metro = require(Shared:WaitForChild("Metro")) :: any
+
+-- The ground at (x, z): shared/Landscape's inside the world, shared/MetroEdge's round Meridian
+-- City past the world's edge (the city's own ground counts as its, so the columns at its edge see
+-- level neighbours).
+local function sampleAt(x: number, z: number): any
+	if math.max(math.abs(x), math.abs(z)) > Land.REACH and Edge.near(x, z, 40) then
+		return Edge.sample(x, z)
+	end
+	return Land.sample(x, z)
+end
+local function insideAt(x: number, z: number): boolean
+	return Land.inside(x, z) or Edge.inside(x, z)
+end
+local function materialAt(x: number, z: number, s: any, slope: number, season: string?): string
+	if Edge.inside(x, z) then
+		return Edge.material(x, z, s, slope, season)
+	end
+	return Land.material(x, z, s, slope, season)
+end
 
 local Landscape = {}
 
@@ -79,10 +100,10 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 		local hr, rr, lr, yr = {}, {}, {}, {}
 		for j = 1, ns do
 			local x, z = x0 + (i - 2) * SAMPLE * V, z0 + (j - 2) * SAMPLE * V
-			if Land.inside(x, z) or Land.inside(x + SAMPLE * V, z + SAMPLE * V) then
+			if insideAt(x, z) or insideAt(x + SAMPLE * V, z + SAMPLE * V) then
 				any = true
 			end
-			local s = Land.sample(x, z)
+			local s = sampleAt(x, z)
 			hr[j], rr[j], lr[j], yr[j] = s.h, s.road, s.lake, math.min(s.yard or 1000, 1000)
 		end
 		hs[i], roads[i], lakes[i], yards[i] = hr, rr, lr, yr
@@ -119,14 +140,14 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 		for v = 0, CHUNK - 1 do
 			local x, z = x0 + u * V + V / 2, z0 + v * V + V / 2
 			local h = H[u + 2][v + 2]
-			if not Land.inside(x, z) then
+			if not insideAt(x, z) then
 				tr[v + 1] = nil :: any
 				continue
 			end
 			local l, r, dn, up = H[u + 1][v + 2], H[u + 3][v + 2], H[u + 2][v + 1], H[u + 2][v + 3]
 			local slope = math.sqrt((r - l) ^ 2 + (up - dn) ^ 2) / (2 * V)
 			local s = { h = h, road = at(roads, u, v), lake = at(lakes, u, v), yard = at(yards, u, v) }
-			local m = MATERIALS[Land.material(x, z, s, slope, season)] or Enum.Material.Grass
+			local m = MATERIALS[materialAt(x, z, s, slope, season)] or Enum.Material.Grass
 			local water = s.lake < 1 and h < Land.WATER
 			-- Solid down past the lowest neighbour, so cliffs and cuttings have sides; no deeper.
 			local low = math.min(h, l, r, dn, up) - 12
@@ -284,7 +305,11 @@ local function trees(parent: Instance, season: string?)
 	local GROUP = 600
 	local names = { pine = "pine@1", oak = "tree@1" }
 	local made = 0
-	for _, t in Land.trees(season) do
+	local all = table.clone(Land.trees(season))
+	for _, t in Edge.trees(season) do
+		table.insert(all, t)
+	end
+	for _, t in all do
 		local x, z, y, kind, scale, turn = t[1], t[2], t[3], t[4], t[5], t[6]
 		local tree = Builder.build(names[kind])
 		if not tree then
@@ -378,6 +403,35 @@ function Landscape.build(parent: Instance, meadow: Color3, season: string?, mesh
 		table.sort(chunks, function(a, b)
 			return a[3] < b[3]
 		end)
+		-- Then Meridian City's outskirts past the world's edge (shared/MetroEdge), last: only seen
+		-- from the city and its highway, the far end of the world.
+		do
+			local B = Edge.BOX
+			local xs, zs = {}, {}
+			for _, c in { { B.u0 - Edge.OUT, B.v0 - Edge.OUT }, { B.u1 + Edge.OUT, B.v0 - Edge.OUT }, { B.u0 - Edge.OUT, B.v1 + Edge.OUT }, { B.u1 + Edge.OUT, B.v1 + Edge.OUT } } do
+				local wx, wz = Metro.toWorld(c[1], c[2])
+				table.insert(xs, wx)
+				table.insert(zs, wz)
+			end
+			local S = CHUNK * V
+			local function inBox(px: number, pz: number): boolean
+				return Edge.boxDist(Metro.toCity(px, pz)) <= 0
+			end
+			local ex = math.floor(math.min(table.unpack(xs)) / S) * S
+			while ex < math.max(table.unpack(xs)) do
+				local ez = math.floor(math.min(table.unpack(zs)) / S) * S
+				while ez < math.max(table.unpack(zs)) do
+					-- (Not the world's own chunks, listed above; not wholly inside the city.)
+					local mine = ex < lo or ex >= hi or ez < lo or ez >= hi
+					local cx, cz = ex + S / 2, ez + S / 2
+					if mine and Edge.near(cx, cz, S) and not (inBox(ex, ez) and inBox(ex + S, ez) and inBox(ex, ez + S) and inBox(ex + S, ez + S)) then
+						table.insert(chunks, { ex, ez, math.huge })
+					end
+					ez += S
+				end
+				ex += S
+			end
+		end
 		local budget = os.clock()
 		for _, c in chunks do
 			chunk(terrain, c[1], c[2], season)
