@@ -2096,6 +2096,37 @@ do
 					_G.spinShot = spinGui
 					shot("m-daily", game.Workspace:FindFirstChild("DailySpinShop"), pw, ph)
 					_G.spinShot = nil
+					-- The slices' prize pictures (SurfaceGuis on the wheel, which render.mjs can't
+					-- texture) laid flat side by side, so the gem, crown and today's part and paint
+					-- can be checked: m-daily-art.
+					local shopWorld = game.Workspace:FindFirstChild("DailySpinShop")
+					if shopWorld then
+						local art = Instance.new("ScreenGui")
+						art.Name = "SpinArt"
+						local back = Instance.new("Frame")
+						back.Size = roblox.UDim2.fromScale(1, 1)
+						back.BackgroundColor3 = roblox.Color3.fromHex("#ab47bc")
+						back.Parent = art
+						local i = 0
+						for _, d in shopWorld:GetDescendants() do
+							if d:IsA("SurfaceGui") and d.Name == "PrizeArt" then
+								local cell = Instance.new("Frame")
+								cell.Position = roblox.UDim2.fromOffset(10 + i * 280, 10)
+								cell.Size = roblox.UDim2.fromOffset(math.floor(d.Parent.Size.X * 40 + 0.5), math.floor(d.Parent.Size.Y * 40 + 0.5))
+								cell.BackgroundColor3 = if i % 2 == 0 then roblox.Color3.fromHex("#7e3591") else roblox.Color3.fromHex("#ab47bc")
+								cell.Parent = back
+								for _, c in d:GetChildren() do
+									c:Clone().Parent = cell
+								end
+								i += 1
+							end
+						end
+						art.Parent = player.PlayerGui
+						_G.spinShot = art
+						shot("m-daily-art", nil, 10 + i * 280, 220)
+						_G.spinShot = nil
+						art:Destroy()
+					end
 				end
 				continue
 			end

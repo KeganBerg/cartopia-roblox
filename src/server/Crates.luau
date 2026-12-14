@@ -14,6 +14,10 @@
 local GemCrates = (if (getfenv(1) :: any).game
 	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("GemCrates"))
 	else (require :: any)("../shared/GemCrates")) :: any
+-- The Daily Spin's day's exact part and paint (shared/WheelPicks).
+local WheelPicks = (if (getfenv(1) :: any).game
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("WheelPicks"))
+	else (require :: any)("../shared/WheelPicks")) :: any
 
 local Crates = {}
 Crates.__index = Crates
@@ -157,10 +161,19 @@ function Crates.spin(self: Crates, userId: number): (any, string?)
 			return nil, "spun today"
 		end
 		local got: any = nil
-		local promise = self.store.spinWheel()
-		promise["then"](promise, function(_, value)
-			got = value
+		-- The Part and Paint slices give the day's exact part and paint the wheel showed
+		-- (shared/WheelPicks).
+		WheelPicks.user = userId
+		local ok, err = pcall(function()
+			local promise = self.store.spinWheel()
+			promise["then"](promise, function(_, value)
+				got = value
+			end)
 		end)
+		WheelPicks.user = nil
+		if not ok then
+			error(err, 0)
+		end
 		if got == nil then
 			return nil, "not spun"
 		end
