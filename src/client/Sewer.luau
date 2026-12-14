@@ -31,35 +31,38 @@ local RacewayHud = require(script.Parent.RacewayHud) :: any
 
 local SewerClient = {}
 
-local CELL_REACH = 104 -- studs: cells nearer than this are built (the fog closes in before it)
+local CELL_REACH = 100 -- studs: cells nearer than this are built (the fog closes in before it)
 local BUILD_PER_TICK = 5 -- cells built a tick at most, so walking on never hitches
 local SURFACE_REACH = 650 -- the drain and lids are drawn this near
 local HALF_PI = math.pi / 2
 local QUEST = "sewer"
 
+-- Down there it's dark: a dim green-grey murk the lamps throw warm pools into, thick fog that
+-- swallows the tunnel past a few cells. (setIndoor's exposure is in EV: below 0 is darker.)
 local INDOOR = {
-	ambient = Color3.fromHex("#3a4a45"),
+	ambient = Color3.fromHex("#222c27"),
 	brightness = 0,
-	exposure = 0.35,
-	bloom = 0.9,
-	threshold = 1.6,
-	saturation = 0.05,
-	contrast = 0.12,
-	fog = Color3.fromHex("#0b1513"),
-	fogStart = 26,
-	fogEnd = 118,
+	exposure = -0.25,
+	bloom = 1.1,
+	threshold = 1.05,
+	saturation = -0.08,
+	contrast = 0.18,
+	fog = Color3.fromHex("#08100c"),
+	fogStart = 10,
+	fogEnd = 88,
 }
+-- Joe's Cistern: darker than before too, but the fight has to read: the big lamp and more air.
 local ARENA_LIGHT = {
-	ambient = Color3.fromHex("#46524e"),
+	ambient = Color3.fromHex("#2a3431"),
 	brightness = 0,
-	exposure = 0.45,
-	bloom = 0.9,
-	threshold = 1.5,
-	saturation = 0.08,
-	contrast = 0.1,
-	fog = Color3.fromHex("#0d1715"),
-	fogStart = 80,
-	fogEnd = 320,
+	exposure = -0.05,
+	bloom = 1.0,
+	threshold = 1.1,
+	saturation = 0,
+	contrast = 0.15,
+	fog = Color3.fromHex("#0a120f"),
+	fogStart = 50,
+	fogEnd = 260,
 }
 
 local function material(name: string?): Enum.Material
@@ -74,8 +77,56 @@ local function material(name: string?): Enum.Material
 	return Enum.Material.SmoothPlastic
 end
 
--- Lamps that flicker: { light, bulb, seed }.
-local flickers: { { light: PointLight, bulb: BasePart, seed: number } } = {}
+-- Lamps that flicker: { light, bulb, seed, base }.
+local flickers: { { light: PointLight, bulb: BasePart, seed: number, base: number } } = {}
+-- Scum floating down the channels: { part, middle, along (unit), len, l, spin }.
+type Drifter = { part: BasePart, middle: Vector3, along: Vector3, len: number, l: number, turn: CFrame }
+local drifters: { Drifter } = {}
+
+-- Roblox's own particle pictures (no uploads needed).
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+
+-- Water dripping from the roof: a few thin drops falling from the part's volume.
+local function drips(part: BasePart)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Drips"
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	e.Rate = 1.6
+	e.Lifetime = NumberRange.new(0.6, 0.62)
+	e.Speed = NumberRange.new(0, 0)
+	e.Acceleration = Vector3.new(0, -50, 0)
+	e.Size = NumberSequence.new(0.09)
+	e.Squash = NumberSequence.new(1.2)
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(0.9, 0.3), NumberSequenceKeypoint.new(1, 1) })
+	e.Color = ColorSequence.new(Color3.fromHex("#b9d3c6"))
+	e.LightEmission = 0.4
+	e.LightInfluence = 0.6
+	e.Parent = part
+end
+
+-- Low mist hanging over the water: big, faint, slow puffs.
+local function mist(part: BasePart)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Mist"
+	e.Texture = SMOKE
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	e.Rate = 0.9
+	e.Lifetime = NumberRange.new(7, 10)
+	e.Speed = NumberRange.new(0.2, 0.5)
+	e.SpreadAngle = Vector2.new(60, 60)
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Drag = 0.6
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-8, 8)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2.5), NumberSequenceKeypoint.new(1, 6) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.86), NumberSequenceKeypoint.new(0.7, 0.88), NumberSequenceKeypoint.new(1, 1) })
+	e.Color = ColorSequence.new(Color3.fromHex("#5f7d6a"))
+	e.LightEmission = 0
+	e.LightInfluence = 1
+	e.Parent = part
+end
 
 -- A piece (shared/Sewer's world pieces) as a part in `parent`.
 local function make(p: any, parent: Instance): BasePart
@@ -123,8 +174,27 @@ local function make(p: any, parent: Instance): BasePart
 		light.Shadows = false
 		light.Parent = part
 		if p.lamp.flicker then
-			table.insert(flickers, { light = light, bulb = part, seed = math.random() * 100 })
+			table.insert(flickers, { light = light, bulb = part, seed = math.random() * 100, base = p.lamp.brightness })
 		end
+	end
+	if p.fx == "drip" then
+		part.CanQuery = false
+		drips(part)
+	elseif p.fx == "mist" then
+		part.CanQuery = false
+		mist(part)
+	end
+	if p.drift then
+		-- (Its l along the tunnel: the frame's l axis is the part's own z before its roll.)
+		local along = (CFrame.Angles(0, p.ry or 0, 0) * Vector3.zAxis).Unit
+		table.insert(drifters, {
+			part = part,
+			middle = part.CFrame.Position - along * p.drift.l,
+			along = along,
+			len = p.drift.len,
+			l = p.drift.l,
+			turn = part.CFrame - part.CFrame.Position,
+		})
 	end
 	part.Parent = parent
 	return part
@@ -334,6 +404,9 @@ local function drain(parent: Instance)
 	light.Brightness = 1.2
 	light.Parent = glow
 	local mist = Instance.new("ParticleEmitter")
+	mist.Texture = SMOKE
+	mist.Rotation = NumberRange.new(0, 360)
+	mist.RotSpeed = NumberRange.new(-15, 15)
 	mist.Rate = 7
 	mist.Lifetime = NumberRange.new(2.5, 4)
 	mist.Speed = NumberRange.new(1.2, 2.4)
@@ -603,15 +676,33 @@ end
 
 -- ---- Rats ---------------------------------------------------------------------------------------
 
-type Rat = { model: { BasePart }, offsets: { CFrame }, a: Vector3, b: Vector3, t: number, speed: number, wait: number, gone: number }
+-- A rat runs up and down a stretch of walkway: it trots, stops to sniff, turns round at the ends
+-- and bolts from you, then ducks into a drain (fades out) and comes back later. Its feet stay on
+-- the walkway, its speed eases, its tail sways.
+type Rat = {
+	model: { BasePart },
+	offsets: { CFrame },
+	kind: { string },
+	a: Vector3,
+	b: Vector3,
+	t: number,
+	dir: number,
+	yaw: number,
+	speed: number,
+	wait: number,
+	gone: number,
+	fade: number,
+	stride: number,
+}
 local rats: { [string]: Rat } = {}
 
 local function rat(parent: Instance, a: Vector3, b: Vector3, seed: number): Rat
 	local fur = if seed % 3 == 0 then "#5b4a42" elseif seed % 3 == 1 then "#4a403c" else "#6a5a50"
 	local list: { BasePart } = {}
 	local offsets: { CFrame } = {}
-	local function add(name: string, size: Vector3, off: CFrame, colour: string, egg: boolean)
-		local p = part(parent, name, size, CFrame.identity, colour, if egg then "Fabric" else "SmoothPlastic")
+	local kind: { string } = {}
+	local function add(name: string, size: Vector3, off: CFrame, colour: string, egg: boolean, role: string?)
+		local p = part(parent, name, size, CFrame.new(a), colour, if egg then "Fabric" else "SmoothPlastic")
 		if egg then
 			local mesh = Instance.new("SpecialMesh")
 			mesh.MeshType = Enum.MeshType.Sphere
@@ -619,19 +710,130 @@ local function rat(parent: Instance, a: Vector3, b: Vector3, seed: number): Rat
 		end
 		table.insert(list, p)
 		table.insert(offsets, off)
+		table.insert(kind, role or "body")
 	end
-	-- (Facing +z.)
-	add("Body", Vector3.new(0.9, 0.75, 1.6), CFrame.new(0, 0.42, 0), fur, true)
-	add("Head", Vector3.new(0.6, 0.55, 0.85), CFrame.new(0, 0.5, 0.95), fur, true)
-	add("Nose", Vector3.new(0.14, 0.14, 0.14), CFrame.new(0, 0.5, 1.38), "#d99a9a", true)
+	-- (Facing +z, its feet at y = 0: the walkway's top.)
+	add("Body", Vector3.new(0.9, 0.72, 1.6), CFrame.new(0, 0.4, 0), fur, true)
+	add("Haunch", Vector3.new(0.8, 0.6, 0.8), CFrame.new(0, 0.36, -0.45), fur, true)
+	add("Head", Vector3.new(0.6, 0.52, 0.85), CFrame.new(0, 0.46, 0.92), fur, true, "head")
+	add("Nose", Vector3.new(0.14, 0.14, 0.14), CFrame.new(0, 0.44, 1.36), "#d99a9a", true, "head")
 	for _, s in { -1, 1 } do
-		add("Ear", Vector3.new(0.08, 0.32, 0.3), CFrame.new(s * 0.2, 0.82, 0.8), "#d99a9a", true)
-		add("Eye", Vector3.new(0.1, 0.1, 0.1), CFrame.new(s * 0.17, 0.62, 1.2), "#0b0b0b", true)
+		add("Ear", Vector3.new(0.08, 0.32, 0.3), CFrame.new(s * 0.2, 0.78, 0.78), "#d99a9a", true, "head")
+		add("Eye", Vector3.new(0.1, 0.1, 0.1), CFrame.new(s * 0.17, 0.58, 1.18), "#0b0b0b", true, "head")
+		add("Whisker", Vector3.new(0.5, 0.02, 0.02), CFrame.new(s * 0.25, 0.44, 1.28) * CFrame.Angles(0, s * 0.25, 0), "#c9c1b8", false, "head")
+		-- Feet: front and back on each side, scurrying in turn.
+		add("Paw", Vector3.new(0.16, 0.1, 0.22), CFrame.new(s * 0.28, 0.05, 0.5), "#d99a9a", true, if s < 0 then "pawA" else "pawB")
+		add("Paw", Vector3.new(0.18, 0.1, 0.26), CFrame.new(s * 0.3, 0.05, -0.55), "#d99a9a", true, if s < 0 then "pawB" else "pawA")
 	end
 	for k = 1, 4 do
-		add("Tail", Vector3.new(0.09, 0.09, 0.55), CFrame.new(math.sin(k) * 0.12, 0.3 - k * 0.04, -0.8 - k * 0.5), "#d99a9a", false)
+		add("Tail", Vector3.new(0.09, 0.09, 0.55), CFrame.new(0, 0.3 - k * 0.06, -0.8 - k * 0.5), "#d99a9a", false, `tail{k}`)
 	end
-	return { model = list, offsets = offsets, a = a, b = b, t = math.random(), speed = 0, wait = math.random() * 2, gone = 0 }
+	local r: Rat = { model = list, offsets = offsets, kind = kind, a = a, b = b, t = math.random(), dir = if seed % 2 == 0 then 1 else -1, yaw = 0, speed = 0, wait = math.random() * 2, gone = 0, fade = 0, stride = 0 }
+	local h = (b - a).Unit * r.dir
+	r.yaw = math.atan2(h.X, h.Z)
+	return r
+end
+
+local function showRat(r: Rat, k: number)
+	for _, p in r.model do
+		p.Transparency = k
+	end
+end
+
+-- One frame of a rat's life. `me`: where you are.
+local function stepRat(r: Rat, dt: number, clock: number, me: Vector3)
+	if r.gone > 0 then
+		r.gone -= dt
+		if r.gone > 0 then
+			return
+		end
+		-- Back out of a drain at one end, heading in.
+		r.t = if math.random() < 0.5 then 0 else 1
+		r.dir = if r.t == 0 then 1 else -1
+		local h = (r.b - r.a).Unit * r.dir
+		r.yaw = math.atan2(h.X, h.Z)
+		r.speed = 0
+		r.wait = 0.6
+		r.fade = -1
+	end
+	local span = (r.b - r.a).Magnitude
+	local pos = r.a:Lerp(r.b, r.t)
+	local flat = Vector3.new(me.X - pos.X, 0, me.Z - pos.Z)
+	local scared = flat.Magnitude < 10 and math.abs(me.Y - pos.Y) < 8
+	local want = 0
+	if scared then
+		-- Run away from you (along its stretch).
+		local away = if (r.b - r.a):Dot(flat) > 0 then -1 else 1
+		r.dir = away
+		r.wait = 0
+		want = 13
+	elseif r.wait > 0 then
+		r.wait -= dt
+	else
+		want = 4.5
+		if math.random() < dt * 0.25 then
+			r.wait = 0.6 + math.random() * 1.6 -- stop for a sniff
+		end
+	end
+	-- Turn to face where it's going before running (quick but not a snap).
+	local h = (r.b - r.a).Unit * r.dir
+	local goal = math.atan2(h.X, h.Z)
+	local diff = (goal - r.yaw + math.pi) % (2 * math.pi) - math.pi
+	r.yaw += diff * math.min(1, dt * (if scared then 14 else 7))
+	if math.abs(diff) > 0.6 then
+		want = math.min(want, 1)
+	end
+	r.speed += (want - r.speed) * math.min(1, dt * (if scared then 10 else 5))
+	r.t = math.clamp(r.t + r.dir * r.speed * dt / span, 0, 1)
+	if (r.t <= 0 and r.dir < 0) or (r.t >= 1 and r.dir > 0) then
+		if scared or math.random() < 0.35 then
+			-- Into the drain at the end: fade out, back in a while.
+			if r.fade == 0 then
+				r.fade = 1
+			end
+		else
+			r.dir = -r.dir
+			r.wait = 0.3 + math.random() * 0.8
+		end
+	end
+	-- Fading in or out.
+	if r.fade > 0 then
+		r.fade = math.max(0, r.fade - dt * 3)
+		showRat(r, 1 - r.fade)
+		if r.fade <= 0 then
+			r.gone = 4 + math.random() * 6
+			showRat(r, 1)
+			return
+		end
+	elseif r.fade < 0 then
+		r.fade = math.min(0, r.fade + dt * 3)
+		showRat(r, -r.fade)
+	end
+	pos = r.a:Lerp(r.b, r.t)
+	r.stride += r.speed * dt * 2.6
+	local moving = math.clamp(r.speed / 4, 0, 1)
+	local bob = math.abs(math.sin(r.stride)) * 0.05 * moving
+	local sniff = if r.speed < 0.5 then math.sin(clock * 14) * 0.03 else 0
+	local base = CFrame.new(pos) * CFrame.Angles(0, r.yaw, 0)
+	local cfs = table.create(#r.model)
+	for k, off in r.offsets do
+		local role = r.kind[k]
+		local o = off
+		if role == "body" then
+			o = CFrame.new(0, bob, 0) * off
+		elseif role == "head" then
+			o = CFrame.new(0, bob * 0.6 + sniff, sniff * 0.5) * off
+		elseif role == "pawA" or role == "pawB" then
+			local ph = if role == "pawA" then 0 else math.pi
+			o = CFrame.new(0, math.max(0, math.sin(r.stride + ph)) * 0.08 * moving, math.cos(r.stride + ph) * 0.14 * moving) * off
+		else
+			local n = tonumber(string.sub(role, 5)) or 1
+			local sway = math.sin(clock * (4 + r.speed) - n * 0.8) * 0.09 * n * (0.4 + moving * 0.6)
+			o = CFrame.new(sway, 0, 0) * off * CFrame.Angles(0, sway * 0.5, 0)
+		end
+		cfs[k] = base * o
+	end
+	workspace:BulkMoveTo(r.model, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 -- ---- Chalk arrows -------------------------------------------------------------------------------
@@ -801,6 +1003,7 @@ function SewerClient.start()
 				valves = {}
 				rats = {}
 				table.clear(flickers)
+				table.clear(drifters)
 			end
 		end
 
@@ -810,11 +1013,18 @@ function SewerClient.start()
 			clock += dt
 			-- Lamps flicker, valve wheels spin, rats run: every frame, only while down there.
 			if under then
-				for _, f in flickers do
-					local n = math.noise(clock * 3, f.seed)
-					local on = n > -0.35
-					f.light.Brightness = if on then 1.4 + n * 0.5 else 0.1
-					f.bulb.Transparency = if on then 0 else 0.6
+				-- Failing lamps: a nervous waver, and now and then they stutter out for a moment.
+				for fi = #flickers, 1, -1 do
+					local f = flickers[fi]
+					if f.bulb.Parent == nil then
+						table.remove(flickers, fi)
+						continue
+					end
+					local n = math.noise(clock * 2.2, f.seed)
+					local fast = math.noise(clock * 18, f.seed + 7)
+					local out = n < -0.3 and fast < 0.1
+					f.light.Brightness = if out then 0.05 else f.base * (0.8 + n * 0.25 + fast * 0.15)
+					f.bulb.Transparency = if out then 0.7 else 0
 				end
 				for _, vm in valves do
 					if vm.turning > 0 then
@@ -829,47 +1039,31 @@ function SewerClient.start()
 				local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 				local me = if root then root.Position else Vector3.zero
 				for _, r in rats do
-					if r.gone > 0 then
-						r.gone -= dt
-						if r.gone <= 0 then
-							r.t = 0
-						end
+					local mid = r.a:Lerp(r.b, 0.5)
+					if (mid - me).Magnitude < 90 then
+						stepRat(r, dt, clock, me)
+					end
+				end
+				-- Scum drifting down the channels, fading in and out at its stretch's ends.
+				local n = #drifters
+				local k = 1
+				while k <= n do
+					local d = drifters[k]
+					if d.part.Parent == nil then
+						drifters[k] = drifters[n]
+						drifters[n] = nil
+						n -= 1
 						continue
 					end
-					local pos = r.a:Lerp(r.b, r.t)
-					local near = (pos - me).Magnitude < 9
-					if near then
-						r.speed = 16 -- bolt
-					elseif r.wait > 0 then
-						r.wait -= dt
-						r.speed = 0
-					else
-						r.speed = 5
+					local half = d.len / 2
+					d.l += dt * 1.1
+					if d.l > half then
+						d.l -= d.len
 					end
-					local span = (r.b - r.a).Magnitude
-					local dir = 1
-					r.t += dir * r.speed * dt / span
-					if r.t >= 1 then
-						-- Gone down a drain at the end; back a while later.
-						r.t = 1
-						r.gone = 4 + math.random() * 6
-						r.wait = math.random() * 2
-						for _, p in r.model do
-							p.CFrame = CFrame.new(0, -5000, 0)
-						end
-						continue
-					end
-					if r.speed == 0 and math.random() < dt * 0.6 then
-						r.wait = 0
-					elseif r.speed > 0 and r.speed < 10 and math.random() < dt * 0.25 then
-						r.wait = 0.5 + math.random() * 1.5
-					end
-					local p = r.a:Lerp(r.b, r.t)
-					local hop = if r.speed > 0 then math.abs(math.sin(clock * r.speed * 2.2)) * 0.12 else 0
-					local cf = CFrame.lookAt(p, p + (r.b - r.a)) * CFrame.new(0, hop, 0)
-					for k, part_ in r.model do
-						part_.CFrame = cf * r.offsets[k]
-					end
+					local edge = math.min(d.l + half, half - d.l)
+					d.part.Transparency = 1 - math.clamp(edge / 2, 0, 1)
+					d.part.CFrame = CFrame.new(d.middle + d.along * d.l) * CFrame.Angles(0, clock * 0.15 + k, 0) * d.turn
+					k += 1
 				end
 			end
 			wait -= dt

@@ -116,12 +116,25 @@ return function(test)
 		pieces(RatJoe.heap(Sewer.HEAP), "heap")
 		assert(#RatJoe.model() >= 80, `Joe is only {#RatJoe.model()} pieces`)
 		-- What's built near a player stays modest.
-		local near = Sewer.cellsNear(Sewer.ARRIVE.x, Sewer.ARRIVE.z, 104)
+		local near = Sewer.cellsNear(Sewer.ARRIVE.x, Sewer.ARRIVE.z, 100)
 		local count = 0
 		for _, c in near do
 			count += #Sewer.cell(c[1], c[2])
 		end
 		assert(count < 2500, `{count} parts near the way in`)
+		-- Anywhere down there (client/Sewer's CELL_REACH is 100): the dressing stays in budget.
+		local worst = 0
+		for i = 0, Sewer.N - 1 do
+			for j = 0, Sewer.N - 1 do
+				local x, z = Sewer.cellWorld(i, j)
+				local n = 0
+				for _, c in Sewer.cellsNear(x, z, 100) do
+					n += #Sewer.cell(c[1], c[2])
+				end
+				worst = math.max(worst, n)
+			end
+		end
+		assert(worst < 2900, `{worst} parts built at the busiest spot`)
 	end)
 
 	test("sewer quest: drain, three valves, vault, only at the right height", function()
