@@ -245,7 +245,8 @@ local function world(u: number, v: number): (number, number)
 end
 
 -- The drain on the lawn (the grate's top) and where you land at the foot of its ladder.
-Sewer.LAWN_Y = Metro.Y + 1.4 -- the square's lawn top (shared/Metro furniture: sink + kerb + lawn)
+Sewer.LAWN_Y = Metro.Y + 0.8 -- the square's lawn top (shared/Metro: its frame sits SINK 0.6 under the street, the lawn's top 1.4 over that)
+Sewer.WALK_Y = Metro.Y + 0.4 -- the sidewalk's top (kerb, bricks and paving: 1.0 over the frame)
 Sewer.GRATE = (function()
 	local x, z = world(Sewer.GRATE_U, Sewer.GRATE_V)
 	return { x = x, y = Sewer.LAWN_Y, z = z }
@@ -325,7 +326,7 @@ function Sewer.exits(): { Exit }
 			tu = along(u, lo)
 		end
 		local tx, tz = world(tu, tv)
-		table.insert(out, { i = c[1], j = c[2], x = foot.x, y = foot.y, z = foot.z, ry = math.atan2(ou, ov) + YAW, top = { x = tx, y = Metro.Y + 1, z = tz } })
+		table.insert(out, { i = c[1], j = c[2], x = foot.x, y = foot.y, z = foot.z, ry = math.atan2(ou, ov) + YAW, top = { x = tx, y = Sewer.WALK_Y, z = tz } })
 	end
 	return out
 end

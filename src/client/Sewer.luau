@@ -382,22 +382,23 @@ local function drain(parent: Instance)
 	local base = at(g.x, g.y, g.z, Metro.YAW + math.pi / 4)
 	local m = Instance.new("Model")
 	m.Name = "Drain"
-	-- A stone kerb round a dark pit, an iron grate over it, rust stains.
+	-- Flush with the lawn (Kegan, 2026-12-14: it sat up above the ground): a low stone rim, and the
+	-- dark hole, the glow and the grate laid just over the lawn's top, as the lawn is solid under it.
 	for _, s in { { 0, 3.1, 6.8, 0.6 }, { 0, -3.1, 6.8, 0.6 }, { 3.1, 0, 0.6, 5.6 }, { -3.1, 0, 0.6, 5.6 } } do
-		part(m, "Kerb", Vector3.new(s[3], 0.5, s[4]), base * CFrame.new(s[1], 0.1, s[2]), "#8d8a83", "Concrete", nil, true)
+		part(m, "Kerb", Vector3.new(s[3], 0.24, s[4]), base * CFrame.new(s[1], 0.12, s[2]), "#8d8a83", "Concrete")
 	end
-	part(m, "Pit", Vector3.new(5.6, 0.1, 5.6), base * CFrame.new(0, -0.5, 0), "#030505", "SmoothPlastic")
-	part(m, "Stain", Vector3.new(7.6, 0.05, 7.6), base * CFrame.new(0, -0.02, 0), "#5b4a33", "Ground")
-	part(m, "Frame", Vector3.new(5.8, 0.18, 0.4), base * CFrame.new(0, 0.18, 2.7), "#3b3631", "CorrodedMetal")
-	part(m, "Frame", Vector3.new(5.8, 0.18, 0.4), base * CFrame.new(0, 0.18, -2.7), "#3b3631", "CorrodedMetal")
+	part(m, "Stain", Vector3.new(7.6, 0.02, 7.6), base * CFrame.new(0, 0.01, 0), "#5b4a33", "Ground")
+	part(m, "Pit", Vector3.new(5.6, 0.02, 5.6), base * CFrame.new(0, 0.04, 0), "#030505", "SmoothPlastic")
+	part(m, "Frame", Vector3.new(5.8, 0.1, 0.4), base * CFrame.new(0, 0.1, 2.7), "#3b3631", "CorrodedMetal")
+	part(m, "Frame", Vector3.new(5.8, 0.1, 0.4), base * CFrame.new(0, 0.1, -2.7), "#3b3631", "CorrodedMetal")
 	for k = -2, 2 do
-		part(m, "Bar", Vector3.new(0.32, 0.22, 5.2), base * CFrame.new(k * 1.1, 0.2, 0), "#4a403a", "CorrodedMetal")
+		part(m, "Bar", Vector3.new(0.32, 0.12, 5.2), base * CFrame.new(k * 1.1, 0.12, 0), "#4a403a", "CorrodedMetal")
 	end
 	-- One bar bent up: the way in.
-	part(m, "BentBar", Vector3.new(0.32, 0.22, 3.0), base * CFrame.new(1.6, 0.9, 1.4) * CFrame.Angles(0.55, 0, 0.1), "#4a403a", "CorrodedMetal")
+	part(m, "BentBar", Vector3.new(0.32, 0.12, 3.0), base * CFrame.new(1.6, 0.6, 1.6) * CFrame.Angles(0.45, 0, 0.1), "#4a403a", "CorrodedMetal")
 	-- Green mist rising and a faint glow from below.
-	local glow = part(m, "Glow", Vector3.new(4, 0.2, 4), base * CFrame.new(0, -0.3, 0), "#3fe0a0", "Neon")
-	glow.Transparency = 0.75
+	local glow = part(m, "Glow", Vector3.new(4, 0.02, 4), base * CFrame.new(0, 0.065, 0), "#3fe0a0", "Neon")
+	glow.Transparency = 0.8
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromHex("#5fd6a6")
 	light.Range = 14
@@ -443,11 +444,12 @@ end
 -- A manhole lid: iron, with a raised cross-hatch and a rim.
 local function lid(parent: Instance, x: number, y: number, z: number)
 	local base = at(x, y, z, Metro.YAW)
-	part(parent, "Lid", Vector3.new(0.2, 3.6, 3.6), base * CFrame.Angles(0, 0, HALF_PI), "#3a3d40", "Metal", Enum.PartType.Cylinder)
-	part(parent, "Rim", Vector3.new(0.12, 4.0, 4.0), base * CFrame.new(0, -0.04, 0) * CFrame.Angles(0, 0, HALF_PI), "#5c5f62", "Metal", Enum.PartType.Cylinder)
+	-- Laid on the sidewalk (y: its top), a hair proud of it like a real one.
+	part(parent, "Rim", Vector3.new(0.06, 4.0, 4.0), base * CFrame.new(0, 0.03, 0) * CFrame.Angles(0, 0, HALF_PI), "#5c5f62", "Metal", Enum.PartType.Cylinder)
+	part(parent, "Lid", Vector3.new(0.08, 3.6, 3.6), base * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, 0, HALF_PI), "#3a3d40", "Metal", Enum.PartType.Cylinder)
 	for k = -1, 1 do
-		part(parent, "Ridge", Vector3.new(0.2, 0.08, 2.8 - math.abs(k) * 0.8), base * CFrame.new(k * 0.8, 0.13, 0), "#4b4f53", "Metal")
-		part(parent, "Ridge", Vector3.new(2.8 - math.abs(k) * 0.8, 0.08, 0.2), base * CFrame.new(0, 0.13, k * 0.8), "#4b4f53", "Metal")
+		part(parent, "Ridge", Vector3.new(0.2, 0.04, 2.8 - math.abs(k) * 0.8), base * CFrame.new(k * 0.8, 0.1, 0), "#4b4f53", "Metal")
+		part(parent, "Ridge", Vector3.new(2.8 - math.abs(k) * 0.8, 0.04, 0.2), base * CFrame.new(0, 0.1, k * 0.8), "#4b4f53", "Metal")
 	end
 end
 
