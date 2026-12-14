@@ -16,6 +16,20 @@ return function(test)
 			end
 		end
 	end)
+	test("land catch: on the world's base under the land by the ring road is a fall", function()
+		-- (server/World's base, top -6, reaches 60 studs past the ring road's kerb under the land.)
+		for k = 0, 99 do
+			local a = k / 100 * 2 * math.pi
+			local dx, dz = math.cos(a), math.sin(a)
+			local m = math.max(math.abs(dx), math.abs(dz))
+			for _, r in { Landscape.INNER + 2, Landscape.INNER + 30, Landscape.INNER + 60 } do
+				local x, z = dx / m * r, dz / m * r
+				assert(Landscape.fallen(x, -6, z), `on the base under the land at {x},{z} isn't caught`)
+				local h = Landscape.sample(x, z).h
+				assert(not Landscape.fallen(x, h - 1, z), `just on the verge at {x},{z} counts as fallen`)
+			end
+		end
+	end)
 	test("land catch: far-off venues and the plots' ground are left alone", function()
 		assert(not Landscape.fallen(-30000, -50, 0), "drag strip")
 		assert(not Landscape.fallen(-60000, -5, 0), "kart world")

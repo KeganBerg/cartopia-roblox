@@ -44,6 +44,7 @@ local RING = (Landscape.RINGS + 0.5) * Landscape.PITCH -- the last ring road's m
 Landscape.INNER = RING + 22 + 3 -- its outer kerb: the band starts here
 Landscape.COUNTRY = RING + Landscape.OUTSKIRTS -- the mountains' outer foot: farmland past it
 Landscape.REACH = Landscape.COUNTRY + Landscape.FARMLAND -- the world's edge
+Landscape.BASE_STRIP = 70 -- the world's base parts reach 60 studs past the kerb (server/World), and a little more
 local BAND = Landscape.COUNTRY - Landscape.INNER
 local FARM_W = Landscape.FARMLAND
 
@@ -608,7 +609,12 @@ function Landscape.fallen(x: number, y: number, z: number): (boolean, number?)
 			return false, nil
 		end
 		local g = Landscape.sample(x, z).h
-		return y < g - 6, g
+		-- Next to the ring road the world's base (top -6, server/World) reaches 60 studs under the
+		-- land: a car that drops through land that hasn't loaded lands on it, under the ground but
+		-- not 6 studs under, and would drive about under the world. Nothing to drive on lies that
+		-- deep there (the verge is level with the kerb), so 3.5 under is a fall.
+		local deep = if m < Landscape.INNER + Landscape.BASE_STRIP then 3.5 else 6
+		return y < g - deep, g
 	end
 	return m < Landscape.INNER and y < -22 and y > -400, nil
 end

@@ -4,7 +4,12 @@
 -- each player as they near it, so a player who gets there first (or drives fast into land that
 -- hasn't streamed in yet) could fall through. Inside it, the plots' ground is parts.
 --
--- Twice a second: if this player's character is under the ground shared/Landscape says is there
+-- Every frame out in the land: if there's no ground under this player's character where
+-- shared/Landscape says the ground is (the land there hasn't been written or streamed in yet), an
+-- invisible floor of its own holds it up at the ground's height until the land comes in, so the
+-- car never drops in the first place.
+--
+-- Twice a second: if the character is under the ground shared/Landscape says is there anyway
 -- (or, inside the ring road, well under the world's base), it's stood back on top, with a small
 -- invisible floor of its own under it for a few seconds while the land comes in. Driving fast out
 -- in the countryside, it also asks Roblox to stream in the land ahead.
@@ -20,14 +25,76 @@ local Metro = require(Shared:WaitForChild("Metro")) :: any
 local LandCatch = {}
 
 local FLOOR_LIFE = 6 -- seconds a catching floor stays
+local HOLD_SIZE = 80 -- the holding floor's width
+local PARKED = CFrame.new(0, -5000, 0)
 
 function LandCatch.start()
 	local player = Players.LocalPlayer
 	local floors: { { part: BasePart, gone: number } } = {}
 	local wait, ahead = 0, 0
+	-- The floor that holds the character up over land that isn't in yet (parked far below when
+	-- not needed).
+	local hold = Instance.new("Part")
+	hold.Name = "LandHold"
+	hold.Anchored = true
+	hold.Transparency = 1
+	hold.CanCollide = false
+	hold.CanTouch = false
+	hold.CanQuery = false
+	hold.CastShadow = false
+	hold.Size = Vector3.new(HOLD_SIZE, 1, HOLD_SIZE)
+	hold.CFrame = PARKED
+	hold.Parent = workspace
+	local holding = false
+	local function park()
+		if holding then
+			holding = false
+			hold.CanCollide = false
+			hold.CFrame = PARKED
+		end
+	end
+	local rays = RaycastParams.new()
+	rays.FilterType = Enum.RaycastFilterType.Exclude
+	rays.IgnoreWater = false
+	-- Holds the character up at (x, ground g, z) if nothing solid is under it down to under g.
+	local function holdUp(character: Model, x: number, feet: number, z: number)
+		local m = math.max(math.abs(x), math.abs(z))
+		if m < Land.INNER or m > Land.REACH or Land.underBridge(x, z) or Metro.inside(x, z) then
+			park()
+			return
+		end
+		local g = Land.sample(x, z).h
+		if feet > g + 25 or feet < g - 1.5 then
+			-- High in the air (it'll come down onto the floor if it's still needed), or already
+			-- under the ground (the catch below stands it back up).
+			park()
+			return
+		end
+		rays.FilterDescendantsInstances = { character, hold }
+		local from = Vector3.new(x, math.max(feet, g) + 3, z)
+		local hit = workspace:Raycast(from, Vector3.new(0, (g - 8) - from.Y, 0), rays)
+		-- The land itself (drawn a little off its shape on sharp ridges), or anything else near
+		-- the ground's height; not the world's base deep under the land by the ring road.
+		if hit and (hit.Instance == workspace.Terrain or hit.Position.Y >= g - 3) then
+			park()
+			return
+		end
+		holding = true
+		hold.CFrame = CFrame.new(x, g - 0.5, z)
+		hold.CanCollide = true
+	end
 	RunService.Heartbeat:Connect(function(dt)
 		wait -= dt
 		ahead -= dt
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if character and root and humanoid and not root.Anchored then
+			local at = root.Position
+			holdUp(character, at.X, at.Y - root.Size.Y / 2 - humanoid.HipHeight, at.Z)
+		else
+			park()
+		end
 		if wait > 0 then
 			return
 		end
@@ -39,9 +106,6 @@ function LandCatch.start()
 				table.remove(floors, i)
 			end
 		end
-		local character = player.Character
-		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if not (character and root and humanoid) or root.Anchored then
 			return
 		end
