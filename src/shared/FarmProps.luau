@@ -24,11 +24,15 @@ export type Piece = {
 	d: number, -- size along v
 	ry: number?, -- turn about up (radians)
 	rz: number?, -- turn about v (radians), after ry
+	rx: number?, -- tilt about u (radians), after rz: positive lifts the -v end
+	t: number?, -- transparency (glass)
 	c: string, -- colour, hex
 	m: string?, -- material (Enum.Material name), SmoothPlastic if nil
 	solid: boolean?, -- cars and players bump into it
-	lod: string, -- "near" | "mid" | "both"
+	lod: string, -- "near" | "mid" | "both" | "fine" (near, but only right up close)
 	spin: number?, -- windmill blades: turns per second about the v axis through (u, y)
+	su: number?, -- a sail's offset from the hub, across and up in the turning sails' plane
+	sy: number?,
 	shadow: boolean?,
 	a: number?, -- an animal's piece: its index in FarmProps.cell's animals
 	flap: number?, -- a bird's wing: which side
@@ -43,6 +47,52 @@ local function hash(a: number, b: number): number
 end
 
 local HALF_PI = math.pi / 2
+
+-- How far client/Farmland sinks a farm's yard frame into the ground (so no gap shows under a
+-- wall). Things on wheels or legs are lifted by it, so they stand on the ground, not in it.
+FarmProps.SINK = 0.6
+
+-- Small trimmings only drawn right up close ("fine": tyre lugs, eyes, window bars, flowers,
+-- ladder rungs...), so a farm a few hundred studs off costs a good deal fewer parts. On a moving
+-- animal they move with it all the same.
+local FINE = {
+	Lug = true, Eye = true, Nostril = true, Twine = true, BaleCore = true, Baluster = true, Bar = true,
+	Sill = true, Knob = true, DoorGlass = true, Flowers = true, Plant = true, Apple = true, Rung = true,
+	Louvre = true, Pulley = true, Beam = true, Track = true, Lath = true, Beacon = true, Lamp = true,
+	Column = true, Wheel = true, Seat = true, Intake = true, Muffler = true, Hitch = true, Stripe = true,
+	Flag = true, Mouth = true, Straw = true, Band = true, Edging = true, Cane = true, Stalk = true,
+	RunRail = true, Comb = true, Beak = true, Wattle = true, Leg = true, Tine = true, Tuft = true,
+	Hoof = true, Ear = true, Muzzle = true, Horn = true, Udder = true, Forelock = true, Ladder = true,
+	Vent = true, Shutter = true, Fascia = true, Footing = true, Rim = true, Hub = true, Axle = true,
+	NestLid = true, Water = true, Corner = true, Eave = true, Ridge = true, Topknot = true, Scut = true,
+	Belly = true, Snout = true, Patch = true, Tail = true, Wattles = true, Frame = true,
+}
+
+-- Adds a near piece (fine if its name is in FINE): name, shape, where, size, colour, then any
+-- other fields.
+local function add(out: { Piece }, n: string, s: string, u: number, y: number, v: number, w: number, h: number, d: number, c: string, o: { [string]: any }?)
+	local p: any = { n = n, s = s, u = u, y = y, v = v, w = w, h = h, d = d, c = c, lod = if FINE[n] then "fine" else "near" }
+	if o then
+		for k, x in o do
+			p[k] = x
+		end
+	end
+	table.insert(out, p)
+end
+
+-- Sets a model built round the origin (facing -v, standing on y = 0) down at u, y, v, turned yaw
+-- about up (a turn of yaw takes the model's -v front round as CFrame.Angles(0, yaw, 0) does).
+local function put(out: { Piece }, list: { Piece }, u: number, y: number, v: number, yaw: number)
+	local c, s = math.cos(yaw), math.sin(yaw)
+	for _, p in list do
+		local q = table.clone(p)
+		q.u = u + p.u * c + p.v * s
+		q.v = v - p.u * s + p.v * c
+		q.y = y + p.y
+		q.ry = yaw + (p.ry or 0)
+		table.insert(out, q)
+	end
+end
 
 -- Colours. Roofs wear snow in winter.
 local WALL = { "#f3ead8", "#e8d9b5", "#dfe7ea", "#f0e0d0" }
@@ -79,39 +129,76 @@ local function gable(out: { Piece }, name: string, u: number, y: number, v: numb
 	table.insert(out, { n = name, s = "Wedge", u = u, y = y + rise / 2, v = v + d / 4 + over / 2, w = w + over * 2, h = rise, d = d / 2 + over, ry = math.pi, c = c, lod = lod, solid = true, shadow = true })
 end
 
+-- A window on a wall facing -v (turned ry to face elsewhere): white frame, glass, cross bars.
+local function window(out: { Piece }, u: number, y: number, v: number, w: number, h: number, ry: number?)
+	local m: { Piece } = {}
+	add(m, "Frame", "Block", 0, 0, 0, w + 0.8, h + 0.8, 0.25, TRIM)
+	add(m, "Window", "Block", 0, 0, -0.1, w, h, 0.2, GLASS, { m = "Glass" })
+	add(m, "Bar", "Block", 0, 0, -0.22, 0.22, h, 0.12, TRIM)
+	add(m, "Bar", "Block", 0, 0, -0.22, w, 0.22, 0.12, TRIM)
+	add(m, "Sill", "Block", 0, -h / 2 - 0.45, -0.25, w + 1.2, 0.3, 0.6, TRIM)
+	put(out, m, u, y, v, ry or 0)
+end
+
 local function house(out: { Piece }, u: number, v: number, seed: number, winter: boolean)
 	local wall = WALL[1 + math.floor(hash(seed, 1) * #WALL)]
 	local roof = if winter then SNOW else ROOF[1 + math.floor(hash(seed, 2) * #ROOF)]
 	local W, H, D = 30, 15, 22
-	table.insert(out, { n = "House", s = "Block", u = u, y = H / 2, v = v, w = W, h = H, d = D, c = wall, lod = "both", solid = true, shadow = true })
+	local f = v - D / 2
+	table.insert(out, { n = "House", s = "Block", u = u, y = H / 2, v = v, w = W, h = H, d = D, c = wall, m = "WoodPlanks", lod = "both", solid = true, shadow = true })
 	gable(out, "Roof", u, H, v, W, D, 9, roof, "both")
-	-- Chimney, door, porch and windows (near only).
-	table.insert(out, { n = "Chimney", s = "Block", u = u + W / 2 - 5, y = H + 7, v = v + 4, w = 3, h = 10, d = 3, c = "#8d5b4c", m = "Brick", lod = "near" })
-	table.insert(out, { n = "Door", s = "Block", u = u - 4, y = 3.5, v = v - D / 2 - 0.15, w = 4, h = 7, d = 0.4, c = DARK, lod = "near" })
-	for _, wu in { u - 11, u + 4, u + 11 } do
-		table.insert(out, { n = "Window", s = "Block", u = wu, y = 5, v = v - D / 2 - 0.15, w = 3.6, h = 3.6, d = 0.3, c = GLASS, m = "Glass", lod = "near" })
-		table.insert(out, { n = "Window", s = "Block", u = wu, y = 11, v = v - D / 2 - 0.15, w = 3.6, h = 3, d = 0.3, c = GLASS, m = "Glass", lod = "near" })
-	end
-	table.insert(out, { n = "Porch", s = "Block", u = u - 4, y = 8, v = v - D / 2 - 3, w = 12, h = 0.6, d = 6, c = roof, lod = "near" })
-	for _, pu in { u - 9.5, u + 1.5 } do
-		table.insert(out, { n = "Post", s = "Block", u = pu, y = 4, v = v - D / 2 - 5.6, w = 0.7, h = 8, d = 0.7, c = TRIM, lod = "near" })
-	end
-	table.insert(out, { n = "Step", s = "Block", u = u - 4, y = 0.4, v = v - D / 2 - 3, w = 12, h = 0.8, d = 6, c = "#bcaaa4", lod = "near", solid = true })
-	-- Shutters beside the windows, and a flower bed along the front each side of the porch.
-	local shutter = SHUTTER[1 + math.floor(hash(seed, 4) * #SHUTTER)]
-	for _, wu in { u - 11, u + 4, u + 11 } do
-		for _, y in { 5, 11 } do
-			for _, side in { -1, 1 } do
-				table.insert(out, { n = "Shutter", s = "Block", u = wu + side * 2.6, y = y, v = v - D / 2 - 0.2, w = 1.4, h = 3.8, d = 0.3, c = shutter, lod = "near" })
-			end
+	-- A stone footing, white corner boards and eaves.
+	add(out, "Footing", "Block", u, 0.6, v, W + 0.5, 1.2, D + 0.5, "#9e9890", { m = "Cobblestone" })
+	for _, cu in { -W / 2, W / 2 } do
+		for _, cv in { -D / 2, D / 2 } do
+			add(out, "Corner", "Block", u + cu, H / 2, v + cv, 0.9, H, 0.9, TRIM)
 		end
 	end
-	for _, b in { { u - 13.5, 7 }, { u + 7.5, 13 } } do
-		table.insert(out, { n = "Bed", s = "Block", u = b[1], y = 0.5, v = v - D / 2 - 1.6, w = b[2], h = 1, d = 3, c = "#5d4037", m = "Ground", lod = "near" })
+	for _, side in { -1, 1 } do
+		add(out, "Eave", "Block", u, H + 0.1, v + side * (D / 2 + 1.1), W + 3, 0.5, 0.4, TRIM)
+	end
+	-- Chimney with a cap.
+	add(out, "Chimney", "Block", u + W / 2 - 5, H + 7, v + 4, 3, 10, 3, "#8d5b4c", { m = "Brick" })
+	add(out, "ChimneyCap", "Block", u + W / 2 - 5, H + 12.2, v + 4, 3.8, 0.5, 3.8, "#6d4c41")
+	-- Front door in a frame, with a knob and a little window.
+	local du = u - 3
+	add(out, "DoorFrame", "Block", du, 3.9, f - 0.1, 5, 7.8, 0.25, TRIM)
+	add(out, "Door", "Block", du, 3.5, f - 0.2, 4, 7, 0.3, DARK, { m = "WoodPlanks" })
+	add(out, "DoorGlass", "Block", du, 5.6, f - 0.37, 2, 1.4, 0.1, GLASS, { m = "Glass" })
+	add(out, "Knob", "Ball", du - 1.4, 3.4, f - 0.45, 0.4, 0.4, 0.4, "#d4a73c", { m = "Metal" })
+	-- Windows with shutters (two down, three up: one over the door); one on each end wall.
+	local shutter = SHUTTER[1 + math.floor(hash(seed, 4) * #SHUTTER)]
+	for _, wy in { { u - 11.5, 5 }, { u + 8, 5 }, { u - 11.5, 11 }, { du, 11 }, { u + 8, 11 } } do
+		window(out, wy[1], wy[2], f - 0.15, 3.4, 3.4)
+		for _, side in { -1, 1 } do
+			add(out, "Shutter", "Block", wy[1] + side * 2.75, wy[2], f - 0.2, 1.3, 4.2, 0.3, shutter, { m = "WoodPlanks" })
+		end
+	end
+	window(out, u - W / 2 - 0.15, 8, v, 3.4, 3.4, -HALF_PI)
+	window(out, u + W / 2 + 0.15, 8, v, 3.4, 3.4, HALF_PI)
+	-- The porch: floor, steps, posts, rails, a roof with a white fascia.
+	add(out, "Porch", "Block", du, 8, f - 3, 10.6, 0.6, 6, roof, { m = "RoofShingles" })
+	add(out, "Fascia", "Block", du, 7.75, f - 6.05, 10.8, 0.5, 0.2, TRIM)
+	add(out, "Step", "Block", du, 0.5, f - 3, 10, 1, 6, "#bcaaa4", { m = "WoodPlanks", solid = true })
+	add(out, "Step", "Block", du, 0.3, f - 6.6, 3.6, 0.6, 1.2, "#a89890", { m = "WoodPlanks" })
+	for _, side in { -1, 1 } do
+		add(out, "Post", "Block", du + side * 4.6, 4.5, f - 5.6, 0.7, 7, 0.7, TRIM)
+		add(out, "Rail", "Block", du + side * 3.2, 3.2, f - 5.6, 2.4, 0.3, 0.3, TRIM)
+		add(out, "Rail", "Block", du + side * 4.6, 3.2, f - 3, 0.3, 0.3, 5, TRIM)
+		for k = 0, 1 do
+			add(out, "Baluster", "Block", du + side * (2.6 + k * 1.2), 2.1, f - 5.6, 0.2, 2.2, 0.2, TRIM)
+		end
+	end
+	-- Flower beds under the downstairs windows.
+	for _, b in { { u - 11.5, 6 }, { u + 8, 10 } } do
+		add(out, "Bed", "Block", b[1], 0.55, f - 1.6, b[2], 1.1, 3, "#5d4037", { m = "Ground" })
+		add(out, "Edging", "Block", b[1], 0.7, f - 3.15, b[2] + 0.4, 0.9, 0.3, TRIM)
 		if not winter then
-			for k = 0, math.floor(b[2] / 3) - 1 do
+			for k = 0, math.floor(b[2] / 2.4) - 1 do
 				local bloom = FLOWERS[1 + math.floor(hash(seed, 90 + k + math.floor(b[1])) * #FLOWERS)]
-				table.insert(out, { n = "Flowers", s = "Ball", u = b[1] - b[2] / 2 + 1.5 + k * 3, y = 1.4, v = v - D / 2 - 1.6, w = 2, h = 1.6, d = 2, c = bloom, lod = "near" })
+				local fu = b[1] - b[2] / 2 + 1.2 + k * 2.4
+				add(out, "Plant", "Ball", fu, 1.4, f - 1.5, 1.6, 1.6, 1.6, "#4f8a33", { m = "Grass" })
+				add(out, "Flowers", "Ball", fu + 0.2, 2.0, f - 1.9, 0.9, 0.9, 0.9, bloom)
 			end
 		end
 	end
@@ -122,14 +209,19 @@ local function barn(out: { Piece }, u: number, v: number, seed: number, winter: 
 	local W, H, D = 38, 20, 30
 	table.insert(out, { n = "Barn", s = "Block", u = u, y = H / 2, v = v, w = W, h = H, d = D, c = red, m = "WoodPlanks", lod = "both", solid = true, shadow = true })
 	-- A gambrel roof: steep lower slopes, then a shallow top.
-	local roof = if winter then SNOW else "#4e4a47"
+	local roof = if winter then SNOW else "#57514c"
+	local roofM = if winter then "Snow" else "CorrodedMetal"
 	local lower = 7
 	for _, side in { -1, 1 } do
-		table.insert(out, { n = "Roof", s = "Wedge", u = u, y = H + lower / 2, v = v + side * (D / 2 - 2.5), w = W + 2, h = lower, d = 5 + 1, ry = if side > 0 then math.pi else 0, c = roof, lod = "near", solid = true, shadow = true })
+		table.insert(out, { n = "Roof", s = "Wedge", u = u, y = H + lower / 2, v = v + side * (D / 2 - 2.5), w = W + 2, h = lower, d = 5 + 1, ry = if side > 0 then math.pi else 0, c = roof, m = roofM, lod = "near", solid = true, shadow = true })
 	end
 	gable(out, "Roof", u, H + lower, v, W, D - 10, 7, roof, "near")
+	add(out, "Ridge", "Block", u, H + lower + 7.1, v, W + 3, 0.6, 1.2, "#3e3a36")
 	table.insert(out, { n = "Roof", s = "Block", u = u, y = H + lower / 2, v = v, w = W + 0.5, h = lower, d = D - 11, c = red, m = "WoodPlanks", lod = "near", solid = true })
 	gable(out, "Roof", u, H, v, W, D, 14, roof, "mid")
+	-- Stone footing, a concrete apron at the doors.
+	add(out, "Footing", "Block", u, 0.9, v, W + 0.6, 1.8, D + 0.6, "#8f8a84", { m = "Cobblestone" })
+	add(out, "Apron", "Block", u, 0.5, v - D / 2 - 3.5, 18, 1, 7, "#a9a59c", { m = "Concrete" })
 	-- The big doors with white trim and an X brace, a hay-loft door above, trim at the corners.
 	local f = v - D / 2 - 0.2
 	table.insert(out, { n = "Door", s = "Block", u = u, y = 7, v = f, w = 14, h = 14, d = 0.4, c = red, m = "WoodPlanks", lod = "near" })
@@ -142,18 +234,56 @@ local function barn(out: { Piece }, u: number, v: number, seed: number, winter: 
 			table.insert(out, { n = "Brace", s = "Block", u = u + du, y = 7, v = f - 0.15, w = diag - 0.5, h = 0.7, d = 0.3, rz = a, c = TRIM, lod = "near" })
 		end
 	end
+	add(out, "Track", "Block", u, 14.9, f - 0.35, 30, 0.4, 0.3, "#3e3a36", { m = "Metal" })
 	table.insert(out, { n = "Loft", s = "Block", u = u, y = H + 1.5, v = f - 0.1, w = 6, h = 6, d = 0.3, c = TRIM, lod = "near" })
 	table.insert(out, { n = "Loft", s = "Block", u = u, y = H + 1.5, v = f - 0.2, w = 4.6, h = 4.6, d = 0.3, c = DARK, lod = "near" })
+	-- A hay hood over the loft door, its pulley beam reaching out.
+	add(out, "Hood", "Block", u, H + 5.6, f - 1.4, 7, 0.5, 3, roof, { rx = -0.25 })
+	add(out, "Beam", "Block", u, H + 5, f - 1.6, 0.6, 0.6, 3.6, "#5d4037", { m = "Wood" })
+	add(out, "Pulley", "Cylinder", u, H + 4.3, f - 3, 0.4, 0.9, 0.9, "#3e3a36", { m = "Metal" })
+	-- White corner boards all round, a white band at the eaves.
 	for _, cu in { -W / 2, W / 2 } do
-		table.insert(out, { n = "Trim", s = "Block", u = u + cu, y = H / 2, v = f, w = 0.8, h = H, d = 0.8, c = TRIM, lod = "near" })
+		for _, cv in { -D / 2, D / 2 } do
+			add(out, "Trim", "Block", u + cu, H / 2, v + cv, 0.9, H, 0.9, TRIM)
+		end
 	end
+	for _, side in { -1, 1 } do
+		add(out, "Trim", "Block", u, H - 0.3, v + side * (D / 2 + 0.2), W, 0.6, 0.3, TRIM)
+	end
+	-- Two windows down each side, a small door at the back.
+	for _, side in { -1, 1 } do
+		for _, wv in { -7, 7 } do
+			window(out, u + side * (W / 2 + 0.15), 11, v + wv, 3.2, 3.2, side * HALF_PI)
+		end
+	end
+	add(out, "BackDoor", "Block", u + 8, 4, v + D / 2 + 0.2, 5, 8, 0.3, DARK, { m = "WoodPlanks" })
+	add(out, "Trim", "Block", u + 8, 4, v + D / 2 + 0.25, 5.8, 8.8, 0.2, TRIM)
+	-- A louvred cupola on the ridge.
+	local top = H + lower + 7
+	add(out, "Cupola", "Block", u, top + 1.6, v, 5, 4, 5, red, { m = "WoodPlanks" })
+	for _, side in { -1, 1 } do
+		add(out, "Louvre", "Block", u, top + 1.8, v + side * 2.55, 3.2, 2.4, 0.15, "#f5f2ea")
+		add(out, "Louvre", "Block", u + side * 2.55, top + 1.8, v, 0.15, 2.4, 3.2, "#f5f2ea")
+	end
+	gable(out, "CupolaRoof", u, top + 3.6, v, 5, 5, 2.4, roof, "near")
 end
 
+-- A grain silo: banded steel on a concrete base, a domed cap with a vent, a ladder up its front.
 local function silo(out: { Piece }, u: number, v: number, h: number, dia: number)
 	table.insert(out, { n = "Silo", s = "Cylinder", u = u, y = h / 2, v = v, w = h, h = dia, d = dia, rz = HALF_PI, c = "#b0bec5", m = "DiamondPlate", lod = "both", solid = true, shadow = true })
 	table.insert(out, { n = "Dome", s = "Ball", u = u, y = h, v = v, w = dia, h = dia, d = dia, c = "#78909c", m = "Metal", lod = "both", shadow = true })
-	for k = 1, 3 do
-		table.insert(out, { n = "Band", s = "Cylinder", u = u, y = h * k / 4, v = v, w = 0.6, h = dia + 0.3, d = dia + 0.3, rz = HALF_PI, c = "#90a4ae", lod = "near" })
+	add(out, "Base", "Cylinder", u, 0.7, v, 1.4, dia + 1.2, dia + 1.2, "#9e9a92", { rz = HALF_PI, m = "Concrete" })
+	add(out, "Vent", "Cylinder", u, h + dia / 2 + 0.4, v, 1.2, 1.4, 1.4, "#90a4ae", { rz = HALF_PI, m = "Metal" })
+	add(out, "Vent", "Ball", u, h + dia / 2 + 1.1, v, 1.6, 1.6, 1.6, "#78909c", { m = "Metal" })
+	for k = 1, 4 do
+		table.insert(out, { n = "Band", s = "Cylinder", u = u, y = h * k / 5, v = v, w = 0.6, h = dia + 0.3, d = dia + 0.3, rz = HALF_PI, c = "#90a4ae", m = "Metal", lod = "near" })
+	end
+	local lv = v - dia / 2 - 0.45
+	for _, side in { -0.7, 0.7 } do
+		add(out, "Ladder", "Block", u + side, h / 2 + 0.5, lv, 0.22, h - 1, 0.22, "#5f6b70", { m = "Metal" })
+	end
+	for y = 2, h - 1, 2.5 do
+		add(out, "Rung", "Block", u, y, lv, 1.4, 0.18, 0.18, "#5f6b70", { m = "Metal" })
 	end
 end
 
@@ -198,83 +328,411 @@ local function fence(out: { Piece }, u0: number, u1: number, v0: number, v1: num
 	run(v0, v1, u1, false, false)
 end
 
+-- A round bale lying along u (turn: about up), with its rolled ends and twine.
+local function roundBale(out: { Piece }, u: number, y: number, v: number, turn: number)
+	local m: { Piece } = {}
+	add(m, "Bale", "Cylinder", 0, 2.4, 0, 4.5, 4.8, 4.8, HAY, { m = "Fabric", solid = true })
+	for _, e in { -2.27, 2.27 } do
+		add(m, "BaleEnd", "Cylinder", e, 2.4, 0, 0.08, 4.1, 4.1, "#c79b38", { m = "Fabric" })
+		add(m, "BaleCore", "Cylinder", e * 1.01, 2.4, 0, 0.08, 1.6, 1.6, "#b0862c", { m = "Fabric" })
+	end
+	for _, t in { -1.2, 1.2 } do
+		add(m, "Twine", "Cylinder", t, 2.4, 0, 0.12, 4.86, 4.86, "#e9d9a6", { m = "Fabric" })
+	end
+	put(out, m, u, y, v, turn)
+end
+
+-- Round bales in rows of three along u (n of them), a little turned each.
 local function bales(out: { Piece }, u: number, v: number, n: number, seed: number)
 	for k = 1, n do
-		local a = hash(seed, 10 + k) * math.pi
-		table.insert(out, {
-			n = "Bale",
-			s = "Cylinder",
-			u = u + (k - 1) % 3 * 6.5 + hash(seed, 20 + k) * 2,
-			y = 2.4,
-			v = v + math.floor((k - 1) / 3) * 7,
-			w = 4.5,
-			h = 4.8,
-			d = 4.8,
-			ry = a,
-			c = HAY,
-			m = "Fabric",
-			lod = "near",
-			solid = true,
-		})
+		roundBale(out, u + (k - 1) % 3 * 6.2, 0, v + math.floor((k - 1) / 3) * 6.6, (hash(seed, 10 + k) - 0.5) * 0.3)
 	end
 end
 
-local function tractor(out: { Piece }, u: number, v: number, seed: number)
-	local body = if hash(seed, 30) < 0.5 then "#2e7d32" else "#c62828"
-	table.insert(out, { n = "Tractor", s = "Block", u = u, y = 3.2, v = v, w = 4, h = 2.6, d = 9, c = body, lod = "near", solid = true })
-	table.insert(out, { n = "Cab", s = "Block", u = u, y = 6.4, v = v + 2, w = 4.2, h = 4, d = 4, c = GLASS, m = "Glass", lod = "near" })
-	table.insert(out, { n = "CabTop", s = "Block", u = u, y = 8.6, v = v + 2, w = 4.6, h = 0.5, d = 4.6, c = body, lod = "near" })
+-- A square bale (along v) with its two twine bands.
+local function squareBale(out: { Piece }, u: number, y: number, v: number, turn: number)
+	local m: { Piece } = {}
+	add(m, "Bale", "Block", 0, 0.8, 0, 2.4, 1.6, 3.6, "#dcbc5a", { m = "Fabric", solid = true })
+	for _, t in { -0.8, 0.8 } do
+		add(m, "Twine", "Block", 0, 0.8, t, 2.46, 1.66, 0.12, "#b8963c", { m = "Fabric" })
+	end
+	put(out, m, u, y, v, turn)
+end
+
+-- A stack of square bales: four, three on them, one on top.
+local function baleStack(out: { Piece }, u: number, v: number, seed: number)
+	for k = 0, 3 do
+		squareBale(out, u + (k - 1.5) * 2.5, 0, v, (hash(seed, 170 + k) - 0.5) * 0.06)
+	end
+	for k = 0, 2 do
+		squareBale(out, u + (k - 1) * 2.5, 1.6, v + 0.1, (hash(seed, 180 + k) - 0.5) * 0.08)
+	end
+	squareBale(out, u + 0.6, 3.2, v - 0.1, 0.12)
+end
+
+local TRACTORS = { { "#c62828", "#efe6d2" }, { "#2f6db5", "#dfe3e6" }, { "#e8711a", "#3d3d3d" }, { "#3d8b3d", "#e6e2d3" } }
+local TYRE, STEEL, BLACK = "#1e1e1e", "#3b3f42", "#262626"
+
+-- A farm tractor, facing -v, its tyres on y = 0: big lugged back wheels, a rounded bonnet with a
+-- grille and lamps, an exhaust stack, mudguards and a glazed cab with a seat and steering wheel.
+local function tractorModel(seed: number): { Piece }
+	local o: { Piece } = {}
+	local pick = TRACTORS[1 + math.floor(hash(seed, 30) * #TRACTORS)]
+	local body, rim = pick[1], pick[2]
+	-- Back wheels: tyre, chevron lugs round it, rim and hub.
+	local RY, RV, R = 3.55, 2.6, 3.3
 	for _, side in { -1, 1 } do
-		table.insert(out, { n = "Wheel", s = "Cylinder", u = u + side * 2.8, y = 2.8, v = v + 2.5, w = 1.6, h = 5.6, d = 5.6, c = "#212121", lod = "near" })
-		table.insert(out, { n = "Wheel", s = "Cylinder", u = u + side * 2.5, y = 1.6, v = v - 3, w = 1.2, h = 3.2, d = 3.2, c = "#212121", lod = "near" })
+		local wu = side * 3.45
+		add(o, "Tyre", "Cylinder", wu, RY, RV, 2.2, R * 2, R * 2, TYRE, { m = "Rubber", solid = true })
+		for k = 0, 9 do
+			local a = k * math.pi / 5
+			add(o, "Lug", "Block", wu + (if k % 2 == 0 then 0.42 else -0.42) * side, RY + math.cos(a) * R, RV + math.sin(a) * R, 1.35, 0.55, 1.1, TYRE, { rx = a, m = "Rubber" })
+		end
+		add(o, "Rim", "Cylinder", wu + side * 0.06, RY, RV, 2.2, 4, 4, rim)
+		add(o, "Hub", "Cylinder", wu + side * 0.2, RY, RV, 2.2, 1.5, 1.5, STEEL, { m = "Metal" })
+	end
+	add(o, "Axle", "Block", 0, RY, RV, 4.6, 1, 1, STEEL, { m = "Metal" })
+	-- Front wheels on their axle.
+	for _, side in { -1, 1 } do
+		add(o, "Tyre", "Cylinder", side * 2.75, 1.85, -4.7, 1.3, 3.7, 3.7, TYRE, { m = "Rubber", solid = true })
+		add(o, "Rim", "Cylinder", side * 2.8, 1.85, -4.7, 1.32, 2.1, 2.1, rim)
+	end
+	add(o, "Axle", "Block", 0, 1.85, -4.7, 4.4, 0.5, 0.6, STEEL, { m = "Metal" })
+	-- Frame, engine and the rounded bonnet with a stripe down each side.
+	add(o, "Frame", "Block", 0, 2.7, -1.4, 2.2, 1.3, 9.8, STEEL, { m = "Metal", solid = true })
+	add(o, "Engine", "Block", 0, 3.5, -3.4, 2.1, 1.3, 4.8, BLACK, { m = "Metal" })
+	add(o, "Bonnet", "Block", 0, 4.9, -3.4, 2.6, 1.6, 6.2, body, { solid = true })
+	add(o, "Bonnet", "Cylinder", 0, 5.7, -3.4, 6.2, 2.6, 2.6, body, { ry = HALF_PI })
+	add(o, "Stripe", "Block", 0, 4.55, -3.4, 2.66, 0.3, 6.0, rim)
+	-- Grille in a bright surround, lamps either side, a weight block up front.
+	add(o, "Surround", "Block", 0, 5.05, -6.5, 2.75, 3.1, 0.2, "#d4d8db", { m = "Metal" })
+	add(o, "Grille", "Block", 0, 5.0, -6.6, 2.2, 2.5, 0.2, BLACK, { m = "DiamondPlate" })
+	for _, side in { -1, 1 } do
+		add(o, "Lamp", "Cylinder", side * 1.35, 5.6, -5.9, 0.35, 0.85, 0.85, "#fff3c4", { ry = HALF_PI, m = "Glass" })
+	end
+	add(o, "Weights", "Block", 0, 2.7, -7.0, 3.2, 1.3, 0.9, STEEL, { m = "DiamondPlate" })
+	-- Exhaust stack and air intake on the bonnet.
+	add(o, "Exhaust", "Cylinder", 0.75, 8.1, -4.8, 3.6, 0.5, 0.5, BLACK, { rz = HALF_PI, m = "Metal" })
+	add(o, "Muffler", "Cylinder", 0.75, 7.3, -4.8, 1.4, 0.8, 0.8, BLACK, { rz = HALF_PI, m = "Metal" })
+	add(o, "Intake", "Cylinder", -0.75, 7.4, -4.2, 2, 0.45, 0.45, BLACK, { rz = HALF_PI, m = "Metal" })
+	add(o, "Intake", "Ball", -0.75, 8.5, -4.2, 0.75, 0.75, 0.75, BLACK, { m = "Metal" })
+	-- Cowl and the cab's floor between the back wheels.
+	add(o, "Cowl", "Block", 0, 5.9, -0.4, 2.5, 1.6, 1.4, body)
+	add(o, "Floor", "Block", 0, 5.5, 2.4, 4.5, 0.4, 4.4, STEEL, { m = "DiamondPlate" })
+	-- Mudguards over the back wheels: a top and a slope down at each end.
+	for _, side in { -1, 1 } do
+		local wu = side * 3.45
+		add(o, "Guard", "Block", wu, 7.55, RV, 2.6, 0.35, 3.4, body)
+		add(o, "Guard", "Block", wu, 6.85, RV - 2.6, 2.6, 0.35, 2.2, body, { rx = -0.75 })
+		add(o, "Guard", "Block", wu, 6.85, RV + 2.6, 2.6, 0.35, 2.2, body, { rx = 0.75 })
+	end
+	-- The cab: four posts, a two-tone roof with a beacon, glass all round.
+	for _, cu in { -2.15, 2.15 } do
+		for _, cv in { 0.5, 4.3 } do
+			add(o, "Post", "Block", cu, 8.1, cv, 0.3, 4.8, 0.3, BLACK, { m = "Metal" })
+		end
+	end
+	add(o, "Roof", "Block", 0, 10.65, 2.4, 5.3, 0.45, 4.9, body, { solid = true })
+	add(o, "Roof", "Block", 0, 11, 2.4, 4.7, 0.3, 4.3, rim)
+	add(o, "Beacon", "Cylinder", 1.8, 11.4, 3.9, 0.5, 0.6, 0.6, "#ffb300", { rz = HALF_PI, m = "Glass" })
+	add(o, "Glass", "Block", 0, 8.1, 0.5, 4.0, 4.5, 0.1, GLASS, { m = "Glass", t = 0.55 })
+	add(o, "Glass", "Block", 0, 8.1, 4.3, 4.0, 4.5, 0.1, GLASS, { m = "Glass", t = 0.55 })
+	for _, cu in { -2.15, 2.15 } do
+		add(o, "Glass", "Block", cu, 8.9, 2.4, 0.1, 2.9, 3.5, GLASS, { m = "Glass", t = 0.55 })
+	end
+	-- Seat and steering wheel.
+	add(o, "Seat", "Block", 0, 6.0, 3.0, 1.8, 0.5, 1.6, BLACK, { m = "Leather" })
+	add(o, "Seat", "Block", 0, 7.0, 3.75, 1.8, 1.8, 0.4, BLACK, { m = "Leather", rx = 0.15 })
+	add(o, "Column", "Block", 0, 6.7, 1.0, 0.25, 1.9, 0.25, BLACK, { rx = 0.5 })
+	add(o, "Wheel", "Cylinder", 0, 7.6, 1.45, 0.15, 1.6, 1.6, BLACK, { ry = HALF_PI, rz = -1.0 })
+	-- Hitch at the back.
+	add(o, "Hitch", "Block", 0, 2.7, 5.8, 1.6, 0.6, 1.4, STEEL, { m = "Metal" })
+	return o
+end
+
+local function tractor(out: { Piece }, u: number, v: number, seed: number, yaw: number?)
+	put(out, tractorModel(seed), u, FarmProps.SINK, v, yaw or 0)
+end
+
+-- A hay wagon (front at -v, its drawbar reaching to v = -9.5): a plank bed on four wheels, a rack
+-- at the front, low sides, two round bales aboard.
+local function wagonModel(): { Piece }
+	local o: { Piece } = {}
+	for _, wv in { -3.1, 3.1 } do
+		for _, side in { -1, 1 } do
+			add(o, "Tyre", "Cylinder", side * 2.75, 1.45, wv, 1, 2.9, 2.9, TYRE, { m = "Rubber", solid = true })
+			add(o, "Rim", "Cylinder", side * 2.78, 1.45, wv, 1.02, 1.5, 1.5, "#c9c9c9", { m = "Metal" })
+		end
+		add(o, "Axle", "Block", 0, 1.45, wv, 5.2, 0.45, 0.45, STEEL, { m = "Metal" })
+	end
+	add(o, "Frame", "Block", 0, 2.45, 0, 4.6, 0.6, 9.6, STEEL, { m = "Metal" })
+	add(o, "Bed", "Block", 0, 3.0, 0, 6.2, 0.5, 10.2, "#a1795a", { m = "WoodPlanks", solid = true })
+	for _, side in { -1, 1 } do
+		add(o, "Side", "Block", side * 2.95, 3.85, 0, 0.3, 1.2, 10.2, "#8a6446", { m = "WoodPlanks" })
+	end
+	for _, ru in { -2.8, 2.8 } do
+		add(o, "RackPost", "Block", ru, 5.2, -4.95, 0.4, 4.4, 0.4, "#8a6446", { m = "Wood" })
+	end
+	for _, ry in { 4.6, 5.8, 7.0 } do
+		add(o, "Rack", "Block", 0, ry, -4.95, 6, 0.4, 0.3, "#8a6446", { m = "Wood" })
+	end
+	add(o, "Drawbar", "Block", 0, 2.3, -7.2, 0.45, 0.45, 4.6, STEEL, { m = "Metal" })
+	roundBale(o, 0, 3.25, -2.3, 0)
+	roundBale(o, 0, 3.25, 2.4, 0.05)
+	return o
+end
+
+-- A cow, facing -v, hooves on y = 0: patched hide, pink muzzle, horns, ears, udder, a tufted tail.
+local function cowModel(hide: string, patch: string): { Piece }
+	local o: { Piece } = {}
+	add(o, "Cow", "Block", 0, 3.6, 0, 2.8, 2.6, 5.4, hide, { solid = true })
+	add(o, "Patch", "Block", 0, 3.9, 0.9, 2.86, 1.5, 1.8, patch)
+	add(o, "Patch", "Block", 0, 3.1, -1.4, 2.86, 1.1, 1.3, patch)
+	add(o, "Patch", "Block", 0.5, 4.3, 2.0, 1.6, 0.9, 1.2, patch)
+	add(o, "Neck", "Block", 0, 4.1, -3.0, 1.7, 1.9, 1.3, hide)
+	add(o, "Head", "Block", 0, 4.5, -3.95, 1.6, 1.7, 1.9, hide)
+	add(o, "Muzzle", "Block", 0, 4.0, -5.05, 1.5, 1.0, 0.7, "#eeb3a3")
+	for _, side in { -1, 1 } do
+		add(o, "Nostril", "Block", side * 0.35, 4.15, -5.42, 0.25, 0.25, 0.06, "#7a4a40")
+		add(o, "Eye", "Block", side * 0.82, 4.85, -4.45, 0.06, 0.32, 0.32, "#1a1a1a")
+		add(o, "Horn", "Block", side * 0.95, 5.45, -3.6, 0.8, 0.26, 0.26, "#efe6d2", { rz = side * 0.55 })
+		add(o, "Ear", "Block", side * 1.15, 4.95, -3.3, 0.8, 0.32, 0.55, patch, { rz = side * -0.25 })
+	end
+	for _, l in { { -0.85, -1.95 }, { 0.85, -1.95 }, { -0.85, 1.95 }, { 0.85, 1.95 } } do
+		add(o, "Leg", "Block", l[1], 1.4, l[2], 0.72, 1.9, 0.72, hide)
+		add(o, "Hoof", "Block", l[1], 0.22, l[2], 0.78, 0.44, 0.8, "#3a2e28")
+	end
+	add(o, "Udder", "Block", 0, 2.1, 1.3, 1.1, 0.65, 1.1, "#eeb3a3")
+	add(o, "Tail", "Block", 0, 3.4, 2.78, 0.22, 2.4, 0.22, hide, { rx = 0.12 })
+	add(o, "Tuft", "Ball", 0, 2.15, 2.92, 0.6, 0.6, 0.6, patch)
+	return o
+end
+
+local COWS = { { "#fafafa", "#1f1f1f" }, { "#8a5a3c", "#f3ece2" }, { "#f3ece2", "#7a4b2e" } }
+
+local function cow(out: { Piece }, u: number, v: number, turn: number, seed: number?)
+	local pick = COWS[1 + math.floor(hash(seed or 1, 77) * #COWS)]
+	put(out, cowModel(pick[1], pick[2]), u, FarmProps.SINK, v, -turn)
+end
+
+-- A pig, facing -v: pink body, snout, floppy ears, curly tail.
+local function pigModel(): { Piece }
+	local o: { Piece } = {}
+	local PINK = "#f2a7a0"
+	add(o, "Pig", "Block", 0, 1.85, 0, 2.3, 2.0, 3.8, PINK, { solid = true })
+	add(o, "Head", "Block", 0, 2.1, -2.35, 1.7, 1.6, 1.1, PINK)
+	add(o, "Snout", "Cylinder", 0, 1.85, -3.0, 0.45, 0.95, 0.95, "#e58f88", { ry = HALF_PI })
+	for _, side in { -1, 1 } do
+		add(o, "Nostril", "Block", side * 0.18, 1.85, -3.24, 0.14, 0.2, 0.04, "#8a4b46")
+		add(o, "Eye", "Block", side * 0.45, 2.5, -2.91, 0.22, 0.22, 0.04, "#1a1a1a")
+		add(o, "Ear", "Block", side * 0.6, 2.95, -2.25, 0.6, 0.15, 0.6, "#e58f88", { rx = -0.6, rz = side * -0.3 })
+	end
+	for _, l in { { -0.7, -1.3 }, { 0.7, -1.3 }, { -0.7, 1.3 }, { 0.7, 1.3 } } do
+		add(o, "Leg", "Block", l[1], 0.45, l[2], 0.55, 0.9, 0.55, "#e58f88")
+	end
+	add(o, "Tail", "Block", 0, 2.4, 2.0, 0.15, 0.5, 0.15, "#e58f88", { rx = 0.6 })
+	add(o, "Tail", "Block", 0.15, 2.7, 2.15, 0.35, 0.15, 0.15, "#e58f88")
+	return o
+end
+
+-- A pig pen: a fenced mud patch, a trough, a little shelter, pigs.
+local function pigPen(out: { Piece }, u: number, v: number, seed: number, winter: boolean)
+	local W, D = 16, 12
+	add(out, "Mud", "Block", u, 0.45, v, W - 1, 0.5, D - 1, if winter then "#d9dde0" else "#6b4a33", { m = if winter then "Snow" else "Mud" })
+	for _, side in { -1, 1 } do
+		for _, ry in { 1.4, 2.8 } do
+			add(out, "Rail", "Block", u, ry, v + side * D / 2, W, 0.4, 0.3, WOOD, { m = "Wood", solid = ry < 2 })
+			add(out, "Rail", "Block", u + side * W / 2, ry, v, 0.3, 0.4, D, WOOD, { m = "Wood", solid = ry < 2 })
+		end
+		for k = -2, 2 do
+			add(out, "Post", "Block", u + k * W / 4, 1.7, v + side * D / 2, 0.5, 3.4, 0.5, WOOD, { m = "Wood" })
+		end
+		add(out, "Post", "Block", u + side * W / 2, 1.7, v, 0.5, 3.4, 0.5, WOOD, { m = "Wood" })
+	end
+	-- Shelter at the back corner and a trough by the front rail.
+	add(out, "Shelter", "Block", u + W / 2 - 3, 1.8, v + D / 2 - 2.5, 5, 3.6, 4, "#9c6b4a", { m = "WoodPlanks", solid = true })
+	add(out, "ShelterRoof", "Block", u + W / 2 - 3, 3.9, v + D / 2 - 2.5, 5.6, 0.4, 4.8, if winter then SNOW else "#5d4037", { rx = 0.18 })
+	add(out, "Trough", "Block", u - 3, 1.0, v - D / 2 + 1.4, 5, 0.9, 1.4, "#7d5a42", { m = "WoodPlanks" })
+	add(out, "Water", "Block", u - 3, 1.36, v - D / 2 + 1.4, 4.4, 0.2, 0.9, "#6fa8c8", { m = "Glass" })
+	for k, at in { { -5, -0.5 }, { -0.5, 2 }, { 4, -2 } } do
+		put(out, pigModel(), u + at[1], FarmProps.SINK, v + at[2], hash(seed, 190 + k) * math.pi * 2)
 	end
 end
 
-local function cow(out: { Piece }, u: number, v: number, turn: number)
-	local c, s = math.cos(turn), math.sin(turn)
-	local function at(du: number, dv: number): (number, number)
-		return u + du * c - dv * s, v + du * s + dv * c
+-- A sheep, facing -v: a woolly body of puffs, dark face and legs.
+local function sheepModel(winter: boolean): { Piece }
+	local o: { Piece } = {}
+	local wool = if winter then "#ece7dc" else "#f5f1e8"
+	local face = "#3e3a36"
+	add(o, "Sheep", "Block", 0, 2.5, 0, 2.2, 1.7, 3.2, wool, { m = "Fabric" })
+	for _, b in { { 0, 2.6, 0.9, 2.8 }, { 0, 2.6, -0.8, 2.7 }, { 0, 3.3, 0.1, 2.3 }, { 0.6, 2.9, 1.5, 1.9 }, { -0.6, 2.9, 1.5, 1.9 } } do
+		add(o, "Wool", "Ball", b[1], b[2], b[3], b[4], b[4], b[4], wool, { m = "Fabric" })
 	end
-	local bu, bv = at(0, 0)
-	table.insert(out, { n = "Cow", s = "Block", u = bu, y = 3.4, v = bv, w = 2.6, h = 2.4, d = 5, ry = -turn, c = "#fafafa", lod = "near" })
-	local pu, pv = at(0.2, 0.6)
-	table.insert(out, { n = "Patch", s = "Block", u = pu, y = 3.7, v = pv, w = 2.7, h = 1.4, d = 1.8, ry = -turn, c = "#212121", lod = "near" })
-	local hu, hv = at(0, -3.1)
-	table.insert(out, { n = "Head", s = "Block", u = hu, y = 4, v = hv, w = 1.6, h = 1.6, d = 1.8, ry = -turn, c = "#fafafa", lod = "near" })
-	for _, l in { { -0.9, -1.8 }, { 0.9, -1.8 }, { -0.9, 1.8 }, { 0.9, 1.8 } } do
-		local lu, lv = at(l[1], l[2])
-		table.insert(out, { n = "Leg", s = "Block", u = lu, y = 1.1, v = lv, w = 0.6, h = 2.2, d = 0.6, ry = -turn, c = "#eeeeee", lod = "near" })
+	add(o, "Head", "Block", 0, 3.0, -2.4, 1.1, 1.3, 1.3, face, { rx = -0.3 })
+	add(o, "Topknot", "Ball", 0, 3.75, -2.15, 1.05, 1.05, 1.05, wool, { m = "Fabric" })
+	for _, side in { -1, 1 } do
+		add(o, "Ear", "Block", side * 0.8, 3.35, -2.15, 0.75, 0.25, 0.4, face, { rz = side * -0.3 })
+		add(o, "Eye", "Block", side * 0.56, 3.25, -2.7, 0.05, 0.22, 0.22, "#f0e6c8")
 	end
+	for _, l in { { -0.7, -1.1 }, { 0.7, -1.1 }, { -0.7, 1.1 }, { 0.7, 1.1 } } do
+		add(o, "Leg", "Block", l[1], 0.8, l[2], 0.42, 1.6, 0.42, face)
+	end
+	return o
 end
 
-local function tree(out: { Piece }, u: number, v: number, size: number, winter: boolean, fruit: boolean)
+-- A horse (deer: smaller, with antlers and a white scut), facing -v.
+local function horseModel(coat: string, mane: string, deer: boolean): { Piece }
+	local o: { Piece } = {}
+	local k = if deer then 0.78 else 1
+	local function a(n: string, s: string, u: number, y: number, v: number, w: number, h: number, d: number, c: string, extra: { [string]: any }?)
+		add(o, n, s, u * k, y * k, v * k, w * k, h * k, d * k, c, extra)
+	end
+	a("Body", "Block", 0, 5.0, 0, 2.4, 2.6, 6.2, coat, { solid = true })
+	a("Chest", "Ball", 0, 5.0, -2.4, 2.38, 2.38, 2.38, coat)
+	a("Rump", "Ball", 0, 5.2, 2.3, 2.38, 2.38, 2.38, coat)
+	a("Neck", "Block", 0, 6.9, -3.3, 1.3, 3.4, 1.7, coat, { rx = -0.5 })
+	a("Head", "Block", 0, 8.3, -4.6, 1.2, 1.3, 2.8, coat, { rx = -0.4 })
+	a("Muzzle", "Block", 0, 7.75, -5.75, 1.05, 1.0, 0.8, if deer then "#2b2420" else "#4a3a32", { rx = -0.4 })
+	for _, side in { -1, 1 } do
+		a("Eye", "Block", side * 0.61, 8.55, -4.75, 0.05, 0.3, 0.3, "#151515")
+		if deer then
+			a("Ear", "Block", side * 0.85, 9.1, -3.75, 1.0, 0.4, 0.2, coat, { rz = side * 0.35 })
+			a("Antler", "Block", side * 0.5, 10.2, -3.55, 0.22, 2.2, 0.22, "#d7ccc8", { rz = side * -0.35 })
+			a("Tine", "Block", side * 0.95, 10.6, -3.9, 0.2, 1.1, 0.2, "#d7ccc8", { rz = side * -0.6, rx = -0.5 })
+			a("Tine", "Block", side * 0.7, 9.8, -3.95, 0.2, 0.9, 0.2, "#d7ccc8", { rx = -0.7 })
+		else
+			a("Ear", "Block", side * 0.38, 9.25, -3.55, 0.3, 0.75, 0.3, coat, { rz = side * -0.15 })
+		end
+	end
+	if deer then
+		a("Belly", "Block", 0, 3.85, 0, 2.0, 0.5, 4.6, "#efe6da")
+		a("Scut", "Block", 0, 5.5, 3.75, 0.7, 1.0, 0.4, "#f5f0e8", { rx = 0.4 })
+	else
+		a("Mane", "Block", 0, 7.3, -2.6, 0.45, 3.4, 0.6, mane, { rx = -0.5 })
+		a("Forelock", "Block", 0, 9.0, -4.1, 0.5, 0.5, 0.7, mane)
+		a("Tail", "Block", 0, 4.6, 3.45, 0.6, 3.2, 0.7, mane, { rx = 0.3 })
+	end
+	for _, l in { { -0.75, -2.4 }, { 0.75, -2.4 }, { -0.75, 2.3 }, { 0.75, 2.3 } } do
+		a("Leg", "Block", l[1], 2.1, l[2], 0.6, 3.4, 0.62, coat)
+		a("Hoof", "Block", l[1], 0.2, l[2], 0.68, 0.4, 0.7, "#2a2420")
+	end
+	return o
+end
+
+-- A hen, facing -v: round body, tail feathers, comb, beak, wattle, legs.
+local function henModel(feather: string): { Piece }
+	local o: { Piece } = {}
+	add(o, "Hen", "Ball", 0, 1.15, 0, 1.5, 1.5, 1.5, feather)
+	add(o, "Tail", "Wedge", 0, 1.6, 0.75, 0.45, 1.0, 0.8, feather)
+	add(o, "Head", "Ball", 0, 2.0, -0.6, 0.85, 0.85, 0.85, feather)
+	add(o, "Comb", "Block", 0, 2.5, -0.6, 0.15, 0.4, 0.55, "#d32f2f")
+	add(o, "Beak", "Block", 0, 1.95, -1.08, 0.25, 0.22, 0.35, "#f9a825")
+	add(o, "Wattle", "Block", 0, 1.62, -0.95, 0.15, 0.35, 0.2, "#d32f2f")
+	for _, side in { -1, 1 } do
+		add(o, "Leg", "Block", side * 0.3, 0.25, 0, 0.12, 0.5, 0.12, "#f9a825")
+	end
+	return o
+end
+
+-- A bird in flight, facing -v (its wings carry flap = side, so client/Farmland beats them).
+local function birdModel(): { Piece }
+	local o: { Piece } = {}
+	add(o, "Bird", "Block", 0, 0, 0, 0.6, 0.6, 1.6, "#37474f")
+	add(o, "Head", "Ball", 0, 0.2, -0.9, 0.55, 0.55, 0.55, "#2b3539")
+	add(o, "Beak", "Block", 0, 0.15, -1.25, 0.15, 0.15, 0.3, "#f9a825")
+	add(o, "Tail", "Block", 0, 0.05, 1.05, 0.8, 0.1, 0.6, "#2b3539")
+	for _, side in { -1, 1 } do
+		add(o, "Wing", "Block", side * 1.4, 0.1, 0.1, 2.4, 0.12, 1, "#455a64", { flap = side })
+	end
+	return o
+end
+
+-- A leafy tree: a trunk and a crown of three overlapping puffs (fruit dotted on an orchard's).
+local function tree(out: { Piece }, u: number, v: number, size: number, winter: boolean, fruit: boolean, seed: number?)
 	table.insert(out, { n = "Trunk", s = "Cylinder", u = u, y = size * 0.45, v = v, w = size * 0.9, h = size * 0.16, d = size * 0.16, rz = HALF_PI, c = "#6d4c41", m = "Wood", lod = "near", solid = true })
 	local leaf = if winter then "#e3eaee" elseif fruit then "#5b9a3c" else "#4f8a33"
-	table.insert(out, { n = "Leaves", s = "Ball", u = u, y = size * 1.05, v = v, w = size * 0.9, h = size * 0.9, d = size * 0.9, c = leaf, m = if winter then "Snow" else "Grass", lod = "near" })
+	local lm = if winter then "Snow" else "Grass"
+	table.insert(out, { n = "Leaves", s = "Ball", u = u, y = size * 1.05, v = v, w = size * 0.9, h = size * 0.9, d = size * 0.9, c = leaf, m = lm, lod = "near" })
+	local turn = hash(seed or math.floor(u * 7 + v), 3) * math.pi * 2
+	for k = 0, 1 do
+		local a = turn + k * 2.4
+		add(out, "Leaves", "Ball", u + math.cos(a) * size * 0.3, size * (0.9 + k * 0.12), v + math.sin(a) * size * 0.3, size * 0.62, size * 0.62, size * 0.62, if k == 0 and not winter then "#5f9a3a" else leaf, { m = lm })
+	end
+	add(out, "Branch", "Block", u, size * 0.82, v, size * 0.08, size * 0.3, size * 0.08, "#6d4c41", { m = "Wood", rz = 0.6 })
+	if fruit and not winter then
+		for k = 0, 3 do
+			local a = turn + k * 1.6
+			add(out, "Apple", "Ball", u + math.cos(a) * size * 0.42, size * (0.95 + (k % 2) * 0.15), v + math.sin(a) * size * 0.42, 0.9, 0.9, 0.9, "#d32f2f")
+		end
+	end
 end
 
+-- A windmill: a tapering white tower on a stone base, a gallery round it, a red cap, and four
+-- latticed sails that turn (spars show from afar, the sail cloth up close).
 local function windmill(out: { Piece }, u: number, v: number, seed: number)
 	local H = 42
-	table.insert(out, { n = "Tower", s = "Block", u = u, y = H / 2, v = v, w = 8, h = H, d = 8, c = "#eceff1", lod = "both", solid = true, shadow = true })
-	table.insert(out, { n = "Cap", s = "Wedge", u = u, y = H + 2.5, v = v - 2, w = 9, h = 5, d = 4, c = "#b23a2e", lod = "both" })
-	table.insert(out, { n = "Cap", s = "Wedge", u = u, y = H + 2.5, v = v + 2, w = 9, h = 5, d = 4, ry = math.pi, c = "#b23a2e", lod = "both" })
-	table.insert(out, { n = "Hub", s = "Ball", u = u, y = H - 3, v = v - 4.6, w = 2.4, h = 2.4, d = 2.4, c = "#424242", lod = "near" })
+	table.insert(out, { n = "Tower", s = "Block", u = u, y = 7, v = v, w = 10, h = 14, d = 10, c = "#eceff1", m = "Plaster", lod = "both", solid = true, shadow = true })
+	table.insert(out, { n = "Tower", s = "Block", u = u, y = 21, v = v, w = 8.8, h = 14, d = 8.8, c = "#eceff1", m = "Plaster", lod = "both", solid = true, shadow = true })
+	table.insert(out, { n = "Tower", s = "Block", u = u, y = 35, v = v, w = 7.6, h = 14, d = 7.6, c = "#eceff1", m = "Plaster", lod = "both", solid = true, shadow = true })
+	add(out, "Footing", "Block", u, 1.2, v, 10.8, 2.4, 10.8, "#8f8a84", { m = "Cobblestone" })
+	-- Bands where the tower steps in, the gallery and its rail.
+	for _, b in { { 14, 10.4 }, { 28, 9.2 } } do
+		add(out, "Band", "Block", u, b[1], v, b[2], 0.6, b[2], "#b23a2e")
+	end
+	add(out, "Gallery", "Block", u, 27.6, v, 13, 0.5, 13, "#6d4c41", { m = "WoodPlanks" })
+	for _, side in { -1, 1 } do
+		add(out, "Rail", "Block", u, 29.4, v + side * 6.3, 13, 0.3, 0.3, "#5d4037", { m = "Wood" })
+		add(out, "Rail", "Block", u + side * 6.3, 29.4, v, 0.3, 0.3, 13, "#5d4037", { m = "Wood" })
+		for _, k in { -1, 1 } do
+			add(out, "Post", "Block", u + side * 6.3, 28.6, v + k * 6.3, 0.35, 1.8, 0.35, "#5d4037", { m = "Wood" })
+		end
+	end
+	table.insert(out, { n = "Cap", s = "Wedge", u = u, y = H + 2.5, v = v - 2, w = 9, h = 5, d = 4, c = "#b23a2e", m = "WoodPlanks", lod = "both" })
+	table.insert(out, { n = "Cap", s = "Wedge", u = u, y = H + 2.5, v = v + 2, w = 9, h = 5, d = 4, ry = math.pi, c = "#b23a2e", m = "WoodPlanks", lod = "both" })
+	add(out, "Axle", "Cylinder", u, H - 3, v - 5.4, 3.8, 1.2, 1.2, "#424242", { ry = HALF_PI, m = "Metal" })
+	add(out, "Hub", "Ball", u, H - 3, v - 7.3, 2.4, 2.4, 2.4, "#424242", { m = "Metal" })
+	-- The sails: each a spar from the hub with a latticed sail along one side of it.
 	local speed = 0.12 + 0.1 * hash(seed, 40)
 	for k = 0, 3 do
-		table.insert(out, { n = "Blade", s = "Block", u = u, y = H - 3, v = v - 5, w = 3.6, h = 34, d = 0.4, rz = k * HALF_PI, c = "#fafafa", lod = "both", spin = speed })
+		local rz = k * HALF_PI
+		table.insert(out, { n = "Spar", s = "Block", u = u, y = H - 3, v = v - 7.2, w = 0.8, h = 18, d = 0.5, rz = rz, su = 0, sy = 9, c = "#5d4037", m = "Wood", lod = "both", spin = speed })
+		table.insert(out, { n = "Sail", s = "Block", u = u, y = H - 3, v = v - 7.4, w = 3.4, h = 14, d = 0.15, rz = rz, su = 2.1, sy = 10.5, c = "#f3ead8", m = "Fabric", lod = "near", spin = speed })
+		for _, sy in { 6, 10.5, 15 } do
+			table.insert(out, { n = "Lath", s = "Block", u = u, y = H - 3, v = v - 7.52, w = 3.6, h = 0.25, d = 0.12, rz = rz, su = 2.1, sy = sy, c = "#5d4037", m = "Wood", lod = "near", spin = speed })
+		end
 	end
-	table.insert(out, { n = "Door", s = "Block", u = u, y = 3.5, v = v - 4.15, w = 3.6, h = 7, d = 0.3, c = DARK, lod = "near" })
+	add(out, "DoorFrame", "Block", u, 3.9, v - 5.1, 4.4, 7.8, 0.3, "#5d4037", { m = "Wood" })
+	add(out, "Door", "Block", u, 3.5, v - 5.2, 3.6, 7, 0.3, DARK, { m = "WoodPlanks" })
+	for _, wy in { 11, 21, 34 } do
+		local half = if wy < 14 then 5 elseif wy < 28 then 4.4 else 3.8
+		window(out, u, wy, v - half - 0.15, 2.2, 2.6)
+	end
 end
 
--- A scarecrow: a post and crossbar in a shirt, a sack head under a straw hat.
+-- A scarecrow: a post and crossbar in patched overalls and a shirt, straw at the cuffs, a stitched
+-- sack face under a banded straw hat.
 local function scarecrowAt(out: { Piece }, u: number, v: number, shirt: string, y0: number?)
 	local y = y0 or 0
-	table.insert(out, { n = "Post", s = "Block", u = u, y = y + 3.5, v = v, w = 0.5, h = 7, d = 0.5, c = WOOD, lod = "near" })
-	table.insert(out, { n = "Arms", s = "Block", u = u, y = y + 5.6, v = v, w = 6, h = 0.5, d = 0.5, c = WOOD, lod = "near" })
-	table.insert(out, { n = "Shirt", s = "Block", u = u, y = y + 5, v = v, w = 2.6, h = 2.8, d = 1.2, c = shirt, m = "Fabric", lod = "near" })
-	table.insert(out, { n = "Head", s = "Ball", u = u, y = y + 7.3, v = v, w = 1.8, h = 1.8, d = 1.8, c = "#d7c29e", m = "Fabric", lod = "near" })
-	table.insert(out, { n = "Brim", s = "Cylinder", u = u, y = y + 8.1, v = v, w = 0.2, h = 3.4, d = 3.4, rz = HALF_PI, c = HAY, m = "Fabric", lod = "near" })
-	table.insert(out, { n = "Crown", s = "Cylinder", u = u, y = y + 8.6, v = v, w = 1, h = 1.6, d = 1.6, rz = HALF_PI, c = HAY, m = "Fabric", lod = "near" })
+	local m: { Piece } = {}
+	add(m, "Post", "Block", 0, 3.5, 0.3, 0.5, 7, 0.5, WOOD, { m = "Wood" })
+	add(m, "Arms", "Block", 0, 5.6, 0.3, 6.4, 0.45, 0.45, WOOD, { m = "Wood" })
+	for _, side in { -1, 1 } do
+		add(m, "Leg", "Block", side * 0.55, 2.6, 0, 0.9, 2.6, 0.9, "#3d5a80", { m = "Fabric" })
+		add(m, "Straw", "Block", side * 0.55, 1.15, 0, 0.7, 0.5, 0.7, HAY, { m = "Fabric", rz = side * 0.2 })
+		add(m, "Sleeve", "Block", side * 1.9, 5.6, 0, 2.2, 0.95, 0.95, shirt, { m = "Fabric" })
+		add(m, "Straw", "Block", side * 3.25, 5.45, 0, 0.6, 0.8, 0.6, HAY, { m = "Fabric", rz = side * -0.3 })
+		add(m, "Eye", "Block", side * 0.35, 7.45, -0.86, 0.3, 0.3, 0.1, "#2b2420")
+	end
+	add(m, "Shirt", "Block", 0, 4.9, 0, 2.4, 2.6, 1.1, shirt, { m = "Fabric" })
+	add(m, "Bib", "Block", 0, 4.6, -0.58, 1.4, 1.4, 0.1, "#3d5a80", { m = "Fabric" })
+	add(m, "Patch", "Block", 0.6, 2.2, -0.47, 0.5, 0.5, 0.06, "#c0703a", { m = "Fabric" })
+	add(m, "Head", "Ball", 0, 7.3, 0, 1.8, 1.8, 1.8, "#d7c29e", { m = "Fabric" })
+	add(m, "Mouth", "Block", 0, 6.85, -0.82, 0.8, 0.1, 0.1, "#2b2420")
+	add(m, "Straw", "Block", 0, 6.25, 0, 1.2, 0.4, 1.2, HAY, { m = "Fabric" })
+	add(m, "Brim", "Cylinder", 0, 8.1, 0, 0.2, 3.4, 3.4, HAY, { rz = HALF_PI, m = "Fabric" })
+	add(m, "Crown", "Cylinder", 0, 8.65, 0, 1.1, 1.7, 1.7, HAY, { rz = HALF_PI, m = "Fabric" })
+	add(m, "Band", "Cylinder", 0, 8.35, 0, 0.3, 1.76, 1.76, "#b23a2e", { rz = HALF_PI, m = "Fabric" })
+	put(out, m, u, y, v, 0)
 end
 
 -- A tiered pine: trunk and three shrinking discs (snow on the top one in winter). lodCrown: how
@@ -303,41 +761,66 @@ local function gate(out: { Piece }, name: string, winter: boolean)
 	end
 end
 
--- A chicken coop on legs with a ramp, and hens pecking round it.
+-- A chicken coop on legs with a ramp, a nest box, a wire run, and hens pecking round it.
 local function coop(out: { Piece }, u: number, v: number, seed: number, winter: boolean)
 	table.insert(out, { n = "Coop", s = "Block", u = u, y = 4.5, v = v, w = 9, h = 5, d = 6, c = "#c9a26b", m = "WoodPlanks", lod = "near", solid = true, shadow = true })
 	gable(out, "CoopRoof", u, 7, v, 9, 6, 3, if winter then SNOW else "#7b5e57", "near")
 	for _, l in { { -4, -2.5 }, { 4, -2.5 }, { -4, 2.5 }, { 4, 2.5 } } do
 		table.insert(out, { n = "Leg", s = "Block", u = u + l[1], y = 1, v = v + l[2], w = 0.6, h = 2, d = 0.6, c = WOOD, lod = "near" })
 	end
-	table.insert(out, { n = "Hatch", s = "Block", u = u - 2, y = 3.6, v = v - 3.1, w = 2, h = 2.2, d = 0.3, c = DARK, lod = "near" })
+	for _, cu in { -4.5, 4.5 } do
+		add(out, "Trim", "Block", u + cu, 4.5, v - 3, 0.5, 5, 0.5, TRIM)
+	end
+	add(out, "Hatch", "Block", u - 2, 3.6, v - 3.1, 2, 2.2, 0.3, DARK)
+	window(out, u + 2, 5, v - 3.15, 1.6, 1.6)
 	table.insert(out, { n = "Ramp", s = "Wedge", u = u - 2, y = 1, v = v - 5.25, w = 2, h = 2, d = 4.5, c = WOOD, lod = "near" })
+	add(out, "NestBox", "Block", u + 5.6, 4, v, 2.2, 2.4, 4, "#b48c5a", { m = "WoodPlanks" })
+	add(out, "NestLid", "Block", u + 5.8, 5.3, v, 2.8, 0.3, 4.4, if winter then SNOW else "#7b5e57", { rz = -0.3 })
+	-- The run: a wire pen in front, open towards the coop.
+	local ru, rv, RW, RD = u - 2, v - 8.5, 12, 5
+	for _, cu in { -RW / 2, RW / 2 } do
+		for _, cv in { -RD / 2, RD / 2 } do
+			add(out, "RunPost", "Block", ru + cu, 1.6, rv + cv, 0.35, 3.2, 0.35, WOOD, { m = "Wood" })
+		end
+		add(out, "Wire", "Block", ru + cu, 1.5, rv, 0.08, 2.8, RD, "#c9ced1", { m = "Metal", t = 0.65 })
+	end
+	add(out, "Wire", "Block", ru, 1.5, rv - RD / 2, RW, 2.8, 0.08, "#c9ced1", { m = "Metal", t = 0.65 })
+	add(out, "RunRail", "Block", ru, 3.15, rv - RD / 2, RW, 0.25, 0.25, WOOD, { m = "Wood" })
 	for k = 1, 4 do
 		local a = hash(seed, 120 + k) * math.pi * 2
-		local hu, hv = u + math.cos(a) * (3 + k), v - 4 + math.sin(a) * 3
 		local hen = if hash(seed, 130 + k) < 0.6 then "#fafafa" else "#a1683a"
-		table.insert(out, { n = "Hen", s = "Ball", u = hu, y = 0.9, v = hv, w = 1.6, h = 1.6, d = 2, ry = a, c = hen, lod = "near" })
-		table.insert(out, { n = "Comb", s = "Block", u = hu - math.sin(a) * 0.9, y = 1.9, v = hv - math.cos(a) * 0.9, w = 0.3, h = 0.5, d = 0.6, ry = a, c = "#d32f2f", lod = "near" })
+		put(out, henModel(hen), ru - RW / 2 + k * 2.4, FarmProps.SINK, rv + (hash(seed, 135 + k) - 0.5) * 2.5, a)
 	end
 end
 
--- A kitchen garden: dark soil, rows of greens (pumpkins in autumn), a scarecrow keeping watch.
+-- A kitchen garden: dark soil in a timber edge, rows of cabbages (pumpkins in autumn), bean
+-- canes, a scarecrow keeping watch.
 local function garden(out: { Piece }, u: number, v: number, seed: number, season: string?)
 	local W, D = 18, 12
-	table.insert(out, { n = "Soil", s = "Block", u = u, y = 0.4, v = v, w = W, h = 0.8, d = D, c = "#4e342e", m = "Ground", lod = "near" })
+	add(out, "Soil", "Block", u, 0.6, v, W, 1.2, D, "#4e342e", { m = "Ground" })
+	for _, side in { -1, 1 } do
+		add(out, "Edge", "Block", u, 0.8, v + side * (D / 2 + 0.2), W + 0.8, 1, 0.4, WOOD, { m = "Wood" })
+		add(out, "Edge", "Block", u + side * (W / 2 + 0.2), 0.8, v, 0.4, 1, D, WOOD, { m = "Wood" })
+	end
 	if season ~= "winter" then
 		for r = 0, 3 do
 			local rv = v - D / 2 + 1.8 + r * 2.8
-			if season == "fall" and r % 2 == 0 then
-				for k = 0, 3 do
-					table.insert(out, { n = "Pumpkin", s = "Ball", u = u - W / 2 + 2.5 + k * 4.2 + hash(seed, 140 + r * 4 + k), y = 1.5, v = rv, w = 2.2, h = 1.7, d = 2.2, c = "#ef6c00", lod = "near" })
+			for k = 0, 4 do
+				local pu = u - W / 2 + 2.2 + k * 3.2 + hash(seed, 140 + r * 5 + k) * 0.6
+				if season == "fall" and r % 2 == 0 then
+					add(out, "Pumpkin", "Ball", pu, 1.9, rv, 1.9, 1.9, 1.9, "#ef6c00")
+					add(out, "Stalk", "Block", pu, 2.95, rv, 0.25, 0.5, 0.25, "#5d4037")
+				elseif r == 3 then
+					-- Bean canes: a little tepee of sticks wound in greens.
+					add(out, "Cane", "Block", pu, 3.2, rv, 0.2, 4.4, 0.2, WOOD, { rz = 0.15 })
+					add(out, "Beans", "Block", pu, 2.6, rv, 0.9, 3.0, 0.9, "#4f8a33", { m = "Grass" })
+				else
+					add(out, "Cabbage", "Ball", pu, 1.75, rv, 1.6, 1.6, 1.6, if season == "spring" then "#8bc34a" else "#6a9c3a", { m = "Grass" })
 				end
-			else
-				table.insert(out, { n = "Greens", s = "Block", u = u, y = 1.2, v = rv, w = W - 2, h = 1, d = 1.3, c = if season == "spring" then "#7cb342" else "#558b2f", m = "Grass", lod = "near" })
 			end
 		end
 	end
-	scarecrowAt(out, u + W / 2 - 2, v + D / 2 - 2, if hash(seed, 150) < 0.5 then "#3f6ea8" else "#a83f3f")
+	scarecrowAt(out, u + W / 2 - 2, v + D / 2 - 2, if hash(seed, 150) < 0.5 then "#3f6ea8" else "#a83f3f", 1.2)
 end
 
 -- A woodpile under a little lean-to roof against the house's side wall.
@@ -364,40 +847,6 @@ end
 FarmProps.CELL = 400
 
 export type Animal = { kind: string, x: number, y: number, z: number, r: number, speed: number, phase: number }
-
-local function sheep(out: { Piece }, winter: boolean)
-	local wool = if winter then "#ece7dc" else "#f5f1e8"
-	table.insert(out, { n = "Sheep", s = "Block", u = 0, y = 2.1, v = 0, w = 2.8, h = 2.2, d = 3.8, c = wool, m = "Fabric", lod = "near" })
-	table.insert(out, { n = "Head", s = "Block", u = 0, y = 2.7, v = -2.4, w = 1.2, h = 1.3, d = 1.4, c = "#3e3a36", lod = "near" })
-	for _, lv in { -1.2, 1.2 } do
-		table.insert(out, { n = "Legs", s = "Block", u = 0, y = 0.6, v = lv, w = 2, h = 1.2, d = 0.5, c = "#3e3a36", lod = "near" })
-	end
-end
-
-local function horse(out: { Piece }, coat: string, small: boolean)
-	local k = if small then 0.8 else 1
-	table.insert(out, { n = "Body", s = "Block", u = 0, y = 4.6 * k, v = 0, w = 2.4 * k, h = 2.8 * k, d = 6.6 * k, c = coat, lod = "near" })
-	table.insert(out, { n = "Neck", s = "Block", u = 0, y = 6.4 * k, v = -3.3 * k, w = 1.3 * k, h = 3.2 * k, d = 1.6 * k, c = coat, lod = "near" })
-	table.insert(out, { n = "Head", s = "Block", u = 0, y = 7.6 * k, v = -4.4 * k, w = 1.2 * k, h = 1.3 * k, d = 2.8 * k, c = coat, lod = "near" })
-	for _, l in { { -0.8, -2.6 }, { 0.8, -2.6 }, { -0.8, 2.6 }, { 0.8, 2.6 } } do
-		table.insert(out, { n = "Leg", s = "Block", u = l[1] * k, y = 1.6 * k, v = l[2] * k, w = 0.55 * k, h = 3.2 * k, d = 0.55 * k, c = coat, lod = "near" })
-	end
-	if small then
-		-- Antlers.
-		for _, side in { -1, 1 } do
-			table.insert(out, { n = "Antler", s = "Block", u = side * 0.6, y = 8.4, v = -3.6, w = 0.25, h = 1.8, d = 0.25, rz = side * 0.5, c = "#d7ccc8", lod = "near" })
-		end
-	else
-		table.insert(out, { n = "Tail", s = "Block", u = 0, y = 4.2, v = 3.6, w = 0.5, h = 2.6, d = 0.5, c = "#3e2723", lod = "near" })
-	end
-end
-
-local function bird(out: { Piece })
-	table.insert(out, { n = "Bird", s = "Block", u = 0, y = 0, v = 0, w = 0.6, h = 0.6, d = 1.8, c = "#37474f", lod = "near" })
-	for _, side in { -1, 1 } do
-		table.insert(out, { n = "Wing", s = "Block", u = side * 1.4, y = 0.1, v = 0.1, w = 2.4, h = 0.15, d = 1, c = "#455a64", lod = "near", flap = side })
-	end
-end
 
 -- Telephone poles along the Farm Loop's inner side (away from most farms), one every POLE_EVERY
 -- studs: { x, y (the ground), z, yaw (the road's way: a part turned yaw runs its X along it), next
@@ -467,6 +916,15 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 		end
 		return s.h
 	end
+	-- Two more puffs round a leafy crown, up close.
+	local function puffs(x: number, y: number, z: number, size: number, leaf: string, salt: number)
+		local turn = hash(salt, 6) * math.pi * 2
+		for k = 0, 1 do
+			local a = turn + k * 2.4
+			local r = size * 0.62
+			table.insert(out, { n = "Puff", s = "Ball", u = x + math.cos(a) * size * 0.3, y = y + size * (0.88 + k * 0.12), v = z + math.sin(a) * size * 0.3, w = r, h = r, d = r, c = if k == 0 and not winter then "#5f9a3a" else leaf, m = if winter then "Snow" else "Grass", lod = "fine" })
+		end
+	end
 	local function oak(x: number, z: number, size: number, salt: number)
 		local y = ground(x, z, size * 0.5)
 		if not y then
@@ -475,6 +933,7 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 		local leaf = if winter then "#e3eaee" elseif hash(salt, 5) < 0.5 then "#4f8a33" else "#5f9a3a"
 		table.insert(out, { n = "Trunk", s = "Cylinder", u = x, y = y + size * 0.4, v = z, w = size * 0.9, h = size * 0.16, d = size * 0.16, rz = HALF_PI, c = "#6d4c41", m = "Wood", lod = "near", solid = true })
 		table.insert(out, { n = "Leaves", s = "Ball", u = x, y = y + size, v = z, w = size * 0.9, h = size * 0.9, d = size * 0.9, c = leaf, m = if winter then "Snow" else "Grass", lod = "both" })
+		puffs(x, y, z, size, leaf, salt)
 	end
 	local function bush(x: number, z: number, size: number)
 		local y = ground(x, z, 2)
@@ -525,6 +984,7 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 			local leaf = if winter then "#e3eaee" elseif hash(salt, 5) < 0.5 then "#4f8a33" else "#5f9a3a"
 			table.insert(out, { n = "Trunk", s = "Cylinder", u = x, y = y + size * 0.4, v = z, w = size * 0.9, h = size * 0.16, d = size * 0.16, rz = HALF_PI, c = "#6d4c41", m = "Wood", lod = "near", solid = true })
 			table.insert(out, { n = "Leaves", s = "Ball", u = x, y = y + size, v = z, w = size * 0.9, h = size * 0.9, d = size * 0.9, c = leaf, m = if winter then "Snow" else "Grass", lod = "both" })
+			puffs(x, y, z, size, leaf, salt)
 		end
 	end
 	local midM = math.max(math.abs(x0 + C / 2), math.abs(z0 + C / 2))
@@ -647,16 +1107,18 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 			local a = #animals + 1
 			local first = #out + 1
 			if kind == "sheep" then
-				sheep(out, winter)
+				put(out, sheepModel(winter), 0, 0, 0, 0)
 			elseif kind == "cow" then
-				cow(out, 0, 0, 0)
+				local pick = COWS[1 + math.floor(hash(seed, 230 + k) * #COWS)]
+				put(out, cowModel(pick[1], pick[2]), 0, 0, 0, 0)
 			elseif kind == "horse" then
-				local coats = { "#6d4c41", "#3e2723", "#bcaaa4", "#8d6e63" }
-				horse(out, coats[1 + math.floor(hash(seed, 240 + k) * #coats)], false)
+				local coats = { { "#6d4c41", "#2b1d17" }, { "#3e2723", "#1a1210" }, { "#bcaaa4", "#f0ebe6" }, { "#8d6e63", "#3e2723" } }
+				local coat = coats[1 + math.floor(hash(seed, 240 + k) * #coats)]
+				put(out, horseModel(coat[1], coat[2], false), 0, 0, 0, 0)
 			elseif kind == "deer" then
-				horse(out, "#a1887f", true)
+				put(out, horseModel("#a1887f", "#a1887f", true), 0, 0, 0, 0)
 			else
-				bird(out)
+				put(out, birdModel(), 0, 0, 0, 0)
 			end
 			for q = first, #out do
 				out[q].a = a
@@ -694,22 +1156,30 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 	if hash(seed, 460) < 0.3 then
 		herd("bird", x0 + C / 2, z0 + C / 2, 4 + math.floor(hash(seed, 461) * 3), 30)
 	end
-	-- A scarecrow in a crop field; round bales left on a mown field in summer and autumn.
+	-- A scarecrow on the soil between a row field's crops; round bales left on a mown meadow in
+	-- summer and autumn.
 	for k = 1, 3 do
 		local x, z = x0 + 40 + hash(seed, 500 + k) * (C - 80), z0 + 40 + hash(seed, 520 + k) * (C - 80)
-		local kind = Land.fieldKind(x, z)
-		if kind == "crop" and hash(seed, 540) < 0.6 then
+		local kind, fx, fz = Land.fieldKind(x, z)
+		if kind == "rows" and hash(seed, 540) < 0.6 then
+			-- Onto the middle of the nearest bare stripe.
+			local S = Land.STRIPE
+			if Land.rowsAcross(fx, fz) then
+				x = (math.floor(x / (2 * S)) * 2 + 1.5) * S
+			else
+				z = (math.floor(z / (2 * S)) * 2 + 1.5) * S
+			end
 			local y = ground(x, z, 6)
-			if y then
-				scarecrowAt(out, x, z, if hash(seed, 541 + k) < 0.5 then "#3f6ea8" else "#a83f3f", y - 0.5)
+			if y and Land.fieldKind(x, z) == "rows" then
+				scarecrowAt(out, x, z, if hash(seed, 541 + k) < 0.5 then "#3f6ea8" else "#a83f3f", y - 0.4)
 			end
 			break
-		elseif kind == "rows" and (season == "summer" or season == "fall") then
+		elseif kind == "crop" and (season == "summer" or season == "fall") then
 			for b = 1, 3 + math.floor(hash(seed, 560 + k) * 3) do
 				local bx, bz = x + (hash(seed, 570 + b) - 0.5) * 60, z + (hash(seed, 590 + b) - 0.5) * 60
 				local y = ground(bx, bz, 4)
-				if y and Land.fieldKind(bx, bz) == "rows" then
-					table.insert(out, { n = "Bale", s = "Cylinder", u = bx, y = y + 2.2, v = bz, w = 4.5, h = 4.8, d = 4.8, ry = hash(seed, 610 + b) * math.pi, c = HAY, m = "Fabric", lod = "near", solid = true })
+				if y and Land.fieldKind(bx, bz) == "crop" then
+					roundBale(out, bx, y - 0.2, bz, hash(seed, 610 + b) * math.pi)
 				end
 			end
 			break
@@ -754,35 +1224,48 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 	return out, animals
 end
 
+-- A mailbox on a post by the drive, its flag up.
+local function mailbox(out: { Piece }, u: number, v: number)
+	add(out, "MailPost", "Block", u, 1.6, v, 0.45, 3.2, 0.45, WOOD, { m = "Wood" })
+	add(out, "Mailbox", "Block", u, 3.55, v, 1.4, 0.8, 2.2, "#9aa3a8", { m = "Metal" })
+	add(out, "Mailbox", "Cylinder", u, 3.95, v, 2.2, 1.4, 1.4, "#9aa3a8", { ry = HALF_PI, m = "Metal" })
+	add(out, "Flag", "Block", u + 0.75, 4.3, v + 0.5, 0.1, 1.0, 0.3, "#c62828")
+	add(out, "Flag", "Block", u + 0.75, 4.65, v + 0.25, 0.1, 0.3, 0.6, "#c62828")
+end
+
 -- The pieces of one farm. farm: a Landscape.FARMS entry (kind, seed); season: Catalog.SEASON.
 function FarmProps.pieces(kind: string, seed: number, season: string?): { Piece }
 	local out: { Piece } = {}
 	local winter = season == "winter"
 	local flip = if hash(seed, 50) < 0.5 then 1 else -1 -- which side the house stands
 	house(out, 44 * flip, 18, seed, winter)
-	table.insert(out, { n = "Mailbox", s = "Block", u = 13, y = 3.6, v = -64, w = 1.4, h = 1.2, d = 2, c = "#c62828", lod = "near" })
-	table.insert(out, { n = "MailPost", s = "Block", u = 13, y = 1.5, v = -64, w = 0.4, h = 3, d = 0.4, c = WOOD, lod = "near" })
+	mailbox(out, 13, -64)
 	gate(out, FarmProps.name(kind, seed), winter)
 	garden(out, 40 * flip, 46, seed, season)
 	coop(out, 64 * flip, 44, seed, winter)
 	woodpile(out, 60.7 * flip, 18, flip, winter)
-	tree(out, 66 * flip, -10, 16, winter, false)
-	tree(out, 22 * flip, 50, 14, winter, false)
+	tree(out, 66 * flip, -10, 16, winter, false, seed)
+	tree(out, 22 * flip, 50, 14, winter, false, seed + 1)
 	if kind == "windmill" then
 		windmill(out, -36 * flip, 10, seed)
 		bales(out, -20 * flip, -40, 3, seed)
+		baleStack(out, -50 * flip, -36, seed)
 		fence(out, math.min(-72 * flip, -50 * flip), math.max(-72 * flip, -50 * flip), 30, 58)
+		for k = 1, 3 do
+			put(out, sheepModel(winter), (-61 + (k - 2) * 5) * flip, FarmProps.SINK, 40 + (k % 2) * 6, hash(seed, 80 + k) * math.pi * 2)
+		end
 	elseif kind == "orchard" then
 		for r = 0, 2 do
 			for c = 0, 3 do
-				tree(out, (-66 + c * 13) * flip, -36 + r * 15, 9, winter, true)
+				tree(out, (-66 + c * 13) * flip, -36 + r * 15, 9, winter, true, seed + r * 4 + c)
 			end
 		end
 		barn(out, -38 * flip, 42, seed, winter)
-		vane(out, -38 * flip, 34, 42, seed)
+		vane(out, -38 * flip, 39.8, 42, seed)
+		tractor(out, 4 * flip, -36, seed, HALF_PI * flip)
 	else
 		barn(out, -22 * flip, 10, seed, winter)
-		vane(out, -22 * flip, 34, 10, seed)
+		vane(out, -22 * flip, 39.8, 10, seed)
 		if kind ~= "hay" then
 			silo(out, -50 * flip, 20, 34 + 8 * hash(seed, 60), 11)
 		end
@@ -791,15 +1274,165 @@ function FarmProps.pieces(kind: string, seed: number, season: string?): { Piece 
 			local u0, u1 = math.min(4 * flip, 30 * flip), math.max(4 * flip, 30 * flip)
 			fence(out, u0, u1, -54, -26)
 			for k = 1, 3 do
-				cow(out, (u0 + u1) / 2 + (k - 2) * 7, -40 + (k % 2) * 4, hash(seed, 70 + k) * math.pi * 2)
+				cow(out, (u0 + u1) / 2 + (k - 2) * 7.5, -40 + (k % 2) * 5, hash(seed, 70 + k) * math.pi * 2, seed + k)
 			end
+			pigPen(out, -56 * flip, -30, seed, winter)
 		elseif kind == "hay" then
 			bales(out, -60 * flip, -38, 9, seed)
-			tractor(out, 6 * flip, -30, seed)
+			baleStack(out, -40 * flip, -44, seed)
+			-- The tractor hitched to a loaded wagon.
+			tractor(out, 12 * flip, -40, seed)
+			put(out, wagonModel(), 12 * flip, FarmProps.SINK, -40 + 5.8 + 9.6, 0)
 		else
-			tractor(out, 4 * flip, -32, seed)
+			tractor(out, 6 * flip, -34, seed, (hash(seed, 31) - 0.5) * 0.6)
 			bales(out, -58 * flip, -40, 4, seed)
+			pigPen(out, 28 * flip, -40, seed, winter)
 		end
+	end
+	return out
+end
+
+-- The crops standing in the row fields' green stripes (Landscape.field "rows"), close round the
+-- player: in summer tall maize with its golden tassels, in autumn ripe wheat, in spring young
+-- shoots, in winter nothing (snow). One cell of CROP_CELL studs: each stripe in it is laid in
+-- CROP_RUN-stud lengths that follow the ground's rise. World frame (u = x, v = z).
+FarmProps.CROP_CELL = 100
+local CROP_RUN = 12.5
+local CROPS = {
+	-- Maize: thin stalks, a band of broad leaves round their middle, tassels on top up close.
+	summer = { h = 5.6, w = 1.2, c = "#477f30", clump = { y = 3.3, s = 2.5, c = { "#5b9a3a", "#4f8f35", "#66a540" } }, tassel = "#e0c66a" },
+	-- Ripe wheat: a golden row, its fuller ears along the top.
+	fall = { h = 3.2, w = 5.6, c = "#c9a243", leaf = { y = 2.7, h = 1.1, w = 6.2, c = "#e0bd5c" } },
+	-- Young shoots.
+	spring = { h = 1.3, w = 4.2, c = "#7cc04a" },
+}
+function FarmProps.crops(Land: any, ix: number, iz: number, season: string?): { Piece }
+	local out: { Piece } = {}
+	local look = CROPS[season or "summer"]
+	if not look then
+		return out
+	end
+	local C, S = FarmProps.CROP_CELL, Land.STRIPE
+	local x0, z0 = ix * C, iz * C
+	local m = math.max(math.abs(x0 + C / 2), math.abs(z0 + C / 2))
+	if m < Land.COUNTRY + 60 - C or m > Land.REACH then
+		return out
+	end
+	-- Whether a run's two ends and middle are all on the same row field's crop.
+	local function onField(x: number, z: number): (boolean, number?)
+		local kind, fx, fz = Land.fieldKind(x, z)
+		if kind ~= "rows" then
+			return false, nil
+		end
+		local mm = math.max(math.abs(x), math.abs(z))
+		if mm < Land.COUNTRY + 60 or mm > Land.REACH - 30 or Land.cityDistance(x, z) < 20 then
+			return false, nil
+		end
+		local s = Land.sample(x, z)
+		if s.road < Land.SHOULDER + 4 or (s.yard or 1000) < 6 then
+			return false, nil
+		end
+		return true, fx * 100003 + fz
+	end
+	for _, across in { true, false } do
+		-- Stripes along z, one every 2 S in x (across), or along x, one every 2 S in z.
+		local lo = math.floor((if across then x0 else z0) / (2 * S))
+		local hi = math.floor(((if across then x0 else z0) + C - 1) / (2 * S))
+		for k = lo, hi do
+			local mid = (k * 2 + 0.5) * S
+			if mid < (if across then x0 else z0) or mid >= (if across then x0 else z0) + C then
+				continue
+			end
+			local a = if across then z0 else x0
+			while a < (if across then z0 else x0) + C - 2 do
+				local b = math.min(a + CROP_RUN, (if across then z0 else x0) + C)
+				local ax, az = if across then mid else a, if across then a else mid
+				local bx, bz = if across then mid else b, if across then b else mid
+				local okA, fa = onField(ax + (bx - ax) * 0.05, az + (bz - az) * 0.05)
+				local okB, fb = onField(bx - (bx - ax) * 0.05, bz - (bz - az) * 0.05)
+				if okA and okB and fa == fb then
+					local _, fx, fz = Land.fieldKind(ax, az)
+					if Land.rowsAcross(fx, fz) == across then
+						local ha, hb = Land.sample(ax, az).h, Land.sample(bx, bz).h
+						local len = b - a
+						local tilt = math.atan2(hb - ha, len)
+						local run = math.sqrt(len * len + (hb - ha) ^ 2)
+						local cx, cz, cy = (ax + bx) / 2, (az + bz) / 2, (ha + hb) / 2
+						-- along: how far along the run from its middle (-0.5 .. 0.5); long: the run's length or not.
+						local function row(n: string, h: number, w: number, c: string, lift: number, along: number?, long: number?, lod: string?)
+							local f = along or 0
+							local px, pz = cx + (bx - ax) * f, cz + (bz - az) * f
+							local py = cy + (hb - ha) * f + lift
+							local l = long or (run + 0.4)
+							if across then
+								-- Along z: rx lifts the -z end, so tilt the other way.
+								table.insert(out, { n = n, s = "Block", u = px, y = py, v = pz, w = w, h = h, d = l, rx = -tilt, c = c, m = "Grass", lod = lod or "near" })
+							else
+								table.insert(out, { n = n, s = "Block", u = px, y = py, v = pz, w = l, h = h, d = w, rz = tilt, c = c, m = "Grass", lod = lod or "near" })
+							end
+						end
+						row("Crop", look.h, look.w, look.c, look.h / 2 - 0.4)
+						if look.leaf then
+							row("CropLeaves", look.leaf.h, look.leaf.w, look.leaf.c, look.leaf.y + look.leaf.h / 2 - 0.4)
+						end
+						if look.clump then
+							-- Each plant a turned clump of broad leaves on the stalks, a tassel on top up close.
+							for t = -1, 1 do
+								local salt = math.floor(a) * 7 + k * 13 + t
+								local f = t / 3 + (hash(salt, 1) - 0.5) * 0.08
+								local px, pz = cx + (bx - ax) * f, cz + (bz - az) * f
+								local py = cy + (hb - ha) * f
+								local sz = look.clump.s * (0.85 + 0.3 * hash(salt, 2))
+								local lift = look.clump.y + (hash(salt, 3) - 0.5) * 0.8
+								local shade = look.clump.c[1 + math.floor(hash(salt, 4) * #look.clump.c)]
+								table.insert(out, { n = "CropLeaves", s = "Block", u = px, y = py + lift, v = pz, w = sz, h = sz * 1.7, d = sz, ry = math.pi / 4 + (hash(salt, 5) - 0.5) * 0.5, c = shade, m = "Grass", lod = "near" })
+								table.insert(out, { n = "Tassel", s = "Block", u = px, y = py + look.h + 0.3, v = pz, w = 0.35, h = 1.5, d = 0.35, ry = hash(salt, 6), rz = (hash(salt, 7) - 0.5) * 0.4, c = look.tassel, m = "Fabric", lod = "fine" })
+							end
+						end
+					end
+				end
+				a = b
+			end
+		end
+	end
+	return out
+end
+
+-- Every model on its own at the origin, for the preview tools and tests.
+FarmProps.GALLERY = { "tractor", "wagon", "cow", "sheep", "horse", "deer", "pig", "hen", "bird", "scarecrow", "bale", "bales", "mailbox", "silo", "tree" }
+function FarmProps.gallery(kind: string, season: string?): { Piece }
+	local out: { Piece } = {}
+	local winter = season == "winter"
+	if kind == "tractor" then
+		put(out, tractorModel(7), 0, 0, 0, 0)
+	elseif kind == "wagon" then
+		put(out, wagonModel(), 0, 0, 0, 0)
+	elseif kind == "cow" then
+		put(out, cowModel(COWS[1][1], COWS[1][2]), 0, 0, 0, 0)
+	elseif kind == "sheep" then
+		put(out, sheepModel(winter), 0, 0, 0, 0)
+	elseif kind == "horse" then
+		put(out, horseModel("#6d4c41", "#2b1d17", false), 0, 0, 0, 0)
+	elseif kind == "deer" then
+		put(out, horseModel("#a1887f", "#a1887f", true), 0, 0, 0, 0)
+	elseif kind == "pig" then
+		put(out, pigModel(), 0, 0, 0, 0)
+	elseif kind == "hen" then
+		put(out, henModel("#a1683a"), 0, 0, 0, 0)
+	elseif kind == "bird" then
+		put(out, birdModel(), 0, 4, 0, 0)
+	elseif kind == "scarecrow" then
+		scarecrowAt(out, 0, 0, "#a83f3f", 0)
+	elseif kind == "bale" then
+		roundBale(out, 0, 0, 0, 0)
+	elseif kind == "bales" then
+		baleStack(out, 0, 0, 1)
+	elseif kind == "mailbox" then
+		mailbox(out, 0, 0)
+	elseif kind == "silo" then
+		silo(out, 0, 0, 20, 8)
+	elseif kind == "tree" then
+		tree(out, 0, 0, 9, winter, true, 3)
 	end
 	return out
 end

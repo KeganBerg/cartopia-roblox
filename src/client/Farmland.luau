@@ -31,8 +31,10 @@ local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
 local Farmland = {}
 
 local NEAR, OUT_NEAR = 450, 560
+-- Small trimmings (FarmProps' "fine" pieces: tyre lugs, eyes, window bars, flowers) only this close.
+local FINE, OUT_FINE = 170, 220
 local MID, OUT_MID = 1000, 1100
-local SINK = 0.6 -- everything stands this far into the yard, so no gap shows under a wall
+local SINK = FarmProps.SINK -- the yard frame sits this far into the ground, so no gap shows under a wall
 -- Downtown's buildings are tall: their simple shapes show from further off.
 local CITY_MID, CITY_OUT_MID = 2600, 2800
 -- Downtown's windows: the far city's window picture (Catalog.TEXTURES tower), smaller here, so a
@@ -41,6 +43,8 @@ local WINDOW_SPAN = 56
 -- The ground cover (grass clumps, flowers, stones: shared/GroundCover) only right round the
 -- player: cells whose nearest edge is within COVER studs (COVER_LOW on low graphics settings).
 local COVER, COVER_LOW, COVER_OUT = 130, 70, 50
+-- The crops standing in the row fields (FarmProps.crops): taller, so drawn a little further out.
+local CROPS, CROPS_LOW, CROPS_OUT = 170, 100, 50
 local SIDES = { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }
 
 type Farm = {
@@ -48,6 +52,7 @@ type Farm = {
 	frame: CFrame,
 	pieces: { any },
 	near: Model?,
+	fine: Model?,
 	mid: Model?,
 	blades: { any },
 	animals: { any }?,
@@ -68,6 +73,19 @@ local function material(name: string?): Enum.Material
 	return Enum.Material.SmoothPlastic
 end
 
+-- A piece's place in its frame: at (u, y, v), turned ry about up, rz about v, a sail's offset in
+-- its turning plane (su, sy), then tilted rx about u.
+local function rest(p: any): CFrame
+	local cf = CFrame.new(p.u, p.y, p.v) * CFrame.Angles(0, p.ry or 0, 0) * CFrame.Angles(0, 0, p.rz or 0)
+	if p.su or p.sy then
+		cf *= CFrame.new(p.su or 0, p.sy or 0, 0)
+	end
+	if p.rx then
+		cf *= CFrame.Angles(p.rx, 0, 0)
+	end
+	return cf
+end
+
 -- One piece as a part, at frame (the yard's level, along the road, away from it).
 local function make(p: any, frame: CFrame): (BasePart, CFrame)
 	local part: BasePart
@@ -85,8 +103,11 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 	part.Name = p.n
 	part.Anchored = true
 	part.Size = Vector3.new(p.w, p.h, p.d)
-	local cf = frame * CFrame.new(p.u, p.y, p.v) * CFrame.Angles(0, p.ry or 0, 0) * CFrame.Angles(0, 0, p.rz or 0)
+	local cf = frame * rest(p)
 	part.CFrame = cf
+	if p.t then
+		part.Transparency = p.t
+	end
 	part.Color = Color3.fromHex(p.c)
 	part.Material = material(p.m)
 	part.TopSurface = Enum.SurfaceType.Smooth
@@ -138,20 +159,20 @@ end
 
 local function build(f: Farm, lod: string, parent: Instance): Model
 	local m = Instance.new("Model")
-	m.Name = if lod == "near" then "Near" else "Mid"
+	m.Name = if lod == "near" then "Near" elseif lod == "fine" then "Fine" else "Mid"
 	for _, p in f.pieces do
-		if p.lod == lod or p.lod == "both" then
+		if p.lod == lod or (p.lod == "both" and lod ~= "fine") then
 			local part, cf = make(p, f.frame)
 			if lod == "mid" then
 				-- Far off: no shadows, nothing to bump into but the main walls.
 				part.CastShadow = false
 			end
 			if p.a and f.animals then
-				table.insert(f.moving, { part = part, animal = f.animals[p.a], rest = CFrame.new(p.u, p.y, p.v) * CFrame.Angles(0, p.ry or 0, 0) * CFrame.Angles(0, 0, p.rz or 0), flap = p.flap })
+				table.insert(f.moving, { part = part, animal = f.animals[p.a], rest = rest(p), flap = p.flap })
 			end
 			if p.spin then
 				-- Turn about the hub: the blade's own frame, spun about its v axis.
-				table.insert(f.blades, { part = part, base = f.frame * CFrame.new(p.u, p.y, p.v), spin = p.spin, rz = p.rz or 0 } :: any)
+				table.insert(f.blades, { part = part, base = f.frame * CFrame.new(p.u, p.y, p.v), spin = p.spin, rz = p.rz or 0, off = CFrame.new(p.su or 0, p.sy or 0, 0) } :: any)
 			end
 			part.Parent = m
 		end
@@ -166,7 +187,11 @@ local function dropBlades(f: Farm, model: Model)
 			table.remove(f.blades, i)
 		end
 	end
-	table.clear(f.moving)
+	for i = #f.moving, 1, -1 do
+		if f.moving[i].part:IsDescendantOf(model) then
+			table.remove(f.moving, i)
+		end
+	end
 end
 
 -- Where an animal is at time t: walking round its little circle (birds: a wide one, high up),
@@ -264,6 +289,9 @@ function Farmland.start()
 					if c.near then
 						c.near:Destroy()
 					end
+					if c.fine then
+						c.fine:Destroy()
+					end
 					if c.mid then
 						c.mid:Destroy()
 					end
@@ -279,6 +307,15 @@ function Farmland.start()
 		end
 		local function place(f: Farm, d: number)
 			local wantNear = if f.near then d < OUT_NEAR else d < NEAR
+			local wantFine = wantNear and (if f.fine then d < OUT_FINE else d < FINE)
+			if wantFine and not f.fine then
+				f.fine = build(f, "fine", folder)
+			elseif not wantFine and f.fine then
+				local fine = f.fine :: Model
+				dropBlades(f, fine)
+				fine:Destroy()
+				f.fine = nil
+			end
 			local wantMid = not wantNear and (if f.mid and f.mid.Parent then d < (f.outMid or OUT_MID) else d < (f.midAt or MID))
 			if wantNear and not f.near then
 				f.near = build(f, "near", folder)
@@ -297,56 +334,63 @@ function Farmland.start()
 				mid.Parent = nil
 			end
 		end
-		-- Ground cover cells, made and dropped as the player moves.
-		local GC = GroundCover.CELL
-		local covers: { [number]: Farm } = {}
-		local function coverReach(): number
+		-- Small cells drawn only right round the player, made and dropped as the player moves: the
+		-- ground cover (grass clumps, flowers, stones) and the crops in the row fields.
+		local function lowGraphics(): boolean
 			local ok, level = pcall(function()
 				return UserSettings():GetService("UserGameSettings").SavedQualityLevel
 			end)
-			if ok and level ~= Enum.SavedQualitySetting.Automatic and level.Value <= 4 then
-				return COVER_LOW
-			end
-			return COVER
+			return ok and level ~= Enum.SavedQualitySetting.Automatic and level.Value <= 4
 		end
-		local function updateCovers(eye: Vector3)
-			local reach = coverReach()
-			local m = math.max(math.abs(eye.X), math.abs(eye.Z))
-			-- Nothing to draw out of the land, or with the camera high over it: drop them all.
-			if m < Landscape.INNER - reach - GC or m > Landscape.REACH + reach + GC or eye.Y > Landscape.sample(eye.X, eye.Z).h + 220 then
-				reach = -1
-			end
-			if reach > 0 then
-				for ix = math.floor((eye.X - reach) / GC), math.floor((eye.X + reach) / GC) do
-					for iz = math.floor((eye.Z - reach) / GC), math.floor((eye.Z + reach) / GC) do
-						local key = (ix + 1000) * 4096 + (iz + 1000)
-						if covers[key] then
-							continue
+		local function nearCells(size: number, high: number, low: number, out: number, piecesOf: (number, number) -> { any })
+			local list: { [number]: Farm } = {}
+			local function update(eye: Vector3)
+				local reach = if lowGraphics() then low else high
+				local m = math.max(math.abs(eye.X), math.abs(eye.Z))
+				-- Nothing to draw out of the land, or with the camera high over it: drop them all.
+				if m < Landscape.INNER - reach - size or m > Landscape.REACH + reach + size or eye.Y > Landscape.sample(eye.X, eye.Z).h + 220 then
+					reach = -1
+				end
+				if reach > 0 then
+					for ix = math.floor((eye.X - reach) / size), math.floor((eye.X + reach) / size) do
+						for iz = math.floor((eye.Z - reach) / size), math.floor((eye.Z + reach) / size) do
+							local key = (ix + 1000) * 4096 + (iz + 1000)
+							if list[key] then
+								continue
+							end
+							local dx = math.max(0, ix * size - eye.X, eye.X - (ix + 1) * size)
+							local dz = math.max(0, iz * size - eye.Z, eye.Z - (iz + 1) * size)
+							if dx * dx + dz * dz > reach * reach then
+								continue
+							end
+							local c: Farm = { at = Vector3.new((ix + 0.5) * size, 0, (iz + 0.5) * size), frame = CFrame.identity, pieces = piecesOf(ix, iz), blades = {}, moving = {} }
+							if #c.pieces > 0 then
+								c.near = build(c, "near", folder)
+							end
+							list[key] = c
 						end
-						local dx = math.max(0, ix * GC - eye.X, eye.X - (ix + 1) * GC)
-						local dz = math.max(0, iz * GC - eye.Z, eye.Z - (iz + 1) * GC)
-						if dx * dx + dz * dz > reach * reach then
-							continue
+					end
+				end
+				for key, c in list do
+					local dx = math.max(0, math.abs(c.at.X - eye.X) - size / 2)
+					local dz = math.max(0, math.abs(c.at.Z - eye.Z) - size / 2)
+					if reach < 0 or dx * dx + dz * dz > (reach + out) ^ 2 then
+						if c.near then
+							c.near:Destroy()
 						end
-						local c: Farm = { at = Vector3.new((ix + 0.5) * GC, 0, (iz + 0.5) * GC), frame = CFrame.identity, pieces = GroundCover.cell(ix, iz, Catalog.SEASON), blades = {}, moving = {} }
-						if #c.pieces > 0 then
-							c.near = build(c, "near", folder)
-						end
-						covers[key] = c
+						list[key] = nil
 					end
 				end
 			end
-			for key, c in covers do
-				local dx = math.max(0, math.abs(c.at.X - eye.X) - GC / 2)
-				local dz = math.max(0, math.abs(c.at.Z - eye.Z) - GC / 2)
-				if reach < 0 or dx * dx + dz * dz > (reach + COVER_OUT) ^ 2 then
-					if c.near then
-						c.near:Destroy()
-					end
-					covers[key] = nil
-				end
-			end
+			return list, update
 		end
+		local GC = GroundCover.CELL
+		local covers, updateCovers = nearCells(GC, COVER, COVER_LOW, COVER_OUT, function(ix: number, iz: number)
+			return GroundCover.cell(ix, iz, Catalog.SEASON)
+		end)
+		local crops, updateCrops = nearCells(FarmProps.CROP_CELL, CROPS, CROPS_LOW, CROPS_OUT, function(ix: number, iz: number)
+			return FarmProps.crops(Landscape, ix, iz, Catalog.SEASON)
+		end)
 		local wait = 0
 		local spin = 0
 		RunService.RenderStepped:Connect(function(dt)
@@ -366,6 +410,9 @@ function Farmland.start()
 				if m > Landscape.INNER - COVER - GC or next(covers) then
 					updateCovers(eye)
 				end
+				if m > Landscape.COUNTRY - CROPS - FarmProps.CROP_CELL or next(crops) then
+					updateCrops(eye)
+				end
 				if m > Landscape.INNER - OUT_MID - CELL or next(cells) then
 					updateCells(eye)
 					for _, c in cells do
@@ -382,7 +429,7 @@ function Farmland.start()
 					local bb = b :: any
 					if bb.part.Parent and bb.part.Parent.Parent then
 						table.insert(list, bb.part)
-						table.insert(cfs, bb.base * CFrame.Angles(0, 0, bb.rz + spin * bb.spin * 2 * math.pi))
+						table.insert(cfs, bb.base * CFrame.Angles(0, 0, bb.rz + spin * bb.spin * 2 * math.pi) * bb.off)
 					end
 				end
 			end
