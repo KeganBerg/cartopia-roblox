@@ -23,6 +23,7 @@ local Land = require(Shared:WaitForChild("Landscape")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Sewer = require(Shared:WaitForChild("Sewer")) :: any
 local MetroEdge = require(Shared:WaitForChild("MetroEdge")) :: any
+local IceCave = require(Shared:WaitForChild("IceCave")) :: any
 
 local LandCatch = {}
 
@@ -114,6 +115,10 @@ function LandCatch.start()
 			return
 		end
 		local p = root.Position
+		-- (Frostfall Cavern lies inside the mountain, under its ground: not a fall.)
+		if IceCave.inside(p.X, p.Y, p.Z) then
+			return
+		end
 		local feet = p.Y - root.Size.Y / 2 - humanoid.HipHeight
 		-- Down in the sewer under Meridian's square (shared/Sewer) is meant to be below the street.
 		if Sewer.inside(p.X, feet, p.Z) then
