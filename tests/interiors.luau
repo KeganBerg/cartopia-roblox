@@ -1,0 +1,57 @@
+-- shared/Interiors: every business on Meridian City's streets is furnished, inside its own walls.
+return function(test)
+	local Interiors = require("../src/shared/Interiors")
+	local Metro = require("../src/shared/Metro")
+
+	test("interiors: every kind is furnished, at every shop width", function()
+		for _, kind in Interiors.ORDER do
+			assert(Interiors.KINDS[kind], `{kind} has no sign`)
+			for _, W in { 22, 30, 46, 60, 100 } do
+				local pieces = Interiors.unit(kind, W, 12345)
+				assert(#pieces > 30, `{kind} at {W} wide has only {#pieces} pieces`)
+				assert(#pieces < 450, `{kind} at {W} wide has {#pieces} pieces`)
+				for _, p in pieces do
+					assert(p.w > 0 and p.h > 0 and p.d > 0, `{kind}: {p.n} has no size`)
+					-- Inside the shop: between its side walls, behind the glass, under the ceiling.
+					local reach = math.max(p.w, p.d) / 2
+					if p.s == "Block" and not p.ry and not p.rz then
+						assert(math.abs(p.u) + p.w / 2 <= W / 2 + 0.05, `{kind} at {W}: {p.n} pokes through a side wall`)
+						assert(p.v - p.d / 2 >= -0.05 and p.v + p.d / 2 <= Interiors.DEPTH + 0.05, `{kind} at {W}: {p.n} pokes out front or back`)
+					else
+						assert(math.abs(p.u) <= W / 2 + 0.05 and p.v >= -0.05 and p.v <= Interiors.DEPTH + 0.05, `{kind} at {W}: {p.n} outside the shop ({p.u}, {p.v}, {reach})`)
+					end
+					assert(p.y - p.h / 2 >= -0.05 or p.rz or p.ry, `{kind}: {p.n} sunk in the floor`)
+					assert(p.y + p.h / 2 <= Interiors.HEIGHT + 0.05 or p.rz, `{kind}: {p.n} through the ceiling`)
+				end
+			end
+		end
+	end)
+
+	test("interiors: the door is never blocked", function()
+		for _, kind in Interiors.ORDER do
+			for _, W in { 22, 46, 80 } do
+				for _, p in Interiors.unit(kind, W, 777) do
+					if p.solid then
+						local half = (if p.ry or p.rz then math.max(p.w, p.h, p.d) else p.w) / 2
+						local dhalf = (if p.ry or p.rz then math.max(p.w, p.h, p.d) else p.d) / 2
+						local inDoor = math.abs(p.u) - half < 3.5 and p.v - dhalf < 4
+						assert(not inDoor or p.y - p.h / 2 > 7, `{kind} at {W}: {p.n} stands in the doorway`)
+					end
+				end
+			end
+		end
+	end)
+
+	test("interiors: every kind shows up in the city, a sign over each door", function()
+		local seen = {}
+		local units = Metro.units()
+		assert(#units > 1500, `only {#units} shops`)
+		for _, u in units do
+			seen[u.kind] = true
+			assert(u.w >= 22, "a shop too narrow to walk round")
+		end
+		for _, kind in Interiors.ORDER do
+			assert(seen[kind], `no {kind} anywhere in the city`)
+		end
+	end)
+end

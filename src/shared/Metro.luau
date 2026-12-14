@@ -34,11 +34,12 @@ local function shared(name: string): any
 end
 local Landscape = shared("Landscape")
 local Scenery = shared("Scenery")
+local Interiors = shared("Interiors")
 
 local Metro = {}
 
 type Piece = { [string]: any }
-export type Spot = { x: number, y: number, z: number, yaw: number, pieces: { Piece }, tall: number }
+export type Spot = { x: number, y: number, z: number, yaw: number, pieces: { Piece }, tall: number, far: boolean? }
 
 Metro.NAME = "MERIDIAN CITY"
 Metro.YAW = -3 * math.pi / 4 -- the web's towers' yaw: u runs along (cos, -sin), v along (sin, cos)
@@ -177,9 +178,23 @@ local function blocks(): { Block }
 				-- One tower; a big one stands back from the street on a plaza.
 				local k = if high > 260 then 0.62 + 0.25 * hash(seed, 2) else 1
 				spans = { { 0, 0, lot * 2 * k, lot * 2 * (if high > 260 then 0.62 + 0.25 * hash(seed, 3) else 1) } }
-			elseif split < 0.65 then
+			elseif split < 0.52 then
 				local q = lot - 6
 				spans = { { -lot / 2 - 1, 0, q, lot * 2 }, { lot / 2 + 1, 0, q, lot * 2 } }
+			elseif split < 0.68 then
+				-- A wide building on one half, two on the other.
+				local q = lot - 6
+				local s = if hash(seed, 6) < 0.5 then -1 else 1
+				spans = { { s * (lot / 2 + 1), 0, q, lot * 2 }, { -s * (lot / 2 + 1), -lot / 2 - 1, q, q }, { -s * (lot / 2 + 1), lot / 2 + 1, q, q } }
+			elseif split < 0.82 then
+				-- A row of six narrow buildings, three along each street side.
+				local nw = (lot * 2 - 12) / 3
+				local q = lot - 6
+				for i = -1, 1 do
+					for _, j in { -1, 1 } do
+						table.insert(spans, { i * (nw + 6), j * (lot / 2 + 1), nw, q })
+					end
+				end
 			else
 				local q = lot - 6
 				for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
@@ -190,12 +205,17 @@ local function blocks(): { Block }
 				local s = seed * 10 + k
 				local lu, lv = cu + l[1], cv + l[2]
 				local here = skyline(lu, lv)
-				local h = math.max(34 + 60 * hash(s, 9), here * (0.78 + 0.32 * hash(s, 6)))
-				-- Its sides on a street: all four for a whole-block lot, else the ones facing out.
+				-- Heights spread wide round the skyline's, with now and then a tall one among low ones.
+				local h = math.max(28 + 70 * hash(s, 9), here * (0.5 + 0.85 * hash(s, 6)))
+				if here < 220 and hash(s, 12) < 0.12 then
+					h = math.max(h, 140 + 180 * hash(s, 13))
+				end
+				-- Its sides on a street: all four for a lone tower on its plaza, else the ones out at the
+				-- block's edge.
 				local faces = {}
 				for _, f in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do
-					local off = if f[1] ~= 0 then l[1] * f[1] else l[2] * f[2]
-					if off >= 0 then
+					local out = if f[1] ~= 0 then (l[1] + f[1] * l[3] / 2) * f[1] else (l[2] + f[2] * l[4] / 2) * f[2]
+					if #spans == 1 or out >= lot - 8 then
 						table.insert(faces, f)
 					end
 				end
@@ -207,29 +227,101 @@ local function blocks(): { Block }
 	return out
 end
 
--- A lot's tiers: { y0 (over the street), height, width, depth } each, stepping back as they rise.
-local function tiers(l: Lot): { { number } }
-	local n = if l.h > 520 then 3 elseif l.h > 200 and hash(l.seed, 3) < 0.75 then 2 else 1
-	local shares = if n == 3 then { 0.58, 0.28, 0.14 } elseif n == 2 then { 0.68, 0.32 } else { 1 }
+-- A lot's masses above the street: { y0 (over the street), height, width, depth, du, dv (its middle
+-- off the lot's) } each. Every lot gets a style, so the skyline mixes shapes:
+--   stack   setbacks one over another, centred or stepping back to one corner
+--   twin    two towers of different heights on a low podium
+--   ell     an L: a long block and a lower wing
+--   slim    a tall slender tower on a podium, a crown on top
+-- The street floor (BASE) under all of them is the lot's full footprint (its shops).
+local function masses(l: Lot): { { number } }
 	local out = {}
-	local y, w, d = 0, l.w, l.d
-	for k = 1, n do
-		local th = l.h * shares[k]
-		table.insert(out, { y, th, w, d })
-		y += th
-		w, d = w * 0.72, d * 0.72
+	local H, w, d = l.h, l.w, l.d
+	local r = hash(l.seed, 41)
+	local big = math.min(w, d) > 170
+	if big and r < 0.16 and H > 120 then
+		-- Twin towers on a podium.
+		local ph = 30 + 30 * hash(l.seed, 42)
+		table.insert(out, { 0, ph, w, d, 0, 0 })
+		local tw, td = w * 0.4, d * 0.55
+		local alongU = hash(l.seed, 43) < 0.5
+		for k, s in { -1, 1 } do
+			local th = (if k == 1 then H else H * (0.55 + 0.3 * hash(l.seed, 44))) - ph
+			local du, dv = if alongU then s * w * 0.27 else 0, if alongU then 0 else s * d * 0.27
+			local ww, dd = if alongU then tw else td, if alongU then td else tw
+			table.insert(out, { ph, th * 0.8, ww, dd, du, dv })
+			table.insert(out, { ph + th * 0.8, th * 0.2, ww * 0.7, dd * 0.7, du, dv })
+		end
+	elseif r < 0.32 and H > 50 then
+		-- An L: a long block across the back and a lower wing down one side.
+		local back = if hash(l.seed, 45) < 0.5 then -1 else 1
+		local side = if hash(l.seed, 46) < 0.5 then -1 else 1
+		table.insert(out, { 0, H, w, d * 0.5, 0, back * d * 0.25 })
+		table.insert(out, { 0, math.max(30, H * (0.35 + 0.4 * hash(l.seed, 47))), w * 0.5, d * 0.5, side * w * 0.25, -back * d * 0.25 })
+		if H > 260 then
+			table.insert(out, { H, H * 0.15, w * 0.5, d * 0.35, side * w * 0.12, back * d * 0.25 })
+		end
+	elseif r < 0.46 and H > 150 then
+		-- A slender tower on a podium, stepping in at the top.
+		local ph = 26 + 24 * hash(l.seed, 48)
+		table.insert(out, { 0, ph, w, d, 0, 0 })
+		local tw, td = w * (0.42 + 0.14 * hash(l.seed, 49)), d * (0.42 + 0.14 * hash(l.seed, 50))
+		local du, dv = (hash(l.seed, 51) - 0.5) * (w - tw), (hash(l.seed, 52) - 0.5) * (d - td)
+		local th = H * 1.15 - ph
+		table.insert(out, { ph, th * 0.86, tw, td, du, dv })
+		table.insert(out, { ph + th * 0.86, th * 0.08, tw * 0.75, td * 0.75, du, dv })
+		table.insert(out, { ph + th * 0.94, th * 0.06, tw * 0.45, td * 0.45, du, dv })
+	else
+		-- Setbacks: up to four tiers, each smaller, centred or stepping back to one corner.
+		local n = if H > 600 then 4 elseif H > 380 then 3 elseif H > 160 then (if hash(l.seed, 3) < 0.75 then 2 else 1) else (if H > 60 and hash(l.seed, 3) < 0.35 then 2 else 1)
+		local shrink = 0.58 + 0.27 * hash(l.seed, 53)
+		local corner = hash(l.seed, 54) < 0.45
+		local cu, cv = if hash(l.seed, 55) < 0.5 then -1 else 1, if hash(l.seed, 56) < 0.5 then -1 else 1
+		local y, tw, td = 0, w, d
+		local left = H
+		for k = 1, n do
+			local share = if k == n then 1 else 0.45 + 0.25 * hash(l.seed, 60 + k)
+			local th = left * share
+			local du = if corner then cu * (w - tw) / 2 else 0
+			local dv = if corner then cv * (d - td) / 2 else 0
+			table.insert(out, { y, th, tw, td, du, dv })
+			y += th
+			left -= th
+			tw, td = tw * shrink, td * shrink
+		end
+	end
+	-- The tallest get a spire.
+	if H > 520 and hash(l.seed, 57) < 0.6 then
+		local top, at = 0, out[1]
+		for _, m in out do
+			if m[1] + m[2] > top then
+				top, at = m[1] + m[2], m
+			end
+		end
+		table.insert(out, { top, H * 0.14, 8, 8, at[5], at[6] })
 	end
 	return out
 end
+Metro.masses = masses
+
+-- The street floor's height: the shops' floor to the towers' first storey.
+Metro.BASE = 16
 
 -- The towers' bodies, in Scenery.CITY's row shape: { x, y (middle), z, w, h, d, yaw, hex }.
-function Metro.towers(): { { any } }
+-- hollow: leave the street floor (BASE) out, for the shared world, where client/Farmland builds
+-- it: the shops you can walk into, or a solid block from further off.
+function Metro.towers(hollow: boolean?): { { any } }
 	local out = {}
 	for _, b in blocks() do
 		for _, l in b.lots do
-			local x, z = Metro.toWorld(l.u, l.v)
-			for _, t in tiers(l) do
-				table.insert(out, { x, Metro.Y + t[1] + t[2] / 2, z, t[3], t[2], t[4], Metro.YAW, l.hex })
+			for _, m in masses(l) do
+				local y0, h = m[1], m[2]
+				if hollow and y0 < Metro.BASE then
+					h -= Metro.BASE - y0
+					y0 = Metro.BASE
+				end
+				local x, z = Metro.toWorld(l.u + m[5], l.v + m[6])
+				table.insert(out, { x, Metro.Y + y0 + h / 2, z, m[3], h, m[4], Metro.YAW, l.hex })
 			end
 		end
 	end
@@ -248,53 +340,168 @@ local SHOP_NAMES = {
 -- Pieces stand on the frame Farmland gives a spot: its y SINK (0.6) under the street's top.
 local SINK = 0.6
 
--- A lot's detail, in its own frame (u, v from its middle): the shop floor's glass and awnings, its
--- sign, a cornice on each tier, ledges, roof plant, a mast on the tallest.
-local function building(l: Lot, winter: boolean): { Piece }
-	local out: { Piece } = {}
-	local shop = SHOPS[1 + math.floor(hash(l.seed, 2) * #SHOPS)]
-	local w, d = l.w, l.d
-	for _, side in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do
-		local alongU = side[1] == 0
-		local len = (if alongU then w else d) - 8
-		local u, v = side[1] * (w / 2 + 0.2), side[2] * (d / 2 + 0.2)
-		table.insert(out, { n = "Shopfront", s = "Block", u = u, y = SINK + 5.5, v = v, w = if alongU then len else 0.4, h = 9, d = if alongU then 0.4 else len, c = GLASS, m = "Glass", lod = "near" })
-		local au, av = side[1] * (w / 2 + 2.5), side[2] * (d / 2 + 2.5)
-		table.insert(out, { n = "Awning", s = "Block", u = au, y = SINK + 11.5, v = av, w = if alongU then len else 5, h = 0.6, d = if alongU then 5 else len, c = shop, m = "Fabric", lod = "near" })
-	end
-	local face = l.faces[1 + math.floor(hash(l.seed, 7) * #l.faces)]
-	if face then
-		local alongU = face[1] == 0
-		local turn = if face[2] < 0 then 0 elseif face[2] > 0 then math.pi elseif face[1] < 0 then HALF_PI else -HALF_PI
-		local len = math.min((if alongU then w else d) - 12, 40)
-		table.insert(out, { n = "ShopSign", s = "Block", u = face[1] * (w / 2 + 0.6), y = SINK + 13.2, v = face[2] * (d / 2 + 0.6), w = len, h = 3, d = 0.6, ry = turn, c = shop, lod = "near", text = SHOP_NAMES[1 + math.floor(hash(l.seed, 8) * #SHOP_NAMES)] })
-	end
-	local trim = darker(l.hex, 0.82)
-	local top = 0
-	local tw, td = w, d
-	for k, t in tiers(l) do
-		local y0, th
-		y0, th, tw, td = t[1], t[2], t[3], t[4]
-		top = y0 + th
-		-- (Each tier's cornice is client/Horizon's, drawn with the tower from anywhere.)
-		if k == 1 and th > 160 then
-			for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
-				table.insert(out, { n = "Pier", s = "Block", u = c[1] * (tw / 2 - 1.2), y = SINK + y0 + th / 2, v = c[2] * (td / 2 - 1.2), w = 3.6, h = th, d = 3.6, c = trim, lod = "near" })
+-- The shop units along a lot's street sides. Each: { a0, a1 (along its side, from the lot's
+-- middle), face { fu, fv } (its outward side), theta (its frame's turn: a along, b inward), front
+-- { u, v } (its front's middle in the lot's frame), w (its width), seed, kind }.
+local UNIT = 46 -- about this wide
+local UNIT_DEPTH = Interiors.DEPTH
+type Unit = { face: { number }, theta: number, front: { number }, w: number, seed: number, kind: string }
+local function units(l: Lot): { Unit }
+	local out: { Unit } = {}
+	local function street(fu: number, fv: number): boolean
+		for _, f in l.faces do
+			if f[1] == fu and f[2] == fv then
+				return true
 			end
 		end
-		local ly = y0 + 40
-		while ly < top - 14 and ly < 260 do
+		return false
+	end
+	for fi, f in l.faces do
+		local fu, fv = f[1], f[2]
+		local theta = math.atan2(-fu, -fv)
+		local au, av = math.cos(theta), -math.sin(theta) -- along
+		local L = if fv ~= 0 then l.w else l.d
+		local half = if fv ~= 0 then l.d / 2 else l.w / 2
+		-- Where the run starts and ends: short of the corners shared with another street side.
+		local function endOf(sign: number): number
+			-- The side at this end of the run: along * sign.
+			local eu, ev = math.floor(au * sign + 0.5), math.floor(av * sign + 0.5)
+			return if street(eu, ev) then UNIT_DEPTH else 1
+		end
+		local from, to = -L / 2 + endOf(-1), L / 2 - endOf(1)
+		local n = math.max(1, math.floor((to - from) / UNIT + 0.5))
+		local uw = (to - from) / n
+		if uw < 22 then
+			continue
+		end
+		for k = 0, n - 1 do
+			local c = from + (k + 0.5) * uw
+			local seed = l.seed * 100 + fi * 13 + k
+			table.insert(out, {
+				face = f,
+				theta = theta,
+				front = { fu * half + au * c, fv * half + av * c },
+				w = uw,
+				seed = seed,
+				kind = Interiors.pick(seed),
+			})
+		end
+	end
+	return out
+end
+
+-- A lot's detail, in its own frame (u, v from its middle).
+--   mid:  the street floor as one solid block under the tower (it's drawn from anywhere)
+--   near: the street floor as shops: glass fronts with an open door each, walls between them, an
+--         awning and the business's sign over each door; ledges, piers and roof plant up above
+-- (Inside each shop is client/Interiors', built only right by it.)
+local function building(l: Lot, winter: boolean): { Piece }
+	local out: { Piece } = {}
+	local w, d = l.w, l.d
+	local B = Metro.BASE
+	local wall = darker(l.hex, 0.86)
+	table.insert(out, { n = "Base", s = "Block", u = 0, y = SINK + 0.4 + (B - 0.4) / 2, v = 0, w = w, h = B - 0.4, d = d, c = darker(l.hex, 0.7), lod = "mid", solid = true })
+	-- The street floor's core: everything behind the shops.
+	local function street(fu: number, fv: number): boolean
+		for _, f in l.faces do
+			if f[1] == fu and f[2] == fv then
+				return true
+			end
+		end
+		return false
+	end
+	local u0 = -w / 2 + (if street(-1, 0) then UNIT_DEPTH else 0)
+	local u1 = w / 2 - (if street(1, 0) then UNIT_DEPTH else 0)
+	local v0 = -d / 2 + (if street(0, -1) then UNIT_DEPTH else 0)
+	local v1 = d / 2 - (if street(0, 1) then UNIT_DEPTH else 0)
+	if u1 - u0 > 1 and v1 - v0 > 1 then
+		table.insert(out, { n = "Core", s = "Block", u = (u0 + u1) / 2, y = SINK + 0.4 + (B - 0.4) / 2, v = (v0 + v1) / 2, w = u1 - u0, h = B - 0.4, d = v1 - v0, c = wall, lod = "near", solid = true })
+	end
+	-- Solid corners where two shop runs meet.
+	for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+		if street(c[1], 0) and street(0, c[2]) then
+			table.insert(out, { n = "Corner", s = "Block", u = c[1] * (w / 2 - UNIT_DEPTH / 2), y = SINK + 0.4 + (B - 0.4) / 2, v = c[2] * (d / 2 - UNIT_DEPTH / 2), w = UNIT_DEPTH, h = B - 0.4, d = UNIT_DEPTH, c = wall, lod = "near", solid = true })
+		end
+	end
+	-- Each shop's front and the wall at each end of it.
+	local DOOR, TOP = 7, 11.5
+	for _, u in units(l) do
+		local info = Interiors.KINDS[u.kind]
+		local th = u.theta
+		local au, av = math.cos(th), -math.sin(th)
+		local bu, bv = -u.face[1], -u.face[2]
+		local function at(a: number, b: number): (number, number)
+			return u.front[1] + au * a + bu * b, u.front[2] + av * a + bv * b
+		end
+		local function put(p: Piece, a: number, b: number)
+			p.u, p.v = at(a, b)
+			p.ry = th + (p.ry or 0)
+			p.lod = p.lod or "near"
+			table.insert(out, p)
+		end
+		local pane = (u.w - DOOR - 2.4) / 2
+		for _, s in { -1, 1 } do
+			-- A glass pane each side of the door, a pillar at each end.
+			put({ n = "Glass", s = "Block", y = SINK + 0.4 + TOP / 2, w = pane, h = TOP, d = 0.3, c = GLASS, m = "Glass", t = 0.55, solid = true }, s * (DOOR / 2 + pane / 2), 0)
+			put({ n = "Pillar", s = "Block", y = SINK + 0.4 + (B - 0.4) / 2, w = 1.2, h = B - 0.4, d = 1.6, c = wall, solid = true }, s * (u.w / 2 - 0.6), 0.2)
+			-- The wall between this shop and the next.
+			put({ n = "Partition", s = "Block", y = SINK + 0.4 + (B - 0.4) / 2, w = 0.6, h = B - 0.4, d = UNIT_DEPTH - 0.4, c = wall, solid = true }, s * (u.w / 2 - 0.3), UNIT_DEPTH / 2)
+		end
+		-- Over the glass and door: the fascia, the business's sign on it, an awning over the door.
+		put({ n = "Fascia", s = "Block", y = SINK + 0.4 + TOP + (B - 0.4 - TOP) / 2, w = u.w - 2.4, h = B - 0.4 - TOP, d = 0.8, c = wall, solid = true }, 0, 0)
+		put({ n = "Frame", s = "Block", y = SINK + 0.4 + TOP / 2, w = 0.5, h = TOP, d = 0.5, c = "#37474f", m = "Metal" }, -DOOR / 2, 0)
+		put({ n = "Frame", s = "Block", y = SINK + 0.4 + TOP / 2, w = 0.5, h = TOP, d = 0.5, c = "#37474f", m = "Metal" }, DOOR / 2, 0)
+		put({ n = "ShopSign", s = "Block", y = SINK + 0.4 + TOP + 2.2, w = math.min(u.w - 8, 26), h = 2.8, d = 0.4, c = info.awning, text = info.label }, 0, -0.6)
+		put({ n = "Awning", s = "Block", y = SINK + 0.4 + TOP - 0.2, w = math.min(u.w - 6, 16), h = 0.5, d = 4.5, c = info.awning, m = "Fabric" }, 0, -2.4)
+		put({ n = "Mat", s = "Block", y = SINK + 0.45, w = DOOR - 1, h = 0.1, d = 2.4, c = "#4e342e", m = "Fabric" }, 0, -1.4)
+	end
+	-- Up above: piers at the first mass's corners, ledges, plant and a mast on the roof.
+	local trim = darker(l.hex, 0.82)
+	local roof, top = nil, 0
+	for k, m in masses(l) do
+		local y0, mh, mw, md, du, dv = m[1], m[2], m[3], m[4], m[5], m[6]
+		if mw < 12 then
+			continue -- (a spire)
+		end
+		if y0 + mh > top then
+			roof, top = m, y0 + mh
+		end
+		local lo = math.max(y0, Metro.BASE)
+		if k == 1 and mh > 160 then
+			for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+				table.insert(out, { n = "Pier", s = "Block", u = du + c[1] * (mw / 2 - 1.2), y = SINK + lo + (y0 + mh - lo) / 2, v = dv + c[2] * (md / 2 - 1.2), w = 3.6, h = y0 + mh - lo, d = 3.6, c = trim, lod = "near" })
+			end
+		end
+		local ly = lo + 34
+		while ly < y0 + mh - 14 and ly < 260 do
 			-- (Only up to where they can be told apart from the street.)
-			table.insert(out, { n = "Ledge", s = "Block", u = 0, y = SINK + ly, v = 0, w = tw + 1.4, h = 1.4, d = td + 1.4, c = trim, lod = "near" })
+			table.insert(out, { n = "Ledge", s = "Block", u = du, y = SINK + ly, v = dv, w = mw + 1.4, h = 1.4, d = md + 1.4, c = trim, lod = "near" })
 			ly += 40
 		end
 	end
-	for k = 1, 2 + math.floor(hash(l.seed, 4) * 2) do
-		local ru, rv = (hash(l.seed, 10 + k) - 0.5) * tw * 0.7, (hash(l.seed, 20 + k) - 0.5) * td * 0.7
-		table.insert(out, { n = "Plant", s = "Block", u = ru, y = SINK + top + 4, v = rv, w = 12, h = 8, d = 9, c = "#9e9e9e", m = "Metal", lod = "near" })
+	if roof then
+		for k = 1, 2 + math.floor(hash(l.seed, 4) * 2) do
+			local ru, rv = roof[5] + (hash(l.seed, 10 + k) - 0.5) * roof[3] * 0.6, roof[6] + (hash(l.seed, 20 + k) - 0.5) * roof[4] * 0.6
+			table.insert(out, { n = "Plant", s = "Block", u = ru, y = SINK + top + 4, v = rv, w = 12, h = 8, d = 9, c = "#9e9e9e", m = "Metal", lod = "near" })
+		end
+		if l.h > 360 then
+			table.insert(out, { n = "Mast", s = "Cylinder", u = roof[5], y = SINK + top + 30, v = roof[6], w = 60, h = 2.4, d = 2.4, rz = HALF_PI, c = "#cfd8dc", m = "Metal", lod = "both" })
+		end
 	end
-	if l.h > 360 then
-		table.insert(out, { n = "Mast", s = "Cylinder", u = 0, y = SINK + top + 30, v = 0, w = 60, h = 2.4, d = 2.4, rz = HALF_PI, c = "#cfd8dc", m = "Metal", lod = "both" })
+	return out
+end
+
+-- Every shop on the city's streets, for client/Interiors: { x, y (its floor), z, yaw (its frame:
+-- a along its front, b inward), w, kind, seed }.
+function Metro.units(): { { [string]: any } }
+	local out = {}
+	for _, b in blocks() do
+		for _, l in b.lots do
+			for _, u in units(l) do
+				local x, z = Metro.toWorld(l.u + u.front[1], l.v + u.front[2])
+				table.insert(out, { x = x, y = Metro.Y + 0.4, z = z, yaw = Metro.YAW + u.theta, w = u.w, kind = u.kind, seed = u.seed })
+			end
+		end
 	end
 	return out
 end
@@ -460,6 +667,8 @@ function Metro.spots(season: string?): { Spot }
 		add(b.u, b.v, furniture(b, winter), 0)
 		for _, l in b.lots do
 			add(l.u, l.v, building(l, winter), l.h)
+			-- (Its solid street floor shows from anywhere: the towers stand on it.)
+			out[#out].far = true
 		end
 	end
 	return out

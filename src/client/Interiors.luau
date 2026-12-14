@@ -1,0 +1,194 @@
+--!strict
+-- The insides of Meridian City's shops (shared/Metro.units, furnished by shared/Interiors), built
+-- on this player's client only while they're right by one: walk or drive up to a shop's door and
+-- its counter, shelves, tables and stock appear; move on and they go again. Only the few nearest
+-- shops are ever furnished at once, so the city's thousands of shops cost nothing until you're
+-- at the door.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Metro = require(Shared:WaitForChild("Metro")) :: any
+local Interiors = require(Shared:WaitForChild("Interiors")) :: any
+
+local InteriorsClient = {}
+
+local OPEN = 60 -- studs from a shop's middle: furnished
+local CLOSE = 85 -- ... and cleared again past this
+local MOST = 8 -- shops furnished at once, nearest first
+local CELL = 100 -- the lookup grid
+
+local function material(name: string?): Enum.Material
+	if name then
+		local ok, m = pcall(function()
+			return (Enum.Material :: any)[name]
+		end)
+		if ok and m then
+			return m
+		end
+	end
+	return Enum.Material.SmoothPlastic
+end
+
+local function make(p: any, frame: CFrame): BasePart
+	local part: BasePart
+	local q = Instance.new("Part")
+	if p.s == "Cylinder" then
+		q.Shape = Enum.PartType.Cylinder
+	elseif p.s == "Ball" then
+		q.Shape = Enum.PartType.Ball
+	end
+	part = q
+	part.Name = p.n
+	part.Anchored = true
+	part.Size = Vector3.new(p.w, p.h, p.d)
+	part.CFrame = frame * CFrame.new(p.u, p.y, p.v) * CFrame.Angles(0, p.ry or 0, 0) * CFrame.Angles(0, 0, p.rz or 0)
+	part.Color = Color3.fromHex(p.c)
+	part.Material = material(p.m)
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.CanCollide = p.solid == true
+	part.CanQuery = p.solid == true
+	part.CanTouch = false
+	part.CastShadow = false
+	if p.t then
+		part.Transparency = p.t
+	end
+	if p.text then
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Front
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 24
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.Text = p.text
+		label.TextScaled = true
+		label.TextColor3 = if p.tc then Color3.fromHex(p.tc) else Color3.new(1, 1, 1)
+		label.FontFace = Font.fromEnum(Enum.Font.LuckiestGuy)
+		if not p.tc then
+			local stroke = Instance.new("UIStroke")
+			stroke.Thickness = 3
+			stroke.Color = Color3.fromHex("#0d1b2a")
+			stroke.Parent = label
+		end
+		label.Parent = gui
+		gui.Parent = part
+	end
+	if p.light then
+		local l = Instance.new("PointLight")
+		l.Range = p.light.range
+		l.Brightness = p.light.brightness
+		l.Color = Color3.fromHex(p.light.colour)
+		l.Shadows = false
+		l.Parent = part
+	end
+	return part
+end
+
+type Shop = { unit: any, at: Vector3, frame: CFrame, model: Model? }
+
+function InteriorsClient.start()
+	task.spawn(function()
+		-- Only in the shared world (server/World sets its Reach).
+		local world = workspace:WaitForChild("World", math.huge)
+		while type(world:GetAttribute("Reach")) ~= "number" do
+			task.wait(1)
+		end
+		local folder = Instance.new("Folder")
+		folder.Name = "ShopInsides"
+		folder.Parent = workspace
+		local grid: { [number]: { Shop } } = {}
+		local function key(ix: number, iz: number): number
+			return (ix + 1000) * 4096 + (iz + 1000)
+		end
+		for _, u in Metro.units() do
+			local frame = CFrame.new(u.x, u.y, u.z) * CFrame.Angles(0, u.yaw, 0)
+			-- (Its middle: half its depth in from the glass.)
+			local at = (frame * CFrame.new(0, 0, Interiors.DEPTH / 2)).Position
+			local k = key(math.floor(at.X / CELL), math.floor(at.Z / CELL))
+			grid[k] = grid[k] or {}
+			table.insert(grid[k], { unit = u, at = at, frame = frame })
+		end
+		local open: { Shop } = {}
+		local wait = 0
+		RunService.Heartbeat:Connect(function(dt)
+			wait -= dt
+			if wait > 0 then
+				return
+			end
+			wait = 0.3
+			local character = Players.LocalPlayer.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local cam = workspace.CurrentCamera
+			local p = if root then root.Position elseif cam then cam.CFrame.Position else nil
+			if not p then
+				return
+			end
+			-- Close the ones left behind.
+			for i = #open, 1, -1 do
+				local s = open[i]
+				if (s.at - p).Magnitude > CLOSE then
+					if s.model then
+						s.model:Destroy()
+						s.model = nil
+					end
+					table.remove(open, i)
+				end
+			end
+			if not Metro.inside(p.X, p.Z, 60) then
+				return
+			end
+			-- Open the nearest within reach.
+			local near: { { shop: Shop, d: number } } = {}
+			local cx, cz = math.floor(p.X / CELL), math.floor(p.Z / CELL)
+			for ix = cx - 1, cx + 1 do
+				for iz = cz - 1, cz + 1 do
+					for _, s in grid[key(ix, iz)] or {} do
+						local d = (s.at - p).Magnitude
+						if d < OPEN and not s.model then
+							table.insert(near, { shop = s, d = d })
+						end
+					end
+				end
+			end
+			table.sort(near, function(a, b)
+				return a.d < b.d
+			end)
+			for _, n in near do
+				if #open >= MOST then
+					-- Make room by closing the furthest open one, if this is nearer.
+					local far, fi = -1, 0
+					for i, s in open do
+						local d = (s.at - p).Magnitude
+						if d > far then
+							far, fi = d, i
+						end
+					end
+					if far <= n.d then
+						break
+					end
+					local s = open[fi]
+					if s.model then
+						s.model:Destroy()
+						s.model = nil
+					end
+					table.remove(open, fi)
+				end
+				local s = n.shop
+				local m = Instance.new("Model")
+				m.Name = s.unit.kind
+				for _, piece in Interiors.unit(s.unit.kind, s.unit.w, s.unit.seed) do
+					make(piece, s.frame).Parent = m
+				end
+				m.Parent = folder
+				s.model = m
+				table.insert(open, s)
+			end
+		end)
+	end)
+end
+
+return InteriorsClient
