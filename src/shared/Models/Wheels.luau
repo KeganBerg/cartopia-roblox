@@ -12,13 +12,19 @@
 --   - Wheels.turn(rig, dt, speed, steer) and Wheels.into(rig, base, cfs) for a car moved some
 --     other way (client/CarDrive's leaning copy of the driven car), filling in its CFrame list.
 
-local Catalog = require(script.Parent.Catalog)
+local Catalog = require("./Catalog")
 
 local Wheels = {}
 
 local WHEELS: { [string]: { number } } = (Catalog :: any).WHEELS or {}
--- The furthest the front wheels swing when a car's steering is only guessed from how it moved.
-local MAX_STEER = math.rad(32)
+-- The furthest the front wheels are ever drawn turned, either way. The cars' arches are drawn
+-- snug round their tyres, so a wider turn swings the tyre's edges through the fender and the
+-- body beside it (Kegan, 2026-12-14: the Grandview Stretch's tyres poking up through its
+-- fenders at the old 38 degrees). 12 degrees was checked clean on all 76 cars, both ways, with
+-- stock, lowered and lifted tyres.
+Wheels.MAX_LOCK = math.rad(12)
+-- (Traffic, whose steering is only guessed from how it moved, uses the same limit.)
+local MAX_STEER = Wheels.MAX_LOCK
 
 type Corner = {
 	index: { number }, -- where its parts are in the rig's part list
@@ -130,10 +136,10 @@ function Wheels.rig(model: Model, carId: string?, frame: CFrame?, list: { BasePa
 end
 
 -- Rolls the wheels on by `speed` studs a second (negative backwards) for dt seconds and sets the
--- front wheels' angle (radians, positive to the right).
+-- front wheels' angle (radians, positive to the right), never past MAX_LOCK.
 function Wheels.turn(r: Rig, dt: number, speed: number, steer: number)
 	r.angle = (r.angle + speed * dt / r.radius) % (2 * math.pi)
-	r.steer = steer
+	r.steer = math.clamp(steer, -Wheels.MAX_LOCK, Wheels.MAX_LOCK)
 end
 
 -- Each wheel part's CFrame for the car standing at `base`, written into `cfs` at the part's place

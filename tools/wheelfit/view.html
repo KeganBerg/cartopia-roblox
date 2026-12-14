@@ -1,0 +1,35 @@
+<!-- tools/wheelfit: draws dumped cars (dump.mjs) in a grid; ?f=files&v=views&cols=&w=&h=&z=&far= -->
+<!doctype html><html><body style="margin:0;background:#cfd8dc"><script type="module">
+import * as T from '/three/three.module.js'
+const q = new URLSearchParams(location.search)
+const files = q.get('f').split(',')
+const views = (q.get('v') || 'front3q').split(',')
+const W = +(q.get('w')||420), H = +(q.get('h')||300)
+const cols = +(q.get('cols')||0) || views.length
+const cells = files.length*views.length, rows = Math.ceil(cells/cols)
+const canvas = document.createElement('canvas'); canvas.width = W * cols; canvas.height = H * rows
+document.body.appendChild(canvas)
+const lab=[];const r = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }); r.setScissorTest(true)
+r.setClearColor('#cfd8dc')
+for (let fi = 0; fi < files.length; fi++) {
+  const data = await (await fetch('/file' + files[fi])).json()
+  const sc = new T.Scene()
+  sc.add(new T.HemisphereLight('#ffffff', '#555555', 1.6)); const d = new T.DirectionalLight('#fff', 1.6); d.position.set(2, 4, 3); sc.add(d)
+  const box = new T.Box3()
+  for (const m of data) {
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(m.p, 3)); g.computeVertexNormals()
+    const mesh = new T.Mesh(g, new T.MeshStandardMaterial({ color: m.w ? '#3a3a3a' : m.c, roughness: 0.6, side: T.DoubleSide, flatShading: true }))
+    sc.add(mesh); g.computeBoundingBox(); box.union(g.boundingBox)
+  }
+  const c = box.getCenter(new T.Vector3()); const s = box.getSize(new T.Vector3()).length()
+  views.forEach((v, vi) => {
+    const cam = new T.PerspectiveCamera(30, W / H, 0.01, 100)
+    const dirs = { front3q: [0.6, 0.55, 1], front: [0, 0.35, 1], side: [1, 0.15, 0], top: [0.01, 1, 0.3], rear3q: [-0.6, 0.55, -1], wheel: [0.9, 0.8, 0.6] }
+    const dv = new T.Vector3(...dirs[v]).normalize()
+    if (v === 'wheel') { const fz = box.max.z * 0.62; const t = new T.Vector3(box.max.x * 0.9, box.min.y + s * 0.08, fz); cam.position.copy(t).addScaledVector(dv, s * (+q.get('z') || 0.62)); cam.lookAt(t) }
+    else { cam.position.copy(c).addScaledVector(dv, s * (+q.get('far') || 1.25)); cam.lookAt(c) }
+    const ci = fi*views.length+vi, cx = ci%cols, cy = Math.floor(ci/cols); r.setViewport(cx * W, (rows - 1 - cy) * H, W, H); r.setScissor(cx * W, (rows - 1 - cy) * H, W, H); r.render(sc, cam)
+  })
+}
+document.title = 'done'
+</script></body></html>
