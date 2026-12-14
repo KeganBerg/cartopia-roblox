@@ -61,6 +61,12 @@ jobs:
           node tools/gen-store-golden.mjs web
           node tools/gen-speedway-golden.mjs web
 
+      - name: Install Luau 0.700 (newer releases flag type errors in the port)
+        run: |
+          curl -sSL -o luau.zip https://github.com/luau-lang/luau/releases/download/0.700/luau-ubuntu.zip
+          unzip -q luau.zip -d "$HOME/luau" && rm luau.zip
+          echo "$HOME/luau" >> "$GITHUB_PATH"
+
       - name: Convert the web game's 3D models (buildings, cars, street pieces)
         run: |
           npm ci --prefix tools/models
@@ -97,12 +103,6 @@ jobs:
           node tools/auratex/build.mjs
           # The music and sounds (audio/, built by tools/audio/build.mjs) with their uploaded ids.
           node tools/audio/build.mjs --ids
-
-      - name: Install Luau 0.700 (newer releases flag type errors in the port)
-        run: |
-          curl -sSL -o luau.zip https://github.com/luau-lang/luau/releases/download/0.700/luau-ubuntu.zip
-          unzip -q luau.zip -d "$HOME/luau" && rm luau.zip
-          echo "$HOME/luau" >> "$GITHUB_PATH"
 
       - name: See whether the web game changed
         id: diff
