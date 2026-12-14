@@ -294,8 +294,9 @@ def render_card(item, clipdir, W, H, fmt, font_path, work, idx):
     pop = 0.45
     # background drifts slowly; the title pops in (ease-out with a small overshoot) then breathes
     fc = (f"[0:v]crop={W}:{H}:x='(iw-{W})*t/{dur}':y='(ih-{H})/2',setsar=1,fps=60[bg];"
-          f"[1:v]format=rgba,scale=w='iw*if(lt(t,{pop}),0.55+0.45*(1-pow(1-t/{pop},3))+0.08*sin(PI*t/{pop}),1+0.015*sin(2*PI*(t-{pop})/2.5))'"
-          f":h=-1:eval=frame,fade=t=in:st=0:d=0.18:alpha=1[ti];"
+          # fade before the per-frame scale: ffmpeg 8+ refuses a fade after a size that changes every frame
+          f"[1:v]format=rgba,fade=t=in:st=0:d=0.18:alpha=1,scale=w='iw*if(lt(t,{pop}),0.55+0.45*(1-pow(1-t/{pop},3))+0.08*sin(PI*t/{pop}),1+0.015*sin(2*PI*(t-{pop})/2.5))'"
+          f":h=-1:eval=frame[ti];"
           f"[bg][ti]overlay=x='(W-w)/2':y='(H-h)/2-{int(H * 0.02)}':shortest=1,format=yuv420p[v]")
     out = work / f"seg_{idx:02d}_{fmt}.mp4"
     sh(["ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", "60", "-t", f"{dur}", "-i", str(bg),
