@@ -86,6 +86,7 @@ type Walker = {
 	goal: Vector3?,
 	led: boolean,
 	from: { CFrame }?,
+	temp: boolean?, -- a motorcyclist thrown off their bike (client/WorldLife): gone for good after
 }
 
 local walkers: { Walker } = {}
@@ -683,6 +684,12 @@ local function backToStreets(w: Walker)
 		Ragdoll.stop(w.rag)
 		w.rag = nil
 	end
+	if w.temp then
+		-- (A motorcyclist: their bike's gone, so they are too, once this frame's drawn.)
+		w.state = "gone"
+		w.fade = 2 -- (marks it for removal)
+		return
+	end
 	w.state = "gone"
 	w.d = nil
 	w.call = nil
@@ -959,6 +966,44 @@ function CityLife.attach(): (rawDt: number, eye: Vector3, now: number) -> ()
 			carAt, carVel, carBox = Crashes.mine(rawDt)
 		end
 		local hitting = carAt ~= nil and carVel.Magnitude > HIT_SPEED
+		-- Motorcyclists thrown off their bikes (client/WorldLife): looked after like anyone
+		-- knocked over.
+		for _, t in WorldLife.thrown do
+			local w = {
+				person = { id = "rider" },
+				fig = t.fig,
+				jog = false,
+				d = nil,
+				i = 1,
+				j = 1,
+				corner = 1,
+				way = 1,
+				x = 0,
+				z = 0,
+				heading = 0,
+				path = {},
+				state = "fly",
+				timer = 0,
+				speed = 5,
+				stride = 0,
+				cross = nil,
+				axis = "x",
+				door = nil,
+				fade = 0,
+				paused = false,
+				shown = true,
+				bones = nil,
+				rag = t.rag,
+				call = nil,
+				base = nil,
+				goal = nil,
+				led = false,
+				from = nil,
+				temp = true,
+			} :: Walker
+			table.insert(walkers, w)
+		end
+		table.clear(WorldLife.thrown)
 		local downs: { Vector3 } = {}
 		for _, w in walkers do
 			if w.state == "fly" or w.state == "down" or w.state == "rise" or w.state == "stand" or w.state == "off" then
@@ -1012,6 +1057,13 @@ function CityLife.attach(): (rawDt: number, eye: Vector3, now: number) -> ()
 		WorldLife.downs = downs
 		if #list > 0 then
 			workspace:BulkMoveTo(list, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+		end
+		for k = #walkers, 1, -1 do
+			local w = walkers[k]
+			if w.temp and w.fade == 2 then
+				w.fig.model:Destroy()
+				table.remove(walkers, k)
+			end
 		end
 	end
 end

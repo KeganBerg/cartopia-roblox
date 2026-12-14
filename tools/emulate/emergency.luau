@@ -8,7 +8,10 @@
 --          the hose goes on; the scene's cleared, the wreck's driver carries on and so do they.
 -- Lune has no physics, so the ragdoll is stopped where it was hit after a moment.
 --
---   lune run tools/emulate/emergency.luau build/place.rbxl [hurt|crash] [near|far]
+--   bike:  a motorcyclist is rammed: the bike tumbles off on its own, the rider's thrown and the
+--          ambulance comes for them as for anyone knocked over.
+--
+--   lune run tools/emulate/emergency.luau build/place.rbxl [hurt|crash|bike] [near|far]
 --   (near: a street by the civic blocks; far: across the city from them)
 
 local process = require("@lune/process")
@@ -119,6 +122,69 @@ for _ = 1, 20 * 6 do
 	step()
 end
 
+-- A picture of the scene (env SHOT=<file.json>, SHOT_AT=<seconds after arriving>): the streets
+-- and shops round it, the cars, people and riders, for tools/emulate/render.mjs.
+local function shot(centre, file)
+	local fs = require("@lune/fs")
+	local serde = require("@lune/serde")
+	local Gui = require("./gui")
+	local Metro = emu.require(RS.Shared.Metro)
+	local parts = {}
+	local function near(x, z, r)
+		return Vector3.new(x - centre.X, 0, z - centre.Z).Magnitude < r
+	end
+	local function add(shape, cf, size, color, material)
+		local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = cf:GetComponents()
+		table.insert(parts, { shape = shape, cf = { x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 }, size = { size.X, size.Y, size.Z }, color = string.gsub(color, "#", ""), material = material or "SmoothPlastic", transparency = 0 })
+	end
+	for _, p in Metro.fixed("winter") do
+		if near(p.x, p.z, 900) and not p.hidden then
+			add("Block", CFrame.new(p.x, p.y, p.z) * CFrame.Angles(0, p.ry or 0, 0) * CFrame.Angles(p.rx or 0, 0, 0), Vector3.new(p.w, p.h, p.d), p.c, p.m)
+		end
+	end
+	for _, sp in Metro.spots("winter") do
+		if near(sp.x, sp.z, 500) then
+			local frame = CFrame.new(sp.x, sp.y - 0.6, sp.z) * CFrame.Angles(0, sp.yaw, 0)
+			for _, p in sp.pieces do
+				if p.lod ~= "mid" then
+					local cf = frame * CFrame.new(p.u, p.y, p.v) * CFrame.Angles(0, p.ry or 0, 0) * CFrame.Angles(0, 0, p.rz or 0)
+					if p.rx then
+						cf = cf * CFrame.Angles(p.rx, 0, 0)
+					end
+					local shape = if p.s == "Cylinder" then "Cylinder" elseif p.s == "Ball" then "Ball" elseif p.s == "Wedge" then "Wedge" else "Block"
+					add(shape, cf, Vector3.new(p.w, p.h, p.d), p.c, p.m)
+				end
+			end
+		end
+	end
+	for _, t in Metro.towers(true) do
+		if near(t[1], t[3], 1200) then
+			add("Block", CFrame.new(t[1], t[2], t[3]) * CFrame.Angles(0, t[7], 0), Vector3.new(t[4], t[5], t[6]), t[8], "Concrete")
+		end
+	end
+	for _, folder in { "RoadTraffic", "CityPeople", "Riders", "Workspace" } do
+		local f = if folder == "Workspace" then game.Workspace else game.Workspace:FindFirstChild(folder)
+		local list = if folder == "Workspace" then {} else (if f then f:GetDescendants() else {})
+		if folder == "Workspace" then
+			for _, x in game.Workspace:GetChildren() do
+				if x.Name == "KnockedBike" or x.Name == "Hose" then
+					for _, y in x:GetDescendants() do
+						table.insert(list, y)
+					end
+					table.insert(list, x)
+				end
+			end
+		end
+		for _, x in list do
+			if x:IsA("BasePart") and x.Transparency < 1 and near(x.CFrame.Position.X, x.CFrame.Position.Z, 500) then
+				table.insert(parts, Gui.partOf(x))
+			end
+		end
+	end
+	fs.writeFile(file, serde.encode("json", { parts = parts }))
+	print(`  wrote {#parts} parts to {file}`)
+end
+
 local hospital, police, firehouse
 for _, b in CityServices.buildings() do
 	if b.id == "hospital" then
@@ -152,8 +218,22 @@ if KIND == "hurt" then
 	drv = { x = start.X, z = start.Z, fx = dir.X, fz = dir.Z, vx = dir.X * 45, vz = dir.Z * 45 }
 	print(`running into {target.person.id} at 45 studs/s`)
 else
+	local wait = 0
+	while KIND == "bike" and wait < 20 * 60 do
+		local found = false
+		for _, c in cars do
+			if c.rider and c.net.district and c.shown and c.v > 20 and flat(c.shown.Position, eye) < 400 then
+				found = true
+			end
+		end
+		if found then
+			break
+		end
+		step()
+		wait += 1
+	end
 	for _, c in cars do
-		if c.net.district and c.shown and not c.taken and not c.service and c.v > 20 and flat(c.shown.Position, eye) < 400 then
+		if (KIND ~= "bike" or c.rider) and c.net.district and c.shown and not c.taken and not c.service and c.v > 20 and flat(c.shown.Position, eye) < 400 then
 			target = c
 			break
 		end
@@ -177,6 +257,7 @@ end
 local call, units = nil, {}
 local startAt = {}
 local maxSiren = 0
+local riderSeen = nil
 for k = 1, 20 * 140 do
 	step()
 	t = k * dt
@@ -247,6 +328,26 @@ for k = 1, 20 * 140 do
 			once("done", "call over")
 		end
 	end
+	if KIND == "bike" then
+		if game.Workspace:FindFirstChild("KnockedBike") then
+			once("bike", "the bike tumbles off on its own")
+		end
+		for _, w in walkers do
+			if w.temp then
+				once("rider" .. w.state, `rider: {w.state}`)
+				riderSeen = w
+			end
+		end
+		if riderSeen and riderSeen.fade == 2 then
+			once("ridergone", "rider gone")
+		end
+		if riderSeen and riderSeen.rag and t > (seen.riderfly or 0) + 0.4 then
+			for _, b in riderSeen.rag.bodies do
+				b.AssemblyLinearVelocity = Vector3.zero
+				b.AssemblyAngularVelocity = Vector3.zero
+			end
+		end
+	end
 	if KIND == "crash" and call then
 		local smoke = target.model:FindFirstChild("WreckSmoke", true)
 		if smoke then
@@ -258,6 +359,21 @@ for k = 1, 20 * 140 do
 		if not Crashes.knocked(target.uid) and seen.there then
 			once("cleared", "wreck back in traffic")
 		end
+	end
+	if process.env.SHOT and seen.there and not seen.shot and t >= seen.there + tonumber(process.env.SHOT_AT or "3") then
+		once("shot", "picture taken")
+		local centre = call.rear or call.pos
+		shot(centre, process.env.SHOT)
+		-- From behind the first vehicle there, up a little, over the street.
+		local first = nil
+		for _, c in units do
+			first = first or c
+		end
+		local pose = first.shown or first.model:GetPivot()
+		local mid = (call.pos + pose.Position) / 2
+		local from = (pose * CFrame.new(-9, 15, -38)).Position
+		local serde = require("@lune/serde")
+		print("  shot camera: " .. serde.encode("json", { from = { from.X, from.Y, from.Z }, at = { mid.X, mid.Y + 1, mid.Z }, fov = 50, far = 6000 }))
 	end
 	if seen.done and t > seen.done + 6 then
 		break
@@ -281,6 +397,16 @@ if KIND == "hurt" then
 	end
 	if call and not seen.gone then
 		problem("the person wasn't taken aboard")
+	end
+elseif KIND == "bike" then
+	if not seen.bike then
+		problem("the bike didn't tumble off")
+	end
+	if not seen.riderfly then
+		problem("the rider wasn't thrown")
+	end
+	if call and not seen.ridergone then
+		problem("the rider wasn't taken aboard")
 	end
 else
 	if not seen.smoke then

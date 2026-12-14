@@ -36,6 +36,8 @@ local ServiceFleet = require(Shared:WaitForChild("ServiceFleet")) :: any
 local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
 local Emergency = require(script.Parent:WaitForChild("Emergency"))
 local CityServices = require(Shared:WaitForChild("CityServices")) :: any
+local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
+local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
 
 -- Leaves for the season the models were made in (Catalog.SEASON), like the countryside's trees.
 local LEAVES: { [string]: { string } } = {
@@ -115,6 +117,7 @@ type Car = {
 	-- An emergency vehicle's light bar (two Neon halves), how long it stays out on its call, when
 	-- it's next called out, and when its siren next sounds.
 	flash: { BasePart }?,
+	bar: any?, -- (its light bar's shape, ServiceFleet)
 	call: number?,
 	nextCall: number?,
 	siren: number?,
@@ -125,7 +128,16 @@ type Car = {
 	job: Job?,
 	kerb: number?,
 	waitTurn: number?, -- seconds it's waited in a crossing to turn
+	-- A motorbike's rider (a townsperson's figure in a helmet, client/TownLife), how they sit on
+	-- it, and their bones as last drawn (to send them flying from).
+	rider: any?,
+	seat: Seat?,
+	riderBones: { CFrame }?,
 }
+
+-- Where a motorbike's rider sits (studs, from the bike's pivot on the road) and how: hips, torso
+-- lean, thighs and knees, arms out to the grips.
+type Seat = { y: number, z: number, lean: number, thigh: number, knee: number, reach: number, spread: number }
 
 -- An emergency vehicle's call: the street the call's on (along, line) and where on it (s); it
 -- parks `short` studs before that, then reports in.
@@ -151,6 +163,7 @@ end
 
 local cars: { Car } = {}
 local route: (c: Car, at: number) -> number
+local throwOff: (c: Car, at: CFrame, eye: Vector3, rng: Random, folder: Instance) -> ()
 -- The road grid between the plots and every net the traffic drives (set by attach).
 local theGrid: Grid? = nil
 local nets: { Net } = {}
@@ -300,6 +313,105 @@ local function carModel(id: string, color: string?): (Model?, CarDetail.Detail?)
 	return m, detail
 end
 
+-- The motorbikes (the web's bike bodies): their riders sit on them as separate figures, drawn
+-- without the rider baked in ("bike:<id>", tools/servicecars/apply.mjs), so a knock can throw them
+-- off. Seat heights from the web's bike frames (CarModel.tsx BIKE), at the traffic's 8 studs a unit.
+local U = 8
+local SEATS: { [string]: Seat } = {
+	scooter = { y = (0.4 + 0.07) * U, z = -0.1 * U, lean = 0.42, thigh = -1.05, knee = 1.35, reach = -1.15, spread = 0.3 },
+	chopper = { y = (0.34 + 0.07) * U, z = -0.14 * U, lean = 0.12, thigh = -1.45, knee = 0.75, reach = -1.45, spread = 0.45 },
+	sportbike = { y = (0.44 + 0.07) * U, z = -0.12 * U, lean = 0.8, thigh = -1.2, knee = 2.1, reach = -0.95, spread = 0.25 },
+}
+local riderCount = 0
+local riders: Folder? = nil
+
+-- A rider for a bike painted `color`: a townsperson in a helmet that matches, and a dark jacket.
+local function makeRider(color: string): any
+	riderCount += 1
+	local p = TownLife.person(`{riderCount}:rider`, "", { 0, 0 })
+	p.type = "walker"
+	p.look.hair = "helmet"
+	p.look.hat = color
+	p.look.top = "jacket"
+	p.look.coat = "#24282c"
+	p.look.shorts = false
+	p.look.shoes = "#1b1b1b"
+	p.colors.pants = "#3b4a5a"
+	if not riders then
+		local f = Instance.new("Folder")
+		f.Name = "Riders"
+		f.Parent = workspace
+		riders = f
+	end
+	local fig = TownLife.figure(p, riders)
+	for _, x in fig.model:GetDescendants() do
+		if x:IsA("BasePart") then
+			x.CanCollide = false
+			x.CanTouch = false
+			x.CanQuery = false
+		end
+	end
+	return fig
+end
+
+-- The rider in the saddle of a bike at `at`.
+local function sitRider(c: Car, at: CFrame, eye: Vector3, list: { BasePart }, cfs: { CFrame })
+	local seat = c.seat :: Seat
+	local fig = c.rider
+	local K = fig.k
+	local HIP = 0.25
+	local base = at * CFrame.new(0, seat.y - HIP * K, seat.z)
+	local legs, arms = {}, {}
+	for i, sd in { -1, 1 } do
+		legs[i] = { seat.thigh, seat.knee }
+		arms[i] = CFrame.Angles(seat.reach, 0, 0) * CFrame.Angles(0, 0, sd * seat.spread)
+	end
+	c.riderBones = TownLife.pose(fig, base, { hip = HIP, lean = seat.lean, twist = 0, nod = -seat.lean * 0.7, look = 0, legs = legs, arms = arms }, eye, list, cfs)
+end
+
+-- Bikes knocked over (and their riders thrown): the bike tumbles on its own (physics, on this
+-- player's client), lies there a while and is cleared once nobody's near.
+local dropped: { { model: Model, age: number } } = {}
+-- Riders thrown off, for client/CityLife to look after (lying there, the ambulance, getting up).
+WorldLife.thrown = {} :: { { fig: any, rag: Ragdoll.Ragdoll } }
+
+local function tumble(m: Model, v: Vector3, spin: Vector3)
+	local cf, size = m:GetBoundingBox()
+	local box = Instance.new("Part")
+	box.Name = "Tumble"
+	box.Transparency = 1
+	box.Size = Vector3.new(math.max(1.5, size.X * 0.8), math.max(1.5, size.Y * 0.75), math.max(2, size.Z * 0.9))
+	box.CFrame = cf
+	box.CanQuery = false
+	box.CanTouch = false
+	box.CustomPhysicalProperties = PhysicalProperties.new(0.8, 0.8, 0.1, 1, 1)
+	box.Parent = m
+	for _, x in m:GetDescendants() do
+		if x:IsA("BasePart") and x ~= box then
+			x.Anchored = false
+			x.Massless = true
+			x.CanCollide = false
+			local w = Instance.new("WeldConstraint")
+			w.Part0 = box
+			w.Part1 = x
+			w.Parent = x
+		end
+	end
+	local me = Players.LocalPlayer and Players.LocalPlayer.Character
+	if me then
+		for _, x in me:GetDescendants() do
+			if x:IsA("BasePart") and x.CanCollide then
+				local nc = Instance.new("NoCollisionConstraint")
+				nc.Part0 = box
+				nc.Part1 = x
+				nc.Parent = box
+			end
+		end
+	end
+	box.AssemblyLinearVelocity = v
+	box.AssemblyAngularVelocity = spin
+end
+
 local function spawnCars(n: Net, folder: Folder)
 	local list = pool()
 	if #list == 0 then
@@ -310,7 +422,10 @@ local function spawnCars(n: Net, folder: Folder)
 	for i = 1, count do
 		local def = list[(i * 5) % #list + 1]
 		local color = def.colors[(i * 3) % #def.colors + 1]
-		local m, detail = carModel(def.id, color)
+		-- (A motorbike without its rider, who rides as a figure of their own.)
+		local seat = SEATS[def.body]
+		local build = if seat and Builder.has(`bike:{def.id}`) then `bike:{def.id}` else def.id
+		local m, detail = carModel(build, color)
 		if not m or not detail then
 			continue
 		end
@@ -318,6 +433,7 @@ local function spawnCars(n: Net, folder: Folder)
 		m.Name = uid
 		m:SetAttribute("Uid", uid)
 		m:SetAttribute("Model", def.id)
+		m:SetAttribute("Build", build)
 		m:SetAttribute("Color", color)
 		m:PivotTo(HIDDEN)
 		m.Parent = folder
@@ -345,6 +461,10 @@ local function spawnCars(n: Net, folder: Folder)
 			turn = 0,
 			back = 0,
 		}
+		if build ~= def.id then
+			c.seat = seat
+			c.rider = makeRider(color)
+		end
 		table.insert(cars, c)
 		byUid[uid] = c
 	end
@@ -426,6 +546,7 @@ local function spawnServices(folder: Folder)
 				back = 0,
 				service = true,
 				flash = flash,
+				bar = k.bar,
 				nextCall = if flash then rng:NextNumber(5, ServiceFleet.CALL_EVERY[2]) else nil,
 			}
 			table.insert(cars, c)
@@ -751,7 +872,7 @@ local function emergencyStep(dt: number, eye: Vector3, now: number)
 			local ga, gl, gs = roadPoint(c.net, c.net.frame:PointToObjectSpace(call.pos))
 			if ga ~= job.along or gl ~= job.line or math.abs(gs - job.s) > 4 then
 				job.along, job.line, job.s = ga, gl, gs
-				c.plan, c.turn = nil, 0
+				c.plan, c.turn, c.waitTurn = nil, 0, nil
 			end
 		end
 		if call.state == "done" then
@@ -1117,6 +1238,9 @@ end
 
 local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: number)
 	local n = c.net
+	if c.waitTurn and not c.plan then
+		c.waitTurn = nil
+	end
 	if c.waitTurn then
 		-- Waiting in a crossing to turn (an emergency vehicle): again, or on straight after a while.
 		local l = c.plan :: number
@@ -1692,6 +1816,59 @@ end
 -- for a camera at `eye` and the player at `me`. `board` is true while the player looks down on
 -- their town (the web game's view of it): the road traffic stays off then, as the camera up there
 -- is far enough off that cars would keep popping in and out round the edge of the town.
+-- Throws c's rider off its bike (knocked at `at`): the rider goes limp (client/Ragdoll, handed
+-- to client/CityLife), the bike's model tumbles off as a loose prop, and c gets a fresh bike and
+-- rider to come back on elsewhere.
+throwOff = function(c: Car, at: CFrame, eye: Vector3, rng: Random, folder: Instance)
+	local _, vel = Crashes.mine(0)
+	local v = if vel and vel.Magnitude > 1 then vel else at.ZVector * c.v
+	local speed = v.Magnitude
+	local bones = c.riderBones
+	if bones then
+		local up = Vector3.new(0, math.min(12 + speed * 0.35, 46), 0)
+		local axis = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-0.3, 0.3), rng:NextNumber(-1, 1))
+		axis = if axis.Magnitude > 0.1 then axis.Unit else Vector3.xAxis
+		local rag = Ragdoll.knock(c.rider, bones, v * 0.9 + up, axis * math.min(3 + speed * 0.08, 9))
+		table.insert(WorldLife.thrown, { fig = c.rider, rag = rag })
+	else
+		c.rider.model:Destroy()
+	end
+	local old = c.model
+	Crashes.drop(c.uid)
+	-- (No police or fire engine for a bike: the ambulance comes for its rider.)
+	for _, call in Emergency.calls() do
+		if call.wreck == c.uid then
+			Emergency.finish(call, workspace:GetServerTimeNow())
+		end
+	end
+	old:PivotTo(at)
+	old.Name = "KnockedBike"
+	tumble(old, v * 0.6 + Vector3.new(0, 7, 0), Vector3.new(rng:NextNumber(-3, 3), rng:NextNumber(-2, 2), rng:NextNumber(-3, 3)))
+	table.insert(dropped, { model = old, age = 0 })
+	local color = old:GetAttribute("Color") :: string
+	local fresh, detail = carModel(old:GetAttribute("Build") :: string, color)
+	if fresh and detail then
+		for k, val in old:GetAttributes() do
+			fresh:SetAttribute(k, val)
+		end
+		fresh.Name = c.uid
+		fresh:PivotTo(HIDDEN)
+		fresh.Parent = folder
+		c.model, c.detail = fresh, detail
+		c.rider = makeRider(color)
+	else
+		c.rider = nil
+	end
+	old.Parent = workspace
+	c.riderBones = nil
+	c.shown = nil
+	c.back = 0
+	c.v = c.cruise
+	if not respawn(c, eye, rng) then
+		c.idle = 1
+	end
+end
+
 function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Vector3?, board: boolean?) -> ()
 	local g = gridOf(world)
 	theGrid = g
@@ -1738,10 +1915,15 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 			nextUpgrade = 1
 			for _, c in cars do
 				if not c.taken and not Crashes.knocked(c.uid) and CarDetail.ready(c.detail) then
-					local fresh, detail = carModel(c.model:GetAttribute("Model") :: string, c.model:GetAttribute("Color") :: string)
+					local build = (c.model:GetAttribute("Build") or c.model:GetAttribute("Model")) :: string
+					local fresh, detail = carModel(build, c.model:GetAttribute("Color") :: string)
 					if fresh and detail then
 						c.detail = CarDetail.swap(c.detail, fresh, detail)
 						c.model = fresh
+						if c.bar then
+							-- (Its light bar went with the old model.)
+							c.flash = lightBar(fresh, c.bar)
+						end
 					end
 				end
 			end
@@ -1750,6 +1932,8 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 		wrecks = Crashes.spots()
 		emergencyStep(dt, eye, now)
 		serviceStep(rawDt, eye, now)
+		local rlist: { BasePart }, rcfs: { CFrame } = {}, {}
+		local seated: { [Car]: boolean } = {}
 		for _, c in cars do
 			if c.taken then
 				continue
@@ -1816,6 +2000,12 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 				away()
 				continue
 			end
+			if crashed and c.rider then
+				-- A motorbike knocked over: the rider's thrown off and the bike tumbles away on
+				-- its own; this bike and rider turn up again elsewhere, a fresh pair.
+				throwOff(c, crashed, eye, rng, folder)
+				continue
+			end
 			if crashed then
 				shown = crashed
 				c.back = 1.6
@@ -1827,8 +2017,31 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 			end
 			c.shown = shown
 			c.model:PivotTo(shown)
+			if c.rider then
+				sitRider(c, shown, eye, rlist, rcfs)
+				seated[c] = true
+			end
 			CarDetail.lod(c.detail, (shown.Position - eye).Magnitude)
 			CarDetail.wheels(c.detail, shown, dt)
+		end
+		-- Riders not on a bike drawn this frame (out of sight, or taken by the player) are hidden.
+		for _, c in cars do
+			if c.rider and not seated[c] then
+				TownLife.hideFigure(c.rider, rlist, rcfs)
+			end
+		end
+		if #rlist > 0 then
+			workspace:BulkMoveTo(rlist, rcfs, Enum.BulkMoveMode.FireCFrameChanged)
+		end
+		-- Knocked-over bikes are cleared once they've lain a while out of the way.
+		for k = #dropped, 1, -1 do
+			local b = dropped[k]
+			b.age += rawDt
+			local p = b.model:GetPivot().Position
+			if b.age > 120 or (b.age > 20 and (p - eye).Magnitude > 500) or p.Y < -500 then
+				b.model:Destroy()
+				table.remove(dropped, k)
+			end
 		end
 		-- The verges near the camera, a couple of times a second.
 		nextVerge -= rawDt

@@ -310,18 +310,31 @@ else
 	end
 end
 local counts = { cars = 0, people = 0, lights = 0 }
-for _, folder in { "RoadTraffic", "CityPeople", "CityLights" } do
+for _, folder in { "RoadTraffic", "CityPeople", "CityLights", "Riders" } do
 	local f = game.Workspace:FindFirstChild(folder)
 	for _, x in (if f then f:GetDescendants() else {}) do
 		if x:IsA("BasePart") and x.Transparency < 1 and x.CFrame.Position.Y > -100 and near(x.CFrame.Position.X, x.CFrame.Position.Z, R + 300) then
 			table.insert(parts, Gui.partOf(x))
-			counts[if folder == "RoadTraffic" then "cars" elseif folder == "CityPeople" then "people" else "lights"] += 1
+			counts[if folder == "RoadTraffic" or folder == "Riders" then "cars" elseif folder == "CityPeople" then "people" else "lights"] += 1
 		end
 	end
 end
 fs.writeFile(out, serde.encode("json", { parts = parts }))
 print(`  wrote {#parts} parts ({counts.cars} car, {counts.people} people, {counts.lights} lamp parts) to {out}`)
 print(`  camera: {serde.encode("json", { from = { eye.X, eye.Y, eye.Z }, at = { look.X, look.Y, look.Z }, fov = 60, far = 6000 })}`)
+-- (A close look at the nearest motorcyclist.)
+local bestBike, bestD = nil, math.huge
+for _, c in cars do
+	if c.rider and c.shown and (c.shown.Position - eye).Magnitude < bestD and (not process.env.RIDER_BODY or math.abs(c.seat.y - ({ scooter = 3.76, chopper = 3.28, sportbike = 4.08 })[process.env.RIDER_BODY]) < 0.01) then
+		bestBike, bestD = c, (c.shown.Position - eye).Magnitude
+	end
+end
+if bestBike then
+	local p = bestBike.shown
+	local from = (p * CFrame.new(13, 6, 9)).Position
+	local at = (p * CFrame.new(0, 3, 0)).Position
+	print(`  rider camera: {serde.encode("json", { from = { from.X, from.Y, from.Z }, at = { at.X, at.Y, at.Z }, fov = 40, far = 6000 })}`)
+end
 if #problems > 0 then
 	process.exit(1)
 end

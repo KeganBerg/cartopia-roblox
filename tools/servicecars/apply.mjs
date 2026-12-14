@@ -1,7 +1,8 @@
 // Adds the city's service vehicles (cars.mjs, drawn in geo/) to a checkout of the web game, after
 // tools/rollcars/apply.mjs (their drawings use its kit), so tools/models/export.test.tsx can
 // export them. They are NOT cars in the game's CARS: nobody owns, buys or rolls them. It changes:
-//   src/scene/CarModel.tsx  each body's Shape numbers (wheels)
+//   src/scene/CarModel.tsx  each body's Shape numbers (wheels), and RIDERLESS: motorbikes drawn
+//                           without their rider (the city's motorcyclists, "bike:<id>")
 //   src/scene/packCars.ts   the drawings, from src/scene/serviceCars/ (copied from geo/)
 // and writes src/scene/serviceCars/index.ts, whose SERVICE_LIST the exporter reads.
 //
@@ -47,6 +48,24 @@ export function apply(web) {
     must(model, open, 'CarModel.tsx')
     const rows = SERVICE_CARS.map((c) => `  ${c.body}: ${JSON.stringify(c.shape).replace(/"(\w+)":/g, '$1: ')},`)
     model = model.replace(open, `${open}  ${MARK}\n${rows.join('\n')}\n`)
+    write('scene/CarModel.tsx', model)
+  }
+
+  // The city's motorcyclists ride as separate figures (client/WorldLife), so their bikes come
+  // without the rider drawn on: RIDERLESS.on, set while the exporter draws "bike:<id>".
+  const BIKES = '// servicecars riderless bikes (Roblox only, tools/servicecars/apply.mjs)'
+  model = read('scene/CarModel.tsx')
+  if (!model.includes(BIKES)) {
+    const fn = 'function bikeGeo(body: BikeBody, fit: Partial<Record<ModSlot, string>>, model?: string): CarGeo {\n'
+    const key = "  const key = `${body}|${model ?? ''}|${fit.exhaust ? 1 : 0}`\n"
+    const rider = '  // Rider: helmet in the bike\'s paint'
+    const end = '  trimBike(k, model, { r, wz: b.wz, head: b.head, seat: b.seat })\n'
+    for (const f of [fn, key, rider, end]) must(model, f, 'CarModel.tsx')
+    model = model
+      .replace(fn, `${BIKES}\nexport const RIDERLESS = { on: false }\n${fn}`)
+      .replace(key, "  const key = `${body}|${model ?? ''}|${fit.exhaust ? 1 : 0}${RIDERLESS.on ? '|riderless' : ''}`\n")
+      .replace(rider, `  if (!RIDERLESS.on) {\n${rider}`)
+      .replace(end, `  }\n${end}`)
     write('scene/CarModel.tsx', model)
   }
 

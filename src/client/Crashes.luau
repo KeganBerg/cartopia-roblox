@@ -368,7 +368,9 @@ local function prepare(dt: number)
 			if isMe then
 				takeHit(before, d.body, hit, back, nil)
 				felt(closing)
-				Emergency.crash(key, k.pos, closing, workspace:GetServerTimeNow())
+				if not string.find(tostring(k.model:GetAttribute("Build") or ""), "^bike:") then
+					Emergency.crash(key, k.pos, closing, workspace:GetServerTimeNow())
+				end
 			end
 			kb = knockBox(k)
 		end
@@ -502,8 +504,11 @@ function Crashes.car(key: string, model: Model, at: CFrame, home: CFrame, dt: nu
 			takeHit(before, mine.body, hit, back, nil)
 			felt(closing)
 			knock(key, model, s, at, body, closing, hit, on)
-			-- Rammed hard: the police and the fire engine are called out to it.
-			Emergency.crash(key, at.Position, closing, workspace:GetServerTimeNow())
+			-- Rammed hard: the police and the fire engine are called out to it (not to a motorbike,
+			-- whose rider is thrown off: the ambulance comes for them, client/WorldLife).
+			if not string.find(tostring(model:GetAttribute("Build") or ""), "^bike:") then
+				Emergency.crash(key, at.Position, closing, workspace:GetServerTimeNow())
+			end
 			return drawn(knocked[key]), false
 		end
 	end

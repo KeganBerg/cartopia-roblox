@@ -1092,6 +1092,28 @@ it('exports every building and car', async () => {
       models.push({ id, kind: 'car', pieces: await render(<CarModel body={c.body as never} model={id} color={c.paint} stripe={c.stripe} />), paint })
     }
   }
+  // The everyday motorbikes without their riders (tools/servicecars/apply.mjs's RIDERLESS): the
+  // city's motorcyclists ride them as separate figures, who can be knocked off (client/WorldLife).
+  if (!only || only === 'cars') {
+    const cm = (await import('./scene/CarModel')) as { RIDERLESS?: { on: boolean } }
+    const flag = cm.RIDERLESS
+    if (flag) {
+      const BIKES = new Set(['scooter', 'chopper', 'sportbike'])
+      for (const c of CARS.filter((c) => BIKES.has(c.body) && !c.bucks && (c.price ?? 0) > 0 && c.price <= 22000)) {
+        const id = `bike:${c.id}`
+        if (carsOnly && !carsOnly.includes(id)) continue
+        flag.on = true
+        try {
+          const a = await render(<CarModel body={c.body} model={c.id} color="#ff00ff" />)
+          const b = await render(<CarModel body={c.body} model={c.id} color="#00ff00" />)
+          const paint = a.flatMap((p, i) => (b[i] && b[i].look.c !== p.look.c ? [i] : []))
+          models.push({ id, kind: 'car', pieces: await render(<CarModel body={c.body} model={c.id} color={c.colors[0]} />), paint })
+        } finally {
+          flag.on = false
+        }
+      }
+    }
+  }
   if (!only || only === 'cars') for (const c of CARS.filter((c) => !carsOnly || carsOnly.includes(c.id))) {
     const a = await render(<CarModel body={c.body} model={c.id} color="#ff00ff" />)
     const b = await render(<CarModel body={c.body} model={c.id} color="#00ff00" />)
