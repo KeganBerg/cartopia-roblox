@@ -21,7 +21,6 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
-local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Shape = require(Shared:WaitForChild("Facades")) :: any
@@ -29,6 +28,7 @@ local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local Game = Shared:WaitForChild("Game")
 local clock = require(Game:WaitForChild("clock")) :: any
 local ClockShift = require(script.Parent.ClockShift)
+local Detail = require(script.Parent.Detail)
 
 local Facades = {}
 
@@ -234,11 +234,7 @@ local function inside(part: BasePart, at: Vector3, margin: number): boolean
 end
 
 local function lowGraphics(): boolean
-	local ok, level = pcall(function()
-		return UserSettings():GetService("UserGameSettings").SavedQualityLevel
-	end)
-	local low = ok and level ~= Enum.SavedQualitySetting.Automatic and level.Value <= 4
-	return low or (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
+	return Detail.low()
 end
 
 type Want = { fr: FaceRec, key: number, ci: number, cj: number, d: number }

@@ -27,10 +27,14 @@ local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
 local Facades = require(script.Parent.Facades)
+local Detail = require(script.Parent.Detail)
 
 local Farmland = {}
 
 local NEAR, OUT_NEAR = 450, 560
+-- City blocks (Meridian's and Downtown Highvale's shopfronts, signs, benches) on phones and low
+-- graphics settings (client/Detail): full detail only this close; their plain shapes past it.
+local CITY_NEAR_LOW, CITY_OUT_NEAR_LOW = 300, 380
 -- Small trimmings (FarmProps' "fine" pieces: tyre lugs, eyes, window bars, flowers) only this close.
 local FINE, OUT_FINE = 170, 220
 local MID, OUT_MID = 1000, 1100
@@ -57,6 +61,7 @@ type Farm = {
 	blades: { any },
 	animals: { any }?,
 	moving: { any },
+	city: boolean?, -- a city block (CITY_NEAR_LOW on phones)
 	midAt: number?, -- how far its simple shape shows (MID if nil)
 	outMid: number?,
 }
@@ -252,6 +257,7 @@ function Farmland.start()
 				pieces = s.pieces,
 				blades = {},
 				moving = {},
+				city = true,
 				midAt = if s.tall > 0 then CITY_MID else nil,
 				outMid = if s.tall > 0 then CITY_OUT_MID else nil,
 			})
@@ -266,6 +272,7 @@ function Farmland.start()
 				pieces = s.pieces,
 				blades = {},
 				moving = {},
+				city = true,
 				-- (A tower's solid street floor shows from anywhere: the tower stands on it.)
 				midAt = if s.far then math.huge elseif s.tall > 0 then CITY_MID else nil,
 				outMid = if s.far then math.huge elseif s.tall > 0 then CITY_OUT_MID else nil,
@@ -326,8 +333,16 @@ function Farmland.start()
 			local dz = math.max(0, math.abs(c.at.Z - eye.Z) - CELL / 2)
 			return math.sqrt(dx * dx + dz * dz)
 		end
+		-- Phones and low graphics settings (looked at every update): city blocks' detail closer in.
+		local low = false
+		local function wantsNear(f: Farm, d: number): boolean
+			if f.city and low then
+				return if f.near then d < CITY_OUT_NEAR_LOW else d < CITY_NEAR_LOW
+			end
+			return if f.near then d < OUT_NEAR else d < NEAR
+		end
 		local function realize(f: Farm, d: number)
-			local wantNear = if f.near then d < OUT_NEAR else d < NEAR
+			local wantNear = wantsNear(f, d)
 			local wantFine = wantNear and (if f.fine then d < OUT_FINE else d < FINE)
 			if wantFine and not f.fine then
 				f.fine = build(f, "fine", folder)
@@ -359,7 +374,7 @@ function Farmland.start()
 		-- frame go on building it: driving fast into the farmland no longer stalls a frame while
 		-- whole farms are made at once. Dropping and hiding happen at once (they're cheap).
 		local function place(f: Farm, d: number)
-			local wantNear = if f.near then d < OUT_NEAR else d < NEAR
+			local wantNear = wantsNear(f, d)
 			local wantFine = wantNear and (if f.fine then d < OUT_FINE else d < FINE)
 			local wantMid = not wantNear and (if f.mid and f.mid.Parent then d < (f.outMid or OUT_MID) else d < (f.midAt or MID))
 			if (wantNear and not f.near) or (wantFine and not f.fine) or (wantMid and not f.mid) then
@@ -388,10 +403,7 @@ function Farmland.start()
 		-- Small cells drawn only right round the player, made and dropped as the player moves: the
 		-- ground cover (grass clumps, flowers, stones) and the crops in the row fields.
 		local function lowGraphics(): boolean
-			local ok, level = pcall(function()
-				return UserSettings():GetService("UserGameSettings").SavedQualityLevel
-			end)
-			return ok and level ~= Enum.SavedQualitySetting.Automatic and level.Value <= 4
+			return Detail.low()
 		end
 		local function nearCells(size: number, high: number, low: number, out: number, piecesOf: (number, number) -> { any })
 			local list: { [number]: Farm } = {}
@@ -458,6 +470,7 @@ function Farmland.start()
 				local moved = if lastEye then (now - lastEye) / (0.5 - wait) else Vector3.zero
 				lastEye = now
 				wait = 0.5
+				low = Detail.low()
 				local flat = Vector3.new(moved.X, 0, moved.Z)
 				if flat.Magnitude > 400 then -- (a teleport, not driving)
 					flat = Vector3.zero
