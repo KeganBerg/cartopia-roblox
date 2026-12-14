@@ -63,9 +63,10 @@ local CITY_LANE = 5.5 -- a city car's middle, right of its street's (clear of th
 -- Corners: a car takes a turn on a quarter circle from its lane into the new one, slowing to the
 -- speed that circle allows before it and picking up again after.
 local BEND = 14 -- a right turn's radius at least (a left's is wider by both lanes)
-local SIDE_PULL = 26 -- studs/s² sideways round a corner: the speed a corner allows is √(this × radius)
-local EASE_IN = 20 -- studs/s² it slows at on the way in to a corner (gently, not a stamp on the brakes)
-local PICK_UP = 25 -- studs/s² it speeds up at (easing off as it nears the speed it wants)
+local SIDE_PULL = 11 -- studs/s² sideways round a corner: the speed a corner allows is √(this × radius)
+local EASE_IN = 14 -- studs/s² it slows at on the way in to a corner (gently, not a stamp on the brakes)
+local FOLLOW_EASE = 28 -- studs/s² it slows at coming up behind something slower
+local PICK_UP = 18 -- studs/s² it speeds up at (easing off as it nears the speed it wants)
 local STOP = 28 -- a car waiting at a red light: its middle this far short of the crossing's
 local VERGE_NEAR = 1100 -- verge stretches within this are built...
 local VERGE_FAR = 1500 -- ...and cleared past this
@@ -438,16 +439,15 @@ local function respawn(c: Car, eye: Vector3, rng: Random): boolean
 		end
 		local sAt = alongAt + rng:NextNumber(lo, hi) * (if rng:NextNumber() < 0.5 then 1 else -1)
 		local slo, shi = span(n, along, line)
-		if city then
-			-- Not where it would have to stop short for a light, or in a crossing.
-			for _, l in crossesOf(n, along) do
-				if math.abs(sAt - l) < STOP + 70 then
-					sAt = math.huge
-				end
+		-- Not where it would have to stop short for a light, or in a crossing (or so near one it
+		-- couldn't slow down gently for a turn there).
+		for _, l in crossesOf(n, along) do
+			if math.abs(sAt - l) < (if city then STOP + 70 else 170) then
+				sAt = math.huge
 			end
 		end
-		if not city then
-			sAt = math.clamp(sAt, slo + 20, shi - 20)
+		if not city and sAt < math.huge then
+			sAt = math.clamp(sAt, slo + 170, shi - 170)
 		elseif sAt < slo + 20 or sAt > shi - 20 then
 			continue
 		end
@@ -456,7 +456,7 @@ local function respawn(c: Car, eye: Vector3, rng: Random): boolean
 		end
 		local clear = true
 		for _, o in cars do
-			if o ~= c and o.net == n and o.along == along and o.line == line and math.abs(o.s - sAt) < GAP * 2 then
+			if o ~= c and o.net == n and o.along == along and o.line == line and math.abs(o.s - sAt) < GAP * 4.5 then
 				clear = false
 			end
 		end
@@ -478,13 +478,17 @@ end
 
 -- How far ahead the nearest thing in a car's lane is: another car, the player, or someone
 -- crossing a city street.
+-- (And how fast it's going, if it's a car: 0 for anything else.)
+local aheadV = 0
 local function clearAhead(c: Car, me: Vector3?): number
 	local best = math.huge
+	aheadV = 0
 	for _, o in cars do
 		if o ~= c and not o.taken and o.net == c.net and o.along == c.along and o.line == c.line and o.dir == c.dir then
 			local d = (o.s - c.s) * c.dir
 			if d > 0 and d < best then
 				best = d
+				aheadV = o.v
 			end
 		end
 		local b = o.bend
@@ -493,6 +497,7 @@ local function clearAhead(c: Car, me: Vector3?): number
 			local d = (b.s + b.dir * b.d - c.s) * c.dir
 			if d > 0 and d < best then
 				best = d
+				aheadV = o.v
 			end
 		end
 	end
@@ -506,6 +511,7 @@ local function clearAhead(c: Car, me: Vector3?): number
 		local side = (rel - fwd * ahead).Magnitude
 		if ahead > 0 and side < wide and ahead < best then
 			best = ahead
+			aheadV = 0
 		end
 	end
 	if me then
@@ -582,7 +588,7 @@ local function laneClear(c: Car, n: Net, along: "x" | "z", line: number, dir: nu
 	for _, o in cars do
 		if o ~= c and not o.taken and o.net == n and o.along == along and o.line == line and o.dir == dir then
 			local ahead = (o.s - s) * dir
-			local need = if ahead >= 0 then GAP * 1.1 else GAP + o.v * HEADWAY + o.v * o.v / 180
+			local need = if ahead >= 0 then GAP * 1.1 else GAP + o.v * HEADWAY + o.v * o.v / 60
 			if math.abs(ahead) < need then
 				return false
 			end
@@ -729,14 +735,16 @@ local function startBend(c: Car, k: Corner, extra: number): boolean
 	return true
 end
 
--- Speeds a car up or down towards `want`: up gently (easing off as it gets there), down as hard
--- as `brake` allows.
-local function speedTo(c: Car, want: number, brake: number, dt: number)
+-- Speeds a car up or down towards `want`: up gently (easing off as it gets there), and down as
+-- hard as `brake` allows, but only as hard as it needs: a little too fast, it just eases off
+-- (`firm` for a red light, where it must stop short of the line).
+local function speedTo(c: Car, want: number, brake: number, dt: number, firm: boolean?)
 	local gap = want - c.v
 	if gap > 0 then
 		c.v += math.min(gap, PICK_UP * math.clamp(0.3 + gap / 20, 0.3, 1) * dt)
 	else
-		c.v += math.max(gap, -brake * dt)
+		local ease = if firm then 1 else math.clamp(0.2 + -gap / 25, 0.2, 1)
+		c.v += math.max(gap, -brake * ease * dt)
 	end
 end
 
@@ -801,8 +809,13 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 		room = math.min(room, math.max(0, red - 1) + GAP)
 		brake = math.clamp(c.v * c.v / (2 * math.max(red - 1, 0.5)) * 1.25, 90, 220)
 	end
-	-- The speed it can go and still keep its distance: the gap grows with speed.
+	-- The speed it can go and still keep its distance: the gap grows with speed. And coming up on
+	-- something slower (a car that's just turned in ahead), it eases off early rather than closing
+	-- right up and braking hard.
 	local want = math.clamp((room - GAP) / HEADWAY, 0, c.cruise)
+	if room < math.huge and not red then
+		want = math.min(want, math.sqrt(aheadV ^ 2 + 2 * FOLLOW_EASE * math.max(0, room - GAP - aheadV * HEADWAY)))
+	end
 	if corner then
 		want = math.min(want, math.sqrt(corner.speed ^ 2 + 2 * EASE_IN * math.max(0, toCorner)))
 		if toCorner < 60 then
@@ -811,7 +824,7 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 			want = math.min(want, math.max(c.v, corner.speed))
 		end
 	end
-	speedTo(c, want, brake, dt)
+	speedTo(c, want, brake, dt, red ~= nil)
 	local before = c.s
 	local step = c.v * dt
 	if red and step > red then
