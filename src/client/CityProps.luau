@@ -15,6 +15,7 @@ local data = require(Game:WaitForChild("data")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
+local MetroEdge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local Paint = require(Shared.Models:WaitForChild("Paint")) :: any
 local Catalog = require(Shared.Models:WaitForChild("Catalog")) :: any
@@ -138,6 +139,11 @@ function CityProps.start()
 		for _, q in Downtown.props(Landscape) do
 			table.insert(all, q)
 		end
+		-- The suburbs round the city (shared/MetroEdge): its houses, roadside shops, yard trees,
+		-- mailboxes and street lamps.
+		for _, q in MetroEdge.props() do
+			table.insert(all, q)
+		end
 		for _, q in all do
 			local p = q :: Prop
 			p.at = Vector3.new(p.x, p.y, p.z)
@@ -163,7 +169,7 @@ function CityProps.start()
 				return
 			end
 			-- Clear what's been left behind (everything, once out of the city).
-			local inCity = Metro.inside(p.X, p.Z, farthest) or Downtown.inside(Landscape, p.X, p.Z, farthest)
+			local inCity = Metro.inside(p.X, p.Z, farthest) or MetroEdge.near(p.X, p.Z, farthest) or Downtown.inside(Landscape, p.X, p.Z, farthest)
 			for i = #built, 1, -1 do
 				local b = built[i]
 				if not inCity or (b.at - p).Magnitude > b.reach + SLACK then
