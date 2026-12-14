@@ -951,7 +951,7 @@ function Hud.start()
 		end
 		duelsSeen = challenges
 		-- Pops the mail open once, when nothing else is on screen and the tutorial is done.
-		if waiting > 0 and not mailShown and not open and not visiting and not inTutorial and not Placement.active() and os.clock() - startedAt > 20 then
+		if waiting > 0 and not mailShown and not open and not visiting and not inTutorial and not Placement.active() and Players.LocalPlayer:GetAttribute("NeedsPlot") ~= true and os.clock() - startedAt > 20 then
 			mailShown = true
 			openPanel("gifts")
 		end
