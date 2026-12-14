@@ -253,6 +253,32 @@ function shard() {
 <path d="M0 -48 L0 48 M-48 0 L48 0" stroke="#ffffff" stroke-width="2" opacity=".7" filter="url(#b)"/></svg>`
 }
 
+// ── The prize cards' rarity backgrounds (client/RarityBg) ─────────────────────────────────────
+// White, so the game tints them each rarity's colour. Every edge is soft (no hard lines), the
+// alpha is dithered so the faint outer glow never bands, and each picture fades to nothing well
+// inside its square, so a card's rounded corners never show a cut-off edge.
+const dithered = (size, f) => {
+  let s = 7
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647
+  return pixels(size, (x, y) => {
+    const [cr, cg, cb, a] = f(x, y)
+    return [cr, cg, cb, a + (r() - 0.5) / 255]
+  })
+}
+// A sunburst: soft rays out of a bright middle, fading out towards the rim.
+const raysOf = (n, sharp, twist) => () => dithered(512, (x, y) => {
+  const d = Math.hypot(x, y)
+  const ang = Math.atan2(y, x) + twist * d
+  const ray = Math.pow(0.5 + 0.5 * Math.cos(n * ang), sharp)
+  const radial = smooth(0, 0.16, d) * (1 - smooth(0.5, 0.97, d)) ** 1.3
+  return [1, 1, 1, Math.min(1, ray * radial * 0.95 + 0.25 * gauss(d, 0.22))]
+})
+// A round glow: bright in the middle, gone well before the edge.
+const glow = () => dithered(256, (x, y) => {
+  const d = Math.hypot(x, y)
+  return [1, 1, 1, Math.min(1, (0.75 * gauss(d, 0.38) + 0.35 * gauss(d, 0.7)) * (1 - smooth(0.62, 0.98, d)))]
+})
+
 // grid: frames per side, for a flipbook.
 const TEXTURES = [
   { key: 'leaf', grid: 4, make: () => tumble('leaf') },
@@ -269,6 +295,9 @@ const TEXTURES = [
   { key: 'drop', make: () => svgPng(drop(), 128) },
   { key: 'feather', make: () => svgPng(feather(), 256) },
   { key: 'shard', make: () => svgPng(shard(), 128) },
+  { key: 'rays', make: raysOf(12, 1.6, 0) },
+  { key: 'raysfine', make: raysOf(20, 4, 0.3) },
+  { key: 'glow', make: glow },
 ]
 
 const assets = JSON.parse(readFileSync(join(ROOT, 'tools/models/assets.json'), 'utf8'))
