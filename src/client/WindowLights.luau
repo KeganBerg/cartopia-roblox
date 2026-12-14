@@ -111,6 +111,28 @@ local function setCurtain(p: Instance)
 	end
 end
 
+-- A street lamp's glass (tagged "Lantern" by client/Farmland, its colour lit in attribute Night):
+-- glowing at night, plain glass by day.
+local function setLantern(p: Instance)
+	if not p:IsA("BasePart") then
+		return
+	end
+	local hex = p:GetAttribute("Night")
+	if night and typeof(hex) == "string" then
+		if not day[p] then
+			day[p] = { color = p.Color, material = p.Material, reflect = p.Reflectance }
+		end
+		p.Color = Color3.fromHex(hex)
+		p.Material = Enum.Material.Neon
+	else
+		local d = day[p]
+		if d then
+			p.Color, p.Material, p.Reflectance = d.color, d.material, d.reflect
+			day[p] = nil
+		end
+	end
+end
+
 local function all()
 	for i, p in CollectionService:GetTagged("Window") do
 		set(p)
@@ -124,11 +146,18 @@ local function all()
 			task.wait()
 		end
 	end
+	for i, p in CollectionService:GetTagged("Lantern") do
+		setLantern(p)
+		if i % 400 == 0 then
+			task.wait()
+		end
+	end
 end
 
 function WindowLights.start()
 	CollectionService:GetInstanceAddedSignal("Window"):Connect(set)
 	CollectionService:GetInstanceAddedSignal("Curtain"):Connect(setCurtain)
+	CollectionService:GetInstanceAddedSignal("Lantern"):Connect(setLantern)
 	task.spawn(function()
 		-- (After a rave that ended at night's end, lit offices go back once Rave Mode has put its
 		-- lights back: see setCurtain.)

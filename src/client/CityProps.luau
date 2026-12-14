@@ -99,6 +99,16 @@ local function build(p: Prop, pool: { any }): Model?
 		m = Builder.build(p.name)
 		if m then
 			seasoned(m, p.name)
+			if p.name == "tree@1" or p.name == "pine@1" then
+				-- The web tree's flat ground disc (a white snow circle in winter) sat on the paving
+				-- like a sticker: the city's trees stand in their own grates instead (shared/Metro).
+				local foot = m:GetPivot()
+				for _, d in m:GetDescendants() do
+					if d:IsA("Part") and d.Shape == Enum.PartType.Cylinder and d.Size.X < 0.3 and math.abs(foot:PointToObjectSpace(d.Position).Y) < 1 then
+						d:Destroy()
+					end
+				end
+			end
 			if p.scale ~= 1 then
 				m:ScaleTo(m:GetScale() * p.scale)
 			end
