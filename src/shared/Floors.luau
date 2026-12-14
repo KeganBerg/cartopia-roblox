@@ -114,6 +114,9 @@ local function desk(kit: any, a: number, b: number, s: number, k: number)
 	for _, e in { -1, 1 } do
 		kit:box("DeskLeg", a + e * 2.1, 0, b, 0.3, 2.5, 2.8, "#78909c", "Metal")
 	end
+	-- (On a stand: a foot on the desk and a neck up to the screen.)
+	kit:box("MonitorFoot", a, 2.75, b - s * 0.75, 1, 0.08, 0.7, "#212121", "Metal")
+	kit:box("MonitorNeck", a, 2.75, b - s * 0.75, 0.25, 0.9, 0.15, "#212121", "Metal")
 	kit:box("Monitor", a, 2.75, b - s * 0.9, 2.4, 1.6, 0.15, "#212121", "Metal").y += 0.6
 	kit:box("Screen", a, 2.95, b - s * 0.98, 2.2, 1.3, 0.05, if kit:r(k) < 0.5 then "#4fc3f7" else "#80cbc4", "Neon").y += 0.6
 	kit:box("Keyboard", a, 2.75, b + s * 0.3, 1.8, 0.1, 0.6, "#424242")
@@ -123,6 +126,10 @@ local function desk(kit: any, a: number, b: number, s: number, k: number)
 	kit:pole("ChairStem", a, 0, cb, 1.6, 0.3, "#424242", "Metal")
 	kit:box("ChairSeat", a, 1.6, cb, 1.8, 0.3, 1.8, "#263238", "Fabric", true)
 	kit:box("ChairBack", a, 1.9, cb + s * 0.8, 1.8, 2, 0.25, "#263238", "Fabric")
+	-- (Someone at most desks, at work on the screen.)
+	if kit:r(k + 11) < 0.7 then
+		kit:spot(a, cb, 0, -s, 1.9, "work")
+	end
 end
 
 local function sofa(kit: any, a: number, b: number, len: number, back: number, c: string)
@@ -133,6 +140,11 @@ local function sofa(kit: any, a: number, b: number, len: number, back: number, c
 		kit:box("SofaArm", a + e * (len / 2 - 0.4), 1.6, b, 0.8, 0.9, 3, c, "Fabric")
 	end
 	kit:box("Cushion", a - len / 4, 1.6, b - back * 0.1, 1.4, 0.9, 0.4, M.bright(kit, math.floor(a + b)), "Fabric")
+	-- Seats along it, facing away from its back.
+	local seats = math.max(1, math.floor(len / 3))
+	for i = 0, seats - 1 do
+		kit:spot(a - len / 2 + (i + 0.5) * len / seats, b - back * 0.3, 0, -back, 1.6)
+	end
 end
 
 local function rug(kit: any, a: number, b: number, w: number, d: number, k: number)
@@ -183,6 +195,7 @@ MODULES.offices = {
 				kit:pole("ChairStem", a + i * 1.6, 0, b + e * 3.2, 1.6, 0.3, "#424242", "Metal")
 				kit:box("ChairSeat", a + i * 1.6, 1.6, b + e * 3.2, 1.8, 0.3, 1.8, "#37474f", "Fabric", true)
 				kit:box("ChairBack", a + i * 1.6, 1.9, b + e * 4, 1.8, 2, 0.25, "#37474f", "Fabric")
+				kit:spot(a + i * 1.6, b + e * 3.2, 0, -e, 1.9)
 			end
 		end
 		kit:box("TVStand", a, 0, b - 7.5, 0.6, 5.5, 0.6, "#424242", "Metal")
@@ -225,7 +238,7 @@ MODULES.apartments = {
 		kit:box("Fridge", a + 8.4, 0, b - 6, 3, 7, 2.6, "#cfd8dc", "Metal", true)
 		counterRun(kit, a, b + 1, 8, "#fafafa", "#8d6e63")
 		for i = -1, 1 do
-			M.stool(kit, a + i * 2.6, b + 3.4, "#e53935")
+			M.stool(kit, a + i * 2.6, b + 3.4, "#e53935", 0, -1)
 		end
 		kit:box("FruitBowl", a + 2, 3.45, b + 1, 1.4, 0.6, 1.4, "#ffb300")
 	end,
@@ -241,6 +254,9 @@ MODULES.gym = {
 			end
 			kit:box("Console", ta, 4.4, b - 3, 2.8, 1.2, 0.6, "#37474f", "Metal")
 			kit:box("ConsoleScreen", ta, 4.6, b - 2.68, 2, 0.7, 0.05, "#69f0ae", "Neon")
+			if kit:r(k + i + 20) < 0.6 then
+				kit:spot(ta, b + 0.5, 0, -1, 1.1, "run")
+			end
 		end
 	end,
 	function(kit, a, b, k) -- a weights rack and a bench
@@ -282,8 +298,10 @@ MODULES.restaurant = {
 	function(kit, a, b, k) -- the bar
 		counterRun(kit, a, b, 14, "#212121", "#6d4c41")
 		for i = -2, 2 do
-			M.stool(kit, a + i * 2.6, b + 2.4, "#8e24aa")
+			M.stool(kit, a + i * 2.6, b + 2.4, "#8e24aa", 0, -1)
 		end
+		-- The barman between the bar and the bottles.
+		kit:spot(a, b - 2.6, 0, 1, nil, "staff")
 		kit:box("BackBar", a, 0, b - 5, 14, 7, 1.4, "#3e2723", "Wood", true)
 		for i = 0, 9 do
 			kit:pole("Bottle", a - 6 + i * 1.3, 7, b - 5, 1.4, 0.5, if i % 3 == 0 then "#2e7d32" elseif i % 3 == 1 then "#ffb300" else "#c62828", "Glass")
@@ -311,7 +329,8 @@ MODULES.lounge = {
 		end
 		kit:ball("CueBall", a, 3.25, b + 3, 0.5, "#ffffff", "SmoothPlastic")
 		M.pendant(kit, a, b, "#2e7d32", 5)
-		kit:box("CueRack", a + 7.5, 1, b, 0.4, 6, 3, "#5d4037", "Wood")
+		-- (A floor-standing rack.)
+		kit:box("CueRack", a + 7.5, 0, b, 0.4, 7, 3, "#5d4037", "Wood")
 	end,
 }
 MODULES.garden = {
@@ -323,6 +342,7 @@ MODULES.garden = {
 			kit:ball("Bloom", a - 4.5 + i * 2.2, 3.6, b, 0.8, M.bright(kit, k + i), "SmoothPlastic")
 		end
 		kit:box("Bench", a, 1.5, b + 5.5, 6, 0.3, 1.6, "#a1887f", "WoodPlanks", true)
+		kit:spot(a - 1.4, b + 5.5, 0, -1, 1.8)
 		for _, e in { -1, 1 } do
 			kit:box("BenchLeg", a + e * 2.6, 0, b + 5.5, 0.3, 1.5, 1.4, "#424242", "Metal")
 		end
@@ -348,6 +368,7 @@ MODULES.penthouse = {
 			kit:pole("PianoLeg", a + c[1] * 2, 0, b + c[2] * 3, 2.4, 0.5, "#111111")
 		end
 		kit:box("PianoBench", a, 0, b - 5.5, 3.4, 1.8, 1.4, "#111111", "Leather", true)
+		kit:spot(a, b - 5.5, 0, 1, 1.8, "play")
 		rug(kit, a, b, 13, 13, k)
 	end,
 	function(kit, a, b, k) -- a big sofa facing the view
@@ -520,7 +541,15 @@ function Floors.room(f: Floor): { Piece }
 	for _, e in { -1, 1 } do
 		M.plant(kit, e * (coreW / 2 + 2), 5.5, 1)
 	end
-	return kit.out
+	-- (Its people: client/InsidePeople. Standing ones keep out of the way out of the lift.)
+	local people = Interiors.settle(kit, -W / 2 + 2, W / 2 - 2, -D / 2 + 2, D / 2 - 2, 0, if roof then 3 else 5)
+	for i = #people, 1, -1 do
+		local sp = people[i]
+		if not sp.seat and math.abs(sp.a - Floors.SPAWN[1]) < 5 and math.abs(sp.b - Floors.SPAWN[2]) < 6 then
+			table.remove(people, i)
+		end
+	end
+	return kit.out, people
 end
 
 return Floors

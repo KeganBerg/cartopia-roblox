@@ -43,6 +43,8 @@ require(script.LandHint).start()
 require(script.Metro).start()
 -- The insides of its shops, furnished only as the player comes to their doors (client/Interiors).
 require(script.Interiors).start()
+-- The people inside the shops and on the towers' floors (client/InsidePeople).
+require(script.InsidePeople).start()
 -- The lifts in the tall towers' lobbies: pick a floor, ride up to it, built only while you're there (client/Lifts).
 require(script.Lifts).start()
 -- Its parked cars, trees, lamps and street furniture: the game's own models, built near (client/CityProps).

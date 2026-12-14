@@ -1,81 +1,82 @@
 --!strict
 -- The recordings behind your car's sound (client/EngineSound, revs from shared/EngineNote). Real
--- engines recorded holding steady revs, free in Roblox's Creator Store or its licensed Pro Sound
--- Effects library, played by id (nothing to upload):
---   - each engine is a ladder of loops, each recorded at its own rpm; the two either side of the
---     revs play, cross-faded, each pitched from its own rpm. A one-loop engine is pitched alone;
---   - petrol cars: a BMW straight-six cabin loop under, Roblox's own car engine loop over it;
---   - muscle cars: a '69 Chevelle V8 cruising under, a V8 on load over it;
---   - trucks and 4x4s: a diesel recorded at 800 / 1500 / 2000 / 3000 / 5000 rpm;
---   - electric: a smooth hum at three speeds.
--- Tyres on tarmac and on gravel, the wind and a drift's squeal are Pro Sound Effects beds.
+-- engines from Roblox's licensed Pro Sound Effects library, played by id (nothing to upload).
+--
+-- Kegan (2026-12-14) heard the first version click: it played 2-9 second loops on repeat, and a
+-- short loop clicks where its end meets its start, worse pitched down near idle where each firing
+-- stands apart. So now:
+--   - only LONG recordings (half a minute or more), never looped: two voices take turns, the next
+--     one starting a few seconds before the last runs out and the two cross-fading over a couple of
+--     seconds (client/EngineSound bed), so there is no seam to click;
+--   - each engine is an off-throttle recording (cruising) and an on-throttle one (pulling), faded
+--     across by the throttle, both pitched together with the revs over a gentle range (never far
+--     under the speed they were recorded at, which is what turned the low revs into ticks);
+--   - no gear-change clunk: a shift is the revs easing down into the next gear and back up.
+-- Tyres on tarmac and on gravel, the wind and a drift's squeal are Pro Sound Effects beds too.
 --
 -- rms: measured in Studio (PlaybackLoudness mean, 2026-12-14; dBFS ~ 20 log10(mean) - 59, as
 -- shared/PlaceSounds). Kegan: a vibey game, every sound soft and warm, so the engine sits well under
--- the music (about -36 dBFS), the tyres and wind under that.
+-- the music (about -37 dBFS), the tyres and wind under that.
 
 local EngineSounds = {}
 
-export type Clip = { id: number, rms: number, name: string, rpm: number?, from: number?, to: number?, target: number? }
-export type Engine = { target: number, rise: number, ladder: { Clip } }
+export type Clip = { id: number, rms: number, name: string, length: number?, target: number?, from: number?, to: number? }
+export type Engine = {
+	target: number, -- dBFS
+	rise: number, -- dB louder at the redline than at idle
+	low: Clip, -- off the throttle
+	high: Clip?, -- on it
+	pitch: { number }, -- playback speed at idle, at the redline
+}
 
 EngineSounds.MAX_VOLUME = 10
-EngineSounds.PITCH_MIN = 0.6
-EngineSounds.PITCH_MAX = 2.0
--- A loop pitched further from its own rpm sounds less like the engine, so the pitch follows the
--- revs a little less than all the way (ratio ^ BEND).
-EngineSounds.BEND = 0.8
+-- The shortest recording the engine may use (seconds): long enough that a voice plays for a good
+-- while between hand-overs.
+EngineSounds.MIN_LENGTH = 30
+-- The gentlest pitch range: the engine never plays slower than this, or faster.
+EngineSounds.PITCH_MIN = 0.8
+EngineSounds.PITCH_MAX = 1.75
+-- How the pitch follows the revs (rev ^ BEND): a little under a straight line, so the top of the
+-- range isn't a scream.
+EngineSounds.BEND = 0.85
 
 function EngineSounds.gain(clip: Clip, target: number): number
 	return math.min(EngineSounds.MAX_VOLUME, 10 ^ ((target - clip.rms) / 20))
 end
 
--- The pitch a loop recorded at rec rpm plays at for these revs.
-function EngineSounds.pitch(rpm: number, rec: number): number
-	return math.clamp((math.max(rpm, 1) / rec) ^ EngineSounds.BEND, EngineSounds.PITCH_MIN, EngineSounds.PITCH_MAX)
+-- The playback speed for revs rev (0 idle .. 1 redline).
+function EngineSounds.pitch(e: Engine, rev: number): number
+	local lo, hi = e.pitch[1], e.pitch[2]
+	local p = lo + (hi - lo) * math.clamp(rev, 0, 1) ^ EngineSounds.BEND
+	return math.clamp(p, EngineSounds.PITCH_MIN, EngineSounds.PITCH_MAX)
 end
 
-local PETROL: Engine = {
-	target = -37,
-	rise = 4, -- dB louder at the redline than at idle
-	ladder = {
-		{ id = 70477102643950, rms = -23.8, name = "B58 Cabin On 1500 RPM", rpm = 1500 },
-		{ id = 80317022777602, rms = -23.9, name = "Car-Engine-Loop (Roblox)", rpm = 4200 },
-	},
-}
+-- How much of the on-throttle recording plays (the rest is the off-throttle one), by load 0..1.
+function EngineSounds.blend(load: number): number
+	return math.clamp(load, 0, 1)
+end
+
+-- A '69 Chevelle V8 recorded twice: cruising (92 s, the steadiest recording in the library) and
+-- pulling (56 s). Every petrol class uses it, over its own pitch range: muscle cars low and
+-- lazy, compacts a little higher, sports cars and supercars highest.
+local CRUISE: Clip = { id = 9112734424, rms = -19.6, name = "1969 Chevrolet Chevelle Convertible 3", length = 92 }
+local PULL: Clip = { id = 9112734734, rms = -17.6, name = "1969 Chevrolet Chevelle Convertible 1", length = 56 }
+-- A dump truck's diesel (112 s) for the trucks and 4x4s.
+local DIESEL: Clip = { id = 9112735376, rms = -19.0, name = "Dump Truck 2", length = 112 }
 
 EngineSounds.ENGINES = {
-	compact = PETROL,
-	sport = PETROL,
-	super = PETROL,
-	oddball = PETROL,
-	muscle = {
-		target = -36,
-		rise = 5,
-		ladder = {
-			{ id = 9112734424, rms = -19.6, name = "1969 Chevrolet Chevelle Convertible 3", rpm = 1600 },
-			{ id = 96696023596925, rms = -6.9, name = "V8 Engine loop load1", rpm = 3800 },
-		},
-	},
-	offroad = {
-		target = -37,
-		rise = 3,
-		ladder = {
-			{ id = 100577176541951, rms = -23.5, name = "Looped Diesel Engine Rev at 800 RPM", rpm = 800 },
-			{ id = 95808388291675, rms = -17.0, name = "Looped Diesel Engine Rev at 1500 RPM", rpm = 1500 },
-			{ id = 103505661643065, rms = -16.2, name = "Looped Diesel Engine Rev at 2000 RPM", rpm = 2000 },
-			{ id = 95384286583473, rms = -16.1, name = "Looped Diesel Engine Rev at 3000 RPM", rpm = 3000 },
-			{ id = 105415983274029, rms = -10.9, name = "Looped Diesel Engine Rev at 5000 RPM", rpm = 5000 },
-		},
-	},
+	compact = { target = -38, rise = 4, low = CRUISE, high = PULL, pitch = { 0.92, 1.55 } },
+	oddball = { target = -38, rise = 4, low = CRUISE, high = PULL, pitch = { 0.9, 1.5 } },
+	muscle = { target = -37, rise = 5, low = CRUISE, high = PULL, pitch = { 0.82, 1.35 } },
+	sport = { target = -37, rise = 5, low = CRUISE, high = PULL, pitch = { 0.95, 1.65 } },
+	super = { target = -37, rise = 5, low = CRUISE, high = PULL, pitch = { 1.0, 1.75 } },
+	offroad = { target = -38, rise = 3, low = DIESEL, pitch = { 0.85, 1.3 } },
+	-- A soft electric hum (Pro Sound Effects pod cruising), rising with speed.
 	electric = {
-		target = -40,
+		target = -41,
 		rise = 3,
-		ladder = {
-			{ id = 9125767616, rms = -22.3, name = "Pod Cruising Low Speed Constant", rpm = 2500 },
-			{ id = 9125767783, rms = -24.4, name = "Pod Cruising Medium Speed Constant", rpm = 6500 },
-			{ id = 9125767444, rms = -23.0, name = "Pod Cruising Fast Speed Constant", rpm = 10500 },
-		},
+		low = { id = 9125767783, rms = -24.4, name = "Pod Cruising Medium Speed Constant" },
+		pitch = { 0.8, 1.35 },
 	},
 } :: { [string]: Engine }
 
@@ -84,28 +85,31 @@ function EngineSounds.engineFor(class: string?, body: string?): Engine
 	if body and ELECTRIC_BODIES[body] then
 		return EngineSounds.ENGINES.electric
 	end
-	return EngineSounds.ENGINES[class or ""] or PETROL
+	return EngineSounds.ENGINES[class or ""] or EngineSounds.ENGINES.compact
 end
 
--- Which two rungs of the ladder play at these revs, and how far between them (0 = all the lower).
-function EngineSounds.rungs(ladder: { Clip }, rpm: number): (number, number, number)
-	if #ladder == 1 or rpm <= (ladder[1].rpm or 0) then
-		return 1, math.min(2, #ladder), 0
-	end
-	for i = 1, #ladder - 1 do
-		local a, b = ladder[i].rpm or 0, ladder[i + 1].rpm or 0
-		if rpm <= b then
-			return i, i + 1, math.clamp((rpm - a) / (b - a), 0, 1)
-		end
-	end
-	return #ladder - 1, #ladder, 1
+EngineSounds.ROLL = { id = 9112886237, rms = -15.8, name = "Tire Constant 1", length = 27, target = -43 }
+EngineSounds.GRAVEL = { id = 9126157444, rms = -24.0, name = "Vehicle Gravel Tires Crunch Constant", target = -44 }
+EngineSounds.WIND = { id = 9114057104, rms = -47.0, name = "Desert Wind Whistley Light Gusts 1", target = -45 }
+-- (Its first squeal to its tail: the voices take turns inside that stretch while the drift lasts.)
+EngineSounds.SKID = { id = 9120399191, rms = -29.5, name = "Vehicle Skids Long Heavy Tire Squeal 4", target = -43, from = 0.6, to = 6.0 }
+
+-- Seconds two voices of a bed overlap at a hand-over: a few seconds, or a quarter of a short
+-- stretch (the skid's).
+EngineSounds.SEAM = 2.5
+function EngineSounds.seam(span: number): number
+	return math.clamp(span / 4, 0.4, EngineSounds.SEAM)
 end
 
-EngineSounds.ROLL = { id = 9112887004, rms = -28.3, name = "Tires Constant On Bridge 2", target = -42 }
-EngineSounds.GRAVEL = { id = 9126157444, rms = -24.0, name = "Vehicle Gravel Tires Crunch Constant", target = -43 }
-EngineSounds.WIND = { id = 9114057104, rms = -47.0, name = "Desert Wind Whistley Light Gusts 1", target = -44 }
--- (Looped between its first squeal and its tail, so it holds as long as the drift does.)
-EngineSounds.SKID = { id = 9120399191, rms = -29.5, name = "Vehicle Skids Long Heavy Tire Squeal 4", target = -42, from = 0.6, to = 6.0 }
-EngineSounds.SHIFT = { id = 9116498925, rms = -44.4, name = "Mercedes-Benz 280 SL Gear Shift Movement 9", target = -46 }
+-- Seconds a voice takes, at the quickest, to go from silent to full: a volume that steps from one
+-- frame to the next clicks.
+EngineSounds.RAMP = 0.3
+
+-- The equal-power cross-fade: the outgoing and incoming volumes at t (0..1) through a hand-over,
+-- so the level never dips or bumps.
+function EngineSounds.crossfade(t: number): (number, number)
+	local x = math.clamp(t, 0, 1) * math.pi / 2
+	return math.cos(x), math.sin(x)
+end
 
 return EngineSounds

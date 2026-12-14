@@ -35,6 +35,7 @@ local TrialScenery = require(script.Parent:WaitForChild("TrialScenery")) :: any
 local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
 local HubEv = require(Shared:WaitForChild("HubEvents")) :: any
 local data = require(Shared:WaitForChild("Game"):WaitForChild("data")) :: any
+local Detail = require(script.Parent:WaitForChild("Detail"))
 
 local Raceway = {}
 
@@ -253,6 +254,8 @@ end
 type Cell = { key: string, x: number, z: number, tiers: { [string]: { (Instance) -> () } }, needs: { [string]: { string } }, of: { [string]: string } }
 local cells: { [string]: Cell } = {}
 local REACH = { far = FAR, base = BASE, mid = MID, near = NEAR, fine = FINE }
+-- Each tier's reach on phones and low graphics settings, as a share of the above.
+local LOW: { [string]: number } = { far = 1, base = 0.65, mid = 0.7, near = 0.7, fine = 0.8 }
 
 -- Pieces that need car models loaded (needs: Builder ids) go in a tier of their own for those
 -- ids, so the rest of their cell never waits on them.
@@ -3457,8 +3460,13 @@ function Raceway.attach(): (eye: Vector3, all: boolean?) -> ()
 	local built: { [string]: Model } = {}
 	local folks: { [string]: { band: Model?, owner: Model, d: number, specs: { any }?, folk: Model? } } = {}
 	return function(eye: Vector3, all: boolean?)
-		local phone = workspace.CurrentCamera and math.min(workspace.CurrentCamera.ViewportSize.X, workspace.CurrentCamera.ViewportSize.Y) < 700
-		local scale = if phone then 0.8 else 1
+		-- Phones and low graphics settings (client/Detail): each tier closer in (the stadium's
+		-- bulk, the far tier, still from anywhere).
+		local low = Detail.low()
+		local baseScale = if low then LOW.base else 1
+		-- (The people's reaches: fewer live crowds and closer on phones.)
+		local phone = low
+		local scale = if low then LOW.fine else 1
 		-- (In track space.)
 		local ex, ez = R.toLocal(eye.X, eye.Z)
 		local high = eye.Y - R.LIFT > TOP_Y
@@ -3471,14 +3479,14 @@ function Raceway.attach(): (eye: Vector3, all: boolean?) -> ()
 				end
 				local tier = c.of[slot] or slot
 				local k = key .. "/" .. slot
-				local reach = REACH[tier] * (if tier == "far" then 1 else scale)
+				local reach = REACH[tier] * (if low then LOW[tier] else 1)
 				local have = built[k]
 				if have then
-					if not all and ((high and tier ~= "far") or d > reach * KEEP or (tier == "far" and d < BASE * scale * 0.9)) then
+					if not all and ((high and tier ~= "far") or d > reach * KEEP or (tier == "far" and d < BASE * baseScale * 0.9)) then
 						have:Destroy()
 						built[k] = nil
 					end
-				elseif (not high or tier == "far") and d < reach and (tier ~= "far" or d > BASE * scale) and budget > 0 and needsMet(c.needs[slot]) then
+				elseif (not high or tier == "far") and d < reach and (tier ~= "far" or d > BASE * baseScale) and budget > 0 and needsMet(c.needs[slot]) then
 					budget -= 1
 					local m = Instance.new("Model")
 					m.Name = k

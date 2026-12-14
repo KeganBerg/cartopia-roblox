@@ -87,7 +87,12 @@ local function target(): number
 	if not m.on or Mixer.muted() or Mixer.held() or rave then
 		return 0
 	end
-	return TRIM * (1 - duck)
+	-- (Underground the place plays its own music instead: client/PlaceSounds.)
+	local away = 1 - Mixer.under()
+	if away < 0.02 then
+		return 0
+	end
+	return TRIM * (1 - duck) * away
 end
 
 local function drop()

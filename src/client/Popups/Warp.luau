@@ -45,6 +45,23 @@ local function places(): any
 	return Places or nil
 end
 
+-- Whether this player has found a city (Meridian City, Downtown Highvale) by road, or been inside a
+-- secret (the sewer, the ice cave): the server
+-- keeps the list (server/Prefs) in the FoundPlaces attribute. Other places are always open.
+local function found(id: string): boolean
+	if id ~= "meridian" and id ~= "highvale" and id ~= "sewer" and id ~= "icecave" then
+		return true
+	end
+	local raw = game:GetService("Players").LocalPlayer:GetAttribute("FoundPlaces")
+	if type(raw) ~= "string" then
+		return false
+	end
+	local ok, list = pcall(function()
+		return game:GetService("HttpService"):JSONDecode(raw)
+	end)
+	return ok and type(list) == "table" and table.find(list, id) ~= nil
+end
+
 -- ---- The world map ---------------------------------------------------------------------------------
 -- Turned so Meridian is on the right (shared/Places.mapXY): the towns' rings and the countryside on
 -- the left, the farmland round them, Downtown Highvale at the farmland's corner and the highway on
@@ -253,6 +270,15 @@ function Warp.start(ctx: any)
 					TownCamera.setWalking(true, true)
 				end
 			end
+		elseif type(to) == "string" and string.sub(to, 1, 7) == "secret:" then
+			-- On foot by a secret's way in, with Roblox's own walking camera and controls.
+			ok = Remote.social("secret", string.sub(to, 8))
+			if ok then
+				ctx.setVisit(nil)
+				if not TownCamera.isWalking() then
+					TownCamera.setWalking(true, true)
+				end
+			end
 		elseif to == "raceway" then
 			-- Driven there: the server puts them in their car in the raceway's pit lane.
 			local cartopia = game:GetService("ReplicatedStorage"):FindFirstChild("Cartopia")
@@ -433,6 +459,9 @@ function Warp.start(ctx: any)
 				pin(p.id, p.icon, p.x, p.z, p.name, function()
 					if p.id == "raceway" then
 						go("raceway", "the Cartopia Raceway")
+					elseif not found(p.id) then
+						-- A city warps you only once you've driven there.
+						ctx.toast(`{p.icon} Drive to {p.name} once to warp there`)
 					else
 						go(`place:{p.id}`, p.name)
 					end
@@ -470,13 +499,6 @@ function Warp.start(ctx: any)
 	placesSection = function(list: Instance, nextOrder: () -> number, P: any)
 		heading(list, nextOrder(), "🗺️ Places")
 		worldMap(list, nextOrder(), P)
-		for _, p in P.LIST do
-			if p.warp then
-				row(list, nextOrder(), { name = p.name, line = p.sub, icon = p.icon, onGo = function()
-					go(`place:{p.id}`, p.name)
-				end })
-			end
-		end
 		if #P.RUMOURS > 0 then
 			heading(list, nextOrder(), "🤫 Rumours")
 			for _, r in P.RUMOURS do
@@ -525,18 +547,30 @@ function Warp.start(ctx: any)
 		row(list, nextOrder(), { name = "My Town", line = if visiting then "Back home" else "You're home already", icon = "🏠", kind = "green", onGo = function()
 			go("home", "your town")
 		end })
-		-- On foot: Roblox's own walking, in their town square or on the hub plaza.
-		row(list, nextOrder(), { name = "Town center on foot", line = "Walk your town square, by the crates", icon = "🚶", kind = "green", onGo = function()
-			go("square", "your town square")
-		end })
 		row(list, nextOrder(), { name = "Hub", line = "The fountain in the middle of the world", icon = "⛲", onGo = function()
 			go("hub", "the hub")
 		end })
 		row(list, nextOrder(), { name = "Cartopia Raceway", line = "Free laps, the Best Lap board and the Grand Prix", icon = "🏁", onGo = function()
 			go("raceway", "the Cartopia Raceway")
 		end })
+		-- The cities, once you've found them by road (the server keeps the list: FoundPlaces).
 		local P = places()
 		if P then
+			for _, p in P.LIST do
+				if p.warp and found(p.id) then
+					row(list, nextOrder(), { name = p.name, line = p.sub, icon = p.icon, onGo = function()
+						go(`place:{p.id}`, p.name)
+					end })
+				end
+			end
+			-- The secrets they've been inside: back to the way in, on foot.
+			for _, sec in P.SECRETS or {} do
+				if found(sec.id) then
+					row(list, nextOrder(), { name = sec.name, line = sec.sub, icon = sec.icon, onGo = function()
+						go(`secret:{sec.id}`, sec.name)
+					end })
+				end
+			end
 			placesSection(list, nextOrder, P)
 		end
 		local loading = Ui.text({ Name = "Loading", Text = "…", TextSize = 32, TextColor3 = Ui.INK, LayoutOrder = 50, Size = UDim2.new(1, 0, 0, 40), Parent = list })

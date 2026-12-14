@@ -225,6 +225,7 @@ MetroEdge.CORE = {
 	pizza = { 0.0, -1.0, 16.4, 14.4, 13.0 },
 }
 local HOMES = { "house", "cottage", "bungalow", "duplex", "townhouse", "victorian", "cabin", "house", "cottage", "bungalow" }
+local NEAR_CITY = { "townhouse", "duplex", "victorian", "townhouse", "house", "duplex", "victorian", "townhouse" }
 local SHOPS = { { "gas", "diner", "coffee", "burger" }, { "market", "tires", "pizza", "motel" } }
 
 -- Walls and roofs for the far copies (tools/landfar), by kind: a pale wall and a roof colour.
@@ -300,7 +301,9 @@ function MetroEdge.lots(): { Lot }
 			while t < len - 30 do
 				seed += 1
 				local pick = hash(si * 7 + row, seed, 401)
-				local kind = HOMES[math.floor(pick * #HOMES) + 1]
+				-- The row facing the city: its taller homes (townhouses, duplexes, victorians), a step
+				-- between the city's mid-rise edge and the cottages and bungalows behind.
+				local kind = if inner then NEAR_CITY[math.floor(pick * #NEAR_CITY) + 1] else HOMES[math.floor(pick * #HOMES) + 1]
 				if not inner and hash(si, seed, 402) < 0.08 then
 					kind = "mansion"
 				end
@@ -567,6 +570,29 @@ end
 
 -- The houses and shops, and round them yard trees, mailboxes and street lamps, in Metro.props'
 -- shape: { name, x, y, z, yaw, seed, scale, reach }.
+-- The verge round the city (see MetroEdge.props and .fixed): each straight side of the city's
+-- ground { start u, v, along du, dv, length, out nu, nv }, the tree rows' and hedge's distance out.
+local VERGE_SIDES = {
+	{ U0, V0, 1, 0, U1 - U0, 0, -1 },
+	{ U1, V0, 0, 1, V1 - V0, 1, 0 },
+	{ U1, V1, -1, 0, U1 - U0, 0, 1 },
+	{ U0, V1, 0, -1, V1 - V0, -1, 0 },
+}
+local VERGE_TREES = { 24, 50 }
+local VERGE_HEDGE = 78
+local VERGE_CORNER = 135 -- clear of the corner parks
+-- Room for the verge at (u, v) on side si: not in a gate's street, nor in front by the highway's
+-- valley and the roadside stop.
+local function vergeOpen(si: number, u: number, v: number): boolean
+	if gateDist(u, v) < MetroEdge.WALK + 10 then
+		return false
+	end
+	if si == 1 and math.abs(u) < MetroEdge.ROADSIDE_U + 40 then
+		return false
+	end
+	return true
+end
+
 function MetroEdge.props(): { { [string]: any } }
 	local out = {}
 	local function add(name: string, u: number, v: number, yaw: number, seed: number, scale: number, reach: number)
@@ -633,6 +659,24 @@ function MetroEdge.props(): { { [string]: any } }
 				add("prop:lamp", u, v, math.atan2(wx, wz), si * 1000 + t, 1, 400)
 			end
 			t += 110
+		end
+	end
+	-- The verge between the city's sidewalk and the houses' back yards: two staggered rows of street
+	-- trees (VERGE_TREES out from the city's ground), a hedge behind them (MetroEdge.fixed).
+	for si, sd in VERGE_SIDES do
+		local t = VERGE_CORNER
+		local k = 0
+		while t < sd[5] - VERGE_CORNER do
+			k += 1
+			local row = (k % 2) + 1
+			local d = VERGE_TREES[row] + 6 * (hash(si, k, 471) - 0.5)
+			local a = t + 8 * (hash(si, k, 472) - 0.5)
+			local u = sd[1] + sd[3] * a + sd[6] * d
+			local v = sd[2] + sd[4] * a + sd[7] * d
+			if vergeOpen(si, u, v) then
+				add(if hash(si, k, 473) < 0.35 then "pine@1" else "tree@1", u, v, hash(si, k, 474) * 2 * math.pi, si * 3000 + k, 1.2 + 0.5 * hash(si, k, 475), 700)
+			end
+			t += 26
 		end
 	end
 	-- The corner parks' models, benches and trees.
@@ -808,8 +852,44 @@ function MetroEdge.fixed(season: string?): { { [string]: any } }
 		wall(side * RU, Metro.EXIT_FROM, side * (HALF + 0.5), Metro.EXIT_FROM)
 		wall(side * (HALF + 5.5), Metro.EXIT_FROM - 45, side * (HALF + 5.5), Metro.EXIT_FROM)
 	end
-	-- The parks' name signs, by the suburb street across each corner.
 	local winter = season == "winter"
+	-- The verge's hedge along the houses' back yards, in stretches between the gates' streets.
+	for si, sd in VERGE_SIDES do
+		local a, from = VERGE_CORNER, nil
+		local function flush(to: number)
+			if not from or to - from < 6 then
+				return
+			end
+			local len = to - from
+			local n = math.ceil(len / 300)
+			for k = 0, n - 1 do
+				local b0 = from + len * k / n
+				local b1 = from + len * (k + 1) / n
+				local m = (b0 + b1) / 2
+				local u = sd[1] + sd[3] * m + sd[6] * VERGE_HEDGE
+				local v = sd[2] + sd[4] * m + sd[7] * VERGE_HEDGE
+				local base = MetroEdge.sample(Metro.toWorld(u, v)).h
+				local turn = math.atan2(sd[3], sd[4])
+				put({ n = "Hedge", s = "Block", y = base + 1.4, w = 2.6, h = 3.4, d = b1 - b0, c = "#3b5e34", m = "LeafyGrass", solid = true }, u, v, turn)
+				if winter then
+					put({ n = "HedgeSnow", s = "Block", y = base + 3.25, w = 2.8, h = 0.5, d = b1 - b0 + 0.2, c = "#f1f5f7", m = "Snow" }, u, v, turn)
+				end
+			end
+		end
+		while a <= sd[5] - VERGE_CORNER do
+			local u = sd[1] + sd[3] * a + sd[6] * VERGE_HEDGE
+			local v = sd[2] + sd[4] * a + sd[7] * VERGE_HEDGE
+			if vergeOpen(si, u, v) then
+				from = from or a
+			else
+				flush(a)
+				from = nil
+			end
+			a += 4
+		end
+		flush(math.min(a, sd[5] - VERGE_CORNER))
+	end
+	-- The parks' name signs, by the suburb street across each corner.
 	for _, p in MetroEdge.parks() do
 		local su, sv = p.cu, p.cv
 		local cu, cv = if su < 0 then U0 else U1, if sv < 0 then V0 else V1

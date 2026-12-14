@@ -48,6 +48,7 @@ export type Pulse = {
 	grid: number,
 	bpm: number,
 	sinceKick: number,
+	untilKick: number,
 	beatMs: number,
 }
 
@@ -132,7 +133,7 @@ function ClubBeat.pulse(wall: number): Pulse
 		env[kind] = 0
 	end
 	if not t then
-		return { step = 0, env = env, live = false, track = -1, grid = 0, bpm = 120, sinceKick = 1, beatMs = 500 }
+		return { step = 0, env = env, live = false, track = -1, grid = 0, bpm = 120, sinceKick = 1, untilKick = math.huge, beatMs = 500 }
 	end
 	local beatS = t.six * 4
 	local night = math.floor(wall / DAY_MS)
@@ -145,7 +146,17 @@ function ClubBeat.pulse(wall: number): Pulse
 		local beat = math.floor(at / beatS)
 		local since = (at - beat * beatS) * 1000
 		env.kick = 0.3 * math.exp(-since / FADE.kick)
-		return { step = night * 100000 + pass * t.total + beat, env = env, live = false, track = idx, grid = grid, bpm = t.bpm, sinceKick = since / 1000, beatMs = beatS * 1000 }
+		return {
+			step = night * 100000 + pass * t.total + beat,
+			env = env,
+			live = false,
+			track = idx,
+			grid = grid,
+			bpm = t.bpm,
+			sinceKick = since / 1000,
+			untilKick = beatS - since / 1000,
+			beatMs = beatS * 1000,
+		}
 	end
 	local n = math.floor(at / t.six)
 	-- Each kind's last note heard (looking back far enough for its flash to have died away).
@@ -177,6 +188,23 @@ function ClubBeat.pulse(wall: number): Pulse
 			end
 		end
 	end
+	-- The next kick to come (up to two bars ahead), so the colour can start fading towards it a
+	-- moment before it lands and be there on the beat rather than after it.
+	local untilKick = math.huge
+	local kick = t.amt.kick
+	if kick then
+		for i = n, n + 32 do
+			local wrapped = i % t.total
+			local a = kick[wrapped + 1]
+			if a > 0 then
+				local when = heardAt(t, wrapped, "kick") + (i - wrapped) * t.six
+				if when > at then
+					untilKick = when - at
+					break
+				end
+			end
+		end
+	end
 	return {
 		step = night * 100000 + pass * t.kicks + stepAt,
 		env = env,
@@ -185,6 +213,7 @@ function ClubBeat.pulse(wall: number): Pulse
 		grid = grid,
 		bpm = t.bpm,
 		sinceKick = sinceKick,
+		untilKick = untilKick,
 		beatMs = beatS * 1000,
 	}
 end
@@ -197,6 +226,44 @@ function ClubBeat.colour(p: Pulse, calm: boolean): (Color3, Color3, number)
 	local now = ClubBeat.RAINBOW[step % #ClubBeat.RAINBOW + 1]
 	local before = ClubBeat.RAINBOW[(step - 1) % #ClubBeat.RAINBOW + 1]
 	return now, before, p.sinceKick
+end
+
+-- How long a colour change takes (s), and how much of it comes before the kick: a short fade
+-- through the hues between the two colours, half done a moment after the kick, so the colour
+-- lands on the bass you hear (an easing that only starts on the kick and trails after it reads
+-- as late). The rest of the beat the colour holds.
+ClubBeat.FADE_BEATS = 0.45
+ClubBeat.FADE_MIN, ClubBeat.FADE_MAX = 0.12, 0.24
+ClubBeat.FADE_LEAD = 0.45
+
+local function hueLerp(a: Color3, b: Color3, f: number): Color3
+	local ah, as, av = a:ToHSV()
+	local bh, bs, bv = b:ToHSV()
+	local dh = (bh - ah + 0.5) % 1 - 0.5
+	return Color3.fromHSV((ah + dh * f) % 1, as + (bs - as) * f, av + (bv - av) * f)
+end
+ClubBeat.hueLerp = hueLerp
+
+-- The club's colour this moment, faded over from the last one around each kick
+-- (clubLedColor with the change spread over a few frames either side of the beat).
+-- (Reduce flashing moves on once a bar: client/ClubLife glides that slowly instead.)
+function ClubBeat.blend(p: Pulse): Color3
+	local now, before, since = ClubBeat.colour(p, false)
+	local beatS = p.beatMs / 1000
+	local w = math.clamp(beatS * ClubBeat.FADE_BEATS, ClubBeat.FADE_MIN, ClubBeat.FADE_MAX)
+	local lead = w * ClubBeat.FADE_LEAD
+	local f, from, to
+	if p.untilKick < lead then
+		from, to = now, ClubBeat.RAINBOW[(p.step + 1) % #ClubBeat.RAINBOW + 1]
+		f = (lead - p.untilKick) / w
+	elseif since < w - lead then
+		from, to = before, now
+		f = (since + lead) / w
+	else
+		return now
+	end
+	f = math.clamp(f, 0, 1)
+	return hueLerp(from, to, f * f * (3 - 2 * f))
 end
 
 -- How much the music flashes one part of the club (clubLeds.ts flashOf).

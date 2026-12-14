@@ -72,4 +72,28 @@ return function(test)
 			end
 		end
 	end)
+
+	test("interiors: someone works in every business, and people have room to stand", function()
+		for _, kind in Interiors.ALL do
+			for _, W in { 22, 46, 80 } do
+				local pieces, spots = Interiors.unit(kind, W, 31)
+				local staff = 0
+				for _, sp in spots do
+					if sp.role == "staff" then
+						staff += 1
+					end
+					assert(math.abs(sp.a) <= W / 2 and sp.b >= 0 and sp.b <= Interiors.DEPTH, `{kind} at {W}: someone outside the shop`)
+					if not sp.seat then
+						for _, p in pieces do
+							if p.solid and not p.ry and not p.rz and p.y - p.h / 2 < 5 then
+								assert(not (math.abs(sp.a - p.u) < p.w / 2 + 0.5 and math.abs(sp.b - p.v) < p.d / 2 + 0.5), `{kind} at {W}: someone stands in {p.n}`)
+							end
+						end
+					end
+				end
+				assert(staff >= 1, `nobody works in {kind} at {W}`)
+				assert(#spots >= 3, `{kind} at {W}: only {#spots} people spots`)
+			end
+		end
+	end)
 end

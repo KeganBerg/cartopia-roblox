@@ -29,7 +29,7 @@ local Raceway = shared("Raceway")
 local PlaceSounds = {}
 
 export type Clip = { id: number, rms: number, name: string }
-export type Bed = { target: number, clips: { Clip } }
+export type Bed = { target: number, clips: { Clip }, music: boolean? } -- music: in the Music group
 export type Call = { target: number, gap: { min: number, max: number }, clips: { Clip }, spread: number? }
 
 PlaceSounds.MAX_VOLUME = 10 -- Roblox's limit for Sound.Volume
@@ -112,6 +112,26 @@ PlaceSounds.BEDS = {
 			{ id = 9114057128, rms = -49.2, name = "Desert Wind Whistley Light Gusts 2" },
 		},
 	},
+	-- Their own music, in place of the game's (Kegan, 2026-12-14: the game's music stops in the
+	-- sewers and their own plays; nothing else from above is heard). Soft and lo-fi.
+	-- (APM library music, free in the Creator Store. rms is an estimate for a mastered library
+	-- track until it's measured in Studio; the targets sit under the game's own music.)
+	sewerMusic = {
+		target = -34,
+		music = true,
+		clips = {
+			{ id = 9044794493, rms = -20, name = "Living in Dystopia (b) (KPM, downtempo, warm piano)" },
+			{ id = 9044793992, rms = -20, name = "Beauty in Ruin (b) (KPM, dusty lo-fi trip hop)" },
+		},
+	},
+	iceCaveMusic = {
+		target = -34,
+		music = true,
+		clips = {
+			{ id = 9038245632, rms = -20, name = "Dreams of Glass (Cezame, crystal bowls)" },
+			{ id = 9038245085, rms = -20, name = "Pagoda in the Rain (Cezame, crystalline, serene)" },
+		},
+	},
 } :: { [string]: Bed }
 
 PlaceSounds.CALLS = {
@@ -143,11 +163,14 @@ PlaceSounds.CALLS = {
 			{ id = 9120974708, rms = -23.9, name = "Wrestling Crowd 8" },
 		},
 	},
-	-- Under the city and in the cave: drips off the walls round you, a rat now and then.
+	-- Under the city and in the cave: drips off the walls round you, a rat now and then. Kegan
+	-- (2026-12-14): the drips were "WAY too loud". A drip is a sharp click between long quiet, so
+	-- its measured mean (rms) says far less than it sounds: it sits 13 dB lower than the beds'
+	-- rule would put it, less often, further off.
 	drip = {
-		target = -39,
-		gap = { min = 2.5, max = 7 },
-		spread = 30,
+		target = -52,
+		gap = { min = 6, max = 14 },
+		spread = 50,
 		clips = {
 			{ id = 9126190364, rms = -45.6, name = "Cave Water Drop 1" },
 			{ id = 9126190492, rms = -46.1, name = "Cave Water Drop 2" },

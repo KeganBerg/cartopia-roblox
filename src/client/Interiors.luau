@@ -15,6 +15,7 @@ local Interiors = require(Shared:WaitForChild("Interiors")) :: any
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
+local InsidePeople = require(script.Parent:WaitForChild("InsidePeople"))
 local FadeIn = require(script.Parent:WaitForChild("FadeIn"))
 
 local InteriorsClient = {}
@@ -22,7 +23,8 @@ local InteriorsClient = {}
 local OPEN = 100 -- studs from a shop's middle: furnished (the whole frontage you can see down the street, not just the door you stand at)
 local CLOSE = 125 -- ... and cleared again past this
 local MOST = 12 -- shops furnished at once, nearest first
-local MOST_LOW = 6 -- ... on phones and low graphics settings (client/Detail)
+local MOST_LOW = 4 -- ... on phones and low graphics settings (client/Detail)
+local OPEN_LOW = 70 -- ... where they're furnished this close (the shops either side of you and across the street)
 local CELL = 100 -- the lookup grid
 -- A room's light: straight down from its whole ceiling, reaching the floor (a shop is 15.6 to the
 -- ceiling, a tower floor 12) and only a little way out of the shop window onto the sidewalk.
@@ -99,6 +101,23 @@ local function make(p: any, frame: CFrame): BasePart
 		l.Color = Color3.fromHex(p.light.colour)
 		l.Shadows = false
 		l.Parent = part
+		-- The window's lamps (shared/Interiors.unit): they light the shop's front, glass, sign and the
+		-- sidewalk, and reach no higher than the street floor's roof.
+		local front = p.light.front
+		if front then
+			for _, a in front.a do
+				local at = Instance.new("Attachment")
+				at.Name = "WindowLamp"
+				at.Position = part.CFrame:PointToObjectSpace((frame * CFrame.new(a, front.y, front.b)).Position)
+				local pl = Instance.new("PointLight")
+				pl.Range = front.range
+				pl.Brightness = front.brightness
+				pl.Color = Color3.fromHex(p.light.colour)
+				pl.Shadows = false
+				pl.Parent = at
+				at.Parent = part
+			end
+		end
 	end
 	return part
 end
@@ -188,13 +207,14 @@ function InteriorsClient.start()
 				return
 			end
 			-- Open the nearest within reach.
+			local within = if Detail.low() then OPEN_LOW else OPEN
 			local near: { { shop: Shop, d: number } } = {}
 			local cx, cz = math.floor(p.X / CELL), math.floor(p.Z / CELL)
 			for ix = cx - 1, cx + 1 do
 				for iz = cz - 1, cz + 1 do
 					for _, s in grid[key(ix, iz)] or {} do
 						local d = (s.at - p).Magnitude
-						if d < OPEN and not s.model then
+						if d < within and not s.model then
 							table.insert(near, { shop = s, d = d })
 						end
 					end
@@ -234,10 +254,13 @@ function InteriorsClient.start()
 				m.Name = s.unit.kind
 				-- (Which shop: a lobby's lifts find their tower by it, client/Lifts.)
 				m:SetAttribute("Seed", s.unit.seed)
-				for _, piece in Interiors.unit(s.unit.kind, s.unit.w, s.unit.seed) do
+				local pieces, spots = Interiors.unit(s.unit.kind, s.unit.w, s.unit.seed)
+				for _, piece in pieces do
 					make(piece, s.frame).Parent = m
 				end
 				m.Parent = folder
+				-- Who's in: staff, shoppers, diners (client/InsidePeople).
+				InsidePeople.fill(m, s.frame, spots, s.unit.seed)
 				-- (In with a short dissolve, its light coming up from dark.)
 				FadeIn.show(m)
 				s.model = m

@@ -726,12 +726,12 @@ function Crew.draw(list: Instance, kit: any, state: any)
 			end
 
 			-- Search.
-			local bar0 = Ui.new("Frame", { Name = "Search", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1, Parent = list })
+			local bar0 = Ui.new("Frame", { Name = "Search", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 64), BackgroundTransparency = 1, Parent = list })
 			local searchHolder = Ui.new("Frame", { Size = UDim2.new(1, -110, 1, 0), BackgroundTransparency = 1, Parent = bar0 })
 			local q = field(searchHolder, 0, state.q or "", "🔎 Crew name or tag", 24)
-			q.Parent.Position = UDim2.fromOffset(0, 2)
+			q.Parent.Position = UDim2.fromOffset(0, 8)
 			q.Parent.Size = UDim2.new(1, 0, 0, 50)
-			bigButton(bar0, "Find", "GO", "garage", UDim2.fromOffset(96, 50), UDim2.new(1, 0, 0, 2), Vector2.new(1, 0), function()
+			bigButton(bar0, "Find", "GO", "garage", UDim2.fromOffset(96, 50), UDim2.new(1, -3, 0, 8), Vector2.new(1, 0), function()
 				state.q = q.Text
 				redraw()
 			end, 22)
@@ -839,7 +839,7 @@ function Crew.draw(list: Instance, kit: any, state: any)
 
 		-- The four tabs, each with a badge for what waits there.
 		local chestsWaiting = #ready + (if goalReady(res) then 1 else 0)
-		local tabs = Ui.new("Frame", { Name = "CrewNav", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 74), BackgroundTransparency = 1, Parent = list }, {
+		local tabs = Ui.new("Frame", { Name = "CrewNav", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 80), BackgroundTransparency = 1, Parent = list }, {
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		for i, t in {
@@ -850,8 +850,8 @@ function Crew.draw(list: Instance, kit: any, state: any)
 		} do
 			local on = view == t[1]
 			local colors = if on then "tab" elseif t[1] == "war" then "red" else "white"
-			local holder = Ui.new("Frame", { Name = `Nav_{t[1]}`, LayoutOrder = i, Size = UDim2.new(0.25, -9, 0, 68), BackgroundTransparency = 1, Parent = tabs })
-			local _, face = bigButton(holder, `Nav{t[1]}`, t[2], colors, UDim2.new(1, 0, 1, -6), UDim2.fromOffset(0, 5), Vector2.zero, function()
+			local holder = Ui.new("Frame", { Name = `Nav_{t[1]}`, LayoutOrder = i, Size = UDim2.new(0.25, -9, 0, 80), BackgroundTransparency = 1, Parent = tabs })
+			local _, face = bigButton(holder, `Nav{t[1]}`, t[2], colors, UDim2.new(1, 0, 0, 62), UDim2.fromOffset(0, 13), Vector2.zero, function()
 				Sfx.click()
 				show(t[1])
 			end, 22)
@@ -893,11 +893,11 @@ function Crew.draw(list: Instance, kit: any, state: any)
 				Crew.crest(tz, x.us, 56, UDim2.fromOffset(16, 16))
 				local sx = 84
 				local us = words(tz, Ui.commas(x.us.score), 40, { TextColor3 = if gap < 0 then RED elseif gap > 0 then GREEN else Ui.INK, Position = UDim2.fromOffset(sx, 22) })
-				sx += us.Size.X.Offset + 8
+				sx += us.Size.X.Offset + 14
 				local vs = words(tz, "VS", 24, { TextColor3 = Ui.MUTED, Position = UDim2.fromOffset(sx, 32) })
-				sx += vs.Size.X.Offset + 8
+				sx += vs.Size.X.Offset + 14
 				local them = words(tz, Ui.commas(x.them.score), 40, { Position = UDim2.fromOffset(sx, 22) })
-				sx += them.Size.X.Offset + 10
+				sx += them.Size.X.Offset + 14
 				Crew.crest(tz, x.them, 56, UDim2.fromOffset(sx, 16))
 				bigButton(tz, "ToWar", "⚔️ TO WAR", "red", UDim2.fromOffset(220, 60), UDim2.new(1, -16, 0.5, -2), Vector2.new(1, 0.5), function()
 					Sfx.click()
@@ -982,11 +982,11 @@ function Crew.draw(list: Instance, kit: any, state: any)
 				local revenge = target and target.revenge and target.stars < 3
 				local tagText = if revenge then "🔥 REVENGE RACE" elseif target and target.stars == 3 then "🔁 REMATCH" else "YOUR NEXT RACE"
 				local tw = math.ceil(Ui.textWidth(tagText, 17)) + 24
-				local tagF = Ui.new("Frame", { Name = "Tag", Position = UDim2.fromOffset(-3, -3), Size = UDim2.fromOffset(tw, 34), BackgroundColor3 = if revenge then Color3.fromHex("#ff6d00") else Ui.INK, Parent = nr }, { Ui.corner(14) })
+				local tagF = Ui.new("Frame", { Name = "Tag", Position = UDim2.fromOffset(14, 12), Size = UDim2.fromOffset(tw, 32), BackgroundColor3 = if revenge then Color3.fromHex("#ff6d00") else Ui.INK, Parent = nr }, { Ui.corner(14) })
 				tagF:SetAttribute("Flat", true)
 				words(tagF, tagText, 17, { TextColor3 = if revenge then Ui.WHITE else Color3.fromHex("#ffd54f"), TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1) })
 				if target then
-					carDisc(nr, target.model, target.color, 96, UDim2.fromOffset(18, 50))
+					carDisc(nr, target.model, target.color, 92, UDim2.fromOffset(18, 54))
 					words(nr, string.upper(target.name), 30, { Name = "RivalName", Position = UDim2.fromOffset(130, 56), Size = UDim2.new(1, -380, 0, 40) })
 					local ux = 130
 					local upTo = words(nr, "UP TO", 20, { Position = UDim2.fromOffset(ux, 106) })
@@ -1297,8 +1297,8 @@ function Crew.draw(list: Instance, kit: any, state: any)
 				local askRow = card(list, nextOrder(), 92, "MyAsk")
 				Ui.text({ Text = "⚙️", TextSize = 36, Position = UDim2.fromOffset(14, 0), Size = UDim2.fromOffset(50, 92), Parent = askRow })
 				if mineAsk then
-					words(askRow, "YOUR ASK", 24, { Position = UDim2.fromOffset(74, 12) })
-					bar(askRow, "Given", UDim2.fromOffset(74, 46), UDim2.new(1, -260, 0, 32), mineAsk.given / math.max(1, mineAsk.want), LIME, `{mineAsk.given} / {mineAsk.want}`)
+					words(askRow, "YOUR ASK", 24, { Position = UDim2.fromOffset(80, 12) })
+					bar(askRow, "Given", UDim2.fromOffset(80, 46), UDim2.new(1, -266, 0, 32), mineAsk.given / math.max(1, mineAsk.want), LIME, `{mineAsk.given} / {mineAsk.want}`)
 					if mineAsk.given >= mineAsk.want then
 						words(askRow, "✔ FILLED", 22, { TextColor3 = GREEN, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -18, 0.5, 0), Size = UDim2.fromOffset(160, 32) })
 					end

@@ -371,7 +371,11 @@ function Hud.start()
 	-- Held, the speedometer says what it is (client/TapTip); the line follows the XP.
 	TapTip.hold(speedo, "Menu")
 	-- Where collected rewards fly to (Fly.from): the counters, and the XP box for XP.
-	local flyTo: { [string]: GuiObject } = { coins = coins.Parent :: GuiObject, bucks = gems.Parent :: GuiObject, parts = parts.Parent :: GuiObject, xp = xpBox }
+	-- (Each lands on its counter's own icon, not the middle of the pill.)
+	local function iconOf(value: TextLabel): GuiObject
+		return ((value.Parent :: Instance):FindFirstChild("Icon") or value.Parent) :: GuiObject
+	end
+	local flyTo: { [string]: GuiObject } = { coins = iconOf(coins), bucks = iconOf(gems), parts = iconOf(parts), xp = xpBox }
 	local juicePills = {
 		coins = { pill = (coins.Parent :: any).Parent :: GuiObject, label = coins :: GuiObject },
 		bucks = { pill = (gems.Parent :: any).Parent :: GuiObject, label = gems :: GuiObject },
@@ -552,6 +556,8 @@ function Hud.start()
 	local TILE_H = TILE + 5 -- with its drop
 	local COL_GAP = 12
 	local column: { { frame: GuiObject, order: number, height: number } } = {}
+	-- How far up from the screen's foot the column reaches (the city minimap keeps clear of it).
+	local columnTop = 10 + 61
 	local function restack()
 		table.sort(column, function(a, b)
 			return a.order < b.order
@@ -563,6 +569,7 @@ function Hud.start()
 				y += it.height + COL_GAP
 			end
 		end
+		columnTop = y - COL_GAP
 	end
 	-- A tile holder (60 wide, the tile at x 2) joins the column at `order` (1 = lowest).
 	local function joinColumn(frame: GuiObject, order: number, height: number?)
@@ -572,6 +579,11 @@ function Hud.start()
 		restack()
 	end
 	ctx.column = joinColumn
+	ctx.columnTop = function(): number
+		return columnTop
+	end
+	-- How far left of the screen's right edge the column's tiles reach.
+	ctx.columnLeft = COL_RIGHT + 30
 	local race = Ui.new("Frame", { Name = "Race", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -10), Size = UDim2.fromOffset(84, 66), BackgroundTransparency = 1, Parent = root })
 	local _, raceFace = Ui.button({ Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(84, 61), Parent = race }, "green", function()
 		openPanel("race")

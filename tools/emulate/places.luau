@@ -147,6 +147,10 @@ hrp.Parent = character
 character.Parent = game.Workspace
 player.Character = character
 hrp.CFrame = CFrame.new(-2100, 3, 3700)
+-- FOUND=1: this player has found both cities (their Warp rows show); FOUND=all: the secrets too.
+if process.env.FOUND then
+	player:SetAttribute("FoundPlaces", if process.env.FOUND == "all" then "[\"meridian\",\"highvale\",\"sewer\",\"icecave\"]" else "[\"meridian\",\"highvale\"]")
+end
 
 local function screenGui(name)
 	local g = Instance.new("ScreenGui")

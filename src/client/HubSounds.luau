@@ -57,7 +57,7 @@ local function crowd()
 		local p = where()
 		local on = Mixer.settings().town.on and not Mixer.muted() and not Mixer.held()
 		local night = clock.nightAmount(clock.dayPhase())
-		local want = if on and p then HubSounds.crowdAt(p.X, p.Z) * (1 - 0.6 * night) else 0
+		local want = if on and p then HubSounds.crowdAt(p.X, p.Z) * (1 - 0.6 * night) * (1 - Mixer.under()) else 0
 		level += (want - level) * (1 - math.exp(-dt / 1.2))
 		if level < 0.002 then
 			if playing then
