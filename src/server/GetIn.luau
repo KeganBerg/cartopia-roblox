@@ -193,6 +193,25 @@ local function roomAt(cf: CFrame, character: Model, feet: number): CFrame?
 	return flat
 end
 
+-- A clear spot for a car at `cf` (on the ground, nose along +Z) at about the level `feet`: the
+-- spot on the server's own ground, or nil (no ground there, or something solid in the way).
+function GetIn.clearSpot(cf: CFrame, character: Model, feet: number): CFrame?
+	return roomAt(cf, character, feet)
+end
+
+-- Sits the player at `spot` (on the ground, nose along +Z), facing its nose, ready for a car.
+function GetIn.standAt(character: Model, spot: CFrame)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not (humanoid and root) then
+		return
+	end
+	local turn = select(2, spot:ToEulerAnglesYXZ())
+	local up = humanoid.HipHeight + root.Size.Y / 2
+	root.AssemblyLinearVelocity = Vector3.zero
+	character:PivotTo(CFrame.new(spot.Position + Vector3.new(0, up + 0.1, 0)) * CFrame.Angles(0, turn + math.pi, 0))
+end
+
 -- One of the player's own cars (by uid) brought to them on foot, at the first spot with room, with
 -- them in it. Returns ok, or why not and (for "wait") the seconds left.
 function GetIn.spawn(player: Player, towns: any, spec: any): (boolean, string?, number?)

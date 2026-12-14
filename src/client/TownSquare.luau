@@ -43,6 +43,7 @@ local SPIN = 0.6 -- each crate's own
 local PEEK_EVERY = 3.5 -- seconds between peeks, the crates taking turns
 local PEEK = 1.6 -- how long a peek lasts
 local MAST_H = 30
+local HIT_H = 20 -- the pressable box's height: over the dais and the crates floating on it
 local BULBS = 36
 
 local CREAM = Color3.fromHex("#fff4e0")
@@ -332,8 +333,9 @@ local function build(at: CFrame, parent: Instance): Carousel
 		sparkle.Parent = show.core
 		table.insert(sparkles, sparkle)
 	end
-	-- What you press: a box over the dais, for the E prompt and a tap from further off.
-	local hit = block(folder, "Hit", Vector3.new(DAIS_R * 2, 12, DAIS_R * 2), at * CFrame.new(0, 6, 0), CREAM)
+	-- What you press: a box over the dais up past the floating crates (a click on a crate's top
+	-- used to miss it and do nothing), for the E prompt and a tap from further off.
+	local hit = block(folder, "Hit", Vector3.new(DAIS_R * 2, HIT_H, DAIS_R * 2), at * CFrame.new(0, HIT_H / 2, 0), CREAM)
 	hit.Transparency = 1
 	hit.CanQuery = true
 	local prompt = Instance.new("ProximityPrompt")
@@ -342,8 +344,10 @@ local function build(at: CFrame, parent: Instance): Carousel
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
 	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = DAIS_R + 10
+	prompt.MaxActivationDistance = DAIS_R + 16
 	prompt.RequiresLineOfSight = false
+	-- Shown even with a bench's or bin's E prompt closer by (one prompt per key would hide it).
+	prompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
 	prompt.Parent = hit
 	prompt.Triggered:Connect(openCrates)
 	local click = Instance.new("ClickDetector")

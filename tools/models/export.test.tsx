@@ -44,6 +44,73 @@ vi.mock('./scene/textures', async (load) => {
   }
   return out
 })
+// Roblox only: the "turbine" aero rims (Eclat, Sovereign, Fulmine, Nightfall, Bandit, Current,
+// Kestrel, Ringmeister). The web draws a solid disc with raised slots in the rim's own colour and
+// lets its lighting pick them out; under Roblox's flat lighting that read as a plain flat disc in
+// the tyre (Kegan, 2026-12-13: "Wheels"). Here the disc is open: ten swept blades between an outer
+// ring and the hub, so the tyre's dark dish shows between them.
+vi.mock('./scene/carWheels', async (load) => {
+  const real = (await load()) as typeof import('./scene/carWheels')
+  const THREE = await import('three')
+  const { mergeGeometries } = await import('three/examples/jsm/utils/BufferGeometryUtils.js')
+  type V3 = [number, number, number]
+  const put = (list: InstanceType<typeof THREE.BufferGeometry>[], geo: InstanceType<typeof THREE.BufferGeometry>, p: V3 = [0, 0, 0], r: V3 = [0, 0, 0]) => {
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(1, 1, 1))
+    const g = (geo.index ? geo.toNonIndexed() : geo).applyMatrix4(m)
+    for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal' && n !== 'uv') g.deleteAttribute(n)
+    list.push(g)
+  }
+  // Built facing +y (the axle), as carWheels' rimFace; ri: the rim's radius, h: half the tyre's width.
+  const turbineFace = (ri: number, h: number) => {
+    const L: InstanceType<typeof THREE.BufferGeometry>[] = []
+    const y = h * 0.62
+    const ring = (rad: number, tube: number, yy: number) => put(L, new THREE.TorusGeometry(rad, tube, 4, 28), [0, yy, 0], [Math.PI / 2, 0, 0])
+    // Outer lip and barrel, as every rim has.
+    ring(ri * 0.97, ri * 0.05, h * 0.72)
+    put(L, new THREE.CylinderGeometry(ri * 0.95, ri * 0.95, h * 0.9, 24, 1, true), [0, h * 0.25, 0])
+    // A flat outer band the blades run into: a thin washer, open in the middle.
+    put(L, new THREE.RingGeometry(ri * 0.78, ri * 0.93, 32), [0, y, 0], [-Math.PI / 2, 0, 0])
+    put(L, new THREE.RingGeometry(ri * 0.78, ri * 0.93, 32), [0, y - h * 0.08, 0], [Math.PI / 2, 0, 0])
+    put(L, new THREE.CylinderGeometry(ri * 0.78, ri * 0.78, h * 0.08, 32, 1, true), [0, y - h * 0.04, 0])
+    // Ten swept blades from the hub out to the band, each turned a little on its own length.
+    const n = 10
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2
+      const len = ri * 0.56
+      const g = new THREE.BoxGeometry(len, h * 0.1, ri * 0.15)
+      g.rotateX(0.35) // pitched like a fan blade
+      g.translate(ri * 0.52, y - h * 0.02, 0)
+      g.rotateY(0.42) // swept round the wheel
+      g.rotateY(a)
+      put(L, g)
+    }
+    // The hub: a centre cap with five lug nuts.
+    const rad = ri * 0.3
+    put(L, new THREE.CylinderGeometry(rad, rad * 1.1, h * 0.3, 18), [0, y + h * 0.05, 0])
+    put(L, new THREE.CylinderGeometry(rad * 0.5, rad * 0.55, h * 0.2, 12), [0, y + h * 0.22, 0])
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2
+      put(L, new THREE.CylinderGeometry(rad * 0.13, rad * 0.13, h * 0.16, 6), [Math.cos(a) * rad * 0.72, y + h * 0.2, Math.sin(a) * rad * 0.72])
+    }
+    return mergeGeometries(L)!
+  }
+  const cache = new Map<string, ReturnType<typeof real.wheelGeo>>()
+  const wheelGeo: typeof real.wheelGeo = (style, r, w, whitewall = false) => {
+    const stock = real.wheelGeo(style, r, w, whitewall)
+    if (style !== 'turbine') return stock
+    const key = `${r}|${w}|${whitewall ? 1 : 0}`
+    const hit = cache.get(key)
+    if (hit) return hit
+    const face = turbineFace(r * 0.68, w / 2)
+    const right = face.clone().rotateZ(-Math.PI / 2)
+    const left = face.rotateZ(Math.PI / 2)
+    for (const g of [left, right]) g.userData.carWheel = true
+    const out = { tire: stock.tire, rims: [left, right] as [typeof left, typeof right] }
+    cache.set(key, out)
+    return out
+  }
+  return { ...real, wheelGeo }
+})
 // Screen effects and the sky's reflections need a real renderer and draw no shapes.
 vi.mock('./scene/PostFx', async (load) => ({ ...((await load()) as object), PostFx: () => null }))
 vi.mock('./scene/SkyEnv', async (load) => ({ ...((await load()) as object), SkyEnv: () => null }))
@@ -919,7 +986,9 @@ it('exports every building and car', async () => {
   }
   const stanceOf: Record<string, Record<string, number>> = {}
   // Each car twice in two paints: the pieces that change colour are its paint.
-  if (!only) for (const c of CARS) {
+  // RBX_ONLY=cars draws only the cars (RBX_CARS=a,b: only those), a quick look while drawing one.
+  const carsOnly = process.env.RBX_CARS?.split(',')
+  if (!only || only === 'cars') for (const c of CARS.filter((c) => !carsOnly || carsOnly.includes(c.id))) {
     const a = await render(<CarModel body={c.body} model={c.id} color="#ff00ff" />)
     const b = await render(<CarModel body={c.body} model={c.id} color="#00ff00" />)
     const paint = a.flatMap((p, i) => (b[i] && b[i].look.c !== p.look.c ? [i] : []))

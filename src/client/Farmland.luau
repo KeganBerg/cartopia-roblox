@@ -11,7 +11,8 @@
 -- camera is well away (OUT_NEAR), so only the farms round the player ever hold their detail; the
 -- simple shapes are kept (a few parts each). Windmill sails turn while they're drawn.
 --
--- The fields round the player get their life the same way, cell by cell (FarmProps.cell): hedgerow
+-- The countryside's slopes get rocks, bushes and small stands of trees the same way, and the fields
+-- round the player get their life cell by cell (FarmProps.cell): hedgerow
 -- trees and copses (their crowns from further off), and up close bushes and animals: sheep, cows
 -- and horses ambling round their pastures, deer by the copses, birds circling overhead.
 
@@ -219,7 +220,7 @@ function Farmland.start()
 						local mx = (ix + 0.5) * CELL
 						local mz = (iz + 0.5) * CELL
 						local m = math.max(math.abs(mx), math.abs(mz))
-						if m < Landscape.COUNTRY - CELL or m > Landscape.REACH + CELL then
+						if m < Landscape.INNER - CELL or m > Landscape.REACH + CELL then
 							continue
 						end
 						local pieces, animals = FarmProps.cell(Landscape, ix, iz, Catalog.SEASON)
@@ -289,7 +290,7 @@ function Farmland.start()
 					place(f, math.max(d, math.abs(eye.Y - f.at.Y) * 0.5))
 				end
 				local m = math.max(math.abs(eye.X), math.abs(eye.Z))
-				if m > Landscape.COUNTRY - OUT_MID - CELL or next(cells) then
+				if m > Landscape.INNER - OUT_MID - CELL or next(cells) then
 					updateCells(eye)
 					for _, c in cells do
 						place(c, math.max(cellDistance(c, eye), math.abs(eye.Y) * 0.5))

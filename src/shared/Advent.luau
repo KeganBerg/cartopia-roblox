@@ -184,36 +184,36 @@ local function commas(n: number): string
 end
 
 -- A gift's parts for drawing: { icon, text } each, biggest first. level picks the coins.
-function Advent.items(gift: Gift, level: number): { { icon: string, text: string } }
+function Advent.items(gift: Gift, level: number): { { kind: string, icon: string, text: string } }
 	local out = {}
 	if gift.crate then
 		local n = gift.crates or 1
-		table.insert(out, { icon = Advent.CRATE_ICON[gift.crate] or "🎁", text = `{if n > 1 then `{n} ` else ""}{Advent.CRATE_NAME[gift.crate] or "Crate"}{if n > 1 then "s" else ""}` })
+		table.insert(out, { kind = `crate:{gift.crate}`, icon = Advent.CRATE_ICON[gift.crate] or "🎁", text = `{if n > 1 then `{n} ` else ""}{Advent.CRATE_NAME[gift.crate] or "Crate"}{if n > 1 then "s" else ""}` })
 	end
 	if gift.potion then
 		local n = gift.potions or 1
-		table.insert(out, { icon = Advent.POTION_ICON[gift.potion] or "🧪", text = `{if n > 1 then `{n} ` else ""}{Advent.POTION_NAME[gift.potion] or "Potion"}{if n > 1 then "s" else ""}` })
+		table.insert(out, { kind = `potion:{gift.potion}`, icon = Advent.POTION_ICON[gift.potion] or "🧪", text = `{if n > 1 then `{n} ` else ""}{Advent.POTION_NAME[gift.potion] or "Potion"}{if n > 1 then "s" else ""}` })
 	end
 	if gift.bucks then
-		table.insert(out, { icon = "💎", text = `{gift.bucks} gems` })
+		table.insert(out, { kind = "bucks", icon = "💎", text = `{gift.bucks} gems` })
 	end
 	if gift.rolls then
-		table.insert(out, { icon = "🎲", text = `{gift.rolls} Lucky Rolls` })
+		table.insert(out, { kind = "rolls", icon = "🎲", text = `{gift.rolls} Lucky Rolls` })
 	end
 	if gift.coins then
-		table.insert(out, { icon = "🪙", text = `{commas(Advent.coinsFor(gift.coins, level))} coins` })
+		table.insert(out, { kind = if gift.coins == "b" then "bigcoin" else "coin", icon = "🪙", text = `{commas(Advent.coinsFor(gift.coins, level))} coins` })
 	end
 	if gift.parts then
-		table.insert(out, { icon = "🔩", text = `{gift.parts} parts` })
+		table.insert(out, { kind = "parts", icon = "🔩", text = `{gift.parts} parts` })
 	end
 	if gift.fuel then
-		table.insert(out, { icon = "⛽", text = `{gift.fuel} fuel` })
+		table.insert(out, { kind = "fuel", icon = "⛽", text = `{gift.fuel} fuel` })
 	end
 	return out
 end
 
 -- Several gifts added up (Open All), drawn like one gift's parts: { icon, text } each.
-function Advent.itemsAll(gifts: { Gift }, level: number): { { icon: string, text: string } }
+function Advent.itemsAll(gifts: { Gift }, level: number): { { kind: string, icon: string, text: string } }
 	local crates: { [string]: number } = {}
 	local potions: { [string]: number } = {}
 	local sum = { bucks = 0, rolls = 0, coins = 0, parts = 0, fuel = 0 }
@@ -236,28 +236,28 @@ function Advent.itemsAll(gifts: { Gift }, level: number): { { icon: string, text
 	end
 	for _, kind in { "diamond", "gold", "garage", "street" } do
 		if crates[kind] then
-			table.insert(out, { icon = Advent.CRATE_ICON[kind], text = plural(crates[kind], Advent.CRATE_NAME[kind]) })
+			table.insert(out, { kind = `crate:{kind}`, icon = Advent.CRATE_ICON[kind], text = plural(crates[kind], Advent.CRATE_NAME[kind]) })
 		end
 	end
 	for _, kind in { "miracle", "mega", "super", "lucky" } do
 		if potions[kind] then
-			table.insert(out, { icon = Advent.POTION_ICON[kind], text = plural(potions[kind], Advent.POTION_NAME[kind]) })
+			table.insert(out, { kind = `potion:{kind}`, icon = Advent.POTION_ICON[kind], text = plural(potions[kind], Advent.POTION_NAME[kind]) })
 		end
 	end
 	if sum.bucks > 0 then
-		table.insert(out, { icon = "💎", text = `{sum.bucks} gems` })
+		table.insert(out, { kind = "bucks", icon = "💎", text = `{sum.bucks} gems` })
 	end
 	if sum.rolls > 0 then
-		table.insert(out, { icon = "🎲", text = `{sum.rolls} Lucky Rolls` })
+		table.insert(out, { kind = "rolls", icon = "🎲", text = `{sum.rolls} Lucky Rolls` })
 	end
 	if sum.coins > 0 then
-		table.insert(out, { icon = "🪙", text = `{commas(sum.coins)} coins` })
+		table.insert(out, { kind = "coin", icon = "🪙", text = `{commas(sum.coins)} coins` })
 	end
 	if sum.parts > 0 then
-		table.insert(out, { icon = "🔩", text = `{sum.parts} parts` })
+		table.insert(out, { kind = "parts", icon = "🔩", text = `{sum.parts} parts` })
 	end
 	if sum.fuel > 0 then
-		table.insert(out, { icon = "⛽", text = `{sum.fuel} fuel` })
+		table.insert(out, { kind = "fuel", icon = "⛽", text = `{sum.fuel} fuel` })
 	end
 	return out
 end

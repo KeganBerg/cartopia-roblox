@@ -777,6 +777,7 @@ local function withLevels(id: string)
 		Builder.addModels(require(m) :: any)
 	end
 end
+TownView.withLevels = withLevels
 
 local function blockModel(b: any, g: any, turn: number, level: number): Model?
 	withLevels(b.def)

@@ -16,6 +16,7 @@ local crateRemote = remotes:WaitForChild("Crate") :: RemoteFunction
 local meshRemote = remotes:WaitForChild("Meshes") :: RemoteFunction
 local socialRemote = remotes:WaitForChild("Social") :: RemoteFunction
 local webLinkRemote = remotes:WaitForChild("WebLink") :: RemoteFunction
+local levelPictureEvent = remotes:WaitForChild("LevelPicture") :: RemoteEvent
 
 local Remote = {}
 
@@ -48,6 +49,8 @@ local WHY = {
 	["too quick"] = "That race didn't count. Try again.",
 	filter = "Couldn't check that name. Try again.",
 	["paid crates restricted"] = "Gem crates aren't available where you live",
+	["no free crate"] = "No free crates of that kind left",
+	["crate complete"] = "You've won everything in that crate!",
 	["not here"] = "They've left this server",
 	["friends only"] = "You can visit the towns of friends and crewmates",
 	["no town"] = "They haven't built a town in Cartopia yet",
@@ -155,8 +158,9 @@ function Remote.crate(id: string, free: string?, count: number?): { any }?
 	end
 	if not ok then
 		warn(`[Cartopia] crate {id} refused: {result}`)
-		-- Short on coins or level opens the "you need" popup instead (sent with the snapshot).
-		if result ~= "not opened" then
+		-- Short on coins or level opens the "you need" popup instead (sent with the snapshot); a
+		-- free crate never needs anything, so one that didn't open says so.
+		if result ~= "not opened" or (free ~= nil and free ~= "") then
 			failed:Fire(WHY[result] or "Couldn't open the crate. Try again.")
 		end
 		return nil
@@ -272,6 +276,21 @@ function Remote.meshesFor(car: string)
 	if sent and ok then
 		meshesHere[car] = true
 	end
+end
+
+-- The model library's name for a building at a level ("<id>@<level>"; level 1 is just the id),
+-- asking the server to add it the first time (only the level 1 models are there from the start).
+local levelAsked: { [string]: boolean } = {}
+function Remote.levelPicture(id: string, level: number): string
+	if level <= 1 then
+		return id
+	end
+	local key = `{id}@{level}`
+	if not levelAsked[key] then
+		levelAsked[key] = true
+		levelPictureEvent:FireServer(id, level)
+	end
+	return key
 end
 
 return Remote

@@ -554,19 +554,64 @@ end
 -- The ground
 
 -- Whether (x, z) is in the band at all (past the ring road's kerb, inside the world's edge).
+-- Whether feet at (x, y, z) in the shared world have dropped through its ground (client/LandCatch
+-- stands them back up): out in the land, more than 6 studs under the ground here (the lake's ground
+-- is its bed; under the bridge is left alone); inside the ring road, well under the world's base
+-- parts (top -6). Far off (race venues, the arcade, shop scenes) never. Also gives the ground's
+-- height out in the land.
+function Landscape.fallen(x: number, y: number, z: number): (boolean, number?)
+	local m = math.max(math.abs(x), math.abs(z))
+	if m > Landscape.REACH + 200 then
+		return false, nil
+	end
+	if m >= Landscape.INNER and m <= Landscape.REACH then
+		if Landscape.underBridge(x, z) then
+			return false, nil
+		end
+		local g = Landscape.sample(x, z).h
+		return y < g - 6, g
+	end
+	return m < Landscape.INNER and y < -22 and y > -400, nil
+end
+
 function Landscape.inside(x: number, z: number): boolean
 	local m = math.max(math.abs(x), math.abs(z))
 	return m >= Landscape.INNER and m <= Landscape.REACH
 end
 
 -- The land's own shape at (x, z), before the roads level it.
-local function natural(x: number, z: number): number
+-- The farmland's bigger hills: knolls and long rises between the roads, never on one (the roads
+-- ride only the gentle farmHills), 0..1 (times KNOLL studs). Woods and rocks gather
+-- on them (shared/FarmProps).
+local KNOLL = 62
+-- (road: how far (x, z) is from the nearest road's middle, if already known.)
+function Landscape.knoll(x: number, z: number, road: number?): number
+	local m = math.max(math.abs(x), math.abs(z))
+	local tf = m - Landscape.COUNTRY
+	if tf <= 0 or tf >= FARM_W then
+		return 0
+	end
+	local bump = smooth(0.38, 0.85, fbm(x / 520, z / 520, 97, 3))
+	if bump <= 0 then
+		return 0
+	end
+	-- Off every road (the Farm Loop, the gorge roads, downtown's avenues), and off downtown.
+	local away = smooth(60, 240, Landscape.cityDistance(x, z))
+	if away <= 0 then
+		return 0
+	end
+	away *= smooth(60, 260, road or (Landscape.road(x, z)))
+	return away * bump * (0.75 + 0.25 * fbm(x / 140, z / 140, 98, 2))
+end
+Landscape.KNOLL = KNOLL
+
+local function natural(x: number, z: number, road: number?): number
 	local m = math.max(math.abs(x), math.abs(z))
 	if m >= Landscape.COUNTRY then
 		-- The farmland: low rolling fields, rising from the mountains' foot and back down at the
 		-- world's edge, where the far land carries on.
 		local tf = m - Landscape.COUNTRY
-		local rolls = 2 + farmHills(x, z) + 14 * fbm(x / 380, z / 380, 90, 3)
+		local rolls = 2 + farmHills(x, z) + 14 * fbm(x / 380, z / 380, 90, 3) + KNOLL * Landscape.knoll(x, z, road)
 		local h = EDGE_Y + rolls * smooth(0, 240, tf) * (1 - smooth(FARM_W - 280, FARM_W - 6, tf))
 		-- Downtown lies level, and the land eases into it.
 		return lerp(CITY_Y, h, smooth(0, CITY_BLEND, Landscape.cityDistance(x, z)))
@@ -657,13 +702,13 @@ export type Sample = {
 -- The ground's top at (x, z), with the roads levelled into it: flat across each road and its
 -- verges, then blending into the land (cuttings into hills, embankments over dips).
 function Landscape.sample(x: number, z: number): Sample
-	local h = natural(x, z)
+	local d, top = Landscape.road(x, z)
+	local h = natural(x, z, d)
 	-- Farm yards first, so the road's levelling beside them wins.
 	local yd, farm = Landscape.yard(x, z)
 	if farm and yd < 60 then
 		h = lerp(farm.y, h, smooth(0, 60, yd))
 	end
-	local d, top = Landscape.road(x, z)
 	if top and not Landscape.underBridge(x, z) then
 		-- The road's bed is a little under its top, so the asphalt's voxels reach it.
 		local bed = top
@@ -696,7 +741,7 @@ function Landscape.fieldKind(x: number, z: number): (string, number, number)
 	local kind = hash(ix, iz, 91)
 	return if kind < 0.3 then "pasture" elseif kind < 0.55 then "crop" elseif kind < 0.8 then "plough" else "rows", ix, iz
 end
-Landscape.FIELD_X, Landscape.FIELD_Z = FIELD_X, FIELD_Z
+Landscape.FIELD_X, Landscape.FIELD_Z, Landscape.FIELD_MARGIN = FIELD_X, FIELD_Z, MARGIN
 function Landscape.fieldSlide(iz: number): number
 	return hash(iz, 0, 92) * FIELD_X
 end
@@ -781,7 +826,7 @@ function Landscape.trees(season: string?): { { any } }
 			local n, e, s, w = sides(x, z)
 			-- Forests come in clumps.
 			local clump = smooth(0.42, 0.62, fbm(x / 650, z / 650, 70, 3))
-			local density = (0.34 * s + 0.12 * w + 0.1 * e + 0.1 * n) * (0.2 + 0.8 * clump)
+			local density = (0.44 * s + 0.28 * w + 0.3 * e + 0.22 * n) * (0.25 + 0.75 * clump)
 			if hash(ix, iz, 9) > density then
 				continue
 			end

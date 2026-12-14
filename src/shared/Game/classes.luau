@@ -18,6 +18,17 @@ ____exports.CAR_CLASSES = {
     {id = "oddball", name = "Oddballs", icon = "🤪", blurb = "Buses, bikes, a tank and the rest"}
 }
 local CLASS_OF_BODY = {
+    keibox = "compact",
+    lowrider = "muscle",
+    fireline = "offroad",
+    sunskate = "super",
+    nightwing = "sport",
+    hover = "super",
+    lancer = "super",
+    comet = "super",
+    prism = "super",
+    singularity = "super",
+    paradox = "super",
     compact = "compact",
     sedan = "compact",
     hatch = "compact",

@@ -90,7 +90,8 @@ return function(test)
 					end
 				end
 				assert(def, `{id} is a car`)
-				assert(not def.pack and not def.season, `{id} is sold, so it can't be rolled`)
+				-- (The Lucky Roll's own cars are pack cars to the web rules, never sold: tools/rollcars.)
+				assert((not def.pack or def.roll) and not def.season, `{id} is sold, so it can't be rolled`)
 			end
 		end
 	end)
@@ -255,13 +256,14 @@ return function(test)
 		end })
 		f.rolls:join(1)
 		local r = f.rolls:roll(1)
-		assert(r.tier == "divine" and r.x == 25000000 * 2400000000, "rand 0: a Cosmic Divine")
+		-- (the Zenon Paradox, the rarest car: Ethereal, 1 in 1.2B)
+		assert(r.tier == "ethereal2" and r.model == "paradox" and r.x == 1.2e9 * 2400000000, "rand 0: a Cosmic Zenon Paradox")
 		assert(#f.shouts == 1 and #f.boards == 1)
 		assert(f.rolls:serverLuck(), "server luck on")
 		assert(core(f.rolls, 1) == 2)
 		f.now += 181
 		assert(not f.rolls:serverLuck(), "off after 3 minutes")
-		assert(f.rolls:info(1).best.x == 25000000 * 2400000000, "best pull kept")
+		assert(f.rolls:info(1).best.x == 1.2e9 * 2400000000, "best pull kept")
 	end)
 
 	test("rolls: level ups and chests give potions", function()
@@ -340,7 +342,7 @@ return function(test)
 		end })
 		f.rolls:join(1)
 		local r = f.rolls:roll(1)
-		assert(r.variant == "cosmic" and r.x == 25000000 * 2400000000, "rand 0: a Cosmic Divine")
+		assert(r.variant == "cosmic" and r.x == 1.2e9 * 2400000000, "rand 0: a Cosmic Zenon Paradox")
 		-- Just past Cosmic's and Void's shares: a Galaxy one.
 		local u = 1 / 2400000000 + 1 / 1500000 + 1e-12
 		expectEq(RollOdds.variant(function()

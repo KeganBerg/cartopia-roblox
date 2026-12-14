@@ -14,9 +14,18 @@
 local GemCrates = (if (getfenv(1) :: any).game
 	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("GemCrates"))
 	else (require :: any)("../shared/GemCrates")) :: any
+-- The Daily Spin's day's exact part and paint (shared/WheelPicks).
+local WheelPicks = (if (getfenv(1) :: any).game
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("WheelPicks"))
+	else (require :: any)("../shared/WheelPicks")) :: any
 
 local Crates = {}
 Crates.__index = Crates
+
+-- The free source that asks for every free crate of a kind at once, and how many one ask opens
+-- (ten, as many as the ×10 reveal shows; "Open all" again opens the next ten).
+Crates.ALL = "*"
+Crates.MAX_ALL = 10
 
 export type Crates = typeof(setmetatable({} :: { towns: any, store: any, crates: any, canOpen: (number, string, boolean) -> boolean, cups: any? }, Crates))
 
@@ -47,10 +56,22 @@ function Crates.open(self: Crates, userId: number, id: any, free: any, count: an
 	if free ~= nil and type(free) ~= "string" then
 		return nil, "bad free crate"
 	end
+	-- Every free crate of this kind at once ("Open all"), or the next one.
+	if free == Crates.ALL then
+		return self:openFree(userId, id, Crates.MAX_ALL)
+	end
 	-- A free crate opens only the crate its source gives (game/cups.ts freeCrateOf): a cup or
 	-- level-up gift can't be spent on a Diamond Crate.
 	if free ~= nil and free ~= "" and self.cups and self.cups.freeCrateOf(free) ~= id then
 		return nil, "bad free crate"
+	end
+	-- A free crate the menu still showed but that's gone (opened on another device, or the menu
+	-- was behind): the player's next free crate of this kind opens instead, so a tap on "Free"
+	-- never does nothing while one is waiting.
+	if free ~= nil and free ~= "" and not self.towns:_with(userId, function(s: any): boolean
+		return table.find(s.freeCrates or {}, free) ~= nil
+	end) then
+		return self:openFree(userId, id, 1)
 	end
 	-- The store only treats a non-empty source as free (and then charges nothing).
 	if not self.canOpen(userId, self.crates.crateDef(id).pay, free ~= nil and free ~= "") then
@@ -82,6 +103,51 @@ function Crates.open(self: Crates, userId: number, id: any, free: any, count: an
 	end)
 end
 
+-- The free crates of crate `id` waiting in the town (their sources, oldest first).
+function Crates.freeOf(self: Crates, s: any, id: string): { string }
+	local out = {}
+	for _, f in s.freeCrates or {} do
+		if type(f) == "string" and f ~= "" and (self.cups == nil or self.cups.freeCrateOf(f) == id) then
+			table.insert(out, f)
+		end
+	end
+	return out
+end
+
+-- Opens up to `most` of the player's free crates of crate `id`, one by one with the web's own
+-- openCrate (each its own roll, pity and prize, as if opened by hand). Returns the opens, or nil
+-- and "no free crate" when none is waiting.
+function Crates.openFree(self: Crates, userId: number, id: string, most: number): (any, string?)
+	if not self.canOpen(userId, self.crates.crateDef(id).pay, true) then
+		return nil, "paid crates restricted"
+	end
+	return self.towns:_with(userId, function(s: any): (any, string?)
+		s.tick(self.towns.now())
+		local sources = self:freeOf(s, id)
+		if #sources == 0 then
+			return nil, "no free crate"
+		end
+		local all = {}
+		for i = 1, math.min(most, #sources) do
+			local opened: any = nil
+			local promise = self.store.openCrate(id, sources[i], 1)
+			promise["then"](promise, function(_, value)
+				opened = value
+			end)
+			if opened == nil then
+				break
+			end
+			for _, o in opened do
+				table.insert(all, o)
+			end
+		end
+		if #all == 0 then
+			return nil, "not opened"
+		end
+		return all, nil
+	end)
+end
+
 -- Today's free spin of the Daily Spin wheel (ui/Wheel.tsx). The web rolls a signed-in player's
 -- spin on its server (wheel_spin()) and a guest's in the browser with the store's own spinWheel and
 -- rollWheel (game/wheel.ts, the same odds as the server's table); here the server runs that
@@ -95,10 +161,19 @@ function Crates.spin(self: Crates, userId: number): (any, string?)
 			return nil, "spun today"
 		end
 		local got: any = nil
-		local promise = self.store.spinWheel()
-		promise["then"](promise, function(_, value)
-			got = value
+		-- The Part and Paint slices give the day's exact part and paint the wheel showed
+		-- (shared/WheelPicks).
+		WheelPicks.user = userId
+		local ok, err = pcall(function()
+			local promise = self.store.spinWheel()
+			promise["then"](promise, function(_, value)
+				got = value
+			end)
 		end)
+		WheelPicks.user = nil
+		if not ok then
+			error(err, 0)
+		end
 		if got == nil then
 			return nil, "not spun"
 		end

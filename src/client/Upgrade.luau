@@ -288,13 +288,16 @@ function Upgrade.open(ctx: any, uid: string?): Instance?
 		if tower and not Thumb.has("Buildings", tower) then
 			tower = nil
 		end
-		Thumb.new("Buildings", tower or d.id, UDim2.new(1, 0, 1, -10), nil, theme).Parent = preview
+		-- The look it has at that level (a Sky Tower, not the level 1 house; web LevelPreview).
 		local shown = if canUp then nextL else lvl
+		Thumb.new("Buildings", tower or Remote.levelPicture(d.id, shown), UDim2.new(1, 0, 1, -10), nil, theme).Parent = preview
+		-- Says it's the next level's look, not what stands in town now (Kegan took a ×4 Sky Tower's
+		-- Vanguard Tower picture for its current look, 2026-12-14).
 		local tag = Ui.new("Frame", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = Color3.fromHex("#263238"), ZIndex = 2, Parent = preview }, {
 			Ui.corner(8),
 			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }),
 		})
-		Ui.text({ Text = becomes or `Lvl {shown}`, TextSize = 20, TextColor3 = Color3.fromHex("#ffca28"), Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 2, Parent = tag })
+		Ui.text({ Text = (if canUp then "NEXT: " else "") .. (becomes or `Lvl {shown}`), TextSize = 20, TextColor3 = Color3.fromHex("#ffca28"), Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 2, Parent = tag })
 		if canUp then
 			add(12)
 			pips(list, order, lvl, maxL)

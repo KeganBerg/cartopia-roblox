@@ -221,7 +221,7 @@ function Roll.open(ctx: any): Instance
 	local setKind: (string) -> ()
 
 	-- ── The stage: the reel, then the car ───────────────────────────────────────────────────
-	local stage = Ui.new("Frame", { Name = "Stage", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 236), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = list }, {
+	local stage = Ui.new("Frame", { Name = "Stage", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 262), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = list }, {
 		Ui.corner(16),
 		Ui.stroke(3, GOLD),
 		Ui.gradient("#2a2f6e", "#0c1028"),
@@ -240,22 +240,22 @@ function Roll.open(ctx: any): Instance
 			end
 		end
 	end
-	local carHolder = Ui.new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 32), Size = UDim2.fromOffset(240, 120), BackgroundTransparency = 1, Parent = stage })
+	local carHolder = Ui.new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 38), Size = UDim2.fromOffset(240, 120), BackgroundTransparency = 1, Parent = stage })
 	-- The reel: a strip of picture tiles that slides past the gold window and stops on the pull.
-	local reel = Ui.new("Frame", { Name = "Reel", Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 0, TILE + 8), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 2, Parent = stage })
+	local reel = Ui.new("Frame", { Name = "Reel", Position = UDim2.fromOffset(0, 44), Size = UDim2.new(1, 0, 0, TILE + 8), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 2, Parent = stage })
 	local strip = Ui.new("Frame", { Name = "Strip", Position = UDim2.fromOffset(0, 4), Size = UDim2.new(0, 0, 0, TILE), BackgroundTransparency = 1, ZIndex = 2, Parent = reel })
-	local window = Ui.new("Frame", { Name = "Window", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 34), Size = UDim2.fromOffset(TILE + 10, TILE + 16), BackgroundTransparency = 1, ZIndex = 5, Parent = stage }, {
+	local window = Ui.new("Frame", { Name = "Window", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 40), Size = UDim2.fromOffset(TILE + 10, TILE + 16), BackgroundTransparency = 1, ZIndex = 5, Parent = stage }, {
 		Ui.corner(16),
 		Ui.stroke(3, GOLD),
 	})
 	Ui.text({ Name = "Pointer", Text = "▼", TextSize = 18, TextColor3 = GOLD, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.fromOffset(30, 18), ZIndex = 5, Parent = window })
-	local tierLabel = Ui.text({ Name = "Tier", Text = "", TextSize = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.new(1, -20, 0, 24), Stroke = 1.5, StrokeColor = Ui.BLACK, Parent = stage })
-	local nameLabel = Ui.text({ Name = "CarName", Text = "Press ROLL!", TextSize = 28, TextScaled = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 152), Size = UDim2.new(1, -24, 0, 34), Stroke = 2, StrokeColor = Ui.BLACK, Parent = stage })
+	local tierLabel = Ui.text({ Name = "Tier", Text = "", TextSize = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.new(1, -20, 0, 24), Stroke = 1.5, StrokeColor = Ui.BLACK, Parent = stage })
+	local nameLabel = Ui.text({ Name = "CarName", Text = "Press ROLL!", TextSize = 28, TextScaled = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 166), Size = UDim2.new(1, -24, 0, 34), Stroke = 2, StrokeColor = Ui.BLACK, Parent = stage })
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 30, Parent = nameLabel })
-	local oddsLabel = Ui.text({ Name = "Odds", Text = "", Body = true, Weight = "heavy", TextSize = 16, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 186), Size = UDim2.new(1, -24, 0, 22), TextColor3 = Color3.fromHex("#dfe7ff"), Parent = stage })
+	local oddsLabel = Ui.text({ Name = "Odds", Text = "", Body = true, Weight = "heavy", TextSize = 16, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 202), Size = UDim2.new(1, -24, 0, 22), TextColor3 = Color3.fromHex("#dfe7ff"), Parent = stage })
 	-- Under the odds, one centred row: "NEW CAR!" or a dupe's refund with its coin/gem icon,
 	-- the car's PI on a pill, a potion drop.
-	local extraRow = Ui.new("Frame", { Name = "Extra", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 208), Size = UDim2.new(1, -24, 0, 24), BackgroundTransparency = 1, Parent = stage }, {
+	local extraRow = Ui.new("Frame", { Name = "Extra", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 228), Size = UDim2.new(1, -24, 0, 24), BackgroundTransparency = 1, Parent = stage }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	-- items: { text, icon? (Icons.picture kind), pill? (colour behind the text), color? }

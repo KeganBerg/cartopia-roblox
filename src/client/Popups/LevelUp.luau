@@ -200,22 +200,31 @@ local function show(ctx: any, lu: any, done: () -> ())
 		end
 	end)
 	local shown = if #items > 0 then items elseif teaser then teaser.items else {}
-	local W = 600
-	local CW, CH, GAP = 176, 186, 10
-	local rows = math.ceil(#shown / 3)
-	local fixed = 58 + 46 + 26 + 36 + (if #shown > 0 then 36 else 0) + 12 + 46 + 16
-	-- The card fits the screen (.lvl max-height: 100dvh - 74px): on a short one the items scroll,
-	-- with at least one whole row showing.
-	local viewH = (ctx.gui :: GuiObject).AbsoluteSize.Y
+	-- The screen in the gui's own units (its UIScale undone), so the card fits a phone.
+	local view = (ctx.gui :: GuiObject).AbsoluteSize
 	local sc = (ctx.gui :: GuiObject):FindFirstChildOfClass("UIScale")
 	if sc and sc.Scale > 0 then
-		viewH /= sc.Scale
+		view /= sc.Scale
 	end
-	if viewH < 2 then
-		viewH = 800
-	end
-	local room = math.max(CH + 8, viewH - 74 - 16 - fixed)
-	local gridH = if #shown > 0 then math.min(rows * (CH + GAP) - GAP + 8, room) else 0
+	local viewW = if view.X < 2 then 1000 else view.X
+	local viewH = if view.Y < 2 then 800 else view.Y
+	-- Every new item shows without a cut-off row where the screen allows: on a short, wide screen
+	-- (a phone held sideways) the card widens to more cards a row rather than stacking rows that
+	-- run off its bottom; on a narrow one (a phone held upright) the cards shrink to fit.
+	local fixed = 58 + 56 + 44 + (if #shown > 0 then 36 else 0) + 16 + 46 + 18
+	local room = math.max(0, viewH - 74 - 16 - fixed)
+	local GAP, CH = 12, 186
+	local maxW = math.max(320, math.min(viewW - 24, 960))
+	local CW = 168
+	local maxCols = math.max(2, (maxW - 32 + GAP) // (CW + GAP))
+	CW = math.min(CW, (maxW - 32 - (maxCols - 1) * GAP) // maxCols)
+	local rowsFit = math.max(1, (room - 8 + GAP) // (CH + GAP))
+	local COLS = math.clamp(math.max(math.min(3, #shown), math.ceil(#shown / rowsFit)), 1, maxCols)
+	local W = math.min(maxW, math.max(600, COLS * CW + (COLS - 1) * GAP + 32))
+	local rows = math.ceil(#shown / COLS)
+	-- The card fits the screen (.lvl max-height: 100dvh - 74px): if the items still can't all
+	-- show, they scroll, with at least one whole row showing.
+	local gridH = if #shown > 0 then math.min(rows * (CH + GAP) - GAP + 8, math.max(CH + 8, room)) else 0
 	local h = fixed + gridH
 	local shadow, card = Kit.card(overlay, W, h, 28)
 
@@ -242,7 +251,8 @@ local function show(ctx: any, lu: any, done: () -> ())
 		s.Scale = 0
 		later(at, function()
 			s.Scale = from
-			g.Position = home + UDim2.fromOffset(0, rise)
+			-- Placed through Motion, so the centred anchor scaleOf gave it stays put.
+			Motion.place(g, home + UDim2.fromOffset(0, rise))
 			Motion.tween(s, time or 0.45, { Scale = 1 }, style or "Back")
 			Motion.tween(g, time or 0.45, { Position = home }, "Quad")
 		end)
@@ -251,7 +261,7 @@ local function show(ctx: any, lu: any, done: () -> ())
 		local s = Motion.scaleOf(shadow)
 		s.Scale = 0.85
 		local home = shadow.Position
-		shadow.Position = home + UDim2.fromOffset(0, 40)
+		Motion.place(shadow, home + UDim2.fromOffset(0, 40))
 		later(0.1, function()
 			Motion.tween(s, 0.55, { Scale = 1 }, "Back")
 			Motion.tween(shadow, 0.55, { Position = home }, "Quad")
@@ -309,9 +319,8 @@ local function show(ctx: any, lu: any, done: () -> ())
 
 	local y = 58
 	popIn(Kit.title(card, "Level up!", y), 0.9, 0.4, 0, 0.5)
-	y += 46
-	popIn(Kit.line(card, `You're now level {to}`, y), 1, 1, 10, 0.4, "Quad")
-	y += 26
+	-- The badge already says the level, so no grey "You're now level N" line under the title.
+	y += 56
 	local chips: { Kit.Chip } = {}
 	if (lu.coins or 0) > 0 then
 		table.insert(chips, { text = `+{Ui.commas(lu.coins)}`, coin = true })
@@ -323,35 +332,48 @@ local function show(ctx: any, lu: any, done: () -> ())
 	if type(from) == "number" and type(to) == "number" and #Generous.levelGifts(from, to) > 0 then
 		table.insert(chips, { text = "🎁 Free Street Crate", color = "#2e9e4f" })
 	end
-	table.insert(chips, { text = if fuel > 0 then `⛽ Full · +{fuel}` else "⛽ Full" })
+	table.insert(chips, { text = if fuel > 0 then `⛽ Full +{fuel}` else "⛽ Full" })
 	if rateUp then
 		table.insert(chips, { text = `⏱ {rate}⛽/min ⬆`, color = "#2e9e4f" })
 	end
-	Kit.chips(card, y, chips)
-	local chipRow = card:FindFirstChild("Chips")
+	-- One row that always fits inside the card: the chips step down a size on a narrow one.
+	local ts = 16
+	Kit.chips(card, y, chips, ts)
+	local chipRow = card:FindFirstChild("Chips") :: Frame?
+	while chipRow and chipRow.Size.X.Offset > W - 28 and ts > 11 do
+		chipRow:Destroy()
+		ts -= 1
+		Kit.chips(card, y, chips, ts)
+		chipRow = card:FindFirstChild("Chips") :: Frame?
+	end
 	if chipRow then
 		popIn(chipRow :: GuiObject, 1.1, 1, 10, 0.4, "Quad")
 	end
-	y += 36
+	y += 44
 	if #shown > 0 then
-		popIn(Kit.line(card, if teaser then `Coming at level {teaser.at}` else "New in the shop", y, 20, Ui.INK, true), 1.2, 1, 10, 0.4, "Quad")
+		popIn(Kit.line(card, if teaser then `Coming at level {teaser.at}` else "New in the shop", y, 22, Ui.INK, true), 1.2, 1, 10, 0.4, "Quad")
 		y += 36
+		local scrolls = rows * (CH + GAP) - GAP + 8 > gridH
+		-- Inside the gold ring (8px in from each side), so no item card ever touches the edge.
+		local gridW = W - 16
 		local grid = Ui.new("ScrollingFrame", {
 			Name = "Items",
-			Position = UDim2.fromOffset(0, y),
-			Size = UDim2.new(1, 0, 0, gridH),
+			Position = UDim2.fromOffset(8, y),
+			Size = UDim2.fromOffset(gridW, gridH),
 			CanvasSize = UDim2.fromOffset(0, rows * (CH + GAP) + 4),
-			ScrollBarThickness = if rows * (CH + GAP) - GAP + 8 > gridH then 6 else 0,
+			ScrollBarThickness = if scrolls then 6 else 0,
+			VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
 			ScrollingDirection = Enum.ScrollingDirection.Y,
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			Parent = card,
 		})
+		local innerW = gridW - (if scrolls then 6 else 0)
 		for i, it in shown do
-			local c = (i - 1) % 3
-			local r = (i - 1) // 3
-			local inRow = math.min(3, #shown - r * 3)
-			local rowLeft = (W - (inRow * CW + (inRow - 1) * GAP)) / 2
+			local c = (i - 1) % COLS
+			local r = (i - 1) // COLS
+			local inRow = math.min(COLS, #shown - r * COLS)
+			local rowLeft = math.floor((innerW - (inRow * CW + (inRow - 1) * GAP)) / 2)
 			local locked = teaser ~= nil
 			local item, face = Kit.itemCard(grid, rowLeft + c * (CW + GAP), 2 + r * (CH + GAP), CW, CH, not locked)
 			popIn(item, 1.3 + (i - 1) * 0.09, 0.8, 18)
@@ -383,8 +405,8 @@ local function show(ctx: any, lu: any, done: () -> ())
 		end
 		y += gridH
 	end
-	y += 12
-	popIn(Kit.button(card, "Continue", 0, y, 180, 44, "green", close), 1.5, 1, 10, 0.4, "Quad")
+	y += 16
+	popIn(Kit.button(card, "Continue", 0, y, 200, 46, "green", close), 1.5, 1, 10, 0.4, "Quad")
 end
 
 function LevelUp.start(ctx: any)

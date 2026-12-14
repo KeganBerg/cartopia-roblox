@@ -97,7 +97,7 @@ return function(test)
 			assert(math.max(math.abs(a[1]), math.abs(a[2])) < Landscape.COUNTRY - 400, `gorge {r} starts at {a[1]},{a[2]}`)
 			assert(math.max(math.abs(b[1]), math.abs(b[2])) > Landscape.COUNTRY + 400, `gorge {r} ends at {b[1]},{b[2]}`)
 		end
-		-- Fields lie low: no mountains past the foot.
+		-- Fields lie low: no mountains past the foot, only knolls (Landscape.KNOLL) between the roads.
 		for k = 0, 99 do
 			local a = k / 100 * 2 * math.pi
 			local dx, dz = math.cos(a), math.sin(a)
@@ -105,7 +105,7 @@ return function(test)
 			for _, out in { 300, 800, 1300 } do
 				local x, z = dx / m * (Landscape.COUNTRY + out), dz / m * (Landscape.COUNTRY + out)
 				local s = Landscape.sample(x, z)
-				assert(s.h > -4 and s.h < 40, `field at {x},{z} is {s.h}`)
+				assert(s.h > -4 and s.h < 40 + Landscape.KNOLL, `field at {x},{z} is {s.h}`)
 			end
 		end
 		local farms = Landscape.FARMS
@@ -163,12 +163,12 @@ return function(test)
 		local C = FarmProps.CELL
 		local total, animals, cells = 0, 0, 0
 		for ix = -16, 15 do
-			for _, iz in { -15, -14, -13, 12, 13, 14 } do
+			for _, iz in { -15, -14, -13, -11, 10, 12, 13, 14 } do
 				local pieces, herd = FarmProps.cell(Landscape, ix, iz, "summer")
 				cells += 1
 				total += #pieces
 				animals += #herd
-				assert(#pieces < 180, `cell {ix},{iz}: {#pieces} pieces`)
+				assert(#pieces < 240, `cell {ix},{iz}: {#pieces} pieces`)
 				for _, p in pieces do
 					if p.n == "Pole" or p.n == "Crossarm" then
 						-- Telephone poles stand on the verge, just off the road.
@@ -183,7 +183,7 @@ return function(test)
 			end
 		end
 		assert(animals > cells / 2, `only {animals} animals in {cells} cells`)
-		assert(total / cells < 70, `{total / cells} pieces a cell`)
+		assert(total / cells < 110, `{total / cells} pieces a cell`)
 	end)
 
 	test("landscape: downtown's streets lie level and its avenues reach the Farm Loop", function()

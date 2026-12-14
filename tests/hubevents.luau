@@ -156,7 +156,9 @@ return function(test)
 	test("the Grand Prix banner says what to do near the arch, and hides when racing or far", function()
 		local live = { id = "race", phase = "live", heat = { open = true } }
 		assert(string.find(Ev.raceHint(live, 0, -250, true, false, 0) :: string, "start a race"), "waiting")
-		assert(string.find(Ev.raceHint(live, 0, 0, false, false, 0) :: string, "Get in your car"), "on foot in the hub")
+		assert(string.find(Ev.raceHint(live, 0, 0, false, false, 0) :: string, "Call your car"), "on foot in the hub")
+		local _, where = Ev.raceHint(live, 0, -250, true, false, 0)
+		assert(where and string.find(where, "ring road") and string.find(where, "Winner"), "says where and what you win")
 		assert(Ev.raceHint(live, 0, -250, true, true, 0) == nil, "already racing")
 		assert(Ev.raceHint(live, 900, 900, true, false, 0) == nil, "far away")
 		local counting = { id = "race", phase = "live", heat = { open = true, goAt = 12 } }

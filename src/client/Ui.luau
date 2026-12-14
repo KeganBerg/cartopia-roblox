@@ -608,6 +608,67 @@ end
 
 -- A bevelled colour button. colors: a gradient name. Returns the laid-out frame and the face (a
 -- TextButton whose Activated runs onClick); put its icon and words in the face.
+-- ── One tap is enough (Kegan, 2026-12-14: "took about 3 clicks to open this advent calendar") ──
+-- A menu's dim backdrop closes the menu when tapped. Two things made a tap do nothing useful:
+-- - a quick second click (a double click, or an impatient tap while the menu was still building)
+--   landed on the backdrop the first click had just opened, and closed the menu again;
+-- - with a menu open, a HUD key sat under the backdrop, so tapping it only closed the menu and it
+--   took another tap to do what the key does.
+-- So a backdrop ignores taps for TAP_GUARD seconds after it appears, and a tap on it over a HUD key
+-- runs that key's action (Ui.keyUnder). Buttons made with Ui.button, or wired with Ui.onTap,
+-- are found that way.
+Ui.TAP_GUARD = 0.35
+local tapActions: { [Instance]: () -> () } = setmetatable({}, { __mode = "k" }) :: any
+-- Connects a button's tap and remembers it, so a backdrop over it can pass the tap on.
+function Ui.onTap(button: GuiButton, fn: () -> ()): RBXScriptConnection
+	tapActions[button] = fn
+	return button.Activated:Connect(fn)
+end
+-- The screen point of a tap, in the same terms as AbsolutePosition on a ScreenGui that ignores the
+-- GUI inset (the HUD's): an InputObject's Position starts under Roblox's top bar.
+function Ui.tapPoint(input: any, gui: Instance): Vector2?
+	if typeof(input) ~= "Instance" or not input:IsA("InputObject") then
+		return nil
+	end
+	local p = Vector2.new(input.Position.X, input.Position.Y)
+	local sg = gui:FindFirstAncestorOfClass("ScreenGui") or (if gui:IsA("ScreenGui") then gui else nil)
+	if sg and (sg :: ScreenGui).IgnoreGuiInset then
+		local ok, inset = pcall(function(): Vector2
+			return (game:GetService("GuiService"):GetGuiInset())
+		end)
+		if ok then
+			p += inset :: Vector2
+		end
+	end
+	return p
+end
+-- The HUD key (a button under `root` that isn't on a menu or pop-up) at screen point p, and its action.
+function Ui.keyUnder(root: Instance, p: Vector2): (GuiButton?, (() -> ())?)
+	for b, fn in tapActions do
+		if b.Parent and b:IsDescendantOf(root) and b:IsA("GuiButton") then
+			-- Shown all the way up, and not inside another button (a menu's or pop-up's backdrop).
+			local ok = b.Visible
+			local a = b.Parent
+			while ok and a and a ~= root do
+				if a:IsA("GuiButton") or (a:IsA("GuiObject") and not a.Visible) then
+					ok = false
+				end
+				a = a.Parent
+			end
+			if ok then
+				local at, size = b.AbsolutePosition, b.AbsoluteSize
+				if p.X >= at.X and p.X <= at.X + size.X and p.Y >= at.Y and p.Y <= at.Y + size.Y then
+					return b, fn
+				end
+			end
+		end
+	end
+	return nil, nil
+end
+-- Set while a backdrop passes a tap on to a HUD key: the backdrop (Hud reads it so tapping the open
+-- menu's own key closes it).
+Ui.tapThrough = nil :: Instance?
+
 function Ui.button(props: { [string]: any }, colors: string, onClick: (() -> ())?, opts: { [string]: any }?): (Frame, TextButton)
 	local o: { [string]: any } = opts or {}
 	local r = o.radius or 14
@@ -621,7 +682,7 @@ function Ui.button(props: { [string]: any }, colors: string, onClick: (() -> ())
 	end
 	press(face, drop)
 	if onClick then
-		face.Activated:Connect(onClick)
+		Ui.onTap(face, onClick)
 	end
 	return shadow, face
 end
@@ -748,7 +809,29 @@ function Ui.panel(gui: Instance, title: string, opts: { [string]: any }): (TextB
 		BorderSizePixel = 0,
 		Parent = gui,
 	})
-	overlay.Activated:Connect(opts.onClose)
+	-- Tapping the backdrop closes the menu, but not in the first moment (the second click of a
+	-- double click closed the menu it had just opened); over a HUD key it does that key's job.
+	local born = os.clock()
+	overlay.Activated:Connect(function(input: any)
+		if os.clock() - born < Ui.TAP_GUARD then
+			return
+		end
+		local p = Ui.tapPoint(input, gui)
+		local action: (() -> ())? = nil
+		if p then
+			action = select(2, Ui.keyUnder(gui, p))
+		end
+		if action then
+			Ui.tapThrough = overlay
+			local ok, err = pcall(action :: any)
+			Ui.tapThrough = nil
+			if not ok then
+				warn(err)
+			end
+			return
+		end
+		opts.onClose()
+	end)
 	-- The backdrop doesn't press or grow under the mouse like a button.
 	overlay:SetAttribute("NoMotion", true)
 	local w = if opts.wide then 860 else (opts.width or 460)
