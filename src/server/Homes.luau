@@ -1,0 +1,514 @@
+--!strict
+-- Players' homes (shared/Homes): renting, buying and furnishing a Shop Loft, City Apartment or Sky
+-- Penthouse in Meridian City's and Downtown Highvale's home towers (shared/HomeTowers).
+--
+-- Homes are per server: your home and its furniture go with you, and in each server you get a flat
+-- of your tier, the one you had last time if it's free here, else the next free one. Who lives
+-- where is shown to everyone through ReplicatedStorage.HomesLive (one StringValue per player at
+-- home: attributes Flat, Tier, Door, Name; Value: the flat's layout as JSON) so every client can
+-- draw their flat, furniture and all, and see them in it through the glass (client/HomeView).
+--
+-- The home state is saved inside the record's boosts table (server/Saves writes it whole with the
+-- town), under "home": no change to how towns load or lock.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local HttpService = game:GetService("HttpService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Homes = require(Shared:WaitForChild("Homes")) :: any
+local HomeTowers = require(Shared:WaitForChild("HomeTowers")) :: any
+
+local HomesServer = {}
+HomesServer.__index = HomesServer
+
+export type Deps = {
+	towns: any,
+	store: any,
+	remotes: Instance,
+	push: (Player) -> (),
+	save: (Player) -> (),
+	now: (() -> number)?,
+}
+
+local function commas(n: number): string
+	local s = tostring(math.floor(n))
+	while true do
+		local k
+		s, k = string.gsub(s, "^(-?%d+)(%d%d%d)", "%1,%2")
+		if k == 0 then
+			break
+		end
+	end
+	return s
+end
+
+function HomesServer.new(deps: Deps)
+	local self = setmetatable({
+		deps = deps,
+		states = {} :: { [number]: any },
+		raw = {} :: { [number]: any },
+		flatOf = {} :: { [number]: string },
+		taken = {} :: { [string]: number },
+		towers = nil :: any,
+		live = nil :: Folder?,
+		now = deps.now or os.time,
+	}, HomesServer)
+	return self
+end
+
+function HomesServer.list(self: any): any
+	if not self.towers then
+		local Metro = require(Shared:WaitForChild("Metro")) :: any
+		local Downtown = require(Shared:WaitForChild("Downtown")) :: any
+		local Landscape = require(Shared:WaitForChild("Landscape")) :: any
+		self.towers = HomeTowers.list(Metro, Downtown, Landscape)
+	end
+	return self.towers
+end
+
+-- ---- Saving -------------------------------------------------------------------------------------
+
+-- Their saved home (the "home" key of the record's boosts table), at join.
+function HomesServer.load(self: any, userId: number, saved: any)
+	self.raw[userId] = saved
+	self.states[userId] = Homes.load(saved)
+end
+
+-- What to write with the save (the loaded state, or what was loaded if nothing's open).
+function HomesServer.toSave(self: any, userId: number): any
+	local s = self.states[userId]
+	if not s then
+		return self.raw[userId]
+	end
+	return {
+		tier = s.tier,
+		owned = s.owned,
+		rent = s.rent,
+		pref = s.pref,
+		items = s.items,
+		layouts = s.layouts,
+		starter = s.starter,
+		door = s.door,
+	}
+end
+
+function HomesServer.forget(self: any, userId: number)
+	self:vacate(userId)
+	self.states[userId] = nil
+	self.raw[userId] = nil
+end
+
+-- ---- Which flat ---------------------------------------------------------------------------------
+
+function HomesServer.vacate(self: any, userId: number)
+	local id = self.flatOf[userId]
+	if id then
+		self.taken[id] = nil
+		self.flatOf[userId] = nil
+	end
+	local live = self.live
+	local v = live and live:FindFirstChild(tostring(userId))
+	if v then
+		v:Destroy()
+	end
+end
+
+-- A free flat of their tier: their last one, else one in the same tower, else the first free.
+function HomesServer.assign(self: any, userId: number, tier: string): string?
+	local s = self.states[userId]
+	local cur = self.flatOf[userId]
+	if cur and string.find(cur, ":", 1, true) then
+		local _, f, flat = HomeTowers.find(self:list(), cur)
+		if flat and f and f.homes == tier then
+			return cur
+		end
+	end
+	self:vacate(userId)
+	local list = HomeTowers.flats(self:list(), tier)
+	local pick: string? = nil
+	local pref = s and s.pref[tier]
+	if pref and not self.taken[pref] then
+		for _, e in list do
+			if e.flat.id == pref then
+				pick = pref
+				break
+			end
+		end
+	end
+	if not pick and pref then
+		local key = string.match(pref, "^(%-?%d+):")
+		for _, e in list do
+			if tostring(e.tower.key) == key and not self.taken[e.flat.id] then
+				pick = e.flat.id
+				break
+			end
+		end
+	end
+	if not pick then
+		for _, e in list do
+			if not self.taken[e.flat.id] then
+				pick = e.flat.id
+				break
+			end
+		end
+	end
+	if pick then
+		self.taken[pick] = userId
+		self.flatOf[userId] = pick
+		if s then
+			s.pref[tier] = pick
+		end
+	end
+	return pick
+end
+
+-- Puts what everyone needs to draw their flat in HomesLive (or takes it away when they've no home).
+function HomesServer.show(self: any, player: Player)
+	local userId = player.UserId
+	local s = self.states[userId]
+	local now = self.now()
+	local tier = s and Homes.live(s, now)
+	if not tier then
+		self:vacate(userId)
+		player:SetAttribute("HomeFlat", nil)
+		self:title(player)
+		return
+	end
+	s.tier = tier
+	local id = self:assign(userId, tier)
+	if not id then
+		player:SetAttribute("HomeFlat", nil)
+		return
+	end
+	local live = self.live :: Folder
+	local v = live:FindFirstChild(tostring(userId)) :: StringValue?
+	if not v then
+		local nv = Instance.new("StringValue")
+		nv.Name = tostring(userId)
+		nv.Parent = live
+		v = nv
+	end
+	local value = v :: StringValue
+	value:SetAttribute("Flat", id)
+	value:SetAttribute("Tier", tier)
+	value:SetAttribute("Door", s.door)
+	value:SetAttribute("Name", player.DisplayName)
+	value.Value = HttpService:JSONEncode(s.layouts[tier] or {})
+	player:SetAttribute("HomeFlat", id)
+	self:title(player)
+end
+
+-- The title over their head ("Homeowner", or "Penthouse Club").
+function HomesServer.title(self: any, player: Player)
+	local s = self.states[player.UserId]
+	local text = s and Homes.title(s)
+	player:SetAttribute("HomeTitle", text)
+	local character = player.Character
+	local head = character and character:FindFirstChild("Head")
+	if not head then
+		return
+	end
+	local gui = head:FindFirstChild("HomeTitle") :: BillboardGui?
+	if not text then
+		if gui then
+			gui:Destroy()
+		end
+		return
+	end
+	if not gui then
+		local g = Instance.new("BillboardGui")
+		g.Name = "HomeTitle"
+		g.LightInfluence = 0
+		g.AlwaysOnTop = false
+		local label = Instance.new("TextLabel")
+		label.Name = "Label"
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.Font = Enum.Font.LuckiestGuy
+		label.TextScaled = true
+		label.TextStrokeTransparency = 0
+		label.Parent = g
+		g.Parent = head
+		gui = g
+	end
+	local label = (gui :: BillboardGui):FindFirstChild("Label") :: TextLabel
+	local pent = text == Homes.TIERS.penthouse.title
+	label.Text = (if pent then "🏙️ " else "🏠 ") .. text
+	label.TextColor3 = Color3.fromHex(if pent then "#b388ff" else "#80deea")
+	label.TextStrokeColor3 = Color3.fromHex(if pent then "#311b92" else "#004d40")
+	pcall(function()
+		local HeadTitles = require(Shared:WaitForChild("HeadTitles")) :: any
+		HeadTitles.stack(head)
+	end)
+end
+
+-- ---- What the menu shows ------------------------------------------------------------------------
+
+function HomesServer.view(self: any, userId: number): any
+	local s = self.states[userId]
+	if not s then
+		return nil
+	end
+	local now = self.now()
+	local tier = Homes.live(s, now)
+	local spare = {}
+	for id in s.items do
+		spare[id] = Homes.spare(s, id, tier)
+	end
+	return {
+		tier = tier,
+		owned = s.owned,
+		rent = if s.rent then { tier = s.rent.tier, left = math.max(0, s.rent.untilT - now) } else nil,
+		items = s.items,
+		spare = spare,
+		layout = if tier then s.layouts[tier] or {} else {},
+		flat = self.flatOf[userId],
+		door = s.door,
+	}
+end
+
+-- ---- Ops ----------------------------------------------------------------------------------------
+
+local function purse(s: any): any
+	return { coins = s.coins or 0, gems = s.bucks or 0, level = s.level or 1 }
+end
+
+-- Pays `paid` out of their town in one turn (with a toast); false and why when they can't.
+function HomesServer.pay(self: any, player: Player, check: (any) -> (any, string?), toast: string?): (boolean, string?)
+	local store = self.deps.store
+	local ok, why = self.deps.towns:_with(player.UserId, function(s)
+		local paid, whyNot = check(purse(s))
+		if not paid then
+			return false, whyNot
+		end
+		store.useGame.setState({ coins = (s.coins or 0) - paid.coins, bucks = (s.bucks or 0) - paid.gems })
+		if toast then
+			s.toast(toast)
+		end
+		return true, nil
+	end)
+	return ok == true, why
+end
+
+-- The flat they're in now and its plan (for placing furniture).
+function HomesServer.plan(self: any, userId: number): any
+	local id = self.flatOf[userId]
+	if not id then
+		return nil
+	end
+	local _, f, flat = HomeTowers.find(self:list(), id)
+	if not flat then
+		return nil
+	end
+	return HomeTowers.plan(flat, HomeTowers.storey(f))
+end
+
+function HomesServer.handle(self: any, player: Player, op: any, a: any, b: any): (any, string?)
+	local userId = player.UserId
+	local s = self.states[userId]
+	if not s or not self.deps.towns:isOpen(userId) then
+		return nil, "Still loading"
+	end
+	local now = self.now()
+	local changed = false
+	local result: any = true
+	if op == "state" then
+		return self:view(userId), nil
+	elseif op == "rent" and type(a) == "string" and Homes.TIERS[a] then
+		local t = Homes.TIERS[a]
+		local ok, why = self:pay(player, function(p)
+			return Homes.rentCost(s, a, p, now)
+		end, `🏠 {t.name} rented for {Homes.RENT_DAYS} days: -💰 {commas(t.rent)}`)
+		if not ok then
+			return nil, why
+		end
+		Homes.rent(s, a, now)
+		changed = true
+	elseif op == "buy" and type(a) == "string" and Homes.TIERS[a] and (b == "coins" or b == "gems") then
+		local t = Homes.TIERS[a]
+		local cost = if b == "gems" then `💎 {commas(t.gems or 0)}` else `💰 {commas(t.buy)}`
+		local ok, why = self:pay(player, function(p)
+			return Homes.buyCost(s, a, b, p)
+		end, `🔑 {t.name} is yours for good: -{cost}`)
+		if not ok then
+			return nil, why
+		end
+		Homes.buy(s, a)
+		changed = true
+	elseif op == "moveIn" and type(a) == "string" and Homes.TIERS[a] then
+		local ok, why = Homes.moveTo(s, a, now)
+		if not ok then
+			return nil, why
+		end
+		changed = true
+	elseif op == "buyItem" and type(a) == "string" then
+		local it = Homes.item(a)
+		if not it then
+			return nil, "unknown"
+		end
+		local cost = if it.gems then `💎 {it.gems}` else `💰 {commas(it.coins or 0)}`
+		local ok, why = self:pay(player, function(p)
+			return Homes.buyItemCost(a, p)
+		end, `🛋️ {it.name} bought: -{cost}`)
+		if not ok then
+			return nil, why
+		end
+		s.items[a] = math.min((s.items[a] or 0) + 1, 999)
+		changed = true
+	elseif op == "sell" and type(a) == "string" then
+		local it = Homes.item(a)
+		if not it or (s.items[a] or 0) < 1 then
+			return nil, "You don't have one"
+		end
+		local tier = Homes.live(s, now)
+		if Homes.spare(s, a, tier) < 1 then
+			return nil, "Put it away first"
+		end
+		local back = Homes.sellValue(a)
+		self.deps.towns:_with(userId, function(st)
+			self.deps.store.useGame.setState({ coins = (st.coins or 0) + back.coins, bucks = (st.bucks or 0) + back.gems })
+			st.toast(`🛋️ {it.name} sold: +{if back.gems > 0 then `💎 {back.gems}` else `💰 {commas(back.coins)}`}`)
+		end)
+		s.items[a] -= 1
+		if s.items[a] <= 0 then
+			s.items[a] = nil
+		end
+		Homes.trim(s)
+		changed = true
+	elseif op == "place" or op == "move" or op == "paint" or op == "store" then
+		-- Furniture in the home they live in now.
+		local tier = Homes.live(s, now)
+		if not tier then
+			return nil, "No home"
+		end
+		local plan = self:plan(userId)
+		if not plan then
+			return nil, "No home"
+		end
+		s.layouts[tier] = s.layouts[tier] or {}
+		local list = s.layouts[tier]
+		if op == "place" then
+			if type(b) ~= "table" or type(a) ~= "string" then
+				return nil, "bad"
+			end
+			local it = Homes.item(a)
+			local x, z, r = tonumber(b.x), tonumber(b.z), tonumber(b.r)
+			if not it or not x or not z or not r then
+				return nil, "bad"
+			end
+			if Homes.spare(s, a, tier) < 1 then
+				return nil, "Buy one first"
+			end
+			if #list >= Homes.TIERS[tier].items then
+				return nil, `Room for {Homes.TIERS[tier].items} things here`
+			end
+			r = math.floor(r) % 4
+			local fits, why = Homes.fits(plan, list, it, x, z, r)
+			if not fits then
+				return nil, why
+			end
+			local c = math.clamp(math.floor(tonumber(b.c) or 1), 1, #Homes.PAINT)
+			table.insert(list, { i = a, x = x, z = z, r = r, c = c })
+			result = #list
+		else
+			local k = tonumber(a)
+			local p = k and list[math.floor(k)]
+			if not p then
+				return nil, "Not there"
+			end
+			k = math.floor(k :: number)
+			if op == "move" then
+				if type(b) ~= "table" then
+					return nil, "bad"
+				end
+				local x, z, r = tonumber(b.x), tonumber(b.z), tonumber(b.r)
+				local it = Homes.item(p.i)
+				if not it or not x or not z or not r then
+					return nil, "bad"
+				end
+				r = math.floor(r) % 4
+				local fits, why = Homes.fits(plan, list, it, x, z, r, k)
+				if not fits then
+					return nil, why
+				end
+				p.x, p.z, p.r = x, z, r
+			elseif op == "paint" then
+				local c = tonumber(b)
+				if not c then
+					return nil, "bad"
+				end
+				p.c = math.clamp(math.floor(c), 1, #Homes.PAINT)
+			else
+				table.remove(list, k)
+			end
+		end
+		changed = true
+	elseif op == "door" and (a == "open" or a == "friends" or a == "locked") then
+		s.door = a
+		changed = true
+	else
+		return nil, "unknown"
+	end
+	if changed then
+		self:show(player)
+		self.deps.push(player)
+		task.spawn(self.deps.save, player)
+	end
+	if result == true then
+		return self:view(userId), nil
+	end
+	return { index = result, view = self:view(userId) }, nil
+end
+
+-- ---- Start --------------------------------------------------------------------------------------
+
+function HomesServer.start(self: any)
+	local live = Instance.new("Folder")
+	live.Name = "HomesLive"
+	live.Parent = ReplicatedStorage
+	self.live = live
+	local remote = Instance.new("RemoteFunction")
+	remote.Name = "Homes"
+	remote.Parent = self.deps.remotes
+	remote.OnServerInvoke = function(player: Player, op: any, a: any, b: any)
+		local ok, res, why = pcall(self.handle, self, player, op, a, b)
+		if not ok then
+			warn(`[Cartopia] homes {op}: {res}`)
+			return nil, "Try again"
+		end
+		return res, why
+	end
+	-- Titles back on after a respawn; rent running out while they're here.
+	local function hook(player: Player)
+		player.CharacterAdded:Connect(function()
+			task.wait(1)
+			self:title(player)
+		end)
+	end
+	for _, p in Players:GetPlayers() do
+		hook(p)
+	end
+	Players.PlayerAdded:Connect(hook)
+	task.spawn(function()
+		while true do
+			task.wait(60)
+			local now = self.now()
+			for _, p in Players:GetPlayers() do
+				local s = self.states[p.UserId]
+				if s and self.flatOf[p.UserId] and not Homes.live(s, now) then
+					self:show(p)
+				end
+			end
+		end
+	end)
+end
+
+-- Once their town is open: their home shown (if they have one).
+function HomesServer.opened(self: any, player: Player)
+	if self.states[player.UserId] then
+		self:show(player)
+	end
+end
+
+return HomesServer

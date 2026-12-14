@@ -1,0 +1,302 @@
+--!strict
+-- Where players' homes are (shared/Homes): the home towers of Meridian City and Downtown Highvale
+-- (shared/HomeBand picks them), the home storeys in each (shared/Floors plans them as "lofts",
+-- "apartments" and "penthouse" kinds) and how every home storey is laid out: two rows of flats
+-- along the tower's long faces, their glass the tower's own face, a corridor behind each row and a
+-- lift hall round the lift core joining them. The penthouse storey is one flat: the whole floor.
+--
+-- Plain data (no Instances), the same on the server (which flat is whose) and every client (what's
+-- drawn where). A flat's id is "<tower seed>:<storey label>:<slot>" and never changes.
+--
+-- Frames. A storey's floor frame is shared/Floors' (a across the tower's W, b across its D, the lift
+-- core at the middle, its doors facing +b). Its rows run along u in a row frame turned `turn` from
+-- the floor frame (0 when the long faces are the ±b ones, a quarter turn when they're ±a), the two
+-- rows' glass at v = ±T / 2. A flat's own frame has x across its glass and z in from the glass (0 at
+-- the glass, d at its door wall): shared/Homes' plan frame, so a layout moves from flat to flat.
+
+local env = (getfenv(1) :: any)
+local function shared(name: string): any
+	if env.game then
+		return require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name)) :: any
+	end
+	return (require :: any)(`./{name}`)
+end
+local Homes = shared("Homes")
+local HomeBand = shared("HomeBand")
+local Floors = shared("Floors")
+
+local HomeTowers = {}
+
+HomeTowers.CORRIDOR = 7 -- corridor width behind each row of flats
+HomeTowers.END = 3 -- solid wall at each end of a row, to the tower's corner
+HomeTowers.HALL = 13 -- the lift hall's half width along the rows
+HomeTowers.WALL = 1 -- party walls between flats
+HomeTowers.H = Floors.H -- floor to ceiling
+HomeTowers.STOREY = Floors.STOREY
+
+export type Rect = { x0: number, x1: number, z0: number, z1: number }
+
+-- Each tier's fixed flat: its door (x from..to on the door wall), the bathroom and inner walls,
+-- the balcony out past the glass and the balcony door in the glass.
+export type Shape = {
+	w: number,
+	d: number,
+	door: { number }, -- x0, x1 of the front door in the back wall (z = d)
+	bath: Rect?, -- the bathroom's room (walls round it, a door on its +x side)
+	part: Rect?, -- an inner wall (the bedroom's), with a doorway
+	gap: { number }?, -- that doorway: z0, z1
+	balcony: { number }, -- x0, x1, depth out past the glass
+	slide: { number }, -- the balcony door in the glass: x0, x1
+}
+
+local SHAPES: { [string]: Shape } = {
+	loft = {
+		w = Homes.TIERS.loft.w,
+		d = Homes.TIERS.loft.d,
+		door = { -6, -2 },
+		bath = { x0 = -14, x1 = -8, z0 = 12, z1 = 18 },
+		balcony = { -5, 5, 3 },
+		slide = { -2, 2 },
+	},
+	apartment = {
+		w = Homes.TIERS.apartment.w,
+		d = Homes.TIERS.apartment.d,
+		door = { -10, -6 },
+		bath = { x0 = -20, x1 = -12, z0 = 15, z1 = 22 },
+		part = { x0 = 4, x1 = 5, z0 = 0, z1 = 22 },
+		gap = { 17, 21 },
+		balcony = { -17, 3, 7 },
+		slide = { -10, -4 },
+	},
+}
+HomeTowers.SHAPES = SHAPES
+
+export type Flat = {
+	id: string,
+	slot: string,
+	tier: string,
+	side: number, -- +1 / -1: which row (glass at v = side * T / 2)
+	u: number, -- its middle along the row
+	w: number,
+	d: number,
+	-- Its frame in the floor frame: origin (oa, ob) on the glass line, turned yaw (x across, z in).
+	oa: number,
+	ob: number,
+	yaw: number,
+}
+
+export type Storey = {
+	f: any, -- shared/Floors.Floor
+	tier: string,
+	turn: number,
+	L: number, -- along the rows
+	T: number, -- across them (glass to glass)
+	span: number, -- the rows' half length
+	flats: { Flat },
+	coreW: number,
+}
+
+local cos, sin = math.cos, math.sin
+
+-- (x, z) turned by th the way CFrame.Angles(0, th, 0) turns a vector.
+local function turn(x: number, z: number, th: number): (number, number)
+	local c, s = cos(th), sin(th)
+	return x * c + z * s, -x * s + z * c
+end
+HomeTowers.turn = turn
+
+local function key(n: number): number
+	return math.floor(n * 1000 + 0.5) / 1000
+end
+
+local cache: { [any]: Storey } = setmetatable({}, { __mode = "k" }) :: any
+
+-- How a home storey is laid out (nil for a storey that isn't homes).
+function HomeTowers.storey(f: any): Storey?
+	if not f or not f.homes or f.homes == "roof" then
+		return nil
+	end
+	local hit = cache[f]
+	if hit then
+		return hit
+	end
+	local W, D = f.W, f.D
+	local th = if W >= D then 0 else math.pi / 2
+	local L, T = math.max(W, D), math.min(W, D)
+	local coreW = if W >= 70 then 16 else 10
+	local st: Storey = { f = f, tier = f.homes, turn = th, L = L, T = T, span = 0, flats = {}, coreW = coreW }
+	if f.homes == "penthouse" then
+		-- One flat, the whole floor: its frame on the +v glass looking in.
+		local oa, ob = turn(0, T / 2, th)
+		table.insert(st.flats, { id = `{f.towerKey or 0}:{f.label}:P`, slot = "P", tier = "penthouse", side = 1, u = 0, w = L, d = T, oa = key(oa), ob = key(ob), yaw = th + math.pi })
+		st.span = L / 2
+	else
+		local s = SHAPES[f.homes]
+		local n = math.max(1, math.floor((L - 2 * HomeTowers.END + HomeTowers.WALL) / (s.w + HomeTowers.WALL)))
+		local total = n * s.w + (n - 1) * HomeTowers.WALL
+		st.span = total / 2
+		for _, side in { 1, -1 } do
+			for i = 1, n do
+				local u = -total / 2 + s.w / 2 + (i - 1) * (s.w + HomeTowers.WALL)
+				-- (Numbered along the row the way you walk it from the hall: A1.. on one side, B1.. on the other.)
+				local slot = (if side == 1 then "A" else "B") .. tostring(i)
+				local oa, ob = turn(u, side * T / 2, th)
+				table.insert(st.flats, {
+					id = `{f.towerKey or 0}:{f.label}:{slot}`,
+					slot = slot,
+					tier = f.homes,
+					side = side,
+					u = u,
+					w = s.w,
+					d = s.d,
+					oa = key(oa),
+					ob = key(ob),
+					yaw = th + (if side == 1 then math.pi else 0),
+				})
+			end
+		end
+	end
+	cache[f] = st
+	return st
+end
+
+-- A point in a flat's frame (x across, z in) to the floor frame (a, b).
+function HomeTowers.toFloor(flat: Flat, x: number, z: number): (number, number)
+	local a, b = turn(x, z, flat.yaw)
+	return flat.oa + a, flat.ob + b
+end
+
+-- A point in the floor frame to a flat's frame.
+function HomeTowers.toFlat(flat: Flat, a: number, b: number): (number, number)
+	return turn(a - flat.oa, b - flat.ob, -flat.yaw)
+end
+
+-- A rectangle in the floor frame as seen in a flat's frame.
+local function rectIn(flat: Flat, a0: number, a1: number, b0: number, b1: number): Rect
+	local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+	for _, c in { { a0, b0 }, { a1, b0 }, { a0, b1 }, { a1, b1 } } do
+		local x, z = HomeTowers.toFlat(flat, c[1], c[2])
+		x0, x1, z0, z1 = math.min(x0, x), math.max(x1, x), math.min(z0, z), math.max(z1, z)
+	end
+	return { x0 = key(x0), x1 = key(x1), z0 = key(z0), z1 = key(z1) }
+end
+
+-- The penthouse's own bathroom suite: behind the lift core, in the floor frame (a0, a1, b0, b1).
+function HomeTowers.suite(st: Storey): { number }
+	return { -10, 10, -16, -4 }
+end
+
+-- What a flat's furniture may stand on (shared/Homes.Plan).
+function HomeTowers.plan(flat: Flat, st: Storey?): any
+	local blocked: { Rect } = {}
+	if flat.tier == "penthouse" then
+		local s = st :: Storey
+		local cw = s.coreW / 2
+		-- The lift core and the way out of the lifts, and the bathroom suite behind the core.
+		table.insert(blocked, rectIn(flat, -cw - 1, cw + 1, -4.5, 11))
+		local q = HomeTowers.suite(s)
+		table.insert(blocked, rectIn(flat, q[1] - 0.5, q[2] + 0.5, q[3] - 0.5, q[4]))
+		return { w = flat.w, d = flat.d, blocked = blocked }
+	end
+	local s = SHAPES[flat.tier]
+	-- The front door's swing, the bathroom (and its door), the bedroom wall and its doorway.
+	table.insert(blocked, { x0 = s.door[1] - 0.5, x1 = s.door[2] + 0.5, z0 = s.d - 4, z1 = s.d })
+	if s.bath then
+		local b = s.bath
+		table.insert(blocked, { x0 = b.x0, x1 = b.x1 + 0.5, z0 = b.z0 - 0.5, z1 = b.z1 })
+		-- (Its door opens on its +x side, in from the corner.)
+		table.insert(blocked, { x0 = b.x1, x1 = b.x1 + 3, z0 = b.z0, z1 = b.z0 + 4 })
+	end
+	if s.part then
+		local p = s.part
+		table.insert(blocked, { x0 = p.x0 - 0.5, x1 = p.x1 + 0.5, z0 = p.z0, z1 = p.z1 })
+		if s.gap then
+			table.insert(blocked, { x0 = p.x0 - 2.5, x1 = p.x1 + 2.5, z0 = s.gap[1], z1 = s.gap[2] })
+		end
+	end
+	-- The balcony door's way.
+	table.insert(blocked, { x0 = s.slide[1], x1 = s.slide[2], z0 = 0, z1 = 2.5 })
+	return { w = s.w, d = s.d, blocked = blocked }
+end
+
+-- ---- The towers ---------------------------------------------------------------------------------
+
+export type Tower = {
+	key: number, -- its lobby unit's seed (client/Lifts keys towers the same way)
+	tower: any, -- Metro.lobbies / Downtown.lobbies entry
+	band: any,
+	floors: { any }, -- its Floors.plan (all of it, home storeys marked .homes)
+	homes: { any }, -- only the home storeys, low to high (not the roof)
+	city: string, -- "Meridian" / "Highvale"
+}
+
+-- Every home tower, in a fixed order (the server and every client agree on it).
+function HomeTowers.list(Metro: any, Downtown: any, Landscape: any): { Tower }
+	local out: { Tower } = {}
+	for i, src in { Metro.lobbies(), Downtown.lobbies(Landscape) } do
+		for _, t in src do
+			local band = HomeBand.of(t)
+			if not band then
+				continue
+			end
+			local k = t.unit.seed
+			local floors = Floors.plan(t, k)
+			local homes = {}
+			for _, f in floors do
+				if f.homes then
+					f.towerKey = k
+				end
+				if f.homes and f.homes ~= "roof" then
+					table.insert(homes, f)
+				end
+			end
+			if #homes > 0 then
+				table.insert(out, { key = k, tower = t, band = band, floors = floors, homes = homes, city = if i == 1 then "Meridian" else "Highvale" })
+			end
+		end
+	end
+	return out
+end
+
+-- Every flat of a tier, tower by tower, low storeys first.
+function HomeTowers.flats(towers: { Tower }, tier: string): { { tower: Tower, f: any, flat: Flat } }
+	local out = {}
+	for _, t in towers do
+		for _, f in t.homes do
+			if f.homes ~= tier then
+				continue
+			end
+			local st = HomeTowers.storey(f) :: Storey
+			for _, flat in st.flats do
+				table.insert(out, { tower = t, f = f, flat = flat })
+			end
+		end
+	end
+	return out
+end
+
+-- A flat by id: its tower, storey and flat (or nil).
+function HomeTowers.find(towers: { Tower }, id: string): (Tower?, any, Flat?)
+	local k, label, slot = string.match(id, "^(%-?%d+):([^:]+):(%w+)$")
+	if not k then
+		return nil, nil, nil
+	end
+	local seed = tonumber(k)
+	for _, t in towers do
+		if t.key == seed then
+			for _, f in t.homes do
+				if f.label == label then
+					local st = HomeTowers.storey(f) :: Storey
+					for _, flat in st.flats do
+						if flat.slot == slot then
+							return t, f, flat
+						end
+					end
+				end
+			end
+		end
+	end
+	return nil, nil, nil
+end
+
+return HomeTowers

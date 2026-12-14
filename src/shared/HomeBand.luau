@@ -13,7 +13,7 @@ local HomeBand = {}
 
 HomeBand.STOREY = 14 -- shared/Floors.STOREY: floor to floor
 HomeBand.MIN_DEEP = 96 -- the top mass along b (two rows of flats, corridors and the lift hall)
-HomeBand.MIN_WIDE = 76 -- the top mass along a (a penthouse's plan and its glass)
+HomeBand.MIN_WIDE = 80 -- the top mass along a (a penthouse's plan and its glass)
 HomeBand.MIN = 6 -- storeys of homes at least
 HomeBand.LOFTS = 2 -- the first storeys over the podium are lofts
 HomeBand.MOST = 60 -- shared/Floors.MOST: only a tower's top storeys are listed in its lift
@@ -34,7 +34,7 @@ function HomeBand.of(tower: { [string]: any }): Band?
 	local S = HomeBand.STOREY
 	-- The tower's storeys as shared/Floors counts them, and the first whose floor is up in the top mass.
 	local n = math.floor((tower.top - tower.base - 2) / S)
-	local first = math.max(1, math.ceil((s[1] - tower.base - 0.5) / S - 1e-6) + 1, n - HomeBand.MOST + 1)
+	local first = math.max(2, math.ceil((s[1] - tower.base - 0.5) / S - 1e-6) + 1, n - HomeBand.MOST + 1)
 	if n - first + 1 < HomeBand.MIN then
 		return nil
 	end

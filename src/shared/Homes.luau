@@ -154,7 +154,7 @@ Homes.STARTER = {
 	{ i = "double-bed", x = 9, z = 12, r = 0, c = 11 },
 	{ i = "sofa", x = -6, z = 6, r = 0, c = 2 },
 	{ i = "floor-lamp", x = -12, z = 4, r = 0, c = 1 },
-	{ i = "rug", x = -6, z = 9, r = 0, c = 10 },
+	{ i = "rug", x = -6, z = 8, r = 0, c = 10 },
 }
 
 -- ---- The home state -----------------------------------------------------------------------------
@@ -379,10 +379,12 @@ end
 
 -- ---- Furniture ---------------------------------------------------------------------------------
 
--- How many of an item stand in all their homes.
-function Homes.placed(s: State, id: string): number
+-- How many of an item stand in a home (tier; their current home when nil). What they own can stand
+-- in each of their homes: they only live in one at a time, and their things go with them.
+function Homes.placed(s: State, id: string, tier: string?): number
 	local n = 0
-	for _, list in s.layouts do
+	local list = s.layouts[tier or s.tier or ""]
+	if list then
 		for _, p in list do
 			if p.i == id then
 				n += 1
@@ -392,18 +394,18 @@ function Homes.placed(s: State, id: string): number
 	return n
 end
 
--- Copies of an item they own that aren't standing anywhere.
-function Homes.spare(s: State, id: string): number
-	return (s.items[id] or 0) - Homes.placed(s, id)
+-- Copies of an item they own that aren't standing in their current home (tier).
+function Homes.spare(s: State, id: string, tier: string?): number
+	return (s.items[id] or 0) - Homes.placed(s, id, tier)
 end
 
--- Never more of an item placed than they own (drops the extra copies, last placed first).
+-- Never more of an item placed in a home than they own (drops the extra, last placed first).
 function Homes.trim(s: State)
 	for _, tid in Homes.ORDER do
 		local list = s.layouts[tid]
 		if list then
 			for k = #list, 1, -1 do
-				if Homes.spare(s, list[k].i) < 0 then
+				if Homes.spare(s, list[k].i, tid) < 0 then
 					table.remove(list, k)
 				end
 			end

@@ -350,7 +350,8 @@ local function wanted(eye: Vector3, body: Vector3?, reach: number, out: number, 
 	for _, part in near do
 		local e = entries[part]
 		-- (Someone in its walk-in floors: the view out must be clear.)
-		local within = inside(part, eye, 0.5) or (body ~= nil and inside(part, body, 0.5))
+		-- (Or opened up as homes, client/HomeView: its storeys are built in its place.)
+		local within = part:GetAttribute("HomesOpen") == true or inside(part, eye, 0.5) or (body ~= nil and inside(part, body, 0.5))
 		for _, fr in e.faces do
 			local f = fr.f
 			local p = fr.frame:PointToObjectSpace(eye)
