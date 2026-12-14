@@ -4,13 +4,13 @@
 -- Each icon is size pixels square, at the given offset in the sheet.
 
 return {
-	sheet = 98324965856409,
+	sheet = 0,
 	size = 128,
 	-- The soft-edged white bar the speedometer arcs are drawn from (0 until uploaded).
 	soft = 0,
 	-- How much of its height is fade and border (the visible edge sits half way up the fade),
 	-- and how much of its length is solid.
-	softFade = 0.15625,
+	softFade = 0.125,
 	softCore = 0.5,
 	at = {
 		coin = Vector2.new(2, 2),
