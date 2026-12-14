@@ -6,6 +6,11 @@
 
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
+-- (TAPS=1: the tap audit, tools/emulate/taps.luau; a global, as this chunk is out of locals.)
+_G.tapAudit = function(Gui, player, area, label, w, h)
+	local Taps = require("./taps")
+	return Taps.audit(Gui, player:FindFirstChild("PlayerGui"), area, label, w or 1280, h or 800)
+end
 local Instance = roblox.Instance
 
 -- Real signals, one per instance and event, so clicks can be fired.
@@ -546,6 +551,12 @@ visitorRemote.Parent = remotes
 local webLinkRemote = Instance.new("RemoteFunction")
 webLinkRemote.Name = "WebLink"
 webLinkRemote.Parent = remotes
+-- (The server's next-level picture event, PR 380.)
+do
+	local e = Instance.new("RemoteEvent")
+	e.Name = "LevelPicture"
+	e.Parent = remotes
+end
 local function visitorCall(op, id)
 	local ran, result, why = pcall(function()
 		if op == "next" then
@@ -1875,6 +1886,11 @@ do
 			root:FindFirstChildOfClass("UIScale").Scale = 0.66
 		end
 		shot("m-hud", nil, pw, ph)
+		-- TAPS=1: does a tap on each HUD key reach that key? The topmost thing that takes input
+		-- (a button, or anything Active) at its middle and near its edges must be the key itself.
+		if process.env.TAPS then
+			_G.tapAudit(Gui, player, hud.gui, "hud", pw, ph)
+		end
 		-- TOAST_SHOTS=1: the toasts a few quick collects in the town leave (Hud's toast list).
 		if process.env.TOAST_SHOTS then
 			local tl = hud.gui:FindFirstChild("Toasts", true)
@@ -2076,7 +2092,19 @@ do
 			if name == "flat" and arg == "" then
 				arg = stuckCar("flat")
 			end
-			hud.openPanel(name, if arg ~= "" then arg else nil)
+			do
+				-- (TAPS=1: how long each menu takes to build and how many pieces it makes.)
+				local t0 = os.clock()
+				hud.openPanel(name, if arg ~= "" then arg else nil)
+				if process.env.TAPS then
+					local n = 0
+					local panel = hud.gui:FindFirstChild("Panel", true)
+					if panel then
+						n = #panel:GetDescendants()
+					end
+					print(`[open] {p}: {math.floor((os.clock() - t0) * 1000)} ms in the emulator, {n} pieces`)
+				end
+			end
 			if tap ~= "" then
 				local hit = nil
 				for _, d in hud.gui:GetDescendants() do
@@ -2138,6 +2166,9 @@ do
 			end
 			-- (Lune never fires DescendantAdded: raise the menu's cards as Roblox would.)
 			emu.require(client.Ui).liftAll(hud.gui)
+			if process.env.TAPS then
+				_G.tapAudit(Gui, player, hud.gui:FindFirstChild("Panel", true) or hud.gui, p, pw, ph)
+			end
 			-- The Star Pass fits its tier chips and street to their real sizes: give them those.
 			if name == "season" then
 				local rel = {}
