@@ -25,10 +25,16 @@ mix.Parent = root
 local an = Instance.new("AudioAnalyzer")
 an.SpectrumEnabled = true
 an.Parent = root
+-- Silent: the output is there only so the graph runs; a fader at 0 in front of it means nothing
+-- reaches the speakers (Kegan may be playing on this PC). The analyzer listens before the fader.
+local mute = Instance.new("AudioFader")
+mute.Volume = 0
+mute.Parent = root
 local out = Instance.new("AudioDeviceOutput")
 out.Parent = root
 wire(mix, an)
-wire(mix, out)
+wire(mix, mute)
+wire(mute, out)
 
 local function player(id)
 	local p = Instance.new("AudioPlayer")
