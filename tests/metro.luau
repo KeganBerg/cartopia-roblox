@@ -1,0 +1,152 @@
+-- shared/Metro: Meridian City, the big skyline made drivable past the world's -x/-z corner.
+return function(test)
+	local Metro = require("../src/shared/Metro")
+	local Landscape = require("../src/shared/Landscape")
+	local Scenery = require("../src/shared/Models/Scenery")
+
+	local half = Metro.STEP / 2
+	-- Distance from (u, v) to the nearest street's middle line.
+	local function toStreet(u: number, v: number): number
+		local du = math.abs(((u - Metro.U0) % Metro.STEP + Metro.STEP) % Metro.STEP)
+		du = math.min(du, Metro.STEP - du)
+		local dv = math.abs(((v - Metro.V0) % Metro.STEP + Metro.STEP) % Metro.STEP)
+		dv = math.min(dv, Metro.STEP - dv)
+		return math.min(du, dv)
+	end
+
+	test("metro: the city lies wholly past the world's edge, off the farmland", function()
+		for _, c in { { Metro.U0 - Metro.EDGE, Metro.V0 - Metro.EDGE }, { Metro.U1 + Metro.EDGE, Metro.V0 - Metro.EDGE }, { 0, Metro.V0 - Metro.EDGE } } do
+			local x, z = Metro.toWorld(c[1], c[2])
+			assert(math.max(math.abs(x), math.abs(z)) > Landscape.REACH + 100, `city corner {x},{z} is inside the world`)
+			assert(x < 0 and z < 0, "city is off the -x/-z corner")
+		end
+		-- Round trip.
+		local x, z = Metro.toWorld(123, 10456)
+		local u, v = Metro.toCity(x, z)
+		assert(math.abs(u - 123) < 1e-6 and math.abs(v - 10456) < 1e-6, "toCity undoes toWorld")
+	end)
+
+	test("metro: towers stand off the streets and sidewalks, no part over 2,048", function()
+		local rows = Metro.towers()
+		assert(#rows > 200, `only {#rows} tower pieces`)
+		for _, r in rows do
+			local u, v = Metro.toCity(r[1], r[3])
+			for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+				local cu, cv = u + c[1] * r[4] / 2, v + c[2] * r[6] / 2
+				-- A corner never reaches a street's sidewalk band (and never crosses a whole street).
+				assert(toStreet(cu, cv) >= 24 - 0.01, `tower corner {cu},{cv} on a sidewalk or street`)
+				assert(math.floor((cu - Metro.U0) / Metro.STEP) == math.floor((u - Metro.U0) / Metro.STEP), "tower crosses a street")
+				assert(math.floor((cv - Metro.V0) / Metro.STEP) == math.floor((v - Metro.V0) / Metro.STEP), "tower crosses a street")
+			end
+			assert(r[4] <= 2048 and r[5] <= 2048 and r[6] <= 2048, "part bigger than Roblox allows")
+			assert(r[2] - r[5] / 2 >= Metro.Y - 0.01, "tower sunk under the street")
+		end
+	end)
+
+	test("metro: the skyline is as tall as the web's", function()
+		local webTop, top = 0, 0
+		for _, r in Scenery.CITY do
+			webTop = math.max(webTop, r[2] + r[5] / 2)
+		end
+		for _, r in Metro.towers() do
+			top = math.max(top, r[2] + r[5] / 2)
+		end
+		assert(top > webTop * 0.8 and top < webTop * 1.25, `tallest {top} vs the web's {webTop}`)
+	end)
+
+	test("metro: detail stays near the player and within a part budget", function()
+		local spots = Metro.spots("summer")
+		-- The most near pieces within 450 studs of any street crossing.
+		local worst = 0
+		for i = 1, #Metro.U_LINES, 3 do
+			for j = 1, #Metro.V_LINES, 2 do
+				local x, z = Metro.toWorld(Metro.U_LINES[i], Metro.V_LINES[j])
+				local n = 0
+				for _, s in spots do
+					if math.sqrt((s.x - x) ^ 2 + (s.z - z) ^ 2) < 450 then
+						for _, p in s.pieces do
+							if p.lod == "near" or p.lod == "both" then
+								n += 1
+							end
+						end
+					end
+				end
+				worst = math.max(worst, n)
+			end
+		end
+		assert(worst < 2600, `{worst} detail parts round one crossing`)
+		for _, s in spots do
+			assert(s.yaw == Metro.YAW, "spot turned the city's way")
+			for _, p in s.pieces do
+				assert(p.lod == "near" or p.lod == "both" or p.lod == "mid", `piece {p.n} has no lod`)
+			end
+		end
+	end)
+
+	test("metro: winter has snow on the parks, not grass", function()
+		for _, s in Metro.spots("winter") do
+			for _, p in s.pieces do
+				assert(p.m ~= "Grass", `{p.n} is grass in winter`)
+			end
+		end
+	end)
+
+	test("metro: the highway runs from Highvale's corner crossing up to the city's streets", function()
+		local outer = Landscape.CITY_LINES[#Landscape.CITY_LINES]
+		local x, z = Metro.toWorld(0, Metro.HIGHWAY_FROM)
+		assert(math.abs(x - z) < 1e-6, "on the world's diagonal")
+		assert(x < outer and x > outer - 40, `starts at {x}, just past Highvale's outer crossing {outer}`)
+		assert(math.abs(Metro.highwayY(Metro.HIGHWAY_FROM) - Landscape.CITY_Y) < 0.2, "starts level with Highvale's streets")
+		assert(math.abs(Metro.highwayY(Metro.V0) - Metro.Y) < 0.01, "ends level with the city's streets")
+		-- Gentle: never steeper than 1 in 20.
+		for v = Metro.HIGHWAY_FROM, Metro.V0 - 10, 10 do
+			assert(math.abs(Metro.highwayY(v + 10) - Metro.highwayY(v)) < 0.5, "highway too steep")
+		end
+		-- Walls either side through the world's corner: the world's walls stop clear of the deck.
+		local gap = Metro.WALL_GAP - 5 -- the wall's inner corner (walls are 10 thick)
+		local cu = gap * math.sqrt(0.5)
+		assert(cu >= Metro.HIGHWAY_HALF, "the world's edge walls poke into the highway")
+		assert(cu <= Metro.HIGHWAY_HALF + 1.5, "a car could slip between the edge walls and the highway's")
+	end)
+
+	test("metro: the city's ground and highway catch falls, onto a street", function()
+		local x, z = Metro.toWorld(105, 10010)
+		assert(not Metro.fallen(x, Metro.Y, z), "standing on the street is not a fall")
+		local down, y, sx, sz = Metro.fallen(x, Metro.Y - 30, z)
+		assert(down and y == Metro.Y, "under the city is caught")
+		local su, sv = Metro.toCity(sx :: number, sz :: number)
+		assert(toStreet(su, sv) < 0.01, "put back on a street's middle")
+		local hx, hz = Metro.toWorld(0, 9100)
+		assert(not Metro.fallen(hx, Metro.highwayY(9100), hz), "on the highway")
+		assert(Metro.fallen(hx, Metro.highwayY(9100) - 20, hz), "under the highway")
+		assert(not Metro.fallen(0, -100, 0), "home is left alone")
+		assert(not Metro.fallen(-30000, -50, 0), "drag strip left alone")
+		assert(not Metro.inside(-6000, -6000), "Highvale is not the city")
+		assert(Metro.inside(Metro.toWorld(0, 11000)), "the city's middle is")
+	end)
+
+	test("metro: fixed ground and walls are in pieces Roblox can make", function()
+		local walls, decks = 0, 0
+		for _, p in Metro.fixed("summer") do
+			assert(p.w <= 2048 and p.h <= 2048 and p.d <= 2048, `{p.n} too big`)
+			if p.n == "Edge" then
+				walls += 1
+			elseif p.n == "Deck" then
+				decks += 1
+			end
+		end
+		assert(walls >= 8 and decks >= 15, `{walls} walls, {decks} deck pieces`)
+	end)
+
+	test("metro: every block between streets is filled, no empty lots", function()
+		local count = 0
+		for _, s in Metro.spots("summer") do
+			if s.tall > 0 then
+				count += 1
+			end
+		end
+		local blocks = (#Metro.U_LINES - 1) * (#Metro.V_LINES - 1)
+		assert(count >= blocks, `{count} buildings for {blocks} blocks`)
+		assert(half > 24, "room for sidewalks")
+	end)
+end

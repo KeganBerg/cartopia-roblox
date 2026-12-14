@@ -24,6 +24,7 @@ local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local FarmProps = require(Shared:WaitForChild("FarmProps")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
+local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
 
@@ -202,6 +203,20 @@ function Farmland.start()
 			table.insert(farms, {
 				at = at,
 				frame = CFrame.new(at),
+				pieces = s.pieces,
+				blades = {},
+				moving = {},
+				midAt = if s.tall > 0 then CITY_MID else nil,
+				outMid = if s.tall > 0 then CITY_OUT_MID else nil,
+			})
+		end
+		-- Meridian City's detail (shared/Metro): sidewalks, shopfronts, signs, lamps, trees, parked
+		-- cars, crossings, parks. Its towers themselves are client/Horizon's, drawn from anywhere.
+		for _, s in Metro.spots(Catalog.SEASON) do
+			local at = Vector3.new(s.x, s.y - SINK, s.z)
+			table.insert(farms, {
+				at = at,
+				frame = CFrame.new(at) * CFrame.Angles(0, s.yaw, 0),
 				pieces = s.pieces,
 				blades = {},
 				moving = {},
