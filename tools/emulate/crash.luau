@@ -36,6 +36,9 @@ pcall(roblox.implementMethod, "Workspace", "GetPartBoundsInBox", function(_, cf,
 	local out = {}
 	local c = cf.Position
 	for _, p in solidParts do
+		if not p.CanCollide then
+			continue
+		end
 		local pc, sz = p.CFrame, p.Size
 		local q = pc.Position
 		local function ext(a)
@@ -150,7 +153,7 @@ if PARKED then
 	part.Anchored = true
 	part.CanCollide = true
 	part.Size = Vector3.new(6.5, 5, 15)
-	part.CFrame = CFrame.lookAt(at + Vector3.new(0, 2.5, 0), at + Vector3.new(0, 2.5, 0) + fwd)
+	part.CFrame = CFrame.new(at + Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, math.atan2(fwd.X, fwd.Z), 0)
 	part.Parent = game.Workspace
 	table.insert(solidParts, part)
 	parkedBox = Crash.box(at.X, at.Z, fwd.X, fwd.Z, 7.5, 3.25)
@@ -186,7 +189,7 @@ for k = 1, 30 * 14 do
 		maxSpin = math.max(maxSpin, turn)
 		-- Never inside the parked car.
 		if parkedBox then
-			local h = Crash.hit(Crash.box(at.Position.X, at.Position.Z, at.ZVector.X, at.ZVector.Z, 6, 2.6), parkedBox)
+			local h = Crash.hit(Crashes._box(target.uid) or Crash.box(at.Position.X, at.Position.Z, at.ZVector.X, at.ZVector.Z, 6, 2.6), parkedBox)
 			if h and h.depth > 1 then
 				intoParked += 1
 			end
@@ -260,6 +263,55 @@ do
 	print(`  into a lamp post at 40 studs/s: deepest {string.format("%.2f", deepest)} studs in, now {string.format("%.1f", drv.vz)} studs/s`)
 	if deepest > 1.5 or drv.vz > 5 then
 		table.insert(problems, "the player's car drove into the lamp post")
+	end
+	drv = nil
+end
+-- A car parked at the kerb (client/CityProps marks them "Parked"): hit, it's shoved and stays
+-- where it stops.
+do
+	local here = Vector3.new(eye.X, d.y, eye.Z) + Vector3.new(60, 0, 400)
+	local m = roblox.Instance.new("Model")
+	m.Name = "ParkedCar"
+	m:SetAttribute("Parked", true)
+	local body = roblox.Instance.new("Part")
+	body.Anchored = true
+	body.CanCollide = true
+	body.Size = Vector3.new(6, 4.5, 14)
+	body.CFrame = CFrame.new(here + Vector3.new(0, 2.25, 0))
+	body.Parent = m
+	m.PrimaryPart = body
+	m.Parent = game.Workspace
+	table.insert(solidParts, body)
+	local start = m:GetPivot().Position
+	drv = { x = here.X + 1.5, z = here.Z - 30, fx = 0, fz = 1, vx = 0, vz = 50 }
+	local deepest = 0
+	for k = 1, 30 * 5 do
+		step()
+		if k > 40 then
+			drv.vx *= 0.8
+			drv.vz *= 0.8
+		end
+		local at = m:GetPivot().Position
+		local h = Crash.hit(Crash.box(drv.x, drv.z, drv.fx, drv.fz, HL, HW), Crash.box(at.X, at.Z, 0, 1, 6.5, 2.8))
+		if h then
+			deepest = math.max(deepest, h.depth)
+		end
+	end
+	local moved = (m:GetPivot().Position - start).Magnitude
+	local rest = m:GetPivot().Position
+	for _ = 1, 30 * 6 do
+		step()
+	end
+	local after = (m:GetPivot().Position - rest).Magnitude
+	print(`  parked car hit at 50 studs/s: shoved {string.format("%.1f", moved)} studs, deepest {string.format("%.2f", deepest)} in; moved {string.format("%.1f", after)} studs in the 6 s after (stays put)`)
+	if moved < 4 then
+		table.insert(problems, "the parked car wasn't shoved")
+	end
+	if deepest > 1.5 then
+		table.insert(problems, "the player's car sank into the parked car")
+	end
+	if after > 0.5 then
+		table.insert(problems, "the parked car didn't stay where it stopped")
 	end
 	drv = nil
 end

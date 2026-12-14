@@ -61,6 +61,7 @@ type Knock = {
 	rest: number, -- seconds it's been sitting still
 	age: number,
 	pinned: number, -- seconds left that it's jammed against something solid (it won't be pushed in)
+	parked: boolean, -- a car parked at the kerb (client/CityProps): it stays wherever it comes to rest
 }
 
 -- A car taking part in this frame's hits: the player's own, or another player's.
@@ -217,6 +218,7 @@ local function knock(key: string, model: Model, s: Shape, cf: CFrame, body: Cras
 			rest = 0,
 			age = 0,
 			pinned = 0,
+			parked = false,
 		}
 		knocked[key] = k
 	end
@@ -245,10 +247,73 @@ local function knockBox(k: Knock): Crash.Box
 	return boxOf(k.shape, CFrame.new(k.pos) * k.rot, sc)
 end
 
+-- The parked car (client/CityProps marks them "Parked") a part belongs to, if any.
+local function parkedOf(p: Instance): Model?
+	local a = p.Parent
+	while a and a ~= workspace do
+		if a:IsA("Model") and a:GetAttribute("Parked") == true then
+			return a
+		end
+		a = a.Parent
+	end
+	return nil
+end
+
+local nextParked = 0
+
+-- A parked car something has run into: from now on it's moved here like a knocked car (its parts
+-- stop being solid, so Crashes alone decides where it goes), and it stays wherever it stops.
+local function wake(m: Model): Knock?
+	local id = m:GetAttribute("CrashId")
+	if type(id) ~= "number" then
+		nextParked += 1
+		id = nextParked
+		m:SetAttribute("CrashId", id)
+	end
+	local key = `parked:{id}`
+	local k = knocked[key]
+	if k then
+		return k
+	end
+	local cf = m:GetPivot()
+	local s = shapeOf(m, cf)
+	if not s then
+		return nil
+	end
+	local mass, spin = massOf(s, m:GetScale())
+	local look = cf.ZVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	local turn = if flat.Magnitude > 1e-3 then CFrame.lookAt(Vector3.zero, -flat.Unit) else CFrame.new()
+	local fresh: Knock = {
+		model = m,
+		shape = s,
+		pos = cf.Position,
+		rot = turn.Rotation,
+		h = 0,
+		vy = 0,
+		body = { vx = 0, vz = 0, w = 0, m = mass, i = spin },
+		roll = 0,
+		rollV = 0,
+		rest = 0,
+		age = 0,
+		pinned = 0,
+		parked = true,
+	}
+	knocked[key] = fresh
+	traffic[m] = true
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CanCollide = false
+			d.CanQuery = false
+		end
+	end
+	return fresh
+end
+
 -- The solid things a car's box overlaps, standing taller than a kerb (a parked car, a lamp post, a
 -- hydrant, a wall), each part as a box. Ramps and anything tilted are left out (cars drive up
 -- those), and so are the ground, kerbs and the traffic.
-local function solids(box: Crash.Box, floor: number): { Crash.Box }
+local function solids(box: Crash.Box, floor: number): ({ Crash.Box }, { Model })
 	local o = overlap or OverlapParams.new()
 	overlap = o
 	o.FilterType = Enum.RaycastFilterType.Exclude
@@ -259,9 +324,18 @@ local function solids(box: Crash.Box, floor: number): { Crash.Box }
 	local cf = CFrame.lookAt(mid, mid + Vector3.new(box.fx, 0, box.fz))
 	local found = workspace:GetPartBoundsInBox(cf, Vector3.new(box.hw * 2 + 0.4, 2.2, box.hl * 2 + 0.4), o)
 	local out: { Crash.Box } = {}
+	local cars: { Model } = {}
 	for _, p in found do
 		local m = p:FindFirstAncestorOfClass("Model")
 		if m and traffic[m] then
+			continue
+		end
+		-- A parked car isn't a wall: it's shoved like any car (Crashes wakes it).
+		local car = parkedOf(p)
+		if car then
+			if not table.find(cars, car) then
+				table.insert(cars, car)
+			end
 			continue
 		end
 		-- Which of its sides stands upright (a lamp's pole is often a cylinder lying on its side,
@@ -289,16 +363,68 @@ local function solids(box: Crash.Box, floor: number): { Crash.Box }
 		end
 		table.insert(out, Crash.box(pc.X, pc.Z, f.X, f.Z, hl, hw))
 	end
-	return out
+	return out, cars
 end
 
 local STILL: Crash.Body = { vx = 0, vz = 0, w = 0, m = math.huge, i = math.huge }
+
+-- A driving car (the player's, or another player's) against a knocked or parked car: the bump,
+-- each taking their part of it (another player's car only pushes here).
+local function hitKnock(d: Driver, isMe: boolean, k: Knock)
+	local kb = knockBox(k)
+	if not near(d.at, kb.x, kb.z, NEAR) then
+		return
+	end
+	local hit = Crash.hit(d.box, kb)
+	if not hit then
+		return
+	end
+	local before = table.clone(d.body)
+	local pusher = if isMe then d.body else { vx = d.body.vx, vz = d.body.vz, w = 0, m = math.huge, i = math.huge }
+	-- Jammed against a wall or a parked car, it stops the player's car like they do.
+	local target = if k.pinned > 0 and isMe then table.clone(STILL) else k.body
+	local closing, slide = Crash.bump(d.box, pusher, kb, target, hit)
+	local back, on = Crash.apart(pusher.m, target.m, hit.depth)
+	k.pos += Vector3.new(hit.nx * on, 0, hit.nz * on)
+	k.rest = 0
+	if target == k.body and closing > 0 then
+		k.body.w += (math.random() * 2 - 1) * math.min(closing, 90) * 0.01
+		if closing > 40 and k.h <= 0 then
+			k.vy = math.min(18, (closing - 30) * 0.45)
+		end
+	end
+	if isMe then
+		takeHit(before, d.body, hit, back, nil)
+		felt(math.max(closing, slide * 0.35))
+	end
+end
+
+-- Two knocked (or parked) cars touching: they bump each other like any two cars.
+local function hitPair(k: Knock, o: Knock)
+	local kb, ob = knockBox(k), knockBox(o)
+	local hit = Crash.hit(kb, ob)
+	if hit then
+		Crash.bump(kb, k.body, ob, o.body, hit)
+		local back, on = Crash.apart(k.body.m, o.body.m, hit.depth)
+		k.pos -= Vector3.new(hit.nx * back, 0, hit.nz * back)
+		o.pos += Vector3.new(hit.nx * on, 0, hit.nz * on)
+		o.rest = 0
+	end
+end
 
 -- Out of anything solid a knocked car has ended up against (parked cars, posts, walls): it stops
 -- there, bouncing off a little.
 local function unstick(k: Knock)
 	local kb = knockBox(k)
-	for _, w in solids(kb, k.pos.Y) do
+	local walls, cars = solids(kb, k.pos.Y)
+	for _, m in cars do
+		local o = wake(m)
+		if o and o ~= k then
+			hitPair(k, o)
+		end
+	end
+	kb = knockBox(k)
+	for _, w in walls do
 		local hit = Crash.hit(kb, w)
 		if hit then
 			Crash.bump(kb, k.body, w, table.clone(STILL), hit, 0.2)
@@ -363,7 +489,14 @@ local function prepare(dt: number)
 		-- Parked cars, lamp posts, hydrants and walls: it stops against them instead of driving into
 		-- them (off the stunt park's ramps and loop, which carry the car themselves).
 		if CarDrive.hooks == nil then
-			for _, w in solids(mine.box, mine.floor) do
+			local walls, cars = solids(mine.box, mine.floor)
+			for _, m in cars do
+				local k = wake(m)
+				if k then
+					hitKnock(mine, true, k)
+				end
+			end
+			for _, w in walls do
 				local hit = Crash.hit(mine.box, w)
 				if hit then
 					local before = table.clone(mine.body)
@@ -426,54 +559,30 @@ local function prepare(dt: number)
 			k.rest = 0
 		end
 		-- The player, or another player, running into it again.
-		local kb = knockBox(k)
-		local function against(d: Driver, isMe: boolean)
-			if not near(d.at, kb.x, kb.z, NEAR) then
-				return
-			end
-			local hit = Crash.hit(d.box, kb)
-			if not hit then
-				return
-			end
-			local before = table.clone(d.body)
-			local pusher = if isMe then d.body else { vx = d.body.vx, vz = d.body.vz, w = 0, m = math.huge, i = math.huge }
-			-- Jammed against a wall or a parked car, it stops the player's car like they do.
-			local target = if k.pinned > 0 and isMe then table.clone(STILL) else b
-			local closing, slide = Crash.bump(d.box, pusher, kb, target, hit)
-			local ma, mb = pusher.m, target.m
-			local back, on = Crash.apart(ma, mb, hit.depth)
-			k.pos += Vector3.new(hit.nx * on, 0, hit.nz * on)
-			k.rest = 0
-			if isMe then
-				takeHit(before, d.body, hit, back, nil)
-				felt(math.max(closing, slide * 0.35))
-			end
-			kb = knockBox(k)
-		end
 		if me then
-			against(me, true)
+			hitKnock(me, true, k)
 		end
 		for _, o in others do
-			against(o, false)
+			hitKnock(o, false, k)
 		end
-		-- Other knocked cars: they bump each other like any two cars.
-		for key2, o in knocked do
-			if key2 == key or not near(o.pos, kb.x, kb.z, NEAR) then
-				continue
+		-- (A parked car that's come to rest again just sits there until something hits it.)
+		local still = k.parked and k.rest > 1 and k.h <= 0 and math.abs(k.rollV) < 0.05
+		if not still then
+			local kb = knockBox(k)
+			-- Other knocked cars: they bump each other like any two cars.
+			for key2, o in knocked do
+				if key2 ~= key and near(o.pos, kb.x, kb.z, NEAR) then
+					hitPair(k, o)
+				end
 			end
-			local ob = knockBox(o)
-			local hit = Crash.hit(kb, ob)
-			if hit then
-				Crash.bump(kb, b, ob, o.body, hit)
-				local back, on = Crash.apart(b.m, o.body.m, hit.depth)
-				k.pos -= Vector3.new(hit.nx * back, 0, hit.nz * back)
-				o.pos += Vector3.new(hit.nx * on, 0, hit.nz * on)
-				o.rest = 0
-				kb = knockBox(k)
+			-- Last, anything solid it's ended up against (parked cars, posts, walls): out of it,
+			-- always.
+			unstick(k)
+			if k.parked and k.model.Parent then
+				-- Nobody else draws a parked car: it's moved here.
+				k.model:PivotTo(drawn(k))
 			end
 		end
-		-- Last, anything solid it's ended up against (parked cars, posts, walls): out of it, always.
-		unstick(k)
 		k.pinned = math.max(0, k.pinned - dt)
 		if not k.model.Parent then
 			knocked[key] = nil
@@ -625,6 +734,7 @@ function Crashes.car(key: string, model: Model, at: CFrame, home: CFrame, dt: nu
 			local back, on = Crash.apart(o.body.m, m, hit.depth)
 			o.pos -= Vector3.new(hit.nx * back, 0, hit.nz * back)
 			o.rest = 0
+			unstick(o)
 			knock(key, model, s, at, body, closing, hit, on)
 			unstick(knocked[key])
 			return drawn(knocked[key]), false
@@ -635,6 +745,10 @@ end
 
 -- For the emulator (tools/emulate/crash.luau): a stand-in for the player's car, and the next frame.
 Crashes._driver = nil :: (() -> Driver?)?
+function Crashes._box(key: string): Crash.Box?
+	local k = knocked[key]
+	return if k then knockBox(k) else nil
+end
 function Crashes._tick()
 	frame += 1
 end
