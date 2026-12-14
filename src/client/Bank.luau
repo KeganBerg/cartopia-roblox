@@ -76,6 +76,24 @@ local Motion = require(script.Parent.Motion) :: any
 local function nextPhase(): number
 	return os.clock() % 4.2
 end
+-- The art's float: every card's art rises and settles together on one clock (Kegan's "in sync"
+-- rule) in one eased move, BOB_PX up and back every BOB_PERIOD seconds, like a Roblox shop's
+-- icons (Kegan, 2026-12-14: "one fluid motion, no jitters"). Roblox draws an upright GuiObject
+-- at whole pixels, so the old 3 px bob stepped a pixel at a time ("choppy"); anything with a
+-- Rotation is drawn where it really is, so the moving pieces get a tilt too small to see and
+-- glide between pixels instead.
+local BOB_PX, BOB_PERIOD, SUBPIXEL_TILT = 8, 1.6, 0.01
+local function bobAt(now: number): number
+	-- (Centred on where the art was laid out, BOB_PX/2 either way, so it keeps clear of the stage edges.)
+	return BOB_PX * 0.5 * math.cos(now * 2 * math.pi / BOB_PERIOD)
+end
+local function glide(g: GuiObject)
+	for _, d in { g, table.unpack(g:GetDescendants()) } do
+		if d:IsA("GuiObject") and d.Rotation == 0 then
+			d.Rotation = SUBPIXEL_TILT
+		end
+	end
+end
 local function alive(stageF: GuiObject, holder: GuiObject)
 	local glow = holder:FindFirstChild("Glow") :: GuiObject?
 	local rays: { GuiObject } = {}
@@ -98,15 +116,15 @@ local function alive(stageF: GuiObject, holder: GuiObject)
 			local k = 1 + 0.08 * math.sin((t + seed) * 2.2)
 			glow.Size = UDim2.fromOffset(110 * k, 110 * k)
 		end
+		local off = bobAt(os.clock())
 		for _, c in stageF:GetChildren() do
 			if c:IsA("GuiObject") and (c:IsA("ImageLabel") or c:IsA("ViewportFrame") or c:GetAttribute("Bob")) then
 				local b = base[c]
 				if not b then
 					b = c.Position
 					base[c] = b
+					glide(c)
 				end
-				-- (Each piece on its own beat, so a pile shimmers rather than moving as one block.)
-				local off = math.sin((t + seed) * 2 + b.X.Offset * 0.05) * 3
 				c.Position = UDim2.new(b.X.Scale, b.X.Offset, b.Y.Scale, b.Y.Offset + off)
 			end
 		end
