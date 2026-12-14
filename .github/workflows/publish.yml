@@ -1,7 +1,7 @@
 # Keeps the live Roblox game in step with both repos:
 #   - a push to this repo's main branch
 #   - a check of the web game every 15 minutes, which publishes only if its game data changed
-#   - a manual run from the Actions tab
+#   - a manual run from the Actions tab, or from publish-watchdog.yml when main isn't live yet
 # Each run converts the web game's src/game code to Luau (tools/transpile) and its 3D models to
 # Roblox parts and meshes (tools/models, uploading new meshes), re-records the golden
 # data the tests compare against, runs the tests, builds the place with Rojo
@@ -162,19 +162,32 @@ jobs:
           API_KEY: ${{ secrets.ROBLOX_API_KEY }}
           UNIVERSE: ${{ vars.ROBLOX_UNIVERSE_ID || '10771588518' }}
           PLACE: ${{ vars.ROBLOX_PLACE_ID || '82604390904451' }}
+        # Roblox keeps answering "server is busy" while the place is open in Studio, sometimes for
+        # most of an hour, so this keeps trying for up to an hour before it gives up. If it still
+        # gives up, publish-watchdog.yml starts a fresh publish, so main never stays unpublished.
+        timeout-minutes: 80
         run: |
-          # Roblox answers 409 "server is busy" now and then, so try a few times before giving up.
-          for attempt in 1 2 3 4 5; do
+          start=$(date +%s); wait=60; attempt=0
+          while :; do
+            attempt=$((attempt + 1))
             code=$(curl -sS -o response.txt -w '%{http_code}' -X POST \
               "https://apis.roblox.com/universes/v1/$UNIVERSE/places/$PLACE/versions?versionType=Published" \
               -H "x-api-key: $API_KEY" \
               -H "Content-Type: application/octet-stream" \
-              --data-binary @Cartopia.rbxl)
-            # (It now also says "Server is busy" as a 400: that's worth another try too.)
+              --data-binary @Cartopia.rbxl) || code=000
+            # (It sometimes says "Server is busy" as a 400: that's worth another try too.)
             if [ "$code" = 400 ] && grep -qi "busy" response.txt; then code=409; fi
-            case "$code" in 409|429|5??) echo "Roblox answered $code, retrying in a minute"; sleep 60 ;; *) break ;; esac
+            case "$code" in 409|429|5??|000) ;; *) break ;; esac
+            elapsed=$(( $(date +%s) - start ))
+            if [ $((elapsed + wait)) -gt 3600 ]; then
+              echo "::warning title=Roblox still busy::Tried $attempt times over $((elapsed / 60)) min; the watchdog will start a fresh publish"
+              break
+            fi
+            echo "Attempt $attempt: Roblox answered $code ($(head -c 200 response.txt)), trying again in ${wait}s"
+            sleep $wait
+            wait=$(( wait * 3 / 2 )); if [ $wait -gt 300 ]; then wait=300; fi
           done
           # Roblox's answer goes in an annotation, so it shows on the run page without opening logs.
           if [ "$code" != 200 ]; then echo "::error title=Roblox refused the publish::HTTP $code $(head -c 500 response.txt)"; exit 1; fi
-          echo "::notice title=Published to Roblox::$(cat response.txt)"
+          echo "::notice title=Published to Roblox::attempt $attempt: $(cat response.txt)"
           git tag -f published && git push -qf origin published
