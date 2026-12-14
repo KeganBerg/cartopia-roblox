@@ -27,6 +27,7 @@ local DayNight = require(script.Parent.DayNight) :: any
 local CarDrive = require(script.Parent.CarDrive) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local RatJoe = require(script.Parent.RatJoe) :: any
+local RacewayHud = require(script.Parent.RacewayHud) :: any
 
 local SewerClient = {}
 
@@ -981,11 +982,44 @@ function SewerClient.start()
 					arenaFolder = nil
 				end
 			end
+			-- A safety net: anyone who ever drops out of the tunnels (between the maze and the
+			-- cistern, or under the cistern) is put back on their feet: in the cistern on its lift
+			-- deck, up in the maze in the middle of the nearest tunnel.
+			if Layout.inside(p.X, p.Y, p.Z, 8) then
+				local feet = p.Y - 3
+				local underMaze = feet < Layout.FLOOR - 5 and feet > Layout.ARENA_Y + Layout.ARENA_H + 1
+				local underArena = feet < Layout.ARENA_Y - 8
+				if underMaze or underArena then
+					local to: Vector3
+					if underArena and step >= 5 then
+						local d = Layout.ARENA_LIFT
+						to = Vector3.new(d.x, d.y, d.z)
+					else
+						local fi, fj = Layout.toCell(p.X, p.Z)
+						local ci = math.clamp(math.floor(fi + 0.5), 0, Layout.N - 1)
+						local cj = math.clamp(math.floor(fj + 0.5), 0, Layout.N - 1)
+						local hi = Layout.HEART
+						if ci >= hi[1] and ci <= hi[2] and cj >= hi[1] and cj <= hi[2] then
+							local a = Layout.ARRIVE
+							to = Vector3.new(a.x, a.y, a.z)
+						else
+							local x, z = Layout.cellWorld(ci, cj)
+							to = Vector3.new(x, Layout.FLOOR + 3, z)
+						end
+					end
+					local character = player.Character
+					if character then
+						character:PivotTo(CFrame.new(to + Vector3.new(0, 3, 0)) * character:GetPivot().Rotation)
+						root.AssemblyLinearVelocity = Vector3.zero
+					end
+				end
+			end
 			-- Light and echo underground.
 			local nowInside = Layout.inside(p.X, p.Y, p.Z)
 			local nowArena = nowInside and Layout.inArena(p.X, p.Y, p.Z)
 			if nowInside ~= inside or nowArena ~= inArena then
 				inside, inArena = nowInside, nowArena
+				RacewayHud.setUnderground(inside)
 				if inside then
 					DayNight.setIndoor(if inArena then ARENA_LIGHT else INDOOR)
 					if reverbKept == nil then

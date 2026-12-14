@@ -26,6 +26,7 @@ local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Ui = require(script.Parent.Ui) :: any
 local CarDrive = require(script.Parent.CarDrive) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
+local RacewayHud = require(script.Parent.RacewayHud) :: any
 
 local RatJoe = {}
 
@@ -40,7 +41,7 @@ local beaten = false -- beaten since you joined (the vault stays open)
 local fighting = false
 local hits = 0
 local nextThrow = 0
-local gui: ScreenGui? = nil
+local barHome: Instance? = nil
 local bar: Frame? = nil
 local fill: Frame? = nil
 local conn: RBXScriptConnection? = nil
@@ -504,42 +505,32 @@ end
 
 -- ---- The screen: Joe's health ------------------------------------------------------------------
 
+-- Joe's health: a card at the top of the HUD's top-centre stack (client/RacewayHud.layout puts the
+-- Side Quest cards and the Grand Prix banner under it, so nothing up there overlaps).
 local function screen()
-	local g = Instance.new("ScreenGui")
-	g.Name = "RatJoe"
-	g.ResetOnSpawn = false
-	g.DisplayOrder = 5
-	g.Enabled = false
-	local holder = Instance.new("Frame")
-	holder.AnchorPoint = Vector2.new(0.5, 0)
-	holder.Position = UDim2.new(0.5, 0, 0, 58)
-	holder.Size = UDim2.fromOffset(340, 58)
-	holder.BackgroundTransparency = 1
-	holder.Parent = g
-	local title = Ui.text({ Text = Joe.NAME, TextSize = 26, TextColor3 = Color3.fromHex("#ffd23f"), Size = UDim2.new(1, 0, 0, 28), Parent = holder })
-	title.FontFace = Ui.TITLE
-	local back = Instance.new("Frame")
-	back.Position = UDim2.fromOffset(0, 32)
-	back.Size = UDim2.new(1, 0, 0, 20)
-	back.BackgroundColor3 = Color3.fromHex("#1b1b24")
-	back.BorderSizePixel = 0
-	back.Parent = holder
-	Ui.corner(10).Parent = back
-	Ui.stroke(3, Color3.fromHex("#0d0d12")).Parent = back
-	local f = Instance.new("Frame")
-	f.Size = UDim2.fromScale(1, 1)
-	f.BackgroundColor3 = Color3.new(1, 1, 1)
-	f.BorderSizePixel = 0
-	f.Parent = back
-	Ui.corner(10).Parent = f
-	local grad = Instance.new("UIGradient")
-	grad.Rotation = 90
-	grad.Color = ColorSequence.new(Color3.fromHex("#ff6b5a"), Color3.fromHex("#c62828"))
-	grad.Parent = f
-	g.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-	gui = g
-	bar = holder
+	local hud = Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("Cartopia")
+	local hudRoot = hud:WaitForChild("Root") :: Frame
+	local shadow, face = Ui.shadowed({ Name = "RatJoeBar", ZIndex = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 124), Size = UDim2.fromOffset(360, 74) }, { radius = 14, stroke = 2.5, drop = 3, colors = "navy" })
+	Ui.text({ Text = Joe.NAME, TextSize = 24, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -28, 0, 28), TextColor3 = Color3.fromHex("#ffd23f"), Stroke = 2, Shadow = 2, ZIndex = 21, Parent = face })
+	local back = Ui.new("Frame", { Position = UDim2.fromOffset(16, 40), Size = UDim2.new(1, -32, 0, 20), BackgroundColor3 = Color3.fromHex("#1b1b24"), BorderSizePixel = 0, ZIndex = 21, Parent = face }, { Ui.corner(10), Ui.stroke(3, Color3.fromHex("#0d0d12")) })
+	local f = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 22, Parent = back }, { Ui.corner(10) })
+	Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromHex("#ff6b5a"), Color3.fromHex("#c62828")), Parent = f })
+	barHome = hudRoot
+	bar = shadow
 	fill = f
+end
+
+-- Shows or hides the card (in the stack only while it's up).
+local function showBar(on: boolean)
+	local b = bar
+	if not b then
+		return
+	end
+	local want = if on then barHome else nil
+	if b.Parent ~= want then
+		b.Parent = want
+		RacewayHud.layout()
+	end
 end
 
 local function showHealth()
@@ -662,10 +653,7 @@ local function step(dt: number)
 	end
 	-- The fight runs while you're in your car, in the hall.
 	local driving = CarDrive.isActive()
-	local g = gui
-	if g then
-		g.Enabled = fighting or (fleeing >= 0 and fleeing < 3)
-	end
+	showBar(fighting or (fleeing >= 0 and fleeing < 3))
 	if fighting and driving and p then
 		if now >= nextThrow then
 			throwBags(now)
@@ -805,7 +793,7 @@ function RatJoe.build(f: Folder, helpers: any)
 		-- Stood on his heap at once (the parts start at the world's middle until posed).
 		pose(os.clock(), 0)
 	end
-	if not gui then
+	if not bar then
 		screen()
 	end
 	if conn then
@@ -863,9 +851,7 @@ function RatJoe.leave()
 	lid = nil
 	flash = nil
 	root = nil
-	if gui then
-		gui.Enabled = false
-	end
+	showBar(false)
 end
 
 return RatJoe

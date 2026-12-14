@@ -183,22 +183,51 @@ end
 local tracker: Frame? = nil
 local banner: Frame? = nil
 
--- The tracker: the quest's name in gold over its next step.
-local function showTracker(root: Frame, name: string?, text: string?)
+-- The tracker: the quest's name in gold over its next step for a few seconds (when its step
+-- changes, or when tapped), then just a one-line pill with the name; tap it to see the step again.
+-- Only near where the quest's next step is (Kegan, 2026-12-14: not out in the farmland for a quest
+-- under Meridian), never with a menu open or in a race.
+local TRACK_NEAR = 900 -- studs (flat) from the next spot that the tracker shows within
+local OPEN_SECS = 8
+local shownKey = ""
+local function showTracker(root: Frame, name: string?, text: string?, compact: boolean?, onTap: (() -> ())?)
+	local key = if name and text then `{name}|{text}|{compact}` else ""
+	if key == shownKey and (tracker ~= nil) == (key ~= "") then
+		return
+	end
+	shownKey = key
 	if tracker then
 		tracker:Destroy()
 		tracker = nil
 	end
 	if not name or not text or RaceLock.active() or (banner and banner.Parent) then
+		shownKey = ""
 		layout()
 		return
 	end
-	local inner = CARD_W - PAD * 2
-	local bodyH = wrapHeight(text, 15, Ui.BODY_ENUM, inner)
-	local h = 33 + bodyH + 10
-	local shadow, face = Ui.shadowed({ Name = "SideQuestTracker", ZIndex = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 124), Size = UDim2.fromOffset(CARD_W, h), Parent = root }, { radius = 14, stroke = 2.5, drop = 3, colors = "navy" })
-	Ui.text({ Text = `📜 {name}`, TextSize = 17, Position = UDim2.fromOffset(PAD, 7), Size = UDim2.new(1, -PAD * 2, 0, 22), TextColor3 = Color3.fromHex("#ffd23f"), TextTruncate = Enum.TextTruncate.AtEnd, Shadow = 2, ZIndex = 21, Parent = face })
-	Ui.text({ Text = text, TextSize = 15, Body = true, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(PAD, 33), Size = UDim2.new(1, -PAD * 2, 0, bodyH), ZIndex = 21, Parent = face })
+	local shadow, face
+	if compact then
+		local words = `📜 {name}`
+		local w = math.min(CARD_W, Ui.textWidth(words, 17) + PAD * 2 + 6)
+		shadow, face = Ui.shadowed({ Name = "SideQuestTracker", ZIndex = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 124), Size = UDim2.fromOffset(w, 36), Parent = root }, { radius = 18, stroke = 2.5, drop = 3, colors = "navy", class = "TextButton" })
+		Ui.text({ Text = words, TextSize = 17, Position = UDim2.fromOffset(PAD, 0), Size = UDim2.new(1, -PAD * 2, 1, -3), TextColor3 = Color3.fromHex("#ffd23f"), TextTruncate = Enum.TextTruncate.AtEnd, Shadow = 2, ZIndex = 21, Parent = face })
+	else
+		local inner = CARD_W - PAD * 2
+		local bodyH = wrapHeight(text, 15, Ui.BODY_ENUM, inner)
+		local h = 33 + bodyH + 10
+		shadow, face = Ui.shadowed({ Name = "SideQuestTracker", ZIndex = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 124), Size = UDim2.fromOffset(CARD_W, h), Parent = root }, { radius = 14, stroke = 2.5, drop = 3, colors = "navy", class = "TextButton" })
+		Ui.text({ Text = `📜 {name}`, TextSize = 17, Position = UDim2.fromOffset(PAD, 7), Size = UDim2.new(1, -PAD * 2, 0, 22), TextColor3 = Color3.fromHex("#ffd23f"), TextTruncate = Enum.TextTruncate.AtEnd, Shadow = 2, ZIndex = 21, Parent = face })
+		Ui.text({ Text = text, TextSize = 15, Body = true, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(PAD, 33), Size = UDim2.new(1, -PAD * 2, 0, bodyH), ZIndex = 21, Parent = face })
+	end
+	if face:IsA("GuiButton") then
+		face.AutoButtonColor = false
+		face.Text = ""
+		face.Activated:Connect(function()
+			if onTap then
+				onTap()
+			end
+		end)
+	end
 	tracker = shadow
 	layout()
 end
@@ -308,12 +337,55 @@ function SideQuests.start()
 			end
 		end
 
-		local function refreshTracker()
+		local openUntil = 0
+		local openKey = ""
+		local refreshTracker: () -> ()
+		local function tapped()
+			openUntil = os.clock() + OPEN_SECS
+			refreshTracker()
+		end
+		-- (The HUD's menus put their overlay, "Panel", in its Root: Ui.panel; a few in the ScreenGui.)
+		local hudGui = root:FindFirstAncestorOfClass("ScreenGui")
+		refreshTracker = function()
 			local q = latest and Quests.byId[latest]
 			local step = q and progress[q.id] or 0
 			local text = q and Quests.hint(q, step)
-			showTracker(root, q and q.name, text)
+			if not q or not text then
+				showTracker(root, nil, nil)
+				return
+			end
+			-- Near its next spot (or giver) only.
+			local spot = if step <= #q.steps then q.steps[step] else q.giver
+			local character = player.Character
+			local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local near = false
+			if spot and hrp then
+				near = Vector2.new(hrp.Position.X - spot.x, hrp.Position.Z - spot.z).Magnitude < TRACK_NEAR
+			end
+			local menu = root:FindFirstChild("Panel") ~= nil or (hudGui ~= nil and hudGui:FindFirstChild("Panel") ~= nil)
+			if not near or menu then
+				-- (Coming back near it, or out of the menu, opens it again.)
+				if not near then
+					openKey = ""
+				end
+				showTracker(root, nil, nil)
+				return
+			end
+			-- A new step (or coming near it) opens it for a few seconds.
+			local k = `{q.id}|{step}`
+			if k ~= openKey then
+				openKey = k
+				openUntil = os.clock() + OPEN_SECS
+			end
+			showTracker(root, q.name, text, os.clock() > openUntil, tapped)
 		end
+		-- Coming and going (near it, a menu, the open card shrinking): looked at twice a second.
+		task.spawn(function()
+			while true do
+				task.wait(0.5)
+				refreshTracker()
+			end
+		end)
 
 		local function read()
 			progress = Quests.decode(player:GetAttribute("SideQuests") :: string?)
