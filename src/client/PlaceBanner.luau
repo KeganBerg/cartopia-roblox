@@ -92,36 +92,47 @@ function PlaceBanner.show(title: string, sub: string?, icon: string?, secret: bo
 		Parent = screen(),
 	})
 	current = holder
-	-- A soft dark glow behind the words: thin layers, each fading out to both sides, the shorter
-	-- ones stacked over the middle, so it darkens smoothly towards the centre with no edge.
+	-- A soft dark glow behind the words, smooth both ways (Kegan, 2026-12-14: "Make grey smoother
+	-- and less blocky"; no hard lines): 3-pixel strips from top to bottom, each fading out to its
+	-- ends, darkest in the middle row and easing to nothing at the top and bottom, a touch narrower
+	-- there so the glow is an oval. Strips sit edge to edge on whole pixels (no seams), and each
+	-- one's darkness differs from its neighbour's by too little to see, so there are no bands.
 	local vw = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize.X or 1280
 	local glows: { Frame } = {}
-	local LAYERS = 12
-	local GLOW = 0.95 -- each layer's own see-through
-	for k = 1, LAYERS do
-		local f = k / LAYERS
-		local layer = Ui.new("Frame", {
+	local weights: { number } = {}
+	local DARK = 0.5 -- the middle's darkness (0 = none, 1 = solid)
+	local STRIP = 3
+	local glowH = math.floor(holder.Size.Y.Offset * 1.3 / STRIP + 0.5) * STRIP
+	local strips = glowH // STRIP
+	local wide = math.min(980, vw * 0.95)
+	local fadeEnds = {}
+	for k = 0, 19 do
+		local x = k / 19
+		-- Transparency along a strip: clear through the middle, easing (smoothstep) to nothing at
+		-- both ends; 20 points (Roblox's most) so the straight runs between them don't show.
+		local d = math.clamp((math.abs(x - 0.5) * 2 - 0.12) / 0.88, 0, 1)
+		local e = d * d * (3 - 2 * d)
+		table.insert(fadeEnds, NumberSequenceKeypoint.new(x, e))
+	end
+	local fade = NumberSequence.new(fadeEnds)
+	for k = 0, strips - 1 do
+		local t = ((k + 0.5) / strips) * 2 - 1 -- -1 at the top, 1 at the bottom
+		local w = (1 - t * t)
+		local weight = w ^ 1.5 -- eases to nothing at the top and bottom
+		local strip = Ui.new("Frame", {
 			Name = "Glow",
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.new(0, math.min(980, vw * 0.95) * (1 - 0.35 * f), 1.25 - f, 0),
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0.5, -glowH / 2 + k * STRIP),
+			Size = UDim2.fromOffset(math.floor(wide * (0.62 + 0.38 * math.sqrt(w)) + 0.5), STRIP),
 			BackgroundColor3 = Color3.fromHex("#0b1a33"),
-			BackgroundTransparency = GLOW,
+			BackgroundTransparency = 1 - DARK * weight,
 			BorderSizePixel = 0,
 			Parent = holder,
 		})
-		Ui.new("UIGradient", {
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 1),
-				NumberSequenceKeypoint.new(0.3, 0.35),
-				NumberSequenceKeypoint.new(0.5, 0),
-				NumberSequenceKeypoint.new(0.7, 0.35),
-				NumberSequenceKeypoint.new(1, 1),
-			}),
-			Parent = layer,
-		})
-		Ui.corner(999).Parent = layer
-		table.insert(glows, layer)
+		Ui.new("UIGradient", { Transparency = fade, Parent = strip })
+		strip:SetAttribute("Full", 1 - DARK * weight) -- (its look once faded in: previews)
+		table.insert(glows, strip)
+		table.insert(weights, weight)
 	end
 	local list = Ui.new("Frame", { Name = "Words", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = holder })
 	Ui.new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 2), Parent = list })
@@ -171,8 +182,8 @@ function PlaceBanner.show(title: string, sub: string?, icon: string?, secret: bo
 				l.Transparency = a
 			end
 		end
-		for _, g in glows do
-			g.BackgroundTransparency = GLOW + (1 - GLOW) * a
+		for k, g in glows do
+			g.BackgroundTransparency = 1 - DARK * weights[k] * (1 - a)
 		end
 	end
 	alpha(1)
