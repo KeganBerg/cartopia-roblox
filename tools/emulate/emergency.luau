@@ -35,6 +35,11 @@ pcall(roblox.implementMethod, "Camera", "WorldToViewportPoint", function(cam, p)
 	return Vector3.new(0, 0, 0), rel.Z < 0
 end)
 
+-- (No solid street props here: nothing to stop against.)
+pcall(roblox.implementMethod, "Workspace", "GetPartBoundsInBox", function()
+	return {}
+end)
+
 local emu = Emu.load(place)
 local game = emu.game
 local RS = game:GetService("ReplicatedStorage")
@@ -95,6 +100,7 @@ Crashes._driver = function()
 		box = Crash.box(drv.x, drv.z, drv.fx, drv.fz, HL, HW),
 		body = { vx = drv.vx, vz = drv.vz, w = 0, m = m, i = math.huge },
 		at = Vector3.new(drv.x, d.y, drv.z),
+		floor = d.y,
 	}
 end
 

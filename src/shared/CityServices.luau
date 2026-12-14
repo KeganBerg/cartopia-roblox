@@ -37,8 +37,9 @@ local LAYOUT: { [string]: { { any } } } = {
 	["-380,1"] = { { "cityhall", 2, 2, 20, 0, "+u" } },
 	-- Behind it: the hospital on the avenue, the police station beside it.
 	["-380,2"] = { { "hospital", 2, 2, 50, -55, "+u" }, { "police", 2, 1, 80, 95, "+u" } },
-	-- Behind the square: the fire station and the post office on the avenue, the bus depot out back.
-	["0,2"] = { { "firehouse", 2, 1, -80, -85, "-u" }, { "postoffice", 2, 1, -80, 85, "-u" }, { "busdepot", 2, 2, 60, 0, "+u" } },
+	-- Behind that, on the same avenue: the fire station and the post office, the bus depot out back.
+	-- (Behind the square is the Cartopia Raceway's arena, shared/Raceway.)
+	["-380,3"] = { { "firehouse", 2, 1, 80, -85, "+u" }, { "postoffice", 2, 1, 80, 85, "+u" }, { "busdepot", 2, 2, -60, 0, "-u" } },
 }
 CityServices.LAYOUT = LAYOUT
 

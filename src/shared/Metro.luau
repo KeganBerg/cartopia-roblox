@@ -257,7 +257,7 @@ end
 -- The civic blocks (shared/CityServices: City Hall, the fire and police stations, the hospital, the
 -- post office and the bus depot), by "<u line>,<j>": the block from that u street line, j-th from
 -- the city's front. No towers on them: their ground is left for those buildings.
-Metro.CIVIC = { ["-380,1"] = true, ["-380,2"] = true, ["0,2"] = true }
+Metro.CIVIC = { ["-380,1"] = true, ["-380,2"] = true, ["-380,3"] = true }
 
 local BLOCKS: { Block }? = nil
 local BY_IJ: { [number]: Block } = {}
