@@ -32,6 +32,10 @@ local PER_TICK = 40 -- built per check (spreads the work over a few frames)
 -- LOW_REACH (trees still read from down the street; hydrants and meters only up close).
 local MOST_LOW = 220
 local LOW_REACH = 450
+-- ... and at most this many parts in all (a suburb house is 45-150 parts, a hydrant 6), the
+-- nearest first; and the suburbs' houses and roadside shops only out to HOUSE_LOW.
+local PARTS_LOW = 1600
+local HOUSE_LOW = 320
 local SMALL_LOW = 200
 local SMALL = { ["prop:hydrant"] = true, ["prop:bin"] = true, ["prop:meter"] = true, ["prop:news"] = true, ["prop:planter"] = true, ["prop:bikes"] = true, ["prop:mail"] = true }
 local CAR_SCALE = 0.8 -- the size cars are driven at (server/Drive.SCALE)
@@ -42,7 +46,7 @@ local SOLID = { car = true, ["prop:lamp"] = true, ["prop:hydrant"] = true, ["pro
 
 -- box: a solid box cars stop at, { x, z, width, depth, top } in the model's frame (the suburbs'
 -- houses and shops, shared/MetroEdge: their meshes aren't solid).
-type Prop = { name: string, x: number, y: number, z: number, yaw: number, seed: number, scale: number, reach: number, box: { number }?, at: Vector3, model: Model? }
+type Prop = { name: string, x: number, y: number, z: number, yaw: number, seed: number, scale: number, reach: number, box: { number }?, at: Vector3, model: Model?, parts: number? }
 
 -- The everyday cars the roads' traffic uses (client/WorldLife's pool).
 local function carPool(): { any }
@@ -212,7 +216,7 @@ function CityProps.start()
 				if not low then
 					return q.reach
 				end
-				return math.min(q.reach, if SMALL[q.name] then SMALL_LOW else LOW_REACH)
+				return math.min(q.reach, if SMALL[q.name] then SMALL_LOW elseif q.box then HOUSE_LOW else LOW_REACH)
 			end
 			local cam = workspace.CurrentCamera
 			local character = Players.LocalPlayer.Character
@@ -258,12 +262,19 @@ function CityProps.start()
 				return a.d < b.d
 			end)
 			local made = 0
+			local partsNow = 0
+			for _, b in built do
+				partsNow += b.parts or 0
+			end
+			local partsMost = if low then PARTS_LOW else math.huge
 			for _, w in want do
 				if made >= PER_TICK then
 					break
 				end
-				if #built >= most then
-					-- Full: make room by dropping the furthest one built, if it's further than this.
+				-- Full (by count, or on a phone by parts): make room by dropping the furthest ones
+				-- built, if they're further than this.
+				local blocked = false
+				while #built >= most or partsNow >= partsMost do
 					local far, fi = -1, 0
 					for i, b in built do
 						local d = (b.at - p).Magnitude
@@ -271,7 +282,8 @@ function CityProps.start()
 							far, fi = d, i
 						end
 					end
-					if far <= w.d then
+					if fi == 0 or far <= w.d then
+						blocked = true
 						break
 					end
 					local b = built[fi]
@@ -279,14 +291,26 @@ function CityProps.start()
 						b.model:Destroy()
 						b.model = nil
 					end
+					partsNow -= b.parts or 0
 					table.remove(built, fi)
+				end
+				if blocked then
+					break
 				end
 				local m = build(w.prop, pool)
 				if m then
 					m.Parent = folder
 					-- (In with a short dissolve, not popping up on the sidewalk.)
 					FadeIn.show(m)
+					local n = 0
+					for _, d in m:GetDescendants() do
+						if d:IsA("BasePart") then
+							n += 1
+						end
+					end
 					w.prop.model = m
+					w.prop.parts = n
+					partsNow += n
 					table.insert(built, w.prop)
 					made += 1
 				end
