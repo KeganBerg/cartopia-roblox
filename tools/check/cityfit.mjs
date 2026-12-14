@@ -1,6 +1,9 @@
 // Catches city pieces that float or stick through each other in Meridian City and Downtown
 // Highvale (shared/Metro, shared/Downtown, shared/MetroEdge): a street-name blade hanging in the
-// air four studs off its pole (2026-12-14) or a sign pushed through a signal pole.
+// air four studs off its pole (2026-12-14) or a sign pushed through a signal pole. Also the shops'
+// furnishings (shared/Interiors), tower floors (shared/Floors) and farm props (shared/FarmProps),
+// each on its own floor: bottles in a fridge with no shelf, a monitor over its desk, a lantern with
+// nothing to hang from.
 //
 // Every piece is placed as client/Farmland places it (spot frame SINK under the street's top,
 // turned by the spot's yaw, then the piece's ry, rz, sail offset and rx) and checked two ways:
@@ -182,6 +185,36 @@ export function check(city) {
   return { items: items.length, floating: [...floating.values()], overlaps }
 }
 
+// A furnished room or a farm's props on its own: every piece must reach the floor (ground) through
+// pieces that touch. (Things hanging from a ceiling need their cord, chain or rod up to it.)
+export function checkRoom(room) {
+  const items = []
+  for (const p of room.pieces) {
+    if (!p.w || (p.t !== undefined && p.t >= 0.99)) continue
+    const b = box(place({ p: [0, 0, 0], R: I }, p), p)
+    b.meta = { src: room.name, n: p.n, text: p.text, ground: room.ground }
+    items.push(b)
+  }
+  const parent = items.map((_, i) => i)
+  const root = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i] } return i }
+  for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+    const A = items[i], B = items[j]
+    if (A.min[0] > B.max[0] + TOUCH || B.min[0] > A.max[0] + TOUCH || A.min[1] > B.max[1] + TOUCH || B.min[1] > A.max[1] + TOUCH || A.min[2] > B.max[2] + TOUCH || B.min[2] > A.max[2] + TOUCH) continue
+    if (root(i) === root(j)) continue
+    if (depth(A, B, -TOUCH) >= -TOUCH) parent[root(i)] = root(j)
+  }
+  const grounded = new Set()
+  items.forEach((o, i) => { if (o.min[1] <= room.ground + TOUCH) grounded.add(root(i)) })
+  const floating = new Map()
+  items.forEach((o, i) => {
+    if (grounded.has(root(i))) return
+    const list = floating.get(root(i)) || []
+    list.push(o)
+    floating.set(root(i), list)
+  })
+  return [...floating.values()]
+}
+
 const where = (o) => `${o.meta.src} (${o.c[0].toFixed(1)}, ${o.c[1].toFixed(1)}, ${o.c[2].toFixed(1)})`
 const label = (o) => (o.meta.text ? `${o.meta.n} "${o.meta.text}"` : o.meta.n)
 
@@ -189,7 +222,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   let bad = 0
   for (const season of process.argv[2] ? [process.argv[2]] : ['summer', 'winter']) {
     const json = execFileSync('luau', [join(ROOT, 'tools/check/citydump.luau'), '-a', season], { cwd: ROOT, maxBuffer: 1 << 30 }).toString()
-    const r = check(JSON.parse(json))
+    const city = JSON.parse(json)
+    const r = check(city)
+    for (const room of city.rooms) r.floating.push(...checkRoom(room))
     // Report each kind once with a few places, so one bad helper doesn't print hundreds of lines.
     const kinds = new Map()
     for (const group of r.floating) {
@@ -201,7 +236,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     for (const [names, groups] of kinds) {
       const g = groups[0]
       const low = g.reduce((a, o) => (o.min[1] < a.min[1] ? o : a))
-      const gap = low.meta.ground !== undefined ? ` (${(low.min[1] - low.meta.ground).toFixed(1)} studs over the street)` : ''
+      const gap = low.meta.ground !== undefined ? ` (${(low.min[1] - low.meta.ground).toFixed(1)} studs over the floor)` : ''
       console.error(`${season}: ${groups.length} floating ${names}, touching nothing that reaches the ground, e.g. ${label(low)} at ${where(low)}${gap}`)
       bad++
     }

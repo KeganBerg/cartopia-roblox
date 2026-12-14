@@ -254,6 +254,22 @@ end
 
 -- A glass-fronted cabinet against the back wall (a fridge, a flower cooler): its back, sides, top
 -- and base, hollow inside, so what's on show stands in it; the glass door is the caller's.
+-- Glass shelves across a cabinet (as cabinet() below), one just under each of ys (what stands
+-- on it: bottles, drinks, flowers), from its front to its back panel.
+-- A thin cord from the ceiling down to y (at a, b), for things that hang.
+local function cord(kit: Kit, a: number, y: number, b: number)
+	if kit.H - y > 0.05 then
+		kit:rod("Cord", a, (kit.H + y) / 2, b, kit.H - y, 0.08, "#212121").rz = HALF_PI
+	end
+end
+
+local function coolerShelves(kit: Kit, a: number, w: number, depth: number, ys: { number })
+	local b0 = kit.D - 0.6 - depth
+	for _, y in ys do
+		kit:box("CabinetShelf", a, y - 0.12, (b0 + kit.D - 1.2) / 2, w - 0.8, 0.12, kit.D - 1.2 - b0, "#cfd8dc", "Glass")
+	end
+end
+
 local function cabinet(kit: Kit, a: number, w: number, h: number, depth: number, c: string)
 	local b0 = kit.D - 0.6 - depth -- its front
 	kit:box("CabinetBack", a, 0, kit.D - 0.9, w, h, 0.6, c, "Metal", true)
@@ -286,6 +302,8 @@ FIT.deli = function(kit)
 	-- (Clear of the menu board at the right-hand end.)
 	local r0, r1 = -len / 2 + 1, len / 2 - 9
 	kit:rod("Rail", (r0 + r1) / 2, 10.5, D - 3, r1 - r0, 0.2, "#9e9e9e", "Metal")
+	cord(kit, r0 + 0.4, 10.6, D - 3)
+	cord(kit, r1 - 0.4, 10.6, D - 3)
 	for i = 0, 5 do
 		local a = r0 + 1 + i * (r1 - r0 - 2) / 5
 		kit:rod("Hanger", a, 10, D - 3, 1, 0.1, "#9e9e9e").rz = HALF_PI
@@ -342,6 +360,10 @@ FIT.ramen = function(kit)
 	for i = 0, 4 do
 		kit:box("Noren", W / 2 - 6 + i * 1.1, 9, D - 6.2, 1, 3.4, 0.1, if i % 2 == 0 then "#1a237e" else "#283593", "Fabric")
 	end
+	-- (On a rod hung from the ceiling.)
+	kit:rod("NorenRod", W / 2 - 6 + 2.2, 12.5, D - 6.2, 6, 0.15, "#5d4037", "Wood")
+	cord(kit, W / 2 - 6 - 0.5, 12.55, D - 6.2)
+	cord(kit, W / 2 - 6 + 4.9, 12.55, D - 6.2)
 	-- Red paper lanterns down the middle.
 	for i = 0, 3 do
 		local a = -W / 2 + 8 + i * (W - 16) / 3
@@ -401,6 +423,7 @@ FIT.gallery = function(kit)
 		local w = 5 + kit:r(i) * 2
 		picture(kit, a, 4.5, nil, nil, w, 4 + kit:r(i + 40) * 2, i * 7)
 		kit:box("Spot", a, 13.6, D - 3, 0.8, 0.8, 0.8, "#fff8e1", "Neon")
+		cord(kit, a, 14.4, D - 3)
 	end
 	for _, side in { -1, 1 } do
 		for i = 0, 1 do
@@ -494,6 +517,7 @@ FIT.sushi = function(kit)
 	for i = 0, 2 do
 		local a = -W / 3 + i * W / 3
 		kit:ball("Lantern", a, 12.4, D - 4, 1.6, "#fff3c4", "Neon")
+		cord(kit, a, 13.2, D - 4)
 	end
 end
 
@@ -526,7 +550,11 @@ FIT.juice = function(kit)
 	local side = (W - 6) / 2 - 4
 	if side > 3 then
 		for _, s in { -1, 1 } do
-			kit:box("Ledge", s * (4 + side / 2), 3.3, 1.6, side, 0.3, 2, "#fafafa", "Wood", true)
+			-- (Against the glass, on a leg at each end.)
+			kit:box("Ledge", s * (4 + side / 2), 3.3, 1.15, side, 0.3, 2, "#fafafa", "Wood", true)
+			for _, e in { -1, 1 } do
+				kit:box("LedgeLeg", s * (4 + side / 2) + e * (side / 2 - 0.4), 0, 1.6, 0.3, 3.3, 0.3, "#9e9e9e", "Metal")
+			end
 			for i = 0, math.floor(side / 3.4) - 1 do
 				stool(kit, s * (5.5 + i * 3.4), 3.9, "#fdd835", 0, -1)
 			end
@@ -714,6 +742,7 @@ FIT.florist = function(kit)
 	-- A cooler of roses, a workbench with wrapping paper and ribbon, hanging pots.
 	cabinet(kit, -W / 2 + 6, 8, 8, 2.8, "#eceff1")
 	kit:box("CoolerGlass", -W / 2 + 6, 0.5, D - 3.45, 7.4, 7, 0.1, "#e1f5fe", "Glass").t = 0.4
+	coolerShelves(kit, -W / 2 + 6, 8, 2.8, { 1.6, 1.6 + 2.4, 1.6 + 4.8 })
 	for r = 0, 2 do
 		for c = 0, 4 do
 			kit:ball("Rose", -W / 2 + 3.2 + c * 1.4, 1.6 + r * 2.4, D - 2.4, 0.8, if r == 1 then "#ffffff" else "#d81b60")
@@ -724,7 +753,7 @@ FIT.florist = function(kit)
 	kit:box("Ribbon", 1, 3.2, D - 6.6, 1, 0.3, 1, "#e53935")
 	for i = 0, 2 do
 		local a = -W / 4 + i * W / 4
-		kit:rod("Chain", a, 13.4, 14, 2.4, 0.1, "#757575").rz = HALF_PI
+		kit:rod("Chain", a, (12.2 + kit.H) / 2, 14, kit.H - 12.2, 0.1, "#757575").rz = HALF_PI
 		kit:pole("HangPot", a, 11, 14, 1.2, 1.6, "#a1887f")
 		kit:ball("Trail", a, 11.2, 14, 2.4, "#689f38", "Grass")
 	end
@@ -1031,6 +1060,10 @@ local function fittings(kit: Kit, info: any)
 	-- (Not in a tower's lobby: it never shuts.)
 	if info.label ~= "LOBBY" then
 		local open = kit:box("OpenSign", W / 2 - 5, 7.4, 0.7, 3.4, 1.4, 0.15, "#ff1744", "Neon")
+		-- (On two cords from the ceiling.)
+		for _, e in { -1, 1 } do
+			cord(kit, W / 2 - 5 + e * 1.5, 8.9, 0.85)
+		end
 		open.text = "OPEN"
 		open.tc = "#ffffff"
 		kit:box("OpenBack", W / 2 - 5, 7.3, 0.85, 3.8, 1.6, 0.1, "#212121")
@@ -1205,7 +1238,7 @@ MORE.gallery = function(kit)
 	kit:pole("VaseNeck", 0, 5.2, 20, 1, 0.6, "#1565c0", "Glass")
 	kit:rod("MobileBar", 0, 12.5, 13, 6, 0.08, "#212121", "Metal")
 	for k = 0, 4 do
-		kit:rod("MobileWire", -3 + k * 1.5, 13.6, 13, 2.2, 0.05, "#212121").rz = HALF_PI
+		kit:rod("MobileWire", -3 + k * 1.5, (12.5 + kit.H) / 2, 13, kit.H - 12.5, 0.05, "#212121").rz = HALF_PI
 		kit:pole("MobileDisc", -3 + k * 1.5, 11.6, 13, 0.1, 1.2, bright(kit, 120 + k)).rz = 0
 	end
 	-- A guest book on a stand, a leaflet rack.
@@ -1271,12 +1304,14 @@ MORE.sushi = function(kit)
 	-- A sake fridge, a noren over the kitchen, a hanging lantern string over the bar.
 	cabinet(kit, W / 2 - 12, 3.4, 7, 2.2, "#eceff1")
 	kit:box("FridgeDoor", W / 2 - 12, 0.4, D - 2.95, 3, 6.2, 0.1, "#e1f5fe", "Glass").t = 0.4
+	coolerShelves(kit, W / 2 - 12, 3.4, 2.2, { 0.6 + 2.1, 0.6 + 4.2 })
 	for r = 0, 2 do
 		for c = 0, 2 do
 			kit:pole("Bottle", W / 2 - 13 + c, 0.6 + r * 2.1, D - 2, 1.4, 0.45, if (r + c) % 2 == 0 then "#eceff1" else "#1b5e20", "Glass")
 		end
 	end
-	kit:rod("LanternString", 0, 13.2, 6, W - 4, 0.06, "#212121")
+	-- (From side wall to side wall.)
+	kit:rod("LanternString", 0, 13.2, 6, W - 0.7, 0.06, "#212121")
 	for k = 0, math.floor((W - 6) / 4) do
 		kit:ball("SmallLantern", -W / 2 + 3 + k * 4, 12.6, 6, 0.9, if k % 2 == 0 then "#e53935" else "#fff3c4", "Neon")
 	end
@@ -1386,6 +1421,8 @@ MORE.optics = function(kit)
 			local ga, gb = -W / 2 + 4 + math.cos(ang) * 0.9, 4.5 + math.sin(ang) * 0.9
 			local p = kit:box("Shades", ga, 2 + r * 1, gb, 1, 0.35, 0.1, if r % 2 == 0 then "#212121" else "#6d4c41")
 			p.ry = -ang + HALF_PI
+			-- (On a little arm out from the stand's pole.)
+			kit:box("SunArm", -W / 2 + 4 + math.cos(ang) * 0.5, 2.1 + r * 1, 4.5 + math.sin(ang) * 0.5, 0.1, 0.08, 0.75, "#bdbdbd", "Metal").ry = -ang + HALF_PI
 		end
 	end
 	local cases = math.min(5, math.max(2, math.floor(W / 11)))
@@ -1573,6 +1610,8 @@ MORE.books = function(kit)
 			local ang = k * HALF_PI
 			local p = kit:box("Card", -W / 4 + 4 + math.cos(ang) * 0.7, 2.4 + r * 1, 12 + math.sin(ang) * 0.7, 0.9, 0.9, 0.08, bright(kit, 620 + r * 4 + k))
 			p.ry = -ang + HALF_PI
+			-- (In a wire pocket on an arm out from the stand's pole.)
+			kit:box("CardArm", -W / 4 + 4 + math.cos(ang) * 0.4, 2.5 + r * 1, 12 + math.sin(ang) * 0.4, 0.1, 0.08, 0.55, "#bdbdbd", "Metal").ry = -ang + HALF_PI
 		end
 	end
 	kit:pole("GlobeStand", W / 2 - 3, 0.08, D - 14, 3, 0.3, "#5d4037", "Wood")
@@ -1664,6 +1703,7 @@ MORE.pharmacy = function(kit)
 	end
 	cabinet(kit, -W / 2 + 5.5, 3.4, 7, 2.2, "#fafafa")
 	kit:box("FridgeDoor", -W / 2 + 5.5, 0.4, D - 2.95, 3, 6.2, 0.1, "#e1f5fe", "Glass").t = 0.4
+	coolerShelves(kit, -W / 2 + 5.5, 3.4, 2.2, { 0.6 + 2.1, 0.6 + 4.2 })
 	for r = 0, 2 do
 		for c = 0, 2 do
 			kit:pole("Drink", -W / 2 + 4.5 + c, 0.6 + r * 2.1, D - 2, 1.4, 0.45, bright(kit, 760 + r * 3 + c), "Glass")
@@ -1687,6 +1727,7 @@ MORE.gym = function(kit)
 	kit:box("BikeBase", ba, 0.08, 19, 1, 0.6, 4, "#37474f", "Metal", true)
 	kit:box("BikeFrame", ba, 0.6, 19, 0.4, 3.6, 0.4, "#e53935", "Metal")
 	kit:box("BikeSeat", ba, 4.2, 19.6, 1, 0.3, 1.4, "#212121", "Leather")
+	kit:box("BikeStem", ba, 3.9, 18.4, 0.3, 0.5, 1.3, "#e53935", "Metal")
 	kit:box("BikeBars", ba, 4.4, 17.8, 2, 0.3, 0.3, "#9e9e9e", "Metal")
 	kit:rod("Flywheel", ba, 1.4, 18.2, 0.4, 1.8, "#9e9e9e", "Metal")
 	local ra = W / 2 - 3

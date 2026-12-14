@@ -11,6 +11,9 @@ local Metro = require("../../src/shared/Metro")
 local Downtown = require("../../src/shared/Downtown")
 local Landscape = require("../../src/shared/Landscape")
 local MetroEdge = require("../../src/shared/MetroEdge")
+local Interiors = require("../../src/shared/Interiors")
+local Floors = require("../../src/shared/Floors")
+local FarmProps = require("../../src/shared/FarmProps")
 
 local args = ({ ... } :: any)
 local season = args[1] or "winter"
@@ -45,7 +48,36 @@ local function enc(v: any): string
 	return "null"
 end
 
+-- Furnished rooms and farm props on their own, each standing on y = ground: every shop kind at a
+-- narrow, middling and wide frontage, a spread of tower floors, the farms' props.
+local rooms = {}
+local function room(name: string, pieces: any, ground: number)
+	-- (Some return (pieces, spots).)
+	table.insert(rooms, { name = name, pieces = pieces, ground = ground })
+end
+for _, k in Interiors.ALL do
+	for _, W in { 22, 34, 48 } do
+		room(`{k} shop, {W} wide`, (Interiors.unit(k, W, 7)), 0)
+	end
+end
+local lobbies = Metro.lobbies()
+for i = 1, #lobbies, 4 do
+	local plan = Floors.plan(lobbies[i], i)
+	for k = 1, #plan, math.max(1, #plan // 6) do
+		room(`{plan[k].kind} floor {k} of lobby tower {i}`, (Floors.room(plan[k])), 0)
+	end
+end
+for _, k in FarmProps.GALLERY do
+	if k ~= "bird" then
+		room(`farm {k}`, FarmProps.gallery(k, season), FarmProps.SINK)
+	end
+end
+for _, k in { "farm", "orchard", "windmill", "dairy", "vineyard", "ranch" } do
+	room(`{k} farmstead`, FarmProps.pieces(k, 3, season), FarmProps.SINK)
+end
+
 print(enc({
+	rooms = rooms,
 	season = season,
 	metro = Metro.spots(season),
 	downtown = Downtown.spots(Landscape, season),
