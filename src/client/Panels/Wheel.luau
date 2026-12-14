@@ -8,6 +8,7 @@
 -- web's odds); the wheel spins up straight away and then slows onto the slice it gave, as on the
 -- web. The prize card shows what was won, on your own car for a part or a paint.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -20,6 +21,7 @@ local wheel = require(Game.wheel) :: any
 local crates = require(Game.crates) :: any
 local raceCar = require(Game.raceCar) :: any
 local Paint = require(ReplicatedStorage.Shared.Models.Paint) :: any
+local WheelPicks = require(ReplicatedStorage.Shared.WheelPicks) :: any
 local Client = script.Parent.Parent
 local Remote = require(Client.Remote)
 local Ui = require(Client.Ui)
@@ -109,7 +111,9 @@ local function stack(parent: Instance, n: number, gem: boolean, size: number, z:
 	for i = 0, n - 1 do
 		local pos = UDim2.fromOffset(i * size * 0.32, (n - 1 - i) * size * 0.12)
 		if gem then
-			Ui.text({ Text = "💎", TextSize = size * 0.9, Position = pos, Size = UDim2.fromOffset(size, size), ZIndex = z + i, Parent = f })
+			local g = Icons.picture("bucks", f, size)
+			g.Position = pos
+			g.ZIndex = z + i
 		else
 			local c = Icons.draw("coin", f, size, nil, nil, pos)
 			c.ZIndex = z + i
@@ -118,7 +122,30 @@ local function stack(parent: Instance, n: number, gem: boolean, size: number, z:
 	return f
 end
 
--- A slice's prize as icons (SliceIcon): coins, gems, the crowned jackpot, a part or a paint.
+-- Today's exact part and paint (shared/WheelPicks), set when the panel opens.
+local todayPicks: { part: any?, skin: any? } = {}
+
+-- A part's garage icon (its slot: rims, exhaust, hood, ...).
+local function modIcon(mod: string?): string
+	local m = mod and data.modDef(mod)
+	local slot = m and m.slot
+	if slot == nil or slot == "spoiler" then
+		return "mods"
+	end
+	return slot
+end
+
+-- The name of today's part or paint.
+local function pickName(d: any): string
+	if d.kind == "mod" then
+		local m = data.modDef(d.mod)
+		return if m then m.name else "Part"
+	end
+	local def = crates.skinOf(d.skin, d.part)
+	return if def then def.name else "Paint"
+end
+
+-- A slice's prize as icons (SliceIcon): coins, gems, the crowned jackpot, today's part or paint.
 local function sliceIcon(parent: Instance, s: any, size: number, z: number): Frame
 	if s.kind == "coins" then
 		return stack(parent, if s.mult < 0.5 then 1 elseif s.mult < 1 then 2 else 3, false, size, z)
@@ -128,16 +155,23 @@ local function sliceIcon(parent: Instance, s: any, size: number, z: number): Fra
 		local st = stack(parent, 3, true, size, z)
 		local w, h = st.Size.X.Offset, st.Size.Y.Offset
 		local f = Ui.new("Frame", { Name = "Jackpot", Size = UDim2.fromOffset(w, h + 13), BackgroundTransparency = 1, ZIndex = z, Parent = parent })
-		Ui.text({ Text = "👑", TextSize = 13, Size = UDim2.new(1, 0, 0, 15), ZIndex = z + 4, Parent = f })
+		local crown = Icons.picture("crown", f, 18)
+		crown.AnchorPoint = Vector2.new(0.5, 0)
+		crown.Position = UDim2.new(0.5, 0, 0, -3)
+		crown.ZIndex = z + 4
 		st.Position = UDim2.fromOffset(0, 11)
 		st.Parent = f
 		return f
 	elseif s.kind == "part" then
 		local f = Ui.new("Frame", { Name = "Part", Size = UDim2.fromOffset(size + 2, size + 2), BackgroundTransparency = 1, ZIndex = z, Parent = parent })
-		Ui.text({ Text = "⚙️", TextSize = size, Size = UDim2.fromScale(1, 1), ZIndex = z, Parent = f })
+		local d = todayPicks.part
+		local g = Icons.picture(modIcon(d and d.mod), f, size + 2)
+		g.ZIndex = z
 		return f
 	end
-	return swatch(parent, SKIN_SWATCH, size, { ZIndex = z })
+	local d = todayPicks.skin
+	local def = d and crates.skinOf(d.skin, d.part)
+	return swatch(parent, if def then def.swatch else SKIN_SWATCH, size, { ZIndex = z })
 end
 
 -- One line of what was won (Prize): gems, coins, the part's name or the paint.
@@ -151,7 +185,7 @@ local function prizeLine(parent: Instance, spin: any): Frame
 		Ui.text({ Text = text, TextSize = 28, Size = UDim2.fromOffset(math.min(300, Ui.textWidth(text, 28) + 4), 36), TextTruncate = Enum.TextTruncate.AtEnd, LayoutOrder = 3, Parent = line })
 	end
 	if gems > 0 then
-		Ui.text({ Text = "💎", TextSize = 26, Size = UDim2.fromOffset(30, 30), LayoutOrder = 2, Parent = line })
+		Icons.picture("bucks", line, 30).LayoutOrder = 2
 		words(`+{gems}`)
 	elseif d.kind == "coins" or d.kind == "skindupe" then
 		if d.kind == "skindupe" then
@@ -161,7 +195,7 @@ local function prizeLine(parent: Instance, spin: any): Frame
 		Icons.draw("coin", line, 28).LayoutOrder = 2
 		words(`+{Ui.commas(d.coins)}`)
 	elseif d.kind == "mod" then
-		Ui.text({ Text = "⚙️", TextSize = 24, Size = UDim2.fromOffset(28, 30), LayoutOrder = 2, Parent = line })
+		Icons.picture(modIcon(d.mod), line, 30).LayoutOrder = 2
 		local m = data.modDef(d.mod)
 		words(if m then m.name else "New part")
 	elseif d.kind == "skin" then
@@ -173,8 +207,7 @@ local function prizeLine(parent: Instance, spin: any): Frame
 end
 
 -- The prize on your own car (prizeLook): the part fitted, or the paint on it. Nil for the rest.
-local function prizeCar(parent: Instance, spin: any, carsAt: { any }, paintUid: string?): GuiObject?
-	local d = spin.open.drop
+local function prizeCar(parent: Instance, d: any, carsAt: { any }, paintUid: string?, size: UDim2?): GuiObject?
 	local car: any = nil
 	local mods: { string }? = nil
 	local skin: string? = nil
@@ -202,7 +235,7 @@ local function prizeCar(parent: Instance, spin: any, carsAt: { any }, paintUid: 
 		return nil
 	end
 	local function draw(): ViewportFrame
-		local v = Thumb.car(car.model, UDim2.fromOffset(200, 130), Paint.jobOf(car), car.hat, mods or car.mods, car.panels, car.trim, skin or car.skin, car.modSkin)
+		local v = Thumb.car(car.model, size or UDim2.fromOffset(200, 130), Paint.jobOf(car), car.hat, mods or car.mods, car.panels, car.trim, skin or car.skin, car.modSkin)
 		v.Name = "PrizeCar"
 		v.LayoutOrder = 1
 		v.Parent = parent
@@ -241,7 +274,48 @@ function Wheel.open(ctx: any): Instance
 	local overlay = Ui.new("Frame", { Name = "Panel", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = ctx.gui })
 
 	-- ── The shop takes the screen and the camera ────────────────────────────────────────────────
-	local shop = WheelShop.build(level)
+	-- The car a paint goes on: the one you drive, else your race car.
+	local function paintCar(): string?
+		local s = store.useGame.getState()
+		local uid = s.selectedCar
+		for _, c in s.cars do
+			if c.uid == uid then
+				return uid
+			end
+		end
+		local rc = raceCar.raceCarOf(s.cars, s.raceCar)
+		return rc and rc.uid
+	end
+	-- Today's exact part and paint (shared/WheelPicks: the server gives these if the wheel lands
+	-- there), drawn on their slices on your own car.
+	todayPicks = WheelPicks.picks(Players.LocalPlayer.UserId, store.today(), level, s0.cars, { skins = data.ownedSkins(s0), modSkins = data.ownedModSkins(s0) })
+	local art: { [string]: any } = {}
+	for id, d in { part = todayPicks.part, skin = todayPicks.skin } do
+		art[id] = {
+			name = pickName(d),
+			draw = function(g: SurfaceGui)
+				local box = Ui.new("Frame", { Name = "Pick", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = g }, {
+					Ui.new("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center }),
+				})
+				local def = if d.kind == "mod" then nil else crates.skinOf(d.skin, d.part)
+				if prizeCar(box, d, s0.cars, paintCar(), UDim2.fromScale(1, 1)) then
+					-- The part's icon or the paint's swatch in the corner, so it reads at a glance.
+					local badge = if d.kind == "mod" then Icons.picture(modIcon(d.mod), g, 72) else swatch(g, def and def.swatch, 60)
+					badge.AnchorPoint = Vector2.new(0, 1)
+					badge.Position = UDim2.new(0, 6, 1, -6)
+					badge.ZIndex = 2
+					return
+				end
+				-- No car to show it on (a part's own wrap, say): the paint's swatch, or the part's icon.
+				if d.kind == "mod" then
+					Icons.picture(modIcon(d.mod), box, 160)
+				else
+					swatch(box, def and def.swatch, 150)
+				end
+			end,
+		}
+	end
+	local shop = WheelShop.build(level, art)
 	local hudGui = (ctx.gui :: Instance):FindFirstAncestorOfClass("ScreenGui")
 	-- The screen is laid out in the web's CSS pixels, one to a Roblox pixel (the web's own sizes).
 	local gui = Ui.new("ScreenGui", { Name = "DailySpin", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 10, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = if hudGui then hudGui.Parent else ctx.gui })
@@ -344,7 +418,8 @@ function Wheel.open(ctx: any): Instance
 			})
 			local text = amount(s, level)
 			if text == "" then
-				text = if s.kind == "part" then "Part" else "Paint"
+				local d = if s.kind == "part" then todayPicks.part else todayPicks.skin
+				text = if d then pickName(d) elseif s.kind == "part" then "Part" else "Paint"
 			end
 			local icon = sliceIcon(row, s, if wide then 26 else 24, 11)
 			if wide then
@@ -472,7 +547,7 @@ function Wheel.open(ctx: any): Instance
 			Ui.new("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		local h = 24
-		local pic = prizeCar(card, spin, carsAt, paintUid)
+		local pic = prizeCar(card, spin.open.drop, carsAt, paintUid)
 		if pic then
 			h += 130 + 8
 		elseif slice then

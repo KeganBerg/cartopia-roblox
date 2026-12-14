@@ -117,6 +117,12 @@ const SVG = {
   trophy: `<g fill="none" stroke-width="2.2" stroke-linecap="round"><path d="M6.4 5.2H3.6v1.4a4 4 0 0 0 4 4" stroke="#b86e00" transform="translate(0 1)"/><path d="M17.6 5.2h2.8v1.4a4 4 0 0 1-4 4" stroke="#b86e00" transform="translate(0 1)"/><path d="M6.4 5.2H3.6v1.4a4 4 0 0 0 4 4" stroke="#ffc533"/><path d="M17.6 5.2h2.8v1.4a4 4 0 0 1-4 4" stroke="#ffc533"/></g>
 <g transform="translate(0 1)" fill="#b86e00"><path d="M6 2.5h12v6a6 6 0 0 1-12 0Z"/><rect x="10.5" y="14" width="3" height="4"/><rect x="6.5" y="17.5" width="11" height="4" rx="1.2"/></g>
 <path d="M6 2.5h12v6a6 6 0 0 1-12 0Z" fill="#ffc533" stroke="#e8a20c" stroke-width=".8" stroke-linejoin="round"/><rect x="10.5" y="14" width="3" height="4" fill="#e8a20c"/><rect x="6.5" y="17.5" width="11" height="4" rx="1.2" fill="#8d5a2b"/><rect x="8.5" y="18.8" width="7" height="1.4" rx=".7" fill="#ffc533"/><path d="M9 4.5v3.6a3 3 0 0 0 1.6 2.6" stroke="#fff" stroke-opacity=".7" stroke-width="1.2" fill="none" stroke-linecap="round"/>`,
+  // The Daily Spin jackpot's crown: three points, a gem on each tip, a band with a ruby.
+  crown: `<g transform="translate(0 1)" fill="#b86e00"><path d="M2.6 8.2 7.4 12 12 4.4 16.6 12l4.8-3.8-1.8 11.2H4.4Z"/><rect x="4.2" y="17.6" width="15.6" height="3.6" rx="1.4"/></g>
+<path d="M2.6 8.2 7.4 12 12 4.4 16.6 12l4.8-3.8-1.8 11.2H4.4Z" fill="#ffc533" stroke="#e8a20c" stroke-width=".8" stroke-linejoin="round"/>
+<rect x="4.2" y="17.6" width="15.6" height="3.6" rx="1.4" fill="#ffb300" stroke="#e8a20c" stroke-width=".8"/>
+<circle cx="12" cy="4.4" r="1.9" fill="#35a8ff" stroke="#fff" stroke-width=".6"/><circle cx="2.6" cy="8.2" r="1.6" fill="#ff4f8b" stroke="#fff" stroke-width=".6"/><circle cx="21.4" cy="8.2" r="1.6" fill="#ff4f8b" stroke="#fff" stroke-width=".6"/>
+<circle cx="12" cy="19.4" r="1.3" fill="#e53935"/><path d="M6.6 14.6c1.2-.6 2.4-.9 3.6-1" stroke="#fff" stroke-opacity=".6" stroke-width="1" stroke-linecap="round" fill="none"/>`,
 }
 const names = Object.keys(SVG)
 
