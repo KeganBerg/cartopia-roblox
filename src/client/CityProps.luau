@@ -1,5 +1,5 @@
 --!strict
--- Meridian City's street life that stands still: the game's own models along its sidewalks and in
+-- Meridian City's and Downtown Highvale's street life that stands still: the game's own models along its sidewalks and in
 -- its parks (shared/Metro.props): parked cars (the real traffic cars, painted), the towns' trees and
 -- pines, street lamps, hydrants, bins, bike racks, news boxes, planters and parking meters. Built on
 -- this player's client only near them (trees from further off than the small things), nearest
@@ -13,6 +13,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Game = Shared:WaitForChild("Game")
 local data = require(Game:WaitForChild("data")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
+local Downtown = require(Shared:WaitForChild("Downtown")) :: any
+local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local Paint = require(Shared.Models:WaitForChild("Paint")) :: any
 local Catalog = require(Shared.Models:WaitForChild("Catalog")) :: any
@@ -132,7 +134,11 @@ function CityProps.start()
 			return (ix + 1000) * 4096 + (iz + 1000)
 		end
 		local farthest = 0
-		for _, q in Metro.props() do
+		local all = Metro.props()
+		for _, q in Downtown.props(Landscape) do
+			table.insert(all, q)
+		end
+		for _, q in all do
 			local p = q :: Prop
 			p.at = Vector3.new(p.x, p.y, p.z)
 			farthest = math.max(farthest, p.reach)
@@ -157,7 +163,7 @@ function CityProps.start()
 				return
 			end
 			-- Clear what's been left behind (everything, once out of the city).
-			local inCity = Metro.inside(p.X, p.Z, farthest)
+			local inCity = Metro.inside(p.X, p.Z, farthest) or Downtown.inside(Landscape, p.X, p.Z, farthest)
 			for i = #built, 1, -1 do
 				local b = built[i]
 				if not inCity or (b.at - p).Magnitude > b.reach + SLACK then

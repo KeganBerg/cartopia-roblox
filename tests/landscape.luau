@@ -311,7 +311,7 @@ return function(test)
 		for _, s in spots do
 			for _, p in s.pieces do
 				parts += 1
-				if p.n == "Tower" or p.n == "Shopfloor" then
+				if p.n == "Tower" or p.n == "Base" then
 					-- Every corner of its footprint is off the street and its pavement.
 					for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
 						local x, z = s.x + p.u + c[1] * p.w / 2, s.z + p.v + c[2] * p.d / 2
@@ -322,20 +322,50 @@ return function(test)
 				if p.n == "Tower" then
 					towers += 1
 				end
-				if p.n == "Car" then
-					-- Parked at a kerb, in the street's outer lane, clear of the crossings.
-					local x, z = s.x + p.u, s.z + p.v
-					local r = Landscape.road(x, z)
-					assert(r > Landscape.ROAD_HALF - 7 and r < Landscape.ROAD_HALF - 2, `car at {x},{z} {r} from the street's middle`)
-					for _, a in Landscape.CITY_LINES do
-						for _, b in Landscape.CITY_LINES do
-							assert(math.max(math.abs(x - a), math.abs(z - b)) > Landscape.ROAD_HALF + 12, `car in the crossing at {a},{b}`)
-						end
+			end
+		end
+		for _, q in Downtown.props(Landscape) do
+			if q.name == "car" then
+				-- Parked at a kerb, in the street's outer lane, clear of the crossings.
+				local x, z = q.x, q.z
+				local r = Landscape.road(x, z)
+				assert(r > Landscape.ROAD_HALF - 7 and r < Landscape.ROAD_HALF - 2, `car at {x},{z} {r} from the street's middle`)
+				for _, a in Landscape.CITY_LINES do
+					for _, b in Landscape.CITY_LINES do
+						assert(math.max(math.abs(x - a), math.abs(z - b)) > Landscape.ROAD_HALF + 12, `car in the crossing at {a},{b}`)
 					end
 				end
 			end
 		end
 		assert(towers >= 25, `{towers} towers`)
-		assert(parts < 2600, `{parts} pieces downtown`)
+		-- (Walk-in shopfronts on every street side since 2026-12-14; drawn only near, by distance.)
+		assert(parts < 3200, `{parts} pieces downtown`)
+	end)
+
+	test("landscape: Highvale's street floors are walk-in shops, its streets dressed with real models", function()
+		local Downtown = require("../src/shared/Downtown")
+		local units = Downtown.units(Landscape)
+		assert(#units >= 40, `{#units} shops in Highvale`)
+		for _, u in units do
+			assert(u.w >= 22, "a shop too narrow")
+			assert(u.y > Landscape.CITY_Y and u.y < Landscape.CITY_Y + 1, "the shop's floor just over the street")
+			-- Its door faces a street.
+			local dx, dz = -math.sin(u.yaw), -math.cos(u.yaw)
+			assert(Landscape.road(u.x + dx * 20, u.z + dz * 20) < Landscape.road(u.x, u.z), "a shop facing away from its street")
+		end
+		for _, s in Downtown.spots(Landscape, "summer") do
+			for _, p in s.pieces do
+				assert(p.n ~= "Car" and p.n ~= "Leaves" and p.n ~= "Trunk" and p.n ~= "LampPost", `a stand-in {p.n} in Highvale`)
+			end
+		end
+		local cars, trees = 0, 0
+		for _, q in Downtown.props(Landscape) do
+			if q.name == "car" then
+				cars += 1
+			elseif q.name == "tree@1" or q.name == "pine@1" then
+				trees += 1
+			end
+		end
+		assert(cars >= 10 and trees >= 30, `{cars} cars, {trees} trees`)
 	end)
 end
