@@ -488,7 +488,10 @@ function Juice.gain(pill: GuiObject, label: GuiObject?, res: string, amount: num
 	if at then
 		-- A few coins for any win, more (up to 12) for a big one.
 		local n = math.clamp(math.ceil(math.log10(amount + 1) * 1.6), 2, if big then 12 else 6)
-		Juice.coins(at - Vector2.new(((pill :: any).AbsoluteSize.X :: number) / 2 - 16, 0), res, n)
+		-- Out of the counter's own icon (its middle, whatever the HUD's scale).
+		local icon = label and label.Parent and (label.Parent :: Instance):FindFirstChild("Icon") :: GuiObject?
+		local from = icon and Juice.centerOf(icon) or at - Vector2.new(((pill :: any).AbsoluteSize.X :: number) / 2 - 16, 0)
+		Juice.coins(from, res, n)
 		if big then
 			Juice.confetti(at + Vector2.new(0, 10), { count = 18, power = 0.55, spread = 1.6 })
 		end
