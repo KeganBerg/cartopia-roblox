@@ -178,7 +178,7 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 			for k, chip in CHIPS[id] do
 				if k % 2 == 1 then
 					chipRow = Ui.new("Frame", { Name = `Row{(k + 1) // 2}`, LayoutOrder = k, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28), Parent = chips }, {
-						Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+						Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 					})
 				end
 				local c = Ui.new("Frame", { Name = `Chip{k}`, LayoutOrder = k, BackgroundColor3 = Color3.fromHex("#eef3fb"), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 28), Parent = chipRow }, {
