@@ -271,6 +271,12 @@ local parties = emu.require(SSS.Server.KartParty).new(towns, {
 local duelEvent = Instance.new("RemoteEvent")
 duelEvent.Name = "Duel"
 duelEvent.Parent = remotes
+-- The level-up picture push (init.server.luau); nothing sends it here.
+do
+	local e = Instance.new("RemoteEvent")
+	e.Name = "LevelPicture"
+	e.Parent = remotes
+end
 local duelSent = {}
 local duels = emu.require(SSS.Server.Duels).new({
 	clock = function()
@@ -2554,7 +2560,7 @@ do
 		shot(`menu-hub-{size[3]}`, nil, size[1], size[2])
 		-- Scrolled down to the lanes.
 		local sc = hud.gui:FindFirstChild("Hub", true)
-		if sc then
+		if sc and sc:IsA("ScrollingFrame") then
 			sc.CanvasPosition = roblox.Vector2.new(0, if size[3] == "tall" then 900 else 420)
 			shot(`menu-hub-{size[3]}-down`, nil, size[1], size[2])
 		end
@@ -2650,6 +2656,13 @@ do
 			spun = true
 			assert(panel:FindFirstChild("Reel", true).Visible, "the reel isn't showing while it spins")
 			shot("panel-roll-spin", nil)
+			-- The same moment on a phone held upright.
+			local rt = hud.gui:FindFirstChild("Root")
+			local was = rt.Size
+			rt.Size = roblox.UDim2.fromOffset(709, 1535)
+			Emu.resumeWaits()
+			shot("panel-roll-spin-tall", nil, 709, 1535)
+			rt.Size = was
 		end
 	end
 	assert(not panel:FindFirstChild("Reel", true).Visible, "the reel didn't make way for the reveal")
