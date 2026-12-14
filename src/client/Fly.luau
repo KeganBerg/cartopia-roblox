@@ -10,7 +10,7 @@ local Icons = require(script.Parent.Icons)
 
 local Fly = {}
 
-local FACE = { coins = "$", parts = "⚙️", xp = "★", bucks = "💎" }
+local FACE = { xp = "★" }
 local ORDER = { "coins", "bucks", "parts", "xp" }
 
 -- amounts: { coins, bucks, parts, xp } (what the reward pays). ctx.flyTarget(res) is the HUD
@@ -35,15 +35,18 @@ function Fly.from(ctx: any, source: GuiObject, amounts: { [string]: any })
 			continue
 		end
 		local to = target.AbsolutePosition + target.AbsoluteSize / 2
+		-- The size the counter's icon is drawn on screen (the HUD is scaled; this layer isn't).
+		local px = math.max(12, math.floor(target.AbsoluteSize.Y + 0.5))
 		-- A few of each, more for a bigger reward (as the web, never a flood).
 		local count = math.clamp(math.ceil(math.log10(n + 1)), 1, 5)
 		for i = 1, count do
 			local bit: GuiObject
-			if res == "coins" then
-				bit = Ui.new("Frame", { Name = "Fly", BackgroundTransparency = 1, Size = UDim2.fromOffset(22, 22) })
-				Icons.draw("coin", bit, 22)
+			if res ~= "xp" then
+				-- The same baked icon as the counter it lands on, at its size.
+				bit = Icons.picture(if res == "coins" then "coin" elseif res == "bucks" then "bucks" else "parts", layer, px)
+				bit.Name = "Fly"
 			else
-				bit = Ui.text({ Name = "Fly", Text = FACE[res], TextSize = 20, TextColor3 = if res == "xp" then Color3.fromHex("#ffd54f") else Ui.WHITE, Size = UDim2.fromOffset(22, 22) })
+				bit = Ui.text({ Name = "Fly", Text = FACE[res], TextSize = 20, TextColor3 = Color3.fromHex("#ffd54f"), Size = UDim2.fromOffset(22, 22) })
 			end
 			bit.AnchorPoint = Vector2.new(0.5, 0.5)
 			bit.Position = UDim2.fromOffset(from.X, from.Y)
