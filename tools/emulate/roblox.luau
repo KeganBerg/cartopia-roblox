@@ -94,8 +94,10 @@ end)
 -- A BindableEvent fired with nobody listening in a preview: nothing happens.
 pcall(roblox.implementMethod, "BindableEvent", "Fire", function() end)
 -- (client/WorldLife reads the server clock each frame.)
-pcall(roblox.implementMethod, "Workspace", "GetServerTimeNow", function()
-	return os.clock()
+-- (A run sets its own clock in _G.serverTimeNow: Lune lets a method be implemented only once.)
+pcall(roblox.implementMethod, "Workspace", "GetServerTimeNow", function(...)
+	local now = _G.serverTimeNow
+	return if now then now(...) else os.clock()
 end)
 pcall(roblox.implementMethod, "Instance", "GetPropertyChangedSignal", function()
 	return signal()

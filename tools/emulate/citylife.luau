@@ -22,7 +22,7 @@ local SECONDS = tonumber(process.args[3] or "90")
 local out = process.args[4] or "build/city.json"
 
 local clock = 1000
-roblox.implementMethod("Workspace", "GetServerTimeNow", function()
+_G.serverTimeNow = (function()
 	return clock
 end)
 
