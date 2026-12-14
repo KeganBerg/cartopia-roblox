@@ -62,6 +62,7 @@ end
 local active = false
 local state = CarFeel.new()
 local tune = CarFeel.tune(nil) -- this car's top speed and pull, from its PI (server/GetIn sets it)
+local throttleNow = 0 -- the stick or keys' throttle this step, -1..1 (for client/EngineSound)
 local drift = Drift.new()
 local yaw = 0 -- the car's heading (radians round Y; 0 faces -Z)
 
@@ -358,6 +359,7 @@ local function physicsStep(dt: number)
 	end
 	local actual = flat(root.AssemblyLinearVelocity):Dot(forwardOf(Drift.travel(drift, yaw)))
 	CarFeel.blocked(state, actual)
+	throttleNow = -move.Z
 	state = CarFeel.step(state, dt, -move.Z, move.X, boosting(), tune)
 	local before = yaw
 	yaw = wrap(yaw - state.turn * dt)
@@ -524,6 +526,21 @@ function CarDrive.shake(amount: number)
 	if active then
 		shaking = math.max(shaking, amount)
 	end
+end
+
+-- What the engine is doing, for its sound (client/EngineSound): the throttle (-1..1), the car's
+-- top speed right now (boost included), whether it's off the ground, and which car it is.
+function CarDrive.engine(): { throttle: number, top: number, air: boolean, model: string?, boost: boolean }
+	local _, humanoid, _, car = parts()
+	local boost = active and boosting()
+	return {
+		throttle = if active then throttleNow else 0,
+		top = tune.top * (if boost then CarFeel.BOOST else 1),
+		air = flying or (humanoid ~= nil and humanoid.FloorMaterial == Enum.Material.Air),
+		model = car and car:GetAttribute("Model") :: string?,
+		boost = boost,
+		floor = humanoid and humanoid.FloorMaterial,
+	} :: any
 end
 
 function CarDrive.isActive(): boolean
