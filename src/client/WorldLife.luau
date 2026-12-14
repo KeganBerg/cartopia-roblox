@@ -782,6 +782,17 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 	local toCorner = math.huge
 	if corner then
 		toCorner = (corner.entry - c.s) * c.dir
+		if toCorner < 60 and not laneClear(c, n, corner.along, corner.line, corner.way, corner.exit) then
+			-- The street round the corner is full: straight on instead if it can, or else it eases
+			-- to a stop where the corner starts and waits (not a stop dead from the corner's speed).
+			if openTurn(c, nextLine :: number, 0, rng) == 0 then
+				c.turn = 0
+				corner = nil
+				toCorner = math.huge
+			else
+				room = math.min(room, math.max(0, toCorner) + GAP)
+			end
+		end
 	end
 	local red = stopForLight(c, now)
 	local brake = 90
