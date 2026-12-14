@@ -30,6 +30,7 @@ local HubEvents = require(Shared:WaitForChild("HubEvents")) :: any
 local RoadClear = require(Shared:WaitForChild("RoadClear")) :: any
 local CityStreets = require(Shared:WaitForChild("CityStreets"))
 local Metro = require(Shared:WaitForChild("Metro")) :: any
+local Crashes = require(script.Parent:WaitForChild("Crashes"))
 
 -- Leaves for the season the models were made in (Catalog.SEASON), like the countryside's trees.
 local LEAVES: { [string]: { string } } = {
@@ -103,6 +104,7 @@ type Car = {
 	hold: string?, -- the crossing whose light it's stopping for (till it's green)
 	plan: number?, -- the next crossing, once it's decided what to do there
 	turn: number, -- 0: straight on there; else turning, then heading this way (+1 / -1)
+	back: number, -- seconds left easing back into its lane after a crash (client/Crashes)
 }
 
 local cars: { Car } = {}
@@ -111,6 +113,8 @@ local theGrid: Grid? = nil
 local nets: { Net } = {}
 local netByName: { [string]: Net } = {}
 local byUid: { [string]: Car } = {}
+-- Where the knocked cars are this frame (client/Crashes).
+local wrecks: { Vector3 } = {}
 -- People out on a city's road (client/CityLife), whom cars stop for as they do for the player.
 WorldLife.walkers = {} :: { Vector3 }
 
@@ -289,6 +293,7 @@ local function spawnCars(n: Net, folder: Folder)
 			hold = nil,
 			plan = nil,
 			turn = 0,
+			back = 0,
 		}
 		table.insert(cars, c)
 		byUid[uid] = c
@@ -374,6 +379,8 @@ local function respawn(c: Car, eye: Vector3, rng: Random): boolean
 			end
 		end
 		if clear then
+			Crashes.drop(c.uid)
+			c.back = 0
 			c.net, c.along, c.line, c.s = n, along, line, sAt
 			c.dir = if rng:NextNumber() < 0.5 then 1 else -1
 			c.v = c.cruise
@@ -411,6 +418,10 @@ local function clearAhead(c: Car, me: Vector3?): number
 	end
 	if me then
 		check(me, c.net.width * 0.35)
+	end
+	-- Cars knocked out of their lanes (client/Crashes): it stops short of a wreck in its way.
+	for _, p in wrecks do
+		check(p, 8)
 	end
 	if c.net.district then
 		for _, p in WorldLife.walkers do
@@ -940,6 +951,7 @@ function WorldLife.take(uid: string): Model?
 		return nil
 	end
 	c.taken = true
+	Crashes.drop(uid)
 	return c.model
 end
 
@@ -1055,7 +1067,7 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 		if nextUpgrade <= 0 then
 			nextUpgrade = 1
 			for _, c in cars do
-				if not c.taken and CarDetail.ready(c.detail) then
+				if not c.taken and not Crashes.knocked(c.uid) and CarDetail.ready(c.detail) then
 					local fresh, detail = carModel(c.model:GetAttribute("Model") :: string, c.model:GetAttribute("Color") :: string)
 					if fresh and detail then
 						c.detail = CarDetail.swap(c.detail, fresh, detail)
@@ -1065,6 +1077,7 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 			end
 		end
 		local now = workspace:GetServerTimeNow()
+		wrecks = Crashes.spots()
 		for _, c in cars do
 			if c.taken then
 				continue
@@ -1073,6 +1086,7 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 				if not c.away then
 					c.away = true
 					c.shown = nil
+					Crashes.drop(c.uid)
 					c.model:PivotTo(HIDDEN)
 				end
 				continue
@@ -1088,20 +1102,45 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 				c.idle -= rawDt
 				continue
 			end
-			stepCar(c, dt, me, rng, now)
+			-- Knocked out of its lane in a crash (client/Crashes), its place in the lane waits for it.
+			if Crashes.knocked(c.uid) then
+				c.v = 0
+			else
+				stepCar(c, dt, me, rng, now)
+			end
 			local pose = poseOf(c)
-			if (pose.Position - eye).Magnitude > c.net.shown then
+			local function away()
 				-- Too far to see: it turns up again on a road a little way from the camera (in the
 				-- city when the camera's there), so the roads round the player always have traffic.
 				c.shown = nil
+				Crashes.drop(c.uid)
 				c.model:PivotTo(HIDDEN)
 				if not respawn(c, eye, rng) then
 					c.idle = 0.5 + rng:NextNumber() * 0.5
 				end
+			end
+			if (pose.Position - eye).Magnitude > c.net.shown then
+				away()
 				continue
 			end
-			-- Eases through turns rather than snapping round.
-			local shown = if c.shown then c.shown:Lerp(pose, math.min(1, dt * 6)) else pose
+			-- Eases through turns rather than snapping round (and slower, pulling back into its
+			-- lane after a crash).
+			local shown = if c.shown then c.shown:Lerp(pose, math.min(1, dt * (if c.back > 0 then 2.2 else 6))) else pose
+			c.back = math.max(0, c.back - dt)
+			local crashed, gone = Crashes.car(c.uid, c.model, shown, pose, dt)
+			if gone then
+				away()
+				continue
+			end
+			if crashed then
+				shown = crashed
+				c.back = 1.6
+				-- Its place in the lane keeps level with it, so its driver pulls straight back in.
+				local q = c.net.frame:PointToObjectSpace(crashed.Position)
+				local lo, hi = span(c.net, c.along, c.line)
+				c.s = math.clamp(if c.along == "x" then q.X else q.Z, lo + 12, hi - 12)
+				c.plan, c.turn, c.hold = nil, 0, nil
+			end
 			c.shown = shown
 			c.model:PivotTo(shown)
 			CarDetail.lod(c.detail, (shown.Position - eye).Magnitude)

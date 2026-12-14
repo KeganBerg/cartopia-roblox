@@ -16,6 +16,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Game = Shared:WaitForChild("Game")
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local CarDetail = require(script.Parent:WaitForChild("CarDetail"))
+local Crashes = require(script.Parent:WaitForChild("Crashes"))
 local lualib = require(Game:WaitForChild("lualib_bundle")) :: any
 local data = require(Game:WaitForChild("data")) :: any
 local placement = require(Game:WaitForChild("placement")) :: any
@@ -1622,6 +1623,8 @@ function TownLife.attach(town: Folder): ((save: any) -> (), (rawDt: number) -> (
 		root.AssemblyLinearVelocity = Vector3.zero
 	end
 
+	-- Town cars easing back into their lanes after a crash: from where they stopped, time left.
+	local easing: { [string]: { from: CFrame, left: number } } = {}
 	local function step(rawDt: number)
 		local dt = math.min(rawDt, 0.1)
 		nextCheck -= rawDt
@@ -1659,7 +1662,24 @@ function TownLife.attach(town: Folder): ((save: any) -> (), (rawDt: number) -> (
 			end
 			local tilt = if a.stalled and a.tow == 0 then 0.06 else 0
 			local at = origin + Vector3.new(a.x * S, 0.02 * S, a.z * S)
-			m:PivotTo(CFrame.new(at) * CFrame.Angles(0, a.yaw, 0) * CFrame.Angles(0, 0, tilt))
+			local pose = CFrame.new(at) * CFrame.Angles(0, a.yaw, 0) * CFrame.Angles(0, 0, tilt)
+			-- Hit by the player's car (client/Crashes): knocked aside, it holds its place on the
+			-- road until its driver pulls back in (easing back over a moment).
+			local key = `town:{m.Name}`
+			local back = easing[m.Name]
+			local shown = if back then back.from:Lerp(pose, 1 - math.clamp(back.left / 1.2, 0, 1) ^ 2) else pose
+			local crashed = Crashes.car(key, m, shown, pose, dt)
+			if crashed then
+				a.v = 0
+				shown = crashed
+				easing[m.Name] = { from = crashed, left = 1.2 }
+			elseif back then
+				back.left -= dt
+				if back.left <= 0 then
+					easing[m.Name] = nil
+				end
+			end
+			m:PivotTo(shown)
 			-- The player's own cars, from the server: tracked here, for their wheels.
 			local d = serverDetails[m.Name]
 			if not d or d.model ~= m then
@@ -1785,6 +1805,7 @@ function TownLife.take(uid: string): Model?
 		return nil
 	end
 	taken[uid] = true
+	Crashes.drop(`town:{uid}`)
 	local a = traffic.agents:get(uid)
 	if a then
 		traffic:remove(a)

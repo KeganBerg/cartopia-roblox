@@ -83,6 +83,13 @@ local roll, rollV, pitch, pitchV = 0, 0, 0, 0
 -- Stunts (hooks set): carried round the loop, or flying off a ramp. The camera then follows the
 -- way the car flies, not its spinning nose, and doesn't pull in on the loop's own legs and beam.
 local carried, flying = false, false
+-- Crashes (client/Crashes): a hit's change of speed waiting for the next physics step, the sideways
+-- part of past hits still pushing the car aside (dying away), a step out of whatever it ran into,
+-- and the camera's shake.
+local hitX, hitZ = 0, 0
+local kickX, kickZ = 0, 0
+local stepX, stepZ = 0, 0
+local shaking = 0
 
 local quietControls: (any) -> ()
 
@@ -282,6 +289,7 @@ end
 
 local function finish()
 	active = false
+	hitX, hitZ, kickX, kickZ, stepX, stepZ, shaking = 0, 0, 0, 0, 0, 0, 0
 	carried, flying = false, false
 	quietControls(nil)
 	dropBody()
@@ -358,10 +366,27 @@ local function physicsStep(dt: number)
 	end
 	-- Drifting: the nose swings round harder and the car slides along behind it.
 	yaw, state.speed = Drift.step(drift, dt, before, yaw, state.speed, move.X, driftHeld() and humanoid.FloorMaterial ~= Enum.Material.Air)
-	root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, yaw, 0)
+	local out = Vector3.new(stepX, 0, stepZ)
+	if out.Magnitude > 3 then
+		out = out.Unit * 3
+	end
+	root.CFrame = CFrame.new(root.Position + out) * CFrame.Angles(0, yaw, 0)
+	stepX, stepZ = 0, 0
 	root.AssemblyAngularVelocity = Vector3.zero
-	humanoid.WalkSpeed = math.abs(state.speed)
 	local going = forwardOf(Drift.travel(drift, yaw))
+	-- A crash: the part of the hit along the way it's going speeds it up or slows it (or backs it
+	-- off); the rest shoves it aside, dying away over a moment.
+	if hitX ~= 0 or hitZ ~= 0 then
+		local along = hitX * going.X + hitZ * going.Z
+		state.speed += along
+		kickX += hitX - going.X * along
+		kickZ += hitZ - going.Z * along
+		hitX, hitZ = 0, 0
+	end
+	local fade = math.exp(-4 * dt)
+	kickX *= fade
+	kickZ *= fade
+	humanoid.WalkSpeed = math.abs(state.speed)
 	if math.abs(state.speed) > 0.05 then
 		humanoid:Move(going * math.sign(state.speed), false)
 	else
@@ -371,7 +396,7 @@ local function physicsStep(dt: number)
 	-- slide while the avatar's own walking catches up with a turn (the fall and bumps stay the
 	-- physics').
 	local v = root.AssemblyLinearVelocity
-	root.AssemblyLinearVelocity = going * state.speed + Vector3.new(0, v.Y, 0)
+	root.AssemblyLinearVelocity = going * state.speed + Vector3.new(kickX, v.Y, kickZ)
 end
 
 local function spring(x: number, v: number, target: number, dt: number): (number, number)
@@ -459,6 +484,13 @@ local function renderStep(dt: number)
 	fov += (wantFov - fov) * (1 - math.exp(-4 * dt))
 	cam.FieldOfView = fov
 	cam.CFrame = CFrame.lookAt(want, look)
+	if shaking > 0.01 then
+		-- A crash's jolt, settling fast.
+		local t = os.clock() * 38
+		local a = shaking * 0.022
+		cam.CFrame *= CFrame.Angles(math.sin(t) * a, math.sin(t * 1.3 + 1) * a, math.sin(t * 0.7 + 2) * a * 0.6)
+		shaking *= math.exp(-7 * dt)
+	end
 	cam.Focus = CFrame.new(centre)
 end
 
@@ -469,6 +501,29 @@ end
 
 function CarDrive.setSpeed(v: number)
 	state.speed = v
+end
+
+-- A crash (client/Crashes): changes the car's speed by (dvx, dvz) studs a second, on the ground.
+function CarDrive.knock(dvx: number, dvz: number)
+	if active then
+		hitX += dvx
+		hitZ += dvz
+	end
+end
+
+-- Moves the car (dx, dz) studs at the next physics step: out of whatever it ran into.
+function CarDrive.nudge(dx: number, dz: number)
+	if active then
+		stepX += dx
+		stepZ += dz
+	end
+end
+
+-- Shakes the chase camera (0 to 1: how hard).
+function CarDrive.shake(amount: number)
+	if active then
+		shaking = math.max(shaking, amount)
+	end
 end
 
 function CarDrive.isActive(): boolean
