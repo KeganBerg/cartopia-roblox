@@ -393,20 +393,24 @@ local function luckCard(g: Instance, i: number, it: any, info: any, buy: (any) -
 			end
 		end
 	end
-	local size = if #list > 3 then 28 elseif #list > 1 then 40 else 46
+	-- (Four kinds, the BEST VALUE pack, fill the stage's width: 42-wide cells with 4 px between
+	-- fit its 188, so the pictures stay big and the x10 counts never touch.)
+	local size = if #list > 3 then 36 elseif #list > 1 then 40 else 46
+	local cellW = if #list > 3 then 42 else size + 6
+	local countSize = if #list > 3 then 15 else 20
 	local row = Ui.new("Frame", { Position = UDim2.fromOffset(0, if it.tag then 26 else 18), Size = UDim2.new(1, 0, 0, size + 26), BackgroundTransparency = 1, ZIndex = 4, Parent = stageF }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	row:SetAttribute("Bob", true)
 	for k, e in list do
-		local cell = Ui.new("Frame", { Size = UDim2.fromOffset(size + 6, size + 26), BackgroundTransparency = 1, LayoutOrder = k, ZIndex = 4, Parent = row })
+		local cell = Ui.new("Frame", { Size = UDim2.fromOffset(cellW, size + 26), BackgroundTransparency = 1, LayoutOrder = k, ZIndex = 4, Parent = row })
 		-- The potion's own drawn picture (tools/icons), a touch bigger than the emoji it replaced
 		-- since the drawing keeps a margin for its outline and sparkles.
 		local pic = Icons.picture(`potion_{e.p.id}`, cell, size + 4) :: GuiObject
 		pic.AnchorPoint = Vector2.new(0.5, 0)
 		pic.Position = UDim2.new(0.5, 0, 0, -2)
 		pic.ZIndex = 4
-		Ui.text({ Text = `x{e.n}`, TextSize = 20, Position = UDim2.fromOffset(0, size), Size = UDim2.new(1, 0, 0, 24), ZIndex = 5, Stroke = 2, StrokeColor = LINE, Parent = cell })
+		Ui.text({ Text = `x{e.n}`, TextSize = countSize, Position = UDim2.fromOffset(0, size), Size = UDim2.new(1, 0, 0, 24), ZIndex = 5, Stroke = 2, StrokeColor = LINE, Parent = cell })
 	end
 	if best then
 		local word = `{best.luck}X LUCK`
