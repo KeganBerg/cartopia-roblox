@@ -1168,7 +1168,7 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 		end
 		if b.square then
 			-- The city's sign, at the square's corner by the highway's end, facing the way in (-v).
-			local su, sv = -inner + 26, -inner + 26
+			local su, sv = -inner + 27.2, -inner + 27.2 -- (its ends clear of the hedges)
 			table.insert(out, { n = "Sign", s = "Block", u = su, y = SINK + curb + 10, v = sv, w = 60, h = 13, d = 2, ry = math.pi / 4, c = "#1e3a5f", lod = "both", solid = true, text = Metro.NAME })
 		end
 	end
