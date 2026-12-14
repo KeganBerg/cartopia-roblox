@@ -818,6 +818,42 @@ local function alleyMouth(out: { Piece }, a: Alley, end_: number, seed: number, 
 	end
 end
 
+-- Meridian Metro: a subway entrance in every park, beside the path in from its -v street, its way
+-- in facing the path (StreetKit.subway; client/Popups/Subway rides between them).
+local KIOSK = { 8, -146 } -- its front edge's middle, in the park's frame
+local function titled(s: string): string
+	local t = string.gsub(string.lower(s), "(%a)([%w]*)", function(a: string, b: string): string
+		return string.upper(a) .. b
+	end :: any)
+	return t
+end
+local STATIONS: { { [string]: any } }? = nil
+local function stations(): { { [string]: any } }
+	if STATIONS then
+		return STATIONS
+	end
+	local out, used = {}, {}
+	for _, b in blocks() do
+		if not b.park then
+			continue
+		end
+		-- Named for its street, else an avenue by it, else both.
+		local name = "Meridian Square"
+		if not b.square then
+			for _, c in { Metro.STREETS[b.j], Metro.AVENUES[b.i + 1], Metro.AVENUES[b.i], `{Metro.STREETS[b.j]} AND {Metro.AVENUES[b.i]}` } do
+				name = titled(c)
+				if not used[name] then
+					break
+				end
+			end
+		end
+		used[name] = true
+		table.insert(out, { name = name, block = b, district = b.district })
+	end
+	STATIONS = out
+	return out
+end
+
 -- A block's sidewalk, street furniture and (for a park) its lawn, in the block's frame.
 local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 	local out: { Piece } = {}
@@ -941,6 +977,9 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 				if t == 3 then
 					tu, tv = 128 + 12 * hash(seed, 340 + q), 128 + 12 * hash(seed, 350 + q)
 				end
+				if math.abs(c[1] * tu - (KIOSK[1] + 6)) < 16 and math.abs(c[2] * tv - KIOSK[2]) < 16 then
+					continue -- (the subway entrance stands here)
+				end
 				prop(if hash(seed, 360 + q * 7 + t) < 0.35 then "pine@1" else "tree@1", c[1] * tu, c[2] * tv, curb + 0.4, hash(seed, 380 + q * 7 + t) * math.pi * 2, { scale = 1.1 + 0.5 * hash(seed, 390 + q * 7 + t), reach = 900 })
 			end
 		end
@@ -966,7 +1005,7 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 			local a = k / 14 * math.pi * 2
 			local r = inner * (0.55 + 0.3 * hash(seed, 200 + k))
 			local tu, tv = math.cos(a) * r, math.sin(a) * r
-			if math.abs(tu) < 10 or math.abs(tv) < 10 then
+			if math.abs(tu) < 10 or math.abs(tv) < 10 or (math.abs(tu - (KIOSK[1] + 6)) < 16 and math.abs(tv - KIOSK[2]) < 16) then
 				continue
 			end
 			prop(if hash(seed, 260 + k) < 0.3 then "pine@1" else "tree@1", tu, tv, curb + 0.4, hash(seed, 230 + k) * math.pi * 2, { scale = 1.2 + 0.5 * hash(seed, 240 + k), reach = 900 })
@@ -979,6 +1018,12 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 			for _, r in { -1, 1 } do
 				prop("prop:lamp", a * 9, r * 34, curb + 0.4, a * HALF_PI)
 				prop("prop:lamp", r * 34, a * 9, curb + 0.4, if a > 0 then 0 else math.pi)
+			end
+		end
+		-- The subway entrance.
+		for _, st in stations() do
+			if st.block == b then
+				StreetKit.subway(out, KIOSK[1], KIOSK[2], SINK + curb + 0.4, HALF_PI, string.upper(st.name), winter)
 			end
 		end
 		if b.square then
@@ -1128,6 +1173,21 @@ function Metro.garages(): { { number } }
 				table.insert(out, { l.u, l.v, l.w, l.d })
 			end
 		end
+	end
+	return out
+end
+
+-- Meridian Metro's stations (client/Popups/Subway, server's "subway" op), in world space:
+-- { name, district, x, y, z (its way in, on the plinth's front), exitX, exitZ, exitYaw (where
+-- you come up: on the path in front, facing the street) }.
+function Metro.stations(): { { [string]: any } }
+	local out = {}
+	for _, st in stations() do
+		local b = st.block
+		local x, z = Metro.toWorld(b.u + KIOSK[1] + 1.5, b.v + KIOSK[2])
+		local ex, ez = Metro.toWorld(b.u + 2.5, b.v + KIOSK[2])
+		local fx, fz = Metro.toWorld(b.u + 2.5, b.v + KIOSK[2] - 10)
+		table.insert(out, { name = st.name, district = st.district, x = x, y = Metro.Y + 0.4 + 0.4 + 1.8, z = z, exitX = ex, exitZ = ez, exitY = Metro.Y + 0.9, exitYaw = math.atan2(-(fx - ex), -(fz - ez)) })
 	end
 	return out
 end

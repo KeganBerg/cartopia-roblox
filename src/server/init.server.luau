@@ -3262,6 +3262,36 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			end
 			character:PivotTo(at)
 			return true, nil
+		elseif op == "subway" and type(arg) == "number" then
+			-- Meridian Metro (client/Popups/Subway): from a station's way in to another station,
+			-- coming up on the path in front of it, on foot.
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local list = (require(ReplicatedStorage.Shared:WaitForChild("Metro")) :: any).stations()
+			local to = list[math.floor(arg)]
+			if not root or not to then
+				return nil, "no such station"
+			end
+			local here = false
+			for _, st in list do
+				if Vector2.new(root.Position.X - st.x, root.Position.Z - st.z).Magnitude < 30 then
+					here = true
+				end
+			end
+			if not here then
+				return nil, "not at a station"
+			end
+			local t = os.clock()
+			local last = player:GetAttribute("SubwayAt") :: number?
+			if last and t - last < 3 then
+				return nil, "too soon"
+			end
+			player:SetAttribute("SubwayAt", t)
+			Drive.set(player, false)
+			local at = Vector3.new(to.exitX, to.exitY + 3, to.exitZ)
+			local body = character :: Model
+			body:PivotTo(CFrame.new(at) * CFrame.Angles(0, to.exitYaw, 0))
+			return true, nil
 		elseif op == "place" and type(arg) == "string" and #arg <= 32 then
 			-- To one of the places out past the towns (Warp menu's Places, shared/Places): in their
 			-- car on the road in, facing the way in.
