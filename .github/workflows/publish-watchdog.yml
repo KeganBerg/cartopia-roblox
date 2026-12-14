@@ -1,0 +1,82 @@
+# Makes sure every commit on main reaches the live game.
+#
+# publish.yml tags the commit it put live as "published". This checks that main's newest commit is
+# in that tag, and if it isn't (a publish that gave up on Roblox's "server is busy", one that was
+# cancelled or superseded, or one that never started), it starts publish.yml again on main.
+#
+# It runs right after every publish run ends, and every 15 minutes as a back-up. (GitHub skips
+# many of publish.yml's own 15-minute runs when it's busy: on 2026-12-14 only 2 of 96 started,
+# and they take ~15 minutes each, so this small check does the catching up instead.)
+name: Publish watchdog
+
+on:
+  workflow_run:
+    workflows: [Publish to Roblox]
+    types: [completed]
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: publish-watchdog
+  cancel-in-progress: false
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Is main live?
+        run: |
+          main=$(gh api "repos/$REPO/commits/main" --jq .sha)
+          published=$(gh api "repos/$REPO/commits/published" --jq .sha 2>/dev/null || echo none)
+          if [ "$published" != none ]; then
+            # "identical" or "behind" = main's newest commit is inside what's live.
+            status=$(gh api "repos/$REPO/compare/$published...$main" --jq .status)
+          else
+            status=missing
+          fi
+          echo "main ${main:0:7}, live ${published:0:7}, main is $status"
+          if [ "$status" = identical ] || [ "$status" = behind ]; then
+            echo "::notice title=Live game is up to date::main ${main:0:7} is published"
+            exit 0
+          fi
+
+          # A publish already queued or running will put main live (GitHub keeps the newest one).
+          busy=$(gh api "repos/$REPO/actions/workflows/publish.yml/runs?per_page=20" \
+            --jq '[.workflow_runs[] | select(.status != "completed")] | length')
+          if [ "$busy" != 0 ]; then
+            echo "::notice title=Publish on its way::main ${main:0:7} isn't live yet; $busy publish run(s) queued or running"
+            exit 0
+          fi
+
+          # If main's last publish broke before reaching Roblox (a failing test, a build error),
+          # running it again won't help: say so loudly and leave it to the next push.
+          last=$(gh api "repos/$REPO/actions/workflows/publish.yml/runs?per_page=20" \
+            --jq "[.workflow_runs[] | select(.head_sha == \"$main\" and .status == \"completed\")][0] | \"\\(.id) \\(.conclusion)\"")
+          if [ "${last#* }" = failure ]; then
+            failed=$(gh api "repos/$REPO/actions/runs/${last%% *}/jobs" \
+              --jq '[.jobs[].steps[] | select(.conclusion == "failure") | .name][0]')
+            if [ "$failed" != "Publish with Open Cloud" ]; then
+              echo "::error title=Publish is broken, not busy::main ${main:0:7} failed at \"$failed\" (run ${last%% *}); fix main, a retry won't help"
+              exit 1
+            fi
+          fi
+
+          # Right after a run gave up, wait a little so Roblox (or Studio) has a moment.
+          if [ "${{ github.event_name }}" = workflow_run ] && [ "${{ github.event.workflow_run.conclusion }}" != success ]; then
+            sleep 120
+            busy=$(gh api "repos/$REPO/actions/workflows/publish.yml/runs?per_page=20" \
+              --jq '[.workflow_runs[] | select(.status != "completed")] | length')
+            if [ "$busy" != 0 ]; then echo "A publish started meanwhile"; exit 0; fi
+          fi
+
+          gh api -X POST "repos/$REPO/actions/workflows/publish.yml/dispatches" -f ref=main
+          echo "::warning title=Started a fresh publish::main ${main:0:7} wasn't live (live: ${published:0:7}, $status)"
