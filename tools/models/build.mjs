@@ -861,6 +861,17 @@ export function convert(data) {
     return { pos, nrm, idx }
   }
 
+  // A mesh's surface area (studs²).
+  function area(m) {
+    let a = 0
+    for (let t = 0; t < m.idx.length; t += 3) {
+      const [p, q, r] = [0, 1, 2].map((j) => m.pos.slice(m.idx[t + j] * 3, m.idx[t + j] * 3 + 3))
+      const e1 = q.map((x, k) => x - p[k]), e2 = r.map((x, k) => x - p[k])
+      a += Math.hypot(e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]) / 2
+    }
+    return a
+  }
+
   // Cuts triangles where they cross the patch grid (every HORIZON_CHUNK studs on each axis; the
   // backing's chunks lie on the same lines), so no patch reaches past its own cube and every one
   // stays inside Roblox's largest part (see PART_MAX).
@@ -868,13 +879,23 @@ export function convert(data) {
     const pos = [], nrm = [], idx = []
     const lerp = (a, b, t) => [a[0].map((x, k) => x + (b[0][k] - x) * t), a[1].map((x, k) => x + (b[1][k] - x) * t)]
     // Splits a polygon (corners [pos, nrm]) by the plane axis = c into the parts below and above.
+    // A corner lying on the line belongs to both: the web land has rows of corners exactly on the
+    // grid (x = 0 and z = 0), and a triangle with one corner there and the rest below once ended up
+    // with two corners below and one above, too few for either, and was dropped. Those dropped
+    // triangles (and the backing made from them) were the jagged cracks down the mountains, each
+    // with one straight side along a grid line (Kegan's screenshots, 2026-12-14).
     const cut = (poly, axis, c) => {
+      if (poly.every((v) => v[0][axis] === c)) return [poly]
       const lo = [], hi = []
       for (let i = 0; i < poly.length; i++) {
         const a = poly[i], b = poly[(i + 1) % poly.length]
         const da = a[0][axis] - c, db = b[0][axis] - c
         if (da < 0) lo.push(a)
-        else hi.push(a)
+        else if (da > 0) hi.push(a)
+        else {
+          lo.push(a)
+          hi.push(a)
+        }
         if ((da < 0 && db > 0) || (da > 0 && db < 0)) {
           const x = lerp(a, b, da / (da - db))
           lo.push(x)
@@ -915,6 +936,9 @@ export function convert(data) {
       }
       for (const poly of polys) put(poly)
     }
+    // (Cutting never loses land: a dropped triangle is a hole the sky shows through.)
+    const lost = Math.abs(area(m) - area({ pos, idx })) / Math.max(area(m), 1)
+    if (lost > 1e-6) throw new Error(`far land: clipping lost ${(lost * 100).toFixed(4)}% of a piece's area`)
     return { pos, nrm, idx }
   }
 
