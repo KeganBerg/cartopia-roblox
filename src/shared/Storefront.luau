@@ -21,7 +21,8 @@ local Interiors = shared("Interiors")
 local Storefront = {}
 
 type Piece = { [string]: any }
-export type Lot = { w: number, d: number, seed: number, faces: { { number } } }
+-- lobby: the tower over it is tall enough for a lobby (its first shop on its first street side).
+export type Lot = { w: number, d: number, seed: number, faces: { { number } }, lobby: boolean? }
 -- One shop: face { fu, fv } (its outward side), theta (its frame's turn: a along its front, b
 -- inward), front { u, v } (its front's middle in the lot's frame), w (its width), seed, kind.
 export type Unit = { face: { number }, theta: number, front: { number }, w: number, seed: number, kind: string }
@@ -72,7 +73,7 @@ function Storefront.units(l: Lot): { Unit }
 				front = { fu * half + au * c, fv * half + av * c },
 				w = uw,
 				seed = seed,
-				kind = Interiors.pick(seed),
+				kind = if l.lobby and fi == 1 and k == math.floor((n - 1) / 2) then "lobby" else Interiors.pick(seed),
 			})
 		end
 	end
