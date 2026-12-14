@@ -175,6 +175,19 @@ local function skyline(u: number, v: number): (number, string)
 end
 Metro.skyline = skyline
 
+-- The tallest a building may stand at (u, v): mid-rise (~75) along the city's outer streets, rising
+-- over EDGE_EASE studs (to 470) and no cap past that, so downtown's towers ease down into the suburbs (shared/
+-- MetroEdge: two- and three-storey houses past the edge) instead of stopping dead at a wall of them.
+local EDGE_EASE = 820
+local function edgeCap(u: number, v: number): number
+	local d = math.min(u - Metro.U0, Metro.U1 - u, v - Metro.V0, Metro.V1 - v)
+	if d >= EDGE_EASE + 40 then
+		return math.huge
+	end
+	return 70 + 400 * smooth((d - 40) / EDGE_EASE)
+end
+Metro.edgeCap = edgeCap
+
 -- ---- The raceway's arena ------------------------------------------------------------------------
 -- The Cartopia Raceway (shared/Raceway) stands on blocks I0..I1 by J0..J1: they have no buildings,
 -- and the streets between them are closed (the arena's floor and track cover them; no traffic,
@@ -278,6 +291,9 @@ local function blocks(): { Block }
 			if park or arena then
 				continue
 			end
+			-- Near the city's edge the skyline steps down toward the suburbs (see edgeCap), so the
+			-- block's layout follows the stepped-down height.
+			high = math.min(high, edgeCap(cu, cv))
 			local lot = half - SIDEWALK - 3
 			local split = hash(seed, 5)
 			local spans: { { number } } = {}
@@ -320,6 +336,11 @@ local function blocks(): { Block }
 				local h = math.max(28 + 70 * hash(s, 9), here * (0.5 + 0.85 * hash(s, 6)))
 				if here < 220 and hash(s, 12) < 0.12 then
 					h = math.max(h, 140 + 180 * hash(s, 13))
+				end
+				-- Stepped down near the edge, each a little different so the roofline isn't one wall.
+				local cap = edgeCap(lu, lv)
+				if h > cap then
+					h = math.max(28, cap * (0.78 + 0.22 * hash(s, 31)))
 				end
 				-- Its sides on a street: all four for a lone tower on its plaza, else the ones out at the
 				-- block's edge.
