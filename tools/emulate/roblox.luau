@@ -320,14 +320,11 @@ Emu.Random = {
 
 function Emu.load(placeFile: string)
 	-- (client/WorldLife reads the server clock each frame: real time, unless the check script
-	-- registered its own clock before loading, or sets _G.emuServerNow (any time; Lune refuses a
-	-- second implementMethod, so one after loading would fail).)
+	-- sets its own clock in _G.serverTimeNow, before or after loading. Lune lets a method be
+	-- implemented only once, so scripts don't implement it themselves.)
 	pcall(roblox.implementMethod, "Workspace", "GetServerTimeNow", function(...)
-		local clock = _G.emuServerNow
-		if clock then
-			return clock(...)
-		end
-		return os.clock()
+		local now = _G.serverTimeNow
+		return if now then now(...) else os.clock()
 	end)
 	local game = roblox.deserializePlace(fs.readFile(placeFile))
 	pcall(function()

@@ -17,7 +17,7 @@ local SPEED = tonumber(process.args[2] or "60")
 local OFFSET = tonumber(process.args[3] or "0")
 
 local clock = 1000
-_G.emuServerNow = (function()
+_G.serverTimeNow = (function()
 	return clock
 end)
 -- No world geometry here: nothing for a knocked car to hit or ride up on.

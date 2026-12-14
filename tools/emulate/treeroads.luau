@@ -22,7 +22,7 @@ local Emu = require("./roblox")
 local roblox = require("@lune/roblox")
 local Instance, Vector3, CFrame, Enum = roblox.Instance, roblox.Vector3, roblox.CFrame, roblox.Enum
 -- (The city traffic's lights read the server clock.)
-_G.emuServerNow = (function()
+_G.serverTimeNow = (function()
 	return 0
 end)
 

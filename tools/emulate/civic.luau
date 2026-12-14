@@ -29,7 +29,7 @@ local L = triple(process.args[3], "-150,9800,20")
 local out = process.args[4] or "build/civic.json"
 
 local clock = 1000
-roblox.implementMethod("Workspace", "GetServerTimeNow", function()
+_G.serverTimeNow = (function()
 	return clock
 end)
 

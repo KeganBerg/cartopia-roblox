@@ -40,10 +40,13 @@ local LANDSCAPE = "horizon:landscape"
 -- a far copy alone, before or without its real tree, stood out as a crude cone pair.
 local LANDTREES = "horizon:landtrees"
 
--- Every mesh the far land needs, by key.
-local function meshKeys(): { string }
+-- Every mesh the far land needs, by key (of names: LAND and LANDSCAPE by default). The far trees
+-- (LANDTREES) aren't waited for: on 2026-12-14 most of their meshes failed to upload, the wait
+-- never ended and servers drew no far land or skyline at all (Kegan: "What happened to the
+-- horizon"). They're drawn only once all of theirs are here (haveAll).
+local function meshKeys(names: { string }?): { string }
 	local keys, seen = {}, {}
-	for _, name in { LAND, LANDSCAPE, LANDTREES } do
+	for _, name in names or { LAND, LANDSCAPE } do
 		for _, p in Scenery.MODELS[name] or {} do
 			local key = p[13]
 			if p[1] == "m" and type(key) == "string" and not seen[key] then
@@ -53,6 +56,20 @@ local function meshKeys(): { string }
 		end
 	end
 	return keys
+end
+
+-- Whether the server has shared every mesh of model name (no box stand-ins).
+local function haveAll(name: string): boolean
+	local library = ReplicatedStorage:FindFirstChild("MeshLibrary")
+	if not library then
+		return false
+	end
+	for _, key in meshKeys({ name }) do
+		if not library:FindFirstChild(key) then
+			return false
+		end
+	end
+	return true
 end
 
 -- Waits (up to timeout seconds) until the server has shared every mesh of the far land, and says
@@ -199,7 +216,7 @@ function Horizon.draw(origin: Vector3, parent: Instance, reach: number?, noLands
 		end
 		landscape:Destroy()
 		-- (Kept together under FarTrees, which Horizon.farTrees shows only away from the camera.)
-		local trees = if Scenery.MODELS[LANDTREES] then Builder.build(LANDTREES) else nil
+		local trees = if Scenery.MODELS[LANDTREES] and haveAll(LANDTREES) then Builder.build(LANDTREES) else nil
 		if trees then
 			trees.Name = "FarTrees"
 			for _, d in trees:GetDescendants() do

@@ -85,7 +85,7 @@ local Js = emu.require(RS.Shared.Game.__js)
 Js.setClock(function()
 	return NOW
 end)
-_G.emuServerNow = (function()
+_G.serverTimeNow = (function()
 	return NOW / 1000
 end)
 local G = RS.Shared.Game

@@ -18,7 +18,7 @@ local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 -- (Our own clock, registered before the emulator's.)
 local clock = 1000
-roblox.implementMethod("Workspace", "GetServerTimeNow", function()
+_G.serverTimeNow = (function()
 	return clock
 end)
 local Emu = require("./roblox")
