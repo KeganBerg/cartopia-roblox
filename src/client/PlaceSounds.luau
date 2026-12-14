@@ -1,0 +1,425 @@
+--!strict
+-- The sounds of the world's newer places (recordings and rules in shared/PlaceSounds):
+--   - Meridian City and Downtown Highvale: traffic by day, the city's hum by night, people talking
+--     on the sidewalks, a horn now and then from a city car near you, a siren far off; a shop's
+--     door as you walk in (client/Interiors), and the lift's ding at your floor (client/Lifts);
+--   - the Cartopia Raceway: the crowd in the stands, which swells and cheers while a Grand Prix
+--     is on, and race cars screaming round the lap;
+--   - the farmland: the animals, each from where it stands (cows and sheep in their fields from
+--     client/Farmland, the hens and pigs in the farmsteads' yards, a rooster at dawn);
+--   - places under or inside the world, which their own modules register with PlaceSounds.place:
+--     the sewers under Meridian (water, drips, rats), the ice cave (wind, cracking ice). While
+--     you're in one, the outdoor sounds (the town's beds and birds, the city) fade away
+--     (PlaceSounds.cover, read by Sounds/Ambience).
+--
+-- All of it is in the Town group (the Menu's Town sounds switch and slider), quiet while another
+-- screen has the camera (Mixer.hold) and under the Sound switch, like the town's own beds. Beds are
+-- one looping Sound each, paused whenever they're out of earshot; calls are short Sounds placed
+-- in the world where they come from, gone once they've played.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local P = require(Shared:WaitForChild("PlaceSounds")) :: any
+local Landscape = require(Shared:WaitForChild("Landscape")) :: any
+local FarmProps = require(Shared:WaitForChild("FarmProps")) :: any
+local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
+local Mixer = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Mixer")) :: any
+
+local PlaceSounds = {}
+
+type Place = { name: string, at: (Vector3) -> number, bed: string?, calls: { string } }
+local places: { [string]: Place } = {}
+local shares: { [string]: number } = {} -- each registered place's share of you, last frame
+local cover = 0
+local level = 0
+local rng = Random.new()
+
+-- Registers a place under or inside the world: at(p) says how far you're in it (0..1) at p; its
+-- bed (a key of PlaceSounds.BEDS) and calls (keys of PlaceSounds.CALLS) play while you are, and
+-- the outdoor sounds fade by the same share. Presets: "sewer", "iceCave".
+--   PlaceSounds.place("sewer", function(p) return if inSewer(p) then 1 else 0 end)
+local PRESETS = {
+	sewer = { bed = "sewer", calls = { "drip", "rat" } },
+	iceCave = { bed = "iceCave", calls = { "ice", "drip" } },
+}
+function PlaceSounds.place(name: string, at: (Vector3) -> number, bed: string?, calls: { string }?)
+	local preset = (PRESETS :: any)[name]
+	places[name] = {
+		name = name,
+		at = at,
+		bed = bed or (preset and preset.bed),
+		calls = calls or (preset and preset.calls) or {},
+	}
+end
+function PlaceSounds.unplace(name: string)
+	places[name] = nil
+	shares[name] = nil
+end
+
+-- How far the outdoors is shut out (0 outside .. 1 deep underground): Sounds/Ambience scales the
+-- town's beds and birds by 1 - this.
+function PlaceSounds.cover(): number
+	return cover
+end
+
+local function where(): Vector3?
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root then
+		return root.Position
+	end
+	local cam = workspace.CurrentCamera
+	return cam and cam.CFrame.Position
+end
+
+---------------------------------------------------------------------------------------------------
+-- Calls: a short recording, from a point in the world (or everywhere, at nil).
+
+local lastClip: { [string]: number } = {}
+local spot: Attachment? = nil
+
+function PlaceSounds.call(name: string, at: Vector3?, loud: number?): Sound?
+	local call = P.CALLS[name]
+	if not call or #call.clips == 0 then
+		return nil
+	end
+	local i = P.pick(#call.clips, lastClip[name], rng:NextNumber())
+	lastClip[name] = i
+	local clip = call.clips[i]
+	local s = Mixer.sound(clip.id, Mixer.town, `Place {clip.name}`)
+	if not s then
+		return nil
+	end
+	s.Volume = P.gain(clip, call.target) * (loud or 1)
+	s.PlaybackSpeed = rng:NextNumber(0.95, 1.05)
+	local holder: Instance? = nil
+	if at then
+		local a = Instance.new("Attachment")
+		a.Name = `Place {name}`
+		a.WorldPosition = at
+		a.Parent = workspace.Terrain
+		s.RollOffMode = Enum.RollOffMode.InverseTapered
+		s.RollOffMinDistance = 18
+		s.RollOffMaxDistance = 240
+		s.Parent = a
+		holder = a
+	end
+	s:Play()
+	local length = 12
+	task.delay(0.5, function()
+		if s.TimeLength > 0 then
+			length = s.TimeLength / s.PlaybackSpeed
+		end
+		task.delay(math.max(0, length - 0.5) + 0.3, function()
+			s:Destroy()
+			if holder then
+				holder:Destroy()
+			end
+		end)
+	end)
+	return s
+end
+
+-- Each call's own countdown; it only runs while the call is in earshot.
+local due: { [string]: number } = {}
+local function tick(name: string, dt: number, share: number): boolean
+	if share < 0.05 then
+		return false
+	end
+	local call = P.CALLS[name]
+	if not call then
+		return false
+	end
+	if due[name] == nil then
+		due[name] = P.gap(call, rng:NextNumber()) * 0.5
+	end
+	due[name] -= dt
+	if due[name] > 0 then
+		return false
+	end
+	due[name] = P.gap(call, rng:NextNumber())
+	return true
+end
+
+-- A point round p, `spread` studs out at most, at about head height.
+local function around(p: Vector3, spread: number): Vector3
+	local a = rng:NextNumber(0, math.pi * 2)
+	local r = rng:NextNumber(spread * 0.3, spread)
+	return p + Vector3.new(math.cos(a) * r, rng:NextNumber(0, 6), math.sin(a) * r)
+end
+
+---------------------------------------------------------------------------------------------------
+-- Beds: one looping recording each, at a share of its target loudness.
+
+type Bed = { sound: Sound, gain: number, mix: number, playing: boolean }
+local beds: { [string]: Bed } = {}
+
+local function bed(name: string): Bed?
+	if beds[name] then
+		return beds[name]
+	end
+	local b = P.BEDS[name]
+	if not b or #b.clips == 0 then
+		return nil
+	end
+	local clip = b.clips[rng:NextInteger(1, #b.clips)]
+	local s = Mixer.sound(clip.id, Mixer.town, `Place {clip.name}`)
+	if not s then
+		return nil
+	end
+	s.Looped = true
+	s.Volume = 0
+	local made = { sound = s, gain = P.gain(clip, b.target), mix = 0, playing = false }
+	beds[name] = made
+	return made
+end
+
+local function drive(name: string, want: number, dt: number)
+	local b = bed(name)
+	if not b then
+		return
+	end
+	b.mix += (want - b.mix) * (1 - math.exp(-dt / 1.2))
+	if b.mix < 0.003 and want < 0.003 then
+		if b.playing then
+			b.sound:Pause()
+			b.playing = false
+		end
+		return
+	end
+	if not b.playing then
+		b.playing = true
+		if b.sound.IsPaused and b.sound.TimePosition > 0 then
+			b.sound:Resume()
+		else
+			-- Start somewhere in the loop, so two visits don't sound the same.
+			if b.sound.TimeLength > 0 then
+				b.sound.TimePosition = rng:NextNumber(0, b.sound.TimeLength)
+			end
+			b.sound:Play()
+		end
+	end
+	-- Equal-power fades, so crossing from one place to the next doesn't dip.
+	b.sound.Volume = b.gain * math.sqrt(math.max(0, b.mix))
+end
+
+---------------------------------------------------------------------------------------------------
+-- What's going on round you.
+
+-- Whether a Grand Prix heat is running (server/HubEvents' HubEvent attribute).
+local function raceOn(): boolean
+	local raw = workspace:GetAttribute("HubEvent")
+	if type(raw) ~= "string" then
+		return false
+	end
+	local ok, v = pcall(function()
+		return HttpService:JSONDecode(raw)
+	end)
+	return ok and type(v) == "table" and v.id == "race" and v.phase == "live" and type(v.heat) == "table"
+end
+
+-- The farmsteads' yard animals (hens in the coop's run, pigs in their pen, cows and sheep by the
+-- barn), in the world.
+type Voice = { kind: string, at: Vector3 }
+local yards: { Voice } = {}
+for _, f in Landscape.FARMS do
+	local frame = CFrame.fromMatrix(Vector3.new(f.x, f.y, f.z), Vector3.new(f.ax, 0, f.az), Vector3.yAxis)
+	for _, v in FarmProps.voices(f.kind, f.seed) do
+		table.insert(yards, { kind = v.kind, at = (frame * CFrame.new(v.u, 2, v.v)).Position })
+	end
+end
+
+-- Animals of a kind within reach of p, nearest first: the yards' and the fields' (client/Farmland).
+local Farmland: any = nil
+local function nearest(kind: string, p: Vector3, reach: number): Vector3?
+	local best, bestD = nil, reach
+	for _, v in yards do
+		if v.kind == kind then
+			local d = (v.at - p).Magnitude
+			if d < bestD then
+				best, bestD = v.at, d
+			end
+		end
+	end
+	if Farmland and Farmland.animalsNear then
+		for _, a in Farmland.animalsNear(p, reach) do
+			if a.kind == kind then
+				local d = (a.at - p).Magnitude
+				if d < bestD then
+					best, bestD = a.at, d
+				end
+			end
+		end
+	end
+	return best
+end
+
+local FARM_KINDS = { "cow", "sheep", "horse", "hen", "pig", "rooster" }
+-- A rooster crows from where the hens are.
+local VOICE_OF = { rooster = "hen" }
+
+-- A city car near p to sound its horn, not right on top of you.
+local WorldLife: any = nil
+local function hornFrom(p: Vector3): Vector3?
+	if not WorldLife or not WorldLife.cityCars then
+		return nil
+	end
+	local pick: { Vector3 } = {}
+	for _, at in WorldLife.cityCars() do
+		local d = (at - p).Magnitude
+		if d > 25 and d < 160 then
+			table.insert(pick, at)
+		end
+	end
+	if #pick == 0 then
+		return nil
+	end
+	return pick[rng:NextInteger(1, #pick)] + Vector3.new(0, 3, 0)
+end
+
+-- Whether you're inside a shop or up a tower (the street's sounds come through muffled).
+local indoors: () -> boolean = function()
+	return false
+end
+
+---------------------------------------------------------------------------------------------------
+
+local wasRace = false
+function PlaceSounds.start()
+	pcall(function()
+		WorldLife = require(script.Parent:WaitForChild("WorldLife")) :: any
+	end)
+	pcall(function()
+		Farmland = require(script.Parent:WaitForChild("Farmland")) :: any
+	end)
+	pcall(function()
+		local Interiors = require(script.Parent:WaitForChild("Interiors")) :: any
+		local Lifts = require(script.Parent:WaitForChild("Lifts")) :: any
+		indoors = function()
+			return (Interiors.inside and Interiors.inside() ~= nil) or (Lifts.up and Lifts.up()) or false
+		end
+	end)
+	pcall(function()
+		local Ambience = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Ambience")) :: any
+		Ambience.setCover(PlaceSounds.cover)
+	end)
+	local slow = 0
+	local muffle = 0
+	local race = false
+	RunService.Heartbeat:Connect(function(dt)
+		local on = Mixer.settings().town.on and not Mixer.muted() and not Mixer.held()
+		level += ((if on then 1 else 0) - level) * (1 - math.exp(-dt / 0.8))
+		local p = where()
+		if not p or level < 0.002 then
+			for name in beds do
+				drive(name, 0, dt)
+			end
+			return
+		end
+		-- The places under the world, and how far they shut the outdoors out.
+		local under = 0
+		for name, place in places do
+			local ok, s = pcall(place.at, p)
+			local share = if ok and type(s) == "number" then math.clamp(s, 0, 1) else 0
+			shares[name] = share
+			under = math.max(under, share)
+		end
+		cover += (under - cover) * (1 - math.exp(-dt / 0.6))
+		local outdoor = P.outdoor(cover)
+
+		-- (Slower checks four times a second.)
+		slow -= dt
+		if slow <= 0 then
+			slow = 0.25
+			race = raceOn()
+			if race and not wasRace then
+				-- The crowd goes up as the lights go out.
+				if P.raceAt(p.X, p.Z) > 0.05 then
+					PlaceSounds.call("cheer", nil, P.raceAt(p.X, p.Z) * level)
+				end
+			end
+			wasRace = race
+		end
+		muffle += ((if indoors() then 1 else 0) - muffle) * (1 - math.exp(-dt / 0.4))
+		local street = level * outdoor * (1 - 0.6 * muffle)
+
+		-- The city.
+		local city = P.cityAt(p.X, p.Z)
+		local mix = P.cityMix(clock.nightAmount(clock.dayPhase()))
+		drive("cityDay", street * city * mix.day, dt)
+		drive("cityNight", street * city * mix.night, dt)
+		drive("cityCrowd", street * city * mix.crowd, dt)
+		if tick("horn", dt, street * city) then
+			local at = hornFrom(p)
+			if at then
+				PlaceSounds.call("horn", at, street)
+			end
+		end
+		if tick("siren", dt, street * city) then
+			PlaceSounds.call("siren", nil, street * city)
+		end
+
+		-- The Raceway.
+		local track = P.raceAt(p.X, p.Z) * level * outdoor
+		drive("raceCrowd", track * (if race then 1 else 0.35), dt)
+		drive("raceEngines", track * (if race then 1 else 0), dt)
+		if race and tick("cheer", dt, track) then
+			PlaceSounds.call("cheer", nil, track)
+		end
+
+		-- The farmland's animals (only out past the towns, and not in a city).
+		if outdoor > 0.5 and city < 0.2 and math.max(math.abs(p.X), math.abs(p.Z)) > Landscape.INNER - 200 then
+			for _, kind in FARM_KINDS do
+				local share = if kind == "rooster" then P.roosterAt(clock.dayPhase()) else 1
+				if tick(kind, dt, share * level) then
+					local at = nearest(VOICE_OF[kind] or kind, p, P.CALL_REACH)
+					if at then
+						PlaceSounds.call(kind, at, level)
+					end
+				end
+			end
+		end
+
+		-- The places under the world.
+		local wantBed: { [string]: number } = {}
+		for name, place in places do
+			local share = shares[name] or 0
+			if place.bed then
+				wantBed[place.bed] = math.max(wantBed[place.bed] or 0, share * level)
+			end
+			for _, c in place.calls do
+				if tick(c, dt, share) then
+					local call = P.CALLS[c]
+					PlaceSounds.call(c, around(p, call and call.spread or 30), level * share)
+				end
+			end
+		end
+		for _, name in { "sewer", "iceCave" } do
+			drive(name, wantBed[name] or 0, dt)
+		end
+		for name, want in wantBed do
+			if name ~= "sewer" and name ~= "iceCave" then
+				drive(name, want, dt)
+			end
+		end
+	end)
+end
+
+-- A shop's door as you step in (client/Interiors), and a lift arriving (client/Lifts).
+function PlaceSounds.door(at: Vector3?)
+	if level > 0.05 then
+		PlaceSounds.call("door", at, level)
+	end
+end
+function PlaceSounds.ding(): boolean
+	if level > 0.05 then
+		return PlaceSounds.call("ding", nil, level) ~= nil
+	end
+	return false
+end
+
+return PlaceSounds

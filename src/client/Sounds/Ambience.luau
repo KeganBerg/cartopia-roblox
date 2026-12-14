@@ -43,6 +43,15 @@ function Ambience.setWeather(kind: string?, strength: number?)
 	override = if kind then { kind = kind, strength = math.clamp(strength or 1, 0, 1) } else nil
 end
 
+-- How far the outdoors is shut out where you are (client/PlaceSounds: the sewers, the ice cave),
+-- 0..1: the beds and birds fade by it.
+local cover: () -> number = function()
+	return 0
+end
+function Ambience.setCover(fn: () -> number)
+	cover = fn
+end
+
 local rave = false
 function Ambience.rave(on: boolean)
 	rave = on
@@ -116,7 +125,8 @@ function Ambience.start()
 	RunService.Heartbeat:Connect(function(dt)
 		local on = Mixer.settings().town.on and not Mixer.muted() and not Mixer.held()
 		-- Quiet while held, and half under Rave Mode; fades in and out over about a second.
-		level += ((if on then (if rave then 0.5 else 1) else 0) - level) * (1 - math.exp(-dt / 0.8))
+		local outside = 1 - math.clamp(cover(), 0, 1)
+		level += ((if on then (if rave then 0.5 else 1) * outside else 0) - level) * (1 - math.exp(-dt / 0.8))
 		if level < 0.001 then
 			Birds.update(dt, 0, 0, 0)
 			if started then

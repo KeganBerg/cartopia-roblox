@@ -83,6 +83,8 @@ require(script.Trials).start()
 require(script.HubEvents).start()
 -- The Hub's crowd and Car Soccer's ball and goals (client/HubSounds).
 require(script.HubSounds).start()
+-- The city's streets, the Raceway's stands, the farm animals and the places under the world (client/PlaceSounds).
+require(script.PlaceSounds).start()
 -- Golden Keys hidden round the world (server/GoldenKeys decides when one is found).
 require(script.GoldenKeys).start()
 require(script.Auras).start()

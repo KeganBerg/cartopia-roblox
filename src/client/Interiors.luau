@@ -97,6 +97,12 @@ InteriorsClient.make = make
 
 type Shop = { unit: any, at: Vector3, frame: CFrame, model: Model? }
 
+-- The shop you're standing in, if any (its unit), and the door's ring as you step in.
+local inShop: any = nil
+function InteriorsClient.inside(): any
+	return inShop
+end
+
 function InteriorsClient.start()
 	task.spawn(function()
 		-- Only in the shared world (server/World sets its Reach).
@@ -150,6 +156,23 @@ function InteriorsClient.start()
 					table.remove(open, i)
 				end
 			end
+			-- Which open shop you're in: between its glass and back wall, across its width.
+			local now: any = nil
+			for _, s in open do
+				local q = s.frame:PointToObjectSpace(p)
+				if q.Z > 0.5 and q.Z < Interiors.DEPTH and math.abs(q.X) < s.unit.w / 2 and q.Y > -2 and q.Y < 20 then
+					now = s
+					break
+				end
+			end
+			if now and (inShop == nil or now.unit ~= inShop) then
+				local door = (now.frame * CFrame.new(0, 5, 0)).Position
+				pcall(function()
+					local PlaceSounds = require(script.Parent:WaitForChild("PlaceSounds")) :: any
+					PlaceSounds.door(door)
+				end)
+			end
+			inShop = if now then now.unit else nil
 			if not Metro.inside(p.X, p.Z, 60) and not Downtown.inside(Landscape, p.X, p.Z, 60) then
 				return
 			end
