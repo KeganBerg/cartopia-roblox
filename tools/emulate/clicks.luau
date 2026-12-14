@@ -904,6 +904,7 @@ local function socialDesk(op, arg)
 				mine = { town = towns:save(1).townName or "My Town", total = total, points = wk.points, place = rateDesk:place("2026-W42", 1), depth = Ratings.DEPTH, parts = parts, keysTotal = 20, stars = own.avg, votes = own.n, visitors = wk.visitors },
 				left = 3 * 86400 + 5 * 3600,
 				prizes = Ratings.PRIZES,
+				join = { points = Ratings.JOIN_POINTS, prize = Ratings.JOIN },
 				points = Ratings.POINTS,
 				carPoints = Ratings.CAR_POINTS,
 			}, nil
