@@ -489,8 +489,8 @@ function Hud.start()
 	local soundGroup = SoundService:FindFirstChild("Cartopia") or Ui.new("SoundGroup", { Name = "Cartopia", Volume = 1, Parent = SoundService })
 	local _, soundFace = Ui.hudTile(rightRow, "SoundSlot", 10)
 	soundFace.Name = "Sound"
-	local soundOn = Ui.text({ Name = "On", Text = "🔊", TextSize = 24, Size = UDim2.fromScale(1, 1), Parent = soundFace })
-	local soundOff = Ui.text({ Name = "Off", Text = "🔇", TextSize = 24, Size = UDim2.fromScale(1, 1), Parent = soundFace })
+	local soundOn = Ui.emojiIcon({ Name = "On", Text = "🔊", TextSize = 24, Size = UDim2.fromScale(1, 1), Parent = soundFace })
+	local soundOff = Ui.emojiIcon({ Name = "Off", Text = "🔇", TextSize = 24, Size = UDim2.fromScale(1, 1), Parent = soundFace })
 	soundOff.Visible = false
 	Ui.onTap(soundFace, function()
 		local muted = not soundOff.Visible
@@ -748,7 +748,7 @@ function Hud.start()
 	local _, bellFace = Ui.button({ Name = "Bell", Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(48, 48), Parent = bell }, "chat", function()
 		openPanel("gifts")
 	end, { radius = 14, stroke = 3, drop = 4, dark = 0.3 })
-	Ui.text({ Text = "🎁", TextSize = 26, Size = UDim2.fromScale(1, 1), Parent = bellFace })
+	Ui.emojiIcon({ Text = "🎁", TextSize = 26, Size = UDim2.fromScale(1, 1), Parent = bellFace })
 	local bellBadge, bellText = Ui.badge(bellFace)
 	bellBadge.Visible = true
 	local mailShown = false
@@ -758,7 +758,7 @@ function Hud.start()
 	local _, duelFace = Ui.button({ Name = "Bell", Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(48, 48), Parent = duelBell }, "garage", function()
 		openPanel("invites")
 	end, { radius = 14, stroke = 3, drop = 4, dark = 0.3 })
-	Ui.text({ Text = "🏁", TextSize = 26, Size = UDim2.fromScale(1, 1), Parent = duelFace })
+	Ui.emojiIcon({ Text = "🏁", TextSize = 26, Size = UDim2.fromScale(1, 1), Parent = duelFace })
 	local duelBadge, duelText = Ui.badge(duelFace)
 	duelBadge.Visible = true
 	local duelsSeen = 0

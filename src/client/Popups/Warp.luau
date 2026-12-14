@@ -634,7 +634,7 @@ function Warp.start(ctx: any)
 	local tile = ctx.tile or 56
 	local holder = Ui.new("Frame", { Name = "Warp", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -22, 1, -410), Size = UDim2.fromOffset(60, tile + 5), BackgroundTransparency = 1, Parent = ctx.gui })
 	local _, face = Ui.button({ Name = "WarpButton", Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(tile, tile), Parent = holder }, "friends", pick, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6 })
-	local spin = Ui.text({ Name = "Icon", Text = "🌀", TextSize = 32, Size = UDim2.fromScale(1, 1), Parent = face })
+	local spin = Ui.emojiIcon({ Name = "Icon", Text = "🌀", TextSize = 32, Size = UDim2.fromScale(1, 1), Parent = face }, 3)
 	face:SetAttribute("Tip", "Warp")
 	-- (What the "warp" tip pulses, client/Popups/Tips; its Show me opens the picker.)
 	face:SetAttribute("Tut", "warp")
