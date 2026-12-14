@@ -54,6 +54,8 @@ function Splash.start()
 	-- The soft bar the speedometer arcs are drawn from (client/Arc). Left as the decal's id it
 	-- showed nothing: the level dial had only its two end caps and no fill (2026-12-14).
 	resolve(IconImages.soft)
+	-- The level dial's band, drawn whole (client/Hud).
+	resolve(IconImages.dial)
 	-- Then every texture: the ground's first, as each town is drawn on it.
 	local textures = Catalog.TEXTURES or {}
 	for _, key in { "grass", "meadow" } do

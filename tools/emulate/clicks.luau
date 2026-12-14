@@ -12,6 +12,44 @@ _G.tapAudit = function(Gui, player, area, label, w, h)
 	return Taps.audit(Gui, player:FindFirstChild("PlayerGui"), area, label, w or 1280, h or 800)
 end
 local Instance = roblox.Instance
+-- (TOWNS_FAKE: a global, as this chunk is out of locals.)
+_G.fakeTopTowns = function(emu, client, mode)
+	local Remote = emu.require(client.Remote)
+	local real = Remote.social
+	Remote.social = function(op, arg, ...)
+		local ok, res = real(op, arg, ...)
+		if op == "topTowns" and ok and mode ~= "empty" then
+			local car = function(model, color)
+				return { uid = model, model = model, color = color }
+			end
+			local others = {
+				{ id = 9101, name = "Zipzap77", town = "Neon Harbor", level = 24, car = car("monoposto", "#ff7043"), points = 8940 },
+				{ id = 9102, name = "BloxQueen", town = "Sunny Lanes", level = 19, car = car("vette", "#26a69a"), points = 7215 },
+				{ id = 9103, name = "TurboTim_9", town = "Gear Grove", level = 17, car = car("gtr", "#7e57c2"), points = 6480 },
+				{ id = 9104, name = "Kaykay2011", town = "Pine Rapids", level = 12, car = car("civic", "#ec407a"), points = 3050 },
+			}
+			res.week = {}
+			for i, r in others do
+				local row = table.clone(r)
+				row.place = i
+				row.here = i == 2
+				table.insert(res.week, row)
+			end
+			local me = res.mine
+			me.points = 1320
+			me.place = 14
+			me.stars, me.votes, me.visitors = 4.6, 12, 9
+			table.insert(res.week, { id = 1, name = "You", town = me.town, level = me.parts.level, points = 1320, place = 14, mine = true })
+			res.hall = {}
+			for i = 1, 3 do
+				local row = table.clone(others[i])
+				row.place = i
+				table.insert(res.hall, row)
+			end
+		end
+		return ok, res
+	end
+end
 
 -- Real signals, one per instance and event, so clicks can be fired.
 local VERBOSE = process.args[2] == "-v"
@@ -660,6 +698,46 @@ do
 	meetDesk:like(7, 2)
 	meetDesk:like(1, 7)
 end
+-- The events' made-up data: Inferno Rush week with 1,240 points, three trophies won. (A
+-- global: this chunk is at Luau's 200-local limit.)
+_G.eventsFake = function(op, arg)
+	local t = math.floor(NOW / 1000)
+	local Defs = emu.require(game:GetService("ReplicatedStorage").Shared.EventDefs)
+	_G.eventsState = _G.eventsState or {
+		now = t,
+		theme = Defs.themeAt(t).id,
+		week = Defs.weekKey(t),
+		weekEnds = Defs.weekStart(t) + Defs.WEEK,
+		month = Defs.monthKey(t),
+		monthEnds = Defs.monthEnd(t),
+		w = { points = 1240, counts = { wins = 7, hubGP = 5, trials = 4, eventWins = 1, bossRaces = 5, winCars = 1 }, paid = { 1, 2, 3, 4 } },
+		m = { points = 3120, counts = { wins = 14, days = 8, weeks2k = 1, bossWins = 1 }, paid = { 1 } },
+		trophies = { { k = "frost", g = 2, at = "2026-11-30", p = 7 }, { k = "starfall", g = 3, at = "2026-12-07", p = 2 }, { k = "void", g = 1, at = "2026-11", p = 42 } },
+		trophy = 2,
+		titles = { "Frostbite", "Stargazer" },
+		champ = nil,
+		title = "Stargazer",
+		reveal = { 2 },
+	}
+	local st = _G.eventsState
+	if op == "events" then
+		return st, nil
+	elseif op == "eventEquip" then
+		st.trophy = arg.trophy
+		st.title = arg.title
+		return st, nil
+	elseif op == "eventSeen" then
+		return true, nil
+	end
+	local names = { "Gabe", "Nova", "Kbergy", "Mila", "Theo", "Rosa", "Kai", "June" }
+	local looks = { { "inferno:4", "Blaze" }, { "frost:3", "Frostbite" }, { "starfall:3", "Stargazer" }, { "void:2", "Crown Chaser" }, { nil, nil }, { "storm:1", "Thunderstruck" }, { nil, nil }, { "inferno:2", nil } }
+	local rows = {}
+	for i, n in names do
+		table.insert(rows, { id = 100 + i, name = n, value = math.floor(3420 * (0.92 ^ (i - 1))), trophy = looks[i][1], title = looks[i][2], here = i == 2 })
+	end
+	local month = arg and arg.period == "month"
+	return { rows = rows, mine = if month then st.m.points else st.w.points, me = { name = "You", trophy = "starfall:3", title = "Stargazer" }, theme = st.theme, ends = if month then st.monthEnds else st.weekEnds, now = t }, nil
+end
 -- Lucky Roll (server/Rolls, in memory): player 1 has 37 rolls and some potions; the first roll
 -- the desk makes lands on a Legendary (for the reveal's picture), the rest are random.
 Emu.rollsDesk = (function()
@@ -847,14 +925,32 @@ local function socialDesk(op, arg)
 				return nil, r
 			end
 			return rateDesk:stars("2026-W42", 1, arg.id), nil
+		elseif op == "events" or op == "eventEquip" or op == "eventBoard" or op == "eventSeen" then
+			-- The weekly and monthly events (Panels/Events, Social/EventBoard): a made-up week.
+			return _G.eventsFake(op, arg)
 		elseif op == "topTowns" then
+			-- As the server's topTowns (server/init): the town's points now, then the boards.
+			local Ratings = emu.require(SSS.Server.Ratings)
+			local parts = emu.require(SSS.Server.TownScore).parts(towns:save(1), player, emu.require(G.data))
+			local total = Ratings.townPoints(parts)
+			rateDesk:progress("2026-W42", 1, total, { name = "You", town = towns:save(1).townName or "My Town", level = parts.level }, true)
 			local rows = rateDesk:top("2026-W42")
 			for _, r in rows do
 				r.here = r.id == 2
 				r.mine = r.id == 1
 			end
 			local own = rateDesk:stars("2026-W42", 1, 1)
-			return { week = rows, hall = rateDesk:top("2026-W42", 3), mine = { avg = own.avg, n = own.n }, left = 3 * 86400 + 5 * 3600, prizes = { 100, 60, 30 } }, nil
+			local wk = rateDesk:mine("2026-W42", 1)
+			return {
+				week = rows,
+				hall = rateDesk:hall("2026-W41"),
+				mine = { town = towns:save(1).townName or "My Town", total = total, points = wk.points, place = rateDesk:place("2026-W42", 1), depth = Ratings.DEPTH, parts = parts, keysTotal = 20, stars = own.avg, votes = own.n, visitors = wk.visitors },
+				left = 3 * 86400 + 5 * 3600,
+				prizes = Ratings.PRIZES,
+				join = { points = Ratings.JOIN_POINTS, prize = Ratings.JOIN },
+				points = Ratings.POINTS,
+				carPoints = Ratings.CAR_POINTS,
+			}, nil
 		elseif op == "meet" then
 			local out = {}
 			for _, d in meetDesk:displays() do
@@ -1181,6 +1277,132 @@ if process.env.TOPBAR then
 	emu.require(client.Ui).topbar = { left = 104, height = 58 }
 end
 local hud = emu.require(client.Hud).start()
+-- TOP_SHOTS pictures (see the MENU_SHOTS block): what stacks at the top of the screen at once.
+_G.topShots = function(hudArg, playerArg, W, H)
+	local fs = require("@lune/fs")
+	local serde = require("@lune/serde")
+	local Gui = require("./gui")
+	local R = roblox
+	local NOW = 1765000000
+	NOW = game.Workspace:GetServerTimeNow()
+	local pg = playerArg.PlayerGui
+	local function shift(nodes, dy)
+		for _, n in nodes do
+			if n.abs then
+				n.abs[2] += dy
+			end
+			if n.children then
+				shift(n.children, dy)
+			end
+		end
+	end
+	local function dump(name)
+		local nodes = Gui.dump(hudArg.gui, W, H, true)
+		for _, g in pg:GetChildren() do
+			if g:IsA("ScreenGui") and g.Name == "SideQuests" then
+				local more = Gui.dump(g, W, H, true)
+				if not g.IgnoreGuiInset then
+					shift(more, 58)
+				end
+				for _, n in more do
+					table.insert(nodes, n)
+				end
+			end
+		end
+		fs.writeFile(`build/shot-top-{name}-gui.json`, serde.encode("json", { nodes = nodes, bubbles = {} }))
+		print(`[top] wrote top-{name}`)
+	end
+	-- A world to stand in, past the mountains (Side Quests start once World has its Reach).
+	local world = game.Workspace:FindFirstChild("World")
+	if not world then
+		world = Instance.new("Folder")
+		world.Name = "World"
+		world.Parent = game.Workspace
+	end
+	world:SetAttribute("Reach", 9000)
+	local Quests = emu.require(RS.Shared.SideQuests)
+	local q = Quests.LIST[1]
+	playerArg:SetAttribute("SideQuests", Quests.encode({ [q.id] = 1 }))
+	emu.require(client.SideQuests).start()
+	Emu.resumeWaits()
+	hudArg.ctx.close()
+	for _, g in pg:GetChildren() do
+		if g:IsA("ScreenGui") and g ~= hudArg.gui and g.Name ~= "SideQuests" then
+			g.Enabled = false
+		end
+	end
+	local hide = hudArg.gui:FindFirstChild("Center", true)
+	if hide then
+		hide.Visible = true
+	end
+	dump("quest")
+	-- The quest's banner as it starts, with a toast; then a secret quest finishing (its pay and
+	-- title); then the tracker back with the Grand Prix banner as well.
+	local SQ = emu.require(client.SideQuests)
+	playerArg:SetAttribute("SideQuestNote", `1|{q.id}|start|{q.giver and q.giver.say or "Go!"}`)
+	-- (No resumeWaits while a banner or toast is up: it would run their timers out at once.)
+	SQ._note()
+	hudArg.ctx.toast("+600 coins, +40 XP")
+	dump("quest-banner")
+	local secret
+	for _, sq in Quests.LIST do
+		if sq.secret and sq.title then
+			secret = sq
+			break
+		end
+	end
+	if secret then
+		playerArg:SetAttribute("SideQuestNote", `2|{secret.id}|finish|{secret.steps[#secret.steps].text}\n{secret.finish}`)
+		SQ._note()
+		dump("quest-finish")
+	end
+	local hudRoot = hudArg.gui:FindFirstChild("Root")
+	local old = hudRoot:FindFirstChild("SideQuestBanner")
+	if old then
+		old:Destroy()
+	end
+	playerArg:SetAttribute("SideQuests", Quests.encode({ [q.id] = 2 }))
+	SQ._read()
+	Emu.resumeWaits()
+	game.Workspace:SetAttribute("HubEvent", serde.encode("json", { id = "race", phase = "live", from = NOW - 60, to = NOW + 540, nextId = "snow", nextAt = NOW + 1140, heat = { n = 0, open = true }, fight = "Snowball Fight", icon = "❄️" }))
+	emu.require(client.HubEvents)._preview(false)
+	emu.require(client.HubEvents)._previewBanner(0, 2000, true)
+	Emu.resumeWaits()
+	dump("quest-gp")
+	-- Free laps at the Raceway: the lap card and a lap's flash, with the quest still on.
+	local RH = emu.require(client.RacewayHud)
+	RH._event({ op = "start", at = NOW - 23.4 })
+	RH._event({ op = "lap", ms = 42870, best = 42870, pb = true, first = false, place = 2, rows = {} })
+	RH._event({ op = "start", at = NOW - 3.2 })
+	Emu.resumeWaits()
+	dump("laps")
+	RH._event({ op = "off" })
+	-- A tower lift's floor picker (client/Lifts -> Panels/Lift).
+	local floors = {}
+	for i, k in { "offices", "offices", "apartments", "gym", "restaurant", "lounge", "garden", "penthouse" } do
+		table.insert(floors, { label = tostring(i), name = k:sub(1, 1):upper() .. k:sub(2), kind = k })
+	end
+	table.insert(floors, { label = "R", name = "Roof terrace", kind = "roof" })
+	hudArg.ctx.open("lift", { floors = floors, here = "3", pick = function() end })
+	dump("lift")
+	hudArg.ctx.close()
+	-- Top Towns prize cards (Popups/TownPrize): 1st with its title, then 5th.
+	local TP = emu.require(client.Popups.TownPrize)
+	local hudRoot2 = hudArg.gui:FindFirstChild("Root")
+	for _, case in { { 5, { car = "hover", bucks = 750, crates = { gold = 2 } } }, { 1, { car = "singularity", bucks = 5000, crates = { diamond = 3 }, title = true } } } do
+		local before = {}
+		for _, c in hudRoot2:GetChildren() do
+			before[c] = true
+		end
+		TP.show(hudArg.ctx, case[1], case[2], function() end)
+		dump(`townprize-{case[1]}`)
+		for _, c in hudRoot2:GetChildren() do
+			if not before[c] then
+				c:Destroy()
+			end
+		end
+	end
+end
 
 -- The admin panel (server/Admin): the server puts it in the owner's PlayerGui only. Here player 1
 -- stands in for the owner (ADMIN_ONLY=1 checks just this); every page is opened and every button pressed, and SHOTS=1 pictures
@@ -1672,6 +1894,10 @@ local function shot(name, world, w, h)
 	if not SHOTS and not (only and name:sub(1, #only) == only) then
 		return
 	end
+	-- (Lune never fires DescendantAdded: the Crew tab's cards are raised as Roblox would.)
+	if name:sub(1, 5) == "crew-" then
+		emu.require(client.Ui).liftAll(hud.gui)
+	end
 	local parts = {}
 	if world then
 		for _, d in world:GetDescendants() do
@@ -1886,6 +2112,14 @@ do
 			root:FindFirstChildOfClass("UIScale").Scale = 0.66
 		end
 		shot("m-hud", nil, pw, ph)
+		-- TOP_SHOTS=1: the top of the screen with everything that stacks there at once: the HUD's
+		-- middle column, a Side Quest under way (tracker + its banner), a toast, the Grand Prix banner;
+		-- then free laps at the Raceway (lap card, lap flash). Writes build/shot-top-*-gui.json
+		-- (render with SIZE=<w>x<h>, empty scene). PHONE=1 / TALL=1 as above. Screens that ignore
+		-- Roblox's top bar are moved down by its 58 px, as Roblox draws them.
+		if process.env.TOP_SHOTS then
+			_G.topShots(hud, player, pw or 1280, ph or 800)
+		end
 		-- TAPS=1: does a tap on each HUD key reach that key? The topmost thing that takes input
 		-- (a button, or anything Active) at its middle and near its edges must be the key itself.
 		if process.env.TAPS then
@@ -2022,6 +2256,7 @@ do
 			shot("m-juice-beacon", stage, pw, ph)
 			process.exit(0)
 		end
+		emu.require(client.TrophyPic).preview = true
 		-- MENU_LIST=a,b,c: which menus (default Deals, Star Pass, the garage).
 		local list = { "deals", "season", "cars" }
 		if process.env.MENU_LIST then
@@ -2038,6 +2273,11 @@ do
 		end
 		player:SetAttribute("Login", `{1796824800 // 86400 - 1},3,3`)
 		signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+		-- TOWNS_FAKE=1: the Top Towns tab with other towns on this week's board and in the Hall of
+		-- Fame (the emulator's server has only this one town); TOWNS_FAKE=empty: a new week.
+		if process.env.TOWNS_FAKE then
+			_G.fakeTopTowns(emu, client, process.env.TOWNS_FAKE)
+		end
 		for _, p in list do
 			hud.ctx.close()
 			-- (name:arg opens a menu on a page, e.g. race:hub; name@Tab then taps the tab, button
@@ -2192,6 +2432,14 @@ do
 				end
 				for _ = 1, 60 do
 					renderSteps.StarPass(1 / 30)
+				end
+			end
+			-- TOWNS_SCROLL=y: the Top Towns list scrolled down y pixels.
+			if process.env.TOWNS_SCROLL then
+				local mineCard = hud.gui:FindFirstChild("Mine", true)
+				local scroller = mineCard and mineCard.Parent
+				if scroller and scroller:IsA("ScrollingFrame") then
+					scroller.CanvasPosition = roblox.Vector2.new(0, tonumber(process.env.TOWNS_SCROLL))
 				end
 			end
 			shot(`m-{p}`, nil, pw, ph)
@@ -2818,7 +3066,8 @@ do
 		hud.ctx.close()
 	end
 end
-if SHOTS then
+-- (Also with SHOTS_ONLY=crew: the Crew tab's runs are in here.)
+if SHOTS or string.sub(process.env.SHOTS_ONLY or "", 1, 4) == "crew" then
 	for _, p in { "shop", "goals", "menu", "cars" } do
 		hud.ctx.close()
 		hud.openPanel(p)
@@ -2941,9 +3190,11 @@ if SHOTS then
 		else
 			-- (Any picker the button pass left behind goes first.)
 			for _, old in hud.gui:GetDescendants() do
-				if old.Name == "WarpPicker" then
-					old:Destroy()
-				end
+				pcall(function()
+					if old.Name == "WarpPicker" then
+						old:Destroy()
+					end
+				end)
 			end
 			signalFor(if warp:IsA("TextButton") then warp else warp:FindFirstChildWhichIsA("TextButton", true), "Activated"):Fire()
 			Emu.resumeWaits()
@@ -3090,6 +3341,8 @@ if SHOTS then
 			root.Size = roblox.UDim2.fromOffset(1535, 709)
 			shot("crew-mine-phone", nil, 1535, 709)
 			root.Size = roblox.UDim2.fromOffset(1280, 800)
+			press("Navdrivers")
+			shot("crew-drivers", nil)
 			local req = hud.gui:FindFirstChild("Request9", true)
 			local yes = req and req:FindFirstChild("Yes", true)
 			local yesButton = yes and (if yes:IsA("GuiButton") then yes else yes:FindFirstChildWhichIsA("GuiButton", true))
@@ -3111,6 +3364,8 @@ if SHOTS then
 			if crewDesk:crew(mine.crew.id).members["8"].role ~= "co_leader" then
 				table.insert(problems, "Mina wasn't made Co-Leader")
 			end
+			press("CrewGear")
+			shot("crew-settings", nil)
 			press("Leave")
 			press("Leave")
 			if crewDesk:mineId(1) ~= nil or crewDesk:crew(mine.crew.id).members["8"].role ~= "leader" then
@@ -3144,6 +3399,8 @@ if SHOTS then
 			if not hud.gui:FindFirstChild("OpenChat", true) then
 				table.insert(problems, "no crew chat row for a player who can chat")
 			end
+			press("Navchests")
+			shot("crew-chests", nil)
 			local chest = hud.gui:FindFirstChild("Chest", true)
 			local open = chest and chest:FindFirstChild("Open", true)
 			local openButton = open and (if open:IsA("GuiButton") then open else open:FindFirstChildWhichIsA("GuiButton", true))
@@ -3159,11 +3416,14 @@ if SHOTS then
 			end
 			shot("crew-goal-opened", nil)
 			-- Part requests: ask, give Rosa one, and collect what she gives back.
+			press("Navdrivers")
+			press("parts")
 			press("AskParts")
 			if #partsDesk:list(niteId, 1) ~= 2 then
 				table.insert(problems, "asking for parts didn't add a request")
 			end
 			local partsBefore = towns:save(1).parts or 0
+			press("parts")
 			local rosa = hud.gui:FindFirstChild("PartAsk2", true)
 			local give = rosa and rosa:FindFirstChild("Give", true)
 			local giveButton = give and (if give:IsA("GuiButton") then give else give:FindFirstChildWhichIsA("GuiButton", true))
@@ -3179,18 +3439,21 @@ if SHOTS then
 			hud.ctx.close()
 			hud.openPanel("friends", "clan")
 			Emu.resumeWaits()
+			press("Navdrivers")
+			press("parts")
 			if (towns:save(1).parts or 0) ~= partsBefore + 1 then
 				table.insert(problems, `the parts Rosa gave weren't collected: {partsBefore} -> {towns:save(1).parts}`)
 			end
 			shot("crew-parts", nil)
+			press("ladder")
 			if not hud.gui:FindFirstChild("Rung2", true) or not (hud.gui:FindFirstChild("Rung2", true) :: any):FindFirstChild("Race", true) then
 				table.insert(problems, "the crew ladder doesn't list Rosa with a Race button")
 			end
-			-- Scrolled down to the ladder.
+			-- The ladder is its own DRIVERS sub-tab now, at the top of the list.
 			local scroll = hud.gui:FindFirstChild("Ladder", true)
 			local sf = scroll and scroll:FindFirstAncestorWhichIsA("ScrollingFrame")
 			if sf then
-				sf.CanvasPosition = roblox.Vector2.new(0, 600)
+				sf.CanvasPosition = roblox.Vector2.new(0, 0)
 			end
 			shot("crew-ladder", nil)
 			battles.crew = niteId
@@ -3201,6 +3464,8 @@ if SHOTS then
 			hud.ctx.close()
 			hud.openPanel("friends", "clan")
 			Emu.resumeWaits()
+			shot("crew-home-war", nil)
+			press("Navwar")
 			local card = hud.gui:FindFirstChild("Battle", true)
 			if not card or not card:FindFirstChild("UsScore", true) or (card:FindFirstChild("UsScore", true) :: any).Text ~= tostring(battles.desk:score(niteId, (battles.desk.weeks(battles.now)))) then
 				table.insert(problems, "the crew battle card doesn't show our score")
@@ -3212,6 +3477,8 @@ if SHOTS then
 			shot("crew-battle", nil)
 			-- The first war chest, this week.
 			local warBefore = towns:save(1).crewChests or 0
+			press("Navchests")
+			shot("crew-chests-war", nil)
 			press("WarChest1")
 			if (towns:save(1).crewChests or 0) ~= warBefore + 1 then
 				table.insert(problems, `the first war chest didn't pay: {warBefore} -> {towns:save(1).crewChests}`)
@@ -3224,16 +3491,28 @@ if SHOTS then
 				end
 			end
 			shot("crew-war-track", nil)
+			-- A phone held sideways: the WAR view drops the crew banner so RACE and its tickets show.
+			local cam = game.Workspace.CurrentCamera
+			cam.ViewportSize = roblox.Vector2.new(1535, 709)
+			press("Navhome")
+			press("Navwar")
 			local root = hud.gui:FindFirstChild("Root")
 			root.Size = roblox.UDim2.fromOffset(1535, 709)
+			local heroBox = hud.gui:FindFirstChild("Hero", true)
+			if heroBox and heroBox.Visible then
+				print("PROBLEM crew: the banner still shows on a phone's WAR view")
+				bad += 1
+			end
 			shot("crew-battle-phone", nil, 1535, 709)
 			root.Size = roblox.UDim2.fromOffset(1280, 800)
+			cam.ViewportSize = roblox.Vector2.new(1280, 800)
 			battles.now += 7 * 86400
 			local chestsBefore = towns:save(1).crewChests or 0
 			hud.ctx.close()
 			hud.openPanel("friends", "clan")
 			Emu.resumeWaits()
 			local won = battles.desk:battle(1, niteId, battles.opened()).last
+			press("Navchests")
 			shot("crew-battle-won", nil)
 			if won.result == "win" then
 				press("BattleChest")
@@ -3248,6 +3527,7 @@ if SHOTS then
 			else
 				table.insert(problems, `the crew battle wasn't won: {won.us.score} to {won.them.score}`)
 			end
+			press("Navwar")
 			if not hud.gui:FindFirstChild("Battle", true) then
 				table.insert(problems, "no crew battle card in the new week")
 			end
@@ -4381,16 +4661,22 @@ if battles.crew then
 				Emu.resumeWaits()
 			end
 		end
-		local map = hud.gui:FindFirstChild("WarMap", true)
-		local field = map and map:FindFirstChild("Field", true)
-		if not field or not field:FindFirstChild("Spotbot1") or not map:FindFirstChild("Streak1", true) then
-			table.insert(warProblems, "no war map with their racers")
+		local navWar = hud.gui:FindFirstChild("Navwar", true)
+		local navFace = navWar and (if navWar:IsA("GuiButton") then navWar else navWar:FindFirstChildWhichIsA("GuiButton", true))
+		if navFace then
+			signalFor(navFace, "Activated"):Fire()
+			Emu.resumeWaits()
 		end
-		local sf = map and map:FindFirstAncestorWhichIsA("ScrollingFrame")
-		if sf then
-			sf.CanvasPosition = roblox.Vector2.new(0, 400)
+		local map = hud.gui:FindFirstChild("NextRace", true)
+		local racers = hud.gui:FindFirstChild("Racers", true)
+		if not map or not racers or not racers:FindFirstChild("Spotbot1", true) then
+			table.insert(warProblems, "no next race card with their racers")
 		end
 		shot("crew-war-map", nil)
+		local root = hud.gui:FindFirstChild("Root")
+		root.Size = roblox.UDim2.fromOffset(1535, 709)
+		shot("crew-war-phone", nil, 1535, 709)
+		root.Size = roblox.UDim2.fromOffset(1280, 800)
 		local b = map and map:FindFirstChild("WarRace", true)
 		local face = b and (if b:IsA("GuiButton") then b else b:FindFirstChildWhichIsA("GuiButton", true))
 		if face then
@@ -4413,13 +4699,8 @@ if battles.crew then
 		signalFor(back, "Activated"):Fire()
 		Emu.resumeWaits()
 	end
-	if not hud.gui:FindFirstChild("WarMap", true) or not hud.gui:FindFirstChild("Latest", true) then
-		table.insert(warProblems, "the war map doesn't show the race after Crew war")
-	end
-	local after = hud.gui:FindFirstChild("WarMap", true)
-	local sfa = after and after:FindFirstAncestorWhichIsA("ScrollingFrame")
-	if sfa then
-		sfa.CanvasPosition = roblox.Vector2.new(0, 400)
+	if not hud.gui:FindFirstChild("NextRace", true) then
+		table.insert(warProblems, "Crew war doesn't open the WAR view after the race")
 	end
 	shot("crew-war-map-after", nil)
 	hud.ctx.close()

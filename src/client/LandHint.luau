@@ -4,7 +4,8 @@
 -- (server/Landscape sets the player's LandNear once nothing is left to build within 900 studs, and
 -- the Landscape folder's TerrainSeconds once all of it is in) and the far land past it
 -- (client/Horizon.ready). So the empty view for those first seconds reads as loading, not broken.
--- It fades out once the land is in, and gives up after GIVE_UP seconds whatever happens.
+-- It fades out once the land is in, and gives up after GIVE_UP seconds whatever happens. It hides
+-- while any other card on screen (a menu, a pop-up, the plot picker) overlaps its spot.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -108,6 +109,60 @@ local function fadeOut(pill: Frame, stop: () -> ())
 	end)
 end
 
+-- Does anything else on screen cover the pill's spot? (A menu, a pop-up, the plot picker, a
+-- toast...) Walks every shown ScreenGui, skipping hidden branches and see-through frames, and asks
+-- whether any drawn box overlaps the pill. The pill never sits on top of another card.
+local function covered(pill: Frame): boolean
+	local pg = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	if not pg then
+		return false
+	end
+	local p0, ps = pill.AbsolutePosition, pill.AbsoluteSize
+	local x0, y0, x1, y1 = p0.X - 6, p0.Y - 6, p0.X + ps.X + 6, p0.Y + ps.Y + 6
+	local function drawn(g: GuiObject): boolean
+		if g.BackgroundTransparency < 1 then
+			return true
+		end
+		if (g:IsA("TextLabel") or g:IsA("TextButton")) and (g :: any).Text ~= "" and (g :: any).TextTransparency < 1 then
+			return true
+		end
+		if (g:IsA("ImageLabel") or g:IsA("ImageButton")) and (g :: any).Image ~= "" and (g :: any).ImageTransparency < 1 then
+			return true
+		end
+		return false
+	end
+	local function walk(node: Instance): boolean
+		for _, c in node:GetChildren() do
+			if c == pill then
+				continue
+			end
+			if c:IsA("GuiObject") then
+				if not c.Visible then
+					continue
+				end
+				if drawn(c) then
+					local a, z = c.AbsolutePosition, c.AbsoluteSize
+					if z.X > 0 and z.Y > 0 and a.X < x1 and a.X + z.X > x0 and a.Y < y1 and a.Y + z.Y > y0 then
+						return true
+					end
+				end
+			elseif c:IsA("LayerCollector") then
+				-- (World-space boards and signs aren't on the screen.)
+				if not (c :: any).Enabled or c:IsA("BillboardGui") or c:IsA("SurfaceGui") then
+					continue
+				end
+			elseif c:IsA("UIBase") then
+				continue
+			end
+			if walk(c) then
+				return true
+			end
+		end
+		return false
+	end
+	return walk(pg)
+end
+
 function LandHint.start()
 	task.spawn(function()
 		local started = os.clock()
@@ -124,6 +179,10 @@ function LandHint.start()
 				if parent then
 					pill, stop = build(parent)
 				end
+			end
+			if pill then
+				-- Out of the way of any card on screen; back once the spot is clear.
+				pill.Visible = not covered(pill)
 			end
 			task.wait(0.25)
 		end

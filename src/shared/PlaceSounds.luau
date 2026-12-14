@@ -1,0 +1,261 @@
+--!strict
+-- What the world's newer places sound like: Meridian City and Downtown Highvale, the Cartopia
+-- Raceway, the farmland, and places under or inside the world (the sewers under Meridian, the ice
+-- cave). Real recordings from Roblox's own licensed sound library (Pro Sound Effects, free to use
+-- in any experience, played by asset id, so nothing to upload), as the town's birds are
+-- (shared/BirdSongs). client/PlaceSounds plays them.
+--
+-- A place has beds (loops that play while you're there, cross-faded with how close you are) and
+-- calls (one-shots now and then, from something near you: a horn from a city car, a moo from a
+-- cow in its field, a drip off a sewer wall). Everything is in the Town group, so the Menu's Town
+-- sounds switch and slider rule it, as they do the town's own beds and birds.
+--
+-- rms is each recording's measured loudness (dBFS, the same scale as BirdSongs); a bed's or call's
+-- target is how loud it sits. Kegan (2026-12-14): soft, in the background, never the main focus,
+-- so every one sits well under the town's own bed (about -24.5 dBFS) and the music.
+--
+-- Plain arithmetic, so the tests can use it.
+
+local env = (getfenv(1) :: any)
+local function shared(name: string): any
+	if env.game then
+		return require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name)) :: any
+	end
+	return (require :: any)(`./{name}`)
+end
+local CityStreets = shared("CityStreets")
+local Raceway = shared("Raceway")
+
+local PlaceSounds = {}
+
+export type Clip = { id: number, rms: number, name: string }
+export type Bed = { target: number, clips: { Clip } }
+export type Call = { target: number, gap: { min: number, max: number }, clips: { Clip }, spread: number? }
+
+PlaceSounds.MAX_VOLUME = 10 -- Roblox's limit for Sound.Volume
+
+-- The Sound.Volume that brings a clip to its target loudness (before the town's own level).
+function PlaceSounds.gain(clip: Clip, target: number): number
+	return math.min(PlaceSounds.MAX_VOLUME, 10 ^ ((target - clip.rms) / 20))
+end
+
+---------------------------------------------------------------------------------------------------
+-- The recordings.
+
+-- (rms here is from PlaybackLoudness measured in Studio, 2026-12-14, against the town's bird beds:
+-- dBFS ~ 20 log10(mean loudness) - 59. Beds were picked for an even level, no sudden shouts or
+-- honks in them, so they stay in the background.)
+PlaceSounds.BEDS = {
+	-- The city's streets by day: traffic going by a block or two off.
+	cityDay = {
+		target = -34,
+		clips = {
+			{ id = 9112759095, rms = -35.9, name = "City Day Ambience 3" },
+			{ id = 9112887850, rms = -35.5, name = "Traffic Ca 1" },
+		},
+	},
+	-- ... and by night: fewer cars, the hum of the place.
+	cityNight = {
+		target = -37,
+		clips = {
+			{ id = 9112819963, rms = -37.6, name = "Las Vegas Night Traffic 1" },
+			{ id = 9112819974, rms = -38.9, name = "Las Vegas Night Traffic 2" },
+		},
+	},
+	-- People on the sidewalks talking as they pass (by day; a few at night).
+	cityCrowd = {
+		target = -38,
+		clips = {
+			{ id = 9112821092, rms = -32.1, name = "Las Vegas Shopping Mall 2" },
+			{ id = 9112841064, rms = -32.9, name = "Outdoor Walla 2" },
+		},
+	},
+	-- The Raceway's stands: a crowd that swells while a race is on.
+	raceCrowd = {
+		target = -34,
+		clips = {
+			{ id = 9119562843, rms = -20.7, name = "Stadium Crowd 2" },
+			{ id = 9119562234, rms = -19.0, name = "Stadium Crowd 1" },
+		},
+	},
+	-- Race cars round the lap, from the stands (only while a race is on).
+	raceEngines = {
+		target = -38,
+		clips = {
+			{ id = 9112782186, rms = -19.8, name = "Formula One Race Car 2" },
+		},
+	},
+	-- Round a farmstead: the yard's own life far off (a dog, a rooster, the breeze).
+	farm = {
+		target = -40,
+		clips = {
+			{ id = 9112777716, rms = -43.6, name = "Farmland Presence 1" },
+			{ id = 9112777821, rms = -42.1, name = "Farmland Presence 2" },
+			{ id = 9112778045, rms = -46.7, name = "Farmland Presence 3" },
+		},
+	},
+	-- Under Meridian: water running in the channels, the tunnels' hollow air.
+	sewer = {
+		target = -34,
+		clips = {
+			{ id = 9118187543, rms = -22.2, name = "River Water 1 (inside a tunnel)" },
+			{ id = 9119643885, rms = -42.3, name = "Storm Drain Presence 2" },
+		},
+	},
+	-- The ice cave: a thin wind whistling through it.
+	iceCave = {
+		target = -35,
+		clips = {
+			{ id = 9114057104, rms = -47.0, name = "Desert Wind Whistley Light Gusts 1" },
+			{ id = 9114057128, rms = -49.2, name = "Desert Wind Whistley Light Gusts 2" },
+		},
+	},
+} :: { [string]: Bed }
+
+PlaceSounds.CALLS = {
+	-- From a city car near you, now and then.
+	horn = {
+		target = -39,
+		gap = { min = 10, max = 28 },
+		clips = {
+			{ id = 9120382911, rms = -24.8, name = "Vehicle Horn 4" },
+			{ id = 9120382947, rms = -25.2, name = "Vehicle Horn 5" },
+			{ id = 9114402619, rms = -22.7, name = "Car Dual Horn 9" },
+		},
+	},
+	-- A cheer from the stands as a race starts and while it runs.
+	cheer = {
+		target = -35,
+		gap = { min = 18, max = 40 },
+		clips = {
+			{ id = 9120974402, rms = -22.8, name = "Wrestling Crowd 4" },
+			{ id = 9120974708, rms = -23.9, name = "Wrestling Crowd 8" },
+		},
+	},
+	-- Under the city and in the cave: drips off the walls round you, a rat now and then.
+	drip = {
+		target = -39,
+		gap = { min = 2.5, max = 7 },
+		spread = 30,
+		clips = {
+			{ id = 9126190364, rms = -45.6, name = "Cave Water Drop 1" },
+			{ id = 9126190492, rms = -46.1, name = "Cave Water Drop 2" },
+			{ id = 9126181980, rms = -45.4, name = "Water Drip Distant" },
+		},
+	},
+	rat = {
+		target = -43,
+		gap = { min = 14, max = 34 },
+		spread = 40,
+		clips = {
+			{ id = 9118058248, rms = -45.2, name = "Rat Squeaks 18" },
+			{ id = 9118058682, rms = -45.4, name = "Rat Squeaks 22" },
+		},
+	},
+	-- In the ice cave: the ice creaking and cracking somewhere off.
+	ice = {
+		target = -40,
+		gap = { min = 9, max = 22 },
+		spread = 50,
+		clips = {
+			{ id = 9114858767, rms = -49.8, name = "Ice Cracks 1" },
+			{ id = 9114858761, rms = -36.7, name = "Ice Cracks 2" },
+		},
+	},
+	-- The farm animals, from the nearest of their kind.
+	cow = {
+		target = -39,
+		gap = { min = 12, max = 30 },
+		clips = {
+			{ id = 9113626094, rms = -27.8, name = "Bull Bellows 1" },
+			{ id = 9113626093, rms = -27.5, name = "Bull Bellows 7" },
+			{ id = 9113629087, rms = -27.5, name = "Bull Bellows 3" },
+		},
+	},
+	sheep = {
+		target = -40,
+		gap = { min = 9, max = 24 },
+		clips = {
+			{ id = 9119066777, rms = -26.3, name = "Sheep Blats 18" },
+			{ id = 9119065374, rms = -21.9, name = "Sheep Blats 1" },
+		},
+	},
+	pig = {
+		target = -41,
+		gap = { min = 12, max = 30 },
+		clips = {
+			{ id = 9117358550, rms = -51.0, name = "Pig Grunts 2" },
+			{ id = 9117344730, rms = -53.4, name = "Pig Grunts 2b" },
+		},
+	},
+	-- The lift's doors opening at your floor.
+	ding = { target = -36, gap = { min = 0, max = 0 }, clips = { { id = 9114305596, rms = -36.1, name = "Elevator Doors Open Close 13" } } },
+	-- A shop's door bell as you walk in.
+	door = { target = -37, gap = { min = 0, max = 0 }, clips = { { id = 9119081659, rms = -37.6, name = "Shop Door Bell Small Ceramic Teapot 1" } } },
+} :: { [string]: Call }
+
+---------------------------------------------------------------------------------------------------
+-- Where.
+
+-- Full in a city's streets, fading out over CITY_FADE past its outer ones.
+PlaceSounds.CITY_FADE = 260
+function PlaceSounds.cityAt(x: number, z: number): number
+	local best = 0
+	for _, d in CityStreets.ALL do
+		local dist = CityStreets.distance(d, x, z)
+		best = math.max(best, 1 - math.clamp(dist / PlaceSounds.CITY_FADE, 0, 1))
+	end
+	return best * best
+end
+
+-- Full by the lap (stands and all), gone well before Raceway.nearest stops answering. (x, z) in
+-- the world; the lap is in the raceway's own track space (shared/Raceway, in downtown Meridian).
+PlaceSounds.RACE_FULL = 110
+PlaceSounds.RACE_NONE = 250
+function PlaceSounds.raceAt(x: number, z: number): number
+	local d = Raceway.nearest(Raceway.toLocal(x, z))
+	if d >= PlaceSounds.RACE_NONE then
+		return 0
+	end
+	return 1 - math.clamp((d - PlaceSounds.RACE_FULL) / (PlaceSounds.RACE_NONE - PlaceSounds.RACE_FULL), 0, 1)
+end
+
+-- How the city's beds share out by the time of day (night: clock.nightAmount, 0 day .. 1 night).
+function PlaceSounds.cityMix(night: number): { day: number, night: number, crowd: number }
+	local n = math.clamp(night, 0, 1)
+	return { day = 1 - n, night = n, crowd = 1 - 0.7 * n }
+end
+
+-- A farm animal calls from within CALL_REACH of you (louder the nearer, by the Sound's roll-off).
+PlaceSounds.CALL_REACH = 170
+-- A farmstead's yard is heard within FARM_FULL of its middle, gone past FARM_NONE.
+PlaceSounds.FARM_FULL = 90
+PlaceSounds.FARM_NONE = 260
+function PlaceSounds.farmAt(d: number): number
+	return 1 - math.clamp((d - PlaceSounds.FARM_FULL) / (PlaceSounds.FARM_NONE - PlaceSounds.FARM_FULL), 0, 1)
+end
+
+-- The next pause before a call (rand: 0 <= r < 1).
+function PlaceSounds.gap(call: Call, r: number): number
+	return call.gap.min + (call.gap.max - call.gap.min) * r
+end
+
+-- The next clip to play: any but the one just played (rand: 0 <= r < 1).
+function PlaceSounds.pick(count: number, last: number?, r: number): number
+	if count <= 1 then
+		return 1
+	end
+	local i = 1 + math.floor(r * (count - 1))
+	if last and i >= last then
+		i += 1
+	end
+	return i
+end
+
+-- Places under the world (registered by their own modules: client/PlaceSounds.place) take the
+-- outdoor sounds away: the town's beds, its birds, the city's traffic. cover 0..1.
+function PlaceSounds.outdoor(cover: number): number
+	return 1 - math.clamp(cover, 0, 1)
+end
+
+return PlaceSounds

@@ -1,0 +1,871 @@
+--!strict
+-- Joe's Cistern and the fight with Rat Joe, on this player's screen (shared/RatJoe has his model and
+-- the fight's numbers, shared/Sewer where everything is; client/Sewer builds this when you're down
+-- there and calls build/enter/leave).
+--
+-- The cistern: a round brick hall under the maze, pillars and lamps round it, water pouring from
+-- big pipes, a yellow drift ring painted round Joe's junk heap, six bomb pads on the ring, the
+-- cargo lift you come down on (and back up), and Joe's vault behind a gate across from it.
+--
+-- The fight (Kegan's rules): get in your car (it's called down for you), drift through a bomb and
+-- it flies at Joe. HITS hits and he runs off down his drain and the vault opens; its chest is the
+-- last step of "Down the Drain" (server/SideQuests pays it). He throws garbage bags at your car;
+-- a red ring shows where each lands and one that lands on you spins you out. Every two hits he
+-- throws faster and more. It's all here on your client: your own Joe, your own bombs.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Layout = require(Shared:WaitForChild("Sewer")) :: any
+local Joe = require(Shared:WaitForChild("RatJoe")) :: any
+local Quests = require(Shared:WaitForChild("SideQuests")) :: any
+local Metro = require(Shared:WaitForChild("Metro")) :: any
+local Ui = require(script.Parent.Ui) :: any
+local CarDrive = require(script.Parent.CarDrive) :: any
+local Sfx = require(script.Parent.Sounds.Sfx) :: any
+
+local RatJoe = {}
+
+local HALF_PI = math.pi / 2
+local R = Layout.ARENA_R
+local H = Layout.ARENA_H
+
+local env: any = nil -- client/Sewer's helpers (part, make, sign, prompt, travel, say, step)
+local root: Folder? = nil
+local frame = CFrame.identity -- the arena's middle on its floor, +z city +v, +x city +u
+local beaten = false -- beaten since you joined (the vault stays open)
+local fighting = false
+local hits = 0
+local nextThrow = 0
+local gui: ScreenGui? = nil
+local bar: Frame? = nil
+local fill: Frame? = nil
+local conn: RBXScriptConnection? = nil
+
+-- Joe's model: parts by group, each with its offset from its group's pivot.
+type Bit = { part: BasePart, group: string, off: CFrame }
+local bits: { Bit } = {}
+local joeAt = CFrame.identity -- his feet
+local joeYaw = 0
+local flash: Highlight? = nil
+local fleeing = -1 -- seconds into running off (-1: not)
+
+type Pad = { at: Vector3, bomb: { BasePart }, ring: BasePart, back: number }
+local pads: { Pad } = {}
+type Flying = { parts: { BasePart }, from: Vector3, to: Vector3, t: number, len: number, kind: string, ring: BasePart? }
+local flying: { Flying } = {}
+local throwing = 0 -- seconds left in the throw swing
+
+local vaultBars: { { part: BasePart, home: CFrame } } = {}
+local vaultOpen = false
+local lid: { part: BasePart, home: CFrame }? = nil
+local hintAt = 0
+
+local function arena(x: number, y: number, z: number): CFrame
+	return frame * CFrame.new(x, y, z)
+end
+
+local function local_(a: number, r: number): (number, number)
+	-- shared/Sewer's arena angles (city frame) in this frame: +x = city +u, +z = city +v.
+	return math.cos(a) * r, math.sin(a) * r
+end
+
+-- ---- Building -----------------------------------------------------------------------------------
+
+local function hall(f: Instance)
+	local part = env.part
+	-- Floor, ceiling, round wall (open at the vault), ribs.
+	part(f, "Floor", Vector3.new(2.4, R * 2 + 4, R * 2 + 4), arena(0, -1.2, 0) * CFrame.Angles(0, 0, HALF_PI), "#4a5250", "Cobblestone", Enum.PartType.Cylinder, true)
+	local ceil = part(f, "Ceiling", Vector3.new(2, R * 2 + 4, R * 2 + 4), arena(0, H + 1, 0) * CFrame.Angles(0, 0, HALF_PI), "#3e332b", "Brick", Enum.PartType.Cylinder, true)
+	ceil.CanQuery = true
+	local n = 48
+	local panel = 2 * (R + 0.8) * math.tan(math.pi / n) + 0.3
+	local vx, vz = local_(Layout.VAULT_A, 1)
+	for k = 0, n - 1 do
+		local a = (k + 0.5) / n * math.pi * 2
+		local dx, dz = math.cos(a), math.sin(a)
+		local w: Part? = nil
+		if dx * vx + dz * vz > math.cos(math.rad(8)) then
+			-- The vault's doorway: narrowed to the gate's width either side.
+			continue
+		end
+		w = part(f, "Wall", Vector3.new(1.6, H + 2.4, panel), arena(dx * (R + 0.8), H / 2 - 1.2, dz * (R + 0.8)) * CFrame.Angles(0, -a, 0), if k % 2 == 0 then "#6e5a48" else "#67533f", "Brick", nil, true)
+		;(w :: Part).CanQuery = true
+		-- A damp tide line low on the wall, where the water stood before the valves drained it.
+		part(f, "Tide", Vector3.new(0.2, 2.2, panel), arena(dx * R, 5.5, dz * R) * CFrame.Angles(0, -a, 0), "#3b4a3c", "Brick")
+		part(f, "Moss", Vector3.new(0.2, 0.8, panel), arena(dx * (R - 0.02), 6.9, dz * (R - 0.02)) * CFrame.Angles(0, -a, 0), "#4f6a3a", "Grass")
+	end
+	-- The doorway's sides and the wall over it.
+	local va = Layout.VAULT_A
+	local door = arena(vx * (R + 0.8), 0, vz * (R + 0.8)) * CFrame.Angles(0, -va, 0)
+	for _, s in { -1, 1 } do
+		local side = part(f, "DoorFill", Vector3.new(1.6, H + 2.4, 7), door * CFrame.new(0, H / 2 - 1.2, s * 11.5), "#6e5a48", "Brick", nil, true)
+		side.CanQuery = true
+		part(f, "DoorPost", Vector3.new(2.4, 20, 2.4), door * CFrame.new(-0.6, 9, s * 8.4), "#4b5557", "Slate", nil, true)
+	end
+	local over = part(f, "OverDoor", Vector3.new(1.6, H - 18, 16), door * CFrame.new(0, 18 + (H - 18) / 2, 0), "#6e5a48", "Brick", nil, true)
+	over.CanQuery = true
+	local lintel = part(f, "Lintel", Vector3.new(2.6, 2.4, 19.2), door * CFrame.new(-0.6, 19.2, 0), "#4b5557", "Slate")
+	env.sign(lintel, "JOE'S VAULT", "#ffd23f", Enum.NormalId.Left)
+	-- Pillars round the hall, each with a lamp, ribs across the ceiling to the middle.
+	for k = 0, 11 do
+		local a = k / 12 * math.pi * 2 + math.pi / 12
+		local x, z = math.cos(a) * 96, math.sin(a) * 96
+		part(f, "Pillar", Vector3.new(H, 6, 6), arena(x, H / 2, z) * CFrame.Angles(0, 0, HALF_PI), "#59615f", "Slate", Enum.PartType.Cylinder, true).CanQuery = true
+		part(f, "Plinth", Vector3.new(8.4, 2.4, 8.4), arena(x, 1.2, z) * CFrame.Angles(0, -a, 0), "#4b5557", "Slate", nil, true)
+		part(f, "Capital", Vector3.new(8.0, 2.0, 8.0), arena(x, H - 1, z) * CFrame.Angles(0, -a, 0), "#4b5557", "Slate")
+		part(f, "Rib", Vector3.new(96, 2.4, 2.6), arena(x / 2, H - 0.4, z / 2) * CFrame.Angles(0, -a, 0), "#4b5557", "Slate")
+		local bx, bz = math.cos(a) * 92.4, math.sin(a) * 92.4
+		local bulb = part(f, "Lamp", Vector3.new(1.6, 1.6, 1.6), arena(bx, 16, bz), if k % 2 == 0 then "#ffc070" else "#9cf5d0", "Neon", Enum.PartType.Ball)
+		part(f, "LampArm", Vector3.new(3.2, 0.4, 0.4), arena((bx + x) / 2, 16, (bz + z) / 2) * CFrame.Angles(0, -a, 0), "#2f3436", "Metal")
+		part(f, "LampCap", Vector3.new(0.3, 2.4, 2.4), arena(bx, 16.9, bz) * CFrame.Angles(0, 0, HALF_PI), "#2f3436", "Metal", Enum.PartType.Cylinder)
+		local light = Instance.new("PointLight")
+		light.Color = bulb.Color
+		light.Range = 60
+		light.Brightness = 2
+		light.Shadows = false
+		light.Parent = bulb
+	end
+	-- A big lamp hanging over Joe.
+	local over2 = part(f, "BigLamp", Vector3.new(3, 3, 3), arena(0, H - 12, 0), "#fff1c8", "Neon", Enum.PartType.Ball)
+	part(f, "BigChain", Vector3.new(0.4, 11, 0.4), arena(0, H - 5.5, 0), "#2f3436", "Metal")
+	part(f, "BigShade", Vector3.new(1.2, 7, 7), arena(0, H - 10.6, 0) * CFrame.Angles(0, 0, HALF_PI), "#2f3436", "Metal", Enum.PartType.Cylinder)
+	local spot = Instance.new("PointLight")
+	spot.Color = Color3.fromHex("#ffe2b0")
+	spot.Range = 60
+	spot.Brightness = 2.2
+	spot.Parent = over2
+	-- Outflow pipes high on the wall, water pouring out into the channel round the floor's edge.
+	for _, a in { 0.5, 2.0, 3.6, 5.6 } do
+		local x, z = math.cos(a), math.sin(a)
+		part(f, "Outflow", Vector3.new(12, 9, 9), arena(x * (R - 4), 30, z * (R - 4)) * CFrame.Angles(0, -a, 0), "#7a4a2a", "CorrodedMetal", Enum.PartType.Cylinder)
+		part(f, "OutflowLip", Vector3.new(1.2, 10.4, 10.4), arena(x * (R - 10), 30, z * (R - 10)) * CFrame.Angles(0, -a, 0), "#5a3328", "Metal", Enum.PartType.Cylinder)
+		local fall = part(f, "Fall", Vector3.new(3, 26, 6.4), arena(x * (R - 11.5), 15.5, z * (R - 11.5)) * CFrame.Angles(0, -a, 0), "#7fe0c0", "Glass")
+		fall.Transparency = 0.45
+		local foam = part(f, "Foam", Vector3.new(0.6, 9, 9), arena(x * (R - 11.5), 0.2, z * (R - 11.5)) * CFrame.Angles(0, 0, HALF_PI), "#d8f5ea", "SmoothPlastic", Enum.PartType.Cylinder)
+		foam.Transparency = 0.35
+		local mist = Instance.new("ParticleEmitter")
+		mist.Rate = 10
+		mist.Lifetime = NumberRange.new(1.2, 2)
+		mist.Speed = NumberRange.new(3, 6)
+		mist.SpreadAngle = Vector2.new(50, 50)
+		mist.EmissionDirection = Enum.NormalId.Top
+		mist.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 6) })
+		mist.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1) })
+		mist.Color = ColorSequence.new(Color3.fromHex("#e8fff6"))
+		mist.Parent = foam
+	end
+	-- The water channel round the edge of the floor (its grate the cars drive over).
+	for k = 0, 47 do
+		local a = (k + 0.5) / 48 * math.pi * 2
+		local x, z = math.cos(a), math.sin(a)
+		local wlen = 2 * (R - 3) * math.tan(math.pi / 48) + 0.2
+		part(f, "Gutter", Vector3.new(4.4, 0.12, wlen), arena(x * (R - 3), 0.06, z * (R - 3)) * CFrame.Angles(0, -a, 0), "#2a6a5a", "Glass")
+		part(f, "GutterGrate", Vector3.new(4.4, 0.1, 0.3), arena(x * (R - 3), 0.14, z * (R - 3)) * CFrame.Angles(0, -a, 0), "#2f3436", "Metal")
+	end
+	-- The drift ring: a painted yellow ring round the heap, and dashes inside it.
+	for k = 0, 63 do
+		local a = (k + 0.5) / 64 * math.pi * 2
+		local x, z = math.cos(a), math.sin(a)
+		local len = 2 * (Layout.RING + 6) * math.tan(math.pi / 64) + 0.15
+		part(f, "Ring", Vector3.new(1.6, 0.08, len), arena(x * (Layout.RING + 6), 0.04, z * (Layout.RING + 6)) * CFrame.Angles(0, -a, 0), "#ffd23f", "SmoothPlastic")
+		part(f, "Ring", Vector3.new(1.6, 0.08, len), arena(x * (Layout.RING - 6), 0.04, z * (Layout.RING - 6)) * CFrame.Angles(0, -a, 0), "#ffd23f", "SmoothPlastic")
+		if k % 2 == 0 then
+			part(f, "Dash", Vector3.new(0.6, 0.08, len * 0.8), arena(x * Layout.RING, 0.04, z * Layout.RING) * CFrame.Angles(0, -a, 0), "#f5f1e6", "SmoothPlastic")
+		end
+	end
+	-- Puddles and dark stains on the floor (off the ring and the deck).
+	for k = 1, 16 do
+		local a = Layout.hash(k, 3) * math.pi * 2
+		local d = 24 + Layout.hash(k, 4) * 70
+		if math.abs(d - Layout.RING) < 10 then
+			d += 16
+		end
+		local x, z = math.cos(a) * d, math.sin(a) * d
+		local size = 5 + Layout.hash(k, 5) * 9
+		part(f, "Puddle", Vector3.new(0.06, size, size * (0.6 + Layout.hash(k, 6) * 0.4)), arena(x, 0.03, z) * CFrame.Angles(0, a, HALF_PI), "#2b5046", "Glass", Enum.PartType.Cylinder).Reflectance = 0.2
+	end
+	-- Joe's heap and the drain behind it.
+	for _, p in Joe.heap(Layout.HEAP) do
+		local cf = arena(p.x, p.y, p.z) * CFrame.Angles(p.rx or 0, p.ry or 0, p.rz or 0)
+		local q = part(f, "Junk", Vector3.new(p.w, p.h, p.d), cf, p.c, p.m, if p.s == "Cylinder" then Enum.PartType.Cylinder else nil, p.solid)
+		if p.s == "Egg" then
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = q
+		end
+	end
+	local hole = part(f, "JoeDrain", Vector3.new(0.3, 10, 10), arena(0, 6.2, -6) * CFrame.Angles(0, 0, HALF_PI), "#050707", "SmoothPlastic", Enum.PartType.Cylinder)
+	hole.CastShadow = false
+	part(f, "JoeDrainRim", Vector3.new(0.4, 11.2, 11.2), arena(0, 6.15, -6) * CFrame.Angles(0, 0, HALF_PI), "#3b3631", "CorrodedMetal", Enum.PartType.Cylinder)
+end
+
+-- The cargo lift: a big deck with hazard chevrons, a cage frame up to the roof, a control post.
+local function deck(f: Instance)
+	local part = env.part
+	local d = Layout.DECK
+	local lx, lz = local_(Layout.LIFT_A, R - d / 2 - 3)
+	-- (The deck's +z points into the hall.)
+	local cf = arena(lx, 0, lz) * CFrame.Angles(0, -(Layout.LIFT_A) - HALF_PI, 0)
+	part(f, "Deck", Vector3.new(d, 0.8, d), cf * CFrame.new(0, 0.4, 0), "#3b4246", "DiamondPlate", nil, true)
+	for _, s in { -1, 1 } do
+		for k = -4, 4 do
+			part(f, "Chevron", Vector3.new(2.6, 0.06, 1.2), cf * CFrame.new(k * 2.9, 0.82, s * (d / 2 - 1)) * CFrame.Angles(0, 0.6, 0), if k % 2 == 0 then "#ffd23f" else "#1b1b1b", "SmoothPlastic")
+		end
+		part(f, "Beam", Vector3.new(1.6, H, 1.6), cf * CFrame.new(s * (d / 2 + 0.8), H / 2, -d / 2 + 0.8), "#c9a23a", "Metal", nil, true)
+		part(f, "Beam", Vector3.new(1.6, H, 1.6), cf * CFrame.new(s * (d / 2 + 0.8), H / 2, d / 2 - 0.8), "#c9a23a", "Metal", nil, true)
+		for h = 1, 4 do
+			part(f, "Brace", Vector3.new(0.6, 0.6, d), cf * CFrame.new(s * (d / 2 + 0.8), h * 10, 0), "#a8872f", "Metal")
+		end
+	end
+	part(f, "Cable", Vector3.new(0.5, H - 4, 0.5), cf * CFrame.new(0, H / 2 + 2, 0), "#2f3436", "Metal")
+	part(f, "Pulley", Vector3.new(1.2, 5, 5), cf * CFrame.new(0, H - 2, 0), "#2f3436", "Metal", Enum.PartType.Cylinder)
+	local post = part(f, "Post", Vector3.new(1.6, 4.4, 1.6), cf * CFrame.new(d / 2 - 3, 2.6, -d / 2 + 3), "#2f3436", "Metal", nil, true)
+	local board = part(f, "Board", Vector3.new(7.4, 2.4, 0.3), cf * CFrame.new(d / 2 - 3, 6, -d / 2 + 3), "#1b2a3a", "Metal")
+	env.sign(board, "LIFT UP", "#7dff9a", Enum.NormalId.Back)
+	env.prompt(post, "Ride up", "Lift", function()
+		local c = Layout.LIFT
+		env.travel(CFrame.new(c.x, Layout.FLOOR + 0.8, c.z) * CFrame.Angles(0, Metro.YAW + math.pi, 0) * CFrame.new(0, 0, -3), "rescue-rumble")
+	end)
+end
+
+-- Joe's vault: a brick room through the doorway, a gate across it, his hoard and the chest.
+local function vault(f: Instance)
+	local part = env.part
+	local va = Layout.VAULT_A
+	local vx, vz = local_(va, 1)
+	-- (This frame's +z runs from the hall into the vault; x across it.)
+	local base = arena(vx * (R + 1), 0, vz * (R + 1)) * CFrame.Angles(0, HALF_PI - va, 0)
+	local D = Layout.VAULT_DEPTH
+	local W = 30
+	local VH = 20
+	part(f, "VaultFloor", Vector3.new(W, 2.4, D + 2), base * CFrame.new(0, -1.2, D / 2), "#5b4a3a", "WoodPlanks", nil, true)
+	part(f, "VaultCeiling", Vector3.new(W + 2, 1.4, D + 2), base * CFrame.new(0, VH + 0.7, D / 2), "#3e332b", "Brick", nil, true).CanQuery = true
+	for _, s in { -1, 1 } do
+		part(f, "VaultWall", Vector3.new(1.4, VH + 2.4, D + 2), base * CFrame.new(s * (W / 2 + 0.7), VH / 2 - 1.2, D / 2), "#7a4a2b", "Brick", nil, true).CanQuery = true
+	end
+	part(f, "VaultBack", Vector3.new(W + 2.8, VH + 2.4, 1.4), base * CFrame.new(0, VH / 2 - 1.2, D + 0.7), "#7a4a2b", "Brick", nil, true).CanQuery = true
+	-- Its front wall either side of the gate.
+	for _, s in { -1, 1 } do
+		part(f, "VaultFront", Vector3.new(W / 2 - 8, VH + 2.4, 1.4), base * CFrame.new(s * (8 + (W / 2 - 8) / 2), VH / 2 - 1.2, 0.7), "#7a4a2b", "Brick", nil, true).CanQuery = true
+	end
+	part(f, "VaultFront", Vector3.new(16, VH - 18 + 1.2, 1.4), base * CFrame.new(0, 18 + (VH - 18 + 1.2) / 2, 0.7), "#7a4a2b", "Brick", nil, true).CanQuery = true
+	-- The gate: thick bars across the doorway (rise when Joe's beaten).
+	table.clear(vaultBars)
+	for k = -7, 7 do
+		local cf = base * CFrame.new(k * 1.05, 9, 0.2)
+		table.insert(vaultBars, { part = part(f, "VaultBar", Vector3.new(0.5, 18, 0.5), cf, "#5b6266", "Metal", nil, true), home = cf })
+	end
+	for _, h in { 3, 15 } do
+		local cf = base * CFrame.new(0, h, 0.2)
+		table.insert(vaultBars, { part = part(f, "VaultRail", Vector3.new(16, 0.7, 0.7), cf, "#3b4246", "Metal", nil, true), home = cf })
+	end
+	-- Inside: gold everywhere, gems, the chest on a plinth, a crown on a cushion, torches.
+	local mid = base * CFrame.new(0, 0, D / 2 + 2)
+	part(f, "Rug", Vector3.new(14, 0.1, 20), mid * CFrame.new(0, 0.05, 0), "#7a1f2a", "Fabric")
+	part(f, "Plinth", Vector3.new(8, 1.6, 6), mid * CFrame.new(0, 0.8, 4), "#4b5557", "Slate", nil, true)
+	local wood = "#7a4a24"
+	local chest = mid * CFrame.new(0, 1.6, 4)
+	part(f, "Chest", Vector3.new(5.2, 3, 3.4), chest * CFrame.new(0, 1.5, 0), wood, "WoodPlanks", nil, true)
+	for _, x in { -2.2, 0, 2.2 } do
+		part(f, "Band", Vector3.new(0.34, 3.1, 3.5), chest * CFrame.new(x, 1.5, 0), "#e8b33a", "Metal")
+	end
+	part(f, "Lock", Vector3.new(0.9, 1.1, 0.3), chest * CFrame.new(0, 2.4, -1.8), "#e8b33a", "Metal")
+	-- The lid (hinged at the back edge): opens when the quest's done.
+	local hinge = chest * CFrame.new(0, 3, 1.7)
+	local lidPart = part(f, "Lid", Vector3.new(5.2, 1.6, 3.4), hinge * CFrame.new(0, 0.8, -1.7), wood, "WoodPlanks")
+	part(f, "LidBand", Vector3.new(0.34, 0.1, 3.5), hinge * CFrame.new(0, 1.62, -1.7), "#e8b33a", "Metal").Parent = lidPart
+	lid = { part = lidPart, home = hinge }
+	-- Glow from inside the chest.
+	local glow = part(f, "ChestGlow", Vector3.new(4.6, 0.2, 2.8), chest * CFrame.new(0, 3.05, 0), "#ffd54f", "Neon")
+	glow.Transparency = 0.2
+	local gl = Instance.new("PointLight")
+	gl.Color = Color3.fromHex("#ffd27a")
+	gl.Range = 22
+	gl.Brightness = 1.8
+	gl.Parent = glow
+	-- Coin piles and gem heaps round the room.
+	for k = 1, 9 do
+		local a = Layout.hash(k, 21) * math.pi * 2
+		local r = 5 + Layout.hash(k, 22) * 7
+		local x, z = math.cos(a) * r, math.sin(a) * r * 1.3
+		local s = 2 + Layout.hash(k, 23) * 3
+		local pile = part(f, "Gold", Vector3.new(s * 1.6, s, s * 1.6), mid * CFrame.new(x, s * 0.2, z), "#e8b33a", "Metal")
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = pile
+		for c = 1, 4 do
+			part(f, "Coin", Vector3.new(0.2, 1, 1), mid * CFrame.new(x + (c - 2.5) * 0.9, s * 0.62 + c * 0.08, z + (c % 2) * 0.6) * CFrame.Angles(0, c, HALF_PI + 0.3 * c), "#f2c94c", "Metal", Enum.PartType.Cylinder)
+		end
+	end
+	for k = 1, 6 do
+		local x = (k - 3.5) * 3.4
+		local gem = part(f, "Gem", Vector3.new(1.2, 1.8, 1.2), mid * CFrame.new(x, 0.9, -6.5) * CFrame.Angles(0.3 * k, k, 0.2), if k % 2 == 0 then "#4fc3f7" else "#9575cd", "Neon")
+		gem.Transparency = 0.15
+	end
+	part(f, "Cushion", Vector3.new(3.2, 0.9, 3.2), mid * CFrame.new(-8, 2.6, 6), "#7a1f2a", "Fabric")
+	part(f, "Stand", Vector3.new(1.2, 2.2, 1.2), mid * CFrame.new(-8, 1.1, 6), "#4b5557", "Slate", nil, true)
+	local crown = mid * CFrame.new(-8, 3.7, 6)
+	part(f, "Crown", Vector3.new(1.4, 2.6, 2.6), crown * CFrame.Angles(0, 0, HALF_PI), "#e8b33a", "Metal", Enum.PartType.Cylinder)
+	for c = 0, 5 do
+		local a = c / 6 * math.pi * 2
+		part(f, "CrownPoint", Vector3.new(0.5, 0.9, 0.5), crown * CFrame.new(math.cos(a) * 1.15, 1.05, math.sin(a) * 1.15), "#e8b33a", "Metal")
+		part(f, "CrownGem", Vector3.new(0.35, 0.35, 0.35), crown * CFrame.new(math.cos(a) * 1.35, 0.2, math.sin(a) * 1.35), "#e53935", "Neon", Enum.PartType.Ball)
+	end
+	local sign = part(f, "VaultSign", Vector3.new(12, 2.2, 0.3), base * CFrame.new(0, 14.5, D - 0.2), "#3b2a1c", "WoodPlanks")
+	env.sign(sign, "SEWER KING", "#ffd23f", Enum.NormalId.Front)
+	for _, s in { -1, 1 } do
+		local torch = part(f, "Torch", Vector3.new(0.8, 0.8, 0.8), base * CFrame.new(s * (W / 2 - 0.8), 10, D / 2), "#ff9f43", "Neon", Enum.PartType.Ball)
+		part(f, "Sconce", Vector3.new(1, 1.6, 0.6), base * CFrame.new(s * (W / 2 - 0.4), 9.2, D / 2), "#2f3436", "Metal")
+		local tl = Instance.new("PointLight")
+		tl.Color = Color3.fromHex("#ff9f43")
+		tl.Range = 26
+		tl.Brightness = 1.6
+		tl.Parent = torch
+	end
+end
+
+local function showVault(open: boolean, now: boolean?)
+	if vaultOpen == open then
+		return
+	end
+	vaultOpen = open
+	local info = if now then TweenInfo.new(0) else TweenInfo.new(2.2, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+	for _, b in vaultBars do
+		TweenService:Create(b.part, info, { CFrame = b.home * (if open then CFrame.new(0, 16.5, 0) else CFrame.identity) }):Play()
+		b.part.CanCollide = not open
+	end
+end
+
+local function showLid(open: boolean)
+	local l = lid
+	if not l then
+		return
+	end
+	local cf = l.home * (if open then CFrame.Angles(1.9, 0, 0) else CFrame.identity) * CFrame.new(0, 0.8, -1.7)
+	TweenService:Create(l.part, TweenInfo.new(0.9, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { CFrame = cf }):Play()
+end
+
+-- Joe himself, at the heap's top.
+local function joe(f: Instance)
+	table.clear(bits)
+	local m = Instance.new("Model")
+	m.Name = "RatJoe"
+	for _, p in Joe.model() do
+		local pivot = Joe.PIVOTS[p.g]
+		local off = CFrame.new(p.x - pivot[1], p.y - pivot[2], p.z - pivot[3]) * CFrame.Angles(p.rx or 0, p.ry or 0, p.rz or 0)
+		local q: BasePart
+		if p.s == "Wedge" then
+			q = Instance.new("WedgePart")
+		else
+			local b = Instance.new("Part")
+			if p.s == "Cylinder" then
+				b.Shape = Enum.PartType.Cylinder
+			elseif p.s == "Ball" then
+				b.Shape = Enum.PartType.Ball
+			end
+			q = b
+		end
+		q.Name = p.g
+		q.Anchored = true
+		q.CanCollide = false
+		q.CanQuery = false
+		q.CanTouch = false
+		q.CastShadow = true
+		q.Size = Vector3.new(p.w, p.h, p.d)
+		q.Color = Color3.fromHex(p.c)
+		q.Material = (Enum.Material :: any)[p.m] or Enum.Material.SmoothPlastic
+		q.TopSurface = Enum.SurfaceType.Smooth
+		q.BottomSurface = Enum.SurfaceType.Smooth
+		if p.s == "Egg" then
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = q
+		end
+		q.Parent = m
+		table.insert(bits, { part = q, group = p.g, off = off })
+	end
+	-- A solid body for the cars to hit (a cylinder round his middle).
+	local body = Instance.new("Part")
+	body.Name = "Bulk"
+	body.Shape = Enum.PartType.Cylinder
+	body.Size = Vector3.new(26, 13, 13)
+	body.Transparency = 1
+	body.Anchored = true
+	body.CanQuery = false
+	body.CanTouch = false
+	body.Parent = m
+	table.insert(bits, { part = body, group = "bulk", off = CFrame.new(0, 13, 0) * CFrame.Angles(0, 0, HALF_PI) })
+	local hl = Instance.new("Highlight")
+	hl.FillColor = Color3.fromHex("#ff3b30")
+	hl.FillTransparency = 1
+	hl.OutlineTransparency = 1
+	hl.DepthMode = Enum.HighlightDepthMode.Occluded
+	hl.Parent = m
+	flash = hl
+	-- A name over his head.
+	local tag = Instance.new("BillboardGui")
+	tag.Size = UDim2.fromOffset(220, 40)
+	tag.StudsOffsetWorldSpace = Vector3.new(0, 33, 0)
+	tag.LightInfluence = 0
+	tag.MaxDistance = 400
+	tag.Adornee = body
+	local label = Ui.text({ Text = Joe.NAME, TextSize = 30, TextColor3 = Color3.fromHex("#ffd23f"), Size = UDim2.fromScale(1, 1), Parent = tag })
+	label.FontFace = Ui.TITLE
+	tag.Parent = m
+	m.Parent = f
+	joeAt = CFrame.new(arena(0, 6.1, 0).Position) -- world-aligned: joeYaw is a world heading
+end
+
+-- Poses Joe: his body turned to `yaw`, bobbing, his head, arms, legs and tail moving.
+local function pose(t: number, sink: number)
+	local base = joeAt * CFrame.new(0, -sink, 0) * CFrame.Angles(0, joeYaw, 0)
+	local breathe = math.sin(t * 2.2) * 0.25
+	local swing = if throwing > 0 then throwing else 0
+	local P = Joe.PIVOTS
+	local poses: { [string]: CFrame } = {
+		body = CFrame.new(P.body[1], P.body[2] + breathe, P.body[3]),
+		head = CFrame.new(P.head[1], P.head[2] + breathe, P.head[3]) * CFrame.Angles(math.sin(t * 1.3) * 0.08, math.sin(t * 0.9) * 0.2, math.sin(t * 1.7) * 0.05),
+		hat = CFrame.new(P.hat[1], P.hat[2] + breathe, P.hat[3]) * CFrame.Angles(math.sin(t * 1.3) * 0.08, math.sin(t * 0.9) * 0.2, math.sin(t * 1.7) * 0.05),
+		armL = CFrame.new(P.armL[1], P.armL[2] + breathe, P.armL[3]) * CFrame.Angles(math.sin(t * 2) * 0.15, 0, math.sin(t * 1.4) * 0.1),
+		-- The throwing arm: back over his shoulder, then over and down.
+		armR = CFrame.new(P.armR[1], P.armR[2] + breathe, P.armR[3]) * CFrame.Angles(if swing > 0 then (-2.6 * math.sin((1 - swing / 0.8) * math.pi)) else math.sin(t * 2 + 1) * 0.15, 0, -0.1),
+		legL = CFrame.new(P.legL[1], P.legL[2], P.legL[3]),
+		legR = CFrame.new(P.legR[1], P.legR[2], P.legR[3]),
+		tail = CFrame.new(P.tail[1], P.tail[2], P.tail[3]) * CFrame.Angles(0, math.sin(t * 1.6) * 0.35, 0),
+		bulk = CFrame.identity,
+	}
+	for _, b in bits do
+		b.part.CFrame = base * poses[b.group] * b.off
+	end
+end
+
+-- ---- Bombs and bags ------------------------------------------------------------------------------
+
+local function bomb(f: Instance, at: CFrame): { BasePart }
+	local part = env.part
+	local list = {}
+	table.insert(list, part(f, "Bomb", Vector3.new(3.6, 3.6, 3.6), at * CFrame.new(0, 2.6, 0), "#1c1c1f", "SmoothPlastic", Enum.PartType.Ball))
+	table.insert(list, part(f, "BombCap", Vector3.new(0.6, 1.4, 1.4), at * CFrame.new(0, 4.5, 0) * CFrame.Angles(0, 0, HALF_PI), "#5b6266", "Metal", Enum.PartType.Cylinder))
+	table.insert(list, part(f, "Fuse", Vector3.new(0.25, 1.4, 0.25), at * CFrame.new(0.3, 5.3, 0) * CFrame.Angles(0, 0, -0.4), "#a1887f", "Fabric"))
+	local spark = part(f, "Spark", Vector3.new(0.6, 0.6, 0.6), at * CFrame.new(0.6, 6.0, 0), "#ffcf5a", "Neon", Enum.PartType.Ball)
+	local e = Instance.new("ParticleEmitter")
+	e.Rate = 30
+	e.Lifetime = NumberRange.new(0.2, 0.5)
+	e.Speed = NumberRange.new(3, 7)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) })
+	e.Color = ColorSequence.new(Color3.fromHex("#ffcf5a"), Color3.fromHex("#ff6a00"))
+	e.LightEmission = 1
+	e.Parent = spark
+	table.insert(list, spark)
+	-- A white skull-and-crossbones-free warning stripe: a bright band round the middle.
+	table.insert(list, part(f, "Band", Vector3.new(0.5, 3.75, 3.75), at * CFrame.new(0, 2.6, 0), "#ff9f1a", "Neon", Enum.PartType.Cylinder))
+	return list
+end
+
+local function padAt(k: number): CFrame
+	local a = Layout.LIFT_A + math.pi / 6 + (k - 1) * math.pi / 3
+	local x, z = local_(a, Layout.RING)
+	return arena(x, 0, z)
+end
+
+local function pads_(f: Instance)
+	table.clear(pads)
+	for k = 1, 6 do
+		local at = padAt(k)
+		local ring = env.part(f, "Pad", Vector3.new(0.12, 11, 11), at * CFrame.new(0, 0.06, 0) * CFrame.Angles(0, 0, HALF_PI), "#ff9f1a", "Neon", Enum.PartType.Cylinder)
+		ring.Transparency = 0.35
+		env.part(f, "PadInner", Vector3.new(0.14, 8.6, 8.6), at * CFrame.new(0, 0.07, 0) * CFrame.Angles(0, 0, HALF_PI), "#3a2a1a", "SmoothPlastic", Enum.PartType.Cylinder)
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromHex("#ffb347")
+		light.Range = 14
+		light.Brightness = 1.2
+		light.Parent = ring
+		table.insert(pads, { at = at.Position, bomb = bomb(f, at), ring = ring, back = 0 })
+	end
+end
+
+local function bag(f: Instance): { BasePart }
+	local part = env.part
+	local list = {}
+	local b = part(f, "Bag", Vector3.new(3.4, 3, 3.4), CFrame.identity, "#1f2421", "SmoothPlastic")
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = b
+	b.Reflectance = 0.08
+	table.insert(list, b)
+	table.insert(list, part(f, "Knot", Vector3.new(1.0, 1.0, 1.0), CFrame.identity, "#2c332f", "SmoothPlastic", Enum.PartType.Ball))
+	return list
+end
+
+-- ---- The screen: Joe's health ------------------------------------------------------------------
+
+local function screen()
+	local g = Instance.new("ScreenGui")
+	g.Name = "RatJoe"
+	g.ResetOnSpawn = false
+	g.DisplayOrder = 5
+	g.Enabled = false
+	local holder = Instance.new("Frame")
+	holder.AnchorPoint = Vector2.new(0.5, 0)
+	holder.Position = UDim2.new(0.5, 0, 0, 58)
+	holder.Size = UDim2.fromOffset(340, 58)
+	holder.BackgroundTransparency = 1
+	holder.Parent = g
+	local title = Ui.text({ Text = Joe.NAME, TextSize = 26, TextColor3 = Color3.fromHex("#ffd23f"), Size = UDim2.new(1, 0, 0, 28), Parent = holder })
+	title.FontFace = Ui.TITLE
+	local back = Instance.new("Frame")
+	back.Position = UDim2.fromOffset(0, 32)
+	back.Size = UDim2.new(1, 0, 0, 20)
+	back.BackgroundColor3 = Color3.fromHex("#1b1b24")
+	back.BorderSizePixel = 0
+	back.Parent = holder
+	Ui.corner(10).Parent = back
+	Ui.stroke(3, Color3.fromHex("#0d0d12")).Parent = back
+	local f = Instance.new("Frame")
+	f.Size = UDim2.fromScale(1, 1)
+	f.BackgroundColor3 = Color3.new(1, 1, 1)
+	f.BorderSizePixel = 0
+	f.Parent = back
+	Ui.corner(10).Parent = f
+	local grad = Instance.new("UIGradient")
+	grad.Rotation = 90
+	grad.Color = ColorSequence.new(Color3.fromHex("#ff6b5a"), Color3.fromHex("#c62828"))
+	grad.Parent = f
+	g.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	gui = g
+	bar = holder
+	fill = f
+end
+
+local function showHealth()
+	local f = fill
+	if f then
+		TweenService:Create(f, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Size = UDim2.fromScale(math.max(0, 1 - hits / Joe.HITS), 1) }):Play()
+	end
+end
+
+-- ---- The fight ----------------------------------------------------------------------------------
+
+local function carPos(): (Vector3?, Vector3)
+	local character = Players.LocalPlayer.Character
+	local r = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not r then
+		return nil, Vector3.zero
+	end
+	return r.Position, r.AssemblyLinearVelocity
+end
+
+local function boom(at: Vector3, big: boolean)
+	local e = Instance.new("Explosion")
+	e.BlastPressure = 0
+	e.BlastRadius = 0
+	e.DestroyJointRadiusPercent = 0
+	e.ExplosionType = Enum.ExplosionType.NoCraters
+	e.Position = at
+	e.Visible = true
+	e.Parent = workspace
+	Sfx.play(if big then "arcade-crash" else "arcade-bump", { volume = 1 })
+end
+
+local function hitJoe()
+	hits += 1
+	showHealth()
+	CarDrive.shake(0.4)
+	local hl = flash
+	if hl then
+		hl.FillTransparency = 0.35
+		task.delay(0.25, function()
+			if flash == hl then
+				hl.FillTransparency = 1
+			end
+		end)
+	end
+	if hits >= Joe.HITS then
+		fighting = false
+		beaten = true
+		fleeing = 0
+		Sfx.play("rescue-fanfare-big", { volume = 0.9 })
+		env.say("Rat Joe ran off! His vault is open", 6)
+		showVault(true)
+	else
+		local left = Joe.HITS - hits
+		env.say(if left == 1 then "One more hit!" else `{left} more hits!`, 2.5)
+	end
+end
+
+local function throwBags(now: number)
+	local p, v = carPos()
+	if not p then
+		return
+	end
+	local ph = Joe.phase(hits)
+	throwing = 0.8
+	Sfx.play("snow-throw", { volume = 0.8, speed = 0.7 })
+	for k = 1, ph.bags do
+		local tx, tz = Joe.aim(p.X, p.Z, v.X, v.Z, ph.flight, k, ph.bags)
+		-- Keep it on the floor inside the hall.
+		local c = frame.Position
+		local off = Vector3.new(tx - c.X, 0, tz - c.Z)
+		if off.Magnitude > R - 10 then
+			off = off.Unit * (R - 10)
+		end
+		local to = Vector3.new(c.X + off.X, Layout.ARENA_Y + 1.4, c.Z + off.Z)
+		local from = (joeAt * CFrame.Angles(0, joeYaw, 0) * CFrame.new(-8, 20, 3)).Position
+		local f = root :: Folder
+		local ring = env.part(f, "Landing", Vector3.new(0.1, Joe.BAG_HIT * 2, Joe.BAG_HIT * 2), CFrame.new(to.X, Layout.ARENA_Y + 0.08, to.Z) * CFrame.Angles(0, 0, HALF_PI), "#ff3b30", "Neon", Enum.PartType.Cylinder)
+		ring.Transparency = 0.55
+		local inner = env.part(ring, "LandingInner", Vector3.new(0.12, Joe.BAG_HIT * 2 - 1.6, Joe.BAG_HIT * 2 - 1.6), CFrame.new(to.X, Layout.ARENA_Y + 0.09, to.Z) * CFrame.Angles(0, 0, HALF_PI), "#2a0e0e", "SmoothPlastic", Enum.PartType.Cylinder)
+		inner.Transparency = 0.5
+		task.delay((k - 1) * 0.12, function()
+			if root then
+				table.insert(flying, { parts = bag(f), from = from, to = to, t = 0, len = ph.flight, kind = "bag", ring = ring })
+			end
+		end)
+	end
+	nextThrow = now + ph.every
+end
+
+local function step(dt: number)
+	local now = os.clock()
+	local t = now
+	-- Joe turns to face your car.
+	local p = carPos()
+	if p and fleeing < 0 then
+		local d = p - joeAt.Position
+		local want = math.atan2(d.X, d.Z)
+		local diff = (want - joeYaw + math.pi) % (2 * math.pi) - math.pi
+		joeYaw += diff * math.min(1, dt * 3)
+	end
+	if throwing > 0 then
+		throwing = math.max(0, throwing - dt)
+	end
+	local sink = 0
+	if fleeing >= 0 then
+		fleeing += dt
+		joeYaw += dt * 9 * math.max(0, 1 - fleeing / 2)
+		sink = math.max(0, fleeing - 0.8) ^ 2 * 14
+		if sink > 40 then
+			for _, b in bits do
+				b.part.Transparency = 1
+				-- (His solid middle goes with him: no invisible wall where he stood.)
+				b.part.CanCollide = false
+			end
+		end
+	end
+	if sink <= 40 then
+		pose(t, sink)
+	end
+	-- The fight runs while you're in your car, in the hall.
+	local driving = CarDrive.isActive()
+	local g = gui
+	if g then
+		g.Enabled = fighting or (fleeing >= 0 and fleeing < 3)
+	end
+	if fighting and driving and p then
+		if now >= nextThrow then
+			throwBags(now)
+		end
+		-- Bombs: drift through a pad's bomb and it flies at Joe.
+		for _, pad in pads do
+			if pad.back > 0 then
+				pad.back -= dt
+				if pad.back <= 0 then
+					for _, b in pad.bomb do
+						b.Transparency = 0
+						local sparks = b:FindFirstChildOfClass("ParticleEmitter")
+						if sparks then
+							sparks.Enabled = true
+						end
+					end
+					pad.ring.Transparency = 0.35
+				end
+				continue
+			end
+			local near = (Vector2.new(p.X - pad.at.X, p.Z - pad.at.Z)).Magnitude < Joe.PAD_REACH
+			if near then
+				if CarDrive.drifting() then
+					pad.back = Joe.PAD_BACK
+					pad.ring.Transparency = 0.85
+					for _, b in pad.bomb do
+						b.Transparency = 1
+						local sparks = b:FindFirstChildOfClass("ParticleEmitter")
+						if sparks then
+							sparks.Enabled = false
+						end
+					end
+					local list = bomb(root :: Folder, CFrame.new(pad.at))
+					table.insert(flying, { parts = list, from = pad.at + Vector3.new(0, 3, 0), to = (joeAt * CFrame.new(0, 13, 0)).Position, t = 0, len = Joe.BOMB_FLIGHT, kind = "bomb" })
+					Sfx.play("stunt-trick", { volume = 0.9 })
+				elseif now - hintAt > 3 then
+					hintAt = now
+					env.say("Drift through the bomb! Hold Space (DRIFT on a phone)", 3)
+				end
+			end
+		end
+	elseif fighting and not driving and p and now - hintAt > 5 and Layout.inArena(p.X, p.Y, p.Z) then
+		hintAt = now
+		env.say("Get in your car! Press V (or the car button)", 4)
+	end
+	-- Things in the air.
+	for k = #flying, 1, -1 do
+		local fl = flying[k]
+		fl.t += dt / fl.len
+		local u = math.min(1, fl.t)
+		local span = (fl.to - fl.from).Magnitude
+		local pos = fl.from:Lerp(fl.to, u) + Vector3.new(0, Joe.lob(u, span), 0)
+		local spin = CFrame.Angles(u * 6, u * 4, 0)
+		for i, part in fl.parts do
+			local off = if fl.kind == "bag" and i == 2 then CFrame.new(0, 1.6, 0) else CFrame.identity
+			if fl.kind == "bomb" then
+				off = (if i == 1 or i == 5 then CFrame.identity elseif i == 2 then CFrame.new(0, 1.9, 0) elseif i == 3 then CFrame.new(0.3, 2.7, 0) else CFrame.new(0.6, 3.4, 0))
+			end
+			part.CFrame = CFrame.new(pos) * spin * off
+		end
+		if fl.t >= 1 then
+			table.remove(flying, k)
+			for _, part in fl.parts do
+				part:Destroy()
+			end
+			if fl.ring then
+				fl.ring:Destroy()
+			end
+			if fl.kind == "bomb" then
+				boom(fl.to, true)
+				if fighting then
+					hitJoe()
+				end
+			else
+				boom(fl.to, false)
+				-- A splat left on the floor for a while.
+				local splat = env.part(root :: Folder, "Splat", Vector3.new(0.08, 9, 7), CFrame.new(fl.to.X, Layout.ARENA_Y + 0.05, fl.to.Z) * CFrame.Angles(0, math.random() * 6, HALF_PI), "#3a4a2a", "Glass", Enum.PartType.Cylinder)
+				splat.Transparency = 0.2
+				task.delay(4, function()
+					splat:Destroy()
+				end)
+				local cp = carPos()
+				if cp and driving and Joe.caught(cp.X, cp.Z, fl.to.X, fl.to.Z) then
+					local away = Vector3.new(cp.X - fl.to.X, 0, cp.Z - fl.to.Z)
+					away = if away.Magnitude > 0.1 then away.Unit else Vector3.new(1, 0, 0)
+					CarDrive.knock(away.X * 34, away.Z * 34)
+					CarDrive.setSpeed(CarDrive.speed() * 0.25)
+					CarDrive.shake(1)
+					env.say("Splat! Watch the red rings", 2.5)
+				end
+			end
+		end
+	end
+	-- Pads glow and their bombs bob.
+	for k, pad in pads do
+		if pad.back <= 0 then
+			local bob = math.sin(t * 3 + k) * 0.35
+			local at = CFrame.new(pad.at) * CFrame.Angles(0, t * 0.8 + k, 0)
+			local offs = { CFrame.new(0, 2.6 + bob, 0), CFrame.new(0, 4.5 + bob, 0) * CFrame.Angles(0, 0, HALF_PI), CFrame.new(0.3, 5.3 + bob, 0) * CFrame.Angles(0, 0, -0.4), CFrame.new(0.6, 6.0 + bob, 0), CFrame.new(0, 2.6 + bob, 0) }
+			for i, b in pad.bomb do
+				b.CFrame = at * offs[i]
+			end
+		end
+	end
+end
+
+-- ---- Entry points (client/Sewer) ---------------------------------------------------------------
+
+-- Builds the cistern into `f` (env: client/Sewer's helpers).
+function RatJoe.build(f: Folder, helpers: any)
+	env = helpers
+	root = f
+	local c = Layout.ARENA
+	frame = CFrame.new(c.x, c.y, c.z) * CFrame.Angles(0, Metro.YAW, 0)
+	-- (Angles(0, YAW) turns +x to city +u and +z to city +v. shared/Sewer's arena angle a is
+	-- measured from +u toward +v, so its point is (cos a, sin a) here.)
+	hall(f)
+	deck(f)
+	vault(f)
+	pads_(f)
+	joe(f)
+	hits = 0
+	fleeing = -1
+	vaultOpen = false
+	local done = env.step() >= Quests.DONE
+	showVault(beaten or done, true)
+	if done then
+		task.defer(showLid, true)
+	end
+	if beaten then
+		for _, b in bits do
+			b.part.Transparency = 1
+			b.part.CanCollide = false
+		end
+		fleeing = 99
+	else
+		-- Stood on his heap at once (the parts start at the world's middle until posed).
+		pose(os.clock(), 0)
+	end
+	if not gui then
+		screen()
+	end
+	if conn then
+		conn:Disconnect()
+	end
+	conn = RunService.Heartbeat:Connect(step)
+	env.onStep(function(before: number, now: number)
+		if before < Quests.DONE and now >= Quests.DONE and root == f then
+			showLid(true)
+		end
+	end)
+end
+
+-- You've come down into the hall: Joe wakes, your car is called down.
+function RatJoe.enter()
+	if not root or beaten then
+		return
+	end
+	if not fighting then
+		fighting = true
+		hits = 0
+		showHealth()
+		nextThrow = os.clock() + 4
+		env.say("RAT JOE! Drift through the bombs to hit him", 4)
+		Sfx.play("event-bell", { volume = 0.8 })
+		-- Your car comes down the cargo lift with you.
+		task.delay(1.2, function()
+			if not CarDrive.isActive() then
+				local ok, GetIn = pcall(function()
+					return require(script.Parent.GetIn) :: any
+				end)
+				if ok and GetIn.canCall() then
+					GetIn.call()
+				end
+			end
+		end)
+	end
+end
+
+function RatJoe.leave()
+	if conn then
+		conn:Disconnect()
+		conn = nil
+	end
+	fighting = false
+	for _, fl in flying do
+		for _, part in fl.parts do
+			part:Destroy()
+		end
+	end
+	table.clear(flying)
+	table.clear(bits)
+	table.clear(pads)
+	table.clear(vaultBars)
+	lid = nil
+	flash = nil
+	root = nil
+	if gui then
+		gui.Enabled = false
+	end
+end
+
+return RatJoe

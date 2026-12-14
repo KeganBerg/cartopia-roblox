@@ -1,12 +1,16 @@
 --!strict
 -- The titles over a player's head (aura name, Key Master, hub event winner, Advent Champion,
--- Boss Slayer) share one tidy stack just above the head, sized in studs so they shrink with
+-- Boss Slayer, Town of the Week) share one tidy stack just above the head, sized in studs so they shrink with
 -- distance like the head does instead of floating at a fixed pixel size.
 
 local HeadTitles = {}
 
 -- Bottom to top. A title not in this list isn't moved.
-HeadTitles.ORDER = { "AuraName", "KeyMasterTitle", "HubTitle", "AdventTitle", "BossTitle", "SideQuestTitle" }
+HeadTitles.ORDER = { "AuraName", "KeyMasterTitle", "HubTitle", "AdventTitle", "BossTitle", "SideQuestTitle", "TownTitle", "EventTitle" }
+-- The event trophy a player shows off (client/EventBadges) floats over the whole stack, this
+-- many studs square.
+HeadTitles.TOP = "EventTrophy"
+HeadTitles.TOP_SIZE = 1.8
 -- Studs above the head's centre for the first line (a head is ~1.2 studs tall, so the first
 -- line sits ~1.3 studs over the top of it, clear of hats and helmets).
 HeadTitles.FIRST = 1.9
@@ -41,6 +45,61 @@ function HeadTitles.layout(present: { string }): { [string]: number }
 	return out
 end
 
+-- Where the head sits on the avatar's root at rest (no animation playing), walking the rig's
+-- joints from the head down to the root. nil when the rig can't be followed.
+local function restOnRoot(head: BasePart, root: BasePart): Vector3?
+	local char = head.Parent
+	if not char then
+		return nil
+	end
+	local joints: { Motor6D } = {}
+	for _, d in char:GetDescendants() do
+		if d:IsA("Motor6D") and d.Part0 and d.Part1 then
+			table.insert(joints, d)
+		end
+	end
+	local cf = CFrame.identity
+	local part: BasePart = head
+	for _ = 1, 8 do
+		if part == root then
+			return cf.Position
+		end
+		local joint: Motor6D? = nil
+		for _, j in joints do
+			if j.Part1 == part then
+				joint = j
+				break
+			end
+		end
+		if not joint then
+			return nil
+		end
+		cf = joint.C0 * joint.C1:Inverse() * cf
+		part = joint.Part0 :: BasePart
+	end
+	return nil
+end
+
+-- While a player drives, their hidden avatar keeps playing its run animation inside the car, so
+-- the head bobs and sways; titles hung on the head then bounce about over the car. So while
+-- driving the stack hangs on the root instead (welded rigidly to the car), at the head's resting
+-- height, and stays perfectly still over the car. Returns the root and the head's rest offset.
+local function driveMount(head: Instance): (BasePart?, Vector3?)
+	local char = head.Parent
+	if not head:IsA("BasePart") or not char or not char:FindFirstChild("Car") then
+		return nil, nil
+	end
+	local root = char:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return nil, nil
+	end
+	local rest = restOnRoot(head, root)
+	if not rest then
+		return nil, nil
+	end
+	return root, rest
+end
+
 -- Lays out every known title on this head.
 function HeadTitles.stack(head: Instance)
 	local guis: { [string]: BillboardGui } = {}
@@ -51,14 +110,43 @@ function HeadTitles.stack(head: Instance)
 			table.insert(names, c.Name)
 		end
 	end
+	local root, rest = driveMount(head)
+	local highest = HeadTitles.FIRST - HeadTitles.GAP
 	for n, y in HeadTitles.layout(names) do
+		highest = math.max(highest, y)
 		local g = guis[n]
 		g.Size = UDim2.fromScale(HeadTitles.WIDTH, HeadTitles.HEIGHT)
 		g.StudsOffset = Vector3.zero
-		g.StudsOffsetWorldSpace = Vector3.new(0, y, 0)
+		if root and rest then
+			g.Adornee = root
+			g.StudsOffsetWorldSpace = rest + Vector3.new(0, y, 0)
+		else
+			if g.Adornee then
+				g.Adornee = head -- back on the head (same as no adornee: it's parented there)
+			end
+			g.StudsOffsetWorldSpace = Vector3.new(0, y, 0)
+		end
 		g.MaxDistance = HeadTitles.MAX_DISTANCE
 		g.AlwaysOnTop = false
 		g.LightInfluence = 0
+	end
+	local top = head:FindFirstChild(HeadTitles.TOP)
+	if top and top:IsA("BillboardGui") then
+		top.Size = UDim2.fromScale(HeadTitles.TOP_SIZE, HeadTitles.TOP_SIZE)
+		top.StudsOffset = Vector3.zero
+		local y = highest + HeadTitles.HEIGHT / 2 + 0.1 + HeadTitles.TOP_SIZE / 2
+		if root and rest then
+			top.Adornee = root
+			top.StudsOffsetWorldSpace = rest + Vector3.new(0, y, 0)
+		else
+			if top.Adornee then
+				top.Adornee = head
+			end
+			top.StudsOffsetWorldSpace = Vector3.new(0, y, 0)
+		end
+		top.MaxDistance = HeadTitles.MAX_DISTANCE
+		top.AlwaysOnTop = false
+		top.LightInfluence = 0
 	end
 end
 
@@ -66,14 +154,26 @@ end
 function HeadTitles.watch(head: Instance): { RBXScriptConnection }
 	HeadTitles.stack(head)
 	local function changed(c: Instance)
-		if c:IsA("BillboardGui") and RANK[c.Name] then
+		if c:IsA("BillboardGui") and (RANK[c.Name] or c.Name == HeadTitles.TOP) then
 			HeadTitles.stack(head)
 		end
 	end
-	return {
+	-- Getting in or out of the car moves the stack between the head and the car.
+	local function car(c: Instance)
+		if c.Name == "Car" then
+			HeadTitles.stack(head)
+		end
+	end
+	local list = {
 		head.ChildAdded:Connect(changed),
 		head.ChildRemoved:Connect(changed),
 	}
+	local char = head.Parent
+	if char then
+		table.insert(list, char.ChildAdded:Connect(car))
+		table.insert(list, char.ChildRemoved:Connect(car))
+	end
+	return list
 end
 
 return HeadTitles

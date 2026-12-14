@@ -21,6 +21,7 @@ local lualib = require(Game:WaitForChild("lualib_bundle")) :: any
 local data = require(Game:WaitForChild("data")) :: any
 local placement = require(Game:WaitForChild("placement")) :: any
 local TownLink = require(Shared:WaitForChild("TownLink")) :: any
+local IceCave = require(Shared:WaitForChild("IceCave")) :: any
 local clock = require(Game:WaitForChild("clock")) :: any
 -- The real date's season (scene/season.ts SEASON), as SeasonLook paints the town: beanies in winter.
 local WINTER = (require(Game:WaitForChild("scene_season")) :: any).SEASON == "winter"
@@ -1617,7 +1618,8 @@ function TownLife.attach(town: Folder): ((save: any) -> (), (rawDt: number) -> (
 		end
 		local p = root.Position
 		local flat = Vector3.new(p.X - origin.X, 0, p.Z - origin.Z)
-		if p.Y > origin.Y - 2.5 or flat.Magnitude > 1900 then
+		-- (Frostfall Cavern lies under the mountains' ground on purpose: shared/IceCave.)
+		if p.Y > origin.Y - 2.5 or flat.Magnitude > 1900 or IceCave.inside(p.X, p.Y, p.Z) then
 			return
 		end
 		local params = RaycastParams.new()

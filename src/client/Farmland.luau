@@ -4,8 +4,13 @@
 --
 --   near (under NEAR studs)  every piece: porches, windows, fences, bales, tractors, cows, trees
 --   mid  (under MID studs)   a farm's simple shape: house and barn as boxes with roofs, silos
---   further                  nothing (the land itself streams out at the world's
---                            StreamingTargetRadius, 1,024, so a farm drawn past that would float)
+--   further                  a farmstead keeps its simple shape at any distance (about 8 parts a
+--                            farm), so farms never pop in on the horizon. Past the world's
+--                            StreamingTargetRadius (1,024) the Terrain itself is gone and the
+--                            countryside's far copy (horizon:landscape) stands 6 studs under the real
+--                            ground, so these far shapes reach FOOTING studs down to meet it.
+--                            (Fields and the hedgerows' trees past MID are in that far copy too:
+--                            tools/landfar.) Everything else here still stops at its MID.
 --
 -- Each farm's pieces are made the first time it's needed. Near pieces are dropped again once the
 -- camera is well away (OUT_NEAR), so only the farms round the player ever hold their detail; the
@@ -16,6 +21,7 @@
 -- trees and copses (their crowns from further off), and up close bushes and animals: sheep, cows
 -- and horses ambling round their pastures, deer by the copses, birds circling overhead.
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -38,6 +44,8 @@ local CITY_NEAR_LOW, CITY_OUT_NEAR_LOW = 300, 380
 -- Small trimmings (FarmProps' "fine" pieces: tyre lugs, eyes, window bars, flowers) only this close.
 local FINE, OUT_FINE = 170, 220
 local MID, OUT_MID = 1000, 1100
+-- How far a farm's far shape reaches under its yard (the far copy of the land is 6 studs down).
+local FOOTING = 8
 -- Seconds of each frame that may go on building farms, cells and city blocks (client/Farmland's
 -- queue), and how far ahead of the camera, in seconds at its speed, the detail is built.
 local BUILD_BUDGET = 0.004
@@ -64,6 +72,7 @@ type Farm = {
 	city: boolean?, -- a city block (CITY_NEAR_LOW on phones)
 	midAt: number?, -- how far its simple shape shows (MID if nil)
 	outMid: number?,
+	footing: boolean?, -- its simple shape's walls reach FOOTING studs under the ground
 }
 
 local function material(name: string?): Enum.Material
@@ -124,6 +133,11 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 	if p.t then
 		part.Transparency = p.t
 	end
+	if p.lamp then
+		-- A street lamp's glass: lit at night in this colour (client/WindowLights).
+		part:SetAttribute("Night", p.lamp)
+		CollectionService:AddTag(part, "Lantern")
+	end
 	if p.win then
 		-- The window picture fitted to whole windows, and real ones up close (client/Facades).
 		Facades.dress(part, (Catalog.TEXTURES or {}).tower, part.Color, p.seed or 0)
@@ -180,6 +194,30 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 	return part, cf
 end
 
+-- A farm's far shape standing on the ground (house, barn, silo, windmill tower: an upright block
+-- or cylinder whose foot is at the yard) is drawn FOOTING studs deeper, so seen from past where the
+-- Terrain streams out it stands on the land's far copy rather than floating over it. (Nearer, the
+-- extra length is under the ground.)
+local function footing(part: BasePart, p: any, frame: CFrame)
+	if p.rx then
+		return
+	end
+	local upright = (p.s == "Block" and not p.rz) or (p.s == "Cylinder" and p.rz and math.abs(p.rz - math.pi / 2) < 1e-3)
+	if not upright then
+		return
+	end
+	local tall = if p.s == "Cylinder" then p.w else p.h
+	if p.y - tall / 2 > 0.5 then
+		return
+	end
+	if p.s == "Cylinder" then
+		part.Size += Vector3.new(FOOTING, 0, 0)
+	else
+		part.Size += Vector3.new(0, FOOTING, 0)
+	end
+	part.CFrame = frame * CFrame.new(0, -FOOTING / 2, 0) * rest(p)
+end
+
 local function build(f: Farm, lod: string, parent: Instance): Model
 	local m = Instance.new("Model")
 	m.Name = if lod == "near" then "Near" elseif lod == "fine" then "Fine" else "Mid"
@@ -189,6 +227,9 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 			if lod == "mid" then
 				-- Far off: no shadows, nothing to bump into but the main walls.
 				part.CastShadow = false
+				if f.footing then
+					footing(part, p, f.frame)
+				end
 			end
 			if p.a and f.animals then
 				table.insert(f.moving, { part = part, animal = f.animals[p.a], rest = rest(p), flap = p.flap })
@@ -227,6 +268,28 @@ local function pose(a: any, t: number): CFrame
 	return CFrame.lookAt(at, at + dir)
 end
 
+-- The field cells built round the player (for Farmland.animalsNear).
+local liveCells: { [number]: any } = {}
+
+-- The animals grazing in the fields within reach of p, drawn up close right now: { kind, at }
+-- (client/PlaceSounds calls the moos and baas from them). Birds aren't counted.
+function Farmland.animalsNear(p: Vector3, reach: number): { { kind: string, at: Vector3 } }
+	local out = {}
+	for _, c in liveCells do
+		if c.near and c.animals then
+			for _, a in c.animals do
+				if a.kind ~= "bird" then
+					local at = Vector3.new(a.x, a.y + 2, a.z)
+					if (at - p).Magnitude < reach then
+						table.insert(out, { kind = a.kind, at = at })
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+
 function Farmland.start()
 	task.spawn(function()
 		-- Only in the shared world (server/World sets its Reach).
@@ -246,6 +309,10 @@ function Farmland.start()
 				pieces = FarmProps.pieces(f.kind, f.seed, Catalog.SEASON),
 				blades = {},
 				moving = {},
+				-- (Its simple shape from any distance: see the top.)
+				midAt = math.huge,
+				outMid = math.huge,
+				footing = true,
 			})
 		end
 		-- Downtown Highvale's buildings and blocks.
@@ -281,6 +348,7 @@ function Farmland.start()
 		-- The fields' cells, made as the camera comes near and dropped once it's well away.
 		local CELL = FarmProps.CELL
 		local cells: { [number]: Farm } = {}
+		liveCells = cells
 		-- Farms and cells waiting to be built, by how far off they were asked for (see place).
 		local queue: { [Farm]: number } = {}
 		local function updateCells(eye: Vector3)

@@ -47,12 +47,18 @@ require(script.Interiors).start()
 require(script.Lifts).start()
 -- Its parked cars, trees, lamps and street furniture: the game's own models, built near (client/CityProps).
 require(script.CityProps).start()
--- The Cartopia Raceway in the farmland's +x/+z corner, drawn by distance (client/Raceway).
+-- The Cartopia Raceway in its walled arena in downtown Meridian, drawn by distance (client/Raceway).
 require(script.Raceway).start()
 -- Lap timer, lap results and the Grand Prix GO card (client/RacewayHud).
 require(script.RacewayHud).start()
+-- The big title as you arrive somewhere new: Meridian City, Downtown Highvale, the Raceway (client/PlaceBanner).
+require(script.PlaceBanner).start()
 -- Side Quests out there: quest givers, markers, clues, banner and tracker (client/SideQuests).
 require(script.SideQuests).start()
+-- The secret sewer maze under Meridian's city square and Rat Joe's cistern (client/Sewer, client/RatJoe).
+require(script.Sewer).start()
+-- Frostfall Cavern, the secret ice cave in the mountain pass: built only near it (client/IceCave).
+require(script.IceCave).start()
 require(script.TownSquare).start()
 require(script.GetIn).start()
 require(script.StuntPark).start()
@@ -81,9 +87,14 @@ require(script.Trials).start()
 require(script.HubEvents).start()
 -- The Hub's crowd and Car Soccer's ball and goals (client/HubSounds).
 require(script.HubSounds).start()
+-- The city's streets, the Raceway's stands, the farm animals and the places under the world (client/PlaceSounds).
+require(script.PlaceSounds).start()
 -- Golden Keys hidden round the world (server/GoldenKeys decides when one is found).
 require(script.GoldenKeys).start()
 require(script.Auras).start()
+-- Event trophies and titles over players' heads (server/Events).
+require(script.EventBadges).start()
+require(script.EventDrift).start()
 -- The town's weather and Rave Mode, over what DayNight and the HUD draw.
 require(script.TownWeather).start()
 require(script.Rave).start()

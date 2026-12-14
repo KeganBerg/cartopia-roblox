@@ -507,7 +507,12 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Traffic lights: a lit lamp on each face of both of a crossing's light boxes.
 
-type Lamps = { parts: { Part }, faces: { { any } }, d: District, x: number, z: number, shown: string }
+-- walks: the crossing's walk signals, a head on each pole facing each of its crosswalks' far
+-- ends: { part, label, axis (the way people walk while it says WALK) } each.
+type Walk = { part: Part, label: TextLabel, axis: "x" | "z" }
+type Lamps = { parts: { Part }, faces: { { any } }, d: District, x: number, z: number, shown: string, walks: { Walk } }
+local WALK_ON = Color3.fromHex("#f4f7fa")
+local WALK_OFF = Color3.fromHex("#ff8a1f")
 
 local LIT = {
 	red = Color3.fromHex("#ff3b30"),
@@ -536,7 +541,51 @@ local function makeLamps(folder: Instance, d: District, X: number, Z: number): L
 			table.insert(faces, { bx + f[1] * (CityStreets.BOX + 0.15), bz + f[2] * (CityStreets.BOX + 0.15), if f[1] ~= 0 then "x" else "z" })
 		end
 	end
-	return { parts = parts, faces = faces, d = d, x = X, z = Z, shown = "" }
+	-- Walk signals: old-style word lamps (WALK / DONT WALK), one on each pole for each of the two
+	-- crosswalks it stands by, facing the people waiting across the street.
+	local walks: { Walk } = {}
+	for _, c in { { -1, -1 }, { 1, 1 } } do
+		local bx, bz = X + c[1] * CityStreets.POLE, Z + c[2] * CityStreets.POLE
+		for _, f in { { -c[1], 0 }, { 0, -c[2] } } do
+			local wx, wz = CityStreets.toWorld(d, bx + f[1] * 0.85, bz + f[2] * 0.85)
+			local dx, dz = CityStreets.toWorld(d, f[1], f[2])
+			local at = Vector3.new(wx, d.lens + 9.4, wz)
+			local p = Instance.new("Part")
+			p.Name = "WalkSignal"
+			p.Size = Vector3.new(1.5, 1.4, 0.7)
+			p.CFrame = CFrame.lookAt(at, at + Vector3.new(dx, 0, dz))
+			p.Color = Color3.fromHex("#1c1c1c")
+			p.Material = Enum.Material.Metal
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanTouch = false
+			p.CanQuery = false
+			p.CastShadow = false
+			p.Parent = folder
+			local gui = Instance.new("SurfaceGui")
+			gui.Face = Enum.NormalId.Front
+			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			gui.PixelsPerStud = 40
+			gui.LightInfluence = 0
+			gui.Brightness = 1.6
+			local label = Instance.new("TextLabel")
+			label.BackgroundTransparency = 1
+			label.Size = UDim2.fromScale(1, 1)
+			label.TextScaled = true
+			label.FontFace = Font.fromEnum(Enum.Font.Oswald)
+			label.Text = ""
+			local pad = Instance.new("UIPadding")
+			for _, k in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
+				(pad :: any)[k] = UDim.new(0, 6)
+			end
+			pad.Parent = label
+			label.Parent = gui
+			gui.Parent = p
+			-- (Facing along f, it's read by people walking the other way along that axis.)
+			table.insert(walks, { part = p, label = label, axis = if f[1] ~= 0 then "x" else "z" })
+		end
+	end
+	return { parts = parts, faces = faces, d = d, x = X, z = Z, shown = "", walks = walks }
 end
 
 local function showLamps(L: Lamps, now: number)
@@ -547,6 +596,15 @@ local function showLamps(L: Lamps, now: number)
 		return
 	end
 	L.shown = key
+	for _, w in L.walks do
+		if CityStreets.walking(w.axis, t) then
+			w.label.Text = "WALK"
+			w.label.TextColor3 = WALK_ON
+		else
+			w.label.Text = "DONT\nWALK"
+			w.label.TextColor3 = WALK_OFF
+		end
+	end
 	local d = L.d
 	for k, p in L.parts do
 		local f = L.faces[k]
@@ -935,6 +993,9 @@ function CityLife.attach(): (rawDt: number, eye: Vector3, now: number) -> ()
 				if not keep[key] then
 					for _, p in L.parts do
 						p:Destroy()
+					end
+					for _, w in L.walks do
+						w.part:Destroy()
 					end
 					lamps[key] = nil
 				end

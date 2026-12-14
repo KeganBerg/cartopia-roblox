@@ -6,7 +6,7 @@
 -- traffic going their way has the green, never inside a building (but through a shop's door). Then writes the
 -- street round the camera for tools/emulate/render.mjs:
 --
---   lune run tools/emulate/citylife.luau build/place.rbxl [meridian|highvale|highway] [seconds] [out.json]
+--   lune run tools/emulate/citylife.luau build/place.rbxl [meridian|highvale|highway|arena] [seconds] [out.json]
 --   node tools/emulate/render.mjs <web repo> build/city.json build/city.png - '<camera json printed>'
 
 local fs = require("@lune/fs")
@@ -51,6 +51,7 @@ local city = CityLife.attach()
 
 -- The camera: above a street a little short of a crossing with lights, looking along it.
 local d = if where == "highvale" then CityStreets.HIGHVALE else CityStreets.MERIDIAN
+local Arena = emu.require(RS.Shared.Raceway)
 local eye, look
 if where == "highway" then
 	local x, z = Metro.toWorld(-30, Metro.V0 - 300)
@@ -61,6 +62,11 @@ else
 	local i, j = math.floor(#d.xs / 2), math.floor(#d.zs / 2)
 	if d == CityStreets.HIGHVALE then
 		i, j = 3, 3
+	elseif where == "arena" then
+		-- The raceway's arena (shared/Raceway): a crossing on the main avenue along its wall.
+		local Raceway = emu.require(RS.Shared.Raceway)
+		i, j = Raceway.CITY.I0, Raceway.CITY.J0 + 1
+		d = CityStreets.MERIDIAN
 	end
 	local X, Z = d.xs[i], d.zs[j]
 	local ex, ez = CityStreets.toWorld(d, X + 9, Z - 95)
@@ -148,6 +154,10 @@ for k = 1, steps do
 		if c.net.name == "highvale" then
 			stats.inHighvale += 1
 		end
+		-- Never on the streets inside the raceway's arena.
+		if c.net.name == "meridian" and Metro.closed(c.along, c.line, c.s) then
+			problem(`{c.uid} is in the raceway's arena ({c.along} {c.line} at {math.floor(c.s)})`)
+		end
 		local key = `{c.net.name}:{c.along}:{c.line}:{c.dir}`
 		lanes[key] = lanes[key] or {}
 		table.insert(lanes[key], c)
@@ -204,6 +214,9 @@ for k = 1, steps do
 			stats.waiting += 1
 		end
 		stats.peopleShown += 1
+		if Arena.inArenaWorld(w.x, w.z) then
+			problem(`someone walking in the raceway's arena at {math.floor(w.x)},{math.floor(w.z)}`)
+		end
 		local dd = w.d
 		if CityLife._onRoad(dd, w.x, w.z) then
 			local cross = w.cross

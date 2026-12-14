@@ -245,6 +245,22 @@ function Rolls.give(self: Rolls, userId: number, id: string, n: number?): boolea
 	return true
 end
 
+-- Gives an aura that isn't rolled (the weekly events' auras, RollOdds.EVENT_AURAS); a first aura
+-- is worn straight away. Returns false if the player isn't loaded.
+function Rolls.grantAura(self: Rolls, userId: number, id: string): boolean
+	local rec = self.records[userId]
+	if not rec or not RollOdds.tierOf(id, "auras") then
+		return false
+	end
+	rec.auras[id] = (rec.auras[id] or 0) + 1
+	if not rec.aura then
+		rec.aura = id
+	end
+	self.dirty[userId] = true
+	self.mods.changed(userId, rec)
+	return true
+end
+
 -- Potions bought with Robux (server/Boosts keeps every one ever bought, by potion id, with the
 -- town's save and its receipts): hands over the ones this record hasn't had yet. What was handed
 -- over is kept in the same record as the potions, so each is given exactly once, even across

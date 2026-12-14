@@ -250,6 +250,36 @@ local function span(n: Net, along: "x" | "z", line: number): (number, number)
 	return c[1], c[#c]
 end
 
+-- Whether the road along `along` on `line` is closed at s (a city's streets inside the Cartopia
+-- Raceway's arena, shared/Metro.closed): no car goes there.
+local function shut(n: Net, along: "x" | "z", line: number, s: number): boolean
+	local d = n.district
+	return d ~= nil and d.closed ~= nil and d.closed(along, line, s)
+end
+
+-- The turn (+1 / -1 along the road across, 0 straight on) for a car meeting the road across on
+-- `l`, given the one it would like: never into a closed street, and never straight into one.
+local function openTurn(c: Car, l: number, want: number, rng: Random): number
+	local n = c.net
+	local across = other(c.along)
+	local function ok(t: number): boolean
+		if t == 0 then
+			return not shut(n, c.along, c.line, l + c.dir * 2)
+		end
+		return not shut(n, across, l, c.line + t * 2)
+	end
+	if ok(want) then
+		return want
+	end
+	local first = if rng:NextNumber() < 0.5 then 1 else -1
+	for _, t in { first, -first, 0 } do
+		if ok(t) then
+			return t
+		end
+	end
+	return want
+end
+
 local function heightAt(n: Net, x: number, z: number): number
 	return if n.height then n.height(x, z) else n.top
 end
@@ -441,15 +471,22 @@ local function spawnCars(n: Net, folder: Folder)
 		local along: "x" | "z" = if i % 2 == 0 then "x" else "z"
 		local lines = roadsOf(n, along)
 		local lo, hi = span(n, along, lines[1])
+		local line, s0 = lines[rng:NextInteger(1, #lines)], rng:NextNumber(lo, hi)
+		for _ = 1, 12 do
+			if not shut(n, along, line, s0) then
+				break
+			end
+			line, s0 = lines[rng:NextInteger(1, #lines)], rng:NextNumber(lo, hi)
+		end
 		local c: Car = {
 			uid = uid,
 			model = m,
 			detail = detail,
 			net = n,
 			along = along,
-			line = lines[rng:NextInteger(1, #lines)],
+			line = line,
 			dir = if rng:NextNumber() < 0.5 then 1 else -1,
-			s = rng:NextNumber(lo, hi),
+			s = s0,
 			v = cruise,
 			cruise = cruise,
 			shown = nil,
@@ -671,7 +708,7 @@ local function roadPoint(n: Net, q: Vector3): ("x" | "z", number, number)
 			local lo, hi = span(n, along, l)
 			local at = math.clamp(s, lo + 30, hi - 30)
 			local d = math.abs(across - l) + math.abs(at - s)
-			if d < best then
+			if d < best and not shut(n, along, l, at) then
 				best, ba, bl, bs = d, along, l, at
 			end
 		end
@@ -849,17 +886,19 @@ local function emergencyStep(dt: number, eye: Vector3, now: number)
 		if not any then
 			Emergency.finish(call, now)
 		elseif call.kind == "crash" and call.wreck then
-			local w = byUid[call.wreck]
-			if w then
-				smokes[call.id] = smoke(w.model)
+			local wm = Crashes.wreck(call.wreck)
+			if wm then
+				smokes[call.id] = smoke(wm)
 			end
 		end
 	end
 	-- A wreck still sliding: the call's where it ends up.
 	for _, call in Emergency.calls() do
-		local w = if call.wreck and call.state ~= "done" then byUid[call.wreck] else nil
-		if w and w.shown then
-			call.pos = (w.shown :: CFrame).Position
+		if call.wreck and call.state ~= "done" then
+			local _, at = Crashes.wreck(call.wreck)
+			if at then
+				call.pos = at
+			end
 		end
 	end
 	for _, c in cars do
@@ -1007,6 +1046,9 @@ local function respawn(c: Car, eye: Vector3, rng: Random): boolean
 		if not city then
 			sAt = math.clamp(sAt, slo + 20, shi - 20)
 		elseif sAt < slo + 20 or sAt > shi - 20 then
+			continue
+		end
+		if shut(n, along, line, sAt) then
 			continue
 		end
 		local clear = true
@@ -1268,10 +1310,14 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 	end
 	if nextLine ~= c.plan then
 		c.plan = nextLine
+		local want = if nextLine and rng:NextNumber() < 0.35 then (if rng:NextNumber() < 0.5 then 1 else -1) else 0
 		if c.job then
-			c.turn = if nextLine then route(c, nextLine) else 0
-		else
-			c.turn = if nextLine and rng:NextNumber() < 0.35 then (if rng:NextNumber() < 0.5 then 1 else -1) else 0
+			-- (On its way to an emergency: toward it.)
+			want = if nextLine then route(c, nextLine) else 0
+		end
+		c.turn = want
+		if nextLine then
+			c.turn = openTurn(c, nextLine, want, rng)
 		end
 	end
 	if c.turn ~= 0 and ahead < 90 then
@@ -1365,6 +1411,9 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 			-- (Toward the call.)
 			way = if goalOn(c.job, other(c.along)) < c.line then -1 else 1
 		end
+		if shut(n, other(c.along), road, c.line + way * 2) then
+			way = -way
+		end
 		if not turnOnto(c, road, c.line, way) then
 			-- No room to turn out yet: it waits at the end of the road.
 			c.s = if c.dir < 0 then lo + 10 else hi - 10
@@ -1379,11 +1428,17 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 			local turn = c.turn
 			c.plan, c.turn = nil, 0
 			if turn ~= 0 then
-				if not turnOnto(c, nearestOf(roadsOf(n, other(c.along)), l), c.line, turn) and c.job then
-					-- On its way to an emergency, it waits in the crossing to turn (a moment).
-					c.s, c.v = l, 0
-					c.plan, c.turn = l, turn
-					c.waitTurn = 0
+				if not turnOnto(c, nearestOf(roadsOf(n, other(c.along)), l), c.line, turn) then
+					if c.job then
+						-- On its way to an emergency, it waits in the crossing to turn (a moment).
+						c.s, c.v = l, 0
+						c.plan, c.turn = l, turn
+						c.waitTurn = 0
+					elseif shut(n, c.along, c.line, l + c.dir * 2) then
+						-- No room round the corner, and straight on is closed: it waits at the line.
+						c.s = l - c.dir
+						c.v = 0
+					end
 				end
 			end
 			break

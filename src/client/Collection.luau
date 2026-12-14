@@ -32,6 +32,9 @@ local function source(def: any, restoParts: { string }): ({ Kit.Item }, string, 
 		return { { kind = "flag", text = `SEASON {def.season}` } }, "#e8f5e9", "#1b5e20"
 	elseif def.secret then
 		return { { kind = "parts", text = `{#resto.piecesOf(restoParts, def.id)}/{resto.PIECE_COUNT}` } }, "#e0f7fa", "#006064"
+	elseif def.event then
+		-- An event's prize (Panels/Events).
+		return { { kind = "star", text = "EVENT" } }, "#efe3ff", "#3b0a6b"
 	elseif def.roll then
 		-- Only ever pulled from the Lucky Roll.
 		return { { kind = "star", text = "ROLL" } }, "#f3e5f5", "#4a148c"
@@ -47,6 +50,9 @@ end
 
 -- Where to find a car, in words (a toast when it can't be opened here).
 function Collection.where(def: any): string
+	if def.event then
+		return "Events"
+	end
 	if def.roll then
 		return "Lucky Roll"
 	end

@@ -75,4 +75,28 @@ return function(test)
 		local ea, eb = Crash.apart(10, 10, 1)
 		assert(ea == 0.5 and eb == 0.5, "equal cars split it")
 	end)
+
+	test("crash: a side swipe drags the other car along and turns it", function()
+		-- Driving past at 60, its side just catching a stopped car's.
+		local a = Crash.box(0, 0, 0, 1, 7, 3.5)
+		local b = Crash.box(6.6, 8, 0, 1, 7, 3.5)
+		local ba, bb = body(0, 60, 7, 3.5), body(0, 0, 7, 3.5)
+		local dragged, turned = 0, 0
+		-- A few frames of the scrape (it moves on and they're pushed apart).
+		for _ = 1, 6 do
+			local h = Crash.hit(a, b)
+			if not h then
+				break
+			end
+			Crash.bump(a, ba, b, bb, h)
+			local _, on = Crash.apart(ba.m, bb.m, h.depth)
+			a = Crash.box(a.x + ba.vx / 30, a.z + ba.vz / 30, 0, 1, 7, 3.5)
+			b = Crash.box(b.x + bb.vx / 30 + h.nx * on, b.z + bb.vz / 30 + h.nz * on, 0, 1, 7, 3.5)
+			dragged, turned = bb.vz, bb.w
+		end
+		assert(dragged > 10, "dragged along: " .. dragged)
+		assert(math.abs(turned) > 0.3, "turned: " .. turned)
+		assert(bb.vx > 2, "pushed aside: " .. bb.vx)
+		assert(ba.vz < 60, "the swiper loses some speed")
+	end)
 end

@@ -10,6 +10,7 @@
 local Landscape = require("../../src/shared/Landscape")
 local MetroEdge = require("../../src/shared/MetroEdge")
 local Metro = require("../../src/shared/Metro")
+local FarmProps = require("../../src/shared/FarmProps")
 
 local args = { ... }
 local season = args[1] or "summer"
@@ -203,6 +204,43 @@ for _, t in MetroEdge.trees(season) do
 end
 for _, t in Landscape.trees(season) do
 	table.insert(trees, string.format("[%d,%d,%.1f,\"%s\",%.2f]", math.floor(t[1]), math.floor(t[2]), t[3], t[4], t[5]))
+end
+-- The fields' hedgerow and copse trees (FarmProps.cell; client/Farmland draws them only within
+-- about 1,000 studs), so they don't pop in either. Each far tree fits inside the crown that
+-- Farmland draws from mid range (an oak's leaf ball, a pine's lowest disc and the tiers above it),
+-- so up close the real tree hides it. The export draws [x, z, y, kind, s] as an oak whose canopy
+-- runs from y - 6 + 3s to y - 6 + 16s (widest, 5.5s, at 9s), or a pine of three tiers from 2.5s to
+-- 17s (widest 4.8s); y is placed for that.
+do
+	local CELL = FarmProps.CELL
+	local n = math.ceil(R / CELL)
+	local SUNK = 6 -- (the export sinks every tree with the land)
+	for ix = -n, n - 1 do
+		for iz = -n, n - 1 do
+			local m = math.max(math.abs((ix + 0.5) * CELL), math.abs((iz + 0.5) * CELL))
+			if m < INNER - CELL or m > R + CELL then
+				continue
+			end
+			for _, p in FarmProps.cell(Landscape, ix, iz, season) do
+				if p.lod ~= "both" then
+					continue
+				end
+				if p.n == "Leaves" then
+					-- The leaf ball: 0.9 size across, its middle at size over the ground.
+					local size = p.w / 0.9
+					local s = size * 0.06
+					table.insert(trees, string.format("[%d,%d,%.1f,\"oak\",%.2f]", math.floor(p.u), math.floor(p.v), p.y - 9 * s + SUNK, s))
+				elseif p.n == "Needles" then
+					-- The lowest disc: 0.8 size across, its middle 0.42 size up; the tiers above it
+					-- reach about 1.1 size.
+					local size = p.h / 0.8
+					local s = size * 0.05
+					local ground = p.y - size * 0.42
+					table.insert(trees, string.format("[%d,%d,%.1f,\"pine\",%.2f]", math.floor(p.u), math.floor(p.v), ground + size * 0.235 + SUNK, s))
+				end
+			end
+		end
+	end
 end
 
 local hs = {}

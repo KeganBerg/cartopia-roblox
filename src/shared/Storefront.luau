@@ -30,10 +30,28 @@ end
 
 type Piece = { [string]: any }
 -- lobby: the tower over it is tall enough for a lobby (its first shop on its first street side).
-export type Lot = { w: number, d: number, seed: number, faces: { { number } }, lobby: boolean? }
+-- district: the part of town it stands in (Storefront.DISTRICTS), which leans its shops' trades
+-- and fronts that way; nil for no lean.
+export type Lot = { w: number, d: number, seed: number, faces: { { number } }, lobby: boolean?, district: string? }
 -- One shop: face { fu, fv } (its outward side), theta (its frame's turn: a along its front, b
 -- inward), front { u, v } (its front's middle in the lot's frame), w (its width), seed, kind.
-export type Unit = { face: { number }, theta: number, front: { number }, w: number, seed: number, kind: string }
+export type Unit = { face: { number }, theta: number, front: { number }, w: number, seed: number, kind: string, district: string? }
+
+-- The parts of town, each with its own lean (see Storefront.style and Storefront.trade):
+--   old       Old Town: brick, painted timber and stone fronts; bookshops, tea rooms, bistros
+--   market    Market Street: grocers' open fronts, diners and cafes; delis, bagels, juice, flowers
+--   downtown  the towers' streets: glass and stone; banks, hotels, galleries, sushi, gyms
+Storefront.DISTRICTS = { "old", "market", "downtown" }
+local TRADES: { [string]: { string } } = {
+	old = { "books", "tea", "bistro", "florist", "boutique", "bagels", "vinyl", "deli" },
+	market = { "deli", "bagels", "juice", "florist", "burgers", "tea", "ramen" },
+	downtown = { "bank", "hotel", "gallery", "sushi", "gym", "optics", "pharmacy", "shoes" },
+}
+local LEANS: { [string]: { string } } = {
+	old = { "brick", "brick", "timber", "timber", "stone", "cafe", "boutique" },
+	market = { "market", "market", "market", "diner", "cafe", "timber", "brick" },
+	downtown = { "modern", "modern", "modern", "stone", "stone", "boutique", "cafe", "neon" },
+}
 
 Storefront.UNIT = 46 -- about this wide
 Storefront.DEPTH = Interiors.DEPTH
@@ -102,12 +120,12 @@ function Storefront.units(l: Lot): { Unit }
 			local c = at + uw / 2
 			at += uw
 			local seed = l.seed * 100 + fi * 13 + k
-			local kind = if l.lobby and fi == 1 and k == mid then "lobby" else Interiors.pick(seed)
+			local kind = if l.lobby and fi == 1 and k == mid then "lobby" else Storefront.trade(seed, l.district)
 			-- Never the same business twice side by side.
 			local tries = 0
 			while kind == last and kind ~= "lobby" and tries < 5 do
 				tries += 1
-				kind = Interiors.pick(seed + 977 * tries)
+				kind = Storefront.trade(seed + 977 * tries, l.district)
 			end
 			last = kind
 			table.insert(out, {
@@ -117,6 +135,7 @@ function Storefront.units(l: Lot): { Unit }
 				w = uw,
 				seed = seed,
 				kind = kind,
+				district = l.district,
 			})
 		end
 	end
@@ -221,13 +240,27 @@ local LIKES: { [string]: { string } } = {
 	gym = { "modern", "brick" },
 	lobby = { "stone", "modern" },
 }
-function Storefront.style(kind: string, seed: number): string
+function Storefront.style(kind: string, seed: number, district: string?): string
 	local likes = LIKES[kind]
+	local lean = district and LEANS[district]
+	if lean and not (kind == "bank" or kind == "lobby" or kind == "games") and hash(seed, 34) < 0.65 then
+		-- The part of town sets the look (a bank stays a bank, an arcade an arcade).
+		return lean[1 + math.floor(hash(seed, 35) * #lean)]
+	end
 	if likes and hash(seed, 31) < 0.8 then
 		return likes[1 + math.floor(hash(seed, 32) * #likes)]
 	end
 	local any = { "brick", "timber", "modern", "cafe", "boutique", "brick" }
 	return any[1 + math.floor(hash(seed, 33) * #any)]
+end
+
+-- A shop's trade: half the time one its part of town is known for, else any.
+function Storefront.trade(seed: number, district: string?): string
+	local list = district and TRADES[district]
+	if list and hash(seed, 36) < 0.5 then
+		return list[1 + math.floor(hash(seed, 37) * #list)]
+	end
+	return Interiors.pick(seed)
 end
 
 local function pick(list: { string }, seed: number, k: number): string
@@ -331,7 +364,7 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 	local bu, bv = -u.face[1], -u.face[2]
 	local W = u.w
 	local seed = u.seed
-	local style = Storefront.style(u.kind, seed)
+	local style = Storefront.style(u.kind, seed, u.district)
 	local function put(p: Piece, a: number, b: number)
 		p.u, p.v = u.front[1] + au * a + bu * b, u.front[2] + av * a + bv * b
 		p.ry = th + (p.ry or 0)
@@ -523,7 +556,7 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 	local function slope(n: string, w: number, deep: number, c1: string, c2: string?, drop: number, words: Piece?)
 		-- A sloped canvas: strips across (alternating when striped), a valance hanging at its edge,
 		-- steel arms at the ends.
-		local strips = if c2 then math.max(3, math.floor(w / 3.2)) else 1
+		local strips = if c2 then math.max(3, math.floor(w / 4)) else 1
 		local sw = w / strips
 		local tilt = 0.42
 		for k = 0, strips - 1 do

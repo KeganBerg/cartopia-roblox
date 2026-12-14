@@ -251,6 +251,7 @@ function GoldenKeys.start()
 				local got = self:touch(player.UserId, p.X, p.Y, p.Z)
 				if #got > 0 then
 					QuestHooks.count(player.UserId, "goldenKeys", #got)
+					QuestHooks.crewNews(player.UserId, "🔑", if #got > 1 then `found {#got} Golden Keys` else "found a Golden Key")
 					show(player)
 					local id = player.UserId
 					if not dirty[id] then

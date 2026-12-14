@@ -24,6 +24,7 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 	local HttpService = game:GetService("HttpService")
 	local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 	local QuestHooks = require(script.Parent.QuestHooks) :: any
+	local RacewayShared = require(Shared:WaitForChild("Raceway")) :: any
 	-- Taking part in an event counts once per event per hour for the world quests
 	-- (shared/WorldQuests "Join # hourly Hub events").
 	local joinedAt: { [string]: boolean } = {}
@@ -191,6 +192,9 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 					if not meetOn or not b.owner or b.owner == voter.UserId then
 						return
 					end
+					if votes[voter.UserId] ~= b.owner then
+						QuestHooks.count(voter.UserId, "meetVotes", 1)
+					end
 					votes[voter.UserId] = b.owner
 					remote:FireClient(voter, { op = "toast", text = `❤ You voted for {b.name}'s car!` })
 				end)
@@ -310,6 +314,10 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { world, workspace.Terrain }
 	race:setHeights(function(x: number, z: number): number
+		-- (At the raceway, downtown: its floor, the client's own ground there.)
+		if Ev.RACE.raceway then
+			return RacewayShared.FLOOR_Y
+		end
 		local hit = workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -1200, 0), params)
 		return if hit then hit.Position.Y else road
 	end)
@@ -362,6 +370,9 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 		for _, e in events do
 			if e.op == "count" then
 				joined(player, "gp")
+			elseif e.op == "done" and e.race then
+				-- A Grand Prix finished (shared/EventDefs, Inferno Rush).
+				QuestHooks.count(player.UserId, "hubGP", 1)
 			end
 			trial:FireClient(player, e)
 		end
@@ -380,6 +391,11 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 		local first = race.finished[1]
 		if first and not announced then
 			announced = true
+			-- Everyone who finished counts it for their crew as a race; the winner as a race won.
+			for i, f in race.finished do
+				QuestHooks.crewAct(f.id, "gp", i == 1)
+			end
+			QuestHooks.crewNews(first.id, "🏁", "won the Grand Prix")
 			local p = Players:GetPlayerByUserId(first.id)
 			if p then
 				setTitle(p, "race", "🏁 Grand Prix Winner")
@@ -534,6 +550,7 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 					local target = model and Players:GetPlayerFromCharacter(model)
 					if target and target ~= b.by and canFight(target) and b.by.Parent then
 						hits[b.by.UserId] = (hits[b.by.UserId] or 0) + 1
+						QuestHooks.count(b.by.UserId, "snowHits", 1)
 						firstHit[b.by.UserId] = firstHit[b.by.UserId] or t
 						remote:FireClient(target, { op = "splat", by = b.by.DisplayName })
 						remote:FireClient(b.by, { op = "hit", name = target.DisplayName, score = hits[b.by.UserId] })

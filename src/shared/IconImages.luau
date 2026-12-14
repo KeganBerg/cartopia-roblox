@@ -12,6 +12,16 @@ return {
 	-- and how much of its length is solid.
 	softFade = 0.125,
 	softCore = 0.5,
+	-- The level dial's band, whole: frame f (1 to dialFrames) fills f * dialStep degrees, at
+	-- dialOffset + ((f - 1) % dialCols, (f - 1) // dialCols) * dialCell, dialSize pixels square
+	-- (0 until uploaded).
+	dial = 86710476422755,
+	dialSize = 120,
+	dialCell = 128,
+	dialCols = 8,
+	dialOffset = 4,
+	dialStep = 4,
+	dialFrames = 60,
 	at = {
 		coin = Vector2.new(2, 2),
 		bucks = Vector2.new(134, 2),

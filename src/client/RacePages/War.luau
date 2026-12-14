@@ -41,7 +41,7 @@ function War.extras(ctx: any, _which: any, started: any, _again: (string, any) -
 		buttons = function(_res: any): { DragStrip.Button }?
 			local list: { DragStrip.Button } = {
 				{ text = "🛡️ Crew war", go = function()
-					ctx.open("friends", "clan")
+					ctx.open("friends", "crewwar")
 				end },
 			}
 			return list

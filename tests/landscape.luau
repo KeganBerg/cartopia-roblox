@@ -89,9 +89,7 @@ return function(test)
 	end)
 
 	test("landscape: farmland past the mountains, with farms on level yards off the Farm Loop", function()
-		-- (The road in to the raceway comes between the gorges and downtown.)
-		assert(Landscape.RACE_ROAD == Landscape.FARM_ROAD + 5, `the raceway's road is road {Landscape.RACE_ROAD}`)
-		assert(Landscape.CITY_STREET == Landscape.FARM_ROAD + 6, `downtown's streets start at road {Landscape.CITY_STREET}`)
+		assert(Landscape.CITY_STREET == Landscape.FARM_ROAD + 5, `downtown's streets start at road {Landscape.CITY_STREET}`)
 		-- Each gorge road joins the Country Loop to the Farm Loop.
 		for r = Landscape.FARM_ROAD + 1, Landscape.FARM_ROAD + 4 do
 			local g = Landscape.ROADS[r]
@@ -343,8 +341,9 @@ return function(test)
 		end
 		assert(towers >= 25, `{towers} towers`)
 		-- (Walk-in shopfronts on every street side since 2026-12-14, each its own style with its own
-		-- signs; drawn only near, by distance.)
-		assert(parts < 3900, `{parts} pieces downtown`)
+		-- signs, and cast-iron lanterns with the town's banners; drawn only near, by distance. Round
+		-- any one crossing is far fewer: tests/metro's budget is the one per view.)
+		assert(parts < 4300, `{parts} pieces downtown`)
 	end)
 
 	test("landscape: Highvale's street floors are walk-in shops, its streets dressed with real models", function()
@@ -363,11 +362,24 @@ return function(test)
 			assert(Landscape.road(u.x + dx * 20, u.z + dz * 20) < Landscape.road(u.x, u.z), "a shop facing away from its street")
 		end
 		assert(lobbies >= 3, `only {lobbies} tower lobbies in Highvale`)
+		-- (Its lamps are shared/StreetKit's cast-iron lanterns since 2026-12-14: each a plinth, post,
+		-- rings, a four-paned lantern with its frame, cap and finial, and the town's banner.)
+		local lanterns, frames, banners = 0, 0, 0
 		for _, s in Downtown.spots(Landscape, "summer") do
 			for _, p in s.pieces do
 				assert(p.n ~= "Car" and p.n ~= "Leaves" and p.n ~= "Trunk" and p.n ~= "LampPost", `a stand-in {p.n} in Highvale`)
+				if p.n == "LanternGlass" then
+					lanterns += 1
+					assert(p.lamp, "a lantern that won't light at night")
+				elseif p.n == "LanternFrame" then
+					frames += 1
+				elseif p.n == "Banner" then
+					banners += 1
+					assert(p.text == "HIGH\nVALE", "Highvale's banner")
+				end
 			end
 		end
+		assert(lanterns >= 40 and frames == lanterns * 4 and banners == lanterns, `{lanterns} lanterns, {frames} frames, {banners} banners`)
 		local cars, trees = 0, 0
 		for _, q in Downtown.props(Landscape) do
 			if q.name == "car" then

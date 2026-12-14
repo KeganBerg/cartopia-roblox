@@ -1,6 +1,6 @@
 --!strict
 -- Meridian City's ground, its highway in from Downtown Highvale and the invisible walls round
--- them (shared/Metro.fixed), built once on this player's client in the shared world. A couple of
+-- them (shared/Metro.fixed) and round its suburbs (shared/MetroEdge.fixed), built once on this player's client in the shared world. A couple of
 -- hundred plain parts, kept for good: they're what you stand and drive on out there, where
 -- the server's world ends. The towers are client/Horizon's, and the street detail is
 -- client/Farmland's, built only near the player.
@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Metro = require(Shared:WaitForChild("Metro")) :: any
+local MetroEdge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 
 local MetroClient = {}
@@ -34,7 +35,12 @@ function MetroClient.start()
 		end
 		local folder = Instance.new("Folder")
 		folder.Name = "Metro"
-		for _, p in Metro.fixed(Catalog.SEASON) do
+		-- (And the suburbs' round it: their outer wall and the parks' name signs, shared/MetroEdge.)
+		local pieces = Metro.fixed(Catalog.SEASON)
+		for _, p in MetroEdge.fixed(Catalog.SEASON) do
+			table.insert(pieces, p)
+		end
+		for _, p in pieces do
 			local part = Instance.new("Part")
 			part.Name = p.n
 			part.Anchored = true

@@ -15,6 +15,9 @@ local env = (getfenv(1) :: any)
 local Storefront = if env.game
 	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Storefront")) :: any
 	else (require :: any)("./Storefront")
+local StreetKit = if env.game
+	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("StreetKit")) :: any
+	else (require :: any)("./StreetKit")
 local Facades = if env.game
 	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Facades")) :: any
 	else (require :: any)("./Facades")
@@ -40,6 +43,7 @@ Downtown.FLOOR = FLOOR
 -- Towers this tall get a lobby (lifts, desk, seats) in the middle unit of their first street side.
 local LOBBY_FROM = 140
 local SIDEWALK = 24 -- from a street's middle line to the edge of the lots
+local DISTRICT = "old" -- its shops' lean (shared/Storefront.DISTRICTS)
 local KERB = 14 -- from a street's middle line to its kerb (Landscape.ROAD_HALF)
 
 local function darker(hex: string, k: number): string
@@ -70,7 +74,8 @@ local function building(w: number, d: number, h: number, seed: number, winter: b
 	local wall = WALLS[1 + math.floor(hash(seed, 1) * #WALLS)]
 	-- The street floor: walk-in shops on its street sides (shared/Storefront), the shops' floor a
 	-- little over the street (its top is SINK up this frame).
-	local lot = { w = w, d = d, seed = seed, faces = faces, lobby = h > LOBBY_FROM }
+	-- (Highvale's a country town's main street: its shops lean to Old Town's fronts and trades.)
+	local lot = { w = w, d = d, seed = seed, faces = faces, lobby = h > LOBBY_FROM, district = DISTRICT }
 	Storefront.floor(out, lot, FLOOR, darker(wall, 0.86), darker(wall, 0.7))
 	local base = FLOOR + Storefront.HEIGHT
 	-- The tower: windows all over (client/Farmland puts the window picture on "win" pieces), in one
@@ -180,7 +185,11 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 			-- (Which way the street is from here: a lamp's arm and a parked car face it.)
 			local toStreet = if side == 1 then 0 elseif side == 2 then math.pi elseif side == 3 then HALF_PI else -HALF_PI
 			if k % 2 == 1 then
-				prop("prop:lamp", u, v, toStreet)
+				-- Cast-iron lanterns with the town's banner (shared/StreetKit), on the sidewalk's top,
+				-- on every other lamp slot (the slots between stay clear: cars park only between them).
+				if k % 4 == 1 then
+					StreetKit.lamp(out, StreetKit.LOOKS.highvale, u, v, 0.6, toStreet, winter, seed * 16 + side * 4 + k, true)
+				end
 				if not park and hash(seed * 4 + side, k + 20) < 0.4 then
 					prop("prop:bin", u + (if side >= 3 then 0 else 3.2), v + (if side <= 2 then 0 else 3.2), toStreet)
 				end
@@ -192,7 +201,8 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 				prop("car", cu, cv, if side == 1 then HALF_PI elseif side == 2 then -HALF_PI elseif side == 3 then math.pi else 0, { seed = seed * 100 + side * 30 + k })
 				prop("prop:meter", u, v, toStreet)
 			elseif not park and hash(seed * 4 + side, k + 90) < 0.65 then
-				table.insert(out, { n = "TreePit", s = "Block", u = u, y = 0.62, v = v, w = 4.4, h = 0.12, d = 4.4, c = if winter then "#e8eef2" else "#5d4037", m = if winter then "Snow" else "Ground", lod = "near" })
+				-- A steel grate round its foot (a white snow square in winter looked stuck on).
+				table.insert(out, { n = "TreeGrate", s = "Block", u = u, y = 0.62, v = v, w = 4.4, h = 0.12, d = 4.4, c = if winter then "#8d9399" else "#3d4044", m = "DiamondPlate", lod = "near" })
 				prop(if hash(seed, k * 7 + side) < 0.25 then "pine@1" else "tree@1", u, v, hash(seed + side, k) * math.pi * 2, { scale = 0.9 + 0.35 * hash(seed + k, side), reach = 700 })
 			elseif not park then
 				local r = hash(seed * 4 + side, k + 130)
@@ -347,7 +357,7 @@ local function layout(Landscape: any): { DBlock }
 						table.insert(faces, f)
 					end
 				end
-				table.insert(block.lots, { x = cx + l[1], z = cz + l[2], w = l[3], d = l[4], h = h, seed = s, faces = faces, lobby = h > LOBBY_FROM })
+				table.insert(block.lots, { x = cx + l[1], z = cz + l[2], w = l[3], d = l[4], h = h, seed = s, faces = faces, lobby = h > LOBBY_FROM, district = DISTRICT })
 			end
 		end
 	end

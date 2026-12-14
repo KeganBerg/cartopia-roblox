@@ -1,8 +1,15 @@
 --!strict
--- The Social menu's Crew tab, as the web game's crew screens (ui/Social.tsx): without a crew, the
--- crews to join (search by name or tag) and "Start a crew" ($2,000 and a Crew House); in one, the
--- crew's banner, its drivers by rank, join requests and settings for its Leader and Co-Leaders,
--- and Leave (server/Crews).
+-- The Social menu's Crew tab (the web game's crew screens, ui/Social.tsx, redrawn for Roblox in
+-- Kegan's bold style, 2026-12-14). Without a crew: why to join, the crews to join (search by name
+-- or tag) and "Start a crew" (a Crew House and 2,000 coins). In one: the crew's banner, then four
+-- big tabs, each with a badge for what waits there:
+--   HOME     the weekly crew goal and what adds to it, the war score with one button to it, crew
+--            luck, crew chat and the crew's news (server/CrewNews)
+--   WAR      the score, ONE "your next race" card with the RACE button, what winning pays and
+--            their racers to pick from, then the war log
+--   CHESTS   every chest ready to open, the crew chest's progress, the war chest track
+--   DRIVERS  join requests and the drivers (GO visits their town), the crew ladder, part requests
+-- The ⚙️ on the banner has the crew's settings (Leader and Co-Leaders) and Leave (server/Crews).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
@@ -11,40 +18,43 @@ local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local data = require(Game.data) :: any
 local store = require(Game.store) :: any
 local Ui = require(script.Parent.Parent.Ui)
+local Icons = require(script.Parent.Parent.Icons)
 local Remote = require(script.Parent.Parent.Remote)
 local RaceMenu = require(script.Parent.Parent.RaceMenu)
 local Thumb = require(script.Parent.Parent.Thumb)
-local Motion = require(script.Parent.Parent.Motion)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
+local Juice = require(script.Parent.Parent.Juice)
 
 local Crew = {}
 
 local RANKS = {
-	leader = { icon = "👑", label = "Leader", order = 0 },
-	co_leader = { icon = "🎖️", label = "Co-Leader", order = 1 },
-	member = { icon = "🛡️", label = "Member", order = 2 },
+	leader = { icon = "👑", label = "Leader", order = 0, color = "#ffd54f" },
+	co_leader = { icon = "🎖️", label = "Co-Leader", order = 1, color = "#90caf9" },
+	member = { icon = "🛡️", label = "Member", order = 2, color = "#dbe5f2" },
 }
 local MODES = {
 	{ id = "open", icon = "🔓", label = "Open" },
 	{ id = "request", icon = "✋", label = "Request" },
 	{ id = "closed", icon = "🔒", label = "Closed" },
 }
-local MODE_ICON = { open = "🔓", request = "✋", closed = "🔒" }
+
+local GREEN = Color3.fromHex("#2e7d32")
+local RED = Color3.fromHex("#c62828")
+local GOLD = Color3.fromHex("#ffca28")
+local TRACK = Color3.fromHex("#dbe5f2")
+local CHIP = Color3.fromHex("#eef4fc")
+local DIM = Color3.fromHex("#c3cfdf")
 
 local function hex(h: string): Color3
 	local ok, c = pcall(Color3.fromHex, h)
 	return if ok then c else Color3.fromHex("#ff7043")
 end
 
-local function money(n: number): string
-	return `${Ui.commas(n)}`
-end
-
 -- The crew's badge: its emblem on a circle of its colour.
 function Crew.crest(parent: Instance, c: any, size: number, pos: UDim2?): Frame
 	local f = Ui.new("Frame", { Name = "Crest", Position = pos or UDim2.new(), Size = UDim2.fromOffset(size, size), BackgroundColor3 = hex(c.color or "#ff7043"), Parent = parent }, {
 		Ui.round(),
-		Ui.stroke(2, Ui.WHITE),
+		Ui.stroke(if size >= 40 then 3 else 2, Ui.WHITE),
 	})
 	Ui.text({ Text = c.emblem or "🏁", TextSize = math.floor(size * 0.55), Size = UDim2.fromScale(1, 1), Parent = f })
 	return f
@@ -62,190 +72,211 @@ function Crew.tag(parent: Instance, c: any, props: { [string]: any }?): Frame
 	return pill
 end
 
-local function box(parent: Instance, order: number, h: number, name: string?): Frame
-	return Ui.new("Frame", { Name = name or "Box", LayoutOrder = order, Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = Ui.WHITE, Parent = parent }, {
-		Ui.corner(12),
-		Ui.stroke(2, Color3.fromHex("#e0e0e0")),
-	})
-end
-
--- "3d 4h", "5h": how long until the week ends (web CrewGoal's left()).
+-- "3D 4H", "5H": how long until the week ends (web CrewGoal's left()).
 local function left(seconds: number): string
 	local h = math.max(1, math.ceil(seconds / 3600))
 	if h > 24 then
-		return if h % 24 > 0 then `{h // 24}d {h % 24}h` else `{h // 24}d`
+		return if h % 24 > 0 then `{h // 24}D {h % 24}H` else `{h // 24}D`
 	end
-	return `{h}h`
+	return `{h}H`
 end
 
--- What a crew chest pays at the player's level (data.CREW_CHEST).
-local function chestPay(): string
+-- "3H 12M", or "12M".
+local function left0(seconds: number): string
+	local m = math.max(1, math.ceil(seconds / 60))
+	return if m >= 60 then `{m // 60}H {m % 60}M` else `{m}M`
+end
+
+-- ── The look: cards, words, chips, bars, item tiles ────────────────────────────────────────────
+
+-- A white card in the list (the menu raises it: Ui.autoLift). edge: a coloured outline and side.
+local function card(parent: Instance, order: number, h: number, name: string, edge: Color3?, fill: Color3?): Frame
+	local f = Ui.new("Frame", { Name = name, LayoutOrder = order, Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = fill or Ui.WHITE, Parent = parent }, {
+		Ui.corner(18),
+		Ui.stroke(3, edge or Ui.EDGE),
+	})
+	if edge then
+		Ui.lift(f, 4, edge)
+	end
+	return f
+end
+
+-- Big words (Luckiest Guy from 16px up), dark ink unless coloured.
+local function words(parent: Instance, text: string, size: number, props: { [string]: any }?): TextLabel
+	local p: { [string]: any } = { Text = text, TextSize = size, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.fromOffset(math.ceil(Ui.textWidth(text, size)) + 6, size + 8), Parent = parent }
+	for k, v in props or {} do
+		p[k] = v
+	end
+	return Ui.text(p)
+end
+
+-- White words with a dark outline, for coloured backgrounds.
+local function bold(parent: Instance, text: string, size: number, props: { [string]: any }?): TextLabel
+	local p: { [string]: any } = { Stroke = if size >= 24 then 3 else 2, StrokeColor = Ui.LINE }
+	for k, v in props or {} do
+		p[k] = v
+	end
+	p.TextColor3 = p.TextColor3 or Ui.WHITE
+	return words(parent, text, size, p)
+end
+
+-- A pale pill with an icon and a number: "⏱ 3D 4H", "🍕 +1". Returns it and its width.
+local function chip(parent: Instance, icon: string?, text: string, size: number?, props: { [string]: any }?): (Frame, number)
+	local ts = size or 18
+	local h = ts + 18
+	local iconW = if icon then ts + 8 else 0
+	local w = math.ceil(Ui.textWidth(text, ts)) + iconW + 24
+	local p: { [string]: any } = { Name = "Chip", Size = UDim2.fromOffset(w, h), BackgroundColor3 = CHIP, Parent = parent }
+	for k, v in props or {} do
+		p[k] = v
+	end
+	local edge = p.Edge
+	p.Edge = nil
+	local f = Ui.new("Frame", p, { Ui.corner(math.floor(h / 2)), Ui.stroke(2.5, edge or Ui.TAB_EDGE) })
+	f:SetAttribute("Flat", true)
+	if icon then
+		Ui.text({ Text = icon, TextSize = ts + 2, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(0, ts + 4, 1, 0), Parent = f })
+	end
+	Ui.text({ Name = "Text", Text = text, TextSize = ts, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12 + iconW, 0), Size = UDim2.new(1, -12 - iconW, 1, 0), Parent = f })
+	return f, w
+end
+
+-- Chips side by side from (x, y), gap apart. items: { icon?, text, props? }. Returns the x reached.
+local function chips(parent: Instance, x: number, y: number, items: { any }, size: number?, gap: number?): number
+	for _, it in items do
+		local props = table.clone(it[3] or {})
+		props.Position = UDim2.fromOffset(x, y)
+		local _, w = chip(parent, it[1], it[2], size, props)
+		x += w + (gap or 8)
+	end
+	return x
+end
+
+-- A chunky rounded bar with its count written inside: share 0 to 1 filled in fill's colours.
+local function bar(parent: Instance, name: string, pos: UDim2, size: UDim2, share: number, fill: { string }, text: string?, back: Color3?): Frame
+	local b = Ui.new("Frame", { Name = name, Position = pos, Size = size, BackgroundColor3 = back or TRACK, ClipsDescendants = true, Parent = parent }, {
+		Ui.round(),
+		Ui.stroke(3, Ui.LINE),
+	})
+	b:SetAttribute("Flat", true)
+	local s = math.clamp(share, 0, 1)
+	if s > 0 then
+		local f = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(s, 1), BackgroundColor3 = Ui.WHITE, Parent = b }, {
+			Ui.round(),
+			Ui.gradient(fill[1], fill[2]),
+		})
+		-- A soft shine along the top of the fill.
+		Ui.new("Frame", { Name = "Gloss", Position = UDim2.new(0, 6, 0, 3), Size = UDim2.new(1, -12, 0.32, 0), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.65, Parent = f }, { Ui.round() })
+	end
+	if text then
+		local h = size.Y.Offset
+		bold(b, text, math.max(14, math.min(20, h - 12)), { Name = "Count", TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 3 })
+	end
+	return b
+end
+local ORANGE = { "#ffd54f", "#ffa726" }
+local LIME = { "#7be35f", "#34b32a" }
+
+-- A big game button (Ui.button): word on a colour, in white with an outline (dark on white/gold).
+local function bigButton(parent: Instance, name: string, text: string, colors: string, size: UDim2, pos: UDim2, anchor: Vector2, onClick: () -> (), textSize: number?): (Frame, TextButton)
+	local dark = colors == "white" or colors == "tab" or colors == "grey"
+	local shadow, face = Ui.button({ Name = name, AnchorPoint = anchor, Position = pos, Size = size, Parent = parent }, colors, onClick, {
+		radius = 16,
+		stroke = 3,
+		drop = 5,
+		dark = 0.25,
+		strokeColor = Ui.LINE,
+		text = text,
+		textSize = textSize or 22,
+		textColor = if colors == "grey" then Color3.fromHex("#546e7a") elseif dark then Ui.INK else Ui.WHITE,
+		textShadow = if dark then nil else 2,
+		textStrokeColor = Ui.LINE,
+	})
+	face.Name = name
+	return shadow, face
+end
+
+-- The exact things one crew chest holds at the player's level (data.CREW_CHEST, and the Mega Lucky
+-- Potion server/Rolls adds to every crew chest): four tiles, size px square, in a row.
+local function payTiles(parent: Instance, size: number, pos: UDim2, anchor: Vector2?): Frame
 	local level = store.useGame.getState().level or 1
 	local pay = data.payAt(data.CREW_CHEST, level)
-	return `{money(pay.coins)} · 💎 {data.CREW_CHEST.bucks} · ⚙ {data.CREW_CHEST.parts}`
-end
-
--- A chest row: its icon, name, what it pays (or what's missing) and its button.
-local function chestRow(parent: Instance, order: number, name: string, title: string, sub: string, button: string, kind: string, onOpen: (() -> ())?): Frame
-	local row = box(parent, order, 58, name)
-	Ui.text({ Text = if button == "✔" then "📭" else "🧰", TextSize = 28, Position = UDim2.fromOffset(8, 0), Size = UDim2.fromOffset(44, 58), Parent = row })
-	Ui.text({ Text = title, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(56, 9), Size = UDim2.new(1, -160, 0, 20), Parent = row })
-	Ui.text({ Name = "Pay", Text = sub, Body = true, TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(56, 30), Size = UDim2.new(1, -160, 0, 17), Parent = row })
-	if button == "✔" then
-		Ui.text({ Text = "✔", TextSize = 22, TextColor3 = Color3.fromHex("#43a047"), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(84, 36), Parent = row })
-	else
-		Ui.buy({ Name = "Open", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(88, 36), Parent = row }, button, kind, onOpen, 16)
+	local items = {
+		{ "coin", Ui.commas(pay.coins) },
+		{ "bucks", Ui.commas(data.CREW_CHEST.bucks) },
+		{ "parts", Ui.commas(data.CREW_CHEST.parts) },
+		{ "mega", "MEGA" },
+	}
+	local gap = math.max(6, math.floor(size * 0.1))
+	local row = Ui.new("Frame", { Name = "Pay", AnchorPoint = anchor or Vector2.zero, Position = pos, Size = UDim2.fromOffset(#items * size + (#items - 1) * gap, size), BackgroundTransparency = 1, Parent = parent })
+	local icon = math.floor(size * 0.46)
+	local amount = math.max(14, math.floor(size * 0.24))
+	for i, it in items do
+		local mega = it[1] == "mega"
+		local t = Ui.new("Frame", { Name = `Item_{it[1]}`, Position = UDim2.fromOffset((i - 1) * (size + gap), 0), Size = UDim2.fromOffset(size, size), BackgroundColor3 = if mega then Color3.fromHex("#9b4dff") else Color3.fromHex("#f3f7fd"), Parent = row }, {
+			Ui.corner(14),
+			Ui.stroke(3, if mega then Color3.fromHex("#5b1fa8") else Ui.EDGE),
+		})
+		t:SetAttribute("Flat", true)
+		if mega then
+			-- The Mega Lucky Potion, drawn as the Lucky Roll menu draws it.
+			t:SetAttribute("Tip", "Mega Lucky Potion")
+			Ui.text({ Text = "🔮", TextSize = icon, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, math.floor(size * 0.08)), Size = UDim2.fromOffset(icon + 6, icon + 6), Parent = t })
+			bold(t, "MEGA", math.max(14, math.floor(size * 0.21)), { TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -math.floor(size * 0.06)), Size = UDim2.new(1, -4, 0, math.floor(size * 0.32)) })
+		else
+			local pic = Icons.picture(it[1], t, icon)
+			pic.AnchorPoint = Vector2.new(0.5, 0)
+			pic.Position = UDim2.new(0.5, 0, 0, math.floor(size * 0.1))
+			words(t, it[2], amount, { Name = "Amount", TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -math.floor(size * 0.06)), Size = UDim2.new(1, -4, 0, math.floor(size * 0.34)) })
+		end
 	end
 	return row
 end
-
--- The crew's weekly goal (web CrewGoalCard): the shared bar, how points are made, and the chest at
--- the end; last week's chest above it while it still waits. open(week) opens a chest.
-function Crew.goal(parent: Instance, nextOrder: () -> number, goal: any, open: (string) -> ())
-	if not goal then
-		return
-	end
-	local min = goal.rules and goal.rules.minPoints or 30
-	if goal.last then
-		chestRow(parent, nextOrder(), "LastChest", "Last week's chest", chestPay(), "Open", "green", function()
-			open(goal.last.week)
-		end)
-	end
-	local w = goal.current
-	if not w then
-		return
-	end
-	local card = box(parent, nextOrder(), 84, "CrewGoal")
-	Ui.text({ Text = "🧰 Crew goal", Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 8), Size = UDim2.new(0.6, 0, 0, 20), Parent = card })
-	Ui.text({ Name = "Left", Text = `⏱ {left(goal.left or 0)}`, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 9), Size = UDim2.new(0.4, -12, 0, 18), Parent = card })
-	local bar = Ui.new("Frame", { Name = "Bar", Position = UDim2.fromOffset(12, 34), Size = UDim2.new(1, -24, 0, 16), BackgroundColor3 = Color3.fromHex("#e3e8ef"), Parent = card }, { Ui.corner(8) })
-	local pct = math.clamp(w.points / math.max(1, w.target), 0, 1)
-	Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(pct, 1), Visible = pct > 0, BackgroundColor3 = if w.reached then Color3.fromHex("#43a047") else Color3.fromHex("#ffa726"), Parent = bar }, { Ui.corner(8) })
-	Ui.text({ Name = "Points", Text = `{Ui.commas(w.points)} / {Ui.commas(w.target)}`, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 56), Size = UDim2.new(0.5, -12, 0, 18), Parent = card })
-	Ui.text({ Text = `🍕 +{data.CREW_POINTS.job} a job · 🏁 +{data.CREW_POINTS.race} a race`, Body = true, TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 57), Size = UDim2.new(0.5, 0, 0, 17), Parent = card })
-	local ready = w.reached and not w.opened and w.mine >= min
-	local sub = if w.mine < min and not w.opened then `Add {min - w.mine} more points to earn yours` else chestPay()
-	local button = if w.opened then "✔" elseif ready then "Open" else "🔒"
-	chestRow(parent, nextOrder(), "Chest", "Crew chest", sub, button, if ready then "green" else "broke", function()
-		if ready then
-			open(w.week)
-		end
-	end)
+local function payWidth(size: number): number
+	return 4 * size + 3 * math.max(6, math.floor(size * 0.1))
 end
 
--- A crew war's chests from last week (victory, MVP, war chests), while they wait. claim(op, arg)
--- opens one.
-function Crew.battleChests(parent: Instance, nextOrder: () -> number, battle: any, claim: (string, any) -> ())
-	local last = battle and battle.last
-	for _, kind in (last and last.claimable) or {} do
-		local title = if kind == "mvp" then "⭐ War MVP chest" else "⚔️ War victory chest"
-		chestRow(parent, nextOrder(), if kind == "mvp" then "MvpChest" else "BattleChest", title, chestPay(), "Open", "green", function()
-			claim("crewBattleChest", kind)
-		end)
-	end
-	for _, t in (last and last.tiers) or {} do
-		if t.claimable then
-			chestRow(parent, nextOrder(), `LastWarChest{t.tier}`, `🧰 Last week's war chest {t.tier}`, chestPay(), "Open", "green", function()
-				claim("crewWarChest", { week = last.week, tier = t.tier })
-			end)
-		end
-	end
+-- A button with a word, the coin and an amount: "+ START ONE (coin) 2,000". Never "$".
+local function coinButton(parent: Instance, name: string, word: string, amount: number, colors: string, size: UDim2, pos: UDim2, anchor: Vector2, onClick: () -> (), textSize: number): Frame
+	local shadow, face = bigButton(parent, name, "", colors, size, pos, anchor, onClick, textSize)
+	local amt = Ui.commas(amount)
+	local ww, aw = math.ceil(Ui.textWidth(word, textSize)), math.ceil(Ui.textWidth(amt, textSize))
+	local icon = textSize + 4
+	local total = ww + 10 + icon + 4 + aw
+	local row = Ui.new("Frame", { Name = "Words", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(total, textSize + 10), BackgroundTransparency = 1, ZIndex = 3, Parent = face })
+	bold(row, word, textSize, { Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(ww + 4, textSize + 10), ZIndex = 3 })
+	local pic = Icons.picture("coin", row, icon)
+	pic.Position = UDim2.fromOffset(ww + 10, math.floor((textSize + 10 - icon) / 2))
+	pic.ZIndex = 3
+	bold(row, amt, textSize, { Position = UDim2.fromOffset(ww + 14 + icon, 0), Size = UDim2.fromOffset(aw + 4, textSize + 10), ZIndex = 3 })
+	return shadow
 end
 
--- "3W 1L · 🔥2": a crew's war record.
-local function recordText(r: any): string
-	return `{r.wins}W {r.losses}L{if r.draws > 0 then ` {r.draws}D` else ""}{if r.streak > 1 then ` · 🔥{r.streak}` else ""}`
+-- A car picture in a dark circle ringed in the car's colour.
+local function carDisc(parent: Instance, model: string?, color: string?, size: number, pos: UDim2, anchor: Vector2?): Frame
+	local disc = Ui.new("Frame", { Name = "Car", AnchorPoint = anchor or Vector2.zero, Position = pos, Size = UDim2.fromOffset(size, size), BackgroundColor3 = Color3.fromHex("#1d2645"), Parent = parent }, {
+		Ui.round(),
+		Ui.stroke(if size >= 60 then 4 else 3, hex(color or "#90a4ae")),
+	})
+	if model then
+		local pic = Thumb.new("Cars", model, UDim2.fromOffset(math.floor(size * 1.05), math.floor(size * 0.72)), hex(color or "#eceff1"))
+		pic.AnchorPoint = Vector2.new(0.5, 0.5)
+		pic.Position = UDim2.fromScale(0.5, 0.52)
+		pic.Parent = disc
+	else
+		Ui.text({ Text = "🚗", TextSize = math.floor(size * 0.5), Size = UDim2.fromScale(1, 1), Parent = disc })
+	end
+	return disc
 end
 
--- This week's crew battle (web CrewBattle): both crews and their scores, the tug bar, how points
--- are made, the player's points towards a victory chest, and each side's top drivers.
-function Crew.battle(parent: Instance, nextOrder: () -> number, battle: any, me: number, heading: (Instance, number, string) -> (), claim: ((string, any) -> ())?, map: (() -> ())?)
-	local x = battle and battle.current
-	if not x then
-		return
+-- Three stars: the first n gold, the rest pale.
+local function stars(parent: Instance, n: number, size: number, pos: UDim2, anchor: Vector2?): Frame
+	local row = Ui.new("Frame", { Name = "Stars", AnchorPoint = anchor or Vector2.zero, Position = pos, Size = UDim2.fromOffset(size * 3 + 4, size + 4), BackgroundTransparency = 1, Parent = parent })
+	for i = 1, 3 do
+		Ui.text({ Text = "★", TextSize = size + 4, TextColor3 = if i <= n then Color3.fromHex("#ffb300") else DIM, Stroke = 1.5, StrokeColor = if i <= n then Color3.fromHex("#8a5a00") else Color3.fromHex("#9fb0c6"), Position = UDim2.fromOffset((i - 1) * (size + 2), 0), Size = UDim2.fromOffset(size + 2, size + 4), Parent = row })
 	end
-	local rules = battle.rules or {}
-	heading(parent, nextOrder(), "⚔️ Crew war")
-	-- The crew's league (web warLeague): its rating from wins and losses, and the next one up.
-	local lg = battle.league
-	if lg then
-		local leagueRow = box(parent, nextOrder(), 44, "League")
-		Ui.text({ Name = "LeagueName", Text = `{lg.icon} {lg.name} league · {Ui.commas(lg.rating)}`, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(0.55, -12, 1, 0), Parent = leagueRow })
-		Ui.text({ Text = if lg.next then `Next {lg.next.icon} {lg.next.name} at {Ui.commas(lg.next.min)}` else "Top league!", Body = true, TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.new(0.45, -12, 1, 0), Parent = leagueRow })
-	end
-	local card = box(parent, nextOrder(), 176, "Battle")
-	local us, them = x.us, x.them
-	-- The two crews, face to face.
-	Crew.crest(card, us, 44, UDim2.fromOffset(12, 12))
-	Ui.text({ Name = "UsName", Text = us.tag, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(62, 12), Size = UDim2.new(0.5, -90, 0, 18), Parent = card })
-	Ui.text({ Name = "UsScore", Text = Ui.commas(us.score), Body = true, Weight = "heavy", TextSize = 22, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(62, 30), Size = UDim2.new(0.5, -90, 0, 26), Parent = card })
-	Ui.text({ Text = "VS", TextSize = 18, Stroke = 1.5, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 22), Size = UDim2.fromOffset(40, 24), Parent = card })
-	Crew.crest(card, them, 44, UDim2.new(1, -56, 0, 12))
-	Ui.text({ Name = "ThemName", Text = if them.bot then `{them.tag} · street crew` else them.tag, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -62, 0, 12), Size = UDim2.new(0.5, -90, 0, 18), Parent = card })
-	Ui.text({ Name = "ThemScore", Text = Ui.commas(them.score), Body = true, Weight = "heavy", TextSize = 22, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -62, 0, 30), Size = UDim2.new(0.5, -90, 0, 26), Parent = card })
-	-- The tug bar: our share of the points in our colour, theirs in theirs.
-	local bar = Ui.new("Frame", { Name = "Tug", Position = UDim2.fromOffset(12, 66), Size = UDim2.new(1, -24, 0, 14), BackgroundColor3 = hex(them.color or "#546e7a"), ClipsDescendants = true, Parent = card }, { Ui.corner(7) })
-	local total = us.score + them.score
-	local share = if total > 0 then us.score / total else 0.5
-	Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(share, 1), Visible = share > 0, BackgroundColor3 = hex(us.color or "#ff7043"), Parent = bar }, { Ui.corner(7) })
-	local gap = us.score - them.score
-	local status = if gap > 0 then `Winning by {Ui.commas(gap)}` elseif gap < 0 then `Behind by {Ui.commas(-gap)}` else "Neck and neck"
-	Ui.text({ Name = "Status", Text = status, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = if gap > 0 then Color3.fromHex("#2e7d32") elseif gap < 0 then Color3.fromHex("#c62828") else Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 86), Size = UDim2.new(0.5, -12, 0, 18), Parent = card })
-	Ui.text({ Name = "Left", Text = `⏱ {left(battle.left or 0)}`, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 86), Size = UDim2.new(0.5, -12, 0, 18), Parent = card })
-	local min = rules.minPoints or 20
-	local mine = if x.mine >= min then `Your points: {Ui.commas(x.mine)} ✔ chest if you win` else `Your points: {Ui.commas(x.mine)} · score {min - x.mine} more for a chest`
-	Ui.text({ Name = "Mine", Text = mine, Body = true, TextSize = 13, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(12, 110), Size = UDim2.new(1, -24, 0, 17), Parent = card })
-	Ui.text({ Text = `🏁 +{rules.race or 1} a race, +{rules.win or 3} a win · ⚔️ live win +{rules.live or 10}, +{rules.h2h or 25} vs {them.tag}`, Body = true, TextSize = 12, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Position = UDim2.fromOffset(12, 130), Size = UDim2.new(1, -24, 0, 34), Parent = card })
-	-- The war map, under the score.
-	if map then
-		map()
-	end
-	-- The top drivers on each side.
-	local shown = math.max(math.min(#us.members, 5), math.min(#them.members, 5))
-	if shown > 0 then
-		local roster = box(parent, nextOrder(), 16 + shown * 22, "Rosters")
-		for side, list in { us.members, them.members } do
-			for i = 1, math.min(#list, 5) do
-				local m = list[i]
-				local xPos = if side == 1 then UDim2.new(0, 12, 0, 8 + (i - 1) * 22) else UDim2.new(0.5, 6, 0, 8 + (i - 1) * 22)
-				local name = if side == 1 and m.id == me then "You" else m.name
-				Ui.text({ Name = `Driver{side}_{i}`, Text = `{if i == 1 then "⭐" else `{i}.`} {name}`, Body = true, Weight = if side == 1 and m.id == me then "heavy" else nil, TextSize = 13, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = xPos, Size = UDim2.new(0.5, -62, 0, 20), Parent = roster })
-				Ui.text({ Text = Ui.commas(m.points), Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, Position = xPos + UDim2.new(0.5, -62, 0, 0), Size = UDim2.fromOffset(44, 20), Parent = roster })
-			end
-		end
-	end
-	-- The war chest track (web WarTrack): the crew's score climbing to par, a chest at 40% and 100%.
-	if x.par and x.tiers then
-		local track = box(parent, nextOrder(), 64, "WarTrack")
-		Ui.text({ Text = "🧰 War chests", Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(0.5, -12, 0, 18), Parent = track })
-		Ui.text({ Name = "Par", Text = `{Ui.commas(us.score)} / {Ui.commas(x.par)}`, Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 7), Size = UDim2.new(0.5, -12, 0, 17), Parent = track })
-		-- (The bar stops short of the right edge, where the last chest sits.)
-		local bar = Ui.new("Frame", { Name = "Bar", Position = UDim2.fromOffset(12, 38), Size = UDim2.new(1, -60, 0, 12), BackgroundColor3 = Color3.fromHex("#e3e8ef"), Parent = track }, { Ui.corner(6) })
-		local pct = math.clamp(us.score / math.max(1, x.par), 0, 1)
-		Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(pct, 1), Visible = pct > 0, BackgroundColor3 = hex(us.color or "#ff7043"), Parent = bar }, { Ui.corner(6) })
-		for _, t in x.tiers do
-			local f = t.need / math.max(1, x.par)
-			local label = if t.claimed then "✔" elseif t.claimable then "🧰" else "🔒"
-			Ui.buy({ Name = `WarChest{t.tier}`, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(f, 12 - 48 * f, 0, 44), Size = UDim2.fromOffset(40, 32), ZIndex = 3, Parent = track }, label, if t.claimable then "green" elseif t.claimed then "grey" else "broke", function()
-				if t.claimable and claim then
-					claim("crewWarChest", { week = x.week, tier = t.tier })
-				end
-			end, 16)
-		end
-	end
-	-- The war log (web WarLogList): the last wars, newest first.
-	local log = battle.log or {}
-	if #log > 0 then
-		heading(parent, nextOrder(), `📜 War log · {recordText(battle.record)}`)
-		for i, w in log do
-			local row = box(parent, nextOrder(), 40, `War{i}`)
-			local icon = if w.result == "win" then "🏆" elseif w.result == "loss" then "💥" else "🤝"
-			Ui.text({ Text = `{icon} vs {w.rival.emblem} {w.rival.tag} · {w.rival.name}`, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -130, 1, 0), Parent = row })
-			Ui.text({ Text = `{Ui.commas(w.us)} – {Ui.commas(w.them)}`, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = if w.result == "win" then Color3.fromHex("#2e7d32") elseif w.result == "loss" then Color3.fromHex("#c62828") else Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.fromOffset(110, 40), Parent = row })
-		end
-	end
+	return row
 end
-
 
 -- ── The war map (web WarMap, lib/warMap.ts) ───────────────────────────────────────────────────
 -- Cars for street crew drivers: picked from the crew's tag so they stay put.
@@ -348,698 +379,85 @@ local function nextTarget(list: { any }, myPi: number): any?
 	return open[1]
 end
 
--- ── The battlefield (web WarMap, crew-battle.css .wm, lib/warMap.ts fieldLayout) ────────────────
--- Their racers hold the top turf and ours the bottom, a dashed front line between. Every war race
--- is a streak from racer to racer; races run since the player last looked replay one by one with
--- stars popping in; a racer losing all 3 stars gets the other crew's flag; the target pulses with
--- an aim line from you; under the field, the face-off with the one RACE button and the latest race.
+-- ── Chests ────────────────────────────────────────────────────────────────────────────────────
 
-local DARK = Color3.fromHex("#0c1020")
-local GOLD = Color3.fromHex("#ffd54f")
-local CREAM = Color3.fromHex("#ffe082")
--- CSS color-mix(in srgb, c f%, base).
-local function mix(c: Color3, f: number, base: Color3?): Color3
-	return (base or DARK):Lerp(c, f)
-end
-
--- Where each racer stands (web fieldLayout): x a share of the width, y pixels from the top of the
--- field, at the centre of the racer's car. Rows zigzag; bigger crews get more, smaller spots.
-local FIELD = { row = 76, car = 28, zig = 4, front = 26, pad = 8, spot = 44, w = 62 }
-local SMALL_FIELD = { row = 64, car = 21, zig = 4, front = 22, pad = 8, spot = 34, w = 54 }
-local function fieldLayout(them: number, us: number, short: boolean?): any
-	local small = short == true or math.max(them, us) > 10
-	local F = if small then SMALL_FIELD else FIELD
-	local function cols(n: number): number
-		return if n <= 4 then math.max(1, n) elseif n <= 10 then 5 else 6
+-- Every chest the player can open now: { name, title, op, arg }. The crew goal's chest this week
+-- isn't in it (its own card has its button).
+local function readyChests(res: any): { any }
+	local out = {}
+	local goal = res.goal
+	if goal and goal.last then
+		table.insert(out, { name = "LastChest", title = "LAST WEEK'S CREW CHEST", op = "crewChest", arg = goal.last.week })
 	end
-	local function place(n: number, top: number, down: boolean): { { x: number, y: number } }
-		local c = cols(n)
-		local rows = math.ceil(n / c)
-		local out = {}
-		for i = 0, n - 1 do
-			-- Their front row is the one nearest the middle: the last row up top, the first below.
-			local r = i // c
-			local inRow = math.min(c, n - r * c)
-			local k = i % c
-			local row = if down then r else rows - 1 - r
-			local zig = if inRow > 1 then (if k % 2 == 1 then 1 else -1) * F.zig else 0
-			table.insert(out, { x = (k + 0.5) / inRow, y = top + row * F.row + F.car + zig })
-		end
-		return out
+	local battle = res.battle
+	local last = battle and battle.last
+	for _, kind in (last and last.claimable) or {} do
+		table.insert(out, { name = if kind == "mvp" then "MvpChest" else "BattleChest", title = if kind == "mvp" then "⭐ WAR MVP CHEST" else "🏆 WAR VICTORY CHEST", op = "crewBattleChest", arg = kind })
 	end
-	local themRows = math.ceil(them / cols(them))
-	local usRows = math.ceil(us / cols(us))
-	return {
-		them = place(them, F.pad, false),
-		us = place(us, F.pad + themRows * F.row + F.front, true),
-		frontY = F.pad + themRows * F.row + F.front / 2,
-		height = F.pad * 2 + (themRows + usRows) * F.row + F.front,
-		small = small,
-		F = F,
-	}
-end
-Crew.fieldLayout = fieldLayout
-
--- The war map's width before Roblox has laid it out (the Social menu's list on the 1280x800 screen).
-local FALLBACK_WIDTH = 832
-
--- The newest war race this device has watched, by war week (web unseenRaces' localStorage).
-local seenAt: { [string]: number } = {}
-
--- The last day of the war, and whether the score is close enough to swing (web warFinal).
-local function warFinal(x: any, secondsLeft: number): (boolean, boolean)
-	local final = not x.result and secondsLeft < 86400
-	local gap = math.abs(x.us.score - x.them.score)
-	return final, final and gap <= math.max(10, math.max(x.us.score, x.them.score) * 0.1)
-end
-
--- "3h 12m", or "12m".
-local function left0(seconds: number): string
-	local m = math.max(1, math.ceil(seconds / 60))
-	return if m >= 60 then `{m // 60}h {m % 60}m` else `{m}m`
-end
-
--- A straight line between two points of a frame, in its pixels: one bar, or dashes (dash, gap). It
--- can draw in (p, 0 to 1 of its length) and its dashes can march (off, pixels).
-local function line(parent: Instance, a: Vector2, b: Vector2, thick: number, color: Color3, transp: number, z: number, dash: { number }?, name: string?): any
-	local d = b - a
-	local len = math.max(1, d.Magnitude)
-	local holder = Ui.new("Frame", {
-		Name = name or "Line",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundTransparency = if dash then 1 else transp,
-		BackgroundColor3 = color,
-		BorderSizePixel = 0,
-		ZIndex = z,
-		Rotation = math.deg(math.atan2(d.Y, d.X)),
-		Parent = parent,
-	}, if dash then nil else { Ui.corner(math.ceil(thick / 2)) })
-	local segs: { Frame } = {}
-	if dash then
-		local step = dash[1] + dash[2]
-		for _ = 0, math.ceil(len / step) + 1 do
-			table.insert(segs, Ui.new("Frame", { Size = UDim2.fromOffset(dash[1], thick), BackgroundColor3 = color, BackgroundTransparency = transp, BorderSizePixel = 0, ZIndex = z, Parent = holder }))
+	for _, t in (last and last.tiers) or {} do
+		if t.claimable then
+			table.insert(out, { name = `LastWarChest{t.tier}`, title = `LAST WEEK'S WAR CHEST {t.tier}`, op = "crewWarChest", arg = { week = last.week, tier = t.tier } })
 		end
 	end
-	local o = { holder = holder, len = len }
-	-- Draws the first p of the line, its dashes moved on by off.
-	function o.set(p: number, off: number?)
-		local shown = len * math.clamp(p, 0, 1)
-		local mid = a + d * (math.clamp(p, 0, 1) / 2)
-		holder.Position = UDim2.fromOffset(mid.X, mid.Y)
-		holder.Size = UDim2.fromOffset(shown, thick)
-		holder.Visible = shown > 0.5
-		if dash then
-			local step = dash[1] + dash[2]
-			local shift = (off or 0) % step
-			for i, s in segs do
-				local at = (i - 2) * step + shift
-				local from, to = math.max(0, at), math.min(shown, at + dash[1])
-				s.Visible = to > from
-				if to > from then
-					s.Position = UDim2.fromOffset(from, 0)
-					s.Size = UDim2.fromOffset(to - from, thick)
-				end
-			end
+	local x = battle and battle.current
+	for _, t in (x and x.tiers) or {} do
+		if t.claimable then
+			table.insert(out, { name = `WarChest{t.tier}`, title = `WAR CHEST {t.tier}`, op = "crewWarChest", arg = { week = x.week, tier = t.tier } })
 		end
 	end
-	o.set(1)
-	return o
+	return out
 end
 
--- Three stars on a dark pill, the ones taken gold.
-local function stake(parent: Instance, n: number, size: number, pos: UDim2, anchor: Vector2?, pill: boolean?): (Frame, { TextLabel })
-	local w = size * 3 + 6
-	local f = Ui.new("Frame", { Name = "Stars", AnchorPoint = anchor or Vector2.zero, Position = pos, Size = UDim2.fromOffset(w, size + 2), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = if pill then 0.45 else 1, ZIndex = 6, Parent = parent }, { Ui.corner(6) })
-	local on = {}
-	for i = 1, 3 do
-		local l = Ui.text({ Name = if i <= n then "On" else "Off", Text = "★", TextSize = size, TextColor3 = if i <= n then GOLD else Color3.new(1, 1, 1), TextTransparency = if i <= n then 0 else 0.75, Position = UDim2.fromOffset(3 + (i - 1) * size, 1), Size = UDim2.fromOffset(size, size), ZIndex = 7, Parent = f })
-		if i <= n then
-			table.insert(on, l)
-		end
-	end
-	return f, on
+-- Whether this week's crew chest can be opened now.
+local function goalReady(res: any): boolean
+	local goal = res.goal
+	local w = goal and goal.current
+	local min = (goal and goal.rules and goal.rules.minPoints) or 30
+	return w ~= nil and w.reached and not w.opened and w.mine >= min
 end
 
--- A car picture in a dark circle ringed in the car's colour (web .wm-car).
-local function carDisc(parent: Instance, model: string?, color: string?, size: number, pos: UDim2, z: number): Frame
-	local disc = Ui.new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 0), Position = pos, Size = UDim2.fromOffset(size, size), BackgroundColor3 = Color3.fromHex("#1d2645"), ZIndex = z, Parent = parent }, {
-		Ui.round(),
-		Ui.stroke(2, hex(color or "#90a4ae")),
-	})
-	if model then
-		local pic = Thumb.new("Cars", model, UDim2.fromOffset(math.floor(size * 1.05), math.floor(size * 0.72)), hex(color or "#eceff1"))
-		pic.AnchorPoint = Vector2.new(0.5, 0.5)
-		pic.Position = UDim2.fromScale(0.5, 0.52)
-		pic.ZIndex = z + 1
-		pic.Parent = disc
-	else
-		Ui.text({ Text = "🚗", TextSize = math.floor(size * 0.5), Size = UDim2.fromScale(1, 1), ZIndex = z + 1, Parent = disc })
-	end
-	return disc
+-- A chest ready to open: the chest, its name, READY, the exact items and a big OPEN.
+local function chestCard(list: Instance, order: number, c: any, open: (string, any) -> ())
+	local cd = card(list, order, 168, c.name, Color3.fromHex("#43a047"), Color3.fromHex("#f3fff0"))
+	Ui.text({ Text = "🧰", TextSize = 64, Position = UDim2.fromOffset(14, 14), Size = UDim2.fromOffset(84, 84), Parent = cd })
+	words(cd, c.title, 26, { Position = UDim2.fromOffset(110, 16), Size = UDim2.new(1, -290, 0, 34) })
+	words(cd, "✔ READY", 20, { TextColor3 = GREEN, Position = UDim2.fromOffset(110, 52) })
+	payTiles(cd, 72, UDim2.fromOffset(110, 84))
+	local _, face = bigButton(cd, "Open", "OPEN", "green", UDim2.fromOffset(150, 64), UDim2.new(1, -18, 0.5, 0), Vector2.new(1, 0.5), function()
+		open(c.op, c.arg)
+	end, 30)
+	Ui.shine(face)
 end
 
--- The war map. Goal: take stars off their racers (each star is war points). The star score on top,
--- then the battlefield, then the face-off with the one RACE button and the latest race (or the
--- story of the racer tapped). refetch, when given, brings the latest battle while the map is open.
-function Crew.warMap(parent: Instance, nextOrder: () -> number, battle: any, me: number, kit: any, refetch: (() -> any?)?)
-	local x0 = battle and battle.current
-	if not x0 or x0.result or not x0.attacks then
-		return
-	end
-	local map = Ui.new("Frame", { Name = "WarMap", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 360), BackgroundColor3 = Color3.new(1, 1, 1), Parent = parent }, {
-		Ui.corner(14),
-		Ui.stroke(2, Color3.new(1, 1, 1), 0.82),
-	})
-	local grad = Ui.new("UIGradient", { Rotation = 90, Parent = map })
-	local pickedId: string? = nil
-	local peek: { side: string, id: string }? = nil
-	local myPi = myWarPi()
-	local myCar = (function()
-		local s = store.useGame.getState()
-		local car = (require(Game.raceCar) :: any).raceCarOf(s.cars or {}, s.raceCar)
-		return if car then { model = car.model, color = car.color, name = data.carDef(car.model).name } else nil
-	end)()
-	-- How long the field has been on screen; the replay and every pulse run from it.
-	local clock = 0
-	local anim: { (number) -> () } = {}
-	local live = Motion.live()
-	local lastWidth = 0
-	-- The map's width in the screen's own 1280x800 pixels (Hud's Root, before its UIScale), so the
-	-- streaks keep their length on any screen. Before Roblox lays it out: the Social menu's width.
-	local function refWidth(): number
-		local root = map:FindFirstAncestor("Root") :: GuiObject?
-		if root and root.AbsoluteSize.X > 0 and map.AbsoluteSize.X > 0 and root.Size.X.Offset > 0 then
-			return map.AbsoluteSize.X * root.Size.X.Offset / root.AbsoluteSize.X
-		end
-		return FALLBACK_WIDTH
-	end
+-- ── War: who to race next ─────────────────────────────────────────────────────────────────────
 
-	local draw: () -> ()
-	draw = function()
-		for _, c in map:GetChildren() do
-			if c:IsA("GuiObject") then
-				c:Destroy()
-			end
-		end
-		table.clear(anim)
-		local x = battle.current
-		local rules = battle.rules or {}
-		local us, them = x.us, x.them
-		local usC, themC = hex(us.color or "#ff7043"), hex(them.color or "#546e7a")
-		grad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, mix(themC, 0.3)), ColorSequenceKeypoint.new(0.55, DARK), ColorSequenceKeypoint.new(1, mix(usC, 0.24)) })
-		local theirs = spots(them, x, "us", me)
-		local ours = spots(us, x, "them", me)
-		local took, lost = 0, 0
+-- Their racers, and the one to race next: the one the player picked, else the next worth racing.
+local function warTargets(battle: any, me: number, picked: string?): ({ any }, any?)
+	local x = battle and battle.current
+	if not x or x.result or not x.attacks then
+		return {}, nil
+	end
+	local theirs = spots(x.them, x, "us", me)
+	local target = nil
+	if picked then
 		for _, sp in theirs do
-			took += sp.stars
-		end
-		for _, sp in ours do
-			lost += sp.stars
-		end
-		local max = #theirs * 3
-		local swept = max > 0 and took >= max
-		local secondsLeft = battle.left or 7 * 86400
-		local final, close = warFinal(x, secondsLeft)
-		local target: any = nil
-		for _, sp in theirs do
-			if sp.id == pickedId then
+			if sp.id == picked and (sp.t or sp.w) then
 				target = sp
 			end
 		end
-		target = target or nextTarget(theirs, myPi)
-		local lay = fieldLayout(#theirs, #ours)
-		local F = lay.F
-		local W = refWidth() - 12
-		lastWidth = W
-
-		-- Races run since this device last looked, oldest first (web unseenRaces).
-		local week = tostring(x.week or "")
-		local seen = seenAt[week] or 0
-		local attacks = x.attacks or {}
-		local fresh: { any } = {}
-		local newest = seen
-		for _, a in attacks do
-			if (a.at or 0) > seen and #fresh < 6 then
-				table.insert(fresh, 1, a)
-			end
-			newest = math.max(newest, a.at or 0)
-		end
-		seenAt[week] = newest
-		if not live then
-			fresh = {}
-		end
-		local function freshIndex(a: any): number
-			for i, f in fresh do
-				if f == a then
-					return i - 1
-				end
-			end
-			return -1
-		end
-
-		-- ── The goal: stars each crew has taken ──
-		local pad = 6
-		local goal = Ui.new("Frame", { Name = "Goal", Position = UDim2.fromOffset(pad, pad), Size = UDim2.new(1, -pad * 2, 0, 34), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.6, Parent = map }, {
-			Ui.corner(12),
-		})
-		local function tagPill(c: any, color: Color3, right: boolean): number
-			local text = c.tag or "??"
-			local w = math.ceil(Ui.textWidth(text, 12)) + 12
-			local p = Ui.new("Frame", { AnchorPoint = Vector2.new(if right then 1 else 0, 0.5), Position = if right then UDim2.new(1, -8, 0.5, 0) else UDim2.new(0, 8, 0.5, 0), Size = UDim2.fromOffset(w, 18), BackgroundColor3 = color, Parent = goal }, { Ui.corner(8) })
-			Ui.text({ Text = text, TextSize = 12, Size = UDim2.fromScale(1, 1), Stroke = 1, Parent = p })
-			return w
-		end
-		local wl = tagPill(us, usC, false)
-		Ui.text({ Name = "UsStars", Text = `⭐ {took}`, TextSize = 22, Shadow = 2, ShadowColor = Color3.new(0, 0, 0), ShadowTransparency = 0.6, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 12 + wl, 0, 4), Size = UDim2.fromOffset(70, 26), Parent = goal })
-		local wr = tagPill(them, themC, true)
-		Ui.text({ Name = "ThemStars", Text = `⭐ {lost}`, TextSize = 22, Shadow = 2, ShadowColor = Color3.new(0, 0, 0), ShadowTransparency = 0.6, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12 - wr, 0, 4), Size = UDim2.fromOffset(70, 26), Parent = goal })
-		local say = if swept then "👑 All their racers beaten!" elseif final then (if close then "Too close!" else "Last day!") else "Beat their racers for ⭐"
-		local mid = Ui.new("Frame", { Name = "Say", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.new(1, -(wl + wr + 2 * 92), 1, 0), BackgroundTransparency = 1, Parent = goal })
-		local sayX = 0
-		if final then
-			local clockText = `⏳ {left0(secondsLeft)}`
-			local cw = math.ceil(Ui.textWidth(clockText, 13)) + 14
-			local pill = Ui.new("Frame", { Name = "Clock", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(cw, 20), BackgroundColor3 = Color3.fromHex("#d32f2f"), Parent = mid }, { Ui.corner(8) })
-			Ui.text({ Text = clockText, TextSize = 13, Size = UDim2.fromScale(1, 1), Parent = pill })
-			sayX = cw + 6
-		end
-		Ui.text({ Name = "Goal", Text = say, TextSize = 15, TextColor3 = CREAM, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = if final then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center, Position = UDim2.fromOffset(sayX, 0), Size = UDim2.new(1, -sayX, 1, 0), Parent = mid })
-
-		-- ── The battlefield ──
-		local fieldY = pad + 34 + 5
-		local field = Ui.new("Frame", { Name = "Field", Position = UDim2.fromOffset(pad, fieldY), Size = UDim2.new(1, -pad * 2, 0, lay.height), BackgroundColor3 = Color3.fromHex("#0b1124"), ClipsDescendants = true, Parent = map }, {
-			Ui.corner(10),
-		})
-		if final then
-			local glow = Ui.stroke(2, Color3.fromHex("#ff5252"), 0.3)
-			glow.Parent = field
-			table.insert(anim, function(t)
-				glow.Transparency = 0.3 - 0.25 * (0.5 - 0.5 * math.cos(t * math.pi * 2 / 1.8))
-			end)
-		end
-		-- Each crew's turf in its colour, strongest at its own edge.
-		local function turf(name: string, color: Color3, y: number, h: number, fromTop: boolean)
-			-- (White under a gradient of the colour: Roblox multiplies the two.)
-			local f = Ui.new("Frame", { Name = name, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 1, Parent = field })
-			local a, b = if fromTop then 0.45 else 0.85, if fromTop then 0.85 else 0.5
-			Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, color), ColorSequenceKeypoint.new(1, color) }), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, a), NumberSequenceKeypoint.new(1, b) }), Parent = f })
-		end
-		turf("TheirTurf", themC, 0, lay.frontY, true)
-		turf("OurTurf", usC, lay.frontY, lay.height - lay.frontY, false)
-		-- The front line: gold dashes (orange and shaking when the last day is close).
-		local front = Ui.new("Frame", { Name = "Front", Position = UDim2.fromOffset(8, lay.frontY - 1), Size = UDim2.new(1, -16, 0, 2), BackgroundTransparency = 1, ZIndex = 2, Parent = field })
-		local frontColor = if close then Color3.fromHex("#ff7043") else GOLD
-		local dashes = math.ceil((W - 16) / 10)
-		for i = 0, dashes - 1 do
-			Ui.new("Frame", { Position = UDim2.fromOffset(i * 10, 0), Size = UDim2.fromOffset(6, 2), BackgroundColor3 = frontColor, BackgroundTransparency = if close then 0.1 else 0.45, BorderSizePixel = 0, ZIndex = 2, Parent = front })
-		end
-		if close then
-			table.insert(anim, function(t)
-				local s = math.sin(t * math.pi * 4)
-				front.Position = UDim2.fromOffset(8, lay.frontY - 1 + 2 * s)
-				front.Rotation = 0.4 * s
-			end)
-		end
-
-		local function at(side: string, id: string): Vector2?
-			local list = if side == "us" then ours else theirs
-			local pts = if side == "us" then lay.us else lay.them
-			for i, sp in list do
-				if sp.id == id then
-					return Vector2.new(pts[i].x * W, pts[i].y)
-				end
-			end
-			return nil
-		end
-
-		-- The aim line from you (or the bottom middle) to the target.
-		local mySpot: any = nil
-		for _, sp in ours do
-			if sp.me then
-				mySpot = sp
-			end
-		end
-		if target then
-			local to = at("them", target.id)
-			local from = (mySpot and at("us", mySpot.id)) or Vector2.new(W / 2, lay.height - 8)
-			if to then
-				local aim = line(field, from, to, 2, GOLD, 0.2, 3, { 4, 6 }, "Aim")
-				table.insert(anim, function(t)
-					aim.set(1, t * 12.5)
-				end)
-			end
-		end
-
-		-- The latest races as streaks, oldest first so the newest draws on top.
-		local recent = {}
-		for i = math.min(#attacks, 8), 1, -1 do
-			table.insert(recent, attacks[i])
-		end
-		local landing: { [string]: number } = {}
-		local myWin: any = nil
-		for n, a in recent do
-			local fromSide = if a.side == "us" then "us" else "them"
-			local toSide = if a.side == "us" then "them" else "us"
-			local from = at(fromSide, tostring(a.by))
-			local to = at(toSide, tostring(a.target))
-			if from and to then
-				local f = freshIndex(a)
-				local mine = f >= 0 and a.side == "us" and tostring(a.by) == tostring(me) and a.won
-				if mine then
-					myWin = a
-				end
-				local color = if mine then GOLD else mix(if a.side == "us" then usC else themC, 0.7, Color3.new(1, 1, 1))
-				local newestOne = n == #recent
-				local thick = if mine then 5 elseif newestOne then 3.5 else 3
-				local s = line(field, from, to, thick, color, if a.won then (if newestOne or mine then 0.05 else 0.15) else 0.45, 4, if a.won then nil else { 3, 4 }, `Streak{n}`)
-				if newestOne and a.won and not mine then
-					Ui.stroke(1, Color3.new(1, 1, 1), 0.6).Parent = s.holder
-				end
-				if f >= 0 then
-					local key = `{toSide}:{a.target}`
-					landing[key] = math.max(landing[key] or -1, f)
-					s.set(0)
-					table.insert(anim, function(t)
-						s.set((t - 0.4 - f * 0.45) / 0.45, if a.won then nil else -t * 20)
-					end)
-				elseif not a.won then
-					table.insert(anim, function(t)
-						s.set(1, -t * 20)
-					end)
-				end
-			end
-		end
-		-- A blip per replayed race as its streak lands.
-		for i, a in fresh do
-			task.delay(0.4 + 0.6 + (i - 1) * 0.45, function()
-				if map.Parent then
-					if a.won then
-						Sfx.coin()
-					else
-						Sfx.click()
-					end
-				end
-			end)
-		end
-
-		-- ── The racers ──
-		local function spot(sp: any, side: string, pt: { x: number, y: number }, sel: boolean, flagColor: Color3, onPick: (() -> ())?)
-			local size, w = F.spot, F.w
-			local b = Ui.new(if onPick then "TextButton" else "Frame", {
-				Name = `Spot{sp.id}`,
-				AnchorPoint = Vector2.new(0.5, 0),
-				Position = UDim2.new(pt.x, 0, 0, pt.y - size / 2),
-				Size = UDim2.fromOffset(w, size + 30),
-				BackgroundTransparency = 1,
-				ZIndex = if sel then 6 else 5,
-				Parent = field,
-			})
-			if onPick then
-				local tb = b :: TextButton
-				tb.Text = ""
-				tb.AutoButtonColor = false
-				tb.Activated:Connect(onPick)
-			end
-			local disc = carDisc(b, sp.model, sp.color, size, UDim2.new(0.5, 0, 0, 0), 5)
-			local ring = disc:FindFirstChildOfClass("UIStroke") :: UIStroke
-			if sp.me then
-				ring.Color = GOLD
-			end
-			if sp.stars == 3 then
-				-- Beaten: the car goes dark.
-				Ui.new("Frame", { Name = "Down", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, ZIndex = 7, Parent = disc }, { Ui.round() })
-			end
-			if sel then
-				ring.Color = if side == "us" then Color3.new(1, 1, 1) else GOLD
-				ring.Thickness = 3
-				if side == "them" then
-					-- The target pulses, a ring round it.
-					local halo = Ui.new("Frame", { Name = "Target", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(size + 10, size + 10), BackgroundTransparency = 1, ZIndex = 4, Parent = disc }, { Ui.round() })
-					local hs = Ui.stroke(3, GOLD, 0.35)
-					hs.Parent = halo
-					table.insert(anim, function(t)
-						local k = 0.5 - 0.5 * math.cos(t * math.pi * 2 / 1.1)
-						hs.Transparency = 0.35 + 0.45 * k
-						halo.Size = UDim2.fromOffset(size + 8 + 8 * k, size + 8 + 8 * k)
-					end)
-				end
-			end
-			local starPill, on = stake(b, sp.stars, 12, UDim2.new(0.5, 0, 0, size - 6), Vector2.new(0.5, 0), true)
-			local nameText = if sp.me then "You" else sp.name
-			local nw = math.min(w, math.ceil(Ui.textWidth(nameText, 11)) + 8)
-			local tag = Ui.new("Frame", { Name = "Name", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, size + 9), Size = UDim2.fromOffset(nw, 15), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.55, ZIndex = 6, Parent = b }, { Ui.corner(6) })
-			Ui.text({ Text = nameText, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(3, 0), Size = UDim2.new(1, -6, 1, 0), ZIndex = 7, Parent = tag })
-			local flag: TextLabel? = nil
-			if sp.stars == 3 then
-				-- The other crew's flag goes up on them.
-				local fl = Ui.text({ Name = "Flag", Text = "🚩", TextSize = 20, AnchorPoint = Vector2.new(0.2, 1), Position = UDim2.new(0.5, size / 2 - 12, 0, 16), Size = UDim2.fromOffset(22, 22), TextStrokeTransparency = 0.4, TextStrokeColor3 = flagColor, ZIndex = 8, Parent = b })
-				flag = fl
-				table.insert(anim, function(t)
-					fl.Rotation = -10 * (0.5 - 0.5 * math.cos(t * math.pi * 2 / 1.8))
-				end)
-			end
-			if sp.revenge and sp.stars < 3 then
-				Ui.text({ Name = "Revenge", Text = "🔥", TextSize = 14, Position = UDim2.new(0.5, -size / 2 - 4, 0, -6), Size = UDim2.fromOffset(18, 18), ZIndex = 8, Parent = b })
-			end
-			-- A replayed race landing here: the car jumps, then the stars and flag pop in.
-			local f = landing[`{side}:{sp.id}`]
-			if f and f >= 0 then
-				local d = 0.4 + f * 0.45 + 0.3
-				local hidden = { flag }
-				for _, s in on do
-					table.insert(hidden, s)
-				end
-				for _, h in hidden do
-					(h :: TextLabel).TextTransparency = 1
-				end
-				local scale = Motion.scaleOf(disc)
-				local popped = false
-				table.insert(anim, function(t)
-					local k = (t - d) / 0.5
-					scale.Scale = if k > 0 and k < 1 then 1 + 0.18 * math.sin(k * math.pi) else 1
-					if not popped and k >= 0 then
-						popped = true
-						for _, h in hidden do
-							if h then
-								h.TextTransparency = 0
-								Motion.pop(h, 0.4, 2.2)
-							end
-						end
-					end
-				end)
-				-- Your own win: stars burst off the rival.
-				if myWin and side == "them" and tostring(myWin.target) == sp.id then
-					local burst = Ui.text({ Name = "Burst", Text = `+{string.rep("★", myWin.stars)}`, TextSize = 20, TextColor3 = GOLD, TextTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(80, 24), Stroke = 1.5, StrokeColor = Color3.new(0, 0, 0), ZIndex = 9, Parent = b })
-					local st = burst:FindFirstChildOfClass("UIStroke") :: UIStroke
-					table.insert(anim, function(t)
-						local k = (t - d) / 1.6
-						local a = if k <= 0 or k >= 1 then 1 elseif k < 0.2 then 1 - k / 0.2 elseif k < 0.7 then 0 else (k - 0.7) / 0.3
-						burst.TextTransparency = a
-						st.Transparency = a
-						burst.Position = UDim2.new(0.5, 0, 0, 6 - 40 * math.clamp(k, 0, 1))
-					end)
-				end
-			end
-			return starPill
-		end
-		for i, sp in theirs do
-			spot(sp, "them", lay.them[i], target ~= nil and sp.id == target.id, usC, function()
-				Sfx.click()
-				pickedId = sp.id
-				peek = { side = "them", id = sp.id }
-				draw()
-			end)
-		end
-		for i, sp in ours do
-			spot(sp, "us", lay.us[i], peek ~= nil and peek.id == sp.id, themC, function()
-				Sfx.click()
-				peek = if peek and peek.id == sp.id then nil else { side = "us", id = sp.id }
-				draw()
-			end)
-		end
-
-		-- ── The face-off: you, the RACE button, the rival ──
-		local duelY = fieldY + lay.height + 9
-		local revenge = target and target.revenge and target.stars < 3
-		local duel = Ui.new("Frame", { Name = "Duel", Position = UDim2.fromOffset(pad, duelY), Size = UDim2.new(1, -pad * 2, 0, 120), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = map }, {
-			Ui.corner(14),
-			Ui.stroke(2, if revenge then Color3.fromHex("#ff6d00") else GOLD, if revenge then 0 else 0.4),
-			Ui.new("UIGradient", { Rotation = 0, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, mix(usC, 0.55)), ColorSequenceKeypoint.new(0.44, DARK), ColorSequenceKeypoint.new(0.56, DARK), ColorSequenceKeypoint.new(1, mix(if target then hex(target.color or them.color or "#546e7a") else themC, 0.55)) }) }),
-		})
-		local leftN = battle.attacksLeft or 0
-		if target then
-			local function fighter(name: string, side: string, model: string?, color: string?, title: string, sub: string, sel: number?)
-				local col = Ui.new("Frame", { Name = name, AnchorPoint = Vector2.new(if side == "me" then 0 else 1, 0), Position = if side == "me" then UDim2.fromOffset(4, 0) else UDim2.new(1, -4, 0, 0), Size = UDim2.new(0.5, -58, 1, 0), BackgroundTransparency = 1, Parent = duel })
-				if model then
-					local pic = Thumb.new("Cars", model, UDim2.fromOffset(100, 58), hex(color or "#eceff1"))
-					pic.AnchorPoint = Vector2.new(0.5, 0)
-					pic.Position = UDim2.new(0.5, 0, 0, 4)
-					pic.Parent = col
-				else
-					Ui.text({ Text = "🚗", TextSize = 34, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(100, 50), Parent = col })
-				end
-				Ui.text({ Name = "Who", Text = title, TextSize = 17, Shadow = 2, ShadowColor = Color3.new(0, 0, 0), ShadowTransparency = 0.5, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 0, 20), Parent = col })
-				Ui.text({ Name = "Sub", Text = sub, TextSize = 12, TextColor3 = Color3.fromHex("#cfd8dc"), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(0, 83), Size = UDim2.new(1, 0, 0, 15), Parent = col })
-				if sel then
-					stake(col, sel, 16, UDim2.new(0.5, 0, 0, 98), Vector2.new(0.5, 0), false)
-				end
-			end
-			fighter("Me", "me", myCar and myCar.model, myCar and myCar.color, "You", if myCar then myCar.name else "Your race car")
-			local time = target.t or streetTime(myPi, target.w or 1)
-			fighter("Rival", "them", target.model, target.color, target.name, `⏱ {if target.t then "" else "~"}{string.format("%.2f", time)}s`, target.stars)
-			-- REVENGE (they took stars off you) or REMATCH (all 3 taken: still war points).
-			if revenge or target.stars == 3 then
-				local text = if revenge then "🔥 REVENGE" else "🔁 REMATCH"
-				local tw = math.ceil(Ui.textWidth(text, 12)) + 16
-				local pill = Ui.new("Frame", { Name = "Tag", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.fromOffset(tw, 18), BackgroundColor3 = if revenge then Color3.fromHex("#ff6d00") else Color3.fromHex("#5e35b1"), ZIndex = 3, Parent = duel }, { Ui.corner(8) })
-				Ui.text({ Text = text, TextSize = 12, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = pill })
-			end
-			-- The round red RACE button.
-			local can = leftN > 0
-			local fight = Ui.new("TextButton", { Name = "WarRace", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 56), Size = UDim2.fromOffset(78, 78), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 2, Parent = duel }, {
-				Ui.round(),
-				Ui.stroke(4, Color3.new(1, 1, 1), if can then 0 else 0.4),
-				Ui.new("UIGradient", { Rotation = 90, Color = if can then ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromHex("#ff7961")), ColorSequenceKeypoint.new(0.6, Color3.fromHex("#c62828")), ColorSequenceKeypoint.new(1, Color3.fromHex("#8e0000")) }) else Ui.seq("#9e9e9e", "#616161") }),
-			}) :: TextButton
-			Ui.text({ Text = "⚔️", TextSize = 26, Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 28), ZIndex = 3, Parent = fight })
-			Ui.text({ Text = "RACE", TextSize = 18, Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 0, 20), Stroke = 1.5, StrokeColor = Color3.fromHex("#5d0000"), ZIndex = 3, Parent = fight })
-			if can then
-				local sc = Motion.scaleOf(fight)
-				table.insert(anim, function(t)
-					sc.Scale = 1 + 0.04 * (0.5 - 0.5 * math.cos(t * math.pi * 2 / 1.6))
-				end)
-			end
-			fight.Activated:Connect(function()
-				if can then
-					Sfx.click()
-					RaceMenu.start(kit.ctx, "war", { target = target.id }, "hub")
-				else
-					kit.toast("No war races left today")
-				end
-			end)
-			local hours = battle.dayLeft or 0
-			Ui.text({ Name = "Tickets", Text = if can then `🎟 {leftN}/{rules.attacksPerDay or 3} today · ⛽{data.RACE_FUEL}` else `🎟 back in {left0(hours)}`, TextSize = 12, TextColor3 = CREAM, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 98), Size = UDim2.fromOffset(120, 16), ZIndex = 3, Parent = duel })
-		else
-			Ui.text({ Text = "Nobody on their side has a car to race yet", Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Color3.fromHex("#cfd8dc"), Size = UDim2.fromScale(1, 1), Parent = duel })
-		end
-
-		-- ── Under the field: the racer tapped and every war race at them, else the latest race ──
-		local feedY = duelY + 120 + 5
-		local function nameOf(id: string): string
-			for _, sp in theirs do
-				if sp.id == id then
-					return sp.name
-				end
-			end
-			for _, sp in ours do
-				if sp.id == id then
-					return if sp.me then "you" else sp.name
-				end
-			end
-			return "?"
-		end
-		local story: any = nil
-		if peek then
-			for _, sp in (if peek.side == "us" then ours else theirs) do
-				if sp.id == peek.id then
-					story = sp
-				end
-			end
-		end
-		local latest = attacks[1]
-		if story or latest then
-			local bar = Ui.new("Frame", { Name = if story then "Story" else "Latest", Position = UDim2.fromOffset(pad, feedY), Size = UDim2.new(1, -pad * 2, 0, 28), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = if story then 0.55 else 0.65, ClipsDescendants = true, Parent = map }, {
-				Ui.corner(10),
-			})
-			local accent = if story then (if peek and peek.side == "us" then usC else themC) elseif latest.side == "us" then Color3.fromHex("#43a047") else Color3.fromHex("#e53935")
-			Ui.new("Frame", { Size = UDim2.new(0, 3, 1, 0), BackgroundColor3 = accent, BorderSizePixel = 0, Parent = bar })
-			if story and peek then
-				local row = Ui.new("ScrollingFrame", { Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -40, 1, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0, ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(), Parent = bar }, {
-					Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
-				})
-				local order = 0
-				local function chip(text: string, color: Color3, bg: boolean)
-					order += 1
-					local w = math.ceil(Ui.textWidth(text, 13)) + (if bg then 12 else 2)
-					local c = Ui.new("Frame", { LayoutOrder = order, Size = UDim2.fromOffset(w, 20), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = if bg then 0.9 else 1, Parent = row }, { Ui.corner(8) })
-					Ui.text({ Text = text, TextSize = 13, TextColor3 = color, Size = UDim2.fromScale(1, 1), Parent = c })
-				end
-				chip(if story.me then "You" else story.name, CREAM, false)
-				local n = 0
-				for _, a in attacks do
-					if n < 6 and tostring(a.target) == story.id and (a.side == "us") == (peek.side == "them") then
-						n += 1
-						local by = if tostring(a.by) == tostring(me) then "You" else (a.byName or nameOf(tostring(a.by)))
-						chip(`{by} {if a.won then string.rep("★", a.stars) else "✖"}`, if a.won then GOLD else Color3.fromHex("#ef9a9a"), true)
-					end
-				end
-				if n == 0 then
-					chip(if peek.side == "us" then "🛡️ Not raced yet" else "🎯 Nobody has raced them", Color3.fromHex("#b0bec5"), false)
-				end
-				if peek.side == "them" and story.stars < 3 then
-					chip(`{string.rep("☆", 3 - story.stars)} left`, Color3.fromHex("#b0bec5"), false)
-				end
-				local xb = Ui.new("TextButton", { Name = "CloseStory", Text = "✕", TextSize = 12, TextColor3 = Color3.new(1, 1, 1), FontFace = Ui.HEAVY, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -3, 0.5, 0), Size = UDim2.fromOffset(24, 24), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.88, Parent = bar }, { Ui.round() }) :: TextButton
-				xb.Activated:Connect(function()
-					peek = nil
-					draw()
-				end)
-			else
-				local by = if tostring(latest.by) == tostring(me) then "You" else (latest.byName or nameOf(tostring(latest.by)))
-				local text = if latest.won then `{by} took {string.rep("★", latest.stars)} off {nameOf(tostring(latest.target))}` else `{by} lost to {nameOf(tostring(latest.target))}`
-				Ui.text({ Name = "Text", Text = `{if latest.side == "us" then "🟢" else "🔴"} {text}`, TextSize = 13, TextColor3 = Color3.fromHex("#e0e0e0"), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -16, 1, 0), Parent = bar })
-			end
-		end
-		map.Size = UDim2.new(1, 0, 0, feedY + (if story or latest then 28 else 0) + pad)
-		-- First frame: every animation at its start (or its end when nothing moves).
-		local t0 = if live then 0 else 99
-		clock = 0
-		for _, f in anim do
-			f(t0)
-		end
 	end
-	draw()
-	-- One loop runs the replay and every pulse while the map is on screen.
-	if live then
-		Motion.loop(map, function(_, dt)
-			clock += dt
-			for _, f in anim do
-				f(clock)
-			end
-		end)
-		-- The streaks are drawn in the field's own pixels: draw again when its width changes.
-		map:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-			if math.abs(refWidth() - 12 - lastWidth) > 1 then
-				draw()
-			end
-		end)
-		-- While the map is open, new war races (crewmates' and rivals') come in on their own.
-		if refetch then
-			task.spawn(function()
-				while map.Parent do
-					task.wait(20)
-					if not map.Parent then
-						break
-					end
-					local nb = refetch()
-					local nx = nb and nb.current
-					if nx and not nx.result and nx.attacks and map.Parent then
-						local was = (battle.current.attacks or {})[1]
-						local now = nx.attacks[1]
-						if (now and now.at) ~= (was and was.at) or nb.attacksLeft ~= battle.attacksLeft then
-							battle = nb
-							draw()
-						end
-					end
-				end
-			end)
-		end
-	end
+	return theirs, target or nextTarget(theirs, myWarPi())
 end
 
+-- "3W 1L 🔥2": a crew's war record.
+local function recordText(r: any): string
+	return `{r.wins}W {r.losses}L{if r.draws > 0 then ` {r.draws}D` else ""}{if r.streak > 1 then ` 🔥{r.streak}` else ""}`
+end
+
+-- ── The tab ───────────────────────────────────────────────────────────────────────────────────
+
 local function label(parent: Instance, text: string, y: number)
-	Ui.text({ Text = text, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, y), Size = UDim2.new(1, -24, 0, 18), Parent = parent })
+	words(parent, text, 18, { Position = UDim2.fromOffset(14, y - 2), Size = UDim2.new(1, -28, 0, 24) })
 end
 
 local function field(parent: Instance, y: number, text: string, placeholder: string, maxLen: number, upper: boolean?, name: string?): TextBox
@@ -1173,7 +591,8 @@ local function lookEditor(parent: Frame, y: number, start: any): (any, number)
 end
 
 -- Draws the tab into list. kit: the Friends panel's heading and note, card(userId, name, town),
--- toast and ctx. state keeps the search and whether the start form is open between redraws.
+-- visit(userId), toast and ctx. state keeps between redraws: the view (home, war, chests, drivers,
+-- settings), the drivers' sub-tab, the rival picked, the search, the start form and the last answer.
 function Crew.draw(list: Instance, kit: any, state: any)
 	-- Marks the list as the Crew tab's: when another tab clears it, late answers draw nothing.
 	local mark = Ui.new("Frame", { Name = "CrewTab", LayoutOrder = 0, Size = UDim2.new(1, 0, 0, 0), BackgroundTransparency = 1, Parent = list })
@@ -1191,7 +610,14 @@ function Crew.draw(list: Instance, kit: any, state: any)
 		clear()
 		Crew.draw(list, kit, state)
 	end
-	local loading = Ui.text({ Name = "Loading", Text = "Finding crews…", Body = true, TextSize = 15, TextColor3 = Ui.MUTED, LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 40), Parent = list })
+	-- Another view of what's already loaded: drawn at once, from the top.
+	local function show(view: string)
+		state.view, state.cached, state.confirm = view, true, nil
+		if list:IsA("ScrollingFrame") then
+			list.CanvasPosition = Vector2.zero
+		end
+		redraw()
+	end
 	local busy = false
 	-- Runs a crew op, then draws the tab again.
 	local function call(op: string, arg: any?, after: ((any) -> ())?)
@@ -1209,15 +635,12 @@ function Crew.draw(list: Instance, kit: any, state: any)
 		end)
 	end
 
-	task.spawn(function()
-		local ok, res = Remote.social("crew", state.q, true)
-		if not mark.Parent or not loading.Parent then
-			return
-		end
-		loading:Destroy()
-		if not ok then
-			kit.note(list, 1, "Couldn't load crews right now. Try again in a moment.")
-			return
+	local function render(res: any)
+		-- Cards stacked in the list get room between them (Ui.autoLift does the same as they're
+		-- raised; set here too so every view starts out spaced).
+		local layout = list:FindFirstChildOfClass("UIListLayout")
+		if layout and layout.Padding.Offset < 14 then
+			layout.Padding = UDim.new(0, 14)
 		end
 		local order = 1
 		local function nextOrder(): number
@@ -1225,234 +648,708 @@ function Crew.draw(list: Instance, kit: any, state: any)
 			return order
 		end
 		local me = Players.LocalPlayer and Players.LocalPlayer.UserId or 0
-		local function openChest(week: string)
-			call("crewChest", week)
+		local function open(op: string, arg: any)
+			-- Opened: the reward sound and a confetti shower (the counters' own bumps show the pay).
+			call(op, arg, function()
+				Sfx.reward()
+				Juice.celebrate(1)
+			end)
 		end
-		local function claimBattle(op: string, arg: any)
-			call(op, arg)
+		local ready = readyChests(res)
+
+		-- ── Not in a crew ─────────────────────────────────────────────────────────────────────
+		if not res.crew then
+			-- (Last week's chests still open after leaving the crew that earned them.)
+			for _, c in ready do
+				chestCard(list, nextOrder(), c, open)
+			end
+			if not res.house then
+				-- Locked: a big shield, one line and the button (no paragraph).
+				local lock = card(list, nextOrder(), 220, "Locked")
+				Ui.text({ Text = "🛡️", TextSize = 56, Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 64), Parent = lock })
+				words(lock, "🔒 NEEDS A CREW HOUSE", 26, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 80), Size = UDim2.new(1, 0, 0, 34) })
+				bigButton(lock, "Build", "🏗️ BUILD A CREW HOUSE", "green", UDim2.fromOffset(330, 60), UDim2.new(0.5, 0, 0, 128), Vector2.new(0.5, 0), function()
+					kit.ctx.open("shop", "crew")
+				end, 22)
+				return
+			end
+			if state.creating then
+				local form = card(list, nextOrder(), 10, "Create")
+				words(form, "🛡️ START A CREW", 26, { Position = UDim2.fromOffset(14, 12) })
+				label(form, "NAME", 56)
+				local name = field(form, 80, state.name or "", "Crew name (3-24 letters)", 24, nil, "Name")
+				label(form, "TAG", 132)
+				local tag = field(form, 156, state.tag or "", "2-4 letters or numbers", 4, true, "Tag")
+				local look, y, motto = lookEditor(form, 208, { emblem = data.CLAN_EMBLEMS[1], color = data.CLAN_COLORS[1], motto = "", minLevel = 1, joinMode = "open" })
+				local coins = store.useGame.getState().coins or 0
+				local afford = coins >= data.CLAN_COST
+				coinButton(form, "Start", "START", data.CLAN_COST, if afford then "green" else "grey", UDim2.new(0.62, -20, 0, 56), UDim2.fromOffset(14, y), Vector2.zero, function()
+					if not afford then
+						kit.toast(`You need {Ui.commas(data.CLAN_COST)} coins to start a crew`)
+						return
+					end
+					local spec = table.clone(look)
+					spec.motto = motto.Text
+					spec.name, spec.tag = name.Text, (tag.Text:upper():gsub("[^A-Z0-9]", ""))
+					state.name, state.tag = name.Text, tag.Text
+					call("crewCreate", spec, function()
+						state.creating, state.name, state.tag, state.view = nil, nil, nil, "home"
+						kit.toast("🛡️ Your crew is ready!")
+					end)
+				end, 22)
+				bigButton(form, "Cancel", "CANCEL", "white", UDim2.new(0.38, -14, 0, 56), UDim2.new(1, -14, 0, y), Vector2.new(1, 0), function()
+					state.creating = nil
+					redraw()
+				end, 20)
+				form.Size = UDim2.new(1, 0, 0, y + 74)
+				return
+			end
+
+			-- Why join, and Start one.
+			local hero = card(list, nextOrder(), 196, "JoinHero")
+			words(hero, "JOIN A CREW!", 34, { Position = UDim2.fromOffset(20, 22) })
+			coinButton(hero, "StartCrew", "+ START ONE", data.CLAN_COST, "green", UDim2.fromOffset(290, 58), UDim2.new(1, -18, 0, 16), Vector2.new(1, 0), function()
+				state.creating = true
+				redraw()
+			end, 22)
+			local perks = Ui.new("Frame", { Name = "Perks", Position = UDim2.fromOffset(18, 92), Size = UDim2.new(1, -36, 0, 86), BackgroundTransparency = 1, Parent = hero }, {
+				Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+			})
+			for i, p in { { "🧰", "WEEKLY CHESTS" }, { "⚔️", "CREW WARS" }, { "🍀", "MORE LUCK" }, { "💬", "CREW CHAT" } } do
+				local tile = Ui.new("Frame", { Name = `Perk{i}`, LayoutOrder = i, Size = UDim2.new(0.25, -8, 1, 0), BackgroundColor3 = Color3.fromHex("#f3f7fd"), Parent = perks }, {
+					Ui.corner(14),
+					Ui.stroke(3, Ui.EDGE),
+				})
+				tile:SetAttribute("Flat", true)
+				Ui.text({ Text = p[1], TextSize = 30, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 36), Parent = tile })
+				words(tile, p[2], 17, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(4, 50), Size = UDim2.new(1, -8, 0, 26) })
+			end
+
+			-- Search.
+			local bar0 = Ui.new("Frame", { Name = "Search", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1, Parent = list })
+			local searchHolder = Ui.new("Frame", { Size = UDim2.new(1, -110, 1, 0), BackgroundTransparency = 1, Parent = bar0 })
+			local q = field(searchHolder, 0, state.q or "", "🔎 Crew name or tag", 24)
+			q.Parent.Position = UDim2.fromOffset(0, 2)
+			q.Parent.Size = UDim2.new(1, 0, 0, 50)
+			bigButton(bar0, "Find", "GO", "garage", UDim2.fromOffset(96, 50), UDim2.new(1, 0, 0, 2), Vector2.new(1, 0), function()
+				state.q = q.Text
+				redraw()
+			end, 22)
+
+			local rows = res.browse or {}
+			if #rows == 0 then
+				kit.note(list, nextOrder(), if state.q and state.q ~= "" then "No crews match that search." else "No crews yet. Start the first one!")
+			end
+			local level = res.level or 1
+			for _, c in rows do
+				local row = card(list, nextOrder(), if c.motto and c.motto ~= "" then 112 else 88, `Crew{c.tag}`)
+				Crew.crest(row, c, 60, UDim2.fromOffset(14, 14))
+				words(row, c.name, 24, { Position = UDim2.fromOffset(88, 12), Size = UDim2.new(1, -260, 0, 30) })
+				local x = 88
+				local tagPill = Crew.tag(row, c, { Position = UDim2.fromOffset(x, 48), Size = UDim2.fromOffset(math.ceil(Ui.textWidth(`{c.emblem or "🏁"} {c.tag or "??"}`, 16)) + 20, 30) })
+				local tl = tagPill:FindFirstChildWhichIsA("TextLabel")
+				if tl then
+					Ui.setTextSize(tl :: TextLabel, 16)
+				end
+				x += tagPill.Size.X.Offset + 8
+				chips(row, x, 48, { { "👥", `{c.members}/{c.cap}` }, { "⚡", Ui.commas(c.power or 0) }, { nil, `LVL {c.minLevel}+` } }, 15)
+				if c.motto and c.motto ~= "" then
+					Ui.text({ Text = c.motto, Body = true, Weight = "heavy", TextSize = 17, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(88, 84), Size = UDim2.new(1, -260, 0, 22), Parent = row })
+				end
+				local asked = table.find(res.asked or {}, c.id) ~= nil
+				local text, kind, go = "JOIN", "green", function()
+					call("crewAsk", c.id, function(r)
+						if r == "joined" then
+							state.view = "home"
+						end
+						kit.toast(if r == "joined" then `🛡️ You joined {c.name}!` else `✋ Asked to join {c.name}`)
+					end)
+				end
+				if asked then
+					text, kind, go = "⏳ SENT", "garage", function()
+						call("crewCancel", c.id)
+					end
+				elseif c.joinMode == "closed" then
+					text, kind, go = "🔒", "grey", function()
+						kit.toast("That crew isn't taking new drivers")
+					end
+				elseif c.members >= c.cap then
+					text, kind, go = "FULL", "grey", function()
+						kit.toast("That crew is full")
+					end
+				elseif level < c.minLevel then
+					text, kind, go = `🔒 LVL {c.minLevel}`, "grey", function()
+						kit.toast(`Reach level {c.minLevel} to join`)
+					end
+				elseif c.joinMode == "request" then
+					text, kind = "✋ ASK", "garage"
+				end
+				bigButton(row, "Join", text, kind, UDim2.fromOffset(150, 56), UDim2.new(1, -16, 0.5, 0), Vector2.new(1, 0.5), go, 22)
+			end
+			return
 		end
 
 		-- ── In a crew ─────────────────────────────────────────────────────────────────────────
-		if res.crew then
-			local c, role = res.crew, res.role
-			local sum = res.summary or {}
-			local officer = role == "leader" or role == "co_leader"
-			local hero = box(list, nextOrder(), 96, "Hero")
-			hero.BackgroundColor3 = hex(c.color)
-			Crew.crest(hero, c, 64, UDim2.fromOffset(14, 16))
-			Ui.text({ Name = "CrewName", Text = c.name, TextSize = 22, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Stroke = 2, Position = UDim2.fromOffset(90, 12), Size = UDim2.new(1, -190, 0, 28), Parent = hero })
-			Crew.tag(hero, c, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 16) })
-			Ui.text({ Text = `{RANKS[role].icon} {RANKS[role].label} · 👥 {sum.members or 0}/{c.cap} · ⚡ {Ui.commas(sum.power or 0)} · {MODE_ICON[c.joinMode] or ""}`, Body = true, Weight = "heavy", TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Stroke = 1.5, Position = UDim2.fromOffset(90, 42), Size = UDim2.new(1, -100, 0, 18), Parent = hero })
-			if c.motto ~= "" then
-				Ui.text({ Text = c.motto, Body = true, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Stroke = 1.5, Position = UDim2.fromOffset(90, 64), Size = UDim2.new(1, -100, 0, 18), Parent = hero })
-			end
-			Crew.goal(list, nextOrder, res.goal, openChest)
-			Crew.battleChests(list, nextOrder, res.battle, claimBattle)
-			Crew.battle(list, nextOrder, res.battle, me, kit.heading, claimBattle, function()
-				Crew.warMap(list, nextOrder, res.battle, me, kit, function(): any?
-					local ok, r = Remote.social("crew", state.q, true)
-					return if ok and r then r.battle else nil
-				end)
-			end)
+		local c, role = res.crew, res.role
+		local sum = res.summary or {}
+		local officer = role == "leader" or role == "co_leader"
+		local battle = res.battle
+		local x = battle and battle.current
+		local war = x ~= nil and not x.result
+		local view = state.view or "home"
+		local theirs, target = warTargets(battle, me, state.pick)
 
-			-- Crew chat: the crew's tab in Roblox's chat (server/CrewChat), for players Roblox lets chat.
+		-- Join requests, oldest first.
+		local requests = {}
+		for uid, r in c.requests or {} do
+			table.insert(requests, { id = tonumber(uid), name = r.name, level = r.level, power = r.power, at = r.at })
+		end
+		table.sort(requests, function(a, b)
+			return a.at < b.at
+		end)
+
+		-- The banner: badge, name, size, league, rank and the ⚙️. On a short (phone) screen the
+		-- WAR view leaves it out, so the RACE button and its tickets fit on the first screen.
+		local cam = workspace.CurrentCamera
+		local short = cam ~= nil and cam.ViewportSize.Y < 760
+		local hero = Ui.new("Frame", { Name = "Hero", Visible = not (short and view == "war"), LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 96), BackgroundColor3 = Ui.WHITE, Parent = list }, {
+			Ui.corner(20),
+			Ui.stroke(3, hex(c.color):Lerp(Color3.new(0, 0, 0), 0.4)),
+			Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(hex(c.color):Lerp(Color3.new(1, 1, 1), 0.2), hex(c.color):Lerp(Color3.new(0, 0, 0), 0.08)) }),
+		})
+		Ui.lift(hero, 5, hex(c.color):Lerp(Color3.new(0, 0, 0), 0.4))
+		Crew.crest(hero, c, 66, UDim2.fromOffset(14, 15))
+		bold(hero, c.name, 30, { Name = "CrewName", Position = UDim2.fromOffset(94, 10), Size = UDim2.new(1, -170, 0, 38) })
+		local px = 94
+		local function heroPill(name: string, text: string)
+			local w = math.ceil(Ui.textWidth(text, 18)) + 26
+			local p = Ui.new("Frame", { Name = name, Position = UDim2.fromOffset(px, 52), Size = UDim2.fromOffset(w, 34), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.75, Parent = hero }, { Ui.round() })
+			p:SetAttribute("Flat", true)
+			bold(p, text, 18, { Name = "Text", TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1) })
+			px += w + 8
+		end
+		heroPill("Members", `👥 {sum.members or 0}/{c.cap}`)
+		if battle and battle.league then
+			heroPill("LeagueName", `{battle.league.icon} {string.upper(battle.league.name)}`)
+		end
+		heroPill("Rank", `{RANKS[role].icon} {string.upper(RANKS[role].label)}`)
+		bigButton(hero, "CrewGear", "⚙️", if view == "settings" then "tab" else "white", UDim2.fromOffset(56, 56), UDim2.new(1, -16, 0.5, -2), Vector2.new(1, 0.5), function()
+			show(if view == "settings" then "home" else "settings")
+		end, 26)
+
+		-- The four tabs, each with a badge for what waits there.
+		local chestsWaiting = #ready + (if goalReady(res) then 1 else 0)
+		local tabs = Ui.new("Frame", { Name = "CrewNav", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 74), BackgroundTransparency = 1, Parent = list }, {
+			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
+		})
+		for i, t in {
+			{ "home", "🏠 HOME", 0 },
+			{ "war", "⚔️ WAR", if war and target then battle.attacksLeft or 0 else 0 },
+			{ "chests", "🧰 CHESTS", chestsWaiting },
+			{ "drivers", "👥 DRIVERS", if officer then #requests else 0 },
+		} do
+			local on = view == t[1]
+			local colors = if on then "tab" elseif t[1] == "war" then "red" else "white"
+			local holder = Ui.new("Frame", { Name = `Nav_{t[1]}`, LayoutOrder = i, Size = UDim2.new(0.25, -9, 0, 68), BackgroundTransparency = 1, Parent = tabs })
+			local _, face = bigButton(holder, `Nav{t[1]}`, t[2], colors, UDim2.new(1, 0, 1, -6), UDim2.fromOffset(0, 5), Vector2.zero, function()
+				Sfx.click()
+				show(t[1])
+			end, 22)
+			if t[3] > 0 then
+				local b, bl = Ui.badge(face, if t[1] == "chests" then Color3.fromHex("#43a047") else nil)
+				b.Size = UDim2.fromOffset(26, 26)
+				Ui.setTextSize(bl, 15)
+				Ui.setText(bl, tostring(t[3]))
+				b.Visible = true
+			end
+		end
+
+		-- ── HOME ──
+		if view == "home" then
+			local goal = res.goal
+			local w = goal and goal.current
+			if w then
+				local g = card(list, nextOrder(), 172, "CrewGoal")
+				words(g, "🧰 CREW GOAL", 26, { Position = UDim2.fromOffset(18, 14) })
+				chip(g, "⏱️", left(goal.left or 0), 18, { Name = "Left", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 12) })
+				bar(g, "Bar", UDim2.fromOffset(18, 62), UDim2.new(1, -36, 0, 36), w.points / math.max(1, w.target), if w.reached then LIME else ORANGE, `{Ui.commas(w.points)} / {Ui.commas(w.target)}`)
+				-- What adds points: jobs, races, and every race-like thing since (QuestHooks.crewAct).
+				local job, race = data.CREW_POINTS.job, data.CREW_POINTS.race
+				local newer = { Edge = Color3.fromHex("#43a047"), BackgroundColor3 = Color3.fromHex("#e8f8e6") }
+				chips(g, 18, 114, {
+					{ "🍕", `+{job}` },
+					{ "🏁", `+{race}` },
+					{ "⏱️", `+{race}`, newer },
+					{ "🛹", `+{race}`, newer },
+					{ "⚽", `+{race}`, newer },
+					{ "👹", `+{race}`, newer },
+					{ "🗺️", `+{race}`, newer },
+				}, 18)
+			end
+			-- The war, with one button to it.
+			if war then
+				local tz = card(list, nextOrder(), 92, "WarTeaser", Color3.fromHex("#e57373"), Color3.fromHex("#fff3f2"))
+				local gap = x.us.score - x.them.score
+				Crew.crest(tz, x.us, 56, UDim2.fromOffset(16, 16))
+				local sx = 84
+				local us = words(tz, Ui.commas(x.us.score), 40, { TextColor3 = if gap < 0 then RED elseif gap > 0 then GREEN else Ui.INK, Position = UDim2.fromOffset(sx, 22) })
+				sx += us.Size.X.Offset + 8
+				local vs = words(tz, "VS", 24, { TextColor3 = Ui.MUTED, Position = UDim2.fromOffset(sx, 32) })
+				sx += vs.Size.X.Offset + 8
+				local them = words(tz, Ui.commas(x.them.score), 40, { Position = UDim2.fromOffset(sx, 22) })
+				sx += them.Size.X.Offset + 10
+				Crew.crest(tz, x.them, 56, UDim2.fromOffset(sx, 16))
+				bigButton(tz, "ToWar", "⚔️ TO WAR", "red", UDim2.fromOffset(220, 60), UDim2.new(1, -16, 0.5, -2), Vector2.new(1, 0.5), function()
+					Sfx.click()
+					show("war")
+				end, 26)
+			end
+			-- Crew luck (RollOdds.FRIEND_LUCK for each crewmate in this server) and crew chat.
 			local lp = Players.LocalPlayer
-			if lp and lp:GetAttribute("CanChat") == true then
-				local chatRow = box(list, nextOrder(), 50, "CrewChat")
-				Ui.text({ Text = `💬 Crew chat · the "Crew {c.tag}" tab`, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -150, 0, 20), Parent = chatRow })
-				Ui.text({ Text = "Crewmates in this server", Body = true, TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 26), Size = UDim2.new(1, -150, 0, 17), Parent = chatRow })
-				Ui.buy({ Name = "OpenChat", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(120, 36), Parent = chatRow }, "Open chat", "garage", function()
+			local canChat = lp ~= nil and lp:GetAttribute("CanChat") == true
+			local rowHolder = Ui.new("Frame", { Name = "LuckRow", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 96), BackgroundTransparency = 1, Parent = list }, {
+				Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder }),
+			})
+			local here = #(res.here or {})
+			local pct = math.min(20, 5 * here)
+			local luck = Ui.new("Frame", { Name = "Luck", LayoutOrder = 1, Size = UDim2.new(if canChat then 0.5 else 1, if canChat then -7 else 0, 0, 90), BackgroundColor3 = Ui.WHITE, Parent = rowHolder }, {
+				Ui.corner(18),
+				Ui.stroke(3, Ui.EDGE),
+			})
+			Ui.text({ Text = "🍀", TextSize = 40, Position = UDim2.fromOffset(14, 0), Size = UDim2.fromOffset(52, 90), Parent = luck })
+			words(luck, if here > 0 then `+{pct}% LUCK` else "+5% LUCK", 26, { Name = "LuckPct", TextColor3 = GREEN, Position = UDim2.fromOffset(74, 14), Size = UDim2.new(1, -84, 0, 32) })
+			words(luck, if here == 1 then "1 CREWMATE HERE" elseif here > 1 then `{here} CREWMATES HERE` else "FOR EACH CREWMATE HERE", 18, { Position = UDim2.fromOffset(74, 50), Size = UDim2.new(1, -84, 0, 26) })
+			if canChat then
+				local chat = Ui.new("Frame", { Name = "CrewChat", LayoutOrder = 2, Size = UDim2.new(0.5, -7, 0, 90), BackgroundColor3 = Ui.WHITE, Parent = rowHolder }, {
+					Ui.corner(18),
+					Ui.stroke(3, Ui.EDGE),
+				})
+				Ui.text({ Text = "💬", TextSize = 38, Position = UDim2.fromOffset(14, 0), Size = UDim2.fromOffset(50, 90), Parent = chat })
+				words(chat, "CREW CHAT", 24, { Position = UDim2.fromOffset(70, 0), Size = UDim2.new(1, -200, 1, 0) })
+				bigButton(chat, "OpenChat", "OPEN", "garage", UDim2.fromOffset(116, 54), UDim2.new(1, -16, 0.5, -2), Vector2.new(1, 0.5), function()
 					kit.ctx.close()
 					pcall(function()
 						game:GetService("StarterGui"):SetCore("ChatActive", true)
 					end)
-				end, 15)
+				end, 22)
 			end
-
-			-- Part requests (web CrewPartsTile): ask once a day, give crewmates a part each.
-			kit.heading(list, nextOrder(), "⚙ Part requests")
-			local asks = res.parts or {}
-			local mineAsk = nil
-			for _, a in asks do
-				if a.id == me then
-					mineAsk = a
+			-- The crew's news (server/CrewNews).
+			local news = res.news or {}
+			if #news > 0 then
+				local nc = card(list, nextOrder(), 62 + #news * 40, "News")
+				words(nc, "📣 CREW NEWS", 24, { Position = UDim2.fromOffset(18, 14) })
+				local now = os.time()
+				for i, n in news do
+					local y = 54 + (i - 1) * 40
+					Ui.text({ Text = n.icon or "⭐", TextSize = 24, Position = UDim2.fromOffset(16, y), Size = UDim2.fromOffset(34, 36), Parent = nc })
+					local who = words(nc, n.name or "", 20, { Position = UDim2.fromOffset(56, y + 2), Size = UDim2.fromOffset(math.min(200, math.ceil(Ui.textWidth(n.name or "", 20)) + 6), 32) })
+					Ui.text({ Text = n.text or "", Body = true, Weight = "heavy", TextSize = 19, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(56 + who.Size.X.Offset + 6, y), Size = UDim2.new(1, -(56 + who.Size.X.Offset + 6) - 90, 0, 36), Parent = nc })
+					local ago = math.max(0, now - (n.at or now))
+					local agoText = if ago < 3600 then `{math.max(1, ago // 60)}M` elseif ago < 86400 then `{ago // 3600}H` else `{ago // 86400}D`
+					words(nc, agoText, 18, { TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, y + 4), Size = UDim2.fromOffset(70, 28) })
 				end
 			end
-			local askRow = box(list, nextOrder(), 50, "MyAsk")
-			if mineAsk then
-				Ui.text({ Text = `Your ask: ⚙ {mineAsk.given}/{mineAsk.want}`, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -130, 1, 0), Parent = askRow })
-				Ui.text({ Text = if mineAsk.given >= mineAsk.want then "Filled ✔" else "Collected as they come", Body = true, TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.fromOffset(170, 50), Parent = askRow })
+
+		-- ── WAR ──
+		elseif view == "war" then
+			if not x then
+				local none = card(list, nextOrder(), 150, "NoWar")
+				Ui.text({ Text = "⚔️", TextSize = 48, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 56), Parent = none })
+				words(none, "YOUR FIRST WAR STARTS SOON", 26, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 78), Size = UDim2.new(1, 0, 0, 34) })
+				chip(none, "⏱️", left(battle and battle.left or 0), 18, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 112) })
+				none.Size = UDim2.new(1, 0, 0, 166)
 			else
-				Ui.text({ Text = `Ask your crew for ⚙ 10 parts today`, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -130, 1, 0), Parent = askRow })
-				Ui.buy({ Name = "AskParts", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(100, 36), Parent = askRow }, "Ask", "green", function()
-					call("crewPartsAsk")
-				end, 16)
-			end
-			for _, a in asks do
-				if a.id ~= me then
-					local row = box(list, nextOrder(), 50, `PartAsk{a.id}`)
-					local full = a.given >= a.want
-					Ui.text({ Text = `{a.name} · ⚙ {a.given}/{a.want}`, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -130, 1, 0), Parent = row })
-					if full then
-						Ui.text({ Text = "✔", TextSize = 20, TextColor3 = Color3.fromHex("#43a047"), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(100, 36), Parent = row })
-					else
-						Ui.buy({ Name = "Give", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(100, 36), Parent = row }, "Give ⚙1", if a.mine >= 5 then "broke" else "garage", function()
-							call("crewPartGive", a.id)
-						end, 15)
+				local rules = battle.rules or {}
+				local us, them = x.us, x.them
+				-- The score: both crews, the bar, who's ahead, the time left.
+				local sc = card(list, nextOrder(), 152, "Battle")
+				Crew.crest(sc, us, 64, UDim2.fromOffset(18, 14))
+				words(sc, us.tag, 22, { Name = "UsName", Position = UDim2.fromOffset(94, 12) })
+				words(sc, Ui.commas(us.score), 46, { Name = "UsScore", Position = UDim2.fromOffset(94, 36) })
+				bold(sc, "VS", 40, { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(80, 48) })
+				chip(sc, "⏱️", left(battle.left or 0), 18, { Name = "Left", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 58) })
+				Crew.crest(sc, them, 64, UDim2.new(1, -82, 0, 14))
+				words(sc, if them.bot then `{them.tag} STREET CREW` else them.tag, 22, { Name = "ThemName", TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -94, 0, 12), Size = UDim2.new(0.5, -150, 0, 30) })
+				words(sc, Ui.commas(them.score), 46, { Name = "ThemScore", TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -94, 0, 36), Size = UDim2.fromOffset(160, 54) })
+				local total = us.score + them.score
+				local gap = us.score - them.score
+				local status = if gap > 0 then `WINNING BY {Ui.commas(gap)}` elseif gap < 0 then `BEHIND BY {Ui.commas(-gap)}` else "NECK AND NECK"
+				bar(sc, "Tug", UDim2.fromOffset(18, 98), UDim2.new(1, -36, 0, 36), if total > 0 then us.score / total else 0.5, { us.color or "#ff7043", us.color or "#ff7043" }, status, hex(them.color or "#546e7a"))
+
+				-- One card, one button: the rival to race next.
+				local leftN = battle.attacksLeft or 0
+				local nr = card(list, nextOrder(), 176, "NextRace", Color3.fromHex("#43a047"), Color3.fromHex("#f3fff0"))
+				local revenge = target and target.revenge and target.stars < 3
+				local tagText = if revenge then "🔥 REVENGE RACE" elseif target and target.stars == 3 then "🔁 REMATCH" else "YOUR NEXT RACE"
+				local tw = math.ceil(Ui.textWidth(tagText, 17)) + 24
+				local tagF = Ui.new("Frame", { Name = "Tag", Position = UDim2.fromOffset(-3, -3), Size = UDim2.fromOffset(tw, 34), BackgroundColor3 = if revenge then Color3.fromHex("#ff6d00") else Ui.INK, Parent = nr }, { Ui.corner(14) })
+				tagF:SetAttribute("Flat", true)
+				words(tagF, tagText, 17, { TextColor3 = if revenge then Ui.WHITE else Color3.fromHex("#ffd54f"), TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1) })
+				if target then
+					carDisc(nr, target.model, target.color, 96, UDim2.fromOffset(18, 50))
+					words(nr, string.upper(target.name), 30, { Name = "RivalName", Position = UDim2.fromOffset(130, 56), Size = UDim2.new(1, -380, 0, 40) })
+					local ux = 130
+					local upTo = words(nr, "UP TO", 20, { Position = UDim2.fromOffset(ux, 106) })
+					ux += upTo.Size.X.Offset + 6
+					stars(nr, 3, 24, UDim2.fromOffset(ux, 102))
+					ux += 84
+					words(nr, `+{3 * (rules.starPoints or 5)}`, 24, { TextColor3 = GREEN, Position = UDim2.fromOffset(ux, 104) })
+					local can = leftN > 0
+					local _, face = bigButton(nr, "WarRace", "🏁 RACE", if can then "green" else "grey", UDim2.fromOffset(220, 78), UDim2.new(1, -18, 0, 40), Vector2.new(1, 0), function()
+						if can then
+							Sfx.click()
+							RaceMenu.start(kit.ctx, "war", { target = target.id }, "hub")
+						else
+							kit.toast("No war races left today")
+						end
+					end, 38)
+					if can then
+						Ui.shine(face, 3)
+					end
+					words(nr, if can then `🎟 {leftN} LEFT TODAY` else `🎟 BACK IN {left0(battle.dayLeft or 0)}`, 18, { Name = "Tickets", TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(1, -128, 0, 128), Size = UDim2.fromOffset(240, 28) })
+				else
+					words(nr, "THEIR RACERS HAVE NO CARS YET", 24, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 70), Size = UDim2.new(1, 0, 0, 40) })
+				end
+
+				-- What winning pays: one crew chest, the exact items, for anyone with enough points.
+				local min = rules.minPoints or 20
+				local ww = card(list, nextOrder(), 118, "WinWar")
+				words(ww, "🏆 WIN THE WAR", 24, { Position = UDim2.fromOffset(18, 14) })
+				if x.mine >= min then
+					words(ww, "✔ YOUR CHEST IS IN", 20, { Name = "Mine", TextColor3 = GREEN, Position = UDim2.fromOffset(18, 56) })
+				else
+					words(ww, "YOUR POINTS", 18, { Position = UDim2.fromOffset(18, 48) })
+					bar(ww, "Mine", UDim2.fromOffset(18, 76), UDim2.fromOffset(230, 30), x.mine / math.max(1, min), LIME, `{x.mine} / {min}`)
+				end
+				payTiles(ww, 84, UDim2.new(1, -18, 0.5, 0), Vector2.new(1, 0.5))
+
+				-- Their racers: tap one to race them instead.
+				if #theirs > 0 then
+					local cols = 4
+					local rowsN = math.ceil(#theirs / cols)
+					local rc = card(list, nextOrder(), 62 + rowsN * 78, "Racers")
+					words(rc, "🎯 THEIR RACERS", 24, { Position = UDim2.fromOffset(18, 14) })
+					local grid = Ui.new("Frame", { Name = "Grid", Position = UDim2.fromOffset(12, 54), Size = UDim2.new(1, -24, 0, rowsN * 78), BackgroundTransparency = 1, Parent = rc })
+					for i, sp in theirs do
+						local col, row = (i - 1) % cols, (i - 1) // cols
+						local on = target ~= nil and sp.id == target.id
+						local tile = Ui.new("TextButton", { Name = `Spot{sp.id}`, Text = "", AutoButtonColor = false, Position = UDim2.new(col / cols, 4, 0, row * 78 + 2), Size = UDim2.new(1 / cols, -8, 0, 72), BackgroundColor3 = if on then Color3.fromHex("#e8f8e6") else Color3.fromHex("#f3f7fd"), Parent = grid }, {
+							Ui.corner(16),
+							Ui.stroke(3, if on then Color3.fromHex("#43a047") else Ui.EDGE),
+						})
+						tile:SetAttribute("Flat", true)
+						carDisc(tile, sp.model, sp.color, 54, UDim2.fromOffset(9, 9))
+						words(tile, sp.name, 18, { Position = UDim2.fromOffset(72, 8), Size = UDim2.new(1, -78, 0, 28) })
+						stars(tile, sp.stars, 18, UDim2.fromOffset(72, 40))
+						tile.Activated:Connect(function()
+							Sfx.click()
+							state.pick = sp.id
+							state.cached = true
+							redraw()
+						end)
 					end
 				end
 			end
+			-- The war log: the last wars, newest first.
+			local log = (battle and battle.log) or {}
+			if #log > 0 then
+				local lc = card(list, nextOrder(), 64 + #log * 46, "WarLog")
+				words(lc, "📜 WAR LOG", 24, { Position = UDim2.fromOffset(18, 14) })
+				chip(lc, nil, recordText(battle.record), 18, { Name = "Record", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 12) })
+				for i, wr in log do
+					local y = 58 + (i - 1) * 46
+					local icon = if wr.result == "win" then "🏆" elseif wr.result == "loss" then "💥" else "🤝"
+					local row = Ui.new("Frame", { Name = `War{i}`, Position = UDim2.fromOffset(12, y), Size = UDim2.new(1, -24, 0, 42), BackgroundTransparency = 1, Parent = lc })
+					Ui.text({ Text = icon, TextSize = 24, Position = UDim2.fromOffset(4, 0), Size = UDim2.fromOffset(34, 42), Parent = row })
+					words(row, `VS {wr.rival.emblem} {wr.rival.tag}`, 20, { Position = UDim2.fromOffset(44, 4), Size = UDim2.new(1, -200, 0, 34) })
+					words(row, `{Ui.commas(wr.us)} - {Ui.commas(wr.them)}`, 22, { TextColor3 = if wr.result == "win" then GREEN elseif wr.result == "loss" then RED else Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4), Size = UDim2.fromOffset(150, 34) })
+				end
+			end
+
+		-- ── CHESTS ──
+		elseif view == "chests" then
+			for _, ch in ready do
+				chestCard(list, nextOrder(), ch, open)
+			end
+			-- This week's crew chest: the crew's bar, the player's own, what's inside, its button.
+			local goal = res.goal
+			local w = goal and goal.current
+			if w then
+				local min = (goal.rules and goal.rules.minPoints) or 30
+				local isReady = goalReady(res)
+				local cc = card(list, nextOrder(), 250, "Chest", if isReady then Color3.fromHex("#43a047") else nil)
+				Ui.text({ Text = if w.opened then "📭" else "🧰", TextSize = 64, Position = UDim2.fromOffset(14, 14), Size = UDim2.fromOffset(84, 84), Parent = cc })
+				words(cc, "CREW CHEST", 26, { Position = UDim2.fromOffset(110, 16) })
+				chip(cc, "⏱️", left(goal.left or 0), 18, { Name = "Left", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 12) })
+				words(cc, "CREW", 18, { Position = UDim2.fromOffset(110, 62), Size = UDim2.fromOffset(70, 30) })
+				bar(cc, "Bar", UDim2.fromOffset(184, 60), UDim2.new(1, -202, 0, 32), w.points / math.max(1, w.target), if w.reached then LIME else ORANGE, `{Ui.commas(w.points)} / {Ui.commas(w.target)}`)
+				words(cc, "YOU", 18, { Position = UDim2.fromOffset(110, 104), Size = UDim2.fromOffset(70, 30) })
+				bar(cc, "MineBar", UDim2.fromOffset(184, 102), UDim2.new(1, -202, 0, 32), math.min(w.mine, min) / math.max(1, min), LIME, `{math.min(w.mine, min)} / {min}`)
+				words(cc, "INSIDE", 18, { Position = UDim2.fromOffset(18, 184), Size = UDim2.fromOffset(84, 30) })
+				payTiles(cc, 76, UDim2.fromOffset(110, 154))
+				local text, colors = "🔒", "grey"
+				if w.opened then
+					text, colors = "✔ OPENED", "white"
+				elseif isReady then
+					text, colors = "OPEN", "green"
+				end
+				local _, face = bigButton(cc, "Open", text, colors, UDim2.fromOffset(160, 64), UDim2.new(1, -18, 0, 162), Vector2.new(1, 0), function()
+					if isReady then
+						open("crewChest", w.week)
+					elseif not w.opened then
+						kit.toast(if w.mine < min then `Add {min - w.mine} more points to earn your chest` else "Fill the crew goal to open it")
+					end
+				end, if isReady then 30 else 24)
+				if isReady then
+					Ui.shine(face)
+				end
+			end
+			-- The war chest track: the crew's score climbing to par, a chest at each tier.
+			if x and x.par and x.tiers then
+				local tr = card(list, nextOrder(), 140, "WarTrack")
+				words(tr, "⚔️ WAR CHESTS", 24, { Position = UDim2.fromOffset(18, 14) })
+				words(tr, `{Ui.commas(x.us.score)} / {Ui.commas(x.par)}`, 22, { Name = "Par", TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 16), Size = UDim2.fromOffset(200, 30) })
+				local line = Ui.new("Frame", { Name = "Line", Position = UDim2.fromOffset(30, 70), Size = UDim2.new(1, -90, 0, 30), BackgroundTransparency = 1, Parent = tr })
+				bar(line, "Bar", UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1), x.us.score / math.max(1, x.par), { x.us.color or "#ff7043", x.us.color or "#ff7043" })
+				for _, t in x.tiers do
+					local f = t.need / math.max(1, x.par)
+					local mk = Ui.new("Frame", { Name = `Tier{t.tier}`, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(f, 0, 0.5, -4), Size = UDim2.fromOffset(56, 70), BackgroundTransparency = 1, ZIndex = 4, Parent = line })
+					Ui.text({ Text = if t.claimed then "📭" else "🧰", TextSize = 40, Size = UDim2.fromOffset(56, 48), ZIndex = 4, Parent = mk })
+					words(mk, if t.claimed then "✔" else Ui.commas(t.need), 18, { TextColor3 = if t.reached then GREEN else Ui.INK, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 46), Size = UDim2.fromOffset(56, 24), ZIndex = 4 })
+				end
+			end
+			if #ready == 0 and not (res.goal and res.goal.current) then
+				kit.note(list, nextOrder(), "No chests yet. Play to fill the crew goal!")
+			end
+
+		-- ── DRIVERS ──
+		elseif view == "drivers" then
+			local sub = state.sub or "drivers"
+			local segRow = Ui.new("Frame", { Name = "SubRow", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 48), BackgroundTransparency = 1, Parent = list })
+			Ui.seg(segRow, { Name = "Sub", Size = UDim2.new(1, 0, 0, 46), TextSize = 20 }, {
+				{ id = "drivers", label = "👥 DRIVERS" },
+				{ id = "ladder", label = "🏁 LADDER" },
+				{ id = "parts", label = "⚙️ PARTS" },
+			}, sub, function(id: string)
+				state.sub = id
+				state.cached = true
+				redraw()
+			end)
 			-- Each driver's points towards the goal this week.
 			local goalPts: { [number]: number } = {}
 			for _, g in (res.goal and res.goal.current and res.goal.current.members) or {} do
 				goalPts[g.id] = g.points
 			end
-
-			-- Join requests, for the Leader and Co-Leaders.
-			local requests = {}
-			for uid, r in c.requests or {} do
-				table.insert(requests, { id = tonumber(uid), name = r.name, level = r.level, power = r.power, at = r.at })
+			local here: { [number]: boolean } = {}
+			for _, id in res.here or {} do
+				here[id] = true
 			end
-			table.sort(requests, function(a, b)
-				return a.at < b.at
-			end)
-			if officer and #requests > 0 then
-				kit.heading(list, nextOrder(), `✋ Requests ({#requests})`)
-				for _, r in requests do
-					local row = box(list, nextOrder(), 50, `Request{r.id}`)
-					Ui.text({ Text = r.name, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -150, 0, 20), Parent = row })
-					Ui.text({ Text = `Lvl {r.level} · ⚡ {Ui.commas(r.power or 0)}`, Body = true, TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 26), Size = UDim2.new(1, -150, 0, 17), Parent = row })
-					Ui.buy({ Name = "Yes", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -62, 0.5, 0), Size = UDim2.fromOffset(54, 34), Parent = row }, "✔", "green", function()
-						call("crewRespond", { id = r.id, yes = true })
-					end, 16)
-					Ui.buy({ Name = "No", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(48, 34), Parent = row }, "✖", "grey", function()
-						call("crewRespond", { id = r.id, yes = false })
-					end, 16)
+			if sub == "drivers" then
+				-- Join requests, for the Leader and Co-Leaders.
+				if officer then
+					for _, r in requests do
+						local row = card(list, nextOrder(), 84, `Request{r.id}`, Color3.fromHex("#ffb300"), Color3.fromHex("#fffbe8"))
+						Ui.text({ Text = "✋", TextSize = 32, Position = UDim2.fromOffset(14, 0), Size = UDim2.fromOffset(44, 84), Parent = row })
+						words(row, r.name, 24, { Position = UDim2.fromOffset(68, 8), Size = UDim2.new(1, -240, 0, 32) })
+						chips(row, 68, 42, { { nil, `LVL {r.level}` }, { "⚡", Ui.commas(r.power or 0) } }, 16)
+						bigButton(row, "Yes", "✔", "green", UDim2.fromOffset(68, 56), UDim2.new(1, -94, 0.5, -2), Vector2.new(1, 0.5), function()
+							call("crewRespond", { id = r.id, yes = true })
+						end, 26)
+						bigButton(row, "No", "✖", "white", UDim2.fromOffset(64, 56), UDim2.new(1, -16, 0.5, -2), Vector2.new(1, 0.5), function()
+							call("crewRespond", { id = r.id, yes = false })
+						end, 24)
+					end
+				end
+				-- The drivers: Leader, Co-Leaders, Members; strongest garage first in each.
+				local members = {}
+				for uid, m in c.members do
+					local row = table.clone(m)
+					row.id = tonumber(uid)
+					table.insert(members, row)
+				end
+				table.sort(members, function(a, b)
+					local ra, rb = RANKS[a.role].order, RANKS[b.role].order
+					if ra ~= rb then
+						return ra < rb
+					end
+					return (a.power or 0) > (b.power or 0)
+				end)
+				for _, m in members do
+					local mine = m.id == me
+					local row = card(list, nextOrder(), 92, `Member{m.id}`)
+					Ui.new("TextButton", { Name = "OpenCard", Text = "", BackgroundTransparency = 1, ZIndex = 0, Size = UDim2.fromScale(1, 1), Parent = row }).Activated:Connect(function()
+						kit.card(m.id, m.name, m.town)
+					end)
+					local av = Ui.new("Frame", { Name = "Rank", Position = UDim2.fromOffset(14, 16), Size = UDim2.fromOffset(60, 60), BackgroundColor3 = hex(RANKS[m.role].color), Parent = row }, {
+						Ui.round(),
+						Ui.stroke(3, Ui.LINE),
+					})
+					Ui.text({ Text = RANKS[m.role].icon, TextSize = 30, Size = UDim2.fromScale(1, 1), Parent = av })
+					if here[m.id] or mine then
+						Ui.new("Frame", { Name = "Here", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 3, 1, 3), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Color3.fromHex("#43c463"), Parent = av }, { Ui.round(), Ui.stroke(3, Ui.WHITE) })
+					end
+					-- Buttons from the right: GO (their town), then the Leader's and Co-Leaders' tools.
+					local buttons = {}
+					if not mine then
+						table.insert(buttons, { "🌀 GO", "Go", "garage", 104, function()
+							if kit.visit then
+								kit.visit(m.id)
+							end
+						end })
+					end
+					if not mine and role == "leader" then
+						if m.role == "member" then
+							table.insert(buttons, { "🎖️", "Make Co-Leader", "white", 58, function()
+								call("crewRank", { id = m.id, rank = "co_leader" })
+							end })
+						else
+							table.insert(buttons, { "🛡️", "Make Member", "white", 58, function()
+								call("crewRank", { id = m.id, rank = "member" })
+							end })
+						end
+						table.insert(buttons, { "👑", "Make Leader", "white", 58, function()
+							if state.confirm == `lead{m.id}` then
+								state.confirm = nil
+								call("crewRank", { id = m.id, rank = "leader" })
+							else
+								state.confirm = `lead{m.id}`
+								kit.toast(`Tap 👑 again to make {m.name} the Leader`)
+							end
+						end })
+					end
+					if not mine and (role == "leader" or (role == "co_leader" and m.role == "member")) then
+						table.insert(buttons, { "✖", "Remove", "white", 58, function()
+							if state.confirm == `kick{m.id}` then
+								state.confirm = nil
+								call("crewKick", m.id)
+							else
+								state.confirm = `kick{m.id}`
+								kit.toast(`Tap ✖ again to remove {m.name}`)
+							end
+						end })
+					end
+					local right = 16
+					for _, b in buttons do
+						bigButton(row, b[2], b[1], b[3], UDim2.fromOffset(b[4], 54), UDim2.new(1, -right, 0.5, -2), Vector2.new(1, 0.5), b[5], if b[2] == "Go" then 20 else 24)
+						right += b[4] + 8
+					end
+					local nameText = if mine then `{m.name} (YOU)` else m.name
+					words(row, nameText, 24, { Name = "DriverName", Position = UDim2.fromOffset(88, 10), Size = UDim2.new(1, -88 - right, 0, 32) })
+					chips(row, 88, 46, { { nil, `LVL {m.level or 1}` }, { "⚡", Ui.commas(m.power or 0) }, { "🧰", Ui.commas(goalPts[m.id] or 0) } }, 16)
+				end
+			elseif sub == "ladder" then
+				-- The crew ladder (web CrewLadder): every crewmate's ghost by best run; RACE runs it.
+				local ladder = Ui.new("Frame", { Name = "Ladder", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 60), BackgroundTransparency = 1, Parent = list }, {
+					Ui.new("UIListLayout", { Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder }),
+				})
+				local ladderNote = words(ladder, "LOADING THE LADDER…", 20, { TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 50) })
+				task.spawn(function()
+					local okL, lad = Remote.social("crewLadder", nil, true)
+					if not ladder.Parent then
+						return
+					end
+					if not okL then
+						Ui.setText(ladderNote, "COULDN'T LOAD THE LADDER")
+						return
+					end
+					ladderNote:Destroy()
+					local MEDAL = { "🥇", "🥈", "🥉" }
+					local place = 0
+					for i, r in lad.rows do
+						-- Equal real times share a place (web ladderPlaces).
+						local prev = lad.rows[i - 1]
+						if not (prev and r.t and not r.par and prev.t == r.t and not prev.par) then
+							place = i
+						end
+						local row = card(ladder, i, 84, `Rung{r.id}`)
+						local real = r.t ~= nil and not r.par
+						if real and MEDAL[place] then
+							Ui.text({ Text = MEDAL[place], TextSize = 34, Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(50, 84), Parent = row })
+						else
+							words(row, `{place}`, 26, { TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(10, 22), Size = UDim2.fromOffset(50, 36) })
+						end
+						words(row, if r.id == me then "YOU" else r.name, 24, { Position = UDim2.fromOffset(70, 10), Size = UDim2.new(1, -400, 0, 32) })
+						if r.car then
+							chips(row, 70, 44, { { "🚗", r.car }, { nil, `PI {r.pi or 0}` } }, 15)
+						else
+							words(row, "NO CAR YET", 18, { TextColor3 = Ui.MUTED, Position = UDim2.fromOffset(70, 48) })
+						end
+						words(row, if r.t == nil then "-" elseif r.par then "NO TIME" else `{string.format("%.3f", r.t)}S`, 24, { Name = "Time", TextColor3 = if real then Ui.INK else Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -170, 0, 24), Size = UDim2.fromOffset(130, 36) })
+						if r.id ~= me then
+							bigButton(row, "Race", `🏁 ⛽{lad.fuel}`, if r.t then "green" else "grey", UDim2.fromOffset(140, 56), UDim2.new(1, -16, 0.5, -2), Vector2.new(1, 0.5), function()
+								if r.t then
+									RaceMenu.start(kit.ctx, "ghost", { vs = r.id }, "ghost")
+								end
+							end, 22)
+						end
+					end
+					ladder.Size = UDim2.new(1, 0, 0, #lad.rows * 98)
+				end)
+			else
+				-- Part requests (web CrewPartsTile): ask once a day, give crewmates a part each.
+				local asks = res.parts or {}
+				local mineAsk = nil
+				for _, a in asks do
+					if a.id == me then
+						mineAsk = a
+					end
+				end
+				local askRow = card(list, nextOrder(), 92, "MyAsk")
+				Ui.text({ Text = "⚙️", TextSize = 36, Position = UDim2.fromOffset(14, 0), Size = UDim2.fromOffset(50, 92), Parent = askRow })
+				if mineAsk then
+					words(askRow, "YOUR ASK", 24, { Position = UDim2.fromOffset(74, 12) })
+					bar(askRow, "Given", UDim2.fromOffset(74, 46), UDim2.new(1, -260, 0, 32), mineAsk.given / math.max(1, mineAsk.want), LIME, `{mineAsk.given} / {mineAsk.want}`)
+					if mineAsk.given >= mineAsk.want then
+						words(askRow, "✔ FILLED", 22, { TextColor3 = GREEN, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -18, 0.5, 0), Size = UDim2.fromOffset(160, 32) })
+					end
+				else
+					words(askRow, "ASK FOR 10 PARTS TODAY", 24, { Position = UDim2.fromOffset(74, 0), Size = UDim2.new(1, -260, 1, 0) })
+					bigButton(askRow, "AskParts", "ASK", "green", UDim2.fromOffset(140, 56), UDim2.new(1, -16, 0.5, -2), Vector2.new(1, 0.5), function()
+						call("crewPartsAsk")
+					end, 24)
+				end
+				for _, a in asks do
+					if a.id ~= me then
+						local row = card(list, nextOrder(), 92, `PartAsk{a.id}`)
+						local full = a.given >= a.want
+						words(row, a.name, 24, { Position = UDim2.fromOffset(18, 12), Size = UDim2.new(1, -220, 0, 32) })
+						bar(row, "Given", UDim2.fromOffset(18, 48), UDim2.new(1, -220, 0, 30), a.given / math.max(1, a.want), LIME, `{a.given} / {a.want}`)
+						if full then
+							words(row, "✔", 30, { TextColor3 = GREEN, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.5, 0), Size = UDim2.fromOffset(140, 40) })
+						else
+							bigButton(row, "Give", "GIVE ⚙️1", if a.mine >= 5 then "grey" else "garage", UDim2.fromOffset(150, 56), UDim2.new(1, -16, 0.5, -2), Vector2.new(1, 0.5), function()
+								call("crewPartGive", a.id)
+							end, 22)
+						end
+					end
+				end
+				if #asks <= (if mineAsk then 1 else 0) then
+					kit.note(list, nextOrder(), "Nobody else has asked for parts today.")
 				end
 			end
 
-			-- The drivers: Leader, Co-Leaders, Members; strongest garage first in each.
+		-- ── SETTINGS (the ⚙️) ──
+		else
+			if officer then
+				local panel = card(list, nextOrder(), 10, "Settings")
+				words(panel, "⚙️ CREW SETTINGS", 26, { Position = UDim2.fromOffset(14, 12) })
+				local look, y, motto = lookEditor(panel, 58, c)
+				bigButton(panel, "Save", "SAVE", "green", UDim2.new(1, -28, 0, 56), UDim2.fromOffset(14, y), Vector2.zero, function()
+					look.motto = motto.Text
+					call("crewSettings", look, function()
+						kit.toast("Crew settings saved")
+					end)
+				end, 24)
+				panel.Size = UDim2.new(1, 0, 0, y + 74)
+			end
+			-- Leave.
 			local members = {}
 			for uid, m in c.members do
 				local row = table.clone(m)
 				row.id = tonumber(uid)
 				table.insert(members, row)
 			end
-			table.sort(members, function(a, b)
-				local ra, rb = RANKS[a.role].order, RANKS[b.role].order
-				if ra ~= rb then
-					return ra < rb
-				end
-				return (a.power or 0) > (b.power or 0)
-			end)
-			kit.heading(list, nextOrder(), "👥 Drivers", `{#members}/{c.cap}`)
-			for _, m in members do
-				local row = box(list, nextOrder(), 56, `Member{m.id}`)
-				Ui.new("TextButton", { Name = "Open", Text = "", BackgroundTransparency = 1, ZIndex = 0, Size = UDim2.fromScale(1, 1), Parent = row }).Activated:Connect(function()
-					kit.card(m.id, m.name, m.town)
-				end)
-				local mine = m.id == me
-				Ui.text({ Text = RANKS[m.role].icon, TextSize = 22, Position = UDim2.fromOffset(8, 0), Size = UDim2.fromOffset(34, 56), Parent = row })
-				local buttons = {}
-				if not mine and role == "leader" then
-					if m.role == "member" then
-						table.insert(buttons, { "🎖️", "Make Co-Leader", function()
-							call("crewRank", { id = m.id, rank = "co_leader" })
-						end })
-					else
-						table.insert(buttons, { "🛡️", "Make Member", function()
-							call("crewRank", { id = m.id, rank = "member" })
-						end })
-					end
-					table.insert(buttons, { "👑", "Make Leader", function()
-						if state.confirm == `lead{m.id}` then
-							state.confirm = nil
-							call("crewRank", { id = m.id, rank = "leader" })
-						else
-							state.confirm = `lead{m.id}`
-							kit.toast(`Tap 👑 again to make {m.name} the Leader`)
-						end
-					end })
-				end
-				if not mine and (role == "leader" or (role == "co_leader" and m.role == "member")) then
-					table.insert(buttons, { "✖", "Remove", function()
-						if state.confirm == `kick{m.id}` then
-							state.confirm = nil
-							call("crewKick", m.id)
-						else
-							state.confirm = `kick{m.id}`
-							kit.toast(`Tap ✖ again to remove {m.name}`)
-						end
-					end })
-				end
-				local right = 8
-				for i = #buttons, 1, -1 do
-					local b = buttons[i]
-					local _, face = Ui.buy({ Name = b[2], AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -right, 0.5, 0), Size = UDim2.fromOffset(42, 34), Parent = row }, b[1], if b[1] == "✖" then "grey" else "garage", b[3], 16)
-					face.Name = b[2]
-					right += 48
-				end
-				Ui.text({ Text = if mine then `{m.name} (you)` else m.name, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(46, 8), Size = UDim2.new(1, -54 - right, 0, 20), Parent = row })
-				Ui.text({ Text = `Lvl {m.level or 1} · ⚡ {Ui.commas(m.power or 0)} · 🏁 {Ui.commas(m.wins or 0)} · 🏆 {Ui.commas(m.trophies or 0)} · 🧰 {Ui.commas(goalPts[m.id] or 0)}`, Body = true, TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(46, 29), Size = UDim2.new(1, -54 - right, 0, 17), Parent = row })
-			end
-
-			-- The crew ladder (web CrewLadder): every crewmate's ghost by best run; Race runs it.
-			kit.heading(list, nextOrder(), "🏁 Crew ladder")
-			local ladder = Ui.new("Frame", { Name = "Ladder", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, Parent = list }, {
-				Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
-			})
-			local ladderNote = Ui.text({ Text = "Loading the ladder…", Body = true, TextSize = 14, TextColor3 = Ui.MUTED, Size = UDim2.new(1, 0, 0, 40), Parent = ladder })
-			task.spawn(function()
-				local okL, lad = Remote.social("crewLadder", nil, true)
-				if not ladder.Parent then
-					return
-				end
-				if not okL then
-					Ui.setText(ladderNote, "Couldn't load the ladder right now.")
-					return
-				end
-				ladderNote:Destroy()
-				local MEDAL = { "🥇", "🥈", "🥉" }
-				local place = 0
-				for i, r in lad.rows do
-					-- Equal real times share a place (web ladderPlaces).
-					local prev = lad.rows[i - 1]
-					if not (prev and r.t and not r.par and prev.t == r.t and not prev.par) then
-						place = i
-					end
-					local row = box(ladder, i, 52, `Rung{r.id}`)
-					local real = r.t ~= nil and not r.par
-					Ui.text({ Text = if real and MEDAL[place] then MEDAL[place] else `{place}`, Body = true, Weight = "heavy", TextSize = if real and MEDAL[place] then 22 else 16, TextColor3 = Ui.MUTED, Position = UDim2.fromOffset(6, 0), Size = UDim2.fromOffset(34, 52), Parent = row })
-					Ui.text({ Text = if r.id == me then "You" else r.name, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(44, 6), Size = UDim2.new(1, -250, 0, 20), Parent = row })
-					Ui.text({ Text = if r.car then `{r.car} · PI {r.pi or 0}` else "No car yet", Body = true, TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(44, 27), Size = UDim2.new(1, -250, 0, 17), Parent = row })
-					Ui.text({ Name = "Time", Text = if r.t == nil then "—" elseif r.par then "No time" else `{string.format("%.3f", r.t)}s`, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = if real then Ui.INK else Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -126, 0, 0), Size = UDim2.fromOffset(90, 52), Parent = row })
-					if r.id ~= me then
-						Ui.buy({ Name = "Race", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(110, 36), Parent = row }, `🏁 Race ⛽{lad.fuel}`, if r.t then "green" else "broke", function()
-							if r.t then
-								RaceMenu.start(kit.ctx, "ghost", { vs = r.id }, "ghost")
-							end
-						end, 15)
-					end
-				end
-				ladder.Size = UDim2.new(1, 0, 0, #lad.rows * 58)
-			end)
-
-			-- Settings, for the Leader and Co-Leaders.
-			if officer then
-				kit.heading(list, nextOrder(), "⚙️ Crew settings")
-				local panel = box(list, nextOrder(), 10, "Settings")
-				local look, y, motto = lookEditor(panel, 10, c)
-				Ui.buy({ Name = "Save", Position = UDim2.fromOffset(12, y), Size = UDim2.new(1, -24, 0, 44), Parent = panel }, "Save settings", "green", function()
-					look.motto = motto.Text
-					call("crewSettings", look, function()
-						kit.toast("Crew settings saved")
-					end)
-				end, 18)
-				panel.Size = UDim2.new(1, 0, 0, y + 56)
-			end
-
-			-- Leave.
-			local leaveRow = Ui.new("Frame", { Name = "LeaveRow", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 50), BackgroundTransparency = 1, Parent = list })
+			local leaveRow = Ui.new("Frame", { Name = "LeaveRow", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 72), BackgroundTransparency = 1, Parent = list })
 			local heirNote = ""
 			if role == "leader" and #members > 1 then
 				local h = nil
@@ -1463,124 +1360,43 @@ function Crew.draw(list: Instance, kit: any, state: any)
 				end
 				heirNote = if h then ` ({h.name} will lead)` else ""
 			end
-			Ui.buy({ Name = "Leave", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.fromOffset(260, 42), Parent = leaveRow }, if state.confirm == "leave" then "Tap again to leave" else "Leave crew", "grey", function()
+			bigButton(leaveRow, "Leave", if state.confirm == "leave" then "TAP AGAIN TO LEAVE" else "🚪 LEAVE CREW", "red", UDim2.fromOffset(320, 58), UDim2.new(0.5, 0, 0, 6), Vector2.new(0.5, 0), function()
 				if state.confirm == "leave" then
 					state.confirm = nil
 					call("crewLeave", nil, function()
+						state.view = "home"
 						kit.toast(`You left {c.name}{heirNote}`)
 					end)
 				else
 					state.confirm = "leave"
 					kit.toast(if #members <= 1 then "You're the last one: leaving closes the crew. Tap again to leave." else `Tap Leave again to leave{heirNote}`)
+					state.cached = true
 					redraw()
 				end
-			end, 17)
-			return
-		end
-
-		-- ── Not in a crew ─────────────────────────────────────────────────────────────────────
-		-- (Last week's chest still opens after leaving the crew that earned it.)
-		Crew.goal(list, nextOrder, res.goal, openChest)
-		Crew.battleChests(list, nextOrder, res.battle, claimBattle)
-		if not res.house then
-			-- Locked: a big shield, one line and the button (no paragraph).
-			local lock = box(list, nextOrder(), 210, "Locked")
-			Ui.text({ Text = "🛡️", TextSize = 56, Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 64), Parent = lock })
-			Ui.text({ Text = "🔒 Needs a Crew House", TextSize = 24, TextColor3 = Ui.INK, Position = UDim2.fromOffset(0, 78), Size = UDim2.new(1, 0, 0, 32), Parent = lock })
-			Ui.buy({ Name = "Build", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 124), Size = UDim2.fromOffset(300, 56), Parent = lock }, "🏗️ Build a Crew House", "green", function()
-				kit.ctx.open("shop", "crew")
 			end, 22)
+		end
+	end
+
+	-- Switching views draws what's loaded at once; anything else asks the server first.
+	if state.cached and state.res then
+		state.cached = nil
+		render(state.res)
+		return
+	end
+	state.cached = nil
+	local loading = words(list, "FINDING CREWS…", 20, { Name = "Loading", TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Center, LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 50) })
+	task.spawn(function()
+		local ok, res = Remote.social("crew", state.q, true)
+		if not mark.Parent or not loading.Parent then
 			return
 		end
-
-		if state.creating then
-			kit.heading(list, nextOrder(), "🛡️ Start a crew")
-			local form = box(list, nextOrder(), 10, "Create")
-			label(form, "Name", 10)
-			local name = field(form, 32, state.name or "", "Crew name (3-24 letters)", 24, nil, "Name")
-			label(form, "Tag", 80)
-			local tag = field(form, 102, state.tag or "", "2-4 letters or numbers", 4, true, "Tag")
-			local look, y, motto = lookEditor(form, 150, { emblem = data.CLAN_EMBLEMS[1], color = data.CLAN_COLORS[1], motto = "", minLevel = 1, joinMode = "open" })
-			local coins = store.useGame.getState().coins or 0
-			local afford = coins >= data.CLAN_COST
-			Ui.buy({ Name = "Start", Position = UDim2.fromOffset(12, y), Size = UDim2.new(0.62, -18, 0, 44), Parent = form }, `Start crew · {money(data.CLAN_COST)}`, if afford then "green" else "broke", function()
-				if not afford then
-					kit.toast(`You need {money(data.CLAN_COST)} to start a crew`)
-					return
-				end
-				local spec = table.clone(look)
-				spec.motto = motto.Text
-				spec.name, spec.tag = name.Text, (tag.Text:upper():gsub("[^A-Z0-9]", ""))
-				state.name, state.tag = name.Text, tag.Text
-				call("crewCreate", spec, function()
-					state.creating, state.name, state.tag = nil, nil, nil
-					kit.toast("🛡️ Your crew is ready!")
-				end)
-			end, 17)
-			Ui.buy({ Name = "Cancel", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, y), Size = UDim2.new(0.38, -12, 0, 44), Parent = form }, "Cancel", "grey", function()
-				state.creating = nil
-				redraw()
-			end, 17)
-			form.Size = UDim2.new(1, 0, 0, y + 56)
+		loading:Destroy()
+		if not ok then
+			kit.note(list, 1, "Couldn't load crews right now. Try again in a moment.")
 			return
 		end
-
-		-- Search and Start.
-		local bar = Ui.new("Frame", { Name = "Search", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, Parent = list })
-		local searchHolder = Ui.new("Frame", { Size = UDim2.new(1, -170, 1, 0), BackgroundTransparency = 1, Parent = bar })
-		local q = field(searchHolder, 2, state.q or "", "🔎 Search by name or tag", 24)
-		q.Parent.Position = UDim2.fromOffset(0, 2)
-		q.Parent.Size = UDim2.new(1, -60, 0, 40)
-		Ui.buy({ Name = "Find", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 3), Size = UDim2.fromOffset(54, 38), Parent = searchHolder }, "Go", "garage", function()
-			state.q = q.Text
-			redraw()
-		end, 15)
-		Ui.buy({ Name = "StartCrew", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 3), Size = UDim2.fromOffset(160, 38), Parent = bar }, "+ Start a crew", "green", function()
-			state.creating = true
-			redraw()
-		end, 15)
-
-		local rows = res.browse or {}
-		if #rows == 0 then
-			kit.note(list, nextOrder(), if state.q and state.q ~= "" then "No crews match that search." else "No crews yet. Start the first one and invite your friends!")
-		end
-		local level = res.level or 1
-		for _, c in rows do
-			local row = box(list, nextOrder(), 72, `Crew{c.tag}`)
-			Crew.crest(row, c, 48, UDim2.fromOffset(10, 12))
-			Ui.text({ Text = c.name, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(68, 6), Size = UDim2.new(1, -250, 0, 20), Parent = row })
-			Crew.tag(row, c, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -132, 0, 8) })
-			Ui.text({ Text = `{MODE_ICON[c.joinMode] or ""} 👥 {c.members}/{c.cap} · ⚡ {Ui.commas(c.power or 0)} · Lvl {c.minLevel}+`, Body = true, TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(68, 27), Size = UDim2.new(1, -200, 0, 17), Parent = row })
-			if c.motto and c.motto ~= "" then
-				Ui.text({ Text = c.motto, Body = true, TextSize = 12, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(68, 46), Size = UDim2.new(1, -200, 0, 16), Parent = row })
-			end
-			local asked = table.find(res.asked or {}, c.id) ~= nil
-			local text, kind, go = "Join", "green", function()
-				call("crewAsk", c.id, function(r)
-					kit.toast(if r == "joined" then `🛡️ You joined {c.name}!` else `✋ Asked to join {c.name}`)
-				end)
-			end
-			if asked then
-				text, kind, go = "⏳ Sent", "garage", function()
-					call("crewCancel", c.id)
-				end
-			elseif c.joinMode == "closed" then
-				text, kind, go = "🔒", "grey", function()
-					kit.toast("That crew isn't taking new drivers")
-				end
-			elseif c.members >= c.cap then
-				text, kind, go = "Full", "grey", function()
-					kit.toast("That crew is full")
-				end
-			elseif level < c.minLevel then
-				text, kind, go = `🔒 Lvl {c.minLevel}`, "grey", function()
-					kit.toast(`Reach level {c.minLevel} to join`)
-				end
-			elseif c.joinMode == "request" then
-				text = "✋ Ask"
-			end
-			Ui.buy({ Name = "Join", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(112, 40), Parent = row }, text, kind, go, 16)
-		end
+		state.res = res
+		render(res)
 	end)
 end
 

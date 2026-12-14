@@ -78,4 +78,11 @@ export const ROLL_CARS = [
     power: 104, grip: 98, weight: 26, skill: 'freeze', likes: ['hq', 'glasstower', 'haunted'], colors: ['#eceff1', '#00e5ff', '#212121'],
     shape: { len: 1.4, wid: 0.8, body: 0.2, lift: 0.07, cabinLen: 0.58, cabinH: 0.17, cabinZ: -0.09, taper: 0.5, hood: 0, wheel: 0.145, drop: 0.02, nose: 0.07 },
   },
+  // The December event car (Roblox only): the Void Crown Championship's 10,000-point prize
+  // (shared/EventDefs.MONTH.car). Never rolled, sold or in a crate (not in RollOdds' pools).
+  {
+    id: 'voidmonarch', name: 'Void Monarch', body: 'monarch', geo: 'monarchGeo', cls: 'super', price: 600000, unlockLevel: 1, event: true,
+    power: 100, grip: 94, weight: 30, skill: 'nitro', likes: ['glasstower', 'club', 'haunted'], colors: ['#2a0b4a', '#120a1e', '#6a1bb0'],
+    shape: { len: 1.46, wid: 0.84, body: 0.2, lift: 0.07, cabinLen: 0.6, cabinH: 0.14, cabinZ: -0.1, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
+  },
 ]

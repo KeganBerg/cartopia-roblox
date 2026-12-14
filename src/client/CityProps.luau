@@ -36,7 +36,9 @@ local SMALL = { ["prop:hydrant"] = true, ["prop:bin"] = true, ["prop:meter"] = t
 local CAR_SCALE = 0.8 -- the size cars are driven at (server/Drive.SCALE)
 local SOLID = { car = true, ["prop:lamp"] = true, ["prop:hydrant"] = true, ["prop:bikes"] = true, ["prop:news"] = true, ["prop:planter"] = true, ["prop:meter"] = true }
 
-type Prop = { name: string, x: number, y: number, z: number, yaw: number, seed: number, scale: number, reach: number, at: Vector3, model: Model? }
+-- box: a solid box cars stop at, { x, z, width, depth, top } in the model's frame (the suburbs'
+-- houses and shops, shared/MetroEdge: their meshes aren't solid).
+type Prop = { name: string, x: number, y: number, z: number, yaw: number, seed: number, scale: number, reach: number, box: { number }?, at: Vector3, model: Model? }
 
 -- The everyday cars the roads' traffic uses (client/WorldLife's pool).
 local function carPool(): { any }
@@ -99,6 +101,16 @@ local function build(p: Prop, pool: { any }): Model?
 		m = Builder.build(p.name)
 		if m then
 			seasoned(m, p.name)
+			if p.name == "tree@1" or p.name == "pine@1" then
+				-- The web tree's flat ground disc (a white snow circle in winter) sat on the paving
+				-- like a sticker: the city's trees stand in their own grates instead (shared/Metro).
+				local foot = m:GetPivot()
+				for _, d in m:GetDescendants() do
+					if d:IsA("Part") and d.Shape == Enum.PartType.Cylinder and d.Size.X < 0.3 and math.abs(foot:PointToObjectSpace(d.Position).Y) < 1 then
+						d:Destroy()
+					end
+				end
+			end
 			if p.scale ~= 1 then
 				m:ScaleTo(m:GetScale() * p.scale)
 			end
@@ -123,6 +135,24 @@ local function build(p: Prop, pool: { any }): Model?
 		end
 	end
 	m:PivotTo(CFrame.new(p.x, p.y, p.z) * CFrame.Angles(0, p.yaw, 0))
+	if p.name == "car" then
+		-- Hit, it's shoved like any car and stays where it stops (client/Crashes).
+		m:SetAttribute("Parked", true)
+	end
+	if p.box then
+		local b = p.box
+		local solid = Instance.new("Part")
+		solid.Name = "Solid"
+		solid.Anchored = true
+		solid.Transparency = 1
+		solid.CanCollide = true
+		solid.CanQuery = false
+		solid.CanTouch = false
+		solid.CastShadow = false
+		solid.Size = Vector3.new(b[3], b[5], b[4])
+		solid.CFrame = CFrame.new(p.x, p.y, p.z) * CFrame.Angles(0, p.yaw, 0) * CFrame.new(b[1], b[5] / 2, b[2])
+		solid.Parent = m
+	end
 	return m
 end
 
