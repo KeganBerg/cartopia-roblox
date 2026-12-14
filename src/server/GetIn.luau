@@ -99,6 +99,10 @@ local function whenBuilt(player: Player, character: Model, car: any, m: Model)
 	end)
 end
 
+-- The same build for the DRIVE button's race car (init.server carFor): without its Model and PI
+-- attributes the driver's view never turned its wheels and it drove at the stock speed.
+GetIn.build = build
+
 function GetIn.enter(player: Player, towns: any, spec: any): (boolean, string?)
 	if type(spec) ~= "table" or typeof(spec.cf) ~= "CFrame" or type(spec.model) ~= "string" then
 		return false, "bad car"
