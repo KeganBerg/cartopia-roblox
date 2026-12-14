@@ -149,4 +149,46 @@ return function(test)
 		assert(count >= blocks, `{count} buildings for {blocks} blocks`)
 		assert(half > 24, "room for sidewalks")
 	end)
+
+	test("metro: the street's models: parked cars at the kerb, the rest on the furniture line, walkway clear", function()
+		local function nearest(lines: { number }, x: number): number
+			local best = math.huge
+			for _, l in lines do
+				best = math.min(best, math.abs(x - l))
+			end
+			return best
+		end
+		local cars, trees, lamps = 0, 0, 0
+		for _, p in Metro.props() do
+			local u, v = Metro.toCity(p.x, p.z)
+			local du, dv = nearest(Metro.U_LINES, u), nearest(Metro.V_LINES, v)
+			-- (Its distance from the middle of the street it stands by: the nearer one.)
+			local d = math.min(du, dv)
+			if p.name == "car" then
+				cars += 1
+				-- In the parking strip, clear of the traffic lane (5.5 from the middle) and the kerb.
+				assert(d >= 8.5 and d <= 13.5, `a parked car {d} from the street's middle`)
+				assert(math.abs(p.y - Metro.Y) < 0.01, "on the street")
+			else
+				if p.name == "tree@1" or p.name == "pine@1" then
+					trees += 1
+				elseif p.name == "prop:lamp" then
+					lamps += 1
+				end
+				-- On the sidewalk, never in the people's walkway (21-26 from the middle).
+				assert(d >= Metro.KERB + 1, `{p.name} in the street`)
+				assert(d <= 20.5 or d >= 26.5, `{p.name} in the walkway, {d} from the street's middle`)
+				assert(p.y > Metro.Y, `{p.name} sunk`)
+			end
+		end
+		assert(cars > 500 and trees > 1000 and lamps > 1000, `{cars} cars, {trees} trees, {lamps} lamps`)
+	end)
+
+	test("metro: no box cars, ball trees or cylinder hydrants are left in the city", function()
+		for _, s in Metro.spots("summer") do
+			for _, p in s.pieces do
+				assert(p.n ~= "Car" and p.n ~= "Cabin" and p.n ~= "Wheels" and p.n ~= "Leaves" and p.n ~= "Trunk" and p.n ~= "Hydrant", `a stand-in {p.n}`)
+			end
+		end
+	end)
 end

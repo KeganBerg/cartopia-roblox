@@ -1405,6 +1405,35 @@ it('exports every building and car', async () => {
           const to = r <= R0 ? (r * edge) / R0 : edge + ((r - R0) * (R1 - edge)) / (R1 - R0)
           return [(x * to) / r, (z * to) / r]
         }
+        // Meridian City (RBX_CITY, from shared/Metro, in studs): the land under its streets and its
+        // highway is pressed down to just under them, easing back up to the hills round it over
+        // SINK_EASE; trees and small things standing in it go too (they'd stand up through the
+        // streets). Without this the hills (40-170 studs) stood up through the city.
+        const cityArgs = process.env.RBX_CITY?.split(',').map(Number)
+        const SINK_EASE = 80 // web units (800 studs)
+        const zonesOf = (x: number, z: number): { d: number; to: number }[] => {
+          if (!cityArgs) return []
+          const [yaw, u0, u1, v0, v1, top, half] = cityArgs
+          const X = x * 10, Z = z * 10
+          const u = X * Math.cos(yaw) - Z * Math.sin(yaw), w = X * Math.sin(yaw) + Z * Math.cos(yaw)
+          const box = (a0: number, a1: number, b0: number, b1: number) => Math.hypot(Math.max(a0 - u, 0, u - a1), Math.max(b0 - w, 0, w - b1)) / 10
+          // (The city's ground reaches 40 past its outer streets; the land stays flat 500 past them,
+          // as its triangles are up to ~450 across. The highway runs on u = 0 out to Highvale, its
+          // deck from about 11 up to the streets' 21: the land under it goes down to 5.)
+          return [
+            { d: box(u0 - 500, u1 + 500, v0 - 500, v1 + 500), to: (top - 6) / 10 },
+            { d: box(-half - 60, half + 60, v0 - 1800, v0 + 100), to: 0.5 },
+          ]
+        }
+        const sink = (x: number, z: number, y: number): number => {
+          for (const s of zonesOf(x, z)) {
+            if (y <= s.to || s.d >= SINK_EASE) continue
+            const t = s.d / SINK_EASE
+            y = s.to + (y - s.to) * t * t * (3 - 2 * t)
+          }
+          return y
+        }
+        const inCity = (x: number, z: number): boolean => zonesOf(x, z).some((s) => s.d < 4)
         root.updateMatrixWorld(true)
         const m = new Matrix4(), inv = new Matrix4(), v = new Vector3(), at = new Vector3(), q = new Quaternion(), sc = new Vector3()
         root.traverse((o) => {
@@ -1415,7 +1444,9 @@ it('exports every building and car', async () => {
               mesh.getMatrixAt(i, m)
               v.setFromMatrixPosition(m).applyMatrix4(mesh.matrixWorld)
               const [x, z] = out(v.x, v.z)
-              v.set(x, v.y, z).applyMatrix4(inv.copy(mesh.matrixWorld).invert())
+              // (In the city: sunk out of sight. Near it: down with the ground under it.)
+              const y = inCity(x, z) ? -50 : sink(x, z, v.y)
+              v.set(x, y, z).applyMatrix4(inv.copy(mesh.matrixWorld).invert())
               m.decompose(at, q, sc)
               m.compose(v, q, sc)
               mesh.setMatrixAt(i, m)
@@ -1433,7 +1464,7 @@ it('exports every building and car', async () => {
             for (let i = 0; i < pos.count; i++) {
               v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld)
               const [x, z] = out(v.x, v.z)
-              v.set(x, v.y, z).applyMatrix4(inv)
+              v.set(x, sink(x, z, v.y), z).applyMatrix4(inv)
               pos.setXYZ(i, v.x, v.y, v.z)
             }
             geo.computeBoundingSphere()
@@ -1444,6 +1475,7 @@ it('exports every building and car', async () => {
             const shift = new Vector3(x - v.x, 0, z - v.z)
             if (mesh.parent) shift.transformDirection(inv.copy(mesh.parent.matrixWorld).invert()).multiplyScalar(Math.hypot(x - v.x, z - v.z))
             mesh.position.add(shift)
+            if (inCity(x, z)) mesh.visible = false
             mesh.updateMatrixWorld(true)
           }
         })

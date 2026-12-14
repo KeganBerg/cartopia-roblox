@@ -1,0 +1,212 @@
+--!strict
+-- Meridian City's street life that stands still: the game's own models along its sidewalks and in
+-- its parks (shared/Metro.props): parked cars (the real traffic cars, painted), the towns' trees and
+-- pines, street lamps, hydrants, bins, bike racks, news boxes, planters and parking meters. Built on
+-- this player's client only near them (trees from further off than the small things), nearest
+-- first, and never as stand-in boxes: a model whose meshes haven't arrived yet waits for them.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Game = Shared:WaitForChild("Game")
+local data = require(Game:WaitForChild("data")) :: any
+local Metro = require(Shared:WaitForChild("Metro")) :: any
+local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
+local Paint = require(Shared.Models:WaitForChild("Paint")) :: any
+local Catalog = require(Shared.Models:WaitForChild("Catalog")) :: any
+
+local CityProps = {}
+
+local CELL = 200 -- the lookup grid
+local SLACK = 80 -- built within a prop's reach, cleared past reach + this
+local MOST = 420 -- built at once, nearest first
+local PER_TICK = 40 -- built per check (spreads the work over a few frames)
+local CAR_SCALE = 0.8 -- the size cars are driven at (server/Drive.SCALE)
+local SOLID = { car = true, ["prop:lamp"] = true, ["prop:hydrant"] = true, ["prop:bikes"] = true, ["prop:news"] = true, ["prop:planter"] = true, ["prop:meter"] = true }
+
+type Prop = { name: string, x: number, y: number, z: number, yaw: number, seed: number, scale: number, reach: number, at: Vector3, model: Model? }
+
+-- The everyday cars the roads' traffic uses (client/WorldLife's pool).
+local function carPool(): { any }
+	local out = {}
+	for _, c in data.CARS do
+		if not c.bucks and (c.price or 0) > 0 and c.price <= 22000 and c.colors and #c.colors > 0 then
+			table.insert(out, c)
+		end
+	end
+	table.sort(out, function(a, b)
+		return a.price < b.price
+	end)
+	return out
+end
+
+-- The model in this season: parts the season leaves out dropped and what it adds put on (as
+-- server/Landscape and client/TrialScenery do).
+local function seasoned(m: Model, name: string)
+	local season = Catalog.SEASON
+	if not season then
+		return
+	end
+	for _, d in m:GetDescendants() do
+		local hide = d:GetAttribute("Hide")
+		if typeof(hide) == "string" and string.find(hide, season, 1, true) then
+			d:Destroy()
+		end
+	end
+	local extra = Builder.build(`season:{name}:{season}`)
+	if extra then
+		for _, d in extra:GetChildren() do
+			d.Parent = m
+		end
+		extra:Destroy()
+	end
+end
+
+-- Builds one prop, or nil while its meshes are still on their way.
+local function build(p: Prop, pool: { any }): Model?
+	local m: Model?
+	if p.name == "car" then
+		if #pool == 0 then
+			return nil
+		end
+		local def = pool[p.seed % #pool + 1]
+		if not Builder.complete(def.id) then
+			return nil
+		end
+		m = Builder.build(def.id)
+		if m then
+			Paint.apply(m, Paint.jobOf({ color = def.colors[(p.seed // 7) % #def.colors + 1] }))
+			if math.abs(m:GetScale() - CAR_SCALE) > 1e-3 then
+				m:ScaleTo(CAR_SCALE)
+			end
+		end
+	else
+		if not Builder.complete(p.name) then
+			return nil
+		end
+		m = Builder.build(p.name)
+		if m then
+			seasoned(m, p.name)
+			if p.scale ~= 1 then
+				m:ScaleTo(m:GetScale() * p.scale)
+			end
+		end
+	end
+	if not m then
+		return nil
+	end
+	if Builder.boxed(m) then
+		m:Destroy()
+		return nil
+	end
+	local solid = SOLID[p.name] == true
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanTouch = false
+			d.CanCollide = solid
+			d.CanQuery = solid
+			-- (Only the trees' shadows read from the street; the small things' cost more than they show.)
+			d.CastShadow = p.name == "tree@1" or p.name == "pine@1"
+		end
+	end
+	m:PivotTo(CFrame.new(p.x, p.y, p.z) * CFrame.Angles(0, p.yaw, 0))
+	return m
+end
+
+function CityProps.start()
+	task.spawn(function()
+		-- Only in the shared world (server/World sets its Reach).
+		local world = workspace:WaitForChild("World", math.huge)
+		while type(world:GetAttribute("Reach")) ~= "number" do
+			task.wait(1)
+		end
+		local folder = Instance.new("Folder")
+		folder.Name = "CityProps"
+		folder.Parent = workspace
+		local pool = carPool()
+		local grid: { [number]: { Prop } } = {}
+		local function key(ix: number, iz: number): number
+			return (ix + 1000) * 4096 + (iz + 1000)
+		end
+		local farthest = 0
+		for _, q in Metro.props() do
+			local p = q :: Prop
+			p.at = Vector3.new(p.x, p.y, p.z)
+			farthest = math.max(farthest, p.reach)
+			local k = key(math.floor(p.x / CELL), math.floor(p.z / CELL))
+			grid[k] = grid[k] or {}
+			table.insert(grid[k], p)
+		end
+		local span = math.ceil((farthest + SLACK) / CELL)
+		local built: { Prop } = {}
+		local wait = 0
+		RunService.Heartbeat:Connect(function(dt)
+			wait -= dt
+			if wait > 0 then
+				return
+			end
+			wait = 0.35
+			local cam = workspace.CurrentCamera
+			local character = Players.LocalPlayer.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local p = if root then root.Position elseif cam then cam.CFrame.Position else nil
+			if not p then
+				return
+			end
+			-- Clear what's been left behind (everything, once out of the city).
+			local inCity = Metro.inside(p.X, p.Z, farthest)
+			for i = #built, 1, -1 do
+				local b = built[i]
+				if not inCity or (b.at - p).Magnitude > b.reach + SLACK then
+					if b.model then
+						b.model:Destroy()
+						b.model = nil
+					end
+					table.remove(built, i)
+				end
+			end
+			if not inCity then
+				return
+			end
+			-- Build the nearest missing ones within reach.
+			local want: { { prop: Prop, d: number } } = {}
+			local cx, cz = math.floor(p.X / CELL), math.floor(p.Z / CELL)
+			for ix = cx - span, cx + span do
+				for iz = cz - span, cz + span do
+					for _, q in grid[key(ix, iz)] or {} do
+						if not q.model then
+							local d = (q.at - p).Magnitude
+							if d < q.reach then
+								table.insert(want, { prop = q, d = d })
+							end
+						end
+					end
+				end
+			end
+			if #want == 0 then
+				return
+			end
+			table.sort(want, function(a, b)
+				return a.d < b.d
+			end)
+			local made = 0
+			for _, w in want do
+				if #built >= MOST or made >= PER_TICK then
+					break
+				end
+				local m = build(w.prop, pool)
+				if m then
+					m.Parent = folder
+					w.prop.model = m
+					table.insert(built, w.prop)
+					made += 1
+				end
+			end
+		end)
+	end)
+end
+
+return CityProps

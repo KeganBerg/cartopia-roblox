@@ -332,7 +332,6 @@ end
 
 local SHOPS = { "#c62828", "#2e7d32", "#1565c0", "#f9a825", "#6a1b9a", "#ef6c00", "#00838f", "#ad1457" }
 local GLASS = "#9fc6dc"
-local CARS = { "#e53935", "#1e88e5", "#fdd835", "#43a047", "#fafafa", "#212121", "#8e24aa", "#fb8c00" }
 local SHOP_NAMES = {
 	"DELI", "RAMEN", "BOUTIQUE", "GALLERY", "BAGELS", "SUSHI", "JUICE", "VINYL", "SHOES", "OPTICS",
 	"BISTRO", "GAMES", "FLORIST", "TEA HOUSE", "BURGERS", "BOOKS", "HOTEL", "BANK", "PHARMACY", "GYM",
@@ -506,23 +505,47 @@ function Metro.units(): { { [string]: any } }
 	return out
 end
 
--- A parked car, plain parts. turn 0: nose along u.
-local function car(out: { Piece }, u: number, v: number, turn: number, paint: string)
+-- A bench: wooden slats on two iron legs, a slatted back. turn 0: seat along u, back to -v.
+local function bench(out: { Piece }, u: number, v: number, y: number, turn: number)
 	local function at(du: number, dv: number): (number, number)
 		return u + du * math.cos(turn) + dv * math.sin(turn), v - du * math.sin(turn) + dv * math.cos(turn)
 	end
-	table.insert(out, { n = "Car", s = "Block", u = u, y = SINK + 1.3, v = v, w = 11, h = 1.8, d = 5, ry = turn, c = paint, m = "SmoothPlastic", lod = "near", solid = true })
-	local cu, cv = at(-0.6, 0)
-	table.insert(out, { n = "Cabin", s = "Block", u = cu, y = SINK + 2.95, v = cv, w = 5.6, h = 1.5, d = 4.4, ry = turn, c = "#37474f", m = "Glass", lod = "near" })
-	for _, a in { -3.6, 3.6 } do
-		local wu, wv = at(a, 0)
-		table.insert(out, { n = "Wheels", s = "Cylinder", u = wu, y = SINK + 0.7, v = wv, w = 5.2, h = 2.6, d = 2.6, ry = turn + HALF_PI, c = "#212121", lod = "near" })
+	for i = 0, 2 do
+		local su, sv = at(0, -0.6 + i * 0.6)
+		table.insert(out, { n = "Bench", s = "Block", u = su, y = SINK + y + 1.65, v = sv, w = 6.4, h = 0.18, d = 0.5, ry = turn, c = "#8d6e63", m = "WoodPlanks", lod = "near", solid = i == 1 })
+	end
+	for i = 0, 1 do
+		local bu, bv = at(0, -1.05)
+		table.insert(out, { n = "BenchBack", s = "Block", u = bu, y = SINK + y + 2.3 + i * 0.7, v = bv, w = 6.4, h = 0.45, d = 0.15, ry = turn, c = "#8d6e63", m = "WoodPlanks", lod = "near" })
+	end
+	for _, a in { -2.7, 2.7 } do
+		local lu, lv = at(a, -0.3)
+		table.insert(out, { n = "BenchLeg", s = "Block", u = lu, y = SINK + y + 0.8, v = lv, w = 0.3, h = 1.6, d = 1.6, ry = turn, c = "#263238", m = "Metal", lod = "near" })
+		local ku, kv = at(a, -1.05)
+		table.insert(out, { n = "BenchLeg", s = "Block", u = ku, y = SINK + y + 2.2, v = kv, w = 0.3, h = 1.6, d = 0.2, ry = turn, c = "#263238", m = "Metal", lod = "near" })
 	end
 end
 
+-- One of the game's own models on the city's streets: name (a Catalog model, or "car" for a
+-- traffic car picked by seed), at (u, v) in the city's frame, y over the street's top, turned turn
+-- from the city's frame; drawn within reach studs.
+export type Prop = { name: string, u: number, v: number, y: number, turn: number, seed: number, scale: number, reach: number }
+
 -- A block's sidewalk, street furniture and (for a park) its lawn, in the block's frame.
-local function furniture(b: Block, winter: boolean): { Piece }
+local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 	local out: { Piece } = {}
+	-- The game's own models (cars, trees, lamps, hydrants...), for client/CityProps, in the block's frame.
+	local function prop(name: string, u: number, v: number, y: number, turn: number, extra: { [string]: any }?)
+		if props then
+			local q: Prop = { name = name, u = b.u + u, v = b.v + v, y = y, turn = turn, seed = 0, scale = 1, reach = 320 }
+			if extra then
+				for k, x in extra do
+					(q :: any)[k] = x
+				end
+			end
+			table.insert(props, q)
+		end
+	end
 	local half = Metro.STEP / 2
 	local seed = b.i * 53 + b.j * 11
 	local curb = 0.4
@@ -545,23 +568,33 @@ local function furniture(b: Block, winter: boolean): { Piece }
 			else
 				u, v = edge, s
 			end
+			-- (Which way the street is from here, for what faces it: a lamp's arm, a parked car.)
+			local toStreet = if side == 1 then 0 elseif side == 2 then math.pi elseif side == 3 then HALF_PI else -HALF_PI
 			if k % 3 == 1 then
-				table.insert(out, { n = "LampPost", s = "Cylinder", u = u, y = SINK + curb + 9, v = v, w = 18, h = 0.7, d = 0.7, rz = HALF_PI, c = "#37474f", m = "Metal", lod = "near", solid = true })
-				table.insert(out, { n = "Lamp", s = "Block", u = u, y = SINK + curb + 18.3, v = v, w = 2.2, h = 0.8, d = 2.2, c = "#fff3c4", m = "Neon", lod = "near" })
+				-- A street lamp, its arm out over the road, and a bin at its foot.
+				prop("prop:lamp", u, v, curb, toStreet)
+				if hash(seed * 4 + side, k + 20) < 0.45 then
+					local du, dv = if side >= 3 then 0 else 3.2, if side <= 2 then 0 else 3.2
+					prop("prop:bin", u + du, v + dv, curb, toStreet)
+				end
 			elseif hash(seed * 4 + side, k) < 0.3 then
-				-- A car parked at the kerb, nose along the street.
+				-- A car parked at the kerb, facing the way the traffic on its side goes, with a meter.
 				local out_ = SIDEWALK - 4 - KERB + 3
 				local cu = u + (if side >= 3 then (if side == 3 then -out_ else out_) else 0)
 				local cv = v + (if side <= 2 then (if side == 1 then -out_ else out_) else 0)
-				car(out, cu, cv, if side <= 2 then 0 else HALF_PI, CARS[1 + math.floor(hash(seed + side, k + 40) * #CARS)])
+				local facing = if side == 1 then HALF_PI elseif side == 2 then -HALF_PI elseif side == 3 then math.pi else 0
+				prop("car", cu, cv, 0, facing, { seed = seed * 100 + side * 30 + k })
+				prop("prop:meter", u, v, curb, toStreet)
 			elseif hash(seed * 4 + side, k + 90) < 0.6 then
-				table.insert(out, { n = "Trunk", s = "Cylinder", u = u, y = SINK + curb + 4, v = v, w = 8, h = 1.2, d = 1.2, rz = HALF_PI, c = "#6d4c41", m = "Wood", lod = "near", solid = true })
-				table.insert(out, { n = "Leaves", s = "Ball", u = u, y = SINK + curb + 10, v = v, w = 8, h = 8, d = 8, c = leaf, m = if winter then "Snow" else "Grass", lod = "near" })
+				-- A street tree in a little square of soil.
+				table.insert(out, { n = "TreePit", s = "Block", u = u, y = SINK + curb + 0.05, v = v, w = 4.4, h = 0.12, d = 4.4, c = if winter then "#e8eef2" else "#5d4037", m = if winter then "Snow" else "Ground", lod = "near" })
+				prop(if hash(seed, k * 7 + side) < 0.25 then "pine@1" else "tree@1", u, v, curb, hash(seed + side, k) * math.pi * 2, { scale = 0.9 + 0.35 * hash(seed + k, side), reach = 700 })
 			elseif hash(seed * 4 + side, k + 70) < 0.5 then
 				local turn = if side <= 2 then 0 else HALF_PI
-				table.insert(out, { n = "Bench", s = "Block", u = u, y = SINK + curb + 1.6, v = v, w = 7, h = 0.6, d = 2.2, ry = turn, c = "#8d6e63", m = "WoodPlanks", lod = "near", solid = true })
+				bench(out, u, v, curb, turn)
 			else
-				table.insert(out, { n = "Hydrant", s = "Cylinder", u = u, y = SINK + curb + 1.2, v = v, w = 2.4, h = 1.3, d = 1.3, rz = HALF_PI, c = "#d32f2f", m = "Metal", lod = "near" })
+				local r = hash(seed * 4 + side, k + 130)
+				prop(if r < 0.4 then "prop:hydrant" elseif r < 0.6 then "prop:bikes" elseif r < 0.8 then "prop:news" else "prop:planter", u, v, curb, toStreet)
 			end
 			s += 28
 		end
@@ -583,12 +616,17 @@ local function furniture(b: Block, winter: boolean): { Piece }
 			if math.abs(tu) < 10 or math.abs(tv) < 10 then
 				continue
 			end
-			local size = 11 + 6 * hash(seed, 230 + k)
-			table.insert(out, { n = "Trunk", s = "Cylinder", u = tu, y = SINK + curb + 5, v = tv, w = 10, h = 1.6, d = 1.6, rz = HALF_PI, c = "#6d4c41", m = "Wood", lod = "near", solid = true })
-			table.insert(out, { n = "Leaves", s = "Ball", u = tu, y = SINK + curb + 9 + size / 2, v = tv, w = size, h = size, d = size, c = leaf, m = if winter then "Snow" else "Grass", lod = "both" })
+			prop(if hash(seed, 260 + k) < 0.3 then "pine@1" else "tree@1", tu, tv, curb + 0.4, hash(seed, 230 + k) * math.pi * 2, { scale = 1.2 + 0.5 * hash(seed, 240 + k), reach = 900 })
 		end
 		for _, bn in { { 26, 0, HALF_PI }, { -26, 0, HALF_PI }, { 0, 26, 0 }, { 0, -26, 0 } } do
-			table.insert(out, { n = "Bench", s = "Block", u = bn[1], y = SINK + curb + 1.6, v = bn[2], w = 7, h = 0.6, d = 2.2, ry = bn[3], c = "#8d6e63", m = "WoodPlanks", lod = "near", solid = true })
+			bench(out, bn[1], bn[2], curb + 0.4, bn[3])
+		end
+		-- Lamps beside the paths, out past the fountain, their arms over the path.
+		for _, a in { -1, 1 } do
+			for _, r in { -1, 1 } do
+				prop("prop:lamp", a * 9, r * 34, curb + 0.4, a * HALF_PI)
+				prop("prop:lamp", r * 34, a * 9, curb + 0.4, if a > 0 then 0 else math.pi)
+			end
 		end
 		if b.square then
 			-- The city's sign, at the square's corner by the highway's end, facing the way in (-v).
@@ -664,12 +702,27 @@ function Metro.spots(season: string?): { Spot }
 		end
 	end
 	for _, b in blocks() do
-		add(b.u, b.v, furniture(b, winter), 0)
+		add(b.u, b.v, furniture(b, winter, nil), 0)
 		for _, l in b.lots do
 			add(l.u, l.v, building(l, winter), l.h)
 			-- (Its solid street floor shows from anywhere: the towers stand on it.)
 			out[#out].far = true
 		end
+	end
+	return out
+end
+
+-- The game's own models along the streets and in the parks (client/CityProps), in world space:
+-- { name, x, y (its foot), z, yaw, seed, scale, reach }.
+function Metro.props(): { { [string]: any } }
+	local list: { Prop } = {}
+	for _, b in blocks() do
+		furniture(b, false, list)
+	end
+	local out = {}
+	for _, q in list do
+		local x, z = Metro.toWorld(q.u, q.v)
+		table.insert(out, { name = q.name, x = x, y = Metro.Y + q.y, z = z, yaw = Metro.YAW + q.turn, seed = q.seed, scale = q.scale, reach = q.reach })
 	end
 	return out
 end
