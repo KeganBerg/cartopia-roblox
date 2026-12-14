@@ -699,7 +699,8 @@ local function tractorModel(seed: number): { Piece }
 	add(o, "Seat", "Block", 0, 7.0, 3.75, 1.8, 1.8, 0.4, BLACK, { m = "Leather", rx = 0.15 })
 	add(o, "Column", "Block", 0, 6.7, 1.0, 0.25, 1.9, 0.25, BLACK, { rx = 0.5 })
 	add(o, "Wheel", "Cylinder", 0, 7.6, 1.45, 0.15, 1.6, 1.6, BLACK, { ry = HALF_PI, rz = -1.0 })
-	-- Hitch at the back.
+	-- Hitch at the back, on a drawbar from the frame's end.
+	add(o, "Drawbar", "Block", 0, 2.7, 4.3, 0.6, 0.45, 1.8, STEEL, { m = "Metal" })
 	add(o, "Hitch", "Block", 0, 2.7, 5.8, 1.6, 0.6, 1.4, STEEL, { m = "Metal" })
 	return o
 end

@@ -509,6 +509,25 @@ local SINK = 0.6
 --   near: the street floor as shops: glass fronts with an open door each, walls between them, an
 --         awning and the business's sign over each door; ledges, piers and roof plant up above
 -- (Inside each shop is client/Interiors', built only right by it.)
+-- A mass's ledges (heights over the frame's street floor, less SINK): one every third floor, on
+-- the floor line between the windows (shared/Facades' rows), up to where they can be told apart
+-- from the street. Each is 1.4 high and stands 0.7 out from the walls.
+local function ledges(m: { number }): { number }
+	local y0, mh = m[1], m[2]
+	local out = {}
+	if m[3] < 12 then
+		return out -- (a spire)
+	end
+	local lo = math.max(y0, Metro.BASE)
+	local _, storey = Facades.fit(y0 + mh - lo)
+	local ly = lo + storey * 3
+	while ly < y0 + mh - 14 and ly < 260 do
+		table.insert(out, ly)
+		ly += storey * 3
+	end
+	return out
+end
+
 local function building(l: Lot, winter: boolean): { Piece }
 	if l.garage then
 		return Garage.pieces(l.w, l.d, SINK + 0.4, l.faces[1], l.seed, winter)
@@ -533,13 +552,8 @@ local function building(l: Lot, winter: boolean): { Piece }
 				table.insert(out, { n = "Pier", s = "Block", u = du + c[1] * (mw / 2 - 1.2), y = SINK + lo + (y0 + mh - lo) / 2, v = dv + c[2] * (md / 2 - 1.2), w = 3.6, h = y0 + mh - lo, d = 3.6, c = trim, lod = "near" })
 			end
 		end
-		-- A ledge every third floor, on the floor line between the windows (shared/Facades' rows).
-		local _, storey = Facades.fit(y0 + mh - lo)
-		local ly = lo + storey * 3
-		while ly < y0 + mh - 14 and ly < 260 do
-			-- (Only up to where they can be told apart from the street.)
+		for _, ly in ledges(m) do
 			table.insert(out, { n = "Ledge", s = "Block", u = du, y = SINK + ly, v = dv, w = mw + 1.4, h = 1.4, d = md + 1.4, c = trim, lod = "near" })
-			ly += storey * 3
 		end
 	end
 	if roof then
@@ -783,7 +797,7 @@ end
 
 -- The alleys between a block's buildings, in the block's frame: { at (across), lo, hi (along),
 -- alongV (it runs along v), gap (its width), left, right (the lots either side: -at, +at) }.
-type Alley = { at: number, lo: number, hi: number, alongV: boolean, gap: number, left: Lot, right: Lot }
+type Alley = { at: number, lo: number, hi: number, alongV: boolean, gap: number, left: Lot, right: Lot, bu: number, bv: number }
 local function alleys(b: Block): { Alley }
 	local out: { Alley } = {}
 	for x = 1, #b.lots do
@@ -797,7 +811,7 @@ local function alleys(b: Block): { Alley }
 				local gap = (qa - qw / 2) - (pa + pw / 2)
 				local lo, hi = math.max(pb - pd / 2, qb - qd / 2), math.min(pb + pd / 2, qb + qd / 2)
 				if gap > 3 and gap < 14 and hi - lo > 30 then
-					table.insert(out, { at = pa + pw / 2 + gap / 2, lo = lo, hi = hi, alongV = alongV, gap = gap, left = p, right = q })
+					table.insert(out, { at = pa + pw / 2 + gap / 2, lo = lo, hi = hi, alongV = alongV, gap = gap, left = p, right = q, bu = b.u, bv = b.v })
 				end
 			end
 		end
@@ -808,8 +822,31 @@ end
 -- A fire escape up a building's side wall into an alley: landings every storey from the first
 -- over the shops, stairs between them, rails, and a drop ladder. (wu, wv): the wall at its
 -- middle; (nu, nv): out from the wall; (au, av): along it.
-local function fireEscape(out: { Piece }, wu: number, wv: number, nu: number, nv: number, floors: number)
+local function fireEscape(out: { Piece }, wu: number, wv: number, nu: number, nv: number, floors: number, lot: Lot)
 	local au, av = -nv, nu
+	-- Raised a little where a landing would cut through one of the building's ledges.
+	local heights = {}
+	for _, m in masses(lot) do
+		for _, ly in ledges(m) do
+			table.insert(heights, ly)
+		end
+	end
+	local lift = 0
+	for k = 0, 16 do
+		lift = k * 0.25
+		local clear = true
+		for f = 1, floors do
+			local y = 0.4 + Metro.BASE + (f - 1) * 13 + lift
+			for _, ly in heights do
+				if math.abs(y - ly) < 0.7 + 0.15 + 0.05 then
+					clear = false
+				end
+			end
+		end
+		if clear then
+			break
+		end
+	end
 	local steel = "#2b2e31"
 	local function at(a: number, n: number): (number, number)
 		return wu + au * a + nu * n, wv + av * a + nv * n
@@ -817,7 +854,7 @@ local function fireEscape(out: { Piece }, wu: number, wv: number, nu: number, nv
 	local ry = math.atan2(-av, au) -- the pieces' x along the wall
 	local L, D = 11, 2.6
 	for f = 1, floors do
-		local y = SINK + 0.4 + Metro.BASE + (f - 1) * 13
+		local y = SINK + 0.4 + Metro.BASE + (f - 1) * 13 + lift
 		local u, v = at(0, D / 2)
 		table.insert(out, { n = "EscapeLanding", s = "Block", u = u, y = y, v = v, w = L, h = 0.3, d = D, ry = ry, c = steel, m = "DiamondPlate", lod = "near" })
 		local ru, rv = at(0, D - 0.1)
@@ -846,9 +883,37 @@ local function fireEscape(out: { Piece }, wu: number, wv: number, nu: number, nv
 		else
 			-- The drop ladder hangs from the lowest landing's end.
 			local lu, lv = at(L / 2 - 1, D - 0.5)
-			table.insert(out, { n = "EscapeLadder", s = "Block", u = lu, y = SINK + 0.4 + Metro.BASE - 4, v = lv, w = 1.2, h = 8, d = 0.15, ry = ry, c = steel, m = "Metal", lod = "fine" })
+			table.insert(out, { n = "EscapeLadder", s = "Block", u = lu, y = SINK + 0.4 + Metro.BASE + lift - 4, v = lv, w = 1.2, h = 8, d = 0.15, ry = ry, c = steel, m = "Metal", lod = "fine" })
 		end
 	end
+end
+
+-- How many of a fire escape's floors have the lot's wall right behind them: (lu, lv) the wall's
+-- middle from the lot's middle, (nu, nv) out of the wall into the alley. Each floor needs a mass
+-- whose face is on that line, standing over the landing and its rail, wide enough for the landing.
+local function backed(lot: Lot, lu: number, lv: number, nu: number, nv: number, floors: number): number
+	local au, av = -nv, nu
+	local wallN, wallA = lu * nu + lv * nv, lu * au + lv * av
+	local list = masses(lot)
+	local n = 0
+	for f = 1, floors do
+		local y = 0.4 + Metro.BASE + (f - 1) * 13
+		local ok = false
+		for _, m in list do
+			if m[3] >= 12 and m[1] <= y and m[1] + m[2] >= y + 7 then
+				local face = m[5] * nu + m[6] * nv + (if nu ~= 0 then m[3] else m[4]) / 2
+				local mid, half = m[5] * au + m[6] * av, (if au ~= 0 then m[3] else m[4]) / 2
+				if math.abs(face - wallN) < 0.25 and math.abs(wallA - mid) + 5.5 <= half then
+					ok = true
+				end
+			end
+		end
+		if not ok then
+			break
+		end
+		n = f
+	end
+	return n
 end
 
 -- An alley's dressing at its mouth onto the street (end: -1 or 1 along it): a dumpster against
@@ -886,7 +951,12 @@ local function alleyMouth(out: { Piece }, a: Alley, end_: number, seed: number, 
 		local s = if lot == a.left then -1 else 1
 		local wu, wv = at(s * a.gap / 2, 16)
 		local nu, nv = if a.alongV then -s else 0, if a.alongV then 0 else -s
-		fireEscape(out, wu, wv, nu, nv, floors)
+		-- Only as high as a wall stands right at the alley behind it (a tower set back from its
+		-- lot's edge, or stepping in, would leave the landings hanging in the air).
+		floors = backed(lot, wu + a.bu - lot.u, wv + a.bv - lot.v, nu, nv, floors)
+		if floors >= 2 then
+			fireEscape(out, wu, wv, nu, nv, floors, lot)
+		end
 	end
 end
 
