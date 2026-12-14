@@ -33,6 +33,8 @@ require(script.CityLife).start()
 require(script.TrialScenery).start()
 -- The farmsteads out in the farmland past the mountains, drawn by distance (client/Farmland).
 require(script.Farmland).start()
+-- City windows up close: real glazing on the towers round the camera (client/Facades).
+require(script.Facades).start()
 -- Nobody drops through the countryside's ground before it has streamed in (client/LandCatch).
 require(script.LandCatch).start()
 -- Meridian City's ground and highway past the world's corner (client/Metro).

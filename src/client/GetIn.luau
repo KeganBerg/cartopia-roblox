@@ -3,9 +3,12 @@
 -- "Drive" prompt (E, or a tap on phones) shows over the nearest car, in town (TownLife), on the
 -- roads between the plots (WorldLife) or parked; the
 -- car then drives like the DRIVE button's (server/Drive, with the feel in client/CarDrive). E or
--- the EXIT button gets out on foot, and the car drives itself off slowly: in the player's town to
--- the nearest road and on with the traffic; elsewhere to the verge of the nearest road, where it
--- stays parked until the player walks well away, then rejoins the traffic.
+-- the EXIT button gets out on foot, and the car stays parked right where it was left (never rolling
+-- on by itself) until the player walks well away, then rejoins the traffic.
+--
+-- In a race (client/RaceLock: a time trial, the Grand Prix, free laps at the raceway) there's no
+-- getting out: EXIT gives way to LEAVE RACE, which asks first and then ends the race; E only says
+-- so. Nor while another screen has the camera (a drag race, karts, an arcade game).
 --
 -- Calling your own car on foot (server/GetIn "spawn", shared/CarCall): GetIn.spawn(uid) from the
 -- CARS menu's DRIVE button, and V or the car tile over RACE (GetIn.call) for the car you left, or
@@ -16,7 +19,6 @@
 -- Phones get a SPRINT/BOOST button for it: tap to sprint on foot, hold to boost. Shift lock is off
 -- (default.project.json EnableMouseLockOption) so Shift is free for this.
 
-local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -31,6 +33,8 @@ local TownLife = require(script.Parent.TownLife) :: any
 local WorldLife = require(script.Parent.WorldLife) :: any
 local CarDrive = require(script.Parent.CarDrive) :: any
 local ShotMode = require(script.Parent.ShotMode) :: any
+local RaceLock = require(script.Parent.RaceLock)
+local Confirm = require(script.Parent.Confirm) :: any
 local store = require(Game:WaitForChild("store")) :: any
 local raceCar = require(Game:WaitForChild("raceCar")) :: any
 local CarCall = require(Shared:WaitForChild("CarCall")) :: any
@@ -53,9 +57,6 @@ local WALK = 16
 local SPRINT = 26
 local REACH = 14 -- how close to a car the prompt shows
 local GIVE_BACK = 160 -- walk this far from a car you left and it rejoins the traffic
-local AWAY = 9 -- a car left out drives itself off this slowly (studs a second)...
-local AWAY_TURN = 1.3 -- ...turning at most this fast (radians a second)
-local AWAY_GIVE_UP = 45 -- seconds: still not there, it's simply put there
 
 local shiftHeld = false
 local buttonOn = false
@@ -68,20 +69,6 @@ local hint: (string) -> () = function() end
 local riding: string? = nil
 -- The car last got out of, left parked.
 local left: { uid: string, at: Vector3 }? = nil
--- The car last got out of driving itself off: to the nearest road in town, where it rejoins the
--- traffic, or out in the world to the verge of the nearest road, where it parks.
-type Away = {
-	uid: string,
-	model: Model,
-	pos: Vector3,
-	yaw: number, -- car models face +Z: the nose points (sin yaw, 0, cos yaw)
-	speed: number,
-	points: { Vector3 }?, -- the way there, once worked out
-	i: number,
-	park: CFrame?, -- where it parks (nil: it rejoins the town's traffic at the last point)
-	since: number,
-}
-local away: Away? = nil
 local busy = false
 -- The player's own car they drove last (for V when none is left out), and when they last called one.
 local lastOwn: string? = nil
@@ -131,7 +118,6 @@ local function applySpeed()
 end
 
 local function giveBack()
-	away = nil
 	if left then
 		source(left.uid).give(left.uid)
 		left = nil
@@ -139,67 +125,15 @@ local function giveBack()
 	end
 end
 
--- Leaves car `uid` at `at` (nose along +Z), then sends it off on its own: in the player's town to
--- the nearest road, where it carries on with the traffic; anywhere else to the verge of the
--- nearest road between the plots, where it parks.
+-- Leaves car `uid` parked at `at` (nose along +Z), standing still: a car with nobody in it never
+-- drives on by itself (Kegan, 2026-12-14: an empty car rolled on into the raceway's barrier).
 local function park(uid: string, at: CFrame)
 	local m = source(uid).take(uid)
 	if m then
 		m:PivotTo(at)
 	end
 	left = { uid = uid, at = at.Position }
-	away = nil
 	changed()
-	if not m then
-		return
-	end
-	local road = TownLife.roadNear(at.Position)
-	local target: Vector3?, spot: CFrame? = nil, nil
-	if road then
-		target = road
-		-- A road car left in town parks at the roadside there; a town car rejoins its traffic.
-		spot = if source(uid) == WorldLife then CFrame.new(road) * at.Rotation else nil
-	else
-		spot = WorldLife.roadsideNear(at.Position)
-		target = spot and spot.Position
-	end
-	if not target then
-		return
-	end
-	local nose = at.ZVector
-	local trip: Away = {
-		uid = uid,
-		model = m,
-		pos = at.Position,
-		yaw = math.atan2(nose.X, nose.Z),
-		speed = 0,
-		points = nil,
-		i = 1,
-		park = spot,
-		since = os.clock(),
-	}
-	away = trip
-	-- The way round fences and buildings, worked out in the background; straight there if none.
-	task.spawn(function()
-		local points = { target :: Vector3 }
-		local ok, path = pcall(function()
-			local p = PathfindingService:CreatePath({ AgentRadius = 7, AgentHeight = 6, AgentCanJump = false, AgentCanClimb = false, WaypointSpacing = 14 })
-			p:ComputeAsync(at.Position + Vector3.new(0, 2, 0), (target :: Vector3) + Vector3.new(0, 2, 0))
-			return p
-		end)
-		if ok and path and path.Status == Enum.PathStatus.Success then
-			local list = {}
-			for _, w in path:GetWaypoints() do
-				table.insert(list, w.Position)
-			end
-			if #list > 0 then
-				points = list
-			end
-		end
-		if away == trip then
-			trip.points = points
-		end
-	end)
 end
 
 local function groundUnder(p: Vector3, skip: { Instance }): number?
@@ -209,61 +143,6 @@ local function groundUnder(p: Vector3, skip: { Instance }): number?
 	params.RespectCanCollide = true
 	local hit = workspace:Raycast(p + Vector3.new(0, 25, 0), Vector3.new(0, -80, 0), params)
 	return hit and hit.Position.Y
-end
-
-local function arrive(trip: Away)
-	away = nil
-	if trip.park then
-		trip.model:PivotTo(trip.park)
-		if left and left.uid == trip.uid then
-			left.at = trip.park.Position
-		end
-	else
-		-- Back on the town's roads: it carries on with the traffic.
-		giveBack()
-	end
-end
-
--- Moves the car driving itself off on by dt: a slow, car-like drive along the way there.
-local function stepAway(dt: number)
-	local trip = away
-	if not trip or not trip.points then
-		return
-	end
-	if not trip.model.Parent or os.clock() - trip.since > AWAY_GIVE_UP then
-		arrive(trip)
-		return
-	end
-	local points = trip.points :: { Vector3 }
-	local goal = points[trip.i]
-	local to = Vector3.new(goal.X - trip.pos.X, 0, goal.Z - trip.pos.Z)
-	local last = trip.i >= #points
-	if to.Magnitude < (if last then 3 else 7) then
-		trip.i += 1
-		if trip.i > #points then
-			arrive(trip)
-			return
-		end
-		return
-	end
-	local want = math.atan2(to.X, to.Z)
-	local diff = (want - trip.yaw + math.pi) % (2 * math.pi) - math.pi
-	trip.yaw += math.clamp(diff, -AWAY_TURN * dt, AWAY_TURN * dt)
-	-- Pull away gently, slow for sharp turns and coming up to the end.
-	local cap = AWAY * math.max(0.35, math.cos(diff)) * (if last then math.clamp(to.Magnitude / 15, 0.3, 1) else 1)
-	trip.speed = math.min(trip.speed + 6 * dt, cap)
-	local nose = Vector3.new(math.sin(trip.yaw), 0, math.cos(trip.yaw))
-	local pos = trip.pos + nose * trip.speed * dt
-	local skip: { Instance } = { trip.model }
-	if player.Character then
-		table.insert(skip, player.Character)
-	end
-	local y = groundUnder(pos, skip)
-	trip.pos = Vector3.new(pos.X, y or pos.Y, pos.Z)
-	trip.model:PivotTo(CFrame.new(trip.pos) * CFrame.Angles(0, trip.yaw, 0))
-	if left and left.uid == trip.uid then
-		left.at = trip.pos
-	end
 end
 
 function GetIn.enter(uid: string, model: Model)
@@ -289,7 +168,6 @@ function GetIn.enter(uid: string, model: Model)
 	end
 	if left and left.uid == uid then
 		left = nil
-		away = nil
 	end
 	-- The town's copy hides while the player drives the real one.
 	model:PivotTo(CFrame.new(0, -10000, 0))
@@ -301,10 +179,21 @@ function GetIn.enter(uid: string, model: Model)
 	changed()
 end
 
+-- Not now: in a race, or another screen (a drag race, karts) has the camera.
+local function locked(): boolean
+	return RaceLock.active() or TownCamera.isPaused()
+end
+
 -- Out of the car, on foot beside it (only out in the world: TOWN goes home instead).
 function GetIn.exit()
 	local rem = remote()
 	if busy or not driving() or not rem then
+		return
+	end
+	if locked() then
+		if RaceLock.active() then
+			hint("🏁 You're in a race! Press LEAVE RACE to stop.")
+		end
 		return
 	end
 	busy = true
@@ -312,6 +201,10 @@ function GetIn.exit()
 		return rem:InvokeServer("exit")
 	end)
 	busy = false
+	if not (ok and good == true) and driving() then
+		-- Still in it (the server said no: a race had just started): the car stays as it is.
+		return
+	end
 	local was = riding
 	riding = nil
 	if ok and good == true and typeof(at) == "CFrame" and type(uid) == "string" and uid == was then
@@ -442,7 +335,6 @@ function GetIn.spawn(uid: string): boolean
 		giveBack()
 	end
 	left = nil
-	away = nil
 	-- The town's copy of this car hides while you drive the real one.
 	local m = TownLife.take(uid)
 	if m then
@@ -588,6 +480,8 @@ end
 -- The buttons: phones get SPRINT/BOOST; everyone gets EXIT while in a car out in the world.
 
 local exitButton: GuiObject? = nil
+local leaveButton: GuiObject? = nil
+local photoHome = UDim2.new() -- where 📸 sits beside EXIT (it moves over for LEAVE RACE)
 local photoButton: GuiObject? = nil
 local boostButton: GuiObject? = nil
 local boostLabel: TextLabel? = nil
@@ -600,6 +494,7 @@ local RACE_BOTTOM = 15 -- the bottom of Race's raised side, from the screen's bo
 local BTN_DROP = 5 -- Race's raised side
 local EXIT_ROW_GAP = 10
 local EXIT_ROW_W = 92 + EXIT_ROW_GAP + 48
+local LEAVE_W = 150 -- LEAVE RACE, in EXIT's place (its right edge where EXIT's is)
 
 -- The HUD's UIScale (client/Hud's Root), waiting a while for it when `wait`.
 local function hudScaleOf(wait: boolean?): UIScale?
@@ -624,13 +519,20 @@ local function paintButtons()
 		driftButton.Visible = UserInputService.TouchEnabled and driving() and TownCamera.isWalking()
 		;(driftButton :: any).BackgroundColor3 = if driftOn then Color3.fromHex("#2ec5ff") else Color3.fromHex("#1b1f24")
 	end
+	local inCar = driving() and TownCamera.isWalking() and not TownCamera.isPaused()
+	local racing = inCar and RaceLock.active()
 	if exitButton then
-		exitButton.Visible = driving() and TownCamera.isWalking()
+		exitButton.Visible = inCar and not racing
+	end
+	if leaveButton then
+		leaveButton.Visible = racing
 	end
 	if photoButton then
-		photoButton.Visible = driving() and TownCamera.isWalking()
+		photoButton.Visible = inCar
+		-- Beside whichever of EXIT and LEAVE RACE shows.
+		photoButton.Position = if racing then photoHome - UDim2.fromOffset(LEAVE_W - 92, 0) else photoHome
 	end
-	if exitButton and exitButton.Visible then
+	if inCar then
 		placeExitRow()
 	end
 end
@@ -718,6 +620,44 @@ local function makeButtons()
 	end, { text = "EXIT", textSize = 18, textStroke = 0.6, stroke = 3, drop = BTN_DROP, soft = 4, dark = 0.3 })
 	shadow.Visible = false
 	exitButton = shadow
+	-- LEAVE RACE, in EXIT's place while racing (client/RaceLock): asks first, as the web does
+	-- before leaving a race (Confirm's askLeave), then the race ends its own way.
+	local leave = Ui.button({
+		Name = "LeaveRace",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.fromScale(1, 1),
+		Size = UDim2.fromOffset(LEAVE_W, 48),
+		Parent = row,
+	}, "red", function()
+		-- On its own screen over the HUD and these buttons, so the card's backdrop covers them all.
+		local over = gui.Parent and gui.Parent:FindFirstChild("LeaveRace") or Ui.new("ScreenGui", {
+			Name = "LeaveRace",
+			ResetOnSpawn = false,
+			IgnoreGuiInset = true,
+			DisplayOrder = 5,
+			ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+			Parent = gui.Parent,
+		})
+		if over:FindFirstChild("Confirm") then
+			return
+		end
+		Confirm.ask(over, {
+			pref = "askLeave",
+			icon = "🏁",
+			title = "Leave the race?",
+			ok = "Leave",
+			z = 60,
+			bodyHeight = 48,
+			body = function(b: Frame)
+				Ui.text({ Text = "You stop racing and keep your car.", Body = true, TextSize = 16, TextWrapped = true, TextColor3 = Ui.INK, ZIndex = 60, Size = UDim2.fromScale(1, 1), Parent = b })
+			end,
+			onOk = function()
+				RaceLock.leave()
+			end,
+		})
+	end, { text = "LEAVE RACE", textSize = 18, textStroke = 0.6, stroke = 3, drop = BTN_DROP, soft = 4, dark = 0.3 })
+	leave.Visible = false
+	leaveButton = leave
 
 	-- 📸 beside EXIT (the web's Cruise.tsx camera button while driving your own car): the menus
 	-- step aside, Roblox's own capture takes the view and offers to save it (client/ShotMode),
@@ -761,6 +701,7 @@ local function makeButtons()
 	end, { text = "📸", textSize = 24, radius = 14, stroke = 3, drop = BTN_DROP, soft = 4, dark = 0.3 })
 	photo.Visible = false
 	photoButton = photo
+	photoHome = photo.Position
 	hint = toast
 	placeExitRow = function()
 		local hudScale = hudScaleOf()
@@ -835,7 +776,7 @@ function GetIn.start()
 			-- (Roblox's own jump action claims Space, so it comes in "processed"; the car can't
 			-- jump anyway.)
 			spaceHeld = true
-		elseif input.KeyCode == Enum.KeyCode.E and not processed and driving() and TownCamera.isWalking() then
+		elseif input.KeyCode == Enum.KeyCode.E and not processed and driving() and TownCamera.isWalking() and not TownCamera.isPaused() then
 			task.spawn(GetIn.exit)
 		elseif input.KeyCode == Enum.KeyCode.V and not processed and GetIn.canCall() then
 			task.spawn(GetIn.call)
@@ -849,14 +790,20 @@ function GetIn.start()
 			spaceHeld = false
 		end
 	end)
-	RunService.RenderStepped:Connect(function(dt: number)
+	local wasPaused = TownCamera.isPaused()
+	RunService.RenderStepped:Connect(function()
 		stepPrompt()
-		stepAway(math.min(dt, 0.1))
 		local root = rootPart()
-		if left and not away and not driving() and root and (root.Position - left.at).Magnitude > GIVE_BACK then
+		if left and not driving() and root and (root.Position - left.at).Magnitude > GIVE_BACK then
 			giveBack()
 		end
+		-- Another screen took the camera or gave it back: EXIT hides or shows.
+		if TownCamera.isPaused() ~= wasPaused then
+			wasPaused = TownCamera.isPaused()
+			paintButtons()
+		end
 	end)
+	RaceLock.onChange(paintButtons)
 	paintButtons()
 end
 

@@ -15,6 +15,9 @@ local env = (getfenv(1) :: any)
 local Storefront = if env.game
 	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Storefront")) :: any
 	else (require :: any)("./Storefront")
+local Facades = if env.game
+	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Facades")) :: any
+	else (require :: any)("./Facades")
 
 local Downtown = {}
 
@@ -77,7 +80,7 @@ local function building(w: number, d: number, h: number, seed: number, winter: b
 	local tw, td = w, d
 	for k, tier in list do
 		local th = tier[2]
-		table.insert(out, { n = "Tower", s = "Block", u = 0, y = y + th / 2, v = 0, w = tw, h = th, d = td, c = wall, lod = "both", solid = true, win = true, shadow = true })
+		table.insert(out, { n = "Tower", s = "Block", u = 0, y = y + th / 2, v = 0, w = tw, h = th, d = td, c = wall, lod = "both", solid = true, win = true, shadow = true, seed = seed })
 		table.insert(out, { n = "Cornice", s = "Block", u = 0, y = y + th - 1.5, v = 0, w = tw + 3, h = 3, d = td + 3, c = if winter then "#eef2f5" else darker(wall, 0.78), lod = "both" })
 		-- Corner piers and a ledge every few floors, so the walls read as stone and steel.
 		local trim = darker(wall, 0.84)
@@ -86,7 +89,9 @@ local function building(w: number, d: number, h: number, seed: number, winter: b
 				table.insert(out, { n = "Pier", s = "Block", u = c[1] * (tw / 2 - 1), y = y + th / 2, v = c[2] * (td / 2 - 1), w = 3, h = th, d = 3, c = trim, lod = "near" })
 			end
 		end
-		local ledge = 42
+		-- (Every third floor, on the floor line between the windows: shared/Facades' rows.)
+		local _, storey = Facades.fit(th)
+		local ledge = storey * 3
 		local ly = y + ledge
 		while ly < y + th - 12 do
 			table.insert(out, { n = "Ledge", s = "Block", u = 0, y = ly, v = 0, w = tw + 1.2, h = 1.2, d = td + 1.2, c = trim, lod = "near" })

@@ -21,6 +21,7 @@ local Motion = require(script.Parent.Motion)
 local Ui = require(script.Parent.Ui)
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Trials = require(script.Parent.Trials) :: any
+local RacewayHud = require(script.Parent.RacewayHud) :: any
 
 local HubEvents = {}
 
@@ -206,6 +207,8 @@ local function setRaceBanner(text: string?, sub: string?)
 			end
 		end
 		raceBanner = shadow
+		-- Below the Raceway lap card when one is up (RacewayHud.layout keeps the stack apart).
+		RacewayHud.layout()
 		Motion.pop(shadow)
 	end
 	if raceLine then
