@@ -104,7 +104,9 @@ export function stretchGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   const rIn = r + 0.02
   const rOut = r + 0.04
   for (const zz of [wz, -wz]) for (const sd of SIDES) {
-    const x0 = wellX(S, zz, R) - 0.02
+    // In past the tyre's inner face (0.27): the body's top is lower than the tyre there, so a
+    // shorter arch left a sliver of tyre showing by the hood (Kegan, 2026-12-14).
+    const x0 = 0.258
     const x1 = 0.432
     const mid = (x0 + x1) / 2
     k.add('paint', slab(half(rIn, rOut, -0.21), x1 - x0), [sd * mid, r, zz], [0, Math.PI / 2, 0])
