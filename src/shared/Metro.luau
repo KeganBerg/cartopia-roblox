@@ -108,6 +108,36 @@ local HV_FROM = (function()
 end)()
 Metro.HIGHWAY_FROM, Metro.HIGHWAY_TO = HV_FROM, Metro.V0
 
+-- The suburbs round the city (shared/MetroEdge) are driven to: the highway's sides are open from
+-- here to the city (its slip roads and the roadside stop), and the city's walls have gates where
+-- these streets run out of it to the suburb street: { u, v, nu, nv } at the city ground's edge,
+-- (nu, nv) pointing out of the city.
+-- (The deck is laid in pieces of ~30 studs, HIGHWAY_SEG; its sides open from the first piece's
+-- start past 8,985.)
+Metro.HIGHWAY_SEG = (function()
+	local from, to = HV_FROM, Metro.V0 - Metro.EDGE + 2
+	return (to - from) / math.ceil((to - from) / 30)
+end)()
+Metro.EXIT_FROM = HV_FROM + math.ceil((8985 - HV_FROM) / Metro.HIGHWAY_SEG) * Metro.HIGHWAY_SEG
+Metro.GATE_HALF = 16 -- each gate's opening each side of its street's middle line
+Metro.GATES = (function()
+	local u0, u1 = Metro.U0 - Metro.EDGE, Metro.U1 + Metro.EDGE
+	local v0, v1 = Metro.V0 - Metro.EDGE, Metro.V1 + Metro.EDGE
+	local sideV = { Metro.V0 + 3 * Metro.STEP, Metro.V0 + 6 * Metro.STEP }
+	local out = {
+		{ -1900, v0, 0, -1 },
+		{ 1900, v0, 0, -1 },
+		{ -1900, v1, 0, 1 },
+		{ 0, v1, 0, 1 },
+		{ 1900, v1, 0, 1 },
+	}
+	for _, v in sideV do
+		table.insert(out, { u0, v, -1, 0 })
+		table.insert(out, { u1, v, 1, 0 })
+	end
+	return out
+end)()
+
 -- The highway's road top at v (along its middle).
 function Metro.highwayY(v: number): number
 	local t = (v - HV_FROM) / (Metro.V0 - HV_FROM)
@@ -939,12 +969,39 @@ function Metro.fixed(season: string?): { Piece }
 			put({ n = "Edge", s = "Block", y = Metro.Y + 100, w = if alongU then len / n else 10, h = 200, d = if alongU then 10 else len / n, c = "#808080", solid = true, hidden = true }, cu, cv)
 		end
 	end
-	local gap = Metro.HIGHWAY_HALF
-	wall(u0, v0, -gap, v0)
-	wall(gap, v0, u1, v0)
-	wall(u0, v1, u1, v1)
-	wall(u0, v0, u0, v1)
-	wall(u1, v0, u1, v1)
+	-- Each side's wall, broken at the highway and at the gates out to the suburbs.
+	local G = Metro.GATE_HALF
+	local function side(ua: number, va: number, ub: number, vb: number, cuts: { number })
+		-- cuts: each opening's two ends, in pairs; the wall runs between the openings.
+		local alongU = math.abs(ub - ua) > math.abs(vb - va)
+		table.sort(cuts)
+		local ends = { if alongU then ua else va }
+		for _, c in cuts do
+			table.insert(ends, c)
+		end
+		table.insert(ends, if alongU then ub else vb)
+		for k = 1, #ends - 1, 2 do
+			local a, b = ends[k], ends[k + 1]
+			if b - a > 0.5 then
+				if alongU then
+					wall(a, va, b, vb)
+				else
+					wall(ua, a, ub, b)
+				end
+			end
+		end
+	end
+	local cuts: { [string]: { number } } = { front = { -Metro.HIGHWAY_HALF, Metro.HIGHWAY_HALF }, back = {}, left = {}, right = {} }
+	for _, g in Metro.GATES do
+		local key = if g[4] < 0 then "front" elseif g[4] > 0 then "back" elseif g[3] < 0 then "left" else "right"
+		local at = if g[3] == 0 then g[1] else g[2]
+		table.insert(cuts[key], at - G)
+		table.insert(cuts[key], at + G)
+	end
+	side(u0, v0, u1, v0, cuts.front)
+	side(u0, v1, u1, v1, cuts.back)
+	side(u0, v0, u0, v1, cuts.left)
+	side(u1, v0, u1, v1, cuts.right)
 	-- The highway: a deck from Highvale to the city's first street, rising gently, on pillars.
 	local SEG = 30
 	local from, to = Metro.HIGHWAY_FROM, Metro.V0 - Metro.EDGE + 2
@@ -966,11 +1023,15 @@ function Metro.fixed(season: string?): { Piece }
 		put({ n = "Deck", s = "Block", y = dy, w = Metro.HIGHWAY_HALF * 2, h = 2, d = len + 0.6, rx = rx, c = if winter then "#4a5056" else "#3d4247", m = "Asphalt", solid = true }, 0, dv)
 		local lv, ly = along(0.06)
 		put({ n = "Dash", s = "Block", y = ly, w = 0.5, h = 0.1, d = 12, rx = rx, c = paint }, 0, lv)
+		-- (Past EXIT_FROM its sides are open: the slip roads off to the suburbs and the roadside stop.)
+		local open = a > Metro.EXIT_FROM - 0.01
 		for _, side in { -1, 1 } do
-			local rv, ry = along(1.3)
-			put({ n = "Barrier", s = "Block", y = ry, w = 1.4, h = 2.6, d = len + 0.6, rx = rx, c = "#cfcfcf", m = "Concrete", solid = true }, side * (Metro.HIGHWAY_HALF - 0.7), rv)
-			local hv, hy = along(30)
-			put({ n = "Edge", s = "Block", y = hy, w = 2, h = 60, d = len + 0.6, rx = rx, c = "#808080", solid = true, hidden = true }, side * (Metro.HIGHWAY_HALF - 0.5), hv)
+			if not open then
+				local rv, ry = along(1.3)
+				put({ n = "Barrier", s = "Block", y = ry, w = 1.4, h = 2.6, d = len + 0.6, rx = rx, c = "#cfcfcf", m = "Concrete", solid = true }, side * (Metro.HIGHWAY_HALF - 0.7), rv)
+				local hv, hy = along(30)
+				put({ n = "Edge", s = "Block", y = hy, w = 2, h = 60, d = len + 0.6, rx = rx, c = "#808080", solid = true, hidden = true }, side * (Metro.HIGHWAY_HALF - 0.5), hv)
+			end
 			put({ n = "Line", s = "Block", y = ly, w = 0.5, h = 0.1, d = len, rx = rx, c = paint }, side * (Metro.KERB - 1), lv)
 		end
 		if k % 4 == 2 then
@@ -991,6 +1052,14 @@ function Metro.fixed(season: string?): { Piece }
 	end
 	put({ n = "Gantry", s = "Block", y = gy + 23.5, w = Metro.HIGHWAY_HALF * 2 + 4, h = 1.4, d = 1.4, c = "#78909c", m = "Metal" }, 0, gv)
 	put({ n = "CitySign", s = "Block", y = gy + 19, w = 34, h = 7, d = 0.6, c = "#1b5e20", text = Metro.NAME }, 0, gv - 1)
+	-- And one before the slip roads, a board over each side: the suburbs are off to the sides.
+	local ev = Metro.EXIT_FROM - 70
+	local ey = Metro.highwayY(ev)
+	for _, side in { -1, 1 } do
+		put({ n = "GantryLeg", s = "Block", y = ey + 12, w = 1.6, h = 24, d = 1.6, c = "#78909c", m = "Metal", solid = true }, side * (Metro.HIGHWAY_HALF - 2.2), ev)
+		put({ n = "ExitSign", s = "Block", y = ey + 19, w = 17, h = 6, d = 0.6, c = "#1b5e20", text = "SUBURBS EXIT" }, side * 10.5, ev - 1)
+	end
+	put({ n = "Gantry", s = "Block", y = ey + 23.5, w = Metro.HIGHWAY_HALF * 2 - 2, h = 1.4, d = 1.4, c = "#78909c", m = "Metal" }, 0, ev)
 	return out
 end
 

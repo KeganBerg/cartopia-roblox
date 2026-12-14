@@ -14,15 +14,24 @@
 --   down to the world's edge level (-3) at the world's edge, where shared/Landscape's ground meets it.
 -- The highway's valley stays open: the ground beside the deck lies just under it.
 --
--- Nobody walks or drives out here (the city's and highway's invisible walls stop them), so there
--- are no roads to drive: the street is Terrain asphalt to look at. Plain arithmetic, so the tests
--- and preview tools can use it:
+-- It's driven: gates in the city's walls (Metro.GATES) lead out along short streets to the suburb
+-- street, which runs right round the city and, in front, on into the highway on both sides (its
+-- slip roads: the highway's sides are open from Metro.EXIT_FROM to the city). Off those slip roads
+-- is the roadside stop, its shops facing the highway, and at each of the street's four corners a
+-- park (playground and pond, skate park, mini golf, gardens). An invisible wall (WALL) past the
+-- houses' back yards keeps players off the hills. Plain arithmetic, so the tests and preview tools
+-- can use it:
 --   MetroEdge.inside(x, z)        the Terrain's ground here is this module's (server/Landscape)
 --   MetroEdge.sample(x, z)        the ground's height (and facts for its material)
 --   MetroEdge.material(...)       what the ground's top is made of
 --   MetroEdge.trees(season)       the hills' forest, in shared/Landscape.trees' shape (server-built)
 --   MetroEdge.props()             houses, shops, yard trees, mailboxes, lamps (client/CityProps)
 --   MetroEdge.lots()              every building's footprint (far copies, tests)
+--   MetroEdge.parks()             the corner parks: their models and name signs
+--   MetroEdge.reachable(x, z)     inside the drivable suburbs (not the city itself)
+--   MetroEdge.roadside(x, z)      in the roadside stop (part of the suburbs)
+--   MetroEdge.fixed(season)       the outer wall and the parks' name signs (client/Metro)
+--   MetroEdge.fallen(x, y, z)     for client/LandCatch: well under the suburbs' ground
 
 local function shared(name: string): any
 	local env = (getfenv(1) :: any)
@@ -42,11 +51,14 @@ MetroEdge.Y = Metro.Y - 0.5 -- the suburbs' level, just under the city's streets
 MetroEdge.STREET = 150 -- the suburb street's middle, out from the city's ground
 MetroEdge.STREET_HALF = 11 -- its asphalt each side of the middle
 MetroEdge.WALK = 16 -- its sidewalks reach this far from the middle
-MetroEdge.GAP = 130 -- the street stops this far each side of the highway (a turning circle)
+MetroEdge.GAP = 130 -- in front, no houses this far each side of the highway (its slip roads)
+MetroEdge.WALL = 245 -- the invisible wall round the suburbs, out from the city's ground
+MetroEdge.FRONTAGE = 54 -- the roadside stop's frontage roads' middles, out from the highway's
+MetroEdge.ROADSIDE_U = 215 -- the roadside stop reaches this far each side of the highway's middle
 MetroEdge.EDGE_Y = -3 -- the ground at the world's edge (shared/Landscape's EDGE_Y)
 MetroEdge.RIM_Y = -22 -- the ground at the rim, just over the far land pressed down under it (-30)
 MetroEdge.HILLS = 250 -- the hills start rising this far from the city's ground (and past the shops)
-MetroEdge.SHOPS_FROM = 8950 -- the first shop's near end (along the highway, past the world's edge)
+MetroEdge.SHOPS_FROM = 9012 -- the first shop's near end (along the highway, past the world's edge)
 MetroEdge.SHOPS_U = 150 -- the roadside shops' fronts' line, each side of the highway's middle
 
 local U0, U1 = Metro.U0 - Metro.EDGE, Metro.U1 + Metro.EDGE
@@ -130,15 +142,42 @@ end
 
 -- ---- The suburb street ------------------------------------------------------------------------
 
+-- The gates' streets out of the city (Metro.GATES), in the city's frame: { along-axis is u?, at,
+-- outward sign }.
+local GATES = {}
+for _, g in Metro.GATES do
+	table.insert(GATES, { alongU = g[3] == 0, at = if g[3] == 0 then g[1] else g[2], out = if g[3] == 0 then g[4] else g[3] })
+end
+MetroEdge.GATES = GATES
+
+-- How far (u, v) is from a gate street's middle (one runs straight out of each gate to the suburb
+-- street), and huge away from them.
+local function gateDist(u: number, v: number): number
+	local best = math.huge
+	for _, g in GATES do
+		local along = if g.alongU then u else v
+		local out = if g.alongU then (if g.out < 0 then V0 - v else v - V1) else (if g.out < 0 then U0 - u else u - U1)
+		if out > -1 and out < S + 2 then
+			best = math.min(best, math.abs(along - g.at))
+		end
+	end
+	return best
+end
+
 -- How far (u, v) is from the suburb street's middle: a loop STREET out from the city's ground,
--- round at the corners, open across the highway's valley in front.
+-- round at the corners; in front it runs on across the highway's valley into the highway's sides
+-- (no street under its deck), and the gate streets join it.
 local function streetDist(u: number, v: number, d: number): number
 	local across = math.abs(d - S)
-	if v < V0 and u > U0 and u < U1 and math.abs(u) < MetroEdge.GAP then
-		-- In front, the gap the highway comes through: the street's two ends.
-		return math.sqrt((MetroEdge.GAP - math.abs(u)) ^ 2 + across * across)
+	if v < V0 and math.abs(u) < Metro.HIGHWAY_HALF then
+		across = math.huge
 	end
-	return across
+	-- The roadside stop's frontage roads, beside the highway from the exits to the suburb street.
+	local au = math.abs(u)
+	if au > Metro.HIGHWAY_HALF and v > Metro.EXIT_FROM + 12 and v < V0 - S then
+		across = math.min(across, math.abs(au - MetroEdge.FRONTAGE))
+	end
+	return math.min(across, gateDist(u, v))
 end
 
 -- ---- Lots (houses and shops) ------------------------------------------------------------------
@@ -288,6 +327,10 @@ function MetroEdge.lots(): { Lot }
 				if si == 1 and (math.abs(u) < MetroEdge.GAP + half + 20 or (not inner and math.abs(u) < MetroEdge.SHOPS_U + 90)) then
 					continue
 				end
+				-- Nor across a gate's street (the inner row stands between the city and the suburb street).
+				if inner and gateDist(u, v) < half + MetroEdge.WALK + 6 then
+					continue
+				end
 				local fu, fv = if inner then nu else -nu, if inner then nv else -nv
 				place(kind, u, v, fu, fv, false, seed)
 			end
@@ -301,7 +344,7 @@ function MetroEdge.lots(): { Lot }
 			local k = KINDS[kind]
 			local half = math.max(-k[1], k[2])
 			local mid = v + half
-			v = mid + half + 16
+			v = mid + half + 11
 			seed += 1
 			place(kind, side * (MetroEdge.SHOPS_U + math.max(-k[3], k[4])), mid, -side, 0, true, seed + i)
 		end
@@ -379,10 +422,15 @@ function MetroEdge.sample(x: number, z: number): { h: number, road: number, lake
 	local dh = hwyDist(u, v)
 	-- The suburbs' level; beside the highway, just under its deck, rising to it.
 	local h = MetroEdge.Y
+	-- Past EXIT_FROM the highway's sides are open: there the ground meets its deck's edge (the slip
+	-- roads drive straight off it) and climbs gently to the suburbs' level (still under the deck).
+	local exits = smooth(Metro.EXIT_FROM - 30, Metro.EXIT_FROM, v)
 	if dh < 260 then
 		local hy = Metro.highwayY(math.clamp(v, Metro.HIGHWAY_FROM, Metro.V0))
 		local beside = hy - lerp(2.6, 1.2, smooth(Metro.HIGHWAY_HALF, Metro.HIGHWAY_HALF + 10, dh))
-		h = lerp(beside, h, smooth(Metro.HIGHWAY_HALF + 10, 110, dh))
+		local walled = lerp(beside, h, smooth(Metro.HIGHWAY_HALF + 10, 110, dh))
+		local level = if dh < Metro.HIGHWAY_HALF then hy - 2.6 else lerp(hy - 0.15, h, smooth(Metro.HIGHWAY_HALF + 2, 120, dh))
+		h = lerp(walled, level, exits)
 	end
 	-- The hills, past the suburbs and away from the highway, lower in front of the city.
 	local open = MetroEdge.open(d, dh, v)
@@ -399,8 +447,24 @@ function MetroEdge.sample(x: number, z: number): { h: number, road: number, lake
 	-- Down to the rim, where the far land (pressed down under all this) carries on.
 	h = lerp(h, MetroEdge.RIM_Y, smooth(OUT - 300, OUT - 5, d))
 	-- And to the world's edge level at the world's edge, where shared/Landscape's ground meets it.
-	h = lerp(MetroEdge.EDGE_Y, h, smooth(0, 90, edgeDist(x, z)))
+	-- (Narrower by the roadside stop, whose first forecourts come within 70 of the world's edge.)
+	h = lerp(MetroEdge.EDGE_Y, h, smooth(0, lerp(90, 50, exits * (1 - smooth(260, 300, dh))), edgeDist(x, z)))
 	return { h = h, road = streetDist(u, v, d), lake = 9, yard = nil }
+end
+
+-- On one of the corner parks' paths (3.5 each side of its middle)?
+local function onParkPath(u: number, v: number): boolean
+	for _, park in MetroEdge.parks() do
+		for _, ln in park.paths do
+			local du, dv = ln[3] - ln[1], ln[4] - ln[2]
+			local t = math.clamp(((u - ln[1]) * du + (v - ln[2]) * dv) / (du * du + dv * dv), 0, 1)
+			local eu, ev = ln[1] + du * t - u, ln[2] + dv * t - v
+			if eu * eu + ev * ev < 3.5 * 3.5 then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 -- What the ground's top at (x, z) is made of (shared/Landscape.material's names).
@@ -414,7 +478,10 @@ function MetroEdge.material(x: number, z: number, s: { h: number, road: number }
 	end
 	local u, v = Metro.toCity(x, z)
 	local d = boxDist(u, v)
-	if d < S + 120 and paved(u, v) then
+	if (d < S + 120 or (v < V0 and math.abs(u) < MetroEdge.ROADSIDE_U)) and paved(u, v) then
+		return "Pavement"
+	end
+	if d < S - MetroEdge.WALK and onParkPath(u, v) then
 		return "Pavement"
 	end
 	if slope > 1 or (slope > 0.75 and s.h > 90) then
@@ -507,8 +574,29 @@ function MetroEdge.props(): { { [string]: any } }
 		table.insert(out, { name = name, x = x, y = MetroEdge.sample(x, z).h, z = z, yaw = yaw, seed = seed, scale = scale, reach = reach })
 	end
 	for _, l in MetroEdge.lots() do
-		table.insert(out, { name = l.name, x = l.x, y = l.y, z = l.z, yaw = l.yaw, seed = l.seed, scale = 1, reach = if l.shop then 900 else 540 })
+		-- (box: its main walls, solid, so cars stop at them: { x, z, width, depth, top } in the model's frame.)
+		table.insert(out, { name = l.name, x = l.x, y = l.y, z = l.z, yaw = l.yaw, seed = l.seed, scale = 1, reach = if l.shop then 900 else 540, box = MetroEdge.CORE[l.kind] })
 		if l.shop then
+			-- Cars parked nose in along its forecourt (not at the gas station's pumps), and a lamp at
+			-- its corner by the frontage road.
+			local au, av = l.fv, -l.fu
+			local k = 0
+			for row, b in if l.kind == "gas" then {} else { l.deep + 14, l.deep + 32 } do
+				local a = -l.along + 6
+				while a < l.along - 5 do
+					k += 1
+					if hash(l.seed, k, 433) < 0.7 then
+						local cu, cv = l.u + au * a + l.fu * b, l.v + av * a + l.fv * b
+						-- (The first row nose in to the shop, the second backing onto it.)
+						local wx, wz = dirWorld(if row == 1 then -l.fu else l.fu, if row == 1 then -l.fv else l.fv)
+						add("car", cu, cv, math.atan2(wx, wz), l.seed * 13 + k, 1, 500)
+					end
+					a += 10
+				end
+			end
+			local lu, lv = l.u + au * (l.along + 4) + l.fu * (l.deep + 44), l.v + av * (l.along + 4) + l.fv * (l.deep + 44)
+			local wx, wz = dirWorld(l.fu, l.fv)
+			add("prop:lamp", lu, lv, math.atan2(wx, wz), l.seed, 1, 400)
 			continue
 		end
 		-- (a: along the street, b: out of the lot's front, in the city's frame)
@@ -538,13 +626,203 @@ function MetroEdge.props(): { { [string]: any } }
 		while t < sd[5] - 20 do
 			local u = sd[1] + sd[3] * t + sd[6] * (MetroEdge.STREET_HALF + 2)
 			local v = sd[2] + sd[4] * t + sd[7] * (MetroEdge.STREET_HALF + 2)
-			if not (si == 1 and math.abs(u) < MetroEdge.GAP + 10) then
+			-- (None under the highway's deck nor in a gate street's mouth.)
+			if not (si == 1 and math.abs(u) < Metro.HIGHWAY_HALF + 12) and gateDist(u, v) > MetroEdge.WALK + 4 then
 				-- (Facing the street: away from the city.)
 				local wx, wz = dirWorld(-sd[6], -sd[7])
 				add("prop:lamp", u, v, math.atan2(wx, wz), si * 1000 + t, 1, 400)
 			end
 			t += 110
 		end
+	end
+	-- The corner parks' models, benches and trees.
+	for _, park in MetroEdge.parks() do
+		for _, it in park.items do
+			table.insert(out, { name = it.name, x = it.x, y = it.y, z = it.z, yaw = it.yaw, seed = it.seed, scale = it.scale, reach = it.reach, box = it.box })
+		end
+	end
+	return out
+end
+
+-- ---- The corner parks -------------------------------------------------------------------------
+
+-- At each corner of the suburb street, between it and the city: a park, its biggest model in the
+-- middle, two more either side, benches and trees, and its name on a sign by the street.
+-- Placed { m model, a, b, t turn } with a, b out from the city ground's corner (along u, along v), and
+-- turn: "d" faces the street across the corner, "u" / "v" faces out along u / v.
+local PARKS: { any } = {
+	{ name = "MAPLE PARK", corner = { -1, -1 }, items = { { m = "playground@1", a = 55, b = 55, t = "d" }, { m = "pond@1", a = 100, b = 8, t = "u" }, { m = "picnic@1", a = 10, b = 100, t = "v" }, { m = "picnic@1", a = 26, b = 104, t = "v" } } },
+	{ name = "RIDGE SKATE PARK", corner = { 1, -1 }, items = { { m = "skatepark@1", a = 55, b = 55, t = "d" }, { m = "court@1", a = 100, b = 4, t = "u" }, { m = "hotdog@1", a = 8, b = 100, t = "v" } } },
+	{ name = "SUNNY MINI GOLF", corner = { 1, 1 }, items = { { m = "minigolf@1", a = 55, b = 55, t = "d" }, { m = "icecream@1", a = 97, b = 4, t = "u" }, { m = "flowers@1", a = 8, b = 100, t = "v" }, { m = "flowers@1", a = 24, b = 104, t = "v" } } },
+	{ name = "WILLOW GARDENS", corner = { -1, 1 }, items = { { m = "garden@1", a = 55, b = 55, t = "d" }, { m = "gazebo@1", a = 100, b = 6, t = "u" }, { m = "fountain@1", a = 6, b = 100, t = "v" } } },
+}
+MetroEdge.PARK_NAMES = {}
+for _, p in PARKS do
+	table.insert(MetroEdge.PARK_NAMES, p.name)
+end
+-- The solid parts of the park models cars stop at (the rest, the gazebo too, you walk through):
+-- { x, z, width, depth, top } in the model's frame.
+local PARK_SOLID: { [string]: { number } } = {
+	["fountain@1"] = { 0, 0, 18, 18, 3 },
+	["icecream@1"] = { 0, -1, 16.4, 14.4, 13 },
+	["hotdog@1"] = { 1.4, 0, 10.8, 6, 6.7 },
+}
+export type Park = { name: string, u: number, v: number, x: number, z: number, cu: number, cv: number, items: { { [string]: any } }, paths: { { number } } }
+local parkList: { Park }? = nil
+
+function MetroEdge.parks(): { Park }
+	if parkList then
+		return parkList
+	end
+	local out: { Park } = {}
+	for pi, p in PARKS do
+		local su, sv = p.corner[1], p.corner[2]
+		local cu, cv = if su < 0 then U0 else U1, if sv < 0 then V0 else V1
+		local items = {}
+		local function add(name: string, a: number, b: number, fu: number, fv: number, seed: number, scale: number, reach: number, box: { number }?)
+			local u, v = cu + su * a, cv + sv * b
+			local x, z = Metro.toWorld(u, v)
+			local wx, wz = dirWorld(fu, fv)
+			table.insert(items, { name = name, u = u, v = v, x = x, z = z, y = MetroEdge.sample(x, z).h, yaw = math.atan2(wx, wz), seed = seed, scale = scale, reach = reach, box = box })
+		end
+		for k, it in p.items do
+			local fu, fv = if it.t == "v" then 0 else su, if it.t == "u" then 0 else sv
+			add(it.m, it.a, it.b, fu, fv, pi * 100 + k, 1, 700, PARK_SOLID[it.m])
+		end
+		-- Paved paths from its sign by the street to the middle, and on to the other two; lamps and
+		-- benches beside them, flower beds by the sign, bushes and trees round the edge.
+		local SIGN = (S - MetroEdge.WALK - 9) / math.sqrt(2)
+		local paths = { { SIGN, SIGN, p.items[1].a, p.items[1].b } }
+		for k = 2, 3 do
+			table.insert(paths, { p.items[1].a, p.items[1].b, p.items[k].a, p.items[k].b })
+		end
+		for k, ln in paths do
+			-- (Beside each path, halfway along: a lamp one side and a bench the other, facing it.)
+			local da, db = ln[3] - ln[1], ln[4] - ln[2]
+			local len = math.sqrt(da * da + db * db)
+			local na, nb = -db / len, da / len
+			local t = if k == 1 then 0.35 else 0.62
+			local ma, mb = ln[1] + da * t, ln[2] + db * t
+			add("prop:lamp", ma + na * 6, mb + nb * 6, -na * su, -nb * sv, pi * 100 + 10 + k, 1, 400, nil)
+			add("bench@1", ma - na * 7, mb - nb * 7, na * su, nb * sv, pi * 100 + 20 + k, 1, 360, nil)
+		end
+		for k, side in { -1, 1 } do
+			add("flowers@1", SIGN - 8 + side * 13, SIGN - 8 - side * 13, su, sv, pi * 100 + 30 + k, 0.8, 360, nil)
+		end
+		for k, ab in { { 30, 104 }, { 104, 30 }, { 12, 50 }, { 50, 12 } } do
+			add("bush@1", ab[1], ab[2], su, sv, pi * 100 + 35 + k, 0.8 + 0.3 * hash(pi, k, 432), 360, nil)
+		end
+		for k, ab in { { 18, 18 }, { 96, 62 }, { 62, 96 }, { 116, 44 }, { 44, 116 }, { 10, 76 }, { 76, 10 }, { 34, 4 }, { 4, 34 } } do
+			local seed = pi * 100 + 40 + k
+			add(if hash(seed, 1, 431) < 0.3 then "pine@1" else "tree@1", ab[1], ab[2], 0, 1, seed, 1.15 + 0.4 * hash(seed, 0, 431), 700, nil)
+		end
+		local pathsUV = {}
+		for _, ln in paths do
+			table.insert(pathsUV, { cu + su * ln[1], cv + sv * ln[2], cu + su * ln[3], cv + sv * ln[4] })
+		end
+		local mu, mv = cu + su * 55, cv + sv * 55
+		local mx, mz = Metro.toWorld(mu, mv)
+		table.insert(out, { name = p.name, u = mu, v = mv, x = mx, z = mz, cu = su, cv = sv, items = items, paths = pathsUV })
+	end
+	parkList = out
+	return out
+end
+
+-- ---- Where players can go ---------------------------------------------------------------------
+
+-- Inside the drivable suburbs (not the city's own ground, not the highway's deck)?
+function MetroEdge.reachable(x: number, z: number): boolean
+	local u, v = Metro.toCity(x, z)
+	local d = boxDist(u, v)
+	if d <= 0 then
+		return false
+	end
+	if v < V0 and math.abs(u) < MetroEdge.ROADSIDE_U then
+		return math.abs(u) > Metro.HIGHWAY_HALF and v > Metro.EXIT_FROM
+	end
+	return d < MetroEdge.WALL
+end
+
+-- In the roadside stop, by the highway before the suburb street?
+function MetroEdge.roadside(x: number, z: number): boolean
+	local u, v = Metro.toCity(x, z)
+	return math.abs(u) > Metro.HIGHWAY_HALF and math.abs(u) < MetroEdge.ROADSIDE_U and v > Metro.EXIT_FROM and v < V0 - S - MetroEdge.WALK
+end
+
+-- Well under the suburbs' ground (fell through, or the Terrain hasn't streamed in yet): true, with
+-- where to stand (the ground's height, here).
+function MetroEdge.fallen(x: number, y: number, z: number): (boolean, number?)
+	if y < -400 or not MetroEdge.reachable(x, z) then
+		return false, nil
+	end
+	local g = MetroEdge.sample(x, z).h
+	if y < g - 8 then
+		return true, g
+	end
+	return false, nil
+end
+
+-- The invisible wall round the suburbs and the parks' name signs, in Metro.fixed's shape (world
+-- space, built by client/Metro with the city's own).
+function MetroEdge.fixed(season: string?): { { [string]: any } }
+	local out = {}
+	local W, RU, HALF = MetroEdge.WALL, MetroEdge.ROADSIDE_U, Metro.HIGHWAY_HALF
+	local function put(p: { [string]: any }, u: number, v: number, turn: number)
+		p.x, p.z = Metro.toWorld(u, v)
+		p.ry = turn + Metro.YAW
+		table.insert(out, p)
+	end
+	local function wall(ua: number, va: number, ub: number, vb: number)
+		local du, dv = ub - ua, vb - va
+		local len = math.sqrt(du * du + dv * dv)
+		if len < 0.5 then
+			return
+		end
+		local n = math.ceil(len / 2000)
+		for k = 0, n - 1 do
+			local f = (k + 0.5) / n
+			-- (Long walls run along their own z; a little longer than their stretch, so the joins close.)
+			put({ n = "Edge", s = "Block", y = Metro.Y + 60, w = 10, h = 260, d = len / n + 6, c = "#808080", solid = true, hidden = true }, ua + du * f, va + dv * f, math.atan2(du, dv))
+		end
+	end
+	-- Round the city's ground at WALL, rounded at the corners, broken in front for the roadside stop.
+	local pts: { { number } } = {}
+	local function arc(cu: number, cv: number, a0: number, a1: number)
+		for k = 0, 12 do
+			local a = a0 + (a1 - a0) * k / 12
+			table.insert(pts, { cu + W * math.cos(a), cv + W * math.sin(a) })
+		end
+	end
+	table.insert(pts, { RU, V0 - W })
+	arc(U1, V0, -math.pi / 2, 0)
+	arc(U1, V1, 0, math.pi / 2)
+	arc(U0, V1, math.pi / 2, math.pi)
+	arc(U0, V0, math.pi, 3 * math.pi / 2)
+	table.insert(pts, { -RU, V0 - W })
+	for k = 1, #pts - 1 do
+		wall(pts[k][1], pts[k][2], pts[k + 1][1], pts[k + 1][2])
+	end
+	-- The roadside stop's sides and end, closing on the highway's own walls before the exits.
+	for _, side in { -1, 1 } do
+		wall(side * RU, V0 - W, side * RU, Metro.EXIT_FROM)
+		wall(side * RU, Metro.EXIT_FROM, side * (HALF + 0.5), Metro.EXIT_FROM)
+		wall(side * (HALF + 5.5), Metro.EXIT_FROM - 45, side * (HALF + 5.5), Metro.EXIT_FROM)
+	end
+	-- The parks' name signs, by the suburb street across each corner.
+	local winter = season == "winter"
+	for _, p in MetroEdge.parks() do
+		local su, sv = p.cu, p.cv
+		local cu, cv = if su < 0 then U0 else U1, if sv < 0 then V0 else V1
+		local a = (S - MetroEdge.WALK - 9) / math.sqrt(2)
+		local u, v = cu + su * a, cv + sv * a
+		-- (Its face, the board's front (-z), toward the street.)
+		local turn = math.atan2(-su, -sv)
+		local au, av = math.cos(turn), -math.sin(turn)
+		local base = MetroEdge.sample(Metro.toWorld(u, v)).h
+		for _, k in { -1, 1 } do
+			put({ n = "SignPost", s = "Block", y = base + 3.5, w = 0.8, h = 7, d = 0.8, c = "#4e342e", m = "Wood", solid = true }, u + au * k * 7.5, v + av * k * 7.5, turn)
+		end
+		put({ n = "ParkSign", s = "Block", y = base + 5.2, w = 17, h = 3.6, d = 0.6, c = if winter then "#2e5d32" else "#2e7d32", m = "Wood", text = p.name }, u, v, turn)
 	end
 	return out
 end
