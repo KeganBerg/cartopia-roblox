@@ -577,7 +577,14 @@ function Roll.open(ctx: any): Instance
 	})
 	local bestText = Ui.text({ Name = "Best", Text = "", Body = true, TextSize = 13, TextColor3 = Ui.MUTED, LayoutOrder = 14, Size = UDim2.new(1, 0, 0, 18), Parent = list })
 
+	-- Redrawn only when the board changed (refresh runs every 10 s, also while scrolled down to it).
+	local boardSeen: string? = nil
 	local function drawBoard(rows: { any }?)
+		local key = HttpService:JSONEncode(rows or {})
+		if key == boardSeen then
+			return
+		end
+		boardSeen = key
 		for _, c in boardCard:GetChildren() do
 			if c:IsA("TextLabel") or c:IsA("Frame") then
 				c:Destroy()
@@ -1224,10 +1231,8 @@ function Roll.open(ctx: any): Instance
 		end
 		rolling = true
 		setResult(nil)
-		-- The reel is at the top: bring it into view (they may have scrolled down to the potions).
-		if list.CanvasPosition.Y > 0 then
-			list.CanvasPosition = Vector2.new(0, 0)
-		end
+		-- The view stays wherever the player scrolled it (Kegan, 2026-12-14: with Auto on, every
+		-- roll jumped back to the top and he couldn't reach the potions). Never move it here.
 		-- The coin counter stays still until the reveal (a duplicate's refund gave the pull away).
 		Juice.holdMoney()
 		local ok, got = Remote.social("roll", "all", true)
