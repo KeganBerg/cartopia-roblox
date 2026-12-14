@@ -27,6 +27,11 @@ local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
 local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
 local WorldLife = require(script.Parent:WaitForChild("WorldLife")) :: any
+local Crashes = require(script.Parent:WaitForChild("Crashes")) :: any
+local CarDrive = require(script.Parent:WaitForChild("CarDrive")) :: any
+local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
+local Emergency = require(script.Parent:WaitForChild("Emergency"))
+local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
 
 type District = CityStreets.District
 
@@ -61,7 +66,8 @@ type Walker = {
 	z: number,
 	heading: number,
 	path: { { number } }, -- points still to walk to, in the district's frame
-	state: "walk" | "wait" | "inside" | "gone",
+	-- (fly .. off: knocked over by the player's car, see "Knocked over" below)
+	state: "walk" | "wait" | "inside" | "gone" | "fly" | "down" | "rise" | "stand" | "off",
 	timer: number,
 	speed: number,
 	stride: number,
@@ -71,6 +77,16 @@ type Walker = {
 	fade: number, -- 0 seen .. 1 gone (going in or out of a door)
 	paused: boolean, -- stopped on the road for a car
 	shown: boolean,
+	bones: { CFrame }?, -- its bones as last drawn
+	-- Knocked over: its ragdoll, the ambulance's call for it, and in world space where it stands
+	-- once up (feet, facing) and where it's walking off to. timer counts each stage.
+	rag: Ragdoll.Ragdoll?,
+	call: Emergency.Call?,
+	base: CFrame?,
+	goal: Vector3?,
+	led: boolean,
+	from: { CFrame }?,
+	temp: boolean?, -- a motorcyclist thrown off their bike (client/WorldLife): gone for good after
 }
 
 local walkers: { Walker } = {}
@@ -328,6 +344,13 @@ local function makeWalker(n: number): Walker
 		fade = 0,
 		paused = false,
 		shown = true,
+		bones = nil,
+		rag = nil,
+		call = nil,
+		base = nil,
+		goal = nil,
+		led = false,
+		from = nil,
 	}
 end
 
@@ -470,7 +493,7 @@ local function draw(w: Walker, eye: Vector3, list: { BasePart }, cfs: { CFrame }
 	end
 	local idle = if w.state == "wait" then math.sin(w.timer * 0.7 + w.stride) * 0.35 else 0
 	local base = CFrame.new(at) * CFrame.Angles(0, d.yaw + w.heading, 0)
-	TownLife.pose(w.fig, base, {
+	w.bones = TownLife.pose(w.fig, base, {
 		hip = TownLife.LEG + bob,
 		lean = lean,
 		twist = swing * 0.12,
@@ -598,6 +621,327 @@ end
 
 -- Brings the cities' sidewalks and lights to life: returns a function that moves everything on by
 -- dt seconds for a camera at `eye`, at server time `now`.
+---------------------------------------------------------------------------------------------------
+-- Knocked over (Kegan, 2026-12-14): someone the player's car runs into goes limp and tumbles
+-- (client/Ragdoll), and lies where they land. The ambulance comes from the hospital
+-- (client/Emergency, client/WorldLife) and parks by them; its paramedic hops out of the back,
+-- kneels by them, helps them up, and they walk to the ambulance together and climb in. If the
+-- ambulance is busy with someone else, they get up on their own after a while, dust themselves
+-- off and walk away. Nobody's hurt: it's all cartoon tumbles.
+--
+-- fly: tumbling; down: lying still; rise: getting up; stand: on their feet; off: walking (to the
+-- ambulance, or away), fading out at the end.
+
+type Pose = { hip: number, lean: number, twist: number, nod: number, look: number, legs: { { number } }, arms: { CFrame } }
+
+local HIT_SPEED = 4 -- studs a second: a car slower than this just nudges past
+local LIE_ALONE = 7 -- seconds lying there when no ambulance is coming
+local RISE = 0.9 -- seconds to get up
+local MEDIC_SPEED = 7
+
+-- A figure's standing (or walking: phase s, 0 when still) pose.
+local function standPose(s: number, moving: boolean): Pose
+	local swing = if moving then math.sin(s) * 0.55 else 0
+	local legs, arms = {}, {}
+	for k, sd in { -1, 1 } do
+		legs[k] = { swing * sd, if moving then math.max(0, math.cos(s) * sd) * 0.55 else 0 }
+		arms[k] = CFrame.Angles(-swing * sd * 0.8, 0, 0) * CFrame.Angles(0, 0, sd * 0.1)
+	end
+	return { hip = TownLife.LEG + (if moving then math.abs(math.cos(s)) * 0.025 else 0), lean = if moving then 0.05 else 0, twist = swing * 0.12, nod = 0, look = 0, legs = legs, arms = arms }
+end
+
+-- Down on one knee, reaching forward (the paramedic by someone lying there).
+local function kneelPose(): Pose
+	return {
+		hip = TownLife.LEG * 0.55,
+		lean = 0.45,
+		twist = 0,
+		nod = 0.3,
+		look = 0,
+		legs = { { -1.45, 1.6 }, { -0.25, 2.2 } },
+		arms = { CFrame.Angles(-1.1, 0, 0) * CFrame.Angles(0, 0, -0.1), CFrame.Angles(-0.9, 0, 0) * CFrame.Angles(0, 0, 0.1) },
+	}
+end
+
+-- How high the ground is at world (x, z): the street, or the sidewalk's top.
+local function groundAt(x: number, z: number, fallback: number): number
+	local d = CityStreets.at(x, z, 60)
+	if not d then
+		return fallback
+	end
+	local lx, lz = CityStreets.toLocal(d, x, z)
+	return d.y + (if onRoad(d, lx, lz) then 0 else d.walk)
+end
+
+local function fadeFig(fig: any, t: number)
+	for _, b in fig.bits do
+		b.part.Transparency = t
+	end
+end
+
+-- The paramedic: one figure, in green with a cap, out of the ambulance's back doors.
+type Medic = { fig: any, state: "off" | "out" | "kneel" | "help" | "back", at: Vector3, heading: number, stride: number, timer: number, fade: number, patient: Walker?, call: Emergency.Call? }
+local medic: Medic? = nil
+
+local function makeMedic(): Medic
+	local p = TownLife.person("paramedic:city", "", { 0, 0 })
+	p.type = "walker"
+	p.colors.shirt = "#fafafa"
+	p.colors.pants = "#263238"
+	p.look.top = "jacket"
+	p.look.coat = "#2e7d32"
+	p.look.hair = "cap"
+	p.look.hat = "#2e7d32"
+	p.look.shorts = false
+	p.look.shoes = "#212121"
+	local folder = workspace:FindFirstChild("CityPeople") or (function()
+		local f = Instance.new("Folder")
+		f.Name = "CityPeople"
+		f.Parent = workspace
+		return f
+	end)()
+	local fig = TownLife.figure(p, folder)
+	for _, x in fig.model:GetDescendants() do
+		if x:IsA("BasePart") then
+			x.CanCollide = false
+			x.CanTouch = false
+			x.CanQuery = false
+		end
+	end
+	return { fig = fig, state = "off", at = Vector3.zero, heading = 0, stride = 0, timer = 0, fade = 1, patient = nil, call = nil }
+end
+
+-- Knocks walker w flying: the car's at `car` moving at `vel`.
+local function knockOver(w: Walker, wx: number, wz: number, car: Vector3, vel: Vector3, rng: Random)
+	local bones = w.bones
+	if not bones then
+		return
+	end
+	local speed = vel.Magnitude
+	local away = Vector3.new(wx - car.X, 0, wz - car.Z)
+	away = if away.Magnitude > 0.1 then away.Unit else vel.Unit
+	-- Carried on the way the car's going, thrown a little to the side it was hit on, and up.
+	local v = vel * 0.95 + away * (3 + speed * 0.25) + Vector3.new(0, math.min(9 + speed * 0.38, 46), 0)
+	local axis = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-0.4, 0.4), rng:NextNumber(-1, 1))
+	axis = if axis.Magnitude > 0.1 then axis.Unit else Vector3.xAxis
+	w.rag = Ragdoll.knock(w.fig, bones, v, axis * math.min(2 + speed * 0.09, 9))
+	w.state = "fly"
+	w.timer = 0
+	w.paused = false
+	w.door = nil
+	w.call = nil
+	w.led = false
+	setFade(w, 0)
+	CarDrive.shake(math.clamp(speed / 160, 0.05, 0.3))
+	Sfx.play("arcade-bump", { volume = math.clamp(speed / 60, 0.25, 0.6), speed = 1.1 + rng:NextNumber() * 0.2 })
+end
+
+-- Back to walking the blocks: it's off the street, to turn up again nearer the camera.
+local function backToStreets(w: Walker)
+	if w.rag then
+		Ragdoll.stop(w.rag)
+		w.rag = nil
+	end
+	if w.temp then
+		-- (A motorcyclist: their bike's gone, so they are too, once this frame's drawn.)
+		w.state = "gone"
+		w.fade = 2 -- (marks it for removal)
+		return
+	end
+	w.state = "gone"
+	w.d = nil
+	w.call = nil
+	w.base = nil
+	w.goal = nil
+	w.from = nil
+	w.led = false
+	setFade(w, 0)
+end
+
+-- Stands w up from its ragdoll at its torso's spot, facing `face` (world yaw).
+local function getUp(w: Walker, face: number)
+	local rag = w.rag :: Ragdoll.Ragdoll
+	local _, from = Ragdoll.parts(rag)
+	local at = Ragdoll.where(rag).Position
+	Ragdoll.stop(rag)
+	w.rag = nil
+	w.from = from
+	w.base = CFrame.new(at.X, groundAt(at.X, at.Z, at.Y - 1.5), at.Z) * CFrame.Angles(0, face, 0)
+	w.state = "rise"
+	w.timer = 0
+end
+
+-- One frame of someone knocked over (and of the paramedic coming for them).
+local function sceneStep(w: Walker, dt: number, now: number, rng: Random, list: { BasePart }, cfs: { CFrame })
+	w.timer += dt
+	if w.state == "fly" then
+		if Ragdoll.still(w.rag :: Ragdoll.Ragdoll, dt) then
+			w.state = "down"
+			w.timer = 0
+			w.call = Emergency.hurt(Ragdoll.where(w.rag :: Ragdoll.Ragdoll).Position, now)
+		end
+		return
+	end
+	if w.state == "down" then
+		local call = w.call
+		if call and call.state ~= "done" then
+			if call.state == "there" and call.rear and (not medic or (medic :: Medic).state == "off") then
+				-- The ambulance is here: out comes the paramedic.
+				medic = medic or makeMedic()
+				local m = medic :: Medic
+				m.state = "out"
+				m.at = call.rear :: Vector3
+				m.fade = 1
+				m.patient = w
+				m.call = call
+				m.timer = 0
+			end
+			return
+		end
+		if w.timer > LIE_ALONE then
+			getUp(w, rng:NextNumber(0, 2 * math.pi))
+		end
+		return
+	end
+	local base = w.base :: CFrame
+	if w.state == "rise" then
+		local t = math.min(1, w.timer / RISE)
+		local e = t * t * (3 - 2 * t)
+		local tlist, tcfs = {}, {}
+		TownLife.pose(w.fig, base, standPose(0, false), nil, tlist, tcfs)
+		local from = w.from :: { CFrame }
+		for i, part in tlist do
+			table.insert(list, part)
+			table.insert(cfs, (from[i] or tcfs[i]):Lerp(tcfs[i], e))
+		end
+		if t >= 1 then
+			w.state = "stand"
+			w.timer = 0
+		end
+		return
+	end
+	if w.state == "stand" then
+		-- On their feet. Alone, a moment to dust off, then off they go; led, they wait for the
+		-- paramedic to set off.
+		w.bones = TownLife.pose(w.fig, base, standPose(0, false), nil, list, cfs)
+		if not w.led and w.timer > 1.2 then
+			local f = base.ZVector -- (figures face their +z)
+			w.goal = base.Position + Vector3.new(f.X, 0, f.Z) * 14
+			w.state = "off"
+			w.timer = 0
+		end
+		return
+	end
+	if w.state == "off" then
+		local goal = w.goal :: Vector3
+		local p = base.Position
+		local flat = Vector3.new(goal.X - p.X, 0, goal.Z - p.Z)
+		local dist = flat.Magnitude
+		local move = math.min(dist, 5 * dt)
+		local at = if dist > 1e-3 then p + flat.Unit * move else p
+		local face = if dist > 0.3 then math.atan2(flat.X, flat.Z) else 0
+		at = Vector3.new(at.X, groundAt(at.X, at.Z, p.Y), at.Z)
+		base = if dist > 0.3 then CFrame.new(at) * CFrame.Angles(0, face, 0) else CFrame.new(at) * base.Rotation
+		w.base = base
+		w.stride += move * 2 * math.pi / 4.2
+		w.bones = TownLife.pose(w.fig, base, standPose(w.stride, dist > 0.3), nil, list, cfs)
+		-- Fading out over the last steps (into the ambulance, or off out of the scene).
+		local fade = math.clamp(1 - (dist - 0.3) / 3, 0, 1)
+		setFade(w, fade)
+		if dist <= 0.3 or w.timer > 12 then
+			backToStreets(w)
+		end
+	end
+end
+
+-- One frame of the paramedic.
+local function medicStep(dt: number, list: { BasePart }, cfs: { CFrame })
+	local m = medic
+	if not m or m.state == "off" then
+		return
+	end
+	local w = m.patient :: Walker
+	local call = m.call :: Emergency.Call
+	m.timer += dt
+	local function hide()
+		m.state = "off"
+		m.patient = nil
+		m.call = nil
+		TownLife.hideFigure(m.fig, list, cfs)
+	end
+	local aboard = m.state == "back" and w.state == "gone"
+	if call.state == "done" or not (aboard or w.state == "down" or w.state == "rise" or w.state == "stand" or w.state == "off") then
+		-- (Called off: the patient gets up on their own.)
+		if w.state == "down" and w.rag then
+			w.call = nil
+			w.timer = LIE_ALONE
+		end
+		w.led = false
+		hide()
+		return
+	end
+	local function walkTo(goal: Vector3): number
+		local flat = Vector3.new(goal.X - m.at.X, 0, goal.Z - m.at.Z)
+		local dist = flat.Magnitude
+		local move = math.min(dist, MEDIC_SPEED * dt)
+		if dist > 1e-3 then
+			m.at += flat.Unit * move
+			m.heading = math.atan2(-flat.X, -flat.Z)
+		end
+		m.stride += move * 2 * math.pi / 4.6
+		return dist - move
+	end
+	local where = if w.rag then Ragdoll.where(w.rag).Position elseif w.base then (w.base :: CFrame).Position else m.at
+	local y = groundAt(m.at.X, m.at.Z, call.pos.Y)
+	local pose: Pose = standPose(0, false)
+	if m.state == "out" then
+		-- Out of the back doors (fading in) to the person's side.
+		m.fade = math.max(0, m.fade - dt * 2.5)
+		local side = Vector3.new(m.at.X - where.X, 0, m.at.Z - where.Z)
+		side = if side.Magnitude > 0.1 then side.Unit else Vector3.xAxis
+		local left = walkTo(Vector3.new(where.X, 0, where.Z) + side * 2.6)
+		pose = standPose(m.stride, left > 0.05)
+		if left <= 0.05 then
+			m.state = "kneel"
+			m.timer = 0
+			m.heading = math.atan2(-(where.X - m.at.X), -(where.Z - m.at.Z))
+		end
+	elseif m.state == "kneel" then
+		pose = kneelPose()
+		if m.timer > 1.4 then
+			-- Up they get, facing the paramedic.
+			w.led = true
+			if w.rag then
+				getUp(w, math.atan2(m.at.X - where.X, m.at.Z - where.Z))
+			end
+			m.state = "help"
+			m.timer = 0
+		end
+	elseif m.state == "help" then
+		if w.state == "stand" and w.timer > 0.5 then
+			-- Back to the ambulance together, the patient just behind.
+			m.state = "back"
+			m.timer = 0
+			w.goal = call.rear
+			w.state = "off"
+			w.timer = 0
+		end
+	elseif m.state == "back" then
+		local left = walkTo(call.rear :: Vector3)
+		pose = standPose(m.stride, left > 0.05)
+		m.fade = math.clamp(1 - (left - 0.3) / 3, 0, 1)
+		if left <= 0.05 and w.state == "gone" then
+			-- Both aboard: off the ambulance goes.
+			Emergency.finish(call, workspace:GetServerTimeNow())
+			hide()
+			return
+		end
+	end
+	fadeFig(m.fig, m.fade)
+	local base = CFrame.new(m.at.X, y, m.at.Z) * CFrame.Angles(0, m.heading + math.pi, 0)
+	TownLife.pose(m.fig, base, pose, nil, list, cfs)
+end
+
 function CityLife.attach(): (rawDt: number, eye: Vector3, now: number) -> ()
 	loadDoors()
 	local rng = Random.new()
@@ -677,7 +1021,76 @@ function CityLife.attach(): (rawDt: number, eye: Vector3, now: number) -> ()
 				active = true
 			end
 		end
+		-- The player's car running into anyone (but a stroll's pace past them is fine).
+		local carAt, carVel, carBox = nil, nil, nil
+		if near then
+			carAt, carVel, carBox = Crashes.mine(rawDt)
+		end
+		local hitting = carAt ~= nil and carVel.Magnitude > HIT_SPEED
+		-- Motorcyclists thrown off their bikes (client/WorldLife): looked after like anyone
+		-- knocked over.
+		for _, t in WorldLife.thrown do
+			local w = {
+				person = { id = "rider" },
+				fig = t.fig,
+				jog = false,
+				d = nil,
+				i = 1,
+				j = 1,
+				corner = 1,
+				way = 1,
+				x = 0,
+				z = 0,
+				heading = 0,
+				path = {},
+				state = "fly",
+				timer = 0,
+				speed = 5,
+				stride = 0,
+				cross = nil,
+				axis = "x",
+				door = nil,
+				fade = 0,
+				paused = false,
+				shown = true,
+				bones = nil,
+				rag = t.rag,
+				call = nil,
+				base = nil,
+				goal = nil,
+				led = false,
+				from = nil,
+				temp = true,
+			} :: Walker
+			table.insert(walkers, w)
+		end
+		table.clear(WorldLife.thrown)
+		local downs: { Vector3 } = {}
 		for _, w in walkers do
+			if w.state == "fly" or w.state == "down" or w.state == "rise" or w.state == "stand" or w.state == "off" then
+				local at = if w.rag then Ragdoll.where(w.rag).Position else (w.base :: CFrame).Position
+				if (at - eye).Magnitude > REACH + 200 then
+					backToStreets(w)
+					TownLife.hideFigure(w.fig, list, cfs)
+					continue
+				end
+				if w.state ~= "off" then
+					table.insert(downs, at)
+				end
+				sceneStep(w, dt, now, rng, list, cfs)
+				continue
+			end
+			if hitting and (w.state == "walk" or w.state == "wait") and w.d and w.fade < 0.5 then
+				local box = carBox :: any
+				local hx, hz = CityStreets.toWorld(w.d :: District, w.x, w.z)
+				local dx, dz = hx - box.x, hz - box.z
+				local along = dx * box.fx + dz * box.fz
+				local across = dx * box.fz - dz * box.fx
+				if math.abs(along) < box.hl + 1.1 and math.abs(across) < box.hw + 1.1 then
+					knockOver(w, hx, hz, carAt :: Vector3, carVel :: Vector3, rng)
+					continue
+				end
+			end
 			if w.state == "gone" then
 				if not active or not place(w, eye, rng) then
 					TownLife.hideFigure(w.fig, list, cfs)
@@ -700,9 +1113,18 @@ function CityLife.attach(): (rawDt: number, eye: Vector3, now: number) -> ()
 			end
 			draw(w, eye, list, cfs)
 		end
+		medicStep(dt, list, cfs)
 		WorldLife.walkers = roadside
+		WorldLife.downs = downs
 		if #list > 0 then
 			workspace:BulkMoveTo(list, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+		end
+		for k = #walkers, 1, -1 do
+			local w = walkers[k]
+			if w.temp and w.fade == 2 then
+				w.fig.model:Destroy()
+				table.remove(walkers, k)
+			end
 		end
 	end
 end

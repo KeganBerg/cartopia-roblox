@@ -625,6 +625,10 @@ end
 
 -- The home world's ground streams out for players away in Meridian City (server/Districts).
 require(script.Districts).start()
+-- Meridian City's service buildings by its square (server/CityServices).
+do
+	require(script.CityServices).start()
+end
 -- What's ahead in each player's view streams in when they drive fast (server/Streaming).
 require(script.Streaming).start()
 

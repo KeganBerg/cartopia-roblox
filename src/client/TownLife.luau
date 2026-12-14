@@ -1126,6 +1126,12 @@ local function figure(p: Person, parent: Instance, scale: number?): Figure
 		ring(TORSO, 0.11, 0.04, 0.3, shade(c.hair, -0.25), true) -- a scarf
 	elseif hd == "curly" then
 		ball(HEAD, 0.2, Vector3.new(0, 0.058, -0.034), c.hair)
+	elseif hd == "helmet" then
+		-- A motorcyclist's (client/WorldLife): a shell in the bike's colour over the head, a
+		-- dark visor across the face and a chin bar.
+		egg(HEAD, Vector3.new(0.2, 0.19, 0.205), at(0, 0.025, -0.006), look.hat)
+		egg(HEAD, Vector3.new(0.16, 0.07, 0.04), at(0, 0.006, 0.081), "#1f2a30")
+		egg(HEAD, Vector3.new(0.12, 0.04, 0.05), at(0, -0.06, 0.07), shade(look.hat, 0.25), true)
 	elseif hd == "buzz" then
 		egg(HEAD, Vector3.new(0.166, 0.1, 0.166), at(0, 0.045, -0.012), c.hair)
 	else
