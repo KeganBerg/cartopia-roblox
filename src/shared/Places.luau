@@ -162,6 +162,45 @@ Places.RUMOURS = {
 	{ id = "icecave", icon = "🧊", text = "Drivers swear a waterfall at the top of the mountain pass never thaws" },
 }
 
+-- ---- Secrets you've found (Warp menu) -----------------------------------------------------------
+-- Once a player has been inside a secret (server/Prefs.watchFound, Places.entered), the Warp menu
+-- offers a way back to its entrance, on foot (Kegan, 2026-12-14: "when they find the sewers and
+-- enter it, or the ice cave and enter it they can teleport back to it"). Hidden until then.
+Places.SECRETS = {
+	{ id = "sewer", name = "Under Meridian", sub = "The drain in Meridian Square", icon = "🐀" },
+	{ id = "icecave", name = "Frostfall Cavern", sub = "The frozen falls on the Mountain Pass", icon = "🧊" },
+}
+
+-- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
+Places.FINDABLE = { meridian = true, highvale = true, sewer = true, icecave = true }
+
+-- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
+function Places.entered(id: string, x: number, y: number, z: number): boolean
+	if id == "sewer" then
+		return shared("Sewer").inside(x, y, z)
+	elseif id == "icecave" then
+		return shared("IceCave").inside(x, y, z)
+	end
+	return Places.FINDABLE[id] == true and Places.inside(id, x, z)
+end
+
+-- Where the Warp menu puts you by a secret's entrance, on foot, facing it: { x, y (feet), z, lx, lz
+-- (a point to face) }.
+function Places.secretSpot(id: string): { [string]: number }?
+	if id == "sewer" then
+		local Sewer = shared("Sewer")
+		-- On the square's lawn, a few steps from the grate (E there climbs down).
+		local x, z = Metro.toWorld(Sewer.GRATE_U - 8, Sewer.GRATE_V)
+		return { x = x, y = Sewer.LAWN_Y, z = z, lx = Sewer.GRATE.x, lz = Sewer.GRATE.z }
+	elseif id == "icecave" then
+		local e = shared("IceCave").ENTRANCE
+		-- On the snow in front of the frozen falls, facing them (they face the road, +z).
+		local z = e.z + 16
+		return { x = e.x, y = Landscape.sample(e.x, z).h, z = z, lx = e.x, lz = e.z }
+	end
+	return nil
+end
+
 -- ---- The map (Warp menu) -------------------------------------------------------------------------
 
 -- The map is turned so Meridian is to the right: "right" is the world's (-1, -1) diagonal (the
