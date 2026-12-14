@@ -24,6 +24,8 @@ require(script.Countryside).start()
 require(script.Horizon).start()
 require(script.SkyExtras).start()
 require(script.TownLife).start()
+-- Other players' towns: their cars drive round their roads too (AwayLife).
+require(script.AwayLife).start()
 -- Far towns stand on the skyline: each building's far copy shows until the real one streams in.
 require(script.TownFar).start()
 require(script.WorldLife).start()
