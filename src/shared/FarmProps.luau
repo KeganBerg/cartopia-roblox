@@ -484,6 +484,120 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 		table.insert(out, { n = "Bush", s = "Ball", u = x, y = y + size * 0.3, v = z, w = size, h = size, d = size, c = if winter then "#dfe6e9" else "#4a7f2e", m = if winter then "Snow" else "Grass", lod = "near" })
 	end
 	local seed = ix * 7919 + iz * 104729
+	-- Anywhere in the countryside or the farmland (not only the fields): off roads, water, yards and
+	-- downtown, on ground no steeper than steep (rise over run). The ground's height, or nil.
+	local function wild(x: number, z: number, clear: number, steep: number): number?
+		local m = math.max(math.abs(x), math.abs(z))
+		if m < Land.INNER + 70 or m > Land.REACH - 50 or Land.cityDistance(x, z) < 40 or Land.underBridge(x, z) then
+			return nil
+		end
+		local s = Land.sample(x, z)
+		if s.road < Land.SHOULDER + 8 + clear or (s.yard or 1000) < 10 + clear or s.lake < 1.4 then
+			return nil
+		end
+		local dx = Land.sample(x + 4, z).h - s.h
+		local dz = Land.sample(x, z + 4).h - s.h
+		if math.sqrt(dx * dx + dz * dz) / 4 > steep then
+			return nil
+		end
+		return s.h
+	end
+	local snow = Land.snowLine(season)
+	local function boulder(x: number, z: number, size: number, salt: number)
+		local y = wild(x, z, size, 0.9)
+		if not y then
+			return
+		end
+		local grey = if hash(salt, 1) < 0.5 then "#8a8580" else "#9b958c"
+		table.insert(out, { n = "Rock", s = "Block", u = x, y = y + size * 0.2, v = z, w = size * 1.3, h = size * 0.8, d = size, ry = hash(salt, 2) * math.pi, rz = (hash(salt, 3) - 0.5) * 0.5, c = grey, m = "Slate", lod = "both", solid = true })
+		if winter and y < snow then
+			table.insert(out, { n = "Snowcap", s = "Block", u = x, y = y + size * 0.62, v = z, w = size * 1.1, h = size * 0.12, d = size * 0.8, ry = hash(salt, 2) * math.pi, c = SNOW, m = "Snow", lod = "near" })
+		end
+	end
+	local function wildTree(x: number, z: number, size: number, salt: number)
+		local y = wild(x, z, size * 0.6, 0.55)
+		if not y or y > snow - 25 then
+			return
+		end
+		if hash(salt, 4) < 0.55 then
+			pineAt(out, x, y, z, size * 1.5, winter, "both")
+		else
+			local leaf = if winter then "#e3eaee" elseif hash(salt, 5) < 0.5 then "#4f8a33" else "#5f9a3a"
+			table.insert(out, { n = "Trunk", s = "Cylinder", u = x, y = y + size * 0.4, v = z, w = size * 0.9, h = size * 0.16, d = size * 0.16, rz = HALF_PI, c = "#6d4c41", m = "Wood", lod = "near", solid = true })
+			table.insert(out, { n = "Leaves", s = "Ball", u = x, y = y + size, v = z, w = size * 0.9, h = size * 0.9, d = size * 0.9, c = leaf, m = if winter then "Snow" else "Grass", lod = "both" })
+		end
+	end
+	local midM = math.max(math.abs(x0 + C / 2), math.abs(z0 + C / 2))
+	if midM < Land.COUNTRY + C / 2 then
+		-- The countryside between the ring road and the farmland: rocks in clusters on the slopes,
+		-- bushes and small stands of trees, so the hills aren't bare between the big trees.
+		for k = 1, 4 do
+			if hash(seed, 700 + k) < 0.75 then
+				local cx, cz = x0 + 30 + hash(seed, 710 + k) * (C - 60), z0 + 30 + hash(seed, 720 + k) * (C - 60)
+				for r = 1, 2 + math.floor(hash(seed, 730 + k) * 3) do
+					local a = hash(seed, 740 + k * 8 + r) * math.pi * 2
+					boulder(cx + math.cos(a) * r * 6, cz + math.sin(a) * r * 6, 4 + 7 * hash(seed, 760 + k * 8 + r), seed + k * 31 + r)
+				end
+			end
+		end
+		for k = 1, 16 do
+			local x, z = x0 + hash(seed, 800 + k) * C, z0 + hash(seed, 820 + k) * C
+			local y = wild(x, z, 3, 0.6)
+			if y and y < snow then
+				local size = 4 + 4 * hash(seed, 840 + k)
+				table.insert(out, { n = "Bush", s = "Ball", u = x, y = y + size * 0.3, v = z, w = size, h = size, d = size, c = if winter then "#dfe6e9" else (if k % 2 == 0 then "#4a7f2e" else "#5b8f37"), m = if winter then "Snow" else "Grass", lod = "near" })
+			end
+		end
+		for st = 0, 1 do
+			local o = st * 50
+			if hash(seed, 860 + o) < 0.7 then
+				local cx, cz = x0 + 60 + hash(seed, 861 + o) * (C - 120), z0 + 60 + hash(seed, 862 + o) * (C - 120)
+				for k = 1, 4 + math.floor(hash(seed, 863 + o) * 5) do
+					local a, r = hash(seed, 870 + o + k) * math.pi * 2, 6 + hash(seed, 880 + o + k) * 30
+					wildTree(cx + math.cos(a) * r, cz + math.sin(a) * r, 9 + 7 * hash(seed, 890 + o + k), seed + 900 + o + k)
+				end
+			end
+		end
+		return out, animals
+	end
+	-- Woods and rocks on the farmland's knolls (Landscape.knoll): the higher, the thicker.
+	for k = 1, 14 do
+		local x, z = x0 + hash(seed, 1000 + k) * C, z0 + hash(seed, 1020 + k) * C
+		local w = Land.knoll(x, z)
+		if w > 0.35 and hash(seed, 1040 + k) < w then
+			wildTree(x, z, 11 + 9 * hash(seed, 1060 + k), seed + 1080 + k)
+		elseif w > 0.5 and hash(seed, 1100 + k) < 0.35 then
+			boulder(x, z, 4 + 6 * hash(seed, 1120 + k), seed + 1140 + k)
+		end
+	end
+	-- A post-and-rail fence round part of a pasture, following the ground.
+	if hash(seed, 1200) < 0.6 then
+		local FZr = Land.FIELD_Z
+		local row = math.floor((z0 + 20 + hash(seed, 1201) * (C - 40)) / FZr)
+		local z = row * FZr + Land.FIELD_MARGIN + 1
+		if z > z0 and z < z0 + C then
+			local x = x0 + 4
+			local prev: { number }? = nil
+			while x < x0 + C - 4 do
+				local y = ground(x, z, 2)
+				local pasture = Land.fieldKind(x, z + 8) == "pasture"
+				if y and pasture then
+					table.insert(out, { n = "Post", s = "Block", u = x, y = y + 2, v = z, w = 0.8, h = 4, d = 0.8, c = WOOD, lod = "near" })
+					if prev then
+						local dx, dy = x - prev[1], y - prev[2]
+						local len = math.sqrt(dx * dx + dy * dy)
+						for _, ry in { 1.6, 3.2 } do
+							table.insert(out, { n = "Rail", s = "Block", u = (x + prev[1]) / 2, y = (y + prev[2]) / 2 + ry, v = z, w = len, h = 0.5, d = 0.4, rz = math.atan2(dy, dx), c = WOOD, lod = "near" })
+						end
+					end
+					prev = { x, y }
+				else
+					prev = nil
+				end
+				x += 12
+			end
+		end
+	end
 	-- Hedgerows: along each field row's margin that crosses the cell.
 	local FZ = Land.FIELD_Z
 	for row = math.ceil(z0 / FZ), math.floor((z0 + C - 1) / FZ) do
@@ -503,7 +617,7 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 	end
 	-- A copse now and then, and deer by it.
 	local copse: { number }? = nil
-	if hash(seed, 1) < 0.35 then
+	if hash(seed, 1) < 0.55 then
 		local cx, cz = x0 + 80 + hash(seed, 2) * (C - 160), z0 + 80 + hash(seed, 3) * (C - 160)
 		local n = 6 + math.floor(hash(seed, 4) * 6)
 		-- Some copses are a stand of pines, most a mix.
