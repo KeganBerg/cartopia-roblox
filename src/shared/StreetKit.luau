@@ -160,6 +160,69 @@ function StreetKit.shelter(out: { Piece }, u: number, v: number, y: number, turn
 	put({ n = "BusStopSign", s = "Block", y = y + 9.1, w = 1.6, h = 1.9, d = 0.12, ry = HALF_PI, c = "#163a63", m = "SmoothPlastic", text = "BUS\nSTOP", both = true, font = "Oswald", tc = "#ffffff", ts = "none", pad = 0.08 }, -L / 2 - 1.5, front + 0.6)
 end
 
+-- A subway entrance (Meridian Metro, client/Popups/Subway rides it): a green steel and glass
+-- pavilion on a granite plinth, open at the front, stairs going down inside into the dark, white
+-- tiles, the green SUBWAY fascia with the station's name under it and a pair of globe lamps at the
+-- way in. (u, v): the middle of its front edge, y the ground's top there, turn: the way it faces
+-- out (as lamp's). It reaches StreetKit.SUBWAY_DEPTH back and SUBWAY_WIDTH / 2 either side.
+StreetKit.SUBWAY_WIDTH, StreetKit.SUBWAY_DEPTH = 14, 12
+function StreetKit.subway(out: { Piece }, u: number, v: number, y: number, turn: number, name: string, winter: boolean)
+	local au, av = math.cos(turn), -math.sin(turn)
+	local tu, tv = -math.sin(turn), -math.cos(turn)
+	local function put(p: Piece, a: number, b: number)
+		-- a across, b back from the front edge.
+		p.u, p.v = u + au * a - tu * b, v + av * a - tv * b
+		p.ry = turn + (p.ry or 0)
+		p.lod = p.lod or "near"
+		table.insert(out, p)
+	end
+	local W, D = StreetKit.SUBWAY_WIDTH, StreetKit.SUBWAY_DEPTH
+	local green, granite, tile = "#1f5e3b", "#9e9a93", "#ece8dd"
+	local P = 1.8 -- the plinth's top over the ground
+	local WELL = 4 -- the stair well's half width
+	-- The plinth round the well (granite), with a step up at the front.
+	put({ n = "SubwayPlinth", s = "Block", y = y + P / 2, w = W, h = P, d = 3, c = granite, m = "Granite", solid = true }, 0, 1.5)
+	put({ n = "SubwayPlinth", s = "Block", y = y + P / 2, w = W, h = P, d = 1, c = granite, m = "Granite", solid = true }, 0, D - 0.5)
+	for _, sd in { -1, 1 } do
+		put({ n = "SubwayPlinth", s = "Block", y = y + P / 2, w = W / 2 - WELL, h = P, d = D - 4, c = granite, m = "Granite", solid = true }, sd * (WELL + (W / 2 - WELL) / 2), 3 + (D - 4) / 2)
+	end
+	put({ n = "SubwayStep", s = "Block", y = y + P / 4, w = W - 2, h = P / 2, d = 1.2, c = granite, m = "Granite", solid = true }, 0, -0.6)
+	-- Down into the well: three steps, then the dark.
+	for k = 1, 3 do
+		put({ n = "SubwayStair", s = "Block", y = y + (P - k * 0.45) / 2, w = WELL * 2, h = P - k * 0.45, d = 1.5, c = "#8d8a84", m = "Concrete", solid = true }, 0, 3 + (k - 0.5) * 1.5)
+	end
+	put({ n = "SubwayDark", s = "Block", y = y + 0.15, w = WELL * 2, h = 0.3, d = D - 8.5, c = "#0c0d0e", m = "SmoothPlastic", solid = true }, 0, 7.5 + (D - 8.5) / 2)
+	-- White tiles down the well's sides and back, the way down signed.
+	for _, sd in { -1, 1 } do
+		put({ n = "SubwayTiles", s = "Block", y = y + P + 1.2, w = 0.3, h = 2.4, d = D - 4, c = tile, m = "CeramicTiles" }, sd * (WELL + 0.15), 3 + (D - 4) / 2)
+	end
+	put({ n = "SubwayBack", s = "Block", y = y + 4.6, w = WELL * 2 + 0.6, h = 9.2, d = 0.4, c = tile, m = "CeramicTiles", solid = true }, 0, D - 1.2)
+	put({ n = "SubwayToTrains", s = "Block", y = y + 6.4, w = 6, h = 1.2, d = 0.1, c = "#1b1b1b", m = "SmoothPlastic", text = "TO TRAINS", font = "Oswald", tc = "#ffffff", ts = "none", pad = 0.12 }, 0, D - 1.45)
+	-- The pavilion: posts, glass sides and back, a roof with the fascia.
+	local H = 10
+	for _, c in { { -1, 0.3 }, { 1, 0.3 }, { -1, D - 0.3 }, { 1, D - 0.3 } } do
+		put({ n = "SubwayPost", s = "Block", y = y + P + H / 2, w = 0.6, h = H, d = 0.6, c = green, m = "Metal", solid = true }, c[1] * (W / 2 - 0.3), c[2])
+	end
+	for _, sd in { -1, 1 } do
+		put({ n = "SubwayGlass", s = "Block", y = y + P + H / 2, w = 0.15, h = H - 0.6, d = D - 1.2, c = "#a9c7d6", m = "Glass", t = 0.5, solid = true }, sd * (W / 2 - 0.3), D / 2)
+		put({ n = "SubwayRail", s = "Block", y = y + P + 3, w = 0.18, h = 0.18, d = D - 4, c = green, m = "Metal", lod = "fine" }, sd * (WELL + 0.6), 3 + (D - 4) / 2)
+	end
+	put({ n = "SubwayGlass", s = "Block", y = y + P + H / 2, w = W - 1.2, h = H - 0.6, d = 0.15, c = "#a9c7d6", m = "Glass", t = 0.5 }, 0, D - 0.3)
+	put({ n = "SubwayRoof", s = "Block", y = y + P + H + 0.3, w = W + 1, h = 0.6, d = D + 1, c = green, m = "Metal", solid = true }, 0, D / 2)
+	if winter then
+		put({ n = "SubwayRoofSnow", s = "Block", y = y + P + H + 0.75, w = W + 0.8, h = 0.3, d = D + 0.8, c = "#eef2f5", m = "Snow" }, 0, D / 2)
+	end
+	put({ n = "SubwayFascia", s = "Block", y = y + P + H - 0.9, w = W - 0.6, h = 1.8, d = 0.3, c = green, m = "Metal", text = "SUBWAY", font = "Oswald", tc = "#ffffff", ts = "none", glow = true, pad = 0.12 }, 0, -0.2)
+	put({ n = "SubwayName", s = "Block", y = y + P + H - 2.4, w = W - 3, h = 1, d = 0.2, c = "#0f2d1c", m = "SmoothPlastic", text = name, font = "Oswald", tc = "#f3e6c8", ts = "none", pad = 0.1 }, 0, -0.1)
+	-- The globe lamps either side of the way in.
+	for _, sd in { -1, 1 } do
+		put({ n = "SubwayGlobePost", s = "Cylinder", y = y + 4, w = 8, h = 0.45, d = 0.45, rz = math.pi / 2, c = green, m = "Metal", solid = true }, sd * (W / 2 + 1.2), -0.8)
+		put({ n = "SubwayGlobe", s = "Ball", y = y + 8.6, w = 1.6, h = 1.6, d = 1.6, c = "#e8f5e9", m = "Glass", t = 0.1, lamp = "#b9f6ca" }, sd * (W / 2 + 1.2), -0.8)
+	end
+	-- The route map inside, on the glass by the way down (close up only).
+	put({ n = "SubwayMap", s = "Block", y = y + P + 4, w = 0.2, h = 3.4, d = 4.4, c = "#f5f5f5", m = "SmoothPlastic", lod = "fine" }, -(W / 2 - 0.6), 3.2)
+end
+
 -- A festoon of bulbs hung across a street from (u0, v0) to (u1, v1), y over the lamp's foot at
 -- each end, sagging sag in the middle.
 function StreetKit.festoon(out: { Piece }, u0: number, v0: number, u1: number, v1: number, y: number, sag: number, seed: number)

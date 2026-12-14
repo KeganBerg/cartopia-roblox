@@ -22,7 +22,7 @@ local World = emu.require(SSS.Server.World)
 local HubRace = emu.require(SSS.Server.HubRace)
 local Ev = emu.require(RS.Shared.HubEvents)
 local Raceway = emu.require(RS.Shared.Raceway)
-local GA = Raceway.GRID[1] -- the pole slot at the raceway (tools/emulate/raceway.luau draws the raceway)
+local GA = Raceway.WORLD_GRID[1] -- the pole slot at the raceway (tools/emulate/raceway.luau draws the raceway)
 
 TownView.sharedGround = true
 local world = World.build(game.Workspace, TownView.MEADOW, function(p)

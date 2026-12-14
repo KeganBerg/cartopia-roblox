@@ -44,7 +44,7 @@ local GRASS = { summer = { "#8dbf4e", "#9ccc5a", "#7cae45" }, spring = { "#94cc5
 -- where nothing goes (roads and their verges, yards, downtown, water, past the world's edge).
 local function ground(x: number, z: number, season: string?, clear: number): (number?, string?)
 	local m = math.max(math.abs(x), math.abs(z))
-	if m < Land.INNER + 40 or m > Land.REACH - 30 or Land.cityDistance(x, z) < 20 or Land.raceDistance(x, z) < 10 or Land.underBridge(x, z) then
+	if m < Land.INNER + 40 or m > Land.REACH - 30 or Land.cityDistance(x, z) < 20 or Land.underBridge(x, z) then
 		return nil, nil
 	end
 	if RoadClear.blocked(x, z, clear + 2) then
@@ -160,8 +160,20 @@ function GroundCover.cell(ix: number, iz: number, season: string?): { Piece }
 		if y and m ~= "Sand" then
 			local size = 5 + 5 * hash(seed, 802)
 			local turn = hash(seed, 803) * math.pi
-			add({ n = "Boulder", s = "Block", u = x, y = y + size * 0.3, v = z, w = size * 1.2, h = size * 0.85, d = size, ry = turn, rz = (hash(seed, 804) - 0.5) * 0.3, c = "#8a8580", m = "Slate", solid = true })
-			add({ n = "Moss", s = "Block", u = x, y = y + size * 0.72, v = z, w = size * 0.9, h = size * 0.12, d = size * 0.75, ry = turn, c = if winter then "#eef2f5" else "#5f7f35", m = if winter then "Snow" else "Grass" })
+			local tilt = (hash(seed, 804) - 0.5) * 0.3
+			-- Bedded on the lowest ground under it, so no edge stands clear of a slope.
+			local low = y :: number
+			for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+				low = math.min(low, Land.sample(x + o[1] * size * 0.6, z + o[2] * size * 0.6).h)
+			end
+			local mid = low + size * 0.2
+			add({ n = "Boulder", s = "Block", u = x, y = mid, v = z, w = size * 1.2, h = size * 0.85, d = size, ry = turn, rz = tilt, c = "#8a8580", m = "Slate", solid = true })
+			-- A smaller stone leaning on it: a lumpy boulder rather than a box.
+			add({ n = "Boulder", s = "Block", u = x + math.cos(turn) * size * 0.5, y = low + size * 0.1, v = z - math.sin(turn) * size * 0.5, w = size * 0.7, h = size * 0.55, d = size * 0.65, ry = turn + 0.6, rz = -tilt - 0.15, c = "#9b958c", m = "Slate", solid = true })
+			-- Moss (snow in winter) lying on its tilted top, a little proud of it.
+			local up = size * 0.455
+			local side = -math.sin(tilt) * up
+			add({ n = "Moss", s = "Block", u = x + side * math.cos(turn), y = mid + math.cos(tilt) * up, v = z - side * math.sin(turn), w = size * 1.05, h = size * 0.12, d = size * 0.85, ry = turn, rz = tilt, c = if winter then "#eef2f5" else "#5f7f35", m = if winter then "Snow" else "Grass" })
 		end
 	end
 	-- 5. Where the land is wooded (the south's forest, glades round the countryside, the farmland's

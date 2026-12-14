@@ -24,6 +24,7 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 	local HttpService = game:GetService("HttpService")
 	local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 	local QuestHooks = require(script.Parent.QuestHooks) :: any
+	local RacewayShared = require(Shared:WaitForChild("Raceway")) :: any
 	-- Taking part in an event counts once per event per hour for the world quests
 	-- (shared/WorldQuests "Join # hourly Hub events").
 	local joinedAt: { [string]: boolean } = {}
@@ -310,6 +311,10 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { world, workspace.Terrain }
 	race:setHeights(function(x: number, z: number): number
+		-- (At the raceway, downtown: its floor, the client's own ground there.)
+		if Ev.RACE.raceway then
+			return RacewayShared.FLOOR_Y
+		end
 		local hit = workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -1200, 0), params)
 		return if hit then hit.Position.Y else road
 	end)
