@@ -1050,6 +1050,12 @@ export function convert(data) {
       meshes.set(m.key, { key: m.key, owner, pos: m.pos, nrm: m.nrm, idx: m.idx, size: m.size })
       stats.meshes++
       stats.tris += m.idx.length / 3
+    } else if (meshes.get(m.key).owner.startsWith('mod:') && !owner.startsWith('mod:')) {
+      // A shape a car's mod used first (another car's rims mod drawing the same rim) that a car or
+      // building also uses as its own: it goes in the eager packs. Left in the mod's lazy pack, 25
+      // cars' stock rims only loaded once that other car's mods were wanted, and the game drew a
+      // stand-in box inside each tyre (a flat grey disc with corners poking out; Kegan, 2026-12-14).
+      meshes.get(m.key).owner = owner
     }
     return m.key
   }
