@@ -3,12 +3,22 @@
 -- tagged "Window"); at night about half of them glow warm, as if someone's home, and the rest stay
 -- dark glass. Which ones light is fixed by where the window is, so the same rooms are lit every
 -- night. Only changes colour and material, so it costs no extra parts.
+--
+-- Curtain glass (the office towers', hospital's, condos' and landmarks' glass walls, tagged
+-- "Curtain" by shared/Models/Builder) wears the web's window picture. After dark the part turns
+-- Neon and its picture swaps for the night one (Catalog.TEXTURES curtainNight: the same panes
+-- with the web's lit ones, curtainGlowTex, cut out), so about half the offices glow through. The
+-- Vanguard Tower's penthouse ("Club") is client/ClubLife's: it glows the nightclub's colour on the
+-- club's beat, and Rave Mode's.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Game = Shared:WaitForChild("Game")
 local clock = require(Game:WaitForChild("clock")) :: any
+local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
+local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local ClockShift = require(script.Parent.ClockShift)
 
 local WindowLights = {}
@@ -16,6 +26,12 @@ local WindowLights = {}
 local WARM = { Color3.fromHex("#ffd98a"), Color3.fromHex("#ffe7b3"), Color3.fromHex("#ffc970") }
 -- The share of windows lit at night.
 local LIT = 0.5
+-- Lit offices behind curtain glass: the web's warm and cool whites (curtainGlowTex), a little
+-- dimmer than a home's window so a whole tower's face doesn't flare.
+local OFFICE = { Color3.fromHex("#e8c27e"), Color3.fromHex("#b4cde3") }
+
+local textures = (Catalog.TEXTURES or {}) :: { [string]: { image: number, name: string } }
+local NIGHT = textures.curtainNight
 
 -- Each window's day look, while it's lit.
 local day: { [BasePart]: { color: Color3, material: Enum.Material, reflect: number } } = {}
@@ -30,7 +46,8 @@ local function hash(p: BasePart): number
 end
 
 local function set(p: Instance)
-	if not p:IsA("BasePart") then
+	-- The nightclub's windows are its LED panes (client/ClubLife).
+	if not p:IsA("BasePart") or p:GetAttribute("ClubLit") ~= nil then
 		return
 	end
 	local h = hash(p)
@@ -50,17 +67,84 @@ local function set(p: Instance)
 	end
 end
 
+-- Curtain glass: its picture by day or by night (client/ClubLife's penthouse too).
+function WindowLights.pictures(p: BasePart, lit: boolean)
+	if not NIGHT or NIGHT.image == 0 then
+		return
+	end
+	for _, t in p:GetChildren() do
+		if t:IsA("Texture") and t.Name == "Curtain" then
+			local id = if lit then NIGHT.image else t:GetAttribute("Picture")
+			if lit and t:GetAttribute("DayImage") == nil then
+				t:SetAttribute("DayImage", t:GetAttribute("Pattern"))
+			end
+			if type(id) == "number" then
+				Pictures.set(t, "Texture", id)
+				t:SetAttribute("Pattern", if lit then NIGHT.name else t:GetAttribute("DayImage") or t:GetAttribute("Pattern"))
+			end
+		end
+	end
+end
+
+local pictures = WindowLights.pictures
+
+local function setCurtain(p: Instance)
+	if not p:IsA("BasePart") or not NIGHT or NIGHT.image == 0 or p:GetAttribute("Club") ~= nil or p:GetAttribute("ClubLit") ~= nil then
+		return
+	end
+	if night then
+		if not day[p] then
+			day[p] = { color = p.Color, material = p.Material, reflect = p.Reflectance }
+			p.Color = OFFICE[if hash(p) < 0.55 then 1 else 2]
+			p.Material = Enum.Material.Neon
+			p.Reflectance = 0
+			pictures(p, true)
+		end
+	else
+		local d = day[p]
+		-- (Rave Mode puts its lights back first: client/Rave keeps what they were as RaveColor.)
+		if d and p:GetAttribute("RaveColor") == nil then
+			p.Color, p.Material, p.Reflectance = d.color, d.material, d.reflect
+			day[p] = nil
+			pictures(p, false)
+		end
+	end
+end
+
+local function all()
+	for i, p in CollectionService:GetTagged("Window") do
+		set(p)
+		if i % 400 == 0 then
+			task.wait()
+		end
+	end
+	for i, p in CollectionService:GetTagged("Curtain") do
+		setCurtain(p)
+		if i % 400 == 0 then
+			task.wait()
+		end
+	end
+end
+
 function WindowLights.start()
 	CollectionService:GetInstanceAddedSignal("Window"):Connect(set)
+	CollectionService:GetInstanceAddedSignal("Curtain"):Connect(setCurtain)
 	task.spawn(function()
+		-- (After a rave that ended at night's end, lit offices go back once Rave Mode has put its
+		-- lights back: see setCurtain.)
+		local settling = false
 		while true do
 			local now = clock.nightAmount(clock.dayPhase(ClockShift.now())) > 0.5
-			if now ~= night then
+			if now ~= night or settling then
 				night = now
-				for i, p in CollectionService:GetTagged("Window") do
-					set(p)
-					if i % 400 == 0 then
-						task.wait()
+				all()
+				settling = false
+				if not night then
+					for p in day do
+						if p:GetAttribute("RaveColor") ~= nil then
+							settling = true
+							break
+						end
 					end
 				end
 			end

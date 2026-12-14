@@ -59,7 +59,7 @@ function wallsOf(parts, looks) {
   for (const p of parts) {
     if (p[0] !== 'b') continue
     const look = looks[p[11] - 1]
-    if (look.transparency > 0.05 || look.material === 'Glass' || look.material === 'Neon') continue
+    if (look.transparency > 0.05 || look.material === 'Glass' || look.material === 'Neon' || look.glass) continue
     const [qx, qy, qz, qw] = p.slice(4, 8)
     if (Math.abs(qx) > EPS || Math.abs(qz) > EPS) continue
     if (p[9] < WALL_HIGH || p[8] < WALL_WIDE || p[10] < WALL_WIDE) continue

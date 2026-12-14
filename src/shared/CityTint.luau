@@ -58,6 +58,10 @@ function CityTint.apply(model: Instance, theme: any)
 		if p:IsA("BasePart") and not keeps(p) then
 			local r, g, b = linear(p.Color)
 			p.Color = Color3.new(toSrgb(r + (tr - r) * k), toSrgb(g + (tg - g) * k), toSrgb(b + (tb - b) * k))
+		elseif p:IsA("Texture") and p.Name == "Curtain" then
+			-- Curtain glass's window picture is tinted like the glass under it (shared/Models/Builder).
+			local r, g, b = linear(p.Color3)
+			p.Color3 = Color3.new(toSrgb(r + (tr - r) * k), toSrgb(g + (tg - g) * k), toSrgb(b + (tb - b) * k))
 		end
 	end
 end

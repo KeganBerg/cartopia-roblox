@@ -9,6 +9,10 @@
 local Ui = require(script.Parent.Ui)
 local Icons = require(script.Parent.Icons) :: any
 local Crates = require(script.Parent.Crates) :: any
+local Motion = require(script.Parent.Motion)
+local CrateScene = require(script.Parent.CrateScene) :: any
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local crates = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("crates")) :: any
 
 local RewardPic = {}
 
@@ -16,6 +20,78 @@ local INK = Color3.fromHex("#14213d")
 
 -- Potion glows (shared/RollOdds potion ids).
 local POTION_GLOW = { lucky = "#3ddc84", super = "#b06bff", mega = "#ff4fa3", miracle = "#ffd23f" }
+
+-- The Crate Depot's own 3D crate (CrateScene.showpiece, the same model as the depot and the town
+-- squares' carousel) in a ViewportFrame filling `holder`, turning slowly (Kegan, 2026-12-14: "the
+-- actual model of the crate spinning", not a flat picture). Nil if that crate isn't known.
+function RewardPic.crate3d(holder: GuiObject, id: string, z: number): ViewportFrame?
+	local def = crates.crateDef(id)
+	if not def then
+		return nil
+	end
+	local ok, vf = pcall(function()
+		local view = Ui.new("ViewportFrame", {
+			Name = "Crate3D",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = z,
+			Ambient = Color3.fromRGB(150, 150, 165),
+			LightColor = Color3.fromRGB(255, 250, 240),
+			LightDirection = Vector3.new(-0.6, -1, -0.8),
+			Parent = holder,
+		}) :: ViewportFrame
+		local world = Instance.new("WorldModel")
+		world.Parent = view
+		local show = CrateScene.showpiece(world, def)
+		show.pose(CFrame.new(), 1, 0)
+		-- Frame it by its own size: the crate's middle, seen from a little above, filling the picture.
+		local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
+		for _, d in world:GetDescendants() do
+			if d:IsA("BasePart") and d.Transparency < 1 then
+				local half = d.Size / 2
+				for _, sx in { -1, 1 } do
+					for _, sy in { -1, 1 } do
+						for _, sz in { -1, 1 } do
+							local c = d.CFrame * Vector3.new(half.X * sx, half.Y * sy, half.Z * sz)
+							lo = lo:Min(c)
+							hi = hi:Max(c)
+						end
+					end
+				end
+			end
+		end
+		if lo.X > hi.X then
+			lo, hi = Vector3.new(-3, 0, -3), Vector3.new(3, 6, 3)
+		end
+		local mid = (lo + hi) / 2
+		-- Its widest turn: the box's diagonal across, so no corner leaves the picture as it spins.
+		local reach = (hi - lo).Magnitude / 2
+		local cam = Instance.new("Camera")
+		cam.FieldOfView = 30
+		cam.Parent = view
+		view.CurrentCamera = cam
+		local dist = reach / math.tan(math.rad(15)) * 0.86
+		local function place(a: number)
+			local eye = mid + Vector3.new(math.sin(a), 0.42, math.cos(a)).Unit * dist
+			cam.CFrame = CFrame.lookAt(eye, mid)
+		end
+		place(0.6)
+		Motion.loop(view, function(t: number)
+			place(0.6 + t * 0.9)
+		end)
+		return view
+	end)
+	if not ok then
+		warn(vf)
+		for _, c in holder:GetChildren() do
+			if c.Name == "Crate3D" then
+				c:Destroy()
+			end
+		end
+		return nil
+	end
+	return vf
+end
 
 -- A part's picture, size px square, centred on `at`: the game's own baked coin/gem/parts/fuel art
 -- (Icons.picture), the Crate Depot's crate, a glowing potion, or the emoji. (Roblox has no 🪙.)
@@ -40,6 +116,8 @@ function RewardPic.draw(kind: string, icon: string, parent: Instance, size: numb
 			c.Position = UDim2.fromScale(0.5 + off[1], 0.5 + off[2])
 			c.ZIndex = z + i
 		end
+	elseif base == "crate" and id and RewardPic.crate3d(holder, id, z) then
+		-- (The real crate, turning: RewardPic.crate3d.)
 	elseif base == "crate" and id then
 		local w = math.floor(size * 0.86)
 		local crate = Crates.crateIcon(holder, id, w, math.floor(w * 0.8), { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55) })
