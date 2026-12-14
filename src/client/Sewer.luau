@@ -691,12 +691,16 @@ type Rat = {
 	dir: number,
 	yaw: number,
 	speed: number,
+	vel: number,
 	wait: number,
 	gone: number,
 	fade: number,
 	stride: number,
 }
 local rats: { [string]: Rat } = {}
+local TAIL_LINKS = 6
+local TAIL_LINK = 0.36 -- studs each link
+local TAIL_DROOP = { -0.5, -0.2, -0.04, 0, 0, 0 } -- each link's tilt down (radians)
 
 local function rat(parent: Instance, a: Vector3, b: Vector3, seed: number): Rat
 	local fur = if seed % 3 == 0 then "#5b4a42" elseif seed % 3 == 1 then "#4a403c" else "#6a5a50"
@@ -727,10 +731,13 @@ local function rat(parent: Instance, a: Vector3, b: Vector3, seed: number): Rat
 		add("Paw", Vector3.new(0.16, 0.1, 0.22), CFrame.new(s * 0.28, 0.05, 0.5), "#d99a9a", true, if s < 0 then "pawA" else "pawB")
 		add("Paw", Vector3.new(0.18, 0.1, 0.26), CFrame.new(s * 0.3, 0.05, -0.55), "#d99a9a", true, if s < 0 then "pawB" else "pawA")
 	end
-	for k = 1, 4 do
-		add("Tail", Vector3.new(0.09, 0.09, 0.55), CFrame.new(0, 0.3 - k * 0.06, -0.8 - k * 0.5), "#d99a9a", false, `tail{k}`)
+	-- The tail: rounded links, thick at the root and thin at the tip, joined end to end each
+	-- frame by stepRat.
+	for k = 1, TAIL_LINKS do
+		local d = 0.12 - (k - 1) * 0.014
+		add("Tail", Vector3.new(d, d, TAIL_LINK * 1.35), CFrame.identity, "#c98f8f", true, `tail{k}`)
 	end
-	local r: Rat = { model = list, offsets = offsets, kind = kind, a = a, b = b, t = math.random(), dir = if seed % 2 == 0 then 1 else -1, yaw = 0, speed = 0, wait = math.random() * 2, gone = 0, fade = 0, stride = 0 }
+	local r: Rat = { model = list, offsets = offsets, kind = kind, a = a, b = b, t = math.random(), dir = if seed % 2 == 0 then 1 else -1, yaw = 0, speed = 0, vel = 0, wait = math.random() * 2, gone = 0, fade = 0, stride = 0 }
 	local h = (b - a).Unit * r.dir
 	r.yaw = math.atan2(h.X, h.Z)
 	return r
@@ -755,6 +762,7 @@ local function stepRat(r: Rat, dt: number, clock: number, me: Vector3)
 		local h = (r.b - r.a).Unit * r.dir
 		r.yaw = math.atan2(h.X, h.Z)
 		r.speed = 0
+		r.vel = 0
 		r.wait = 0.6
 		r.fade = -1
 	end
@@ -772,9 +780,10 @@ local function stepRat(r: Rat, dt: number, clock: number, me: Vector3)
 	elseif r.wait > 0 then
 		r.wait -= dt
 	else
-		want = 4.5
-		if math.random() < dt * 0.25 then
-			r.wait = 0.6 + math.random() * 1.6 -- stop for a sniff
+		-- Scurry, stop and sniff, scurry on.
+		want = 6
+		if math.random() < dt * 0.45 then
+			r.wait = 0.35 + math.random() * 1.1
 		end
 	end
 	-- Turn to face where it's going before running (quick but not a snap).
@@ -782,11 +791,12 @@ local function stepRat(r: Rat, dt: number, clock: number, me: Vector3)
 	local goal = math.atan2(h.X, h.Z)
 	local diff = (goal - r.yaw + math.pi) % (2 * math.pi) - math.pi
 	r.yaw += diff * math.min(1, dt * (if scared then 14 else 7))
-	if math.abs(diff) > 0.6 then
-		want = math.min(want, 1)
-	end
-	r.speed += (want - r.speed) * math.min(1, dt * (if scared then 10 else 5))
-	r.t = math.clamp(r.t + r.dir * r.speed * dt / span, 0, 1)
+	-- It only runs the way it faces: turning round, it slows to a stop first (no sliding backwards).
+	local facing = math.cos(diff)
+	local target = if facing > 0.8 then r.dir * want else 0
+	r.vel += (target - r.vel) * math.min(1, dt * (if scared then 12 else 7))
+	r.speed = math.abs(r.vel)
+	r.t = math.clamp(r.t + r.vel * dt / span, 0, 1)
 	if (r.t <= 0 and r.dir < 0) or (r.t >= 1 and r.dir > 0) then
 		if scared or math.random() < 0.35 then
 			-- Into the drain at the end: fade out, back in a while.
@@ -817,21 +827,34 @@ local function stepRat(r: Rat, dt: number, clock: number, me: Vector3)
 	local bob = math.abs(math.sin(r.stride)) * 0.05 * moving
 	local sniff = if r.speed < 0.5 then math.sin(clock * 14) * 0.03 else 0
 	local base = CFrame.new(pos) * CFrame.Angles(0, r.yaw, 0)
+	-- The tail's links, each from the end of the one before (in the rat's space): a lazy swish
+	-- when it's still, trailing straighter and quicker when it runs; it droops to the floor.
+	local links: { CFrame } = {}
+	local at = Vector3.new(0, 0.3 + bob, -0.78)
+	local amp = 0.2 - moving * 0.11
+	local turn = 0
+	for k = 1, TAIL_LINKS do
+		turn += math.sin(clock * (3 + r.speed * 0.7) - k * 0.85) * amp
+		local link = CFrame.new(at) * CFrame.Angles(0, turn, 0) * CFrame.Angles(TAIL_DROOP[k] or 0, 0, 0)
+		links[k] = link * CFrame.new(0, 0, -TAIL_LINK / 2)
+		at = (link * CFrame.new(0, 0, -TAIL_LINK)).Position
+		if at.Y < 0.06 then
+			at = Vector3.new(at.X, 0.06, at.Z)
+		end
+	end
 	local cfs = table.create(#r.model)
 	for k, off in r.offsets do
 		local role = r.kind[k]
 		local o = off
-		if role == "body" then
+		if string.sub(role, 1, 4) == "tail" then
+			o = links[tonumber(string.sub(role, 5)) or 1]
+		elseif role == "body" then
 			o = CFrame.new(0, bob, 0) * off
 		elseif role == "head" then
 			o = CFrame.new(0, bob * 0.6 + sniff, sniff * 0.5) * off
 		elseif role == "pawA" or role == "pawB" then
 			local ph = if role == "pawA" then 0 else math.pi
 			o = CFrame.new(0, math.max(0, math.sin(r.stride + ph)) * 0.08 * moving, math.cos(r.stride + ph) * 0.14 * moving) * off
-		else
-			local n = tonumber(string.sub(role, 5)) or 1
-			local sway = math.sin(clock * (4 + r.speed) - n * 0.8) * 0.09 * n * (0.4 + moving * 0.6)
-			o = CFrame.new(sway, 0, 0) * off * CFrame.Angles(0, sway * 0.5, 0)
 		end
 		cfs[k] = base * o
 	end
@@ -1011,6 +1034,25 @@ function SewerClient.start()
 
 		local wait = 0
 		local clock = 0
+		-- Rats move on the render step (every drawn frame), so they glide instead of stepping.
+		RunService.RenderStepped:Connect(function(dt)
+			if not under then
+				return
+			end
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if not root then
+				return
+			end
+			local me = root.Position
+			local now = os.clock()
+			for _, r in rats do
+				local mid = r.a:Lerp(r.b, 0.5)
+				if (mid - me).Magnitude < 90 then
+					stepRat(r, math.min(dt, 0.1), now, me)
+				end
+			end
+		end)
 		RunService.Heartbeat:Connect(function(dt)
 			clock += dt
 			-- Lamps flicker, valve wheels spin, rats run: every frame, only while down there.
@@ -1040,12 +1082,6 @@ function SewerClient.start()
 				local character = player.Character
 				local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 				local me = if root then root.Position else Vector3.zero
-				for _, r in rats do
-					local mid = r.a:Lerp(r.b, 0.5)
-					if (mid - me).Magnitude < 90 then
-						stepRat(r, dt, clock, me)
-					end
-				end
 				-- Scum drifting down the channels, fading in and out at its stretch's ends.
 				local n = #drifters
 				local k = 1
