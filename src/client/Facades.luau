@@ -15,7 +15,12 @@
 -- tower's chunks are drawn, so the view out is clear.
 --
 -- After dark about half the rooms glow (Neon, warm or cool white, the web's lit windows), with
--- their blinds lit through; the same rooms every night.
+-- their blinds lit through; the same rooms every night, coming on one by one through the dusk.
+-- They're the very windows the lit-window picture shows (shared/Facades.lit), and every face near
+-- the camera wears that picture after dark (Facades.glowPicture; client/Horizon gives the
+-- skyline's tall faces theirs from anywhere), so the windows built up close never change which
+-- rooms are lit, and a building's lit windows don't stop where its real windows end. New chunks
+-- come in with a short dissolve (client/FadeIn).
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,8 +32,11 @@ local Shape = require(Shared:WaitForChild("Facades")) :: any
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local Game = Shared:WaitForChild("Game")
 local clock = require(Game:WaitForChild("clock")) :: any
+local weather = require(Game:WaitForChild("weather")) :: any
+local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local ClockShift = require(script.Parent.ClockShift)
 local Detail = require(script.Parent.Detail)
+local FadeIn = require(script.Parent.FadeIn)
 
 local Facades = {}
 
@@ -44,22 +52,85 @@ local BUDGET = 0.002
 
 local SIDES = { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }
 
-type Chunk = { model: Model, lights: { { part: BasePart, day: Color3, mat: Enum.Material, glow: Color3 } } }
+type Light = { part: BasePart, day: Color3, mat: Enum.Material, glow: Color3, on: number, lit: boolean }
+type Chunk = { model: Model, lights: { Light } }
 type FaceRec = {
 	part: BasePart,
+	face: Enum.NormalId,
 	frame: CFrame, -- the face's foot in its middle, x across, y up, z out
 	f: any, -- shared/Facades.Face
 	built: { [number]: Chunk },
 	hidden: { [number]: boolean },
+	glow: SurfaceGui?, -- its lit-window picture after dark, while near (none if client/Horizon draws it)
+	far: boolean?, -- client/Horizon draws this face's lit windows itself
 }
 type Entry = { part: BasePart, faces: { FaceRec }, radius: number }
 
 local entries: { [BasePart]: Entry } = {}
-local night = false
+-- The faces wearing a near lit-window picture (nearGlows).
+local glowed: { [any]: boolean } = {}
+-- How dark it is (clock.nightAmount in FadeIn.level steps): which rooms are lit.
+local night = 0
+-- How strongly the lit-window pictures show (Facades.glowLevel).
+local glowing = 0
+
+-- The lit-window pictures' strength now, 0 by day .. 1 at night: as the web's emissive windows, with
+-- the night and a little under heavy cloud. (client/Horizon's skyline uses it too.)
+function Facades.glowLevel(): number
+	local n = clock.nightAmount(clock.dayPhase(ClockShift.now()))
+	local want = math.clamp(math.max(n, weather.weatherNow().cloud * 0.4) * 1.2, 0, 1)
+	return math.floor(want * 50 + 0.5) / 50
+end
+
+-- The lit windows picture (Catalog.TEXTURES towerGlow) on one side of part: unlit, so it glows,
+-- tiled to the face's windows (cu across, cv up, studs) and slid by the face's own shift
+-- (shared/Facades.glowShift), so the rooms built up close light the same windows. Starts hidden:
+-- set its strength with Facades.setGlow. pps: the canvas's pixels a stud.
+local GLOW_PPS = 0.5
+Facades.GLOW_PPS = GLOW_PPS
+function Facades.glowPicture(part: BasePart, face: Enum.NormalId, cu: number, cv: number, faceSeed: number, pps: number?): SurfaceGui?
+	local glow = (Catalog.TEXTURES or {}).towerGlow
+	if not glow or glow.image == 0 then
+		return nil
+	end
+	local px = pps or GLOW_PPS
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "LitWindows"
+	gui.Face = face
+	gui.LightInfluence = 0
+	gui.Brightness = 1.4
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = px
+	gui.Enabled = false
+	gui.Adornee = part
+	local ox, oy = Shape.glowShift(faceSeed)
+	local w, h = cu * px, cv * px
+	local pic = Instance.new("ImageLabel")
+	pic.Name = "Picture"
+	pic.BackgroundTransparency = 1
+	pic.ScaleType = Enum.ScaleType.Tile
+	pic.TileSize = UDim2.fromOffset(w * Shape.TILE_U, h * Shape.TILE_V)
+	-- (Slid left and up by whole windows; made bigger by as much so it still covers the face.)
+	pic.Position = UDim2.fromOffset(-ox * w, -oy * h)
+	pic.Size = UDim2.new(1, ox * w, 1, oy * h)
+	pic.ImageTransparency = 1
+	Pictures.set(pic, "Image", glow.image)
+	pic.Parent = gui
+	gui.Parent = part
+	return gui
+end
+
+function Facades.setGlow(gui: SurfaceGui, level: number)
+	gui.Enabled = level > 0
+	local pic = gui:FindFirstChild("Picture")
+	if pic and pic:IsA("ImageLabel") then
+		pic.ImageTransparency = 1 - level
+	end
+end
 
 -- ---- The window picture -------------------------------------------------------------------------
 
-export type Dressed = { face: Enum.NormalId, texture: Texture?, across: number, cu: number, cv: number }
+export type Dressed = { face: Enum.NormalId, texture: Texture?, across: number, cu: number, cv: number, seed: number }
 
 -- Puts `picture` (Catalog.TEXTURES tower: { image, name }) on part's four sides, tinted colour, tiled
 -- to whole windows Facades.CELL or so a side, and tags it for the windows up close. seed tells its
@@ -67,7 +138,7 @@ export type Dressed = { face: Enum.NormalId, texture: Texture?, across: number, 
 function Facades.dress(part: BasePart, picture: any, colour: Color3, seed: number): { Dressed }
 	local out: { Dressed } = {}
 	local has = picture and picture.image ~= 0
-	for _, face in SIDES do
+	for k, face in SIDES do
 		local across = if face == Enum.NormalId.Left or face == Enum.NormalId.Right then part.Size.Z else part.Size.X
 		local _, cu = Shape.fit(across)
 		local _, cv = Shape.fit(part.Size.Y)
@@ -84,7 +155,8 @@ function Facades.dress(part: BasePart, picture: any, colour: Color3, seed: numbe
 			t.Parent = part
 			tex = t
 		end
-		table.insert(out, { face = face, texture = tex, across = across, cu = cu, cv = cv })
+		-- (seed: the face's own, as the windows up close number it: see add.)
+		table.insert(out, { face = face, texture = tex, across = across, cu = cu, cv = cv, seed = seed * 4 + k })
 	end
 	part:SetAttribute("FacadeSeed", seed)
 	part:SetAttribute("FacadeWall", colour:ToHex())
@@ -133,7 +205,7 @@ local function add(inst: Instance)
 	for k, face in SIDES do
 		local frame, across = faceFrame(part, face)
 		local f = Shape.face(across, part.Size.Y, wall, seed * 4 + k, style)
-		table.insert(e.faces, { part = part, frame = frame, f = f, built = {}, hidden = {} })
+		table.insert(e.faces, { part = part, face = face, frame = frame, f = f, built = {}, hidden = {} })
 	end
 	entries[part] = e
 end
@@ -145,6 +217,11 @@ local function remove(inst: Instance)
 	end
 	for _, fr in e.faces do
 		dropFace(fr)
+		if fr.glow then
+			fr.glow:Destroy()
+			fr.glow = nil
+		end
+		glowed[fr] = nil
 	end
 	entries[inst :: any] = nil
 end
@@ -182,7 +259,11 @@ local function material(name: string?): Enum.Material
 	return Enum.Material.SmoothPlastic
 end
 
-local function light(l: { part: BasePart, day: Color3, mat: Enum.Material, glow: Color3 }, on: boolean)
+local function light(l: Light, on: boolean)
+	if on == l.lit then
+		return
+	end
+	l.lit = on
 	if on then
 		l.part.Color = l.glow
 		l.part.Material = Enum.Material.Neon
@@ -215,15 +296,15 @@ local function build(fr: FaceRec, ci: number, cj: number): Chunk
 			part.CastShadow = true
 		end
 		if p.lit then
-			local l = { part = part :: BasePart, day = part.Color, mat = part.Material, glow = colour(p.lit) }
+			local l: Light = { part = part :: BasePart, day = part.Color, mat = part.Material, glow = colour(p.lit), on = p.on or 0.5, lit = false }
 			table.insert(lights, l)
-			if night then
-				light(l, true)
-			end
+			light(l, FadeIn.lit(l.on, night))
 		end
 		part.Parent = model
 	end
 	model.Parent = folder
+	-- (In with a short dissolve over the picture it replaces.)
+	FadeIn.show(model)
 	return { model = model, lights = lights }
 end
 
@@ -314,6 +395,52 @@ local function wanted(eye: Vector3, body: Vector3?, reach: number, out: number, 
 	return list
 end
 
+-- The lit-window pictures on the faces near the camera (those client/Horizon doesn't light), after
+-- dark: made as the camera comes within GLOW_NEAR of a tower, dropped past GLOW_OUT.
+local GLOW_NEAR, GLOW_OUT = 900, 1000
+local GLOW_NEAR_LOW, GLOW_OUT_LOW = 550, 650
+local GLOW_EVERY = 1
+local glowTick = 0
+local function nearGlows(eye: Vector3)
+	local low = lowGraphics()
+	local near, out = if low then GLOW_NEAR_LOW else GLOW_NEAR, if low then GLOW_OUT_LOW else GLOW_OUT
+	if glowing <= 0 then
+		-- (Daytime: none needed.)
+		near, out = -1, -1
+	end
+	for part, e in entries do
+		local d = (part.Position - eye).Magnitude - e.radius
+		for _, fr in e.faces do
+			if fr.far == nil then
+				-- (Already lit from anywhere by client/Horizon?)
+				fr.far = false
+				for _, g in part:GetChildren() do
+					if g:IsA("SurfaceGui") and g:GetAttribute("Skyline") and g.Face == fr.face then
+						fr.far = true
+					end
+				end
+			end
+			if fr.far then
+				continue
+			end
+			if fr.glow then
+				if d > out then
+					fr.glow:Destroy()
+					fr.glow = nil
+					glowed[fr] = nil
+				end
+			elseif d < near then
+				local g = Facades.glowPicture(part, fr.face, fr.f.cu, fr.f.cv, fr.f.seed)
+				if g then
+					Facades.setGlow(g, glowing)
+					fr.glow = g
+					glowed[fr] = true
+				end
+			end
+		end
+	end
+end
+
 function Facades.start()
 	for _, inst in CollectionService:GetTagged(TAG) do
 		add(inst)
@@ -335,19 +462,33 @@ function Facades.start()
 			if not cam then
 				return
 			end
-			-- Night: half the rooms lit (as client/WindowLights does the town's windows).
-			local now = clock.nightAmount(clock.dayPhase(ClockShift.now())) > 0.5
+			-- Night: half the rooms lit, each coming on at its own moment of the dusk.
+			local now = FadeIn.level(clock.nightAmount(clock.dayPhase(ClockShift.now())))
 			if now ~= night then
 				night = now
 				for _, e in entries do
 					for _, fr in e.faces do
 						for _, c in fr.built do
 							for _, l in c.lights do
-								light(l, night)
+								light(l, FadeIn.lit(l.on, night))
 							end
 						end
 					end
 				end
+			end
+			local level = Facades.glowLevel()
+			if level ~= glowing then
+				glowing = level
+				for fr in glowed do
+					if fr.glow then
+						Facades.setGlow(fr.glow, glowing)
+					end
+				end
+			end
+			glowTick -= EVERY
+			if glowTick <= 0 then
+				glowTick = GLOW_EVERY
+				nearGlows(cam.CFrame.Position)
 			end
 			local character = Players.LocalPlayer and Players.LocalPlayer.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?

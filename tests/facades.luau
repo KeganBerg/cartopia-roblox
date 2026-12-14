@@ -49,6 +49,54 @@ return function(test)
 		assert(lit / all > 0.35 and lit / all < 0.65, `{lit} of {all} lit`)
 	end)
 
+	test("facades: the rooms lit up close are the lit-window picture's, slid per face", function()
+		-- The picture's tile, as the web draws towerGlowTex (its own steady random numbers).
+		local seed = 9 * 7919 + 64
+		local function r(): number
+			seed = (seed * 16807) % 2147483647
+			return (seed - 1) / 2147483646
+		end
+		for y = 1, 8 do
+			local row = ""
+			for _ = 1, 4 do
+				if r() < 0.5 then
+					row ..= "."
+				else
+					row ..= if r() < 0.7 then "W" else "C"
+				end
+			end
+			assert(Facades.GLOW[y] == row, `picture row {y}: {Facades.GLOW[y]} vs {row}`)
+		end
+		-- A face's windows read the picture from its top-left corner, slid by its shift; faces differ.
+		local shifts = {}
+		for k = 1, 40 do
+			local f = Facades.face(140, 14 * 11, "#90a4ae", k)
+			local ox, oy = Facades.glowShift(f.seed)
+			shifts[ox * 8 + oy] = true
+			for i = 0, f.nU - 1 do
+				for j = 0, f.nV - 1 do
+					local c = string.sub(Facades.GLOW[(f.nV - 1 - j + oy) % 8 + 1], (i + ox) % 4 + 1, (i + ox) % 4 + 1)
+					local want = if c == "W" then Facades.WARM elseif c == "C" then Facades.COOL else nil
+					assert(Facades.lit(f, i, j) == want, `face {k} window {i},{j}`)
+				end
+			end
+		end
+		local n = 0
+		for _ in shifts do
+			n += 1
+		end
+		assert(n >= 12, `only {n} different shifts`)
+	end)
+
+	test("facades: lit rooms and blinds carry their moment in the dusk", function()
+		local f = Facades.face(56, 56, "#90a4ae", 3)
+		for _, p in Facades.chunk(f, 0, 0) do
+			if p.lit then
+				assert(type(p.on) == "number" and p.on >= 0 and p.on < 1, `{p.n} has no dusk moment`)
+			end
+		end
+	end)
+
 	test("facades: Meridian's towers carry their lot's seed, and every style shows up", function()
 		local seen = {}
 		for _, r in Metro.towers(true) do

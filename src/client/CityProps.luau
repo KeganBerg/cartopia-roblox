@@ -20,6 +20,7 @@ local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :
 local Paint = require(Shared.Models:WaitForChild("Paint")) :: any
 local Catalog = require(Shared.Models:WaitForChild("Catalog")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
+local FadeIn = require(script.Parent:WaitForChild("FadeIn"))
 
 local CityProps = {}
 
@@ -34,6 +35,9 @@ local LOW_REACH = 450
 local SMALL_LOW = 200
 local SMALL = { ["prop:hydrant"] = true, ["prop:bin"] = true, ["prop:meter"] = true, ["prop:news"] = true, ["prop:planter"] = true, ["prop:bikes"] = true, ["prop:mail"] = true }
 local CAR_SCALE = 0.8 -- the size cars are driven at (server/Drive.SCALE)
+-- A street lamp's head after dark: the colour its glass glows (client/WindowLights lights it, as the
+-- city's lanterns, through the dusk). By day it keeps the model's own dim glass.
+local LAMP_NIGHT = "#ffd27a"
 local SOLID = { car = true, ["prop:lamp"] = true, ["prop:hydrant"] = true, ["prop:bikes"] = true, ["prop:news"] = true, ["prop:planter"] = true, ["prop:meter"] = true }
 
 -- box: a solid box cars stop at, { x, z, width, depth, top } in the model's frame (the suburbs'
@@ -132,6 +136,10 @@ local function build(p: Prop, pool: { any }): Model?
 			d.CanQuery = solid
 			-- (Only the trees' shadows read from the street; the small things' cost more than they show.)
 			d.CastShadow = p.name == "tree@1" or p.name == "pine@1"
+			if p.name == "prop:lamp" and d.Material == Enum.Material.Neon then
+				d:SetAttribute("Night", LAMP_NIGHT)
+				d:AddTag("Lantern")
+			end
 		end
 	end
 	m:PivotTo(CFrame.new(p.x, p.y, p.z) * CFrame.Angles(0, p.yaw, 0))
@@ -272,6 +280,8 @@ function CityProps.start()
 				local m = build(w.prop, pool)
 				if m then
 					m.Parent = folder
+					-- (In with a short dissolve, not popping up on the sidewalk.)
+					FadeIn.show(m)
 					w.prop.model = m
 					table.insert(built, w.prop)
 					made += 1

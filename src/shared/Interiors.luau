@@ -1855,12 +1855,13 @@ function Interiors.unit(kind: string, W: number, seed: number): { Piece }
 		kit:box("SideWall", s * (W / 2 - 0.25), 0, D / 2, 0.2, H, D - 0.6, info.wall)
 	end
 	kit:box("Ceiling", 0, H - 0.3, D / 2, W - 0.2, 0.3, D - 0.6, "#fafafa")
+	-- One warm light to fill the room, shining down from the whole ceiling (client/Interiors: a
+	-- SurfaceLight under it, so none goes up through the roof).
+	kit.out[#kit.out].light = { range = math.min(36, math.max(W, D) * 0.9), brightness = 1.2, colour = "#ffe7c2" }
 	local lights = math.max(1, math.floor(W / 14))
 	for i = 0, lights - 1 do
 		kit:box("CeilingLight", -W / 2 + (i + 0.5) * W / lights, H - 0.5, D / 2, 3, 0.2, D - 8, "#fff8e1", "Neon")
 	end
-	-- One warm light to fill the room.
-	kit.out[#kit.out].light = { range = math.min(36, math.max(W, D) * 0.9), brightness = 1.2, colour = "#ffe7c2" }
 	local before = #kit.out
 	FIT[kind](kit)
 	MORE[kind](kit)

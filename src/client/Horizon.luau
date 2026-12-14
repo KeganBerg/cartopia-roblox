@@ -25,7 +25,6 @@ local Game = Shared:WaitForChild("Game")
 local clock = require(Game:WaitForChild("clock")) :: any
 local weather = require(Game:WaitForChild("weather")) :: any
 local ClockShift = require(script.Parent.ClockShift)
-local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Catalog = require(Models:WaitForChild("Catalog")) :: any
 local FacadeShape = require(Shared:WaitForChild("Facades")) :: any
@@ -372,7 +371,6 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 	local hasGlow = glow and glow.image ~= 0
 	local panes: { Texture } = {}
 	local glows: { SurfaceGui } = {}
-	local glowPics: { ImageLabel } = {}
 	local tallest, tops = nil, {}
 	for k, r in rows do
 		local size = Vector3.new(r[4], r[5], r[6])
@@ -416,26 +414,14 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 			local facing = cf:VectorToWorldSpace(Vector3.fromNormalId(face)):Dot(toTown)
 			-- (Lit windows on the faces looking the town's way, on the taller towers only: each is
 			-- a SurfaceGui, drawn only after dark, tiled to the same windows.)
+			-- (The same picture client/Facades puts on faces near the camera, and the windows it
+			-- builds up close light these very rooms.)
 			if hasGlow and facing >= CITY_GLOW_FACING and size.Y >= CITY_GLOW_FROM then
-				local gui = Instance.new("SurfaceGui")
-				gui.Face = face
-				gui.LightInfluence = 0
-				gui.Brightness = 1.4
-				gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-				gui.PixelsPerStud = CITY_PPS
-				gui.Enabled = false
-				gui.Adornee = p
-				local pic = Instance.new("ImageLabel")
-				pic.BackgroundTransparency = 1
-				pic.ScaleType = Enum.ScaleType.Tile
-				pic.TileSize = UDim2.fromOffset(side.cu * FacadeShape.TILE_U * CITY_PPS, side.cv * FacadeShape.TILE_V * CITY_PPS)
-				pic.Size = UDim2.fromScale(1, 1)
-				pic.ImageTransparency = 1
-				Pictures.set(pic, "Image", glow.image)
-				pic.Parent = gui
-				gui.Parent = p
-				table.insert(glows, gui)
-				table.insert(glowPics, pic)
+				local gui = Facades.glowPicture(p, face, side.cu, side.cv, side.seed, CITY_PPS)
+				if gui then
+					gui:SetAttribute("Skyline", true)
+					table.insert(glows, gui)
+				end
 			end
 		end
 	end
@@ -480,9 +466,7 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 			end
 		end
 		-- The windows light as the web's do: with the night, and a little under heavy cloud.
-		local night = clock.nightAmount(clock.dayPhase(ClockShift.now()))
-		local want = math.clamp(math.max(night, weather.weatherNow().cloud * 0.4) * 1.2, 0, 1)
-		want = math.floor(want * 50 + 0.5) / 50
+		local want = Facades.glowLevel()
 		if want == lit then
 			return
 		end
@@ -490,9 +474,8 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 		for _, tex in panes do
 			tex.Transparency = want * 0.6
 		end
-		for i, gui in glows do
-			gui.Enabled = want > 0
-			glowPics[i].ImageTransparency = 1 - want
+		for _, gui in glows do
+			Facades.setGlow(gui, want)
 		end
 	end
 end

@@ -122,13 +122,37 @@ function Facades.rect(f: Face, ci: number, cj: number): (number, number, number,
 	return -f.w / 2 + i0 * f.cu, -f.w / 2 + i1 * f.cu, j0 * f.cv, j1 * f.cv
 end
 
--- A window's room: lit at night or not, and the colour it shows by night.
+-- The lit windows of the far window picture at night (the web's towerGlowTex, drawn with its own
+-- steady random numbers: 4 windows across, 8 floors down from the tile's top; W warm, C cool, .
+-- dark). The rooms built up close light exactly these windows, so when a face's real windows
+-- replace the picture (or the picture comes back) not one lit window changes.
+Facades.GLOW = { "W.C.", "CW.C", ".W..", "W.WW", "....", ".W.W", "WW.W", "W..W" }
+
+-- How far a face's picture of lit windows is slid (whole windows across, floors down), so towers
+-- side by side don't light the same windows. faceSeed: the face's seed (Facades.face).
+function Facades.glowShift(faceSeed: number): (number, number)
+	local h = hash(faceSeed * 13 + 5, 977)
+	local n = math.floor(h * 32)
+	return n % Facades.TILE_U, n // Facades.TILE_U
+end
+
+-- A window's room: lit at night or not, and the colour it shows by night. i across from the face's
+-- left (as you look at it), j up from its foot.
 function Facades.lit(f: Face, i: number, j: number): string?
-	local h = hash(f.seed * 31 + i, j * 7 + 3)
-	if h >= Facades.LIT then
-		return nil
+	local ox, oy = Facades.glowShift(f.seed)
+	local row = Facades.GLOW[(f.nV - 1 - j + oy) % Facades.TILE_V + 1]
+	local c = string.sub(row, (i + ox) % Facades.TILE_U + 1, (i + ox) % Facades.TILE_U + 1)
+	if c == "W" then
+		return Facades.WARM
+	elseif c == "C" then
+		return Facades.COOL
 	end
-	return if h < Facades.LIT * 0.7 then Facades.WARM else Facades.COOL
+	return nil
+end
+
+-- The order a lit window comes on at dusk (0 first .. 1 last): steady, from where it is.
+function Facades.dusk(f: Face, i: number, j: number): number
+	return hash(f.seed * 31 + i, j * 7 + 3)
 end
 
 export type Piece = {
@@ -145,6 +169,7 @@ export type Piece = {
 	r: number?, -- reflectance
 	shadow: boolean?,
 	lit: string?, -- rooms and blinds: the colour they glow at night (Neon), if they're lit
+	on: number?, -- ... and when in the evening they come on (Facades.dusk: 0 first .. 1 last)
 }
 
 -- The pieces of one chunk (ci across, cj up, from 0), in the face's frame.
@@ -219,14 +244,15 @@ function Facades.chunk(f: Face, ci: number, cj: number): { Piece }
 			local lo, hi = oy(j)
 			local oh = hi - lo
 			local lit = Facades.lit(f, i, j)
+			local on = if lit then Facades.dusk(f, i, j) else nil
 			local k = hash(f.seed * 17 + i * 3, j * 13 + 5)
 			local room = ROOMS[1 + math.floor(hash(f.seed + i, j) * #ROOMS)]
-			add({ n = "Room", x = (a + b) / 2, y = (lo + hi) / 2, z = 0.18, w = ow, h = oh, d = 0.3, c = room, lit = lit })
+			add({ n = "Room", x = (a + b) / 2, y = (lo + hi) / 2, z = 0.18, w = ow, h = oh, d = 0.3, c = room, lit = lit, on = on })
 			if k < s.blinds then
 				-- Blinds part-way down.
 				local down = 0.25 + 0.75 * hash(f.seed + i * 5, j * 3 + 1)
 				local bh = oh * down
-				add({ n = "Blind", x = (a + b) / 2, y = hi - bh / 2, z = 0.38, w = ow - 0.2, h = bh, d = 0.06, c = BLINDS[1 + math.floor(k * 97) % #BLINDS], lit = if lit then Facades.BLIND_LIT else nil })
+				add({ n = "Blind", x = (a + b) / 2, y = hi - bh / 2, z = 0.38, w = ow - 0.2, h = bh, d = 0.06, c = BLINDS[1 + math.floor(k * 97) % #BLINDS], lit = if lit then Facades.BLIND_LIT else nil, on = on })
 			elseif k < s.blinds + s.curtains then
 				-- Curtains drawn to the sides (now and then only one).
 				local cw = ow * (0.18 + 0.12 * hash(f.seed + i, j * 11))

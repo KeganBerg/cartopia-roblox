@@ -34,6 +34,7 @@ local Metro = require(Shared:WaitForChild("Metro")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
 local Facades = require(script.Parent.Facades)
 local Detail = require(script.Parent.Detail)
+local FadeIn = require(script.Parent.FadeIn)
 
 local Farmland = {}
 
@@ -221,6 +222,7 @@ end
 local function build(f: Farm, lod: string, parent: Instance): Model
 	local m = Instance.new("Model")
 	m.Name = if lod == "near" then "Near" elseif lod == "fine" then "Fine" else "Mid"
+	local lamps: { BasePart } = {}
 	for _, p in f.pieces do
 		if p.lod == lod or (p.lod == "both" and lod ~= "fine") then
 			local part, cf = make(p, f.frame)
@@ -238,10 +240,17 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 				-- Turn about the hub: the blade's own frame, spun about its v axis.
 				table.insert(f.blades, { part = part, base = f.frame * CFrame.new(p.u, p.y, p.v), spin = p.spin, rz = p.rz or 0, off = CFrame.new(p.su or 0, p.sy or 0, 0) } :: any)
 			end
+			if p.lamp then
+				table.insert(lamps, part)
+			end
 			part.Parent = m
 		end
 	end
 	m.Parent = parent
+	-- (A city block's street lamps come up softly rather than flashing on as it's built after dark.)
+	for _, lamp in lamps do
+		FadeIn.show(lamp, FadeIn.LIGHT_TIME)
+	end
 	return m
 end
 
