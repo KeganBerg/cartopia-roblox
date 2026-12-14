@@ -290,7 +290,8 @@ end
 -- ── Coin bursts ────────────────────────────────────────────────────────────────────────────────
 
 -- n coins (gems, parts) popping out of `at` and tumbling down past it, fading as they fall.
-function Juice.coins(at: Vector2, res: string, n: number)
+-- scale: how big against the HUD at full size (the counters pass theirs; phones draw it smaller).
+function Juice.coins(at: Vector2, res: string, n: number, scale: number?)
 	local count = scaled(n)
 	local root = gui()
 	if count <= 0 or not root then
@@ -298,7 +299,7 @@ function Juice.coins(at: Vector2, res: string, n: number)
 	end
 	local kind = if res == "bucks" then "bucks" elseif res == "parts" then "parts" else "coin"
 	for i = 1, count do
-		local size = rng:NextInteger(18, 26)
+		local size = math.floor(rng:NextInteger(18, 26) * (scale or 1) + 0.5)
 		-- One picture from the baked icon sheet (the mover fades it).
 		local pic = Icons.picture(kind, root, size)
 		pic.Name = "Coin"
@@ -415,7 +416,8 @@ end
 -- ── Numbers ────────────────────────────────────────────────────────────────────────────────────
 
 -- "+120" rising from a counter and fading.
-function Juice.floatText(target: GuiObject | Vector2, text: string, color: Color3?)
+-- size: the text size in screen pixels (22 by default; the HUD's counters pass theirs, scaled).
+function Juice.floatText(target: GuiObject | Vector2, text: string, color: Color3?, textSize: number?)
 	local root = gui()
 	if not root then
 		return
@@ -435,7 +437,8 @@ function Juice.floatText(target: GuiObject | Vector2, text: string, color: Color
 		return
 	end
 	local p = at :: Vector2
-	local l = Ui.text({ Name = "Gain", Text = text, TextSize = 22, TextColor3 = color or Juice.GOLD, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(p.X, p.Y), Size = UDim2.fromOffset(Ui.textWidth(text, 22) + 12, 28), Stroke = 2, Shadow = 2, Parent = root })
+	local ts = math.floor((textSize or 22) + 0.5)
+	local l = Ui.text({ Name = "Gain", Text = text, TextSize = ts, TextColor3 = color or Juice.GOLD, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(p.X, p.Y), Size = UDim2.fromOffset(Ui.textWidth(text, ts) + 12, ts + 6), Stroke = 2, Shadow = 2, Parent = root })
 	local s = Ui.new("UIScale", { Scale = 0.6, Parent = l })
 	TweenService:Create(s, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	if not reduced() then
@@ -474,8 +477,21 @@ function Juice.gain(pill: GuiObject, label: GuiObject?, res: string, amount: num
 	if label then
 		UIMotion.bump(label)
 	end
+	-- The counter's visible face (its row sits a little above the pill's shadow) and icon, and how
+	-- much the HUD is scaled (phones draw it smaller), so every effect lines up with the counter.
+	local face = (label and label.Parent :: GuiObject?) or pill
+	local icon = face and face:FindFirstChild("Icon") :: GuiObject?
+	local k = 1
+	if icon then
+		local ok, h = pcall(function()
+			return (icon :: GuiObject).AbsoluteSize.Y / 24
+		end)
+		if ok and h > 0 then
+			k = h
+		end
+	end
 	local text = if res == "coins" then `+{Ui.compact(amount)}` elseif res == "bucks" then `+{Ui.commas(amount)} 💎` else `+{Ui.commas(amount)} ⚙`
-	Juice.floatText(pill, text, GAIN_COLOR[res])
+	Juice.floatText(face, text, GAIN_COLOR[res], 22 * k)
 	-- Gains close together (Auto rolls, Collect all) get the number only, not a pile of bursts.
 	local t = os.clock()
 	if t - (gainAt[res] or -math.huge) < 0.35 then
@@ -483,15 +499,14 @@ function Juice.gain(pill: GuiObject, label: GuiObject?, res: string, amount: num
 	end
 	gainAt[res] = t
 	local big = amount >= (BIG[res] or math.huge)
-	Juice.sparkles(pill, { count = if big then 9 else 5, color = SPARK_COLOR[res], quiet = true })
-	local at = Juice.centerOf(pill)
+	Juice.sparkles(face, { count = if big then 9 else 5, color = SPARK_COLOR[res], quiet = true, size = 18 * k })
+	local at = Juice.centerOf(face)
 	if at then
 		-- A few coins for any win, more (up to 12) for a big one.
 		local n = math.clamp(math.ceil(math.log10(amount + 1) * 1.6), 2, if big then 12 else 6)
 		-- Out of the counter's own icon (its middle, whatever the HUD's scale).
-		local icon = label and label.Parent and (label.Parent :: Instance):FindFirstChild("Icon") :: GuiObject?
-		local from = icon and Juice.centerOf(icon) or at - Vector2.new(((pill :: any).AbsoluteSize.X :: number) / 2 - 16, 0)
-		Juice.coins(from, res, n)
+		local from = icon and Juice.centerOf(icon) or at - Vector2.new(((face :: any).AbsoluteSize.X :: number) / 2 - 16 * k, 0)
+		Juice.coins(from, res, n, k)
 		if big then
 			Juice.confetti(at + Vector2.new(0, 10), { count = 18, power = 0.55, spread = 1.6 })
 		end
