@@ -558,6 +558,35 @@ local photoButton: GuiObject? = nil
 local boostButton: GuiObject? = nil
 local boostLabel: TextLabel? = nil
 local driftButton: GuiObject? = nil
+local placeExitRow: () -> () = function() end
+
+-- EXIT/📸 row, in the HUD's units (client/Hud Race: an 84-wide holder 10 from the right and
+-- bottom, its button's side ending 5 above the holder's bottom).
+local RACE_BOTTOM = 15 -- the bottom of Race's raised side, from the screen's bottom
+local RACE_LEFT_GAP = 120 -- the row's right end: Race's left end (94) and a gap
+local BTN_DROP = 5 -- Race's raised side
+local EXIT_ROW_GAP = 10
+local EXIT_ROW_W = 92 + EXIT_ROW_GAP + 48
+
+-- The HUD's UIScale (client/Hud's Root), waiting a while for it when `wait`.
+local function hudScaleOf(wait: boolean?): UIScale?
+	local pg = player:FindFirstChildOfClass("PlayerGui")
+	if not pg then
+		return nil
+	end
+	local hud = if wait then pg:WaitForChild("Cartopia", 60) else pg:FindFirstChild("Cartopia")
+	local root = hud and (if wait then hud:WaitForChild("Root", 60) else hud:FindFirstChild("Root"))
+	return root and root:FindFirstChildOfClass("UIScale") :: any
+end
+
+-- Roblox's jump button on a touch screen.
+local function jumpButton(): GuiObject?
+	local pg = player:FindFirstChildOfClass("PlayerGui")
+	local touchGui = pg and pg:FindFirstChild("TouchGui")
+	local frame = touchGui and touchGui:FindFirstChild("TouchControlFrame")
+	local b = frame and frame:FindFirstChild("JumpButton")
+	return if b and b:IsA("GuiObject") then b else nil
+end
 
 local function paintButtons()
 	if boostButton then
@@ -576,6 +605,9 @@ local function paintButtons()
 	end
 	if photoButton then
 		photoButton.Visible = driving() and TownCamera.isWalking()
+	end
+	if exitButton and exitButton.Visible then
+		placeExitRow()
 	end
 end
 
@@ -648,15 +680,21 @@ local function makeButtons()
 			paintButtons()
 		end
 	end)
+	-- EXIT and 📸 sit on Race's line (client/Hud): the same raised side and soft shadow as Race,
+	-- their bottoms level with its bottom, at the HUD's scale. They're laid out in the HUD's units
+	-- in a row that shrinks with it; on a phone the row stays left of Roblox's jump button, which
+	-- the HUD puts just left of Race.
+	local row = Ui.new("Frame", { Name = "ExitRow", AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(EXIT_ROW_W, 48 + BTN_DROP), BackgroundTransparency = 1, Parent = gui })
+	local rowScale = Ui.new("UIScale", { Scale = 1, Parent = row })
 	local shadow = Ui.button({
 		Name = "Exit",
 		AnchorPoint = Vector2.new(1, 1),
-		Position = if touch then UDim2.new(1, -200, 1, -196) else UDim2.new(1, -120, 1, -24),
+		Position = UDim2.fromScale(1, 1),
 		Size = UDim2.fromOffset(92, 48),
-		Parent = gui,
+		Parent = row,
 	}, "red", function()
 		task.spawn(GetIn.exit)
-	end, { text = "EXIT", textSize = 18, textStroke = 0.6 })
+	end, { text = "EXIT", textSize = 18, textStroke = 0.6, stroke = 3, drop = BTN_DROP, soft = 4, dark = 0.3 })
 	shadow.Visible = false
 	exitButton = shadow
 
@@ -680,9 +718,9 @@ local function makeButtons()
 	local photo = Ui.button({
 		Name = "Photo",
 		AnchorPoint = Vector2.new(1, 1),
-		Position = if touch then UDim2.new(1, -302, 1, -196) else UDim2.new(1, -222, 1, -24),
+		Position = UDim2.new(1, -(92 + EXIT_ROW_GAP), 1, 0),
 		Size = UDim2.fromOffset(48, 48),
-		Parent = gui,
+		Parent = row,
 	}, "white", function()
 		task.spawn(ShotMode.save, function(text: string)
 			if text == "📸 Picture saved!" then
@@ -699,10 +737,33 @@ local function makeButtons()
 			end
 			flash.BackgroundTransparency = 1
 		end)
-	end, { text = "📸", textSize = 24, radius = 14 })
+	end, { text = "📸", textSize = 24, radius = 14, stroke = 3, drop = BTN_DROP, soft = 4, dark = 0.3 })
 	photo.Visible = false
 	photoButton = photo
 	hint = toast
+	placeExitRow = function()
+		local hudScale = hudScaleOf()
+		local s = if hudScale then hudScale.Scale else 1
+		rowScale.Scale = s
+		-- Right of the row, in screen pixels: Race's left end and a gap, or past the jump button.
+		local right = RACE_LEFT_GAP * s
+		local jump = jumpButton()
+		if touch and jump and jump.Visible and jump.AbsoluteSize.X > 0 then
+			local edge = gui.AbsolutePosition.X + gui.AbsoluteSize.X
+			right = math.max(right, edge - jump.AbsolutePosition.X + 12 * s)
+		end
+		row.Position = UDim2.new(1, -math.floor(right + 0.5), 1, -math.floor(RACE_BOTTOM * s + 0.5))
+	end
+	placeExitRow()
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeExitRow)
+	task.spawn(function()
+		-- The HUD's scale arrives once the HUD is built.
+		local hudScale = hudScaleOf(true)
+		if hudScale then
+			hudScale:GetPropertyChangedSignal("Scale"):Connect(placeExitRow)
+			placeExitRow()
+		end
+	end)
 end
 
 ---------------------------------------------------------------------------------------------------
