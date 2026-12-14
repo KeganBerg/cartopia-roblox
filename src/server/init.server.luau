@@ -518,6 +518,8 @@ local live = LiveEvents.roblox()
 IceCave.start(remotes)
 remotes.Parent = ReplicatedStorage
 Prefs.start(DataStoreService:GetDataStore("Prefs_v1"), prefsRemote, Players)
+-- The cities each player has found (their Warp rows wait until then: Prefs.watchFound).
+Prefs.watchFound(Players, (require(ReplicatedStorage.Shared:WaitForChild("Places")) :: any).inside)
 GetIn.start(towns)
 
 Splash.start()
@@ -3550,6 +3552,10 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			local spot = (require(ReplicatedStorage.Shared:WaitForChild("Places")) :: any).spot(arg)
 			if not spot then
 				return nil, "no such place"
+			end
+			-- A city warps you only once you've found it by road (Prefs.watchFound).
+			if Prefs.FINDABLE[arg] and not Prefs.hasFound(player, arg) then
+				return nil, "not found yet"
 			end
 			local t = os.clock()
 			local last = player:GetAttribute("PlaceTravelAt") :: number?

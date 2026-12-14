@@ -15,6 +15,10 @@ type Piece = { [string]: any }
 
 Interiors.HEIGHT = 15.6 -- floor to ceiling (the tower's body starts over it)
 Interiors.DEPTH = 30 -- from the glass to the back wall
+-- The shop window's lamps (Interiors.unit): this high, reaching this far (under the roof over the
+-- street floor at about 16).
+Interiors.FRONT_Y = 4.5
+Interiors.FRONT_REACH = 11
 
 -- Every kind, its sign, awning colour, floor and walls.
 -- (label: the sign over the door; floor/wall: the inside's finish.)
@@ -77,7 +81,12 @@ type Kit = {
 	rod: (self: Kit, n: string, a: number, y: number, b: number, len: number, across: number, c: string, m: string?) -> Piece,
 	ball: (self: Kit, n: string, a: number, y: number, b: number, size: number, c: string, m: string?) -> Piece,
 	r: (self: Kit, k: number) -> number,
+	spots: { Spot },
+	spot: (self: Kit, a: number, b: number, fa: number, fb: number, seat: number?, role: string?) -> (),
 }
+-- Where someone can be (client/InsidePeople): at (a, b) facing (fa, fb), sitting on a seat whose
+-- top is `seat` high or standing (nil), as role: "staff" (behind a counter), "guest" (anywhere else).
+export type Spot = { a: number, b: number, turn: number, seat: number?, role: string }
 
 local Kit = {}
 Kit.__index = Kit
@@ -105,6 +114,9 @@ function Kit.ball(self: Kit, n: string, a: number, y: number, b: number, size: n
 	table.insert(self.out, p)
 	return p
 end
+function Kit.spot(self: Kit, a: number, b: number, fa: number, fb: number, seat: number?, role: string?)
+	table.insert(self.spots, { a = a, b = b, turn = math.atan2(fa, fb), seat = seat, role = role or "guest" })
+end
 -- The k-th steady random number for this unit, 0..1.
 function Kit.r(self: Kit, k: number): number
 	return hash(self.seed, k)
@@ -125,6 +137,9 @@ local function counter(kit: Kit, a: number, b: number, len: number, top: string,
 	local ta = a + len / 2 - 2.2
 	kit:box("Till", ta, 3.7, b + 0.3, 1.6, 0.9, 1.2, "#37474f", "Metal")
 	kit:box("TillScreen", ta, 4.6, b + 0.5, 1.4, 1, 0.15, "#90caf9", "Neon")
+	-- Someone serving behind it (at the till), and someone waiting in front.
+	kit:spot(ta, b + 2.4, 0, -1, nil, "staff")
+	kit:spot(ta - 0.6, b - 2.6, 0, 1)
 end
 
 -- A board on the back wall over the counter (text facing the door).
@@ -201,13 +216,16 @@ local function cafeTable(kit: Kit, a: number, b: number, top: string, chair: str
 		-- The back, on the side away from the table.
 		local p = kit:box("ChairBack", ca + math.cos(ang) * 0.7, 1.85, cb + math.sin(ang) * 0.7, 1.6, 1.8, 0.2, chair, "Wood")
 		p.ry = -ang - HALF_PI
+		kit:spot(ca, cb, a - ca, b - cb, 1.85)
 	end
 end
 
 -- A bar stool.
-local function stool(kit: Kit, a: number, b: number, seat: string)
+-- (Its sitter faces (fa, fb): into the room's back, +b, unless told.)
+local function stool(kit: Kit, a: number, b: number, seat: string, fa: number?, fb: number?)
 	kit:pole("StoolLeg", a, 0, b, 2.4, 0.3, "#9e9e9e", "Metal")
 	kit:pole("StoolSeat", a, 2.4, b, 0.3, 1.4, seat, "Fabric")
+	kit:spot(a, b, fa or 0, fb or 1, 2.7)
 end
 
 -- A potted plant.
@@ -301,7 +319,7 @@ FIT.ramen = function(kit)
 	local n = math.floor((bar1 - bar0) / 3.2)
 	for i = 0, n - 1 do
 		local b = bar0 + 1.6 + i * 3.2
-		stool(kit, -W / 2 + 6.4, b, "#c62828")
+		stool(kit, -W / 2 + 6.4, b, "#c62828", -1, 0)
 		kit:pole("Bowl", -W / 2 + 4.2, 3.7, b, 0.7, 1.5, "#fafafa")
 		kit:pole("Broth", -W / 2 + 4.2, 4.3, b, 0.12, 1.3, "#e0a050")
 		kit:ball("Egg", -W / 2 + 4.0, 4.45, b + 0.3, 0.5, "#fff3c4")
@@ -510,7 +528,7 @@ FIT.juice = function(kit)
 		for _, s in { -1, 1 } do
 			kit:box("Ledge", s * (4 + side / 2), 3.3, 1.6, side, 0.3, 2, "#fafafa", "Wood", true)
 			for i = 0, math.floor(side / 3.4) - 1 do
-				stool(kit, s * (5.5 + i * 3.4), 3.9, "#fdd835")
+				stool(kit, s * (5.5 + i * 3.4), 3.9, "#fdd835", 0, -1)
 			end
 		end
 	end
@@ -1800,11 +1818,15 @@ FIT.lobby = function(kit)
 	kit:pole("LampShade", da + 2.8, 5.3, 12.8, 0.6, 1, "#fff3c4", "Neon")
 	kit:box("Chair", da, 0, 15, 1.8, 2.2, 1.8, "#212121", "Leather", true)
 	kit:box("ChairBack", da, 2.2, 15.8, 1.8, 2, 0.3, "#212121", "Leather")
+	kit:spot(da, 15, 0, -1, 2.2, "staff")
 	-- The waiting area: two benches face to face, a low table with magazines, a plant.
 	local wa = math.max(W / 2 - 7, 6.5)
 	for _, s in { -1, 1 } do
 		kit:box("Bench", wa, 0, 11 + s * 3, 7, 1.8, 2.2, "#5d4037", "Leather", true)
 		kit:box("BenchBack", wa, 1.8, 11 + s * 4, 7, 1.8, 0.5, "#5d4037", "Leather")
+		if kit:r(30 + s) < 0.7 then
+			kit:spot(wa + s * 1.5, 11 + s * 3.3, 0, -s, 1.8)
+		end
 	end
 	kit:box("LowTable", wa, 0, 11, 3.6, 1.3, 2, "#eceff1", "Marble", true)
 	kit:box("Magazines", wa - 0.6, 1.3, 11, 1.2, 0.15, 0.9, "#1e88e5")
@@ -1843,10 +1865,27 @@ MORE.lobby = function(kit)
 	kit:box("Hands", 0.25, 11.1, D - 0.9, 0.55, 0.12, 0.05, "#212121")
 end
 
+-- Is (a, b) clear of every solid piece, r studs round it?
+local function clear(out: { Piece }, a: number, b: number, r: number): boolean
+	for _, p in out do
+		if p.solid and p.y - p.h / 2 < 5 then
+			local hw, hd = p.w / 2, p.d / 2
+			if p.ry or p.rz then
+				local m = math.max(p.w, p.h, p.d) / 2
+				hw, hd = m, m
+			end
+			if math.abs(a - p.u) < hw + r and math.abs(b - p.v) < hd + r then
+				return false
+			end
+		end
+	end
+	return true
+end
+
 function Interiors.unit(kind: string, W: number, seed: number): { Piece }
 	local info = Interiors.KINDS[kind]
 	assert(info, `no business kind {kind}`)
-	local kit: Kit = setmetatable({ out = {}, W = W, D = Interiors.DEPTH, H = Interiors.HEIGHT, seed = seed }, Kit) :: any
+	local kit: Kit = setmetatable({ out = {}, W = W, D = Interiors.DEPTH, H = Interiors.HEIGHT, seed = seed, spots = {} }, Kit) :: any
 	local D, H = kit.D, kit.H
 	-- The floor, the back wall's finish, the side walls' finish, the ceiling and its lights.
 	kit:box("Floor", 0, 0, D / 2, W - 0.2, 0.08, D - 0.6, info.floor, if kind == "bank" or kind == "hotel" or kind == "lobby" then "Marble" elseif kind == "gym" then "Rubber" elseif kind == "books" or kind == "bistro" or kind == "ramen" then "WoodPlanks" else "SmoothPlastic")
@@ -1855,24 +1894,101 @@ function Interiors.unit(kind: string, W: number, seed: number): { Piece }
 		kit:box("SideWall", s * (W / 2 - 0.25), 0, D / 2, 0.2, H, D - 0.6, info.wall)
 	end
 	kit:box("Ceiling", 0, H - 0.3, D / 2, W - 0.2, 0.3, D - 0.6, "#fafafa")
+	-- One warm light to fill the room, shining down from the whole ceiling (client/Interiors: a
+	-- SurfaceLight under it, so none goes up through the roof).
+	kit.out[#kit.out].light = { range = math.min(36, math.max(W, D) * 0.9), brightness = 1.2, colour = "#ffe7c2" }
+	-- And low lamps just inside the window, one about every 16 studs across: their warm glow lights
+	-- the shop's front, its glass and sign and the sidewalk outside after dark, but stops (FRONT_REACH)
+	-- well short of the roof over the street floor.
+	local fronts = {}
+	local nf = math.max(1, math.floor(W / 16 + 0.5))
+	for i = 0, nf - 1 do
+		table.insert(fronts, -W / 2 + (i + 0.5) * W / nf)
+	end
+	kit.out[#kit.out].light.front = { a = fronts, y = Interiors.FRONT_Y, b = 3, range = Interiors.FRONT_REACH, brightness = 1.1 }
 	local lights = math.max(1, math.floor(W / 14))
 	for i = 0, lights - 1 do
 		kit:box("CeilingLight", -W / 2 + (i + 0.5) * W / lights, H - 0.5, D / 2, 3, 0.2, D - 8, "#fff8e1", "Neon")
 	end
-	-- One warm light to fill the room.
-	kit.out[#kit.out].light = { range = math.min(36, math.max(W, D) * 0.9), brightness = 1.2, colour = "#ffe7c2" }
 	local before = #kit.out
 	FIT[kind](kit)
 	MORE[kind](kit)
 	fittings(kit, info)
 	assert(#kit.out > before + 40, `{kind} has almost nothing in it`)
-	return kit.out
+	-- Every business has someone working in it: with no counter to stand behind, a member of staff
+	-- stands near the back, facing the door, wherever there's room.
+	local staffed = false
+	for _, sp in kit.spots do
+		if sp.role == "staff" and (sp.seat or clear(kit.out, sp.a, sp.b, 0.9)) then
+			staffed = true
+		end
+	end
+	if not staffed then
+		local b = D - 4
+		while b > 6 and not staffed do
+			for _, a in { 0, -3, 3, -6, 6, -9, 9, -12, 12 } do
+				if not staffed and math.abs(a) < W / 2 - 1.5 and clear(kit.out, a, b, 0.8) then
+					kit:spot(a, b, 0, -1, nil, "staff")
+					staffed = true
+				end
+			end
+			b -= 2
+		end
+	end
+	-- (Its people: client/InsidePeople. The second result; most callers only want the pieces.)
+	return kit.out, Interiors.settle(kit, -W / 2 + 2, W / 2 - 2, 5, D - 3, 6, if W > 40 then 3 else 2)
+end
+
+
+-- The kit's people spots, settled: standing ones that ended up inside furniture dropped, and up to
+-- `browsers` shoppers added standing about the floor (a0..a1, b0..b1) where it's clear, each facing
+-- the nearest thing to look at. Not in front of the door (|a| < 4, b < door).
+function Interiors.settle(kit: any, a0: number, a1: number, b0: number, b1: number, door: number, browsers: number): { Spot }
+	local out: { Spot } = {}
+	for _, sp in kit.spots do
+		if sp.seat or clear(kit.out, sp.a, sp.b, 0.9) then
+			table.insert(out, sp)
+		end
+	end
+	local spots = {}
+	local step = 3
+	local a = a0
+	while a <= a1 do
+		local b = b0
+		while b <= b1 do
+			if not (math.abs(a) < 4 and b < door) and clear(kit.out, a, b, 1) then
+				table.insert(spots, { a, b })
+			end
+			b += step
+		end
+		a += step
+	end
+	local added = 0
+	local k = 0
+	while added < browsers and #spots > 0 and k < 40 do
+		k += 1
+		local i = 1 + math.floor(kit:r(500 + k) * #spots)
+		local c = table.remove(spots, i) :: { number }
+		-- Face the nearest solid thing (a shelf, a rack, a table).
+		local best, fa, fb = math.huge, 0, 1
+		for _, p in kit.out do
+			if p.solid and p.y - p.h / 2 < 5 then
+				local d = (p.u - c[1]) ^ 2 + (p.v - c[2]) ^ 2
+				if d < best and d > 0.5 then
+					best, fa, fb = d, p.u - c[1], p.v - c[2]
+				end
+			end
+		end
+		table.insert(out, { a = c[1], b = c[2], turn = math.atan2(fa, fb), role = "guest" })
+		added += 1
+	end
+	return out
 end
 
 -- For the tower floors over the lobbies (shared/Floors): a kit for a room W by D, H high, and the
 -- furniture makers that only need a spot on the floor (not this unit's walls).
 function Interiors.kit(W: number, D: number, H: number, seed: number): any
-	return setmetatable({ out = {}, W = W, D = D, H = H, seed = seed }, Kit)
+	return setmetatable({ out = {}, W = W, D = D, H = H, seed = seed, spots = {} }, Kit)
 end
 Interiors.make = { cafeTable = cafeTable, stool = stool, plant = plant, pendant = pendant, bright = bright, hash = hash }
 

@@ -66,6 +66,12 @@ local RESPAWN_NEAR, RESPAWN_FAR = 1150, 1350
 local CITY_SHOWN = 820
 local CITY_NEAR, CITY_FAR = 300, 720
 local CITY_LANE = 5.5 -- a city car's middle, right of its street's (clear of the parked cars)
+-- Corners: a car takes a turn on a quarter circle from its lane into the new one, slowing to the
+-- speed that circle allows before it and picking up again after.
+local BEND = 14 -- a right turn's radius at least (a left's is wider by both lanes)
+local SIDE_PULL = 26 -- studs/s² sideways round a corner: the speed a corner allows is √(this × radius)
+local EASE_IN = 20 -- studs/s² it slows at on the way in to a corner (gently, not a stamp on the brakes)
+local PICK_UP = 25 -- studs/s² it speeds up at (easing off as it nears the speed it wants)
 local STOP = 28 -- a car waiting at a red light: its middle this far short of the crossing's
 local VERGE_NEAR = 1100 -- verge stretches within this are built...
 local VERGE_FAR = 1500 -- ...and cleared past this
@@ -91,6 +97,9 @@ type Net = {
 	far: number,
 	-- A car at the end of one of its roads: true if it's been sent on elsewhere (another net).
 	exit: ((c: Car, rng: Random) -> boolean)?,
+	-- Whether a car coming up to the crossing on l will go on to another net at the road's end
+	-- there (decided as it comes up, so it doesn't start round the corner instead).
+	leave: ((c: Car, l: number, rng: Random) -> boolean)?,
 }
 
 type Car = {
@@ -111,6 +120,9 @@ type Car = {
 	hold: string?, -- the crossing whose light it's stopping for (till it's green)
 	plan: number?, -- the next crossing, once it's decided what to do there
 	turn: number, -- 0: straight on there; else turning, then heading this way (+1 / -1)
+	bend: Bend?, -- round a corner: already in the new lane (s where the arc's left to go puts it)
+	off: CFrame, -- where it's drawn from where it is, easing out (after a crash, or a jump onto a road)
+	last: CFrame?, -- where it was last frame (to spot a jump)
 	back: number, -- seconds left easing back into its lane after a crash (client/Crashes)
 	-- The city's service vehicles (shared/ServiceFleet): only on the city streets, never got into.
 	service: boolean?,
@@ -160,6 +172,23 @@ end
 local function sign(v: number): number
 	return if v < 0 then -1 else 1
 end
+
+-- A quarter circle round a corner, in the net's frame (x, z as a Vector2's X, Y): from heading h0
+-- into heading h1 about `center`, `d` of its `len` gone; and the lane it left, from s (for anyone
+-- following it there).
+type Bend = {
+	center: Vector2,
+	h0: Vector2,
+	h1: Vector2,
+	r: number,
+	len: number,
+	d: number,
+	along: "x" | "z",
+	line: number,
+	dir: number,
+	s: number,
+	exit: number, -- s on the new road where it's round
+}
 
 local cars: { Car } = {}
 local route: (c: Car, at: number) -> number
@@ -264,7 +293,9 @@ local function openTurn(c: Car, l: number, want: number, rng: Random): number
 	local across = other(c.along)
 	local function ok(t: number): boolean
 		if t == 0 then
-			return not shut(n, c.along, c.line, l + c.dir * 2)
+			local lo, hi = span(n, c.along, c.line)
+			local past = l + c.dir * 2
+			return past > lo and past < hi and not shut(n, c.along, c.line, past)
 		end
 		return not shut(n, across, l, c.line + t * 2)
 	end
@@ -304,6 +335,13 @@ end
 -- tipped up or down a slope).
 local function poseOf(c: Car): CFrame
 	local n = c.net
+	local b = c.bend
+	if b then
+		local a = b.d / b.r
+		local p = b.center - b.h1 * (b.r * math.cos(a)) + b.h0 * (b.r * math.sin(a))
+		local h = b.h0 * math.cos(a) + b.h1 * math.sin(a)
+		return n.frame * CFrame.new(p.X, heightAt(n, p.X, p.Y), p.Y) * CFrame.Angles(0, math.atan2(h.X, h.Y), 0)
+	end
 	local fx, fz = if c.along == "x" then c.dir else 0, if c.along == "z" then c.dir else 0
 	-- Right of a car facing (fx, fz) is (-fz, fx).
 	local centre = if (c.call or 0) > 0 then ServiceFleet.CENTRE * (1 - (c.kerb or 0)) else 0
@@ -496,6 +534,9 @@ local function spawnCars(n: Net, folder: Folder)
 			hold = nil,
 			plan = nil,
 			turn = 0,
+			bend = nil,
+			off = CFrame.identity,
+			last = nil,
 			back = 0,
 		}
 		if build ~= def.id then
@@ -1065,6 +1106,8 @@ local function respawn(c: Car, eye: Vector3, rng: Random): boolean
 			c.v = c.cruise
 			c.hold = nil
 			c.plan = nil
+			c.turn = 0
+			c.bend = nil
 			return true
 		end
 	end
@@ -1082,6 +1125,14 @@ local function clearAhead(c: Car, me: Vector3?): number
 			if (c.call or 0) > 0 and (o.yield or 0) > 0.5 then
 				continue
 			end
+			if d > 0 and d < best then
+				best = d
+			end
+		end
+		local b = o.bend
+		if o ~= c and b and not o.taken and o.net == c.net and b.along == c.along and b.line == c.line and b.dir == c.dir then
+			-- Turning out of this lane up ahead: still in the way till it's round.
+			local d = (b.s + b.dir * b.d - c.s) * c.dir
 			if d > 0 and d < best then
 				best = d
 			end
@@ -1226,30 +1277,138 @@ local function laneClear(c: Car, n: Net, along: "x" | "z", line: number, dir: nu
 	return true
 end
 
+-- The way a car turning onto the road along `along` on `line` (meeting it at s) heads, and where
+-- along it it joins: `dir` unless that's straight into the new road's end.
+local function wayOnto(n: Net, along: "x" | "z", line: number, s: number, dir: number): (number, number)
+	local lo, hi = span(n, along, line)
+	local at = math.clamp(s, lo + 11, hi - 11)
+	local way = if at < lo + 40 then 1 elseif at > hi - 40 then -1 else dir
+	return at, way
+end
+
+-- Whether there's anyone on the zebra round the corner at (along, line, at): a car won't turn
+-- into them.
+local function zebraBusy(n: Net, along: "x" | "z", line: number, at: number): boolean
+	if not n.district or #WorldLife.walkers == 0 then
+		return false
+	end
+	local wx = if along == "x" then at else line
+	local wz = if along == "x" then line else at
+	local p = n.frame * Vector3.new(wx, n.top, wz)
+	for _, q in WorldLife.walkers do
+		if Vector2.new(q.X - p.X, q.Z - p.Z).Magnitude < 30 then
+			return true
+		end
+	end
+	return false
+end
+
 -- Onto the road along the other axis on `line`, at s (where it meets the road it was on),
 -- heading `dir` unless that's straight into the new road's end. False (and it stays put) if that
 -- lane has no room there.
 local function turnOnto(c: Car, line: number, s: number, dir: number): boolean
 	local n = c.net
 	local along: "x" | "z" = other(c.along)
-	local lo, hi = span(n, along, line)
-	local at = math.clamp(s, lo + 11, hi - 11)
-	local way = if at < lo + 40 then 1 elseif at > hi - 40 then -1 else dir
+	local at, way = wayOnto(n, along, line, s, dir)
 	if not laneClear(c, n, along, line, way, at) then
 		return false
 	end
-	if n.district and #WorldLife.walkers > 0 and not c.job then
+	if not c.job and zebraBusy(n, along, line, at) then
 		-- Not round the corner into people on the zebra there: straight on instead.
-		local wx = if along == "x" then at else line
-		local wz = if along == "x" then line else at
-		local p = n.frame * Vector3.new(wx, n.top, wz)
-		for _, q in WorldLife.walkers do
-			if Vector2.new(q.X - p.X, q.Z - p.Z).Magnitude < 30 then
-				return false
-			end
-		end
+		return false
 	end
 	c.along, c.line, c.s, c.dir = along, line, at, way
+	c.hold = nil
+	c.plan = nil
+	c.turn = 0
+	c.bend = nil
+	return true
+end
+
+-- The fixed coordinate of a lane (a car's middle, right of the road's): its z on a road along x.
+local function laneAt(n: Net, along: "x" | "z", line: number, dir: number): number
+	return if along == "x" then line + dir * n.lane else line - dir * n.lane
+end
+
+local function headingOf(along: "x" | "z", dir: number): Vector2
+	return if along == "x" then Vector2.new(dir, 0) else Vector2.new(0, dir)
+end
+
+-- The corner a car would take turning `turn` at the crossing on `l`: the new road and way, the
+-- circle (tangent to both lanes where they meet), and where on its road the car starts round it.
+type Corner = {
+	along: "x" | "z",
+	line: number,
+	at: number,
+	way: number,
+	center: Vector2,
+	h0: Vector2,
+	h1: Vector2,
+	r: number,
+	entry: number, -- s on its road where the arc starts
+	exit: number, -- s on the new road where it ends
+	speed: number, -- the speed round it
+}
+local function cornerAt(c: Car, l: number, turn: number): Corner
+	local n = c.net
+	local along: "x" | "z" = other(c.along)
+	local line = nearestOf(roadsOf(n, along), l)
+	local at, way = wayOnto(n, along, line, c.line, turn)
+	local was, into = laneAt(n, c.along, c.line, c.dir), laneAt(n, along, line, way)
+	local h0, h1 = headingOf(c.along, c.dir), headingOf(along, way)
+	-- Right of a heading (x, z) is (-z, x): a right turn hugs the near kerb, a left swings wide
+	-- round the same middle (both lanes further out).
+	local right = h1.X == -h0.Y and h1.Y == h0.X
+	local tight = math.max(n.lane * 1.5, BEND)
+	local r = if right then tight else tight + 2 * n.lane
+	-- Where the two lanes meet, in the net's frame.
+	local q = if c.along == "x" then Vector2.new(into, was) else Vector2.new(was, into)
+	return {
+		along = along,
+		line = line,
+		at = at,
+		way = way,
+		center = q - h0 * r + h1 * r,
+		h0 = h0,
+		h1 = h1,
+		r = r,
+		entry = into - c.dir * r,
+		exit = was + way * r,
+		speed = math.sqrt(SIDE_PULL * r),
+	}
+end
+
+-- Where a car round a corner counts as on its new road: from just past the middle of the road it
+-- left to the corner's end (never back over the crossing, behind it).
+local function bendS(b: Bend, exit: number, way: number): number
+	local from = b.line + way * 1.5
+	return from + (exit - from) * (b.d / b.len)
+end
+
+-- Starts a car round a corner (at its start, `extra` studs on into it). False if the lane round
+-- the corner has no room (or someone's crossing it), and it stays where it is.
+local function startBend(c: Car, k: Corner, extra: number): boolean
+	local n = c.net
+	if not laneClear(c, n, k.along, k.line, k.way, k.exit) or zebraBusy(n, k.along, k.line, k.at) then
+		return false
+	end
+	local len = math.pi / 2 * k.r
+	local d = math.clamp(extra, 0, len)
+	c.bend = {
+		center = k.center,
+		h0 = k.h0,
+		h1 = k.h1,
+		r = k.r,
+		len = len,
+		d = d,
+		along = c.along,
+		line = c.line,
+		dir = c.dir,
+		s = k.entry,
+		exit = k.exit,
+	}
+	c.along, c.line, c.dir = k.along, k.line, k.way
+	c.s = bendS(c.bend :: Bend, k.exit, k.way)
 	c.hold = nil
 	c.plan = nil
 	c.turn = 0
@@ -1278,6 +1437,17 @@ route = function(c: Car, at: number): number
 	return 0
 end
 
+-- Speeds a car up or down towards `want`: up gently (easing off as it gets there), down as hard
+-- as `brake` allows.
+local function speedTo(c: Car, want: number, brake: number, dt: number)
+	local gap = want - c.v
+	if gap > 0 then
+		c.v += math.min(gap, PICK_UP * math.clamp(0.3 + gap / 20, 0.3, 1) * dt)
+	else
+		c.v += math.max(gap, -brake * dt)
+	end
+end
+
 local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: number)
 	local n = c.net
 	if c.waitTurn and not c.plan then
@@ -1300,6 +1470,22 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 		end
 	end
 	local room = clearAhead(c, me)
+	local b = c.bend
+	if b then
+		-- Round the corner at the speed it allows (or behind whoever's in the lane there).
+		local want = math.min(math.clamp((room - GAP) / HEADWAY, 0, c.cruise), math.sqrt(SIDE_PULL * b.r))
+		speedTo(c, want, 90, dt)
+		local step = c.v * dt
+		b.d += step
+		if b.d >= b.len then
+			-- Out of it, straight in its new lane.
+			c.s = b.exit + (b.d - b.len) * c.dir
+			c.bend = nil
+		else
+			c.s = bendS(b, b.exit, c.dir)
+		end
+		return
+	end
 	-- The next crossing: decided on as it comes up, whether to turn there (and slow down for it).
 	local nextLine, ahead = nil :: number?, math.huge
 	for _, l in crossesOf(n, c.along) do
@@ -1310,20 +1496,34 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 	end
 	if nextLine ~= c.plan then
 		c.plan = nextLine
-		local want = if nextLine and rng:NextNumber() < 0.35 then (if rng:NextNumber() < 0.5 then 1 else -1) else 0
+		c.turn = if nextLine and rng:NextNumber() < 0.35 then (if rng:NextNumber() < 0.5 then 1 else -1) else 0
 		if c.job then
 			-- (On its way to an emergency: toward it.)
-			want = if nextLine then route(c, nextLine) else 0
+			c.turn = if nextLine then route(c, nextLine) else 0
 		end
-		c.turn = want
-		if nextLine then
-			c.turn = openTurn(c, nextLine, want, rng)
+		if nextLine and not c.job and n.leave and n.leave(c, nextLine, rng) then
+			-- Off this net at the road's end (client/WorldLife's hand-offs): straight on to it.
+			c.turn = 0
+		elseif nextLine then
+			c.turn = openTurn(c, nextLine, c.turn, rng)
 		end
 	end
-	if c.turn ~= 0 and ahead < 90 then
-		-- Round the corner at a walking pace or so: easing down to it on the way in.
-		local slow = 16 + math.max(0, ahead - 8) * 0.75
-		room = math.min(room, GAP + slow * HEADWAY)
+	-- The corner ahead, if it's turning: slowing to its speed on the way in, gently.
+	local corner: Corner? = if c.turn ~= 0 and nextLine then cornerAt(c, nextLine, c.turn) else nil
+	local toCorner = math.huge
+	if corner then
+		toCorner = (corner.entry - c.s) * c.dir
+		if toCorner < 60 and not laneClear(c, n, corner.along, corner.line, corner.way, corner.exit) then
+			-- The street round the corner is full: straight on instead if it can, or else it eases
+			-- to a stop where the corner starts and waits (not a stop dead from the corner's speed).
+			if openTurn(c, nextLine :: number, 0, rng) == 0 then
+				c.turn = 0
+				corner = nil
+				toCorner = math.huge
+			else
+				room = math.min(room, math.max(0, toCorner) + GAP)
+			end
+		end
 	end
 	local red = stopForLight(c, now)
 	local brake = 90
@@ -1387,7 +1587,15 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 		-- Pulled over for an emergency vehicle: easing down to a stop at the side.
 		want = math.min(want, c.cruise * (1 - (c.yield :: number)))
 	end
-	c.v += math.clamp(want - c.v, -brake * dt, 25 * dt)
+	if corner then
+		want = math.min(want, math.sqrt(corner.speed ^ 2 + 2 * EASE_IN * math.max(0, toCorner)))
+		if toCorner < 60 then
+			-- Held up on the way in (behind someone, at a light): it doesn't rush the last bit
+			-- only to brake again, just picks up to the corner's own speed.
+			want = math.min(want, math.max(c.v, corner.speed))
+		end
+	end
+	speedTo(c, want, brake, dt)
 	local before = c.s
 	local step = c.v * dt
 	if red and step > red then
@@ -1395,7 +1603,25 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 		step = math.max(0, red)
 		c.v = math.min(c.v, step / math.max(dt, 1e-3))
 	end
-	c.s += step * c.dir
+	if corner and step >= toCorner then
+		-- At the corner: round it, if there's room in the lane it's turning into.
+		local extra = step - math.max(0, toCorner)
+		c.s += math.max(0, toCorner) * c.dir
+		if startBend(c, corner, extra) then
+			return
+		end
+		if openTurn(c, nextLine :: number, 0, rng) == 0 then
+			-- No room round the corner, but straight on's open: straight on.
+			c.turn = 0
+			c.s += extra * c.dir
+		else
+			-- No room round the corner, and straight on is closed: it waits there.
+			c.v = 0
+			return
+		end
+	else
+		c.s += step * c.dir
+	end
 	-- The end of the road: on to another net (the city's highway, Highvale) or onto the road
 	-- across it there, as at any crossroads (turning round on the spot would slide the car sideways
 	-- across into the other lane).
@@ -1421,8 +1647,8 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 		end
 		return
 	end
-	-- Crossing a road: turning onto it if that's the plan (and there's room in its lane; if not,
-	-- straight on).
+	-- Crossing a road: turning onto it if that's still the plan (it's normally round the corner by
+	-- now; and there's room in its lane; if not, straight on).
 	for _, l in crossesOf(n, c.along) do
 		if (before - l) * (c.s - l) < 0 or (c.s == l and before ~= l) then
 			local turn = c.turn
@@ -1464,6 +1690,7 @@ local function buildNets(g: Grid): { Net }
 		near = RESPAWN_NEAR,
 		far = RESPAWN_FAR,
 		exit = nil,
+		leave = nil,
 	}
 	local out = { world }
 	local M, H = CityStreets.MERIDIAN, CityStreets.HIGHVALE
@@ -1483,6 +1710,7 @@ local function buildNets(g: Grid): { Net }
 			near = CITY_NEAR,
 			far = CITY_FAR,
 			exit = nil,
+			leave = nil,
 		}
 	end
 	local meridian, highvale = city(M), city(H)
@@ -1509,9 +1737,15 @@ local function buildNets(g: Grid): { Net }
 		return true
 	end
 	-- And from that crossing, now and then, up the highway to the city.
-	highvale.exit = function(c: Car, rng: Random): boolean
-		local lines = roadsOf(highvale, c.along)
-		if c.job or c.dir > 0 or c.line ~= lines[1] or rng:NextNumber() < 0.4 then
+	local function upTheHighway(c: Car): boolean
+		return not c.job and c.dir < 0 and c.line == roadsOf(highvale, c.along)[1]
+	end
+	highvale.leave = function(c: Car, l: number, rng: Random): boolean
+		local lo = span(highvale, c.along, c.line)
+		return upTheHighway(c) and math.abs(l - lo) < 1 and rng:NextNumber() >= 0.4
+	end
+	highvale.exit = function(c: Car, _rng: Random): boolean
+		if not upTheHighway(c) then
 			return false
 		end
 		if not laneClear(c, meridian, "z", 0, 1, hwFrom + 12) then
@@ -1811,6 +2045,7 @@ function WorldLife.give(uid: string)
 	end
 	c.taken = false
 	c.shown = nil
+	c.bend = nil
 	c.v = 0
 end
 
@@ -2046,9 +2281,18 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 				away()
 				continue
 			end
-			-- Eases through turns rather than snapping round (and slower, pulling back into its
-			-- lane after a crash).
-			local shown = if c.shown then c.shown:Lerp(pose, math.min(1, dt * (if c.back > 0 then 2.2 else 6))) else pose
+			-- Drawn where it is: corners are curves in the sim itself. Only a jump (onto another road
+			-- at its end, a hand-off) or pulling back into its lane after a crash eases in, from where
+			-- it was drawn, without lagging behind it on the move.
+			local last = c.last
+			if not c.shown then
+				c.off = CFrame.identity
+			elseif last and ((pose.Position - last.Position).Magnitude > c.v * dt * 1.5 + 2 or pose.LookVector:Dot(last.LookVector) < 0.97) then
+				c.off = pose:ToObjectSpace(c.shown :: CFrame)
+			end
+			c.last = pose
+			c.off = c.off:Lerp(CFrame.identity, math.min(1, dt * (if c.back > 0 then 2.2 else 6)))
+			local shown = pose * c.off
 			c.back = math.max(0, c.back - dt)
 			local crashed, gone = Crashes.car(c.uid, c.model, shown, pose, dt)
 			if gone then
@@ -2068,7 +2312,9 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 				local q = c.net.frame:PointToObjectSpace(crashed.Position)
 				local lo, hi = span(c.net, c.along, c.line)
 				c.s = math.clamp(if c.along == "x" then q.X else q.Z, lo + 12, hi - 12)
-				c.plan, c.turn, c.hold = nil, 0, nil
+				c.plan, c.turn, c.hold, c.bend = nil, 0, nil, nil
+				c.last = poseOf(c)
+				c.off = c.last:ToObjectSpace(crashed)
 			end
 			c.shown = shown
 			c.model:PivotTo(shown)

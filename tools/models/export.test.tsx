@@ -1496,17 +1496,23 @@ it('exports every building and car', async () => {
       }
       if (kind === 'pine') {
         // (bottom, top, radius) of each tier, in the real pine's units (pine@1: crowns from 2.5 to 17.5).
-        const tiers: [number, number, number, number][] = [[2.5, 10, 4.8, PINE], [6.5, 13.5, 3.8, PINE], [10, 17, 2.8, PINE_TOP]]
+        // Narrower than the real tiers (x0.75): a six-sided cone's corners stood out through the real
+        // pine's needles up close (pale shards round the roadside stop's pines).
+        const tiers: [number, number, number, number][] = [[2.5, 9.5, 3.6, PINE], [6.5, 13, 2.85, PINE], [10, 16.2, 2.1, PINE_TOP]]
         for (const [lo, hi, r, c] of tiers) {
           const rim = ring(base + lo * s, r * s)
           fan([x, base + hi * s, z], rim, true, c)
-          // (Closed underneath, so a tier seen from below isn't hollow.)
-          fan([x, base + lo * s, z], rim, false, c)
+          // (Closed underneath, so a tier seen from below isn't hollow: by a shallow cone up into
+          // the tier rather than a flat disc. build.mjs backs the far land (its hull) with every face
+          // that lies within ~45 degrees of flat, either way up, so flat undersides floating in the
+          // air were welded into the ground's backing and stood up as pale shards round farms.)
+          fan([x, base + (lo + r * 1.3) * s, z], rim, false, c)
         }
       } else {
         const rim = ring(base + 9 * s, 5.5 * s)
         fan([x, base + 16 * s, z], rim, true, OAK)
-        fan([x, base + 3 * s, z], rim, false, OAK)
+        // (Its underside is steeper than build.mjs's hull takes: see the pines.)
+        fan([x, base + 2.5 * s, z], rim, false, OAK)
       }
     }
     const geo = new THREE.BufferGeometry()

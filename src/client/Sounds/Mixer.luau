@@ -35,6 +35,46 @@ Mixer.town = group("Town", master)
 Mixer.effects = group("Effects", master)
 Mixer.voice = group("Voice", master)
 
+-- Kegan (2026-12-14): "a vibey game": every sound soft and lo-fi, chill and cozy: warm, the harsh highs rolled off,
+-- nothing piercing. One shared pass on the groups rather than sound by sound:
+--   - the whole mix (music included) through a gentle tilt: highs down, a touch of warmth low;
+--   - effects and the world's sounds rolled off further, and squeezed a little so a loud one
+--     (a crash, a fanfare) never jumps out;
+--   - effects a little quieter under the player's own Effects slider.
+Mixer.WARM = {
+	all = { low = 1.5, mid = -0.5, high = -6 },
+	effects = { low = 0, mid = -1, high = -4, gain = 0.8 },
+	town = { low = 0, mid = -0.5, high = -3 },
+	squeeze = { threshold = -20, ratio = 3, attack = 0.012, release = 0.2 },
+}
+
+local function eq(g: SoundGroup, b: { low: number, mid: number, high: number })
+	pcall(function()
+		local e = g:FindFirstChild("Warm") or Instance.new("EqualizerSoundEffect")
+		e.Name = "Warm"
+		e.LowGain, e.MidGain, e.HighGain = b.low, b.mid, b.high
+		e.Priority = 1
+		e.Parent = g
+	end)
+end
+local function squeeze(g: SoundGroup)
+	pcall(function()
+		local c = g:FindFirstChild("Soft") or Instance.new("CompressorSoundEffect")
+		c.Name = "Soft"
+		c.Threshold = Mixer.WARM.squeeze.threshold
+		c.Ratio = Mixer.WARM.squeeze.ratio
+		c.Attack = Mixer.WARM.squeeze.attack
+		c.Release = Mixer.WARM.squeeze.release
+		c.Priority = 2
+		c.Parent = g
+	end)
+end
+eq(master, Mixer.WARM.all)
+eq(Mixer.effects, Mixer.WARM.effects)
+squeeze(Mixer.effects)
+eq(Mixer.town, Mixer.WARM.town)
+squeeze(Mixer.town)
+
 -- The sounds themselves live here (a Sound plays everywhere when it isn't in a part).
 local holder = SoundService:FindFirstChild("CartopiaSounds") or Instance.new("Folder")
 holder.Name = "CartopiaSounds"
@@ -51,7 +91,7 @@ Mixer.changed = changed.Event
 local function apply()
 	Mixer.music.Volume = if settings.music.on then settings.music.volume else 0
 	Mixer.town.Volume = if settings.town.on then settings.town.volume else 0
-	Mixer.effects.Volume = settings.effects
+	Mixer.effects.Volume = settings.effects * Mixer.WARM.effects.gain
 end
 
 function Mixer.settings(): Settings

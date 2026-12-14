@@ -70,11 +70,11 @@ local FILL = 28 / 32
 -- Rave Mode's light (client/Rave.light), when it's on: set by ClubLife.start.
 local raveNow: (() -> any)? = nil
 
--- The colour the club shows, gliding round the colour wheel toward the one the music asks for
--- (Kegan, 2026-12-14: "smoother RGB transitions"). Each kick still picks the next colour on the
--- beat, but the light fades over to it through the hues in between (red, orange, yellow...) over
--- most of the beat, rather than cutting across in a blink; a step through the RGB middle would
--- go muddy, so it moves in hue. The brightness flash rises over a few frames instead of in one.
+-- Reduce flashing's colour, gliding round the colour wheel toward the one the music asks for
+-- once a bar. (With flashing on, each kick's colour fades over around the kick itself,
+-- ClubBeat.blend: a glide that only starts on the kick and runs over most of the beat lands
+-- the colour well after the bass, which Kegan saw as out of sync.) The brightness flash rises
+-- over a frame or two instead of in one.
 local shown: { h: number, s: number, v: number }? = nil
 local function glide(target: Color3, dt: number, beatMs: number): Color3
 	local th, ts, tv = target:ToHSV()
@@ -98,7 +98,7 @@ end
 local flashes = { w = 0, f = 0 }
 local function ease(which: string, want: number, dt: number): number
 	local was = flashes[which]
-	local v = was + (want - was) * (1 - math.exp(-dt / (if want > was then 0.035 else 0.09)))
+	local v = was + (want - was) * (1 - math.exp(-dt / (if want > was then 0.02 else 0.09)))
 	flashes[which] = v
 	return v
 end
@@ -656,14 +656,21 @@ function ClubLife.attach(town: Folder, parent: Instance?): (() -> (), (dt: numbe
 		if rave then
 			stepDance(dt, rave.grid, rave.bpm, 0)
 			local hit = if calm then 0.25 else rave.hit
-			local beatMs = 60000 / math.max(rave.bpm, 1)
-			look = { colour = glide(rave.colour, dt, beatMs), w = ease("w", 1.6 * hit, dt), f = ease("f", 1.4 * hit, dt), floor = (0.8 + 1.6 * hit) / 2.4, night = night, rave = true }
+			-- Rave Mode's colour already fades over on its beat (RaveTime.hue), as every light in town.
+			shown = nil
+			look = { colour = rave.colour, w = ease("w", 1.6 * hit, dt), f = ease("f", 1.4 * hit, dt), floor = (0.8 + 1.6 * hit) / 2.4, night = night, rave = true }
 		else
 			local p = ClubBeat.pulse(wall)
 			stepDance(dt, p.grid, p.bpm, p.env.clap)
-			local now = ClubBeat.colour(p, calm)
-			-- Reduce flashing moves on once a bar: a slower glide to match.
-			local colour = glide(now, dt, if calm then p.beatMs * 4 else p.beatMs)
+			-- On the kick: the colour fades over in the few frames around each kick you hear
+			-- (ClubBeat.blend). Reduce flashing moves on once a bar: a slow glide over to it.
+			local colour
+			if calm then
+				colour = glide(ClubBeat.colour(p, true), dt, p.beatMs * 4)
+			else
+				colour = ClubBeat.blend(p)
+				shown = nil
+			end
 			look = { colour = colour, w = ease("w", ClubBeat.glow(p, "w", calm), dt), f = ease("f", ClubBeat.glow(p, "f", calm), dt), floor = 1.3 / 1.6, night = if open then night else 0, rave = false }
 		end
 		lightPenthouse(pent, look)

@@ -221,10 +221,7 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 		table.insert(out, { n = "Lawn", s = "Block", u = 0, y = 0.4, v = 0, w = inner * 2, h = 0.8, d = inner * 2, c = if winter then "#e8eef2" else "#7cb342", m = if winter then "Snow" else "Grass", lod = "both" })
 		table.insert(out, { n = "Path", s = "Block", u = 0, y = 0.5, v = 0, w = inner * 2, h = 0.8, d = 10, c = "#d7ccc8", lod = "near" })
 		table.insert(out, { n = "Path", s = "Block", u = 0, y = 0.5, v = 0, w = 10, h = 0.8, d = inner * 2, c = "#d7ccc8", lod = "near" })
-		table.insert(out, { n = "Basin", s = "Cylinder", u = 0, y = 1.6, v = 0, w = 3.2, h = 30, d = 30, rz = HALF_PI, c = "#bdbdbd", m = "Concrete", lod = "both", solid = true })
-		table.insert(out, { n = "Water", s = "Cylinder", u = 0, y = 3.1, v = 0, w = 0.4, h = 26, d = 26, rz = HALF_PI, c = if winter then "#cfe8f5" else "#4fa3d1", m = if winter then "Ice" else "Glass", lod = "near" })
-		table.insert(out, { n = "Column", s = "Cylinder", u = 0, y = 7, v = 0, w = 10, h = 3, d = 3, rz = HALF_PI, c = "#e0e0e0", m = "Marble", lod = "near" })
-		table.insert(out, { n = "Bowl", s = "Cylinder", u = 0, y = 12, v = 0, w = 1.2, h = 10, d = 10, rz = HALF_PI, c = "#e0e0e0", m = "Marble", lod = "near" })
+		StreetKit.fountain(out, 0, 0, 0.8, 13, winter, true)
 		for k = 0, 9 do
 			local a = k / 10 * math.pi * 2
 			local r = inner * 0.72

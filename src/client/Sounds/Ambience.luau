@@ -48,8 +48,15 @@ end
 local cover: () -> number = function()
 	return 0
 end
-function Ambience.setCover(fn: () -> number)
+-- And how much of a city is round you (0..1): the birds back off in the streets.
+local city: () -> number = function()
+	return 0
+end
+function Ambience.setCover(fn: () -> number, cityFn: (() -> number)?)
 	cover = fn
+	if cityFn then
+		city = cityFn
+	end
 end
 
 local rave = false
@@ -159,7 +166,7 @@ function Ambience.start()
 			-- Equal-power cross-fades, so the town doesn't dip halfway through one.
 			b.sound.Volume = level * math.sqrt(share)
 		end
-		Birds.update(dt, level, night, mix.calm)
+		Birds.update(dt, level * (1 - 0.7 * math.clamp(city(), 0, 1)), night, mix.calm)
 	end)
 end
 

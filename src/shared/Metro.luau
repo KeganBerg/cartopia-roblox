@@ -175,6 +175,19 @@ local function skyline(u: number, v: number): (number, string)
 end
 Metro.skyline = skyline
 
+-- The tallest a building may stand at (u, v): mid-rise (~75) along the city's outer streets, rising
+-- over EDGE_EASE studs (to 470) and no cap past that, so downtown's towers ease down into the suburbs (shared/
+-- MetroEdge: two- and three-storey houses past the edge) instead of stopping dead at a wall of them.
+local EDGE_EASE = 820
+local function edgeCap(u: number, v: number): number
+	local d = math.min(u - Metro.U0, Metro.U1 - u, v - Metro.V0, Metro.V1 - v)
+	if d >= EDGE_EASE + 40 then
+		return math.huge
+	end
+	return 70 + 400 * smooth((d - 40) / EDGE_EASE)
+end
+Metro.edgeCap = edgeCap
+
 -- ---- The raceway's arena ------------------------------------------------------------------------
 -- The Cartopia Raceway (shared/Raceway) stands on blocks I0..I1 by J0..J1: they have no buildings,
 -- and the streets between them are closed (the arena's floor and track cover them; no traffic,
@@ -285,6 +298,9 @@ local function blocks(): { Block }
 			if park or arena or civic then
 				continue
 			end
+			-- Near the city's edge the skyline steps down toward the suburbs (see edgeCap), so the
+			-- block's layout follows the stepped-down height.
+			high = math.min(high, edgeCap(cu, cv))
 			local lot = half - SIDEWALK - 3
 			local split = hash(seed, 5)
 			local spans: { { number } } = {}
@@ -327,6 +343,11 @@ local function blocks(): { Block }
 				local h = math.max(28 + 70 * hash(s, 9), here * (0.5 + 0.85 * hash(s, 6)))
 				if here < 220 and hash(s, 12) < 0.12 then
 					h = math.max(h, 140 + 180 * hash(s, 13))
+				end
+				-- Stepped down near the edge, each a little different so the roofline isn't one wall.
+				local cap = edgeCap(lu, lv)
+				if h > cap then
+					h = math.max(28, cap * (0.78 + 0.22 * hash(s, 31)))
 				end
 				-- Its sides on a street: all four for a lone tower on its plaza, else the ones out at the
 				-- block's edge.
@@ -697,16 +718,6 @@ local function planter(out: { Piece }, u: number, v: number, f: { number }, turn
 	bench(out, u + f[1] * (D / 2 + 1.6), v + f[2] * (D / 2 + 1.6), CURB, turn + math.pi)
 end
 
--- A fountain: a granite basin, water (ice in winter), a column and a bowl.
-local function fountain(out: { Piece }, u: number, v: number, winter: boolean)
-	local y = SINK + CURB
-	table.insert(out, { n = "Basin", s = "Cylinder", u = u, y = y + 1.2, v = v, w = 2.4, h = 22, d = 22, rz = HALF_PI, c = "#b5afa5", m = "Granite", lod = "near", solid = true })
-	table.insert(out, { n = "Water", s = "Cylinder", u = u, y = y + 2.2, v = v, w = 0.4, h = 19.6, d = 19.6, rz = HALF_PI, c = if winter then "#cfe8f5" else "#4fa3d1", m = if winter then "Ice" else "Glass", t = if winter then nil else 0.15, lod = "near" })
-	table.insert(out, { n = "Column", s = "Cylinder", u = u, y = y + 5, v = v, w = 7, h = 2.2, d = 2.2, rz = HALF_PI, c = "#d6d0c4", m = "Marble", lod = "near" })
-	table.insert(out, { n = "Bowl", s = "Cylinder", u = u, y = y + 8.6, v = v, w = 0.9, h = 8, d = 8, rz = HALF_PI, c = "#d6d0c4", m = "Marble", lod = "near" })
-	table.insert(out, { n = "Spout", s = "Ball", u = u, y = y + 9.6, v = v, w = 1.6, h = 1.6, d = 1.6, c = "#d6d0c4", m = "Marble", lod = "near" })
-end
-
 -- In front of a tower set back from its streets: a plaza (the block's cobbles), its edge on the
 -- sidewalk marked by bollards (gaps to walk in by), planters with benches, a fountain on two sides.
 local function plaza(out: { Piece }, l: Lot, winter: boolean, prop: any)
@@ -744,7 +755,7 @@ local function plaza(out: { Piece }, l: Lot, winter: boolean, prop: any)
 		for k, a in { -span * 0.55, span * 0.55 } do
 			local u, v = at(a, r)
 			if k == 2 and back >= 34 and fi % 2 == 0 then
-				fountain(out, u, v, winter)
+				StreetKit.fountain(out, u, v, SINK + CURB, 11, winter)
 			else
 				planter(out, u, v, f, turn, winter, prop, l.seed * 7 + fi * 2 + k)
 			end
@@ -1054,9 +1065,7 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 				end
 			end
 		end
-		table.insert(out, { n = "Basin", s = "Cylinder", u = 0, y = SINK + curb + 1.6, v = 0, w = 3.2, h = 40, d = 40, rz = HALF_PI, c = "#bdbdbd", m = "Concrete", lod = "both", solid = true })
-		table.insert(out, { n = "Water", s = "Cylinder", u = 0, y = SINK + curb + 3.1, v = 0, w = 0.4, h = 35, d = 35, rz = HALF_PI, c = if winter then "#cfe8f5" else "#4fa3d1", m = if winter then "Ice" else "Glass", lod = "near" })
-		table.insert(out, { n = "Column", s = "Cylinder", u = 0, y = SINK + curb + 8, v = 0, w = 12, h = 3, d = 3, rz = HALF_PI, c = "#e0e0e0", m = "Marble", lod = "near" })
+		StreetKit.fountain(out, 0, 0, SINK + curb + 0.4, 18, winter, true)
 		-- Trees in a ring and scattered.
 		for k = 0, 13 do
 			local a = k / 14 * math.pi * 2
@@ -1169,18 +1178,28 @@ local function crossing(i: number, j: number, winter: boolean): { Piece }
 		for _, c in { { -1, -1, 0 }, { 1, 1, math.pi } } do
 			local cu, cv = c[1] * (KERB + 3), c[2] * (KERB + 3)
 			-- Street-name blades on the pole, reaching in over the crossing: along u the street
-			-- (V_LINES[j]) that runs that way, along v the avenue (U_LINES[i]).
+			-- (V_LINES[j]) that runs that way, along v the avenue (U_LINES[i]). Each is held by a
+			-- clamp round the pole and a bracket out to the blade; the name reads on both faces.
 			for k = 1, 2 do
 				local alongU = k == 1
 				local name = if alongU then Metro.STREETS[j] else Metro.AVENUES[i]
-				local reach = 4.1
+				local LEN = 7.4
+				local reach = 0.75 + LEN / 2
+				local sy = SINK + 11.2 + k * 0.9
+				local du, dv = if alongU then -c[1] else 0, if alongU then 0 else -c[2]
+				-- (Turned so its long side runs out from the pole: along u unturned, along v a
+				-- quarter turn.)
+				local ry = if alongU then 0 else HALF_PI
 				table.insert(out, {
 					n = "StreetSign", s = "Block",
-					u = cu - (if alongU then c[1] * reach else 0), y = SINK + 11.2 + k * 0.9, v = cv - (if alongU then 0 else c[2] * reach),
-					w = if alongU then 7.4 else 0.12, h = 0.85, d = if alongU then 0.12 else 7.4,
-					ry = if alongU then 0 else HALF_PI, c = "#1d6b3c", m = "SmoothPlastic", lod = "near",
+					u = cu + du * reach, y = sy, v = cv + dv * reach,
+					w = LEN, h = 0.85, d = 0.12, ry = ry, c = "#1d6b3c", m = "SmoothPlastic", lod = "near",
 					text = name, both = true, font = "Oswald", tc = "#ffffff", ts = "none", pad = 0.1,
 				})
+				table.insert(out, { n = "SignFrame", s = "Block", u = cu + du * reach, y = sy + 0.47, v = cv + dv * reach, w = LEN + 0.1, h = 0.09, d = 0.16, ry = ry, c = "#e8e8e8", m = "SmoothPlastic", lod = "fine" })
+				table.insert(out, { n = "SignFrame", s = "Block", u = cu + du * reach, y = sy - 0.47, v = cv + dv * reach, w = LEN + 0.1, h = 0.09, d = 0.16, ry = ry, c = "#e8e8e8", m = "SmoothPlastic", lod = "fine" })
+				table.insert(out, { n = "SignBracket", s = "Block", u = cu + du * 0.6, y = sy, v = cv + dv * 0.6, w = 0.5, h = 1.05, d = 0.22, ry = ry, c = "#263238", m = "Metal", lod = "near" })
+				table.insert(out, { n = "SignClamp", s = "Cylinder", u = cu, y = sy, v = cv, w = 1.1, h = 1.0, d = 1.0, rz = HALF_PI, c = "#263238", m = "Metal", lod = "fine" })
 			end
 			table.insert(out, { n = "LightPole", s = "Cylinder", u = cu, y = SINK + 7, v = cv, w = 14, h = 0.8, d = 0.8, rz = HALF_PI, c = "#263238", m = "Metal", lod = "near", solid = true })
 			table.insert(out, { n = "LightBox", s = "Block", u = cu, y = SINK + 15.5, v = cv, w = 1.6, h = 4.2, d = 1.6, ry = c[3], c = "#212121", lod = "near" })

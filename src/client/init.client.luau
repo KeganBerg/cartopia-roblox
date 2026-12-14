@@ -43,6 +43,8 @@ require(script.LandHint).start()
 require(script.Metro).start()
 -- The insides of its shops, furnished only as the player comes to their doors (client/Interiors).
 require(script.Interiors).start()
+-- The people inside the shops and on the towers' floors (client/InsidePeople).
+require(script.InsidePeople).start()
 -- The lifts in the tall towers' lobbies: pick a floor, ride up to it, built only while you're there (client/Lifts).
 require(script.Lifts).start()
 -- Its parked cars, trees, lamps and street furniture: the game's own models, built near (client/CityProps).
@@ -89,6 +91,8 @@ require(script.HubEvents).start()
 require(script.HubSounds).start()
 -- The city's streets, the Raceway's stands, the farm animals and the places under the world (client/PlaceSounds).
 require(script.PlaceSounds).start()
+-- Your car's engine, gears, tyres and drift while you drive (client/EngineSound).
+require(script.EngineSound).start()
 -- Golden Keys hidden round the world (server/GoldenKeys decides when one is found).
 require(script.GoldenKeys).start()
 require(script.Auras).start()

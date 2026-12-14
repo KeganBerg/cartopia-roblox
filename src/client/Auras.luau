@@ -1026,6 +1026,10 @@ local function update(p: Player, eye: Vector3?)
 	assert(w)
 	-- The car trail: theirs on any graphics, others' only off Saver.
 	local seat = hum and hum.SeatPart
+	-- (A chair or bench is no car: no trail behind it.)
+	if seat and (seat:GetAttribute("Chair") == true or seat.Name == "BenchSeat") then
+		seat = nil
+	end
 	if seat ~= w.seat then
 		clear(w.trail)
 		w.seat = seat

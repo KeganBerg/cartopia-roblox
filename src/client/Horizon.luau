@@ -25,7 +25,6 @@ local Game = Shared:WaitForChild("Game")
 local clock = require(Game:WaitForChild("clock")) :: any
 local weather = require(Game:WaitForChild("weather")) :: any
 local ClockShift = require(script.Parent.ClockShift)
-local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Catalog = require(Models:WaitForChild("Catalog")) :: any
 local FacadeShape = require(Shared:WaitForChild("Facades")) :: any
@@ -182,13 +181,14 @@ end
 
 -- Draws the far land round a town whose middle is at origin, into parent. reach: the shared
 -- world's ground reaches that far each way from origin; the far land starts past it.
-function Horizon.draw(origin: Vector3, parent: Instance, reach: number?): Model?
+-- noLandscape: leave out the countryside's far copy (see Horizon.start).
+function Horizon.draw(origin: Vector3, parent: Instance, reach: number?, noLandscape: boolean?): Model?
 	local land = Builder.build(LAND)
 	if not land then
 		return nil
 	end
 	-- (Only in the shared world, round its middle: the countryside lies round it.)
-	local landscape = if reach and Scenery.MODELS[LANDSCAPE] then Builder.build(LANDSCAPE) else nil
+	local landscape = if reach and not noLandscape and Scenery.MODELS[LANDSCAPE] then Builder.build(LANDSCAPE) else nil
 	if landscape then
 		for _, d in landscape:GetChildren() do
 			d.Parent = land
@@ -372,7 +372,6 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 	local hasGlow = glow and glow.image ~= 0
 	local panes: { Texture } = {}
 	local glows: { SurfaceGui } = {}
-	local glowPics: { ImageLabel } = {}
 	local tallest, tops = nil, {}
 	for k, r in rows do
 		local size = Vector3.new(r[4], r[5], r[6])
@@ -416,26 +415,14 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 			local facing = cf:VectorToWorldSpace(Vector3.fromNormalId(face)):Dot(toTown)
 			-- (Lit windows on the faces looking the town's way, on the taller towers only: each is
 			-- a SurfaceGui, drawn only after dark, tiled to the same windows.)
+			-- (The same picture client/Facades puts on faces near the camera, and the windows it
+			-- builds up close light these very rooms.)
 			if hasGlow and facing >= CITY_GLOW_FACING and size.Y >= CITY_GLOW_FROM then
-				local gui = Instance.new("SurfaceGui")
-				gui.Face = face
-				gui.LightInfluence = 0
-				gui.Brightness = 1.4
-				gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-				gui.PixelsPerStud = CITY_PPS
-				gui.Enabled = false
-				gui.Adornee = p
-				local pic = Instance.new("ImageLabel")
-				pic.BackgroundTransparency = 1
-				pic.ScaleType = Enum.ScaleType.Tile
-				pic.TileSize = UDim2.fromOffset(side.cu * FacadeShape.TILE_U * CITY_PPS, side.cv * FacadeShape.TILE_V * CITY_PPS)
-				pic.Size = UDim2.fromScale(1, 1)
-				pic.ImageTransparency = 1
-				Pictures.set(pic, "Image", glow.image)
-				pic.Parent = gui
-				gui.Parent = p
-				table.insert(glows, gui)
-				table.insert(glowPics, pic)
+				local gui = Facades.glowPicture(p, face, side.cu, side.cv, side.seed, CITY_PPS)
+				if gui then
+					gui:SetAttribute("Skyline", true)
+					table.insert(glows, gui)
+				end
 			end
 		end
 	end
@@ -480,9 +467,7 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 			end
 		end
 		-- The windows light as the web's do: with the night, and a little under heavy cloud.
-		local night = clock.nightAmount(clock.dayPhase(ClockShift.now()))
-		local want = math.clamp(math.max(night, weather.weatherNow().cloud * 0.4) * 1.2, 0, 1)
-		want = math.floor(want * 50 + 0.5) / 50
+		local want = Facades.glowLevel()
 		if want == lit then
 			return
 		end
@@ -490,15 +475,15 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 		for _, tex in panes do
 			tex.Transparency = want * 0.6
 		end
-		for i, gui in glows do
-			gui.Enabled = want > 0
-			glowPics[i].ImageTransparency = 1 - want
+		for _, gui in glows do
+			Facades.setGlow(gui, want)
 		end
 	end
 end
 
 -- True once the far land is drawn (client/LandHint waits for it).
 Horizon.ready = false
+local LANDSCAPE_WAIT = 75 -- seconds to wait for sharp far land before drawing it anyway
 
 function Horizon.start()
 	local Town = require(script.Parent.Town)
@@ -521,9 +506,9 @@ function Horizon.start()
 		local reach = worldReach()
 		local origin: Vector3 = if reach then Vector3.zero else (folder :: Folder):GetAttribute("Origin") :: any
 		local land: Model? = nil
-		local function redraw()
+		local function redraw(noLandscape: boolean?)
 			local was = land
-			land = Horizon.draw(origin, workspace, reach)
+			land = Horizon.draw(origin, workspace, reach, noLandscape)
 			if land then
 				land.Name = "Horizon"
 			end
@@ -533,17 +518,26 @@ function Horizon.start()
 		end
 		-- Drawn now, then again once the server has swapped in full-detail meshes (Builder
 		-- sharpenHorizon): the first copies crack apart from afar.
+		-- The countryside's far copy lies right under the player's feet out past the world's edge
+		-- (Meridian's suburbs and roadside stop), in parts up to 2,000 studs across: until they're
+		-- Precise, Roblox draws them at the low detail of a far part and their pines and slopes stood
+		-- up as pale shards round the shops and trees. So it waits for the sharp copies (or
+		-- LANDSCAPE_WAIT seconds, if sharpening never finishes); the Loading pill shows meanwhile.
 		local library = ReplicatedStorage:FindFirstChild("MeshLibrary")
-		redraw()
-		Horizon.ready = true
-		if library and not library:GetAttribute("HorizonSharp") then
+		local sharp = not library or library:GetAttribute("HorizonSharp") == true
+		redraw(not sharp)
+		Horizon.ready = sharp
+		if not sharp then
 			task.spawn(function()
-				while not library:GetAttribute("HorizonSharp") do
-					library:GetAttributeChangedSignal("HorizonSharp"):Wait()
+				local waited = 0
+				while not library:GetAttribute("HorizonSharp") and waited < LANDSCAPE_WAIT do
+					task.wait(0.5)
+					waited += 0.5
 				end
 				-- (Let the last swapped meshes replicate.)
 				task.wait(3)
 				redraw()
+				Horizon.ready = true
 			end)
 		end
 		local move = Horizon.movers(origin, workspace)

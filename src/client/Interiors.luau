@@ -15,6 +15,8 @@ local Interiors = require(Shared:WaitForChild("Interiors")) :: any
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
+local InsidePeople = require(script.Parent:WaitForChild("InsidePeople"))
+local FadeIn = require(script.Parent:WaitForChild("FadeIn"))
 
 local InteriorsClient = {}
 
@@ -23,6 +25,10 @@ local CLOSE = 125 -- ... and cleared again past this
 local MOST = 12 -- shops furnished at once, nearest first
 local MOST_LOW = 6 -- ... on phones and low graphics settings (client/Detail)
 local CELL = 100 -- the lookup grid
+-- A room's light: straight down from its whole ceiling, reaching the floor (a shop is 15.6 to the
+-- ceiling, a tower floor 12) and only a little way out of the shop window onto the sidewalk.
+local LIGHT_ANGLE = 120
+local LIGHT_REACH = 19
 
 local function material(name: string?): Enum.Material
 	if name then
@@ -82,12 +88,35 @@ local function make(p: any, frame: CFrame): BasePart
 		gui.Parent = part
 	end
 	if p.light then
-		local l = Instance.new("PointLight")
-		l.Range = p.light.range
+		-- The room's light shines down from its ceiling. (A PointLight here shone up through the
+		-- ceiling too, as Roblox lights without shadows pass through walls, and lit the roof over the
+		-- shop as a bright slab at night, and the tower's face above it; and it reached out across
+		-- the street in blocky patches.)
+		local l = Instance.new("SurfaceLight")
+		l.Face = Enum.NormalId.Bottom
+		l.Angle = LIGHT_ANGLE
+		l.Range = math.min(p.light.range, LIGHT_REACH)
 		l.Brightness = p.light.brightness
 		l.Color = Color3.fromHex(p.light.colour)
 		l.Shadows = false
 		l.Parent = part
+		-- The window's lamps (shared/Interiors.unit): they light the shop's front, glass, sign and the
+		-- sidewalk, and reach no higher than the street floor's roof.
+		local front = p.light.front
+		if front then
+			for _, a in front.a do
+				local at = Instance.new("Attachment")
+				at.Name = "WindowLamp"
+				at.Position = part.CFrame:PointToObjectSpace((frame * CFrame.new(a, front.y, front.b)).Position)
+				local pl = Instance.new("PointLight")
+				pl.Range = front.range
+				pl.Brightness = front.brightness
+				pl.Color = Color3.fromHex(p.light.colour)
+				pl.Shadows = false
+				pl.Parent = at
+				at.Parent = part
+			end
+		end
 	end
 	return part
 end
@@ -150,7 +179,7 @@ function InteriorsClient.start()
 				local s = open[i]
 				if (s.at - p).Magnitude > CLOSE then
 					if s.model then
-						s.model:Destroy()
+						FadeIn.out(s.model)
 						s.model = nil
 					end
 					table.remove(open, i)
@@ -213,7 +242,7 @@ function InteriorsClient.start()
 					end
 					local s = open[fi]
 					if s.model then
-						s.model:Destroy()
+						FadeIn.out(s.model)
 						s.model = nil
 					end
 					table.remove(open, fi)
@@ -223,10 +252,15 @@ function InteriorsClient.start()
 				m.Name = s.unit.kind
 				-- (Which shop: a lobby's lifts find their tower by it, client/Lifts.)
 				m:SetAttribute("Seed", s.unit.seed)
-				for _, piece in Interiors.unit(s.unit.kind, s.unit.w, s.unit.seed) do
+				local pieces, spots = Interiors.unit(s.unit.kind, s.unit.w, s.unit.seed)
+				for _, piece in pieces do
 					make(piece, s.frame).Parent = m
 				end
 				m.Parent = folder
+				-- Who's in: staff, shoppers, diners (client/InsidePeople).
+				InsidePeople.fill(m, s.frame, spots, s.unit.seed)
+				-- (In with a short dissolve, its light coming up from dark.)
+				FadeIn.show(m)
 				s.model = m
 				table.insert(open, s)
 				made += 1

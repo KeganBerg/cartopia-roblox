@@ -29,6 +29,7 @@ local CLASS_OF_BODY = {
     prism = "super",
     singularity = "super",
     paradox = "super",
+    monarch = "super",
     compact = "compact",
     sedan = "compact",
     hatch = "compact",

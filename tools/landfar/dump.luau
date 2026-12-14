@@ -152,6 +152,32 @@ do
 		end
 		return true
 	end
+	-- Each point's height is the LOWEST ground within ESTEP of it (sampled every LOW_STEP, cached on
+	-- that lattice), so every triangle between points lies under the real ground all across it: a
+	-- point's own height let the coarse grid bridge over the roadside shops' pads, the frontage roads
+	-- and the slip roads, and the far copy stood up through them in pale shards up close.
+	local LOW_STEP = 10
+	local lattice: { [number]: number } = {}
+	local function groundAt(gx: number, gz: number): number
+		local key = gx * 100003 + gz
+		local h = lattice[key]
+		if not h then
+			h = MetroEdge.sample(gx * LOW_STEP, gz * LOW_STEP).h
+			lattice[key] = h
+		end
+		return h
+	end
+	local function lowest(x: number, z: number): number
+		local r = ESTEP // LOW_STEP
+		local gx, gz = x // LOW_STEP, z // LOW_STEP
+		local low = math.huge
+		for a = -r, r + 1 do
+			for b = -r, r + 1 do
+				low = math.min(low, groundAt(gx + a, gz + b))
+			end
+		end
+		return low
+	end
 	local eh, ec = {}, {}
 	for j = 0, nz do
 		local z = ez0 + j * ESTEP
@@ -180,7 +206,7 @@ do
 					k += 1
 				end
 			end
-			table.insert(eh, tostring(math.floor(s.h * 10 + 0.5) / 10))
+			table.insert(eh, tostring(math.floor(math.min(s.h, lowest(x, z)) * 10) / 10))
 			table.insert(ec, tostring(math.floor(sum[1] / k + 0.5) * 65536 + math.floor(sum[2] / k + 0.5) * 256 + math.floor(sum[3] / k + 0.5)))
 		end
 	end
@@ -199,7 +225,29 @@ do
 end
 
 local trees = {}
+-- No far copy of a tree that players can drive up to (the suburbs, the roadside stop, the highway
+-- past the world's edge, within CLOSE): up close the far copy showed through or round the real tree
+-- (and alone, before the server had built the real ones) as pale shards. Seen from afar those trees
+-- are the real ones by then (they're inside the streaming radius whenever the view is close).
+local CLOSE = 150
+local function closeBy(x: number, z: number): boolean
+	local u, v = Metro.toCity(x, z)
+	if math.abs(u) < Metro.HIGHWAY_HALF + CLOSE + 60 and v > Metro.HIGHWAY_FROM - CLOSE and v < Metro.V0 then
+		return true
+	end
+	for a = 0, 8 do
+		local r = if a == 0 then 0 else CLOSE
+		local px, pz = x + r * math.cos(a * math.pi / 4), z + r * math.sin(a * math.pi / 4)
+		if MetroEdge.reachable(px, pz) then
+			return true
+		end
+	end
+	return false
+end
 for _, t in MetroEdge.trees(season) do
+	if closeBy(t[1], t[2]) then
+		continue
+	end
 	table.insert(trees, string.format("[%d,%d,%.1f,\"%s\",%.2f]", math.floor(t[1]), math.floor(t[2]), t[3], t[4], t[5]))
 end
 for _, t in Landscape.trees(season) do
