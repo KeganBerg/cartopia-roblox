@@ -1838,8 +1838,18 @@ local function carFor(player: Player): Model?
 	if not car then
 		return nil
 	end
-	local ok, model = pcall(Builder.build, car.model, if car.color then Color3.fromHex(car.color) else nil)
-	return if ok then model else nil
+	-- Built as getting in on foot builds it (paint, mods, skin, and the Model and PI attributes:
+	-- client/CarDrive needs Model to turn the wheels, shared/CarFeel reads PI for the speed).
+	local ok, model = pcall(GetIn.build, car)
+	if ok and model then
+		return model
+	end
+	ok, model = pcall(Builder.build, car.model, if car.color then Color3.fromHex(car.color) else nil)
+	if ok and model then
+		model:SetAttribute("Model", car.model)
+		return model
+	end
+	return nil
 end
 
 local function startDriving(player: Player)
