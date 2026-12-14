@@ -370,6 +370,14 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 		p.CFrame = cf
 		p.CanCollide = true
 		p.CanQuery = true
+		-- (A spire on a tall tower's roof: plain dark steel. Windows tiled on an 8-stud face lit up
+		-- after dark as one thin bright streak standing over the skyline.)
+		if size.X < 12 and size.Z < 12 then
+			p.Name = "Spire"
+			p.Color = Color3.fromHex("#37474f")
+			p.Material = Enum.Material.Metal
+			continue
+		end
 		if size.Y < CITY_WINDOWS_FROM then
 			continue
 		end

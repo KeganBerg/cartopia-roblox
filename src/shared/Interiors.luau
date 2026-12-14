@@ -791,11 +791,11 @@ FIT.books = function(kit)
 		-- (A run of a few books together, a little taller or shorter than the next run.)
 		local h = 1.3 + hash(k.seed + n, 3) * 0.6
 		local wall = math.abs(a) > k.W / 2 - 3
-		k:box("Books", a, y, b, if wall then 1.2 else 1.05, h, if wall then 1.05 else 1.2, bright(k, 1000 + n))
+		k:box("Books", a, y, b, if wall then 1.2 else 1.4, h, if wall then 1.4 else 1.2, bright(k, 1000 + n))
 	end
-	shelves(kit, "left", 3, D - 2, 5, "#5d4037", book, 1.15)
-	shelves(kit, "right", 3, D - 8, 5, "#5d4037", book, 1.15)
-	shelves(kit, "back", -math.min(W / 2 - 4, 22), math.min(W / 2 - 4, 22), 5, "#5d4037", book, 1.15)
+	shelves(kit, "left", 3, D - 2, 5, "#5d4037", book, 1.5)
+	shelves(kit, "right", 3, D - 8, 5, "#5d4037", book, 1.5)
+	shelves(kit, "back", -math.min(W / 2 - 4, 22), math.min(W / 2 - 4, 22), 5, "#5d4037", book, 1.5)
 	-- An island shelf in the middle, a table of new books, a reading chair and lamp.
 	if W > 30 then
 		kit:box("Island", 0, 0, 16, 10, 5, 2.2, "#6d4c41", "Wood", true)
@@ -987,9 +987,759 @@ FIT.gym = function(kit)
 	board(kit, -W / 2 + 6, 9, 8, 2.6, "#212121", "NO PAIN NO GAIN")
 end
 
+
+-- ---- The detail pass: more in every shop ------------------------------------------------------
+
+-- Small things every shop has, in the same places: a baseboard round the walls, an OPEN sign glowing
+-- in the window, a clock, an extinguisher by the door, a bin, a speaker and a smoke alarm overhead,
+-- and a welcome mat inside the door.
+local function fittings(kit: Kit, info: any)
+	local W, D, H = kit.W, kit.D, kit.H
+	local trim = "#5d4037"
+	kit:box("Baseboard", 0, 0.08, D - 0.5, W - 0.6, 0.5, 0.15, trim, "Wood")
+	for _, s in { -1, 1 } do
+		kit:box("Baseboard", s * (W / 2 - 0.42), 0.08, D / 2 + 0.5, 0.15, 0.5, D - 1.6, trim, "Wood")
+		kit:box("Crown", s * (W / 2 - 0.42), H - 0.9, D / 2, 0.2, 0.4, D - 1, "#ffffff")
+	end
+	-- (The sign hangs just inside the glass, to the right of the door, facing the street: its
+	-- front is turned to -b.)
+	local open = kit:box("OpenSign", W / 2 - 5, 7.4, 0.7, 3.4, 1.4, 0.15, "#ff1744", "Neon")
+	open.text = "OPEN"
+	open.tc = "#ffffff"
+	kit:box("OpenBack", W / 2 - 5, 7.3, 0.85, 3.8, 1.6, 0.1, "#212121")
+	-- A clock on the left wall, an extinguisher on the right one near the door.
+	kit:rod("Clock", -W / 2 + 0.55, 11.4, D / 2, 0.2, 1.8, "#fafafa")
+	kit:box("Hands", -W / 2 + 0.68, 11.4, D / 2, 0.05, 0.7, 0.12, "#212121")
+	kit:box("Hands", -W / 2 + 0.68, 11.6, D / 2 + 0.2, 0.05, 0.12, 0.5, "#212121")
+	kit:pole("Extinguisher", W / 2 - 0.9, 0.08, 4.5, 2, 0.7, "#d32f2f", "Metal")
+	kit:box("Nozzle", W / 2 - 0.9, 2.1, 4.5, 0.25, 0.4, 0.25, "#212121")
+	kit:pole("Bin", -W / 2 + 1.4, 0.08, 4.5, 2, 1.4, "#616161", "Metal")
+	kit:pole("BinLid", -W / 2 + 1.4, 2.08, 4.5, 0.15, 1.5, "#424242", "Metal")
+	kit:box("Speaker", -W / 2 + 0.9, H - 2.6, D - 2, 0.8, 1.4, 1, "#263238")
+	kit:pole("SmokeAlarm", 0, H - 0.6, 4, 0.25, 0.8, "#fafafa")
+	kit:box("InsideMat", 0, 0.08, 1.8, 6, 0.06, 2.4, info.awning, "Fabric")
+end
+
+-- A pendant lamp hanging from the ceiling at (a, b), its shade's colour c.
+local function pendant(kit: Kit, a: number, b: number, c: string, drop: number?)
+	local low = kit.H - (drop or 3)
+	kit:rod("Cord", a, (kit.H + low) / 2, b, kit.H - low, 0.08, "#212121").rz = HALF_PI
+	kit:pole("Shade", a, low - 0.8, b, 0.8, 1.6, c, "Metal")
+	kit:ball("Bulb", a, low - 0.9, b, 0.6, "#fff8e1", "Neon")
+end
+
+-- A sandwich board on the floor (a, b), its message on the side facing the door.
+local function aboard(kit: Kit, a: number, b: number, c: string, text: string)
+	local p = kit:box("ABoard", a, 0.08, b, 2.4, 3.4, 0.3, c, "Wood")
+	p.rz = 0
+	p.text = text
+	kit:box("ABoardLeg", a, 0.08, b + 0.9, 2.4, 3.2, 0.2, "#5d4037", "Wood")
+end
+
+-- A poster on a side wall (side -1 / 1) at depth b.
+local function poster(kit: Kit, side: number, b: number, y0: number, w: number, h: number, c: string, text: string?)
+	local p = kit:box("Poster", side * (kit.W / 2 - 0.42), y0, b, 0.1, h, w, c)
+	-- (Its front turned to face into the room.)
+	p.ry = side * HALF_PI
+	p.w, p.d = w, 0.1
+	p.u = side * (kit.W / 2 - 0.42)
+	if text then
+		p.text = text
+	end
+end
+
+-- A stack of crates on the floor.
+local function crates(kit: Kit, a: number, b: number, n: number, c: string)
+	for i = 0, n - 1 do
+		local p = kit:box("Crate", a + (i % 2) * 0.3, 0.08 + i * 1.6, b, 2.6, 1.5, 2, c, "WoodPlanks", i == 0)
+		p.ry = (i % 2) * 0.12
+	end
+end
+
+local MORE: { [string]: (kit: Kit) -> () } = {}
+
+MORE.deli = function(kit)
+	local W = kit.W
+	local len = math.min(W * 0.7, 34)
+	-- A meat slicer and a bread basket on the counter, the coffee urn at its end.
+	kit:box("Slicer", -len / 2 + 3, 3.7, 18.4, 1.6, 1, 1.4, "#cfd8dc", "Metal")
+	kit:rod("Blade", -len / 2 + 3, 4.6, 18.2, 0.15, 1.4, "#eceff1", "Metal").ry = HALF_PI
+	kit:box("BreadBasket", -len / 2 + 6, 3.7, 18.4, 2.4, 0.6, 1.4, "#a1887f", "WoodPlanks")
+	for i = 0, 2 do
+		kit:rod("Baguette", -len / 2 + 6, 4.5 + i * 0.1, 18.1 + i * 0.3, 2.6, 0.45, "#d9a066")
+	end
+	kit:pole("Urn", len / 2 - 1.2, 3.7, 18.8, 2, 1.2, "#b0bec5", "Metal")
+	kit:box("Tap", len / 2 - 1.2, 4.1, 18.1, 0.3, 0.3, 0.5, "#212121")
+	-- Napkins and salt on the tables, pendant lamps over the counter.
+	for _, a in { -W / 4, W / 4 } do
+		kit:box("Napkins", a, 2.6, 7, 0.8, 0.7, 0.4, "#eceff1", "Metal")
+		kit:pole("Salt", a + 0.7, 2.6, 7, 0.6, 0.3, "#fafafa")
+		kit:pole("Pepper", a + 1.1, 2.6, 7, 0.6, 0.3, "#424242")
+	end
+	for i = 0, 2 do
+		pendant(kit, -len / 3 + i * len / 3, 16.5, "#2e7d32")
+	end
+	-- Crates of produce by the right wall, a chalk board by the door, a loaf shelf on the left wall.
+	crates(kit, W / 2 - 2.4, 12, 3, "#a1887f")
+	kit:ball("Apples", W / 2 - 2.4, 4.9, 12, 1, "#e53935")
+	aboard(kit, -W / 2 + 6, 3, "#263238", "TODAY")
+	kit:box("LoafShelf", -W / 2 + 1.1, 6, 12, 1.4, 0.3, 8, "#8d6e63", "Wood")
+	for i = 0, 4 do
+		kit:ball("Loaf", -W / 2 + 1.1, 6.6, 8.8 + i * 1.6, 1.2, "#c58b4a")
+	end
+end
+
+MORE.ramen = function(kit)
+	local W, D = kit.W, kit.D
+	-- Soy sauce, a chopstick pot and a menu on every table.
+	for i = 0, math.max(1, math.floor((W - 16) / 10)) - 1 do
+		local a = -W / 2 + 14 + i * 10
+		kit:pole("Soy", a - 0.6, 2.6, 9, 0.9, 0.35, "#3e2723", "Glass")
+		kit:pole("SticksPot", a + 0.6, 2.6, 9, 0.8, 0.5, "#c62828")
+		for k = 0, 2 do
+			kit:pole("Stick", a + 0.6 + (k - 1) * 0.1, 3.2, 9, 0.9, 0.08, "#d7ccc8")
+		end
+		kit:box("MenuCard", a, 2.6, 9.9, 1.2, 0.9, 0.1, "#fff8e1")
+	end
+	-- Sake bottles on a shelf, a lucky cat on the counter, paper fans and a wave picture on the wall.
+	kit:box("SakeShelf", W / 2 - 6, 6.5, D - 0.9, 8, 0.25, 1, "#4e342e", "Wood")
+	for i = 0, 5 do
+		kit:pole("Sake", W / 2 - 9.4 + i * 1.3, 6.75, D - 0.9, 1.6, 0.55, if i % 2 == 0 then "#eceff1" else "#1b5e20", "Glass")
+	end
+	kit:box("CatBody", -W / 2 + 3.5, 3.7, 5, 0.9, 1, 0.7, "#fafafa")
+	kit:ball("CatHead", -W / 2 + 3.5, 5, 5, 0.9, "#fafafa")
+	kit:box("CatPaw", -W / 2 + 3.9, 5.1, 5, 0.25, 0.6, 0.25, "#fafafa").rz = 0.3
+	for i = 0, 1 do
+		local p = kit:pole("Fan", W / 2 - 0.45, 9, 6 + i * 5, 0.1, 3, if i == 0 then "#e53935" else "#1565c0")
+		p.rz = 0
+	end
+	poster(kit, 1, 16, 5, 7, 4, "#1565c0", "~ ~ ~")
+	-- An umbrella stand by the door and a steaming rice cooker in the kitchen.
+	kit:pole("UmbrellaStand", W / 2 - 1.5, 0.08, 2.6, 2.2, 1.2, "#5d4037", "Wood")
+	for k = 0, 1 do
+		kit:pole("Umbrella", W / 2 - 1.6 + k * 0.3, 0.6, 2.6, 3.6, 0.3, if k == 0 then "#1a237e" else "#c62828").rz = HALF_PI - 0.12
+	end
+	kit:pole("RiceCooker", W / 2 - 4, 3.9, D - 6, 1.4, 1.6, "#eceff1", "Metal")
+	kit:box("Hood", 0, 11, D - 2.5, 20, 1.6, 4, "#9e9e9e", "Metal")
+end
+
+MORE.boutique = function(kit)
+	local W, D = kit.W, kit.D
+	-- Hats on stands, bags on a wall shelf, shoes under the rails, a pouf to sit on, jewellery.
+	for i = 0, 2 do
+		local a = -W / 2 + 3 + i * 2.6
+		kit:pole("HatStand", a, 0.08, D - 3, 5, 0.25, "#c9a227", "Metal")
+		kit:pole("Hat", a, 5.1, D - 3, 0.9, 1.8, bright(kit, 60 + i), "Fabric")
+		kit:pole("Brim", a, 5.1, D - 3, 0.12, 2.6, bright(kit, 60 + i), "Fabric")
+	end
+	kit:box("BagShelf", W / 2 - 1.1, 6, 13, 1.4, 0.3, 10, "#fafafa", "Wood")
+	for i = 0, 3 do
+		kit:box("Bag", W / 2 - 1.1, 6.3, 9 + i * 2.6, 1, 1.4, 1.8, bright(kit, 70 + i), "Leather")
+		kit:rod("Strap", W / 2 - 1.1, 7.9, 9 + i * 2.6, 0.1, 1, "#3e2723").ry = HALF_PI
+	end
+	local racks = math.max(2, math.floor(W / 14))
+	for i = 0, racks - 1 do
+		local a = -W / 2 + W / racks * (i + 0.5)
+		local b = 12 + (i % 2) * 6
+		for k = 0, 2 do
+			kit:box("Shoe", a - 1.6 + k * 1.6, 0.08, b + 1.4, 0.9, 0.5, 1.4, bright(kit, 80 + i * 3 + k), "Leather")
+		end
+	end
+	kit:pole("Pouf", 6, 0.08, 9, 1.6, 2.6, "#f48fb1", "Fabric", true)
+	kit:box("JewelCase", 4, 0.08, D - 5, 3, 3.4, 1.6, "#fafafa", "Wood", true)
+	kit:box("JewelGlass", 4, 3.5, D - 5, 3, 0.8, 1.6, "#e3f2fd", "Glass").t = 0.5
+	for i = 0, 3 do
+		kit:ball("Jewel", 3 + i * 0.7, 3.65, D - 5, 0.3, if i % 2 == 0 then "#ffd54f" else "#b3e5fc", "Neon")
+	end
+	for i = 0, 1 do
+		pendant(kit, -W / 4 + i * W / 2, 12, "#c9a227", 3.4)
+	end
+	poster(kit, -1, 14, 6, 6, 8, "#ce93d8", "NEW IN")
+end
+
+MORE.gallery = function(kit)
+	local W, D = kit.W, kit.D
+	-- Little plaques under the pictures, rope barriers, a vase on a plinth, a hanging mobile.
+	local n = math.max(2, math.floor(W / 10))
+	for i = 0, n - 1 do
+		local a = -W / 2 + W / n * (i + 0.5)
+		kit:box("Plaque", a + 3, 3.6, D - 0.55, 1.2, 0.7, 0.1, "#fafafa")
+	end
+	for i = 0, 3 do
+		local a = -W / 2 + 4 + i * (W - 8) / 3
+		kit:pole("Stanchion", a, 0.08, D - 4, 2.8, 0.3, "#c9a227", "Metal")
+		if i < 3 then
+			kit:rod("Rope", a + (W - 8) / 6, 2.5, D - 4, (W - 8) / 3 - 0.4, 0.18, "#b71c1c", "Fabric")
+		end
+	end
+	kit:box("VasePlinth", 0, 0.08, 20, 2, 3.4, 2, "#fafafa", "Marble", true)
+	kit:ball("Vase", 0, 4.6, 20, 1.6, "#1565c0", "Glass")
+	kit:pole("VaseNeck", 0, 5.2, 20, 1, 0.6, "#1565c0", "Glass")
+	kit:rod("MobileBar", 0, 12.5, 13, 6, 0.08, "#212121", "Metal")
+	for k = 0, 4 do
+		kit:rod("MobileWire", -3 + k * 1.5, 13.6, 13, 2.2, 0.05, "#212121").rz = HALF_PI
+		kit:pole("MobileDisc", -3 + k * 1.5, 11.6, 13, 0.1, 1.2, bright(kit, 120 + k)).rz = 0
+	end
+	-- A guest book on a stand, a leaflet rack.
+	kit:box("BookStand", -W / 2 + 4, 0.08, 6, 1.6, 3.6, 1.2, "#3e2723", "Wood", true)
+	kit:box("GuestBook", -W / 2 + 4, 3.7, 6, 1.4, 0.2, 1, "#fafafa")
+	kit:box("LeafletRack", W / 2 - 1.1, 2, 7, 0.6, 4, 2.4, "#bdbdbd", "Metal")
+	for k = 0, 2 do
+		kit:box("Leaflet", W / 2 - 1.4, 2.3 + k * 1.3, 7, 0.08, 1, 2, bright(kit, 130 + k))
+	end
+end
+
+MORE.bagels = function(kit)
+	local W = kit.W
+	local len = math.min(W * 0.75, 34)
+	-- A pastry case on the counter, tubs of cream cheese, a tip jar, a cup tower.
+	kit:box("PastryCase", -len / 2 + 5, 3.7, 16.4, 6, 2, 1.6, "#e3f2fd", "Glass").t = 0.5
+	for i = 0, 3 do
+		kit:ball("Muffin", -len / 2 + 2.8 + i * 1.4, 4.2, 16.4, 0.9, "#8d5524")
+		kit:pole("Croissant", -len / 2 + 2.8 + i * 1.4, 4.9, 16.4, 0.4, 0.9, "#e0a85c").rz = 0
+	end
+	for i = 0, 3 do
+		kit:pole("Tub", -2 + i * 1.1, 3.7, 17.2, 0.6, 0.8, if i % 2 == 0 then "#fafafa" else "#c5e1a5")
+	end
+	kit:pole("TipJar", 1.6, 3.7, 16.2, 1, 0.8, "#e3f2fd", "Glass").t = 0.4
+	for i = 0, 4 do
+		kit:pole("CupStack", len / 2 - 7, 3.7 + i * 0.45, 17.2, 0.45, 0.6 - i * 0.02, "#fafafa")
+	end
+	-- Sacks of coffee beans by the wall, a sugar station, pendant lamps.
+	for i = 0, 2 do
+		kit:box("Sack", W / 2 - 2.2, 0.08, 9 + i * 2.6, 2, 2.6 - (i % 2) * 0.4, 2.2, "#bcaaa4", "Fabric", true).text = if i == 1 then "BEANS" else nil
+	end
+	kit:box("SugarStation", -W / 2 + 1.6, 0.08, 12, 2.4, 3.4, 3, "#8d6e63", "Wood", true)
+	for k = 0, 2 do
+		kit:pole("Shaker", -W / 2 + 1.6, 3.5, 11 + k, 0.8, 0.4, "#fafafa", "Glass")
+	end
+	for i = 0, 2 do
+		pendant(kit, -len / 3 + i * len / 3, 14.5, "#ef6c00")
+	end
+	aboard(kit, W / 2 - 7, 3, "#3e2723", "HOT COFFEE")
+end
+
+MORE.sushi = function(kit)
+	local W, D = kit.W, kit.D
+	local lw = math.min(W - 10, 30)
+	-- Tea cups, soy dishes and ginger at the seats, bamboo in pots, the chef's knives on a rack.
+	for i = 0, math.floor(lw / 3.6) - 1 do
+		local a = -lw / 2 + 2 + i * 3.6
+		kit:pole("TeaCup", a - 0.4, 3.4, 8.6, 0.5, 0.45, "#a5d6a7")
+		kit:pole("SoyDish", a + 0.4, 3.4, 8.6, 0.12, 0.7, "#fafafa")
+	end
+	for _, s in { -1, 1 } do
+		local a = s * (W / 2 - 2)
+		kit:pole("BambooPot", a, 0.08, D - 9, 1.6, 2, "#37474f", "Concrete", true)
+		for k = 0, 3 do
+			kit:pole("Bamboo", a + (k - 1.5) * 0.35, 1.6, D - 9 + (k % 2) * 0.3, 8 + k, 0.25, "#7cb342", "Grass")
+		end
+		kit:ball("BambooLeaves", a, 10.5, D - 9, 2.4, "#689f38", "Grass")
+	end
+	kit:box("KnifeRack", W / 2 - 7, 6, D - 0.6, 4, 0.5, 0.2, "#5d4037", "Wood")
+	for k = 0, 3 do
+		kit:box("KnifeBlade", W / 2 - 8.4 + k * 0.9, 4.8, D - 0.75, 0.15, 1.6, 0.05, "#cfd8dc", "Metal")
+	end
+	-- A sake fridge, a noren over the kitchen, a hanging lantern string over the bar.
+	cabinet(kit, W / 2 - 12, 3.4, 7, 2.2, "#eceff1")
+	kit:box("FridgeDoor", W / 2 - 12, 0.4, D - 2.95, 3, 6.2, 0.1, "#e1f5fe", "Glass").t = 0.4
+	for r = 0, 2 do
+		for c = 0, 2 do
+			kit:pole("Bottle", W / 2 - 13 + c, 0.6 + r * 2.1, D - 2, 1.4, 0.45, if (r + c) % 2 == 0 then "#eceff1" else "#1b5e20", "Glass")
+		end
+	end
+	kit:rod("LanternString", 0, 13.2, 6, W - 4, 0.06, "#212121")
+	for k = 0, math.floor((W - 6) / 4) do
+		kit:ball("SmallLantern", -W / 2 + 3 + k * 4, 12.6, 6, 0.9, if k % 2 == 0 then "#e53935" else "#fff3c4", "Neon")
+	end
+end
+
+MORE.juice = function(kit)
+	local W, D = kit.W, kit.D
+	local len = math.min(W * 0.7, 30)
+	-- Wheatgrass trays and a cup stack on the counter, hanging fruit baskets, a bottled-juice fridge.
+	for i = 0, 1 do
+		kit:box("Wheatgrass", len / 2 - 3 - i * 2.4, 3.7, 17.4, 2, 0.8, 1.2, "#76ff03", "Grass")
+	end
+	for i = 0, 5 do
+		kit:pole("Cup", len / 2 - 8, 3.7 + i * 0.5, 16.6, 0.5, 0.7, "#e8f5e9")
+	end
+	for i = 0, 2 do
+		local a = -len / 3 + i * len / 3
+		kit:rod("BasketCord", a, 13.5, 12, 3.4, 0.06, "#5d4037").rz = HALF_PI
+		kit:pole("HangBasket", a, 10.4, 12, 1, 2.4, "#a1887f", "WoodPlanks")
+		for k = 0, 2 do
+			kit:ball("Fruit", a - 0.6 + k * 0.6, 11.6, 12, 0.7, if k == 0 then "#ff9800" elseif k == 1 then "#fdd835" else "#e53935")
+		end
+	end
+	cabinet(kit, W / 2 - 4, 4.4, 7.4, 2.6, "#fafafa")
+	kit:box("FridgeDoor", W / 2 - 4, 0.4, D - 3.35, 3.8, 6.6, 0.1, "#e1f5fe", "Glass").t = 0.4
+	for r = 0, 2 do
+		for c = 0, 3 do
+			kit:pole("Juice", W / 2 - 5.5 + c, 0.6 + r * 2.1, D - 2.4, 1.4, 0.5, if c % 3 == 0 then "#ff9800" elseif c % 3 == 1 then "#8bc34a" else "#e91e63", "Glass")
+		end
+	end
+	-- A bowl of lemons and a cutting board, posters of fruit, pendant lamps.
+	kit:pole("Bowl", -len / 2 + 9, 3.7, 17.4, 0.6, 2, "#fafafa")
+	for k = 0, 3 do
+		kit:ball("Lemon", -len / 2 + 8.4 + (k % 2) * 0.9, 4.4 + math.floor(k / 2) * 0.4, 17.4, 0.7, "#fff176")
+	end
+	poster(kit, -1, 10, 5, 6, 6, "#ffb300", "FRESH!")
+	poster(kit, 1, 10, 5, 6, 6, "#66bb6a", "GREEN")
+	for i = 0, 1 do
+		pendant(kit, -len / 4 + i * len / 2, 17.5, "#f9a825")
+	end
+end
+
+MORE.vinyl = function(kit)
+	local W, D = kit.W, kit.D
+	-- A wall of records face-out on the side walls, a guitar on its stand, big speakers, cassettes.
+	for _, side in { -1, 1 } do
+		for r = 0, 1 do
+			for c = 0, 3 do
+				local p = kit:box("FaceOut", side * (W / 2 - 0.5), 6 + r * 3.2, 6 + c * 3.2, 0.15, 2.8, 2.8, bright(kit, 200 + r * 10 + c + (side > 0 and 40 or 0)))
+				p.u = side * (W / 2 - 0.5)
+			end
+		end
+	end
+	kit:box("GuitarStand", W / 2 - 3, 0.08, 6, 1.4, 1, 1.2, "#212121", "Metal")
+	local body = kit:pole("GuitarBody", W / 2 - 3, 1, 6.4, 0.5, 2.4, "#d84315", "Wood")
+	body.rz = 0
+	body.ry = HALF_PI
+	body.y = 2.4
+	kit:box("GuitarNeck", W / 2 - 3, 3.4, 6.4, 0.4, 3.4, 0.2, "#3e2723", "Wood")
+	for _, s in { -1, 1 } do
+		kit:box("Speaker", s * (W / 2 - 2), 0.08, D - 2, 2.4, 5, 2, "#212121", "Wood", true)
+		kit:rod("Woofer", s * (W / 2 - 2), 1.8, D - 3.05, 0.1, 1.6, "#616161").ry = HALF_PI
+		kit:rod("Tweeter", s * (W / 2 - 2), 3.8, D - 3.05, 0.1, 0.8, "#616161").ry = HALF_PI
+	end
+	kit:box("CassetteRack", 0, 3.5, D - 7.6, 6, 1.6, 0.8, "#37474f")
+	for k = 0, 7 do
+		kit:box("Cassette", -2.6 + k * 0.75, 3.7, D - 8.1, 0.6, 1.2, 0.15, bright(kit, 240 + k))
+	end
+	-- A neon note on the wall and a rug.
+	kit:box("NeonNote", 0, 10, D - 0.6, 1, 3, 0.15, "#ff4081", "Neon")
+	kit:ball("NeonHead", -0.6, 8.6, D - 0.6, 1.2, "#ff4081", "Neon")
+	kit:box("Rug", 0, 0.08, 14, math.min(W - 6, 16), 0.05, 8, "#6d4c41", "Fabric")
+end
+
+MORE.shoes = function(kit)
+	local W, D = kit.W, kit.D
+	-- A podium with the season's trainers, a sock rack, stools and a long mirror, a sale sign.
+	kit:pole("Podium", 0, 0.08, 9, 1.4, 4, "#fafafa", "Marble", true)
+	for k = 0, 2 do
+		local p = kit:box("Trainer", -1 + k, 1.5, 9 + (k - 1) * 0.6, 0.8, 0.7, 1.6, bright(kit, 300 + k), "Fabric")
+		p.ry = k * 0.6
+	end
+	kit:box("SockRack", W / 2 - 4, 0.08, D - 9, 2, 5, 1.2, "#bdbdbd", "Metal", true)
+	for r = 0, 3 do
+		for c = 0, 1 do
+			kit:box("Socks", W / 2 - 4.5 + c, 1 + r * 1, D - 9.7, 0.8, 0.8, 0.2, bright(kit, 320 + r * 2 + c), "Fabric")
+		end
+	end
+	for _, a in { -W / 6 - 4.6, W / 6 + 4.6 } do
+		kit:pole("Stool", a, 0.08, 13, 1.6, 1.4, "#ad1457", "Leather", true)
+	end
+	kit:box("LongMirror", 0, 0.5, D - 0.6, 3, 9, 0.15, "#e3f2fd", "Glass").t = 0.1
+	poster(kit, -1, 4.5, 8, 3.4, 4, "#ff1744", "SALE")
+	for i = 0, 1 do
+		pendant(kit, -W / 6 + i * W / 3, 13, "#fafafa", 3)
+	end
+	kit:box("Rug", 0, 0.08, 13, math.min(W / 2, 14), 0.05, 4.4, "#f8bbd0", "Fabric")
+end
+
+MORE.optics = function(kit)
+	local W, D = kit.W, kit.D
+	-- A spinning stand of sunglasses, little mirrors on the cases, a lens machine, a waiting sofa.
+	kit:pole("SunStand", -W / 2 + 4, 0.08, 4.5, 6, 0.3, "#bdbdbd", "Metal")
+	for r = 0, 3 do
+		for k = 0, 3 do
+			local ang = k * HALF_PI
+			local ga, gb = -W / 2 + 4 + math.cos(ang) * 0.9, 4.5 + math.sin(ang) * 0.9
+			local p = kit:box("Shades", ga, 2 + r * 1, gb, 1, 0.35, 0.1, if r % 2 == 0 then "#212121" else "#6d4c41")
+			p.ry = -ang + HALF_PI
+		end
+	end
+	local cases = math.min(5, math.max(2, math.floor(W / 11)))
+	for i = 0, cases - 1 do
+		local a = -W / 2 + W / cases * (i + 0.5)
+		local m = kit:box("CaseMirror", a + 2.4, 4.4, 9.4, 1.1, 1.6, 0.1, "#e3f2fd", "Glass")
+		m.t = 0.1
+		m.rz = 0
+	end
+	kit:box("LensMachine", -W / 2 + 4, 3.5, D - 6.4, 1.6, 1.2, 1.2, "#eceff1", "Metal")
+	kit:box("MachineScreen", -W / 2 + 4, 4, D - 7.05, 0.9, 0.5, 0.1, "#80deea", "Neon")
+	kit:box("Sofa", W / 2 - 2.6, 0.08, 15, 2.6, 1.8, 6, "#90caf9", "Fabric", true)
+	kit:box("SofaBack", W / 2 - 1.1, 1.8, 15, 0.6, 2.2, 6, "#90caf9", "Fabric")
+	kit:box("SideTable", W / 2 - 2.4, 0.08, 19.4, 2, 2, 2, "#fafafa", "Wood", true)
+	kit:box("Magazine", W / 2 - 2.4, 2.1, 19.4, 1.2, 0.1, 1, "#ef5350")
+	poster(kit, -1, 14, 6, 5, 6, "#1565c0", "SEE BETTER")
+	plant(kit, W / 2 - 2.5, D - 3, 1.2)
+end
+
+MORE.bistro = function(kit)
+	local W, D = kit.W, kit.D
+	-- A dessert case on the bar, a coat stand by the door, a wall mirror, wine glasses on the tables.
+	kit:box("DessertCase", -W * 0.3 + 3, 3.9, D - 5, 4, 1.8, 1.6, "#e3f2fd", "Glass").t = 0.5
+	for k = 0, 2 do
+		kit:pole("Cake", -W * 0.3 + 1.8 + k * 1.2, 3.9, D - 5, 0.8, 1, if k == 1 then "#f8bbd0" else "#795548")
+	end
+	kit:pole("CoatStand", -W / 2 + 2, 0.08, 3, 7, 0.3, "#3e2723", "Wood")
+	for k = 0, 2 do
+		kit:ball("Coat", -W / 2 + 2 + (k - 1) * 0.5, 6.2, 3, 1, if k == 0 then "#455a64" else "#8d6e63", "Fabric")
+	end
+	kit:box("WallMirror", -W / 2 + 0.5, 5, 14, 0.15, 5, 8, "#c9a227", "Metal")
+	kit:box("MirrorGlass", -W / 2 + 0.6, 5.4, 14, 0.1, 4.2, 7.2, "#e3f2fd", "Glass").t = 0.1
+	local cols = math.min(5, math.max(1, math.floor((W - 6) / 9)))
+	for i = 0, cols - 1 do
+		for j = 0, 1 do
+			local a, b = -W / 2 + 3 + (i + 0.5) * (W - 6) / cols, 7 + j * 8
+			kit:pole("WineGlass", a - 0.8, 2.7, b + 0.6, 0.9, 0.35, "#e3f2fd", "Glass").t = 0.4
+			kit:pole("Plate", a + 0.6, 2.7, b - 0.5, 0.08, 1, "#fafafa")
+		end
+	end
+	plant(kit, W / 2 - 2.4, 3.2, 1.4)
+	kit:box("Bread", 6, 3.9, D - 5, 2, 0.6, 1, "#c58b4a")
+end
+
+MORE.games = function(kit)
+	local W, D = kit.W, kit.D
+	-- A claw machine full of toys and a pinball table, posters, gaming chairs at a demo station.
+	local ca = W / 2 - 3
+	kit:box("ClawBase", ca, 0.08, 4.5, 4, 3.6, 4, "#e91e63", "SmoothPlastic", true)
+	kit:box("ClawGlass", ca, 3.7, 4.5, 4, 4.4, 4, "#e1f5fe", "Glass").t = 0.6
+	kit:box("ClawTop", ca, 8.1, 4.5, 4.2, 1, 4.2, "#e91e63")
+	for k = 0, 5 do
+		kit:ball("Toy", ca - 1.2 + (k % 3) * 1.2, 4.2 + math.floor(k / 3) * 0.7, 4 + (k % 2) * 1, 0.9, bright(kit, 400 + k), "Fabric")
+	end
+	kit:pole("Claw", ca + 0.4, 6.8, 4.8, 1.2, 0.25, "#bdbdbd", "Metal")
+	local pa = -W / 2 + 6
+	kit:box("PinballTable", pa, 2.6, 14, 2.8, 0.8, 5.4, "#1a237e", nil, true).rz = 0
+	kit:box("PinballGlass", pa, 3.45, 14, 2.6, 0.08, 5.2, "#7c4dff", "Neon").t = 0.3
+	kit:box("Backbox", pa, 3.4, 16.4, 2.8, 3.4, 0.6, "#311b92")
+	for _, e in { -1, 1 } do
+		for _, f in { -1, 1 } do
+			kit:box("PinLeg", pa + e * 1.2, 0.08, 14 + f * 2.4, 0.25, 2.6, 0.25, "#9e9e9e", "Metal")
+		end
+	end
+	kit:box("DemoDesk", 0, 0.08, 14, 6, 2.6, 2, "#212121", "Wood", true)
+	kit:box("Monitor", 0, 2.7, 14.6, 3.6, 2.2, 0.2, "#111111")
+	kit:box("MonitorGlow", 0, 2.85, 14.45, 3.3, 1.9, 0.05, "#26c6da", "Neon")
+	for _, s in { -1, 1 } do
+		kit:box("GameChair", s * 1.6, 0.08, 12, 1.8, 1.6, 1.8, "#d50000", "Leather", true)
+		kit:box("GameChairBack", s * 1.6, 1.7, 11.1, 1.8, 2.8, 0.4, "#d50000", "Leather")
+	end
+	poster(kit, -1, 6, 6.5, 4, 6, "#ff6d00", "LEVEL UP")
+	kit:box("NeonStrip", 0, kit.H - 1.2, D - 0.6, W - 2, 0.3, 0.1, "#e040fb", "Neon")
+end
+
+MORE.florist = function(kit)
+	local W, D = kit.W, kit.D
+	-- Wreaths on the side walls, watering cans, seed packets on a rack, little trees in pots.
+	for _, side in { -1, 1 } do
+		for k = 0, 1 do
+			local p = kit:rod("Wreath", side * (W / 2 - 0.6), 9.5, 12 + k * 8, 0.4, 2.8, "#33691e", "Grass")
+			p.ry = 0
+			kit:ball("Bow", side * (W / 2 - 0.8), 8.3, 12 + k * 8, 0.5, "#e53935")
+		end
+	end
+	for k = 0, 1 do
+		kit:pole("WateringCan", 2 + k * 1.6, 3.3, D - 6, 1.2, 1, if k == 0 then "#4caf50" else "#90a4ae", "Metal")
+		kit:rod("CanSpout", 2.8 + k * 1.6, 4.2, D - 6, 1.2, 0.2, if k == 0 then "#4caf50" else "#90a4ae", "Metal").rz = 0.6
+	end
+	kit:box("SeedRack", -W / 2 + 1.2, 0.08, D - 9, 1.6, 5, 3, "#8d6e63", "Wood", true)
+	for r = 0, 3 do
+		for c = 0, 1 do
+			kit:box("Seeds", -W / 2 + 2.05, 1 + r * 1.1, D - 9.7 + c * 1.4, 0.1, 0.9, 1, bright(kit, 450 + r * 2 + c))
+		end
+	end
+	for k = 0, 1 do
+		local a = W / 2 - 3 - k * 4
+		kit:pole("TreePot", a, 0.08, 9 + k * 0.5, 1.6, 2, "#d7ccc8", "Concrete", true)
+		kit:pole("TreeTrunk", a, 1.6, 9 + k * 0.5, 3.4, 0.3, "#6d4c41", "Wood")
+		kit:ball("TreeTop", a, 6, 9 + k * 0.5, 3, if k == 0 then "#558b2f" else "#7cb342", "Grass")
+		if k == 0 then
+			for j = 0, 3 do
+				kit:ball("Lemon", a - 1 + j * 0.6, 6 + (j % 2) * 0.6, 8.2, 0.45, "#fdd835")
+			end
+		end
+	end
+	kit:box("Ribbons", W / 2 - 7, 3.3, D - 5.4, 2, 0.8, 0.8, "#f8bbd0", "Fabric")
+	aboard(kit, -6, 3, "#33691e", "FRESH")
+end
+
+MORE.tea = function(kit)
+	local W, D = kit.W, kit.D
+	-- A kettle and a tea scale on the counter, hanging scrolls, a paper lantern, a koi bowl.
+	kit:pole("Kettle", W / 2 - 4.6, 3.7, D - 8, 1.2, 1.2, "#424242", "Metal")
+	kit:rod("KettleHandle", W / 2 - 4.6, 5.2, D - 8, 1, 0.15, "#212121", "Metal")
+	kit:box("Scale", W / 2 - 7.4, 3.7, D - 8, 1.2, 0.5, 1, "#c9a227", "Metal")
+	kit:pole("ScalePan", W / 2 - 7.4, 4.2, D - 8, 0.1, 1.1, "#c9a227", "Metal")
+	for k = 0, 1 do
+		local a = -W / 4 + k * W / 2
+		kit:box("Scroll", a, 6, D - 0.55, 2.4, 6, 0.08, "#fff8e1", "Fabric")
+		kit:rod("ScrollRod", a, 12.1, D - 0.55, 2.8, 0.2, "#3e2723", "Wood")
+		kit:box("Ink", a, 8, D - 0.6, 0.4, 3, 0.05, "#212121")
+	end
+	for k = 0, 1 do
+		local a = -W / 4 + k * W / 2
+		kit:rod("LanternCord", a, 14.2, 13, 2.4, 0.06, "#212121").rz = HALF_PI
+		kit:pole("PaperLantern", a, 10.6, 13, 2.4, 1.8, "#fff3c4", "Neon")
+	end
+	kit:pole("KoiBowl", -W / 2 + 3, 0.08, D - 3, 2.2, 3, "#455a64", "Concrete", true)
+	kit:pole("KoiWater", -W / 2 + 3, 2.2, D - 3, 0.1, 2.6, "#4fc3f7", "Glass")
+	for k = 0, 1 do
+		kit:ball("Koi", -W / 2 + 2.6 + k * 0.8, 2.3, D - 3 + k * 0.4, 0.4, if k == 0 then "#ff7043" else "#fafafa")
+	end
+	kit:box("ShoeRack", -W / 2 + 4, 0.08, 3, 4, 1.4, 1.4, "#6d4c41", "Wood", true)
+	for k = 0, 2 do
+		kit:box("Slipper", -W / 2 + 2.8 + k * 1.2, 1.5, 3, 0.7, 0.25, 1.2, "#9ccc65", "Fabric")
+	end
+end
+
+MORE.burgers = function(kit)
+	local W, D = kit.W, kit.D
+	local len = math.min(W * 0.75, 34)
+	-- A condiment station, a bin with a tray stack, ketchup and mustard on the booths, menu screens.
+	kit:box("Condiments", W / 2 - 2, 0.08, 12, 2.6, 3.4, 4, "#bdbdbd", "Metal", true)
+	for k = 0, 2 do
+		kit:pole("Pump", W / 2 - 2, 3.5, 10.8 + k * 1.2, 1.2, 0.7, if k == 0 then "#d32f2f" elseif k == 1 then "#fbc02d" else "#7cb342")
+	end
+	kit:box("TrayBin", -W / 2 + 2, 0.08, 12, 2.6, 3.6, 3, "#d84315", "Wood", true)
+	for k = 0, 3 do
+		kit:box("Tray", -W / 2 + 2, 3.7 + k * 0.12, 12, 2.4, 0.1, 1.6, "#c62828")
+	end
+	local booths = math.max(1, math.floor((W - 4) / 11))
+	for i = 0, booths - 1 do
+		local a = -W / 2 + 2 + (i + 0.5) * (W - 4) / booths
+		kit:pole("Ketchup", a - 0.5, 2.75, 5.6, 1, 0.4, "#d32f2f")
+		kit:pole("Mustard", a + 0.5, 2.75, 5.6, 1, 0.4, "#fbc02d")
+		kit:box("NapkinBox", a, 2.75, 8.6, 0.8, 0.7, 0.5, "#9e9e9e", "Metal")
+	end
+	for k = 0, 2 do
+		local a = -len / 3 + k * len / 3
+		kit:box("MenuScreen", a, 9.5, D - 0.7, 5, 3, 0.2, "#111111")
+		kit:box("ScreenGlow", a, 9.7, D - 0.85, 4.6, 2.6, 0.05, bright(kit, 500 + k), "Neon")
+	end
+	kit:box("Shake", len / 2 - 6, 3.7, 16.4, 0.7, 1.4, 0.7, "#f8bbd0")
+	kit:ball("Cream", len / 2 - 6, 5.2, 16.4, 0.7, "#fafafa")
+	kit:box("CheckerFloor", 0, 0.08, 12, math.min(W - 4, 20), 0.03, 6, "#212121")
+	for i = 0, 1 do
+		pendant(kit, -len / 4 + i * len / 2, 17.4, "#d84315", 3.2)
+	end
+end
+
+MORE.books = function(kit)
+	local W, D = kit.W, kit.D
+	-- A kids' corner (a rug, little chairs, a toy box), a spinning card stand, a globe, a step stool.
+	local ka = W / 2 - 7
+	kit:box("KidsRug", ka, 0.08, 6, 8, 0.06, 6, "#ffcc80", "Fabric")
+	for k = 0, 2 do
+		kit:box("KidChair", ka - 2.6 + k * 2.6, 0.08, 6 + (k % 2) * 1.6, 1.2, 1.2, 1.2, bright(kit, 600 + k), "Wood", true)
+	end
+	kit:box("ToyBox", ka + 3, 0.08, 4, 2.4, 1.6, 1.4, "#42a5f5", "Wood", true)
+	kit:ball("Ball", ka + 3, 2.1, 4, 0.8, "#e53935")
+	kit:pole("CardStand", -W / 4 + 4, 0.08, 12, 6, 0.3, "#bdbdbd", "Metal")
+	for r = 0, 3 do
+		for k = 0, 3 do
+			local ang = k * HALF_PI
+			local p = kit:box("Card", -W / 4 + 4 + math.cos(ang) * 0.7, 2.4 + r * 1, 12 + math.sin(ang) * 0.7, 0.9, 0.9, 0.08, bright(kit, 620 + r * 4 + k))
+			p.ry = -ang + HALF_PI
+		end
+	end
+	kit:pole("GlobeStand", W / 2 - 3, 0.08, D - 14, 3, 0.3, "#5d4037", "Wood")
+	kit:ball("Globe", W / 2 - 3, 4, D - 14, 2, "#1e88e5")
+	kit:ball("Land", W / 2 - 2.8, 4.3, D - 14.3, 1.2, "#43a047")
+	kit:box("StepStool", -W / 2 + 4, 0.08, D - 6, 1.6, 1.4, 1.4, "#8d6e63", "Wood", true)
+	for i = 0, 1 do
+		pendant(kit, -W / 5 + i * W / 2.5, 7, "#33691e", 3.4)
+	end
+	poster(kit, 1, 20, 8, 4, 3, "#5d4037", "READ")
+end
+
+MORE.hotel = function(kit)
+	local W, D = kit.W, kit.D
+	-- A chandelier, a newspaper rack, an umbrella stand, clocks for other cities, an armchair.
+	kit:rod("ChainC", 0, 14.4, 13, 1.8, 0.1, "#c9a227").rz = HALF_PI
+	kit:pole("Chandelier", 0, 12.4, 13, 0.6, 3.4, "#c9a227", "Metal")
+	for k = 0, 5 do
+		local ang = k / 6 * math.pi * 2
+		kit:ball("Candle", math.cos(ang) * 1.6, 13.2, 13 + math.sin(ang) * 1.6, 0.5, "#fff8e1", "Neon")
+	end
+	for k = 0, 2 do
+		local a = -3 + k * 3
+		kit:rod("CityClock", a, 13.2, D - 0.55, 0.15, 1.6, "#fafafa").ry = HALF_PI
+		kit:box("ClockHand", a, 13.2, D - 0.65, 0.12, 0.6, 0.05, "#212121").rz = k * 0.9
+	end
+	kit:box("NewsRack", -W / 2 + 1.4, 0.08, 4.5, 2, 3.4, 2.4, "#3e2723", "Wood", true)
+	for k = 0, 2 do
+		kit:box("Paper", -W / 2 + 1.4, 3.5 + k * 0.1, 4.5, 1.6, 0.1, 2, "#eeeeee")
+	end
+	kit:pole("UmbrellaStand", W / 2 - 1.5, 0.08, 3, 2.2, 1.2, "#c9a227", "Metal")
+	kit:pole("Umbrella", W / 2 - 1.5, 0.6, 3, 3.6, 0.3, "#1a237e").rz = HALF_PI - 0.1
+	kit:box("Armchair", W / 2 - 3, 0.08, 15, 3, 1.8, 3, "#8d6e63", "Leather", true)
+	kit:box("ArmBack", W / 2 - 1.8, 1.8, 15, 0.6, 2.6, 3, "#8d6e63", "Leather")
+	kit:box("FloorLamp", W / 2 - 3, 0.08, 18.5, 0.3, 6, 0.3, "#c9a227", "Metal")
+	kit:pole("LampShade", W / 2 - 3, 6, 18.5, 1.2, 1.6, "#fff3c4", "Neon")
+	kit:box("Bellstand", 4, 0.08, 6, 1.4, 4, 1.4, "#3e2723", "Wood", true)
+	kit:box("Brochures", 4, 4.1, 6, 1.2, 0.4, 0.8, "#4fc3f7")
+end
+
+MORE.bank = function(kit)
+	local W, D = kit.W, kit.D
+	-- Pens on chains and deposit slips at a writing desk, security cameras, safe deposit boxes,
+	-- a brochure stand, a money counter behind the glass.
+	kit:box("WritingDesk", 0, 0.08, 17, 6, 3.6, 1.6, "#5d4037", "Wood", true)
+	for k = 0, 2 do
+		kit:box("Slip", -2 + k * 2, 3.7, 17, 1, 0.05, 1.2, "#e8f5e9")
+		kit:pole("Pen", -1.4 + k * 2, 3.7, 17.3, 0.15, 0.12, "#212121").rz = 0
+	end
+	for _, s in { -1, 1 } do
+		kit:box("Camera", s * (W / 2 - 1), kit.H - 1.6, 3, 0.8, 0.6, 1.4, "#eceff1", "Metal")
+		kit:box("Lens", s * (W / 2 - 1), kit.H - 1.6, 2.2, 0.5, 0.4, 0.2, "#212121")
+	end
+	local sa = W / 2 - 6
+	kit:box("SafeBoxes", sa, 0.08, D - 0.9, 8, 9, 0.6, "#b0bec5", "Metal", true)
+	for r = 0, 5 do
+		for c = 0, 4 do
+			kit:box("Door", sa - 3.2 + c * 1.6, 0.6 + r * 1.45, D - 1.25, 1.4, 1.25, 0.1, "#cfd8dc", "Metal")
+			kit:ball("Knob", sa - 3.2 + c * 1.6, 1.2 + r * 1.45, D - 1.35, 0.2, "#c9a227")
+		end
+	end
+	kit:box("BrochureStand", W / 2 - 3, 0.08, 9, 1.6, 4.4, 1.2, "#1b5e20", "Wood", true)
+	for k = 0, 2 do
+		kit:box("Brochure", W / 2 - 3, 2.4 + k * 0.8, 8.35, 1.2, 0.7, 0.08, bright(kit, 700 + k))
+	end
+	kit:box("MoneyCounter", -6, 4.1, D - 8.4, 1.4, 0.8, 1, "#455a64", "Metal")
+	kit:box("Cash", -6, 4.9, D - 8.4, 1, 0.3, 0.5, "#81c784")
+	kit:box("BankSign", 0, 11.4, D - 0.6, 10, 2, 0.2, "#1b5e20").text = "TRUST"
+	for i = 0, 1 do
+		pendant(kit, -W / 4 + i * W / 2, 13, "#c9a227", 2.6)
+	end
+end
+
+MORE.pharmacy = function(kit)
+	local W, D = kit.W, kit.D
+	-- Hanging aisle signs, a blood pressure machine, a basket stack, a fridge of drinks, a prescription
+	-- bell and bag tray.
+	local aisles = math.min(4, math.max(1, math.floor((W - 6) / 9)))
+	for i = 0, aisles - 1 do
+		local a = -W / 2 + 4 + (i + 0.5) * (W - 8) / aisles
+		kit:rod("SignWire", a, 13.6, 12, 2.4, 0.05, "#757575").rz = HALF_PI
+		kit:box("AisleSign", a, 11.2, 12, 3, 1.2, 0.2, "#00897b").text = tostring(i + 1)
+	end
+	kit:box("BPMachine", -W / 2 + 2, 0.08, D - 9, 2.4, 3.4, 2.4, "#eceff1", nil, true)
+	kit:box("BPSeat", -W / 2 + 2, 1.8, D - 11, 2, 0.4, 1.6, "#00897b", "Leather")
+	kit:box("BPScreen", -W / 2 + 2, 3.6, D - 10.2, 1.2, 0.8, 0.1, "#80cbc4", "Neon")
+	for k = 0, 3 do
+		kit:box("Basket", W / 2 - 3, 0.08 + k * 0.35, 6, 2, 1, 1.4, "#e53935")
+	end
+	cabinet(kit, -W / 2 + 5.5, 3.4, 7, 2.2, "#fafafa")
+	kit:box("FridgeDoor", -W / 2 + 5.5, 0.4, D - 2.95, 3, 6.2, 0.1, "#e1f5fe", "Glass").t = 0.4
+	for r = 0, 2 do
+		for c = 0, 2 do
+			kit:pole("Drink", -W / 2 + 4.5 + c, 0.6 + r * 2.1, D - 2, 1.4, 0.45, bright(kit, 760 + r * 3 + c), "Glass")
+		end
+	end
+	kit:box("BagTray", 4, 3.7, D - 5.8, 2.4, 0.8, 1.2, "#fafafa")
+	for k = 0, 2 do
+		kit:box("Bag", 3.2 + k * 0.8, 4.5, D - 5.8, 0.6, 1.2, 0.8, "#ffffff")
+	end
+	kit:ball("Bell", -2, 3.9, D - 6.6, 0.6, "#c9a227").h = 0.4
+end
+
+MORE.gym = function(kit)
+	local W, D = kit.W, kit.D
+	-- Kettlebells, an exercise bike, a rowing machine, lockers, a water cooler, towels.
+	for k = 0, 4 do
+		kit:ball("Kettlebell", -W / 2 + 3 + k * 1.5, 0.9, 11.5, 1.1 + k * 0.08, "#212121")
+		kit:rod("KBHandle", -W / 2 + 3 + k * 1.5, 1.7, 11.5, 0.8, 0.2, "#424242", "Metal")
+	end
+	local ba = -W / 4
+	kit:box("BikeBase", ba, 0.08, 19, 1, 0.6, 4, "#37474f", "Metal", true)
+	kit:box("BikeFrame", ba, 0.6, 19, 0.4, 3.6, 0.4, "#e53935", "Metal")
+	kit:box("BikeSeat", ba, 4.2, 19.6, 1, 0.3, 1.4, "#212121", "Leather")
+	kit:box("BikeBars", ba, 4.4, 17.8, 2, 0.3, 0.3, "#9e9e9e", "Metal")
+	kit:rod("Flywheel", ba, 1.4, 18.2, 0.4, 1.8, "#9e9e9e", "Metal")
+	local ra = W / 2 - 3
+	kit:box("RowRail", ra, 0.08, 14, 1, 0.8, 7, "#9e9e9e", "Metal", true)
+	kit:box("RowSeat", ra, 0.9, 15, 1.2, 0.4, 1.2, "#212121", "Leather")
+	kit:pole("RowFan", ra, 0.9, 11, 1.6, 2, "#37474f").rz = 0
+	for k = 0, 3 do
+		kit:box("Locker", -W / 2 + 1.1, 0.08, D - 10 - k * 2.2, 1.6, 7.6, 2, if k % 2 == 0 then "#1565c0" else "#1976d2", "Metal", true)
+		kit:box("Vent", -W / 2 + 1.95, 6.2, D - 10 - k * 2.2, 0.05, 0.8, 1.2, "#0d47a1")
+	end
+	kit:box("Cooler", W / 2 - 2, 0.08, D - 3, 1.8, 3.8, 1.8, "#eceff1", "Metal", true)
+	kit:pole("CoolerJug", W / 2 - 2, 3.9, D - 3, 2, 1.4, "#4fc3f7", "Glass").t = 0.3
+	kit:box("TowelShelf", W / 2 - 1.1, 5, 19, 1.4, 0.25, 4, "#bdbdbd", "Metal")
+	for k = 0, 2 do
+		kit:box("Towel", W / 2 - 1.1, 5.25 + k * 0.4, 19, 1.2, 0.35, 3.2, if k % 2 == 0 then "#fafafa" else "#90caf9", "Fabric")
+	end
+	poster(kit, 1, 9, 7, 4, 5, "#b71c1c", "PUSH")
+end
+
 -- ---- A whole unit -------------------------------------------------------------------------------
 
 -- Everything inside a unit of this kind, W wide, in its frame. seed: steady randomness.
+
+-- Centre pieces for the shops whose middle floor still read as bare.
+do
+	local gallery, juice, florist, hotel = MORE.gallery, MORE.juice, MORE.florist, MORE.hotel
+	MORE.gallery = function(kit)
+		gallery(kit)
+		-- A big piece in the middle of the room: stacked blocks turned on a low plinth.
+		kit:box("Plinth", 0, 0, 19, 4, 1.2, 4, "#fafafa", "Marble", true)
+		for i = 0, 2 do
+			local b = kit:box("Sculpture", 0, 1.2 + i * 1.8, 19, 2.6 - i * 0.6, 1.8, 2.6 - i * 0.6, if i == 1 then "#1e88e5" else "#eceff1", "SmoothPlastic", i == 0)
+			b.ry = i * 0.5
+		end
+		kit:ball("Sculpture", 0, 7.2, 19, 1.2, "#ffb300", "Metal")
+	end
+	MORE.juice = function(kit)
+		juice(kit)
+		-- Two high round tables with stools, and a fruit pyramid on a stand between them.
+		for _, s in { -1, 1 } do
+			local a = s * kit.W / 4
+			kit:pole("TableLeg", a, 0, 11, 3.6, 0.4, "#bdbdbd", "Metal")
+			kit:pole("TableTop", a, 3.6, 11, 0.2, 2.6, "#fafafa", "SmoothPlastic").solid = true
+			for k = 0, 2 do
+				local ang = k * 2.1
+				kit:pole("Stool", a + math.cos(ang) * 2.1, 0, 11 + math.sin(ang) * 2.1, 2.6, 1.2, if k == 1 then "#8bc34a" else "#ffca28", "SmoothPlastic").solid = true
+			end
+		end
+		kit:box("FruitStand", 0, 0, 12, 3, 2.4, 3, "#a1887f", "WoodPlanks", true)
+		for layer = 0, 2 do
+			local n = 3 - layer
+			for x = 0, n - 1 do
+				for z = 0, n - 1 do
+					kit:ball("Fruit", (x - (n - 1) / 2) * 0.8, 2.75 + layer * 0.65, 12 + (z - (n - 1) / 2) * 0.8, 0.75, if (x + z + layer) % 2 == 0 then "#ff9800" else "#c62828")
+				end
+			end
+		end
+	end
+	MORE.florist = function(kit)
+		florist(kit)
+		-- A centre table of buckets, each full of one colour of blooms.
+		kit:box("FlowerTable", 0, 0, 13, 6, 2.6, 3, "#6d4c41", "Wood", true)
+		for i = 0, 2 do
+			for _, z in { -0.7, 0.7 } do
+				local a = -2 + i * 2
+				kit:pole("Bucket", a, 2.6, 13 + z, 1, 1, "#90a4ae", "Metal")
+				kit:pole("Stems", a, 3.6, 13 + z, 1, 0.5, "#558b2f", "Grass")
+				kit:ball("Blooms", a, 4.8, 13 + z, 1.1, bright(kit, 700 + i * 2 + (if z > 0 then 1 else 0)), "Fabric")
+			end
+		end
+	end
+	MORE.hotel = function(kit)
+		hotel(kit)
+		-- A rug and low coffee table in the lobby's middle, with a vase of flowers.
+		kit:box("LobbyRug", 0, 0.08, 12, math.min(kit.W - 8, 12), 0.06, 6, "#7b1f2b", "Fabric")
+		kit:box("CoffeeTable", 0, 0.08, 12, 4, 1.4, 2, "#3e2723", "Wood", true)
+		kit:pole("Vase", 0, 1.5, 12, 1, 0.6, "#eceff1", "Glass")
+		kit:ball("Blooms", 0, 2.8, 12, 1, "#f06292", "Fabric")
+	end
+end
+
 function Interiors.unit(kind: string, W: number, seed: number): { Piece }
 	local info = Interiors.KINDS[kind]
 	assert(info, `no business kind {kind}`)
@@ -1010,7 +1760,9 @@ function Interiors.unit(kind: string, W: number, seed: number): { Piece }
 	kit.out[#kit.out].light = { range = math.min(36, math.max(W, D) * 0.9), brightness = 1.2, colour = "#ffe7c2" }
 	local before = #kit.out
 	FIT[kind](kit)
-	assert(#kit.out > before + 10, `{kind} has almost nothing in it`)
+	MORE[kind](kit)
+	fittings(kit, info)
+	assert(#kit.out > before + 40, `{kind} has almost nothing in it`)
 	return kit.out
 end
 
