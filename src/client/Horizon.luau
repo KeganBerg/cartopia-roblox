@@ -32,15 +32,19 @@ local Catalog = require(Models:WaitForChild("Catalog")) :: any
 local Horizon = {}
 
 local LAND = "horizon:land"
+-- The countryside's far copy (tools/landfar): its hills, fields and forests, under the real Terrain.
+local LANDSCAPE = "horizon:landscape"
 
 -- Every mesh the far land needs, by key.
 local function meshKeys(): { string }
 	local keys, seen = {}, {}
-	for _, p in Scenery.MODELS[LAND] or {} do
-		local key = p[13]
-		if p[1] == "m" and type(key) == "string" and not seen[key] then
-			seen[key] = true
-			table.insert(keys, key)
+	for _, name in { LAND, LANDSCAPE } do
+		for _, p in Scenery.MODELS[name] or {} do
+			local key = p[13]
+			if p[1] == "m" and type(key) == "string" and not seen[key] then
+				seen[key] = true
+				table.insert(keys, key)
+			end
 		end
 	end
 	return keys
@@ -180,6 +184,14 @@ function Horizon.draw(origin: Vector3, parent: Instance, reach: number?): Model?
 	local land = Builder.build(LAND)
 	if not land then
 		return nil
+	end
+	-- (Only in the shared world, round its middle: the countryside lies round it.)
+	local landscape = if reach and Scenery.MODELS[LANDSCAPE] then Builder.build(LANDSCAPE) else nil
+	if landscape then
+		for _, d in landscape:GetChildren() do
+			d.Parent = land
+		end
+		landscape:Destroy()
 	end
 	for _, d in land:GetDescendants() do
 		if d:IsA("BasePart") then

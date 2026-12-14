@@ -84,6 +84,37 @@ for j = 0, n do
 	end
 end
 
+-- Softened: each point's colour blended with its neighbours' (a 3 by 3 weighted blur), so the
+-- facets of a slope change colour gradually rather than in patches (rock, snow and grass meeting).
+do
+	local N = n + 1
+	local out = table.clone(colours)
+	for j = 1, n - 1 do
+		for i = 1, n - 1 do
+			local k = j * N + i + 1
+			if heights[k] == -9999 then
+				continue
+			end
+			local r, g, b, w = 0, 0, 0, 0
+			for dj = -1, 1 do
+				for di = -1, 1 do
+					local q = (j + dj) * N + (i + di) + 1
+					if heights[q] ~= -9999 then
+						local c = colours[q]
+						local wt = if di == 0 and dj == 0 then 4 elseif di == 0 or dj == 0 then 2 else 1
+						r += (c // 65536) * wt
+						g += ((c // 256) % 256) * wt
+						b += (c % 256) * wt
+						w += wt
+					end
+				end
+			end
+			out[k] = math.floor(r / w + 0.5) * 65536 + math.floor(g / w + 0.5) * 256 + math.floor(b / w + 0.5)
+		end
+	end
+	colours = out
+end
+
 local trees = {}
 for _, t in Landscape.trees(season) do
 	table.insert(trees, string.format("[%d,%d,%.1f,\"%s\",%.2f]", math.floor(t[1]), math.floor(t[2]), t[3], t[4], t[5]))
@@ -97,4 +128,11 @@ local cs = {}
 for i, c in colours do
 	cs[i] = tostring(c)
 end
-print(string.format('{"step":%d,"x0":%d,"n":%d,"inner":%d,"reach":%d,"season":"%s","h":[%s],"c":[%s],"trees":[%s]}', STEP, x0, n, INNER, R, season, table.concat(hs, ","), table.concat(cs, ","), table.concat(trees, ",")))
+-- The pure colours (each material's, and the water's), for the export to snap each facet to the
+-- nearest of them or of an even mix of two (so mixed slopes don't come out pink or olive).
+local pure = {}
+for name, c in COLOURS do
+	table.insert(pure, string.format('"%s":%d', name, math.floor(c[1] + 0.5) * 65536 + math.floor(c[2] + 0.5) * 256 + math.floor(c[3] + 0.5)))
+end
+table.insert(pure, string.format('"Water":%d', WATER[1] * 65536 + WATER[2] * 256 + WATER[3]))
+print(string.format('{"step":%d,"x0":%d,"n":%d,"inner":%d,"reach":%d,"season":"%s","pure":{%s},"h":[%s],"c":[%s],"trees":[%s]}', STEP, x0, n, INNER, R, season, table.concat(pure, ","), table.concat(hs, ","), table.concat(cs, ","), table.concat(trees, ",")))

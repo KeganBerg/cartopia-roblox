@@ -12,7 +12,7 @@ import { deflateSync } from 'zlib'
 import { it, vi } from 'vitest'
 import ReactThreeTestRenderer from '@react-three/test-renderer'
 import {
-  Color, Euler, InstancedMesh, Matrix3, Matrix4, Mesh, Quaternion, Vector3,
+  Color, Euler, Group, InstancedMesh, Matrix3, Matrix4, Mesh, Quaternion, Vector3,
   type BoxGeometry, type BufferGeometry, type Material, type MeshBasicMaterial, type MeshStandardMaterial, type Object3D, type PlaneGeometry,
 } from 'three'
 import { BUILDINGS, CARS } from './game/data'
@@ -1320,7 +1320,37 @@ it('exports every building and car', async () => {
       return null
     }
     const THREE = await import('three')
-    const d = JSON.parse(raw) as { step: number; x0: number; n: number; h: (number | null)[]; c: number[]; trees: [number, number, number, string, number][] }
+    const d = JSON.parse(raw) as { step: number; x0: number; n: number; pure: Record<string, number>; h: (number | null)[]; c: number[]; trees: [number, number, number, string, number][] }
+    // Each facet's colour snaps to the nearest of the land's pure colours or an even mix of two
+    // (build.mjs keeps these exactly for this model), so a slope keeps to a few clean shades.
+    const rgb = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255]
+    const palette: number[][] = []
+    const seen = new Set<string>()
+    const addTone = (v: number[]) => {
+      const k = v.map(Math.round)
+      if (!seen.has(k.join())) {
+        seen.add(k.join())
+        palette.push(k)
+      }
+    }
+    // (Mixes only of what meets on the land: a short list keeps the far copy to few parts.)
+    const MIXES = [['Grass', 'Ground'], ['Grass', 'Rock'], ['Ground', 'Rock'], ['Rock', 'Snow'], ['Grass', 'Snow'], ['Ground', 'Snow'], ['Grass', 'Sand'], ['Sand', 'Water'], ['Grass', 'Asphalt'], ['Grass', 'Pavement'], ['Grass', 'LeafyGrass'], ['Ground', 'Mud'], ['Snow', 'Mud'], ['LeafyGrass', 'Ground']]
+    for (const c of Object.values(d.pure)) addTone(rgb(c))
+    for (const [a, b] of MIXES) {
+      if (d.pure[a] !== undefined && d.pure[b] !== undefined) addTone(rgb(d.pure[a]).map((x, i) => (x + rgb(d.pure[b])[i]) / 2))
+    }
+    const snap = (c: number) => {
+      const v = rgb(c)
+      let best = palette[0], bestD = Infinity
+      for (const p of palette) {
+        const dd = (p[0] - v[0]) ** 2 + (p[1] - v[1]) ** 2 + (p[2] - v[2]) ** 2
+        if (dd < bestD) {
+          best = p
+          bestD = dd
+        }
+      }
+      return (best[0] << 16) | (best[1] << 8) | best[2]
+    }
     const SINK = 6 // studs under the real ground, so wherever the Terrain is in, it covers this
     const W = 10 // studs per web unit
     const pos: number[] = []
@@ -1348,7 +1378,7 @@ it('exports every building and car', async () => {
             g += (d.c[q] >> 8) & 255
             bl += d.c[q] & 255
           }
-          const avg = (Math.round(r / 3) << 16) | (Math.round(g / 3) << 8) | Math.round(bl / 3)
+          const avg = snap((Math.round(r / 3) << 16) | (Math.round(g / 3) << 8) | Math.round(bl / 3))
           for (const q of t) vert(...at(q), avg)
         }
       }
@@ -1357,7 +1387,9 @@ it('exports every building and car', async () => {
     // each a little smaller than the real tree, so the real one hides it up close.
     const winter = SEASON === 'winter'
     const SIDES = 6
-    const PINE = winter ? 0x8aa39b : 0x2f6e35
+    // Pines in three tiers like the real ones, dark green (frosted in winter, the top tier snowier).
+    const PINE = winter ? 0x4f7258 : 0x2c5e33
+    const PINE_TOP = winter ? 0xc9d8cf : 0x37703c
     const OAK = SEASON === 'fall' ? 0xc0702a : 0x3f8a3a
     for (const [x, z, y, kind, s] of d.trees) {
       if (kind === 'oak' && winter) continue
@@ -1374,7 +1406,14 @@ it('exports every building and car', async () => {
         }
       }
       if (kind === 'pine') {
-        fan([x, base + 17 * s, z], ring(base + 3 * s, 4.8 * s), true, PINE)
+        // (bottom, top, radius) of each tier, in the real pine's units (pine@1: crowns from 2.5 to 17.5).
+        const tiers: [number, number, number, number][] = [[2.5, 10, 4.8, PINE], [6.5, 13.5, 3.8, PINE], [10, 17, 2.8, PINE_TOP]]
+        for (const [lo, hi, r, c] of tiers) {
+          const rim = ring(base + lo * s, r * s)
+          fan([x, base + hi * s, z], rim, true, c)
+          // (Closed underneath, so a tier seen from below isn't hollow.)
+          fan([x, base + lo * s, z], rim, false, c)
+        }
       } else {
         const rim = ring(base + 9 * s, 5.5 * s)
         fan([x, base + 16 * s, z], rim, true, OAK)
@@ -1571,9 +1610,15 @@ it('exports every building and car', async () => {
       // The countryside's far copy (tools/landfar): the land between the ring road and the world's
       // edge, which Roblox only sends a player as Terrain within its streaming radius (and a new
       // server takes over a minute to build), as a low mesh sunk a little under the real ground,
-      // with its forest's trees as simple cones, so it's seen out to the horizon from anywhere.
+      // with its forest's trees as simple cones, so it's seen out to the horizon from anywhere. A
+      // model of its own ("horizon:landscape"), so build.mjs draws its colours together only with
+      // each other: shared with the far land's, its greys took on the far mountains' pink.
       const landfar = await landfarMesh()
-      if (landfar) root.add(landfar)
+      if (landfar) {
+        const own = new Group()
+        own.add(landfar)
+        models.push({ id: 'horizon:landscape', kind: 'scenery', pieces: walk(own, geos, geoList) })
+      }
       // The sky dome (a shader sphere): Roblox shows the baked skybox instead.
       const pieces = walk(root, geos, geoList).filter((p) => {
         const g = geoList[p.g]
