@@ -1,5 +1,5 @@
 --!strict
--- Motor Row: three walk-in shops in the meadow off the hub's -x, -z corner (server/World builds
+-- Motor Row: three walk-in shops on the hub's -x road, with their own car park (server/World builds
 -- them; client/MotorRow adds the prompts, the show cars and the moving bits):
 --   - Starline Motors, a glass car showroom with three cars turning on lit turntables and a hot
 --     car on a ramp out front. Its sales desk opens the Cars menu's For Sale tab.
@@ -7,8 +7,8 @@
 --     roof. Its kiosk opens the garage's Trim tab (detailing) on your car.
 --   - Splash Paint Co., a brick paint shop with a spray booth, a wall of swatches, shelves of
 --     cans and a giant paint can on the roof. Its counter opens the garage's Paint tab.
--- All three face the hub, round a paved forecourt you reach by a path from the square's corner,
--- through a MOTOR ROW gate. Nothing here costs or pays anything: the desks only open menus.
+-- All three face the road, round a paved forecourt behind a car park: drive in off the road (or
+-- walk the sidewalk from the hub's square), park, and walk in through the MOTOR ROW gate. Nothing here costs or pays anything: the desks only open menus.
 --
 -- Plain chunky parts in the hub plaza's style (shared/HubPlaza): big readable shapes, layered
 -- trims, saturated colours, Roblox materials, no meshes, shadows only on the big pieces. The
@@ -18,37 +18,108 @@
 
 local MotorRow = {}
 
--- The forecourt's middle (x, z), half its side, and its top (1 stud over the meadow, -0.9). It is
--- turned 45 degrees so its front faces the hub's corner.
+-- Where it stands: the forecourt's middle (x, z) and the way it is turned (YAW, as
+-- CFrame.Angles(0, YAW, 0)): its shops face its own -z, out over its car park to the road. Half
+-- the forecourt's side, and its top (1 stud over the meadow, -0.9).
+--
+-- Since 2026-12-14 it fronts the hub's -x spoke road (its -z kerb, z -22 to -25, server/World)
+-- like Car Soccer fronts the +x one: drive in off the road, park, walk in through the gate. (It
+-- sat loose in the meadow on the -x, -z diagonal before, reached only by a footpath.)
 MotorRow.CX = -380
-MotorRow.CZ = -380
+MotorRow.CZ = -192
+MotorRow.YAW = math.pi -- its front faces +z, the road
 MotorRow.HALF = 105
 MotorRow.TOP = 0.1
--- The path from the hub square's corner: how far from the middle it starts (along the diagonal),
--- and its width.
-MotorRow.PATH_FROM = 300
-MotorRow.PATH_W = 20
+-- The car park between the forecourt and the road, at the roads' top (laid in a hole in the
+-- meadow, server/World), in the frame's z from the forecourt's front out: a paved walk (WALK),
+-- the bay row (BAYS, cars nose in toward the shops), the aisle (AISLE), and the sidewalk along
+-- the road's kerb (SIDE). Two drives in off the road cross the sidewalk at frame x DRIVES
+-- (DRIVE_HALF each way); the gate's middle is left as a crossing for people on foot.
+MotorRow.LOT = { walk = 8, bays = 18, aisle = 26, side = 10, top = -0.5 }
+MotorRow.DRIVES = { -64, 64 }
+MotorRow.DRIVE_HALF = 13
+MotorRow.BAY_W = 12
+MotorRow.CROSS_HALF = 10 -- half the people's crossing to the gate (no bays there)
+-- The sidewalk carries on along the kerb toward the hub until it meets the hub's square: how far
+-- past the car park's edge, and which way along the frame's x the hub lies.
+MotorRow.WALK_ON = 115
+MotorRow.WALK_DIR = -1
 
-local R2 = math.sqrt(0.5)
-
--- (x, z) in the forecourt's own frame: `side` to its right (looking at the hub), `back` away from
--- the hub (negative toward it).
-function MotorRow.localXZ(x: number, z: number): (number, number)
-	local dx, dz = x - MotorRow.CX, z - MotorRow.CZ
-	-- Toward the hub is (1, 0, 1)/sqrt2; the frame's right (CFrame.lookAt, up +y) is (-1, 0, 1)/sqrt2.
-	local toward = (dx + dz) * R2
-	local side = (dz - dx) * R2
-	return side, -toward
+-- How deep the car park is, from the forecourt's front to the road's kerb.
+function MotorRow.lotDepth(): number
+	local L = MotorRow.LOT
+	return L.walk + L.bays + L.aisle + L.side
 end
 
--- Whether (x, z) is on the forecourt or its path, or within margin studs of them.
+-- Kept so older callers still read: the forecourt's path is the car park now.
+MotorRow.PATH_W = MotorRow.CROSS_HALF * 2
+
+-- (x, z) in the forecourt's own frame: `side` along its front (the frame's x), `back` away from
+-- its front (negative toward the road).
+function MotorRow.localXZ(x: number, z: number): (number, number)
+	local dx, dz = x - MotorRow.CX, z - MotorRow.CZ
+	local c, s = math.cos(MotorRow.YAW), math.sin(MotorRow.YAW)
+	return dx * c - dz * s, dx * s + dz * c
+end
+
+-- The world (x, z) of a spot in the forecourt's frame.
+function MotorRow.worldXZ(side: number, back: number): (number, number)
+	local c, s = math.cos(MotorRow.YAW), math.sin(MotorRow.YAW)
+	return MotorRow.CX + side * c + back * s, MotorRow.CZ - side * s + back * c
+end
+
+-- Frame rectangles (side0, side1, back0, back1): the car park, and the sidewalk on to the hub.
+function MotorRow.lotRect(): (number, number, number, number)
+	local H = MotorRow.HALF
+	return -H, H, -H - MotorRow.lotDepth(), -H
+end
+function MotorRow.walkRect(): (number, number, number, number)
+	local H, d = MotorRow.HALF, MotorRow.lotDepth()
+	local a, b = H, H + MotorRow.WALK_ON
+	if MotorRow.WALK_DIR < 0 then
+		a, b = -H - MotorRow.WALK_ON, -H
+	end
+	return a, b, -H - d, -H - d + MotorRow.LOT.side
+end
+
+-- Whether (x, z) is on the forecourt, its car park or its sidewalk, or within margin studs of them.
 function MotorRow.inside(x: number, z: number, margin: number?): boolean
 	local m = margin or 0
 	local side, back = MotorRow.localXZ(x, z)
-	if math.abs(side) <= MotorRow.HALF + m and math.abs(back) <= MotorRow.HALF + m then
+	local H = MotorRow.HALF
+	if math.abs(side) <= H + m and back <= H + m and back >= -H - MotorRow.lotDepth() - m then
 		return true
 	end
-	return math.abs(side) <= MotorRow.PATH_W / 2 + m and back >= -MotorRow.PATH_FROM - m and back <= -MotorRow.HALF
+	local a, b, c, d = MotorRow.walkRect()
+	return side >= a - m and side <= b + m and back >= c - m and back <= d + m
+end
+
+-- A frame rectangle as a world one (x0, x1, z0, z1): YAW is a quarter turn, so it stays square on.
+local function worldRect(a: number, b: number, c: number, d: number): { number }
+	local x0, z0 = MotorRow.worldXZ(a, c)
+	local x1, z1 = MotorRow.worldXZ(b, d)
+	return { math.min(x0, x1), math.max(x0, x1), math.min(z0, z1), math.max(z0, z1) }
+end
+
+-- The meadow cut away under the car park and the sidewalk (x0, x1, z0, z1 each): they're laid
+-- beside the meadow at the roads' top, not on it (server/World).
+function MotorRow.holes(): { { number } }
+	local a, b, c, d = MotorRow.lotRect()
+	local w0, w1, w2, w3 = MotorRow.walkRect()
+	return { worldRect(a, b, c, d), worldRect(w0, w1, w2, w3) }
+end
+
+-- Where the road's kerb opens for the two drives in: which spoke ("x" runs along x, "z" along
+-- z, and d its sign out of the hub), which side of it (+-1 on the other axis), and from..to along
+-- it. server/World leaves those kerb stretches out.
+function MotorRow.kerbGaps(): { { number } }
+	local out = {}
+	local d = MotorRow.lotDepth()
+	for _, x in MotorRow.DRIVES do
+		local r = worldRect(x - MotorRow.DRIVE_HALF, x + MotorRow.DRIVE_HALF, -MotorRow.HALF - d - 4, -MotorRow.HALF - d)
+		table.insert(out, r)
+	end
+	return out
 end
 
 -- The shops' desks: what each opens (client/MotorRow).
@@ -61,8 +132,7 @@ MotorRow.WASH = { x = -80, z0 = -86, z1 = 36 }
 -- Everything below is Roblox only (Color3, parts).
 
 function MotorRow.frame(): CFrame
-	local c = Vector3.new(MotorRow.CX, 0, MotorRow.CZ)
-	return CFrame.lookAt(c, c + Vector3.new(1, 0, 1))
+	return CFrame.new(MotorRow.CX, 0, MotorRow.CZ) * CFrame.Angles(0, MotorRow.YAW, 0)
 end
 
 function MotorRow.build(parent: Instance, season: string?): Model
@@ -204,7 +274,9 @@ function MotorRow.build(parent: Instance, season: string?): Model
 		l.Parent = b
 	end
 	-- A tall forecourt lamp: base, post, arm and a glowing box lantern.
-	local function lamp(p: Instance, x: number, z: number, lit: boolean)
+	-- (base: the ground's top under it, the forecourt's by default.)
+	local function lamp(p: Instance, x: number, z: number, lit: boolean, base: number?)
+		local T = base or T
 		box(p, "LampFoot", Vector3.new(4, 1.4, 4), x, T + 0.7, z, NAVY_DARK, { Material = M.Metal })
 		bar(p, "LampPost", 1.4, 20, x, T + 11, z, NAVY, false, { Material = M.Metal }).CFrame = F * CFrame.new(x, T + 11, z) * UP
 		drum(p, "LampBand", 2, 0.8, x, T + 5, z, GOLD, { Material = M.Metal })
@@ -224,7 +296,7 @@ function MotorRow.build(parent: Instance, season: string?): Model
 		ball(p, "FlagTop", 1, x, T + 22.4, z, GOLD, { Material = M.Metal })
 	end
 
-	-- ── The forecourt and the path ─────────────────────────────────────────────────────────────
+	-- ── The forecourt ─────────────────────────────────────────────────────────────────
 	-- Concrete slabs with a darker band round them, laid side by side at one top (not stacked).
 	local H, B = MotorRow.HALF, 6
 	local court = Instance.new("Model")
@@ -235,18 +307,145 @@ function MotorRow.build(parent: Instance, season: string?): Model
 		box(court, "Kerb", Vector3.new(2 * H, 2, B), 0, T - 1, s * (H - B / 2), CONCRETE_DARK, { Material = M.Pavement })
 		box(court, "Kerb", Vector3.new(B, 2, 2 * (H - B)), s * (H - B / 2), T - 1, 0, CONCRETE_DARK, { Material = M.Pavement })
 	end
-	local len = MotorRow.PATH_FROM - H
 	local pw = MotorRow.PATH_W
-	box(court, "Path", Vector3.new(pw - 4, 2, len), 0, T - 1, -H - len / 2, CONCRETE, { Material = M.Pavement })
-	for _, s in { -1, 1 } do
-		box(court, "PathEdge", Vector3.new(2, 2, len), s * (pw / 2 - 1), T - 1, -H - len / 2, CONCRETE_DARK, { Material = M.Brick })
-	end
-	-- Lamps along the path, flags along the forecourt's front, planters at its corners.
-	for i, z in { -H - 40, -H - 110 } do
-		for _, s in { -1, 1 } do
-			lamp(court, s * (pw / 2 + 4), z, i == 1 and s > 0)
+
+	-- ── The car park, from the forecourt's front out to the road ──
+	-- All at the roads' top, side by side (never stacked): a paved walk along the forecourt, the
+	-- bay row, the aisle, and the sidewalk along the road's kerb, which the two drives cross. The
+	-- gate's middle stays paving all the way out: a zebra crossing over the aisle.
+	do
+		local L = MotorRow.LOT
+		local LT = L.top
+		local ASPHALT = Color3.fromHex("#4a4f5c")
+		local WALK = Color3.fromHex("#d9d2c3")
+		local LINE = Color3.fromHex("#f7f7f2")
+		local STOP = Color3.fromHex("#ffc531")
+		local CH = MotorRow.CROSS_HALF
+		local DH = MotorRow.DRIVE_HALF
+		local z0 = -H -- the forecourt's front
+		local zWalk = z0 - L.walk
+		local zBays = zWalk - L.bays
+		local zAisle = zBays - L.aisle
+		local zSide = zAisle - L.side -- the road's kerb
+		local lot = Instance.new("Model")
+		lot.Name = "CarPark"
+		lot.Parent = m
+		-- A slab with its top at the car park's, over frame x0..x1, z a..b.
+		local function slab(name: string, x0: number, x1: number, a: number, b: number, colour: Color3, mat: Enum.Material)
+			if x1 - x0 < 0.01 or math.abs(b - a) < 0.01 then
+				return
+			end
+			box(lot, name, Vector3.new(x1 - x0, 1, math.abs(b - a)), (x0 + x1) / 2, LT - 0.5, (a + b) / 2, colour, { Material = mat })
+		end
+		slab("Walk", -H, H, zWalk, z0, WALK, M.Pavement)
+		slab("Bays", -H, -CH, zBays, zWalk, ASPHALT, M.Asphalt)
+		slab("Bays", CH, H, zBays, zWalk, ASPHALT, M.Asphalt)
+		slab("Crossing", -CH, CH, zBays, zWalk, WALK, M.Pavement)
+		slab("Aisle", -H, H, zAisle, zBays, ASPHALT, M.Asphalt)
+		-- The sidewalk, with the drives' asphalt where they cross it.
+		local cuts = {}
+		for _, x in MotorRow.DRIVES do
+			table.insert(cuts, { x - DH, x + DH })
+		end
+		table.sort(cuts, function(p, q)
+			return p[1] < q[1]
+		end)
+		local from = -H
+		for _, c in cuts do
+			slab("Sidewalk", from, c[1], zSide, zAisle, WALK, M.Pavement)
+			-- (Into the road's kerb too, where server/World leaves it open: 3 studs.)
+			slab("Drive", c[1], c[2], zSide - 3, zAisle, ASPHALT, M.Asphalt)
+			from = c[2]
+		end
+		slab("Sidewalk", from, H, zSide, zAisle, WALK, M.Pavement)
+		-- And on along the kerb to the hub's square.
+		local w0, w1, w2, w3 = MotorRow.walkRect()
+		slab("Sidewalk", w0, w1, w2, w3, WALK, M.Pavement)
+		-- Raised kerbs: between the sidewalk and the aisle (open at the drives), round the car
+		-- park's two ends, and along the walk's edge by the bays (open at the crossing).
+		local function rim(x0: number, x1: number, a: number, b: number)
+			if x1 - x0 < 0.01 or math.abs(b - a) < 0.01 then
+				return
+			end
+			box(lot, "LotKerb", Vector3.new(x1 - x0, 1.4, math.abs(b - a)), (x0 + x1) / 2, LT + 0.2, (a + b) / 2, CONCRETE, { Material = M.Concrete })
+		end
+		from = -H
+		for _, c in cuts do
+			rim(from, c[1], zAisle, zAisle + 1.2)
+			from = c[2]
+		end
+		rim(from, H, zAisle, zAisle + 1.2)
+		for _, sx in { -1, 1 } do
+			local x0 = if sx < 0 then -H else H - 1.2
+			rim(x0, x0 + 1.2, zAisle + 1.2, zWalk)
+		end
+		-- The bays: white lines and a yellow wheel stop at each nose, from the crossing out.
+		local count = math.floor((H - 2 - CH) / MotorRow.BAY_W)
+		for _, sx in { -1, 1 } do
+			for k = 0, count do
+				local x = sx * (CH + k * MotorRow.BAY_W)
+				box(lot, "BayLine", Vector3.new(0.8, 0.3, L.bays - 3), x, LT + 0.15, (zBays + zWalk) / 2 - 1.5, LINE, { CanCollide = false })
+				if k < count then
+					box(lot, "WheelStop", Vector3.new(MotorRow.BAY_W - 5, 0.8, 1.2), x + sx * MotorRow.BAY_W / 2, LT + 0.4, zWalk - 2, STOP, { Material = M.Concrete })
+				end
+			end
+		end
+		-- Zebra stripes across the aisle at the gate, and arrows on each drive (in on the right).
+		for k = -2, 2 do
+			box(lot, "Zebra", Vector3.new(2.6, 0.3, L.aisle - 4), k * 4, LT + 0.15, (zAisle + zBays) / 2, LINE, { CanCollide = false })
+		end
+		for i, x in MotorRow.DRIVES do
+			local inward = (i == 1) == (MotorRow.WALK_DIR < 0) -- traffic keeps right: the drive nearer the hub is the way in
+			local zm = (zAisle + zBays) / 2
+			local dir = if inward then 1 else -1
+			box(lot, "ArrowShaft", Vector3.new(1.6, 0.3, 9), x, LT + 0.15, zm - dir * 2, LINE, { CanCollide = false })
+			for _, sx in { -1, 1 } do
+				box(lot, "ArrowHead", Vector3.new(1.6, 0.3, 5.5), x + sx * 1.6, LT + 0.15, zm + dir * 3.4, LINE, { CanCollide = false }, CFrame.Angles(0, -sx * dir * math.rad(40), 0))
+			end
+		end
+		-- Lamps along the sidewalk (clear of the drives and the crossing), and on to the hub.
+		for _, x in { -34, 34, -MotorRow.WALK_DIR * 98 } do
+			lamp(lot, x, zSide + 2.5, x == -34 or x == 34, LT)
+		end
+		do
+			local a, b = MotorRow.walkRect()
+			local n = math.floor((b - a) / 40)
+			for k = 1, n do
+				local x = if MotorRow.WALK_DIR < 0 then -H - k * 40 + 8 else H + k * 40 - 8
+				lamp(lot, x, zSide + 2.5, false, LT)
+			end
+		end
+		-- A tall roadside sign by the drive in, reading to drivers both ways along the road.
+		do
+			local x = MotorRow.DRIVES[if MotorRow.WALK_DIR < 0 then 1 else 2] + MotorRow.WALK_DIR * (DH + 12)
+			local z = zAisle - L.side / 2 - 1
+			box(lot, "PylonFoot", Vector3.new(10, 2, 4), x, LT + 1, z, NAVY_DARK, { Material = M.Slate, CastShadow = true })
+			for _, sx in { -1, 1 } do
+				box(lot, "PylonLeg", Vector3.new(1.6, 30, 1.6), x + sx * 3.4, LT + 15, z, STEEL, { Material = M.Metal, CastShadow = true })
+			end
+			box(lot, "PylonBox", Vector3.new(22, 9, 2.4), x, LT + 30, z, NAVY, { CastShadow = true })
+			box(lot, "PylonTrim", Vector3.new(23, 0.8, 2.8), x, LT + 34.8, z, GOLD, { Material = M.Metal })
+			box(lot, "PylonTrim", Vector3.new(23, 0.8, 2.8), x, LT + 25.2, z, GOLD, { Material = M.Metal })
+			box(lot, "PylonGlow", Vector3.new(22, 0.5, 2.9), x, LT + 24.4, z, CYAN, { Material = M.Neon, CanCollide = false })
+			for _, back in { false, true } do
+				local s = sign(lot, "PylonSign", 20.6, 7.4, x, LT + 30, z + (if back then 1.25 else -1.25), NAVY, "MOTOR ROW", GOLD)
+				if back then
+					s.CFrame = s.CFrame * CFrame.Angles(0, math.pi, 0)
+				end
+			end
+			local rows = { { "🚗 SHOWROOM", Color3.fromHex("#e8323c") }, { "🫧 CAR WASH", TEAL }, { "🎨 PAINT SHOP", Color3.fromHex("#ff7a1a") } }
+			for k, r in rows do
+				for _, back in { false, true } do
+					local s = sign(lot, "PylonRow", 18, 2.6, x, LT + 24.2 - k * 3.2, z + (if back then 0.6 else -0.6), r[2], r[1], WHITE)
+					if back then
+						s.CFrame = s.CFrame * CFrame.Angles(0, math.pi, 0)
+					end
+				end
+			end
+			box(lot, "PylonPanel", Vector3.new(19, 10.2, 0.6), x, LT + 18.4, z, NAVY_DARK, {})
 		end
 	end
+
 	for k, x in { -90, -62, -36, 36, 62, 90 } do
 		flag(court, x, -H + 4, if k % 2 == 0 then BLUE else PINK, k)
 	end
@@ -256,7 +455,7 @@ function MotorRow.build(parent: Instance, season: string?): Model
 	lamp(court, -34, -64, true)
 	lamp(court, 34, -64, false)
 
-	-- The MOTOR ROW gate where the path meets the forecourt.
+	-- The MOTOR ROW gate at the forecourt's front, over the crossing from the car park.
 	local gate = Instance.new("Model")
 	gate.Name = "Gate"
 	gate.Parent = m
@@ -697,7 +896,7 @@ function MotorRow.build(parent: Instance, season: string?): Model
 			end
 		end
 
-		-- ── Trees round it, and along the path ──
+		-- ── Trees round it ──
 		local CROWNS: { [string]: { Color3 } } = {
 			fall = { Color3.fromHex("#ff7a1a"), Color3.fromHex("#e8452c"), Color3.fromHex("#ffb627") },
 			spring = { Color3.fromHex("#ffa9c9"), Color3.fromHex("#8fd14f"), Color3.fromHex("#ff8fb8") },
@@ -714,13 +913,7 @@ function MotorRow.build(parent: Instance, season: string?): Model
 				ball(d, "Crown", dd, x + o.X, T + size * (0.42 + k * 0.14), z + o.Z, crowns[(k - 1) % #crowns + 1], { Material = if winter and k > 1 then M.Snow else M.Grass, CanCollide = false, CastShadow = k == 1 })
 			end
 		end
-		-- Along the path (outside its lamps), and in rows behind and beside the forecourt.
-		for k = 0, 3 do
-			local z = -H - 22 - k * 46
-			for _, sx in { -1, 1 } do
-				tree(sx * 26, z + (if sx > 0 then 12 else 0), rng:NextNumber(22, 28))
-			end
-		end
+		-- In rows behind and beside the forecourt.
 		for k = 0, 6 do
 			local t = -H + 15 + k * (2 * H - 30) / 6
 			tree(t, H + 16, rng:NextNumber(26, 34))
