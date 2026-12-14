@@ -293,6 +293,12 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 			table.insert(lotHoles, h)
 		end
 	end
+	-- (And Motor Row's car park and its sidewalk, shared/MotorRow.)
+	if MotorRow then
+		for _, h in MotorRow.holes() do
+			table.insert(lotHoles, h)
+		end
+	end
 	local spokeEdge = World.ROAD_W / 2 + KERB
 	for _, sx in { -1, 1 } do
 		for _, sz in { -1, 1 } do
@@ -331,8 +337,8 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	}
 	-- One straight piece of road between two crossroads, a to b along x (alongX) or z, at `line`
 	-- on the other axis. The paint bands are as thick as the asphalt, so every top is the same.
-	-- gap: { side, from, to } leaves that side's kerb open from..to along the road (a road in).
-	local function road(a: number, b: number, line: number, alongX: boolean, gap: { number }?)
+	-- gaps: { side, from, to } each leave that side's kerb open from..to along the road (a road in).
+	local function road(a: number, b: number, line: number, alongX: boolean, gaps: { { number } }?)
 		local length = b - a
 		if length < 1 then
 			return
@@ -360,12 +366,22 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 		end
 		for _, side in { -1, 1 } do
 			local from = if side > 0 then half else -half - KERB
-			if gap and gap[1] == side and gap[2] < b and gap[3] > a then
-				strip("Kerb", from, from + KERB, GROUND_TOP + 0.1, 1, KERB_COLOR, a, math.max(a, gap[2]))
-				strip("Kerb", from, from + KERB, GROUND_TOP + 0.1, 1, KERB_COLOR, math.min(b, gap[3]), b)
-			else
-				strip("Kerb", from, from + KERB, GROUND_TOP + 0.1, 1, KERB_COLOR)
+			-- This side's openings along the road, in order.
+			local open = {}
+			for _, g in gaps or {} do
+				if g[1] == side and g[2] < b and g[3] > a then
+					table.insert(open, g)
+				end
 			end
+			table.sort(open, function(p, q)
+				return p[2] < q[2]
+			end)
+			local at = a
+			for _, g in open do
+				strip("Kerb", from, from + KERB, GROUND_TOP + 0.1, 1, KERB_COLOR, at, math.max(at, g[2]))
+				at = math.max(at, math.min(b, g[3]))
+			end
+			strip("Kerb", from, from + KERB, GROUND_TOP + 0.1, 1, KERB_COLOR, at, b)
 		end
 	end
 	-- Where the roads along each line stop: every crossroads on it, and where a spoke from the hub
@@ -410,9 +426,24 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	local spurGap = if spur then { 1, spur.z - spur.half - spur.kerb, spur.z + spur.half + spur.kerb } else nil
 	-- (And the +x one's -z kerb where Car Soccer's car park drive comes in, shared/SoccerField.)
 	local parkGap = if SoccerField then { -1, SoccerField.DRIVE.x - SoccerField.DRIVE.half, SoccerField.DRIVE.x + SoccerField.DRIVE.half } else nil
+	-- (And Motor Row's two drives in, shared/MotorRow: world rectangles reaching into a spoke's kerb.)
+	local function spokeGaps(d: number, alongX: boolean, extra: { number }?): { { number } }
+		local out = {}
+		if extra then
+			table.insert(out, extra)
+		end
+		for _, r in if MotorRow then MotorRow.kerbGaps() else {} do
+			-- r = { x0, x1, z0, z1 }: on this spoke if it lies along it, on its side of the line.
+			local a0, a1, b0, b1 = if alongX then r[1] else r[3], if alongX then r[2] else r[4], if alongX then r[3] else r[1], if alongX then r[4] else r[2]
+			if a0 * d > 0 and a1 * d > 0 and b1 >= -half - KERB and b0 <= half + KERB then
+				table.insert(out, { if b0 + b1 > 0 then 1 else -1, a0, a1 })
+			end
+		end
+		return out
+	end
 	for _, d in { 1, -1 } do
-		road(math.min(d * HUB / 2, d * (inner - cross)), math.max(d * HUB / 2, d * (inner - cross)), 0, true, if d > 0 then parkGap else nil)
-		road(math.min(d * HUB / 2, d * (inner - cross)), math.max(d * HUB / 2, d * (inner - cross)), 0, false, if d > 0 then spurGap else nil)
+		road(math.min(d * HUB / 2, d * (inner - cross)), math.max(d * HUB / 2, d * (inner - cross)), 0, true, spokeGaps(d, true, if d > 0 then parkGap else nil))
+		road(math.min(d * HUB / 2, d * (inner - cross)), math.max(d * HUB / 2, d * (inner - cross)), 0, false, spokeGaps(d, false, if d > 0 then spurGap else nil))
 	end
 	-- The Meet Lot's road in (shared/HubEvents.SPUR): from the +z spoke's edge along x to the lot,
 	-- the same bands as the world roads (narrower), tilted to climb from the road's top to the
@@ -491,8 +522,8 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	if SoccerField then
 		SoccerField.build(root)
 	end
-	-- Motor Row in the meadow off the hub's -x, -z corner: a car showroom, a car wash and a paint
-	-- shop (shared/MotorRow; their desks open menus, client/MotorRow).
+	-- Motor Row on the hub's -x road, with its car park off the road: a car showroom, a car wash
+	-- and a paint shop (shared/MotorRow; their desks open menus, client/MotorRow).
 	if MotorRow then
 		MotorRow.build(root, season)
 	end

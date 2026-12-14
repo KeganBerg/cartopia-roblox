@@ -39,7 +39,7 @@ pcall(Builder.useLibrary, 1)
 local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local MotorRowClient = emu.require(Client.MotorRow)
 MotorRowClient.start()
-local eye = Vector3.new(-380, 20, -380)
+local eye = Vector3.new(MotorRow.CX, 20, MotorRow.CZ)
 for _ = 1, 4 do
 	MotorRowClient.step(0.25, eye)
 end
@@ -140,13 +140,13 @@ local W = function(x, y, z)
 	return F:PointToWorldSpace(Vector3.new(x, y, z))
 end
 cam("front", W(0, 40, -150), W(0, 10, 0), 60)
-cam("showroom", Vector3.new(-316, 16, -316), Vector3.new(-401, 14, -401), 70)
-cam("inside", Vector3.new(-382, 9, -382), Vector3.new(-430, 6, -430), 75)
+cam("showroom", W(0, 16, -90), W(0, 14, 30), 70)
+cam("inside", W(0, 9, 3), W(0, 6, 70), 75)
 -- On foot behind the stand-in, as Roblox's camera starts (14 back, a little up).
 local headAt = (base * CFrame.new(0, 4.5, 0)).Position
 cam("player", (base * CFrame.new(0, 9.5, -13)).Position, headAt - (base.LookVector * 20), 60)
-cam("wash", Vector3.new(-274, 12, -345), Vector3.new(-295, 12, -408), 70)
-cam("paint", Vector3.new(-352, 12, -281), Vector3.new(-423, 12, -309), 70)
+cam("wash", W(-55, 12, -105), W(-80, 12, -40), 70)
+cam("paint", W(70, 12, -100), W(81, 12, -15), 70)
 cam("ramp", W(34, 8, -52), W(0, 4, -52), 60)
 cam("above", W(0, 120, -60), W(0, 0, 40), 60)
 print(`motorrow: {#parts} parts`)
