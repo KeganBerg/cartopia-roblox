@@ -38,6 +38,28 @@ return function(test)
 		assert(road ~= nil, "on a Highvale road")
 	end)
 
+	test("places: the goals' Go spots (stunt park, Car Soccer, time trial) face where they lead", function()
+		local StuntPark = require("../src/shared/StuntPark")
+		local SoccerField = require("../src/shared/SoccerField")
+		local TrialRoutes = require("../src/shared/TrialRoutes")
+		local s = Places.spot("stuntpark")
+		assert(s and StuntPark.inside(s.x, s.z), "the stunt spot is on the pad")
+		-- Straight on, under the Kicker's arch (x -292) and up to its lip (x -336), still on the pad.
+		assert(StuntPark.inside(s.x + s.dx * 130, s.z + s.dz * 130), "the Kicker's run-up stays on the pad")
+		assert(not StuntPark.inside(s.x - s.dx * 30, s.z - s.dz * 30), "it starts at the pad's hub edge")
+		local f = Places.spot("soccer")
+		local d = SoccerField.DRIVE
+		assert(f and math.abs(f.x - d.x) <= d.half and f.z >= d.z0 and f.z <= d.z1, "the soccer spot is on the drive in")
+		local P = SoccerField.PARK
+		local ax, az = f.x + f.dx * 60, f.z + f.dz * 60
+		assert(ax >= P.x0 and ax <= P.x1 and az >= P.z0 and az <= P.z1, "the drive leads into the car park")
+		local t = Places.spot("trial")
+		local g = TrialRoutes.start(TrialRoutes.get("comet"), Landscape.PITCH)
+		local gap = math.sqrt((g.x - t.x) ^ 2 + (g.z - t.z) ^ 2)
+		assert(t and gap > TrialRoutes.START_RADIUS and gap < 100, `the trial spot is {gap} studs from its gate`)
+		assert(t.dx * g.dx + t.dz * g.dz > 0.99, "facing the gate's way")
+	end)
+
 	test("places: rumours are hints, never pins or rows", function()
 		for _, r in Places.RUMOURS do
 			assert(Places.get(r.id) == nil, `{r.id} is listed as a place`)

@@ -160,6 +160,26 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 		local x, z = Metro.toWorld(u, v)
 		local x2, z2 = Metro.toWorld(u, v + 10)
 		return { x = x, y = Metro.highwayY(v), z = z, dx = (x2 - x) / 10, dz = (z2 - z) / 10 }
+	elseif id == "stuntpark" then
+		-- (Daily/Weekly Goals' stunt goal: Go puts you here.) On the pad at the hub's corner, at the
+		-- head of the Kicker's lane (z = 240), facing down it: straight on under the arch and up the ramp.
+		local S = shared("StuntPark")
+		return { x = S.CX + S.HALF - 20, y = S.TOP, z = 240, dx = -1, dz = 0 }
+	elseif id == "soccer" then
+		-- (The Car Soccer goal.) On the drive in off the hub's +x road, heading into the car park
+		-- and the pitch's gates.
+		local F = shared("SoccerField")
+		local d = F.DRIVE
+		return { x = d.x, y = F.PARK.top, z = (d.z0 + d.z1) / 2, dx = 0, dz = -1 }
+	elseif id == "trial" then
+		-- (The time trial goal.) On the hub's +x road, in the right-hand lane 60 studs short of the
+		-- Comet Dash's START gate, facing it: drive under it and stop to start.
+		local T = shared("TrialRoutes")
+		local route = T.get("comet")
+		if route then
+			local g = T.start(route, Landscape.PITCH)
+			return { x = g.x - g.dx * 60 - g.dz * 7, y = -0.5, z = g.z - g.dz * 60 + g.dx * 7, dx = g.dx, dz = g.dz }
+		end
 	elseif id == "highvale" then
 		-- On the avenue in from the Farm Loop (x = the grid's inner line), just short of the first
 		-- crossing, right-hand lane, heading in (-z).

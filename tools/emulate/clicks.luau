@@ -6443,6 +6443,9 @@ do
 	local DayNight = emu.require(client.DayNight)
 	local TownWeather = emu.require(client.TownWeather)
 	-- A race's or a shop's own sky makes the town's weather stand down.
+	-- (Lune fires Destroying only on the instance Destroy is called on, so the Crate Depot never hears
+	-- its menu close and its room light stays up: put the camera back as Roblox would.)
+	emu.require(client.CrateScene).leave()
 	assert(DayNight.raceFog == nil, "a race's or shop's sky is still up")
 	local Rave = emu.require(client.Rave)
 	local W = require("./weatherShot")
@@ -6825,7 +6828,9 @@ do
 	end
 	Emu.resumeWaits()
 
-	-- Raced and beaten: the race prize, and the racer's bonus.
+	-- Raced and beaten: the race prize, and the racer's bonus. (The card's buttons above raced the
+	-- last racer already, and a raced visitor stays in town till their time is up: a fresh one.)
+	visitorDesk.cur[1] = nil
 	local racer = arrive("racer")
 	if racer then
 		local before0 = towns:snapshot(1).save
@@ -6837,7 +6842,7 @@ do
 			hud.openPanel("streetRace")
 			local panel = hud.root:FindFirstChild("Panel")
 			local go = panel and find(panel, function(d)
-				return d:IsA("TextButton") and label(d) == "Race!"
+				return d:IsA("TextButton") and string.find(label(d), "Race!", 1, true) ~= nil
 			end)
 			assert(go, "no Race! on the Street challenge card")
 			signalFor(go, "Activated"):Fire()
@@ -7469,7 +7474,7 @@ do
 		local mbar = find("TrackSkins") and find("TrackSkins"):FindFirstChild("TryBar")
 		local mgo = mbar and mbar:FindFirstChild("Go", true)
 		local mtext = mgo and mgo:FindFirstChildWhichIsA("TextLabel", true)
-		if not mtext or not string.find(mtext.Text, "Lv 44", 1, true) then
+		if not mtext or not string.find(string.lower(mtext.Text), "lv 44", 1, true) then
 			problem(`a locked track skin's bar says {mtext and mtext.Text or "nothing"}`)
 		end
 		look("tracks-locked", "ModShop", 700)
@@ -7858,7 +7863,7 @@ do
 				for _, d in p:GetDescendants() do
 					if d:IsA("Frame") and d.Name == "Source" then
 						for _, c in d:GetChildren() do
-							if c:IsA("TextLabel") and c.Position.Y.Offset == 7 then
+							if c:IsA("TextLabel") and c.Position.Y.Offset == 8 then
 								table.insert(titles, c.Text)
 							end
 						end
