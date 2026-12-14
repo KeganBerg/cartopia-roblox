@@ -263,11 +263,11 @@ function Hud.start()
 	-- The ≡ badge sits beside the dial, clear of it (it overlapped the dial's rim), and opens the
 	-- menu itself, being outside the speedometer's own tap area.
 	local _, menuFace = Ui.shadowed({ Name = "MenuBadge", Position = UDim2.fromOffset(89, 0), Size = UDim2.fromOffset(20, 20), Parent = speedo }, { radius = 10, stroke = 2.5, drop = 2, colors = "menu", class = "TextButton" })
-	;(menuFace :: any).Activated:Connect(function()
+	Ui.onTap(menuFace :: any, function()
 		openPanel("account")
 	end)
 	Icons.draw("menu", menuFace, 13, LINE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-	speedo.Activated:Connect(function()
+	Ui.onTap(speedo, function()
 		openPanel("account")
 	end)
 
@@ -305,7 +305,7 @@ function Hud.start()
 		-- The web's inset highlight along the top (theme.css .plus box-shadow).
 		Ui.new("Frame", { Position = UDim2.fromOffset(3, 1), Size = UDim2.new(1, -6, 0, 1.5), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.55, BorderSizePixel = 0, Parent = plus }, { Ui.round() })
 		Icons.draw("plus", plus, 12, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-		row.Activated:Connect(onClick)
+		Ui.onTap(row, onClick)
 		-- 4 + icon 24 + 5 + words + 5 + plus 22 + 10.
 		fitPill(shadow, row, value, 70, 110)
 		return value
@@ -367,7 +367,7 @@ function Hud.start()
 	})
 	Icons.draw("car", carsRow, 18, Ui.WHITE, Color3.fromHex("#2a4370")).LayoutOrder = 1
 	local carsText = Ui.text({ Text = "MY CARS: 0", TextSize = 16, Size = UDim2.fromOffset(0, 29), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, Shadow = 2, ShadowColor = Ui.BLACK, ShadowTransparency = 0.55, Parent = carsRow })
-	carsRow.Activated:Connect(function()
+	Ui.onTap(carsRow, function()
 		openPanel("garage")
 	end)
 	-- 14 + car 18 + 5 + words + 14.
@@ -394,7 +394,7 @@ function Hud.start()
 	gtGlow.Visible = false
 	-- Tapping it opens the Goals menu (Kegan, 2026-12-09: the tracker and NEXT GOAL both go there).
 	local tracked: any = nil
-	goalRow.Activated:Connect(function()
+	Ui.onTap(goalRow, function()
 		openPanel("goals")
 	end)
 
@@ -411,7 +411,7 @@ function Hud.start()
 	})
 	local fuelText = Ui.text({ Text = "0/0", TextSize = 15, Size = UDim2.fromScale(1, 1), ZIndex = 2, Shadow = 2, Parent = fuelBar })
 	Icons.draw("fuel", fuelButton, 24, nil, nil, UDim2.new(1, 0, 0, 0), Vector2.new(1, 0))
-	fuelButton.Activated:Connect(function()
+	Ui.onTap(fuelButton, function()
 		openPanel("need", { res = "fuel", missing = 0 })
 	end)
 	fuelButton:SetAttribute("Tut", "fuel")
@@ -430,7 +430,7 @@ function Hud.start()
 	})
 	Icons.draw("trophy", trophyRow, 22, Ui.WHITE).LayoutOrder = 1
 	local trophyText = Ui.text({ Text = "0", TextSize = 22, Size = UDim2.fromOffset(0, tile), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, Shadow = 2, ShadowColor = Ui.BLACK, ShadowTransparency = 0.55, Parent = trophyRow })
-	trophyRow.Activated:Connect(function()
+	Ui.onTap(trophyRow, function()
 		openPanel("friends", "leaders")
 	end)
 	TapTip.hold(trophyRow, "Leaderboards")
@@ -448,7 +448,7 @@ function Hud.start()
 	local soundOn = Ui.text({ Name = "On", Text = "🔊", TextSize = 24, Size = UDim2.fromScale(1, 1), Parent = soundFace })
 	local soundOff = Ui.text({ Name = "Off", Text = "🔇", TextSize = 24, Size = UDim2.fromScale(1, 1), Parent = soundFace })
 	soundOff.Visible = false
-	soundFace.Activated:Connect(function()
+	Ui.onTap(soundFace, function()
 		local muted = not soundOff.Visible
 		soundOff.Visible = muted
 		soundOn.Visible = not muted
@@ -723,7 +723,7 @@ function Hud.start()
 	local coolText = Ui.text({ Text = "", TextSize = 12, Size = UDim2.fromScale(1, 1), Parent = coolChip })
 	-- The server keeps Collect All to once a minute; the ring greys while it recharges.
 	local lastCollect = -math.huge
-	collect.Activated:Connect(function()
+	Ui.onTap(collect, function()
 		if now() - lastCollect < store.COLLECT_ALL_MS then
 			toast(`Ready again in {math.ceil((store.COLLECT_ALL_MS - (now() - lastCollect)) / 1000)}s`)
 			return
@@ -736,6 +736,12 @@ function Hud.start()
 
 	-- ── Menus ─────────────────────────────────────────────────────────────────────────────────
 	openPanel = function(panel: string, arg: any?)
+		-- A HUD key tapped through the open menu's backdrop (Ui.panel): its own menu's key closes it,
+		-- any other key swaps straight to its menu (one tap, not one to close and one to open).
+		if Ui.tapThrough ~= nil and Ui.tapThrough == open and panel == current then
+			close()
+			return
+		end
 		-- Menus opened from the edit bar (Shop, Inventory, a building's Upgrade) keep edit mode
 		-- under them, as on the web; the rest go back to the town first.
 		if panel ~= "shop" and panel ~= "inventory" and panel ~= "upgrade" and panel ~= "need" then
