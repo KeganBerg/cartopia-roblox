@@ -1214,8 +1214,8 @@ end
 -- the player came close; with them every town stands on the skyline from anywhere (Roblox draws
 -- far meshes in less detail by itself), and client/TownFar swaps each copy for the real building
 -- as it streams in.
-local FAR_PIECES = 6
-local FAR_MIN = 2 -- studs: pieces thinner than this on any side are left out
+local FAR_PIECES = 4
+local FAR_MIN = 3 -- studs: pieces thinner than this on any side are left out
 function TownView._farCopy(self: TownView, uid: string, model: Model?)
 	local old = self.far[uid]
 	if old then
@@ -1286,7 +1286,8 @@ function TownView._renderBuildings(self: TownView, buildings: { any }, roadSet: 
 				have = { model = m, key = key }
 				self.buildings[b.uid] = have
 			end
-			self:_farCopy(b.uid, m)
+			-- (Decor, the benches, trees and fountains, isn't seen from afar.)
+			self:_farCopy(b.uid, if data.buildingDef(b.def).kind == "decor" then nil else m)
 		end
 		if have then
 			have.model:SetAttribute("JobEndsAt", b.jobEndsAt)
