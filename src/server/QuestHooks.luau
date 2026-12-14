@@ -44,6 +44,28 @@ function QuestHooks.flush(userId: number)
 	end
 end
 
+-- Crews (server/init fills these in): a newer activity that counts for the player's crew as a race
+-- does (crew goal +3, crew war +1, a win +3), and a big moment for the crew's news. Each runs after
+-- the caller's turn (task.defer), as both write DataStores. Nothing happens without a crew.
+QuestHooks.crew = nil :: ((number, string, boolean) -> ())?
+QuestHooks.news = nil :: ((number, string, string) -> ())?
+
+-- kind: "trial", "stunt", "soccer", "side", "gp" (what it was, for the record); won: a win.
+function QuestHooks.crewAct(userId: number, kind: string, won: boolean?)
+	local fn = QuestHooks.crew
+	if fn then
+		task.defer(pcall, fn, userId, kind, won == true)
+	end
+end
+
+-- icon and the words after the player's name: ("🔑", "found a Golden Key").
+function QuestHooks.crewNews(userId: number, icon: string, text: string)
+	local fn = QuestHooks.news
+	if fn then
+		task.defer(pcall, fn, userId, icon, text)
+	end
+end
+
 function QuestHooks.forget(userId: number)
 	pending[userId] = nil
 end

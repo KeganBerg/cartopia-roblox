@@ -212,6 +212,16 @@ function Soccer.start(world: Instance, remotes: Instance?)
 				frozenUntil = math.huge
 				gates(false)
 				local winner = if e.winner then match[e.winner] else nil
+				-- A match played counts for both players' crews as a race, a win as a race won.
+				for _, side in { "blue", "orange" } do
+					local id = match[side]
+					if type(id) == "number" then
+						QuestHooks.crewAct(id, "soccer", e.winner == side)
+					end
+				end
+				if type(winner) == "number" then
+					QuestHooks.crewNews(winner, "⚽", "won a Car Soccer match")
+				end
 				if e.winner then
 					local SIDE = string.upper(e.winner)
 					show(`🏆 {SIDE} WINS! {nameOf(winner)}`)

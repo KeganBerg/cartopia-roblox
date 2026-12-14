@@ -1725,6 +1725,10 @@ local function shot(name, world, w, h)
 	if not SHOTS and not (only and name:sub(1, #only) == only) then
 		return
 	end
+	-- (Lune never fires DescendantAdded: the Crew tab's cards are raised as Roblox would.)
+	if name:sub(1, 5) == "crew-" then
+		emu.require(client.Ui).liftAll(hud.gui)
+	end
 	local parts = {}
 	if world then
 		for _, d in world:GetDescendants() do
@@ -2884,7 +2888,8 @@ do
 		hud.ctx.close()
 	end
 end
-if SHOTS then
+-- (Also with SHOTS_ONLY=crew: the Crew tab's runs are in here.)
+if SHOTS or string.sub(process.env.SHOTS_ONLY or "", 1, 4) == "crew" then
 	for _, p in { "shop", "goals", "menu", "cars" } do
 		hud.ctx.close()
 		hud.openPanel(p)
@@ -3007,9 +3012,11 @@ if SHOTS then
 		else
 			-- (Any picker the button pass left behind goes first.)
 			for _, old in hud.gui:GetDescendants() do
-				if old.Name == "WarpPicker" then
-					old:Destroy()
-				end
+				pcall(function()
+					if old.Name == "WarpPicker" then
+						old:Destroy()
+					end
+				end)
 			end
 			signalFor(if warp:IsA("TextButton") then warp else warp:FindFirstChildWhichIsA("TextButton", true), "Activated"):Fire()
 			Emu.resumeWaits()
@@ -3156,6 +3163,8 @@ if SHOTS then
 			root.Size = roblox.UDim2.fromOffset(1535, 709)
 			shot("crew-mine-phone", nil, 1535, 709)
 			root.Size = roblox.UDim2.fromOffset(1280, 800)
+			press("Navdrivers")
+			shot("crew-drivers", nil)
 			local req = hud.gui:FindFirstChild("Request9", true)
 			local yes = req and req:FindFirstChild("Yes", true)
 			local yesButton = yes and (if yes:IsA("GuiButton") then yes else yes:FindFirstChildWhichIsA("GuiButton", true))
@@ -3177,6 +3186,8 @@ if SHOTS then
 			if crewDesk:crew(mine.crew.id).members["8"].role ~= "co_leader" then
 				table.insert(problems, "Mina wasn't made Co-Leader")
 			end
+			press("CrewGear")
+			shot("crew-settings", nil)
 			press("Leave")
 			press("Leave")
 			if crewDesk:mineId(1) ~= nil or crewDesk:crew(mine.crew.id).members["8"].role ~= "leader" then
@@ -3210,6 +3221,8 @@ if SHOTS then
 			if not hud.gui:FindFirstChild("OpenChat", true) then
 				table.insert(problems, "no crew chat row for a player who can chat")
 			end
+			press("Navchests")
+			shot("crew-chests", nil)
 			local chest = hud.gui:FindFirstChild("Chest", true)
 			local open = chest and chest:FindFirstChild("Open", true)
 			local openButton = open and (if open:IsA("GuiButton") then open else open:FindFirstChildWhichIsA("GuiButton", true))
@@ -3225,11 +3238,14 @@ if SHOTS then
 			end
 			shot("crew-goal-opened", nil)
 			-- Part requests: ask, give Rosa one, and collect what she gives back.
+			press("Navdrivers")
+			press("parts")
 			press("AskParts")
 			if #partsDesk:list(niteId, 1) ~= 2 then
 				table.insert(problems, "asking for parts didn't add a request")
 			end
 			local partsBefore = towns:save(1).parts or 0
+			press("parts")
 			local rosa = hud.gui:FindFirstChild("PartAsk2", true)
 			local give = rosa and rosa:FindFirstChild("Give", true)
 			local giveButton = give and (if give:IsA("GuiButton") then give else give:FindFirstChildWhichIsA("GuiButton", true))
@@ -3245,18 +3261,21 @@ if SHOTS then
 			hud.ctx.close()
 			hud.openPanel("friends", "clan")
 			Emu.resumeWaits()
+			press("Navdrivers")
+			press("parts")
 			if (towns:save(1).parts or 0) ~= partsBefore + 1 then
 				table.insert(problems, `the parts Rosa gave weren't collected: {partsBefore} -> {towns:save(1).parts}`)
 			end
 			shot("crew-parts", nil)
+			press("ladder")
 			if not hud.gui:FindFirstChild("Rung2", true) or not (hud.gui:FindFirstChild("Rung2", true) :: any):FindFirstChild("Race", true) then
 				table.insert(problems, "the crew ladder doesn't list Rosa with a Race button")
 			end
-			-- Scrolled down to the ladder.
+			-- The ladder is its own DRIVERS sub-tab now, at the top of the list.
 			local scroll = hud.gui:FindFirstChild("Ladder", true)
 			local sf = scroll and scroll:FindFirstAncestorWhichIsA("ScrollingFrame")
 			if sf then
-				sf.CanvasPosition = roblox.Vector2.new(0, 600)
+				sf.CanvasPosition = roblox.Vector2.new(0, 0)
 			end
 			shot("crew-ladder", nil)
 			battles.crew = niteId
@@ -3267,6 +3286,8 @@ if SHOTS then
 			hud.ctx.close()
 			hud.openPanel("friends", "clan")
 			Emu.resumeWaits()
+			shot("crew-home-war", nil)
+			press("Navwar")
 			local card = hud.gui:FindFirstChild("Battle", true)
 			if not card or not card:FindFirstChild("UsScore", true) or (card:FindFirstChild("UsScore", true) :: any).Text ~= tostring(battles.desk:score(niteId, (battles.desk.weeks(battles.now)))) then
 				table.insert(problems, "the crew battle card doesn't show our score")
@@ -3278,6 +3299,8 @@ if SHOTS then
 			shot("crew-battle", nil)
 			-- The first war chest, this week.
 			local warBefore = towns:save(1).crewChests or 0
+			press("Navchests")
+			shot("crew-chests-war", nil)
 			press("WarChest1")
 			if (towns:save(1).crewChests or 0) ~= warBefore + 1 then
 				table.insert(problems, `the first war chest didn't pay: {warBefore} -> {towns:save(1).crewChests}`)
@@ -3290,16 +3313,28 @@ if SHOTS then
 				end
 			end
 			shot("crew-war-track", nil)
+			-- A phone held sideways: the WAR view drops the crew banner so RACE and its tickets show.
+			local cam = game.Workspace.CurrentCamera
+			cam.ViewportSize = roblox.Vector2.new(1535, 709)
+			press("Navhome")
+			press("Navwar")
 			local root = hud.gui:FindFirstChild("Root")
 			root.Size = roblox.UDim2.fromOffset(1535, 709)
+			local heroBox = hud.gui:FindFirstChild("Hero", true)
+			if heroBox and heroBox.Visible then
+				print("PROBLEM crew: the banner still shows on a phone's WAR view")
+				bad += 1
+			end
 			shot("crew-battle-phone", nil, 1535, 709)
 			root.Size = roblox.UDim2.fromOffset(1280, 800)
+			cam.ViewportSize = roblox.Vector2.new(1280, 800)
 			battles.now += 7 * 86400
 			local chestsBefore = towns:save(1).crewChests or 0
 			hud.ctx.close()
 			hud.openPanel("friends", "clan")
 			Emu.resumeWaits()
 			local won = battles.desk:battle(1, niteId, battles.opened()).last
+			press("Navchests")
 			shot("crew-battle-won", nil)
 			if won.result == "win" then
 				press("BattleChest")
@@ -3314,6 +3349,7 @@ if SHOTS then
 			else
 				table.insert(problems, `the crew battle wasn't won: {won.us.score} to {won.them.score}`)
 			end
+			press("Navwar")
 			if not hud.gui:FindFirstChild("Battle", true) then
 				table.insert(problems, "no crew battle card in the new week")
 			end
@@ -4447,16 +4483,22 @@ if battles.crew then
 				Emu.resumeWaits()
 			end
 		end
-		local map = hud.gui:FindFirstChild("WarMap", true)
-		local field = map and map:FindFirstChild("Field", true)
-		if not field or not field:FindFirstChild("Spotbot1") or not map:FindFirstChild("Streak1", true) then
-			table.insert(warProblems, "no war map with their racers")
+		local navWar = hud.gui:FindFirstChild("Navwar", true)
+		local navFace = navWar and (if navWar:IsA("GuiButton") then navWar else navWar:FindFirstChildWhichIsA("GuiButton", true))
+		if navFace then
+			signalFor(navFace, "Activated"):Fire()
+			Emu.resumeWaits()
 		end
-		local sf = map and map:FindFirstAncestorWhichIsA("ScrollingFrame")
-		if sf then
-			sf.CanvasPosition = roblox.Vector2.new(0, 400)
+		local map = hud.gui:FindFirstChild("NextRace", true)
+		local racers = hud.gui:FindFirstChild("Racers", true)
+		if not map or not racers or not racers:FindFirstChild("Spotbot1", true) then
+			table.insert(warProblems, "no next race card with their racers")
 		end
 		shot("crew-war-map", nil)
+		local root = hud.gui:FindFirstChild("Root")
+		root.Size = roblox.UDim2.fromOffset(1535, 709)
+		shot("crew-war-phone", nil, 1535, 709)
+		root.Size = roblox.UDim2.fromOffset(1280, 800)
 		local b = map and map:FindFirstChild("WarRace", true)
 		local face = b and (if b:IsA("GuiButton") then b else b:FindFirstChildWhichIsA("GuiButton", true))
 		if face then
@@ -4479,13 +4521,8 @@ if battles.crew then
 		signalFor(back, "Activated"):Fire()
 		Emu.resumeWaits()
 	end
-	if not hud.gui:FindFirstChild("WarMap", true) or not hud.gui:FindFirstChild("Latest", true) then
-		table.insert(warProblems, "the war map doesn't show the race after Crew war")
-	end
-	local after = hud.gui:FindFirstChild("WarMap", true)
-	local sfa = after and after:FindFirstAncestorWhichIsA("ScrollingFrame")
-	if sfa then
-		sfa.CanvasPosition = roblox.Vector2.new(0, 400)
+	if not hud.gui:FindFirstChild("NextRace", true) then
+		table.insert(warProblems, "Crew war doesn't open the WAR view after the race")
 	end
 	shot("crew-war-map-after", nil)
 	hud.ctx.close()
