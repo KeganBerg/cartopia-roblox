@@ -117,8 +117,14 @@ function SideQuests.touch(self: SideQuests, userId: number, x: number, z: number
 			local before = p[c.id] or 0
 			local q = Quests.byId[c.id]
 			self.busy[userId] = true
-			p[c.id] = Quests.DONE
-			local paid = self:write(userId) and self.pay(userId, q)
+			-- Paid first, then saved: a save that kept DONE before the pay went in (their town not
+			-- open yet) would leave the quest done for good and never paid. If this save fails,
+			-- DONE stays here and goes in with the next save (dirty in start), so it can't pay twice.
+			local paid = self.pay(userId, q)
+			if paid then
+				p[c.id] = Quests.DONE
+				self:write(userId)
+			end
 			self.busy[userId] = nil
 			if not paid then
 				p[c.id] = before
