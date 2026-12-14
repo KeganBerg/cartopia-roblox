@@ -225,6 +225,10 @@ do
 end
 
 local trees = {}
+-- server/Landscape stands each real tree 1.5 studs into its slope, and the export sinks every far
+-- tree 6 with the land: raised by the difference, a far copy sits exactly inside its real tree (4.5
+-- lower, its narrower lowest tier showed as a dark cone under the real boughs up close).
+local REAL_BASE = 4.5
 -- No far copy of a tree that players can drive up to (the suburbs, the roadside stop, the highway
 -- past the world's edge, within CLOSE): up close the far copy showed through or round the real tree
 -- (and alone, before the server had built the real ones) as pale shards. Seen from afar those trees
@@ -248,10 +252,10 @@ for _, t in MetroEdge.trees(season) do
 	if closeBy(t[1], t[2]) then
 		continue
 	end
-	table.insert(trees, string.format("[%d,%d,%.1f,\"%s\",%.2f]", math.floor(t[1]), math.floor(t[2]), t[3], t[4], t[5]))
+	table.insert(trees, string.format("[%d,%d,%.1f,\"%s\",%.2f]", math.floor(t[1]), math.floor(t[2]), t[3] + REAL_BASE, t[4], t[5]))
 end
 for _, t in Landscape.trees(season) do
-	table.insert(trees, string.format("[%d,%d,%.1f,\"%s\",%.2f]", math.floor(t[1]), math.floor(t[2]), t[3], t[4], t[5]))
+	table.insert(trees, string.format("[%d,%d,%.1f,\"%s\",%.2f]", math.floor(t[1]), math.floor(t[2]), t[3] + REAL_BASE, t[4], t[5]))
 end
 -- The fields' hedgerow and copse trees (FarmProps.cell; client/Farmland draws them only within
 -- about 1,000 studs), so they don't pop in either. Each far tree fits inside the crown that

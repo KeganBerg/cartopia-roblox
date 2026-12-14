@@ -99,7 +99,9 @@ function GroundCover.cell(ix: number, iz: number, season: string?): { Piece }
 		local y, m = ground(x, z, season, 1)
 		if y and (m == "Grass" or m == "Ground" or (winter and m == "Snow")) then
 			local colour = greens[1 + math.floor(hash(seed, k + 200) * #greens)]
-			clump(x, y, z, k, colour, 1.6 + 1.4 * hash(seed, k + 300))
+			-- (Winter's dry tufts lie low, half buried in the snow: tall pale blades stood up out of
+			-- it like shards.)
+			clump(x, y, z, k, colour, (1.6 + 1.4 * hash(seed, k + 300)) * (if winter then 0.5 else 1))
 		end
 	end
 	for k = 1, 3 do
@@ -210,9 +212,16 @@ function GroundCover.cell(ix: number, iz: number, season: string?): { Piece }
 		local y = ground(x, z, season, 8)
 		if y then
 			local turn = hash(seed, 982) * math.pi
-			add({ n = "Log", s = "Cylinder", u = x, y = y + 1, v = z, w = 12, h = 2.2, d = 2.2, ry = turn, c = "#6d5442", m = "Wood", solid = true })
+			-- Lying along the slope, each end on the ground (it floated at one end on a slope).
+			local ex, ez = math.cos(turn) * 5.5, -math.sin(turn) * 5.5
+			local ya = math.min(y :: number, Land.sample(x + ex, z + ez).h)
+			local yb = math.min(y :: number, Land.sample(x - ex, z - ez).h)
+			local tilt = math.atan2(ya - yb, 11)
+			local mid = (ya + yb) / 2 + 0.8
+			add({ n = "Log", s = "Cylinder", u = x, y = mid, v = z, w = 12, h = 2.2, d = 2.2, ry = turn, rz = tilt, c = "#7a5f48", m = "Wood", solid = true })
 			if winter then
-				add({ n = "Snow", s = "Block", u = x, y = y + 2.1, v = z, w = 11, h = 0.3, d = 1.4, ry = turn, c = "#eef2f5", m = "Snow" })
+				local side = -math.sin(tilt) * 1.1
+				add({ n = "Snow", s = "Block", u = x + side * math.cos(turn), y = mid + math.cos(tilt) * 1.1, v = z - side * math.sin(turn), w = 11, h = 0.3, d = 1.4, ry = turn, rz = tilt, c = "#eef2f5", m = "Snow" })
 			end
 		end
 	end

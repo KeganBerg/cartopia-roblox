@@ -944,14 +944,16 @@ local function windmill(out: { Piece }, u: number, v: number, seed: number)
 	end
 	table.insert(out, { n = "Cap", s = "Wedge", u = u, y = H + 2.5, v = v - 2, w = 9, h = 5, d = 4, c = "#b23a2e", m = "WoodPlanks", lod = "both" })
 	table.insert(out, { n = "Cap", s = "Wedge", u = u, y = H + 2.5, v = v + 2, w = 9, h = 5, d = 4, ry = math.pi, c = "#b23a2e", m = "WoodPlanks", lod = "both" })
-	add(out, "Axle", "Cylinder", u, H - 3, v - 5.4, 3.8, 1.2, 1.2, "#424242", { ry = HALF_PI, m = "Metal" })
-	add(out, "Hub", "Ball", u, H - 3, v - 7.3, 2.4, 2.4, 2.4, "#424242", { m = "Metal" })
+	-- (Axle, hub and sail cloth show from mid range too: spars alone read as a bare X floating
+	-- in front of the tower.)
+	add(out, "Axle", "Cylinder", u, H - 3, v - 5.4, 3.8, 1.2, 1.2, "#424242", { ry = HALF_PI, m = "Metal", lod = "both" })
+	add(out, "Hub", "Ball", u, H - 3, v - 7.3, 2.4, 2.4, 2.4, "#424242", { m = "Metal", lod = "both" })
 	-- The sails: each a spar from the hub with a latticed sail along one side of it.
 	local speed = 0.12 + 0.1 * hash(seed, 40)
 	for k = 0, 3 do
 		local rz = k * HALF_PI
 		table.insert(out, { n = "Spar", s = "Block", u = u, y = H - 3, v = v - 7.2, w = 0.8, h = 18, d = 0.5, rz = rz, su = 0, sy = 9, c = "#5d4037", m = "Wood", lod = "both", spin = speed })
-		table.insert(out, { n = "Sail", s = "Block", u = u, y = H - 3, v = v - 7.4, w = 3.4, h = 14, d = 0.15, rz = rz, su = 2.1, sy = 10.5, c = "#f3ead8", m = "Fabric", lod = "near", spin = speed })
+		table.insert(out, { n = "Sail", s = "Block", u = u, y = H - 3, v = v - 7.4, w = 3.4, h = 14, d = 0.15, rz = rz, su = 2.1, sy = 10.5, c = "#f3ead8", m = "Fabric", lod = "both", spin = speed })
 		for _, sy in { 6, 10.5, 15 } do
 			table.insert(out, { n = "Lath", s = "Block", u = u, y = H - 3, v = v - 7.52, w = 3.6, h = 0.25, d = 0.12, rz = rz, su = 2.1, sy = sy, c = "#5d4037", m = "Wood", lod = "near", spin = speed })
 		end
@@ -999,9 +1001,11 @@ local function pineAt(out: { Piece }, u: number, y: number, v: number, size: num
 	for k = 0, 3 do
 		local r = size * (0.8 - k * 0.17)
 		local top = winter and k == 3
-		table.insert(out, { n = "Needles", s = "Cylinder", u = u, y = y + size * (0.42 + k * 0.2), v = v, w = size * 0.16, h = r, d = r, rz = HALF_PI, c = if top then SNOW else (if k % 2 == 0 then PINE else "#386b43"), m = if top then "Snow" else "Grass", lod = if k == 0 then lodCrown else "near" })
+		table.insert(out, { n = "Needles", s = "Cylinder", u = u, y = y + size * (0.42 + k * 0.2), v = v, w = size * 0.16, h = r, d = r, rz = HALF_PI, c = if top then SNOW else (if k % 2 == 0 then PINE else "#386b43"), m = if top then "Snow" else "Grass", lod = if lodCrown == "both" then "both" elseif k == 0 then lodCrown else "near" })
 	end
-	table.insert(out, { n = "Tip", s = "Block", u = u, y = y + size * 1.12, v = v, w = size * 0.1, h = size * 0.16, d = size * 0.1, c = if winter then SNOW else PINE, lod = "near" })
+	-- (A crown seen from mid range has all its tiers: one disc alone read as a flat plate, with the
+	-- far land's copy of the tree poking up through it.)
+	table.insert(out, { n = "Tip", s = "Block", u = u, y = y + size * 1.12, v = v, w = size * 0.1, h = size * 0.16, d = size * 0.1, c = if winter then SNOW else PINE, lod = if lodCrown == "both" then "both" else "near" })
 end
 
 -- A sign arch over the drive where it meets the yard (v = -60), the farm's name on it.
