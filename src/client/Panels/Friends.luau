@@ -286,7 +286,7 @@ function Friends.open(ctx: any, arg: any?): Instance
 			-- Their town as they last left it, built here on a spare plot (server/AwayTowns).
 			local function awayVisit(id: number): Button
 				return { text = "🏘️ Visit", kind = "garage", width = 88, onClick = function()
-					ctx.toast("Driving to their town…")
+					ctx.toast("Opening their town…")
 					visit(id)
 				end }
 			end

@@ -228,7 +228,8 @@ end
 -- One town on a board: place, the owner's face, town and owner, their car on show, the points.
 local function townRow(list: Instance, order: number, r: any, kit: any, plus: boolean)
 	local buttons = {}
-	if r.here then
+	-- In this server: drive over. Away: their town from above (server/AwayTowns).
+	if r.here or (not r.mine and (r.id or 0) > 0) then
 		table.insert(buttons, { text = "🏠 Visit", kind = "garage", width = 96, onClick = function()
 			kit.visit(r.id)
 		end })

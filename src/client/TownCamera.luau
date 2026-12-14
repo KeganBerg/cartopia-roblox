@@ -54,6 +54,16 @@ local controls: any = nil
 local MAX_DIST = 900
 local MAX_FOV = 40
 
+-- Someone else's town the view is over while visiting it from above (setFocus), else nil: the
+-- player's own.
+local focus: Folder? = nil
+local function home(): Folder?
+	if focus and focus.Parent then
+		return focus
+	end
+	return Town.folder()
+end
+
 -- How far back the bird's-eye camera stands, and its field of view (degrees).
 local function distance(): (number, number)
 	local cam = workspace.CurrentCamera
@@ -80,7 +90,7 @@ end
 
 -- Keeps the view over the player's land.
 local function clamp()
-	local f = Town.folder()
+	local f = home()
 	if not f then
 		return
 	end
@@ -143,14 +153,14 @@ local function freeFov(): number
 end
 
 local function groundY(): number
-	local f = Town.folder()
+	local f = home()
 	local origin = f and f:GetAttribute("Origin")
 	return if typeof(origin) == "Vector3" then origin.Y else 0
 end
 
 -- The spot in view stays over the town and the fields just past it.
 local function keepIn(p: Pose)
-	local f = Town.folder()
+	local f = home()
 	local origin = f and f:GetAttribute("Origin")
 	if typeof(origin) == "Vector3" then
 		local reach = 700
@@ -171,7 +181,7 @@ end
 -- The highest roof (a building's Hit box) right over a point, or nil.
 local roofParams: RaycastParams? = nil
 local function roofAt(x: number, z: number, low: number): number?
-	local f = Town.folder()
+	local f = home()
 	local b = f and f:FindFirstChild("Buildings")
 	if not b then
 		return nil
@@ -635,7 +645,7 @@ function TownCamera.start()
 			return
 		end
 		if not placed then
-			local f = Town.folder()
+			local f = home()
 			if f then
 				view = f:GetAttribute("Origin") :: any
 				placed = true
@@ -750,7 +760,7 @@ function TownCamera.setWalking(on: boolean, onFoot: boolean?)
 		-- (the server takes the avatar home too).
 		fitZoom()
 		placed = false
-		local f = Town.folder()
+		local f = home()
 		if f then
 			view = f:GetAttribute("Origin") :: any
 			placed = true
@@ -773,6 +783,35 @@ function TownCamera.setOverview(on: boolean)
 		fitZoom()
 		placed = false
 	end
+end
+
+-- The view over another player's town (folder: their Workspace.Towns folder), as over your own:
+-- centred on it at the usual zoom, panning kept to its plot, until setFocus(nil) brings it back
+-- over your own town (Popups/Visit, for a town visited while its owner is away).
+function TownCamera.setFocus(folder: Folder?)
+	if focus == folder then
+		return
+	end
+	focus = folder
+	TownCamera.setFree(false)
+	if walking then
+		return
+	end
+	fitZoom()
+	placed = false
+	local f = home()
+	if f then
+		view = f:GetAttribute("Origin") :: any
+		placed = true
+	end
+	if not paused and not overview then
+		update()
+	end
+end
+
+-- The other player's town the view is over (setFocus), or nil.
+function TownCamera.focus(): Folder?
+	return if focus and focus.Parent then focus else nil
 end
 
 -- Moves the view to look at a world position.

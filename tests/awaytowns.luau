@@ -29,7 +29,12 @@ return function(test)
 			a:add(100 + n, p)
 		end
 		expectEq(a:count(), AwayTowns.MAX, "full")
+		-- Every one of them looked at just now: none is cleared for a new one.
 		clock += 1
+		local none, noEvict = a:pick(24, isOwned)
+		expectEq(none, nil, "all in use: no plot")
+		expectEq(noEvict, nil, "all in use: nothing cleared")
+		clock += AwayTowns.BUSY
 		a:touch(22) -- the first one was just visited: the second is the oldest now
 		local p, e = a:pick(24, isOwned)
 		expectEq(e.userId, 102, "evicts the one left alone longest")

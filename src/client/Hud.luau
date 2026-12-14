@@ -545,6 +545,10 @@ function Hud.start()
 	end)
 	local editButton = iconButton(5, "edit", "cone", "EDIT", function()
 		close()
+		-- Over someone else's town (a visit from above): home first, EDIT is for your own.
+		if ctx.leaveVisit then
+			ctx.leaveVisit()
+		end
 		TownCamera.setWalking(false)
 		TownCamera.setFree(false)
 		-- During the tutorial edit mode opens on Move (roads and the rest come after), as the web.
@@ -622,6 +626,10 @@ function Hud.start()
 		walkFace:SetAttribute("Tip", if on then "My Town" else "Drive")
 		-- The server puts them in their car, or takes them out and back home.
 		-- (A walk on foot from the Warp menu stays on foot.)
+		-- (Back to the view over a town visited from above, Popups/Visit, stays there.)
+		if not on and TownCamera.focus() then
+			return
+		end
 		if not on or (Players.LocalPlayer:GetAttribute("Driving") ~= true and not TownCamera.isFootWalk()) then
 			-- Driving: the car the garage shows (the one you picked or last drove, else your race car).
 			task.spawn(Remote.social, if on then "drive" else "home", if on then GetIn.driveUid() else nil, true)
