@@ -72,6 +72,8 @@ world.Parent = game.Workspace
 local WorldLife = emu.require(Client.WorldLife)
 local Crashes = emu.require(Client.Crashes)
 local CarDrive = emu.require(Client.CarDrive)
+-- (Plain crashes here: no police or fire engine holding the wreck, tools/emulate/emergency.luau.)
+emu.require(Client.Emergency).CRASH_HIT = math.huge
 Emu.fakeMeshPacks(emu)
 Builder.loadMeshes(1)
 local roads = WorldLife.attach(world)

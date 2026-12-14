@@ -116,7 +116,7 @@ end
 
 local dt = 1 / 15
 local steps = math.floor(SECONDS / dt)
-local stats = { cityCars = 0, samples = 0, stoppedAtRed = 0, crossed = 0, inside = 0, waiting = 0, peopleShown = 0, onHighway = 0, inHighvale = 0, handoffs = 0 }
+local stats = { services = 0, onCall = 0, pulledOver = 0, cityCars = 0, samples = 0, stoppedAtRed = 0, crossed = 0, inside = 0, waiting = 0, peopleShown = 0, onHighway = 0, inHighvale = 0, handoffs = 0 }
 local lastNet = {}
 for k = 1, steps do
 	clock += dt
@@ -138,6 +138,15 @@ for k = 1, steps do
 		lastNet[c.uid] = c.net.name
 		if c.net.district then
 			nCity += 1
+		end
+		if c.service then
+			stats.services += 1
+			if (c.call or 0) > 0 then
+				stats.onCall += 1
+			end
+		end
+		if (c.yield or 0) > 0.5 then
+			stats.pulledOver += 1
 		end
 		if c.net.name == "meridian" and c.along == "z" and c.line == 0 and c.s < Metro.V0 then
 			stats.onHighway += 1
@@ -184,8 +193,11 @@ for k = 1, steps do
 			return a.s < b.s
 		end)
 		for q = 2, #list do
-			if list[q].s - list[q - 1].s < 9 then
-				problem(`two cars on top of each other in {key}: {math.floor(list[q - 1].s)} / {math.floor(list[q].s)}`)
+			-- (An emergency vehicle out on a call goes by the cars pulled over for it.)
+			local a, b = list[q - 1], list[q]
+			local passing = ((a.call or 0) > 0 and (b.yield or 0) > 0.5) or ((b.call or 0) > 0 and (a.yield or 0) > 0.5)
+			if list[q].s - list[q - 1].s < 9 and not passing then
+				problem(`two cars on top of each other in {key}: {math.floor(list[q - 1].s)} / {math.floor(list[q].s)} ({a.uid} v{math.floor(a.v)} y{a.yield or 0} c{a.call or 0} k{a.kerb or 0} / {b.uid} v{math.floor(b.v)} y{b.yield or 0} c{b.call or 0} k{b.kerb or 0}) t{k}`)
 			end
 		end
 	end
@@ -238,6 +250,7 @@ end
 print(`{where}: {SECONDS} s, {#cars} cars, {#walkers} people`)
 print(`  cars in the city on average: {math.floor(stats.cityCars / math.max(1, stats.samples) * 10) / 10}`)
 print(`  car-frames waiting at a red light: {stats.stoppedAtRed}; on the highway: {stats.onHighway}; in Highvale: {stats.inHighvale}; hand-overs between nets: {stats.handoffs}`)
+print(`  service-vehicle-frames: {stats.services}, out on a call: {stats.onCall}; car-frames pulled over: {stats.pulledOver}`)
 print(`  people-frames shown: {stats.peopleShown}, waiting at a zebra: {stats.waiting}, crossing: {stats.crossed}, inside a shop: {stats.inside}`)
 for _, p in problems do
 	print("  PROBLEM " .. p)
@@ -310,18 +323,31 @@ else
 	end
 end
 local counts = { cars = 0, people = 0, lights = 0 }
-for _, folder in { "RoadTraffic", "CityPeople", "CityLights" } do
+for _, folder in { "RoadTraffic", "CityPeople", "CityLights", "Riders" } do
 	local f = game.Workspace:FindFirstChild(folder)
 	for _, x in (if f then f:GetDescendants() else {}) do
 		if x:IsA("BasePart") and x.Transparency < 1 and x.CFrame.Position.Y > -100 and near(x.CFrame.Position.X, x.CFrame.Position.Z, R + 300) then
 			table.insert(parts, Gui.partOf(x))
-			counts[if folder == "RoadTraffic" then "cars" elseif folder == "CityPeople" then "people" else "lights"] += 1
+			counts[if folder == "RoadTraffic" or folder == "Riders" then "cars" elseif folder == "CityPeople" then "people" else "lights"] += 1
 		end
 	end
 end
 fs.writeFile(out, serde.encode("json", { parts = parts }))
 print(`  wrote {#parts} parts ({counts.cars} car, {counts.people} people, {counts.lights} lamp parts) to {out}`)
 print(`  camera: {serde.encode("json", { from = { eye.X, eye.Y, eye.Z }, at = { look.X, look.Y, look.Z }, fov = 60, far = 6000 })}`)
+-- (A close look at the nearest motorcyclist.)
+local bestBike, bestD = nil, math.huge
+for _, c in cars do
+	if c.rider and c.shown and (c.shown.Position - eye).Magnitude < bestD and (not process.env.RIDER_BODY or math.abs(c.seat.y - ({ scooter = 3.76, chopper = 3.28, sportbike = 4.08 })[process.env.RIDER_BODY]) < 0.01) then
+		bestBike, bestD = c, (c.shown.Position - eye).Magnitude
+	end
+end
+if bestBike then
+	local p = bestBike.shown
+	local from = (p * CFrame.new(13, 6, 9)).Position
+	local at = (p * CFrame.new(0, 3, 0)).Position
+	print(`  rider camera: {serde.encode("json", { from = { from.X, from.Y, from.Z }, at = { at.X, at.Y, at.Z }, fov = 40, far = 6000 })}`)
+end
 if #problems > 0 then
 	process.exit(1)
 end

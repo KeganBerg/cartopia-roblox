@@ -28,6 +28,7 @@ local RunService = game:GetService("RunService")
 local Crash = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Crash"))
 local CarDrive = require(script.Parent:WaitForChild("CarDrive")) :: any
 local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
+local Emergency = require(script.Parent:WaitForChild("Emergency"))
 
 local Crashes = {}
 
@@ -370,7 +371,17 @@ local STILL: Crash.Body = { vx = 0, vz = 0, w = 0, m = math.huge, i = math.huge 
 
 -- A driving car (the player's, or another player's) against a knocked or parked car: the bump,
 -- each taking their part of it (another player's car only pushes here).
-local function hitKnock(d: Driver, isMe: boolean, k: Knock)
+-- The player rammed a city car (key) hard: the police and the fire engine are called out to it
+-- (client/Emergency). Not to a motorbike, whose rider is thrown off: the ambulance comes for them
+-- (client/WorldLife).
+local function callOut(key: string, model: Model, pos: Vector3, closing: number)
+	if string.find(tostring(model:GetAttribute("Build") or ""), "^bike:") then
+		return
+	end
+	Emergency.crash(key, pos, closing, workspace:GetServerTimeNow())
+end
+
+local function hitKnock(d: Driver, isMe: boolean, k: Knock, key: string?)
 	local kb = knockBox(k)
 	if not near(d.at, kb.x, kb.z, NEAR) then
 		return
@@ -396,6 +407,9 @@ local function hitKnock(d: Driver, isMe: boolean, k: Knock)
 	if isMe then
 		takeHit(before, d.body, hit, back, nil)
 		felt(math.max(closing, slide * 0.35))
+		if key then
+			callOut(key, k.model, k.pos, closing)
+		end
 	end
 end
 
@@ -493,7 +507,7 @@ local function prepare(dt: number)
 			for _, m in cars do
 				local k = wake(m)
 				if k then
-					hitKnock(mine, true, k)
+					hitKnock(mine, true, k, `parked:{m:GetAttribute("CrashId")}`)
 				end
 			end
 			for _, w in walls do
@@ -560,7 +574,7 @@ local function prepare(dt: number)
 		end
 		-- The player, or another player, running into it again.
 		if me then
-			hitKnock(me, true, k)
+			hitKnock(me, true, k, key)
 		end
 		for _, o in others do
 			hitKnock(o, false, k)
@@ -588,6 +602,27 @@ local function prepare(dt: number)
 			knocked[key] = nil
 		end
 	end
+end
+
+-- This player's car this frame, if they're driving: where its middle is, its velocity, and its
+-- footprint (for client/CityLife: people it runs into).
+function Crashes.mine(dt: number): (Vector3?, Vector3?, Crash.Box?)
+	prepare(dt)
+	local m = me
+	if not m then
+		return nil, nil, nil
+	end
+	return m.at, Vector3.new(m.body.vx, 0, m.body.vz), m.box
+end
+
+-- A knocked car's model and where it is now (key: as Crashes.car's, or a parked car's), if it's
+-- still knocked.
+function Crashes.wreck(key: string): (Model?, Vector3?)
+	local k = knocked[key]
+	if not k then
+		return nil, nil
+	end
+	return k.model, k.pos
 end
 
 -- Whether a traffic car is knocked out of its lane just now (its lane should hold its place).
@@ -628,7 +663,9 @@ function Crashes.car(key: string, model: Model, at: CFrame, home: CFrame, dt: nu
 	prepare(dt)
 	local k = knocked[key]
 	if k then
-		if k.rest > RECOVER then
+		-- (A wreck the police and fire engine are coming to stays where it lies till they're done:
+		-- client/Emergency.)
+		if k.rest > RECOVER and not Emergency.holding(key) then
 			local away = (k.pos - home.Position).Magnitude
 			-- Back the way it came only with nothing solid between (a parked car, a post): it
 			-- doesn't drive through one to get there.
@@ -704,6 +741,7 @@ function Crashes.car(key: string, model: Model, at: CFrame, home: CFrame, dt: nu
 			felt(math.max(closing, slide * 0.35))
 			knock(key, model, s, at, body, closing, hit, on)
 			unstick(knocked[key])
+			callOut(key, model, at.Position, closing)
 			return drawn(knocked[key]), false
 		end
 	end
