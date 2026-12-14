@@ -31,16 +31,17 @@ type District = CityStreets.District
 
 local CityLife = {}
 
-local PEOPLE, PEOPLE_PHONE = 30, 14
-local REACH = 430 -- people further from the camera than this come back nearer
-local SPAWN_NEAR, SPAWN_FAR = 150, 380 -- on a sidewalk this far from the camera
-local DRAWN = 340 -- figures are drawn within this of the camera
+local PEOPLE, PEOPLE_PHONE = 36, 18
+local REACH = 360 -- people further from the camera than this come back nearer
+local SPAWN_NEAR, SPAWN_FAR = 110, 300 -- on a sidewalk this far from the camera
+local DRAWN = 320 -- figures are drawn within this of the camera
 local ACTIVE = 300 -- the camera this near a city's streets brings its people out
 local LIGHTS_NEAR, LIGHTS_FAR = 520, 680 -- lit lamps made within, cleared past
 local SIDE = 0.9 -- each way round a block keeps this far to its own side of the walking line
--- Where people wait to cross and walk over: the zebra's middle line, this far from the crossing's
--- middle, and the kerb they wait at.
-local ZEBRA = CityStreets.KERB + 4
+-- Where people wait to cross and walk over: along the zebra (its stripes run 15-21 studs from the
+-- crossing's middle), on the outer side of it, clear of the light poles at the corners (17, 17);
+-- and the kerb they wait at.
+local ZEBRA = CityStreets.KERB + 5.5
 local WAIT = CityStreets.KERB + 2
 
 -- A shop's door, on a block's side: where along the side, and the points out front and inside.

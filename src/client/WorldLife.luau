@@ -55,8 +55,8 @@ local RESPAWN_NEAR, RESPAWN_FAR = 1150, 1350
 -- are closer together and the towers hide what's round the corner, so the traffic stays nearer the
 -- player: drawn within CITY_SHOWN, coming back between CITY_NEAR and CITY_FAR (and never closer
 -- than 3/4 of CITY_FAR on the street the player is looking along).
-local CITY_SHOWN = 950
-local CITY_NEAR, CITY_FAR = 380, 850
+local CITY_SHOWN = 820
+local CITY_NEAR, CITY_FAR = 300, 720
 local CITY_LANE = 5.5 -- a city car's middle, right of its street's (clear of the parked cars)
 local STOP = 28 -- a car waiting at a red light: its middle this far short of the crossing's
 local VERGE_NEAR = 1100 -- verge stretches within this are built...
