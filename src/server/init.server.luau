@@ -1845,11 +1845,20 @@ local function setVisiting(player: Player, host: number?)
 	player:SetAttribute("Helped", if host then table.concat(social:helped(player.UserId, host), ",") else nil)
 end
 
--- The player's race car, built for driving (server/Drive), or nil for the stand-in.
+-- The player's car built for driving (server/Drive): the one they picked (uid: the car the
+-- garage shows, client/GetIn.driveUid), if it's theirs, else their race car; nil for the stand-in.
 local raceCar = require(Game.raceCar) :: any
-local function carFor(player: Player): Model?
+local function carFor(player: Player, uid: string?): Model?
 	local save = towns:save(player.UserId)
-	local car = raceCar.raceCarOf(save.cars or {}, save.raceCar)
+	local car = nil
+	if type(uid) == "string" then
+		for _, c in save.cars or {} do
+			if c.uid == uid then
+				car = c
+			end
+		end
+	end
+	car = car or raceCar.raceCarOf(save.cars or {}, save.raceCar)
 	if not car then
 		return nil
 	end
@@ -1867,9 +1876,9 @@ local function carFor(player: Player): Model?
 	return nil
 end
 
-local function startDriving(player: Player)
+local function startDriving(player: Player, uid: string?)
 	if not Drive.isDriving(player) then
-		Drive.set(player, carFor(player))
+		Drive.set(player, carFor(player, uid))
 	end
 end
 
@@ -1941,7 +1950,7 @@ local function townRoadSpot(player: Player): CFrame?
 end
 
 -- DRIVE from the town view: out onto a clear road in their own town, in their car.
-local function driveFromTown(player: Player)
+local function driveFromTown(player: Player, uid: string?)
 	if Drive.isDriving(player) then
 		return
 	end
@@ -1956,7 +1965,7 @@ local function driveFromTown(player: Player)
 			character:PivotTo(World.gate(i) + Vector3.new(0, 6, 0))
 		end
 	end
-	startDriving(player)
+	startDriving(player, uid)
 end
 
 -- Drives the player over to plot i, hostId's town: in their car, on the road outside the town.
@@ -3097,7 +3106,8 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			if not views[player] then
 				return nil, "claim first"
 			end
-			driveFromTown(player)
+			-- arg: the uid of the car to drive (the one the garage shows), else the race car.
+			driveFromTown(player, if type(arg) == "string" and #arg <= 64 then arg else nil)
 			return true, nil
 		elseif op == "claim" then
 			return claim(player, arg)

@@ -566,7 +566,8 @@ function Hud.start()
 		-- The server puts them in their car, or takes them out and back home.
 		-- (A walk on foot from the Warp menu stays on foot.)
 		if not on or (Players.LocalPlayer:GetAttribute("Driving") ~= true and not TownCamera.isFootWalk()) then
-			task.spawn(Remote.social, if on then "drive" else "home", nil, true)
+			-- Driving: the car the garage shows (the one you picked or last drove, else your race car).
+			task.spawn(Remote.social, if on then "drive" else "home", if on then GetIn.driveUid() else nil, true)
 		end
 	end)
 	-- The free camera (the web's FreeCamButton): swaps the bird's-eye view for one you can zoom,
