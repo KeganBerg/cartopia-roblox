@@ -35,6 +35,7 @@ end
 local Landscape = shared("Landscape")
 local Scenery = shared("Scenery")
 local Storefront = shared("Storefront")
+local Facades = shared("Facades")
 
 local Metro = {}
 
@@ -309,7 +310,8 @@ Metro.masses = masses
 -- The street floor's height: the shops' floor to the towers' first storey.
 Metro.BASE = 16
 
--- The towers' bodies, in Scenery.CITY's row shape: { x, y (middle), z, w, h, d, yaw, hex }.
+-- The towers' bodies, in Scenery.CITY's row shape: { x, y (middle), z, w, h, d, yaw, hex, seed }
+-- (seed: its lot's, so all of a building's masses wear the same windows, shared/Facades).
 -- hollow: leave the street floor (BASE) out, for the shared world, where client/Farmland builds
 -- it: the shops you can walk into, or a solid block from further off.
 function Metro.towers(hollow: boolean?): { { any } }
@@ -323,7 +325,7 @@ function Metro.towers(hollow: boolean?): { { any } }
 					y0 = Metro.BASE
 				end
 				local x, z = Metro.toWorld(l.u + m[5], l.v + m[6])
-				table.insert(out, { x, Metro.Y + y0 + h / 2, z, m[3], h, m[4], Metro.YAW, l.hex })
+				table.insert(out, { x, Metro.Y + y0 + h / 2, z, m[3], h, m[4], Metro.YAW, l.hex, l.seed })
 			end
 		end
 	end
@@ -366,11 +368,13 @@ local function building(l: Lot, winter: boolean): { Piece }
 				table.insert(out, { n = "Pier", s = "Block", u = du + c[1] * (mw / 2 - 1.2), y = SINK + lo + (y0 + mh - lo) / 2, v = dv + c[2] * (md / 2 - 1.2), w = 3.6, h = y0 + mh - lo, d = 3.6, c = trim, lod = "near" })
 			end
 		end
-		local ly = lo + 34
+		-- A ledge every third floor, on the floor line between the windows (shared/Facades' rows).
+		local _, storey = Facades.fit(y0 + mh - lo)
+		local ly = lo + storey * 3
 		while ly < y0 + mh - 14 and ly < 260 do
 			-- (Only up to where they can be told apart from the street.)
 			table.insert(out, { n = "Ledge", s = "Block", u = du, y = SINK + ly, v = dv, w = mw + 1.4, h = 1.4, d = md + 1.4, c = trim, lod = "near" })
-			ly += 40
+			ly += storey * 3
 		end
 	end
 	if roof then

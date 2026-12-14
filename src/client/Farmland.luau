@@ -25,8 +25,8 @@ local FarmProps = require(Shared:WaitForChild("FarmProps")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
-local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
+local Facades = require(script.Parent.Facades)
 
 local Farmland = {}
 
@@ -41,15 +41,11 @@ local LEAD = 1.5
 local SINK = FarmProps.SINK -- the yard frame sits this far into the ground, so no gap shows under a wall
 -- Downtown's buildings are tall: their simple shapes show from further off.
 local CITY_MID, CITY_OUT_MID = 2600, 2800
--- Downtown's windows: the far city's window picture (Catalog.TEXTURES tower), smaller here, so a
--- window is about as tall as a floor at street level.
-local WINDOW_SPAN = 56
 -- The ground cover (grass clumps, flowers, stones: shared/GroundCover) only right round the
 -- player: cells whose nearest edge is within COVER studs (COVER_LOW on low graphics settings).
 local COVER, COVER_LOW, COVER_OUT = 130, 70, 50
 -- The crops standing in the row fields (FarmProps.crops): taller, so drawn a little further out.
 local CROPS, CROPS_LOW, CROPS_OUT = 170, 100, 50
-local SIDES = { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }
 
 type Farm = {
 	at: Vector3,
@@ -124,20 +120,8 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 		part.Transparency = p.t
 	end
 	if p.win then
-		local tower = (Catalog.TEXTURES or {}).tower
-		if tower and tower.image ~= 0 then
-			for _, face in SIDES do
-				local across = if face == Enum.NormalId.Left or face == Enum.NormalId.Right then p.d else p.w
-				local tex = Instance.new("Texture")
-				tex.Face = face
-				Pictures.set(tex, "Texture", tower.image)
-				tex.StudsPerTileU = WINDOW_SPAN
-				tex.StudsPerTileV = WINDOW_SPAN * 2
-				tex.OffsetStudsU = (WINDOW_SPAN - across % WINDOW_SPAN) / 2
-				tex.Color3 = part.Color
-				tex.Parent = part
-			end
-		end
+		-- The window picture fitted to whole windows, and real ones up close (client/Facades).
+		Facades.dress(part, (Catalog.TEXTURES or {}).tower, part.Color, p.seed or 0)
 	end
 	if p.text then
 		local gui = Instance.new("SurfaceGui")
