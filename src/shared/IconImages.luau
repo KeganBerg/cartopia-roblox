@@ -7,7 +7,7 @@ return {
 	sheet = 98324965856409,
 	size = 128,
 	-- The soft-edged white bar the speedometer arcs are drawn from (0 until uploaded).
-	soft = 0,
+	soft = 72883228253927,
 	-- How much of its height is fade and border (the visible edge sits half way up the fade),
 	-- and how much of its length is solid.
 	softFade = 0.15625,

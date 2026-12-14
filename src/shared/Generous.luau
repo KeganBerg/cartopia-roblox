@@ -9,6 +9,7 @@
 
 local WorldQuests = require("./WorldQuests") :: any
 local GemCrates = require("./GemCrates") :: any
+local WheelPicks = require("./WheelPicks") :: any
 
 local Generous = {}
 
@@ -122,6 +123,8 @@ function Generous.apply(req: ((string) -> any)?)
 	end
 	-- Gold and Diamond Crates hold only prizes the Lucky Roll never gives (shared/GemCrates).
 	GemCrates.apply(need)
+	-- The Daily Spin's Part and Paint are the day's exact pick, shown on the wheel (shared/WheelPicks).
+	WheelPicks.apply(need)
 end
 
 -- The free crate sources a level up from `from` to `to` adds (none for a big jump).

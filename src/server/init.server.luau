@@ -1844,6 +1844,68 @@ local function startDriving(player: Player)
 	end
 end
 
+-- Where DRIVE starts in the player's own town: every town is laid out differently, so never one
+-- fixed spot (the town's middle can be a building, and a car put there sank under the world).
+-- The town's own road tiles, plain straight ones first, then nearest its middle; the first with
+-- solid asphalt and room for a car (server/GetIn.clearSpot), nose along the road. nil: none clear.
+local function townRoadSpot(player: Player): CFrame?
+	local view = views[player]
+	local character = player.Character
+	if not (view and character) then
+		return nil
+	end
+	local middle = view:tileToWorld(11.5, 11)
+	local spots: { { cf: CFrame, top: number, rank: number } } = {}
+	for key, m in view.roads do
+		local asphalt = m:FindFirstChild("Asphalt")
+		if not (asphalt and asphalt:IsA("BasePart")) then
+			continue
+		end
+		-- The key holds the tile's arms (e, w, s, n) as "true"/"false" (TownView._renderRoads).
+		local parts = string.split(key, "|")
+		local arms = string.gsub(string.gsub(parts[5] or "", "true", "1"), "false", "0")
+		local junction = parts[2] == "true"
+		local alongX = string.sub(arms, 1, 1) == "1" or string.sub(arms, 2, 2) == "1"
+		local alongZ = string.sub(arms, 3, 3) == "1" or string.sub(arms, 4, 4) == "1"
+		local top = asphalt.Position.Y + asphalt.Size.Y / 2
+		local at = Vector3.new(asphalt.Position.X, top, asphalt.Position.Z)
+		-- Cars face +Z: along x means turned a quarter.
+		local cf = CFrame.new(at) * (if alongX and not alongZ then CFrame.Angles(0, math.pi / 2, 0) else CFrame.identity)
+		local straight = not junction and (alongX ~= alongZ)
+		local d = Vector3.new(at.X - middle.X, 0, at.Z - middle.Z).Magnitude
+		table.insert(spots, { cf = cf, top = top, rank = d + (if straight then 0 else 10000) })
+	end
+	table.sort(spots, function(a, b)
+		return a.rank < b.rank
+	end)
+	for i = 1, math.min(#spots, 40) do
+		local spot = GetIn.clearSpot(spots[i].cf, character, spots[i].top)
+		if spot then
+			return spot
+		end
+	end
+	return nil
+end
+
+-- DRIVE from the town view: out onto a clear road in their own town, in their car.
+local function driveFromTown(player: Player)
+	if Drive.isDriving(player) then
+		return
+	end
+	local character = player.Character
+	local spot = townRoadSpot(player)
+	if character and spot then
+		GetIn.standAt(character, spot)
+	elseif character then
+		-- No clear road (a town with none yet): the road outside the town's gate.
+		local i = slotOf(player)
+		if i then
+			character:PivotTo(World.gate(i) + Vector3.new(0, 6, 0))
+		end
+	end
+	startDriving(player)
+end
+
 -- Drives the player over to plot i, hostId's town: in their car, on the road outside the town.
 local function driveToPlot(player: Player, i: number, hostId: number): any
 	local character = player.Character
@@ -2982,7 +3044,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			if not views[player] then
 				return nil, "claim first"
 			end
-			startDriving(player)
+			driveFromTown(player)
 			return true, nil
 		elseif op == "claim" then
 			return claim(player, arg)

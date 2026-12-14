@@ -6,6 +6,11 @@
 
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
+-- (TAPS=1: the tap audit, tools/emulate/taps.luau; a global, as this chunk is out of locals.)
+_G.tapAudit = function(Gui, player, area, label, w, h)
+	local Taps = require("./taps")
+	return Taps.audit(Gui, player:FindFirstChild("PlayerGui"), area, label, w or 1280, h or 800)
+end
 local Instance = roblox.Instance
 
 -- Real signals, one per instance and event, so clicks can be fired.
@@ -271,6 +276,12 @@ local parties = emu.require(SSS.Server.KartParty).new(towns, {
 local duelEvent = Instance.new("RemoteEvent")
 duelEvent.Name = "Duel"
 duelEvent.Parent = remotes
+-- The level-up picture push (init.server.luau); nothing sends it here.
+do
+	local e = Instance.new("RemoteEvent")
+	e.Name = "LevelPicture"
+	e.Parent = remotes
+end
 local duelSent = {}
 local duels = emu.require(SSS.Server.Duels).new({
 	clock = function()
@@ -540,6 +551,12 @@ visitorRemote.Parent = remotes
 local webLinkRemote = Instance.new("RemoteFunction")
 webLinkRemote.Name = "WebLink"
 webLinkRemote.Parent = remotes
+-- (The server's next-level picture event, PR 380.)
+do
+	local e = Instance.new("RemoteEvent")
+	e.Name = "LevelPicture"
+	e.Parent = remotes
+end
 local function visitorCall(op, id)
 	local ran, result, why = pcall(function()
 		if op == "next" then
@@ -1869,6 +1886,11 @@ do
 			root:FindFirstChildOfClass("UIScale").Scale = 0.66
 		end
 		shot("m-hud", nil, pw, ph)
+		-- TAPS=1: does a tap on each HUD key reach that key? The topmost thing that takes input
+		-- (a button, or anything Active) at its middle and near its edges must be the key itself.
+		if process.env.TAPS then
+			_G.tapAudit(Gui, player, hud.gui, "hud", pw, ph)
+		end
 		-- TOAST_SHOTS=1: the toasts a few quick collects in the town leave (Hud's toast list).
 		if process.env.TOAST_SHOTS then
 			local tl = hud.gui:FindFirstChild("Toasts", true)
@@ -2070,7 +2092,19 @@ do
 			if name == "flat" and arg == "" then
 				arg = stuckCar("flat")
 			end
-			hud.openPanel(name, if arg ~= "" then arg else nil)
+			do
+				-- (TAPS=1: how long each menu takes to build and how many pieces it makes.)
+				local t0 = os.clock()
+				hud.openPanel(name, if arg ~= "" then arg else nil)
+				if process.env.TAPS then
+					local n = 0
+					local panel = hud.gui:FindFirstChild("Panel", true)
+					if panel then
+						n = #panel:GetDescendants()
+					end
+					print(`[open] {p}: {math.floor((os.clock() - t0) * 1000)} ms in the emulator, {n} pieces`)
+				end
+			end
 			if tap ~= "" then
 				local hit = nil
 				for _, d in hud.gui:GetDescendants() do
@@ -2096,11 +2130,45 @@ do
 					_G.spinShot = spinGui
 					shot("m-daily", game.Workspace:FindFirstChild("DailySpinShop"), pw, ph)
 					_G.spinShot = nil
+					-- The slices' prize pictures (SurfaceGuis on the wheel, which render.mjs can't
+					-- texture) laid flat side by side, so the gem, crown and today's part and paint
+					-- can be checked: m-daily-art.
+					local shopWorld = game.Workspace:FindFirstChild("DailySpinShop")
+					if shopWorld then
+						local art = Instance.new("ScreenGui")
+						art.Name = "SpinArt"
+						local back = Instance.new("Frame")
+						back.Size = roblox.UDim2.fromScale(1, 1)
+						back.BackgroundColor3 = roblox.Color3.fromHex("#ab47bc")
+						back.Parent = art
+						local i = 0
+						for _, d in shopWorld:GetDescendants() do
+							if d:IsA("SurfaceGui") and d.Name == "PrizeArt" then
+								local cell = Instance.new("Frame")
+								cell.Position = roblox.UDim2.fromOffset(10 + i * 280, 10)
+								cell.Size = roblox.UDim2.fromOffset(math.floor(d.Parent.Size.X * 40 + 0.5), math.floor(d.Parent.Size.Y * 40 + 0.5))
+								cell.BackgroundColor3 = if i % 2 == 0 then roblox.Color3.fromHex("#7e3591") else roblox.Color3.fromHex("#ab47bc")
+								cell.Parent = back
+								for _, c in d:GetChildren() do
+									c:Clone().Parent = cell
+								end
+								i += 1
+							end
+						end
+						art.Parent = player.PlayerGui
+						_G.spinShot = art
+						shot("m-daily-art", nil, 10 + i * 280, 220)
+						_G.spinShot = nil
+						art:Destroy()
+					end
 				end
 				continue
 			end
 			-- (Lune never fires DescendantAdded: raise the menu's cards as Roblox would.)
 			emu.require(client.Ui).liftAll(hud.gui)
+			if process.env.TAPS then
+				_G.tapAudit(Gui, player, hud.gui:FindFirstChild("Panel", true) or hud.gui, p, pw, ph)
+			end
 			-- The Star Pass fits its tier chips and street to their real sizes: give them those.
 			if name == "season" then
 				local rel = {}
@@ -2523,7 +2591,7 @@ do
 		shot(`menu-hub-{size[3]}`, nil, size[1], size[2])
 		-- Scrolled down to the lanes.
 		local sc = hud.gui:FindFirstChild("Hub", true)
-		if sc then
+		if sc and sc:IsA("ScrollingFrame") then
 			sc.CanvasPosition = roblox.Vector2.new(0, if size[3] == "tall" then 900 else 420)
 			shot(`menu-hub-{size[3]}-down`, nil, size[1], size[2])
 		end
@@ -2619,6 +2687,13 @@ do
 			spun = true
 			assert(panel:FindFirstChild("Reel", true).Visible, "the reel isn't showing while it spins")
 			shot("panel-roll-spin", nil)
+			-- The same moment on a phone held upright.
+			local rt = hud.gui:FindFirstChild("Root")
+			local was = rt.Size
+			rt.Size = roblox.UDim2.fromOffset(709, 1535)
+			Emu.resumeWaits()
+			shot("panel-roll-spin-tall", nil, 709, 1535)
+			rt.Size = was
 		end
 	end
 	assert(not panel:FindFirstChild("Reel", true).Visible, "the reel didn't make way for the reveal")

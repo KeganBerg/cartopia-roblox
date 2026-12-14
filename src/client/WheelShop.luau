@@ -13,8 +13,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local wheel = require(Game.wheel) :: any
-local data = require(Game.data) :: any
 local Kit = require(script.Parent.ArcadeGames.StarKit)
+local Icons = require(script.Parent.Icons)
 
 local WheelShop = {}
 
@@ -90,6 +90,10 @@ export type Shop = {
 	destroy: () -> (),
 }
 
+-- Draws a slice's prize picture into its SurfaceGui (Part and Paint: today's exact item).
+-- name: the item's name, shown where the other slices show their amount.
+export type Art = { [string]: { draw: (gui: SurfaceGui) -> (), name: string } }
+
 local function amount(s: any, level: number): string?
 	if s.kind == "coins" then
 		local n = wheel.wheelCoins(s.mult, level)
@@ -102,25 +106,8 @@ local function amount(s: any, level: number): string?
 	return nil
 end
 
-local SKIN_COLORS = (function()
-	local swatch
-	for _, s in data.SKINS do
-		if s.id == "prismatic" then
-			swatch = s.swatch
-		end
-	end
-	local cols = {}
-	for h in string.gmatch(swatch or "", "#%x%x%x%x%x%x") do
-		table.insert(cols, hex(h))
-	end
-	if #cols == 0 then
-		cols = { hex("#ff80ab"), hex("#80d8ff"), hex("#ccff90") }
-	end
-	return cols
-end)()
-
 -- A prize as the web's Prize, built round (0, 0) in its slice's frame (+Y towards the rim).
-local function prize(s: any, add: (props: { [string]: any }, at: CFrame) -> BasePart)
+local function prize(s: any, add: (props: { [string]: any }, at: CFrame) -> BasePart, art: Art?)
 	local gold = hex("#ffc533")
 	local function coin(x: number, y: number, z: number, tilt: number)
 		local at = CFrame.new(x * S, y * S, z * S) * CFrame.Angles(0, 0, tilt)
@@ -130,19 +117,6 @@ local function prize(s: any, add: (props: { [string]: any }, at: CFrame) -> Base
 		-- A raised ring on the face.
 		add({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.01, 0.2, 0.2) * S, Color = hex("#e0a020"), Material = Enum.Material.Metal }, at * CFrame.new(0, 0, 0.019 * S) * ALONG_Z)
 	end
-	local function gem(x: number, y: number, z: number, turn: number)
-		local at = CFrame.new(x * S, y * S, (z + 0.06) * S) * CFrame.Angles(0, 0, math.pi / 4 + turn * 0.15)
-		add({ Size = Vector3.new(0.16, 0.16, 0.1) * S, Color = hex("#1e88e5"), Reflectance = 0.25 }, at)
-		add({ Size = Vector3.new(0.08, 0.08, 0.02) * S, Color = hex("#90caf9"), Material = Enum.Material.Neon, Transparency = 0.2 }, at * CFrame.new(0.02 * S, 0.02 * S, 0.055 * S))
-	end
-	local function gems(n: number, dy: number)
-		local spots = if n == 1 then { { 0, 0, 0 } }
-			elseif n == 3 then { { -0.13, -0.05, 0 }, { 0.13, -0.05, 0 }, { 0, 0.09, 0.04 } }
-			else { { -0.18, -0.08, 0 }, { 0, -0.1, 0.02 }, { 0.18, -0.08, 0 }, { -0.09, 0.07, 0.05 }, { 0.09, 0.07, 0.05 } }
-		for i, p in spots do
-			gem(p[1], p[2] + dy, p[3], i)
-		end
-	end
 	if s.kind == "coins" then
 		local n = if s.mult < 0.5 then 1 elseif s.mult < 1 then 2 else 3
 		local spots = if n == 1 then { { 0, 0, 0, 0 } }
@@ -151,39 +125,50 @@ local function prize(s: any, add: (props: { [string]: any }, at: CFrame) -> Base
 		for _, p in spots do
 			coin(p[1], p[2], p[3], p[4])
 		end
-	elseif s.kind == "gems" then
-		gems(wheel.gemPile(s.gems), 0)
+		return
+	end
+	-- The rest are flat pictures on the slice, facing out: the game's own gem icon (the one on
+	-- every gem price), the jackpot's gems under a crown, and for Part and Paint the EXACT part
+	-- or paint today's spin would give, drawn by the panel (art: on your own car).
+	local w = if s.kind == "part" or s.kind == "skin" then 0.66 else 0.5
+	local card = add({ Name = "PrizeArt", Size = Vector3.new(w, 0.5, 0.01) * S, Transparency = 1 }, CFrame.new(0, 0, 0.09 * S))
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "PrizeArt"
+	gui.Face = Enum.NormalId.Back
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0
+	gui.Parent = card
+	local px = 0.5 * S * 40 -- the card's height in pixels
+	local function icon(kind: string, size: number, x: number, y: number)
+		local g = Icons.picture(kind, gui, size)
+		g.AnchorPoint = Vector2.new(0.5, 0.5)
+		g.Position = UDim2.new(0.5, x, 0.5, y)
+	end
+	local function gems(n: number, dy: number, size: number)
+		if n == 1 then
+			icon("bucks", size, 0, dy)
+		else
+			-- Back two first, the front one over them.
+			icon("bucks", size * 0.8, -size * 0.36, dy - size * 0.14)
+			icon("bucks", size * 0.8, size * 0.36, dy - size * 0.14)
+			icon("bucks", size * 0.9, 0, dy + size * 0.12)
+		end
+	end
+	if s.kind == "gems" then
+		gems(wheel.gemPile(s.gems), 0, px * 0.62)
 	elseif s.kind == "jackpot" then
-		gems(5, -0.08)
-		-- The crown on top: a gold band with five points, a gem on each.
-		local c = CFrame.new(0, 0.2 * S, 0.08 * S)
-		add({ Size = Vector3.new(0.26, 0.07, 0.05) * S, Color = gold, Material = Enum.Material.Metal, Reflectance = 0.2 }, c)
-		for i = -2, 2 do
-			local at = c * CFrame.new(i * 0.06 * S, 0.06 * S, 0) * CFrame.Angles(0, 0, math.pi / 4)
-			add({ Size = Vector3.new(0.05, 0.05, 0.04) * S, Color = gold, Material = Enum.Material.Metal }, at)
-			add({ Shape = Enum.PartType.Ball, Size = Vector3.new(0.035, 0.035, 0.035) * S, Color = hex("#4fc3f7"), Material = Enum.Material.Neon }, c * CFrame.new(i * 0.06 * S, 0.1 * S, 0.02 * S))
-		end
-	elseif s.kind == "part" then
-		-- A red GT wing: the blade on two stands, with end plates.
-		local red = hex("#e53935")
-		local base = CFrame.Angles(0, 0, 0.35) * CFrame.Angles(-0.5, 0, 0)
-		add({ Size = Vector3.new(0.44, 0.07, 0.13) * S, Color = red }, base * CFrame.new(0, 0.07 * S, 0))
-		for _, sd in { -1, 1 } do
-			add({ Size = Vector3.new(0.02, 0.15, 0.16) * S, Color = hex("#b71c1c") }, base * CFrame.new(sd * 0.23 * S, 0.06 * S, 0))
-			add({ Size = Vector3.new(0.035, 0.12, 0.035) * S, Color = hex("#263238") }, base * CFrame.new(sd * 0.1 * S, -0.03 * S, 0))
-		end
+		gems(3, px * 0.14, px * 0.5)
+		icon("crown", px * 0.5, 0, -px * 0.22)
 	else
-		-- A skin-wrapped orb with a chrome band.
-		add({ Shape = Enum.PartType.Ball, Size = Vector3.new(0.4, 0.4, 0.4) * S, Color = SKIN_COLORS[1], Reflectance = 0.1 }, CFrame.new())
-		for i = 2, math.min(3, #SKIN_COLORS) do
-			local a = (i - 2) * 2.2 + 0.6
-			add({ Shape = Enum.PartType.Ball, Size = Vector3.new(0.22, 0.22, 0.22) * S, Color = SKIN_COLORS[i] }, CFrame.new(math.cos(a) * 0.09 * S, math.sin(a) * 0.09 * S, 0.1 * S))
+		local a = art and art[s.id]
+		if a then
+			a.draw(gui)
 		end
-		add({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.02, 0.44, 0.44) * S, Color = hex("#e9eef2"), Material = Enum.Material.Metal, Reflectance = 0.3 }, CFrame.Angles(0.3, 0, 0) * ALONG_Y)
 	end
 end
 
-local function buildWheel(world: Folder, level: number)
+local function buildWheel(world: Folder, level: number, art: Art?)
 	local model = Instance.new("Model")
 	model.Name = "Wheel"
 	model.Parent = world
@@ -274,8 +259,11 @@ local function buildWheel(world: Folder, level: number)
 		local mid = (i - 0.5) * STEP
 		prize(s, function(props, at)
 			return turn(props, around(mid) * CFrame.new(0, 1.13 * S, 0.16 * S) * at)
-		end)
+		end, art)
 		local t = amount(s, level)
+		if not t and art and art[s.id] then
+			t = string.upper(art[s.id].name)
+		end
 		if t then
 			local p = turn({ Name = "Amount", Size = Vector3.new(0.62, 0.23, 0.01) * S, Transparency = 1 }, around(mid) * CFrame.new(0, 0.7 * S, 0.1 * S))
 			label(p, t, "#ffffff", "#14213d")
@@ -477,10 +465,12 @@ end
 
 -- ── The shop ──────────────────────────────────────────────────────────────────────────────────
 
-function WheelShop.build(level: number): Shop
+-- art: the panel's pictures of today's exact part and paint, by slice id ("part", "skin"), each
+-- drawing into its slice's SurfaceGui.
+function WheelShop.build(level: number, art: Art?): Shop
 	local world = Instance.new("Folder")
 	world.Name = "DailySpinShop"
-	local _, centre, turning, slices, bulbs = buildWheel(world, level)
+	local _, centre, turning, slices, bulbs = buildWheel(world, level, art)
 	local pivot, flapper = buildFlapper(world)
 	buildStand(world)
 	local sign = buildShop(world)

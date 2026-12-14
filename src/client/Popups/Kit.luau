@@ -156,7 +156,14 @@ function Kit.overlay(ctx: any, rays: boolean?, onTap: (() -> ())?): TextButton
 	o.Selectable = false
 	o:SetAttribute("NoMotion", true)
 	if onTap then
-		o.Activated:Connect(onTap)
+		-- Not in the first moment: the second click of a double click (or a tap still on its way
+		-- from what opened it) closed the pop-up before it was seen (Ui.TAP_GUARD).
+		local born = os.clock()
+		o.Activated:Connect(function()
+			if os.clock() - born >= Ui.TAP_GUARD then
+				onTap()
+			end
+		end)
 	end
 	-- The dim fades in (as a menu's does) rather than the screen going dark in one frame.
 	if Motion.live() then

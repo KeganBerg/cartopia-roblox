@@ -108,19 +108,9 @@ function Arc.new(o: Opts): Arc
 
 	local self = { bars = bars, caps = caps } :: any
 	function self.paint(_: Arc, fn: (t: number) -> Color3)
-		-- Each bar takes a weighted average of its own colour and its two neighbours either side,
-		-- so a change of colour fades over a few bars instead of meeting at a hard line.
-		local d = 1 / (#bars - 1)
+		-- Colours change sharply between bars (Kegan, 2026-12-14: preferred to a blend).
 		for _, b in bars do
-			local r, g, bl = 0, 0, 0
-			for k = -2, 2 do
-				local w = (3 - math.abs(k)) / 9
-				local ck = fn(math.clamp(b.t + k * d, 0, 1))
-				r += ck.R * w
-				g += ck.G * w
-				bl += ck.B * w
-			end
-			local c = Color3.new(r, g, bl)
+			local c = fn(b.t)
 			if b.f:IsA("ImageLabel") then
 				(b.f :: ImageLabel).ImageColor3 = c
 			else

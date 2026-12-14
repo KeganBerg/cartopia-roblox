@@ -13,6 +13,7 @@ local Remote = require(script.Parent.Parent.Remote)
 local Motion = require(script.Parent.Parent.Motion)
 local UIMotion = require(script.Parent.Parent.UIMotion) :: any
 local Juice = require(script.Parent.Parent.Juice) :: any
+local RewardPic = require(script.Parent.Parent.RewardPic)
 local Shared = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Advent")) :: any
 
 local Advent = {}
@@ -310,33 +311,76 @@ function Advent.open(ctx: any): Instance
 		dim:SetAttribute("NoMotion", true)
 		dim:SetAttribute("SinkTaps", true)
 		Ui.corner(24).Parent = dim
-		-- Light rays turning behind the gift.
-		local rays = Ui.new("Frame", { Name = "Rays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromOffset(340, 340), BackgroundTransparency = 1, ZIndex = 41, Parent = dim })
+		-- Each part of the gift, with the exact thing it is (kind picks its picture: RewardPic). Worked
+		-- out here from the days, so the pictures always match the words.
+		local items = if many then Shared.itemsAll(gifts, level) else Shared.items(gift, level)
+		local n = math.max(1, #items)
+		-- The card, sized round its rows: the banner straddles its top edge, the main prize under it,
+		-- one row per part, then Collect. Rows get shorter when Open All adds up many parts, so the
+		-- whole card (banner included) always fits inside the menu, on a phone too.
+		local W = 380
+		local TOP = 140 -- first row's top (banner overhang + main picture)
+		local GAP = 8
+		local BOTTOM = 18 + 52 + 18 -- Collect and the margins round it
+		local hudScale = 1
+		local rootScale = ctx.gui:FindFirstChildOfClass("UIScale")
+		if rootScale and rootScale.Scale > 0 then
+			hudScale = rootScale.Scale
+		end
+		-- The menu's height in the HUD's units (the dim covers the sheet): measured, or worked out from
+		-- the screen as Ui.panel sizes the sheet (40 round it, at most 700) where nothing is laid out yet.
+		local root = ctx.gui :: any
+		local room = if sheet.AbsoluteSize.Y > 1
+			then sheet.AbsoluteSize.Y / hudScale
+			else math.min(700, (if root.Size.Y.Offset > 0 then root.Size.Y.Offset else 800) - 40)
+		local function rowFor(top: number): number
+			-- (Above the card: the banner's half, the face's 6 lift and its outline, 31; below: the soft
+			-- shadow, 8; and 16 clear of the menu's edge each way.)
+			return math.floor((room - 31 - 8 - 32 - top - BOTTOM) / n) - GAP
+		end
+		-- (Tight, as Open All on a phone held sideways: a smaller main picture makes room for the rows.)
+		local bigSize, bigY = 84, 82
+		if rowFor(TOP) < 36 then
+			TOP, bigSize, bigY = 116, 62, 70
+		end
+		local rowH = math.clamp(rowFor(TOP), 30, 46)
+		local cardH = TOP + n * (rowH + GAP) - GAP + BOTTOM
+		-- Light rays turning behind the gift, centred on the main picture.
+		local rays = Ui.new("Frame", { Name = "Rays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 12 - cardH / 2 + bigY - 6), Size = UDim2.fromOffset(340, 340), BackgroundTransparency = 1, ZIndex = 41, Parent = dim })
 		for i = 0, 11 do
 			Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 26, 1, 0), Rotation = i * 15, BackgroundColor3 = Color3.fromHex(if i % 2 == 0 then "#ffe066" else "#ffffff"), BackgroundTransparency = 0.72, BorderSizePixel = 0, ZIndex = 41, Parent = rays }, {
 				Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }),
 			})
 		end
-		local items = if type(got.items) == "table" then got.items elseif many then Shared.itemsAll(gifts, level) else Shared.items(gift, level)
-		-- Rows shrink a little when Open All adds up many parts.
-		local rowH = if #items > 5 then 34 else 40
-		local card, cardFace = Ui.shadowed({ Name = "Card", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(360, 190 + rowH * #items), ZIndex = 42, Parent = dim }, { radius = 22, stroke = 3, drop = 6, soft = 8, colors = "white", baseColor = Color3.fromHex("#2b5cb5"), class = "Frame" })
+		-- (Centred in the menu, nudged down by about half the banner's overhang so the pair sits in the middle.)
+		local card, cardFace = Ui.shadowed({ Name = "Card", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 12), Size = UDim2.fromOffset(W, cardH), ZIndex = 42, Parent = dim }, { radius = 22, stroke = 3, drop = 6, soft = 8, colors = "white", baseColor = Color3.fromHex("#2b5cb5"), class = "Frame" })
 		local banner = Ui.new("Frame", { Name = "Banner", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.new(1, -40, 0, 44), BackgroundColor3 = Ui.WHITE, ZIndex = 45, Parent = cardFace }, {
 			Ui.corner(14),
 			Ui.gradient("#e8453c", "#a3121f"),
 			Ui.stroke(3, Color3.fromHex("#5a0610")),
 		})
-		Ui.text({ Text = if many then `🎄 {#days} GIFTS! 🎄` elseif gift.big then `⭐ DAY {day} GIFT ⭐` else `DAY {day} GIFT`, TextSize = 24, Stroke = 2.5, StrokeColor = Color3.fromHex("#5a0610"), Shadow = 2, Size = UDim2.fromScale(1, 1), ZIndex = 46, Parent = banner })
-		local big = Ui.text({ Name = "Icon", Text = if many then "🎁" else (items[1] and items[1].icon or "🎁"), TextSize = 64, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(90, 80), ZIndex = 44, Parent = cardFace })
+		Ui.text({ Name = "Title", Text = if many then `🎄 {#days} GIFTS! 🎄` elseif gift.big then `⭐ DAY {day} GIFT ⭐` else `DAY {day} GIFT`, TextSize = 24, Stroke = 2.5, StrokeColor = Color3.fromHex("#5a0610"), Shadow = 2, Size = UDim2.fromScale(1, 1), ZIndex = 46, Parent = banner })
+		-- The main prize, big: the exact item (the crate itself, the potion, the gems), not a symbol.
+		local first = items[1]
+		local big = RewardPic.draw(if first then first.kind or "" else "", if first then first.icon else "🎁", cardFace, bigSize, UDim2.new(0.5, 0, 0, bigY), 44)
+		big.Name = "Icon"
 		local rows = {}
 		for i, it in items do
-			local row = Ui.new("Frame", { Name = `Item{i}`, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 112 + rowH * (i - 1)), Size = UDim2.new(1, -40, 0, rowH - 6), BackgroundColor3 = Color3.fromHex("#fff8e1"), ZIndex = 43, Parent = cardFace }, {
-				Ui.corner(10),
+			local row = Ui.new("Frame", { Name = `Item{i}`, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, TOP + (i - 1) * (rowH + GAP) + rowH / 2), Size = UDim2.new(1, -40, 0, rowH), BackgroundColor3 = Color3.fromHex("#fff8e1"), ZIndex = 43, Parent = cardFace }, {
+				Ui.corner(12),
 				Ui.stroke(2, Color3.fromHex("#ffd23f")),
 			})
-			Ui.text({ Text = `{it.icon}  {it.text}`, TextSize = if rowH < 40 then 18 else 19, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), ZIndex = 44, Parent = row })
+			-- Its picture and words side by side, the pair centred in the row.
+			local textSize = if rowH < 40 then 19 else 21
+			local picSize = rowH - 10
+			local words = Ui.translate(it.text)
+			local textW = math.min(W - 40 - 24 - picSize - 8, math.ceil(Ui.textWidth(words, textSize)) + 4)
+			local groupW = picSize + 8 + textW
+			RewardPic.draw(it.kind or "", it.icon, row, picSize, UDim2.new(0.5, -groupW / 2 + picSize / 2, 0.5, 0), 44)
+			Ui.text({ Name = "Words", Text = it.text, TextSize = textSize, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, -groupW / 2 + picSize + 8, 0.5, 0), Size = UDim2.fromOffset(textW, rowH), ZIndex = 44, Parent = row })
 			table.insert(rows, row)
 		end
+		local shownAt = os.clock()
 		local done = false
 		local function finish()
 			if done then
@@ -359,32 +403,47 @@ function Advent.open(ctx: any): Instance
 				end
 			end
 		end
-		Ui.buy({ Name = "Collect", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(200, 48), ZIndex = 44, Parent = cardFace }, "Collect!", "green", finish, 22)
-		dim.Activated:Connect(finish)
-		-- Motion: card bounces in, icon drops and bounces, item rows slide in one by one.
+		Ui.buy({ Name = "Collect", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(220, 52), ZIndex = 44, Parent = cardFace }, "Collect!", "green", finish, 24)
+		-- Tapping round the card collects too, but not the second click of the one that opened the
+		-- door (it skipped the card before it was seen).
+		dim.Activated:Connect(function()
+			if os.clock() - shownAt >= 0.6 then
+				finish()
+			end
+		end)
+		-- Motion: the card bounces in, the main prize drops in and bobs, the rows pop in one by one
+		-- where they stand (nothing slides in from the side: on Kegan's Mac a row that slid in stayed
+		-- stuck off-centre, 2026-12-14).
 		if Motion.live() then
 			Motion.pop(card, 0.42, 0.3)
 			local bs = Motion.scaleOf(big)
 			bs.Scale = 0
 			task.delay(0.12, function()
-				Motion.tween(bs, 0.45, { Scale = 1 }, "Elastic")
+				Motion.tween(bs, 0.45, { Scale = 1 }, "Back")
 			end)
 			for i, row in rows do
-				local home = row.Position
-				row.Position = home + UDim2.fromOffset(i % 2 == 0 and 60 or -60, 0)
-				row.BackgroundTransparency = 1
-				task.delay(0.25 + 0.12 * i, function()
+				local rs = Motion.scaleOf(row)
+				rs.Scale = 0
+				task.delay(0.22 + 0.09 * i, function()
 					if row.Parent then
-						Motion.tween(row, 0.3, { Position = home, BackgroundTransparency = 0 }, "Back")
-						Juice.sparkles(row)
+						Motion.tween(rs, 0.28, { Scale = 1 }, "Back")
+						Juice.sparkles(row, { quiet = i > 1 })
 					end
 				end)
 			end
+			-- Whatever happens to a tween, every part is full size once the card has landed.
+			task.delay(0.6 + 0.09 * #rows, function()
+				for _, row in rows do
+					if row.Parent then
+						Motion.scaleOf(row).Scale = 1
+					end
+				end
+				if big.Parent then
+					bs.Scale = 1
+				end
+			end)
 			Motion.loop(rays, function(t: number)
 				rays.Rotation = t * 22
-			end)
-			Motion.loop(big, function(t: number)
-				big.Rotation = 6 * math.sin(t * 2.4)
 			end)
 		end
 	end
