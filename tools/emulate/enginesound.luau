@@ -27,10 +27,15 @@ local CarFeel = emu.require(RS.Shared.CarFeel)
 local Mixer = emu.require(Client.Sounds.Mixer)
 
 local made = {}
+-- Recording lengths (seconds), as Studio measured them; a voice that runs off the end stops.
+local LENGTHS = { [9112734424] = 92, [9112734734] = 56, [9112735376] = 112, [9112886237] = 27, [9120399191] = 8 }
 Mixer.sound = function(id, _group, name)
-	local s = { Name = name, Volume = 0, PlaybackSpeed = 1, IsPlaying = false, IsPaused = false, Looped = false, TimeLength = 5 }
+	local s = { Name = name, Volume = 0, PlaybackSpeed = 1, IsPlaying = false, IsPaused = false, Looped = false, TimeLength = LENGTHS[id] or 30, TimePosition = 0, IsLoaded = true }
 	function s:Play()
-		self.IsPlaying = true
+		self.IsPlaying, self.IsPaused = true, false
+	end
+	function s:Stop()
+		self.IsPlaying, self.IsPaused, self.TimePosition = false, false, 0
 	end
 	function s:Pause()
 		self.IsPlaying, self.IsPaused = false, true
@@ -73,15 +78,37 @@ EngineSound.start()
 local EngineNote = emu.require(RS.Shared.EngineNote)
 
 local t = 0
+jumps, loudest, starts = {}, {}, {}
 local function run(label, seconds)
 	print(`-- {label}`)
 	for i = 1, math.floor(seconds * 60) do
 		state = CarFeel.step(state, 1 / 60, if car.on then car.throttle else 0, 0, false, tune)
+		for _, s in made do
+			if s.IsPlaying and not s.dead then
+				s.TimePosition += s.PlaybackSpeed / 60
+				if s.TimePosition >= s.TimeLength then
+					s.IsPlaying, s.TimePosition = false, 0
+				end
+			end
+		end
+		local before = {}
+		for k, s in made do
+			before[k] = s.Volume
+		end
 		for _, fn in beats do
 			fn(1 / 60)
 		end
+		-- The biggest one-frame volume step any voice took (a step is what clicks), as a share of
+		-- the voice's own loudest.
+		for k, s in made do
+			jumps[s.Name] = math.max(jumps[s.Name] or 0, math.abs(s.Volume - (before[k] or 0)))
+			loudest[s.Name] = math.max(loudest[s.Name] or 0, s.Volume)
+			if s.IsPlaying and before[k] == 0 and s.Volume > 0 then
+				starts[s.Name] = math.max(starts[s.Name] or 0, s.Volume)
+			end
+		end
 		t += 1 / 60
-		if i % 12 == 0 then
+		if i % (if QUIET then 600 else 12) == 0 then
 			local parts = {}
 			for _, s in made do
 				if not s.dead and s.IsPlaying and s.Volume > 0.0005 then
@@ -104,3 +131,19 @@ run("brake to a stop", 3)
 car.throttle = 0
 car.on = false
 run("out of the car", 2)
+car.on = true
+car.throttle = 0.35
+QUIET = true
+run("cruising for three minutes (hand-overs)", 180)
+car.throttle = 0
+car.on = false
+run("out again", 2)
+print("-- biggest one-frame volume step / loudest, and the first volume a voice starts at:")
+local names = {}
+for n in loudest do
+	table.insert(names, n)
+end
+table.sort(names)
+for _, n in names do
+	print(string.format("  %-22s step %.4f of %.4f (%.1f%%)  starts at %.4f", n, jumps[n], loudest[n], 100 * jumps[n] / math.max(loudest[n], 1e-9), starts[n] or 0))
+end

@@ -102,36 +102,63 @@ return function(test)
 		assert(EngineNote.profileOf("compact", "ev").electric, "ev body is electric")
 	end)
 
-	test("engine sounds: every recording at a soft, playable volume", function()
+	test("engine sounds: long recordings only, at a soft, playable volume", function()
 		local function check(clip, target, what)
 			assert(type(clip.id) == "number" and clip.id > 0, `{what} id`)
 			local g = EngineSounds.gain(clip, target)
 			assert(g > 0 and g <= 10, `{what} gain {g}`)
-			assert(target <= -36, `{what} stays soft ({target})`)
+			assert(target <= -37, `{what} stays soft ({target})`)
 		end
 		for name, e in EngineSounds.ENGINES do
-			assert(#e.ladder >= 1, name)
-			for i, clip in e.ladder do
-				check(clip, e.target, `{name} {clip.name}`)
-				if i > 1 then
-					assert(clip.rpm > e.ladder[i - 1].rpm, `{name} ladder climbs`)
+			check(e.low, e.target, `{name} {e.low.name}`)
+			if e.high then
+				check(e.high, e.target, `{name} {e.high.name}`)
+			end
+			if name ~= "electric" then
+				for _, clip in { e.low, e.high } do
+					assert((clip.length or 0) >= EngineSounds.MIN_LENGTH, `{name}: {clip.name} is short`)
 				end
 			end
+			assert(e.pitch[1] >= EngineSounds.PITCH_MIN and e.pitch[2] <= EngineSounds.PITCH_MAX and e.pitch[1] < e.pitch[2], `{name} pitch range`)
 		end
-		for _, k in { "ROLL", "GRAVEL", "WIND", "SKID", "SHIFT" } do
+		for _, k in { "ROLL", "GRAVEL", "WIND", "SKID" } do
 			check(EngineSounds[k], EngineSounds[k].target, k)
 		end
+		assert(EngineSounds.SHIFT == nil, "no gear-change clunk")
 	end)
 
-	test("engine sounds: the two loops either side of the revs play", function()
-		local ladder = EngineSounds.ENGINES.offroad.ladder
-		local a, b, t = EngineSounds.rungs(ladder, 2500)
-		assert(ladder[a].rpm == 2000 and ladder[b].rpm == 3000 and math.abs(t - 0.5) < 1e-6, "2500 between 2000 and 3000")
-		local a1, _, t1 = EngineSounds.rungs(ladder, 500)
-		assert(a1 == 1 and t1 == 0, "under the ladder: the lowest")
-		local _, b2, t2 = EngineSounds.rungs(ladder, 9000)
-		assert(b2 == #ladder and t2 == 1, "over it: the highest")
-		assert(EngineSounds.pitch(1500, 1500) == 1, "own rpm, own pitch")
-		assert(EngineSounds.pitch(100000, 1500) == EngineSounds.PITCH_MAX, "pitch held")
+	test("engine sounds: pitch follows the revs gently, cross-fades keep the power", function()
+		local e = EngineSounds.ENGINES.sport
+		assert(math.abs(EngineSounds.pitch(e, 0) - e.pitch[1]) < 1e-6 and math.abs(EngineSounds.pitch(e, 1) - e.pitch[2]) < 1e-6, "ends")
+		local last = 0
+		for r = 0, 1, 0.05 do
+			local p = EngineSounds.pitch(e, r)
+			assert(p >= last, "climbs")
+			last = p
+		end
+		for t = 0, 1, 0.1 do
+			local a, b = EngineSounds.crossfade(t)
+			assert(math.abs(a * a + b * b - 1) < 1e-6, "equal power")
+		end
+		assert(EngineSounds.seam(5.4) < 2 and EngineSounds.seam(90) == EngineSounds.SEAM, "seams")
+	end)
+
+	test("engine: a shift glides the revs down, never snaps them", function()
+		for _, class in { "compact", "sport", "super" } do
+			local p = EngineNote.PROFILES[class]
+			local tune = CarFeel.tune(120)
+			local car, s = CarFeel.new(), EngineNote.new(p)
+			local worst = 0
+			for _ = 1, 60 * 15 do
+				car = CarFeel.step(car, 1 / 60, 1, 0, false, tune)
+				local before = s.rpm
+				s = EngineNote.step(s, p, 1 / 60, car.speed, tune.top, 1)
+				if s.rpm < before then
+					worst = math.max(worst, EngineNote.rev(p, before) - EngineNote.rev(p, s.rpm))
+				end
+			end
+			-- (A sixtieth of a second never takes more than a quarter of the rev range off.)
+			assert(worst < 0.25, `{class}: revs fell {worst} in one frame`)
+		end
 	end)
 end
