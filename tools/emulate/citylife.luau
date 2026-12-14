@@ -187,7 +187,7 @@ for k = 1, steps do
 			local a, b = list[q - 1], list[q]
 			local passing = ((a.call or 0) > 0 and (b.yield or 0) > 0.5) or ((b.call or 0) > 0 and (a.yield or 0) > 0.5)
 			if list[q].s - list[q - 1].s < 9 and not passing then
-				problem(`two cars on top of each other in {key}: {math.floor(list[q - 1].s)} / {math.floor(list[q].s)}`)
+				problem(`two cars on top of each other in {key}: {math.floor(list[q - 1].s)} / {math.floor(list[q].s)} ({a.uid} v{math.floor(a.v)} y{a.yield or 0} c{a.call or 0} k{a.kerb or 0} / {b.uid} v{math.floor(b.v)} y{b.yield or 0} c{b.call or 0} k{b.kerb or 0}) t{k}`)
 			end
 		end
 	end

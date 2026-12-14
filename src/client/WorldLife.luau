@@ -34,6 +34,8 @@ local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Crashes = require(script.Parent:WaitForChild("Crashes"))
 local ServiceFleet = require(Shared:WaitForChild("ServiceFleet")) :: any
 local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
+local Emergency = require(script.Parent:WaitForChild("Emergency"))
+local CityServices = require(Shared:WaitForChild("CityServices")) :: any
 
 -- Leaves for the season the models were made in (Catalog.SEASON), like the countryside's trees.
 local LEAVES: { [string]: { string } } = {
@@ -118,9 +120,37 @@ type Car = {
 	siren: number?,
 	-- 0..1: pulled over for an emergency vehicle coming up behind.
 	yield: number?,
+	-- Sent to an emergency (client/Emergency): where to, and how it's getting on. kerb (0..1): how
+	-- far it's pulled in to the kerb, parking there and easing back out after.
+	job: Job?,
+	kerb: number?,
+	waitTurn: number?, -- seconds it's waited in a crossing to turn
 }
 
+-- An emergency vehicle's call: the street the call's on (along, line) and where on it (s); it
+-- parks `short` studs before that, then reports in.
+type Job = {
+	call: Emergency.Call,
+	along: "x" | "z",
+	line: number,
+	s: number,
+	short: number,
+	parked: boolean,
+	reported: boolean,
+	fx: { Instance }, -- its water spray (the fire engine), cleared when it leaves
+}
+
+-- Where a job's call is along `axis` (net frame).
+local function goalOn(j: Job, axis: "x" | "z"): number
+	return if j.along == axis then j.s else j.line
+end
+
+local function sign(v: number): number
+	return if v < 0 then -1 else 1
+end
+
 local cars: { Car } = {}
+local route: (c: Car, at: number) -> number
 -- The road grid between the plots and every net the traffic drives (set by attach).
 local theGrid: Grid? = nil
 local nets: { Net } = {}
@@ -130,6 +160,8 @@ local byUid: { [string]: Car } = {}
 local wrecks: { Vector3 } = {}
 -- People out on a city's road (client/CityLife), whom cars stop for as they do for the player.
 WorldLife.walkers = {} :: { Vector3 }
+-- People knocked down (client/CityLife): nobody drives over them.
+WorldLife.downs = {} :: { Vector3 }
 
 -- Phones and low graphics settings (client/Detail): fewer of them.
 local function phone(): boolean
@@ -231,7 +263,8 @@ local function poseOf(c: Car): CFrame
 	local n = c.net
 	local fx, fz = if c.along == "x" then c.dir else 0, if c.along == "z" then c.dir else 0
 	-- Right of a car facing (fx, fz) is (-fz, fx).
-	local lane = n.lane + (c.yield or 0) * ServiceFleet.PULL - (if (c.call or 0) > 0 then ServiceFleet.CENTRE else 0)
+	local centre = if (c.call or 0) > 0 then ServiceFleet.CENTRE * (1 - (c.kerb or 0)) else 0
+	local lane = n.lane + ((c.yield or 0) + (c.kerb or 0)) * ServiceFleet.PULL - centre
 	local x = (if c.along == "x" then c.s else c.line) - fz * lane
 	local z = (if c.along == "z" then c.s else c.line) + fx * lane
 	local y = heightAt(n, x, z)
@@ -412,7 +445,9 @@ local function serviceStep(dt: number, eye: Vector3, now: number)
 		if not flash then
 			continue
 		end
-		if (c.call or 0) > 0 then
+		if c.job then
+			c.call = 1 -- (out on its emergency till it's over)
+		elseif (c.call or 0) > 0 then
 			c.call = math.max(0, (c.call :: number) - dt)
 			if c.call == 0 then
 				c.nextCall = callRng:NextNumber(ServiceFleet.CALL_EVERY[1], ServiceFleet.CALL_EVERY[2])
@@ -434,7 +469,7 @@ local function serviceStep(dt: number, eye: Vector3, now: number)
 			b.Transparency = if lb then 0 else 1
 			(b:FindFirstChildOfClass("PointLight") :: PointLight).Enabled = lb
 		end
-		if on then
+		if on and not (c.job and c.job.parked) then
 			table.insert(onCall, c)
 			if now >= (c.siren or 0) and (a.CFrame.Position - eye).Magnitude < ServiceFleet.SIREN_RANGE then
 				Sfx.play("arcade-siren", { at = a, volume = 0.55 })
@@ -444,11 +479,12 @@ local function serviceStep(dt: number, eye: Vector3, now: number)
 	end
 	for _, c in cars do
 		local want = 0
-		if (c.call or 0) == 0 and not c.taken then
+		if (c.call or 0) == 0 and not c.taken and not c.job then
 			for _, e in onCall do
 				if e.net == c.net and e.along == c.along and e.line == c.line and e.dir == c.dir then
+					-- (Ahead of it, or still alongside: it stays pulled over till it's by.)
 					local d = (c.s - e.s) * c.dir
-					if d > 0 and d < ServiceFleet.YIELD then
+					if d > -12 and d < ServiceFleet.YIELD then
 						want = 1
 					end
 				end
@@ -458,6 +494,321 @@ local function serviceStep(dt: number, eye: Vector3, now: number)
 		if want > 0 or y > 0 then
 			y += math.clamp(want - y, -dt * 0.6, dt * 1.6)
 			c.yield = if y > 1e-3 then y else nil
+		end
+	end
+end
+
+---------------------------------------------------------------------------------------------------
+-- Emergencies (client/Emergency): the ambulance to someone knocked down, the police car and the
+-- fire engine to a wreck, from their stations by Meridian's square (shared/CityServices).
+
+local MAX_TRIP = 2600 -- studs (block by block) from its station a vehicle drives; further, it
+-- comes in from out of sight on the way from there instead
+local FROM_AWAY = 1300 -- (that far from the call)
+local UNITS = {
+	hurt = { { model = "svc:ambulance", station = "hospital" } },
+	crash = { { model = "svc:police", station = "police" }, { model = "fireline", station = "firehouse" } },
+}
+
+-- Each station's door on the street, in world space.
+local stations: { [string]: Vector3 }? = nil
+local function stationAt(id: string): Vector3?
+	if not stations then
+		local out = {}
+		for _, b in CityServices.buildings() do
+			local fx, fz = math.sin(b.yaw), math.cos(b.yaw)
+			out[b.id] = Vector3.new(b.x + fx * (b.d / 2 + 12), Metro.Y, b.z + fz * (b.d / 2 + 12))
+		end
+		stations = out
+	end
+	return (stations :: any)[id]
+end
+
+-- The city net a world point is in, if any.
+local function cityAt(p: Vector3): Net?
+	for _, n in nets do
+		if n.district then
+			local q = n.frame:PointToObjectSpace(p)
+			if q.X > n.xs[1] - 150 and q.X < n.xs[#n.xs] + 150 and q.Z > n.zs[1] - 150 and q.Z < n.zs[#n.zs] + 150 then
+				return n
+			end
+			if n.ends[`z0`] and math.abs(q.X) < 150 and q.Z > n.ends[`z0`][1] and q.Z < n.zs[1] then
+				return n -- (Meridian's highway)
+			end
+		end
+	end
+	return nil
+end
+
+-- The nearest point on a net's roads to q (net frame): the road (along, line) and where on it.
+local function roadPoint(n: Net, q: Vector3): ("x" | "z", number, number)
+	local best, ba, bl, bs = math.huge, "x" :: "x" | "z", 0, 0
+	for _, along in { "x", "z" } :: { "x" | "z" } do
+		local s = if along == "x" then q.X else q.Z
+		local across = if along == "x" then q.Z else q.X
+		for _, l in roadsOf(n, along) do
+			local lo, hi = span(n, along, l)
+			local at = math.clamp(s, lo + 30, hi - 30)
+			local d = math.abs(across - l) + math.abs(at - s)
+			if d < best then
+				best, ba, bl, bs = d, along, l, at
+			end
+		end
+	end
+	return ba, bl, bs
+end
+
+-- Sends a car of `model` from `station` to a call on net n (parking `short` before it). False if
+-- there's none.
+local function dispatch(model: string, station: string, call: Emergency.Call, n: Net, short: number, eye: Vector3): boolean
+	local c: Car? = nil
+	for _, o in cars do
+		if o.service and not o.taken and not o.job and o.model:GetAttribute("Model") == model then
+			c = o
+			break
+		end
+	end
+	if not c then
+		return false
+	end
+	local car = c :: Car
+	local gq = n.frame:PointToObjectSpace(call.pos)
+	local ga, gl, gs = roadPoint(n, gq)
+	local job: Job = { call = call, along = ga, line = gl, s = gs, short = short, parked = false, reported = false, fx = {} }
+	-- Out of its station's door, if that's in this city and not too far; else in from out of
+	-- sight, on the way from there.
+	local from = stationAt(station)
+	local sq: Vector3? = nil
+	if from and cityAt(from) == n then
+		local q = n.frame:PointToObjectSpace(from)
+		if math.abs(q.X - gq.X) + math.abs(q.Z - gq.Z) <= MAX_TRIP then
+			sq = q
+		end
+	end
+	if not sq then
+		-- Along whichever way (of the four) is toward the station (or, without one here, away
+		-- from the camera), FROM_AWAY out.
+		local toward = if from and cityAt(from) == n then n.frame:PointToObjectSpace(from) - gq else gq - n.frame:PointToObjectSpace(eye)
+		local dx, dz = toward.X, toward.Z
+		local off = if math.abs(dx) > math.abs(dz) then Vector3.new(sign(dx) * FROM_AWAY, 0, 0) else Vector3.new(0, 0, sign(dz) * FROM_AWAY)
+		local q = gq + off
+		q = Vector3.new(math.clamp(q.X, n.xs[1], n.xs[#n.xs]), 0, math.clamp(q.Z, n.zs[1], n.zs[#n.zs]))
+		sq = q
+	end
+	local along, line, s = roadPoint(n, sq :: Vector3)
+	-- Heading toward the call.
+	local dir = sign(goalOn(job, along) - s)
+	if along == ga and line == gl then
+		dir = sign(gs - s)
+	end
+	-- Not on top of a car already there.
+	for _ = 1, 6 do
+		local clear = true
+		for _, o in cars do
+			if o ~= car and o.net == n and o.along == along and o.line == line and math.abs(o.s - s) < GAP * 1.5 then
+				clear = false
+			end
+		end
+		if clear then
+			break
+		end
+		s -= dir * GAP * 1.5
+	end
+	Crashes.drop(car.uid)
+	car.net, car.along, car.line, car.s, car.dir = n, along, line, s, dir
+	car.v, car.idle, car.back = 0, 0, 0
+	car.hold, car.plan, car.turn, car.shown = nil, nil, 0, nil
+	car.yield, car.kerb, car.waitTurn = nil, nil, nil
+	car.job = job
+	car.call = 1
+	call.units[car.uid] = false
+	return true
+end
+
+-- A vehicle's done with its call: off it drives, back to its rounds.
+local function leave(c: Car)
+	local job = c.job
+	if not job then
+		return
+	end
+	for _, x in job.fx do
+		x:Destroy()
+	end
+	Emergency.release(job.call, c.uid)
+	c.job = nil
+	c.waitTurn = nil
+	c.call = 0
+	c.nextCall = callRng:NextNumber(ServiceFleet.CALL_EVERY[1], ServiceFleet.CALL_EVERY[2])
+	c.plan, c.turn = nil, 0
+end
+
+-- The fire engine's hose on a wreck: a spray of water from its side toward it.
+local function spray(c: Car, at: Vector3): { Instance }
+	local from = (c.shown or poseOf(c)) * CFrame.new(0, 6, 0)
+	local p = Instance.new("Part")
+	p.Name = "Hose"
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Transparency = 1
+	p.Size = Vector3.new(0.4, 0.4, 0.4)
+	local to = at + Vector3.new(0, 2, 0)
+	local flat = Vector3.new(to.X - from.Position.X, 0, to.Z - from.Position.Z)
+	local dist = math.max(4, flat.Magnitude)
+	-- Aimed up a little, so the water arcs down onto it.
+	p.CFrame = CFrame.lookAt(from.Position, from.Position + flat.Unit * dist + Vector3.new(0, dist * 0.35, 0))
+	p.Parent = workspace
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	e.Color = ColorSequence.new(Color3.fromHex("#dff4ff"), Color3.fromHex("#8fd3ff"))
+	e.LightEmission = 0.4
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1.4) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 0.9) })
+	e.EmissionDirection = Enum.NormalId.Front
+	e.SpreadAngle = Vector2.new(4, 4)
+	-- (Launched at atan(0.35) under gravity G, it comes down dist away.)
+	local G = 60
+	local angle = math.atan(0.35)
+	local speed = math.sqrt(dist * G / math.sin(2 * angle))
+	local flight = 2 * speed * math.sin(angle) / G
+	e.Speed = NumberRange.new(speed * 0.96, speed * 1.04)
+	e.Acceleration = Vector3.new(0, -G, 0)
+	e.Lifetime = NumberRange.new(flight, flight * 1.1)
+	e.Rate = 90
+	e.Parent = p
+	return { p }
+end
+
+-- A wreck's smoke, till the fire engine's put it out.
+local function smoke(model: Model): Instance
+	local a = Instance.new("Attachment")
+	a.Name = "WreckSmoke"
+	a.Position = Vector3.new(0, 4, 0)
+	a.Parent = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	e.Color = ColorSequence.new(Color3.fromHex("#8a8a8a"), Color3.fromHex("#d0d0d0"))
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 7) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
+	e.Speed = NumberRange.new(5, 8)
+	e.SpreadAngle = Vector2.new(15, 15)
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Lifetime = NumberRange.new(2, 3.2)
+	e.Rate = 12
+	e.RotSpeed = NumberRange.new(-30, 30)
+	e.Parent = a
+	return a
+end
+
+local smokes: { [number]: Instance } = {}
+
+-- Once a frame: new calls get their vehicles sent, vehicles that have got there report in, and
+-- vehicles whose call is over drive off.
+local function emergencyStep(dt: number, eye: Vector3, now: number)
+	Emergency.step(dt, eye, now)
+	for _, call in Emergency.calls() do
+		if call.sent or call.state ~= "waiting" then
+			continue
+		end
+		call.sent = true
+		local n = cityAt(call.pos)
+		local any = false
+		if n then
+			for _, u in UNITS[call.kind] do
+				-- (Parked short of it: the ambulance just behind the person; at a wreck the police
+				-- car behind it, and the fire engine behind that.)
+				-- (A wreck's first vehicle there parks just behind it; the next pulls up behind that.)
+				local short = if call.kind == "hurt" then 12 else 22
+				if dispatch(u.model, u.station, call, n, short, eye) then
+					any = true
+				end
+			end
+		end
+		if not any then
+			Emergency.finish(call, now)
+		elseif call.kind == "crash" and call.wreck then
+			local w = byUid[call.wreck]
+			if w then
+				smokes[call.id] = smoke(w.model)
+			end
+		end
+	end
+	-- A wreck still sliding: the call's where it ends up.
+	for _, call in Emergency.calls() do
+		local w = if call.wreck and call.state ~= "done" then byUid[call.wreck] else nil
+		if w and w.shown then
+			call.pos = (w.shown :: CFrame).Position
+		end
+	end
+	for _, c in cars do
+		local job = c.job
+		if not job then
+			continue
+		end
+		local call = job.call
+		if not job.parked and call.kind == "crash" then
+			local ga, gl, gs = roadPoint(c.net, c.net.frame:PointToObjectSpace(call.pos))
+			if ga ~= job.along or gl ~= job.line or math.abs(gs - job.s) > 4 then
+				job.along, job.line, job.s = ga, gl, gs
+				c.plan, c.turn = nil, 0
+			end
+		end
+		if call.state == "done" then
+			leave(c)
+			continue
+		end
+		if job.parked and not job.reported then
+			job.reported = true
+			call.units[c.uid] = true
+			local at = c.shown or poseOf(c)
+			if call.kind == "hurt" then
+				-- Its back doors, for the paramedic.
+				local _, size = c.model:GetBoundingBox()
+				call.rear = (at * CFrame.new(0, 0, -(size.Z / 2 + 2.5))).Position
+				call.state = "there"
+			elseif c.model:GetAttribute("Model") == "fireline" then
+				-- The hose on the wreck, and the smoke dies away.
+				for _, x in spray(c, call.pos) do
+					table.insert(job.fx, x)
+				end
+				local sm = smokes[call.id]
+				local e = sm and sm:FindFirstChildOfClass("ParticleEmitter")
+				if e then
+					e.Rate = 3
+				end
+			end
+		end
+		if call.kind == "crash" and call.state == "waiting" then
+			local all = true
+			for _, there in call.units do
+				all = all and there
+			end
+			if all then
+				call.state = "there"
+				call.clearAt = now + 8
+			end
+		end
+		if call.kind == "crash" and call.state == "there" and now >= (call.clearAt or math.huge) then
+			-- Hosed down and the scene cleared: the wreck's driver carries on, and so do they.
+			local sm = smokes[call.id]
+			if sm then
+				sm:Destroy()
+				smokes[call.id] = nil
+			end
+			Emergency.finish(call, now)
+		end
+	end
+	for id, sm in smokes do
+		local live = false
+		for _, call in Emergency.calls() do
+			if call.id == id and call.state ~= "done" then
+				live = true
+			end
+		end
+		if not live then
+			sm:Destroy()
+			smokes[id] = nil
 		end
 	end
 end
@@ -592,6 +943,9 @@ local function clearAhead(c: Car, me: Vector3?): number
 	for _, p in wrecks do
 		check(p, 8)
 	end
+	for _, p in WorldLife.downs do
+		check(p, 6)
+	end
 	if c.net.district then
 		for _, p in WorldLife.walkers do
 			-- (Someone right by the car waits for it instead: client/CityLife.)
@@ -602,6 +956,34 @@ local function clearAhead(c: Car, me: Vector3?): number
 		end
 	end
 	return best
+end
+
+-- Whether the crossing ahead of c (on its road, at `at` along it) is clear of the cross traffic:
+-- nobody in it or about to pull into it.
+local function crossingClear(c: Car, at: number): boolean
+	for _, o in cars do
+		if o ~= c and not o.taken and o.net == c.net and o.along ~= c.along and math.abs(o.line - at) < 1 then
+			local gap = (c.line - o.s) * o.dir -- how far it is short of the crossing
+			if (gap > -16 and gap < 22) or (gap >= 22 and gap < 30 + o.v * 1.2 and o.v > 4) then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- Whether an emergency vehicle is going over (or right at) the crossing of the road along `along`
+-- on `line` and the road across it at `at`.
+local function emergencyAt(n: Net, along: "x" | "z", at: number, line: number): boolean
+	for _, o in cars do
+		if o.job and o.net == n and o.along ~= along and math.abs(o.line - at) < 1 then
+			local gap = (line - o.s) * o.dir
+			if gap > -18 and gap < 70 then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 -- The light at the next crossing ahead, if it has lights and the car should stop for it: how far
@@ -631,6 +1013,19 @@ local function stopForLight(c: Car, now: number): number?
 	local cz = if c.along == "x" then c.line else nextLine
 	if not CityStreets.litAt(d, cx, cz) then
 		return nil
+	end
+	if c.job then
+		-- On its way to an emergency: through a red, once the crossing's clear.
+		if crossingClear(c, nextLine) then
+			c.hold = nil
+			return nil
+		end
+		c.hold = `{cx},{cz}`
+		return math.max(0, before)
+	end
+	if emergencyAt(n, c.along, nextLine, c.line) then
+		-- An emergency vehicle going over: everyone else waits, green or not.
+		return math.max(0, before)
 	end
 	local t = CityStreets.phase(cx, cz, now)
 	local light = CityStreets.light(c.along, t)
@@ -680,7 +1075,7 @@ local function turnOnto(c: Car, line: number, s: number, dir: number): boolean
 	if not laneClear(c, n, along, line, way, at) then
 		return false
 	end
-	if n.district and #WorldLife.walkers > 0 then
+	if n.district and #WorldLife.walkers > 0 and not c.job then
 		-- Not round the corner into people on the zebra there: straight on instead.
 		local wx = if along == "x" then at else line
 		local wz = if along == "x" then line else at
@@ -698,8 +1093,46 @@ local function turnOnto(c: Car, line: number, s: number, dir: number): boolean
 	return true
 end
 
+-- An emergency vehicle's way at the crossing ahead (at `at` along its road): 0 straight on, else
+-- the way to head along the road across. It heads for the call's street block by block: on along
+-- its road to the crossing nearest the call, turning there toward it (and round the block if it's
+-- gone past).
+route = function(c: Car, at: number): number
+	local j = c.job :: Job
+	local n = c.net
+	local A = c.along
+	if j.along == A and math.abs(j.line - c.line) < 1 then
+		-- On the call's street: on to it, or round the block if it's behind.
+		return if (j.s - c.s) * c.dir > 0 then 0 else 1
+	end
+	local ga = goalOn(j, A)
+	local gb = goalOn(j, other(A))
+	local nearest = nearestOf(crossesOf(n, A), ga)
+	if math.abs(at - nearest) < 1 or (nearest - at) * c.dir < 0 then
+		-- The crossing nearest the call (or past it): turn toward it.
+		return sign(gb - c.line)
+	end
+	return 0
+end
+
 local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: number)
 	local n = c.net
+	if c.waitTurn then
+		-- Waiting in a crossing to turn (an emergency vehicle): again, or on straight after a while.
+		local l = c.plan :: number
+		if c.job and turnOnto(c, nearestOf(roadsOf(n, other(c.along)), l), c.line, c.turn) then
+			c.waitTurn = nil
+			return
+		end
+		c.waitTurn = (c.waitTurn :: number) + dt
+		if not c.job or (c.waitTurn :: number) > 3 then
+			c.waitTurn = nil
+			c.plan, c.turn = nil, 0
+		else
+			c.v = 0
+			return
+		end
+	end
 	local room = clearAhead(c, me)
 	-- The next crossing: decided on as it comes up, whether to turn there (and slow down for it).
 	local nextLine, ahead = nil :: number?, math.huge
@@ -711,7 +1144,11 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 	end
 	if nextLine ~= c.plan then
 		c.plan = nextLine
-		c.turn = if nextLine and rng:NextNumber() < 0.35 then (if rng:NextNumber() < 0.5 then 1 else -1) else 0
+		if c.job then
+			c.turn = if nextLine then route(c, nextLine) else 0
+		else
+			c.turn = if nextLine and rng:NextNumber() < 0.35 then (if rng:NextNumber() < 0.5 then 1 else -1) else 0
+		end
 	end
 	if c.turn ~= 0 and ahead < 90 then
 		-- Round the corner at a walking pace or so: easing down to it on the way in.
@@ -724,6 +1161,54 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 		-- (A stud short of the line, and as hard on the brakes as stopping there takes.)
 		room = math.min(room, math.max(0, red - 1) + GAP)
 		brake = math.clamp(c.v * c.v / (2 * math.max(red - 1, 0.5)) * 1.25, 90, 220)
+	end
+	-- Sent to an emergency: easing in to the kerb and stopping short of it, once on its street.
+	local job = c.job
+	if job then
+		if job.parked then
+			room = GAP
+		elseif job.along == c.along and job.line == c.line then
+			-- (Never in a crossing: short of it instead.)
+			local park = job.s - c.dir * job.short
+			for _, l in crossesOf(n, c.along) do
+				if math.abs(park - l) < 26 then
+					park = l - c.dir * 28
+				end
+			end
+			local togo = (park - c.s) * c.dir
+			if togo > -3 then
+				room = math.min(room, math.max(0, togo) + GAP)
+				c.kerb = math.clamp(1 - togo / 70, c.kerb or 0, 1)
+				if togo < 3 and c.v < 2 then
+					job.parked = true
+					c.v = 0
+				end
+			end
+			if not job.parked and c.v < 2 then
+				-- Pulled up behind another vehicle already parked at the same call: here's as good.
+				for _, o in cars do
+					if o ~= c and o.job and o.job.call == job.call and o.job.parked and o.along == c.along and o.line == c.line and o.dir == c.dir then
+						local gap = (o.s - c.s) * c.dir
+						if gap > 0 and gap < GAP + 14 then
+							job.parked = true
+							c.v = 0
+						end
+					end
+				end
+			end
+		end
+		if not job.parked and c.v < 2 then
+			-- Stopped right by the call (held up by the other vehicles there, say): here's as good.
+			local here = poseOf(c).Position
+			if Vector2.new(here.X - job.call.pos.X, here.Z - job.call.pos.Z).Magnitude < 70 then
+				job.parked = true
+				c.waitTurn = nil
+			end
+		end
+	elseif (c.kerb or 0) > 0 then
+		-- Pulling back out after a call.
+		local k = (c.kerb :: number) - dt * 0.6
+		c.kerb = if k > 0 then k else nil
 	end
 	-- The speed it can go and still keep its distance: the gap grows with speed.
 	local cruise = if (c.call or 0) > 0 then c.cruise * ServiceFleet.RUSH else c.cruise
@@ -751,7 +1236,12 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 		end
 		local at = if c.dir < 0 then lo else hi
 		local road = nearestOf(roadsOf(n, other(c.along)), at)
-		if not turnOnto(c, road, c.line, if rng:NextNumber() < 0.5 then 1 else -1) then
+		local way = if rng:NextNumber() < 0.5 then 1 else -1
+		if c.job then
+			-- (Toward the call.)
+			way = if goalOn(c.job, other(c.along)) < c.line then -1 else 1
+		end
+		if not turnOnto(c, road, c.line, way) then
 			-- No room to turn out yet: it waits at the end of the road.
 			c.s = if c.dir < 0 then lo + 10 else hi - 10
 			c.v = 0
@@ -765,7 +1255,12 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 			local turn = c.turn
 			c.plan, c.turn = nil, 0
 			if turn ~= 0 then
-				turnOnto(c, nearestOf(roadsOf(n, other(c.along)), l), c.line, turn)
+				if not turnOnto(c, nearestOf(roadsOf(n, other(c.along)), l), c.line, turn) and c.job then
+					-- On its way to an emergency, it waits in the crossing to turn (a moment).
+					c.s, c.v = l, 0
+					c.plan, c.turn = l, turn
+					c.waitTurn = 0
+				end
 			end
 			break
 		end
@@ -821,7 +1316,7 @@ local function buildNets(g: Grid): { Net }
 	end
 	-- Off the highway's end at Highvale's outer crossing, onto one of its two outer streets.
 	meridian.exit = function(c: Car, rng: Random): boolean
-		if c.along ~= "z" or c.line ~= 0 or c.dir > 0 then
+		if c.job or c.along ~= "z" or c.line ~= 0 or c.dir > 0 then
 			return false
 		end
 		local along: "x" | "z" = if rng:NextNumber() < 0.5 then "x" else "z"
@@ -837,7 +1332,7 @@ local function buildNets(g: Grid): { Net }
 	-- And from that crossing, now and then, up the highway to the city.
 	highvale.exit = function(c: Car, rng: Random): boolean
 		local lines = roadsOf(highvale, c.along)
-		if c.dir > 0 or c.line ~= lines[1] or rng:NextNumber() < 0.4 then
+		if c.job or c.dir > 0 or c.line ~= lines[1] or rng:NextNumber() < 0.4 then
 			return false
 		end
 		if not laneClear(c, meridian, "z", 0, 1, hwFrom + 12) then
@@ -1253,12 +1748,17 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 		end
 		local now = workspace:GetServerTimeNow()
 		wrecks = Crashes.spots()
+		emergencyStep(dt, eye, now)
 		serviceStep(rawDt, eye, now)
 		for _, c in cars do
 			if c.taken then
 				continue
 			end
 			if board then
+				if c.job then
+					Emergency.finish(c.job.call, now)
+					leave(c)
+				end
 				if not c.away then
 					c.away = true
 					c.shown = nil
@@ -1296,6 +1796,14 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 				end
 			end
 			if (pose.Position - eye).Magnitude > c.net.shown then
+				if c.job then
+					-- On its way to an emergency: out of sight, it drives on all the same.
+					if c.shown then
+						c.shown = nil
+						c.model:PivotTo(HIDDEN)
+					end
+					continue
+				end
 				away()
 				continue
 			end

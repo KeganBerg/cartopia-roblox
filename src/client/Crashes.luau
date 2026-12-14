@@ -28,6 +28,7 @@ local RunService = game:GetService("RunService")
 local Crash = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Crash"))
 local CarDrive = require(script.Parent:WaitForChild("CarDrive")) :: any
 local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
+local Emergency = require(script.Parent:WaitForChild("Emergency"))
 
 local Crashes = {}
 
@@ -367,6 +368,7 @@ local function prepare(dt: number)
 			if isMe then
 				takeHit(before, d.body, hit, back, nil)
 				felt(closing)
+				Emergency.crash(key, k.pos, closing, workspace:GetServerTimeNow())
 			end
 			kb = knockBox(k)
 		end
@@ -380,6 +382,17 @@ local function prepare(dt: number)
 			knocked[key] = nil
 		end
 	end
+end
+
+-- This player's car this frame, if they're driving: where its middle is, its velocity, and its
+-- footprint (for client/CityLife: people it runs into).
+function Crashes.mine(dt: number): (Vector3?, Vector3?, Crash.Box?)
+	prepare(dt)
+	local m = me
+	if not m then
+		return nil, nil, nil
+	end
+	return m.at, Vector3.new(m.body.vx, 0, m.body.vz), m.box
 end
 
 -- Whether a traffic car is knocked out of its lane just now (its lane should hold its place).
@@ -419,7 +432,9 @@ function Crashes.car(key: string, model: Model, at: CFrame, home: CFrame, dt: nu
 	prepare(dt)
 	local k = knocked[key]
 	if k then
-		if k.rest > RECOVER then
+		-- (A wreck the police and fire engine are coming to stays where it lies till they're done:
+		-- client/Emergency.)
+		if k.rest > RECOVER and not Emergency.holding(key) then
 			local away = (k.pos - home.Position).Magnitude
 			if away <= BACK_MAX then
 				-- Its driver pulls back into the lane.
@@ -487,6 +502,8 @@ function Crashes.car(key: string, model: Model, at: CFrame, home: CFrame, dt: nu
 			takeHit(before, mine.body, hit, back, nil)
 			felt(closing)
 			knock(key, model, s, at, body, closing, hit, on)
+			-- Rammed hard: the police and the fire engine are called out to it.
+			Emergency.crash(key, at.Position, closing, workspace:GetServerTimeNow())
 			return drawn(knocked[key]), false
 		end
 	end
