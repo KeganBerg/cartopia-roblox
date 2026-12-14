@@ -9,7 +9,8 @@
 --   2  each gorge's end at the Farm Loop (4): left or right, the shorter way round to each place
 --   3  each place's turn off the Farm Loop (2 each way in): which side its road leaves on
 --   4  Downtown Highvale's streets (6): from both avenues in, the way to the highway out
---   5  the highway (2): out to Meridian City, and back to Highvale and the Hub
+--   5  the highway (2): out to Meridian City, and back to Highvale and the Hub (both before the
+--      suburbs' slip roads)
 -- Secrets get no signs.
 --
 -- Plain arithmetic (shared/Landscape's roads), so the tests and preview tools can use it;
@@ -251,10 +252,13 @@ function Signposts.all(): { Sign }
 		end
 	end
 
-	-- 5: the highway, out (just past Highvale) and back (just out of Meridian).
+	-- 5: the highway, out (just past Highvale) and back (before the slip roads, heading home).
 	do
 		local deck = Metro.HIGHWAY_HALF
-		local v0 = Metro.HIGHWAY_FROM + 140
+		-- (Clear of the suburbs' SUBURBS EXIT gantry at EXIT_FROM - 70 and the slip roads past
+		-- EXIT_FROM, where the deck's sides are open: shared/Metro.)
+		local exitFrom = Metro.EXIT_FROM or (Metro.HIGHWAY_FROM + 230)
+		local v0 = Metro.HIGHWAY_FROM + 60
 		local x0, z0 = Metro.toWorld(0, v0)
 		local x1, z1 = Metro.toWorld(0, v0 + 10)
 		local odx, odz = (x1 - x0) / 10, (z1 - z0) / 10
@@ -269,7 +273,7 @@ function Signposts.all(): { Sign }
 			hs.deck = true
 			table.insert(out, hs)
 		end
-		local v1 = Metro.V0 - 190
+		local v1 = exitFrom - 35
 		local bx, bz = Metro.toWorld(0, v1)
 		local back = sign(bx, Metro.highwayY(v1), bz, -odx, -odz, deck, {
 			{ icon = "🏬", text = "Downtown Highvale", arrow = 0 },
