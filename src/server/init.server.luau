@@ -645,6 +645,11 @@ do
 end
 -- Time trials on the world's roads (server/Trials): start gates, checkpoints, best-time boards.
 local trials = Trials.start(remotes, world, World.PITCH)
+-- Road signs pointing the way out to the new places: Highvale, Meridian City, the Raceway
+-- (server/Signposts, shared/Signposts).
+pcall(function()
+	(require(script.Signposts) :: any).start(world)
+end)
 -- The Cartopia Raceway out in the farmland's +x/+z corner (server/Raceway, shared/Raceway): its
 -- start gantry, Best Lap board and podium, free lap times, and getting there (the Hub's gate, the
 -- travel buttons, the Grand Prix's GO). placeInCar is set once driving is defined, below.
@@ -3224,6 +3229,27 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				at = CFrame.lookAt(Vector3.new(0, 5, 110), Vector3.new(0, 5, 0))
 			end
 			character:PivotTo(at)
+			return true, nil
+		elseif op == "place" and type(arg) == "string" and #arg <= 32 then
+			-- To one of the places out past the towns (Warp menu's Places, shared/Places): in their
+			-- car on the road in, facing the way in.
+			if not slotOf(player) then
+				return nil, "claim first"
+			end
+			local spot = (require(ReplicatedStorage.Shared:WaitForChild("Places")) :: any).spot(arg)
+			if not spot then
+				return nil, "no such place"
+			end
+			local t = os.clock()
+			local last = player:GetAttribute("PlaceTravelAt") :: number?
+			if last and t - last < 3 then
+				return nil, "too soon"
+			end
+			player:SetAttribute("PlaceTravelAt", t)
+			local at = Vector3.new(spot.x, spot.y, spot.z)
+			if not placeInCar(player, CFrame.lookAt(at, at + Vector3.new(spot.dx, 0, spot.dz))) then
+				return nil, "can't drive here"
+			end
 			return true, nil
 		elseif op == "drive" then
 			if not views[player] then
