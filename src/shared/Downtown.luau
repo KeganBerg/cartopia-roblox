@@ -34,6 +34,8 @@ local WALLS = { "#90a4ae", "#d7ccc8", "#a3b8a8", "#b0bec5", "#bcaaa4", "#9fb3c8"
 -- The shops' floor, in a spot's frame (the street's top is FarmProps.SINK, 0.6, up it).
 local FLOOR = 0.8
 Downtown.FLOOR = FLOOR
+-- Towers this tall get a lobby (lifts, desk, seats) in the middle unit of their first street side.
+local LOBBY_FROM = 140
 local SIDEWALK = 24 -- from a street's middle line to the edge of the lots
 local KERB = 14 -- from a street's middle line to its kerb (Landscape.ROAD_HALF)
 
@@ -49,7 +51,7 @@ local function building(w: number, d: number, h: number, seed: number, winter: b
 	local wall = WALLS[1 + math.floor(hash(seed, 1) * #WALLS)]
 	-- The street floor: walk-in shops on its street sides (shared/Storefront), the shops' floor a
 	-- little over the street (its top is SINK up this frame).
-	local lot = { w = w, d = d, seed = seed, faces = faces }
+	local lot = { w = w, d = d, seed = seed, faces = faces, lobby = h > LOBBY_FROM }
 	Storefront.floor(out, lot, FLOOR, darker(wall, 0.86), darker(wall, 0.7))
 	local base = FLOOR + Storefront.HEIGHT
 	-- The tower: windows all over (client/Farmland puts the window picture on "win" pieces), in one
@@ -276,7 +278,7 @@ local function crossing(lines: { number }, i: number, j: number, winter: boolean
 end
 
 -- Every spot downtown. Landscape: shared/Landscape; season: Catalog.SEASON.
-type DLot = { x: number, z: number, w: number, d: number, h: number, seed: number, faces: { { number } } }
+type DLot = { x: number, z: number, w: number, d: number, h: number, seed: number, faces: { { number } }, lobby: boolean? }
 type DBlock = { x: number, z: number, half: number, seed: number, park: boolean, lots: { DLot } }
 
 -- The blocks between the streets and the lots on each (in world x, z).
@@ -323,7 +325,7 @@ local function layout(Landscape: any): { DBlock }
 						table.insert(faces, f)
 					end
 				end
-				table.insert(block.lots, { x = cx + l[1], z = cz + l[2], w = l[3], d = l[4], h = h, seed = s, faces = faces })
+				table.insert(block.lots, { x = cx + l[1], z = cz + l[2], w = l[3], d = l[4], h = h, seed = s, faces = faces, lobby = h > LOBBY_FROM })
 			end
 		end
 	end

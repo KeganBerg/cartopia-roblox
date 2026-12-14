@@ -39,7 +39,10 @@ Interiors.KINDS = {
 	bank = { label = "BANK", awning = "#1b5e20", floor = "#e0e0e0", wall = "#eeeeee" },
 	pharmacy = { label = "PHARMACY", awning = "#00897b", floor = "#f5f5f5", wall = "#ffffff" },
 	gym = { label = "GYM", awning = "#b71c1c", floor = "#424242", wall = "#cfd8dc" },
+	-- (Not picked at random: each tall tower's lobby, shared/Storefront.)
+	lobby = { label = "LOBBY", awning = "#263238", floor = "#e6e1d8", wall = "#efeae2" },
 }
+-- The kinds a shop can be, picked by seed (lobby is placed, not picked).
 Interiors.ORDER = { "deli", "ramen", "boutique", "gallery", "bagels", "sushi", "juice", "vinyl", "shoes", "optics", "bistro", "games", "florist", "tea", "burgers", "books", "hotel", "bank", "pharmacy", "gym" }
 
 local HALF_PI = math.pi / 2
@@ -53,6 +56,10 @@ local function hash(a: number, b: number): number
 end
 
 -- A kind for a unit, from its seed.
+-- Every kind that can be built, the lobby too.
+Interiors.ALL = table.clone(Interiors.ORDER)
+table.insert(Interiors.ALL, "lobby")
+
 function Interiors.pick(seed: number): string
 	return Interiors.ORDER[1 + math.floor(hash(seed, 77) * #Interiors.ORDER)]
 end
@@ -1003,10 +1010,13 @@ local function fittings(kit: Kit, info: any)
 	end
 	-- (The sign hangs just inside the glass, to the right of the door, facing the street: its
 	-- front is turned to -b.)
-	local open = kit:box("OpenSign", W / 2 - 5, 7.4, 0.7, 3.4, 1.4, 0.15, "#ff1744", "Neon")
-	open.text = "OPEN"
-	open.tc = "#ffffff"
-	kit:box("OpenBack", W / 2 - 5, 7.3, 0.85, 3.8, 1.6, 0.1, "#212121")
+	-- (Not in a tower's lobby: it never shuts.)
+	if info.label ~= "LOBBY" then
+		local open = kit:box("OpenSign", W / 2 - 5, 7.4, 0.7, 3.4, 1.4, 0.15, "#ff1744", "Neon")
+		open.text = "OPEN"
+		open.tc = "#ffffff"
+		kit:box("OpenBack", W / 2 - 5, 7.3, 0.85, 3.8, 1.6, 0.1, "#212121")
+	end
 	-- A clock on the left wall, an extinguisher on the right one near the door.
 	kit:rod("Clock", -W / 2 + 0.55, 11.4, D / 2, 0.2, 1.8, "#fafafa")
 	kit:box("Hands", -W / 2 + 0.68, 11.4, D / 2, 0.05, 0.7, 0.12, "#212121")
@@ -1740,13 +1750,106 @@ do
 	end
 end
 
+
+-- A tall tower's lobby: a security desk, a bank of lifts with call buttons and floor lights,
+-- turnstiles before them, a waiting area with leather benches, the building's directory, a wall of
+-- letterboxes, a big painting, plants and a chandelier.
+FIT.lobby = function(kit)
+	local W, D = kit.W, kit.D
+	-- The runner from the door to the desk.
+	kit:box("Runner", 0, 0.08, 9, 5, 0.04, 14, "#263238", "Fabric")
+	-- The lifts on the back wall.
+	local lifts = math.clamp(math.floor((W - 6) / 6), 1, 4)
+	local span = lifts * 6
+	for i = 0, lifts - 1 do
+		local a = -span / 2 + 3 + i * 6
+		kit:box("LiftFrame", a, 0, D - 0.7, 4.8, 8.6, 0.4, "#b0bec5", "Metal")
+		kit:box("LiftDoor", a - 1.05, 0.1, D - 0.95, 2, 7.8, 0.12, "#cfd8dc", "Metal")
+		kit:box("LiftDoor", a + 1.05, 0.1, D - 0.95, 2, 7.8, 0.12, "#cfd8dc", "Metal")
+		kit:box("LiftLight", a, 9, D - 0.9, 2.2, 0.6, 0.1, if i % 2 == 0 then "#ffca28" else "#66bb6a", "Neon")
+		if i < lifts - 1 then
+			kit:box("CallPanel", a + 3, 3.6, D - 0.85, 0.5, 1.6, 0.1, "#90a4ae", "Metal")
+			kit:ball("CallButton", a + 3, 4.8, D - 0.95, 0.3, "#fff176", "Neon")
+			kit:ball("CallButton", a + 3, 4.2, D - 0.95, 0.3, "#fff176", "Neon")
+		end
+	end
+	-- Turnstiles across the way to the lifts, with gaps to walk through.
+	if W >= 30 then
+		local tb = D - 9
+		for i = -2, 2 do
+			local a = i * 4
+			kit:box("Turnstile", a, 0, tb, 0.8, 3.2, 2.6, "#455a64", "Metal", true)
+			kit:box("TurnstileTop", a, 3.2, tb, 0.9, 0.15, 2.7, "#90a4ae", "Metal")
+			kit:box("Reader", a, 3.35, tb - 0.6, 0.5, 0.1, 0.5, "#4fc3f7", "Neon")
+			if i < 2 then
+				kit:box("Flap", a + 1, 1.6, tb, 1.6, 1.4, 0.1, "#cfe6f2", "Glass").t = 0.5
+			end
+		end
+	end
+	-- The security desk to one side of the door, its screens and a lamp (an aisle 6 wide kept
+	-- clear down the middle to the lifts, even in a narrow lobby).
+	local da = math.min(-W / 2 + 7, -6.5)
+	kit:box("Desk", da, 0, 13, 7, 3.6, 2.4, "#3e2723", "Wood", true)
+	kit:box("DeskTop", da, 3.6, 13, 7.4, 0.3, 2.8, "#d7ccc8", "Marble")
+	for i = 0, 1 do
+		-- (Turned to the guard behind the desk.)
+		kit:box("Screen", da - 1.6 + i * 2.2, 3.9, 13.6, 1.8, 1.2, 0.15, "#263238", "Metal")
+		kit:box("ScreenGlow", da - 1.6 + i * 2.2, 4, 13.72, 1.6, 1, 0.05, "#80deea", "Neon")
+	end
+	kit:pole("LampStem", da + 2.8, 3.9, 12.8, 1.4, 0.15, "#c9a227", "Metal")
+	kit:pole("LampShade", da + 2.8, 5.3, 12.8, 0.6, 1, "#fff3c4", "Neon")
+	kit:box("Chair", da, 0, 15, 1.8, 2.2, 1.8, "#212121", "Leather", true)
+	kit:box("ChairBack", da, 2.2, 15.8, 1.8, 2, 0.3, "#212121", "Leather")
+	-- The waiting area: two benches face to face, a low table with magazines, a plant.
+	local wa = math.max(W / 2 - 7, 6.5)
+	for _, s in { -1, 1 } do
+		kit:box("Bench", wa, 0, 11 + s * 3, 7, 1.8, 2.2, "#5d4037", "Leather", true)
+		kit:box("BenchBack", wa, 1.8, 11 + s * 4, 7, 1.8, 0.5, "#5d4037", "Leather")
+	end
+	kit:box("LowTable", wa, 0, 11, 3.6, 1.3, 2, "#eceff1", "Marble", true)
+	kit:box("Magazines", wa - 0.6, 1.3, 11, 1.2, 0.15, 0.9, "#1e88e5")
+	kit:box("Magazines", wa + 0.7, 1.3, 11.2, 1, 0.25, 0.8, "#e53935")
+	plant(kit, W / 2 - 2.5, 4.5, 1.5)
+	plant(kit, -W / 2 + 2.5, D - 3, 1.8)
+end
+
+MORE.lobby = function(kit)
+	local W, D = kit.W, kit.D
+	-- The directory on the side wall: the building's tenants, floor by floor.
+	poster(kit, 1, D - 6, 4, 5, 6, "#263238", "DIRECTORY")
+	for k = 0, 5 do
+		kit:box("Plate", W / 2 - 0.52, 4.6 + k * 0.85, D - 6, 0.05, 0.5, 4, "#c9a227", "Metal")
+	end
+	-- Letterboxes on the other side wall.
+	for r = 0, 3 do
+		for c = 0, 3 do
+			kit:box("Letterbox", -W / 2 + 0.55, 2.4 + r * 1.1, D - 13 + c * 1.5, 0.3, 0.9, 1.3, "#8d6e63", "Metal")
+			kit:box("Slot", -W / 2 + 0.72, 2.75 + r * 1.1, D - 13 + c * 1.5, 0.05, 0.12, 0.8, "#212121")
+		end
+	end
+	-- A big painting over the waiting area, and a chandelier in the middle.
+	picture(kit, 0, 0, 10, 1, 8, 4.4, 300)
+	kit:rod("Chain", 0, kit.H - 1.2, 12, 2.4, 0.1, "#c9a227", "Metal").rz = HALF_PI
+	kit:pole("Chandelier", 0, kit.H - 3.6, 12, 1.2, 3.6, "#c9a227", "Metal")
+	for k = 0, 5 do
+		local ang = k / 6 * math.pi * 2
+		kit:ball("Crystal", math.cos(ang) * 1.6, kit.H - 3.9, 12 + math.sin(ang) * 1.6, 0.6, "#fff8e1", "Neon")
+	end
+	-- A clock over the lifts.
+	-- (A cylinder's axis is its own x: turned to run along b, its face looks out from the back wall.)
+	local clock = kit:pole("LobbyClock", 0, 11, D - 0.75, 0.2, 2.2, "#fafafa")
+	clock.rz, clock.ry = 0, HALF_PI
+	kit:box("Hands", 0, 11.1, D - 0.9, 0.12, 0.8, 0.05, "#212121")
+	kit:box("Hands", 0.25, 11.1, D - 0.9, 0.55, 0.12, 0.05, "#212121")
+end
+
 function Interiors.unit(kind: string, W: number, seed: number): { Piece }
 	local info = Interiors.KINDS[kind]
 	assert(info, `no business kind {kind}`)
 	local kit: Kit = setmetatable({ out = {}, W = W, D = Interiors.DEPTH, H = Interiors.HEIGHT, seed = seed }, Kit) :: any
 	local D, H = kit.D, kit.H
 	-- The floor, the back wall's finish, the side walls' finish, the ceiling and its lights.
-	kit:box("Floor", 0, 0, D / 2, W - 0.2, 0.08, D - 0.6, info.floor, if kind == "bank" or kind == "hotel" then "Marble" elseif kind == "gym" then "Rubber" elseif kind == "books" or kind == "bistro" or kind == "ramen" then "WoodPlanks" else "SmoothPlastic")
+	kit:box("Floor", 0, 0, D / 2, W - 0.2, 0.08, D - 0.6, info.floor, if kind == "bank" or kind == "hotel" or kind == "lobby" then "Marble" elseif kind == "gym" then "Rubber" elseif kind == "books" or kind == "bistro" or kind == "ramen" then "WoodPlanks" else "SmoothPlastic")
 	kit:box("BackWall", 0, 0, D - 0.3, W - 0.2, H, 0.2, info.wall)
 	for _, s in { -1, 1 } do
 		kit:box("SideWall", s * (W / 2 - 0.25), 0, D / 2, 0.2, H, D - 0.6, info.wall)

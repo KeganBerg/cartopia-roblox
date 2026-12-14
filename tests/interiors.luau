@@ -4,7 +4,7 @@ return function(test)
 	local Metro = require("../src/shared/Metro")
 
 	test("interiors: every kind is furnished, at every shop width", function()
-		for _, kind in Interiors.ORDER do
+		for _, kind in Interiors.ALL do
 			assert(Interiors.KINDS[kind], `{kind} has no sign`)
 			for _, W in { 22, 30, 46, 60, 100 } do
 				local pieces = Interiors.unit(kind, W, 12345)
@@ -28,7 +28,7 @@ return function(test)
 	end)
 
 	test("interiors: the door is never blocked", function()
-		for _, kind in Interiors.ORDER do
+		for _, kind in Interiors.ALL do
 			for _, W in { 22, 46, 80 } do
 				for _, p in Interiors.unit(kind, W, 777) do
 					if p.solid then
@@ -50,8 +50,26 @@ return function(test)
 			seen[u.kind] = true
 			assert(u.w >= 22, "a shop too narrow to walk round")
 		end
-		for _, kind in Interiors.ORDER do
+		for _, kind in Interiors.ALL do
 			assert(seen[kind], `no {kind} anywhere in the city`)
+		end
+	end)
+
+	test("interiors: tall towers have a lobby with a clear way to the lifts", function()
+		local lobbies = 0
+		for _, u in Metro.units() do
+			if u.kind == "lobby" then
+				lobbies += 1
+			end
+		end
+		assert(lobbies >= 20, `only {lobbies} tower lobbies in Meridian`)
+		for _, W in { 22, 30, 46, 60 } do
+			for _, p in Interiors.unit("lobby", W, 99) do
+				-- Nothing solid stands in the aisle from the door to the lifts, except the turnstiles.
+				if p.solid and p.n ~= "Turnstile" then
+					assert(math.abs(p.u) - p.w / 2 >= 2.9 or p.y - p.h / 2 > 7, `lobby at {W}: {p.n} blocks the aisle`)
+				end
+			end
 		end
 	end)
 end

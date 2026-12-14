@@ -143,7 +143,9 @@ Metro.skyline = skyline
 
 -- ---- Blocks and lots ----------------------------------------------------------------------------
 
-type Lot = { u: number, v: number, w: number, d: number, h: number, hex: string, seed: number, faces: { { number } } }
+-- Towers this tall get a lobby (lifts, desk, seats) in the middle unit of their first street side.
+local LOBBY_FROM = 160
+type Lot = { u: number, v: number, w: number, d: number, h: number, hex: string, seed: number, faces: { { number } }, lobby: boolean? }
 type Block = { i: number, j: number, u: number, v: number, park: boolean, square: boolean, lots: { Lot } }
 
 local BLOCKS: { Block }? = nil
@@ -219,7 +221,7 @@ local function blocks(): { Block }
 						table.insert(faces, f)
 					end
 				end
-				table.insert(b.lots, { u = lu, v = lv, w = l[3], d = l[4], h = h, hex = hex, seed = s, faces = faces })
+				table.insert(b.lots, { u = lu, v = lv, w = l[3], d = l[4], h = h, hex = hex, seed = s, faces = faces, lobby = h > LOBBY_FROM })
 			end
 		end
 	end

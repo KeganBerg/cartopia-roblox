@@ -347,13 +347,18 @@ return function(test)
 		local Downtown = require("../src/shared/Downtown")
 		local units = Downtown.units(Landscape)
 		assert(#units >= 40, `{#units} shops in Highvale`)
+		local lobbies = 0
 		for _, u in units do
+			if u.kind == "lobby" then
+				lobbies += 1
+			end
 			assert(u.w >= 22, "a shop too narrow")
 			assert(u.y > Landscape.CITY_Y and u.y < Landscape.CITY_Y + 1, "the shop's floor just over the street")
 			-- Its door faces a street.
 			local dx, dz = -math.sin(u.yaw), -math.cos(u.yaw)
 			assert(Landscape.road(u.x + dx * 20, u.z + dz * 20) < Landscape.road(u.x, u.z), "a shop facing away from its street")
 		end
+		assert(lobbies >= 3, `only {lobbies} tower lobbies in Highvale`)
 		for _, s in Downtown.spots(Landscape, "summer") do
 			for _, p in s.pieces do
 				assert(p.n ~= "Car" and p.n ~= "Leaves" and p.n ~= "Trunk" and p.n ~= "LampPost", `a stand-in {p.n} in Highvale`)
