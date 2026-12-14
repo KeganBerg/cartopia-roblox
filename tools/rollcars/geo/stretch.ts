@@ -86,6 +86,31 @@ export function stretchGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   // Wheel arches.
   const R = 0.172
   for (const zz of [wz, -wz]) flatWell(k, S, zz, r - 0.004, R, r, wellX(S, zz, R))
+  // Fender arches: the tyres stand proud of the flat side, so each one gets a body-colour
+  // arch out over its top (a black liner under it, a chrome trim round its edge), the
+  // way a limousine's fenders hood its wheels. Wide enough that a turned wheel stays under
+  // it (Kegan, 2026-12-14: the tyres stuck out of the fenders).
+  // A half ring over the axle; `drop` runs its ends that far (radians) below the axle (negative:
+  // above it). The liner and trim end lower than the fender, so no two end in one plane.
+  const half = (ri: number, ro: number, drop = 0, seg = 22): [number, number][] => {
+    const out: [number, number][] = []
+    const at = (i: number) => -drop + (i / seg) * (Math.PI + 2 * drop)
+    for (let i = 0; i <= seg; i++) out.push([Math.cos(at(i)) * ro, Math.sin(at(i)) * ro])
+    for (let i = seg; i >= 0; i--) out.push([Math.cos(at(i)) * ri, Math.sin(at(i)) * ri])
+    return out
+  }
+  // Clear of the tyre (a turned tyre reaches no higher) and of a Lift Kit's bigger tyre, with
+  // the ends stopping a little above the axle so the fenders stay low.
+  const rIn = r + 0.02
+  const rOut = r + 0.04
+  for (const zz of [wz, -wz]) for (const sd of SIDES) {
+    const x0 = wellX(S, zz, R) - 0.02
+    const x1 = 0.432
+    const mid = (x0 + x1) / 2
+    k.add('paint', slab(half(rIn, rOut, -0.21), x1 - x0), [sd * mid, r, zz], [0, Math.PI / 2, 0])
+    k.add('black', slab(half(rIn - 0.006, rIn + 0.001, -0.18), x1 - x0 - 0.012), [sd * (mid + 0.002), r, zz], [0, Math.PI / 2, 0])
+    k.add('chrome', slab(half(rIn - 0.004, rIn + 0.012, -0.15), 0.006), [sd * (x1 + 0.002), r, zz], [0, Math.PI / 2, 0])
+  }
 
   // Hood: a chrome strip down the middle to a standing ornament, and the cowl vent.
   if (!fit.hood) band(k, S, 'chrome', 0, 0.012, 0.96, 0.45, 6, 0.003)
