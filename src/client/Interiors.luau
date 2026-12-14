@@ -1,5 +1,5 @@
 --!strict
--- The insides of Meridian City's shops (shared/Metro.units, furnished by shared/Interiors), built
+-- The insides of Meridian City's and Downtown Highvale's shops (shared/Metro.units, furnished by shared/Interiors), built
 -- on this player's client only while they're right by one: walk or drive up to a shop's door and
 -- its counter, shelves, tables and stock appear; move on and they go again. Only the few nearest
 -- shops are ever furnished at once, so the city's thousands of shops cost nothing until you're
@@ -12,6 +12,8 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Interiors = require(Shared:WaitForChild("Interiors")) :: any
+local Downtown = require(Shared:WaitForChild("Downtown")) :: any
+local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 
 local InteriorsClient = {}
 
@@ -104,7 +106,12 @@ function InteriorsClient.start()
 		local function key(ix: number, iz: number): number
 			return (ix + 1000) * 4096 + (iz + 1000)
 		end
-		for _, u in Metro.units() do
+		-- Meridian City's shops and Downtown Highvale's.
+		local all = Metro.units()
+		for _, u in Downtown.units(Landscape) do
+			table.insert(all, u)
+		end
+		for _, u in all do
 			local frame = CFrame.new(u.x, u.y, u.z) * CFrame.Angles(0, u.yaw, 0)
 			-- (Its middle: half its depth in from the glass.)
 			local at = (frame * CFrame.new(0, 0, Interiors.DEPTH / 2)).Position
@@ -138,7 +145,7 @@ function InteriorsClient.start()
 					table.remove(open, i)
 				end
 			end
-			if not Metro.inside(p.X, p.Z, 60) then
+			if not Metro.inside(p.X, p.Z, 60) and not Downtown.inside(Landscape, p.X, p.Z, 60) then
 				return
 			end
 			-- Open the nearest within reach.
