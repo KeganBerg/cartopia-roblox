@@ -130,7 +130,14 @@ for _, name in { "Grass", "LeafyGrass", "Ground", "Sand", "Mud", "Snow", "Pebble
 	end)
 end
 
+-- Off (2026-12-14 hotfix): Kegan heard the engine click and the shifts sound bad live. The short
+-- engine loops click at their seams; off until it's rebuilt from long, seamless loops.
+EngineSound.ENABLED = false
+
 function EngineSound.start()
+	if not EngineSound.ENABLED then
+		return
+	end
 	local CarDrive = require(script.Parent:WaitForChild("CarDrive")) :: any
 	roll = layer(EngineSounds.ROLL, EngineSounds.ROLL.target, "tyres", true)
 	gravel = layer(EngineSounds.GRAVEL, EngineSounds.GRAVEL.target, "gravel", true)
