@@ -62,13 +62,16 @@ local function toast(text: string)
 end
 
 -- ---------- The top-centre stack ----------
--- Under the HUD's centre column (level pill, goal tracker), top to bottom: the lap card, then the
--- Grand Prix banner (client/HubEvents' RaceHint) or the GO card, then a lap's flash. Each one starts
--- GAP below the one above, so none ever covers another, on a phone or a laptop.
+-- Under the HUD's centre column (level pill, goal tracker), top to bottom: a Side Quest's banner or
+-- tracker (client/SideQuests; never in a race), the lap card, then the Grand Prix banner
+-- (client/HubEvents' RaceHint) or the GO card, then a lap's flash. Each one starts GAP below the one
+-- above, so none ever covers another, on a phone or a laptop. The HUD's toasts start under the
+-- stack (Root's StackBottom attribute, client/Hud).
 
 local GAP = 14
 local LIFT = 4 -- a card's face sits this far above its frame (Ui.shadowed drop)
 local BANNER_Y = 192 -- a banner's spot when no lap card is up
+local QUEST_Y = 124 -- a Side Quest card's spot, just under the goal tracker
 local FLASH_Y = 240 -- the flash's spot when no banner is up
 local flashHolder: Frame? = nil
 
@@ -91,6 +94,17 @@ function RacewayHud.layout()
 		return
 	end
 	local y = BANNER_Y
+	local stackBottom = 0
+	local qy = QUEST_Y
+	for _, name in { "SideQuestBanner", "SideQuestTracker" } do
+		local q = r:FindFirstChild(name) :: GuiObject?
+		if q and q:IsA("GuiObject") then
+			setTop(q, qy)
+			qy = bottomOf(q) + GAP + LIFT
+			y = math.max(y, qy)
+			stackBottom = math.max(stackBottom, bottomOf(q))
+		end
+	end
 	local lap = r:FindFirstChild("RacewayLap") :: GuiObject?
 	if lap then
 		y = math.max(y, bottomOf(lap) + GAP + LIFT)
@@ -102,11 +116,13 @@ function RacewayHud.layout()
 			setTop(b, y)
 			y = bottomOf(b) + GAP + LIFT
 			flashY = math.max(flashY, bottomOf(b) + GAP)
+			stackBottom = math.max(stackBottom, bottomOf(b))
 		end
 	end
 	if flashHolder and flashHolder.Parent then
 		setTop(flashHolder, flashY)
 	end
+	r:SetAttribute("StackBottom", if stackBottom > 0 then stackBottom + GAP else nil)
 end
 
 -- ---------- The lap timer ----------
