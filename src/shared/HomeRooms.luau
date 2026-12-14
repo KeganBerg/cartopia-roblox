@@ -22,6 +22,7 @@ local function shared(name: string): any
 	return (require :: any)(`./{name}`)
 end
 local HomeTowers = shared("HomeTowers")
+local HomeFurniture = shared("HomeFurniture")
 local Interiors = shared("Interiors")
 local M = Interiors.make
 
@@ -226,6 +227,421 @@ end
 
 local CARPET = { "#5d4037", "#37474f", "#4e342e", "#263238", "#3e2723" }
 
+local function shadeOf(hex: string, f: number): string
+	local function c(i: number): string
+		local v = tonumber(string.sub(hex, i, i + 1), 16) :: number
+		return string.format("%02x", math.clamp(math.floor(v * f + 0.5), 0, 255))
+	end
+	return "#" .. c(2) .. c(4) .. c(6)
+end
+
+-- Paint, trims, curtains, art and the kitchenette in a lived-in flat (its frame: x across the
+-- glass, z in from it, walls at x = ±w / 2 and z = d).
+local PAINTS = { "#ece4d6", "#dfe6df", "#e4dde6", "#efe2cf", "#dce4ec", "#e9dcd6" }
+local FEATURES = { "#7d8f7a", "#5f7489", "#a0796a", "#b89a5e", "#56636e", "#8a6f86" }
+local CURTAINS = { "#d9cbb4", "#9fb3c8", "#b7a2a0", "#c8c2a6", "#8e9aa5" }
+local CABINETS = { "#f4f1ec", "#5c6b73", "#c8a27a", "#2f3b45" }
+local ART = { { "#e76f51", "#f4a261", "#2a9d8f" }, { "#264653", "#e9c46a", "#f4f1de" }, { "#8ecae6", "#219ebc", "#ffb703" }, { "#d4a5a5", "#9a8c98", "#4a4e69" } }
+
+-- A run of wall from a to b (along x on the back wall, along z on a side wall).
+local function wallRun(k: any, side: string, a: number, b: number, w: number, d: number, paint: string, finish: string?)
+	if b - a < 0.4 then
+		return
+	end
+	local function piece(n: string, y0: number, h: number, proud: number, c: string, m: string?)
+		local mid, len = (a + b) / 2, b - a
+		if side == "back" then
+			k:box(n, mid, y0, d - proud / 2, len, h, proud, c, m)
+		elseif side == "right" then
+			k:box(n, w / 2 - proud / 2, y0, mid, proud, h, len, c, m)
+		elseif side == "left" then
+			k:box(n, -w / 2 + proud / 2, y0, mid, proud, h, len, c, m)
+		else
+			-- A face of an inner wall at x = side's number, facing -x ("<x") or +x (">x").
+			local face = tonumber(string.sub(side, 2)) :: number
+			local dir = if string.sub(side, 1, 1) == "<" then -1 else 1
+			k:box(n, face + dir * proud / 2, y0, mid, proud, h, len, c, m)
+		end
+	end
+	piece("WallPaint", 0.65, H - 1.3, if finish then 0.12 else 0.04, paint, finish)
+	piece("Skirting", 0.1, 0.6, 0.18, "#fafafa", "Wood")
+	piece("Cornice", H - 0.65, 0.35, 0.22, "#fafafa")
+	piece("CorniceLip", H - 0.75, 0.1, 0.3, "#f0ebe3")
+end
+
+local function frame(k: any, side: string, at: number, y: number, size: number, colours: { string })
+	-- A picture: a dark frame, a white mount, three colour fields.
+	local function put(n: string, along: number, up: number, wide: number, tall: number, proud: number, c: string)
+		local y0 = y + up - tall / 2
+		if side == "back" then
+			k:box(n, at + along, y0, k.backZ - proud / 2, wide, tall, proud, c)
+		elseif side == "right" then
+			k:box(n, k.sideX - proud / 2, y0, at + along, proud, tall, wide, c)
+		else
+			k:box(n, -k.sideX + proud / 2, y0, at + along, proud, tall, wide, c)
+		end
+	end
+	put("ArtFrame", 0, 0, size, size * 0.72, 0.2, "#263238")
+	put("ArtMount", 0, 0, size - 0.4, size * 0.72 - 0.4, 0.24, "#f5f5f5")
+	local fw = (size - 1) / 3
+	for i, c in colours do
+		put("ArtPaint", -(size - 1) / 2 + (i - 0.5) * fw, (i % 2) * 0.25 - 0.12, fw - 0.1, size * 0.72 - 1.2 - (i % 2) * 0.4, 0.27, c)
+	end
+end
+
+local function kitchenette(k: any, x0: number, x1: number, d: number, cab: string, fridge: boolean)
+	local top = "#3b4248"
+	local steel = "#cfd8dc"
+	local z = d - 1.25
+	local cx1 = if fridge then x1 - 2.6 else x1
+	-- Base cupboards, doors and handles, the worktop, the tiles, the wall cupboards.
+	k:span("Cupboards", x0, cx1, 0.1, d - 2.4, d, 2.85, cab, "SmoothPlastic", true)
+	k:span("Kick", x0 + 0.05, cx1 - 0.05, 0.1, d - 2.46, d - 2.4, 0.35, "#263238")
+	local doors = math.max(1, math.floor((cx1 - x0) / 1.6))
+	local dw = (cx1 - x0) / doors
+	for i = 1, doors do
+		local x = x0 + (i - 0.5) * dw
+		k:box("CupboardDoor", x, 0.5, d - 2.44, dw - 0.12, 2.3, 0.08, shadeOf(cab, 0.94))
+		k:box("Handle", x + (if i % 2 == 0 then -1 else 1) * (dw / 2 - 0.35), 1.9, d - 2.52, 0.1, 0.8, 0.1, steel, "Metal")
+	end
+	k:span("Worktop", x0 - 0.05, cx1 + 0.05, 2.95, d - 2.55, d, 0.25, top, "Marble", true)
+	k:span("Splashback", x0, cx1, 3.2, d - 0.06, d, 2.2, "#f2f4f5", "Marble")
+	k:span("TileLine", x0, cx1, 4.3, d - 0.08, d - 0.06, 0.05, "#cfd8dc")
+	k:span("WallCupboards", x0, cx1, 5.6, d - 1.35, d, 2.6, cab, "SmoothPlastic")
+	k:span("UnderLight", x0 + 0.2, cx1 - 0.2, 5.5, d - 1.3, d - 1.1, 0.1, "#fff3e0", "Neon").lamp = true
+	for i = 1, doors do
+		local x = x0 + (i - 0.5) * dw
+		k:box("WallDoor", x, 5.75, d - 1.39, dw - 0.12, 2.3, 0.08, shadeOf(cab, 0.94))
+	end
+	-- The sink and tap at one end, the hob at the other.
+	local sx = x0 + 1.1
+	k:box("Sink", sx, 3.15, z - 0.2, 1.5, 0.08, 1.2, steel, "Metal")
+	k:box("SinkBowl", sx, 3.1, z - 0.2, 1.2, 0.12, 0.9, "#90a4ae", "Metal")
+	k:pole("Tap", sx, 3.2, z + 0.65, 0.9, 0.16, steel, "Metal")
+	local spout = k:rod("Spout", sx, 4.05, z + 0.35, 0.7, 0.13, steel, "Metal")
+	spout.ry = (spout.ry or 0) + math.pi / 2
+	local hx = cx1 - 1.1
+	if hx - sx > 1.6 then
+		k:box("Hob", hx, 3.2, z - 0.1, 1.6, 0.05, 1.5, "#1c1c1c", "Glass")
+		for _, o in { { -0.4, -0.4 }, { 0.4, -0.4 }, { -0.4, 0.35 }, { 0.4, 0.35 } } do
+			k:pole("Ring", hx + o[1], 3.25, z - 0.1 + o[2], 0.02, 0.55, "#5d4037", "SmoothPlastic")
+		end
+	end
+	-- Lived in: a kettle, a fruit bowl, a chopping board, a stack of plates.
+	local wx = (sx + cx1) / 2
+	k:pole("Kettle", wx - 0.5, 3.2, z + 0.4, 0.8, 0.6, "#eceff1", "SmoothPlastic")
+	k:box("KettleHandle", wx - 0.5, 3.75, z + 0.72, 0.12, 0.35, 0.12, "#37474f")
+	k:pole("FruitBowl", wx + 0.6, 3.2, z - 0.3, 0.3, 1.0, "#8d6e63", "Wood")
+	for i, c in { "#e53935", "#fdd835", "#7cb342" } do
+		k:ball("Fruit", wx + 0.4 + (i - 2) * 0.25, 3.6, z - 0.3 + (i % 2) * 0.15, 0.38, c, "SmoothPlastic")
+	end
+	k:box("ChopBoard", sx + 1.3, 3.2, z - 0.55, 1.1, 0.08, 0.7, "#c8a27a", "Wood")
+	for i = 0, 2 do
+		k:pole("Plate", sx + 1.3, 3.28 + i * 0.07, z + 0.55, 0.06, 0.75, "#fafafa", "SmoothPlastic")
+	end
+	if fridge then
+		local fx = x1 - 1.3
+		k:box("Fridge", fx, 0.1, d - 1.25, 2.5, 7.3, 2.4, steel, "SmoothPlastic", true)
+		k:box("FridgeLine", fx, 4.9, d - 2.47, 2.4, 0.06, 0.05, "#90a4ae")
+		k:box("FridgeHandle", fx - 0.95, 2.8, d - 2.6, 0.12, 1.6, 0.15, "#90a4ae", "Metal")
+		k:box("FridgeHandle", fx - 0.95, 5.4, d - 2.6, 0.12, 1.2, 0.15, "#90a4ae", "Metal")
+	end
+end
+
+local function dress(k: any, shape: any, w: number, d: number)
+	local paint = PAINTS[1 + math.floor(k:r(21) * #PAINTS)]
+	local feature = FEATURES[1 + math.floor(k:r(22) * #FEATURES)]
+	local x0, x1 = shape.door[1] - 0.3, shape.door[2] + 0.3
+	local b = shape.bath
+	local kit0, kit1 = shape.kitchen[1], shape.kitchen[2]
+	-- The back wall: round the door, the bathroom and the kitchenette.
+	local cuts = { { x0, x1 }, { kit0, kit1 } }
+	if b and b.z1 >= d - 0.01 then
+		table.insert(cuts, { -w / 2, b.x1 })
+	end
+	table.sort(cuts, function(p, q)
+		return p[1] < q[1]
+	end)
+	local at = -w / 2
+	for _, c in cuts do
+		wallRun(k, "back", at, c[1], w, d, paint)
+		at = math.max(at, c[2])
+	end
+	wallRun(k, "back", at, w / 2, w, d, paint)
+	-- The side walls: the feature colour on the right, round the bathroom on the left.
+	if shape.brick then
+		-- Shop lofts: the old building's bare brick on the feature wall.
+		wallRun(k, "right", 0.4, d, w, d, "#9c5a43", "Brick")
+	else
+		wallRun(k, "right", 0.4, d, w, d, feature)
+	end
+	wallRun(k, "left", 0.4, if b and b.x0 <= -w / 2 + 0.01 then b.z0 else d, w, d, paint)
+	-- Both faces of the bedroom wall, either side of its doorway.
+	local pw = shape.part
+	if pw then
+		local g = shape.gap
+		for _, side in { `<{pw.x0}`, `>{pw.x1}` } do
+			local c = if string.sub(side, 1, 1) == "<" then feature else paint
+			wallRun(k, side, 0.4, g[1], w, d, c)
+			wallRun(k, side, g[2], d, w, d, c)
+		end
+	end
+	-- Curtains at both ends of the glass, on a rod.
+	local cc = CURTAINS[1 + math.floor(k:r(23) * #CURTAINS)]
+	k:box("CurtainRod", 0, H - 1.0, 0.75, w - 0.4, 0.14, 0.14, "#3e2723", "Metal")
+	for _, e in { -1, 1 } do
+		k:box("RodBracket", e * (w / 2 - 0.35), H - 1.05, 0.55, 0.15, 0.3, 0.5, "#3e2723", "Metal")
+		for j = 0, 3 do
+			local x = e * (w / 2 - 0.5 - j * 0.6)
+			k:box("Curtain", x, 0.25, 0.75 + (j % 2) * 0.12, 0.62, H - 1.3, 0.12, shadeOf(cc, if j % 2 == 0 then 1 else 0.9))
+		end
+	end
+	-- Pictures: one on the feature wall, one on the left wall.
+	k.backZ = d
+	k.sideX = w / 2
+	-- (Hung over the tallest furniture: a bunk bed is 8.6.)
+	frame(k, "right", d * 0.45, 9.95, 3.6, ART[1 + math.floor(k:r(24) * #ART)])
+	frame(k, "left", math.min(d * 0.35, (if b then b.z0 else d) - 3), 9.85, 3.0, ART[1 + math.floor(k:r(25) * #ART)])
+	-- The kitchenette along the back wall.
+	local cab = CABINETS[1 + math.floor(k:r(26) * #CABINETS)]
+	kitchenette(k, kit0, kit1, d, cab, kit1 - kit0 >= 6)
+	-- An island with two stools in front of it (City Apartments).
+	local isl = shape.island
+	if isl then
+		k:span("Island", isl[1] + 0.2, isl[2] - 0.2, 0.1, isl[3] + 0.8, isl[4] - 0.2, 2.85, cab, "SmoothPlastic", true)
+		k:span("IslandTop", isl[1], isl[2], 2.95, isl[3] + 0.6, isl[4], 0.25, "#3b4248", "Marble", true)
+		for _, x in { isl[1] + 1.4, isl[2] - 1.4 } do
+			k:pole("StoolBase", x, 0.1, isl[3] - 0.1, 0.15, 1.2, "#263238", "Metal")
+			k:pole("StoolStem", x, 0.25, isl[3] - 0.1, 2.3, 0.2, "#90a4ae", "Metal")
+			k:pole("StoolSeat", x, 2.55, isl[3] - 0.1, 0.35, 1.4, "#c8a27a", "Wood")
+		end
+		k:pole("Vase", (isl[1] + isl[2]) / 2, 3.2, (isl[3] + isl[4]) / 2 + 0.2, 1.0, 0.5, "#eceff1", "SmoothPlastic")
+		k:ball("Flowers", (isl[1] + isl[2]) / 2, 4.4, (isl[3] + isl[4]) / 2 + 0.2, 0.8, "#f48fb1", "SmoothPlastic")
+	end
+	-- A built-in wardrobe wall (City Apartments' bedroom).
+	local wr = shape.wardrobe
+	if wr then
+		k:span("WardrobeWall", wr[1], wr[2], 0.1, d - 2.2, d, 8.4, "#eae4da", "Wood", true)
+		local n = math.max(2, math.floor((wr[2] - wr[1]) / 2))
+		local ww = (wr[2] - wr[1]) / n
+		for i = 1, n do
+			local x = wr[1] + (i - 0.5) * ww
+			k:box("WardrobeDoor", x, 0.4, d - 2.24, ww - 0.12, 7.8, 0.08, "#f5f0e8", "Wood")
+			k:box("WardrobePull", x + (if i % 2 == 0 then -1 else 1) * (ww / 2 - 0.3), 3.2, d - 2.32, 0.1, 1.6, 0.1, "#c9a227", "Metal")
+		end
+	end
+end
+
+-- A staged piece of furniture (shared/HomeFurniture) at (u, v) in the storey's row frame, turned
+-- rr from facing -v.
+local function stage(out: { Piece }, st: any, id: string, u: number, v: number, rr: number, colour: string?)
+	local it = nil
+	for _, e in (shared("Homes") :: any).ITEMS do
+		if e.id == id then
+			it = e
+			break
+		end
+	end
+	if not it then
+		return
+	end
+	local oa, ob = turn(u, v, st.turn)
+	local k = kit(out, oa, ob, st.turn + rr, st.f.seed)
+	HomeFurniture.draw(k, it, colour)
+end
+
+-- The penthouse's rooms (HomeTowers.penthouse): master bedroom, kitchen and dining wing with a
+-- bar on its living side, a media wall facing the terrace. r: the row-frame kit.
+local function penthouseRooms(out: { Piece }, st: any, r: any)
+	local P = HomeTowers.penthouse(st)
+	local L2 = st.L / 2
+	local seed = st.f.seed
+	-- ---- The master bedroom: walls, a door, a king bed, nightstands, a wardrobe wall, a rug.
+	local u0, u1, v0, v1 = P.bed[1], P.bed[2], P.bed[3], P.bed[4]
+	local bedWall = "#e9e1d3"
+	local dg0, dg1 = v1 - 9, v1 - 4
+	r:span("BedroomWall", u1, u1 + 1, 0, v0, dg0, H, bedWall, nil, true)
+	r:span("BedroomWall", u1, u1 + 1, 0, dg1, v1 + 1, H, bedWall, nil, true)
+	r:span("BedroomWall", u1, u1 + 1, 8.6, dg0, dg1, H - 8.6, bedWall, nil, true)
+	r:span("BedroomDoorFrame", u1 - 0.1, u1 + 1.1, 0, dg0 - 0.3, dg0, 8.9, "#5d4037", "Wood")
+	r:span("BedroomDoorFrame", u1 - 0.1, u1 + 1.1, 0, dg1, dg1 + 0.3, 8.9, "#5d4037", "Wood")
+	r:span("BedroomWall", u0, u1 + 1, 0, v1, v1 + 1, H, bedWall, nil, true)
+	if u0 > -L2 + 1 then
+		r:span("BedroomWall", u0 - 1, u0, 0, v0, v1 + 1, H, bedWall, nil, true)
+	end
+	r:span("BedroomCarpet", u0, u1, 0.1, v0, v1, 0.06, "#cbbba6", "SmoothPlastic")
+	r:span("Skirting", u0, u1, 0.1, v1 - 0.18, v1, 0.6, "#fafafa", "Wood")
+	r:span("Skirting", u1 - 0.18, u1, 0.1, v0, dg0 - 0.3, 0.6, "#fafafa", "Wood")
+	r:span("Cornice", u0, u1, H - 0.65, v1 - 0.25, v1, 0.35, "#fafafa")
+	r:span("FeaturePanel", (u0 + u1) / 2 - 8, (u0 + u1) / 2 + 8, 0.7, v1 - 0.14, v1, 9.5, "#5f6e7a", "Wood")
+	local um = (u0 + u1) / 2
+	stage(out, st, "king-bed", um, v1 - 5.2, math.pi, "#eceff1")
+	stage(out, st, "nightstand", um - 6.6, v1 - 1.8, math.pi)
+	stage(out, st, "nightstand", um + 6.6, v1 - 1.8, math.pi)
+	stage(out, st, "rug", um, v1 - 12, 0, "#8d6e63")
+	stage(out, st, "armchair", u0 + 4, v0 + 5, -math.pi / 4, "#a1887f")
+	stage(out, st, "floor-lamp", u0 + 2, v0 + 9, 0, "#c9a227")
+	stage(out, st, "plant", u1 - 3, v0 + 3, 0)
+	-- Wardrobes along the wall by the door.
+	local wv0, wv1 = v0 + 8, dg0 - 1.5
+	if wv1 - wv0 > 6 then
+		r:span("WardrobeWall", u1 - 2.4, u1, 0.1, wv0, wv1, 8.6, "#efe9df", "Wood", true)
+		local n = math.max(2, math.floor((wv1 - wv0) / 2.2))
+		local ww = (wv1 - wv0) / n
+		for i = 1, n do
+			local v = wv0 + (i - 0.5) * ww
+			r:box("WardrobeDoor", u1 - 2.44, 0.4, v, 0.08, 8, ww - 0.12, "#f7f3ec", "Wood")
+			r:box("WardrobePull", u1 - 2.52, 3.4, v + (if i % 2 == 0 then -1 else 1) * (ww / 2 - 0.3), 0.1, 1.6, 0.1, "#c9a227", "Metal")
+		end
+	end
+	-- ---- The kitchen and dining wing: a tall kitchen wall along v1, an island, a dining table.
+	local k0, k1, kv0, kv1 = P.kitchen[1], P.kitchen[2], P.kitchen[3], P.kitchen[4]
+	r:span("KitchenWall", k0, k1, 0, kv1, kv1 + 1, H, "#ece6dc", nil, true)
+	local cab = if seed % 2 == 0 then "#2f3b45" else "#f4f1ec"
+	kitchenette(r, k0 + 1, k1 - 1, kv1, cab, true)
+	local im = (k0 + k1) / 2
+	r:span("Island", im - 5, im + 5, 0.1, kv1 - 8.5, kv1 - 6, 2.85, cab, "SmoothPlastic", true)
+	r:span("IslandTop", im - 5.3, im + 5.3, 2.95, kv1 - 8.8, kv1 - 5.7, 0.25, "#eceff1", "Marble", true)
+	for i = -1, 1 do
+		stage(out, st, "bar-stool", im + i * 3, kv1 - 10.2, 0, "#c8a27a")
+	end
+	stage(out, st, "dining-table", im, kv0 + 9, 0)
+	for _, e in { -1, 1 } do
+		for _, du in { -2, 2 } do
+			stage(out, st, "dining-chair", im + du, kv0 + 9 + e * 3, if e > 0 then math.pi else 0, "#8d6e63")
+		end
+	end
+	stage(out, st, "plant", k1 - 3, kv0 + 3, 0)
+	-- Pendants over the island and the table.
+	for _, at in { { im - 2.5, kv1 - 7.25 }, { im + 2.5, kv1 - 7.25 }, { im, kv0 + 9 } } do
+		r:pole("PendantCord", at[1], H - 2.1, at[2], 1.8, 0.08, "#212121")
+		r:pole("PendantShade", at[1], H - 2.9, at[2], 0.8, 1.6, "#c9a227", "Metal")
+		r:ball("PendantBulb", at[1], H - 3.0, at[2], 0.6, "#fff3e0", "Neon").lamp = true
+	end
+	-- The bar on the wall's living side: back bar of bottles, a counter, three stools.
+	local b0 = kv1 + 1
+	local ba0, ba1 = k0 + 2, math.min(k1 - 2, k0 + 16)
+	r:span("BackBar", ba0, ba1, 0.1, b0, b0 + 1.4, 3.2, "#2b2f33", "Wood", true)
+	r:span("BackBarTop", ba0 - 0.1, ba1 + 0.1, 3.3, b0, b0 + 1.5, 0.2, "#eceff1", "Marble")
+	r:span("BarMirror", ba0 + 0.3, ba1 - 0.3, 3.6, b0, b0 + 0.05, 5.4, "#cfd8dc", "Glass").t = 0.2
+	local cols = { "#2e7d32", "#6d4c41", "#ad1457", "#f9a825", "#1565c0" }
+	for j = 0, 1 do
+		local y = 5 + j * 1.8
+		r:span("BottleShelf", ba0 + 0.4, ba1 - 0.4, y, b0 + 0.05, b0 + 1.0, 0.12, "#c9a227", "Metal")
+		local n = math.floor((ba1 - ba0 - 1) / 0.7)
+		for i = 1, n do
+			r:pole("Bottle", ba0 + 0.5 + (i - 0.5) * (ba1 - ba0 - 1) / n, y + 0.12, b0 + 0.5, 0.9 + (i % 3) * 0.25, 0.38, cols[1 + (i + j) % #cols], "Glass").t = 0.15
+		end
+	end
+	r:span("BarCounter", ba0, ba1, 0.1, b0 + 3.4, b0 + 5.2, 3.6, "#2b2f33", "Wood", true)
+	r:span("BarTop", ba0 - 0.2, ba1 + 0.2, 3.7, b0 + 3.2, b0 + 5.4, 0.25, "#eceff1", "Marble", true)
+	r:span("BarStrip", ba0 + 0.3, ba1 - 0.3, 0.2, b0 + 5.2, b0 + 5.26, 0.12, "#ffb74d", "Neon").lamp = true
+	for i = 1, 3 do
+		local u = ba0 + (ba1 - ba0) * i / 4
+		r:pole("BarStoolBase", u, 0.1, b0 + 6.3, 0.15, 1.2, "#263238", "Metal")
+		r:pole("BarStoolStem", u, 0.25, b0 + 6.3, 2.8, 0.2, "#c9a227", "Metal")
+		r:pole("BarStoolSeat", u, 3.05, b0 + 6.3, 0.35, 1.4, "#4e342e", "SmoothPlastic")
+	end
+	-- The living-room faces of the bedroom and kitchen walls: skirting, cornice, pictures, plants.
+	local ART = { "#c75b39", "#2f6f8f", "#e0b04a", "#5b8c5a", "#8e5a9b" }
+	local function livingFace(a0: number, a1: number, fv: number, skip0: number?, skip1: number?)
+		r:span("Skirting", a0, a1, 0.1, fv, fv + 0.18, 0.6, "#fafafa", "Wood")
+		r:span("Cornice", a0, a1, H - 0.65, fv, fv + 0.25, 0.35, "#fafafa")
+		local n = math.floor((a1 - a0) / 12)
+		for i = 1, n do
+			local u = a0 + (i - 0.5) * (a1 - a0) / n
+			if not (skip0 and u > skip0 - 4 and u < (skip1 :: number) + 4) then
+				local c = ART[1 + (seed + i) % #ART]
+				r:span("ArtFrame", u - 2.4, u + 2.4, 4.2, fv, fv + 0.2, 3.4, "#2b2f33", "Wood")
+				r:span("ArtMount", u - 2.1, u + 2.1, 4.5, fv + 0.2, fv + 0.24, 2.8, "#f5f1e8", "SmoothPlastic")
+				r:span("ArtPaint", u - 1.6, u + 1.6, 4.9, fv + 0.24, fv + 0.27, 2.0, c, "SmoothPlastic")
+				r:span("ArtPaint", u - 1.6, u + 0.2, 4.9, fv + 0.27, fv + 0.29, 1.0, ART[1 + (seed + i + 2) % #ART], "SmoothPlastic")
+			end
+		end
+	end
+	livingFace(u0 - (if u0 > -L2 + 1 then 1 else 0), u1 + 1, v1 + 1)
+	livingFace(k0, k1, kv1 + 1, ba0, ba1)
+	stage(out, st, "plant", math.min(ba1 + 4, k1 - 2), kv1 + 2.5, 0)
+	-- ---- The media wall facing the terrace: a big screen, a fire strip, shelves.
+	local m0, m1, mv = P.media[1], P.media[2], P.media[3]
+	r:span("MediaWall", m0, m1, 0, mv - 1, mv, 9, "#3e4a52", "Wood", true)
+	r:span("MediaCap", m0 - 0.1, m1 + 0.1, 9, mv - 1.1, mv + 0.1, 0.2, "#2b2f33", "Wood")
+	r:span("Screen", -6, 6, 3.2, mv, mv + 0.15, 4.8, "#0d1117", "Glass")
+	r:span("ScreenGlow", -5.7, 5.7, 3.45, mv + 0.15, mv + 0.18, 4.3, "#1e3a5f", "Neon").lamp = true
+	r:span("FireBox", -5, 5, 0.6, mv, mv + 0.3, 1.6, "#1c1c1c", "Metal")
+	r:span("Flames", -4.6, 4.6, 0.85, mv + 0.15, mv + 0.32, 0.5, "#ff8a3d", "Neon").lamp = true
+	for _, e in { -1, 1 } do
+		for j = 0, 2 do
+			local y = 2 + j * 2.3
+			r:span("MediaShelf", e * 8, e * 15, y, mv, mv + 1.1, 0.2, "#c8a27a", "Wood")
+			r:span("Books", e * 8.6, e * 11.2, y + 0.2, mv + 0.15, mv + 0.95, 1.3, cols[1 + j], "SmoothPlastic")
+			r:pole("Vase", e * 13.2, y + 0.2, mv + 0.55, 1.1, 0.55, "#eceff1", "SmoothPlastic")
+		end
+	end
+	-- ---- The lounge in front of it: three sofas round two coffee tables on a big rug, the middle
+	-- sofa 11 studs back from the screen so it's a comfortable watch.
+	if P.lounge then
+		local lg = P.lounge
+		local sofa = if seed % 3 == 0 then "#d7ccc8" elseif seed % 3 == 1 then "#90a4ae" else "#bcaaa4"
+		r:span("LoungeRug", lg[1] + 1, lg[2] - 1, 0.1, lg[3] + 1, lg[4] - 1, 0.06, "#e8dccb", "SmoothPlastic")
+		r:span("LoungeRugBorder", lg[1] + 2, lg[2] - 2, 0.16, lg[3] + 2, lg[4] - 2, 0.02, "#a1887f", "SmoothPlastic")
+		r:span("LoungeRugInner", lg[1] + 2.4, lg[2] - 2.4, 0.17, lg[3] + 2.4, lg[4] - 2.4, 0.02, "#efe6d8", "SmoothPlastic")
+		stage(out, st, "sofa", 0, 33, 0, sofa)
+		stage(out, st, "sofa", -10.5, 27.5, -math.pi / 2, sofa)
+		stage(out, st, "sofa", 10.5, 27.5, math.pi / 2, sofa)
+		stage(out, st, "coffee-table", -2.4, 27.5, 0)
+		stage(out, st, "coffee-table", 2.4, 27.5, 0)
+		stage(out, st, "side-table", -6.4, 33.5, 0)
+		stage(out, st, "side-table", 6.4, 33.5, 0)
+		stage(out, st, "floor-lamp", -12.5, 34.5, 0, "#c9a227")
+		stage(out, st, "floor-lamp", 12.5, 34.5, 0, "#c9a227")
+		stage(out, st, "plant", -16.5, 22.5, 0)
+		stage(out, st, "plant", 16.5, 22.5, 0)
+	end
+	-- ---- A games den (+u) and a study (-u), each on its own rug.
+	if P.den then
+		local d0, d1, dv0, dv1 = P.den[1], P.den[2], P.den[3], P.den[4]
+		local du, dv = (d0 + d1) / 2, (dv0 + dv1) / 2
+		r:span("DenRug", d0 + 1, d1 - 1, 0.1, dv0 + 1, dv1 - 1, 0.06, "#37474f", "SmoothPlastic")
+		r:span("DenRugBorder", d0 + 1.8, d1 - 1.8, 0.16, dv0 + 1.8, dv1 - 1.8, 0.02, "#ffb300", "SmoothPlastic")
+		r:span("DenRugInner", d0 + 2.2, d1 - 2.2, 0.17, dv0 + 2.2, dv1 - 2.2, 0.02, "#37474f", "SmoothPlastic")
+		stage(out, st, "pool-table", du - 2, dv, 0)
+		for _, at in { -2.2, 2.2 } do
+			r:pole("PendantCord", du - 2 + at, H - 2.1, dv, 1.8, 0.08, "#212121")
+			r:pole("PendantShade", du - 2 + at, H - 2.9, dv, 0.8, 1.6, "#2e7d32", "Metal")
+			r:ball("PendantBulb", du - 2 + at, H - 3.0, dv, 0.6, "#fff3e0", "Neon").lamp = true
+		end
+		stage(out, st, "arcade-machine", d1 - 3, dv - 3.5, math.pi / 2)
+		stage(out, st, "arcade-machine", d1 - 3, dv + 0.5, math.pi / 2)
+		stage(out, st, "bar-stool", d0 + 3, dv1 - 3, 0, "#c8a27a")
+		stage(out, st, "bar-stool", d0 + 3, dv0 + 3, 0, "#c8a27a")
+		local s0, s1, sv0, sv1 = P.study[1], P.study[2], P.study[3], P.study[4]
+		local su, sv = (s0 + s1) / 2, (sv0 + sv1) / 2
+		r:span("StudyRug", s0 + 1, s1 - 1, 0.1, sv0 + 1, sv1 - 1, 0.06, "#6d4c41", "SmoothPlastic")
+		r:span("StudyRugBorder", s0 + 1.8, s1 - 1.8, 0.16, sv0 + 1.8, sv1 - 1.8, 0.02, "#d7ccc8", "SmoothPlastic")
+		r:span("StudyRugInner", s0 + 2.2, s1 - 2.2, 0.17, sv0 + 2.2, sv1 - 2.2, 0.02, "#6d4c41", "SmoothPlastic")
+		for i = -1, 1 do
+			stage(out, st, "bookcase", s0 + 2, sv + i * 5.4, -math.pi / 2)
+		end
+		stage(out, st, "desk", su + 1, sv - 2, math.pi)
+		stage(out, st, "gaming-chair", su + 1, sv - 4.6, math.pi, "#4e342e")
+		stage(out, st, "armchair", su - 2, sv + 5, 0, "#8d6e63")
+		stage(out, st, "armchair", su + 4.5, sv + 5, 0, "#8d6e63")
+		stage(out, st, "side-table", su + 1.25, sv + 5, 0)
+		stage(out, st, "floor-lamp", s1 - 2.5, sv + 8.5, 0, "#c9a227")
+	end
+	-- ---- By the terrace glass: a show car on its stand and a grand piano, palms in the corners.
+	if P.car then
+		stage(out, st, "car-stand", P.car[1], P.car[2], math.pi)
+		stage(out, st, "piano", P.piano[1], P.piano[2], math.pi)
+		stage(out, st, "round-rug", P.piano[1], P.piano[2], 0, "#d7ccc8")
+	end
+	local T2, L2 = st.T / 2, st.L / 2
+	for _, e in { -1, 1 } do
+		stage(out, st, "palm", e * (L2 - 3), T2 - 2.5, 0)
+	end
+end
+
 function HomeRooms.inside(st: any): { Piece }
 	local out: { Piece } = {}
 	local f = st.f
@@ -253,6 +669,25 @@ function HomeRooms.inside(st: any): { Piece }
 		s:box("ShowerGlass", a0 + 10.5, 0, b1 - 3.5, 0.15, 8, 5, "#cfe6f2", "Glass").t = 0.6
 		s:pole("RainHead", a0 + 12.5, 9.2, b1 - 2, 0.2, 1.6, "#b0bec5", "Metal")
 		s:box("RainPipe", a0 + 12.5, 9.4, b1 - 2, 0.15, H - 9.4, 0.15, "#b0bec5", "Metal")
+		penthouseRooms(out, st, r)
+		-- Out on the terrace: loungers, planters and a parasol.
+		local tk = kit(out, 0, 0, st.turn + math.pi, f.seed + 1)
+		tk.oa, tk.ob = turn(0, T / 2, st.turn)
+		local tw = math.min(L - 8, 64)
+		for i = 1, 3 do
+			local x = -tw / 2 + 6 + (i - 1) * 6
+			tk:box("LoungerFrame", x, 0, -3.6, 2.4, 0.9, 5.6, "#eceff1", "SmoothPlastic", true)
+			tk:box("LoungerPad", x, 0.9, -3.9, 2.2, 0.35, 4.6, "#26a69a", "SmoothPlastic")
+			tk:box("LoungerBack", x, 0.9, -1.2, 2.2, 1.6, 0.35, "#26a69a", "SmoothPlastic")
+		end
+		local px = -tw / 2 + 6 + 3 * 6
+		tk:pole("ParasolBase", px, 0, -3.6, 0.3, 1.6, "#37474f", "Metal")
+		tk:pole("ParasolPole", px, 0.3, -3.6, 6.6, 0.25, "#eceff1", "Metal")
+		tk:pole("Parasol", px, 6.9, -3.6, 0.4, 6, "#ffffff", "SmoothPlastic")
+		for _, e in { -1, 1 } do
+			tk:box("Planter", e * (tw / 2 - 1.6), 0, -3.5, 2.4, 2.2, 5, "#5d4037", "Wood", true)
+			tk:ball("Shrub", e * (tw / 2 - 1.6), 2.9, -3.5, 2.6, "#4f8a33", "SmoothPlastic")
+		end
 		-- Ceiling lights in rows, warm.
 		local nx, nz = math.max(1, math.floor(L / 24)), math.max(1, math.floor(T / 24))
 		for i = 1, nx do
@@ -352,167 +787,6 @@ local FLOORS = { "#c8a27a", "#b08968", "#a47551", "#8d6e63", "#d2b48c" }
 
 -- One flat's room. lit: someone's home (lights on, the room finished); otherwise only its floor and
 -- dim walls, for flats nobody is in.
-local function shadeOf(hex: string, f: number): string
-	local function c(i: number): string
-		local v = tonumber(string.sub(hex, i, i + 1), 16) :: number
-		return string.format("%02x", math.clamp(math.floor(v * f + 0.5), 0, 255))
-	end
-	return "#" .. c(2) .. c(4) .. c(6)
-end
-
--- Paint, trims, curtains, art and the kitchenette in a lived-in flat (its frame: x across the
--- glass, z in from it, walls at x = ±w / 2 and z = d).
-local PAINTS = { "#ece4d6", "#dfe6df", "#e4dde6", "#efe2cf", "#dce4ec", "#e9dcd6" }
-local FEATURES = { "#7d8f7a", "#5f7489", "#a0796a", "#b89a5e", "#56636e", "#8a6f86" }
-local CURTAINS = { "#d9cbb4", "#9fb3c8", "#b7a2a0", "#c8c2a6", "#8e9aa5" }
-local CABINETS = { "#f4f1ec", "#5c6b73", "#c8a27a", "#2f3b45" }
-local ART = { { "#e76f51", "#f4a261", "#2a9d8f" }, { "#264653", "#e9c46a", "#f4f1de" }, { "#8ecae6", "#219ebc", "#ffb703" }, { "#d4a5a5", "#9a8c98", "#4a4e69" } }
-
--- A run of wall from a to b (along x on the back wall, along z on a side wall).
-local function wallRun(k: any, side: string, a: number, b: number, w: number, d: number, paint: string)
-	if b - a < 0.4 then
-		return
-	end
-	local function piece(n: string, y0: number, h: number, proud: number, c: string, m: string?)
-		local mid, len = (a + b) / 2, b - a
-		if side == "back" then
-			k:box(n, mid, y0, d - proud / 2, len, h, proud, c, m)
-		elseif side == "right" then
-			k:box(n, w / 2 - proud / 2, y0, mid, proud, h, len, c, m)
-		elseif side == "left" then
-			k:box(n, -w / 2 + proud / 2, y0, mid, proud, h, len, c, m)
-		else
-			-- A face of an inner wall at x = side's number, facing -x ("<x") or +x (">x").
-			local face = tonumber(string.sub(side, 2)) :: number
-			local dir = if string.sub(side, 1, 1) == "<" then -1 else 1
-			k:box(n, face + dir * proud / 2, y0, mid, proud, h, len, c, m)
-		end
-	end
-	piece("WallPaint", 0.65, H - 1.3, 0.04, paint)
-	piece("Skirting", 0.1, 0.6, 0.18, "#fafafa", "Wood")
-	piece("Cornice", H - 0.65, 0.35, 0.22, "#fafafa")
-	piece("CorniceLip", H - 0.75, 0.1, 0.3, "#f0ebe3")
-end
-
-local function frame(k: any, side: string, at: number, y: number, size: number, colours: { string })
-	-- A picture: a dark frame, a white mount, three colour fields.
-	local function put(n: string, along: number, up: number, wide: number, tall: number, proud: number, c: string)
-		local y0 = y + up - tall / 2
-		if side == "back" then
-			k:box(n, at + along, y0, k.backZ - proud / 2, wide, tall, proud, c)
-		elseif side == "right" then
-			k:box(n, k.sideX - proud / 2, y0, at + along, proud, tall, wide, c)
-		else
-			k:box(n, -k.sideX + proud / 2, y0, at + along, proud, tall, wide, c)
-		end
-	end
-	put("ArtFrame", 0, 0, size, size * 0.72, 0.2, "#263238")
-	put("ArtMount", 0, 0, size - 0.4, size * 0.72 - 0.4, 0.24, "#f5f5f5")
-	local fw = (size - 1) / 3
-	for i, c in colours do
-		put("ArtPaint", -(size - 1) / 2 + (i - 0.5) * fw, (i % 2) * 0.25 - 0.12, fw - 0.1, size * 0.72 - 1.2 - (i % 2) * 0.4, 0.27, c)
-	end
-end
-
-local function kitchenette(k: any, x0: number, x1: number, d: number, cab: string, fridge: boolean)
-	local top = "#3b4248"
-	local steel = "#cfd8dc"
-	local z = d - 1.25
-	local cx1 = if fridge then x1 - 2.6 else x1
-	-- Base cupboards, doors and handles, the worktop, the tiles, the wall cupboards.
-	k:span("Cupboards", x0, cx1, 0.1, d - 2.4, d, 2.85, cab, "SmoothPlastic", true)
-	k:span("Kick", x0 + 0.05, cx1 - 0.05, 0.1, d - 2.46, d - 2.4, 0.35, "#263238")
-	local doors = math.max(1, math.floor((cx1 - x0) / 1.6))
-	local dw = (cx1 - x0) / doors
-	for i = 1, doors do
-		local x = x0 + (i - 0.5) * dw
-		k:box("CupboardDoor", x, 0.5, d - 2.44, dw - 0.12, 2.3, 0.08, shadeOf(cab, 0.94))
-		k:box("Handle", x + (if i % 2 == 0 then -1 else 1) * (dw / 2 - 0.35), 1.9, d - 2.52, 0.1, 0.8, 0.1, steel, "Metal")
-	end
-	k:span("Worktop", x0 - 0.05, cx1 + 0.05, 2.95, d - 2.55, d, 0.25, top, "Marble", true)
-	k:span("Splashback", x0, cx1, 3.2, d - 0.06, d, 2.2, "#f2f4f5", "Marble")
-	k:span("TileLine", x0, cx1, 4.3, d - 0.08, d - 0.06, 0.05, "#cfd8dc")
-	k:span("WallCupboards", x0, cx1, 5.6, d - 1.35, d, 2.6, cab, "SmoothPlastic")
-	k:span("UnderLight", x0 + 0.2, cx1 - 0.2, 5.5, d - 1.3, d - 1.1, 0.1, "#fff3e0", "Neon").lamp = true
-	for i = 1, doors do
-		local x = x0 + (i - 0.5) * dw
-		k:box("WallDoor", x, 5.75, d - 1.39, dw - 0.12, 2.3, 0.08, shadeOf(cab, 0.94))
-	end
-	-- The sink and tap at one end, the hob at the other.
-	local sx = x0 + 1.1
-	k:box("Sink", sx, 3.15, z - 0.2, 1.5, 0.08, 1.2, steel, "Metal")
-	k:box("SinkBowl", sx, 3.1, z - 0.2, 1.2, 0.12, 0.9, "#90a4ae", "Metal")
-	k:pole("Tap", sx, 3.2, z + 0.65, 0.9, 0.16, steel, "Metal")
-	local spout = k:rod("Spout", sx, 4.05, z + 0.35, 0.7, 0.13, steel, "Metal")
-	spout.ry = math.pi / 2
-	local hx = cx1 - 1.1
-	if hx - sx > 1.6 then
-		k:box("Hob", hx, 3.2, z - 0.1, 1.6, 0.05, 1.5, "#1c1c1c", "Glass")
-		for _, o in { { -0.4, -0.4 }, { 0.4, -0.4 }, { -0.4, 0.35 }, { 0.4, 0.35 } } do
-			k:pole("Ring", hx + o[1], 3.25, z - 0.1 + o[2], 0.02, 0.55, "#5d4037", "SmoothPlastic")
-		end
-	end
-	if fridge then
-		local fx = x1 - 1.3
-		k:box("Fridge", fx, 0.1, d - 1.25, 2.5, 7.3, 2.4, steel, "SmoothPlastic", true)
-		k:box("FridgeLine", fx, 4.9, d - 2.47, 2.4, 0.06, 0.05, "#90a4ae")
-		k:box("FridgeHandle", fx - 0.95, 2.8, d - 2.6, 0.12, 1.6, 0.15, "#90a4ae", "Metal")
-		k:box("FridgeHandle", fx - 0.95, 5.4, d - 2.6, 0.12, 1.2, 0.15, "#90a4ae", "Metal")
-	end
-end
-
-local function dress(k: any, shape: any, w: number, d: number)
-	local paint = PAINTS[1 + math.floor(k:r(21) * #PAINTS)]
-	local feature = FEATURES[1 + math.floor(k:r(22) * #FEATURES)]
-	local x0, x1 = shape.door[1] - 0.3, shape.door[2] + 0.3
-	local b = shape.bath
-	local kit0, kit1 = shape.kitchen[1], shape.kitchen[2]
-	-- The back wall: round the door, the bathroom and the kitchenette.
-	local cuts = { { x0, x1 }, { kit0, kit1 } }
-	if b and b.z1 >= d - 0.01 then
-		table.insert(cuts, { -w / 2, b.x1 })
-	end
-	table.sort(cuts, function(p, q)
-		return p[1] < q[1]
-	end)
-	local at = -w / 2
-	for _, c in cuts do
-		wallRun(k, "back", at, c[1], w, d, paint)
-		at = math.max(at, c[2])
-	end
-	wallRun(k, "back", at, w / 2, w, d, paint)
-	-- The side walls: the feature colour on the right, round the bathroom on the left.
-	wallRun(k, "right", 0.4, d, w, d, feature)
-	wallRun(k, "left", 0.4, if b and b.x0 <= -w / 2 + 0.01 then b.z0 else d, w, d, paint)
-	-- Both faces of the bedroom wall, either side of its doorway.
-	local pw = shape.part
-	if pw then
-		local g = shape.gap
-		for _, side in { `<{pw.x0}`, `>{pw.x1}` } do
-			local c = if string.sub(side, 1, 1) == "<" then feature else paint
-			wallRun(k, side, 0.4, g[1], w, d, c)
-			wallRun(k, side, g[2], d, w, d, c)
-		end
-	end
-	-- Curtains at both ends of the glass, on a rod.
-	local cc = CURTAINS[1 + math.floor(k:r(23) * #CURTAINS)]
-	k:box("CurtainRod", 0, H - 1.0, 0.75, w - 0.4, 0.14, 0.14, "#3e2723", "Metal")
-	for _, e in { -1, 1 } do
-		k:box("RodBracket", e * (w / 2 - 0.35), H - 1.05, 0.55, 0.15, 0.3, 0.5, "#3e2723", "Metal")
-		for j = 0, 3 do
-			local x = e * (w / 2 - 0.5 - j * 0.6)
-			k:box("Curtain", x, 0.25, 0.75 + (j % 2) * 0.12, 0.62, H - 1.3, 0.12, shadeOf(cc, if j % 2 == 0 then 1 else 0.9))
-		end
-	end
-	-- Pictures: one on the feature wall, one on the left wall.
-	k.backZ = d
-	k.sideX = w / 2
-	frame(k, "right", d * 0.45, 8.6, 4.2, ART[1 + math.floor(k:r(24) * #ART)])
-	frame(k, "left", math.min(d * 0.35, (if b then b.z0 else d) - 3), 8.6, 3.4, ART[1 + math.floor(k:r(25) * #ART)])
-	-- The kitchenette along the back wall.
-	kitchenette(k, kit0, kit1, d, CABINETS[1 + math.floor(k:r(26) * #CABINETS)], kit1 - kit0 >= 6)
-end
-
 function HomeRooms.flat(st: any, flat: any, lit: boolean): { Piece }
 	local out: { Piece } = {}
 	local f = st.f

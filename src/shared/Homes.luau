@@ -151,10 +151,12 @@ Homes.PAINT = {
 
 -- Every new home's free starter set, where it stands in the flat (x across, z in from the glass).
 Homes.STARTER = {
+	-- (The sofa faces the left wall, about 8 studs off it: room for a TV there at a real
+	-- viewing distance, as Kegan asked; the rug between them.)
 	{ i = "double-bed", x = 9, z = 12, r = 0, c = 11 },
-	{ i = "sofa", x = -6, z = 6, r = 0, c = 2 },
-	{ i = "floor-lamp", x = -12, z = 4, r = 0, c = 1 },
-	{ i = "rug", x = -6, z = 8, r = 0, c = 10 },
+	{ i = "sofa", x = -2, z = 7, r = 1, c = 2 },
+	{ i = "floor-lamp", x = 1.5, z = 11, r = 0, c = 1 },
+	{ i = "rug", x = -7, z = 7, r = 1, c = 10 },
 }
 
 -- ---- The home state -----------------------------------------------------------------------------

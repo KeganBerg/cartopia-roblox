@@ -10,6 +10,7 @@ local HomeFurniture = {}
 
 local DARK = "#4e342e"
 local OAK = "#c8a27a"
+local LONG_CAR = 13 -- the show car's length on a car stand (client/HomeShowCar)
 local STEEL = "#b0bec5"
 local BLACK = "#263238"
 local WHITE = "#fafafa"
@@ -46,7 +47,7 @@ local function sofaBody(k: Kit, w: number, d: number, c: string)
 		k:box("SofaArm", e * (w / 2 - 0.45), 1.6, 0, 0.9, 1.1, d, c, "SmoothPlastic", true)
 		-- A rolled top on each arm, and piping down its front.
 		local roll = k:rod("ArmRoll", e * (w / 2 - 0.45), 2.7, 0, d - 0.1, 0.95, c, "SmoothPlastic")
-		roll.ry = math.pi / 2
+		roll.ry = (roll.ry or 0) + math.pi / 2
 		k:box("Piping", e * (w / 2 - 0.45), 0.4, -d / 2 - 0.04, 0.95, 2.3, 0.08, shade(c, 0.7), "SmoothPlastic")
 	end
 	k:rod("BackRoll", 0, 3.8, d / 2 - 0.5, w - 0.1, 0.95, c, "SmoothPlastic")
@@ -296,7 +297,8 @@ DRAW["counter"] = function(k, w, d, c)
 	end
 	k:box("Sink", -w / 4, 3.4, 0, 2.2, 0.1, 1.6, "#90a4ae", "Metal")
 	k:pole("Tap", -w / 4, 3.5, 0.9, 1.2, 0.2, STEEL, "Metal")
-	k:rod("Spout", -w / 4, 4.6, 0.6, 0.7, 0.15, STEEL, "Metal").ry = math.pi / 2
+	local spout = k:rod("Spout", -w / 4, 4.6, 0.6, 0.7, 0.15, STEEL, "Metal")
+	spout.ry = (spout.ry or 0) + math.pi / 2
 	k:box("Hob", w / 4, 3.55, 0, 2.2, 0.06, 1.8, BLACK, "Glass")
 	k:box("CuttingBoard", 0.4, 3.56, -0.2, 1.4, 0.1, 0.9, OAK, "Wood")
 end
@@ -362,7 +364,7 @@ DRAW["arc-lamp"] = function(k, w, d, c)
 	k:box("ArcBase", 0, 0, d / 2 - 0.8, 1.4, 0.5, 1.4, "#eceff1", "Marble")
 	k:pole("ArcStem", 0, 0.5, d / 2 - 0.8, 5, 0.2, STEEL, "Metal")
 	local arm = k:rod("ArcArm", 0, 6.6, 0, d - 0.4, 0.18, STEEL, "Metal")
-	arm.ry = math.pi / 2
+	arm.ry = (arm.ry or 0) + math.pi / 2
 	arm.rz = -0.35
 	k:pole("ArcRise", 0, 5.4, d / 2 - 0.8, 1.6, 0.18, STEEL, "Metal")
 	local shadeP = k:ball("ArcShade", 0, 6.2, -d / 2 + 0.8, 1.5, STEEL, "Metal")
@@ -609,24 +611,13 @@ DRAW["hot-tub"] = function(k, w, d, c)
 	k:box("Towel", w / 2 - 1.5, 3.3, d / 2 - 0.4, 2, 0.2, 0.8, "#ef5350", "SmoothPlastic")
 end
 DRAW["car-stand"] = function(k, w, d, c)
-	-- A turntable plinth with a little show car on it (a model, not a car you own), lit from above.
-	k:pole("Plinth", 0, 0, 0, 0.8, math.min(w, d) - 0.4, "#eceff1", "Marble", true)
-	k:pole("PlinthGlow", 0, 0.8, 0, 0.05, math.min(w, d) - 1, "#00e5ff", "Neon").lamp = true
-	k:box("CarBody", 0, 1.6, 0, 6, 1.8, 13, "#e53935", "Metal", true)
-	k:box("CarCabin", 0, 3.4, 0.8, 5.2, 1.6, 6.5, "#b71c1c", "Metal")
-	k:box("Windscreen", 0, 3.4, -2.5, 5, 1.5, 0.2, "#90caf9", "Glass").rz = 0
-	k:box("Spoiler", 0, 3.6, 6, 5.6, 0.25, 1, "#212121", "Metal")
-	for _, x in { -1, 1 } do
-		for _, z in { -4, 4 } do
-			local wheel = k:rod("Wheel", x * 2.9, 1.8, z, 0.9, 2.2, "#212121")
-			wheel.n = "Wheel"
-			k:rod("Rim", x * 3.3, 1.8, z, 0.1, 1.3, STEEL, "Metal")
-		end
-	end
-	for _, x in { -1.8, 1.8 } do
-		k:box("Headlight", x, 2.4, -6.5, 1.2, 0.5, 0.1, "#fffde7", "Neon")
-		k:box("Taillight", x, 2.4, 6.5, 1.2, 0.4, 0.1, "#ff1744", "Neon")
-	end
+	-- A turntable plinth, lit round its edge, and on it one of the game's real cars: client/
+	-- HomeShowCar puts the car on the hidden ShowCarSpot (the car models live on the clients).
+	local r = math.min(w, d) - 0.4
+	k:pole("Plinth", 0, 0, 0, 0.5, r, "#eceff1", "Marble", true)
+	k:pole("PlinthGlow", 0, 0.5, 0, 0.08, r - 0.3, "#00e5ff", "Neon").lamp = true
+	k:pole("Turntable", 0, 0.58, 0, 0.27, r - 1, "#cfd8dc", "Metal", true)
+	k:box("ShowCarSpot", 0, 0.85, 0, 5, 0.1, LONG_CAR, "#ffffff").t = 1
 end
 
 function HomeFurniture.has(id: string): boolean

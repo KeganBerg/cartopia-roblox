@@ -48,6 +48,9 @@ export type Shape = {
 	balcony: { number }, -- x0, x1, depth out past the glass
 	slide: { number }, -- the balcony door in the glass: x0, x1
 	kitchen: { number }, -- the kitchenette along the back wall: x0, x1 (2.6 deep)
+	brick: boolean?, -- a bare brick feature wall (old buildings over shops)
+	island: { number }?, -- a kitchen island: x0, x1, z0, z1 (stools on its z0 side)
+	wardrobe: { number }?, -- a built-in wardrobe wall on the back wall: x0, x1 (2.2 deep)
 }
 
 local SHAPES: { [string]: Shape } = {
@@ -59,6 +62,7 @@ local SHAPES: { [string]: Shape } = {
 		balcony = { -5, 5, 3 },
 		slide = { -2, 2 },
 		kitchen = { -1.4, 4.6 },
+		brick = true,
 	},
 	apartment = {
 		w = Homes.TIERS.apartment.w,
@@ -70,6 +74,8 @@ local SHAPES: { [string]: Shape } = {
 		balcony = { -17, 3, 7 },
 		slide = { -10, -4 },
 		kitchen = { -5.4, 3.4 },
+		island = { -4.5, 1.5, 14, 16.5 },
+		wardrobe = { 13, 19.6 },
 	},
 }
 HomeTowers.SHAPES = SHAPES
@@ -189,6 +195,42 @@ function HomeTowers.suite(st: Storey): { number }
 	return { -10, 10, -16, -4 }
 end
 
+-- The penthouse's rooms, in the storey's row frame (u along L, v across T; terrace glass at
+-- v = +T / 2, back glass at -T / 2), clear of the lift core and the suite (both inside |u| < 17,
+-- |v| < 17 whichever way the floor turns): a walled master bedroom at the -u end of the back
+-- half, an open kitchen and dining wing at the +u end (a bar on the living side of its wall),
+-- and a media wall facing the terrace.
+function HomeTowers.penthouse(st: Storey): any
+	local L2, T2 = st.L / 2, st.T / 2
+	local v0 = -T2 + 0.6
+	local v1 = math.min(-T2 + 40.6, 4)
+	-- A sunken lounge facing the media wall, then a games den (+u) and a study (-u) between the
+	-- back rooms and the terrace, a show car and a grand piano by the terrace glass where they fit.
+	local top = math.min(T2 - 16, 36)
+	local wing = math.min(L2 - 4, 60)
+	local P: any = {
+		bed = { math.max(-L2 + 0.6, -62), -24, v0, v1 },
+		kitchen = { 24, math.min(L2 - 0.6, 62), v0, v1 },
+		media = { -18, 18, 20 },
+	}
+	-- (Shallow floors leave the space by the terrace glass to the starter set instead.)
+	if T2 >= 55 then
+		P.lounge = { -15, 15, 21.5, 37 }
+	end
+	if wing - 26 >= 18 and top - 20 >= v1 + 10 then
+		P.den = { 26, wing, top - 20, top }
+		P.study = { -wing, -26, top - 20, top }
+	end
+	if T2 - 24 > top + 2 then
+		local cu = math.min(L2 - 10, 48)
+		if cu - 6 > 16 then
+			P.car = { cu, T2 - 14 }
+			P.piano = { -cu, T2 - 13 }
+		end
+	end
+	return P
+end
+
 -- What a flat's furniture may stand on (shared/Homes.Plan).
 function HomeTowers.plan(flat: Flat, st: Storey?): any
 	local blocked: { Rect } = {}
@@ -199,6 +241,30 @@ function HomeTowers.plan(flat: Flat, st: Storey?): any
 		table.insert(blocked, rectIn(flat, -cw - 1, cw + 1, -4.5, 11))
 		local q = HomeTowers.suite(s)
 		table.insert(blocked, rectIn(flat, q[1] - 0.5, q[2] + 0.5, q[3] - 0.5, q[4]))
+		-- The rooms (row frame, turned into the floor frame).
+		local P = HomeTowers.penthouse(s)
+		local function rowRect(u0: number, u1: number, v0: number, v1: number)
+			local a0, a1, b0, b1 = math.huge, -math.huge, math.huge, -math.huge
+			for _, c in { { u0, v0 }, { u1, v0 }, { u0, v1 }, { u1, v1 } } do
+				local a, b = HomeTowers.turn(c[1], c[2], s.turn)
+				a0, a1, b0, b1 = math.min(a0, a), math.max(a1, a), math.min(b0, b), math.max(b1, b)
+			end
+			table.insert(blocked, rectIn(flat, a0, a1, b0, b1))
+		end
+		rowRect(P.bed[1] - 0.5, P.bed[2] + 1.5, P.bed[3] - 1, P.bed[4] + 1.5)
+		rowRect(P.kitchen[1] - 0.5, P.kitchen[2] + 1, P.kitchen[3] - 1, P.kitchen[4] + 8)
+		rowRect(P.media[1] - 0.5, P.media[2] + 0.5, P.media[3] - 1, P.media[3] + 2.5)
+		if P.lounge then
+			rowRect(P.lounge[1] - 0.5, P.lounge[2] + 0.5, P.lounge[3], P.lounge[4] + 0.5)
+		end
+		if P.den then
+			rowRect(P.den[1] - 0.5, P.den[2] + 0.5, P.den[3] - 0.5, P.den[4] + 0.5)
+			rowRect(P.study[1] - 0.5, P.study[2] + 0.5, P.study[3] - 0.5, P.study[4] + 0.5)
+		end
+		if P.car then
+			rowRect(P.car[1] - 7, P.car[1] + 7, P.car[2] - 10, P.car[2] + 10)
+			rowRect(P.piano[1] - 5, P.piano[1] + 5, P.piano[2] - 5, P.piano[2] + 5)
+		end
 		return { w = flat.w, d = flat.d, blocked = blocked }
 	end
 	local s = SHAPES[flat.tier]
@@ -220,6 +286,12 @@ function HomeTowers.plan(flat: Flat, st: Storey?): any
 	-- The balcony door's way, the kitchenette, the curtains at both ends of the glass.
 	table.insert(blocked, { x0 = s.slide[1], x1 = s.slide[2], z0 = 0, z1 = 2.5 })
 	table.insert(blocked, { x0 = s.kitchen[1], x1 = s.kitchen[2], z0 = s.d - 2.7, z1 = s.d })
+	if s.island then
+		table.insert(blocked, { x0 = s.island[1] - 0.5, x1 = s.island[2] + 0.5, z0 = s.island[3] - 1.5, z1 = s.island[4] + 0.5 })
+	end
+	if s.wardrobe then
+		table.insert(blocked, { x0 = s.wardrobe[1], x1 = s.wardrobe[2], z0 = s.d - 3.5, z1 = s.d })
+	end
 	table.insert(blocked, { x0 = -s.w / 2, x1 = -s.w / 2 + 2.9, z0 = 0, z1 = 1.1 })
 	table.insert(blocked, { x0 = s.w / 2 - 2.9, x1 = s.w / 2, z0 = 0, z1 = 1.1 })
 	return { w = s.w, d = s.d, blocked = blocked }

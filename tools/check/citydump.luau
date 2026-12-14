@@ -74,14 +74,32 @@ end
 -- Players' homes: a storey of each tier (shell, halls, every flat furnished as shown), and every
 -- piece of furniture on its own.
 local towers = HomeTowers.list(Metro, Downtown, Landscape)
-for _, tier in { "loft", "apartment", "penthouse" } do
-	local e = HomeTowers.flats(towers, tier)[1]
-	local st = HomeTowers.storey(e.f)
+-- (Penthouses: the first, the deepest and the shallowest, and one turned across its tower, since
+-- their rooms come and go with the floor's size.)
+local storeys = {}
+for _, tier in { "loft", "apartment" } do
+	table.insert(storeys, { tier, HomeTowers.storey(HomeTowers.flats(towers, tier)[1].f) })
+end
+do
+	local deep, shallow, turned
+	for _, e in HomeTowers.flats(towers, "penthouse") do
+		local st = HomeTowers.storey(e.f)
+		if not deep or st.T > deep.T then deep = st end
+		if not shallow or st.T < shallow.T then shallow = st end
+		if not turned and math.abs(math.sin(st.turn)) > 0.5 and st.T > 120 then turned = st end
+	end
+	table.insert(storeys, { "penthouse", HomeTowers.storey(HomeTowers.flats(towers, "penthouse")[1].f) })
+	table.insert(storeys, { "penthouse deep", deep })
+	table.insert(storeys, { "penthouse shallow", shallow })
+	if turned then table.insert(storeys, { "penthouse turned", turned }) end
+end
+for _, e in storeys do
+	local tier, st = e[1], e[2]
 	local pieces = {}
 	for _, list in { HomeRooms.shell(st, "#cfd8dc"), HomeRooms.inside(st) } do
 		table.move(list, 1, #list, #pieces + 1, pieces)
 	end
-	if tier ~= "penthouse" then
+	if st.tier ~= "penthouse" then
 		local list = HomeRooms.flat(st, st.flats[1], true)
 		table.move(list, 1, #list, #pieces + 1, pieces)
 	end

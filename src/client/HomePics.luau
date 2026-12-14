@@ -10,6 +10,7 @@ local Homes = require(Shared:WaitForChild("Homes")) :: any
 local HomeRooms = require(Shared:WaitForChild("HomeRooms")) :: any
 local HomeTowers = require(Shared:WaitForChild("HomeTowers")) :: any
 local HomeFurniture = require(Shared:WaitForChild("HomeFurniture")) :: any
+local HomeShowCar = require(script.Parent:WaitForChild("HomeShowCar")) :: any
 
 local HomePics = {}
 
@@ -40,6 +41,7 @@ local function put(vp: ViewportFrame, list: { any }, eye: Vector3, look: Vector3
 		end
 		make(piece, CFrame.identity).Parent = m
 	end
+	HomeShowCar.dress(m)
 	m.Parent = vp
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = fov or 40

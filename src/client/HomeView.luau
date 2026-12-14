@@ -37,6 +37,7 @@ local clock = require(Game:WaitForChild("clock")) :: any
 local ClockShift = require(script.Parent.ClockShift)
 local Detail = require(script.Parent.Detail)
 local Facades = require(script.Parent.Facades)
+local HomeShowCar = require(script.Parent.HomeShowCar)
 
 local HomeView = {}
 
@@ -198,6 +199,7 @@ local function draw(m: Model, list: { any }, frame: CFrame)
 		end
 		part.Parent = m
 	end
+	HomeShowCar.dress(m)
 end
 
 -- Doors open for whoever may go in; plates show who lives there.
