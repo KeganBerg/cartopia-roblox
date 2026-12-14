@@ -41,6 +41,61 @@ function HeadTitles.layout(present: { string }): { [string]: number }
 	return out
 end
 
+-- Where the head sits on the avatar's root at rest (no animation playing), walking the rig's
+-- joints from the head down to the root. nil when the rig can't be followed.
+local function restOnRoot(head: BasePart, root: BasePart): Vector3?
+	local char = head.Parent
+	if not char then
+		return nil
+	end
+	local joints: { Motor6D } = {}
+	for _, d in char:GetDescendants() do
+		if d:IsA("Motor6D") and d.Part0 and d.Part1 then
+			table.insert(joints, d)
+		end
+	end
+	local cf = CFrame.identity
+	local part: BasePart = head
+	for _ = 1, 8 do
+		if part == root then
+			return cf.Position
+		end
+		local joint: Motor6D? = nil
+		for _, j in joints do
+			if j.Part1 == part then
+				joint = j
+				break
+			end
+		end
+		if not joint then
+			return nil
+		end
+		cf = joint.C0 * joint.C1:Inverse() * cf
+		part = joint.Part0 :: BasePart
+	end
+	return nil
+end
+
+-- While a player drives, their hidden avatar keeps playing its run animation inside the car, so
+-- the head bobs and sways; titles hung on the head then bounce about over the car. So while
+-- driving the stack hangs on the root instead (welded rigidly to the car), at the head's resting
+-- height, and stays perfectly still over the car. Returns the root and the head's rest offset.
+local function driveMount(head: Instance): (BasePart?, Vector3?)
+	local char = head.Parent
+	if not head:IsA("BasePart") or not char or not char:FindFirstChild("Car") then
+		return nil, nil
+	end
+	local root = char:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return nil, nil
+	end
+	local rest = restOnRoot(head, root)
+	if not rest then
+		return nil, nil
+	end
+	return root, rest
+end
+
 -- Lays out every known title on this head.
 function HeadTitles.stack(head: Instance)
 	local guis: { [string]: BillboardGui } = {}
@@ -51,11 +106,20 @@ function HeadTitles.stack(head: Instance)
 			table.insert(names, c.Name)
 		end
 	end
+	local root, rest = driveMount(head)
 	for n, y in HeadTitles.layout(names) do
 		local g = guis[n]
 		g.Size = UDim2.fromScale(HeadTitles.WIDTH, HeadTitles.HEIGHT)
 		g.StudsOffset = Vector3.zero
-		g.StudsOffsetWorldSpace = Vector3.new(0, y, 0)
+		if root and rest then
+			g.Adornee = root
+			g.StudsOffsetWorldSpace = rest + Vector3.new(0, y, 0)
+		else
+			if g.Adornee then
+				g.Adornee = head -- back on the head (same as no adornee: it's parented there)
+			end
+			g.StudsOffsetWorldSpace = Vector3.new(0, y, 0)
+		end
 		g.MaxDistance = HeadTitles.MAX_DISTANCE
 		g.AlwaysOnTop = false
 		g.LightInfluence = 0
@@ -70,10 +134,22 @@ function HeadTitles.watch(head: Instance): { RBXScriptConnection }
 			HeadTitles.stack(head)
 		end
 	end
-	return {
+	-- Getting in or out of the car moves the stack between the head and the car.
+	local function car(c: Instance)
+		if c.Name == "Car" then
+			HeadTitles.stack(head)
+		end
+	end
+	local list = {
 		head.ChildAdded:Connect(changed),
 		head.ChildRemoved:Connect(changed),
 	}
+	local char = head.Parent
+	if char then
+		table.insert(list, char.ChildAdded:Connect(car))
+		table.insert(list, char.ChildRemoved:Connect(car))
+	end
+	return list
 end
 
 return HeadTitles
