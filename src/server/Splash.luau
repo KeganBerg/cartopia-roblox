@@ -51,6 +51,9 @@ function Splash.start()
 	end
 	-- The HUD's coin, gem and parts icons, on screen as soon as the town is.
 	resolve(IconImages.sheet)
+	-- The soft bar the speedometer arcs are drawn from (client/Arc). Left as the decal's id it
+	-- showed nothing: the level dial had only its two end caps and no fill (2026-12-14).
+	resolve(IconImages.soft)
 	-- Then every texture: the ground's first, as each town is drawn on it.
 	local textures = Catalog.TEXTURES or {}
 	for _, key in { "grass", "meadow" } do
