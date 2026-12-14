@@ -127,7 +127,9 @@ return function(test)
 		expectEq((r:claimPrize("w2", 6, 2) :: any).crates.diamond, 2, "second: two Diamond Crates")
 		expectEq((r:claimPrize("w2", 7, 10) :: any).car, "hover", "tenth: Halcyon Hover")
 		expectEq(r:claimPrize("w2", 8, 11), nil, "eleventh gets no place prize")
+		Ratings.JOIN = { bucks = 100, crates = { gold = 1 } }
 		expectEq((r:claimPrize("w2", 8, 0) :: any).crates.gold, 1, "taking part: a Gold Crate")
 		expectEq(r:claimPrize("w2", 8, 0), nil, "taking part: once")
+		Ratings.JOIN = nil
 	end)
 end

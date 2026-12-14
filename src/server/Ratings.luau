@@ -72,9 +72,10 @@ Ratings.PRIZES = {
 	REST,
 	REST,
 } :: { Prize }
--- Every other town that gained at least JOIN_POINTS last week gets JOIN (taking part).
+-- Every other town that gained at least JOIN_POINTS last week gets JOIN (taking part). Off (nil)
+-- until Kegan OKs it; proposed: 1,000 points for a Gold Crate and 100 gems.
 Ratings.JOIN_POINTS = 1000
-Ratings.JOIN = { bucks = 100, crates = { gold = 1 } } :: Prize
+Ratings.JOIN = nil :: Prize?
 Ratings.PAID = #Ratings.PRIZES
 local FRESH = 60
 -- A town's own points are written at most once a minute (the social ones at once).
@@ -446,7 +447,7 @@ end
 -- Takes last week's prize for place (1-PAID, or 0 for taking part) in week, once: the prize, or nil when it was already
 -- taken or there's no prize. Kept in "TownPrizes_v1" (by player: the weeks paid).
 function Ratings.claimPrize(self: Ratings, week: string, userId: number, place: number): Prize?
-	local prize = if place == 0 then Ratings.JOIN else Ratings.PRIZES[place]
+	local prize: Prize? = if place == 0 then Ratings.JOIN else Ratings.PRIZES[place]
 	if not prize then
 		return nil
 	end

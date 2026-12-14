@@ -1415,7 +1415,7 @@ local function payTownPrize(player: Player)
 		end
 	end
 	-- Not in the top ten: a prize for taking part, for JOIN_POINTS or more last week.
-	if ratings:mine(week, userId).points >= Ratings.JOIN_POINTS then
+	if Ratings.JOIN and ratings:mine(week, userId).points >= Ratings.JOIN_POINTS then
 		townPrize.checked[userId] = week
 		local prize = ratings:claimPrize(week, userId, 0)
 		if prize and towns:isOpen(userId) then
@@ -3454,7 +3454,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				},
 				left = weekLeft(),
 				prizes = Ratings.PRIZES,
-				join = { points = Ratings.JOIN_POINTS, prize = Ratings.JOIN },
+				join = if Ratings.JOIN then { points = Ratings.JOIN_POINTS, prize = Ratings.JOIN } else nil,
 				points = Ratings.POINTS,
 				carPoints = Ratings.CAR_POINTS,
 			}, nil
