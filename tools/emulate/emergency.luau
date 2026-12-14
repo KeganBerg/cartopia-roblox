@@ -293,7 +293,9 @@ for k = 1, 20 * 140 do
 		end
 	end
 	for _, c in Emergency.calls() do
-		if not call then
+		-- (The call this run is about: a bike ram's rider is a hurt call, though the car can go on
+		-- into another and make a crash call too.)
+		if not call and c.kind == (if KIND == "crash" then "crash" else "hurt") then
 			call = c
 			once("call", `{c.kind} call made`)
 		end

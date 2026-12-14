@@ -139,6 +139,8 @@ type Car = {
 	-- far it's pulled in to the kerb, parking there and easing back out after.
 	job: Job?,
 	kerb: number?,
+	held: number?, -- seconds an emergency vehicle's waited for room round its corner
+	mid: number?, -- 0..1, how far it's moved over toward the road's middle (rushing to a call)
 	waitTurn: number?, -- seconds it's waited in a crossing to turn
 	-- A motorbike's rider (a townsperson's figure in a helmet, client/TownLife), how they sit on
 	-- it, and their bones as last drawn (to send them flying from).
@@ -335,17 +337,20 @@ end
 -- tipped up or down a slope).
 local function poseOf(c: Car): CFrame
 	local n = c.net
+	-- (An emergency vehicle on a call runs nearer the middle; a car pulling over, nearer the kerb.)
+	local centre = ServiceFleet.CENTRE * (c.mid or 0) * (1 - (c.kerb or 0))
+	local lane = n.lane + ((c.yield or 0) + (c.kerb or 0)) * ServiceFleet.PULL - centre
 	local b = c.bend
 	if b then
 		local a = b.d / b.r
-		local p = b.center - b.h1 * (b.r * math.cos(a)) + b.h0 * (b.r * math.sin(a))
 		local h = b.h0 * math.cos(a) + b.h1 * math.sin(a)
+		-- The bend runs down the middle of the lane: off to the side of it the same as on the straight.
+		local p = b.center - b.h1 * (b.r * math.cos(a)) + b.h0 * (b.r * math.sin(a))
+			+ Vector2.new(-h.Y, h.X) * (lane - n.lane)
 		return n.frame * CFrame.new(p.X, heightAt(n, p.X, p.Y), p.Y) * CFrame.Angles(0, math.atan2(h.X, h.Y), 0)
 	end
 	local fx, fz = if c.along == "x" then c.dir else 0, if c.along == "z" then c.dir else 0
 	-- Right of a car facing (fx, fz) is (-fz, fx).
-	local centre = if (c.call or 0) > 0 then ServiceFleet.CENTRE * (1 - (c.kerb or 0)) else 0
-	local lane = n.lane + ((c.yield or 0) + (c.kerb or 0)) * ServiceFleet.PULL - centre
 	local x = (if c.along == "x" then c.s else c.line) - fz * lane
 	local z = (if c.along == "z" then c.s else c.line) + fx * lane
 	local y = heightAt(n, x, z)
@@ -657,6 +662,13 @@ local function serviceStep(dt: number, eye: Vector3, now: number)
 				c.call = callRng:NextNumber(ServiceFleet.CALL_FOR[1], ServiceFleet.CALL_FOR[2])
 			end
 		end
+		-- (Over toward the road's middle while it's rushing, easing across, never a jump.)
+		local m = c.mid or 0
+		local mt = if (c.call or 0) > 0 then 1 else 0
+		if m ~= mt then
+			m += math.clamp(mt - m, -dt * 0.8, dt * 0.8)
+			c.mid = if m > 1e-3 then m else nil
+		end
 		local on = (c.call or 0) > 0 and c.shown ~= nil
 		local a, b = flash[1], flash[2]
 		local la, lb = on and phase, on and not phase
@@ -817,7 +829,7 @@ local function dispatch(model: string, station: string, call: Emergency.Call, n:
 	car.net, car.along, car.line, car.s, car.dir = n, along, line, s, dir
 	car.v, car.idle, car.back = 0, 0, 0
 	car.hold, car.plan, car.turn, car.shown = nil, nil, 0, nil
-	car.yield, car.kerb, car.waitTurn = nil, nil, nil
+	car.yield, car.kerb, car.waitTurn, car.bend, car.held = nil, nil, nil, nil, nil
 	car.job = job
 	car.call = 1
 	call.units[car.uid] = false
@@ -1389,7 +1401,7 @@ end
 -- the corner has no room (or someone's crossing it), and it stays where it is.
 local function startBend(c: Car, k: Corner, extra: number): boolean
 	local n = c.net
-	if not laneClear(c, n, k.along, k.line, k.way, k.exit) or zebraBusy(n, k.along, k.line, k.at) then
+	if not laneClear(c, n, k.along, k.line, k.way, k.exit) or (not c.job and zebraBusy(n, k.along, k.line, k.at)) then
 		return false
 	end
 	local len = math.pi / 2 * k.r
@@ -1496,6 +1508,7 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 	end
 	if nextLine ~= c.plan then
 		c.plan = nextLine
+		c.held = nil
 		c.turn = if nextLine and rng:NextNumber() < 0.35 then (if rng:NextNumber() < 0.5 then 1 else -1) else 0
 		if c.job then
 			-- (On its way to an emergency: toward it.)
@@ -1516,8 +1529,14 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 		if toCorner < 60 and not laneClear(c, n, corner.along, corner.line, corner.way, corner.exit) then
 			-- The street round the corner is full: straight on instead if it can, or else it eases
 			-- to a stop where the corner starts and waits (not a stop dead from the corner's speed).
-			if openTurn(c, nextLine :: number, 0, rng) == 0 then
+			-- (An emergency vehicle waits a few seconds for its way round before giving up on it.)
+			local waits = c.job ~= nil and (c.held or 0) < 4
+			if waits then
+				c.held = (c.held or 0) + dt
+			end
+			if not waits and openTurn(c, nextLine :: number, 0, rng) == 0 then
 				c.turn = 0
+				c.held = nil
 				corner = nil
 				toCorner = math.huge
 			else
@@ -1608,9 +1627,10 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 		local extra = step - math.max(0, toCorner)
 		c.s += math.max(0, toCorner) * c.dir
 		if startBend(c, corner, extra) then
+			c.held = nil
 			return
 		end
-		if openTurn(c, nextLine :: number, 0, rng) == 0 then
+		if not (c.job and (c.held or 0) < 4) and openTurn(c, nextLine :: number, 0, rng) == 0 then
 			-- No room round the corner, but straight on's open: straight on.
 			c.turn = 0
 			c.s += extra * c.dir
