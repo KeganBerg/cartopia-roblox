@@ -21,7 +21,6 @@
 -- trees and copses (their crowns from further off), and up close bushes and animals: sheep, cows
 -- and horses ambling round their pastures, deer by the copses, birds circling overhead.
 
-local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -35,15 +34,17 @@ local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
 local Facades = require(script.Parent.Facades)
 local Detail = require(script.Parent.Detail)
 local FadeIn = require(script.Parent.FadeIn)
+local TownTrees = require(script.Parent.TownTrees)
 
 local Farmland = {}
 
 local NEAR, OUT_NEAR = 450, 560
 -- City blocks (Meridian's and Downtown Highvale's shopfronts, signs, benches) on phones and low
 -- graphics settings (client/Detail): full detail only this close; their plain shapes past it.
-local CITY_NEAR_LOW, CITY_OUT_NEAR_LOW = 300, 380
+local CITY_NEAR_LOW, CITY_OUT_NEAR_LOW = 250, 320
 -- Small trimmings (FarmProps' "fine" pieces: tyre lugs, eyes, window bars, flowers) only this close.
 local FINE, OUT_FINE = 170, 220
+local FINE_LOW, OUT_FINE_LOW = 110, 150 -- (phones and low graphics settings: too small to see further off)
 local MID, OUT_MID = 1000, 1100
 -- How far a farm's far shape reaches under its yard (the far copy of the land is 6 studs down).
 local FOOTING = 8
@@ -74,6 +75,9 @@ type Farm = {
 	midAt: number?, -- how far its simple shape shows (MID if nil)
 	outMid: number?,
 	footing: boolean?, -- its simple shape's walls reach FOOTING studs under the ground
+	-- A tree (FarmProps "Model" piece) was left out of its near or mid shape while the trees'
+	-- meshes were on their way: built again once they're here.
+	redo: boolean?,
 }
 
 local function material(name: string?): Enum.Material
@@ -137,7 +141,7 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 	if p.lamp then
 		-- A street lamp's glass: lit at night in this colour (client/WindowLights).
 		part:SetAttribute("Night", p.lamp)
-		CollectionService:AddTag(part, "Lantern")
+		part:AddTag("Lantern")
 	end
 	if p.spray then
 		-- Running water (a fountain's jet or splash): a spray out of the part's top, as the hub
@@ -248,6 +252,17 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 	local lamps: { BasePart } = {}
 	for _, p in f.pieces do
 		if p.lod == lod or (p.lod == "both" and lod ~= "fine") then
+			if p.s == "Model" then
+				-- One of the towns' trees (client/TownTrees); from mid range only its biggest pieces.
+				local tree = TownTrees.build(p.tree, p.sc, { lite = lod == "mid", solid = lod ~= "mid" and p.solid, shadow = lod == "near" })
+				if tree then
+					tree:PivotTo(f.frame * CFrame.new(p.u, p.y, p.v) * CFrame.Angles(0, p.ry or 0, 0))
+					tree.Parent = m
+				else
+					f.redo = true
+				end
+				continue
+			end
 			local part, cf = make(p, f.frame)
 			if lod == "mid" then
 				-- Far off: no shadows, nothing to bump into but the main walls.
@@ -442,8 +457,20 @@ function Farmland.start()
 			return if f.near then d < OUT_NEAR else d < NEAR
 		end
 		local function realize(f: Farm, d: number)
+			if f.redo and TownTrees.ready() then
+				-- (Its trees left out while their meshes loaded: its shapes again, with them.)
+				f.redo = nil
+				for _, key in { "near", "mid" } do
+					local had = (f :: any)[key] :: Model?
+					if had then
+						dropBlades(f, had)
+						had:Destroy()
+						;(f :: any)[key] = nil
+					end
+				end
+			end
 			local wantNear = wantsNear(f, d)
-			local wantFine = wantNear and (if f.fine then d < OUT_FINE else d < FINE)
+			local wantFine = wantNear and (if f.fine then d < (if low then OUT_FINE_LOW else OUT_FINE) else d < (if low then FINE_LOW else FINE))
 			if wantFine and not f.fine then
 				f.fine = build(f, "fine", folder)
 			elseif not wantFine and f.fine then
@@ -475,7 +502,7 @@ function Farmland.start()
 		-- whole farms are made at once. Dropping and hiding happen at once (they're cheap).
 		local function place(f: Farm, d: number)
 			local wantNear = wantsNear(f, d)
-			local wantFine = wantNear and (if f.fine then d < OUT_FINE else d < FINE)
+			local wantFine = wantNear and (if f.fine then d < (if low then OUT_FINE_LOW else OUT_FINE) else d < (if low then FINE_LOW else FINE))
 			local wantMid = not wantNear and (if f.mid and f.mid.Parent then d < (f.outMid or OUT_MID) else d < (f.midAt or MID))
 			if (wantNear and not f.near) or (wantFine and not f.fine) or (wantMid and not f.mid) then
 				queue[f] = d

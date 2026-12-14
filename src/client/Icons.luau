@@ -177,16 +177,17 @@ DRAW.save = function(c)
 	part(c, 3, 18.2, 18, 2.8, 1)
 end
 
--- Free camera: a house with an arrow sweeping round it (the web's orbit icon).
+-- Free camera: a house with an arrow sweeping round it (the web's orbit icon). Drawn a unit
+-- higher than the web's: roof top to arrow foot it spans 3.8 to 19.8, centred in the tile.
 DRAW.orbit = function(c)
-	part(c, 7.8, 8.8, 8.4, 6.2, 0.4)
+	part(c, 7.8, 7.8, 8.4, 6.2, 0.4)
 	-- The roof: a turned square, only its top half showing.
-	local roof = clip(c, 6, 4, 12, 4.9)
-	part(inClip(c, roof, 6, 4, 12, 4.9), 9.03, 6.03, 5.94, 5.94, 0.3, 45)
+	local roof = clip(c, 6, 3, 12, 4.9)
+	part(inClip(c, roof, 6, 3, 12, 4.9), 9.03, 5.03, 5.94, 5.94, 0.3, 45)
 	-- The sweep: the lower half of a flat ring round the house.
-	local sweep = clip(c, 0, 10.6, 24, 9)
-	local sub = inClip(c, sweep, 0, 10.6, 24, 9)
-	local ell = part(sub, 2, 9, 20, 9, 4.5)
+	local sweep = clip(c, 0, 9.6, 24, 9)
+	local sub = inClip(c, sweep, 0, 9.6, 24, 9)
+	local ell = part(sub, 2, 8, 20, 9, 4.5)
 	ell.BackgroundTransparency = 1
 	local k = ell:FindFirstChildOfClass("UICorner")
 	if k then
@@ -197,8 +198,8 @@ DRAW.orbit = function(c)
 	s.Color = c.color
 	s.Parent = ell
 	-- Its arrow head, pointing on round: a turned square, only its right half showing.
-	local head = clip(c, 10.6, 14.8, 4.4, 6.4)
-	part(inClip(c, head, 10.6, 14.8, 4.4, 6.4), 8.6, 16, 4, 4, 0.2, 45)
+	local head = clip(c, 10.6, 13.8, 4.4, 6.4)
+	part(inClip(c, head, 10.6, 13.8, 4.4, 6.4), 8.6, 15, 4, 4, 0.2, 45)
 end
 
 -- Back to the bird's-eye view: town blocks seen from above (the web's birdseye icon).
@@ -441,7 +442,7 @@ end
 -- A baked icon (IconImages.at: "coin", "bucks", "parts", "fuel", "car", "town", the garage's), size pixels square: vector
 -- art baked into one picture by tools/icons/build.mjs, so it stays smooth and centred at any size.
 -- Until that picture is uploaded, the coin is drawn with frames and the rest are emoji.
-local EMOJI = { bucks = "💎", parts = "⚙️", fuel = "⛽", car = "🚗", town = "🏙️", lock = "🔒", check = "✔", star = "⭐", heart = "❤", flag = "🏁", bolt = "⚡", trophy = "🏆" }
+local EMOJI = { bucks = "💎", parts = "⚙️", fuel = "⛽", car = "🚗", town = "🏙️", lock = "🔒", check = "✔", star = "⭐", heart = "❤", flag = "🏁", bolt = "⚡", trophy = "🏆", potion_lucky = "🧪", potion_super = "⚗️", potion_mega = "🔮", potion_miracle = "🌟" }
 function Icons.picture(kind: string, parent: Instance, size: number): GuiObject
 	local IconImages = require(ReplicatedStorage.Shared.IconImages) :: any
 	local at = IconImages.at[kind]

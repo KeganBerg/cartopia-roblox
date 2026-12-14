@@ -32,6 +32,10 @@ local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :
 local Paint = require(Shared:WaitForChild("Models"):WaitForChild("Paint")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local TrialScenery = require(script.Parent:WaitForChild("TrialScenery")) :: any
+local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
+local HubEv = require(Shared:WaitForChild("HubEvents")) :: any
+local data = require(Shared:WaitForChild("Game"):WaitForChild("data")) :: any
+local Detail = require(script.Parent:WaitForChild("Detail"))
 
 local Raceway = {}
 
@@ -68,11 +72,11 @@ local NAVY = Color3.fromHex("#14213d")
 local ORANGE = Color3.fromHex("#ff8a00")
 local SEAT = Color3.fromHex("#1e63c6")
 local TYRE = Color3.fromHex("#1c1c1c")
-local RUBBER = Color3.fromHex("#2a2a2a")
-local LAWN = if WINTER then Color3.fromHex("#e4ebef") else Color3.fromHex("#5f9a3c")
-local LAWN2 = if WINTER then Color3.fromHex("#d9e2e7") else Color3.fromHex("#6aa845")
+-- (The stadium's turf is heated: green all year, a touch frosted in winter.)
+local LAWN = if WINTER then Color3.fromHex("#6d9658") else Color3.fromHex("#5f9a3c")
+local LAWN2 = if WINTER then Color3.fromHex("#79a363") else Color3.fromHex("#6aa845")
 local GRAVEL = if WINTER then Color3.fromHex("#d8d2c4") else Color3.fromHex("#d8c48e")
-local PAVING = if WINTER then Color3.fromHex("#b7bbbe") else Color3.fromHex("#c6c1b8")
+local PAVING = if WINTER then Color3.fromHex("#cbc3b4") else Color3.fromHex("#c6c1b8")
 local FANS = { "#e53935", "#1e88e5", "#fdd835", "#43a047", "#8e24aa", "#fb8c00", "#ffffff", "#00acc1", "#f06292", "#212121" }
 local SKIN = { "#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac" }
 local HAIR = { "#2b1d14", "#4a3020", "#7a4a26", "#d9b26a", "#1a1a1a", "#a0522d" }
@@ -228,10 +232,38 @@ local function logo(p: BasePart, k: number, face: Enum.NormalId?, maxDistance: n
 	local g = Instance.new("SurfaceGui")
 	g.Face = face or Enum.NormalId.Front
 	g.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-	g.CanvasSize = Vector2.new(960, 280)
+	-- The canvas takes the face's own shape (never stretched): the 960 x 280 logo in its middle,
+	-- the rest of the board in the sponsor's colour.
+	local f = g.Face
+	local size = p.Size
+	local w, h = size.X, size.Y
+	if f == Enum.NormalId.Left or f == Enum.NormalId.Right then
+		w = size.Z
+	elseif f == Enum.NormalId.Top or f == Enum.NormalId.Bottom then
+		h = size.Z
+	end
+	local aspect = math.max(w, 0.01) / math.max(h, 0.01)
+	local cw, ch = 960, 280
+	if aspect > cw / ch then
+		cw = math.floor(ch * aspect + 0.5)
+	else
+		ch = math.floor(cw / aspect + 0.5)
+	end
+	g.CanvasSize = Vector2.new(cw, ch)
 	g.LightInfluence = 0
 	g.MaxDistance = maxDistance or 500
-	TrialScenery.logo(g, s)
+	local back = Instance.new("Frame")
+	back.Size = UDim2.fromScale(1, 1)
+	back.BorderSizePixel = 0
+	back.BackgroundColor3 = Color3.fromHex(s.bottom)
+	back.Parent = g
+	local holder = Instance.new("Frame")
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = UDim2.fromScale(0.5, 0.5)
+	holder.Size = UDim2.fromOffset(960, 280)
+	holder.BackgroundTransparency = 1
+	holder.Parent = back
+	TrialScenery.logo(holder :: any, s)
 	g.Parent = p
 end
 
@@ -250,6 +282,8 @@ end
 type Cell = { key: string, x: number, z: number, tiers: { [string]: { (Instance) -> () } }, needs: { [string]: { string } }, of: { [string]: string } }
 local cells: { [string]: Cell } = {}
 local REACH = { far = FAR, base = BASE, mid = MID, near = NEAR, fine = FINE }
+-- Each tier's reach on phones and low graphics settings, as a share of the above.
+local LOW: { [string]: number } = { far = 1, base = 0.65, mid = 0.7, near = 0.7, fine = 0.8 }
 
 -- Pieces that need car models loaded (needs: Builder ids) go in a tier of their own for those
 -- ids, so the rest of their cell never waits on them.
@@ -331,19 +365,246 @@ local function upperFine(m: Instance, p: Person, base: CFrame)
 	end
 end
 
--- A standing person (cf: between their feet, facing the way they look), whole: near or fine parts.
-local function standing(m: Instance, p: Person, tier: string)
-	if tier == "near" then
-		part(m, Vector3.new(1.7, 1.8, 0.95), p.cf * CFrame.new(0, 2.9, 0), p.shirt)
-		part(m, Vector3.new(1.6, 2.0, 0.9), p.cf * CFrame.new(0, 1.0, 0), p.pants)
-		part(m, Vector3.new(1.15, 1.15, 1.15), p.cf * CFrame.new(0, 4.4, 0), p.skin, nil, false, Enum.PartType.Ball)
-	else
-		upperFine(m, p, p.cf * CFrame.new(0, 3.75, 0))
-		-- Shoes, and the line between the legs.
-		for _, s in { -1, 1 } do
-			part(m, Vector3.new(0.75, 0.4, 1.1), p.cf * CFrame.new(s * 0.42, 0.2, -0.15), BLACK)
+-- ---- Townspeople ----------------------------------------------------------------------------
+-- Up close everyone here is one of the game's own townspeople (client/TownLife's figures: legs
+-- that bend, a rounded body in a tee, polo, jacket or hoodie, a face, hair or a hat), posed for
+-- what they're doing. Further off (NEAR) they're a few plain parts in the same colours, which is
+-- all that reads at that size.
+
+local K = TownLife._K :: number -- studs per figure unit
+local LEG = TownLife.LEG :: number
+local SIT = TownLife.SIT_HIP :: number
+local THIGH, SHIN = TownLife.THIGH :: number, TownLife.SHIN :: number
+local HAND = 0.205 -- shoulder to hand (figure units)
+local ARM_R = 9 -- the right arm's bone in TownLife.pose's bones
+
+local function hex(c: Color3): string
+	return "#" .. c:ToHex()
+end
+
+-- An arm's turn at the shoulder: out to the side (roll; + raises the right arm, - the left) and
+-- forward (pitch; - lifts it in front).
+local function arm(roll: number, pitch: number): CFrame
+	return CFrame.Angles(pitch, 0, 0) * CFrame.Angles(0, 0, roll)
+end
+
+-- Knees bent so the hips sit `dip` (figure units) lower.
+local function bend(dip: number): { { number } }
+	local a = math.acos(math.clamp(1 - dip / (THIGH + SHIN), -1, 1))
+	return { { -a, 2 * a }, { -a, 2 * a } }
+end
+
+-- A townsperson for a Person (its seed in `id`): their own look, in the Person's shirt where
+-- `dressed` (fans in colours, crews in overalls).
+local function townsperson(id: string, p: Person, dressed: boolean?): any
+	local t = TownLife.person(id, "", { 0, 0 })
+	t.type = "walker"
+	if dressed then
+		t.colors.shirt = hex(p.shirt)
+		t.colors.pants = hex(p.pants)
+		if t.look.top == "jacket" or t.look.top == "hoodie" then
+			t.look.coat = hex(p.shirt)
 		end
-		part(m, Vector3.new(0.12, 1.6, 0.92), p.cf * CFrame.new(0, 0.9, 0), p.pants:Lerp(BLACK, 0.4))
+	end
+	if p.cap then
+		t.look.hair = "cap"
+		t.look.hat = hex(p.cap)
+	end
+	return t
+end
+
+-- A pose by name, at time `t` (seconds; 0 for a still one), for a figure (its seed `k`):
+--   stand   arms easy at the sides, looking about
+--   cheer   both arms up, pumping, a little hop
+--   fist    one fist pumping in the air
+--   wave    one arm waving over the head (a flag if they hold one)
+--   clap    hands together in front
+--   sit / sitclap   seated, hands on knees or clapping
+--   crouch  down on the haunches, hands forward (at a car's wheel)
+--   kneel   one knee down, working low
+--   point   one arm out in front
+--   phone   looking down at a tablet held in both hands
+local function poseOf(kind: string, t: number, k: number): any
+	local ph = t * 1 + k * 1.7
+	local legs = { { 0, 0 }, { 0, 0 } }
+	local hip, lean, nod, look = LEG, 0, 0, math.sin(t * 0.4 + k) * 0.25
+	local arms = { arm(-0.08, 0.05), arm(0.08, 0.05) }
+	if kind == "cheer" then
+		local pump = math.sin(ph * 7) * 0.25
+		hip = LEG + math.max(0, math.sin(ph * 7)) * 0.03
+		arms = { arm(-2.55 - pump, -0.2), arm(2.55 + pump, -0.2) }
+		nod = -0.25
+	elseif kind == "fist" then
+		arms = { arm(-0.1, 0.05), arm(2.35 + math.sin(ph * 6) * 0.35, -0.5) }
+		nod = -0.15
+	elseif kind == "wave" then
+		arms = { arm(-0.1, 0.05), arm(2.5 + math.sin(ph * 4) * 0.45, -0.1) }
+		nod = -0.2
+	elseif kind == "clap" then
+		local c = 0.32 + math.sin(ph * 9) * 0.14
+		arms = { arm(c, -1.15), arm(-c, -1.15) }
+	elseif kind == "sit" or kind == "sitclap" then
+		hip = SIT
+		legs = { { -math.pi / 2, math.pi / 2 }, { -math.pi / 2, math.pi / 2 } }
+		if kind == "sitclap" then
+			local c = 0.32 + math.sin(ph * 9) * 0.14
+			arms = { arm(c, -1.1), arm(-c, -1.1) }
+		else
+			arms = { arm(0.15, -0.75), arm(-0.15, -0.75) }
+		end
+	elseif kind == "crouch" then
+		hip = LEG - 0.13
+		legs = bend(0.13)
+		lean = 0.45
+		nod = 0.3
+		arms = { arm(0.2, -1.25 + math.sin(ph * 3) * 0.1), arm(-0.2, -1.3) }
+	elseif kind == "kneel" then
+		hip = LEG - 0.1
+		legs = { { -1.4, 1.45 }, { 0.25, 1.4 } }
+		lean = 0.35
+		nod = 0.25
+		arms = { arm(0.15, -1.0), arm(-0.15, -1.1 + math.sin(ph * 2.5) * 0.15) }
+	elseif kind == "point" then
+		arms = { arm(-0.1, 0.05), arm(0.05, -1.5) }
+	elseif kind == "phone" then
+		nod = 0.45
+		arms = { arm(0.35, -1.0), arm(-0.35, -1.0) }
+	end
+	return { hip = hip, lean = lean, twist = 0, nod = nod, look = look, legs = legs, arms = arms }
+end
+
+-- Poses figure `fig` at `base` (its feet, facing base's +Z), now; returns its bones.
+local function placeFigure(fig: any, base: CFrame, pose: any): { CFrame }
+	local list: { BasePart } = {}
+	local cfs: { CFrame } = {}
+	local bones = TownLife.pose(fig, base, pose, nil, list, cfs)
+	for i, x in list do
+		x.CFrame = cfs[i]
+	end
+	return bones
+end
+
+-- A flag on a pole in a figure's right hand (two parts, placed from its bones).
+local function flagAt(bones: { CFrame }): (CFrame, CFrame)
+	local hand = bones[ARM_R] * CFrame.new(0, -HAND * K, 0)
+	return hand * CFrame.new(0, -1.5, 0), hand * CFrame.new(0, -2.55, 1.05)
+end
+local FLAG_POLE, FLAG_CLOTH = Vector3.new(0.12, 3.4, 0.12), Vector3.new(0.08, 1.3, 2.1)
+
+-- What a standing Person does, from its pose number (0 arms down, 1 cheering, 2 waving).
+local function standKind(p: Person): string
+	return if p.pose == 1 then "cheer" elseif p.pose == 2 then "wave" else "stand"
+end
+
+-- A standing person as a few plain parts (from afar), `low` studs lower when crouched.
+local function plainStanding(b: Instance, p: Person, low: number)
+	part(b, Vector3.new(1.7, 1.8, 0.95), p.cf * CFrame.new(0, 2.9 - low, 0), p.shirt)
+	part(b, Vector3.new(1.6, 2.0 - low, 0.9), p.cf * CFrame.new(0, 1.0 - low / 2, 0), p.pants)
+	part(b, Vector3.new(1.15, 1.15, 1.15), p.cf * CFrame.new(0, 4.4 - low, 0), p.skin, nil, false, Enum.PartType.Ball)
+	part(b, Vector3.new(1.2, 0.45, 1.2), p.cf * CFrame.new(0, 5.05 - low, 0), p.cap or p.hair)
+end
+
+-- The townspeople each cell's people are, built only within FINE (client/Raceway.attach keeps
+-- them): keyed by the cell's model, the Person and what they're doing.
+local FOLK: { [Instance]: { { p: Person, kind: string, dressed: boolean } } } = {}
+
+-- A person in a cell (its near tier): `p.cf` between their feet (or their seat's top, for "sit"
+-- kinds), facing its -Z. Plain parts in the cell's Band (shown from further off than FINE), and
+-- the townsperson up close (attach builds it). `kind`: what they're doing (poseOf); by default
+-- from p.pose. `tier` "fine" is left over from when the fine parts were drawn here: nothing.
+local function standing(m: Instance, p: Person, tier: string, kind: string?, plain: boolean?)
+	if tier ~= "near" then
+		return
+	end
+	local what = kind or standKind(p)
+	local band = m:FindFirstChild("Band")
+	if not band then
+		band = Instance.new("Model")
+		band.Name = "Band"
+		band.Parent = m
+	end
+	local b = band :: Instance
+	if what == "sit" or what == "sitclap" then
+		seatedNear(b, p)
+	else
+		plainStanding(b, p, if what == "crouch" or what == "kneel" then 1.4 else 0)
+	end
+	local list = FOLK[m]
+	if not list then
+		list = {}
+		FOLK[m] = list
+	end
+	table.insert(list, { p = p, kind = what, dressed = plain ~= true })
+end
+
+-- Builds a cell's townspeople (FOLK) into `into`, in track space.
+local function buildFolk(into: Instance, specs: { { p: Person, kind: string, dressed: boolean } })
+	for _, f in specs do
+		local p = f.p
+		local x, z = p.cf.Position.X, p.cf.Position.Z
+		local fig = TownLife.figure(townsperson(`rw{math.floor(x * 7)}:{math.floor(z * 13)}`, p, f.dressed), into)
+		local turned = p.cf * CFrame.Angles(0, math.pi, 0)
+		local base = if f.kind == "sit" or f.kind == "sitclap" then turned * CFrame.new(0, -SIT * K, -0.25) else turned
+		local bones = placeFigure(fig, base, poseOf(f.kind, 0, x + z))
+		if f.kind == "wave" and p.flag then
+			local a, b = flagAt(bones)
+			part(into, FLAG_POLE, a, STEEL_DARK)
+			part(into, FLAG_CLOTH, b, p.flag, Enum.Material.Fabric)
+		end
+	end
+end
+
+-- ---- The crowd in the stands --------------------------------------------------------------------
+-- Every seat's fan, in runs of up to 12 along a row (a segment). Within LIVE of the camera (the
+-- nearest LIVE_MAX runs) they're townspeople, moving: clapping in their seats, on their feet
+-- cheering as cars come by, and a wave that goes round the stands now and then. Further off, the
+-- plain fans (seatedNear, and upperFine within FINE).
+
+type Segment = { x: number, z: number, fans: { Person }, state: string, model: Model?, figs: { any }?, flags: { { BasePart } }?, excite: number, stand: boolean?, calm: boolean? }
+local SEGMENTS: { Segment } = {}
+local LIVE = 170
+local LIVE_MAX, LIVE_MAX_PHONE = 18, 6
+
+local function rowOf(base: CFrame, len: number, seed: number, every: number): { Person }
+	local rng = Random.new(seed)
+	local out = {}
+	local x = -len / 2 + 1.6
+	while x < len / 2 - 1 do
+		if rng:NextNumber() < 0.78 then
+			table.insert(out, personOf(rng, base * CFrame.new(x + rng:NextNumber(-0.25, 0.25), 0, 0)))
+		end
+		x += every
+	end
+	return out
+end
+
+local function crowdRow(base: CFrame, len: number, seed: number, every: number)
+	local fans = rowOf(base, len, seed, every)
+	local i = 1
+	while i <= #fans do
+		local seg: { Person } = {}
+		for j = i, math.min(#fans, i + 11) do
+			table.insert(seg, fans[j])
+		end
+		local mid = seg[(#seg + 1) // 2].cf.Position
+		table.insert(SEGMENTS, { x = mid.X, z = mid.Z, fans = seg, state = "none", excite = 0.3 })
+		i += 12
+	end
+end
+
+-- A standing crowd (at the podium, by the fences): fans at `spots` (each between their feet,
+-- facing its -Z), always on their feet and cheering, in runs of 12.
+local function crowdStanding(spots: { CFrame }, seed: number, calm: boolean?)
+	local rng = Random.new(seed)
+	local i = 1
+	while i <= #spots do
+		local seg: { Person } = {}
+		for j = i, math.min(#spots, i + 11) do
+			table.insert(seg, personOf(rng, spots[j]))
+		end
+		local mid = seg[(#seg + 1) // 2].cf.Position
+		table.insert(SEGMENTS, { x = mid.X, z = mid.Z, fans = seg, state = "none", excite = 1, stand = true, calm = calm })
+		i += 12
 	end
 end
 
@@ -359,7 +620,7 @@ local function floor(folder: Instance)
 	m.Name = "Floor"
 	for k = 0, n - 1 do
 		local z0 = I.z0 + k * step
-		local p = part(m, Vector3.new(I.x1 - I.x0, 1, step), CFrame.new((I.x0 + I.x1) / 2, GROUND - 0.5, z0 + step / 2), if k % 2 == 0 then LAWN else LAWN2, if WINTER then Enum.Material.Snow else Enum.Material.Grass, true)
+		local p = part(m, Vector3.new(I.x1 - I.x0, 1, step), CFrame.new((I.x0 + I.x1) / 2, GROUND - 0.5, z0 + step / 2), if k % 2 == 0 then LAWN else LAWN2, Enum.Material.Grass, true)
 		p.Name = "Lawn"
 		p.CanQuery = true
 	end
@@ -677,22 +938,12 @@ local function pitLane()
 				local who = personOf(rng, base * CFrame.new(-2.2, 2.7, dz) * CFrame.Angles(0, -math.pi / 2, 0), col)
 				who.pose = 0
 				who.cap = col2
-				seatedNear(m, who)
+				standing(m, who, "near", "sit")
 			end
 		end)
 		add("fine", P.laneX1, gz, function(m)
 			local wx = (P.laneX1 + P.x1) / 2
-			local col, col2 = Color3.fromHex(t[2]), Color3.fromHex(t[3])
 			local base = CFrame.new(wx - 3.5, TOP, gz)
-			local rng = Random.new(i * 97)
-			for _, dz in { -2.6, 2.6 } do
-				local who = personOf(rng, base * CFrame.new(-2.2, 2.7, dz) * CFrame.Angles(0, -math.pi / 2, 0), col)
-				who.pose = 0
-				who.cap = col2
-				upperFine(m, who, who.cf * CFrame.new(0, 1.75, 0.25))
-				-- Headphones.
-				part(m, Vector3.new(1.45, 0.25, 0.3), who.cf * CFrame.new(0, 3.05, 0.25), BLACK)
-			end
 			-- The desk's keyboards and the roof's cable.
 			for _, dz in { -2.6, 2.6 } do
 				part(m, Vector3.new(0.8, 0.12, 1.8), base * CFrame.new(0.4, 4.66, dz), BLACK)
@@ -856,47 +1107,156 @@ local function garages()
 		end)
 		add("near", fx, gz, function(m)
 			local back = x0 + 1.6
+			local zl, zr = gz - G.width / 2 + 0.6, gz + G.width / 2 - 0.6 -- the side walls' faces
+			local cx = fx - 1 -- the car's middle
+			local white = Color3.fromHex("#f4f6f8")
+			local epoxy = Color3.fromHex("#353b42")
+			local function at(x: number, y: number, z: number): CFrame
+				return CFrame.new(x, TOP + y, z)
+			end
+			-- Someone at (x, z) facing (fx_, fz_): personOf's frame faces -Z.
+			local rng = Random.new(i * 131)
+			local function crew(x: number, z: number, lx: number, lz: number, kind: string, sit: boolean?)
+				local pos = Vector3.new(x, TOP + (if sit then 2.7 else 0), z)
+				local who = personOf(rng, CFrame.lookAt(pos, pos + Vector3.new(lx, 0, lz)), col)
+				who.pants = col2:Lerp(col, 0.35)
+				who.cap = if kind ~= "sit" then col2 else nil
+				who.flag = nil
+				standing(m, who, "near", kind)
+			end
 			-- The door's slats.
 			local down = if i % 4 == 2 then 6 else 3
 			for k = 1, math.floor(down / 0.75) - 1 do
 				part(m, Vector3.new(0.1, 0.12, G.width - 1.2), CFrame.new(x1 - 2.6, TOP + H - 2.6 - k * 0.75, gz), STEEL, Enum.Material.Metal)
 			end
-			-- The floor's team stripe and the lights.
-			part(m, Vector3.new(x1 - x0 - 6, 0.4, 2), CFrame.new(fx + 1, TOP + 0.1, gz - 15), col)
-			for _, dz in { -14, 0, 14 } do
-				lamp(part(m, Vector3.new(14, 0.3, 1.2), CFrame.new(fx, TOP + H - 0.6, gz + dz), Color3.fromHex("#fffbe6"), Enum.Material.Neon))
+			-- The floor: dark epoxy, the team's colour round the car's box and across the door,
+			-- the team's name painted in front of the car.
+			part(m, Vector3.new(x1 - x0 - 2.2, 0.1, G.width - 1.2), at(fx - 0.3, 0.05, gz), epoxy, Enum.Material.SmoothPlastic)
+			for _, e in { -1, 1 } do
+				part(m, Vector3.new(24, 0.06, 0.6), at(cx, 0.13, gz + e * 7.5), col)
+				part(m, Vector3.new(0.6, 0.06, 15.6), at(cx + e * 12, 0.13, gz), col)
 			end
-			-- Tool chests (red, drawers) along the back wall.
-			for _, dz in { -18, -12.5 } do
-				part(m, Vector3.new(3, 4.4, 5), CFrame.new(back + 1.5, TOP + 2.2, gz + dz), Color3.fromHex("#d32f2f"), Enum.Material.SmoothPlastic, true)
-				part(m, Vector3.new(3.2, 0.5, 5.2), CFrame.new(back + 1.5, TOP + 4.6, gz + dz), STEEL_DARK, Enum.Material.Metal)
+			part(m, Vector3.new(1.2, 0.06, G.width - 1.6), at(x1 - 1.4, 0.13, gz), col)
+			local floorName = part(m, Vector3.new(4.2, 0.06, 13), at(cx + 15.5, 0.13, gz), epoxy)
+			words(floorName, t[1], col, Enum.NormalId.Top, NAVY, nil, 14, 160)
+			-- White walls, a band of the team's colour along them, a white ceiling with lights.
+			for _, wz in { zl, zr } do
+				part(m, Vector3.new(x1 - x0 - 4.4, H - 1.4, 0.3), at(fx - 1.2, (H - 1.4) / 2 + 0.1, wz), white)
+				part(m, Vector3.new(x1 - x0 - 4.4, 0.9, 0.34), at(fx - 1.2, 3.4, wz), col)
+				part(m, Vector3.new(x1 - x0 - 4.4, 0.3, 0.36), at(fx - 1.2, 2.8, wz), col2)
 			end
-			-- The engineers' bench: screens on a desk.
-			part(m, Vector3.new(3, 0.4, 10), CFrame.new(back + 1.5, TOP + 3.4, gz + 3), Color3.fromHex("#37474f"), Enum.Material.Metal, true)
-			for _, dz in { -1, 3, 7 } do
-				part(m, Vector3.new(0.4, 2.4, 3.6), CFrame.new(back + 1.2, TOP + 5, gz + dz), BLACK)
-				lamp(part(m, Vector3.new(0.1, 2, 3.2), CFrame.new(back + 1.45, TOP + 5, gz + dz), Color3.fromHex("#4fc3f7"), Enum.Material.Neon))
+			part(m, Vector3.new(x1 - x0 - 4, 0.3, G.width - 1.2), at(fx - 1, H - 0.35, gz), white)
+			for _, lx in { cx - 8, cx + 2, cx + 12 } do
+				for _, dz in { -9, 9 } do
+					lamp(part(m, Vector3.new(6, 0.2, 3), at(lx, H - 0.55, gz + dz), Color3.fromHex("#fffdf2"), Enum.Material.Neon))
+				end
+				lamp(part(m, Vector3.new(6, 0.2, 2), at(lx, H - 0.55, gz), Color3.fromHex("#fffdf2"), Enum.Material.Neon))
 			end
-			-- Tyres: two racks of sets (black, coloured walls), and a set in warmers by the car.
-			for _, dz in { 14, 18.5 } do
-				for k = 0, 3 do
-					local c = CFrame.new(back + 2.4, TOP + 0.85 + k * 1.7, gz + dz)
-					disc(m, 3.6, 1.5, c * CFrame.Angles(0, 0, math.pi / 2), TYRE)
-					disc(m, 2.3, 1.55, c * CFrame.Angles(0, 0, math.pi / 2), col)
+			-- The back wall: the team's colour, its name big, a bank of timing screens.
+			part(m, Vector3.new(0.4, H - 1, G.width - 1.2), at(back - 0.1, (H - 1) / 2, gz), col:Lerp(Color3.new(1, 1, 1), 0.1))
+			local banner = part(m, Vector3.new(0.3, 3.2, 26), at(back + 0.15, H - 3.2, gz), col2)
+			words(banner, t[1], col, Enum.NormalId.Right, NAVY, nil, 16, 260)
+			-- Timing screens on a frame over the engineers' desks (right of the car).
+			local sz = gz + 13
+			part(m, Vector3.new(0.5, 0.5, 15), at(back + 0.6, 9.6, sz), STEEL_DARK, Enum.Material.Metal)
+			for r = 0, 1 do
+				for c = 0, 2 do
+					local z = sz - 4.8 + c * 4.8
+					part(m, Vector3.new(0.35, 2.7, 4.4), at(back + 0.7, 7.8 - r * 3, z), BLACK)
+					lamp(part(m, Vector3.new(0.1, 2.3, 4), at(back + 0.92, 7.8 - r * 3, z), if (r + c) % 2 == 0 then Color3.fromHex("#29b6f6") else Color3.fromHex("#26a69a"), Enum.Material.Neon))
 				end
 			end
-			-- The team's banner on the back wall.
-			local banner = part(m, Vector3.new(0.3, 5, 22), CFrame.new(back + 0.1, TOP + 10, gz), col2)
-			words(banner, t[1], col, Enum.NormalId.Right, NAVY, nil, 14, 260)
-			-- The crew: four in team overalls round the car.
-			local rng = Random.new(i * 131)
-			for _, at in { { x1 - 9, -6, math.pi / 2 }, { x1 - 9, 6, -math.pi / 2 }, { x0 + 9, -7, math.pi * 0.75 }, { x1 - 4, 9, math.pi } } do
-				local who = personOf(rng, CFrame.new(at[1], TOP, gz + at[2]) * CFrame.Angles(0, at[3], 0), col)
-				who.pants = col2:Lerp(col, 0.5)
-				who.pose = 0
-				who.cap = col2
-				standing(m, who, "near")
+			-- The engineers' desk: a long top on legs, two laptops, two stools and the engineers.
+			part(m, Vector3.new(3.2, 0.3, 14), at(back + 2.4, 3.3, sz), Color3.fromHex("#263238"), Enum.Material.Metal, true)
+			for _, dz in { -6.6, 6.6 } do
+				part(m, Vector3.new(2.8, 3.2, 0.3), at(back + 2.4, 1.6, sz + dz), STEEL_DARK, Enum.Material.Metal)
 			end
+			for _, dz in { -3, 3 } do
+				part(m, Vector3.new(1.4, 0.1, 2), at(back + 2.6, 3.5, sz + dz), Color3.fromHex("#cfd8dc"), Enum.Material.Metal)
+				local lid = part(m, Vector3.new(0.1, 1.3, 2), at(back + 1.95, 4.1, sz + dz) * CFrame.Angles(0, 0, math.rad(-12)), Color3.fromHex("#cfd8dc"), Enum.Material.Metal)
+				local _ = lid
+				lamp(part(m, Vector3.new(0.05, 1.1, 1.8), at(back + 2.03, 4.1, sz + dz) * CFrame.Angles(0, 0, math.rad(-12)), Color3.fromHex("#4fc3f7"), Enum.Material.Neon))
+				post(m, 0.4, 2.2, at(back + 5.4, 1.1, sz + dz), STEEL, Enum.Material.Metal)
+				disc(m, 1.6, 0.3, at(back + 5.4, 2.35, sz + dz) * CFrame.Angles(0, 0, math.pi / 2), BLACK)
+				crew(back + 5.4, sz + dz, -1, 0, "sit", true)
+			end
+			-- Tool chests along the left wall: roll cabinets in red with a top box, a laptop.
+			for k, dz in { 0, 6 } do
+				local z = zl + 2.2 + dz
+				local x = back + 4 + k * 0
+				part(m, Vector3.new(5, 4.2, 3.6), at(x + 2, 2.4, z + 0.6), Color3.fromHex("#c62828"), Enum.Material.SmoothPlastic, true)
+				part(m, Vector3.new(5.2, 0.3, 3.8), at(x + 2, 4.65, z + 0.6), STEEL_DARK, Enum.Material.Metal)
+				part(m, Vector3.new(4.6, 1.8, 3.2), at(x + 2, 5.7, z + 0.4), Color3.fromHex("#b71c1c"))
+				for _, wx in { -1.8, 1.8 } do
+					disc(m, 0.6, 0.4, at(x + 2 + wx, 0.3, z + 1.8) * CFrame.Angles(0, math.pi / 2, 0), BLACK)
+				end
+			end
+			-- A pegboard of tools on the left wall, cabinets over it.
+			local pz = zl + 0.35
+			part(m, Vector3.new(12, 5, 0.2), at(cx + 4, 6.6, pz), Color3.fromHex("#90a4ae"))
+			for k = 0, 9 do
+				local tx = cx - 1 + k * 1.1
+				part(m, Vector3.new(0.28, 1.6 + (k % 3) * 0.5, 0.15), at(tx, 6.8 - (k % 3) * 0.2, pz + 0.18) * CFrame.Angles(0, 0, math.rad(if k % 2 == 0 then 8 else -8)), if k % 4 == 0 then Color3.fromHex("#ef5350") else CHROME, Enum.Material.Metal)
+			end
+			for k = 0, 3 do
+				part(m, Vector3.new(2.4, 0.5, 0.15), at(cx + 0.5 + k * 2.7, 4.8, pz + 0.18), Color3.fromHex("#ffb300"))
+			end
+			for k = 0, 2 do
+				part(m, Vector3.new(4, 2.6, 1.6), at(cx + 0 + k * 4.2, 11, zl + 1), col2:Lerp(col, 0.15))
+			end
+			-- Tyres: a rack of sets on the right wall, in the team's coloured warmers.
+			local rz = zr - 1.6
+			for _, ux in { cx - 4, cx + 4 } do
+				post(m, 0.35, 9, at(ux - 3.2, 4.5, rz), STEEL_DARK, Enum.Material.Metal)
+				post(m, 0.35, 9, at(ux + 3.2, 4.5, rz), STEEL_DARK, Enum.Material.Metal)
+				for r = 0, 2 do
+					part(m, Vector3.new(6.8, 0.2, 2.6), at(ux, 0.6 + r * 3, rz), STEEL, Enum.Material.Metal)
+					for q = -1, 1 do
+						local c = at(ux + q * 2.2, 1.95 + r * 3, rz)
+						disc(m, 2.6, 1.6, c * CFrame.Angles(0, math.pi / 2, 0), TYRE)
+						disc(m, 2.7, 1.1, c * CFrame.Angles(0, math.pi / 2, 0), if r == 0 then col else col2)
+					end
+				end
+			end
+			-- A set of wheels in warmers on a trolley by the car, ready for the stop.
+			local tz = gz - 10.5
+			part(m, Vector3.new(7, 0.3, 3), at(cx - 2, 1.1, tz), STEEL, Enum.Material.Metal)
+			for _, wx in { -3, 3 } do
+				disc(m, 0.7, 0.3, at(cx - 2 + wx, 0.35, tz) * CFrame.Angles(0, math.pi / 2, 0), BLACK)
+			end
+			for q = 0, 3 do
+				local c = at(cx - 5 + q * 2, 2.6, tz)
+				disc(m, 2.5, 1.5, c, col)
+				disc(m, 1.2, 1.55, c, col2)
+			end
+			-- The front jack in front of the nose, a spare front wing on its trolley.
+			part(m, Vector3.new(1.4, 0.8, 4), at(cx + 10.5, 0.55, gz), col2)
+			part(m, Vector3.new(6, 0.3, 0.3), at(cx + 13, 1.7, gz) * CFrame.Angles(0, 0, math.rad(24)), STEEL_DARK, Enum.Material.Metal)
+			local wz = gz + 11
+			part(m, Vector3.new(3.4, 3.4, 0.3), at(cx + 6, 2.2, wz), STEEL_DARK, Enum.Material.Metal)
+			part(m, Vector3.new(2.6, 0.5, 9), at(cx + 6, 4.1, wz) * CFrame.Angles(math.pi / 2, 0, math.rad(8)), col)
+			for _, e in { -1, 1 } do
+				part(m, Vector3.new(2.6, 2.2, 0.25), at(cx + 6, 4.1, wz + e * 4.5) * CFrame.Angles(math.pi / 2, 0, 0) * CFrame.Angles(0, 0, 0), col2)
+			end
+			-- A big fan on a stand cooling the car's side pod.
+			post(m, 0.4, 3.6, at(cx - 9, 1.8, gz + 8.5), STEEL_DARK, Enum.Material.Metal)
+			disc(m, 3.6, 0.9, at(cx - 9, 4.4, gz + 8.5) * CFrame.Angles(0, math.rad(60), 0), Color3.fromHex("#37474f"), Enum.Material.Metal)
+			-- The overhead air line along the ceiling, its hoses hanging down to the wheel guns.
+			part(m, Vector3.new(26, 0.4, 0.4), at(cx, H - 1.4, gz), Color3.fromHex("#ffb300"))
+			for _, e in { -1, 1 } do
+				part(m, Vector3.new(0.3, H - 4.5, 0.3), at(cx + 4.5, (H - 1.4 + 3) / 2, gz + e * 3.5) * CFrame.Angles(e * 0.45, 0, 0), Color3.fromHex("#ffb300"))
+			end
+			-- A fire extinguisher and first aid box by the door, the team's flag over the car.
+			post(m, 0.9, 2.2, at(x1 - 4, 1.1, zr - 0.8), RED)
+			part(m, Vector3.new(1.6, 1.2, 0.4), at(x1 - 7, 5, zr - 0.4), Color3.fromHex("#2e7d32"))
+			part(m, Vector3.new(0.1, 4, 7), at(cx - 6, H - 3.2, gz), col, Enum.Material.Fabric)
+			-- The crew: two down at the front wheels, one at a rear wheel, one on a tablet at the
+			-- nose, one by the back of the car pointing.
+			crew(cx + 5, gz - 5.3, 0, 1, "crouch")
+			crew(cx + 5, gz + 5.3, 0, -1, "crouch")
+			crew(cx - 5, gz - 5.6, 0, 1, "kneel")
+			crew(cx + 9, gz + 3.5, -1, -0.4, "phone")
+			crew(cx - 10, gz - 3, 1, 0.3, "point")
 		end)
 		add("near", fx, gz, function(m)
 			-- The race car on its stands, in the team's colours, nose to the lane.
@@ -926,26 +1286,15 @@ local function garages()
 		end, { t[4] })
 		add("fine", fx, gz, function(m)
 			local back = x0 + 1.6
-			-- Drawer handles on the chests, the wheel gun on its hose, the jack, the crew's arms.
-			for _, dz in { -18, -12.5 } do
+			local zl = gz - G.width / 2 + 0.6
+			-- Drawer handles on the roll cabinets, wheel nuts glinting on the warmers' trolley.
+			for _, dz in { 0, 6 } do
+				local z = zl + 2.2 + dz
 				for k = 0, 4 do
-					part(m, Vector3.new(0.15, 0.15, 3.6), CFrame.new(back + 3.05, TOP + 0.8 + k * 0.8, gz + dz), STEEL, Enum.Material.Metal)
+					part(m, Vector3.new(4.2, 0.15, 0.15), CFrame.new(back + 6, TOP + 0.9 + k * 0.75, z + 2.45), STEEL, Enum.Material.Metal)
 				end
 			end
-			part(m, Vector3.new(1.6, 0.8, 0.8), CFrame.new(x1 - 5, TOP + 0.4, gz - 10), Color3.fromHex("#ffb300"))
-			-- (its hose lies coiled on the floor beside it)
-			for k = 0, 2 do
-				part(m, Vector3.new(2.6 - k * 0.5, 0.25, 0.25), CFrame.new(x1 - 6.5, TOP + 0.13, gz - 11 + k * 0.4) * CFrame.Angles(0, k * 0.5, 0), RUBBER)
-			end
-			part(m, Vector3.new(5, 0.6, 1.4), CFrame.new(x1 - 2.5, TOP + 0.3, gz + 11), RED)
-			disc(m, 0.8, 0.4, CFrame.new(x1 - 0.4, TOP + 0.4, gz + 11), BLACK)
-			local rng = Random.new(i * 131)
-			for _, at in { { x1 - 9, -6, math.pi / 2 }, { x1 - 9, 6, -math.pi / 2 }, { x0 + 9, -7, math.pi * 0.75 }, { x1 - 4, 9, math.pi } } do
-				local who = personOf(rng, CFrame.new(at[1], TOP, gz + at[2]) * CFrame.Angles(0, at[3], 0), Color3.fromHex(t[2]))
-				who.pose = 0
-				who.cap = Color3.fromHex(t[3])
-				standing(m, who, "fine")
-			end
+			local _ = i
 		end)
 	end
 	-- The control tower between the two rows: three floors, a glass race control room on top with
@@ -1022,18 +1371,6 @@ end
 -- The grandstands
 
 -- Fans along a row of seats: front edge middle at `base` (facing the way they look), `len` long.
-local function rowOf(base: CFrame, len: number, seed: number, every: number): { Person }
-	local rng = Random.new(seed)
-	local out = {}
-	local x = -len / 2 + 1.6
-	while x < len / 2 - 1 do
-		if rng:NextNumber() < 0.78 then
-			table.insert(out, personOf(rng, base * CFrame.new(x + rng:NextNumber(-0.25, 0.25), 0, 0)))
-		end
-		x += every
-	end
-	return out
-end
 
 -- The main grandstand along the main straight: eight rows of blue seats on concrete steps, in
 -- three blocks with stairs between, under a cantilevered roof on steel trusses with the
@@ -1088,14 +1425,13 @@ local function grandstand()
 				local face = part(m, Vector3.new(0.4, 12, len - 12), CFrame.new(backX + 1.65, TOP + backH - 12, zm), RED)
 				words(face, if half == 0 then "CARTOPIA" else "RACEWAY", WHITE, Enum.NormalId.Right, NAVY, nil, 10, 1500)
 			end)
+			-- Its fans (the crowd, below).
+			for r = 0, ROWS - 1 do
+				local h = 4 + r * STEP_H
+				local x = front + r * STEP_D + STEP_D / 2
+				crowdRow(CFrame.new(x + 0.6, TOP + h + 0.9, zm) * CFrame.Angles(0, math.pi / 2, 0), len - 2, math.floor(zm) * 13 + b * 7 + r, 3.3)
+			end
 			add("near", front + 20, zm, function(m)
-				for r = 0, ROWS - 1 do
-					local h = 4 + r * STEP_H
-					local x = front + r * STEP_D + STEP_D / 2
-					for _, p in rowOf(CFrame.new(x + 0.6, TOP + h + 0.9, zm) * CFrame.Angles(0, math.pi / 2, 0), len - 2, math.floor(zm) * 13 + b * 7 + r, 3.3) do
-						seatedNear(m, p)
-					end
-				end
 				-- Roof trusses: a strut from each column out under the roof, lights under it.
 				local n = math.max(1, math.floor(len / 24))
 				for k = 0, n do
@@ -1110,13 +1446,6 @@ local function grandstand()
 				catchFence(m, Vector3.new(front - 2.2, TOP + 4, z0), Vector3.new(front - 2.2, TOP + 4, z1), 9, "near", 1)
 			end)
 			add("fine", front + 20, zm, function(m)
-				for r = 0, ROWS - 1 do
-					local h = 4 + r * STEP_H
-					local x = front + r * STEP_D + STEP_D / 2
-					for _, p in rowOf(CFrame.new(x + 0.6, TOP + h + 0.9, zm) * CFrame.Angles(0, math.pi / 2, 0), len - 2, math.floor(zm) * 13 + b * 7 + r, 3.3) do
-						upperFine(m, p, p.cf * CFrame.new(0, 1.75, 0.25))
-					end
-				end
 				catchFence(m, Vector3.new(front - 2.2, TOP + 4, z0), Vector3.new(front - 2.2, TOP + 4, z1), 9, "fine", 1)
 			end)
 		end
@@ -1166,14 +1495,16 @@ end
 -- A smaller stand round a corner: three rows of seats on concrete steps, side walls, a striped
 -- canopy on steel legs with the raceway's name along its front, full of fans. `at` the middle of
 -- its front edge, facing (fx, fz), w wide.
-local function smallStand(i: number, at: Vector3, fxz: Vector3, w: number)
+local function smallStand(i: number, at: Vector3, fxz: Vector3, w: number, rows: number?)
 	local cf = CFrame.lookAt(at, at + fxz)
 	local D, Hs = 6, 3.2
-	local back = 3 * D
-	local wallH = 1.6 + 3 * Hs + 6
+	local R_ = rows or 3
+	local back = R_ * D
+	local wallH = 1.6 + R_ * Hs + 6
+	local roofY = wallH + 5.3 -- the canopy
 	add("mid", at.X, at.Z, function(m)
 		part(m, Vector3.new(w + 2, 1.6, 3), cf * CFrame.new(0, 0.8, -1.5), CONCRETE, Enum.Material.Concrete, true)
-		for r = 0, 2 do
+		for r = 0, R_ - 1 do
 			local h = 1.6 + (r + 1) * Hs
 			local z = r * D + D / 2
 			part(m, Vector3.new(w, h, D), cf * CFrame.new(0, h / 2, z), CONCRETE, Enum.Material.Concrete, true)
@@ -1183,46 +1514,36 @@ local function smallStand(i: number, at: Vector3, fxz: Vector3, w: number)
 		part(m, Vector3.new(w, wallH, 1), cf * CFrame.new(0, wallH / 2, back + 0.5), Color3.fromHex("#2c3e5c"), nil, true)
 		for _, side in { -1, 1 } do
 			part(m, Vector3.new(1, wallH, back + 1), cf * CFrame.new(side * (w / 2 + 0.5), wallH / 2, back / 2), Color3.fromHex("#2c3e5c"), nil, true)
-			part(m, Vector3.new(0.9, 22, 0.9), cf * CFrame.new(side * (w / 2 - 1), 11, -0.8), STEEL_DARK, Enum.Material.Metal)
+			part(m, Vector3.new(0.9, roofY - 0.5, 0.9), cf * CFrame.new(side * (w / 2 - 1), (roofY - 0.5) / 2, -0.8), STEEL_DARK, Enum.Material.Metal)
 		end
 		local stripes = math.max(4, math.floor(w / 8))
 		for k = 0, stripes - 1 do
 			local x = -w / 2 - 2 + (w + 4) * (k + 0.5) / stripes
-			part(m, Vector3.new((w + 4) / stripes, 0.8, back + 5), cf * CFrame.new(x, 22.5, back / 2 - 1) * CFrame.Angles(math.rad(-8), 0, 0), if k % 2 == 0 then RED else WHITE)
+			part(m, Vector3.new((w + 4) / stripes, 0.8, back + 5), cf * CFrame.new(x, roofY, back / 2 - 1) * CFrame.Angles(math.rad(-8), 0, 0), if k % 2 == 0 then RED else WHITE)
 		end
-		local fascia = part(m, Vector3.new(w + 4, 3, 0.6), cf * CFrame.new(0, 21.2, -3.6), NAVY)
+		local fascia = part(m, Vector3.new(w + 4, 3, 0.6), cf * CFrame.new(0, roofY - 1.3, -3.6), NAVY)
 		words(fascia, `🏁  {string.upper(R.NAME)}  🏁`, WHITE, Enum.NormalId.Front, nil, family("Bangers"), 12, 600)
 	end)
+	for r = 0, R_ - 1 do
+		local h = 1.6 + (r + 1) * Hs
+		local z = r * D + D / 2
+		crowdRow(cf * CFrame.new(0, h + 0.9, z + 0.8) * CFrame.Angles(0, math.pi, 0), w - 2, i * 71 + r, 3.2)
+	end
 	add("near", at.X, at.Z, function(m)
-		for r = 0, 2 do
-			local h = 1.6 + (r + 1) * Hs
-			local z = r * D + D / 2
-			for _, p in rowOf(cf * CFrame.new(0, h + 0.9, z + 0.8) * CFrame.Angles(0, math.pi, 0), w - 2, i * 71 + r, 3.2) do
-				seatedNear(m, p)
-			end
-		end
 		-- Its catch fence along the front.
 		catchFence(m, (cf * CFrame.new(-w / 2, 0, -2.8)).Position, (cf * CFrame.new(w / 2, 0, -2.8)).Position, 9, "near", 1)
 		-- Struts under the canopy.
-		for _, x in { -w / 4, w / 4 } do
-			part(m, Vector3.new(0.6, 0.6, back + 4), cf * CFrame.new(x, 21.6, back / 2 - 1) * CFrame.Angles(math.rad(-8), 0, 0), STEEL_DARK, Enum.Material.Metal)
-			part(m, Vector3.new(0.7, 22, 0.7), cf * CFrame.new(x, 11, back - 0.5), STEEL_DARK, Enum.Material.Metal)
-		end
-	end)
-	add("fine", at.X, at.Z, function(m)
-		for r = 0, 2 do
-			local h = 1.6 + (r + 1) * Hs
-			local z = r * D + D / 2
-			for _, p in rowOf(cf * CFrame.new(0, h + 0.9, z + 0.8) * CFrame.Angles(0, math.pi, 0), w - 2, i * 71 + r, 3.2) do
-				upperFine(m, p, p.cf * CFrame.new(0, 1.75, 0.25))
-			end
+		local struts: { number } = if w > 120 then { -3 * w / 8, -w / 8, w / 8, 3 * w / 8 } else { -w / 4, w / 4 }
+		for _, x in struts do
+			part(m, Vector3.new(0.6, 0.6, back + 4), cf * CFrame.new(x, roofY - 0.9, back / 2 - 1) * CFrame.Angles(math.rad(-8), 0, 0), STEEL_DARK, Enum.Material.Metal)
+			part(m, Vector3.new(0.7, roofY, 0.7), cf * CFrame.new(x, roofY / 2, back - 0.5), STEEL_DARK, Enum.Material.Metal)
 		end
 	end)
 end
 
 local function stands()
 	for i, s in R.STANDS do
-		smallStand(i, Vector3.new(s.x, TOP, s.z), Vector3.new(s.fx, 0, s.fz), s.w)
+		smallStand(i, Vector3.new(s.x, TOP, s.z), Vector3.new(s.fx, 0, s.fz), s.w, s.rows)
 	end
 end
 
@@ -1612,6 +1933,11 @@ local function stadium()
 					local ox, oz = at(alongX, rm, c + out * (WALL + 0.3))
 					part(m, size(rb - ra, 2, 0.6), CFrame.new(ox, TOP + 1, oz), NAVY)
 					part(m, size(rb - ra, 2.6, 0.6), CFrame.new(ox, TOP + H - 2.2, oz), RED)
+					-- The inside face: the same navy foot and red band, and a white board band
+					-- between them where the sponsors' hoardings go (near).
+					local ix, iz = at(alongX, rm, c - out * 0.3)
+					part(m, size(rb - ra, 2, 0.6), CFrame.new(ix, TOP + 1, iz), NAVY)
+					part(m, size(rb - ra, 2.6, 0.6), CFrame.new(ix, TOP + H - 2.2, iz), RED)
 					part(m, size(rb - ra + 0.6, 0.8, WALL + 1.2), CFrame.new(x, TOP + H + 0.4, z), CONCRETE_DARK, Enum.Material.Concrete)
 				end
 				local ga, gb = math.huge, -math.huge
@@ -1653,6 +1979,32 @@ local function stadium()
 				-- An uplight at the pier's foot.
 				local lx, lz = at(alongX, ba, c + out * (WALL + 2.4))
 				lamp(part(m, Vector3.new(1, 0.6, 1), CFrame.new(lx, TOP + 0.3, lz), Color3.fromHex("#fff6d8")))
+				-- The inside: a pilaster at the bay's end, a sponsor hoarding along the bay, and on
+				-- every third bay a long banner hung from the coping in a team's colours; a flag
+				-- on a pole over every other pier.
+				local inFace = if alongX then (if out > 0 then Enum.NormalId.Front else Enum.NormalId.Back) else (if out > 0 then Enum.NormalId.Left else Enum.NormalId.Right)
+				local qx, qz = at(alongX, ba, c - out * 0.6)
+				part(m, if alongX then Vector3.new(2, H, 1.2) else Vector3.new(1.2, H, 2), CFrame.new(qx, TOP + H / 2, qz), CONCRETE_DARK, Enum.Material.Concrete)
+				local hx, hz = at(alongX, bm, c - out * 0.35)
+				local hoard = part(m, if alongX then Vector3.new(bb - ba - 4, 5.6, 0.3) else Vector3.new(0.3, 5.6, bb - ba - 4), CFrame.new(hx, TOP + 4.8, hz), WHITE)
+				logo(hoard, seed + 5, inFace, 420)
+				if k % 3 == 1 then
+					local t = TEAMS[(seed % #TEAMS) + 1]
+					local bx_, bz_ = at(alongX, bm, c - out * 0.45)
+					local ban = part(m, if alongX then Vector3.new(12, 8.4, 0.2) else Vector3.new(0.2, 8.4, 12), CFrame.new(bx_, TOP + H - 8.4, bz_), Color3.fromHex(t[2]), Enum.Material.Fabric)
+					words(ban, t[1], Color3.fromHex(t[3]), inFace, NAVY, family("Bangers"), 10, 420)
+				elseif k % 3 == 2 then
+					local nx, nz = at(alongX, bm, c - out * 0.45)
+					local name = part(m, if alongX then Vector3.new(bb - ba - 8, 2.2, 0.2) else Vector3.new(0.2, 2.2, bb - ba - 8), CFrame.new(nx, TOP + H - 5, nz), NAVY)
+					words(name, "CARTOPIA RACEWAY", WHITE, inFace, nil, family("Bangers"), 14, 420)
+				end
+				if k % 2 == 0 then
+					local fx_, fz_ = at(alongX, ba, c + out * WALL / 2)
+					post(m, 0.3, 10, CFrame.new(fx_, TOP + H + 5.8, fz_), STEEL, Enum.Material.Metal)
+					local flagC = Color3.fromHex(FANS[(seed * 7) % #FANS + 1])
+					local fl = Vector3.new(fx_, TOP + H + 9.2, fz_) + (if alongX then Vector3.new(2.2, 0, 0) else Vector3.new(0, 0, 2.2))
+					part(m, if alongX then Vector3.new(4.2, 2.6, 0.12) else Vector3.new(0.12, 2.6, 4.2), CFrame.new(fl), flagC, Enum.Material.Fabric)
+				end
 			end)
 		end
 		-- Far: the wall as one long block.
@@ -1932,70 +2284,216 @@ local function paddock()
 			end)
 		end
 	end
-	-- The podium: 2, 1, 3 steps on a stage, a roof on four columns, a backdrop of sponsors with the
-	-- raceway's name, the trophies; the winners' names over the steps are the server's
+	-- The podium: the winners' stage. 2, 1, 3 steps lit round their edges on a stage with a red
+	-- carpet out to the fans, under a truss arch with WINNERS and the raceway's name, a sponsor wall
+	-- behind; the three drivers up on the steps with their trophies held high, photographers and a
+	-- TV camera in front, a giant golden Grand Prix trophy beside it, sparks and confetti, and a
+	-- crowd of fans cheering at the barrier. The winners' names over the steps are the server's
 	-- (server/Raceway: plates Podium1..3).
 	local qx, qz = R.PODIUM.x, R.PODIUM.z
 	local cf = CFrame.lookAt(Vector3.new(qx, TOP, qz), Vector3.new(qx + 1, TOP, qz))
-	add("mid", qx, qz, function(m)
-		part(m, Vector3.new(64, 1.2, 30), cf * CFrame.new(0, 0.6, 1), NAVY, nil, true)
-		part(m, Vector3.new(64.4, 0.4, 30.4), cf * CFrame.new(0, 1.3, 1), RED)
-		-- Steps up the front.
-		for k = 0, 1 do
-			part(m, Vector3.new(20, 0.6, 2), cf * CFrame.new(0, 0.3 + k * 0.6 - 0.3, -14.4 - (1 - k) * 2), CONCRETE_DARK, Enum.Material.Concrete, true)
+	local GOLD = Color3.fromHex("#ffcc33")
+	local SILVER = Color3.fromHex("#d9dee3")
+	local BRONZE = Color3.fromHex("#d7955b")
+	local STEPS: { { any } } = { { -14, 8, "2", SILVER }, { 0, 12, "1", GOLD }, { 14, 5, "3", BRONZE } }
+	-- A square truss (four chords, rungs between), from a to b in cf's space, w across.
+	local function truss(m: Instance, a: Vector3, b: Vector3, w: number, tier: string)
+		local mid = (a + b) / 2
+		local len = (b - a).Magnitude
+		local frame = cf * CFrame.lookAt(mid, b)
+		for _, c in { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } } do
+			part(m, Vector3.new(0.35, 0.35, len), frame * CFrame.new(c[1] * w / 2, c[2] * w / 2, 0), CHROME, Enum.Material.Metal)
 		end
-		for _, st in { { -14, 8, "2", Color3.fromHex("#cfd8dc") }, { 0, 12, "1", Color3.fromHex("#ffd23f") }, { 14, 5, "3", Color3.fromHex("#d7955b") } } do
-			local block = part(m, Vector3.new(13, st[2] :: number, 10), cf * CFrame.new(st[1] :: number, 1 + (st[2] :: number) / 2, 2), st[4] :: Color3, nil, true)
-			words(block, st[3] :: string, NAVY, Enum.NormalId.Front, WHITE, nil, 12, 400)
-			-- A white trim round its top.
-			part(m, Vector3.new(13.4, 0.5, 10.4), cf * CFrame.new(st[1] :: number, 1 + (st[2] :: number) + 0.25, 2), WHITE)
-		end
-		-- The backdrop: red, with the raceway's name on a band above the winners' names.
-		part(m, Vector3.new(56, 30, 1), cf * CFrame.new(0, 16, 9), RED)
-		local bandP = part(m, Vector3.new(50, 6, 0.4), cf * CFrame.new(0, 27, 8.3), NAVY)
-		words(bandP, "🏆 CARTOPIA RACEWAY", WHITE, Enum.NormalId.Front, nil, nil, 10, 600)
-		-- The roof on its columns.
-		for _, e in { -1, 1 } do
-			for _, dz in { -12, 9.5 } do
-				part(m, Vector3.new(1.4, 34, 1.4), cf * CFrame.new(e * 30, 17, dz), STEEL_DARK, Enum.Material.Metal, true)
+		if tier == "near" then
+			local n = math.floor(len / w)
+			for k = 0, n do
+				local z = -len / 2 + len * k / n
+				for _, side in { 1, -1 } do
+					part(m, Vector3.new(0.18, w * 1.4, 0.18), frame * CFrame.new(side * w / 2, 0, z) * CFrame.Angles(math.rad(45), 0, 0), CHROME, Enum.Material.Metal)
+					part(m, Vector3.new(w * 1.4, 0.18, 0.18), frame * CFrame.new(0, side * w / 2, z) * CFrame.Angles(0, math.rad(45), 0), CHROME, Enum.Material.Metal)
+				end
 			end
 		end
-		part(m, Vector3.new(66, 1.6, 26), cf * CFrame.new(0, 34.6, -1.2), WHITE, Enum.Material.Metal)
-		local roofFace = part(m, Vector3.new(66, 3, 0.6), cf * CFrame.new(0, 33.4, -14.4), RED)
-		words(roofFace, "WINNERS", WHITE, Enum.NormalId.Front, NAVY, nil, 12, 900)
+	end
+	-- A trophy cup on a base: `h` tall, metal `c`.
+	local function cup(m: Instance, base: CFrame, h: number, c: Color3)
+		local u = h / 7
+		part(m, Vector3.new(2.6 * u, 0.8 * u, 2.6 * u), base * CFrame.new(0, 0.4 * u, 0), NAVY)
+		part(m, Vector3.new(2.2 * u, 0.5 * u, 2.2 * u), base * CFrame.new(0, 1.05 * u, 0), Color3.fromHex("#1b2a4a"))
+		post(m, 1.6 * u, 0.4 * u, base * CFrame.new(0, 1.5 * u, 0), c, Enum.Material.Metal)
+		post(m, 0.55 * u, 1.8 * u, base * CFrame.new(0, 2.5 * u, 0), c, Enum.Material.Metal)
+		part(m, Vector3.new(0.9 * u, 0.9 * u, 0.9 * u), base * CFrame.new(0, 3.2 * u, 0), c, Enum.Material.Metal, false, Enum.PartType.Ball)
+		part(m, Vector3.new(2.6 * u, 2.6 * u, 2.6 * u), base * CFrame.new(0, 4.6 * u, 0), c, Enum.Material.Metal, false, Enum.PartType.Ball)
+		post(m, 2.7 * u, 1.4 * u, base * CFrame.new(0, 5.6 * u, 0), c, Enum.Material.Metal)
+		disc(m, 2.9 * u, 0.25 * u, base * CFrame.new(0, 6.3 * u, 0) * CFrame.Angles(0, 0, math.pi / 2), c, Enum.Material.Metal)
+		for _, e in { -1, 1 } do
+			disc(m, 1.5 * u, 0.25 * u, base * CFrame.new(e * 1.55 * u, 5 * u, 0) * CFrame.Angles(0, math.pi / 2, 0), c, Enum.Material.Metal)
+		end
+		part(m, Vector3.new(1.6 * u, 0.5 * u, 0.12), base * CFrame.new(0, 1.05 * u, -1.12 * u), c, Enum.Material.Metal)
+	end
+	add("mid", qx, qz, function(m)
+		-- The stage, its skirt and the red carpet out over the paddock to the barrier.
+		part(m, Vector3.new(64, 1.2, 30), cf * CFrame.new(0, 0.6, 1), NAVY, nil, true)
+		part(m, Vector3.new(64.4, 0.4, 30.4), cf * CFrame.new(0, 1.3, 1), Color3.fromHex("#1b2a4a"))
+		part(m, Vector3.new(14, 0.2, 22), cf * CFrame.new(0, 0.1, -25), Color3.fromHex("#b71c1c"), Enum.Material.Fabric)
+		part(m, Vector3.new(14, 0.2, 12), cf * CFrame.new(0, 1.55, -8), Color3.fromHex("#b71c1c"), Enum.Material.Fabric)
+		for k = 0, 1 do
+			part(m, Vector3.new(14, 0.6, 2), cf * CFrame.new(0, 0.3 + k * 0.6 - 0.3, -14.4 - (1 - k) * 2), Color3.fromHex("#b71c1c"), Enum.Material.Fabric, true)
+		end
+		-- The steps, in their metals, a number on each.
+		for _, st in STEPS do
+			local block = part(m, Vector3.new(13, st[2] :: number, 10), cf * CFrame.new(st[1] :: number, 1.5 + (st[2] :: number) / 2, 2), Color3.fromHex("#f5f5f5"), nil, true)
+			part(m, Vector3.new(13.3, 1.2, 10.3), cf * CFrame.new(st[1] :: number, 1.5 + (st[2] :: number) - 0.6, 2), st[4] :: Color3, Enum.Material.Metal)
+			local face = part(m, Vector3.new(7, 6, 0.2), cf * CFrame.new(st[1] :: number, 1.5 + (st[2] :: number) / 2 - 0.4, -3.1), st[4] :: Color3, Enum.Material.Metal)
+			words(face, st[3] :: string, NAVY, Enum.NormalId.Front, WHITE, nil, 12, 500)
+			local _ = block
+		end
+		-- The sponsor wall behind (navy) and the truss arch over it all.
+		part(m, Vector3.new(58, 22, 1), cf * CFrame.new(0, 12.5, 9.5), NAVY)
+		for _, e in { -1, 1 } do
+			truss(m, Vector3.new(e * 31, 1.4, 0), Vector3.new(e * 31, 34, 0), 2.4, "mid")
+			part(m, Vector3.new(4, 1.4, 4), cf * CFrame.new(e * 31, 0.7, 0), STEEL_DARK, Enum.Material.Metal, true)
+		end
+		truss(m, Vector3.new(-32, 34, 0), Vector3.new(32, 34, 0), 2.4, "mid")
+		local arch = part(m, Vector3.new(44, 6, 0.6), cf * CFrame.new(0, 30, -1.6), RED)
+		words(arch, "🏆 WINNERS 🏆", WHITE, Enum.NormalId.Front, NAVY, nil, 12, 900)
+		local name = part(m, Vector3.new(40, 4, 0.4), cf * CFrame.new(0, 25, 8.8), RED)
+		words(name, string.upper(R.NAME) .. " GRAND PRIX", WHITE, Enum.NormalId.Front, NAVY, nil, 12, 700)
+		-- The giant golden Grand Prix trophy on its plinth beside the stage.
+		local gt = cf * CFrame.new(-44, 0, 4)
+		part(m, Vector3.new(10, 6, 10), gt * CFrame.new(0, 3, 0), NAVY, nil, true)
+		part(m, Vector3.new(10.6, 0.8, 10.6), gt * CFrame.new(0, 6.2, 0), GOLD, Enum.Material.Metal)
+		local plaque = part(m, Vector3.new(8, 2.4, 0.2), gt * CFrame.new(0, 3.2, -5.1), GOLD, Enum.Material.Metal)
+		words(plaque, "GRAND PRIX", NAVY, Enum.NormalId.Front, nil, nil, 16, 400)
+		cup(m, gt * CFrame.new(0, 6.6, 0), 22, GOLD)
 	end)
 	add("near", qx, qz, function(m)
-		-- Sponsor tiles on the backdrop's lower half, either side of the steps.
-		for k, xx in { -22, 22 } do
-			for row = 0, 1 do
-				local tile = part(m, Vector3.new(10, 3, 0.2), cf * CFrame.new(xx, 4 + row * 3.6, 8.4), WHITE)
-				logo(tile, k * 2 + row, Enum.NormalId.Front, 300)
-			end
-		end
-		-- The trophies: gold, silver and bronze cups on their steps.
-		for _, tr in { { -14, 8, "#cfd8dc" }, { 0, 12, "#ffd23f" }, { 14, 5, "#d7955b" } } do
-			local base = cf * CFrame.new(tr[1] :: number, 1 + (tr[2] :: number) + 0.5, 4)
-			local c = Color3.fromHex(tr[3] :: string)
-			part(m, Vector3.new(2.2, 1, 2.2), base * CFrame.new(0, 0.5, 0), NAVY)
-			post(m, 0.5, 1.6, base * CFrame.new(0, 1.8, 0), c, Enum.Material.Metal)
-			part(m, Vector3.new(2.4, 2.4, 2.4), base * CFrame.new(0, 3.6, 0), c, Enum.Material.Metal, false, Enum.PartType.Ball)
-			disc(m, 2.6, 0.4, base * CFrame.new(0, 4.6, 0) * CFrame.Angles(0, 0, math.pi / 2), c, Enum.Material.Metal)
+		-- Lights round each step's edges, gold, silver, bronze.
+		for _, st in STEPS do
+			local top = 1.5 + (st[2] :: number)
 			for _, e in { -1, 1 } do
-				disc(m, 1.2, 0.25, base * CFrame.new(e * 1.4, 3.8, 0) * CFrame.Angles(0, math.pi / 2, 0), c, Enum.Material.Metal)
+				lamp(part(m, Vector3.new(0.3, st[2] :: number, 0.3), cf * CFrame.new((st[1] :: number) + e * 6.6, 1.5 + (st[2] :: number) / 2, -3.2), st[4] :: Color3, Enum.Material.Neon))
+			end
+			lamp(part(m, Vector3.new(13.4, 0.3, 0.3), cf * CFrame.new(st[1] :: number, top - 1.3, -3.25), st[4] :: Color3, Enum.Material.Neon))
+		end
+		-- The sponsor wall's tiles, step and repeat.
+		for row = 0, 2 do
+			for col = 0, 5 do
+				if row == 0 and col >= 1 and col <= 4 then
+					continue
+				end
+				local tile = part(m, Vector3.new(8.4, 4, 0.2), cf * CFrame.new(-23.5 + col * 9.4, 6 + row * 5.6, 8.9), WHITE)
+				logo(tile, row * 6 + col + 1, Enum.NormalId.Front, 300)
 			end
 		end
-		-- Flags on poles along the stage's back and the lights under the roof.
-		for k = -2, 2 do
-			part(m, Vector3.new(0.4, 14, 0.4), cf * CFrame.new(k * 12, 38, 9.5), STEEL_DARK, Enum.Material.Metal)
-			part(m, Vector3.new(0.15, 3, 5), cf * CFrame.new(k * 12, 43, 9.5) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.new(0, 0, 2.6), if k % 2 == 0 then RED else WHITE, Enum.Material.Fabric)
-			lamp(part(m, Vector3.new(2, 0.3, 2), cf * CFrame.new(k * 12, 33.6, -4), Color3.fromHex("#fff6d8")))
+		-- The trophies on the steps.
+		for _, st in STEPS do
+			cup(m, cf * CFrame.new(st[1] :: number, 1.5 + (st[2] :: number), 5.2), 4.2, st[4] :: Color3)
 		end
-		-- Confetti on the stage.
-		local rng = Random.new(2024)
-		for _ = 1, 60 do
-			part(m, Vector3.new(0.5, 0.1, 0.3), cf * CFrame.new(rng:NextNumber(-30, 30), 1.55, rng:NextNumber(-13, 14)) * CFrame.Angles(0, rng:NextNumber(0, math.pi), 0), Color3.fromHex(FANS[rng:NextInteger(1, #FANS)]))
+		-- Gold rope posts along the carpet.
+		for k = 0, 4 do
+			for _, e in { -1, 1 } do
+				local at = cf * CFrame.new(e * 8, 0, -16 - k * 5)
+				post(m, 0.35, 3, at * CFrame.new(0, 1.5, 0), GOLD, Enum.Material.Metal)
+				part(m, Vector3.new(0.7, 0.7, 0.7), at * CFrame.new(0, 3.1, 0), GOLD, Enum.Material.Metal, false, Enum.PartType.Ball)
+				if k < 4 then
+					part(m, Vector3.new(0.25, 0.25, 5), at * CFrame.new(0, 2.5, -2.5), Color3.fromHex("#b71c1c"), Enum.Material.Fabric)
+				end
+			end
+		end
+		-- Lights hanging from the arch, a TV camera on its tripod, photographers.
+		for k = -3, 3 do
+			local l = part(m, Vector3.new(1.4, 1.8, 1.4), cf * CFrame.new(k * 8, 32, -1) * CFrame.Angles(math.rad(-35), 0, 0), BLACK, Enum.Material.Metal)
+			local _ = l
+			lamp(part(m, Vector3.new(1.1, 0.2, 1.1), cf * CFrame.new(k * 8, 31.2, -1.6) * CFrame.Angles(math.rad(-35), 0, 0), Color3.fromHex("#fff6d8"), Enum.Material.Neon))
+		end
+		local tv = cf * CFrame.new(16, 0, -26)
+		for q = 0, 2 do
+			local a = q * math.pi * 2 / 3
+			part(m, Vector3.new(0.25, 5.6, 0.25), tv * CFrame.new(math.cos(a) * 1, 2.6, math.sin(a) * 1) * CFrame.Angles(math.sin(a) * 0.35, 0, -math.cos(a) * 0.35), BLACK, Enum.Material.Metal)
+		end
+		part(m, Vector3.new(1.6, 1.6, 3.4), tv * CFrame.new(0, 5.8, 0), Color3.fromHex("#263238"), Enum.Material.Metal)
+		disc(m, 1.2, 1.4, tv * CFrame.new(0, 5.8, 2.2) * CFrame.Angles(0, math.pi / 2, 0), BLACK, Enum.Material.Glass)
+		local rng = Random.new(77)
+		-- The three drivers on their steps (team suits), trophies held high.
+		for k, st in STEPS do
+			local t = TEAMS[k * 3 - 1]
+			local pos = cf * CFrame.new((st[1] :: number) - 2.5, 1.5 + (st[2] :: number), 1) * CFrame.Angles(0, math.pi, 0)
+			local who = personOf(rng, pos * CFrame.Angles(0, math.pi, 0), Color3.fromHex(t[2]))
+			who.pants = Color3.fromHex(t[2])
+			who.cap = nil
+			standing(m, who, "near", if k == 2 then "cheer" else "fist")
+		end
+		for k, px in { -12, -4, 6 } do
+			local pos = cf * CFrame.new(px, 0, -19 - (k % 2) * 3)
+			local who = personOf(rng, pos * CFrame.Angles(0, math.pi, 0))
+			standing(m, who, "near", "phone")
+			part(m, Vector3.new(1, 0.9, 0.8), pos * CFrame.new(0, 4.1, -0.9), BLACK, Enum.Material.Metal)
+		end
+		-- Sparks from the stage's front corners and confetti falling from the arch, all the time.
+		for _, e in { -1, 1 } do
+			local holder = part(m, Vector3.new(1.4, 0.6, 1.4), cf * CFrame.new(e * 29, 1.8, -12), BLACK, Enum.Material.Metal)
+			local sp = Instance.new("ParticleEmitter")
+			sp.Color = ColorSequence.new(Color3.fromHex("#fff3b0"), Color3.fromHex("#ffb300"))
+			sp.LightEmission = 1
+			sp.Size = NumberSequence.new(0.35, 0)
+			sp.Lifetime = NumberRange.new(0.6, 1.1)
+			sp.Rate = 40
+			sp.Speed = NumberRange.new(14, 22)
+			sp.SpreadAngle = Vector2.new(12, 12)
+			sp.Acceleration = Vector3.new(0, -30, 0)
+			sp.EmissionDirection = Enum.NormalId.Top
+			sp.Parent = holder
+		end
+		local sky = part(m, Vector3.new(50, 0.2, 18), cf * CFrame.new(0, 33, -2), WHITE)
+		sky.Transparency = 1
+		local conf = Instance.new("ParticleEmitter")
+		conf.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#e53935")),
+			ColorSequenceKeypoint.new(0.25, Color3.fromHex("#fdd835")),
+			ColorSequenceKeypoint.new(0.5, Color3.fromHex("#1e88e5")),
+			ColorSequenceKeypoint.new(0.75, Color3.fromHex("#43a047")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#f06292")),
+		})
+		conf.Size = NumberSequence.new(0.35)
+		conf.Lifetime = NumberRange.new(5, 7)
+		conf.Rate = 30
+		conf.Speed = NumberRange.new(1, 3)
+		conf.SpreadAngle = Vector2.new(40, 40)
+		conf.Acceleration = Vector3.new(0, -4, 0)
+		conf.Drag = 0.6
+		conf.RotSpeed = NumberRange.new(-180, 180)
+		conf.Rotation = NumberRange.new(0, 360)
+		conf.EmissionDirection = Enum.NormalId.Bottom
+		conf.Parent = sky
+		-- Confetti that's landed on the stage.
+		local crng = Random.new(2024)
+		for _ = 1, 80 do
+			part(m, Vector3.new(0.5, 0.1, 0.3), cf * CFrame.new(crng:NextNumber(-30, 30), 1.55, crng:NextNumber(-13, 14)) * CFrame.Angles(0, crng:NextNumber(0, math.pi), 0), Color3.fromHex(FANS[crng:NextInteger(1, #FANS)]))
+		end
+		-- The barrier the fans lean on.
+		for k = -5, 5 do
+			local at = cf * CFrame.new(k * 4, 0, -38)
+			part(m, Vector3.new(4, 3.4, 0.3), at * CFrame.new(0, 1.9, 0), Color3.fromHex("#cfd8dc"), Enum.Material.Metal)
+			for _, e in { -1, 1 } do
+				part(m, Vector3.new(0.25, 0.25, 1.8), at * CFrame.new(e * 1.9, 0.12, 0), Color3.fromHex("#cfd8dc"), Enum.Material.Metal)
+			end
 		end
 	end)
+	-- The fans at the podium's barrier: rows of them on their feet, cheering.
+	do
+		local spots = {}
+		local frng = Random.new(919)
+		for row = 0, 3 do
+			for k = -9, 9 do
+				if frng:NextNumber() < 0.85 then
+					local at = cf * CFrame.new(k * 2.3 + frng:NextNumber(-0.4, 0.4) + (row % 2) * 1.1, 0, -40 - row * 2.6)
+					table.insert(spots, at)
+				end
+			end
+		end
+		crowdStanding(spots, 404)
+	end
 	-- Guests and crews about the paddock; barriers keeping them off the lanes; flags.
 	add("near", (px0 + px1) / 2, pzm, function(m)
 		local rng = Random.new(4040)
@@ -2068,6 +2566,645 @@ local function paddock()
 	end
 end
 
+-- ---------------------------------------------------------------------------------------------
+-- The fan zone in the arena's west end (R.FANZONE): a paved plaza with the Cartopia Eye (a big
+-- wheel that turns), the big screen (the next Grand Prix's time on this player's clock), a row
+-- of food trucks, the teams' merch tents, picnic tables under umbrellas, festoon lights over it
+-- all, and crowds of townspeople (live and cheering up close). And the fans' car parks
+-- (R.PARKS): rows of the game's own cars, lamp posts between.
+
+-- The big wheels turning (client: Raceway.start spins them): its hub part, the parts that turn
+-- with it and the cabins that hang level.
+type Wheel = { hub: BasePart, spin: { BasePart }, cabins: { { pin: Vector3, parts: { BasePart }, off: { CFrame } } }, rel: { CFrame }?, base: CFrame? }
+local WHEELS: { Wheel } = {}
+
+local function fanZone()
+	local Z = R.FANZONE
+	local PLAZA = Color3.fromHex("#d8c7a6")
+	local PLAZA2 = Color3.fromHex("#c7b08a")
+	local WOOD = Color3.fromHex("#8d6e4f")
+	local GOLDEN = Color3.fromHex("#ffcf40")
+
+	-- The plaza's paving: big squares in two tones, a granite edge.
+	local S = 40
+	local nx, nz = math.ceil((Z.x1 - Z.x0) / S), math.ceil((Z.z1 - Z.z0) / S)
+	local sx, sz = (Z.x1 - Z.x0) / nx, (Z.z1 - Z.z0) / nz
+	for a = 0, nx - 1 do
+		local x = Z.x0 + (a + 0.5) * sx
+		add("base", x, (Z.z0 + Z.z1) / 2, function(m)
+			for b = 0, nz - 1 do
+				local z = Z.z0 + (b + 0.5) * sz
+				part(m, Vector3.new(sx, 0.3, sz), CFrame.new(x, TOP - 0.05, z), if (a + b) % 2 == 0 then PLAZA else PLAZA2, Enum.Material.Pavement, true)
+			end
+		end)
+	end
+	add("mid", (Z.x0 + Z.x1) / 2, (Z.z0 + Z.z1) / 2, function(m)
+		local w, d = Z.x1 - Z.x0, Z.z1 - Z.z0
+		local cx, cz = (Z.x0 + Z.x1) / 2, (Z.z0 + Z.z1) / 2
+		for _, e in { -1, 1 } do
+			part(m, Vector3.new(w + 2, 0.45, 1.2), CFrame.new(cx, TOP + 0.05, cz + e * (d / 2 + 0.6)), CONCRETE_DARK, Enum.Material.Granite)
+			part(m, Vector3.new(1.2, 0.45, d + 2), CFrame.new(cx + e * (w / 2 + 0.6), TOP + 0.05, cz), CONCRETE_DARK, Enum.Material.Granite)
+		end
+	end)
+
+	-- ---- The Cartopia Eye ----
+	local C = Vector3.new(Z.x0 + 78, TOP, Z.z0 + 120) -- its foot, middle
+	local RAD, HUB = 44, 56
+	local N = 16 -- cabins (and spokes a side)
+	local SEG = 32 -- rim pieces a side
+	local HALF = 4.5 -- the two rims either side of the middle
+	add("mid", C.X, C.Z, function(m)
+		local wheelM = Instance.new("Model")
+		wheelM.Name = "CartopiaEye"
+		local hubC = CFrame.new(C.X, TOP + HUB, C.Z) -- the axle along x
+		-- The legs: an A-frame each side down to concrete feet, braced across.
+		for _, e in { -1, 1 } do
+			local top = Vector3.new(C.X + e * (HALF + 3), TOP + HUB, C.Z)
+			for _, f in { -1, 1 } do
+				local foot = Vector3.new(C.X + e * (HALF + 9), TOP + 0.5, C.Z + f * 30)
+				local mid = (top + foot) / 2
+				part(wheelM, Vector3.new(1.6, 1.6, (top - foot).Magnitude), CFrame.lookAt(mid, top), WHITE, Enum.Material.Metal)
+				part(wheelM, Vector3.new(4, 1.2, 4), CFrame.new(foot.X, TOP + 0.6, foot.Z), CONCRETE, Enum.Material.Concrete, true)
+				-- A tie from leg to leg two-thirds of the way down.
+			end
+			local lo = TOP + HUB * 0.35
+			part(wheelM, Vector3.new(1, 1, 30 * 1.3), CFrame.new(C.X + e * (HALF + 3 + 6 * 0.65), lo, C.Z), WHITE, Enum.Material.Metal)
+			-- The axle's bearing.
+			part(wheelM, Vector3.new(3, 4, 4), CFrame.new(top.X, top.Y, top.Z), STEEL_DARK, Enum.Material.Metal)
+		end
+		local hub = part(wheelM, Vector3.new(2 * HALF + 8, 5, 5), hubC, STEEL, Enum.Material.Metal, false, Enum.PartType.Cylinder)
+		hub.Name = "Hub"
+		local wheel: Wheel = { hub = hub, spin = {}, cabins = {} }
+		local function spin(p: BasePart): BasePart
+			table.insert(wheel.spin, p)
+			return p
+		end
+		-- The hub's cap: the raceway's chequer on a disc each side.
+		for _, e in { -1, 1 } do
+			spin(disc(wheelM, 11, 0.6, hubC * CFrame.new(e * (HALF + 1.2), 0, 0), RED, Enum.Material.SmoothPlastic))
+			spin(disc(wheelM, 7, 0.7, hubC * CFrame.new(e * (HALF + 1.3), 0, 0), WHITE, Enum.Material.SmoothPlastic))
+		end
+		-- The rims: chords round a circle, each side; bulbs along them.
+		local function ring(a: number): Vector3
+			return Vector3.new(0, math.sin(a) * RAD, math.cos(a) * RAD)
+		end
+		for _, e in { -1, 1 } do
+			for k = 0, SEG - 1 do
+				local a0, a1 = k / SEG * math.pi * 2, (k + 1) / SEG * math.pi * 2
+				local p0 = hubC * (ring(a0) + Vector3.new(e * HALF, 0, 0))
+				local p1 = hubC * (ring(a1) + Vector3.new(e * HALF, 0, 0))
+				spin(part(wheelM, Vector3.new(1.2, 1.2, (p1 - p0).Magnitude + 0.6), CFrame.lookAt((p0 + p1) / 2, p1), WHITE, Enum.Material.Metal))
+				-- An inner rim too, a lattice between them.
+				local q0 = hubC * (ring(a0) * 0.86 + Vector3.new(e * HALF, 0, 0))
+				local q1 = hubC * (ring(a1) * 0.86 + Vector3.new(e * HALF, 0, 0))
+				spin(part(wheelM, Vector3.new(0.7, 0.7, (q1 - q0).Magnitude + 0.4), CFrame.lookAt((q0 + q1) / 2, q1), WHITE, Enum.Material.Metal))
+				spin(part(wheelM, Vector3.new(0.5, 0.5, (q1 - p0).Magnitude), CFrame.lookAt((p0 + q1) / 2, q1), WHITE, Enum.Material.Metal))
+				-- The bulbs: warm white, every other one the raceway's red.
+				local b = hubC * (ring((a0 + a1) / 2) * 1.0 + Vector3.new(e * (HALF + 0.75), 0, 0))
+				spin(lamp(part(wheelM, Vector3.new(0.9, 0.9, 0.9), CFrame.new(b), if k % 2 == 0 then Color3.fromHex("#fff1c2") else Color3.fromHex("#ff5a5a"), Enum.Material.SmoothPlastic, false, Enum.PartType.Ball)))
+			end
+			-- The spokes.
+			for k = 0, N - 1 do
+				local a = k / N * math.pi * 2
+				local p0 = hubC * Vector3.new(e * (HALF + 0.5), 0, 0)
+				local p1 = hubC * (ring(a) + Vector3.new(e * HALF, 0, 0))
+				spin(part(wheelM, Vector3.new(0.6, 0.6, (p1 - p0).Magnitude), CFrame.lookAt((p0 + p1) / 2, p1), STEEL, Enum.Material.Metal))
+			end
+		end
+		-- The cabins: on a bar across the rims at each spoke's end, hanging level, in the teams'
+		-- colours, glazed all round under a domed roof.
+		for k = 0, N - 1 do
+			local a = (k + 0.5) / N * math.pi * 2
+			local pin = hubC * ring(a)
+			spin(part(wheelM, Vector3.new(2 * HALF, 0.8, 0.8), CFrame.new(pin), STEEL_DARK, Enum.Material.Metal))
+			local t = TEAMS[k % #TEAMS + 1]
+			local col = Color3.fromHex(t[2])
+			local cab = CFrame.new(pin) * CFrame.new(0, -5.2, 0)
+			local parts = {
+				part(wheelM, Vector3.new(0.4, 2.4, 0.4), CFrame.new(pin) * CFrame.new(0, -1.4, 0), STEEL_DARK, Enum.Material.Metal),
+				part(wheelM, Vector3.new(6.4, 1, 6.4), cab * CFrame.new(0, -2.6, 0), col),
+				part(wheelM, Vector3.new(6.4, 1.2, 6.4), cab * CFrame.new(0, -1.5, 0), col:Lerp(Color3.new(1, 1, 1), 0.2)),
+				part(wheelM, Vector3.new(6, 3, 6), cab * CFrame.new(0, 0.6, 0), GLASS, Enum.Material.Glass),
+				part(wheelM, Vector3.new(6.6, 0.8, 6.6), cab * CFrame.new(0, 2.5, 0), col),
+				part(wheelM, Vector3.new(4.6, 1.4, 4.6), cab * CFrame.new(0, 3.3, 0), WHITE),
+			}
+			parts[4].Transparency = 0.45
+			for _, c in { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } } do
+				table.insert(parts, part(wheelM, Vector3.new(0.4, 3, 0.4), cab * CFrame.new(c[1] * 2.95, 0.6, c[2] * 2.95), col, Enum.Material.Metal))
+			end
+			local off = {}
+			for i, p in parts do
+				off[i] = CFrame.new(pin):ToObjectSpace(p.CFrame)
+			end
+			table.insert(wheel.cabins, { pin = hubC:PointToObjectSpace(pin), parts = parts, off = off })
+		end
+		-- The loading deck under it, its steps, and the ticket kiosk with its name.
+		part(wheelM, Vector3.new(18, 3.4, 16), CFrame.new(C.X, TOP + 1.7, C.Z), CONCRETE, Enum.Material.Concrete, true)
+		for k = 1, 4 do
+			part(wheelM, Vector3.new(12, 0.85 * k, 1.6), CFrame.new(C.X, TOP + 0.425 * k, C.Z - 8 - (5 - k) * 1.6 + 0.8), CONCRETE_DARK, Enum.Material.Concrete, true)
+		end
+		-- Its rail round the deck's edge.
+		for _, e in { -1, 1 } do
+			part(wheelM, Vector3.new(0.3, 0.3, 16), CFrame.new(C.X + e * 8.8, TOP + 6.4, C.Z), CHROME, Enum.Material.Metal)
+		end
+		local kiosk = CFrame.new(C.X + 16, TOP, C.Z - 16)
+		part(wheelM, Vector3.new(8, 8, 6), kiosk * CFrame.new(0, 4, 0), RED)
+		part(wheelM, Vector3.new(9, 0.8, 7), kiosk * CFrame.new(0, 8.4, 0), WHITE)
+		local win = part(wheelM, Vector3.new(5, 3, 0.2), kiosk * CFrame.new(0, 4.6, -3.05), GLASS, Enum.Material.Glass)
+		win.Transparency = 0.3
+		local sign = part(wheelM, Vector3.new(12, 3, 0.4), kiosk * CFrame.new(0, 10.6, 0), NAVY)
+		words(sign, "🎡 CARTOPIA EYE", GOLDEN, Enum.NormalId.Front, nil, family("LuckiestGuy"), 14, 500)
+		words(sign, "🎡 CARTOPIA EYE", GOLDEN, Enum.NormalId.Back, nil, family("LuckiestGuy"), 14, 500)
+		-- A queue between rails.
+		for k = 0, 4 do
+			post(wheelM, 0.3, 3, CFrame.new(C.X - 7 + k * 3.5, TOP + 1.5, C.Z - 22), CHROME, Enum.Material.Metal)
+			post(wheelM, 0.3, 3, CFrame.new(C.X - 7 + k * 3.5, TOP + 1.5, C.Z - 26), CHROME, Enum.Material.Metal)
+		end
+		part(wheelM, Vector3.new(14, 0.25, 0.25), CFrame.new(C.X, TOP + 2.8, C.Z - 22), RED)
+		part(wheelM, Vector3.new(14, 0.25, 0.25), CFrame.new(C.X, TOP + 2.8, C.Z - 26), RED)
+		wheelM.Parent = m
+		table.insert(WHEELS, wheel)
+	end)
+	-- The queue for it.
+	do
+		local spots = {}
+		for k = 0, 9 do
+			local p = Vector3.new(C.X - 8 + k * 1.7, TOP, C.Z - 24 + (k % 2) * 0.6)
+			table.insert(spots, CFrame.lookAt(p, p + Vector3.new(1, 0, 0.5)))
+		end
+		crowdStanding(spots, 5101, true)
+	end
+
+	-- ---- The big screen ----
+	local SC = Vector3.new(Z.x0 + 22, TOP, Z.z0 + 330) -- facing +x, over the plaza
+	add("mid", SC.X, SC.Z, function(m)
+		local cf = CFrame.lookAt(SC, SC + Vector3.new(1, 0, 0))
+		local W, Hh, LIFT = 48, 27, 14
+		-- Two truss towers, the frame, the screen.
+		for _, e in { -1, 1 } do
+			for _, c in { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } } do
+				part(m, Vector3.new(0.5, LIFT + Hh + 2, 0.5), cf * CFrame.new(e * (W / 2 + 2) + c[1] * 1.2, (LIFT + Hh + 2) / 2, 2 + c[2] * 1.2), STEEL, Enum.Material.Metal)
+			end
+			for k = 1, math.floor((LIFT + Hh) / 4) do
+				part(m, Vector3.new(2.6, 0.25, 0.25), cf * CFrame.new(e * (W / 2 + 2), k * 4, 0.8), STEEL, Enum.Material.Metal)
+				part(m, Vector3.new(2.6, 0.25, 0.25), cf * CFrame.new(e * (W / 2 + 2), k * 4, 3.2), STEEL, Enum.Material.Metal)
+			end
+			part(m, Vector3.new(5, 1.2, 5), cf * CFrame.new(e * (W / 2 + 2), 0.6, 2), CONCRETE, Enum.Material.Concrete, true)
+		end
+		part(m, Vector3.new(W + 8, 1.4, 3), cf * CFrame.new(0, LIFT + Hh + 2, 2), STEEL_DARK, Enum.Material.Metal)
+		part(m, Vector3.new(W + 2, Hh + 2, 1.6), cf * CFrame.new(0, LIFT + Hh / 2, 1.6), BLACK)
+		local screen = part(m, Vector3.new(W, Hh, 0.3), cf * CFrame.new(0, LIFT + Hh / 2, 0.7), Color3.fromHex("#0b1020"))
+		local g = Instance.new("SurfaceGui")
+		g.Face = Enum.NormalId.Front
+		g.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+		g.CanvasSize = Vector2.new(960, 540)
+		g.LightInfluence = 0
+		g.Brightness = 1.6
+		g.MaxDistance = 900
+		local bg = Instance.new("Frame")
+		bg.Size = UDim2.fromScale(1, 1)
+		bg.BackgroundColor3 = Color3.new(1, 1, 1)
+		bg.BorderSizePixel = 0
+		local grad = Instance.new("UIGradient")
+		grad.Rotation = 90
+		grad.Color = ColorSequence.new(Color3.fromHex("#1b2a5c"), Color3.fromHex("#0b1020"))
+		grad.Parent = bg
+		bg.Parent = g
+		local function line(text: string, y: number, h: number, color: Color3): TextLabel
+			local l = Instance.new("TextLabel")
+			l.BackgroundTransparency = 1
+			l.Position = UDim2.fromScale(0.05, y)
+			l.Size = UDim2.fromScale(0.9, h)
+			l.Text = text
+			l.TextScaled = true
+			l.FontFace = family("LuckiestGuy")
+			l.TextColor3 = color
+			local st = Instance.new("UIStroke")
+			st.Thickness = 5
+			st.Color = Color3.fromHex("#05070f")
+			st.Parent = l
+			l.Parent = bg
+			return l
+		end
+		line("🏁 CARTOPIA RACEWAY 🏁", 0.07, 0.2, WHITE)
+		line("GRAND PRIX", 0.33, 0.28, GOLDEN)
+		local when = line(HubEv.SIGN_DEFAULT, 0.67, 0.2, Color3.fromHex("#7cf5ff"))
+		when:SetAttribute("EventId", "race")
+		pcall(function()
+			game:GetService("CollectionService"):AddTag(when, HubEv.TIME_TAG)
+		end)
+		g.Parent = screen
+		-- Speakers either side and a camera platform.
+		for _, e in { -1, 1 } do
+			part(m, Vector3.new(4, 8, 4), cf * CFrame.new(e * (W / 2 + 2), LIFT + Hh - 6, -1.4), BLACK)
+			disc(m, 2.6, 0.2, cf * CFrame.new(e * (W / 2 + 2), LIFT + Hh - 4.5, -3.45) * CFrame.Angles(0, math.pi / 2, 0), STEEL_DARK)
+			disc(m, 2.6, 0.2, cf * CFrame.new(e * (W / 2 + 2), LIFT + Hh - 7.5, -3.45) * CFrame.Angles(0, math.pi / 2, 0), STEEL_DARK)
+		end
+	end)
+	-- A crowd watching it.
+	do
+		local spots = {}
+		local rng = Random.new(77)
+		for row = 0, 4 do
+			for k = 0, 9 do
+				local p = Vector3.new(SC.X + 34 + row * 3.2 + rng:NextNumber(-0.6, 0.6), TOP, SC.Z - 20 + k * 4.4 + (row % 2) * 2 + rng:NextNumber(-0.5, 0.5))
+				table.insert(spots, CFrame.lookAt(p, Vector3.new(SC.X, TOP, SC.Z + rng:NextNumber(-10, 10))))
+			end
+		end
+		crowdStanding(spots, 5202)
+	end
+
+	-- ---- Food trucks, along the plaza's track side, hatches to the plaza ----
+	local FOOD = {
+		{ "TURBO TACOS", "🌮", "#ff7043", "#ffeb3b" },
+		{ "PIT STOP PIZZA", "🍕", "#e53935", "#ffffff" },
+		{ "BURNOUT BURGERS", "🍔", "#fdd835", "#c62828" },
+		{ "FROSTY LAPS", "🍦", "#4fc3f7", "#ffffff" },
+		{ "HOT LAP DOGS", "🌭", "#8e24aa", "#ffd54f" },
+		{ "NITRO NOODLES", "🍜", "#43a047", "#ffffff" },
+	}
+	local TX = Z.x1 - 14
+	for k, f in FOOD do
+		local tz = Z.z0 + 70 + (k - 1) * 66
+		local body, trim = Color3.fromHex(f[3]), Color3.fromHex(f[4])
+		add("mid", TX, tz, function(m)
+			-- (In the truck's frame: +X along it (cab at +X), -Z the hatch side.)
+			local t = CFrame.new(TX, TOP, tz) * CFrame.Angles(0, math.pi / 2, 0)
+			part(m, Vector3.new(19, 1, 7), t * CFrame.new(1, 1.6, 0), BLACK)
+			part(m, Vector3.new(14, 7, 7.4), t * CFrame.new(-1.5, 5.6, 0), body, Enum.Material.SmoothPlastic, true)
+			part(m, Vector3.new(4.6, 5, 7.2), t * CFrame.new(8.2, 4.6, 0), body:Lerp(Color3.new(1, 1, 1), 0.15), Enum.Material.SmoothPlastic, true)
+			part(m, Vector3.new(14.2, 1.2, 7.6), t * CFrame.new(-1.5, 2.9, 0), trim)
+			local roofSign = part(m, Vector3.new(11, 2.6, 0.4), t * CFrame.new(-1.5, 10.6, 0), WHITE)
+			for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+				words(roofSign, `{f[2]} {f[1]}`, body, face, NAVY, family("LuckiestGuy"), 14, 600)
+			end
+			for _, wx in { -6.2, 3.6, 7.6 } do
+				for _, wz in { -1, 1 } do
+					disc(m, 2.6, 1, t * CFrame.new(wx, 1.3, wz * 3.4) * CFrame.Angles(0, math.pi / 2, 0), TYRE)
+				end
+			end
+		end)
+		add("near", TX, tz, function(m)
+			local t = CFrame.new(TX, TOP, tz) * CFrame.Angles(0, math.pi / 2, 0)
+			-- The hatch: an opening, a counter, the awning flap propped up, a menu board.
+			part(m, Vector3.new(8, 3.4, 0.2), t * CFrame.new(-2, 6.4, -3.75), Color3.fromHex("#2a2f36"))
+			part(m, Vector3.new(8.6, 0.35, 1.6), t * CFrame.new(-2, 4.65, -4.3), CHROME, Enum.Material.Metal)
+			part(m, Vector3.new(8.6, 0.25, 3), t * CFrame.new(-2, 8.6, -5) * CFrame.Angles(math.rad(-25), 0, 0), trim)
+			for _, e in { -1, 1 } do
+				part(m, Vector3.new(0.2, 3.2, 0.2), t * CFrame.new(-2 + e * 4.1, 7.6, -5.9) * CFrame.Angles(math.rad(-25), 0, 0), CHROME, Enum.Material.Metal)
+			end
+			local menu = part(m, Vector3.new(3.8, 4.6, 0.25), t * CFrame.new(-8.1, 6.2, -3.6), Color3.fromHex("#1d1f24"))
+			words(menu, `{f[2]}\nMENU`, Color3.fromHex("#ffe082"), Enum.NormalId.Front, nil, family("LuckiestGuy"), 14, 160)
+			-- The cab's glass, lights and grille.
+			local ws = part(m, Vector3.new(0.2, 2.2, 6.6), t * CFrame.new(10.55, 5.6, 0), GLASS, Enum.Material.Glass)
+			ws.Transparency = 0.3
+			for _, e in { -1, 1 } do
+				part(m, Vector3.new(0.2, 1.4, 1.6), t * CFrame.new(9.8, 5.4, e * 3.65), GLASS, Enum.Material.Glass)
+				lamp(part(m, Vector3.new(0.3, 0.8, 1.2), t * CFrame.new(10.6, 3.2, e * 2.7), Color3.fromHex("#fff6d8")))
+			end
+			part(m, Vector3.new(0.2, 1.2, 3.6), t * CFrame.new(10.6, 3.2, 0), STEEL_DARK, Enum.Material.DiamondPlate)
+			-- A string of bulbs along the awning, stools and a bin by the counter.
+			for k2 = 0, 5 do
+				lamp(part(m, Vector3.new(0.5, 0.5, 0.5), t * CFrame.new(-5.6 + k2 * 1.4, 9.4, -6.2), Color3.fromHex("#ffe9a8"), Enum.Material.SmoothPlastic, false, Enum.PartType.Ball))
+			end
+			for _, e in { -1, 1 } do
+				post(m, 0.2, 2.6, t * CFrame.new(-2 + e * 2.2, 1.3, -7), STEEL_DARK, Enum.Material.Metal)
+				disc(m, 1.4, 0.3, t * CFrame.new(-2 + e * 2.2, 2.7, -7) * CFrame.Angles(0, 0, math.pi / 2), trim)
+			end
+			post(m, 1.6, 2.6, t * CFrame.new(-9, 1.3, -6), Color3.fromHex("#2e7d32"))
+			-- The cook in the hatch.
+			local rng = Random.new(k * 31)
+			local cook = personOf(rng, t * CFrame.new(-2, 2.2, -2.6), WHITE)
+			cook.cap = trim
+			cook.flag = nil
+			standing(m, cook, "near", "stand")
+		end)
+		-- Its queue.
+		local spots = {}
+		local rng = Random.new(k * 97)
+		for q = 0, 3 + k % 3 do
+			local p = Vector3.new(TX - 10 - q * 2.2, TOP, tz + 2 + rng:NextNumber(-0.6, 0.6))
+			table.insert(spots, CFrame.lookAt(p, Vector3.new(TX, TOP, tz + 2)))
+		end
+		crowdStanding(spots, 5300 + k, true)
+	end
+
+	-- ---- The teams' merch tents, along the plaza's far side ----
+	for k = 1, 5 do
+		local t = TEAMS[(k * 2 - 1) % #TEAMS + 1]
+		local col, col2 = Color3.fromHex(t[2]), Color3.fromHex(t[3])
+		local x = Z.x0 + 150 + (k - 1) * 34
+		local z = Z.z1 - 16
+		local cf = CFrame.lookAt(Vector3.new(x, TOP, z), Vector3.new(x, TOP, z - 10)) -- open toward -z
+		add("mid", x, z, function(m)
+			for _, c in { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } } do
+				post(m, 0.4, 9, cf * CFrame.new(c[1] * 6.5, 4.5, c[2] * 6.5), WHITE, Enum.Material.Metal)
+			end
+			-- The peaked roof: four sloping panels.
+			for q = 0, 3 do
+				local r = cf * CFrame.Angles(0, q * math.pi / 2, 0)
+				local w = part(m, Vector3.new(14, 0.3, 7.6), r * CFrame.new(0, 10.4, 3.4) * CFrame.Angles(math.rad(22), 0, 0), if q % 2 == 0 then col else col2, Enum.Material.Fabric)
+				local _ = w
+			end
+			local val = part(m, Vector3.new(13.6, 1.6, 0.2), cf * CFrame.new(0, 8.2, -6.8), col)
+			words(val, t[1], col2, Enum.NormalId.Front, NAVY, family("Bangers"), 12, 300)
+		end)
+		add("near", x, z, function(m)
+			-- The table and the kit on it: caps, folded shirts, a model car; a rail of shirts behind.
+			part(m, Vector3.new(11, 0.4, 3), cf * CFrame.new(0, 3, -3.6), WHITE)
+			part(m, Vector3.new(11, 2.8, 0.2), cf * CFrame.new(0, 1.5, -5.05), col)
+			for q = -2, 2 do
+				part(m, Vector3.new(1.4, 0.5, 1.4), cf * CFrame.new(q * 2, 3.45, -3.2), if q % 2 == 0 then col else col2)
+				part(m, Vector3.new(1.2, 0.3, 0.8), cf * CFrame.new(q * 2, 3.35, -4.4), if q % 2 == 0 then col2 else col, Enum.Material.Fabric)
+			end
+			part(m, Vector3.new(10, 0.2, 0.2), cf * CFrame.new(0, 7, 3.5), CHROME, Enum.Material.Metal)
+			for q = -4, 4 do
+				part(m, Vector3.new(0.9, 2.4, 0.12), cf * CFrame.new(q * 1.1, 5.6, 3.5), if q % 2 == 0 then col else col2, Enum.Material.Fabric)
+			end
+			local flag = part(m, Vector3.new(0.12, 4, 2.6), cf * CFrame.new(7.4, 7, -6.5), col, Enum.Material.Fabric)
+			local _ = flag
+			post(m, 0.25, 10, cf * CFrame.new(7.4, 5, -7.9), STEEL, Enum.Material.Metal)
+			-- The seller.
+			local rng = Random.new(k * 53)
+			local who = personOf(rng, cf * CFrame.new(1.5, 0, -1.2), col)
+			who.cap = col2
+			who.flag = nil
+			standing(m, who, "near", "wave")
+		end)
+		local spots = {}
+		local rng = Random.new(k * 41)
+		for q = 0, 4 do
+			local p = Vector3.new(x - 5 + q * 2.6 + rng:NextNumber(-0.4, 0.4), TOP, z - 12 - rng:NextNumber(0, 3))
+			table.insert(spots, CFrame.lookAt(p, Vector3.new(x, TOP, z)))
+		end
+		crowdStanding(spots, 5400 + k, true)
+	end
+
+	-- ---- Picnic tables under umbrellas, in the plaza's middle ----
+	local TABLES: { Vector3 } = {}
+	local UMB = { "#e53935", "#1e88e5", "#fdd835", "#43a047", "#ff6d00", "#8e24aa" }
+	local rngT = Random.new(606)
+	for a = 0, 2 do
+		for b = 0, 3 do
+			local x = Z.x0 + 190 + a * 34 + rngT:NextNumber(-3, 3)
+			local z = Z.z0 + 70 + b * 40 + rngT:NextNumber(-3, 3)
+			local cf = CFrame.new(x, TOP, z) * CFrame.Angles(0, rngT:NextNumber(-0.3, 0.3), 0)
+			table.insert(TABLES, Vector3.new(x, TOP, z))
+			local uc = Color3.fromHex(UMB[(a * 4 + b) % #UMB + 1])
+			add("mid", x, z, function(m)
+				part(m, Vector3.new(8, 0.4, 3), cf * CFrame.new(0, 2.6, 0), WOOD, Enum.Material.WoodPlanks)
+				for _, e in { -1, 1 } do
+					part(m, Vector3.new(8, 0.35, 1.1), cf * CFrame.new(0, 1.5, e * 2.6), WOOD, Enum.Material.WoodPlanks)
+					part(m, Vector3.new(0.4, 2.6, 5.6), cf * CFrame.new(e * 3.2, 1.3, 0), WOOD:Lerp(BLACK, 0.3), Enum.Material.Wood)
+				end
+				post(m, 0.25, 7.5, cf * CFrame.new(0, 3.75, 0), WHITE, Enum.Material.Metal)
+				-- The umbrella: eight panels round a point.
+				for q = 0, 7 do
+					local r = cf * CFrame.Angles(0, q * math.pi / 4, 0)
+					part(m, Vector3.new(3.4, 0.15, 4.4), r * CFrame.new(0, 7.2, 2.1) * CFrame.Angles(math.rad(16), 0, 0), if q % 2 == 0 then uc else WHITE, Enum.Material.Fabric)
+				end
+			end)
+			-- Fans at it, sitting.
+			local rng = Random.new(a * 10 + b)
+			add("near", x, z, function(m)
+				for _, e in { -1, 1 } do
+					for q = -1, 1, 2 do
+						if rng:NextNumber() < 0.6 then
+							local who = personOf(rng, cf * CFrame.new(q * 2, 1.7, e * 2.6) * CFrame.Angles(0, if e > 0 then 0 else math.pi, 0))
+							who.flag = nil
+							standing(m, who, "near", "sit")
+						end
+					end
+				end
+				-- Food on the table.
+				part(m, Vector3.new(1, 0.3, 1), cf * CFrame.new(-1, 2.95, 0.3), Color3.fromHex("#ffcc80"))
+				post(m, 0.5, 0.9, cf * CFrame.new(1.4, 3.25, -0.4), Color3.fromHex("#e53935"))
+			end)
+		end
+	end
+
+	-- ---- Festoon lights over the plaza: poles round it, strings across, sagging ----
+	local poles = {}
+	for k = 0, 5 do
+		table.insert(poles, Vector3.new(Z.x0 + 170, TOP, Z.z0 + 40 + k * 60))
+		table.insert(poles, Vector3.new(Z.x0 + 290, TOP, Z.z0 + 40 + k * 60))
+	end
+	for i2, p in poles do
+		add("mid", p.X, p.Z, function(m)
+			post(m, 0.5, 16, CFrame.new(p.X, TOP + 8, p.Z), STEEL_DARK, Enum.Material.Metal)
+			part(m, Vector3.new(1.4, 0.6, 1.4), CFrame.new(p.X, TOP + 0.3, p.Z), CONCRETE, Enum.Material.Concrete)
+		end)
+		-- (Strings: across to the pole opposite, and along to the next one on the same side.)
+		local links = {}
+		if i2 % 2 == 1 then
+			table.insert(links, poles[i2 + 1])
+		end
+		if poles[i2 + 2] then
+			table.insert(links, poles[i2 + 2])
+		end
+		if i2 % 2 == 1 and poles[i2 + 3] then
+			table.insert(links, poles[i2 + 3])
+		end
+		for _, q in links do
+			local a, b = p + Vector3.new(0, 15.6, 0), q + Vector3.new(0, 15.6, 0)
+			local mid = (a + b) / 2
+			add("near", mid.X, mid.Z, function(m)
+				local len = (b - a).Magnitude
+				local n = math.max(4, math.floor(len / 7))
+				local sag = len * 0.05
+				local prev = a
+				for k = 1, n do
+					local t = k / n
+					local pt = a:Lerp(b, t) - Vector3.new(0, 4 * sag * t * (1 - t), 0)
+					part(m, Vector3.new(0.12, 0.12, (pt - prev).Magnitude), CFrame.lookAt((prev + pt) / 2, pt), BLACK)
+					if k < n then
+						lamp(part(m, Vector3.new(0.6, 0.6, 0.6), CFrame.new(pt - Vector3.new(0, 0.4, 0)), if k % 3 == 0 then Color3.fromHex("#ff8a80") elseif k % 3 == 1 then Color3.fromHex("#fff1c2") else Color3.fromHex("#80d8ff"), Enum.Material.SmoothPlastic, false, Enum.PartType.Ball))
+					end
+					prev = pt
+				end
+			end)
+		end
+	end
+
+	-- ---- Fans milling about the plaza ----
+	do
+		local rng = Random.new(909)
+		local spots = {}
+		for _ = 1, 130 do
+			local p = Vector3.new(rng:NextNumber(Z.x0 + 140, Z.x1 - 40), TOP, rng:NextNumber(Z.z0 + 30, Z.z1 - 40))
+			local clear = (p - C).Magnitude > 40
+			for _, q in TABLES do
+				if (p - q).Magnitude < 7 then
+					clear = false
+				end
+			end
+			for _, q in poles do
+				if (p - q).Magnitude < 2 then
+					clear = false
+				end
+			end
+			if clear then
+				local look = p + Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1))
+				table.insert(spots, CFrame.lookAt(p, look))
+			end
+		end
+		crowdStanding(spots, 5500, true)
+	end
+
+	-- ---- The car parks ----
+	-- (The everyday cars fans drive in: no buses, vans, trucks, bikes or boats.)
+	local BODIES = { compact = true, sedan = true, roadster = true, muscle = true, rally = true, hatch = true, suv = true, coupe = true, bubble = true, wagon = true, classic = true, offroad = true, super = true, wedge = true, lowrider = true }
+	local pool = {}
+	for _, c in data.CARS do
+		if not c.bucks and (c.price or 0) > 0 and c.price <= 30000 and c.colors and #c.colors > 0 and BODIES[c.body] then
+			table.insert(pool, c)
+		end
+	end
+	table.sort(pool, function(a, b)
+		return a.price < b.price
+	end)
+	local LINE = Color3.fromHex("#f2f2ee")
+	for pi, P in R.PARKS do
+		local rng = Random.new(700 + pi)
+		local w, d = P.x1 - P.x0, P.z1 - P.z0
+		local cx = (P.x0 + P.x1) / 2
+		local pieces = math.ceil(d / 120)
+		for q = 0, pieces - 1 do
+			local z0, z1 = P.z0 + d * q / pieces, P.z0 + d * (q + 1) / pieces
+			add("base", cx, (z0 + z1) / 2, function(m)
+				part(m, Vector3.new(w, 0.3, z1 - z0), CFrame.new(cx, TOP - 0.05, (z0 + z1) / 2), PIT_ASPHALT, Enum.Material.Asphalt, true)
+			end)
+		end
+		-- Double rows of bays (back to back, 14 deep, 8 wide) running along z, a lane between.
+		local x = P.x0 + 4
+		while x + 28 <= P.x1 do
+			for side = 0, 1 do
+				local bx = x + side * 14 + 7 -- the bay's middle
+				local facing = if side == 0 then -1 else 1 -- noses to the lane
+				-- The row's white lines, at once.
+				local za, zb = P.z0 + 8, P.z1 - 4
+				add("near", bx, (za + zb) / 2, function(m)
+					local z = za
+					while z <= zb do
+						part(m, Vector3.new(14, 0.1, 0.35), CFrame.new(bx, TOP + 0.17, z), LINE)
+						z += 8
+					end
+				end)
+				local z = za
+				while z + 8 <= zb do
+					local bz = z + 4
+					if rng:NextNumber() < 0.24 and #pool > 0 then
+						local def = pool[rng:NextInteger(1, #pool)]
+						local colour = def.colors[rng:NextInteger(1, #def.colors)]
+						-- (The game's cars face +Z: noses to the lane.)
+						local turn = if facing < 0 then -math.pi / 2 else math.pi / 2
+						local jitter = rng:NextNumber(-0.06, 0.06)
+						add("near", bx, bz, function(m)
+							local cm = Builder.build(def.id)
+							if not cm then
+								return
+							end
+							if Builder.boxed(cm) then
+								cm:Destroy()
+								return
+							end
+							Paint.apply(cm, Paint.jobOf({ color = colour }))
+							if math.abs(cm:GetScale() - CAR_SCALE) > 1e-3 then
+								cm:ScaleTo(CAR_SCALE)
+							end
+							for _, dd in cm:GetDescendants() do
+								if dd:IsA("BasePart") then
+									dd.Anchored = true
+									dd.CanTouch = false
+									dd.CanCollide = false
+									dd.CanQuery = false
+									dd.CastShadow = false
+								end
+							end
+							cm:PivotTo(CFrame.new(bx, TOP, bz) * CFrame.Angles(0, turn + jitter, 0))
+							cm.Parent = m
+						end, { def.id })
+					end
+					z += 8
+				end
+			end
+			-- Lamp posts down the lane past this double row.
+			local lx = x + 28 + 8
+			if lx < P.x1 - 6 then
+				local z = P.z0 + 30
+				while z < P.z1 - 10 do
+					local lz = z
+					add("mid", lx, lz, function(m)
+						post(m, 0.6, 22, CFrame.new(lx, TOP + 11, lz), STEEL_DARK, Enum.Material.Metal)
+						part(m, Vector3.new(1.6, 1, 1.6), CFrame.new(lx, TOP + 0.5, lz), CONCRETE, Enum.Material.Concrete)
+						for _, e in { -1, 1 } do
+							part(m, Vector3.new(4.4, 0.35, 0.35), CFrame.new(lx + e * 2.2, TOP + 21.6, lz), STEEL_DARK, Enum.Material.Metal)
+							part(m, Vector3.new(2.2, 0.5, 1.2), CFrame.new(lx + e * 4.3, TOP + 21.3, lz), STEEL_DARK, Enum.Material.Metal)
+							lamp(part(m, Vector3.new(1.8, 0.2, 0.9), CFrame.new(lx + e * 4.3, TOP + 21, lz), Color3.fromHex("#fff6d8")))
+						end
+					end)
+					z += 60
+				end
+			end
+			x += 28 + 16
+		end
+		-- The park's sign at its lane end.
+		add("mid", cx, P.z0 + 3, function(m)
+			post(m, 0.4, 10, CFrame.new(cx - 5, TOP + 5, P.z0 + 3), STEEL, Enum.Material.Metal)
+			post(m, 0.4, 10, CFrame.new(cx + 5, TOP + 5, P.z0 + 3), STEEL, Enum.Material.Metal)
+			local sign = part(m, Vector3.new(12, 3.6, 0.3), CFrame.new(cx, TOP + 9, P.z0 + 3), Color3.fromHex("#1565c0"))
+			for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+				words(sign, `🅿️ FAN PARKING {string.char(64 + pi)}`, WHITE, face, nil, family("LuckiestGuy"), 14, 400)
+			end
+		end)
+	end
+end
+
+-- Turns the big wheels (a full turn in about 90 s), keeping their cabins level.
+local function spinWheels(t: number, list: { BasePart }, cfs: { CFrame })
+	local a = t * (math.pi * 2 / 90)
+	local k = 1
+	while k <= #WHEELS do
+		local w = WHEELS[k]
+		if not w.hub.Parent then
+			table.remove(WHEELS, k)
+			continue
+		end
+		k += 1
+		if not w.rel then
+			-- (First time: what each turning part is, relative to the hub, as built.)
+			w.base = w.hub.CFrame
+			local rel = {}
+			for i, p in w.spin do
+				rel[i] = w.hub.CFrame:ToObjectSpace(p.CFrame)
+			end
+			w.rel = rel
+			for _, c in w.cabins do
+				local pin = w.hub.CFrame * c.pin
+				for i, p in c.parts do
+					c.off[i] = CFrame.new(pin):ToObjectSpace(p.CFrame)
+				end
+			end
+		end
+		local base = w.base :: CFrame
+		-- (The axle is the hub cylinder's length: its X.)
+		local turn = base * CFrame.Angles(a, 0, 0)
+		local rel = w.rel :: { CFrame }
+		for i, p in w.spin do
+			table.insert(list, p)
+			table.insert(cfs, turn * rel[i])
+		end
+		for _, c in w.cabins do
+			local pin = turn * c.pin
+			local at = CFrame.new(pin)
+			for i, p in c.parts do
+				table.insert(list, p)
+				table.insert(cfs, at * c.off[i])
+			end
+		end
+	end
+end
+
 -- Trees inside the arena: along the wall and in the infield's corners, off the track's run-off,
 -- the stands, the paddock and the buildings (real models, by distance).
 local function trees()
@@ -2083,7 +3220,7 @@ local function trees()
 			local ok = d > R.BARRIER + 24 and R.inArena(px, pz, 14) and R.material(px, pz) == "Grass"
 			if ok then
 				for _, b in R.AREAS do
-					if R.boxDistance(px, pz, b) < 14 then
+					if R.boxDistance(px, pz, b) < 22 then
 						ok = false
 					end
 				end
@@ -2104,7 +3241,17 @@ local function trees()
 				local turn = rng:NextNumber(0, math.pi * 2)
 				local tx, tz = px, pz
 				add("mid", tx, tz, function(m)
-					TrialScenery.kit.plant(m, if pine then "pine@1" else "tree@1", Vector3.new(tx, GROUND, tz), turn, scale)
+					local tm = TrialScenery.kit.plant(m, if pine then "pine@1" else "tree@1", Vector3.new(tx, GROUND, tz), turn, scale)
+					-- (The web tree's flat ground disc, a white snow circle in winter, sat on the
+					-- turf like a sticker: dropped, as the city's trees do.)
+					if tm then
+						local foot = tm:GetPivot()
+						for _, d in tm:GetDescendants() do
+							if d:IsA("Part") and d.Shape == Enum.PartType.Cylinder and d.Size.X < 0.3 * scale and math.abs(foot:PointToObjectSpace(d.CFrame.Position).Y) < scale then
+								d:Destroy()
+							end
+						end
+					end
 				end, { "tree@1", "pine@1" })
 			end
 			z += spacing
@@ -2131,6 +3278,7 @@ local function plan()
 	bridge()
 	stadium()
 	paddock()
+	fanZone()
 	trees()
 end
 Raceway.plan = plan
@@ -2154,6 +3302,196 @@ local function needsMet(list: { string }?): boolean
 	return true
 end
 
+-- ---- The crowd, moving -------------------------------------------------------------------------
+
+local Players = game:GetService("Players")
+
+-- Where the cars are (every player's character, in track space): the fans by them get up.
+local function carsNow(): { Vector2 }
+	local out = {}
+	for _, pl in Players:GetPlayers() do
+		local c = pl.Character
+		local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			local x, z = R.toLocal(root.Position.X, root.Position.Z)
+			table.insert(out, Vector2.new(x, z))
+		end
+	end
+	return out
+end
+
+-- A fan's figure: seated at their seat, or on their feet in front of it.
+local function fanBase(p: Person, up: boolean, stand: boolean?): CFrame
+	local turned = p.cf * CFrame.Angles(0, math.pi, 0)
+	if stand then
+		return PLACE * turned
+	end
+	if up then
+		return PLACE * turned * CFrame.new(0, -0.9, 1.9)
+	end
+	return PLACE * turned * CFrame.new(0, -SIT * K, -0.25)
+end
+
+local STYLES = { "cheer", "fist", "wave", "clap", "cheer", "fist" }
+-- Out in the fan zone (queues, tents, strolling): mostly at ease.
+local CALM = { "stand", "phone", "stand", "clap", "point", "stand", "wave" }
+
+-- Moves the live fans on to time `t`: `eye` the camera (small features only near it).
+local function animateCrowd(t: number, dt: number, eye: Vector3?, cars: { Vector2 }, list: { BasePart }, cfs: { CFrame })
+	for _, seg in SEGMENTS do
+		if seg.state ~= "live" or not seg.figs then
+			continue
+		end
+		-- How worked up this run is: a car near, and the stands always clap a bit.
+		local best = math.huge
+		for _, c in cars do
+			best = math.min(best, (c - Vector2.new(seg.x, seg.z)).Magnitude)
+		end
+		local want = if seg.stand then 1 else 0.22 + 0.78 * math.clamp(1 - (best - 40) / 170, 0, 1)
+		seg.excite += (want - seg.excite) * math.min(1, dt * 1.2)
+		local e = seg.excite
+		for i, fig in seg.figs :: { any } do
+			local p = seg.fans[i]
+			local pos = p.cf.Position
+			local k = pos.X * 0.37 + pos.Z * 0.61
+			local thr = 0.3 + ((i * 37 + math.floor(k)) % 60) / 100
+			-- The wave: a band of fans on their feet, arms up, sweeping along the stands.
+			local wave = math.sin(t * 0.8 - (pos.X + pos.Z) / 26) > 0.94 and math.sin(t * 0.05) > -0.2
+			local up = seg.stand == true or wave or e > thr
+			local kind
+			if seg.calm then
+				kind = CALM[(i + math.floor(k)) % #CALM + 1]
+			elseif wave then
+				kind = "cheer"
+			elseif up then
+				kind = STYLES[(i + math.floor(k)) % #STYLES + 1]
+			else
+				kind = if e > 0.18 and (i + math.floor(k)) % 3 ~= 0 then "sitclap" else "sit"
+			end
+			local bones = TownLife.pose(fig, fanBase(p, up, seg.stand), poseOf(kind, t, k), eye, list, cfs)
+			local fl = seg.flags and (seg.flags :: any)[i]
+			if fl then
+				local a, b = flagAt(bones)
+				local show = kind == "wave" or kind == "fist" or kind == "sit" or kind == "sitclap"
+				table.insert(list, fl[1])
+				table.insert(cfs, if show then a else CFrame.new(0, -10000, 0))
+				table.insert(list, fl[2])
+				table.insert(cfs, if show then b else CFrame.new(0, -10000, 0))
+			end
+		end
+	end
+end
+
+-- Sorts each run of fans into how it's drawn from (ex, ez) (track space) and builds what's
+-- changed: live townspeople for the nearest, plain fans further off, nothing past NEAR.
+local RANK = { none = 0, near = 1, fine = 2, still = 2.5, live = 3 }
+local function stepCrowd(folder: Instance, ex: number, ez: number, scale: number, phone: boolean, all: boolean?, high: boolean)
+	local order = {}
+	for _, seg in SEGMENTS do
+		local d = math.sqrt((seg.x - ex) ^ 2 + (seg.z - ez) ^ 2)
+		table.insert(order, { seg = seg, d = d })
+	end
+	table.sort(order, function(a, b)
+		return a.d < b.d
+	end)
+	-- (tools/emulate may set Raceway.previewCap to see the held poses past the moving ones.)
+	local cap = if all then ((Raceway :: any).previewCap or math.huge) elseif phone then LIVE_MAX_PHONE else LIVE_MAX
+	local live = 0
+	local budget = if all then math.huge else 4
+	for _, o in order do
+		local seg, d = o.seg, o.d
+		local want = "none"
+		if not high then
+			if d < LIVE * scale and live < cap then
+				want = "live"
+				live += 1
+			elseif d < LIVE * scale and not phone then
+				-- (Past the moving ones but as near: townspeople too, holding a pose.)
+				want = "still"
+			elseif d < FINE * scale then
+				want = "fine"
+			elseif d < NEAR * scale then
+				want = "near"
+			end
+		end
+		-- (Keep what's there a little past its reach, so the edge doesn't flicker.)
+		if seg.state == "near" and want == "none" and d < NEAR * scale * KEEP then
+			want = "near"
+		end
+		-- (The emulator's every-eye mode only ever adds detail, so several eyes fill a picture.)
+		if all and (RANK[want] or 0) <= (RANK[seg.state] or 0) then
+			continue
+		end
+		if want == seg.state or (budget <= 0 and want ~= "none") then
+			continue
+		end
+		if seg.model then
+			seg.model:Destroy()
+			seg.model = nil
+			seg.figs = nil
+			seg.flags = nil
+		end
+		seg.state = want
+		if want == "none" then
+			continue
+		end
+		budget -= 1
+		local m = Instance.new("Model")
+		m.Name = "Fans"
+		if want == "live" then
+			local figs, flags = {}, {}
+			for i, p in seg.fans do
+				local pos = p.cf.Position
+				local id = `fan{math.floor(pos.X * 7)}:{math.floor(pos.Z * 13)}`
+				-- Most wear a colour of the stands' teams; the rest come as they are.
+				local dressed = (i + math.floor(pos.X)) % 5 < 3
+				figs[i] = TownLife.figure(townsperson(id, p, dressed), m)
+				if p.flag then
+					flags[i] = {
+						part(m, FLAG_POLE, CFrame.new(0, -10000, 0), STEEL_DARK),
+						part(m, FLAG_CLOTH, CFrame.new(0, -10000, 0), p.flag, Enum.Material.Fabric),
+					}
+				end
+			end
+			seg.figs = figs
+			seg.flags = flags
+			seg.excite = 0.3
+		elseif want == "still" then
+			for i, p in seg.fans do
+				local pos = p.cf.Position
+				local id = `fan{math.floor(pos.X * 7)}:{math.floor(pos.Z * 13)}`
+				local dressed = (i + math.floor(pos.X)) % 5 < 3
+				local fig = TownLife.figure(townsperson(id, p, dressed), m)
+				local k = pos.X * 0.37 + pos.Z * 0.61
+				local up = seg.stand == true
+				local kind = if seg.calm then CALM[(i + math.floor(k)) % #CALM + 1] elseif up then STYLES[(i + math.floor(k)) % #STYLES + 1] else (if i % 3 == 0 then "sitclap" else "sit")
+				placeFigure(fig, fanBase(p, up, seg.stand), poseOf(kind, 1.3, k))
+			end
+		else
+			for _, p in seg.fans do
+				if seg.stand then
+					plainStanding(m, p, 0)
+					if want == "fine" then
+						upperFine(m, p, p.cf * CFrame.new(0, 3.75, 0))
+					end
+				else
+					seatedNear(m, p)
+					if want == "fine" then
+						upperFine(m, p, p.cf * CFrame.new(0, 1.75, 0.25))
+					end
+				end
+			end
+			for _, x in m:GetDescendants() do
+				if x:IsA("BasePart") then
+					x.CFrame = PLACE * x.CFrame
+				end
+			end
+		end
+		m.Parent = folder
+		seg.model = m
+	end
+end
+
 -- Starts drawing near the camera. Returns the step (for tools/emulate): (eye, all?) -> (); all
 -- builds every cell in reach at once and keeps what it built (so several eyes fill a whole
 -- picture). eye is in the world.
@@ -2163,10 +3501,19 @@ function Raceway.attach(): (eye: Vector3, all: boolean?) -> ()
 	folder.Name = "Raceway"
 	folder.Parent = workspace
 	floor(folder)
+	local fans = Instance.new("Folder")
+	fans.Name = "Crowd"
+	fans.Parent = folder
 	local built: { [string]: Model } = {}
+	local folks: { [string]: { band: Model?, owner: Model, d: number, specs: { any }?, folk: Model? } } = {}
 	return function(eye: Vector3, all: boolean?)
-		local phone = workspace.CurrentCamera and math.min(workspace.CurrentCamera.ViewportSize.X, workspace.CurrentCamera.ViewportSize.Y) < 700
-		local scale = if phone then 0.8 else 1
+		-- Phones and low graphics settings (client/Detail): each tier closer in (the stadium's
+		-- bulk, the far tier, still from anywhere).
+		local low = Detail.low()
+		local baseScale = if low then LOW.base else 1
+		-- (The people's reaches: fewer live crowds and closer on phones.)
+		local phone = low
+		local scale = if low then LOW.fine else 1
 		-- (In track space.)
 		local ex, ez = R.toLocal(eye.X, eye.Z)
 		local high = eye.Y - R.LIFT > TOP_Y
@@ -2179,14 +3526,14 @@ function Raceway.attach(): (eye: Vector3, all: boolean?) -> ()
 				end
 				local tier = c.of[slot] or slot
 				local k = key .. "/" .. slot
-				local reach = REACH[tier] * (if tier == "far" then 1 else scale)
+				local reach = REACH[tier] * (if low then LOW[tier] else 1)
 				local have = built[k]
 				if have then
-					if not all and ((high and tier ~= "far") or d > reach * KEEP or (tier == "far" and d < BASE * scale * 0.9)) then
+					if not all and ((high and tier ~= "far") or d > reach * KEEP or (tier == "far" and d < BASE * baseScale * 0.9)) then
 						have:Destroy()
 						built[k] = nil
 					end
-				elseif (not high or tier == "far") and d < reach and (tier ~= "far" or d > BASE * scale) and budget > 0 and needsMet(c.needs[slot]) then
+				elseif (not high or tier == "far") and d < reach and (tier ~= "far" or d > BASE * baseScale) and budget > 0 and needsMet(c.needs[slot]) then
 					budget -= 1
 					local m = Instance.new("Model")
 					m.Name = k
@@ -2201,8 +3548,59 @@ function Raceway.attach(): (eye: Vector3, all: boolean?) -> ()
 					end
 					m.Parent = folder
 					built[k] = m
+					local band = m:FindFirstChild("Band")
+					local specs = FOLK[m]
+					FOLK[m] = nil
+					if (band and band:IsA("Model")) or specs then
+						folks[k] = { band = band :: Model?, owner = m, d = d, specs = specs }
+					end
+				end
+				if folks[k] then
+					folks[k].d = d
 				end
 			end
+		end
+		-- A cell's people: townspeople within FINE (a couple of cells' worth a step), the plain
+		-- far-off ones (its Band) otherwise.
+		local folkBudget = if all then math.huge else 2
+		for k, f in folks do
+			if not f.owner.Parent then
+				if f.band then
+					f.band:Destroy()
+				end
+				folks[k] = nil
+				continue
+			end
+			local close = all or f.d < FINE * scale
+			if close and not f.folk and f.specs and folkBudget > 0 then
+				folkBudget -= 1
+				local fm = Instance.new("Model")
+				fm.Name = "Folk"
+				buildFolk(fm, f.specs)
+				for _, x in fm:GetDescendants() do
+					if x:IsA("BasePart") then
+						x.CFrame = PLACE * x.CFrame
+					end
+				end
+				fm.Parent = f.owner
+				f.folk = fm
+			elseif f.folk and not all and f.d > FINE * scale * KEEP then
+				f.folk:Destroy()
+				f.folk = nil
+			end
+			if f.band then
+				local want = if f.folk then nil else f.owner
+				if f.band.Parent ~= want then
+					f.band.Parent = want
+				end
+			end
+		end
+		stepCrowd(fans, ex, ez, scale, phone == true, all, high)
+		if all then
+			local list: { BasePart } = {}
+			local cfs: { CFrame } = {}
+			animateCrowd(3.1, 10, nil, {}, list, cfs)
+			workspace:BulkMoveTo(list, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 		end
 		-- Lamps on at night (only those still here).
 		local on = night()
@@ -2233,6 +3631,28 @@ function Raceway.start()
 			local cam = workspace.CurrentCamera
 			if cam then
 				step(cam.CFrame.Position)
+			end
+		end)
+		-- The live fans move about 30 times a second.
+		local acc, t, cars, carsAt = 0, 0, {}, 0
+		RunService.Heartbeat:Connect(function(dt: number)
+			acc += dt
+			t += dt
+			if acc < 1 / 30 then
+				return
+			end
+			local cam = workspace.CurrentCamera
+			if t - carsAt > 0.5 then
+				carsAt = t
+				cars = carsNow()
+			end
+			local list: { BasePart } = {}
+			local cfs: { CFrame } = {}
+			animateCrowd(t, acc, if cam then cam.CFrame.Position else nil, cars, list, cfs)
+			spinWheels(t, list, cfs)
+			acc = 0
+			if #list > 0 then
+				workspace:BulkMoveTo(list, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 			end
 		end)
 	end)

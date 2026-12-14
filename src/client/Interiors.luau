@@ -23,7 +23,8 @@ local InteriorsClient = {}
 local OPEN = 100 -- studs from a shop's middle: furnished (the whole frontage you can see down the street, not just the door you stand at)
 local CLOSE = 125 -- ... and cleared again past this
 local MOST = 12 -- shops furnished at once, nearest first
-local MOST_LOW = 6 -- ... on phones and low graphics settings (client/Detail)
+local MOST_LOW = 4 -- ... on phones and low graphics settings (client/Detail)
+local OPEN_LOW = 70 -- ... where they're furnished this close (the shops either side of you and across the street)
 local CELL = 100 -- the lookup grid
 -- A room's light: straight down from its whole ceiling, reaching the floor (a shop is 15.6 to the
 -- ceiling, a tower floor 12) and only a little way out of the shop window onto the sidewalk.
@@ -206,13 +207,14 @@ function InteriorsClient.start()
 				return
 			end
 			-- Open the nearest within reach.
+			local within = if Detail.low() then OPEN_LOW else OPEN
 			local near: { { shop: Shop, d: number } } = {}
 			local cx, cz = math.floor(p.X / CELL), math.floor(p.Z / CELL)
 			for ix = cx - 1, cx + 1 do
 				for iz = cz - 1, cz + 1 do
 					for _, s in grid[key(ix, iz)] or {} do
 						local d = (s.at - p).Magnitude
-						if d < OPEN and not s.model then
+						if d < within and not s.model then
 							table.insert(near, { shop = s, d = d })
 						end
 					end

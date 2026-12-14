@@ -370,6 +370,16 @@ Raceway.STANDS = {
 	{ x = 5435, z = 5900, fx = 1, fz = 0, w = 90 }, -- outside turn 3
 	{ x = 5690, z = 5840, fx = 0, fz = -1, w = 70 }, -- in the esses
 	{ x = 5672, z = 4835, fx = 0.7071, fz = 0.7071, w = 70 }, -- outside the hairpin
+	{ x = 5728, z = 5120, fx = 1, fz = 0, w = 200, rows = 6 }, -- the west stand, along the straight before the hairpin
+}
+
+-- The fan zone in the arena's west end (track space box): a paved plaza with the Cartopia Eye
+-- (a big wheel), the big screen, food trucks, team merch tents and picnic tables.
+Raceway.FANZONE = { x0 = 5262, x1 = 5600, z0 = 4812, z1 = 5330 }
+-- The fans' car parks (track space boxes): rows of parked cars, lamps between.
+Raceway.PARKS = {
+	{ x0 = 5262, x1 = 5500, z0 = 5440, z1 = 5800 },
+	{ x0 = 5262, x1 = 5400, z0 = 5990, z1 = 6215 },
 }
 
 -- The way in from the city: a gate in the stadium wall at the far end, off the street there
@@ -451,7 +461,34 @@ local AREAS = {
 	{ Raceway.GRANDSTAND.x0 - 10, Raceway.GRANDSTAND.x1 + 6, Raceway.GRANDSTAND.z0 - 16, Raceway.GRANDSTAND.z1 + 16 },
 }
 for _, s in Raceway.STANDS do
-	table.insert(AREAS, { s.x - s.w / 2 - 24, s.x + s.w / 2 + 24, s.z - 40, s.z + 40 })
+	-- (Its width runs across the way it faces; rows go back behind its front.)
+	local deep = 6 * (s.rows or 3) + 6
+	local bx, bz = s.x - s.fx * deep, s.z - s.fz * deep
+	if math.abs(s.fx) > 0.9 then
+		-- (Room behind for its canopy, which reaches back over the top row.)
+		local bx2 = bx - s.fx * 14
+		table.insert(AREAS, { math.min(s.x, bx2) - 6, math.max(s.x, bx2) + 6, s.z - s.w / 2 - 12, s.z + s.w / 2 + 12 })
+	elseif math.abs(s.fz) > 0.9 then
+		local bz2 = bz - s.fz * 14
+		table.insert(AREAS, { s.x - s.w / 2 - 12, s.x + s.w / 2 + 12, math.min(s.z, bz2) - 6, math.max(s.z, bz2) + 6 })
+	else
+		-- (A stand set at an angle: a box round all of it.)
+		local r = s.w / 2 + 6
+		local I = Raceway.INSIDE
+		table.insert(AREAS, {
+			math.max(I.x0, math.min(s.x, bx) - r),
+			math.min(I.x1, math.max(s.x, bx) + r),
+			math.max(I.z0, math.min(s.z, bz) - r),
+			math.min(I.z1, math.max(s.z, bz) + r),
+		})
+	end
+end
+do
+	local Z = Raceway.FANZONE
+	table.insert(AREAS, { Z.x0, Z.x1, Z.z0, Z.z1 })
+	for _, b in Raceway.PARKS do
+		table.insert(AREAS, { b.x0, b.x1, b.z0, b.z1 })
+	end
 end
 Raceway.AREAS = AREAS
 

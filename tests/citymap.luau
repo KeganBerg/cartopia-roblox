@@ -84,8 +84,8 @@ return function(test)
 
 	test("warp cities: found cities are kept, and only the server can add one", function()
 		local Prefs = require("../src/server/Prefs")
-		local p = Prefs.clean({ found = { "meridian", "meridian", "sewer", 7, "highvale" } })
-		assert(#p.found == 2 and p.found[1] == "meridian" and p.found[2] == "highvale", "only findable cities, once each")
+		local p = Prefs.clean({ found = { "meridian", "meridian", "vault", 7, "highvale" } })
+		assert(#p.found == 2 and p.found[1] == "meridian" and p.found[2] == "highvale", "only findable places, once each")
 		local fresh = Prefs.clean(nil)
 		assert(#fresh.found == 0, "nothing found at first")
 		-- The client's settings changes keep what's found, and can't add to it.
@@ -93,5 +93,34 @@ return function(test)
 		assert(#a.found == 1 and a.found[1] == "meridian")
 		local b = Prefs.merge({ found = {} }, { ui = { fps = true }, found = { "highvale" } })
 		assert(#b.found == 0 and b.ui.fps == true)
+	end)
+
+	test("secret warps: found by getting inside, back to the way in on foot", function()
+		local Places = require("../src/shared/Places")
+		local Prefs = require("../src/server/Prefs")
+		local IceCave = require("../src/shared/IceCave")
+		for id in Places.FINDABLE do
+			assert(Prefs.FINDABLE[id], `{id} can be found but isn't kept`)
+		end
+		for id in Prefs.FINDABLE do
+			assert(Places.FINDABLE[id], `{id} is kept but can't be found`)
+		end
+		-- Inside counts; standing on the lawn by the grate or on the snow by the falls doesn't.
+		assert(Places.entered("sewer", Sewer.ARRIVE.x, Sewer.ARRIVE.y, Sewer.ARRIVE.z))
+		local o = IceCave.ORIGIN
+		assert(Places.entered("icecave", o.x, o.y + 3, o.z))
+		for _, sec in Places.SECRETS do
+			local s = Places.secretSpot(sec.id)
+			assert(s, `{sec.id} has no spot`)
+			assert(not Places.entered(sec.id, s.x, s.y + 3, s.z), `{sec.id}'s spot is inside it`)
+			local d = math.sqrt((s.x - s.lx) ^ 2 + (s.z - s.lz) ^ 2)
+			assert(d > 4 and d < 24, `{sec.id}'s spot is {d} from its way in`)
+		end
+		-- Still no pin or warp row for a secret until it's found (the Warp menu's own rows).
+		for _, p in Places.LIST do
+			assert(p.id ~= "sewer" and p.id ~= "icecave")
+		end
+		local clean = Prefs.clean({ found = { "sewer", "icecave", "vault" } })
+		assert(#clean.found == 2)
 	end)
 end

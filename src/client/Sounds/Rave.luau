@@ -140,7 +140,7 @@ function Rave.listen()
 		end
 		heardWant = 0
 		local m = Mixer.settings().music
-		local on = dropAt ~= nil and m.on and not Mixer.muted() and not Mixer.held()
+		local on = dropAt ~= nil and m.on and not Mixer.muted() and not Mixer.held() and Mixer.under() < 0.5
 		if not on then
 			local tau = if dropAt then 0.2 else 0.8
 			for _, s in { buildSound, dropSound } do

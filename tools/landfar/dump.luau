@@ -225,6 +225,10 @@ do
 end
 
 local trees = {}
+-- server/Landscape stands each real tree 1.5 studs into its slope, and the export sinks every far
+-- tree 6 with the land: raised by the difference, a far copy sits exactly inside its real tree (4.5
+-- lower, its narrower lowest tier showed as a dark cone under the real boughs up close).
+local REAL_BASE = 4.5
 -- No far copy of a tree that players can drive up to (the suburbs, the roadside stop, the highway
 -- past the world's edge, within CLOSE): up close the far copy showed through or round the real tree
 -- (and alone, before the server had built the real ones) as pale shards. Seen from afar those trees
@@ -248,21 +252,20 @@ for _, t in MetroEdge.trees(season) do
 	if closeBy(t[1], t[2]) then
 		continue
 	end
-	table.insert(trees, string.format("[%d,%d,%.1f,\"%s\",%.2f]", math.floor(t[1]), math.floor(t[2]), t[3], t[4], t[5]))
+	table.insert(trees, string.format("[%d,%d,%.1f,\"%s\",%.2f]", math.floor(t[1]), math.floor(t[2]), t[3] + REAL_BASE, t[4], t[5]))
 end
 for _, t in Landscape.trees(season) do
-	table.insert(trees, string.format("[%d,%d,%.1f,\"%s\",%.2f]", math.floor(t[1]), math.floor(t[2]), t[3], t[4], t[5]))
+	table.insert(trees, string.format("[%d,%d,%.1f,\"%s\",%.2f]", math.floor(t[1]), math.floor(t[2]), t[3] + REAL_BASE, t[4], t[5]))
 end
--- The fields' hedgerow and copse trees (FarmProps.cell; client/Farmland draws them only within
--- about 1,000 studs), so they don't pop in either. Each far tree fits inside the crown that
--- Farmland draws from mid range (an oak's leaf ball, a pine's lowest disc and the tiers above it),
--- so up close the real tree hides it. The export draws [x, z, y, kind, s] as an oak whose canopy
--- runs from y - 6 + 3s to y - 6 + 16s (widest, 5.5s, at 9s), or a pine of three tiers from 2.5s to
--- 17s (widest 4.8s); y is placed for that.
+-- The fields' hedgerow, copse and knoll trees (FarmProps.cell; client/Farmland draws them only
+-- within about 1,000 studs), so they don't pop in either. They're the towns' own pine and oak
+-- (client/TownTrees), like the countryside's, so their far copies are drawn the same way: at
+-- their foot, the towns' size times sc. (Client/Farmland stands them right on the ground, so
+-- raised by the 6 studs the export sinks every far tree: exactly inside the real one.)
 do
+	local SUNK = 6
 	local CELL = FarmProps.CELL
 	local n = math.ceil(R / CELL)
-	local SUNK = 6 -- (the export sinks every tree with the land)
 	for ix = -n, n - 1 do
 		for iz = -n, n - 1 do
 			local m = math.max(math.abs((ix + 0.5) * CELL), math.abs((iz + 0.5) * CELL))
@@ -270,21 +273,8 @@ do
 				continue
 			end
 			for _, p in FarmProps.cell(Landscape, ix, iz, season) do
-				if p.lod ~= "both" then
-					continue
-				end
-				if p.n == "Leaves" then
-					-- The leaf ball: 0.9 size across, its middle at size over the ground.
-					local size = p.w / 0.9
-					local s = size * 0.06
-					table.insert(trees, string.format("[%d,%d,%.1f,\"oak\",%.2f]", math.floor(p.u), math.floor(p.v), p.y - 9 * s + SUNK, s))
-				elseif p.n == "Needles" then
-					-- The lowest disc: 0.8 size across, its middle 0.42 size up; the tiers above it
-					-- reach about 1.1 size.
-					local size = p.h / 0.8
-					local s = size * 0.05
-					local ground = p.y - size * 0.42
-					table.insert(trees, string.format("[%d,%d,%.1f,\"pine\",%.2f]", math.floor(p.u), math.floor(p.v), ground + size * 0.235 + SUNK, s))
+				if p.lod == "both" and p.s == "Model" then
+					table.insert(trees, string.format("[%d,%d,%.1f,\"%s\",%.2f]", math.floor(p.u), math.floor(p.v), p.y + SUNK, p.tree, p.sc))
 				end
 			end
 		end

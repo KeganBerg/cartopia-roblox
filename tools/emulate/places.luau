@@ -147,9 +147,9 @@ hrp.Parent = character
 character.Parent = game.Workspace
 player.Character = character
 hrp.CFrame = CFrame.new(-2100, 3, 3700)
--- FOUND=1: this player has found both cities (their Warp rows show).
+-- FOUND=1: this player has found both cities (their Warp rows show); FOUND=all: the secrets too.
 if process.env.FOUND then
-	player:SetAttribute("FoundPlaces", "[\"meridian\",\"highvale\"]")
+	player:SetAttribute("FoundPlaces", if process.env.FOUND == "all" then "[\"meridian\",\"highvale\",\"sewer\",\"icecave\"]" else "[\"meridian\",\"highvale\"]")
 end
 
 local function screenGui(name)
@@ -284,7 +284,7 @@ for _, d in bg:GetDescendants() do
 	elseif d:IsA("UIStroke") then
 		d.Transparency = 0
 	elseif d:IsA("Frame") and d.Name == "Glow" then
-		d.BackgroundTransparency = 0.95
+		d.BackgroundTransparency = d:GetAttribute("Full") or 1
 	end
 end
 local holder = bg:FindFirstChild("Arrival")
@@ -297,7 +297,7 @@ for _, d in bg:GetDescendants() do
 	elseif d:IsA("UIStroke") then
 		d.Transparency = 0
 	elseif d:IsA("Frame") and d.Name == "Glow" then
-		d.BackgroundTransparency = 0.95
+		d.BackgroundTransparency = d:GetAttribute("Full") or 1
 	end
 end
 bg:FindFirstChild("Arrival").Position = roblox.UDim2.fromScale(0.5, if H < 520 then PlaceBanner.PHONE_Y else PlaceBanner.Y)

@@ -518,8 +518,8 @@ local live = LiveEvents.roblox()
 IceCave.start(remotes)
 remotes.Parent = ReplicatedStorage
 Prefs.start(DataStoreService:GetDataStore("Prefs_v1"), prefsRemote, Players)
--- The cities each player has found (their Warp rows wait until then: Prefs.watchFound).
-Prefs.watchFound(Players, (require(ReplicatedStorage.Shared:WaitForChild("Places")) :: any).inside)
+-- The cities and secrets each player has found (their Warp rows wait until then: Prefs.watchFound).
+Prefs.watchFound(Players, (require(ReplicatedStorage.Shared:WaitForChild("Places")) :: any).entered)
 GetIn.start(towns)
 
 Splash.start()
@@ -3512,6 +3512,31 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				at = CFrame.lookAt(Vector3.new(0, 5, 110), Vector3.new(0, 5, 0))
 			end
 			character:PivotTo(at)
+			return true, nil
+		elseif op == "secret" and type(arg) == "string" and #arg <= 16 then
+			-- Back to a secret's entrance (Warp menu), on foot: only once this player has been
+			-- inside it (Prefs.watchFound).
+			local character = player.Character
+			if not slotOf(player) or not character then
+				return nil, "claim first"
+			end
+			if not Prefs.hasFound(player, arg) then
+				return nil, "not found yet"
+			end
+			local spot = (require(ReplicatedStorage.Shared:WaitForChild("Places")) :: any).secretSpot(arg)
+			if not spot then
+				return nil, "no such place"
+			end
+			local t = os.clock()
+			local last = player:GetAttribute("PlaceTravelAt") :: number?
+			if last and t - last < 3 then
+				return nil, "too soon"
+			end
+			player:SetAttribute("PlaceTravelAt", t)
+			Drive.set(player, false)
+			setVisiting(player, nil)
+			local at = Vector3.new(spot.x, spot.y + 4, spot.z)
+			character:PivotTo(CFrame.lookAt(at, Vector3.new(spot.lx, at.Y, spot.lz)))
 			return true, nil
 		elseif op == "subway" and type(arg) == "number" then
 			-- Meridian Metro (client/Popups/Subway): from a station's way in to another station,

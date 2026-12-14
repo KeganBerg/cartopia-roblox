@@ -39,13 +39,7 @@ local CityServices = require(Shared:WaitForChild("CityServices")) :: any
 local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
 local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
 
--- Leaves for the season the models were made in (Catalog.SEASON), like the countryside's trees.
-local LEAVES: { [string]: { string } } = {
-	fall = { "#d84315", "#ef6c00", "#f9a825", "#c62828", "#2e7d32" },
-	winter = { "#eceff1", "#cfd8dc", "#2e5d3a" },
-	spring = { "#7cb342", "#9ccc65", "#f8bbd0", "#558b2f" },
-	summer = { "#558b2f", "#689f38", "#33691e", "#7cb342" },
-}
+local TownTrees = require(script.Parent:WaitForChild("TownTrees"))
 
 local WorldLife = {}
 
@@ -69,9 +63,10 @@ local CITY_LANE = 5.5 -- a city car's middle, right of its street's (clear of th
 -- Corners: a car takes a turn on a quarter circle from its lane into the new one, slowing to the
 -- speed that circle allows before it and picking up again after.
 local BEND = 14 -- a right turn's radius at least (a left's is wider by both lanes)
-local SIDE_PULL = 26 -- studs/s² sideways round a corner: the speed a corner allows is √(this × radius)
-local EASE_IN = 20 -- studs/s² it slows at on the way in to a corner (gently, not a stamp on the brakes)
-local PICK_UP = 25 -- studs/s² it speeds up at (easing off as it nears the speed it wants)
+local SIDE_PULL = 11 -- studs/s² sideways round a corner: the speed a corner allows is √(this × radius)
+local EASE_IN = 14 -- studs/s² it slows at on the way in to a corner (gently, not a stamp on the brakes)
+local FOLLOW_EASE = 28 -- studs/s² it slows at coming up behind something slower
+local PICK_UP = 18 -- studs/s² it speeds up at (easing off as it nears the speed it wants)
 local STOP = 28 -- a car waiting at a red light: its middle this far short of the crossing's
 local VERGE_NEAR = 1100 -- verge stretches within this are built...
 local VERGE_FAR = 1500 -- ...and cleared past this
@@ -1088,16 +1083,15 @@ local function respawn(c: Car, eye: Vector3, rng: Random): boolean
 		end
 		local sAt = alongAt + rng:NextNumber(lo, hi) * (if rng:NextNumber() < 0.5 then 1 else -1)
 		local slo, shi = span(n, along, line)
-		if city then
-			-- Not where it would have to stop short for a light, or in a crossing.
-			for _, l in crossesOf(n, along) do
-				if math.abs(sAt - l) < STOP + 70 then
-					sAt = math.huge
-				end
+		-- Not where it would have to stop short for a light, or in a crossing (or so near one it
+		-- couldn't slow down gently for a turn there).
+		for _, l in crossesOf(n, along) do
+			if math.abs(sAt - l) < (if city then STOP + 70 else 170) then
+				sAt = math.huge
 			end
 		end
-		if not city then
-			sAt = math.clamp(sAt, slo + 20, shi - 20)
+		if not city and sAt < math.huge then
+			sAt = math.clamp(sAt, slo + 170, shi - 170)
 		elseif sAt < slo + 20 or sAt > shi - 20 then
 			continue
 		end
@@ -1106,7 +1100,7 @@ local function respawn(c: Car, eye: Vector3, rng: Random): boolean
 		end
 		local clear = true
 		for _, o in cars do
-			if o ~= c and o.net == n and o.along == along and o.line == line and math.abs(o.s - sAt) < GAP * 2 then
+			if o ~= c and o.net == n and o.along == along and o.line == line and math.abs(o.s - sAt) < GAP * 4.5 then
 				clear = false
 			end
 		end
@@ -1128,8 +1122,11 @@ end
 
 -- How far ahead the nearest thing in a car's lane is: another car, the player, or someone
 -- crossing a city street.
+-- (And how fast it's going, if it's a car: 0 for anything else.)
+local aheadV = 0
 local function clearAhead(c: Car, me: Vector3?): number
 	local best = math.huge
+	aheadV = 0
 	for _, o in cars do
 		if o ~= c and not o.taken and o.net == c.net and o.along == c.along and o.line == c.line and o.dir == c.dir then
 			local d = (o.s - c.s) * c.dir
@@ -1139,6 +1136,7 @@ local function clearAhead(c: Car, me: Vector3?): number
 			end
 			if d > 0 and d < best then
 				best = d
+				aheadV = o.v
 			end
 		end
 		local b = o.bend
@@ -1147,6 +1145,7 @@ local function clearAhead(c: Car, me: Vector3?): number
 			local d = (b.s + b.dir * b.d - c.s) * c.dir
 			if d > 0 and d < best then
 				best = d
+				aheadV = o.v
 			end
 		end
 	end
@@ -1160,6 +1159,7 @@ local function clearAhead(c: Car, me: Vector3?): number
 		local side = (rel - fwd * ahead).Magnitude
 		if ahead > 0 and side < wide and ahead < best then
 			best = ahead
+			aheadV = 0
 		end
 	end
 	if me then
@@ -1280,7 +1280,7 @@ local function laneClear(c: Car, n: Net, along: "x" | "z", line: number, dir: nu
 	for _, o in cars do
 		if o ~= c and not o.taken and o.net == n and o.along == along and o.line == line and o.dir == dir then
 			local ahead = (o.s - s) * dir
-			local need = if ahead >= 0 then GAP * 1.1 else GAP + o.v * HEADWAY + o.v * o.v / 180
+			local need = if ahead >= 0 then GAP * 1.1 else GAP + o.v * HEADWAY + o.v * o.v / 60
 			if math.abs(ahead) < need then
 				return false
 			end
@@ -1449,14 +1449,16 @@ route = function(c: Car, at: number): number
 	return 0
 end
 
--- Speeds a car up or down towards `want`: up gently (easing off as it gets there), down as hard
--- as `brake` allows.
-local function speedTo(c: Car, want: number, brake: number, dt: number)
+-- Speeds a car up or down towards `want`: up gently (easing off as it gets there), and down as
+-- hard as `brake` allows, but only as hard as it needs: a little too fast, it just eases off
+-- (`firm` for a red light, where it must stop short of the line).
+local function speedTo(c: Car, want: number, brake: number, dt: number, firm: boolean?)
 	local gap = want - c.v
 	if gap > 0 then
 		c.v += math.min(gap, PICK_UP * math.clamp(0.3 + gap / 20, 0.3, 1) * dt)
 	else
-		c.v += math.max(gap, -brake * dt)
+		local ease = if firm then 1 else math.clamp(0.2 + -gap / 25, 0.2, 1)
+		c.v += math.max(gap, -brake * ease * dt)
 	end
 end
 
@@ -1599,9 +1601,14 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 		local k = (c.kerb :: number) - dt * 0.6
 		c.kerb = if k > 0 then k else nil
 	end
-	-- The speed it can go and still keep its distance: the gap grows with speed.
+	-- The speed it can go and still keep its distance: the gap grows with speed. And coming up on
+	-- something slower (a car that's just turned in ahead), it eases off early rather than closing
+	-- right up and braking hard.
 	local cruise = if (c.call or 0) > 0 then c.cruise * ServiceFleet.RUSH else c.cruise
 	local want = math.clamp((room - GAP) / HEADWAY, 0, cruise)
+	if room < math.huge and not red and not c.job then
+		want = math.min(want, math.sqrt(aheadV ^ 2 + 2 * FOLLOW_EASE * math.max(0, room - GAP - aheadV * HEADWAY)))
+	end
 	if (c.yield or 0) > 0 then
 		-- Pulled over for an emergency vehicle: easing down to a stop at the side.
 		want = math.min(want, c.cruise * (1 - (c.yield :: number)))
@@ -1614,7 +1621,7 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 			want = math.min(want, math.max(c.v, corner.speed))
 		end
 	end
-	speedTo(c, want, brake, dt)
+	speedTo(c, want, brake, dt, red ~= nil)
 	local before = c.s
 	local step = c.v * dt
 	if red and step > red then
@@ -1847,32 +1854,18 @@ local function makeLamp(parent: Instance, p: Vector3, inward: Vector3)
 	return m
 end
 
--- A low-poly tree like the town's: a short trunk and a round crown of leaves in the season's
--- colours. Two parts.
+-- A tree by the road: the towns' own oak or (now and then) pine, size studs tall or so, with this
+-- season's look (bare snowy boughs in winter) and a post round its trunk that stops cars
+-- (client/TownTrees). It was a ball on a stick, which read as a placeholder beside the towns'.
 local function makeTree(parent: Instance, p: Vector3, size: number, rng: Random)
-	local leaves = LEAVES[Catalog.SEASON or "summer"] or LEAVES.summer
-	local trunk = Instance.new("Part")
-	trunk.Name = "TreeTrunk"
-	trunk.Shape = Enum.PartType.Cylinder
-	trunk.Size = Vector3.new(size * 0.6, size * 0.16, size * 0.16)
-	trunk.CFrame = CFrame.new(p + Vector3.new(0, size * 0.3, 0)) * CFrame.Angles(0, 0, math.pi / 2)
-	trunk.Color = Color3.fromHex("#6d4c41")
-	local crown = Instance.new("Part")
-	crown.Name = "TreeCrown"
-	crown.Shape = Enum.PartType.Ball
-	crown.Size = Vector3.new(size * 0.8, size * 0.8, size * 0.8)
-	crown.CFrame = CFrame.new(p + Vector3.new(0, size * 0.85, 0))
-	crown.Color = Color3.fromHex(leaves[rng:NextInteger(1, #leaves)])
-	for _, x in { trunk, crown } do
-		x.Anchored = true
-		x.CanCollide = x == trunk
-		x.CanTouch = false
-		x.CanQuery = false
-		x.Material = Enum.Material.SmoothPlastic
-		x.TopSurface = Enum.SurfaceType.Smooth
-		x.BottomSurface = Enum.SurfaceType.Smooth
-		x.Parent = parent
+	local kind: TownTrees.Kind = if rng:NextNumber() < 0.3 then "pine" else "oak"
+	local turn = rng:NextNumber(0, 2 * math.pi)
+	local tree = TownTrees.build(kind, size / TownTrees.HEIGHT[kind], { solid = true, shadow = true })
+	if not tree then
+		return
 	end
+	tree:PivotTo(CFrame.new(p) * CFrame.Angles(0, turn, 0))
+	tree.Parent = parent
 end
 
 -- The web game's wild meadow (Outskirts.tsx, Shared.Models.Scenery "wilds:x,z") on the land plots
@@ -1996,7 +1989,7 @@ local function buildStretch(g: Grid, folder: Folder, along: "x" | "z", line: num
 				local name, scale, reach
 				if r < 0.6 then
 					name, scale = "tree", rng:NextNumber(14, 22)
-					reach = scale * 0.4 -- (makeTree's crown)
+					reach = scale / TownTrees.HEIGHT.oak * TownTrees.REACH -- (makeTree's crown)
 				else
 					if r < 0.8 then
 						name, scale = "bush", rng:NextNumber(2, 3)
@@ -2456,7 +2449,8 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 					local key = `{along}{line}:{from}`
 					if stretches[key] and d < VERGE_FAR then
 						keep[key] = true
-					elseif not stretches[key] and d < VERGE_NEAR then
+					elseif not stretches[key] and d < VERGE_NEAR and TownTrees.ready() then
+						-- (Once the trees' meshes are here, so no stretch is planted without them.)
 						stretches[key] = buildStretch(g, verges, along :: any, line, from)
 						keep[key] = true
 					end

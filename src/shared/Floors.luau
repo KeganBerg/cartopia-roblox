@@ -114,6 +114,9 @@ local function desk(kit: any, a: number, b: number, s: number, k: number)
 	for _, e in { -1, 1 } do
 		kit:box("DeskLeg", a + e * 2.1, 0, b, 0.3, 2.5, 2.8, "#78909c", "Metal")
 	end
+	-- (On a stand: a foot on the desk and a neck up to the screen.)
+	kit:box("MonitorFoot", a, 2.75, b - s * 0.75, 1, 0.08, 0.7, "#212121", "Metal")
+	kit:box("MonitorNeck", a, 2.75, b - s * 0.75, 0.25, 0.9, 0.15, "#212121", "Metal")
 	kit:box("Monitor", a, 2.75, b - s * 0.9, 2.4, 1.6, 0.15, "#212121", "Metal").y += 0.6
 	kit:box("Screen", a, 2.95, b - s * 0.98, 2.2, 1.3, 0.05, if kit:r(k) < 0.5 then "#4fc3f7" else "#80cbc4", "Neon").y += 0.6
 	kit:box("Keyboard", a, 2.75, b + s * 0.3, 1.8, 0.1, 0.6, "#424242")
@@ -326,7 +329,8 @@ MODULES.lounge = {
 		end
 		kit:ball("CueBall", a, 3.25, b + 3, 0.5, "#ffffff", "SmoothPlastic")
 		M.pendant(kit, a, b, "#2e7d32", 5)
-		kit:box("CueRack", a + 7.5, 1, b, 0.4, 6, 3, "#5d4037", "Wood")
+		-- (A floor-standing rack.)
+		kit:box("CueRack", a + 7.5, 0, b, 0.4, 7, 3, "#5d4037", "Wood")
 	end,
 }
 MODULES.garden = {

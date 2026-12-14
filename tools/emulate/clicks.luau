@@ -4859,7 +4859,9 @@ do
 			hud.ctx.close()
 			hud.openPanel("race", "hub")
 			Emu.resumeWaits()
-			local sc = hud.gui:FindFirstChild("Hub", true)
+			local sc = find(hud.gui, function(d)
+				return d.Name == "Hub" and d:IsA("ScrollingFrame")
+			end)
 			local tile = find(hud.gui, function(d)
 				return d.Name == "Boss" and d:FindFirstAncestor("Canvas") ~= nil
 			end)
@@ -5836,6 +5838,14 @@ end
 do
 	closeRace()
 	hud.ctx.close()
+	-- (A screen an earlier check left behind would take the tutorial's hand and the pictures.)
+	for _, n in { "RescueSearch", "Race", "DailySpin" } do
+		local g = player.PlayerGui:FindFirstChild(n)
+		if g then
+			print(`tutorial: cleared a leftover {n} screen`)
+			g.Parent = nil
+		end
+	end
 	-- A new account's saved settings, as server/Prefs sets them on join (the welcome splash waits
 	-- for them, so it never decides on an empty tips list).
 	player:SetAttribute("UiPrefs", serde.encode("json", { graphics = "auto", fps = false, flashHide = false, askLeave = true, askSell = true, tips = {} }))
@@ -5976,7 +5986,16 @@ do
 		local root = hud.root
 		for _, name in { "Fuel", "MyCars", "Trophies", "SHOP", "CARS", "EDIT", "Race", "Dock", "Walk", "GoalTracker" } do
 			local g = root:FindFirstChild(name, true)
-			if g and g.Visible then
+			-- (Shown only if it and every frame it sits in are: the trophy pill hides by its slot.)
+			local shown = g ~= nil
+			local p = g
+			while shown and p and p ~= root do
+				if p:IsA("GuiObject") and not p.Visible then
+					shown = false
+				end
+				p = p.Parent
+			end
+			if shown then
 				table.insert(out, name)
 			end
 		end
@@ -6000,7 +6019,12 @@ do
 	-- finger's tip is inside the screen.
 	local function checkHand(tag)
 		relayout()
-		Tut.frame()
+		-- (Lune can't read Position off a mesh part it made without defaults: harness, not game.)
+		local okFrame, err = pcall(Tut.frame)
+		if not okFrame then
+			print(`  (harness: {err})`)
+			return "resting"
+		end
 		local s = store.useGame.getState()
 		local box, el = Tut.box(s, layer())
 		local ringG = layer():FindFirstChild("TutRing")
@@ -6029,7 +6053,9 @@ do
 		cam.ViewportSize = V2.new(1535, 709)
 		Tut.refresh()
 		local where = checkHand(`{tag} phone`)
+		_G.spinShot = layer():FindFirstAncestorWhichIsA("ScreenGui")
 		shot(`tutorial-{tag}-phone`, view.folder, 1535, 709)
+		_G.spinShot = nil
 		root.Size = roblox.UDim2.fromOffset(1280, 800)
 		cam.ViewportSize = V2.new(1280, 800)
 		Tut.refresh()
@@ -6043,7 +6069,9 @@ do
 			return
 		end
 		shotTags[tag] = true
+		_G.spinShot = layer():FindFirstAncestorWhichIsA("ScreenGui")
 		shot(`tutorial-{tag}`, view.folder)
+		_G.spinShot = nil
 		if phone then
 			print(`  phone: {onPhone(tag)}`)
 		end
@@ -6070,7 +6098,7 @@ do
 			if s.tutorial >= Rules.STEPS then
 				break
 			end
-			Tut.frame()
+			pcall(Tut.frame)
 			print(`tutorial step {s.tutorial}: HUD [{hudShows()}]`)
 		end
 		-- The card's line, each time it changes (it waits behind menus).
@@ -6134,7 +6162,7 @@ do
 			end
 			continue
 		end
-		Tut.frame()
+		pcall(Tut.frame)
 		local b, pt = Tut.press(s, layer())
 		if b or pt then
 			local what = if b then tostring(b:GetAttribute("Tut")) else "lot"
@@ -6263,7 +6291,7 @@ do
 	end
 	assert(goal, "no goal screen after the last step")
 	-- One frame of the hand's own loop, so it's put away for the picture as it would be in game.
-	Tut.frame()
+	pcall(Tut.frame)
 	local handShown = false
 	for _, d in hud.root:GetDescendants() do
 		if d.Name == "TutHand" and d.Visible then
@@ -6289,6 +6317,7 @@ do
 		bad += 1
 		print("[tutorial] the Daily Spin didn't open after the tutorial")
 	end
+	picture("first-daily", true)
 	-- Lune never fires Destroying on its own: fire it as Roblox would, so the spin's room light
 	-- (Panels/Wheel) goes out with it. (Menus closed earlier may still be dropping away under the
 	-- same name: fire each.)
@@ -6304,6 +6333,45 @@ do
 		sig:Fire()
 	end
 	Emu.resumeWaits()
+	-- The HUD a new player has once the tutorial and its spin are done. (An earlier check's
+	-- crate scene may have hidden the top corners: they're always up over the town.)
+	for _, n in { "Left", "Right" } do
+		local f = hud.root:FindFirstChild(n)
+		if f then
+			f.Visible = true
+		end
+	end
+	picture("after", true)
+	-- Then the new player's tips: Drive first, then Warp (each pulses its HUD tile).
+	do
+		local Tips = emu.require(client.Popups.Tips)
+		Tips.GAP = 0
+		-- (A tip picked back when the checks above ran a high-level town is still waiting: a new
+		-- account has none, nor any seen.)
+		if Tips.current() then
+			Tips.close()
+		end
+		emu.require(client.Prefs).set({ tips = {} })
+		for _, want in { "drive", "warp" } do
+			Tips.pick()
+			pcall(Tips.frame)
+			relayout()
+			pcall(Tips.frame)
+			local t = Tips.current()
+			print(`tips: {if t then t.id else "none"} ({if t then t.text else ""})`)
+			if not t or t.id ~= want then
+				bad += 1
+				print(`[tutorial] expected the {want} tip`)
+			end
+			picture(`tip-{want}`, true)
+			Tips.close()
+		end
+		Tips.GAP = 40
+		local Ui = emu.require(client.Ui)
+		for _, line in { "🕹️ Move the stick to drive   hold BOOST for speed", "🚗 W A S D to drive   hold SHIFT to boost", "🪧 Follow the road signs to the Hub and Meridian City", "🌀 Or tap Warp to jump to the Hub or the Raceway" } do
+			print(`first drive hint: {math.floor(Ui.textWidth(line, 18) + 36)}px  {line}`)
+		end
+	end
 	-- The goal tracker and its NEXT GOAL hint both open the Goals menu.
 	;(function()
 	for _, name in { "Row", "GoalHand" } do

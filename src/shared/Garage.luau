@@ -74,6 +74,33 @@ local function core(w: number, d: number, entry: { number }): (number, number)
 end
 
 -- The garage's pieces. entry: its entrance side { fu, fv } (out from the middle).
+-- White lines between the parking bays on deck k (its top at y): the bays Garage.cars fills,
+-- 8 apart down each long side, clear of the core and the entrance; none under the roof's snow.
+local function paintBays(out: { Piece }, w: number, d: number, y: number, entry: { number }, k: number, winter: boolean)
+	local cu, cv = core(w, d, entry)
+	for _, sd in { -1, 1 } do
+		if winter and k == Garage.DECKS and sd < 0 then
+			continue
+		end
+		local u = sd * (w / 2 - 7.5)
+		local v = -d / 2 + 10
+		local n = 0
+		while v < d / 2 - 10 and n < 6 do
+			local clear = not (math.abs(u - cu) < 12 and math.abs(v - cv) < 10)
+			if k == 0 and entry[1] == sd and math.abs(v) < 16 then
+				clear = false
+			end
+			if clear then
+				for _, e in { -4, 4 } do
+					table.insert(out, { n = "GarageBay", s = "Block", u = u, y = y + 0.03, v = v + e, w = 10, h = 0.06, d = 0.25, c = "#eeeeee", m = "SmoothPlastic", lod = "fine" })
+				end
+			end
+			v += 8
+			n += 1
+		end
+	end
+end
+
 function Garage.pieces(w: number, d: number, floor: number, entry: { number }, seed: number, winter: boolean): { Piece }
 	local out: { Piece } = {}
 	local S, T = Garage.STOREY, Garage.SLAB
@@ -101,6 +128,8 @@ function Garage.pieces(w: number, d: number, floor: number, entry: { number }, s
 			put({ n = "GarageBand", s = "Block", u = 0, y = y + PARAPET / 2, v = sd * (d / 2 - 0.4), w = w, h = PARAPET, d = 0.8, c = BAND, m = "Concrete", lod = "both", solid = true })
 			put({ n = "GarageBand", s = "Block", u = sd * (w / 2 - 0.4), y = y + PARAPET / 2, v = 0, w = 0.8, h = PARAPET, d = d - 1.6, c = BAND, m = "Concrete", lod = "both", solid = true })
 		end
+		-- Painted bays along both long sides (as Garage.cars parks them), close up only.
+		paintBays(out, w, d, y, entry, k, winter)
 		-- Lights under the deck above (lit at night), close up only.
 		if k < Garage.DECKS then
 			for _, q in { { -w * 0.3, -d * 0.3 }, { w * 0.3, -d * 0.3 }, { -w * 0.3, d * 0.3 }, { w * 0.3, d * 0.3 } } do
@@ -108,6 +137,7 @@ function Garage.pieces(w: number, d: number, floor: number, entry: { number }, s
 			end
 		end
 	end
+	paintBays(out, w, d, floor + 0.5, entry, 0, winter)
 	-- Ground floor walls: low, open across the middle of the entrance side.
 	local GW = 1.4
 	for _, f in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do

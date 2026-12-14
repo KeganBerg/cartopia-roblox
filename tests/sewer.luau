@@ -116,12 +116,25 @@ return function(test)
 		pieces(RatJoe.heap(Sewer.HEAP), "heap")
 		assert(#RatJoe.model() >= 80, `Joe is only {#RatJoe.model()} pieces`)
 		-- What's built near a player stays modest.
-		local near = Sewer.cellsNear(Sewer.ARRIVE.x, Sewer.ARRIVE.z, 104)
+		local near = Sewer.cellsNear(Sewer.ARRIVE.x, Sewer.ARRIVE.z, 100)
 		local count = 0
 		for _, c in near do
 			count += #Sewer.cell(c[1], c[2])
 		end
 		assert(count < 2500, `{count} parts near the way in`)
+		-- Anywhere down there (client/Sewer's CELL_REACH is 100): the dressing stays in budget.
+		local worst = 0
+		for i = 0, Sewer.N - 1 do
+			for j = 0, Sewer.N - 1 do
+				local x, z = Sewer.cellWorld(i, j)
+				local n = 0
+				for _, c in Sewer.cellsNear(x, z, 100) do
+					n += #Sewer.cell(c[1], c[2])
+				end
+				worst = math.max(worst, n)
+			end
+		end
+		assert(worst < 2900, `{worst} parts built at the busiest spot`)
 	end)
 
 	test("sewer quest: drain, three valves, vault, only at the right height", function()
@@ -182,5 +195,15 @@ return function(test)
 		assert(RatJoe.caught(0, 0, 3, 3) and not RatJoe.caught(0, 0, 20, 0), "bag reach")
 		assert(math.abs(RatJoe.lob(0, 1)) < 1e-6 and RatJoe.lob(0.5, 1) > 0, "lob arc")
 		assert(#Sewer.pads() == 6, "six bomb pads")
+	end)
+	test("cistern sits well under the maze: its roof clears the channel beds, maze level isn't the arena", function()
+		local roof = Sewer.ARENA_Y + Sewer.ARENA_H + 2
+		assert(roof < Sewer.FLOOR - 6, `arena roof {roof} too close to the maze floor {Sewer.FLOOR}`)
+		local a = Sewer.ARENA
+		for _, dy in { 0, -2.4, -3, -5 } do
+			assert(not Sewer.inArena(a.x, Sewer.FLOOR + dy, a.z), `maze level {dy} counts as the arena`)
+		end
+		assert(Sewer.inArena(a.x, Sewer.ARENA_Y + 3, a.z), "arena floor not in the arena")
+		assert(Sewer.inside(a.x, Sewer.ARENA_Y + 3, a.z), "arena floor not inside the sewer")
 	end)
 end

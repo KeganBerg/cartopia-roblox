@@ -132,7 +132,8 @@ function StreetKit.shelter(out: { Piece }, u: number, v: number, y: number, turn
 		table.insert(out, p)
 	end
 	local L, steel = StreetKit.SHELTER_LEN, "#2f3438"
-	local back, front = -0.8, 3.4
+	-- (Back 0.8 out from the furniture line: clear of the shops' awnings over the sidewalk.)
+	local back, front = 0.8, 3.6
 	local mid = (back + front) / 2
 	put({ n = "ShelterRoof", s = "Block", y = y + 8.6, w = L + 0.6, h = 0.35, d = front - back + 1, c = steel, m = "Metal" }, 0, mid + 0.3)
 	put({ n = "ShelterRoofGlass", s = "Block", y = y + 8.36, w = L - 0.4, h = 0.12, d = front - back - 0.2, c = "#b9d3e0", m = "Glass", t = 0.4, lod = "fine" }, 0, mid + 0.3)
@@ -156,8 +157,12 @@ function StreetKit.shelter(out: { Piece }, u: number, v: number, y: number, turn
 	end
 	-- The BUS STOP sign by the kerb, at the roof's upstream end.
 	put({ n = "BusStopPole", s = "Cylinder", y = y + 5, w = 10, h = 0.35, d = 0.35, rz = HALF_PI, c = "#8c969e", m = "Metal", solid = true }, -L / 2 - 1.5, front + 0.6)
-	-- (Its faces look along the kerb, to the bus coming.)
-	put({ n = "BusStopSign", s = "Block", y = y + 9.1, w = 1.6, h = 1.9, d = 0.12, ry = HALF_PI, c = "#163a63", m = "SmoothPlastic", text = "BUS\nSTOP", both = true, font = "Oswald", tc = "#ffffff", ts = "none", pad = 0.08 }, -L / 2 - 1.5, front + 0.6)
+	-- (Its faces look along the kerb, to the bus coming; it is clamped to the pole's side, the
+	-- pole at its edge, so the pole never crosses the lettering.)
+	put({ n = "BusStopSign", s = "Block", y = y + 9.1, w = 1.6, h = 1.9, d = 0.12, ry = HALF_PI, c = "#163a63", m = "SmoothPlastic", text = "BUS\nSTOP", both = true, font = "Oswald", tc = "#ffffff", ts = "none", pad = 0.08 }, -L / 2 - 1.5, front + 0.6 - 0.98)
+	for _, dy in { -0.6, 0.6 } do
+		put({ n = "BusStopClamp", s = "Block", y = y + 9.1 + dy, w = 0.5, h = 0.22, d = 0.5, c = "#8c969e", m = "Metal", lod = "fine" }, -L / 2 - 1.5, front + 0.6 - 0.1)
+	end
 end
 
 -- A subway entrance (Meridian Metro, client/Popups/Subway rides it): a green steel and glass

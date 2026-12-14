@@ -79,10 +79,11 @@ local step = WorldLife.attach(world)
 step(0.1, Vector3.new(0, 60, 300), nil)
 -- Motor Row's show cars, wash car and booth car (client/MotorRow), a few frames in.
 local MotorRowClient = emu.require(Client.MotorRow)
+local MotorRowLayout = emu.require(RS.Shared.MotorRow)
 MotorRowClient.start()
 if MotorRowClient.step then
 	for _ = 1, 20 do
-		MotorRowClient.step(0.25, Vector3.new(-380, 20, -380))
+		MotorRowClient.step(0.25, Vector3.new(MotorRowLayout.CX, 20, MotorRowLayout.CZ))
 	end
 end
 
@@ -189,16 +190,21 @@ cam("crates-close", Vector3.new(-100, 8, 40), Vector3.new(-124, 12, 54), 70)
 -- The Trading Post (shared/TradingPost) in the -x side stall slot: from the path, and close.
 cam("trade", Vector3.new(-90, 16, -30), Vector3.new(-124, 11, -54), 70)
 cam("trade-close", Vector3.new(-100, 10, -42), Vector3.new(-124, 12, -54), 70)
--- Motor Row (shared/MotorRow) off the -x, -z corner: from over the hub, down the path through the
--- gate, and each shop up close.
-cam("motor-above", Vector3.new(-70, 190, -70), Vector3.new(-380, 0, -380), 55)
-cam("motor-path", Vector3.new(-200, 12, -200), Vector3.new(-330, 12, -330), 70)
-cam("motor-showroom", Vector3.new(-316, 16, -316), Vector3.new(-401, 14, -401), 70)
-cam("motor-inside", Vector3.new(-382, 9, -382), Vector3.new(-430, 6, -430), 75)
-cam("motor-wash", Vector3.new(-274, 12, -345), Vector3.new(-295, 12, -408), 70)
-cam("motor-wash-in", Vector3.new(-281, 7, -394), Vector3.new(-323, 6, -437), 75)
-cam("motor-paint", Vector3.new(-352, 12, -281), Vector3.new(-423, 12, -309), 70)
-cam("motor-paint-in", Vector3.new(-405, 8, -291), Vector3.new(-444, 5, -330), 75)
+-- Motor Row (shared/MotorRow) on the -x road: from over the hub, driving out to it, from its car
+-- park, and each shop up close (cameras in its own frame: x along its front, -z out to the road).
+do
+	local F = MotorRowLayout.frame()
+	local function W(x, y, z)
+		return F:PointToWorldSpace(Vector3.new(x, y, z))
+	end
+	cam("motor-above", W(-140, 120, -260), W(0, 0, -40), 55)
+	cam("motor-road", Vector3.new(-170, 9, -8), Vector3.new(-420, 6, -12), 70)
+	cam("motor-path", W(0, 14, -171), W(0, 10, 0), 70)
+	cam("motor-showroom", W(0, 16, -90), W(0, 14, 30), 70)
+	cam("motor-inside", W(0, 9, 3), W(0, 6, 70), 75)
+	cam("motor-wash", W(-55, 12, -105), W(-80, 12, -40), 70)
+	cam("motor-paint", W(70, 12, -100), W(81, 12, -15), 70)
+end
 -- The hub events (shared/HubEvents): the Meet Lot, the Grand Prix's START arch and grid, the forts.
 cam("event-lot-above", Vector3.new(150, 200, 150), Vector3.new(380, 0, 380), 55)
 cam("event-lot-low", Vector3.new(230, 16, 230), Vector3.new(380, 10, 380), 70)

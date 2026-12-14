@@ -52,22 +52,23 @@ const SVG = {
 <path d="M12 9.5c1.8 2.4 3 4 3 5.6a3 3 0 0 1-6 0c0-1.6 1.2-3.2 3-5.6Z" fill="#fff"/>
 <path d="M6 9.2 8.6 6.5H17" stroke="#fff" stroke-opacity=".45" stroke-width="1.2" fill="none" stroke-linecap="round"/>`,
   // The HUD's Drive button (Roblox only, no web original): a red car side on, and the town it
-  // takes you back to. Drawn here so they sit dead centre, which emoji glyphs don't.
-  car: `<g transform="translate(0 -2.8)"><path d="M3 15.2c0-1.3.7-2.2 1.9-2.5l2.2-.6 2.6-3.3c.5-.6 1.2-.9 2-.9h3.6c.8 0 1.5.4 2 1l2.3 3 1.6.4c1.1.3 1.8 1.2 1.8 2.3v1.8c0 .6-.4 1-1 1H4c-.6 0-1-.4-1-1Z" fill="#a3161c" transform="translate(0 1)"/>
+  // takes you back to. Drawn here so they sit dead centre, which emoji glyphs don't (the car's
+  // ink spans 2 to 22 across and 6 to 18 down, the town's 3 to 21 down: both centred).
+  car: `<g transform="translate(-1 -1.85)"><path d="M3 15.2c0-1.3.7-2.2 1.9-2.5l2.2-.6 2.6-3.3c.5-.6 1.2-.9 2-.9h3.6c.8 0 1.5.4 2 1l2.3 3 1.6.4c1.1.3 1.8 1.2 1.8 2.3v1.8c0 .6-.4 1-1 1H4c-.6 0-1-.4-1-1Z" fill="#a3161c" transform="translate(0 1)"/>
 <path d="M3 15.2c0-1.3.7-2.2 1.9-2.5l2.2-.6 2.6-3.3c.5-.6 1.2-.9 2-.9h3.6c.8 0 1.5.4 2 1l2.3 3 1.6.4c1.1.3 1.8 1.2 1.8 2.3v1.8c0 .6-.4 1-1 1H4c-.6 0-1-.4-1-1Z" fill="#ef3e3e"/>
 <path d="M8.6 12.1 10.6 9.6c.3-.3.6-.5 1-.5h1.6v3Zm5.8 0v-3h1.3c.4 0 .8.2 1 .5l1.9 2.5Z" fill="#bfe6ff"/>
 <path d="M5 13.4h14" stroke="#fff" stroke-opacity=".35" stroke-width=".9" stroke-linecap="round"/>
 <circle cx="7.6" cy="17.3" r="2.5" fill="#263238"/><circle cx="7.6" cy="17.3" r="1.1" fill="#cfd8dc"/>
 <circle cx="16.6" cy="17.3" r="2.5" fill="#263238"/><circle cx="16.6" cy="17.3" r="1.1" fill="#cfd8dc"/>
 <rect x="19.6" y="13.6" width="1.6" height="1.2" rx=".5" fill="#ffe082"/></g>`,
-  town: `<g transform="translate(0 1)" fill="#1f3358"><rect x="2.5" y="10" width="6" height="11" rx="1"/><rect x="8" y="4" width="7" height="17" rx="1"/><rect x="14.5" y="8" width="7" height="13" rx="1"/></g>
+  town: `<g transform="translate(0 -1)"><g transform="translate(0 1)" fill="#1f3358"><rect x="2.5" y="10" width="6" height="11" rx="1"/><rect x="8" y="4" width="7" height="17" rx="1"/><rect x="14.5" y="8" width="7" height="13" rx="1"/></g>
 <rect x="2.5" y="10" width="6" height="11" rx="1" fill="#5aa9ff"/>
 <rect x="8" y="4" width="7" height="17" rx="1" fill="#ffb547"/>
 <rect x="14.5" y="8" width="7" height="13" rx="1" fill="#4fd1c5"/>
 <g fill="#fff" opacity=".85"><rect x="4" y="12" width="1.4" height="1.4" rx=".3"/><rect x="6" y="12" width="1.4" height="1.4" rx=".3"/><rect x="4" y="15" width="1.4" height="1.4" rx=".3"/><rect x="6" y="15" width="1.4" height="1.4" rx=".3"/>
 <rect x="9.6" y="6.5" width="1.5" height="1.5" rx=".3"/><rect x="12" y="6.5" width="1.5" height="1.5" rx=".3"/><rect x="9.6" y="9.5" width="1.5" height="1.5" rx=".3"/><rect x="12" y="9.5" width="1.5" height="1.5" rx=".3"/><rect x="9.6" y="12.5" width="1.5" height="1.5" rx=".3"/><rect x="12" y="12.5" width="1.5" height="1.5" rx=".3"/>
 <rect x="16" y="10.5" width="1.5" height="1.5" rx=".3"/><rect x="18.5" y="10.5" width="1.5" height="1.5" rx=".3"/><rect x="16" y="13.5" width="1.5" height="1.5" rx=".3"/><rect x="18.5" y="13.5" width="1.5" height="1.5" rx=".3"/></g>
-<rect x="10.4" y="17" width="2.2" height="4" rx=".4" fill="#7a4a00"/>`,
+<rect x="10.4" y="17" width="2.2" height="4" rx=".4" fill="#7a4a00"/></g>`,
   // The Cars garage (client/GarageKit): its tabs, mod slots and the little marks on its rows,
   // so no emoji (some don't exist on every phone) can go missing there.
   tune: `<g transform="rotate(45 12 12)"><path d="M10.3 9.5h3.4v11a1.7 1.7 0 0 1-3.4 0Z" fill="#78909c"/><path d="M10.3 14.5h3.4v6a1.7 1.7 0 0 1-3.4 0Z" fill="#ff9f1a"/><path d="M7.6 2.6a5 5 0 0 0 1.6 7.9h5.6a5 5 0 0 0 1.6-7.9v3.6l-2.2 1.5h-4.4L7.6 6.2Z" fill="#b0bec5"/><path d="M8.6 4.2v2.4l1.8 1.1" stroke="#fff" stroke-opacity=".6" stroke-width=".9" fill="none" stroke-linecap="round"/></g>`,
@@ -123,6 +124,83 @@ const SVG = {
 <rect x="4.2" y="17.6" width="15.6" height="3.6" rx="1.4" fill="#ffb300" stroke="#e8a20c" stroke-width=".8"/>
 <circle cx="12" cy="4.4" r="1.9" fill="#35a8ff" stroke="#fff" stroke-width=".6"/><circle cx="2.6" cy="8.2" r="1.6" fill="#ff4f8b" stroke="#fff" stroke-width=".6"/><circle cx="21.4" cy="8.2" r="1.6" fill="#ff4f8b" stroke="#fff" stroke-width=".6"/>
 <circle cx="12" cy="19.4" r="1.3" fill="#e53935"/><path d="M6.6 14.6c1.2-.6 2.4-.9 3.6-1" stroke="#fff" stroke-opacity=".6" stroke-width="1" stroke-linecap="round" fill="none"/>`,
+}
+// The Store's luck potions (Roblox only; Kegan, 2026-12-14: "detail pass icons"), in place of the
+// flat 🧪 ⚗️ 🔮 🌟 emoji: drawn finer on a 96-unit grid with the game's dark outline, glass
+// highlights, bubbles and sparkles. Named potion_<RollOdds.POTIONS id>.
+const L = '#1b2233' // outline
+const W = 3.2 // outline width
+const sparkle = (x, y, r, c = '#fff') => `<path d="M${x} ${y - r}C${x + r * 0.18} ${y - r * 0.18} ${x + r * 0.18} ${y - r * 0.18} ${x + r} ${y}C${x + r * 0.18} ${y + r * 0.18} ${x + r * 0.18} ${y + r * 0.18} ${x} ${y + r}C${x - r * 0.18} ${y + r * 0.18} ${x - r * 0.18} ${y + r * 0.18} ${x - r} ${y}C${x - r * 0.18} ${y - r * 0.18} ${x - r * 0.18} ${y - r * 0.18} ${x} ${y - r}Z" fill="${c}"/>`
+const cork = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="#b5763a" stroke="${L}" stroke-width="${W}"/>
+<rect x="${x + 3}" y="${y + 2.5}" width="${w * 0.28}" height="${h - 5}" rx="1.5" fill="#dca36a"/>
+<path d="M${x + 2} ${y + h - 4}h${w - 4}" stroke="#8a5424" stroke-width="2"/>`
+const grad = (id, a, b) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`
+
+const POTIONS = {
+  // Lucky: a round flask of bubbling green with a four-leaf clover on the glass.
+  potion_lucky: `<defs>${grad('lg', '#8ff06a', '#1f9a3a')}<clipPath id="lc"><circle cx="48" cy="61" r="27"/></clipPath></defs>
+<path d="M39 22h18v15.5a28 28 0 1 1-18 0Z" fill="#0f1a2a" transform="translate(0 3)" opacity=".35"/>
+<path d="M39 22h18v15.5a28 28 0 1 1-18 0Z" fill="#e9f7ff" fill-opacity=".55"/>
+<g clip-path="url(#lc)"><rect x="14" y="52" width="68" height="40" fill="url(#lg)"/><ellipse cx="48" cy="52.5" rx="27" ry="5" fill="#b9ff9a"/>
+<circle cx="36" cy="70" r="3.4" fill="#d8ffc6" opacity=".85"/><circle cx="58" cy="64" r="2.4" fill="#d8ffc6" opacity=".85"/><circle cx="52" cy="78" r="2" fill="#d8ffc6" opacity=".8"/></g>
+<g transform="translate(48 69)"><g fill="#147a2c" stroke="#0b4d1b" stroke-width="1.2">${[0, 90, 180, 270].map((a) => `<path transform="rotate(${a})" d="M0 0C-1-6-8-7-8-2.5C-8 1-4 2 0 0Z"/>`).join('')}</g><path d="M0 0q2 6 5 8" stroke="#0b4d1b" stroke-width="2" fill="none" stroke-linecap="round"/></g>
+<path d="M39 22h18v15.5a28 28 0 1 1-18 0Z" fill="none" stroke="${L}" stroke-width="${W}" stroke-linejoin="round"/>
+<path d="M28 52a22 22 0 0 0-3 17" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none" opacity=".9"/><path d="M42 27v9" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+<rect x="36" y="19" width="24" height="7" rx="3" fill="#d7ecf7" stroke="${L}" stroke-width="${W}"/>
+${cork(40, 7, 16, 13)}
+<circle cx="44" cy="44" r="2.6" fill="#b9ff9a" stroke="${L}" stroke-width="1.4"/><circle cx="51" cy="38" r="1.8" fill="#b9ff9a" stroke="${L}" stroke-width="1.2"/>
+${sparkle(77, 30, 7)}${sparkle(18, 38, 4.5)}`,
+
+  // Super: a tall cone flask of glowing blue with a lightning bolt.
+  potion_super: `<defs>${grad('sg', '#7fd4ff', '#1559d6')}<clipPath id="sc"><path d="M40 33V14h16v19l22 44a6 6 0 0 1-5.4 8.7H23.4A6 6 0 0 1 18 77Z"/></clipPath></defs>
+<path d="M40 33V14h16v19l22 44a6 6 0 0 1-5.4 8.7H23.4A6 6 0 0 1 18 77Z" fill="#0f1a2a" transform="translate(0 3)" opacity=".35"/>
+<path d="M40 33V14h16v19l22 44a6 6 0 0 1-5.4 8.7H23.4A6 6 0 0 1 18 77Z" fill="#e9f7ff" fill-opacity=".55"/>
+<g clip-path="url(#sc)"><rect x="10" y="50" width="76" height="40" fill="url(#sg)"/><ellipse cx="48" cy="50.5" rx="22" ry="4" fill="#bdeaff"/>
+<circle cx="34" cy="74" r="2.6" fill="#e0f6ff" opacity=".85"/><circle cx="62" cy="70" r="2" fill="#e0f6ff" opacity=".85"/></g>
+<path d="M51 55 41 69h7l-3 11 11-15h-7Z" fill="#ffe14d" stroke="${L}" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M40 33V14h16v19l22 44a6 6 0 0 1-5.4 8.7H23.4A6 6 0 0 1 18 77Z" fill="none" stroke="${L}" stroke-width="${W}" stroke-linejoin="round"/>
+<path d="M36 42 26 62" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".9"/><path d="M44 17v13" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+<rect x="36" y="13" width="24" height="7" rx="3" fill="#d7ecf7" stroke="${L}" stroke-width="${W}"/>
+${cork(40, 2, 16, 12)}
+<circle cx="48" cy="40" r="2.2" fill="#bdeaff" stroke="${L}" stroke-width="1.3"/>
+${sparkle(78, 36, 7)}${sparkle(17, 30, 4.5)}`,
+
+  // Mega: a crystal ball of swirling purple on a gold stand.
+  potion_mega: `<defs><radialGradient id="mg" cx=".38" cy=".35" r=".75"><stop offset="0" stop-color="#e7c4ff"/><stop offset=".45" stop-color="#a64dff"/><stop offset="1" stop-color="#4b148f"/></radialGradient>${grad('mgold', '#ffe27a', '#d48a00')}<clipPath id="mc"><circle cx="48" cy="42" r="29"/></clipPath></defs>
+<ellipse cx="48" cy="86" rx="28" ry="6" fill="#0f1a2a" opacity=".3"/>
+<path d="M27 70h42l6 12a3 3 0 0 1-2.7 4.3H23.7A3 3 0 0 1 21 82Z" fill="url(#mgold)" stroke="${L}" stroke-width="${W}" stroke-linejoin="round"/>
+<path d="M27 76h42" stroke="#a86400" stroke-width="2"/><circle cx="48" cy="79" r="3" fill="#ff4f8b" stroke="${L}" stroke-width="1.4"/>
+<circle cx="48" cy="42" r="29" fill="url(#mg)"/>
+<g clip-path="url(#mc)" fill="none" stroke-linecap="round"><path d="M30 50c6 8 22 8 26-2s-6-16-14-12-4 12 4 10" stroke="#f3dcff" stroke-width="3.2" opacity=".75"/><path d="M24 34c10-8 30-10 44 4" stroke="#c98bff" stroke-width="2.4" opacity=".7"/></g>
+<g fill="#fff">${sparkle(58, 52, 3.6)}${sparkle(36, 30, 2.6)}<circle cx="62" cy="34" r="1.4"/><circle cx="40" cy="58" r="1.2"/></g>
+<circle cx="48" cy="42" r="29" fill="none" stroke="${L}" stroke-width="${W}"/>
+<path d="M28 34a21 21 0 0 1 12-13" stroke="#fff" stroke-width="4.5" stroke-linecap="round" fill="none" opacity=".9"/><circle cx="27" cy="43" r="2.2" fill="#fff" opacity=".85"/>
+${sparkle(82, 18, 7)}${sparkle(13, 22, 4.5)}`,
+
+  // Miracle: a big golden star, bevelled into facets, glowing.
+  potion_miracle: `<defs><radialGradient id="yg" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff3a0" stop-opacity=".9"/><stop offset="1" stop-color="#ffd23f" stop-opacity="0"/></radialGradient></defs>
+<circle cx="48" cy="50" r="44" fill="url(#yg)"/>
+${(() => {
+  const pts = []
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5
+    const r = i % 2 ? 17 : 38
+    pts.push([48 + r * Math.cos(a), 52 + r * Math.sin(a)])
+  }
+  const d = 'M' + pts.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L') + 'Z'
+  const facets = pts.map((p, i) => {
+    const q = pts[(i + 1) % 10]
+    const light = [0, 9, 8, 1].includes(i)
+    const dark = [3, 4, 5, 6].includes(i)
+    return `<path d="M48 52L${p[0].toFixed(1)} ${p[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}Z" fill="${light ? '#ffe680' : dark ? '#f0a000' : '#ffc533'}"/>`
+  }).join('')
+  return `<path d="${d}" fill="#0f1a2a" opacity=".35" transform="translate(0 3)"/>${facets}<path d="${d}" fill="none" stroke="${L}" stroke-width="${W}" stroke-linejoin="round"/>`
+})()}
+<path d="M37 36 44 22" stroke="#fff" stroke-width="3.6" stroke-linecap="round" opacity=".9"/>
+${sparkle(82, 22, 7)}${sparkle(14, 74, 5)}${sparkle(80, 78, 4)}`,
+}
+for (const [n, art] of Object.entries(POTIONS)) {
+  SVG[n] = `<svg width="24" height="24" viewBox="0 0 96 96">${art}</svg>`
 }
 const names = Object.keys(SVG)
 

@@ -24,6 +24,8 @@ local TownCamera = require(script.Parent.Parent.TownCamera)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 
 local Warp = {}
+-- Opens the "Where to?" picker (set once the HUD's button is built).
+Warp.open = function() end
 
 local RADIUS = 16 -- how close to a pad's middle counts as on it (its disc is 18 across)
 -- How far from a pad's middle to step before it can open again: just off its disc (it was 26, a
@@ -45,10 +47,11 @@ local function places(): any
 	return Places or nil
 end
 
--- Whether this player has found a city (Meridian City, Downtown Highvale) by road: the server
+-- Whether this player has found a city (Meridian City, Downtown Highvale) by road, or been inside a
+-- secret (the sewer, the ice cave): the server
 -- keeps the list (server/Prefs) in the FoundPlaces attribute. Other places are always open.
 local function found(id: string): boolean
-	if id ~= "meridian" and id ~= "highvale" then
+	if id ~= "meridian" and id ~= "highvale" and id ~= "sewer" and id ~= "icecave" then
 		return true
 	end
 	local raw = game:GetService("Players").LocalPlayer:GetAttribute("FoundPlaces")
@@ -269,6 +272,15 @@ function Warp.start(ctx: any)
 					TownCamera.setWalking(true, true)
 				end
 			end
+		elseif type(to) == "string" and string.sub(to, 1, 7) == "secret:" then
+			-- On foot by a secret's way in, with Roblox's own walking camera and controls.
+			ok = Remote.social("secret", string.sub(to, 8))
+			if ok then
+				ctx.setVisit(nil)
+				if not TownCamera.isWalking() then
+					TownCamera.setWalking(true, true)
+				end
+			end
 		elseif to == "raceway" then
 			-- Driven there: the server puts them in their car in the raceway's pit lane.
 			local cartopia = game:GetService("ReplicatedStorage"):FindFirstChild("Cartopia")
@@ -336,8 +348,12 @@ function Warp.start(ctx: any)
 			Ui.text({ Text = o.icon or "🏠", TextSize = 32, Size = UDim2.fromScale(1, 1), Parent = pic })
 		end
 		Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, -1), Size = UDim2.fromOffset(112, 50), Parent = r }, "Go!", o.kind or "garage", o.onGo, 22)
-		Ui.text({ Text = o.name, TextSize = 21, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(80, 12), Size = UDim2.new(1, -206, 0, 28), Parent = r })
-		Ui.text({ Text = o.line, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(80, 42), Size = UDim2.new(1, -206, 0, 22), Parent = r })
+		-- The words stop 14 short of Go! and shrink to fit that room rather than run under it
+		-- (Kegan, 2026-12-14: "Make sure text doesn't overlap buttons").
+		local nameL = Ui.text({ Name = "Name", Text = o.name, TextSize = 21, TextScaled = true, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(80, 12), Size = UDim2.new(1, -218, 0, 26), Parent = r })
+		Ui.new("UITextSizeConstraint", { MaxTextSize = 21, MinTextSize = 15, Parent = nameL })
+		local lineL = Ui.text({ Name = "Line", Text = o.line, Body = true, Weight = "heavy", TextSize = 16, TextScaled = true, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(80, 42), Size = UDim2.new(1, -218, 0, 20), Parent = r })
+		Ui.new("UITextSizeConstraint", { MaxTextSize = 16, MinTextSize = 13, Parent = lineL })
 	end
 
 	local function heading(list: Instance, order: number, text: string)
@@ -540,7 +556,7 @@ function Warp.start(ctx: any)
 		row(list, nextOrder(), { name = "Hub", line = "The fountain in the middle of the world", icon = "⛲", onGo = function()
 			go("hub", "the hub")
 		end })
-		row(list, nextOrder(), { name = "Cartopia Raceway", line = "Free laps, the Best Lap board and the Grand Prix", icon = "🏁", onGo = function()
+		row(list, nextOrder(), { name = "Cartopia Raceway", line = "Free laps and the Grand Prix", icon = "🏁", onGo = function()
 			go("raceway", "the Cartopia Raceway")
 		end })
 		-- The cities, once you've found them by road (the server keeps the list: FoundPlaces).
@@ -550,6 +566,14 @@ function Warp.start(ctx: any)
 				if p.warp and found(p.id) then
 					row(list, nextOrder(), { name = p.name, line = p.sub, icon = p.icon, onGo = function()
 						go(`place:{p.id}`, p.name)
+					end })
+				end
+			end
+			-- The secrets they've been inside: back to the way in, on foot.
+			for _, sec in P.SECRETS or {} do
+				if found(sec.id) then
+					row(list, nextOrder(), { name = sec.name, line = sec.sub, icon = sec.icon, onGo = function()
+						go(`secret:{sec.id}`, sec.name)
 					end })
 				end
 			end
@@ -610,8 +634,11 @@ function Warp.start(ctx: any)
 	local tile = ctx.tile or 56
 	local holder = Ui.new("Frame", { Name = "Warp", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -22, 1, -410), Size = UDim2.fromOffset(60, tile + 5), BackgroundTransparency = 1, Parent = ctx.gui })
 	local _, face = Ui.button({ Name = "WarpButton", Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(tile, tile), Parent = holder }, "friends", pick, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6 })
-	local spin = Ui.text({ Name = "Icon", Text = "🌀", TextSize = 32, Size = UDim2.fromScale(1, 1), Parent = face })
+	local spin = Ui.emojiIcon({ Name = "Icon", Text = "🌀", TextSize = 32, Size = UDim2.fromScale(1, 1), Parent = face }, 3)
 	face:SetAttribute("Tip", "Warp")
+	-- (What the "warp" tip pulses, client/Popups/Tips; its Show me opens the picker.)
+	face:SetAttribute("Tut", "warp")
+	Warp.open = pick
 	if ctx.column then
 		ctx.column(holder, 4)
 	end

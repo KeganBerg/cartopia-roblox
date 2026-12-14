@@ -23,8 +23,8 @@ export type Profile = {
 EngineNote.PROFILES = {
 	compact = { gears = 4, idle = 850, red = 6600, shift = 6200, cruise = 3000, drop = 0.22 },
 	muscle = { gears = 4, idle = 700, red = 5900, shift = 5500, cruise = 2400, drop = 0.26 },
-	sport = { gears = 5, idle = 950, red = 7800, shift = 7300, cruise = 3300, drop = 0.16 },
-	super = { gears = 5, idle = 1100, red = 8800, shift = 8300, cruise = 3800, drop = 0.1 },
+	sport = { gears = 5, idle = 950, red = 7800, shift = 7300, cruise = 3300, drop = 0.2 },
+	super = { gears = 5, idle = 1100, red = 8800, shift = 8300, cruise = 3800, drop = 0.16 },
 	offroad = { gears = 4, idle = 700, red = 5000, shift = 4600, cruise = 2200, drop = 0.28 },
 	oddball = { gears = 4, idle = 800, red = 6000, shift = 5600, cruise = 2800, drop = 0.24 },
 	electric = { gears = 1, idle = 0, red = 12000, shift = 12000, cruise = 12000, drop = 0, electric = true },
@@ -113,8 +113,9 @@ function EngineNote.step(s: State, p: Profile, dt: number, speed: number, top: n
 		want = p.idle + (p.red * 0.45 - p.idle) * t * (1 - v / 4) + (want - p.idle) * (v / 4)
 	end
 	want = math.min(want, p.red)
-	-- (In gear the revs are locked to the wheels; through a shift they fall over its time.)
-	local rate = if shifting > 0 then 1 / math.max(p.drop * 0.3, 0.025) else 30
+	-- (In gear the revs are locked to the wheels; through a shift they glide down over its time,
+	-- never snap: a snap is a zip in the sound.)
+	local rate = if shifting > 0 then 1 / math.max(p.drop * 0.45, 0.06) else 30
 	local rpm = s.rpm + (want - s.rpm) * (1 - math.exp(-dt * rate))
 	return { gear = gear, rpm = rpm, shifting = shifting, load = if shifting > 0 then load * 0.35 else load, shifted = shifted }
 end

@@ -26,6 +26,7 @@ local Metro = shared("Metro")
 local Downtown = shared("Downtown")
 local Raceway = shared("Raceway")
 local MetroEdge = shared("MetroEdge")
+local MotorRow = shared("MotorRow")
 
 local Places = {}
 
@@ -87,6 +88,9 @@ local raceX, raceZ = Raceway.toWorld((Raceway.BOX.x0 + Raceway.BOX.x1) / 2, (Rac
 -- In the order they're checked: the Raceway first (it may stand inside Meridian), the roadside
 -- stop before the suburbs it's part of.
 Places.LIST = {
+	-- Beside the hub (on its -x road): a Warp row and an arrival banner, no map pin (it would sit
+	-- on the hub's own).
+	{ id = "motorrow", name = "Motor Row", sub = "Car showroom, car wash and paint shop", icon = "🚗", x = MotorRow.CX, z = MotorRow.CZ, warp = true, pin = false },
 	{ id = "raceway", name = Raceway.NAME, sub = "Free laps, the Best Lap board and the Grand Prix", icon = "🏁", x = raceX, z = raceZ, warp = false, pin = true },
 	{ id = "meridian", name = "Meridian City", sub = "Towers, shops and lifts to the rooftops", icon = "🏙️", x = cityX, z = cityZ, warp = true, pin = true },
 	{ id = "roadside", name = "Meridian Roadside Stop", sub = "Gas, food and a bed for the night", icon = "⛽", x = cityX, z = cityZ, warp = false, pin = false },
@@ -95,6 +99,9 @@ Places.LIST = {
 } :: { Place }
 
 local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
+	motorrow = function(x, z, m)
+		return MotorRow.inside(x, z, m)
+	end,
 	raceway = inRaceway,
 	meridian = inMeridian,
 	roadside = function(x, z, _m)
@@ -137,7 +144,16 @@ end
 -- Where the Warp menu's Go! puts you, in your car facing the way in: { x, y (the road's top), z,
 -- dx, dz }. The Raceway has its own (server/Raceway: a free pit-lane spot).
 function Places.spot(id: string): { x: number, y: number, z: number, dx: number, dz: number }?
-	if id == "meridian" then
+	if id == "motorrow" then
+		-- On its road, in the lane by its car park, heading for the way in (the drive nearer the
+		-- hub), 90 studs short of it.
+		local H, d = MotorRow.HALF, MotorRow.lotDepth()
+		local inX = MotorRow.DRIVES[if MotorRow.WALK_DIR < 0 then 1 else #MotorRow.DRIVES]
+		local back = -H - d - 25 + 8 -- the road's middle is 25 past the car park's edge
+		local x, z = MotorRow.worldXZ(inX + MotorRow.WALK_DIR * 90, back)
+		local x2, z2 = MotorRow.worldXZ(inX + MotorRow.WALK_DIR * 80, back)
+		return { x = x, y = -0.5, z = z, dx = (x2 - x) / 10, dz = (z2 - z) / 10 }
+	elseif id == "meridian" then
 		-- On the highway just short of the first street, in the right-hand lane, heading in.
 		local v = Metro.V0 - 90
 		local u = -8 -- the right of the way in (u runs left to right across it, looking out of the city)
@@ -161,6 +177,45 @@ Places.RUMOURS = {
 	{ id = "sewer", icon = "🐀", text = "Locals swear something lives in the drains under Meridian's city square" },
 	{ id = "icecave", icon = "🧊", text = "Drivers swear a waterfall at the top of the mountain pass never thaws" },
 }
+
+-- ---- Secrets you've found (Warp menu) -----------------------------------------------------------
+-- Once a player has been inside a secret (server/Prefs.watchFound, Places.entered), the Warp menu
+-- offers a way back to its entrance, on foot (Kegan, 2026-12-14: "when they find the sewers and
+-- enter it, or the ice cave and enter it they can teleport back to it"). Hidden until then.
+Places.SECRETS = {
+	{ id = "sewer", name = "Under Meridian", sub = "The drain in Meridian Square", icon = "🐀" },
+	{ id = "icecave", name = "Frostfall Cavern", sub = "The frozen falls on the Mountain Pass", icon = "🧊" },
+}
+
+-- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
+Places.FINDABLE = { meridian = true, highvale = true, sewer = true, icecave = true }
+
+-- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
+function Places.entered(id: string, x: number, y: number, z: number): boolean
+	if id == "sewer" then
+		return shared("Sewer").inside(x, y, z)
+	elseif id == "icecave" then
+		return shared("IceCave").inside(x, y, z)
+	end
+	return Places.FINDABLE[id] == true and Places.inside(id, x, z)
+end
+
+-- Where the Warp menu puts you by a secret's entrance, on foot, facing it: { x, y (feet), z, lx, lz
+-- (a point to face) }.
+function Places.secretSpot(id: string): { [string]: number }?
+	if id == "sewer" then
+		local Sewer = shared("Sewer")
+		-- On the square's lawn, a few steps from the grate (E there climbs down).
+		local x, z = Metro.toWorld(Sewer.GRATE_U - 8, Sewer.GRATE_V)
+		return { x = x, y = Sewer.LAWN_Y, z = z, lx = Sewer.GRATE.x, lz = Sewer.GRATE.z }
+	elseif id == "icecave" then
+		local e = shared("IceCave").ENTRANCE
+		-- On the snow in front of the frozen falls, facing them (they face the road, +z).
+		local z = e.z + 16
+		return { x = e.x, y = Landscape.sample(e.x, z).h, z = z, lx = e.x, lz = e.z }
+	end
+	return nil
+end
 
 -- ---- The map (Warp menu) -------------------------------------------------------------------------
 

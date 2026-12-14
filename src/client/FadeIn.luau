@@ -15,6 +15,8 @@
 
 local RunService = game:GetService("RunService")
 
+local Detail = require(script.Parent:WaitForChild("Detail"))
+
 local FadeIn = {}
 
 FadeIn.TIME = 0.45
@@ -22,6 +24,9 @@ FadeIn.LIGHT_TIME = 1.1
 -- Parts fading at once: past this, new ones just appear (a teleport into the city builds a lot
 -- in one go, and a dissolve nobody can see isn't worth the frame time).
 local MOST = 2500
+-- ... on phones and low graphics settings (client/Detail): every fading part is drawn as
+-- see-through each frame, which costs a phone far more than a PC.
+local MOST_LOW = 600
 
 type Fade = {
 	parts: { BasePart },
@@ -113,7 +118,8 @@ end
 
 local function begin(root: Instance, from: number, to: number, time: number, done: (() -> ())?)
 	local parts, lights = collect(root)
-	if fading + #parts > MOST and #lights == 0 then
+	local most = if Detail.low() then MOST_LOW else MOST
+	if fading + #parts > most and #lights == 0 then
 		for _, p in parts do
 			p.LocalTransparencyModifier = to
 		end
@@ -130,7 +136,7 @@ local function begin(root: Instance, from: number, to: number, time: number, don
 		end
 		l.Brightness = 0
 	end
-	local big = fading + #parts > MOST
+	local big = fading + #parts > most
 	local wrote = {}
 	for j, p in parts do
 		local m = if big then to else from

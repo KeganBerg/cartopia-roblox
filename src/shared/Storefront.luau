@@ -59,6 +59,13 @@ Storefront.HEIGHT = 15.6 -- the street floor's storey, floor to the tower's firs
 Storefront.MIN = 22 -- narrower runs are left solid
 local GLASS = "#9fc6dc"
 local DOOR, TOP = 7, 11.5
+-- Corner display windows: backdrop, riser and goods colours and the card in the window.
+local DISPLAYS = {
+	{ back = "#f3e3c3", riser = "#ffffff", goods = { "#e53950", "#2f6fe4", "#f6c445" }, card = "#e53950", cardTc = "#ffffff", word = "SALE" },
+	{ back = "#dfeef0", riser = "#2b3035", goods = { "#f5f5f5", "#9fd3c7", "#385170" }, card = "#2b3035", cardTc = "#ffffff", word = "NEW IN" },
+	{ back = "#f7d9d9", riser = "#7a1f2b", goods = { "#f3e6c8", "#b450d6", "#ff8a3d" }, card = "#ffffff", cardTc = "#7a1f2b", word = "OPEN" },
+	{ back = "#e8e2f5", riser = "#d9cfa8", goods = { "#16a085", "#e0673a", "#2f6fe4" }, card = "#163a63", cardTc = "#ffffff", word = "THIS WEEK" },
+}
 
 local function onStreet(l: Lot, fu: number, fv: number): boolean
 	for _, f in l.faces do
@@ -174,7 +181,32 @@ function Storefront.floor(out: { Piece }, l: Lot, floor: number, wall: string, b
 				local fv = if alongU then c[2] * (d / 2 - 0.15) else cv - c[2] * 0.9
 				local iu = if alongU then fu else fu - side[1] * 0.5
 				local iv = if alongU then fv - side[2] * 0.5 else fv
-				table.insert(out, { n = "Display", s = "Block", u = iu, y = floor + TOP / 2, v = iv, w = if alongU then pane else 0.3, h = TOP - 0.6, d = if alongU then 0.3 else pane, c = "#ffe2b0", m = "Neon", t = 0.35, lod = "near" })
+				-- The display behind the glass: a warm backdrop (lit at night), two risers of
+				-- goods and a card in the window.
+				local sd = l.seed * 17 + (if alongU then 1 else 2) + (c[1] + 2) * 3 + (c[2] + 2) * 7
+				local look = DISPLAYS[1 + math.floor(hash(sd, 1) * #DISPLAYS) % #DISPLAYS]
+				local function behind(a: number, n: number): (number, number)
+					-- (a along the pane, n back from the glass)
+					if alongU then
+						return fu + a, fv - side[2] * n
+					end
+					return fu - side[1] * n, fv + a
+				end
+				local bu, bv = behind(0, 0.95)
+				table.insert(out, { n = "Display", s = "Block", u = bu, y = floor + TOP / 2, v = bv, w = if alongU then pane else 0.1, h = TOP - 0.6, d = if alongU then 0.1 else pane, c = look.back, m = "SmoothPlastic", lamp = look.back, lod = "near" })
+				for r, a in { -pane * 0.24, pane * 0.24 } do
+					local rh = if r == 1 then 1.3 else 2.1
+					local ru, rv = behind(a, 0.55)
+					table.insert(out, { n = "DisplayRiser", s = "Block", u = ru, y = floor + 0.8 + rh / 2, v = rv, w = if alongU then 3.2 else 0.7, h = rh, d = if alongU then 0.7 else 3.2, c = look.riser, m = "SmoothPlastic", lod = "fine" })
+					for g = -1, 1, 2 do
+						local gh = 0.8 + 0.9 * hash(sd, 10 + r * 3 + g)
+						local gu, gv = behind(a + g * 0.75, 0.55)
+						local col = look.goods[1 + math.floor(hash(sd, 20 + r * 3 + g) * #look.goods) % #look.goods]
+						table.insert(out, { n = "DisplayGood", s = "Block", u = gu, y = floor + 0.8 + rh + gh / 2, v = gv, w = if alongU then 1.1 else 0.5, h = gh, d = if alongU then 0.5 else 1.1, c = col, m = "SmoothPlastic", lod = "fine" })
+					end
+				end
+				local cu2, cv2 = behind(pane * 0.3, 0.25)
+				table.insert(out, { n = "DisplayCard", s = "Block", u = cu2, y = floor + TOP - 2.4, v = cv2, w = 2.6, h = 1.3, d = 0.06, ry = if alongU then (if side[2] > 0 then math.pi else 0) else (if side[1] > 0 then -math.pi / 2 else math.pi / 2), c = look.card, m = "SmoothPlastic", text = look.word, font = "Oswald", tc = look.cardTc, ts = "none", pad = 0.12, lod = "fine" })
 				table.insert(out, { n = "Glass", s = "Block", u = fu, y = floor + TOP / 2, v = fv, w = if alongU then pane else 0.3, h = TOP, d = if alongU then 0.3 else pane, c = GLASS, m = "Glass", t = 0.55, lod = "near", solid = true })
 				table.insert(out, { n = "Fascia", s = "Block", u = fu, y = floor + TOP + (H - TOP) / 2, v = fv, w = if alongU then D else 0.8, h = H - TOP, d = if alongU then 0.8 else D, c = wall, lod = "near", solid = true })
 				table.insert(out, { n = "Sill", s = "Block", u = fu, y = floor + 0.4, v = fv, w = if alongU then pane else 0.9, h = 0.8, d = if alongU then 0.9 else pane, c = wall, lod = "near", solid = true })

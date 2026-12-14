@@ -516,6 +516,25 @@ local SINK = 0.6
 --   near: the street floor as shops: glass fronts with an open door each, walls between them, an
 --         awning and the business's sign over each door; ledges, piers and roof plant up above
 -- (Inside each shop is client/Interiors', built only right by it.)
+-- A mass's ledges (heights over the frame's street floor, less SINK): one every third floor, on
+-- the floor line between the windows (shared/Facades' rows), up to where they can be told apart
+-- from the street. Each is 1.4 high and stands 0.7 out from the walls.
+local function ledges(m: { number }): { number }
+	local y0, mh = m[1], m[2]
+	local out = {}
+	if m[3] < 12 then
+		return out -- (a spire)
+	end
+	local lo = math.max(y0, Metro.BASE)
+	local _, storey = Facades.fit(y0 + mh - lo)
+	local ly = lo + storey * 3
+	while ly < y0 + mh - 14 and ly < 260 do
+		table.insert(out, ly)
+		ly += storey * 3
+	end
+	return out
+end
+
 local function building(l: Lot, winter: boolean): { Piece }
 	if l.garage then
 		return Garage.pieces(l.w, l.d, SINK + 0.4, l.faces[1], l.seed, winter)
@@ -540,13 +559,8 @@ local function building(l: Lot, winter: boolean): { Piece }
 				table.insert(out, { n = "Pier", s = "Block", u = du + c[1] * (mw / 2 - 1.2), y = SINK + lo + (y0 + mh - lo) / 2, v = dv + c[2] * (md / 2 - 1.2), w = 3.6, h = y0 + mh - lo, d = 3.6, c = trim, lod = "near" })
 			end
 		end
-		-- A ledge every third floor, on the floor line between the windows (shared/Facades' rows).
-		local _, storey = Facades.fit(y0 + mh - lo)
-		local ly = lo + storey * 3
-		while ly < y0 + mh - 14 and ly < 260 do
-			-- (Only up to where they can be told apart from the street.)
+		for _, ly in ledges(m) do
 			table.insert(out, { n = "Ledge", s = "Block", u = du, y = SINK + ly, v = dv, w = mw + 1.4, h = 1.4, d = md + 1.4, c = trim, lod = "near" })
-			ly += storey * 3
 		end
 	end
 	if roof then
@@ -790,7 +804,7 @@ end
 
 -- The alleys between a block's buildings, in the block's frame: { at (across), lo, hi (along),
 -- alongV (it runs along v), gap (its width), left, right (the lots either side: -at, +at) }.
-type Alley = { at: number, lo: number, hi: number, alongV: boolean, gap: number, left: Lot, right: Lot }
+type Alley = { at: number, lo: number, hi: number, alongV: boolean, gap: number, left: Lot, right: Lot, bu: number, bv: number }
 local function alleys(b: Block): { Alley }
 	local out: { Alley } = {}
 	for x = 1, #b.lots do
@@ -804,7 +818,7 @@ local function alleys(b: Block): { Alley }
 				local gap = (qa - qw / 2) - (pa + pw / 2)
 				local lo, hi = math.max(pb - pd / 2, qb - qd / 2), math.min(pb + pd / 2, qb + qd / 2)
 				if gap > 3 and gap < 14 and hi - lo > 30 then
-					table.insert(out, { at = pa + pw / 2 + gap / 2, lo = lo, hi = hi, alongV = alongV, gap = gap, left = p, right = q })
+					table.insert(out, { at = pa + pw / 2 + gap / 2, lo = lo, hi = hi, alongV = alongV, gap = gap, left = p, right = q, bu = b.u, bv = b.v })
 				end
 			end
 		end
@@ -815,8 +829,31 @@ end
 -- A fire escape up a building's side wall into an alley: landings every storey from the first
 -- over the shops, stairs between them, rails, and a drop ladder. (wu, wv): the wall at its
 -- middle; (nu, nv): out from the wall; (au, av): along it.
-local function fireEscape(out: { Piece }, wu: number, wv: number, nu: number, nv: number, floors: number)
+local function fireEscape(out: { Piece }, wu: number, wv: number, nu: number, nv: number, floors: number, lot: Lot)
 	local au, av = -nv, nu
+	-- Raised a little where a landing would cut through one of the building's ledges.
+	local heights = {}
+	for _, m in masses(lot) do
+		for _, ly in ledges(m) do
+			table.insert(heights, ly)
+		end
+	end
+	local lift = 0
+	for k = 0, 16 do
+		lift = k * 0.25
+		local clear = true
+		for f = 1, floors do
+			local y = 0.4 + Metro.BASE + (f - 1) * 13 + lift
+			for _, ly in heights do
+				if math.abs(y - ly) < 0.7 + 0.15 + 0.05 then
+					clear = false
+				end
+			end
+		end
+		if clear then
+			break
+		end
+	end
 	local steel = "#2b2e31"
 	local function at(a: number, n: number): (number, number)
 		return wu + au * a + nu * n, wv + av * a + nv * n
@@ -824,7 +861,7 @@ local function fireEscape(out: { Piece }, wu: number, wv: number, nu: number, nv
 	local ry = math.atan2(-av, au) -- the pieces' x along the wall
 	local L, D = 11, 2.6
 	for f = 1, floors do
-		local y = SINK + 0.4 + Metro.BASE + (f - 1) * 13
+		local y = SINK + 0.4 + Metro.BASE + (f - 1) * 13 + lift
 		local u, v = at(0, D / 2)
 		table.insert(out, { n = "EscapeLanding", s = "Block", u = u, y = y, v = v, w = L, h = 0.3, d = D, ry = ry, c = steel, m = "DiamondPlate", lod = "near" })
 		local ru, rv = at(0, D - 0.1)
@@ -834,17 +871,56 @@ local function fireEscape(out: { Piece }, wu: number, wv: number, nu: number, nv
 			table.insert(out, { n = "EscapePost", s = "Block", u = pu, y = y + 1.5, v = pv, w = 0.16, h = 3, d = 0.16, ry = ry, c = steel, m = "Metal", lod = "fine" })
 		end
 		if f < floors then
-			-- Stairs from this landing up to the next, along the wall.
+			-- Stairs from this landing up to the next, along the wall: two stringers and open
+			-- treads between them.
 			local run = L - 2
 			local len = math.sqrt(run * run + 13 * 13)
-			local su, sv = at(0, D * 0.5)
-			table.insert(out, { n = "EscapeStair", s = "Block", u = su, y = y + 6.5, v = sv, w = len, h = 0.3, d = 1.6, ry = ry, rz = (if f % 2 == 1 then 1 else -1) * math.atan2(13, run), c = steel, m = "DiamondPlate", lod = "fine" })
+			local sgn = if f % 2 == 1 then 1 else -1
+			local tilt = sgn * math.atan2(13, run)
+			for _, n in { D * 0.5 - 0.8, D * 0.5 + 0.8 } do
+				local su, sv = at(0, n)
+				table.insert(out, { n = "EscapeStair", s = "Block", u = su, y = y + 6.5, v = sv, w = len, h = 0.45, d = 0.14, ry = ry, rz = tilt, c = steel, m = "Metal", lod = "fine" })
+			end
+			local STEPS = 9
+			for t = 1, STEPS do
+				local q = t / (STEPS + 1)
+				local tu, tv = at(sgn * (q - 0.5) * run, D * 0.5)
+				table.insert(out, { n = "EscapeTread", s = "Block", u = tu, y = y + q * 13, v = tv, w = 0.9, h = 0.12, d = 1.5, ry = ry, c = steel, m = "DiamondPlate", lod = "fine" })
+			end
 		else
 			-- The drop ladder hangs from the lowest landing's end.
 			local lu, lv = at(L / 2 - 1, D - 0.5)
-			table.insert(out, { n = "EscapeLadder", s = "Block", u = lu, y = SINK + 0.4 + Metro.BASE - 4, v = lv, w = 1.2, h = 8, d = 0.15, ry = ry, c = steel, m = "Metal", lod = "fine" })
+			table.insert(out, { n = "EscapeLadder", s = "Block", u = lu, y = SINK + 0.4 + Metro.BASE + lift - 4, v = lv, w = 1.2, h = 8, d = 0.15, ry = ry, c = steel, m = "Metal", lod = "fine" })
 		end
 	end
+end
+
+-- How many of a fire escape's floors have the lot's wall right behind them: (lu, lv) the wall's
+-- middle from the lot's middle, (nu, nv) out of the wall into the alley. Each floor needs a mass
+-- whose face is on that line, standing over the landing and its rail, wide enough for the landing.
+local function backed(lot: Lot, lu: number, lv: number, nu: number, nv: number, floors: number): number
+	local au, av = -nv, nu
+	local wallN, wallA = lu * nu + lv * nv, lu * au + lv * av
+	local list = masses(lot)
+	local n = 0
+	for f = 1, floors do
+		local y = 0.4 + Metro.BASE + (f - 1) * 13
+		local ok = false
+		for _, m in list do
+			if m[3] >= 12 and m[1] <= y and m[1] + m[2] >= y + 7 then
+				local face = m[5] * nu + m[6] * nv + (if nu ~= 0 then m[3] else m[4]) / 2
+				local mid, half = m[5] * au + m[6] * av, (if au ~= 0 then m[3] else m[4]) / 2
+				if math.abs(face - wallN) < 0.25 and math.abs(wallA - mid) + 5.5 <= half then
+					ok = true
+				end
+			end
+		end
+		if not ok then
+			break
+		end
+		n = f
+	end
+	return n
 end
 
 -- An alley's dressing at its mouth onto the street (end: -1 or 1 along it): a dumpster against
@@ -882,7 +958,12 @@ local function alleyMouth(out: { Piece }, a: Alley, end_: number, seed: number, 
 		local s = if lot == a.left then -1 else 1
 		local wu, wv = at(s * a.gap / 2, 16)
 		local nu, nv = if a.alongV then -s else 0, if a.alongV then 0 else -s
-		fireEscape(out, wu, wv, nu, nv, floors)
+		-- Only as high as a wall stands right at the alley behind it (a tower set back from its
+		-- lot's edge, or stepping in, would leave the landings hanging in the air).
+		floors = backed(lot, wu + a.bu - lot.u, wv + a.bv - lot.v, nu, nv, floors)
+		if floors >= 2 then
+			fireEscape(out, wu, wv, nu, nv, floors, lot)
+		end
 	end
 end
 
@@ -1094,7 +1175,7 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 		end
 		if b.square then
 			-- The city's sign, at the square's corner by the highway's end, facing the way in (-v).
-			local su, sv = -inner + 26, -inner + 26
+			local su, sv = -inner + 27.2, -inner + 27.2 -- (its ends clear of the hedges)
 			table.insert(out, { n = "Sign", s = "Block", u = su, y = SINK + curb + 10, v = sv, w = 60, h = 13, d = 2, ry = math.pi / 4, c = "#1e3a5f", lod = "both", solid = true, text = Metro.NAME })
 		end
 	end
@@ -1321,6 +1402,54 @@ function Metro.spots(season: string?): { Spot }
 	return out
 end
 
+-- ---- The city's outer side ---------------------------------------------------------------------
+-- The outer streets' far side (toward the suburbs) has a sidewalk like every block's: kerb, strip
+-- (lamps and trees), paving to the city ground's edge, then a low granite edging onto the suburbs'
+-- verge (shared/MetroEdge). It stops at the gates' streets and the highway.
+-- Each side: { line (the outer street's middle), out sign, along u?, from, to (along) }.
+local RIM_SIDES = {
+	{ Metro.V0, -1, true, Metro.U0 - Metro.EDGE, Metro.U1 + Metro.EDGE },
+	{ Metro.V1, 1, true, Metro.U0 - Metro.EDGE, Metro.U1 + Metro.EDGE },
+	{ Metro.U0, -1, false, Metro.V0 - Metro.EDGE, Metro.V1 + Metro.EDGE },
+	{ Metro.U1, 1, false, Metro.V0 - Metro.EDGE, Metro.V1 + Metro.EDGE },
+}
+-- A side's stretches between its openings (the gates' streets, the highway): { a0, a1 } along it.
+local function rimStretches(si: number, pad: number): { { number } }
+	local sd = RIM_SIDES[si]
+	local cuts = {}
+	for _, g in Metro.GATES do
+		local alongU = g[3] == 0
+		local out = if alongU then g[4] else g[3]
+		local line = if alongU then (if out < 0 then Metro.V0 else Metro.V1) else (if out < 0 then Metro.U0 else Metro.U1)
+		if alongU == sd[3] and line == sd[1] then
+			table.insert(cuts, if alongU then g[1] else g[2])
+		end
+	end
+	local half = { }
+	for _, c in cuts do
+		table.insert(half, { c - Metro.GATE_HALF - pad, c + Metro.GATE_HALF + pad })
+	end
+	if si == 1 then
+		table.insert(half, { -Metro.HIGHWAY_HALF - 2 - pad, Metro.HIGHWAY_HALF + 2 + pad })
+	end
+	table.sort(half, function(a, b)
+		return a[1] < b[1]
+	end)
+	local out, at = {}, sd[4]
+	for _, h in half do
+		if h[1] > at then
+			table.insert(out, { at, h[1] })
+		end
+		at = math.max(at, h[2])
+	end
+	if sd[5] > at then
+		table.insert(out, { at, sd[5] })
+	end
+	return out
+end
+Metro.RIM_SIDES = RIM_SIDES
+Metro.rimStretches = rimStretches
+
 -- The game's own models along the streets and in the parks (client/CityProps), in world space:
 -- { name, x, y (its foot), z, yaw, seed, scale, reach }.
 function Metro.props(): { { [string]: any } }
@@ -1334,6 +1463,42 @@ function Metro.props(): { { [string]: any } }
 				for _, c in Garage.cars(l.w, l.d, l.faces[1], l.seed) do
 					table.insert(list, { name = "car", u = l.u + c[1], v = l.v + c[2], y = 0.4 + c[3], turn = c[4], seed = c[5], scale = 1, reach = 320 })
 				end
+			end
+		end
+	end
+	-- Along the outer streets' far sidewalk (see RIM_SIDES): a lamp every third slot, street trees
+	-- in grates between, now and then a bin or a hydrant.
+	for si, sd in RIM_SIDES do
+		for _, st in rimStretches(si, 10) do
+			local k = 0
+			-- (From past the side streets' corners, on the strip, every 28 studs.)
+			local a = math.max(st[1], (if sd[3] then Metro.U0 else Metro.V0) + KERB + 16) + 6
+			local last = math.min(st[2], (if sd[3] then Metro.U1 else Metro.V1) - KERB - 16) - 6
+			while a <= last do
+				k += 1
+				local off = sd[1] + sd[2] * (SIDEWALK - 4)
+				local u, v = if sd[3] then a else off, if sd[3] then off else a
+				-- (Facing the street: back toward the city.)
+				local toStreet = if sd[3] then (if sd[2] < 0 then math.pi else 0) else (if sd[2] < 0 then -HALF_PI else HALF_PI)
+				local seed = si * 7919 + math.floor(a)
+				-- (Not where a side street meets the outer one, across from its mouth.)
+				local mouth = math.huge
+				for _, l in if sd[3] then Metro.U_LINES else Metro.V_LINES do
+					mouth = math.min(mouth, math.abs(a - l))
+				end
+				if mouth < KERB + 6 then
+					a += 28
+					continue
+				end
+				if k % 3 == 1 then
+					table.insert(list, { name = "prop:lamp", u = u, v = v, y = SINK + CURB, turn = toStreet, seed = seed, scale = 1, reach = 320 })
+				elseif hash(seed, 41) < 0.78 then
+					table.insert(list, { name = if hash(seed, 42) < 0.25 then "pine@1" else "tree@1", u = u, v = v, y = SINK + CURB, turn = hash(seed, 43) * math.pi * 2, seed = seed, scale = 0.9 + 0.35 * hash(seed, 44), reach = 700 })
+				else
+					local r = hash(seed, 45)
+					table.insert(list, { name = if r < 0.5 then "prop:bin" else "prop:hydrant", u = u, v = v, y = SINK + CURB, turn = toStreet, seed = seed, scale = 1, reach = 320 })
+				end
+				a += 28
 			end
 		end
 	end
@@ -1365,6 +1530,44 @@ function Metro.fixed(season: string?): { Piece }
 	for a = 0, nu - 1 do
 		for b = 0, nv - 1 do
 			put({ n = "Street", s = "Block", y = Metro.Y - 2, w = su, h = 4, d = sv, c = if winter then "#4a5056" else "#3d4247", m = "Asphalt", solid = true }, u0 + (a + 0.5) * su, v0 + (b + 0.5) * sv)
+		end
+	end
+	-- The outer streets' far sidewalk (see RIM_SIDES), its bands side by side out from the kerb.
+	do
+		local pv = PAVING.mixed
+		local function look(t: { string }): (string, string)
+			return if winter then t[2] else t[1], t[3]
+		end
+		local kc, km = look(pv.kerb)
+		local sc, sm = look(pv.strip)
+		local pc, pm = look(pv.paving)
+		local bands = {
+			{ "Kerb", KERB, KERB + 1.2, CURB, kc, km },
+			{ "Bricks", KERB + 1.2, KERB + 7.5, CURB, sc, sm },
+			{ "Paving", KERB + 7.5, Metro.EDGE - 0.8, CURB, pc, pm },
+			{ "Edging", Metro.EDGE - 0.8, Metro.EDGE, CURB + 0.5, if winter then "#c2c5c7" else "#a8a39b", "Granite" },
+		}
+		for si, sd in RIM_SIDES do
+			for _, st in rimStretches(si, 0) do
+				local a0, a1 = st[1], st[2]
+				-- (Not across the side streets' own sidewalks at the corners: those run on out.)
+				local len = a1 - a0
+				local n = math.ceil(len / 2000)
+				for k = 0, n - 1 do
+					local b0 = a0 + len * k / n
+					local b1 = a0 + len * (k + 1) / n
+					for _, bd in bands do
+						local mid = sd[1] + sd[2] * (bd[2] + bd[3]) / 2
+						local wide = bd[3] - bd[2]
+						local p = { n = bd[1], s = "Block", y = Metro.Y + SINK + bd[4] / 2, w = if sd[3] then b1 - b0 else wide, h = bd[4], d = if sd[3] then wide else b1 - b0, c = bd[5], m = bd[6], solid = true }
+						if sd[3] then
+							put(p, (b0 + b1) / 2, mid)
+						else
+							put(p, mid, (b0 + b1) / 2)
+						end
+					end
+				end
+			end
 		end
 	end
 	-- Invisible walls round it, open where the highway comes in.

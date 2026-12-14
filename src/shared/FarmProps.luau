@@ -36,6 +36,10 @@ export type Piece = {
 	shadow: boolean?,
 	a: number?, -- an animal's piece: its index in FarmProps.cell's animals
 	flap: number?, -- a bird's wing: which side
+	-- s = "Model": one of the towns' own trees (client/TownTrees builds it), "pine" or "oak", sc
+	-- times the towns' size, its foot at (u, y, v) turned ry; w, h, d are about its size.
+	tree: string?,
+	sc: number?,
 }
 
 local function hash(a: number, b: number): number
@@ -699,7 +703,8 @@ local function tractorModel(seed: number): { Piece }
 	add(o, "Seat", "Block", 0, 7.0, 3.75, 1.8, 1.8, 0.4, BLACK, { m = "Leather", rx = 0.15 })
 	add(o, "Column", "Block", 0, 6.7, 1.0, 0.25, 1.9, 0.25, BLACK, { rx = 0.5 })
 	add(o, "Wheel", "Cylinder", 0, 7.6, 1.45, 0.15, 1.6, 1.6, BLACK, { ry = HALF_PI, rz = -1.0 })
-	-- Hitch at the back.
+	-- Hitch at the back, on a drawbar from the frame's end.
+	add(o, "Drawbar", "Block", 0, 2.7, 4.3, 0.6, 0.45, 1.8, STEEL, { m = "Metal" })
 	add(o, "Hitch", "Block", 0, 2.7, 5.8, 1.6, 0.6, 1.4, STEEL, { m = "Metal" })
 	return o
 end
@@ -901,22 +906,26 @@ local function birdModel(): { Piece }
 	return o
 end
 
--- A leafy tree: a trunk and a crown of three overlapping puffs (fruit dotted on an orchard's).
+-- One of the towns' own trees (client/TownTrees: the pine's layered boughs or the oak's, round a
+-- real trunk, snow on the branches in winter), height studs tall, its foot at (u, y, v). It was a
+-- ball on a stick or a stack of flat discs, which read as placeholders beside the towns' trees.
+local TREE_H = { pine = 17.5, oak = 17.6 }
+local function townTree(out: { Piece }, kind: string, u: number, y: number, v: number, height: number, turn: number, lod: string)
+	local sc = height / TREE_H[kind]
+	table.insert(out, { n = "Tree", s = "Model", tree = kind, u = u, y = y, v = v, sc = sc, ry = turn, w = 13 * sc, h = height, d = 13 * sc, c = if kind == "pine" then PINE else "#4f8a33", lod = lod, solid = true })
+end
+
+-- A leafy tree, about 1.5 size tall (fruit dotted round an orchard's crown, but not in winter).
 local function tree(out: { Piece }, u: number, v: number, size: number, winter: boolean, fruit: boolean, seed: number?)
-	table.insert(out, { n = "Trunk", s = "Cylinder", u = u, y = size * 0.45, v = v, w = size * 0.9, h = size * 0.16, d = size * 0.16, rz = HALF_PI, c = "#6d4c41", m = "Wood", lod = "near", solid = true })
-	local leaf = if winter then "#e3eaee" elseif fruit then "#5b9a3c" else "#4f8a33"
-	local lm = if winter then "Snow" else "Grass"
-	table.insert(out, { n = "Leaves", s = "Ball", u = u, y = size * 1.05, v = v, w = size * 0.9, h = size * 0.9, d = size * 0.9, c = leaf, m = lm, lod = "near" })
 	local turn = hash(seed or math.floor(u * 7 + v), 3) * math.pi * 2
-	for k = 0, 1 do
-		local a = turn + k * 2.4
-		add(out, "Leaves", "Ball", u + math.cos(a) * size * 0.3, size * (0.9 + k * 0.12), v + math.sin(a) * size * 0.3, size * 0.62, size * 0.62, size * 0.62, if k == 0 and not winter then "#5f9a3a" else leaf, { m = lm })
-	end
-	add(out, "Branch", "Block", u, size * 0.82, v, size * 0.08, size * 0.3, size * 0.08, "#6d4c41", { m = "Wood", rz = 0.6 })
+	local height = size * 1.5
+	townTree(out, "oak", u, 0, v, height, turn, "near")
 	if fruit and not winter then
+		-- (On the crown's surface: tree@1's leaves are a ball about 0.35 its height across, its
+		-- middle about 0.62 its height up.)
 		for k = 0, 3 do
 			local a = turn + k * 1.6
-			add(out, "Apple", "Ball", u + math.cos(a) * size * 0.42, size * (0.95 + (k % 2) * 0.15), v + math.sin(a) * size * 0.42, 0.9, 0.9, 0.9, "#d32f2f")
+			add(out, "Apple", "Ball", u + math.cos(a) * height * 0.3, height * (0.58 + (k % 2) * 0.08), v + math.sin(a) * height * 0.3, 0.9, 0.9, 0.9, "#d32f2f")
 		end
 	end
 end
@@ -943,14 +952,16 @@ local function windmill(out: { Piece }, u: number, v: number, seed: number)
 	end
 	table.insert(out, { n = "Cap", s = "Wedge", u = u, y = H + 2.5, v = v - 2, w = 9, h = 5, d = 4, c = "#b23a2e", m = "WoodPlanks", lod = "both" })
 	table.insert(out, { n = "Cap", s = "Wedge", u = u, y = H + 2.5, v = v + 2, w = 9, h = 5, d = 4, ry = math.pi, c = "#b23a2e", m = "WoodPlanks", lod = "both" })
-	add(out, "Axle", "Cylinder", u, H - 3, v - 5.4, 3.8, 1.2, 1.2, "#424242", { ry = HALF_PI, m = "Metal" })
-	add(out, "Hub", "Ball", u, H - 3, v - 7.3, 2.4, 2.4, 2.4, "#424242", { m = "Metal" })
+	-- (Axle, hub and sail cloth show from mid range too: spars alone read as a bare X floating
+	-- in front of the tower.)
+	add(out, "Axle", "Cylinder", u, H - 3, v - 5.4, 3.8, 1.2, 1.2, "#424242", { ry = HALF_PI, m = "Metal", lod = "both" })
+	add(out, "Hub", "Ball", u, H - 3, v - 7.3, 2.4, 2.4, 2.4, "#424242", { m = "Metal", lod = "both" })
 	-- The sails: each a spar from the hub with a latticed sail along one side of it.
 	local speed = 0.12 + 0.1 * hash(seed, 40)
 	for k = 0, 3 do
 		local rz = k * HALF_PI
 		table.insert(out, { n = "Spar", s = "Block", u = u, y = H - 3, v = v - 7.2, w = 0.8, h = 18, d = 0.5, rz = rz, su = 0, sy = 9, c = "#5d4037", m = "Wood", lod = "both", spin = speed })
-		table.insert(out, { n = "Sail", s = "Block", u = u, y = H - 3, v = v - 7.4, w = 3.4, h = 14, d = 0.15, rz = rz, su = 2.1, sy = 10.5, c = "#f3ead8", m = "Fabric", lod = "near", spin = speed })
+		table.insert(out, { n = "Sail", s = "Block", u = u, y = H - 3, v = v - 7.4, w = 3.4, h = 14, d = 0.15, rz = rz, su = 2.1, sy = 10.5, c = "#f3ead8", m = "Fabric", lod = "both", spin = speed })
 		for _, sy in { 6, 10.5, 15 } do
 			table.insert(out, { n = "Lath", s = "Block", u = u, y = H - 3, v = v - 7.52, w = 3.6, h = 0.25, d = 0.12, rz = rz, su = 2.1, sy = sy, c = "#5d4037", m = "Wood", lod = "near", spin = speed })
 		end
@@ -989,18 +1000,10 @@ local function scarecrowAt(out: { Piece }, u: number, v: number, shirt: string, 
 	put(out, m, u, y, v, 0)
 end
 
--- A tiered pine: trunk and three shrinking discs (snow on the top one in winter). lodCrown: how
--- far off its crown shows.
+-- A pine, about 1.2 size tall, its foot at (u, y, v). lodCrown: how far off it shows ("both":
+-- from mid range too, as a lite copy).
 local function pineAt(out: { Piece }, u: number, y: number, v: number, size: number, winter: boolean, lodCrown: string)
-	-- (Its trunk shows as far as its crown does, so a crown seen from mid range never floats.)
-	table.insert(out, { n = "Trunk", s = "Cylinder", u = u, y = y + size * 0.3, v = v, w = size * 0.6, h = size * 0.12, d = size * 0.12, rz = HALF_PI, c = "#5d4037", m = "Wood", lod = if lodCrown == "both" then "both" else "near", solid = true })
-	-- Four thin tiers, each narrower: a fir's layered boughs.
-	for k = 0, 3 do
-		local r = size * (0.8 - k * 0.17)
-		local top = winter and k == 3
-		table.insert(out, { n = "Needles", s = "Cylinder", u = u, y = y + size * (0.42 + k * 0.2), v = v, w = size * 0.16, h = r, d = r, rz = HALF_PI, c = if top then SNOW else (if k % 2 == 0 then PINE else "#386b43"), m = if top then "Snow" else "Grass", lod = if k == 0 then lodCrown else "near" })
-	end
-	table.insert(out, { n = "Tip", s = "Block", u = u, y = y + size * 1.12, v = v, w = size * 0.1, h = size * 0.16, d = size * 0.1, c = if winter then SNOW else PINE, lod = "near" })
+	townTree(out, "pine", u, y, v, size * 1.2, hash(math.floor(u * 7 + v * 3), 9) * math.pi * 2, if lodCrown == "both" then "both" else "near")
 end
 
 -- A sign arch over the drive where it meets the yard (v = -60), the farm's name on it.
@@ -1173,25 +1176,12 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 		end
 		return s.h
 	end
-	-- Two more puffs round a leafy crown, up close.
-	local function puffs(x: number, y: number, z: number, size: number, leaf: string, salt: number)
-		local turn = hash(salt, 6) * math.pi * 2
-		for k = 0, 1 do
-			local a = turn + k * 2.4
-			local r = size * 0.62
-			table.insert(out, { n = "Puff", s = "Ball", u = x + math.cos(a) * size * 0.3, y = y + size * (0.88 + k * 0.12), v = z + math.sin(a) * size * 0.3, w = r, h = r, d = r, c = if k == 0 and not winter then "#5f9a3a" else leaf, m = if winter then "Snow" else "Grass", lod = "fine" })
-		end
-	end
 	local function oak(x: number, z: number, size: number, salt: number)
 		local y = ground(x, z, size * 0.5)
 		if not y then
 			return
 		end
-		local leaf = if winter then "#e3eaee" elseif hash(salt, 5) < 0.5 then "#4f8a33" else "#5f9a3a"
-		-- (The trunk shows as far as the leaves do: a crown seen from mid range never floats.)
-		table.insert(out, { n = "Trunk", s = "Cylinder", u = x, y = y + size * 0.4, v = z, w = size * 0.9, h = size * 0.16, d = size * 0.16, rz = HALF_PI, c = "#6d4c41", m = "Wood", lod = "both", solid = true })
-		table.insert(out, { n = "Leaves", s = "Ball", u = x, y = y + size, v = z, w = size * 0.9, h = size * 0.9, d = size * 0.9, c = leaf, m = if winter then "Snow" else "Grass", lod = "both" })
-		puffs(x, y, z, size, leaf, salt)
+		townTree(out, "oak", x, y, z, size * 1.45, hash(salt, 6) * math.pi * 2, "both")
 	end
 	local function bush(x: number, z: number, size: number)
 		local y = ground(x, z, 2)
@@ -1252,10 +1242,7 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 		if hash(salt, 4) < 0.55 then
 			pineAt(out, x, y, z, size * 1.5, winter, "both")
 		else
-			local leaf = if winter then "#e3eaee" elseif hash(salt, 5) < 0.5 then "#4f8a33" else "#5f9a3a"
-			table.insert(out, { n = "Trunk", s = "Cylinder", u = x, y = y + size * 0.4, v = z, w = size * 0.9, h = size * 0.16, d = size * 0.16, rz = HALF_PI, c = "#6d4c41", m = "Wood", lod = "both", solid = true })
-			table.insert(out, { n = "Leaves", s = "Ball", u = x, y = y + size, v = z, w = size * 0.9, h = size * 0.9, d = size * 0.9, c = leaf, m = if winter then "Snow" else "Grass", lod = "both" })
-			puffs(x, y, z, size, leaf, salt)
+			townTree(out, "oak", x, y, z, size * 1.45, hash(salt, 6) * math.pi * 2, "both")
 		end
 	end
 	local midM = math.max(math.abs(x0 + C / 2), math.abs(z0 + C / 2))

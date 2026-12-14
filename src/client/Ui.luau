@@ -229,6 +229,9 @@ function Ui.centreText(l: TextLabel)
 	local k = 0
 	if not l.TextScaled and l.TextSize >= Ui.TITLE_MIN and l.TextYAlignment == Enum.TextYAlignment.Center and string.find(l.Text, "[%w%p]") then
 		k = math.floor(l.TextSize * Ui.LIFT + 0.5)
+	elseif not string.find(l.Text, "[%w%p]") then
+		-- An emoji icon in a tile (Ui.emojiIcon): its glyph sits a little high, so it's moved down.
+		k = l:GetAttribute("EmojiLift") or 0
 	end
 	liftOne(l, k)
 	local face = l:FindFirstChild("Face")
@@ -252,6 +255,19 @@ function Ui.pad(l: TextLabel, left: number?, right: number?)
 			(p :: UIPadding).PaddingRight = UDim.new(0, right or 0)
 		end
 	end
+end
+
+-- An emoji drawn as a tile's icon, centred in the tile. Roblox draws emoji glyphs above the middle
+-- of their box: measured on the live game (2026-12-14, Kegan: "make sure icons are centered"), the
+-- top-right keys' 24px emoji sat 1.5px high and Warp's 32px 🌀 3.5px. A "Lift" padding moves the
+-- glyph down by `lift` pixels (default: Ui.EMOJI_LIFT of its size), and the box stays put, so a
+-- label that turns (Warp's swirl) still turns round the glyph's middle.
+Ui.EMOJI_LIFT = 0.06
+function Ui.emojiIcon(props: { [string]: any }, lift: number?): TextLabel
+	local l = Ui.text(props)
+	l:SetAttribute("EmojiLift", lift or math.floor(l.TextSize * Ui.EMOJI_LIFT + 0.5))
+	Ui.centreText(l)
+	return l
 end
 
 -- Sets a label's text, and its letters' too when it's shadowed. Skips unchanged text so the
@@ -946,7 +962,7 @@ function Ui.hudTile(row: Instance, name: string, order: number, icon: string?, o
 	local _, face = Ui.button({ Name = `{name}Button`, Position = UDim2.fromOffset(2.5, 5.5), Size = UDim2.fromOffset(t, t), Parent = slot }, "white", onClick, { radius = 12, stroke = 2.5, drop = 3, split = 0.5, flat = true })
 	local label: TextLabel? = nil
 	if icon then
-		label = Ui.text({ Name = "Icon", Text = icon, TextSize = 24, Size = UDim2.fromScale(1, 1), Parent = face })
+		label = Ui.emojiIcon({ Name = "Icon", Text = icon, TextSize = 24, Size = UDim2.fromScale(1, 1), Parent = face })
 	end
 	return slot, face :: TextButton, label
 end

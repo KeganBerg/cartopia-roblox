@@ -26,9 +26,37 @@ local function signal()
 	function s:Wait() end
 	return s
 end
+-- Frame events (RunService Heartbeat/RenderStepped/Stepped) never fire either, but what connects
+-- to them is kept in Emu.frames ({ fn, on, tag }), so a harness can step frames itself
+-- (tools/perf/citycensus.luau). Emu.frameTag names whoever connects next.
+Emu.frames = {}
+Emu.frameTag = "?"
+local function frameSignal()
+	local s = {}
+	function s:Connect(fn)
+		local c = { fn = fn, on = true, tag = Emu.frameTag }
+		table.insert(Emu.frames, c)
+		return {
+			Connected = true,
+			Disconnect = function()
+				c.on = false
+			end,
+		}
+	end
+	function s:Once(fn)
+		return s:Connect(fn)
+	end
+	function s:Wait() end
+	return s
+end
+for _, ev in { "Stepped", "PreRender", "PreSimulation", "PostSimulation" } do
+	pcall(roblox.implementProperty, "RunService", ev, function()
+		return frameSignal()
+	end)
+end
 for _, pair in { { "ClickDetector", "MouseClick" }, { "GuiButton", "Activated" }, { "Instance", "Destroying" }, { "BindableEvent", "Event" }, { "RemoteEvent", "OnClientEvent" }, { "RemoteEvent", "OnServerEvent" }, { "RunService", "RenderStepped" }, { "RunService", "Heartbeat" }, { "GuiButton", "MouseButton1Down" }, { "GuiButton", "MouseButton1Up" }, { "GuiObject", "MouseEnter" }, { "GuiObject", "MouseLeave" }, { "GuiObject", "InputBegan" }, { "GuiObject", "InputEnded" }, { "GuiObject", "InputChanged" }, { "TextBox", "FocusLost" }, { "UserInputService", "InputBegan" }, { "UserInputService", "InputChanged" }, { "UserInputService", "InputEnded" }, { "Player", "CharacterAdded" }, { "Players", "PlayerAdded" }, { "Players", "PlayerRemoving" }, { "Instance", "ChildAdded" }, { "Instance", "DescendantAdded" }, { "ProximityPrompt", "Triggered" } } do
 	pcall(roblox.implementProperty, pair[1], pair[2], function()
-		return signal()
+		return if pair[1] == "RunService" then frameSignal() else signal()
 	end)
 end
 
@@ -65,6 +93,10 @@ end)
 -- Property change signals never fire here either.
 -- A BindableEvent fired with nobody listening in a preview: nothing happens.
 pcall(roblox.implementMethod, "BindableEvent", "Fire", function() end)
+-- (client/WorldLife reads the server clock each frame.)
+pcall(roblox.implementMethod, "Workspace", "GetServerTimeNow", function()
+	return os.clock()
+end)
 pcall(roblox.implementMethod, "Instance", "GetPropertyChangedSignal", function()
 	return signal()
 end)

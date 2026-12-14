@@ -48,7 +48,12 @@ const HORIZON_SHADE = 20
 // colours (export.test.tsx snaps each facet to one): kept exactly, and not drawn together with
 // the far land's (rounded to 20 steps, its greys took on the far mountains' pink).
 const LANDSCAPE = 'horizon:landscape'
-const ownShade = (owner) => (owner === LANDSCAPE ? 1 : HORIZON_SHADE)
+// Its trees (horizon:landtrees): their own few colours too, merged per TREE_CHUNK-stud square
+// (each square's trees come as one mesh, export.test.tsx landfarMesh), never into the far land's
+// backing, so client/Horizon can hide the squares near the camera, where the real trees stand.
+const LANDTREES = 'horizon:landtrees'
+const TREE_CHUNK = 700
+const ownShade = (owner) => (owner === LANDSCAPE || owner === LANDTREES ? 1 : HORIZON_SHADE)
 // Then its looks are drawn together: each look takes the colour of the most-used look within this
 // distance (RGB, of 255) of it. Every look is a mesh per patch, so fewer looks are far fewer parts
 // (5,249 to about 1,900), and the land's main colours, the most used, stay exactly as they were.
@@ -726,7 +731,8 @@ export function convert(data) {
   function mergeScenery(parts, owner) {
     const out = []
     const groups = new Map()
-    const horizon = owner.startsWith('horizon:')
+    // (The far trees are horizon pieces, but whole meshes a square each: no patches, no backing.)
+    const horizon = owner.startsWith('horizon:') && owner !== LANDTREES
     const near = horizon && owner !== LANDSCAPE ? nearLooks(parts) : null
     for (const p of parts) {
       if (p[0] !== 'm') {
@@ -739,7 +745,7 @@ export function convert(data) {
       const q = '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(l.color.slice(i, i + 2), 16) / shade) * shade).toString(16).padStart(2, '0')).join('')
       const look = lookIds.get(JSON.stringify({ ...l, color: q })) ?? (looks.push({ ...l, color: q }), lookIds.set(JSON.stringify({ ...l, color: q }), looks.length), looks.length)
       p[11] = near?.get(look) ?? look
-      const chunk = owner.startsWith('horizon:') ? HORIZON_CHUNK : MERGE_CHUNK
+      const chunk = owner === LANDTREES ? TREE_CHUNK : owner.startsWith('horizon:') ? HORIZON_CHUNK : MERGE_CHUNK
       const k = `${Math.floor(p[1] / chunk)},${Math.floor(p[3] / chunk)}/${look}`
       if (!groups.has(k)) groups.set(k, [])
       groups.get(k).push(p)
