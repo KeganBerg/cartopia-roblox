@@ -652,6 +652,8 @@ local function step(dt: number)
 		if sink > 40 then
 			for _, b in bits do
 				b.part.Transparency = 1
+				-- (His solid middle goes with him: no invisible wall where he stood.)
+				b.part.CanCollide = false
 			end
 		end
 	end
@@ -674,7 +676,11 @@ local function step(dt: number)
 				pad.back -= dt
 				if pad.back <= 0 then
 					for _, b in pad.bomb do
-						b.Transparency = if b.Name == "Band" then 0 else 0
+						b.Transparency = 0
+						local sparks = b:FindFirstChildOfClass("ParticleEmitter")
+						if sparks then
+							sparks.Enabled = true
+						end
 					end
 					pad.ring.Transparency = 0.35
 				end
@@ -687,6 +693,10 @@ local function step(dt: number)
 					pad.ring.Transparency = 0.85
 					for _, b in pad.bomb do
 						b.Transparency = 1
+						local sparks = b:FindFirstChildOfClass("ParticleEmitter")
+						if sparks then
+							sparks.Enabled = false
+						end
 					end
 					local list = bomb(root :: Folder, CFrame.new(pad.at))
 					table.insert(flying, { parts = list, from = pad.at + Vector3.new(0, 3, 0), to = (joeAt * CFrame.new(0, 13, 0)).Position, t = 0, len = Joe.BOMB_FLIGHT, kind = "bomb" })
@@ -788,8 +798,12 @@ function RatJoe.build(f: Folder, helpers: any)
 	if beaten then
 		for _, b in bits do
 			b.part.Transparency = 1
+			b.part.CanCollide = false
 		end
 		fleeing = 99
+	else
+		-- Stood on his heap at once (the parts start at the world's middle until posed).
+		pose(os.clock(), 0)
 	end
 	if not gui then
 		screen()

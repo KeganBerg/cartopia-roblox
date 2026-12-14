@@ -152,6 +152,28 @@ return function(test)
 		assert(g.y > Metro.Y, "the drain isn't on the lawn")
 	end)
 
+	test("sewer quest: a pay that can't go in never saves the quest as done", function()
+		local q = Quests.byId.sewer
+		local saved = {}
+		local store = {
+			GetAsync = function(_, k) return saved[k] end,
+			UpdateAsync = function(_, k, fn) saved[k] = fn(saved[k]) end,
+		}
+		local open = false
+		local sq = Server.new(store, function() return open end)
+		sq:load(7)
+		for _, st in q.steps do
+			sq:touch(7, st.x, st.z, (st.band[1] + st.band[2]) / 2)
+		end
+		local kept = saved.u_7 and saved.u_7.p.sewer or 0
+		assert(kept < Quests.DONE, `saved as done before paying: {kept}`)
+		assert(sq.progress[7].sewer == #q.steps, `not one step short: {sq.progress[7].sewer}`)
+		open = true
+		local last = q.steps[#q.steps]
+		sq:touch(7, last.x, last.z, (last.band[1] + last.band[2]) / 2)
+		assert(sq.progress[7].sewer == Quests.DONE and saved.u_7.p.sewer == Quests.DONE, "not done once paid")
+	end)
+
 	test("rat joe: six hits, faster every two, bags hit near where they land", function()
 		assert(RatJoe.HITS == 6)
 		local a, b, c = RatJoe.phase(0), RatJoe.phase(2), RatJoe.phase(4)
