@@ -132,7 +132,8 @@ function StreetKit.shelter(out: { Piece }, u: number, v: number, y: number, turn
 		table.insert(out, p)
 	end
 	local L, steel = StreetKit.SHELTER_LEN, "#2f3438"
-	local back, front = -0.8, 3.4
+	-- (Back 0.8 out from the furniture line: clear of the shops' awnings over the sidewalk.)
+	local back, front = 0.8, 3.6
 	local mid = (back + front) / 2
 	put({ n = "ShelterRoof", s = "Block", y = y + 8.6, w = L + 0.6, h = 0.35, d = front - back + 1, c = steel, m = "Metal" }, 0, mid + 0.3)
 	put({ n = "ShelterRoofGlass", s = "Block", y = y + 8.36, w = L - 0.4, h = 0.12, d = front - back - 0.2, c = "#b9d3e0", m = "Glass", t = 0.4, lod = "fine" }, 0, mid + 0.3)
