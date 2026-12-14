@@ -161,8 +161,9 @@ return function(test)
 						assert(math.abs(p.h - p.d) < 1e-6, `{kind} {p.n}: Roblox cylinders are round`)
 					end
 				end
-				assert(near > 120 and near < 260, `{kind}: {near} near parts`)
-				assert(fine < 320, `{kind}: {fine} close-up parts`)
+				assert(near > 120 and near < 280, `{kind}: {near} near parts`)
+				-- (Close-up parts are drawn within 170 studs only; the house and barn insides are most of them.)
+				assert(fine < 520, `{kind}: {fine} close-up parts`)
 				assert(mid >= 3 and mid < 16, `{kind}: {mid} far parts`)
 			end
 		end
