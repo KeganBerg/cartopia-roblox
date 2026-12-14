@@ -9,8 +9,8 @@
 --     player's "IceCave" attribute says (what they have, what's lit, the wall broken or not);
 --   - the cave's own light while inside (DayNight's indoor light: no sun under the mountain);
 --   - the Nordvik Wraith frozen in its block of ice in the vault (for show);
---   - the Abyss's parkour run (Cave.HOPS): fall into the void and you die, coming back at the start
---     or at the checkpoint once reached; cracked slabs shake and drop away when stood on, coming
+--   - the Abyss's parkour run (Cave.HOPS): fall into the void (or the Gallery's chasm) and the
+--     screen drops to black, putting you back at the start or the checkpoint once reached; cracked slabs shake and drop away when stood on, coming
 --     back after a few seconds; an ice tunnel (E) from the finish back to the start.
 --   Phones and low graphics leave out the extra detail (pieces marked fine).
 
@@ -108,8 +108,10 @@ local function make(p: any): BasePart
 	end
 	if p.light then
 		local l = Instance.new("PointLight")
-		l.Range = p.light.range
-		l.Brightness = p.light.brightness
+		-- (Softer than the numbers say: under the mountain the ice and snow throw a lot back, and
+		-- at full strength the rooms washed out on Kegan's PC.)
+		l.Range = p.light.range * 0.85
+		l.Brightness = p.light.brightness * 0.5
 		l.Color = Color3.fromHex(p.light.colour)
 		l.Shadows = false
 		l.Parent = part
@@ -119,11 +121,11 @@ end
 
 -- The cave's light: cold, dim blue, the crystals and lamps doing the lighting.
 local INDOOR = {
-	ambient = Color3.fromHex("#4d6f92"),
+	ambient = Color3.fromHex("#3d5a78"),
 	brightness = 0,
-	exposure = 0.1,
-	bloom = 0.55,
-	threshold = 1.05,
+	exposure = -0.35,
+	bloom = 0.3,
+	threshold = 1.6,
 	saturation = 0.12,
 	contrast = 0.06,
 	fog = Color3.fromHex("#0b2236"),
@@ -155,7 +157,7 @@ local function sfx(name: string)
 end
 
 -- A frosty white flash over the screen while the player steps through.
-local function flash(): Frame?
+local function flash(colour: string?, fade: number?): Frame?
 	local pg = player:FindFirstChild("PlayerGui")
 	if not pg then
 		return nil
@@ -167,12 +169,12 @@ local function flash(): Frame?
 	gui.ResetOnSpawn = false
 	local f = Instance.new("Frame")
 	f.Size = UDim2.fromScale(1, 1)
-	f.BackgroundColor3 = Color3.fromHex("#e6f7ff")
+	f.BackgroundColor3 = Color3.fromHex(colour or "#e6f7ff")
 	f.BackgroundTransparency = 1
 	f.BorderSizePixel = 0
 	f.Parent = gui
 	gui.Parent = pg
-	TweenService:Create(f, TweenInfo.new(0.35, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { BackgroundTransparency = 0 }):Play()
+	TweenService:Create(f, TweenInfo.new(fade or 0.35, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { BackgroundTransparency = 0 }):Play()
 	return f
 end
 local function unflash(f: Frame?)
@@ -235,7 +237,6 @@ function IceCave.start()
 		local crumbles: { [number]: { t: number, parts: { { part: BasePart, cf: CFrame, t: number, solid: boolean } } } } = {}
 		local checkpoint = false
 		local dying = false
-		local respawnTo: CFrame? = nil
 		local prompts: { [string]: ProximityPrompt } = {}
 		local car: Model? = nil
 		local indoor = false
@@ -494,7 +495,7 @@ function IceCave.start()
 			local up = p.Y - h.y
 			return math.abs(lx) < h.w / 2 + margin and math.abs(lz) < h.d / 2 + margin and up > 0 and up < 5.5
 		end
-		local SHAKE, FALL, BACK = 0.6, 1.1, 4 -- a cracked slab: shakes, drops, comes back (seconds)
+		local SHAKE, FALL, BACK = 1, 1.5, 4 -- a cracked slab: shakes, drops, comes back (seconds)
 		local function crumble(i: number, dt: number)
 			local c = crumbles[i]
 			if not c then
@@ -548,13 +549,27 @@ function IceCave.start()
 			end
 			local p = root.Position
 			-- Into the void: you die (Kegan's rule), and come back at the start or the checkpoint.
-			if Cave.inVoid(p.X, p.Y, p.Z) then
+			local void = Cave.voidAt(p.X, p.Y, p.Z)
+			if void then
+				-- Lost in the void: the screen drops to black and you're back on the start, the
+				-- checkpoint, or the Gallery floor at once (Kegan: no trip to the town and back).
 				dying = true
-				local to = if checkpoint then Cave.CHECKPOINT else Cave.VOID_START
-				respawnTo = CFrame.new(to.x, to.y, to.z) * CFrame.Angles(0, to.yaw, 0)
-				toast(if checkpoint then "Lost in the void! ☠ Back to the checkpoint..." else "Lost in the void! ☠ Back to the start...")
+				local to = if void == "chasm" then Cave.CHASM_BACK elseif checkpoint then Cave.CHECKPOINT else Cave.VOID_START
+				local back = CFrame.new(to.x, to.y, to.z) * CFrame.Angles(0, to.yaw, 0)
 				sfx("error")
-				humanoid.Health = 0
+				task.spawn(function()
+					local f = flash("#000000", 0.2)
+					task.wait(0.25)
+					if character and character.Parent then
+						character:PivotTo(back)
+						root.AssemblyLinearVelocity = Vector3.zero
+						root.AssemblyAngularVelocity = Vector3.zero
+					end
+					toast(if void == "chasm" then "Lost in the void! ☠" elseif checkpoint then "Lost in the void! ☠ Back to the checkpoint" else "Lost in the void! ☠ Back to the start")
+					task.wait(0.3)
+					unflash(f)
+					dying = false
+				end)
 				return
 			end
 			for i, h in Cave.HOPS do
@@ -567,34 +582,9 @@ function IceCave.start()
 				end
 			end
 		end)
-		-- After dying in the void: the new avatar goes straight back to the run (once the server
-		-- has put it at their town, so that doesn't pull it back out).
-		player.CharacterAdded:Connect(function(character: Model)
+		-- (A new avatar, after a reset, starts fresh.)
+		player.CharacterAdded:Connect(function()
 			dying = false
-			local to = respawnTo
-			if not to then
-				return
-			end
-			task.spawn(function()
-				local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
-				if not root then
-					respawnTo = nil
-					return
-				end
-				task.wait(0.6)
-				for _ = 1, 3 do
-					if not character.Parent then
-						break
-					end
-					move(to, true)
-					task.wait(0.5)
-					local p = root.Position
-					if Cave.inside(p.X, p.Y, p.Z) then
-						break
-					end
-				end
-				respawnTo = nil
-			end)
 		end)
 
 		-- Banner and sounds from other modules, where the game has them.
@@ -640,7 +630,7 @@ function IceCave.start()
 			if inside ~= indoor then
 				indoor = inside
 				-- (Left the cave: the run starts over next time; not while dying and coming back.)
-				if not inside and not dying and respawnTo == nil then
+				if not inside and not dying then
 					checkpoint = false
 				end
 				DayNight.setIndoor(if inside then INDOOR else nil)
