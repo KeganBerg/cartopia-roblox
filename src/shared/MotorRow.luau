@@ -343,6 +343,11 @@ function MotorRow.build(parent: Instance, season: string?): Model
 			drum(s, "ColumnFoot", 3, 1, x, F0, Z0 - 11, GOLD, { Material = M.Metal })
 		end
 		-- A red carpet out of the door.
+		-- What it is, in big letters over the door.
+		framed(s, "What", 26, 4, 0, F0 + 17.2, Z0 - 14, Color3.fromHex("#e8323c"), "🚗 BUY CARS 🚗", WHITE)
+		for _, x in { -10, 10 } do
+			box(s, "WhatHanger", Vector3.new(0.4, 1.4, 0.4), x, F0 + 19.6, Z0 - 13.5, STEEL, { Material = M.Metal })
+		end
 		box(s, "Carpet", Vector3.new(12, 0.2, 12), 0, F0 + 0.1, Z0 - 6, Color3.fromHex("#c62828"), { Material = M.Fabric, CanCollide = false })
 		-- Three turntables for the show cars (client/MotorRow), lit from the ceiling, each with a
 		-- name plate in front.
@@ -353,8 +358,12 @@ function MotorRow.build(parent: Instance, season: string?): Model
 			t:SetAttribute("Shop", "showroom")
 			drum(s, "SpotRing", 6, 0.6, x, F0 + HT - 0.8, z, IRON, { Material = M.Metal })
 			drum(s, "Spot", 4.4, 0.3, x, F0 + HT - 1.1, z, Color3.fromHex("#fff4d0"), { Material = M.Neon, CanCollide = false })
-			box(s, "PlatePost", Vector3.new(0.6, 3, 0.6), x, F0 + 1.5, z - 13, STEEL, { Material = M.Metal })
-			local plate = sign(s, `Plate{i}`, 11, 3, x, F0 + 4, z - 13, NAVY_DARK, "", WHITE)
+			-- The plate leans back on a low post, below a player's head, so it never reads as
+			-- part of the titles over a head (shared/HeadTitles), and it is wide enough for the
+			-- longest name on two lines.
+			box(s, "PlatePost", Vector3.new(0.8, 2, 0.8), x, F0 + 1, z - 12.6, STEEL, { Material = M.Metal })
+			local plate = sign(s, `Plate{i}`, 15, 3.4, x, F0 + 2.6, z - 13, NAVY_DARK, "", WHITE)
+			plate.CFrame = F * CFrame.new(x, F0 + 2.6, z - 13) * CFrame.Angles(0, math.pi, 0) * CFrame.Angles(math.rad(-35), 0, 0)
 			plate.CanCollide = false
 		end
 		-- The sales desk, left of the door inside, under a BROWSE CARS sign.
@@ -443,7 +452,8 @@ function MotorRow.build(parent: Instance, season: string?): Model
 			end
 		end
 		framed(s, "Name", 28, 6, X, T + 26, Z0 - 2, TEAL_DARK, "🫧 BUBBLE BAY 🫧", WHITE, PINK)
-		sign(s, "DriveThru", 14, 2.6, X, T + 16.4, Z0 - 3.4, NAVY_DARK, "DRIVE THRU ▶", GOLD).CanCollide = false
+		-- What it is, in big letters over the way in.
+		sign(s, "What", 24, 3.6, X, T + 15.4, Z0 - 3.4, NAVY_DARK, "🫧 CAR WASH 🫧", GOLD).CanCollide = false
 		-- The brushes: three pairs standing either side of the lane, two lying across over it.
 		for i, z in { -48, -28, -8 } do
 			for _, sx in { -1, 1 } do
@@ -590,7 +600,11 @@ function MotorRow.build(parent: Instance, season: string?): Model
 		box(s, "Register", Vector3.new(2.4, 1.6, 2), X0 + 11, T + 5.3, Z0 + 8.4, IRON, {})
 		drum(s, "TinCan", 1.6, 2, X0 + 7, T + 4.5, Z0 + 8.4, Color3.fromHex("#b06cff"), {})
 		framed(s, "DeskSign", 12, 2.6, X0 + 9, T + 12, Z0 + 8, WHITE, "PAINT MY CAR 🎨", Color3.fromHex("#e8323c"), Color3.fromHex("#2f6fe4"))
-		box(s, "OpenSign", Vector3.new(6, 2, 0.4), XM, T + DH + 4.6, Z0 - 0.4, Color3.fromHex("#ff3b6b"), { Material = M.Neon })
+		-- What it is, in big letters over the door.
+		framed(s, "What", 21, 3.4, XM, T + DH + 2.4, Z0 - 3.4, WHITE, "🎨 PAINT SHOP 🎨", Color3.fromHex("#2f6fe4"), Color3.fromHex("#e8323c"))
+		for _, x in { XM - 9, XM + 9 } do
+			box(s, "WhatArm", Vector3.new(0.6, 0.6, 3.4), x, T + DH + 3.4, Z0 - 1.6, STEEL, { Material = M.Metal })
+		end
 		plant(s, X1 - 2, Z0 - 6, T, 1.1)
 	end
 

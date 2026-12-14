@@ -62,6 +62,10 @@ local TOWN = 560 -- how far a town's land reaches from its middle (land plots -2
 -- client/Horizon read it too, to push the far land out past it.)
 local OUTSKIRTS = 1200
 World.OUTSKIRTS = OUTSKIRTS
+-- Past the countryside's mountains: farmland you can drive out to (shared/Landscape's Farm Loop,
+-- client/Farmland's farms), this much wider again. The world's edge (and the far land) is past it.
+local FARMLAND = 1600
+World.FARMLAND = FARMLAND
 -- The plain ground under everything, only there so nothing falls out of the world: every bit of
 -- it is covered (meadow, roads, the hub, the plots, the towns), so it lies far under all of them.
 -- Even 0.5 studs under the meadow, it flickered through it far off. (client/Horizon's apron round
@@ -191,7 +195,7 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	-- each plot outside its town's land (+-560), round the hub's square and its spokes, and past
 	-- the last ring. A free plot's town land gets its own pieces round its lawn, taken away when
 	-- it's claimed (setOwner), when the town draws meadow on its own unbought land (TownView).
-	local reach = (RINGS + 0.5) * World.PITCH + OUTSKIRTS
+	local reach = (RINGS + 0.5) * World.PITCH + OUTSKIRTS + FARMLAND
 	root:SetAttribute("Reach", reach)
 	local TILE = 2000 -- a part is at most 2,048 studs
 	local n = math.ceil(reach * 2 / TILE)

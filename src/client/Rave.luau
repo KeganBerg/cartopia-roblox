@@ -37,6 +37,7 @@ local techno = require(Game:WaitForChild("techno")) :: any
 local clock = require(Game:WaitForChild("clock")) :: any
 local RaveTime = require(Shared:WaitForChild("RaveTime"))
 local Ui = require(script.Parent.Ui)
+local RaveFx = require(script.Parent.RaveFx)
 
 local Rave = {}
 
@@ -507,6 +508,8 @@ local function hudDance(b: any, h: number, tk: number, calmish: boolean)
 		end
 		local sc = o:FindFirstChild("RaveScale") :: UIScale?
 		if not sc and not o:FindFirstChildOfClass("UIScale") then
+			-- Bounce in place, not out from the tile's corner.
+			Ui.centre(o)
 			sc = Ui.new("UIScale", { Name = "RaveScale", Parent = o }) :: any
 		end
 		if sc then
@@ -647,24 +650,40 @@ end
 -- back to its own colour however often the towns are looked through.
 local lit: { Instance } = {}
 local lastScan = -math.huge
+local scans = 0
 local function scan(t: number)
 	if t - lastScan < 2 then
 		return
 	end
 	lastScan = t
+	-- The towns every look; the hub and the town squares in the shared world every third. The
+	-- hub race's start lights (Light1..5, LightB1..5) keep their own colours: they say when to go.
+	scans += 1
+	local roots: { Instance } = {}
 	local towns = workspace:FindFirstChild("Towns")
-	if not towns then
-		return
+	if towns then
+		table.insert(roots, towns)
 	end
-	for _, d in towns:GetDescendants() do
-		if d:GetAttribute("RaveColor") == nil then
-			if d:IsA("BasePart") and d.Material == Enum.Material.Neon then
-				d:SetAttribute("RaveColor", d.Color)
-				table.insert(lit, d)
-			elseif d:IsA("PointLight") or d:IsA("SpotLight") or d:IsA("SurfaceLight") then
-				d:SetAttribute("RaveColor", d.Color)
-				d:SetAttribute("RaveBrightness", d.Brightness)
-				table.insert(lit, d)
+	local world = workspace:FindFirstChild("World")
+	if world and scans % 3 == 1 then
+		for _, name in { "Hub", "Squares" } do
+			local f = world:FindFirstChild(name)
+			if f then
+				table.insert(roots, f)
+			end
+		end
+	end
+	for _, root in roots do
+		for _, d in root:GetDescendants() do
+			if d:GetAttribute("RaveColor") == nil and not string.match(d.Name, "^LightB?%d+$") then
+				if d:IsA("BasePart") and d.Material == Enum.Material.Neon then
+					d:SetAttribute("RaveColor", d.Color)
+					table.insert(lit, d)
+				elseif d:IsA("PointLight") or d:IsA("SpotLight") or d:IsA("SurfaceLight") then
+					d:SetAttribute("RaveColor", d.Color)
+					d:SetAttribute("RaveBrightness", d.Brightness)
+					table.insert(lit, d)
+				end
 			end
 		end
 	end
@@ -683,10 +702,14 @@ local function restoreLights()
 	end
 	lit = {}
 	lastScan = -math.huge
+	scans = 0
 end
 local function drawLights(tint: Color3, hit: number, n: number)
-	-- The bulbs take the club's colour (a touch of their own warm white kept) and swell on the kick.
-	local k = math.clamp(0.45 + n * 0.35 * (0.6 + hit), 0, 1)
+	-- The bulbs and windows take the club's colour (a touch of their own kept) and pump with the
+	-- kick: dim between beats, full on the kick, easing down before the next one, so every light
+	-- in town pulses on the beat you hear.
+	local dim = 0.3 + 0.15 * n
+	local k = math.clamp(dim + (1 - dim) * hit, 0, 1)
 	local keep = {}
 	for _, inst in lit do
 		if inst.Parent then
@@ -695,10 +718,10 @@ local function drawLights(tint: Color3, hit: number, n: number)
 			if type(bright) == "number" then
 				local l = inst :: any
 				l.Color = tint
-				l.Brightness = bright * (0.6 + 1.4 * hit)
+				l.Brightness = bright * (0.35 + 1.9 * hit)
 			else
 				local was = inst:GetAttribute("RaveColor")
-				local c = tint:Lerp(if typeof(was) == "Color3" then was else tint, 0.15)
+				local c = tint:Lerp(if typeof(was) == "Color3" then was else tint, 0.1)
 				local part = inst :: BasePart
 				part.Color = Color3.new(c.R * k, c.G * k, c.B * k)
 			end
@@ -767,6 +790,17 @@ local function music(): any
 	return soundsRave or nil
 end
 
+-- Whether another screen has the camera (a race, an arcade game, a scene): client/Sounds' Mixer
+-- hold, as the music goes quiet then.
+local mixer: any = nil
+local function held(): boolean
+	if mixer == nil then
+		local ok, Sounds = pcall(require, script.Parent:FindFirstChild("Sounds") :: any)
+		mixer = if ok and type(Sounds) == "table" and Sounds.Mixer then Sounds.Mixer else false
+	end
+	return mixer ~= false and mixer.held() == true
+end
+
 -- One frame of Rave Mode at `now` (ms), `t` seconds into the session.
 function Rave.step(now: number, t: number)
 	local on = Rave.isOn(now)
@@ -798,6 +832,8 @@ function Rave.step(now: number, t: number)
 		announce(on)
 	end
 	if not on then
+		-- Lets the screen and world effects fade out, then tidy away.
+		RaveFx.step(nil)
 		return
 	end
 	local soft = Rave.calm()
@@ -827,12 +863,22 @@ function Rave.step(now: number, t: number)
 	hudDance(b, hue, tk, calmish)
 	scan(t)
 	local n = clock.nightAmount(clock.dayPhase(now))
-	local hit = if soft then 0.25 else math.max(b.kick, b.drop)
+	local hit = if soft then 0.45 + 0.15 * math.sin((b.n / 32) * math.pi) else math.max(b.kick, b.drop)
 	local colour = Color3.fromHex(RAINBOW[((if soft then step // 4 else step) % #RAINBOW) + 1])
 	if was and stepBeat == b.beat then
 		colour = (was :: Color3):Lerp(colour, RaveTime.slide(sinceBeat))
 	end
 	drawLights(colour, hit, n)
+	RaveFx.step({
+		b = b,
+		hue = hue,
+		colour = colour,
+		toDrop = techno.technoToDrop(bnow),
+		t = (bnow - techno.technoDrop()) / 1000,
+		calm = soft,
+		still = reducedMotion(),
+		away = held(),
+	})
 end
 
 -- ---------- The DJ's button (Upgrade sheet of the Neon Owl club) ----------

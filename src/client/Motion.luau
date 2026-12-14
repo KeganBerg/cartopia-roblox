@@ -54,22 +54,21 @@ Motion.live = live
 -- Plays a tween and returns it. style/dir: Enum names ("Quint", "Out").
 function Motion.tween(inst: Instance, time: number, goal: { [string]: any }, style: string?, dir: string?): Tween
 	local info = TweenInfo.new(time, (Enum.EasingStyle :: any)[style or "Quad"], (Enum.EasingDirection :: any)[dir or "Out"])
+	if goal.Position ~= nil then
+		-- A slide aimed at the object's own (possibly centred) spot: see UIMotion.moving.
+		UIMotion.moving(inst, time)
+	end
 	local t = TweenService:Create(inst, info, goal)
 	t:Play()
 	return t
 end
 
--- The object's own UIScale, shared with UIMotion's.
-function Motion.scaleOf(g: GuiObject): UIScale
-	local s = g:FindFirstChild("UIMotionScale")
-	if s and s:IsA("UIScale") then
-		return s
-	end
-	local n = Instance.new("UIScale")
-	n.Name = "UIMotionScale"
-	n.Parent = g
-	return n
-end
+-- The object's own UIScale, shared with UIMotion's: centred first (UIMotion.centre), so a pulse,
+-- pop or hover grows and shrinks in place rather than out from its top-left corner.
+Motion.scaleOf = UIMotion.scaleOf :: (GuiObject) -> UIScale
+Motion.centre = UIMotion.centre
+-- Sets the Position of an object Motion.scaleOf centred, in its centred terms (UIMotion.place).
+Motion.place = UIMotion.place :: (GuiObject, UDim2) -> ()
 
 -- The shared timings (UIMotion.Timing), for screens that move things themselves.
 Motion.Timing = UIMotion.Timing
@@ -92,10 +91,14 @@ local function sheetOf(overlay: Instance): (GuiObject?, GuiObject?)
 	return nil, nil
 end
 
--- While it moves, the sheet rides in a screen-sized CanvasGroup so it fades as a whole, as the web
--- menu does; it comes back out once still, so its words stay sharp.
-local function wrap(overlay: GuiObject, sheet: GuiObject): CanvasGroup
-	local g = Instance.new("CanvasGroup")
+-- While it moves, the sheet rides in a screen-sized holder that rises and grows; it comes back out
+-- once still. Opening, the holder is a plain Frame: the sheet is solid from the first frame.
+-- (2026-12-12: it used to be a CanvasGroup fading in, and Roblox draws a CanvasGroup's contents
+-- darker and softer than the real thing, so every menu opened dark and murky over the dim, then
+-- popped bright when it left the group a third of a second later. Kegan: "menus loading in as
+-- darker then going back to normal".) Closing still fades out as a whole in a CanvasGroup.
+local function wrap(overlay: GuiObject, sheet: GuiObject, fade: boolean?): GuiObject
+	local g = Instance.new(if fade then "CanvasGroup" else "Frame") :: GuiObject
 	g.Name = "MotionGroup"
 	g.BackgroundTransparency = 1
 	g.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -175,7 +178,7 @@ function Motion.panelOut(overlay: Instance, instant: boolean?)
 	end)
 	local group = g
 	if not group then
-		local w = wrap(overlay, sheet)
+		local w = wrap(overlay, sheet, true)
 		w:SetAttribute("UIMotionOpen", sheet:GetAttribute("UIMotionOpen"))
 		sheet:SetAttribute("UIMotionOpen", false)
 		group = w

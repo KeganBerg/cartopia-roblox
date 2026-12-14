@@ -27,6 +27,7 @@ local StuntPark = require(Shared:WaitForChild("StuntPark")) :: any
 local SoccerField = require(Shared:WaitForChild("SoccerField")) :: any
 local MotorRow = require(Shared:WaitForChild("MotorRow")) :: any
 local HubEvents = require(Shared:WaitForChild("HubEvents")) :: any
+local RoadClear = require(Shared:WaitForChild("RoadClear")) :: any
 
 -- Leaves for the season the models were made in (Catalog.SEASON), like the countryside's trees.
 local LEAVES: { [string]: { string } } = {
@@ -361,11 +362,13 @@ end
 local function makeTree(parent: Instance, p: Vector3, size: number, rng: Random)
 	local leaves = LEAVES[Catalog.SEASON or "summer"] or LEAVES.summer
 	local trunk = Instance.new("Part")
+	trunk.Name = "TreeTrunk"
 	trunk.Shape = Enum.PartType.Cylinder
 	trunk.Size = Vector3.new(size * 0.6, size * 0.16, size * 0.16)
 	trunk.CFrame = CFrame.new(p + Vector3.new(0, size * 0.3, 0)) * CFrame.Angles(0, 0, math.pi / 2)
 	trunk.Color = Color3.fromHex("#6d4c41")
 	local crown = Instance.new("Part")
+	crown.Name = "TreeCrown"
 	crown.Shape = Enum.PartType.Ball
 	crown.Size = Vector3.new(size * 0.8, size * 0.8, size * 0.8)
 	crown.CFrame = CFrame.new(p + Vector3.new(0, size * 0.85, 0))
@@ -499,19 +502,32 @@ local function buildStretch(g: Grid, folder: Folder, along: "x" | "z", line: num
 				local r = rng:NextNumber()
 				local out = rng:NextNumber(20, 90)
 				local p = at(s + rng:NextNumber(-55, 55), if rng:NextNumber() < 0.7 then other else side, out)
-				if TownSquare.covers(p.X, p.Z, 12) or TownLink.covers(p.X, p.Z, 12) or StuntPark.inside(p.X, p.Z, 12) or SoccerField.covers(p.X, p.Z, 40) or MotorRow.inside(p.X, p.Z, 12) or HubEvents.onLot(p.X, p.Z, 12) then
-					-- Not on a town square (shared/TownSquare), a spur road (shared/TownLink) or the
-					-- hub's stunt park (shared/StuntPark).
+				-- What grows here, and how far it reaches round its spot.
+				local name, scale, reach
+				if r < 0.6 then
+					name, scale = "tree", rng:NextNumber(14, 22)
+					reach = scale * 0.4 -- (makeTree's crown)
+				else
+					if r < 0.8 then
+						name, scale = "bush", rng:NextNumber(2, 3)
+					elseif r < 0.9 then
+						name, scale = `rock:{rng:NextInteger(1, 3)}`, rng:NextNumber(0.8, 1.4)
+					else
+						name, scale = `tuft:{rng:NextInteger(1, 5)}`, 3
+					end
+					reach = RoadClear.spread(name, scale)
+				end
+				local turn = rng:NextNumber(0, 6.28)
+				-- Nothing on any road, lane, car park or path (shared/RoadClear), its whole crown
+				-- or spread kept off them with room to spare. (The spot is picked beside this
+				-- road, but it can land on the road crossing it, a hub spoke or a countryside road.)
+				if RoadClear.blocked(p.X, p.Z, reach + 4) or SoccerField.covers(p.X, p.Z, 40) then
 					continue
 				end
-				if r < 0.6 then
-					tree(p, rng:NextNumber(14, 22))
-				elseif r < 0.8 then
-					place("bush", p, rng:NextNumber(0, 6.28), rng:NextNumber(2, 3))
-				elseif r < 0.9 then
-					place(`rock:{rng:NextInteger(1, 3)}`, p, rng:NextNumber(0, 6.28), rng:NextNumber(0.8, 1.4))
+				if name == "tree" then
+					tree(p, scale)
 				else
-					place(`tuft:{rng:NextInteger(1, 5)}`, p, rng:NextNumber(0, 6.28), 3)
+					place(name, p, turn, scale)
 				end
 			end
 		end

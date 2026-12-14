@@ -96,6 +96,7 @@ local Stunts = require(script.Stunts)
 local Trials = require(script.Trials)
 local HubEvents = require(script.HubEvents)
 local GoldenKeys = require(script.GoldenKeys)
+local SideQuests = require(script.SideQuests)
 local Soccer = require(script.Soccer)
 local AwayTowns = require(script.AwayTowns)
 local TownSquare = require(ReplicatedStorage.Shared.TownSquare)
@@ -461,6 +462,48 @@ visitorRemote.Parent = remotes
 local webLinkRemote = Instance.new("RemoteFunction")
 webLinkRemote.Name = "WebLink"
 webLinkRemote.Parent = remotes
+-- The Upgrade sheet's picture of a building at a given level (its next level's look): the
+-- grown levels are server-only (server/Levels), so the first ask for one puts a copy in the
+-- model library as "<id>@<level>", and the client's picture fills in once it arrives.
+do
+	local levelPicture = Instance.new("RemoteEvent")
+	levelPicture.Name = "LevelPicture"
+	levelPicture.Parent = remotes
+	local levelAsked: { [string]: boolean } = {}
+	levelPicture.OnServerEvent:Connect(function(_player: Player, id: any, level: any)
+		if type(id) ~= "string" or type(level) ~= "number" or level ~= level then
+			return
+		end
+		local data = require(Game.data) :: any
+		local def = nil
+		for _, d in data.BUILDINGS do
+			if d.id == id then
+				def = d
+				break
+			end
+		end
+		level = math.clamp(math.floor(level), 1, 10)
+		local key = `{id}@{level}`
+		if not def or levelAsked[key] then
+			return
+		end
+		levelAsked[key] = true
+		task.spawn(function()
+			local lib = ReplicatedStorage:WaitForChild("ModelLibrary", 600)
+			local folder = lib and lib:WaitForChild("Buildings", 60)
+			if not folder or folder:FindFirstChild(key) then
+				return
+			end
+			TownView.withLevels(id)
+			local name = Builder.buildingName(id, level)
+			local m = if name then Builder.build(name) else nil
+			if m then
+				m.Name = key
+				m.Parent = folder
+			end
+		end)
+	end)
+end
 local prefsRemote = Instance.new("RemoteEvent")
 prefsRemote.Name = "Prefs"
 prefsRemote.Parent = remotes
@@ -2155,6 +2198,33 @@ end)
 Players.PlayerRemoving:Connect(function(player)
 	codes:forget(player.UserId)
 end)
+
+-- Side Quests out in the farmland and Downtown Highvale (server/SideQuests, shared/SideQuests):
+-- each pays once, Kegan's chest-sized reward (600 coins + 200 a level; a secret one 15 gems too).
+do
+	local list = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SideQuests")) :: any
+	SideQuests.start(function(userId: number, quest: any): boolean
+		if not towns:isOpen(userId) then
+			return false
+		end
+		local gameStore = require(Game.store).useGame
+		local reward = list.reward(quest, tonumber(towns:save(userId).level) or 1)
+		towns:_with(userId, function(s: any)
+			local change: { [string]: any } = { updatedAt = now(), coins = (s.coins or 0) + reward.coins }
+			if reward.bucks then
+				change.bucks = (s.bucks or 0) + reward.bucks
+			end
+			gameStore.setState(change)
+			s.toast(`📜 {quest.name}: {Codes.describe(reward)}!`)
+		end)
+		saveId(userId)
+		local player = Players:GetPlayerByUserId(userId)
+		if player then
+			push(player, true)
+		end
+		return true
+	end)
+end
 
 local rollsInfo: (Player) -> any
 -- Lucky Roll (server/Rolls, odds in shared/RollOdds): free car rolls earned by playing, luck

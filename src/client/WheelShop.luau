@@ -364,23 +364,7 @@ local function hangingLamp(world: Instance, x: number, z: number): BasePart
 	part({ Name = "Cord", Size = Vector3.new(0.03, 2.8, 0.03) * S, CFrame = CFrame.new(P(x, y + 1.4, z)), Color = hex("#263238") }, world)
 	part({ Name = "Shade", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 0.84, 0.84) * S, CFrame = CFrame.new(P(x, y, z)) * ALONG_Y, Color = hex("#2e3b43"), Material = Enum.Material.Metal }, world)
 	local bulb = part({ Name = "Bulb", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2) * S, CFrame = CFrame.new(P(x, y - 0.12, z)), Color = hex("#fff8e1"), Material = Enum.Material.Neon }, world)
-	local holder = part({ Name = "LampLight", Size = Vector3.new(0.1, 0.1, 0.1) * S, CFrame = CFrame.new(P(x, y - 0.2, z)) * CFrame.Angles(-math.pi / 2, 0, 0), Transparency = 1 }, world)
-	local l = Instance.new("SpotLight")
-	l.Angle = 70
-	l.Range = 50
-	l.Brightness = 1.6
-	l.Color = hex("#ffe0a3")
-	l.Parent = holder
 	return bulb
-end
-
-local function light(world: Instance, kind: string, at: CFrame, props: { [string]: any })
-	local holder = part({ Name = "Light", Size = Vector3.new(0.5, 0.5, 0.5), CFrame = at, Transparency = 1 }, world)
-	local l = Instance.new(kind)
-	for k, v in props do
-		(l :: any)[k] = v
-	end
-	l.Parent = holder
 end
 
 -- The room: floor, walls, signs, door, racks, stacks, chests, a cone, lamps and the lights.
@@ -427,7 +411,7 @@ local function buildShop(world: Folder): { BasePart }
 		table.insert(sign, part({ Name = "SignNeon", Size = Vector3.new(b[3], b[4], 0.05) * S, CFrame = CFrame.new(P(b[1], 6.35 + b[2], -5.68)), Color = hex("#ff4fd8"), Material = Enum.Material.Neon }, world))
 	end
 	local sub = part({ Name = "SubSign", Size = Vector3.new(2.6, 0.6, 0.04) * S, CFrame = CFrame.new(P(6.4, 4.6, -5.8)), Color = hex("#263238") }, world)
-	Kit.sign(sub, "TYRES · RIMS · PRIZES", "#4fc3f7", "#263238")
+	Kit.sign(sub, "TYRES & RIMS", "#4fc3f7", "#263238")
 
 	-- The roller door, its dark gap and the hazard posts.
 	part({ Name = "Shutter", Size = Vector3.new(3.4, 2.6, 0.08) * S, CFrame = CFrame.new(P(-7.4, 2.6, -5.84)), Color = hex("#b0bec5"), Material = Enum.Material.Metal }, world)
@@ -459,21 +443,12 @@ local function buildShop(world: Folder): { BasePart }
 	hangingLamp(world, -4.5, -2)
 	hangingLamp(world, 4.5, -2)
 
-	-- The lights: the spot on the wheel from the front, pink and cyan either side, gold by the sign.
-	local target = P(0, CY, 0)
-	local spotAt = P(0, 5.5, 4)
-	-- Roblox lights reach 60 studs at most and fade to nothing at their edge, so they stand much
-	-- nearer the wheel than the web's (whose lights carry across the room): from the web's spots
-	-- the wheel sat at the very edge of every light's reach and showed near black.
-	light(world, "SpotLight", CFrame.lookAt(spotAt, target), { Angle = 55, Range = 60, Brightness = 2.5, Color = hex("#fff1d6"), Shadows = true })
-	-- The wheel's own key light: an even wash over its whole face from just in front of it, so the
-	-- slices show their bright colours, as the web's spot gives them.
-	light(world, "SurfaceLight", CFrame.lookAt(P(0, CY, 3.2), target), { Face = Enum.NormalId.Front, Angle = 70, Range = 60, Brightness = 2.2, Color = hex("#fff6e8") })
-	light(world, "PointLight", CFrame.new(P(-2.4, 3, 1.6)), { Range = 45, Brightness = 2.5, Color = hex("#ff4fd8") })
-	light(world, "PointLight", CFrame.new(P(2.4, 3, 1.6)), { Range = 45, Brightness = 2.5, Color = hex("#4fc3f7") })
-	light(world, "PointLight", CFrame.new(P(0, 6.35, -5)), { Range = 30, Brightness = 2, Color = hex("#ffc400") })
-	-- A soft fill so the room isn't black beyond the lamps (the web's hemisphere light).
-	light(world, "PointLight", CFrame.new(P(0, 5, 2.5)), { Range = 60, Brightness = 0.8, Color = hex("#8a9ae0") })
+
+	-- No lamps (Point/Spot/SurfaceLights) in this room. The place's Lighting.Technology is
+	-- ShadowMap, where a lamp is voxel light that builds up over a second or two after the camera
+	-- jumps to the shop, so the room opened dark and then brightened (checked frame by frame in
+	-- Roblox Studio, 2026-12-12). The room's even ambient light (Panels/Wheel's room fog) shows at
+	-- once and lights everything; the neon bulbs, sign and floor glow need no light.
 	return sign
 end
 

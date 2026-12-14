@@ -245,7 +245,7 @@ return {
 	},
 	sprites = {
 		["weather-spring"] = {
-			id = 0,
+			id = 92228755718083,
 			regions = {
 				["day-calm"] = {
 					start = 0.8,
@@ -270,7 +270,7 @@ return {
 			},
 		},
 		["weather-summer"] = {
-			id = 0,
+			id = 112129981002844,
 			regions = {
 				["day-calm"] = {
 					start = 0.8,
@@ -305,7 +305,7 @@ return {
 			},
 		},
 		["weather-fall"] = {
-			id = 0,
+			id = 113010936146758,
 			regions = {
 				["day-calm"] = {
 					start = 0.8,
@@ -340,7 +340,7 @@ return {
 			},
 		},
 		["weather-winter"] = {
-			id = 0,
+			id = 111925542032153,
 			regions = {
 				["day-calm"] = {
 					start = 0.8,

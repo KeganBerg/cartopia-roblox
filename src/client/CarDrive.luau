@@ -76,10 +76,13 @@ local orbitLetGo = 0
 local orbitTouch: InputObject? = nil
 
 -- The leaning body: a local copy of the car moved each frame, the real one hidden.
-local body: { car: Model, copy: Model, parts: { BasePart }, rel: { CFrame }, hidden: { BasePart }, pivot: Vector3, added: RBXScriptConnection, wheels: Wheels.Rig? }? = nil
+local body: { car: Model, copy: Model, parts: { BasePart }, rel: { CFrame }, hidden: { Instance }, switched: { Instance }, pivot: Vector3, added: RBXScriptConnection, wheels: Wheels.Rig? }? = nil
 -- Set when more of the car arrives after the copy was made (streaming): the copy is made again.
 local stale = false
 local roll, rollV, pitch, pitchV = 0, 0, 0, 0
+-- Stunts (hooks set): carried round the loop, or flying off a ramp. The camera then follows the
+-- way the car flies, not its spinning nose, and doesn't pull in on the loop's own legs and beam.
+local carried, flying = false, false
 
 local quietControls: (any) -> ()
 
@@ -120,12 +123,42 @@ local function wrap(a: number): number
 	return (a + math.pi) % (2 * math.pi) - math.pi
 end
 
+-- Everything of the real car that draws, hidden while the copy is shown. A part's own
+-- LocalTransparencyModifier doesn't hide the Textures/Decals on it (skins, paint patterns), and
+-- its GUIs and effects draw on regardless: left showing, they drew a second, unturned car inside
+-- the copy as soon as it flipped or tilted (Kegan, 2026-12-11).
+local function seen(d: Instance): boolean
+	return d:IsA("BasePart") or d:IsA("Decal")
+end
+local function switchable(d: Instance): boolean
+	return d:IsA("LayerCollector") or d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Trail") or d:IsA("Highlight")
+		or d:IsA("Fire") or d:IsA("Smoke") or d:IsA("Sparkles")
+end
+
+-- Roblox's own camera scripts set every character part's LocalTransparencyModifier back to 0
+-- whenever anything is added to the character, so the real car is hidden again every frame.
+local function keepHidden()
+	if not body then
+		return
+	end
+	for _, d in body.hidden do
+		if (d :: any).LocalTransparencyModifier ~= 1 then
+			(d :: any).LocalTransparencyModifier = 1
+		end
+	end
+end
+
 local function dropBody()
 	if not body then
 		return
 	end
-	for _, p in body.hidden do
-		p.LocalTransparencyModifier = 0
+	for _, d in body.hidden do
+		(d :: any).LocalTransparencyModifier = 0
+	end
+	for _, d in body.switched do
+		if d.Parent then
+			(d :: any).Enabled = true
+		end
 	end
 	body.added:Disconnect()
 	body.copy:Destroy()
@@ -177,18 +210,27 @@ local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 	end
 	copy.Name = "DrivenCar"
 	copy.Parent = workspace
-	for _, p in originals do
-		p.LocalTransparencyModifier = 1
+	local hidden: { Instance } = {}
+	local switched: { Instance } = {}
+	for _, d in car:GetDescendants() do
+		if seen(d) then
+			(d :: any).LocalTransparencyModifier = 1
+			table.insert(hidden, d)
+		elseif switchable(d) and (d :: any).Enabled then
+			(d :: any).Enabled = false
+			table.insert(switched, d)
+		end
 	end
 	body = {
 		car = car,
 		copy = copy,
 		parts = copies,
 		rel = rel,
-		hidden = originals,
+		hidden = hidden,
+		switched = switched,
 		pivot = Vector3.new(0, -(root.Size.Y / 2 + humanoid.HipHeight), 0),
 		added = car.DescendantAdded:Connect(function(d: Instance)
-			if d:IsA("BasePart") then
+			if seen(d) or switchable(d) then
 				stale = true
 			end
 		end),
@@ -240,6 +282,7 @@ end
 
 local function finish()
 	active = false
+	carried, flying = false, false
 	quietControls(nil)
 	dropBody()
 	orbitTouch = nil
@@ -286,11 +329,14 @@ local function physicsStep(dt: number)
 		move = Vector3.zero
 	end
 	local hooks = CarDrive.hooks
+	carried, flying = false, false
 	if hooks and hooks.ride(dt, root, humanoid) then
+		carried = true
 		humanoid:Move(Vector3.zero, false)
 		return
 	end
 	if hooks and humanoid.FloorMaterial == Enum.Material.Air then
+		flying = true
 		-- In the air: the speed and the way the car flies are held (the physics' own), and the
 		-- stick spins it round.
 		drift = Drift.new()
@@ -347,6 +393,7 @@ local function renderStep(dt: number)
 	local here = root.CFrame
 
 	if body then
+		keepHidden()
 		-- Lean out of corners, nose up pulling away, nose down braking.
 		local lateral = state.speed * state.turn
 		roll, rollV = spring(roll, rollV, math.clamp(lateral * 0.0011, -0.06, 0.06), dt)
@@ -378,7 +425,14 @@ local function renderStep(dt: number)
 	end
 	local swing = CAM_SWING * (0.35 + 0.65 * math.clamp(math.abs(state.speed) / 30, 0, 1))
 	-- Drifting, it looks half way between the nose and the way the car is going.
-	camYaw = wrap(camYaw + wrap(yaw + drift.slip * 0.5 + orbit - camYaw) * (1 - math.exp(-swing * dt)))
+	local aim = yaw + drift.slip * 0.5
+	if flying then
+		local v = flat(root.AssemblyLinearVelocity)
+		if v.Magnitude > 5 then
+			aim = math.atan2(-v.X, -v.Z)
+		end
+	end
+	camYaw = wrap(camYaw + wrap(aim + orbit - camYaw) * (1 - math.exp(-swing * dt)))
 	local target = here.Position
 	-- Smooth only the height, so bumps and kerbs don't shake the view.
 	camY = if camY then camY + (target.Y - camY) * (1 - math.exp(-8 * dt)) else target.Y
@@ -395,7 +449,7 @@ local function renderStep(dt: number)
 	params.RespectCanCollide = true
 	params.FilterDescendantsInstances = if body then { character, body.copy } else { character }
 	local from = centre + Vector3.new(0, 4, 0)
-	local hit = workspace:Raycast(from, want - from, params)
+	local hit = if carried then nil else workspace:Raycast(from, want - from, params)
 	if hit then
 		want = hit.Position + (from - want).Unit * 1.5
 	end

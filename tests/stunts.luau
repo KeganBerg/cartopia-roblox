@@ -26,6 +26,20 @@ return function(test)
 		assert(hop and #hop == 0, "a bump scores nothing")
 	end)
 
+	test("a let-go flip finishes the way it was going, or tips back", function()
+		local tau = 2 * math.pi
+		assert(StuntScore.restFlip(tau * 0.3, 1) == tau, "past a quarter: on round to a backflip")
+		assert(StuntScore.restFlip(tau * 0.2, 1) == 0, "short of a quarter: back level")
+		assert(StuntScore.restFlip(-tau * 1.3, -1) == -tau * 2, "front: on to the double")
+		assert(StuntScore.restFlip(-tau * 0.1, -1) == 0, "front: back level")
+		assert(StuntScore.restFlip(tau * 0.6, 0) == tau, "no way yet: nearest")
+		-- Every rest is a clean landing.
+		for _, a in { 0.4, 1.7, -2.2, 5.9 } do
+			local tricks = StuntScore.jump(1, 0, StuntScore.restFlip(a, 1))
+			assert(tricks ~= nil, `rest of {a} lands`)
+		end
+	end)
+
 	test("chains multiply and run out", function()
 		local c = StuntScore.new()
 		StuntScore.add(c, { name = "A", points = 100 }, 0)

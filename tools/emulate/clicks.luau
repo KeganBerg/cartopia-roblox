@@ -3560,6 +3560,31 @@ if SHOTS then
 	assert(towns:snapshot(1).save.bucks >= gemsBefore, "a free crate cost gems")
 	print("crates: restricted player sees no gem crates, free gold crate opened")
 	setRules({ ArePaidRandomItemsRestricted = false })
+	-- Three free crates of one kind (level-up gifts): "Open all" opens every one of them at once.
+	towns:_with(1, function()
+		store.useGame.setState({ freeCrates = { "gift:lv2", "gift:lv3", "gift:lv4" } })
+	end)
+	signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+	hud.ctx.close()
+	hud.openPanel("crates")
+	-- (Picked by its 🎁 count: which crate a gift opens is the Roblox tweak in shared/Generous.)
+	depot = hud.gui:FindFirstChild("Depot", true)
+	for _, d in depot:GetDescendants() do
+		if d:IsA("TextLabel") and d.Text == "🎁 3" and d.Parent:IsA("TextButton") then
+			signalFor(d.Parent, "Activated"):Fire()
+			break
+		end
+	end
+	depot = hud.gui:FindFirstChild("Depot", true)
+	local allB = depot and depot:FindFirstChild("OpenAll", true)
+	assert(allB, "no Open all button for three free crates")
+	shot("crate-open-all", nil)
+	signalFor(allB, "Activated"):Fire()
+	Emu.resumeWaits()
+	Emu.resumeWaits()
+	assert(#(towns:snapshot(1).save.freeCrates or {}) == 0, "Open all left free crates")
+	shot("crate-open-all-run", nil)
+	print("crates: Open all opened three free crates")
 	-- The 3D depot on a computer, a phone held sideways and one held upright: the crate waiting,
 	-- straining, its prize up, then a ×10 run and its summary (frames stepped by hand).
 	if SHOTS then
@@ -5410,6 +5435,11 @@ do
 		local st = store.useGame.getState()
 		local WP = emu.require(client.Panels.Welcome)
 		print(`  [diag] root [{table.concat(kids, " ")}] showing {tostring(KitM.showing())} menuOpen {KitM.menuOpen(hud.ctx)} levelUp {tostring(st.levelUp)} editing {emu.require(client.Placement).active()} visiting {tostring(st.visiting)} rusty {store.hasRusty(st)} news {WP.hasNews(st, NOW)} panel {tostring(hud.ctx.panel())}`)
+	end
+	-- (The panel no longer says "Away"; it's still the welcome when the HUD says so.)
+	if not away and hud.ctx.panel() == "welcome" then
+		panel = hud.root:FindFirstChild("Panel")
+		away = panel and { Text = "welcome panel" }
 	end
 	print(`welcome: {away and away.Text or "not shown"}`)
 	assert(away, "no welcome back")

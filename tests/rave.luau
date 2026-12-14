@@ -160,4 +160,13 @@ return function(test)
 		end
 		assert(RaveTime.hue(-5, 0) >= 0 and RaveTime.hue(-5, 0) < 360, "before the drop too")
 	end)
+
+	test("rave music: small drift is left alone, a sound is never moved twice in a row", function()
+		-- 80 ms of drift used to move the sound every frame (the music cut in and out).
+		assert(not RaveTime.needsSeek(0.08, math.huge), "small drift stays")
+		assert(not RaveTime.needsSeek(0.3, math.huge), "a short hitch stays")
+		assert(RaveTime.needsSeek(1.2, math.huge), "a slow load or real hitch is fixed")
+		assert(not RaveTime.needsSeek(1.2, 0.05), "not again before the last move has settled")
+		assert(RaveTime.needsSeek(1.2, RaveTime.SEEK_REST), "but again once it has")
+	end)
 end

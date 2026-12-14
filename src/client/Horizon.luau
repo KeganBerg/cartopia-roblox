@@ -536,7 +536,8 @@ end
 
 -- ---- The sky ---------------------------------------------------------------------------------
 
-local FACES = { "Bk", "Dn", "Ft", "Lf", "Rt", "Up" }
+local SkyPick = require(Shared:WaitForChild("SkyPick")) :: any
+local FACES = SkyPick.FACES
 local shown: { [string]: string } = {}
 -- The step showing, and the steps whose six pictures have downloaded: the sky moves on to a new
 -- step only once all of it is in, so it never shows some faces of one time and some of another.
@@ -544,82 +545,74 @@ local current: any = nil
 local ready: { [any]: boolean } = {}
 local loading: { [any]: boolean } = {}
 
--- An uploaded picture's id as the sky should ask for it: the image inside the decal Open Cloud
--- made, once the server has looked it up (server/Sky), else the id as it is.
-local function image(id: number): string
+-- An uploaded picture's image as the sky should ask for it, once the server has looked it up
+-- (server/Sky): nil until then. Asking a Sky for the decal's own id draws that face black.
+local function lookUp(id: number): string?
 	local found = workspace:GetAttribute(`Sky{id}`)
-	return if type(found) == "string" then found else `rbxassetid://{id}`
+	return if type(found) == "string" and found ~= "" then found else nil
+end
+
+local function preload(step: any)
+	if not step or ready[step] or loading[step] then
+		return
+	end
+	local images = SkyPick.images(step, lookUp)
+	if not images then
+		return
+	end
+	loading[step] = true
+	task.spawn(function()
+		local list = {}
+		for _, face in FACES do
+			table.insert(list, images[face])
+		end
+		pcall(ContentProvider.PreloadAsync, ContentProvider, list)
+		ready[step] = true
+	end)
 end
 
 -- Shows the baked sky for a phase of the town clock (0 noon, 0.5 midnight) and returns the
--- colour the far land fades into at that time, or nil while the sky isn't uploaded (Roblox's
--- own sky shows then).
+-- colour the far land fades into at that time. Only a step whose six images the server has looked
+-- up is ever shown; until one is, Roblox's own sky stays (never a black one).
 function Horizon.sky(phase: number): Color3?
-	local d = math.abs(phase - 0.5)
-	local best, gap = nil, math.huge
-	for _, step in SkyImages.steps do
-		local g = math.abs(step.d - d)
-		if g < gap then
-			best, gap = step, g
+	local d = SkyPick.distance(phase)
+	local best, images = SkyPick.pick(SkyImages.steps, d, lookUp)
+	if best then
+		-- The steps either side load ahead, so each change shows the moment its time comes.
+		local at = table.find(SkyImages.steps, best)
+		preload(best)
+		preload(SkyImages.steps[(at or 0) - 1])
+		preload(SkyImages.steps[(at or 0) + 1])
+		if best ~= current and (current == nil or ready[best]) then
+			current = best
 		end
 	end
-	if not best or best.faces.Up == 0 then
-		return nil
-	end
-	-- The steps either side load ahead, so each change shows the moment its time comes.
-	local at = table.find(SkyImages.steps, best)
-	for _, step in { best, SkyImages.steps[(at or 0) - 1], SkyImages.steps[(at or 0) + 1] } do
-		if step and not ready[step] and not loading[step] and step.faces.Up ~= 0 then
-			loading[step] = true
-			task.spawn(function()
-				local list = {}
-				for _, face in FACES do
-					table.insert(list, image(step.faces[face]))
-				end
-				pcall(ContentProvider.PreloadAsync, ContentProvider, list)
-				ready[step] = true
-			end)
-		end
-	end
-	if best ~= current and (current == nil or ready[best]) then
-		current = best
-	end
-	best = current
+	local step = current
 	local sky = Lighting:FindFirstChildWhichIsA("Sky")
-	if not sky then
-		sky = Instance.new("Sky")
-		sky.Name = "Sky"
-		sky.Parent = Lighting
-	end
-	local s = sky :: Sky
-	-- The sun is Roblox's (DayNight stands it where the web game's light is); the stars and the
-	-- clouds are baked in.
-	s.CelestialBodiesShown = true
-	s.MoonAngularSize = 0
-	s.StarCount = 0
-	for _, face in FACES do
-		local want = image(best.faces[face])
-		if shown[face] ~= want then
-			shown[face] = want;
-			(s :: any)[`Skybox{face}`] = want
+	if step then
+		if not sky then
+			sky = Instance.new("Sky")
+			sky.Name = "Sky"
+			sky.Parent = Lighting
+		end
+		local s = sky :: Sky
+		-- The sun is Roblox's (DayNight stands it where the web game's light is); the stars and the
+		-- clouds are baked in.
+		s.CelestialBodiesShown = true
+		s.MoonAngularSize = 0
+		s.StarCount = 0
+		local faces = if step == best and images then images else SkyPick.images(step, lookUp)
+		for _, face in FACES do
+			local want = faces and faces[face]
+			if want and shown[face] ~= want then
+				shown[face] = want;
+				(s :: any)[`Skybox{face}`] = want
+			end
 		end
 	end
 	-- The haze between the two baked steps either side of now, so the far land's colour glides
 	-- while the pictures change step by step.
-	local above, below = nil, nil
-	for _, step in SkyImages.steps do
-		if step.d >= d and (not above or step.d < above.d) then
-			above = step
-		end
-		if step.d <= d and (not below or step.d > below.d) then
-			below = step
-		end
-	end
-	if above and below and above ~= below then
-		local t = (d - below.d) / (above.d - below.d)
-		return Color3.fromHex(below.haze):Lerp(Color3.fromHex(above.haze), t)
-	end
-	return Color3.fromHex((above or below or best).haze)
+	return SkyPick.haze(SkyImages.steps, d)
 end
 
 return Horizon

@@ -376,6 +376,12 @@ local function onEvent(e: any)
 	end
 end
 
+-- Whether a time trial or a Hub Grand Prix race is on for this player (client/HubEvents hides
+-- its "stop in the box" banner then).
+function Trials.active(): boolean
+	return route ~= nil
+end
+
 -- (tools/emulate/trials.luau feeds events straight in, for previews.)
 Trials._event = onEvent
 

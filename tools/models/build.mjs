@@ -88,7 +88,9 @@ function worldReach() {
   const rings = Number(src.match(/local RINGS = (\d+)/)?.[1])
   const outskirts = Number(src.match(/local OUTSKIRTS = (\d+)/)?.[1])
   if (!pitch || !rings || !outskirts) throw new Error('server/World.luau has no PITCH, RINGS or OUTSKIRTS')
-  return (rings + 0.5) * pitch + outskirts
+  // The farmland past the countryside's mountains (none before it was added).
+  const farmland = Number(src.match(/local FARMLAND = (\d+)/)?.[1] ?? 0)
+  return (rings + 0.5) * pitch + outskirts + farmland
 }
 
 function render(web) {

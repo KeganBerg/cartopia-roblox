@@ -1,0 +1,315 @@
+--!strict
+-- Side Quests on the server (the quests are shared/SideQuests; client/SideQuests draws them): every
+-- quarter second it checks where each player's character is and moves their quests on. The server
+-- decides, so a spot can't be reached from far away, and it pays each quest once.
+--
+-- Progress is kept in the "SideQuests_v1" DataStore under "u_<user id>" ({ p = { [id] = step } }),
+-- merged with UpdateAsync (the furthest step wins, so two servers never undo one), and shown to the
+-- client in the player's "SideQuests" attribute ("cows=2,pie=99"; nil until loaded). Each change
+-- also sets "SideQuestNote" ("<n>|<quest id>|<event>|<text>") for the client's banner. A finished
+-- secret quest's title shows over the player's head (the last one they found).
+-- Without DataStores (tests, the emulator) it all lives in memory.
+
+local roblox: any = (getfenv(1) :: any).game
+local Quests = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SideQuests"))
+		else (require :: any)("../shared/SideQuests")
+) :: any
+
+local warn: (...any) -> () = (warn :: any) or print
+
+local SideQuests = {}
+SideQuests.__index = SideQuests
+
+SideQuests.STORE = "SideQuests_v1"
+SideQuests.EVERY = 0.25
+
+export type Store = {
+	GetAsync: (self: any, key: string) -> any,
+	UpdateAsync: (self: any, key: string, fn: (old: any) -> any) -> any,
+}
+
+-- pay(userId, quest): gives the quest's reward, true if it went in (the town must be open).
+export type Pay = (userId: number, quest: any) -> boolean
+
+export type SideQuests = typeof(setmetatable(
+	{} :: {
+		store: Store?,
+		pay: Pay,
+		progress: { [number]: { [string]: number } },
+		loaded: { [number]: boolean },
+		busy: { [number]: boolean },
+	},
+	SideQuests
+))
+
+function SideQuests.new(store: Store?, pay: Pay): SideQuests
+	return setmetatable({ store = store, pay = pay, progress = {}, loaded = {}, busy = {} }, SideQuests)
+end
+
+local function keyOf(userId: number): string
+	return `u_{userId}`
+end
+
+local function clean(p: any): { [string]: number }
+	local out: { [string]: number } = {}
+	if type(p) == "table" then
+		for id, s in p do
+			if type(id) == "string" and Quests.byId[id] and type(s) == "number" then
+				out[id] = math.clamp(math.floor(s), 0, Quests.DONE)
+			end
+		end
+	end
+	return out
+end
+
+function SideQuests.load(self: SideQuests, userId: number): { [string]: number }
+	local p = self.progress[userId] or {}
+	if self.store then
+		local ok, got = pcall(function()
+			return (self.store :: Store):GetAsync(keyOf(userId))
+		end)
+		if ok then
+			for id, s in clean(type(got) == "table" and got.p) do
+				p[id] = math.max(p[id] or 0, s)
+			end
+		else
+			warn("SideQuests: couldn't load", userId, got)
+		end
+	end
+	self.progress[userId] = p
+	self.loaded[userId] = true
+	return p
+end
+
+function SideQuests.write(self: SideQuests, userId: number): boolean
+	local p = self.progress[userId]
+	if not self.store or not p then
+		return true
+	end
+	local ok, err = pcall(function()
+		(self.store :: Store):UpdateAsync(keyOf(userId), function(old: any): any
+			local merged = clean(type(old) == "table" and old.p)
+			for id, s in p do
+				merged[id] = math.max(merged[id] or 0, s)
+			end
+			return { p = merged }
+		end)
+	end)
+	if not ok then
+		warn("SideQuests: couldn't save", userId, err)
+	end
+	return ok
+end
+
+-- A player at (x, z): moves their quests on. Returns the changes made ({ id, step, event }). A
+-- quest that finishes is written and paid before it's marked done for good; if the pay can't go in
+-- (their town isn't open yet) it stays one step short, to finish next time they're there.
+function SideQuests.touch(self: SideQuests, userId: number, x: number, z: number): { any }
+	local p = self.progress[userId]
+	if not p or not self.loaded[userId] or self.busy[userId] then
+		return {}
+	end
+	local made = {}
+	for _, c in Quests.move(p, x, z) do
+		if c.event == "finish" then
+			local before = p[c.id] or 0
+			local q = Quests.byId[c.id]
+			self.busy[userId] = true
+			p[c.id] = Quests.DONE
+			local paid = self:write(userId) and self.pay(userId, q)
+			self.busy[userId] = nil
+			if not paid then
+				p[c.id] = before
+				continue
+			end
+		else
+			p[c.id] = c.step
+		end
+		table.insert(made, c)
+	end
+	return made
+end
+
+function SideQuests.text(self: SideQuests, userId: number): string
+	return Quests.encode(self.progress[userId] or {})
+end
+
+-- The title of the last secret quest they finished (in the list's order), or nil.
+function SideQuests.title(self: SideQuests, userId: number): string?
+	local p = self.progress[userId] or {}
+	local got: string? = nil
+	for _, q in Quests.LIST do
+		if q.title and (p[q.id] or 0) >= Quests.DONE then
+			got = q.title
+		end
+	end
+	return got
+end
+
+function SideQuests.leave(self: SideQuests, userId: number)
+	self.progress[userId] = nil
+	self.loaded[userId] = nil
+	self.busy[userId] = nil
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Roblox
+
+local function showTitle(character: Model, text: string?)
+	local head = character:FindFirstChild("Head") or character:WaitForChild("Head", 10)
+	if not head then
+		return
+	end
+	local old = head:FindFirstChild("SideQuestTitle")
+	if old then
+		old:Destroy()
+	end
+	if not text then
+		return
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "SideQuestTitle"
+	gui.LightInfluence = 0
+	gui.AlwaysOnTop = false
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.LuckiestGuy
+	label.TextScaled = true
+	label.Text = "🔍 " .. text
+	label.TextColor3 = Color3.fromHex("#9be7ff")
+	label.TextStrokeColor3 = Color3.fromHex("#0b3954")
+	label.TextStrokeTransparency = 0
+	label.Parent = gui
+	gui.Parent = head
+	local ok, HeadTitles = pcall(function()
+		return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HeadTitles")) :: any
+	end)
+	if ok then
+		HeadTitles.stack(head)
+	end
+end
+
+function SideQuests.start(pay: Pay)
+	local Players = game:GetService("Players")
+	local DataStoreService = game:GetService("DataStoreService")
+	local RunService = game:GetService("RunService")
+
+	local store: Store? = nil
+	local ok, ds = pcall(function()
+		return DataStoreService:GetDataStore(SideQuests.STORE)
+	end)
+	if ok then
+		store = ds :: any
+	end
+	local self = SideQuests.new(store, pay)
+	local dirty: { [number]: boolean } = {}
+	local notes = 0
+
+	local function show(player: Player)
+		player:SetAttribute("SideQuests", self:text(player.UserId))
+		local t = self:title(player.UserId)
+		player:SetAttribute("SideQuestTitle", t)
+		if player.Character then
+			task.spawn(showTitle, player.Character, t)
+		end
+	end
+
+	local function join(player: Player)
+		player.CharacterAdded:Connect(function(character: Model)
+			showTitle(character, player:GetAttribute("SideQuestTitle") :: string?)
+		end)
+		task.spawn(function()
+			self:load(player.UserId)
+			if player.Parent then
+				show(player)
+			end
+		end)
+	end
+	Players.PlayerAdded:Connect(join)
+	for _, p in Players:GetPlayers() do
+		join(p)
+	end
+	local writing = 0
+	Players.PlayerRemoving:Connect(function(player: Player)
+		local id = player.UserId
+		if dirty[id] then
+			dirty[id] = nil
+			writing += 1
+			pcall(self.write, self, id)
+			writing -= 1
+		end
+		self:leave(id)
+	end)
+	game:BindToClose(function()
+		for id in dirty do
+			dirty[id] = nil
+			writing += 1
+			task.spawn(function()
+				pcall(self.write, self, id)
+				writing -= 1
+			end)
+		end
+		local waited = 0
+		while writing > 0 and waited < 25 do
+			waited += task.wait(0.2)
+		end
+	end)
+
+	local acc = 0
+	RunService.Heartbeat:Connect(function(dt: number)
+		acc += dt
+		if acc < SideQuests.EVERY then
+			return
+		end
+		acc = 0
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if not root then
+				continue
+			end
+			local pos = root.Position
+			-- Only out past the mountains, where every quest is.
+			if math.max(math.abs(pos.X), math.abs(pos.Z)) < 4600 then
+				continue
+			end
+			local id = player.UserId
+			if self.busy[id] then
+				continue
+			end
+			-- (touch yields while a finished quest is written and paid: off the Heartbeat.)
+			task.spawn(function()
+				local made = self:touch(id, pos.X, pos.Z)
+				if #made == 0 or not player.Parent then
+					return
+				end
+				for _, c in made do
+					local q = Quests.byId[c.id]
+					local text = if c.event == "start" then (q.giver and q.giver.say or "") else (Quests.hint(q, c.step) or "")
+					if c.event == "finish" then
+						-- (A secret quest's last spot has its own words first.)
+						text = if q.secret then q.steps[#q.steps].text .. "\n" .. q.finish else q.finish
+					end
+					notes += 1
+					player:SetAttribute("SideQuestNote", `{notes}|{c.id}|{c.event}|{text}`)
+				end
+				show(player)
+				if not dirty[id] then
+					dirty[id] = true
+					task.delay(4, function()
+						if dirty[id] then
+							dirty[id] = nil
+							self:write(id)
+						end
+					end)
+				end
+			end)
+		end
+	end)
+	return self
+end
+
+return SideQuests

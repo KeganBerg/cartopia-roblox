@@ -341,8 +341,11 @@ end
 DRAW.coin = function(c)
 	-- The baked coin (tools/icons/build.mjs) once its sheet is up: a "$" typed in Luckiest Guy sits
 	-- high and left of the coin's middle on Roblox (Kegan, 2026-12-11), the baked one is centred.
+	-- Until that picture has really loaded (its look-up can be turned away for a while after a
+	-- publish, which left blank gaps beside prices), the coin drawn with frames shows instead.
 	local IconImages = require(ReplicatedStorage.Shared.IconImages) :: any
 	local at = IconImages.at.coin
+	local drawn: Instance = c.holder
 	if IconImages.sheet ~= 0 and at then
 		local img = Instance.new("ImageLabel")
 		img.Name = "Coin"
@@ -350,14 +353,29 @@ DRAW.coin = function(c)
 		img.Size = UDim2.fromScale(1, 1)
 		img.ImageRectOffset = at
 		img.ImageRectSize = Vector2.new(IconImages.size, IconImages.size)
+		img.ZIndex = 2
 		Pictures.set(img, "Image", IconImages.sheet)
 		img:SetAttribute("Key", "icons:icons")
 		img.Parent = c.holder
-		return
+		local fallback = Instance.new("Frame")
+		fallback.Name = "Drawn"
+		fallback.BackgroundTransparency = 1
+		fallback.Size = UDim2.fromScale(1, 1)
+		fallback.Parent = c.holder
+		drawn = fallback
+		local function loaded()
+			-- (pcall: the emulator has no IsLoaded.)
+			local ok, isLoaded = pcall(function()
+				return img.IsLoaded
+			end)
+			fallback.Visible = not (ok and isLoaded)
+		end
+		img:GetPropertyChangedSignal("IsLoaded"):Connect(loaded)
+		loaded()
 	end
-	circle(c, 12, 12.8, 10.5, Color3.fromHex("#b86e00"))
-	circle(c, 12, 11.6, 10.5, Color3.fromHex("#ffc533"))
-	local face = circle(c, 12, 11.6, 7.6, Color3.fromHex("#ffd95c"))
+	circle(c, 12, 12.8, 10.5, Color3.fromHex("#b86e00"), drawn)
+	circle(c, 12, 11.6, 10.5, Color3.fromHex("#ffc533"), drawn)
+	local face = circle(c, 12, 11.6, 7.6, Color3.fromHex("#ffd95c"), drawn)
 	local s = Instance.new("UIStroke")
 	s.Thickness = math.max(1, 1.4 / 24 * c.size)
 	s.Color = Color3.fromHex("#e8a20c")

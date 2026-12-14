@@ -99,6 +99,7 @@ local function show(ctx: any, rows: { any }, done: () -> ())
 	local check = Icons.draw("check", badge, 64, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	check.Name = "Check"
 	check.ZIndex = 4
+	Ui.centre(check) -- pops round its middle
 	local checkScale = Ui.new("UIScale", { Scale = 0, Parent = check })
 	tween(checkScale, 0.45, { Scale = 1 }, 0.75, Enum.EasingStyle.Back)
 

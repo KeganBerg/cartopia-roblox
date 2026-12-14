@@ -165,6 +165,7 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 				gui.Enabled = false
 				local label = Instance.new("TextLabel")
 				label.BackgroundTransparency = 1
+				label.Text = "" -- filled in when a car parks here (never Roblox's "Label")
 				label.Size = UDim2.fromScale(1, 1)
 				label.Font = Enum.Font.LuckiestGuy
 				label.TextScaled = true
@@ -312,30 +313,44 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 		return if hit then hit.Position.Y else road
 	end)
 	local arch = world:FindFirstChild("RaceArch")
-	local lights: { BasePart } = {}
+	-- Both faces' start lights: Light1..5 face the grid, LightB1..5 the road in from outside.
+	local lights: { { part: BasePart, i: number } } = {}
 	if arch then
 		for i = 1, 5 do
-			local l = arch:FindFirstChild(`Light{i}`)
-			if l and l:IsA("BasePart") then
-				lights[i] = l
+			for _, name in { `Light{i}`, `LightB{i}` } do
+				local l = arch:FindFirstChild(name)
+				if l and l:IsA("BasePart") then
+					table.insert(lights, { part = l, i = i })
+				end
 			end
 		end
 	end
-	local OFF, RED, GREEN = Color3.fromHex("#3a0d12"), Color3.fromHex("#ff2a3a"), Color3.fromHex("#3dff6a")
+	local OFF, RED, GREEN, AMBER = Color3.fromHex("#3a0d12"), Color3.fromHex("#ff2a3a"), Color3.fromHex("#3dff6a"), Color3.fromHex("#ffb020")
+	-- Waiting for a car: amber lights sweep slowly along, so the arch reads as "on". Counting
+	-- down: steady amber, then red one by one over the last five seconds. GO: green.
 	local function setLights(t: number)
 		local heat = race.heat
-		for i, l in lights do
+		for _, l in lights do
 			local c = OFF
 			if heat then
-				local left = heat.goAt - t
-				if left <= 0 and left > -4 then
-					c = GREEN
-				elseif left > 0 and left <= 5 then
-					c = if i <= 5 - math.floor(left) then RED else OFF
+				local goAt = heat.goAt
+				if not goAt then
+					if race:gridOpen(t) then
+						c = if math.floor(t * 2) % 5 + 1 == l.i then AMBER else OFF
+					end
+				else
+					local left = goAt - t
+					if left <= 0 and left > -4 then
+						c = GREEN
+					elseif left > 5 then
+						c = AMBER
+					elseif left > 0 then
+						c = if l.i <= 5 - math.floor(left) then RED else OFF
+					end
 				end
 			end
-			if l.Color ~= c then
-				l.Color = c
+			if l.part.Color ~= c then
+				l.part.Color = c
 			end
 		end
 	end
@@ -358,8 +373,7 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 			end
 		end
 	end
-	local heatIdx = 0
-	local heats: { any } = {}
+	local raceTo: number? = nil -- while the event's on: when it ends
 	local announced = false
 	local function heatOver()
 		local first = race.finished[1]
@@ -372,28 +386,41 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 			toastAll(`🏁 {first.name} wins the Hub Grand Prix!`)
 		end
 	end
+	-- A fresh grid, waiting for its first car (while the event's on).
+	local function openGrid(t: number)
+		announced = false
+		if raceTo and t < raceTo then
+			sendRaceAll(race:open({ start = t, closeAt = raceTo }))
+		else
+			sendRaceAll(race:close("time"))
+		end
+	end
 	local function raceStart(from: number, to: number)
 		clearTitles("race")
-		heats = Ev.heats(from, to)
-		heatIdx = 0
+		raceTo = to
+		openGrid(from)
+		toastAll("🏁 The Hub Grand Prix is on! Stop your car in the box under the START arch to race.")
 	end
+	local counted: number? = nil -- the heat whose countdown was announced
 	local function raceTick(t: number)
-		-- The next heat, when it's time.
-		local nextHeat = heats[heatIdx + 1]
-		if nextHeat and t >= nextHeat.start then
-			heatOver()
-			heatIdx += 1
-			announced = false
-			sendRaceAll(race:open(nextHeat))
-			toastAll("🏁 The Hub Grand Prix grid is open! Stop your car under the START arch.")
-		end
 		local heat = race.heat
-		if heat and t >= heat.stop then
-			heatOver()
-			sendRaceAll(race:close("time"))
+		if not heat then
 			return
 		end
-		if not heat then
+		-- A race that's run its time, or that everyone's finished or left: the grid opens again.
+		if heat.stop and t >= heat.stop then
+			heatOver()
+			openGrid(t)
+			return
+		end
+		if heat.goAt and t > heat.goAt and next(race.racers) == nil then
+			heatOver()
+			openGrid(t)
+			return
+		end
+		-- Past the event's end, no car on the grid: done.
+		if not heat.goAt and not race:gridOpen(t) then
+			race:close("time")
 			return
 		end
 		local day = tostring(math.floor(t / 86400))
@@ -411,15 +438,20 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 			local p = root.Position
 			sendRace(player, race:tick(player.UserId, player.DisplayName, p.X, p.Z, flatSpeed(root), driving(player), t, day))
 		end
-		-- Everyone's finished (or out): the winner's announced now, not at the cap.
-		if t > heat.goAt and next(race.racers) == nil and #race.finished > 0 then
-			heatOver()
+		-- The first car's started a countdown: everyone hears so they can join.
+		local h = race.heat
+		if h and h.goAt and counted ~= h.start then
+			counted = h.start
+			toastAll(`🏁 Hub Grand Prix starts in {HubRace.COUNT} seconds! Stop in the box at the START arch to join.`)
 		end
 	end
+	-- The event's over: no new races, but one already off finishes (raceTick runs it out).
 	local function raceEnd()
-		heatOver()
-		sendRaceAll(race:close("time"))
-		heats = {}
+		raceTo = nil
+		if not race:racing(now()) then
+			heatOver()
+			sendRaceAll(race:close("time"))
+		end
 	end
 	if trial then
 		trial.OnServerEvent:Connect(function(player: Player, op: any)
@@ -594,7 +626,7 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 				toastAll(`{fightIcon} The {fightName} is on in the Hub! Click, tap or press F to throw.`)
 			end
 		end
-		if current == "race" then
+		if race.heat then
 			raceTick(t)
 		end
 		setLights(t)
@@ -620,7 +652,8 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 			end
 			info.scores = top
 		elseif current == "race" and race.heat then
-			info.heat = { goAt = race.heat.goAt, stop = race.heat.stop, n = race:count() }
+			-- goAt/stop are missing while the grid waits for its first car.
+			info.heat = { goAt = race.heat.goAt, stop = race.heat.stop, n = race:count(), open = race:gridOpen(t) }
 		elseif current == "meet" then
 			local n = 0
 			for _, b in bays do

@@ -1,7 +1,7 @@
 # Checks a pull request before it's merged, with the same checks the publish runs after the merge
 # (publish.yml), so a mistake can't block every publish once it reaches main: luau-analyze on the
 # files it covers, unknown globals and syntax errors in every hand-written script
-# (tools/check/globals.mjs), and the tests.
+# (tools/check/globals.mjs), labels left reading "Label" (tools/check/labels.mjs), and the tests.
 name: Check
 
 on:
@@ -28,6 +28,7 @@ jobs:
         run: |
           luau-analyze src/shared/RaceFloors.luau src/server/Towns.luau
           node tools/check/globals.mjs
+          node tools/check/labels.mjs
 
       - name: Slow patterns (warnings only)
         run: node tools/check/slow-patterns.mjs

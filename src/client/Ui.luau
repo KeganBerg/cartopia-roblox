@@ -82,6 +82,10 @@ Ui.COLORS = {
 
 function Ui.new(class: string, props: { [string]: any }, children: { any }?): any
 	local inst = Instance.new(class)
+	-- A text left unset would read Roblox's "Label" / "Button" in the game.
+	if inst:IsA("TextLabel") or inst:IsA("TextButton") then
+		(inst :: any).Text = ""
+	end
 	for k, v in props do
 		if k ~= "Parent" then
 			(inst :: any)[k] = v
@@ -141,6 +145,7 @@ local OWN = { Body = true, Weight = true, Stroke = true, StrokeColor = true, Str
 function Ui.text(props: { [string]: any }): TextLabel
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
+	l.Text = "" -- never Roblox's default "Label"
 	l.FontFace = if props.Body then (if props.Weight == "heavy" then Ui.HEAVY else Ui.BODY) else Ui.DISPLAY
 	l.TextColor3 = Ui.WHITE
 	l.TextSize = 16
@@ -513,6 +518,10 @@ end
 -- sheet's own grow read as jiggly, and the last cards landed well after the menu had. A menu
 -- taking another's place (Motion.swapping) is just there, cards and all.
 local POP_WINDOW = 0.4
+-- Moves an object's anchor to its middle without moving it, so a UIScale on it grows and shrinks
+-- in place (UIMotion.centre). Motion.scaleOf already does this for its own scales.
+Ui.centre = Motion.centre
+
 function Ui.autoLift(root: Instance)
 	local born = os.clock()
 	local popped = 0
@@ -734,7 +743,8 @@ function Ui.panel(gui: Instance, title: string, opts: { [string]: any }): (TextB
 		ZIndex = 20,
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Color3.fromHex("#0a1630"),
-		BackgroundTransparency = 0.45,
+		-- A light dim (was 0.45, which read as the whole screen going dark).
+		BackgroundTransparency = 0.6,
 		BorderSizePixel = 0,
 		Parent = gui,
 	})
@@ -1119,6 +1129,10 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 end
 
 -- A scrolling list or grid, with the web's thin scroll bar.
+-- The bar gets its own lane: while the list scrolls, its canvas is that much narrower, so cards end
+-- before the bar instead of running under it (Roblox's default lays the bar over the content, and
+-- on a scaled-down menu the bar's pixels outgrow the list's few units of right-hand room; Kegan's
+-- Collect All list, 2026-12-12). A list that doesn't scroll keeps its full width.
 function Ui.scroller(props: { [string]: any }): ScrollingFrame
 	local s = Ui.new("ScrollingFrame", {
 		BackgroundTransparency = 1,
@@ -1128,6 +1142,8 @@ function Ui.scroller(props: { [string]: any }): ScrollingFrame
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		CanvasSize = UDim2.new(),
 		ScrollingDirection = Enum.ScrollingDirection.Y,
+		VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
+		HorizontalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
 	})
 	for k, v in props do
 		if k ~= "Parent" then

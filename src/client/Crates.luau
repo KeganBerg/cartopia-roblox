@@ -68,8 +68,12 @@ type State = {
 	chained: boolean,
 	carsAt: { any },
 	odds: string?,
+	freeRun: boolean,
 }
-local state: State = { pick = "street", phase = "idle", queue = {}, shown = false, ten = nil, tenAt = 1, summary = nil, tenPace = "quick", chained = false, carsAt = {}, odds = nil }
+local state: State = { pick = "street", phase = "idle", queue = {}, shown = false, ten = nil, tenAt = 1, summary = nil, tenPace = "quick", chained = false, carsAt = {}, odds = nil, freeRun = false }
+-- The free source that opens every free crate of the picked kind (server/Crates ALL), ten at a time.
+local ALL = "*"
+local MAX_ALL = 10
 -- The open depot's redraw, the draw count (a redraw replaces the last; leaving the tab doesn't),
 -- and the ×10 run's next-crate timer.
 local live: (() -> ())? = nil
@@ -430,6 +434,7 @@ local function go(count: number, free: string?, chain: boolean?)
 		CrateScene.run(def, "full")
 	end
 	state.phase = "wait"
+	state.freeRun = free == ALL
 	CrateScene.update("wait")
 	redraw()
 	task.spawn(function()
@@ -853,6 +858,7 @@ local function banner(root: Instance, d: any, pos: UDim2, big: number, maxW: num
 		Ui.text({ Text = sub:upper(), TextSize = subH, TextColor3 = Color3.fromHex(RARITY_EDGE[tier]), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.new(1, 0, 0, subH + 2), Stroke = 2.5, StrokeColor = INK, ZIndex = 7, Parent = f })
 	end
 	-- It lands with a little punch.
+	Ui.centre(f)
 	local sc = Ui.new("UIScale", { Scale = 0.6, Parent = f })
 	TweenService:Create(sc, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	return f
@@ -950,6 +956,7 @@ local function prizeCard(parent: Instance, i: number, d: any, x: number, y: numb
 	end
 	if pop then
 		-- One by one, left to right, with a bounce.
+		Ui.centre(card)
 		local sc = Ui.new("UIScale", { Scale = 0.01, Parent = card })
 		TweenService:Create(sc, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, (i - 1) * 0.07), { Scale = 1 }):Play()
 	end
@@ -1175,7 +1182,12 @@ function Crates.draw(parent: Instance, ctx: any)
 					banner(root, picked.drop, UDim2.new(midX, 0, 1, -(16 + bh + 22 + gridH + 26)), if wide then 52 else 36, math.min(W * (if wide then 0.6 else 0.92), 700))
 				end
 			end
-			if buyable and level >= def.unlockLevel then
+			if state.freeRun and #freeHere > 0 then
+				-- More free crates of this kind still waiting: the next ten.
+				againButton(row, 2, `🎁 Open all · {#freeHere}`, false, def, level, 1, ts, bh, function()
+					go(math.min(MAX_ALL, #freeHere), ALL, true)
+				end)
+			elseif buyable and level >= def.unlockLevel and not state.freeRun then
 				againButton(row, 2, "Again ×10 ", true, def, level, 10, ts, bh, function()
 					go(10, nil, true)
 				end)
@@ -1264,8 +1276,12 @@ function Crates.draw(parent: Instance, ctx: any)
 		local gem = def.pay == "bucks"
 		local waiting = state.phase ~= "idle"
 		local lockedNow = #freeHere == 0 and level < def.unlockLevel
-		local canTen = buyable and level >= def.unlockLevel
-		local tenW = if canTen then math.max(110, 34 + moneyWidth(def, level, 10, 17) + 24) else 0
+		-- Two or more free crates of this kind: "Open all" opens them together (ten a tap), in the
+		-- place of ×10.
+		local openAll = #freeHere >= 2
+		local canTen = openAll or (buyable and level >= def.unlockLevel)
+		local allText = "Open all"
+		local tenW = if openAll then Ui.textWidth(allText, 22) + 40 elseif canTen then math.max(110, 34 + moneyWidth(def, level, 10, 17) + 24) else 0
 		local _, openFace = Ui.button({ Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, if canTen then -(tenW + 6) else 0, 1, -4), ZIndex = 5, Parent = buttons }, if gem then "gem" else "green", function()
 			if not waiting then
 				go(1, freeHere[1])
@@ -1289,12 +1305,16 @@ function Crates.draw(parent: Instance, ctx: any)
 			end
 		end
 		if canTen then
-			local _, tenFace = Ui.button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, tenW, 1, -4), ZIndex = 5, Parent = buttons }, "ten", function()
+			local _, tenFace = Ui.button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, tenW, 1, -4), ZIndex = 5, Parent = buttons }, if openAll then "green" else "ten", function()
 				if not waiting then
-					go(10)
+					if openAll then
+						go(math.min(MAX_ALL, #freeHere), ALL)
+					else
+						go(10)
+					end
 				end
 			end, { radius = 16, stroke = 3, drop = 4, dark = 0.4, strokeColor = Ui.WHITE })
-			if gem then
+			if gem and not openAll then
 				for _, d in tenFace:GetDescendants() do
 					if d:IsA("UIGradient") then
 						d.Color = Ui.seq("#7e57c2", "#311b92")
@@ -1305,9 +1325,12 @@ function Crates.draw(parent: Instance, ctx: any)
 			local tl = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(0, 26), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, ZIndex = 6, Parent = tenFace }, {
 				Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 			})
-			Ui.text({ Text = "×10", TextSize = 22, LayoutOrder = 1, Size = UDim2.fromOffset(Ui.textWidth("×10", 22), 26), Stroke = 2, ZIndex = 6, Parent = tl })
-			money(tl, def, level, 10, 17, nil, { LayoutOrder = 2 })
-			tenFace.Name = "Ten"
+			local tenText = if openAll then allText else "×10"
+			Ui.text({ Text = tenText, TextSize = 22, LayoutOrder = 1, Size = UDim2.fromOffset(Ui.textWidth(tenText, 22), 26), Stroke = 2, ZIndex = 6, Parent = tl })
+			if not openAll then
+				money(tl, def, level, 10, 17, nil, { LayoutOrder = 2 })
+			end
+			tenFace.Name = if openAll then "OpenAll" else "Ten"
 		end
 		-- The crates live in the hub (Kegan, 2026-12-10): walk there, to the Crate Carousel.
 		if not nearHubCrates() then

@@ -46,6 +46,8 @@ Rave.changed = changed.Event
 local buildSound: Sound? = nil
 local dropSound: Sound? = nil
 local quietSince = 0
+-- When each sound was last moved (os.clock), so it's never moved again before it has settled.
+local movedAt: { [Sound]: number } = {}
 -- How far the music you hear is ahead of the wall clock (s), smoothed, so the lights follow the
 -- sound itself (a slow load, a hitch, a loop) rather than a timer next to it.
 local heard = 0
@@ -98,16 +100,32 @@ local function free()
 		dropSound:Destroy()
 	end
 	buildSound, dropSound = nil, nil
+	table.clear(movedAt)
 end
 
--- Keeps a sound where it should be, moving it only when it's drifted (a moment's hitch).
+-- The drop's sound, made (and so loading) as soon as it's wanted: during the build-up, so it's
+-- ready on the drop instead of going quiet while it loads.
+local function makeDrop()
+	if not dropSound and DROP and DROP.id ~= 0 then
+		dropSound = Mixer.sound(DROP.id, Mixer.music, "Rave drop")
+		if dropSound then
+			Mixer.region(dropSound, DROP.loop.start, DROP.loop.length, true)
+			dropSound.TimePosition = DROP.loop.start
+		end
+	end
+end
+
+-- Keeps a sound where it should be, moving it only when it's well out (a load, a real hitch):
+-- see RaveTime.needsSeek for why small drift is left alone.
 local function keep(s: Sound, want: number, loop: number?)
 	local off = math.abs(s.TimePosition - want)
 	if loop then
 		off = math.min(off, loop - off)
 	end
-	if s.IsLoaded and off > 0.08 then
+	local t = os.clock()
+	if s.IsLoaded and RaveTime.needsSeek(off, t - (movedAt[s] or -math.huge)) then
 		s.TimePosition = want
+		movedAt[s] = t
 	end
 end
 
@@ -130,7 +148,10 @@ function Rave.listen()
 					Mixer.ease(s :: Sound, 0, tau, dt)
 				end
 			end
-			if buildSound or dropSound then
+			-- While the rave is still on (a race, a menu with its own camera, the Sound switch)
+			-- the music keeps running at nothing, so it's back the moment it's wanted, without a
+			-- reload; it's let go only once the rave is over.
+			if (buildSound or dropSound) and not dropAt then
 				if quietSince == 0 then
 					quietSince = os.clock()
 				elseif os.clock() - quietSince > 4 then
@@ -156,6 +177,7 @@ function Rave.listen()
 					heardWant = RaveTime.drift(buildSound.TimePosition, s)
 				end
 			end
+			makeDrop()
 		else
 			if buildSound then
 				Mixer.ease(buildSound, 0, 0.1, dt)
@@ -164,12 +186,9 @@ function Rave.listen()
 					buildSound = nil
 				end
 			end
-			if not dropSound and DROP and DROP.id ~= 0 then
-				dropSound = Mixer.sound(DROP.id, Mixer.music, "Rave drop")
-				if dropSound then
-					Mixer.region(dropSound, DROP.loop.start, DROP.loop.length, true)
-					dropSound:Play()
-				end
+			makeDrop()
+			if dropSound and not dropSound.IsPlaying then
+				dropSound:Play()
 			end
 			if dropSound then
 				local want = DROP.loop.start + (s - BUILD) % DROP.loop.length
