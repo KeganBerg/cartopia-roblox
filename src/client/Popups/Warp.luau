@@ -569,7 +569,11 @@ function Warp.start(ctx: any)
 			close()
 			if hasHome then
 				local HomeFurnish = require(script.Parent.Parent:WaitForChild("HomeFurnish")) :: any
-				task.spawn(HomeFurnish.goHome)
+				task.spawn(function()
+					if HomeFurnish.goHome() then
+						ctx.setVisit(nil)
+					end
+				end)
 			else
 				ctx.open("homes")
 			end

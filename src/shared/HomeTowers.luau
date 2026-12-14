@@ -47,6 +47,7 @@ export type Shape = {
 	gap: { number }?, -- that doorway: z0, z1
 	balcony: { number }, -- x0, x1, depth out past the glass
 	slide: { number }, -- the balcony door in the glass: x0, x1
+	kitchen: { number }, -- the kitchenette along the back wall: x0, x1 (2.6 deep)
 }
 
 local SHAPES: { [string]: Shape } = {
@@ -57,6 +58,7 @@ local SHAPES: { [string]: Shape } = {
 		bath = { x0 = -14, x1 = -8, z0 = 12, z1 = 18 },
 		balcony = { -5, 5, 3 },
 		slide = { -2, 2 },
+		kitchen = { -1.4, 4.6 },
 	},
 	apartment = {
 		w = Homes.TIERS.apartment.w,
@@ -67,6 +69,7 @@ local SHAPES: { [string]: Shape } = {
 		gap = { 17, 21 },
 		balcony = { -17, 3, 7 },
 		slide = { -10, -4 },
+		kitchen = { -5.4, 3.4 },
 	},
 }
 HomeTowers.SHAPES = SHAPES
@@ -214,8 +217,11 @@ function HomeTowers.plan(flat: Flat, st: Storey?): any
 			table.insert(blocked, { x0 = p.x0 - 2.5, x1 = p.x1 + 2.5, z0 = s.gap[1], z1 = s.gap[2] })
 		end
 	end
-	-- The balcony door's way.
+	-- The balcony door's way, the kitchenette, the curtains at both ends of the glass.
 	table.insert(blocked, { x0 = s.slide[1], x1 = s.slide[2], z0 = 0, z1 = 2.5 })
+	table.insert(blocked, { x0 = s.kitchen[1], x1 = s.kitchen[2], z0 = s.d - 2.7, z1 = s.d })
+	table.insert(blocked, { x0 = -s.w / 2, x1 = -s.w / 2 + 2.9, z0 = 0, z1 = 1.1 })
+	table.insert(blocked, { x0 = s.w / 2 - 2.9, x1 = s.w / 2, z0 = 0, z1 = 1.1 })
 	return { w = s.w, d = s.d, blocked = blocked }
 end
 

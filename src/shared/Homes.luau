@@ -176,7 +176,7 @@ function Homes.new(): State
 end
 
 local function num(v: any): number?
-	return if type(v) == "number" and v == v and math.abs(v) < 1e9 then v else nil
+	return if type(v) == "number" and v == v and math.abs(v) < 1e12 then v else nil
 end
 
 -- A saved state, checked: anything malformed is dropped (never errors).

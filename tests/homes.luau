@@ -94,6 +94,29 @@ return function(test)
 		end
 	end)
 
+	test("homes: a save loads back whole (real clock times)", function()
+		-- (Studio test 2026-12-14: rent ends past 1e9 seconds were dropped on load.)
+		local now = 1797894864
+		local s = Homes.new()
+		Homes.rent(s, "loft", now)
+		Homes.buy(s, "apartment")
+		s.items.beanbag = 2
+		table.insert(s.layouts.loft, { i = "beanbag", x = 0, z = 10, r = 1, c = 3 })
+		s.pref.loft = "181115:12:A1"
+		s.door = "locked"
+		-- What server/Homes writes, through a JSON-shaped copy.
+		local saved = { tier = s.tier, owned = s.owned, rent = s.rent, pref = s.pref, items = s.items, layouts = s.layouts, starter = s.starter, door = s.door }
+		local back = Homes.load(saved)
+		assert(back.rent and back.rent.tier == "loft" and back.rent.untilT == s.rent.untilT, "rent kept")
+		assert(Homes.live(back, now + 60) ~= nil, "still home after a rejoin")
+		assert(back.owned.apartment == true, "owned kept")
+		assert(back.items.beanbag == 2, "items kept")
+		assert(#back.layouts.loft == #s.layouts.loft, "layout kept")
+		local last = back.layouts.loft[#back.layouts.loft]
+		assert(last.i == "beanbag" and last.x == 0 and last.z == 10 and last.r == 1 and last.c == 3, "placed item kept")
+		assert(back.pref.loft == "181115:12:A1" and back.door == "locked", "flat and door kept")
+	end)
+
 	test("homes: renting, buying, moving, furniture", function()
 		local s = Homes.new()
 		local poor = { coins = 100, gems = 0, level = 30 }
@@ -146,14 +169,16 @@ return function(test)
 	end)
 
 	test("homes: storey pieces, part budgets", function()
-		local worstShell, worstFull = 0, 0
+		local worstShell, worstFull, worstFlat = 0, 0, 0
 		for _, t in towers do
 			for _, f in t.homes do
 				local st = HomeTowers.storey(f)
 				local shell = HomeRooms.shell(st, "#8a9bb0")
+				-- (As client/HomeView builds a storey: every flat bare but those with someone home.)
 				local full = #HomeRooms.inside(st)
 				for _, flat in st.flats do
-					full += #HomeRooms.flat(st, flat, true)
+					full += #HomeRooms.flat(st, flat, false)
+					worstFlat = math.max(worstFlat, #HomeRooms.flat(st, flat, true))
 				end
 				local dim = HomeRooms.dim(st)
 				assert(#dim >= #st.flats, "dim")
@@ -166,5 +191,8 @@ return function(test)
 		end
 		assert(worstShell < 700, `a storey's shell is {worstShell} parts`)
 		assert(worstFull < 1600, `a storey's inside is {worstFull} parts`)
+		-- A lived-in flat (dressed walls, kitchenette, curtains, pictures) before its furniture.
+		assert(worstFlat < 260, `a lived-in flat is {worstFlat} parts`)
+		print("homes budgets", worstShell, worstFull, worstFlat)
 	end)
 end

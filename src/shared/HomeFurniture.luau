@@ -40,35 +40,60 @@ end
 
 local function sofaBody(k: Kit, w: number, d: number, c: string)
 	local dark = shade(c, 0.8)
-	k:box("SofaBase", 0, 0.3, 0, w, 1.3, d, dark, "Fabric", true)
-	k:box("SofaBack", 0, 1.6, d / 2 - 0.5, w, 2.2, 1, c, "Fabric", true)
+	k:box("SofaBase", 0, 0.3, 0, w, 1.3, d, dark, "SmoothPlastic", true)
+	k:box("SofaBack", 0, 1.6, d / 2 - 0.5, w, 2.2, 1, c, "SmoothPlastic", true)
 	for _, e in { -1, 1 } do
-		k:box("SofaArm", e * (w / 2 - 0.45), 1.6, 0, 0.9, 1.1, d, c, "Fabric", true)
+		k:box("SofaArm", e * (w / 2 - 0.45), 1.6, 0, 0.9, 1.1, d, c, "SmoothPlastic", true)
+		-- A rolled top on each arm, and piping down its front.
+		local roll = k:rod("ArmRoll", e * (w / 2 - 0.45), 2.7, 0, d - 0.1, 0.95, c, "SmoothPlastic")
+		roll.ry = math.pi / 2
+		k:box("Piping", e * (w / 2 - 0.45), 0.4, -d / 2 - 0.04, 0.95, 2.3, 0.08, shade(c, 0.7), "SmoothPlastic")
 	end
+	k:rod("BackRoll", 0, 3.8, d / 2 - 0.5, w - 0.1, 0.95, c, "SmoothPlastic")
 	local seats = math.max(1, math.floor((w - 1.8) / 2.8))
 	local sw = (w - 1.8) / seats
 	for i = 1, seats do
 		local x = -w / 2 + 0.9 + (i - 0.5) * sw
-		k:box("Cushion", x, 1.6, -0.4, sw - 0.15, 0.5, d - 1.6, shade(c, 1.08), "Fabric", true)
-		k:box("BackCushion", x, 2.1, d / 2 - 1.2, sw - 0.3, 1.4, 0.5, shade(c, 1.12), "Fabric")
+		k:box("Cushion", x, 1.6, -0.4, sw - 0.15, 0.5, d - 1.6, shade(c, 1.08), "SmoothPlastic", true)
+		k:box("BackCushion", x, 2.1, d / 2 - 1.2, sw - 0.3, 1.4, 0.5, shade(c, 1.12), "SmoothPlastic")
 	end
 	for _, x in { -1, 1 } do
 		for _, z in { -1, 1 } do
-			k:box("Foot", x * (w / 2 - 0.4), 0, z * (d / 2 - 0.4), 0.3, 0.3, 0.3, DARK, "Wood")
+			k:pole("Foot", x * (w / 2 - 0.4), 0, z * (d / 2 - 0.4), 0.3, 0.28, "#3e2723", "Wood")
+		end
+	end
+	-- A pair of scatter cushions leaning in the corners.
+	if w >= 5 then
+		for _, e in { -1, 1 } do
+			local p = k:box("Scatter", e * (w / 2 - 1.6), 2.1, d / 2 - 1.55, 1.3, 1.2, 0.35, shade(c, 1.35), "SmoothPlastic")
+			p.ry = (p.ry or 0) + e * 0.25
 		end
 	end
 end
 
 local function bedBody(k: Kit, w: number, d: number, c: string, bunk: boolean?)
 	k:box("BedFrame", 0, 0.3, 0, w, 0.9, d, DARK, "Wood", true)
-	k:box("Headboard", 0, 0, d / 2 - 0.25, w, 4.2, 0.5, DARK, "Wood", true)
-	k:box("Mattress", 0, 1.2, -0.1, w - 0.4, 0.8, d - 0.8, WHITE, "Fabric", true)
-	k:box("Duvet", 0, 1.6, -1, w - 0.2, 0.5, d - 2.6, c, "Fabric")
-	k:box("DuvetFold", 0, 1.7, d / 2 - 3.2, w - 0.2, 0.45, 0.8, shade(c, 1.15), "Fabric")
+	k:box("Headboard", 0, 0, d / 2 - 0.25, w, 4.6, 0.5, DARK, "Wood", true)
+	k:box("HeadCap", 0, 4.6, d / 2 - 0.25, w + 0.1, 0.2, 0.6, shade(DARK, 0.8), "Wood")
+	-- Upholstered panels on the headboard, buttoned in a grid.
+	local cols = math.max(1, math.floor(w / 2.2))
+	local pw = (w - 0.6) / cols
+	for i = 1, cols do
+		local x = -w / 2 + 0.3 + (i - 0.5) * pw
+		k:box("HeadPad", x, 1.9, d / 2 - 0.55, pw - 0.12, 2.4, 0.12, shade(c, 0.55), "SmoothPlastic")
+	end
+	k:box("Mattress", 0, 1.2, -0.1, w - 0.4, 0.8, d - 0.8, WHITE, "SmoothPlastic", true)
+	-- The duvet over the top and hanging down both sides and the foot.
+	k:box("Duvet", 0, 1.6, -1, w - 0.1, 0.5, d - 2.6, c, "SmoothPlastic")
+	for _, e in { -1, 1 } do
+		k:box("DuvetSide", e * (w / 2 - 0.08), 1.25, -1, 0.12, 0.85, d - 2.6, c, "SmoothPlastic")
+	end
+	k:box("DuvetFoot", 0, 1.25, -d / 2 + 0.25, w - 0.1, 0.85, 0.12, c, "SmoothPlastic")
+	k:box("DuvetFold", 0, 1.7, d / 2 - 3.2, w - 0.2, 0.45, 0.8, shade(c, 1.15), "SmoothPlastic")
 	local pillows = if w >= 6 then 2 else 1
 	for i = 1, pillows do
 		local x = if pillows == 1 then 0 else (i - 1.5) * (w / 2)
-		k:box("Pillow", x, 2, d / 2 - 1.5, math.min(2.6, w / pillows - 0.6), 0.6, 1.4, CUSHION, "Fabric")
+		k:box("Pillow", x, 2, d / 2 - 1.5, math.min(2.6, w / pillows - 0.6), 0.6, 1.4, CUSHION, "SmoothPlastic")
 	end
 	legs(k, w, d, 0.3, 0.3, DARK, 0.4)
 	if bunk then
@@ -78,9 +103,9 @@ local function bedBody(k: Kit, w: number, d: number, c: string, bunk: boolean?)
 			end
 		end
 		k:box("TopFrame", 0, 4.8, 0, w, 0.6, d, DARK, "Wood", true)
-		k:box("TopMattress", 0, 5.4, 0, w - 0.4, 0.7, d - 0.6, WHITE, "Fabric", true)
-		k:box("TopDuvet", 0, 5.9, -0.8, w - 0.3, 0.4, d - 2.4, shade(c, 0.85), "Fabric")
-		k:box("TopPillow", 0, 6.1, d / 2 - 1.4, w - 1.2, 0.5, 1.2, CUSHION, "Fabric")
+		k:box("TopMattress", 0, 5.4, 0, w - 0.4, 0.7, d - 0.6, WHITE, "SmoothPlastic", true)
+		k:box("TopDuvet", 0, 5.9, -0.8, w - 0.3, 0.4, d - 2.4, shade(c, 0.85), "SmoothPlastic")
+		k:box("TopPillow", 0, 6.1, d / 2 - 1.4, w - 1.2, 0.5, 1.2, CUSHION, "SmoothPlastic")
 		k:box("Rail", 0, 6.4, -d / 2 + 0.2, w, 0.3, 0.2, DARK, "Wood")
 		for i = 0, 3 do
 			k:box("Rung", w / 2 - 0.3, 1 + i * 1.2, -d / 2 + 1.2, 0.2, 0.2, 1.4, OAK, "Wood")
@@ -91,9 +116,9 @@ end
 local function chair(k: Kit, c: string, seatY: number, wood: string)
 	legs(k, 1.8, 1.8, seatY, 0.2, wood, 0.22)
 	k:box("Seat", 0, seatY, 0, 1.9, 0.25, 1.9, wood, "Wood", true)
-	k:box("SeatPad", 0, seatY + 0.25, 0, 1.7, 0.2, 1.7, c, "Fabric")
+	k:box("SeatPad", 0, seatY + 0.25, 0, 1.7, 0.2, 1.7, c, "SmoothPlastic")
 	k:box("ChairBack", 0, seatY + 0.25, 0.8, 1.9, 2.4, 0.22, wood, "Wood")
-	k:box("BackPad", 0, seatY + 1.2, 0.65, 1.6, 1.3, 0.12, c, "Fabric")
+	k:box("BackPad", 0, seatY + 1.2, 0.65, 1.6, 1.3, 0.12, c, "SmoothPlastic")
 end
 
 local function tableTop(k: Kit, w: number, d: number, h: number, top: string, leg: string)
@@ -102,9 +127,9 @@ local function tableTop(k: Kit, w: number, d: number, h: number, top: string, le
 end
 
 local function plantBall(k: Kit, x: number, y: number, z: number, s: number)
-	k:pole("Pot", x, y, z, 1.1 * s, 1.1 * s, "#a1887f", "Concrete")
-	k:ball("Leaves", x, y + 1.1 * s + 0.8 * s, z, 2 * s, "#4f8a33", "Grass")
-	k:ball("Leaves", x + 0.4 * s, y + 1.1 * s + 1.5 * s, z - 0.2 * s, 1.4 * s, "#5d9c3a", "Grass")
+	k:pole("Pot", x, y, z, 1.1 * s, 1.1 * s, "#a1887f", "SmoothPlastic")
+	k:ball("Leaves", x, y + 1.1 * s + 0.8 * s, z, 2 * s, "#4f8a33", "SmoothPlastic")
+	k:ball("Leaves", x + 0.4 * s, y + 1.1 * s + 1.5 * s, z - 0.2 * s, 1.4 * s, "#5d9c3a", "SmoothPlastic")
 end
 
 local DRAW: { [string]: Draw } = {}
@@ -115,28 +140,28 @@ DRAW["armchair"] = function(k, w, d, c)
 end
 DRAW["sofa"] = function(k, w, d, c)
 	sofaBody(k, w, d, c)
-	k:box("Throw", w / 2 - 2, 1.62, -0.2, 1.6, 0.55, d - 1.6, shade(c, 0.65), "Fabric")
+	k:box("Throw", w / 2 - 2, 1.62, -0.2, 1.6, 0.55, d - 1.6, shade(c, 0.65), "SmoothPlastic")
 end
 DRAW["corner-sofa"] = function(k, w, d, c)
 	-- An L: a long run across the back and a chaise down the -x side.
 	local dark = shade(c, 0.8)
-	k:box("SofaBase", 0, 0.3, d / 2 - 2, w, 1.3, 4, dark, "Fabric", true)
-	k:box("SofaBase", -w / 2 + 2, 0.3, -2, 4, 1.3, d - 4, dark, "Fabric", true)
-	k:box("SofaBack", 0, 1.6, d / 2 - 0.5, w, 2.2, 1, c, "Fabric", true)
-	k:box("SofaBack", -w / 2 + 0.5, 1.6, 0, 1, 2.2, d, c, "Fabric", true)
-	k:box("SofaArm", w / 2 - 0.45, 1.6, d / 2 - 2, 0.9, 1.1, 4, c, "Fabric", true)
-	k:box("SofaArm", -w / 2 + 2, 1.6, -d / 2 + 0.45, 4, 1.1, 0.9, c, "Fabric", true)
+	k:box("SofaBase", 0, 0.3, d / 2 - 2, w, 1.3, 4, dark, "SmoothPlastic", true)
+	k:box("SofaBase", -w / 2 + 2, 0.3, -2, 4, 1.3, d - 4, dark, "SmoothPlastic", true)
+	k:box("SofaBack", 0, 1.6, d / 2 - 0.5, w, 2.2, 1, c, "SmoothPlastic", true)
+	k:box("SofaBack", -w / 2 + 0.5, 1.6, 0, 1, 2.2, d, c, "SmoothPlastic", true)
+	k:box("SofaArm", w / 2 - 0.45, 1.6, d / 2 - 2, 0.9, 1.1, 4, c, "SmoothPlastic", true)
+	k:box("SofaArm", -w / 2 + 2, 1.6, -d / 2 + 0.45, 4, 1.1, 0.9, c, "SmoothPlastic", true)
 	for i = 0, 2 do
-		k:box("Cushion", -w / 2 + 3.6 + i * 2.6, 1.6, d / 2 - 2.3, 2.4, 0.5, 2.6, shade(c, 1.08), "Fabric", true)
+		k:box("Cushion", -w / 2 + 3.6 + i * 2.6, 1.6, d / 2 - 2.3, 2.4, 0.5, 2.6, shade(c, 1.08), "SmoothPlastic", true)
 	end
-	k:box("Cushion", -w / 2 + 2.3, 1.6, -1.2, 2.6, 0.5, d - 5.2, shade(c, 1.08), "Fabric", true)
-	k:box("Pillow", w / 2 - 2, 2.1, d / 2 - 1.4, 1.4, 1.2, 0.5, "#ffb74d", "Fabric")
-	k:box("Pillow", -w / 2 + 1.4, 2.1, -d / 2 + 2, 0.5, 1.2, 1.4, "#ffb74d", "Fabric")
+	k:box("Cushion", -w / 2 + 2.3, 1.6, -1.2, 2.6, 0.5, d - 5.2, shade(c, 1.08), "SmoothPlastic", true)
+	k:box("Pillow", w / 2 - 2, 2.1, d / 2 - 1.4, 1.4, 1.2, 0.5, "#ffb74d", "SmoothPlastic")
+	k:box("Pillow", -w / 2 + 1.4, 2.1, -d / 2 + 2, 0.5, 1.2, 1.4, "#ffb74d", "SmoothPlastic")
 end
 DRAW["beanbag"] = function(k, w, d, c)
-	k:ball("Bag", 0, 1.1, 0, 2.8, c, "Fabric")
-	k:ball("Dent", 0, 1.85, -0.2, 1.9, shade(c, 1.1), "Fabric")
-	k:ball("Back", 0, 2.1, 0.7, 1.6, shade(c, 0.9), "Fabric")
+	k:ball("Bag", 0, 1.1, 0, 2.8, c, "SmoothPlastic")
+	k:ball("Dent", 0, 1.85, -0.2, 1.9, shade(c, 1.1), "SmoothPlastic")
+	k:ball("Back", 0, 2.1, 0.7, 1.6, shade(c, 0.9), "SmoothPlastic")
 end
 DRAW["dining-chair"] = function(k, w, d, c)
 	chair(k, c, 2.2, OAK)
@@ -145,18 +170,18 @@ DRAW["bar-stool"] = function(k, w, d, c)
 	k:pole("StoolStem", 0, 0.2, 0, 3.2, 0.25, STEEL, "Metal")
 	k:pole("StoolBase", 0, 0, 0, 0.2, 1.6, STEEL, "Metal")
 	k:pole("FootRing", 0, 1.5, 0, 0.12, 1.3, STEEL, "Metal")
-	k:pole("StoolSeat", 0, 3.4, 0, 0.45, 1.7, c, "Fabric", true)
+	k:pole("StoolSeat", 0, 3.4, 0, 0.45, 1.7, c, "SmoothPlastic", true)
 end
 DRAW["gaming-chair"] = function(k, w, d, c)
 	k:pole("ChairBase", 0, 0, 0, 0.3, 2.6, BLACK, "Metal")
 	k:pole("ChairStem", 0, 0.3, 0, 1.4, 0.35, STEEL, "Metal")
-	k:box("Seat", 0, 1.7, -0.1, 2.2, 0.5, 2.2, BLACK, "Fabric", true)
-	k:box("SeatStripe", 0, 2.2, -0.1, 0.7, 0.05, 2, c, "Fabric")
-	k:box("ChairBack", 0, 2.1, 1, 2.2, 3.6, 0.5, BLACK, "Fabric")
-	k:box("BackStripe", 0, 2.6, 0.73, 0.7, 3, 0.05, c, "Fabric")
-	k:box("Headrest", 0, 5.2, 0.85, 1.2, 0.6, 0.3, c, "Fabric")
+	k:box("Seat", 0, 1.7, -0.1, 2.2, 0.5, 2.2, BLACK, "SmoothPlastic", true)
+	k:box("SeatStripe", 0, 2.2, -0.1, 0.7, 0.05, 2, c, "SmoothPlastic")
+	k:box("ChairBack", 0, 2.1, 1, 2.2, 3.6, 0.5, BLACK, "SmoothPlastic")
+	k:box("BackStripe", 0, 2.6, 0.73, 0.7, 3, 0.05, c, "SmoothPlastic")
+	k:box("Headrest", 0, 5.2, 0.85, 1.2, 0.6, 0.3, c, "SmoothPlastic")
 	for _, e in { -1, 1 } do
-		k:box("ArmRest", e * 1.15, 2.6, -0.1, 0.3, 0.3, 1.6, BLACK, "Fabric")
+		k:box("ArmRest", e * 1.15, 2.6, -0.1, 0.3, 0.3, 1.6, BLACK, "SmoothPlastic")
 		k:box("ArmPost", e * 1.15, 1.9, 0.1, 0.25, 0.7, 0.25, STEEL, "Metal")
 	end
 end
@@ -170,8 +195,8 @@ DRAW["double-bed"] = function(k, w, d, c)
 end
 DRAW["king-bed"] = function(k, w, d, c)
 	bedBody(k, w, d, c)
-	k:box("HeadPanel", 0, 2.2, d / 2 - 0.55, w - 1, 1.8, 0.15, shade(c, 0.75), "Fabric")
-	k:box("BedRunner", 0, 2.12, -d / 2 + 2, w - 0.1, 0.1, 1.6, shade(c, 0.6), "Fabric")
+	k:box("HeadPanel", 0, 2.2, d / 2 - 0.55, w - 1, 1.8, 0.15, shade(c, 0.75), "SmoothPlastic")
+	k:box("BedRunner", 0, 2.12, -d / 2 + 2, w - 0.1, 0.1, 1.6, shade(c, 0.6), "SmoothPlastic")
 end
 DRAW["bunk-bed"] = function(k, w, d, c)
 	bedBody(k, w, d, c, true)
@@ -204,9 +229,9 @@ DRAW["coffee-table"] = function(k, w, d, c)
 end
 DRAW["dining-table"] = function(k, w, d, c)
 	tableTop(k, w, d, 2.9, OAK, DARK)
-	k:box("Runner", 0, 2.92, 0, w - 1.4, 0.04, 1.2, "#eceff1", "Fabric")
+	k:box("Runner", 0, 2.92, 0, w - 1.4, 0.04, 1.2, "#eceff1", "SmoothPlastic")
 	k:pole("Vase", 0, 2.95, 0, 1, 0.5, "#4fc3f7", "Glass")
-	k:ball("Flowers", 0, 4.2, 0, 0.9, "#ec407a", "Grass")
+	k:ball("Flowers", 0, 4.2, 0, 0.9, "#ec407a", "SmoothPlastic")
 end
 DRAW["desk"] = function(k, w, d, c)
 	tableTop(k, w, d, 2.8, WHITE, BLACK)
@@ -327,7 +352,7 @@ end
 DRAW["floor-lamp"] = function(k, w, d, c)
 	k:pole("LampBase", 0, 0, 0, 0.2, 1.4, BLACK, "Metal")
 	k:pole("LampStem", 0, 0.2, 0, 5.2, 0.15, BLACK, "Metal")
-	local s = k:pole("LampShade", 0, 5.2, 0, 1.4, 1.6, c, "Fabric")
+	local s = k:pole("LampShade", 0, 5.2, 0, 1.4, 1.6, c, "SmoothPlastic")
 	local glow = k:pole("LampGlow", 0, 5.25, 0, 1.2, 1.2, "#fff3e0", "Neon")
 	glow.lamp = true
 	glow.light = { range = 14, brightness = 1, colour = "#ffd9a0" }
@@ -355,10 +380,10 @@ DRAW["lava-lamp"] = function(k, w, d, c)
 	k:pole("LavaCap", 0, 2.4, 0, 0.3, 0.5, STEEL, "Metal")
 end
 DRAW["fairy-lights"] = function(k, w, d, c)
-	k:pole("TreePot", 0, 0, 0, 1, 1.2, "#eceff1", "Concrete")
+	k:pole("TreePot", 0, 0, 0, 1, 1.2, "#eceff1", "SmoothPlastic")
 	k:pole("Trunk", 0, 1, 0, 3, 0.2, "#5d4037", "Wood")
-	k:ball("Crown", 0, 4.3, 0, 2.6, "#33691e", "Grass")
-	k:ball("Crown", 0, 5.4, 0, 1.8, "#558b2f", "Grass")
+	k:ball("Crown", 0, 4.3, 0, 2.6, "#33691e", "SmoothPlastic")
+	k:ball("Crown", 0, 5.4, 0, 1.8, "#558b2f", "SmoothPlastic")
 	local cols = { "#ffd54f", "#ff8a65", "#81d4fa", "#ce93d8" }
 	for i = 0, 9 do
 		local a = i * 2.4
@@ -372,24 +397,24 @@ end
 
 -- Decor
 DRAW["rug"] = function(k, w, d, c)
-	k:box("Rug", 0, 0, 0, w, 0.08, d, c, "Fabric")
-	k:box("RugBorder", 0, 0.08, 0, w - 0.6, 0.02, d - 0.6, shade(c, 1.2), "Fabric")
-	k:box("RugInner", 0, 0.1, 0, w - 1.4, 0.02, d - 1.4, c, "Fabric")
+	k:box("Rug", 0, 0, 0, w, 0.08, d, c, "SmoothPlastic")
+	k:box("RugBorder", 0, 0.08, 0, w - 0.6, 0.02, d - 0.6, shade(c, 1.2), "SmoothPlastic")
+	k:box("RugInner", 0, 0.1, 0, w - 1.4, 0.02, d - 1.4, c, "SmoothPlastic")
 end
 DRAW["round-rug"] = function(k, w, d, c)
-	k:pole("Rug", 0, 0, 0, 0.08, w, c, "Fabric")
-	k:pole("RugRing", 0, 0.08, 0, 0.02, w - 0.8, shade(c, 1.2), "Fabric")
-	k:pole("RugMiddle", 0, 0.1, 0, 0.02, w - 1.8, c, "Fabric")
+	k:pole("Rug", 0, 0, 0, 0.08, w, c, "SmoothPlastic")
+	k:pole("RugRing", 0, 0.08, 0, 0.02, w - 0.8, shade(c, 1.2), "SmoothPlastic")
+	k:pole("RugMiddle", 0, 0.1, 0, 0.02, w - 1.8, c, "SmoothPlastic")
 end
 DRAW["plant"] = function(k, w, d, c)
 	plantBall(k, 0, 0, 0, 1)
 end
 DRAW["palm"] = function(k, w, d, c)
-	k:pole("PalmPot", 0, 0, 0, 1.6, 2.2, "#eceff1", "Concrete", true)
+	k:pole("PalmPot", 0, 0, 0, 1.6, 2.2, "#eceff1", "SmoothPlastic", true)
 	k:pole("PalmTrunk", 0, 1.6, 0, 4.4, 0.4, "#8d6e63", "Wood")
 	for i = 0, 5 do
 		local a = i * math.pi / 3
-		local leaf = k:box("Frond", math.cos(a) * 1.3, 5.8, math.sin(a) * 1.3, 3, 0.15, 0.9, "#43a047", "Grass")
+		local leaf = k:box("Frond", math.cos(a) * 1.3, 5.8, math.sin(a) * 1.3, 3, 0.15, 0.9, "#43a047", "SmoothPlastic")
 		leaf.ry = (leaf.ry or 0) - a
 		leaf.rz = -0.4
 	end
@@ -401,10 +426,10 @@ DRAW["painting"] = function(k, w, d, c)
 	end
 	k:box("EaselBack", 0, 0, 0.7, 0.2, 5.6, 0.2, OAK, "Wood")
 	k:box("Ledge", 0, 2.2, -0.1, 2.6, 0.2, 0.5, OAK, "Wood")
-	k:box("Canvas", 0, 2.4, 0, 2.6, 2.8, 0.12, WHITE, "Fabric")
-	k:box("Sky", 0, 3.8, -0.08, 2.3, 1.2, 0.02, "#4fc3f7", "Fabric")
-	k:box("Hill", 0, 2.7, -0.08, 2.3, 1.1, 0.02, "#66bb6a", "Fabric")
-	k:ball("Sun", 0.6, 4.3, -0.1, 0.5, "#ffd54f", "Fabric")
+	k:box("Canvas", 0, 2.4, 0, 2.6, 2.8, 0.12, WHITE, "SmoothPlastic")
+	k:box("Sky", 0, 3.8, -0.08, 2.3, 1.2, 0.02, "#4fc3f7", "SmoothPlastic")
+	k:box("Hill", 0, 2.7, -0.08, 2.3, 1.1, 0.02, "#66bb6a", "SmoothPlastic")
+	k:ball("Sun", 0.6, 4.3, -0.1, 0.5, "#ffd54f", "SmoothPlastic")
 end
 DRAW["trophy-case"] = function(k, w, d, c)
 	k:box("CaseBase", 0, 0, 0, w, 1.4, d, DARK, "Wood", true)
@@ -427,7 +452,7 @@ DRAW["blinds"] = function(k, w, d, c)
 		k:box("BlindPost", e * (w / 2 - 0.15), 0, 0, 0.2, 9.4, 0.2, "#eceff1", "Metal")
 	end
 	for i = 0, 11 do
-		k:box("Slat", 0, 2 + i * 0.6, 0, w - 0.4, 0.06, 0.5, "#f5f0e6", "Fabric").rz = 0.25
+		k:box("Slat", 0, 2 + i * 0.6, 0, w - 0.4, 0.06, 0.5, "#f5f0e6", "SmoothPlastic").rz = 0.25
 	end
 	k:box("Cord", w / 2 - 0.6, 3, -0.2, 0.06, 6, 0.06, "#bdbdbd")
 end
@@ -456,8 +481,8 @@ DRAW["aquarium"] = function(k, w, d, c)
 	for i = 0, 3 do
 		k:ball("Fish", -2 + i * 1.3, 3.6 + (i % 2) * 0.8, (i % 2) * 0.4 - 0.2, 0.45, fish[i + 1], "Neon")
 	end
-	k:box("Weed", -w / 2 + 0.8, 2.9, 0.3, 0.3, 1.8, 0.3, "#2e7d32", "Grass")
-	k:box("Weed", w / 2 - 1, 2.9, -0.2, 0.3, 1.4, 0.3, "#43a047", "Grass")
+	k:box("Weed", -w / 2 + 0.8, 2.9, 0.3, 0.3, 1.8, 0.3, "#2e7d32", "SmoothPlastic")
+	k:box("Weed", w / 2 - 1, 2.9, -0.2, 0.3, 1.4, 0.3, "#43a047", "SmoothPlastic")
 	local l = k:box("TankLight", 0, 5.55, 0, w - 0.6, 0.06, d - 0.6, "#e1f5fe", "Neon")
 	l.lamp = true
 	l.light = { range = 10, brightness = 1, colour = "#81d4fa" }
@@ -484,10 +509,10 @@ DRAW["game-console"] = function(k, w, d, c)
 end
 DRAW["pool-table"] = function(k, w, d, c)
 	k:box("PoolBody", 0, 1.2, 0, w, 1.4, d, DARK, "Wood", true)
-	k:box("Felt", 0, 2.6, 0, w - 0.8, 0.1, d - 0.8, "#2e7d32", "Fabric")
+	k:box("Felt", 0, 2.6, 0, w - 0.8, 0.1, d - 0.8, "#2e7d32", "SmoothPlastic")
 	for _, e in { -1, 1 } do
-		k:box("Cushion", 0, 2.6, e * (d / 2 - 0.3), w - 0.6, 0.3, 0.3, "#1b5e20", "Fabric")
-		k:box("Cushion", e * (w / 2 - 0.3), 2.6, 0, 0.3, 0.3, d - 0.6, "#1b5e20", "Fabric")
+		k:box("Cushion", 0, 2.6, e * (d / 2 - 0.3), w - 0.6, 0.3, 0.3, "#1b5e20", "SmoothPlastic")
+		k:box("Cushion", e * (w / 2 - 0.3), 2.6, 0, 0.3, 0.3, d - 0.6, "#1b5e20", "SmoothPlastic")
 	end
 	for _, x in { -w / 2 + 0.5, 0, w / 2 - 0.5 } do
 		for _, z in { -d / 2 + 0.5, d / 2 - 0.5 } do
@@ -527,11 +552,11 @@ DRAW["piano"] = function(k, w, d, c)
 		k:box("PianoLeg", p[1], 0, p[2], 0.45, 2.2, 0.45, "#111111", "SmoothPlastic")
 	end
 	k:box("PianoStool", 0, 0, -d / 2 + 0.1, 2.4, 1.8, 1.1, "#111111", "SmoothPlastic")
-	k:box("StoolTop", 0, 1.8, -d / 2 + 0.1, 2.4, 0.3, 1.1, "#3e2723", "Fabric")
+	k:box("StoolTop", 0, 1.8, -d / 2 + 0.1, 2.4, 0.3, 1.1, "#3e2723", "SmoothPlastic")
 end
 DRAW["treadmill"] = function(k, w, d, c)
 	k:box("TreadBase", 0, 0, 0.5, w, 0.7, d - 1, "#37474f", "Metal", true)
-	k:box("Belt", 0, 0.7, 0.6, w - 0.6, 0.06, d - 1.6, "#212121", "Fabric")
+	k:box("Belt", 0, 0.7, 0.6, w - 0.6, 0.06, d - 1.6, "#212121", "SmoothPlastic")
 	for _, e in { -1, 1 } do
 		k:box("Upright", e * (w / 2 - 0.2), 0.7, -d / 2 + 0.6, 0.25, 4, 0.25, "#90a4ae", "Metal")
 		k:box("Handrail", e * (w / 2 - 0.2), 3.6, -d / 2 + 1.4, 0.2, 0.2, 1.8, "#90a4ae", "Metal")
@@ -581,7 +606,7 @@ DRAW["hot-tub"] = function(k, w, d, c)
 		k:ball("Bubble", -2.5 + (i % 3) * 2.4, 3.15, -1.5 + math.floor(i / 3) * 3, 0.5, "#e0f7fa", "Glass").t = 0.3
 	end
 	k:box("Step", 0, 0, -d / 2 - 0.6, 3, 1.2, 1.2, "#6d4c41", "WoodPlanks", true)
-	k:box("Towel", w / 2 - 1.5, 3.3, d / 2 - 0.4, 2, 0.2, 0.8, "#ef5350", "Fabric")
+	k:box("Towel", w / 2 - 1.5, 3.3, d / 2 - 0.4, 2, 0.2, 0.8, "#ef5350", "SmoothPlastic")
 end
 DRAW["car-stand"] = function(k, w, d, c)
 	-- A turntable plinth with a little show car on it (a model, not a car you own), lit from above.

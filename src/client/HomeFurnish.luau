@@ -113,6 +113,11 @@ function HomeFurnish.goHome(): boolean
 		toast("🏠 Your home isn't open yet. Try again in a moment")
 		return false
 	end
+	-- From the view over your town: on foot now, with the walking camera (as Warp's hub trip).
+	local TownCamera = require(script.Parent:WaitForChild("TownCamera")) :: any
+	if not TownCamera.isWalking() then
+		TownCamera.setWalking(true, true)
+	end
 	return true
 end
 
