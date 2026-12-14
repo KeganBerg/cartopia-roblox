@@ -21,6 +21,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Land = require(Shared:WaitForChild("Landscape")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
+local Sewer = require(Shared:WaitForChild("Sewer")) :: any
 
 local LandCatch = {}
 
@@ -111,6 +112,10 @@ function LandCatch.start()
 		end
 		local p = root.Position
 		local feet = p.Y - root.Size.Y / 2 - humanoid.HipHeight
+		-- Down in the sewer under Meridian's square (shared/Sewer) is meant to be below the street.
+		if Sewer.inside(p.X, feet, p.Z) then
+			return
+		end
 		local down, g = Land.fallen(p.X, feet, p.Z)
 		-- Out in Meridian City (shared/Metro) or on its highway: back onto the nearest street.
 		local cityDown, cy, cx, cz = Metro.fallen(p.X, feet, p.Z)
