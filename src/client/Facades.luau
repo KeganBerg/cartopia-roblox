@@ -103,6 +103,17 @@ function Facades.glowPicture(part: BasePart, face: Enum.NormalId, cu: number, cv
 	gui.PixelsPerStud = px
 	gui.Enabled = false
 	gui.Adornee = part
+	gui.ClipsDescendants = true
+	-- (The picture is slid past the canvas's top-left corner below, and Roblox drew the overhang:
+	-- lit windows floated off the wall's edge and over the roof (Kegan's "Broken windows",
+	-- 2026-12-14). A clipping frame the canvas's size keeps them on the wall whatever the gui does.)
+	local clip = Instance.new("Frame")
+	clip.Name = "Clip"
+	clip.BackgroundTransparency = 1
+	clip.BorderSizePixel = 0
+	clip.Size = UDim2.fromScale(1, 1)
+	clip.ClipsDescendants = true
+	clip.Parent = gui
 	local ox, oy = Shape.glowShift(faceSeed)
 	local w, h = cu * px, cv * px
 	local pic = Instance.new("ImageLabel")
@@ -115,14 +126,14 @@ function Facades.glowPicture(part: BasePart, face: Enum.NormalId, cu: number, cv
 	pic.Size = UDim2.new(1, ox * w, 1, oy * h)
 	pic.ImageTransparency = 1
 	Pictures.set(pic, "Image", glow.image)
-	pic.Parent = gui
+	pic.Parent = clip
 	gui.Parent = part
 	return gui
 end
 
 function Facades.setGlow(gui: SurfaceGui, level: number)
 	gui.Enabled = level > 0
-	local pic = gui:FindFirstChild("Picture")
+	local pic = gui:FindFirstChild("Picture", true)
 	if pic and pic:IsA("ImageLabel") then
 		pic.ImageTransparency = 1 - level
 	end

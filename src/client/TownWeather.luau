@@ -88,9 +88,16 @@ function TownWeather.gloomOf(w: any): number
 	return math.min(1, math.max(0, (w.cloud - 0.45) / 0.45) + w.haze * 0.5)
 end
 
--- weatherLook.ts hazeColor: pale grey by day, whiter in snow, deep blue at night.
-function TownWeather.hazeColor(w: any, night: number): Color3
-	return HAZE_DAY:Lerp(HAZE_SNOW, if w.snow > 0 then math.min(1, w.snow * 1.5) else 0):Lerp(HAZE_DUST, math.min(1, w.dust * 1.2)):Lerp(HAZE_NIGHT, night)
+-- At night the haze leans this far from the night sky's own colour towards HAZE_NIGHT.
+local NIGHT_LIFT = 0.35
+
+-- weatherLook.ts hazeColor: pale grey by day, whiter in snow, deep blue at night. sky: the colour
+-- DayNight gives the air (the baked sky's own haze for this time). By night the haze stays near it:
+-- HAZE_NIGHT on its own is far paler than the night sky, so towers and hills past the lit streets
+-- faded to flat lilac slabs standing out against the dark sky (Kegan's screenshot 2026-12-14).
+function TownWeather.hazeColor(w: any, night: number, sky: Color3?): Color3
+	local dark = if sky then sky:Lerp(HAZE_NIGHT, NIGHT_LIFT) else HAZE_NIGHT
+	return HAZE_DAY:Lerp(HAZE_SNOW, if w.snow > 0 then math.min(1, w.snow * 1.5) else 0):Lerp(HAZE_DUST, math.min(1, w.dust * 1.2)):Lerp(dark, night)
 end
 
 -- skyFx.ts: the finishing touches worked out from the weather and the time of day (the parts the
@@ -236,7 +243,6 @@ local function light(w: any, night: number, fx: { banks: number, low: number, ra
 	local far = w.haze * (1 - fx.banks)
 	local k = clamp01(math.max(far, fx.banks * (1 - 0.35 * fx.low)))
 	if air then
-		local haze = TownWeather.hazeColor(w, night)
 		-- DayNight thins the air the further back the camera stands (0.08 by the streets), so the
 		-- weather's haze thins with it: from the town view a shower used to drown the town in murk.
 		nudge(air, "Density", function(v)
@@ -249,10 +255,10 @@ local function light(w: any, night: number, fx: { banks: number, low: number, ra
 			return v + (1.4 - v) * k
 		end)
 		nudge(air, "Color", function(v)
-			return v:Lerp(haze, math.min(1, k * 1.5 + c * 0.3))
+			return v:Lerp(TownWeather.hazeColor(w, night, v), math.min(1, k * 1.5 + c * 0.3))
 		end)
 		nudge(air, "Decay", function(v)
-			return v:Lerp(haze, math.min(1, k * 1.5 + c * 0.3))
+			return v:Lerp(TownWeather.hazeColor(w, night, v), math.min(1, k * 1.5 + c * 0.3))
 		end)
 		nudge(air, "Glare", function(v)
 			return v * (1 - c)
