@@ -140,12 +140,247 @@ local function window(out: { Piece }, u: number, y: number, v: number, w: number
 	put(out, m, u, y, v, ry or 0)
 end
 
+-- A building's walls as a hollow shell (near): four walls with doorways cut in them, a floor at
+-- floor and a ceiling under the roof. fronts/backs: doorways in the -v / +v wall, { u, w, h } each
+-- (h measured from the ground). Inside walls are lining.
+local SHELL_T = 0.6
+local function shell(out: { Piece }, u: number, v: number, W: number, H: number, D: number, wall: string, fronts: { { number } }, backs: { { number } }, floor: number, lining: string)
+	local T = SHELL_T
+	local function wallWithDoors(vv: number, doors: { { number } })
+		-- Pieces of a wall along u at vv, with its doorways left open.
+		local cuts = table.clone(doors)
+		table.sort(cuts, function(a, b)
+			return a[1] < b[1]
+		end)
+		local at = u - W / 2
+		for _, c in cuts do
+			local l, r = c[1] - c[2] / 2, c[1] + c[2] / 2
+			if l - at > 0.05 then
+				table.insert(out, { n = "Wall", s = "Block", u = (at + l) / 2, y = H / 2, v = vv, w = l - at, h = H, d = T, c = wall, m = "WoodPlanks", lod = "near", solid = true })
+			end
+			table.insert(out, { n = "Wall", s = "Block", u = c[1], y = (c[3] + H) / 2, v = vv, w = c[2], h = H - c[3], d = T, c = wall, m = "WoodPlanks", lod = "near", solid = true })
+			at = r
+		end
+		if u + W / 2 - at > 0.05 then
+			table.insert(out, { n = "Wall", s = "Block", u = (at + u + W / 2) / 2, y = H / 2, v = vv, w = u + W / 2 - at, h = H, d = T, c = wall, m = "WoodPlanks", lod = "near", solid = true })
+		end
+	end
+	wallWithDoors(v - D / 2 + T / 2, fronts)
+	wallWithDoors(v + D / 2 - T / 2, backs)
+	for _, side in { -1, 1 } do
+		table.insert(out, { n = "Wall", s = "Block", u = u + side * (W / 2 - T / 2), y = H / 2, v = v, w = T, h = H, d = D - 2 * T, c = wall, m = "WoodPlanks", lod = "near", solid = true })
+		-- The lining just inside it.
+		table.insert(out, { n = "Lining", s = "Block", u = u + side * (W / 2 - T - 0.05), y = (floor + H) / 2, v = v, w = 0.1, h = H - floor, d = D - 2 * T, c = lining, lod = "fine" })
+	end
+	table.insert(out, { n = "Floor", s = "Block", u = u, y = floor - 0.3, v = v, w = W - 2 * T, h = 0.6, d = D - 2 * T, c = "#8d6e63", m = "WoodPlanks", lod = "near", solid = true })
+	table.insert(out, { n = "Ceiling", s = "Block", u = u, y = H - 0.2, v = v, w = W - 2 * T, h = 0.4, d = D - 2 * T, c = lining, lod = "near" })
+end
+
+-- The farmhouse's downstairs (fine: built only close up), in the yard's frame: the house's middle
+-- (u, v), its size W by D, its front (the door) at v - D / 2. Floor at 1.2, its ceiling at 8.4
+-- (upstairs is solid), a hall by the door, the sitting room by the fireplace, the kitchen and table.
+local function farmhouse(out: { Piece }, u: number, v: number, W: number, D: number, seed: number)
+	local T, FL = SHELL_T, 1.2
+	local x0, x1, z0, z1 = u - W / 2 + T, u + W / 2 - T, v - D / 2 + T, v + D / 2 - T
+	local function f(n: string, s: string, a: number, y: number, b: number, w: number, h: number, d: number, c: string, o: { [string]: any }?)
+		local q: { [string]: any } = { lod = "fine" }
+		if o then
+			for k, x in o do
+				q[k] = x
+			end
+		end
+		add(out, n, s, a, FL + y, b, w, h, d, c, q)
+	end
+	-- Upstairs: the floor above, white underneath.
+	table.insert(out, { n = "Upstairs", s = "Block", u = u, y = (8.4 + 15) / 2, v = v, w = W - 2 * T, h = 15 - 8.4, d = D - 2 * T, c = "#f5f2ea", lod = "near", solid = true })
+	-- Inside window panes where the outside windows are (downstairs), so the walls aren't blank.
+	for _, wu in { u - 11.5, u + 8 } do
+		f("Pane", "Block", wu, 3.8, z0 + 0.06, 3.4, 3.4, 0.1, "#cfe6f2", { m = "Glass" })
+		f("Sill", "Block", wu, 1.95, z0 + 0.3, 4, 0.25, 0.6, "#f5f2ea")
+	end
+	f("Pane", "Block", x0 + 0.06, 6.8 - FL, v, 0.1, 3.4, 3.4, "#cfe6f2", { m = "Glass" })
+	f("Pane", "Block", x1 - 0.06, 6.8 - FL, v, 0.1, 3.4, 3.4, "#cfe6f2", { m = "Glass" })
+	-- The sitting room (+u half, by the chimney): fireplace on the back wall, a rug, a sofa, a
+	-- coffee table, an armchair, a floor lamp, a bookcase and a picture.
+	local fu = u + W / 2 - 5
+	f("Hearth", "Block", fu, 0.15, z1 - 1.4, 6, 0.3, 2.4, "#8d5b4c", { m = "Brick" })
+	f("Fireplace", "Block", fu, 2.6, z1 - 0.6, 5.6, 5.2, 1.2, "#8d5b4c", { m = "Brick", solid = true })
+	f("Firebox", "Block", fu, 1.4, z1 - 1.25, 3, 2.4, 0.2, "#1b1b1b")
+	f("Embers", "Block", fu, 0.6, z1 - 1.2, 2.2, 0.5, 0.3, "#ff7a1a", { m = "Neon" })
+	f("Mantel", "Block", fu, 5.3, z1 - 1.3, 6.6, 0.35, 1.2, "#5d4037", { m = "Wood" })
+	f("Clock", "Block", fu, 6, z1 - 1.3, 1, 1.2, 0.6, "#3e2723", { m = "Wood" })
+	for k, c in { "#c9a227", "#e0e0e0" } do
+		f("Candle", "Cylinder", fu + (k == 1 and -2 or 2), 5.9, z1 - 1.3, 0.9, 0.35, 0.35, c, { rz = HALF_PI })
+	end
+	f("Rug", "Block", fu - 2, 0.03, v + 1, 10, 0.06, 7, "#8e3b2f", { m = "Fabric" })
+	f("Sofa", "Block", fu - 2, 0.9, v - 2.6, 7, 1.8, 2.6, "#5c6b4e", { m = "Fabric", solid = true })
+	f("SofaBack", "Block", fu - 2, 2.2, v - 3.7, 7, 1.6, 0.8, "#5c6b4e", { m = "Fabric" })
+	for _, s in { -1, 1 } do
+		f("SofaArm", "Block", fu - 2 + s * 3.7, 1.5, v - 2.6, 0.7, 1.4, 2.6, "#4f5d42", { m = "Fabric" })
+	end
+	f("Cushion", "Block", fu - 4, 2.1, v - 3.1, 1.4, 1.2, 0.4, "#e8c07a", { m = "Fabric", ry = 0.2 })
+	f("CoffeeTable", "Block", fu - 2, 0.75, v + 1, 4, 0.3, 2.2, "#6d4c41", { m = "Wood", solid = true })
+	f("TableLegs", "Block", fu - 2, 0.3, v + 1, 3.6, 0.6, 1.8, "#4e342e", { m = "Wood" })
+	f("Mug", "Cylinder", fu - 2.8, 1.15, v + 0.8, 0.5, 0.4, 0.4, "#f5f2ea", { rz = HALF_PI })
+	f("Book", "Block", fu - 1.2, 0.95, v + 1.2, 1.2, 0.2, 0.9, "#1565c0")
+	f("Armchair", "Block", x1 - 2, 0.9, v + 3.5, 2.8, 1.8, 2.8, "#8e5b3c", { m = "Fabric", solid = true, ry = -0.6 })
+	f("ArmBack", "Block", x1 - 1.1, 2.3, v + 4.2, 2.8, 1.8, 0.7, "#8e5b3c", { m = "Fabric", ry = -0.6 })
+	f("LampStand", "Cylinder", x1 - 1.2, 2.5, v - 4.5, 5, 0.25, 0.25, "#3e3a36", { rz = HALF_PI, m = "Metal" })
+	f("LampShade", "Cylinder", x1 - 1.2, 5.3, v - 4.5, 1.2, 1.4, 1.4, "#fff3c4", { rz = HALF_PI, m = "Neon" })
+	f("Bookcase", "Block", u + 2, 2.8, z1 - 0.7, 5, 5.6, 1.2, "#5d4037", { m = "Wood", solid = true })
+	for r = 0, 2 do
+		for k = 0, 5 do
+			f("Books", "Block", u + 0.1 + k * 0.75, 0.9 + r * 1.75, z1 - 1, 0.6, 1.2, 0.8, ({ "#c62828", "#1565c0", "#2e7d32", "#f9a825", "#6a1b9a", "#ef6c00" })[1 + (k + r + seed) % 6])
+		end
+	end
+	f("Picture", "Block", x1 - 0.12, 4.2, v - 1, 0.1, 2.4, 3.2, "#c9a227")
+	f("Painting", "Block", x1 - 0.18, 4.2, v - 1, 0.05, 1.9, 2.7, "#6f9fd8")
+	-- The kitchen (-u back corner): counters with a sink, a stove, a fridge, shelves over them.
+	local kx = x0 + 1
+	f("Counter", "Block", kx, 1.5, v + 1.5, 2, 3, 8, "#e8dcc4", { solid = true })
+	f("Worktop", "Block", kx, 3.1, v + 1.5, 2.3, 0.2, 8.2, "#5d4037", { m = "Wood" })
+	f("Sink", "Block", kx + 0.1, 3.05, v + 3, 1.4, 0.15, 2, "#b0bec5", { m = "Metal" })
+	f("Tap", "Cylinder", kx - 0.6, 3.7, v + 3, 1, 0.2, 0.2, "#b0bec5", { rz = HALF_PI, m = "Metal" })
+	f("Stove", "Block", kx, 1.55, v - 3.6, 2, 3.1, 2.4, "#37474f", { m = "Metal", solid = true })
+	for k = 0, 1 do
+		f("Burner", "Cylinder", kx, 3.15, v - 4.1 + k * 1.1, 0.1, 0.8, 0.8, "#1b1b1b", { rz = HALF_PI })
+	end
+	f("Pot", "Cylinder", kx, 3.55, v - 3, 0.7, 0.9, 0.9, "#b0bec5", { rz = HALF_PI, m = "Metal" })
+	f("Fridge", "Block", x0 + 1.2, 2.8, z1 - 1.3, 2.4, 5.6, 2.4, "#eceff1", { solid = true })
+	f("Handle", "Block", x0 + 2.45, 3.6, z1 - 0.6, 0.15, 1.6, 0.15, "#90a4ae", { m = "Metal" })
+	f("Shelf", "Block", x0 + 0.5, 5.2, v + 1.5, 1, 0.2, 7, "#5d4037", { m = "Wood" })
+	for k = 0, 4 do
+		f("Jar", "Cylinder", x0 + 0.5, 5.65, v - 1.5 + k * 1.5, 0.7, 0.6, 0.6, ({ "#e57373", "#ffd54f", "#aed581", "#ba68c8", "#ff8a65" })[k + 1], { rz = HALF_PI, m = "Glass" })
+	end
+	-- The table and four chairs, a fruit bowl and a hanging lamp.
+	local tu, tv = u - 6, v - 1
+	f("Table", "Block", tu, 2.5, tv, 4.4, 0.3, 3, "#8d6e63", { m = "Wood", solid = true })
+	for _, c in { { -1.9, -1.2 }, { 1.9, -1.2 }, { -1.9, 1.2 }, { 1.9, 1.2 } } do
+		f("TableLeg", "Block", tu + c[1], 1.2, tv + c[2], 0.3, 2.4, 0.3, "#6d4c41", { m = "Wood" })
+	end
+	for _, c in { { -1.2, -2.3, 0 }, { 1.2, -2.3, 0 }, { -1.2, 2.3, math.pi }, { 1.2, 2.3, math.pi } } do
+		f("Chair", "Block", tu + c[1], 1.5, tv + c[2], 1.4, 0.25, 1.4, "#a1887f", { m = "Wood" })
+		f("ChairBack", "Block", tu + c[1], 2.6, tv + c[2] + (if c[2] < 0 then -0.6 else 0.6), 1.4, 2, 0.2, "#a1887f", { m = "Wood" })
+		f("ChairLegs", "Block", tu + c[1], 0.7, tv + c[2], 1.2, 1.4, 1.2, "#6d4c41", { m = "Wood", t = 0.4 })
+	end
+	f("Bowl", "Cylinder", tu, 2.85, tv, 0.4, 1.4, 1.4, "#f5f2ea", { rz = HALF_PI })
+	for k = 0, 2 do
+		f("Fruit", "Ball", tu - 0.35 + k * 0.35, 3.15, tv + (k % 2) * 0.3 - 0.15, 0.5, 0.5, 0.5, ({ "#e53935", "#fdd835", "#43a047" })[k + 1])
+	end
+	f("Cord", "Cylinder", tu, 6.2, tv, 0.05, 0.08, 0.08, "#212121")
+	f("Pendant", "Cylinder", tu, 5.6, tv, 0.7, 1.4, 1.4, "#fff3c4", { rz = HALF_PI, m = "Neon" })
+	-- The hall by the door: a coat rack with coats, boots on a mat, a hall table with a vase.
+	local du = u - 3
+	f("CoatRack", "Cylinder", du + 3.5, 2.6, z0 + 1.2, 5.2, 0.25, 0.25, "#5d4037", { rz = HALF_PI, m = "Wood" })
+	f("Coat", "Block", du + 3.5, 3.8, z0 + 1.5, 1, 2, 0.5, "#8e3b2f", { m = "Fabric" })
+	f("Hat", "Cylinder", du + 3.5, 5.3, z0 + 1.2, 0.5, 0.9, 0.9, "#6d4c41", { m = "Fabric", rz = HALF_PI })
+	f("Mat", "Block", du, 0.03, z0 + 1.4, 3.6, 0.06, 2.2, "#4e342e", { m = "Fabric" })
+	for k = 0, 1 do
+		f("Boot", "Block", du + 1.2 + k * 0.6, 0.45, z0 + 1.2, 0.5, 0.9, 0.9, "#3e2723")
+	end
+	f("Light", "Block", u, 6.95, v, 3, 0.15, 3, "#fff6dc", { m = "Neon" })
+end
+
+-- The barn's inside (fine: built only close up): stalls with gates down the -u side, hay bales
+-- stacked by the back, a hay loft over the back half with a ladder up, a workbench, tools on the
+-- wall, buckets, a wheelbarrow, milk cans and lanterns. Floor at 1.8.
+local function barnInside(out: { Piece }, u: number, v: number, W: number, H: number, D: number, seed: number)
+	local T, FL = SHELL_T, 1.8
+	local x0, x1, z0, z1 = u - W / 2 + T, u + W / 2 - T, v - D / 2 + T, v + D / 2 - T
+	local function f(n: string, s: string, a: number, y: number, b: number, w: number, h: number, d: number, c: string, o: { [string]: any }?)
+		local q: { [string]: any } = { lod = "fine" }
+		if o then
+			for k, x in o do
+				q[k] = x
+			end
+		end
+		add(out, n, s, a, FL + y, b, w, h, d, c, q)
+	end
+	-- Straw on the floor, posts holding up the loft beam.
+	f("Straw", "Block", u, 0.04, v, W - 4, 0.08, D - 4, "#d9c27a", { m = "Grass" })
+	for _, pu in { u - 7.5, u + 7.5 } do
+		f("Post", "Block", pu, (H - FL) / 2, v + 1, 1, H - FL, 1, "#6d4c41", { m = "Wood", solid = true })
+	end
+	-- Stalls: three down the -u wall, each with a gate, a trough and a name board.
+	for k = 0, 2 do
+		local sv = z0 + 4 + k * 7
+		f("Divider", "Block", x0 + 4, 2.5, sv - 3.5, 8, 5, 0.4, "#8d6e63", { m = "WoodPlanks", solid = true })
+		f("Gate", "Block", x0 + 8, 1.9, sv, 0.3, 3.8, 6, "#a1887f", { m = "WoodPlanks", solid = true })
+		f("GateRail", "Block", x0 + 8.05, 3.9, sv, 0.4, 0.3, 6.4, "#5d4037", { m = "Wood" })
+		f("Trough", "Block", x0 + 0.9, 1.1, sv, 1.6, 1, 4, "#6d4c41", { m = "Wood", solid = true })
+		f("Feed", "Block", x0 + 0.9, 1.55, sv, 1.2, 0.2, 3.6, "#d9b44a", { m = "Grass" })
+		f("Board", "Block", x0 + 8.25, 4.6, sv, 0.1, 0.9, 2.6, "#f5f2ea")
+		f("Hay", "Block", x0 + 3, 0.4, sv + 1, 4, 0.8, 3, "#d9b44a", { m = "Grass" })
+	end
+	f("Divider", "Block", x0 + 4, 2.5, z0 + 4 + 2 * 7 + 3.5, 8, 5, 0.4, "#8d6e63", { m = "WoodPlanks", solid = true })
+	-- The loft over the back half, its edge rail, bales up there, a ladder up to it.
+	local loftY = 10
+	local lz0 = v + 1.5
+	f("Loft", "Block", u, loftY, (lz0 + z1) / 2, W - 2 * T, 0.6, z1 - lz0, "#8d6e63", { m = "WoodPlanks", solid = true })
+	f("LoftRail", "Block", u + 4, loftY + 1.8, lz0 + 0.2, W - 16, 0.25, 0.25, "#5d4037", { m = "Wood" })
+	for k = 0, 6 do
+		f("LoftPost", "Block", u - 3 + k * 2.4, loftY + 1, lz0 + 0.2, 0.25, 1.6, 0.25, "#5d4037", { m = "Wood" })
+	end
+	for k = 0, 5 do
+		local bu = u + 1 + (k % 3) * 3.6
+		f("Bale", "Block", bu, loftY + 0.3 + 0.75 + math.floor(k / 3) * 1.5, z1 - 2.2, 3.4, 1.5, 2, "#d9b44a", { m = "Grass" })
+	end
+	-- (The ladder leans on the loft's edge, by the stalls.)
+	local lu = u - 5
+	for _, s in { -0.9, 0.9 } do
+		f("Ladder", "Block", lu + s, (loftY + 0.6) / 2 + 0.3, lz0 - 1.6, 0.25, loftY + 1.2, 0.25, "#a1887f", { m = "Wood", rx = 0.18 })
+	end
+	for k = 0, 7 do
+		f("Rung", "Block", lu, 0.8 + k * 1.3, lz0 - 2.6 + k * 0.23, 1.8, 0.2, 0.2, "#a1887f", { m = "Wood" })
+	end
+	-- Hay bales stacked by the back door's side, a pitchfork leaning on them.
+	for k = 0, 5 do
+		local bu = x1 - 2.2
+		f("Bale", "Block", bu, 0.75 + math.floor(k / 2) * 1.5, z1 - 3 - (k % 2) * 3.4, 2, 1.5, 3.2, "#d9b44a", { m = "Grass" })
+	end
+	f("Handle", "Block", x1 - 4, 2.6, z1 - 8, 0.2, 5.2, 0.2, "#8d6e63", { m = "Wood", rz = 0.2 })
+	for k = -1, 1 do
+		f("Tine", "Block", x1 - 3.45 + k * 0.05, 5.4, z1 - 8 + k * 0.3, 0.08, 1, 0.08, "#9e9e9e", { m = "Metal", rz = 0.2 })
+	end
+	-- The workbench on the +u wall by the front, a vice, tools on a board above it.
+	f("Bench", "Block", x1 - 1.3, 1.6, z0 + 5, 2.4, 0.3, 6, "#8d6e63", { m = "Wood", solid = true })
+	f("BenchLegs", "Block", x1 - 1.3, 0.75, z0 + 5, 2.2, 1.5, 5.6, "#5d4037", { m = "Wood", t = 0.3 })
+	f("Vice", "Block", x1 - 2.3, 2, z0 + 3, 0.6, 0.6, 0.8, "#455a64", { m = "Metal" })
+	f("ToolBoard", "Block", x1 - 0.1, 4.6, z0 + 5, 0.15, 3, 6, "#a1887f", { m = "WoodPlanks" })
+	local toolLen = { 2.2, 1.6, 2.4, 1.2 }
+	local toolCol = { "#9e9e9e", "#5d4037", "#9e9e9e", "#c62828" }
+	for k = 1, 4 do
+		f("Tool", "Block", x1 - 0.25, 4.6, z0 + 2.8 + k * 1.2, 0.15, toolLen[k], 0.25, toolCol[k], { m = "Metal" })
+	end
+	-- Buckets, a wheelbarrow, milk cans, a saddle on a rail.
+	for k = 0, 1 do
+		f("Bucket", "Cylinder", x1 - 1.5 - k * 1.3, 0.6, z0 + 10, 1.2, 1, 1, "#90a4ae", { rz = HALF_PI, m = "Metal" })
+	end
+	f("Barrow", "Block", u + 3, 1.2, z0 + 6, 2.4, 1, 3.4, "#2e7d32", { m = "Metal", rx = 0.15 })
+	f("BarrowWheel", "Cylinder", u + 3, 0.6, z0 + 4.2, 0.4, 1.2, 1.2, "#212121", { ry = HALF_PI })
+	for _, s in { -0.8, 0.8 } do
+		f("BarrowHandle", "Block", u + 3 + s, 1, z0 + 8.4, 0.2, 0.2, 2.6, "#8d6e63", { m = "Wood" })
+	end
+	for k = 0, 2 do
+		f("MilkCan", "Cylinder", x0 + 10 + k * 1.3, 1.1, z1 - 1.5, 2.2, 1.1, 1.1, "#cfd8dc", { rz = HALF_PI, m = "Metal" })
+	end
+	f("SaddleRail", "Block", x0 + 10, 3.6, z1 - 0.5, 4, 0.3, 0.3, "#5d4037", { m = "Wood" })
+	f("Saddle", "Block", x0 + 10, 3.9, z1 - 0.7, 1.8, 0.9, 1.4, "#6d3a20", { m = "Fabric" })
+	-- Lanterns hanging from the loft beam and over the stalls.
+	for _, lu2 in { u - 7.5, u + 7.5, x0 + 5 } do
+		f("LanternHook", "Block", lu2, H - FL - 2.3, v - 4, 0.1, 1.2, 0.1, "#212121")
+		f("Lantern", "Block", lu2, H - FL - 3.3, v - 4, 0.8, 1, 0.8, "#ffcf70", { m = "Neon" })
+	end
+end
+
 local function house(out: { Piece }, u: number, v: number, seed: number, winter: boolean)
 	local wall = WALL[1 + math.floor(hash(seed, 1) * #WALL)]
 	local roof = if winter then SNOW else ROOF[1 + math.floor(hash(seed, 2) * #ROOF)]
 	local W, H, D = 30, 15, 22
 	local f = v - D / 2
-	table.insert(out, { n = "House", s = "Block", u = u, y = H / 2, v = v, w = W, h = H, d = D, c = wall, m = "WoodPlanks", lod = "both", solid = true, shadow = true })
+	-- From far off one solid block; near, a hollow shell you can walk into (farmInside).
+	table.insert(out, { n = "House", s = "Block", u = u, y = H / 2, v = v, w = W, h = H, d = D, c = wall, m = "WoodPlanks", lod = "mid", solid = true, shadow = true })
+	shell(out, u, v, W, H, D, wall, { { u - 3, 4.4, 8.4 } }, {}, 1.2, "#f1e6d2")
 	gable(out, "Roof", u, H, v, W, D, 9, roof, "both")
 	-- A stone footing, white corner boards and eaves.
 	add(out, "Footing", "Block", u, 0.6, v, W + 0.5, 1.2, D + 0.5, "#9e9890", { m = "Cobblestone" })
@@ -162,10 +397,15 @@ local function house(out: { Piece }, u: number, v: number, seed: number, winter:
 	add(out, "ChimneyCap", "Block", u + W / 2 - 5, H + 12.2, v + 4, 3.8, 0.5, 3.8, "#6d4c41")
 	-- Front door in a frame, with a knob and a little window.
 	local du = u - 3
-	add(out, "DoorFrame", "Block", du, 3.9, f - 0.1, 5, 7.8, 0.25, TRIM)
-	add(out, "Door", "Block", du, 3.5, f - 0.2, 4, 7, 0.3, DARK, { m = "WoodPlanks" })
-	add(out, "DoorGlass", "Block", du, 5.6, f - 0.37, 2, 1.4, 0.1, GLASS, { m = "Glass" })
-	add(out, "Knob", "Ball", du - 1.4, 3.4, f - 0.45, 0.4, 0.4, 0.4, "#d4a73c", { m = "Metal" })
+	-- The doorway's white frame, and the door standing open into the hall.
+	for _, side in { -1, 1 } do
+		add(out, "DoorFrame", "Block", du + side * 2.45, 4.8, f - 0.1, 0.5, 7.2, 0.5, TRIM)
+	end
+	add(out, "DoorFrame", "Block", du, 8.65, f - 0.1, 5.4, 0.5, 0.5, TRIM)
+	add(out, "Door", "Block", du - 2.05, 4.8, f + 2.2, 0.3, 7, 4, DARK, { m = "WoodPlanks" })
+	add(out, "DoorGlass", "Block", du - 2.25, 6.6, f + 2.2, 0.1, 1.4, 2, GLASS, { m = "Glass" })
+	add(out, "Knob", "Ball", du - 1.75, 4.6, f + 3.8, 0.4, 0.4, 0.4, "#d4a73c", { m = "Metal" })
+	farmhouse(out, u, v, W, D, seed)
 	-- Windows with shutters (two down, three up: one over the door); one on each end wall.
 	local shutter = SHUTTER[1 + math.floor(hash(seed, 4) * #SHUTTER)]
 	for _, wy in { { u - 11.5, 5 }, { u + 8, 5 }, { u - 11.5, 11 }, { du, 11 }, { u + 8, 11 } } do
@@ -207,7 +447,9 @@ end
 local function barn(out: { Piece }, u: number, v: number, seed: number, winter: boolean)
 	local red = BARN[1 + math.floor(hash(seed, 3) * #BARN)]
 	local W, H, D = 38, 20, 30
-	table.insert(out, { n = "Barn", s = "Block", u = u, y = H / 2, v = v, w = W, h = H, d = D, c = red, m = "WoodPlanks", lod = "both", solid = true, shadow = true })
+	-- From far off one solid block; near, a hollow shell you can walk into (barnInside).
+	table.insert(out, { n = "Barn", s = "Block", u = u, y = H / 2, v = v, w = W, h = H, d = D, c = red, m = "WoodPlanks", lod = "mid", solid = true, shadow = true })
+	shell(out, u, v, W, H, D, red, { { u, 14, 14 } }, { { u + 8, 5, 8 } }, 1.8, "#a1745a")
 	-- A gambrel roof: steep lower slopes, then a shallow top.
 	local roof = if winter then SNOW else "#57514c"
 	local roofM = if winter then "Snow" else "CorrodedMetal"
@@ -224,15 +466,22 @@ local function barn(out: { Piece }, u: number, v: number, seed: number, winter: 
 	add(out, "Apron", "Block", u, 0.5, v - D / 2 - 3.5, 18, 1, 7, "#a9a59c", { m = "Concrete" })
 	-- The big doors with white trim and an X brace, a hay-loft door above, trim at the corners.
 	local f = v - D / 2 - 0.2
-	table.insert(out, { n = "Door", s = "Block", u = u, y = 7, v = f, w = 14, h = 14, d = 0.4, c = red, m = "WoodPlanks", lod = "near" })
-	for _, t in { { 0, 14.3, 15, 0.9 }, { -7.2, 7, 0.9, 14.6 }, { 7.2, 7, 0.9, 14.6 }, { 0, 7, 0.6, 14.4 } } do
-		table.insert(out, { n = "Trim", s = "Block", u = u + t[1], y = t[2], v = f - 0.1, w = t[3], h = t[4], d = 0.3, c = TRIM, lod = "near" })
-	end
-	local diag = math.sqrt(14 ^ 2 + 14 ^ 2) / 2
-	for _, a in { math.pi / 4, -math.pi / 4 } do
-		for _, du in { -3.5, 3.5 } do
-			table.insert(out, { n = "Brace", s = "Block", u = u + du, y = 7, v = f - 0.15, w = diag - 0.5, h = 0.7, d = 0.3, rz = a, c = TRIM, lod = "near" })
+	-- The big doors, slid open along their track to either side: white trim and an X brace each.
+	for _, side in { -1, 1 } do
+		local du = u + side * 10.6
+		table.insert(out, { n = "Door", s = "Block", u = du, y = 7, v = f - 0.55, w = 7.2, h = 14, d = 0.4, c = red, m = "WoodPlanks", lod = "near" })
+		for _, t in { { 0, 13.75, 7.2, 0.6 }, { 0, 0.3, 7.2, 0.6 }, { -3.3, 7, 0.6, 14 }, { 3.3, 7, 0.6, 14 } } do
+			table.insert(out, { n = "Trim", s = "Block", u = du + t[1], y = t[2], v = f - 0.8, w = t[3], h = t[4], d = 0.2, c = TRIM, lod = "near" })
 		end
+		local diag = math.sqrt(6.6 ^ 2 + 13.4 ^ 2)
+		local a = math.atan2(13.4, 6.6)
+		for _, sgn in { 1, -1 } do
+			table.insert(out, { n = "Brace", s = "Block", u = du, y = 7, v = f - 0.85, w = diag - 0.6, h = 0.6, d = 0.2, rz = sgn * a, c = TRIM, lod = "near" })
+		end
+	end
+	-- The doorway's white frame.
+	for _, t in { { 0, 14.3, 15, 0.9 }, { -7.2, 7, 0.9, 14.6 }, { 7.2, 7, 0.9, 14.6 } } do
+		table.insert(out, { n = "Trim", s = "Block", u = u + t[1], y = t[2], v = f - 0.1, w = t[3], h = t[4], d = 0.3, c = TRIM, lod = "near" })
 	end
 	add(out, "Track", "Block", u, 14.9, f - 0.35, 30, 0.4, 0.3, "#3e3a36", { m = "Metal" })
 	table.insert(out, { n = "Loft", s = "Block", u = u, y = H + 1.5, v = f - 0.1, w = 6, h = 6, d = 0.3, c = TRIM, lod = "near" })
@@ -256,8 +505,13 @@ local function barn(out: { Piece }, u: number, v: number, seed: number, winter: 
 			window(out, u + side * (W / 2 + 0.15), 11, v + wv, 3.2, 3.2, side * HALF_PI)
 		end
 	end
-	add(out, "BackDoor", "Block", u + 8, 4, v + D / 2 + 0.2, 5, 8, 0.3, DARK, { m = "WoodPlanks" })
-	add(out, "Trim", "Block", u + 8, 4, v + D / 2 + 0.25, 5.8, 8.8, 0.2, TRIM)
+	-- The back door, open: its frame round the doorway, the door swung out against the wall.
+	for _, side in { -1, 1 } do
+		add(out, "Trim", "Block", u + 8 + side * 2.75, 5.2, v + D / 2 + 0.25, 0.5, 7.4, 0.4, TRIM)
+	end
+	add(out, "Trim", "Block", u + 8, 9.95, v + D / 2 + 0.25, 6, 0.5, 0.4, TRIM)
+	add(out, "BackDoor", "Block", u + 8 + 5.3, 5.8, v + D / 2 + 0.45, 5, 8, 0.3, DARK, { m = "WoodPlanks" })
+	barnInside(out, u, v, W, H, D, seed)
 	-- A louvred cupola on the ridge.
 	local top = H + lower + 7
 	add(out, "Cupola", "Block", u, top + 1.6, v, 5, 4, 5, red, { m = "WoodPlanks" })
