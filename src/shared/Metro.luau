@@ -148,6 +148,11 @@ local LOBBY_FROM = 160
 type Lot = { u: number, v: number, w: number, d: number, h: number, hex: string, seed: number, faces: { { number } }, lobby: boolean? }
 type Block = { i: number, j: number, u: number, v: number, park: boolean, square: boolean, lots: { Lot } }
 
+-- The civic blocks (shared/CityServices: City Hall, the fire and police stations, the hospital, the
+-- post office and the bus depot), by "<u line>,<j>": the block from that u street line, j-th from
+-- the city's front. No towers on them: their ground is left for those buildings.
+Metro.CIVIC = { ["-380,1"] = true, ["-380,2"] = true, ["0,2"] = true }
+
 local BLOCKS: { Block }? = nil
 local function blocks(): { Block }
 	if BLOCKS then
@@ -163,10 +168,11 @@ local function blocks(): { Block }
 			local high, hex = skyline(cu, cv)
 			-- The first block right of the highway's end: the city's square, with its sign.
 			local square = U[i] == 0 and j == 1
-			local park = square or (high < 70 and hash(seed, 1) < 0.16)
+			local civic = Metro.CIVIC[`{U[i]},{j}`] == true
+			local park = square or (not civic and high < 70 and hash(seed, 1) < 0.16)
 			local b: Block = { i = i, j = j, u = cu, v = cv, park = park, square = square, lots = {} }
 			table.insert(out, b)
-			if park then
+			if park or civic then
 				continue
 			end
 			local lot = half - SIDEWALK - 3

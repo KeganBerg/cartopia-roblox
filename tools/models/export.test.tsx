@@ -1078,6 +1078,20 @@ it('exports every building and car', async () => {
   // Each car twice in two paints: the pieces that change colour are its paint.
   // RBX_ONLY=cars draws only the cars (RBX_CARS=a,b: only those), a quick look while drawing one.
   const carsOnly = process.env.RBX_CARS?.split(',')
+  // The city's service vehicles (tools/servicecars, Roblox only: not in CARS), each as "svc:<id>"
+  // in its livery (paint, and stripe for the livery's second colour). None in a checkout that
+  // tools/servicecars/apply.mjs hasn't patched.
+  if (!only || only === 'cars') {
+    const svc = await import('./scene/serviceCars/index').catch(() => null)
+    for (const c of svc?.SERVICE_LIST ?? []) {
+      const id = `svc:${c.id}`
+      if (carsOnly && !carsOnly.includes(id)) continue
+      const a = await render(<CarModel body={c.body as never} model={id} color="#ff00ff" stripe={c.stripe} />)
+      const b = await render(<CarModel body={c.body as never} model={id} color="#00ff00" stripe={c.stripe} />)
+      const paint = a.flatMap((p, i) => (b[i] && b[i].look.c !== p.look.c ? [i] : []))
+      models.push({ id, kind: 'car', pieces: await render(<CarModel body={c.body as never} model={id} color={c.paint} stripe={c.stripe} />), paint })
+    }
+  }
   if (!only || only === 'cars') for (const c of CARS.filter((c) => !carsOnly || carsOnly.includes(c.id))) {
     const a = await render(<CarModel body={c.body} model={c.id} color="#ff00ff" />)
     const b = await render(<CarModel body={c.body} model={c.id} color="#00ff00" />)
