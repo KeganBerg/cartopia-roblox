@@ -10,6 +10,10 @@
 -- with the web's lit ones, curtainGlowTex, cut out), so about half the offices glow through. The
 -- Vanguard Tower's penthouse ("Club") is client/ClubLife's: it glows the nightclub's colour on the
 -- club's beat, and Rave Mode's.
+--
+-- Nothing switches on all at once: through the dusk each window, office and street lamp comes on at
+-- its own moment (client/FadeIn.lit), the lamps first, so a street lights up one by one as the
+-- evening darkens, and goes off the same way in the morning.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,6 +24,7 @@ local clock = require(Game:WaitForChild("clock")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local ClockShift = require(script.Parent.ClockShift)
+local FadeIn = require(script.Parent.FadeIn)
 
 local WindowLights = {}
 
@@ -36,7 +41,10 @@ local NIGHT = textures.curtainNight
 -- Each window's day look, while it's lit.
 local day: { [BasePart]: { color: Color3, material: Enum.Material, reflect: number } } = {}
 setmetatable(day :: any, { __mode = "k" })
-local night = false
+-- How dark it is now (clock.nightAmount in FadeIn.level steps).
+local night = 0
+-- Street lamps come on early in the dusk, and within a short spell of each other.
+local LAMPS_FROM, LAMPS_TO = 0.08, 0.3
 
 -- A steady 0-1 number from where the window is.
 local function hash(p: BasePart): number
@@ -51,7 +59,9 @@ local function set(p: Instance)
 		return
 	end
 	local h = hash(p)
-	if night and h < LIT then
+	-- (Its moment in the dusk: from a second number, so the colour doesn't follow the order.)
+	local order = (h * 7.31) % 1
+	if h < LIT and FadeIn.lit(order, night) then
 		if not day[p] then
 			day[p] = { color = p.Color, material = p.Material, reflect = p.Reflectance }
 		end
@@ -92,7 +102,7 @@ local function setCurtain(p: Instance)
 	if not p:IsA("BasePart") or not NIGHT or NIGHT.image == 0 or p:GetAttribute("Club") ~= nil or p:GetAttribute("ClubLit") ~= nil then
 		return
 	end
-	if night then
+	if FadeIn.lit((hash(p) * 3.7) % 1, night) then
 		if not day[p] then
 			day[p] = { color = p.Color, material = p.Material, reflect = p.Reflectance }
 			p.Color = OFFICE[if hash(p) < 0.55 then 1 else 2]
@@ -118,7 +128,7 @@ local function setLantern(p: Instance)
 		return
 	end
 	local hex = p:GetAttribute("Night")
-	if night and typeof(hex) == "string" then
+	if typeof(hex) == "string" and FadeIn.lit(hash(p), night, LAMPS_FROM, LAMPS_TO) then
 		if not day[p] then
 			day[p] = { color = p.Color, material = p.Material, reflect = p.Reflectance }
 		end
@@ -163,12 +173,12 @@ function WindowLights.start()
 		-- lights back: see setCurtain.)
 		local settling = false
 		while true do
-			local now = clock.nightAmount(clock.dayPhase(ClockShift.now())) > 0.5
+			local now = FadeIn.level(clock.nightAmount(clock.dayPhase(ClockShift.now())))
 			if now ~= night or settling then
 				night = now
 				all()
 				settling = false
-				if not night then
+				if night <= 0 then
 					for p in day do
 						if p:GetAttribute("RaveColor") ~= nil then
 							settling = true
@@ -177,7 +187,7 @@ function WindowLights.start()
 					end
 				end
 			end
-			task.wait(2)
+			task.wait(0.5)
 		end
 	end)
 end

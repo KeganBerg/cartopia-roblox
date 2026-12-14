@@ -15,6 +15,7 @@ local Interiors = require(Shared:WaitForChild("Interiors")) :: any
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
+local FadeIn = require(script.Parent:WaitForChild("FadeIn"))
 
 local InteriorsClient = {}
 
@@ -23,6 +24,10 @@ local CLOSE = 125 -- ... and cleared again past this
 local MOST = 12 -- shops furnished at once, nearest first
 local MOST_LOW = 6 -- ... on phones and low graphics settings (client/Detail)
 local CELL = 100 -- the lookup grid
+-- A room's light: straight down from its whole ceiling, reaching the floor (a shop is 15.6 to the
+-- ceiling, a tower floor 12) and only a little way out of the shop window onto the sidewalk.
+local LIGHT_ANGLE = 120
+local LIGHT_REACH = 19
 
 local function material(name: string?): Enum.Material
 	if name then
@@ -82,8 +87,14 @@ local function make(p: any, frame: CFrame): BasePart
 		gui.Parent = part
 	end
 	if p.light then
-		local l = Instance.new("PointLight")
-		l.Range = p.light.range
+		-- The room's light shines down from its ceiling. (A PointLight here shone up through the
+		-- ceiling too, as Roblox lights without shadows pass through walls, and lit the roof over the
+		-- shop as a bright slab at night, and the tower's face above it; and it reached out across
+		-- the street in blocky patches.)
+		local l = Instance.new("SurfaceLight")
+		l.Face = Enum.NormalId.Bottom
+		l.Angle = LIGHT_ANGLE
+		l.Range = math.min(p.light.range, LIGHT_REACH)
 		l.Brightness = p.light.brightness
 		l.Color = Color3.fromHex(p.light.colour)
 		l.Shadows = false
@@ -150,7 +161,7 @@ function InteriorsClient.start()
 				local s = open[i]
 				if (s.at - p).Magnitude > CLOSE then
 					if s.model then
-						s.model:Destroy()
+						FadeIn.out(s.model)
 						s.model = nil
 					end
 					table.remove(open, i)
@@ -213,7 +224,7 @@ function InteriorsClient.start()
 					end
 					local s = open[fi]
 					if s.model then
-						s.model:Destroy()
+						FadeIn.out(s.model)
 						s.model = nil
 					end
 					table.remove(open, fi)
@@ -227,6 +238,8 @@ function InteriorsClient.start()
 					make(piece, s.frame).Parent = m
 				end
 				m.Parent = folder
+				-- (In with a short dissolve, its light coming up from dark.)
+				FadeIn.show(m)
 				s.model = m
 				table.insert(open, s)
 				made += 1
