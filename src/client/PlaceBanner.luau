@@ -1,0 +1,237 @@
+--!strict
+-- The big title as you arrive somewhere new (shared/Places): drive into Meridian City and
+-- "MERIDIAN CITY" rises in the middle of the screen over a soft dark glow, its picture above and
+-- one line under it, then drifts away after a few seconds. The way open-world games name a place.
+--
+-- A secret's own code calls PlaceBanner.show(title, sub, icon, true) as someone first gets in
+-- (client/Sewer, the ice cave): the same banner in gold, under a "SECRET FOUND!" line.
+--
+-- Not while racing (a race's own cards own the screen), on the plot picker, or from the town view.
+-- The same place again within a minute (driving along its edge) stays quiet.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Ui = require(script.Parent.Ui)
+local Prefs = require(script.Parent.Prefs) :: any
+local RaceLock = require(script.Parent.RaceLock) :: any
+local Sfx = require(script.Parent.Sounds.Sfx) :: any
+
+local PlaceBanner = {}
+
+local player = Players.LocalPlayer
+PlaceBanner.Y = 0.3 -- the title's middle, down the screen (clear of the HUD's top column)
+PlaceBanner.HOLD = 3.2 -- seconds on screen before it drifts away
+PlaceBanner.AGAIN = 60 -- seconds before the same place gets its banner again
+PlaceBanner.LEAVE = 40 -- studs past a place's edge before you've left it
+
+local gui: ScreenGui? = nil
+local current: Frame? = nil
+local serial = 0
+
+local function screen(): ScreenGui
+	if gui and gui.Parent then
+		return gui
+	end
+	local g = Instance.new("ScreenGui")
+	g.Name = "PlaceBanner"
+	g.ResetOnSpawn = false
+	g.IgnoreGuiInset = true
+	g.DisplayOrder = 40 -- over the HUD, under pop-ups and the warp swirl
+	g.Parent = player:WaitForChild("PlayerGui")
+	gui = g
+	return g
+end
+
+local function small(): boolean
+	local cam = workspace.CurrentCamera
+	return cam ~= nil and cam.ViewportSize.Y < 520
+end
+
+-- Shows the banner now (replacing one already up).
+function PlaceBanner.show(title: string, sub: string?, icon: string?, secret: boolean?)
+	serial += 1
+	local mine = serial
+	if current then
+		current:Destroy()
+		current = nil
+	end
+	local phone = small()
+	local titleSize = if phone then 46 else 68
+	local subSize = if phone then 18 else 24
+	local iconSize = if phone then 38 else 54
+	local kickSize = if phone then 16 else 20
+	local gold = secret == true
+	local holder = Ui.new("Frame", {
+		Name = "Arrival",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, PlaceBanner.Y),
+		Size = UDim2.new(1, 0, 0, titleSize + subSize + iconSize + (if gold then kickSize + 6 else 0) + 40),
+		BackgroundTransparency = 1,
+		Parent = screen(),
+	})
+	current = holder
+	-- A soft dark glow behind the words: thin layers, each fading out to both sides, the shorter
+	-- ones stacked over the middle, so it darkens smoothly towards the centre with no edge.
+	local vw = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize.X or 1280
+	local glows: { Frame } = {}
+	local LAYERS = 12
+	local GLOW = 0.95 -- each layer's own see-through
+	for k = 1, LAYERS do
+		local f = k / LAYERS
+		local layer = Ui.new("Frame", {
+			Name = "Glow",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(0, math.min(980, vw * 0.95) * (1 - 0.35 * f), 1.25 - f, 0),
+			BackgroundColor3 = Color3.fromHex("#0b1a33"),
+			BackgroundTransparency = GLOW,
+			BorderSizePixel = 0,
+			Parent = holder,
+		})
+		Ui.new("UIGradient", {
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.3, 0.35),
+				NumberSequenceKeypoint.new(0.5, 0),
+				NumberSequenceKeypoint.new(0.7, 0.35),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+			Parent = layer,
+		})
+		Ui.corner(999).Parent = layer
+		table.insert(glows, layer)
+	end
+	local list = Ui.new("Frame", { Name = "Words", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = holder })
+	Ui.new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 2), Parent = list })
+	local faded: { TextLabel } = {}
+	if icon and icon ~= "" then
+		table.insert(faded, Ui.text({ Name = "Icon", Text = icon, TextSize = iconSize, LayoutOrder = 1, Size = UDim2.new(1, 0, 0, iconSize + 4), Parent = list }))
+	end
+	if gold then
+		table.insert(faded, Ui.text({ Name = "Kicker", Text = "SECRET FOUND!", TextSize = kickSize, TextColor3 = Color3.fromHex("#ffe082"), Stroke = 2, StrokeColor = Color3.fromHex("#3a2300"), LayoutOrder = 2, Size = UDim2.new(1, 0, 0, kickSize + 6), Parent = list }))
+	end
+	local titleLabel = Ui.text({
+		Name = "Title",
+		Text = string.upper(title),
+		TextSize = titleSize,
+		TextColor3 = if gold then Color3.fromHex("#ffd54f") else Ui.WHITE,
+		Stroke = if phone then 3 else 4,
+		StrokeColor = if gold then Color3.fromHex("#3a2300") else Ui.LINE,
+		LayoutOrder = 3,
+		Size = UDim2.new(1, -24, 0, titleSize + 6),
+		Parent = list,
+	})
+	if gold then
+		Ui.new("UIGradient", { Rotation = 90, Color = Ui.seq("#fff3c4", "#ffb300"), Parent = titleLabel })
+	end
+	table.insert(faded, titleLabel)
+	if sub and sub ~= "" then
+		table.insert(faded, Ui.text({ Name = "Sub", Text = sub, Body = true, Weight = "heavy", TextSize = subSize, TextColor3 = Ui.WHITE, Stroke = 2, StrokeColor = Ui.LINE, LayoutOrder = 4, TextWrapped = true, Size = UDim2.new(1, -40, 0, subSize + 8), Parent = list }))
+	end
+	pcall(if gold then Sfx.key else Sfx.unlock)
+
+	-- In: a rise and a fade; out: drift up and fade. Reduce Motion: fades only.
+	local calm = Prefs.reduceMotion and Prefs.reduceMotion() == true
+	local labels: { any } = {}
+	for _, l in faded do
+		table.insert(labels, l)
+		for _, s in l:GetDescendants() do
+			if s:IsA("TextLabel") or s:IsA("UIStroke") then
+				table.insert(labels, s)
+			end
+		end
+	end
+	local function alpha(a: number)
+		for _, l in labels do
+			if l:IsA("TextLabel") then
+				l.TextTransparency = a
+			elseif l:IsA("UIStroke") then
+				l.Transparency = a
+			end
+		end
+		for _, g in glows do
+			g.BackgroundTransparency = GLOW + (1 - GLOW) * a
+		end
+	end
+	alpha(1)
+	local fromY = PlaceBanner.Y + (if calm then 0 else 0.03)
+	holder.Position = UDim2.fromScale(0.5, fromY)
+	local inInfo = TweenInfo.new(0.55, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	TweenService:Create(holder, inInfo, { Position = UDim2.fromScale(0.5, PlaceBanner.Y) }):Play()
+	task.spawn(function()
+		local t0 = os.clock()
+		while holder.Parent and os.clock() - t0 < 0.45 do
+			local f = (os.clock() - t0) / 0.45
+			alpha(1 - (1 - (1 - f) ^ 3))
+			task.wait()
+		end
+		if holder.Parent then
+			alpha(0)
+		end
+		task.wait(PlaceBanner.HOLD)
+		if mine ~= serial or not holder.Parent then
+			return
+		end
+		if not calm then
+			TweenService:Create(holder, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.In), { Position = UDim2.fromScale(0.5, PlaceBanner.Y - 0.03) }):Play()
+		end
+		local t1 = os.clock()
+		while holder.Parent and os.clock() - t1 < 0.7 do
+			local f = (os.clock() - t1) / 0.7
+			alpha(f * f)
+			task.wait()
+		end
+		holder:Destroy()
+		if current == holder then
+			current = nil
+		end
+	end)
+end
+
+function PlaceBanner.start()
+	local Places = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Places")) :: any
+	local TownCamera = require(script.Parent.TownCamera) :: any
+	local here: string? = nil -- the place they're in now
+	local shownAt: { [string]: number } = {}
+	task.spawn(function()
+		while true do
+			task.wait(0.3)
+			local ok, err = pcall(function()
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if not root or player:GetAttribute("NeedsPlot") == true or not TownCamera.isWalking() then
+					return
+				end
+				local pos = root.Position
+				-- Still in the place they were in (a looser edge)?
+				if here and Places.inside(here, pos.X, pos.Z, PlaceBanner.LEAVE) then
+					-- A place inside it (the Raceway in Meridian) still gets its banner.
+					local inner = Places.at(pos.X, pos.Z)
+					if not inner or inner.id == here then
+						return
+					end
+				end
+				local p = Places.at(pos.X, pos.Z)
+				here = if p then p.id else nil
+				if not p then
+					return
+				end
+				local t = os.clock()
+				if shownAt[p.id] and t - shownAt[p.id] < PlaceBanner.AGAIN then
+					return
+				end
+				if RaceLock.active() then
+					return
+				end
+				shownAt[p.id] = t
+				PlaceBanner.show(p.name, p.sub, p.icon, false)
+			end)
+			if not ok then
+				warn("PlaceBanner:", err)
+			end
+		end
+	end)
+end
+
+return PlaceBanner

@@ -1,0 +1,290 @@
+--!strict
+-- The road signs that point the way out to the new places (shared/Places): big green overhead
+-- signs on a post at the right-hand side of the road, each line a place with its picture and an
+-- arrow (straight on, left, right, or bear left/right), the way real motorway signs do it.
+--
+-- Where they stand, in the order a driver from the towns meets them:
+--   1  each road out of the ring road (4): straight on for everything out past the mountains;
+--      across the road, facing the other way, "Cartopia Hub" for drivers coming home
+--   2  each gorge's end at the Farm Loop (4): left or right, the shorter way round to each place
+--   3  each place's turn off the Farm Loop (2 each way in): which side its road leaves on
+--   4  Downtown Highvale's streets (6): from both avenues in, the way to the highway out
+--   5  the highway (2): out to Meridian City, and back to Highvale and the Hub
+-- Secrets get no signs.
+--
+-- Plain arithmetic (shared/Landscape's roads), so the tests and preview tools can use it;
+-- server/Signposts builds them. Each sign: { x, y (the road's top under it), z, dx, dz (the way
+-- the drivers who read it go), half (the road's half width: the post stands just past it),
+-- rows = { { icon, text, arrow } } }. arrow: degrees clockwise from straight on (-90 left, 90
+-- right, -45 bear left, 45 bear right).
+
+local function shared(name: string): any
+	local env = (getfenv(1) :: any)
+	if env.game then
+		return require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name)) :: any
+	end
+	return (require :: any)(`./{name}`)
+end
+
+local Landscape = shared("Landscape")
+local Metro = shared("Metro")
+local Places = shared("Places")
+
+local Signposts = {}
+
+export type Row = { icon: string, text: string, arrow: number }
+export type Sign = { x: number, y: number, z: number, dx: number, dz: number, half: number, rows: { Row } }
+
+Signposts.CLEAR = 17 -- the panel's underside over the road's top (room for the tallest trucks)
+Signposts.POST = 5 -- the post stands this far past the road's edge
+Signposts.ROW = 5.2 -- a row's height on the panel (studs)
+Signposts.WIDTH = 30 -- the panel's width
+
+local HUB: Row = { icon = "⛲", text = "Cartopia Hub", arrow = 0 }
+local TOWNS: Row = { icon = "🏠", text = "Towns", arrow = 0 }
+
+-- A point `d` studs along a road (from its first point, or from its last going backwards), the
+-- way along it there (unit), and the road's top.
+local function along(pts: { { number } }, d: number, fromEnd: boolean?): (number, number, number, number, number)
+	local n = #pts
+	local i0, i1, step = 1, n, 1
+	if fromEnd then
+		i0, i1, step = n, 1, -1
+	end
+	local left = d
+	local i = i0
+	while i ~= i1 do
+		local a, b = pts[i], pts[i + step]
+		local seg = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+		if seg > 1e-6 and left <= seg then
+			local f = left / seg
+			local dx, dz = (b[1] - a[1]) / seg, (b[2] - a[2]) / seg
+			return a[1] + (b[1] - a[1]) * f, (a[3] or 0) + ((b[3] or 0) - (a[3] or 0)) * f, a[2] + (b[2] - a[2]) * f, dx, dz
+		end
+		left -= seg
+		i += step
+	end
+	local a, b = pts[i1 - step], pts[i1]
+	local seg = math.max(1e-6, math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2))
+	return b[1], b[3] or 0, b[2], (b[1] - a[1]) / seg, (b[2] - a[2]) / seg
+end
+Signposts.along = along
+
+-- Which way (x, z) lies for a driver going (dx, dz): degrees clockwise from straight on, snapped to
+-- the sign arrows (0, ±45, ±90). turn: a turn off the road, never straight on.
+local function arrowTo(dx: number, dz: number, tx: number, tz: number, turn: boolean?): number
+	-- Right of the way (dx, dz) is (-dz, dx) (seen from above, +x right, +z down).
+	local ahead = tx * dx + tz * dz
+	local right = tx * -dz + tz * dx
+	local deg = math.deg(math.atan2(right, ahead))
+	local snaps = if turn then { -90, -45, 45, 90 } else { -90, -45, 0, 45, 90 }
+	local best, bestD = 0, math.huge
+	for _, s in snaps do
+		if math.abs(deg - s) < bestD then
+			best, bestD = s, math.abs(deg - s)
+		end
+	end
+	return best
+end
+Signposts.arrowTo = arrowTo
+
+-- The Farm Loop's points (closed: the last is the first) and the length round it to each.
+local loop = Landscape.ROADS[Landscape.FARM_ROAD]
+local around: { number } = { 0 }
+for i = 2, #loop do
+	around[i] = around[i - 1] + math.sqrt((loop[i][1] - loop[i - 1][1]) ^ 2 + (loop[i][2] - loop[i - 1][2]) ^ 2)
+end
+local LOOP_LEN = around[#loop]
+
+local function nearestOnLoop(x: number, z: number): number
+	local best, bestD = 1, math.huge
+	for i = 1, #loop - 1 do
+		local d = (loop[i][1] - x) ^ 2 + (loop[i][2] - z) ^ 2
+		if d < bestD then
+			best, bestD = i, d
+		end
+	end
+	return best
+end
+
+-- Standing at loop point i, which way round is shorter to loop point j: the way along it (unit).
+local function wayRound(i: number, j: number): (number, number)
+	local fwd = (around[j] - around[i]) % LOOP_LEN
+	local a, b = loop[i], loop[i + 1]
+	local seg = math.max(1e-6, math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2))
+	local tx, tz = (b[1] - a[1]) / seg, (b[2] - a[2]) / seg
+	if fwd <= LOOP_LEN / 2 then
+		return tx, tz
+	end
+	return -tx, -tz
+end
+
+local function sign(x: number, y: number, z: number, dx: number, dz: number, half: number, rows: { Row }): Sign
+	return { x = x, y = y, z = z, dx = dx, dz = dz, half = half, rows = rows }
+end
+
+local cache: { Sign }? = nil
+
+function Signposts.all(): { Sign }
+	if cache then
+		return cache
+	end
+	local out: { Sign } = {}
+	local routes = Places.routes()
+	local HALF = Landscape.ROAD_HALF
+
+	-- Everything out past the mountains, straight on.
+	local function ahead(): { Row }
+		local rows: { Row } = {}
+		for _, r in routes do
+			table.insert(rows, { icon = r.icon, text = r.name, arrow = 0 })
+		end
+		return rows
+	end
+
+	-- 1: the four roads in from the ring road (ROADS[2..5]), from the ring road out. (They're only
+	-- ~440 studs to the Country Loop, so one sign each way covers the crossing too.)
+	for k = 2, 5 do
+		local road = Landscape.ROADS[k]
+		local x, y, z, dx, dz = along(road, 120)
+		table.insert(out, sign(x, y, z, dx, dz, HALF, ahead()))
+		-- Coming home, across the road a little further out.
+		local hx, hy, hz, hdx, hdz = along(road, 220)
+		table.insert(out, sign(hx, hy, hz, -hdx, -hdz, HALF, { HUB, TOWNS }))
+	end
+
+	-- 2: the gorges' ends at the Farm Loop (ROADS[FARM_ROAD + 1 .. + 4]).
+	for k = Landscape.FARM_ROAD + 1, Landscape.FARM_ROAD + 4 do
+		local road = Landscape.ROADS[k]
+		local x, y, z, ndx, ndz = along(road, 170, true)
+		local dx, dz = -ndx, -ndz -- the way out (towards the road's end)
+		local last = road[#road]
+		local i = nearestOnLoop(last[1], last[2])
+		local rows: { Row } = {}
+		for _, r in routes do
+			local j = nearestOnLoop(r.entry[1], r.entry[2])
+			local wx, wz = wayRound(i, j)
+			table.insert(rows, { icon = r.icon, text = r.name, arrow = if arrowTo(dx, dz, wx, wz) < 0 then -90 else 90 })
+		end
+		-- Lefts first, like a real sign.
+		table.sort(rows, function(a, b)
+			return a.arrow < b.arrow
+		end)
+		table.insert(out, sign(x, y, z, dx, dz, HALF, rows))
+	end
+
+	-- 3: each way in off the Farm Loop, from both ways round.
+	local entries: { [string]: { x: number, z: number, rows: { { icon: string, text: string, ox: number, oz: number } } } } = {}
+	local order: { string } = {}
+	for _, r in routes do
+		local key = `{math.floor(r.entry[1])},{math.floor(r.entry[2])}`
+		if not entries[key] then
+			entries[key] = { x = r.entry[1], z = r.entry[2], rows = {} }
+			table.insert(order, key)
+		end
+		table.insert(entries[key].rows, { icon = r.icon, text = r.name, ox = r.out[1], oz = r.out[2] })
+	end
+	for _, key in order do
+		local e = entries[key]
+		local i = nearestOnLoop(e.x, e.z)
+		for _, way in { 1, -1 } do
+			-- 160 studs back round the loop from the turn, facing it.
+			local want = (around[i] - way * 160) % LOOP_LEN
+			local j = 1
+			for q = 1, #loop - 1 do
+				if around[q] <= want and around[q + 1] > want then
+					j = q
+					break
+				end
+			end
+			local a, b = loop[j], loop[j + 1]
+			local seg = math.max(1e-6, math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2))
+			local dx, dz = way * (b[1] - a[1]) / seg, way * (b[2] - a[2]) / seg
+			local rows: { Row } = {}
+			for _, row in e.rows do
+				table.insert(rows, { icon = row.icon, text = row.text, arrow = arrowTo(dx, dz, row.ox, row.oz, true) })
+			end
+			table.insert(out, sign(a[1], a[3] or 0, a[2], dx, dz, HALF, rows))
+		end
+	end
+
+	-- 4: Downtown Highvale's streets, to the highway out at the grid's outer corner.
+	local via: { Row } = {}
+	for _, r in routes do
+		if r.via == "highvale" then
+			table.insert(via, { icon = r.icon, text = r.name, arrow = 0 })
+		end
+	end
+	if #via > 0 then
+		local lines = Landscape.CITY_LINES
+		local inner, outer = lines[1], lines[#lines]
+		local first = Landscape.CITY_STREET + 2 * #lines -- the avenues: along x = inner, then along z = inner
+		local CITY_HALF = 14 -- the streets' kerb (shared/Downtown KERB)
+		for a = 0, 1 do
+			local road = Landscape.ROADS[first + a]
+			-- On the avenue, heading in: 60 studs before the grid's first crossing.
+			local x, y, z, dx, dz = along(road, 60)
+			table.insert(out, sign(x, y, z, -dx, -dz, CITY_HALF, via))
+			-- Down that line to the outer street, then turn towards the outer corner.
+			local inX, inZ = -dx, -dz
+			local tx, tz = if a == 0 then inner else outer + 70, if a == 0 then outer + 70 else inner
+			-- From the crossing with the outer street to the outer corner.
+			local ox, oz = if a == 0 then outer - inner else 0, if a == 0 then 0 else outer - inner
+			local ol = math.max(1e-6, math.sqrt(ox * ox + oz * oz))
+			local turn: { Row } = {}
+			for _, row in via do
+				table.insert(turn, { icon = row.icon, text = row.text, arrow = arrowTo(inX, inZ, ox / ol, oz / ol) })
+			end
+			table.insert(out, sign(tx, Landscape.CITY_Y, tz, inX, inZ, CITY_HALF, turn))
+			-- Along the outer street, just before the corner: bear out onto the highway.
+			local sx, sz = if a == 0 then outer + 70 else outer, if a == 0 then outer else outer + 70
+			local gx, gz = if a == 0 then -1 else 0, if a == 0 then 0 else -1
+			local hwX, hwZ = Metro.toWorld(0, Metro.HIGHWAY_FROM + 100)
+			local hx, hz = hwX - outer, hwZ - outer
+			local hl = math.max(1e-6, math.sqrt(hx * hx + hz * hz))
+			local bear: { Row } = {}
+			for _, row in via do
+				table.insert(bear, { icon = row.icon, text = row.text, arrow = arrowTo(gx, gz, hx / hl, hz / hl) })
+			end
+			table.insert(out, sign(sx, Landscape.CITY_Y, sz, gx, gz, CITY_HALF, bear))
+		end
+	end
+
+	-- 5: the highway, out (just past Highvale) and back (just out of Meridian).
+	do
+		local deck = Metro.HIGHWAY_HALF
+		local v0 = Metro.HIGHWAY_FROM + 140
+		local x0, z0 = Metro.toWorld(0, v0)
+		local x1, z1 = Metro.toWorld(0, v0 + 10)
+		local odx, odz = (x1 - x0) / 10, (z1 - z0) / 10
+		local outRows: { Row } = {}
+		for _, r in routes do
+			if r.via == "highvale" then
+				table.insert(outRows, { icon = r.icon, text = r.name, arrow = 0 })
+			end
+		end
+		if #outRows > 0 then
+			table.insert(out, sign(x0, Metro.highwayY(v0), z0, odx, odz, deck, outRows))
+		end
+		local v1 = Metro.V0 - 190
+		local bx, bz = Metro.toWorld(0, v1)
+		table.insert(out, sign(bx, Metro.highwayY(v1), bz, -odx, -odz, deck, {
+			{ icon = "🏬", text = "Downtown Highvale", arrow = 0 },
+			HUB,
+		}))
+	end
+
+	cache = out
+	return out
+end
+
+-- Where a sign's post stands (on the right of the road) and the panel's middle: world x, z.
+function Signposts.frame(s: Sign): (number, number, number, number)
+	local rx, rz = -s.dz, s.dx -- the drivers' right
+	local post = s.half + Signposts.POST
+	-- The panel hangs over the right-hand lane(s), its outer edge in line with the road's edge.
+	local mid = s.half - Signposts.WIDTH / 2 + 1
+	return s.x + rx * post, s.z + rz * post, s.x + rx * mid, s.z + rz * mid
+end
+
+return Signposts

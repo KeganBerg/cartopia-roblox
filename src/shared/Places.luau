@@ -1,0 +1,225 @@
+--!strict
+-- The places out past the towns that players should be able to find (Kegan, 2026-12-14: "guide
+-- players to the new places"): where each one is, what to call it, how the Warp menu gets you
+-- there, and the hints for the secret ones (never their spot).
+--
+-- Used by:
+--   client/PlaceBanner   the big title as you arrive (Places.at)
+--   client/Popups/Warp   the Places section: the world map's pins, Go! rows and the rumours
+--   server/init          the Warp menu's "place" travel (Places.spot: in your car, at the way in)
+--   shared/Signposts     the road signs pointing the way (Places.ROUTES)
+--
+-- Plain arithmetic from the places' own modules (shared/Metro, Downtown, Raceway, MetroEdge), so a
+-- place that moves (the Raceway moving downtown) moves here too, and the tests can use it.
+
+local function shared(name: string): any
+	local env = (getfenv(1) :: any)
+	if env.game then
+		local folder = env.game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+		return require(folder:WaitForChild(name)) :: any
+	end
+	return (require :: any)(`./{name}`)
+end
+
+local Landscape = shared("Landscape")
+local Metro = shared("Metro")
+local Downtown = shared("Downtown")
+local Raceway = shared("Raceway")
+local MetroEdge = shared("MetroEdge")
+
+local Places = {}
+
+-- The modules it reads (the Warp menu's map draws from them too).
+function Places.landscape(): any
+	return Landscape
+end
+function Places.metro(): any
+	return Metro
+end
+
+export type Place = {
+	id: string,
+	name: string, -- the banner's title and the Warp row's name
+	sub: string, -- one short line under it
+	icon: string,
+	x: number, -- the map pin's spot
+	z: number,
+	warp: boolean, -- a Go! row of its own in the Warp menu's Places section
+	pin: boolean, -- a pin on the Warp menu's map
+}
+
+-- ---- Where they are ------------------------------------------------------------------------------
+
+-- Meridian's streets and blocks (not its highway in, nor the outskirts round it).
+local function inMeridian(x: number, z: number, m: number): boolean
+	local u, v = Metro.toCity(x, z)
+	local e = Metro.EDGE + m
+	return u >= Metro.U0 - e and u <= Metro.U1 + e and v >= Metro.V0 - e and v <= Metro.V1 + e
+end
+
+local function inRaceway(x: number, z: number, m: number): boolean
+	local b = Raceway.BOX
+	local e = 70 + m -- the barriers, stands and pit buildings stand round the lap's middle line
+	return x >= b.x0 - e and x <= b.x1 + e and z >= b.z0 - e and z <= b.z1 + e
+end
+
+local function inHighvale(x: number, z: number, m: number): boolean
+	return Downtown.inside(Landscape, x, z, 20 + m)
+end
+
+-- The drivable suburbs and the roadside stop come with "Let players drive into Meridian's
+-- suburbs" (MetroEdge.reachable / roadside); until then nobody can get there, so no banner.
+local function edgeTest(name: string): (x: number, z: number) -> boolean
+	return function(x: number, z: number): boolean
+		local fn = (MetroEdge :: any)[name]
+		return type(fn) == "function" and fn(x, z) == true
+	end
+end
+local inRoadside = edgeTest("roadside")
+local inSuburbs = edgeTest("reachable")
+
+-- Meridian's pin: halfway out along its left-hand side (seen from the highway), clear of the
+-- Raceway's pin downtown on the right of the main avenue.
+local cityX, cityZ = Metro.toWorld(Metro.U0 * 0.5, (Metro.V0 + Metro.V1) / 2)
+local hv = Landscape.CITY_LINES
+local hvMid = (hv[1] + hv[#hv]) / 2
+local raceX, raceZ = (Raceway.BOX.x0 + Raceway.BOX.x1) / 2, (Raceway.BOX.z0 + Raceway.BOX.z1) / 2
+
+-- In the order they're checked: the Raceway first (it may stand inside Meridian), the roadside
+-- stop before the suburbs it's part of.
+Places.LIST = {
+	{ id = "raceway", name = Raceway.NAME, sub = "Free laps, the Best Lap board and the Grand Prix", icon = "🏁", x = raceX, z = raceZ, warp = false, pin = true },
+	{ id = "meridian", name = "Meridian City", sub = "Towers, shops and lifts to the rooftops", icon = "🏙️", x = cityX, z = cityZ, warp = true, pin = true },
+	{ id = "roadside", name = "Meridian Roadside Stop", sub = "Gas, food and a bed for the night", icon = "⛽", x = cityX, z = cityZ, warp = false, pin = false },
+	{ id = "suburbs", name = "Meridian Suburbs", sub = "Quiet streets round the big city", icon = "🏡", x = cityX, z = cityZ, warp = false, pin = false },
+	{ id = "highvale", name = "Downtown Highvale", sub = "Shops and towers on the road to Meridian", icon = "🏬", x = hvMid, z = hvMid, warp = true, pin = true },
+} :: { Place }
+
+local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
+	raceway = inRaceway,
+	meridian = inMeridian,
+	roadside = function(x, z, _m)
+		return inRoadside(x, z)
+	end,
+	suburbs = function(x, z, _m)
+		return inSuburbs(x, z)
+	end,
+	highvale = inHighvale,
+}
+
+local BY_ID: { [string]: Place } = {}
+for _, p in Places.LIST do
+	BY_ID[p.id] = p
+end
+
+function Places.get(id: string): Place?
+	return BY_ID[id]
+end
+
+-- Is (x, z) in this place? margin: studs further out (a banner's "still here" test is looser than
+-- its "just arrived" one, so driving along an edge doesn't flicker it).
+function Places.inside(id: string, x: number, z: number, margin: number?): boolean
+	local t = TESTS[id]
+	return t ~= nil and t(x, z, margin or 0)
+end
+
+-- The place (x, z) is in, if any.
+function Places.at(x: number, z: number, margin: number?): Place?
+	for _, p in Places.LIST do
+		if Places.inside(p.id, x, z, margin) then
+			return p
+		end
+	end
+	return nil
+end
+
+-- ---- Getting there (the Warp menu) ---------------------------------------------------------------
+
+-- Where the Warp menu's Go! puts you, in your car facing the way in: { x, y (the road's top), z,
+-- dx, dz }. The Raceway has its own (server/Raceway: a free pit-lane spot).
+function Places.spot(id: string): { x: number, y: number, z: number, dx: number, dz: number }?
+	if id == "meridian" then
+		-- On the highway just short of the first street, in the right-hand lane, heading in.
+		local v = Metro.V0 - 90
+		local u = -8 -- the right of the way in (u runs left to right across it, looking out of the city)
+		local x, z = Metro.toWorld(u, v)
+		local x2, z2 = Metro.toWorld(u, v + 10)
+		return { x = x, y = Metro.highwayY(v), z = z, dx = (x2 - x) / 10, dz = (z2 - z) / 10 }
+	elseif id == "highvale" then
+		-- On the avenue in from the Farm Loop (x = the grid's inner line), just short of the first
+		-- crossing, right-hand lane, heading in (-z).
+		local inner = hv[1]
+		return { x = inner + 7, y = Landscape.CITY_Y, z = inner + 70, dx = 0, dz = -1 }
+	end
+	return nil
+end
+
+-- ---- Secrets -------------------------------------------------------------------------------------
+
+-- Hints only: no pin, no row, no sign. The banner says "SECRET FOUND" when its own thread's code
+-- calls client/PlaceBanner.show(..., true) as someone gets in.
+Places.RUMOURS = {
+	{ id = "sewer", icon = "🐀", text = "Locals swear something lives in the drains under Meridian's city square" },
+	{ id = "icecave", icon = "🧊", text = "Drivers swear a waterfall at the top of the mountain pass never thaws" },
+}
+
+-- ---- The map (Warp menu) -------------------------------------------------------------------------
+
+-- The map is turned so Meridian is up: "up" is the world's (-1, -1) diagonal (the highway's way
+-- out of Highvale). mapXY(x, z) -> across (right +), along (up +), in studs.
+local R2 = math.sqrt(0.5)
+local UPX, UPZ = -R2, -R2
+local RIGHTX, RIGHTZ = -UPZ, UPX -- a quarter turn clockwise, seen from above
+function Places.mapXY(x: number, z: number): (number, number)
+	return x * RIGHTX + z * RIGHTZ, x * UPX + z * UPZ
+end
+
+-- ---- The routes (road signs) ---------------------------------------------------------------------
+
+-- Every place you drive to goes out along one of the four roads in from the ring road, round the
+-- Farm Loop, then in at its own way off it. { id, name, icon, entry = { x, z } (where its way in
+-- leaves the Farm Loop), out = { dx, dz } (the way that road leaves it), via = "highvale" (reached
+-- through Highvale's streets and the highway) }
+function Places.routes(): { { id: string, name: string, icon: string, entry: { number }, out: { number }, via: string? } }
+	local loop = Landscape.ROADS[Landscape.FARM_ROAD]
+	-- Highvale's way in: its avenue off the Farm Loop along x = the inner line (the loop's point
+	-- nearest it, on the city's side).
+	local inner = hv[1]
+	local best, bestD = loop[1], math.huge
+	for _, q in loop do
+		if q[2] < 0 and math.abs(q[1] - inner) < bestD then
+			best, bestD = q, math.abs(q[1] - inner)
+		end
+	end
+	local hvEntry = { best[1], best[2] }
+	local function unit(x: number, z: number): { number }
+		local l = math.max(1e-6, math.sqrt(x * x + z * z))
+		return { x / l, z / l }
+	end
+	-- The avenue runs from there to the grid's first crossing (inner, inner).
+	local hvOut = unit(inner - best[1], inner - best[2])
+	local out = {
+		{ id = "highvale", name = "Downtown Highvale", icon = "🏬", entry = hvEntry, out = hvOut },
+		{ id = "meridian", name = "Meridian City", icon = "🏙️", entry = hvEntry, out = hvOut, via = "highvale" },
+	}
+	-- The Raceway: in Meridian once it's moved downtown, else its own road off the Farm Loop.
+	local sx, sz = Raceway.START.x, Raceway.START.z
+	if inMeridian(sx, sz, 400) then
+		table.insert(out, { id = "raceway", name = Raceway.NAME, icon = "🏁", entry = hvEntry, out = hvOut, via = "highvale" })
+	elseif Raceway.ROAD_IN and Raceway.ROAD_IN[1] then
+		local r = Raceway.ROAD_IN[1]
+		-- The Farm Loop's point nearest its road's start.
+		local e, ed = loop[1], math.huge
+		for _, q in loop do
+			local d = (q[1] - r[1]) ^ 2 + (q[2] - r[2]) ^ 2
+			if d < ed then
+				e, ed = q, d
+			end
+		end
+		local r2 = Raceway.ROAD_IN[2] or r
+		table.insert(out, { id = "raceway", name = Raceway.NAME, icon = "🏁", entry = { e[1], e[2] }, out = unit(r2[1] - e[1], r2[2] - e[2]) })
+	end
+	return out
+end
+
+return Places

@@ -51,6 +51,8 @@ require(script.CityProps).start()
 require(script.Raceway).start()
 -- Lap timer, lap results and the Grand Prix GO card (client/RacewayHud).
 require(script.RacewayHud).start()
+-- The big title as you arrive somewhere new: Meridian City, Downtown Highvale, the Raceway (client/PlaceBanner).
+require(script.PlaceBanner).start()
 -- Side Quests out there: quest givers, markers, clues, banner and tracker (client/SideQuests).
 require(script.SideQuests).start()
 -- The secret sewer maze under Meridian's city square and Rat Joe's cistern (client/Sewer, client/RatJoe).
