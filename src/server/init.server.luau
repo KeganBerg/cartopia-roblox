@@ -462,6 +462,48 @@ visitorRemote.Parent = remotes
 local webLinkRemote = Instance.new("RemoteFunction")
 webLinkRemote.Name = "WebLink"
 webLinkRemote.Parent = remotes
+-- The Upgrade sheet's picture of a building at a given level (its next level's look): the
+-- grown levels are server-only (server/Levels), so the first ask for one puts a copy in the
+-- model library as "<id>@<level>", and the client's picture fills in once it arrives.
+do
+	local levelPicture = Instance.new("RemoteEvent")
+	levelPicture.Name = "LevelPicture"
+	levelPicture.Parent = remotes
+	local levelAsked: { [string]: boolean } = {}
+	levelPicture.OnServerEvent:Connect(function(_player: Player, id: any, level: any)
+		if type(id) ~= "string" or type(level) ~= "number" or level ~= level then
+			return
+		end
+		local data = require(Game.data) :: any
+		local def = nil
+		for _, d in data.BUILDINGS do
+			if d.id == id then
+				def = d
+				break
+			end
+		end
+		level = math.clamp(math.floor(level), 1, 10)
+		local key = `{id}@{level}`
+		if not def or levelAsked[key] then
+			return
+		end
+		levelAsked[key] = true
+		task.spawn(function()
+			local lib = ReplicatedStorage:WaitForChild("ModelLibrary", 600)
+			local folder = lib and lib:WaitForChild("Buildings", 60)
+			if not folder or folder:FindFirstChild(key) then
+				return
+			end
+			TownView.withLevels(id)
+			local name = Builder.buildingName(id, level)
+			local m = if name then Builder.build(name) else nil
+			if m then
+				m.Name = key
+				m.Parent = folder
+			end
+		end)
+	end)
+end
 local prefsRemote = Instance.new("RemoteEvent")
 prefsRemote.Name = "Prefs"
 prefsRemote.Parent = remotes
