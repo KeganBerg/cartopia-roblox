@@ -125,36 +125,61 @@ function Crash.hit(a: Box, b: Box): Hit?
 	return { nx = bx, nz = bz, depth = best, px = px, pz = pz }
 end
 
+-- How hard tyres and panels grip as two cars scrape past each other (of the push between them):
+-- a side swipe drags the other car along the way you're going and turns it.
+Crash.GRIP = 1.0
+-- Overlapping cars push apart at least this fast for each stud they overlap, so two cars side by
+-- side (no closing speed) still lean on each other.
+Crash.PRESS = 6
+-- And cars scraping past each other shove apart a little with the speed of the scrape (bent panels
+-- and wheels catching), which is what lets the grip drag the other car along.
+Crash.SCRAPE = 0.8
+
 -- The bump: changes the bodies' speeds and spins (in place) for boxes a and b touching as `hit`
--- says. Returns how hard they hit (the closing speed along the push, studs a second; 0 when they
--- were already moving apart, and nothing changes then).
-function Crash.bump(a: Box, ba: Body, b: Box, bb: Body, hit: Hit, bounce: number?): number
+-- says. Returns how hard they hit (the closing speed along the push, studs a second) and how fast
+-- they were scraping past each other; nothing changes when they're already parting fast enough.
+function Crash.bump(a: Box, ba: Body, b: Box, bb: Body, hit: Hit, bounce: number?): (number, number)
 	local e = bounce or Crash.BOUNCE
 	local nx, nz = hit.nx, hit.nz
+	local tx, tz = -nz, nx
 	local rax, raz = hit.px - a.x, hit.pz - a.z
 	local rbx, rbz = hit.px - b.x, hit.pz - b.z
 	-- Each body's speed at the touching point (spin w round +y moves a point at r by (w*rz, -w*rx)).
 	local vax, vaz = ba.vx + ba.w * raz, ba.vz - ba.w * rax
 	local vbx, vbz = bb.vx + bb.w * rbz, bb.vz - bb.w * rbx
-	local closing = (vax - vbx) * nx + (vaz - vbz) * nz
-	if closing <= 0 then
-		return 0
+	local rx, rz = vax - vbx, vaz - vbz
+	local closing = rx * nx + rz * nz
+	local slide = rx * tx + rz * tz
+	-- How fast they should be parting after: bounced off, easing out of the overlap, or shoved
+	-- apart by the scrape.
+	local want = math.max(if closing > 0 then e * closing else 0, hit.depth * Crash.PRESS, math.abs(slide) * Crash.SCRAPE)
+	local need = want + closing
+	if need <= 0 then
+		return 0, 0
 	end
-	-- How much a push along n at the touching point turns each body.
+	-- How much a push at the touching point turns each body, along the push and along the scrape.
 	local ta = raz * nx - rax * nz
 	local tb = rbz * nx - rbx * nz
 	local inv = 1 / ba.m + 1 / bb.m + ta * ta / ba.i + tb * tb / bb.i
 	if inv <= 0 then
-		return 0
+		return 0, 0
 	end
-	local j = (1 + e) * closing / inv
-	ba.vx -= nx * j / ba.m
-	ba.vz -= nz * j / ba.m
-	ba.w -= ta * j / ba.i
-	bb.vx += nx * j / bb.m
-	bb.vz += nz * j / bb.m
-	bb.w += tb * j / bb.i
-	return closing
+	local j = need / inv
+	-- The scrape: grip pulls their touching points towards the same speed, no harder than the push
+	-- between them allows.
+	local sa = raz * tx - rax * tz
+	local sb = rbz * tx - rbx * tz
+	local invT = 1 / ba.m + 1 / bb.m + sa * sa / ba.i + sb * sb / bb.i
+	local f = if invT > 0 then math.clamp(slide / invT, -Crash.GRIP * j, Crash.GRIP * j) else 0
+	-- The push on b (and the opposite on a): j along n, f along t.
+	local px, pz = nx * j + tx * f, nz * j + tz * f
+	ba.vx -= px / ba.m
+	ba.vz -= pz / ba.m
+	ba.w -= (raz * px - rax * pz) / ba.i
+	bb.vx += px / bb.m
+	bb.vz += pz / bb.m
+	bb.w += (rbz * px - rbx * pz) / bb.i
+	return math.max(closing, 0), math.abs(slide)
 end
 
 -- How far to move each of a and b (along the push: a back, b on) so they no longer overlap: the
