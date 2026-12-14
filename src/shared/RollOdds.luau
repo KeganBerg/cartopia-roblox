@@ -23,9 +23,20 @@ end
 -- five gem cars (salon, lambo, sovereign, orafo, fulmine) left on 2026-12-10: they only come from
 -- the Gold and Diamond Crates or a gem buy now (shared/GemCrates, Kegan's call).
 RollOdds.TIERS = {
+	-- The Lucky Roll's own cars (Kegan's pick, 2026-12-11; drawn in tools/rollcars): each in a
+	-- tier of its own at its own uneven "1 in X", looking and sounding like its rank. Ethereal is
+	-- a new car rarity above Divine.
+	{ id = "ethereal2", name = "Ethereal", x = 1.2e9, color = "#d7a6ff", rank = "divine", cars = { "paradox" } },
+	{ id = "ethereal", name = "Ethereal", x = 180e6, color = "#d7a6ff", rank = "divine", cars = { "singularity" } },
+	{ id = "divine2", name = "Divine", x = 37e6, color = "#ffffff", rank = "divine", cars = { "prism" } },
 	{ id = "divine", name = "Divine", x = 25000000, color = "#ffffff", cars = { "eclat" } },
+	{ id = "celestial2", name = "Celestial", x = 4.1e6, color = "#7df9ff", rank = "celestial", cars = { "orbita" } },
 	{ id = "celestial", name = "Celestial", x = 2500000, color = "#7df9ff", cars = { "wraith", "zenith" } },
+	{ id = "mythic3", name = "Mythic", x = 620000, color = "#ff3d7f", rank = "mythic", cars = { "lancer" } },
+	{ id = "mythic2", name = "Mythic", x = 380000, color = "#ff3d7f", rank = "mythic", cars = { "hover" } },
 	{ id = "mythic", name = "Mythic", x = 250000, color = "#ff3d7f", cars = { "monoposto", "raiden", "hyper", "tomahawk" } },
+	{ id = "legendary3", name = "Legendary", x = 48000, color = "#ffb300", rank = "legendary", cars = { "jetsetter" } },
+	{ id = "legendary2", name = "Legendary", x = 31000, color = "#ffb300", rank = "legendary", cars = { "nightwing" } },
 	{
 		id = "legendary",
 		name = "Legendary",
@@ -33,8 +44,14 @@ RollOdds.TIERS = {
 		color = "#ffb300",
 		cars = { "tusker", "rattler", "gtr", "revenant", "shinden", "cottonmouth", "pontone", "ringmeister" },
 	},
+	{ id = "epic3", name = "Epic", x = 5300, color = "#a64dff", rank = "epic", cars = { "sunskate" } },
+	{ id = "epic2", name = "Epic", x = 3700, color = "#a64dff", rank = "epic", cars = { "fireline" } },
 	{ id = "epic", name = "Epic", x = 2500, color = "#a64dff", cars = { "gullwing", "stomper", "charger", "kreis", "vette", "current", "bergmeister", "hellcat", "sprint" } },
+	{ id = "rare3", name = "Rare", x = 430, color = "#2f8bff", rank = "rare", cars = { "stretch" } },
+	{ id = "rare2", name = "Rare", x = 310, color = "#2f8bff", rank = "rare", cars = { "paddle" } },
 	{ id = "rare", name = "Rare", x = 250, color = "#2f8bff", cars = { "ridgeback", "speedster", "baron", "stallion", "crusher", "lemans", "kitsune", "rally" } },
+	{ id = "uncommon3", name = "Uncommon", x = 70, color = "#3cc85a", rank = "uncommon", cars = { "lowrider" } },
+	{ id = "uncommon2", name = "Uncommon", x = 55, color = "#3cc85a", rank = "uncommon", cars = { "keibox" } },
 	{ id = "uncommon", name = "Uncommon", x = 40, color = "#3cc85a", cars = { "cruiser", "schoolbus", "scoops", "buggy", "bandit", "hotshot", "miata", "shaggy" } },
 	{ id = "common", name = "Common", x = 0, color = "#b8c2cc", cars = { "pip", "bug", "civic", "camper", "zippy", "woodie", "hauler", "courier", "trail" } },
 } :: { Tier }

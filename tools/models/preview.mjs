@@ -16,7 +16,7 @@ import { convert, loadModels, SCALE } from './build.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
-export async function preview({ web, data, out, names, cols = 4, size = 360, view }) {
+export async function preview({ web, data, out, names, cols = 4, size = 360, view, far = 1 }) {
   await MeshoptSimplifier.ready
   const result = convert(data)
   const want = names.map((n) => {
@@ -35,7 +35,7 @@ export async function preview({ web, data, out, names, cols = 4, size = 360, vie
     const m = result.meshes.get(k)
     meshes[k] = { pos: m.pos, idx: m.idx, nrm: m.nrm, size: m.size.map((x) => x * SCALE) }
   }
-  const payload = { scale: SCALE, cols, size, view: view ?? null, items: want.map((w) => ({ name: w.name, pieces: w.model.pieces, parts: w.parts })), geos, meshes, looks: result.looks }
+  const payload = { scale: SCALE, cols, size, view: view ?? null, far, items: want.map((w) => ({ name: w.name, pieces: w.model.pieces, parts: w.parts })), geos, meshes, looks: result.looks }
 
   const dir = join(resolve(web), '.rbx-preview')
   mkdirSync(dir, { recursive: true })
@@ -150,7 +150,7 @@ function frame(scene) {
   const c = box.getCenter(new T.Vector3()), r = box.getSize(new T.Vector3()).length() / 2
   const cam = new T.PerspectiveCamera(35, 1, 0.1, 5000)
   const v = D.view ?? [1, 0.75, 1.15]
-  cam.position.copy(c).add(new T.Vector3(...v).normalize().multiplyScalar(r * 2.6)); cam.lookAt(c)
+  cam.position.copy(c).add(new T.Vector3(...v).normalize().multiplyScalar(r * 2.6 * (D.far ?? 1))); cam.lookAt(c)
   return cam
 }
 for (const item of D.items) {
