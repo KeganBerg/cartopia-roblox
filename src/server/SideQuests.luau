@@ -19,6 +19,11 @@ local Quests = (
 
 -- Crew credit for a finished quest (server/QuestHooks; does nothing in tests).
 local QuestHooks = (if roblox then require(script.Parent.QuestHooks) else (require :: any)("./QuestHooks")) :: any
+local IceCave = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("IceCave"))
+		else (require :: any)("../shared/IceCave")
+) :: any
 
 local warn: (...any) -> () = (warn :: any) or print
 
@@ -109,13 +114,13 @@ end
 -- A player at (x, z), their middle at height y: moves their quests on. Returns the changes made ({ id, step, event }). A
 -- quest that finishes is written and paid before it's marked done for good; if the pay can't go in
 -- (their town isn't open yet) it stays one step short, to finish next time they're there.
-function SideQuests.touch(self: SideQuests, userId: number, x: number, z: number, y: number?): { any }
+function SideQuests.touch(self: SideQuests, userId: number, x: number, z: number, y: number?, flags: { [string]: boolean }?): { any }
 	local p = self.progress[userId]
 	if not p or not self.loaded[userId] or self.busy[userId] then
 		return {}
 	end
 	local made = {}
-	for _, c in Quests.move(p, x, z, y) do
+	for _, c in Quests.move(p, x, z, y, flags) do
 		if c.event == "finish" then
 			local before = p[c.id] or 0
 			local q = Quests.byId[c.id]
@@ -284,8 +289,8 @@ function SideQuests.start(pay: Pay)
 				continue
 			end
 			local pos = root.Position
-			-- Only out past the mountains, where every quest is.
-			if math.max(math.abs(pos.X), math.abs(pos.Z)) < 4600 then
+			-- Only out past the mountains, where every quest is (and at the ice cave in the pass).
+			if math.max(math.abs(pos.X), math.abs(pos.Z)) < 4600 and not IceCave.near(pos.X, pos.Z) then
 				continue
 			end
 			local id = player.UserId
@@ -294,7 +299,7 @@ function SideQuests.start(pay: Pay)
 			end
 			-- (touch yields while a finished quest is written and paid: off the Heartbeat.)
 			task.spawn(function()
-				local made = self:touch(id, pos.X, pos.Z, pos.Y)
+				local made = self:touch(id, pos.X, pos.Z, pos.Y, { IceVault = player:GetAttribute("IceVault") == true })
 				if #made == 0 or not player.Parent then
 					return
 				end

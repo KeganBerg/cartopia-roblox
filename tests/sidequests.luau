@@ -8,7 +8,7 @@ local Landscape = require("../src/shared/Landscape")
 local Downtown = require("../src/shared/Downtown")
 
 return function(test)
-	test("side quests: six with givers, four secret, each with a title", function()
+	test("side quests: six with givers, five secret, each with a title", function()
 		local side, secret, ids = 0, 0, {}
 		for _, q in Quests.LIST do
 			assert(not ids[q.id], `two quests called {q.id}`)
@@ -22,7 +22,7 @@ return function(test)
 			end
 			assert(#q.steps >= 1 and #q.steps <= (if q.id == "sewer" then 5 else 4), `{q.id}: {#q.steps} steps`)
 		end
-		assert(side == 6 and secret == 4, `{side} side, {secret} secret`)
+		assert(side == 6 and secret == 5, `{side} side, {secret} secret`)
 	end)
 
 	test("side quests: every spot is past the mountains, inside the world, not in a building", function()
@@ -43,8 +43,9 @@ return function(test)
 			end
 		end
 		for _, q in Quests.LIST do
-			-- (The sewer's spots are under Meridian: tests/sewer.luau checks those.)
-			if q.id == "sewer" then
+			-- (The sewer's spots are under Meridian and Frostfall Cavern's in the mountain pass:
+			-- tests/sewer.luau and tests/icecave.luau check those.)
+			if q.id == "sewer" or q.id == "icecave" then
 				continue
 			end
 			if q.giver then
