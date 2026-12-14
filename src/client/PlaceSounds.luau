@@ -1,12 +1,13 @@
 --!strict
 -- The sounds of the world's newer places (recordings and rules in shared/PlaceSounds):
 --   - Meridian City and Downtown Highvale: traffic by day, the city's hum by night, people talking
---     on the sidewalks, a horn now and then from a city car near you, a siren far off; a shop's
---     door as you walk in (client/Interiors), and the lift's ding at your floor (client/Lifts);
+--     on the sidewalks, a horn now and then from a city car near you; a shop's door bell as you
+--     walk in (client/Interiors), and the lift's doors at your floor (client/Lifts);
 --   - the Cartopia Raceway: the crowd in the stands, which swells and cheers while a Grand Prix
 --     is on, and race cars screaming round the lap;
---   - the farmland: the animals, each from where it stands (cows and sheep in their fields from
---     client/Farmland, the hens and pigs in the farmsteads' yards, a rooster at dawn);
+--   - the farmland: the farmsteads' yards heard as you pass (a dog, a rooster far off), and the
+--     animals, each from where it stands (cows and sheep in their fields from client/Farmland, the
+--     pigs in the yards' pens);
 --   - places under or inside the world, which their own modules register with PlaceSounds.place:
 --     the sewers under Meridian (water, drips, rats), the ice cave (wind, cracking ice). While
 --     you're in one, the outdoor sounds (the town's beds and birds, the city) fade away
@@ -67,7 +68,8 @@ function PlaceSounds.cover(): number
 end
 
 local function where(): Vector3?
-	local character = Players.LocalPlayer.Character
+	local me = Players.LocalPlayer
+	local character = me and me.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if root then
 		return root.Position
@@ -80,7 +82,6 @@ end
 -- Calls: a short recording, from a point in the world (or everywhere, at nil).
 
 local lastClip: { [string]: number } = {}
-local spot: Attachment? = nil
 
 function PlaceSounds.call(name: string, at: Vector3?, loud: number?): Sound?
 	local call = P.CALLS[name]
@@ -174,7 +175,7 @@ local function bed(name: string): Bed?
 	local clip = b.clips[rng:NextInteger(1, #b.clips)]
 	local voices: { Voice } = {}
 	for k = 1, 2 do
-		local s = Mixer.sound(clip.id, Mixer.town, `Place {clip.name} {k}`)
+		local s = Mixer.sound(clip.id, Mixer.town, `Place bed {clip.name} #{k}`)
 		if not s then
 			return nil
 		end
@@ -295,9 +296,19 @@ local function nearest(kind: string, p: Vector3, reach: number): Vector3?
 	return best
 end
 
-local FARM_KINDS = { "cow", "sheep", "horse", "hen", "pig", "rooster" }
--- A rooster crows from where the hens are.
-local VOICE_OF = { rooster = "hen" }
+local FARM_KINDS = { "cow", "sheep", "pig" }
+
+-- How far p is from the nearest farmstead's yard.
+local function farmDistance(p: Vector3): number
+	local best = math.huge
+	for _, f in Landscape.FARMS do
+		local d = math.sqrt((f.x - p.X) ^ 2 + (f.z - p.Z) ^ 2)
+		if d < best then
+			best = d
+		end
+	end
+	return best
+end
 
 -- A city car near p to sound its horn, not right on top of you.
 local WorldLife: any = nil
@@ -345,6 +356,7 @@ function PlaceSounds.start()
 		Ambience.setCover(PlaceSounds.cover)
 	end)
 	local slow = 0
+	local yardShare = 0
 	local muffle = 0
 	local race = false
 	RunService.Heartbeat:Connect(function(dt)
@@ -396,9 +408,6 @@ function PlaceSounds.start()
 				PlaceSounds.call("horn", at, street)
 			end
 		end
-		if tick("siren", dt, street * city) then
-			PlaceSounds.call("siren", nil, street * city)
-		end
 
 		-- The Raceway.
 		local track = P.raceAt(p.X, p.Z) * level * outdoor
@@ -409,11 +418,15 @@ function PlaceSounds.start()
 		end
 
 		-- The farmland's animals (only out past the towns, and not in a city).
-		if outdoor > 0.5 and city < 0.2 and math.max(math.abs(p.X), math.abs(p.Z)) > Landscape.INNER - 200 then
+		local country = outdoor > 0.5 and city < 0.2 and math.max(math.abs(p.X), math.abs(p.Z)) > Landscape.INNER - 200
+		if slow == 0.25 then -- (the slow checks' frame)
+			yardShare = if country then P.farmAt(farmDistance(p)) else 0
+		end
+		drive("farm", level * outdoor * yardShare, dt)
+		if country then
 			for _, kind in FARM_KINDS do
-				local share = if kind == "rooster" then P.roosterAt(clock.dayPhase()) else 1
-				if tick(kind, dt, share * level) then
-					local at = nearest(VOICE_OF[kind] or kind, p, P.CALL_REACH)
+				if tick(kind, dt, level) then
+					local at = nearest(kind, p, P.CALL_REACH)
 					if at then
 						PlaceSounds.call(kind, at, level)
 					end
@@ -435,12 +448,13 @@ function PlaceSounds.start()
 				end
 			end
 		end
-		for _, name in { "sewer", "iceCave" } do
-			drive(name, wantBed[name] or 0, dt)
-		end
+		-- (A place's bed is only made once someone registers that place; it fades out once left.)
 		for name, want in wantBed do
-			if name ~= "sewer" and name ~= "iceCave" then
-				drive(name, want, dt)
+			drive(name, want, dt)
+		end
+		for _, name in { "sewer", "iceCave" } do
+			if beds[name] and not wantBed[name] then
+				drive(name, 0, dt)
 			end
 		end
 	end)

@@ -61,10 +61,8 @@ return function(test)
 		assert(night.crowd < day.crowd and night.crowd > 0, "crowd thins at night")
 	end)
 
-	test("place sounds: roosters crow at dawn, never at night", function()
-		assert(PlaceSounds.roosterAt(0.78) == 1, "dawn (about 6:45)")
-		assert(PlaceSounds.roosterAt(0.5) == 0, "midnight")
-		assert(PlaceSounds.roosterAt(0.25) == 0, "evening")
+	test("place sounds: a farmstead's yard is heard near it only", function()
+		assert(PlaceSounds.farmAt(0) == 1 and PlaceSounds.farmAt(PlaceSounds.FARM_NONE + 1) == 0, "yard")
 	end)
 
 	test("place sounds: underground places shut the outdoors out", function()
