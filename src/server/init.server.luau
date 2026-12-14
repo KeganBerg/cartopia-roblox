@@ -654,7 +654,7 @@ local trials = Trials.start(remotes, world, World.PITCH)
 pcall(function()
 	(require(script.Signposts) :: any).start(world)
 end)
--- The Cartopia Raceway out in the farmland's +x/+z corner (server/Raceway, shared/Raceway): its
+-- The Cartopia Raceway in its walled arena in downtown Meridian (server/Raceway, shared/Raceway): its
 -- start gantry, Best Lap board and podium, free lap times, and getting there (the Hub's gate, the
 -- travel buttons, the Grand Prix's GO). placeInCar is set once driving is defined, below.
 local placeInCar: (player: Player, cf: CFrame) -> boolean = function(): boolean
@@ -1339,7 +1339,7 @@ end
 -- (on joining, or when the Hall of Fame refreshes), once a week. Last week's #1 also wears the
 -- "Town of the Week" title over their head all this week.
 -- (One table: the server script is at Luau's 200-local limit.)
-local townPrize = { checked = {} :: { [number]: string }, hooked = {} :: { [Player]: boolean } }
+local townPrize = { checked = {} :: { [number]: string }, hooked = {} :: { [Player]: boolean }, notes = 0 }
 Players.PlayerRemoving:Connect(function(player)
 	townPrize.hooked[player] = nil
 end)
@@ -1418,6 +1418,17 @@ function townPrize.pay(userId: number, week: string, place: number, prize: Ratin
 		end
 		(require(Game.store) :: any).useGame.setState(change)
 		table.insert(got, 1, `{gems} Gems`)
+		-- What went in, for the prize card (client/Popups/TownPrize): the car (if given), gems, crates.
+		local player = Players:GetPlayerByUserId(userId)
+		if player then
+			townPrize.notes += 1
+			player:SetAttribute("TownPrize", `{townPrize.notes}|{place}|` .. HttpService:JSONEncode({
+				car = if change.cars then prize.car else nil,
+				bucks = gems,
+				crates = prize.crates,
+				title = prize.title == true,
+			}))
+		end
 		s.toast(if place > 0 then `🏆 Your town was #{place} in last week's Top Towns! +{table.concat(got, ", ")}` else `🏘️ Thanks for playing Top Towns last week! +{table.concat(got, ", ")}`)
 	end)
 end
@@ -3495,6 +3506,36 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				at = CFrame.lookAt(Vector3.new(0, 5, 110), Vector3.new(0, 5, 0))
 			end
 			character:PivotTo(at)
+			return true, nil
+		elseif op == "subway" and type(arg) == "number" then
+			-- Meridian Metro (client/Popups/Subway): from a station's way in to another station,
+			-- coming up on the path in front of it, on foot.
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local list = (require(ReplicatedStorage.Shared:WaitForChild("Metro")) :: any).stations()
+			local to = list[math.floor(arg)]
+			if not root or not to then
+				return nil, "no such station"
+			end
+			local here = false
+			for _, st in list do
+				if Vector2.new(root.Position.X - st.x, root.Position.Z - st.z).Magnitude < 30 then
+					here = true
+				end
+			end
+			if not here then
+				return nil, "not at a station"
+			end
+			local t = os.clock()
+			local last = player:GetAttribute("SubwayAt") :: number?
+			if last and t - last < 3 then
+				return nil, "too soon"
+			end
+			player:SetAttribute("SubwayAt", t)
+			Drive.set(player, false)
+			local at = Vector3.new(to.exitX, to.exitY + 3, to.exitZ)
+			local body = character :: Model
+			body:PivotTo(CFrame.new(at) * CFrame.Angles(0, to.exitYaw, 0))
 			return true, nil
 		elseif op == "place" and type(arg) == "string" and #arg <= 32 then
 			-- To one of the places out past the towns (Warp menu's Places, shared/Places): in their

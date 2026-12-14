@@ -190,7 +190,10 @@ function Hud.start()
 		local menuOpen = root:FindFirstChild("Panel") ~= nil
 		local layout = toasts:FindFirstChildOfClass("UIListLayout")
 		toasts.AnchorPoint = Vector2.new(0.5, if menuOpen then 1 else 0)
-		toasts.Position = if menuOpen then UDim2.new(0.5, 0, 1, -18) else UDim2.new(0.5, 0, 0, 120)
+		-- (Below the top-centre stack when cards are up there: client/RacewayHud.layout.)
+		local stackBottom = root:GetAttribute("StackBottom")
+		local topY = if type(stackBottom) == "number" then math.max(120, stackBottom) else 120
+		toasts.Position = if menuOpen then UDim2.new(0.5, 0, 1, -18) else UDim2.new(0.5, 0, 0, topY)
 		if layout then
 			layout.VerticalAlignment = if menuOpen then Enum.VerticalAlignment.Bottom else Enum.VerticalAlignment.Top
 		end

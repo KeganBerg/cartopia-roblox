@@ -23,6 +23,7 @@ local Remote = require(script.Parent.Parent.Remote)
 local RaceMenu = require(script.Parent.Parent.RaceMenu)
 local Thumb = require(script.Parent.Parent.Thumb)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
+local Juice = require(script.Parent.Parent.Juice)
 
 local Crew = {}
 
@@ -648,7 +649,11 @@ function Crew.draw(list: Instance, kit: any, state: any)
 		end
 		local me = Players.LocalPlayer and Players.LocalPlayer.UserId or 0
 		local function open(op: string, arg: any)
-			call(op, arg)
+			-- Opened: the reward sound and a confetti shower (the counters' own bumps show the pay).
+			call(op, arg, function()
+				Sfx.reward()
+				Juice.celebrate(1)
+			end)
 		end
 		local ready = readyChests(res)
 

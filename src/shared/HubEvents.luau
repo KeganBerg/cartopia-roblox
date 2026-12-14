@@ -248,7 +248,7 @@ function HubEvents.holes(): { { number } }
 end
 
 -- ---------- The Grand Prix ----------
--- Held at the Cartopia Raceway (shared/Raceway), out in the farmland's +x/+z corner: three laps
+-- Held at the Cartopia Raceway (shared/Raceway), downtown in Meridian City: three laps
 -- from a standing start on its grid, under its start lights. Tapping the event's pill (or GO on
 -- the banner) while it's on puts your car on a free grid slot; the Hub's RACEWAY gate (where the
 -- START arch stood, on its -z road) and the Race menu take you there any time.
@@ -266,7 +266,7 @@ HubEvents.RACE = {
 	race = true,
 	raceway = true,
 	laps = Raceway.LAPS,
-	points = Raceway.checkpoints(Raceway.LAPS),
+	points = Raceway.checkpointsWorld(Raceway.LAPS),
 	length = Raceway.LENGTH * Raceway.LAPS,
 	radius = Raceway.RADIUS,
 	run = 330, -- three laps in the slowest car, and some
@@ -275,8 +275,6 @@ HubEvents.RACE = {
 -- The Hub's RACEWAY gate over its -z road: drive through and you're at the raceway.
 HubEvents.ARCH = { x = 0, z = -322 }
 HubEvents.GATE_SPAN = 72 -- between its towers
--- The grid at the raceway, where cars wait (a car stopped on it joins).
-HubEvents.GRID = Raceway.GRID_BOX
 -- (No fixed heats: the grid waits for a car, the first one on it starts a countdown, and the
 -- grid opens again as soon as a race is over. server/HubRace.)
 
@@ -304,10 +302,7 @@ function HubEvents.raceHint(i: any, x: number, z: number, driving: boolean, raci
 	if racing or type(i) ~= "table" or i.id ~= "race" or i.phase ~= "live" or type(i.heat) ~= "table" then
 		return nil, nil
 	end
-	local g = HubEvents.GRID
-	local dx = math.max(g.x0 - x, 0, x - g.x1)
-	local dz = math.max(g.z0 - z, 0, z - g.z1)
-	if dx * dx + dz * dz > HubEvents.NEAR * HubEvents.NEAR then
+	if Raceway.gridDistance(x, z) > HubEvents.NEAR then
 		return nil, nil
 	end
 	local goAt = i.heat.goAt
