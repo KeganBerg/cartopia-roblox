@@ -154,6 +154,8 @@ end
 -- hidden: the race's own cards hold the top then (the server's toast still says a quest's pay).
 
 local CARD_W = 400 -- the tracker
+-- Quests whose finish has its own prize card, so the banner stays away then.
+local OWN_PRIZE: { [string]: boolean } = { sewer = true }
 local BANNER_W = 470 -- a quest's banner
 local PAD = 14
 
@@ -349,6 +351,11 @@ function SideQuests.start()
 			end
 			latest = if event == "finish" then nil else id
 			read()
+			-- (A quest with its own prize card shows its pay there: the sewer's Popups/SewerPrize.)
+			if event == "finish" and OWN_PRIZE[q.id] then
+				refreshTracker()
+				return
+			end
 			showBanner(root, q, event, text or "", refreshTracker)
 		end
 

@@ -1330,7 +1330,7 @@ end
 -- (on joining, or when the Hall of Fame refreshes), once a week. Last week's #1 also wears the
 -- "Town of the Week" title over their head all this week.
 -- (One table: the server script is at Luau's 200-local limit.)
-local townPrize = { checked = {} :: { [number]: string }, hooked = {} :: { [Player]: boolean } }
+local townPrize = { checked = {} :: { [number]: string }, hooked = {} :: { [Player]: boolean }, notes = 0 }
 Players.PlayerRemoving:Connect(function(player)
 	townPrize.hooked[player] = nil
 end)
@@ -1409,6 +1409,17 @@ function townPrize.pay(userId: number, week: string, place: number, prize: Ratin
 		end
 		(require(Game.store) :: any).useGame.setState(change)
 		table.insert(got, 1, `{gems} Gems`)
+		-- What went in, for the prize card (client/Popups/TownPrize): the car (if given), gems, crates.
+		local player = Players:GetPlayerByUserId(userId)
+		if player then
+			townPrize.notes += 1
+			player:SetAttribute("TownPrize", `{townPrize.notes}|{place}|` .. HttpService:JSONEncode({
+				car = if change.cars then prize.car else nil,
+				bucks = gems,
+				crates = prize.crates,
+				title = prize.title == true,
+			}))
+		end
 		s.toast(if place > 0 then `🏆 Your town was #{place} in last week's Top Towns! +{table.concat(got, ", ")}` else `🏘️ Thanks for playing Top Towns last week! +{table.concat(got, ", ")}`)
 	end)
 end

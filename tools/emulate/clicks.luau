@@ -1343,6 +1343,22 @@ _G.topShots = function(hudArg, playerArg, W, H)
 	hudArg.ctx.open("lift", { floors = floors, here = "3", pick = function() end })
 	dump("lift")
 	hudArg.ctx.close()
+	-- Top Towns prize cards (Popups/TownPrize): 1st with its title, then 5th.
+	local TP = emu.require(client.Popups.TownPrize)
+	local hudRoot2 = hudArg.gui:FindFirstChild("Root")
+	for _, case in { { 5, { car = "hover", bucks = 750, crates = { gold = 2 } } }, { 1, { car = "singularity", bucks = 5000, crates = { diamond = 3 }, title = true } } } do
+		local before = {}
+		for _, c in hudRoot2:GetChildren() do
+			before[c] = true
+		end
+		TP.show(hudArg.ctx, case[1], case[2], function() end)
+		dump(`townprize-{case[1]}`)
+		for _, c in hudRoot2:GetChildren() do
+			if not before[c] then
+				c:Destroy()
+			end
+		end
+	end
 end
 
 -- The admin panel (server/Admin): the server puts it in the owner's PlayerGui only. Here player 1
