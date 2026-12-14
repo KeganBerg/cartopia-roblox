@@ -82,7 +82,7 @@ const GROUND = new Set(['Kerb', 'Bricks', 'Paving', 'Cobbles', 'Lawn', 'Edging',
 const FAMILY = [
   [/^(Lantern|Banner|Festoon|Basket|Flowers)/, 'lantern'],
   [/^(Sign|SignPost)$/, 'gate sign'],
-  [/^(StreetSign|LightPole|LightBox|Signal)$/, 'signal'],
+  [/^(StreetSign|Sign(Frame|Bracket|Clamp)|LightPole|LightBox|Signal)$/, 'signal'],
   [/^(Shelter|BusStop)/, 'shelter'],
   [/^Subway/, 'subway'],
   [/^Garage/, 'garage'],
@@ -91,7 +91,7 @@ const FAMILY = [
   [/^Escape/, 'fire escape'],
   [/^Bollard/, 'bollard'],
   [/^(Planter|Soil)$/, 'planter'],
-  [/^(Basin|Water|Column|Bowl|Spout)$/, 'fountain'],
+  [/^(Basin|Water|Column|Bowl|Spout)$|^Fountain/, 'fountain'],
   [/^(Hedge|HedgeSnow)$/, 'hedge'],
   [/^(Table|TableLeg|Chair|ChairBack|Umbrella|Parasol)/, 'cafe seats'],
 ]
