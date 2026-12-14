@@ -37,6 +37,7 @@ local Scenery = shared("Scenery")
 local Storefront = shared("Storefront")
 local Facades = shared("Facades")
 local StreetKit = shared("StreetKit")
+local Garage = shared("Garage")
 
 local Metro = {}
 
@@ -177,7 +178,7 @@ Metro.skyline = skyline
 
 -- Towers this tall get a lobby (lifts, desk, seats) in the middle unit of their first street side.
 local LOBBY_FROM = 160
-type Lot = { u: number, v: number, w: number, d: number, h: number, hex: string, seed: number, faces: { { number } }, lobby: boolean?, district: string? }
+type Lot = { u: number, v: number, w: number, d: number, h: number, hex: string, seed: number, faces: { { number } }, lobby: boolean?, district: string?, garage: boolean? }
 type Block = { i: number, j: number, u: number, v: number, park: boolean, square: boolean, lots: { Lot }, district: string }
 
 -- The city's parts of town, each with its own shopfronts and trades (shared/Storefront), paving,
@@ -285,6 +286,16 @@ local function blocks(): { Block }
 				end
 				table.insert(b.lots, { u = lu, v = lv, w = l[3], d = l[4], h = h, hex = hex, seed = s, faces = faces, lobby = h > LOBBY_FROM, district = if b.district == "mixed" then nil else b.district })
 			end
+			-- Now and then, away from Old Town and Market Street, one lower lot is a multi-storey
+			-- car park (shared/Garage) instead of a building.
+			if #b.lots >= 2 and (b.district == "mixed" or b.district == "downtown") and hash(seed, 77) < 0.3 then
+				for _, l in b.lots do
+					if Garage.fits(l.w, l.d) and l.h < 150 and #l.faces > 0 then
+						l.garage, l.lobby, l.h = true, false, Garage.HEIGHT
+						break
+					end
+				end
+			end
 		end
 	end
 	BLOCKS = out
@@ -319,6 +330,9 @@ end
 -- The street floor (BASE) under all of them is the lot's full footprint (its shops).
 local function masses(l: Lot): { { number } }
 	local out = {}
+	if l.garage then
+		return out -- (its decks are pieces: building())
+	end
 	local H, w, d = l.h, l.w, l.d
 	local r = hash(l.seed, 41)
 	local big = math.min(w, d) > 170
@@ -428,6 +442,9 @@ local SINK = 0.6
 --         awning and the business's sign over each door; ledges, piers and roof plant up above
 -- (Inside each shop is client/Interiors', built only right by it.)
 local function building(l: Lot, winter: boolean): { Piece }
+	if l.garage then
+		return Garage.pieces(l.w, l.d, SINK + 0.4, l.faces[1], l.seed, winter)
+	end
 	local out: { Piece } = {}
 	-- The street floor: walk-in shops (shared/Storefront).
 	Storefront.floor(out, l, SINK + 0.4, darker(l.hex, 0.86), darker(l.hex, 0.7))
@@ -475,6 +492,9 @@ function Metro.units(): { { [string]: any } }
 	local out = {}
 	for _, b in blocks() do
 		for _, l in b.lots do
+			if l.garage then
+				continue
+			end
 			local x, z = Metro.toWorld(l.u, l.v)
 			for _, u in Storefront.world(l, x, z, Metro.YAW, Metro.Y + 0.4) do
 				table.insert(out, u)
@@ -700,6 +720,104 @@ local function streetOf(b: Block, side: number): string
 	return Metro.AVENUES[b.i + 1]
 end
 
+-- The alleys between a block's buildings, in the block's frame: { at (across), lo, hi (along),
+-- alongV (it runs along v), gap (its width), left, right (the lots either side: -at, +at) }.
+type Alley = { at: number, lo: number, hi: number, alongV: boolean, gap: number, left: Lot, right: Lot }
+local function alleys(b: Block): { Alley }
+	local out: { Alley } = {}
+	for x = 1, #b.lots do
+		for y = 1, #b.lots do
+			local p, q = b.lots[x], b.lots[y]
+			for _, alongV in { true, false } do
+				local pa, pw = if alongV then p.u - b.u else p.v - b.v, if alongV then p.w else p.d
+				local qa, qw = if alongV then q.u - b.u else q.v - b.v, if alongV then q.w else q.d
+				local pb, pd = if alongV then p.v - b.v else p.u - b.u, if alongV then p.d else p.w
+				local qb, qd = if alongV then q.v - b.v else q.u - b.u, if alongV then q.d else q.w
+				local gap = (qa - qw / 2) - (pa + pw / 2)
+				local lo, hi = math.max(pb - pd / 2, qb - qd / 2), math.min(pb + pd / 2, qb + qd / 2)
+				if gap > 3 and gap < 14 and hi - lo > 30 then
+					table.insert(out, { at = pa + pw / 2 + gap / 2, lo = lo, hi = hi, alongV = alongV, gap = gap, left = p, right = q })
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- A fire escape up a building's side wall into an alley: landings every storey from the first
+-- over the shops, stairs between them, rails, and a drop ladder. (wu, wv): the wall at its
+-- middle; (nu, nv): out from the wall; (au, av): along it.
+local function fireEscape(out: { Piece }, wu: number, wv: number, nu: number, nv: number, floors: number)
+	local au, av = -nv, nu
+	local steel = "#2b2e31"
+	local function at(a: number, n: number): (number, number)
+		return wu + au * a + nu * n, wv + av * a + nv * n
+	end
+	local ry = math.atan2(-av, au) -- the pieces' x along the wall
+	local L, D = 11, 2.6
+	for f = 1, floors do
+		local y = SINK + 0.4 + Metro.BASE + (f - 1) * 13
+		local u, v = at(0, D / 2)
+		table.insert(out, { n = "EscapeLanding", s = "Block", u = u, y = y, v = v, w = L, h = 0.3, d = D, ry = ry, c = steel, m = "DiamondPlate", lod = "near" })
+		local ru, rv = at(0, D - 0.1)
+		table.insert(out, { n = "EscapeRail", s = "Block", u = ru, y = y + 3, v = rv, w = L, h = 0.18, d = 0.18, ry = ry, c = steel, m = "Metal", lod = "fine" })
+		for _, a in { -L / 2 + 0.1, 0, L / 2 - 0.1 } do
+			local pu, pv = at(a, D - 0.1)
+			table.insert(out, { n = "EscapePost", s = "Block", u = pu, y = y + 1.5, v = pv, w = 0.16, h = 3, d = 0.16, ry = ry, c = steel, m = "Metal", lod = "fine" })
+		end
+		if f < floors then
+			-- Stairs from this landing up to the next, along the wall.
+			local run = L - 2
+			local len = math.sqrt(run * run + 13 * 13)
+			local su, sv = at(0, D * 0.5)
+			table.insert(out, { n = "EscapeStair", s = "Block", u = su, y = y + 6.5, v = sv, w = len, h = 0.3, d = 1.6, ry = ry, rz = (if f % 2 == 1 then 1 else -1) * math.atan2(13, run), c = steel, m = "DiamondPlate", lod = "fine" })
+		else
+			-- The drop ladder hangs from the lowest landing's end.
+			local lu, lv = at(L / 2 - 1, D - 0.5)
+			table.insert(out, { n = "EscapeLadder", s = "Block", u = lu, y = SINK + 0.4 + Metro.BASE - 4, v = lv, w = 1.2, h = 8, d = 0.15, ry = ry, c = steel, m = "Metal", lod = "fine" })
+		end
+	end
+end
+
+-- An alley's dressing at its mouth onto the street (end: -1 or 1 along it): a dumpster against
+-- one wall, bin bags and crates against the other, a fire escape up the taller building.
+local function alleyMouth(out: { Piece }, a: Alley, end_: number, seed: number, winter: boolean)
+	local function at(across: number, along: number): (number, number)
+		-- (across from the alley's middle line, along from its mouth inward)
+		local l = end_ * (LOTS - 6 - along)
+		if a.alongV then
+			return a.at + across, l
+		end
+		return l, a.at + across
+	end
+	local turn = if a.alongV then 0 else HALF_PI -- pieces' x across the alley
+	local side = if hash(seed, 1) < 0.5 then -1 else 1
+	local wall = a.gap / 2 - 1.9
+	local u, v = at(side * wall, 6)
+	local colour = if hash(seed, 2) < 0.5 then "#2e6b3f" else "#2a4d7a"
+	table.insert(out, { n = "Dumpster", s = "Block", u = u, y = SINK + 0.4 + 2.1, v = v, w = 3.4, h = 3.6, d = 6.4, ry = turn, c = colour, m = "Metal", lod = "near", solid = true })
+	table.insert(out, { n = "DumpsterLid", s = "Block", u = u, y = SINK + 0.4 + 4.05, v = v, w = 3.7, h = 0.3, d = 6.6, ry = turn, c = darker(colour, 0.75), m = "Plastic", lod = "fine" })
+	if winter then
+		table.insert(out, { n = "DumpsterSnow", s = "Block", u = u, y = SINK + 0.4 + 4.35, v = v, w = 3.5, h = 0.3, d = 6.3, ry = turn, c = "#eef2f5", m = "Snow", lod = "fine" })
+	end
+	for k = 0, 2 do
+		local bu, bv = at(-side * (wall + 0.2), 4 + k * 1.6)
+		table.insert(out, { n = "BinBag", s = "Ball", u = bu, y = SINK + 0.4 + 0.8, v = bv, w = 1.7, h = 1.6, d = 1.7, c = "#1d1f22", m = "Plastic", lod = "fine" })
+	end
+	local cu, cv = at(-side * (wall - 0.2), 10)
+	table.insert(out, { n = "Crate", s = "Block", u = cu, y = SINK + 0.4 + 1.1, v = cv, w = 2.2, h = 2.2, d = 2.2, ry = turn + 0.2, c = "#a1774f", m = "WoodPlanks", lod = "fine" })
+	table.insert(out, { n = "Crate", s = "Block", u = cu, y = SINK + 0.4 + 3.2, v = cv, w = 2, h = 2, d = 2, ry = turn - 0.15, c = "#8d6748", m = "WoodPlanks", lod = "fine" })
+	-- The fire escape, on the side wall of the taller of the two (not a car park).
+	local lot = if a.left.h >= a.right.h then a.left else a.right
+	local floors = math.min(4, math.floor((lot.h - Metro.BASE - 6) / 13))
+	if not lot.garage and floors >= 2 and hash(seed, 3) < 0.7 then
+		local s = if lot == a.left then -1 else 1
+		local wu, wv = at(s * a.gap / 2, 16)
+		local nu, nv = if a.alongV then -s else 0, if a.alongV then 0 else -s
+		fireEscape(out, wu, wv, nu, nv, floors)
+	end
+end
+
 -- A block's sidewalk, street furniture and (for a park) its lawn, in the block's frame.
 local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 	local out: { Piece } = {}
@@ -872,6 +990,14 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 	if not b.park and #b.lots == 1 then
 		plaza(out, b.lots[1], winter, prop)
 	end
+	-- The alleys between its buildings, dressed where they open on to the street.
+	for k, a in alleys(b) do
+		for _, e in { -1, 1 } do
+			if (e < 0 and a.lo <= -LOTS + 10) or (e > 0 and a.hi >= LOTS - 10) then
+				alleyMouth(out, a, e, seed * 13 + k * 2 + (if e > 0 then 1 else 0), winter)
+			end
+		end
+	end
 	return out
 end
 
@@ -993,6 +1119,19 @@ function Metro.shelters(): { { [string]: any } }
 	return out
 end
 
+-- The city's car parks (shared/Garage), in the city's frame: { u, v, w, d } each.
+function Metro.garages(): { { number } }
+	local out = {}
+	for _, b in blocks() do
+		for _, l in b.lots do
+			if l.garage then
+				table.insert(out, { l.u, l.v, l.w, l.d })
+			end
+		end
+	end
+	return out
+end
+
 -- Every manhole cover in the city's streets, in world space: { x, y (the street's top), z }.
 function Metro.manholes(): { { number } }
 	local out = {}
@@ -1039,6 +1178,13 @@ function Metro.props(): { { [string]: any } }
 	local list: { Prop } = {}
 	for _, b in blocks() do
 		furniture(b, false, list)
+		for _, l in b.lots do
+			if l.garage then
+				for _, c in Garage.cars(l.w, l.d, l.faces[1], l.seed) do
+					table.insert(list, { name = "car", u = l.u + c[1], v = l.v + c[2], y = 0.4 + c[3], turn = c[4], seed = c[5], scale = 1, reach = 320 })
+				end
+			end
+		end
 	end
 	local out = {}
 	for _, q in list do
