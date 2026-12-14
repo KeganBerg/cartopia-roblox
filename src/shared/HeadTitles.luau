@@ -1,12 +1,12 @@
 --!strict
 -- The titles over a player's head (aura name, Key Master, hub event winner, Advent Champion,
--- Boss Slayer) share one tidy stack just above the head, sized in studs so they shrink with
+-- Boss Slayer, Town of the Week) share one tidy stack just above the head, sized in studs so they shrink with
 -- distance like the head does instead of floating at a fixed pixel size.
 
 local HeadTitles = {}
 
 -- Bottom to top. A title not in this list isn't moved.
-HeadTitles.ORDER = { "AuraName", "KeyMasterTitle", "HubTitle", "AdventTitle", "BossTitle", "SideQuestTitle" }
+HeadTitles.ORDER = { "AuraName", "KeyMasterTitle", "HubTitle", "AdventTitle", "BossTitle", "SideQuestTitle", "TownTitle" }
 -- Studs above the head's centre for the first line (a head is ~1.2 studs tall, so the first
 -- line sits ~1.3 studs over the top of it, clear of hats and helmets).
 HeadTitles.FIRST = 1.9
