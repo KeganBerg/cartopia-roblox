@@ -71,7 +71,7 @@ local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local CTrials = emu.require(Client.Trials)
 local CEv = emu.require(Client.HubEvents)
 local NOW = 1765000000
-roblox.implementMethod("Workspace", "GetServerTimeNow", function()
+_G.emuServerNow = (function()
 	return NOW
 end)
 local now = NOW

@@ -279,7 +279,7 @@ if not okSet or players.LocalPlayer ~= player then
 	error("emulator: can't set Players.LocalPlayer")
 end
 player.Parent = players
-roblox.implementMethod("Workspace", "GetServerTimeNow", function()
+_G.emuServerNow = (function()
 	return NOW / 1000
 end)
 local remotes = Instance.new("Folder")

@@ -56,7 +56,7 @@ roblox.implementProperty("GuiButton", "Activated", function(inst)
 	return signalFor(inst, "Activated")
 end)
 
-roblox.implementMethod("Workspace", "GetServerTimeNow", function()
+_G.emuServerNow = (function()
 	return os.time()
 end)
 local Emu = require("./roblox")

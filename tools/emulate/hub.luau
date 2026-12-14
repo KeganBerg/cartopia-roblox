@@ -181,6 +181,16 @@ cam("stunt-above", Vector3.new(-20, 260, 60), Vector3.new(-380, 0, 380), 55)
 cam("stunt-kicker", Vector3.new(-230, 22, 252), Vector3.new(-420, 6, 240), 70)
 cam("stunt-loop", Vector3.new(-320, 30, 460), Vector3.new(-400, 24, 520), 70)
 cam("stunt-board", Vector3.new(-90, 18, 90), Vector3.new(-176, 28, 176), 60)
+-- Where a goal's Go drops you in your car (shared/Places.spot), from just behind the car.
+do
+	local Places = emu.require(RS.Shared.Places)
+	for _, id in { "stuntpark", "soccer", "trial" } do
+		local sp = Places.spot(id)
+		local at = Vector3.new(sp.x, sp.y, sp.z)
+		local way = Vector3.new(sp.dx, 0, sp.dz)
+		cam(`go-{id}`, at - way * 30 + Vector3.new(0, 12, 0), at + way * 90 + Vector3.new(0, 5, 0), 70)
+	end
+end
 -- The Lucky Roll machine (shared/RollMachine) in the -x, +z stall slot: from the path, and close.
 cam("roll", Vector3.new(-30, 14, 90), Vector3.new(-54, 12, 124), 70)
 cam("roll-close", Vector3.new(-42, 9, 104), Vector3.new(-54, 13, 124), 70)
