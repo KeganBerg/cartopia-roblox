@@ -557,9 +557,74 @@ local function paint(m: Model, c: Vector3, x: number, z: number, w: number, d: n
 	})
 end
 
+-- The web's sidewalk pieces stand on y = 0 and the asphalt's top is 0.2 over it, so as they come
+-- their sides share a plane with the asphalt's edge for that 0.2 (the herringbone flickered with
+-- grey along every sidewalk's outer side), and the paving runs 0.04 inside the kerb with its top
+-- 0.1 under the kerb's (flicker along the kerb's road face and top). So, before a sidewalk, corner
+-- or fillet piece is placed: everything in it starts at the asphalt's top, and the paving starts
+-- where the kerb ends, side by side with it, not inside it.
+local ROADSIDE = { walk = true, curb = true, fillet = true }
+local function settleRoadside(piece: Model)
+	local top = 0.02 * SCALE
+	local pivot = piece:GetPivot()
+	local kerbs, slabs = {}, {}
+	for _, p in piece:GetDescendants() do
+		if not p:IsA("BasePart") then
+			continue
+		end
+		local cf = pivot:ToObjectSpace(p.CFrame)
+		if math.abs(cf.UpVector.Y) < 0.999 then
+			continue
+		end
+		local lo, hi = cf.Y - p.Size.Y / 2, cf.Y + p.Size.Y / 2
+		if lo < top - 0.001 and hi > top + 0.3 then
+			p.Size = Vector3.new(p.Size.X, hi - top, p.Size.Z)
+			cf = cf + Vector3.new(0, (top + hi) / 2 - cf.Y, 0)
+			p.CFrame = pivot * cf
+		end
+		if p:IsA("Part") then
+			-- World-axis extents in the piece's frame (the pieces turn in quarter turns).
+			local ex = math.abs(cf.RightVector.X) * p.Size.X + math.abs(cf.LookVector.X) * p.Size.Z
+			local ez = math.abs(cf.RightVector.Z) * p.Size.X + math.abs(cf.LookVector.Z) * p.Size.Z
+			local box = { p = p, cf = cf, x = cf.X, z = cf.Z, ex = ex, ez = ez }
+			if p.Material == Enum.Material.Pavement then
+				table.insert(slabs, box)
+			elseif math.min(ex, ez) < 1 and p.Size.Y > 0.5 then
+				table.insert(kerbs, box)
+			end
+		end
+	end
+	for _, s in slabs do
+		-- Across the sidewalk is the slab's short way; the kerb lies on the side toward the road.
+		local acrossX = s.ex < s.ez
+		local c, e = if acrossX then s.x else s.z, if acrossX then s.ex else s.ez
+		local outer = c + math.sign(c) * e / 2
+		local inner = c - math.sign(c) * e / 2
+		for _, k in kerbs do
+			local kc, ke = if acrossX then k.x else k.z, if acrossX then k.ex else k.ez
+			local kOuter = kc + math.sign(c) * ke / 2
+			if math.sign(kc) == math.sign(c) and math.abs(kOuter) > math.abs(inner) and math.abs(kOuter) < math.abs(outer) then
+				inner = kOuter
+			end
+		end
+		local width = math.abs(outer - inner)
+		if width < e - 0.001 then
+			local mid = (outer + inner) / 2
+			local cf = s.cf + (if acrossX then Vector3.new(mid - s.x, 0, 0) else Vector3.new(0, 0, mid - s.z))
+			-- The slab's own axis that lies across the sidewalk.
+			local alongRight = if acrossX then math.abs(cf.RightVector.X) > 0.5 else math.abs(cf.RightVector.Z) > 0.5
+			s.p.Size = if alongRight then Vector3.new(width, s.p.Size.Y, s.p.Size.Z) else Vector3.new(s.p.Size.X, s.p.Size.Y, width)
+			s.p.CFrame = pivot * cf
+		end
+	end
+end
+
 local function place(m: Model, name: string, cf: CFrame)
 	local piece = Builder.build(name)
 	if piece then
+		if ROADSIDE[string.match(name, "^[^:]+")] then
+			settleRoadside(piece)
+		end
 		piece:PivotTo(cf)
 		for _, d in piece:GetChildren() do
 			d.Parent = m
@@ -603,12 +668,17 @@ function TownView._roadModel(self: TownView, t: any): Model
 		end
 		local drain = plain and (t.x * 2 + t.z + (i - 1)) % 4 == 0
 		place(m, `walk:{sd}:{ends[1]}:{ends[2]}` .. (if drain and ends[1] == "open" and ends[2] == "open" then ":drain" else ""), here)
-		-- Grime along the kerb (RoadWear).
+		-- Grime along the kerb (RoadWear). It stops short of a corner's sidewalk and of the stop
+		-- line and zebra at a crossing, rather than lying 0.025 over their paint (it flickered).
 		local rot = CFrame.Angles(0, SIDE_ROT[sd], 0)
+		local function reach(e: string): number
+			return if e == "corner" then (HALF - WALK) * SCALE - 0.04 elseif e == "ramp" then (HALF - 0.62) * SCALE else HALF * SCALE
+		end
+		local a0, a1 = -reach(ends[1]), reach(ends[2])
 		part({
 			Name = "Grime",
-			Size = Vector3.new(TILE, 0.05, 0.32 * SCALE),
-			CFrame = here * rot * CFrame.new(0, PAINT_Y, (HALF - WALK - 0.16) * SCALE),
+			Size = Vector3.new(a1 - a0, 0.05, 0.32 * SCALE),
+			CFrame = here * rot * CFrame.new((a0 + a1) / 2, PAINT_Y, (HALF - WALK - 0.16) * SCALE),
 			Color = GRIME,
 			Transparency = 0.55,
 			Material = Enum.Material.SmoothPlastic,
@@ -645,7 +715,10 @@ function TownView._roadModel(self: TownView, t: any): Model
 			local dx, dz = DIRS[i][1], DIRS[i][2]
 			local rx, rz = -dz, dx
 			local at = HALF - 0.58
-			paint(m, c, dx * at + rx * 0.45, dz * at + rz * 0.45, if dx ~= 0 then 0.08 else 0.8, if dx ~= 0 then 0.8 else 0.08, "#fafafa")
+			-- Across the lane from the middle to the kerb, not on into the sidewalk (paint under
+			-- the paving flickered through it).
+			local o, w = (0.05 + HALF - WALK - 0.01) / 2, HALF - WALK - 0.06
+			paint(m, c, dx * at + rx * o, dz * at + rz * o, if dx ~= 0 then 0.08 else w, if dx ~= 0 then w else 0.08, "#fafafa")
 		end
 	end
 	local function dashes(alongX: boolean)
