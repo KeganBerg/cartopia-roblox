@@ -348,8 +348,9 @@ local SIDES = { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enu
 -- them), at CITY_SPAN studs a tile (the web's 140 reads as giant windows from the street).
 local CITY_SPAN = 72
 
-function Horizon.city(origin: Vector3, parent: Instance): (t: number) -> ()
-	local rows = Metro.towers()
+-- hollow: in the shared world, where client/Farmland builds the towers' street floors (shops).
+function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: number) -> ()
+	local rows = Metro.towers(hollow)
 	local folder = Instance.new("Folder")
 	folder.Name = "HorizonCity"
 	local textures = Catalog.TEXTURES or {}
@@ -529,7 +530,7 @@ function Horizon.start()
 			end)
 		end
 		local move = Horizon.movers(origin, workspace)
-		local city = Horizon.city(origin, workspace)
+		local city = Horizon.city(origin, workspace, reach ~= nil)
 		local t = 0
 		RunService.RenderStepped:Connect(function(dt)
 			t += dt

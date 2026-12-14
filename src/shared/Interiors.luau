@@ -1,0 +1,1017 @@
+--!strict
+-- What's inside each business on a city street: shared/Metro cuts every tower's street floor into
+-- shop units along its street sides, and each unit is one KIND of business, furnished here for
+-- what it sells. Plain arithmetic, so the tests and preview tools can use it; client/Interiors builds
+-- a unit's pieces only while the player is right by it (they come and go as you walk the street).
+--
+-- A unit's own frame: a across its front (-W/2 .. W/2), b in from its front (0 at the glass, D at
+-- the back wall), y up from its floor (FLOOR_TOP: the sidewalk's top). Pieces are shared/FarmProps'
+-- shape { n, s, u (= a), y (middle), v (= b), w, h, d, ry, rz, c, m, solid, t (transparency),
+-- text, light }. A part's front (its -Z side, where a text sign shows) looks out at the door.
+
+local Interiors = {}
+
+type Piece = { [string]: any }
+
+Interiors.HEIGHT = 15.6 -- floor to ceiling (the tower's body starts over it)
+Interiors.DEPTH = 30 -- from the glass to the back wall
+
+-- Every kind, its sign, awning colour, floor and walls.
+-- (label: the sign over the door; floor/wall: the inside's finish.)
+Interiors.KINDS = {
+	deli = { label = "DELI", awning = "#2e7d32", floor = "#e8e2d4", wall = "#f3e9d2" },
+	ramen = { label = "RAMEN", awning = "#c62828", floor = "#5d4037", wall = "#f5e6c8" },
+	boutique = { label = "BOUTIQUE", awning = "#6a1b9a", floor = "#efe7e1", wall = "#fbf6f3" },
+	gallery = { label = "GALLERY", awning = "#263238", floor = "#cfc8bd", wall = "#fafafa" },
+	bagels = { label = "BAGELS", awning = "#ef6c00", floor = "#d7ccc8", wall = "#fff3e0" },
+	sushi = { label = "SUSHI", awning = "#00838f", floor = "#8d6e63", wall = "#eceff1" },
+	juice = { label = "JUICE BAR", awning = "#f9a825", floor = "#e0f2f1", wall = "#f1f8e9" },
+	vinyl = { label = "VINYL", awning = "#212121", floor = "#455a64", wall = "#37474f" },
+	shoes = { label = "SHOES", awning = "#ad1457", floor = "#d7ccc8", wall = "#fafafa" },
+	optics = { label = "OPTICS", awning = "#1565c0", floor = "#eceff1", wall = "#e3f2fd" },
+	bistro = { label = "BISTRO", awning = "#4e342e", floor = "#6d4c41", wall = "#efe0c9" },
+	games = { label = "GAMES", awning = "#283593", floor = "#263238", wall = "#1a237e" },
+	florist = { label = "FLORIST", awning = "#43a047", floor = "#d7ccc8", wall = "#f1f8e9" },
+	tea = { label = "TEA HOUSE", awning = "#558b2f", floor = "#a1887f", wall = "#fff8e1" },
+	burgers = { label = "BURGERS", awning = "#d84315", floor = "#eeeeee", wall = "#ffebee" },
+	books = { label = "BOOKS", awning = "#5d4037", floor = "#8d6e63", wall = "#efebe9" },
+	hotel = { label = "HOTEL", awning = "#37474f", floor = "#d7ccc8", wall = "#f5f0e6" },
+	bank = { label = "BANK", awning = "#1b5e20", floor = "#e0e0e0", wall = "#eeeeee" },
+	pharmacy = { label = "PHARMACY", awning = "#00897b", floor = "#f5f5f5", wall = "#ffffff" },
+	gym = { label = "GYM", awning = "#b71c1c", floor = "#424242", wall = "#cfd8dc" },
+}
+Interiors.ORDER = { "deli", "ramen", "boutique", "gallery", "bagels", "sushi", "juice", "vinyl", "shoes", "optics", "bistro", "games", "florist", "tea", "burgers", "books", "hotel", "bank", "pharmacy", "gym" }
+
+local HALF_PI = math.pi / 2
+
+local function hash(a: number, b: number): number
+	local n = bit32.bxor(a * 73856093 % 4294967296, b * 19349663 % 4294967296)
+	n = bit32.bxor(n, bit32.rshift(n, 13))
+	n = (n * 1103515) % 4294967296
+	n = bit32.bxor(n, bit32.rshift(n, 16))
+	return n / 4294967296
+end
+
+-- A kind for a unit, from its seed.
+function Interiors.pick(seed: number): string
+	return Interiors.ORDER[1 + math.floor(hash(seed, 77) * #Interiors.ORDER)]
+end
+
+-- ---- Pieces -----------------------------------------------------------------------------------
+
+type Kit = {
+	out: { Piece },
+	W: number,
+	D: number,
+	H: number,
+	seed: number,
+	box: (self: Kit, n: string, a: number, y0: number, b: number, w: number, h: number, d: number, c: string, m: string?, solid: boolean?) -> Piece,
+	pole: (self: Kit, n: string, a: number, y0: number, b: number, height: number, across: number, c: string, m: string?, solid: boolean?) -> Piece,
+	rod: (self: Kit, n: string, a: number, y: number, b: number, len: number, across: number, c: string, m: string?) -> Piece,
+	ball: (self: Kit, n: string, a: number, y: number, b: number, size: number, c: string, m: string?) -> Piece,
+	r: (self: Kit, k: number) -> number,
+}
+
+local Kit = {}
+Kit.__index = Kit
+
+-- A block standing on y0 (its bottom).
+function Kit.box(self: Kit, n: string, a: number, y0: number, b: number, w: number, h: number, d: number, c: string, m: string?, solid: boolean?): Piece
+	local p = { n = n, s = "Block", u = a, y = y0 + h / 2, v = b, w = w, h = h, d = d, c = c, m = m, solid = solid == true, lod = "inside" }
+	table.insert(self.out, p)
+	return p
+end
+-- An upright cylinder standing on y0.
+function Kit.pole(self: Kit, n: string, a: number, y0: number, b: number, height: number, across: number, c: string, m: string?, solid: boolean?): Piece
+	local p = { n = n, s = "Cylinder", u = a, y = y0 + height / 2, v = b, w = height, h = across, d = across, rz = HALF_PI, c = c, m = m, solid = solid == true, lod = "inside" }
+	table.insert(self.out, p)
+	return p
+end
+-- A lying cylinder along a, its middle at y.
+function Kit.rod(self: Kit, n: string, a: number, y: number, b: number, len: number, across: number, c: string, m: string?): Piece
+	local p = { n = n, s = "Cylinder", u = a, y = y, v = b, w = len, h = across, d = across, c = c, m = m, lod = "inside" }
+	table.insert(self.out, p)
+	return p
+end
+function Kit.ball(self: Kit, n: string, a: number, y: number, b: number, size: number, c: string, m: string?): Piece
+	local p = { n = n, s = "Ball", u = a, y = y, v = b, w = size, h = size, d = size, c = c, m = m, lod = "inside" }
+	table.insert(self.out, p)
+	return p
+end
+-- The k-th steady random number for this unit, 0..1.
+function Kit.r(self: Kit, k: number): number
+	return hash(self.seed, k)
+end
+
+local BRIGHT = { "#e53935", "#1e88e5", "#fdd835", "#43a047", "#8e24aa", "#fb8c00", "#00acc1", "#f06292", "#7cb342", "#5c6bc0" }
+local function bright(kit: Kit, k: number): string
+	return BRIGHT[1 + math.floor(kit:r(k) * #BRIGHT)]
+end
+
+-- ---- Shared fittings ----------------------------------------------------------------------------
+
+-- A serving counter across the unit at depth b, len long, its customer side towards the door.
+local function counter(kit: Kit, a: number, b: number, len: number, top: string, front: string)
+	kit:box("Counter", a, 0, b, len, 3.4, 2.4, front, "Wood", true)
+	kit:box("CounterTop", a, 3.4, b, len + 0.4, 0.3, 2.8, top, "Marble")
+	-- The till, near one end.
+	local ta = a + len / 2 - 2.2
+	kit:box("Till", ta, 3.7, b + 0.3, 1.6, 0.9, 1.2, "#37474f", "Metal")
+	kit:box("TillScreen", ta, 4.6, b + 0.5, 1.4, 1, 0.15, "#90caf9", "Neon")
+end
+
+-- A board on the back wall over the counter (text facing the door).
+local function board(kit: Kit, a: number, y0: number, w: number, h: number, c: string, text: string)
+	local p = kit:box("MenuBoard", a, y0, kit.D - 0.7, w, h, 0.3, c)
+	p.text = text
+end
+
+-- Shelves on a wall: "back" (b = D), "left" (a = -W/2) or "right" (a = W/2). from..to along it.
+-- Each shelf carries items made by item(kit, a, y, b, k) facing the room.
+local function shelves(kit: Kit, wall: string, from: number, to: number, levels: number, wood: string, item: ((kit: Kit, a: number, y: number, b: number, k: number) -> ())?, step: number?)
+	local len = to - from
+	local mid = (from + to) / 2
+	local deep = 1.8
+	for k = 0, levels - 1 do
+		local y = 0.6 + k * 2.2
+		if wall == "back" then
+			kit:box("Shelf", mid, y, kit.D - 1 - deep / 2, len, 0.25, deep, wood, "Wood")
+		elseif wall == "left" then
+			local p = kit:box("Shelf", -kit.W / 2 + 0.6 + deep / 2, y, mid, deep, 0.25, len, wood, "Wood")
+			p.solid = false
+		else
+			kit:box("Shelf", kit.W / 2 - 0.6 - deep / 2, y, mid, deep, 0.25, len, wood, "Wood")
+		end
+		if item then
+			local s = step or 1.4
+			local n = math.floor(len / s)
+			for i = 0, n - 1 do
+				local along = from + (i + 0.5) * len / n
+				if wall == "back" then
+					item(kit, along, y + 0.25, kit.D - 1 - deep / 2, k * 100 + i)
+				elseif wall == "left" then
+					item(kit, -kit.W / 2 + 0.6 + deep / 2, y + 0.25, along, k * 100 + i)
+				else
+					item(kit, kit.W / 2 - 0.6 - deep / 2, y + 0.25, along, k * 100 + i)
+				end
+			end
+		end
+	end
+	-- The upright ends.
+	local top = 0.6 + (levels - 1) * 2.2 + 1.8
+	if wall == "back" then
+		for _, e in { from, to } do
+			kit:box("ShelfEnd", e, 0, kit.D - 1 - deep / 2, 0.3, top, deep, wood, "Wood", true)
+		end
+	else
+		local wa = if wall == "left" then -kit.W / 2 + 0.6 + deep / 2 else kit.W / 2 - 0.6 - deep / 2
+		for _, e in { from, to } do
+			kit:box("ShelfEnd", wa, 0, e, deep, top, 0.3, wood, "Wood", true)
+		end
+	end
+end
+
+-- A small table with chairs round it. round: a pedestal table, else four legs.
+local function cafeTable(kit: Kit, a: number, b: number, top: string, chair: string, round: boolean, seats: number)
+	if round then
+		kit:pole("TableFoot", a, 0, b, 0.2, 1.6, "#424242", "Metal")
+		kit:pole("TableStem", a, 0, b, 2.5, 0.3, "#424242", "Metal")
+		local t = kit:pole("TableTop", a, 2.5, b, 0.2, 3.2, top, "Wood", true)
+		t.solid = true
+	else
+		kit:box("TableTop", a, 2.4, b, 3.2, 0.2, 3.2, top, "Wood", true)
+		for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+			kit:box("TableLeg", a + c[1] * 1.4, 0, b + c[2] * 1.4, 0.25, 2.4, 0.25, "#3e2723", "Wood")
+		end
+	end
+	for k = 0, seats - 1 do
+		local ang = k / seats * math.pi * 2 + math.pi / 4
+		local ca, cb = a + math.cos(ang) * 2.6, b + math.sin(ang) * 2.6
+		kit:box("Seat", ca, 1.6, cb, 1.6, 0.25, 1.6, chair, "Wood")
+		for _, c in { { -0.65, -0.65 }, { 0.65, -0.65 }, { -0.65, 0.65 }, { 0.65, 0.65 } } do
+			kit:box("ChairLeg", ca + c[1], 0, cb + c[2], 0.18, 1.6, 0.18, "#3e2723", "Wood")
+		end
+		-- The back, on the side away from the table.
+		local p = kit:box("ChairBack", ca + math.cos(ang) * 0.7, 1.85, cb + math.sin(ang) * 0.7, 1.6, 1.8, 0.2, chair, "Wood")
+		p.ry = -ang - HALF_PI
+	end
+end
+
+-- A bar stool.
+local function stool(kit: Kit, a: number, b: number, seat: string)
+	kit:pole("StoolLeg", a, 0, b, 2.4, 0.3, "#9e9e9e", "Metal")
+	kit:pole("StoolSeat", a, 2.4, b, 0.3, 1.4, seat, "Fabric")
+end
+
+-- A potted plant.
+local function plant(kit: Kit, a: number, b: number, size: number)
+	kit:pole("Pot", a, 0, b, 1.4 * size, 1.4 * size, "#a1887f", "Concrete", true)
+	kit:ball("Leaves", a, 1.4 * size + 1.1 * size, b, 2.6 * size, "#4f8a33", "Grass")
+	kit:ball("Leaves", a + 0.5 * size, 1.4 * size + 1.9 * size, b - 0.3 * size, 1.8 * size, "#5d9c3a", "Grass")
+end
+
+-- A framed picture on the back wall (a, y0 bottom), or on a side wall (side -1 / 1, at depth b).
+local function picture(kit: Kit, a: number, y0: number, b: number?, side: number?, w: number, h: number, k: number)
+	local frame = if kit:r(k) < 0.5 then "#3e2723" else "#c9a227"
+	local c1, c2 = bright(kit, k + 1), bright(kit, k + 2)
+	if side then
+		local wa = side * (kit.W / 2 - 0.5)
+		kit:box("Frame", wa, y0, b :: number, 0.3, h, w, frame, "Wood")
+		kit:box("Canvas", wa - side * 0.2, y0 + 0.3, b :: number, 0.1, h - 0.6, w - 0.6, c1)
+		kit:box("Paint", wa - side * 0.26, y0 + h * 0.35, (b :: number) + (kit:r(k + 3) - 0.5) * w * 0.3, 0.05, h * 0.35, w * 0.4, c2)
+	else
+		local bb = kit.D - 0.5
+		kit:box("Frame", a, y0, bb, w, h, 0.3, frame, "Wood")
+		kit:box("Canvas", a, y0 + 0.3, bb - 0.2, w - 0.6, h - 0.6, 0.1, c1)
+		kit:box("Paint", a + (kit:r(k + 3) - 0.5) * w * 0.3, y0 + h * 0.35, bb - 0.26, w * 0.4, h * 0.35, 0.05, c2)
+	end
+end
+
+-- A glass-fronted cabinet against the back wall (a fridge, a flower cooler): its back, sides, top
+-- and base, hollow inside, so what's on show stands in it; the glass door is the caller's.
+local function cabinet(kit: Kit, a: number, w: number, h: number, depth: number, c: string)
+	local b0 = kit.D - 0.6 - depth -- its front
+	kit:box("CabinetBack", a, 0, kit.D - 0.9, w, h, 0.6, c, "Metal", true)
+	kit:box("CabinetBase", a, 0, b0 + depth / 2, w, 0.5, depth, c, "Metal", true)
+	kit:box("CabinetTop", a, h - 0.5, b0 + depth / 2, w, 0.5, depth, c, "Metal")
+	for _, s in { -1, 1 } do
+		kit:box("CabinetSide", a + s * (w / 2 - 0.2), 0, b0 + depth / 2, 0.4, h, depth, c, "Metal", true)
+	end
+end
+
+-- ---- Each business ------------------------------------------------------------------------------
+
+local FIT: { [string]: (kit: Kit) -> () } = {}
+
+FIT.deli = function(kit)
+	local W, D = kit.W, kit.D
+	-- A long counter with a glass case of meats and cheeses.
+	local len = math.min(W * 0.7, 34)
+	counter(kit, 0, 18, len, "#eceff1", "#6d4c41")
+	kit:box("CaseGlass", -2, 3.7, 17.6, len - 6, 2.2, 1.6, "#cfe8f5", "Glass").t = 0.6
+	for i = 0, math.floor((len - 8) / 2.2) do
+		local a = -2 - (len - 6) / 2 + 1.4 + i * 2.2
+		if a > -2 + (len - 6) / 2 - 1 then
+			break
+		end
+		local meat = if i % 3 == 0 then "#ef9a9a" elseif i % 3 == 1 then "#ffe082" else "#c62828"
+		kit:box("Food", a, 3.75, 17.6, 1.6, 0.6, 1, meat)
+	end
+	-- Hanging salamis and cheeses on a rail over the back counter.
+	-- (Clear of the menu board at the right-hand end.)
+	local r0, r1 = -len / 2 + 1, len / 2 - 9
+	kit:rod("Rail", (r0 + r1) / 2, 10.5, D - 3, r1 - r0, 0.2, "#9e9e9e", "Metal")
+	for i = 0, 5 do
+		local a = r0 + 1 + i * (r1 - r0 - 2) / 5
+		kit:rod("Hanger", a, 10, D - 3, 1, 0.1, "#9e9e9e").rz = HALF_PI
+		local p = kit:pole("Salami", a, 7.4, D - 3, 2.4, 0.8, if i % 2 == 0 then "#8d3b2f" else "#e6b800")
+		p.rz = HALF_PI
+	end
+	-- Back wall: shelves of jars, the menu board, a drinks fridge.
+	shelves(kit, "back", -len / 2, len / 2 - 8, 3, "#8d6e63", function(k, a, y, b, n)
+		k:pole("Jar", a, y, b, 1.1, 0.8, if n % 2 == 0 then "#d84315" else "#689f38", "Glass")
+		k:pole("Lid", a, y + 1.1, b, 0.2, 0.85, "#fbc02d", "Metal")
+	end, 1.3)
+	board(kit, len / 2 - 4, 7.2, 7, 3.6, "#1b1b1b", "SANDWICHES")
+	cabinet(kit, len / 2 - 3.2, 4.4, 7.4, 2.6, "#eceff1")
+	kit:box("FridgeDoor", len / 2 - 3.2, 0.4, D - 3.35, 3.8, 6.6, 0.1, "#cfe8f5", "Glass").t = 0.4
+	for r = 0, 2 do
+		for c = 0, 3 do
+			kit:pole("Bottle", len / 2 - 4.7 + c * 1, 0.8 + r * 2.1, D - 2.6, 1.3, 0.5, bright(kit, 200 + r * 4 + c), "Glass")
+		end
+	end
+	-- Tables by the window.
+	cafeTable(kit, -W / 4, 7, "#d7ccc8", "#5d4037", false, 2)
+	cafeTable(kit, W / 4, 7, "#d7ccc8", "#5d4037", false, 2)
+end
+
+FIT.ramen = function(kit)
+	local W, D = kit.W, kit.D
+	-- A bar along the left wall with stools, bowls of noodles on it.
+	local bar0, bar1 = 4, D - 8
+	kit:box("Bar", -W / 2 + 3.5, 0, (bar0 + bar1) / 2, 3, 3.4, bar1 - bar0, "#4e342e", "Wood", true)
+	kit:box("BarTop", -W / 2 + 3.5, 3.4, (bar0 + bar1) / 2, 3.6, 0.3, bar1 - bar0 + 0.4, "#a1887f", "Wood")
+	local n = math.floor((bar1 - bar0) / 3.2)
+	for i = 0, n - 1 do
+		local b = bar0 + 1.6 + i * 3.2
+		stool(kit, -W / 2 + 6.4, b, "#c62828")
+		kit:pole("Bowl", -W / 2 + 4.2, 3.7, b, 0.7, 1.5, "#fafafa")
+		kit:pole("Broth", -W / 2 + 4.2, 4.3, b, 0.12, 1.3, "#e0a050")
+		kit:ball("Egg", -W / 2 + 4.0, 4.45, b + 0.3, 0.5, "#fff3c4")
+		local s = kit:box("Chopsticks", -W / 2 + 4.6, 4.5, b, 0.12, 0.12, 2, "#8d6e63")
+		s.ry = 0.3
+	end
+	-- Tables on the right.
+	for i = 0, math.max(1, math.floor((W - 16) / 10)) - 1 do
+		cafeTable(kit, -W / 2 + 14 + i * 10, 9, "#6d4c41", "#3e2723", false, 2)
+	end
+	-- The kitchen at the back: a counter, big pots steaming, a curtain at its door.
+	kit:box("Pass", 0, 0, D - 6, W - 4, 3.6, 2, "#3e2723", "Wood", true)
+	kit:box("PassTop", 0, 3.6, D - 6, W - 3.6, 0.3, 2.4, "#bdbdbd", "Metal")
+	for i = 0, 2 do
+		local a = -6 + i * 6
+		kit:box("Stove", a, 0, D - 2.5, 4, 3.4, 3, "#616161", "Metal", true)
+		kit:pole("Pot", a, 3.4, D - 2.5, 2.4, 2.6, "#b0bec5", "Metal")
+		kit:ball("Steam", a, 7.2, D - 2.5, 2.2, "#ffffff").t = 0.7
+	end
+	for i = 0, 4 do
+		kit:box("Noren", W / 2 - 6 + i * 1.1, 9, D - 6.2, 1, 3.4, 0.1, if i % 2 == 0 then "#1a237e" else "#283593", "Fabric")
+	end
+	-- Red paper lanterns down the middle.
+	for i = 0, 3 do
+		local a = -W / 2 + 8 + i * (W - 16) / 3
+		kit:rod("Cord", a, 14.2, 12, 2.6, 0.1, "#212121").rz = HALF_PI
+		local l = kit:ball("Lantern", a, 12.2, 12, 1.8, "#e53935", "Neon")
+		l.h = 2.2
+	end
+	board(kit, W / 2 - 9, 9.5, 8, 3, "#b71c1c", "RAMEN")
+end
+
+FIT.boutique = function(kit)
+	local W, D = kit.W, kit.D
+	-- Clothes rails, each hung with garments.
+	local racks = math.max(2, math.floor(W / 14))
+	for i = 0, racks - 1 do
+		local a = -W / 2 + W / racks * (i + 0.5)
+		local b = 12 + (i % 2) * 6
+		for _, e in { -3, 3 } do
+			kit:pole("RackPost", a + e, 0, b, 5.4, 0.3, "#bdbdbd", "Metal", true)
+		end
+		kit:rod("RackRail", a, 5.4, b, 6.4, 0.25, "#bdbdbd", "Metal")
+		for g = 0, 6 do
+			local p = kit:box("Garment", a - 2.6 + g * 0.85, 2.4, b, 0.25, 3, 2, bright(kit, i * 10 + g), "Fabric")
+			p.ry = 0
+		end
+	end
+	-- Two mannequins by the window.
+	for _, a in { -W / 2 + 4, W / 2 - 4 } do
+		kit:pole("Stand", a, 0, 3, 0.2, 1.6, "#424242", "Metal")
+		kit:pole("Pole", a, 0.2, 3, 2.4, 0.2, "#424242", "Metal")
+		kit:box("Body", a, 2.6, 3, 1.8, 2.6, 1, "#eeeeee")
+		kit:box("Dress", a, 2.4, 3, 2.2, 1.8, 1.4, bright(kit, a > 0 and 31 or 32), "Fabric")
+		kit:ball("Head", a, 6, 3, 1.1, "#eeeeee")
+	end
+	-- A table of folded shirts in piles.
+	kit:box("DisplayTable", 0, 0, 6, 6, 2.6, 3, "#f5f5f5", "Wood", true)
+	for i = 0, 3 do
+		for h = 0, 2 do
+			kit:box("Folded", -2.2 + i * 1.5, 2.6 + h * 0.3, 6, 1.3, 0.3, 1.6, bright(kit, 50 + i), "Fabric")
+		end
+	end
+	-- A mirror and a fitting room at the back, the counter beside them.
+	kit:box("Mirror", -W / 2 + 0.4, 0.5, D - 8, 0.2, 7, 3, "#e3f2fd", "Glass").t = 0.1
+	kit:box("FittingWall", W / 2 - 6, 0, D - 6, 0.4, 9, 8, "#fbf6f3", nil, true)
+	kit:rod("CurtainRail", W / 2 - 4, 9, D - 10, 4, 0.15, "#c9a227", "Metal")
+	kit:box("Curtain", W / 2 - 4, 1, D - 10, 3.8, 8, 0.2, "#6a1b9a", "Fabric")
+	counter(kit, -2, D - 5, 8, "#fafafa", "#ce93d8")
+	kit:box("Rug", 0, 0.02, 14, math.min(W - 8, 18), 0.05, 10, "#f8bbd0", "Fabric")
+end
+
+FIT.gallery = function(kit)
+	local W, D = kit.W, kit.D
+	-- Paintings round the walls, a light over each.
+	local n = math.max(2, math.floor(W / 10))
+	for i = 0, n - 1 do
+		local a = -W / 2 + W / n * (i + 0.5)
+		local w = 5 + kit:r(i) * 2
+		picture(kit, a, 4.5, nil, nil, w, 4 + kit:r(i + 40) * 2, i * 7)
+		kit:box("Spot", a, 13.6, D - 3, 0.8, 0.8, 0.8, "#fff8e1", "Neon")
+	end
+	for _, side in { -1, 1 } do
+		for i = 0, 1 do
+			picture(kit, 0, 4.5, 10 + i * 9, side, 5, 4, 100 + i * 9 + side)
+		end
+	end
+	-- Sculptures on plinths, and a bench to look from.
+	for i, a in { -W / 4, W / 4 } do
+		kit:box("Plinth", a, 0, 15, 2.6, 3.6, 2.6, "#fafafa", "Marble", true)
+		if i == 1 then
+			kit:ball("Sculpture", a, 5.2, 15, 2.6, "#b0bec5", "Metal")
+			kit:ball("Sculpture", a + 0.6, 6.8, 15, 1.4, "#c9a227", "Metal")
+		else
+			local s = kit:pole("Sculpture", a, 3.6, 15, 3.6, 0.9, "#37474f", "Metal")
+			s.rz = HALF_PI + 0.35
+			kit:ball("Sculpture", a, 7.4, 15, 1.6, "#e53935")
+		end
+	end
+	kit:box("Bench", 0, 1.4, 8, 7, 0.5, 2, "#212121", "Leather", true)
+	kit:box("BenchLeg", -3, 0, 8, 0.3, 1.4, 1.6, "#212121", "Metal")
+	kit:box("BenchLeg", 3, 0, 8, 0.3, 1.4, 1.6, "#212121", "Metal")
+	kit:box("Desk", W / 2 - 5, 0, 4, 5, 3.2, 2, "#fafafa", "Wood", true)
+	kit:box("Leaflets", W / 2 - 5, 3.2, 4, 1.6, 0.2, 1, "#ffcc80")
+end
+
+FIT.bagels = function(kit)
+	local W, D = kit.W, kit.D
+	local len = math.min(W * 0.75, 34)
+	counter(kit, 0, 16, len, "#d7ccc8", "#bf6f2d")
+	-- Wire baskets of bagels on the back wall.
+	local baskets = math.floor((len - 4) / 4.4)
+	for i = 0, baskets - 1 do
+		local a = -len / 2 + 2.6 + i * 4.4
+		for r = 0, 1 do
+			local y = 4 + r * 3
+			kit:box("Basket", a, y, D - 1.6, 3.6, 0.3, 2, "#9e9e9e", "Metal")
+			kit:box("BasketFront", a, y, D - 2.5, 3.6, 1, 0.15, "#9e9e9e", "Metal")
+			local tone = if (i + r) % 3 == 0 then "#d9a066" elseif (i + r) % 3 == 1 then "#8d5524" else "#f2d29b"
+			for j = 0, 2 do
+				local p = kit:pole("Bagel", a - 1.1 + j * 1.1, y + 0.3, D - 1.6, 0.5, 1, tone)
+				p.rz = HALF_PI
+				kit:pole("Hole", a - 1.1 + j * 1.1, y + 0.31, D - 1.6, 0.52, 0.32, "#5d4037")
+			end
+		end
+	end
+	-- The coffee machine and cups at one end.
+	kit:box("Espresso", len / 2 - 3, 3.7, 16.2, 2.6, 2.2, 1.6, "#b0bec5", "Metal")
+	for i = 0, 3 do
+		kit:pole("Cup", len / 2 - 6 + i * 0.7, 3.7, 15.8, 0.7, 0.55, "#fafafa")
+	end
+	board(kit, 0, 10, 10, 3.6, "#3e2723", "FRESH BAGELS")
+	cafeTable(kit, -W / 4, 6, "#ffe0b2", "#6d4c41", true, 3)
+	cafeTable(kit, W / 4, 6, "#ffe0b2", "#6d4c41", true, 3)
+end
+
+FIT.sushi = function(kit)
+	local W, D = kit.W, kit.D
+	-- A conveyor counter round the chef: a loop of belt with plates going by.
+	local lw, lb = math.min(W - 10, 30), 14
+	local b0 = 9
+	-- (The front run and the back run, then the two ends.)
+	for _, b in { b0, b0 + lb } do
+		kit:box("Conveyor", 0, 0, b, lw, 3.4, 1.8, "#8d6e63", "Wood", true)
+	end
+	for _, e in { -1, 1 } do
+		kit:box("Conveyor", e * (lw / 2 - 0.9), 0, b0 + lb / 2, 1.8, 3.4, lb, "#8d6e63", "Wood", true)
+	end
+	local plates = { "#e53935", "#1e88e5", "#fdd835", "#43a047" }
+	for i = 0, math.floor(lw / 2.4) - 1 do
+		for _, b in { b0, b0 + lb } do
+			local a = -lw / 2 + 1.6 + i * 2.4
+			kit:pole("Plate", a, 3.4, b, 0.12, 1.4, plates[1 + (i % 4)])
+			kit:box("Rice", a, 3.52, b, 0.9, 0.4, 0.5, "#fafafa")
+			kit:box("Fish", a, 3.92, b, 0.95, 0.15, 0.55, if i % 2 == 0 then "#ff7043" else "#ef5350")
+		end
+	end
+	-- Stools round the outside of the loop.
+	for i = 0, math.floor(lw / 3.6) - 1 do
+		stool(kit, -lw / 2 + 2 + i * 3.6, b0 - 2.2, "#212121")
+	end
+	-- The chef's board inside the loop, a fish tank on the back wall.
+	kit:box("ChefTable", 0, 0, b0 + lb / 2, lw - 8, 3, 3, "#eeeeee", "Metal", true)
+	kit:box("Board", 0, 3, b0 + lb / 2, 3, 0.25, 1.6, "#d7ccc8", "Wood")
+	kit:box("Knife", 0.6, 3.3, b0 + lb / 2, 1.6, 0.08, 0.3, "#cfd8dc", "Metal")
+	kit:box("Tank", -W / 2 + 6, 3, D - 1.8, 8, 4.6, 2.2, "#4fc3f7", "Glass").t = 0.45
+	for i = 0, 4 do
+		kit:ball("Fishy", -W / 2 + 3.5 + i * 1.2, 4.2 + (i % 3) * 1.1, D - 1.8, 0.5, if i % 2 == 0 then "#ff9800" else "#ffeb3b", "Neon")
+	end
+	kit:box("TankStand", -W / 2 + 6, 0, D - 1.8, 8, 3, 2.2, "#3e2723", "Wood", true)
+	board(kit, W / 2 - 7, 9, 8, 3, "#1b1b1b", "SUSHI")
+	for i = 0, 2 do
+		local a = -W / 3 + i * W / 3
+		kit:ball("Lantern", a, 12.4, D - 4, 1.6, "#fff3c4", "Neon")
+	end
+end
+
+FIT.juice = function(kit)
+	local W, D = kit.W, kit.D
+	local len = math.min(W * 0.7, 30)
+	counter(kit, 0, 17, len, "#ffffff", "#7cb342")
+	-- Blenders whizzing on the counter.
+	for i = 0, 2 do
+		local a = -len / 2 + 3 + i * 3
+		kit:box("BlenderBase", a, 3.7, 17, 1.2, 0.8, 1.2, "#37474f", "Metal")
+		kit:pole("Jug", a, 4.5, 17, 1.8, 1, if i == 0 then "#ff9800" elseif i == 1 then "#e91e63" else "#8bc34a", "Glass").t = 0.2
+	end
+	-- Fruit piled in crates along the back.
+	local fruit = { { "#ff9800", 0.9 }, { "#e53935", 0.9 }, { "#c0ca33", 0.7 }, { "#8e24aa", 0.6 }, { "#fdd835", 1.0 } }
+	local crates = math.floor((len - 2) / 4.2)
+	for i = 0, crates - 1 do
+		local a = -len / 2 + 2.4 + i * 4.2
+		kit:box("Crate", a, 0, D - 2.5, 3.8, 2.6, 3, "#a1887f", "WoodPlanks", true)
+		local f = fruit[1 + i % #fruit]
+		for x = 0, 2 do
+			for z = 0, 1 do
+				kit:ball("Fruit", a - 1.1 + x * 1.1, 2.6 + (f[2] :: number) / 2, D - 3.1 + z * 1.2, f[2] :: number, f[1] :: string)
+			end
+		end
+	end
+	board(kit, 0, 8.5, 12, 4, "#33691e", "SMOOTHIES")
+	-- Stools at a window ledge, and plants.
+	-- (Either side of the door.)
+	local side = (W - 6) / 2 - 4
+	if side > 3 then
+		for _, s in { -1, 1 } do
+			kit:box("Ledge", s * (4 + side / 2), 3.3, 1.6, side, 0.3, 2, "#fafafa", "Wood", true)
+			for i = 0, math.floor(side / 3.4) - 1 do
+				stool(kit, s * (5.5 + i * 3.4), 3.9, "#fdd835")
+			end
+		end
+	end
+	plant(kit, -W / 2 + 2.5, D - 6, 1.2)
+	plant(kit, W / 2 - 2.5, D - 6, 1.2)
+end
+
+FIT.vinyl = function(kit)
+	local W, D = kit.W, kit.D
+	-- Bins of records in rows down the shop.
+	local rows = math.max(1, math.floor((W - 8) / 9))
+	for i = 0, rows - 1 do
+		local a = -W / 2 + 6 + i * 9
+		for j = 0, 1 do
+			local b = 8 + j * 8
+			kit:box("Bin", a, 0, b, 6, 3, 2.6, "#5d4037", "WoodPlanks", true)
+			for r = 0, 9 do
+				local p = kit:box("Record", a - 2.6 + r * 0.55, 2.2, b, 0.12, 2.4, 2.4, bright(kit, i * 40 + j * 20 + r), "Fabric")
+				p.rz = -0.15
+			end
+		end
+	end
+	-- A listening post: turntable on a stand, headphones.
+	kit:box("Stand", W / 2 - 5, 0, D - 5, 4, 3.2, 3, "#212121", "Wood", true)
+	kit:pole("Platter", W / 2 - 5.4, 3.2, D - 5, 0.25, 2.4, "#111111", "SmoothPlastic")
+	kit:pole("Label", W / 2 - 5.4, 3.45, D - 5, 0.05, 0.8, "#e53935")
+	local arm = kit:box("Arm", W / 2 - 4, 3.6, D - 5.4, 0.15, 0.15, 1.8, "#bdbdbd", "Metal")
+	arm.ry = 0.5
+	kit:rod("Headphones", W / 2 - 3.6, 3.6, D - 4, 1.2, 0.5, "#424242")
+	-- Posters on the walls and a sofa.
+	for i = 0, math.max(1, math.floor(W / 12)) - 1 do
+		local a = -W / 2 + 6 + i * 12
+		local p = kit:box("Poster", a, 6, D - 0.6, 5, 6.5, 0.1, bright(kit, 300 + i))
+		p.text = if i % 2 == 0 then "LIVE" else "NEW"
+	end
+	kit:box("Sofa", -W / 2 + 6, 0, D - 3, 8, 2, 3, "#8d6e63", "Leather", true)
+	kit:box("SofaBack", -W / 2 + 6, 2, D - 1.8, 8, 2.4, 0.8, "#8d6e63", "Leather")
+	counter(kit, 0, D - 8, 8, "#424242", "#212121")
+end
+
+FIT.shoes = function(kit)
+	local W, D = kit.W, kit.D
+	-- Walls of shoes: little two-tone pairs on every shelf.
+	local function pair(k: Kit, a: number, y: number, b: number, n: number)
+		-- (A pair side by side, soles showing white under them.)
+		k:box("Sole", a, y, b, 1.05, 0.14, 1.1, "#fafafa")
+		k:box("Shoes", a, y + 0.14, b, 0.95, 0.42, 1, bright(k, 500 + n), "Fabric")
+	end
+	shelves(kit, "left", 4, D - 4, 4, "#fafafa", pair, 2.2)
+	shelves(kit, "right", 4, D - 4, 4, "#fafafa", pair, 2.2)
+	shelves(kit, "back", -math.min(W / 2 - 6, 18), math.min(W / 2 - 6, 18), 4, "#fafafa", pair, 2.2)
+	-- Benches to try them on, a foot gauge, a mirror, a pile of boxes.
+	for i, a in { -W / 6, W / 6 } do
+		kit:box("Bench", a, 0, 13, 7, 1.8, 2, "#ad1457", "Leather", true)
+		kit:box("Gauge", a + (i == 1 and 4.4 or -4.4), 0, 13, 1, 0.3, 2.2, "#9e9e9e", "Metal")
+	end
+	kit:box("Mirror", 0, 0.2, 13, 2.2, 3, 0.15, "#e3f2fd", "Glass").t = 0.1
+	for h = 0, 4 do
+		kit:box("ShoeBox", W / 2 - 6, h * 1.1, 6, 2.2, 1, 1.4, if h % 2 == 0 then "#ff7043" else "#ffffff")
+	end
+	counter(kit, -W / 2 + 7, D - 8, 6, "#fafafa", "#ad1457")
+end
+
+FIT.optics = function(kit)
+	local W, D = kit.W, kit.D
+	-- Glass cases of frames.
+	local cases = math.min(5, math.max(2, math.floor(W / 11)))
+	for i = 0, cases - 1 do
+		local a = -W / 2 + W / cases * (i + 0.5)
+		kit:box("Case", a, 0, 10, 6, 3, 2.6, "#eceff1", "Wood", true)
+		kit:box("CaseGlass", a, 3, 10, 6, 1.4, 2.6, "#e3f2fd", "Glass").t = 0.55
+		for g = 0, 3 do
+			local ga = a - 2.2 + g * 1.45
+			kit:box("Rim", ga - 0.3, 3.15, 10, 0.5, 0.35, 0.08, if g % 2 == 0 then "#212121" else "#8d6e63")
+			kit:box("Rim", ga + 0.3, 3.15, 10, 0.5, 0.35, 0.08, if g % 2 == 0 then "#212121" else "#8d6e63")
+			kit:box("Bridge", ga, 3.3, 10, 0.2, 0.06, 0.08, "#212121")
+		end
+	end
+	-- Racks of frames on the back wall, an eye chart, the test chair.
+	shelves(kit, "back", -W / 2 + 4, W / 2 - 14, 4, "#fafafa", function(k, a, y, b, n)
+		k:box("Rim", a - 0.3, y + 0.1, b - 0.6, 0.5, 0.35, 0.08, if n % 3 == 0 then "#212121" elseif n % 3 == 1 then "#1565c0" else "#c62828")
+		k:box("Rim", a + 0.3, y + 0.1, b - 0.6, 0.5, 0.35, 0.08, if n % 3 == 0 then "#212121" elseif n % 3 == 1 then "#1565c0" else "#c62828")
+	end, 2.4)
+	board(kit, W / 2 - 6, 5, 4, 6, "#ffffff", "E  F P  T O Z")
+	kit.out[#kit.out].tc = "#111111"
+	kit:box("ExamSeat", W / 2 - 6, 0, D - 9, 3, 2.2, 3, "#1565c0", "Leather", true)
+	kit:box("ExamBack", W / 2 - 6, 2.2, D - 10.2, 3, 3.6, 0.6, "#1565c0", "Leather")
+	kit:pole("Phoropter", W / 2 - 6, 4.8, D - 11.4, 0.6, 1.6, "#424242", "Metal")
+	for _, s in { -1, 1 } do
+		kit:box("Mirror", s * (W / 2 - 0.4), 2.5, 6, 0.2, 5, 2.4, "#e3f2fd", "Glass").t = 0.1
+	end
+	counter(kit, -W / 2 + 8, D - 6, 7, "#fafafa", "#1565c0")
+end
+
+FIT.bistro = function(kit)
+	local W, D = kit.W, kit.D
+	-- Round tables in white cloths, a candle on each.
+	local cols = math.min(5, math.max(1, math.floor((W - 6) / 9)))
+	for i = 0, cols - 1 do
+		for j = 0, 1 do
+			local a, b = -W / 2 + 3 + (i + 0.5) * (W - 6) / cols, 7 + j * 8
+			cafeTable(kit, a, b, "#ffffff", "#5d4037", true, 2)
+			kit:pole("Cloth", a, 1.4, b, 1.2, 3.4, "#fafafa", "Fabric")
+			kit:pole("Candle", a, 2.7, b, 0.6, 0.25, "#fff8e1")
+			kit:ball("Flame", a, 3.45, b, 0.25, "#ffb300", "Neon")
+		end
+	end
+	-- The bar along the back, bottles in a rack, a chalkboard.
+	kit:box("Bar", 0, 0, D - 5, W * 0.6, 3.6, 2, "#4e342e", "Wood", true)
+	kit:box("BarTop", 0, 3.6, D - 5, W * 0.6 + 0.4, 0.3, 2.4, "#3e2723", "Wood")
+	for i = 0, math.min(8, math.floor(W * 0.6 / 3)) - 1 do
+		stool(kit, -W * 0.3 + 1.5 + i * 3, D - 7.4, "#795548")
+	end
+	local rackW = math.min(W * 0.5, 18)
+	kit:box("WineRack", 0, 4, D - 0.9, rackW, 7, 1.2, "#3e2723", "Wood")
+	for r = 0, 3 do
+		for c = 0, math.floor(rackW / 1.6) - 1 do
+			kit:rod("Wine", -rackW / 2 + 0.8 + c * 1.6, 4.9 + r * 1.6, D - 1.2, 0.4, 0.5, if (r + c) % 3 == 0 then "#880e4f" else "#1b5e20", "Glass").ry = HALF_PI
+		end
+	end
+	board(kit, W / 2 - 5, 6, 6, 4, "#263238", "TODAY")
+	for i = 0, 2 do
+		local a = -W / 3 + i * W / 3
+		kit:rod("Cord", a, 13.6, 11, 3.4, 0.1, "#212121").rz = HALF_PI
+		kit:ball("Pendant", a, 11.6, 11, 1.4, "#ffe0b2", "Neon")
+	end
+end
+
+FIT.games = function(kit)
+	local W, D = kit.W, kit.D
+	-- Arcade cabinets along one wall, screens glowing.
+	local n = math.max(2, math.floor((W - 10) / 5))
+	for i = 0, n - 1 do
+		local a = -W / 2 + 4 + i * 5
+		local c = bright(kit, 600 + i)
+		kit:box("Cabinet", a, 0, D - 2.5, 3.4, 7.6, 3, c, "SmoothPlastic", true)
+		kit:box("Screen", a, 4.2, D - 4.05, 2.6, 2.2, 0.1, "#4dd0e1", "Neon")
+		kit:box("Marquee", a, 6.8, D - 4.05, 3, 0.7, 0.1, "#fff176", "Neon")
+		kit:box("Controls", a, 3.4, D - 4.3, 3, 0.4, 1, "#212121")
+		kit:ball("Stick", a - 0.6, 3.95, D - 4.4, 0.35, "#e53935")
+		kit:ball("Button", a + 0.6, 3.9, D - 4.4, 0.25, "#fdd835")
+	end
+	-- Shelves of game boxes, a TV with a console and beanbags.
+	shelves(kit, "left", 4, D - 6, 3, "#37474f", function(k, a, y, b, m)
+		k:box("GameBox", a, y, b, 0.3, 1.6, 1.2, bright(k, 700 + m))
+	end, 0.8)
+	kit:box("TV", W / 2 - 0.6, 4, 12, 0.3, 4.4, 7.4, "#111111")
+	kit:box("TVScreen", W / 2 - 0.8, 4.2, 12, 0.05, 4, 7, "#7e57c2", "Neon")
+	kit:box("Console", W / 2 - 2, 0, 12, 2, 2, 5, "#212121", nil, true)
+	for i = 0, 1 do
+		kit:ball("Beanbag", W / 2 - 8, 1.5, 9.5 + i * 5, 3, if i == 0 then "#ff7043" else "#26c6da", "Fabric")
+	end
+	counter(kit, -1, 6, 8, "#37474f", "#283593")
+	kit:box("Rug", W / 2 - 7, 0.02, 12, 8, 0.05, 10, "#5c6bc0", "Fabric")
+end
+
+FIT.florist = function(kit)
+	local W, D = kit.W, kit.D
+	-- Buckets of flowers in tiers by the window and along the walls.
+	local function bucket(a: number, y0: number, b: number, k: number)
+		kit:pole("Bucket", a, y0, b, 1.4, 1.4, "#90a4ae", "Metal")
+		local c = bright(kit, 800 + k)
+		for s = 0, 2 do
+			local sa, sb = a + (hash(k, s) - 0.5) * 0.8, b + (hash(k, s + 9) - 0.5) * 0.8
+			kit:pole("Stem", sa, y0 + 1.2, sb, 1.6, 0.12, "#558b2f")
+			kit:ball("Bloom", sa, y0 + 2.9, sb, 0.7, c)
+		end
+	end
+	-- (Either side of the door.)
+	for i = 0, math.min(8, math.floor((W - 6) / 2.6)) - 1 do
+		local a = -W / 2 + 3.6 + i * 2.6
+		if math.abs(a) < 5 then
+			continue
+		end
+		kit:box("Step", a, 0, 4, 2.4, 1, 2, "#8d6e63", "WoodPlanks", true)
+		bucket(a, 1, 4, i)
+	end
+	for _, side in { -1, 1 } do
+		for i = 0, 4 do
+			bucket(side * (W / 2 - 1.5), 0, 9 + i * 3, 50 + i * 3 + side)
+		end
+	end
+	-- A cooler of roses, a workbench with wrapping paper and ribbon, hanging pots.
+	cabinet(kit, -W / 2 + 6, 8, 8, 2.8, "#eceff1")
+	kit:box("CoolerGlass", -W / 2 + 6, 0.5, D - 3.45, 7.4, 7, 0.1, "#e1f5fe", "Glass").t = 0.4
+	for r = 0, 2 do
+		for c = 0, 4 do
+			kit:ball("Rose", -W / 2 + 3.2 + c * 1.4, 1.6 + r * 2.4, D - 2.4, 0.8, if r == 1 then "#ffffff" else "#d81b60")
+		end
+	end
+	kit:box("Workbench", 4, 0, D - 6, 10, 3.2, 3, "#a1887f", "Wood", true)
+	kit:rod("PaperRoll", 4, 3.6, D - 5.5, 6, 0.8, "#f8bbd0")
+	kit:box("Ribbon", 1, 3.2, D - 6.6, 1, 0.3, 1, "#e53935")
+	for i = 0, 2 do
+		local a = -W / 4 + i * W / 4
+		kit:rod("Chain", a, 13.4, 14, 2.4, 0.1, "#757575").rz = HALF_PI
+		kit:pole("HangPot", a, 11, 14, 1.2, 1.6, "#a1887f")
+		kit:ball("Trail", a, 11.2, 14, 2.4, "#689f38", "Grass")
+	end
+	counter(kit, W / 2 - 7, D - 6, 6, "#fafafa", "#43a047")
+end
+
+FIT.tea = function(kit)
+	local W, D = kit.W, kit.D
+	-- Low tables on a raised floor, cushions round them, a teapot and cups.
+	kit:box("Platform", 0, 0, 13, W - 4, 0.8, 14, "#d7ccc8", "WoodPlanks", true)
+	local n = math.min(4, math.max(1, math.floor((W - 6) / 10)))
+	for i = 0, n - 1 do
+		local a = -W / 2 + 3 + (i + 0.5) * (W - 6) / n
+		for j = 0, 1 do
+			local b = 9.5 + j * 7
+			kit:box("LowTable", a, 0.8, b, 4, 1.2, 2.6, "#5d4037", "Wood", true)
+			for _, s in { -1, 1 } do
+				kit:box("Cushion", a, 0.8, b + s * 2.4, 2, 0.5, 1.6, "#689f38", "Fabric")
+			end
+			kit:ball("Teapot", a, 2.5, b, 1, "#eceff1")
+			kit:rod("Spout", a + 0.7, 2.6, b, 0.7, 0.2, "#eceff1").rz = 0.6
+			for _, s in { -1, 1 } do
+				kit:pole("Cup", a + s * 1.2, 2, b + 0.4, 0.4, 0.45, "#a5d6a7")
+			end
+		end
+	end
+	-- Paper screens on the walls, shelves of tea tins, a bonsai.
+	for _, side in { -1, 1 } do
+		kit:box("Screen", side * (W / 2 - 0.5), 1, 13, 0.2, 9, 14, "#fff8e1", "Fabric")
+		for g = 0, 3 do
+			kit:box("Lattice", side * (W / 2 - 0.7), 1, 6.5 + g * 4.3, 0.15, 9, 0.25, "#5d4037", "Wood")
+		end
+		kit:box("Lattice", side * (W / 2 - 0.7), 5.5, 13, 0.15, 0.25, 14, "#5d4037", "Wood")
+	end
+	shelves(kit, "back", -W / 2 + 3, W / 2 - 10, 3, "#6d4c41", function(k, a, y, b, m)
+		k:pole("Tin", a, y, b, 1.2, 0.9, if m % 3 == 0 then "#2e7d32" elseif m % 3 == 1 then "#c62828" else "#f9a825", "Metal")
+	end, 1.4)
+	kit:box("BonsaiTable", W / 2 - 5, 0, D - 3, 3, 2.6, 2, "#3e2723", "Wood", true)
+	kit:pole("BonsaiPot", W / 2 - 5, 2.6, D - 3, 0.6, 1.8, "#455a64")
+	local t = kit:pole("BonsaiTrunk", W / 2 - 5, 3.2, D - 3, 1.4, 0.3, "#5d4037")
+	t.rz = HALF_PI + 0.4
+	kit:ball("BonsaiLeaves", W / 2 - 4.5, 4.8, D - 3, 1.8, "#33691e", "Grass")
+	counter(kit, W / 2 - 6, D - 8, 6, "#d7ccc8", "#5d4037")
+end
+
+FIT.burgers = function(kit)
+	local W, D = kit.W, kit.D
+	local len = math.min(W * 0.75, 34)
+	counter(kit, 0, 17, len, "#fafafa", "#d84315")
+	-- A burger on a tray, up on the counter.
+	local function burger(a: number, y: number, b: number)
+		kit:pole("Bun", a, y, b, 0.3, 1.2, "#d9a066")
+		kit:pole("Patty", a, y + 0.3, b, 0.25, 1.25, "#5d4037")
+		kit:pole("Lettuce", a, y + 0.55, b, 0.1, 1.3, "#7cb342")
+		kit:ball("BunTop", a, y + 0.85, b, 1.25, "#e0a85c").h = 0.7
+	end
+	for i = 0, 1 do
+		kit:box("Tray", -len / 4 + i * 4, 3.7, 16.4, 2.6, 0.1, 1.8, "#c62828")
+		burger(-len / 4 + i * 4 - 0.5, 3.8, 16.4)
+		kit:box("Fries", -len / 4 + i * 4 + 0.7, 3.8, 16.4, 0.7, 1, 0.5, "#fdd835")
+	end
+	-- The kitchen: grill, fryer, the soda fountain.
+	kit:box("Grill", -len / 2 + 4, 0, D - 2.2, 6, 3.4, 2.8, "#616161", "Metal", true)
+	kit:box("Hotplate", -len / 2 + 4, 3.4, D - 2.2, 6, 0.15, 2.6, "#212121", "Metal")
+	kit:box("Fryer", -len / 2 + 9, 0, D - 2.2, 3, 3.6, 2.6, "#9e9e9e", "Metal", true)
+	kit:box("Oil", -len / 2 + 9, 3.6, D - 2.2, 2.4, 0.05, 2, "#ffca28")
+	kit:box("Fountain", len / 2 - 3, 3.7, 17.4, 3.4, 3, 1.4, "#cfd8dc", "Metal")
+	for i = 0, 2 do
+		kit:box("Tap", len / 2 - 4.1 + i * 1.1, 4.8, 16.6, 0.8, 1, 0.1, bright(kit, 900 + i), "Neon")
+	end
+	board(kit, 0, 9.5, math.min(len - 4, 18), 4, "#bf360c", "BURGERS FRIES SHAKES")
+	-- Booths by the window.
+	local booths = math.max(1, math.floor((W - 4) / 11))
+	for i = 0, booths - 1 do
+		local a = -W / 2 + 2 + (i + 0.5) * (W - 4) / booths
+		kit:box("BoothTable", a, 2.5, 7, 3, 0.25, 4.4, "#fafafa", "SmoothPlastic", true)
+		kit:pole("BoothLeg", a, 0, 7, 2.5, 0.4, "#9e9e9e", "Metal")
+		for _, s in { -1, 1 } do
+			kit:box("BoothSeat", a + s * 3, 0, 7, 2.4, 1.8, 4.4, "#c62828", "Leather", true)
+			kit:box("BoothBack", a + s * 4, 1.8, 7, 0.6, 3, 4.4, "#c62828", "Leather")
+		end
+	end
+end
+
+FIT.books = function(kit)
+	local W, D = kit.W, kit.D
+	-- Books, shelf after shelf: rows of spines.
+	local function book(k: Kit, a: number, y: number, b: number, n: number)
+		-- (A run of a few books together, a little taller or shorter than the next run.)
+		local h = 1.3 + hash(k.seed + n, 3) * 0.6
+		local wall = math.abs(a) > k.W / 2 - 3
+		k:box("Books", a, y, b, if wall then 1.2 else 1.05, h, if wall then 1.05 else 1.2, bright(k, 1000 + n))
+	end
+	shelves(kit, "left", 3, D - 2, 5, "#5d4037", book, 1.15)
+	shelves(kit, "right", 3, D - 8, 5, "#5d4037", book, 1.15)
+	shelves(kit, "back", -math.min(W / 2 - 4, 22), math.min(W / 2 - 4, 22), 5, "#5d4037", book, 1.15)
+	-- An island shelf in the middle, a table of new books, a reading chair and lamp.
+	if W > 30 then
+		kit:box("Island", 0, 0, 16, 10, 5, 2.2, "#6d4c41", "Wood", true)
+		for i = 0, 8 do
+			for _, s in { -1, 1 } do
+				kit:box("Books", -5 + 0.55 + i * 1.1, 2.6, 16 + s * 0.8, 1, 1.6, 0.6, bright(kit, 1200 + i * 2 + s))
+			end
+		end
+	end
+	kit:box("NewTable", -W / 5, 0, 7, 6, 2.6, 3, "#8d6e63", "Wood", true)
+	for i = 0, 3 do
+		for h = 0, 2 do
+			kit:box("Stack", -W / 5 - 2.2 + i * 1.5, 2.6 + h * 0.35, 7, 1.2, 0.35, 1.6, bright(kit, 1300 + i * 3 + h))
+		end
+	end
+	kit:box("Armchair", W / 2 - 5, 0, D - 12, 3.4, 2, 3.4, "#33691e", "Fabric", true)
+	kit:box("ArmBack", W / 2 - 5, 2, D - 10.6, 3.4, 2.6, 0.7, "#33691e", "Fabric")
+	kit:pole("LampStand", W / 2 - 2.5, 0, D - 12, 6, 0.2, "#424242", "Metal")
+	kit:pole("LampShade", W / 2 - 2.5, 6, D - 12, 1.2, 1.6, "#fff3c4", "Neon")
+	local ladder = kit:box("Ladder", -W / 2 + 3, 0, D / 2, 0.3, 10, 1.4, "#8d6e63", "Wood")
+	ladder.rz = -0.2
+	counter(kit, -W / 2 + 7.5, 8, 7, "#d7ccc8", "#5d4037")
+end
+
+FIT.hotel = function(kit)
+	local W, D = kit.W, kit.D
+	-- The reception desk with its bell, room keys on the wall behind.
+	local len = math.min(W * 0.5, 16)
+	kit:box("Desk", 0, 0, D - 6, len, 3.6, 2.6, "#3e2723", "Wood", true)
+	kit:box("DeskTop", 0, 3.6, D - 6, len + 0.4, 0.3, 3, "#e0d6c8", "Marble")
+	kit:ball("Bell", len / 2 - 1.5, 4.1, D - 6.4, 0.6, "#c9a227").h = 0.4
+	kit:box("KeyBoard", 0, 5, D - 0.7, len - 2, 4, 0.3, "#5d4037", "Wood")
+	for r = 0, 2 do
+		for c = 0, math.floor((len - 4) / 1.2) do
+			kit:box("Key", -len / 2 + 2 + c * 1.2, 5.6 + r * 1.2, D - 0.95, 0.2, 0.6, 0.1, "#c9a227", "Metal")
+		end
+	end
+	board(kit, 0, 10.5, 10, 2.4, "#c9a227", "RECEPTION")
+	kit.out[#kit.out].tc = "#3e2723"
+	-- A lounge: sofas round a rug and a coffee table, a tall plant.
+	kit:box("Rug", -W / 4, 0.02, 10, math.min(12, W / 2 - 1), 0.05, 9, "#8d6e63", "Fabric")
+	for _, s in { -1, 1 } do
+		kit:box("Sofa", -W / 4, 0, 10 + s * 4, 8, 1.8, 2.6, "#455a64", "Fabric", true)
+		kit:box("SofaBack", -W / 4, 1.8, 10 + s * 5.1, 8, 2, 0.6, "#455a64", "Fabric")
+	end
+	kit:box("CoffeeTable", -W / 4, 0, 10, 4, 1.4, 2.4, "#3e2723", "Wood", true)
+	kit:box("Magazines", -W / 4, 1.4, 10, 1.2, 0.15, 1, "#e53935")
+	plant(kit, -W / 2 + 2.5, D - 3, 1.6)
+	-- The lift doors on the back wall, and a luggage cart.
+	for i = 0, 1 do
+		local a = W / 2 - 6 - i * 5.5
+		kit:box("LiftFrame", a, 0, D - 0.7, 4.6, 8, 0.3, "#9e9e9e", "Metal")
+		kit:box("LiftDoor", a - 1, 0.2, D - 0.9, 1.9, 7.4, 0.1, "#cfd8dc", "Metal")
+		kit:box("LiftDoor", a + 1, 0.2, D - 0.9, 1.9, 7.4, 0.1, "#cfd8dc", "Metal")
+		kit:box("LiftLight", a, 8.4, D - 0.9, 1, 0.4, 0.1, "#fff176", "Neon")
+	end
+	local ca, cb = W / 2 - 5, 8
+	kit:box("CartBase", ca, 0.6, cb, 3.4, 0.3, 2.2, "#c9a227", "Metal")
+	for _, s in { -1, 1 } do
+		kit:pole("CartPost", ca + s * 1.5, 0.9, cb, 5, 0.2, "#c9a227", "Metal")
+	end
+	kit:rod("CartBar", ca, 5.9, cb, 3.2, 0.2, "#c9a227", "Metal")
+	kit:box("Case", ca - 0.6, 0.9, cb, 1.8, 2.4, 1.2, "#6d4c41", "Leather")
+	kit:box("Case", ca + 0.8, 0.9, cb, 1.2, 1.8, 1.4, "#1565c0", "Leather")
+	for _, s in { -1, 1 } do
+		for _, e in { -1, 1 } do
+			kit:pole("Wheel", ca + s * 1.4, 0, cb + e * 0.9, 0.6, 0.3, "#212121").rz = 0
+		end
+	end
+end
+
+FIT.bank = function(kit)
+	local W, D = kit.W, kit.D
+	-- Tellers behind a counter with glass screens.
+	local len = math.min(W - 8, 30)
+	kit:box("TellerCounter", 0, 0, D - 9, len, 3.8, 2.4, "#5d4037", "Wood", true)
+	kit:box("TellerTop", 0, 3.8, D - 9, len + 0.4, 0.3, 2.8, "#eeeeee", "Marble")
+	local windows = math.max(2, math.floor(len / 7))
+	for i = 0, windows - 1 do
+		local a = -len / 2 + (i + 0.5) * len / windows
+		kit:box("Screen", a, 4.1, D - 9, len / windows - 0.6, 4, 0.15, "#e3f2fd", "Glass").t = 0.5
+		kit:box("TellerSign", a, 8.4, D - 9, 2.6, 0.9, 0.2, "#1b5e20").text = tostring(i + 1)
+	end
+	for i = 0, windows - 1 do
+		kit:box("Divider", -len / 2 + i * len / windows, 4.1, D - 9, 0.3, 4.4, 2.4, "#5d4037", "Wood")
+	end
+	-- The vault door on the back wall: a big steel disc with a wheel.
+	local va = -W / 2 + 7
+	-- (Cylinders lie along a: turned a quarter about y, they face the room.)
+	kit:rod("Vault", va, 5.6, D - 0.8, 1, 9, "#90a4ae", "DiamondPlate").ry = HALF_PI
+	kit:rod("VaultHub", va, 5.6, D - 1.6, 0.8, 1.6, "#cfd8dc", "Metal").ry = HALF_PI
+	for k = 0, 2 do
+		local spoke = kit:box("Spoke", va, 3.6, D - 2, 0.3, 4, 0.3, "#cfd8dc", "Metal")
+		spoke.rz = k * math.pi / 3
+	end
+	-- Queue posts and ropes, an ATM, a desk with chairs.
+	for i = 0, 4 do
+		local a = -len / 2 + 2 + i * (len - 4) / 4
+		kit:pole("QueuePost", a, 0, 12, 3, 0.4, "#c9a227", "Metal")
+		if i < 4 then
+			kit:rod("Rope", a + (len - 4) / 8, 2.6, 12, (len - 4) / 4 - 0.4, 0.2, "#b71c1c", "Fabric")
+		end
+	end
+	kit:box("ATM", W / 2 - 3, 0, 4, 3, 6.4, 2, "#455a64", "Metal", true)
+	kit:box("ATMScreen", W / 2 - 3, 3.6, 2.95, 2, 1.4, 0.1, "#81d4fa", "Neon")
+	kit:box("Desk", -W / 2 + 6, 0, 9, 5, 2.6, 2.6, "#5d4037", "Wood", true)
+	for _, s in { -1, 1 } do
+		kit:box("Chair", -W / 2 + 6 + s * 1.2, 0, 6.6, 1.8, 1.8, 1.8, "#263238", "Leather", true)
+	end
+	plant(kit, W / 2 - 3, D - 3, 1.4)
+end
+
+FIT.pharmacy = function(kit)
+	local W, D = kit.W, kit.D
+	-- Aisles of shelves of little boxes and bottles.
+	local aisles = math.min(4, math.max(1, math.floor((W - 6) / 9)))
+	for i = 0, aisles - 1 do
+		local a = -W / 2 + 4 + (i + 0.5) * (W - 8) / aisles
+		kit:box("Aisle", a, 0, 12, 2.4, 6.4, 12, "#eceff1", "Metal", true)
+		for s = -1, 1, 2 do
+			for r = 0, 2 do
+				for c = 0, 3 do
+					local col = bright(kit, 1400 + i * 100 + r * 10 + c + (s > 0 and 50 or 0))
+					kit:box("Products", a + s * 1.35, 1 + r * 2, 7.5 + c * 2.9, 0.3, 1.2, 2.6, col)
+				end
+			end
+		end
+	end
+	-- The dispensary counter at the back, under a green cross.
+	counter(kit, 0, D - 6, math.min(W - 8, 20), "#ffffff", "#00897b")
+	shelves(kit, "back", -math.min(W / 2 - 4, 16), math.min(W / 2 - 4, 16), 4, "#ffffff", function(k, a, y, b, m)
+		k:pole("Pill", a, y, b, 1, 0.7, if m % 2 == 0 then "#ffffff" else "#ff8a65")
+	end, 1.6)
+	kit:box("CrossV", W / 2 - 6, 9.4, D - 0.8, 1.2, 3.6, 0.3, "#00e676", "Neon")
+	kit:box("CrossH", W / 2 - 6, 10.6, D - 0.8, 3.6, 1.2, 0.3, "#00e676", "Neon")
+	-- Waiting chairs and a scale by the door.
+	for i = 0, 2 do
+		local a = -W / 2 + 3 + i * 2.2
+		if a < -5 then
+			kit:box("Chair", a, 0, 3, 1.8, 1.8, 1.8, "#4db6ac", "Fabric", true)
+		end
+	end
+	kit:box("Scale", W / 2 - 3, 0, 3, 2.2, 0.4, 2.2, "#bdbdbd", "Metal")
+	kit:pole("ScalePost", W / 2 - 3, 0.4, 3.9, 4, 0.3, "#bdbdbd", "Metal")
+	kit:box("ScaleFace", W / 2 - 3, 4.4, 3.9, 1.4, 1.4, 0.2, "#ffffff")
+end
+
+FIT.gym = function(kit)
+	local W, D = kit.W, kit.D
+	-- Treadmills in a row by the window.
+	local n = math.max(2, math.floor((W - 6) / 5))
+	for i = 0, n - 1 do
+		local a = -W / 2 + 4 + i * 5
+		if math.abs(a) < 6 then
+			continue -- (the way in)
+		end
+		kit:box("TreadBase", a, 0, 5, 3, 0.8, 6, "#212121", "Metal", true)
+		kit:box("Belt", a, 0.8, 5.4, 2.4, 0.1, 4.8, "#424242", "Rubber")
+		for _, s in { -1, 1 } do
+			kit:pole("Upright", a + s * 1.3, 0.8, 2.4, 4, 0.25, "#9e9e9e", "Metal")
+		end
+		kit:box("Console", a, 4.6, 2.4, 2.8, 1, 0.6, "#37474f")
+		kit:box("ConsoleScreen", a, 4.8, 2.05, 1.4, 0.6, 0.1, "#69f0ae", "Neon")
+	end
+	-- Mats, a weight bench with a barbell, a rack of dumbbells, a punch bag.
+	kit:box("Mat", -W / 4, 0.02, 15, 10, 0.2, 7, "#1565c0", "Rubber")
+	local ba = W / 4
+	kit:box("BenchPad", ba, 1.4, 15, 1.4, 0.5, 5, "#c62828", "Leather", true)
+	kit:box("BenchFrame", ba, 0, 15, 0.4, 1.4, 4, "#212121", "Metal")
+	for _, s in { -1, 1 } do
+		kit:pole("Rack", ba + s * 2, 0, 12.4, 4.4, 0.3, "#9e9e9e", "Metal")
+	end
+	kit:rod("Bar", ba, 4.2, 12.4, 8, 0.25, "#bdbdbd", "Metal")
+	for _, s in { -1, 1 } do
+		local p = kit:rod("Plate", ba + s * 3.4, 4.2, 12.4, 0.5, 2.6, "#212121", "Rubber")
+		p.d = 2.6
+	end
+	kit:box("DumbbellRack", 0, 0, D - 2, math.min(W - 8, 16), 2.6, 2, "#424242", "Metal", true)
+	for i = 0, math.floor(math.min(W - 8, 16) / 1.8) - 1 do
+		local a = -math.min(W - 8, 16) / 2 + 1 + i * 1.8
+		kit:rod("Handle", a, 2.9, D - 2, 1.2, 0.25, "#9e9e9e", "Metal").ry = HALF_PI
+		for _, e in { -0.5, 0.5 } do
+			kit:box("Bell", a, 2.6, D - 2 + e, 0.8, 0.7, 0.3, "#212121", "Rubber")
+		end
+	end
+	kit:box("Mirror", 0, 3, D - 0.5, W - 8, 8, 0.15, "#e3f2fd", "Glass").t = 0.1
+	kit:rod("Chain", W / 2 - 4, 13.6, D - 8, 3, 0.1, "#757575").rz = HALF_PI
+	kit:pole("PunchBag", W / 2 - 4, 6, D - 8, 6, 2, "#b71c1c", "Leather", true)
+	board(kit, -W / 2 + 6, 9, 8, 2.6, "#212121", "NO PAIN NO GAIN")
+end
+
+-- ---- A whole unit -------------------------------------------------------------------------------
+
+-- Everything inside a unit of this kind, W wide, in its frame. seed: steady randomness.
+function Interiors.unit(kind: string, W: number, seed: number): { Piece }
+	local info = Interiors.KINDS[kind]
+	assert(info, `no business kind {kind}`)
+	local kit: Kit = setmetatable({ out = {}, W = W, D = Interiors.DEPTH, H = Interiors.HEIGHT, seed = seed }, Kit) :: any
+	local D, H = kit.D, kit.H
+	-- The floor, the back wall's finish, the side walls' finish, the ceiling and its lights.
+	kit:box("Floor", 0, 0, D / 2, W - 0.2, 0.08, D - 0.6, info.floor, if kind == "bank" or kind == "hotel" then "Marble" elseif kind == "gym" then "Rubber" elseif kind == "books" or kind == "bistro" or kind == "ramen" then "WoodPlanks" else "SmoothPlastic")
+	kit:box("BackWall", 0, 0, D - 0.3, W - 0.2, H, 0.2, info.wall)
+	for _, s in { -1, 1 } do
+		kit:box("SideWall", s * (W / 2 - 0.25), 0, D / 2, 0.2, H, D - 0.6, info.wall)
+	end
+	kit:box("Ceiling", 0, H - 0.3, D / 2, W - 0.2, 0.3, D - 0.6, "#fafafa")
+	local lights = math.max(1, math.floor(W / 14))
+	for i = 0, lights - 1 do
+		kit:box("CeilingLight", -W / 2 + (i + 0.5) * W / lights, H - 0.5, D / 2, 3, 0.2, D - 8, "#fff8e1", "Neon")
+	end
+	-- One warm light to fill the room.
+	kit.out[#kit.out].light = { range = math.min(36, math.max(W, D) * 0.9), brightness = 1.2, colour = "#ffe7c2" }
+	local before = #kit.out
+	FIT[kind](kit)
+	assert(#kit.out > before + 10, `{kind} has almost nothing in it`)
+	return kit.out
+end
+
+return Interiors

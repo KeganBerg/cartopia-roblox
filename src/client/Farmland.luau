@@ -95,6 +95,9 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 	part.CanTouch = false
 	part.CanQuery = p.solid == true
 	part.CastShadow = p.shadow == true
+	if p.t then
+		part.Transparency = p.t
+	end
 	if p.win then
 		local tower = (Catalog.TEXTURES or {}).tower
 		if tower and tower.image ~= 0 then
@@ -220,8 +223,9 @@ function Farmland.start()
 				pieces = s.pieces,
 				blades = {},
 				moving = {},
-				midAt = if s.tall > 0 then CITY_MID else nil,
-				outMid = if s.tall > 0 then CITY_OUT_MID else nil,
+				-- (A tower's solid street floor shows from anywhere: the tower stands on it.)
+				midAt = if s.far then math.huge elseif s.tall > 0 then CITY_MID else nil,
+				outMid = if s.far then math.huge elseif s.tall > 0 then CITY_OUT_MID else nil,
 			})
 		end
 		-- The fields' cells, made as the camera comes near and dropped once it's well away.

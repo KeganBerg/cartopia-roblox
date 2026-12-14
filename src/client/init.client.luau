@@ -33,6 +33,8 @@ require(script.Farmland).start()
 require(script.LandCatch).start()
 -- Meridian City's ground and highway past the world's corner (client/Metro).
 require(script.Metro).start()
+-- The insides of its shops, furnished only as the player comes to their doors (client/Interiors).
+require(script.Interiors).start()
 -- Side Quests out there: quest givers, markers, clues, banner and tracker (client/SideQuests).
 require(script.SideQuests).start()
 require(script.TownSquare).start()

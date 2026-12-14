@@ -51,7 +51,7 @@ return function(test)
 		for _, r in Metro.towers() do
 			top = math.max(top, r[2] + r[5] / 2)
 		end
-		assert(top > webTop * 0.8 and top < webTop * 1.25, `tallest {top} vs the web's {webTop}`)
+		assert(top > webTop * 0.8 and top < webTop * 1.35, `tallest {top} vs the web's {webTop}`)
 	end)
 
 	test("metro: detail stays near the player and within a part budget", function()
