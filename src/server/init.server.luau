@@ -541,8 +541,11 @@ task.spawn(function()
 		Builder.sharpenRaces()
 		task.delay(120, Builder.sharpenRaces)
 	end)
+	-- The far land past the countryside (client/Horizon) starts loading now (in the background,
+	-- last in Insert's queue), so it's there in the first seconds, not after the model library below.
+	Builder.loadLate()
 	-- A copy of every car and building for the client's shop pictures and placement ghost. It's
-	-- built before the far land, and handed on as it goes (buildings first, the level-up's and
+	-- handed on as it goes (buildings first, the level-up's and
 	-- shop's pictures), so a new player's first level-ups have pictures.
 	local library = Instance.new("Folder")
 	library.Name = "ModelLibrary"
@@ -582,9 +585,7 @@ task.spawn(function()
 		end
 	end
 	library:SetAttribute("Ready", true)
-	-- The far land past the countryside (client/Horizon) comes in behind, while players are already in.
-	Builder.loadLate()
-	-- ...then at full detail, so its patches don't crack apart (Builder.sharpenHorizon).
+	-- The far land at full detail, so its patches don't crack apart (Builder.sharpenHorizon).
 	Builder.sharpenHorizon(300)
 end)
 

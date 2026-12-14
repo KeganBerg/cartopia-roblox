@@ -381,16 +381,22 @@ end
 -- land's late packs (Builder.loadLate), swaps its meshes for full-detail copies (about 200,000
 -- triangles in all), then sets MeshLibrary's HorizonSharp, for the clients to draw it again.
 function Builder.sharpenHorizon(timeout: number)
-	local land = Scenery.MODELS["horizon:land"]
-	if not land then
+	-- The web game's far land and the countryside's far copy (both drawn by client/Horizon).
+	local keys = { "horizon:land", "horizon:landscape" }
+	if not Scenery.MODELS["horizon:land"] then
 		return
 	end
 	local deadline = os.clock() + timeout
 	while os.clock() < deadline do
 		local missing = false
-		for _, p in land do
-			if p[1] == "m" and not meshParts[p[13]] then
-				missing = true
+		for _, key in keys do
+			for _, p in Scenery.MODELS[key] or {} do
+				if p[1] == "m" and not meshParts[p[13]] then
+					missing = true
+					break
+				end
+			end
+			if missing then
 				break
 			end
 		end
@@ -399,7 +405,11 @@ function Builder.sharpenHorizon(timeout: number)
 		end
 		task.wait(2)
 	end
-	sharpen(unsharpened(Scenery.MODELS, "horizon:land"))
+	for _, key in keys do
+		if Scenery.MODELS[key] then
+			sharpen(unsharpened(Scenery.MODELS, key))
+		end
+	end
 	local library = game:GetService("ReplicatedStorage"):FindFirstChild("MeshLibrary")
 	if library then
 		library:SetAttribute("HorizonSharp", true)

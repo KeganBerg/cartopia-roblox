@@ -44,6 +44,11 @@ const MERGE_TRIS = 10000
 const HORIZON_CHUNK = 2000
 // and rounds its colours more coarsely, so fewer looks share each patch.
 const HORIZON_SHADE = 20
+// The countryside's far copy (horizon:landscape, tools/landfar) comes with its own few clean
+// colours (export.test.tsx snaps each facet to one): kept exactly, and not drawn together with
+// the far land's (rounded to 20 steps, its greys took on the far mountains' pink).
+const LANDSCAPE = 'horizon:landscape'
+const ownShade = (owner) => (owner === LANDSCAPE ? 1 : HORIZON_SHADE)
 // Then its looks are drawn together: each look takes the colour of the most-used look within this
 // distance (RGB, of 255) of it. Every look is a mesh per patch, so fewer looks are far fewer parts
 // (5,249 to about 1,900), and the land's main colours, the most used, stay exactly as they were.
@@ -252,7 +257,7 @@ function lookKey(look, paint, building = false) {
 // land's (far) are read as three.js stores them, in linear light, and rounded to HORIZON_SHADE
 // steps there and then: its terrain has a shade of its own on every facet.
 const toSrgb = (x) => (x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055)
-function trianglesOf(geo, group, far = false) {
+function trianglesOf(geo, group, far = false, step = HORIZON_SHADE) {
   const g = group === undefined ? null : geo.groups?.[group]
   const start = g ? g.start : 0
   const end = g ? Math.min(geo.idx.length, g.start + g.count) : geo.idx.length
@@ -262,7 +267,7 @@ function trianglesOf(geo, group, far = false) {
     let key = ''
     if (geo.col) {
       const v = tri[0] * 3
-      const level = far ? (x) => Math.min(255, Math.round((toSrgb(x) * 255) / HORIZON_SHADE) * HORIZON_SHADE) : (x) => Math.round(x * 255)
+      const level = far ? (x) => Math.min(255, Math.round((toSrgb(x) * 255) / step) * step) : (x) => Math.round(x * 255)
       key = '#' + [geo.col[v], geo.col[v + 1], geo.col[v + 2]].map((x) => level(Math.max(0, Math.min(1, x))).toString(16).padStart(2, '0')).join('')
     }
     if (!byColor.has(key)) byColor.set(key, [])
@@ -601,7 +606,7 @@ export function convert(data) {
         }
       }
       // Anything else is a mesh. Cleaned geometry is shared by every piece that draws it.
-      for (const sub of trianglesOf(geo, piece.group, model.id.startsWith('horizon:'))) {
+      for (const sub of trianglesOf(geo, piece.group, model.id.startsWith('horizon:'), ownShade(model.id))) {
         const subLook = sub.color ? lookId({ ...piece.look, c: mul(piece.look.c, sub.color) }, paint.has(i), model.kind === 'building') : look
         const ck = `${piece.g}/${piece.group ?? 0}/${sub.color}`
         let m = cleaned.get(ck)
@@ -709,7 +714,7 @@ export function convert(data) {
     const out = []
     const groups = new Map()
     const horizon = owner.startsWith('horizon:')
-    const near = horizon ? nearLooks(parts) : null
+    const near = horizon && owner !== LANDSCAPE ? nearLooks(parts) : null
     for (const p of parts) {
       if (p[0] !== 'm') {
         out.push(p)
@@ -717,7 +722,7 @@ export function convert(data) {
       }
       // Close shades (a tree's tint varies a few percent) share a look, so they merge too.
       const l = looks[p[11] - 1]
-      const shade = owner.startsWith('horizon:') ? HORIZON_SHADE : MERGE_SHADE
+      const shade = owner.startsWith('horizon:') ? ownShade(owner) : MERGE_SHADE
       const q = '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(l.color.slice(i, i + 2), 16) / shade) * shade).toString(16).padStart(2, '0')).join('')
       const look = lookIds.get(JSON.stringify({ ...l, color: q })) ?? (looks.push({ ...l, color: q }), lookIds.set(JSON.stringify({ ...l, color: q }), looks.length), looks.length)
       p[11] = near?.get(look) ?? look
