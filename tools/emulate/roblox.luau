@@ -362,6 +362,7 @@ function Emu.load(placeFile: string)
 			TweenInfo = { new = function(...) return { ... } end },
 			-- Ray settings are plain tables here (Workspace:Raycast is stubbed where a check needs it).
 			RaycastParams = { new = function() return {} end },
+			OverlapParams = { new = function() return {} end },
 		}, nil)
 		-- Lune's load doesn't follow __index on the environment, so copy the Roblox types in.
 		for _, k in { "Instance", "Vector3", "Vector2", "Color3", "UDim", "UDim2", "Enum", "ColorSequence", "ColorSequenceKeypoint", "NumberSequence", "NumberSequenceKeypoint", "NumberRange", "BrickColor", "Rect", "Ray", "Font", "Content" } do
