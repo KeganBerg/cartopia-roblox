@@ -4,8 +4,13 @@
 --
 --   near (under NEAR studs)  every piece: porches, windows, fences, bales, tractors, cows, trees
 --   mid  (under MID studs)   a farm's simple shape: house and barn as boxes with roofs, silos
---   further                  nothing (the land itself streams out at the world's
---                            StreamingTargetRadius, 1,024, so a farm drawn past that would float)
+--   further                  a farmstead keeps its simple shape at any distance (about 8 parts a
+--                            farm), so farms never pop in on the horizon. Past the world's
+--                            StreamingTargetRadius (1,024) the Terrain itself is gone and the
+--                            countryside's far copy (horizon:landscape) stands 6 studs under the real
+--                            ground, so these far shapes reach FOOTING studs down to meet it.
+--                            (Fields and the hedgerows' trees past MID are in that far copy too:
+--                            tools/landfar.) Everything else here still stops at its MID.
 --
 -- Each farm's pieces are made the first time it's needed. Near pieces are dropped again once the
 -- camera is well away (OUT_NEAR), so only the farms round the player ever hold their detail; the
@@ -39,6 +44,8 @@ local CITY_NEAR_LOW, CITY_OUT_NEAR_LOW = 300, 380
 -- Small trimmings (FarmProps' "fine" pieces: tyre lugs, eyes, window bars, flowers) only this close.
 local FINE, OUT_FINE = 170, 220
 local MID, OUT_MID = 1000, 1100
+-- How far a farm's far shape reaches under its yard (the far copy of the land is 6 studs down).
+local FOOTING = 8
 -- Seconds of each frame that may go on building farms, cells and city blocks (client/Farmland's
 -- queue), and how far ahead of the camera, in seconds at its speed, the detail is built.
 local BUILD_BUDGET = 0.004
@@ -65,6 +72,7 @@ type Farm = {
 	city: boolean?, -- a city block (CITY_NEAR_LOW on phones)
 	midAt: number?, -- how far its simple shape shows (MID if nil)
 	outMid: number?,
+	footing: boolean?, -- its simple shape's walls reach FOOTING studs under the ground
 }
 
 local function material(name: string?): Enum.Material
@@ -186,6 +194,30 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 	return part, cf
 end
 
+-- A farm's far shape standing on the ground (house, barn, silo, windmill tower: an upright block
+-- or cylinder whose foot is at the yard) is drawn FOOTING studs deeper, so seen from past where the
+-- Terrain streams out it stands on the land's far copy rather than floating over it. (Nearer, the
+-- extra length is under the ground.)
+local function footing(part: BasePart, p: any, frame: CFrame)
+	if p.rx then
+		return
+	end
+	local upright = (p.s == "Block" and not p.rz) or (p.s == "Cylinder" and p.rz and math.abs(p.rz - math.pi / 2) < 1e-3)
+	if not upright then
+		return
+	end
+	local tall = if p.s == "Cylinder" then p.w else p.h
+	if p.y - tall / 2 > 0.5 then
+		return
+	end
+	if p.s == "Cylinder" then
+		part.Size += Vector3.new(FOOTING, 0, 0)
+	else
+		part.Size += Vector3.new(0, FOOTING, 0)
+	end
+	part.CFrame = frame * CFrame.new(0, -FOOTING / 2, 0) * rest(p)
+end
+
 local function build(f: Farm, lod: string, parent: Instance): Model
 	local m = Instance.new("Model")
 	m.Name = if lod == "near" then "Near" elseif lod == "fine" then "Fine" else "Mid"
@@ -195,6 +227,9 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 			if lod == "mid" then
 				-- Far off: no shadows, nothing to bump into but the main walls.
 				part.CastShadow = false
+				if f.footing then
+					footing(part, p, f.frame)
+				end
 			end
 			if p.a and f.animals then
 				table.insert(f.moving, { part = part, animal = f.animals[p.a], rest = rest(p), flap = p.flap })
@@ -274,6 +309,10 @@ function Farmland.start()
 				pieces = FarmProps.pieces(f.kind, f.seed, Catalog.SEASON),
 				blades = {},
 				moving = {},
+				-- (Its simple shape from any distance: see the top.)
+				midAt = math.huge,
+				outMid = math.huge,
+				footing = true,
 			})
 		end
 		-- Downtown Highvale's buildings and blocks.
