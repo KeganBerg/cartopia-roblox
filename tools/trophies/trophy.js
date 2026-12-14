@@ -1,0 +1,271 @@
+// The event trophies (shared/EventDefs): models and their elemental effects, in three.js. Drawn by
+// bake.mjs into the animated pictures the game shows (tools/trophies/art), and by the previews.
+import * as THREE from 'three'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
+
+// Seconds the effects take to loop (the bake uses LOOP).
+let L = 3
+export function setLoop(v) { L = v }
+const TAU = Math.PI * 2
+const V = (x, y, z) => new THREE.Vector3(x, y, z)
+const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s) }
+
+// ── sprite pictures ──────────────────────────────────────────────────────────
+function tex(draw, size = 128) {
+  const c = document.createElement('canvas'); c.width = c.height = size
+  const g = c.getContext('2d'); draw(g, size)
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t
+}
+const T = {
+  glow: tex((g, s) => { const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,0.6)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, s, s) }),
+  flame: tex((g, s) => { // soft teardrop
+    for (let i = 0; i < 40; i++) { const k = i / 40; const r = g.createRadialGradient(s / 2, s * (0.62 - 0.3 * k), 0, s / 2, s * (0.62 - 0.3 * k), s * 0.38 * (1 - k)); r.addColorStop(0, `rgba(255,255,255,${0.09})`); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, s, s) }
+  }),
+  star: tex((g, s) => { g.translate(s / 2, s / 2); const r = g.createRadialGradient(0, 0, 0, 0, 0, s / 2); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.15, 'rgba(255,255,255,0.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(-s / 2, -s / 2, s, s); g.fillStyle = 'white'; for (const a of [0, Math.PI / 2]) { g.save(); g.rotate(a); g.beginPath(); g.moveTo(0, -s * 0.48); g.quadraticCurveTo(s * 0.03, 0, 0, s * 0.48); g.quadraticCurveTo(-s * 0.03, 0, 0, -s * 0.48); g.fill(); g.restore() } }),
+  flake: tex((g, s) => { g.translate(s / 2, s / 2); g.strokeStyle = 'white'; g.lineCap = 'round'; g.lineWidth = s * 0.05; g.shadowColor = 'white'; g.shadowBlur = s * 0.06; for (let i = 0; i < 6; i++) { g.save(); g.rotate(i * Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -s * 0.42); for (const d of [0.18, 0.3]) { g.moveTo(0, -s * d); g.lineTo(s * 0.1, -s * (d + 0.1)); g.moveTo(0, -s * d); g.lineTo(-s * 0.1, -s * (d + 0.1)) } g.stroke(); g.restore() } }),
+  smoke: tex((g, s) => { for (let i = 0; i < 14; i++) { const x = s / 2 + (hash(i) - 0.5) * s * 0.4, y = s / 2 + (hash(i + 9) - 0.5) * s * 0.4; const r = g.createRadialGradient(x, y, 0, x, y, s * 0.3); r.addColorStop(0, 'rgba(255,255,255,0.18)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, s, s) } }),
+  ring: tex((g, s) => { const r = g.createRadialGradient(s / 2, s / 2, s * 0.3, s / 2, s / 2, s / 2); r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(0.75, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, s, s) }),
+}
+
+// A pool of additive sprites; set(i, pos, size, color, alpha).
+class Sprites {
+  constructor(parent, map, n, blending = THREE.AdditiveBlending) {
+    this.list = []
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.SpriteMaterial({ map, blending, transparent: true, depthWrite: false, color: 0xffffff })
+      const s = new THREE.Sprite(m); s.visible = false; parent.add(s); this.list.push(s)
+    }
+  }
+  set(i, p, size, color, a, rot = 0) {
+    const s = this.list[i]; s.visible = a > 0.003; s.position.copy(p); s.scale.set(size, size, 1)
+    s.material.color.set(color); s.material.opacity = Math.min(1, a); s.material.rotation = rot
+  }
+}
+
+// ── trophy parts ─────────────────────────────────────────────────────────────
+function lathe(pts, mat, seg = 64) {
+  return new THREE.Mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg), mat)
+}
+function extrude(shape, depth, mat, bevel = 0.04) {
+  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 4, curveSegments: 24 })
+  g.center(); return new THREE.Mesh(g, mat)
+}
+function starShape(n, r1, r2) {
+  const s = new THREE.Shape()
+  for (let i = 0; i <= n * 2; i++) { const a = (i / (n * 2)) * TAU + Math.PI / 2; const r = i % 2 ? r2 : r1; const x = Math.cos(a) * r, y = Math.sin(a) * r; i ? s.lineTo(x, y) : s.moveTo(x, y) }
+  return s
+}
+function boltShape() {
+  const p = [[0.12, 0.62], [-0.22, 0.02], [0.0, 0.02], [-0.14, -0.62], [0.24, 0.08], [0.02, 0.08], [0.2, 0.62]]
+  const s = new THREE.Shape(); p.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); return s
+}
+function flameShape() {
+  const s = new THREE.Shape(); s.moveTo(0, -0.45)
+  s.bezierCurveTo(0.42, -0.45, 0.42, 0.0, 0.2, 0.2); s.bezierCurveTo(0.26, 0.05, 0.12, -0.02, 0.1, 0.05)
+  s.bezierCurveTo(0.2, 0.3, 0.05, 0.5, 0.0, 0.7); s.bezierCurveTo(-0.08, 0.45, -0.3, 0.38, -0.2, 0.12)
+  s.bezierCurveTo(-0.28, 0.2, -0.34, 0.08, -0.32, 0.0); s.bezierCurveTo(-0.42, -0.25, -0.25, -0.45, 0, -0.45); return s
+}
+function snowflakeTop(mat) {
+  const g = new THREE.Group()
+  for (let i = 0; i < 6; i++) {
+    const arm = new THREE.Group(); arm.rotation.z = i * Math.PI / 3
+    const main = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.62, 0.08), mat); main.position.y = 0.31; arm.add(main)
+    for (const d of [0.25, 0.42]) for (const sgn of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.2, 0.06), mat); b.position.set(sgn * 0.06, d + 0.06, 0); b.rotation.z = -sgn * 0.8; arm.add(b) }
+    const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.07), mat); tip.position.y = 0.64; arm.add(tip)
+    g.add(arm)
+  }
+  g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.14, 1), mat)); return g
+}
+function hornCrown(mat, gem) {
+  const g = new THREE.Group()
+  g.add(lathe([[0, 0], [0.3, 0], [0.34, 0.08], [0.3, 0.2], [0, 0.2]], mat))
+  for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; const h = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.42, 16), mat); h.position.set(Math.cos(a) * 0.26, 0.36, Math.sin(a) * 0.26); h.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35); g.add(h); const j = new THREE.Mesh(new THREE.OctahedronGeometry(0.05), gem); j.position.set(Math.cos(a) * 0.33, 0.12, Math.sin(a) * 0.33); g.add(j) }
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 32, 16), gem); orb.position.y = 0.33; g.add(orb); return g
+}
+
+// Builds one trophy. look: { metal, enamel, gem, topper, glass? }
+export function makeTrophy(look) {
+  const g = new THREE.Group()
+  const metal = new THREE.MeshStandardMaterial({ color: look.metal, metalness: 1, roughness: look.rough ?? 0.22 })
+  const enamel = new THREE.MeshStandardMaterial({ color: look.enamel, metalness: 0.3, roughness: 0.35, emissive: look.enamelGlow ?? 0x000000, emissiveIntensity: 0.6 })
+  const gem = new THREE.MeshStandardMaterial({ color: look.gem, emissive: look.gem, emissiveIntensity: look.gemGlow ?? 1.6, metalness: 0.2, roughness: 0.1 })
+  const body = look.glass ? new THREE.MeshPhysicalMaterial({ color: look.glass, metalness: 0, roughness: 0.05, transmission: 0.0, transparent: true, opacity: 0.92, emissive: look.glass, emissiveIntensity: 0.25, clearcoat: 1 }) : metal
+  // plinth: dark block, trim, nameplate
+  const plinth = new THREE.Mesh(new RoundedBoxGeometry(1.5, 0.42, 1.5, 4, 0.06), enamel); plinth.position.y = 0.21; g.add(plinth)
+  const trim = new THREE.Mesh(new RoundedBoxGeometry(1.58, 0.08, 1.58, 3, 0.03), metal); trim.position.y = 0.44; g.add(trim)
+  const trim2 = trim.clone(); trim2.position.y = 0.02; g.add(trim2)
+  const plate = new THREE.Mesh(new RoundedBoxGeometry(0.8, 0.18, 0.04, 2, 0.02), metal); plate.position.set(0, 0.22, 0.76); g.add(plate)
+  for (const sx of [-0.6, 0.6]) { const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.07), gem); s.position.set(sx, 0.22, 0.77); g.add(s) }
+  const step = new THREE.Mesh(new RoundedBoxGeometry(1.1, 0.16, 1.1, 3, 0.04), metal); step.position.y = 0.55; g.add(step)
+  // stem + cup (lathe)
+  g.add(lathe([[0, 0.62], [0.42, 0.62], [0.4, 0.7], [0.18, 0.78], [0.12, 0.95], [0.1, 1.15], [0.16, 1.22], [0.1, 1.3], [0.12, 1.42], [0.0, 1.42]], metal))
+  const knot = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.05, 16, 48), gem); knot.rotation.x = Math.PI / 2; knot.position.y = 1.22; g.add(knot)
+  const cupPts = [[0.0, 1.4], [0.22, 1.42], [0.42, 1.55], [0.6, 1.8], [0.68, 2.1], [0.7, 2.35], [0.74, 2.42], [0.7, 2.45], [0.64, 2.38], [0.62, 2.1], [0.55, 1.85], [0.0, 1.62]]
+  const cup = lathe(cupPts, body); g.add(cup)
+  const lip = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.045, 16, 96), metal); lip.rotation.x = Math.PI / 2; lip.position.y = 2.43; g.add(lip)
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.63, 0.04, 12, 96), metal); band.rotation.x = Math.PI / 2; band.position.y = 1.82; g.add(band)
+  // emblem gem on the cup front
+  const em = new THREE.Mesh(new THREE.OctahedronGeometry(0.15), gem); em.scale.set(1, 1.3, 0.5); em.position.set(0, 2.08, 0.68); g.add(em)
+  const emR = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.03, 12, 48), metal); emR.position.set(0, 2.08, 0.66); g.add(emR)
+  // handles
+  for (const s of [-1, 1]) {
+    const h = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.055, 16, 48, Math.PI * 1.25), metal)
+    h.position.set(s * 0.7, 2.05, 0); h.rotation.z = s > 0 ? -Math.PI * 0.62 : Math.PI * 0.38 + Math.PI; g.add(h)
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.07, 20, 12), gem); ball.position.set(s * 1.0, 2.2, 0); g.add(ball)
+  }
+  // topper floating over the cup
+  let top
+  if (look.topper === 'flame') top = extrude(flameShape(), 0.12, gem, 0.03)
+  else if (look.topper === 'bolt') top = extrude(boltShape(), 0.12, gem, 0.03)
+  else if (look.topper === 'star') top = extrude(starShape(5, 0.42, 0.18), 0.14, gem, 0.04)
+  else if (look.topper === 'flake') top = snowflakeTop(gem)
+  else top = hornCrown(metal, gem)
+  top.position.y = look.topper === 'crown' ? 2.6 : 3.0
+  top.scale.setScalar(look.topper === 'crown' ? 1.45 : 0.95)
+  g.add(top)
+  // per-element extras so each silhouette differs
+  if (look.topper === 'flake') {
+    for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + 0.3; const h = 0.35 + hash(i + 2) * 0.55; const c = new THREE.Mesh(new THREE.CylinderGeometry(0, 0.09 + hash(i) * 0.05, h, 6), body); const r = 0.66; c.position.set(Math.cos(a) * r, 0.62 + h / 2 - 0.05, Math.sin(a) * r); c.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35); g.add(c) }
+  } else if (look.topper === 'bolt') {
+    for (const s of [-1, 1]) { const w = new THREE.Shape(); w.moveTo(0, 0); w.quadraticCurveTo(0.35, 0.25, 0.75, 0.55); w.lineTo(0.55, 0.32); w.lineTo(0.7, 0.3); w.lineTo(0.45, 0.12); w.lineTo(0.55, 0.06); w.quadraticCurveTo(0.25, -0.05, 0, -0.12); const m = extrude(w, 0.05, metal, 0.02); m.position.set(s * 0.95, 1.95, 0); m.scale.x = s; g.add(m) }
+  } else if (look.topper === 'star') {
+    for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; const st = extrude(starShape(5, 0.09, 0.04), 0.03, gem, 0.01); st.position.set(Math.cos(a) * 0.58, 1.05 + (i % 2) * 0.1, Math.sin(a) * 0.58); g.add(st) }
+  } else if (look.topper === 'crown') {
+    for (const [x, z] of [[-0.68, -0.68], [0.68, -0.68], [-0.68, 0.68], [0.68, 0.68]]) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.5, 6), metal); sp.position.set(x, 0.7, z); g.add(sp); const o = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 8), gem); o.position.set(x, 0.98, z); g.add(o) }
+  } else {
+    for (const s of [-1, 1]) { const fl = extrude(flameShape(), 0.06, gem, 0.02); fl.scale.setScalar(0.55); fl.position.set(s * 0.78, 0.72, 0.4); g.add(fl) }
+  }
+  g.userData = { top, cup, gem, metal }
+  return g
+}
+
+// ── effects: f(t) updates a trophy's effect objects at time t (0..L, loops) ──
+export const LOOKS = {
+  inferno: { name: 'INFERNO CUP', event: 'Inferno Rush week', metal: 0xffc23a, enamel: 0x3a0a06, enamelGlow: 0x220000, gem: 0xff5a10, topper: 'flame', glow: 0xff6a1a },
+  frost: { name: 'FROSTBITE', event: 'Frostbite Frenzy week', metal: 0xa8d8ff, enamel: 0x0f3150, gem: 0x5fd0ff, glass: 0x4aa8e0, topper: 'flake', glow: 0x7fd8ff, rough: 0.12 },
+  storm: { name: 'STORMCALLER', event: 'Storm Surge week', metal: 0xc9d6ff, enamel: 0x101a46, gem: 0x56b8ff, topper: 'bolt', glow: 0x4aa8ff, rough: 0.15 },
+  cosmic: { name: 'STARFALL', event: 'Starfall Fortune week', metal: 0xffd77a, enamel: 0x1d0a3e, gem: 0xd77bff, glass: 0x5a2aa8, topper: 'star', glow: 0xb56bff },
+  void: { name: 'VOID CROWN', event: 'Monthly Championship', metal: 0x4a3a66, enamel: 0x0b0710, gem: 0xb026ff, glass: 0x1a1024, topper: 'crown', glow: 0x9a2cff, rough: 0.3, gemGlow: 2.4 },
+}
+
+export function addEffects(trophy, kind, tier = 4) {
+  const fx = new THREE.Group(); trophy.add(fx)
+  const up = (n) => Math.round(n * [0, 0.15, 0.35, 0.65, 1][tier])
+  const look = LOOKS[kind]
+  const halo = new Sprites(fx, T.glow, 1); const ring = new Sprites(fx, T.ring, 2)
+  const { top } = trophy.userData
+  const parts = []
+  const P = (map, n, bl) => { const s = new Sprites(fx, map, n, bl); parts.push(s); return s }
+  let f
+  if (kind === 'inferno') {
+    const fire = P(T.flame, up(70)), emb = P(T.star, up(40)), core = P(T.flame, up(16))
+    f = (t) => {
+      fire.list.forEach((_, i) => { const life = L / 3; const p = ((t / life) + hash(i)) % 1; const a = hash(i + 3) * TAU, r = 0.55 * (1 - p) * (0.6 + 0.4 * hash(i + 7)); const pos = V(Math.cos(a) * r + Math.sin(p * 9 + i) * 0.06, 2.4 + p * 1.6 * (0.7 + 0.5 * hash(i + 1)), Math.sin(a) * r); const c = new THREE.Color().lerpColors(new THREE.Color(0xfff0a0), new THREE.Color(0xff2a00), Math.min(1, p * 1.4)); fire.set(i, pos, 0.6 * (1 - p * 0.6), c, (1 - p) * 0.32 * Math.min(1, p * 8)) })
+      core.list.forEach((_, i) => { const p = ((t / (L / 6)) + hash(i + 50)) % 1; core.set(i, V((hash(i) - 0.5) * 0.3, 2.95 + p * 0.5, 0.1), 0.5 * (1 - p), 0xffb040, (1 - p) * 0.3) })
+      emb.list.forEach((_, i) => { const p = ((t / L) * 2 + hash(i + 20)) % 1; const a = hash(i + 30) * TAU + p * TAU; const r = 0.9 + 0.5 * hash(i); emb.set(i, V(Math.cos(a) * r, 0.4 + p * 3.6, Math.sin(a) * r), 0.16 * (1 - p) + 0.05, 0xffa040, (1 - p) * 1.2 * Math.min(1, p * 6)) })
+    }
+  } else if (kind === 'frost') {
+    const flakes = P(T.flake, up(26)), mist = P(T.smoke, up(18)), tw = P(T.star, up(24))
+    f = (t) => {
+      flakes.list.forEach((_, i) => { const p = ((t / L) + hash(i)) % 1; const a = hash(i + 5) * TAU + (t / L) * TAU * (i % 2 ? 1 : -1); const r = 1.1 + 0.4 * hash(i + 8); flakes.set(i, V(Math.cos(a) * r, 3.8 - p * 3.4, Math.sin(a) * r), 0.22 + 0.12 * hash(i + 2), 0xd8f6ff, Math.sin(p * Math.PI) * 0.95, t * 1.2 + i) })
+      mist.list.forEach((_, i) => { const p = ((t / L) + hash(i + 40)) % 1; const a = hash(i) * TAU + p * 1.5; mist.set(i, V(Math.cos(a) * (0.7 + p), 0.15 + p * 0.3, Math.sin(a) * (0.7 + p)), 0.9 + p, 0x8fd8ff, Math.sin(p * Math.PI) * 0.12) })
+      tw.list.forEach((_, i) => { const p = ((t / L) * 3 + hash(i + 60)) % 1; const pos = V((hash(i + 61) - 0.5) * 1.6, 1.4 + hash(i + 62) * 2.2, (hash(i + 63) - 0.5) * 1.6); tw.set(i, pos, 0.3 * Math.sin(p * Math.PI), 0xffffff, Math.sin(p * Math.PI)) })
+    }
+  } else if (kind === 'storm') {
+    const n = up(4)
+    const SEG = 14, PER = 5
+    const boltS = P(T.glow, n * SEG * PER), boltC = P(T.glow, n * SEG * PER)
+    const sparks = P(T.star, up(36)), flash = P(T.glow, n)
+    f = (t, frame) => {
+      for (let b = 0; b < n; b++) {
+        const slot = Math.floor(frame / 3)
+        const on = hash(slot * 7 + b * 13) > 0.4
+        const a1 = hash(slot + b * 5) * TAU
+        const from = V(0, 3.05, 0), to = V(Math.cos(a1) * 1.45, 0.5 + hash(slot * 3 + b) * 1.4, Math.sin(a1) * 1.45)
+        const pts = []
+        for (let k = 0; k <= SEG; k++) { const u = k / SEG; const p = from.clone().lerp(to, u); if (k && k < SEG) { const j = Math.sin(u * Math.PI); p.x += (hash(slot * 31 + b * 17 + k) - 0.5) * 0.5 * j; p.y += (hash(slot * 37 + b * 11 + k) - 0.5) * 0.4 * j; p.z += (hash(slot * 41 + b * 7 + k) - 0.5) * 0.5 * j } pts.push(p) }
+        const fade = on ? 1 - (frame % 3) * 0.25 : 0
+        for (let k = 0; k < SEG; k++) for (let q = 0; q < PER; q++) { const i = (b * SEG + k) * PER + q; const p = pts[k].clone().lerp(pts[k + 1], q / PER); boltS.set(i, p, 0.22, 0x3f8cff, 0.5 * fade); boltC.set(i, p, 0.07, 0xffffff, 1.0 * fade) }
+        flash.set(b, to, 0.8, 0x6fb8ff, 0.55 * fade)
+      }
+      sparks.list.forEach((_, i) => { const p = ((t / L) * 2 + hash(i)) % 1; const a = hash(i + 4) * TAU + p * TAU * 2; const r = 0.95 + 0.25 * Math.sin(p * TAU * 3 + i); sparks.set(i, V(Math.cos(a) * r, 1.0 + hash(i + 9) * 2.4 + Math.sin(p * TAU) * 0.2, Math.sin(a) * r), 0.2, i % 3 ? 0x9fd4ff : 0xffffff, Math.sin(p * Math.PI) * 1.2) })
+    }
+  } else if (kind === 'cosmic') {
+    const rings = []
+    for (let k = 0; k < up(2.4); k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(1.15 + k * 0.18, 0.025, 8, 128), new THREE.MeshBasicMaterial({ color: k ? 0xff8ae0 : 0xa98bff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending })); r.position.y = 2.0; fx.add(r); rings.push(r) }
+    const comets = P(T.star, up(3) * 8), dust = P(T.star, up(50)), neb = P(T.smoke, up(10))
+    f = (t) => {
+      rings.forEach((r, k) => { r.rotation.set(Math.PI / 2 + (k ? -0.5 : 0.45), (t / L) * TAU * (k ? -1 : 1), 0) })
+      const nc = comets.list.length / 8
+      for (let c = 0; c < nc; c++) for (let j = 0; j < 8; j++) { const a = (t / L) * TAU * (c % 2 ? -1 : 1) + c * TAU / nc - j * 0.07 * (c % 2 ? -1 : 1); const tilt = c % 2 ? -0.5 : 0.45; const ring = rings[c % rings.length] ?? rings[0]; const R = 1.15 + (c % 2) * 0.18; let p = V(Math.cos(a) * R, 0, Math.sin(a) * R); p.applyAxisAngle(V(1, 0, 0), tilt); p.y += 2.0; comets.set(c * 8 + j, p, 0.32 * (1 - j / 8), j ? 0xffb8f0 : 0xffffff, (1 - j / 8)) }
+      dust.list.forEach((_, i) => { const p = ((t / L) * 2 + hash(i)) % 1; dust.set(i, V((hash(i + 1) - 0.5) * 3, 0.6 + hash(i + 2) * 3.4, (hash(i + 3) - 0.5) * 3), 0.18 * Math.sin(p * Math.PI), i % 2 ? 0xffe6a0 : 0xd0a0ff, Math.sin(p * Math.PI)) })
+      neb.list.forEach((_, i) => { const a = hash(i) * TAU + (t / L) * TAU * 0.5 * (i % 2 ? 1 : -1); neb.set(i, V(Math.cos(a) * 0.6, 2.1 + (hash(i + 3) - 0.5) * 1.2, Math.sin(a) * 0.6 - 0.9), 1.6, i % 2 ? 0x8a3cff : 0xff4ab0, 0.1, a) })
+    }
+  } else {
+    const wisp = P(T.flame, up(60)), runes = P(T.star, up(6)), shock = P(T.ring, 2)
+    f = (t) => {
+      wisp.list.forEach((_, i) => { const p = ((t / (L / 2)) + hash(i)) % 1; const a = hash(i + 3) * TAU + p * 2; const r = (0.5 + 0.5 * hash(i + 6)) * (1 - p * 0.5) + 0.3; wisp.set(i, V(Math.cos(a) * r, 0.3 + p * 3.6, Math.sin(a) * r), 0.7 * (1 - p * 0.6), new THREE.Color().lerpColors(new THREE.Color(0xd060ff), new THREE.Color(0x3a0080), p), (1 - p) * 0.35 * Math.min(1, p * 6)) })
+      runes.list.forEach((_, i) => { const a = (t / L) * TAU + i * TAU / runes.list.length; runes.set(i, V(Math.cos(a) * 1.25, 2.9 + Math.sin(a * 2) * 0.12, Math.sin(a) * 1.25), 0.4, 0xe0a0ff, 1) })
+      for (let k = 0; k < 2; k++) { const p = ((t / (L / 2)) + k * 0.5) % 1; shock.list[k].material.rotation = 0; shock.set(k, V(0, 0.4, 0), 0.5 + p * 3.6, 0xb040ff, (1 - p) * 0.45) }
+    }
+  }
+  // mythic only: a twin helix of the element's light spiralling up, a light pillar and a ground ring
+  let myth = null
+  if (tier >= 4) {
+    const helix = new Sprites(fx, T.glow, 90), pillar = new Sprites(fx, T.glow, 14), sweep = new Sprites(fx, T.star, 24)
+    const c2 = new THREE.Color(look.glow).lerp(new THREE.Color(0xffffff), 0.45)
+    myth = (t) => {
+      helix.list.forEach((_, i) => { const strand = i % 2; const p = ((t / L) + (i >> 1) / 45) % 1; const a = p * TAU * 2.5 + strand * Math.PI + (t / L) * TAU; const r = 1.35 - p * 0.5; helix.set(i, V(Math.cos(a) * r, 0.2 + p * 3.9, Math.sin(a) * r), 0.28 * (1 - p * 0.5), strand ? look.glow : c2, Math.sin(p * Math.PI) * 0.85) })
+      pillar.list.forEach((_, i) => { const y = 0.3 + i * 0.35; pillar.set(i, V(0, y, -0.9), 1.4 - i * 0.05, look.glow, 0.06 * (0.8 + 0.2 * Math.sin((t / L) * TAU * 3 + i))) })
+      sweep.list.forEach((_, i) => { const a = i / 24 * TAU + (t / L) * TAU * -1; sweep.set(i, V(Math.cos(a) * 1.15, 0.5, Math.sin(a) * 1.15), 0.22 + 0.1 * Math.sin(a * 3 + t * 6), c2, 0.9) })
+    }
+  }
+  // shared: halo behind, slow bob/spin of the topper, base glow ring for gold+
+  return (t, frame) => {
+    const pulse = 0.85 + 0.15 * Math.sin((t / L) * TAU * 2)
+    halo.set(0, V(0, 2.2, -1.2), (2.2 + tier * 0.3) * pulse, look.glow, 0.035 + tier * 0.02)
+    if (tier >= 3) { ring.set(0, V(0, 0.48, 0), 2.2 * pulse, look.glow, 0.22); ring.list[0].material.rotation = 0 } else ring.set(0, V(0, 0, 0), 0, 0, 0)
+    top.rotation.y = (t / L) * TAU * (tier >= 2 ? 1 : 0)
+    top.position.y = (look.topper === 'crown' ? 2.6 : 3.0) + Math.sin((t / L) * TAU) * (tier >= 2 ? 0.07 : 0)
+    if (tier >= 1 && f) f(t, frame)
+    if (myth) myth(t)
+  }
+}
+
+// ── stage ────────────────────────────────────────────────────────────────────
+export function stage(canvas, w, h, { bloom = 0.9, bg = 0x0b1230 } = {}) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, alpha: bg === null })
+  renderer.setSize(w, h, false); renderer.setPixelRatio(1)
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9
+  const scene = new THREE.Scene(); if (bg !== null) scene.background = new THREE.Color(bg)
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.7
+  const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(3, 6, 5); scene.add(key)
+  const rim = new THREE.DirectionalLight(0x88aaff, 1.2); rim.position.set(-4, 3, -4); scene.add(rim)
+  const camera = new THREE.PerspectiveCamera(30, w / h, 0.1, 100)
+  const comp = new EffectComposer(renderer); comp.setSize(w, h)
+  comp.addPass(new RenderPass(scene, camera))
+  comp.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), bloom, 0.4, 0.82))
+  comp.addPass(new OutputPass())
+  return { renderer, scene, camera, comp }
+}
+export { THREE }
+
+// A trophy's look at a grade (1 Bronze, 2 Silver, 3 Gold, 4 Mythic): the lower grades are cast in
+// their metal with dimmer gems; Mythic keeps the element's own.
+const GRADE_METAL = { 1: 0xb8683a, 2: 0xd4dce8, 3: 0xffc23a }
+export function lookFor(kind, grade) {
+  const look = { ...LOOKS[kind] }
+  if (grade < 4) {
+    look.metal = GRADE_METAL[grade]
+    look.rough = 0.24
+    look.gemGlow = 0.6 + grade * 0.3
+    if (grade === 1) look.enamel = 0x2a1a12
+    if (grade === 2) look.enamel = 0x1e2433
+  }
+  return look
+}

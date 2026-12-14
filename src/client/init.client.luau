@@ -92,6 +92,9 @@ require(script.PlaceSounds).start()
 -- Golden Keys hidden round the world (server/GoldenKeys decides when one is found).
 require(script.GoldenKeys).start()
 require(script.Auras).start()
+-- Event trophies and titles over players' heads (server/Events).
+require(script.EventBadges).start()
+require(script.EventDrift).start()
 -- The town's weather and Rave Mode, over what DayNight and the HUD draw.
 require(script.TownWeather).start()
 require(script.Rave).start()

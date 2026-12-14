@@ -698,6 +698,46 @@ do
 	meetDesk:like(7, 2)
 	meetDesk:like(1, 7)
 end
+-- The events' made-up data: Inferno Rush week with 1,240 points, three trophies won. (A
+-- global: this chunk is at Luau's 200-local limit.)
+_G.eventsFake = function(op, arg)
+	local t = math.floor(NOW / 1000)
+	local Defs = emu.require(game:GetService("ReplicatedStorage").Shared.EventDefs)
+	_G.eventsState = _G.eventsState or {
+		now = t,
+		theme = Defs.themeAt(t).id,
+		week = Defs.weekKey(t),
+		weekEnds = Defs.weekStart(t) + Defs.WEEK,
+		month = Defs.monthKey(t),
+		monthEnds = Defs.monthEnd(t),
+		w = { points = 1240, counts = { wins = 7, hubGP = 5, trials = 4, eventWins = 1, bossRaces = 5, winCars = 1 }, paid = { 1, 2, 3, 4 } },
+		m = { points = 3120, counts = { wins = 14, days = 8, weeks2k = 1, bossWins = 1 }, paid = { 1 } },
+		trophies = { { k = "frost", g = 2, at = "2026-11-30", p = 7 }, { k = "starfall", g = 3, at = "2026-12-07", p = 2 }, { k = "void", g = 1, at = "2026-11", p = 42 } },
+		trophy = 2,
+		titles = { "Frostbite", "Stargazer" },
+		champ = nil,
+		title = "Stargazer",
+		reveal = { 2 },
+	}
+	local st = _G.eventsState
+	if op == "events" then
+		return st, nil
+	elseif op == "eventEquip" then
+		st.trophy = arg.trophy
+		st.title = arg.title
+		return st, nil
+	elseif op == "eventSeen" then
+		return true, nil
+	end
+	local names = { "Gabe", "Nova", "Kbergy", "Mila", "Theo", "Rosa", "Kai", "June" }
+	local looks = { { "inferno:4", "Blaze" }, { "frost:3", "Frostbite" }, { "starfall:3", "Stargazer" }, { "void:2", "Crown Chaser" }, { nil, nil }, { "storm:1", "Thunderstruck" }, { nil, nil }, { "inferno:2", nil } }
+	local rows = {}
+	for i, n in names do
+		table.insert(rows, { id = 100 + i, name = n, value = math.floor(3420 * (0.92 ^ (i - 1))), trophy = looks[i][1], title = looks[i][2], here = i == 2 })
+	end
+	local month = arg and arg.period == "month"
+	return { rows = rows, mine = if month then st.m.points else st.w.points, me = { name = "You", trophy = "starfall:3", title = "Stargazer" }, theme = st.theme, ends = if month then st.monthEnds else st.weekEnds, now = t }, nil
+end
 -- Lucky Roll (server/Rolls, in memory): player 1 has 37 rolls and some potions; the first roll
 -- the desk makes lands on a Legendary (for the reveal's picture), the rest are random.
 Emu.rollsDesk = (function()
@@ -885,6 +925,9 @@ local function socialDesk(op, arg)
 				return nil, r
 			end
 			return rateDesk:stars("2026-W42", 1, arg.id), nil
+		elseif op == "events" or op == "eventEquip" or op == "eventBoard" or op == "eventSeen" then
+			-- The weekly and monthly events (Panels/Events, Social/EventBoard): a made-up week.
+			return _G.eventsFake(op, arg)
 		elseif op == "topTowns" then
 			-- As the server's topTowns (server/init): the town's points now, then the boards.
 			local Ratings = emu.require(SSS.Server.Ratings)
@@ -2213,6 +2256,7 @@ do
 			shot("m-juice-beacon", stage, pw, ph)
 			process.exit(0)
 		end
+		emu.require(client.TrophyPic).preview = true
 		-- MENU_LIST=a,b,c: which menus (default Deals, Star Pass, the garage).
 		local list = { "deals", "season", "cars" }
 		if process.env.MENU_LIST then
