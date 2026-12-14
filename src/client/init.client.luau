@@ -57,6 +57,8 @@ require(script.PlaceBanner).start()
 require(script.SideQuests).start()
 -- The secret sewer maze under Meridian's city square and Rat Joe's cistern (client/Sewer, client/RatJoe).
 require(script.Sewer).start()
+-- Frostfall Cavern, the secret ice cave in the mountain pass: built only near it (client/IceCave).
+require(script.IceCave).start()
 require(script.TownSquare).start()
 require(script.GetIn).start()
 require(script.StuntPark).start()

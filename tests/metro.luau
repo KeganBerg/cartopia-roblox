@@ -164,7 +164,16 @@ return function(test)
 			local du, dv = nearest(Metro.U_LINES, u), nearest(Metro.V_LINES, v)
 			-- (Its distance from the middle of the street it stands by: the nearer one.)
 			local d = math.min(du, dv)
-			if p.name == "car" then
+			local inGarage = false
+			for _, g in Metro.garages() do
+				if math.abs(u - g[1]) < g[3] / 2 and math.abs(v - g[2]) < g[4] / 2 then
+					inGarage = true
+				end
+			end
+			if p.name == "car" and inGarage then
+				-- (Parked on a car park's deck: shared/Garage.)
+				assert(p.y >= Metro.Y + 0.5, "a car in the garage's floor")
+			elseif p.name == "car" then
 				cars += 1
 				-- In the parking strip, clear of the traffic lane (5.5 from the middle) and the kerb.
 				assert(d >= 8.5 and d <= 13.5, `a parked car {d} from the street's middle`)

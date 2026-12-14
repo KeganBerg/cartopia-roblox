@@ -24,15 +24,22 @@ local Sewer = (
 		else (require :: any)("./Sewer")
 ) :: any
 
+local IceCave = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("IceCave"))
+		else (require :: any)("./IceCave")
+) :: any
+
 local SideQuests = {}
 
 SideQuests.PAY = { coins = 600, coinsPerLevel = 200, secretBucks = 15 }
 SideQuests.REACH = 16 -- studs from a spot (across the ground) that count as reaching it
 SideQuests.DONE = 99 -- the step a finished quest is on
 
--- band: for a spot above or below another place (the sewer under Meridian), the heights the
--- player's middle (HumanoidRootPart) must be between to count as there.
-export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string? }
+-- band: for a spot above or below another place (the sewer under Meridian, the ice cave in the pass), the
+-- heights the player's middle (HumanoidRootPart) must be between to count as there.
+-- needs: a flag the server must have set for the player first (e.g. "IceVault": the ice cave's vault is open).
+export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string?, needs: string? }
 export type Quest = {
 	id: string,
 	name: string,
@@ -41,6 +48,7 @@ export type Quest = {
 	steps: { Step },
 	finish: string, -- said when it's done
 	title: string?, -- a secret one's title
+	pay: { coins: number, coinsPerLevel: number, bucks: number? }?, -- its own reward (Kegan's), not PAY
 }
 
 local function ground(x: number, z: number): number
@@ -314,6 +322,26 @@ local function build(): { Quest }
 			title = "Sewer King",
 		})
 	end
+	-- Secret: Frostfall Cavern (shared/IceCave). The frozen falls at the top of the mountain pass,
+	-- then the chest in the Frozen Vault, once its ice wall is broken (the crystal puzzle).
+	-- Kegan, 2026-12-14: easier to find than the sewer, so a smaller prize (400 + 150 a level,
+	-- 10 gems) and the Ice Breaker title.
+	do
+		local e = IceCave.ENTRANCE
+		local c = IceCave.CHEST
+		table.insert(quests, {
+			id = "icecave",
+			name = "Frostfall Cavern",
+			secret = true,
+			steps = {
+				{ x = e.x, y = e.y, z = e.z + 10, text = "A waterfall frozen solid... and cold air breathing out from behind it. Step through the ice!" },
+				{ x = c.x, y = c.y, z = c.z, band = { c.y - 4, c.y + 16 }, needs = "IceVault", text = "The ice wall shatters! A car frozen in ice, and a chest of coins and gems. It's yours." },
+			},
+			finish = "Secret Side Quest found!",
+			title = "Ice Breaker",
+			pay = { coins = 400, coinsPerLevel = 150, bucks = 10 },
+		})
+	end
 	return quests
 end
 
@@ -325,6 +353,10 @@ end
 
 -- What a quest pays at a level.
 function SideQuests.reward(q: Quest, level: number): { coins: number, bucks: number? }
+	local own = q.pay
+	if own then
+		return { coins = own.coins + own.coinsPerLevel * math.max(1, math.floor(level)), bucks = own.bucks }
+	end
 	return {
 		coins = SideQuests.PAY.coins + SideQuests.PAY.coinsPerLevel * math.max(1, math.floor(level)),
 		bucks = if q.secret then SideQuests.PAY.secretBucks else nil,
@@ -336,12 +368,16 @@ local function near(x: number, z: number, px: number, pz: number): boolean
 end
 
 -- Whether a player at (px, py, pz) is at step s (py: their middle's height; a step with a band
--- needs it, so the spot under the street can't be reached from the street over it, or back).
-local function at(s: Step, px: number, pz: number, py: number?): boolean
+-- needs it, so the spot under the street can't be reached from the street over it, or back; a step
+-- that needs a flag needs it in flags).
+local function at(s: Step, px: number, pz: number, py: number?, flags: { [string]: boolean }?): boolean
 	if s.band then
 		if py == nil or py < s.band[1] or py > s.band[2] then
 			return false
 		end
+	end
+	if s.needs and not (flags and flags[s.needs]) then
+		return false
 	end
 	return near(s.x, s.z, px, pz)
 end
@@ -350,8 +386,9 @@ SideQuests.at = at
 -- One move: a player at (x, z) (their middle at height y) with progress (quest id -> step: 0 not begun, 1..n reaching step n,
 -- n + 1 heading back to the giver, DONE finished). Returns what changed: a list of
 -- { id, step (the new step), event ("start" | "step" | "back" | "finish") }. Doesn't change progress.
+-- y (the player's middle's height) and flags (set by the server) only matter for banded or flagged steps.
 export type Change = { id: string, step: number, event: string }
-function SideQuests.move(progress: { [string]: number }, x: number, z: number, y: number?): { Change }
+function SideQuests.move(progress: { [string]: number }, x: number, z: number, y: number?, flags: { [string]: boolean }?): { Change }
 	local out: { Change } = {}
 	for _, q in SideQuests.LIST do
 		local step = progress[q.id] or 0
@@ -362,13 +399,13 @@ function SideQuests.move(progress: { [string]: number }, x: number, z: number, y
 		if step == 0 then
 			if q.giver and near(q.giver.x, q.giver.z, x, z) then
 				table.insert(out, { id = q.id, step = 1, event = "start" })
-			elseif not q.giver and at(q.steps[1], x, z, y) then
+			elseif not q.giver and at(q.steps[1], x, z, y, flags) then
 				-- A secret one starts at its first clue, already reached.
 				table.insert(out, { id = q.id, step = if n == 1 then SideQuests.DONE else 2, event = if n == 1 then "finish" else "step" })
 			end
 		elseif step <= n then
 			local s = q.steps[step]
-			if at(s, x, z, y) then
+			if at(s, x, z, y, flags) then
 				if step < n then
 					table.insert(out, { id = q.id, step = step + 1, event = "step" })
 				elseif q.giver then

@@ -118,6 +118,7 @@ local Rolls = require(script.Rolls)
 local BossClaims = require(script.BossClaims)
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local Trades = require(script.Trades)
+local IceCave = require(script.IceCave)
 local Boosts = require(script.Boosts)
 local BoostShop = require(ReplicatedStorage.Shared.BoostShop)
 local GemShop = require(ReplicatedStorage.Shared.GemShop)
@@ -513,6 +514,8 @@ prefsRemote.Parent = remotes
 Rave.start(remotes)
 -- Live events (night, day, rave, weather, banner) the owner starts from the admin panel, in every server.
 local live = LiveEvents.roblox()
+-- Frostfall Cavern's crystal puzzle (server/IceCave, shared/IceCave).
+IceCave.start(remotes)
 remotes.Parent = ReplicatedStorage
 Prefs.start(DataStoreService:GetDataStore("Prefs_v1"), prefsRemote, Players)
 GetIn.start(towns)
@@ -2491,7 +2494,8 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 -- Side Quests out in the farmland and Downtown Highvale (server/SideQuests, shared/SideQuests):
--- each pays once, Kegan's chest-sized reward (600 coins + 200 a level; a secret one 15 gems too).
+-- each pays once, Kegan's chest-sized reward (600 coins + 200 a level; a secret one 15 gems too;
+-- Frostfall Cavern its own smaller one, shared/SideQuests).
 do
 	local list = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SideQuests")) :: any
 	SideQuests.start(function(userId: number, quest: any): boolean
@@ -3268,6 +3272,36 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				at = CFrame.lookAt(Vector3.new(0, 5, 110), Vector3.new(0, 5, 0))
 			end
 			character:PivotTo(at)
+			return true, nil
+		elseif op == "subway" and type(arg) == "number" then
+			-- Meridian Metro (client/Popups/Subway): from a station's way in to another station,
+			-- coming up on the path in front of it, on foot.
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local list = (require(ReplicatedStorage.Shared:WaitForChild("Metro")) :: any).stations()
+			local to = list[math.floor(arg)]
+			if not root or not to then
+				return nil, "no such station"
+			end
+			local here = false
+			for _, st in list do
+				if Vector2.new(root.Position.X - st.x, root.Position.Z - st.z).Magnitude < 30 then
+					here = true
+				end
+			end
+			if not here then
+				return nil, "not at a station"
+			end
+			local t = os.clock()
+			local last = player:GetAttribute("SubwayAt") :: number?
+			if last and t - last < 3 then
+				return nil, "too soon"
+			end
+			player:SetAttribute("SubwayAt", t)
+			Drive.set(player, false)
+			local at = Vector3.new(to.exitX, to.exitY + 3, to.exitZ)
+			local body = character :: Model
+			body:PivotTo(CFrame.new(at) * CFrame.Angles(0, to.exitYaw, 0))
 			return true, nil
 		elseif op == "place" and type(arg) == "string" and #arg <= 32 then
 			-- To one of the places out past the towns (Warp menu's Places, shared/Places): in their
