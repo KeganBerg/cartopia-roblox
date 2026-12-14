@@ -15,6 +15,10 @@ type Piece = { [string]: any }
 
 Interiors.HEIGHT = 15.6 -- floor to ceiling (the tower's body starts over it)
 Interiors.DEPTH = 30 -- from the glass to the back wall
+-- The shop window's lamps (Interiors.unit): this high, reaching this far (under the roof over the
+-- street floor at about 16).
+Interiors.FRONT_Y = 4.5
+Interiors.FRONT_REACH = 11
 
 -- Every kind, its sign, awning colour, floor and walls.
 -- (label: the sign over the door; floor/wall: the inside's finish.)
@@ -1893,6 +1897,15 @@ function Interiors.unit(kind: string, W: number, seed: number): { Piece }
 	-- One warm light to fill the room, shining down from the whole ceiling (client/Interiors: a
 	-- SurfaceLight under it, so none goes up through the roof).
 	kit.out[#kit.out].light = { range = math.min(36, math.max(W, D) * 0.9), brightness = 1.2, colour = "#ffe7c2" }
+	-- And low lamps just inside the window, one about every 16 studs across: their warm glow lights
+	-- the shop's front, its glass and sign and the sidewalk outside after dark, but stops (FRONT_REACH)
+	-- well short of the roof over the street floor.
+	local fronts = {}
+	local nf = math.max(1, math.floor(W / 16 + 0.5))
+	for i = 0, nf - 1 do
+		table.insert(fronts, -W / 2 + (i + 0.5) * W / nf)
+	end
+	kit.out[#kit.out].light.front = { a = fronts, y = Interiors.FRONT_Y, b = 3, range = Interiors.FRONT_REACH, brightness = 1.1 }
 	local lights = math.max(1, math.floor(W / 14))
 	for i = 0, lights - 1 do
 		kit:box("CeilingLight", -W / 2 + (i + 0.5) * W / lights, H - 0.5, D / 2, 3, 0.2, D - 8, "#fff8e1", "Neon")

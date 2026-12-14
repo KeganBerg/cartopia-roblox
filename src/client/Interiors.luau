@@ -100,6 +100,23 @@ local function make(p: any, frame: CFrame): BasePart
 		l.Color = Color3.fromHex(p.light.colour)
 		l.Shadows = false
 		l.Parent = part
+		-- The window's lamps (shared/Interiors.unit): they light the shop's front, glass, sign and the
+		-- sidewalk, and reach no higher than the street floor's roof.
+		local front = p.light.front
+		if front then
+			for _, a in front.a do
+				local at = Instance.new("Attachment")
+				at.Name = "WindowLamp"
+				at.Position = part.CFrame:PointToObjectSpace((frame * CFrame.new(a, front.y, front.b)).Position)
+				local pl = Instance.new("PointLight")
+				pl.Range = front.range
+				pl.Brightness = front.brightness
+				pl.Color = Color3.fromHex(p.light.colour)
+				pl.Shadows = false
+				pl.Parent = at
+				at.Parent = part
+			end
+		end
 	end
 	return part
 end
