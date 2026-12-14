@@ -5869,6 +5869,26 @@ do
 			g.Parent = nil
 		end
 	end
+	-- While a new player picks a plot (NeedsPlot), none of the HUD shows over Pick Your Spot;
+	-- it all comes back once the town is built.
+	do
+		player:SetAttribute("NeedsPlot", true)
+		signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+		Emu.resumeWaits()
+		print(`picking a plot: HUD {if hud.root.Visible then "SHOWN" else "hidden"}`)
+		if hud.root.Visible then
+			bad += 1
+			print("[tutorial] the HUD shows over the plot picker")
+		end
+		player:SetAttribute("NeedsPlot", false)
+		signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+		Emu.resumeWaits()
+		print(`town built: HUD {if hud.root.Visible then "shown" else "HIDDEN"}`)
+		if not hud.root.Visible then
+			bad += 1
+			print("[tutorial] the HUD didn't come back after the plot was built")
+		end
+	end
 	-- A new account's saved settings, as server/Prefs sets them on join (the welcome splash waits
 	-- for them, so it never decides on an empty tips list).
 	player:SetAttribute("UiPrefs", serde.encode("json", { graphics = "auto", fps = false, flashHide = false, askLeave = true, askSell = true, tips = {} }))

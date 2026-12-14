@@ -134,7 +134,9 @@ waitFor(function()
 	if total and done and total > 0 then
 		screen:set(LABEL, 0.05 + 0.4 * done / total)
 	end
-	return workspace:GetAttribute("ShapesReady") == true or player:GetAttribute("NeedsPlot") == true
+	-- (A new player waits for them too: the plot picker flies over the 3D world, and without its
+	-- shapes it was bare flat plates.)
+	return workspace:GetAttribute("ShapesReady") == true
 end)
 
 stepDone("shapes")
@@ -172,7 +174,15 @@ stepDone("drawn")
 -- 4. Its parts streamed in round its middle, and the countryside round it.
 screen:set(LABEL, 0.5)
 local town = myTown()
-local origin = if town then town:GetAttribute("Origin") :: Vector3? elseif picking then Vector3.zero else nil
+-- (Picking: round the plot the picker opens on, once it has picked one, else the hub.)
+if picking then
+	local peekWait = os.clock()
+	waitFor(function()
+		return player:GetAttribute("PeekAt") ~= nil or os.clock() - peekWait > 6
+	end)
+end
+local peek = player:GetAttribute("PeekAt")
+local origin = if town then town:GetAttribute("Origin") :: Vector3? elseif picking then (if typeof(peek) == "Vector3" then peek else Vector3.zero) else nil
 if origin and workspace.StreamingEnabled then
 	pcall(player.RequestStreamAroundAsync, player, origin, math.max(1, math.min(10, timeLeft())))
 end
