@@ -97,10 +97,26 @@ function Storefront.floor(out: { Piece }, l: Lot, floor: number, wall: string, b
 	if u1 - u0 > 1 and v1 - v0 > 1 then
 		table.insert(out, { n = "Core", s = "Block", u = (u0 + u1) / 2, y = mid, v = (v0 + v1) / 2, w = u1 - u0, h = H, d = v1 - v0, c = wall, lod = "near", solid = true })
 	end
-	-- Solid corners where two shop runs meet.
+	-- Where two shop runs meet, a corner block dressed as a lit display window on both streets:
+	-- glass over a warm-lit display, a pillar at the corner, the fascia carried round it.
 	for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
 		if onStreet(l, c[1], 0) and onStreet(l, 0, c[2]) then
-			table.insert(out, { n = "Corner", s = "Block", u = c[1] * (w / 2 - D / 2), y = mid, v = c[2] * (d / 2 - D / 2), w = D, h = H, d = D, c = wall, lod = "near", solid = true })
+			local cu, cv = c[1] * (w / 2 - D / 2), c[2] * (d / 2 - D / 2)
+			table.insert(out, { n = "Corner", s = "Block", u = cu - c[1] * 0.6, y = mid, v = cv - c[2] * 0.6, w = D - 1.2, h = H, d = D - 1.2, c = wall, lod = "near", solid = true })
+			local pane = D - 3
+			-- (The face on the u side, then the one on the v side.)
+			for _, side in { { c[1], 0 }, { 0, c[2] } } do
+				local alongU = side[2] ~= 0
+				local fu = if alongU then cu - c[1] * 0.9 else c[1] * (w / 2 - 0.15)
+				local fv = if alongU then c[2] * (d / 2 - 0.15) else cv - c[2] * 0.9
+				local iu = if alongU then fu else fu - side[1] * 0.5
+				local iv = if alongU then fv - side[2] * 0.5 else fv
+				table.insert(out, { n = "Display", s = "Block", u = iu, y = floor + TOP / 2, v = iv, w = if alongU then pane else 0.3, h = TOP - 0.6, d = if alongU then 0.3 else pane, c = "#ffe2b0", m = "Neon", t = 0.35, lod = "near" })
+				table.insert(out, { n = "Glass", s = "Block", u = fu, y = floor + TOP / 2, v = fv, w = if alongU then pane else 0.3, h = TOP, d = if alongU then 0.3 else pane, c = GLASS, m = "Glass", t = 0.55, lod = "near", solid = true })
+				table.insert(out, { n = "Fascia", s = "Block", u = fu, y = floor + TOP + (H - TOP) / 2, v = fv, w = if alongU then D else 0.8, h = H - TOP, d = if alongU then 0.8 else D, c = wall, lod = "near", solid = true })
+				table.insert(out, { n = "Sill", s = "Block", u = fu, y = floor + 0.4, v = fv, w = if alongU then pane else 0.9, h = 0.8, d = if alongU then 0.9 else pane, c = wall, lod = "near", solid = true })
+			end
+			table.insert(out, { n = "Pillar", s = "Block", u = c[1] * (w / 2 - 0.8), y = mid, v = c[2] * (d / 2 - 0.8), w = 1.6, h = H, d = 1.6, c = wall, lod = "near", solid = true })
 		end
 	end
 	-- A run too short for shops is solid wall too (Storefront.units skips it).
