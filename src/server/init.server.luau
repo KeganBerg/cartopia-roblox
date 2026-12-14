@@ -118,6 +118,7 @@ local Rolls = require(script.Rolls)
 local BossClaims = require(script.BossClaims)
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local Trades = require(script.Trades)
+local IceCave = require(script.IceCave)
 local Boosts = require(script.Boosts)
 local BoostShop = require(ReplicatedStorage.Shared.BoostShop)
 local GemShop = require(ReplicatedStorage.Shared.GemShop)
@@ -513,6 +514,8 @@ prefsRemote.Parent = remotes
 Rave.start(remotes)
 -- Live events (night, day, rave, weather, banner) the owner starts from the admin panel, in every server.
 local live = LiveEvents.roblox()
+-- Frostfall Cavern's crystal puzzle (server/IceCave, shared/IceCave).
+IceCave.start(remotes)
 remotes.Parent = ReplicatedStorage
 Prefs.start(DataStoreService:GetDataStore("Prefs_v1"), prefsRemote, Players)
 GetIn.start(towns)
@@ -2480,7 +2483,8 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 -- Side Quests out in the farmland and Downtown Highvale (server/SideQuests, shared/SideQuests):
--- each pays once, Kegan's chest-sized reward (600 coins + 200 a level; a secret one 15 gems too).
+-- each pays once, Kegan's chest-sized reward (600 coins + 200 a level; a secret one 15 gems too;
+-- Frostfall Cavern its own smaller one, shared/SideQuests).
 do
 	local list = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SideQuests")) :: any
 	SideQuests.start(function(userId: number, quest: any): boolean
