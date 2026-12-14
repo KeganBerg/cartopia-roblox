@@ -89,6 +89,8 @@ require(script.HubEvents).start()
 require(script.HubSounds).start()
 -- The city's streets, the Raceway's stands, the farm animals and the places under the world (client/PlaceSounds).
 require(script.PlaceSounds).start()
+-- Your car's engine, gears, tyres and drift while you drive (client/EngineSound).
+require(script.EngineSound).start()
 -- Golden Keys hidden round the world (server/GoldenKeys decides when one is found).
 require(script.GoldenKeys).start()
 require(script.Auras).start()

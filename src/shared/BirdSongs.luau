@@ -9,7 +9,8 @@
 -- share of Ambience's mix), and so does dusk.
 --
 -- rms is each recording's measured loudness (dBFS); a season's target is how loud its birds sit
--- under the town (the old synthesised chirps were about -28 dBFS against a -24.5 dBFS bed).
+-- under the town (the old synthesised chirps were about -28 dBFS against a -24.5 dBFS bed). Kegan
+-- (2026-12-14): a little softer, so each season sits 3 dB under where it first was.
 
 local BirdSongs = {}
 
@@ -17,7 +18,7 @@ export type Clip = { id: number, rms: number, name: string }
 
 BirdSongs.DAY = {
 	spring = {
-		target = -29,
+		target = -32,
 		clips = {
 			{ id = 9112742473, rms = -48.2, name = "Asylum Birds 1" },
 			{ id = 9116969480, rms = -43.9, name = "Morning Birds 1" },
@@ -25,7 +26,7 @@ BirdSongs.DAY = {
 		},
 	},
 	summer = {
-		target = -30,
+		target = -33,
 		clips = {
 			{ id = 9112742474, rms = -49.2, name = "Asylum Birds 2" },
 			{ id = 9116969481, rms = -43.2, name = "Morning Birds 5" },
@@ -33,7 +34,7 @@ BirdSongs.DAY = {
 		},
 	},
 	fall = {
-		target = -32,
+		target = -35,
 		clips = {
 			{ id = 9112832297, rms = -46.1, name = "Mountain Birds 2" },
 			{ id = 9119383484, rms = -51.1, name = "Sonoma Birds 4" },
@@ -41,7 +42,7 @@ BirdSongs.DAY = {
 		},
 	},
 	winter = {
-		target = -34,
+		target = -37,
 		clips = {
 			{ id = 9112832288, rms = -47.3, name = "Mountain Birds 1" },
 			{ id = 9119383380, rms = -52.2, name = "Sonoma Birds 3" },
@@ -51,7 +52,7 @@ BirdSongs.DAY = {
 
 -- Owls by night, every season: one call every MIN..MAX seconds.
 BirdSongs.OWLS = {
-	target = -38,
+	target = -41,
 	gap = { min = 30, max = 80 },
 	clips = {
 		{ id = 9117181540, rms = -31.8, name = "Owl Hooting 1" },

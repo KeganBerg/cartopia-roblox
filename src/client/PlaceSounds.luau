@@ -67,6 +67,12 @@ function PlaceSounds.cover(): number
 	return cover
 end
 
+-- How much of a city is round you right now (0..1).
+local cityNow = 0
+function PlaceSounds.city(): number
+	return cityNow
+end
+
 local function where(): Vector3?
 	local me = Players.LocalPlayer
 	local character = me and me.Character
@@ -353,7 +359,7 @@ function PlaceSounds.start()
 	end)
 	pcall(function()
 		local Ambience = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Ambience")) :: any
-		Ambience.setCover(PlaceSounds.cover)
+		Ambience.setCover(PlaceSounds.cover, PlaceSounds.city)
 	end)
 	local slow = 0
 	local yardShare = 0
@@ -398,10 +404,14 @@ function PlaceSounds.start()
 
 		-- The city.
 		local city = P.cityAt(p.X, p.Z)
+		cityNow = city * outdoor
 		local mix = P.cityMix(clock.nightAmount(clock.dayPhase()))
 		drive("cityDay", street * city * mix.day, dt)
 		drive("cityNight", street * city * mix.night, dt)
 		drive("cityCrowd", street * city * mix.crowd, dt)
+		if tick("pigeons", dt, street * city * mix.day) then
+			PlaceSounds.call("pigeons", around(p, 45), street)
+		end
 		if tick("horn", dt, street * city) then
 			local at = hornFrom(p)
 			if at then

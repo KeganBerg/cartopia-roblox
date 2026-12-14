@@ -48,15 +48,16 @@ end
 PlaceSounds.BEDS = {
 	-- The city's streets by day: traffic going by a block or two off.
 	cityDay = {
-		target = -34,
+		target = -31,
 		clips = {
 			{ id = 9112759095, rms = -35.9, name = "City Day Ambience 3" },
 			{ id = 9112887850, rms = -35.5, name = "Traffic Ca 1" },
+			{ id = 9112891623, rms = -30.5, name = "Urban Traffic 2 (distant horns)" },
 		},
 	},
 	-- ... and by night: fewer cars, the hum of the place.
 	cityNight = {
-		target = -37,
+		target = -34,
 		clips = {
 			{ id = 9112819963, rms = -37.6, name = "Las Vegas Night Traffic 1" },
 			{ id = 9112819974, rms = -38.9, name = "Las Vegas Night Traffic 2" },
@@ -64,10 +65,11 @@ PlaceSounds.BEDS = {
 	},
 	-- People on the sidewalks talking as they pass (by day; a few at night).
 	cityCrowd = {
-		target = -38,
+		target = -35,
 		clips = {
 			{ id = 9112821092, rms = -32.1, name = "Las Vegas Shopping Mall 2" },
 			{ id = 9112841064, rms = -32.9, name = "Outdoor Walla 2" },
+			{ id = 9112879448, rms = -31.5, name = "Street Crowd 2 (footsteps, heels)" },
 		},
 	},
 	-- The Raceway's stands: a crowd that swells while a race is on.
@@ -115,12 +117,21 @@ PlaceSounds.BEDS = {
 PlaceSounds.CALLS = {
 	-- From a city car near you, now and then.
 	horn = {
-		target = -39,
-		gap = { min = 10, max = 28 },
+		target = -37,
+		gap = { min = 7, max = 20 },
 		clips = {
 			{ id = 9120382911, rms = -24.8, name = "Vehicle Horn 4" },
 			{ id = 9120382947, rms = -25.2, name = "Vehicle Horn 5" },
 			{ id = 9114402619, rms = -22.7, name = "Car Dual Horn 9" },
+		},
+	},
+	-- Pigeons taking off somewhere along the street, by day.
+	pigeons = {
+		target = -43,
+		gap = { min = 25, max = 60 },
+		spread = 45,
+		clips = {
+			{ id = 9125739365, rms = -47.0, name = "Pigeon Wing Flaps Fly Away" },
 		},
 	},
 	-- A cheer from the stands as a race starts and while it runs.

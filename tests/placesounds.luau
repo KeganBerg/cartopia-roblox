@@ -18,7 +18,7 @@ return function(test)
 				assert(g > 0 and g <= 10, `{name} {clip.name} gain {g}`)
 			end
 			-- Beds sit soft under the town's own bed (-24.5 dBFS): background, never the focus.
-			assert(bed.target <= -32 and bed.target >= -42, `{name} target {bed.target}`)
+			assert(bed.target <= -30 and bed.target >= -42, `{name} target {bed.target}`)
 		end
 		for name, call in PlaceSounds.CALLS do
 			assert(#call.clips >= 1, `{name} has a recording`)
