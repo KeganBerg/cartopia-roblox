@@ -370,8 +370,7 @@ local function onEvent(e: any)
 		if laps and laps > 1 then
 			-- The raceway's lap, every 5th point of its centreline (a loop, ending at the line).
 			local outline = {}
-			for i = 1, #Raceway.PATH, 5 do
-				local p = Raceway.PATH[i]
+			for _, p in Raceway.outline(5) do
 				table.insert(outline, Vector3.new(p[1], 0, p[2]))
 			end
 			table.insert(outline, outline[1])

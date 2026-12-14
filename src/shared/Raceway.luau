@@ -1,23 +1,30 @@
 --!strict
--- The Cartopia Raceway: a real racing circuit in the farmland's +x/+z corner, outside the Farm
--- Loop (downtown Highvale has the opposite corner). The Hub Grand Prix is held here, and anyone
--- can drive free laps at any time.
+-- The Cartopia Raceway: a walled racing circuit in downtown Meridian City (shared/Metro), on the
+-- twelve blocks right of the main avenue behind the city square, the tallest towers rising over
+-- its far end. The Hub Grand Prix is held here, and anyone can drive free laps at any time.
 --
---   - The lap: a long main straight (driven +z along x = 6110, the infield on its right), a
---     fast sweeping first corner, a tight left over the top, esses through the middle, a back
---     straight and a hairpin onto the bottom straight. 40 studs of asphalt, white edge lines,
---     red and white kerbs on every corner, gravel traps outside them.
+--   - The lap: a long main straight (the infield on its right), a fast sweeping first corner, a
+--     tight left over the top, esses through the middle, a back straight and a hairpin onto the
+--     bottom straight. 40 studs of asphalt, white edge lines, red and white kerbs on every
+--     corner, gravel traps outside them.
 --   - The pit lane, on the main straight's infield side, with ten garages and the control tower
---     behind it; the main grandstand across the track, smaller stands round the corners.
---   - The car park and the way in, off the Farm Loop on the south side.
+--     behind it; the main grandstand across the track, its back on the main avenue; smaller
+--     stands round the corners; the paddock (team transporters, the podium) in the infield.
+--   - A stadium wall all round on the city's sidewalks, with the way in off the street at the
+--     far end, onto the bottom straight.
 --
--- Plain arithmetic (no Roblox calls), so shared/Landscape (the level ground under it), the tests
--- and the preview tools can use it; client/Raceway draws it and server/Raceway runs its laps.
+-- The layout is worked out in the raceway's own flat frame ("track space": x across, z along the
+-- main straight, as it was first drawn), and placed in the city by FRAME: turned to the city's
+-- grid and lifted to its streets. Everything that meets the world (cars, the camera, the grid and
+-- the travel spots) goes through toWorld / toLocal.
+--
+-- Plain arithmetic (no Roblox calls), so shared/Metro (the blocks it takes), the tests and the
+-- preview tools can use it; client/Raceway draws it and server/Raceway runs its laps.
 
 local Raceway = {}
 
 Raceway.NAME = "Cartopia Raceway"
-Raceway.GROUND = 1 -- the levelled ground's top (Terrain), where cars drive
+Raceway.GROUND = 1 -- the arena's floor (track space), where cars drive
 Raceway.TOP = Raceway.GROUND + 0.2 -- the painted surface's top (asphalt, lines, kerbs: parts)
 Raceway.HALF = 20 -- half the asphalt's width
 Raceway.LINE = 1.2 -- the white edge lines, just outside the asphalt
@@ -27,6 +34,71 @@ Raceway.GRAVEL = 46 -- gravel traps reach this far from the middle, outside the 
 Raceway.BARRIER = 52 -- tyre walls and barriers stand this far from the middle at corners
 Raceway.BARRIER_STRAIGHT = 32 -- ... and along the straights
 Raceway.LAPS = 3 -- a Grand Prix's laps
+
+-- ---------------------------------------------------------------------------------------------
+-- Where it stands: in Meridian City (shared/Metro), on blocks I0..I1 across (between its street
+-- lines U_LINES[I0] and U_LINES[I1 + 1]) by J0..J1 along. Metro gives these blocks up (no
+-- buildings, the streets between them closed) and checks that ARENA agrees with its grid.
+Raceway.CITY = {
+	yaw = -3 * math.pi / 4, -- Metro.YAW
+	y = 21, -- Metro.Y: the streets' top
+	I0 = 10,
+	I1 = 12,
+	J0 = 2,
+	J1 = 5,
+}
+-- The arena in the city's own (u, v), from street middle to street middle.
+Raceway.ARENA = { u0 = 0, u1 = 1140, v0 = 9800, v1 = 11320 }
+Raceway.SIDEWALK = 27 -- the street middle to the arena's wall (the city's sidewalk: kerb, bricks, paving)
+Raceway.WALL = 2.4 -- the stadium wall's thickness, inside that
+
+-- Track space to city: turned half round about this point of the layout, which lands on the
+-- arena's middle (so the main straight runs toward the city square and the grandstand's back is
+-- on the main avenue).
+local ORIGIN = { x = 5772, z = 5512 }
+Raceway.ORIGIN = ORIGIN
+local MID_U = (Raceway.ARENA.u0 + Raceway.ARENA.u1) / 2
+local MID_V = (Raceway.ARENA.v0 + Raceway.ARENA.v1) / 2
+local CY, SY = math.cos(Raceway.CITY.yaw), math.sin(Raceway.CITY.yaw)
+
+-- City (u, v) from track space, and back.
+function Raceway.toCity(x: number, z: number): (number, number)
+	return MID_U - (x - ORIGIN.x), MID_V - (z - ORIGIN.z)
+end
+function Raceway.fromCity(u: number, v: number): (number, number)
+	return ORIGIN.x + (MID_U - u), ORIGIN.z + (MID_V - v)
+end
+-- World (x, z) from track space, and back (Metro.toWorld / toCity with the half turn).
+function Raceway.toWorld(x: number, z: number): (number, number)
+	local u, v = Raceway.toCity(x, z)
+	return u * CY + v * SY, -u * SY + v * CY
+end
+function Raceway.toLocal(x: number, z: number): (number, number)
+	local u, v = x * CY - z * SY, x * SY + z * CY
+	return Raceway.fromCity(u, v)
+end
+-- A heading (dx, dz) in track space as a world heading.
+function Raceway.turnToWorld(dx: number, dz: number): (number, number)
+	local u, v = -dx, -dz
+	return u * CY + v * SY, -u * SY + v * CY
+end
+-- The turn about the vertical that takes track space into the world (as CFrame.Angles' y):
+-- the city's yaw and a half turn.
+Raceway.YAW = Raceway.CITY.yaw + math.pi
+-- Track space's y = 0 in the world: its floor (GROUND) lies 0.2 over the city's streets, so the
+-- painted track (TOP) is 0.2 over that, as it is over any ground.
+Raceway.LIFT = Raceway.CITY.y + 0.2 - Raceway.GROUND
+-- The world height of a height in track space.
+function Raceway.worldY(y: number): number
+	return y + Raceway.LIFT
+end
+Raceway.FLOOR_Y = Raceway.worldY(Raceway.GROUND) -- where the cars drive, in the world
+-- The pieces client/Raceway and server/Raceway build in track space go into the world through
+-- this placement (a CFrame's parts: position, then the turn): world = place * local.
+Raceway.PLACE = (function()
+	local ox, oz = Raceway.toWorld(0, 0)
+	return { x = ox, y = Raceway.LIFT, z = oz, yaw = Raceway.YAW }
+end)()
 
 -- The lap's corners, in driving order: (x, z, radius of the bend there).
 Raceway.CORNERS = {
@@ -294,18 +366,15 @@ Raceway.GRANDSTAND = { x0 = X + 40, x1 = X + 118, z0 = 5100, z1 = 5760 }
 -- Smaller stands: middle of the front edge, facing direction (toward the track), width.
 Raceway.STANDS = {
 	{ x = 6180, z = 6000, fx = -1, fz = 0, w = 90 }, -- outside turn 1, by the grandstand
-	{ x = 5920, z = 6235, fx = 0, fz = -1, w = 110 }, -- outside turn 1's exit
+	{ x = 5920, z = 6195, fx = 0, fz = -1, w = 110 }, -- outside turn 1's exit
 	{ x = 5435, z = 5900, fx = 1, fz = 0, w = 90 }, -- outside turn 3
 	{ x = 5690, z = 5840, fx = 0, fz = -1, w = 70 }, -- in the esses
 	{ x = 5672, z = 4835, fx = 0.7071, fz = 0.7071, w = 70 }, -- outside the hairpin
 }
 
--- The car park and the way in: off the Farm Loop's straight on the +x side, past the hairpin.
-Raceway.CARPARK = { x0 = 5780, x1 = 6200, z0 = 4700, z1 = 4835 }
--- Where cars go through from the car park onto the bottom straight (a gap in the barrier).
-Raceway.GATE = { x = 5940, w = 24 }
--- The road in, from the Farm Loop to the car park (shared/Landscape adds it to its roads).
-Raceway.ROAD_IN = { { 5524, 4760 }, { 5600, 4765 }, { Raceway.CARPARK.x0 + 10, 4767 } }
+-- The way in from the city: a gate in the stadium wall at the far end, off the street there
+-- (Metro's V_LINES[J1 + 1]), a lane across the run-off onto the bottom straight at x.
+Raceway.GATE = { x = 5940, w = 26 }
 
 -- The bridge over the back straight (a sponsor's footbridge): across at this distance round.
 Raceway.BRIDGE_S = 0 -- set below
@@ -326,8 +395,9 @@ for row = 0, 5 do
 end
 Raceway.GRID_BOX = { x0 = X - Raceway.HALF, x1 = X + Raceway.HALF, z0 = Raceway.START.z - 14 - 5 * 18 - 9 - 12, z1 = Raceway.START.z - 2 }
 
--- Whether (x, z) is on the grid (a car stopped here joins a Grand Prix while one's open).
-function Raceway.onGrid(x: number, z: number): boolean
+-- Whether track-space (x, z) is on the grid (a car stopped here joins a Grand Prix while one's
+-- open).
+function Raceway.onGridLocal(x: number, z: number): boolean
 	local g = Raceway.GRID_BOX
 	return x >= g.x0 and x <= g.x1 and z >= g.z0 and z <= g.z1
 end
@@ -340,7 +410,8 @@ for i = 1, Raceway.GARAGE.count do
 end
 
 -- Checkpoints round the lap: about every CP studs, each facing the way cars go; the last is the
--- start line. `laps` laps of them in a row (a Grand Prix). { x, z, dx, dz, corner }
+-- start line. `laps` laps of them in a row (a Grand Prix). { x, z, dx, dz, corner }, in track
+-- space (Raceway.checkpointsWorld has them in the world).
 Raceway.CP = 300
 Raceway.RADIUS = 42 -- how close a car must pass a checkpoint's middle (the asphalt is 40 across)
 function Raceway.checkpoints(laps: number?): { any }
@@ -363,31 +434,53 @@ function Raceway.minLap(): number
 end
 
 -- ---------------------------------------------------------------------------------------------
--- The ground
+-- The arena
 
--- How far (x, z) is outside the raceway's ground (0 on it): the lap with its run-off, the
--- infield, the stands, the car park and the road in. The land is levelled across it and eases
--- back into the fields over Raceway.BLEND.
-Raceway.BLEND = 140
-Raceway.APRON = 90 -- level ground this far either side of the lap's middle
+-- The arena inside its wall, in track space: { x0, x1, z0, z1 } (the half turn swaps the ends).
+Raceway.INSIDE = (function()
+	local A = Raceway.ARENA
+	local inset = Raceway.SIDEWALK + Raceway.WALL
+	local xa, za = Raceway.fromCity(A.u0 + inset, A.v0 + inset)
+	local xb, zb = Raceway.fromCity(A.u1 - inset, A.v1 - inset)
+	return { x0 = math.min(xa, xb), x1 = math.max(xa, xb), z0 = math.min(za, zb), z1 = math.max(za, zb) }
+end)()
+
+-- The stands' and buildings' footprints (track space, { x0, x1, z0, z1 }): nothing else is put
+-- on them (trees, lights, boards).
 local AREAS = {
-	{ Raceway.GRANDSTAND.x0 - 10, Raceway.GRANDSTAND.x1 + 20, Raceway.GRANDSTAND.z0 - 30, Raceway.GRANDSTAND.z1 + 30 },
-	{ Raceway.CARPARK.x0 - 20, Raceway.CARPARK.x1 + 20, Raceway.CARPARK.z0 - 20, Raceway.CARPARK.z1 + 20 },
+	{ Raceway.GRANDSTAND.x0 - 10, Raceway.GRANDSTAND.x1 + 6, Raceway.GRANDSTAND.z0 - 16, Raceway.GRANDSTAND.z1 + 16 },
 }
 for _, s in Raceway.STANDS do
-	table.insert(AREAS, { s.x - s.w / 2 - 30, s.x + s.w / 2 + 30, s.z - 50, s.z + 50 })
+	table.insert(AREAS, { s.x - s.w / 2 - 24, s.x + s.w / 2 + 24, s.z - 40, s.z + 40 })
 end
 Raceway.AREAS = AREAS
 
+-- Whether track-space (x, z) is inside the arena's wall (with `margin` to spare).
+function Raceway.inArena(x: number, z: number, margin: number?): boolean
+	local m = margin or 0
+	local I = Raceway.INSIDE
+	return x >= I.x0 + m and x <= I.x1 - m and z >= I.z0 + m and z <= I.z1 - m
+end
+
+-- Whether world (x, z) is in the arena (inside its wall, or `margin` past it): the city keeps its
+-- traffic, people and props out, the land catch knows its floor.
+function Raceway.inArenaWorld(x: number, z: number, margin: number?): boolean
+	local lx, lz = Raceway.toLocal(x, z)
+	return Raceway.inArena(lx, lz, -(margin or 0))
+end
+
+-- How far track-space (x, z) is from the raceway's own ground (the lap with its run-off, the
+-- infield, the stands): 0 on it.
+Raceway.APRON = 90 -- this far either side of the lap's middle
 local function boxDistance(x: number, z: number, b: { number }): number
 	local dx = math.max(0, b[1] - x, x - b[2])
 	local dz = math.max(0, b[3] - z, z - b[4])
 	return math.sqrt(dx * dx + dz * dz)
 end
+Raceway.boxDistance = boxDistance
 
 function Raceway.distance(x: number, z: number): number
 	if x < BOX.x0 - REACH or x > BOX.x1 + REACH or z < BOX.z0 - REACH or z > BOX.z1 + REACH then
-		-- (Rough, but only ever compared with BLEND and less.)
 		return math.max(BOX.x0 - x, x - BOX.x1, BOX.z0 - z, z - BOX.z1) - Raceway.APRON
 	end
 	local d = Raceway.nearest(x, z)
@@ -398,24 +491,14 @@ function Raceway.distance(x: number, z: number): number
 	for _, b in AREAS do
 		out = math.min(out, boxDistance(x, z, b))
 	end
-	-- The road in, with its verges.
-	local r = Raceway.ROAD_IN
-	for i = 1, #r - 1 do
-		local a, b = r[i], r[i + 1]
-		local vx, vz = b[1] - a[1], b[2] - a[2]
-		local len2 = vx * vx + vz * vz
-		local t = math.clamp(((x - a[1]) * vx + (z - a[2]) * vz) / len2, 0, 1)
-		local dd = math.sqrt((x - a[1] - vx * t) ^ 2 + (z - a[2] - vz * t) ^ 2)
-		out = math.min(out, math.max(0, dd - 30))
-	end
 	return out
 end
 
--- What the ground at (x, z) is made of, on the raceway (nil off it): "Asphalt" under the lap,
--- the pit lane and the car park, "Sand" in the gravel traps outside the corners, "Pavement"
--- under the garages, stands and paddock, "Grass" (mown) everywhere else on it.
+-- What covers the floor at track-space (x, z) (nil outside the arena): "Asphalt" on the lap and
+-- the pit lane, "Sand" in the gravel traps outside the corners, "Pavement" under the garages,
+-- stands and paddock, "Grass" (mown) everywhere else.
 function Raceway.material(x: number, z: number): string?
-	if Raceway.distance(x, z) > 0 then
+	if not Raceway.inArena(x, z) then
 		return nil
 	end
 	local d, s, side = Raceway.nearest(x, z)
@@ -426,25 +509,19 @@ function Raceway.material(x: number, z: number): string?
 	if x >= PIT.laneX0 and x <= PIT.x1 and z >= PIT.z0 and z <= PIT.z1 then
 		return "Asphalt"
 	end
-	local C = Raceway.CARPARK
-	if x >= C.x0 and x <= C.x1 and z >= C.z0 and z <= C.z1 then
-		return "Asphalt"
-	end
 	local P = Raceway.PADDOCK
 	if (x >= G.x0 and x <= G.x1 and z >= G.z0 - 10 and z <= Raceway.garageZ(G.count) + G.width / 2 + 10)
 		or (x >= P.x0 and x <= P.x1 and z >= P.z0 and z <= P.z1)
-		or boxDistance(x, z, AREAS[1]) <= 0
 	then
 		return "Pavement"
 	end
-	for i = 3, #AREAS do
-		if boxDistance(x, z, AREAS[i]) <= 0 then
+	for _, b in AREAS do
+		if boxDistance(x, z, b) <= 0 then
 			return "Pavement"
 		end
 	end
-	if s and d <= Raceway.GRAVEL then
-		local trap = Raceway.trap(s, side)
-		if trap then
+	if s and d <= Raceway.GRAVEL and d > Raceway.EDGE + Raceway.KERB then
+		if Raceway.trap(s, side) then
 			return "Sand"
 		end
 	end
@@ -496,6 +573,63 @@ do
 	local p = PIECES[14] -- the back straight (corner 7's exit to the hairpin)
 	local mid = p.s0 + p.len * 0.5
 	Raceway.BRIDGE_S = (mid - START_S) % LENGTH
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- In the world
+
+-- A spot ({ x, z, dx, dz } in track space) in the world.
+function Raceway.spotToWorld(g: { [string]: number }): { [string]: number }
+	local x, z = Raceway.toWorld(g.x, g.z)
+	local dx, dz = Raceway.turnToWorld(g.dx, g.dz)
+	return { x = x, z = z, dx = dx, dz = dz }
+end
+-- The grid's slots and the pit lane's arrival spots, in the world (same order as GRID, ARRIVE).
+Raceway.WORLD_GRID = {}
+for _, g in Raceway.GRID do
+	table.insert(Raceway.WORLD_GRID, Raceway.spotToWorld(g))
+end
+Raceway.WORLD_ARRIVE = {}
+for _, g in Raceway.ARRIVE do
+	table.insert(Raceway.WORLD_ARRIVE, Raceway.spotToWorld(g))
+end
+Raceway.WORLD_START = (function()
+	local x, z = Raceway.toWorld(Raceway.START.x, Raceway.START.z)
+	return { x = x, z = z }
+end)()
+
+-- The checkpoints (Raceway.checkpoints) in the world, for the Grand Prix (shared/HubEvents).
+function Raceway.checkpointsWorld(laps: number?): { any }
+	local out = {}
+	for _, c in Raceway.checkpoints(laps) do
+		local x, z = Raceway.toWorld(c.x, c.z)
+		local dx, dz = Raceway.turnToWorld(c.dx, c.dz)
+		table.insert(out, { x = x, z = z, dx = dx, dz = dz, corner = c.corner })
+	end
+	return out
+end
+
+-- Whether world (x, z) is on the grid.
+function Raceway.onGrid(x: number, z: number): boolean
+	local lx, lz = Raceway.toLocal(x, z)
+	return Raceway.onGridLocal(lx, lz)
+end
+
+-- How far world (x, z) is from the grid's box (0 on it).
+function Raceway.gridDistance(x: number, z: number): number
+	local lx, lz = Raceway.toLocal(x, z)
+	local g = Raceway.GRID_BOX
+	return boxDistance(lx, lz, { g.x0, g.x1, g.z0, g.z1 })
+end
+
+-- The lap's middle line in the world, every `every`th point of PATH ({ x, z } each).
+function Raceway.outline(every: number?): { { number } }
+	local out = {}
+	for i = 1, #PATH, every or 1 do
+		local x, z = Raceway.toWorld(PATH[i][1], PATH[i][2])
+		table.insert(out, { x, z })
+	end
+	return out
 end
 
 return Raceway

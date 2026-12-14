@@ -90,7 +90,7 @@ local mx, mz = Metro.toWorld(Metro.U_LINES[3] + 30, Metro.V_LINES[3] + 30)
 at("Meridian street", mx, Metro.Y + 5, mz, 40)
 local hl = Landscape.CITY_LINES
 at("Highvale", hl[2] + 30, Landscape.CITY_Y + 5, hl[2] + 30, 20)
-local rx, rz = Raceway.at(0)
+local rx, rz = Raceway.toWorld(Raceway.at(0))
 at("Raceway, no race", rx, 5, rz, 20)
 at("Raceway, Grand Prix on", rx, 5, rz, 40, true)
 local f = Landscape.FARMS[1]

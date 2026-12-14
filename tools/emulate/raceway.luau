@@ -1,14 +1,13 @@
 --!nocheck
 -- Draws the Cartopia Raceway (shared/Raceway, client/Raceway, server/Raceway) with the ground
--- under it, the Grand Prix on its grid, and the raceway's screens (client/RacewayHud, the race's
+-- round it (Meridian's streets and towers), the Grand Prix on its grid, and the raceway's screens (client/RacewayHud, the race's
 -- timer and map in client/Trials):
 --
 --   lune run tools/emulate/raceway.luau build/place.rbxl
 --
 -- writes build/raceway.json (parts), build/raceway-<view>-cam.json and
 -- build/raceway-{lap,go,lapbanner,lapbannerflash,lapgo,gp,count}-gui.json. SIZE=844x390 lays the screens out at a phone's size.
--- The ground is drawn as 16-stud tiles at Landscape's height in its material's colour (the
--- emulator has no Terrain).
+-- Cameras are set in the layout's own track space and written in world coordinates.
 
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
@@ -23,7 +22,6 @@ local game = emu.game
 local RS = game:GetService("ReplicatedStorage")
 local SSS = game:GetService("ServerScriptService")
 local R = emu.require(RS.Shared.Raceway)
-local Landscape = emu.require(RS.Shared.Landscape)
 local Ev = emu.require(RS.Shared.HubEvents)
 local HubRace = emu.require(SSS.Server.HubRace)
 local SRaceway = emu.require(SSS.Server.Raceway)
@@ -33,33 +31,44 @@ if process.env.NO_MESHES == nil then
 	Builder.loadMeshes(1)
 end
 pcall(Builder.useLibrary, 1)
+Builder.previewMeshes = true
 
--- The ground.
-local COLORS = {
-	Asphalt = "#45484d",
-	Pavement = "#a7a59c",
-	Sand = "#d8c48e",
-	Grass = "#6f9a48",
-	Ground = "#8a7350",
-	Rock = "#7d7a74",
-}
+-- Track space (shared/Raceway's layout) to the world, as a Vector3.
+local function TW(x, y, z)
+	local wx, wz = R.toWorld(x, z)
+	return Vector3.new(wx, R.worldY(y), wz)
+end
+local PLACE = CFrame.new(R.PLACE.x, R.PLACE.y, R.PLACE.z) * CFrame.Angles(0, R.PLACE.yaw, 0)
+
+-- The city round the arena: its streets, kerbs and sidewalks (client/Metro builds these), the
+-- shops' street floors near the arena (client/Farmland) and the towers as plain boxes (the live
+-- game draws them with windows, client/Horizon and shared/Facades).
+local Metro = emu.require(RS.Shared.Metro)
 local ground = Instance.new("Folder")
 ground.Name = "Ground"
 ground.Parent = game.Workspace
-local TILE = 16
-local B = R.BOX
-for x = B.x0 - 260, B.x1 + 160, TILE do
-	for z = B.z0 - 260, B.z1 + 160, TILE do
-		local cx, cz = x + TILE / 2, z + TILE / 2
-		local s = Landscape.sample(cx, cz)
-		local m = Landscape.material(cx, cz, s, 0)
-		local p = Instance.new("Part")
-		p.Anchored = true
-		p.Size = Vector3.new(TILE, 4, TILE)
-		p.CFrame = CFrame.new(cx, s.h - 2, cz)
-		p.Color = Color3.fromHex(COLORS[m] or "#6f9a48")
-		p.Material = Enum.Material.SmoothPlastic
-		p.Parent = ground
+local MID = TW(R.ORIGIN.x, 0, R.ORIGIN.z)
+local function near(x, z, r)
+	return (x - MID.X) ^ 2 + (z - MID.Z) ^ 2 < r * r
+end
+local function part(cf, size, hex, mat)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.Size = size
+	p.CFrame = cf
+	p.Color = Color3.fromHex(hex)
+	p.Material = Enum.Material[mat or "SmoothPlastic"] or Enum.Material.SmoothPlastic
+	p.Parent = ground
+	return p
+end
+for _, q in Metro.fixed("winter") do
+	if not q.hidden and near(q.x, q.z, 3200) then
+		part(CFrame.new(q.x, q.y, q.z) * CFrame.Angles(0, q.ry or 0, 0) * CFrame.Angles(q.rx or 0, 0, 0), Vector3.new(q.w, q.h, q.d), q.c, q.m)
+	end
+end
+for _, t in Metro.towers(false) do
+	if near(t[1], t[3], 2600) then
+		part(CFrame.new(t[1], t[2], t[3]) * CFrame.Angles(0, t[7], 0), Vector3.new(t[4], t[5], t[6]), t[8], "Concrete")
 	end
 end
 
@@ -94,10 +103,11 @@ local CRaceway = emu.require(Client.Raceway)
 local step = CRaceway.attach()
 for i = 1, #R.PATH, 30 do
 	local p = R.PATH[i]
-	step(Vector3.new(p[1], 10, p[2]), true)
+	step(TW(p[1], 10, p[2]), true)
 end
-for _, at in { { R.PODIUM.x, R.PODIUM.z }, { R.GATE.x, R.CARPARK.z0 }, { R.GRANDSTAND.x0, (R.GRANDSTAND.z0 + R.GRANDSTAND.z1) / 2 } } do
-	step(Vector3.new(at[1], 10, at[2]), true)
+local I = R.INSIDE
+for _, at in { { R.PODIUM.x, R.PODIUM.z }, { R.GATE.x, I.z0 }, { R.GRANDSTAND.x0, (R.GRANDSTAND.z0 + R.GRANDSTAND.z1) / 2 }, { I.x0, I.z0 }, { I.x1, I.z1 }, { I.x0, I.z1 }, { I.x1, I.z0 }, { (I.x0 + I.x1) / 2, I.z0 }, { (I.x0 + I.x1) / 2, I.z1 }, { I.x0, (I.z0 + I.z1) / 2 }, { I.x1, (I.z0 + I.z1) / 2 } } do
+	step(TW(at[1], 10, at[2]), true)
 end
 Emu.resumeWaits()
 
@@ -109,14 +119,14 @@ for i = 1, 6 do
 	local body = Instance.new("Part")
 	body.Anchored = true
 	body.Size = Vector3.new(7, 3.4, 15)
-	body.CFrame = CFrame.new(g.x, R.TOP + 2.4, g.z)
+	body.CFrame = PLACE * CFrame.new(g.x, R.TOP + 2.4, g.z)
 	body.Color = Color3.fromHex(carColors[i])
 	body.Name = "Car"
 	body.Parent = game.Workspace
 	local cab = Instance.new("Part")
 	cab.Anchored = true
 	cab.Size = Vector3.new(6, 2.4, 6)
-	cab.CFrame = CFrame.new(g.x, R.TOP + 5.2, g.z - 1)
+	cab.CFrame = PLACE * CFrame.new(g.x, R.TOP + 5.2, g.z - 1)
 	cab.Color = Color3.fromHex("#1d2433")
 	cab.Parent = game.Workspace
 end
@@ -135,9 +145,22 @@ for _, d in (rw and rw:GetDescendants() or {}) do
 		n += 1
 	end
 end
+if process.env.RW_COUNT then
+	local per = {}
+	for _, m in (rw and rw:GetChildren() or {}) do
+		local tier = string.match(m.Name, "/(%a+)$") or "?"
+		per[tier] = (per[tier] or 0) + #m:GetDescendants()
+		print(m.Name, #m:GetDescendants())
+	end
+	for k, v in per do
+		print("tier", k, v)
+	end
+end
 print(`raceway: {#parts} parts in the picture, {n} drawn by client/Raceway`)
 
+-- Cameras are given in track space and written in the world.
 local function cam(name, from, at, fov)
+	from, at = TW(from.X, from.Y, from.Z), TW(at.X, at.Y, at.Z)
 	fs.writeFile(`build/raceway-{name}-cam.json`, serde.encode("json", { from = { from.X, from.Y, from.Z }, at = { at.X, at.Y, at.Z }, fov = fov, far = 12000 }))
 end
 local S = R.START
@@ -154,10 +177,14 @@ cam("tower", Vector3.new(S.x - 2, T + 12, R.towerZ() - 70), Vector3.new(R.GARAGE
 cam("hairpin", Vector3.new(5560, T + 60, 4980), Vector3.new(5760, T, 4900), 65)
 cam("bridge", Vector3.new(5720, T + 14, 5300), Vector3.new(5770, T + 12, 5123), 70)
 cam("esses", Vector3.new(5700, T + 120, 5980), Vector3.new(5640, T, 5700), 65)
-cam("carpark", Vector3.new(R.GATE.x - 60, T + 40, R.CARPARK.z0 - 120), Vector3.new(R.GATE.x, T + 10, R.CARPARK.z1), 70)
+cam("gate", Vector3.new(R.GATE.x - 50, T + 40, I.z0 - 170), Vector3.new(R.GATE.x, T + 14, I.z0), 70)
+cam("street", Vector3.new(I.x1 + 30, T + 8, 5300), Vector3.new(I.x1 + 10, T + 30, 5700), 70)
+cam("city", Vector3.new(4900, 900, 4300), Vector3.new(5772, 0, 5512), 60)
+cam("transporters", Vector3.new(R.GARAGE.x0 - 110, T + 16, 5140), Vector3.new(R.GARAGE.x0 - 38, T + 8, 5220), 70)
+cam("garage", Vector3.new(R.PIT.laneX0 + 4, T + 8, R.garageZ(3) - 20), Vector3.new(R.GARAGE.x0 + 10, T + 6, R.garageZ(3)), 75)
+cam("crowd", Vector3.new(S.x - 6, T + 10, S.z - 20), Vector3.new(R.GRANDSTAND.x0 + 30, T + 22, S.z + 20), 60)
 cam("podium", Vector3.new(R.PODIUM.x + 70, T + 14, R.PODIUM.z + 10), Vector3.new(R.PODIUM.x, T + 10, R.PODIUM.z), 60)
 cam("paddock", Vector3.new(5860, T + 70, 5360), Vector3.new(5960, T, 5160), 65)
-cam("roadin", Vector3.new(5480, T + 30, 4740), Vector3.new(5800, T + 6, 4780), 70)
 print("cameras written")
 
 -- ---------- Screens ----------
@@ -228,7 +255,7 @@ end
 
 -- Free laps: the clock running, then a lap done (a new best, 2nd on the board).
 local Hud = emu.require(Client.RacewayHud)
-hrp.CFrame = CFrame.new(S.x, T + 3, S.z + 200)
+hrp.CFrame = CFrame.new(TW(S.x, T + 3, S.z + 200))
 Hud._event({ op = "start", at = NOW - 23.4 })
 Hud._event({ op = "lap", ms = 42870, best = 42870, pb = true, first = false, place = 2, rows = {} })
 Hud._event({ op = "start", at = NOW - 3.2 })
@@ -244,23 +271,23 @@ CEv._preview(false)
 Hud._updateGo()
 dump("go")
 -- (At the grid the GO card puts itself away, so the next screens start without it.)
-hrp.CFrame = CFrame.new(R.GRID[1].x, T + 3, R.GRID[1].z)
+hrp.CFrame = CFrame.new(R.WORLD_GRID[1].x, R.FLOOR_Y + 3, R.WORLD_GRID[1].z)
 Hud._updateGo()
 clear()
 
 -- Free laps past the grid while the Grand Prix is on: the lap card, then the banner under it,
 -- then a lap's flash under both (they used to sit on top of each other).
-hrp.CFrame = CFrame.new(R.GRID[1].x, T + 3, R.GRID[1].z)
+hrp.CFrame = CFrame.new(R.WORLD_GRID[1].x, R.FLOOR_Y + 3, R.WORLD_GRID[1].z)
 game.Workspace:SetAttribute("HubEvent", serde.encode("json", { id = "race", phase = "live", from = NOW - 30, to = NOW + 540, nextId = "snow", nextAt = NOW + 1140, heat = { n = 0, open = true }, fight = "Snowball Fight", icon = "❄️" }))
 Hud._event({ op = "start", at = NOW - 29.39 })
-CEv._previewBanner(R.GRID[1].x, R.GRID[1].z, true)
+CEv._previewBanner(R.WORLD_GRID[1].x, R.WORLD_GRID[1].z, true)
 dump("lapbanner")
 Hud._event({ op = "lap", ms = 42870, best = 42870, pb = true, first = false, place = 2, rows = {} })
 Hud._event({ op = "start", at = NOW - 0.4 })
 dump("lapbannerflash")
 -- The same lap card on the far side of the track: the GO card goes under it.
 CEv._previewBanner(0, 0, true)
-hrp.CFrame = CFrame.new(S.x, T + 3, S.z + 900)
+hrp.CFrame = CFrame.new(TW(S.x, T + 3, S.z + 900))
 Hud._updateGo()
 dump("lapgo")
 Hud._event({ op = "off" })
@@ -268,14 +295,15 @@ clear()
 
 -- On the grid: GO in 9 (the race's timer, lap line and map).
 local CTrials = emu.require(Client.Trials)
-hrp.CFrame = CFrame.new(R.GRID[1].x, T + 3, R.GRID[1].z)
+local G1 = R.WORLD_GRID[1]
+hrp.CFrame = CFrame.new(G1.x, R.FLOOR_Y + 3, G1.z)
 local race = HubRace.new(Ev.RACE, 1400, Ev.onGrid)
 race:open({ start = NOW - 30, closeAt = NOW + 540 })
-local e = race:tick(1, "Player1", R.GRID[1].x, R.GRID[1].z, 0, true, NOW - 6, "d")
+local e = race:tick(1, "Player1", G1.x, G1.z, 0, true, NOW - 6, "d")
 CTrials._event(e[1])
 game.Workspace:SetAttribute("HubEvent", serde.encode("json", { id = "race", phase = "live", from = NOW - 30, to = NOW + 540, nextId = "snow", nextAt = NOW + 1140, heat = { n = 1, open = true, goAt = race.heat.goAt, stop = race.heat.stop }, fight = "Snowball Fight", icon = "❄️" }))
 CEv._preview(false)
-CEv._previewBanner(R.GRID[1].x, R.GRID[1].z, true)
+CEv._previewBanner(G1.x, G1.z, true)
 if CTrials._step then
 	CTrials._step()
 end
@@ -286,12 +314,12 @@ CTrials._event({ op = "go", route = "hubgp", startAt = NOW - 50, n = #race.point
 local per = #race.points // 3
 CTrials._event({ op = "cp", route = "hubgp", i = per + 2, n = #race.points, ms = 50000 })
 local p = race.points[per + 3]
-hrp.CFrame = CFrame.new(p.x - p.dx * 120, T + 3, p.z - p.dz * 120)
+hrp.CFrame = CFrame.new(p.x - p.dx * 120, R.FLOOR_Y + 3, p.z - p.dz * 120)
 if CTrials._step then
 	CTrials._step()
 end
 dump("gp")
-fs.writeFile("build/raceway-gpcar-cam.json", serde.encode("json", { from = { p.x - p.dx * 150, T + 14, p.z - p.dz * 150 }, at = { p.x, T + 6, p.z }, fov = 70, far = 12000 }))
+fs.writeFile("build/raceway-gpcar-cam.json", serde.encode("json", { from = { p.x - p.dx * 150, R.FLOOR_Y + 14, p.z - p.dz * 150 }, at = { p.x, R.FLOOR_Y + 6, p.z }, fov = 70, far = 12000 }))
 print("screens written")
 
 -- The Race menu's Raceway tile (its hub page, scrolled down to the tile).
