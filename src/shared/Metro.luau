@@ -827,11 +827,22 @@ local function fireEscape(out: { Piece }, wu: number, wv: number, nu: number, nv
 			table.insert(out, { n = "EscapePost", s = "Block", u = pu, y = y + 1.5, v = pv, w = 0.16, h = 3, d = 0.16, ry = ry, c = steel, m = "Metal", lod = "fine" })
 		end
 		if f < floors then
-			-- Stairs from this landing up to the next, along the wall.
+			-- Stairs from this landing up to the next, along the wall: two stringers and open
+			-- treads between them.
 			local run = L - 2
 			local len = math.sqrt(run * run + 13 * 13)
-			local su, sv = at(0, D * 0.5)
-			table.insert(out, { n = "EscapeStair", s = "Block", u = su, y = y + 6.5, v = sv, w = len, h = 0.3, d = 1.6, ry = ry, rz = (if f % 2 == 1 then 1 else -1) * math.atan2(13, run), c = steel, m = "DiamondPlate", lod = "fine" })
+			local sgn = if f % 2 == 1 then 1 else -1
+			local tilt = sgn * math.atan2(13, run)
+			for _, n in { D * 0.5 - 0.8, D * 0.5 + 0.8 } do
+				local su, sv = at(0, n)
+				table.insert(out, { n = "EscapeStair", s = "Block", u = su, y = y + 6.5, v = sv, w = len, h = 0.45, d = 0.14, ry = ry, rz = tilt, c = steel, m = "Metal", lod = "fine" })
+			end
+			local STEPS = 9
+			for t = 1, STEPS do
+				local q = t / (STEPS + 1)
+				local tu, tv = at(sgn * (q - 0.5) * run, D * 0.5)
+				table.insert(out, { n = "EscapeTread", s = "Block", u = tu, y = y + q * 13, v = tv, w = 0.9, h = 0.12, d = 1.5, ry = ry, c = steel, m = "DiamondPlate", lod = "fine" })
+			end
 		else
 			-- The drop ladder hangs from the lowest landing's end.
 			local lu, lv = at(L / 2 - 1, D - 0.5)
