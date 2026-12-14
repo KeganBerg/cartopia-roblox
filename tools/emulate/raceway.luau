@@ -251,7 +251,7 @@ character.Parent = game.Workspace
 player.Character = character
 
 local NOW = 1765000000
-roblox.implementMethod("Workspace", "GetServerTimeNow", function()
+_G.serverTimeNow = (function()
 	return NOW
 end)
 local function dump(name)

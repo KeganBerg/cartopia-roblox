@@ -1201,7 +1201,9 @@ function Crates.draw(parent: Instance, ctx: any)
 		end
 
 		-- ── The dock: the crates, their odds and the buttons ─────────────────────────────────────
-		local dock = Ui.new("Frame", { Name = "Dock", AnchorPoint = if wide then Vector2.new(1, 0.5) else Vector2.new(0.5, 1), Position = if wide then UDim2.new(1, -16, 0.5, 0) else UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(dockW, 0), BackgroundTransparency = 1, ZIndex = 5, Parent = root }, {
+		-- (Wide, it stands clear of the HUD's right-hand column of buttons, which stays on screen:
+		-- tiles 56 wide, centred 52 in from the edge.)
+		local dock = Ui.new("Frame", { Name = "Dock", AnchorPoint = if wide then Vector2.new(1, 0.5) else Vector2.new(0.5, 1), Position = if wide then UDim2.new(1, -94, 0.5, 0) else UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(dockW, 0), BackgroundTransparency = 1, ZIndex = 5, Parent = root }, {
 			Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		local total = 0

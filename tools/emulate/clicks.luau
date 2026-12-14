@@ -172,7 +172,7 @@ end
 setRules({ ArePaidRandomItemsRestricted = false })
 -- The town visitors' clock (ms past NOW), which the client's clock keeps to (see the visitors below).
 local visitClock = 0
-roblox.implementMethod("Workspace", "GetServerTimeNow", function()
+_G.serverTimeNow = (function()
 	return (NOW + visitClock) / 1000
 end)
 local remotes = Instance.new("Folder")
@@ -2094,15 +2094,21 @@ do
 				end
 			end
 		end
-		-- PHONE=1: a phone on its side (844x390; render with SIZE=844x390).
+		-- PHONE=1: a phone on its side (844x390; render with SIZE=844x390). PHONE=<w>x<h>: another
+		-- screen on its side (667x375 a small phone, 1180x820 a tablet; render with that SIZE).
 		local pw, ph = nil, nil
 		if process.env.PHONE then
 			pw, ph = 844, 390
-			game.Workspace.CurrentCamera.ViewportSize = roblox.Vector2.new(844, 390)
+			local w, h = string.match(process.env.PHONE, "^(%d+)x(%d+)$")
+			if w then
+				pw, ph = tonumber(w), tonumber(h)
+			end
+			game.Workspace.CurrentCamera.ViewportSize = roblox.Vector2.new(pw, ph)
 			local root = hud.gui:FindFirstChild("Root")
-			-- (The HUD's phone floor, 0.66: 844x390 is 1279x591 of its units.)
-			root.Size = roblox.UDim2.fromOffset(1279, 591)
-			root:FindFirstChildOfClass("UIScale").Scale = 0.66
+			-- (As Hud's fit: the phone floor is 0.66, so 844x390 is 1279x591 of its units.)
+			local s = math.clamp(math.min(pw / 1280, ph / 800), 0.66, 1)
+			root.Size = roblox.UDim2.fromOffset(math.floor(pw / s + 0.5), math.floor(ph / s + 0.5))
+			root:FindFirstChildOfClass("UIScale").Scale = s
 		elseif process.env.TALL then
 			-- A phone held upright: 390x844 is 591x1279 of the HUD's units.
 			pw, ph = 390, 844
@@ -2112,6 +2118,23 @@ do
 			root:FindFirstChildOfClass("UIScale").Scale = 0.66
 		end
 		shot("m-hud", nil, pw, ph)
+		-- (The emulator lays nothing out: give the HUD's pieces where they are on screen, so the
+		-- menus below can tell which of them they cover, as Hud's coverHud does live.)
+		do
+			local rel = {}
+			Gui.onNode = function(g, n)
+				rel[idOf(g)] = n
+			end
+			Gui.dump(hud.gui, pw or 1280, ph or 800)
+			Gui.onNode = nil
+			for _, d in hud.gui:GetDescendants() do
+				local n = d:IsA("GuiObject") and rel[idOf(d)]
+				if n then
+					d.AbsolutePosition = roblox.Vector2.new(n.abs[1], n.abs[2])
+					d.AbsoluteSize = roblox.Vector2.new(n.abs[3], n.abs[4])
+				end
+			end
+		end
 		-- TOP_SHOTS=1: the top of the screen with everything that stacks there at once: the HUD's
 		-- middle column, a Side Quest under way (tracker + its banner), a toast, the Grand Prix banner;
 		-- then free laps at the Raceway (lap card, lap flash). Writes build/shot-top-*-gui.json
