@@ -25,6 +25,7 @@ local FarmProps = require(Shared:WaitForChild("FarmProps")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
+local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
 
 local Farmland = {}
 
@@ -36,6 +37,9 @@ local CITY_MID, CITY_OUT_MID = 2600, 2800
 -- Downtown's windows: the far city's window picture (Catalog.TEXTURES tower), smaller here, so a
 -- window is about as tall as a floor at street level.
 local WINDOW_SPAN = 56
+-- The ground cover (grass clumps, flowers, stones: shared/GroundCover) only right round the
+-- player: cells whose nearest edge is within COVER studs (COVER_LOW on low graphics settings).
+local COVER, COVER_LOW, COVER_OUT = 130, 70, 50
 local SIDES = { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }
 
 type Farm = {
@@ -274,6 +278,56 @@ function Farmland.start()
 				mid.Parent = nil
 			end
 		end
+		-- Ground cover cells, made and dropped as the player moves.
+		local GC = GroundCover.CELL
+		local covers: { [number]: Farm } = {}
+		local function coverReach(): number
+			local ok, level = pcall(function()
+				return UserSettings():GetService("UserGameSettings").SavedQualityLevel
+			end)
+			if ok and level ~= Enum.SavedQualitySetting.Automatic and level.Value <= 4 then
+				return COVER_LOW
+			end
+			return COVER
+		end
+		local function updateCovers(eye: Vector3)
+			local reach = coverReach()
+			local m = math.max(math.abs(eye.X), math.abs(eye.Z))
+			-- Nothing to draw out of the land, or with the camera high over it: drop them all.
+			if m < Landscape.INNER - reach - GC or m > Landscape.REACH + reach + GC or eye.Y > Landscape.sample(eye.X, eye.Z).h + 220 then
+				reach = -1
+			end
+			if reach > 0 then
+				for ix = math.floor((eye.X - reach) / GC), math.floor((eye.X + reach) / GC) do
+					for iz = math.floor((eye.Z - reach) / GC), math.floor((eye.Z + reach) / GC) do
+						local key = (ix + 1000) * 4096 + (iz + 1000)
+						if covers[key] then
+							continue
+						end
+						local dx = math.max(0, ix * GC - eye.X, eye.X - (ix + 1) * GC)
+						local dz = math.max(0, iz * GC - eye.Z, eye.Z - (iz + 1) * GC)
+						if dx * dx + dz * dz > reach * reach then
+							continue
+						end
+						local c: Farm = { at = Vector3.new((ix + 0.5) * GC, 0, (iz + 0.5) * GC), frame = CFrame.identity, pieces = GroundCover.cell(ix, iz, Catalog.SEASON), blades = {}, moving = {} }
+						if #c.pieces > 0 then
+							c.near = build(c, "near", folder)
+						end
+						covers[key] = c
+					end
+				end
+			end
+			for key, c in covers do
+				local dx = math.max(0, math.abs(c.at.X - eye.X) - GC / 2)
+				local dz = math.max(0, math.abs(c.at.Z - eye.Z) - GC / 2)
+				if reach < 0 or dx * dx + dz * dz > (reach + COVER_OUT) ^ 2 then
+					if c.near then
+						c.near:Destroy()
+					end
+					covers[key] = nil
+				end
+			end
+		end
 		local wait = 0
 		local spin = 0
 		RunService.RenderStepped:Connect(function(dt)
@@ -290,6 +344,9 @@ function Farmland.start()
 					place(f, math.max(d, math.abs(eye.Y - f.at.Y) * 0.5))
 				end
 				local m = math.max(math.abs(eye.X), math.abs(eye.Z))
+				if m > Landscape.INNER - COVER - GC or next(covers) then
+					updateCovers(eye)
+				end
 				if m > Landscape.INNER - OUT_MID - CELL or next(cells) then
 					updateCells(eye)
 					for _, c in cells do
