@@ -1376,7 +1376,7 @@ function townPrize.pay(userId: number, week: string, place: number, prize: Ratin
 		end
 		(require(Game.store) :: any).useGame.setState(change)
 		table.insert(got, 1, `{gems} Gems`)
-		s.toast(`🏆 Your town was #{place} in last week's Top Towns! +{table.concat(got, ", ")}`)
+		s.toast(if place > 0 then `🏆 Your town was #{place} in last week's Top Towns! +{table.concat(got, ", ")}` else `🏘️ Thanks for playing Top Towns last week! +{table.concat(got, ", ")}`)
 	end)
 end
 local function payTownPrize(player: Player)
@@ -1412,6 +1412,16 @@ local function payTownPrize(player: Player)
 				push(player)
 			end
 			return
+		end
+	end
+	-- Not in the top ten: a prize for taking part, for JOIN_POINTS or more last week.
+	if ratings:mine(week, userId).points >= Ratings.JOIN_POINTS then
+		townPrize.checked[userId] = week
+		local prize = ratings:claimPrize(week, userId, 0)
+		if prize and towns:isOpen(userId) then
+			townPrize.pay(userId, week, 0, prize)
+			saveId(userId)
+			push(player)
 		end
 	end
 end
@@ -3444,6 +3454,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				},
 				left = weekLeft(),
 				prizes = Ratings.PRIZES,
+				join = { points = Ratings.JOIN_POINTS, prize = Ratings.JOIN },
 				points = Ratings.POINTS,
 				carPoints = Ratings.CAR_POINTS,
 			}, nil

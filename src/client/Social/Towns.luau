@@ -128,9 +128,47 @@ local function mine(list: Instance, m: any)
 	end
 end
 
--- The prizes: 1st, 2nd and 3rd as cards with the exact item, then one row for 4th to 10th.
-local function prizes(list: Instance, order: number, list3: { any }): number
-	local cards = Ui.new("Frame", { Name = "Prizes", LayoutOrder = order, Size = UDim2.new(1, 0, 0, 200), BackgroundTransparency = 1, Parent = list }, {
+-- A car's picture (the real model, turning in a ViewportFrame) filling `holder`.
+local function carPic(holder: GuiObject, model: string, z: number)
+	local def = data.carDef(model)
+	local ok, vp = pcall(function()
+		return Thumb.car(model, UDim2.fromOffset(150, 100), { color = (def and def.colors or { "#eceff1" })[1] })
+	end)
+	if ok and vp then
+		vp.AnchorPoint = Vector2.new(0.5, 0.5)
+		vp.Position = UDim2.fromScale(0.5, 0.55)
+		vp.Size = UDim2.new(1, -12, 1, -6)
+		vp.ZIndex = z
+		vp.Parent = holder
+	end
+end
+
+-- One centred line of a prize's crates and gems: [crate] x3  [gem] +5,000.
+local function extras(parent: Instance, p: any, size: number, props: { [string]: any }): Frame
+	local line = Ui.new("Frame", props, {
+		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	line.BackgroundTransparency = 1
+	line.Parent = parent
+	local order = 0
+	for id, n in p.crates or {} do
+		order += 1
+		local box = Ui.new("Frame", { Name = "Crate", LayoutOrder = order, Size = UDim2.fromOffset(size + 8, size + 8), BackgroundTransparency = 1, Parent = line })
+		RewardPic.draw(`crate:{id}`, "📦", box, size + 8, UDim2.fromScale(0.5, 0.5), 2)
+		order += 1
+		local x = `x{n}`
+		Ui.text({ Name = "Count", LayoutOrder = order, Text = x, TextSize = size, TextColor3 = Ui.INK, Size = UDim2.fromOffset(Ui.textWidth(x, size) + 4, size + 6), Parent = line })
+	end
+	order += 1
+	local g = gems(line, p.bucks, size, UDim2.new(), Vector2.zero, 1)
+	g.LayoutOrder = order
+	return line
+end
+
+-- The prizes: 1st, 2nd and 3rd as cards with the exact items, then one row for 4th to 10th and
+-- one for taking part (join: { points, prize }).
+local function prizes(list: Instance, order: number, list3: { any }, join: any?): number
+	local cards = Ui.new("Frame", { Name = "Prizes", LayoutOrder = order, Size = UDim2.new(1, 0, 0, 214), BackgroundTransparency = 1, Parent = list }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalFlex = Enum.UIFlexAlignment.Fill, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	for i = 1, 3 do
@@ -138,7 +176,7 @@ local function prizes(list: Instance, order: number, list3: { any }): number
 		if not p then
 			continue
 		end
-		local c = Ui.new("Frame", { Name = `Place{i}`, LayoutOrder = i, Size = UDim2.fromOffset(if i == 1 then 125 else 100, 200), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = cards }, {
+		local c = Ui.new("Frame", { Name = `Place{i}`, LayoutOrder = i, Size = UDim2.fromOffset(if i == 1 then 125 else 100, 214), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = cards }, {
 			Ui.corner(16),
 			Ui.stroke(3, Ui.LINE),
 			Ui.new("UIFlexItem", { FlexMode = Enum.UIFlexMode.Grow, GrowRatio = if i == 1 then 1.25 else 1 }),
@@ -148,55 +186,41 @@ local function prizes(list: Instance, order: number, list3: { any }): number
 		})
 		Ui.text({ Name = "Medal", Text = MEDALS[i], TextSize = 30, Position = UDim2.fromOffset(6, 4), Size = UDim2.fromOffset(36, 36), ZIndex = 3, Parent = top })
 		if p.car then
-			local def = data.carDef(p.car)
-			local ok, vp = pcall(function()
-				return Thumb.car(p.car, UDim2.fromOffset(150, 100), { color = (def and def.colors or { "#eceff1" })[1] })
-			end)
-			if ok and vp then
-				vp.AnchorPoint = Vector2.new(0.5, 0.5)
-				vp.Position = UDim2.fromScale(0.5, 0.55)
-				vp.Size = UDim2.new(1, -16, 1, -8)
-				vp.ZIndex = 2
-				vp.Parent = top
-			end
+			carPic(top, p.car, 2)
 		else
-			local ids = {}
-			for id, n in p.crates or {} do
-				for _ = 1, math.min(n, 2) do
-					table.insert(ids, id)
-				end
-			end
-			for k, id in ids do
-				local x = if #ids == 1 then 0.5 elseif k == 1 then 0.36 else 0.64
-				RewardPic.draw(`crate:{id}`, "📦", top, 86, UDim2.fromScale(x, 0.55), 2)
+			for id in p.crates or {} do
+				RewardPic.draw(`crate:{id}`, "📦", top, 86, UDim2.fromScale(0.5, 0.55), 2)
 			end
 		end
 		local name = Towns.prizeItem(p) or ""
 		Ui.text({ Name = "Name", Text = name, TextSize = 17, TextColor3 = Ui.INK, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(6, 112), Size = UDim2.new(1, -12, 0, 22), Parent = c })
-		gems(c, p.bucks, 22, UDim2.new(0.5, 0, 0, 136), Vector2.new(0.5, 0), 1)
+		extras(c, if p.car then p else { bucks = p.bucks }, 20, { Name = "Extras", Position = UDim2.fromOffset(0, 138), Size = UDim2.new(1, 0, 0, 34) })
 		if p.title then
-			Ui.text({ Name = "Title", Text = "👑 Town of the Week", TextSize = 16, TextColor3 = Color3.fromHex("#ff6f00"), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(6, 168), Size = UDim2.new(1, -12, 0, 22), Parent = c })
+			Ui.text({ Name = "Title", Text = "👑 Town of the Week", TextSize = 16, TextColor3 = Color3.fromHex("#ff6f00"), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(6, 180), Size = UDim2.new(1, -12, 0, 22), Parent = c })
 		end
 	end
-	-- 4th to 10th.
-	local rest = list3[4]
-	if rest then
-		local last = #list3
-		local bar = Ui.new("Frame", { Name = "Rest", LayoutOrder = order + 1, Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = Ui.WHITE, Parent = list }, { Ui.corner(14), Ui.stroke(3, Ui.EDGE) })
-		local inner = Ui.new("Frame", { Name = "Line", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Parent = bar }, {
+	-- A slim row: what it's for on the left, then the prize's items.
+	local function slim(name: string, label: string, p: any)
+		order += 1
+		local bar = Ui.new("Frame", { Name = name, LayoutOrder = order, Size = UDim2.new(1, 0, 0, 60), BackgroundColor3 = Ui.WHITE, Parent = list }, { Ui.corner(14), Ui.stroke(3, Ui.EDGE) })
+		local inner = Ui.new("Frame", { Name = "Line", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Parent = bar }, {
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
-		local places = `#4 to #{last}`
-		Ui.text({ Name = "Places", LayoutOrder = 1, Text = places, TextSize = 20, TextColor3 = Ui.INK, Size = UDim2.fromOffset(Ui.textWidth(places, 20) + 6, 40), Parent = inner })
-		for id in rest.crates or {} do
-			local box = Ui.new("Frame", { Name = "Crate", LayoutOrder = 2, Size = UDim2.fromOffset(44, 44), BackgroundTransparency = 1, Parent = inner })
-			RewardPic.draw(`crate:{id}`, "📦", box, 44, UDim2.fromScale(0.5, 0.5), 2)
+		Ui.text({ Name = "For", LayoutOrder = 1, Text = label, TextSize = 20, TextColor3 = Ui.INK, Size = UDim2.fromOffset(Ui.textWidth(label, 20) + 6, 40), Parent = inner })
+		if p.car then
+			local box = Ui.new("Frame", { Name = "Car", LayoutOrder = 2, Size = UDim2.fromOffset(84, 54), BackgroundTransparency = 1, Parent = inner })
+			carPic(box, p.car, 2)
+			local item = Towns.prizeItem(p) or ""
+			Ui.text({ Name = "Item", LayoutOrder = 3, Text = item, TextSize = 20, TextColor3 = Ui.INK, Size = UDim2.fromOffset(Ui.textWidth(item, 20) + 6, 40), Parent = inner })
 		end
-		local item = Towns.prizeItem(rest) or ""
-		Ui.text({ Name = "Item", LayoutOrder = 3, Text = item, TextSize = 20, TextColor3 = Ui.INK, Size = UDim2.fromOffset(Ui.textWidth(item, 20) + 6, 40), Parent = inner })
-		local g = gems(inner, rest.bucks, 20, UDim2.new(), Vector2.zero, 1)
-		g.LayoutOrder = 4
-		return order + 1
+		extras(inner, p, 20, { Name = "Extras", LayoutOrder = 4, Size = UDim2.fromOffset(0, 44), AutomaticSize = Enum.AutomaticSize.X })
+	end
+	local rest = list3[4]
+	if rest then
+		slim("Rest", `#4 to #{#list3}`, rest)
+	end
+	if join and join.prize then
+		slim("Join", `{Ui.commas(join.points or 0)}+ points`, join.prize)
 	end
 	return order
 end
@@ -290,7 +314,7 @@ function Towns.draw(list: Instance, kit: any)
 		local order = 2
 		order += 1
 		heading(list, order, "🎁 Weekly prizes", `⏱ Ends in {Towns.left(res.left or 0)}`)
-		order = prizes(list, order + 1, res.prizes or {})
+		order = prizes(list, order + 1, res.prizes or {}, res.join)
 
 		order += 1
 		heading(list, order, "🏆 This week")

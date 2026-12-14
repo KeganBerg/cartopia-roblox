@@ -55,15 +55,15 @@ Ratings.CAR_POINTS = {
 	Ethereal = 5000,
 }
 
--- Last week's prizes by place (Kegan's OK, 2026-12-14), paid once a week. bucks: gems; car: a car
--- given (or carBucks gems if they own it already); crates: free crates by crate id; title: the
--- "Town of the Week" title over their head for the week.
+-- Last week's prizes by place ("OP" table, Kegan's OK 2026-12-14), paid once a week. bucks: gems;
+-- car: a car given (or carBucks gems if they own it already); crates: free crates by crate id;
+-- title: the "Town of the Week" title over their head for the week.
 export type Prize = { bucks: number, car: string?, carBucks: number?, crates: { [string]: number }?, title: boolean? }
-local REST: Prize = { bucks = 150, crates = { gold = 1 } }
+local REST: Prize = { bucks = 750, car = "hover", carBucks = 750, crates = { gold = 2 } }
 Ratings.PRIZES = {
-	{ bucks = 1000, car = "orafo", carBucks = 1800, title = true },
-	{ bucks = 600, crates = { diamond = 1 } },
-	{ bucks = 400, crates = { gold = 2 } },
+	{ bucks = 5000, car = "singularity", carBucks = 5000, crates = { diamond = 3 }, title = true },
+	{ bucks = 3000, car = "prism", carBucks = 3000, crates = { diamond = 2 } },
+	{ bucks = 2000, car = "orbita", carBucks = 2000, crates = { diamond = 1 } },
 	REST,
 	REST,
 	REST,
@@ -72,6 +72,9 @@ Ratings.PRIZES = {
 	REST,
 	REST,
 } :: { Prize }
+-- Every other town that gained at least JOIN_POINTS last week gets JOIN (taking part).
+Ratings.JOIN_POINTS = 1000
+Ratings.JOIN = { bucks = 100, crates = { gold = 1 } } :: Prize
 Ratings.PAID = #Ratings.PRIZES
 local FRESH = 60
 -- A town's own points are written at most once a minute (the social ones at once).
@@ -440,10 +443,10 @@ function Ratings.prizeOf(place: number): Prize?
 	return Ratings.PRIZES[place]
 end
 
--- Takes last week's prize for place (1-PAID) in week, once: the prize, or nil when it was already
+-- Takes last week's prize for place (1-PAID, or 0 for taking part) in week, once: the prize, or nil when it was already
 -- taken or there's no prize. Kept in "TownPrizes_v1" (by player: the weeks paid).
 function Ratings.claimPrize(self: Ratings, week: string, userId: number, place: number): Prize?
-	local prize = Ratings.PRIZES[place]
+	local prize = if place == 0 then Ratings.JOIN else Ratings.PRIZES[place]
 	if not prize then
 		return nil
 	end
