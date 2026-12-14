@@ -32,14 +32,7 @@ local RoadClear = require(Shared:WaitForChild("RoadClear")) :: any
 local CityStreets = require(Shared:WaitForChild("CityStreets"))
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Crashes = require(script.Parent:WaitForChild("Crashes"))
-
--- Leaves for the season the models were made in (Catalog.SEASON), like the countryside's trees.
-local LEAVES: { [string]: { string } } = {
-	fall = { "#d84315", "#ef6c00", "#f9a825", "#c62828", "#2e7d32" },
-	winter = { "#eceff1", "#cfd8dc", "#2e5d3a" },
-	spring = { "#7cb342", "#9ccc65", "#f8bbd0", "#558b2f" },
-	summer = { "#558b2f", "#689f38", "#33691e", "#7cb342" },
-}
+local TownTrees = require(script.Parent:WaitForChild("TownTrees"))
 
 local WorldLife = {}
 
@@ -1045,32 +1038,18 @@ local function makeLamp(parent: Instance, p: Vector3, inward: Vector3)
 	return m
 end
 
--- A low-poly tree like the town's: a short trunk and a round crown of leaves in the season's
--- colours. Two parts.
+-- A tree by the road: the towns' own oak or (now and then) pine, size studs tall or so, with this
+-- season's look (bare snowy boughs in winter) and a post round its trunk that stops cars
+-- (client/TownTrees). It was a ball on a stick, which read as a placeholder beside the towns'.
 local function makeTree(parent: Instance, p: Vector3, size: number, rng: Random)
-	local leaves = LEAVES[Catalog.SEASON or "summer"] or LEAVES.summer
-	local trunk = Instance.new("Part")
-	trunk.Name = "TreeTrunk"
-	trunk.Shape = Enum.PartType.Cylinder
-	trunk.Size = Vector3.new(size * 0.6, size * 0.16, size * 0.16)
-	trunk.CFrame = CFrame.new(p + Vector3.new(0, size * 0.3, 0)) * CFrame.Angles(0, 0, math.pi / 2)
-	trunk.Color = Color3.fromHex("#6d4c41")
-	local crown = Instance.new("Part")
-	crown.Name = "TreeCrown"
-	crown.Shape = Enum.PartType.Ball
-	crown.Size = Vector3.new(size * 0.8, size * 0.8, size * 0.8)
-	crown.CFrame = CFrame.new(p + Vector3.new(0, size * 0.85, 0))
-	crown.Color = Color3.fromHex(leaves[rng:NextInteger(1, #leaves)])
-	for _, x in { trunk, crown } do
-		x.Anchored = true
-		x.CanCollide = x == trunk
-		x.CanTouch = false
-		x.CanQuery = false
-		x.Material = Enum.Material.SmoothPlastic
-		x.TopSurface = Enum.SurfaceType.Smooth
-		x.BottomSurface = Enum.SurfaceType.Smooth
-		x.Parent = parent
+	local kind: TownTrees.Kind = if rng:NextNumber() < 0.3 then "pine" else "oak"
+	local turn = rng:NextNumber(0, 2 * math.pi)
+	local tree = TownTrees.build(kind, size / TownTrees.HEIGHT[kind], { solid = true, shadow = true })
+	if not tree then
+		return
 	end
+	tree:PivotTo(CFrame.new(p) * CFrame.Angles(0, turn, 0))
+	tree.Parent = parent
 end
 
 -- The web game's wild meadow (Outskirts.tsx, Shared.Models.Scenery "wilds:x,z") on the land plots
@@ -1194,7 +1173,7 @@ local function buildStretch(g: Grid, folder: Folder, along: "x" | "z", line: num
 				local name, scale, reach
 				if r < 0.6 then
 					name, scale = "tree", rng:NextNumber(14, 22)
-					reach = scale * 0.4 -- (makeTree's crown)
+					reach = scale / TownTrees.HEIGHT.oak * TownTrees.REACH -- (makeTree's crown)
 				else
 					if r < 0.8 then
 						name, scale = "bush", rng:NextNumber(2, 3)
@@ -1550,7 +1529,8 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 					local key = `{along}{line}:{from}`
 					if stretches[key] and d < VERGE_FAR then
 						keep[key] = true
-					elseif not stretches[key] and d < VERGE_NEAR then
+					elseif not stretches[key] and d < VERGE_NEAR and TownTrees.ready() then
+						-- (Once the trees' meshes are here, so no stretch is planted without them.)
 						stretches[key] = buildStretch(g, verges, along :: any, line, from)
 						keep[key] = true
 					end

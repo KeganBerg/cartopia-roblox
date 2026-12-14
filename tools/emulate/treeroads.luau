@@ -21,6 +21,10 @@ local process = require("@lune/process")
 local Emu = require("./roblox")
 local roblox = require("@lune/roblox")
 local Instance, Vector3, CFrame, Enum = roblox.Instance, roblox.Vector3, roblox.CFrame, roblox.Enum
+-- (The city traffic's lights read the server clock.)
+roblox.implementMethod("Workspace", "GetServerTimeNow", function()
+	return 0
+end)
 
 local emu = Emu.load(process.args[1] or "build/place.rbxl")
 local game = emu.game
@@ -29,6 +33,8 @@ local SSS = game:GetService("ServerScriptService")
 local Builder = emu.require(RS.Shared.Models.Builder)
 Emu.fakeMeshPacks(emu)
 Builder.loadMeshes(1)
+-- (Every mesh counts as here, so the verges plant their trees: client/TownTrees.)
+Builder.previewMeshes = true
 local TownView = emu.require(SSS.Server.TownView)
 local World = emu.require(SSS.Server.World)
 local Landscape = emu.require(RS.Shared.Landscape)
