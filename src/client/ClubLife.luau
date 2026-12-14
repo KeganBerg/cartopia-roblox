@@ -70,10 +70,37 @@ local FILL = 28 / 32
 -- Rave Mode's light (client/Rave.light), when it's on: set by ClubLife.start.
 local raveNow: (() -> any)? = nil
 
--- A colour sliding over in the first moments after the kick (RaveTime.slide).
-local function slide(ms: number): number
-	local f = math.clamp(ms / 90, 0, 1)
-	return f * f * (3 - 2 * f)
+-- The colour the club shows, gliding round the colour wheel toward the one the music asks for
+-- (Kegan, 2026-12-14: "smoother RGB transitions"). Each kick still picks the next colour on the
+-- beat, but the light fades over to it through the hues in between (red, orange, yellow...) over
+-- most of the beat, rather than cutting across in a blink; a step through the RGB middle would
+-- go muddy, so it moves in hue. The brightness flash rises over a few frames instead of in one.
+local shown: { h: number, s: number, v: number }? = nil
+local function glide(target: Color3, dt: number, beatMs: number): Color3
+	local th, ts, tv = target:ToHSV()
+	local c = shown
+	if not c then
+		shown = { h = th, s = ts, v = tv }
+		return target
+	end
+	-- About a third of a beat to close most of the gap: still moving for most of the beat, and
+	-- there by the next kick at any tempo.
+	local tau = math.clamp(beatMs / 1000 * 0.3, 0.1, 0.24)
+	local k = 1 - math.exp(-dt / tau)
+	local dh = (th - c.h + 0.5) % 1 - 0.5
+	c.h = (c.h + dh * k) % 1
+	c.s += (ts - c.s) * k
+	c.v += (tv - c.v) * k
+	return Color3.fromHSV(c.h, c.s, c.v)
+end
+-- Flash strengths, rising over a few frames (a quick ease in) and settling back a little slower,
+-- so a new note never drops the light in one frame.
+local flashes = { w = 0, f = 0 }
+local function ease(which: string, want: number, dt: number): number
+	local was = flashes[which]
+	local v = was + (want - was) * (1 - math.exp(-dt / (if want > was then 0.035 else 0.09)))
+	flashes[which] = v
+	return v
 end
 
 local function smooth(t: number): number
@@ -629,13 +656,15 @@ function ClubLife.attach(town: Folder, parent: Instance?): (() -> (), (dt: numbe
 		if rave then
 			stepDance(dt, rave.grid, rave.bpm, 0)
 			local hit = if calm then 0.25 else rave.hit
-			look = { colour = rave.colour, w = 1.6 * hit, f = 1.4 * hit, floor = (0.8 + 1.6 * hit) / 2.4, night = night, rave = true }
+			local beatMs = 60000 / math.max(rave.bpm, 1)
+			look = { colour = glide(rave.colour, dt, beatMs), w = ease("w", 1.6 * hit, dt), f = ease("f", 1.4 * hit, dt), floor = (0.8 + 1.6 * hit) / 2.4, night = night, rave = true }
 		else
 			local p = ClubBeat.pulse(wall)
 			stepDance(dt, p.grid, p.bpm, p.env.clap)
-			local now, before, since = ClubBeat.colour(p, calm)
-			local colour = before:Lerp(now, slide(since * 1000))
-			look = { colour = colour, w = ClubBeat.glow(p, "w", calm), f = ClubBeat.glow(p, "f", calm), floor = 1.3 / 1.6, night = if open then night else 0, rave = false }
+			local now = ClubBeat.colour(p, calm)
+			-- Reduce flashing moves on once a bar: a slower glide to match.
+			local colour = glide(now, dt, if calm then p.beatMs * 4 else p.beatMs)
+			look = { colour = colour, w = ease("w", ClubBeat.glow(p, "w", calm), dt), f = ease("f", ClubBeat.glow(p, "f", calm), dt), floor = 1.3 / 1.6, night = if open then night else 0, rave = false }
 		end
 		lightPenthouse(pent, look)
 		local cam = workspace.CurrentCamera
