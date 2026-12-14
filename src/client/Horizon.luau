@@ -26,6 +26,7 @@ local clock = require(Game:WaitForChild("clock")) :: any
 local weather = require(Game:WaitForChild("weather")) :: any
 local ClockShift = require(script.Parent.ClockShift)
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
+local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Catalog = require(Models:WaitForChild("Catalog")) :: any
 
 local Horizon = {}
@@ -342,8 +343,13 @@ local SIDES = { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enu
 
 -- Builds the city round a town whose middle is at origin, into parent, and returns a function to
 -- call every frame (t: seconds since it appeared) that blinks its lights and lights its windows.
+-- The towers are Meridian City's (shared/Metro): the web skyline rebuilt on a street grid, so it
+-- can be driven. They're solid, and wear windows on every side (the city's streets go all round
+-- them), at CITY_SPAN studs a tile (the web's 140 reads as giant windows from the street).
+local CITY_SPAN = 72
+
 function Horizon.city(origin: Vector3, parent: Instance): (t: number) -> ()
-	local rows = Scenery.CITY or {}
+	local rows = Metro.towers()
 	local folder = Instance.new("Folder")
 	folder.Name = "HorizonCity"
 	local textures = Catalog.TEXTURES or {}
@@ -361,6 +367,8 @@ function Horizon.city(origin: Vector3, parent: Instance): (t: number) -> ()
 		local p = part(folder, size, colour)
 		p.Name = "Tower"
 		p.CFrame = cf
+		p.CanCollide = true
+		p.CanQuery = true
 		if size.Y < CITY_WINDOWS_FROM then
 			continue
 		end
@@ -377,18 +385,15 @@ function Horizon.city(origin: Vector3, parent: Instance): (t: number) -> ()
 		toTown = if toTown.Magnitude > 0 then toTown.Unit else Vector3.zAxis
 		for _, face in SIDES do
 			local facing = cf:VectorToWorldSpace(Vector3.fromNormalId(face)):Dot(toTown)
-			if facing < -0.2 then
-				continue
-			end
 			local across = if face == Enum.NormalId.Left or face == Enum.NormalId.Right then size.Z else size.X
 			if hasDay then
 				local tex = Instance.new("Texture")
 				tex.Face = face
 				Pictures.set(tex, "Texture", day.image)
-				tex.StudsPerTileU = day.span
-				tex.StudsPerTileV = day.span * 2
+				tex.StudsPerTileU = CITY_SPAN
+				tex.StudsPerTileV = CITY_SPAN * 2
 				-- (Centred across the face, so its windows sit evenly in from both edges.)
-				tex.OffsetStudsU = (day.span - across % day.span) / 2
+				tex.OffsetStudsU = (CITY_SPAN - across % CITY_SPAN) / 2
 				tex.Color3 = colour
 				tex:SetAttribute("Image", day.name)
 				tex.Parent = p
@@ -408,9 +413,9 @@ function Horizon.city(origin: Vector3, parent: Instance): (t: number) -> ()
 				local pic = Instance.new("ImageLabel")
 				pic.BackgroundTransparency = 1
 				pic.ScaleType = Enum.ScaleType.Tile
-				pic.TileSize = UDim2.fromOffset(glow.span * CITY_PPS, glow.span * 2 * CITY_PPS)
-				pic.Position = UDim2.fromOffset(-(glow.span - across % glow.span) / 2 * CITY_PPS, 0)
-				pic.Size = UDim2.new(1, (glow.span - across % glow.span) * CITY_PPS, 1, 0)
+				pic.TileSize = UDim2.fromOffset(CITY_SPAN * CITY_PPS, CITY_SPAN * 2 * CITY_PPS)
+				pic.Position = UDim2.fromOffset(-(CITY_SPAN - across % CITY_SPAN) / 2 * CITY_PPS, 0)
+				pic.Size = UDim2.new(1, (CITY_SPAN - across % CITY_SPAN) * CITY_PPS, 1, 0)
 				pic.ImageTransparency = 1
 				Pictures.set(pic, "Image", glow.image)
 				pic.Parent = gui

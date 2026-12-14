@@ -31,6 +31,8 @@ require(script.TrialScenery).start()
 require(script.Farmland).start()
 -- Nobody drops through the countryside's ground before it has streamed in (client/LandCatch).
 require(script.LandCatch).start()
+-- Meridian City's ground and highway past the world's corner (client/Metro).
+require(script.Metro).start()
 -- Side Quests out there: quest givers, markers, clues, banner and tracker (client/SideQuests).
 require(script.SideQuests).start()
 require(script.TownSquare).start()

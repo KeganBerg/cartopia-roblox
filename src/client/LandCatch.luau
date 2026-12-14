@@ -15,6 +15,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Land = require(Shared:WaitForChild("Landscape")) :: any
+local Metro = require(Shared:WaitForChild("Metro")) :: any
 
 local LandCatch = {}
 
@@ -47,6 +48,12 @@ function LandCatch.start()
 		local p = root.Position
 		local feet = p.Y - root.Size.Y / 2 - humanoid.HipHeight
 		local down, g = Land.fallen(p.X, feet, p.Z)
+		-- Out in Meridian City (shared/Metro) or on its highway: back onto the nearest street.
+		local cityDown, cy, cx, cz = Metro.fallen(p.X, feet, p.Z)
+		if cityDown then
+			down, g = true, cy
+			p = Vector3.new(cx, p.Y, cz)
+		end
 		if down then
 			local top = g
 			if not top then

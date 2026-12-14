@@ -616,6 +616,9 @@ do
 	end
 end
 
+-- The home world's ground streams out for players away in Meridian City (server/Districts).
+require(script.Districts).start()
+
 -- The stunt park's top runs this week (server/Stunts; the park is shared/StuntPark, scored on the
 -- driver's client by client/StuntPark). Score only: no rewards.
 do

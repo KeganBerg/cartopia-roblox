@@ -210,12 +210,19 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 			part(ground, "Base", Vector3.new(bsize, 4, bsize), CFrame.new(-baseReach + (ix + 0.5) * bsize, BASE_TOP - 2, -baseReach + (iz + 0.5) * bsize), meadow)
 		end
 	end
-	-- Invisible walls round the ground's edge, so no one drives off the end of the world.
+	-- Invisible walls round the ground's edge, so no one drives off the end of the world. They stop
+	-- short of the -x/-z corner, where the highway out to Meridian City runs through (shared/Metro:
+	-- its own walls carry on either side of it).
+	local GAP = 34 -- (the walls are 10 thick: their inner corners stay just outside the highway deck)
 	for side = 0, 3 do
 		for k = 0, n - 1 do
-			local along = -reach + (k + 0.5) * size
+			local a, b = -reach + k * size, -reach + (k + 1) * size
 			local out = if side < 2 then reach else -reach
-			local wall = part(ground, "Edge", if side % 2 == 0 then Vector3.new(10, 200, size) else Vector3.new(size, 200, 10), if side % 2 == 0 then CFrame.new(out, 90, along) else CFrame.new(along, 90, out), meadow)
+			if side >= 2 and k == 0 then
+				a += GAP
+			end
+			local along, len = (a + b) / 2, b - a
+			local wall = part(ground, "Edge", if side % 2 == 0 then Vector3.new(10, 200, len) else Vector3.new(len, 200, 10), if side % 2 == 0 then CFrame.new(out, 90, along) else CFrame.new(along, 90, out), meadow)
 			wall.Transparency = 1
 			wall.CanQuery = false
 			wall.CanTouch = false
