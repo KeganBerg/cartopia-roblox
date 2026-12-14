@@ -14,6 +14,7 @@ local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Juice = require(script.Parent.Juice)
 local RouteGuide = require(script.Parent.RouteGuide)
 local Raceway = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Raceway")) :: any
+local RaceLock = require(script.Parent.RaceLock)
 
 local Trials = {}
 
@@ -68,6 +69,13 @@ local function safe(fn: () -> ())
 	local ok, err = pcall(fn)
 	if not ok then
 		warn("Trials:", err)
+	end
+end
+
+-- Out of the race (the timer's X, or LEAVE RACE, client/GetIn): the server stops it and says why.
+local function quit()
+	if remote then
+		remote:FireServer("quit")
 	end
 end
 
@@ -196,11 +204,7 @@ local function showTimer()
 	timeLabel = Ui.text({ Text = "0.00", TextSize = 40, Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 42), Stroke = 2, Shadow = 3, Parent = face })
 	cpLabel = Ui.text({ Text = "", TextSize = 16, Body = true, Weight = "heavy", Position = UDim2.fromOffset(8, 64), Size = UDim2.new(1, -16, 0, 20), Parent = face })
 	-- Quit: a small red X on its corner.
-	Ui.closeButton({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(32, 32), ZIndex = 41, Parent = face }, function()
-		if remote then
-			remote:FireServer("quit")
-		end
-	end)
+	Ui.closeButton({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(32, 32), ZIndex = 41, Parent = face }, quit)
 	timer = shadow
 end
 
@@ -252,6 +256,7 @@ end
 
 local function stop()
 	route, points, nextIdx, startAt, goAt, lastCount = nil, {}, 1, nil, nil, -1
+	RaceLock.set("trial", nil)
 	clearRings()
 	hideTimer()
 	RouteGuide.hide()
@@ -345,6 +350,8 @@ local function onEvent(e: any)
 		points = e.points or {}
 		goAt = e.goAt
 		nextIdx = 1
+		-- In the race till it ends: no EXIT, LEAVE RACE instead (client/GetIn).
+		RaceLock.set("trial", quit)
 		showTimer()
 		setCp()
 		drawRings()
