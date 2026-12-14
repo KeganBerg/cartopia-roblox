@@ -12,7 +12,7 @@ import { deflateSync } from 'zlib'
 import { it, vi } from 'vitest'
 import ReactThreeTestRenderer from '@react-three/test-renderer'
 import {
-  Color, Euler, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3,
+  Color, Euler, InstancedMesh, Matrix3, Matrix4, Mesh, Quaternion, Vector3,
   type BoxGeometry, type BufferGeometry, type Material, type MeshBasicMaterial, type MeshStandardMaterial, type Object3D, type PlaneGeometry,
 } from 'three'
 import { BUILDINGS, CARS } from './game/data'
@@ -228,11 +228,16 @@ function rasterContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
     },
     arc(cx: number, cy: number, r: number, a0: number, a1: number) { ctx.ellipse(cx, cy, r, r, 0, a0, a1) },
     rect(x: number, y: number, rw: number, rh: number) { ctx.moveTo(x, y); ctx.lineTo(x + rw, y); ctx.lineTo(x + rw, y + rh); ctx.lineTo(x, y + rh); ctx.closePath() },
+    // A linear gradient (the curtain glass's sky reflection): its colour at each pixel.
+    createLinearGradient(gx0: number, gy0: number, gx1: number, gy1: number) {
+      const stops: [number, number[]][] = []
+      return { stops, line: [gx0, gy0, gx1, gy1], addColorStop(at: number, color: string) { stops.push([at, rgba(color)]); stops.sort((p, q) => p[0] - q[0]) } }
+    },
     fillRect(x: number, y: number, rw: number, rh: number) {
       const x0 = Math.round(x), y0 = Math.round(y)
       const x1 = Math.max(x0 + 1, Math.round(x + rw)), y1 = Math.max(y0 + 1, Math.round(y + rh))
-      const c = rgba(ctx.fillStyle)
-      for (let py = Math.max(0, y0); py < Math.min(h, y1); py++) for (let px = Math.max(0, x0); px < Math.min(w, x1); px++) blend(px, py, c)
+      const c = colourOf(ctx.fillStyle)
+      for (let py = Math.max(0, y0); py < Math.min(h, y1); py++) for (let px = Math.max(0, x0); px < Math.min(w, x1); px++) blend(px, py, c(px, py))
     },
     fill() {
       const c = rgba(ctx.fillStyle)
@@ -274,6 +279,24 @@ function rasterContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
     },
     save: noop, restore: noop, translate: noop, rotate: noop, scale: noop, setTransform: noop, clearRect: noop,
     fillText: noop, strokeText: noop, measureText: (t: string) => ({ width: String(t).length * 10 }),
+  }
+  function colourOf(style: unknown): (px: number, py: number) => number[] {
+    const gr = style as { stops?: [number, number[]][]; line?: number[] }
+    if (!gr || typeof gr !== 'object' || !gr.stops?.length || !gr.line) {
+      const c = rgba(style)
+      return () => c
+    }
+    const [lx0, ly0, lx1, ly1] = gr.line, dx = lx1 - lx0, dy = ly1 - ly0, l2 = dx * dx + dy * dy || 1
+    const stops = gr.stops
+    return (px, py) => {
+      const t = ((px + 0.5 - lx0) * dx + (py + 0.5 - ly0) * dy) / l2
+      if (t <= stops[0][0]) return stops[0][1]
+      for (let i = 1; i < stops.length; i++) if (t <= stops[i][0]) {
+        const [a0, c0] = stops[i - 1], [a1, c1] = stops[i], k = (t - a0) / (a1 - a0 || 1)
+        return c0.map((v, j) => v + (c1[j] - v) * k)
+      }
+      return stops[stops.length - 1][1]
+    }
   }
   function blend(px: number, py: number, [r, g, b, a]: number[]) {
     const k = (py * w + px) * 4, al = a * ctx.globalAlpha, da = img.px[k + 3]
@@ -323,6 +346,43 @@ type Look = {
   basic?: boolean // unlit
   text?: { text: string; fg: string; bg: string }
   tex?: string // the texture's maker in scene/textures.ts (brickTex, sidingTex...)
+  tile?: [number, number] // curtain glass: units one window picture covers, across and up
+  club?: boolean // glows the nightclub's colour (the Vanguard penthouse, clubLeds.ts)
+}
+
+// Curtain glass (curtainTex: the office towers' and landmarks' glass walls) keeps its windows in
+// Roblox as a tiled picture over the part (Builder), as big as the web's: how many units one
+// picture covers across and up on its flat front face, from the geometry's own UVs and the
+// texture's repeat. Read off the biggest triangle facing along the geometry's z (a plane, or an
+// extruded shape's front).
+function curtainTile(geo: BufferGeometry, m: Matrix4, repeat: { x: number; y: number }): [number, number] | undefined {
+  const pos = geo.getAttribute('position'), uv = geo.getAttribute('uv')
+  if (!pos || !uv) return undefined
+  const idx = geo.getIndex()
+  const n = idx ? idx.count : pos.count
+  const at = (k: number) => (idx ? idx.getX(k) : k)
+  const P = [new Vector3(), new Vector3(), new Vector3()]
+  const e1 = new Vector3(), e2 = new Vector3(), nrm = new Vector3()
+  let best = 0, tile: [number, number] | undefined
+  for (let t = 0; t + 2 < n; t += 3) {
+    const v = [at(t), at(t + 1), at(t + 2)]
+    for (let j = 0; j < 3; j++) P[j].fromBufferAttribute(pos, v[j])
+    e1.subVectors(P[1], P[0]); e2.subVectors(P[2], P[0])
+    nrm.crossVectors(e1, e2)
+    const area = nrm.length()
+    if (area <= best || Math.abs(nrm.z) < 0.9 * area) continue
+    const du1 = uv.getX(v[1]) - uv.getX(v[0]), dv1 = uv.getY(v[1]) - uv.getY(v[0])
+    const du2 = uv.getX(v[2]) - uv.getX(v[0]), dv2 = uv.getY(v[2]) - uv.getY(v[0])
+    const det = du1 * dv2 - du2 * dv1
+    if (Math.abs(det) < 1e-9) continue
+    // Where a step along u and along v goes, in the model's own units (its scale included).
+    const lin = new Matrix3().setFromMatrix4(m)
+    const dPu = e1.clone().multiplyScalar(dv2).addScaledVector(e2, -dv1).divideScalar(det).applyMatrix3(lin)
+    const dPv = e2.clone().multiplyScalar(du1).addScaledVector(e1, -du2).divideScalar(det).applyMatrix3(lin)
+    best = area
+    tile = [r4(dPu.length() / (repeat.x || 1)), r4(dPv.length() / (repeat.y || 1))]
+  }
+  return tile
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -615,16 +675,25 @@ function walk(root: Object3D, geos: Map<BufferGeometry, number>, geoList: Geo[])
     if (g < 0) return
     const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
     const base = new Matrix4().multiplyMatrices(inv, mesh.matrixWorld)
+    // Curtain glass: how big its window picture is, and whether it glows with the club.
+    const glassOf = (look: Look | null, mat: Material, m: Matrix4) => {
+      if (!look || look.tex !== 'curtainTex') return look
+      const map = (mat as MeshStandardMaterial).map
+      const tile = map && curtainTile(mesh.geometry, m, map.repeat)
+      if (tile) look.tile = tile
+      if (mat.userData?.clubLed) look.club = true
+      return look
+    }
     const emit = (m: Matrix4, tint?: Color) => {
       const start = out.length
       const groups = mesh.geometry.groups
       if (Array.isArray(mesh.material) && groups.length) {
         groups.forEach((gr, gi) => {
-          const look = lookOf(mats[gr.materialIndex ?? 0], tint)
+          const look = glassOf(lookOf(mats[gr.materialIndex ?? 0], tint), mats[gr.materialIndex ?? 0], m)
           if (look) out.push({ g, group: gi, m: m.elements.map(r4), look })
         })
       } else {
-        const look = lookOf(mats[0], tint)
+        const look = glassOf(lookOf(mats[0], tint), mats[0], m)
         if (look) out.push({ g, m: m.elements.map(r4), look })
       }
       // A turning part (a fly-over's rotor or prop): which of the model's spinners it belongs to.
@@ -789,8 +858,10 @@ it('exports every building and car', async () => {
   // per 4 windows across and 8 floors up; client/Horizon tiles them over each tower. The night one
   // is made see-through where it's black, so only its lit windows show over the tower.
   {
-    const { towerTex, towerGlowTex } = await import('./scene/textures')
-    for (const [key, make, glow] of [['tower', towerTex, false], ['towerGlow', towerGlowTex, true]] as const) {
+    const { towerTex, towerGlowTex, curtainTex, curtainGlowTex } = await import('./scene/textures')
+    // (And the curtain glass's windows, curtainTex by day and curtainGlowTex lit at night, which
+    // Builder tiles over the town's glass towers, each piece at its own size: Look.tile.)
+    for (const [key, make, glow] of [['tower', towerTex, false], ['towerGlow', towerGlowTex, true], ['curtain', curtainTex, false], ['curtainGlow', curtainGlowTex, true]] as const) {
       const canvas = make().image as HTMLCanvasElement
       const img = pixels.get(canvas)
       if (img && glow) {
@@ -805,8 +876,20 @@ it('exports every building and car', async () => {
       const file = join(dirname(OUT), 'textures', `${name}.png`)
       mkdirSync(dirname(file), { recursive: true })
       writeFileSync(file, data)
-      textures.push({ key, name, file: `${name}.png`, span: CITY_TILE })
+      textures.push({ key, name, file: `${name}.png`, span: key.startsWith('curtain') ? 1 : CITY_TILE })
     }
+    // The curtain glass by night: its panes with the lit ones (curtainGlowTex) cut out, so the part
+    // under it, turned Neon after dark (client/WindowLights), shows through as lit offices.
+    const day = pixels.get(curtainTex().image as HTMLCanvasElement), lit = pixels.get(curtainGlowTex().image as HTMLCanvasElement)
+    if (!day || !lit || day.w !== lit.w || day.h !== lit.h) throw new Error('curtain glass pictures were not painted')
+    const cv = document.createElement('canvas')
+    const px = new Float32Array(day.px)
+    for (let k = 0; k < px.length; k += 4) px[k + 3] = 1 - lit.px[k + 3]
+    pixels.set(cv, { w: day.w, h: day.h, px })
+    const data = png(cv)
+    const name = `curtainNight-${createHash('sha1').update(data).digest('hex').slice(0, 16)}`
+    writeFileSync(join(dirname(OUT), 'textures', `${name}.png`), data)
+    textures.push({ key: 'curtainNight', name, file: `${name}.png`, span: 1 })
   }
   painting = false
   // Custom paint patterns (panelPaint.ts's panPattern), as tiles laid over a panel in its own
@@ -846,7 +929,9 @@ it('exports every building and car', async () => {
   const { limitFor } = await import('./scene/keepShape')
   const { mergeable } = await import('./game/merge')
   const BLOCKS: [number, number, number][] = [[1, 1, 1], [2, 1, 1], [1, 1, 2], [2, 2, 2]]
-  if (!only || only === 'buildings') for (const d of BUILDINGS) {
+  // RBX_BUILDINGS=a,b: only those buildings (with RBX_ONLY=buildings, a quick look at a few).
+  const buildingsOnly = process.env.RBX_BUILDINGS?.split(',')
+  if (!only || only === 'buildings') for (const d of BUILDINGS.filter((d) => !buildingsOnly || buildingsOnly.includes(d.id))) {
     const last = new Map<string, string>()
     for (const level of LEVELS) {
       for (const scale of BLOCKS) {
@@ -872,6 +957,11 @@ it('exports every building and car', async () => {
     }
   }
   if (only === 'buildings') {
+    // The landmarks too (drawn again below in a full run).
+    const { VanguardTower } = await import('./scene/Landmark')
+    const { GlobeTower } = await import('./scene/GlobeTower')
+    models.push({ id: 'landmark:vanguard', kind: 'piece', pieces: await render(<group><VanguardTower /></group>) })
+    models.push({ id: 'landmark:globe', kind: 'piece', pieces: await render(<group><GlobeTower /></group>) })
     const fd = openSync(`${OUT}.geos`, 'w')
     for (const g of geoList) writeSync(fd, JSON.stringify(g) + '\n')
     closeSync(fd)

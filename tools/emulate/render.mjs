@@ -273,7 +273,7 @@ for (const p of parts) {
         const [U, V] = TILE[t.face]
         const dot = (a) => a[0] * s[0] + a[1] * s[1] + a[2] * s[2]
         const off = t.offset ?? [0, 0]
-        uv.push((dot(U) - off[0]) / t.span, -(dot(V) - off[1]) / t.span)
+        uv.push((dot(U) - off[0]) / t.span, -(dot(V) - off[1]) / (t.spanV ?? t.span))
       }
     }
     if (!keep.length) continue

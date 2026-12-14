@@ -31,6 +31,7 @@ local data = require(Game:WaitForChild("data")) :: any
 local clock = require(Game:WaitForChild("clock")) :: any
 local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
 local ClubBeat = require(script.Parent:WaitForChild("ClubBeat")) :: any
+local WindowLights = require(script.Parent:WaitForChild("WindowLights")) :: any
 
 local ClubLife = {}
 
@@ -515,14 +516,77 @@ end
 
 -- Keeps a Life for every club in `town` (its Buildings folder); returns a function that looks for
 -- new, moved or upgraded ones, and one that moves them all on (each frame).
+-- The Vanguard Tower's penthouse (Landmark.tsx SuiteLights): its three floors of glass (marked Club
+-- by shared/Models/Builder, on the part and on the building's model) glow the club's colour after dark, flashing as the
+-- club's upper windows do, through the panes the web lights (WindowLights' night picture), and
+-- Rave Mode's colour and kick while it's on, by day too, as every other light in town does then.
+-- Its daytime look is kept on it (Pent*), and ClubLit keeps client/Rave and WindowLights off it.
+type Pent = { parts: { BasePart }, key: string, on: boolean? }
+local function penthouse(buildings: Instance, pent: Pent)
+	local parts = {}
+	for _, m in buildings:GetChildren() do
+		if m:GetAttribute("Club") == nil then
+			continue
+		end
+		for _, p in m:GetDescendants() do
+			if p:IsA("BasePart") and p:GetAttribute("Club") ~= nil then
+				if p:GetAttribute("ClubLit") == nil then
+					p:SetAttribute("ClubLit", "penthouse")
+					p:SetAttribute("PentColor", p.Color)
+					p:SetAttribute("PentMaterial", p.Material.Name)
+					p:SetAttribute("PentReflect", p.Reflectance)
+				end
+				table.insert(parts, p)
+			end
+		end
+	end
+	if #parts ~= #pent.parts then
+		pent.key, pent.on = "", nil
+	end
+	pent.parts = parts
+end
+local function lightPenthouse(pent: Pent, look: Look)
+	if #pent.parts == 0 then
+		return
+	end
+	local n = if look.rave then 1 else look.night
+	local on = n > 0.02
+	local k = math.clamp((0.75 + look.w) / 1.6, 0.35, 1) * n
+	local c = look.colour
+	local colour = Color3.new(c.R * k, c.G * k, c.B * k)
+	local key = if on then `{colour:ToHex()}` else "day"
+	if key == pent.key then
+		return
+	end
+	pent.key = key
+	local flip = pent.on ~= on
+	pent.on = on
+	for _, p in pent.parts do
+		if on then
+			p.Material = Enum.Material.Neon
+			p.Reflectance = 0
+			p.Color = colour
+		else
+			p.Material = (Enum.Material :: any)[p:GetAttribute("PentMaterial")] or Enum.Material.SmoothPlastic
+			p.Color = p:GetAttribute("PentColor") :: Color3
+			p.Reflectance = (p:GetAttribute("PentReflect") :: number?) or 0
+		end
+		if flip then
+			WindowLights.pictures(p, on)
+		end
+	end
+end
+
 function ClubLife.attach(town: Folder, parent: Instance?): (() -> (), (dt: number) -> ())
 	local buildings = town:WaitForChild("Buildings")
 	local holder = Instance.new("Folder")
 	holder.Name = "Clubs"
 	holder.Parent = parent or workspace
 	local lives: { [string]: { life: Life, key: string } } = {}
+	local pent: Pent = { parts = {}, key = "" }
 
 	local function scan()
+		penthouse(buildings, pent)
 		local seen = {}
 		for _, m in buildings:GetChildren() do
 			if not m:IsA("Model") or m:GetAttribute("Def") ~= "club" then
@@ -573,6 +637,7 @@ function ClubLife.attach(town: Folder, parent: Instance?): (() -> (), (dt: numbe
 			local colour = before:Lerp(now, slide(since * 1000))
 			look = { colour = colour, w = ClubBeat.glow(p, "w", calm), f = ClubBeat.glow(p, "f", calm), floor = 1.3 / 1.6, night = if open then night else 0, rave = false }
 		end
+		lightPenthouse(pent, look)
 		local cam = workspace.CurrentCamera
 		local eye = if cam then cam.CFrame.Position else nil
 		local list: { BasePart } = {}

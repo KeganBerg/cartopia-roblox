@@ -13,6 +13,7 @@ local Meshes = require(script.Parent.Meshes)
 local Scenery = require(script.Parent.Scenery)
 local RaceScenery = require(script.Parent.RaceScenery)
 local Insert = require(script.Parent.Insert)
+local Pictures = require(script.Parent.Parent.Pictures)
 
 local Builder = {}
 
@@ -769,6 +770,63 @@ local function addText(part: BasePart, text: { text: string, fg: string, bg: str
 	gui.Parent = part
 end
 
+-- ---- Curtain glass ----
+-- The glass walls of the office towers, the hospital, the condos and the landmarks (the web's
+-- glassMat: curtainTex over a tint) keep their windows: the web's window picture (Catalog.TEXTURES
+-- curtain, four panes across and four floors up) tiled over each face at the web's size
+-- (look.glass = studs across, studs up) and tinted the glass's colour, as three.js multiplies the
+-- picture by it. Faces the picture doesn't cover (roofs, the thin edges) take the picture's
+-- average colour times the tint, so they match from afar. After dark client/WindowLights lights
+-- about half the panes (curtainGlow); in Rave Mode the penthouse (look.club) glows the club's
+-- colour (client/Rave).
+local CURTAIN_AVG = Color3.fromRGB(184, 196, 203)
+local CURTAIN: { image: number, span: number, name: string }? = ((Catalog :: any).TEXTURES or {}).curtain
+local SIDES = { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }
+-- Models with curtain glass, whose copies need their pictures set again (Builder.build).
+local pictured: { [string]: boolean } = {}
+
+local function curtain(part: BasePart, look: any)
+	local t = CURTAIN
+	if not t or t.image == 0 then
+		return
+	end
+	local tint = color(look.color)
+	part.Color = Color3.new(tint.R * CURTAIN_AVG.R, tint.G * CURTAIN_AVG.G, tint.B * CURTAIN_AVG.B)
+	part.Reflectance = 0.08
+	part:AddTag("Curtain")
+	if look.club then
+		part:SetAttribute("Club", true)
+	end
+	-- A pane drawn as a thin box shows the picture on its two broad faces; a shaped piece (an
+	-- extruded shaft, a crown) is projected on from all four sides, the way it was drawn.
+	local size = part.Size
+	local faces = SIDES
+	if not part:IsA("MeshPart") then
+		if size.Z <= 0.5 and size.Z < size.X then
+			faces = { Enum.NormalId.Front, Enum.NormalId.Back }
+		elseif size.X <= 0.5 and size.X < size.Z then
+			faces = { Enum.NormalId.Left, Enum.NormalId.Right }
+		end
+	end
+	for _, face in faces do
+		local across = if face == Enum.NormalId.Left or face == Enum.NormalId.Right then size.Z else size.X
+		local tex = Instance.new("Texture")
+		tex.Name = "Curtain"
+		tex.Face = face
+		tex.Texture = Pictures.content(t.image)
+		tex:SetAttribute("Picture", t.image)
+		tex.StudsPerTileU = look.glass[1]
+		tex.StudsPerTileV = look.glass[2]
+		-- Whole panes in from both edges, and a floor line at the top.
+		tex.OffsetStudsU = (look.glass[1] - across % look.glass[1]) / 2
+		tex.OffsetStudsV = (look.glass[2] - size.Y % look.glass[2])
+		tex.Color3 = tint
+		-- Which image it is, for the preview tools (tools/emulate/render.mjs).
+		tex:SetAttribute("Pattern", t.name)
+		tex.Parent = part
+	end
+end
+
 -- For a part whose look isn't in Catalog.LOOKS: Catalog and the scenery files are written by the
 -- same model build, but a merge can pair one build's Catalog with another's scenery, and a grey
 -- piece is better than a race that won't start.
@@ -841,6 +899,9 @@ local function makePart(p: { any }): BasePart
 	if look.text then
 		addText(part, look.text)
 	end
+	if look.glass then
+		curtain(part, look)
+	end
 	return part
 end
 
@@ -907,6 +968,13 @@ local function template(name: string): Model?
 			missing = true
 		else
 			local part = makePart(p)
+			if part:GetAttribute("Club") ~= nil or part:FindFirstChild("Curtain") then
+				pictured[name] = true
+			end
+			if part:GetAttribute("Club") ~= nil then
+				-- (So client/ClubLife finds the penthouse without looking through every part.)
+				model:SetAttribute("Club", true)
+			end
 			if numbered then
 				part.Name = tostring(i)
 			end
@@ -935,6 +1003,18 @@ function Builder.build(name: string, paint: Color3?): Model?
 	local model = t:Clone()
 	if paint then
 		Builder.paint(model, paint)
+	end
+	if pictured[name] then
+		-- (The server may look the window picture up after the model was first built: each copy
+		-- swaps it in when it does, Shared.Pictures.)
+		for _, d in model:GetDescendants() do
+			if d:IsA("Texture") then
+				local id = d:GetAttribute("Picture")
+				if type(id) == "number" then
+					Pictures.set(d, "Texture", id)
+				end
+			end
+		end
 	end
 	return model
 end

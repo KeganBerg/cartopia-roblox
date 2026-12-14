@@ -198,7 +198,8 @@ const TEX_MATERIAL = {
   corrugatedTex: 'Metal',
   shutterTex: 'Metal',
   containerTex: 'Metal',
-  curtainTex: 'Fabric',
+  // (Not curtainTex: that's a curtain wall, the office towers' glass, drawn with its own window
+  // picture (lookKey glass), not cloth. As Fabric it read as dull grey-blue felt.)
   sandTex: 'Sand',
   beachSandTex: 'Sand',
   snowTex: 'Snow',
@@ -224,7 +225,10 @@ function lookKey(look, paint, building = false) {
   else if (TEXTURED[c]) material = TEXTURED[c]
   else if (building && TEX_MATERIAL[look.tex]) material = TEX_MATERIAL[look.tex]
   const color = material === 'Neon' && look.e ? look.e : c
-  return { color, transparency, material, text: look.text ?? null, paint: !!paint }
+  // Curtain glass (export.test.tsx curtainTile): its window picture's size in studs, which Builder
+  // tiles over it; club: it glows with the nightclub (Rave Mode's colours).
+  const glass = look.tile && material === 'SmoothPlastic' ? look.tile.map((x) => Math.round(x * SCALE * 100) / 100) : null
+  return { color, transparency, material, text: look.text ?? null, paint: !!paint, glass, club: !!(glass && look.club) }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1226,6 +1230,8 @@ Catalog.LOOKS = {
   for (const l of looks) {
     cat += `\t{ color = ${str(l.color)}, transparency = ${num(l.transparency)}, material = ${str(l.material)}`
     if (l.paint) cat += ', paint = true'
+    if (l.glass) cat += `, glass = { ${num(l.glass[0])}, ${num(l.glass[1])} }`
+    if (l.club) cat += ', club = true'
     if (l.text) cat += `, text = { text = ${str(l.text.text)}, fg = ${str(l.text.fg)}, bg = ${str(l.text.bg)} }`
     cat += ' },\n'
   }
