@@ -117,63 +117,70 @@ local function go(t: Tower, index: number)
 	end)
 	dip(0, 0.35)
 	leave()
-	local target: CFrame
-	if index == 0 then
-		-- Out of the lobby's lifts, facing the street door.
-		local u = t.unit
-		local frame = CFrame.new(u.x, u.y, u.z) * CFrame.Angles(0, u.yaw, 0)
-		target = frame * CFrame.new(0, 3, Interiors.DEPTH - 5)
-	else
-		local f = floorsOf(t)[index]
-		local frame = CFrame.new(f.x, f.y, f.z) * CFrame.Angles(0, f.yaw, 0)
-		local folder = workspace:FindFirstChild("TowerFloor") or Instance.new("Folder")
-		folder.Name = "TowerFloor"
-		folder.Parent = workspace
-		local make = (require(script.Parent:WaitForChild("Interiors")) :: any).make
-		local m = Instance.new("Model")
-		m.Name = `{f.kind} {f.label}`
-		local calls: { BasePart } = {}
-		for _, piece in Floors.room(f) do
-			local part = make(piece, frame)
-			if piece.n == "LiftCall" then
-				table.insert(calls, part)
+	-- (Built in a pcall: if anything goes wrong the screen still comes back and the lift still
+	-- works, rather than staying black.)
+	local ok, err = pcall(function()
+		local target: CFrame
+		if index == 0 then
+			-- Out of the lobby's lifts, facing the street door.
+			local u = t.unit
+			local frame = CFrame.new(u.x, u.y, u.z) * CFrame.Angles(0, u.yaw, 0)
+			target = frame * CFrame.new(0, 3, Interiors.DEPTH - 5)
+		else
+			local f = floorsOf(t)[index]
+			local frame = CFrame.new(f.x, f.y, f.z) * CFrame.Angles(0, f.yaw, 0)
+			local folder = workspace:FindFirstChild("TowerFloor") or Instance.new("Folder")
+			folder.Name = "TowerFloor"
+			folder.Parent = workspace
+			local make = (require(script.Parent:WaitForChild("Interiors")) :: any).make
+			local m = Instance.new("Model")
+			m.Name = `{f.kind} {f.label}`
+			local calls: { BasePart } = {}
+			for _, piece in Floors.room(f) do
+				local part = make(piece, frame)
+				if piece.n == "LiftCall" then
+					table.insert(calls, part)
+				end
+				part.Parent = m
 			end
-			part.Parent = m
-		end
-		-- What's in the floor's way: the tower's body lets you through and casts no shadow on it;
-		-- on the roof, whatever stands where the terrace goes is hidden.
-		local hidden: { [BasePart]: { any } } = {}
-		local params = OverlapParams.new()
-		params.FilterType = Enum.RaycastFilterType.Exclude
-		params.FilterDescendantsInstances = { m, me.Character :: any }
-		local roof = f.kind == "roof"
-		local size = if roof then Vector3.new(f.W, 13, f.D) else Vector3.new(f.W, Floors.H, f.D)
-		local centre = frame * CFrame.new(0, if roof then 7 else Floors.H / 2, 0)
-		for _, part in workspace:GetPartBoundsInBox(centre, size, params) do
-			if part:IsA("Terrain") or not part.Anchored then
-				continue
+			-- What's in the floor's way: the tower's body lets you through and casts no shadow on it;
+			-- on the roof, whatever stands where the terrace goes is hidden.
+			local hidden: { [BasePart]: { any } } = {}
+			local params = OverlapParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { m, me.Character :: any }
+			local roof = f.kind == "roof"
+			local size = if roof then Vector3.new(f.W, 13, f.D) else Vector3.new(f.W, Floors.H, f.D)
+			local centre = frame * CFrame.new(0, if roof then 7 else Floors.H / 2, 0)
+			for _, part in workspace:GetPartBoundsInBox(centre, size, params) do
+				if part:IsA("Terrain") or not part.Anchored then
+					continue
+				end
+				local big = math.max(part.Size.X, part.Size.Y, part.Size.Z) > 24
+				if roof and part.Size.Y < 400 then
+					hidden[part] = { part.CanCollide, part.CastShadow, part.LocalTransparencyModifier }
+					part.CanCollide = false
+					part.LocalTransparencyModifier = 1
+				elseif big then
+					hidden[part] = { part.CanCollide, part.CastShadow, part.LocalTransparencyModifier }
+					part.CanCollide = false
+					part.CastShadow = false
+				end
 			end
-			local big = math.max(part.Size.X, part.Size.Y, part.Size.Z) > 24
-			if roof and part.Size.Y < 400 then
-				hidden[part] = { part.CanCollide, part.CastShadow, part.LocalTransparencyModifier }
-				part.CanCollide = false
-				part.LocalTransparencyModifier = 1
-			elseif big then
-				hidden[part] = { part.CanCollide, part.CastShadow, part.LocalTransparencyModifier }
-				part.CanCollide = false
-				part.CastShadow = false
+			m.Parent = folder
+			here = { tower = t, index = index, model = m, frame = frame, hidden = hidden }
+			for _, c in calls do
+				prompt(c, t, f.label)
 			end
+			-- Out of the lift, facing into the floor.
+			target = frame * CFrame.new(Floors.SPAWN[1], 3, Floors.SPAWN[2]) * CFrame.Angles(0, math.pi, 0)
 		end
-		m.Parent = folder
-		here = { tower = t, index = index, model = m, frame = frame, hidden = hidden }
-		for _, c in calls do
-			prompt(c, t, f.label)
-		end
-		-- Out of the lift, facing into the floor.
-		target = frame * CFrame.new(Floors.SPAWN[1], 3, Floors.SPAWN[2]) * CFrame.Angles(0, math.pi, 0)
+		r.AssemblyLinearVelocity = Vector3.zero
+		r.CFrame = target
+	end)
+	if not ok then
+		warn("Lifts:", err)
 	end
-	r.AssemblyLinearVelocity = Vector3.zero
-	r.CFrame = target
 	task.wait(0.15)
 	-- The lift's ding at your floor (client/PlaceSounds), or the game's chime if that can't play.
 	pcall(function()
