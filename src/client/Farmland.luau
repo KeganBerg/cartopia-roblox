@@ -139,6 +139,29 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 		part:SetAttribute("Night", p.lamp)
 		CollectionService:AddTag(part, "Lantern")
 	end
+	if p.spray then
+		-- Running water (a fountain's jet or splash): a spray out of the part's top, as the hub
+		-- fountain's (shared/HubPlaza).
+		local q = p.spray
+		local at = Instance.new("Attachment")
+		at.CFrame = CFrame.new(0, part.Size.Y / 2, 0)
+		local e = Instance.new("ParticleEmitter")
+		e.Name = "Spray"
+		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		e.Color = ColorSequence.new(Color3.fromHex("#e9f9ff"), Color3.fromHex("#7fd6ff"))
+		e.LightEmission = 0.4
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(0.8, 0.35), NumberSequenceKeypoint.new(1, 1) })
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, q.size), NumberSequenceKeypoint.new(1, q.size * 1.6) })
+		e.Acceleration = Vector3.new(0, -40, 0)
+		e.EmissionDirection = Enum.NormalId.Top
+		e.Drag = 0.4
+		e.Rate = q.rate
+		e.Speed = NumberRange.new(q.speed * 0.9, q.speed)
+		e.Lifetime = NumberRange.new(q.life * 0.85, q.life)
+		e.SpreadAngle = Vector2.new(q.spread, q.spread)
+		e.Parent = at
+		at.Parent = part
+	end
 	if p.win then
 		-- The window picture fitted to whole windows, and real ones up close (client/Facades).
 		Facades.dress(part, (Catalog.TEXTURES or {}).tower, part.Color, p.seed or 0)
