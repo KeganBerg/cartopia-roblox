@@ -12,6 +12,44 @@ _G.tapAudit = function(Gui, player, area, label, w, h)
 	return Taps.audit(Gui, player:FindFirstChild("PlayerGui"), area, label, w or 1280, h or 800)
 end
 local Instance = roblox.Instance
+-- (TOWNS_FAKE: a global, as this chunk is out of locals.)
+_G.fakeTopTowns = function(emu, client, mode)
+	local Remote = emu.require(client.Remote)
+	local real = Remote.social
+	Remote.social = function(op, arg, ...)
+		local ok, res = real(op, arg, ...)
+		if op == "topTowns" and ok and mode ~= "empty" then
+			local car = function(model, color)
+				return { uid = model, model = model, color = color }
+			end
+			local others = {
+				{ id = 9101, name = "Zipzap77", town = "Neon Harbor", level = 24, car = car("monoposto", "#ff7043"), points = 8940 },
+				{ id = 9102, name = "BloxQueen", town = "Sunny Lanes", level = 19, car = car("vette", "#26a69a"), points = 7215 },
+				{ id = 9103, name = "TurboTim_9", town = "Gear Grove", level = 17, car = car("gtr", "#7e57c2"), points = 6480 },
+				{ id = 9104, name = "Kaykay2011", town = "Pine Rapids", level = 12, car = car("civic", "#ec407a"), points = 3050 },
+			}
+			res.week = {}
+			for i, r in others do
+				local row = table.clone(r)
+				row.place = i
+				row.here = i == 2
+				table.insert(res.week, row)
+			end
+			local me = res.mine
+			me.points = 1320
+			me.place = 14
+			me.stars, me.votes, me.visitors = 4.6, 12, 9
+			table.insert(res.week, { id = 1, name = "You", town = me.town, level = me.parts.level, points = 1320, place = 14, mine = true })
+			res.hall = {}
+			for i = 1, 3 do
+				local row = table.clone(others[i])
+				row.place = i
+				table.insert(res.hall, row)
+			end
+		end
+		return ok, res
+	end
+end
 
 -- Real signals, one per instance and event, so clicks can be fired.
 local VERBOSE = process.args[2] == "-v"
@@ -848,13 +886,27 @@ local function socialDesk(op, arg)
 			end
 			return rateDesk:stars("2026-W42", 1, arg.id), nil
 		elseif op == "topTowns" then
+			-- As the server's topTowns (server/init): the town's points now, then the boards.
+			local Ratings = emu.require(SSS.Server.Ratings)
+			local parts = emu.require(SSS.Server.TownScore).parts(towns:save(1), player, emu.require(G.data))
+			local total = Ratings.townPoints(parts)
+			rateDesk:progress("2026-W42", 1, total, { name = "You", town = towns:save(1).townName or "My Town", level = parts.level }, true)
 			local rows = rateDesk:top("2026-W42")
 			for _, r in rows do
 				r.here = r.id == 2
 				r.mine = r.id == 1
 			end
 			local own = rateDesk:stars("2026-W42", 1, 1)
-			return { week = rows, hall = rateDesk:top("2026-W42", 3), mine = { avg = own.avg, n = own.n }, left = 3 * 86400 + 5 * 3600, prizes = { 100, 60, 30 } }, nil
+			local wk = rateDesk:mine("2026-W42", 1)
+			return {
+				week = rows,
+				hall = rateDesk:hall("2026-W41"),
+				mine = { town = towns:save(1).townName or "My Town", total = total, points = wk.points, place = rateDesk:place("2026-W42", 1), depth = Ratings.DEPTH, parts = parts, keysTotal = 20, stars = own.avg, votes = own.n, visitors = wk.visitors },
+				left = 3 * 86400 + 5 * 3600,
+				prizes = Ratings.PRIZES,
+				points = Ratings.POINTS,
+				carPoints = Ratings.CAR_POINTS,
+			}, nil
 		elseif op == "meet" then
 			local out = {}
 			for _, d in meetDesk:displays() do
@@ -2038,6 +2090,11 @@ do
 		end
 		player:SetAttribute("Login", `{1796824800 // 86400 - 1},3,3`)
 		signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+		-- TOWNS_FAKE=1: the Top Towns tab with other towns on this week's board and in the Hall of
+		-- Fame (the emulator's server has only this one town); TOWNS_FAKE=empty: a new week.
+		if process.env.TOWNS_FAKE then
+			_G.fakeTopTowns(emu, client, process.env.TOWNS_FAKE)
+		end
 		for _, p in list do
 			hud.ctx.close()
 			-- (name:arg opens a menu on a page, e.g. race:hub; name@Tab then taps the tab, button
@@ -2192,6 +2249,14 @@ do
 				end
 				for _ = 1, 60 do
 					renderSteps.StarPass(1 / 30)
+				end
+			end
+			-- TOWNS_SCROLL=y: the Top Towns list scrolled down y pixels.
+			if process.env.TOWNS_SCROLL then
+				local mineCard = hud.gui:FindFirstChild("Mine", true)
+				local scroller = mineCard and mineCard.Parent
+				if scroller and scroller:IsA("ScrollingFrame") then
+					scroller.CanvasPosition = roblox.Vector2.new(0, tonumber(process.env.TOWNS_SCROLL))
 				end
 			end
 			shot(`m-{p}`, nil, pw, ph)
