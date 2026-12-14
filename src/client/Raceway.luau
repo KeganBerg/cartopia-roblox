@@ -232,10 +232,38 @@ local function logo(p: BasePart, k: number, face: Enum.NormalId?, maxDistance: n
 	local g = Instance.new("SurfaceGui")
 	g.Face = face or Enum.NormalId.Front
 	g.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-	g.CanvasSize = Vector2.new(960, 280)
+	-- The canvas takes the face's own shape (never stretched): the 960 x 280 logo in its middle,
+	-- the rest of the board in the sponsor's colour.
+	local f = g.Face
+	local size = p.Size
+	local w, h = size.X, size.Y
+	if f == Enum.NormalId.Left or f == Enum.NormalId.Right then
+		w = size.Z
+	elseif f == Enum.NormalId.Top or f == Enum.NormalId.Bottom then
+		h = size.Z
+	end
+	local aspect = math.max(w, 0.01) / math.max(h, 0.01)
+	local cw, ch = 960, 280
+	if aspect > cw / ch then
+		cw = math.floor(ch * aspect + 0.5)
+	else
+		ch = math.floor(cw / aspect + 0.5)
+	end
+	g.CanvasSize = Vector2.new(cw, ch)
 	g.LightInfluence = 0
 	g.MaxDistance = maxDistance or 500
-	TrialScenery.logo(g, s)
+	local back = Instance.new("Frame")
+	back.Size = UDim2.fromScale(1, 1)
+	back.BorderSizePixel = 0
+	back.BackgroundColor3 = Color3.fromHex(s.bottom)
+	back.Parent = g
+	local holder = Instance.new("Frame")
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = UDim2.fromScale(0.5, 0.5)
+	holder.Size = UDim2.fromOffset(960, 280)
+	holder.BackgroundTransparency = 1
+	holder.Parent = back
+	TrialScenery.logo(holder :: any, s)
 	g.Parent = p
 end
 
@@ -532,7 +560,7 @@ end
 -- cheering as cars come by, and a wave that goes round the stands now and then. Further off, the
 -- plain fans (seatedNear, and upperFine within FINE).
 
-type Segment = { x: number, z: number, fans: { Person }, state: string, model: Model?, figs: { any }?, flags: { { BasePart } }?, excite: number, stand: boolean? }
+type Segment = { x: number, z: number, fans: { Person }, state: string, model: Model?, figs: { any }?, flags: { { BasePart } }?, excite: number, stand: boolean?, calm: boolean? }
 local SEGMENTS: { Segment } = {}
 local LIVE = 170
 local LIVE_MAX, LIVE_MAX_PHONE = 18, 6
@@ -566,7 +594,7 @@ end
 
 -- A standing crowd (at the podium, by the fences): fans at `spots` (each between their feet,
 -- facing its -Z), always on their feet and cheering, in runs of 12.
-local function crowdStanding(spots: { CFrame }, seed: number)
+local function crowdStanding(spots: { CFrame }, seed: number, calm: boolean?)
 	local rng = Random.new(seed)
 	local i = 1
 	while i <= #spots do
@@ -575,7 +603,7 @@ local function crowdStanding(spots: { CFrame }, seed: number)
 			table.insert(seg, personOf(rng, spots[j]))
 		end
 		local mid = seg[(#seg + 1) // 2].cf.Position
-		table.insert(SEGMENTS, { x = mid.X, z = mid.Z, fans = seg, state = "none", excite = 1, stand = true })
+		table.insert(SEGMENTS, { x = mid.X, z = mid.Z, fans = seg, state = "none", excite = 1, stand = true, calm = calm })
 		i += 12
 	end
 end
@@ -2704,7 +2732,7 @@ local function fanZone()
 			local p = Vector3.new(C.X - 8 + k * 1.7, TOP, C.Z - 24 + (k % 2) * 0.6)
 			table.insert(spots, CFrame.lookAt(p, p + Vector3.new(1, 0, 0.5)))
 		end
-		crowdStanding(spots, 5101)
+		crowdStanding(spots, 5101, true)
 	end
 
 	-- ---- The big screen ----
@@ -2858,7 +2886,7 @@ local function fanZone()
 			local p = Vector3.new(TX - 10 - q * 2.2, TOP, tz + 2 + rng:NextNumber(-0.6, 0.6))
 			table.insert(spots, CFrame.lookAt(p, Vector3.new(TX, TOP, tz + 2)))
 		end
-		crowdStanding(spots, 5300 + k)
+		crowdStanding(spots, 5300 + k, true)
 	end
 
 	-- ---- The teams' merch tents, along the plaza's far side ----
@@ -2909,7 +2937,7 @@ local function fanZone()
 			local p = Vector3.new(x - 5 + q * 2.6 + rng:NextNumber(-0.4, 0.4), TOP, z - 12 - rng:NextNumber(0, 3))
 			table.insert(spots, CFrame.lookAt(p, Vector3.new(x, TOP, z)))
 		end
-		crowdStanding(spots, 5400 + k)
+		crowdStanding(spots, 5400 + k, true)
 	end
 
 	-- ---- Picnic tables under umbrellas, in the plaza's middle ----
@@ -3020,7 +3048,7 @@ local function fanZone()
 				table.insert(spots, CFrame.lookAt(p, look))
 			end
 		end
-		crowdStanding(spots, 5500)
+		crowdStanding(spots, 5500, true)
 	end
 
 	-- ---- The car parks ----
@@ -3192,7 +3220,7 @@ local function trees()
 			local ok = d > R.BARRIER + 24 and R.inArena(px, pz, 14) and R.material(px, pz) == "Grass"
 			if ok then
 				for _, b in R.AREAS do
-					if R.boxDistance(px, pz, b) < 14 then
+					if R.boxDistance(px, pz, b) < 22 then
 						ok = false
 					end
 				end
@@ -3305,6 +3333,8 @@ local function fanBase(p: Person, up: boolean, stand: boolean?): CFrame
 end
 
 local STYLES = { "cheer", "fist", "wave", "clap", "cheer", "fist" }
+-- Out in the fan zone (queues, tents, strolling): mostly at ease.
+local CALM = { "stand", "phone", "stand", "clap", "point", "stand", "wave" }
 
 -- Moves the live fans on to time `t`: `eye` the camera (small features only near it).
 local function animateCrowd(t: number, dt: number, eye: Vector3?, cars: { Vector2 }, list: { BasePart }, cfs: { CFrame })
@@ -3329,7 +3359,9 @@ local function animateCrowd(t: number, dt: number, eye: Vector3?, cars: { Vector
 			local wave = math.sin(t * 0.8 - (pos.X + pos.Z) / 26) > 0.94 and math.sin(t * 0.05) > -0.2
 			local up = seg.stand == true or wave or e > thr
 			local kind
-			if wave then
+			if seg.calm then
+				kind = CALM[(i + math.floor(k)) % #CALM + 1]
+			elseif wave then
 				kind = "cheer"
 			elseif up then
 				kind = STYLES[(i + math.floor(k)) % #STYLES + 1]
@@ -3352,7 +3384,7 @@ end
 
 -- Sorts each run of fans into how it's drawn from (ex, ez) (track space) and builds what's
 -- changed: live townspeople for the nearest, plain fans further off, nothing past NEAR.
-local RANK = { none = 0, near = 1, fine = 2, live = 3 }
+local RANK = { none = 0, near = 1, fine = 2, still = 2.5, live = 3 }
 local function stepCrowd(folder: Instance, ex: number, ez: number, scale: number, phone: boolean, all: boolean?, high: boolean)
 	local order = {}
 	for _, seg in SEGMENTS do
@@ -3362,7 +3394,8 @@ local function stepCrowd(folder: Instance, ex: number, ez: number, scale: number
 	table.sort(order, function(a, b)
 		return a.d < b.d
 	end)
-	local cap = if all then math.huge elseif phone then LIVE_MAX_PHONE else LIVE_MAX
+	-- (tools/emulate may set Raceway.previewCap to see the held poses past the moving ones.)
+	local cap = if all then ((Raceway :: any).previewCap or math.huge) elseif phone then LIVE_MAX_PHONE else LIVE_MAX
 	local live = 0
 	local budget = if all then math.huge else 4
 	for _, o in order do
@@ -3372,6 +3405,9 @@ local function stepCrowd(folder: Instance, ex: number, ez: number, scale: number
 			if d < LIVE * scale and live < cap then
 				want = "live"
 				live += 1
+			elseif d < LIVE * scale and not phone then
+				-- (Past the moving ones but as near: townspeople too, holding a pose.)
+				want = "still"
 			elseif d < FINE * scale then
 				want = "fine"
 			elseif d < NEAR * scale then
@@ -3420,6 +3456,17 @@ local function stepCrowd(folder: Instance, ex: number, ez: number, scale: number
 			seg.figs = figs
 			seg.flags = flags
 			seg.excite = 0.3
+		elseif want == "still" then
+			for i, p in seg.fans do
+				local pos = p.cf.Position
+				local id = `fan{math.floor(pos.X * 7)}:{math.floor(pos.Z * 13)}`
+				local dressed = (i + math.floor(pos.X)) % 5 < 3
+				local fig = TownLife.figure(townsperson(id, p, dressed), m)
+				local k = pos.X * 0.37 + pos.Z * 0.61
+				local up = seg.stand == true
+				local kind = if seg.calm then CALM[(i + math.floor(k)) % #CALM + 1] elseif up then STYLES[(i + math.floor(k)) % #STYLES + 1] else (if i % 3 == 0 then "sitclap" else "sit")
+				placeFigure(fig, fanBase(p, up, seg.stand), poseOf(kind, 1.3, k))
+			end
 		else
 			for _, p in seg.fans do
 				if seg.stand then

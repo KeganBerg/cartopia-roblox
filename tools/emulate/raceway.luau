@@ -100,6 +100,7 @@ end
 -- What every client draws, everywhere (eyes all round the lap so every tier is in reach).
 local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local CRaceway = emu.require(Client.Raceway)
+CRaceway.previewCap = tonumber(process.env.RW_CAP or "")
 local step = CRaceway.attach()
 local only = process.env.RW_EYE -- "x,z" in track space: draw only what one eye there sees
 if only then
@@ -198,6 +199,9 @@ cam("screen", Vector3.new(Z.x0 + 110, T + 9, Z.z0 + 330), Vector3.new(Z.x0 + 22,
 cam("parking", Vector3.new(5420, T + 40, 5420), Vector3.new(5360, T, 5600), 70)
 cam("inside", Vector3.new(5600, T + 6, 4830), Vector3.new(5500, T + 14, I.z0), 75)
 cam("weststand", Vector3.new(5790, T + 10, 5000), Vector3.new(5728, T + 12, 5150), 70)
+cam("tents", Vector3.new(Z.x0 + 190, T + 8, Z.z1 - 50), Vector3.new(Z.x0 + 200, T + 6, Z.z1 - 16), 70)
+cam("truck", Vector3.new(Z.x1 - 40, T + 7, Z.z0 + 120), Vector3.new(Z.x1 - 14, T + 6, Z.z0 + 136), 70)
+cam("cabins", Vector3.new(Z.x0 + 110, T + 20, Z.z0 + 100), Vector3.new(Z.x0 + 78, T + 30, Z.z0 + 120), 70)
 print("cameras written")
 
 -- ---------- Screens ----------
