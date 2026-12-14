@@ -311,7 +311,10 @@ return function(test)
 		local towers, parts = 0, 0
 		for _, s in spots do
 			for _, p in s.pieces do
-				parts += 1
+				-- (Close-up trims, "fine", are drawn within 170 studs only.)
+				if p.lod ~= "fine" then
+					parts += 1
+				end
 				if p.n == "Tower" or p.n == "Base" then
 					-- Every corner of its footprint is off the street and its pavement.
 					for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do

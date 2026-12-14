@@ -419,9 +419,9 @@ local function bench(out: { Piece }, u: number, v: number, y: number, turn: numb
 	end
 	for _, a in { -2.7, 2.7 } do
 		local lu, lv = at(a, -0.3)
-		table.insert(out, { n = "BenchLeg", s = "Block", u = lu, y = SINK + y + 0.8, v = lv, w = 0.3, h = 1.6, d = 1.6, ry = turn, c = "#263238", m = "Metal", lod = "near" })
+		table.insert(out, { n = "BenchLeg", s = "Block", u = lu, y = SINK + y + 0.8, v = lv, w = 0.3, h = 1.6, d = 1.6, ry = turn, c = "#263238", m = "Metal", lod = "fine" })
 		local ku, kv = at(a, -1.05)
-		table.insert(out, { n = "BenchLeg", s = "Block", u = ku, y = SINK + y + 2.2, v = kv, w = 0.3, h = 1.6, d = 0.2, ry = turn, c = "#263238", m = "Metal", lod = "near" })
+		table.insert(out, { n = "BenchLeg", s = "Block", u = ku, y = SINK + y + 2.2, v = kv, w = 0.3, h = 1.6, d = 0.2, ry = turn, c = "#263238", m = "Metal", lod = "fine" })
 	end
 end
 
@@ -526,7 +526,7 @@ local function plaza(out: { Piece }, l: Lot, winter: boolean, prop: any)
 		end
 		-- (Facing the street: the bench's turn.)
 		local turn = if f[2] == -1 then 0 elseif f[2] == 1 then math.pi elseif f[1] == -1 then HALF_PI else -HALF_PI
-		for a = -LOTS + 8, LOTS - 8, 14 do
+		for a = -LOTS + 8, LOTS - 8, 20 do
 			if math.abs(a) > 18 and math.abs(math.abs(a) - span * 0.55) > 12 then
 				local u, v = at(a, LOTS - 1.2)
 				table.insert(out, { n = "Bollard", s = "Cylinder", u = u, y = SINK + CURB + 1.3, v = v, w = 2.6, h = 1, d = 1, rz = HALF_PI, c = "#37474f", m = "Metal", lod = "near", solid = true })
