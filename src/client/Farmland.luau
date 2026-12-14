@@ -34,6 +34,7 @@ local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
 local Facades = require(script.Parent.Facades)
 local Detail = require(script.Parent.Detail)
 local FadeIn = require(script.Parent.FadeIn)
+local TownTrees = require(script.Parent.TownTrees)
 
 local Farmland = {}
 
@@ -74,6 +75,9 @@ type Farm = {
 	midAt: number?, -- how far its simple shape shows (MID if nil)
 	outMid: number?,
 	footing: boolean?, -- its simple shape's walls reach FOOTING studs under the ground
+	-- A tree (FarmProps "Model" piece) was left out of its near or mid shape while the trees'
+	-- meshes were on their way: built again once they're here.
+	redo: boolean?,
 }
 
 local function material(name: string?): Enum.Material
@@ -248,6 +252,17 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 	local lamps: { BasePart } = {}
 	for _, p in f.pieces do
 		if p.lod == lod or (p.lod == "both" and lod ~= "fine") then
+			if p.s == "Model" then
+				-- One of the towns' trees (client/TownTrees); from mid range only its biggest pieces.
+				local tree = TownTrees.build(p.tree, p.sc, { lite = lod == "mid", solid = lod ~= "mid" and p.solid, shadow = lod == "near" })
+				if tree then
+					tree:PivotTo(f.frame * CFrame.new(p.u, p.y, p.v) * CFrame.Angles(0, p.ry or 0, 0))
+					tree.Parent = m
+				else
+					f.redo = true
+				end
+				continue
+			end
 			local part, cf = make(p, f.frame)
 			if lod == "mid" then
 				-- Far off: no shadows, nothing to bump into but the main walls.
@@ -442,6 +457,18 @@ function Farmland.start()
 			return if f.near then d < OUT_NEAR else d < NEAR
 		end
 		local function realize(f: Farm, d: number)
+			if f.redo and TownTrees.ready() then
+				-- (Its trees left out while their meshes loaded: its shapes again, with them.)
+				f.redo = nil
+				for _, key in { "near", "mid" } do
+					local had = (f :: any)[key] :: Model?
+					if had then
+						dropBlades(f, had)
+						had:Destroy()
+						;(f :: any)[key] = nil
+					end
+				end
+			end
 			local wantNear = wantsNear(f, d)
 			local wantFine = wantNear and (if f.fine then d < (if low then OUT_FINE_LOW else OUT_FINE) else d < (if low then FINE_LOW else FINE))
 			if wantFine and not f.fine then

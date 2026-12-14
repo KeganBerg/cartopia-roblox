@@ -35,11 +35,15 @@ local Horizon = {}
 local LAND = "horizon:land"
 -- The countryside's far copy (tools/landfar): its hills, fields and forests, under the real Terrain.
 local LANDSCAPE = "horizon:landscape"
+-- Its trees' far copies (simple cones), a mesh per LANDTREES_CELL-stud square, hidden round the
+-- camera (FarTrees), where the real trees (server/Landscape's, client/Farmland's) stand: up close
+-- a far copy alone, before or without its real tree, stood out as a crude cone pair.
+local LANDTREES = "horizon:landtrees"
 
 -- Every mesh the far land needs, by key.
 local function meshKeys(): { string }
 	local keys, seen = {}, {}
-	for _, name in { LAND, LANDSCAPE } do
+	for _, name in { LAND, LANDSCAPE, LANDTREES } do
 		for _, p in Scenery.MODELS[name] or {} do
 			local key = p[13]
 			if p[1] == "m" and type(key) == "string" and not seen[key] then
@@ -194,6 +198,19 @@ function Horizon.draw(origin: Vector3, parent: Instance, reach: number?, noLands
 			d.Parent = land
 		end
 		landscape:Destroy()
+		-- (Kept together under FarTrees, which Horizon.farTrees shows only away from the camera.)
+		local trees = if Scenery.MODELS[LANDTREES] then Builder.build(LANDTREES) else nil
+		if trees then
+			trees.Name = "FarTrees"
+			for _, d in trees:GetDescendants() do
+				if d:IsA("BasePart") then
+					-- (Hidden until the first look round the camera; each square right under FarTrees.)
+					d.Transparency = 1
+					d.Parent = trees
+				end
+			end
+			trees.Parent = land
+		end
 	end
 	for _, d in land:GetDescendants() do
 		if d:IsA("BasePart") then
@@ -481,6 +498,45 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 	end
 end
 
+-- ---- Far trees: shown only away from the camera ---------------------------------------------
+-- A far tree square is hidden while the camera is within FAR_TREES_HIDE studs of it (its nearest
+-- edge, along the ground): out to there the real trees are drawn (instance streaming sends the
+-- countryside's within 1,024 studs and at least 256; client/Farmland draws the fields' within
+-- 1,000), so a far copy is never seen up close. Looked at every FAR_TREES_EVERY seconds.
+local FAR_TREES_HIDE = 350
+local FAR_TREES_EVERY = 0.25
+
+-- Whether a far tree square (a part, axis-aligned) should show for a camera at eye.
+function Horizon.farTreeShows(part: BasePart, eye: Vector3): boolean
+	local p, half = part.CFrame.Position, part.Size / 2
+	local dx = math.max(0, math.abs(eye.X - p.X) - half.X)
+	local dz = math.max(0, math.abs(eye.Z - p.Z) - half.Z)
+	return dx * dx + dz * dz > FAR_TREES_HIDE * FAR_TREES_HIDE
+end
+
+local farWait = 0
+local function farTrees(land: Model?, dt: number)
+	farWait -= dt
+	if farWait > 0 or not land then
+		return
+	end
+	farWait = FAR_TREES_EVERY
+	local trees = land:FindFirstChild("FarTrees")
+	local camera = workspace.CurrentCamera
+	if not trees or not camera then
+		return
+	end
+	local eye = camera.CFrame.Position
+	for _, d in trees:GetChildren() do
+		if d:IsA("BasePart") then
+			local want = if Horizon.farTreeShows(d, eye) then 0 else 1
+			if d.Transparency ~= want then
+				d.Transparency = want
+			end
+		end
+	end
+end
+
 -- True once the far land is drawn (client/LandHint waits for it).
 Horizon.ready = false
 local LANDSCAPE_WAIT = 75 -- seconds to wait for sharp far land before drawing it anyway
@@ -547,6 +603,7 @@ function Horizon.start()
 			t += dt
 			move(dt, t)
 			city(t)
+			farTrees(land, dt)
 		end)
 	end)
 end

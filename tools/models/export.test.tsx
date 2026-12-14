@@ -1440,21 +1440,44 @@ it('exports every building and car', async () => {
     // each a little smaller than the real tree, so the real one hides it up close.
     const winter = SEASON === 'winter'
     const SIDES = 6
+    // Each tree goes into the mesh of its TREE_CELL-stud square (by its foot), its own model
+    // ("horizon:landtrees", cut along the same squares by build.mjs): client/Horizon hides every
+    // square near the camera, where the real trees stand, so a far copy is never seen up close (a
+    // lone cone pair by a farm fence, Kegan 2026-12-14). Not part of the land: build.mjs's backing
+    // never takes a tree's faces either.
+    const TREE_CELL = 700
+    const cells = new Map<string, { pos: number[]; col: number[] }>()
+    const landPos = pos, landCol = col
+    let treePos = pos, treeCol = col
+    const into = (x: number, z: number) => {
+      const k = `${Math.floor(x / TREE_CELL)},${Math.floor(z / TREE_CELL)}`
+      let c = cells.get(k)
+      if (!c) cells.set(k, (c = { pos: [], col: [] }))
+      treePos = c.pos
+      treeCol = c.col
+    }
+    const tvert = (x: number, y: number, z: number, c: number) => {
+      treePos.push(x / W, y / W, z / W)
+      color.setRGB(((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255, THREE.SRGBColorSpace)
+      treeCol.push(color.r, color.g, color.b)
+    }
     // Pines in three tiers like the real ones, dark green (frosted in winter, the top tier snowier).
     const PINE = winter ? 0x4f7258 : 0x2c5e33
-    const PINE_TOP = winter ? 0xc9d8cf : 0x37703c
+    // (Out of winter the top tier is the same green: each colour is a part per square of trees.)
+    const PINE_TOP = winter ? 0xc9d8cf : PINE
     const OAK = SEASON === 'fall' ? 0xc0702a : 0x3f8a3a
     for (const [x, z, y, kind, s] of d.trees) {
       if (kind === 'oak' && winter) continue
+      into(x, z)
       const base = y - SINK
       const ring = (yy: number, r: number) => Array.from({ length: SIDES }, (_, a) => [x + Math.cos((a / SIDES) * 2 * Math.PI) * r, yy, z + Math.sin((a / SIDES) * 2 * Math.PI) * r] as const)
       const fan = (tip: readonly [number, number, number], rim: (readonly [number, number, number])[], up: boolean, c: number) => {
         for (let a = 0; a < SIDES; a++) {
           const p = rim[a], q = rim[(a + 1) % SIDES]
           if (up) {
-            vert(...p, c); vert(...tip, c); vert(...q, c)
+            tvert(...p, c); tvert(...tip, c); tvert(...q, c)
           } else {
-            vert(...q, c); vert(...tip, c); vert(...p, c)
+            tvert(...q, c); tvert(...tip, c); tvert(...p, c)
           }
         }
       }
@@ -1479,14 +1502,24 @@ it('exports every building and car', async () => {
         fan([x, base + 2.5 * s, z], rim, false, OAK)
       }
     }
-    const geo = new THREE.BufferGeometry()
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
-    geo.computeVertexNormals()
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }))
-    mesh.name = 'landfar'
-    console.log(`landfar: ${pos.length / 9} triangles (${d.trees.length} trees)`)
-    return mesh
+    const meshOf = (p: number[], c: number[], name: string) => {
+      const geo = new THREE.BufferGeometry()
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3))
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3))
+      geo.computeVertexNormals()
+      const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }))
+      mesh.name = name
+      return mesh
+    }
+    const trees = new THREE.Group()
+    let treeTris = 0
+    for (const [k, c] of cells) {
+      if (!c.pos.length) continue
+      trees.add(meshOf(c.pos, c.col, `landtrees:${k}`))
+      treeTris += c.pos.length / 9
+    }
+    console.log(`landfar: ${landPos.length / 9} triangles, trees ${treeTris} in ${trees.children.length} squares (${d.trees.length} trees)`)
+    return { land: meshOf(landPos, landCol, 'landfar'), trees }
   }
   async function horizon() {
     const { Horizon } = await import('./scene/Horizon')
@@ -1675,8 +1708,12 @@ it('exports every building and car', async () => {
       const landfar = await landfarMesh()
       if (landfar) {
         const own = new Group()
-        own.add(landfar)
+        own.add(landfar.land)
         models.push({ id: 'horizon:landscape', kind: 'scenery', pieces: walk(own, geos, geoList) })
+        // Its trees, a model of their own in squares (see landfarMesh).
+        const trees = new Group()
+        trees.add(landfar.trees)
+        models.push({ id: 'horizon:landtrees', kind: 'scenery', pieces: walk(trees, geos, geoList) })
       }
       // The sky dome (a shader sphere): Roblox shows the baked skybox instead.
       const pieces = walk(root, geos, geoList).filter((p) => {

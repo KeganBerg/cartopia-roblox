@@ -48,8 +48,11 @@ function place(frame, p) {
 }
 
 // The box a part fills (a cylinder lies along its x, as wide as its smaller other side).
+// A "Model" piece (one of the towns' trees, client/TownTrees) stands on its foot at (u, y, v): its
+// w x h x d box reaches from there up.
 function box(cf, p) {
   let w = p.w, h = p.h, d = p.d
+  if (p.s === 'Model') cf = cmul(cf, { p: [0, h / 2, 0], R: I })
   if (p.s === 'Cylinder') { h = d = Math.min(h, d) }
   if (p.s === 'Ball') { w = h = d = Math.min(w, h, d) }
   const e = [w / 2, h / 2, d / 2], R = cf.R
