@@ -2352,6 +2352,30 @@ do
 				end)
 				signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
 			end
+			-- DUPES=1: a garage with copies of the same cars in other paints, parts and mods, to see
+			-- them stacked (MENU_LIST="cars@x3" opens the three-copy stack).
+			if name == "cars" and process.env.DUPES and not _G.dupesIn then
+				_G.dupesIn = true
+				towns:_with(1, function()
+					local st = store.useGame.getState()
+					local cars = table.clone(st.cars)
+					local base = cars[1]
+					local paints = { "#e53935", "#1e88e5", "#fdd835", "#43a047", "#8e24aa" }
+					for k, m in { "woodie", "woodie", "woodie", "hauler", "hauler", "bug", "miata", "miata", "zippy" } do
+						local c = table.clone(base)
+						c.uid = `dupe{k}`
+						c.model = m
+						c.color = paints[k % #paints + 1]
+						c.upgrades = { engine = k % 4, turbo = 0, tires = (k * 2) % 5, weight = 0 }
+						c.mods = if k % 3 == 0 then { "spoiler" } else {}
+						table.insert(cars, c)
+					end
+					store.useGame.setState({ cars = cars, showcase = { "dupe2" } })
+				end)
+				emu.require(client.Cars).view.kind = "all"
+				emu.require(client.Cars).view.sort = "pi"
+				signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+			end
 			if name == "flat" and arg == "" then
 				arg = stuckCar("flat")
 			end
