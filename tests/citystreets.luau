@@ -120,7 +120,7 @@ return function(test)
 	end)
 
 	test("citystreets: a car left in a city parks at the kerb, clear of the city's own parked cars", function()
-		-- Meridian's parked cars (shared/Metro.props) and Highvale's (the Car pieces of its blocks).
+		-- Meridian's parked cars and Highvale's (shared/Metro.props, shared/Downtown.props).
 		local parked: { [string]: { { number } } } = { meridian = {}, highvale = {} }
 		for _, p in Metro.props() do
 			if p.name == "car" then
@@ -128,11 +128,9 @@ return function(test)
 				table.insert(parked.meridian, { x, z })
 			end
 		end
-		for _, s in Downtown.spots(Landscape, "summer") do
-			for _, p in s.pieces do
-				if p.n == "Car" then
-					table.insert(parked.highvale, { s.x + p.u, s.z + p.v })
-				end
+		for _, p in Downtown.props(Landscape) do
+			if p.name == "car" then
+				table.insert(parked.highvale, { p.x, p.z })
 			end
 		end
 		assert(#parked.meridian > 100 and #parked.highvale > 10, "the cities park cars")

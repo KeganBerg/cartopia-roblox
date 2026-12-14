@@ -5,8 +5,8 @@
 -- The people are the towns' townspeople (client/TownLife's figures: faces, hair, clothes and all),
 -- walking round the blocks near the player, some strolling, some jogging. At a corner with lights
 -- they may wait at the kerb by the zebra for the traffic going their way to get its green, and
--- cross to the next block. In Meridian they now and then
--- walk in through a shop's open door (shared/Metro.units) and come back out a while later.
+-- cross to the next block. Now and then they walk in through a shop's open door
+-- (shared/Metro.units, shared/Downtown.units) and come back out a while later.
 -- The road traffic (client/WorldLife) drives the same streets and stops at the same lights, and
 -- for anyone still out on the road (WorldLife.walkers).
 --
@@ -45,7 +45,7 @@ local ZEBRA = CityStreets.KERB + 5.5
 local WAIT = CityStreets.KERB + 2
 
 -- A shop's door, on a block's side: where along the side, and the points out front and inside.
-type Door = { side: number, along: number, out: { number }, inside: { number }, inward: { number } }
+type Door = { side: number, along: number, out: { number }, inside: { number }, inward: { number }, floor: number }
 
 type Walker = {
 	person: any, -- TownLife's person (looks)
@@ -111,33 +111,42 @@ local function blocks(d: District): (number, number)
 	return #d.xs - 1, #d.zs - 1
 end
 
--- Meridian's shop doors, by block and side (side k runs from corner k to corner k + 1).
+-- Both cities' shop doors (shared/Metro.units, shared/Downtown.units), by block and side (side k
+-- runs from corner k to corner k + 1).
 local function loadDoors()
-	local units = if Metro.units then Metro.units() else {}
-	local d = CityStreets.MERIDIAN
-	for _, u in units do
-		local lx, lz = CityStreets.toLocal(d, u.x, u.z)
-		local theta = u.yaw - d.yaw
-		-- The shop's frame: a along its front, b inward; its outward face is (-sin, -cos).
-		local fx, fz = -math.sin(theta), -math.cos(theta)
-		local i, j = CityStreets.blockAt(d, lx, lz)
-		local cx, cz = CityStreets.block(d, i, j)
-		local side: number
-		if math.abs(fz) > 0.5 then
-			side = if fz < 0 then 1 else 3
-		else
-			side = if fx > 0 then 2 else 4
+	local Landscape = require(Shared:WaitForChild("Landscape")) :: any
+	local Downtown = require(Shared:WaitForChild("Downtown")) :: any
+	local lists = {
+		{ CityStreets.MERIDIAN, if Metro.units then Metro.units() else {} },
+		{ CityStreets.HIGHVALE, if Downtown.units then Downtown.units(Landscape) else {} },
+	}
+	for _, pair in lists do
+		local d: District = pair[1]
+		for _, u in pair[2] do
+			local lx, lz = CityStreets.toLocal(d, u.x, u.z)
+			local theta = u.yaw - d.yaw
+			-- The shop's frame: a along its front, b inward; its outward face is (-sin, -cos).
+			local fx, fz = -math.sin(theta), -math.cos(theta)
+			local i, j = CityStreets.blockAt(d, lx, lz)
+			local cx, cz = CityStreets.block(d, i, j)
+			local side: number
+			if math.abs(fz) > 0.5 then
+				side = if fz < 0 then 1 else 3
+			else
+				side = if fx > 0 then 2 else 4
+			end
+			local along = if side == 1 or side == 3 then lx - cx else lz - cz
+			local key = `{d.name}:{i},{j}`
+			doors[key] = doors[key] or {}
+			table.insert(doors[key], {
+				side = side,
+				along = along,
+				out = { lx + fx * 2.2, lz + fz * 2.2 },
+				inside = { lx - fx * 5, lz - fz * 5 },
+				inward = { -fx, -fz },
+				floor = u.y,
+			})
 		end
-		local along = if side == 1 or side == 3 then lx - cx else lz - cz
-		local key = `{i},{j}`
-		doors[key] = doors[key] or {}
-		table.insert(doors[key], {
-			side = side,
-			along = along,
-			out = { lx + fx * 2.2, lz + fz * 2.2 },
-			inside = { lx - fx * 5, lz - fz * 5 },
-			inward = { -fx, -fz },
-		})
 	end
 end
 
@@ -154,8 +163,8 @@ local function nextLeg(w: Walker, rng: Random)
 	local side = if w.way > 0 then w.corner else to
 	local tx, tz = cornerAt(d, w.i, w.j, to, w.way)
 	w.path = {}
-	local list = doors[`{w.i},{w.j}`]
-	if d == CityStreets.MERIDIAN and list and rng:NextNumber() < 0.3 then
+	local list = doors[`{d.name}:{w.i},{w.j}`]
+	if list and rng:NextNumber() < 0.3 then
 		local cx, cz = CityStreets.block(d, w.i, w.j)
 		-- A door on this side ahead of it (between here and the next corner).
 		local here = if side == 1 or side == 3 then w.x - cx else w.z - cz
@@ -438,6 +447,11 @@ local function draw(w: Walker, eye: Vector3, list: { BasePart }, cfs: { CFrame }
 	end
 	local wx, wz = CityStreets.toWorld(d, w.x, w.z)
 	local y = d.y + (if onRoad(d, w.x, w.z) then 0 else d.walk)
+	local door = w.door
+	if door and (w.x - door.out[1]) * door.inward[1] + (w.z - door.out[2]) * door.inward[2] > 2 then
+		-- In the doorway: on the shop's floor.
+		y = door.floor
+	end
 	local at = Vector3.new(wx, y, wz)
 	if (at - eye).Magnitude > DRAWN then
 		TownLife.hideFigure(w.fig, list, cfs)
