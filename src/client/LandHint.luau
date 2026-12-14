@@ -1,0 +1,136 @@
+--!strict
+-- A small "Loading" pill with a turning ring at the bottom middle of the screen while the world
+-- round the player is still being built on a new server: the countryside's Terrain near them
+-- (server/Landscape sets the player's LandNear once nothing is left to build within 900 studs, and
+-- the Landscape folder's TerrainSeconds once all of it is in) and the far land past it
+-- (client/Horizon.ready). So the empty view for those first seconds reads as loading, not broken.
+-- It fades out once the land is in, and gives up after GIVE_UP seconds whatever happens.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Ui = require(script.Parent.Ui)
+local Horizon = require(script.Parent.Horizon) :: any
+
+local LandHint = {}
+
+local GIVE_UP = 150 -- seconds after joining
+local SHOW_AFTER = 1.5 -- seconds of missing land before it shows (no flash on a ready server)
+local BOTTOM = 104 -- above the HUD's bottom bar, phone and laptop
+
+local function root(): Instance?
+	local pg = Players.LocalPlayer and Players.LocalPlayer:FindFirstChild("PlayerGui")
+	local hud = pg and pg:FindFirstChild("Cartopia")
+	return hud and hud:FindFirstChild("Root")
+end
+
+-- Is the land round this player in?
+local function landIn(): boolean
+	local world = workspace:FindFirstChild("World")
+	local folder = world and world:FindFirstChild("Landscape")
+	local terrain = (folder and folder:GetAttribute("TerrainSeconds") ~= nil) or Players.LocalPlayer:GetAttribute("LandNear") == true
+	return terrain and Horizon.ready == true
+end
+
+-- The pill: navy, a soft white ring turning (a gradient arc, no hard ends) and the word.
+local function build(parent: Instance): (Frame, () -> ())
+	local text = "Loading"
+	local size = 18
+	local okW, measured = pcall(Ui.textWidth, text, size)
+	local textW = if okW and type(measured) == "number" then math.ceil(measured) else 80
+	local w, h = 16 + 22 + 10 + textW + 18, 42
+	local shadow, face = Ui.pill({
+		Name = "LandHint",
+		ZIndex = 40,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -BOTTOM),
+		Size = UDim2.fromOffset(w, h),
+		Active = false,
+		Parent = parent,
+	}, h / 2)
+	local ring = Ui.new("Frame", {
+		Name = "Ring",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 16, 0.5, 0),
+		Size = UDim2.fromOffset(22, 22),
+		ZIndex = face.ZIndex + 1,
+		Parent = face,
+	}, { Ui.round() })
+	local stroke = Ui.new("UIStroke", { Thickness = 3, Color = Ui.WHITE, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = ring })
+	-- Fades from clear to solid round the ring, so it reads as a turning comet with a soft tail.
+	local fade = Ui.new("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.55, 0.85),
+			NumberSequenceKeypoint.new(1, 0),
+		}),
+		Parent = stroke,
+	})
+	Ui.text({
+		Text = text,
+		TextSize = size,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 16 + 22 + 10, 0.5, 1),
+		Size = UDim2.fromOffset(textW + 4, h - 8),
+		Shadow = 2,
+		ZIndex = face.ZIndex + 1,
+		Parent = face,
+	})
+	local spin = RunService.RenderStepped:Connect(function(dt)
+		fade.Rotation = (fade.Rotation + dt * 300) % 360
+	end)
+	return shadow, function()
+		spin:Disconnect()
+	end
+end
+
+-- Fades every part of the pill out, then removes it.
+local function fadeOut(pill: Frame, stop: () -> ())
+	local info = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	for _, d in pill:GetDescendants() do
+		if d:IsA("TextLabel") then
+			TweenService:Create(d, info, { TextTransparency = 1 }):Play()
+		elseif d:IsA("UIStroke") then
+			TweenService:Create(d, info, { Transparency = 1 }):Play()
+		elseif d:IsA("GuiObject") and d.BackgroundTransparency < 1 then
+			TweenService:Create(d, info, { BackgroundTransparency = 1 }):Play()
+		end
+	end
+	if pill.BackgroundTransparency < 1 then
+		TweenService:Create(pill, info, { BackgroundTransparency = 1 }):Play()
+	end
+	task.delay(0.5, function()
+		stop()
+		pill:Destroy()
+	end)
+end
+
+function LandHint.start()
+	task.spawn(function()
+		local started = os.clock()
+		local missing = 0
+		local pill: Frame? = nil
+		local stop: (() -> ())? = nil
+		while os.clock() - started < GIVE_UP do
+			if landIn() then
+				break
+			end
+			missing += 0.25
+			if not pill and missing >= SHOW_AFTER then
+				local parent = root()
+				if parent then
+					pill, stop = build(parent)
+				end
+			end
+			task.wait(0.25)
+		end
+		if pill and stop then
+			fadeOut(pill, stop)
+		end
+	end)
+end
+
+return LandHint
