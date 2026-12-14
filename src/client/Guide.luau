@@ -19,6 +19,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Ui = require(script.Parent.Ui)
 local Town = require(script.Parent.Town)
 local Juice = require(script.Parent.Juice)
+local HudClear = require(script.Parent.HudClear)
 
 local Guide = {}
 
@@ -178,6 +179,10 @@ local function groundY(at: Vector3): number
 	return if typeof(o) == "Vector3" then o.Y else at.Y
 end
 
+-- From the town view the arrow can sit right under the HUD's top-centre pills, where a gold
+-- slab round them read as a card stuck behind them (client/HudClear): there it fades out.
+local hidden = 0 -- 0 shown .. 1 faded out under the HUD
+
 local function frame()
 	local b = beacon
 	local want = wanted
@@ -203,10 +208,14 @@ local function frame()
 	local facing = if flat.Magnitude > 0.01 then CFrame.lookAt(Vector3.zero, flat.Unit) else CFrame.identity
 	local t = os.clock() - t0
 	local bob = if Juice.reduced() then 0 else math.sin(t * 3.2) * 2.4
+	-- An eased fade (never a pop) while the arrow is behind the HUD's top-centre pills.
+	local under = HudClear.behind(Vector3.new(now.X, tipBase + 6, now.Z), 40, 40)
+	hidden = math.clamp(hidden + (if under then 0.12 else -0.12), 0, 1)
 	for i, c in b.chevrons do
 		-- The pair flows downward: each brightens in turn.
 		local pulse = if Juice.reduced() then 0 else (math.sin(t * 5 - i * 1.4) + 1) / 2
 		local alpha = if i == 1 then 0.05 + 0.15 * pulse else 0.25 + 0.4 * pulse
+		alpha = alpha + (1 - alpha) * hidden
 		placeChevron(c, Vector3.new(now.X, tipBase + bob + c.offset, now.Z), facing, alpha)
 	end
 end

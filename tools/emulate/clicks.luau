@@ -1369,6 +1369,22 @@ _G.topShots = function(hudArg, playerArg, W, H)
 	emu.require(client.HubEvents)._previewBanner(0, 2000, true)
 	Emu.resumeWaits()
 	dump("quest-gp")
+	-- The Grand Prix banner with no quest above it: right under the HUD's centre column.
+	do
+		local away = {}
+		for _, c in hudRoot:GetChildren() do
+			if string.sub(c.Name, 1, 9) == "SideQuest" then
+				table.insert(away, c)
+				c.Parent = nil
+			end
+		end
+		emu.require(client.RacewayHud).layout()
+		dump("gp")
+		for _, c in away do
+			c.Parent = hudRoot
+		end
+		emu.require(client.RacewayHud).layout()
+	end
 	-- Free laps at the Raceway: the lap card and a lap's flash, with the quest still on.
 	local RH = emu.require(client.RacewayHud)
 	RH._event({ op = "start", at = NOW - 23.4 })

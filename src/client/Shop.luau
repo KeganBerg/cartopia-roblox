@@ -268,7 +268,7 @@ function Shop.open(ctx: any, focus: string?): Instance
 			end
 			-- The price button sits on top of the card and takes the taps there, so it runs the
 			-- same thing as the rest of the card.
-			Ui.buy({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -8), Size = UDim2.new(1, -16, 0, 32), Parent = face }, label, kind, pick, 17)
+			Ui.buy({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -8), Size = UDim2.new(1, -16, 0, 34), Parent = face }, label, kind, pick, 21)
 			face.Activated:Connect(pick)
 		end
 	end
