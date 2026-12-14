@@ -35,6 +35,7 @@ local CarDrive = require(script.Parent.CarDrive) :: any
 local ShotMode = require(script.Parent.ShotMode) :: any
 local RaceLock = require(script.Parent.RaceLock)
 local Confirm = require(script.Parent.Confirm) :: any
+local Prefs = require(script.Parent.Prefs) :: any
 local store = require(Game:WaitForChild("store")) :: any
 local raceCar = require(Game:WaitForChild("raceCar")) :: any
 local CarCall = require(Shared:WaitForChild("CarCall")) :: any
@@ -64,7 +65,7 @@ local buttonOn = false
 local spaceHeld = false
 local driftOn = false
 local driftHinted = false
-local hint: (string) -> () = function() end
+local hint: (string, number?) -> () = function() end
 -- The uid of the town car the player is in (nil on foot, or in their race car from DRIVE).
 local riding: string? = nil
 -- The car last got out of, left parked.
@@ -81,7 +82,7 @@ local function changed()
 	end
 end
 -- A short line at the top of the screen (set up with the buttons).
-local toast: (string) -> () = function(_text: string) end
+local toast: (string, number?) -> () = function(_text: string, _secs: number?) end
 
 local function boosting(): boolean
 	return shiftHeld or buttonOn
@@ -664,12 +665,12 @@ local function makeButtons()
 	-- then a white flash and "📸 Photo saved!".
 	local note = Ui.text({ Name = "PhotoNote", Text = "", TextSize = 18, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 90), Size = UDim2.fromOffset(240, 36), BackgroundColor3 = Color3.fromHex("#1b2440"), BackgroundTransparency = 0.15, Visible = false, Parent = gui })
 	Ui.corner(18).Parent = note
-	toast = function(text: string)
+	toast = function(text: string, secs: number?)
 		note.Text = text
 		note.Size = UDim2.fromOffset(Ui.textWidth(text, 18) + 36, 36)
 		note.Visible = true
 		local mine = text
-		task.delay(2.2, function()
+		task.delay(secs or 2.2, function()
 			if note.Text == mine then
 				note.Visible = false
 			end
@@ -749,11 +750,30 @@ function GetIn.start()
 			buttonOn = false
 			driftOn = false
 		elseif not driftHinted and TownCamera.isWalking() then
-			-- The first drive this visit: how to drift.
+			-- The first drive this visit: how to drift. The very first drive ever (a new player)
+			-- also says how to drive and where to head, one line at a time.
 			driftHinted = true
-			task.delay(1.5, function()
-				if driving() then
-					hint(if UserInputService.TouchEnabled then "💨 Hold DRIFT to slide round corners" else "💨 Hold SPACE to drift")
+			local touch = UserInputService.TouchEnabled
+			local pad = UserInputService.GamepadEnabled and not touch and not UserInputService.KeyboardEnabled
+			local drift = if touch then "💨 Hold DRIFT to slide round corners" elseif pad then "💨 Hold R1 to drift" else "💨 Hold SPACE to drift"
+			local lines = { { drift, 2.2 } }
+			if Prefs.loaded and not Prefs.seen("first-drive") then
+				Prefs.seeTip("first-drive")
+				lines = {
+					{ if touch then "🕹️ Move the stick to drive   hold BOOST for speed" elseif pad then "🎮 Left stick to drive" else "🚗 W A S D to drive   hold SHIFT to boost", 4 },
+					{ drift, 3.5 },
+					{ "🪧 Follow the road signs to the Hub and Meridian City", 4 },
+					{ "🌀 Or tap Warp to jump to the Hub or the Raceway", 3.5 },
+				}
+			end
+			task.spawn(function()
+				task.wait(1.5)
+				for _, line in lines do
+					if not driving() then
+						return
+					end
+					hint(line[1], line[2])
+					task.wait(line[2] + 0.4)
 				end
 			end)
 		end

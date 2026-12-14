@@ -23,11 +23,15 @@ local Placement = require(Client.Placement)
 local Prefs = require(Client.Prefs)
 local Kit = require(script.Parent.Kit)
 local Tutorial = require(script.Parent.Tutorial)
+local TownCamera = require(Client.TownCamera) :: any
+local Warp = require(script.Parent.Warp) :: any
 
 local Tips = {}
 
 local CARD_W = 440
 local GAP = 40 -- seconds after one tip before the next
+-- (Read each time, so the emulator can picture one tip after another.)
+Tips.GAP = GAP
 local NAVY = { "#2a4370", "#1c2e52" }
 
 export type Tip = { id: string, icon: string, text: string, target: string, when: (any) -> boolean, go: ((any) -> ())? }
@@ -47,8 +51,12 @@ local function feature(id: string): string
 	return data.FEATURES[id] or ""
 end
 
--- The web's TIPS, in order: the first unseen one whose moment has come shows.
+-- The web's TIPS, in order: the first unseen one whose moment has come shows. The Roblox world's
+-- own two come first, for new towns only (level 4 or under): driving out of the town view, and
+-- Warp to the Hub and the Raceway (Meridian City joins Warp once it's found by road).
 Tips.TIPS = {
+	{ id = "drive", icon = "🚗", text = "Hop in your car and drive round the world!", target = "drive", when = function(s) return (s.level or 1) <= 4 and not TownCamera.isWalking() end, go = function() TownCamera.setWalking(true) end },
+	{ id = "warp", icon = "🌀", text = "Warp takes you to the Hub and the Raceway.", target = "warp", when = function(s) return (s.level or 1) <= 4 and stat(s, "races") >= 1 end, go = function() Warp.open() end },
 	{ id = "gems", icon = "💎", text = "Gems are rare. Use them to skip waits, refill fuel and open Gold crates.", target = "gems", when = function() return true end },
 	{ id = "goals", icon = "📋", text = "Not sure what to do next? Goals show the way and pay coins.", target = "goals", when = function(s) return stat(s, "jobs") >= 8 end },
 	{ id = "garage", icon = "🔧", text = "Upgrade your car under CARS to win more races.", target = "cars", when = function(s) return stat(s, "races") >= 1 and stat(s, "upgrades") == 0 end, go = function(ctx) ctx.open("garage") end },
@@ -208,7 +216,7 @@ function Tips.start(ctx: any)
 			return
 		end
 		local s = store.useGame.getState()
-		if not Tips.calm(s) or os.clock() - lastShown < GAP then
+		if not Tips.calm(s) or os.clock() - lastShown < Tips.GAP then
 			return
 		end
 		local t = Tips.next(s, Prefs.seen)

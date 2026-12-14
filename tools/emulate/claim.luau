@@ -48,7 +48,7 @@ for _, n in { "Act", "Race", "Crate", "Arcade", "Meshes", "Social", "WebLink" } 
 	r.Name = n
 	r.Parent = remotes
 end
-for _, n in { "Town", "Kart" } do
+for _, n in { "Town", "Kart", "LevelPicture" } do
 	local r = Instance.new("RemoteEvent")
 	r.Name = n
 	r.Parent = remotes
