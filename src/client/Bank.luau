@@ -68,13 +68,13 @@ end
 -- Everything in the Store moves a little, as the animated skins do (Kegan, 2026-12-11: "make
 -- everything shine and animated"): each card's sunburst turns slowly and its glow breathes, the art
 -- on it (gems, potions, the car) bobs gently, and a soft light sweeps across the card, its price
--- button and its tag now and then, one card after another. One frame loop per card; all of it
+-- button and its tag now and then, all cards together. One frame loop per card; all of it
 -- stops with Reduced Motion (Motion.loop) and when the Store closes.
 local Motion = require(script.Parent.Motion) :: any
-local shines = 0
+-- Every shine in the Store sweeps at the same moment, on one shared clock (Kegan, 2026-12-14:
+-- "make all cards shimmer at the same time"): a card drawn later starts part way through.
 local function nextPhase(): number
-	shines += 1
-	return (shines * 0.45) % 4.2
+	return os.clock() % 4.2
 end
 local function alive(stageF: GuiObject, holder: GuiObject)
 	local glow = holder:FindFirstChild("Glow") :: GuiObject?
@@ -88,14 +88,14 @@ local function alive(stageF: GuiObject, holder: GuiObject)
 		return a.Rotation < b.Rotation
 	end)
 	local base: { [GuiObject]: UDim2 } = {}
-	local seed = shines * 1.7
+	local seed = os.clock() -- (one shared clock: every card breathes and bobs together)
 	Motion.loop(stageF, function(t: number)
 		-- (Each ray turned on its own: a parent's Rotation isn't something to lean on for its children.)
 		for k, ray in rays do
 			ray.Rotation = (k - 1) * 15 + t * 10
 		end
 		if glow then
-			local k = 1 + 0.08 * math.sin(t * 2.2 + seed)
+			local k = 1 + 0.08 * math.sin((t + seed) * 2.2)
 			glow.Size = UDim2.fromOffset(110 * k, 110 * k)
 		end
 		for _, c in stageF:GetChildren() do
@@ -106,7 +106,7 @@ local function alive(stageF: GuiObject, holder: GuiObject)
 					base[c] = b
 				end
 				-- (Each piece on its own beat, so a pile shimmers rather than moving as one block.)
-				local off = math.sin(t * 2 + seed + b.X.Offset * 0.05) * 3
+				local off = math.sin((t + seed) * 2 + b.X.Offset * 0.05) * 3
 				c.Position = UDim2.new(b.X.Scale, b.X.Offset, b.Y.Scale, b.Y.Offset + off)
 			end
 		end
@@ -332,56 +332,8 @@ local function boostCard(g: Instance, i: number, it: any, info: any, buy: (any) 
 	end
 end
 
--- The boosts running now, as pills with a live clock ("2X COINS 24:13"); nothing when none run.
-local function running(list: Instance, order: number, alive: () -> boolean)
-	local st = BoostShop.decode(Players.LocalPlayer:GetAttribute("Boosts"))
-	if st.coins <= 0 and st.xp <= 0 and not st.coinsForever and not st.xpForever then
-		return
-	end
-	local row = Ui.new("Frame", { Name = "Running", Size = UDim2.new(1, 0, 0, 52), BackgroundTransparency = 1, LayoutOrder = order, Parent = list }, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
-	})
-	local clocks: { { label: TextLabel, left: number } } = {}
-	for k, b in { { "coin", st.coins, st.coinsForever, "#ffd23f", "#f0a400" }, { "star", st.xp, st.xpForever, "#4fd2ff", "#1f8de0" } } do
-		local left, forever = b[2] :: number, b[3] :: boolean
-		if left > 0 or forever then
-			local m = BoostShop.mult(left, forever)
-			local text = if left > 0 then `{m}X  {BoostShop.clock(left)}` else `{m}X`
-			local pill = Ui.new("Frame", { Size = UDim2.fromOffset(Ui.textWidth(text, 24) + 70, 46), BackgroundColor3 = Ui.WHITE, LayoutOrder = k, Parent = row }, {
-				Ui.corner(14),
-				Ui.stroke(3),
-				Ui.gradient(b[4] :: string, b[5] :: string),
-			})
-			local pic = Icons.picture(b[1] :: string, pill, 30) :: GuiObject
-			pic.AnchorPoint = Vector2.new(0, 0.5)
-			pic.Position = UDim2.new(0, 10, 0.5, 0)
-			local label = Ui.text({ Text = text, TextSize = 24, Position = UDim2.fromOffset(46, 0), Size = UDim2.new(1, -54, 1, 0), Stroke = 2, StrokeColor = LINE, Parent = pill })
-			if left > 0 then
-				table.insert(clocks, { label = label, left = left })
-			end
-		end
-	end
-	if #clocks > 0 then
-		task.spawn(function()
-			local started = os.clock()
-			while true do
-				task.wait(1)
-				if not (alive() and row.Parent) then
-					return
-				end
-				for _, c in clocks do
-					local now = math.max(0, c.left - (os.clock() - started))
-					local text = c.label.Text
-					c.label.Text = (string.match(text, "^(%S+)") or "2X") .. "  " .. BoostShop.clock(now)
-				end
-			end
-		end)
-	end
-end
-
--- The Boosts tab: what's running, then the timed boosts, then the forever passes.
+-- The Boosts tab: the timed boosts, then the forever passes.
 local function boostsTab(list: Instance, shop: any, buy: (any) -> (), alive: () -> boolean)
-	running(list, 1, alive)
 	local timed, forever = {}, {}
 	for _, it in BoostShop.ITEMS do
 		if not BoostShop.isLuck(it) then
@@ -527,7 +479,6 @@ local function gemShopTab(list: Instance, s: any, buyGems: (any) -> (), alive: (
 		Ui.gradient("#4fc3f7", "#1565c0"),
 	})
 	amount(head, "bucks", Ui.commas(s.bucks or 0), 30, { Size = UDim2.fromScale(1, 1), Stroke = 2, Shadow = 3 })
-	running(list, 2, alive)
 	local order = 3
 	for _, sec in GemShop.SECTIONS do
 		local items = {}
@@ -537,7 +488,8 @@ local function gemShopTab(list: Instance, s: any, buyGems: (any) -> (), alive: (
 			end
 		end
 		heading(list, order, sec.title, sec.color, sec.icon)
-		local g = grid(list, order + 1, 4, 260)
+		-- (As many columns as cards, so each row is full: no grey gaps.)
+		local g = grid(list, order + 1, math.max(#items, 1), 260)
 		order += 2
 		for i, it in items do
 			local function price(face: Instance, at: { [string]: any })
@@ -567,7 +519,7 @@ local function stage(parent: Instance, car: any, props: { [string]: any }, big: 
 	for _, f in (st:FindFirstChild("Rays") :: Instance):GetChildren() do
 		(f :: Frame).BackgroundColor3 = Color3.fromHex(t[3])
 	end
-	Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4 - lift), Size = UDim2.new(if big then 0.36 else 0.8, 0, 0, if big then 18 else 14), BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.6, ZIndex = 2, Parent = st }, { Ui.round() })
+	-- (No dark bar under the car: Kegan, 2026-12-14, "remove the grey bar under the cards".)
 	local pic = Thumb.new("Cars", car.id, UDim2.new(1, 0, if big then 1 else 0.86, -lift), Color3.fromHex(car.colors[1]))
 	pic.AnchorPoint = Vector2.new(0.5, 1)
 	pic.Position = UDim2.new(0.5, 0, 1, -lift)
@@ -629,6 +581,7 @@ local function carsTab(list: Instance, shop: any, buy: (any) -> (), alive: () ->
 		Ui.stroke(3),
 	})
 	local at, held = #top, false
+	local step: (number) -> ()
 	local function show()
 		for _, c in hero:GetChildren() do
 			if c:IsA("GuiObject") then
@@ -650,7 +603,8 @@ local function carsTab(list: Instance, shop: any, buy: (any) -> (), alive: () ->
 			r.AnchorPoint = Vector2.new(1, 0)
 			r.Position = UDim2.new(1, -16, 0, 16)
 		end
-		buyButton(hero, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -36), Size = UDim2.fromOffset(180, 54), ZIndex = 5 }, p, shop and shop.packs[p.id], buy)
+		-- (Low in the corner, clear of the right-hand arrow above it.)
+		buyButton(hero, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -14), Size = UDim2.fromOffset(180, 54), ZIndex = 5 }, p, shop and shop.packs[p.id], buy)
 		local dots = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.fromOffset(#top * 26, 16), BackgroundTransparency = 1, ZIndex = 5, Parent = hero }, {
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
@@ -662,7 +616,44 @@ local function carsTab(list: Instance, shop: any, buy: (any) -> (), alive: () ->
 				show()
 			end)
 		end
+		-- Big arrows on both sides to page through the packs (Kegan, 2026-12-14: the dots alone
+		-- were too small to tap). Swiping the showcase works too (below).
+		for _, side in { -1, 1 } do
+			local _, face = Ui.button({ Name = if side < 0 then "Prev" else "Next", AnchorPoint = Vector2.new(if side < 0 then 0 else 1, 0.5), Position = if side < 0 then UDim2.new(0, 14, 0.5, 10) else UDim2.new(1, -14, 0.5, 10), Size = UDim2.fromOffset(52, 52), ZIndex = 6, Parent = hero }, "white", function()
+				step(side)
+			end, { radius = 26, stroke = 3, drop = 3, dark = 0.3 })
+			local icon = Icons.draw("back", face, 26, LINE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+			icon.Rotation = if side < 0 then 0 else 180
+			icon.ZIndex = 7
+			for _, c in icon:GetDescendants() do
+				if c:IsA("GuiObject") then
+					c.ZIndex = 7
+				end
+			end
+		end
 	end
+	function step(by: number)
+		held = true
+		at = (at - 1 + by) % #top + 1
+		show()
+	end
+	-- A swipe across the showcase pages too (finger or mouse drag).
+	local from: Vector3? = nil
+	hero.InputBegan:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			from = input.Position
+		end
+	end)
+	hero.InputEnded:Connect(function(input: InputObject)
+		local start = from
+		if start and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) then
+			from = nil
+			local dx = input.Position.X - start.X
+			if math.abs(dx) > 40 and math.abs(dx) > math.abs(input.Position.Y - start.Y) then
+				step(if dx < 0 then 1 else -1)
+			end
+		end
+	end)
 	show()
 	task.spawn(function()
 		while true do
@@ -702,7 +693,8 @@ function carCard(g: Instance, i: number, p: any, shop: any, buy: (any) -> ())
 			local st = stage(face, car, { Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 0, 128) })
 			badge(st, `{pi}`, { Position = UDim2.fromOffset(6, 6) }, "bolt")
 			-- (Under the PI badge: side by side they ran into each other on a phone's narrow cards.)
-			badge(st, `+{Ui.compact(p.bucks)}`, { Position = UDim2.fromOffset(6, 32) }, "bucks")
+			-- (8 apart, so the two never touch at any HUD scale: Kegan, 2026-12-14.)
+			badge(st, `+{Ui.compact(p.bucks)}`, { Position = UDim2.fromOffset(6, 40) }, "bucks")
 			if p.tag then
 				ribbon(face, p.tag)
 			end
@@ -734,7 +726,6 @@ end
 -- biggest other), and the four super cars (the tagged one first).
 Bank.FEATURED_BOOSTS = { "boost-mega-120", "pass-coins-forever", "pass-xp-forever", "boost-coins-120" }
 local function featuredTab(list: Instance, s: any, shop: any, buy: (any) -> (), alive: () -> boolean)
-	running(list, 1, alive)
 	-- (Headings without icons here, so every row's title starts at the same left edge.)
 	heading(list, 2, "BOOSTS", "#2263d6")
 	local g = grid(list, 3, #Bank.FEATURED_BOOSTS, 260)
