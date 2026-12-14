@@ -19,7 +19,7 @@ local SECONDS = tonumber(process.args[3] or "60")
 local out = process.args[4] or "build/corners.csv"
 
 local clock = 1000
-_G.serverTimeNow = (function()
+roblox.implementMethod("Workspace", "GetServerTimeNow", function()
 	return clock
 end)
 

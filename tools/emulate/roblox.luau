@@ -93,12 +93,6 @@ end)
 -- Property change signals never fire here either.
 -- A BindableEvent fired with nobody listening in a preview: nothing happens.
 pcall(roblox.implementMethod, "BindableEvent", "Fire", function() end)
--- (client/WorldLife reads the server clock each frame.)
--- (A run sets its own clock in _G.serverTimeNow: Lune lets a method be implemented only once.)
-pcall(roblox.implementMethod, "Workspace", "GetServerTimeNow", function(...)
-	local now = _G.serverTimeNow
-	return if now then now(...) else os.clock()
-end)
 pcall(roblox.implementMethod, "Instance", "GetPropertyChangedSignal", function()
 	return signal()
 end)
@@ -325,6 +319,11 @@ Emu.Random = {
 }
 
 function Emu.load(placeFile: string)
+	-- (client/WorldLife reads the server clock each frame: real time, unless the check script
+	-- registered its own clock before loading.)
+	pcall(roblox.implementMethod, "Workspace", "GetServerTimeNow", function()
+		return os.clock()
+	end)
 	local game = roblox.deserializePlace(fs.readFile(placeFile))
 	pcall(function()
 		local uis = game:GetService("UserInputService")
@@ -399,7 +398,7 @@ function Emu.load(placeFile: string)
 			OverlapParams = { new = function() return {} end },
 		}, nil)
 		-- Lune's load doesn't follow __index on the environment, so copy the Roblox types in.
-		for _, k in { "Instance", "Vector3", "Vector2", "Color3", "UDim", "UDim2", "Enum", "ColorSequence", "ColorSequenceKeypoint", "NumberSequence", "NumberSequenceKeypoint", "NumberRange", "BrickColor", "Rect", "Ray", "Font", "Content" } do
+		for _, k in { "Instance", "Vector3", "Vector2", "Color3", "UDim", "UDim2", "Enum", "ColorSequence", "ColorSequenceKeypoint", "NumberSequence", "NumberSequenceKeypoint", "NumberRange", "BrickColor", "Rect", "Ray", "Font", "Content", "PhysicalProperties" } do
 			e[k] = roblox[k]
 		end
 		e.CFrame = FixedCFrame

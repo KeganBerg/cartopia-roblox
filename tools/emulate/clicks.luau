@@ -172,7 +172,7 @@ end
 setRules({ ArePaidRandomItemsRestricted = false })
 -- The town visitors' clock (ms past NOW), which the client's clock keeps to (see the visitors below).
 local visitClock = 0
-_G.serverTimeNow = (function()
+roblox.implementMethod("Workspace", "GetServerTimeNow", function()
 	return (NOW + visitClock) / 1000
 end)
 local remotes = Instance.new("Folder")

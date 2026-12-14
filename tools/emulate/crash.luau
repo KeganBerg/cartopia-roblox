@@ -17,7 +17,7 @@ local SPEED = tonumber(process.args[2] or "60")
 local OFFSET = tonumber(process.args[3] or "0")
 
 local clock = 1000
-_G.serverTimeNow = (function()
+roblox.implementMethod("Workspace", "GetServerTimeNow", function()
 	return clock
 end)
 -- No world geometry here: nothing for a knocked car to hit or ride up on.
@@ -72,6 +72,8 @@ world.Parent = game.Workspace
 local WorldLife = emu.require(Client.WorldLife)
 local Crashes = emu.require(Client.Crashes)
 local CarDrive = emu.require(Client.CarDrive)
+-- (Plain crashes here: no police or fire engine holding the wreck, tools/emulate/emergency.luau.)
+emu.require(Client.Emergency).CRASH_HIT = math.huge
 Emu.fakeMeshPacks(emu)
 Builder.loadMeshes(1)
 local roads = WorldLife.attach(world)

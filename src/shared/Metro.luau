@@ -267,6 +267,11 @@ local function districtOf(i: number, j: number, high: number): string
 	return "mixed"
 end
 
+-- The civic blocks (shared/CityServices: City Hall, the fire and police stations, the hospital, the
+-- post office and the bus depot), by "<u line>,<j>": the block from that u street line, j-th from
+-- the city's front. No towers on them: their ground is left for those buildings.
+Metro.CIVIC = { ["-380,1"] = true, ["-380,2"] = true, ["-380,3"] = true }
+
 local BLOCKS: { Block }? = nil
 local BY_IJ: { [number]: Block } = {}
 local function blocks(): { Block }
@@ -284,11 +289,13 @@ local function blocks(): { Block }
 			-- The first block right of the highway's end: the city's square, with its sign.
 			local square = U[i] == 0 and j == 1
 			-- The Cartopia Raceway's arena (shared/Raceway) takes these blocks whole: no buildings.
+			-- Nor on the civic blocks, kept for the city's service buildings (and never parks).
 			local arena = Metro.inArenaBlock(i, j)
-			local park = not arena and (square or (high < 70 and hash(seed, 1) < 0.16))
+			local civic = Metro.CIVIC[`{U[i]},{j}`] == true
+			local park = not arena and not civic and (square or (high < 70 and hash(seed, 1) < 0.16))
 			local b: Block = { i = i, j = j, u = cu, v = cv, park = park, square = square, arena = arena, lots = {}, district = districtOf(i, j, high) }
 			table.insert(out, b)
-			if park or arena then
+			if park or arena or civic then
 				continue
 			end
 			-- Near the city's edge the skyline steps down toward the suburbs (see edgeCap), so the
