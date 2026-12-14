@@ -284,7 +284,7 @@ for _, d in bg:GetDescendants() do
 	elseif d:IsA("UIStroke") then
 		d.Transparency = 0
 	elseif d:IsA("Frame") and d.Name == "Glow" then
-		d.BackgroundTransparency = 0.95
+		d.BackgroundTransparency = d:GetAttribute("Full") or 1
 	end
 end
 local holder = bg:FindFirstChild("Arrival")
@@ -297,7 +297,7 @@ for _, d in bg:GetDescendants() do
 	elseif d:IsA("UIStroke") then
 		d.Transparency = 0
 	elseif d:IsA("Frame") and d.Name == "Glow" then
-		d.BackgroundTransparency = 0.95
+		d.BackgroundTransparency = d:GetAttribute("Full") or 1
 	end
 end
 bg:FindFirstChild("Arrival").Position = roblox.UDim2.fromScale(0.5, if H < 520 then PlaceBanner.PHONE_Y else PlaceBanner.Y)
