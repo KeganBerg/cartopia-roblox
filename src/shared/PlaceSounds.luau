@@ -143,11 +143,14 @@ PlaceSounds.CALLS = {
 			{ id = 9120974708, rms = -23.9, name = "Wrestling Crowd 8" },
 		},
 	},
-	-- Under the city and in the cave: drips off the walls round you, a rat now and then.
+	-- Under the city and in the cave: drips off the walls round you, a rat now and then. Kegan
+	-- (2026-12-14): the drips were "WAY too loud". A drip is a sharp click between long quiet, so
+	-- its measured mean (rms) says far less than it sounds: it sits 13 dB lower than the beds'
+	-- rule would put it, less often, further off.
 	drip = {
-		target = -39,
-		gap = { min = 2.5, max = 7 },
-		spread = 30,
+		target = -52,
+		gap = { min = 6, max = 14 },
+		spread = 50,
 		clips = {
 			{ id = 9126190364, rms = -45.6, name = "Cave Water Drop 1" },
 			{ id = 9126190492, rms = -46.1, name = "Cave Water Drop 2" },
