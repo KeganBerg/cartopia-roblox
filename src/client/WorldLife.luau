@@ -460,7 +460,7 @@ local function stopForLight(c: Car, now: number): number?
 		-- else it stops. (Once it's stopping it keeps stopping: slowing down mustn't make it look
 		-- too close to stop after all.)
 		local makesIt = before < c.v * CityStreets.left(c.along, t) - 1
-		local canStop = c.v * c.v / 160 < before + 1
+		local canStop = c.v * c.v / 160 < before - 2
 		if makesIt or not canStop then
 			return nil
 		end
@@ -549,7 +549,13 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 	local want = math.clamp((room - GAP) / HEADWAY, 0, c.cruise)
 	c.v += math.clamp(want - c.v, -brake * dt, 25 * dt)
 	local before = c.s
-	c.s += c.v * c.dir * dt
+	local step = c.v * dt
+	if red and step > red then
+		-- Stopping for the light: it never rolls over the line, however late it braked.
+		step = math.max(0, red)
+		c.v = math.min(c.v, step / math.max(dt, 1e-3))
+	end
+	c.s += step * c.dir
 	-- The end of the road: on to another net (the city's highway, Highvale) or onto the road
 	-- across it there, as at any crossroads (turning round on the spot would slide the car sideways
 	-- across into the other lane).
