@@ -225,6 +225,7 @@ MetroEdge.CORE = {
 	pizza = { 0.0, -1.0, 16.4, 14.4, 13.0 },
 }
 local HOMES = { "house", "cottage", "bungalow", "duplex", "townhouse", "victorian", "cabin", "house", "cottage", "bungalow" }
+local NEAR_CITY = { "townhouse", "duplex", "victorian", "townhouse", "house", "duplex", "victorian", "townhouse" }
 local SHOPS = { { "gas", "diner", "coffee", "burger" }, { "market", "tires", "pizza", "motel" } }
 
 -- Walls and roofs for the far copies (tools/landfar), by kind: a pale wall and a roof colour.
@@ -300,7 +301,9 @@ function MetroEdge.lots(): { Lot }
 			while t < len - 30 do
 				seed += 1
 				local pick = hash(si * 7 + row, seed, 401)
-				local kind = HOMES[math.floor(pick * #HOMES) + 1]
+				-- The row facing the city: its taller homes (townhouses, duplexes, victorians), a step
+				-- between the city's mid-rise edge and the cottages and bungalows behind.
+				local kind = if inner then NEAR_CITY[math.floor(pick * #NEAR_CITY) + 1] else HOMES[math.floor(pick * #HOMES) + 1]
 				if not inner and hash(si, seed, 402) < 0.08 then
 					kind = "mansion"
 				end
