@@ -89,6 +89,7 @@ local Crews = require(script.Crews)
 local CrewGoals = require(script.CrewGoals)
 local CrewBattles = require(script.CrewBattles)
 local CrewParts = require(script.CrewParts)
+local CrewNews = require(script.CrewNews)
 local CrewChat = require(script.CrewChat)
 local World = require(script.World)
 local Landscape = require(script.Landscape)
@@ -1011,6 +1012,63 @@ races.mods.crewWar = {
 		return if player then player.DisplayName else "Driver"
 	end,
 }
+-- Crew news (server/CrewNews): the crew's big moments, on the Crew tab's HOME view.
+local crewNews = CrewNews.new({
+	plain = function(name: string): any
+		return DataStoreService:GetDataStore(name)
+	end,
+	clock = os.time,
+})
+local function nameOfPlayer(userId: number): string
+	local player = Players:GetPlayerByUserId(userId)
+	return if player then player.DisplayName else "Driver"
+end
+-- New jobs, races and race wins a player made, credited to their crew's weekly goal and war.
+-- Yields (DataStores): never call it inside a town turn.
+local function crewCredit(userId: number, jobs: number, races: number, wins: number)
+	local id = crews:mineId(userId)
+	local c = id and crews:crew(id)
+	if not c then
+		return
+	end
+	local members = 0
+	for _ in c.members do
+		members += 1
+	end
+	if races > 0 then
+		pcall(function()
+			if crewBattles:races(userId, c.id, nameOfPlayer(userId), races, math.max(0, wins)) > 0 then
+				crewBattles:scoredFor(userId, c.id)
+			end
+		end)
+	end
+	local _, reached = crewGoals:add(userId, c.id, members, math.max(0, jobs), math.max(0, races))
+	if not reached then
+		return
+	end
+	pcall(crewNews.add, crewNews, c.id, userId, nameOfPlayer(userId), "🧰", "filled the crew goal")
+	-- Everyone in the crew who's in this server hears it.
+	for uid in c.members do
+		local other = Players:GetPlayerByUserId(tonumber(uid) or 0)
+		if other and towns:isOpen(other.UserId) then
+			towns:_with(other.UserId, function(st: any)
+				st.toast("🧰 Your crew hit its weekly goal! Open your crew chest.")
+			end)
+			push(other)
+		end
+	end
+end
+-- The newer activities (time trials, stunt runs, Car Soccer, side quests, the Grand Prix) count for
+-- the player's crew as a race does (server/QuestHooks.crewAct), and big moments go in its news.
+QuestHooks.crew = function(userId: number, _kind: string, won: boolean)
+	crewCredit(userId, 0, 1, if won then 1 else 0)
+end
+QuestHooks.news = function(userId: number, icon: string, text: string)
+	local id = crews:mineId(userId)
+	if id then
+		crewNews:add(id, userId, nameOfPlayer(userId), icon, text)
+	end
+end
 -- The jobs, races and race wins each player's town had when last counted.
 local crewSeen: { [number]: { jobs: number, races: number, wins: number } } = {}
 -- now: counted before this returns (else in the background, as a save goes on).
@@ -1023,37 +1081,7 @@ local function crewPoints(userId: number, now: boolean?)
 		return
 	end
 	local function count()
-		local id = crews:mineId(userId)
-		local c = id and crews:crew(id)
-		if not c then
-			return
-		end
-		local members = 0
-		for _ in c.members do
-			members += 1
-		end
-		if races > seen.races then
-			local player = Players:GetPlayerByUserId(userId)
-			pcall(function()
-				if crewBattles:races(userId, c.id, if player then player.DisplayName else "Driver", races - seen.races, wins - seen.wins) > 0 then
-					crewBattles:scoredFor(userId, c.id)
-				end
-			end)
-		end
-		local _, reached = crewGoals:add(userId, c.id, members, jobs - seen.jobs, races - seen.races)
-		if not reached then
-			return
-		end
-		-- Everyone in the crew who's in this server hears it.
-		for uid in c.members do
-			local other = Players:GetPlayerByUserId(tonumber(uid) or 0)
-			if other and towns:isOpen(other.UserId) then
-				towns:_with(other.UserId, function(st: any)
-					st.toast("🧰 Your crew hit its weekly goal! Open your crew chest.")
-				end)
-				push(other)
-			end
-		end
+		crewCredit(userId, jobs - seen.jobs, races - seen.races, wins - seen.wins)
 	end
 	if now then
 		pcall(count)
@@ -3198,6 +3226,12 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			local got, why = rolls:roll(player.UserId, if arg == "skins" or arg == "auras" or arg == "all" then arg else "cars")
 			if got then
 				QuestHooks.count(player.UserId, "luckyRolls", 1)
+				-- A pull of 1 in 10,000 or rarer is news for the player's crew.
+				if type(got.x) == "number" and got.x >= 10000 then
+					local def = (require(Game.data) :: any).carDef(got.model)
+					local what = if got.kind == "cars" and def then def.name else (if got.kind == "auras" then "an aura" else "a skin")
+					QuestHooks.crewNews(player.UserId, "🎲", `rolled {what} (1 in {(require(ReplicatedStorage.Shared:WaitForChild("RollOdds")) :: any).short(got.x)})`)
+				end
 				got.info = rolls:info(player.UserId)
 			end
 			return got, why
@@ -3382,6 +3416,17 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				mine.parts = crewParts:list(mine.crew.id, player.UserId)
 				local okB, b = pcall(crewBattles.battle, crewBattles, player.UserId, mine.crew.id, crewOpened(player.UserId))
 				mine.battle = if okB then b else nil
+				-- The crew's news, and which crewmates are in this server (each adds Lucky Roll luck).
+				local okN, news = pcall(crewNews.list, crewNews, mine.crew.id)
+				mine.news = if okN then news else {}
+				local here = {}
+				for uid in mine.crew.members do
+					local id = tonumber(uid) or 0
+					if id ~= player.UserId and Players:GetPlayerByUserId(id) then
+						table.insert(here, id)
+					end
+				end
+				mine.here = here
 				return mine, nil
 			end
 			local okB, b = pcall(crewBattles.battle, crewBattles, player.UserId, nil, crewOpened(player.UserId))

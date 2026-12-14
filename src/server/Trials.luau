@@ -452,6 +452,8 @@ function Trials.start(remotes: Instance, world: Instance, pitch: number)
 				-- The DataStore calls yield; the next tick carries on meanwhile.
 				-- A finished trial counts for the world quests (shared/WorldQuests).
 				QuestHooks.count(player.UserId, "trialsDone", 1)
+				-- ...and for the player's crew, as a race.
+				QuestHooks.crewAct(player.UserId, "trial")
 				task.spawn(function()
 					local done = self:finish(player.UserId, player.DisplayName, e.route, e.ms, os.clock())
 					if player.Parent then

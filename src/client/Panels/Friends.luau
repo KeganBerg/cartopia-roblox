@@ -147,7 +147,8 @@ end
 function Friends.open(ctx: any, arg: any?): Instance
 	local overlay, _sheet, body = Ui.panel(ctx.gui, "Social", { wide = true, onClose = ctx.close, bodyTop = 0 })
 	local soon: { [string]: string } = {}
-	local first = if arg == "leaders" or arg == "meet" or arg == "clan" or arg == "towns" then arg else "friends"
+	-- ("crewwar": the Crew tab, on its WAR view, as a war race's Crew war button opens it.)
+	local first = if arg == "leaders" or arg == "meet" or arg == "clan" or arg == "towns" then arg elseif arg == "crewwar" then "clan" else "friends"
 	local pick: (string) -> ()
 	local show: (string) -> ()
 	_, pick = Ui.tabs(body, {
@@ -198,7 +199,7 @@ function Friends.open(ctx: any, arg: any?): Instance
 		end
 	end
 
-	local leaderState, meetState, crewState = {}, {}, {}
+	local leaderState, meetState, crewState = {}, {}, { view = if arg == "crewwar" then "war" else nil }
 	local shown = ""
 	local function clear()
 		for _, c in list:GetChildren() do
@@ -370,7 +371,7 @@ function Friends.open(ctx: any, arg: any?): Instance
 		elseif id == "towns" then
 			TownsTab.draw(list, { row = row, heading = heading, note = note, visit = visit, card = card })
 		elseif id == "clan" then
-			CrewTab.draw(list, { heading = heading, note = note, card = card, toast = ctx.toast, ctx = ctx }, crewState)
+			CrewTab.draw(list, { heading = heading, note = note, card = card, visit = visit, toast = ctx.toast, ctx = ctx }, crewState)
 		else
 			drawFriends()
 		end
