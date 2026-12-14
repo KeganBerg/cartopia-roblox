@@ -203,8 +203,7 @@ local function showTimer()
 	Ui.text({ Text = `{if route.race then "🏁" else "⏱"} {string.upper(route.name)}`, TextSize = 15, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 18), TextColor3 = Color3.fromHex(route.color), Parent = face })
 	timeLabel = Ui.text({ Text = "0.00", TextSize = 40, Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 42), Stroke = 2, Shadow = 3, Parent = face })
 	cpLabel = Ui.text({ Text = "", TextSize = 16, Body = true, Weight = "heavy", Position = UDim2.fromOffset(8, 64), Size = UDim2.new(1, -16, 0, 20), Parent = face })
-	-- Quit: a small red X on its corner.
-	Ui.closeButton({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(32, 32), ZIndex = 41, Parent = face }, quit)
+	-- (No X on its corner: it sat over the card's edge. LEAVE RACE, client/GetIn, quits.)
 	timer = shadow
 end
 
@@ -223,6 +222,10 @@ local function setCp()
 	end
 end
 
+-- The 3-2-1-GO! numbers sit under the timer card and the route arrow (client/RouteGuide: 240 +
+-- 72 + its side), never over them; anchored at the top, so the pop only grows downward.
+local BIG_TOP = 334
+
 local function bigText(text: string, color: Color3?)
 	local parent = root()
 	if not parent then
@@ -231,7 +234,7 @@ local function bigText(text: string, color: Color3?)
 	if big then
 		big:Destroy()
 	end
-	local l = Ui.text({ Name = "TrialBig", Text = text, TextSize = 120, ZIndex = 45, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromOffset(600, 140), TextColor3 = color or Ui.WHITE, Stroke = 4, Shadow = 8, Parent = parent })
+	local l = Ui.text({ Name = "TrialBig", Text = text, TextSize = 120, ZIndex = 45, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, BIG_TOP), Size = UDim2.fromOffset(600, 140), TextColor3 = color or Ui.WHITE, Stroke = 4, Shadow = 8, Parent = parent })
 	local scale = Ui.new("UIScale", { Scale = 1.5, Parent = l })
 	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	big = l
