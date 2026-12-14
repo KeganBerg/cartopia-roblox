@@ -2365,6 +2365,51 @@ local function goHome(player: Player)
 end
 
 -- Claims plot `want` (or the first free one) for the player and builds their town on it.
+-- While a new player looks round the plot picker (client/Popups/Claim, "peek"), the world streams
+-- in round the plot on screen, not round them at the hub: an invisible anchor there is their
+-- ReplicationFocus (server/Landscape builds the countryside round it first too). Dropped once
+-- they've claimed, or leave.
+local peeks: { [Player]: BasePart } = {}
+local function endPeek(player: Player)
+	local p = peeks[player]
+	if p then
+		peeks[player] = nil
+		if player.ReplicationFocus == p then
+			player.ReplicationFocus = nil
+		end
+		p:Destroy()
+	end
+end
+Players.PlayerRemoving:Connect(endPeek)
+local function peekAt(player: Player, want: any): (boolean?, string?)
+	if player:GetAttribute("NeedsPlot") ~= true then
+		return nil, "claimed"
+	end
+	if type(want) ~= "number" or want ~= math.floor(want) or want < 0 or want >= World.COUNT then
+		return nil, "not a plot"
+	end
+	local at = World.origin(want)
+	local p = peeks[player]
+	if not p then
+		p = Instance.new("Part")
+		p.Name = `PlotPeek{player.UserId}`
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Transparency = 1
+		p.Size = Vector3.one
+		p.Parent = workspace
+		peeks[player] = p
+	end
+	p.Position = at + Vector3.new(0, 5, 0)
+	player.ReplicationFocus = p
+	pcall(function()
+		player:RequestStreamAroundAsync(at, 5)
+	end)
+	return true, nil
+end
+
 local function claim(player: Player, want: any): (number?, string?)
 	local have = slotOf(player)
 	if have then
@@ -2421,6 +2466,7 @@ local function claim(player: Player, want: any): (number?, string?)
 	World.setOwner(world, i, player.UserId, player.DisplayName)
 	player:SetAttribute("TownSlot", i)
 	player:SetAttribute("NeedsPlot", nil)
+	endPeek(player)
 	push(player, true)
 	Drive.set(player, false)
 	spawnAt(player)
@@ -3639,6 +3685,8 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			return true, nil
 		elseif op == "claim" then
 			return claim(player, arg)
+		elseif op == "peek" then
+			return peekAt(player, arg)
 		elseif op == "help" and type(arg) == "string" and #arg <= 64 then
 			return helpAt(player, arg)
 		elseif op == "leaders" and type(arg) == "table" and table.find(Leaders.METRICS, arg.metric) and (arg.period == "all" or arg.period == "week") then

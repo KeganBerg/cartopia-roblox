@@ -306,12 +306,17 @@ function Claim.start(ctx: any)
 
 		-- The world round the picked plot streamed in: the player stands at the hub, and a plot
 		-- out past the streaming radius was drawn black (nothing there yet, and at night no sky).
+		-- The server keeps it streaming round this plot while they look ("peek"), and the loading
+		-- screen (first/Loading) streams round it too before it lifts (PeekAt).
 		if sel and workspace.StreamingEnabled then
 			local at = sel.o
+			me:SetAttribute("PeekAt", at)
+			local i = sel.i
 			task.spawn(function()
 				pcall(function()
 					me:RequestStreamAroundAsync(at, 5)
 				end)
+				pcall(Remote.social, "peek", i)
 			end)
 		end
 		-- The beacon over the picked plot, bobbing and pulsing.
