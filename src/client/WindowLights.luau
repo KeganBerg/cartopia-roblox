@@ -30,7 +30,8 @@ local function hash(p: BasePart): number
 end
 
 local function set(p: Instance)
-	if not p:IsA("BasePart") then
+	-- The nightclub's windows are its LED panes (client/ClubLife).
+	if not p:IsA("BasePart") or p:GetAttribute("ClubLit") ~= nil then
 		return
 	end
 	local h = hash(p)
