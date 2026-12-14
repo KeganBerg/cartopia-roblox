@@ -43,6 +43,9 @@ function Arc.new(o: Opts): Arc
 	local n = math.max(2, math.ceil(math.abs(span) / step) + 1)
 	local soft = IconImages.soft or 0
 	local fade = IconImages.softFade or 0.125
+	-- Only the middle of the picture's length is solid; the clear ends keep its jagged outline
+	-- (Roblox doesn't smooth a rotated picture's own edges) out of sight.
+	local core = if soft ~= 0 then IconImages.softCore or 0.5 else 1
 	local color = o.color or Color3.fromHex("#37474f")
 	local z = o.zIndex or 1
 	-- The picture's long edges fade out; the visible edge (half way up the fade) sits fade/2 in.
@@ -79,7 +82,7 @@ function Arc.new(o: Opts): Arc
 		f.Name = "Arc"
 		f.AnchorPoint = Vector2.new(0.5, 0.5)
 		f.Position = pos
-		f.Size = UDim2.fromOffset(if isEnd then len / 2 else len, o.thickness * grow)
+		f.Size = UDim2.fromOffset((if isEnd then len / 2 else len) / core, o.thickness * grow)
 		f.Rotation = a + 90
 		f.ZIndex = z
 		f.Parent = o.parent
@@ -105,8 +108,19 @@ function Arc.new(o: Opts): Arc
 
 	local self = { bars = bars, caps = caps } :: any
 	function self.paint(_: Arc, fn: (t: number) -> Color3)
+		-- Each bar takes a weighted average of its own colour and its two neighbours either side,
+		-- so a change of colour fades over a few bars instead of meeting at a hard line.
+		local d = 1 / (#bars - 1)
 		for _, b in bars do
-			local c = fn(b.t)
+			local r, g, bl = 0, 0, 0
+			for k = -2, 2 do
+				local w = (3 - math.abs(k)) / 9
+				local ck = fn(math.clamp(b.t + k * d, 0, 1))
+				r += ck.R * w
+				g += ck.G * w
+				bl += ck.B * w
+			end
+			local c = Color3.new(r, g, bl)
 			if b.f:IsA("ImageLabel") then
 				(b.f :: ImageLabel).ImageColor3 = c
 			else

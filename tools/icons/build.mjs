@@ -134,19 +134,24 @@ const hash = createHash('sha1').update(sheet).digest('hex').slice(0, 8)
 writeFileSync(join(OUT, 'icons.png'), sheet)
 const entry = { key: 'icons', name: `icons-${hash}`, file: 'icons.png' }
 
-// A white bar whose long edges fade out over the outer sixteenth (about one screen pixel at gauge
-// sizes); its ends stay square, since the arc's bars overlap end to end. Roblox draws a rotated
-// Frame with jagged edges, but a rotated picture is smoothed by its own soft edge, so the
-// speedometer arcs (client/Arc) are drawn from these, overlapping, as one smooth band.
+// A white bar for the speedometer arcs (client/Arc): many of these, rotated and overlapping, make
+// one smooth band. Roblox draws a picture's own outline with jagged edges once it is rotated, so
+// the bar sits inside a clear border on every side and only its insides show: solid across the
+// middle half of its length (neighbours overlap end to end), and fading out over one to two screen
+// pixels along its long edges (wide enough that Roblox, sampling a shrunk picture, never skips it), which become the band's smooth inner and outer edges.
 const SOFT = 64
-const FADE = SOFT / 16
+const PAD = 1
+const FADE = 8
+const CORE = 0.5
 const px = Buffer.alloc(SOFT * SOFT * 4)
-const ramp = (i) => Math.min(1, Math.min(i + 0.5, SOFT - i - 0.5) / FADE)
+const clamp = (v) => Math.max(0, Math.min(1, v))
+const across = (i) => clamp((Math.min(i, SOFT - 1 - i) + 0.5 - PAD) / FADE)
+const along = (i) => clamp(Math.min(i, SOFT - 1 - i) + 0.5 - SOFT * (1 - CORE) / 2 + 0.5)
 for (let y = 0; y < SOFT; y++) {
   for (let x = 0; x < SOFT; x++) {
     const o = (y * SOFT + x) * 4
     px[o] = px[o + 1] = px[o + 2] = 255
-    px[o + 3] = Math.round(255 * ramp(y))
+    px[o + 3] = Math.round(255 * across(y) * along(x))
   }
 }
 const soft = await sharp(px, { raw: { width: SOFT, height: SOFT, channels: 4 } }).png({ compressionLevel: 9 }).toBuffer()
@@ -172,7 +177,10 @@ const lines = [
   `\tsize = ${ICON},`,
   '\t-- The soft-edged white bar the speedometer arcs are drawn from (0 until uploaded).',
   `\tsoft = ${softId},`,
-  `\tsoftFade = ${FADE / SOFT},`,
+  '\t-- How much of its height is fade and border (the visible edge sits half way up the fade),',
+  '\t-- and how much of its length is solid.',
+  `\tsoftFade = ${(2 * PAD + FADE) / SOFT},`,
+  `\tsoftCore = ${CORE},`,
   '\tat = {',
   ...names.map((n, i) => `\t\t${n} = Vector2.new(${(i % COLS) * CELL + 2}, ${Math.floor(i / COLS) * CELL + 2}),`),
   '\t},',
