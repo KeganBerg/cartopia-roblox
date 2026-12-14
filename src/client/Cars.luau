@@ -36,6 +36,9 @@ local GetIn = require(script.Parent.GetIn) :: any
 
 local Cars = {}
 
+-- The last selectedCar the garage opened on (see selected in the garage below).
+local seenPick: string? = nil
+
 local LINE = Ui.LINE
 local GLASS = Color3.fromHex("#f2f6fb")
 local NO_UPGRADES = { engine = 0, turbo = 0, tires = 0, weight = 0 }
@@ -502,7 +505,13 @@ function Cars.open(ctx: any, tab: any): Instance
 	local pickTab: (string) -> () = function() end
 
 	-- ── My Cars ───────────────────────────────────────────────────────────────────────────────
-	local selected: string? = s0.selectedCar
+	-- The car shown first is always the one DRIVE puts you in. A car just added (selectedCar, as
+	-- after a rescue) becomes that car, once: an old selectedCar never overrides a later pick.
+	if s0.selectedCar and s0.selectedCar ~= seenPick then
+		seenPick = s0.selectedCar
+		GetIn.choose(s0.selectedCar)
+	end
+	local selected: string? = GetIn.driveUid()
 	local garageTab = "tune"
 	-- A paint job being tried on in the Paint tab (the car's uid and the job).
 	local painting: { uid: string, job: Paint.Job }? = nil
@@ -660,6 +669,8 @@ function Cars.open(ctx: any, tab: any): Instance
 		for i, r in list do
 			listItem(scroll, i, r.c.model, r.c.color, r.d.name, {}, tostring(r.pi), r == car, false, function()
 				selected = r.c.uid
+				-- DRIVE (and V) bring the car you picked.
+				GetIn.choose(r.c.uid)
 				render()
 			end)
 		end

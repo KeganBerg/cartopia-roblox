@@ -23,6 +23,8 @@ local Trim = require(Shared.Models.Trim) :: any
 local Skins = require(Shared.Models.Skins) :: any
 local Drive = require(script.Parent.Drive) :: any
 local CarCall = require(Shared.CarCall) :: any
+local Metro = require(Shared.Metro) :: any
+local Landscape = require(Shared.Landscape) :: any
 
 local GetIn = {}
 
@@ -178,10 +180,17 @@ end
 -- Where a car at `cf` (nose along +Z) would stand: on the server's own ground there, with nothing
 -- solid (a wall, a building, another player) in the box it would fill from just above the ground.
 -- nil: no ground at the player's level, or no room.
-local function roomAt(cf: CFrame, character: Model, feet: number): CFrame?
+local function roomAt(cf: CFrame, character: Model, feet: number, client: boolean?): CFrame?
 	local p = cf.Position
 	local y = groundAt(p.X, p.Z, feet, character)
 	if not y then
+		-- Meridian City and the far land past the world's edge are built on each player's own
+		-- client (client/Metro, Farmland, Horizon): the server has no ground or props there at all.
+		-- So a spot the client sent from there (client: true) stands at the height it measured,
+		-- about the player's level, and the client already checked the room (client/GetIn spotsNear).
+		if client and (Metro.inside(p.X, p.Z) or math.max(math.abs(p.X), math.abs(p.Z)) > Landscape.REACH) and math.abs(p.Y - feet) <= CarCall.STEP then
+			return CFrame.new(p) * cf.Rotation
+		end
 		return nil
 	end
 	local room = Vector3.new(CarCall.ROOM[1], CarCall.ROOM[2], CarCall.ROOM[3])
@@ -257,7 +266,7 @@ function GetIn.spawn(player: Player, towns: any, spec: any): (boolean, string?, 
 		-- Near the player, at about their level (not up on a roof).
 		return p == p and (p - here).Magnitude <= CarCall.RANGE and math.abs(p.Y - feet) <= CarCall.STEP
 	end, function(cf: CFrame): boolean
-		spot = roomAt(cf, character :: Model, feet)
+		spot = roomAt(cf, character :: Model, feet, true)
 		return spot ~= nil
 	end)
 	if not spot then

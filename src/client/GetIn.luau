@@ -34,6 +34,8 @@ local ShotMode = require(script.Parent.ShotMode) :: any
 local store = require(Game:WaitForChild("store")) :: any
 local raceCar = require(Game:WaitForChild("raceCar")) :: any
 local CarCall = require(Shared:WaitForChild("CarCall")) :: any
+local Metro = require(Shared:WaitForChild("Metro")) :: any
+local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 
 -- Where the cars come from: the town's traffic, and the roads between the plots. Road cars'
 -- uids start "visitor:road:".
@@ -360,7 +362,21 @@ local function spotsNear(root: BasePart): { CFrame }
 			return
 		end
 		local at = Vector3.new(p.X, y, p.Z)
-		table.insert(out, CFrame.lookAt(at, at + Vector3.new(nose.X, 0, nose.Z)) * CFrame.Angles(0, math.pi, 0))
+		local cf = CFrame.lookAt(at, at + Vector3.new(nose.X, 0, nose.Z)) * CFrame.Angles(0, math.pi, 0)
+		-- In Meridian City and the far land (built here on the client: the server has no ground or
+		-- props there to check), the room for the car is checked here: nothing solid (a lamp, a
+		-- tree, a wall, a parked car) in the box it would fill from just over the ground.
+		if Metro.inside(at.X, at.Z) or math.max(math.abs(at.X), math.abs(at.Z)) > Landscape.REACH then
+			local room = Vector3.new(CarCall.ROOM[1], CarCall.ROOM[2], CarCall.ROOM[3])
+			local overlap = OverlapParams.new()
+			overlap.FilterType = Enum.RaycastFilterType.Exclude
+			overlap.FilterDescendantsInstances = skip
+			overlap.RespectCanCollide = true
+			if #workspace:GetPartBoundsInBox(cf * CFrame.new(0, 1 + room.Y / 2, 0), room, overlap) > 0 then
+				return
+			end
+		end
+		table.insert(out, cf)
 	end
 	local road = TownLife.roadNear(root.Position)
 	if road then
@@ -445,6 +461,24 @@ function GetIn.callUid(): string?
 	if left and not string.find(left.uid, "^visitor:") and ownsCar(left.uid) then
 		return left.uid
 	end
+	if lastOwn and ownsCar(lastOwn) then
+		return lastOwn
+	end
+	local s = store.useGame.getState()
+	local car = raceCar.raceCarOf(s.cars or {}, s.raceCar)
+	return car and car.uid
+end
+
+-- A car picked in the garage (client/Cars): DRIVE and V bring this one next.
+function GetIn.choose(uid: string)
+	if ownsCar(uid) then
+		lastOwn = uid
+	end
+end
+
+-- The car DRIVE puts you in, and the garage shows first: the one you last picked or drove, else
+-- your race car. nil: none.
+function GetIn.driveUid(): string?
 	if lastOwn and ownsCar(lastOwn) then
 		return lastOwn
 	end
