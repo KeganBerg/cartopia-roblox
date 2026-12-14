@@ -1234,6 +1234,116 @@ if process.env.TOPBAR then
 	emu.require(client.Ui).topbar = { left = 104, height = 58 }
 end
 local hud = emu.require(client.Hud).start()
+-- TOP_SHOTS pictures (see the MENU_SHOTS block): what stacks at the top of the screen at once.
+_G.topShots = function(hudArg, playerArg, W, H)
+	local fs = require("@lune/fs")
+	local serde = require("@lune/serde")
+	local Gui = require("./gui")
+	local R = roblox
+	local NOW = 1765000000
+	NOW = game.Workspace:GetServerTimeNow()
+	local pg = playerArg.PlayerGui
+	local function shift(nodes, dy)
+		for _, n in nodes do
+			if n.abs then
+				n.abs[2] += dy
+			end
+			if n.children then
+				shift(n.children, dy)
+			end
+		end
+	end
+	local function dump(name)
+		local nodes = Gui.dump(hudArg.gui, W, H, true)
+		for _, g in pg:GetChildren() do
+			if g:IsA("ScreenGui") and g.Name == "SideQuests" then
+				local more = Gui.dump(g, W, H, true)
+				if not g.IgnoreGuiInset then
+					shift(more, 58)
+				end
+				for _, n in more do
+					table.insert(nodes, n)
+				end
+			end
+		end
+		fs.writeFile(`build/shot-top-{name}-gui.json`, serde.encode("json", { nodes = nodes, bubbles = {} }))
+		print(`[top] wrote top-{name}`)
+	end
+	-- A world to stand in, past the mountains (Side Quests start once World has its Reach).
+	local world = game.Workspace:FindFirstChild("World")
+	if not world then
+		world = Instance.new("Folder")
+		world.Name = "World"
+		world.Parent = game.Workspace
+	end
+	world:SetAttribute("Reach", 9000)
+	local Quests = emu.require(RS.Shared.SideQuests)
+	local q = Quests.LIST[1]
+	playerArg:SetAttribute("SideQuests", Quests.encode({ [q.id] = 1 }))
+	emu.require(client.SideQuests).start()
+	Emu.resumeWaits()
+	hudArg.ctx.close()
+	for _, g in pg:GetChildren() do
+		if g:IsA("ScreenGui") and g ~= hudArg.gui and g.Name ~= "SideQuests" then
+			g.Enabled = false
+		end
+	end
+	local hide = hudArg.gui:FindFirstChild("Center", true)
+	if hide then
+		hide.Visible = true
+	end
+	dump("quest")
+	-- The quest's banner as it starts, with a toast; then a secret quest finishing (its pay and
+	-- title); then the tracker back with the Grand Prix banner as well.
+	local SQ = emu.require(client.SideQuests)
+	playerArg:SetAttribute("SideQuestNote", `1|{q.id}|start|{q.giver and q.giver.say or "Go!"}`)
+	-- (No resumeWaits while a banner or toast is up: it would run their timers out at once.)
+	SQ._note()
+	hudArg.ctx.toast("+600 coins, +40 XP")
+	dump("quest-banner")
+	local secret
+	for _, sq in Quests.LIST do
+		if sq.secret and sq.title then
+			secret = sq
+			break
+		end
+	end
+	if secret then
+		playerArg:SetAttribute("SideQuestNote", `2|{secret.id}|finish|{secret.steps[#secret.steps].text}\n{secret.finish}`)
+		SQ._note()
+		dump("quest-finish")
+	end
+	local hudRoot = hudArg.gui:FindFirstChild("Root")
+	local old = hudRoot:FindFirstChild("SideQuestBanner")
+	if old then
+		old:Destroy()
+	end
+	playerArg:SetAttribute("SideQuests", Quests.encode({ [q.id] = 2 }))
+	SQ._read()
+	Emu.resumeWaits()
+	game.Workspace:SetAttribute("HubEvent", serde.encode("json", { id = "race", phase = "live", from = NOW - 60, to = NOW + 540, nextId = "snow", nextAt = NOW + 1140, heat = { n = 0, open = true }, fight = "Snowball Fight", icon = "❄️" }))
+	emu.require(client.HubEvents)._preview(false)
+	emu.require(client.HubEvents)._previewBanner(0, 2000, true)
+	Emu.resumeWaits()
+	dump("quest-gp")
+	-- Free laps at the Raceway: the lap card and a lap's flash, with the quest still on.
+	local RH = emu.require(client.RacewayHud)
+	RH._event({ op = "start", at = NOW - 23.4 })
+	RH._event({ op = "lap", ms = 42870, best = 42870, pb = true, first = false, place = 2, rows = {} })
+	RH._event({ op = "start", at = NOW - 3.2 })
+	Emu.resumeWaits()
+	dump("laps")
+	RH._event({ op = "off" })
+	-- A tower lift's floor picker (client/Lifts -> Panels/Lift).
+	local floors = {}
+	for i, k in { "offices", "offices", "apartments", "gym", "restaurant", "lounge", "garden", "penthouse" } do
+		table.insert(floors, { label = tostring(i), name = k:sub(1, 1):upper() .. k:sub(2), kind = k })
+	end
+	table.insert(floors, { label = "R", name = "Roof terrace", kind = "roof" })
+	hudArg.ctx.open("lift", { floors = floors, here = "3", pick = function() end })
+	dump("lift")
+	hudArg.ctx.close()
+end
 
 -- The admin panel (server/Admin): the server puts it in the owner's PlayerGui only. Here player 1
 -- stands in for the owner (ADMIN_ONLY=1 checks just this); every page is opened and every button pressed, and SHOTS=1 pictures
@@ -1943,6 +2053,14 @@ do
 			root:FindFirstChildOfClass("UIScale").Scale = 0.66
 		end
 		shot("m-hud", nil, pw, ph)
+		-- TOP_SHOTS=1: the top of the screen with everything that stacks there at once: the HUD's
+		-- middle column, a Side Quest under way (tracker + its banner), a toast, the Grand Prix banner;
+		-- then free laps at the Raceway (lap card, lap flash). Writes build/shot-top-*-gui.json
+		-- (render with SIZE=<w>x<h>, empty scene). PHONE=1 / TALL=1 as above. Screens that ignore
+		-- Roblox's top bar are moved down by its 58 px, as Roblox draws them.
+		if process.env.TOP_SHOTS then
+			_G.topShots(hud, player, pw or 1280, ph or 800)
+		end
 		-- TAPS=1: does a tap on each HUD key reach that key? The topmost thing that takes input
 		-- (a button, or anything Active) at its middle and near its edges must be the key itself.
 		if process.env.TAPS then
