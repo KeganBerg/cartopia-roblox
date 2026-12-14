@@ -71,6 +71,12 @@ local opened: { [any]: Open } = {}
 local queue: { Unit } = {}
 local night = false
 local here: { key: number, label: string }? = nil -- the storey you rode the lift to
+local focusAt: Vector3? = nil -- built as if the camera were here (furnish mode's camera is outside)
+
+-- Furnish mode: build round this point rather than the camera (nil: the camera again).
+function HomeView.focus(at: Vector3?)
+	focusAt = at
+end
 
 -- ---- Who lives where (HomesLive) ----------------------------------------------------------------
 
@@ -216,6 +222,8 @@ local function doors(m: Model, f: any, st: any)
 				part.CFrame = shut
 				part.CanCollide = true
 			end
+		elseif part.Name == "DoorHandle" then
+			part.LocalTransparencyModifier = if mayEnter(r) then 1 else 0
 		elseif part.Name == "FlatPlate" then
 			local gui = part:FindFirstChildOfClass("SurfaceGui")
 			local label = gui and gui:FindFirstChildOfClass("TextLabel")
@@ -720,7 +728,7 @@ function HomeView.start()
 				if not cam then
 					return
 				end
-				local eye = cam.CFrame.Position
+				local eye = focusAt or cam.CFrame.Position
 				local low = Detail.low()
 				local nowNight = clock.nightAmount(clock.dayPhase(ClockShift.now())) > 0.5
 				if nowNight ~= night then

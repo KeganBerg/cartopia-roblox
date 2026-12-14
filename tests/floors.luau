@@ -36,7 +36,8 @@ return function(test)
 				-- Inside a segment's footprint, clear of its faces.
 				local inside = false
 				for _, s in t.segs do
-					local inset = if f.kind == "roof" then 1 else Floors.INSET
+					-- (A home tower's home storeys are its whole top block: their glass is its faces.)
+					local inset = if f.homes and f.kind ~= "roof" then 0 elseif f.kind == "roof" then 1 else Floors.INSET
 					if f.y >= s[1] - 0.01 and f.y <= s[2] + 0.01 and f.W <= s[5] - 2 * inset + 0.01 and f.D <= s[6] - 2 * inset + 0.01 then
 						inside = true
 					end

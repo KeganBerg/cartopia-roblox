@@ -144,7 +144,29 @@ local function clearGhost()
 	table.clear(hiddenItem)
 end
 
-local function itemParts(index: number): { BasePart }
+local boxes: { SelectionBox } = {}
+local itemParts: (number) -> { BasePart }
+-- A gold outline round the piece you picked.
+local function outline(index: number?)
+	for _, b in boxes do
+		b:Destroy()
+	end
+	table.clear(boxes)
+	if not index then
+		return
+	end
+	for _, part in itemParts(index) do
+		local b = Instance.new("SelectionBox")
+		b.Adornee = part
+		b.LineThickness = 0.06
+		b.Color3 = Color3.fromHex("#ffc400")
+		b.SurfaceTransparency = 1
+		b.Parent = part
+		table.insert(boxes, b)
+	end
+end
+
+function itemParts(index: number): { BasePart }
 	local id = HomeView.mine()
 	local out = {}
 	local folder = workspace:FindFirstChild("HomeView")
@@ -261,6 +283,8 @@ local function stop()
 		return
 	end
 	active = false
+	outline(nil)
+	pcall(HomeView.focus, nil)
 	clearGhost()
 	placing = nil
 	selected = nil
@@ -324,7 +348,19 @@ local function begin()
 	local eye = frame * Vector3.new(ea, span * 0.95 + 8, eb)
 	local look = frame * Vector3.new(la, 0, lb)
 	cam.CFrame = CFrame.lookAt(eye, look)
+	-- (Built as if you were standing in it, wherever the camera is.)
+	local fa, fb = HomeTowers.toFloor(flat, 0, flat.d / 2)
+	HomeView.focus(frame * Vector3.new(fa, 6, fb))
 	hideAbove(f, flat, frame)
+	-- (Storeys rebuilt over it later are hidden too.)
+	task.spawn(function()
+		while active do
+			task.wait(0.5)
+			if active then
+				hideAbove(f, flat, frame)
+			end
+		end
+	end)
 	-- Keep the camera there (other camera scripts let go of a Scriptable camera).
 	table.insert(conns, RunService.RenderStepped:Connect(function()
 		if cam.CameraType ~= Enum.CameraType.Scriptable then
@@ -443,6 +479,7 @@ local function begin()
 			return
 		end
 		selected = nil
+		outline(nil)
 		apply(ask("store", k))
 	end)
 	tool(5, "SELL", "💰", "red", function()
@@ -454,6 +491,7 @@ local function begin()
 		end
 		local id = lay[k].i
 		selected = nil
+		outline(nil)
 		if apply(ask("store", k)) then
 			apply(ask("sell", id))
 		end
@@ -614,20 +652,7 @@ local function begin()
 		local index = part and part:GetAttribute("Item")
 		if part and type(index) == "number" and part:GetAttribute("Flat") == HomeView.mine() then
 			selected = index
-			for _, h in sg:GetChildren() do
-				if h:IsA("Highlight") then
-					h:Destroy()
-				end
-			end
-			local hl = Instance.new("Highlight")
-			hl.FillTransparency = 0.7
-			hl.FillColor = Color3.fromHex("#ffd54f")
-			hl.OutlineColor = Color3.fromHex("#ffab00")
-			local holder = Instance.new("Model")
-			holder.Name = "Picked"
-			hl.Adornee = part.Parent
-			hl.Parent = sg
-			local _ = holder
+			outline(index)
 			redraw()
 		end
 	end

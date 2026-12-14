@@ -450,10 +450,14 @@ MODULES.roof = {
 	end,
 }
 
+-- (Shop lofts, on a home tower, are furnished as flats when someone rides there without HomeView.)
+MODULES.lofts = MODULES.apartments
+
 -- The order a floor's cells take its kind's set pieces in (from a point picked by its seed).
 local MIX: { [string]: { number } } = {
 	offices = { 1, 1, 2, 1, 1, 3, 1, 1 },
 	apartments = { 1, 2, 3, 2 },
+	lofts = { 1, 2, 3, 2 },
 	gym = { 1, 2, 3, 1, 2 },
 	restaurant = { 1 },
 	lounge = { 1, 1, 2, 1 },
