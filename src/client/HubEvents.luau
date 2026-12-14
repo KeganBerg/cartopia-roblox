@@ -34,6 +34,7 @@ local sub: TextLabel? = nil
 local throwButton: Frame? = nil
 local raceBanner: Frame? = nil
 local raceLine: TextLabel? = nil
+local raceSub: TextLabel? = nil
 local lastThrow = 0
 
 local function root(): Instance?
@@ -167,11 +168,11 @@ end
 -- Near the START arch while the Grand Prix is on (and this player isn't racing): a big banner
 -- at the top saying what to do, so nobody has to guess.
 
-local function setRaceBanner(text: string?)
+local function setRaceBanner(text: string?, sub: string?)
 	if not text then
 		if raceBanner then
 			raceBanner:Destroy()
-			raceBanner, raceLine = nil, nil
+			raceBanner, raceLine, raceSub = nil, nil, nil
 		end
 		return
 	end
@@ -186,19 +187,32 @@ local function setRaceBanner(text: string?)
 			AnchorPoint = Vector2.new(0.5, 0),
 			-- Under the event pill (top left), so they never overlap on a phone.
 			Position = UDim2.new(0.5, 0, 0, 192),
-			Size = UDim2.new(0.9, 0, 0, 64),
+			Size = UDim2.new(0.9, 0, 0, 84),
 			Parent = r,
 		}, { radius = 18, stroke = 2.5, drop = 4, dark = 0.3, color = Ui.WHITE })
 		local cap = Instance.new("UISizeConstraint")
-		cap.MaxSize = Vector2.new(680, 64)
+		cap.MaxSize = Vector2.new(680, 84)
 		cap.Parent = shadow
 		Ui.gradient("#ff5c76", "#c81e3c").Parent = face
-		raceLine = Ui.text({ Text = "", TextSize = 24, TextWrapped = true, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 1, -12), Stroke = 2, Shadow = 2, ZIndex = 39, Parent = face })
+		raceLine = Ui.text({ Text = "", TextSize = 24, TextScaled = true, Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 34), Stroke = 2, Shadow = 2, ZIndex = 39, Parent = face })
+		raceSub = Ui.text({ Text = "", TextSize = 17, TextScaled = true, Body = true, Weight = "heavy", Position = UDim2.fromOffset(14, 46), Size = UDim2.new(1, -28, 0, 26), Stroke = 1.5, ZIndex = 39, Parent = face })
+		-- Scaled down to fit a phone, never past their sizes on a big screen.
+		for _, pair in { { raceLine, 24 }, { raceSub, 17 } } do
+			local l = pair[1] :: TextLabel
+			for _, t in { l, l:FindFirstChild("Face") } do
+				if t then
+					Ui.new("UITextSizeConstraint", { MaxTextSize = pair[2], MinTextSize = 10, Parent = t })
+				end
+			end
+		end
 		raceBanner = shadow
 		Motion.pop(shadow)
 	end
 	if raceLine then
 		Ui.setText(raceLine, text)
+	end
+	if raceSub then
+		Ui.setText(raceSub, sub or "")
 	end
 end
 

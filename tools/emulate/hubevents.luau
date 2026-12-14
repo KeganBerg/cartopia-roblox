@@ -37,6 +37,11 @@ player.Parent = players
 local pg = Instance.new("PlayerGui")
 pg.Parent = player
 local W, H = 1280, 800
+if process.env.SIZE then
+	local w, h = string.match(process.env.SIZE, "(%d+)x(%d+)")
+	W, H = tonumber(w), tonumber(h)
+end
+-- (SIZE=844x390 lays the screens out at a phone's size.)
 local gui = Instance.new("ScreenGui")
 gui.Name = "Cartopia"
 gui.Parent = pg
@@ -119,6 +124,52 @@ CEv._preview(true)
 CEv._event({ op = "splat", by = "Kbergy" })
 fs.writeFile("build/hubevents-fight-gui.json", serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))
 
+-- In a race: the arrows on the road, the arrow to the next ring, the route map.
+for _, c in root:GetChildren() do
+	if c.Name ~= "Left" and c.Name ~= "Toasts" then
+		c:Destroy()
+	end
+end
+for _, c in root.Toasts:GetChildren() do
+	if not c:IsA("UIListLayout") then
+		c:Destroy()
+	end
+end
+local character = Instance.new("Model")
+character.Name = "Player1"
+local hrp = Instance.new("Part")
+hrp.Name = "HumanoidRootPart"
+hrp.Size = Vector3.new(2, 2, 1)
+hrp.Transparency = 1
+hrp.Parent = character
+character.Parent = game.Workspace
+player.Character = character
+local camera = game.Workspace.CurrentCamera
+-- (Lune's CFrame.lookAt faces the wrong way, so the camera is turned by its heading.)
+local function look(from, at)
+	local d = at - from
+	local flat = math.sqrt(d.X * d.X + d.Z * d.Z)
+	camera.CFrame = roblox.CFrame.new(from) * roblox.CFrame.Angles(0, math.atan2(-d.X, -d.Z), 0) * roblox.CFrame.Angles(math.atan2(d.Y, flat), 0, 0)
+end
+game.Workspace:SetAttribute("HubEvent", serde.encode("json", { id = "race", phase = "live", from = now - 60, to = now + 540, nextId = "snow", nextAt = now + 1140, heat = { n = 1, open = false, goAt = now - 5, stop = now + 165 }, fight = "Snowball Fight", icon = "❄️" }))
+local gp = HubRace.new(Ev.RACE, World.PITCH, Ev.onGrid)
+gp:open({ start = now - 30, closeAt = now + 540 })
+hrp.CFrame = roblox.CFrame.new(0, 3, -250)
+look(Vector3.new(0, 14, -205), Vector3.new(0, 4, -300))
+for _, ev in gp:tick(1, "Player1", 0, -250, 0, true, now - 20, "d") do
+	CTrials._event(ev)
+end
+CTrials._event({ op = "go", route = "hubgp", startAt = now - 5, n = #gp.points })
+CEv._preview(false)
+CEv._previewBanner(0, -250, true)
+fs.writeFile("build/hubevents-race1-gui.json", serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))
+-- At the first corner, looking straight on: the arrow points right, round the ring road.
+hrp.CFrame = roblox.CFrame.new(0, 3, -690)
+look(Vector3.new(0, 14, -640), Vector3.new(0, 4, -740))
+CTrials._event({ op = "cp", route = "hubgp", i = 1, n = #gp.points, ms = 9000 })
+CTrials._step()
+fs.writeFile("build/hubevents-race2-gui.json", serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))
+
 local parts = {}
 for _, d in game.Workspace:GetDescendants() do
 	if d:IsA("BasePart") and d.Transparency < 1 then
@@ -136,5 +187,7 @@ cam("grid", Vector3.new(0, 16, -300), Vector3.new(0, 14, -440), 70)
 cam("outside", Vector3.new(0, 14, -520), Vector3.new(0, 18, -330), 70)
 cam("hubside", Vector3.new(0, 16, -165), Vector3.new(0, 18, -330), 70)
 cam("paint", Vector3.new(0, 90, -170), Vector3.new(0, 0, -268), 60)
+cam("race1", Vector3.new(0, 14, -205), Vector3.new(0, 4, -300), 70)
+cam("race2", Vector3.new(0, 14, -640), Vector3.new(0, 4, -740), 70)
 cam("fight", Vector3.new(30, 9, 175), Vector3.new(0, 6, 60), 70)
 print(`hubevents: {#parts} parts`)

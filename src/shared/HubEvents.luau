@@ -282,29 +282,31 @@ end
 -- The Grand Prix banner (client/HubEvents) for a player this close to the grid.
 HubEvents.NEAR = 320 -- studs from the grid
 
--- Its words for a player at (x, z) given the HubEvent info, or nil to hide it.
-function HubEvents.raceHint(i: any, x: number, z: number, driving: boolean, racing: boolean, t: number): string?
+-- Its words for a player at (x, z) given the HubEvent info, or nil to hide it: what to do, then
+-- where the race goes and what the winner gets.
+HubEvents.RACE_WHERE = "One lap round the Hub's ring road. The winner gets the Grand Prix Winner title!"
+function HubEvents.raceHint(i: any, x: number, z: number, driving: boolean, racing: boolean, t: number): (string?, string?)
 	if racing or type(i) ~= "table" or i.id ~= "race" or i.phase ~= "live" or type(i.heat) ~= "table" then
-		return nil
+		return nil, nil
 	end
 	local g = HubEvents.GRID
 	local dx = math.max(g.x0 - x, 0, x - g.x1)
 	local dz = math.max(g.z0 - z, 0, z - g.z1)
 	if dx * dx + dz * dz > HubEvents.NEAR * HubEvents.NEAR then
-		return nil
+		return nil, nil
 	end
 	local goAt = i.heat.goAt
 	if type(goAt) == "number" and goAt <= t then
-		return "🏁 Race on! The next one starts right after"
+		return "🏁 Race on! The next one starts right after", HubEvents.RACE_WHERE
 	end
 	if i.heat.open == false then
-		return nil
+		return nil, nil
 	end
-	local how = if driving then "Stop in the yellow box to join!" else "Get in your car and stop in the yellow box!"
+	local how = if driving then "Stop in the yellow box to join!" else "Call your car and stop in the yellow box!"
 	if type(goAt) == "number" then
-		return `🏁 GO in {math.ceil(goAt - t)}! {how}`
+		return `🏁 GO in {math.ceil(goAt - t)}! {how}`, HubEvents.RACE_WHERE
 	end
-	return if driving then "🏁 Stop in the yellow box to start a race!" else "🏁 Get in your car and stop in the yellow box to race!"
+	return if driving then "🏁 Stop in the yellow box to start a race!" else "🏁 Call your car and stop in the yellow box!", HubEvents.RACE_WHERE
 end
 
 -- ---------- The snowball fight ----------
