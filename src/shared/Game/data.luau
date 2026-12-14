@@ -2882,6 +2882,22 @@ ____exports.CARS = {
         skill = "freeze",
         likes = {"hq", "glasstower", "haunted"},
         colors = {"#eceff1", "#00e5ff", "#212121"}
+    },
+    {
+        id = "voidmonarch",
+        name = "Void Monarch",
+        body = "monarch",
+        price = 600000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 100,
+        grip = 94,
+        weight = 30,
+        skill = "nitro",
+        likes = {"glasstower", "club", "haunted"},
+        colors = {"#2a0b4a", "#120a1e", "#6a1bb0"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}

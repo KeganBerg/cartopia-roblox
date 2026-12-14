@@ -15,7 +15,7 @@ return {
 	-- The level dial's band, whole: frame f (1 to dialFrames) fills f * dialStep degrees, at
 	-- dialOffset + ((f - 1) % dialCols, (f - 1) // dialCols) * dialCell, dialSize pixels square
 	-- (0 until uploaded).
-	dial = 86710476422755,
+	dial = 127432459117597,
 	dialSize = 120,
 	dialCell = 128,
 	dialCols = 8,
