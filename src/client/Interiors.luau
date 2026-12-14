@@ -14,12 +14,14 @@ local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Interiors = require(Shared:WaitForChild("Interiors")) :: any
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
+local Detail = require(script.Parent:WaitForChild("Detail"))
 
 local InteriorsClient = {}
 
 local OPEN = 60 -- studs from a shop's middle: furnished
 local CLOSE = 85 -- ... and cleared again past this
 local MOST = 8 -- shops furnished at once, nearest first
+local MOST_LOW = 4 -- ... on phones and low graphics settings (client/Detail)
 local CELL = 100 -- the lookup grid
 
 local function material(name: string?): Enum.Material
@@ -89,6 +91,9 @@ local function make(p: any, frame: CFrame): BasePart
 	end
 	return part
 end
+
+-- (The tower floors over the lobbies are built from the same pieces, client/Lifts.)
+InteriorsClient.make = make
 
 type Shop = { unit: any, at: Vector3, frame: CFrame, model: Model? }
 
@@ -164,8 +169,9 @@ function InteriorsClient.start()
 			table.sort(near, function(a, b)
 				return a.d < b.d
 			end)
+			local most = if Detail.low() then MOST_LOW else MOST
 			for _, n in near do
-				if #open >= MOST then
+				if #open >= most then
 					-- Make room by closing the furthest open one, if this is nearer.
 					local far, fi = -1, 0
 					for i, s in open do
@@ -187,6 +193,8 @@ function InteriorsClient.start()
 				local s = n.shop
 				local m = Instance.new("Model")
 				m.Name = s.unit.kind
+				-- (Which shop: a lobby's lifts find their tower by it, client/Lifts.)
+				m:SetAttribute("Seed", s.unit.seed)
 				for _, piece in Interiors.unit(s.unit.kind, s.unit.w, s.unit.seed) do
 					make(piece, s.frame).Parent = m
 				end

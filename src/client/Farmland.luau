@@ -25,12 +25,16 @@ local FarmProps = require(Shared:WaitForChild("FarmProps")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
-local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
+local Facades = require(script.Parent.Facades)
+local Detail = require(script.Parent.Detail)
 
 local Farmland = {}
 
 local NEAR, OUT_NEAR = 450, 560
+-- City blocks (Meridian's and Downtown Highvale's shopfronts, signs, benches) on phones and low
+-- graphics settings (client/Detail): full detail only this close; their plain shapes past it.
+local CITY_NEAR_LOW, CITY_OUT_NEAR_LOW = 300, 380
 -- Small trimmings (FarmProps' "fine" pieces: tyre lugs, eyes, window bars, flowers) only this close.
 local FINE, OUT_FINE = 170, 220
 local MID, OUT_MID = 1000, 1100
@@ -41,15 +45,11 @@ local LEAD = 1.5
 local SINK = FarmProps.SINK -- the yard frame sits this far into the ground, so no gap shows under a wall
 -- Downtown's buildings are tall: their simple shapes show from further off.
 local CITY_MID, CITY_OUT_MID = 2600, 2800
--- Downtown's windows: the far city's window picture (Catalog.TEXTURES tower), smaller here, so a
--- window is about as tall as a floor at street level.
-local WINDOW_SPAN = 56
 -- The ground cover (grass clumps, flowers, stones: shared/GroundCover) only right round the
 -- player: cells whose nearest edge is within COVER studs (COVER_LOW on low graphics settings).
 local COVER, COVER_LOW, COVER_OUT = 130, 70, 50
 -- The crops standing in the row fields (FarmProps.crops): taller, so drawn a little further out.
 local CROPS, CROPS_LOW, CROPS_OUT = 170, 100, 50
-local SIDES = { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }
 
 type Farm = {
 	at: Vector3,
@@ -61,6 +61,7 @@ type Farm = {
 	blades: { any },
 	animals: { any }?,
 	moving: { any },
+	city: boolean?, -- a city block (CITY_NEAR_LOW on phones)
 	midAt: number?, -- how far its simple shape shows (MID if nil)
 	outMid: number?,
 }
@@ -124,39 +125,57 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 		part.Transparency = p.t
 	end
 	if p.win then
-		local tower = (Catalog.TEXTURES or {}).tower
-		if tower and tower.image ~= 0 then
-			for _, face in SIDES do
-				local across = if face == Enum.NormalId.Left or face == Enum.NormalId.Right then p.d else p.w
-				local tex = Instance.new("Texture")
-				tex.Face = face
-				Pictures.set(tex, "Texture", tower.image)
-				tex.StudsPerTileU = WINDOW_SPAN
-				tex.StudsPerTileV = WINDOW_SPAN * 2
-				tex.OffsetStudsU = (WINDOW_SPAN - across % WINDOW_SPAN) / 2
-				tex.Color3 = part.Color
-				tex.Parent = part
-			end
-		end
+		-- The window picture fitted to whole windows, and real ones up close (client/Facades).
+		Facades.dress(part, (Catalog.TEXTURES or {}).tower, part.Color, p.seed or 0)
 	end
 	if p.text then
-		local gui = Instance.new("SurfaceGui")
-		gui.Face = Enum.NormalId.Front
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		gui.PixelsPerStud = 20
-		local label = Instance.new("TextLabel")
-		label.BackgroundTransparency = 1
-		label.Size = UDim2.fromScale(1, 1)
-		label.Text = p.text
-		label.TextScaled = true
-		label.TextColor3 = Color3.new(1, 1, 1)
-		label.FontFace = Font.fromEnum(Enum.Font.LuckiestGuy)
-		local stroke = Instance.new("UIStroke")
-		stroke.Thickness = 6
-		stroke.Color = Color3.fromHex("#0d1b2a")
-		stroke.Parent = label
-		label.Parent = gui
-		gui.Parent = part
+		-- Lettering on the part's front (and back, for a sign seen both ways). Shop signs choose
+		-- their font, colour, outline and glow (shared/Storefront.sign); anything else gets the
+		-- game's white Luckiest Guy with a dark outline.
+		local font = Font.fromEnum(Enum.Font.LuckiestGuy)
+		if p.font then
+			local ok, f = pcall(function()
+				return Font.fromEnum((Enum.Font :: any)[p.font])
+			end)
+			if ok and f then
+				font = f
+			end
+		end
+		for _, face in (if p.both then { Enum.NormalId.Front, Enum.NormalId.Back } else { Enum.NormalId.Front }) do
+			local gui = Instance.new("SurfaceGui")
+			gui.Face = face
+			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			gui.PixelsPerStud = 20
+			if p.glow then
+				-- Lit letters: not shaded by the sun, bright at night.
+				gui.LightInfluence = 0
+				gui.Brightness = 2
+			end
+			local label = Instance.new("TextLabel")
+			label.BackgroundTransparency = 1
+			label.Size = UDim2.fromScale(1, 1)
+			label.Text = p.text
+			label.TextScaled = true
+			label.TextColor3 = if p.tc then Color3.fromHex(p.tc) else Color3.new(1, 1, 1)
+			label.FontFace = font
+			if p.ts ~= "none" then
+				local stroke = Instance.new("UIStroke")
+				stroke.Thickness = if p.ts then 2 else 6
+				stroke.Color = Color3.fromHex(p.ts or "#0d1b2a")
+				stroke.Parent = label
+			end
+			if p.pad then
+				local pad = Instance.new("UIPadding")
+				local py = math.floor(p.h * 20 * p.pad)
+				pad.PaddingTop = UDim.new(0, py)
+				pad.PaddingBottom = UDim.new(0, py)
+				pad.PaddingLeft = UDim.new(0, py)
+				pad.PaddingRight = UDim.new(0, py)
+				pad.Parent = label
+			end
+			label.Parent = gui
+			gui.Parent = part
+		end
 	end
 	return part, cf
 end
@@ -238,6 +257,7 @@ function Farmland.start()
 				pieces = s.pieces,
 				blades = {},
 				moving = {},
+				city = true,
 				midAt = if s.tall > 0 then CITY_MID else nil,
 				outMid = if s.tall > 0 then CITY_OUT_MID else nil,
 			})
@@ -252,6 +272,7 @@ function Farmland.start()
 				pieces = s.pieces,
 				blades = {},
 				moving = {},
+				city = true,
 				-- (A tower's solid street floor shows from anywhere: the tower stands on it.)
 				midAt = if s.far then math.huge elseif s.tall > 0 then CITY_MID else nil,
 				outMid = if s.far then math.huge elseif s.tall > 0 then CITY_OUT_MID else nil,
@@ -312,8 +333,16 @@ function Farmland.start()
 			local dz = math.max(0, math.abs(c.at.Z - eye.Z) - CELL / 2)
 			return math.sqrt(dx * dx + dz * dz)
 		end
+		-- Phones and low graphics settings (looked at every update): city blocks' detail closer in.
+		local low = false
+		local function wantsNear(f: Farm, d: number): boolean
+			if f.city and low then
+				return if f.near then d < CITY_OUT_NEAR_LOW else d < CITY_NEAR_LOW
+			end
+			return if f.near then d < OUT_NEAR else d < NEAR
+		end
 		local function realize(f: Farm, d: number)
-			local wantNear = if f.near then d < OUT_NEAR else d < NEAR
+			local wantNear = wantsNear(f, d)
 			local wantFine = wantNear and (if f.fine then d < OUT_FINE else d < FINE)
 			if wantFine and not f.fine then
 				f.fine = build(f, "fine", folder)
@@ -345,7 +374,7 @@ function Farmland.start()
 		-- frame go on building it: driving fast into the farmland no longer stalls a frame while
 		-- whole farms are made at once. Dropping and hiding happen at once (they're cheap).
 		local function place(f: Farm, d: number)
-			local wantNear = if f.near then d < OUT_NEAR else d < NEAR
+			local wantNear = wantsNear(f, d)
 			local wantFine = wantNear and (if f.fine then d < OUT_FINE else d < FINE)
 			local wantMid = not wantNear and (if f.mid and f.mid.Parent then d < (f.outMid or OUT_MID) else d < (f.midAt or MID))
 			if (wantNear and not f.near) or (wantFine and not f.fine) or (wantMid and not f.mid) then
@@ -374,10 +403,7 @@ function Farmland.start()
 		-- Small cells drawn only right round the player, made and dropped as the player moves: the
 		-- ground cover (grass clumps, flowers, stones) and the crops in the row fields.
 		local function lowGraphics(): boolean
-			local ok, level = pcall(function()
-				return UserSettings():GetService("UserGameSettings").SavedQualityLevel
-			end)
-			return ok and level ~= Enum.SavedQualitySetting.Automatic and level.Value <= 4
+			return Detail.low()
 		end
 		local function nearCells(size: number, high: number, low: number, out: number, piecesOf: (number, number) -> { any })
 			local list: { [number]: Farm } = {}
@@ -444,6 +470,7 @@ function Farmland.start()
 				local moved = if lastEye then (now - lastEye) / (0.5 - wait) else Vector3.zero
 				lastEye = now
 				wait = 0.5
+				low = Detail.low()
 				local flat = Vector3.new(moved.X, 0, moved.Z)
 				if flat.Magnitude > 400 then -- (a teleport, not driving)
 					flat = Vector3.zero

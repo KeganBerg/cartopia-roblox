@@ -311,7 +311,10 @@ return function(test)
 		local towers, parts = 0, 0
 		for _, s in spots do
 			for _, p in s.pieces do
-				parts += 1
+				-- (Close-up trims, "fine", are drawn within 170 studs only.)
+				if p.lod ~= "fine" then
+					parts += 1
+				end
 				if p.n == "Tower" or p.n == "Base" then
 					-- Every corner of its footprint is off the street and its pavement.
 					for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
@@ -339,8 +342,9 @@ return function(test)
 			end
 		end
 		assert(towers >= 25, `{towers} towers`)
-		-- (Walk-in shopfronts on every street side since 2026-12-14; drawn only near, by distance.)
-		assert(parts < 3600, `{parts} pieces downtown`)
+		-- (Walk-in shopfronts on every street side since 2026-12-14, each its own style with its own
+		-- signs; drawn only near, by distance.)
+		assert(parts < 3900, `{parts} pieces downtown`)
 	end)
 
 	test("landscape: Highvale's street floors are walk-in shops, its streets dressed with real models", function()

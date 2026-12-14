@@ -1869,4 +1869,11 @@ function Interiors.unit(kind: string, W: number, seed: number): { Piece }
 	return kit.out
 end
 
+-- For the tower floors over the lobbies (shared/Floors): a kit for a room W by D, H high, and the
+-- furniture makers that only need a spot on the floor (not this unit's walls).
+function Interiors.kit(W: number, D: number, H: number, seed: number): any
+	return setmetatable({ out = {}, W = W, D = D, H = H, seed = seed }, Kit)
+end
+Interiors.make = { cafeTable = cafeTable, stool = stool, plant = plant, pendant = pendant, bright = bright, hash = hash }
+
 return Interiors

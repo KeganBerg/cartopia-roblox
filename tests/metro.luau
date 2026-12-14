@@ -78,7 +78,7 @@ return function(test)
 		for _, s in spots do
 			assert(s.yaw == Metro.YAW, "spot turned the city's way")
 			for _, p in s.pieces do
-				assert(p.lod == "near" or p.lod == "both" or p.lod == "mid", `piece {p.n} has no lod`)
+				assert(p.lod == "near" or p.lod == "both" or p.lod == "mid" or p.lod == "fine", `piece {p.n} has no lod`)
 			end
 		end
 	end)

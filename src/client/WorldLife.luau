@@ -18,6 +18,7 @@ local data = require(Game:WaitForChild("data")) :: any
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local Paint = require(Shared.Models:WaitForChild("Paint")) :: any
 local Catalog = require(Shared.Models:WaitForChild("Catalog")) :: any
+local Detail = require(script.Parent:WaitForChild("Detail"))
 local TownCamera = require(script.Parent:WaitForChild("TownCamera")) :: any
 local CarDetail = require(script.Parent:WaitForChild("CarDetail"))
 local HallOfFame = require(script.Parent:WaitForChild("HallOfFame"))
@@ -130,9 +131,9 @@ local wrecks: { Vector3 } = {}
 -- People out on a city's road (client/CityLife), whom cars stop for as they do for the player.
 WorldLife.walkers = {} :: { Vector3 }
 
+-- Phones and low graphics settings (client/Detail): fewer of them.
 local function phone(): boolean
-	local v = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 800)
-	return math.min(v.X, v.Y) < 700
+	return Detail.low()
 end
 
 -- The everyday cars (as client/TownLife's townsfolk drive).

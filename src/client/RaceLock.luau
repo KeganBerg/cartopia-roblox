@@ -1,0 +1,45 @@
+--!strict
+-- Whether the player is in a race out in the world, and how to leave it. While one is on, client/GetIn
+-- hides EXIT (and E does nothing) and shows LEAVE RACE in its place, which asks first (client/Confirm)
+-- and then ends the race the race's own way. The races tell it when they start and stop:
+--   - client/Trials: a time trial, or the Raceway Grand Prix (from the grid's countdown to the end);
+--   - client/RacewayHud: free laps at the Cartopia Raceway (while a lap's clock runs).
+-- No requires, so any module can use it.
+
+local RaceLock = {}
+
+-- What's on (by the race's key), each with what leaving it does.
+local on: { [string]: () -> () } = {}
+local listeners: { () -> () } = {}
+
+local function changed()
+	for _, fn in listeners do
+		task.spawn(fn)
+	end
+end
+
+-- The race `key` is on (leave: what LEAVE RACE does), or over (leave = nil).
+function RaceLock.set(key: string, leave: (() -> ())?)
+	if on[key] == leave then
+		return
+	end
+	on[key] = leave
+	changed()
+end
+
+function RaceLock.active(): boolean
+	return next(on) ~= nil
+end
+
+-- Leaves every race that's on.
+function RaceLock.leave()
+	for _, fn in on do
+		task.spawn(fn)
+	end
+end
+
+function RaceLock.onChange(fn: () -> ())
+	table.insert(listeners, fn)
+end
+
+return RaceLock

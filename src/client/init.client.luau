@@ -33,12 +33,18 @@ require(script.CityLife).start()
 require(script.TrialScenery).start()
 -- The farmsteads out in the farmland past the mountains, drawn by distance (client/Farmland).
 require(script.Farmland).start()
+-- City windows up close: real glazing on the towers round the camera (client/Facades).
+require(script.Facades).start()
 -- Nobody drops through the countryside's ground before it has streamed in (client/LandCatch).
 require(script.LandCatch).start()
+-- A "Loading" pill while the land round the player is still being built on a new server.
+require(script.LandHint).start()
 -- Meridian City's ground and highway past the world's corner (client/Metro).
 require(script.Metro).start()
 -- The insides of its shops, furnished only as the player comes to their doors (client/Interiors).
 require(script.Interiors).start()
+-- The lifts in the tall towers' lobbies: pick a floor, ride up to it, built only while you're there (client/Lifts).
+require(script.Lifts).start()
 -- Its parked cars, trees, lamps and street furniture: the game's own models, built near (client/CityProps).
 require(script.CityProps).start()
 -- The Cartopia Raceway in the farmland's +x/+z corner, drawn by distance (client/Raceway).

@@ -15,6 +15,9 @@ local env = (getfenv(1) :: any)
 local Storefront = if env.game
 	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Storefront")) :: any
 	else (require :: any)("./Storefront")
+local Facades = if env.game
+	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Facades")) :: any
+	else (require :: any)("./Facades")
 
 local Downtown = {}
 
@@ -44,6 +47,22 @@ local function darker(hex: string, k: number): string
 	return string.format("#%02x%02x%02x", math.floor(r * k), math.floor(g * k), math.floor(b * k))
 end
 
+-- A tower's tiers over its street floor: { y0, height, w, d } each (in its spot's frame), one or
+-- two, the second narrower.
+local function tiers(w: number, d: number, h: number, seed: number): { { number } }
+	local base = FLOOR + Storefront.HEIGHT
+	local n = if h > 140 and hash(seed, 3) < 0.7 then 2 else 1
+	local out = {}
+	local y, tw, td = base, w, d
+	for k = 1, n do
+		local th = if n == 2 and k == 1 then (h - base) * 0.62 else h - y
+		table.insert(out, { y, th, tw, td })
+		y += th
+		tw, td = tw * 0.72, td * 0.72
+	end
+	return out
+end
+
 -- One building w by d, h tall, in its own frame (street level y = 0).
 -- faces: which of its sides look onto a street ({ su, sv } each): those get shops.
 local function building(w: number, d: number, h: number, seed: number, winter: boolean, faces: { { number } }): { Piece }
@@ -56,12 +75,12 @@ local function building(w: number, d: number, h: number, seed: number, winter: b
 	local base = FLOOR + Storefront.HEIGHT
 	-- The tower: windows all over (client/Farmland puts the window picture on "win" pieces), in one
 	-- or two tiers, a cornice on each, plant on the roof.
-	local tiers = if h > 140 and hash(seed, 3) < 0.7 then 2 else 1
+	local list = tiers(w, d, h, seed)
 	local y = base
 	local tw, td = w, d
-	for k = 1, tiers do
-		local th = if tiers == 2 and k == 1 then (h - base) * 0.62 else h - y
-		table.insert(out, { n = "Tower", s = "Block", u = 0, y = y + th / 2, v = 0, w = tw, h = th, d = td, c = wall, lod = "both", solid = true, win = true, shadow = true })
+	for k, tier in list do
+		local th = tier[2]
+		table.insert(out, { n = "Tower", s = "Block", u = 0, y = y + th / 2, v = 0, w = tw, h = th, d = td, c = wall, lod = "both", solid = true, win = true, shadow = true, seed = seed })
 		table.insert(out, { n = "Cornice", s = "Block", u = 0, y = y + th - 1.5, v = 0, w = tw + 3, h = 3, d = td + 3, c = if winter then "#eef2f5" else darker(wall, 0.78), lod = "both" })
 		-- Corner piers and a ledge every few floors, so the walls read as stone and steel.
 		local trim = darker(wall, 0.84)
@@ -70,7 +89,9 @@ local function building(w: number, d: number, h: number, seed: number, winter: b
 				table.insert(out, { n = "Pier", s = "Block", u = c[1] * (tw / 2 - 1), y = y + th / 2, v = c[2] * (td / 2 - 1), w = 3, h = th, d = 3, c = trim, lod = "near" })
 			end
 		end
-		local ledge = 42
+		-- (Every third floor, on the floor line between the windows: shared/Facades' rows.)
+		local _, storey = Facades.fit(th)
+		local ledge = storey * 3
 		local ly = y + ledge
 		while ly < y + th - 12 do
 			table.insert(out, { n = "Ledge", s = "Block", u = 0, y = ly, v = 0, w = tw + 1.2, h = 1.2, d = td + 1.2, c = trim, lod = "near" })
@@ -387,6 +408,31 @@ function Downtown.inside(Landscape: any, x: number, z: number, margin: number?):
 	local lo, hi = math.min(lines[1], lines[#lines]), math.max(lines[1], lines[#lines])
 	local m = (margin or 0) + SIDEWALK
 	return x >= lo - m and x <= hi + m and z >= lo - m and z <= hi + m
+end
+
+-- The towers over Highvale's lobbies, for the lifts (client/Lifts): { unit (as Downtown.units
+-- gives it), yaw, base (world y of its first storey), top (its roof's), segs { y0, y1, x, z, w,
+-- d } (world, its tiers) }.
+function Downtown.lobbies(Landscape: any): { { [string]: any } }
+	local out = {}
+	local frame = Landscape.CITY_Y - 0.6
+	for _, b in layout(Landscape) do
+		for _, l in b.lots do
+			if not l.lobby then
+				continue
+			end
+			local segs = {}
+			for _, t in tiers(l.w, l.d, l.h, l.seed) do
+				table.insert(segs, { frame + t[1], frame + t[1] + t[2], l.x, l.z, t[3], t[4] })
+			end
+			for _, u in Storefront.world(l, l.x, l.z, 0, frame + FLOOR) do
+				if u.kind == "lobby" then
+					table.insert(out, { unit = u, yaw = 0, base = segs[1][1], top = segs[#segs][2], segs = segs })
+				end
+			end
+		end
+	end
+	return out
 end
 
 return Downtown

@@ -28,6 +28,8 @@ local ClockShift = require(script.Parent.ClockShift)
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Catalog = require(Models:WaitForChild("Catalog")) :: any
+local FacadeShape = require(Shared:WaitForChild("Facades")) :: any
+local Facades = require(script.Parent.Facades)
 
 local Horizon = {}
 
@@ -351,14 +353,13 @@ local CITY_GLOW_FROM = 100
 local CITY_GLOW_FACING = 0.15
 -- Window pictures drawn at this many pixels a stud (a SurfaceGui's canvas).
 local CITY_PPS = 0.5
-local SIDES = { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }
 
 -- Builds the city round a town whose middle is at origin, into parent, and returns a function to
 -- call every frame (t: seconds since it appeared) that blinks its lights and lights its windows.
 -- The towers are Meridian City's (shared/Metro): the web skyline rebuilt on a street grid, so it
 -- can be driven. They're solid, and wear windows on every side (the city's streets go all round
--- them), at CITY_SPAN studs a tile (the web's 140 reads as giant windows from the street).
-local CITY_SPAN = 72
+-- them), tiled to whole windows about a storey (shared/Facades.CELL) a side (the web's 140 reads
+-- as giant windows from the street); up close client/Facades builds real ones in their place.
 
 -- hollow: in the shared world, where client/Farmland builds the towers' street floors (shops).
 function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: number) -> ()
@@ -373,7 +374,7 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 	local glows: { SurfaceGui } = {}
 	local glowPics: { ImageLabel } = {}
 	local tallest, tops = nil, {}
-	for _, r in rows do
+	for k, r in rows do
 		local size = Vector3.new(r[4], r[5], r[6])
 		local cf = CFrame.new(origin + Vector3.new(r[1], r[2], r[3])) * CFrame.fromEulerAnglesYXZ(0, r[7], 0)
 		local colour = Color3.fromHex(r[8])
@@ -401,27 +402,20 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 		local h, s, v = colour:ToHSV()
 		local cap = part(folder, Vector3.new(size.X + 6, 8, size.Z + 6), Color3.fromHSV(h, s, v * 0.78))
 		cap.Name = "Cornice"
-		cap.CFrame = cf * CFrame.new(0, size.Y / 2 - 2, 0)
+		-- (Its foot in the band over the top floor's windows, so it never cuts them.)
+		local _, cv = FacadeShape.fit(size.Y)
+		cap.CFrame = cf * CFrame.new(0, size.Y / 2 + 4 - (1 - FacadeShape.TOP) * cv * 0.8, 0)
 		local toTown = (origin - cf.Position) * Vector3.new(1, 0, 1)
 		toTown = if toTown.Magnitude > 0 then toTown.Unit else Vector3.zAxis
-		for _, face in SIDES do
-			local facing = cf:VectorToWorldSpace(Vector3.fromNormalId(face)):Dot(toTown)
-			local across = if face == Enum.NormalId.Left or face == Enum.NormalId.Right then size.Z else size.X
-			if hasDay then
-				local tex = Instance.new("Texture")
-				tex.Face = face
-				Pictures.set(tex, "Texture", day.image)
-				tex.StudsPerTileU = CITY_SPAN
-				tex.StudsPerTileV = CITY_SPAN * 2
-				-- (Centred across the face, so its windows sit evenly in from both edges.)
-				tex.OffsetStudsU = (CITY_SPAN - across % CITY_SPAN) / 2
-				tex.Color3 = colour
-				tex:SetAttribute("Image", day.name)
-				tex.Parent = p
-				table.insert(panes, tex)
+		-- The window picture, fitted to whole windows, and real windows up close (client/Facades).
+		for _, side in Facades.dress(p, if hasDay then day else nil, colour, r[9] or k) do
+			local face = side.face
+			if side.texture then
+				table.insert(panes, side.texture)
 			end
+			local facing = cf:VectorToWorldSpace(Vector3.fromNormalId(face)):Dot(toTown)
 			-- (Lit windows on the faces looking the town's way, on the taller towers only: each is
-			-- a SurfaceGui, drawn only after dark.)
+			-- a SurfaceGui, drawn only after dark, tiled to the same windows.)
 			if hasGlow and facing >= CITY_GLOW_FACING and size.Y >= CITY_GLOW_FROM then
 				local gui = Instance.new("SurfaceGui")
 				gui.Face = face
@@ -434,9 +428,8 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 				local pic = Instance.new("ImageLabel")
 				pic.BackgroundTransparency = 1
 				pic.ScaleType = Enum.ScaleType.Tile
-				pic.TileSize = UDim2.fromOffset(CITY_SPAN * CITY_PPS, CITY_SPAN * 2 * CITY_PPS)
-				pic.Position = UDim2.fromOffset(-(CITY_SPAN - across % CITY_SPAN) / 2 * CITY_PPS, 0)
-				pic.Size = UDim2.new(1, (CITY_SPAN - across % CITY_SPAN) * CITY_PPS, 1, 0)
+				pic.TileSize = UDim2.fromOffset(side.cu * FacadeShape.TILE_U * CITY_PPS, side.cv * FacadeShape.TILE_V * CITY_PPS)
+				pic.Size = UDim2.fromScale(1, 1)
 				pic.ImageTransparency = 1
 				Pictures.set(pic, "Image", glow.image)
 				pic.Parent = gui
@@ -504,6 +497,9 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 	end
 end
 
+-- True once the far land is drawn (client/LandHint waits for it).
+Horizon.ready = false
+
 function Horizon.start()
 	local Town = require(script.Parent.Town)
 	task.spawn(function()
@@ -539,6 +535,7 @@ function Horizon.start()
 		-- sharpenHorizon): the first copies crack apart from afar.
 		local library = ReplicatedStorage:FindFirstChild("MeshLibrary")
 		redraw()
+		Horizon.ready = true
 		if library and not library:GetAttribute("HorizonSharp") then
 			task.spawn(function()
 				while not library:GetAttribute("HorizonSharp") do

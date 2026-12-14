@@ -99,7 +99,7 @@ function worldReach() {
 }
 
 // Meridian City (shared/Metro): the far land under it and its highway is flattened to just under
-// the streets, or its hills stand up through them. "yaw,u0,u1,v0,v1,y,half" in studs.
+// the streets, or its hills stand up through them. "yaw,u0,u1,v0,v1,y,half,out" in studs.
 function cityBox() {
   const src = readFileSync(join(ROOT, 'src/shared/Metro.luau'), 'utf8')
   const yaw = src.match(/Metro\.YAW = (-?\d+) \* math\.pi \/ (\d+)/)
@@ -108,7 +108,11 @@ function cityBox() {
   const y = src.match(/Metro\.Y = (\d+)/)?.[1]
   const half = src.match(/Metro\.HIGHWAY_HALF = (\d+)/)?.[1]
   if (!yaw || !u0 || !v0 || !y || !half) throw new Error('shared/Metro.luau: no YAW, U0/U1, V0/V1, Y or HIGHWAY_HALF')
-  return [(Number(yaw[1]) * Math.PI) / Number(yaw[2]), u0, u1, v0, v1, y, half].join(',')
+  // How far its outskirts' own ground (shared/MetroEdge) reaches past the city's: the far land
+  // lies pressed down under all of it.
+  const out = readFileSync(join(ROOT, 'src/shared/MetroEdge.luau'), 'utf8').match(/MetroEdge\.OUT = (\d+)/)?.[1]
+  if (!out) throw new Error('shared/MetroEdge.luau: no OUT')
+  return [(Number(yaw[1]) * Math.PI) / Number(yaw[2]), u0, u1, v0, v1, y, half, out].join(',')
 }
 
 function render(web) {

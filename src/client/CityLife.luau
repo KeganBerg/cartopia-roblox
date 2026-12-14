@@ -24,6 +24,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CityStreets = require(Shared:WaitForChild("CityStreets"))
 local Metro = require(Shared:WaitForChild("Metro")) :: any
+local Detail = require(script.Parent:WaitForChild("Detail"))
 local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
 local WorldLife = require(script.Parent:WaitForChild("WorldLife")) :: any
 
@@ -76,9 +77,9 @@ local walkers: { Walker } = {}
 -- Each Meridian block's shop doors ("i,j" -> doors), from shared/Metro.units.
 local doors: { [string]: { Door } } = {}
 
+-- Phones and low graphics settings (client/Detail): fewer of them.
 local function phone(): boolean
-	local v = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 800)
-	return math.min(v.X, v.Y) < 700
+	return Detail.low()
 end
 
 -- The corners of a block in order round it (anticlockwise seen from above: -x-z, +x-z, +x+z, -x+z).
