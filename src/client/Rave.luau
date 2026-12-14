@@ -675,7 +675,8 @@ local function scan(t: number)
 	end
 	for _, root in roots do
 		for _, d in root:GetDescendants() do
-			if d:GetAttribute("RaveColor") == nil and not string.match(d.Name, "^LightB?%d+$") then
+			-- The nightclub's own lights (client/ClubLife) take the rave's colour from Rave.light.
+			if d:GetAttribute("RaveColor") == nil and d:GetAttribute("ClubLit") == nil and not string.match(d.Name, "^LightB?%d+$") then
 				if d:IsA("BasePart") and d.Material == Enum.Material.Neon then
 					d:SetAttribute("RaveColor", d.Color)
 					table.insert(lit, d)
@@ -801,9 +802,20 @@ local function held(): boolean
 	return mixer ~= false and mixer.held() == true
 end
 
+-- The rave's light this frame, while it's on (nil otherwise): the club's colour, how hard it's
+-- hitting (0..1, the kick and the drop), and the beat for dancers (grid 0..1 through the beat, bpm).
+-- client/ClubLife lights the nightclub with it.
+local light: { colour: Color3, hit: number, grid: number, bpm: number }? = nil
+function Rave.light(): { colour: Color3, hit: number, grid: number, bpm: number }?
+	return light
+end
+
 -- One frame of Rave Mode at `now` (ms), `t` seconds into the session.
 function Rave.step(now: number, t: number)
 	local on = Rave.isOn(now)
+	if not on then
+		light = nil
+	end
 	if on ~= wasOn then
 		if not on then
 			-- techno.ts ends on a timer; here the frame notices, so its listeners still hear it.
@@ -869,6 +881,7 @@ function Rave.step(now: number, t: number)
 		colour = (was :: Color3):Lerp(colour, RaveTime.slide(sinceBeat))
 	end
 	drawLights(colour, hit, n)
+	light = { colour = colour, hit = hit, grid = math.clamp(sinceBeat / beatMs, 0, 1), bpm = 60000 / beatMs }
 	RaveFx.step({
 		b = b,
 		hue = hue,

@@ -9,10 +9,19 @@
 -- rope (TownLife.clubDoor), squares up to whoever's at the front and waves them in with his right
 -- arm when it's their turn; with no one waiting he keeps an eye up and down the street.
 --
+-- And the club's lights, as scene/clubLeds.ts and NewBuildings.tsx draw them after dark: every
+-- window and the big LED front window show the same colour of the rainbow, all moving on to the
+-- next colour together on every kick of the club's track and flashing with the music, each track
+-- its own way (client/ClubBeat follows the recording you hear note by note); the rooftop dance
+-- floor is a grid of glowing coloured tiles; the neon tubes light up; the front window's colour
+-- washes the pavement. Dark glass and dim tiles by day. Under Rave Mode they take the rave's
+-- colour and kick (client/Rave), as the web's TechnoLights.
+--
 -- Like SpeedwayLife it runs on this player's client only: parts are made once and moved each frame
 -- with one BulkMoveTo, and not at all from further off than FAR studs or in the daytime.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -21,6 +30,7 @@ local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :
 local data = require(Game:WaitForChild("data")) :: any
 local clock = require(Game:WaitForChild("clock")) :: any
 local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
+local ClubBeat = require(script.Parent:WaitForChild("ClubBeat")) :: any
 
 local ClubLife = {}
 
@@ -44,8 +54,26 @@ local LAMP = { x = 1.45, z = -0.43 } -- the searchlights, on the roof's back cor
 local FACE = { idle = 0.75, line = math.atan2(QUEUE.x - BOUNCER.x, QUEUE.z - BOUNCER.z), door = 0.65 }
 -- Seconds his "go on in" wave takes: arm out, hold, back to his hands.
 local WAVE = { up = 0.35, hold = 1.4, down = 0.5 }
--- The dance's tempo. The web follows the club track's own beat grid; here a steady house tempo.
-local BPM = 122
+-- The LED panels' dark backing (textures.ts ledGridTex/danceFloorTex), how the model draws them.
+local LED_DARK = Color3.fromHex("#0d0618")
+-- A town window's glass by day (shared/Models/Grand GLASS).
+local WINDOW_GLASS = Color3.fromHex("#2a4a63")
+-- The dance floor's tiles (textures.ts danceFloorTex), and the cells of each panel: the floor
+-- shows its 4 x 4 tile picture twice across (2.9 x 0.94 web units), the front window one 4 x 4
+-- grid of LED cells (1.9 x 0.4). Each cell fills 28 of every 32 pixels.
+local DANCE = { "#ff2bd6", "#00e5ff", "#ffea00", "#7c4dff", "#76ff03", "#ff6d00" }
+local FLOOR_CELL = { 2.9 / 8 * S, 0.94 / 4 * S }
+local FRONT_CELL = { 1.9 / 4 * S, 0.4 / 4 * S }
+local FILL = 28 / 32
+
+-- Rave Mode's light (client/Rave.light), when it's on: set by ClubLife.start.
+local raveNow: (() -> any)? = nil
+
+-- A colour sliding over in the first moments after the kick (RaveTime.slide).
+local function slide(ms: number): number
+	local f = math.clamp(ms / 90, 0, 1)
+	return f * f * (3 - 2 * f)
+end
 
 local function smooth(t: number): number
 	return if t <= 0 then 0 elseif t >= 1 then 1 else t * t * (3 - 2 * t)
@@ -87,6 +115,16 @@ local function part(parent: Instance, size: Vector3, color: Color3, transparency
 end
 
 type Figure = any
+-- The club's lights: the model's own neon tubes and windows (day look kept), and the LED cells
+-- and dance floor tiles laid over its dark LED panels.
+type Leds = {
+	tubes: { { part: BasePart, day: Color3, night: Color3 } },
+	windows: { { part: BasePart, color: Color3, material: Enum.Material, reflect: number, transparency: number } },
+	front: { BasePart },
+	floor: { { part: BasePart, color: Color3 } },
+	wash: { SurfaceLight },
+	key: string, -- what was last drawn, so an unchanged frame writes nothing
+}
 type Life = {
 	model: Model,
 	frame: CFrame,
@@ -97,12 +135,122 @@ type Life = {
 	bouncer: Figure,
 	beams: { { holder: Part, beam: Beam } },
 	closed: { SurfaceGui },
+	leds: Leds,
 	shown: boolean,
 	heading: number,
 	look: number,
 	waved: number,
 	wave: number,
 }
+
+-- A flat cell laid over a panel: `at` its middle, facing out along `out`.
+local function cell(parent: Instance, at: CFrame, w: number, h: number, color: Color3): Part
+	local p = part(parent, Vector3.new(w, h, 0.05), color)
+	p.CFrame = at
+	p:SetAttribute("ClubLit", true)
+	return p
+end
+
+-- Finds the club model's lights and lays LED cells over its dark panels (the front window and
+-- the dance floor: the model draws them as plain dark planes). Works for a merged club too: it
+-- goes by each panel's own place and size.
+local function buildLeds(m: Model, folder: Instance): Leds
+	local leds: Leds = { tubes = {}, windows = {}, front = {}, floor = {}, wash = {}, key = "" }
+	local hit = m:FindFirstChild("Hit") :: BasePart?
+	local middle = if hit then hit.CFrame.Position else m:GetPivot().Position
+	for _, d in m:GetDescendants() do
+		if not d:IsA("BasePart") or d.Name == "Hit" then
+			continue
+		end
+		-- Its daytime look, kept on it the first time it's seen (the club is looked through again
+		-- whenever it's upgraded or moved, maybe after dark with its lights on).
+		local kind = d:GetAttribute("ClubLit")
+		if kind == nil then
+			local h, sat, v = d.Color:ToHSV()
+			if d.Material == Enum.Material.Neon and v < 0.5 and sat > 0.5 and d:FindFirstChildWhichIsA("SurfaceGui") == nil then
+				kind = "tube"
+			elseif d:HasTag("Window") then
+				kind = "window"
+			end
+			if kind then
+				-- A window the night lights (client/WindowLights) already lit warm: its glass is
+				-- shared/Models/Grand's.
+				local warm = kind == "window" and d.Material == Enum.Material.Neon
+				d:SetAttribute("ClubLit", kind)
+				d:SetAttribute("ClubColor", if warm then WINDOW_GLASS else d.Color)
+				d:SetAttribute("ClubMaterial", if warm then "SmoothPlastic" else d.Material.Name)
+				d:SetAttribute("ClubReflect", if warm then 0.4 else d.Reflectance)
+				d:SetAttribute("ClubSeeThrough", d.Transparency)
+			end
+		end
+		if kind == "tube" then
+			-- A neon tube, drawn at its dim daytime glow (glowMats neon*): full colour after dark.
+			local day = d:GetAttribute("ClubColor") :: Color3
+			local h, sat = day:ToHSV()
+			table.insert(leds.tubes, { part = d, day = day, night = Color3.fromHSV(h, math.min(1, sat * 0.9 + 0.1), 1) })
+		elseif kind == "window" then
+			-- The club's windows are LED panes (clubLeds.ts ledWindow), not someone's lamp
+			-- (client/WindowLights leaves them be).
+			local material = (Enum.Material :: any)[d:GetAttribute("ClubMaterial")] or Enum.Material.SmoothPlastic
+			table.insert(leds.windows, { part = d, color = d:GetAttribute("ClubColor") :: Color3, material = material, reflect = d:GetAttribute("ClubReflect") :: number, transparency = d:GetAttribute("ClubSeeThrough") :: number })
+		elseif d.Material == Enum.Material.SmoothPlastic and d:FindFirstChildWhichIsA("SurfaceGui") == nil then
+			local c = d.Color
+			local off = math.abs(c.R - LED_DARK.R) + math.abs(c.G - LED_DARK.G) + math.abs(c.B - LED_DARK.B)
+			local size = d.Size
+			-- The panel's thin side, and the two it spreads along.
+			local axes = { { Vector3.xAxis, size.X }, { Vector3.yAxis, size.Y }, { Vector3.zAxis, size.Z } }
+			table.sort(axes, function(a, b)
+				return a[2] < b[2]
+			end)
+			if off > 0.012 or axes[2][2] < 2 then
+				continue
+			end
+			local normal = d.CFrame:VectorToWorldSpace(axes[1][1])
+			local floor = math.abs(normal.Y) > 0.7
+			if floor then
+				normal = if normal.Y < 0 then -normal else normal
+			elseif normal:Dot(d.CFrame.Position - middle) < 0 then
+				normal = -normal
+			end
+			local along = d.CFrame:VectorToWorldSpace(axes[3][1])
+			local across = normal:Cross(along)
+			local la, lb = axes[3][2], axes[2][2]
+			local cellA = if floor then FLOOR_CELL[1] else FRONT_CELL[1]
+			local cellB = if floor then FLOOR_CELL[2] else FRONT_CELL[2]
+			local na, nb = math.max(1, math.floor(la / cellA + 0.5)), math.max(1, math.floor(lb / cellB + 0.5))
+			local face = d.CFrame.Position + normal * (axes[1][2] / 2 + 0.04)
+			local rot = CFrame.fromMatrix(Vector3.zero, along, across, normal)
+			for i = 0, na - 1 do
+				for j = 0, nb - 1 do
+					local at = CFrame.new(face + along * ((i + 0.5) / na - 0.5) * la + across * ((j + 0.5) / nb - 0.5) * lb) * rot
+					if floor then
+						-- danceFloorTex: tile (i, j) of its 4 x 4 picture.
+						local col = Color3.fromHex(DANCE[((i % 4) * 3 + (j % 4) * 2) % #DANCE + 1])
+						table.insert(leds.floor, { part = cell(folder, at, la / na * FILL, lb / nb * FILL, LED_DARK:Lerp(col, 0.32)), color = col })
+					else
+						table.insert(leds.front, cell(folder, at, la / na * FILL, lb / nb * FILL, LED_DARK:Lerp(Color3.new(1, 1, 1), 0.32)))
+					end
+				end
+			end
+			if not floor then
+				-- The window's light on the pavement (NewBuildings.tsx Wash washLed): its colour,
+				-- thrown out from the wall and down onto the street.
+				local holder = part(folder, Vector3.new(0.2, 0.2, 0.2), Color3.new(1, 1, 1), 1)
+				holder.CFrame = CFrame.lookAt(face, face + normal - Vector3.yAxis * 0.6)
+				local light = Instance.new("SurfaceLight")
+				light.Face = Enum.NormalId.Front
+				light.Range = math.max(12, la * 0.8)
+				light.Angle = 80
+				light.Brightness = 0
+				light.Shadows = false
+				light.Enabled = false
+				light.Parent = holder
+				table.insert(leds.wash, light)
+			end
+		end
+	end
+	return leds
+end
 
 local function newLife(m: Model, frame: CFrame, lvl: number, parent: Instance): Life
 	local folder = Instance.new("Model")
@@ -171,6 +319,7 @@ local function newLife(m: Model, frame: CFrame, lvl: number, parent: Instance): 
 			end
 		end
 	end
+	local leds = buildLeds(m, folder)
 	return {
 		model = folder,
 		frame = frame,
@@ -181,6 +330,7 @@ local function newLife(m: Model, frame: CFrame, lvl: number, parent: Instance): 
 		bouncer = bouncer,
 		beams = beams,
 		closed = closed,
+		leds = leds,
 		shown = true,
 		heading = FACE.idle,
 		look = 0,
@@ -189,8 +339,85 @@ local function newLife(m: Model, frame: CFrame, lvl: number, parent: Instance): 
 	}
 end
 
--- The dancers' beat count, and a clap on every backbeat (two and four).
-local phase, clap = 0, 0
+-- The dancers' own beat count (scene/danceClock.ts): it runs at the track's tempo and eases onto
+-- the music's steady beat grid, so a kick off the grid or a late cue never snaps every figure
+-- into a new pose at once; hands go up on the claps quickly but not in one frame.
+local phase, clap, ready = 0, 0, false
+local function stepDance(dt: number, grid: number, bpm: number, clapNow: number)
+	if not ready then
+		phase = grid
+		ready = true
+		return
+	end
+	local adv = math.min(dt, 0.1) * bpm / 60
+	local err = grid - (phase - math.floor(phase))
+	err -= math.floor(err + 0.5)
+	local fix = math.clamp(err * math.min(1, dt * 4), -adv * 0.5, adv * 0.5)
+	phase += adv + fix
+	clap += (clapNow - clap) * math.min(1, dt * 16)
+end
+
+-- One frame of a club's lights. `look`: the colour, how brightly the windows (w) and the front
+-- window (f) flash, the dance floor's strength, and the night (0 by day).
+type Look = { colour: Color3, w: number, f: number, floor: number, night: number, rave: boolean }
+local function lightLife(L: Life, look: Look)
+	local leds = L.leds
+	local n = look.night
+	-- Neon's own glow is its colour: a flash of 1.6 or more is the brightest it gets.
+	local function lit(c: Color3, g: number): Color3
+		local k = math.clamp(g / 1.6, 0.35, 1) * n
+		return Color3.new(c.R * k, c.G * k, c.B * k)
+	end
+	local q = function(x: number): number
+		return math.floor(x * 40 + 0.5)
+	end
+	local key = `{look.colour:ToHex()}|{q(look.w * n)}|{q(look.f * n)}|{q(look.floor * n)}|{q(n)}`
+	if key == leds.key then
+		return
+	end
+	leds.key = key
+	local on = n > 0.02
+	for _, t in leds.tubes do
+		-- Under Rave Mode they hit with the kick too (TechnoLights.tsx).
+		t.part.Color = if look.rave then lit(t.night, 0.9 + look.w) else t.day:Lerp(t.night, n)
+	end
+	for _, w in leds.windows do
+		local p = w.part
+		if on then
+			p.Material = Enum.Material.Neon
+			p.Reflectance = 0
+			p.Transparency = 0
+			p.Color = lit(look.colour, 0.75 + look.w)
+		elseif p.Material ~= w.material then
+			p.Material, p.Color, p.Reflectance, p.Transparency = w.material, w.color, w.reflect, w.transparency
+		end
+	end
+	local frontColour = lit(look.colour, 0.9 + look.f)
+	for _, c in leds.front do
+		if on then
+			c.Material = Enum.Material.Neon
+			c.Color = frontColour
+		else
+			c.Material = Enum.Material.SmoothPlastic
+			c.Color = LED_DARK:Lerp(Color3.new(1, 1, 1), 0.32)
+		end
+	end
+	for _, t in leds.floor do
+		if on then
+			t.part.Material = Enum.Material.Neon
+			local k = math.clamp(look.floor, 0.35, 1) * n
+			t.part.Color = Color3.new(t.color.R * k, t.color.G * k, t.color.B * k)
+		else
+			t.part.Material = Enum.Material.SmoothPlastic
+			t.part.Color = LED_DARK:Lerp(t.color, 0.32)
+		end
+	end
+	for _, light in leds.wash do
+		light.Enabled = on
+		light.Color = look.colour
+		light.Brightness = n * (0.85 + 0.35 * math.min(1.5, look.f))
+	end
+end
 
 local function stepLife(L: Life, time: number, dt: number, eye: Vector3?, night: number, open: boolean, list: { BasePart }, cfs: { CFrame })
 	-- Searchlights sweep up and away from the club (out to the side and back), never across the roof.
@@ -326,16 +553,26 @@ function ClubLife.attach(town: Folder, parent: Instance?): (() -> (), (dt: numbe
 	end
 
 	local time = 0
-	local clapAt = 0
 	local function step(dt: number)
 		time += dt
-		-- The beat, and a clap that comes in fast on two and four but not all in one frame.
-		phase += dt * BPM / 60
-		local into = (phase - 1) % 2
-		clapAt = if into < 0.25 then 1 - into * 4 else 0
-		clap += (clapAt - clap) * math.min(1, dt * 16)
 		local open = clock.isNight()
 		local night = clock.nightAmount(clock.dayPhase())
+		-- The music: the club's own track, or Rave Mode's (client/Rave) while it's on.
+		local wall = DateTime.now().UnixTimestampMillis
+		local calm = Players.LocalPlayer ~= nil and Players.LocalPlayer:GetAttribute("CalmFlashing") == true
+		local rave = raveNow and raveNow()
+		local look: Look
+		if rave then
+			stepDance(dt, rave.grid, rave.bpm, 0)
+			local hit = if calm then 0.25 else rave.hit
+			look = { colour = rave.colour, w = 1.6 * hit, f = 1.4 * hit, floor = (0.8 + 1.6 * hit) / 2.4, night = night, rave = true }
+		else
+			local p = ClubBeat.pulse(wall)
+			stepDance(dt, p.grid, p.bpm, p.env.clap)
+			local now, before, since = ClubBeat.colour(p, calm)
+			local colour = before:Lerp(now, slide(since * 1000))
+			look = { colour = colour, w = ClubBeat.glow(p, "w", calm), f = ClubBeat.glow(p, "f", calm), floor = 1.3 / 1.6, night = if open then night else 0, rave = false }
+		end
 		local cam = workspace.CurrentCamera
 		local eye = if cam then cam.CFrame.Position else nil
 		local list: { BasePart } = {}
@@ -351,6 +588,7 @@ function ClubLife.attach(town: Folder, parent: Instance?): (() -> (), (dt: numbe
 			if eye and (eye - life.frame.Position).Magnitude > FAR and not life.shown then
 				continue
 			end
+			lightLife(life, look)
 			stepLife(life, time, dt, eye, night, open and (not eye or (eye - life.frame.Position).Magnitude <= FAR), list, cfs)
 		end
 		if #list > 0 then
@@ -363,6 +601,13 @@ end
 function ClubLife.start()
 	local Town = require(script.Parent.Town) :: any
 	local Remote = require(script.Parent.Remote) :: any
+	local Rave = require(script.Parent.Rave) :: any
+	raveNow = Rave.light
+	-- The lights follow the club recording you hear (client/Sounds/Club).
+	local ok, Sounds = pcall(require, script.Parent:FindFirstChild("Sounds") :: any)
+	if ok and type(Sounds) == "table" and Sounds.Club and Sounds.Club.where then
+		ClubBeat.follow(Sounds.Club.where)
+	end
 	task.spawn(function()
 		local folder: Folder? = nil
 		while not folder do

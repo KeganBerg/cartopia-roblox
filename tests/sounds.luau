@@ -22,6 +22,30 @@ return function(test)
 		end
 	end)
 
+	test("sounds: the club's light cues match its recordings", function()
+		local Cues = require("../src/shared/ClubCues")
+		local Assets = require("../src/shared/AudioAssets")
+		local keys = {}
+		for key, e in Assets.club do
+			if e.loop then
+				table.insert(keys, key)
+			end
+		end
+		table.sort(keys)
+		expectEq(#Cues.TRACKS, #keys, "a cue list for every club recording")
+		for i, key in keys do
+			local t = Cues.TRACKS[i]
+			-- One pass of the 64-bar arrangement at the track's tempo is the recording's loop.
+			local secs = Cues.CYCLE_BARS * 4 * 60 / t.bpm
+			expectEq(math.abs(secs - Assets.club[key].loop.length) < 0.01, true, `{key} is {t.name}'s 64 bars`)
+			expectEq(#t.notes.kick, Cues.CYCLE_BARS * 16, `{key}: a mark a sixteenth`)
+		end
+		-- Deep house: four on the floor, none through the breakdown (bars 32-39).
+		local deep = Cues.TRACKS[1].notes.kick
+		expectEq(string.sub(deep, 1, 16), "9000900090009000", "Deep's first bar")
+		expectEq(string.find(string.sub(deep, 32 * 16 + 1, 40 * 16), "9") == nil, true, "no kick in the breakdown")
+	end)
+
 	test("sounds: the store's sounds go out once with the snapshot", function()
 		local now = Js.JsDate.UTC(2026, 9, 17, 12)
 		Js.setClock(function()

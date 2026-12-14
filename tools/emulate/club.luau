@@ -148,7 +148,22 @@ for _, d in game.Workspace:GetDescendants() do
 		table.insert(parts, Gui.partOf(d))
 	end
 end
-fs.writeFile("build/shot-club.json", serde.encode("json", { parts = parts }))
+-- The night's light (DayNight), against its noon, which render.mjs's own lights stand for, so the
+-- club's lights show as they do after dark.
+local W = require("./weatherShot")
+local DayNight = emu.require(client.DayNight)
+DayNight.apply(clock.nextPhaseAt(0, NOW))
+local base = W.lighting(game)
+DayNight.apply(NOW)
+local lights = {}
+for _, d in game.Workspace:GetDescendants() do
+	if d:IsA("SurfaceLight") and d.Enabled and d.Parent:IsA("BasePart") then
+		local cf = d.Parent.CFrame
+		local look = cf.LookVector
+		table.insert(lights, { kind = "SpotLight", color = d.Color:ToHex(), brightness = d.Brightness, range = d.Range, angle = d.Angle, at = { cf.Position.X, cf.Position.Y, cf.Position.Z }, dir = { look.X, look.Y, look.Z } })
+	end
+end
+fs.writeFile("build/shot-club.json", serde.encode("json", { parts = parts, lights = lights, lighting = W.lighting(game), lightingBase = base }))
 fs.writeFile("build/shot-club-gui.json", serde.encode("json", { nodes = Gui.dump(screen, 1280, 800) }))
 
 local hit = model:FindFirstChild("Hit")
