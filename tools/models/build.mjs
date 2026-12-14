@@ -115,7 +115,7 @@ function render(web) {
     execFileSync('npx', ['vitest', 'run', 'src/__rbx_export__.test.tsx'], {
       cwd: web,
       stdio: 'inherit',
-      env: { ...process.env, RBX_MODELS_OUT: out, RBX_WORLD_REACH: String(worldReach()), RBX_CITY: cityBox() },
+      env: { ...process.env, RBX_MODELS_OUT: out, RBX_WORLD_REACH: String(worldReach()), RBX_CITY: cityBox(), RBX_ROOT: ROOT },
     })
   } finally {
     rmSync(test, { force: true })

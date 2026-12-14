@@ -1304,6 +1304,92 @@ it('exports every building and car', async () => {
       </group>
     ))
   }
+  // The far copy of the countryside band (shared/Landscape) as one three.js mesh in web units, from
+  // tools/landfar/dump.luau run with today's season and meadow colour. Null (with a warning) where
+  // there's no luau to run it, so the far land is built as before.
+  async function landfarMesh() {
+    const { PAL, SEASON } = await import('./scene/season')
+    const root = process.env.RBX_ROOT
+    if (!root) return null
+    let raw: string
+    try {
+      const { execFileSync } = await import('child_process')
+      raw = execFileSync('luau', ['--codegen', join(root, 'tools/landfar/dump.luau'), '-a', SEASON, PAL.ground], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    } catch (e) {
+      console.warn(`landfar: couldn't run luau (${(e as Error).message}); the far land has no countryside copy`)
+      return null
+    }
+    const THREE = await import('three')
+    const d = JSON.parse(raw) as { step: number; x0: number; n: number; h: (number | null)[]; c: number[]; trees: [number, number, number, string, number][] }
+    const SINK = 6 // studs under the real ground, so wherever the Terrain is in, it covers this
+    const W = 10 // studs per web unit
+    const pos: number[] = []
+    const col: number[] = []
+    const color = new THREE.Color()
+    const vert = (x: number, y: number, z: number, c: number) => {
+      pos.push(x / W, y / W, z / W)
+      color.setRGB(((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255, THREE.SRGBColorSpace)
+      col.push(color.r, color.g, color.b)
+    }
+    const N = d.n + 1
+    for (let j = 0; j < d.n; j++) {
+      for (let i = 0; i < d.n; i++) {
+        const k = [j * N + i, j * N + i + 1, (j + 1) * N + i, (j + 1) * N + i + 1]
+        if (k.some((q) => d.h[q] === null)) continue
+        const at = (q: number) => [d.x0 + (q % N) * d.step, (d.h[q] as number) - SINK, d.x0 + Math.floor(q / N) * d.step] as const
+        // Two triangles, facing up, split along the diagonal nearer level.
+        const [a, b, c2, e] = k
+        const tris = Math.abs((d.h[a] as number) - (d.h[e] as number)) <= Math.abs((d.h[b] as number) - (d.h[c2] as number)) ? [[a, c2, e], [a, e, b]] : [[a, c2, b], [b, c2, e]]
+        for (const t of tris) {
+          // One colour per facet: the average of its corners.
+          let r = 0, g = 0, bl = 0
+          for (const q of t) {
+            r += (d.c[q] >> 16) & 255
+            g += (d.c[q] >> 8) & 255
+            bl += d.c[q] & 255
+          }
+          const avg = (Math.round(r / 3) << 16) | (Math.round(g / 3) << 8) | Math.round(bl / 3)
+          for (const q of t) vert(...at(q), avg)
+        }
+      }
+    }
+    // The trees: a pine as a cone, an oak as a double cone (its canopy is bare in winter: left out),
+    // each a little smaller than the real tree, so the real one hides it up close.
+    const winter = SEASON === 'winter'
+    const SIDES = 6
+    const PINE = winter ? 0x8aa39b : 0x2f6e35
+    const OAK = SEASON === 'fall' ? 0xc0702a : 0x3f8a3a
+    for (const [x, z, y, kind, s] of d.trees) {
+      if (kind === 'oak' && winter) continue
+      const base = y - SINK
+      const ring = (yy: number, r: number) => Array.from({ length: SIDES }, (_, a) => [x + Math.cos((a / SIDES) * 2 * Math.PI) * r, yy, z + Math.sin((a / SIDES) * 2 * Math.PI) * r] as const)
+      const fan = (tip: readonly [number, number, number], rim: (readonly [number, number, number])[], up: boolean, c: number) => {
+        for (let a = 0; a < SIDES; a++) {
+          const p = rim[a], q = rim[(a + 1) % SIDES]
+          if (up) {
+            vert(...p, c); vert(...tip, c); vert(...q, c)
+          } else {
+            vert(...q, c); vert(...tip, c); vert(...p, c)
+          }
+        }
+      }
+      if (kind === 'pine') {
+        fan([x, base + 17 * s, z], ring(base + 3 * s, 4.8 * s), true, PINE)
+      } else {
+        const rim = ring(base + 9 * s, 5.5 * s)
+        fan([x, base + 16 * s, z], rim, true, OAK)
+        fan([x, base + 3 * s, z], rim, false, OAK)
+      }
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+    geo.computeVertexNormals()
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }))
+    mesh.name = 'landfar'
+    console.log(`landfar: ${pos.length / 9} triangles (${d.trees.length} trees)`)
+    return mesh
+  }
   async function horizon() {
     const { Horizon } = await import('./scene/Horizon')
     const { useThree } = await import('@react-three/fiber')
@@ -1482,6 +1568,12 @@ it('exports every building and car', async () => {
         for (const t of turbines) [t[0], t[2]] = out(t[0], t[2]).map(r4) as [number, number]
         for (const t of city) [t[0], t[2]] = out(t[0] as number, t[2] as number).map(r4) as [number, number]
       }
+      // The countryside's far copy (tools/landfar): the land between the ring road and the world's
+      // edge, which Roblox only sends a player as Terrain within its streaming radius (and a new
+      // server takes over a minute to build), as a low mesh sunk a little under the real ground,
+      // with its forest's trees as simple cones, so it's seen out to the horizon from anywhere.
+      const landfar = await landfarMesh()
+      if (landfar) root.add(landfar)
       // The sky dome (a shader sphere): Roblox shows the baked skybox instead.
       const pieces = walk(root, geos, geoList).filter((p) => {
         const g = geoList[p.g]
