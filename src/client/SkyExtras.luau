@@ -6,7 +6,8 @@
 --   the northern lights from 1 to 2 in the morning on the player's own clock, on clear nights:
 --   from the town view a soft glow across the top of the screen, on foot curtains low over the
 --   far city;
---   a shooting star every 20 to 60 seconds on clear nights;
+--   a shooting star every 20 to 60 seconds on clear nights, in open sky only (hung in the world,
+--   so the town and every screen stay in front of it);
 --   something flying over every minute or two: an airliner, the news helicopter, and on fair days
 --   a balloon, the banner plane or the blimp, now and then a cartoon rocket, nothing in a storm;
 --   and the season's fliers over the town: falling leaves in fall, blossom petals in spring, snow
@@ -227,77 +228,137 @@ local function northernLights(t: number, n: number, w: any, walking: boolean)
 end
 
 -- ---- Shooting stars ---------------------------------------------------------------------------
--- A thin streak across the top half of the screen: the tail fading out behind a bright head.
-type Meteor = { at: number, dur: number, a: Vector2, b: Vector2 }
+-- A thin streak in the sky itself: a Beam hung SKY_R studs out from the eye, so the world (and
+-- every screen, which Roblox always draws over the world) stays in front of it. It only ever
+-- starts where the camera sees open sky: both ends well above the horizon and nothing in the way,
+-- so looking down on the town or along a street there are none. It rides along with the eye like
+-- the sky does, so walking or driving never leaves it behind.
+local SKY_R = 500
+local MIN_UP = 0.12 -- both ends at least ~7 degrees above the horizon
+local CLEAR = 4000 -- studs that must be empty along both ends' lines of sight
+local HEAD_PX, TAIL_PX = 2.4, 0.5 -- how wide it looks on screen
+type Meteor = { at: number, dur: number, a: Vector3, b: Vector3 }
 local meteor: Meteor? = nil
 local nextMeteor = -1
-local streak: Frame? = nil
+local star: { part: Part, beam: Beam, a0: Attachment, a1: Attachment }? = nil
 
-local function streakFrame(): Frame
-	if streak then
-		return streak
+-- The direction from the eye through a point on the screen, in pixels from its middle, y up.
+local function through(cam: Camera, p: Vector2): Vector3
+	local view = cam.ViewportSize
+	local h = math.tan(math.rad(cam.FieldOfView) / 2)
+	local cf = cam.CFrame
+	return (cf.LookVector + cf.RightVector * (p.X / (view.Y / 2) * h) + cf.UpVector * (p.Y / (view.Y / 2) * h)).Unit
+end
+
+local function openSky(eye: Vector3, dir: Vector3, params: RaycastParams): boolean
+	if dir.Y < MIN_UP then
+		return false
 	end
-	local f = Instance.new("Frame")
-	f.Name = "ShootingStar"
-	f.BorderSizePixel = 0
-	f.BackgroundColor3 = Color3.new(0.95, 0.97, 1)
-	f.AnchorPoint = Vector2.new(0.5, 0.5)
-	f.Visible = false
-	local g = Instance.new("UIGradient")
-	g.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.75, 0.55), NumberSequenceKeypoint.new(1, 0) })
-	g.Parent = f
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(1, 0)
-	c.Parent = f
-	f.Parent = layer()
-	streak = f
-	return f
+	local ok, hit = pcall(function()
+		return workspace:Raycast(eye, dir * CLEAR, params)
+	end)
+	return ok and hit == nil
+end
+
+local function starParts()
+	if star then
+		return star
+	end
+	local part = Instance.new("Part")
+	part.Name = "ShootingStar"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Transparency = 1
+	part.Size = Vector3.new(1, 1, 1)
+	local a0 = Instance.new("Attachment")
+	a0.Parent = part
+	local a1 = Instance.new("Attachment")
+	a1.Parent = part
+	local beam = Instance.new("Beam")
+	beam.Attachment0 = a0
+	beam.Attachment1 = a1
+	beam.FaceCamera = true
+	beam.Segments = 1
+	beam.LightEmission = 1
+	beam.LightInfluence = 0
+	beam.Brightness = 2
+	beam.Color = ColorSequence.new(Color3.new(0.95, 0.97, 1))
+	beam.Enabled = false
+	beam.Parent = part
+	star = { part = part, beam = beam, a0 = a0, a1 = a1 }
+	return star
+end
+
+local function hideStar()
+	if star then
+		star.beam.Enabled = false
+		star.part.Parent = nil
+	end
 end
 
 local function shootingStars(t: number, n: number, w: any)
 	if nextMeteor < 0 then
 		nextMeteor = t + extras.meteorGap(math.random())
 	end
+	local cam = workspace.CurrentCamera :: Camera
 	if t >= nextMeteor then
 		nextMeteor = t + extras.meteorGap(math.random())
 		local ok = if extras.skyPins:has("meteor") then n > 0.3 else n > 0.7 and extras.skyClear(w) > 0.5
 		if ok then
-			-- In pixels from the middle of the screen, y up, as the web's bird's-eye streak.
-			local view = (workspace.CurrentCamera :: Camera).ViewportSize
-			local side = if math.random() < 0.5 then -1 else 1
-			local a = Vector2.new((math.random() - 0.5) * view.X * 0.7, view.Y * (0.15 + math.random() * 0.3))
-			local ang = math.rad(20 + math.random() * 20)
-			local len = math.min(view.X, view.Y) * (0.3 + math.random() * 0.15)
-			meteor = { at = t, dur = 0.7 + math.random() * 0.5, a = a, b = a + Vector2.new(side * math.cos(ang) * len, -math.sin(ang) * len) }
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			local me = Players.LocalPlayer and Players.LocalPlayer.Character
+			params.FilterDescendantsInstances = if me then { me } else {}
+			local eye = cam.CFrame.Position
+			local view = cam.ViewportSize
+			-- A few tries for a path across open sky on screen; none means no shooting star.
+			for _ = 1, 6 do
+				local side = if math.random() < 0.5 then -1 else 1
+				local a = Vector2.new((math.random() - 0.5) * view.X * 0.7, view.Y * (0.05 + math.random() * 0.4))
+				local ang = math.rad(20 + math.random() * 20)
+				local len = math.min(view.X, view.Y) * (0.3 + math.random() * 0.15)
+				local b = a + Vector2.new(side * math.cos(ang) * len, -math.sin(ang) * len)
+				local da, db = through(cam, a), through(cam, b)
+				if openSky(eye, da, params) and openSky(eye, db, params) then
+					meteor = { at = t, dur = 0.7 + math.random() * 0.5, a = da, b = db }
+					break
+				end
+			end
 		end
 	end
 	local m = meteor
-	local f = streak
 	if not m then
-		if f then
-			f.Visible = false
-		end
+		hideStar()
 		return
 	end
 	local k = (t - m.at) / m.dur
 	if k >= 1 then
 		meteor = nil
+		hideStar()
 		return
 	end
-	f = streakFrame()
+	local s = starParts()
 	-- The head races along; the tail trails a third of the path behind it.
 	local head = 0.15 + 0.85 * k
 	local tail = math.max(0, head - 0.35)
-	local view = (workspace.CurrentCamera :: Camera).ViewportSize
-	local p0 = m.a:Lerp(m.b, tail)
-	local p1 = m.a:Lerp(m.b, head)
-	local mid = (p0 + p1) / 2
-	local d = p1 - p0
-	f.Size = UDim2.fromOffset(math.max(1, d.Magnitude), 2)
-	f.Position = UDim2.fromOffset(view.X / 2 + mid.X, view.Y / 2 - mid.Y)
-	f.Rotation = math.deg(math.atan2(-d.Y, d.X))
-	f.BackgroundTransparency = 1 - math.sin(math.pi * k) ^ 0.6 * 0.95
-	f.Visible = true
+	local eye = cam.CFrame.Position
+	s.part.CFrame = CFrame.new(eye)
+	s.a0.Position = m.a:Lerp(m.b, tail).Unit * SKY_R
+	s.a1.Position = m.a:Lerp(m.b, head).Unit * SKY_R
+	local px = 2 * SKY_R * math.tan(math.rad(cam.FieldOfView) / 2) / math.max(1, cam.ViewportSize.Y)
+	s.beam.Width0 = TAIL_PX * px
+	s.beam.Width1 = HEAD_PX * px
+	local glow = math.sin(math.pi * k) ^ 0.6 * 0.95
+	s.beam.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.75, 1 - 0.45 * glow),
+		NumberSequenceKeypoint.new(1, 1 - glow),
+	})
+	s.beam.Enabled = true
+	s.part.Parent = cam
 end
 
 -- ---- Fly-overs --------------------------------------------------------------------------------
