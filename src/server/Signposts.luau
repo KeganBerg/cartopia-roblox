@@ -98,33 +98,46 @@ function Signposts.face(panel: BasePart, rows: { any }, w: number, h: number): S
 	ui("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, rim)
 	local rowH = S.ROW * PPS
 	local top = (H - inset * 2 - rowH * #rows) / 2
-	local padX = 40
-	local tile = math.floor(rowH * 0.7)
+	local padX = 34
+	local tile = math.floor(rowH * 0.64)
 	local arrowBox = math.floor(rowH * 0.78)
+	local inner = W - inset * 2
+	-- One column for the pictures and names: past the left arrows' room when any row turns left.
+	local anyLeft = false
+	for _, r in rows do
+		if r.arrow < 0 then
+			anyLeft = true
+		end
+	end
+	local x0 = padX + (if anyLeft then arrowBox + 16 else 0)
+	local textX = x0 + tile + 18
+	local textW = inner - padX - arrowBox - 16 - textX
+	-- One size for every name on the sign: as big as the row allows, smaller only when the longest
+	-- name needs it (Builder Sans ExtraBold runs about 0.55 of its size a letter).
+	local size = math.floor(rowH * 0.5)
+	for _, r in rows do
+		size = math.min(size, math.floor(textW / math.max(1, #r.text * 0.55)))
+	end
 	for i, r in rows do
 		local y = top + (i - 1) * rowH
 		local row = ui("Frame", { Name = `Row{i}`, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, rowH) }, board)
-		-- Left arrows go on the left, the rest on the right, as on real signs.
-		local leftArrow = r.arrow < 0
-		local x0 = padX + (if leftArrow then arrowBox + 14 else 0)
-		local x1 = W - inset * 2 - padX - (if leftArrow then 0 else arrowBox + 14)
 		local chip = ui("Frame", { Name = "Tile", BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, x0, 0.5, 0), Size = UDim2.fromOffset(tile, tile) }, row)
 		ui("UICorner", { CornerRadius = UDim.new(0, 14) }, chip)
-		ui("TextLabel", { Name = "Icon", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Text = r.icon, TextScaled = true, FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold) }, chip)
-		local name = ui("TextLabel", {
+		ui("TextLabel", { Name = "Icon", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Text = r.icon, TextSize = math.floor(tile * 0.68), FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold) }, chip)
+		ui("TextLabel", {
 			Name = "Name",
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, x0 + tile + 18, 0.5, 2),
-			Size = UDim2.new(0, x1 - (x0 + tile + 18), 0, math.floor(rowH * 0.62)),
+			Position = UDim2.new(0, textX, 0.5, 2),
+			Size = UDim2.new(0, textW, 0, rowH),
 			Text = r.text,
 			TextColor3 = Color3.new(1, 1, 1),
 			TextXAlignment = Enum.TextXAlignment.Left,
-			TextScaled = true,
+			TextSize = size,
 			FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.ExtraBold),
 		}, row)
-		ui("UITextSizeConstraint", { MaxTextSize = math.floor(rowH * 0.56) }, name)
-		local ax = if leftArrow then padX + arrowBox / 2 else W - inset * 2 - padX - arrowBox / 2
+		-- Left arrows go on the left, the rest on the right, as on real signs.
+		local ax = if r.arrow < 0 then padX + arrowBox / 2 else inner - padX - arrowBox / 2
 		arrow(row, arrowBox, r.arrow, ax, rowH / 2)
 	end
 	return gui
@@ -148,8 +161,11 @@ function Signposts.build(parent: Instance, s: any, i: number): Model
 	-- The post: on a concrete footing, down into the ground (the verge may dip), up past the panel.
 	local postTop = topY + 1.2
 	local base = Vector3.new(px, y0, pz)
-	part(m, "Footing", Vector3.new(3.4, 1.4, 3.4), CFrame.lookAt(base + Vector3.new(0, -0.3, 0), base + Vector3.new(0, -0.3, 0) + face), CONCRETE, Enum.Material.Concrete)
-	local post = pipe(m, "Post", base + Vector3.new(0, -30, 0), Vector3.new(px, postTop, pz), 1.5, STEEL)
+	-- (Beside the highway's raised deck there's no verge at its level: the post runs on down.)
+	if not s.deck then
+		part(m, "Footing", Vector3.new(3.4, 1.4, 3.4), CFrame.lookAt(base + Vector3.new(0, -0.3, 0), base + Vector3.new(0, -0.3, 0) + face), CONCRETE, Enum.Material.Concrete)
+	end
+	local post = pipe(m, "Post", base + Vector3.new(0, if s.deck then -45 else -30, 0), Vector3.new(px, postTop, pz), 1.5, STEEL)
 	post.CanCollide = true
 	part(m, "Cap", Vector3.new(0.5, 1.9, 1.9), CFrame.new(px, postTop + 0.2, pz) * CFrame.Angles(0, 0, math.pi / 2), STEEL_DARK, Enum.Material.Metal, Enum.PartType.Cylinder)
 	-- Collar where the arms meet the post.

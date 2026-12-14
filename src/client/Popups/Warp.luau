@@ -6,7 +6,7 @@
 -- on another server they show as last saved, server/AwayTowns). Picking one warps you there: the
 -- screen swirls into spinning rainbow colour, you land at their town's gate, and it clears again.
 --
--- Its Places section (shared/Places) shows the world map, turned so Meridian City is at the top,
+-- Its Places section (shared/Places) shows the world map, turned so Meridian City is on the right,
 -- with a pin on each place out past the towns and a dot where you are: tap a pin or its Go! row and
 -- you're driving in on the road there. Secrets get no pin, only a rumour or two to go on.
 --
@@ -32,7 +32,7 @@ local LEAVE = RADIUS + 3
 local ANIMATE = 700 -- pads further than this from the camera keep still
 local ROW_H = 80
 local MAX_FRIENDS = 30
-local MAP_H = 300 -- the world map card's height (px)
+local MAP_ASPECT = 1.25 -- the world map card's width over its height
 
 local Places: any = nil
 local function places(): any
@@ -46,15 +46,16 @@ local function places(): any
 end
 
 -- ---- The world map ---------------------------------------------------------------------------------
--- Turned so Meridian is up (shared/Places.mapXY): the towns' rings and the countryside in the
--- middle, the farmland round them, Downtown Highvale at the bottom-left corner of the farmland
--- and the highway up to Meridian City at the top.
-local MAP_EXT = 18400 -- studs across the map's square
-local MAP_UP = 4100 -- the "along" (up) value at the map's middle
+-- Turned so Meridian is on the right (shared/Places.mapXY): the towns' rings and the countryside on
+-- the left, the farmland round them, Downtown Highvale at the farmland's corner and the highway on
+-- out to Meridian City.
+local MAP_EXT_X = 22600 -- studs across the card
+local MAP_EXT_Y = MAP_EXT_X / MAP_ASPECT -- studs down it (the same scale both ways)
+local MAP_CX = 2150 -- the "across" value at the card's middle (the card's middle "up" is 0)
 
 local function mapPos(P: any, x: number, z: number): UDim2
 	local across, up = P.mapXY(x, z)
-	return UDim2.fromScale(0.5 + across / MAP_EXT, 0.5 - (up - MAP_UP) / MAP_EXT)
+	return UDim2.fromScale(0.5 + (across - MAP_CX) / MAP_EXT_X, 0.5 - up / MAP_EXT_Y)
 end
 
 -- A world-square (sides along x and z) drawn on the turned map: centre (x, z), sides w (x) by d (z).
@@ -63,8 +64,8 @@ local function worldRect(P: any, parent: Instance, name: string, x: number, z: n
 		Name = name,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = mapPos(P, x, z),
-		Size = UDim2.fromScale(w / MAP_EXT, d / MAP_EXT),
-		Rotation = 45, -- world +x runs down-right on the map
+		Size = UDim2.fromScale(w / MAP_EXT_X, d / MAP_EXT_Y),
+		Rotation = -45, -- world x runs up-right / down-left on the map
 		BackgroundColor3 = if color then Color3.fromHex(color) else Color3.new(1, 1, 1),
 		BackgroundTransparency = if color then 0 else 1,
 		BorderSizePixel = 0,
@@ -84,8 +85,8 @@ local function mapLine(P: any, parent: Instance, x0: number, z0: number, x1: num
 	local f = Ui.new("Frame", {
 		Name = "Road",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5 + (a0 + a1) / 2 / MAP_EXT, 0.5 - ((u0 + u1) / 2 - MAP_UP) / MAP_EXT),
-		Size = UDim2.new(len / MAP_EXT, 0, 0, px),
+		Position = UDim2.fromScale(0.5 + ((a0 + a1) / 2 - MAP_CX) / MAP_EXT_X, 0.5 - (u0 + u1) / 2 / MAP_EXT_Y),
+		Size = UDim2.new(len / MAP_EXT_X, 0, 0, px),
 		Rotation = -math.deg(math.atan2(u1 - u0, a1 - a0)),
 		BackgroundColor3 = Color3.fromHex(color),
 		BackgroundTransparency = transparency or 0,
@@ -331,21 +332,20 @@ function Warp.start(ctx: any)
 	-- The world map: the land, the roads, a pin on each place out past the towns (tap one to go)
 	-- and a dot where you are, kept up to date while the map is open.
 	local function worldMap(list: Instance, order: number, P: any)
-		local card = Ui.new("Frame", { Name = "WorldMap", LayoutOrder = order, Size = UDim2.new(1, 0, 0, MAP_H), BackgroundColor3 = Color3.fromHex("#e3eed6"), BorderSizePixel = 0, ClipsDescendants = true, Parent = list }, {
+		-- A set height (in the HUD's units, so a phone sees the same map, smaller), the map in the
+		-- middle at one scale both ways.
+		local mapH = 380
+		local card = Ui.new("Frame", { Name = "WorldMap", LayoutOrder = order, Size = UDim2.new(1, 0, 0, mapH), BackgroundColor3 = Color3.fromHex("#e3eed6"), BorderSizePixel = 0, ClipsDescendants = true, Parent = list }, {
 			Ui.corner(18),
 			Ui.stroke(3, Color3.fromHex("#b39ddb")),
 		})
 		Ui.new("UIGradient", { Rotation = 90, Color = Ui.seq("#eaf3de", "#d6e6c6"), Parent = card })
-		local area = Ui.new("Frame", { Name = "Area", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = card })
-		Ui.new("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height, Parent = area })
+		local area = Ui.new("Frame", { Name = "Area", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(math.floor(mapH * MAP_ASPECT), mapH), BackgroundTransparency = 1, Parent = card })
 		local L = P.landscape()
 		-- The land: farmland, the mountains' band, then the towns' plain.
 		worldRect(P, area, "Farmland", 0, 0, L.REACH * 2, L.REACH * 2, "#cfe2a2", 0.04)
 		worldRect(P, area, "Country", 0, 0, L.COUNTRY * 2, L.COUNTRY * 2, "#93c27f", 0.06)
 		worldRect(P, area, "Towns", 0, 0, L.INNER * 2, L.INNER * 2, "#bfe2a9", 0.02)
-		-- The lake on the east side.
-		local lake = L.BRIDGE
-		worldRect(P, area, "Lake", lake.x + 120, (lake.z0 + lake.z1) / 2, 720, 1200, "#7cc3ea", 0.5)
 		-- The ring roads, the Country Loop and the Farm Loop.
 		for r = 0, L.RINGS do
 			local h = (r + 0.5) * L.PITCH
@@ -384,19 +384,22 @@ function Warp.start(ctx: any)
 			Name = "Meridian",
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = mapPos(P, cx, cz),
-			Size = UDim2.fromScale((M.U1 - M.U0 + 80) / MAP_EXT, (M.V1 - M.V0 + 80) / MAP_EXT),
+			Size = UDim2.fromScale((M.V1 - M.V0 + 80) / MAP_EXT_X, (M.U1 - M.U0 + 80) / MAP_EXT_Y),
 			BackgroundColor3 = Color3.fromHex("#98a6b6"),
 			BorderSizePixel = 0,
 			Parent = area,
 		}, { Ui.new("UICorner", { CornerRadius = UDim.new(0.06, 0) }) })
+		-- (u runs up the map, v to the right.)
 		for _, u in M.U_LINES do
-			Ui.new("Frame", { Name = "St", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(1 - (u - M.U0 + 40) / (M.U1 - M.U0 + 80), 0), Size = UDim2.new(0, 1, 1, 0), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.3, BorderSizePixel = 0, Parent = city })
+			Ui.new("Frame", { Name = "St", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 1 - (u - M.U0 + 40) / (M.U1 - M.U0 + 80)), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.3, BorderSizePixel = 0, Parent = city })
 		end
 		for _, v in M.V_LINES do
-			Ui.new("Frame", { Name = "St", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 1 - (v - M.V0 + 40) / (M.V1 - M.V0 + 80)), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.3, BorderSizePixel = 0, Parent = city })
+			Ui.new("Frame", { Name = "St", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale((v - M.V0 + 40) / (M.V1 - M.V0 + 80), 0), Size = UDim2.new(0, 1, 1, 0), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.3, BorderSizePixel = 0, Parent = city })
 		end
 		-- The pins: the hub, then each place. Tap to go.
-		local function pin(name: string, icon: string, x: number, z: number, label: string, onGo: () -> ())
+		-- below: the name under the spot (where pins stand close); align: which way the name runs
+		-- from the pin (nil: kept inside the card at the map's edges).
+		local function pin(name: string, icon: string, x: number, z: number, label: string, onGo: () -> (), below: boolean?, align: number?)
 			local holder = Ui.new("TextButton", {
 				Name = `Pin{name}`,
 				Text = "",
@@ -416,7 +419,9 @@ function Warp.start(ctx: any)
 			-- The point under the disc, down to the spot.
 			local tip = Ui.new("Frame", { Name = "Tip", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(20, 40), Size = UDim2.fromOffset(10, 10), Rotation = 45, BackgroundColor3 = Color3.fromHex("#5e35b1"), BorderSizePixel = 0, ZIndex = 4, Parent = holder })
 			local _ = tip
-			Ui.text({ Name = "Label", Text = label, TextSize = 15, Stroke = 2, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -20), Size = UDim2.fromOffset(160, 18), ZIndex = 6, Parent = holder })
+			-- Its name over it, kept inside the card at the map's edges.
+			local f = align or math.clamp((holder.Position.X.Scale - 0.15) / 0.7, 0, 1)
+			Ui.text({ Name = "Label", Text = label, TextSize = 18, Stroke = 2, StrokeColor = Ui.LINE, TextXAlignment = if f > 0.8 then Enum.TextXAlignment.Right elseif f < 0.2 then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(f, 0), Position = UDim2.new(0, 20, 0, if below then 49 else -21), Size = UDim2.fromOffset(190, 21), ZIndex = 6, Parent = holder })
 			holder.Activated:Connect(onGo)
 			return holder
 		end
@@ -431,7 +436,7 @@ function Warp.start(ctx: any)
 					else
 						go(`place:{p.id}`, p.name)
 					end
-				end)
+				end, p.id == "highvale" or p.id == "meridian", if p.id == "highvale" or p.id == "meridian" then 1 else nil)
 			end
 		end
 		-- You: a dot with a soft ring, following you while the map is open.
@@ -444,7 +449,8 @@ function Warp.start(ctx: any)
 			local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			you.Visible = root ~= nil
 			if root then
-				you.Position = mapPos(P, root.Position.X, root.Position.Z)
+				local at = root.CFrame.Position
+				you.Position = mapPos(P, at.X, at.Z)
 			end
 		end
 		follow()

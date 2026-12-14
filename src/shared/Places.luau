@@ -165,11 +165,12 @@ Places.RUMOURS = {
 
 -- ---- The map (Warp menu) -------------------------------------------------------------------------
 
--- The map is turned so Meridian is up: "up" is the world's (-1, -1) diagonal (the highway's way
--- out of Highvale). mapXY(x, z) -> across (right +), along (up +), in studs.
+-- The map is turned so Meridian is to the right: "right" is the world's (-1, -1) diagonal (the
+-- highway's way out of Highvale), "up" a quarter turn anticlockwise from it.
+-- mapXY(x, z) -> across (right +), up (up +), in studs.
 local R2 = math.sqrt(0.5)
-local UPX, UPZ = -R2, -R2
-local RIGHTX, RIGHTZ = -UPZ, UPX -- a quarter turn clockwise, seen from above
+local RIGHTX, RIGHTZ = -R2, -R2
+local UPX, UPZ = RIGHTZ, -RIGHTX
 function Places.mapXY(x: number, z: number): (number, number)
 	return x * RIGHTX + z * RIGHTZ, x * UPX + z * UPZ
 end

@@ -21,7 +21,9 @@ local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local PlaceBanner = {}
 
 local player = Players.LocalPlayer
-PlaceBanner.Y = 0.3 -- the title's middle, down the screen (clear of the HUD's top column)
+PlaceBanner.Y = 0.34 -- the banner's middle, down the screen (clear of the HUD's top column)
+PlaceBanner.PHONE_Y = 0.44 -- ... on a phone, where that column takes more of the height
+PlaceBanner.LOW = 0.6 -- ... and while the Raceway's cards are up there
 PlaceBanner.HOLD = 3.2 -- seconds on screen before it drifts away
 PlaceBanner.AGAIN = 60 -- seconds before the same place gets its banner again
 PlaceBanner.LEAVE = 40 -- studs past a place's edge before you've left it
@@ -44,6 +46,23 @@ local function screen(): ScreenGui
 	return g
 end
 
+-- The top-centre cards that own that spot while they're up (client/RacewayHud, HubEvents' Grand
+-- Prix hint): the banner goes lower then, under them.
+local BUSY = { RacewayLap = true, RacewayGo = true, RaceHint = true, RacewayFlash = true }
+local function topBusy(): boolean
+	local pg = player:FindFirstChild("PlayerGui")
+	local hud = pg and pg:FindFirstChild("Cartopia")
+	if not hud then
+		return false
+	end
+	for _, d in hud:GetDescendants() do
+		if BUSY[d.Name] and d:IsA("GuiObject") and d.Visible then
+			return true
+		end
+	end
+	return false
+end
+
 local function small(): boolean
 	local cam = workspace.CurrentCamera
 	return cam ~= nil and cam.ViewportSize.Y < 520
@@ -63,10 +82,11 @@ function PlaceBanner.show(title: string, sub: string?, icon: string?, secret: bo
 	local iconSize = if phone then 38 else 54
 	local kickSize = if phone then 16 else 20
 	local gold = secret == true
+	local Y = if topBusy() then PlaceBanner.LOW elseif phone then PlaceBanner.PHONE_Y else PlaceBanner.Y
 	local holder = Ui.new("Frame", {
 		Name = "Arrival",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, PlaceBanner.Y),
+		Position = UDim2.fromScale(0.5, Y),
 		Size = UDim2.new(1, 0, 0, titleSize + subSize + iconSize + (if gold then kickSize + 6 else 0) + 40),
 		BackgroundTransparency = 1,
 		Parent = screen(),
@@ -156,10 +176,10 @@ function PlaceBanner.show(title: string, sub: string?, icon: string?, secret: bo
 		end
 	end
 	alpha(1)
-	local fromY = PlaceBanner.Y + (if calm then 0 else 0.03)
+	local fromY = Y + (if calm then 0 else 0.03)
 	holder.Position = UDim2.fromScale(0.5, fromY)
 	local inInfo = TweenInfo.new(0.55, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-	TweenService:Create(holder, inInfo, { Position = UDim2.fromScale(0.5, PlaceBanner.Y) }):Play()
+	TweenService:Create(holder, inInfo, { Position = UDim2.fromScale(0.5, Y) }):Play()
 	task.spawn(function()
 		local t0 = os.clock()
 		while holder.Parent and os.clock() - t0 < 0.45 do
@@ -175,7 +195,7 @@ function PlaceBanner.show(title: string, sub: string?, icon: string?, secret: bo
 			return
 		end
 		if not calm then
-			TweenService:Create(holder, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.In), { Position = UDim2.fromScale(0.5, PlaceBanner.Y - 0.03) }):Play()
+			TweenService:Create(holder, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.In), { Position = UDim2.fromScale(0.5, Y - 0.03) }):Play()
 		end
 		local t1 = os.clock()
 		while holder.Parent and os.clock() - t1 < 0.7 do

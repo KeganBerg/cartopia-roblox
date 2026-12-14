@@ -15,7 +15,8 @@
 -- Plain arithmetic (shared/Landscape's roads), so the tests and preview tools can use it;
 -- server/Signposts builds them. Each sign: { x, y (the road's top under it), z, dx, dz (the way
 -- the drivers who read it go), half (the road's half width: the post stands just past it),
--- rows = { { icon, text, arrow } } }. arrow: degrees clockwise from straight on (-90 left, 90
+-- rows = { { icon, text, arrow } }, deck (on the highway's raised deck: the post stands beside it,
+-- down to the ground) }. arrow: degrees clockwise from straight on (-90 left, 90
 -- right, -45 bear left, 45 bear right).
 
 local function shared(name: string): any
@@ -33,12 +34,12 @@ local Places = shared("Places")
 local Signposts = {}
 
 export type Row = { icon: string, text: string, arrow: number }
-export type Sign = { x: number, y: number, z: number, dx: number, dz: number, half: number, rows: { Row } }
+export type Sign = { x: number, y: number, z: number, dx: number, dz: number, half: number, rows: { Row }, deck: boolean? }
 
 Signposts.CLEAR = 17 -- the panel's underside over the road's top (room for the tallest trucks)
 Signposts.POST = 5 -- the post stands this far past the road's edge
 Signposts.ROW = 5.2 -- a row's height on the panel (studs)
-Signposts.WIDTH = 30 -- the panel's width
+Signposts.WIDTH = 34 -- the panel's width
 
 local HUB: Row = { icon = "⛲", text = "Cartopia Hub", arrow = 0 }
 local TOWNS: Row = { icon = "🏠", text = "Towns", arrow = 0 }
@@ -264,14 +265,18 @@ function Signposts.all(): { Sign }
 			end
 		end
 		if #outRows > 0 then
-			table.insert(out, sign(x0, Metro.highwayY(v0), z0, odx, odz, deck, outRows))
+			local hs = sign(x0, Metro.highwayY(v0), z0, odx, odz, deck, outRows)
+			hs.deck = true
+			table.insert(out, hs)
 		end
 		local v1 = Metro.V0 - 190
 		local bx, bz = Metro.toWorld(0, v1)
-		table.insert(out, sign(bx, Metro.highwayY(v1), bz, -odx, -odz, deck, {
+		local back = sign(bx, Metro.highwayY(v1), bz, -odx, -odz, deck, {
 			{ icon = "🏬", text = "Downtown Highvale", arrow = 0 },
 			HUB,
-		}))
+		})
+		back.deck = true
+		table.insert(out, back)
 	end
 
 	cache = out
