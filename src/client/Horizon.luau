@@ -497,6 +497,9 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 	end
 end
 
+-- True once the far land is drawn (client/LandHint waits for it).
+Horizon.ready = false
+
 function Horizon.start()
 	local Town = require(script.Parent.Town)
 	task.spawn(function()
@@ -532,6 +535,7 @@ function Horizon.start()
 		-- sharpenHorizon): the first copies crack apart from afar.
 		local library = ReplicatedStorage:FindFirstChild("MeshLibrary")
 		redraw()
+		Horizon.ready = true
 		if library and not library:GetAttribute("HorizonSharp") then
 			task.spawn(function()
 				while not library:GetAttribute("HorizonSharp") do

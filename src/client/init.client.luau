@@ -37,6 +37,8 @@ require(script.Farmland).start()
 require(script.Facades).start()
 -- Nobody drops through the countryside's ground before it has streamed in (client/LandCatch).
 require(script.LandCatch).start()
+-- A "Loading" pill while the land round the player is still being built on a new server.
+require(script.LandHint).start()
 -- Meridian City's ground and highway past the world's corner (client/Metro).
 require(script.Metro).start()
 -- The insides of its shops, furnished only as the player comes to their doors (client/Interiors).

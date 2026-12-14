@@ -11,6 +11,7 @@
 -- stalls; the land past the ring road is only reached by driving out to it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -369,6 +370,26 @@ local function trees(parent: Instance, season: string?)
 	end
 end
 
+-- Where players are (their characters, or a part they stream round), for the build order.
+local RESORT = 0.5 -- seconds between re-sorts of the chunks still to build
+local FOCUS_REACH = 2400 -- studs round a player that are built before the rest
+local NEAR = 900 -- studs round a player whose land must be in before LandNear
+local function focuses(players: { Player }?): { Vector3 }
+	local spots = {}
+	for _, player in players or Players:GetPlayers() do
+		local focus = player.ReplicationFocus
+		if focus and focus:IsA("BasePart") then
+			table.insert(spots, focus.Position)
+		end
+		local character = player.Character
+		local root = character and character.PrimaryPart
+		if root then
+			table.insert(spots, root.Position)
+		end
+	end
+	return spots
+end
+
 -- Builds the countryside into workspace (Terrain) and parent (the bridge and trees), in the
 -- background. meadow: the towns' meadow colour; season: Catalog.SEASON; meshes: waits till the
 -- mesh packs are in (the trees are built from them).
@@ -432,14 +453,70 @@ function Landscape.build(parent: Instance, meadow: Color3, season: string?, mesh
 				ex += S
 			end
 		end
+		-- The order above is for an empty server. Once players are in, the chunks nearest any of
+		-- them go first (re-sorted every RESORT seconds), so the land round a player fills in within
+		-- seconds, not after the whole world. The list is kept back to front: next is the last.
+		for i, c in chunks do
+			c[4] = i
+		end
+		local order = table.clone(chunks)
+		local function resort()
+			local spots = focuses()
+			local S = CHUNK * V
+			for _, c in order do
+				local cx, cz = c[1] + S / 2, c[2] + S / 2
+				local near = math.huge
+				for _, p in spots do
+					near = math.min(near, math.max(math.abs(cx - p.X), math.abs(cz - p.Z)))
+				end
+				-- Players' surroundings first (by distance), then the rest in the empty-server order.
+				c[5] = if near < FOCUS_REACH then near else FOCUS_REACH + c[4]
+			end
+			table.sort(order, function(a, b)
+				return a[5] > b[5]
+			end)
+			-- Each player's LandNear: no chunk left to build within NEAR of them (client/LandHint
+			-- shows "building the world" till then).
+			for _, player in Players:GetPlayers() do
+				local mine = focuses({ player })
+				if #mine == 0 then
+					continue
+				end
+				local done = true
+				for _, c in order do
+					local cx, cz = c[1] + S / 2, c[2] + S / 2
+					for _, p in mine do
+						if math.max(math.abs(cx - p.X), math.abs(cz - p.Z)) < NEAR then
+							done = false
+							break
+						end
+					end
+					if not done then
+						break
+					end
+				end
+				player:SetAttribute("LandNear", done)
+			end
+		end
+		resort()
+		local sorted = os.clock()
 		local budget = os.clock()
-		for _, c in chunks do
+		while #order > 0 do
+			local c = table.remove(order)
 			chunk(terrain, c[1], c[2], season)
 			-- A slice of the server's time each frame, no more.
 			if os.clock() - budget > 0.012 then
 				RunService.Heartbeat:Wait()
 				budget = os.clock()
+				if budget - sorted > RESORT then
+					resort()
+					sorted = os.clock()
+					budget = sorted
+				end
 			end
+		end
+		for _, player in Players:GetPlayers() do
+			player:SetAttribute("LandNear", true)
 		end
 		folder:SetAttribute("TerrainSeconds", math.floor((os.clock() - started) * 10) / 10)
 		if meshes then
