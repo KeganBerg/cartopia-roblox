@@ -193,6 +193,36 @@ local function span(n: Net, along: "x" | "z", line: number): (number, number)
 	return c[1], c[#c]
 end
 
+-- Whether the road along `along` on `line` is closed at s (a city's streets inside the Cartopia
+-- Raceway's arena, shared/Metro.closed): no car goes there.
+local function shut(n: Net, along: "x" | "z", line: number, s: number): boolean
+	local d = n.district
+	return d ~= nil and d.closed ~= nil and d.closed(along, line, s)
+end
+
+-- The turn (+1 / -1 along the road across, 0 straight on) for a car meeting the road across on
+-- `l`, given the one it would like: never into a closed street, and never straight into one.
+local function openTurn(c: Car, l: number, want: number, rng: Random): number
+	local n = c.net
+	local across = other(c.along)
+	local function ok(t: number): boolean
+		if t == 0 then
+			return not shut(n, c.along, c.line, l + c.dir * 2)
+		end
+		return not shut(n, across, l, c.line + t * 2)
+	end
+	if ok(want) then
+		return want
+	end
+	local first = if rng:NextNumber() < 0.5 then 1 else -1
+	for _, t in { first, -first, 0 } do
+		if ok(t) then
+			return t
+		end
+	end
+	return want
+end
+
 local function heightAt(n: Net, x: number, z: number): number
 	return if n.height then n.height(x, z) else n.top
 end
@@ -276,15 +306,22 @@ local function spawnCars(n: Net, folder: Folder)
 		local along: "x" | "z" = if i % 2 == 0 then "x" else "z"
 		local lines = roadsOf(n, along)
 		local lo, hi = span(n, along, lines[1])
+		local line, s0 = lines[rng:NextInteger(1, #lines)], rng:NextNumber(lo, hi)
+		for _ = 1, 12 do
+			if not shut(n, along, line, s0) then
+				break
+			end
+			line, s0 = lines[rng:NextInteger(1, #lines)], rng:NextNumber(lo, hi)
+		end
 		local c: Car = {
 			uid = uid,
 			model = m,
 			detail = detail,
 			net = n,
 			along = along,
-			line = lines[rng:NextInteger(1, #lines)],
+			line = line,
 			dir = if rng:NextNumber() < 0.5 then 1 else -1,
-			s = rng:NextNumber(lo, hi),
+			s = s0,
 			v = cruise,
 			cruise = cruise,
 			shown = nil,
@@ -371,6 +408,9 @@ local function respawn(c: Car, eye: Vector3, rng: Random): boolean
 		if not city then
 			sAt = math.clamp(sAt, slo + 20, shi - 20)
 		elseif sAt < slo + 20 or sAt > shi - 20 then
+			continue
+		end
+		if shut(n, along, line, sAt) then
 			continue
 		end
 		local clear = true
@@ -544,6 +584,9 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 	if nextLine ~= c.plan then
 		c.plan = nextLine
 		c.turn = if nextLine and rng:NextNumber() < 0.35 then (if rng:NextNumber() < 0.5 then 1 else -1) else 0
+		if nextLine then
+			c.turn = openTurn(c, nextLine, c.turn, rng)
+		end
 	end
 	if c.turn ~= 0 and ahead < 90 then
 		-- Round the corner at a walking pace or so: easing down to it on the way in.
@@ -578,7 +621,11 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 		end
 		local at = if c.dir < 0 then lo else hi
 		local road = nearestOf(roadsOf(n, other(c.along)), at)
-		if not turnOnto(c, road, c.line, if rng:NextNumber() < 0.5 then 1 else -1) then
+		local way = if rng:NextNumber() < 0.5 then 1 else -1
+		if shut(n, other(c.along), road, c.line + way * 2) then
+			way = -way
+		end
+		if not turnOnto(c, road, c.line, way) then
 			-- No room to turn out yet: it waits at the end of the road.
 			c.s = if c.dir < 0 then lo + 10 else hi - 10
 			c.v = 0
@@ -592,7 +639,11 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 			local turn = c.turn
 			c.plan, c.turn = nil, 0
 			if turn ~= 0 then
-				turnOnto(c, nearestOf(roadsOf(n, other(c.along)), l), c.line, turn)
+				if not turnOnto(c, nearestOf(roadsOf(n, other(c.along)), l), c.line, turn) and shut(n, c.along, c.line, l + c.dir * 2) then
+					-- No room round the corner, and straight on is closed: it waits at the line.
+					c.s = l - c.dir
+					c.v = 0
+				end
 			end
 			break
 		end

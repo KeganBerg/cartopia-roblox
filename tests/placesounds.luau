@@ -49,8 +49,9 @@ return function(test)
 	end)
 
 	test("place sounds: the Raceway's crowd is heard by the lap only", function()
-		local x, z = Raceway.at(0)
+		local x, z = Raceway.toWorld(Raceway.at(0))
 		assert(PlaceSounds.raceAt(x, z) == 1, "full on the start line")
+		assert(PlaceSounds.raceAt(Raceway.START.x, Raceway.START.z) == 0, "none at the old farmland spot")
 		assert(PlaceSounds.raceAt(0, 0) == 0, "none at the Hub")
 	end)
 

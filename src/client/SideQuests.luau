@@ -12,13 +12,32 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
+local TextService = game:GetService("TextService")
 local Ui = require(script.Parent.Ui) :: any
+local Motion = require(script.Parent.Motion)
+local Juice = require(script.Parent.Juice)
+local RewardPic = require(script.Parent.RewardPic) :: any
+local RaceLock = require(script.Parent.RaceLock)
+local RacewayHud = require(script.Parent.RacewayHud) :: any
+local Sfx = require(script.Parent.Sounds.Sfx) :: any
+local Game = Shared:WaitForChild("Game")
+local store = require(Game:WaitForChild("store")) :: any
+
+-- The player's level now (what a finished quest pays by: shared/SideQuests.reward).
+local function levelNow(): number
+	local ok, lv = pcall(function()
+		return store.useGame.getState().level
+	end)
+	return if ok and type(lv) == "number" then lv else 1
+end
 
 local SideQuests = {}
+-- (Set once started, for tools/emulate/clicks.luau: re-read the note / the progress.)
+SideQuests._note = nil :: (() -> ())?
+SideQuests._read = nil :: (() -> ())?
 
 local GIVER_DRAW = 700
 local MARKER_DRAW = 1000
@@ -128,87 +147,143 @@ local function sparkle(parent: Instance): Part
 	return p
 end
 
--- The banner and tracker.
-local function screen(player: Player): (TextLabel, TextLabel, Frame, TextLabel, Frame)
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "SideQuests"
-	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = false
-	gui.DisplayOrder = 4
-	local banner = Instance.new("Frame")
-	banner.Name = "Banner"
-	banner.AnchorPoint = Vector2.new(0.5, 0)
-	banner.Position = UDim2.new(0.5, 0, 0, -140)
-	banner.Size = UDim2.new(0, 420, 0, 0)
-	banner.AutomaticSize = Enum.AutomaticSize.Y
-	banner.BackgroundColor3 = Color3.fromHex("#13294b")
-	banner.BackgroundTransparency = 0.08
-	local c1 = Instance.new("UICorner")
-	c1.CornerRadius = UDim.new(0, 14)
-	c1.Parent = banner
-	local pad = Instance.new("UIPadding")
-	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 10), UDim.new(0, 12)
-	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 16), UDim.new(0, 16)
-	pad.Parent = banner
-	local list = Instance.new("UIListLayout")
-	list.Padding = UDim.new(0, 4)
-	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	list.Parent = banner
-	local sizeCap = Instance.new("UISizeConstraint")
-	sizeCap.MaxSize = Vector2.new(420, math.huge)
-	sizeCap.Parent = banner
-	local title = Instance.new("TextLabel")
-	title.Name = "Title"
-	title.BackgroundTransparency = 1
-	title.Text = ""
-	title.Size = UDim2.new(1, 0, 0, 30)
-	title.FontFace = Ui.TITLE
-	title.TextSize = 26
-	title.TextColor3 = Color3.fromHex("#ffd23f")
-	title.Parent = banner
-	local body = Instance.new("TextLabel")
-	body.Name = "Body"
-	body.BackgroundTransparency = 1
-	body.Text = ""
-	body.Size = UDim2.new(1, 0, 0, 0)
-	body.AutomaticSize = Enum.AutomaticSize.Y
-	body.FontFace = Ui.BODY
-	body.TextSize = 19
-	body.TextWrapped = true
-	body.TextColor3 = Color3.new(1, 1, 1)
-	body.Parent = banner
-	banner.Parent = gui
+-- ---------- The banner and the tracker, on the HUD ----------
+-- Both sit in the HUD's own frame (so they scale with it on a phone) in the top-centre stack under
+-- the town name and goal tracker; client/RacewayHud.layout puts them in order with the race cards
+-- and the Grand Prix banner, so nothing up there overlaps. In a race (client/RaceLock) both stay
+-- hidden: the race's own cards hold the top then (the server's toast still says a quest's pay).
 
-	local tracker = Instance.new("Frame")
-	tracker.Name = "Tracker"
-	tracker.AnchorPoint = Vector2.new(0.5, 0)
-	tracker.Position = UDim2.new(0.5, 0, 0, 62)
-	tracker.Size = UDim2.new(0, 360, 0, 0)
-	tracker.AutomaticSize = Enum.AutomaticSize.Y
-	tracker.BackgroundColor3 = Color3.fromHex("#13294b")
-	tracker.BackgroundTransparency = 0.25
-	tracker.Visible = false
-	local c2 = Instance.new("UICorner")
-	c2.CornerRadius = UDim.new(0, 12)
-	c2.Parent = tracker
-	local pad2 = pad:Clone()
-	pad2.PaddingTop, pad2.PaddingBottom = UDim.new(0, 6), UDim.new(0, 8)
-	pad2.Parent = tracker
-	local hint = Instance.new("TextLabel")
-	hint.Name = "Hint"
-	hint.BackgroundTransparency = 1
-	hint.Text = ""
-	hint.Size = UDim2.new(1, 0, 0, 0)
-	hint.AutomaticSize = Enum.AutomaticSize.Y
-	hint.FontFace = Ui.BODY
-	hint.TextSize = 17
-	hint.TextWrapped = true
-	hint.RichText = true
-	hint.TextColor3 = Color3.new(1, 1, 1)
-	hint.Parent = tracker
-	tracker.Parent = gui
-	gui.Parent = player:WaitForChild("PlayerGui")
-	return title, body, banner, hint, tracker
+local CARD_W = 400 -- the tracker
+-- Quests whose finish has its own prize card, so the banner stays away then.
+local OWN_PRIZE: { [string]: boolean } = { sewer = true }
+local BANNER_W = 470 -- a quest's banner
+local PAD = 14
+
+local function hudRoot(player: Player): Frame
+	local hud = player:WaitForChild("PlayerGui"):WaitForChild("Cartopia")
+	return hud:WaitForChild("Root") :: Frame
+end
+
+-- How tall `text` wraps at `width` (TextService; 1 line where there's none).
+local function wrapHeight(text: string, size: number, font: Enum.Font, width: number): number
+	local ok, v = pcall(function()
+		return TextService:GetTextSize(Ui.translate(text), size, font, Vector2.new(width, 2000)).Y
+	end)
+	-- (Never under a rough count of its lines: where measuring fails or comes back one line short,
+	-- the words would spill over the card's next row.)
+	local rough = math.ceil(utf8.len(text) or #text) * size * 0.5 / width
+	local guess = math.max(1, math.ceil(rough)) * math.ceil(size * 1.25)
+	return math.max(if ok and v and v > 0 then v else 0, guess)
+end
+
+local function layout()
+	RacewayHud.layout()
+end
+
+local tracker: Frame? = nil
+local banner: Frame? = nil
+
+-- The tracker: the quest's name in gold over its next step.
+local function showTracker(root: Frame, name: string?, text: string?)
+	if tracker then
+		tracker:Destroy()
+		tracker = nil
+	end
+	if not name or not text or RaceLock.active() or (banner and banner.Parent) then
+		layout()
+		return
+	end
+	local inner = CARD_W - PAD * 2
+	local bodyH = wrapHeight(text, 15, Ui.BODY_ENUM, inner)
+	local h = 33 + bodyH + 10
+	local shadow, face = Ui.shadowed({ Name = "SideQuestTracker", ZIndex = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 124), Size = UDim2.fromOffset(CARD_W, h), Parent = root }, { radius = 14, stroke = 2.5, drop = 3, colors = "navy" })
+	Ui.text({ Text = `📜 {name}`, TextSize = 17, Position = UDim2.fromOffset(PAD, 7), Size = UDim2.new(1, -PAD * 2, 0, 22), TextColor3 = Color3.fromHex("#ffd23f"), TextTruncate = Enum.TextTruncate.AtEnd, Shadow = 2, ZIndex = 21, Parent = face })
+	Ui.text({ Text = text, TextSize = 15, Body = true, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(PAD, 33), Size = UDim2.new(1, -PAD * 2, 0, bodyH), ZIndex = 21, Parent = face })
+	tracker = shadow
+	layout()
+end
+
+-- One reward on the banner: the game's own picture of it and the amount, as one centred group.
+local function rewardChip(parent: Instance, kind: string, amount: number, order: number)
+	local words = Ui.commas(amount)
+	local w = 34 + 6 + Ui.textWidth(words, 24) + 6
+	local chip = Ui.new("Frame", { Name = `Reward{kind}`, BackgroundTransparency = 1, Size = UDim2.fromOffset(w, 36), LayoutOrder = order, ZIndex = 22, Parent = parent })
+	RewardPic.draw(kind, "", chip, 34, UDim2.fromOffset(17, 18), 23)
+	Ui.text({ Text = words, TextSize = 24, Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -40, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, Stroke = 2, Shadow = 2, ZIndex = 23, Parent = chip })
+	return chip
+end
+
+local shown = 0
+-- A quest's banner (start, a step, or done with what it paid), in the stack's top slot for a few
+-- seconds; the tracker waits under it.
+local function showBanner(root: Frame, q: any, event: string, text: string, onGone: () -> ())
+	if banner then
+		banner:Destroy()
+		banner = nil
+	end
+	if RaceLock.active() then
+		onGone()
+		return
+	end
+	shown += 1
+	local mine = shown
+	local finish = event == "finish"
+	local reward = if finish then Quests.reward(q, levelNow()) else nil
+	local head = if finish then (if q.secret then `🔍 {q.name}` else `✅ {q.name}`) elseif event == "start" then `📜 {q.name}` else q.name
+	local body = (if q.giver and event == "start" then `{q.giver.name}: ` else "") .. text
+	local inner = BANNER_W - PAD * 2
+	local bodyH = wrapHeight(body, 16, Ui.BODY_ENUM, inner)
+	local h = 46 + bodyH + 12
+	local rewardsY = h - 4
+	if reward then
+		h += 44
+	end
+	local titleY = h - 4
+	if finish and q.title then
+		h += 34
+	end
+	local shadow, face = Ui.shadowed({ Name = "SideQuestBanner", ZIndex = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 124), Size = UDim2.fromOffset(BANNER_W, h), Parent = root }, { radius = 18, stroke = 2.5, drop = 4, colors = "navy" })
+	Ui.text({ Text = head, TextSize = 26, Position = UDim2.fromOffset(PAD, 8), Size = UDim2.new(1, -PAD * 2, 0, 32), TextColor3 = Color3.fromHex("#ffd23f"), TextTruncate = Enum.TextTruncate.AtEnd, Stroke = 2, Shadow = 3, ZIndex = 21, Parent = face })
+	Ui.text({ Text = body, TextSize = 16, Body = true, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(PAD, 46), Size = UDim2.new(1, -PAD * 2, 0, bodyH), ZIndex = 21, Parent = face })
+	local row: Frame? = nil
+	if reward then
+		-- The exact pay (shared/SideQuests.reward): coins, and gems for a secret one.
+		row = Ui.new("Frame", { Name = "Rewards", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, rewardsY), Size = UDim2.new(1, 0, 0, 38), ZIndex = 22, Parent = face }, {
+			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 22), SortOrder = Enum.SortOrder.LayoutOrder }),
+		})
+		rewardChip(row :: Frame, "coin", reward.coins, 1)
+		if reward.bucks then
+			rewardChip(row :: Frame, "bucks", reward.bucks, 2)
+		end
+	end
+	if finish and q.title then
+		-- The title it earns, as it shows over the player's head.
+		local words = `New title: {q.title}`
+		local tw = Ui.textWidth(words, 17) + 28
+		local pill = Ui.new("Frame", { Name = "Title", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, titleY), Size = UDim2.fromOffset(tw, 28), BackgroundColor3 = Color3.fromHex("#ffd23f"), ZIndex = 22, Parent = face }, { Ui.round(), Ui.stroke(2, Ui.LINE) })
+		Ui.text({ Text = words, TextSize = 17, Size = UDim2.fromScale(1, 1), TextColor3 = Ui.INK, ZIndex = 23, Parent = pill })
+	end
+	banner = shadow
+	if tracker then
+		tracker:Destroy()
+		tracker = nil
+	end
+	layout()
+	Motion.pop(shadow)
+	if finish then
+		Sfx.reward()
+		Juice.celebrate(if q.secret then 2 else 1)
+		Juice.sparkles(face, { count = 14 })
+	end
+	task.delay(if finish then 7 else 6, function()
+		if shown == mine and banner == shadow then
+			banner = nil
+			-- (Renamed first, so the stack lays out without it while it shrinks away.)
+			shadow.Name = "SideQuestBannerOut"
+			Motion.out(shadow)
+			onGone()
+		end
+	end)
 end
 
 function SideQuests.start()
@@ -221,7 +296,7 @@ function SideQuests.start()
 		local folder = Instance.new("Folder")
 		folder.Name = "SideQuests"
 		folder.Parent = workspace
-		local title, body, banner, hint, tracker = screen(player)
+		local root = hudRoot(player)
 		local progress: { [string]: number } = {}
 		local latest: string? = nil
 		local givers: { [string]: { model: Model?, mark: TextLabel?, k: number } } = {}
@@ -237,12 +312,7 @@ function SideQuests.start()
 			local q = latest and Quests.byId[latest]
 			local step = q and progress[q.id] or 0
 			local text = q and Quests.hint(q, step)
-			if not q or not text then
-				tracker.Visible = false
-				return
-			end
-			hint.Text = `<font face="LuckiestGuy" color="#ffd23f">{q.name}</font>  {text}`
-			tracker.Visible = true
+			showTracker(root, q and q.name, text)
 		end
 
 		local function read()
@@ -269,7 +339,6 @@ function SideQuests.start()
 			refreshTracker()
 		end
 
-		local showing = 0
 		local function note()
 			local raw = player:GetAttribute("SideQuestNote")
 			if type(raw) ~= "string" then
@@ -281,24 +350,19 @@ function SideQuests.start()
 				return
 			end
 			latest = if event == "finish" then nil else id
-			title.Text = if event == "finish" then (if q.secret then `🔍 {q.name}` else `✅ {q.name}`) elseif event == "start" then `📜 {q.name}` else q.name
-			if event == "finish" and q.title then
-				body.Text = `{text}\nNew title: {q.title}`
-			else
-				body.Text = (if q.giver and event == "start" then `{q.giver.name}: ` else "") .. (text or "")
-			end
-			showing += 1
-			local mine = showing
-			local info = TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-			TweenService:Create(banner, info, { Position = UDim2.new(0.5, 0, 0, 110) }):Play()
-			task.delay(if event == "finish" then 7 else 6, function()
-				if showing == mine then
-					TweenService:Create(banner, TweenInfo.new(0.4, Enum.EasingStyle.Quint, Enum.EasingDirection.In), { Position = UDim2.new(0.5, 0, 0, -140) }):Play()
-				end
-			end)
 			read()
+			-- (A quest with its own prize card shows its pay there: the sewer's Popups/SewerPrize.)
+			if event == "finish" and OWN_PRIZE[q.id] then
+				refreshTracker()
+				return
+			end
+			showBanner(root, q, event, text or "", refreshTracker)
 		end
 
+		-- (tools/emulate/clicks.luau's TOP_SHOTS: its attributes don't signal.)
+		SideQuests._note, SideQuests._read = note, read
+		-- A race starting or ending hides or brings back the tracker.
+		RaceLock.onChange(refreshTracker)
 		player:GetAttributeChangedSignal("SideQuests"):Connect(read)
 		player:GetAttributeChangedSignal("SideQuestNote"):Connect(note)
 		read()

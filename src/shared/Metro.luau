@@ -38,6 +38,7 @@ local Storefront = shared("Storefront")
 local Facades = shared("Facades")
 local StreetKit = shared("StreetKit")
 local Garage = shared("Garage")
+local Raceway = shared("Raceway")
 
 local Metro = {}
 
@@ -174,12 +175,55 @@ local function skyline(u: number, v: number): (number, string)
 end
 Metro.skyline = skyline
 
+-- ---- The raceway's arena ------------------------------------------------------------------------
+-- The Cartopia Raceway (shared/Raceway) stands on blocks I0..I1 by J0..J1: they have no buildings,
+-- and the streets between them are closed (the arena's floor and track cover them; no traffic,
+-- people, paint or lights there). The streets round it stay.
+
+local RC = Raceway.CITY
+-- Whether block (i, j) (between U_LINES[i], [i + 1] and V_LINES[j], [j + 1]) is the arena's.
+function Metro.inArenaBlock(i: number, j: number): boolean
+	return i >= RC.I0 and i <= RC.I1 and j >= RC.J0 and j <= RC.J1
+end
+
+-- Whether the street from crossing (i, j) one step toward (di, dj) is closed (inside the arena:
+-- arena blocks on both its sides).
+function Metro.closedStep(i: number, j: number, di: number, dj: number): boolean
+	if di ~= 0 then
+		-- Along u on line V[j], between U[i] and U[i + di]: blocks (k, j - 1) and (k, j).
+		local k = if di > 0 then i else i - 1
+		return Metro.inArenaBlock(k, j - 1) and Metro.inArenaBlock(k, j)
+	end
+	local k = if dj > 0 then j else j - 1
+	return Metro.inArenaBlock(i - 1, k) and Metro.inArenaBlock(i, k)
+end
+
+-- Whether a street (city space) is closed at s along it: along "x" (u) on the line v = line,
+-- or along "z" (v) on the line u = line (as client/WorldLife's nets see the city).
+function Metro.closed(along: string, line: number, s: number): boolean
+	local U, V = Metro.U_LINES, Metro.V_LINES
+	local u0, u1, v0, v1 = U[RC.I0], U[RC.I1 + 1], V[RC.J0], V[RC.J1 + 1]
+	if along == "x" then
+		return line > v0 + 1 and line < v1 - 1 and s > u0 + 1 and s < u1 - 1
+	end
+	return line > u0 + 1 and line < u1 - 1 and s > v0 + 1 and s < v1 - 1
+end
+
+-- Whether world (x, z) is on the arena's ground, from street middle to street middle round it
+-- (with `margin` more).
+function Metro.inArena(x: number, z: number, margin: number?): boolean
+	local m = margin or 0
+	local u, v = Metro.toCity(x, z)
+	local A = Raceway.ARENA
+	return u > A.u0 - m and u < A.u1 + m and v > A.v0 - m and v < A.v1 + m
+end
+
 -- ---- Blocks and lots ----------------------------------------------------------------------------
 
 -- Towers this tall get a lobby (lifts, desk, seats) in the middle unit of their first street side.
 local LOBBY_FROM = 160
 type Lot = { u: number, v: number, w: number, d: number, h: number, hex: string, seed: number, faces: { { number } }, lobby: boolean?, district: string?, garage: boolean? }
-type Block = { i: number, j: number, u: number, v: number, park: boolean, square: boolean, lots: { Lot }, district: string }
+type Block = { i: number, j: number, u: number, v: number, park: boolean, square: boolean, arena: boolean, lots: { Lot }, district: string }
 
 -- The city's parts of town, each with its own shopfronts and trades (shared/Storefront), paving,
 -- lamps and banners (shared/StreetKit):
@@ -226,10 +270,12 @@ local function blocks(): { Block }
 			local high, hex = skyline(cu, cv)
 			-- The first block right of the highway's end: the city's square, with its sign.
 			local square = U[i] == 0 and j == 1
-			local park = square or (high < 70 and hash(seed, 1) < 0.16)
-			local b: Block = { i = i, j = j, u = cu, v = cv, park = park, square = square, lots = {}, district = districtOf(i, j, high) }
+			-- The Cartopia Raceway's arena (shared/Raceway) takes these blocks whole: no buildings.
+			local arena = Metro.inArenaBlock(i, j)
+			local park = not arena and (square or (high < 70 and hash(seed, 1) < 0.16))
+			local b: Block = { i = i, j = j, u = cu, v = cv, park = park, square = square, arena = arena, lots = {}, district = districtOf(i, j, high) }
 			table.insert(out, b)
-			if park then
+			if park or arena then
 				continue
 			end
 			local lot = half - SIDEWALK - 3
@@ -304,6 +350,7 @@ local function blocks(): { Block }
 	end
 	return out
 end
+Metro.blocks = blocks
 
 -- The block between street lines U[i]..U[i+1] and V[j]..V[j+1], if any.
 local function blockAt(i: number, j: number): Block?
@@ -703,6 +750,9 @@ end
 local SHELTER_SLOT = 5
 local function shelterSide(b: Block): number?
 	local seed = b.i * 53 + b.j * 11
+	if b.arena then
+		return nil
+	end
 	if hash(seed, 500) < 0.36 then
 		return 1 + math.floor(hash(seed, 501) * 4)
 	end
@@ -816,6 +866,42 @@ local function alleyMouth(out: { Piece }, a: Alley, end_: number, seed: number, 
 		local nu, nv = if a.alongV then -s else 0, if a.alongV then 0 else -s
 		fireEscape(out, wu, wv, nu, nv, floors)
 	end
+end
+
+-- Meridian Metro: a subway entrance in every park, beside the path in from its -v street, its way
+-- in facing the path (StreetKit.subway; client/Popups/Subway rides between them).
+local KIOSK = { 8, -146 } -- its front edge's middle, in the park's frame
+local function titled(s: string): string
+	local t = string.gsub(string.lower(s), "(%a)([%w]*)", function(a: string, b: string): string
+		return string.upper(a) .. b
+	end :: any)
+	return t
+end
+local STATIONS: { { [string]: any } }? = nil
+local function stations(): { { [string]: any } }
+	if STATIONS then
+		return STATIONS
+	end
+	local out, used = {}, {}
+	for _, b in blocks() do
+		if not b.park then
+			continue
+		end
+		-- Named for its street, else an avenue by it, else both.
+		local name = "Meridian Square"
+		if not b.square then
+			for _, c in { Metro.STREETS[b.j], Metro.AVENUES[b.i + 1], Metro.AVENUES[b.i], `{Metro.STREETS[b.j]} AND {Metro.AVENUES[b.i]}` } do
+				name = titled(c)
+				if not used[name] then
+					break
+				end
+			end
+		end
+		used[name] = true
+		table.insert(out, { name = name, block = b, district = b.district })
+	end
+	STATIONS = out
+	return out
 end
 
 -- A block's sidewalk, street furniture and (for a park) its lawn, in the block's frame.
@@ -941,6 +1027,9 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 				if t == 3 then
 					tu, tv = 128 + 12 * hash(seed, 340 + q), 128 + 12 * hash(seed, 350 + q)
 				end
+				if math.abs(c[1] * tu - (KIOSK[1] + 6)) < 16 and math.abs(c[2] * tv - KIOSK[2]) < 16 then
+					continue -- (the subway entrance stands here)
+				end
 				prop(if hash(seed, 360 + q * 7 + t) < 0.35 then "pine@1" else "tree@1", c[1] * tu, c[2] * tv, curb + 0.4, hash(seed, 380 + q * 7 + t) * math.pi * 2, { scale = 1.1 + 0.5 * hash(seed, 390 + q * 7 + t), reach = 900 })
 			end
 		end
@@ -966,7 +1055,7 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 			local a = k / 14 * math.pi * 2
 			local r = inner * (0.55 + 0.3 * hash(seed, 200 + k))
 			local tu, tv = math.cos(a) * r, math.sin(a) * r
-			if math.abs(tu) < 10 or math.abs(tv) < 10 then
+			if math.abs(tu) < 10 or math.abs(tv) < 10 or (math.abs(tu - (KIOSK[1] + 6)) < 16 and math.abs(tv - KIOSK[2]) < 16) then
 				continue
 			end
 			prop(if hash(seed, 260 + k) < 0.3 then "pine@1" else "tree@1", tu, tv, curb + 0.4, hash(seed, 230 + k) * math.pi * 2, { scale = 1.2 + 0.5 * hash(seed, 240 + k), reach = 900 })
@@ -979,6 +1068,12 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 			for _, r in { -1, 1 } do
 				prop("prop:lamp", a * 9, r * 34, curb + 0.4, a * HALF_PI)
 				prop("prop:lamp", r * 34, a * 9, curb + 0.4, if a > 0 then 0 else math.pi)
+			end
+		end
+		-- The subway entrance.
+		for _, st in stations() do
+			if st.block == b then
+				StreetKit.subway(out, KIOSK[1], KIOSK[2], SINK + curb + 0.4, HALF_PI, string.upper(st.name), winter)
 			end
 		end
 		if b.square then
@@ -1007,10 +1102,11 @@ local function manholesAt(i: number, j: number): { { number } }
 	local U, V = Metro.U_LINES, Metro.V_LINES
 	local out = {}
 	local h = hash(i * 31 + j, 404)
-	if i < #U then
+	-- (None in the raceway's arena: its inside streets are closed.)
+	if i < #U and not Metro.closedStep(i, j, 1, 0) then
 		table.insert(out, { 70 + 120 * h, if h < 0.5 then -2.6 else 2.6 })
 	end
-	if j < #V then
+	if j < #V and not Metro.closedStep(i, j, 0, 1) then
 		local g = hash(i * 31 + j, 405)
 		table.insert(out, { if g < 0.5 then -2.6 else 2.6, 70 + 120 * g })
 	end
@@ -1030,6 +1126,9 @@ local function crossing(i: number, j: number, winter: boolean): { Piece }
 		if not highway and (ni < 1 or ni > #U or nj < 1 or nj > #V) then
 			continue
 		end
+		if Metro.closedStep(i, j, dir[1], dir[2]) then
+			continue
+		end
 		local along = KERB + 4
 		for k = -1.5, 1.5 do
 			local across = k * 6.4
@@ -1042,12 +1141,12 @@ local function crossing(i: number, j: number, winter: boolean): { Piece }
 	end
 	local run = Metro.STEP - 2 * (KERB + 8)
 	local yellow = if winter then "#e8d48a" else "#fbc02d"
-	if i < #U then
+	if i < #U and not Metro.closedStep(i, j, 1, 0) then
 		for _, off in { -0.5, 0.5 } do
 			table.insert(out, { n = "Centre", s = "Block", u = Metro.STEP / 2, y = lift, v = off, w = run, h = 0.2, d = 0.4, c = yellow, lod = "near" })
 		end
 	end
-	if j < #V then
+	if j < #V and not Metro.closedStep(i, j, 0, 1) then
 		for _, off in { -0.5, 0.5 } do
 			table.insert(out, { n = "Centre", s = "Block", u = off, y = lift, v = Metro.STEP / 2, w = 0.4, h = 0.2, d = run, c = yellow, lod = "near" })
 		end
@@ -1057,7 +1156,9 @@ local function crossing(i: number, j: number, winter: boolean): { Piece }
 		table.insert(out, { n = "Manhole", s = "Cylinder", u = m[1], y = SINK + 0.07, v = m[2], w = 0.14, h = 3.4, d = 3.4, rz = HALF_PI, c = "#3b3d40", m = "DiamondPlate", lod = "near" })
 		table.insert(out, { n = "ManholeRim", s = "Cylinder", u = m[1], y = SINK + 0.05, v = m[2], w = 0.1, h = 3.9, d = 3.9, rz = HALF_PI, c = "#2a2c2e", m = "Metal", lod = "fine" })
 	end
-	if i > 1 and j > 1 and i < #U and j < #V then
+	-- (No lights inside the raceway's arena, where every street is closed.)
+	local inside = Metro.closedStep(i, j, 1, 0) and Metro.closedStep(i, j, -1, 0)
+	if i > 1 and j > 1 and i < #U and j < #V and not inside then
 		for _, c in { { -1, -1, 0 }, { 1, 1, math.pi } } do
 			local cu, cv = c[1] * (KERB + 3), c[2] * (KERB + 3)
 			-- Street-name blades on the pole, reaching in over the crossing: along u the street
@@ -1132,6 +1233,21 @@ function Metro.garages(): { { number } }
 	return out
 end
 
+-- Meridian Metro's stations (client/Popups/Subway, server's "subway" op), in world space:
+-- { name, district, x, y, z (its way in, on the plinth's front), exitX, exitZ, exitYaw (where
+-- you come up: on the path in front, facing the street) }.
+function Metro.stations(): { { [string]: any } }
+	local out = {}
+	for _, st in stations() do
+		local b = st.block
+		local x, z = Metro.toWorld(b.u + KIOSK[1] + 1.5, b.v + KIOSK[2])
+		local ex, ez = Metro.toWorld(b.u + 2.5, b.v + KIOSK[2])
+		local fx, fz = Metro.toWorld(b.u + 2.5, b.v + KIOSK[2] - 10)
+		table.insert(out, { name = st.name, district = st.district, x = x, y = Metro.Y + 0.4 + 0.4 + 1.8, z = z, exitX = ex, exitZ = ez, exitY = Metro.Y + 0.9, exitYaw = math.atan2(-(fx - ex), -(fz - ez)) })
+	end
+	return out
+end
+
 -- Every manhole cover in the city's streets, in world space: { x, y (the street's top), z }.
 function Metro.manholes(): { { number } }
 	local out = {}
@@ -1158,10 +1274,17 @@ function Metro.spots(season: string?): { Spot }
 	local U, V = Metro.U_LINES, Metro.V_LINES
 	for i = 1, #U do
 		for j = 1, #V do
-			add(U[i], V[j], crossing(i, j, winter), 0)
+			local c = crossing(i, j, winter)
+			if #c > 0 then
+				add(U[i], V[j], c, 0)
+			end
 		end
 	end
 	for _, b in blocks() do
+		if b.arena then
+			-- (The raceway draws its own: client/Raceway.)
+			continue
+		end
 		add(b.u, b.v, furniture(b, winter, nil), 0)
 		for _, l in b.lots do
 			add(l.u, l.v, building(l, winter), l.h)
@@ -1177,7 +1300,9 @@ end
 function Metro.props(): { { [string]: any } }
 	local list: { Prop } = {}
 	for _, b in blocks() do
-		furniture(b, false, list)
+		if not b.arena then
+			furniture(b, false, list)
+		end
 		for _, l in b.lots do
 			if l.garage then
 				for _, c in Garage.cars(l.w, l.d, l.faces[1], l.seed) do

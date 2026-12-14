@@ -57,15 +57,9 @@ local function inMeridian(x: number, z: number, m: number): boolean
 	return u >= Metro.U0 - e and u <= Metro.U1 + e and v >= Metro.V0 - e and v <= Metro.V1 + e
 end
 
--- (Since the Raceway moved downtown, its START and BOX are in its own track space: the world's
--- come through Raceway.inArenaWorld / toWorld / WORLD_START when it has them.)
+-- Inside the Raceway's arena wall in downtown Meridian (shared/Raceway), `m` studs to spare.
 local function inRaceway(x: number, z: number, m: number): boolean
-	if type(Raceway.inArenaWorld) == "function" then
-		return Raceway.inArenaWorld(x, z, 40 + m)
-	end
-	local b = Raceway.BOX
-	local e = 70 + m -- the barriers, stands and pit buildings stand round the lap's middle line
-	return x >= b.x0 - e and x <= b.x1 + e and z >= b.z0 - e and z <= b.z1 + e
+	return Raceway.inArenaWorld(x, z, 40 + m)
 end
 
 local function inHighvale(x: number, z: number, m: number): boolean
@@ -88,10 +82,7 @@ local inSuburbs = edgeTest("reachable")
 local cityX, cityZ = Metro.toWorld(Metro.U0 * 0.5, (Metro.V0 + Metro.V1) / 2)
 local hv = Landscape.CITY_LINES
 local hvMid = (hv[1] + hv[#hv]) / 2
-local raceX, raceZ = (Raceway.BOX.x0 + Raceway.BOX.x1) / 2, (Raceway.BOX.z0 + Raceway.BOX.z1) / 2
-if type(Raceway.toWorld) == "function" then
-	raceX, raceZ = Raceway.toWorld(raceX, raceZ)
-end
+local raceX, raceZ = Raceway.toWorld((Raceway.BOX.x0 + Raceway.BOX.x1) / 2, (Raceway.BOX.z0 + Raceway.BOX.z1) / 2)
 
 -- In the order they're checked: the Raceway first (it may stand inside Meridian), the roadside
 -- stop before the suburbs it's part of.
@@ -212,7 +203,7 @@ function Places.routes(): { { id: string, name: string, icon: string, entry: { n
 		{ id = "meridian", name = "Meridian City", icon = "🏙️", entry = hvEntry, out = hvOut, via = "highvale" },
 	}
 	-- The Raceway: in Meridian once it's moved downtown, else its own road off the Farm Loop.
-	local sx, sz = raceX, raceZ
+	local sx, sz = Raceway.WORLD_START.x, Raceway.WORLD_START.z
 	if inMeridian(sx, sz, 400) then
 		table.insert(out, { id = "raceway", name = Raceway.NAME, icon = "🏁", entry = hvEntry, out = hvOut, via = "highvale" })
 	elseif Raceway.ROAD_IN and Raceway.ROAD_IN[1] then

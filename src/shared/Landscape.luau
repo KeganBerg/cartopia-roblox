@@ -30,9 +30,6 @@
 
 local Landscape = {}
 
-local Raceway = (if (getfenv(1) :: any).game
-	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Raceway"))
-	else (require :: any)("./Raceway")) :: any
 
 -- Kept in step with server/World (tests/landscape checks): the plots' pitch, rings, road width
 -- and kerb, and how far the ground reaches past the last ring road's middle.
@@ -436,41 +433,6 @@ end
 local FARMS = buildFarms()
 Landscape.FARMS = FARMS
 
--- The road in to the Cartopia Raceway (shared/Raceway), off the Farm Loop on the +x side: from
--- the loop's middle, easing down to the raceway's level ground at its car park.
-do
-	local loop = ROADS[Landscape.FARM_ROAD]
-	local r = Raceway.ROAD_IN
-	local best, bestD = loop[1], math.huge
-	for _, q in loop do
-		local d = (q[1] - r[1][1]) ^ 2 + (q[2] - r[1][2]) ^ 2
-		if d < bestD then
-			best, bestD = q, d
-		end
-	end
-	local pts = { { best[1], best[2], best[3] } }
-	local total = 0
-	local legs = {}
-	local px, pz = best[1], best[2]
-	for i = 2, #r do
-		local len = math.sqrt((r[i][1] - px) ^ 2 + (r[i][2] - pz) ^ 2)
-		table.insert(legs, { px, pz, r[i][1], r[i][2], len })
-		total += len
-		px, pz = r[i][1], r[i][2]
-	end
-	local s = 0
-	for _, l in legs do
-		local n = math.max(1, math.ceil(l[5] / STEP))
-		for q = 1, n do
-			local f = q / n
-			s += l[5] / n
-			table.insert(pts, { lerp(l[1], l[3], f), lerp(l[2], l[4], f), lerp(best[3], Raceway.GROUND, smooth(0.1, 0.9, s / total)) })
-		end
-	end
-	Landscape.RACE_ROAD = #ROADS + 1
-	table.insert(ROADS, pts)
-end
-
 -- Downtown's streets: the grid, at CITY_Y, then an avenue from each of the two inner lines out to
 -- the Farm Loop, easing from its top there down to CITY_Y.
 local CITY_Y = 0
@@ -619,12 +581,6 @@ function Landscape.fallen(x: number, y: number, z: number): (boolean, number?)
 	return m < Landscape.INNER and y < -22 and y > -400, nil
 end
 
--- How far (x, z) is outside the raceway's level ground (shared/Raceway; 0 on it): scatterers
--- keep their trees, rocks and animals off it as they do off downtown.
-function Landscape.raceDistance(x: number, z: number): number
-	return Raceway.distance(x, z)
-end
-
 function Landscape.inside(x: number, z: number): boolean
 	local m = math.max(math.abs(x), math.abs(z))
 	return m >= Landscape.INNER and m <= Landscape.REACH
@@ -647,7 +603,7 @@ function Landscape.knoll(x: number, z: number, road: number?): number
 		return 0
 	end
 	-- Off every road (the Farm Loop, the gorge roads, downtown's avenues), and off downtown.
-	local away = smooth(60, 240, Landscape.cityDistance(x, z)) * smooth(0, 200, Raceway.distance(x, z))
+	local away = smooth(60, 240, Landscape.cityDistance(x, z))
 	if away <= 0 then
 		return 0
 	end
@@ -664,9 +620,8 @@ local function natural(x: number, z: number, road: number?): number
 		local tf = m - Landscape.COUNTRY
 		local rolls = 2 + farmHills(x, z) + 14 * fbm(x / 380, z / 380, 90, 3) + KNOLL * Landscape.knoll(x, z, road)
 		local h = EDGE_Y + rolls * smooth(0, 240, tf) * (1 - smooth(FARM_W - 280, FARM_W - 6, tf))
-		-- Downtown lies level, and the land eases into it; so does the raceway.
-		h = lerp(CITY_Y, h, smooth(0, CITY_BLEND, Landscape.cityDistance(x, z)))
-		return lerp(Raceway.GROUND, h, smooth(0, Raceway.BLEND, Raceway.distance(x, z)))
+		-- Downtown lies level, and the land eases into it.
+		return lerp(CITY_Y, h, smooth(0, CITY_BLEND, Landscape.cityDistance(x, z)))
 	end
 	local t = m - Landscape.INNER
 	local n, e, s, w = sides(x, z)
@@ -842,10 +797,6 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 	end
 	if Landscape.cityDistance(x, z) <= 0 then
 		return "Pavement"
-	end
-	local race = Raceway.material(x, z)
-	if race then
-		return race
 	end
 	if math.max(math.abs(x), math.abs(z)) > Landscape.COUNTRY + 60 and slope < 0.35 then
 		return Landscape.field(x, z, season)

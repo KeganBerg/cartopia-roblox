@@ -223,6 +223,10 @@ function RollOdds.variant(rand: () -> number): string?
 	return nil
 end
 
+-- The weekly events' auras (shared/EventDefs: 1,500 points in a theme's week). Not in AURA_TIERS,
+-- so the machine never rolls them; tierOf still knows them, so they can be owned and worn.
+RollOdds.EVENT_AURAS = { id = "event", name = "Event", x = 0, color = "#ff8a3a", luck = 1, cars = { "ev_inferno", "ev_storm", "ev_frost", "ev_starfall" } } :: Tier
+
 -- A duplicate pays back this share of the car's price (coins; gems for a car sold for gems).
 RollOdds.DUPE_SHARE = 0.05
 
@@ -241,6 +245,10 @@ function RollOdds.tierOf(model: string, pool: string?): Tier?
 		if table.find(t.cars, model) then
 			return t
 		end
+	end
+	-- The weekly events' auras: owned and worn like the others, never rolled.
+	if pool == "auras" and table.find(RollOdds.EVENT_AURAS.cars, model) then
+		return RollOdds.EVENT_AURAS
 	end
 	return nil
 end

@@ -99,11 +99,7 @@ return function(test)
 			end
 		end
 		assert(found, "the raceway has a route")
-		local rx, rz = Raceway.START.x, Raceway.START.z
-		if Raceway.WORLD_START then
-			rx, rz = Raceway.WORLD_START.x or Raceway.WORLD_START[1], Raceway.WORLD_START.z or Raceway.WORLD_START[2]
-		end
-		local _, v = Metro.toCity(rx, rz)
+		local _, v = Metro.toCity(Raceway.WORLD_START.x, Raceway.WORLD_START.z)
 		if v > Metro.V0 - 400 then
 			assert(found.via == "highvale", "downtown: via Highvale and the highway")
 		else

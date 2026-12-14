@@ -208,11 +208,12 @@ function PlaceSounds.cityAt(x: number, z: number): number
 	return best * best
 end
 
--- Full by the lap (stands and all), gone well before Raceway.nearest stops answering.
+-- Full by the lap (stands and all), gone well before Raceway.nearest stops answering. (x, z) in
+-- the world; the lap is in the raceway's own track space (shared/Raceway, in downtown Meridian).
 PlaceSounds.RACE_FULL = 110
 PlaceSounds.RACE_NONE = 250
 function PlaceSounds.raceAt(x: number, z: number): number
-	local d = Raceway.nearest(x, z)
+	local d = Raceway.nearest(Raceway.toLocal(x, z))
 	if d >= PlaceSounds.RACE_NONE then
 		return 0
 	end

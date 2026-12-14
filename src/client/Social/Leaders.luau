@@ -11,6 +11,7 @@ local store = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gam
 local Ui = require(script.Parent.Parent.Ui)
 local Remote = require(script.Parent.Parent.Remote)
 local Crew = require(script.Parent.Crew)
+local EventBoard = require(script.Parent.EventBoard)
 
 local Leaders = {}
 
@@ -19,6 +20,8 @@ local METRICS = {
 	{ id = "race_wins", label = "Wins", icon = "🏁" },
 	{ id = "trophies", label = "Trophies", icon = "🏆" },
 	{ id = "level", label = "Level", icon = "⭐" },
+	-- The weekly and monthly events' points (Social/EventBoard).
+	{ id = "events", label = "Events", icon = "🔥" },
 }
 local MEDALS = { "🥇", "🥈", "🥉" }
 
@@ -99,6 +102,16 @@ function Leaders.draw(list: Instance, kit: any, state: any)
 		state.metric = id
 		redraw()
 	end)
+	-- Events: this week's event or this month's, best points first (no crews).
+	if state.metric == "events" then
+		state.eventPeriod = state.eventPeriod or "week"
+		Ui.seg(controls, { Name = "EventPeriod", Position = UDim2.fromOffset(0, H + 8), Size = UDim2.new(1, 0, 0, H), TextSize = 18 }, { { id = "week", label = "This week" }, { id = "month", label = "This month" } }, state.eventPeriod, function(id)
+			state.eventPeriod = id
+			redraw()
+		end)
+		EventBoard.draw(list, kit, state.eventPeriod, 3)
+		return
+	end
 	Ui.seg(controls, { Name = "Period", Position = UDim2.fromOffset(0, H + 8), Size = UDim2.new(0.5, -4, 0, H), TextSize = 18 }, { { id = "all", label = "All time" }, { id = "week", label = "This week" } }, state.period, function(id)
 		state.period = id
 		redraw()

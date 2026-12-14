@@ -47,7 +47,7 @@ require(script.Interiors).start()
 require(script.Lifts).start()
 -- Its parked cars, trees, lamps and street furniture: the game's own models, built near (client/CityProps).
 require(script.CityProps).start()
--- The Cartopia Raceway in the farmland's +x/+z corner, drawn by distance (client/Raceway).
+-- The Cartopia Raceway in its walled arena in downtown Meridian, drawn by distance (client/Raceway).
 require(script.Raceway).start()
 -- Lap timer, lap results and the Grand Prix GO card (client/RacewayHud).
 require(script.RacewayHud).start()
@@ -92,6 +92,9 @@ require(script.PlaceSounds).start()
 -- Golden Keys hidden round the world (server/GoldenKeys decides when one is found).
 require(script.GoldenKeys).start()
 require(script.Auras).start()
+-- Event trophies and titles over players' heads (server/Events).
+require(script.EventBadges).start()
+require(script.EventDrift).start()
 -- The town's weather and Rave Mode, over what DayNight and the HUD draw.
 require(script.TownWeather).start()
 require(script.Rave).start()

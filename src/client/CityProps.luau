@@ -143,6 +143,10 @@ local function build(p: Prop, pool: { any }): Model?
 		end
 	end
 	m:PivotTo(CFrame.new(p.x, p.y, p.z) * CFrame.Angles(0, p.yaw, 0))
+	if p.name == "car" then
+		-- Hit, it's shoved like any car and stays where it stops (client/Crashes).
+		m:SetAttribute("Parked", true)
+	end
 	if p.box then
 		local b = p.box
 		local solid = Instance.new("Part")

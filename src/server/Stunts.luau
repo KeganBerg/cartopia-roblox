@@ -303,7 +303,8 @@ function Stunts.attach(self: Stunts, remotes: Instance, park: Instance?, inPark:
 			local _ = why
 			return
 		end
-		-- A big run counts for the world quests (shared/WorldQuests).
+		-- Every run counts for the events (Storm Surge); a big one for the world quests too.
+		QuestHooks.count(player.UserId, "stuntRuns", 1)
 		if ok >= WorldQuests.BIG_STUNT then
 			QuestHooks.count(player.UserId, "bigStunts", 1)
 			-- ...and for the player's crew, as a race.

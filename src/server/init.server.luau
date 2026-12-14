@@ -654,7 +654,7 @@ local trials = Trials.start(remotes, world, World.PITCH)
 pcall(function()
 	(require(script.Signposts) :: any).start(world)
 end)
--- The Cartopia Raceway out in the farmland's +x/+z corner (server/Raceway, shared/Raceway): its
+-- The Cartopia Raceway in its walled arena in downtown Meridian (server/Raceway, shared/Raceway): its
 -- start gantry, Best Lap board and podium, free lap times, and getting there (the Hub's gate, the
 -- travel buttons, the Grand Prix's GO). placeInCar is set once driving is defined, below.
 local placeInCar: (player: Player, cf: CFrame) -> boolean = function(): boolean
@@ -730,8 +730,14 @@ end
 -- Last save sent to each player, so ticks that change nothing send nothing.
 local sent: { [Player]: string } = {}
 
+-- The weekly events (server/Events, set up further down) see every change to a town here
+-- (kept on QuestHooks: this chunk is at Luau's limit of 200 locals).
+
 local function push(player: Player, force: boolean?)
 	local snap = towns:snapshot(player.UserId)
+	if (QuestHooks :: any).seen then
+		pcall((QuestHooks :: any).seen :: any, player, snap.save)
+	end
 	-- Rusty's search in progress isn't part of the save, but each tarp the truck uncovers
 	-- (revealPin) changes only the search: without it here, the find waited for the next tick
 	-- that changed the save, so searches felt slow and delayed.
@@ -1333,7 +1339,7 @@ end
 -- (on joining, or when the Hall of Fame refreshes), once a week. Last week's #1 also wears the
 -- "Town of the Week" title over their head all this week.
 -- (One table: the server script is at Luau's 200-local limit.)
-local townPrize = { checked = {} :: { [number]: string }, hooked = {} :: { [Player]: boolean } }
+local townPrize = { checked = {} :: { [number]: string }, hooked = {} :: { [Player]: boolean }, notes = 0 }
 Players.PlayerRemoving:Connect(function(player)
 	townPrize.hooked[player] = nil
 end)
@@ -1412,6 +1418,17 @@ function townPrize.pay(userId: number, week: string, place: number, prize: Ratin
 		end
 		(require(Game.store) :: any).useGame.setState(change)
 		table.insert(got, 1, `{gems} Gems`)
+		-- What went in, for the prize card (client/Popups/TownPrize): the car (if given), gems, crates.
+		local player = Players:GetPlayerByUserId(userId)
+		if player then
+			townPrize.notes += 1
+			player:SetAttribute("TownPrize", `{townPrize.notes}|{place}|` .. HttpService:JSONEncode({
+				car = if change.cars then prize.car else nil,
+				bucks = gems,
+				crates = prize.crates,
+				title = prize.title == true,
+			}))
+		end
 		s.toast(if place > 0 then `🏆 Your town was #{place} in last week's Top Towns! +{table.concat(got, ", ")}` else `🏘️ Thanks for playing Top Towns last week! +{table.concat(got, ", ")}`)
 	end)
 end
@@ -1702,10 +1719,16 @@ act.OnServerInvoke = function(player: Player, name: any, ...: any)
 	if tradeLock[player.UserId] then
 		return false, "busy"
 	end
+	local collecting = name == "collectAll" or name == "tapBuilding"
+	local coinsBefore = if collecting then (towns.states[player.UserId] or {}).coins else nil
 	local ran, result = pcall(towns.run, towns, player.UserId, name, table.unpack(args, 1, args.n))
 	if not ran then
 		warn(`[Cartopia] {player.Name} {name}: {result}`)
 		return false, "error"
+	end
+	-- Collecting from businesses counts for the events (shared/EventDefs).
+	if collecting and (QuestHooks :: any).events and type(coinsBefore) == "number" and ((towns.states[player.UserId] or {}).coins or 0) > coinsBefore then
+		pcall((QuestHooks :: any).events.count, (QuestHooks :: any).events, player.UserId, "collects", 1)
 	end
 	push(player)
 	return true, result
@@ -1865,6 +1888,9 @@ crateRemote.OnServerInvoke = function(player: Player, id: any, free: any, count:
 		warn(`[Cartopia] {player.Name} crate {id}: {result}`)
 		return false, "error"
 	end
+	if id == "wheel" and result ~= nil and (QuestHooks :: any).events then
+		pcall((QuestHooks :: any).events.count, (QuestHooks :: any).events, player.UserId, "dailySpins", 1)
+	end
 	push(player)
 	if result == nil then
 		return false, why
@@ -1999,6 +2025,9 @@ local function setVisiting(player: Player, host: number?)
 				pcall(ratings.visit, ratings, leaders.week(), host, player.UserId)
 			end
 		end)
+	end
+	if host and host ~= player.UserId and (QuestHooks :: any).events then
+		pcall((QuestHooks :: any).events.visit, (QuestHooks :: any).events, player.UserId, host)
 	end
 	-- The businesses they've already helped there today (the help bubbles show a tick).
 	player:SetAttribute("Helped", if host then table.concat(social:helped(player.UserId, host), ",") else nil)
@@ -2951,6 +2980,222 @@ local loginRewards = LoginRewards.roblox(function(userId: number, gift: any, ste
 end, function(userId: number): boolean
 	return towns:isOpen(userId) and rolls:has(userId)
 end)
+-- The weekly events and monthly championship (server/Events, rules in shared/EventDefs). Counts
+-- come from server/QuestHooks, the town's changes (push), the Daily Spin, visits and ratings, and
+-- the drive and drift trackers below; milestones pay like Daily Rewards gifts.
+do
+	local EventDefs = require(ReplicatedStorage.Shared:WaitForChild("EventDefs")) :: any
+	local Events = require(script.Events) :: any
+	local events = Events.roblox({
+		pay = function(userId: number, gift: any, tag: string): boolean
+			return payGift(userId, gift, EventDefs.CRATE_SOURCE, tag, function(text: string): string
+				return `🏆 Event reward: {text}!`
+			end)
+		end,
+		aura = function(userId: number, id: string): boolean
+			return rolls:grantAura(userId, id)
+		end,
+		-- The month's event car (EventDefs.MONTH.car); champion: in its champion paint (their
+		-- Void Monarch repainted, or a new one in that paint).
+		car = function(userId: number, _month: string, champion: boolean): boolean
+			local data = require(Game.data) :: any
+			local gameStore = require(Game.store).useGame
+			local car = EventDefs.MONTH.car
+			if not car or not towns:isOpen(userId) or not data.carDef(car.id) then
+				return false
+			end
+			local ok, got = pcall(towns._with, towns, userId, function(s: any): any
+				local cars = table.clone(s.cars or {})
+				for i, c in cars do
+					if c.model == car.id then
+						if not champion then
+							return "owned"
+						end
+						local cc = table.clone(c)
+						cc.color = car.champion
+						cars[i] = cc
+						gameStore.setState({ cars = cars, updatedAt = now() })
+						return "painted"
+					end
+				end
+				local uid = "e" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+				table.insert(cars, { uid = uid, model = car.id, color = if champion then car.champion else (data.carDef(car.id).colors or { "#2a0b4a" })[1], upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
+				gameStore.setState({ cars = cars, updatedAt = now() })
+				return "new"
+			end)
+			if not ok then
+				warn(`[Cartopia] event car: {got}`)
+				return false
+			end
+			local p = Players:GetPlayerByUserId(userId)
+			if p then
+				towns:_with(userId, function(st: any)
+					st.toast(if champion then `👑 Champion paint on your {car.name}!` else `🚗 New car: {car.name}!`)
+				end)
+				saveId(userId)
+				push(p, true)
+			end
+			return true
+		end,
+		toast = function(userId: number, text: string)
+			local p = Players:GetPlayerByUserId(userId)
+			if p and towns:isOpen(userId) then
+				towns:_with(userId, function(st: any)
+					st.toast(text)
+				end)
+				push(p)
+			end
+		end,
+	})
+	-- World quest stats with other names here.
+	local RENAME = { trialsDone = "trials" }
+	table.insert(QuestHooks.listeners, function(userId: number, stat: string, n: number)
+		events:count(userId, RENAME[stat] or stat, n)
+	end)
+	-- A town's counters, as last seen (racesWon, crates, upgrades, the week's event race, daily goals).
+	local seen: { [number]: any } = {}
+	local function counters(save: any): any
+		local st = type(save.stats) == "table" and save.stats or {}
+		local q = type(save.quests) == "table" and save.quests or {}
+		local ev = type(save.event) == "table" and save.event or {}
+		return {
+			wins = tonumber(save.racesWon) or 0,
+			crates = tonumber(st.cratesOpened) or 0,
+			upgrades = tonumber(st.upgrades) or 0,
+			eventWins = if ev.week == leaders.week() then tonumber(ev.won) or 0 else 0,
+			dailyGoals = if type(q.dayDone) == "table" then #q.dayDone else 0,
+		}
+	end
+	local hooks: any = QuestHooks
+	hooks.events = events
+	hooks.seen = function(player: Player, save: any)
+		local id = player.UserId
+		if not events:loaded(id) or type(save) ~= "table" then
+			return
+		end
+		local now = counters(save)
+		local was = seen[id]
+		seen[id] = now
+		if not was then
+			return
+		end
+		for k, v in now do
+			local d = v - (was[k] or 0)
+			-- (A drop is a new day or week starting over, not a loss; a huge jump is a fresh load.)
+			if d > 0 and d <= 50 then
+				events:count(id, k, d)
+				if k == "wins" and type(save.raceCar) == "string" then
+					events:count(id, "winCar", 1, save.raceCar)
+				end
+			end
+		end
+	end
+	local function join(player: Player)
+		local id = player.UserId
+		for _ = 1, 120 do
+			if not player.Parent then
+				return
+			end
+			if towns:isOpen(id) and rolls:has(id) then
+				break
+			end
+			task.wait(1)
+		end
+		if not player.Parent or not events:load(id, player.DisplayName) then
+			return
+		end
+		Events.show(events, player)
+		pcall(events.claimPlaces, events, id)
+		Events.show(events, player)
+	end
+	Players.PlayerAdded:Connect(function(player)
+		task.spawn(join, player)
+	end)
+	for _, p in Players:GetPlayers() do
+		task.spawn(join, p)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		seen[player.UserId] = nil
+		pcall(events.leave, events, player.UserId)
+	end)
+	game:BindToClose(function()
+		for _, p in Players:GetPlayers() do
+			pcall(events.save, events, p.UserId, true)
+		end
+	end)
+	-- Driving: miles (any seat in a car), and drift seconds the client reports (held to real time).
+	local STUDS_PER_MILE = 4000
+	local MAX_SPEED = 260 -- studs a second; faster is a teleport, not driving
+	local lastAt: { [Player]: Vector3 } = {}
+	local studs: { [Player]: number } = {}
+	local driftAt: { [Player]: number } = {}
+	local drift = Instance.new("RemoteEvent")
+	drift.Name = "EventDrift"
+	drift.Parent = remotes
+	drift.OnServerEvent:Connect(function(player: Player, secs: any)
+		if type(secs) ~= "number" or secs ~= secs or secs <= 0 then
+			return
+		end
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if not hum or not hum.SeatPart then
+			return
+		end
+		local t = os.clock()
+		local gap = t - (driftAt[player] or (t - 10))
+		driftAt[player] = t
+		local ok = math.floor(math.min(secs, gap + 1, 30))
+		if ok > 0 then
+			events:count(player.UserId, "driftSec", ok)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		lastAt[player], studs[player], driftAt[player] = nil, nil, nil
+	end)
+	task.spawn(function()
+		local since = 0
+		while true do
+			task.wait(2)
+			since += 2
+			for _, p in Players:GetPlayers() do
+				local hum = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+				local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if hum and root and hum.SeatPart and events:loaded(p.UserId) then
+					local at = root.Position
+					local was = lastAt[p]
+					lastAt[p] = at
+					if was then
+						local d = (at - was).Magnitude
+						if d <= MAX_SPEED * 2.5 then
+							studs[p] = (studs[p] or 0) + d
+							if studs[p] >= STUDS_PER_MILE then
+								local miles = math.floor(studs[p] / STUDS_PER_MILE)
+								studs[p] -= miles * STUDS_PER_MILE
+								events:count(p.UserId, "miles", miles)
+							end
+						end
+					end
+				else
+					lastAt[p] = nil
+				end
+			end
+			-- Writes (at most once a minute each), the points on the players, and places once a week
+			-- or month is over (checked every 10 minutes).
+			if since % 30 == 0 then
+				for _, p in Players:GetPlayers() do
+					if events:loaded(p.UserId) then
+						pcall(events.save, events, p.UserId)
+						Events.show(events, p)
+						if since % 600 == 0 then
+							if pcall(events.claimPlaces, events, p.UserId) then
+								Events.show(events, p)
+							end
+						end
+					end
+				end
+			end
+		end
+	end)
+end
 -- Car trades between players here (server/Trades; the booth is shared/TradingPost, the menu
 -- client/Panels/Trade). The swap writes a journal (DataStore Trades_v1, key p_<userId>: the trades
 -- not yet known to be in that player's save) for both players BEFORE either town changes, then
@@ -3262,6 +3507,36 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			end
 			character:PivotTo(at)
 			return true, nil
+		elseif op == "subway" and type(arg) == "number" then
+			-- Meridian Metro (client/Popups/Subway): from a station's way in to another station,
+			-- coming up on the path in front of it, on foot.
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local list = (require(ReplicatedStorage.Shared:WaitForChild("Metro")) :: any).stations()
+			local to = list[math.floor(arg)]
+			if not root or not to then
+				return nil, "no such station"
+			end
+			local here = false
+			for _, st in list do
+				if Vector2.new(root.Position.X - st.x, root.Position.Z - st.z).Magnitude < 30 then
+					here = true
+				end
+			end
+			if not here then
+				return nil, "not at a station"
+			end
+			local t = os.clock()
+			local last = player:GetAttribute("SubwayAt") :: number?
+			if last and t - last < 3 then
+				return nil, "too soon"
+			end
+			player:SetAttribute("SubwayAt", t)
+			Drive.set(player, false)
+			local at = Vector3.new(to.exitX, to.exitY + 3, to.exitZ)
+			local body = character :: Model
+			body:PivotTo(CFrame.new(at) * CFrame.Angles(0, to.exitYaw, 0))
+			return true, nil
 		elseif op == "place" and type(arg) == "string" and #arg <= 32 then
 			-- To one of the places out past the towns (Warp menu's Places, shared/Places): in their
 			-- car on the road in, facing the way in.
@@ -3395,6 +3670,32 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			-- Wear an aura they own (nil takes it off).
 			local ok, why = rolls:wear(player.UserId, if type(arg) == "string" then arg else nil)
 			return if ok then rolls:info(player.UserId) else nil, why
+		elseif op == "events" then
+			-- The Events menu (client/Panels/Events): the week, the month, trophies and titles.
+			return (QuestHooks :: any).events and (QuestHooks :: any).events:state(player.UserId), nil
+		elseif op == "eventBoard" and type(arg) == "table" and (arg.period == "week" or arg.period == "month") then
+			-- The Events board (Social > Leaderboards > Events): top 100 by points.
+			local EventDefs = require(ReplicatedStorage.Shared:WaitForChild("EventDefs")) :: any
+			if not (QuestHooks :: any).events or not (QuestHooks :: any).events:loaded(player.UserId) then
+				return nil, "not loaded"
+			end
+			(QuestHooks :: any).events:save(player.UserId, true)
+			local t = os.time()
+			local board = if arg.period == "week" then `EventPts_W_{EventDefs.weekKey(t)}` else `EventPts_M_{EventDefs.monthKey(t)}`
+			local rows = (QuestHooks :: any).events:board(board) or {}
+			local wp, mp = (QuestHooks :: any).events:points(player.UserId)
+			local out = {}
+			for _, r in rows do
+				local here = Players:GetPlayerByUserId(r.id)
+				table.insert(out, { id = r.id, name = r.name, value = r.value, trophy = r.trophy, title = r.title, here = here ~= nil and here ~= player and views[here] ~= nil })
+			end
+			return { rows = out, mine = if arg.period == "week" then wp else mp, me = (QuestHooks :: any).events:info(player.UserId), theme = EventDefs.themeAt(t).id, ends = if arg.period == "week" then EventDefs.weekStart(t) + EventDefs.WEEK else EventDefs.monthEnd(t), now = t }, nil
+		elseif op == "eventEquip" and type(arg) == "table" and (QuestHooks :: any).events then
+			local ok, why = (QuestHooks :: any).events:equip(player.UserId, arg.trophy, arg.title)
+			return if ok then (QuestHooks :: any).events:state(player.UserId) else nil, why
+		elseif op == "eventSeen" and (QuestHooks :: any).events then
+			(QuestHooks :: any).events:seen(player.UserId)
+			return true, nil
 		elseif op == "login" then
 			-- Claims today's Daily Reward (server/LoginRewards).
 			local got, why = loginRewards:claim(player.UserId)
@@ -3474,6 +3775,9 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				local points = Ratings.townPoints((require(script.TownScore) :: any).parts(towns:save(player.UserId), player, require(Game.data)))
 				ratings:progress(week, player.UserId, points, rateInfo(player.UserId, player.DisplayName))
 			end)
+			if was == nil and (QuestHooks :: any).events then
+				pcall((QuestHooks :: any).events.count, (QuestHooks :: any).events, player.UserId, "ratings", 1)
+			end
 			if was == nil and owner and views[owner] then
 				towns:_with(arg.id, function(st: any)
 					st.toast(`{string.rep("⭐", arg.stars)} {player.DisplayName} rated your town!`)

@@ -6,7 +6,11 @@
 local HeadTitles = {}
 
 -- Bottom to top. A title not in this list isn't moved.
-HeadTitles.ORDER = { "AuraName", "KeyMasterTitle", "HubTitle", "AdventTitle", "BossTitle", "SideQuestTitle", "TownTitle" }
+HeadTitles.ORDER = { "AuraName", "KeyMasterTitle", "HubTitle", "AdventTitle", "BossTitle", "SideQuestTitle", "TownTitle", "EventTitle" }
+-- The event trophy a player shows off (client/EventBadges) floats over the whole stack, this
+-- many studs square.
+HeadTitles.TOP = "EventTrophy"
+HeadTitles.TOP_SIZE = 1.8
 -- Studs above the head's centre for the first line (a head is ~1.2 studs tall, so the first
 -- line sits ~1.3 studs over the top of it, clear of hats and helmets).
 HeadTitles.FIRST = 1.9
@@ -107,7 +111,9 @@ function HeadTitles.stack(head: Instance)
 		end
 	end
 	local root, rest = driveMount(head)
+	local highest = HeadTitles.FIRST - HeadTitles.GAP
 	for n, y in HeadTitles.layout(names) do
+		highest = math.max(highest, y)
 		local g = guis[n]
 		g.Size = UDim2.fromScale(HeadTitles.WIDTH, HeadTitles.HEIGHT)
 		g.StudsOffset = Vector3.zero
@@ -124,13 +130,31 @@ function HeadTitles.stack(head: Instance)
 		g.AlwaysOnTop = false
 		g.LightInfluence = 0
 	end
+	local top = head:FindFirstChild(HeadTitles.TOP)
+	if top and top:IsA("BillboardGui") then
+		top.Size = UDim2.fromScale(HeadTitles.TOP_SIZE, HeadTitles.TOP_SIZE)
+		top.StudsOffset = Vector3.zero
+		local y = highest + HeadTitles.HEIGHT / 2 + 0.1 + HeadTitles.TOP_SIZE / 2
+		if root and rest then
+			top.Adornee = root
+			top.StudsOffsetWorldSpace = rest + Vector3.new(0, y, 0)
+		else
+			if top.Adornee then
+				top.Adornee = head
+			end
+			top.StudsOffsetWorldSpace = Vector3.new(0, y, 0)
+		end
+		top.MaxDistance = HeadTitles.MAX_DISTANCE
+		top.AlwaysOnTop = false
+		top.LightInfluence = 0
+	end
 end
 
 -- Keeps this head's titles stacked as titles come and go. Returns the connections.
 function HeadTitles.watch(head: Instance): { RBXScriptConnection }
 	HeadTitles.stack(head)
 	local function changed(c: Instance)
-		if c:IsA("BillboardGui") and RANK[c.Name] then
+		if c:IsA("BillboardGui") and (RANK[c.Name] or c.Name == HeadTitles.TOP) then
 			HeadTitles.stack(head)
 		end
 	end
