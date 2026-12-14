@@ -37,6 +37,10 @@ require(script.Metro).start()
 require(script.Interiors).start()
 -- Its parked cars, trees, lamps and street furniture: the game's own models, built near (client/CityProps).
 require(script.CityProps).start()
+-- The Cartopia Raceway in the farmland's +x/+z corner, drawn by distance (client/Raceway).
+require(script.Raceway).start()
+-- Lap timer, lap results and the Grand Prix GO card (client/RacewayHud).
+require(script.RacewayHud).start()
 -- Side Quests out there: quest givers, markers, clues, banner and tracker (client/SideQuests).
 require(script.SideQuests).start()
 require(script.TownSquare).start()

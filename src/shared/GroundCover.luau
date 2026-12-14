@@ -44,7 +44,7 @@ local GRASS = { summer = { "#8dbf4e", "#9ccc5a", "#7cae45" }, spring = { "#94cc5
 -- where nothing goes (roads and their verges, yards, downtown, water, past the world's edge).
 local function ground(x: number, z: number, season: string?, clear: number): (number?, string?)
 	local m = math.max(math.abs(x), math.abs(z))
-	if m < Land.INNER + 40 or m > Land.REACH - 30 or Land.cityDistance(x, z) < 20 or Land.underBridge(x, z) then
+	if m < Land.INNER + 40 or m > Land.REACH - 30 or Land.cityDistance(x, z) < 20 or Land.raceDistance(x, z) < 10 or Land.underBridge(x, z) then
 		return nil, nil
 	end
 	if RoadClear.blocked(x, z, clear + 2) then

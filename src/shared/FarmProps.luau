@@ -872,7 +872,7 @@ function FarmProps.poles(Land: any): { any }
 				nx, nz = -nx, -nz
 			end
 			local px, pz = x + nx * POLE_OFF, z + nz * POLE_OFF
-			local ok = Land.cityDistance(px, pz) > 60
+			local ok = Land.cityDistance(px, pz) > 60 and Land.raceDistance(px, pz) > 20
 			local h = 0
 			if ok then
 				local sm = Land.sample(px, pz)
@@ -907,7 +907,7 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 	local x0, z0 = ix * C, iz * C
 	local function ground(x: number, z: number, clear: number): number?
 		local m = math.max(math.abs(x), math.abs(z))
-		if m < Land.COUNTRY + 120 or m > Land.REACH - 50 or Land.cityDistance(x, z) < 40 then
+		if m < Land.COUNTRY + 120 or m > Land.REACH - 50 or Land.cityDistance(x, z) < 40 or Land.raceDistance(x, z) < 30 then
 			return nil
 		end
 		local s = Land.sample(x, z)
@@ -947,7 +947,7 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 	-- downtown, on ground no steeper than steep (rise over run). The ground's height, or nil.
 	local function wild(x: number, z: number, clear: number, steep: number): number?
 		local m = math.max(math.abs(x), math.abs(z))
-		if m < Land.INNER + 70 or m > Land.REACH - 50 or Land.cityDistance(x, z) < 40 or Land.underBridge(x, z) then
+		if m < Land.INNER + 70 or m > Land.REACH - 50 or Land.cityDistance(x, z) < 40 or Land.raceDistance(x, z) < 30 or Land.underBridge(x, z) then
 			return nil
 		end
 		local s = Land.sample(x, z)

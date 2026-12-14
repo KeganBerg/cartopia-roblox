@@ -101,7 +101,7 @@ local function buildPill()
 	pill = shadow
 end
 
--- World signs (Meet Lot, START arch) showing each event's next start on this player's clock.
+-- World signs (Meet Lot, Raceway gate) showing each event's next start on this player's clock.
 local CollectionService = game:GetService("CollectionService")
 local function refreshSigns()
 	local t = workspace:GetServerTimeNow()
@@ -134,7 +134,7 @@ local function refresh()
 		elseif info.id == "race" and type(info.heat) == "table" then
 			local goAt = info.heat.goAt
 			if type(goAt) ~= "number" then
-				line = "Stop in the box at the START arch!"
+				line = "Tap to go to the grid!"
 			elseif goAt > t then
 				line = `GO in {math.ceil(goAt - t)}! Join now`
 			else
@@ -165,7 +165,7 @@ local function refresh()
 end
 
 -- ---------- The Grand Prix banner ----------
--- Near the START arch while the Grand Prix is on (and this player isn't racing): a big banner
+-- Near the raceway grid while the Grand Prix is on (and this player isn't racing): a big banner
 -- at the top saying what to do, so nobody has to guess.
 
 local function setRaceBanner(text: string?, sub: string?)

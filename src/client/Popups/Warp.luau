@@ -185,6 +185,15 @@ function Warp.start(ctx: any)
 					TownCamera.setWalking(true, true)
 				end
 			end
+		elseif to == "raceway" then
+			-- Driven there: the server puts them in their car in the raceway's pit lane.
+			local cartopia = game:GetService("ReplicatedStorage"):FindFirstChild("Cartopia")
+			local r = cartopia and cartopia:FindFirstChild("Raceway")
+			ok = r ~= nil and r:IsA("RemoteEvent")
+			if ok then
+				(r :: RemoteEvent):FireServer("travel")
+				ctx.setVisit(nil)
+			end
 		elseif to == "home" then
 			ok = true
 			if TownCamera.isWalking() then
@@ -286,6 +295,9 @@ function Warp.start(ctx: any)
 		end })
 		row(list, nextOrder(), { name = "Hub", line = "The fountain in the middle of the world", icon = "⛲", onGo = function()
 			go("hub", "the hub")
+		end })
+		row(list, nextOrder(), { name = "Cartopia Raceway", line = "Free laps, the Best Lap board and the Grand Prix", icon = "🏁", onGo = function()
+			go("raceway", "the Cartopia Raceway")
 		end })
 		local loading = Ui.text({ Name = "Loading", Text = "…", TextSize = 32, TextColor3 = Ui.INK, LayoutOrder = 50, Size = UDim2.new(1, 0, 0, 40), Parent = list })
 		task.spawn(function()

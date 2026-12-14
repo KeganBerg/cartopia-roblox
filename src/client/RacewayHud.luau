@@ -1,0 +1,286 @@
+--!strict
+-- The Cartopia Raceway on the HUD (server/Raceway, shared/Raceway):
+--   - free laps: once you cross the line driving, a lap timer at the top (the same card as a
+--     time trial's), your best lap under it; each lap done flashes its time big, green for a new
+--     best, with confetti, and where it puts you on the Best Lap board;
+--   - the Raceway Grand Prix's GO card: while it's on and you're not at the raceway, a banner
+--     at the top says so, with a big GO button that puts your car on a free grid slot (and an X
+--     to put it away till the next one);
+--   - a word on arriving (the grid or the pit lane), so you know what to do next.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local R = require(Shared:WaitForChild("Raceway")) :: any
+local Ev = require(Shared:WaitForChild("HubEvents")) :: any
+local TrialRoutes = require(Shared:WaitForChild("TrialRoutes")) :: any
+local Ui = require(script.Parent.Ui)
+local Motion = require(script.Parent.Motion)
+local Sfx = require(script.Parent.Sounds.Sfx) :: any
+local Juice = require(script.Parent.Juice)
+local Trials = require(script.Parent.Trials) :: any
+
+local RacewayHud = {}
+
+local player = Players.LocalPlayer
+local lapAt: number? = nil
+local best: number? = nil
+local card: Frame? = nil
+local timeLabel: TextLabel? = nil
+local bestLabel: TextLabel? = nil
+local goCard: Frame? = nil
+local dismissed: number? = nil -- the Grand Prix (its start) whose GO card was put away
+
+local function root(): Instance?
+	local pg = player:FindFirstChild("PlayerGui")
+	local hud = pg and pg:FindFirstChild("Cartopia")
+	return hud and hud:FindFirstChild("Root")
+end
+
+local function safe(fn: () -> ())
+	local ok, err = pcall(fn)
+	if not ok then
+		warn("RacewayHud:", err)
+	end
+end
+
+local function toast(text: string)
+	local r = root()
+	local list = r and r:FindFirstChild("Toasts")
+	if not list then
+		return
+	end
+	local t = Ui.toast(list, text, math.floor(os.clock() * 10) % 100000)
+	task.delay(5, function()
+		Motion.out(t)
+	end)
+end
+
+-- ---------- The lap timer ----------
+
+local function hideCard()
+	if card then
+		card:Destroy()
+		card, timeLabel, bestLabel = nil, nil, nil
+	end
+end
+
+local function showCard()
+	if card then
+		return
+	end
+	local parent = root()
+	if not parent then
+		return
+	end
+	local shadow, face = Ui.shadowed({
+		Name = "RacewayLap",
+		ZIndex = 40,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 136),
+		Size = UDim2.fromOffset(280, 92),
+		Parent = parent,
+	}, { radius = 16, stroke = 2.5, drop = 4, dark = 0.3, color = Ui.WHITE })
+	Ui.gradient("#24345c", "#14213d").Parent = face
+	Ui.text({ Text = "🏁 RACEWAY LAP", TextSize = 15, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 18), TextColor3 = Color3.fromHex("#ff3b5c"), Parent = face })
+	timeLabel = Ui.text({ Text = "0.00", TextSize = 40, Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 42), Stroke = 2, Shadow = 3, Parent = face })
+	bestLabel = Ui.text({ Text = "", TextSize = 16, Body = true, Weight = "heavy", TextColor3 = Color3.fromHex("#ffd23f"), Position = UDim2.fromOffset(8, 64), Size = UDim2.new(1, -16, 0, 20), Parent = face })
+	card = shadow
+	Motion.pop(shadow)
+end
+
+local function setBest()
+	if bestLabel then
+		Ui.setText(bestLabel, if best then `Best lap {TrialRoutes.format(best)}` else "Cross the line to set a time")
+	end
+end
+
+-- A lap's time, big under the lap card for a moment (never over it, even on a phone).
+local function flash(text: string, sub: string, color: Color3)
+	local parent = root()
+	if not parent then
+		return
+	end
+	local holder = Ui.new("Frame", { Name = "RacewayFlash", ZIndex = 45, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 240), Size = UDim2.fromOffset(600, 128), BackgroundTransparency = 1, Parent = parent })
+	Ui.text({ Text = text, TextSize = 80, ZIndex = 45, Size = UDim2.new(1, 0, 0, 86), TextColor3 = color, Stroke = 4, Shadow = 6, Parent = holder })
+	Ui.text({ Text = sub, TextSize = 28, ZIndex = 45, Position = UDim2.fromOffset(0, 88), Size = UDim2.new(1, 0, 0, 36), TextColor3 = Ui.WHITE, Stroke = 2.5, Shadow = 3, Parent = holder })
+	Motion.pop(holder)
+	task.delay(2.6, function()
+		holder:Destroy()
+	end)
+end
+
+local function onEvent(e: any)
+	if type(e) ~= "table" then
+		return
+	end
+	if e.op == "start" then
+		lapAt = e.at
+		showCard()
+		setBest()
+	elseif e.op == "off" then
+		lapAt = nil
+		hideCard()
+	elseif e.op == "lap" then
+		local prev = best
+		best = e.best or e.ms
+		setBest()
+		local sub: string
+		if e.pb then
+			sub = if e.first then "Your first lap time!" else "NEW BEST LAP!"
+		else
+			sub = `Best {TrialRoutes.format(prev or e.best)}`
+		end
+		if e.place then
+			sub ..= `   #{e.place} on the board`
+		end
+		flash(TrialRoutes.format(e.ms), sub, if e.pb then Color3.fromHex("#7CFC6A") else Color3.fromHex("#ffd23f"))
+		safe(function()
+			if e.pb then
+				Sfx.win()
+				Juice.confetti(nil, { count = 30 })
+			else
+				Sfx.coin()
+			end
+		end)
+	elseif e.op == "arrive" then
+		if e.grid then
+			toast("🏁 You're on the grid! Wait here: the lights go green when the race starts.")
+		else
+			toast("🏁 Welcome to the Cartopia Raceway! Drive out of the pit lane and cross the line to time a lap.")
+		end
+	end
+end
+RacewayHud._event = onEvent
+
+-- ---------- The Grand Prix's GO card ----------
+
+local function hideGo()
+	if goCard then
+		goCard:Destroy()
+		goCard = nil
+	end
+end
+
+local function showGo(from: number)
+	if goCard then
+		return
+	end
+	local parent = root()
+	if not parent then
+		return
+	end
+	local shadow, face = Ui.shadowed({
+		Name = "RacewayGo",
+		ZIndex = 38,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 192),
+		Size = UDim2.new(0.9, 0, 0, 84),
+		Parent = parent,
+	}, { radius = 18, stroke = 2.5, drop = 4, dark = 0.3, color = Ui.WHITE })
+	local cap = Instance.new("UISizeConstraint")
+	cap.MaxSize = Vector2.new(620, 84)
+	cap.Parent = shadow
+	Ui.gradient("#ff5c76", "#c81e3c").Parent = face
+	local line = Ui.text({ Text = "🏁 RACEWAY GRAND PRIX: LIVE!", TextSize = 24, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 10), Size = UDim2.new(1, -190, 0, 34), Stroke = 2, Shadow = 2, ZIndex = 39, Parent = face })
+	local sub = Ui.text({ Text = "3 laps. The winner gets the Grand Prix Winner title!", TextSize = 16, TextScaled = true, Body = true, Weight = "heavy", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 46), Size = UDim2.new(1, -190, 0, 24), Stroke = 1.5, ZIndex = 39, Parent = face })
+	for _, pair in { { line, 24 }, { sub, 16 } } do
+		local l = pair[1] :: TextLabel
+		for _, t in { l, l:FindFirstChild("Face") } do
+			if t then
+				Ui.new("UITextSizeConstraint", { MaxTextSize = pair[2], MinTextSize = 10, Parent = t })
+			end
+		end
+	end
+	Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -40, 0.5, 0), Size = UDim2.fromOffset(120, 54), ZIndex = 39, Parent = face }, "GO!", "green", function()
+		local remotes = ReplicatedStorage:FindFirstChild("Cartopia")
+		local r = remotes and remotes:FindFirstChild("HubEvent") :: RemoteEvent?
+		if r then
+			r:FireServer("go")
+		end
+		dismissed = from
+		hideGo()
+	end, 26)
+	Ui.closeButton({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -6, 0, 6), Size = UDim2.fromOffset(32, 32), ZIndex = 41, Parent = face }, function()
+		dismissed = from
+		hideGo()
+	end)
+	goCard = shadow
+	Motion.pop(shadow)
+end
+
+local function updateGo()
+	local raw = workspace:GetAttribute("HubEvent")
+	local info: any = nil
+	if type(raw) == "string" then
+		local ok, v = pcall(function()
+			return HttpService:JSONDecode(raw)
+		end)
+		info = if ok then v else nil
+	end
+	local live = type(info) == "table" and info.id == "race" and info.phase == "live" and type(info.from) == "number"
+	if not live or Trials.active() then
+		hideGo()
+		return
+	end
+	if dismissed == info.from then
+		hideGo()
+		return
+	end
+	-- Not at the raceway (there the grid's own banner says what to do).
+	local character = player.Character
+	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if hrp then
+		local p = hrp.CFrame.Position
+		local g = R.GRID_BOX
+		local dx = math.max(g.x0 - p.X, 0, p.X - g.x1)
+		local dz = math.max(g.z0 - p.Z, 0, p.Z - g.z1)
+		if dx * dx + dz * dz < Ev.NEAR * Ev.NEAR then
+			hideGo()
+			return
+		end
+	end
+	-- Not over a menu or the town view: only on the HUD out in the world.
+	if player:GetAttribute("NeedsPlot") == true then
+		hideGo()
+		return
+	end
+	showGo(info.from)
+end
+RacewayHud._updateGo = updateGo
+
+function RacewayHud.start()
+	task.spawn(function()
+		local remotes = ReplicatedStorage:WaitForChild("Cartopia")
+		local r = remotes:WaitForChild("Raceway", 60) :: RemoteEvent?
+		if not r then
+			return
+		end
+		r.OnClientEvent:Connect(function(e: any)
+			safe(function()
+				onEvent(e)
+			end)
+		end)
+	end)
+	local acc = 0
+	RunService.RenderStepped:Connect(function(dt: number)
+		if lapAt and timeLabel then
+			if Trials.active() then
+				lapAt = nil
+				hideCard()
+			else
+				Ui.setText(timeLabel, TrialRoutes.format((workspace:GetServerTimeNow() - lapAt) * 1000))
+			end
+		end
+		acc += dt
+		if acc >= 0.5 then
+			acc = 0
+			safe(updateGo)
+		end
+	end)
+end
+
+return RacewayHud

@@ -125,7 +125,9 @@ end
 
 -- Shows the guide for a route: points as client/Trials gets them ({ x, y, z, dx, dz }), from
 -- `start` (where the car is now), in the route's colour. parent: the HUD's Root.
-function RouteGuide.show(parent: Instance?, start: Vector3, points: { any }, c: Color3)
+-- opts.laps: the points go round a circuit that many times (the raceway): no road arrows (its
+-- lines and kerbs show the way) and the map draws one lap (opts.outline: the lap's shape).
+function RouteGuide.show(parent: Instance?, start: Vector3, points: { any }, c: Color3, opts: { laps: number?, outline: { Vector3 }? }?)
 	RouteGuide.hide()
 	color = c
 	path = { start }
@@ -136,16 +138,19 @@ function RouteGuide.show(parent: Instance?, start: Vector3, points: { any }, c: 
 	if #path < 2 then
 		return
 	end
-	-- Arrows on the road (the start's piece at the first checkpoint's height).
-	local nodes = table.clone(path)
-	nodes[1] = Vector3.new(start.X, path[2].Y, start.Z)
-	local f = Instance.new("Folder")
-	f.Name = "RouteGuide"
-	for _, s in RouteGuide.spots(nodes) do
-		chevron(f, s.at + Vector3.new(0, RouteGuide.LIFT, 0), s.dir)
+	local laps = opts and opts.laps or 1
+	if laps <= 1 then
+		-- Arrows on the road (the start's piece at the first checkpoint's height).
+		local nodes = table.clone(path)
+		nodes[1] = Vector3.new(start.X, path[2].Y, start.Z)
+		local f = Instance.new("Folder")
+		f.Name = "RouteGuide"
+		for _, s in RouteGuide.spots(nodes) do
+			chevron(f, s.at + Vector3.new(0, RouteGuide.LIFT, 0), s.dir)
+		end
+		f.Parent = workspace
+		arrows = f
 	end
-	f.Parent = workspace
-	arrows = f
 	if not parent then
 		return
 	end
@@ -159,8 +164,18 @@ function RouteGuide.show(parent: Instance?, start: Vector3, points: { any }, c: 
 	local M = RouteGuide.MAP
 	local mshadow, mface = Ui.shadowed({ Name = "RouteMap", ZIndex = 40, AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0.5, 140 + 24, 0, 136), Size = UDim2.fromOffset(M, M), Parent = parent }, { radius = 16, stroke = 2.5, drop = 4, dark = 0.3, color = Ui.WHITE })
 	Ui.gradient("#24345c", "#14213d").Parent = mface
+	-- What the map draws: the whole route, or the start and one lap.
+	local drawn = path
+	if opts and opts.outline and #opts.outline > 1 then
+		drawn = opts.outline
+	elseif laps > 1 then
+		drawn = { path[1] }
+		for i = 2, 1 + math.max(2, (#path - 1) // laps) do
+			table.insert(drawn, path[i])
+		end
+	end
 	local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
-	for _, p in path do
+	for _, p in drawn do
 		x0, x1 = math.min(x0, p.X), math.max(x1, p.X)
 		z0, z1 = math.min(z0, p.Z), math.max(z1, p.Z)
 	end
@@ -173,11 +188,11 @@ function RouteGuide.show(parent: Instance?, start: Vector3, points: { any }, c: 
 		return Vector2.new(ox + (p.X - x0) * scale, oz + (p.Z - z0) * scale)
 	end
 	toMap = at
-	for i = 2, #path do
-		between(bar(mface, 5, 5, c, 42), at(path[i - 1]), at(path[i]))
+	for i = 2, #drawn do
+		between(bar(mface, 5, 5, c, 42), at(drawn[i - 1]), at(drawn[i]))
 	end
 	-- The finish: a white ring round its spot.
-	local fin = at(path[#path])
+	local fin = at(drawn[#drawn])
 	local flag = dot(mface, 14, Ui.WHITE, 43)
 	flag.Position = UDim2.fromOffset(fin.X, fin.Y)
 	nextDot = dot(mface, 11, c, 44)
