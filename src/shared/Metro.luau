@@ -572,9 +572,10 @@ local function crossing(i: number, j: number, winter: boolean): { Piece }
 			local cu, cv = c[1] * (KERB + 3), c[2] * (KERB + 3)
 			table.insert(out, { n = "LightPole", s = "Cylinder", u = cu, y = SINK + 7, v = cv, w = 14, h = 0.8, d = 0.8, rz = HALF_PI, c = "#263238", m = "Metal", lod = "near", solid = true })
 			table.insert(out, { n = "LightBox", s = "Block", u = cu, y = SINK + 15.5, v = cv, w = 1.6, h = 4.2, d = 1.6, ry = c[3], c = "#212121", lod = "near" })
-			for _, l in { { 16.9, "#ff5252" }, { 15.5, "#ffd740" }, { 14.1, "#69f0ae" } } do
+			-- Unlit lenses: client/CityLife lights the one each way's traffic is shown.
+			for _, l in { { 16.9, "#4a2a2a" }, { 15.5, "#4a422a" }, { 14.1, "#2a4a36" } } do
 				for _, turn in { 0, HALF_PI } do
-					table.insert(out, { n = "Signal", s = "Cylinder", u = cu, y = SINK + l[1] :: number, v = cv, w = 1.8, h = 1.1, d = 1.1, ry = turn, c = l[2], m = "Neon", lod = "near" })
+					table.insert(out, { n = "Signal", s = "Cylinder", u = cu, y = SINK + l[1] :: number, v = cv, w = 1.8, h = 1.1, d = 1.1, ry = turn, c = l[2], m = "Glass", lod = "near" })
 				end
 			end
 		end
@@ -752,6 +753,18 @@ function Metro.inside(x: number, z: number, margin: number?): boolean
 		return true
 	end
 	return math.abs(u) <= Metro.HIGHWAY_HALF + m and v >= Metro.HIGHWAY_FROM - m and v < Metro.V0
+end
+
+-- The park blocks (the square among them), for the people walking the city (shared/CityStreets):
+-- { i, j } each, the block between U_LINES[i], U_LINES[i + 1] and V_LINES[j], V_LINES[j + 1].
+function Metro.parks(): { { number } }
+	local out = {}
+	for _, b in blocks() do
+		if b.park then
+			table.insert(out, { b.i, b.j })
+		end
+	end
+	return out
 end
 
 return Metro
