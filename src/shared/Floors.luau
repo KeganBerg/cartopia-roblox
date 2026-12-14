@@ -16,13 +16,17 @@ local function shared(name: string): any
 	return (require :: any)(`./{name}`)
 end
 local Interiors = shared("Interiors")
+local HomeBand = shared("HomeBand")
 local M = Interiors.make
 local hash = M.hash
 
 local Floors = {}
 
 type Piece = { [string]: any }
-export type Floor = { label: string, name: string, kind: string, y: number, x: number, z: number, yaw: number, W: number, D: number, seed: number }
+-- homes: on a home tower (shared/HomeBand), the storey's tier ("loft", "apartment", "penthouse")
+-- or "roof"; its flats, corridors and glass are shared/HomeRooms' and only the lift core is here.
+-- On a homes storey W and D are the tower's whole top mass (the flats' glass is its faces).
+export type Floor = { label: string, name: string, kind: string, y: number, x: number, z: number, yaw: number, W: number, D: number, seed: number, homes: string? }
 
 Floors.STOREY = 14 -- floor to floor
 Floors.H = 12 -- floor to ceiling
@@ -37,6 +41,7 @@ local MOST_CELLS = 16
 Floors.KINDS = {
 	offices = { name = "Offices", floor = "#90a4ae", mat = "Carpet", wall = "#eceff1" },
 	apartments = { name = "Apartments", floor = "#a1887f", mat = "WoodPlanks", wall = "#f3ede4" },
+	lofts = { name = "Shop Lofts", floor = "#8d6e63", mat = "WoodPlanks", wall = "#efe6da" },
 	gym = { name = "Gym", floor = "#37474f", mat = "Rubber", wall = "#e0e0e0" },
 	restaurant = { name = "Sky Restaurant", floor = "#6d4c41", mat = "WoodPlanks", wall = "#efe4d4" },
 	lounge = { name = "Lounge", floor = "#4a3b5c", mat = "Carpet", wall = "#e8e0f0" },
@@ -72,10 +77,19 @@ function Floors.plan(tower: { [string]: any }, seed: number): { Floor }
 	local n = math.floor((tower.top - tower.base - 2) / Floors.STOREY)
 	local first = math.max(1, n - Floors.MOST + 1)
 	local used: { [string]: number } = {}
+	-- A home tower's storeys up in its top mass are players' flats (shared/HomeBand).
+	local band = HomeBand.of(tower)
 	for k = first, n do
 		local y = tower.base + (k - 1) * Floors.STOREY + 0.5
 		local s, w, d = at(y, y + Floors.H)
 		if not s or y + Floors.H > tower.top - 1 then
+			continue
+		end
+		local tier = if band then HomeBand.tier(band, k) else nil
+		if tier then
+			local sb = s :: { number }
+			local kind = if tier == "loft" then "lofts" elseif tier == "penthouse" then "penthouse" else "apartments"
+			table.insert(out, { label = tostring(k), name = Floors.KINDS[kind].name, kind = kind, y = y, x = sb[3], z = sb[4], yaw = tower.yaw, W = sb[5], D = sb[6], seed = seed * 131 + k, homes = tier })
 			continue
 		end
 		local W, D = math.min(w - 2 * Floors.INSET, Floors.ROOM_MAX), math.min(d - 2 * Floors.INSET, Floors.ROOM_MAX)
@@ -101,7 +115,7 @@ function Floors.plan(tower: { [string]: any }, seed: number): { Floor }
 	local s = segs[#segs]
 	local W, D = math.min(s[5] - 2, Floors.ROOM_MAX), math.min(s[6] - 2, Floors.ROOM_MAX)
 	if W >= 18 and D >= 22 then
-		table.insert(out, { label = "R", name = "Roof", kind = "roof", y = tower.top, x = s[3], z = s[4], yaw = tower.yaw, W = W, D = D, seed = seed * 131 + 999 })
+		table.insert(out, { label = "R", name = "Roof", kind = "roof", y = tower.top, x = s[3], z = s[4], yaw = tower.yaw, W = W, D = D, seed = seed * 131 + 999, homes = if band then "roof" else nil })
 	end
 	return out
 end
@@ -173,6 +187,29 @@ end
 local function counterRun(kit: any, a: number, b: number, len: number, top: string, front: string)
 	kit:box("Counter", a, 0, b, len, 3.2, 2.4, front, "Wood", true)
 	kit:box("CounterTop", a, 3.2, b, len + 0.3, 0.25, 2.6, top, "Marble")
+end
+
+-- The penthouse terrace's hot tub (a home tower's roof): a tiled tub sunk in a timber deck, its
+-- water lit from below, a step up, a rim to sit on, jets bubbling and rolled towels.
+local function hotTub(kit: any, a: number, b: number)
+	kit:box("TubDeck", a, 0, b, 14, 1.2, 14, "#8d6e63", "WoodPlanks", true)
+	for _, e in { -1, 1 } do
+		kit:box("TubWall", a + e * 5.2, 1.2, b, 1.2, 2.4, 11.6, "#eceff1", "Marble", true)
+		kit:box("TubWall", a, 1.2, b + e * 5.2, 9.2, 2.4, 1.2, "#eceff1", "Marble", true)
+	end
+	kit:box("TubFloor", a, 1.2, b, 9.2, 0.3, 9.2, "#4dd0e1", "Marble")
+	kit:box("TubLight", a, 1.5, b, 8.4, 0.1, 8.4, "#80deea", "Neon")
+	kit:box("Water", a, 1.6, b, 9.2, 1.6, 9.2, "#4fc3f7", "Glass").t = 0.45
+	for k = 0, 5 do
+		local ang = k / 6 * math.pi * 2
+		kit:ball("Bubbles", a + math.cos(ang) * 3.4, 3.2, b + math.sin(ang) * 3.4, 0.7, "#e0f7fa", "Neon")
+	end
+	kit:box("TubStep", a, 0, b - 7.6, 5, 0.8, 1.6, "#795548", "WoodPlanks", true)
+	for _, e in { -1, 1 } do
+		kit:rod("Towel", a + e * 2.2, 1.6, b + 6.3, 2.4, 0.9, if e < 0 then "#ffffff" else "#4fc3f7", "Fabric")
+	end
+	kit:pole("TubLamp", a + 6.2, 1.2, b - 6.2, 3, 0.4, "#37474f", "Metal")
+	kit:ball("TubLampGlow", a + 6.2, 4.4, b - 6.2, 0.9, "#fff3c4", "Neon")
 end
 
 -- One cell of a floor (CELL wide, its middle at a, b), furnished for the floor's kind.
@@ -427,6 +464,37 @@ local MIX: { [string]: { number } } = {
 
 -- ---- A floor ------------------------------------------------------------------------------------
 
+-- The lift core in the middle of a floor: its lifts' doors facing +b, the call panel between them
+-- and the floor's number and name over them.
+local function liftCore(kit: any, f: Floor, info: any, roof: boolean): number
+	local W, H = f.W, Floors.H
+	-- The lift core in the middle, its two lifts' doors facing +b, the call panel between them.
+	-- (One lift in a narrow tower, two in a wide one.)
+	local coreH = if roof then 10 else H
+	local two = W >= 70
+	local coreW = if two then 16 else 10
+	kit:box("Core", 0, 0, 0, coreW, coreH, 8, info.wall, nil, true)
+	if roof then
+		kit:box("CoreRoof", 0, coreH, 0, coreW + 1, 0.6, 9, "#546e7a", "Metal")
+	end
+	local doors: { number } = if two then { -4, 4 } else { -1.2 }
+	for _, la in doors do
+		kit:box("LiftFrame", la, 0, 4.1, 4.8, 8.6, 0.3, "#b0bec5", "Metal")
+		kit:box("LiftDoor", la - 1.05, 0.1, 4.25, 2, 7.8, 0.12, "#cfd8dc", "Metal")
+		kit:box("LiftDoor", la + 1.05, 0.1, 4.25, 2, 7.8, 0.12, "#cfd8dc", "Metal")
+	end
+	local ca = if two then 0 else 2.6
+	kit:box("LiftCall", ca, 3.4, 4.15, 1, 1.8, 0.2, "#90a4ae", "Metal")
+	kit:ball("CallButton", ca, 4.6, 4.3, 0.35, "#fff176", "Neon")
+	kit:ball("CallButton", ca, 4, 4.3, 0.35, "#fff176", "Neon")
+	-- The floor's number and name over the lifts, facing out.
+	local sign = kit:box("FloorSign", 0, 8.9, 4.2, coreW - 1, 1.8, 0.2, "#263238")
+	sign.text = if roof then "ROOF" else `{f.label}  {string.upper(info.name)}`
+	sign.ry = math.pi
+	return coreW
+end
+
+
 -- The floor's pieces (Interiors' shape: n, s, u = a, y, v = b, w, h, d, c, m, solid, text, light).
 -- The parts the lifts are called from are named "LiftCall".
 function Floors.room(f: Floor): { Piece }
@@ -434,6 +502,11 @@ function Floors.room(f: Floor): { Piece }
 	local roof = f.kind == "roof"
 	local W, D, H = f.W, f.D, Floors.H
 	local kit = Interiors.kit(W, D, H, f.seed)
+	-- A homes storey: only the lift core is here (its flats and corridors: shared/HomeRooms).
+	if f.homes and not roof then
+		liftCore(kit, f, info, false)
+		return kit.out
+	end
 	-- The floor slab (on the roof, a deck over the tower's top).
 	kit:box("Floor", 0, -0.6, 0, W, 0.6, D, info.floor, info.mat, true)
 	if not roof then
@@ -473,29 +546,7 @@ function Floors.room(f: Floor): { Piece }
 			end
 		end
 	end
-	-- The lift core in the middle, its two lifts' doors facing +b, the call panel between them.
-	-- (One lift in a narrow tower, two in a wide one.)
-	local coreH = if roof then 10 else H
-	local two = W >= 70
-	local coreW = if two then 16 else 10
-	kit:box("Core", 0, 0, 0, coreW, coreH, 8, info.wall, nil, true)
-	if roof then
-		kit:box("CoreRoof", 0, coreH, 0, coreW + 1, 0.6, 9, "#546e7a", "Metal")
-	end
-	local doors: { number } = if two then { -4, 4 } else { -1.2 }
-	for _, la in doors do
-		kit:box("LiftFrame", la, 0, 4.1, 4.8, 8.6, 0.3, "#b0bec5", "Metal")
-		kit:box("LiftDoor", la - 1.05, 0.1, 4.25, 2, 7.8, 0.12, "#cfd8dc", "Metal")
-		kit:box("LiftDoor", la + 1.05, 0.1, 4.25, 2, 7.8, 0.12, "#cfd8dc", "Metal")
-	end
-	local ca = if two then 0 else 2.6
-	kit:box("LiftCall", ca, 3.4, 4.15, 1, 1.8, 0.2, "#90a4ae", "Metal")
-	kit:ball("CallButton", ca, 4.6, 4.3, 0.35, "#fff176", "Neon")
-	kit:ball("CallButton", ca, 4, 4.3, 0.35, "#fff176", "Neon")
-	-- The floor's number and name over the lifts, facing out.
-	local sign = kit:box("FloorSign", 0, 8.9, 4.2, coreW - 1, 1.8, 0.2, "#263238")
-	sign.text = if roof then "ROOF" else `{f.label}  {string.upper(info.name)}`
-	sign.ry = math.pi
+	local coreW = liftCore(kit, f, info, roof)
 	-- The rooms: a cell of furniture (CELL across) in columns either side of the lift core, and in
 	-- the middle column behind it and well out in front, all clear of the way out of the lift.
 	local mods = MODULES[f.kind]
@@ -535,6 +586,11 @@ function Floors.room(f: Floor): { Piece }
 	for c = 1, math.min(#cells, if f.kind == "restaurant" then 11 else MOST_CELLS) do
 		local a, b = cells[c][1], cells[c][2]
 		local pick = if c == 1 and f.kind == "restaurant" then 2 else mix[1 + (c - 1 + shift) % #mix]
+		if c == 1 and f.homes == "roof" then
+			-- A home tower's roof is its penthouse's terrace: a hot tub nearest the lift.
+			hotTub(kit, a, b)
+			continue
+		end
 		mods[pick](kit, a, b, c * 7)
 	end
 	-- Plants by the lift.
