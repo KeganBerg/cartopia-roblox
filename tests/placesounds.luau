@@ -17,8 +17,8 @@ return function(test)
 				local g = PlaceSounds.gain(clip, bed.target)
 				assert(g > 0 and g <= 10, `{name} {clip.name} gain {g}`)
 			end
-			-- Beds sit round the town's own bed (-24.5 dBFS), never over it.
-			assert(bed.target <= -24 and bed.target >= -40, `{name} target {bed.target}`)
+			-- Beds sit soft under the town's own bed (-24.5 dBFS): background, never the focus.
+			assert(bed.target <= -32 and bed.target >= -42, `{name} target {bed.target}`)
 		end
 		for name, call in PlaceSounds.CALLS do
 			assert(#call.clips >= 1, `{name} has a recording`)
@@ -28,6 +28,7 @@ return function(test)
 				assert(g > 0 and g <= 10, `{name} {clip.name} gain {g}`)
 			end
 			assert(call.gap.min <= call.gap.max, `{name} gap`)
+			assert(call.target <= -32, `{name} stays soft: {call.target}`)
 		end
 	end)
 

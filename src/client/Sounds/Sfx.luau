@@ -15,11 +15,22 @@
 
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Assets = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AudioAssets")) :: any
 local Mixer = require(script.Parent.Mixer)
 
 local Sfx = {}
+
+-- Kegan (2026-12-14): the newer sounds sit soft and in the background, never the main focus. The
+-- web game's own recordings (the sfx sprite: clicks, coins, level ups...) play as recorded; the
+-- newer features' sounds (the features sprite) play at SOFT of that.
+Sfx.SOFT = 0.55
+-- The same sound started again this soon after itself is dropped: two copies a few milliseconds
+-- apart phase into a harsh, doubled click.
+Sfx.AGAIN = 0.06
+-- A sound cut short (opts.length) fades out over this, so it never stops with a click.
+Sfx.TAIL = 0.12
 -- When (os.clock) a sound last played: a button whose handler made one doesn't click too (UIMotion).
 Sfx.lastAt = -math.huge
 
@@ -48,6 +59,8 @@ function Sfx.preload()
 	end
 end
 
+local againAt: { [string]: number } = {}
+
 -- Which sprite holds a sound, and where in it.
 local function find(name: string): (any, any)
 	local part = SPRITE.regions[name]
@@ -72,6 +85,11 @@ function Sfx.play(name: string, opts: { volume: number?, speed: number?, length:
 		return nil
 	end
 	local o = opts or {}
+	local now = os.clock()
+	if againAt[name] and now - againAt[name] < Sfx.AGAIN then
+		return nil
+	end
+	againAt[name] = now
 	local s = Mixer.sound(sp.id, o.group or Mixer.effects, name)
 	if not s then
 		return nil
@@ -86,8 +104,17 @@ function Sfx.play(name: string, opts: { volume: number?, speed: number?, length:
 	Mixer.region(s, part.start, length)
 	local speed = o.speed or 1
 	s.PlaybackSpeed = speed
-	s.Volume = o.volume or 1
+	local volume = (o.volume or 1) * (if sp == FEATURES then Sfx.SOFT else 1)
+	s.Volume = volume
 	s:Play()
+	-- Cut short: fade its last moment out rather than stop it mid-wave.
+	if length < part.length - 0.01 and length / speed > Sfx.TAIL * 2 then
+		task.delay(length / speed - Sfx.TAIL, function()
+			if s.Parent then
+				TweenService:Create(s, TweenInfo.new(Sfx.TAIL, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { Volume = 0 }):Play()
+			end
+		end)
+	end
 	Sfx.lastAt = os.clock()
 	task.delay(length / speed + 0.5, function()
 		s:Destroy()

@@ -155,8 +155,13 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Beds: one looping recording each, at a share of its target loudness.
 
-type Bed = { sound: Sound, gain: number, mix: number, playing: boolean }
+-- Two voices of the same recording take turns: a few seconds before one reaches its end, the
+-- other starts from the top and they cross-fade, so a recording that wasn't cut to loop never
+-- jumps or clicks at its seam.
+type Voice = { sound: Sound, fade: number, want: number }
+type Bed = { voices: { Voice }, active: number, gain: number, mix: number, playing: boolean }
 local beds: { [string]: Bed } = {}
+local SEAM = 3 -- seconds the two voices overlap
 
 local function bed(name: string): Bed?
 	if beds[name] then
@@ -167,13 +172,17 @@ local function bed(name: string): Bed?
 		return nil
 	end
 	local clip = b.clips[rng:NextInteger(1, #b.clips)]
-	local s = Mixer.sound(clip.id, Mixer.town, `Place {clip.name}`)
-	if not s then
-		return nil
+	local voices: { Voice } = {}
+	for k = 1, 2 do
+		local s = Mixer.sound(clip.id, Mixer.town, `Place {clip.name} {k}`)
+		if not s then
+			return nil
+		end
+		s.Looped = false
+		s.Volume = 0
+		table.insert(voices, { sound = s, fade = 0, want = 0 })
 	end
-	s.Looped = true
-	s.Volume = 0
-	local made = { sound = s, gain = P.gain(clip, b.target), mix = 0, playing = false }
+	local made = { voices = voices, active = 1, gain = P.gain(clip, b.target), mix = 0, playing = false }
 	beds[name] = made
 	return made
 end
@@ -183,28 +192,56 @@ local function drive(name: string, want: number, dt: number)
 	if not b then
 		return
 	end
-	b.mix += (want - b.mix) * (1 - math.exp(-dt / 1.2))
+	b.mix += (want - b.mix) * (1 - math.exp(-dt / 1.5))
 	if b.mix < 0.003 and want < 0.003 then
 		if b.playing then
-			b.sound:Pause()
+			for _, v in b.voices do
+				v.sound:Pause()
+			end
 			b.playing = false
 		end
 		return
 	end
+	local cur = b.voices[b.active]
 	if not b.playing then
 		b.playing = true
-		if b.sound.IsPaused and b.sound.TimePosition > 0 then
-			b.sound:Resume()
-		else
-			-- Start somewhere in the loop, so two visits don't sound the same.
-			if b.sound.TimeLength > 0 then
-				b.sound.TimePosition = rng:NextNumber(0, b.sound.TimeLength)
+		local resumed = false
+		for _, v in b.voices do
+			if v.sound.IsPaused and v.sound.TimePosition > 0 then
+				v.sound:Resume()
+				resumed = true
 			end
-			b.sound:Play()
+		end
+		if not resumed then
+			-- Start somewhere in the recording, so two visits don't sound the same.
+			if cur.sound.TimeLength > SEAM * 3 then
+				cur.sound.TimePosition = rng:NextNumber(0, cur.sound.TimeLength - SEAM * 2)
+			end
+			cur.want, cur.fade = 1, 1
+			cur.sound:Play()
 		end
 	end
-	-- Equal-power fades, so crossing from one place to the next doesn't dip.
-	b.sound.Volume = b.gain * math.sqrt(math.max(0, b.mix))
+	-- Hand over to the other voice as this one nears its end (or if it stopped).
+	local len = cur.sound.TimeLength
+	if cur.sound.IsLoaded and ((len > SEAM * 3 and cur.sound.TimePosition >= len - SEAM) or not cur.sound.IsPlaying) then
+		cur.want = 0
+		b.active = 3 - b.active
+		local nxt = b.voices[b.active]
+		nxt.want = 1
+		nxt.sound.TimePosition = 0
+		nxt.sound:Play()
+	end
+	local a = 1 - math.exp(-dt / (SEAM / 3))
+	local level = b.gain * math.sqrt(math.max(0, b.mix))
+	for _, v in b.voices do
+		v.fade += (v.want - v.fade) * a
+		-- Equal-power fades, so neither the seam nor walking between places dips.
+		v.sound.Volume = level * math.sqrt(math.max(0, v.fade))
+		if v.want == 0 and v.fade < 0.003 and v.sound.IsPlaying then
+			v.sound:Stop()
+			v.fade = 0
+		end
+	end
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -224,8 +261,8 @@ end
 
 -- The farmsteads' yard animals (hens in the coop's run, pigs in their pen, cows and sheep by the
 -- barn), in the world.
-type Voice = { kind: string, at: Vector3 }
-local yards: { Voice } = {}
+type Yard = { kind: string, at: Vector3 }
+local yards: { Yard } = {}
 for _, f in Landscape.FARMS do
 	local frame = CFrame.fromMatrix(Vector3.new(f.x, f.y, f.z), Vector3.new(f.ax, 0, f.az), Vector3.yAxis)
 	for _, v in FarmProps.voices(f.kind, f.seed) do

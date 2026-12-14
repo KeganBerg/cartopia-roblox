@@ -11,7 +11,8 @@
 -- sounds switch and slider rule it, as they do the town's own beds and birds.
 --
 -- rms is each recording's measured loudness (dBFS, the same scale as BirdSongs); a bed's or call's
--- target is how loud it sits (the town's own bed is about -24.5 dBFS, its birds -29 to -34).
+-- target is how loud it sits. Kegan (2026-12-14): soft, in the background, never the main focus,
+-- so every one sits well under the town's own bed (about -24.5 dBFS) and the music.
 --
 -- Plain arithmetic, so the tests can use it.
 
@@ -44,49 +45,49 @@ end
 PlaceSounds.BEDS = {
 	-- The city's streets by day: traffic going by, a block or two of it.
 	cityDay = {
-		target = -27,
+		target = -34,
 		clips = {
 			{ id = 0, rms = -30, name = "City traffic" },
 		},
 	},
 	-- ... and by night: fewer cars, the hum of the place.
 	cityNight = {
-		target = -31,
+		target = -37,
 		clips = {
 			{ id = 0, rms = -30, name = "City night" },
 		},
 	},
 	-- People on the sidewalks talking as they pass (by day; a few at night).
 	cityCrowd = {
-		target = -31,
+		target = -37,
 		clips = {
 			{ id = 0, rms = -30, name = "Street crowd" },
 		},
 	},
 	-- The Raceway's stands: a crowd that swells while a race is on.
 	raceCrowd = {
-		target = -28,
+		target = -34,
 		clips = {
 			{ id = 0, rms = -30, name = "Stadium crowd" },
 		},
 	},
 	-- Race cars screaming round the lap, from the stands (only while a race is on).
 	raceEngines = {
-		target = -30,
+		target = -37,
 		clips = {
 			{ id = 0, rms = -30, name = "Race cars" },
 		},
 	},
 	-- Under Meridian: water running in the channels, the brick tunnels' hollow air.
 	sewer = {
-		target = -27,
+		target = -33,
 		clips = {
 			{ id = 0, rms = -30, name = "Sewer water" },
 		},
 	},
 	-- The ice cave: wind moaning through it.
 	iceCave = {
-		target = -28,
+		target = -34,
 		clips = {
 			{ id = 0, rms = -30, name = "Cave wind" },
 		},
@@ -96,7 +97,7 @@ PlaceSounds.BEDS = {
 PlaceSounds.CALLS = {
 	-- From a city car near you.
 	horn = {
-		target = -30,
+		target = -39,
 		gap = { min = 7, max = 22 },
 		clips = {
 			{ id = 0, rms = -20, name = "Car horn" },
@@ -104,7 +105,7 @@ PlaceSounds.CALLS = {
 	},
 	-- Far off, somewhere in the city.
 	siren = {
-		target = -40,
+		target = -47,
 		gap = { min = 70, max = 160 },
 		clips = {
 			{ id = 0, rms = -20, name = "Siren" },
@@ -112,7 +113,7 @@ PlaceSounds.CALLS = {
 	},
 	-- A cheer from the stands when a race starts and as cars cross the line.
 	cheer = {
-		target = -26,
+		target = -34,
 		gap = { min = 9, max = 20 },
 		clips = {
 			{ id = 0, rms = -20, name = "Crowd cheer" },
@@ -120,7 +121,7 @@ PlaceSounds.CALLS = {
 	},
 	-- Under the city: drips off the walls round you, and a rat now and then.
 	drip = {
-		target = -30,
+		target = -38,
 		gap = { min = 1.2, max = 4 },
 		spread = 30,
 		clips = {
@@ -128,7 +129,7 @@ PlaceSounds.CALLS = {
 		},
 	},
 	rat = {
-		target = -34,
+		target = -42,
 		gap = { min = 12, max = 30 },
 		spread = 40,
 		clips = {
@@ -137,7 +138,7 @@ PlaceSounds.CALLS = {
 	},
 	-- In the ice cave: the ice creaking and cracking, water dripping off it.
 	ice = {
-		target = -31,
+		target = -39,
 		gap = { min = 8, max = 20 },
 		spread = 50,
 		clips = {
@@ -145,16 +146,16 @@ PlaceSounds.CALLS = {
 		},
 	},
 	-- The farm animals, from the nearest of their kind.
-	cow = { target = -30, gap = { min = 10, max = 26 }, clips = { { id = 0, rms = -20, name = "Cow" } } },
-	sheep = { target = -31, gap = { min = 8, max = 22 }, clips = { { id = 0, rms = -20, name = "Sheep" } } },
-	horse = { target = -31, gap = { min = 20, max = 45 }, clips = { { id = 0, rms = -20, name = "Horse" } } },
-	hen = { target = -32, gap = { min = 6, max = 16 }, clips = { { id = 0, rms = -20, name = "Hens" } } },
-	pig = { target = -32, gap = { min = 12, max = 30 }, clips = { { id = 0, rms = -20, name = "Pig" } } },
-	rooster = { target = -30, gap = { min = 40, max = 90 }, clips = { { id = 0, rms = -20, name = "Rooster" } } },
+	cow = { target = -38, gap = { min = 10, max = 26 }, clips = { { id = 0, rms = -20, name = "Cow" } } },
+	sheep = { target = -39, gap = { min = 8, max = 22 }, clips = { { id = 0, rms = -20, name = "Sheep" } } },
+	horse = { target = -40, gap = { min = 20, max = 45 }, clips = { { id = 0, rms = -20, name = "Horse" } } },
+	hen = { target = -40, gap = { min = 6, max = 16 }, clips = { { id = 0, rms = -20, name = "Hens" } } },
+	pig = { target = -40, gap = { min = 12, max = 30 }, clips = { { id = 0, rms = -20, name = "Pig" } } },
+	rooster = { target = -39, gap = { min = 40, max = 90 }, clips = { { id = 0, rms = -20, name = "Rooster" } } },
 	-- A lift arriving at its floor.
-	ding = { target = -24, gap = { min = 0, max = 0 }, clips = { { id = 0, rms = -20, name = "Lift ding" } } },
+	ding = { target = -33, gap = { min = 0, max = 0 }, clips = { { id = 0, rms = -20, name = "Lift ding" } } },
 	-- A shop's door as you walk in.
-	door = { target = -27, gap = { min = 0, max = 0 }, clips = { { id = 0, rms = -20, name = "Shop door" } } },
+	door = { target = -35, gap = { min = 0, max = 0 }, clips = { { id = 0, rms = -20, name = "Shop door" } } },
 } :: { [string]: Call }
 
 ---------------------------------------------------------------------------------------------------

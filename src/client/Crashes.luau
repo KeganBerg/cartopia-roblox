@@ -167,14 +167,15 @@ local function felt(closing: number)
 	end
 	CarDrive.shake(math.clamp(closing / 70, 0.1, 1))
 	local now = os.clock()
-	if now - lastSound < 0.25 then
+	-- (Scraping along a car is one sound, not a rattle of them.)
+	if now - lastSound < 0.6 or closing < 8 then
 		return
 	end
 	lastSound = now
 	if closing > 32 then
-		Sfx.play("arcade-crash", { volume = math.clamp(closing / 70, 0.45, 1), speed = 0.9 + math.random() * 0.2 })
+		Sfx.play("arcade-crash", { volume = math.clamp(closing / 70, 0.2, 0.45), speed = 0.95 + math.random() * 0.1 })
 	else
-		Sfx.play("arcade-bump", { volume = math.clamp(closing / 32, 0.25, 0.85), speed = 0.9 + math.random() * 0.2 })
+		Sfx.play("arcade-bump", { volume = math.clamp(closing / 32, 0.12, 0.35), speed = 0.95 + math.random() * 0.1 })
 	end
 end
 

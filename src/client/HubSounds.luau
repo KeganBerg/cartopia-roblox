@@ -20,7 +20,7 @@ local HubSounds = {}
 -- The hub's square is 320 across round the origin (server/World): full inside FULL, none past NONE.
 HubSounds.FULL = 140
 HubSounds.NONE = 320
-HubSounds.VOLUME = 0.55
+HubSounds.VOLUME = 0.32 -- soft, in the background (Kegan, 2026-12-14)
 
 -- How much of the crowd to hear at (x, z), 0..1.
 function HubSounds.crowdAt(x: number, z: number): number

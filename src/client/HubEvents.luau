@@ -302,7 +302,7 @@ local function puff(at: Vector3, snow: boolean)
 		if snow then
 			Sfx.event.hit(p)
 		else
-			Sfx.play("arcade-splash", { at = p, volume = 0.6 })
+			Sfx.play("arcade-splash", { at = p, volume = 0.35 })
 		end
 	end)
 	local tw = TweenService:Create(p, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(6, 6, 6), Transparency = 1 })
