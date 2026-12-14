@@ -101,12 +101,17 @@ end
 local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local CRaceway = emu.require(Client.Raceway)
 local step = CRaceway.attach()
-for i = 1, #R.PATH, 30 do
+local only = process.env.RW_EYE -- "x,z" in track space: draw only what one eye there sees
+if only then
+	local ex, ez = string.match(only, "([%-%d%.]+),([%-%d%.]+)")
+	step(TW(tonumber(ex), 10, tonumber(ez)), true)
+end
+for i = 1, if only then 0 else #R.PATH, 30 do
 	local p = R.PATH[i]
 	step(TW(p[1], 10, p[2]), true)
 end
 local I = R.INSIDE
-for _, at in { { R.PODIUM.x, R.PODIUM.z }, { R.GATE.x, I.z0 }, { R.GRANDSTAND.x0, (R.GRANDSTAND.z0 + R.GRANDSTAND.z1) / 2 }, { I.x0, I.z0 }, { I.x1, I.z1 }, { I.x0, I.z1 }, { I.x1, I.z0 }, { (I.x0 + I.x1) / 2, I.z0 }, { (I.x0 + I.x1) / 2, I.z1 }, { I.x0, (I.z0 + I.z1) / 2 }, { I.x1, (I.z0 + I.z1) / 2 } } do
+for _, at in if only then {} else { { R.PODIUM.x, R.PODIUM.z }, { R.GATE.x, I.z0 }, { R.GRANDSTAND.x0, (R.GRANDSTAND.z0 + R.GRANDSTAND.z1) / 2 }, { I.x0, I.z0 }, { I.x1, I.z1 }, { I.x0, I.z1 }, { I.x1, I.z0 }, { (I.x0 + I.x1) / 2, I.z0 }, { (I.x0 + I.x1) / 2, I.z1 }, { I.x0, (I.z0 + I.z1) / 2 }, { I.x1, (I.z0 + I.z1) / 2 } } do
 	step(TW(at[1], 10, at[2]), true)
 end
 Emu.resumeWaits()
@@ -181,10 +186,18 @@ cam("gate", Vector3.new(R.GATE.x - 50, T + 40, I.z0 - 170), Vector3.new(R.GATE.x
 cam("street", Vector3.new(I.x1 + 30, T + 8, 5300), Vector3.new(I.x1 + 10, T + 30, 5700), 70)
 cam("city", Vector3.new(4900, 900, 4300), Vector3.new(5772, 0, 5512), 60)
 cam("transporters", Vector3.new(R.GARAGE.x0 - 110, T + 16, 5140), Vector3.new(R.GARAGE.x0 - 38, T + 8, 5220), 70)
-cam("garage", Vector3.new(R.PIT.laneX0 + 4, T + 8, R.garageZ(3) - 20), Vector3.new(R.GARAGE.x0 + 10, T + 6, R.garageZ(3)), 75)
+cam("garage", Vector3.new(R.PIT.laneX0 + 14, T + 7, R.garageZ(3) - 24), Vector3.new(R.GARAGE.x0 + 10, T + 6, R.garageZ(3)), 75)
 cam("crowd", Vector3.new(S.x - 6, T + 10, S.z - 20), Vector3.new(R.GRANDSTAND.x0 + 30, T + 22, S.z + 20), 60)
 cam("podium", Vector3.new(R.PODIUM.x + 70, T + 14, R.PODIUM.z + 10), Vector3.new(R.PODIUM.x, T + 10, R.PODIUM.z), 60)
 cam("paddock", Vector3.new(5860, T + 70, 5360), Vector3.new(5960, T, 5160), 65)
+local Z = R.FANZONE
+cam("fanzone", Vector3.new(Z.x1 - 20, T + 40, Z.z1 + 30), Vector3.new(Z.x0 + 100, T + 10, Z.z0 + 160), 65)
+cam("wheel", Vector3.new(Z.x0 + 200, T + 8, Z.z0 + 60), Vector3.new(Z.x0 + 78, T + 40, Z.z0 + 120), 70)
+cam("trucks", Vector3.new(Z.x1 - 70, T + 7, Z.z0 + 150), Vector3.new(Z.x1 - 14, T + 6, Z.z0 + 110), 70)
+cam("screen", Vector3.new(Z.x0 + 110, T + 9, Z.z0 + 330), Vector3.new(Z.x0 + 22, T + 26, Z.z0 + 330), 70)
+cam("parking", Vector3.new(5420, T + 40, 5420), Vector3.new(5360, T, 5600), 70)
+cam("inside", Vector3.new(5600, T + 6, 4830), Vector3.new(5500, T + 14, I.z0), 75)
+cam("weststand", Vector3.new(5790, T + 10, 5000), Vector3.new(5728, T + 12, 5150), 70)
 print("cameras written")
 
 -- ---------- Screens ----------
