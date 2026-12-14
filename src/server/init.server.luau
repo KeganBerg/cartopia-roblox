@@ -666,6 +666,10 @@ do
 		return trials:running(userId) ~= nil
 	end, raceway)
 end
+-- No getting out of the car mid-race (server/GetIn): LEAVE RACE ends it first.
+GetIn.racing = function(player: Player): boolean
+	return trials:running(player.UserId) ~= nil or (grandPrix ~= nil and grandPrix.running(player.UserId))
+end
 -- Golden Keys hidden round the world (server/GoldenKeys, shared/GoldenKeys): found by reaching
 -- them, kept per player, a gold "Key Master" title for all of them. Cosmetic only.
 GoldenKeys.start()

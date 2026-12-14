@@ -28,6 +28,12 @@ local Landscape = require(Shared.Landscape) :: any
 
 local GetIn = {}
 
+-- Whether the player is in a race (a time trial or the Grand Prix; init.server sets it): no getting
+-- out then (client/GetIn shows LEAVE RACE instead of EXIT).
+GetIn.racing = function(_player: Player): boolean
+	return false
+end
+
 -- How far from the car the avatar can be when it gets in (studs).
 local REACH = 24
 -- The townsfolk's cars: everyday cars only (no gem or special cars).
@@ -293,7 +299,7 @@ function GetIn.exit(player: Player): (CFrame?, string?)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not (character and humanoid and root) or not Drive.isDriving(player) then
+	if not (character and humanoid and root) or not Drive.isDriving(player) or GetIn.racing(player) then
 		return nil, nil
 	end
 	local uid = riding[player]

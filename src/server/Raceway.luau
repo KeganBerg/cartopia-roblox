@@ -17,6 +17,8 @@
 --              "off"   {}                           left the track or the car: no lap running
 --              "arrive" { grid }                    just put at the raceway (on the grid or in the pits)
 --            client -> server: ("travel")  go to the pit lane
+--                              ("leave")   LEAVE RACE on free laps (client/RaceLock): no lap timing
+--                                          till they leave the track or the car
 -- The pure part (Laps) runs in the tests.
 
 local Shared = if (getfenv(1) :: any).game then (game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared") else nil
@@ -488,14 +490,21 @@ function Raceway.start(remotes: Instance, world: Instance, place: Placer, busy: 
 	end
 	api.folder = folder
 
+	-- Who pressed LEAVE RACE on free laps and is still on the track in their car.
+	local resting: { [number]: boolean } = {}
 	remote.OnServerEvent:Connect(function(player: Player, op: any)
 		if op == "travel" then
 			api.travel(player)
+		elseif op == "leave" then
+			resting[player.UserId] = true
+			Raceway.leave(laps, player.UserId)
+			remote:FireClient(player, { op = "off" })
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		Raceway.leave(laps, player.UserId)
 		lastWarp[player.UserId] = nil
+		resting[player.UserId] = nil
 	end)
 
 	-- The board, every minute.
@@ -537,7 +546,10 @@ function Raceway.start(remotes: Instance, world: Instance, place: Placer, busy: 
 				end
 				continue
 			end
-			local events = Raceway.tick(laps, player.UserId, p.X, p.Z, driving, busy(player.UserId), now)
+			if resting[player.UserId] and (not driving or R.nearest(p.X, p.Z) > Raceway.AWAY) then
+				resting[player.UserId] = nil
+			end
+			local events = Raceway.tick(laps, player.UserId, p.X, p.Z, driving, busy(player.UserId) or resting[player.UserId] == true, now)
 			for _, e in events do
 				if e.op == "lap" then
 					task.spawn(record, player, e.ms)
