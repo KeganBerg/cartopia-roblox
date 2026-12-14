@@ -92,7 +92,17 @@ local TILE = "#eceff1"
 
 -- A run of glass across x0..x1 at the glass line (z = 0 of a flat frame), with mullions and a sill,
 -- leaving the balcony door's gap (and its door slid aside).
-local function glazing(k: any, x0: number, x1: number, slide: { number }?)
+local function glazing(k: any, x0: number, x1: number, slide: { number }?, lite: boolean?)
+	if lite then
+		-- (Far off: one pane with its frame, the door's frame as two mullions.)
+		k:box("Glass", (x0 + x1) / 2, 0, 0.2, x1 - x0, H, 0.3, GLASS, "Glass", true).t = 0.55
+		if slide then
+			k:box("DoorFrame", slide[1], 0, 0.2, 0.4, H, 0.6, FRAME, "Metal")
+			k:box("DoorFrame", slide[2], 0, 0.2, 0.4, H, 0.6, FRAME, "Metal")
+		end
+		k:box("Sill", (x0 + x1) / 2, 0, 0.45, x1 - x0, 0.3, 0.6, FRAME, "Metal")
+		return
+	end
 	local function pane(a: number, b: number)
 		if b - a < 0.2 then
 			return
@@ -124,9 +134,15 @@ local function glazing(k: any, x0: number, x1: number, slide: { number }?)
 end
 
 -- A balcony out past the glass: x0..x1, dep deep, glass balustrade on its three open sides.
-local function balcony(k: any, x0: number, x1: number, dep: number, colour: string, k0: number)
+local function balcony(k: any, x0: number, x1: number, dep: number, colour: string, k0: number, lite: boolean?)
 	local w = x1 - x0
 	local cx = (x0 + x1) / 2
+	if lite then
+		k:box("Balcony", cx, -1.2, -dep / 2, w, 1.2, dep, colour, "Concrete", true)
+		k:box("Balustrade", cx, 0, -dep / 2 + 0.1, w, 3.4, dep - 0.2, "#cfe6f2", "Glass").t = 0.75
+		k:box("HandRail", cx, 3.4, -dep + 0.25, w, 0.25, 0.35, "#b0bec5", "Metal")
+		return
+	end
 	k:box("Balcony", cx, -1.2, -dep / 2, w, 1.2, dep, colour, "Concrete", true)
 	k:box("BalconyDeck", cx, 0, -dep / 2, w - 0.4, 0.05, dep - 0.2, "#a1887f", "WoodPlanks", true)
 	k:box("BalconyEdge", cx, -1.3, -dep + 0.15, w + 0.1, 0.3, 0.3, FRAME, "Metal")
@@ -150,7 +166,8 @@ local function balcony(k: any, x0: number, x1: number, dep: number, colour: stri
 end
 
 -- The storey from outside, colour the tower's.
-function HomeRooms.shell(st: any, colour: string): { Piece }
+-- lite: a storey far from the camera, with fewer, plainer pieces (the same outline).
+function HomeRooms.shell(st: any, colour: string, lite: boolean?): { Piece }
 	local out: { Piece } = {}
 	local f = st.f
 	local L, T = st.L, st.T
@@ -164,17 +181,17 @@ function HomeRooms.shell(st: any, colour: string): { Piece }
 			-- (In this frame the glass is at z = -T / 2: move the origin there.)
 			local oa, ob = turn(0, side * T / 2, st.turn)
 			k.oa, k.ob = oa, ob
-			glazing(k, -L / 2 + 0.5, L / 2 - 0.5, if side == 1 then { -4, 4 } else nil)
+			glazing(k, -L / 2 + 0.5, L / 2 - 0.5, if side == 1 then { -4, 4 } else nil, lite)
 			if side == 1 then
 				local tw = math.min(L - 8, 64)
-				balcony(k, -tw / 2, tw / 2, 7, colour, f.seed)
+				balcony(k, -tw / 2, tw / 2, 7, colour, f.seed, lite)
 			end
 		end
 		for _, side in { 1, -1 } do
 			local th = st.turn + (if side == 1 then -HALF_PI else HALF_PI)
 			local oa, ob = turn(side * L / 2, 0, st.turn)
 			local k = kit(out, oa, ob, th, f.seed + 7)
-			glazing(k, -T / 2 + 0.5, T / 2 - 0.5, nil)
+			glazing(k, -T / 2 + 0.5, T / 2 - 0.5, nil, lite)
 		end
 		-- The corners: solid piers.
 		for _, cu in { -1, 1 } do
@@ -187,8 +204,8 @@ function HomeRooms.shell(st: any, colour: string): { Piece }
 	local shape = HomeTowers.SHAPES[st.tier]
 	for _, flat in st.flats do
 		local k = flatKit(out, flat, f.seed)
-		glazing(k, -flat.w / 2, flat.w / 2, shape.slide)
-		balcony(k, shape.balcony[1], shape.balcony[2], shape.balcony[3], colour, #out)
+		glazing(k, -flat.w / 2, flat.w / 2, shape.slide, lite)
+		balcony(k, shape.balcony[1], shape.balcony[2], shape.balcony[3], colour, #out, lite)
 		-- The party wall's end at the glass, in the tower's colour.
 		k:box("Pier", flat.w / 2 + 0.5, 0, 0.3, 1, H, 0.6, colour, "Concrete")
 	end
@@ -232,9 +249,10 @@ function HomeRooms.inside(st: any): { Piece }
 		s:box("BathWater", a0 + 4, 1.7, b0 + 3.2, 5.2, 0.3, 2.4, "#80deea", "Glass").t = 0.3
 		s:box("Vanity", a1 - 4.5, 0, b0 + 1.6, 7, 3, 2, "#5d4037", "Wood", true)
 		s:box("VanityTop", a1 - 4.5, 3, b0 + 1.6, 7.2, 0.25, 2.2, "#eceff1", "Marble")
-		s:box("Mirror", a1 - 4.5, 4.4, b0 + 0.75, 6.4, 3.2, 0.1, "#cfd8dc", "Glass").t = 0.1
+		s:box("Mirror", a1 - 4.5, 4.4, b0 + 0.65, 6.4, 3.2, 0.1, "#cfd8dc", "Glass").t = 0.1
 		s:box("ShowerGlass", a0 + 10.5, 0, b1 - 3.5, 0.15, 8, 5, "#cfe6f2", "Glass").t = 0.6
 		s:pole("RainHead", a0 + 12.5, 9.2, b1 - 2, 0.2, 1.6, "#b0bec5", "Metal")
+		s:box("RainPipe", a0 + 12.5, 9.4, b1 - 2, 0.15, H - 9.4, 0.15, "#b0bec5", "Metal")
 		-- Ceiling lights in rows, warm.
 		local nx, nz = math.max(1, math.floor(L / 24)), math.max(1, math.floor(T / 24))
 		for i = 1, nx do
@@ -368,7 +386,11 @@ function HomeRooms.flat(st: any, flat: any, lit: boolean): { Piece }
 		k:span("BathTile", b.x0, b.x1 - 0.5, 0.1, b.z0 + 0.5, b.z1, 0.05, TILE, "Marble")
 		k:span("ShowerTray", b.x0 + 0.2, b.x0 + 3.2, 0.15, b.z1 - 3.2, b.z1 - 0.1, 0.3, "#fafafa", "Marble")
 		k:span("ShowerGlass", b.x0 + 3.2, b.x0 + 3.35, 0.15, b.z1 - 3.2, b.z1 - 0.1, 7, "#cfe6f2", "Glass").t = 0.6
+		-- The head hangs off an arm from the side wall, fed by a riser and a valve.
 		k:pole("ShowerHead", b.x0 + 1.7, 7.8, b.z1 - 1.6, 0.15, 1, "#b0bec5", "Metal")
+		k:rod("ShowerArm", b.x0 + 0.9, 8.02, b.z1 - 1.6, 1.8, 0.15, "#b0bec5", "Metal")
+		k:box("ShowerRiser", b.x0 + 0.08, 3.6, b.z1 - 1.6, 0.15, 4.5, 0.15, "#b0bec5", "Metal")
+		k:box("ShowerValve", b.x0 + 0.1, 3.8, b.z1 - 1.6, 0.2, 0.5, 0.5, "#b0bec5", "Metal")
 		k:span("Basin", b.x1 - 3.5, b.x1 - 0.7, 0, b.z1 - 1.8, b.z1 - 0.1, 2.9, "#fafafa", "Marble")
 		k:span("BathMirror", b.x1 - 3.4, b.x1 - 0.8, 4, b.z1 - 0.15, b.z1 - 0.1, 2.4, "#cfd8dc", "Glass").t = 0.1
 		k:span("Towel", b.x0 + 3.6, b.x0 + 4.8, 5, b.z0 + 0.5, b.z0 + 0.7, 2.2, "#4fc3f7", "Fabric")

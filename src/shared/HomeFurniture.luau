@@ -363,7 +363,8 @@ DRAW["fairy-lights"] = function(k, w, d, c)
 	for i = 0, 9 do
 		local a = i * 2.4
 		local y = 3.4 + (i % 5) * 0.5
-		local rr = 1.25 - (y - 3.4) * 0.25
+		-- On the crowns' surface, so every bulb shows.
+		local rr = math.max(math.sqrt(math.max(0, 1.69 - (y - 4.3) ^ 2)), math.sqrt(math.max(0, 0.81 - (y - 5.4) ^ 2))) + 0.04
 		local p = k:ball("FairyLight", math.cos(a) * rr, y, math.sin(a) * rr, 0.25, cols[1 + i % #cols], "Neon")
 		p.lamp = true
 	end
@@ -434,11 +435,17 @@ DRAW["neon-sign"] = function(k, w, d, c)
 	k:box("SignBack", 0, 0, 0.2, w, 0.3, 0.6, BLACK, "Metal")
 	k:box("SignStand", 0, 0, 0.2, 0.3, 5.2, 0.3, BLACK, "Metal")
 	k:box("SignBoard", 0, 5, 0.2, w, 2.6, 0.15, "#1a1a2e", "Glass")
-	local t = k:box("SignText", 0, 5.2, 0.08, w - 0.4, 2.2, 0.05, c, "Neon")
+	-- Glowing letters on clear glass, framed by a neon tube (a solid neon block hid letters of the same colour).
+	local t = k:box("SignText", 0, 5.35, 0.08, w - 0.6, 1.8, 0.05, c, "Glass")
+	t.t = 1
 	t.text = "HOME"
 	t.tc = c
-	t.lamp = true
-	t.light = { range = 12, brightness = 1.5, colour = c }
+	local top = k:box("SignTube", 0, 7.25, 0.08, w - 0.2, 0.12, 0.12, c, "Neon")
+	top.lamp = true
+	top.light = { range = 12, brightness = 1.5, colour = c }
+	k:box("SignTube", 0, 5.13, 0.08, w - 0.2, 0.12, 0.12, c, "Neon").lamp = true
+	k:box("SignTube", -w / 2 + 0.16, 5.13, 0.08, 0.12, 2.24, 0.12, c, "Neon").lamp = true
+	k:box("SignTube", w / 2 - 0.16, 5.13, 0.08, 0.12, 2.24, 0.12, c, "Neon").lamp = true
 end
 DRAW["aquarium"] = function(k, w, d, c)
 	k:box("TankStand", 0, 0, 0, w, 2.6, d, BLACK, "Wood", true)

@@ -42,9 +42,10 @@ local HomeView = {}
 
 local REACH, REACH_LOW = 300, 190 -- open a tower within this of its top block
 local OUT, OUT_LOW = 340, 220 -- close it past this
-local OPEN, OPEN_LOW = 2, 1 -- towers open at once
+local OPEN, OPEN_LOW = 1, 1 -- towers open at once
 local FULL, FULL_LOW = 70, 45 -- storeys this close are built inside
-local FULLS, FULLS_LOW = 3, 2 -- at most this many
+local FULLS, FULLS_LOW = 2, 1 -- at most this many
+local SHARP, SHARP_LOW = 4, 2 -- the nearest storeys' outsides in full detail (the rest plainer)
 local OCC_REACH, OCC_REACH_LOW = 300, 180 -- others' homes lit and furnished out to here
 local OCCS, OCCS_LOW = 14, 6
 local BUDGET = 0.003 -- seconds of each frame for building
@@ -297,10 +298,10 @@ local function flatLit(o: Open, f: any, flat: any): Model
 	return m
 end
 
-local function shell(o: Open, f: any): Model
+local function shell(o: Open, f: any, lite: boolean): Model
 	local st = HomeTowers.storey(f)
 	local m = newModel(`Shell {f.label}`)
-	draw(m, HomeRooms.shell(st, o.colour), frameOf(f))
+	draw(m, HomeRooms.shell(st, o.colour, lite), frameOf(f))
 	return m
 end
 
@@ -479,15 +480,26 @@ local function plan(o: Open, eye: Vector3, low: boolean)
 	local fulls = {}
 	for _, f in t.homes do
 		local d = storeyDist(f, eye)
-		want(o, "shell:" .. f.label, "shell", d, function()
-			return shell(o, f)
-		end)
 		local mine = here ~= nil and here.key == t.key and here.label == f.label
 		table.insert(fulls, { f = f, d = if mine then -1 else d })
 	end
 	table.sort(fulls, function(a, b)
 		return a.d < b.d
 	end)
+	local sharp = if low then SHARP_LOW else SHARP
+	for i, e in fulls do
+		local f = e.f
+		local lite = i > sharp
+		-- (The other look stays up until this one's built, so the storey never shows a gap.)
+		local mine = o.units["shell:" .. f.label .. (if lite then ":L" else ":S")]
+		local other = o.units["shell:" .. f.label .. (if lite then ":S" else ":L")]
+		if other and other.model and not (mine and mine.model) then
+			other.want = true
+		end
+		want(o, "shell:" .. f.label .. (if lite then ":L" else ":S"), "shell", math.max(0, e.d), function()
+			return shell(o, f, lite)
+		end)
+	end
 	local full: { [any]: boolean } = {}
 	local lim, most = if low then FULL_LOW else FULL, if low then FULLS_LOW else FULLS
 	for i, e in fulls do
@@ -606,7 +618,7 @@ function HomeView.arrive(key: number, label: string)
 		end
 	end
 	plan(o, eye, Detail.low())
-	for _, key2 in { "shell:" .. label, "full:" .. label, "body" } do
+	for _, key2 in { "shell:" .. label .. ":S", "shell:" .. label .. ":L", "full:" .. label, "body" } do
 		local u = o.units[key2]
 		if u then
 			buildNow(u)
