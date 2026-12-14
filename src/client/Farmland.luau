@@ -124,23 +124,53 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 		Facades.dress(part, (Catalog.TEXTURES or {}).tower, part.Color, p.seed or 0)
 	end
 	if p.text then
-		local gui = Instance.new("SurfaceGui")
-		gui.Face = Enum.NormalId.Front
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		gui.PixelsPerStud = 20
-		local label = Instance.new("TextLabel")
-		label.BackgroundTransparency = 1
-		label.Size = UDim2.fromScale(1, 1)
-		label.Text = p.text
-		label.TextScaled = true
-		label.TextColor3 = Color3.new(1, 1, 1)
-		label.FontFace = Font.fromEnum(Enum.Font.LuckiestGuy)
-		local stroke = Instance.new("UIStroke")
-		stroke.Thickness = 6
-		stroke.Color = Color3.fromHex("#0d1b2a")
-		stroke.Parent = label
-		label.Parent = gui
-		gui.Parent = part
+		-- Lettering on the part's front (and back, for a sign seen both ways). Shop signs choose
+		-- their font, colour, outline and glow (shared/Storefront.sign); anything else gets the
+		-- game's white Luckiest Guy with a dark outline.
+		local font = Font.fromEnum(Enum.Font.LuckiestGuy)
+		if p.font then
+			local ok, f = pcall(function()
+				return Font.fromEnum((Enum.Font :: any)[p.font])
+			end)
+			if ok and f then
+				font = f
+			end
+		end
+		for _, face in (if p.both then { Enum.NormalId.Front, Enum.NormalId.Back } else { Enum.NormalId.Front }) do
+			local gui = Instance.new("SurfaceGui")
+			gui.Face = face
+			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			gui.PixelsPerStud = 20
+			if p.glow then
+				-- Lit letters: not shaded by the sun, bright at night.
+				gui.LightInfluence = 0
+				gui.Brightness = 2
+			end
+			local label = Instance.new("TextLabel")
+			label.BackgroundTransparency = 1
+			label.Size = UDim2.fromScale(1, 1)
+			label.Text = p.text
+			label.TextScaled = true
+			label.TextColor3 = if p.tc then Color3.fromHex(p.tc) else Color3.new(1, 1, 1)
+			label.FontFace = font
+			if p.ts ~= "none" then
+				local stroke = Instance.new("UIStroke")
+				stroke.Thickness = if p.ts then 2 else 6
+				stroke.Color = Color3.fromHex(p.ts or "#0d1b2a")
+				stroke.Parent = label
+			end
+			if p.pad then
+				local pad = Instance.new("UIPadding")
+				local py = math.floor(p.h * 20 * p.pad)
+				pad.PaddingTop = UDim.new(0, py)
+				pad.PaddingBottom = UDim.new(0, py)
+				pad.PaddingLeft = UDim.new(0, py)
+				pad.PaddingRight = UDim.new(0, py)
+				pad.Parent = label
+			end
+			label.Parent = gui
+			gui.Parent = part
+		end
 	end
 	return part, cf
 end

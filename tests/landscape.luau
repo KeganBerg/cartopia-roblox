@@ -342,8 +342,9 @@ return function(test)
 			end
 		end
 		assert(towers >= 25, `{towers} towers`)
-		-- (Walk-in shopfronts on every street side since 2026-12-14; drawn only near, by distance.)
-		assert(parts < 3600, `{parts} pieces downtown`)
+		-- (Walk-in shopfronts on every street side since 2026-12-14, each its own style with its own
+		-- signs; drawn only near, by distance.)
+		assert(parts < 3900, `{parts} pieces downtown`)
 	end)
 
 	test("landscape: Highvale's street floors are walk-in shops, its streets dressed with real models", function()
