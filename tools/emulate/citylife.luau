@@ -110,7 +110,7 @@ end
 
 local dt = 1 / 15
 local steps = math.floor(SECONDS / dt)
-local stats = { cityCars = 0, samples = 0, stoppedAtRed = 0, crossed = 0, inside = 0, waiting = 0, peopleShown = 0, onHighway = 0, inHighvale = 0, handoffs = 0 }
+local stats = { services = 0, onCall = 0, pulledOver = 0, cityCars = 0, samples = 0, stoppedAtRed = 0, crossed = 0, inside = 0, waiting = 0, peopleShown = 0, onHighway = 0, inHighvale = 0, handoffs = 0 }
 local lastNet = {}
 for k = 1, steps do
 	clock += dt
@@ -132,6 +132,15 @@ for k = 1, steps do
 		lastNet[c.uid] = c.net.name
 		if c.net.district then
 			nCity += 1
+		end
+		if c.service then
+			stats.services += 1
+			if (c.call or 0) > 0 then
+				stats.onCall += 1
+			end
+		end
+		if (c.yield or 0) > 0.5 then
+			stats.pulledOver += 1
 		end
 		if c.net.name == "meridian" and c.along == "z" and c.line == 0 and c.s < Metro.V0 then
 			stats.onHighway += 1
@@ -174,7 +183,10 @@ for k = 1, steps do
 			return a.s < b.s
 		end)
 		for q = 2, #list do
-			if list[q].s - list[q - 1].s < 9 then
+			-- (An emergency vehicle out on a call goes by the cars pulled over for it.)
+			local a, b = list[q - 1], list[q]
+			local passing = ((a.call or 0) > 0 and (b.yield or 0) > 0.5) or ((b.call or 0) > 0 and (a.yield or 0) > 0.5)
+			if list[q].s - list[q - 1].s < 9 and not passing then
 				problem(`two cars on top of each other in {key}: {math.floor(list[q - 1].s)} / {math.floor(list[q].s)}`)
 			end
 		end
@@ -225,6 +237,7 @@ end
 print(`{where}: {SECONDS} s, {#cars} cars, {#walkers} people`)
 print(`  cars in the city on average: {math.floor(stats.cityCars / math.max(1, stats.samples) * 10) / 10}`)
 print(`  car-frames waiting at a red light: {stats.stoppedAtRed}; on the highway: {stats.onHighway}; in Highvale: {stats.inHighvale}; hand-overs between nets: {stats.handoffs}`)
+print(`  service-vehicle-frames: {stats.services}, out on a call: {stats.onCall}; car-frames pulled over: {stats.pulledOver}`)
 print(`  people-frames shown: {stats.peopleShown}, waiting at a zebra: {stats.waiting}, crossing: {stats.crossed}, inside a shop: {stats.inside}`)
 for _, p in problems do
 	print("  PROBLEM " .. p)

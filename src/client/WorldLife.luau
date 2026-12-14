@@ -31,6 +31,8 @@ local RoadClear = require(Shared:WaitForChild("RoadClear")) :: any
 local CityStreets = require(Shared:WaitForChild("CityStreets"))
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Crashes = require(script.Parent:WaitForChild("Crashes"))
+local ServiceFleet = require(Shared:WaitForChild("ServiceFleet")) :: any
+local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
 
 -- Leaves for the season the models were made in (Catalog.SEASON), like the countryside's trees.
 local LEAVES: { [string]: { string } } = {
@@ -105,6 +107,16 @@ type Car = {
 	plan: number?, -- the next crossing, once it's decided what to do there
 	turn: number, -- 0: straight on there; else turning, then heading this way (+1 / -1)
 	back: number, -- seconds left easing back into its lane after a crash (client/Crashes)
+	-- The city's service vehicles (shared/ServiceFleet): only on the city streets, never got into.
+	service: boolean?,
+	-- An emergency vehicle's light bar (two Neon halves), how long it stays out on its call, when
+	-- it's next called out, and when its siren next sounds.
+	flash: { BasePart }?,
+	call: number?,
+	nextCall: number?,
+	siren: number?,
+	-- 0..1: pulled over for an emergency vehicle coming up behind.
+	yield: number?,
 }
 
 local cars: { Car } = {}
@@ -218,8 +230,9 @@ local function poseOf(c: Car): CFrame
 	local n = c.net
 	local fx, fz = if c.along == "x" then c.dir else 0, if c.along == "z" then c.dir else 0
 	-- Right of a car facing (fx, fz) is (-fz, fx).
-	local x = (if c.along == "x" then c.s else c.line) - fz * n.lane
-	local z = (if c.along == "z" then c.s else c.line) + fx * n.lane
+	local lane = n.lane + (c.yield or 0) * ServiceFleet.PULL - (if (c.call or 0) > 0 then ServiceFleet.CENTRE else 0)
+	local x = (if c.along == "x" then c.s else c.line) - fz * lane
+	local z = (if c.along == "z" then c.s else c.line) + fx * lane
 	local y = heightAt(n, x, z)
 	local pitch = 0
 	if n.height then
@@ -230,12 +243,15 @@ local function poseOf(c: Car): CFrame
 end
 
 -- A road car: the real model, painted, at the size cars are driven at. Returns it with its detail.
-local function carModel(id: string, color: string): (Model?, CarDetail.Detail?)
+local function carModel(id: string, color: string?): (Model?, CarDetail.Detail?)
 	local m = Builder.build(id)
 	if not m then
 		return nil, nil
 	end
-	Paint.apply(m, Paint.jobOf({ color = color }))
+	-- (The service vehicles come in their own livery.)
+	if color then
+		Paint.apply(m, Paint.jobOf({ color = color }))
+	end
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true
@@ -300,12 +316,160 @@ local function spawnCars(n: Net, folder: Folder)
 	end
 end
 
+-- An emergency vehicle's light bar: two Neon halves (with a glow for the night) laid over its
+-- lenses, dark until it's out on a call.
+local function lightBar(m: Model, bar: any): { BasePart }
+	local U = ServiceFleet.UNIT
+	local out = {}
+	for _, sd in { -1, 1 } do
+		local p = Instance.new("Part")
+		p.Name = "Flash"
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Material = Enum.Material.Neon
+		p.Color = Color3.fromHex(if sd < 0 then bar.left else bar.right)
+		p.Size = Vector3.new((bar.w / 2 - 0.02) * U, 0.05 * U, (bar.d + 0.012) * U)
+		p.Transparency = 1
+		p.CFrame = m:GetPivot() * CFrame.new(sd * bar.w / 4 * U, (bar.y + 0.002) * U, bar.z * U)
+		local glow = Instance.new("PointLight")
+		glow.Color = p.Color
+		glow.Range = 16
+		glow.Brightness = 2.5
+		glow.Enabled = false
+		glow.Parent = p
+		p.Parent = m
+		table.insert(out, p)
+	end
+	return out
+end
+
+-- The city's service vehicles (shared/ServiceFleet): buses, delivery trucks, police, the
+-- ambulance, the fire engine, the garbage truck or (in winter) snowplows. They wait out of sight
+-- till the camera's in a city, then drive its streets like the rest of the traffic.
+local function spawnServices(folder: Folder)
+	local meridian = netByName[CityStreets.MERIDIAN.name]
+	if not meridian then
+		return
+	end
+	local rng = Random.new(11)
+	for _, e in ServiceFleet.kinds(Catalog.SEASON, phone()) do
+		local k = e.kind
+		for i = 1, e.n do
+			local m, detail = carModel(k.model, k.color)
+			if not m or not detail then
+				continue
+			end
+			local uid = `service:{k.model}:{i}`
+			m.Name = uid
+			m:SetAttribute("Uid", uid)
+			m:SetAttribute("Model", k.model)
+			m:SetAttribute("Service", true)
+			local flash = if k.bar then lightBar(m, k.bar) else nil
+			m:PivotTo(HIDDEN)
+			m.Parent = folder
+			local cruise = rng:NextNumber(k.cruise[1], k.cruise[2])
+			local c: Car = {
+				uid = uid,
+				model = m,
+				detail = detail,
+				net = meridian,
+				along = "z",
+				line = meridian.xs[1],
+				dir = 1,
+				s = meridian.zs[1],
+				v = cruise,
+				cruise = cruise,
+				shown = nil,
+				taken = false,
+				away = false,
+				idle = rng:NextNumber(0.2, 1.5),
+				hold = nil,
+				plan = nil,
+				turn = 0,
+				back = 0,
+				service = true,
+				flash = flash,
+				nextCall = if flash then rng:NextNumber(5, ServiceFleet.CALL_EVERY[2]) else nil,
+			}
+			table.insert(cars, c)
+			byUid[uid] = c
+		end
+	end
+end
+
+-- Emergency vehicles out on calls now and then: their light bars flash, their sirens sound near the
+-- camera, and the cars ahead of them in their lane pull over to let them by.
+local callRng = Random.new()
+local function serviceStep(dt: number, eye: Vector3, now: number)
+	local onCall: { Car } = {}
+	local phase = math.floor(now * 6) % 2 == 0
+	for _, c in cars do
+		local flash = c.flash
+		if not flash then
+			continue
+		end
+		if (c.call or 0) > 0 then
+			c.call = math.max(0, (c.call :: number) - dt)
+			if c.call == 0 then
+				c.nextCall = callRng:NextNumber(ServiceFleet.CALL_EVERY[1], ServiceFleet.CALL_EVERY[2])
+			end
+		else
+			c.nextCall = (c.nextCall or ServiceFleet.CALL_EVERY[2]) - dt
+			if (c.nextCall :: number) <= 0 then
+				c.call = callRng:NextNumber(ServiceFleet.CALL_FOR[1], ServiceFleet.CALL_FOR[2])
+			end
+		end
+		local on = (c.call or 0) > 0 and c.shown ~= nil
+		local a, b = flash[1], flash[2]
+		local la, lb = on and phase, on and not phase
+		if (a.Transparency == 0) ~= la then
+			a.Transparency = if la then 0 else 1
+			(a:FindFirstChildOfClass("PointLight") :: PointLight).Enabled = la
+		end
+		if (b.Transparency == 0) ~= lb then
+			b.Transparency = if lb then 0 else 1
+			(b:FindFirstChildOfClass("PointLight") :: PointLight).Enabled = lb
+		end
+		if on then
+			table.insert(onCall, c)
+			if now >= (c.siren or 0) and (a.CFrame.Position - eye).Magnitude < ServiceFleet.SIREN_RANGE then
+				Sfx.play("arcade-siren", { at = a, volume = 0.55 })
+				c.siren = now + 1.4
+			end
+		end
+	end
+	for _, c in cars do
+		local want = 0
+		if (c.call or 0) == 0 and not c.taken then
+			for _, e in onCall do
+				if e.net == c.net and e.along == c.along and e.line == c.line and e.dir == c.dir then
+					local d = (c.s - e.s) * c.dir
+					if d > 0 and d < ServiceFleet.YIELD then
+						want = 1
+					end
+				end
+			end
+		end
+		local y = c.yield or 0
+		if want > 0 or y > 0 then
+			y += math.clamp(want - y, -dt * 0.6, dt * 1.6)
+			c.yield = if y > 1e-3 then y else nil
+		end
+	end
+end
+
 -- Puts a car on a road some way from `eye` (not on top of another): on the net nearest the camera
 -- mostly, now and then another within reach. False if no road is near enough.
 local function respawn(c: Car, eye: Vector3, rng: Random): boolean
 	local near: { Net } = {}
 	local best, bestD = nil :: Net?, math.huge
 	for _, n in nets do
+		if c.service and not n.district then
+			continue
+		end
 		local d = distanceTo(n, eye)
 		if d < n.far then
 			table.insert(near, n)
@@ -399,6 +563,10 @@ local function clearAhead(c: Car, me: Vector3?): number
 	for _, o in cars do
 		if o ~= c and not o.taken and o.net == c.net and o.along == c.along and o.line == c.line and o.dir == c.dir then
 			local d = (o.s - c.s) * c.dir
+			-- (Out on a call, it goes by the cars pulled over for it.)
+			if (c.call or 0) > 0 and (o.yield or 0) > 0.5 then
+				continue
+			end
 			if d > 0 and d < best then
 				best = d
 			end
@@ -557,7 +725,12 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 		brake = math.clamp(c.v * c.v / (2 * math.max(red - 1, 0.5)) * 1.25, 90, 220)
 	end
 	-- The speed it can go and still keep its distance: the gap grows with speed.
-	local want = math.clamp((room - GAP) / HEADWAY, 0, c.cruise)
+	local cruise = if (c.call or 0) > 0 then c.cruise * ServiceFleet.RUSH else c.cruise
+	local want = math.clamp((room - GAP) / HEADWAY, 0, cruise)
+	if (c.yield or 0) > 0 then
+		-- Pulled over for an emergency vehicle: easing down to a stop at the side.
+		want = math.min(want, c.cruise * (1 - (c.yield :: number)))
+	end
 	c.v += math.clamp(want - c.v, -brake * dt, 25 * dt)
 	local before = c.s
 	local step = c.v * dt
@@ -932,7 +1105,7 @@ end
 function WorldLife.cars(): { [string]: Model }
 	local out = {}
 	for _, c in cars do
-		if not c.taken and c.shown then
+		if not c.taken and c.shown and not c.service then
 			out[c.uid] = c.model
 		end
 	end
@@ -1037,6 +1210,7 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 	verges.Name = "Verges"
 	verges.Parent = workspace
 	spawnCars(nets[1], folder)
+	spawnServices(folder)
 	-- Rate My Town's Hall of Fame, on the hub's square.
 	local hub = world:FindFirstChild("Hub")
 	local square = hub and hub:FindFirstChild("Square")
@@ -1078,6 +1252,7 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 		end
 		local now = workspace:GetServerTimeNow()
 		wrecks = Crashes.spots()
+		serviceStep(rawDt, eye, now)
 		for _, c in cars do
 			if c.taken then
 				continue
