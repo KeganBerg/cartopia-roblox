@@ -12,6 +12,7 @@ local TrialRoutes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChil
 local Ui = require(script.Parent.Ui)
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Juice = require(script.Parent.Juice)
+local RouteGuide = require(script.Parent.RouteGuide)
 
 local Trials = {}
 
@@ -179,13 +180,13 @@ local function showTimer()
 		ZIndex = 40,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 136),
-		Size = UDim2.fromOffset(250, 92),
+		Size = UDim2.fromOffset(280, 92),
 		Parent = parent,
 	}, { radius = 16, stroke = 2.5, drop = 4, dark = 0.3, color = Ui.WHITE })
 	Ui.gradient("#24345c", "#14213d").Parent = face
 	Ui.text({ Text = `{if route.race then "🏁" else "⏱"} {string.upper(route.name)}`, TextSize = 15, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 18), TextColor3 = Color3.fromHex(route.color), Parent = face })
 	timeLabel = Ui.text({ Text = "0.00", TextSize = 40, Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 42), Stroke = 2, Shadow = 3, Parent = face })
-	cpLabel = Ui.text({ Text = "", TextSize = 14, Body = true, Weight = "heavy", Position = UDim2.fromOffset(0, 66), Size = UDim2.new(1, 0, 0, 18), TextColor3 = Color3.fromHex("#c6d7ee"), Parent = face })
+	cpLabel = Ui.text({ Text = "", TextSize = 16, Body = true, Weight = "heavy", Position = UDim2.fromOffset(8, 64), Size = UDim2.new(1, -16, 0, 20), Parent = face })
 	-- Quit: a small red X on its corner.
 	Ui.closeButton({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(32, 32), ZIndex = 41, Parent = face }, function()
 		if remote then
@@ -238,6 +239,7 @@ local function stop()
 	route, points, nextIdx, startAt, goAt, lastCount = nil, {}, 1, nil, nil, -1
 	clearRings()
 	hideTimer()
+	RouteGuide.hide()
 end
 
 -- ---------- The result card ----------
@@ -331,6 +333,12 @@ local function onEvent(e: any)
 		showTimer()
 		setCp()
 		drawRings()
+		-- Where it goes: arrows on the road, the arrow to the next ring, the map.
+		local character = player.Character
+		local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local first = points[1]
+		local from = if hrp then hrp.CFrame.Position elseif first then Vector3.new(first[1], first[2], first[3]) else Vector3.zero
+		RouteGuide.show(root(), from, points, Color3.fromHex(route.color))
 	elseif e.op == "go" then
 		startAt = e.startAt
 		goAt = nil
@@ -348,6 +356,7 @@ local function onEvent(e: any)
 			burst(p)
 		end
 		nextIdx = e.i + 1
+		RouteGuide.next(nextIdx)
 		setCp()
 		drawRings()
 		safe(function()
@@ -382,7 +391,8 @@ function Trials.active(): boolean
 	return route ~= nil
 end
 
--- (tools/emulate/trials.luau feeds events straight in, for previews.)
+-- (tools/emulate/trials.luau feeds events straight in, for previews; _step moves the guide.)
+Trials._step = RouteGuide.step
 Trials._event = onEvent
 
 function Trials.start()
@@ -404,6 +414,7 @@ function Trials.start()
 			return
 		end
 		local now = workspace:GetServerTimeNow()
+		RouteGuide.step()
 		if goAt then
 			local left = math.ceil(goAt - now)
 			if left ~= lastCount and left >= 1 and left <= 3 then
@@ -418,7 +429,7 @@ function Trials.start()
 				Ui.setText(timeLabel, if left > 3 then `GO in {left}` else "0.00")
 			end
 			if cpLabel and route.race then
-				Ui.setText(cpLabel, if left > 3 then "Wait on the grid for GO!" else "Get ready...")
+				Ui.setText(cpLabel, if left > 3 then "Follow the arrows round the Hub!" else "Get ready...")
 			end
 		elseif startAt and timeLabel then
 			Ui.setText(timeLabel, TrialRoutes.format((now - startAt) * 1000))
