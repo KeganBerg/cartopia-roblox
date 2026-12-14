@@ -19,6 +19,7 @@ local MetroEdge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local Paint = require(Shared.Models:WaitForChild("Paint")) :: any
 local Catalog = require(Shared.Models:WaitForChild("Catalog")) :: any
+local Detail = require(script.Parent:WaitForChild("Detail"))
 
 local CityProps = {}
 
@@ -26,6 +27,12 @@ local CELL = 200 -- the lookup grid
 local SLACK = 80 -- built within a prop's reach, cleared past reach + this
 local MOST = 420 -- built at once, nearest first
 local PER_TICK = 40 -- built per check (spreads the work over a few frames)
+-- Phones and low graphics settings (client/Detail): fewer at once, and each kind only out to
+-- LOW_REACH (trees still read from down the street; hydrants and meters only up close).
+local MOST_LOW = 220
+local LOW_REACH = 450
+local SMALL_LOW = 200
+local SMALL = { ["prop:hydrant"] = true, ["prop:bin"] = true, ["prop:meter"] = true, ["prop:news"] = true, ["prop:planter"] = true, ["prop:bikes"] = true, ["prop:mail"] = true }
 local CAR_SCALE = 0.8 -- the size cars are driven at (server/Drive.SCALE)
 local SOLID = { car = true, ["prop:lamp"] = true, ["prop:hydrant"] = true, ["prop:bikes"] = true, ["prop:news"] = true, ["prop:planter"] = true, ["prop:meter"] = true }
 
@@ -161,6 +168,14 @@ function CityProps.start()
 				return
 			end
 			wait = 0.35
+			local low = Detail.low()
+			local most = if low then MOST_LOW else MOST
+			local function reachOf(q: Prop): number
+				if not low then
+					return q.reach
+				end
+				return math.min(q.reach, if SMALL[q.name] then SMALL_LOW else LOW_REACH)
+			end
 			local cam = workspace.CurrentCamera
 			local character = Players.LocalPlayer.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -172,7 +187,7 @@ function CityProps.start()
 			local inCity = Metro.inside(p.X, p.Z, farthest) or MetroEdge.near(p.X, p.Z, farthest) or Downtown.inside(Landscape, p.X, p.Z, farthest)
 			for i = #built, 1, -1 do
 				local b = built[i]
-				if not inCity or (b.at - p).Magnitude > b.reach + SLACK then
+				if not inCity or (b.at - p).Magnitude > reachOf(b) + SLACK then
 					if b.model then
 						b.model:Destroy()
 						b.model = nil
@@ -191,7 +206,7 @@ function CityProps.start()
 					for _, q in grid[key(ix, iz)] or {} do
 						if not q.model then
 							local d = (q.at - p).Magnitude
-							if d < q.reach then
+							if d < reachOf(q) then
 								table.insert(want, { prop = q, d = d })
 							end
 						end
@@ -206,8 +221,27 @@ function CityProps.start()
 			end)
 			local made = 0
 			for _, w in want do
-				if #built >= MOST or made >= PER_TICK then
+				if made >= PER_TICK then
 					break
+				end
+				if #built >= most then
+					-- Full: make room by dropping the furthest one built, if it's further than this.
+					local far, fi = -1, 0
+					for i, b in built do
+						local d = (b.at - p).Magnitude
+						if d > far then
+							far, fi = d, i
+						end
+					end
+					if far <= w.d then
+						break
+					end
+					local b = built[fi]
+					if b.model then
+						b.model:Destroy()
+						b.model = nil
+					end
+					table.remove(built, fi)
 				end
 				local m = build(w.prop, pool)
 				if m then
