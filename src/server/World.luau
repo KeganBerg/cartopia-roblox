@@ -540,9 +540,11 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 			-- Sidewalks as the town's road tiles have them (the web's walk pieces: 4 studs of
 			-- paving, 0.6 over the asphalt, with a pale kerb along the road), so the spur runs on
 			-- into the town's street without a seam. Nothing to bump into: wide cars pass.
-			local walk = part(spurs, "Walk", Vector3.new(4, 1.2, length), f * CFrame.new(side * 8, 0, 0), PAVING, Enum.Material.Pavement)
+			-- Both stand on the road's top, the paving beside the kerb (not in it): sides sharing
+			-- the road's edge, or paving 0.04 inside the kerb, flickered.
+			local walk = part(spurs, "Walk", Vector3.new(3.4, 0.6, length), f * CFrame.new(side * 8.3, 0.3, 0), PAVING, Enum.Material.Pavement)
 			walk.CanCollide = false
-			local kerb = part(spurs, "Kerb", Vector3.new(0.64, 1.2, length), f * CFrame.new(side * 6.28, 0.1, 0), Color3.fromHex("#cfd8dc"))
+			local kerb = part(spurs, "Kerb", Vector3.new(0.64, 0.7, length), f * CFrame.new(side * 6.28, 0.35, 0), Color3.fromHex("#cfd8dc"))
 			kerb.CanCollide = false
 		end
 		-- Dashes down the middle, clear of the world road's edge line at the far end. Paint tops sit
