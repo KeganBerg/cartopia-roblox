@@ -8,6 +8,7 @@
 -- show function that builds it and calls done when it closes.
 
 local TweenService = game:GetService("TweenService")
+local Players = game:GetService("Players")
 
 local Ui = require(script.Parent.Parent.Ui)
 local Motion = require(script.Parent.Parent.Motion)
@@ -44,6 +45,11 @@ end
 local pump: () -> ()
 pump = function()
 	if showing or #items == 0 or not ctxRef then
+		return
+	end
+	-- Nothing pops up over the plot picker (Popups/Claim): the queue waits (looked at again every
+	-- half second) until their town is built.
+	if Players.LocalPlayer:GetAttribute("NeedsPlot") == true then
 		return
 	end
 	local g = hudGui()
