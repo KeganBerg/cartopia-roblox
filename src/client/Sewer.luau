@@ -40,11 +40,11 @@ local QUEST = "sewer"
 -- Down there it's dark: a dim green-grey murk the lamps throw warm pools into, thick fog that
 -- swallows the tunnel past a few cells. (setIndoor's exposure is in EV: below 0 is darker.)
 local INDOOR = {
-	ambient = Color3.fromHex("#222c27"),
+	ambient = Color3.fromHex("#2e3a35"),
 	brightness = 0,
-	exposure = -0.25,
-	bloom = 1.1,
-	threshold = 1.05,
+	exposure = -0.15,
+	bloom = 0.75,
+	threshold = 1.35,
 	saturation = -0.08,
 	contrast = 0.18,
 	fog = Color3.fromHex("#08100c"),

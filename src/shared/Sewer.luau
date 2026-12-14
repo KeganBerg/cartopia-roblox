@@ -475,7 +475,7 @@ local function grime(put: any, look: Look, len: number, seed: number, n: number,
 		local sd = side(100 + k)
 		-- (Between the kerb, which ends 0.9 out from the channel, and the wall.)
 		local r = 1.4 + hash(seed, 110 + k) * 1.2
-		put({ n = "Puddle", s = "Cylinder", w = 0.05, h = r * 1.4, d = r, rz = HALF_PI, ry = hash(seed, 120 + k) * 3, c = "#1b2520", m = "Glass", t = 0.3, refl = 0.3 }, sd * (C + 0.7 + H) / 2, 0.02, along(130 + k))
+		put({ n = "Puddle", s = "Cylinder", w = 0.05, h = r * 1.4, d = r, rz = HALF_PI, ry = hash(seed, 120 + k) * 3, c = "#1b2520", m = "Glass", t = 0.3, refl = 0.04 }, sd * (C + 0.7 + H) / 2, 0.02, along(130 + k))
 	end
 	-- Litter.
 	for k = 1, 2 * n do
@@ -554,8 +554,9 @@ local function tunnel(put: any, look: Look, len: number, seed: number, pipes: st
 		end
 	end
 	put({ n = "Bed", s = "Block", w = C * 2 + 0.4, h = 0.4, d = len, c = "#111a16", m = "Slate", solid = true }, 0, -2.4, 0)
-	-- Murky water: dark, barely see-through, a dull shine.
-	put({ n = "Water", s = "Block", w = C * 2, h = 0.25, d = len, c = look.water, m = "Glass", t = 0.06, refl = 0.22 }, 0, -1.15, 0)
+	-- Murky water: dark, barely see-through. (No reflectance: down here it mirrored the sky's
+	-- environment light and read as a bright beige slab in Studio, 2026-12-14.)
+	put({ n = "Water", s = "Block", w = C * 2, h = 0.25, d = len, c = shade(look.water, 0.8), m = "Glass", t = 0.06 }, 0, -1.15, 0)
 	-- Pipes run along the walls (cylinders: axis turned along the tunnel), joined with flanges;
 	-- in a chamber's half tunnel they stop short and bend up into the roof.
 	local runs: { { number } } = {}
@@ -671,6 +672,9 @@ function Sewer.cell(i: number, j: number): { Piece }
 		-- A wall lamp on most straights (pools of light with dark between), sometimes a drain grate.
 		if hash(seed, 1) < 0.65 then
 			lamp(put, look, Sewer.HALF - 2.2, 7.2, 0, hash(seed, 2) < 0.4)
+		else
+			-- No lamp: a faint cold glow from nowhere in particular, so it's dark but never black.
+			put({ n = "Fill", s = "Block", w = 0.2, h = 0.2, d = 0.2, c = "#000000", t = 1, lamp = { colour = "#7d9c92", range = 30, brightness = 0.35 } }, 0, Sewer.CROWN - 1, 0)
 		end
 		if hash(seed, 3) < 0.5 then
 			local side = if hash(seed, 4) < 0.5 then -1 else 1
