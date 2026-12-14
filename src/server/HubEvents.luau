@@ -385,6 +385,11 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 		local first = race.finished[1]
 		if first and not announced then
 			announced = true
+			-- Everyone who finished counts it for their crew as a race; the winner as a race won.
+			for i, f in race.finished do
+				QuestHooks.crewAct(f.id, "gp", i == 1)
+			end
+			QuestHooks.crewNews(first.id, "🏁", "won the Grand Prix")
 			local p = Players:GetPlayerByUserId(first.id)
 			if p then
 				setTitle(p, "race", "🏁 Grand Prix Winner")

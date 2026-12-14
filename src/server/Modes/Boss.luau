@@ -10,6 +10,11 @@
 local Boss = {}
 Boss.id = "boss"
 
+-- Crew news for a series won (server/QuestHooks; missing in tests).
+local hooksOk, QuestHooks = pcall(function(): any
+	return require((script :: any).Parent.Parent.QuestHooks)
+end)
+
 -- Each player's series: the week, wins and losses so far.
 local series: { [number]: { week: string, wins: number, losses: number } } = {}
 
@@ -128,6 +133,9 @@ function Boss.finish(self: any, s: any, p: any, won: boolean, myTime: number, _t
 		stats.bossRaces = (stats.bossRaces or 0) + 1
 		if state == "won" then
 			stats.bossWins = (stats.bossWins or 0) + 1
+			if hooksOk and QuestHooks then
+				QuestHooks.crewNews(p.userId, "👹", "beat the weekly boss")
+			end
 		end
 		useGame.setState({ stats = stats })
 	end

@@ -233,6 +233,11 @@ type Block = { i: number, j: number, u: number, v: number, park: boolean, square
 --             brick sidewalks, cast-iron lanterns with flower baskets
 --   mixed     the rest, between them: a bit of everything, as before
 Metro.MARKET = 3
+-- The streets' names, on the signs at every crossing with lights and on the bus shelters: the
+-- avenues (U_LINES, running away from the world; the middle one carries the highway in) and the
+-- streets (V_LINES, across them; Market Street is V_LINES[MARKET]).
+Metro.AVENUES = { "PIER AVE", "BEACON AVE", "LINDEN AVE", "CEDAR AVE", "WILLOW AVE", "MAPLE AVE", "CHESTNUT AVE", "WALNUT AVE", "BIRCH AVE", "MERIDIAN AVE", "OAK AVE", "ELM AVE", "ASH AVE", "SPRUCE AVE", "HAZEL AVE", "ROWAN AVE", "ASPEN AVE", "LAUREL AVE", "BAY AVE" }
+Metro.STREETS = { "FRONT ST", "MILL ST", "MARKET ST", "BANK ST", "UNION ST", "CENTRAL ST", "PARK ST", "HILL ST", "RIDGE ST", "SUMMIT ST" }
 Metro.MARKET_FROM, Metro.MARKET_TO = 4, 15 -- the blocks (by i) Market Street runs past
 local DOWNTOWN_FROM, OLD_UNDER = 300, 120
 local function districtOf(i: number, j: number, high: number): string
@@ -720,6 +725,31 @@ local function plaza(out: { Piece }, l: Lot, winter: boolean, prop: any)
 	end
 end
 
+-- Bus stops: on about a third of the blocks (parks too), one side's middle furniture slot (the
+-- fifth from the corner, between two lamps).
+local SHELTER_SLOT = 5
+local function shelterSide(b: Block): number?
+	local seed = b.i * 53 + b.j * 11
+	if b.arena then
+		return nil
+	end
+	if hash(seed, 500) < 0.36 then
+		return 1 + math.floor(hash(seed, 501) * 4)
+	end
+	return nil
+end
+-- The name of the street a block's side (1: -v, 2: +v, 3: -u, 4: +u) looks onto.
+local function streetOf(b: Block, side: number): string
+	if side == 1 then
+		return Metro.STREETS[b.j]
+	elseif side == 2 then
+		return Metro.STREETS[b.j + 1]
+	elseif side == 3 then
+		return Metro.AVENUES[b.i]
+	end
+	return Metro.AVENUES[b.i + 1]
+end
+
 -- A block's sidewalk, street furniture and (for a park) its lawn, in the block's frame.
 local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 	local out: { Piece } = {}
@@ -788,6 +818,9 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 					local du, dv = if side >= 3 then 0 else 3.2, if side <= 2 then 0 else 3.2
 					prop("prop:bin", u + du, v + dv, curb, toStreet)
 				end
+			elseif k == SHELTER_SLOT and shelterSide(b) == side then
+				-- A bus stop: the shelter, and no car parked in front of it.
+				StreetKit.shelter(out, u, v, SINK + curb, toStreet, streetOf(b, side), seed + side)
 			elseif hash(seed * 4 + side, k) < 0.3 then
 				-- A car parked at the kerb, facing the way the traffic on its side goes, with a meter.
 				local out_ = SIDEWALK - 4 - KERB + 3
@@ -892,6 +925,23 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 	return out
 end
 
+-- Manhole covers by crossing (i, j), in its frame: one in each lane-free middle stretch on to the
+-- next crossings in +u and +v (a little off the middle line, clear of the double yellow).
+local function manholesAt(i: number, j: number): { { number } }
+	local U, V = Metro.U_LINES, Metro.V_LINES
+	local out = {}
+	local h = hash(i * 31 + j, 404)
+	-- (None in the raceway's arena: its inside streets are closed.)
+	if i < #U and not Metro.closedStep(i, j, 1, 0) then
+		table.insert(out, { 70 + 120 * h, if h < 0.5 then -2.6 else 2.6 })
+	end
+	if j < #V and not Metro.closedStep(i, j, 0, 1) then
+		local g = hash(i * 31 + j, 405)
+		table.insert(out, { if g < 0.5 then -2.6 else 2.6, 70 + 120 * g })
+	end
+	return out
+end
+
 -- A crossing of street lines U[i] and V[j], in its own frame: zebras over each street leaving it,
 -- double yellow lines on to the next crossings in +u and +v, traffic lights on two corners.
 local function crossing(i: number, j: number, winter: boolean): { Piece }
@@ -930,11 +980,30 @@ local function crossing(i: number, j: number, winter: boolean): { Piece }
 			table.insert(out, { n = "Centre", s = "Block", u = off, y = lift, v = Metro.STEP / 2, w = 0.4, h = 0.2, d = run, c = yellow, lod = "near" })
 		end
 	end
-	-- (None inside the raceway's arena, where every street is closed.)
+	-- Manhole covers in the lanes on to the next crossings (Metro.manholes).
+	for _, m in manholesAt(i, j) do
+		table.insert(out, { n = "Manhole", s = "Cylinder", u = m[1], y = SINK + 0.07, v = m[2], w = 0.14, h = 3.4, d = 3.4, rz = HALF_PI, c = "#3b3d40", m = "DiamondPlate", lod = "near" })
+		table.insert(out, { n = "ManholeRim", s = "Cylinder", u = m[1], y = SINK + 0.05, v = m[2], w = 0.1, h = 3.9, d = 3.9, rz = HALF_PI, c = "#2a2c2e", m = "Metal", lod = "fine" })
+	end
+	-- (No lights inside the raceway's arena, where every street is closed.)
 	local inside = Metro.closedStep(i, j, 1, 0) and Metro.closedStep(i, j, -1, 0)
 	if i > 1 and j > 1 and i < #U and j < #V and not inside then
 		for _, c in { { -1, -1, 0 }, { 1, 1, math.pi } } do
 			local cu, cv = c[1] * (KERB + 3), c[2] * (KERB + 3)
+			-- Street-name blades on the pole, reaching in over the crossing: along u the street
+			-- (V_LINES[j]) that runs that way, along v the avenue (U_LINES[i]).
+			for k = 1, 2 do
+				local alongU = k == 1
+				local name = if alongU then Metro.STREETS[j] else Metro.AVENUES[i]
+				local reach = 4.1
+				table.insert(out, {
+					n = "StreetSign", s = "Block",
+					u = cu - (if alongU then c[1] * reach else 0), y = SINK + 11.2 + k * 0.9, v = cv - (if alongU then 0 else c[2] * reach),
+					w = if alongU then 7.4 else 0.12, h = 0.85, d = if alongU then 0.12 else 7.4,
+					ry = if alongU then 0 else HALF_PI, c = "#1d6b3c", m = "SmoothPlastic", lod = "near",
+					text = name, both = true, font = "Oswald", tc = "#ffffff", ts = "none", pad = 0.1,
+				})
+			end
 			table.insert(out, { n = "LightPole", s = "Cylinder", u = cu, y = SINK + 7, v = cv, w = 14, h = 0.8, d = 0.8, rz = HALF_PI, c = "#263238", m = "Metal", lod = "near", solid = true })
 			table.insert(out, { n = "LightBox", s = "Block", u = cu, y = SINK + 15.5, v = cv, w = 1.6, h = 4.2, d = 1.6, ry = c[3], c = "#212121", lod = "near" })
 			-- Unlit lenses: client/CityLife lights the one each way's traffic is shown.
@@ -942,6 +1011,53 @@ local function crossing(i: number, j: number, winter: boolean): { Piece }
 				for _, turn in { 0, HALF_PI } do
 					table.insert(out, { n = "Signal", s = "Cylinder", u = cu, y = SINK + l[1] :: number, v = cv, w = 1.8, h = 1.1, d = 1.1, ry = turn, c = l[2], m = "Glass", lod = "near" })
 				end
+			end
+		end
+	end
+	return out
+end
+
+-- Every bus stop, for the buses (world space): { x, z (the shelter's middle on the furniture
+-- line), y (the sidewalk's top), yaw (the way out to the street), stopX, stopZ (where a bus pulls
+-- in: the parking strip, 11 from the street's middle), street (its name) }.
+function Metro.shelters(): { { [string]: any } }
+	local out = {}
+	local half = Metro.STEP / 2
+	local edge = half - SIDEWALK + 4
+	local s = -edge + 14 + (SHELTER_SLOT - 1) * 28
+	for _, b in blocks() do
+		local side = shelterSide(b)
+		if not side then
+			continue
+		end
+		local u, v, fu, fv
+		if side == 1 then
+			u, v, fu, fv = s, -edge, 0, -1
+		elseif side == 2 then
+			u, v, fu, fv = s, edge, 0, 1
+		elseif side == 3 then
+			u, v, fu, fv = -edge, s, -1, 0
+		else
+			u, v, fu, fv = edge, s, 1, 0
+		end
+		local x, z = Metro.toWorld(b.u + u, b.v + v)
+		local out_ = half - 11 - edge
+		local sx, sz = Metro.toWorld(b.u + u + fu * out_, b.v + v + fv * out_)
+		local turn = if side == 1 then 0 elseif side == 2 then math.pi elseif side == 3 then HALF_PI else -HALF_PI
+		table.insert(out, { x = x, z = z, y = Metro.Y + 0.4, yaw = Metro.YAW + turn, stopX = sx, stopZ = sz, street = streetOf(b, side) })
+	end
+	return out
+end
+
+-- Every manhole cover in the city's streets, in world space: { x, y (the street's top), z }.
+function Metro.manholes(): { { number } }
+	local out = {}
+	local U, V = Metro.U_LINES, Metro.V_LINES
+	for i = 1, #U do
+		for j = 1, #V do
+			for _, m in manholesAt(i, j) do
+				local x, z = Metro.toWorld(U[i] + m[1], V[j] + m[2])
+				table.insert(out, { x, Metro.Y, z })
 			end
 		end
 	end

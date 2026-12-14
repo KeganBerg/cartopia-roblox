@@ -306,6 +306,8 @@ function Stunts.attach(self: Stunts, remotes: Instance, park: Instance?, inPark:
 		-- A big run counts for the world quests (shared/WorldQuests).
 		if ok >= WorldQuests.BIG_STUNT then
 			QuestHooks.count(player.UserId, "bigStunts", 1)
+			-- ...and for the player's crew, as a race.
+			QuestHooks.crewAct(player.UserId, "stunt")
 		end
 		local best, beat = self:submit(player.UserId, player.DisplayName, ok)
 		player:SetAttribute("StuntBest", best)

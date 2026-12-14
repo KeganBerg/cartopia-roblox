@@ -17,6 +17,9 @@ local Quests = (
 		else (require :: any)("../shared/SideQuests")
 ) :: any
 
+-- Crew credit for a finished quest (server/QuestHooks; does nothing in tests).
+local QuestHooks = (if roblox then require(script.Parent.QuestHooks) else (require :: any)("./QuestHooks")) :: any
+
 local warn: (...any) -> () = (warn :: any) or print
 
 local SideQuests = {}
@@ -130,6 +133,9 @@ function SideQuests.touch(self: SideQuests, userId: number, x: number, z: number
 				p[c.id] = before
 				continue
 			end
+			-- A side quest done counts for the player's crew as a race.
+			QuestHooks.crewAct(userId, "side")
+			QuestHooks.crewNews(userId, "🗺️", "finished a side quest")
 		else
 			p[c.id] = c.step
 		end
