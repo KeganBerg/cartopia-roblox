@@ -17,8 +17,10 @@ CarFeel.BRAKE = 75 -- braking
 CarFeel.COAST = 9 -- slowing with nothing pressed
 CarFeel.OVER = 22 -- slowing back to the top speed after a boost ends
 CarFeel.WHEELBASE = 16
-CarFeel.STEER_SLOW = math.rad(38) -- front wheels' drawn lock when slow...
-CarFeel.STEER_FAST = math.rad(9) -- ...and at top speed (only how the wheels look)
+-- Front wheels' drawn lock when slow, and at top speed (only how the wheels look). Kept inside
+-- the arches: shared/Models/Wheels caps every drawn turn at Wheels.MAX_LOCK (12 degrees).
+CarFeel.STEER_SLOW = math.rad(12)
+CarFeel.STEER_FAST = math.rad(4)
 CarFeel.STEER_IN = 5.5 -- how fast the wheel turns in (lock fractions a second; full in ~0.18 s)
 CarFeel.STEER_OUT = 8 -- and back to straight when let go, or flicked the other way
 -- How fast the car swings round at full lock (arcade, snappy): slow, it turns round a tight
