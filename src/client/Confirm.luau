@@ -29,12 +29,14 @@ export type Opts = {
 	onOk: () -> (),
 	onCancel: (() -> ())?,
 	z: number?,
+	-- Always asked, with no "Don't ask again" box (selling many cars at once).
+	always: boolean?,
 }
 
 -- Runs onOk at once when the player turned the question off; otherwise opens the card over
 -- `parent` and returns it.
 function Confirm.ask(parent: Instance, o: Opts): Instance?
-	if Confirm.prefs[o.pref] == false then
+	if Confirm.prefs[o.pref] == false and not o.always then
 		o.onOk()
 		return nil
 	end
@@ -51,7 +53,7 @@ function Confirm.ask(parent: Instance, o: Opts): Instance?
 	modal = Ui.new("TextButton", { Name = "Confirm", Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#080c1e"), BackgroundTransparency = 0.28, BorderSizePixel = 0, ZIndex = z, Parent = parent })
 	modal.Activated:Connect(close)
 	local bodyH = if o.body then (o.bodyHeight or 56) + 12 else 0
-	local h = 53 + bodyH + 44 + 72
+	local h = 53 + bodyH + (if o.always then 0 else 44) + 72
 	-- The card, with the web's solid 6px drop under it.
 	local drop = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 3), Size = UDim2.fromOffset(W, h), BackgroundColor3 = LINE, ZIndex = z, Parent = modal }, {
 		Ui.new("UISizeConstraint", { MaxSize = Vector2.new(W, h) }),
@@ -84,7 +86,7 @@ function Confirm.ask(parent: Instance, o: Opts): Instance?
 	end
 
 	-- "Don't ask again": a big tick box, easy to hit on a phone.
-	local row = Ui.new("TextButton", { Name = "DontAsk", Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(14, y + 10), Size = UDim2.new(1, -28, 0, 34), BackgroundTransparency = 1, ZIndex = z, Parent = card })
+	local row = Ui.new("TextButton", { Name = "DontAsk", Visible = not o.always, Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(14, y + 10), Size = UDim2.new(1, -28, 0, 34), BackgroundTransparency = 1, ZIndex = z, Parent = card })
 	local tick = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 2, 0.5, 0), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = Ui.WHITE, ZIndex = z, Parent = row }, {
 		Ui.corner(8),
 		Ui.stroke(2.5, LINE),
@@ -97,7 +99,9 @@ function Confirm.ask(parent: Instance, o: Opts): Instance?
 		mark.Visible = stop
 		tickGrad.Parent = if stop then tick else nil
 	end)
-	y += 44
+	if not o.always then
+		y += 44
+	end
 
 	-- Cancel, and the step itself in red.
 	local acts = Ui.new("Frame", { Position = UDim2.fromOffset(14, y + 12), Size = UDim2.new(1, -28, 0, 46), BackgroundTransparency = 1, ZIndex = z, Parent = card }, {
