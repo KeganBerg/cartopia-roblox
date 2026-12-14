@@ -7,7 +7,8 @@
 -- Loaded on join into the player's SoundPrefs and UiPrefs attributes (JSON) for their client;
 -- the client sends changes on the Prefs remote (the sound settings, or { ui = ... }), and they're
 -- written when the player leaves.
--- - the cities they've found (Places with a Warp row: Meridian City, Downtown Highvale): kept by
+-- - the places they've found (Meridian City, Downtown Highvale, and the secrets once they've been
+--   inside: the sewer and the ice cave; shared/Places.FINDABLE): kept by
 --   the server only (Prefs.markFound, from Prefs.watchFound), never changed by the client, and
 --   shown to their client in the FoundPlaces attribute (a JSON list). The Warp menu offers a city
 --   only once it's found (Kegan, 2026-12-14).
@@ -18,8 +19,8 @@ Prefs.hasFound = function(_player: Player, _id: string): boolean
 	return false
 end
 
--- The places that can be found (their Warp rows wait until then).
-Prefs.FINDABLE = { meridian = true, highvale = true }
+-- The places that can be found (their Warp rows wait until then; shared/Places.FINDABLE).
+Prefs.FINDABLE = { meridian = true, highvale = true, sewer = true, icecave = true }
 local function cleanFound(raw: any): { string }
 	local out = {}
 	if type(raw) == "table" then
@@ -178,9 +179,9 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 end
 
 -- A place is found once the player has been inside it (as its arrival title shows, client/
--- PlaceBanner): checked every second for everyone with a character. inside(id, x, z) is
--- shared/Places.inside.
-function Prefs.watchFound(players: Players, inside: (string, number, number) -> boolean)
+-- PlaceBanner): checked every second for everyone with a character. inside(id, x, y, z) is
+-- shared/Places.entered.
+function Prefs.watchFound(players: Players, inside: (string, number, number, number) -> boolean)
 	task.spawn(function()
 		while true do
 			task.wait(1)
@@ -190,7 +191,7 @@ function Prefs.watchFound(players: Players, inside: (string, number, number) -> 
 				if root and Prefs.markFound then
 					local at = root.Position
 					for id in Prefs.FINDABLE do
-						if not Prefs.hasFound(player, id) and inside(id, at.X, at.Z) then
+						if not Prefs.hasFound(player, id) and inside(id, at.X, at.Y, at.Z) then
 							Prefs.markFound(player, id)
 						end
 					end

@@ -88,6 +88,15 @@ local function setTop(g: GuiObject, y: number)
 	Motion.place(g, UDim2.new(0.5, 0, 0, y + g.AnchorPoint.Y * g.Size.Y.Offset))
 end
 
+-- Down in the sewer (client/Sewer sets it): the Grand Prix banner hides till you're back up.
+RacewayHud.underground = false
+function RacewayHud.setUnderground(on: boolean)
+	if RacewayHud.underground ~= on then
+		RacewayHud.underground = on
+		RacewayHud.layout()
+	end
+end
+
 function RacewayHud.layout()
 	local r = root()
 	if not r then
@@ -96,7 +105,7 @@ function RacewayHud.layout()
 	local y = BANNER_Y
 	local stackBottom = 0
 	local qy = QUEST_Y
-	for _, name in { "SideQuestBanner", "SideQuestTracker" } do
+	for _, name in { "RatJoeBar", "SideQuestBanner", "SideQuestTracker" } do
 		local q = r:FindFirstChild(name) :: GuiObject?
 		if q and q:IsA("GuiObject") then
 			setTop(q, qy)
@@ -112,7 +121,11 @@ function RacewayHud.layout()
 	local flashY = FLASH_Y
 	for _, name in { "RaceHint", "RacewayGo" } do
 		local b = r:FindFirstChild(name) :: GuiObject?
-		if b and b:IsA("GuiObject") then
+		-- (Down in the sewer under Meridian, the Grand Prix banner keeps out of the way.)
+		if b and b:IsA("GuiObject") and name == "RaceHint" then
+			b.Visible = not RacewayHud.underground
+		end
+		if b and b:IsA("GuiObject") and b.Visible then
 			setTop(b, y)
 			y = bottomOf(b) + GAP + LIFT
 			flashY = math.max(flashY, bottomOf(b) + GAP)

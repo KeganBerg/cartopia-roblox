@@ -247,4 +247,95 @@ function StreetKit.festoon(out: { Piece }, u0: number, v0: number, u1: number, v
 	end
 end
 
+-- A city fountain (Meridian's plazas and parks, Highvale Square): an eight-sided granite pool on a
+-- low step, panelled sides under a pale coping, a pedestal carrying two cream bowls. Warm seasons:
+-- sheets of water fall from each bowl into the one below, a jet sprays from the finial and the pool
+-- splashes (client/Farmland's spray). Winter: the pool and bowls frozen smooth (plain glossy ice,
+-- no texture to show seams), snow on the coping and bowls, icicles under the bowls' rims.
+-- (u, v): its middle, y the ground's top, r the pool's outer reach (to a side's middle). far: its
+-- step and walls also drawn from afar (a park's, a square's middle piece).
+local TAN8 = math.tan(math.pi / 8)
+function StreetKit.fountain(out: { Piece }, u: number, v: number, y: number, r: number, winter: boolean, far: boolean?)
+	local function put(p: Piece)
+		p.lod = p.lod or "near"
+		table.insert(out, p)
+	end
+	-- A solid octagon (four bars across it, crossing; each a little higher, so none fight).
+	local function octagon(n: string, a: number, h: number, top: number, c: string, m: string, lod: string?, t: number?, solid: boolean?)
+		for k = 0, 3 do
+			put({ n = n, s = "Block", u = u, y = top - h / 2 + k * 0.01, v = v, w = a * 2, h = h, d = a * 2 * TAN8, ry = k * math.pi / 4, c = c, m = m, lod = lod, t = t, solid = solid })
+		end
+	end
+	-- An eight-sided ring of bars: a to the bars' middles, each th thick.
+	local function ring(n: string, a: number, th: number, h: number, top: number, c: string, m: string, lod: string?, solid: boolean?)
+		for k = 0, 7 do
+			local ang = k * math.pi / 4
+			put({ n = n, s = "Block", u = u + math.sin(ang) * a, y = top - h / 2, v = v + math.cos(ang) * a, w = 2 * (a + th / 2) * TAN8 + 0.02, h = h, d = th, ry = ang, c = c, m = m, lod = lod, solid = solid })
+		end
+	end
+	local k = r / 11 -- (sizes below for a pool of 11)
+	local granite, coping, cream, bronze = "#b5afa5", "#ddd6c9", "#ece4d4", "#a9834f"
+	local water = if winter then "#d4ebf6" else "#3a93c6"
+	local fall = "#bfe9ff"
+	local snow = "#f3f7f9"
+	local wallLod = if far then "both" else "near"
+	-- The step and the pool's sides.
+	local step = y + 0.5
+	octagon("FountainStep", r + 1.4, 0.5, step, "#8f8a82", "Granite", wallLod, nil, true)
+	local wall = 2.4
+	local top = step + wall
+	ring("FountainWall", r - 0.6, 1.2, wall, top, granite, "Granite", wallLod, true)
+	ring("FountainCoping", r - 0.55, 1.9, 0.4, top + 0.4, coping, "Marble", "near", true)
+	-- A sunk panel on each side, close up.
+	ring("FountainPanel", r + 0.02, 0.1, wall - 0.9, top - 0.45, "#a39d93", "Granite", "fine")
+	if winter then
+		ring("FountainSnow", r - 0.55, 1.7, 0.22, top + 0.62, snow, "SmoothPlastic", "fine")
+	end
+	-- The water (or ice): a smooth top a little under the coping.
+	local surface = top - 0.45
+	octagon("FountainWater", r - 1.1, 0.3, surface, water, "Glass", "near")
+	-- The pedestal: an eight-sided plinth in the pool, a column with bronze bands.
+	octagon("FountainPlinth", 1.5 * k, surface + 0.7 - step, surface + 0.7, granite, "Granite", "near", nil, true)
+	local b1 = surface + 5 * k -- the lower bowl's rim
+	local b2 = b1 + 3.6 * k -- the upper bowl's rim
+	local function drum(n: string, d: number, h: number, at: number, c: string, lod: string?, t: number?, m: string?)
+		put({ n = n, s = "Cylinder", u = u, y = at, v = v, w = h, h = d, d = d, rz = HALF_PI, c = c, m = m or "SmoothPlastic", lod = lod, t = t })
+	end
+	drum("FountainColumn", 1.5 * k, b1 - surface, (b1 + surface) / 2 - 0.4, cream)
+	drum("FountainBand", 1.5 * k + 0.3, 0.3, surface + 1.2, bronze, "fine")
+	drum("FountainBand", 1.5 * k + 0.3, 0.3, b1 - 2.6 * k, bronze, "fine")
+	-- A bowl: a foot, its curved underside in two drums, the rim, a bronze lip, its water or ice.
+	local function bowl(d: number, rim: number, icicles: number)
+		drum("FountainBowl", d * 0.36, 0.5, rim - 1.5, cream)
+		drum("FountainBowl", d * 0.66, 0.6, rim - 0.95, cream)
+		drum("FountainBowl", d, 0.7, rim - 0.35, cream)
+		drum("FountainLip", d + 0.3, 0.22, rim - 0.12, bronze, "fine")
+		drum("FountainBowlWater", d - 0.8, 0.1, rim + 0.03, water, "near", nil, "Glass")
+		if winter then
+			drum("FountainBowlSnow", d * 0.5, 0.25, rim + 0.15, snow, "fine")
+			for q = 0, icicles - 1 do
+				local a = (q + 0.5) * math.pi * 2 / icicles
+				local len = 0.7 + 0.8 * ((q * 7) % 5) / 4
+				put({ n = "Icicle", s = "Cylinder", u = u + math.cos(a) * (d / 2 - 0.15), y = rim - 0.7 - len / 2, v = v + math.sin(a) * (d / 2 - 0.15), w = len, h = 0.22, d = 0.22, rz = HALF_PI, c = "#e3f4fb", m = "Glass", t = 0.2, lod = "fine" })
+			end
+		end
+	end
+	local d1, d2 = 7 * k, 3.8 * k
+	bowl(d1, b1, 12)
+	drum("FountainColumn", 0.9 * k, b2 - b1, (b1 + b2) / 2, cream)
+	bowl(d2, b2, 8)
+	-- The finial: a stem and a ball, the jet coming out of its top.
+	drum("FountainStem", 0.5 * k, 0.9 * k, b2 + 0.45 * k, bronze)
+	local jet = { rate = math.floor(10 + 6 * k), speed = 9 + 4 * k, life = 1.1, spread = 7, size = 0.5 + 0.35 * k }
+	put({ n = "FountainFinial", s = "Ball", u = u, y = b2 + 1.1 * k, v = v, w = 0.9 * k, h = 0.9 * k, d = 0.9 * k, c = bronze, m = "Metal", spray = if winter then nil else jet })
+	if not winter then
+		-- Sheets of water off each bowl's rim, into the bowl or pool below, and splashes there.
+		drum("FountainSheet", d1 + 0.25, b1 - 0.5 - surface, (b1 - 0.5 + surface) / 2, fall, "near", 0.72)
+		drum("FountainSheet", d2 + 0.25, b2 - 0.5 - b1, (b2 - 0.5 + b1) / 2, fall, "near", 0.72)
+		drum("FountainFoam", d1 + 1.2, 0.08, surface + 0.05, "#e9f8ff", "near", 0.35)
+		put({ n = "FountainSplash", s = "Ball", u = u + d1 / 2, y = surface, v = v, w = 0.4, h = 0.4, d = 0.4, c = fall, t = 1, spray = { rate = math.floor(8 + 4 * k), speed = 4, life = 0.6, spread = 70, size = 0.6 + 0.3 * k } })
+		put({ n = "FountainSplash", s = "Ball", u = u - d1 / 2, y = surface, v = v, w = 0.4, h = 0.4, d = 0.4, c = fall, t = 1, spray = { rate = math.floor(8 + 4 * k), speed = 4, life = 0.6, spread = 70, size = 0.6 + 0.3 * k } })
+	end
+end
+
 return StreetKit

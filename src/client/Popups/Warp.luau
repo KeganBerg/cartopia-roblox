@@ -45,10 +45,11 @@ local function places(): any
 	return Places or nil
 end
 
--- Whether this player has found a city (Meridian City, Downtown Highvale) by road: the server
+-- Whether this player has found a city (Meridian City, Downtown Highvale) by road, or been inside a
+-- secret (the sewer, the ice cave): the server
 -- keeps the list (server/Prefs) in the FoundPlaces attribute. Other places are always open.
 local function found(id: string): boolean
-	if id ~= "meridian" and id ~= "highvale" then
+	if id ~= "meridian" and id ~= "highvale" and id ~= "sewer" and id ~= "icecave" then
 		return true
 	end
 	local raw = game:GetService("Players").LocalPlayer:GetAttribute("FoundPlaces")
@@ -266,6 +267,15 @@ function Warp.start(ctx: any)
 				if TownCamera.isWalking() then
 					-- Already walking or driving: just there now (the server took them out of the car).
 				else
+					TownCamera.setWalking(true, true)
+				end
+			end
+		elseif type(to) == "string" and string.sub(to, 1, 7) == "secret:" then
+			-- On foot by a secret's way in, with Roblox's own walking camera and controls.
+			ok = Remote.social("secret", string.sub(to, 8))
+			if ok then
+				ctx.setVisit(nil)
+				if not TownCamera.isWalking() then
 					TownCamera.setWalking(true, true)
 				end
 			end
@@ -550,6 +560,14 @@ function Warp.start(ctx: any)
 				if p.warp and found(p.id) then
 					row(list, nextOrder(), { name = p.name, line = p.sub, icon = p.icon, onGo = function()
 						go(`place:{p.id}`, p.name)
+					end })
+				end
+			end
+			-- The secrets they've been inside: back to the way in, on foot.
+			for _, sec in P.SECRETS or {} do
+				if found(sec.id) then
+					row(list, nextOrder(), { name = sec.name, line = sec.sub, icon = sec.icon, onGo = function()
+						go(`secret:{sec.id}`, sec.name)
 					end })
 				end
 			end

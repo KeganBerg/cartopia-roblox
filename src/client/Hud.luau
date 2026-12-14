@@ -371,7 +371,11 @@ function Hud.start()
 	-- Held, the speedometer says what it is (client/TapTip); the line follows the XP.
 	TapTip.hold(speedo, "Menu")
 	-- Where collected rewards fly to (Fly.from): the counters, and the XP box for XP.
-	local flyTo: { [string]: GuiObject } = { coins = coins.Parent :: GuiObject, bucks = gems.Parent :: GuiObject, parts = parts.Parent :: GuiObject, xp = xpBox }
+	-- (Each lands on its counter's own icon, not the middle of the pill.)
+	local function iconOf(value: TextLabel): GuiObject
+		return ((value.Parent :: Instance):FindFirstChild("Icon") or value.Parent) :: GuiObject
+	end
+	local flyTo: { [string]: GuiObject } = { coins = iconOf(coins), bucks = iconOf(gems), parts = iconOf(parts), xp = xpBox }
 	local juicePills = {
 		coins = { pill = (coins.Parent :: any).Parent :: GuiObject, label = coins :: GuiObject },
 		bucks = { pill = (gems.Parent :: any).Parent :: GuiObject, label = gems :: GuiObject },

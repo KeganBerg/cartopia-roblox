@@ -183,4 +183,14 @@ return function(test)
 		assert(math.abs(RatJoe.lob(0, 1)) < 1e-6 and RatJoe.lob(0.5, 1) > 0, "lob arc")
 		assert(#Sewer.pads() == 6, "six bomb pads")
 	end)
+	test("cistern sits well under the maze: its roof clears the channel beds, maze level isn't the arena", function()
+		local roof = Sewer.ARENA_Y + Sewer.ARENA_H + 2
+		assert(roof < Sewer.FLOOR - 6, `arena roof {roof} too close to the maze floor {Sewer.FLOOR}`)
+		local a = Sewer.ARENA
+		for _, dy in { 0, -2.4, -3, -5 } do
+			assert(not Sewer.inArena(a.x, Sewer.FLOOR + dy, a.z), `maze level {dy} counts as the arena`)
+		end
+		assert(Sewer.inArena(a.x, Sewer.ARENA_Y + 3, a.z), "arena floor not in the arena")
+		assert(Sewer.inside(a.x, Sewer.ARENA_Y + 3, a.z), "arena floor not inside the sewer")
+	end)
 end

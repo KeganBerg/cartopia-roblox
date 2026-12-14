@@ -37,7 +37,7 @@ Sewer.SPRING = 3 -- where the arched roof starts, over the walkway
 Sewer.CROWN = Sewer.SPRING + Sewer.HALF -- the roof's top inside
 Sewer.CHANNEL = 2.2 -- the water channel, middle to kerb
 Sewer.ARENA_R = 110 -- Joe's Cistern's radius
-Sewer.ARENA_Y = Sewer.FLOOR - 44 -- its floor
+Sewer.ARENA_Y = Sewer.FLOOR - 56 -- its floor (its ceiling stays under the maze's floors: they once met, and you fell through)
 Sewer.ARENA_H = 46 -- its height
 Sewer.HEART = { 4, 6 } -- the heart's cells (each way): the lift room
 
