@@ -361,6 +361,10 @@ local function begin()
 			end
 		end
 	end)
+	-- Respawning ends it (the camera and HUD come back).
+	table.insert(conns, me.CharacterRemoving:Connect(function()
+		task.defer(stop)
+	end))
 	-- Keep the camera there (other camera scripts let go of a Scriptable camera).
 	table.insert(conns, RunService.RenderStepped:Connect(function()
 		if cam.CameraType ~= Enum.CameraType.Scriptable then
@@ -382,10 +386,17 @@ local function begin()
 	sg.Parent = (me :: any).PlayerGui
 	gui = sg
 	local phone = Detail.phone()
-	local scale = Ui.new("UIScale", { Scale = if phone then 0.62 else 1, Parent = sg })
-	local _ = scale
+	-- Everything is laid out for a 640-tall, 1100-wide screen (top rows end at 356, the cards
+	-- take the bottom 266): smaller screens scale it all down so nothing meets.
+	local scale = Ui.new("UIScale", { Scale = 1, Parent = sg })
+	local function fit()
+		local vp = cam.ViewportSize
+		scale.Scale = math.clamp(math.min(vp.Y / 640, vp.X / 1100, if phone then 0.62 else 1), 0.4, 1)
+	end
+	fit()
+	table.insert(conns, cam:GetPropertyChangedSignal("ViewportSize"):Connect(fit))
 	Ui.text({ Name = "Title", Text = "FURNISH", TextSize = 44, Stroke = 3.5, Shadow = 4, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Size = UDim2.fromOffset(400, 56), Parent = sg })
-	local note = Ui.text({ Name = "Note", Text = "", TextSize = 24, Stroke = 2.5, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 72), Size = UDim2.fromOffset(700, 32), Visible = false, Parent = sg })
+	local note = Ui.text({ Name = "Note", Text = "", TextSize = 24, Stroke = 2.5, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 72), Size = UDim2.fromOffset(560, 32), Visible = false, Parent = sg })
 	local noteN = 0
 	say = function(text: string)
 		noteN += 1
@@ -405,17 +416,19 @@ local function begin()
 		stop()
 	end, { text = "DONE", textSize = 34, textStroke = 3 })
 	-- The tools down the left.
-	local tools = Ui.new("Frame", { Name = "Tools", BackgroundTransparency = 1, Position = UDim2.fromOffset(20, 140), Size = UDim2.fromOffset(96, 520), Parent = sg }, {
-		Ui.new("UIListLayout", { Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
+	-- (A row across the top left, so it stays clear of the item cards along the bottom even on a
+	-- short phone screen: 140..236, paint 248..356, cards from 266 up off the bottom.)
+	local tools = Ui.new("Frame", { Name = "Tools", BackgroundTransparency = 1, Position = UDim2.fromOffset(20, 140), Size = UDim2.fromOffset(5 * 96 + 4 * 12, 96), Parent = sg }, {
+		Ui.new("UIListLayout", { Padding = UDim.new(0, 12), FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	local paintRow = Ui.new("Frame", { Name = "Paint", Visible = false, BackgroundColor3 = Ui.WHITE, Position = UDim2.fromOffset(130, 330), Size = UDim2.fromOffset(7 * 46 + 16, 2 * 46 + 16), Parent = sg }, {
+	local paintRow = Ui.new("Frame", { Name = "Paint", Visible = false, BackgroundColor3 = Ui.WHITE, Position = UDim2.fromOffset(20, 248), Size = UDim2.fromOffset(7 * 46 + 16, 2 * 46 + 16), Parent = sg }, {
 		Ui.corner(16),
 		Ui.stroke(3, Ui.LINE),
 		Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(40, 40), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingTop = UDim.new(0, 8) }),
 	})
 	-- What's picked: a little label over the tools.
-	local pickedLabel = Ui.text({ Name = "Picked", Text = "", TextSize = 22, Stroke = 2.5, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(20, 96), Size = UDim2.fromOffset(500, 34), Parent = sg })
+	local pickedLabel = Ui.text({ Name = "Picked", Text = "", TextSize = 22, Stroke = 2.5, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(20, 104), Size = UDim2.fromOffset(500, 32), Parent = sg })
 
 	local function place()
 		local p = placing

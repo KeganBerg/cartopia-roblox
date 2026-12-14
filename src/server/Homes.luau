@@ -51,6 +51,7 @@ function HomesServer.new(deps: Deps)
 		raw = {} :: { [number]: any },
 		flatOf = {} :: { [number]: string },
 		taken = {} :: { [string]: number },
+		soon = {} :: { [number]: boolean },
 		towers = nil :: any,
 		live = nil :: Folder?,
 		now = deps.now or os.time,
@@ -373,10 +374,15 @@ function HomesServer.handle(self: any, player: Player, op: any, a: any, b: any):
 			return nil, "Put it away first"
 		end
 		local back = Homes.sellValue(a)
-		self.deps.towns:_with(userId, function(st)
+		-- Paid first; the item only goes once the coins are theirs.
+		local paid = self.deps.towns:_with(userId, function(st)
 			self.deps.store.useGame.setState({ coins = (st.coins or 0) + back.coins, bucks = (st.bucks or 0) + back.gems })
 			st.toast(`🛋️ {it.name} sold: +{if back.gems > 0 then `💎 {back.gems}` else `💰 {commas(back.coins)}`}`)
+			return true
 		end)
+		if paid ~= true then
+			return nil, "Try again"
+		end
 		s.items[a] -= 1
 		if s.items[a] <= 0 then
 			s.items[a] = nil
@@ -460,12 +466,34 @@ function HomesServer.handle(self: any, player: Player, op: any, a: any, b: any):
 	if changed then
 		self:show(player)
 		self.deps.push(player)
-		task.spawn(self.deps.save, player)
+		if op == "rent" or op == "buy" or op == "buyItem" or op == "sell" or op == "moveIn" then
+			-- Coins or gems changed hands: written now.
+			task.spawn(self.deps.save, player)
+		else
+			self:saveSoon(player)
+		end
 	end
 	if result == true then
 		return self:view(userId), nil
 	end
 	return { index = result, view = self:view(userId) }, nil
+end
+
+-- Furnishing is many small moves: one write a little later for all of them (the DataStore takes
+-- only so many writes a minute), not one per move. Leaving or the autosave writes it too.
+HomesServer.SAVE_AFTER = 20
+function HomesServer.saveSoon(self: any, player: Player)
+	local userId = player.UserId
+	if self.soon[userId] then
+		return
+	end
+	self.soon[userId] = true
+	task.delay(HomesServer.SAVE_AFTER, function()
+		self.soon[userId] = nil
+		if player.Parent and self.states[userId] then
+			self.deps.save(player)
+		end
+	end)
 end
 
 -- ---- Start --------------------------------------------------------------------------------------
@@ -478,7 +506,22 @@ function HomesServer.start(self: any)
 	local remote = Instance.new("RemoteFunction")
 	remote.Name = "Homes"
 	remote.Parent = self.deps.remotes
+	-- At most a few asks a second each (a held key or a script can't flood it).
+	local calls: { [Player]: { at: number, n: number } } = {}
+	Players.PlayerRemoving:Connect(function(p)
+		calls[p] = nil
+	end)
 	remote.OnServerInvoke = function(player: Player, op: any, a: any, b: any)
+		local t = os.clock()
+		local c = calls[player]
+		if not c or t - c.at > 1 then
+			c = { at = t, n = 0 }
+			calls[player] = c
+		end
+		c.n += 1
+		if c.n > 8 then
+			return nil, "Slow down"
+		end
 		local ok, res, why = pcall(self.handle, self, player, op, a, b)
 		if not ok then
 			warn(`[Cartopia] homes {op}: {res}`)

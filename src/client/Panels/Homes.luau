@@ -19,8 +19,11 @@ HomesPanel.id = "homes"
 local CHIPS = {
 	loft = { "🏪 Over the shops", "🛏️ 1 room", "🪟 Small balcony", "📦 40 items" },
 	apartment = { "🏙️ High in a tower", "🛏️ 3 rooms", "🌇 Big balcony", "📦 90 items" },
-	penthouse = { "👑 Top floor", "🛏️ Whole floor", "🛁 Roof terrace + hot tub", "📦 160 items" },
+	penthouse = { "👑 Top floor", "🛁 Hot tub", "🌇 Roof terrace", "📦 160 items" },
 }
+-- Card rows: chip rows (two of 28 + a gap) and each button.
+local CHIPS_H = 62
+local BUTTON_H = 54
 local TITLES = { loft = "SHOP LOFT", apartment = "CITY APARTMENT", penthouse = "SKY PENTHOUSE" }
 local DOOR = { open = "🚪 OPEN TO ALL", friends = "👥 FRIENDS ONLY", locked = "🔒 LOCKED" }
 local NEXT_DOOR = { open = "friends", friends = "locked", locked = "open" }
@@ -167,16 +170,23 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 			Ui.text({ Text = `LVL {t.level}`, TextSize = 20, Size = UDim2.fromScale(1, 1), Parent = lvl })
 			Ui.text({ Name = "Title", Text = TITLES[id], TextSize = 30, Stroke = 3, Shadow = 3, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -16, 0, 40), Parent = pic })
 			-- What it has.
-			local chips = Ui.new("Frame", { Name = "Chips", BackgroundTransparency = 1, Position = UDim2.new(0, 12, 0.46, 10), Size = UDim2.new(1, -24, 0, 90), Parent = card }, {
-				Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Wraps = true, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+			-- (Two rows of two, laid out by hand so they never run off the card.)
+			local chips = Ui.new("Frame", { Name = "Chips", BackgroundTransparency = 1, Position = UDim2.new(0, 12, 0.46, 10), Size = UDim2.new(1, -24, 0, CHIPS_H), Parent = card }, {
+				Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 			})
+			local chipRow: Frame? = nil
 			for k, chip in CHIPS[id] do
-				local c = Ui.new("Frame", { Name = `Chip{k}`, LayoutOrder = k, BackgroundColor3 = Color3.fromHex("#eef3fb"), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 28), Parent = chips }, {
+				if k % 2 == 1 then
+					chipRow = Ui.new("Frame", { Name = `Row{(k + 1) // 2}`, LayoutOrder = k, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28), Parent = chips }, {
+						Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+					})
+				end
+				local c = Ui.new("Frame", { Name = `Chip{k}`, LayoutOrder = k, BackgroundColor3 = Color3.fromHex("#eef3fb"), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 28), Parent = chipRow }, {
 					Ui.corner(10),
 					Ui.stroke(2, Color3.fromHex("#c6d7ee")),
 					Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }),
 				})
-				Ui.text({ Text = chip, Body = true, TextSize = 15, TextColor3 = Ui.INK, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 28), Parent = c })
+				Ui.text({ Text = chip, Body = true, TextSize = 14, TextColor3 = Ui.INK, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 28), Parent = c })
 			end
 			-- Rent and buy.
 			local buttons = Ui.new("Frame", { Name = "Buttons", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -12), Size = UDim2.new(1, -24, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = card }, {
@@ -241,6 +251,17 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 					buyButton(3, "ten", "gems", `💎 {commas(t.gems)}`)
 				end
 			end
+			-- Stacked up from the bottom: the buttons, the chips, and the picture takes what's
+			-- left, so nothing meets however short the card is (a phone sideways).
+			local nb = 0
+			for _, b in buttons:GetChildren() do
+				if b:IsA("GuiObject") then
+					nb += 1
+				end
+			end
+			local below = 12 + nb * BUTTON_H + math.max(0, nb - 1) * 8 + 10 + CHIPS_H
+			chips.Position = UDim2.new(0, 12, 1, -below)
+			pic.Size = UDim2.new(1, 0, 1, -(below + 10))
 			if living and view.rent and view.rent.tier == id and not owned then
 				local tag = Ui.new("Frame", { Name = "RentLeft", BackgroundColor3 = Color3.fromHex("#2e7d32"), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), Size = UDim2.fromOffset(130, 30), Parent = pic }, { Ui.corner(12) })
 				Ui.text({ Text = left(view.rent.left), TextSize = 17, Size = UDim2.fromScale(1, 1), Parent = tag })
