@@ -59,7 +59,7 @@ end
 
 -- Inside the Raceway's arena wall in downtown Meridian (shared/Raceway), `m` studs to spare.
 local function inRaceway(x: number, z: number, m: number): boolean
-	return Raceway.inArenaWorld(x, z, m)
+	return Raceway.inArenaWorld(x, z, 40 + m)
 end
 
 local function inHighvale(x: number, z: number, m: number): boolean
