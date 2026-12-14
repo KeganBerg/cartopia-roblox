@@ -992,7 +992,8 @@ end
 -- A tiered pine: trunk and three shrinking discs (snow on the top one in winter). lodCrown: how
 -- far off its crown shows.
 local function pineAt(out: { Piece }, u: number, y: number, v: number, size: number, winter: boolean, lodCrown: string)
-	table.insert(out, { n = "Trunk", s = "Cylinder", u = u, y = y + size * 0.3, v = v, w = size * 0.6, h = size * 0.12, d = size * 0.12, rz = HALF_PI, c = "#5d4037", m = "Wood", lod = "near", solid = true })
+	-- (Its trunk shows as far as its crown does, so a crown seen from mid range never floats.)
+	table.insert(out, { n = "Trunk", s = "Cylinder", u = u, y = y + size * 0.3, v = v, w = size * 0.6, h = size * 0.12, d = size * 0.12, rz = HALF_PI, c = "#5d4037", m = "Wood", lod = if lodCrown == "both" then "both" else "near", solid = true })
 	-- Four thin tiers, each narrower: a fir's layered boughs.
 	for k = 0, 3 do
 		local r = size * (0.8 - k * 0.17)
@@ -1106,6 +1107,8 @@ export type Animal = { kind: string, x: number, y: number, z: number, r: number,
 -- studs: { x, y (the ground), z, yaw (the road's way: a part turned yaw runs its X along it), next
 -- (a wire runs on to the next pole) }. None where another road, a farm's drive or downtown is.
 local POLE_EVERY, POLE_OFF = 80, 21
+-- How far a wire sags mid-span, and how many straight bits draw the sag.
+local WIRE_SAG, WIRE_BITS = 2.4, 4
 local poleCache: { any }? = nil
 function FarmProps.poles(Land: any): { any }
 	if poleCache then
@@ -1185,7 +1188,8 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 			return
 		end
 		local leaf = if winter then "#e3eaee" elseif hash(salt, 5) < 0.5 then "#4f8a33" else "#5f9a3a"
-		table.insert(out, { n = "Trunk", s = "Cylinder", u = x, y = y + size * 0.4, v = z, w = size * 0.9, h = size * 0.16, d = size * 0.16, rz = HALF_PI, c = "#6d4c41", m = "Wood", lod = "near", solid = true })
+		-- (The trunk shows as far as the leaves do: a crown seen from mid range never floats.)
+		table.insert(out, { n = "Trunk", s = "Cylinder", u = x, y = y + size * 0.4, v = z, w = size * 0.9, h = size * 0.16, d = size * 0.16, rz = HALF_PI, c = "#6d4c41", m = "Wood", lod = "both", solid = true })
 		table.insert(out, { n = "Leaves", s = "Ball", u = x, y = y + size, v = z, w = size * 0.9, h = size * 0.9, d = size * 0.9, c = leaf, m = if winter then "Snow" else "Grass", lod = "both" })
 		puffs(x, y, z, size, leaf, salt)
 	end
@@ -1221,10 +1225,23 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 		if not y then
 			return
 		end
+		-- Bedded on the lowest ground under it, so no edge stands clear of a slope.
+		for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+			y = math.min(y, Land.sample(x + o[1] * size * 0.7, z + o[2] * size * 0.7).h)
+		end
 		local grey = if hash(salt, 1) < 0.5 then "#8a8580" else "#9b958c"
-		table.insert(out, { n = "Rock", s = "Block", u = x, y = y + size * 0.2, v = z, w = size * 1.3, h = size * 0.8, d = size, ry = hash(salt, 2) * math.pi, rz = (hash(salt, 3) - 0.5) * 0.5, c = grey, m = "Slate", lod = "both", solid = true })
+		local turn = hash(salt, 2) * math.pi
+		local tilt = (hash(salt, 3) - 0.5) * 0.5
+		table.insert(out, { n = "Rock", s = "Block", u = x, y = y + size * 0.12, v = z, w = size * 1.3, h = size * 0.8, d = size, ry = turn, rz = tilt, c = grey, m = "Slate", lod = "both", solid = true })
+		-- A second, smaller stone leaning on it: a lumpy boulder rather than a box.
+		local ox, oz = math.cos(turn) * size * 0.45, -math.sin(turn) * size * 0.45
+		table.insert(out, { n = "Rock", s = "Block", u = x + ox, y = y + size * 0.05, v = z + oz, w = size * 0.8, h = size * 0.6, d = size * 0.75, ry = turn + 0.7, rz = -tilt - 0.15, c = if grey == "#8a8580" then "#9b958c" else "#8a8580", m = "Slate", lod = "both", solid = true })
 		if winter and y < snow then
-			table.insert(out, { n = "Snowcap", s = "Block", u = x, y = y + size * 0.62, v = z, w = size * 1.1, h = size * 0.12, d = size * 0.8, ry = hash(salt, 2) * math.pi, c = SNOW, m = "Snow", lod = "near" })
+			-- Snow on top from any distance (a bare grey box on the white land looked out of place).
+			-- (On the tilted top: its middle 0.42 size up the rock's own up, from the rock's middle.)
+			local up = size * 0.42
+			local side = -math.sin(tilt) * up
+			table.insert(out, { n = "Snowcap", s = "Block", u = x + side * math.cos(turn), y = y + size * 0.12 + math.cos(tilt) * up, v = z - side * math.sin(turn), w = size * 1.1, h = size * 0.12, d = size * 0.8, ry = turn, rz = tilt, c = SNOW, m = "Snow", lod = "both" })
 		end
 	end
 	local function wildTree(x: number, z: number, size: number, salt: number)
@@ -1236,7 +1253,7 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 			pineAt(out, x, y, z, size * 1.5, winter, "both")
 		else
 			local leaf = if winter then "#e3eaee" elseif hash(salt, 5) < 0.5 then "#4f8a33" else "#5f9a3a"
-			table.insert(out, { n = "Trunk", s = "Cylinder", u = x, y = y + size * 0.4, v = z, w = size * 0.9, h = size * 0.16, d = size * 0.16, rz = HALF_PI, c = "#6d4c41", m = "Wood", lod = "near", solid = true })
+			table.insert(out, { n = "Trunk", s = "Cylinder", u = x, y = y + size * 0.4, v = z, w = size * 0.9, h = size * 0.16, d = size * 0.16, rz = HALF_PI, c = "#6d4c41", m = "Wood", lod = "both", solid = true })
 			table.insert(out, { n = "Leaves", s = "Ball", u = x, y = y + size, v = z, w = size * 0.9, h = size * 0.9, d = size * 0.9, c = leaf, m = if winter then "Snow" else "Grass", lod = "both" })
 			puffs(x, y, z, size, leaf, salt)
 		end
@@ -1456,22 +1473,32 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 			for _, side in { -3, 3 } do
 				local ax, az = p.x + acrossX * side, p.z + acrossZ * side
 				local bx, bz = q.x + acrossX * side, q.z + acrossZ * side
-				local dx, dz, dy = bx - ax, bz - az, qtop - top
-				local flat = math.sqrt(dx * dx + dz * dz)
-				table.insert(out, {
-					n = "Wire",
-					s = "Block",
-					u = (ax + bx) / 2,
-					y = (top + qtop) / 2 - 0.9,
-					v = (az + bz) / 2,
-					w = math.sqrt(flat * flat + dy * dy),
-					h = 0.15,
-					d = 0.15,
-					ry = math.atan2(-dz, dx),
-					rz = math.atan2(dy, flat),
-					c = "#263238",
-					lod = "near",
-				})
+				-- Sagging between the poles (a straight wire read as a line ruled across the view):
+				-- WIRE_BITS straight bits along a curve SAG studs low in the middle.
+				local function at(t: number): (number, number, number)
+					return ax + (bx - ax) * t, top - 0.9 + (qtop - top) * t - WIRE_SAG * 4 * t * (1 - t), az + (bz - az) * t
+				end
+				for k = 0, WIRE_BITS - 1 do
+					local x1, y1, z1 = at(k / WIRE_BITS)
+					local x2, y2, z2 = at((k + 1) / WIRE_BITS)
+					local dx, dz, dy = x2 - x1, z2 - z1, y2 - y1
+					local flat = math.sqrt(dx * dx + dz * dz)
+					table.insert(out, {
+						n = "Wire",
+						s = "Block",
+						u = (x1 + x2) / 2,
+						y = (y1 + y2) / 2,
+						v = (z1 + z2) / 2,
+						-- (A touch longer, so the bits meet without a gap at each bend.)
+						w = math.sqrt(flat * flat + dy * dy) + 0.15,
+						h = 0.12,
+						d = 0.12,
+						ry = math.atan2(-dz, dx),
+						rz = math.atan2(dy, flat),
+						c = "#263238",
+						lod = "near",
+					})
+				end
 			end
 		end
 	end
