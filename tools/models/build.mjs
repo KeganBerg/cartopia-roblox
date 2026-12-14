@@ -93,6 +93,19 @@ function worldReach() {
   return (rings + 0.5) * pitch + outskirts + farmland
 }
 
+// Meridian City (shared/Metro): the far land under it and its highway is flattened to just under
+// the streets, or its hills stand up through them. "yaw,u0,u1,v0,v1,y,half" in studs.
+function cityBox() {
+  const src = readFileSync(join(ROOT, 'src/shared/Metro.luau'), 'utf8')
+  const yaw = src.match(/Metro\.YAW = (-?\d+) \* math\.pi \/ (\d+)/)
+  const [, u0, u1] = src.match(/Metro\.U0, Metro\.U1 = (-?\d+), (-?\d+)/) ?? []
+  const [, v0, v1] = src.match(/Metro\.V0, Metro\.V1 = (-?\d+), (-?\d+)/) ?? []
+  const y = src.match(/Metro\.Y = (\d+)/)?.[1]
+  const half = src.match(/Metro\.HIGHWAY_HALF = (\d+)/)?.[1]
+  if (!yaw || !u0 || !v0 || !y || !half) throw new Error('shared/Metro.luau: no YAW, U0/U1, V0/V1, Y or HIGHWAY_HALF')
+  return [(Number(yaw[1]) * Math.PI) / Number(yaw[2]), u0, u1, v0, v1, y, half].join(',')
+}
+
 function render(web) {
   const test = join(web, 'src/__rbx_export__.test.tsx')
   const out = join(ROOT, 'build/models.json')
@@ -102,7 +115,7 @@ function render(web) {
     execFileSync('npx', ['vitest', 'run', 'src/__rbx_export__.test.tsx'], {
       cwd: web,
       stdio: 'inherit',
-      env: { ...process.env, RBX_MODELS_OUT: out, RBX_WORLD_REACH: String(worldReach()) },
+      env: { ...process.env, RBX_MODELS_OUT: out, RBX_WORLD_REACH: String(worldReach()), RBX_CITY: cityBox() },
     })
   } finally {
     rmSync(test, { force: true })

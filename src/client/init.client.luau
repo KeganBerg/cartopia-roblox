@@ -35,6 +35,8 @@ require(script.LandCatch).start()
 require(script.Metro).start()
 -- The insides of its shops, furnished only as the player comes to their doors (client/Interiors).
 require(script.Interiors).start()
+-- Its parked cars, trees, lamps and street furniture: the game's own models, built near (client/CityProps).
+require(script.CityProps).start()
 -- Side Quests out there: quest givers, markers, clues, banner and tracker (client/SideQuests).
 require(script.SideQuests).start()
 require(script.TownSquare).start()

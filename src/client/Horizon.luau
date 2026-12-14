@@ -331,8 +331,8 @@ end
 -- through a SurfaceGui), fading in with the dusk as the web's emissive windows do. Only the faces
 -- turned towards the world get windows: the far sides are never seen.
 
--- Towers shorter than this (studs) are plant rooms and tanks on the roofs: no windows or caps.
-local CITY_WINDOWS_FROM = 60
+-- Masses shorter than this (studs) get no windows or caps (every storey of Meridian's podiums does).
+local CITY_WINDOWS_FROM = 12
 -- Lit windows only on towers at least this tall (studs), on faces turned at least this much
 -- towards the town (the dot of their outward normal with the way to it): about 150 of them.
 local CITY_GLOW_FROM = 100
