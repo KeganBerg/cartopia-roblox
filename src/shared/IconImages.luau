@@ -4,7 +4,7 @@
 -- Each icon is size pixels square, at the given offset in the sheet.
 
 return {
-	sheet = 0,
+	sheet = 129079746493556,
 	size = 128,
 	-- The soft-edged white bar the speedometer arcs are drawn from (0 until uploaded).
 	soft = 88239362619329,
@@ -15,7 +15,7 @@ return {
 	-- The level dial's band, whole: frame f (1 to dialFrames) fills f * dialStep degrees, at
 	-- dialOffset + ((f - 1) % dialCols, (f - 1) // dialCols) * dialCell, dialSize pixels square
 	-- (0 until uploaded).
-	dial = 86710476422755,
+	dial = 127432459117597,
 	dialSize = 120,
 	dialCell = 128,
 	dialCols = 8,
