@@ -93,10 +93,6 @@ end)
 -- Property change signals never fire here either.
 -- A BindableEvent fired with nobody listening in a preview: nothing happens.
 pcall(roblox.implementMethod, "BindableEvent", "Fire", function() end)
--- (client/WorldLife reads the server clock each frame.)
-pcall(roblox.implementMethod, "Workspace", "GetServerTimeNow", function()
-	return os.clock()
-end)
 pcall(roblox.implementMethod, "Instance", "GetPropertyChangedSignal", function()
 	return signal()
 end)
@@ -323,6 +319,11 @@ Emu.Random = {
 }
 
 function Emu.load(placeFile: string)
+	-- (client/WorldLife reads the server clock each frame: real time, unless the check script
+	-- registered its own clock before loading.)
+	pcall(roblox.implementMethod, "Workspace", "GetServerTimeNow", function()
+		return os.clock()
+	end)
 	local game = roblox.deserializePlace(fs.readFile(placeFile))
 	pcall(function()
 		local uis = game:GetService("UserInputService")

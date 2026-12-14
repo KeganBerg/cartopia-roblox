@@ -15,18 +15,19 @@
 --   (near: a street by the civic blocks; far: across the city from them)
 
 local process = require("@lune/process")
-local Emu = require("./roblox")
 local roblox = require("@lune/roblox")
+-- (Our own clock, registered before the emulator's.)
+local clock = 1000
+roblox.implementMethod("Workspace", "GetServerTimeNow", function()
+	return clock
+end)
+local Emu = require("./roblox")
 local Vector3, CFrame = roblox.Vector3, roblox.CFrame
 
 local place = process.args[1] or "build/place.rbxl"
 local KIND = process.args[2] or "hurt"
 local WHERE = process.args[3] or "near"
 
-local clock = 1000
-roblox.implementMethod("Workspace", "GetServerTimeNow", function()
-	return clock
-end)
 pcall(roblox.implementMethod, "Workspace", "Raycast", function()
 	return nil
 end)
