@@ -66,6 +66,15 @@ const LAND_CREASE = 50
 const HULL_CHUNK = 2000
 const HULL_ERROR = 12
 const HULL_SINK = 30
+// In the countryside's far copy only faces at least this upright (normal's y, ~45 degrees) back it.
+const HULL_GROUND_UP = 0.7
+// A triangle's normal's upward part (1 flat facing up, 0 a wall, -1 facing down).
+function upFacing(tri) {
+  const e1 = tri[1].map((x, k) => x - tri[0][k]), e2 = tri[2].map((x, k) => x - tri[0][k])
+  const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]
+  const len = Math.hypot(...n)
+  return len > 0 ? Math.abs(n[1]) / len : 0
+}
 // Countryside colours are rounded to steps of this much (of 255) so near shades merge.
 const MERGE_SHADE = 14
 // Race venue pieces smaller than this (studs, longest side) are merged like the countryside, plain
@@ -738,7 +747,7 @@ export function convert(data) {
     // The far land's pieces are huge (the terrain is one mesh, split only by colour), so its
     // triangles are sorted into patches one by one; elsewhere a piece goes whole to its patch.
     const hulls = horizon ? new Map() : null
-    for (const list of horizon ? regroup(groups, hulls) : groups.values()) {
+    for (const list of horizon ? regroup(groups, hulls, owner === LANDSCAPE) : groups.values()) {
       let pos = [], nrm = [], idx = []
       const flush = () => {
         if (!idx.length) return
@@ -970,14 +979,19 @@ export function convert(data) {
 
   // The far land's groups again, each triangle in the patch (a cube, mountains being tall) its middle lies in. Each patch's
   // triangles come back as pieces of their own (world set), at most MERGE_TRIS a piece.
-  function* regroup(groups, hulls) {
+  // groundOnly (the countryside's far copy, which has Meridian's suburb houses, roadside shops and
+  // pines standing on it): only the ground's gentler faces go into the backing. Walls and the
+  // pines' tiers, welded in and simplified, became spikes and pale diamonds pushed sideways by the
+  // sink, standing up through the real shops and trees; their roofs alone stay islands, sunk away.
+  function* regroup(groups, hulls, groundOnly = false) {
     const patches = new Map()
     for (const list of groups.values()) {
       for (const p of list) {
         const m = clip(split(placed(p)))
         for (let t = 0; t < m.idx.length; t += 3) {
-          if (hulls) {
-            const tri = [0, 1, 2].map((j) => m.pos.slice(m.idx[t + j] * 3, m.idx[t + j] * 3 + 3))
+          const tri0 = hulls && [0, 1, 2].map((j) => m.pos.slice(m.idx[t + j] * 3, m.idx[t + j] * 3 + 3))
+          if (hulls && (!groundOnly || upFacing(tri0) >= HULL_GROUND_UP)) {
+            const tri = tri0
             const hk = [0, 2].map((k) => Math.floor((tri[0][k] + tri[1][k] + tri[2][k]) / 3 / HULL_CHUNK)).join(',')
             let h = hulls.get(hk)
             if (!h) hulls.set(hk, (h = { tris: [], colour: new Map(), firstLook: p[11] }))

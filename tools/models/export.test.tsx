@@ -1460,7 +1460,9 @@ it('exports every building and car', async () => {
       }
       if (kind === 'pine') {
         // (bottom, top, radius) of each tier, in the real pine's units (pine@1: crowns from 2.5 to 17.5).
-        const tiers: [number, number, number, number][] = [[2.5, 10, 4.8, PINE], [6.5, 13.5, 3.8, PINE], [10, 17, 2.8, PINE_TOP]]
+        // Narrower than the real tiers (x0.75): a six-sided cone's corners stood out through the real
+        // pine's needles up close (pale shards round the roadside stop's pines).
+        const tiers: [number, number, number, number][] = [[2.5, 9.5, 3.6, PINE], [6.5, 13, 2.85, PINE], [10, 16.2, 2.1, PINE_TOP]]
         for (const [lo, hi, r, c] of tiers) {
           const rim = ring(base + lo * s, r * s)
           fan([x, base + hi * s, z], rim, true, c)

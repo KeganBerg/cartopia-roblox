@@ -181,13 +181,14 @@ end
 
 -- Draws the far land round a town whose middle is at origin, into parent. reach: the shared
 -- world's ground reaches that far each way from origin; the far land starts past it.
-function Horizon.draw(origin: Vector3, parent: Instance, reach: number?): Model?
+-- noLandscape: leave out the countryside's far copy (see Horizon.start).
+function Horizon.draw(origin: Vector3, parent: Instance, reach: number?, noLandscape: boolean?): Model?
 	local land = Builder.build(LAND)
 	if not land then
 		return nil
 	end
 	-- (Only in the shared world, round its middle: the countryside lies round it.)
-	local landscape = if reach and Scenery.MODELS[LANDSCAPE] then Builder.build(LANDSCAPE) else nil
+	local landscape = if reach and not noLandscape and Scenery.MODELS[LANDSCAPE] then Builder.build(LANDSCAPE) else nil
 	if landscape then
 		for _, d in landscape:GetChildren() do
 			d.Parent = land
@@ -482,6 +483,7 @@ end
 
 -- True once the far land is drawn (client/LandHint waits for it).
 Horizon.ready = false
+local LANDSCAPE_WAIT = 75 -- seconds to wait for sharp far land before drawing it anyway
 
 function Horizon.start()
 	local Town = require(script.Parent.Town)
@@ -504,9 +506,9 @@ function Horizon.start()
 		local reach = worldReach()
 		local origin: Vector3 = if reach then Vector3.zero else (folder :: Folder):GetAttribute("Origin") :: any
 		local land: Model? = nil
-		local function redraw()
+		local function redraw(noLandscape: boolean?)
 			local was = land
-			land = Horizon.draw(origin, workspace, reach)
+			land = Horizon.draw(origin, workspace, reach, noLandscape)
 			if land then
 				land.Name = "Horizon"
 			end
@@ -516,17 +518,26 @@ function Horizon.start()
 		end
 		-- Drawn now, then again once the server has swapped in full-detail meshes (Builder
 		-- sharpenHorizon): the first copies crack apart from afar.
+		-- The countryside's far copy lies right under the player's feet out past the world's edge
+		-- (Meridian's suburbs and roadside stop), in parts up to 2,000 studs across: until they're
+		-- Precise, Roblox draws them at the low detail of a far part and their pines and slopes stood
+		-- up as pale shards round the shops and trees. So it waits for the sharp copies (or
+		-- LANDSCAPE_WAIT seconds, if sharpening never finishes); the Loading pill shows meanwhile.
 		local library = ReplicatedStorage:FindFirstChild("MeshLibrary")
-		redraw()
-		Horizon.ready = true
-		if library and not library:GetAttribute("HorizonSharp") then
+		local sharp = not library or library:GetAttribute("HorizonSharp") == true
+		redraw(not sharp)
+		Horizon.ready = sharp
+		if not sharp then
 			task.spawn(function()
-				while not library:GetAttribute("HorizonSharp") do
-					library:GetAttributeChangedSignal("HorizonSharp"):Wait()
+				local waited = 0
+				while not library:GetAttribute("HorizonSharp") and waited < LANDSCAPE_WAIT do
+					task.wait(0.5)
+					waited += 0.5
 				end
 				-- (Let the last swapped meshes replicate.)
 				task.wait(3)
 				redraw()
+				Horizon.ready = true
 			end)
 		end
 		local move = Horizon.movers(origin, workspace)
