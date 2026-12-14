@@ -41,6 +41,10 @@ export type District = {
 	parks: { [string]: boolean }, -- "i,j" for the block between xs[i], xs[i+1] and zs[j], zs[j+1]
 	-- The highway out of it (Meridian only): along z on x = 0, from this z up to its first street.
 	highway: number?,
+	-- Blocks nobody walks round ("i,j"): Meridian's raceway arena (shared/Raceway).
+	closedBlocks: { [string]: boolean },
+	-- Whether a street is closed at s along it (along "x" on z = line, or "z" on x = line), or nil.
+	closed: ((along: string, line: number, s: number) -> boolean)?,
 }
 
 local KERB = 14
@@ -67,6 +71,14 @@ local MERIDIAN: District = (function()
 	for _, p in Metro.parks() do
 		parks[`{p[1]},{p[2]}`] = true
 	end
+	local closedBlocks = {}
+	for i = 1, #Metro.U_LINES - 1 do
+		for j = 1, #Metro.V_LINES - 1 do
+			if Metro.inArenaBlock(i, j) then
+				closedBlocks[`{i},{j}`] = true
+			end
+		end
+	end
 	return {
 		name = "meridian",
 		yaw = Metro.YAW,
@@ -81,6 +93,8 @@ local MERIDIAN: District = (function()
 		slotStep = 28 * 3,
 		parks = parks,
 		highway = Metro.HIGHWAY_FROM,
+		closedBlocks = closedBlocks,
+		closed = Metro.closed,
 	}
 end)()
 
@@ -101,6 +115,8 @@ local HIGHVALE: District = (function()
 		slotStep = 22 * 2,
 		parks = { [`{#lines - 1},{#lines - 1}`] = true },
 		highway = nil,
+		closedBlocks = {},
+		closed = nil,
 	}
 end)()
 
@@ -237,8 +253,9 @@ end
 
 -- Whether people walk round block (i, j): all but Highvale Square, whose sign stands out over
 -- its corner where the walking line would pass.
+-- Nor the Cartopia Raceway's arena in Meridian, walled off with its streets closed.
 function CityStreets.walkable(d: District, i: number, j: number): boolean
-	return not (d == HIGHVALE and d.parks[`{i},{j}`])
+	return not (d == HIGHVALE and d.parks[`{i},{j}`]) and not d.closedBlocks[`{i},{j}`]
 end
 
 -- A parking spot by the kerb of the street nearest local (x, z): in the parking lane, by a street

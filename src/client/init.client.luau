@@ -47,7 +47,7 @@ require(script.Interiors).start()
 require(script.Lifts).start()
 -- Its parked cars, trees, lamps and street furniture: the game's own models, built near (client/CityProps).
 require(script.CityProps).start()
--- The Cartopia Raceway in the farmland's +x/+z corner, drawn by distance (client/Raceway).
+-- The Cartopia Raceway in its walled arena in downtown Meridian, drawn by distance (client/Raceway).
 require(script.Raceway).start()
 -- Lap timer, lap results and the Grand Prix GO card (client/RacewayHud).
 require(script.RacewayHud).start()

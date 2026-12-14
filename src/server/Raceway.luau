@@ -47,8 +47,10 @@ end
 
 -- One look at a player's car. busy: in a Grand Prix or a time trial (no lap timing then).
 -- Returns the events for them (a "lap" here carries only ms; Raceway.record adds the rest).
-function Raceway.tick(self: Laps, userId: number, x: number, z: number, driving: boolean, busy: boolean, now: number): { any }
+function Raceway.tick(self: Laps, userId: number, wx: number, wz: number, driving: boolean, busy: boolean, now: number): { any }
 	local out: { any } = {}
+	-- (The lap's in track space: shared/Raceway.)
+	local x, z = R.toLocal(wx, wz)
 	local p = self.players[userId]
 	local d = R.nearest(x, z)
 	if not driving or busy or d > Raceway.AWAY then
@@ -114,7 +116,7 @@ end
 -- A free grid slot for a car coming to the Grand Prix: the first slot with no car within 8 studs
 -- of it (taken: where the other cars are). nil when all twelve are full.
 function Raceway.freeSlot(taken: { Vector3 }): any?
-	for _, g in R.GRID do
+	for _, g in R.WORLD_GRID do
 		local free = true
 		for _, p in taken do
 			if (p.X - g.x) ^ 2 + (p.Z - g.z) ^ 2 < 8 * 8 then
@@ -131,7 +133,7 @@ end
 
 -- A free spot in the pit lane (R.ARRIVE) for a car arriving any time.
 function Raceway.freeArrive(taken: { Vector3 }): any
-	for _, g in R.ARRIVE do
+	for _, g in R.WORLD_ARRIVE do
 		local free = true
 		for _, p in taken do
 			if (p.X - g.x) ^ 2 + (p.Z - g.z) ^ 2 < 14 * 14 then
@@ -143,7 +145,7 @@ function Raceway.freeArrive(taken: { Vector3 }): any
 			return g
 		end
 	end
-	return R.ARRIVE[1]
+	return R.WORLD_ARRIVE[1]
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -284,6 +286,14 @@ function Raceway.build(world: Instance): Instance
 		local pg = surface(plate, Enum.NormalId.Front, 20)
 		label(pg, "", UDim2.fromScale(0.03, 0.08), UDim2.fromScale(0.94, 0.84), if st[1] == 1 then Color3.fromHex("#ffd23f") else WHITE, nil, "Name")
 		local _ = k
+	end
+	-- Built in track space; into the city (shared/Raceway.PLACE).
+	local P = R.PLACE
+	local place = CFrame.new(P.x, P.y, P.z) * CFrame.Angles(0, P.yaw, 0)
+	for _, d in folder:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CFrame = place * d.CFrame
+		end
 	end
 	folder.Parent = world
 	return folder
@@ -468,7 +478,7 @@ function Raceway.start(remotes: Instance, world: Instance, place: Placer, busy: 
 			return false
 		end
 		lastWarp[player.UserId] = t
-		local at = Vector3.new(spot.x, R.GROUND, spot.z)
+		local at = Vector3.new(spot.x, R.FLOOR_Y, spot.z)
 		local ok = place(player, CFrame.lookAt(at, at + Vector3.new(spot.dx, 0, spot.dz)))
 		if ok then
 			remote:FireClient(player, { op = "arrive", grid = grid })

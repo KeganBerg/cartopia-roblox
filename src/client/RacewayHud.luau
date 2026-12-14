@@ -307,10 +307,7 @@ local function updateGo()
 	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if hrp then
 		local p = hrp.CFrame.Position
-		local g = R.GRID_BOX
-		local dx = math.max(g.x0 - p.X, 0, p.X - g.x1)
-		local dz = math.max(g.z0 - p.Z, 0, p.Z - g.z1)
-		if dx * dx + dz * dz < Ev.NEAR * Ev.NEAR then
+		if R.gridDistance(p.X, p.Z) < Ev.NEAR then
 			hideGo()
 			return
 		end

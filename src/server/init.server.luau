@@ -645,7 +645,7 @@ do
 end
 -- Time trials on the world's roads (server/Trials): start gates, checkpoints, best-time boards.
 local trials = Trials.start(remotes, world, World.PITCH)
--- The Cartopia Raceway out in the farmland's +x/+z corner (server/Raceway, shared/Raceway): its
+-- The Cartopia Raceway in its walled arena in downtown Meridian (server/Raceway, shared/Raceway): its
 -- start gantry, Best Lap board and podium, free lap times, and getting there (the Hub's gate, the
 -- travel buttons, the Grand Prix's GO). placeInCar is set once driving is defined, below.
 local placeInCar: (player: Player, cf: CFrame) -> boolean = function(): boolean

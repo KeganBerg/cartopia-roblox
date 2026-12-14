@@ -12,7 +12,13 @@ local Raceway = require("../src/shared/Raceway")
 
 local PITCH = 1400
 -- Two grid slots at the raceway (the pole and the one beside it).
-local GA, GB = Raceway.GRID[1], Raceway.GRID[2]
+local GA, GB = Raceway.WORLD_GRID[1], Raceway.WORLD_GRID[2]
+-- World spots 200 and 80 studs past the line, along the main straight.
+local function past(d: number)
+	local x, z = Raceway.toWorld(Raceway.START.x, Raceway.START.z + d)
+	return { x = x, z = z }
+end
+local OFF200, OFF80 = past(200), past(80)
 
 return function(test)
 	test("the timetable: meet at :00, race at :20, fight at :40, starting soon 2 minutes before", function()
@@ -88,16 +94,16 @@ return function(test)
 	end)
 
 	test("the Grand Prix is 3 laps of the raceway, its grid on the main straight behind the line", function()
-		local g = Ev.GRID
+		local g = Raceway.GRID_BOX
 		assert(Ev.RACE.raceway and Ev.RACE.laps == 3, "3 laps at the raceway")
 		assert(#Ev.RACE.points % 3 == 0 and #Ev.RACE.points >= 3 * 8, "checkpoints for every lap")
 		local last = Ev.RACE.points[#Ev.RACE.points]
-		assert(math.abs(last.x - Raceway.START.x) < 1 and math.abs(last.z - Raceway.START.z) < 1, "it finishes on the line")
+		assert(math.abs(last.x - Raceway.WORLD_START.x) < 1 and math.abs(last.z - Raceway.WORLD_START.z) < 1, "it finishes on the line")
 		assert(g.z1 < Raceway.START.z and g.x0 >= Raceway.START.x - Raceway.HALF and g.x1 <= Raceway.START.x + Raceway.HALF, "behind the line, on the track")
-		for i, s in Raceway.GRID do
+		for i, s in Raceway.WORLD_GRID do
 			assert(Ev.onGrid(s.x, s.z), `slot {i} is on the grid`)
-			for j = i + 1, #Raceway.GRID do
-				local o = Raceway.GRID[j]
+			for j = i + 1, #Raceway.WORLD_GRID do
+				local o = Raceway.WORLD_GRID[j]
 				assert((s.x - o.x) ^ 2 + (s.z - o.z) ^ 2 >= 8 ^ 2, "slots apart")
 			end
 		end
@@ -188,7 +194,7 @@ return function(test)
 		e = race:tick(2, "Bo", GB.x, GB.z, 2, true, 10, "d")
 		assert(e[1].op == "count", "Bo joins")
 		assert(#race:tick(3, "Cy", GB.x, GB.z, 2, false, 10, "d") == 0, "on foot doesn't join")
-		assert(#race:tick(3, "Cy", Raceway.START.x, Raceway.START.z + 200, 2, true, 10, "d") == 0, "off the grid doesn't join")
+		assert(#race:tick(3, "Cy", OFF200.x, OFF200.z, 2, true, 10, "d") == 0, "off the grid doesn't join")
 		-- GO.
 		e = race:tick(1, "Ann", GA.x, GA.z, 0, true, 45, "d")
 		assert(e[1].op == "go")
@@ -207,7 +213,7 @@ return function(test)
 		local race = HubRace.new(Ev.RACE, PITCH, Ev.onGrid)
 		race:open({ start = 0, goAt = 45, stop = 190 })
 		race:tick(1, "Ann", GA.x, GA.z, 0, true, 5, "d")
-		local e = race:tick(1, "Ann", Raceway.START.x, Raceway.START.z + 80, 30, true, 6, "d")
+		local e = race:tick(1, "Ann", OFF80.x, OFF80.z, 30, true, 6, "d")
 		assert(e[1].op == "cancel" and e[1].why == "false")
 		assert(#race:tick(1, "Ann", GA.x, GA.z, 0, true, 7, "d") == 0, "can't rejoin the same heat")
 		-- A car twice as fast as any can be.
