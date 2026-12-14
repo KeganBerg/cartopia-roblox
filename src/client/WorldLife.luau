@@ -28,6 +28,8 @@ local SoccerField = require(Shared:WaitForChild("SoccerField")) :: any
 local MotorRow = require(Shared:WaitForChild("MotorRow")) :: any
 local HubEvents = require(Shared:WaitForChild("HubEvents")) :: any
 local RoadClear = require(Shared:WaitForChild("RoadClear")) :: any
+local CityStreets = require(Shared:WaitForChild("CityStreets"))
+local Metro = require(Shared:WaitForChild("Metro")) :: any
 
 -- Leaves for the season the models were made in (Catalog.SEASON), like the countryside's trees.
 local LEAVES: { [string]: { string } } = {
@@ -39,8 +41,8 @@ local LEAVES: { [string]: { string } } = {
 
 local WorldLife = {}
 
-local CARS = 26
-local CARS_PHONE = 14
+local CARS = 30
+local CARS_PHONE = 16
 local SCALE = 0.8 -- the size cars are drawn at (server/Drive.SCALE)
 local LANE = 0.25 -- of the road's width, right of the middle
 local GAP = 22 -- studs between the middles of a stopped car and the one in front
@@ -49,16 +51,46 @@ local SHOWN = 1400 -- studs from the camera a car is drawn within; past it, it c
 -- How far from the camera it comes back: just inside SHOWN, so cars drive in from the distance
 -- rather than popping up close by.
 local RESPAWN_NEAR, RESPAWN_FAR = 1150, 1350
+-- In the cities (shared/CityStreets: Meridian City, its highway and Downtown Highvale) the streets
+-- are closer together and the towers hide what's round the corner, so the traffic stays nearer the
+-- player: drawn within CITY_SHOWN, coming back between CITY_NEAR and CITY_FAR (and never closer
+-- than 3/4 of CITY_FAR on the street the player is looking along).
+local CITY_SHOWN = 820
+local CITY_NEAR, CITY_FAR = 300, 720
+local CITY_LANE = 5.5 -- a city car's middle, right of its street's (clear of the parked cars)
+local STOP = 28 -- a car waiting at a red light: its middle this far short of the crossing's
 local VERGE_NEAR = 1100 -- verge stretches within this are built...
 local VERGE_FAR = 1500 -- ...and cleared past this
 local STRETCH = 700 -- studs of road per verge stretch
 local HIDDEN = CFrame.new(0, -10000, 0)
 
+-- A road network the traffic drives: straight roads on a grid, in its own frame (x across, z
+-- along; turned into the world by `frame`). Roads along x lie on z = zs[j], crossing the roads
+-- along z at x = xs[i]; a road runs between the outer crossings unless `ends` says otherwise.
+type Net = {
+	name: string,
+	frame: CFrame,
+	lane: number, -- a car's middle, right of its road's
+	width: number, -- the road's width (for spotting the player in a car's way)
+	top: number,
+	height: ((x: number, z: number) -> number)?, -- the road's top where it isn't flat
+	xs: { number },
+	zs: { number },
+	ends: { [string]: { number } }, -- "x<line>" / "z<line>": that road's own ends
+	district: CityStreets.District?, -- a city: traffic lights at its inner crossings
+	shown: number,
+	near: number,
+	far: number,
+	-- A car at the end of one of its roads: true if it's been sent on elsewhere (another net).
+	exit: ((c: Car, rng: Random) -> boolean)?,
+}
+
 type Car = {
 	uid: string,
 	model: Model,
 	detail: CarDetail.Detail,
-	along: "x" | "z", -- the axis it drives along
+	net: Net,
+	along: "x" | "z", -- the axis it drives along (in its net's frame)
 	line: number, -- the road's other coordinate
 	dir: number, -- +1 or -1 along the axis
 	s: number, -- where along the axis
@@ -67,12 +99,20 @@ type Car = {
 	shown: CFrame?, -- where it's drawn (eases after the sim through turns)
 	taken: boolean,
 	away: boolean, -- off the roads while the player looks down on their town
+	idle: number, -- seconds before it tries again for a road near the camera (none was)
+	hold: string?, -- the crossing whose light it's stopping for (till it's green)
+	plan: number?, -- the next crossing, once it's decided what to do there
+	turn: number, -- 0: straight on there; else turning, then heading this way (+1 / -1)
 }
 
 local cars: { Car } = {}
--- The road grid (set by attach).
+-- The road grid between the plots and every net the traffic drives (set by attach).
 local theGrid: Grid? = nil
+local nets: { Net } = {}
+local netByName: { [string]: Net } = {}
 local byUid: { [string]: Car } = {}
+-- People out on a city's road (client/CityLife), whom cars stop for as they do for the player.
+WorldLife.walkers = {} :: { Vector3 }
 
 local function phone(): boolean
 	local v = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 800)
@@ -113,26 +153,76 @@ local function gridOf(world: Instance): Grid
 	}
 end
 
--- Where a car is on the road: its lane, right of the road's middle, facing the way it goes.
-local function poseOf(g: Grid, c: Car): CFrame
-	local fx, fz = if c.along == "x" then c.dir else 0, if c.along == "z" then c.dir else 0
-	-- Right of a car facing (fx, fz) is (-fz, fx).
-	local off = g.width * LANE
-	local x = if c.along == "x" then c.s else c.line
-	local z = if c.along == "z" then c.s else c.line
-	local p = Vector3.new(x - fz * off, g.top, z + fx * off)
-	-- Car models face +Z.
-	return CFrame.new(p) * CFrame.Angles(0, math.atan2(fx, fz), 0)
-end
-
-local function nearestLine(g: Grid, v: number): number
-	local best, d = g.lines[1], math.huge
-	for _, l in g.lines do
+local function nearestOf(list: { number }, v: number): number
+	local best, d = list[1], math.huge
+	for _, l in list do
 		if math.abs(l - v) < d then
 			best, d = l, math.abs(l - v)
 		end
 	end
 	return best
+end
+
+local function nearestLine(g: Grid, v: number): number
+	return nearestOf(g.lines, v)
+end
+
+-- The lines the roads along `along` lie on, and the lines they cross.
+local function roadsOf(n: Net, along: "x" | "z"): { number }
+	return if along == "x" then n.zs else n.xs
+end
+local function crossesOf(n: Net, along: "x" | "z"): { number }
+	return if along == "x" then n.xs else n.zs
+end
+local function other(along: "x" | "z"): "x" | "z"
+	return if along == "x" then "z" else "x"
+end
+
+-- Where a road along `along` on `line` begins and ends.
+local function span(n: Net, along: "x" | "z", line: number): (number, number)
+	local e = n.ends[`{along}{line}`]
+	if e then
+		return e[1], e[2]
+	end
+	local c = crossesOf(n, along)
+	return c[1], c[#c]
+end
+
+local function heightAt(n: Net, x: number, z: number): number
+	return if n.height then n.height(x, z) else n.top
+end
+
+-- How far world point p is from a net's roads (0 on or among them).
+local function distanceTo(n: Net, p: Vector3): number
+	local q = n.frame:PointToObjectSpace(Vector3.new(p.X, 0, p.Z))
+	local dx = math.max(0, n.xs[1] - q.X, q.X - n.xs[#n.xs])
+	local dz = math.max(0, n.zs[1] - q.Z, q.Z - n.zs[#n.zs])
+	local best = math.sqrt(dx * dx + dz * dz)
+	for key, e in n.ends do
+		local along, line = string.sub(key, 1, 1), tonumber(string.sub(key, 2)) :: number
+		local s = if along == "x" then q.X else q.Z
+		local across = if along == "x" then q.Z else q.X
+		local ds = math.max(0, e[1] - s, s - e[2])
+		best = math.min(best, math.sqrt(ds * ds + (across - line) ^ 2))
+	end
+	return best
+end
+
+-- Where a car is on the road: its lane, right of the road's middle, facing the way it goes (and
+-- tipped up or down a slope).
+local function poseOf(c: Car): CFrame
+	local n = c.net
+	local fx, fz = if c.along == "x" then c.dir else 0, if c.along == "z" then c.dir else 0
+	-- Right of a car facing (fx, fz) is (-fz, fx).
+	local x = (if c.along == "x" then c.s else c.line) - fz * n.lane
+	local z = (if c.along == "z" then c.s else c.line) + fx * n.lane
+	local y = heightAt(n, x, z)
+	local pitch = 0
+	if n.height then
+		pitch = math.atan2(heightAt(n, x + fx * 4, z + fz * 4) - heightAt(n, x - fx * 4, z - fz * 4), 8)
+	end
+	-- Car models face +Z.
+	return n.frame * CFrame.new(x, y, z) * CFrame.Angles(0, math.atan2(fx, fz), 0) * CFrame.Angles(-pitch, 0, 0)
 end
 
 -- A road car: the real model, painted, at the size cars are driven at. Returns it with its detail.
@@ -156,14 +246,14 @@ local function carModel(id: string, color: string): (Model?, CarDetail.Detail?)
 	return m, detail
 end
 
-local function spawnCars(g: Grid, folder: Folder)
+local function spawnCars(n: Net, folder: Folder)
 	local list = pool()
 	if #list == 0 then
 		return
 	end
-	local n = if phone() then CARS_PHONE else CARS
+	local count = if phone() then CARS_PHONE else CARS
 	local rng = Random.new(7)
-	for i = 1, n do
+	for i = 1, count do
 		local def = list[(i * 5) % #list + 1]
 		local color = def.colors[(i * 3) % #def.colors + 1]
 		local m, detail = carModel(def.id, color)
@@ -178,115 +268,402 @@ local function spawnCars(g: Grid, folder: Folder)
 		m:PivotTo(HIDDEN)
 		m.Parent = folder
 		local cruise = rng:NextNumber(55, 85)
+		local along: "x" | "z" = if i % 2 == 0 then "x" else "z"
+		local lines = roadsOf(n, along)
+		local lo, hi = span(n, along, lines[1])
 		local c: Car = {
 			uid = uid,
 			model = m,
 			detail = detail,
-			along = if i % 2 == 0 then "x" else "z",
-			line = g.lines[rng:NextInteger(1, #g.lines)],
+			net = n,
+			along = along,
+			line = lines[rng:NextInteger(1, #lines)],
 			dir = if rng:NextNumber() < 0.5 then 1 else -1,
-			s = rng:NextNumber(-g.reach, g.reach),
+			s = rng:NextNumber(lo, hi),
 			v = cruise,
 			cruise = cruise,
 			shown = nil,
 			taken = false,
 			away = false,
+			idle = 0,
+			hold = nil,
+			plan = nil,
+			turn = 0,
 		}
 		table.insert(cars, c)
 		byUid[uid] = c
 	end
 end
 
--- Puts a car on a road some way from `eye` (not on top of another).
-local function respawn(g: Grid, c: Car, eye: Vector3, rng: Random)
-	for _ = 1, 8 do
-		local along: "x" | "z" = if rng:NextNumber() < 0.5 then "x" else "z"
-		local across = if along == "x" then eye.Z else eye.X
-		local alongAt = if along == "x" then eye.X else eye.Z
-		local near = {}
-		for _, l in g.lines do
-			if math.abs(l - across) < RESPAWN_FAR then
-				table.insert(near, l)
+-- Puts a car on a road some way from `eye` (not on top of another): on the net nearest the camera
+-- mostly, now and then another within reach. False if no road is near enough.
+local function respawn(c: Car, eye: Vector3, rng: Random): boolean
+	local near: { Net } = {}
+	local best, bestD = nil :: Net?, math.huge
+	for _, n in nets do
+		local d = distanceTo(n, eye)
+		if d < n.far then
+			table.insert(near, n)
+			if d < bestD then
+				best, bestD = n, d
 			end
 		end
-		if #near == 0 then
+	end
+	if not best then
+		return false
+	end
+	local n = if #near > 1 and rng:NextNumber() < 0.25 then near[rng:NextInteger(1, #near)] else best :: Net
+	local q = n.frame:PointToObjectSpace(eye)
+	local city = n.district ~= nil
+	for _ = 1, 8 do
+		local along: "x" | "z" = if rng:NextNumber() < 0.5 then "x" else "z"
+		local across = if along == "x" then q.Z else q.X
+		local alongAt = if along == "x" then q.X else q.Z
+		-- A road within reach: in a city, mostly the nearer streets.
+		local lines, weights, total = {}, {}, 0
+		for _, l in roadsOf(n, along) do
+			local d = math.abs(l - across)
+			if d < n.far then
+				local w = if city then 1 / (1 + d / 200) else 1
+				table.insert(lines, l)
+				table.insert(weights, w)
+				total += w
+			end
+		end
+		if #lines == 0 then
 			continue
 		end
-		local line = near[rng:NextInteger(1, #near)]
-		local left = math.max(0, RESPAWN_FAR ^ 2 - (line - across) ^ 2) ^ 0.5
-		local d = rng:NextNumber(math.max(0, RESPAWN_NEAR ^ 2 - (line - across) ^ 2) ^ 0.5, left)
-		local sAt = math.clamp(alongAt + d * (if rng:NextNumber() < 0.5 then 1 else -1), -g.reach + 20, g.reach - 20)
+		local pick = rng:NextNumber() * total
+		local line = lines[#lines]
+		for k, w in weights do
+			pick -= w
+			if pick <= 0 then
+				line = lines[k]
+				break
+			end
+		end
+		local d = math.abs(line - across)
+		local lo = math.max(0, n.near ^ 2 - d ^ 2) ^ 0.5
+		local hi = math.max(0, n.far ^ 2 - d ^ 2) ^ 0.5
+		if city and d < 30 then
+			-- The street the camera's on: right down the far end, not popping up in plain view.
+			lo = math.max(lo, n.far * 0.75)
+		end
+		if hi <= lo then
+			continue
+		end
+		local sAt = alongAt + rng:NextNumber(lo, hi) * (if rng:NextNumber() < 0.5 then 1 else -1)
+		local slo, shi = span(n, along, line)
+		if city then
+			-- Not where it would have to stop short for a light, or in a crossing.
+			for _, l in crossesOf(n, along) do
+				if math.abs(sAt - l) < STOP + 70 then
+					sAt = math.huge
+				end
+			end
+		end
+		if not city then
+			sAt = math.clamp(sAt, slo + 20, shi - 20)
+		elseif sAt < slo + 20 or sAt > shi - 20 then
+			continue
+		end
 		local clear = true
 		for _, o in cars do
-			if o ~= c and o.along == along and o.line == line and math.abs(o.s - sAt) < GAP * 2 then
+			if o ~= c and o.net == n and o.along == along and o.line == line and math.abs(o.s - sAt) < GAP * 2 then
 				clear = false
 			end
 		end
 		if clear then
-			c.along, c.line, c.s = along, line, sAt
+			c.net, c.along, c.line, c.s = n, along, line, sAt
 			c.dir = if rng:NextNumber() < 0.5 then 1 else -1
 			c.v = c.cruise
-			return
+			c.hold = nil
+			c.plan = nil
+			return true
 		end
 	end
+	return false
 end
 
--- How far ahead the nearest thing in a car's lane is: another car, or the player.
-local function clearAhead(g: Grid, c: Car, me: Vector3?): number
+-- How far ahead the nearest thing in a car's lane is: another car, the player, or someone
+-- crossing a city street.
+local function clearAhead(c: Car, me: Vector3?): number
 	local best = math.huge
 	for _, o in cars do
-		if o ~= c and not o.taken and o.along == c.along and o.line == c.line and o.dir == c.dir then
+		if o ~= c and not o.taken and o.net == c.net and o.along == c.along and o.line == c.line and o.dir == c.dir then
 			local d = (o.s - c.s) * c.dir
 			if d > 0 and d < best then
 				best = d
 			end
 		end
 	end
-	if me then
-		local here = poseOf(g, c).Position
-		local fwd = if c.along == "x" then Vector3.new(c.dir, 0, 0) else Vector3.new(0, 0, c.dir)
-		local rel = me - here
+	local here: CFrame? = nil
+	local function check(p: Vector3, wide: number)
+		here = here or poseOf(c)
+		local at = (here :: CFrame).Position
+		local fwd = (here :: CFrame).LookVector
+		local rel = p - at
 		local ahead = rel:Dot(fwd)
 		local side = (rel - fwd * ahead).Magnitude
-		if ahead > 0 and side < g.width * 0.35 and ahead < best then
+		if ahead > 0 and side < wide and ahead < best then
 			best = ahead
+		end
+	end
+	if me then
+		check(me, c.net.width * 0.35)
+	end
+	if c.net.district then
+		for _, p in WorldLife.walkers do
+			-- (Someone right by the car waits for it instead: client/CityLife.)
+			here = here or poseOf(c)
+			if (p - (here :: CFrame).Position).Magnitude > 8.5 then
+				check(p, 6)
+			end
 		end
 	end
 	return best
 end
 
-local function stepCar(g: Grid, c: Car, dt: number, me: Vector3?, rng: Random)
-	local room = clearAhead(g, c, me)
+-- The light at the next crossing ahead, if it has lights and the car should stop for it: how far
+-- the car can go before it must be stopped.
+local function stopForLight(c: Car, now: number): number?
+	local n = c.net
+	local d = n.district
+	if not d then
+		return nil
+	end
+	local nextLine, ahead = nil :: number?, math.huge
+	for _, l in crossesOf(n, c.along) do
+		local a = (l - c.s) * c.dir
+		if a > -1 and a < ahead then
+			nextLine, ahead = l, a
+		end
+	end
+	if not nextLine or ahead > 220 then
+		return nil
+	end
+	local before = ahead - STOP
+	if before < -2 then
+		-- Past the stop line already: through it goes.
+		return nil
+	end
+	local cx = if c.along == "x" then nextLine else c.line
+	local cz = if c.along == "x" then c.line else nextLine
+	if not CityStreets.litAt(d, cx, cz) then
+		return nil
+	end
+	local t = CityStreets.phase(cx, cz, now)
+	local light = CityStreets.light(c.along, t)
+	local key = `{cx},{cz}`
+	if light == "yellow" and c.hold ~= key then
+		-- On amber: through if it'll be over the line before red, or if it couldn't stop in time;
+		-- else it stops. (Once it's stopping it keeps stopping: slowing down mustn't make it look
+		-- too close to stop after all.)
+		local makesIt = before < c.v * CityStreets.left(c.along, t) - 1
+		local canStop = c.v * c.v / 160 < before - 2
+		if makesIt or not canStop then
+			return nil
+		end
+	end
+	if light ~= "green" then
+		c.hold = key
+		return math.max(0, before)
+	end
+	c.hold = nil
+	return nil
+end
+
+-- Whether a lane (net, axis, line, way) has room for a car at s: nobody within a gap of it.
+-- (A car coming up behind needs room to slow down for it, too.)
+local function laneClear(c: Car, n: Net, along: "x" | "z", line: number, dir: number, s: number): boolean
+	for _, o in cars do
+		if o ~= c and not o.taken and o.net == n and o.along == along and o.line == line and o.dir == dir then
+			local ahead = (o.s - s) * dir
+			local need = if ahead >= 0 then GAP * 1.1 else GAP + o.v * HEADWAY + o.v * o.v / 180
+			if math.abs(ahead) < need then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- Onto the road along the other axis on `line`, at s (where it meets the road it was on),
+-- heading `dir` unless that's straight into the new road's end. False (and it stays put) if that
+-- lane has no room there.
+local function turnOnto(c: Car, line: number, s: number, dir: number): boolean
+	local n = c.net
+	local along: "x" | "z" = other(c.along)
+	local lo, hi = span(n, along, line)
+	local at = math.clamp(s, lo + 11, hi - 11)
+	local way = if at < lo + 40 then 1 elseif at > hi - 40 then -1 else dir
+	if not laneClear(c, n, along, line, way, at) then
+		return false
+	end
+	if n.district and #WorldLife.walkers > 0 then
+		-- Not round the corner into people on the zebra there: straight on instead.
+		local wx = if along == "x" then at else line
+		local wz = if along == "x" then line else at
+		local p = n.frame * Vector3.new(wx, n.top, wz)
+		for _, q in WorldLife.walkers do
+			if Vector2.new(q.X - p.X, q.Z - p.Z).Magnitude < 30 then
+				return false
+			end
+		end
+	end
+	c.along, c.line, c.s, c.dir = along, line, at, way
+	c.hold = nil
+	c.plan = nil
+	c.turn = 0
+	return true
+end
+
+local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: number)
+	local n = c.net
+	local room = clearAhead(c, me)
+	-- The next crossing: decided on as it comes up, whether to turn there (and slow down for it).
+	local nextLine, ahead = nil :: number?, math.huge
+	for _, l in crossesOf(n, c.along) do
+		local a = (l - c.s) * c.dir
+		if a > 0 and a < ahead then
+			nextLine, ahead = l, a
+		end
+	end
+	if nextLine ~= c.plan then
+		c.plan = nextLine
+		c.turn = if nextLine and rng:NextNumber() < 0.35 then (if rng:NextNumber() < 0.5 then 1 else -1) else 0
+	end
+	if c.turn ~= 0 and ahead < 90 then
+		-- Round the corner at a walking pace or so: easing down to it on the way in.
+		local slow = 16 + math.max(0, ahead - 8) * 0.75
+		room = math.min(room, GAP + slow * HEADWAY)
+	end
+	local red = stopForLight(c, now)
+	local brake = 90
+	if red then
+		-- (A stud short of the line, and as hard on the brakes as stopping there takes.)
+		room = math.min(room, math.max(0, red - 1) + GAP)
+		brake = math.clamp(c.v * c.v / (2 * math.max(red - 1, 0.5)) * 1.25, 90, 220)
+	end
 	-- The speed it can go and still keep its distance: the gap grows with speed.
 	local want = math.clamp((room - GAP) / HEADWAY, 0, c.cruise)
-	c.v += math.clamp(want - c.v, -90 * dt, 25 * dt)
+	c.v += math.clamp(want - c.v, -brake * dt, 25 * dt)
 	local before = c.s
-	c.s += c.v * c.dir * dt
-	-- The end of the road is the outer ring road: turn onto it, as at any crossroads (turning
-	-- round on the spot would slide the car sideways across into the other lane).
-	if math.abs(c.s) > g.reach - 10 then
-		local ring = nearestLine(g, math.sign(c.s) * g.reach)
-		c.s, c.line = c.line, ring
-		c.along = if c.along == "x" then "z" else "x"
-		-- Along the ring, away from its own end if it's at a corner.
-		c.dir = if math.abs(c.s) > g.reach - 30 then -math.sign(c.s) elseif rng:NextNumber() < 0.5 then 1 else -1
-		c.s = math.clamp(c.s, -(g.reach - 11), g.reach - 11)
+	local step = c.v * dt
+	if red and step > red then
+		-- Stopping for the light: it never rolls over the line, however late it braked.
+		step = math.max(0, red)
+		c.v = math.min(c.v, step / math.max(dt, 1e-3))
+	end
+	c.s += step * c.dir
+	-- The end of the road: on to another net (the city's highway, Highvale) or onto the road
+	-- across it there, as at any crossroads (turning round on the spot would slide the car sideways
+	-- across into the other lane).
+	local lo, hi = span(n, c.along, c.line)
+	if (c.dir < 0 and c.s < lo + 10) or (c.dir > 0 and c.s > hi - 10) then
+		if n.exit and n.exit(c, rng) then
+			return
+		end
+		local at = if c.dir < 0 then lo else hi
+		local road = nearestOf(roadsOf(n, other(c.along)), at)
+		if not turnOnto(c, road, c.line, if rng:NextNumber() < 0.5 then 1 else -1) then
+			-- No room to turn out yet: it waits at the end of the road.
+			c.s = if c.dir < 0 then lo + 10 else hi - 10
+			c.v = 0
+		end
 		return
 	end
-	-- Crossing a road: now and then turn onto it.
-	for _, l in g.lines do
-		if (before - l) * (c.s - l) < 0 then
-			if rng:NextNumber() < 0.35 then
-				local dir = if rng:NextNumber() < 0.5 then 1 else -1
-				local line = l
-				c.s, c.line = c.line, line
-				c.along = if c.along == "x" then "z" else "x"
-				c.dir = dir
-				c.line = nearestLine(g, line)
+	-- Crossing a road: turning onto it if that's the plan (and there's room in its lane; if not,
+	-- straight on).
+	for _, l in crossesOf(n, c.along) do
+		if (before - l) * (c.s - l) < 0 or (c.s == l and before ~= l) then
+			local turn = c.turn
+			c.plan, c.turn = nil, 0
+			if turn ~= 0 then
+				turnOnto(c, nearestOf(roadsOf(n, other(c.along)), l), c.line, turn)
 			end
 			break
 		end
 	end
+end
+
+-- The traffic's nets: the roads between the plots, and each city's streets (Meridian's with its
+-- highway out to Highvale's outer crossing, where the two hand cars over to each other).
+local function buildNets(g: Grid): { Net }
+	local world: Net = {
+		name = "world",
+		frame = CFrame.new(),
+		lane = g.width * LANE,
+		width = g.width,
+		top = g.top,
+		height = nil,
+		xs = g.lines,
+		zs = g.lines,
+		ends = {},
+		district = nil,
+		shown = SHOWN,
+		near = RESPAWN_NEAR,
+		far = RESPAWN_FAR,
+		exit = nil,
+	}
+	local out = { world }
+	local M, H = CityStreets.MERIDIAN, CityStreets.HIGHVALE
+	local function city(d: CityStreets.District): Net
+		return {
+			name = d.name,
+			frame = CFrame.Angles(0, d.yaw, 0),
+			lane = CITY_LANE,
+			width = d.kerb * 2,
+			top = d.y,
+			height = nil,
+			xs = d.xs,
+			zs = d.zs,
+			ends = {},
+			district = d,
+			shown = CITY_SHOWN,
+			near = CITY_NEAR,
+			far = CITY_FAR,
+			exit = nil,
+		}
+	end
+	local meridian, highvale = city(M), city(H)
+	-- The highway: the city's middle street (x = 0) carries on out of it, down to Highvale.
+	local hwFrom = M.highway :: number
+	meridian.ends[`z0`] = { hwFrom, M.zs[#M.zs] }
+	local first = M.zs[1]
+	meridian.height = function(_x: number, z: number): number
+		return if z < first then Metro.highwayY(z) else M.y
+	end
+	-- Off the highway's end at Highvale's outer crossing, onto one of its two outer streets.
+	meridian.exit = function(c: Car, rng: Random): boolean
+		if c.along ~= "z" or c.line ~= 0 or c.dir > 0 then
+			return false
+		end
+		local along: "x" | "z" = if rng:NextNumber() < 0.5 then "x" else "z"
+		local line, s = roadsOf(highvale, along)[1], crossesOf(highvale, along)[1] + 12
+		if not laneClear(c, highvale, along, line, 1, s) then
+			-- No room yet: it waits at the highway's end.
+			c.s, c.v = hwFrom + 10, 0
+			return true
+		end
+		c.net, c.along, c.line, c.s, c.dir, c.hold = highvale, along, line, s, 1, nil
+		return true
+	end
+	-- And from that crossing, now and then, up the highway to the city.
+	highvale.exit = function(c: Car, rng: Random): boolean
+		local lines = roadsOf(highvale, c.along)
+		if c.dir > 0 or c.line ~= lines[1] or rng:NextNumber() < 0.4 then
+			return false
+		end
+		if not laneClear(c, meridian, "z", 0, 1, hwFrom + 12) then
+			return false
+		end
+		c.net, c.along, c.line, c.s, c.dir, c.hold = meridian, "z", 0, hwFrom + 12, 1, nil
+		return true
+	end
+	table.insert(out, meridian)
+	table.insert(out, highvale)
+	return out
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -578,8 +955,38 @@ function WorldLife.give(uid: string)
 end
 
 -- A parking spot on the verge of the road nearest world point p, just off the asphalt on p's side,
--- facing along the road with the verge on its right (car models face +Z).
+-- facing along the road with the verge on its right (car models face +Z). In a city, by the kerb
+-- in the parking lane, at a street lamp (where the city never parks its own cars); on the city's
+-- highway, on its shoulder. lane: the middle of the nearest road's right-hand lane instead.
 function WorldLife.roadsideNear(p: Vector3, lane: boolean?): CFrame?
+	local d = CityStreets.at(p.X, p.Z, 60)
+	local n = d and netByName[d.name]
+	if d and n then
+		local lx, lz = CityStreets.toLocal(d, p.X, p.Z)
+		if lane then
+			local sx, sz = nearestOf(d.xs, lx), nearestOf(d.zs, lz)
+			if math.abs(lx - sx) <= math.abs(lz - sz) then
+				-- A street along z: right of a car facing (0, fz) is (-fz, 0).
+				local side = if lx >= sx then 1 else -1
+				return n.frame * CFrame.new(sx + side * n.lane, d.y, lz) * CFrame.Angles(0, math.atan2(0, -side), 0)
+			end
+			local side = if lz >= sz then 1 else -1
+			return n.frame * CFrame.new(lx, d.y, sz + side * n.lane) * CFrame.Angles(0, math.atan2(side, 0), 0)
+		end
+		local x, z, along, dir = CityStreets.parking(d, lx, lz)
+		local turn = if along == "x" then math.atan2(dir, 0) else math.atan2(0, dir)
+		return n.frame * CFrame.new(x, d.y, z) * CFrame.Angles(0, turn, 0)
+	end
+	if Metro.inside(p.X, p.Z, 30) then
+		-- On the highway (along v at u = 0): its lane, or the shoulder past the lane's line.
+		local u, v = Metro.toCity(p.X, p.Z)
+		v = math.clamp(v, Metro.HIGHWAY_FROM + 20, Metro.V0 - 30)
+		local side = if u >= 0 then 1 else -1
+		local off = if lane then CITY_LANE else Metro.HIGHWAY_HALF - 4
+		local x, z = Metro.toWorld(side * off, v)
+		local fx, fz = Metro.toWorld(0, -side)
+		return CFrame.new(x, Metro.highwayY(v), z) * CFrame.Angles(0, math.atan2(fx, fz), 0)
+	end
 	local g = theGrid
 	if not g then
 		return nil
@@ -607,13 +1014,17 @@ end
 function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Vector3?, board: boolean?) -> ()
 	local g = gridOf(world)
 	theGrid = g
+	nets = buildNets(g)
+	for _, n in nets do
+		netByName[n.name] = n
+	end
 	local folder = Instance.new("Folder")
 	folder.Name = "RoadTraffic"
 	folder.Parent = workspace
 	local verges = Instance.new("Folder")
 	verges.Name = "Verges"
 	verges.Parent = workspace
-	spawnCars(g, folder)
+	spawnCars(nets[1], folder)
 	-- Rate My Town's Hall of Fame, on the hub's square.
 	local hub = world:FindFirstChild("Hub")
 	local square = hub and hub:FindFirstChild("Square")
@@ -653,6 +1064,7 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 				end
 			end
 		end
+		local now = workspace:GetServerTimeNow()
 		for _, c in cars do
 			if c.taken then
 				continue
@@ -667,16 +1079,25 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 			elseif c.away then
 				-- Back out in the world: on a road a little way off.
 				c.away = false
-				respawn(g, c, eye, rng)
+				if not respawn(c, eye, rng) then
+					c.idle = 0.5
+				end
 			end
-			stepCar(g, c, dt, me, rng)
-			local pose = poseOf(g, c)
-			if (pose.Position - eye).Magnitude > SHOWN then
-				-- Too far to see: it turns up again on a road a little way from the camera, so the
-				-- roads round the player always have traffic.
+			if c.idle > 0 then
+				-- No road near the camera last time it looked: it waits out of sight.
+				c.idle -= rawDt
+				continue
+			end
+			stepCar(c, dt, me, rng, now)
+			local pose = poseOf(c)
+			if (pose.Position - eye).Magnitude > c.net.shown then
+				-- Too far to see: it turns up again on a road a little way from the camera (in the
+				-- city when the camera's there), so the roads round the player always have traffic.
 				c.shown = nil
 				c.model:PivotTo(HIDDEN)
-				respawn(g, c, eye, rng)
+				if not respawn(c, eye, rng) then
+					c.idle = 0.5 + rng:NextNumber() * 0.5
+				end
 				continue
 			end
 			-- Eases through turns rather than snapping round.
@@ -794,6 +1215,24 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 		end
 	end
 end
+
+-- Where the city cars near the camera are now (for people crossing to keep clear of them).
+function WorldLife.cityCars(): { Vector3 }
+	local out = {}
+	for _, c in cars do
+		if not c.taken and c.shown and c.net.district then
+			table.insert(out, (c.shown :: CFrame).Position)
+		end
+	end
+	return out
+end
+
+-- For the emulator: the cars and the nets.
+WorldLife._cars = cars
+WorldLife._nets = function()
+	return nets
+end
+WorldLife._STOP = STOP
 
 function WorldLife.start()
 	task.spawn(function()

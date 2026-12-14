@@ -265,11 +265,12 @@ local function crossing(lines: { number }, i: number, j: number, winter: boolean
 			local cu, cv = c[1] * (KERB + 3), c[2] * (KERB + 3)
 			table.insert(out, { n = "LightPole", s = "Cylinder", u = cu, y = 7, v = cv, w = 14, h = 0.8, d = 0.8, rz = HALF_PI, c = "#263238", m = "Metal", lod = "near", solid = true })
 			table.insert(out, { n = "LightBox", s = "Block", u = cu, y = 15.5, v = cv, w = 1.6, h = 4.2, d = 1.6, ry = c[3], c = "#212121", lod = "near" })
-			local lamps: { { any } } = { { 16.9, "#ff5252" }, { 15.5, "#ffd740" }, { 14.1, "#69f0ae" } }
+			-- Unlit lenses: client/CityLife lights the one each way's traffic is shown.
+			local lamps: { { any } } = { { 16.9, "#4a2a2a" }, { 15.5, "#4a422a" }, { 14.1, "#2a4a36" } }
 			for _, l in lamps do
 				-- A round lens just showing on each side of the box.
 				for _, turn in { 0, HALF_PI } do
-					table.insert(out, { n = "Signal", s = "Cylinder", u = cu, y = l[1], v = cv, w = 1.8, h = 1.1, d = 1.1, ry = turn, c = l[2], m = "Neon", lod = "near" })
+					table.insert(out, { n = "Signal", s = "Cylinder", u = cu, y = l[1], v = cv, w = 1.8, h = 1.1, d = 1.1, ry = turn, c = l[2], m = "Glass", lod = "near" })
 				end
 			end
 		end

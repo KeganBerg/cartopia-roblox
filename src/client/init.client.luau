@@ -25,6 +25,8 @@ require(script.Horizon).start()
 require(script.SkyExtras).start()
 require(script.TownLife).start()
 require(script.WorldLife).start()
+-- People on the sidewalks of Meridian City and Downtown Highvale, and their traffic lights (CityLife).
+require(script.CityLife).start()
 -- The time trial routes dressed as race tracks: barriers, trees, sponsor boards, grandstands.
 require(script.TrialScenery).start()
 -- The farmsteads out in the farmland past the mountains, drawn by distance (client/Farmland).
