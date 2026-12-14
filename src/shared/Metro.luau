@@ -426,6 +426,131 @@ end
 -- from the city's frame; drawn within reach studs.
 export type Prop = { name: string, u: number, v: number, y: number, turn: number, seed: number, scale: number, reach: number }
 
+-- Where the sidewalk's bands meet, from the block's middle: the lots' edge, the brick strip's
+-- inner edge, the kerb's inner edge (its outer edge is the street's, half - KERB).
+local LOTS = Metro.STEP / 2 - SIDEWALK - 3
+local BRICKS = Metro.STEP / 2 - KERB - 7.5
+local KERBS = Metro.STEP / 2 - KERB - 1.2
+Metro.LOTS, Metro.BRICKS, Metro.KERBS = LOTS, BRICKS, KERBS
+
+-- A square band round the block's middle from r0 to r1, as four strips side by side (the two
+-- across +-v run the whole width, the two across +-u fit between them).
+local function band(out: { Piece }, name: string, r0: number, r1: number, y: number, h: number, c: string, m: string, lod: string)
+	local t = r1 - r0
+	for _, s in { -1, 1 } do
+		table.insert(out, { n = name, s = "Block", u = 0, y = y, v = s * (r0 + t / 2), w = r1 * 2, h = h, d = t, c = c, m = m, lod = lod, solid = true })
+		table.insert(out, { n = name, s = "Block", u = s * (r0 + t / 2), y = y, v = 0, w = t, h = h, d = r0 * 2, c = c, m = m, lod = lod, solid = true })
+	end
+end
+
+-- A block's sidewalk and its own ground (see furniture), all with one top, the kerb's.
+local CURB = 0.4
+local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boolean)
+	local y, h = SINK + CURB / 2, CURB
+	band(out, "Kerb", KERBS, half - KERB, y, h, if winter then "#c2c5c7" else "#b8b4ac", "Granite", "both")
+	band(out, "Bricks", BRICKS, KERBS, y, h, if winter then "#8e6a60" else "#9c5c46", "Brick", "both")
+	band(out, "Paving", LOTS, BRICKS, y, h, if winter then "#b7bbbe" else "#c6c1b8", "Pavement", "both")
+	if park then
+		-- A lawn a step up, edged in granite, the edging open where the paths come in.
+		table.insert(out, { n = "Lawn", s = "Block", u = 0, y = SINK + (CURB + 0.4) / 2, v = 0, w = LOTS * 2, h = CURB + 0.4, d = LOTS * 2, c = if winter then "#e8eef2" else "#7cb342", m = if winter then "Snow" else "Grass", lod = "both", solid = true })
+		local edge = if winter then "#c2c5c7" else "#a8a39b"
+		local r0, r1 = LOTS - 0.6, LOTS + 0.6
+		for _, s in { -1, 1 } do
+			for _, e in { -1, 1 } do
+				-- From the corner to the path (6 either side of the middle).
+				local len = r1 - 6
+				local mid = e * (6 + len / 2)
+				table.insert(out, { n = "Edging", s = "Block", u = mid, y = SINK + (CURB + 0.7) / 2, v = s * LOTS, w = len, h = CURB + 0.7, d = r1 - r0, c = edge, m = "Granite", lod = "near", solid = true })
+				table.insert(out, { n = "Edging", s = "Block", u = s * LOTS, y = SINK + (CURB + 0.7) / 2, v = mid, w = r1 - r0, h = CURB + 0.7, d = len - 1.2, c = edge, m = "Granite", lod = "near", solid = true })
+			end
+		end
+	else
+		table.insert(out, { n = "Cobbles", s = "Block", u = 0, y = y, v = 0, w = LOTS * 2, h = h, d = LOTS * 2, c = if winter then "#b3aea7" else "#bcb0a0", m = "Cobblestone", lod = "both", solid = true })
+	end
+	-- Drains let into the kerb's street face now and then (close up only).
+	for _, side in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do
+		for a = -half + 60, half - 60, 70 do
+			local out_ = half - KERB + 0.06
+			local u = if side[1] ~= 0 then side[1] * out_ else a
+			local v = if side[2] ~= 0 then side[2] * out_ else a
+			table.insert(out, { n = "Drain", s = "Block", u = u, y = SINK + 0.15, v = v, w = if side[1] ~= 0 then 0.3 else 3, h = 0.3, d = if side[1] ~= 0 then 3 else 0.3, c = "#1d1f21", m = "Metal", lod = "fine" })
+		end
+	end
+end
+
+-- A raised planter with a tree and a bench along its front, at (u, v), long along the block's
+-- side f (its street's way out from the middle); turn: f's turn (0 for -v).
+local function planter(out: { Piece }, u: number, v: number, f: { number }, turn: number, winter: boolean, prop: any, seed: number)
+	local alongU = f[2] ~= 0
+	local L, D, H = 16, 6, 2.4
+	local rim = if winter then "#b9b5ae" else "#a39d94"
+	local w, d = if alongU then L else D, if alongU then D else L
+	for _, s in { -1, 1 } do
+		-- Long walls, then the ends between them.
+		table.insert(out, { n = "Planter", s = "Block", u = u + (if alongU then 0 else s * (D / 2 - 0.4)), y = SINK + CURB + H / 2, v = v + (if alongU then s * (D / 2 - 0.4) else 0), w = if alongU then L else 0.8, h = H, d = if alongU then 0.8 else L, c = rim, m = "Granite", lod = "near", solid = true })
+		table.insert(out, { n = "Planter", s = "Block", u = u + (if alongU then s * (L / 2 - 0.4) else 0), y = SINK + CURB + H / 2, v = v + (if alongU then 0 else s * (L / 2 - 0.4)), w = if alongU then 0.8 else D - 1.6, h = H, d = if alongU then D - 1.6 else 0.8, c = rim, m = "Granite", lod = "near", solid = true })
+	end
+	table.insert(out, { n = "Soil", s = "Block", u = u, y = SINK + CURB + (H - 0.3) / 2, v = v, w = w - 1.6, h = H - 0.3, d = d - 1.6, c = if winter then "#eef2f4" else "#4e3b2c", m = if winter then "Snow" else "Ground", lod = "near" })
+	prop(if hash(seed, 1) < 0.3 then "pine@1" else "tree@1", u, v, CURB + H - 0.3, hash(seed, 2) * math.pi * 2, { scale = 0.85 + 0.3 * hash(seed, 3), reach = 700 })
+	-- The bench in front, on the street side, its back to the planter.
+	bench(out, u + f[1] * (D / 2 + 1.6), v + f[2] * (D / 2 + 1.6), CURB, turn + math.pi)
+end
+
+-- A fountain: a granite basin, water (ice in winter), a column and a bowl.
+local function fountain(out: { Piece }, u: number, v: number, winter: boolean)
+	local y = SINK + CURB
+	table.insert(out, { n = "Basin", s = "Cylinder", u = u, y = y + 1.2, v = v, w = 2.4, h = 22, d = 22, rz = HALF_PI, c = "#b5afa5", m = "Granite", lod = "near", solid = true })
+	table.insert(out, { n = "Water", s = "Cylinder", u = u, y = y + 2.2, v = v, w = 0.4, h = 19.6, d = 19.6, rz = HALF_PI, c = if winter then "#cfe8f5" else "#4fa3d1", m = if winter then "Ice" else "Glass", t = if winter then nil else 0.15, lod = "near" })
+	table.insert(out, { n = "Column", s = "Cylinder", u = u, y = y + 5, v = v, w = 7, h = 2.2, d = 2.2, rz = HALF_PI, c = "#d6d0c4", m = "Marble", lod = "near" })
+	table.insert(out, { n = "Bowl", s = "Cylinder", u = u, y = y + 8.6, v = v, w = 0.9, h = 8, d = 8, rz = HALF_PI, c = "#d6d0c4", m = "Marble", lod = "near" })
+	table.insert(out, { n = "Spout", s = "Ball", u = u, y = y + 9.6, v = v, w = 1.6, h = 1.6, d = 1.6, c = "#d6d0c4", m = "Marble", lod = "near" })
+end
+
+-- In front of a tower set back from its streets: a plaza (the block's cobbles), its edge on the
+-- sidewalk marked by bollards (gaps to walk in by), planters with benches, a fountain on two sides.
+local function plaza(out: { Piece }, l: Lot, winter: boolean, prop: any)
+	for fi, f in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do
+		local alongU = f[2] ~= 0
+		local reach = if alongU then l.d / 2 else l.w / 2 -- the tower's face from the middle
+		local span = if alongU then l.w / 2 else l.d / 2
+		local back = LOTS - reach -- how far it stands back
+		if back < 20 then
+			continue
+		end
+		local function at(a: number, r: number): (number, number)
+			return if alongU then a else f[1] * r, if alongU then f[2] * r else a
+		end
+		-- (Facing the street: the bench's turn.)
+		local turn = if f[2] == -1 then 0 elseif f[2] == 1 then math.pi elseif f[1] == -1 then HALF_PI else -HALF_PI
+		for a = -LOTS + 8, LOTS - 8, 14 do
+			if math.abs(a) > 18 and math.abs(math.abs(a) - span * 0.55) > 12 then
+				local u, v = at(a, LOTS - 1.2)
+				table.insert(out, { n = "Bollard", s = "Cylinder", u = u, y = SINK + CURB + 1.3, v = v, w = 2.6, h = 1, d = 1, rz = HALF_PI, c = "#37474f", m = "Metal", lod = "near", solid = true })
+				table.insert(out, { n = "BollardCap", s = "Ball", u = u, y = SINK + CURB + 2.6, v = v, w = 1, h = 1, d = 1, c = "#37474f", m = "Metal", lod = "fine" })
+			end
+		end
+		-- A row of trees in grates nearer the tower, clear of the way in and of the planters.
+		local tr = LOTS - back * 0.72
+		for a = -span + 14, span - 14, 30 do
+			if math.abs(a) > 20 and math.abs(math.abs(a) - span * 0.55) > 16 then
+				local u, v = at(a, tr)
+				table.insert(out, { n = "TreeGrate", s = "Block", u = u, y = SINK + CURB + 0.02, v = v, w = 5, h = 0.3, d = 5, c = "#3d4044", m = "DiamondPlate", lod = "near" })
+				local sd = l.seed * 31 + fi * 97 + math.floor(a)
+				prop(if hash(sd, 1) < 0.2 then "pine@1" else "tree@1", u, v, CURB, hash(sd, 2) * math.pi * 2, { scale = 0.95 + 0.3 * hash(sd, 3), reach = 700 })
+			end
+		end
+		local r = LOTS - back / 2
+		for k, a in { -span * 0.55, span * 0.55 } do
+			local u, v = at(a, r)
+			if k == 2 and back >= 34 and fi % 2 == 0 then
+				fountain(out, u, v, winter)
+			else
+				planter(out, u, v, f, turn, winter, prop, l.seed * 7 + fi * 2 + k)
+			end
+		end
+	end
+end
+
 -- A block's sidewalk, street furniture and (for a park) its lawn, in the block's frame.
 local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 	local out: { Piece } = {}
@@ -444,8 +569,11 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 	local half = Metro.STEP / 2
 	local seed = b.i * 53 + b.j * 11
 	local curb = 0.4
-	-- The sidewalk: from kerb to kerb, a little over the street.
-	table.insert(out, { n = "Sidewalk", s = "Block", u = 0, y = SINK + curb / 2, v = 0, w = (half - KERB) * 2, h = curb, d = (half - KERB) * 2, c = if winter then "#e4e9ec" else "#c9c4bb", m = "Concrete", lod = "both", solid = true })
+	-- The sidewalk, laid side by side at one top (never stacked): a granite kerb, a brick strip by
+	-- it where the lamps, trees and meters stand, then paving slabs to the shopfronts. Inside the
+	-- lots' edge the block's own ground: cobbled between and in front of its buildings, a lawn in a
+	-- park.
+	sidewalk(out, half, b.park, winter)
 	local leaf = if winter then "#e3eaee" else "#4f8a33"
 	local edge = half - SIDEWALK + 4
 	for side = 1, 4 do
@@ -482,7 +610,8 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 				prop("prop:meter", u, v, curb, toStreet)
 			elseif hash(seed * 4 + side, k + 90) < 0.6 then
 				-- A street tree in a little square of soil.
-				table.insert(out, { n = "TreePit", s = "Block", u = u, y = SINK + curb + 0.05, v = v, w = 4.4, h = 0.12, d = 4.4, c = if winter then "#e8eef2" else "#5d4037", m = if winter then "Snow" else "Ground", lod = "near" })
+				-- A steel grate round its foot, a little proud of the bricks.
+				table.insert(out, { n = "TreeGrate", s = "Block", u = u, y = SINK + curb + 0.02, v = v, w = 5, h = 0.3, d = 5, c = "#3d4044", m = "DiamondPlate", lod = "near" })
 				prop(if hash(seed, k * 7 + side) < 0.25 then "pine@1" else "tree@1", u, v, curb, hash(seed + side, k) * math.pi * 2, { scale = 0.9 + 0.35 * hash(seed + k, side), reach = 700 })
 			elseif hash(seed * 4 + side, k + 70) < 0.5 then
 				local turn = if side <= 2 then 0 else HALF_PI
@@ -496,10 +625,50 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 	end
 	if b.park then
 		local inner = half - SIDEWALK
-		local lawn = if winter then "#e8eef2" else "#7cb342"
-		table.insert(out, { n = "Lawn", s = "Block", u = 0, y = SINK + curb + 0.2, v = 0, w = inner * 2, h = 0.4, d = inner * 2, c = lawn, m = if winter then "Snow" else "Grass", lod = "both" })
-		table.insert(out, { n = "Path", s = "Block", u = 0, y = SINK + curb + 0.25, v = 0, w = inner * 2, h = 0.4, d = 12, c = "#d7ccc8", lod = "near" })
-		table.insert(out, { n = "Path", s = "Block", u = 0, y = SINK + curb + 0.25, v = 0, w = 12, h = 0.4, d = inner * 2, c = "#d7ccc8", lod = "near" })
+		-- (The lawn and its granite edging are sidewalk()'s; paths cross it, cleared in winter.)
+		local path = if winter then "#b4b8bb" else "#cfc8bd"
+		table.insert(out, { n = "Path", s = "Block", u = 0, y = SINK + curb + 0.3, v = 0, w = (LOTS + 0.3) * 2, h = 0.4, d = 12, c = path, m = "Pavement", lod = "near" })
+		table.insert(out, { n = "Path", s = "Block", u = 0, y = SINK + curb + 0.3, v = 0, w = 12, h = 0.4, d = (LOTS + 0.3) * 2, c = path, m = "Pavement", lod = "near" })
+		-- A loop path round the fountain's garden, benches on it facing in, lamps along every path.
+		local loop = 96
+		for _, sd in { -1, 1 } do
+			table.insert(out, { n = "Path", s = "Block", u = 0, y = SINK + curb + 0.3, v = sd * loop, w = loop * 2 + 8, h = 0.4, d = 8, c = path, m = "Pavement", lod = "near" })
+			table.insert(out, { n = "Path", s = "Block", u = sd * loop, y = SINK + curb + 0.3, v = 0, w = 8, h = 0.4, d = loop * 2 - 8, c = path, m = "Pavement", lod = "near" })
+			for _, a in { -52, 52 } do
+				bench(out, a, sd * (loop - 6), curb + 0.4, if sd < 0 then math.pi else 0)
+				bench(out, sd * (loop - 6), a, curb + 0.4, if sd < 0 then -HALF_PI else HALF_PI)
+			end
+			for _, r in { 70, 130 } do
+				prop("prop:lamp", 9, sd * r, curb + 0.4, HALF_PI)
+				prop("prop:lamp", sd * r, -9, curb + 0.4, 0)
+			end
+		end
+		-- Trees out in each corner of the lawn, between the loop and the hedge.
+		for q, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+			for t = 1, 3 do
+				local a = 112 + 34 * hash(seed, 300 + q * 7 + t)
+				local b = 20 + 120 * hash(seed, 320 + q * 7 + t)
+				local tu, tv = if t % 2 == 0 then a else b, if t % 2 == 0 then b else a
+				if t == 3 then
+					tu, tv = 128 + 12 * hash(seed, 340 + q), 128 + 12 * hash(seed, 350 + q)
+				end
+				prop(if hash(seed, 360 + q * 7 + t) < 0.35 then "pine@1" else "tree@1", c[1] * tu, c[2] * tv, curb + 0.4, hash(seed, 380 + q * 7 + t) * math.pi * 2, { scale = 1.1 + 0.5 * hash(seed, 390 + q * 7 + t), reach = 900 })
+			end
+		end
+		-- A clipped hedge just inside the edging, open where the paths come in; snow on it in winter.
+		local hr = LOTS - 3
+		for _, sd in { -1, 1 } do
+			for _, e in { -1, 1 } do
+				local len = hr + 1.25 - 9
+				local mid = e * (9 + len / 2)
+				for _, q in { { mid, sd * hr, len, 2.5 }, { sd * hr, mid, 2.5, len - 2.5 } } do
+					table.insert(out, { n = "Hedge", s = "Block", u = q[1], y = SINK + curb + 0.4 + 1.5, v = q[2], w = q[3], h = 3, d = q[4], c = "#3b5e34", m = "LeafyGrass", lod = "near", solid = true })
+					if winter then
+						table.insert(out, { n = "HedgeSnow", s = "Block", u = q[1], y = SINK + curb + 0.4 + 3.15, v = q[2], w = q[3] + 0.2, h = 0.5, d = q[4] + 0.2, c = "#f1f5f7", m = "Snow", lod = "near" })
+					end
+				end
+			end
+		end
 		table.insert(out, { n = "Basin", s = "Cylinder", u = 0, y = SINK + curb + 1.6, v = 0, w = 3.2, h = 40, d = 40, rz = HALF_PI, c = "#bdbdbd", m = "Concrete", lod = "both", solid = true })
 		table.insert(out, { n = "Water", s = "Cylinder", u = 0, y = SINK + curb + 3.1, v = 0, w = 0.4, h = 35, d = 35, rz = HALF_PI, c = if winter then "#cfe8f5" else "#4fa3d1", m = if winter then "Ice" else "Glass", lod = "near" })
 		table.insert(out, { n = "Column", s = "Cylinder", u = 0, y = SINK + curb + 8, v = 0, w = 12, h = 3, d = 3, rz = HALF_PI, c = "#e0e0e0", m = "Marble", lod = "near" })
@@ -528,6 +697,9 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 			local su, sv = -inner + 26, -inner + 26
 			table.insert(out, { n = "Sign", s = "Block", u = su, y = SINK + curb + 10, v = sv, w = 60, h = 13, d = 2, ry = math.pi / 4, c = "#1e3a5f", lod = "both", solid = true, text = Metro.NAME })
 		end
+	end
+	if not b.park and #b.lots == 1 then
+		plaza(out, b.lots[1], winter, prop)
 	end
 	return out
 end
