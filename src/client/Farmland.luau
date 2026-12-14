@@ -16,6 +16,7 @@
 -- trees and copses (their crowns from further off), and up close bushes and animals: sheep, cows
 -- and horses ambling round their pastures, deer by the copses, birds circling overhead.
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -123,6 +124,11 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 	part.CastShadow = p.shadow == true
 	if p.t then
 		part.Transparency = p.t
+	end
+	if p.lamp then
+		-- A street lamp's glass: lit at night in this colour (client/WindowLights).
+		part:SetAttribute("Night", p.lamp)
+		CollectionService:AddTag(part, "Lantern")
 	end
 	if p.win then
 		-- The window picture fitted to whole windows, and real ones up close (client/Facades).
