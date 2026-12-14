@@ -473,8 +473,9 @@ local function grime(put: any, look: Look, len: number, seed: number, n: number,
 	-- Puddles on the walkway: dark, a little shine.
 	for k = 1, if hash(seed, 99) < 0.5 then n else n + 1 do
 		local sd = side(100 + k)
-		local r = 1.6 + hash(seed, 110 + k) * 1.4
-		put({ n = "Puddle", s = "Cylinder", w = 0.05, h = r * 1.4, d = r, rz = HALF_PI, ry = hash(seed, 120 + k) * 3, c = "#1b2520", m = "Glass", t = 0.3, refl = 0.3 }, sd * (C + 0.2 + (H - C - 0.2) * 0.5), 0.02, along(130 + k))
+		-- (Between the kerb, which ends 0.9 out from the channel, and the wall.)
+		local r = 1.4 + hash(seed, 110 + k) * 1.2
+		put({ n = "Puddle", s = "Cylinder", w = 0.05, h = r * 1.4, d = r, rz = HALF_PI, ry = hash(seed, 120 + k) * 3, c = "#1b2520", m = "Glass", t = 0.3, refl = 0.3 }, sd * (C + 0.7 + H) / 2, 0.02, along(130 + k))
 	end
 	-- Litter.
 	for k = 1, 2 * n do
@@ -485,7 +486,7 @@ local function grime(put: any, look: Look, len: number, seed: number, n: number,
 		local sd = side(150 + k)
 		local l = along(160 + k)
 		local ry = hash(seed, 170 + k) * 6.28
-		local a = sd * (H - 1.2 - hash(seed, 180 + k) * 2.4)
+		local a = sd * (H - 1.2 - hash(seed, 180 + k) * 2.0)
 		if kind == "can" then
 			put({ n = "Can", s = "Cylinder", w = 0.5, h = 0.34, d = 0.34, ry = ry, c = if k % 2 == 0 then "#8e2f24" else "#7d8488", m = "Metal" }, a, 0.17, l)
 		elseif kind == "bottle" then
