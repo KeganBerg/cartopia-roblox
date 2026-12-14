@@ -1,0 +1,57 @@
+--!nocheck
+-- Writes Meridian City's and Downtown Highvale's pieces as JSON on stdout, for
+-- tools/check/cityfit.mjs: every spot's pieces (shared/Metro.spots, shared/Downtown.spots, as
+-- client/Farmland builds them), the world-space ground and walls (Metro.fixed, MetroEdge.fixed),
+-- the towers (Metro.towers) and the game's own models along the streets (Metro.props,
+-- Downtown.props).
+--
+--   luau tools/check/citydump.luau [season] > city.json
+
+local Metro = require("../../src/shared/Metro")
+local Downtown = require("../../src/shared/Downtown")
+local Landscape = require("../../src/shared/Landscape")
+local MetroEdge = require("../../src/shared/MetroEdge")
+
+local args = ({ ... } :: any)
+local season = args[1] or "winter"
+
+local function enc(v: any): string
+	local t = type(v)
+	if t == "number" then
+		if v ~= v or v == math.huge or v == -math.huge then
+			return "0"
+		end
+		return string.format("%.4f", v)
+	elseif t == "string" then
+		return '"' .. v:gsub("\\", "\\\\"):gsub('"', '\\"'):gsub("\n", "\\n") .. '"'
+	elseif t == "boolean" then
+		return tostring(v)
+	elseif t == "table" then
+		if #v > 0 or next(v) == nil then
+			local o = {}
+			for i, x in ipairs(v) do
+				o[i] = enc(x)
+			end
+			return "[" .. table.concat(o, ",") .. "]"
+		end
+		local o = {}
+		for k, x in pairs(v) do
+			if type(x) ~= "function" then
+				table.insert(o, enc(tostring(k)) .. ":" .. enc(x))
+			end
+		end
+		return "{" .. table.concat(o, ",") .. "}"
+	end
+	return "null"
+end
+
+print(enc({
+	season = season,
+	metro = Metro.spots(season),
+	downtown = Downtown.spots(Landscape, season),
+	metroFixed = Metro.fixed(season),
+	edgeFixed = MetroEdge.fixed(season),
+	metroProps = Metro.props(),
+	downtownProps = Downtown.props(Landscape),
+	towers = Metro.towers(false),
+}))
