@@ -767,4 +767,57 @@ function Metro.parks(): { { number } }
 	return out
 end
 
+-- The towers over Meridian's lobbies, for the lifts (client/Lifts): { unit (as Metro.units gives
+-- it), yaw, base (world y of its first storey), top (its roof's), segs { y0, y1, x, z, w, d }
+-- (world: the tallest mass and the ones under it that it stands on, from the first storey up) }.
+function Metro.lobbies(): { { [string]: any } }
+	local out = {}
+	for _, b in blocks() do
+		for _, l in b.lots do
+			if not l.lobby then
+				continue
+			end
+			-- The tallest mass (not a spire) and those under its middle.
+			local list = masses(l)
+			local top: { number }? = nil
+			for _, m in list do
+				if m[3] >= 12 and (not top or m[1] + m[2] > top[1] + top[2]) then
+					top = m
+				end
+			end
+			if not top then
+				continue
+			end
+			local t = top :: { number }
+			local chain = {}
+			for _, m in list do
+				if m[3] >= 12 and m[1] < t[1] + t[2] and math.abs(t[5] - m[5]) <= m[3] / 2 and math.abs(t[6] - m[6]) <= m[4] / 2 then
+					table.insert(chain, m)
+				end
+			end
+			table.sort(chain, function(a, c)
+				return a[1] < c[1]
+			end)
+			local segs = {}
+			for _, m in chain do
+				local y0, y1 = math.max(m[1], Metro.BASE), m[1] + m[2]
+				if y1 - y0 > 4 then
+					local x, z = Metro.toWorld(l.u + m[5], l.v + m[6])
+					table.insert(segs, { Metro.Y + y0, Metro.Y + y1, x, z, m[3], m[4] })
+				end
+			end
+			if #segs == 0 then
+				continue
+			end
+			local x, z = Metro.toWorld(l.u, l.v)
+			for _, u in Storefront.world(l, x, z, Metro.YAW, Metro.Y + 0.4) do
+				if u.kind == "lobby" then
+					table.insert(out, { unit = u, yaw = Metro.YAW, base = segs[1][1], top = segs[#segs][2], segs = segs })
+				end
+			end
+		end
+	end
+	return out
+end
+
 return Metro

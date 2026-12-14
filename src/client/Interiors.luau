@@ -90,6 +90,9 @@ local function make(p: any, frame: CFrame): BasePart
 	return part
 end
 
+-- (The tower floors over the lobbies are built from the same pieces, client/Lifts.)
+InteriorsClient.make = make
+
 type Shop = { unit: any, at: Vector3, frame: CFrame, model: Model? }
 
 function InteriorsClient.start()
@@ -187,6 +190,8 @@ function InteriorsClient.start()
 				local s = n.shop
 				local m = Instance.new("Model")
 				m.Name = s.unit.kind
+				-- (Which shop: a lobby's lifts find their tower by it, client/Lifts.)
+				m:SetAttribute("Seed", s.unit.seed)
 				for _, piece in Interiors.unit(s.unit.kind, s.unit.w, s.unit.seed) do
 					make(piece, s.frame).Parent = m
 				end

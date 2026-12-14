@@ -39,6 +39,8 @@ require(script.LandCatch).start()
 require(script.Metro).start()
 -- The insides of its shops, furnished only as the player comes to their doors (client/Interiors).
 require(script.Interiors).start()
+-- The lifts in the tall towers' lobbies: pick a floor, ride up to it, built only while you're there (client/Lifts).
+require(script.Lifts).start()
 -- Its parked cars, trees, lamps and street furniture: the game's own models, built near (client/CityProps).
 require(script.CityProps).start()
 -- The Cartopia Raceway in the farmland's +x/+z corner, drawn by distance (client/Raceway).
