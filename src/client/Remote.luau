@@ -16,6 +16,7 @@ local crateRemote = remotes:WaitForChild("Crate") :: RemoteFunction
 local meshRemote = remotes:WaitForChild("Meshes") :: RemoteFunction
 local socialRemote = remotes:WaitForChild("Social") :: RemoteFunction
 local webLinkRemote = remotes:WaitForChild("WebLink") :: RemoteFunction
+local levelPictureEvent = remotes:WaitForChild("LevelPicture") :: RemoteEvent
 
 local Remote = {}
 
@@ -275,6 +276,21 @@ function Remote.meshesFor(car: string)
 	if sent and ok then
 		meshesHere[car] = true
 	end
+end
+
+-- The model library's name for a building at a level ("<id>@<level>"; level 1 is just the id),
+-- asking the server to add it the first time (only the level 1 models are there from the start).
+local levelAsked: { [string]: boolean } = {}
+function Remote.levelPicture(id: string, level: number): string
+	if level <= 1 then
+		return id
+	end
+	local key = `{id}@{level}`
+	if not levelAsked[key] then
+		levelAsked[key] = true
+		levelPictureEvent:FireServer(id, level)
+	end
+	return key
 end
 
 return Remote
