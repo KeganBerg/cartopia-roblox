@@ -346,8 +346,12 @@ function Warp.start(ctx: any)
 			Ui.text({ Text = o.icon or "🏠", TextSize = 32, Size = UDim2.fromScale(1, 1), Parent = pic })
 		end
 		Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, -1), Size = UDim2.fromOffset(112, 50), Parent = r }, "Go!", o.kind or "garage", o.onGo, 22)
-		Ui.text({ Text = o.name, TextSize = 21, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(80, 12), Size = UDim2.new(1, -206, 0, 28), Parent = r })
-		Ui.text({ Text = o.line, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(80, 42), Size = UDim2.new(1, -206, 0, 22), Parent = r })
+		-- The words stop 14 short of Go! and shrink to fit that room rather than run under it
+		-- (Kegan, 2026-12-14: "Make sure text doesn't overlap buttons").
+		local nameL = Ui.text({ Name = "Name", Text = o.name, TextSize = 21, TextScaled = true, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(80, 12), Size = UDim2.new(1, -218, 0, 26), Parent = r })
+		Ui.new("UITextSizeConstraint", { MaxTextSize = 21, MinTextSize = 15, Parent = nameL })
+		local lineL = Ui.text({ Name = "Line", Text = o.line, Body = true, Weight = "heavy", TextSize = 16, TextScaled = true, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(80, 42), Size = UDim2.new(1, -218, 0, 20), Parent = r })
+		Ui.new("UITextSizeConstraint", { MaxTextSize = 16, MinTextSize = 13, Parent = lineL })
 	end
 
 	local function heading(list: Instance, order: number, text: string)
@@ -550,7 +554,7 @@ function Warp.start(ctx: any)
 		row(list, nextOrder(), { name = "Hub", line = "The fountain in the middle of the world", icon = "⛲", onGo = function()
 			go("hub", "the hub")
 		end })
-		row(list, nextOrder(), { name = "Cartopia Raceway", line = "Free laps, the Best Lap board and the Grand Prix", icon = "🏁", onGo = function()
+		row(list, nextOrder(), { name = "Cartopia Raceway", line = "Free laps and the Grand Prix", icon = "🏁", onGo = function()
 			go("raceway", "the Cartopia Raceway")
 		end })
 		-- The cities, once you've found them by road (the server keeps the list: FoundPlaces).
