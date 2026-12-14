@@ -4,7 +4,7 @@
 -- Each icon is size pixels square, at the given offset in the sheet.
 
 return {
-	sheet = 130456191672541,
+	sheet = 0,
 	size = 128,
 	-- The soft-edged white bar the speedometer arcs are drawn from (0 until uploaded).
 	soft = 88239362619329,
