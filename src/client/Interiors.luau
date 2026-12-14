@@ -15,6 +15,7 @@ local Interiors = require(Shared:WaitForChild("Interiors")) :: any
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
+local InsidePeople = require(script.Parent:WaitForChild("InsidePeople"))
 local FadeIn = require(script.Parent:WaitForChild("FadeIn"))
 
 local InteriorsClient = {}
@@ -234,10 +235,13 @@ function InteriorsClient.start()
 				m.Name = s.unit.kind
 				-- (Which shop: a lobby's lifts find their tower by it, client/Lifts.)
 				m:SetAttribute("Seed", s.unit.seed)
-				for _, piece in Interiors.unit(s.unit.kind, s.unit.w, s.unit.seed) do
+				local pieces, spots = Interiors.unit(s.unit.kind, s.unit.w, s.unit.seed)
+				for _, piece in pieces do
 					make(piece, s.frame).Parent = m
 				end
 				m.Parent = folder
+				-- Who's in: staff, shoppers, diners (client/InsidePeople).
+				InsidePeople.fill(m, s.frame, spots, s.unit.seed)
 				-- (In with a short dissolve, its light coming up from dark.)
 				FadeIn.show(m)
 				s.model = m
