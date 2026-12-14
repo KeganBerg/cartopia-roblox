@@ -1,6 +1,6 @@
 --!nocheck
 -- Tests for the hub's hourly events: the timetable (shared/HubEvents), the Meet Lot's layout, the
--- race's grid and heats, the throws, and the Hub Grand Prix's races (server/HubRace).
+-- race's grid and heats, the throws, and the Grand Prix's races at the raceway (server/HubRace).
 
 local Ev = require("../src/shared/HubEvents")
 local HubRace = require("../src/server/HubRace")
@@ -8,8 +8,11 @@ local TrialRoutes = require("../src/shared/TrialRoutes")
 local StuntPark = require("../src/shared/StuntPark")
 local SoccerField = require("../src/shared/SoccerField")
 local MotorRow = require("../src/shared/MotorRow")
+local Raceway = require("../src/shared/Raceway")
 
 local PITCH = 1400
+-- Two grid slots at the raceway (the pole and the one beside it).
+local GA, GB = Raceway.GRID[1], Raceway.GRID[2]
 
 return function(test)
 	test("the timetable: meet at :00, race at :20, fight at :40, starting soon 2 minutes before", function()
@@ -84,17 +87,26 @@ return function(test)
 		assert(Ev.bayAt(Ev.LOT.x, Ev.LOT.z) == nil, "the stage isn't a bay")
 	end)
 
-	test("the grid lies on the hub's -z road, behind the START arch and clear of the trial gates", function()
+	test("the Grand Prix is 3 laps of the raceway, its grid on the main straight behind the line", function()
 		local g = Ev.GRID
-		assert(g.x0 >= -24 and g.x1 <= 24, "on the 44-wide road")
-		assert(g.z1 < -160 - 20, "outside the square")
-		assert(g.z0 > Ev.ARCH.z, "behind the arch")
+		assert(Ev.RACE.raceway and Ev.RACE.laps == 3, "3 laps at the raceway")
+		assert(#Ev.RACE.points % 3 == 0 and #Ev.RACE.points >= 3 * 8, "checkpoints for every lap")
+		local last = Ev.RACE.points[#Ev.RACE.points]
+		assert(math.abs(last.x - Raceway.START.x) < 1 and math.abs(last.z - Raceway.START.z) < 1, "it finishes on the line")
+		assert(g.z1 < Raceway.START.z and g.x0 >= Raceway.START.x - Raceway.HALF and g.x1 <= Raceway.START.x + Raceway.HALF, "behind the line, on the track")
+		for i, s in Raceway.GRID do
+			assert(Ev.onGrid(s.x, s.z), `slot {i} is on the grid`)
+			for j = i + 1, #Raceway.GRID do
+				local o = Raceway.GRID[j]
+				assert((s.x - o.x) ^ 2 + (s.z - o.z) ^ 2 >= 8 ^ 2, "slots apart")
+			end
+		end
+		-- The Hub's gate is on its -z road, clear of the trial gates.
 		for _, r in TrialRoutes.LIST do
 			local s = TrialRoutes.start(r, PITCH)
 			assert((s.x - Ev.ARCH.x) ^ 2 + (s.z - Ev.ARCH.z) ^ 2 > 200 ^ 2, `clear of {r.id}'s gate`)
 		end
-		local first = TrialRoutes.start(Ev.RACE, PITCH)
-		assert(first.x == Ev.ARCH.x and first.z == Ev.ARCH.z and first.dz < 0, "the route starts at the arch heading out")
+		assert(Ev.inGate(Ev.ARCH.x, Ev.ARCH.z) and not Ev.inGate(Ev.ARCH.x, Ev.ARCH.z + 40), "drive through the gate")
 	end)
 
 	test("a throw flies forward and falls", function()
@@ -110,7 +122,7 @@ return function(test)
 
 	-- Drives a car along the race's checkpoints, a little at a time.
 	local function drive(race, id, name, t, speed)
-		local x, z = 0, -230
+		local x, z = GA.x, GA.z
 		local out = {}
 		for _, p in race.points do
 			local dx, dz = p.x - x, p.z - z
@@ -132,59 +144,55 @@ return function(test)
 		local race = HubRace.new(Ev.RACE, PITCH, Ev.onGrid)
 		race:open({ start = 1000, closeAt = 1600 })
 		assert(race:gridOpen(1000) and not race:racing(1000), "open, waiting")
-		assert(#race:tick(1, "Ann", 0, -230, 0, true, 1100, "d") == 1, "Ann joins whenever she gets there")
+		assert(#race:tick(1, "Ann", GA.x, GA.z, 0, true, 1100, "d") == 1, "Ann joins whenever she gets there")
 		local goAt = race.heat.goAt
-		assert(goAt == 1100 + HubRace.COUNT and race.heat.stop == goAt + HubRace.RUN, "her stop starts the countdown")
-		local e = race:tick(2, "Bo", 0, -260, 0, true, 1105, "d")
+		assert(goAt == 1100 + HubRace.COUNT and race.heat.stop == goAt + (Ev.RACE.run or HubRace.RUN), "her stop starts the countdown")
+		local e = race:tick(2, "Bo", GB.x, GB.z, 0, true, 1105, "d")
 		assert(e[1].op == "count" and e[1].goAt == goAt, "Bo joins the same countdown")
-		e = race:tick(1, "Ann", 0, -230, 0, true, goAt, "d")
+		e = race:tick(1, "Ann", GA.x, GA.z, 0, true, goAt, "d")
 		assert(e[1].op == "go" and race:racing(goAt))
 		-- Alone: one car on the grid races by itself.
 		local solo = HubRace.new(Ev.RACE, PITCH, Ev.onGrid)
 		solo:open({ start = 0, closeAt = 600 })
-		solo:tick(7, "Cy", 0, -230, 0, true, 5, "d")
-		solo:tick(7, "Cy", 0, -230, 0, true, 5 + HubRace.COUNT, "d")
+		solo:tick(7, "Cy", GA.x, GA.z, 0, true, 5, "d")
+		solo:tick(7, "Cy", GA.x, GA.z, 0, true, 5 + HubRace.COUNT, "d")
 		local out = drive(solo, 7, "Cy", 5 + HubRace.COUNT, 90)
 		assert(out[#out].op == "done" and out[#out].place == 1 and out[#out].of == 1, "Cy finishes first of one")
 		-- Too near the event's end for a countdown: the grid's shut.
 		local late = HubRace.new(Ev.RACE, PITCH, Ev.onGrid)
 		late:open({ start = 0, closeAt = 600 })
 		assert(not late:gridOpen(600 - HubRace.COUNT + 1))
-		assert(#late:tick(1, "Ann", 0, -230, 0, true, 600 - HubRace.COUNT + 1, "d") == 0)
+		assert(#late:tick(1, "Ann", GA.x, GA.z, 0, true, 600 - HubRace.COUNT + 1, "d") == 0)
 	end)
 
-	test("the Grand Prix banner says what to do near the arch, and hides when racing or far", function()
+	test("the Grand Prix banner says what to do near the grid, and hides when racing or far", function()
 		local live = { id = "race", phase = "live", heat = { open = true } }
-		assert(string.find(Ev.raceHint(live, 0, -250, true, false, 0) :: string, "start a race"), "waiting")
-		assert(string.find(Ev.raceHint(live, 0, 0, false, false, 0) :: string, "Call your car"), "on foot in the hub")
-		local _, where = Ev.raceHint(live, 0, -250, true, false, 0)
-		assert(where and string.find(where, "ring road") and string.find(where, "Winner"), "says where and what you win")
-		assert(Ev.raceHint(live, 0, -250, true, true, 0) == nil, "already racing")
+		assert(string.find(Ev.raceHint(live, GA.x, GA.z, true, false, 0) :: string, "start a race"), "waiting")
+		assert(string.find(Ev.raceHint(live, GA.x, GA.z, false, false, 0) :: string, "Call your car"), "on foot at the grid")
+		assert(Ev.raceHint(live, 0, 0, true, false, 0) == nil, "not in the hub any more")
+		local _, where = Ev.raceHint(live, GA.x, GA.z, true, false, 0)
+		assert(where and string.find(where, "Raceway") and string.find(where, "Winner"), "says where and what you win")
+		assert(Ev.raceHint(live, GA.x, GA.z, true, true, 0) == nil, "already racing")
 		assert(Ev.raceHint(live, 900, 900, true, false, 0) == nil, "far away")
 		local counting = { id = "race", phase = "live", heat = { open = true, goAt = 12 } }
-		assert(string.find(Ev.raceHint(counting, 0, -250, true, false, 2) :: string, "GO in 10"), "countdown")
-		assert(string.find(Ev.raceHint(counting, 0, -250, true, false, 13) :: string, "Race on"), "race running")
-		assert(Ev.raceHint({ id = "meet", phase = "live" }, 0, -250, true, false, 0) == nil)
-	end)
-
-	test("the painted box is on the grid", function()
-		local P = Ev.GRID_PAINT
-		assert(Ev.onGrid(-P.x, P.z0) and Ev.onGrid(P.x, P.z1), "the painted box is inside the joining area")
+		assert(string.find(Ev.raceHint(counting, GA.x, GA.z, true, false, 2) :: string, "GO in 10"), "countdown")
+		assert(string.find(Ev.raceHint(counting, GA.x, GA.z, true, false, 13) :: string, "Race on"), "race running")
+		assert(Ev.raceHint({ id = "meet", phase = "live" }, GA.x, GA.z, true, false, 0) == nil)
 	end)
 
 	test("the Grand Prix: join on the grid, start together, places by finish", function()
 		local race = HubRace.new(Ev.RACE, PITCH, Ev.onGrid)
 		race:open({ start = 0, goAt = 45, stop = 190 })
-		local e = race:tick(1, "Ann", 0, -230, 0, true, 5, "d")
-		assert(#e == 1 and e[1].op == "count" and e[1].goAt == 45 and e[1].info.name == "Hub Grand Prix", "Ann joins")
-		e = race:tick(2, "Bo", 0, -260, 2, true, 10, "d")
+		local e = race:tick(1, "Ann", GA.x, GA.z, 0, true, 5, "d")
+		assert(#e == 1 and e[1].op == "count" and e[1].goAt == 45 and e[1].info.name == "Grand Prix" and e[1].info.laps == 3, "Ann joins")
+		e = race:tick(2, "Bo", GB.x, GB.z, 2, true, 10, "d")
 		assert(e[1].op == "count", "Bo joins")
-		assert(#race:tick(3, "Cy", 0, -260, 2, false, 10, "d") == 0, "on foot doesn't join")
-		assert(#race:tick(3, "Cy", 0, -100, 2, true, 10, "d") == 0, "off the grid doesn't join")
+		assert(#race:tick(3, "Cy", GB.x, GB.z, 2, false, 10, "d") == 0, "on foot doesn't join")
+		assert(#race:tick(3, "Cy", Raceway.START.x, Raceway.START.z + 200, 2, true, 10, "d") == 0, "off the grid doesn't join")
 		-- GO.
-		e = race:tick(1, "Ann", 0, -230, 0, true, 45, "d")
+		e = race:tick(1, "Ann", GA.x, GA.z, 0, true, 45, "d")
 		assert(e[1].op == "go")
-		race:tick(2, "Bo", 0, -260, 0, true, 45, "d")
+		race:tick(2, "Bo", GB.x, GB.z, 0, true, 45, "d")
 		local a = drive(race, 1, "Ann", 45, 110)
 		local done = a[#a]
 		assert(done.op == "done" and done.place == 1 and done.race and done.of == 2, "Ann wins")
@@ -192,19 +200,19 @@ return function(test)
 		done = b[#b]
 		assert(done.op == "done" and done.place == 2 and #done.server == 2 and done.server[1].name == "Ann", "Bo second")
 		assert(#done.all == 2 and done.all[1].name == "Ann", "today's best")
-		assert(#race:tick(3, "Cy", 0, -230, 0, true, 60, "d") == 0, "too late to join")
+		assert(#race:tick(3, "Cy", GA.x, GA.z, 0, true, 60, "d") == 0, "too late to join")
 	end)
 
 	test("leaving the grid before GO is a false start, and a time too quick doesn't count", function()
 		local race = HubRace.new(Ev.RACE, PITCH, Ev.onGrid)
 		race:open({ start = 0, goAt = 45, stop = 190 })
-		race:tick(1, "Ann", 0, -230, 0, true, 5, "d")
-		local e = race:tick(1, "Ann", 0, -150, 30, true, 6, "d")
+		race:tick(1, "Ann", GA.x, GA.z, 0, true, 5, "d")
+		local e = race:tick(1, "Ann", Raceway.START.x, Raceway.START.z + 80, 30, true, 6, "d")
 		assert(e[1].op == "cancel" and e[1].why == "false")
-		assert(#race:tick(1, "Ann", 0, -230, 0, true, 7, "d") == 0, "can't rejoin the same heat")
+		assert(#race:tick(1, "Ann", GA.x, GA.z, 0, true, 7, "d") == 0, "can't rejoin the same heat")
 		-- A car twice as fast as any can be.
-		race:tick(2, "Bo", 0, -230, 0, true, 5, "d")
-		race:tick(2, "Bo", 0, -230, 0, true, 45, "d")
+		race:tick(2, "Bo", GA.x, GA.z, 0, true, 5, "d")
+		race:tick(2, "Bo", GA.x, GA.z, 0, true, 45, "d")
 		local out = drive(race, 2, "Bo", 45, HubRace.FASTEST * 2)
 		assert(out[#out].op == "cancel", "too quick")
 	end)
@@ -212,7 +220,7 @@ return function(test)
 	test("closing a heat calls off everyone still racing", function()
 		local race = HubRace.new(Ev.RACE, PITCH, Ev.onGrid)
 		race:open({ start = 0, goAt = 45, stop = 190 })
-		race:tick(1, "Ann", 0, -230, 0, true, 5, "d")
+		race:tick(1, "Ann", GA.x, GA.z, 0, true, 5, "d")
 		local out = race:open({ start = 200, goAt = 245, stop = 390 })
 		assert(out[1] and out[1][1].op == "cancel" and out[1][1].why == "time")
 		assert(not race:running(1))

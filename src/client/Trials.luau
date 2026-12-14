@@ -13,6 +13,7 @@ local Ui = require(script.Parent.Ui)
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Juice = require(script.Parent.Juice)
 local RouteGuide = require(script.Parent.RouteGuide)
+local Raceway = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Raceway")) :: any
 
 local Trials = {}
 
@@ -125,7 +126,14 @@ local function drawRings()
 	f.Name = "TrialRings"
 	local color = Color3.fromHex(route.color)
 	local n = #points
-	ring(f, points[nextIdx], color, false, nextIdx == n, if nextIdx == n then "FINISH" else `{nextIdx}/{n}`)
+	local laps = route.laps
+	local label = if nextIdx == n then "FINISH" else `{nextIdx}/{n}`
+	if laps and laps > 1 and nextIdx < n then
+		-- Laps: the start line's ring says which lap comes next; the rest are plain.
+		local per = n // laps
+		label = if nextIdx % per == 0 then (if nextIdx // per + 1 == laps then "FINAL LAP" else `LAP {nextIdx // per + 1}`) else ""
+	end
+	ring(f, points[nextIdx], color, false, nextIdx == n, label)
 	if nextIdx < n then
 		ring(f, points[nextIdx + 1], color, true, nextIdx + 1 == n, "")
 	end
@@ -200,6 +208,13 @@ local function setCp()
 	if cpLabel then
 		local n = #points
 		local done = math.max(0, nextIdx - 1)
+		local laps = route and route.laps
+		if laps and laps > 1 then
+			-- A race of laps (the raceway's Grand Prix): which lap, not which checkpoint.
+			local lap = math.min(laps, math.floor(done * laps / n) + 1)
+			Ui.setText(cpLabel, if lap == laps then "🏁 FINAL LAP!" else `Lap {lap}/{laps}`)
+			return
+		end
 		Ui.setText(cpLabel, if nextIdx >= n then "Last stretch: FINISH!" else `Checkpoint {done}/{n - 1}`)
 	end
 end
@@ -322,7 +337,7 @@ local function onEvent(e: any)
 		route = TrialRoutes.get(e.route)
 		if not route and type(e.info) == "table" then
 			-- A Hub Grand Prix race (server/HubRace): its look comes with it.
-			route = { id = e.route, name = e.info.name, color = e.info.color, race = true }
+			route = { id = e.route, name = e.info.name, color = e.info.color, race = true, laps = e.info.laps }
 		end
 		if not route then
 			return
@@ -338,7 +353,21 @@ local function onEvent(e: any)
 		local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local first = points[1]
 		local from = if hrp then hrp.CFrame.Position elseif first then Vector3.new(first[1], first[2], first[3]) else Vector3.zero
-		RouteGuide.show(root(), from, points, Color3.fromHex(route.color))
+		-- (Laps of the raceway: its own lines and kerbs show the way, so no road arrows, and the
+		-- map draws the lap once.)
+		local laps = route.laps
+		local opts = nil
+		if laps and laps > 1 then
+			-- The raceway's lap, every 5th point of its centreline (a loop, ending at the line).
+			local outline = {}
+			for i = 1, #Raceway.PATH, 5 do
+				local p = Raceway.PATH[i]
+				table.insert(outline, Vector3.new(p[1], 0, p[2]))
+			end
+			table.insert(outline, outline[1])
+			opts = { laps = laps, outline = outline }
+		end
+		RouteGuide.show(root(), from, points, Color3.fromHex(route.color), opts)
 	elseif e.op == "go" then
 		startAt = e.startAt
 		goAt = nil
@@ -429,7 +458,8 @@ function Trials.start()
 				Ui.setText(timeLabel, if left > 3 then `GO in {left}` else "0.00")
 			end
 			if cpLabel and route.race then
-				Ui.setText(cpLabel, if left > 3 then "Follow the arrows round the Hub!" else "Get ready...")
+				local laps = route.laps
+				Ui.setText(cpLabel, if left > 3 then (if laps and laps > 1 then `{laps} laps! Wait for the green lights` else "Follow the arrows round the Hub!") else "Get ready...")
 			end
 		elseif startAt and timeLabel then
 			Ui.setText(timeLabel, TrialRoutes.format((now - startAt) * 1000))

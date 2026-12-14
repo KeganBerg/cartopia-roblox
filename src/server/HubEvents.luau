@@ -1,6 +1,6 @@
 --!strict
 -- Runs the hub's hourly events (shared/HubEvents has the timetable and the layout): the Car Meet
--- at the Meet Lot, the Hub Grand Prix from the START arch (server/HubRace), and the Snowball
+-- at the Meet Lot, the Grand Prix at the Cartopia Raceway (server/HubRace), and the Snowball
 -- Fight in the hub's square. Every server keeps the same clock (UTC), so the same event is on
 -- everywhere at once. Score and titles only: nothing pays money, gems or XP.
 --
@@ -17,7 +17,8 @@
 
 local HubEvents = {}
 
-function HubEvents.start(remotes: Instance, world: Instance, pitch: number, season: string?, busy: (userId: number) -> boolean)
+-- raceway: server/Raceway.start's handle (to put a car on the raceway's grid, the podium).
+function HubEvents.start(remotes: Instance, world: Instance, pitch: number, season: string?, busy: (userId: number) -> boolean, raceway: any?)
 	local Players = game:GetService("Players")
 	local RunService = game:GetService("RunService")
 	local HttpService = game:GetService("HttpService")
@@ -303,7 +304,7 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 		showBays()
 	end
 
-	-- ---------- The Hub Grand Prix ----------
+	-- ---------- The Grand Prix (at the Cartopia Raceway) ----------
 	local race = HubRace.new(Ev.RACE, pitch, Ev.onGrid)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
@@ -312,16 +313,16 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 		local hit = workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -1200, 0), params)
 		return if hit then hit.Position.Y else road
 	end)
-	local arch = world:FindFirstChild("RaceArch")
-	-- Both faces' start lights: Light1..5 face the grid, LightB1..5 the road in from outside.
+	-- The raceway's start gantry (server/Raceway.build): Light1..5 face the grid, LightB1..5 the
+	-- other way. (Two lamps to a light.)
+	local racewayFolder = world:FindFirstChild("Raceway")
+	local arch = racewayFolder and racewayFolder:FindFirstChild("Gantry")
 	local lights: { { part: BasePart, i: number } } = {}
 	if arch then
-		for i = 1, 5 do
-			for _, name in { `Light{i}`, `LightB{i}` } do
-				local l = arch:FindFirstChild(name)
-				if l and l:IsA("BasePart") then
-					table.insert(lights, { part = l, i = i })
-				end
+		for _, l in arch:GetChildren() do
+			local i = tonumber(string.match(l.Name, "^LightB?(%d)$"))
+			if i and l:IsA("BasePart") then
+				table.insert(lights, { part = l, i = i })
 			end
 		end
 	end
@@ -383,7 +384,17 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 			if p then
 				setTitle(p, "race", "🏁 Grand Prix Winner")
 			end
-			toastAll(`🏁 {first.name} wins the Hub Grand Prix!`)
+			toastAll(`🏁 {first.name} wins the Grand Prix!`)
+			if raceway and raceway.folder then
+				local names = {}
+				for i = 1, 3 do
+					local f = race.finished[i]
+					names[i] = if f then string.upper(f.name) else ""
+				end
+				pcall(function()
+					(require(script.Parent.Raceway) :: any).showPodium(raceway.folder, names)
+				end)
+			end
 		end
 	end
 	-- A fresh grid, waiting for its first car (while the event's on).
@@ -399,7 +410,7 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 		clearTitles("race")
 		raceTo = to
 		openGrid(from)
-		toastAll("🏁 The Hub Grand Prix is on! Stop your car in the box under the START arch to race.")
+		toastAll("🏁 The Grand Prix is on at the Cartopia Raceway! Tap the event to go to the grid.")
 	end
 	local counted: number? = nil -- the heat whose countdown was announced
 	local function raceTick(t: number)
@@ -442,7 +453,7 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 		local h = race.heat
 		if h and h.goAt and counted ~= h.start then
 			counted = h.start
-			toastAll(`🏁 Hub Grand Prix starts in {HubRace.COUNT} seconds! Stop in the box at the START arch to join.`)
+			toastAll(`🏁 The Grand Prix starts in {HubRace.COUNT} seconds! Tap the event to get on the grid.`)
 		end
 	end
 	-- The event's over: no new races, but one already off finishes (raceTick runs it out).
@@ -575,8 +586,15 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 				local at = Vector3.new(L.x, 0, L.z) + Vector3.new(-1, 0, -1).Unit * (L.r + 40)
 				cf = CFrame.lookAt(at + Vector3.new(0, 5, 0), Vector3.new(L.x, 5, L.z))
 			elseif s.id == "race" then
-				local g = Ev.GRID
-				cf = CFrame.lookAt(Vector3.new(0, road + 5, g.z1 - 20), Vector3.new(0, road + 5, g.z0 - 100))
+				-- Onto a free slot on the raceway's grid, in their car (the pit lane before it's on).
+				if raceway then
+					if s.phase == "live" then
+						raceway.grid(player)
+					else
+						raceway.travel(player)
+					end
+				end
+				return
 			else
 				cf = CFrame.lookAt(Vector3.new(0, 5, 110), Vector3.new(0, 5, 0))
 			end
@@ -669,6 +687,12 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 			workspace:SetAttribute("HubEvent", json)
 		end
 	end)
+	-- Whether a player is in a Grand Prix race now (server/Raceway leaves their lap timing off).
+	return {
+		running = function(userId: number): boolean
+			return race:running(userId)
+		end,
+	}
 end
 
 return HubEvents

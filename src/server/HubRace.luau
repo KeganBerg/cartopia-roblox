@@ -1,6 +1,6 @@
 --!strict
 -- The Hub Grand Prix's races (server/HubEvents runs them; shared/HubEvents has the route and the
--- grid). While the event's on, the grid behind the START arch waits for a car: the first one to
+-- grid). While the event's on, the raceway's grid (shared/Raceway) waits for a car: the first one to
 -- stop on it starts the countdown (Ev.COUNT s, others can join), then everyone on the grid starts
 -- together and drives through the glowing checkpoints in order; places go by who crosses the
 -- finish first. When they're all in (or out), the grid waits again, so one player alone can race
@@ -41,7 +41,7 @@ type Racer = { name: string, phase: string, next: number, lastAt: number, x: num
 export type HubRace = typeof(setmetatable(
 	{} :: {
 		route: any,
-		info: { name: string, color: string },
+		info: { name: string, color: string, laps: number? },
 		points: { any },
 		onGrid: (x: number, z: number) -> boolean,
 		heat: Heat?,
@@ -51,6 +51,9 @@ export type HubRace = typeof(setmetatable(
 		today: { [number]: { name: string, ms: number } },
 		day: string,
 		length: number,
+		radius: number,
+		run: number,
+		fastest: number,
 	},
 	HubRace
 ))
@@ -59,8 +62,10 @@ export type HubRace = typeof(setmetatable(
 function HubRace.new(route: any, pitch: number, onGrid: (x: number, z: number) -> boolean): HubRace
 	return setmetatable({
 		route = route,
-		info = { name = route.name, color = route.color },
-		points = TrialRoutes.checkpoints(route, pitch),
+		info = { name = route.name, color = route.color, laps = route.laps },
+		-- (A route on its own circuit, the raceway, brings its checkpoints, length, ring size, time
+		-- limit and top speed; one on the world's roads has them worked out from its corners.)
+		points = if route.points then table.clone(route.points) else TrialRoutes.checkpoints(route, pitch),
 		onGrid = onGrid,
 		heat = nil,
 		racers = {},
@@ -68,7 +73,10 @@ function HubRace.new(route: any, pitch: number, onGrid: (x: number, z: number) -
 		dnf = {},
 		today = {},
 		day = "",
-		length = TrialRoutes.length(route, pitch),
+		length = route.length or TrialRoutes.length(route, pitch),
+		radius = route.radius or TrialRoutes.RADIUS,
+		run = route.run or HubRace.RUN,
+		fastest = route.fastest or HubRace.FASTEST,
 	}, HubRace)
 end
 
@@ -194,7 +202,7 @@ function HubRace.tick(self: HubRace, userId: number, name: string, x: number, z:
 		if self:gridOpen(now) and driving and speed < HubRace.STOP and self.onGrid(x, z) and not self.dnf[userId] then
 			if not heat.goAt then
 				heat.goAt = now + HubRace.COUNT
-				heat.stop = now + HubRace.COUNT + HubRace.RUN
+				heat.stop = now + HubRace.COUNT + self.run
 			end
 			self.racers[userId] = { name = name, phase = "count", next = 1, lastAt = now, x = x, z = z }
 			table.insert(out, { op = "count", route = self.route.id, info = self.info, goAt = heat.goAt, points = self:wire() })
@@ -212,7 +220,7 @@ function HubRace.tick(self: HubRace, userId: number, name: string, x: number, z:
 		return out
 	end
 	local goAt = heat.goAt :: number
-	local stop = heat.stop or goAt + HubRace.RUN
+	local stop = heat.stop or goAt + self.run
 	if r.phase == "count" then
 		if now < goAt then
 			-- Driving off the grid before GO: out (they can't rejoin this heat).
@@ -239,7 +247,7 @@ function HubRace.tick(self: HubRace, userId: number, name: string, x: number, z:
 	-- Checkpoints passed since the last look (more than one only if they're close together).
 	while r.next <= #self.points do
 		local p = self.points[r.next]
-		if not TrialRoutes.passed(px, pz, x, z, p.x, p.z, TrialRoutes.RADIUS) then
+		if not TrialRoutes.passed(px, pz, x, z, p.x, p.z, self.radius) then
 			break
 		end
 		local ms = (now - goAt) * 1000
@@ -280,7 +288,7 @@ end
 
 -- The quickest the route can be driven (s): its length at FASTEST.
 function HubRace.minSeconds(self: HubRace): number
-	return self.length / HubRace.FASTEST
+	return self.length / self.fastest
 end
 
 -- The player asked to stop.

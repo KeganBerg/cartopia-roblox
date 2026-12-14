@@ -89,7 +89,9 @@ return function(test)
 	end)
 
 	test("landscape: farmland past the mountains, with farms on level yards off the Farm Loop", function()
-		assert(Landscape.CITY_STREET == Landscape.FARM_ROAD + 5, `downtown's streets start at road {Landscape.CITY_STREET}`)
+		-- (The road in to the raceway comes between the gorges and downtown.)
+		assert(Landscape.RACE_ROAD == Landscape.FARM_ROAD + 5, `the raceway's road is road {Landscape.RACE_ROAD}`)
+		assert(Landscape.CITY_STREET == Landscape.FARM_ROAD + 6, `downtown's streets start at road {Landscape.CITY_STREET}`)
 		-- Each gorge road joins the Country Loop to the Farm Loop.
 		for r = Landscape.FARM_ROAD + 1, Landscape.FARM_ROAD + 4 do
 			local g = Landscape.ROADS[r]

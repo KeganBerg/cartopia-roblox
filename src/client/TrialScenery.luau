@@ -345,6 +345,9 @@ local function stand(parent: Instance, at: Vector3, inward: Vector3, color: Colo
 	end
 end
 
+-- The pieces, for the Cartopia Raceway's own dressing (client/Raceway).
+TrialScenery.kit = { part = part, rail = rail, tyres = tyres, board = board, stand = stand, plant = plant }
+
 -- Every route leg, in route order.
 local function legs(pitch: number): { Leg }
 	local out: { Leg } = {}

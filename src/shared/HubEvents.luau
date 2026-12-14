@@ -3,10 +3,10 @@
 -- in every server (the clock is UTC, so players can meet up):
 --   :00  Car Meet      park your car in a bay round the Meet Lot's stage, walk round and vote
 --                      for the best car; the most-voted car is Best in Show.
---   :20  Hub Grand Prix  stop your car in the box behind the big START arch on the hub's -z
---                      road; the first car starts a short countdown, everyone in the box starts
---                      together, one lap of the ring road round the hub and back through the
---                      arch. A new race as soon as one's over.
+--   :20  Grand Prix    at the Cartopia Raceway (shared/Raceway): tap the pill to go to its grid,
+--                      or drive there; the first car stopped on the grid starts a short
+--                      countdown, everyone on it starts together under the start lights, three
+--                      laps. A new race as soon as one's over.
 --   :40  Snowball Fight  on foot in the hub's square: throw snowballs (click, tap or F), a hit
 --                      is a point. Snow forts go up on the lawn. Out of winter it's a Water
 --                      Balloon Fight with the same rules.
@@ -29,7 +29,7 @@ export type Kind = { id: string, name: string, emoji: string, at: number, len: n
 -- at: minutes past each hour; len: minutes it runs.
 HubEvents.LIST = {
 	{ id = "meet", name = "Car Meet", emoji = "🚗", at = 0, len = 10, blurb = "Park in a bay at the Meet Lot, then vote for the best car!" },
-	{ id = "race", name = "Hub Grand Prix", emoji = "🏁", at = 20, len = 10, blurb = "Stop in the box under the START arch to race!" },
+	{ id = "race", name = "Grand Prix", emoji = "🏁", at = 20, len = 10, blurb = "3 laps at the Cartopia Raceway. Tap to go to the grid!" },
 	{ id = "snow", name = "Snowball Fight", emoji = "❄️", at = 40, len = 8, blurb = "On foot in the Hub: click, tap or press F to throw!" },
 } :: { Kind }
 -- "Starting soon" shows this many seconds before.
@@ -247,44 +247,59 @@ function HubEvents.holes(): { { number } }
 	return { { S.x0, S.x1, S.z - w, S.z + w } }
 end
 
--- ---------- The Hub Grand Prix ----------
--- Corners in half-pitch steps, as shared/TrialRoutes (1 = 700 studs): out of the hub down its -z
--- road, round the ring road and back in to finish under the arch.
+-- ---------- The Grand Prix ----------
+-- Held at the Cartopia Raceway (shared/Raceway), out in the farmland's +x/+z corner: three laps
+-- from a standing start on its grid, under its start lights. Tapping the event's pill (or GO on
+-- the banner) while it's on puts your car on a free grid slot; the Hub's RACEWAY gate (where the
+-- START arch stood, on its -z road) and the Race menu take you there any time.
+
+local Raceway = (if (getfenv(1) :: any).game
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Raceway"))
+	else (require :: any)("./Raceway")) :: any
 
 HubEvents.RACE = {
 	id = "hubgp",
-	name = "Hub Grand Prix",
-	blurb = "One lap round the Hub. Everyone starts together!",
+	name = "Grand Prix",
+	blurb = "3 laps of the Cartopia Raceway. Everyone starts together!",
 	loop = true,
 	color = "#ff3b5c",
 	race = true,
-	corners = { { 0, -0.46 }, { 0, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 }, { -1, -1 }, { 0, -1 }, { 0, -0.46 } },
+	raceway = true,
+	laps = Raceway.LAPS,
+	points = Raceway.checkpoints(Raceway.LAPS),
+	length = Raceway.LENGTH * Raceway.LAPS,
+	radius = Raceway.RADIUS,
+	run = 330, -- three laps in the slowest car, and some
+	fastest = Raceway.FASTEST * 1.05,
 }
--- The START arch over the road, and the grid behind it (toward the hub), where cars wait.
-HubEvents.ARCH = { x = 0, z = -322 } -- (RACE's first corner: -0.46 * 700)
-HubEvents.GRID = { x0 = -24, x1 = 24, z0 = -314, z1 = -202 }
--- The box painted on the road inside the grid (half-width, and its two ends along z).
-HubEvents.GRID_PAINT = { x = 17, z0 = -312, z1 = -222 }
+-- The Hub's RACEWAY gate over its -z road: drive through and you're at the raceway.
+HubEvents.ARCH = { x = 0, z = -322 }
+HubEvents.GATE_SPAN = 72 -- between its towers
+-- The grid at the raceway, where cars wait (a car stopped on it joins).
+HubEvents.GRID = Raceway.GRID_BOX
 -- (No fixed heats: the grid waits for a car, the first one on it starts a countdown, and the
 -- grid opens again as soon as a race is over. server/HubRace.)
 
 function HubEvents.onGrid(x: number, z: number): boolean
-	local g = HubEvents.GRID
-	return x >= g.x0 and x <= g.x1 and z >= g.z0 and z <= g.z1
+	return Raceway.onGrid(x, z)
 end
 
--- Whether (x, z) is by the START arch's towers or the grid's banner poles (client/WorldLife keeps
--- its lamps off them).
+-- Whether (x, z) is by the Hub's RACEWAY gate (client/WorldLife keeps its lamps off it).
 function HubEvents.nearArch(x: number, z: number): boolean
-	return math.abs(x - HubEvents.ARCH.x) < 50 and z > HubEvents.ARCH.z - 14 and z < HubEvents.GRID.z1 + 10
+	return math.abs(x - HubEvents.ARCH.x) < 50 and math.abs(z - HubEvents.ARCH.z) < 24
+end
+
+-- Whether a car at (x, z) is driving through the gate's portal (server/Raceway warps it).
+function HubEvents.inGate(x: number, z: number): boolean
+	return math.abs(x - HubEvents.ARCH.x) < HubEvents.GATE_SPAN / 2 - 4 and math.abs(z - HubEvents.ARCH.z) < 7
 end
 
 -- The Grand Prix banner (client/HubEvents) for a player this close to the grid.
-HubEvents.NEAR = 320 -- studs from the grid
+HubEvents.NEAR = 420 -- studs from the grid
 
 -- Its words for a player at (x, z) given the HubEvent info, or nil to hide it: what to do, then
 -- where the race goes and what the winner gets.
-HubEvents.RACE_WHERE = "One lap round the Hub's ring road. The winner gets the Grand Prix Winner title!"
+HubEvents.RACE_WHERE = "3 laps of the Cartopia Raceway. The winner gets the Grand Prix Winner title!"
 function HubEvents.raceHint(i: any, x: number, z: number, driving: boolean, racing: boolean, t: number): (string?, string?)
 	if racing or type(i) ~= "table" or i.id ~= "race" or i.phase ~= "live" or type(i.heat) ~= "table" then
 		return nil, nil
@@ -302,11 +317,11 @@ function HubEvents.raceHint(i: any, x: number, z: number, driving: boolean, raci
 	if i.heat.open == false then
 		return nil, nil
 	end
-	local how = if driving then "Stop in the yellow box to join!" else "Call your car and stop in the yellow box!"
+	local how = if driving then "Stop on the grid to join!" else "Call your car and stop on the grid!"
 	if type(goAt) == "number" then
 		return `🏁 GO in {math.ceil(goAt - t)}! {how}`, HubEvents.RACE_WHERE
 	end
-	return if driving then "🏁 Stop in the yellow box to start a race!" else "🏁 Call your car and stop in the yellow box!", HubEvents.RACE_WHERE
+	return if driving then "🏁 Stop on the grid to start a race!" else "🏁 Call your car and stop on the grid!", HubEvents.RACE_WHERE
 end
 
 -- ---------- The snowball fight ----------
@@ -588,17 +603,18 @@ function HubEvents.buildLot(parent: Instance, season: string?): Model
 	return m
 end
 
--- The Hub Grand Prix's START arch over the hub's -z road: two chunky chequered towers, a beam
--- with five start lights (Light1..5: server/HubEvents lights them), its name on both faces, and
--- banners along the grid. Nothing collides.
-function HubEvents.buildArch(parent: Instance, roadTop: number): Model
+-- The Hub's RACEWAY gate over its -z road (where the START arch stood): two chequered towers, a
+-- red beam with the raceway's name, and a glowing portal between them. Drive through it and
+-- you're at the raceway (server/Raceway); the sign says when the next Grand Prix is.
+function HubEvents.buildGate(parent: Instance, roadTop: number): Model
 	local M = Enum.Material
 	local m = Instance.new("Model")
-	m.Name = "RaceArch"
+	m.Name = "RacewayGate"
 	local A = HubEvents.ARCH
-	-- Facing the way the race leaves (-z).
-	local face = CFrame.lookAt(Vector3.new(A.x, roadTop, A.z), Vector3.new(A.x, roadTop, A.z - 1))
-	local span, high = 72, 40
+	-- Facing the way out of the hub (-z): unturned, so its Back faces the hub (and the emulator,
+	-- whose lookAt toward exactly -z turns round, draws it the same).
+	local face = CFrame.new(A.x, roadTop, A.z)
+	local span, high = HubEvents.GATE_SPAN, 40
 	local function p(name: string, size: Vector3, cf: CFrame, color: string, opts: { [string]: any }?): Part
 		local q = newPart(m, name, size, cf, color, opts)
 		q.CanCollide = false
@@ -607,7 +623,6 @@ function HubEvents.buildArch(parent: Instance, roadTop: number): Model
 	end
 	for _, s in { -1, 1 } do
 		p("Foot", Vector3.new(10, 3, 10), face * CFrame.new(s * span / 2, 1.5, 0), INK, { Material = M.Metal })
-		-- A chequered tower: black and white blocks.
 		for k = 0, 8 do
 			for c = 0, 1 do
 				local white = (k + c) % 2 == 0
@@ -615,58 +630,26 @@ function HubEvents.buildArch(parent: Instance, roadTop: number): Model
 			end
 		end
 		p("TowerCap", Vector3.new(9, 3, 9), face * CFrame.new(s * span / 2, high + 1.5, 0), "#ff3b5c", { Material = M.Metal })
-		p("Flag", Vector3.new(0.6, 8, 12), face * CFrame.new(s * span / 2, high + 10, 6), "#ffc531", { Material = M.Fabric })
 		p("FlagPole", Vector3.new(0.8, 14, 0.8), face * CFrame.new(s * span / 2, high + 8, 0), "#2b3238", { Material = M.Metal })
+		p("Flag", Vector3.new(0.6, 8, 12), face * CFrame.new(s * span / 2, high + 10, 6), "#ffc531", { Material = M.Fabric })
 	end
+	-- The beam: the raceway's name on the hub's side, where it goes on the far side.
 	local beam = p("Beam", Vector3.new(span + 10, 12, 4), face * CFrame.new(0, high - 4, 0), "#ff3b5c")
-	words(beam, "🏁 HUB GRAND PRIX", "#ffffff", 12)
-	-- The other face (seen from the hub, where the grid is).
+	words(beam, "🏁 TO THE RACEWAY", "#ffffff", 12)
 	local back = p("BeamBack", Vector3.new(span + 10, 12, 0.2), face * CFrame.new(0, high - 4, -2.2) * CFrame.Angles(0, math.pi, 0), "#ff3b5c")
-	words(back, "START  /  FINISH", "#ffffff", 12)
+	words(back, "CARTOPIA RACEWAY", "#ffffff", 12)
 	p("Glow", Vector3.new(span + 10, 1.2, 4.4), face * CFrame.new(0, high - 10.6, 0), "#ffd98a", { Material = M.Neon })
-	-- Start lights under the beam, on both faces: Light1..5 face the grid, LightB1..5 the road in
-	-- from outside, so drivers see them whichever way they come.
-	p("LightBar", Vector3.new(38, 7, 4), face * CFrame.new(0, high - 14, 0), INK, { Material = M.Metal })
-	for i = 1, 5 do
-		for _, side in { 1, -1 } do
-			local name = if side > 0 then `Light{i}` else `LightB{i}`
-			local l = p(name, Vector3.new(5, 5, 0.6), face * CFrame.new((i - 3) * 7, high - 14, side * 2.2), "#3a0d12", { Material = M.Neon })
-			l.Shape = Enum.PartType.Block
-		end
-	end
-	-- Banners on poles down either side of the grid, off the road.
-	local g = HubEvents.GRID
-	local k = 0
-	for z = g.z0 + 10, g.z1, 26 do
-		for _, s in { -1, 1 } do
-			k += 1
-			local at = Vector3.new(A.x + s * (span / 2 + 2), roadTop, z)
-			p("BannerPole", Vector3.new(1.2, 18, 1.2), CFrame.new(at + Vector3.new(0, 9, 0)), "#2b3238", { Material = M.Metal })
-			p("Banner", Vector3.new(0.4, 10, 5), CFrame.new(at + Vector3.new(0, 12, 2.8)), if k % 2 == 0 then "#ff3b5c" else "#ffc531", { Material = M.Fabric })
-		end
-	end
-	-- The grid's box painted on the road (yellow, Matt like the road's own paint, its top 0.3 over
-	-- the asphalt), with white slot marks.
-	local paint = HubEvents.GRID_PAINT
-	local function mark(name: string, x0: number, x1: number, z0: number, z1: number, color: string)
-		p(name, Vector3.new(x1 - x0, 0.4, z1 - z0), CFrame.new((x0 + x1) / 2, roadTop + 0.1, (z0 + z1) / 2), color)
-	end
-	local bx, bz0, bz1, w = paint.x, paint.z0, paint.z1, 1.4
-	mark("GridBox", -bx, bx, bz0, bz0 + w, "#ffd23f")
-	mark("GridBox", -bx, bx, bz1 - w, bz1, "#ffd23f")
-	mark("GridBox", -bx, -bx + w, bz0 + w, bz1 - w, "#ffd23f")
-	mark("GridBox", bx - w, bx, bz0 + w, bz1 - w, "#ffd23f")
-	for row = 0, 3 do
-		for _, sx in { -1, 1 } do
-			-- Staggered like a real grid: the right column sits half a slot back.
-			local z = bz0 + 10 + row * 18 + (if sx > 0 then 9 else 0)
-			mark("GridSlot", sx * 8.5 - 5, sx * 8.5 + 5, z, z + 1, "#ffffff")
-		end
-	end
-	-- A sign over the grid, seen from the hub.
+	-- The portal: a sheet of glowing light between the towers, under the beam.
+	local portal = p("Portal", Vector3.new(span - 10, high - 14, 0.6), face * CFrame.new(0, (high - 14) / 2 + 0.5, 0), "#40c4ff", { Material = M.Neon, Transparency = 0.55 })
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromHex("#80d8ff")
+	light.Range = 40
+	light.Brightness = 2
+	light.Parent = portal
+	-- A sign over it, seen from the hub: where it goes, and when the next Grand Prix is.
 	local sign = Instance.new("BillboardGui")
 	sign.Name = "Sign"
-	sign.Size = UDim2.fromOffset(260, 74)
+	sign.Size = UDim2.fromOffset(300, 74)
 	sign.StudsOffsetWorldSpace = Vector3.new(0, 26, 0)
 	sign.MaxDistance = 900
 	sign.LightInfluence = 0
@@ -685,7 +668,7 @@ function HubEvents.buildArch(parent: Instance, roadTop: number): Model
 		t.Parent = sign
 		return t
 	end
-	line("HUB GRAND PRIX", 30, "#ff3b5c", 0)
+	line("🏁 DRIVE IN: RACEWAY", 28, "#ff3b5c", 0)
 	timeSign(line(HubEvents.SIGN_DEFAULT, 18, "#ffffff", 40), "race")
 	sign.Parent = beam
 	m.Parent = parent

@@ -642,14 +642,26 @@ do
 end
 -- Time trials on the world's roads (server/Trials): start gates, checkpoints, best-time boards.
 local trials = Trials.start(remotes, world, World.PITCH)
--- The hub's hourly events (server/HubEvents, shared/HubEvents): the Car Meet, the Hub Grand Prix
--- from the START arch and the Snowball Fight. Titles only, no rewards.
+-- The Cartopia Raceway out in the farmland's +x/+z corner (server/Raceway, shared/Raceway): its
+-- start gantry, Best Lap board and podium, free lap times, and getting there (the Hub's gate, the
+-- travel buttons, the Grand Prix's GO). placeInCar is set once driving is defined, below.
+local placeInCar: (player: Player, cf: CFrame) -> boolean = function(): boolean
+	return false
+end
+local grandPrix: any = nil
+local raceway = (require(script.Raceway) :: any).start(remotes, world, function(player: Player, cf: CFrame): boolean
+	return placeInCar(player, cf)
+end, function(userId: number): boolean
+	return trials:running(userId) ~= nil or (grandPrix ~= nil and grandPrix.running(userId))
+end)
+-- The hub's hourly events (server/HubEvents, shared/HubEvents): the Car Meet, the Grand Prix at
+-- the raceway and the Snowball Fight. Titles only, no rewards.
 do
 	local catalog = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Models"):FindFirstChild("Catalog")
 	local season = if catalog then (require(catalog) :: any).SEASON else nil
-	HubEvents.start(remotes, world, World.PITCH, season, function(userId: number): boolean
+	grandPrix = HubEvents.start(remotes, world, World.PITCH, season, function(userId: number): boolean
 		return trials:running(userId) ~= nil
-	end)
+	end, raceway)
 end
 -- Golden Keys hidden round the world (server/GoldenKeys, shared/GoldenKeys): found by reaching
 -- them, kept per player, a gold "Key Master" title for all of them. Cosmetic only.
@@ -1856,6 +1868,30 @@ local function startDriving(player: Player)
 	if not Drive.isDriving(player) then
 		Drive.set(player, carFor(player))
 	end
+end
+
+-- To the raceway (server/Raceway): in their car at cf (the ground's level, facing the way to go),
+-- with the land round it streamed in first so the car lands on it.
+placeInCar = function(player: Player, cf: CFrame): boolean
+	local character = player.Character
+	if not character or not slotOf(player) then
+		return false
+	end
+	pcall(function()
+		player:RequestStreamAroundAsync(cf.Position, 10)
+	end)
+	if not player.Parent or player.Character ~= character then
+		return false
+	end
+	setVisiting(player, nil)
+	if Drive.isDriving(player) then
+		-- The car comes along (it's welded to them).
+		character:PivotTo(cf + Vector3.new(0, 4, 0))
+	else
+		character:PivotTo(cf + Vector3.new(0, 6, 0))
+		startDriving(player)
+	end
+	return true
 end
 
 -- Where DRIVE starts in the player's own town: every town is laid out differently, so never one

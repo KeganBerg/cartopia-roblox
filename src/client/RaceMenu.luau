@@ -1332,6 +1332,31 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			y += tileH + TG + 4
 		end
 
+		-- The Cartopia Raceway (shared/Raceway): a full-width stadium tile with your car; its button
+		-- takes you there, in your car in the pit lane. The chip says when the next Raceway Grand
+		-- Prix is (or that it's on now).
+		do
+			local function go()
+				local r = ReplicatedStorage:WaitForChild("Cartopia"):FindFirstChild("Raceway") :: RemoteEvent?
+				if r then
+					r:FireServer("travel")
+				end
+				ctx.close()
+			end
+			local rwFace = hubTile(at(1, 0, 1, y, tileH), "Raceway", go)
+			local rwW = canvasW - 2 * INSET
+			scene(rwFace, { h = th, w = rwW, kind = "stadium", banner = "finish", move = "finish", view = "front", kerbs = true, hills = false, horizon = 0.46, slots = { { x = 0.72, w = 0.3 } }, carsBottom = CARS_BOTTOM, carsH = 0.44, cars = if car then { { model = car.model, color = car.color } } else {} })
+			hubTag(rwFace, "🏁 RACEWAY", "#ff3b5c")
+			title(rwFace, "Cartopia Raceway", 24, rwW * 0.55)
+			local Ev = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HubEvents")) :: any
+			local t = workspace:GetServerTimeNow()
+			local st = Ev.state(t)
+			chip(rwFace, if st.id == "race" and st.phase == "live" then "🏁 Grand Prix LIVE now!" else `🏁 Grand Prix at {Ev.localTime(Ev.nextStart("race", t))}`, {})
+			local bw = if phone then 130 else 160
+			goButton(rwFace, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -PAD, 1, -PAD), Size = UDim2.fromOffset(bw, BTN_H) }, "DRIVE THERE", go, "green", BTN_TEXT)
+			y += tileH + TG + 4
+		end
+
 		-- ── The small buttons (.rm-mini): blue game buttons with a coloured icon disc ──────────────
 		-- A mode with its own page opens it; modes still to come show the next one locked with the
 		-- level it opens at (MODE_LEVEL), so a new player starts with a short menu.
