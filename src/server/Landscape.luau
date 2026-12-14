@@ -18,6 +18,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Land = require(Shared:WaitForChild("Landscape")) :: any
 local Edge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
+local RoadLook = require(Shared:WaitForChild("RoadLook")) :: any
 
 -- The ground at (x, z): shared/Landscape's inside the world, shared/MetroEdge's round Meridian
 -- City past the world's edge (the city's own ground counts as its, so the columns at its edge see
@@ -64,11 +65,12 @@ local MATERIALS: { [string]: Enum.Material } = {
 local CROP = { spring = "#9ccc65", summer = "#d8bd62", fall = "#c99a4c", winter = "#c9b98a" }
 
 -- The Terrain's colours: the meadow's own green (frosted in winter) so the land runs on from the
--- towns' ground, the world roads' asphalt and kerbs, and natural rock, sand and snow.
+-- towns' ground, every road's asphalt, the kerbs, and natural rock, sand and snow.
 local function colours(terrain: Terrain, meadow: Color3, season: string?)
 	terrain:SetMaterialColor(Enum.Material.Grass, meadow)
 	terrain:SetMaterialColor(Enum.Material.Ground, meadow:Lerp(Color3.fromHex("#6d5a45"), 0.55))
-	terrain:SetMaterialColor(Enum.Material.Asphalt, Color3.fromHex("#8a9097"))
+	-- (Every road's look, shared/RoadLook: Terrain's own colour for it, matched to the road parts.)
+	terrain:SetMaterialColor(Enum.Material.Asphalt, Color3.fromHex(RoadLook.TERRAIN_HEX))
 	terrain:SetMaterialColor(Enum.Material.Pavement, Color3.fromHex("#d6d2c8"))
 	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromHex("#8a8580"))
 	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromHex(CROP[season or "summer"] or CROP.summer))
