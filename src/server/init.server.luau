@@ -2258,19 +2258,31 @@ local function visitAway(player: Player, userId: number): (any?, string?)
 			return nil, "loading"
 		end
 		awayLoading[userId] = true
-		local okPeek, save = pcall(saves.peek, saves, userId)
+		-- Their save, read on its own (Saves.peek: a plain GetAsync), waited on for AwayTowns.WAIT
+		-- seconds at most: a slow read says try again instead of holding the visitor.
+		local peeked: { any }? = nil
+		task.spawn(function()
+			peeked = table.pack(pcall(saves.peek, saves, userId))
+			awayLoading[userId] = nil
+		end)
 		local start = os.clock()
+		while not peeked and os.clock() - start < AwayTowns.WAIT do
+			task.wait(0.2)
+		end
+		if not peeked then
+			return nil, "loading"
+		end
 		while not meshesReady and os.clock() - start < 45 do
 			task.wait(0.2)
 		end
 		local name = nameOf(userId)
-		awayLoading[userId] = nil
-		if not okPeek then
-			warn(`[Cartopia] away town {userId}: {save}`)
-			return nil, "couldn't load"
-		end
-		if save == nil then
-			return nil, "no town"
+		local got = peeked :: { any }
+		local save, why = AwayTowns.usable(got[1], got[2])
+		if not save then
+			if not got[1] then
+				warn(`[Cartopia] away town {userId}: {got[2]}`)
+			end
+			return nil, why
 		end
 		-- While it loaded: they may have joined this server, or its plot may have gone.
 		local host = Players:GetPlayerByUserId(userId)

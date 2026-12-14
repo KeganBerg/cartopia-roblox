@@ -78,6 +78,25 @@ function AwayTowns.pick(self: AwayTowns, plots: number, owned: (number) -> boole
 	return nil, nil
 end
 
+-- What a peek at their save (pcall(Saves.peek)) gives to show: the save, or why not ("no town":
+-- they never played; "couldn't load": the read failed or the save isn't a town). Nothing that
+-- isn't a real town is ever opened, so no blank town is built in its place.
+function AwayTowns.usable(ok: boolean, save: any): (any?, string?)
+	if not ok then
+		return nil, "couldn't load"
+	end
+	if save == nil then
+		return nil, "no town"
+	end
+	if type(save) ~= "table" or type(save.level) ~= "number" or type(save.buildings) ~= "table" then
+		return nil, "couldn't load"
+	end
+	return save, nil
+end
+
+-- How long a visit waits for their save to be read (seconds) before saying to try again.
+AwayTowns.WAIT = 15
+
 function AwayTowns.add(self: AwayTowns, userId: number, plot: number, view: any?): Entry
 	local e: Entry = { userId = userId, plot = plot, at = self.now(), view = view }
 	self.byPlot[plot] = e
