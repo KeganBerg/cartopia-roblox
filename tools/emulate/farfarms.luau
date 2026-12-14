@@ -87,6 +87,72 @@ for _, f in Landscape.FARMS do
 		shown += 1
 	end
 end
+-- GROUND=<studs>: also what the server and client/Horizon add round the eye, for a picture at
+-- ground level: the countryside's trees (server/Landscape plants Shared.Models pine@1/tree@1,
+-- scaled, with the season's extras), the land's far copy (horizon:landscape meshes, Scenery) and the
+-- ground itself as a grid of 8-stud tiles at Landscape heights.
+local R = tonumber(process.env.GROUND or "")
+if R then
+	local Builder = emu.require(RS.Shared.Models.Builder)
+	local Catalog = emu.require(RS.Shared.Models.Catalog)
+	local Scenery = emu.require(RS.Shared.Models.Scenery)
+	Emu.fakeMeshPacks(emu)
+	Builder.loadMeshes(1)
+	local season = Catalog.SEASON
+	local names = { pine = "pine@1", oak = "tree@1" }
+	local trees = 0
+	for _, t in Landscape.trees(season) do
+		if (Vector3.new(t[1], 0, t[2]) - Vector3.new(eye.X, 0, eye.Z)).Magnitude > R * 2 then
+			continue
+		end
+		local tree = Builder.build(names[t[4]])
+		if not tree then
+			continue
+		end
+		for _, d in tree:GetDescendants() do
+			local hide = d:GetAttribute("Hide")
+			if typeof(hide) == "string" and string.find(hide, season, 1, true) then
+				d:Destroy()
+			end
+		end
+		local extra = Builder.build(`season:{names[t[4]]}:{season}`)
+		if extra then
+			for _, d in extra:GetChildren() do
+				d.Parent = tree
+			end
+		end
+		tree:ScaleTo(t[5])
+		tree:PivotTo(CFrame.new(t[1], t[3] - 1.5, t[2]) * CFrame.Angles(0, t[6], 0))
+		for _, d in tree:GetDescendants() do
+			if d:IsA("BasePart") then
+				table.insert(parts, Gui.partOf(d))
+			end
+		end
+		trees += 1
+	end
+	local far = 0
+	for _, row in Scenery.MODELS["horizon:landscape"] do
+		if (Vector3.new(row[2], 0, row[4]) - Vector3.new(eye.X, 0, eye.Z)).Magnitude > R + 1100 then
+			continue
+		end
+		local cf = CFrame.new(row[2], row[3], row[4])
+		local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = cf:GetComponents()
+		table.insert(parts, { shape = "mesh", mesh = row[13], cf = { x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 }, size = { row[9], row[10], row[11] }, color = "dfe6e9", transparency = 0, material = "SmoothPlastic", far = true })
+		far += 1
+	end
+	local G = 8
+	for gx = math.floor((eye.X - R) / G), math.floor((eye.X + R) / G) do
+		for gz = math.floor((eye.Z - R) / G), math.floor((eye.Z + R) / G) do
+			local cx, cz = (gx + 0.5) * G, (gz + 0.5) * G
+			if (Vector3.new(cx, 0, cz) - Vector3.new(eye.X, 0, eye.Z)).Magnitude > R then
+				continue
+			end
+			local h = Landscape.sample(cx, cz).h
+			table.insert(parts, { shape = "Block", cf = { cx, h - 2, cz, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, size = { G, 4, G }, color = "eef1ee", transparency = 0, material = "Snow" })
+		end
+	end
+	print(`  ground view: {trees} countryside trees, {far} far-copy meshes`)
+end
 fs.writeFile(out, serde.encode("json", { parts = parts }))
 print(`  {#parts} parts (near {count.near}, fine {count.fine}, mid {count.mid}); farms showing {shown} of {#Landscape.FARMS}`)
 print(`  camera: {serde.encode("json", { from = { eye.X, eye.Y, eye.Z }, at = { look.X, look.Y, look.Z } })}`)

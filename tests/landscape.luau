@@ -162,7 +162,8 @@ return function(test)
 				assert(near > 120 and near < 280, `{kind}: {near} near parts`)
 				-- (Close-up parts are drawn within 170 studs only; the house and barn insides are most of them.)
 				assert(fine < 520, `{kind}: {fine} close-up parts`)
-				assert(mid >= 3 and mid < 16, `{kind}: {mid} far parts`)
+				-- (A windmill: tower, cap, axle, hub and four spars with their sails, 18.)
+				assert(mid >= 3 and mid < 20, `{kind}: {mid} far parts`)
 			end
 		end
 	end)
