@@ -33,8 +33,8 @@ local Crashes = {}
 
 -- How hard a knocked car slows (studs a second, a second): rolling on along its nose its driver
 -- stands on the brakes; sliding sideways its tyres scrub.
-local BRAKE = 60
-local SCRUB = 140
+local BRAKE = 55
+local SCRUB = 70
 local SPIN_GRIP = 2.6 -- and how fast its spin dies away (a second)
 local GRAVITY = 110 -- for a hard hit's little hop
 local RECOVER = 2.2 -- seconds at a stop before its driver pulls back into the lane
@@ -167,14 +167,15 @@ local function felt(closing: number)
 	end
 	CarDrive.shake(math.clamp(closing / 70, 0.1, 1))
 	local now = os.clock()
-	if now - lastSound < 0.25 then
+	-- (Scraping along a car is one sound, not a rattle of them.)
+	if now - lastSound < 0.6 or closing < 8 then
 		return
 	end
 	lastSound = now
 	if closing > 32 then
-		Sfx.play("arcade-crash", { volume = math.clamp(closing / 70, 0.45, 1), speed = 0.9 + math.random() * 0.2 })
+		Sfx.play("arcade-crash", { volume = math.clamp(closing / 70, 0.2, 0.45), speed = 0.95 + math.random() * 0.1 })
 	else
-		Sfx.play("arcade-bump", { volume = math.clamp(closing / 32, 0.25, 0.85), speed = 0.9 + math.random() * 0.2 })
+		Sfx.play("arcade-bump", { volume = math.clamp(closing / 32, 0.12, 0.35), speed = 0.95 + math.random() * 0.1 })
 	end
 end
 
@@ -272,10 +273,10 @@ local function prepare(dt: number)
 			if hit then
 				local before = table.clone(mine.body)
 				local theirs = table.clone(o.body)
-				local closing = Crash.bump(mine.box, mine.body, o.box, theirs, hit)
+				local closing, slide = Crash.bump(mine.box, mine.body, o.box, theirs, hit)
 				local back = Crash.apart(mine.body.m, o.body.m, hit.depth)
 				takeHit(before, mine.body, hit, back, MAX_PUSH)
-				felt(closing)
+				felt(math.max(closing, slide * 0.35))
 			end
 		end
 		-- (Against the traffic, the player's car counts a little heavier: it shoves cars aside.)
@@ -359,14 +360,14 @@ local function prepare(dt: number)
 			end
 			local before = table.clone(d.body)
 			local pusher = if isMe then d.body else { vx = d.body.vx, vz = d.body.vz, w = 0, m = math.huge, i = math.huge }
-			local closing = Crash.bump(d.box, pusher, kb, b, hit)
+			local closing, slide = Crash.bump(d.box, pusher, kb, b, hit)
 			local ma, mb = pusher.m, b.m
 			local back, on = Crash.apart(ma, mb, hit.depth)
 			k.pos += Vector3.new(hit.nx * on, 0, hit.nz * on)
 			k.rest = 0
 			if isMe then
 				takeHit(before, d.body, hit, back, nil)
-				felt(closing)
+				felt(math.max(closing, slide * 0.35))
 			end
 			kb = knockBox(k)
 		end
@@ -482,10 +483,10 @@ function Crashes.car(key: string, model: Model, at: CFrame, home: CFrame, dt: nu
 		local hit = Crash.hit(mine.box, box)
 		if hit then
 			local before = table.clone(mine.body)
-			local closing = Crash.bump(mine.box, mine.body, box, body, hit)
+			local closing, slide = Crash.bump(mine.box, mine.body, box, body, hit)
 			local back, on = Crash.apart(mine.body.m, m, hit.depth)
 			takeHit(before, mine.body, hit, back, nil)
-			felt(closing)
+			felt(math.max(closing, slide * 0.35))
 			knock(key, model, s, at, body, closing, hit, on)
 			return drawn(knocked[key]), false
 		end

@@ -646,6 +646,11 @@ do
 end
 -- Time trials on the world's roads (server/Trials): start gates, checkpoints, best-time boards.
 local trials = Trials.start(remotes, world, World.PITCH)
+-- Road signs pointing the way out to the new places: Highvale, Meridian City, the Raceway
+-- (server/Signposts, shared/Signposts).
+pcall(function()
+	(require(script.Signposts) :: any).start(world)
+end)
 -- The Cartopia Raceway out in the farmland's +x/+z corner (server/Raceway, shared/Raceway): its
 -- start gantry, Best Lap board and podium, free lap times, and getting there (the Hub's gate, the
 -- travel buttons, the Grand Prix's GO). placeInCar is set once driving is defined, below.
@@ -666,6 +671,10 @@ do
 	grandPrix = HubEvents.start(remotes, world, World.PITCH, season, function(userId: number): boolean
 		return trials:running(userId) ~= nil
 	end, raceway)
+end
+-- No getting out of the car mid-race (server/GetIn): LEAVE RACE ends it first.
+GetIn.racing = function(player: Player): boolean
+	return trials:running(player.UserId) ~= nil or (grandPrix ~= nil and grandPrix.running(player.UserId))
 end
 -- Golden Keys hidden round the world (server/GoldenKeys, shared/GoldenKeys): found by reaching
 -- them, kept per player, a gold "Key Master" title for all of them. Cosmetic only.
@@ -1202,6 +1211,11 @@ local function saveId(userId: number, release: boolean?): boolean
 				meet:saveCard(userId, player.DisplayName, cardOf(userId))
 			end)
 			task.spawn(pcall, crews.touch, crews, userId, crewWho(userId))
+			-- Top Towns: the town's own points on this week's board (server/Ratings.progress).
+			task.spawn(pcall, function()
+				local points = Ratings.townPoints((require(script.TownScore) :: any).parts(towns:save(userId), player, require(Game.data)))
+				ratings:progress(leaders.week(), userId, points, rateInfo(userId, player.DisplayName), release)
+			end)
 			task.spawn(pcall, function()
 				topCars:record(topCarOf(userId, player.DisplayName))
 			end)
@@ -1312,30 +1326,135 @@ local function payInvites(player: Player)
 	push(player)
 end
 
--- Rate My Town prizes (server/Ratings.PRIZES): gems for last week's top three towns, paid when
--- the owner is here (on joining, or when the Hall of Fame refreshes), once a week.
-local prizeChecked: { [number]: string } = {}
+-- Top Towns prizes (server/Ratings.PRIZES): last week's top ten towns, paid when the owner is here
+-- (on joining, or when the Hall of Fame refreshes), once a week. Last week's #1 also wears the
+-- "Town of the Week" title over their head all this week.
+-- (One table: the server script is at Luau's 200-local limit.)
+local townPrize = { checked = {} :: { [number]: string }, hooked = {} :: { [Player]: boolean } }
+Players.PlayerRemoving:Connect(function(player)
+	townPrize.hooked[player] = nil
+end)
+function townPrize.title(player: Player)
+	local character = player.Character
+	local head = character and (character:FindFirstChild("Head") or character:WaitForChild("Head", 10))
+	if not head then
+		return
+	end
+	local old = head:FindFirstChild("TownTitle")
+	if not player:GetAttribute("TownOfWeek") then
+		if old then
+			old:Destroy()
+		end
+		return
+	end
+	if old then
+		return
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "TownTitle"
+	-- Size, height and distance come from HeadTitles.stack.
+	gui.LightInfluence = 0
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.LuckiestGuy
+	label.TextScaled = true
+	label.Text = "👑 Town of the Week"
+	label.TextColor3 = Color3.fromHex("#ffb300")
+	label.TextStrokeColor3 = Color3.fromHex("#3e2300")
+	label.TextStrokeTransparency = 0
+	label.Parent = gui
+	gui.Parent = head
+	pcall(function()
+		(require(ReplicatedStorage.Shared:WaitForChild("HeadTitles")) :: any).stack(head)
+	end)
+end
+-- Pays a Top Towns prize into the town: gems, the car (or its gems if they have it), free crates.
+function townPrize.pay(userId: number, week: string, place: number, prize: Ratings.Prize)
+	towns:_with(userId, function(s: any)
+		local data = require(Game.data) :: any
+		local change: { [string]: any } = { updatedAt = now() }
+		local gems = prize.bucks
+		local got = {}
+		if prize.car then
+			local def = data.carDef(prize.car)
+			local owned = false
+			for _, c in s.cars or {} do
+				if c.model == prize.car then
+					owned = true
+				end
+			end
+			if def and not owned then
+				local cars = table.clone(s.cars or {})
+				local uid = "t" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+				table.insert(cars, { uid = uid, model = prize.car, color = (def.colors or { "#eceff1" })[1], upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
+				change.cars = cars
+				table.insert(got, def.name)
+			else
+				gems += prize.carBucks or 0
+			end
+		end
+		change.bucks = (s.bucks or 0) + gems
+		if prize.crates then
+			local free = table.clone(s.freeCrates or {})
+			for id, n in prize.crates do
+				-- The prefix picks the crate (game/cups.ts freeCrateOf, shared/Generous).
+				local prefix = if id == "diamond" then Generous.DIAMOND_PREFIX .. "towns" else "arcade:towns"
+				for i = 1, n do
+					table.insert(free, `{prefix}-{week}-{i}-{HttpService:GenerateGUID(false)}`)
+				end
+				table.insert(got, if n > 1 then `{n} {if id == "diamond" then "Diamond" else "Gold"} Crates` else `{if id == "diamond" then "Diamond" else "Gold"} Crate`)
+			end
+			change.freeCrates = free
+		end
+		(require(Game.store) :: any).useGame.setState(change)
+		table.insert(got, 1, `{gems} Gems`)
+		s.toast(if place > 0 then `🏆 Your town was #{place} in last week's Top Towns! +{table.concat(got, ", ")}` else `🏘️ Thanks for playing Top Towns last week! +{table.concat(got, ", ")}`)
+	end)
+end
 local function payTownPrize(player: Player)
 	local userId = player.UserId
 	if not towns:isOpen(userId) or not views[player] then
 		return
 	end
 	local week = lastWeek()
-	if prizeChecked[userId] == week then
+	if townPrize.checked[userId] == week then
 		return
 	end
-	for _, r in ratings:hall(week) do
+	local rows = ratings:top(week, Ratings.PAID)
+	-- The title: last week's #1, all this week.
+	local champ = rows[1] ~= nil and rows[1].id == userId
+	player:SetAttribute("TownOfWeek", if champ then week else nil)
+	if not townPrize.hooked[player] then
+		townPrize.hooked[player] = true
+		player.CharacterAdded:Connect(function()
+			task.spawn(townPrize.title, player)
+		end)
+	end
+	task.spawn(townPrize.title, player)
+	-- (An empty board may just be one that couldn't be read: looked at again next time.)
+	if #rows > 0 then
+		townPrize.checked[userId] = week
+	end
+	for _, r in rows do
 		if r.id == userId then
-			prizeChecked[userId] = week
-			local gems = ratings:claimPrize(week, userId, r.place)
-			if gems > 0 and towns:isOpen(userId) then
-				towns:_with(userId, function(s: any)
-					(require(Game.store) :: any).useGame.setState({ bucks = (s.bucks or 0) + gems })
-					s.toast(`🏆 +{gems} Gems · your town was #{r.place} in last week's Top Towns!`)
-				end)
+			local prize = ratings:claimPrize(week, userId, r.place)
+			if prize and towns:isOpen(userId) then
+				townPrize.pay(userId, week, r.place, prize)
+				saveId(userId)
 				push(player)
 			end
 			return
+		end
+	end
+	-- Not in the top ten: a prize for taking part, for JOIN_POINTS or more last week.
+	if Ratings.JOIN and ratings:mine(week, userId).points >= Ratings.JOIN_POINTS then
+		townPrize.checked[userId] = week
+		local prize = ratings:claimPrize(week, userId, 0)
+		if prize and towns:isOpen(userId) then
+			townPrize.pay(userId, week, 0, prize)
+			saveId(userId)
+			push(player)
 		end
 	end
 end
@@ -1869,6 +1988,15 @@ local function setVisiting(player: Player, host: number?)
 	end
 	player:SetAttribute("Visiting", host)
 	visitSince[player] = if host then os.clock() else nil
+	-- Top Towns: a different player who stays a while counts as a visitor for the town this week.
+	if host and host ~= player.UserId then
+		local since = visitSince[player]
+		task.delay(RATE_AFTER, function()
+			if player.Parent and player:GetAttribute("Visiting") == host and visitSince[player] == since then
+				pcall(ratings.visit, ratings, leaders.week(), host, player.UserId)
+			end
+		end)
+	end
 	-- The businesses they've already helped there today (the help bubbles show a tick).
 	player:SetAttribute("Helped", if host then table.concat(social:helped(player.UserId, host), ",") else nil)
 end
@@ -3130,6 +3258,27 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			end
 			character:PivotTo(at)
 			return true, nil
+		elseif op == "place" and type(arg) == "string" and #arg <= 32 then
+			-- To one of the places out past the towns (Warp menu's Places, shared/Places): in their
+			-- car on the road in, facing the way in.
+			if not slotOf(player) then
+				return nil, "claim first"
+			end
+			local spot = (require(ReplicatedStorage.Shared:WaitForChild("Places")) :: any).spot(arg)
+			if not spot then
+				return nil, "no such place"
+			end
+			local t = os.clock()
+			local last = player:GetAttribute("PlaceTravelAt") :: number?
+			if last and t - last < 3 then
+				return nil, "too soon"
+			end
+			player:SetAttribute("PlaceTravelAt", t)
+			local at = Vector3.new(spot.x, spot.y, spot.z)
+			if not placeInCar(player, CFrame.lookAt(at, at + Vector3.new(spot.dx, 0, spot.dz))) then
+				return nil, "can't drive here"
+			end
+			return true, nil
 		elseif op == "drive" then
 			if not views[player] then
 				return nil, "claim first"
@@ -3316,6 +3465,11 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			if r ~= "rated" then
 				return nil, if r == "limit" then "rate limit" else "no"
 			end
+			-- (The rater's own town goes on the board with its name, for the towns they rated.)
+			task.spawn(pcall, function()
+				local points = Ratings.townPoints((require(script.TownScore) :: any).parts(towns:save(player.UserId), player, require(Game.data)))
+				ratings:progress(week, player.UserId, points, rateInfo(player.UserId, player.DisplayName))
+			end)
 			if was == nil and owner and views[owner] then
 				towns:_with(arg.id, function(st: any)
 					st.toast(`{string.rep("⭐", arg.stars)} {player.DisplayName} rated your town!`)
@@ -3325,18 +3479,45 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			local st = ratings:stars(week, player.UserId, arg.id)
 			return { avg = st.avg, n = st.n, mine = st.mine }, nil
 		elseif op == "topTowns" then
-			-- Social's Top Towns tab: this week's best towns, last week's Hall of Fame and your own stars.
+			-- Social's Top Towns tab: your town's points and place, this week's best towns, last
+			-- week's Hall of Fame and the prizes.
 			local week = leaders.week()
 			local function rows(list: { any }): { any }
 				local out = {}
 				for _, r in list do
 					local here = Players:GetPlayerByUserId(r.id)
-					table.insert(out, { id = r.id, name = r.name, town = r.town, level = r.level, car = r.car, avg = r.avg, n = r.n, place = r.place, here = here ~= nil and here ~= player and views[here] ~= nil, mine = r.id == player.UserId })
+					table.insert(out, { id = r.id, name = r.name, town = r.town, level = r.level, car = r.car, points = r.points, place = r.place, here = here ~= nil and here ~= player and views[here] ~= nil, mine = r.id == player.UserId })
 				end
 				return out
 			end
+			local save = towns:save(player.UserId)
+			local parts = (require(script.TownScore) :: any).parts(save, player, require(Game.data))
+			local total = Ratings.townPoints(parts)
+			-- The town as it is now (at most once a minute; saving writes it too).
+			pcall(ratings.progress, ratings, week, player.UserId, total, rateInfo(player.UserId, player.DisplayName))
 			local own = ratings:stars(week, player.UserId, player.UserId)
-			return { week = rows(ratings:top(week)), hall = rows(ratings:hall(lastWeek())), mine = { avg = own.avg, n = own.n }, left = weekLeft(), prizes = Ratings.PRIZES }, nil
+			local wk = ratings:mine(week, player.UserId)
+			return {
+				week = rows(ratings:top(week)),
+				hall = rows(ratings:hall(lastWeek())),
+				mine = {
+					town = if type(save.townName) == "string" then save.townName else "My Town",
+					total = total,
+					points = wk.points,
+					place = ratings:place(week, player.UserId),
+					depth = Ratings.DEPTH,
+					parts = parts,
+					keysTotal = (require(script.TownScore) :: any).KEYS,
+					stars = own.avg,
+					votes = own.n,
+					visitors = wk.visitors,
+				},
+				left = weekLeft(),
+				prizes = Ratings.PRIZES,
+				join = if Ratings.JOIN then { points = Ratings.JOIN_POINTS, prize = Ratings.JOIN } else nil,
+				points = Ratings.POINTS,
+				carPoints = Ratings.CAR_POINTS,
+			}, nil
 		elseif op == "mail" then
 			-- The gift bell's mail, and who they've sent a gift or postcard today.
 			local box = mail:inbox(player.UserId)
@@ -3892,7 +4073,7 @@ task.spawn(function()
 end)
 
 -- The Hall of Fame on the hub (client/HallOfFame): last week's top three towns, refreshed every
--- ten minutes so a new week's winners go up soon after Monday begins.
+-- ten minutes so a new week's winners go up soon after Monday begins (and their prizes paid).
 task.spawn(function()
 	while true do
 		local ok, rows = pcall(function()
@@ -3901,7 +4082,7 @@ task.spawn(function()
 		if ok then
 			local list = {}
 			for _, r in rows do
-				table.insert(list, { id = r.id, name = r.name, town = r.town, level = r.level, car = r.car, avg = math.round(r.avg * 10) / 10, n = r.n, place = r.place })
+				table.insert(list, { id = r.id, name = r.name, town = r.town, level = r.level, car = r.car, points = r.points, place = r.place })
 			end
 			remotes:SetAttribute("HallOfFame", HttpService:JSONEncode({ week = lastWeek(), towns = list }))
 			for _, player in Players:GetPlayers() do

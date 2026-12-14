@@ -36,6 +36,7 @@ local Landscape = shared("Landscape")
 local Scenery = shared("Scenery")
 local Storefront = shared("Storefront")
 local Facades = shared("Facades")
+local StreetKit = shared("StreetKit")
 
 local Metro = {}
 
@@ -107,6 +108,36 @@ local HV_FROM = (function()
 end)()
 Metro.HIGHWAY_FROM, Metro.HIGHWAY_TO = HV_FROM, Metro.V0
 
+-- The suburbs round the city (shared/MetroEdge) are driven to: the highway's sides are open from
+-- here to the city (its slip roads and the roadside stop), and the city's walls have gates where
+-- these streets run out of it to the suburb street: { u, v, nu, nv } at the city ground's edge,
+-- (nu, nv) pointing out of the city.
+-- (The deck is laid in pieces of ~30 studs, HIGHWAY_SEG; its sides open from the first piece's
+-- start past 8,985.)
+Metro.HIGHWAY_SEG = (function()
+	local from, to = HV_FROM, Metro.V0 - Metro.EDGE + 2
+	return (to - from) / math.ceil((to - from) / 30)
+end)()
+Metro.EXIT_FROM = HV_FROM + math.ceil((8985 - HV_FROM) / Metro.HIGHWAY_SEG) * Metro.HIGHWAY_SEG
+Metro.GATE_HALF = 16 -- each gate's opening each side of its street's middle line
+Metro.GATES = (function()
+	local u0, u1 = Metro.U0 - Metro.EDGE, Metro.U1 + Metro.EDGE
+	local v0, v1 = Metro.V0 - Metro.EDGE, Metro.V1 + Metro.EDGE
+	local sideV = { Metro.V0 + 3 * Metro.STEP, Metro.V0 + 6 * Metro.STEP }
+	local out = {
+		{ -1900, v0, 0, -1 },
+		{ 1900, v0, 0, -1 },
+		{ -1900, v1, 0, 1 },
+		{ 0, v1, 0, 1 },
+		{ 1900, v1, 0, 1 },
+	}
+	for _, v in sideV do
+		table.insert(out, { u0, v, -1, 0 })
+		table.insert(out, { u1, v, 1, 0 })
+	end
+	return out
+end)()
+
 -- The highway's road top at v (along its middle).
 function Metro.highwayY(v: number): number
 	local t = (v - HV_FROM) / (Metro.V0 - HV_FROM)
@@ -146,10 +177,40 @@ Metro.skyline = skyline
 
 -- Towers this tall get a lobby (lifts, desk, seats) in the middle unit of their first street side.
 local LOBBY_FROM = 160
-type Lot = { u: number, v: number, w: number, d: number, h: number, hex: string, seed: number, faces: { { number } }, lobby: boolean? }
-type Block = { i: number, j: number, u: number, v: number, park: boolean, square: boolean, lots: { Lot } }
+type Lot = { u: number, v: number, w: number, d: number, h: number, hex: string, seed: number, faces: { { number } }, lobby: boolean?, district: string? }
+type Block = { i: number, j: number, u: number, v: number, park: boolean, square: boolean, lots: { Lot }, district: string }
+
+-- The city's parts of town, each with its own shopfronts and trades (shared/Storefront), paving,
+-- lamps and banners (shared/StreetKit):
+--   downtown  where the skyline stands tallest: glass and stone, granite slabs, steel LED poles
+--   market    Market Street (street line V_LINES[MARKET]) and the blocks either side: grocers,
+--             diners and cafes on warm cobbles, green lanterns, festoons of bulbs across it
+--   old       the low streets (round the highway's way in too): brick, timber and stone fronts,
+--             brick sidewalks, cast-iron lanterns with flower baskets
+--   mixed     the rest, between them: a bit of everything, as before
+Metro.MARKET = 3
+-- The streets' names, on the signs at every crossing with lights and on the bus shelters: the
+-- avenues (U_LINES, running away from the world; the middle one carries the highway in) and the
+-- streets (V_LINES, across them; Market Street is V_LINES[MARKET]).
+Metro.AVENUES = { "PIER AVE", "BEACON AVE", "LINDEN AVE", "CEDAR AVE", "WILLOW AVE", "MAPLE AVE", "CHESTNUT AVE", "WALNUT AVE", "BIRCH AVE", "MERIDIAN AVE", "OAK AVE", "ELM AVE", "ASH AVE", "SPRUCE AVE", "HAZEL AVE", "ROWAN AVE", "ASPEN AVE", "LAUREL AVE", "BAY AVE" }
+Metro.STREETS = { "FRONT ST", "MILL ST", "MARKET ST", "BANK ST", "UNION ST", "CENTRAL ST", "PARK ST", "HILL ST", "RIDGE ST", "SUMMIT ST" }
+Metro.MARKET_FROM, Metro.MARKET_TO = 4, 15 -- the blocks (by i) Market Street runs past
+local DOWNTOWN_FROM, OLD_UNDER = 300, 120
+local function districtOf(i: number, j: number, high: number): string
+	if high >= DOWNTOWN_FROM then
+		return "downtown"
+	end
+	if (j == Metro.MARKET - 1 or j == Metro.MARKET) and i >= Metro.MARKET_FROM and i <= Metro.MARKET_TO then
+		return "market"
+	end
+	if high < OLD_UNDER then
+		return "old"
+	end
+	return "mixed"
+end
 
 local BLOCKS: { Block }? = nil
+local BY_IJ: { [number]: Block } = {}
 local function blocks(): { Block }
 	if BLOCKS then
 		return BLOCKS
@@ -165,7 +226,7 @@ local function blocks(): { Block }
 			-- The first block right of the highway's end: the city's square, with its sign.
 			local square = U[i] == 0 and j == 1
 			local park = square or (high < 70 and hash(seed, 1) < 0.16)
-			local b: Block = { i = i, j = j, u = cu, v = cv, park = park, square = square, lots = {} }
+			local b: Block = { i = i, j = j, u = cu, v = cv, park = park, square = square, lots = {}, district = districtOf(i, j, high) }
 			table.insert(out, b)
 			if park then
 				continue
@@ -222,12 +283,31 @@ local function blocks(): { Block }
 						table.insert(faces, f)
 					end
 				end
-				table.insert(b.lots, { u = lu, v = lv, w = l[3], d = l[4], h = h, hex = hex, seed = s, faces = faces, lobby = h > LOBBY_FROM })
+				table.insert(b.lots, { u = lu, v = lv, w = l[3], d = l[4], h = h, hex = hex, seed = s, faces = faces, lobby = h > LOBBY_FROM, district = if b.district == "mixed" then nil else b.district })
 			end
 		end
 	end
 	BLOCKS = out
+	for _, b in out do
+		BY_IJ[b.i * 1000 + b.j] = b
+	end
 	return out
+end
+
+-- The block between street lines U[i]..U[i+1] and V[j]..V[j+1], if any.
+local function blockAt(i: number, j: number): Block?
+	blocks()
+	return BY_IJ[i * 1000 + j]
+end
+Metro.blockAt = blockAt
+
+-- The part of town round (u, v) in the city's frame: "downtown", "market", "old" or "mixed".
+function Metro.district(u: number, v: number): string
+	local U, V = Metro.U_LINES, Metro.V_LINES
+	local i = math.clamp(math.floor((u - U[1]) / Metro.STEP) + 1, 1, #U - 1)
+	local j = math.clamp(math.floor((v - V[1]) / Metro.STEP) + 1, 1, #V - 1)
+	local b = blockAt(i, j)
+	return if b then b.district else "mixed"
 end
 
 -- A lot's masses above the street: { y0 (over the street), height, width, depth, du, dv (its middle
@@ -411,7 +491,8 @@ local function bench(out: { Piece }, u: number, v: number, y: number, turn: numb
 	end
 	for i = 0, 2 do
 		local su, sv = at(0, -0.6 + i * 0.6)
-		table.insert(out, { n = "Bench", s = "Block", u = su, y = SINK + y + 1.65, v = sv, w = 6.4, h = 0.18, d = 0.5, ry = turn, c = "#8d6e63", m = "WoodPlanks", lod = "near", solid = i == 1 })
+		-- (The middle slat from further off, the others close up.)
+		table.insert(out, { n = "Bench", s = "Block", u = su, y = SINK + y + 1.65, v = sv, w = 6.4, h = 0.18, d = if i == 1 then 0.6 else 0.5, ry = turn, c = "#8d6e63", m = "WoodPlanks", lod = if i == 1 then "near" else "fine", solid = i == 1 })
 	end
 	for i = 0, 1 do
 		local bu, bv = at(0, -1.05)
@@ -419,9 +500,9 @@ local function bench(out: { Piece }, u: number, v: number, y: number, turn: numb
 	end
 	for _, a in { -2.7, 2.7 } do
 		local lu, lv = at(a, -0.3)
-		table.insert(out, { n = "BenchLeg", s = "Block", u = lu, y = SINK + y + 0.8, v = lv, w = 0.3, h = 1.6, d = 1.6, ry = turn, c = "#263238", m = "Metal", lod = "near" })
+		table.insert(out, { n = "BenchLeg", s = "Block", u = lu, y = SINK + y + 0.8, v = lv, w = 0.3, h = 1.6, d = 1.6, ry = turn, c = "#263238", m = "Metal", lod = "fine" })
 		local ku, kv = at(a, -1.05)
-		table.insert(out, { n = "BenchLeg", s = "Block", u = ku, y = SINK + y + 2.2, v = kv, w = 0.3, h = 1.6, d = 0.2, ry = turn, c = "#263238", m = "Metal", lod = "near" })
+		table.insert(out, { n = "BenchLeg", s = "Block", u = ku, y = SINK + y + 2.2, v = kv, w = 0.3, h = 1.6, d = 0.2, ry = turn, c = "#263238", m = "Metal", lod = "fine" })
 	end
 end
 
@@ -447,13 +528,54 @@ local function band(out: { Piece }, name: string, r0: number, r1: number, y: num
 	end
 end
 
+-- Each part of town's sidewalk: { colour, winter colour, material } for the kerb, the strip by it
+-- (lamps, trees, meters), the paving to the shopfronts and the block's own ground inside.
+type Paving = { kerb: { string }, strip: { string }, paving: { string }, inner: { string } }
+local PAVING: { [string]: Paving } = {
+	mixed = {
+		kerb = { "#b8b4ac", "#c2c5c7", "Granite" },
+		strip = { "#9c5c46", "#8e6a60", "Brick" },
+		paving = { "#c6c1b8", "#b7bbbe", "Pavement" },
+		inner = { "#bcb0a0", "#b3aea7", "Cobblestone" },
+	},
+	-- Old Town: brick to the doors, grey granite setts along the kerb.
+	old = {
+		kerb = { "#b3aea5", "#c2c5c7", "Granite" },
+		strip = { "#8a857e", "#a3a4a3", "Cobblestone" },
+		paving = { "#a8654b", "#977467", "Brick" },
+		inner = { "#9d8b79", "#aaa49c", "Cobblestone" },
+	},
+	-- Market Street: warm cobbles, a brick strip.
+	market = {
+		kerb = { "#b8b4ac", "#c2c5c7", "Granite" },
+		strip = { "#9c5c46", "#8e6a60", "Brick" },
+		paving = { "#c4a888", "#b9b1a6", "Cobblestone" },
+		inner = { "#b89d80", "#b0a89e", "Cobblestone" },
+	},
+	-- Downtown: pale granite slabs, a dark slate strip, a concrete kerb.
+	downtown = {
+		kerb = { "#cfd2d4", "#d3d7da", "Concrete" },
+		strip = { "#5d6266", "#7d8286", "Slate" },
+		paving = { "#d6d3cd", "#c9cccf", "Granite" },
+		inner = { "#cbc7c0", "#c4c6c8", "Granite" },
+	},
+}
+Metro.PAVING = PAVING
+
 -- A block's sidewalk and its own ground (see furniture), all with one top, the kerb's.
 local CURB = 0.4
-local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boolean)
+local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boolean, district: string?)
 	local y, h = SINK + CURB / 2, CURB
-	band(out, "Kerb", KERBS, half - KERB, y, h, if winter then "#c2c5c7" else "#b8b4ac", "Granite", "both")
-	band(out, "Bricks", BRICKS, KERBS, y, h, if winter then "#8e6a60" else "#9c5c46", "Brick", "both")
-	band(out, "Paving", LOTS, BRICKS, y, h, if winter then "#b7bbbe" else "#c6c1b8", "Pavement", "both")
+	local pv = PAVING[district or "mixed"] or PAVING.mixed
+	local function look(t: { string }): (string, string)
+		return if winter then t[2] else t[1], t[3]
+	end
+	local kc, km = look(pv.kerb)
+	local sc, sm = look(pv.strip)
+	local pc, pm = look(pv.paving)
+	band(out, "Kerb", KERBS, half - KERB, y, h, kc, km, "both")
+	band(out, "Bricks", BRICKS, KERBS, y, h, sc, sm, "both")
+	band(out, "Paving", LOTS, BRICKS, y, h, pc, pm, "both")
 	if park then
 		-- A lawn a step up, edged in granite, the edging open where the paths come in.
 		table.insert(out, { n = "Lawn", s = "Block", u = 0, y = SINK + (CURB + 0.4) / 2, v = 0, w = LOTS * 2, h = CURB + 0.4, d = LOTS * 2, c = if winter then "#e8eef2" else "#7cb342", m = if winter then "Snow" else "Grass", lod = "both", solid = true })
@@ -469,7 +591,8 @@ local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boo
 			end
 		end
 	else
-		table.insert(out, { n = "Cobbles", s = "Block", u = 0, y = y, v = 0, w = LOTS * 2, h = h, d = LOTS * 2, c = if winter then "#b3aea7" else "#bcb0a0", m = "Cobblestone", lod = "both", solid = true })
+		local ic, im = look(pv.inner)
+		table.insert(out, { n = "Cobbles", s = "Block", u = 0, y = y, v = 0, w = LOTS * 2, h = h, d = LOTS * 2, c = ic, m = im, lod = "both", solid = true })
 	end
 	-- Drains let into the kerb's street face now and then (close up only).
 	for _, side in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do
@@ -526,7 +649,7 @@ local function plaza(out: { Piece }, l: Lot, winter: boolean, prop: any)
 		end
 		-- (Facing the street: the bench's turn.)
 		local turn = if f[2] == -1 then 0 elseif f[2] == 1 then math.pi elseif f[1] == -1 then HALF_PI else -HALF_PI
-		for a = -LOTS + 8, LOTS - 8, 14 do
+		for a = -LOTS + 8, LOTS - 8, 20 do
 			if math.abs(a) > 18 and math.abs(math.abs(a) - span * 0.55) > 12 then
 				local u, v = at(a, LOTS - 1.2)
 				table.insert(out, { n = "Bollard", s = "Cylinder", u = u, y = SINK + CURB + 1.3, v = v, w = 2.6, h = 1, d = 1, rz = HALF_PI, c = "#37474f", m = "Metal", lod = "near", solid = true })
@@ -538,7 +661,7 @@ local function plaza(out: { Piece }, l: Lot, winter: boolean, prop: any)
 		for a = -span + 14, span - 14, 30 do
 			if math.abs(a) > 20 and math.abs(math.abs(a) - span * 0.55) > 16 then
 				local u, v = at(a, tr)
-				table.insert(out, { n = "TreeGrate", s = "Block", u = u, y = SINK + CURB + 0.02, v = v, w = 5, h = 0.3, d = 5, c = "#3d4044", m = "DiamondPlate", lod = "near" })
+				table.insert(out, { n = "TreeGrate", s = "Block", u = u, y = SINK + CURB + 0.02, v = v, w = 5, h = 0.3, d = 5, c = if winter then "#8d9399" else "#3d4044", m = "DiamondPlate", lod = "near" })
 				local sd = l.seed * 31 + fi * 97 + math.floor(a)
 				prop(if hash(sd, 1) < 0.2 then "pine@1" else "tree@1", u, v, CURB, hash(sd, 2) * math.pi * 2, { scale = 0.95 + 0.3 * hash(sd, 3), reach = 700 })
 			end
@@ -553,6 +676,28 @@ local function plaza(out: { Piece }, l: Lot, winter: boolean, prop: any)
 			end
 		end
 	end
+end
+
+-- Bus stops: on about a third of the blocks (parks too), one side's middle furniture slot (the
+-- fifth from the corner, between two lamps).
+local SHELTER_SLOT = 5
+local function shelterSide(b: Block): number?
+	local seed = b.i * 53 + b.j * 11
+	if hash(seed, 500) < 0.36 then
+		return 1 + math.floor(hash(seed, 501) * 4)
+	end
+	return nil
+end
+-- The name of the street a block's side (1: -v, 2: +v, 3: -u, 4: +u) looks onto.
+local function streetOf(b: Block, side: number): string
+	if side == 1 then
+		return Metro.STREETS[b.j]
+	elseif side == 2 then
+		return Metro.STREETS[b.j + 1]
+	elseif side == 3 then
+		return Metro.AVENUES[b.i]
+	end
+	return Metro.AVENUES[b.i + 1]
 end
 
 -- A block's sidewalk, street furniture and (for a park) its lawn, in the block's frame.
@@ -577,7 +722,10 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 	-- it where the lamps, trees and meters stand, then paving slabs to the shopfronts. Inside the
 	-- lots' edge the block's own ground: cobbled between and in front of its buildings, a lawn in a
 	-- park.
-	sidewalk(out, half, b.park, winter)
+	sidewalk(out, half, b.park, winter, b.district)
+	-- Its part of town's lamps and banners (the game's own street lamp downtown and in the mixed
+	-- blocks, cast-iron lanterns in Old Town and on Market Street).
+	local look = StreetKit.LOOKS[b.district]
 	local leaf = if winter then "#e3eaee" else "#4f8a33"
 	local edge = half - SIDEWALK + 4
 	for side = 1, 4 do
@@ -599,11 +747,30 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 			local toStreet = if side == 1 then 0 elseif side == 2 then math.pi elseif side == 3 then HALF_PI else -HALF_PI
 			if k % 3 == 1 then
 				-- A street lamp, its arm out over the road, and a bin at its foot.
-				prop("prop:lamp", u, v, curb, toStreet)
+				if look then
+					if look.kind == "model" then
+						prop("prop:lamp", u, v, curb, toStreet)
+					end
+					StreetKit.lamp(out, look, u, v, SINK + curb, toStreet, winter, seed * 16 + side * 4 + k, k % 6 == 1)
+					if b.district == "market" and side == 2 and b.j == Metro.MARKET - 1 then
+						-- Festoons of bulbs across Market Street, to the lamp facing this one,
+						-- where both sides are on Market Street.
+						local across = blockAt(b.i, b.j + 1)
+						if across and across.district == "market" then
+							local far = Metro.STEP - v
+							StreetKit.festoon(out, u, v, u, far, SINK + curb + StreetKit.HANG, 2.2, seed + k)
+						end
+					end
+				else
+					prop("prop:lamp", u, v, curb, toStreet)
+				end
 				if hash(seed * 4 + side, k + 20) < 0.45 then
 					local du, dv = if side >= 3 then 0 else 3.2, if side <= 2 then 0 else 3.2
 					prop("prop:bin", u + du, v + dv, curb, toStreet)
 				end
+			elseif k == SHELTER_SLOT and shelterSide(b) == side then
+				-- A bus stop: the shelter, and no car parked in front of it.
+				StreetKit.shelter(out, u, v, SINK + curb, toStreet, streetOf(b, side), seed + side)
 			elseif hash(seed * 4 + side, k) < 0.3 then
 				-- A car parked at the kerb, facing the way the traffic on its side goes, with a meter.
 				local out_ = SIDEWALK - 4 - KERB + 3
@@ -615,7 +782,7 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 			elseif hash(seed * 4 + side, k + 90) < 0.6 then
 				-- A street tree in a little square of soil.
 				-- A steel grate round its foot, a little proud of the bricks.
-				table.insert(out, { n = "TreeGrate", s = "Block", u = u, y = SINK + curb + 0.02, v = v, w = 5, h = 0.3, d = 5, c = "#3d4044", m = "DiamondPlate", lod = "near" })
+				table.insert(out, { n = "TreeGrate", s = "Block", u = u, y = SINK + curb + 0.02, v = v, w = 5, h = 0.3, d = 5, c = if winter then "#8d9399" else "#3d4044", m = "DiamondPlate", lod = "near" })
 				prop(if hash(seed, k * 7 + side) < 0.25 then "pine@1" else "tree@1", u, v, curb, hash(seed + side, k) * math.pi * 2, { scale = 0.9 + 0.35 * hash(seed + k, side), reach = 700 })
 			elseif hash(seed * 4 + side, k + 70) < 0.5 then
 				local turn = if side <= 2 then 0 else HALF_PI
@@ -708,6 +875,22 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 	return out
 end
 
+-- Manhole covers by crossing (i, j), in its frame: one in each lane-free middle stretch on to the
+-- next crossings in +u and +v (a little off the middle line, clear of the double yellow).
+local function manholesAt(i: number, j: number): { { number } }
+	local U, V = Metro.U_LINES, Metro.V_LINES
+	local out = {}
+	local h = hash(i * 31 + j, 404)
+	if i < #U then
+		table.insert(out, { 70 + 120 * h, if h < 0.5 then -2.6 else 2.6 })
+	end
+	if j < #V then
+		local g = hash(i * 31 + j, 405)
+		table.insert(out, { if g < 0.5 then -2.6 else 2.6, 70 + 120 * g })
+	end
+	return out
+end
+
 -- A crossing of street lines U[i] and V[j], in its own frame: zebras over each street leaving it,
 -- double yellow lines on to the next crossings in +u and +v, traffic lights on two corners.
 local function crossing(i: number, j: number, winter: boolean): { Piece }
@@ -743,9 +926,28 @@ local function crossing(i: number, j: number, winter: boolean): { Piece }
 			table.insert(out, { n = "Centre", s = "Block", u = off, y = lift, v = Metro.STEP / 2, w = 0.4, h = 0.2, d = run, c = yellow, lod = "near" })
 		end
 	end
+	-- Manhole covers in the lanes on to the next crossings (Metro.manholes).
+	for _, m in manholesAt(i, j) do
+		table.insert(out, { n = "Manhole", s = "Cylinder", u = m[1], y = SINK + 0.07, v = m[2], w = 0.14, h = 3.4, d = 3.4, rz = HALF_PI, c = "#3b3d40", m = "DiamondPlate", lod = "near" })
+		table.insert(out, { n = "ManholeRim", s = "Cylinder", u = m[1], y = SINK + 0.05, v = m[2], w = 0.1, h = 3.9, d = 3.9, rz = HALF_PI, c = "#2a2c2e", m = "Metal", lod = "fine" })
+	end
 	if i > 1 and j > 1 and i < #U and j < #V then
 		for _, c in { { -1, -1, 0 }, { 1, 1, math.pi } } do
 			local cu, cv = c[1] * (KERB + 3), c[2] * (KERB + 3)
+			-- Street-name blades on the pole, reaching in over the crossing: along u the street
+			-- (V_LINES[j]) that runs that way, along v the avenue (U_LINES[i]).
+			for k = 1, 2 do
+				local alongU = k == 1
+				local name = if alongU then Metro.STREETS[j] else Metro.AVENUES[i]
+				local reach = 4.1
+				table.insert(out, {
+					n = "StreetSign", s = "Block",
+					u = cu - (if alongU then c[1] * reach else 0), y = SINK + 11.2 + k * 0.9, v = cv - (if alongU then 0 else c[2] * reach),
+					w = if alongU then 7.4 else 0.12, h = 0.85, d = if alongU then 0.12 else 7.4,
+					ry = if alongU then 0 else HALF_PI, c = "#1d6b3c", m = "SmoothPlastic", lod = "near",
+					text = name, both = true, font = "Oswald", tc = "#ffffff", ts = "none", pad = 0.1,
+				})
+			end
 			table.insert(out, { n = "LightPole", s = "Cylinder", u = cu, y = SINK + 7, v = cv, w = 14, h = 0.8, d = 0.8, rz = HALF_PI, c = "#263238", m = "Metal", lod = "near", solid = true })
 			table.insert(out, { n = "LightBox", s = "Block", u = cu, y = SINK + 15.5, v = cv, w = 1.6, h = 4.2, d = 1.6, ry = c[3], c = "#212121", lod = "near" })
 			-- Unlit lenses: client/CityLife lights the one each way's traffic is shown.
@@ -753,6 +955,53 @@ local function crossing(i: number, j: number, winter: boolean): { Piece }
 				for _, turn in { 0, HALF_PI } do
 					table.insert(out, { n = "Signal", s = "Cylinder", u = cu, y = SINK + l[1] :: number, v = cv, w = 1.8, h = 1.1, d = 1.1, ry = turn, c = l[2], m = "Glass", lod = "near" })
 				end
+			end
+		end
+	end
+	return out
+end
+
+-- Every bus stop, for the buses (world space): { x, z (the shelter's middle on the furniture
+-- line), y (the sidewalk's top), yaw (the way out to the street), stopX, stopZ (where a bus pulls
+-- in: the parking strip, 11 from the street's middle), street (its name) }.
+function Metro.shelters(): { { [string]: any } }
+	local out = {}
+	local half = Metro.STEP / 2
+	local edge = half - SIDEWALK + 4
+	local s = -edge + 14 + (SHELTER_SLOT - 1) * 28
+	for _, b in blocks() do
+		local side = shelterSide(b)
+		if not side then
+			continue
+		end
+		local u, v, fu, fv
+		if side == 1 then
+			u, v, fu, fv = s, -edge, 0, -1
+		elseif side == 2 then
+			u, v, fu, fv = s, edge, 0, 1
+		elseif side == 3 then
+			u, v, fu, fv = -edge, s, -1, 0
+		else
+			u, v, fu, fv = edge, s, 1, 0
+		end
+		local x, z = Metro.toWorld(b.u + u, b.v + v)
+		local out_ = half - 11 - edge
+		local sx, sz = Metro.toWorld(b.u + u + fu * out_, b.v + v + fv * out_)
+		local turn = if side == 1 then 0 elseif side == 2 then math.pi elseif side == 3 then HALF_PI else -HALF_PI
+		table.insert(out, { x = x, z = z, y = Metro.Y + 0.4, yaw = Metro.YAW + turn, stopX = sx, stopZ = sz, street = streetOf(b, side) })
+	end
+	return out
+end
+
+-- Every manhole cover in the city's streets, in world space: { x, y (the street's top), z }.
+function Metro.manholes(): { { number } }
+	local out = {}
+	local U, V = Metro.U_LINES, Metro.V_LINES
+	for i = 1, #U do
+		for j = 1, #V do
+			for _, m in manholesAt(i, j) do
+				local x, z = Metro.toWorld(U[i] + m[1], V[j] + m[2])
+				table.insert(out, { x, Metro.Y, z })
 			end
 		end
 	end
@@ -832,12 +1081,39 @@ function Metro.fixed(season: string?): { Piece }
 			put({ n = "Edge", s = "Block", y = Metro.Y + 100, w = if alongU then len / n else 10, h = 200, d = if alongU then 10 else len / n, c = "#808080", solid = true, hidden = true }, cu, cv)
 		end
 	end
-	local gap = Metro.HIGHWAY_HALF
-	wall(u0, v0, -gap, v0)
-	wall(gap, v0, u1, v0)
-	wall(u0, v1, u1, v1)
-	wall(u0, v0, u0, v1)
-	wall(u1, v0, u1, v1)
+	-- Each side's wall, broken at the highway and at the gates out to the suburbs.
+	local G = Metro.GATE_HALF
+	local function side(ua: number, va: number, ub: number, vb: number, cuts: { number })
+		-- cuts: each opening's two ends, in pairs; the wall runs between the openings.
+		local alongU = math.abs(ub - ua) > math.abs(vb - va)
+		table.sort(cuts)
+		local ends = { if alongU then ua else va }
+		for _, c in cuts do
+			table.insert(ends, c)
+		end
+		table.insert(ends, if alongU then ub else vb)
+		for k = 1, #ends - 1, 2 do
+			local a, b = ends[k], ends[k + 1]
+			if b - a > 0.5 then
+				if alongU then
+					wall(a, va, b, vb)
+				else
+					wall(ua, a, ub, b)
+				end
+			end
+		end
+	end
+	local cuts: { [string]: { number } } = { front = { -Metro.HIGHWAY_HALF, Metro.HIGHWAY_HALF }, back = {}, left = {}, right = {} }
+	for _, g in Metro.GATES do
+		local key = if g[4] < 0 then "front" elseif g[4] > 0 then "back" elseif g[3] < 0 then "left" else "right"
+		local at = if g[3] == 0 then g[1] else g[2]
+		table.insert(cuts[key], at - G)
+		table.insert(cuts[key], at + G)
+	end
+	side(u0, v0, u1, v0, cuts.front)
+	side(u0, v1, u1, v1, cuts.back)
+	side(u0, v0, u0, v1, cuts.left)
+	side(u1, v0, u1, v1, cuts.right)
 	-- The highway: a deck from Highvale to the city's first street, rising gently, on pillars.
 	local SEG = 30
 	local from, to = Metro.HIGHWAY_FROM, Metro.V0 - Metro.EDGE + 2
@@ -859,11 +1135,15 @@ function Metro.fixed(season: string?): { Piece }
 		put({ n = "Deck", s = "Block", y = dy, w = Metro.HIGHWAY_HALF * 2, h = 2, d = len + 0.6, rx = rx, c = if winter then "#4a5056" else "#3d4247", m = "Asphalt", solid = true }, 0, dv)
 		local lv, ly = along(0.06)
 		put({ n = "Dash", s = "Block", y = ly, w = 0.5, h = 0.1, d = 12, rx = rx, c = paint }, 0, lv)
+		-- (Past EXIT_FROM its sides are open: the slip roads off to the suburbs and the roadside stop.)
+		local open = a > Metro.EXIT_FROM - 0.01
 		for _, side in { -1, 1 } do
-			local rv, ry = along(1.3)
-			put({ n = "Barrier", s = "Block", y = ry, w = 1.4, h = 2.6, d = len + 0.6, rx = rx, c = "#cfcfcf", m = "Concrete", solid = true }, side * (Metro.HIGHWAY_HALF - 0.7), rv)
-			local hv, hy = along(30)
-			put({ n = "Edge", s = "Block", y = hy, w = 2, h = 60, d = len + 0.6, rx = rx, c = "#808080", solid = true, hidden = true }, side * (Metro.HIGHWAY_HALF - 0.5), hv)
+			if not open then
+				local rv, ry = along(1.3)
+				put({ n = "Barrier", s = "Block", y = ry, w = 1.4, h = 2.6, d = len + 0.6, rx = rx, c = "#cfcfcf", m = "Concrete", solid = true }, side * (Metro.HIGHWAY_HALF - 0.7), rv)
+				local hv, hy = along(30)
+				put({ n = "Edge", s = "Block", y = hy, w = 2, h = 60, d = len + 0.6, rx = rx, c = "#808080", solid = true, hidden = true }, side * (Metro.HIGHWAY_HALF - 0.5), hv)
+			end
 			put({ n = "Line", s = "Block", y = ly, w = 0.5, h = 0.1, d = len, rx = rx, c = paint }, side * (Metro.KERB - 1), lv)
 		end
 		if k % 4 == 2 then
@@ -884,6 +1164,14 @@ function Metro.fixed(season: string?): { Piece }
 	end
 	put({ n = "Gantry", s = "Block", y = gy + 23.5, w = Metro.HIGHWAY_HALF * 2 + 4, h = 1.4, d = 1.4, c = "#78909c", m = "Metal" }, 0, gv)
 	put({ n = "CitySign", s = "Block", y = gy + 19, w = 34, h = 7, d = 0.6, c = "#1b5e20", text = Metro.NAME }, 0, gv - 1)
+	-- And one before the slip roads, a board over each side: the suburbs are off to the sides.
+	local ev = Metro.EXIT_FROM - 70
+	local ey = Metro.highwayY(ev)
+	for _, side in { -1, 1 } do
+		put({ n = "GantryLeg", s = "Block", y = ey + 12, w = 1.6, h = 24, d = 1.6, c = "#78909c", m = "Metal", solid = true }, side * (Metro.HIGHWAY_HALF - 2.2), ev)
+		put({ n = "ExitSign", s = "Block", y = ey + 19, w = 17, h = 6, d = 0.6, c = "#1b5e20", text = "SUBURBS EXIT" }, side * 10.5, ev - 1)
+	end
+	put({ n = "Gantry", s = "Block", y = ey + 23.5, w = Metro.HIGHWAY_HALF * 2 - 2, h = 1.4, d = 1.4, c = "#78909c", m = "Metal" }, 0, ev)
 	return out
 end
 
@@ -938,6 +1226,59 @@ function Metro.parks(): { { number } }
 	for _, b in blocks() do
 		if b.park then
 			table.insert(out, { b.i, b.j })
+		end
+	end
+	return out
+end
+
+-- The towers over Meridian's lobbies, for the lifts (client/Lifts): { unit (as Metro.units gives
+-- it), yaw, base (world y of its first storey), top (its roof's), segs { y0, y1, x, z, w, d }
+-- (world: the tallest mass and the ones under it that it stands on, from the first storey up) }.
+function Metro.lobbies(): { { [string]: any } }
+	local out = {}
+	for _, b in blocks() do
+		for _, l in b.lots do
+			if not l.lobby then
+				continue
+			end
+			-- The tallest mass (not a spire) and those under its middle.
+			local list = masses(l)
+			local top: { number }? = nil
+			for _, m in list do
+				if m[3] >= 12 and (not top or m[1] + m[2] > top[1] + top[2]) then
+					top = m
+				end
+			end
+			if not top then
+				continue
+			end
+			local t = top :: { number }
+			local chain = {}
+			for _, m in list do
+				if m[3] >= 12 and m[1] < t[1] + t[2] and math.abs(t[5] - m[5]) <= m[3] / 2 and math.abs(t[6] - m[6]) <= m[4] / 2 then
+					table.insert(chain, m)
+				end
+			end
+			table.sort(chain, function(a, c)
+				return a[1] < c[1]
+			end)
+			local segs = {}
+			for _, m in chain do
+				local y0, y1 = math.max(m[1], Metro.BASE), m[1] + m[2]
+				if y1 - y0 > 4 then
+					local x, z = Metro.toWorld(l.u + m[5], l.v + m[6])
+					table.insert(segs, { Metro.Y + y0, Metro.Y + y1, x, z, m[3], m[4] })
+				end
+			end
+			if #segs == 0 then
+				continue
+			end
+			local x, z = Metro.toWorld(l.u, l.v)
+			for _, u in Storefront.world(l, x, z, Metro.YAW, Metro.Y + 0.4) do
+				if u.kind == "lobby" then
+					table.insert(out, { unit = u, yaw = Metro.YAW, base = segs[1][1], top = segs[#segs][2], segs = segs })
+				end
+			end
 		end
 	end
 	return out

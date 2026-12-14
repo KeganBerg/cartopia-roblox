@@ -8,6 +8,9 @@
 -- colours. Also the countryside's trees, for their far copies.
 
 local Landscape = require("../../src/shared/Landscape")
+local MetroEdge = require("../../src/shared/MetroEdge")
+local Metro = require("../../src/shared/Metro")
+local FarmProps = require("../../src/shared/FarmProps")
 
 local args = { ... }
 local season = args[1] or "summer"
@@ -115,9 +118,129 @@ do
 	colours = out
 end
 
+-- Meridian City's outskirts past the world's edge (shared/MetroEdge), on a grid of their own
+-- (world-aligned, ESTEP apart over their bounds): heights and colours as above, null away from
+-- them; reaching a little under the city's ground and over the world's edge so no gap shows.
+local ESTEP = 60
+local edge = {}
+do
+	local B = MetroEdge.BOX
+	local xs, zs = {}, {}
+	for _, c in { { B.u0 - MetroEdge.OUT, B.v0 - MetroEdge.OUT }, { B.u1 + MetroEdge.OUT, B.v0 - MetroEdge.OUT }, { B.u0 - MetroEdge.OUT, B.v1 + MetroEdge.OUT }, { B.u1 + MetroEdge.OUT, B.v1 + MetroEdge.OUT } } do
+		local wx, wz = Metro.toWorld(c[1], c[2])
+		table.insert(xs, wx)
+		table.insert(zs, wz)
+	end
+	local ex0 = math.floor(math.min(table.unpack(xs)) / ESTEP) * ESTEP
+	local ez0 = math.floor(math.min(table.unpack(zs)) / ESTEP) * ESTEP
+	local nx = math.ceil((math.max(table.unpack(xs)) - ex0) / ESTEP)
+	local nz = math.ceil((math.max(table.unpack(zs)) - ez0) / ESTEP)
+	local B2 = MetroEdge.BOX
+	local function wanted(x: number, z: number): boolean
+		if math.max(math.abs(x), math.abs(z)) < Landscape.REACH - 30 then
+			return false
+		end
+		local u, v = Metro.toCity(x, z)
+		local d = MetroEdge.boxDist(u, v)
+		if d >= MetroEdge.OUT + ESTEP then
+			return false
+		end
+		if d <= 0 then
+			-- Inside the city's ground: only near its edge (under the ground, out of sight).
+			local inset = math.min(u - B2.u0, B2.u1 - u, v - B2.v0, B2.v1 - v)
+			return inset < ESTEP * 2
+		end
+		return true
+	end
+	local eh, ec = {}, {}
+	for j = 0, nz do
+		local z = ez0 + j * ESTEP
+		for i = 0, nx do
+			local x = ex0 + i * ESTEP
+			if not wanted(x, z) then
+				table.insert(eh, "null")
+				table.insert(ec, "0")
+				continue
+			end
+			local s = MetroEdge.sample(x, z)
+			local dx = MetroEdge.sample(x + 6, z).h - MetroEdge.sample(x - 6, z).h
+			local dz = MetroEdge.sample(x, z + 6).h - MetroEdge.sample(x, z - 6).h
+			local slope = math.sqrt(dx * dx + dz * dz) / 12
+			local sum = { 0, 0, 0 }
+			local k = 0
+			for a = 0, 2 do
+				for b = 0, 2 do
+					local px = x + (a - 1) * ESTEP / 3
+					local pz = z + (b - 1) * ESTEP / 3
+					local ps = MetroEdge.sample(px, pz)
+					local c = COLOURS[MetroEdge.material(px, pz, ps, slope, season)] or meadow
+					sum[1] += c[1]
+					sum[2] += c[2]
+					sum[3] += c[3]
+					k += 1
+				end
+			end
+			table.insert(eh, tostring(math.floor(s.h * 10 + 0.5) / 10))
+			table.insert(ec, tostring(math.floor(sum[1] / k + 0.5) * 65536 + math.floor(sum[2] / k + 0.5) * 256 + math.floor(sum[3] / k + 0.5)))
+		end
+	end
+	local lots = {}
+	for _, l in MetroEdge.lots() do
+		-- (Its main walls, a little inside the real ones, and a low roof for a house.)
+		local c = MetroEdge.CORE[l.kind]
+		local roof = if l.shop then 0 else math.max(0, (MetroEdge.KINDS[l.kind][5] - c[5]) * 0.3)
+		table.insert(lots, string.format("[%.1f,%.1f,%.1f,%.4f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%d]", l.x, l.z, l.y, l.yaw, c[1], c[2], c[3] * 0.47, c[4] * 0.47, c[5] * 0.97, roof, if l.shop then 1 else 0))
+	end
+	local look = {}
+	for kind, c in MetroEdge.FAR_LOOK do
+		table.insert(look, string.format('"%s":["%s","%s"]', kind, c[1], c[2]))
+	end
+	table.insert(edge, string.format('"edge":{"step":%d,"x0":%d,"z0":%d,"nx":%d,"nz":%d,"h":[%s],"c":[%s],"lots":[%s],"look":{%s}}', ESTEP, ex0, ez0, nx, nz, table.concat(eh, ","), table.concat(ec, ","), table.concat(lots, ","), table.concat(look, ",")))
+end
+
 local trees = {}
+for _, t in MetroEdge.trees(season) do
+	table.insert(trees, string.format("[%d,%d,%.1f,\"%s\",%.2f]", math.floor(t[1]), math.floor(t[2]), t[3], t[4], t[5]))
+end
 for _, t in Landscape.trees(season) do
 	table.insert(trees, string.format("[%d,%d,%.1f,\"%s\",%.2f]", math.floor(t[1]), math.floor(t[2]), t[3], t[4], t[5]))
+end
+-- The fields' hedgerow and copse trees (FarmProps.cell; client/Farmland draws them only within
+-- about 1,000 studs), so they don't pop in either. Each far tree fits inside the crown that
+-- Farmland draws from mid range (an oak's leaf ball, a pine's lowest disc and the tiers above it),
+-- so up close the real tree hides it. The export draws [x, z, y, kind, s] as an oak whose canopy
+-- runs from y - 6 + 3s to y - 6 + 16s (widest, 5.5s, at 9s), or a pine of three tiers from 2.5s to
+-- 17s (widest 4.8s); y is placed for that.
+do
+	local CELL = FarmProps.CELL
+	local n = math.ceil(R / CELL)
+	local SUNK = 6 -- (the export sinks every tree with the land)
+	for ix = -n, n - 1 do
+		for iz = -n, n - 1 do
+			local m = math.max(math.abs((ix + 0.5) * CELL), math.abs((iz + 0.5) * CELL))
+			if m < INNER - CELL or m > R + CELL then
+				continue
+			end
+			for _, p in FarmProps.cell(Landscape, ix, iz, season) do
+				if p.lod ~= "both" then
+					continue
+				end
+				if p.n == "Leaves" then
+					-- The leaf ball: 0.9 size across, its middle at size over the ground.
+					local size = p.w / 0.9
+					local s = size * 0.06
+					table.insert(trees, string.format("[%d,%d,%.1f,\"oak\",%.2f]", math.floor(p.u), math.floor(p.v), p.y - 9 * s + SUNK, s))
+				elseif p.n == "Needles" then
+					-- The lowest disc: 0.8 size across, its middle 0.42 size up; the tiers above it
+					-- reach about 1.1 size.
+					local size = p.h / 0.8
+					local s = size * 0.05
+					local ground = p.y - size * 0.42
+					table.insert(trees, string.format("[%d,%d,%.1f,\"pine\",%.2f]", math.floor(p.u), math.floor(p.v), ground + size * 0.235 + SUNK, s))
+				end
+			end
+		end
+	end
 end
 
 local hs = {}
@@ -135,4 +258,4 @@ for name, c in COLOURS do
 	table.insert(pure, string.format('"%s":%d', name, math.floor(c[1] + 0.5) * 65536 + math.floor(c[2] + 0.5) * 256 + math.floor(c[3] + 0.5)))
 end
 table.insert(pure, string.format('"Water":%d', WATER[1] * 65536 + WATER[2] * 256 + WATER[3]))
-print(string.format('{"step":%d,"x0":%d,"n":%d,"inner":%d,"reach":%d,"season":"%s","pure":{%s},"h":[%s],"c":[%s],"trees":[%s]}', STEP, x0, n, INNER, R, season, table.concat(pure, ","), table.concat(hs, ","), table.concat(cs, ","), table.concat(trees, ",")))
+print(string.format('{%s,"step":%d,"x0":%d,"n":%d,"inner":%d,"reach":%d,"season":"%s","pure":{%s},"h":[%s],"c":[%s],"trees":[%s]}', edge[1], STEP, x0, n, INNER, R, season, table.concat(pure, ","), table.concat(hs, ","), table.concat(cs, ","), table.concat(trees, ",")))

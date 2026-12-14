@@ -14,12 +14,14 @@ local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Interiors = require(Shared:WaitForChild("Interiors")) :: any
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
+local Detail = require(script.Parent:WaitForChild("Detail"))
 
 local InteriorsClient = {}
 
 local OPEN = 60 -- studs from a shop's middle: furnished
 local CLOSE = 85 -- ... and cleared again past this
 local MOST = 8 -- shops furnished at once, nearest first
+local MOST_LOW = 4 -- ... on phones and low graphics settings (client/Detail)
 local CELL = 100 -- the lookup grid
 
 local function material(name: string?): Enum.Material
@@ -90,7 +92,16 @@ local function make(p: any, frame: CFrame): BasePart
 	return part
 end
 
+-- (The tower floors over the lobbies are built from the same pieces, client/Lifts.)
+InteriorsClient.make = make
+
 type Shop = { unit: any, at: Vector3, frame: CFrame, model: Model? }
+
+-- The shop you're standing in, if any (its unit), and the door's ring as you step in.
+local inShop: any = nil
+function InteriorsClient.inside(): any
+	return inShop
+end
 
 function InteriorsClient.start()
 	task.spawn(function()
@@ -145,6 +156,23 @@ function InteriorsClient.start()
 					table.remove(open, i)
 				end
 			end
+			-- Which open shop you're in: between its glass and back wall, across its width.
+			local now: any = nil
+			for _, s in open do
+				local q = s.frame:PointToObjectSpace(p)
+				if q.Z > 0.5 and q.Z < Interiors.DEPTH and math.abs(q.X) < s.unit.w / 2 and q.Y > -2 and q.Y < 20 then
+					now = s
+					break
+				end
+			end
+			if now and (inShop == nil or now.unit ~= inShop) then
+				local door = (now.frame * CFrame.new(0, 5, 0)).Position
+				pcall(function()
+					local PlaceSounds = require(script.Parent:WaitForChild("PlaceSounds")) :: any
+					PlaceSounds.door(door)
+				end)
+			end
+			inShop = if now then now.unit else nil
 			if not Metro.inside(p.X, p.Z, 60) and not Downtown.inside(Landscape, p.X, p.Z, 60) then
 				return
 			end
@@ -164,8 +192,9 @@ function InteriorsClient.start()
 			table.sort(near, function(a, b)
 				return a.d < b.d
 			end)
+			local most = if Detail.low() then MOST_LOW else MOST
 			for _, n in near do
-				if #open >= MOST then
+				if #open >= most then
 					-- Make room by closing the furthest open one, if this is nearer.
 					local far, fi = -1, 0
 					for i, s in open do
@@ -187,6 +216,8 @@ function InteriorsClient.start()
 				local s = n.shop
 				local m = Instance.new("Model")
 				m.Name = s.unit.kind
+				-- (Which shop: a lobby's lifts find their tower by it, client/Lifts.)
+				m:SetAttribute("Seed", s.unit.seed)
 				for _, piece in Interiors.unit(s.unit.kind, s.unit.w, s.unit.seed) do
 					make(piece, s.frame).Parent = m
 				end

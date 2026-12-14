@@ -15,9 +15,11 @@ local data = require(Game:WaitForChild("data")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
+local MetroEdge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local Paint = require(Shared.Models:WaitForChild("Paint")) :: any
 local Catalog = require(Shared.Models:WaitForChild("Catalog")) :: any
+local Detail = require(script.Parent:WaitForChild("Detail"))
 
 local CityProps = {}
 
@@ -25,10 +27,18 @@ local CELL = 200 -- the lookup grid
 local SLACK = 80 -- built within a prop's reach, cleared past reach + this
 local MOST = 420 -- built at once, nearest first
 local PER_TICK = 40 -- built per check (spreads the work over a few frames)
+-- Phones and low graphics settings (client/Detail): fewer at once, and each kind only out to
+-- LOW_REACH (trees still read from down the street; hydrants and meters only up close).
+local MOST_LOW = 220
+local LOW_REACH = 450
+local SMALL_LOW = 200
+local SMALL = { ["prop:hydrant"] = true, ["prop:bin"] = true, ["prop:meter"] = true, ["prop:news"] = true, ["prop:planter"] = true, ["prop:bikes"] = true, ["prop:mail"] = true }
 local CAR_SCALE = 0.8 -- the size cars are driven at (server/Drive.SCALE)
 local SOLID = { car = true, ["prop:lamp"] = true, ["prop:hydrant"] = true, ["prop:bikes"] = true, ["prop:news"] = true, ["prop:planter"] = true, ["prop:meter"] = true }
 
-type Prop = { name: string, x: number, y: number, z: number, yaw: number, seed: number, scale: number, reach: number, at: Vector3, model: Model? }
+-- box: a solid box cars stop at, { x, z, width, depth, top } in the model's frame (the suburbs'
+-- houses and shops, shared/MetroEdge: their meshes aren't solid).
+type Prop = { name: string, x: number, y: number, z: number, yaw: number, seed: number, scale: number, reach: number, box: { number }?, at: Vector3, model: Model? }
 
 -- The everyday cars the roads' traffic uses (client/WorldLife's pool).
 local function carPool(): { any }
@@ -91,6 +101,16 @@ local function build(p: Prop, pool: { any }): Model?
 		m = Builder.build(p.name)
 		if m then
 			seasoned(m, p.name)
+			if p.name == "tree@1" or p.name == "pine@1" then
+				-- The web tree's flat ground disc (a white snow circle in winter) sat on the paving
+				-- like a sticker: the city's trees stand in their own grates instead (shared/Metro).
+				local foot = m:GetPivot()
+				for _, d in m:GetDescendants() do
+					if d:IsA("Part") and d.Shape == Enum.PartType.Cylinder and d.Size.X < 0.3 and math.abs(foot:PointToObjectSpace(d.Position).Y) < 1 then
+						d:Destroy()
+					end
+				end
+			end
 			if p.scale ~= 1 then
 				m:ScaleTo(m:GetScale() * p.scale)
 			end
@@ -115,6 +135,20 @@ local function build(p: Prop, pool: { any }): Model?
 		end
 	end
 	m:PivotTo(CFrame.new(p.x, p.y, p.z) * CFrame.Angles(0, p.yaw, 0))
+	if p.box then
+		local b = p.box
+		local solid = Instance.new("Part")
+		solid.Name = "Solid"
+		solid.Anchored = true
+		solid.Transparency = 1
+		solid.CanCollide = true
+		solid.CanQuery = false
+		solid.CanTouch = false
+		solid.CastShadow = false
+		solid.Size = Vector3.new(b[3], b[5], b[4])
+		solid.CFrame = CFrame.new(p.x, p.y, p.z) * CFrame.Angles(0, p.yaw, 0) * CFrame.new(b[1], b[5] / 2, b[2])
+		solid.Parent = m
+	end
 	return m
 end
 
@@ -138,6 +172,11 @@ function CityProps.start()
 		for _, q in Downtown.props(Landscape) do
 			table.insert(all, q)
 		end
+		-- The suburbs round the city (shared/MetroEdge): its houses, roadside shops, yard trees,
+		-- mailboxes and street lamps.
+		for _, q in MetroEdge.props() do
+			table.insert(all, q)
+		end
 		for _, q in all do
 			local p = q :: Prop
 			p.at = Vector3.new(p.x, p.y, p.z)
@@ -155,6 +194,14 @@ function CityProps.start()
 				return
 			end
 			wait = 0.35
+			local low = Detail.low()
+			local most = if low then MOST_LOW else MOST
+			local function reachOf(q: Prop): number
+				if not low then
+					return q.reach
+				end
+				return math.min(q.reach, if SMALL[q.name] then SMALL_LOW else LOW_REACH)
+			end
 			local cam = workspace.CurrentCamera
 			local character = Players.LocalPlayer.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -163,10 +210,10 @@ function CityProps.start()
 				return
 			end
 			-- Clear what's been left behind (everything, once out of the city).
-			local inCity = Metro.inside(p.X, p.Z, farthest) or Downtown.inside(Landscape, p.X, p.Z, farthest)
+			local inCity = Metro.inside(p.X, p.Z, farthest) or MetroEdge.near(p.X, p.Z, farthest) or Downtown.inside(Landscape, p.X, p.Z, farthest)
 			for i = #built, 1, -1 do
 				local b = built[i]
-				if not inCity or (b.at - p).Magnitude > b.reach + SLACK then
+				if not inCity or (b.at - p).Magnitude > reachOf(b) + SLACK then
 					if b.model then
 						b.model:Destroy()
 						b.model = nil
@@ -185,7 +232,7 @@ function CityProps.start()
 					for _, q in grid[key(ix, iz)] or {} do
 						if not q.model then
 							local d = (q.at - p).Magnitude
-							if d < q.reach then
+							if d < reachOf(q) then
 								table.insert(want, { prop = q, d = d })
 							end
 						end
@@ -200,8 +247,27 @@ function CityProps.start()
 			end)
 			local made = 0
 			for _, w in want do
-				if #built >= MOST or made >= PER_TICK then
+				if made >= PER_TICK then
 					break
+				end
+				if #built >= most then
+					-- Full: make room by dropping the furthest one built, if it's further than this.
+					local far, fi = -1, 0
+					for i, b in built do
+						local d = (b.at - p).Magnitude
+						if d > far then
+							far, fi = d, i
+						end
+					end
+					if far <= w.d then
+						break
+					end
+					local b = built[fi]
+					if b.model then
+						b.model:Destroy()
+						b.model = nil
+					end
+					table.remove(built, fi)
 				end
 				local m = build(w.prop, pool)
 				if m then

@@ -22,6 +22,7 @@ local Motion = require(script.Parent.Motion)
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Juice = require(script.Parent.Juice)
 local Trials = require(script.Parent.Trials) :: any
+local RaceLock = require(script.Parent.RaceLock)
 
 local RacewayHud = {}
 
@@ -33,6 +34,7 @@ local timeLabel: TextLabel? = nil
 local bestLabel: TextLabel? = nil
 local goCard: Frame? = nil
 local dismissed: number? = nil -- the Grand Prix (its start) whose GO card was put away
+local remote: RemoteEvent? = nil
 
 local function root(): Instance?
 	local pg = player:FindFirstChild("PlayerGui")
@@ -142,6 +144,22 @@ local function showCard()
 	RacewayHud.layout()
 end
 
+-- No lap running: the card goes, and with it the race lock (EXIT is back, client/GetIn).
+local function lapOff()
+	lapAt = nil
+	hideCard()
+	RaceLock.set("laps", nil)
+end
+
+-- LEAVE RACE on free laps: the server stops timing them till they leave the track or the car.
+local function leaveLaps()
+	if remote then
+		remote:FireServer("leave")
+	end
+	lapOff()
+	toast("🏁 Lap timing stopped. Drive off the track or press EXIT.")
+end
+
 local function setBest()
 	if bestLabel then
 		Ui.setText(bestLabel, if best then `Best lap {TrialRoutes.format(best)}` else "Cross the line to set a time")
@@ -173,9 +191,10 @@ local function onEvent(e: any)
 		lapAt = e.at
 		showCard()
 		setBest()
+		-- A lap's clock running counts as a race: no EXIT, LEAVE RACE instead.
+		RaceLock.set("laps", leaveLaps)
 	elseif e.op == "off" then
-		lapAt = nil
-		hideCard()
+		lapOff()
 	elseif e.op == "lap" then
 		local prev = best
 		best = e.best or e.ms
@@ -312,6 +331,7 @@ function RacewayHud.start()
 		if not r then
 			return
 		end
+		remote = r
 		r.OnClientEvent:Connect(function(e: any)
 			safe(function()
 				onEvent(e)
@@ -322,8 +342,7 @@ function RacewayHud.start()
 	RunService.RenderStepped:Connect(function(dt: number)
 		if lapAt and timeLabel then
 			if Trials.active() then
-				lapAt = nil
-				hideCard()
+				lapOff()
 			else
 				Ui.setText(timeLabel, TrialRoutes.format((workspace:GetServerTimeNow() - lapAt) * 1000))
 			end

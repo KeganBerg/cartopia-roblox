@@ -106,22 +106,28 @@ function SideQuests.write(self: SideQuests, userId: number): boolean
 	return ok
 end
 
--- A player at (x, z): moves their quests on. Returns the changes made ({ id, step, event }). A
+-- A player at (x, z), their middle at height y: moves their quests on. Returns the changes made ({ id, step, event }). A
 -- quest that finishes is written and paid before it's marked done for good; if the pay can't go in
 -- (their town isn't open yet) it stays one step short, to finish next time they're there.
-function SideQuests.touch(self: SideQuests, userId: number, x: number, z: number): { any }
+function SideQuests.touch(self: SideQuests, userId: number, x: number, z: number, y: number?): { any }
 	local p = self.progress[userId]
 	if not p or not self.loaded[userId] or self.busy[userId] then
 		return {}
 	end
 	local made = {}
-	for _, c in Quests.move(p, x, z) do
+	for _, c in Quests.move(p, x, z, y) do
 		if c.event == "finish" then
 			local before = p[c.id] or 0
 			local q = Quests.byId[c.id]
 			self.busy[userId] = true
-			p[c.id] = Quests.DONE
-			local paid = self:write(userId) and self.pay(userId, q)
+			-- Paid first, then saved: a save that kept DONE before the pay went in (their town not
+			-- open yet) would leave the quest done for good and never paid. If this save fails,
+			-- DONE stays here and goes in with the next save (dirty in start), so it can't pay twice.
+			local paid = self.pay(userId, q)
+			if paid then
+				p[c.id] = Quests.DONE
+				self:write(userId)
+			end
 			self.busy[userId] = nil
 			if not paid then
 				p[c.id] = before
@@ -288,7 +294,7 @@ function SideQuests.start(pay: Pay)
 			end
 			-- (touch yields while a finished quest is written and paid: off the Heartbeat.)
 			task.spawn(function()
-				local made = self:touch(id, pos.X, pos.Z)
+				local made = self:touch(id, pos.X, pos.Z, pos.Y)
 				if #made == 0 or not player.Parent then
 					return
 				end

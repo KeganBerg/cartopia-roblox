@@ -18,13 +18,21 @@ local Landscape = (
 		else (require :: any)("./Landscape")
 ) :: any
 
+local Sewer = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Sewer"))
+		else (require :: any)("./Sewer")
+) :: any
+
 local SideQuests = {}
 
 SideQuests.PAY = { coins = 600, coinsPerLevel = 200, secretBucks = 15 }
 SideQuests.REACH = 16 -- studs from a spot (across the ground) that count as reaching it
 SideQuests.DONE = 99 -- the step a finished quest is on
 
-export type Step = { x: number, y: number, z: number, text: string }
+-- band: for a spot above or below another place (the sewer under Meridian), the heights the
+-- player's middle (HumanoidRootPart) must be between to count as there.
+export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string? }
 export type Quest = {
 	id: string,
 	name: string,
@@ -152,15 +160,15 @@ local function build(): { Quest }
 			secret = false,
 			giver = { name = "Dex the Courier", x = gx, y = cy, z = gz, say = "I'm swamped! Three parcels, three doors downtown." },
 			steps = {
-				(function()
+				(function(): Step
 					local x, z = corner(3, 2, -24, 30)
 					return { x = x, y = cy, z = z, text = "Parcel one: the green tower on 3rd." }
 				end)(),
-				(function()
+				(function(): Step
 					local x, z = corner(4, 4, 30, -24)
 					return { x = x, y = cy, z = z, text = "Parcel two: deep downtown, by the tallest towers." }
 				end)(),
-				(function()
+				(function(): Step
 					local x, z = corner(2, 4, -24, -30)
 					return { x = x, y = cy, z = z, text = "Last parcel: the corner shop on 2nd." }
 				end)(),
@@ -278,6 +286,34 @@ local function build(): { Quest }
 			title = "Night Owl",
 		})
 	end
+	-- Secret: Under Meridian (shared/Sewer). A squeaking drain in the city's square, three valves
+	-- deep in the maze under it, then Rat Joe's vault, opened by beating him in his cistern.
+	do
+		local g = Sewer.GRATE
+		local deep = { Sewer.FLOOR - 4, Sewer.FLOOR + 14 }
+		local steps = {
+			{ x = g.x, y = g.y, z = g.z, band = { g.y - 4, g.y + 30 }, text = "A rusty drain in the square, squeaking and dripping. Climb down: three old valves hold the water back somewhere below." },
+		}
+		local names = { "I", "II", "III" }
+		local after = {
+			"Valve I turns with a groan and water gurgles away. Find valve II.",
+			"Valve II gives. One more: valve III.",
+			"Valve III! Joe's Cistern drains. Take the lift in the maze's heart down to face Rat Joe.",
+		}
+		for k, v in Sewer.valves() do
+			table.insert(steps, { x = v.x, y = v.y, z = v.z, band = deep, text = after[k], valve = names[k] })
+		end
+		local vault = Sewer.VAULT
+		table.insert(steps, { x = vault.x, y = vault.y, z = vault.z, band = { vault.y - 4, vault.y + 20 }, text = "Rat Joe's hoard! Coins, gems and his crown are yours." })
+		table.insert(quests, {
+			id = "sewer",
+			name = "Down the Drain",
+			secret = true,
+			steps = steps,
+			finish = "Secret Side Quest found!",
+			title = "Sewer King",
+		})
+	end
 	return quests
 end
 
@@ -299,11 +335,23 @@ local function near(x: number, z: number, px: number, pz: number): boolean
 	return (x - px) ^ 2 + (z - pz) ^ 2 <= SideQuests.REACH * SideQuests.REACH
 end
 
--- One move: a player at (x, z) with progress (quest id -> step: 0 not begun, 1..n reaching step n,
+-- Whether a player at (px, py, pz) is at step s (py: their middle's height; a step with a band
+-- needs it, so the spot under the street can't be reached from the street over it, or back).
+local function at(s: Step, px: number, pz: number, py: number?): boolean
+	if s.band then
+		if py == nil or py < s.band[1] or py > s.band[2] then
+			return false
+		end
+	end
+	return near(s.x, s.z, px, pz)
+end
+SideQuests.at = at
+
+-- One move: a player at (x, z) (their middle at height y) with progress (quest id -> step: 0 not begun, 1..n reaching step n,
 -- n + 1 heading back to the giver, DONE finished). Returns what changed: a list of
 -- { id, step (the new step), event ("start" | "step" | "back" | "finish") }. Doesn't change progress.
 export type Change = { id: string, step: number, event: string }
-function SideQuests.move(progress: { [string]: number }, x: number, z: number): { Change }
+function SideQuests.move(progress: { [string]: number }, x: number, z: number, y: number?): { Change }
 	local out: { Change } = {}
 	for _, q in SideQuests.LIST do
 		local step = progress[q.id] or 0
@@ -314,13 +362,13 @@ function SideQuests.move(progress: { [string]: number }, x: number, z: number): 
 		if step == 0 then
 			if q.giver and near(q.giver.x, q.giver.z, x, z) then
 				table.insert(out, { id = q.id, step = 1, event = "start" })
-			elseif not q.giver and near(q.steps[1].x, q.steps[1].z, x, z) then
+			elseif not q.giver and at(q.steps[1], x, z, y) then
 				-- A secret one starts at its first clue, already reached.
 				table.insert(out, { id = q.id, step = if n == 1 then SideQuests.DONE else 2, event = if n == 1 then "finish" else "step" })
 			end
 		elseif step <= n then
 			local s = q.steps[step]
-			if near(s.x, s.z, x, z) then
+			if at(s, x, z, y) then
 				if step < n then
 					table.insert(out, { id = q.id, step = step + 1, event = "step" })
 				elseif q.giver then

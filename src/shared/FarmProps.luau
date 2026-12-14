@@ -1546,6 +1546,23 @@ function FarmProps.pieces(kind: string, seed: number, season: string?): { Piece 
 	return out
 end
 
+-- The animals in a farmstead's yard (FarmProps.pieces places them), as client/PlaceSounds hears
+-- them: { kind, u, v } in the yard's frame. Hens in the coop's run, pigs in their pen, the dairy's
+-- cows and the windmill farm's sheep.
+function FarmProps.voices(kind: string, seed: number): { { kind: string, u: number, v: number } }
+	local flip = if hash(seed, 50) < 0.5 then 1 else -1
+	local out = { { kind = "hen", u = 64 * flip - 2, v = 44 - 8.5 } }
+	if kind == "windmill" then
+		table.insert(out, { kind = "sheep", u = -61 * flip, v = 43 })
+	elseif kind == "dairy" then
+		table.insert(out, { kind = "cow", u = 17 * flip, v = -40 })
+		table.insert(out, { kind = "pig", u = -56 * flip, v = -30 })
+	elseif kind ~= "orchard" and kind ~= "hay" then
+		table.insert(out, { kind = "pig", u = 28 * flip, v = -40 })
+	end
+	return out
+end
+
 -- The crops standing in the row fields' green stripes (Landscape.field "rows"), close round the
 -- player: in summer tall maize with its golden tassels, in autumn ripe wheat, in spring young
 -- shoots, in winter nothing (snow). One cell of CROP_CELL studs: each stripe in it is laid in

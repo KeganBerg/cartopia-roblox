@@ -1,0 +1,299 @@
+--!nocheck
+-- Tests for shared/MetroEdge, Meridian City's outskirts past the world's edge: its ground meets the
+-- world's and the city's, stays under the highway's deck, and its houses, shops and trees stand
+-- clear of each other, the street and the highway, on level ground.
+
+local Landscape = require("../src/shared/Landscape")
+local Metro = require("../src/shared/Metro")
+local MetroEdge = require("../src/shared/MetroEdge")
+local Catalog = require("../src/shared/Models/Catalog")
+
+local function footprint(m)
+	local x0, x1, z0, z1, top = math.huge, -math.huge, math.huge, -math.huge, -math.huge
+	for _, p in m do
+		if type(p) == "table" and type(p[2]) == "number" then
+			local r = math.max(p[9], p[11]) / 2
+			x0, x1 = math.min(x0, p[2] - r), math.max(x1, p[2] + r)
+			z0, z1 = math.min(z0, p[4] - r), math.max(z1, p[4] + r)
+			top = math.max(top, p[3] + p[10] / 2)
+		end
+	end
+	return { x0, x1, z0, z1, top }
+end
+
+return function(test)
+	test("metroedge: footprints match the models", function()
+		for kind, k in MetroEdge.KINDS do
+			local m = Catalog.MODELS and Catalog.MODELS[`{kind}@1`] or Catalog[`{kind}@1`]
+			assert(m, `no model {kind}@1`)
+			local f = footprint(m)
+			for i = 1, 5 do
+				assert(math.abs(f[i] - k[i]) < 0.2, `{kind} footprint {i}: {k[i]} vs the model's {f[i]}`)
+			end
+		end
+	end)
+
+	test("metroedge: ground meets the world's edge, the city and the rim", function()
+		for k = 0, 120 do
+			-- Along the world's edge, round the corner the highway leaves by.
+			local t = (k / 120 - 0.5) * 2 * 2600
+			local x, z = -Landscape.REACH - 0.5, -Landscape.REACH + math.abs(t)
+			if t > 0 then
+				x, z = z, x
+			end
+			if MetroEdge.inside(x, z) then
+				local h = MetroEdge.sample(x, z).h
+				assert(math.abs(h - MetroEdge.EDGE_Y) < 0.5, `edge at {x},{z} is {h}`)
+			end
+		end
+		local B = MetroEdge.BOX
+		for k = 0, 40 do
+			local u = B.u0 + (B.u1 - B.u0) * k / 40
+			for _, v in { B.v1 + 2, B.v1 + MetroEdge.OUT - 2 } do
+				local x, z = Metro.toWorld(u, v)
+				local h = MetroEdge.sample(x, z).h
+				if v < B.v1 + 10 then
+					assert(math.abs(h - MetroEdge.Y) < 0.6, `beside the city at {u},{v}: {h}`)
+				else
+					assert(math.abs(h - MetroEdge.RIM_Y) < 1, `rim at {u},{v}: {h}`)
+				end
+			end
+		end
+	end)
+
+	test("metroedge: the ground stays under the highway's deck, and meets its open sides", function()
+		local v = Metro.HIGHWAY_FROM
+		while v < Metro.V0 - Metro.EDGE do
+			-- (Past EXIT_FROM its sides are open: the ground beside it comes up to its edge, from a
+			-- little before, outside the suburbs' wall.)
+			local reach = if v < Metro.EXIT_FROM - 30 then Metro.HIGHWAY_HALF + 6 else Metro.HIGHWAY_HALF - 0.5
+			for u = -reach, reach, 0.5 do
+				local x, z = Metro.toWorld(u, v)
+				if MetroEdge.inside(x, z) then
+					local h = MetroEdge.sample(x, z).h
+					local top = Metro.highwayY(v)
+					assert(h < top - 1, `ground {h} at {u},{v} pokes up to the deck ({top})`)
+				end
+			end
+			if v > Metro.EXIT_FROM then
+				for _, u in { -Metro.HIGHWAY_HALF - 1, Metro.HIGHWAY_HALF + 1, -Metro.HIGHWAY_HALF - 6, Metro.HIGHWAY_HALF + 6 } do
+					local h = MetroEdge.sample(Metro.toWorld(u, v)).h
+					local top = Metro.highwayY(v)
+					assert(h < top and h > top - 0.6, `slip road at {u},{v}: ground {h}, deck {top}`)
+				end
+			end
+			v += 10
+		end
+	end)
+
+	test("metroedge: drivable: gates, slip roads and the suburb street join up, gently", function()
+		local B = MetroEdge.BOX
+		local S = MetroEdge.STREET
+		-- Every gate's street runs from the city's ground to the suburb street, on asphalt.
+		for _, g in MetroEdge.GATES do
+			for out = 1, S, 4 do
+				local u, v
+				if g.alongU then
+					u, v = g.at, if g.out < 0 then B.v0 - out else B.v1 + out
+				else
+					u, v = if g.out < 0 then B.u0 - out else B.u1 + out, g.at
+				end
+				local x, z = Metro.toWorld(u, v)
+				local s = MetroEdge.sample(x, z)
+				assert(s.road < 1, `gate street at {u},{v}: {s.road} off its middle`)
+				assert(math.abs(s.h - MetroEdge.Y) < 0.2, `gate street at {u},{v} at {s.h}`)
+				assert(MetroEdge.reachable(x, z), `gate street at {u},{v} not reachable`)
+			end
+		end
+		-- The suburb street round the city: asphalt all round, level, inside the wall; in front it
+		-- runs on into the highway's sides.
+		for k = 0, 400 do
+			local t = k / 400
+			local u = B.u0 + (B.u1 - B.u0) * t
+			for _, v in { B.v0 - S, B.v1 + S } do
+				if math.abs(u) > Metro.HIGHWAY_HALF + 0.5 then
+					local x, z = Metro.toWorld(u, v)
+					local s = MetroEdge.sample(x, z)
+					assert(s.road < 11, `suburb street at {u},{v}: {s.road}`)
+					assert(MetroEdge.reachable(x, z), `suburb street at {u},{v} not reachable`)
+					-- (Level, but for the slope up off the highway's sides.)
+					if math.abs(u) > 130 then
+						assert(math.abs(s.h - MetroEdge.Y) < 0.2, `suburb street at {u},{v} at {s.h}`)
+					end
+				end
+			end
+		end
+		-- Its slope anywhere it's driven, and the gentle climb off the highway: under 1 in 8.
+		for u = Metro.HIGHWAY_HALF + 0.5, 215, 2 do
+			for v = Metro.EXIT_FROM + 2, B.v0 - 2, 6 do
+				local x, z = Metro.toWorld(u, v)
+				if MetroEdge.reachable(x, z) then
+					local a = MetroEdge.sample(Metro.toWorld(u, v)).h
+					local b = MetroEdge.sample(Metro.toWorld(u + 2, v)).h
+					local c = MetroEdge.sample(Metro.toWorld(u, v + 2)).h
+					assert(math.abs(b - a) / 2 < 0.125 and math.abs(c - a) / 2 < 0.125, `steep at {u},{v}`)
+				end
+			end
+		end
+		-- No lamp stands in a street (gate streets included).
+		for _, q in MetroEdge.props() do
+			if q.name == "prop:lamp" then
+				local s = MetroEdge.sample(q.x, q.z)
+				assert(s.road > MetroEdge.STREET_HALF + 0.5, `lamp in the street at {q.x},{q.z}`)
+			end
+		end
+		-- The roadside stop is part of it, the city and the hills aren't.
+		assert(MetroEdge.roadside(Metro.toWorld(-100, 9100)) and MetroEdge.reachable(Metro.toWorld(-100, 9100)), "roadside stop")
+		assert(not MetroEdge.reachable(Metro.toWorld(0, 9100)), "the highway's deck is the highway")
+		assert(not MetroEdge.reachable(Metro.toWorld(0, 10000)), "the city")
+		assert(not MetroEdge.reachable(Metro.toWorld(B.u0 - MetroEdge.WALL - 10, 10000)), "the hills")
+		assert(not MetroEdge.reachable(Metro.toWorld(-100, Metro.EXIT_FROM - 20)), "before the exits")
+	end)
+
+	test("metroedge: walls and signs are pieces Roblox can make, and the wall rings the suburbs", function()
+		local fixed = MetroEdge.fixed("summer")
+		local walls = 0
+		for _, p in fixed do
+			assert(p.w <= 2048 and p.h <= 2048 and p.d <= 2048, `{p.n} too big`)
+			if p.n == "Edge" then
+				walls += 1
+				assert(p.hidden and p.solid, "the wall is hidden and solid")
+				-- Its middle stays out past the houses' back yards (or round the roadside stop).
+				local u, v = Metro.toCity(p.x, p.z)
+				local d = MetroEdge.boxDist(u, v)
+				assert(d > MetroEdge.WALL - 3 or (math.abs(u) <= MetroEdge.ROADSIDE_U + 1 and v < MetroEdge.BOX.v0), `wall piece at {u},{v}`)
+				-- And comes down well under the ground by the highway (no gap under it).
+				assert(p.y - p.h / 2 < -20, "the wall reaches down")
+			end
+		end
+		assert(walls > 50, `only {walls} wall pieces`)
+		-- Every house's and shop's corners and the yard trees stand inside the wall.
+		for i, l in MetroEdge.lots() do
+			for _, s in { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } } do
+				local au, av = l.fv, -l.fu
+				local a, b = s[1] * l.along, s[2] * l.deep
+				local u, v = l.u + au * a + l.fu * b, l.v + av * a + l.fv * b
+				assert(MetroEdge.reachable(Metro.toWorld(u, v)), `{l.kind} {i} reaches past the wall at {u},{v}`)
+			end
+		end
+	end)
+
+	test("metroedge: corner parks: real models inside the corners, clear of the street and the houses", function()
+		local parks = MetroEdge.parks()
+		assert(#parks == 4, "four parks")
+		local Catalog = require("../src/shared/Models/Catalog")
+		local lots = MetroEdge.lots()
+		local S = MetroEdge.STREET
+		for _, park in parks do
+			local big = 0
+			for _, it in park.items do
+				local m = Catalog.MODELS and Catalog.MODELS[it.name] or Catalog[it.name]
+				assert(m, `no model {it.name}`)
+				local f = footprint(m)
+				-- Its footprint's corners, turned as placed (yaw about y: model x, z into world).
+				local c, s = math.cos(it.yaw), math.sin(it.yaw)
+				for _, corner in { { f[1], f[3] }, { f[2], f[3] }, { f[2], f[4] }, { f[1], f[4] } } do
+					if it.name ~= "tree@1" then
+						local x = it.x + corner[1] * c + corner[2] * s
+						local z = it.z - corner[1] * s + corner[2] * c
+						local here = MetroEdge.sample(x, z)
+						assert(here.road > MetroEdge.WALK + 1, `{park.name} {it.name} on the street`)
+						local u, v = Metro.toCity(x, z)
+						assert(MetroEdge.boxDist(u, v) > 0, `{park.name} {it.name} in the city`)
+						assert(math.abs(here.h - it.y) < 0.3, `{park.name} {it.name} on a slope`)
+					end
+				end
+				for _, l in lots do
+					local d = math.sqrt((it.u - l.u) ^ 2 + (it.v - l.v) ^ 2)
+					assert(d > math.max(l.along, l.deep) + 8, `{park.name} {it.name} in {l.kind}'s lot`)
+				end
+				if it.name ~= "tree@1" and it.name ~= "bench@1" then
+					big += 1
+				end
+			end
+			assert(big >= 3, `{park.name}: only {big} models`)
+			-- Inside the street's corner, which is round: no further from the city's corner than its inner sidewalk.
+			local d = MetroEdge.boxDist(park.u, park.v)
+			assert(d < S - MetroEdge.WALK, `{park.name} out past the street`)
+		end
+	end)
+
+	test("metroedge: houses and shops stand clear, on level ground", function()
+		local lots = MetroEdge.lots()
+		assert(#lots > 300, `only {#lots} lots`)
+		local function corners(l, grow)
+			local au, av = l.fv, -l.fu
+			local out = {}
+			for _, s in { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } } do
+				local a, b = s[1] * (l.along + grow), s[2] * (l.deep + grow)
+				table.insert(out, { l.u + au * a + l.fu * b, l.v + av * a + l.fv * b })
+			end
+			return out
+		end
+		for i, l in lots do
+			local lo, hi = math.huge, -math.huge
+			for _, c in corners(l, 0) do
+				local x, z = Metro.toWorld(c[1], c[2])
+				assert(MetroEdge.inside(x, z), `{l.kind} {i} reaches out of the outskirts at {c[1]},{c[2]}`)
+				assert(math.max(math.abs(x), math.abs(z)) > Landscape.REACH + 100, `{l.kind} {i} by the world's edge`)
+				local s = MetroEdge.sample(x, z)
+				assert(s.road > MetroEdge.WALK + 1, `{l.kind} {i} on the street at {c[1]},{c[2]}`)
+				assert(math.abs(c[1]) > Metro.HIGHWAY_HALF + 60 or c[2] > Metro.V0, `{l.kind} {i} by the highway`)
+				lo, hi = math.min(lo, s.h), math.max(hi, s.h)
+			end
+			assert(hi - lo < 1.5, `{l.kind} {i} on a slope ({lo}..{hi})`)
+			assert(math.abs(l.y - lo) < 1.5, `{l.kind} {i} stands at {l.y}, ground {lo}`)
+		end
+		-- No two overlap (their footprints, as circles round their middles' long halves, checked
+		-- only when near: then as boxes along the same street).
+		for i = 1, #lots do
+			local a = lots[i]
+			for j = i + 1, #lots do
+				local b = lots[j]
+				local dist = math.sqrt((a.u - b.u) ^ 2 + (a.v - b.v) ^ 2)
+				local ra = math.sqrt(a.along ^ 2 + a.deep ^ 2)
+				local rb = math.sqrt(b.along ^ 2 + b.deep ^ 2)
+				if dist < ra + rb then
+					-- Separating axes: each one's along and front directions.
+					local apart = false
+					for _, ax in { { a.fu, a.fv }, { a.fv, -a.fu }, { b.fu, b.fv }, { b.fv, -b.fu } } do
+						local pa = { math.huge, -math.huge }
+						local pb = { math.huge, -math.huge }
+						for _, c in corners(a, 1) do
+							local d = c[1] * ax[1] + c[2] * ax[2]
+							pa[1], pa[2] = math.min(pa[1], d), math.max(pa[2], d)
+						end
+						for _, c in corners(b, 1) do
+							local d = c[1] * ax[1] + c[2] * ax[2]
+							pb[1], pb[2] = math.min(pb[1], d), math.max(pb[2], d)
+						end
+						if pa[2] < pb[1] or pb[2] < pa[1] then
+							apart = true
+							break
+						end
+					end
+					assert(apart, `{a.kind} {i} and {b.kind} {j} overlap`)
+				end
+			end
+		end
+	end)
+
+	test("metroedge: trees off the street, the lots and the highway", function()
+		local trees = MetroEdge.trees("summer")
+		assert(#trees > 500, `only {#trees} trees`)
+		local lots = MetroEdge.lots()
+		for i, t in trees do
+			local x, z, scale = t[1], t[2], t[5]
+			assert(MetroEdge.inside(x, z), `tree {i} outside the outskirts`)
+			local s = MetroEdge.sample(x, z)
+			local crown = Landscape.CROWN * scale
+			assert(s.road > MetroEdge.WALK + crown, `tree {i} over the street`)
+			local u, v = Metro.toCity(x, z)
+			assert(math.abs(u) > Metro.HIGHWAY_HALF + crown + 20 or v > Metro.V0, `tree {i} over the highway`)
+			for _, l in lots do
+				local d = math.sqrt((u - l.u) ^ 2 + (v - l.v) ^ 2)
+				assert(d > math.max(l.along, l.deep) + 4, `tree {i} in {l.kind}'s lot`)
+			end
+		end
+	end)
+end

@@ -1,17 +1,100 @@
---!nocheck
--- Slow check (a few minutes with -O2): recomputes every referee floor in Luau and compares it with the
--- table generated from the web game. Run `luau -O2 tests/floors.luau` after changing Race physics.
-local Race = require("../src/shared/Game/race")
-local RaceFloors = require("../src/shared/RaceFloors")
-local bad = 0
-for pi = 1, Race.MAX_RACE_PI do
-	local got = Race.raceFloor(pi)
-	if got ~= RaceFloors[pi] then
-		bad += 1
-		print(`PI {pi}: table {RaceFloors[pi]}, computed {got}`)
+-- shared/Floors: the tall towers' floors over the lobbies, ridden to by lift (client/Lifts).
+return function(test)
+	local Floors = require("../src/shared/Floors")
+	local Metro = require("../src/shared/Metro")
+	local Downtown = require("../src/shared/Downtown")
+	local Landscape = require("../src/shared/Landscape")
+
+	local function towers()
+		local all = Metro.lobbies()
+		for _, t in Downtown.lobbies(Landscape) do
+			table.insert(all, t)
+		end
+		return all
 	end
-end
-print(`{Race.MAX_RACE_PI - bad} of {Race.MAX_RACE_PI} floors match`)
-if bad > 0 then
-	error("floors differ", 0)
+
+	test("floors: every lobby has a tower with floors and a roof, inside its walls", function()
+		local all = towers()
+		assert(#all >= 100, `only {#all} towers with lobbies`)
+		local kinds = {}
+		local total = 0
+		for _, t in all do
+			assert(t.top > t.base + 40, "a lobby under a short tower")
+			local list = Floors.plan(t, t.unit.seed)
+			assert(#list >= 2, `a tower with only {#list} floors`)
+			total += #list
+			assert(list[#list].kind == "roof" and list[#list].y == t.top, "no roof on top")
+			local last = -math.huge
+			for _, f in list do
+				kinds[f.kind] = true
+				assert(f.y > last, "floors out of order")
+				last = f.y
+				assert(f.y >= t.base and f.y <= t.top, "a floor outside its tower")
+				if f.kind ~= "roof" then
+					assert(f.y + Floors.H <= t.top, "a floor through the roof")
+				end
+				-- Inside a segment's footprint, clear of its faces.
+				local inside = false
+				for _, s in t.segs do
+					local inset = if f.kind == "roof" then 1 else Floors.INSET
+					if f.y >= s[1] - 0.01 and f.y <= s[2] + 0.01 and f.W <= s[5] - 2 * inset + 0.01 and f.D <= s[6] - 2 * inset + 0.01 then
+						inside = true
+					end
+				end
+				assert(inside, `floor {f.label} pokes out of its tower`)
+			end
+		end
+		for kind in Floors.KINDS do
+			assert(kinds[kind], `no {kind} floor anywhere`)
+		end
+		assert(total / #all >= 8, `only {total / #all} floors a tower on average`)
+	end)
+
+	test("floors: each floor furnished, inside its room, the way out of the lift clear", function()
+		for kind in Floors.KINDS do
+			for _, size in { { 50, 50 }, { 64, 52 }, { 140, 140 } } do
+				local f = { label = "9", name = "x", kind = kind, y = 0, x = 0, z = 0, yaw = 0, W = size[1], D = size[2], seed = 4242 }
+				local pieces = Floors.room(f)
+				assert(#pieces < 900, `{kind} {size[1]}x{size[2]}: {#pieces} pieces`)
+				local calls = 0
+				for _, p in pieces do
+					assert(p.w > 0 and p.h > 0 and p.d > 0, `{kind}: {p.n} has no size`)
+					assert(math.abs(p.u) <= f.W / 2 + 0.05 and math.abs(p.v) <= f.D / 2 + 0.05, `{kind}: {p.n} outside the floor`)
+					if p.n == "LiftCall" then
+						calls += 1
+					end
+					-- Nothing solid where you step out of the lift (in front of the doors).
+					if p.solid and p.n ~= "Floor" and p.n ~= "Core" then
+						local hw, hd = p.w / 2, p.d / 2
+						if p.ry or p.rz then
+							hw, hd = math.max(p.w, p.h, p.d) / 2, math.max(p.w, p.h, p.d) / 2
+						end
+						local a, b = Floors.SPAWN[1], Floors.SPAWN[2]
+						assert(not (math.abs(p.u - a) < hw + 2 and math.abs(p.v - b) < hd + 3), `{kind}: {p.n} blocks the lift`)
+					end
+				end
+				assert(calls == 1, "no lift call panel")
+				if kind ~= "roof" then
+					assert(#pieces > (if size[1] >= 60 then 95 else 80), `{kind} {size[1]}x{size[2]} has only {#pieces} pieces`)
+				end
+			end
+		end
+	end)
+
+	test("floors: no two neighbouring towers' plans are the same", function()
+		local all = towers()
+		local seen, same = {}, 0
+		for _, t in all do
+			local key = {}
+			for _, f in Floors.plan(t, t.unit.seed) do
+				table.insert(key, f.kind)
+			end
+			local k = table.concat(key, ",")
+			if seen[k] then
+				same += 1
+			end
+			seen[k] = true
+		end
+		assert(same < #all / 10, `{same} towers share a plan`)
+	end)
 end

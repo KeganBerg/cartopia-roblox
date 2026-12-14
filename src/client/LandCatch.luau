@@ -21,6 +21,8 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Land = require(Shared:WaitForChild("Landscape")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
+local Sewer = require(Shared:WaitForChild("Sewer")) :: any
+local MetroEdge = require(Shared:WaitForChild("MetroEdge")) :: any
 
 local LandCatch = {}
 
@@ -59,11 +61,13 @@ function LandCatch.start()
 	-- Holds the character up at (x, ground g, z) if nothing solid is under it down to under g.
 	local function holdUp(character: Model, x: number, feet: number, z: number)
 		local m = math.max(math.abs(x), math.abs(z))
-		if m < Land.INNER or m > Land.REACH or Land.underBridge(x, z) or Metro.inside(x, z) then
+		-- (Out in Meridian's suburbs, past the world's edge, their ground: shared/MetroEdge.)
+		local suburbs = m > Land.REACH and MetroEdge.reachable(x, z)
+		if not suburbs and (m < Land.INNER or m > Land.REACH or Land.underBridge(x, z) or Metro.inside(x, z)) then
 			park()
 			return
 		end
-		local g = Land.sample(x, z).h
+		local g = if suburbs then MetroEdge.sample(x, z).h else Land.sample(x, z).h
 		if feet > g + 25 or feet < g - 1.5 then
 			-- High in the air (it'll come down onto the floor if it's still needed), or already
 			-- under the ground (the catch below stands it back up).
@@ -111,12 +115,21 @@ function LandCatch.start()
 		end
 		local p = root.Position
 		local feet = p.Y - root.Size.Y / 2 - humanoid.HipHeight
+		-- Down in the sewer under Meridian's square (shared/Sewer) is meant to be below the street.
+		if Sewer.inside(p.X, feet, p.Z) then
+			return
+		end
 		local down, g = Land.fallen(p.X, feet, p.Z)
 		-- Out in Meridian City (shared/Metro) or on its highway: back onto the nearest street.
 		local cityDown, cy, cx, cz = Metro.fallen(p.X, feet, p.Z)
 		if cityDown then
 			down, g = true, cy
 			p = Vector3.new(cx, p.Y, cz)
+		end
+		-- In its suburbs: back onto their ground, here.
+		local edgeDown, ey = MetroEdge.fallen(p.X, feet, p.Z)
+		if edgeDown then
+			down, g = true, ey
 		end
 		if down then
 			local top = g

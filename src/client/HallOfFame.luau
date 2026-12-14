@@ -1,9 +1,10 @@
 --!strict
--- The Hall of Fame (Rate My Town, server/Ratings): a plaza in one corner of the hub's square where
--- last week's three best-rated towns stand on a podium, each with its owner's car on show turning
--- on a plinth and a board with the town's name, owner and stars. The server keeps the winners in
--- the Cartopia folder's HallOfFame attribute (JSON: { week, towns = { id, name, town, level, car,
--- avg, n, place } }); the plaza redraws when it changes. Empty plinths invite players to rate towns.
+-- The Hall of Fame (Top Towns, server/Ratings): a plaza in one corner of the hub's square where
+-- last week's three best towns (most Town Points gained) stand on a podium, each with its owner's
+-- car on show turning on a plinth and a board with the town's name, owner and points. The server
+-- keeps the winners in the Cartopia folder's HallOfFame attribute (JSON: { week, towns = { id,
+-- name, town, level, car, points, place } }); the plaza redraws when it changes. Empty plinths
+-- invite players to grow their towns.
 --
 -- Drawn on each client (it needs the shared car meshes, Builder.useLibrary), in the corner whose
 -- trees WorldLife leaves out (HallOfFame.CORNER).
@@ -52,6 +53,17 @@ local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, c
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Parent = parent
 	return p
+end
+
+-- 12480 -> "12,480".
+local function commas(n: number): string
+	local s = tostring(n)
+	local out = s
+	repeat
+		local k
+		out, k = string.gsub(out, "^(-?%d+)(%d%d%d)", "%1,%2")
+	until k == 0
+	return out
 end
 
 local function label(parent: Instance, props: { [string]: any }): TextLabel
@@ -120,7 +132,7 @@ function HallOfFame.attach(top: number): Model
 	backBoard.BorderSizePixel = 0
 	backBoard.Parent = backGui
 	label(backBoard, { Text = "🏆 HALL OF FAME", Size = UDim2.new(1, -20, 0.62, 0), Position = UDim2.new(0, 10, 0.06, 0), TextColor3 = Color3.fromHex("#ffe082") })
-	label(backBoard, { Text = "Top rated towns this week", Size = UDim2.new(1, -40, 0.24, 0), Position = UDim2.new(0, 20, 0.7, 0) })
+	label(backBoard, { Text = "Last week's top towns", Size = UDim2.new(1, -40, 0.24, 0), Position = UDim2.new(0, 20, 0.7, 0) })
 	local signGui = Instance.new("SurfaceGui")
 	signGui.Face = Enum.NormalId.Back
 	signGui.CanvasSize = Vector2.new(430, 110)
@@ -260,7 +272,7 @@ function HallOfFame.attach(top: number): Model
 			spot.id = if t then t.id else nil
 			if not t then
 				spot.title.Text = `{STEPS[i].medal} Your town?`
-				spot.line.Text = "Rate towns to get here!"
+				spot.line.Text = "Grow your town to get here!"
 				spot.pic.Image = ""
 				-- No face yet: the words take the whole card rather than sit by an empty circle.
 				spot.pic.Visible = false
@@ -274,7 +286,7 @@ function HallOfFame.attach(top: number): Model
 			end
 			filled += 1
 			spot.title.Text = `{STEPS[i].medal} {t.town}`
-			spot.line.Text = `{t.name}   ⭐ {string.format("%.1f", tonumber(t.avg) or 0)} ({t.n})`
+			spot.line.Text = `{t.name}   {commas(math.floor(tonumber(t.points) or 0))} pts`
 			spot.pic.Image = `rbxthumb://type=AvatarHeadShot&id={t.id}&w=150&h=150`
 			spot.pic.Visible = true
 			spot.title.Position = UDim2.fromScale(0.32, 0.08)
@@ -306,7 +318,7 @@ function HallOfFame.attach(top: number): Model
 				end
 			end
 		end
-		sub.Text = if filled > 0 then "Last week's best-rated towns. Rate towns to get here!" else "Visit towns and rate them! Top 3 go up every Monday"
+		sub.Text = if filled > 0 then "Grow your town to get here!" else "Top 3 towns go up every Monday"
 	end
 
 	-- Shrink it all toward the middle (parts, and the boards' heights over the plinths).

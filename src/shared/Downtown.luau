@@ -15,6 +15,9 @@ local env = (getfenv(1) :: any)
 local Storefront = if env.game
 	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Storefront")) :: any
 	else (require :: any)("./Storefront")
+local StreetKit = if env.game
+	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("StreetKit")) :: any
+	else (require :: any)("./StreetKit")
 local Facades = if env.game
 	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Facades")) :: any
 	else (require :: any)("./Facades")
@@ -40,11 +43,28 @@ Downtown.FLOOR = FLOOR
 -- Towers this tall get a lobby (lifts, desk, seats) in the middle unit of their first street side.
 local LOBBY_FROM = 140
 local SIDEWALK = 24 -- from a street's middle line to the edge of the lots
+local DISTRICT = "old" -- its shops' lean (shared/Storefront.DISTRICTS)
 local KERB = 14 -- from a street's middle line to its kerb (Landscape.ROAD_HALF)
 
 local function darker(hex: string, k: number): string
 	local r, g, b = tonumber(string.sub(hex, 2, 3), 16) :: number, tonumber(string.sub(hex, 4, 5), 16) :: number, tonumber(string.sub(hex, 6, 7), 16) :: number
 	return string.format("#%02x%02x%02x", math.floor(r * k), math.floor(g * k), math.floor(b * k))
+end
+
+-- A tower's tiers over its street floor: { y0, height, w, d } each (in its spot's frame), one or
+-- two, the second narrower.
+local function tiers(w: number, d: number, h: number, seed: number): { { number } }
+	local base = FLOOR + Storefront.HEIGHT
+	local n = if h > 140 and hash(seed, 3) < 0.7 then 2 else 1
+	local out = {}
+	local y, tw, td = base, w, d
+	for k = 1, n do
+		local th = if n == 2 and k == 1 then (h - base) * 0.62 else h - y
+		table.insert(out, { y, th, tw, td })
+		y += th
+		tw, td = tw * 0.72, td * 0.72
+	end
+	return out
 end
 
 -- One building w by d, h tall, in its own frame (street level y = 0).
@@ -54,16 +74,17 @@ local function building(w: number, d: number, h: number, seed: number, winter: b
 	local wall = WALLS[1 + math.floor(hash(seed, 1) * #WALLS)]
 	-- The street floor: walk-in shops on its street sides (shared/Storefront), the shops' floor a
 	-- little over the street (its top is SINK up this frame).
-	local lot = { w = w, d = d, seed = seed, faces = faces, lobby = h > LOBBY_FROM }
+	-- (Highvale's a country town's main street: its shops lean to Old Town's fronts and trades.)
+	local lot = { w = w, d = d, seed = seed, faces = faces, lobby = h > LOBBY_FROM, district = DISTRICT }
 	Storefront.floor(out, lot, FLOOR, darker(wall, 0.86), darker(wall, 0.7))
 	local base = FLOOR + Storefront.HEIGHT
 	-- The tower: windows all over (client/Farmland puts the window picture on "win" pieces), in one
 	-- or two tiers, a cornice on each, plant on the roof.
-	local tiers = if h > 140 and hash(seed, 3) < 0.7 then 2 else 1
+	local list = tiers(w, d, h, seed)
 	local y = base
 	local tw, td = w, d
-	for k = 1, tiers do
-		local th = if tiers == 2 and k == 1 then (h - base) * 0.62 else h - y
+	for k, tier in list do
+		local th = tier[2]
 		table.insert(out, { n = "Tower", s = "Block", u = 0, y = y + th / 2, v = 0, w = tw, h = th, d = td, c = wall, lod = "both", solid = true, win = true, shadow = true, seed = seed })
 		table.insert(out, { n = "Cornice", s = "Block", u = 0, y = y + th - 1.5, v = 0, w = tw + 3, h = 3, d = td + 3, c = if winter then "#eef2f5" else darker(wall, 0.78), lod = "both" })
 		-- Corner piers and a ledge every few floors, so the walls read as stone and steel.
@@ -164,7 +185,11 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 			-- (Which way the street is from here: a lamp's arm and a parked car face it.)
 			local toStreet = if side == 1 then 0 elseif side == 2 then math.pi elseif side == 3 then HALF_PI else -HALF_PI
 			if k % 2 == 1 then
-				prop("prop:lamp", u, v, toStreet)
+				-- Cast-iron lanterns with the town's banner (shared/StreetKit), on the sidewalk's top,
+				-- on every other lamp slot (the slots between stay clear: cars park only between them).
+				if k % 4 == 1 then
+					StreetKit.lamp(out, StreetKit.LOOKS.highvale, u, v, 0.6, toStreet, winter, seed * 16 + side * 4 + k, true)
+				end
 				if not park and hash(seed * 4 + side, k + 20) < 0.4 then
 					prop("prop:bin", u + (if side >= 3 then 0 else 3.2), v + (if side <= 2 then 0 else 3.2), toStreet)
 				end
@@ -176,7 +201,8 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 				prop("car", cu, cv, if side == 1 then HALF_PI elseif side == 2 then -HALF_PI elseif side == 3 then math.pi else 0, { seed = seed * 100 + side * 30 + k })
 				prop("prop:meter", u, v, toStreet)
 			elseif not park and hash(seed * 4 + side, k + 90) < 0.65 then
-				table.insert(out, { n = "TreePit", s = "Block", u = u, y = 0.62, v = v, w = 4.4, h = 0.12, d = 4.4, c = if winter then "#e8eef2" else "#5d4037", m = if winter then "Snow" else "Ground", lod = "near" })
+				-- A steel grate round its foot (a white snow square in winter looked stuck on).
+				table.insert(out, { n = "TreeGrate", s = "Block", u = u, y = 0.62, v = v, w = 4.4, h = 0.12, d = 4.4, c = if winter then "#8d9399" else "#3d4044", m = "DiamondPlate", lod = "near" })
 				prop(if hash(seed, k * 7 + side) < 0.25 then "pine@1" else "tree@1", u, v, hash(seed + side, k) * math.pi * 2, { scale = 0.9 + 0.35 * hash(seed + k, side), reach = 700 })
 			elseif not park then
 				local r = hash(seed * 4 + side, k + 130)
@@ -331,7 +357,7 @@ local function layout(Landscape: any): { DBlock }
 						table.insert(faces, f)
 					end
 				end
-				table.insert(block.lots, { x = cx + l[1], z = cz + l[2], w = l[3], d = l[4], h = h, seed = s, faces = faces, lobby = h > LOBBY_FROM })
+				table.insert(block.lots, { x = cx + l[1], z = cz + l[2], w = l[3], d = l[4], h = h, seed = s, faces = faces, lobby = h > LOBBY_FROM, district = DISTRICT })
 			end
 		end
 	end
@@ -392,6 +418,31 @@ function Downtown.inside(Landscape: any, x: number, z: number, margin: number?):
 	local lo, hi = math.min(lines[1], lines[#lines]), math.max(lines[1], lines[#lines])
 	local m = (margin or 0) + SIDEWALK
 	return x >= lo - m and x <= hi + m and z >= lo - m and z <= hi + m
+end
+
+-- The towers over Highvale's lobbies, for the lifts (client/Lifts): { unit (as Downtown.units
+-- gives it), yaw, base (world y of its first storey), top (its roof's), segs { y0, y1, x, z, w,
+-- d } (world, its tiers) }.
+function Downtown.lobbies(Landscape: any): { { [string]: any } }
+	local out = {}
+	local frame = Landscape.CITY_Y - 0.6
+	for _, b in layout(Landscape) do
+		for _, l in b.lots do
+			if not l.lobby then
+				continue
+			end
+			local segs = {}
+			for _, t in tiers(l.w, l.d, l.h, l.seed) do
+				table.insert(segs, { frame + t[1], frame + t[1] + t[2], l.x, l.z, t[3], t[4] })
+			end
+			for _, u in Storefront.world(l, l.x, l.z, 0, frame + FLOOR) do
+				if u.kind == "lobby" then
+					table.insert(out, { unit = u, yaw = 0, base = segs[1][1], top = segs[#segs][2], segs = segs })
+				end
+			end
+		end
+	end
+	return out
 end
 
 return Downtown

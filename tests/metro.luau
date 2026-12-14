@@ -181,6 +181,14 @@ return function(test)
 				assert(p.y > Metro.Y, `{p.name} sunk`)
 			end
 		end
+		-- (Old Town's and Market Street's lamps are shared/StreetKit's lanterns.)
+		for _, s in Metro.spots("summer") do
+			for _, p in s.pieces do
+				if p.n == "LanternGlass" then
+					lamps += 1
+				end
+			end
+		end
 		assert(cars > 500 and trees > 1000 and lamps > 1000, `{cars} cars, {trees} trees, {lamps} lamps`)
 	end)
 
