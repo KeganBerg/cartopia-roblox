@@ -550,8 +550,15 @@ function Gui.dump(screenGui, w: number, h: number, leanDump: boolean?)
 					local x, y = udim2(k.Position, box)
 					table.insert(kids, layout(k, rect(x - k.AnchorPoint.X * kw, y - k.AnchorPoint.Y * kh, kw, kh)))
 				end
-				-- A switched-off board (badges hidden in edit mode) is kept, hidden.
-				table.insert(out, { billboard = true, visible = b.Enabled, at = { at.X, at.Y, at.Z }, abs = { 0, 0, bw, bh }, bgT = 1, children = kids, z = 0, rot = 0 })
+				-- A switched-off board (badges hidden in edit mode) is kept, hidden; so is one further
+				-- from the camera than its MaxDistance, which Roblox doesn't draw.
+				local root = b
+				while root.Parent do
+					root = root.Parent
+				end
+				local cam = root:IsA("DataModel") and root:GetService("Workspace").CurrentCamera
+				local far = cam and b.MaxDistance > 0 and (at - cam.CFrame.Position).Magnitude > b.MaxDistance
+				table.insert(out, { billboard = true, visible = b.Enabled and not far, at = { at.X, at.Y, at.Z }, abs = { 0, 0, bw, bh }, bgT = 1, children = kids, z = 0, rot = 0 })
 			end
 		end
 	end

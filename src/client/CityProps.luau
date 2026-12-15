@@ -19,6 +19,7 @@ local MetroEdge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local Paint = require(Shared.Models:WaitForChild("Paint")) :: any
 local Catalog = require(Shared.Models:WaitForChild("Catalog")) :: any
+local PropHits = require(Shared:WaitForChild("PropHits")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
 local FadeIn = require(script.Parent:WaitForChild("FadeIn"))
 
@@ -42,11 +43,14 @@ local CAR_SCALE = 0.8 -- the size cars are driven at (server/Drive.SCALE)
 -- A street lamp's head after dark: the colour its glass glows (client/WindowLights lights it, as the
 -- city's lanterns, through the dusk). By day it keeps the model's own dim glass.
 local LAMP_NIGHT = "#ffd27a"
-local SOLID = { car = true, ["prop:lamp"] = true, ["prop:hydrant"] = true, ["prop:bikes"] = true, ["prop:news"] = true, ["prop:planter"] = true, ["prop:meter"] = true }
+-- What a player bumps into and a car stops at: a parked car's own parts (client/Crashes shoves it
+-- by them), and for every other kind the plain invisible shapes fitted to it (shared/PropHits),
+-- never its meshes (a mesh collides as its whole box: the lamp's curved pole stood an invisible
+-- wall out over the kerb).
 
 -- box: a solid box cars stop at, { x, z, width, depth, top } in the model's frame (the suburbs'
 -- houses and shops, shared/MetroEdge: their meshes aren't solid).
-type Prop = { name: string, x: number, y: number, z: number, yaw: number, seed: number, scale: number, reach: number, box: { number }?, at: Vector3, model: Model?, parts: number? }
+type Prop = { name: string, x: number, y: number, z: number, yaw: number, seed: number, scale: number, reach: number, box: { number }?, paint: { [string]: string }?, at: Vector3, model: Model?, parts: number? }
 
 -- The everyday cars the roads' traffic uses (client/WorldLife's pool).
 local function carPool(): { any }
@@ -102,6 +106,15 @@ local function build(p: Prop, pool: { any }): Model?
 				m:ScaleTo(CAR_SCALE)
 			end
 		end
+	elseif string.match(p.name, "^%a+@%d+$") and not Catalog.MODELS[p.name] then
+		-- A suburb home in an upgraded design: the server's copy (ModelLibrary.Suburbs), once there.
+		local lib = ReplicatedStorage:FindFirstChild("ModelLibrary")
+		local suburbs = lib and lib:FindFirstChild("Suburbs")
+		local copy = suburbs and suburbs:FindFirstChild(p.name)
+		if not copy then
+			return nil
+		end
+		m = copy:Clone() :: Model
 	else
 		if not Builder.complete(p.name) then
 			return nil
@@ -131,9 +144,15 @@ local function build(p: Prop, pool: { any }): Model?
 		m:Destroy()
 		return nil
 	end
-	local solid = SOLID[p.name] == true
+	local solid = p.name == "car"
+	local paint = p.paint
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") then
+			-- (A suburb home's own colours: MetroEdge.paintOf.)
+			local to = paint and paint["#" .. string.lower(d.Color:ToHex())]
+			if to then
+				d.Color = Color3.fromHex(to)
+			end
 			d.Anchored = true
 			d.CanTouch = false
 			d.CanCollide = solid
@@ -147,6 +166,29 @@ local function build(p: Prop, pool: { any }): Model?
 		end
 	end
 	m:PivotTo(CFrame.new(p.x, p.y, p.z) * CFrame.Angles(0, p.yaw, 0))
+	local shapes = PropHits.shapes(p.name, p.scale)
+	if shapes then
+		local at = m:GetPivot()
+		for _, h in shapes do
+			local hit = Instance.new("Part")
+			hit.Name = "Hit"
+			hit.Anchored = true
+			hit.Transparency = 1
+			hit.CanCollide = true
+			hit.CanTouch = false
+			hit.CastShadow = false
+			if h.round then
+				-- (A cylinder lies along its X: stood up.)
+				hit.Shape = Enum.PartType.Cylinder
+				hit.Size = Vector3.new(h.size[2], h.size[1], h.size[3])
+				hit.CFrame = at * CFrame.new(h.at[1], h.at[2], h.at[3]) * CFrame.Angles(0, 0, math.pi / 2)
+			else
+				hit.Size = Vector3.new(h.size[1], h.size[2], h.size[3])
+				hit.CFrame = at * CFrame.new(h.at[1], h.at[2], h.at[3])
+			end
+			hit.Parent = m
+		end
+	end
 	if p.name == "car" then
 		-- Hit, it's shoved like any car and stays where it stops (client/Crashes).
 		m:SetAttribute("Parked", true)

@@ -294,9 +294,9 @@ end
 
 export type Exit = { i: number, j: number, x: number, y: number, z: number, ry: number, top: { x: number, y: number, z: number } }
 -- The ladders out: the foot of each (on its dead end's end wall) and the manhole on the street
--- above it: on the nearest street's sidewalk (the city's side of an edge street), 17.5 studs out
--- from its middle (on the brick strip, between the kerb and the street furniture), half way
--- between two of its furniture spots.
+-- above it: on the nearest street's sidewalk (the city's side of an edge street), 24 studs out
+-- from its middle (on the paving behind the street furniture: the brick strip by the kerb has the
+-- parking bays, shared/Metro.bays), half way between two of its furniture spots.
 function Sewer.exits(): { Exit }
 	local out = {}
 	for _, c in Sewer.maze().ladders do
@@ -316,12 +316,12 @@ function Sewer.exits(): { Exit }
 		end
 		if math.abs(su - u) < math.abs(sv - v) then
 			local side = if su <= Metro.U0 then 1 elseif su >= Metro.U1 then -1 elseif u < su then -1 else 1
-			tu = su + side * 17.5
+			tu = su + side * 24
 			local lo = Metro.V0 + math.floor((v - Metro.V0) / Metro.STEP) * Metro.STEP
 			tv = along(v, lo)
 		else
 			local side = if sv <= Metro.V0 then 1 elseif sv >= Metro.V1 then -1 elseif v < sv then -1 else 1
-			tv = sv + side * 17.5
+			tv = sv + side * 24
 			local lo = Metro.U0 + math.floor((u - Metro.U0) / Metro.STEP) * Metro.STEP
 			tu = along(u, lo)
 		end

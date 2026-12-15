@@ -134,6 +134,15 @@ local SPOTS = {
 	{ name = "highvale-street", at = Vector3.new(-5771, 15, -5875), look = Vector3.new(-5784, 15, -5770) },
 }
 
+-- SPOT="x,y,z,lookX,lookY,lookZ": one spot of your own (named "custom").
+if process.env.SPOT then
+	local n = {}
+	for v in string.gmatch(process.env.SPOT, "[^,]+") do
+		table.insert(n, tonumber(v))
+	end
+	table.insert(SPOTS, 1, { name = "custom", at = Vector3.new(n[1], n[2], n[3]), look = Vector3.new(n[4], n[5], n[6]) })
+end
+
 local function stand(s)
 	hrp.CFrame = CFrame.new(s.at.X, s.at.Y, s.at.Z)
 	hrp.Position = s.at
@@ -183,21 +192,30 @@ for _, name in MODULES do
 	end
 end
 Emu.frameTag = "?"
--- Tags set with Lune's own AddTag never reached the stubbed signals: hand them over now.
-for _, d in ws:GetDescendants() do
-	if d:IsA("BasePart") then
-		d.Position = d.CFrame.Position
-	end
-	local ok, has = pcall(function()
-		return d:HasTag("Facade")
-	end)
-	if ok and has then
-		local sig = tagSignals["addFacade"]
-		for _, fn in (sig and sig.fns) or {} do
-			fn(d)
+-- Tags set with Lune's own AddTag never reached the stubbed signals: hand them over now (and
+-- again as the run goes on, for towers built since, client/Farmland's up close).
+local handed = {}
+local function handOver()
+	for _, d in ws:GetDescendants() do
+		if handed[d] then
+			continue
+		end
+		if d:IsA("BasePart") then
+			d.Position = d.CFrame.Position
+		end
+		local ok, has = pcall(function()
+			return d:HasTag("Facade")
+		end)
+		if ok and has and not d:GetAttribute("CensusHanded") then
+			d:SetAttribute("CensusHanded", true)
+			local sig = tagSignals["addFacade"]
+			for _, fn in (sig and sig.fns) or {} do
+				fn(d)
+			end
 		end
 	end
 end
+handOver()
 
 local function count(root)
 	local r = { parts = 0, lights = 0, guis = 0, textures = 0, sounds = 0, shadow = 0 }
@@ -244,6 +262,9 @@ for _, s in SPOTS do
 			end
 		end
 		Emu.resumeWaits()
+		if k % 15 == 0 then
+			handOver()
+		end
 	end
 	local rows, total = {}, { parts = 0, lights = 0, guis = 0, textures = 0, sounds = 0, shadow = 0 }
 	for _, top in ws:GetChildren() do

@@ -74,7 +74,9 @@ return function(test)
 				worst = math.max(worst, n)
 			end
 		end
-		assert(worst < 2600, `{worst} detail parts round one crossing`)
+		-- (2,800 since every low-street shop got its own building, 2026-12-15: those replaced the
+		-- skyline's low blocks, so a street spot holds ~500 fewer parts in all on a phone.)
+		assert(worst < 2800, `{worst} detail parts round one crossing`)
 		for _, s in spots do
 			assert(s.yaw == Metro.YAW, "spot turned the city's way")
 			for _, p in s.pieces do
@@ -175,8 +177,12 @@ return function(test)
 				assert(p.y >= Metro.Y + 0.5, "a car in the garage's floor")
 			elseif p.name == "car" then
 				cars += 1
-				-- In the parking strip, clear of the traffic lane (5.5 from the middle) and the kerb.
-				assert(d >= 8.5 and d <= 13.5, `a parked car {d} from the street's middle`)
+				-- In a bay let into the sidewalk (Metro.bays): wholly off the road (its kerb 14 from the
+				-- middle, a car 5 wide) and clear of the bay's back kerb.
+				local off = Metro.STEP / 2 - Metro.BAY_CAR
+				assert(math.abs(d - off) < 0.01, `a parked car {d} from the street's middle`)
+				assert(d - 2.5 > Metro.KERB + 0.3, "a parked car sticks out into the road")
+				assert(d + 2.5 < Metro.STEP / 2 - Metro.BAY_IN - Metro.BAY_KERB - 0.3, "a parked car in the bay's kerb")
 				assert(math.abs(p.y - Metro.Y) < 0.01, "on the street")
 			else
 				if p.name == "tree@1" or p.name == "pine@1" then

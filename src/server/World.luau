@@ -45,6 +45,9 @@ local HubEvents = if roblox
 local TownLink = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TownLink")) :: any
 	else (require :: any)("../shared/TownLink")
+local RoadLook = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("RoadLook")) :: any
+	else (require :: any)("../shared/RoadLook")
 
 local World = {}
 
@@ -157,6 +160,10 @@ local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, c
 	p.CastShadow = false
 	-- Nothing in the game listens for touches, so Roblox needn't track them on the world's parts.
 	p.CanTouch = false
+	if name == "Road" then
+		-- Every road's asphalt looks the same, wherever one piece meets the next (shared/RoadLook).
+		RoadLook.paint(p)
+	end
 	p.Parent = parent
 	return p
 end
@@ -168,7 +175,7 @@ end
 -- plot's lawn (a flat colour read as bare dirt on the claim screen).
 function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> ())?, grass: Color3?, lawnTexture: ((BasePart) -> ())?): Folder
 	local lawnColor = grass or Color3.fromHex("#a9b552")
-	local ROAD = Color3.fromHex("#8a9097") -- TownView's asphalt, a shade darker for the long roads
+	local ROAD = Color3.fromHex(RoadLook.HEX) -- the towns' asphalt (shared/RoadLook)
 	local KERB_COLOR = Color3.fromHex("#d6d2c8")
 	local EDGE = Color3.fromHex("#f5f5f0")
 	local LINE = Color3.fromHex("#f2c94c")

@@ -213,8 +213,8 @@ do
 	local lots = {}
 	for _, l in MetroEdge.lots() do
 		-- (Its main walls, a little inside the real ones, and a low roof for a house.)
-		local c = MetroEdge.CORE[l.kind]
-		local roof = if l.shop then 0 else math.max(0, (MetroEdge.KINDS[l.kind][5] - c[5]) * 0.3)
+		local c = l.core
+		local roof = if l.shop then 0 else math.max(0, (l.top - c[5]) * 0.3)
 		table.insert(lots, string.format("[%.1f,%.1f,%.1f,%.4f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%d]", l.x, l.z, l.y, l.yaw, c[1], c[2], c[3] * 0.47, c[4] * 0.47, c[5] * 0.97, roof, if l.shop then 1 else 0))
 	end
 	local look = {}

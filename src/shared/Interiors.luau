@@ -18,6 +18,8 @@ Interiors.DEPTH = 30 -- from the glass to the back wall
 -- The shop window's lamps (Interiors.unit): this high, reaching this far (under the roof over the
 -- street floor at about 16).
 Interiors.FRONT_Y = 4.5
+-- The ceiling's light panels: a warm mid tone, so they glow without blooming white through the glass.
+local CEILING_GLOW = "#d8c49e"
 Interiors.FRONT_REACH = 11
 
 -- Every kind, its sign, awning colour, floor and walls.
@@ -1923,21 +1925,64 @@ local function clear(out: { Piece }, a: number, b: number, r: number): boolean
 	return true
 end
 
-function Interiors.unit(kind: string, W: number, seed: number): { Piece }
+-- ---- Each business its own ----------------------------------------------------------------------
+-- No two shops of a kind look the same inside (Kegan, 2026-12-15: "every business is unique"):
+-- each has its own name over the back wall (in its shopfront sign's lettering), its own wall paint
+-- and floor, often a feature wall in its own colour, and half of them are laid out the other way
+-- round (mirrored across the door).
+
+-- Paints a shop's walls lean towards, and its own colour (feature wall, name board, mat).
+local TINTS = { "#f4d6c6", "#d9e8d0", "#d6e2f0", "#f3e7c4", "#e7d7ef", "#cfe7e4", "#f1d3dc", "#e9e2d3" }
+local ACCENTS = { "#1f4d3a", "#7b1f1f", "#0d2a4a", "#3e2a5a", "#5a3a22", "#1d5b5e", "#6b2d3e", "#2f4858", "#8a5a14", "#33691e", "#4a148c", "#bf360c" }
+local FLOORS = { "#8d6e63", "#a1887f", "#d7ccc8", "#cfc8bd", "#e0e0e0", "#6d4c41", "#bcaaa4", "#90a4ae" }
+
+local function mix(a: string, b: string, t: number): string
+	local function ch(h: string, i: number): number
+		return tonumber(string.sub(h, i, i + 1), 16) :: number
+	end
+	local out = "#"
+	for _, i in { 2, 4, 6 } do
+		out ..= string.format("%02x", math.floor(ch(a, i) * (1 - t) + ch(b, i) * t + 0.5))
+	end
+	return out
+end
+
+-- A business's own look inside: { wall, floor, accent, feature (a feature back wall), mirror }.
+-- Kinds whose insides are a look of their own (the arcade's dark walls, the gallery's white cube,
+-- the lobby) keep their walls.
+local KEEP_WALLS = { games = true, vinyl = true, gallery = true, lobby = true }
+function Interiors.look(kind: string, seed: number): { [string]: any }
+	local info = Interiors.KINDS[kind]
+	local keep = KEEP_WALLS[kind] == true
+	local wall = if keep then info.wall else mix(info.wall, TINTS[1 + math.floor(hash(seed, 601) * #TINTS)], 0.35 + 0.3 * hash(seed, 602))
+	local floor = if keep or hash(seed, 603) < 0.4 then info.floor else FLOORS[1 + math.floor(hash(seed, 604) * #FLOORS)]
+	return {
+		wall = wall,
+		floor = floor,
+		accent = ACCENTS[1 + math.floor(hash(seed, 605) * #ACCENTS)],
+		feature = not keep and hash(seed, 606) < 0.45,
+		mirror = kind ~= "lobby" and hash(seed, 607) < 0.5,
+	}
+end
+
+-- sign: the shop's name and its shopfront sign's lettering ({ name, font, tc }), for the board
+-- over its back wall.
+function Interiors.unit(kind: string, W: number, seed: number, sign: { [string]: any }?): { Piece }
 	local info = Interiors.KINDS[kind]
 	assert(info, `no business kind {kind}`)
 	local kit: Kit = setmetatable({ out = {}, W = W, D = Interiors.DEPTH, H = Interiors.HEIGHT, seed = seed, spots = {} }, Kit) :: any
 	local D, H = kit.D, kit.H
+	local look = Interiors.look(kind, seed)
 	-- The floor, the back wall's finish, the side walls' finish, the ceiling and its lights.
-	kit:box("Floor", 0, 0, D / 2, W - 0.2, 0.08, D - 0.6, info.floor, if kind == "bank" or kind == "hotel" or kind == "lobby" then "Marble" elseif kind == "gym" then "Rubber" elseif kind == "books" or kind == "bistro" or kind == "ramen" then "WoodPlanks" else "SmoothPlastic")
-	kit:box("BackWall", 0, 0, D - 0.3, W - 0.2, H, 0.2, info.wall)
+	kit:box("Floor", 0, 0, D / 2, W - 0.2, 0.08, D - 0.6, look.floor, if kind == "bank" or kind == "hotel" or kind == "lobby" then "Marble" elseif kind == "gym" then "Rubber" elseif kind == "books" or kind == "bistro" or kind == "ramen" then "WoodPlanks" else "SmoothPlastic")
+	kit:box("BackWall", 0, 0, D - 0.3, W - 0.2, H, 0.2, if look.feature then mix(look.accent, look.wall, 0.25) else look.wall)
 	for _, s in { -1, 1 } do
-		kit:box("SideWall", s * (W / 2 - 0.25), 0, D / 2, 0.2, H, D - 0.6, info.wall)
+		kit:box("SideWall", s * (W / 2 - 0.25), 0, D / 2, 0.2, H, D - 0.6, look.wall)
 	end
 	kit:box("Ceiling", 0, H - 0.3, D / 2, W - 0.2, 0.3, D - 0.6, "#fafafa")
 	-- One warm light to fill the room, shining down from the whole ceiling (client/Interiors: a
 	-- SurfaceLight under it, so none goes up through the roof).
-	kit.out[#kit.out].light = { range = math.min(36, math.max(W, D) * 0.9), brightness = 1.2, colour = "#ffe7c2" }
+	kit.out[#kit.out].light = { range = math.min(36, math.max(W, D) * 0.9), brightness = 0.9, colour = "#ffe7c2" }
 	-- And low lamps just inside the window, one about every 16 studs across: their warm glow lights
 	-- the shop's front, its glass and sign and the sidewalk outside after dark, but stops (FRONT_REACH)
 	-- well short of the roof over the street floor.
@@ -1946,10 +1991,12 @@ function Interiors.unit(kind: string, W: number, seed: number): { Piece }
 	for i = 0, nf - 1 do
 		table.insert(fronts, -W / 2 + (i + 0.5) * W / nf)
 	end
-	kit.out[#kit.out].light.front = { a = fronts, y = Interiors.FRONT_Y, b = 3, range = Interiors.FRONT_REACH, brightness = 1.1 }
+	-- (Soft: brighter, with the room's own light behind, a shop's window read from the street as a
+	-- flat white glare after dark.)
+	kit.out[#kit.out].light.front = { a = fronts, y = Interiors.FRONT_Y, b = 3, range = Interiors.FRONT_REACH, brightness = 0.55 }
 	local lights = math.max(1, math.floor(W / 14))
 	for i = 0, lights - 1 do
-		kit:box("CeilingLight", -W / 2 + (i + 0.5) * W / lights, H - 0.5, D / 2, 3, 0.2, D - 8, "#fff8e1", "Neon")
+		kit:box("CeilingLight", -W / 2 + (i + 0.5) * W / lights, H - 0.5, D / 2, 3, 0.2, D - 8, CEILING_GLOW, "Neon")
 	end
 	local before = #kit.out
 	FIT[kind](kit)
@@ -1976,8 +2023,35 @@ function Interiors.unit(kind: string, W: number, seed: number): { Piece }
 			b -= 2
 		end
 	end
+	-- Its name on a board hung from the ceiling just inside the window, lettered as its sign outside
+	-- on both faces: read through the glass from the street, and from inside.
+	if sign and sign.name and kind ~= "lobby" then
+		local bw = math.min(W - 8, 6 + #sign.name * 0.75)
+		local p = kit:box("NameSign", 0, 10.3, 5, bw, 1.8, 0.25, look.accent, "Wood")
+		p.text, p.font, p.both = sign.name, sign.font, true
+		p.tc = if sign.tc and sign.tc ~= "#1b1b1b" and sign.tc ~= "#2e2a24" and sign.tc ~= "#5e5648" then sign.tc else "#f5efe0"
+		cord(kit, -bw / 2 + 0.6, 12.1, 5)
+		cord(kit, bw / 2 - 0.6, 12.1, 5)
+	end
+	local spots = Interiors.settle(kit, -W / 2 + 2, W / 2 - 2, 5, D - 3, 6, if W > 40 then 3 else 2)
+	-- Half the shops laid out the other way round: everything mirrored across the door's line.
+	if look.mirror then
+		for _, p in kit.out do
+			p.u = -p.u
+			if p.ry then
+				p.ry = -p.ry
+			end
+			if p.rz then
+				p.rz = -p.rz
+			end
+		end
+		for _, sp in spots do
+			sp.a = -sp.a
+			sp.turn = -sp.turn
+		end
+	end
 	-- (Its people: client/InsidePeople. The second result; most callers only want the pieces.)
-	return kit.out, Interiors.settle(kit, -W / 2 + 2, W / 2 - 2, 5, D - 3, 6, if W > 40 then 3 else 2)
+	return kit.out, spots
 end
 
 

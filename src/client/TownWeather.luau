@@ -26,6 +26,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
+local RoadLook = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RoadLook")) :: any
 local weather = require(Game:WaitForChild("weather")) :: any
 local clock = require(Game:WaitForChild("clock")) :: any
 local season = require(Game:WaitForChild("scene_season")) :: any
@@ -699,11 +700,21 @@ end
 -- lawns and lots and in grey slush on the roads. No new parts: the town's own ground pieces
 -- (TownView's Turf, Lot and Asphalt) are recoloured, each keeping what it was in attributes so
 -- it always goes back to its own colour. The meadows round the town stay as they are, as on the web.
+-- Every other road (the world's, the spurs, Meridian's, and the Terrain roads, shared/RoadLook)
+-- takes the same wet and slush as the town's asphalt, so no road changes colour where it meets the
+-- next.
 local SNOW_COAT = Color3.new(0.93, 0.95, 0.98)
 local SLUSH = Color3.new(0.78, 0.82, 0.86)
 local groundParts: { BasePart } = {}
 local groundScan = -math.huge
 local groundWas = { wet = 0, cover = 0 }
+local terrainCoated = false -- the weather has the Terrain's asphalt (server/Landscape sets it plain)
+
+-- A road's coat over its own colour: dark and wet, then grey slush in patches (about half the
+-- road on average).
+local function roadLook(base: Color3, wet: number, cover: number): Color3
+	return scale(base, 1 - 0.32 * wet):Lerp(SLUSH, cover * 0.6 * 0.85)
+end
 
 local function groundLook(p: BasePart, wet: number, cover: number)
 	local base = p:GetAttribute("WeatherColor")
@@ -715,10 +726,8 @@ local function groundLook(p: BasePart, wet: number, cover: number)
 	if tex and tex:IsA("Texture") and tex:GetAttribute("WeatherT") == nil then
 		tex:SetAttribute("WeatherT", tex.Transparency)
 	end
-	if p.Name == "Asphalt" then
-		-- Dark and wet, then grey slush in patches (about half the road on average).
-		local c = scale(base :: Color3, 1 - 0.32 * wet)
-		p.Color = c:Lerp(SLUSH, cover * 0.6 * 0.85)
+	if p.Name == "Asphalt" or p:GetAttribute("Road") == true then
+		p.Color = roadLook(base :: Color3, wet, cover)
 	else
 		-- Facing up: a glossy film in the rain, a white coat in the snow.
 		local snowy = math.min(1, cover * 1.1)
@@ -750,6 +759,25 @@ local function groundRestore()
 	end
 	groundParts = {}
 	groundScan = -math.huge
+	if terrainCoated then
+		workspace.Terrain:SetMaterialColor(Enum.Material.Asphalt, Color3.fromHex(RoadLook.TERRAIN_HEX))
+		terrainCoated = false
+	end
+end
+
+-- The roads outside the towns (server/World's Roads and Spurs, client/Metro's streets and deck):
+-- plain parts marked Road, straight under those folders.
+local function outsideRoads(found: (BasePart) -> ())
+	local world = workspace:FindFirstChild("World")
+	for _, folder in { if world then world:FindFirstChild("Roads") else nil, if world then world:FindFirstChild("Spurs") else nil, workspace:FindFirstChild("Metro") } do
+		if folder then
+			for _, d in folder:GetChildren() do
+				if d:IsA("BasePart") and d:GetAttribute("Road") == true then
+					found(d)
+				end
+			end
+		end
+	end
 end
 
 local GROUND_NAMES = { Turf = true, Lot = true, Asphalt = true }
@@ -831,12 +859,22 @@ local function ground(w: any, t: number)
 				end
 			end
 		end
+		outsideRoads(function(d: BasePart)
+			if not seen[d] then
+				seen[d] = true
+				table.insert(groundParts, d)
+				fresh = true
+			end
+		end)
 	end
 	-- Only when the weather has moved on enough to see (it changes over minutes).
 	if not fresh and math.abs(wet - groundWas.wet) < 0.01 and math.abs(cover - groundWas.cover) < 0.01 then
 		return
 	end
 	groundWas.wet, groundWas.cover = wet, cover
+	-- The Terrain roads (one colour for all of the Terrain's asphalt, set on this client only).
+	terrainCoated = true
+	workspace.Terrain:SetMaterialColor(Enum.Material.Asphalt, roadLook(Color3.fromHex(RoadLook.TERRAIN_HEX), wet, cover))
 	local keep = {}
 	for _, p in groundParts do
 		if p.Parent then

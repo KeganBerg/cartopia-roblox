@@ -71,7 +71,7 @@ function Skins.tracks(model: Model, id: string?)
 	local metal = if sk.metal >= 0.6 then Enum.Material.Metal else Enum.Material.SmoothPlastic
 	local link, inLink = -1, false
 	for _, p in model:GetDescendants() do
-		if not p:IsA("BasePart") or p.Transparency >= 1 then
+		if not p:IsA("BasePart") or p.Transparency >= 1 or p:FindFirstAncestor("Driver") then
 			continue
 		end
 		local folder = p.Parent
@@ -199,7 +199,8 @@ function Skins.apply(model: Model, skin: string?, modSkin: any)
 		return
 	end
 	for _, p in model:GetDescendants() do
-		if not p:IsA("BasePart") then
+		-- (Never the seated driver, server/Driver.)
+		if not p:IsA("BasePart") or p:FindFirstAncestor("Driver") then
 			continue
 		end
 		-- A mod's parts sit in its own folder (Mods.fit names them "Mod <id>").

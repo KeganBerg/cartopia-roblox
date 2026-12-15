@@ -298,22 +298,25 @@ function StreetKit.fountain(out: { Piece }, u: number, v: number, y: number, r: 
 	end
 	-- The water (or ice): a smooth top a little under the coping.
 	local surface = top - 0.45
-	octagon("FountainWater", r - 1.1, 0.3, surface, water, "Glass", "near")
+	-- (Frozen, it's solid ice to walk on; in the warm seasons a player who hops in wades.)
+	octagon("FountainWater", r - 1.1, 0.3, surface, water, "Glass", "near", nil, winter)
 	-- The pedestal: an eight-sided plinth in the pool, a column with bronze bands.
 	octagon("FountainPlinth", 1.5 * k, surface + 0.7 - step, surface + 0.7, granite, "Granite", "near", nil, true)
 	local b1 = surface + 5 * k -- the lower bowl's rim
 	local b2 = b1 + 3.6 * k -- the upper bowl's rim
-	local function drum(n: string, d: number, h: number, at: number, c: string, lod: string?, t: number?, m: string?)
-		put({ n = n, s = "Cylinder", u = u, y = at, v = v, w = h, h = d, d = d, rz = HALF_PI, c = c, m = m or "SmoothPlastic", lod = lod, t = t })
+	local function drum(n: string, d: number, h: number, at: number, c: string, lod: string?, t: number?, m: string?, solid: boolean?)
+		put({ n = n, s = "Cylinder", u = u, y = at, v = v, w = h, h = d, d = d, rz = HALF_PI, c = c, m = m or "SmoothPlastic", lod = lod, t = t, solid = solid })
 	end
-	drum("FountainColumn", 1.5 * k, b1 - surface, (b1 + surface) / 2 - 0.4, cream)
+	-- (The pedestal's column and the bowls are solid, as the pool's walls are: a player who hops in
+	-- walks round them, not through them.)
+	drum("FountainColumn", 1.5 * k, b1 - surface, (b1 + surface) / 2 - 0.4, cream, nil, nil, nil, true)
 	drum("FountainBand", 1.5 * k + 0.3, 0.3, surface + 1.2, bronze, "fine")
 	drum("FountainBand", 1.5 * k + 0.3, 0.3, b1 - 2.6 * k, bronze, "fine")
 	-- A bowl: a foot, its curved underside in two drums, the rim, a bronze lip, its water or ice.
 	local function bowl(d: number, rim: number, icicles: number)
-		drum("FountainBowl", d * 0.36, 0.5, rim - 1.5, cream)
-		drum("FountainBowl", d * 0.66, 0.6, rim - 0.95, cream)
-		drum("FountainBowl", d, 0.7, rim - 0.35, cream)
+		drum("FountainBowl", d * 0.36, 0.5, rim - 1.5, cream, nil, nil, nil, true)
+		drum("FountainBowl", d * 0.66, 0.6, rim - 0.95, cream, nil, nil, nil, true)
+		drum("FountainBowl", d, 0.7, rim - 0.35, cream, nil, nil, nil, true)
 		drum("FountainLip", d + 0.3, 0.22, rim - 0.12, bronze, "fine")
 		drum("FountainBowlWater", d - 0.8, 0.1, rim + 0.03, water, "near", nil, "Glass")
 		if winter then
@@ -327,7 +330,7 @@ function StreetKit.fountain(out: { Piece }, u: number, v: number, y: number, r: 
 	end
 	local d1, d2 = 7 * k, 3.8 * k
 	bowl(d1, b1, 12)
-	drum("FountainColumn", 0.9 * k, b2 - b1, (b1 + b2) / 2, cream)
+	drum("FountainColumn", 0.9 * k, b2 - b1, (b1 + b2) / 2, cream, nil, nil, nil, true)
 	bowl(d2, b2, 8)
 	-- The finial: a stem and a ball, the jet coming out of its top.
 	drum("FountainStem", 0.5 * k, 0.9 * k, b2 + 0.45 * k, bronze)
