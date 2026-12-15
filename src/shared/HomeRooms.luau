@@ -420,12 +420,12 @@ local function dress(k: any, shape: any, w: number, d: number)
 		k:pole("Vase", fx, 3.2, fz, 1.1, 0.42, "#cfe6f2", "Glass").t = 0.35
 		for i = 0, 4 do
 			local a = i * 1.257
-			local sx, sz = fx + math.cos(a) * 0.32, fz + math.sin(a) * 0.32
-			k:pole("Stem", sx, 4.3, sz, 0.9, 0.06, "#4f7a3a", "SmoothPlastic")
-			k:ball("Bloom", sx, 5.25, sz, 0.42, if i % 2 == 0 then "#f48fb1" else "#fff59d", "SmoothPlastic")
+			local sx, sz = fx + math.cos(a) * 0.12, fz + math.sin(a) * 0.12
+			k:pole("Stem", sx, 4.3, sz, 0.7, 0.05, "#4f7a3a", "SmoothPlastic")
+			k:ball("Bloom", sx, 5.0, sz, 0.28, if i % 2 == 0 then "#f48fb1" else "#fff59d", "SmoothPlastic")
 		end
-		k:ball("Bloom", fx, 5.45, fz, 0.45, "#ef5350", "SmoothPlastic")
-		k:pole("Stem", fx, 4.3, fz, 1.1, 0.06, "#4f7a3a", "SmoothPlastic")
+		k:ball("Bloom", fx, 5.2, fz, 0.3, "#ef5350", "SmoothPlastic")
+		k:pole("Stem", fx, 4.3, fz, 0.9, 0.05, "#4f7a3a", "SmoothPlastic")
 	end
 	-- A built-in wardrobe wall (City Apartments' bedroom).
 	local wr = shape.wardrobe
