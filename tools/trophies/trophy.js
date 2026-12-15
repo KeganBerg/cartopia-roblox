@@ -118,8 +118,77 @@ function skullTop(bone, eye, dark, horns) {
   return g
 }
 
+// The Iron Skull (the Dungeons' prize): no cup. A skull in the dungeon guard's iron helm on an
+// iron-banded stone column, a battered shield and two crossed spears behind it, chains slung from
+// the column to the plinth's corners.
+function ironSkullTrophy(look) {
+  const g = new THREE.Group()
+  const iron = new THREE.MeshStandardMaterial({ color: look.metal, metalness: 1, roughness: look.rough ?? 0.4 })
+  const stone = new THREE.MeshStandardMaterial({ color: 0x4a443c, metalness: 0, roughness: 0.9 })
+  const stoneDark = new THREE.MeshStandardMaterial({ color: 0x2e2a25, metalness: 0, roughness: 0.95 })
+  const gem = new THREE.MeshStandardMaterial({ color: look.gem, emissive: look.gem, emissiveIntensity: look.gemGlow ?? 1.6, metalness: 0.2, roughness: 0.1 })
+  const bone = new THREE.MeshStandardMaterial({ color: look.bone ?? 0x8f8572, metalness: 0.05, roughness: 0.55 })
+  const dark = new THREE.MeshStandardMaterial({ color: 0x0a0605, roughness: 0.9 })
+  const wood = new THREE.MeshStandardMaterial({ color: 0x3a2616, roughness: 0.8 })
+  const red = new THREE.MeshStandardMaterial({ color: 0x6a1414, roughness: 0.7 })
+  // stepped stone plinth, iron corner caps with rivets
+  const p1 = new THREE.Mesh(new RoundedBoxGeometry(1.7, 0.36, 1.7, 3, 0.05), stoneDark); p1.position.y = 0.18; g.add(p1)
+  const p2 = new THREE.Mesh(new RoundedBoxGeometry(1.3, 0.3, 1.3, 3, 0.05), stone); p2.position.y = 0.51; g.add(p2)
+  for (const [x, z] of [[-0.78, -0.78], [0.78, -0.78], [-0.78, 0.78], [0.78, 0.78]]) {
+    const c = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.4, 0.24), iron); c.position.set(x, 0.2, z); g.add(c)
+    const r = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), iron); r.position.set(x, 0.42, z); g.add(r)
+  }
+  // crossed bones on the front of the plinth
+  for (const s of [-1, 1]) {
+    const b = new THREE.Group()
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.6, 12), bone); shaft.rotation.z = Math.PI / 2; b.add(shaft)
+    for (const e of [-1, 1]) for (const k of [-1, 1]) { const kn = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), bone); kn.position.set(e * 0.31, k * 0.035, 0); b.add(kn) }
+    b.position.set(0, 0.2, 0.87); b.rotation.z = s * 0.4; g.add(b)
+  }
+  // the column: octagonal stone, three riveted iron bands, a capital
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 1.5, 8), stone); col.position.y = 1.41; g.add(col)
+  for (const y of [0.85, 1.4, 1.95]) {
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.1, 8), iron); band.position.y = y; g.add(band)
+    for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + TAU / 16; const r = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), iron); r.position.set(Math.cos(a) * 0.4, y, Math.sin(a) * 0.4); g.add(r) }
+  }
+  const cap = new THREE.Mesh(new RoundedBoxGeometry(0.9, 0.2, 0.9, 3, 0.04), stone); cap.position.y = 2.25; g.add(cap)
+  // shield and crossed spears behind the skull
+  const sh = new THREE.Shape(); sh.moveTo(-0.55, 0.5); sh.lineTo(0.55, 0.5); sh.lineTo(0.55, 0.05); sh.quadraticCurveTo(0.5, -0.45, 0, -0.75); sh.quadraticCurveTo(-0.5, -0.45, -0.55, 0.05); sh.lineTo(-0.55, 0.5)
+  const shieldMat = new THREE.MeshStandardMaterial({ color: 0x3a3d44, metalness: 0.6, roughness: 0.7 })
+  const shield = extrude(sh, 0.08, shieldMat, 0.03); shield.position.set(0, 2.95, -0.42); g.add(shield)
+  const boss = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 10), iron); boss.position.set(0, 2.6, -0.33); g.add(boss)
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.1, 0.03), red); stripe.position.set(0, 2.85, -0.35); g.add(stripe)
+  for (const s of [-1, 1]) {
+    const sp = new THREE.Group()
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 10), wood); sp.add(shaft)
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.34, 4), iron); head.position.y = 1.36; sp.add(head)
+    sp.position.set(0, 2.9, -0.52); sp.rotation.z = s * 0.62; g.add(sp)
+  }
+  // the skull in the guard's helm (dome, rim, nasal, red crest)
+  const top = new THREE.Group()
+  const sk = skullTop(bone, gem, dark, null); top.add(sk)
+  const helm = new THREE.MeshStandardMaterial({ color: 0x3e4249, metalness: 0.85, roughness: 0.55 })
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.38, 32, 16, 0, TAU, 0, Math.PI / 2), helm); dome.scale.set(1, 0.95, 1.1); dome.position.y = 0.15; top.add(dome)
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.035, 10, 40), helm); rim.rotation.x = Math.PI / 2; rim.scale.set(1, 1.1, 1); rim.position.y = 0.15; top.add(rim)
+  const nasal = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.3, 0.05), helm); nasal.position.set(0, 0.02, 0.4); top.add(nasal)
+  const crest = new THREE.Mesh(new RoundedBoxGeometry(0.1, 0.28, 0.7, 2, 0.04), red); crest.position.set(0, 0.55, -0.02); top.add(crest)
+  top.scale.setScalar(1.5)
+  g.add(top)
+  // chains from the column's top band down to the plinth corners, sagging
+  for (const [x, z] of [[-0.78, 0.78], [0.78, 0.78], [-0.78, -0.78], [0.78, -0.78]]) {
+    const a = V(x * 0.5, 1.95, z * 0.5), b = V(x, 0.42, z)
+    for (let k = 0; k <= 9; k++) {
+      const u = k / 9; const p = a.clone().lerp(b, u); p.x += x * 0.12 * Math.sin(u * Math.PI); p.z += z * 0.12 * Math.sin(u * Math.PI)
+      const l = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.014, 8, 14), iron); l.position.copy(p); l.rotation.set(k % 2 ? Math.PI / 2 : 0, Math.atan2(x, z), 0); g.add(l)
+    }
+  }
+  g.userData = { top, cup: col, gem, metal: iron, topY: 2.75 }
+  return g
+}
+
 // Builds one trophy. look: { metal, enamel, gem, topper, glass? }
 export function makeTrophy(look) {
+  if (look.form === 'ironskull') return ironSkullTrophy(look)
   const g = new THREE.Group()
   const metal = new THREE.MeshStandardMaterial({ color: look.metal, metalness: 1, roughness: look.rough ?? 0.22 })
   const enamel = new THREE.MeshStandardMaterial({ color: look.enamel, metalness: 0.3, roughness: 0.35, emissive: look.enamelGlow ?? 0x000000, emissiveIntensity: 0.6 })
@@ -175,8 +244,9 @@ export function makeTrophy(look) {
     for (const [x, z] of [[-0.68, -0.68], [0.68, -0.68], [-0.68, 0.68], [0.68, 0.68]]) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.5, 6), metal); sp.position.set(x, 0.7, z); g.add(sp); const o = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 8), gem); o.position.set(x, 0.98, z); g.add(o) }
   } else if (look.topper === 'skull' || look.topper === 'hellskull') {
     const bone = new THREE.MeshStandardMaterial({ color: look.bone ?? 0xe8dfc8, metalness: 0.05, roughness: 0.55 })
-    // crossed bones on the plinth front, iron spikes on the step's corners
-    for (const s of [-1, 1]) {
+    // a burning emblem on the plinth front, iron spikes on the step's corners
+    const emb = extrude(flameShape(), 0.05, gem, 0.02); emb.scale.setScalar(0.34); emb.position.set(0, 0.22, 0.8); g.add(emb)
+    for (const s of look.topper === 'skull' ? [-1, 1] : []) {
       const b = new THREE.Group()
       const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.62, 12), bone); shaft.rotation.z = Math.PI / 2; b.add(shaft)
       for (const e of [-1, 1]) for (const k of [-1, 1]) { const kn = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), bone); kn.position.set(e * 0.32, k * 0.035, 0); b.add(kn) }
@@ -203,7 +273,7 @@ export const LOOKS = {
   frost: { name: 'FROSTBITE', event: 'Frostbite Frenzy week', metal: 0xa8d8ff, enamel: 0x0f3150, gem: 0x5fd0ff, glass: 0x4aa8e0, topper: 'flake', glow: 0x7fd8ff, rough: 0.12 },
   storm: { name: 'STORMCALLER', event: 'Storm Surge week', metal: 0xc9d6ff, enamel: 0x101a46, gem: 0x56b8ff, topper: 'bolt', glow: 0x4aa8ff, rough: 0.15 },
   cosmic: { name: 'STARFALL', event: 'Starfall Fortune week', metal: 0xffd77a, enamel: 0x1d0a3e, gem: 0xd77bff, glass: 0x5a2aa8, topper: 'star', glow: 0xb56bff },
-  ironskull: { name: 'IRON SKULL', event: 'The Catacombs', metal: 0x7d838c, enamel: 0x2b2724, gem: 0xffa040, topper: 'skull', glow: 0xffb060, rough: 0.42, gemGlow: 2.2, bone: 0x8f8572 },
+  ironskull: { name: 'IRON SKULL', event: 'The Catacombs', metal: 0x7d838c, enamel: 0x2b2724, gem: 0xffa040, topper: 'skull', form: 'ironskull', glow: 0xffb060, rough: 0.42, gemGlow: 2.2, bone: 0x8f8572 },
   hellfire: { name: 'HELLFIRE', event: 'The Catacombs', metal: 0x3a1410, enamel: 0x1a0503, enamelGlow: 0x300400, gem: 0xff4a10, topper: 'hellskull', glow: 0xff5a1f, rough: 0.3, gemGlow: 2.6, bone: 0x7a6a58, glass: 0x6a1206 },
   void: { name: 'VOID CROWN', event: 'Monthly Championship', metal: 0x4a3a66, enamel: 0x0b0710, gem: 0xb026ff, glass: 0x1a1024, topper: 'crown', glow: 0x9a2cff, rough: 0.3, gemGlow: 2.4 },
 }
@@ -309,7 +379,7 @@ export function addEffects(trophy, kind, tier = 4) {
     // a skull never turns its back: it looks round instead of spinning
     const skull = look.topper === 'skull' || look.topper === 'hellskull'
     top.rotation.y = skull ? Math.sin((t / L) * TAU) * 0.45 : (t / L) * TAU * (tier >= 2 ? 1 : 0)
-    top.position.y = (look.topper === 'crown' ? 2.6 : 3.0) + Math.sin((t / L) * TAU) * (tier >= 2 ? 0.07 : 0)
+    top.position.y = (trophy.userData.topY ?? (look.topper === 'crown' ? 2.6 : 3.0)) + Math.sin((t / L) * TAU) * (tier >= 2 ? (trophy.userData.topY ? 0.02 : 0.07) : 0)
     if (tier >= 1 && f) f(t, frame)
     if (myth) myth(t)
   }
