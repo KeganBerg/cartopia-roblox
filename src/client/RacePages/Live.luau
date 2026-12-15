@@ -99,7 +99,7 @@ function Live.draw(page: Frame, ctx: any, _api: any)
 				pic.Parent = card
 			end
 			Ui.text({ Text = p.name or "Driver", TextSize = 19, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(98, 6), Size = UDim2.new(1, -250, 0, 26), Parent = card })
-			Ui.text({ Text = `Lv {p.level or 1} · PI {p.pi or 0}`, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(98, 34), Size = UDim2.new(1, -250, 0, 20), Parent = card })
+			Ui.text({ Text = `Lv {p.level or 1}   PI {p.pi or 0}`, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(98, 34), Size = UDim2.new(1, -250, 0, 20), Parent = card })
 			local text, kind = `⚔️ {money(prize(p.pi or 0))}`, "green"
 			if p.asked then
 				text, kind = "⏳ Cancel", "garage"

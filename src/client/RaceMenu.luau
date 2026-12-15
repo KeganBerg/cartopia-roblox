@@ -140,13 +140,13 @@ local function extrasFor(ctx: any, mode: string, which: any, started: any, back:
 		end
 		local n = tonumber(i) or 0
 		return {
-			title = if ch then `{ch.name} · {if n == data.CAMPAIGN_RACES - 1 then "Boss race" else `Race {n + 1} of {data.CAMPAIGN_RACES}`}` else nil,
+			title = if ch then `{ch.name}   {if n == data.CAMPAIGN_RACES - 1 then "Boss race" else `Race {n + 1} of {data.CAMPAIGN_RACES}`}` else nil,
 			buttons = function(res: any): { DragStrip.Button }?
 				local nx = res.next
 				if not nx then
 					return nil
 				end
-				local label = if nx.retry then "↻ Retry" else `▶ Next · {money(nx.prize)}`
+				local label = if nx.retry then "↻ Retry" else `▶ Next   {money(nx.prize)}`
 				local list: { DragStrip.Button } = { { text = "Back", kind = "garage" }, { text = label, go = again("campaign", { chapter = nx.chapter, race = nx.race }) } }
 				return list
 			end,
@@ -174,7 +174,7 @@ local function extrasFor(ctx: any, mode: string, which: any, started: any, back:
 	elseif mode == "rival" then
 		local def = townRival(rv)
 		return {
-			title = `{rv.name} · Round {(rv.visit or 0) + 1} of {rivals.RIVAL_VISITS}`,
+			title = `{rv.name}   Round {(rv.visit or 0) + 1} of {rivals.RIVAL_VISITS}`,
 			heading = function(res: any): string?
 				if res.won then
 					return if res.bonus then "RIVAL BEATEN!" else nil
@@ -1018,12 +1018,12 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			local hero: { [string]: any }
 			if pick == "campaign" and list and nextRace and rv then
 				local ch = list[ci]
-				hero = { tag = "CAMPAIGN", title = `{rv.name}{if rv.boss then " 👑" else ""}`, meta = `{ch.name} · {nextRace}/{#ch.races}`, prize = rv.prize, open = "campaign", go = function()
+				hero = { tag = "CAMPAIGN", title = `{rv.name}{if rv.boss then " 👑" else ""}`, meta = `{ch.name}   {nextRace}/{#ch.races}`, prize = rv.prize, open = "campaign", go = function()
 					start("campaign", { chapter = ci - 1, race = nextRace :: number - 1 })
 				end }
 				campScene(lead, carsAt)
 			elseif pick == "event" then
-				hero = { tag = "WEEKLY EVENT", title = ev.name, meta = `{evWon + 1}/{events.EVENT_RACES} · ⏳ {trial.shortLeft(data.msToNextWeek())}`, prize = events.eventPrize(evBase, evWon), open = "event", go = function()
+				hero = { tag = "WEEKLY EVENT", title = ev.name, meta = `{evWon + 1}/{events.EVENT_RACES}   ⏳ {trial.shortLeft(data.msToNextWeek())}`, prize = events.eventPrize(evBase, evWon), open = "event", go = function()
 					start("event", nil)
 				end }
 				carsAt.slots = { { x = 0.72, w = 0.3 } }
@@ -1110,7 +1110,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		if list then
 			local ch = list[ci]
 			title(camp, ch.name, 22, tileW)
-			chip(camp, `Chapter {ci}/{#list} · ⭐ {got}/{total}`, {})
+			chip(camp, `Chapter {ci}/{#list}   ⭐ {got}/{total}`, {})
 		else
 			title(camp, "Loading...", 22, tileW)
 		end
@@ -1123,7 +1123,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		title(tourFace, if leg.night then `{tv.name} at Midnight` else `{tv.name} {leg.name}`, 22, tileW)
 		if tourOpen then
 			local done = won % tour.TOUR_RACES
-			chip(tourFace, `Leg {leg.index + 1}{if leg.night then " · 🌙" else ""}  {string.rep("●", done)}{string.rep("○", tour.TOUR_RACES - done)}`, {})
+			chip(tourFace, `Leg {leg.index + 1}{if leg.night then "   🌙" else ""}  {string.rep("●", done)}{string.rep("○", tour.TOUR_RACES - done)}`, {})
 		else
 			chip(tourFace, `🔒 Clear {if list and list[1] then list[1].name else "Back Streets"}`, {})
 		end
@@ -1323,7 +1323,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		hubTag(trialFace, "TIME TRIAL", "#5ce0d0")
 		title(trialFace, tvn.name, 22, halfW)
 		local trialBest = PAGES.trial and PAGES.trial.last and PAGES.trial.last.week == week and PAGES.trial.last.board.me
-		chip(trialFace, `{if trialBest then string.format("⏱️ %.3fs", trialBest.t) else "⏱️ --"} · ⏳ {trial.shortLeft(data.msToNextWeek())}`, {})
+		chip(trialFace, `{if trialBest then string.format("⏱️ %.3fs", trialBest.t) else "⏱️ --"}   ⏳ {trial.shortLeft(data.msToNextWeek())}`, {})
 		y += tileH + TG + 4
 
 		-- The weekly boss (RacePages/Boss): a full-width night tile with the boss's car.
@@ -1339,7 +1339,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			hubTag(bossFace, "👹 WEEKLY BOSS", "#e53935")
 			title(bossFace, `{boss.icon} {boss.name}`, 24, (canvasW - 2 * INSET) * 0.55)
 			local slain = Players.LocalPlayer and Players.LocalPlayer:GetAttribute("BossSlayer") == week
-			chip(bossFace, if slain then `✔ Beaten · ⏳ {trial.shortLeft(data.msToNextWeek())}` else `{boss.title} · Best of {Bosses.BEST_OF} · ⏳ {trial.shortLeft(data.msToNextWeek())}`, {})
+			chip(bossFace, if slain then `✔ Beaten   ⏳ {trial.shortLeft(data.msToNextWeek())}` else `{boss.title}   Best of {Bosses.BEST_OF}   ⏳ {trial.shortLeft(data.msToNextWeek())}`, {})
 			y += tileH + TG + 4
 		end
 
@@ -1673,7 +1673,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local v = venues.venue(ch.venue)
 		local left = Ui.new("Frame", { Position = UDim2.fromOffset(0, 76), Size = UDim2.new(0.38, -6, 1, -76), BackgroundTransparency = 1, Parent = page })
 		local _, banner = tile(left, { Size = UDim2.fromScale(1, 1) }, "#ff8a3d", "#c2410c", true)
-		Ui.text({ Text = `Chapter {sel} · {v.name}`, Body = true, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 14), Size = UDim2.new(1, -28, 0, 18), Parent = banner })
+		Ui.text({ Text = `Chapter {sel}   {v.name}`, Body = true, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 14), Size = UDim2.new(1, -28, 0, 18), Parent = banner })
 		Ui.text({ Text = ch.name, TextSize = 30, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Position = UDim2.fromOffset(14, 34), Size = UDim2.new(1, -28, 0, 72), TextYAlignment = Enum.TextYAlignment.Top, Stroke = 3, Shadow = 3, Parent = banner })
 		Ui.text({ Text = v.icon or "🏁", TextSize = 90, Position = UDim2.fromOffset(0, 100), Size = UDim2.new(1, 0, 0, 110), Parent = banner })
 		Ui.text({ Text = `{if ch.cleared then "✔" else "🏁"} {money(ch.coins)}  💎{ch.bucks}  🏆{ch.trophies}`, Body = true, TextSize = 15, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -40), Size = UDim2.new(1, -28, 0, 20), TextXAlignment = Enum.TextXAlignment.Left, Parent = banner })
@@ -1772,7 +1772,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		pic.AnchorPoint = Vector2.new(1, 1)
 		pic.Position = UDim2.new(1, -6, 1, -40)
 		pic.Parent = banner
-		Ui.text({ Text = `{v.icon} {v.name}{if def.night then " · 🌙" else ""} · {distance.DIST[def.dist].label}`, Body = true, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 12), Size = UDim2.new(1, -28, 0, 18), Parent = banner })
+		Ui.text({ Text = `{v.icon} {v.name}{if def.night then "   🌙" else ""}   {distance.DIST[def.dist].label}`, Body = true, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 12), Size = UDim2.new(1, -28, 0, 18), Parent = banner })
 		Ui.text({ Text = card.name, TextSize = 28, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Position = UDim2.fromOffset(14, 32), Size = UDim2.new(1, -28, 0, 36), Stroke = 3, Shadow = 3, Parent = banner })
 		local bubble = Ui.new("Frame", { Position = UDim2.fromOffset(14, 74), Size = UDim2.new(0.62, 0, 0, 44), BackgroundColor3 = Ui.WHITE, Parent = banner }, { Ui.corner(12), Ui.stroke(2, Ui.LINE) })
 		Ui.text({ Text = def.line, Body = true, TextSize = 13, TextWrapped = true, TextColor3 = Ui.INK, Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -16, 1, 0), Parent = bubble })

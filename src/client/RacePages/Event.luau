@@ -77,7 +77,7 @@ function Event.draw(page: Frame, _ctx: any, api: any)
 	local top = col:Lerp(Ui.WHITE, 0.15)
 	local bottom = col:Lerp(Ui.BLACK, if e.night then 0.6 else 0.35)
 	local _, banner = api.tile(left, { Size = UDim2.fromScale(1, 1) }, top:ToHex(), bottom:ToHex(), true)
-	Ui.text({ Text = `{v.icon} {v.name}{if e.night then " · 🌙" else ""} · {SKY_ICON[e.sky] or ""}`, Body = true, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 14), Size = UDim2.new(1, -28, 0, 18), Parent = banner })
+	Ui.text({ Text = `{v.icon} {v.name}{if e.night then "   🌙" else ""}   {SKY_ICON[e.sky] or ""}`, Body = true, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 14), Size = UDim2.new(1, -28, 0, 18), Parent = banner })
 	Ui.text({ Text = e.name, TextSize = 30, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Position = UDim2.fromOffset(14, 36), Size = UDim2.new(1, -28, 0, 76), TextYAlignment = Enum.TextYAlignment.Top, Stroke = 3, Shadow = 3, Parent = banner })
 	Ui.text({ Text = e.blurb, Body = true, TextSize = 14, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(14, 116), Size = UDim2.new(1, -28, 0, 60), Parent = banner })
 	Ui.text({ Text = v.icon or "🏁", TextSize = 70, Position = UDim2.fromOffset(0, 178), Size = UDim2.new(1, 0, 0, 84), Parent = banner })
@@ -117,7 +117,7 @@ function Event.draw(page: Frame, _ctx: any, api: any)
 		Ui.stroke(2, if done then GREEN else Ui.LINE),
 	})
 	if done then
-		Ui.text({ Text = `🏆 {events.EVENT_RACES}/{events.EVENT_RACES}  ·  Back next week`, TextSize = 20, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), Parent = vs })
+		Ui.text({ Text = `🏆 {events.EVENT_RACES}/{events.EVENT_RACES}   Back next week`, TextSize = 20, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), Parent = vs })
 	else
 		local r = rivals[won + 1]
 		local tagF = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(40, 26), BackgroundColor3 = col, Parent = vs }, { Ui.corner(8), Ui.stroke(2, Ui.LINE) })
@@ -180,7 +180,7 @@ function Event.extras(_ctx: any, _which: any, started: any, again: (string, any)
 	local e = events.eventFor(started.extra and started.extra.week)
 	local race = started.extra and started.extra.race or 0
 	return {
-		title = `📅 {e.name} · {if events.eventIsBoss(race) then "Boss race" else `Race {race + 1} of {events.EVENT_RACES}`}`,
+		title = `📅 {e.name}   {if events.eventIsBoss(race) then "Boss race" else `Race {race + 1} of {events.EVENT_RACES}`}`,
 		heading = function(res: any): string?
 			return if res.eventPrize then "EVENT CLEARED!" else nil
 		end,
@@ -190,7 +190,7 @@ function Event.extras(_ctx: any, _which: any, started: any, again: (string, any)
 			if wonNow >= events.EVENT_RACES then
 				return nil
 			end
-			local label = if res.won then `▶ Next · ${Ui.commas(events.eventPrize(ev.pi, wonNow))}` else "↻ Retry"
+			local label = if res.won then `▶ Next   ${Ui.commas(events.eventPrize(ev.pi, wonNow))}` else "↻ Retry"
 			return { { text = "Back", kind = "garage" }, { text = label, go = again("event", nil) } }
 		end,
 	}

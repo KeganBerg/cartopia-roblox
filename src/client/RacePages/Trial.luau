@@ -186,7 +186,7 @@ end
 function Trial.extras(_ctx: any, _which: any, started: any, again: (string, any) -> () -> ()): DragStrip.Extras
 	local v = started.venue or {}
 	return {
-		title = `⏱️ Time trial · {v.name or "Drag strip"}`,
+		title = `⏱️ Time trial   {v.name or "Drag strip"}`,
 		icon = "⏱️",
 		heading = function(res: any): string?
 			local t = res.trial
@@ -203,11 +203,11 @@ function Trial.extras(_ctx: any, _which: any, started: any, again: (string, any)
 			if not t or not t.place then
 				return y
 			end
-			Ui.text({ Text = `{place(t.place)} of {t.total} this week · best {string.format("%.3fs", t.kept)}`, TextSize = 18, TextColor3 = Ui.INK, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 24), Parent = card })
+			Ui.text({ Text = `{place(t.place)} of {t.total} this week   best {string.format("%.3fs", t.kept)}`, TextSize = 18, TextColor3 = Ui.INK, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 24), Parent = card })
 			return y + 32
 		end,
 		buttons = function(_res: any): { DragStrip.Button }?
-			return { { text = "Board", kind = "garage" }, { text = `↻ Again · ⛽{trial.TRIAL_FUEL}`, go = again("trial", nil) } }
+			return { { text = "Board", kind = "garage" }, { text = `↻ Again   ⛽{trial.TRIAL_FUEL}`, go = again("trial", nil) } }
 		end,
 	}
 end

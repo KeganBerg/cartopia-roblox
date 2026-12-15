@@ -463,7 +463,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	local laneDots = {}
-	for i, lane in { { name = `You · {data.carDef(car.model).name}`, color = car.color }, { name = `{rival.name} · {rival.carName}`, color = rival.color } } do
+	for i, lane in { { name = `You   {data.carDef(car.model).name}`, color = car.color }, { name = `{rival.name}   {rival.carName}`, color = rival.color } } do
 		local row = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = Color3.fromHex("#0d1b2a"), BackgroundTransparency = 0.35, Parent = lanes }, { Ui.corner(14), Ui.stroke(2, Ui.WHITE, 0.6) })
 		Ui.text({ Text = lane.name, Body = true, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(34, 0), Size = UDim2.new(1, -46, 1, 0), TextTransparency = 0.15, Parent = row })
 		Ui.new("Frame", { Name = "Finish", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0.95, 0, 0, 3), Size = UDim2.new(0, 4, 1, -6), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = row })
@@ -641,7 +641,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		-- How the run went: launch, perfect shifts, top speed.
 		local launch = res.launch or ""
 		local launchWord = if launch:sub(1, 7) == "PERFECT" then "Perfect" elseif launch:sub(1, 4) == "Good" then "Good" elseif launch:sub(1, 5) == "WHEEL" then "Spin" else "Bogged"
-		line(`Launch {launchWord}  ·  Perfect {res.perfect}/{math.max(res.shifts, 1)}  ·  Top {race.kmh(res.top)} km/h`, y, 15, Ui.MUTED, { Body = true })
+		line(`Launch {launchWord}   Perfect {res.perfect}/{math.max(res.shifts, 1)}   Top {race.kmh(res.top)} km/h`, y, 15, Ui.MUTED, { Body = true })
 		y += 30
 		local coins = res.coins or 0
 		-- (No coins line on a race that pays none, the weekly boss's.)

@@ -213,7 +213,7 @@ function Tuner.draw(page: Frame, ctx: any, api: any)
 	})
 	Ui.text({ Text = t.icon, TextSize = 28, Size = UDim2.fromScale(1, 1), Parent = twist })
 	Ui.text({ Text = t.twist, Body = true, TextSize = 13, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = Color3.fromHex("#cfe0ff"), Position = UDim2.fromOffset(14, 14), Size = UDim2.new(1, -90, 0, 36), Parent = banner })
-	Ui.text({ Text = string.upper(`{v.icon} {v.name}{if t.night then " · 🌙" else ""} · {distance.DIST[t.dist].label}`), Body = true, Weight = "heavy", TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -74), Size = UDim2.new(1, -28, 0, 16), Parent = banner })
+	Ui.text({ Text = string.upper(`{v.icon} {v.name}{if t.night then "   🌙" else ""}   {distance.DIST[t.dist].label}`), Body = true, Weight = "heavy", TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -74), Size = UDim2.new(1, -28, 0, 16), Parent = banner })
 	Ui.text({ Text = t.name, TextSize = 28, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -42), Size = UDim2.new(1, -28, 0, 32), Stroke = 1, Shadow = 2, Parent = banner })
 	local chips = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -12), Size = UDim2.new(1, -24, 0, 24), BackgroundTransparency = 1, Parent = banner }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -387,7 +387,7 @@ function Tuner.extras(ctx: any, which: any, _started: any, again: (string, any) 
 				end
 			end
 			local beaten = res.won or (res.wins or 0) > 0
-			table.insert(list, { text = if beaten then `↻ Rematch · {`${Ui.commas(tuner.tunerPrize(t, false))}`}` else "↻ Retry", kind = "garage", go = again("tuner", which) })
+			table.insert(list, { text = if beaten then `↻ Rematch   {`${Ui.commas(tuner.tunerPrize(t, false))}`}` else "↻ Retry", kind = "garage", go = again("tuner", which) })
 			table.insert(list, { text = "Back" })
 			return list
 		end,

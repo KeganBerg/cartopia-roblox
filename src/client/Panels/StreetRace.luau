@@ -55,7 +55,7 @@ function StreetRace.open(ctx: any): Instance?
 	local well = Ui.new("Frame", { Size = UDim2.fromOffset(108, 80), Position = UDim2.new(0, 0, 0.5, -40), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = head }, { Ui.corner(10) })
 	Thumb.car(v.model, UDim2.fromScale(1, 1), { color = v.color, finish = "gloss", stripe = "#fafafa" }).Parent = well
 	Ui.text({ Name = "Name", Text = v.name, TextSize = 24, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(122, 10), Size = UDim2.new(1, -122, 0, 30), Parent = head })
-	Ui.text({ Name = "Car", Text = `🚗 {def.name}  ·  PI {v.pi}  ·  {StreetRace.odds(v.pi, s.cars or {})}`, Body = true, Weight = "heavy", TextSize = 17, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(122, 46), Size = UDim2.new(1, -122, 0, 24), Parent = head })
+	Ui.text({ Name = "Car", Text = `🚗 {def.name}   PI {v.pi}   {StreetRace.odds(v.pi, s.cars or {})}`, Body = true, Weight = "heavy", TextSize = 17, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(122, 46), Size = UDim2.new(1, -122, 0, 24), Parent = head })
 
 	-- What winning pays on top of the race prize (.street-prize), wrapping like the web's row.
 	local prize = Ui.new("Frame", { Name = "StreetPrize", Position = UDim2.fromOffset(0, 96), Size = UDim2.new(1, 0, 0, CHIP_H), BackgroundTransparency = 1, Parent = body })
