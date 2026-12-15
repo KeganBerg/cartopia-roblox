@@ -1366,8 +1366,22 @@ _G.topShots = function(hudArg, playerArg, W, H)
 	Emu.resumeWaits()
 	game.Workspace:SetAttribute("HubEvent", serde.encode("json", { id = "race", phase = "live", from = NOW - 60, to = NOW + 540, nextId = "snow", nextAt = NOW + 1140, heat = { n = 0, open = true }, fight = "Snowball Fight", icon = "❄️" }))
 	emu.require(client.HubEvents)._preview(false)
-	emu.require(client.HubEvents)._previewBanner(0, 2000, true)
+	do
+		local G1 = emu.require(RS.Shared.Raceway).WORLD_GRID[1]
+		emu.require(client.HubEvents)._previewBanner(G1.x, G1.z, true)
+	end
 	Emu.resumeWaits()
+	-- (The tracker only shows near the quest's next spot, so stand one in for the stack check.)
+	if not hudRoot:FindFirstChild("SideQuestTracker") then
+		local stand = roblox.Instance.new("Frame")
+		stand.Name = "SideQuestTracker"
+		stand.AnchorPoint = roblox.Vector2.new(0.5, 0)
+		stand.Position = roblox.UDim2.new(0.5, 0, 0, 124)
+		stand.Size = roblox.UDim2.fromOffset(260, 36)
+		stand.BackgroundColor3 = roblox.Color3.fromHex("#1d3a78")
+		stand.Parent = hudRoot
+		emu.require(client.RacewayHud).layout()
+	end
 	dump("quest-gp")
 	-- The Grand Prix banner with no quest above it: right under the HUD's centre column.
 	do
