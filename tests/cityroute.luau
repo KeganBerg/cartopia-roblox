@@ -5,6 +5,14 @@ return function(test)
 	local Metro = require("../src/shared/Metro")
 	local Raceway = require("../src/shared/Raceway")
 
+	-- (Metro.closed also shuts the race's boulevard on Park Street to the city's own traffic, but
+	-- players drive it: only the Raceway's streets are out of the GPS's way.)
+	local R = Metro.RACE
+	local function shut(u, v)
+		local race = math.abs(v - R.v) < 1 and u > R.u0 + 1 and u < R.u1 - 1
+		return (Metro.closed("x", v, u) and not race) or Metro.closed("z", u, v)
+	end
+
 	local function onOpenStreet(u, v)
 		local s = CityRoute.snap(u, v)
 		return s and s.d < 0.5
@@ -19,7 +27,7 @@ return function(test)
 			ids[p.id] = true
 			assert(p.name ~= "" and p.icon ~= "", p.id)
 			assert(onOpenStreet(p.u, p.v), `{p.id}'s stop isn't on a street`)
-			assert(not Metro.closed("x", p.v, p.u) and not Metro.closed("z", p.u, p.v), `{p.id} stops in the Raceway`)
+			assert(not shut(p.u, p.v), `{p.id} stops in the Raceway`)
 		end
 		assert(ids.raceway and ids.cityhall and ids.hospital and ids.firehouse, "the Raceway and the services")
 		-- The Raceway's stop is outside its gate in the far wall.
@@ -34,7 +42,7 @@ return function(test)
 			assert(math.abs(a[1] - b[1]) < 0.01 or math.abs(a[2] - b[2]) < 0.01, "a leg off the grid")
 			for f = 0.05, 0.95, 0.1 do
 				local u, v = a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f
-				assert(not Metro.closed("x", v, u) and not Metro.closed("z", u, v), `through the Raceway at {u},{v}`)
+				assert(not shut(u, v), `through the Raceway at {u},{v}`)
 			end
 		end
 	end

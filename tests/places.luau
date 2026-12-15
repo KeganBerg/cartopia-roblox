@@ -54,9 +54,14 @@ return function(test)
 		local ax, az = f.x + f.dx * 60, f.z + f.dz * 60
 		assert(ax >= P.x0 and ax <= P.x1 and az >= P.z0 and az <= P.z1, "the drive leads into the car park")
 		local t = Places.spot("trial")
-		local g = TrialRoutes.start(TrialRoutes.get("comet"), Landscape.PITCH)
+		local route = TrialRoutes.LIST[1]
+		local g = TrialRoutes.start(route)
 		local gap = math.sqrt((g.x - t.x) ^ 2 + (g.z - t.z) ^ 2)
-		assert(t and gap > TrialRoutes.START_RADIUS and gap < 100, `the trial spot is {gap} studs from its gate`)
+		-- Just short of the street race's start box, on the boulevard, driving on into it.
+		assert(t and gap > TrialRoutes.BOX_BACK and gap < TrialRoutes.BOX_BACK + 60, `the trial spot is {gap} studs from its arch`)
+		assert(not TrialRoutes.inBox(route, t.x, t.z) and TrialRoutes.inBox(route, t.x + t.dx * 40, t.z + t.dz * 40), "drives on into the box")
+		assert(Places.at(t.x, t.z) and (Places.at(t.x, t.z) :: any).id == "streetrace", "in the street race's place")
+		assert(t.y == route.y, "on the street's top")
 		assert(t.dx * g.dx + t.dz * g.dz > 0.99, "facing the gate's way")
 	end)
 

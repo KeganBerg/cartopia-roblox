@@ -29,7 +29,7 @@
 --                          visitors, their prizes rolled here (see Visitors)
 --   WebLink RemoteFunction client -> server: (code) -> ok, or why not: brings the player's web
 --                          town over, earned progress only (see WebLink)
---   Trial  RemoteEvent     time trials on the world's roads (server/Trials), and the Hub Grand
+--   Trial  RemoteEvent     the downtown street race (server/Trials), and the Hub Grand
 --                          Prix's races (server/HubEvents)
 --   HubEvent RemoteEvent   the hub's hourly events: toasts, thrown snowballs, hits (HubEvents)
 --   AdminRemote            only in the owner's own PlayerGui.CartopiaAdmin: the admin panel's
@@ -680,7 +680,8 @@ do
 		return root ~= nil and StuntPark.inside(root.Position.X, root.Position.Z, 150)
 	end)
 end
--- Time trials on the world's roads (server/Trials): start gates, checkpoints, best-time boards.
+-- The time trial: the half-mile street race down Park Street in Meridian (server/Trials): its
+-- arches, start box, checkpoints and best-times board.
 local trials = Trials.start(remotes, world, World.PITCH)
 -- Road signs pointing the way out to the new places: Highvale, Meridian City, the Raceway
 -- (server/Signposts, shared/Signposts).
