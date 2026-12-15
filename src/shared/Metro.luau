@@ -1761,13 +1761,14 @@ function Metro.shelters(): { { [string]: any } }
 	return out
 end
 
--- The city's car parks (shared/Garage), in the city's frame: { u, v, w, d } each.
+-- The city's car parks (shared/Garage), in the city's frame: { u, v, w, d, fu, fv } each, (fu, fv)
+-- the way its entrance faces (its first street side).
 function Metro.garages(): { { number } }
 	local out = {}
 	for _, b in blocks() do
 		for _, l in b.lots do
 			if l.garage then
-				table.insert(out, { l.u, l.v, l.w, l.d })
+				table.insert(out, { l.u, l.v, l.w, l.d, l.faces[1][1], l.faces[1][2] })
 			end
 		end
 	end
