@@ -88,6 +88,8 @@ require(script.SkinMotion).start()
 -- Tap-to-explain bubbles and Settings' FPS counter, over every screen.
 require(script.TapTip).start()
 require(script.Fps).start()
+-- One frame-rate sample a minute to the server's analytics (client/FrameStats).
+require(script.FrameStats).start()
 require(script.Hud).start()
 -- The street race downtown: waiting card, countdown, checkpoint rings, timer and results (server/Trials).
 require(script.Trials).start()

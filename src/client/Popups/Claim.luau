@@ -14,6 +14,7 @@ local Remote = require(script.Parent.Parent.Remote)
 local TownCamera = require(script.Parent.Parent.TownCamera)
 local Motion = require(script.Parent.Parent.Motion)
 local Icons = require(script.Parent.Parent.Icons)
+local Preload = require(script.Parent.Parent.Preload)
 
 local Claim = {}
 
@@ -34,6 +35,57 @@ function Claim.start(ctx: any)
 
 	local note: TextLabel? = nil -- the card's second line, which counts the town in
 	local NOTE = "Your neighbours can drive over to see it"
+
+	-- This player's town folder (server/TownView), once it has reached this device.
+	local function myTown(): Instance?
+		local towns = workspace:FindFirstChild("Towns")
+		if towns then
+			for _, f in towns:GetChildren() do
+				if f:GetAttribute("Owner") == me.UserId then
+					return f
+				end
+			end
+		end
+		return nil
+	end
+
+	-- Waits (at most ARRIVE seconds) for the new town to be on this device and drawable, counting
+	-- it in on the card's second line.
+	local ARRIVE = 12
+	local function arrive()
+		local stop = os.clock() + ARRIVE
+		local function say(p: number)
+			local label = note
+			if label then
+				local tag = label.Parent and label.Parent:FindFirstChild("BestTag")
+				if tag and tag:IsA("GuiObject") then
+					tag.Visible = false
+				end
+				label.Text = `Building your town… {math.floor(math.clamp(p, 0, 1) * 100)}%`
+			end
+		end
+		say(0)
+		local town = myTown()
+		while not town and os.clock() < stop do
+			task.wait(0.1)
+			town = myTown()
+		end
+		if not town then
+			return
+		end
+		local origin = town:GetAttribute("Origin")
+		if typeof(origin) == "Vector3" and workspace.StreamingEnabled then
+			say(0.1)
+			pcall(function()
+				me:RequestStreamAroundAsync(origin, math.max(1, math.min(6, stop - os.clock())))
+			end)
+		end
+		say(0.3)
+		Preload.run({ town, workspace:FindFirstChild("Countryside") }, math.max(0, stop - os.clock()), function(done, total)
+			say(0.3 + 0.7 * done / total)
+		end)
+		say(1)
+	end
 
 	local function claimNow(i: number?): boolean
 		if busy then
@@ -60,6 +112,12 @@ function Claim.start(ctx: any)
 		end)
 		local ok = Remote.social("claim", i)
 		waiting = false
+		if ok then
+			-- The map stays up (3D still off) while the new town reaches this device: its parts
+			-- streamed in round it and its meshes and textures downloaded. Shown at once, the far
+			-- half of the town was bare grey ground and dark shadows for several seconds.
+			arrive()
+		end
 		local label = note
 		if label then
 			label.Text = NOTE
@@ -905,7 +963,8 @@ function Claim.start(ctx: any)
 		if me:GetAttribute("NeedsPlot") == true then
 			TownCamera.setOverview(true)
 			draw()
-		elseif #shown > 0 then
+		elseif #shown > 0 and not busy then
+			-- (While a claim is busy, claimNow lifts the map itself once the town has arrived.)
 			clear()
 			TownCamera.setPaused(false)
 			TownCamera.setOverview(false)

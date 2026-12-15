@@ -1320,6 +1320,87 @@ _G.topShots = function(hudArg, playerArg, W, H)
 		world.Parent = game.Workspace
 	end
 	world:SetAttribute("Reach", 9000)
+	-- A new town's first drive: the NEXT GOAL hand under the goal tracker and the "W A S D to
+	-- drive" toast (client/GetIn), which must start under the hand's tag.
+	do
+		hudArg.ctx.close()
+		for _, g in pg:GetChildren() do
+			if g:IsA("ScreenGui") and g ~= hudArg.gui then
+				g.Enabled = false
+			end
+		end
+		local center = hudArg.gui:FindFirstChild("Center", true)
+		if center then
+			center.Visible = true
+		end
+		local hand = hudArg.gui:FindFirstChild("GoalHand", true)
+		if hand then
+			hand.Visible = true
+			hand.Parent.Visible = true
+		end
+		-- The keys row clears the tracker (Hud keysClear): give it the laid-out sizes it reads.
+		do
+			local rel = {}
+			Gui.onNode = function(g, n)
+				rel[g] = n
+			end
+			Gui.dump(hudArg.gui, W, H)
+			Gui.onNode = nil
+			for g, n in rel do
+				g.AbsolutePosition = R.Vector2.new(n.abs[1], n.abs[2])
+				g.AbsoluteSize = R.Vector2.new(n.abs[3], n.abs[4])
+			end
+			local keys = hudArg.gui:FindFirstChild("Keys", true)
+			local list = keys:FindFirstChildOfClass("UIListLayout")
+			local w, n = 0, 0
+			for _, k in keys:GetChildren() do
+				if k:IsA("GuiObject") and k.Visible then
+					w += k.AbsoluteSize.X
+					n += 1
+				end
+			end
+			list.AbsoluteContentSize = R.Vector2.new(w + math.max(0, n - 1) * list.Padding.Offset * hudArg.gui.Root.UIScale.Scale, 0)
+			hudArg.ctx.keysClear()
+		end
+		emu.require(client.RacewayHud).layout()
+		hudArg.ctx.toast("🚗 W A S D to drive   hold SHIFT to boost")
+		-- (Its pop-in is run to the end: the harness doesn't step tweens.)
+		for _, d in hudArg.gui:FindFirstChild("Toasts", true):GetDescendants() do
+			if d:IsA("UIScale") then
+				d.Scale = 1
+			end
+		end
+		-- (Only this toast, laid out by hand: the harness doesn't run the list layout.)
+		do
+			local tl = hudArg.gui:FindFirstChild("Toasts", true)
+			tl.Visible = true
+			for _, k in tl:GetChildren() do
+				if k:IsA("UIListLayout") then
+					k:Destroy()
+				elseif k:IsA("GuiObject") then
+					local label = k:FindFirstChildWhichIsA("TextLabel", true)
+					if label and string.find(label.Text, "W A S D") then
+						k.AnchorPoint = roblox.Vector2.new(0.5, 0)
+						k.Position = roblox.UDim2.new(0.5, 0, 0, 0)
+					else
+						k:Destroy()
+					end
+				end
+			end
+		end
+		fs.writeFile("build/shot-top-wasd-gui.json", serde.encode("json", { nodes = Gui.dump(hudArg.gui, W, H), bubbles = {} }))
+		print("[top] wrote top-wasd")
+		local tl = hudArg.gui:FindFirstChild("Toasts", true)
+		for _, t in tl:GetChildren() do
+			if t:IsA("GuiObject") then
+				t:Destroy()
+			end
+		end
+		if hand then
+			hand.Visible = false
+		end
+		emu.require(client.RacewayHud).layout()
+	end
 	local Quests = emu.require(RS.Shared.SideQuests)
 	local q = Quests.LIST[1]
 	playerArg:SetAttribute("SideQuests", Quests.encode({ [q.id] = 1 }))
