@@ -80,7 +80,7 @@ local function draw(page: Frame, _ctx: any, api: any, info: any)
 			pic.Position = UDim2.fromOffset(6, 5)
 			pic.Parent = row
 		end
-		Ui.text({ Text = `{if g.here then "🟢 " else ""}{g.name} · {g.town}`, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(84, 8), Size = UDim2.new(1, -230, 0, 20), Parent = row })
+		Ui.text({ Text = `{if g.here then "🟢 " else ""}{g.name}   {g.town}`, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(84, 8), Size = UDim2.new(1, -230, 0, 20), Parent = row })
 		Ui.text({ Text = `{g.car}  PI {g.pi}`, Body = true, TextSize = 12, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(84, 30), Size = UDim2.new(1, -230, 0, 16), Parent = row })
 		Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(140, 42), Parent = row }, `👻 {if g.par then "Par" else "Best"} {string.format("%.2f", g.t)}s ⛽{info.fuel}`, if car then "green" else "grey", if car then function()
 			api.start("ghost", { vs = g.owner })
@@ -151,7 +151,7 @@ function Ghost.extras(ctx: any, which: any, started: any, again: (string, any) -
 			return y + math.ceil(shown / 2) * 38
 		end,
 		buttons = function(_res: any): { DragStrip.Button }?
-			return { { text = "Back", kind = "garage" }, { text = `↻ Again · ⛽{data.RACE_FUEL}`, go = again("ghost", which) } }
+			return { { text = "Back", kind = "garage" }, { text = `↻ Again   ⛽{data.RACE_FUEL}`, go = again("ghost", which) } }
 		end,
 	}
 end

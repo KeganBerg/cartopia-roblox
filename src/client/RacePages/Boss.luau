@@ -48,7 +48,7 @@ local function prizeText(p: any): string
 	if (p.crates or 0) > 0 then
 		table.insert(parts, `📦 {p.crates} Gold Crate{if p.crates == 1 then "" else "s"}`)
 	end
-	return table.concat(parts, "  ·  ")
+	return table.concat(parts, "   ")
 end
 
 -- The intro: dark screen, thunder, BOSS RACE, the boss's name and lines; then `go`. A tap skips.
@@ -149,7 +149,7 @@ local function draw(page: Frame, _ctx: any, api: any, info: any)
 	local left = Ui.new("Frame", { Size = UDim2.new(0.4, -6, 1, 0), BackgroundTransparency = 1, Parent = page })
 	local _, banner = api.tile(left, { Size = UDim2.fromScale(1, 1) }, col:Lerp(Color3.fromHex("#1a0610"), 0.45):ToHex(), "#07040a", true)
 	banner.ClipsDescendants = true
-	Ui.text({ Text = `{v.icon} {v.name} · {distance.DIST[b.dist].label}{if b.night then " · 🌙" else ""}`, Body = true, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 12), Size = UDim2.new(1, -28, 0, 18), Parent = banner })
+	Ui.text({ Text = `{v.icon} {v.name}   {distance.DIST[b.dist].label}{if b.night then "   🌙" else ""}`, Body = true, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 12), Size = UDim2.new(1, -28, 0, 18), Parent = banner })
 	local nameL = Ui.text({ Text = `{b.icon} {b.name}`, TextSize = 30, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 34), Size = UDim2.new(1, -28, 0, 38), Stroke = 3, Shadow = 3, Parent = banner })
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 30, MinTextSize = 16, Parent = nameL })
 	Ui.text({ Text = string.upper(b.title), Body = true, Weight = "heavy", TextSize = 14, TextColor3 = col:Lerp(Ui.WHITE, 0.4), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 74), Size = UDim2.new(1, -28, 0, 18), Parent = banner })
@@ -196,8 +196,8 @@ local function draw(page: Frame, _ctx: any, api: any, info: any)
 		Ui.corner(14),
 		Ui.stroke(2.5, if got then GREEN else Color3.fromHex("#ffb300")),
 	})
-	Ui.text({ Text = if got then `✔ Beaten this week · 👹 {Bosses.TITLE}` else `👑 Beat {b.name} to win`, TextSize = 18, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 24), Parent = reward })
-	Ui.text({ Text = if got then `New boss in {trial.shortLeft(info.leftMs)} · race again for a faster time` else table.concat({ prizeText(info.prize), `👹 {Bosses.TITLE} title` }, if prizeText(info.prize) ~= "" then "  ·  " else ""), Body = true, Weight = "heavy", TextSize = 14, TextWrapped = true, TextColor3 = if got then Ui.MUTED else Color3.fromHex("#e65100"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 36), Size = UDim2.new(1, -24, 0, 36), Parent = reward })
+	Ui.text({ Text = if got then `✔ Beaten this week   👹 {Bosses.TITLE}` else `👑 Beat {b.name} to win`, TextSize = 18, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 24), Parent = reward })
+	Ui.text({ Text = if got then `New boss in {trial.shortLeft(info.leftMs)}   race again for a faster time` else table.concat({ prizeText(info.prize), `👹 {Bosses.TITLE} title` }, if prizeText(info.prize) ~= "" then "   " else ""), Body = true, Weight = "heavy", TextSize = 14, TextWrapped = true, TextColor3 = if got then Ui.MUTED else Color3.fromHex("#e65100"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 36), Size = UDim2.new(1, -24, 0, 36), Parent = reward })
 
 	-- The board: the week's fastest boss beats.
 	local boardF = Ui.new("Frame", { Name = "Board", Position = UDim2.fromOffset(0, 168), Size = UDim2.new(1, 0, 1, -168), BackgroundColor3 = Ui.WHITE, Parent = right }, {
@@ -218,7 +218,7 @@ local function draw(page: Frame, _ctx: any, api: any, info: any)
 			Ui.text({ Text = string.format("%.3fs", r.t), TextSize = 14, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 0), Size = UDim2.fromOffset(84, 24), Parent = row })
 		end
 		if bd.me and bd.me.place > #bd.top then
-			Ui.text({ Text = `You: #{bd.me.place} · {string.format("%.3fs", bd.me.t)}`, LayoutOrder = 99, Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 0, 20), Parent = boardF })
+			Ui.text({ Text = `You: #{bd.me.place}   {string.format("%.3fs", bd.me.t)}`, LayoutOrder = 99, Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 0, 20), Parent = boardF })
 		end
 	end
 end
@@ -246,7 +246,7 @@ function Boss.extras(_ctx: any, _which: any, started: any, again: (string, any) 
 	local e = started.extra or {}
 	local b = Bosses.byId(e.boss or "") or Bosses.LIST[1]
 	return {
-		title = `👹 {b.name} · Race {(e.race or 0) + 1} of {Bosses.BEST_OF}`,
+		title = `👹 {b.name}   Race {(e.race or 0) + 1} of {Bosses.BEST_OF}`,
 		icon = "👹",
 		heading = function(res: any): string?
 			local bs = res.boss
@@ -287,7 +287,7 @@ function Boss.extras(_ctx: any, _which: any, started: any, again: (string, any) 
 				y += 26
 			end
 			if bs.place then
-				Ui.text({ Text = `⚡ {MEDAL[bs.place] or `#{bs.place}`} fastest boss beat this week · {string.format("%.3fs", bs.best)}`, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.MUTED, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 20), Parent = card })
+				Ui.text({ Text = `⚡ {MEDAL[bs.place] or `#{bs.place}`} fastest boss beat this week   {string.format("%.3fs", bs.best)}`, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.MUTED, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 20), Parent = card })
 				y += 24
 			end
 			return y
@@ -295,7 +295,7 @@ function Boss.extras(_ctx: any, _which: any, started: any, again: (string, any) 
 		buttons = function(res: any): { DragStrip.Button }?
 			local bs = res.boss
 			local over = bs and bs.state ~= "on"
-			local label = if over then `↻ New series · ⛽{data.RACE_FUEL}` else `▶ Race {(bs and (bs.wins + bs.losses) or 0) + 1} · ⛽{data.RACE_FUEL}`
+			local label = if over then `↻ New series   ⛽{data.RACE_FUEL}` else `▶ Race {(bs and (bs.wins + bs.losses) or 0) + 1}   ⛽{data.RACE_FUEL}`
 			return { { text = "Back", kind = "garage" }, { text = label, go = again("boss", nil) } }
 		end,
 	}

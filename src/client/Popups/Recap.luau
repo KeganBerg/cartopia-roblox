@@ -29,7 +29,7 @@ function Recap.repLine(r: any): string
 	local to = reputation.REP_TITLES[(r.repTo or 0) + 1] or from
 	local line = if (r.repTo or 0) > (r.repFrom or 0) then `Title: {from.icon} {from.name} → <b>{to.icon} {to.name}</b>` else `Title: <b>{to.icon} {to.name}</b>`
 	if (r.tiers or 0) > 0 then
-		line ..= ` · {r.tiers} season tier{if r.tiers > 1 then "s" else ""} won`
+		line ..= `   {r.tiers} season tier{if r.tiers > 1 then "s" else ""} won`
 	end
 	return line
 end
@@ -49,7 +49,7 @@ end
 local function share(ctx: any, r: any)
 	local ok = pcall(function()
 		local opts = Instance.new("ExperienceInviteOptions")
-		opts.PromptMessage = `My Cartopia {r.name}: {r.races} races · {r.wins} wins · +{r.trophies} trophies · {r.stars} stars`
+		opts.PromptMessage = `My Cartopia {r.name}: {r.races} races   {r.wins} wins   +{r.trophies} trophies   {r.stars} stars`
 		SocialService:PromptGameInvite(Players.LocalPlayer, opts)
 	end)
 	if not ok then

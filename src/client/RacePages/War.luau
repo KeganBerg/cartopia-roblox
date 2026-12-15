@@ -13,7 +13,7 @@ War.title = "Crew war"
 function War.extras(ctx: any, _which: any, started: any, _again: (string, any) -> () -> ()): DragStrip.Extras
 	local e = (started.extra or {}).war or {}
 	return {
-		title = `⚔️ War race · {e.name or "Rival"}`,
+		title = `⚔️ War race   {e.name or "Rival"}`,
 		icon = "⚔️",
 		heading = function(res: any): string?
 			local w = res.war

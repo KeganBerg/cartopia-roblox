@@ -65,7 +65,7 @@ function World.draw(page: Frame, ctx: any, api: any)
 	if not open then
 		local need = reputation.REP_TITLES[wt.WORLD_TOUR_REP + 1]
 		local gate = Ui.new("Frame", { Name = "Gate", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 36), BackgroundColor3 = Color3.fromHex("#fff4d6"), Parent = list }, { Ui.corner(12) })
-		Ui.text({ Text = `🔒 {need.icon} {need.name} · {Ui.commas(r.toNext)} rep to go`, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), Parent = gate })
+		Ui.text({ Text = `🔒 {need.icon} {need.name}   {Ui.commas(r.toNext)} rep to go`, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), Parent = gate })
 	end
 
 	-- The countries, in order (.wt-stop).
@@ -79,7 +79,7 @@ function World.draw(page: Frame, ctx: any, api: any)
 			Ui.stroke(if nextOne then 3 else 2.5, if nextOne then Color3.fromHex("#2b8cff") else Ui.LINE),
 		})
 		Ui.text({ Text = stop.flag, TextSize = 28, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(0, 38, 1, 0), Parent = row })
-		Ui.text({ Text = `{stop.country} · {stop.name}`, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(58, 8), Size = UDim2.new(1, -230, 0, 20), Parent = row })
+		Ui.text({ Text = `{stop.country}   {stop.name}`, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(58, 8), Size = UDim2.new(1, -230, 0, 20), Parent = row })
 		Ui.text({ Text = `{v.icon} {v.name}{if stop.night then " 🌙" else ""}     {distance.DIST[stop.dist].label}     PI {stop.pi}`, Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Color3.fromHex("#4a6283"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(58, 30), Size = UDim2.new(1, -230, 0, 18), Parent = row })
 		local at = { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(150, 40), Parent = row }
 		if won then
@@ -101,7 +101,7 @@ function World.extras(ctx: any, which: any, started: any, again: (string, any) -
 	local i: number = which
 	local stop = wt.WORLD_TOUR[i + 1]
 	return {
-		title = `🌍 {stop.flag} {stop.country} · {i + 1} of {#wt.WORLD_TOUR}`,
+		title = `🌍 {stop.flag} {stop.country}   {i + 1} of {#wt.WORLD_TOUR}`,
 		heading = function(res: any): string?
 			return if res.champion then "WORLD CHAMPION!" else nil
 		end,

@@ -107,7 +107,7 @@ function Cup.draw(page: Frame, ctx: any, api: any)
 	host.Position = UDim2.new(1, -6, 0, 6)
 	host.Parent = banner
 	-- Words at the bottom: where, the cup's name, and its chips.
-	Ui.text({ Text = string.upper(`{v.icon} {v.name}{if r.night then " · 🌙" else ""} · {distance.DIST[r.dist].label}`), Body = true, Weight = "heavy", TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -84), Size = UDim2.new(1, -28, 0, 16), Parent = banner })
+	Ui.text({ Text = string.upper(`{v.icon} {v.name}{if r.night then "   🌙" else ""}   {distance.DIST[r.dist].label}`), Body = true, Weight = "heavy", TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -84), Size = UDim2.new(1, -28, 0, 16), Parent = banner })
 	Ui.text({ Text = `{cls.icon} {cls.name} Cup`, TextSize = 28, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -46), Size = UDim2.new(1, -28, 0, 34), Stroke = 2, Shadow = 2, Parent = banner })
 	local chips = Ui.new("Frame", { Name = "Chips", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -12), Size = UDim2.new(1, -24, 0, 28), BackgroundTransparency = 1, Parent = banner }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -239,7 +239,7 @@ function Cup.extras(ctx: any, which: any, _started: any, again: (string, any) ->
 	local r = cups.cupRace(which)
 	local cls = classes.carClass(r.cls)
 	return {
-		title = `{cls.icon} {cls.name} Cup · {string.rep("🏆", r.tier)}`,
+		title = `{cls.icon} {cls.name} Cup   {string.rep("🏆", r.tier)}`,
 		-- A first win's free crate (CupPrizePopup) and a whole class's cup won.
 		view = function(card: Frame, res: any, y: number): number
 			local function row(name: string, icon: string, text: string, sub: string?)

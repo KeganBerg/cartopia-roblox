@@ -120,7 +120,7 @@ function Daily.draw(page: Frame, ctx: any, api: any)
 	local _, bar = Ui.shadowed({ Name = "Loaner", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, BAR - 4), Parent = page }, { radius = 16, stroke = 2.5, drop = 3, colors = "navy" })
 	local well = Ui.new("Frame", { Position = UDim2.fromOffset(12, 8), Size = UDim2.new(0, 76, 1, -16), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.05, Parent = bar }, { Ui.corner(10), Ui.stroke(2, Ui.LINE) })
 	Thumb.new("Cars", run.car.id, UDim2.fromScale(1, 1), Color3.fromHex(run.color)).Parent = well
-	Ui.text({ Text = "📅 TODAY'S LOANER · STOCK", Body = true, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(100, 8), Size = UDim2.fromOffset(300, 16), TextColor3 = Color3.fromHex("#ffd54f"), Parent = bar })
+	Ui.text({ Text = "📅 TODAY'S LOANER   STOCK", Body = true, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(100, 8), Size = UDim2.fromOffset(300, 16), TextColor3 = Color3.fromHex("#ffd54f"), Parent = bar })
 	Ui.text({ Text = run.car.name, TextSize = 22, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(100, 24), Size = UDim2.new(1, -330, 0, 26), Shadow = 2, Parent = bar })
 	local piText = `PI {run.pi}`
 	local piChip = Ui.new("Frame", { Position = UDim2.fromOffset(100, 50), Size = UDim2.fromOffset(math.ceil(Ui.textWidth(piText, 13)) + 14, 18), BackgroundColor3 = Color3.fromHex("#ffd54f"), Parent = bar }, { Ui.corner(6), Ui.stroke(1.5, Ui.LINE) })
@@ -138,7 +138,7 @@ end
 function Daily.extras(_ctx: any, _which: any, started: any, again: (string, any) -> () -> ()): DragStrip.Extras
 	local venue = started.venue or {}
 	return {
-		title = `📅 Daily Run · {venue.name or ""}`,
+		title = `📅 Daily Run   {venue.name or ""}`,
 		heading = function(res: any): string?
 			local m = daily.DAILY_MEDALS[(res.medal or #daily.DAILY_MEDALS) + 1]
 			return `{if m then m.icon else "📅"} {fmt3(res.myTime)}`

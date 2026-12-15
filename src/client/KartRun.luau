@@ -631,7 +631,7 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 					again("gp", started.series)
 				end }
 			elseif g.round == started.round + 1 and series then
-				return { text = `▶ Race {g.round + 1} · ${Ui.commas(data.gpReward(series, g.round))}`, go = function()
+				return { text = `▶ Race {g.round + 1}   ${Ui.commas(data.gpReward(series, g.round))}`, go = function()
 					again("gp", started.series)
 				end }
 			end
