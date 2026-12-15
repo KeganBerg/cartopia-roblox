@@ -10,6 +10,7 @@
 -- Spin is open. The panel (Panels/Wheel) turns the wheel, kicks the flapper and says what won.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextService = game:GetService("TextService")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local wheel = require(Game.wheel) :: any
@@ -71,6 +72,36 @@ local function label(p: BasePart, text: string, color: string, stroke: string?)
 	end
 	l.Parent = gui
 	gui.Parent = p
+end
+
+-- The words on a slice (an amount, or today's part or paint name). TextScaled alone fills the whole
+-- box, but a slice narrows towards the hub, so a long name ran under the spokes ("AURORA" read
+-- "URORI"). Instead pick the biggest size whose wrapped words still fit the box AND the slice
+-- between its spokes at the words' inner edge; short amounts keep the size they had.
+-- box: the label's size in metres; rc: how far its centre sits from the wheel's middle.
+local SLICE_TAN = math.tan(math.pi / #wheel.WHEEL)
+local SPOKE_HALF = 0.045 + 0.02 -- half a spoke, and a little air beside it
+local function sliceWords(p: BasePart, text: string, box: Vector2, rc: number)
+	label(p, text, "#ffffff", "#14213d")
+	local l = p:FindFirstChildOfClass("SurfaceGui"):FindFirstChildOfClass("TextLabel") :: TextLabel
+	local PX = 40 * S -- SurfaceGui pixels per web metre
+	local bw, bh = box.X * PX, box.Y * PX
+	local size = 8
+	for ts = 100, 8, -1 do
+		local ok, got = pcall(TextService.GetTextSize, TextService, text, ts, Enum.Font.LuckiestGuy, Vector2.new(bw, 10000))
+		if not ok then
+			return -- no measuring here: keep TextScaled
+		end
+		-- Luckiest Guy's letters sit in the top of each line, about a fifth of a line clear of its foot.
+		local inner = rc - got.Y / PX / 2 + ts * 0.2 / PX
+		if got.X <= bw and got.Y <= bh and got.X / PX / 2 <= inner * SLICE_TAN - SPOKE_HALF then
+			size = ts
+			break
+		end
+	end
+	l.TextScaled = false
+	l.TextWrapped = true
+	l.TextSize = size
 end
 
 -- A part that moves with something (the wheel, the flapper), and where it sits on it.
@@ -265,8 +296,10 @@ local function buildWheel(world: Folder, level: number, art: Art?)
 			t = string.upper(art[s.id].name)
 		end
 		if t then
-			local p = turn({ Name = "Amount", Size = Vector3.new(0.62, 0.23, 0.01) * S, Transparency = 1 }, around(mid) * CFrame.new(0, 0.7 * S, 0.1 * S))
-			label(p, t, "#ffffff", "#14213d")
+			-- Names get a taller box (room for two or three lines) between the hub and the picture.
+			local box = if amount(s, level) then Vector2.new(0.62, 0.23) else Vector2.new(0.62, 0.34)
+			local p = turn({ Name = "Amount", Size = Vector3.new(box.X, box.Y, 0.01) * S, Transparency = 1 }, around(mid) * CFrame.new(0, 0.7 * S, 0.1 * S))
+			sliceWords(p, t, box, 0.7)
 		end
 	end
 	-- Spokes on the slice edges, a peg at each end for the flapper.
