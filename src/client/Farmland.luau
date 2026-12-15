@@ -215,7 +215,24 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 				pad.PaddingRight = UDim.new(0, py)
 				pad.Parent = label
 			end
+			label.RichText = p.rich == true
 			label.Parent = gui
+			if p.ticker then
+				-- A stock ticker (client/Tickers): the words at their own size in a strip `span`
+				-- bands long, and a second copy after it, so they run round without a gap.
+				local plain = string.gsub(p.text, "<[^>]->", "")
+				local span = math.max(1.5, #plain * 0.62 * p.h / p.w)
+				gui.ClipsDescendants = true
+				label.Name = "TickA"
+				label.Size = UDim2.fromScale(span, 1)
+				label.TextXAlignment = Enum.TextXAlignment.Left
+				local copy = label:Clone()
+				copy.Name = "TickB"
+				copy.Position = UDim2.fromScale(span, 0)
+				copy.Parent = gui
+				part:SetAttribute("TickerSpan", span)
+				part:AddTag("Ticker")
+			end
 			gui.Parent = part
 		end
 	end

@@ -61,6 +61,8 @@ require(script.Arena).start()
 require(script.ArenaGame).start()
 -- The big title as you arrive somewhere new: Meridian City, Downtown Highvale, the Raceway (client/PlaceBanner).
 require(script.PlaceBanner).start()
+-- The Financial District's stock tickers run along their canopies (client/Tickers).
+require(script.Tickers).start()
 -- Side Quests out there: quest givers, markers, clues, banner and tracker (client/SideQuests).
 require(script.SideQuests).start()
 -- The secret sewer maze under Meridian's city square and Rat Joe's cistern (client/Sewer, client/RatJoe).

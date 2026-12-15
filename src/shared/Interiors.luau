@@ -50,6 +50,9 @@ Interiors.KINDS = {
 	-- (Chinatown's own: picked only there, shared/Storefront's TRADES.chinatown.)
 	dimsum = { label = "DIM SUM", awning = "#b71c1c", floor = "#8d6e63", wall = "#f6e7cf" },
 	herbal = { label = "HERBS", awning = "#5a2e1a", floor = "#a1887f", wall = "#efe2c8" },
+	-- (The Financial District's own: picked only there, shared/Storefront's TRADES.financial.)
+	broker = { label = "BROKERS", awning = "#0b2545", floor = "#9aa3ad", wall = "#eef0f2" },
+	jeweler = { label = "JEWELS", awning = "#141518", floor = "#e6e1d8", wall = "#f4efe8" },
 }
 -- The kinds a shop can be, picked by seed (lobby is placed, not picked).
 Interiors.ORDER = { "deli", "ramen", "boutique", "gallery", "bagels", "sushi", "juice", "vinyl", "shoes", "optics", "bistro", "games", "florist", "tea", "burgers", "books", "hotel", "bank", "pharmacy", "gym" }
@@ -70,6 +73,8 @@ Interiors.ALL = table.clone(Interiors.ORDER)
 table.insert(Interiors.ALL, "lobby")
 table.insert(Interiors.ALL, "dimsum")
 table.insert(Interiors.ALL, "herbal")
+table.insert(Interiors.ALL, "broker")
+table.insert(Interiors.ALL, "jeweler")
 
 function Interiors.pick(seed: number): string
 	return Interiors.ORDER[1 + math.floor(hash(seed, 77) * #Interiors.ORDER)]
@@ -2088,6 +2093,190 @@ MORE.herbal = function(kit)
 end
 
 
+-- ---- The Financial District's own businesses (Kegan, 2026-12-15) --------------------------------
+-- broker   a trading floor: rows of desks with three screens of charts each, office chairs, a big
+--          market wall with bars and the cities' clocks, a glass meeting room at the back
+-- jeweler  a jeweller's: glass cases of rings, necklaces and watches on velvet, a mirrored back
+--          wall, a chandelier, the vault door, a rug and chairs for customers
+
+local BRONZE = "#b08a4a"
+local UP, DOWN = "#2ee88a", "#ff5a5a"
+
+-- A trading desk at (a, b) facing the door's way (its screens' backs to the door): three screens of
+-- charts, a keyboard, an office chair behind it (a seat for a trader).
+local function tradeDesk(kit: Kit, a: number, b: number, k: number)
+	kit:box("DeskTop", a, 2.6, b, 6, 0.25, 2.6, "#e9e6e0", "SmoothPlastic", true)
+	for _, s in { -1, 1 } do
+		kit:box("DeskPanel", a + s * 2.85, 0, b, 0.25, 2.6, 2.4, "#3a3d42", "Metal")
+	end
+	for m = -1, 1 do
+		local ma = a + m * 1.9
+		kit:box("MonitorStand", ma, 2.85, b - 0.6, 0.3, 0.9, 0.3, "#2b2e33", "Metal")
+		local scr = kit:box("Monitor", ma, 3.4, b - 0.75, 1.8, 1.15, 0.12, "#0b1622", "SmoothPlastic")
+		scr.ry = m * -0.25
+		local up = (k + m) % 3 ~= 0
+		local line = kit:box("Chart", ma, 3.85, b - 0.83, 1.4, 0.1, 0.04, if up then UP else DOWN, "Neon")
+		line.ry, line.rz = m * -0.25, if up then 0.25 else -0.25
+	end
+	kit:box("Keyboard", a, 2.85, b + 0.5, 2, 0.1, 0.7, "#2b2e33", "SmoothPlastic")
+	-- The chair, on the door side (the trader faces the screens, away from the door).
+	local cb = b + 2.3
+	kit:pole("ChairBase", a, 0, cb, 0.25, 1.6, "#2b2e33", "Metal")
+	kit:pole("ChairStem", a, 0.25, cb, 1.35, 0.25, "#9e9e9e", "Metal")
+	kit:box("ChairSeat", a, 1.6, cb, 1.6, 0.35, 1.6, "#1f2a3a", "SmoothPlastic")
+	kit:box("ChairBack", a, 1.95, cb + 0.75, 1.6, 2, 0.25, "#1f2a3a", "SmoothPlastic")
+	kit:spot(a, cb, 0, -1, 1.95)
+end
+
+FIT.broker = function(kit)
+	local W, D = kit.W, kit.D
+	-- The market wall at the back: a dark board with green and red bars and the index's word.
+	local mw = math.min(W - 6, 24)
+	kit:box("MarketWall", 0, 4.5, D - 0.6, mw, 7, 0.3, "#0b1622", "SmoothPlastic")
+	kit:box("MarketFrame", 0, 4.3, D - 0.55, mw + 0.6, 7.4, 0.2, "#2b2e33", "Metal")
+	local head = kit:box("MarketTitle", 0, 9.6, D - 0.8, math.min(mw - 2, 14), 1.4, 0.1, "#0b1622", "SmoothPlastic")
+	head.text, head.tc, head.font = "MERIDIAN 500  +1.84%", UP, "GothamBlack"
+	local nb = math.floor((mw - 2) / 1.3)
+	for k = 0, nb - 1 do
+		local h = 0.6 + 3.4 * hash(kit.seed + k, 41)
+		kit:box("MarketBar", -mw / 2 + 1 + (k + 0.5) * (mw - 2) / nb, 5, D - 0.8, 0.8, h, 0.1, if hash(kit.seed + k, 42) < 0.65 then UP else DOWN, "Neon")
+	end
+	-- The cities' clocks over the market wall.
+	local CLOCKS = { "MERIDIAN", "HIGHVALE", "THE HUB", "THE FARMS" }
+	for k, name in CLOCKS do
+		local a = -mw / 2 + (k - 0.5) * mw / #CLOCKS
+		local face = kit:rod("WallClock", a, 13, D - 0.5, 0.2, 1.5, "#fafafa")
+		face.ry = HALF_PI
+		kit:box("ClockHand", a, 13, D - 0.62, 0.1, 0.6, 0.05, "#212121").rz = k * 0.7
+		local tag = kit:box("ClockName", a, 11.6, D - 0.55, 2.4, 0.6, 0.1, "#2b2e33", "SmoothPlastic")
+		tag.text, tag.tc = name, "#f5f5f5"
+	end
+	-- Rows of trading desks, screens facing the market wall.
+	local per = math.max(1, math.floor((W - 4) / 7))
+	local made = 0
+	for row = 0, 1 do
+		local b = if row == 0 then 11 else 17
+		for c = 0, per - 1 do
+			local a = -((per - 1) * 7) / 2 + c * 7
+			if made < 8 and not (row == 0 and math.abs(a) < 4.2) then
+				tradeDesk(kit, a, b, made)
+				made += 1
+			end
+		end
+	end
+	-- A reception desk by the door.
+	local ra = -W / 2 + 4.2
+	kit:box("Reception", ra, 0, 6, 4.6, 3.4, 2, "#1c1d21", "SmoothPlastic", true)
+	kit:box("ReceptionTop", ra, 3.4, 6, 5, 0.25, 2.4, BRONZE, "Metal")
+	kit:spot(ra, 8.2, 0, -1, nil, "staff")
+end
+
+FIT.jeweler = function(kit)
+	local W, D = kit.W, kit.D
+	-- Glass cases along both side walls and across the back, black lacquer bases, velvet inside.
+	local VELVET = if kit:r(43) < 0.5 then "#1a2a5a" else "#5a1426"
+	local function case(a: number, b: number, w: number, d: number, k: number)
+		kit:box("CaseBase", a, 0, b, w, 3, d, "#141518", "SmoothPlastic", true)
+		kit:box("CaseTrim", a, 3, b, w + 0.1, 0.12, d + 0.1, BRONZE, "Metal")
+		kit:box("Velvet", a, 3.12, b, w - 0.4, 0.1, d - 0.4, VELVET, "SmoothPlastic")
+		kit:box("CaseGlass", a, 3.12, b, w, 1.6, d, "#dff1f8", "Glass").t = 0.7
+		-- What's on show: rings, a watch or a necklace on a little bust, by turns.
+		local along = w > d
+		local len = if along then w else d
+		local n = math.max(1, math.floor((len - 1) / 1.6))
+		for i = 0, n - 1 do
+			local s = -len / 2 + 0.8 + (i + 0.5) * (len - 1.6) / n
+			local ia, ib = if along then a + s else a, if along then b else b + s
+			local kind = (i + k) % 3
+			if kind == 0 then
+				kit:pole("Ring", ia, 3.22, ib, 0.12, 0.45, "#e8c66a", "Metal")
+				kit:ball("Gem", ia, 3.42, ib, 0.22, if (i + k) % 2 == 0 then "#e3f2fd" else "#e53935", "Glass")
+			elseif kind == 1 then
+				kit:box("WatchStrap", ia, 3.22, ib, 0.3, 0.06, 0.9, "#3e2723", "SmoothPlastic")
+				kit:pole("WatchFace", ia, 3.28, ib, 0.12, 0.5, "#cfd8dc", "Metal")
+			else
+				kit:pole("Bust", ia, 3.22, ib, 0.9, 0.35, "#0d0d0f", "SmoothPlastic")
+				kit:ball("BustTop", ia, 4.2, ib, 0.6, "#0d0d0f", "SmoothPlastic")
+				kit:pole("Necklace", ia, 3.9, ib, 0.08, 0.55, "#e8c66a", "Metal")
+			end
+		end
+	end
+	local sl = math.min(D - 12, 12)
+	for _, s in { -1, 1 } do
+		case(s * (W / 2 - 1.8), 7.5 + sl / 2, 2.4, sl, if s < 0 then 0 else 1)
+	end
+	local cw = math.min(W - 12, 14)
+	case(0, D - 9, cw, 2.4, 2)
+	-- The counter behind the back case, the mirrored back wall with lit niches, the vault door.
+	counter(kit, 0, D - 5.4, math.min(cw, 8), "#efe9df", "#141518")
+	kit:box("Mirror", 0, 4, D - 0.45, math.min(W - 8, 18), 7, 0.1, "#e3eef5", "Glass").t = 0.15
+	for _, s in { -1, 1 } do
+		local va = s * math.min(W / 2 - 4, 12)
+		if s > 0 then
+			kit:rod("VaultDoor", va, 4.5, D - 0.8, 0.6, 5, "#b0b6bc", "Metal").ry = HALF_PI
+			kit:rod("VaultWheel", va, 4.5, D - 1.2, 0.3, 1.6, "#d4a53a", "Metal").ry = HALF_PI
+			kit:box("VaultBolt", va, 4.4, D - 1.4, 2.2, 0.2, 0.2, "#d4a53a", "Metal")
+		else
+			kit:box("Niche", va, 4, D - 0.6, 3, 4, 0.2, "#1c1d21", "SmoothPlastic")
+			kit:ball("NicheGem", va, 6, D - 1, 0.8, "#4fc3f7", "Glass")
+			kit:box("NicheLight", va, 7.7, D - 0.8, 2, 0.15, 0.4, "#fff3d6", "Neon")
+		end
+	end
+	-- Two chairs at the side cases, a round rug in the middle.
+	for _, s in { -1, 1 } do
+		local a = s * (W / 2 - 4.6)
+		kit:pole("ChairLeg", a, 0, 11, 1.8, 0.3, "#d4a53a", "Metal")
+		kit:pole("ChairSeat", a, 1.8, 11, 0.4, 1.4, "#f3e9dc", "SmoothPlastic")
+		kit:spot(a, 11, s, 0, 2.2)
+	end
+	kit:pole("Rug", 0, 0.08, 15, 0.06, math.min(W - 10, 10), "#e9e1d4", "SmoothPlastic")
+end
+
+MORE.broker = function(kit)
+	local W, D = kit.W, kit.D
+	-- A glass meeting room in the back corner, a water cooler, plants, a ticker strip on the wall.
+	local ma = W / 2 - 4.5
+	if W >= 44 then
+		kit:box("MeetGlass", ma - 4, 0.08, D - 5, 0.2, 8, 8, "#dff1f8", "Glass").t = 0.6
+		kit:box("MeetGlass", ma, 0.08, D - 9, 8, 8, 0.2, "#dff1f8", "Glass").t = 0.6
+		kit:box("MeetTable", ma, 2.4, D - 5, 4, 0.2, 3, "#1c1d21", "SmoothPlastic", true)
+		kit:pole("MeetLeg", ma, 0, D - 5, 2.4, 0.4, "#9e9e9e", "Metal")
+		for _, s in { -1, 1 } do
+			kit:box("MeetChair", ma + s * 2.6, 0, D - 5, 1.4, 1.8, 1.4, "#1f2a3a", "SmoothPlastic")
+		end
+	end
+	kit:box("Cooler", -W / 2 + 1.6, 0.08, 14.5, 1.6, 3.8, 1.6, "#eceff1", "Metal", true)
+	kit:pole("CoolerJug", -W / 2 + 1.6, 3.9, 14.5, 1.8, 1.2, "#4fc3f7", "Glass").t = 0.3
+	plant(kit, W / 2 - 2, 6.4, 0.9)
+	local strip = kit:box("WallTicker", -W / 2 + 0.42, 9, D / 2, 0.1, 1, math.min(D - 8, 18), "#0b1622", "SmoothPlastic")
+	strip.ry = -HALF_PI
+	strip.w, strip.d = math.min(D - 8, 18), 0.1
+	strip.text, strip.tc, strip.font = "CRTP +2.4   MRD +1.1   HVLE -0.6   TURBO +3.0", UP, "GothamBlack"
+	for k = 0, 2 do
+		pendant(kit, -W / 4 + k * W / 4, 14.5, "#2b2e33", 3.2)
+	end
+end
+
+MORE.jeweler = function(kit)
+	local W, D = kit.W, kit.D
+	-- A crystal chandelier on a chain, spotlights over the cases, a doorman's stand, a plant.
+	local cy = 11.6
+	cord(kit, 0, cy + 0.6, 15)
+	kit:pole("ChandelierRing", 0, cy, 15, 0.4, 3.2, "#d4a53a", "Metal")
+	for k = 0, 7 do
+		local ang = k / 8 * math.pi * 2
+		kit:ball("Crystal", math.cos(ang) * 1.4, cy - 0.5, 15 + math.sin(ang) * 1.4, 0.5, "#f5fbff", "Glass")
+		kit:ball("Candle", math.cos(ang) * 1.4, cy + 0.6, 15 + math.sin(ang) * 1.4, 0.35, "#fff3c4", "Neon")
+	end
+	kit:ball("CrystalDrop", 0, cy - 0.9, 15, 0.8, "#f5fbff", "Glass")
+	for _, s in { -1, 1 } do
+		kit:box("Spot", s * (W / 2 - 1.8), kit.H - 0.7, 12, 0.8, 0.4, 3, "#fff3d6", "Neon")
+	end
+	plant(kit, -W / 2 + 2.2, 4.6, 0.8)
+	kit:box("PriceCard", 0, 3.25, D - 9 - 1.25, 1.4, 0.5, 0.05, "#fafafa", "SmoothPlastic")
+end
+
+
 -- A tall tower's lobby: a security desk, a bank of lifts with call buttons and floor lights,
 -- turnstiles before them, a waiting area with leather benches, the building's directory, a wall of
 -- letterboxes, a big painting, plants and a chandelier.
@@ -2250,7 +2439,7 @@ function Interiors.unit(kind: string, W: number, seed: number, sign: { [string]:
 	local D, H = kit.D, kit.H
 	local look = Interiors.look(kind, seed)
 	-- The floor, the back wall's finish, the side walls' finish, the ceiling and its lights.
-	kit:box("Floor", 0, 0, D / 2, W - 0.2, 0.08, D - 0.6, look.floor, if kind == "bank" or kind == "hotel" or kind == "lobby" then "Marble" elseif kind == "gym" then "Rubber" elseif kind == "books" or kind == "bistro" or kind == "ramen" then "WoodPlanks" else "SmoothPlastic")
+	kit:box("Floor", 0, 0, D / 2, W - 0.2, 0.08, D - 0.6, look.floor, if kind == "bank" or kind == "hotel" or kind == "lobby" or kind == "jeweler" then "Marble" elseif kind == "gym" then "Rubber" elseif kind == "books" or kind == "bistro" or kind == "ramen" then "WoodPlanks" else "SmoothPlastic")
 	kit:box("BackWall", 0, 0, D - 0.3, W - 0.2, H, 0.2, if look.feature then mix(look.accent, look.wall, 0.25) else look.wall)
 	for _, s in { -1, 1 } do
 		kit:box("SideWall", s * (W / 2 - 0.25), 0, D / 2, 0.2, H, D - 0.6, look.wall)

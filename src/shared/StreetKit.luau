@@ -32,6 +32,7 @@ StreetKit.LOOKS = {
 	market = { kind = "heritage", paint = "#1f4a3a", trim = "#c9a24a", banner = "#e0782a", bannerTc = "#fff8e8", text = "MARKET\nST", basket = false },
 	downtown = { kind = "model", paint = "#2b3035", trim = "#2b3035", banner = "#163a63", bannerTc = "#ffffff", text = "DOWN\nTOWN" },
 	chinatown = { kind = "heritage", paint = "#9e1b16", trim = "#d4a53a", banner = "#b71c1c", bannerTc = "#f6cf5a", text = "CHINA\nTOWN", basket = false },
+	financial = { kind = "model", paint = "#2b3035", trim = "#c9a45c", banner = "#0b2545", bannerTc = "#f2d27a", text = "FINANCIAL\nDISTRICT" },
 	highvale = { kind = "heritage", paint = "#1c1f22", trim = "#b8923a", banner = "#1e4d7a", bannerTc = "#f3e6c8", text = "HIGH\nVALE", basket = true },
 } :: { [string]: Look }
 
@@ -389,6 +390,51 @@ function StreetKit.gate(out: { Piece }, u0: number, v0: number, u1: number, v1: 
 		put({ n = "GateLanternCap", s = "Cylinder", y = top - 3.15, w = 0.3, h = 1.1, d = 1.1, rz = HALF_PI, c = GOLD, m = "Metal", lod = "fine" }, a, 0)
 		put({ n = "GateTassel", s = "Block", y = top - 3.9, w = 0.18, h = 1.2, d = 0.18, c = "#e53935", m = "SmoothPlastic", lod = "fine" }, a, 0)
 	end
+end
+
+-- The Financial District's bronze bull on a polished stone plinth (the towers' plazas), head down,
+-- side on to the street, its name on a bronze plate on the plinth's street face. (u, v): its
+-- middle; y: the ground's top; turn: the way to the street (as lamp's).
+function StreetKit.bull(out: { Piece }, u: number, v: number, y: number, turn: number, winter: boolean)
+	local au, av = math.cos(turn), -math.sin(turn)
+	local tu, tv = -math.sin(turn), -math.cos(turn)
+	local function put(p: Piece, a: number, t: number)
+		p.u, p.v = u + au * a + tu * t, v + av * a + tv * t
+		p.ry = turn + (p.ry or 0)
+		p.lod = p.lod or "near"
+		table.insert(out, p)
+	end
+	local BRONZE, LIGHT, STONE = "#8c6a3c", "#c9a45c", "#2e3035"
+	local top = y + 2.4
+	put({ n = "BullPlinth", s = "Block", y = y + 1.2, w = 12, h = 2.4, d = 5.4, c = STONE, m = "SmoothPlastic", solid = true }, 0, 0)
+	put({ n = "BullPlinthCap", s = "Block", y = top - 0.15, w = 12.4, h = 0.3, d = 5.8, c = "#3a3d42", m = "SmoothPlastic", lod = "fine" }, 0, 0)
+	put({ n = "BullPlate", s = "Block", y = y + 1.2, w = 6, h = 1, d = 0.12, c = LIGHT, m = "Metal", text = "THE MERIDIAN BULL", font = "Bodoni", tc = "#1c1d21", ts = "none", pad = 0.1, lod = "fine" }, 0, 2.75)
+	if winter then
+		put({ n = "BullSnow", s = "Block", y = top + 0.1, w = 11.6, h = 0.2, d = 5, c = "#eef2f4", m = "Snow", lod = "fine" }, 0, 0)
+	end
+	-- Legs: the front pair reaching forward, the back pair pushing off; dark hooves.
+	for _, leg in { { 2.7, 0.95, -0.3 }, { 2.4, -0.95, -0.18 }, { -2.7, 0.95, 0.3 }, { -2.5, -0.95, 0.22 } } do
+		local a, t, lean = leg[1], leg[2], leg[3]
+		put({ n = "BullLeg", s = "Cylinder", y = top + 1.6, w = 3.4, h = 0.95, d = 0.95, rz = math.pi / 2 - lean, c = BRONZE, m = "Metal" }, a - lean * 1.6, t)
+		put({ n = "BullHoof", s = "Block", y = top + 0.25, w = 1.1, h = 0.5, d = 1, c = "#3b2a18", m = "Metal", lod = "fine" }, a - lean * 3.2, t)
+	end
+	-- Body: barrel, hump over the shoulders, rump, a low neck and head.
+	put({ n = "BullBody", s = "Ball", y = top + 4.3, w = 7.4, h = 3.8, d = 3.6, c = BRONZE, m = "Metal", solid = true }, 0, 0)
+	put({ n = "BullHump", s = "Ball", y = top + 5.1, w = 3.8, h = 3.6, d = 3.8, c = BRONZE, m = "Metal" }, 2.3, 0)
+	put({ n = "BullRump", s = "Ball", y = top + 4.6, w = 3.4, h = 3.4, d = 3.4, c = BRONZE, m = "Metal" }, -2.8, 0)
+	put({ n = "BullNeck", s = "Ball", y = top + 4.3, w = 2.8, h = 2.6, d = 2.6, c = BRONZE, m = "Metal" }, 3.9, 0)
+	put({ n = "BullHead", s = "Ball", y = top + 3.4, w = 2.6, h = 2.1, d = 2.1, rz = -0.5, c = BRONZE, m = "Metal" }, 5.1, 0)
+	put({ n = "BullMuzzle", s = "Ball", y = top + 2.6, w = 1.4, h = 1.3, d = 1.6, c = LIGHT, m = "Metal" }, 6, 0)
+	for _, sd in { -1, 1 } do
+		put({ n = "BullEye", s = "Ball", y = top + 3.7, w = 0.3, h = 0.3, d = 0.3, c = "#2b1d10", m = "Metal", lod = "fine" }, 5.5, sd * 0.85)
+		put({ n = "BullEar", s = "Ball", y = top + 4.3, w = 0.5, h = 0.4, d = 0.9, c = BRONZE, m = "Metal", lod = "fine" }, 4.7, sd * 1.25)
+		-- Horns: out to the side, then sweeping forward and up to a pale tip.
+		put({ n = "BullHorn", s = "Cylinder", y = top + 4.2, w = 1.7, h = 0.45, d = 0.45, ry = math.pi / 2, rz = sd * 0.35, c = "#d8c49a", m = "Metal" }, 5.0, sd * 1.5)
+		put({ n = "BullHorn", s = "Cylinder", y = top + 4.85, w = 1.3, h = 0.32, d = 0.32, rz = 0.8, c = "#e8dcc0", m = "Metal", lod = "fine" }, 5.5, sd * 2.2)
+	end
+	-- The tail, curling up off the rump, a tuft at its end.
+	put({ n = "BullTail", s = "Cylinder", y = top + 5.6, w = 2.6, h = 0.28, d = 0.28, rz = -0.9, c = BRONZE, m = "Metal", lod = "fine" }, -4.6, 0)
+	put({ n = "BullTuft", s = "Ball", y = top + 6.6, w = 0.7, h = 0.9, d = 0.7, c = BRONZE, m = "Metal", lod = "fine" }, -5.4, 0)
 end
 
 -- A city fountain (Meridian's plazas and parks, Highvale Square): an eight-sided granite pool on a
