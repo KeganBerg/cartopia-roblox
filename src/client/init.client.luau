@@ -63,6 +63,8 @@ require(script.ArenaGame).start()
 require(script.PlaceBanner).start()
 -- The Financial District's stock tickers run along their canopies (client/Tickers).
 require(script.Tickers).start()
+-- Street clocks in the old town, Financial District and Highvale tell the game's time (client/StreetClocks).
+require(script.StreetClocks).start()
 -- Side Quests out there: quest givers, markers, clues, banner and tracker (client/SideQuests).
 require(script.SideQuests).start()
 -- The secret sewer maze under Meridian's city square and Rat Joe's cistern (client/Sewer, client/RatJoe).

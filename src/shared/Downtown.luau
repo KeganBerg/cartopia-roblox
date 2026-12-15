@@ -18,6 +18,9 @@ local Storefront = if env.game
 local StreetKit = if env.game
 	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("StreetKit")) :: any
 	else (require :: any)("./StreetKit")
+local DistrictKit = if env.game
+	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("DistrictKit")) :: any
+	else (require :: any)("./DistrictKit")
 local Facades = if env.game
 	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Facades")) :: any
 	else (require :: any)("./Facades")
@@ -191,7 +194,8 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 					StreetKit.lamp(out, StreetKit.LOOKS.highvale, u, v, 0.6, toStreet, winter, seed * 16 + side * 4 + k, true)
 				end
 				if not park and hash(seed * 4 + side, k + 20) < 0.4 then
-					prop("prop:bin", u + (if side >= 3 then 0 else 3.2), v + (if side <= 2 then 0 else 3.2), toStreet)
+					-- Highvale's cast-iron bin (shared/DistrictKit).
+					DistrictKit.bin(out, DistrictKit.KITS.highvale, u + (if side >= 3 then 0 else 3.2), v + (if side <= 2 then 0 else 3.2), 0.6, toStreet, winter)
 				end
 			elseif not park and hash(seed * 4 + side, k) < 0.3 then
 				-- A car parked at the kerb, facing the way the traffic on its side goes, and a meter.
@@ -207,7 +211,10 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 			elseif not park then
 				local r = hash(seed * 4 + side, k + 130)
 				if r < 0.3 then
-					bench(out, u, v, 0.6, if side <= 2 then 0 else HALF_PI)
+					DistrictKit.bench(out, DistrictKit.KITS.highvale, u, v, 0.6, toStreet, winter)
+				elseif r < 0.36 and k % 4 == 2 then
+					-- Now and then Highvale's street clock.
+					DistrictKit.clock(out, DistrictKit.KITS.highvale, u, v, 0.6, toStreet, winter)
 				else
 					prop(if r < 0.6 then "prop:hydrant" elseif r < 0.75 then "prop:bikes" elseif r < 0.9 then "prop:news" else "prop:planter", u, v, toStreet)
 				end

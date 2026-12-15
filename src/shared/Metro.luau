@@ -37,6 +37,7 @@ local Scenery = shared("Scenery")
 local Storefront = shared("Storefront")
 local Facades = shared("Facades")
 local StreetKit = shared("StreetKit")
+local DistrictKit = shared("DistrictKit")
 local Garage = shared("Garage")
 local RoadLook = shared("RoadLook")
 local Raceway = shared("Raceway")
@@ -1629,6 +1630,9 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 	-- Its part of town's lamps and banners (the game's own street lamp downtown and in the mixed
 	-- blocks, cast-iron lanterns in Old Town and on Market Street).
 	local look = StreetKit.LOOKS[b.district]
+	-- Its bins, benches and street clock (shared/DistrictKit; the mixed blocks keep the game's own
+	-- bin and the plain bench).
+	local kit = DistrictKit.KITS[b.district]
 	local leaf = if winter then "#e3eaee" else "#4f8a33"
 	local edge = half - SIDEWALK + 4
 	for side = 1, 4 do
@@ -1701,8 +1705,17 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 				end
 				if hash(seed * 4 + side, k + 20) < 0.45 then
 					local du, dv = if side >= 3 then 0 else 3.2, if side <= 2 then 0 else 3.2
-					prop("prop:bin", u + du, v + dv, curb, toStreet)
+					if kit then
+						-- (A twin bin reaches 1.7 along the kerb: a little further from the lamp.)
+						local off = if kit.bin == "steel" then 0.6 else 0
+						DistrictKit.bin(out, kit, u + du + (if du > 0 then off else 0), v + dv + (if dv > 0 then off else 0), SINK + curb, toStreet, winter)
+					else
+						prop("prop:bin", u + du, v + dv, curb, toStreet)
+					end
 				end
+			elseif kit and kit.clock and k == 2 and side == 1 + seed % 4 and not inBay(side, s) then
+				-- The part of town's street clock, once a block.
+				DistrictKit.clock(out, kit, u, v, SINK + curb, toStreet, winter)
 			elseif k == SHELTER_SLOT and shelterSide(b) == side then
 				-- A bus stop: the shelter, and no car parked in front of it.
 				StreetKit.shelter(out, u, v, SINK + curb, toStreet, streetOf(b, side), seed + side)
@@ -1731,8 +1744,12 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 				table.insert(out, { n = "TreeGrate", s = "Block", u = u, y = SINK + curb + 0.02, v = v, w = 5, h = 0.3, d = 5, c = if winter then "#8d9399" else "#3d4044", m = "DiamondPlate", lod = "near" })
 				prop(if hash(seed, k * 7 + side) < 0.25 then "pine@1" else "tree@1", u, v, curb, hash(seed + side, k) * math.pi * 2, { scale = 0.9 + 0.35 * hash(seed + k, side), reach = 700 })
 			elseif hash(seed * 4 + side, k + 70) < 0.5 then
-				local turn = if side <= 2 then 0 else HALF_PI
-				bench(out, u, v, curb, turn)
+				if kit then
+					DistrictKit.bench(out, kit, u, v, SINK + curb, toStreet, winter)
+				else
+					local turn = if side <= 2 then 0 else HALF_PI
+					bench(out, u, v, curb, turn)
+				end
 			else
 				local r = hash(seed * 4 + side, k + 130)
 				prop(if r < 0.4 then "prop:hydrant" elseif r < 0.6 then "prop:bikes" elseif r < 0.8 then "prop:news" else "prop:planter", u, v, curb, toStreet)

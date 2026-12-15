@@ -93,6 +93,8 @@ const FAMILY = [
   [/^Subway/, 'subway'],
   [/^Garage/, 'garage'],
   [/^Bench/, 'bench'],
+  [/^Bin[A-Z]/, 'district bin'],
+  [/^Clock/, 'street clock'],
   [/^(Dumpster|Crate|BinBag)/, 'alley clutter'],
   [/^Escape/, 'fire escape'],
   [/^Bollard/, 'bollard'],
