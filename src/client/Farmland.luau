@@ -117,6 +117,11 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 			q.Shape = Enum.PartType.Cylinder
 		elseif p.s == "Ball" then
 			q.Shape = Enum.PartType.Ball
+		elseif p.s == "Egg" then
+			-- A ball stretched to its size (a Ball part is always round): a sphere mesh on a block.
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = q
 		end
 		part = q
 	end

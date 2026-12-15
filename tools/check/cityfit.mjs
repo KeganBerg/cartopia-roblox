@@ -86,7 +86,8 @@ function depth(A, B, stopBelow = -Infinity) {
 // Ground the furniture stands in (anything may sink into it).
 const GROUND = new Set(['Kerb', 'Bricks', 'Paving', 'Cobbles', 'Lawn', 'Edging', 'Path', 'Drain', 'Zebra', 'Centre', 'TreeGrate', 'Manhole', 'ManholeRim', 'Mat'])
 const FAMILY = [
-  [/^(Lantern|Banner|Festoon|Basket|Flowers)/, 'lantern'],
+  [/^(Lantern|Banner|Festoon|Basket|Flowers|Wreath)/, 'lantern'],
+  [/^(Snowman|Hay|Pumpkin|Gourd|Corn|Tulip)/, 'seasonal'],
   [/^(Sign|SignPost)$/, 'gate sign'],
   [/^(StreetSign|Sign(Frame|Bracket|Clamp)|LightPole|LightBox|Signal)$/, 'signal'],
   [/^(Shelter|BusStop)/, 'shelter'],

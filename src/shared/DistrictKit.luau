@@ -78,11 +78,11 @@ function DistrictKit.bin(out: { Piece }, kit: Kit, u: number, v: number, y: numb
 		put({ n = "BinPlinth", s = "Block", y = y + 0.2, w = 2.1, h = 0.4, d = 2.1, c = "#121316", m = "Granite", solid = true }, 0, 0)
 		put({ n = "BinBody", s = "Block", y = y + 1.85, w = 1.8, h = 2.9, d = 1.8, c = paint, m = "Granite", solid = true, lod = "near" }, 0, 0)
 		put({ n = "BinCap", s = "Block", y = y + 3.45, w = 2.0, h = 0.3, d = 2.0, c = trim, m = "Metal" }, 0, 0)
-		put({ n = "BinLid", s = "Ball", y = y + 3.65, w = 1.5, h = 0.6, d = 1.5, c = trim, m = "Metal" }, 0, 0)
+		put({ n = "BinLid", s = "Egg", y = y + 3.65, w = 1.5, h = 0.6, d = 1.5, c = trim, m = "Metal" }, 0, 0)
 		put({ n = "BinSlot", s = "Block", y = y + 2.9, w = 1.1, h = 0.35, d = 0.06, c = "#0b0b0c", m = "SmoothPlastic" }, 0, 0.92)
 		put({ n = "BinTrim", s = "Block", y = y + 2.5, w = 1.84, h = 0.12, d = 1.84, c = trim, m = "Metal" }, 0, 0)
 		if winter then
-			put({ n = "BinSnow", s = "Ball", y = y + 3.85, w = 1.6, h = 0.5, d = 1.6, c = SNOW, m = "Snow" }, 0, 0)
+			put({ n = "BinSnow", s = "Egg", y = y + 3.85, w = 1.6, h = 0.5, d = 1.6, c = SNOW, m = "Snow" }, 0, 0)
 		end
 	elseif style == "iron" then
 		-- A round cast-iron bin: a flared foot, two gold bands, a domed lid with a finial, a crest.
@@ -92,11 +92,11 @@ function DistrictKit.bin(out: { Piece }, kit: Kit, u: number, v: number, y: numb
 			put({ n = "BinBand", s = "Cylinder", y = y + h, w = 0.22, h = 1.78, d = 1.78, rz = HALF_PI, c = trim, m = "Metal" }, 0, 0)
 		end
 		put({ n = "BinRim", s = "Cylinder", y = y + 3.35, w = 0.2, h = 1.95, d = 1.95, rz = HALF_PI, c = paint, m = "Metal" }, 0, 0)
-		put({ n = "BinLid", s = "Ball", y = y + 3.5, w = 1.7, h = 0.8, d = 1.7, c = paint, m = "Metal" }, 0, 0)
+		put({ n = "BinLid", s = "Egg", y = y + 3.5, w = 1.7, h = 0.8, d = 1.7, c = paint, m = "Metal" }, 0, 0)
 		put({ n = "BinFinial", s = "Ball", y = y + 4.0, w = 0.35, h = 0.35, d = 0.35, c = trim, m = "Metal" }, 0, 0)
 		put({ n = "BinCrest", s = "Block", y = y + 1.85, w = 0.6, h = 0.75, d = 0.08, c = trim, m = "Metal" }, 0, 0.86)
 		if winter then
-			put({ n = "BinSnow", s = "Ball", y = y + 3.75, w = 1.5, h = 0.45, d = 1.5, c = SNOW, m = "Snow" }, 0, 0)
+			put({ n = "BinSnow", s = "Egg", y = y + 3.75, w = 1.5, h = 0.45, d = 1.5, c = SNOW, m = "Snow" }, 0, 0)
 		end
 	elseif style == "barrel" then
 		-- An oak barrel, wider at its middle, three iron hoops and a plank lid.

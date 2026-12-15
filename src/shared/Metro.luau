@@ -40,6 +40,7 @@ local StreetKit = shared("StreetKit")
 local DistrictKit = shared("DistrictKit")
 local Vendors = shared("Vendors")
 local Roadworks = shared("Roadworks")
+local Seasonal = shared("Seasonal")
 local Garage = shared("Garage")
 local RoadLook = shared("RoadLook")
 local Raceway = shared("Raceway")
@@ -1652,7 +1653,8 @@ local function stations(): { { [string]: any } }
 end
 
 -- A block's sidewalk, street furniture and (for a park) its lawn, in the block's frame.
-local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
+-- season: Catalog.SEASON, for the seasonal dressing (shared/Seasonal); nil leaves it off.
+local function furniture(b: Block, winter: boolean, props: { Prop }?, season: string?): { Piece }
 	local out: { Piece } = {}
 	-- The game's own models (cars, trees, lamps, hydrants...), for client/CityProps, in the block's frame.
 	local function prop(name: string, u: number, v: number, y: number, turn: number, extra: { [string]: any }?)
@@ -1757,6 +1759,10 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 						prop("prop:lamp", u, v, curb, toStreet)
 					end
 					StreetKit.lamp(out, look, u, v, SINK + curb, toStreet, winter, seed * 16 + side * 4 + k, k % 6 == 1)
+					if season == "winter" then
+						-- A Christmas wreath on the post (shared/Seasonal).
+						Seasonal.wreath(out, u, v, SINK + curb, toStreet, if look.kind == "model" then 0.55 else 0.375, 5.6)
+					end
 					if b.district == "market" and side == 2 and b.j == Metro.MARKET - 1 then
 						-- Festoons of bulbs across Market Street, to the lamp facing this one,
 						-- where both sides are on Market Street.
@@ -1780,6 +1786,9 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 					end
 				else
 					prop("prop:lamp", u, v, curb, toStreet)
+					if season == "winter" then
+						Seasonal.wreath(out, u, v, SINK + curb, toStreet, 0.55, 5.6)
+					end
 				end
 				if hash(seed * 4 + side, k + 20) < 0.45 then
 					local du, dv = if side >= 3 then 0 else 3.2, if side <= 2 then 0 else 3.2
@@ -1890,6 +1899,19 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 			end
 		end
 		StreetKit.fountain(out, 0, 0, SINK + curb + 0.4, 18, winter, true)
+		-- The season's dressing on the lawns either side of the fountain (shared/Seasonal):
+		-- snowmen in winter, tulip beds in spring, harvest displays in the fall, facing the fountain.
+		local lawn = SINK + curb + 0.4
+		for q, c in { { 32, 32 }, { -32, -32 }, { 32, -32 }, { -32, 32 } } do
+			local face = math.atan2(c[1], c[2])
+			if season == "winter" and q <= 2 then
+				Seasonal.snowman(out, c[1], c[2], lawn, face, seed + q)
+			elseif season == "spring" then
+				Seasonal.tulips(out, c[1], c[2], lawn, face + HALF_PI, 4, 10, seed + q)
+			elseif season == "fall" and q >= 3 then
+				Seasonal.harvest(out, c[1], c[2], lawn, face, seed + q)
+			end
+		end
 		-- An ice cream cart (hot cocoa in winter) on the path in from the south, between its lamps.
 		Vendors.cart(out, "icecream", 0, -52, SINK + curb + 0.5, -HALF_PI, winter)
 		-- Trees in a ring and scattered.
@@ -2176,7 +2198,7 @@ function Metro.spots(season: string?): { Spot }
 			-- (The raceway draws its own: client/Raceway.)
 			continue
 		end
-		add(b.u, b.v, furniture(b, winter, nil), 0)
+		add(b.u, b.v, furniture(b, winter, nil, season), 0)
 		for _, l in b.lots do
 			add(l.u, l.v, building(l, winter), l.h)
 			-- (Its solid street floor shows from anywhere: the towers stand on it.)
