@@ -175,6 +175,28 @@ for _, k in PICK do
 	end
 end
 
+-- The crossroads signs between the towns (shared/Signposts.grid): one of each arrow, flat.
+do
+	local seen = {}
+	for _, m in folder:GetChildren() do
+		local panel = m:FindFirstChild("Panel")
+		local face = panel and panel:FindFirstChild("Face")
+		local row = face and string.sub(m.Name, 1, 10) == "Crossroads" and face.Board:FindFirstChild("Row1")
+		local deg = row and row.Arrow.Rotation
+		if deg and not seen[deg] then
+			seen[deg] = true
+			local g = screenGui("Face")
+			local board = face:FindFirstChild("Board"):Clone()
+			local w, h = panel.Size.X * face.PixelsPerStud, panel.Size.Y * face.PixelsPerStud
+			board.Parent = g
+			local tag = if deg < 0 then "left" elseif deg > 0 then "right" else "ahead"
+			fs.writeFile(`build/places-face-crossroads-{tag}-gui.json`, serde.encode("json", { nodes = Gui.dump(g, w, h), bubbles = {}, size = { w, h } }))
+			g:Destroy()
+			print(`crossroads face {tag}: {w}x{h}`)
+		end
+	end
+end
+
 -- Remotes the menu asks.
 local remotes = Instance.new("Folder")
 remotes.Name = "Cartopia"

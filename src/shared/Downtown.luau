@@ -243,7 +243,7 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 		table.insert(out, { n = "Sign", s = "Block", u = sc, y = 9, v = sc, w = 46, h = 12, d = 2, ry = turn, c = "#1e3a5f", lod = "both", solid = true, text = "HIGHVALE" })
 		for _, du in { -18, 18 } do
 			-- Along the sign's own x: (cos turn, -sin turn).
-			table.insert(out, { n = "SignPost", s = "Block", u = sc + du * math.cos(turn), y = 2, v = sc - du * math.sin(turn), w = 2, h = 4, d = 2, c = "#37474f", lod = "near" })
+			table.insert(out, { n = "SignPost", s = "Block", u = sc + du * math.cos(turn), y = 2, v = sc - du * math.sin(turn), w = 2, h = 4, d = 2, c = "#37474f", lod = "near", solid = true })
 		end
 	end
 	return out

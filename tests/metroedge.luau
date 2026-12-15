@@ -150,6 +150,69 @@ return function(test)
 		assert(not MetroEdge.reachable(Metro.toWorld(-100, Metro.EXIT_FROM - 20)), "before the exits")
 	end)
 
+	test("metroedge: every city street runs out to the suburbs, with nothing solid in the way", function()
+		-- (Kegan, 2026-12-15: an invisible wall stopped him driving out toward the suburbs; most of
+		-- the city's streets used to end in its wall.) Every street end but the corners' and the
+		-- highway's is a gate.
+		local want = 0
+		for _, u in Metro.U_LINES do
+			if u > Metro.U0 + 1 and u < Metro.U1 - 1 then
+				want += if math.abs(u) > 1 then 2 else 1
+			end
+		end
+		for _, v in Metro.V_LINES do
+			if v > Metro.V0 + 1 and v < Metro.V1 - 1 then
+				want += 2
+			end
+		end
+		assert(#MetroEdge.GATES == want, `{#MetroEdge.GATES} gates, want {want}`)
+		-- Solid pieces: the walls, hedges and other fixed parts, and the houses' and shops' boxes.
+		local solids = {}
+		for _, list in { Metro.fixed("winter"), MetroEdge.fixed("winter") } do
+			for _, p in list do
+				if p.solid and p.w and p.d then
+					table.insert(solids, { x = p.x, z = p.z, y = p.y, w = p.w, h = p.h, d = p.d, ry = p.ry or 0, n = p.n })
+				end
+			end
+		end
+		for _, p in MetroEdge.props() do
+			local b = p.box
+			if b then
+				local c, s = math.cos(p.yaw), math.sin(p.yaw)
+				table.insert(solids, { x = p.x + b[1] * c + b[2] * s, z = p.z - b[1] * s + b[2] * c, y = p.y + b[5] / 2, w = b[3], h = b[5], d = b[4], ry = p.yaw, n = p.name })
+			end
+		end
+		local function hit(x, y, z)
+			for _, p in solids do
+				local c, s = math.cos(p.ry), math.sin(p.ry)
+				local dx, dz = x - p.x, z - p.z
+				if math.abs(dx * c - dz * s) < p.w / 2 and math.abs(dx * s + dz * c) < p.d / 2 and math.abs(y - p.y) < p.h / 2 then
+					return p.n
+				end
+			end
+			return nil
+		end
+		local B = MetroEdge.BOX
+		-- From the city's outer street, out along the gate's street to the suburb street, a car's
+		-- width across.
+		for _, g in MetroEdge.GATES do
+			for out = -60, MetroEdge.STREET, 2 do
+				for _, off in { -4, 0, 4 } do
+					local u, v
+					if g.alongU then
+						u, v = g.at + off, if g.out < 0 then B.v0 - out else B.v1 + out
+					else
+						u, v = if g.out < 0 then B.u0 - out else B.u1 + out, g.at + off
+					end
+					local x, z = Metro.toWorld(u, v)
+					local y = (if out < 0 then Metro.Y else MetroEdge.sample(x, z).h) + 3
+					local n = hit(x, y, z)
+					assert(n == nil, `gate street at {u},{v} blocked by {n}`)
+				end
+			end
+		end
+	end)
+
 	test("metroedge: walls and signs are pieces Roblox can make, and the wall rings the suburbs", function()
 		local fixed = MetroEdge.fixed("summer")
 		local walls = 0

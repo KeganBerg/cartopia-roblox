@@ -665,7 +665,7 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 		local sd = if hash(seed, 9) < 0.5 then -1 else 1
 		local a = sd * (DOOR / 2 + 3.4)
 		if pane > 5 then
-			put({ n = "Table", s = "Cylinder", y = floor + 2.9, w = 0.15, h = 2.4, d = 2.4, rz = math.pi / 2, c = "#eceff1", m = "Metal", lod = "fine" }, a, -2.4)
+			put({ n = "Table", s = "Cylinder", y = floor + 2.9, w = 0.15, h = 2.4, d = 2.4, rz = math.pi / 2, c = "#eceff1", m = "Metal", lod = "fine", solid = true }, a, -2.4)
 			put({ n = "TableLeg", s = "Cylinder", y = floor + 1.45, w = 2.9, h = 0.2, d = 0.2, rz = math.pi / 2, c = "#263238", m = "Metal", lod = "fine" }, a, -2.4)
 			for _, c2 in { -1, 1 } do
 				box("Chair", a + c2 * 2, 0, -2.4, 1.1, 1.6, 1.1, "#263238", "Metal", { lod = "fine" })

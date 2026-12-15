@@ -35,7 +35,7 @@ local Places = shared("Places")
 local Signposts = {}
 
 export type Row = { icon: string, text: string, arrow: number }
-export type Sign = { x: number, y: number, z: number, dx: number, dz: number, half: number, rows: { Row }, deck: boolean? }
+export type Sign = { x: number, y: number, z: number, dx: number, dz: number, half: number, rows: { Row }, deck: boolean?, small: boolean? }
 
 Signposts.CLEAR = 17 -- the panel's underside over the road's top (room for the tallest trucks)
 Signposts.POST = 5 -- the post stands this far past the road's edge
@@ -285,6 +285,169 @@ function Signposts.all(): { Sign }
 
 	cache = out
 	return out
+end
+
+-- The small signs at the crossroads between the towns (server/World's road grid): on every road
+-- into a crossroads, a sign on a post at the right-hand corner just before it, "Cartopia Hub" with
+-- the way to turn for the shortest drive there (2026-12-15 launch polish: a new player driving out
+-- of their town had nothing telling them which way the Hub was). Facing the drivers, the panel
+-- reaching out over the verge from the post (never over the road).
+local RoadClear = shared("RoadClear")
+Signposts.SMALL_WIDTH = 26 -- a crossroads sign's panel width
+Signposts.SMALL_BACK = 34 -- how far before the crossroads' middle it stands
+Signposts.SMALL_OUT = 3 -- the post's spot past the kerb's outer edge
+Signposts.SMALL_LOW = 7 -- the panel's underside over the road's top
+local GRID_HALF = RoadClear.ROAD_W / 2 + RoadClear.KERB -- a road and its kerbs, from its middle
+local gridCache: { Sign }? = nil
+
+-- What a crossroads sign's spot would stand on: anything else in the world beside the grid.
+local function crowded(x: number, z: number): boolean
+	local TownSquare, TownLink = shared("TownSquare"), shared("TownLink")
+	local StuntPark, SoccerField = shared("StuntPark"), shared("SoccerField")
+	local MotorRow, HubEvents = shared("MotorRow"), shared("HubEvents")
+	local m = 4
+	-- A time trial's start gate (posts 32 either side of its middle) and its board beside the road
+	-- (server/TrialGates: 58 out to the right, 24 back).
+	local TrialRoutes = shared("TrialRoutes")
+	for _, r in TrialRoutes.LIST do
+		local g = TrialRoutes.start(r, RoadClear.PITCH)
+		local bx, bz = g.x + -g.dz * 58 - g.dx * 24, g.z + g.dx * 58 - g.dz * 24
+		if (x - g.x) ^ 2 + (z - g.z) ^ 2 < 44 ^ 2 or (x - bx) ^ 2 + (z - bz) ^ 2 < 30 ^ 2 then
+			return true
+		end
+	end
+	return TownLink.covers(x, z, m) or TownSquare.covers(x, z, m) or StuntPark.inside(x, z, m) or SoccerField.covers(x, z, m) or MotorRow.inside(x, z, m) or HubEvents.onLot(x, z, m) or HubEvents.nearArch(x, z) or RoadClear.onCountry(x, z, m)
+end
+
+-- (Each sign's y is 0: server/Signposts stands them on the grid's road top, World's RoadTop.)
+function Signposts.grid(): { Sign }
+	if gridCache then
+		return gridCache
+	end
+	local out: { Sign } = {}
+	local lines = RoadClear.LINES
+	local inner = RoadClear.PITCH / 2
+	local last = lines[#lines]
+	-- Where the hub's spokes meet the ring road round it: from there, the spoke runs in.
+	local spokes = { { inner, 0 }, { -inner, 0 }, { 0, inner }, { 0, -inner } }
+	local function isLine(v: number): boolean
+		for _, l in lines do
+			if math.abs(v - l) < 1e-6 then
+				return true
+			end
+		end
+		return false
+	end
+	-- Whether a road leaves the crossroads (cx, cz) going (ex, ez).
+	local function exit(cx: number, cz: number, ex: number, ez: number): boolean
+		for _, sp in spokes do
+			if math.abs(cx - sp[1]) < 1e-6 and math.abs(cz - sp[2]) < 1e-6 then
+				-- Along the ring road, or in along the spoke (never back out past the ring).
+				if (sp[1] ~= 0 and ex ~= 0) or (sp[2] ~= 0 and ez ~= 0) then
+					return (ex * sp[1] + ez * sp[2]) < 0
+				end
+			end
+		end
+		if ex ~= 0 then
+			return isLine(cz) and math.abs(cx + ex) <= last
+		end
+		return isLine(cx) and math.abs(cz + ez) <= last
+	end
+	-- How far round the grid from (x, z) to the hub: to the nearest spoke's foot, then in.
+	local function toHub(x: number, z: number): number
+		local best = math.huge
+		for _, sp in spokes do
+			best = math.min(best, math.abs(x - sp[1]) + math.abs(z - sp[2]))
+		end
+		return best
+	end
+	local stops: { { number } } = {}
+	for _, a in lines do
+		for _, b in lines do
+			table.insert(stops, { a, b })
+		end
+	end
+	for _, sp in spokes do
+		table.insert(stops, sp)
+	end
+	local ways = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
+	for _, c in stops do
+		local cx, cz = c[1], c[2]
+		for _, w in ways do
+			local dx, dz = w[1], w[2]
+			-- Drivers arriving going (dx, dz): only along a road that comes in from behind.
+			if not exit(cx, cz, -dx, -dz) then
+				continue
+			end
+			-- (Arriving along a spoke from the hub, they've just left it.)
+			if math.abs(cx) + math.abs(cz) == inner and (cx * dx + cz * dz) > 0 then
+				continue
+			end
+			-- The way on to the hub: in along the spoke here, else the way that brings the nearest
+			-- spoke's foot closest (straight on when it's as good).
+			local best, bestCost = nil, math.huge
+			for k, e in { { dx, dz }, { dz, -dx }, { -dz, dx } } do
+				local ex, ez = e[1], e[2]
+				if exit(cx, cz, ex, ez) then
+					local cost
+					if math.abs(cx) + math.abs(cz) == inner and (cx * ex + cz * ez) < 0 then
+						cost = -1
+					else
+						cost = toHub(cx + ex * 100, cz + ez * 100) + (if k == 1 then 0 else 1)
+					end
+					if cost < bestCost then
+						best, bestCost = e, cost
+					end
+				end
+			end
+			if not best then
+				continue
+			end
+			local arrow = arrowTo(dx, dz, best[1], best[2])
+			local x, z = cx - dx * Signposts.SMALL_BACK, cz - dz * Signposts.SMALL_BACK
+			local s = sign(x, 0, z, dx, dz, GRID_HALF, { { icon = HUB.icon, text = HUB.text, arrow = arrow } })
+			s.small = true
+			-- Not on anything else beside the road (a town's spur, the stadium's car park...).
+			local px, pz = Signposts.smallFrame(s)
+			local rx, rz = -dz, dx
+			local clear = true
+			for t = 0, Signposts.SMALL_WIDTH, 6.5 do
+				if crowded(px + rx * t, pz + rz * t) then
+					clear = false
+					break
+				end
+			end
+			if clear then
+				table.insert(out, s)
+			end
+		end
+	end
+	gridCache = out
+	return out
+end
+
+-- A crossroads sign's post (just past the kerb on the drivers' right) and its panel's middle.
+function Signposts.smallFrame(s: Sign): (number, number, number, number)
+	local rx, rz = -s.dz, s.dx
+	local post = s.half + Signposts.SMALL_OUT
+	local mid = post + Signposts.SMALL_WIDTH / 2 - 1
+	return s.x + rx * post, s.z + rz * post, s.x + rx * mid, s.z + rz * mid
+end
+
+-- Whether (x, z) is within `r` of a crossroads sign (its post or panel), so verge trees keep off.
+function Signposts.nearSmall(x: number, z: number, r: number): boolean
+	for _, s in Signposts.grid() do
+		local px, pz = Signposts.smallFrame(s)
+		local rx, rz = -s.dz, s.dx
+		-- Distance to the segment from the post out along the panel.
+		local vx, vz = x - px, z - pz
+		local t = math.clamp(vx * rx + vz * rz, 0, Signposts.SMALL_WIDTH)
+		local qx, qz = px + rx * t, pz + rz * t
+		if (x - qx) ^ 2 + (z - qz) ^ 2 < r * r then
+			return true
+		end
+	end
+	return false
 end
 
 -- Where a sign's post stands (on the right of the road) and the panel's middle: world x, z.

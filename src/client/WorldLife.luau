@@ -29,6 +29,7 @@ local SoccerField = require(Shared:WaitForChild("SoccerField")) :: any
 local MotorRow = require(Shared:WaitForChild("MotorRow")) :: any
 local HubEvents = require(Shared:WaitForChild("HubEvents")) :: any
 local RoadClear = require(Shared:WaitForChild("RoadClear")) :: any
+local Signposts = require(Shared:WaitForChild("Signposts")) :: any
 local CityStreets = require(Shared:WaitForChild("CityStreets"))
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Crashes = require(script.Parent:WaitForChild("Crashes"))
@@ -1976,7 +1977,17 @@ local function buildStretch(g: Grid, folder: Folder, along: "x" | "z", line: num
 			-- A lamp facing the road, sides taking turns (not in the mouth of a town's spur road,
 			-- shared/TownLink).
 			local lamp = at(s, side, 6)
-			if not TownLink.covers(lamp.X, lamp.Z, 8) and not TownSquare.covers(lamp.X, lamp.Z, 8) and not StuntPark.inside(lamp.X, lamp.Z, 8) and not SoccerField.covers(lamp.X, lamp.Z, 8) and not MotorRow.inside(lamp.X, lamp.Z, 8) and not HubEvents.onLot(lamp.X, lamp.Z, 8) and not HubEvents.nearArch(lamp.X, lamp.Z) then
+			-- (Stepped along, clear of a crossroads sign's panel, rather than in front of it.)
+			if Signposts.nearSmall(lamp.X, lamp.Z, 30) then
+				for _, shift in { 40, -40 } do
+					local p = at(s + shift, side, 6)
+					if not near(s + shift) and not Signposts.nearSmall(p.X, p.Z, 30) then
+						lamp = p
+						break
+					end
+				end
+			end
+			if not TownLink.covers(lamp.X, lamp.Z, 8) and not TownSquare.covers(lamp.X, lamp.Z, 8) and not StuntPark.inside(lamp.X, lamp.Z, 8) and not SoccerField.covers(lamp.X, lamp.Z, 8) and not MotorRow.inside(lamp.X, lamp.Z, 8) and not HubEvents.onLot(lamp.X, lamp.Z, 8) and not HubEvents.nearArch(lamp.X, lamp.Z) and not Signposts.nearSmall(lamp.X, lamp.Z, 30) then
 				makeLamp(m, lamp, if along == "x" then Vector3.new(0, 0, -side) else Vector3.new(-side, 0, 0))
 			end
 			-- Something growing further out: mostly trees in little clumps.
@@ -2004,7 +2015,8 @@ local function buildStretch(g: Grid, folder: Folder, along: "x" | "z", line: num
 				-- Nothing on any road, lane, car park or path (shared/RoadClear), its whole crown
 				-- or spread kept off them with room to spare. (The spot is picked beside this
 				-- road, but it can land on the road crossing it, a hub spoke or a countryside road.)
-				if RoadClear.blocked(p.X, p.Z, reach + 4) or SoccerField.covers(p.X, p.Z, 40) then
+				-- (Nor through a crossroads sign, shared/Signposts.grid.)
+				if RoadClear.blocked(p.X, p.Z, reach + 4) or SoccerField.covers(p.X, p.Z, 40) or Signposts.nearSmall(p.X, p.Z, reach + 3) then
 					continue
 				end
 				if name == "tree" then

@@ -258,10 +258,21 @@ function CityStreets.walkable(d: District, i: number, j: number): boolean
 	return not (d == HIGHVALE and d.parks[`{i},{j}`]) and not d.closedBlocks[`{i},{j}`]
 end
 
--- A parking spot by the kerb of the street nearest local (x, z): in the parking lane, by a street
+-- A parking spot by the kerb of the street nearest local (x, z) (in Meridian, an empty bay space if
+-- its block has one): in the parking lane, by a street
 -- lamp (the cities only park their own cars between lamps, so a lamp's stretch of kerb is free).
 -- Returns its local (x, z) and the way it faces (+1 / -1 along the street's axis, "x" or "z").
 function CityStreets.parking(d: District, x: number, z: number): (number, number, "x" | "z", number)
+	-- Meridian parks in its sidewalk bays (Metro.bays): the nearest space the city left empty.
+	if d == MERIDIAN then
+		local bu, bv, turn = Metro.emptyBay(x, z)
+		if bu and bv and turn then
+			if math.abs(math.sin(turn)) > 0.5 then
+				return bu, bv, "x", if math.sin(turn) > 0 then 1 else -1
+			end
+			return bu, bv, "z", if math.cos(turn) > 0 then 1 else -1
+		end
+	end
 	local i, j = CityStreets.blockAt(d, x, z)
 	local cx, cz, hx, hz = CityStreets.block(d, i, j)
 	-- The side of the block nearest the point.
