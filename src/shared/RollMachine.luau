@@ -203,6 +203,19 @@ function RollMachine.build(parent: Instance, top: number): Model
 		part(m, "SignPost", Vector3.new(0.8, 6, 0.8), base * CFrame.new(x, 22, -0.5), GOLD_DARK, { Material = M.Metal })
 	end
 
+	-- The back looks out along the road into the square: the machine's name on the cabinet's back
+	-- and on the big sign's outer face, so it isn't a bare purple slab to anyone walking in.
+	-- (sign() turns its board round, so turning the frame round first shows the words outward.)
+	local OUT = CFrame.Angles(0, math.pi, 0)
+	part(m, "BackFrame", Vector3.new(12, 9, 0.3), base * CFrame.new(0, 9.5, 4.15), GOLD, { Material = M.Metal })
+	sign(m, "BackBoard", Vector3.new(11, 8, 0.3), base * CFrame.new(0, 9.5, 4.35) * OUT, PURPLE_DARK, Vector2.new(220, 160), {
+		{ text = "🎲 LUCKY ROLL", y = 0.14, h = 0.4, color = GOLD },
+		{ text = "FREE CAR ROLLS", y = 0.6, h = 0.24, color = WHITE },
+	})
+	sign(m, "BackSign", Vector3.new(18, 5.6, 0.3), signAt * CFrame.new(0, 0, 0.95) * OUT, PURPLE_DARK, Vector2.new(360, 112), {
+		{ text = "🎲 LUCKY ROLL 🎲", y = 0.14, h = 0.72, color = GOLD },
+	})
+
 	-- Giant dice at the stage's front corners and a row of luck potions on a shelf.
 	die(m, cf * CFrame.new(-11, 3.6, -6.5) * CFrame.Angles(0, math.rad(25), 0), 5.6)
 	die(m, cf * CFrame.new(11.2, 3.1, -6) * CFrame.Angles(0, math.rad(-35), 0) * CFrame.Angles(0, 0, math.rad(90)), 4.6)
