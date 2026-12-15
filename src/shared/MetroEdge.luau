@@ -233,24 +233,24 @@ MetroEdge.CORE = {
 -- tests/metroedge.luau checks every footprint against its model.
 local DESIGNS: { [string]: { { any } } } = {
 	house = {
-		{ "house@1", KINDS.house, MetroEdge.CORE.house },
+		{ "house@1", KINDS.house, MetroEdge.CORE.house, true },
 		{ "house@3", { -12.0, 12.0, -12.0, 14.9, 23.0 }, { 0.0, 0.0, 13.6, 12.4, 15.0 } },
 	},
 	cottage = {
-		{ "cottage@1", KINDS.cottage, MetroEdge.CORE.cottage },
-		{ "cottage@5", { -9.5, 13.0, -12.8, 14.1, 17.3 }, { -0.1, -4.0, 17.2, 10.0, 8.1 } },
+		{ "cottage@1", KINDS.cottage, MetroEdge.CORE.cottage, true },
+		{ "cottage@5", { -9.5, 13.0, -12.8, 14.1, 17.3 }, { -0.1, -4.0, 17.2, 10.0, 8.1 }, true },
 		{ "cottage@7", { -12.2, 12.2, -9.5, 15.7, 12.9 }, { 0.0, -4.2, 18.2, 7.2, 7.3 } },
 		{ "cottage@10", { -12.2, 12.2, -9.5, 15.7, 13.8 }, { 0.0, -4.2, 18.2, 7.2, 8.2 } },
 	},
 	bungalow = {
-		{ "bungalow@1", KINDS.bungalow, MetroEdge.CORE.bungalow },
-		{ "bungalow@5", { -11.5, 15.9, -13.4, 10.2, 15.0 }, { -2.4, -3.2, 12.6, 10.0, 8.2 } },
+		{ "bungalow@1", KINDS.bungalow, MetroEdge.CORE.bungalow, true },
+		{ "bungalow@5", { -11.5, 15.9, -13.4, 10.2, 15.0 }, { -2.4, -3.2, 12.6, 10.0, 8.2 }, true },
 		{ "bungalow@7", { -12.9, 12.9, -15.3, 9.5, 9.9 }, { 0.0, -0.9, 18.8, 16.4, 7.1 } },
 		{ "bungalow@10", { -12.9, 12.9, -15.3, 10.1, 10.8 }, { 0.0, -0.9, 18.8, 16.4, 8.0 } },
 	},
 	duplex = {
-		{ "duplex@1", KINDS.duplex, MetroEdge.CORE.duplex },
-		{ "duplex@5", { -15.9, 15.9, -17.4, 10.9, 26.0 }, { 0.0, -3.3, 18.4, 12.0, 6.6 } },
+		{ "duplex@1", KINDS.duplex, MetroEdge.CORE.duplex, true },
+		{ "duplex@5", { -15.9, 15.9, -17.4, 10.9, 26.0 }, { 0.0, -3.3, 18.4, 12.0, 6.6 }, true },
 		{ "duplex@7", { -11.3, 11.7, -12.0, 11.8, 14.8 }, { 0.0, -2.2, 18.2, 13.5, 6.0 } },
 		{ "duplex@10", { -11.3, 11.7, -12.0, 11.8, 29.2 }, { 0.0, -2.2, 18.2, 13.5, 6.0 } },
 	},
@@ -261,14 +261,14 @@ local DESIGNS: { [string]: { { any } } } = {
 		{ "townhouse@10", { -11.9, 11.9, -14.6, 12.1, 37.0 }, { 0.0, -3.7, 18.9, 11.3, 25.6 } },
 	},
 	victorian = {
-		{ "victorian@1", KINDS.victorian, MetroEdge.CORE.victorian },
-		{ "victorian@5", { -10.0, 19.4, -14.1, 15.7, 40.5 }, { -1.0, -3.2, 12.0, 9.0, 22.2 } },
+		{ "victorian@1", KINDS.victorian, MetroEdge.CORE.victorian, true },
+		{ "victorian@5", { -10.0, 19.4, -14.1, 15.7, 40.5 }, { -1.0, -3.2, 12.0, 9.0, 22.2 }, true },
 		{ "victorian@7", { -13.8, 13.8, -9.6, 17.7, 26.0 }, { 0.0, -3.5, 18.2, 10.0, 21.0 } },
 		{ "victorian@10", { -13.8, 13.8, -9.6, 17.7, 28.2 }, { 0.0, -3.5, 18.2, 10.0, 22.5 } },
 	},
 	cabin = {
-		{ "cabin@1", KINDS.cabin, MetroEdge.CORE.cabin },
-		{ "cabin@5", { -10.3, 14.3, -10.0, 10.8, 18.0 }, { -1.2, -3.8, 11.5, 9.1, 9.7 } },
+		{ "cabin@1", KINDS.cabin, MetroEdge.CORE.cabin, true },
+		{ "cabin@5", { -10.3, 14.3, -10.0, 10.8, 18.0 }, { -1.2, -3.8, 11.5, 9.1, 9.7 }, true },
 		{ "cabin@10", { -12.1, 11.3, -10.4, 9.9, 21.2 }, { -2.7, -4.0, 12.8, 10.0, 6.3 } },
 	},
 	mansion = {
@@ -406,6 +406,7 @@ export type Lot = {
 	shop: boolean,
 	seed: number,
 	core: { number }, -- its main walls (CORE's shape) for its design
+	mail: boolean, -- its design has its own mailbox
 	top: number, -- its design's top
 }
 
@@ -440,6 +441,7 @@ function MetroEdge.lots(): { Lot }
 			shop = shop,
 			seed = seed,
 			core = if design then design[3] else MetroEdge.CORE[kind],
+			mail = design ~= nil and design[4] == true,
 			top = k[5],
 		})
 	end
@@ -800,9 +802,11 @@ function MetroEdge.props(): { { [string]: any } }
 			return l.u + au * a + l.fu * b, l.v + av * a + l.fv * b
 		end
 		local drive = if hash(l.seed, 0, 405) < 0.5 then -1 else 1
-		-- A mailbox by the sidewalk, at the driveway.
-		local mu, mv = at(drive * (l.along - 10), l.deep + 6.5)
-		add("prop:mail", mu, mv, l.yaw, l.seed, 1, 260)
+		-- A mailbox by the sidewalk, at the driveway (unless the home has its own).
+		if not l.mail then
+			local mu, mv = at(drive * (l.along - 10), l.deep + 6.5)
+			add("prop:mail", mu, mv, l.yaw, l.seed, 1, 260)
+		end
 		-- A tree in the back yard now and then, over the roof from the street.
 		if hash(l.seed, 1, 406) < 0.55 then
 			local tu, tv = at(-drive * l.along * 0.4, -(l.deep + 9))
