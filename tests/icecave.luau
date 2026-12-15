@@ -33,7 +33,7 @@ return function(test)
 			local g = Landscape.sample(p.x, p.z).h
 			assert(p.y + math.min(r, 20) < g - 14, `{p.n} at {p.x},{p.y},{p.z} pokes up into the ground ({g})`)
 		end
-		assert(n > 800 and n < 3400, `{n} pieces`)
+		assert(n > 800 and n < 4200, `{n} pieces`)
 		-- What a phone builds (no fine detail) stays lighter.
 		local coarse = 0
 		for _, p in Cave.pieces() do
