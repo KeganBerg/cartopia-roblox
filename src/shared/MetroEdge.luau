@@ -194,6 +194,7 @@ local KINDS: { [string]: { number } } = {
 	victorian = { -10.0, 16.1, -14.1, 12.8, 33.9 },
 	cabin = { -9.5, 9.5, -11.0, 10.1, 14.3 },
 	mansion = { -19.6, 23.0, -29.4, 26.0, 33.0 },
+	villa = { -25.5, 31.1, -25.0, 33.9, 25.7 },
 	gas = { -25.5, 19.4, -19.2, 19.2, 20.2 },
 	diner = { -25.1, 25.1, -26.1, 25.4, 23.2 },
 	motel = { -25.1, 25.1, -26.1, 25.4, 23.2 },
@@ -215,6 +216,7 @@ MetroEdge.CORE = {
 	victorian = { -1.0, -3.2, 12.0, 9.0, 15.6 },
 	cabin = { -0.5, -4.0, 9.9, 8.5, 8.6 },
 	mansion = { 0.0, -13.5, 27.0, 11.0, 17.0 },
+	villa = { -6.5, -12.5, 22.0, 13.0, 16.0 },
 	gas = { 15.3, -6.5, 7.5, 6.0, 11.0 },
 	diner = { 0.0, -1.0, 32.8, 14.4, 15.0 },
 	motel = { 0.0, -1.0, 32.8, 14.4, 15.0 },
@@ -224,6 +226,158 @@ MetroEdge.CORE = {
 	coffee = { 0.0, -1.5, 15.0, 12.5, 12.5 },
 	pizza = { 0.0, -1.0, 16.4, 14.4, 13.0 },
 }
+-- Each home kind's designs: the game's own homes as they look upgraded (server/Levels: a kind's
+-- model changes at these levels, levels 7+ being a new design, often a short row), so a street isn't
+-- the same house over and over. { model, footprint (as KINDS), main walls (as CORE) }. Level 1 is
+-- in the client's Catalog; the server hands the client the others (ModelLibrary.Suburbs).
+-- tests/metroedge.luau checks every footprint against its model.
+local DESIGNS: { [string]: { { any } } } = {
+	house = {
+		{ "house@1", KINDS.house, MetroEdge.CORE.house, true },
+		{ "house@3", { -12.0, 12.0, -12.0, 14.9, 23.0 }, { 0.0, 0.0, 13.6, 12.4, 15.0 } },
+	},
+	cottage = {
+		{ "cottage@1", KINDS.cottage, MetroEdge.CORE.cottage, true },
+		{ "cottage@5", { -9.5, 13.0, -12.8, 14.1, 17.3 }, { -0.1, -4.0, 17.2, 10.0, 8.1 }, true },
+		{ "cottage@7", { -12.2, 12.2, -9.5, 15.7, 12.9 }, { 0.0, -4.2, 18.2, 7.2, 7.3 } },
+		{ "cottage@10", { -12.2, 12.2, -9.5, 15.7, 13.8 }, { 0.0, -4.2, 18.2, 7.2, 8.2 } },
+	},
+	bungalow = {
+		{ "bungalow@1", KINDS.bungalow, MetroEdge.CORE.bungalow, true },
+		{ "bungalow@5", { -11.5, 15.9, -13.4, 10.2, 15.0 }, { -2.4, -3.2, 12.6, 10.0, 8.2 }, true },
+		{ "bungalow@7", { -12.9, 12.9, -15.3, 9.5, 9.9 }, { 0.0, -0.9, 18.8, 16.4, 7.1 } },
+		{ "bungalow@10", { -12.9, 12.9, -15.3, 10.1, 10.8 }, { 0.0, -0.9, 18.8, 16.4, 8.0 } },
+	},
+	duplex = {
+		{ "duplex@1", KINDS.duplex, MetroEdge.CORE.duplex, true },
+		{ "duplex@5", { -15.9, 15.9, -17.4, 10.9, 26.0 }, { 0.0, -3.3, 18.4, 12.0, 6.6 }, true },
+		{ "duplex@7", { -11.3, 11.7, -12.0, 11.8, 14.8 }, { 0.0, -2.2, 18.2, 13.5, 6.0 } },
+		{ "duplex@10", { -11.3, 11.7, -12.0, 11.8, 29.2 }, { 0.0, -2.2, 18.2, 13.5, 6.0 } },
+	},
+	townhouse = {
+		{ "townhouse@1", KINDS.townhouse, MetroEdge.CORE.townhouse },
+		{ "townhouse@5", { -11.9, 11.9, -10.5, 10.3, 24.7 }, { 0.0, -3.7, 18.9, 11.3, 20.1 } },
+		{ "townhouse@7", { -11.9, 11.9, -14.6, 11.8, 35.2 }, { 0.0, -3.7, 18.9, 11.3, 25.6 } },
+		{ "townhouse@10", { -11.9, 11.9, -14.6, 12.1, 37.0 }, { 0.0, -3.7, 18.9, 11.3, 25.6 } },
+	},
+	victorian = {
+		{ "victorian@1", KINDS.victorian, MetroEdge.CORE.victorian, true },
+		{ "victorian@5", { -10.0, 19.4, -14.1, 15.7, 40.5 }, { -1.0, -3.2, 12.0, 9.0, 22.2 }, true },
+		{ "victorian@7", { -13.8, 13.8, -9.6, 17.7, 26.0 }, { 0.0, -3.5, 18.2, 10.0, 21.0 } },
+		{ "victorian@10", { -13.8, 13.8, -9.6, 17.7, 28.2 }, { 0.0, -3.5, 18.2, 10.0, 22.5 } },
+	},
+	cabin = {
+		{ "cabin@1", KINDS.cabin, MetroEdge.CORE.cabin, true },
+		{ "cabin@5", { -10.3, 14.3, -10.0, 10.8, 18.0 }, { -1.2, -3.8, 11.5, 9.1, 9.7 }, true },
+		{ "cabin@10", { -12.1, 11.3, -10.4, 9.9, 21.2 }, { -2.7, -4.0, 12.8, 10.0, 6.3 } },
+	},
+	mansion = {
+		{ "mansion@1", KINDS.mansion, MetroEdge.CORE.mansion },
+		{ "mansion@7", { -21.6, 23.0, -29.4, 26.0, 46.9 }, { 0.0, -13.5, 38.2, 11.0, 25.5 } },
+	},
+	villa = {
+		{ "villa@1", KINDS.villa, MetroEdge.CORE.villa },
+		{ "villa@7", { -25.5, 31.1, -25.0, 33.9, 37.2 }, { -1.0, -12.5, 33.0, 13.0, 33.0 } },
+	},
+}
+MetroEdge.DESIGNS = DESIGNS
+-- The designs the server hands the client (not in its Catalog: level 2 and up).
+function MetroEdge.served(): { string }
+	local out = {}
+	for _, list in DESIGNS do
+		for _, d in list do
+			if not string.find(d[1], "@1$") then
+				table.insert(out, d[1])
+			end
+		end
+	end
+	table.sort(out)
+	return out
+end
+-- Paint for the homes with painted walls (the rest are brick, logs, stone or modern): a lot's walls,
+-- and its roof where it isn't under snow, in one of a few soft schemes, or the model's own colours.
+-- Each model's shades of its wall (or roof) colour stay lighter or darker than each other.
+-- { the model's wall colours, its roof colours (first: the main one) }
+local PAINTED: { [string]: { { string } } } = {
+	house = { { "#fff3e0" }, {} },
+	cottage = { { "#fce4ec", "#facedd", "#fdedf2" }, { "#5d4037", "#8b6155" } },
+	bungalow = { { "#fff59d", "#fff375", "#fff7b1" }, { "#546e7a", "#40555e" } },
+	victorian = { { "#b39ddb", "#d4ade0", "#aa92d4", "#b7c0e3", "#a891d2" }, { "#4a148c" } },
+}
+MetroEdge.PAINTED = PAINTED
+-- { walls, roof }
+local SCHEMES = {
+	{ "#dfeedd", "#455a64" }, -- sage, charcoal
+	{ "#d8e8f5", "#3f5866" }, -- sky, navy
+	{ "#fff1b8", "#6d4c41" }, -- butter, brown
+	{ "#f9dde5", "#5d4037" }, -- blush, brown
+	{ "#e4dbf2", "#4a3f6b" }, -- lilac, plum
+	{ "#d5efe6", "#546e7a" }, -- mint, slate
+	{ "#efdcc6", "#7b4b3a" }, -- sand, red-brown
+	{ "#c9d6e8", "#37474f" }, -- blue-grey, slate
+	{ "#fafafa", "#455a64" }, -- white, charcoal
+}
+MetroEdge.SCHEMES = SCHEMES
+
+local function hsv(hex: string): (number, number, number)
+	local r = tonumber(string.sub(hex, 2, 3), 16) / 255
+	local g = tonumber(string.sub(hex, 4, 5), 16) / 255
+	local b = tonumber(string.sub(hex, 6, 7), 16) / 255
+	local hi, lo = math.max(r, g, b), math.min(r, g, b)
+	local d = hi - lo
+	local h = 0
+	if d > 0 then
+		if hi == r then
+			h = ((g - b) / d) % 6
+		elseif hi == g then
+			h = (b - r) / d + 2
+		else
+			h = (r - g) / d + 4
+		end
+		h /= 6
+	end
+	return h, if hi > 0 then d / hi else 0, hi
+end
+local function hex(h: number, s: number, v: number): string
+	s, v = math.clamp(s, 0, 1), math.clamp(v, 0, 1)
+	local i = math.floor(h * 6) % 6
+	local f = h * 6 - math.floor(h * 6)
+	local p, q, t = v * (1 - s), v * (1 - f * s), v * (1 - (1 - f) * s)
+	local rgb = ({ { v, t, p }, { q, v, p }, { p, v, t }, { p, q, v }, { t, p, v }, { v, p, q } })[i + 1]
+	return string.format("#%02x%02x%02x", math.floor(rgb[1] * 255 + 0.5), math.floor(rgb[2] * 255 + 0.5), math.floor(rgb[3] * 255 + 0.5))
+end
+-- A shade of the model's main colour (base) moved onto a scheme's colour (to).
+local function shift(shade: string, base: string, to: string): string
+	local _, ss, sv = hsv(shade)
+	local _, bs, bv = hsv(base)
+	local th, ts, tv = hsv(to)
+	return hex(th, if bs > 0.02 then ts * ss / bs else ts, if bv > 0 then tv * sv / bv else tv)
+end
+
+-- A home's colours swapped (its model's colour -> the lot's, "#rrggbb"), or nil to keep its own.
+-- (Not the level 7+ designs: rows of homes already each in their own colour.)
+function MetroEdge.paintOf(kind: string, seed: number, name: string?): { [string]: string }?
+	local own = PAINTED[kind]
+	local level = tonumber(string.match(name or "", "@(%d+)") or "1") or 1
+	if not own or level >= 7 then
+		return nil
+	end
+	-- (The model's own colours as often as any one scheme.)
+	local i = math.floor(hash(seed, 7, 409) * (#SCHEMES + 1))
+	local scheme = SCHEMES[i]
+	if not scheme then
+		return nil
+	end
+	local out = {}
+	for _, c in own[1] do
+		out[c] = shift(c, own[1][1], scheme[1])
+	end
+	for _, c in own[2] do
+		out[c] = shift(c, own[2][1], scheme[2])
+	end
+	return out
+end
+
 local HOMES = { "house", "cottage", "bungalow", "duplex", "townhouse", "victorian", "cabin", "house", "cottage", "bungalow" }
 local NEAR_CITY = { "townhouse", "duplex", "victorian", "townhouse", "house", "duplex", "victorian", "townhouse" }
 local SHOPS = { { "gas", "diner", "coffee", "burger" }, { "market", "tires", "pizza", "motel" } }
@@ -251,6 +405,9 @@ export type Lot = {
 	fv: number,
 	shop: boolean,
 	seed: number,
+	core: { number }, -- its main walls (CORE's shape) for its design
+	mail: boolean, -- its design has its own mailbox
+	top: number, -- its design's top
 }
 
 local lotList: { Lot }? = nil
@@ -261,14 +418,15 @@ function MetroEdge.lots(): { Lot }
 		return lotList
 	end
 	local out: { Lot } = {}
-	local function place(kind: string, u: number, v: number, fu: number, fv: number, shop: boolean, seed: number)
-		local k = KINDS[kind]
+	-- design: a home's { model, footprint, main walls } (DESIGNS); shops have the one.
+	local function place(kind: string, u: number, v: number, fu: number, fv: number, shop: boolean, seed: number, design: { any }?)
+		local k = if design then design[2] else KINDS[kind]
 		-- The origin goes where the footprint's middle should be, less the model's own offset.
 		local x, z = Metro.toWorld(u, v)
 		local wx, wz = dirWorld(fu, fv)
 		local yaw = math.atan2(wx, wz)
 		table.insert(out, {
-			name = `{kind}@1`,
+			name = if design then design[1] else `{kind}@1`,
 			kind = kind,
 			x = x,
 			z = z,
@@ -282,6 +440,9 @@ function MetroEdge.lots(): { Lot }
 			fv = fv,
 			shop = shop,
 			seed = seed,
+			core = if design then design[3] else MetroEdge.CORE[kind],
+			mail = design ~= nil and design[4] == true,
+			top = k[5],
 		})
 	end
 	-- Along each straight side of the street: a row each side, fronts to the street.
@@ -297,6 +458,7 @@ function MetroEdge.lots(): { Lot }
 		local su, sv, du, dv, len, nu, nv = sd[1], sd[2], sd[3], sd[4], sd[5], sd[6], sd[7]
 		for row = 1, 2 do
 			local inner = row == 1
+			local lastName = ""
 			local t = 30
 			while t < len - 30 do
 				seed += 1
@@ -305,9 +467,17 @@ function MetroEdge.lots(): { Lot }
 				-- between the city's mid-rise edge and the cottages and bungalows behind.
 				local kind = if inner then NEAR_CITY[math.floor(pick * #NEAR_CITY) + 1] else HOMES[math.floor(pick * #HOMES) + 1]
 				if not inner and hash(si, seed, 402) < 0.08 then
-					kind = "mansion"
+					kind = if hash(si, seed, 408) < 0.5 then "mansion" else "villa"
 				end
-				local k = KINDS[kind]
+				-- One of its designs (the plain one as often as any other).
+				-- (Never the same as the home before it in the row.)
+				local list = DESIGNS[kind]
+				local di = math.floor(hash(si * 5 + row, seed, 407) * #list) + 1
+				if list[di][1] == lastName then
+					di = di % #list + 1
+				end
+				local design = list[di]
+				local k = design[2]
 				local half = math.max(-k[1], k[2])
 				local gap = 10 + 8 * hash(si, seed, 403)
 				local mid = t + half + gap / 2
@@ -335,7 +505,8 @@ function MetroEdge.lots(): { Lot }
 					continue
 				end
 				local fu, fv = if inner then nu else -nu, if inner then nv else -nv
-				place(kind, u, v, fu, fv, false, seed)
+				place(kind, u, v, fu, fv, false, seed, design)
+				lastName = design[1]
 			end
 		end
 	end
@@ -601,7 +772,7 @@ function MetroEdge.props(): { { [string]: any } }
 	end
 	for _, l in MetroEdge.lots() do
 		-- (box: its main walls, solid, so cars stop at them: { x, z, width, depth, top } in the model's frame.)
-		table.insert(out, { name = l.name, x = l.x, y = l.y, z = l.z, yaw = l.yaw, seed = l.seed, scale = 1, reach = if l.shop then 900 else 540, box = MetroEdge.CORE[l.kind] })
+		table.insert(out, { name = l.name, x = l.x, y = l.y, z = l.z, yaw = l.yaw, seed = l.seed, scale = 1, reach = if l.shop then 900 else 540, box = l.core, paint = MetroEdge.paintOf(l.kind, l.seed, l.name) })
 		if l.shop then
 			-- Cars parked nose in along its forecourt (not at the gas station's pumps), and a lamp at
 			-- its corner by the frontage road.
@@ -631,9 +802,11 @@ function MetroEdge.props(): { { [string]: any } }
 			return l.u + au * a + l.fu * b, l.v + av * a + l.fv * b
 		end
 		local drive = if hash(l.seed, 0, 405) < 0.5 then -1 else 1
-		-- A mailbox by the sidewalk, at the driveway.
-		local mu, mv = at(drive * (l.along - 10), l.deep + 6.5)
-		add("prop:mail", mu, mv, l.yaw, l.seed, 1, 260)
+		-- A mailbox by the sidewalk, at the driveway (unless the home has its own).
+		if not l.mail then
+			local mu, mv = at(drive * (l.along - 10), l.deep + 6.5)
+			add("prop:mail", mu, mv, l.yaw, l.seed, 1, 260)
+		end
 		-- A tree in the back yard now and then, over the roof from the street.
 		if hash(l.seed, 1, 406) < 0.55 then
 			local tu, tv = at(-drive * l.along * 0.4, -(l.deep + 9))
