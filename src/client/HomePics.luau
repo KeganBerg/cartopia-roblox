@@ -76,9 +76,12 @@ function HomePics.flat(parent: GuiObject, tier: string): ViewportFrame
 	else
 		local shape = HomeTowers.SHAPES[tier]
 		w, d = shape.w, shape.d
-		local flat = { oa = 0, ob = 0, yaw = 0, w = w, d = d, tier = tier, u = 0 }
+		-- (A flat over a shop shows its own look; only its furnished storey, from above.)
+		local flat = { oa = 0, ob = 0, yaw = 0, w = w, d = d, tier = tier, u = 0, street = shape.style ~= nil }
 		for _, p in HomeRooms.flat({ f = { seed = 5 } }, flat, true) do
-			table.insert(list, p)
+			if p.y < 11.5 and p.n ~= "StreetDoor" and p.n ~= "StreetDoorFrame" and p.n ~= "StreetDoorKnob" and not string.match(p.n, "^Beam") and not string.match(p.n, "^Duct") then
+				table.insert(list, p)
+			end
 		end
 		local k = HomeRooms.kit(list, 0, 0, 0, 3)
 		k:box("Floor", 0, -0.6, d / 2, w, 0.6, d, "#9e9e9e", "Concrete")
@@ -93,7 +96,7 @@ function HomePics.flat(parent: GuiObject, tier: string): ViewportFrame
 			table.insert(layout, { i = "plant", x = 18, z = 2, r = 0, c = 1 })
 		else
 			table.insert(layout, { i = "tv-unit", x = -6, z = 1.5, r = 2, c = 1 })
-			table.insert(layout, { i = "plant", x = 12, z = 3, r = 0, c = 1 })
+			table.insert(layout, { i = "plant", x = w / 2 - 2, z = 3, r = 0, c = 1 })
 		end
 	end
 	local holder = { oa = 0, ob = 0, yaw = 0, w = w, d = d }

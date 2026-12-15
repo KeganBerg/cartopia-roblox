@@ -80,8 +80,9 @@ end
 -- A price button: label on the left, price on the right (the mockup's RENT / BUY bars).
 local function priceButton(parent: Instance, order: number, colours: string, label: string, price: string, after: string?, onClick: () -> ()): (Frame, TextButton)
 	local shadow, face = Ui.button({ Name = label, LayoutOrder = order, Size = UDim2.new(1, 0, 0, 54), Parent = parent }, colours, onClick, { radius = 14, drop = 4 })
-	Ui.text({ Name = "Label", Text = label, TextSize = 24, Stroke = 2.5, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16, 0), Size = UDim2.new(0.4, -16, 1, 0), Parent = face })
-	local holder = Ui.new("Frame", { Name = "Price", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 0), Size = UDim2.new(0.6, 0, 1, 0), Parent = face }, {
+	-- (Eight homes share the row now, so the cards are narrower: the price gets two thirds.)
+	Ui.text({ Name = "Label", Text = label, TextSize = if #label > 5 then 19 else 24, Stroke = 2.5, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(0.34, -14, 1, 0), Parent = face })
+	local holder = Ui.new("Frame", { Name = "Price", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.new(0.66, -8, 1, 0), Parent = face }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	Ui.text({ Name = "Amount", Text = price, TextSize = 24, Stroke = 2.5, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30), LayoutOrder = 1, Parent = holder })
@@ -155,7 +156,9 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 			Ui.text({ Name = "Over", Text = `🏪 OVER {string.upper(street.shop.name)}`, TextSize = 24, Stroke = 2.5, Position = UDim2.fromOffset(0, top), Size = UDim2.new(1, 0, 0, 34), Parent = content })
 			top += 42
 		end
-		local cardW = math.max(280, ((content.AbsoluteSize.X > 0 and content.AbsoluteSize.X or 940) - 28) / 3)
+		-- (Three across, and a slice of the fourth peeking in at the edge, so the row reads as one to
+		-- scroll.)
+		local cardW = math.max(270, ((content.AbsoluteSize.X > 0 and content.AbsoluteSize.X or 940) - 28) / (if #tiers > 3 then 3.25 else 3))
 		local cards = Ui.new("ScrollingFrame", {
 			Name = "Cards",
 			BackgroundTransparency = 1,
@@ -164,7 +167,8 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 			Size = UDim2.new(1, 0, 1, -top),
 			CanvasSize = UDim2.new(),
 			AutomaticCanvasSize = Enum.AutomaticSize.X,
-			ScrollBarThickness = 6,
+			ScrollBarThickness = 8,
+			ScrollBarImageColor3 = Color3.fromHex("#8fa6c8"),
 			ScrollingDirection = Enum.ScrollingDirection.X,
 			Parent = content,
 		}, {
@@ -199,7 +203,11 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 				})
 				Ui.text({ Text = `📍 {Homes.AREA_NAMES[area]}`, TextSize = 18, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30), Parent = where })
 			end
-			Ui.text({ Name = "Title", Text = title(id), TextSize = 30, Stroke = 3, Shadow = 3, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -16, 0, 40), Parent = pic })
+			-- (Long names drawn smaller so they fit across the card: Luckiest Guy is about 0.6 of its size
+			-- a letter.)
+			local name = title(id)
+			local size = math.floor(math.clamp((cardW - 20) / (utf8.len(name) or #name) / 0.6, 18, 30))
+			Ui.text({ Name = "Title", Text = name, TextSize = size, Stroke = 3, Shadow = 3, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -16, 0, 40), Parent = pic })
 			-- What it has.
 			-- (Two rows of two, laid out by hand so they never run off the card.)
 			local chips = Ui.new("Frame", { Name = "Chips", BackgroundTransparency = 1, Position = UDim2.new(0, 12, 0.46, 10), Size = UDim2.new(1, -24, 0, CHIPS_H), Parent = card }, {
@@ -265,7 +273,7 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 				end
 			else
 				local renting = view and view.rent and view.rent.tier == id
-				priceButton(buttons, 1, "garage", if renting then "+7 DAYS" else "RENT", `💰 {commas(rentPrice)}`, if renting then nil else "/ 7 DAYS", function()
+				priceButton(buttons, 1, "garage", if renting then "+7 DAYS" else "RENT", `💰 {commas(rentPrice)}`, if renting then nil else "/ WEEK", function()
 					act("rent", id)
 				end)
 				-- (Buying is a lot of coins: a second tap within a few seconds says yes.)
