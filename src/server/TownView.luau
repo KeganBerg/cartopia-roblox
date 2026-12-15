@@ -35,14 +35,16 @@ local Skins = require(Shared.Models.Skins)
 local Ladders = require(Shared.Models.Ladders)
 local Grand = require(Shared.Models.Grand)
 local TownLink = require(Shared.TownLink)
+local RoadLook = require(Shared.RoadLook)
 
 local SCALE = Catalog.SCALE
 local TILE = data.TILE * SCALE -- studs per tile
 local GRID = data.GRID
 local PLOT = data.PLOT
 
--- Asphalt and lawn in the web game's colours (textures.ts asphaltTex; season.ts grass).
-local ASPHALT = Color3.fromHex("#9ba1a8")
+-- Asphalt and lawn in the web game's colours (textures.ts asphaltTex; season.ts grass). The
+-- asphalt is every road's (shared/RoadLook), so the town's streets run on into the world's.
+local ASPHALT = Color3.fromHex(RoadLook.HEX)
 local GRIME = Color3.fromHex("#5f646b")
 local PAVING = Color3.fromHex("#eadfc8")
 local GRASS = Color3.fromHex(Catalog.GRASS)
@@ -664,7 +666,7 @@ function TownView._roadModel(self: TownView, t: any): Model
 		Size = Vector3.new(TILE, 0.02 * SCALE - LAND_BASE, TILE),
 		CFrame = CFrame.new(c + Vector3.new(0, (0.02 * SCALE + LAND_BASE) / 2, 0)),
 		Color = ASPHALT,
-		Material = Enum.Material.Asphalt,
+		Material = (Enum.Material :: any)[RoadLook.MATERIAL],
 		CastShadow = false,
 		Parent = m,
 	})

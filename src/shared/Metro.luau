@@ -38,6 +38,7 @@ local Storefront = shared("Storefront")
 local Facades = shared("Facades")
 local StreetKit = shared("StreetKit")
 local Garage = shared("Garage")
+local RoadLook = shared("RoadLook")
 local Raceway = shared("Raceway")
 
 local Metro = {}
@@ -1759,14 +1760,14 @@ function Metro.fixed(season: string?): { Piece }
 		p.ry = (p.ry or 0) + Metro.YAW
 		table.insert(out, p)
 	end
-	-- The ground: asphalt, in tiles of at most 2,000 studs.
+	-- The ground: asphalt (every road's, shared/RoadLook), in tiles of at most 2,000 studs.
 	local u0, u1 = Metro.U0 - Metro.EDGE, Metro.U1 + Metro.EDGE
 	local v0, v1 = Metro.V0 - Metro.EDGE, Metro.V1 + Metro.EDGE
 	local nu, nv = math.ceil((u1 - u0) / 2000), math.ceil((v1 - v0) / 2000)
 	local su, sv = (u1 - u0) / nu, (v1 - v0) / nv
 	for a = 0, nu - 1 do
 		for b = 0, nv - 1 do
-			put({ n = "Street", s = "Block", y = Metro.Y - 2, w = su, h = 4, d = sv, c = if winter then "#4a5056" else "#3d4247", m = "Asphalt", solid = true }, u0 + (a + 0.5) * su, v0 + (b + 0.5) * sv)
+			put({ n = "Street", s = "Block", y = Metro.Y - 2, w = su, h = 4, d = sv, c = RoadLook.HEX, m = RoadLook.MATERIAL, road = true, solid = true }, u0 + (a + 0.5) * su, v0 + (b + 0.5) * sv)
 		end
 	end
 	-- The outer streets' far sidewalk (see RIM_SIDES), its bands side by side out from the kerb.
@@ -1869,7 +1870,7 @@ function Metro.fixed(season: string?): { Piece }
 			return mid + up * s, my + up * c
 		end
 		local dv, dy = along(-1)
-		put({ n = "Deck", s = "Block", y = dy, w = Metro.HIGHWAY_HALF * 2, h = 2, d = len + 0.6, rx = rx, c = if winter then "#4a5056" else "#3d4247", m = "Asphalt", solid = true }, 0, dv)
+		put({ n = "Deck", s = "Block", y = dy, w = Metro.HIGHWAY_HALF * 2, h = 2, d = len + 0.6, rx = rx, c = RoadLook.HEX, m = RoadLook.MATERIAL, road = true, solid = true }, 0, dv)
 		local lv, ly = along(0.06)
 		put({ n = "Dash", s = "Block", y = ly, w = 0.5, h = 0.1, d = 12, rx = rx, c = paint }, 0, lv)
 		-- (Past EXIT_FROM its sides are open: the slip roads off to the suburbs and the roadside stop.)

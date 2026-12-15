@@ -57,6 +57,10 @@ function MetroClient.start()
 			if p.hidden then
 				part.Transparency = 1
 			end
+			if p.road then
+				-- (So the weather coats it as every other road: client/TownWeather.)
+				part:SetAttribute("Road", true)
+			end
 			if p.text then
 				local gui = Instance.new("SurfaceGui")
 				gui.Face = Enum.NormalId.Front
