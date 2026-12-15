@@ -134,6 +134,16 @@ local saves = Saves.new({
 	now = os.time,
 })
 local towns = Towns.new(require(Game.store), now, require(Game.lib_sound))
+-- Race licences (shared/Licence): a car above the player's level can't be picked to race.
+Towns.GUARDS.setRaceCar = function(s: any, _search: any, args: { any }): (boolean, string?)
+	local Licence = require(ReplicatedStorage.Shared:WaitForChild("Licence")) :: any
+	for _, c in s.cars or {} do
+		if c.uid == args[1] and not Licence.ok(require(Game.data), c.model, s.level) then
+			return false, `races from level {Licence.need(require(Game.data), c.model)}`
+		end
+	end
+	return true
+end
 -- Robux boosts (2x Coins / 2x XP, server/Boosts): wraps the earning actions before any town opens.
 local boosts = Boosts.new()
 boosts:install(towns, require(Game.store), require(Game.data))
@@ -209,7 +219,8 @@ local function liveCard(userId: number): any?
 	end
 	local save = towns:save(userId)
 	local data = require(Game.data) :: any
-	local car = (require(Game.raceCar) :: any).raceCarOf(save.cars or {}, save.raceCar)
+	-- The car they'd race (a licensed one, shared/Licence).
+	local car = (require(ReplicatedStorage.Shared:WaitForChild("Licence")) :: any).raceCarOf(data, require(Game.raceCar), save.cars or {}, save.raceCar, save.level)
 	local out: any = { name = player.DisplayName, town = save.townName, level = save.level or 1, userId = userId }
 	if car then
 		out.carName = data.carDef(car.model).name

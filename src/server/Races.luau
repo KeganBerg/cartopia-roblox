@@ -14,6 +14,9 @@
 
 local Races = {}
 Races.__index = Races
+local Licence = (if (getfenv(1) :: any).game
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Licence"))
+	else (require :: any)("../shared/Licence")) :: any
 
 -- Quick Race rival towns (Race.tsx TOWNS).
 local TOWNS = { "Transamsylvania", "Gearville", "Piston Peak", "Nitro Bay", "Chrome City", "Rustbelt Row", "Turbo Falls", "Muffler Hills" }
@@ -186,9 +189,10 @@ local function round(x: number): number
 	return math.floor(x + 0.5)
 end
 
--- The player's race car (the one picked, else the best) and its PI, from the town's state.
+-- The player's race car (the one picked, else the best) and its PI, from the town's state. Only
+-- a car their level may race (shared/Licence); the save's pick is pointed at it.
 function Races._car(self: Races, s: any): (any, number)
-	local car = self.mods.raceCar.raceCarOf(s.cars, s.raceCar)
+	local car = Licence.pin(self.mods.data, self.mods.raceCar, self.mods.store, s)
 	if not car then
 		return nil, 0
 	end
@@ -199,9 +203,9 @@ end
 -- each eased to what the car can beat. They stay the same until one is raced.
 function Races.quickRivals(self: Races, userId: number): { RivalCard }
 	local data, fairRace, rng = self.mods.data, self.mods.fairRace, self.mods.random
-	-- From the town's best car, as Race.tsx makeRivals(bestCar(cars)).
+	-- From the town's best car they may race, as Race.tsx makeRivals(bestCar(cars)).
 	local myPi = self.towns:_with(userId, function(s: any)
-		local best = self.mods.raceCar.bestCar(s.cars)
+		local best = Licence.bestCar(self.mods.data, self.mods.raceCar, s.cars, s.level)
 		return if best then self.mods.raceCar.carPi(best) else 10
 	end)
 	-- The same rivals until one is raced, or the race car changes.

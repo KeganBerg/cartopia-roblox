@@ -7,6 +7,10 @@
 
 local Event = {}
 Event.id = "event"
+local Licence = (if (getfenv(1) :: any).game
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Licence"))
+	else (require :: any)("../../shared/Licence")) :: any
+
 
 -- The PI the player races this week's event at: the one they entered with, else their best car's.
 function Event.base(self: any, s: any): number
@@ -14,7 +18,7 @@ function Event.base(self: any, s: any): number
 	if p and p.pi then
 		return p.pi
 	end
-	local best = self.mods.raceCar.bestCar(s.cars)
+	local best = Licence.bestCar(self.mods.data, self.mods.raceCar, s.cars, s.level)
 	return if best then self.mods.raceCar.carPi(best) else 0
 end
 

@@ -14,6 +14,10 @@
 
 local Karts = {}
 Karts.__index = Karts
+local Licence = (if (getfenv(1) :: any).game
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Licence"))
+	else (require :: any)("../shared/Licence")) :: any
+
 
 -- Bumper Blast's drivers (Race.tsx BLASTERS).
 local BLASTERS = { "Crash Carla", "Dent Dexter", "Fender Fran", "Wreck Rex", "Smash Sami", "Bonk Benny", "Crunch Cleo", "Rumble Ray" }
@@ -185,7 +189,8 @@ function Karts.start(self: Karts, userId: number, kind: any, arg: any): (any?, s
 	end
 	self.towns:_with(userId, function(s: any)
 		s.tick(self.towns.now())
-		local car = raceCar.raceCarOf(s.cars, s.raceCar)
+		-- Only a car their level may race (shared/Licence); the save's pick is pointed at it.
+		local car = Licence.pin(data, raceCar, store, s)
 		if not car then
 			why = "You need a car to race"
 			return
@@ -216,7 +221,7 @@ function Karts.start(self: Karts, userId: number, kind: any, arg: any): (any?, s
 			end
 			r = prog.round
 			local need = self:finalNeed(series, prog.clears or 0, r :: number)
-			local best = raceCar.bestCar(s.cars)
+			local best = Licence.bestCar(data, raceCar, s.cars, s.level)
 			if need > 0 and (if best then piOf(data, best) else 0) < need then
 				why = `The final needs a car with PI {need} or more`
 				s.toast(why)

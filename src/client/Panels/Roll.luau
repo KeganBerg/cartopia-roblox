@@ -26,6 +26,8 @@ local Auras = require(script.Parent.Parent.Auras)
 local Pictures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Pictures")) :: any
 local SkinShop = require(script.Parent.Parent.SkinShop)
 local Data = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("data")) :: any
+local Licence = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Licence")) :: any
+local GameStore = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("store")) :: any
 
 local Roll = {}
 Roll.id = "roll"
@@ -1124,6 +1126,12 @@ function Roll.open(ctx: any): Instance
 			end)
 			if def and ok and type(pi) == "number" then
 				table.insert(bits, { text = `PI {math.floor(pi + 0.5)}`, pill = color, color = Ui.WHITE })
+			end
+			-- Above the player's level: it races once they reach its Showroom level (shared/Licence).
+			local level = (GameStore.useGame.getState() or {}).level
+			local need = if Licence.ok(Data, got.model, level) then nil else Licence.need(Data, got.model)
+			if need then
+				table.insert(bits, { text = `RACE AT LV {need}`, pill = Color3.fromHex("#34508f"), color = Ui.WHITE })
 			end
 		end
 		if got.drop then

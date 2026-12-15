@@ -105,7 +105,7 @@ local function go(ctx: any, payload: any, duelEvent: RemoteEvent)
 	local car = started.car
 	if not car then
 		local s = require(ReplicatedStorage.Shared.Game.store).useGame.getState() :: any
-		car = require(ReplicatedStorage.Shared.Game.raceCar).raceCarOf(s.cars or {}, s.raceCar)
+		car = require(ReplicatedStorage.Shared.Licence).raceCarOf(require(ReplicatedStorage.Shared.Game.data), require(ReplicatedStorage.Shared.Game.raceCar), s.cars or {}, s.raceCar, s.level)
 	end
 	DragStrip.run(ctx, started, car, function()
 		conn:Disconnect()
