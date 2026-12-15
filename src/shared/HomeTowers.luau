@@ -321,6 +321,65 @@ function HomeTowers.penthouse(st: Storey): any
 			P.piano = { -cu, T2 - 13 }
 		end
 	end
+	-- More furnished rooms where a big floor has the room (shared/HomeRooms draws each kind):
+	-- { kind, u0, u1, v0, v1 }. The wings past the bedroom and the kitchen, a back band (guest
+	-- bedroom, cinema, library, wine lounge) and a front band (gym, lounges, dining); on very deep
+	-- floors a band between the back rooms and the lift.
+	local extra = {}
+	local function add(kind: string, u0: number, u1: number, v0: number, v1: number)
+		table.insert(extra, { kind, u0, u1, v0, v1 })
+	end
+	local w0, w1 = 66, L2 - 1.5
+	if w1 - w0 >= 26 then
+		local n = math.min(2, math.max(1, math.floor((w1 - w0) / 28)))
+		local sw = math.min(40, (w1 - w0) / n)
+		local back = { [-1] = { "guest", "library" }, [1] = { "cinema", "wine" } }
+		local front = { [-1] = { "gym", "lounge" }, [1] = { "dining", "lounge" } }
+		for _, e in { -1, 1 } do
+			for i = 1, n do
+				local a, b = w0 + (i - 1) * sw + (if i > 1 then 2 else 0), w0 + i * sw
+				local u0, u1 = if e < 0 then -b else a, if e < 0 then -a else b
+				if v1 - v0 >= 24 then
+					add(back[e][i], u0, u1, v0, v1)
+				end
+				local f0 = v1 + 4
+				local f1 = math.min(T2 - 5, f0 + 36)
+				if f1 - f0 >= 18 then
+					add(front[e][i], u0, u1, f0, f1)
+				end
+			end
+		end
+	end
+	local m0, m1 = v1 + 3, -20
+	if m1 - m0 >= 13 then
+		add("dining", 24, math.min(L2 - 2, 60), m0, math.min(m1, m0 + 22))
+		add("lounge", -math.min(L2 - 2, 60), -24, m0, math.min(m1, m0 + 22))
+	end
+	-- Between the bedroom and the kitchen at the back, behind the lift and the suite.
+	if v1 - v0 >= 24 and v1 <= -18 then
+		add(if w1 - w0 >= 26 then "library" else "cinema", -20, 20, v0, v1)
+	end
+	-- Very deep floors: a gym and a wine lounge out in front, either side of the middle, still
+	-- leaving the strip by the terrace glass free (the starter set goes there).
+	local t0 = math.max(top, if P.lounge or P.pool or P.garage then 37 else 21) + 3
+	local half = if P.car then P.car[1] - 9 else math.min(L2 - 6, 40)
+	if T2 - 4 - t0 >= 30 and half - 14 >= 22 then
+		add("gym", -half, -14, t0, t0 + 18)
+		add("wine", 14, half, t0, t0 + 18)
+	end
+	-- (One of each kind at most, and the 7 most wanted, so a huge floor stays within its parts.)
+	local WANT = { guest = 1, cinema = 2, gym = 3, dining = 4, wine = 5, lounge = 6, library = 7 }
+	table.sort(extra, function(a, b)
+		return WANT[a[1]] < WANT[b[1]]
+	end)
+	local kept, seen = {}, {}
+	for _, x in extra do
+		if not seen[x[1]] and #kept < 7 then
+			seen[x[1]] = true
+			table.insert(kept, x)
+		end
+	end
+	P.extra = kept
 	return P
 end
 
@@ -354,6 +413,9 @@ function HomeTowers.plan(flat: Flat, st: Storey?): any
 		if P.den then
 			rowRect(P.den[1] - 0.5, P.den[2] + 0.5, P.den[3] - 0.5, P.den[4] + 0.5)
 			rowRect(P.study[1] - 0.5, P.study[2] + 0.5, P.study[3] - 0.5, P.study[4] + 0.5)
+		end
+		for _, x in P.extra do
+			rowRect(x[2], x[3], x[4], x[5])
 		end
 		if P.car then
 			rowRect(P.car[1] - 7, P.car[1] + 7, P.car[2] - 10, P.car[2] + 10)

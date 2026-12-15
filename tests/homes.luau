@@ -224,7 +224,8 @@ return function(test)
 			end
 		end
 		assert(worstShell < 700, `a storey's shell is {worstShell} parts`)
-		assert(worstFull < 1600, `a storey's inside is {worstFull} parts`)
+		-- (The biggest top floors carry up to 7 extra furnished rooms: shared/HomeTowers.penthouse.)
+		assert(worstFull < 2000, `a storey's inside is {worstFull} parts`)
 		-- A lived-in flat (dressed walls, kitchenette, curtains, pictures) before its furniture.
 		assert(worstFlat < 260, `a lived-in flat is {worstFlat} parts`)
 		print("homes budgets", worstShell, worstFull, worstFlat)
