@@ -10,6 +10,7 @@
 -- Spin is open. The panel (Panels/Wheel) turns the wheel, kicks the flapper and says what won.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextService = game:GetService("TextService")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local wheel = require(Game.wheel) :: any
@@ -71,6 +72,36 @@ local function label(p: BasePart, text: string, color: string, stroke: string?)
 	end
 	l.Parent = gui
 	gui.Parent = p
+end
+
+-- The words on a slice (an amount, or today's part or paint name). TextScaled alone fills the whole
+-- box, but a slice narrows towards the hub, so a long name ran under the spokes ("AURORA" read
+-- "URORI"). Instead pick the biggest size whose wrapped words still fit the box AND the slice
+-- between its spokes at the words' inner edge; short amounts keep the size they had.
+-- box: the label's size in metres; rc: how far its centre sits from the wheel's middle.
+local SLICE_TAN = math.tan(math.pi / #wheel.WHEEL)
+local SPOKE_HALF = 0.045 + 0.02 -- half a spoke, and a little air beside it
+local function sliceWords(p: BasePart, text: string, box: Vector2, rc: number)
+	label(p, text, "#ffffff", "#14213d")
+	local l = p:FindFirstChildOfClass("SurfaceGui"):FindFirstChildOfClass("TextLabel") :: TextLabel
+	local PX = 40 * S -- SurfaceGui pixels per web metre
+	local bw, bh = box.X * PX, box.Y * PX
+	local size = 8
+	for ts = 100, 8, -1 do
+		local ok, got = pcall(TextService.GetTextSize, TextService, text, ts, Enum.Font.LuckiestGuy, Vector2.new(bw, 10000))
+		if not ok then
+			return -- no measuring here: keep TextScaled
+		end
+		-- Luckiest Guy's letters sit in the top of each line, about a fifth of a line clear of its foot.
+		local inner = rc - got.Y / PX / 2 + ts * 0.2 / PX
+		if got.X <= bw and got.Y <= bh and got.X / PX / 2 <= inner * SLICE_TAN - SPOKE_HALF then
+			size = ts
+			break
+		end
+	end
+	l.TextScaled = false
+	l.TextWrapped = true
+	l.TextSize = size
 end
 
 -- A part that moves with something (the wheel, the flapper), and where it sits on it.
@@ -265,8 +296,10 @@ local function buildWheel(world: Folder, level: number, art: Art?)
 			t = string.upper(art[s.id].name)
 		end
 		if t then
-			local p = turn({ Name = "Amount", Size = Vector3.new(0.62, 0.23, 0.01) * S, Transparency = 1 }, around(mid) * CFrame.new(0, 0.7 * S, 0.1 * S))
-			label(p, t, "#ffffff", "#14213d")
+			-- Names get a taller box (room for two or three lines) between the hub and the picture.
+			local box = if amount(s, level) then Vector2.new(0.62, 0.23) else Vector2.new(0.62, 0.34)
+			local p = turn({ Name = "Amount", Size = Vector3.new(box.X, box.Y, 0.01) * S, Transparency = 1 }, around(mid) * CFrame.new(0, 0.7 * S, 0.1 * S))
+			sliceWords(p, t, box, 0.7)
 		end
 	end
 	-- Spokes on the slice edges, a peg at each end for the flapper.
@@ -540,7 +573,9 @@ function WheelShop.build(level: number, art: Art?): Shop
 
 	-- Where the camera stands for this screen (the web's useFitCamera and view offset: on a wide
 	-- screen the wheel sits left of the dock, on a tall one high above it); and whether it's wide.
-	function shop.camera(vp: Vector2): (CFrame, boolean)
+	-- reserve: pixels the odds dock takes off the right (wide) or the bottom (tall). When the dock
+	-- would cover the tyre, the wheel steps back and over into the space that's left.
+	function shop.camera(vp: Vector2, reserve: number?): (CFrame, boolean)
 		-- (A phone on its side counts as wide too: the odds beside the wheel, not over half of it.)
 		local wide = vp.X > vp.Y * 1.25 and (vp.X >= 900 or vp.X > vp.Y * 1.6)
 		local aspect = vp.X / math.max(1, vp.Y)
@@ -549,10 +584,26 @@ function WheelShop.build(level: number, art: Art?): Shop
 		local dist = math.max(halfH / t, halfW / (t * aspect)) * S
 		local target = P(0, CY + 0.25, 0)
 		local dir = Vector3.new(0, 0.1, 1).Unit
+		-- three's setViewOffset slides the picture; sliding the camera the same way matches it at the wheel.
+		-- (In metres at the wheel, and the wheel's centre on screen in pixels.)
+		local k = vp.Y / 2 / (dist / S * t)
+		local slide = if wide then 0.32 * dist / S * t * aspect else 0.34 * dist / S * t
+		local RW = TYRE_OUT + 0.1
+		if reserve and reserve > 0 then
+			local span = if wide then vp.X else vp.Y
+			-- (The look point sits 0.25 above the wheel's middle.)
+			local at = span / 2 - slide * k + (if wide then 0 else 0.25 * k)
+			local free = span - reserve
+			if at + RW * k > free then
+				local k2 = math.min(k, free / (2 * RW + 0.2))
+				local at2 = math.min(at, free - (RW + 0.05) * k2)
+				dist *= k / k2
+				slide = (span / 2 - at2 + (if wide then 0 else 0.25 * k2)) / k2
+			end
+		end
 		local from = target + dir * dist
 		local look = CFrame.lookAt(from, target)
-		-- three's setViewOffset slides the picture; sliding the camera the same way matches it at the wheel.
-		local shift = if wide then look.RightVector * (0.32 * dist * t * aspect) else look.UpVector * -(0.34 * dist * t)
+		local shift = if wide then look.RightVector * (slide * S) else look.UpVector * -(slide * S)
 		return CFrame.lookAt(from + shift, target + shift), wide
 	end
 

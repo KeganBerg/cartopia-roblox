@@ -143,7 +143,8 @@ return function(test)
 			end
 			if MetroEdge.inside(x, z) then
 				local h = MetroEdge.sample(x, z).h
-				assert(math.abs(h - MetroEdge.EDGE_Y) < 0.5, `edge at {x},{z} is {h}`)
+				-- (The world's edge level, or where shared/Landscape's rim stands there, its height.)
+				assert(math.abs(h - Landscape.edgeY(x, z)) < 0.5, `edge at {x},{z} is {h}`)
 			end
 		end
 		local B = MetroEdge.BOX

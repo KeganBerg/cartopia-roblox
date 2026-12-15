@@ -11,6 +11,13 @@
 --                 parts of town named; M again, the X or a tap outside closes it.
 --
 -- No secrets on either (no sewer grate, no manholes): shared/CityMap only lists what's public.
+--
+-- GPS (Kegan, 2026-12-15: "users should be able to select POI and a directional arrow and
+-- directional line will appear in front of the users car throughout the city to the location"):
+-- the full map's places (shared/CityRoute.places: the Raceway, City Hall, the hospital, the fire
+-- station, the subway stations, the car parks) are pins to tap. A tap picks one (it grows, and the
+-- map's title bar shows its name with GO); GO closes the map and client/CityGps draws the way.
+-- The way shows on both maps too, with the place's pin; tap it again on the full map to STOP.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,11 +29,14 @@ local Motion = require(script.Parent.Parent.Motion) :: any
 local TownCamera = require(script.Parent.Parent.TownCamera) :: any
 local RaceLock = require(script.Parent.Parent.RaceLock) :: any
 local Sfx = require(script.Parent.Parent.Sounds.Sfx) :: any
+local CityGps = require(script.Parent.Parent.CityGps) :: any
 
 local Map: any = nil
+local Route: any = nil
 local function map(): any
 	if not Map then
 		Map = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CityMap")) :: any
+		Route = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CityRoute")) :: any
 	end
 	return Map
 end
@@ -160,9 +170,14 @@ local function drawCity(parent: Instance, S: number, full: boolean): Frame
 	for _, m in M.marks() do
 		local x, y = m.x * S, m.y * S
 		if m.kind == "station" then
-			marker(canvas, "Subway", x, y, disc, SUBWAY, "🚇", 10)
+			-- (On the full map the stations are places to tap: drawn as pins by openFull.)
+			if not full then
+				marker(canvas, "Subway", x, y, disc, SUBWAY, "🚇", 10)
+			end
 		elseif m.kind == "raceway" then
-			marker(canvas, "Raceway", x, y, disc + 4, "#e53935", "🏁", 10)
+			if not full then
+				marker(canvas, "Raceway", x, y, disc + 4, "#e53935", "🏁", 10)
+			end
 			if full then
 				Ui.text({ Name = "RacewayName", Text = m.name, TextSize = 20, Stroke = 2, StrokeColor = INK, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x, y + disc / 2 + 6), Size = UDim2.fromOffset(200, 22), ZIndex = 12, Parent = canvas })
 			end
@@ -175,6 +190,64 @@ local function drawCity(parent: Instance, S: number, full: boolean): Frame
 	return canvas
 end
 CityMapUi.drawCity = drawCity
+
+-- The pins' colours by kind of place (shared/CityRoute.places).
+local PIN = { station = SUBWAY, raceway = "#e53935", civic = "#ef6c00", garage = "#1976d2" }
+CityMapUi.PIN = PIN
+
+-- The GPS's way on a map drawn at `S` (client/CityGps.remaining): a violet line with a white edge,
+-- from where you are to the place, and the place's pin in violet. Redrawn whole (a few dozen
+-- frames) when the way changes; `pin`: the place's pin size (0: none, the full map has its own).
+local function drawRoute(canvas: Instance, S: number, width: number, pin: number)
+	for _, k in canvas:GetChildren() do
+		if k:GetAttribute("Route") then
+			k:Destroy()
+		end
+	end
+	local target = CityGps.target()
+	if not target then
+		return
+	end
+	local M = map()
+	local pts = CityGps.remaining()
+	local function bar(a: { number }, b: { number }, w: number, color: Color3, z: number)
+		local dx, dy = (b[1] - a[1]) * S, (b[2] - a[2]) * S
+		local len = math.sqrt(dx * dx + dy * dy)
+		local f = Ui.new("Frame", {
+			Name = "RouteLine",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset((a[1] + b[1]) / 2 * S, (a[2] + b[2]) / 2 * S),
+			Size = UDim2.fromOffset(len + w, w),
+			Rotation = math.deg(math.atan2(dy, dx)),
+			BackgroundColor3 = color,
+			BorderSizePixel = 0,
+			ZIndex = z,
+			Parent = canvas,
+		}, { Ui.round() })
+		f:SetAttribute("Route", true)
+	end
+	local mapPts = {}
+	for _, p in pts do
+		local x, y = M.fromWorld(p[1], p[2])
+		-- (Points closer than a pixel only add frames.)
+		local last = mapPts[#mapPts]
+		if not last or math.abs(last[1] - x) * S + math.abs(last[2] - y) * S >= 1 then
+			table.insert(mapPts, { x, y })
+		end
+	end
+	for k = 2, #mapPts do
+		bar(mapPts[k - 1], mapPts[k], width + 4, Ui.WHITE, 7)
+	end
+	for k = 2, #mapPts do
+		bar(mapPts[k - 1], mapPts[k], width, CityGps.COLOR, 8)
+	end
+	if pin > 0 then
+		local x, y = M.fromWorld(target.x, target.z)
+		local m = marker(canvas, "RouteDest", x * S, y * S, pin, CityGps.HEX, target.icon, 11)
+		m:SetAttribute("Route", true)
+	end
+end
+CityMapUi.drawRoute = drawRoute
 
 -- Where you are and which way you face: the character's root (it rides in the car while driving).
 local function where(): (Vector3?, Vector3?)
@@ -222,10 +295,14 @@ function CityMapUi.start(ctx: any)
 
 	local full: Instance? = nil
 	local fullYou: Frame? = nil
+	local fullFrame: Frame? = nil
 	local fullS = 0.15
+	local picked: string? = nil -- the place tapped on the full map (not yet routed to)
+	local refreshCard: () -> () = function() end
 	local function closeFull()
 		local o = full
-		full, fullYou = nil, nil
+		full, fullYou, fullFrame = nil, nil, nil
+		picked = nil
 		if o and o.Parent then
 			Motion.panelOut(o)
 		end
@@ -239,7 +316,7 @@ function CityMapUi.start(ctx: any)
 		full = overlay
 		pcall(Sfx.menuOpen)
 		if keys then
-			local k = Ui.new("Frame", { Name = "Key", LayoutOrder = 1, Size = UDim2.fromOffset(40, 40), BackgroundColor3 = Ui.WHITE, Parent = extras }, { Ui.corner(10), Ui.stroke(2.5, INK) })
+			local k = Ui.new("Frame", { Name = "Key", LayoutOrder = 2, Size = UDim2.fromOffset(40, 40), BackgroundColor3 = Ui.WHITE, Parent = extras }, { Ui.corner(10), Ui.stroke(2.5, INK) })
 			Ui.text({ Text = "M", TextSize = 22, TextColor3 = INK, Size = UDim2.fromScale(1, 1), Parent = k })
 		end
 		-- Fit the whole city in the body, at one scale both ways (as Ui.panel sizes its sheet).
@@ -252,8 +329,131 @@ function CityMapUi.start(ctx: any)
 			Ui.corner(14),
 			Ui.stroke(3, INK),
 		})
-		drawCity(frame, fullS, true)
+		local canvas = drawCity(frame, fullS, true)
+		fullFrame = canvas
 		fullYou = arrow(frame, 30)
+		drawRoute(canvas, fullS, 6, 0)
+
+		-- The places: a pin each, to tap. The one tapped grows with a white ring; the one being
+		-- routed to wears the route's violet.
+		local pins: { [string]: { holder: Frame, scale: UIScale, ring: Frame } } = {}
+		local PIN_SIZE = 34
+		local function paintPins()
+			local t = CityGps.target()
+			for id, e in pins do
+				local on = id == picked
+				local going = t ~= nil and t.id == id
+				e.ring.Visible = on or going
+				e.ring.BackgroundColor3 = if going then CityGps.COLOR else Ui.WHITE
+				local want = if on then 1.3 elseif going then 1.15 else 1
+				if e.scale.Scale ~= want then
+					Motion.tween(e.scale, 0.18, { Scale = want }, "Back")
+				end
+				e.holder.ZIndex = if on or going then 14 else 12
+			end
+		end
+		for _, p in Route.places() do
+			local x, y = M.fromWorld(p.x, p.z)
+			local h = Ui.new("TextButton", { Name = "Place", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x * fullS, y * fullS), Size = UDim2.fromOffset(PIN_SIZE, PIN_SIZE), BackgroundTransparency = 1, ZIndex = 12, Parent = canvas })
+			h:SetAttribute("Place", p.id)
+			local sc = Ui.new("UIScale", { Scale = 1, Parent = h })
+			-- (A soft ring round it when it's picked or being routed to.)
+			local ring = Ui.new("Frame", { Name = "Ring", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.55, 1.55), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.35, Visible = false, ZIndex = 12, Parent = h }, { Ui.round() })
+			local disc = marker(h, "Pin", PIN_SIZE / 2, PIN_SIZE / 2, PIN_SIZE, PIN[p.kind] or SUBWAY, p.icon, 13)
+			disc.Active = false
+			pins[p.id] = { holder = h, scale = sc, ring = ring }
+			Ui.onTap(h :: any, function()
+				picked = if picked == p.id then nil else p.id
+				pcall(Sfx.tab)
+				paintPins()
+				refreshCard()
+			end)
+		end
+
+		-- The parts of town's names keep clear of the pins: a name on a pin moves half a block
+		-- (or a block) to the first spot clear of every pin and the names already placed.
+		do
+			local boxes: { { number } } = {}
+			for _, p in Route.places() do
+				local x, y = M.fromWorld(p.x, p.z)
+				table.insert(boxes, { x * fullS - PIN_SIZE / 2 - 4, y * fullS - PIN_SIZE / 2 - 4, x * fullS + PIN_SIZE / 2 + 4, y * fullS + PIN_SIZE / 2 + 4 })
+			end
+			local function clear(b: { number }): boolean
+				for _, o in boxes do
+					if b[1] < o[3] and b[3] > o[1] and b[2] < o[4] and b[4] > o[2] then
+						return false
+					end
+				end
+				return true
+			end
+			local B = 380 * fullS -- a block (shared/Metro.STEP)
+			for _, l in canvas:GetChildren() do
+				if l.Name ~= "District" or not l:IsA("TextLabel") then
+					continue
+				end
+				local at = l.Position
+				local hw, hh = Ui.textWidth(l.Text, 22) / 2 + 4, 15
+				for _, o in { { 0, 0 }, { 0, 0.5 }, { 0, -0.5 }, { 0.5, 0 }, { -0.5, 0 }, { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+					local x, y = at.X.Offset + o[1] * B, at.Y.Offset + o[2] * B
+					local b = { x - hw, y - hh, x + hw, y + hh }
+					if clear(b) then
+						l.Position = UDim2.fromOffset(x, y)
+						table.insert(boxes, b)
+						break
+					end
+				end
+			end
+		end
+
+		-- The title bar's card: what to do, or the place picked with GO (STOP if it's the one
+		-- you're already being routed to).
+		local card = Ui.new("Frame", { Name = "Gps", LayoutOrder = 1, Size = UDim2.fromOffset(0, 44), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Parent = extras }, {
+			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+		})
+		refreshCard = function()
+			for _, k in card:GetChildren() do
+				if k:IsA("GuiObject") then
+					k:Destroy()
+				end
+			end
+			local t = CityGps.target()
+			local id = picked or (t and t.id)
+			local p = if id then Route.get(id) else nil
+			if not p then
+				local hint = "TAP A PLACE FOR DIRECTIONS"
+				Ui.text({ Name = "Hint", Text = hint, TextSize = 20, Stroke = 2, StrokeColor = INK, LayoutOrder = 1, Size = UDim2.fromOffset(Ui.textWidth(hint, 20) + 8, 40), Parent = card })
+				return
+			end
+			local going = t ~= nil and t.id == p.id
+			local disc = marker(card, "Pin", 0, 0, 38, if going then CityGps.HEX else (PIN[p.kind] or SUBWAY), p.icon, 2)
+			disc.AnchorPoint = Vector2.new(0, 0)
+			disc.LayoutOrder = 1
+			local name = string.upper(p.name)
+			Ui.text({ Name = "PlaceName", Text = name, TextSize = 24, Stroke = 2.5, StrokeColor = INK, LayoutOrder = 2, Size = UDim2.fromOffset(Ui.textWidth(name, 24) + 8, 40), Parent = card })
+			if going then
+				Ui.buy({ Name = "Stop", LayoutOrder = 3, Size = UDim2.fromOffset(104, 40) }, "STOP", "broke", function()
+					CityGps.set(nil)
+					picked = nil
+					pcall(Sfx.click)
+					paintPins()
+					refreshCard()
+				end, 20).Parent = card
+			else
+				Ui.buy({ Name = "Go", LayoutOrder = 3, Size = UDim2.fromOffset(104, 40) }, "GO", "green", function()
+					CityGps.set(p.id)
+					pcall(Sfx.equip)
+					closeFull()
+				end, 20).Parent = card
+			end
+		end
+		paintPins()
+		refreshCard()
+		CityMapUi._pins = pins
+		CityMapUi._pick = function(id: string?)
+			picked = id
+			paintPins()
+			refreshCard()
+		end
 	end
 	local function toggleFull()
 		if full and full.Parent then
@@ -262,6 +462,26 @@ function CityMapUi.start(ctx: any)
 			openFull()
 		end
 	end
+	-- The GPS's way on both maps, redrawn when it changes and as you go.
+	local lastDrawn = -1
+	local lastAt = 0
+	local function redrawRoutes()
+		lastDrawn = CityGps.version
+		lastAt = os.clock()
+		drawRoute(canvas, S, 7, 26)
+		local ff = fullFrame
+		if ff and ff.Parent then
+			drawRoute(ff, fullS, 6, 0)
+		end
+	end
+	CityGps.changed.Event:Connect(redrawRoutes)
+	CityGps.onArrive = function(p: any)
+		pcall(Sfx.notify)
+		if ctx.toast then
+			ctx.toast(`{p.icon} You've arrived at {p.name}!`)
+		end
+	end
+	CityGps.start()
 	Ui.onTap(face :: any, toggleFull)
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
 		if processed or input.KeyCode ~= Enum.KeyCode.M then
@@ -324,6 +544,10 @@ function CityMapUi.start(ctx: any)
 				you.Rotation = rot
 			end
 		end
+		-- (The line's start follows you: redraw it every so often while a route is set.)
+		if CityGps.target() and (CityGps.version ~= lastDrawn or now - lastAt > 0.5) then
+			redrawRoutes()
+		end
 		local fy = fullYou
 		if fy and full and full.Parent then
 			fy.Position = UDim2.fromOffset(px * fullS, py * fullS)
@@ -333,6 +557,7 @@ function CityMapUi.start(ctx: any)
 	update()
 	RunService.RenderStepped:Connect(update)
 	CityMapUi.toggle = toggleFull
+	CityMapUi.redraw = redrawRoutes
 	CityMapUi.update = update
 	CityMapUi.place = place
 end

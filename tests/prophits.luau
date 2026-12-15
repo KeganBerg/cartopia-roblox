@@ -76,6 +76,26 @@ return function(test)
 		end
 	end)
 
+	test("prophits: every street model stands on the ground, none floats over the sidewalk", function()
+		-- (The web's props stand on its 0.8-stud lot slab: set down by PropHits.FOOT.)
+		local names = {}
+		for _, list in { Metro.props(), Downtown.props(Landscape), MetroEdge.props() } do
+			for _, p in list do
+				if p.name ~= "car" then
+					names[p.name] = true
+				end
+			end
+		end
+		for name in names do
+			local m = Catalog.MODELS and Catalog.MODELS[name] or Catalog[name]
+			if m then
+				local foot = bounds(name)[3]
+				local set = PropHits.FOOT[name] or 0
+				assert(math.abs(math.max(foot, 0) - set) <= 0.05, `{name} stands {foot} over its origin but is set down {set} (shared/PropHits.FOOT)`)
+			end
+		end
+	end)
+
 	test("prophits: a lamp's pole collides, not the reach of its arm", function()
 		-- (The mesh's box ran 3.6 studs out from the pole: an invisible wall over the kerb.)
 		for _, h in PropHits.shapes("prop:lamp", 1) do

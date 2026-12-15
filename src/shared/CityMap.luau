@@ -102,7 +102,9 @@ function CityMap.rects(): { Rect }
 				continue
 			end
 			local kind = if b.square then "square" elseif b.park then "park" else "block"
-			rect(kind, U[i] + S, V[j] + S, U[i + 1] - S, V[j + 1] - S, b.district)
+			-- (Blocks along the race's boulevard stand further back: Metro.inset.)
+			local ins = b.inset
+			rect(kind, U[i] + S + ins[3], V[j] + S + ins[1], U[i + 1] - S - ins[4], V[j + 1] - S - ins[2], b.district)
 			if kind == "block" then
 				for _, l in b.lots do
 					rect("building", l.u - l.w / 2, l.v - l.d / 2, l.u + l.w / 2, l.v + l.d / 2, b.district)
@@ -137,7 +139,7 @@ end
 
 -- The parts of town worth a name on the full map: one label on each sizeable patch of downtown,
 -- the market and the old town (mixed blocks have none). { kind = "district", x, y, name }.
-CityMap.DISTRICTS = { downtown = "DOWNTOWN", market = "MARKET", old = "OLD TOWN" }
+CityMap.DISTRICTS = { downtown = "DOWNTOWN", market = "MARKET", old = "OLD TOWN", chinatown = "CHINATOWN" }
 local function districtLabels(): { Mark }
 	local U, V = Metro.U_LINES, Metro.V_LINES
 	local ni, nj = #U - 1, #V - 1

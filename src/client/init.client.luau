@@ -31,8 +31,6 @@ require(script.TownFar).start()
 require(script.WorldLife).start()
 -- People on the sidewalks of Meridian City and Downtown Highvale, and their traffic lights (CityLife).
 require(script.CityLife).start()
--- The time trial routes dressed as race tracks: barriers, trees, sponsor boards, grandstands.
-require(script.TrialScenery).start()
 -- The farmsteads out in the farmland past the mountains, drawn by distance (client/Farmland).
 require(script.Farmland).start()
 -- City windows up close: real glazing on the towers round the camera (client/Facades).
@@ -87,7 +85,7 @@ require(script.SkinMotion).start()
 require(script.TapTip).start()
 require(script.Fps).start()
 require(script.Hud).start()
--- Time trials on the world's roads: countdown, checkpoint rings, timer and results (server/Trials).
+-- The street race downtown: waiting card, countdown, checkpoint rings, timer and results (server/Trials).
 require(script.Trials).start()
 -- The hub's hourly events: the next-event pill, the snowball fight's throwing (server/HubEvents).
 require(script.HubEvents).start()

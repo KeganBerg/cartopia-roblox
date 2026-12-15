@@ -185,7 +185,7 @@ local function goTo(ctx: any, stat: string, def: string?)
 	-- then says what to do. (It only told you where to go until 2026-12-14, and from your town the
 	-- stunt park or a START gate was a long way to find.)
 	elseif stat == "trialsDone" then
-		warpThen(ctx, "place:trial", "the Comet Dash", "⏱ Drive under the START gate and stop to begin the time trial.")
+		warpThen(ctx, "place:trial", "the Downtown Half Mile", "⏱ Stop in the start box with another driver to begin the race.")
 	elseif stat == "bigStunts" then
 		warpThen(ctx, "place:stuntpark", "the Stunt Park", "🛹 Chain jumps, flips and drifts for 2,500+ points. Start with the Kicker ahead!")
 	elseif stat == "soccerGoals" then

@@ -101,6 +101,49 @@ end
 Metro.U_LINES = lines(Metro.U0, Metro.U1)
 Metro.V_LINES = lines(Metro.V0, Metro.V1)
 
+-- ---- The street race's stretch ------------------------------------------------------------------
+-- Park Street (V_LINES[7]) between the city's two tallest towers is the time trial's half-mile
+-- street race (shared/TrialRoutes, Kegan 2026-12-15). From crossing U_LINES[i0] to U_LINES[i1 + 1]
+-- it is a wide boulevard: the blocks either side stand EXTRA studs further back
+-- (their lots, sidewalks, lamps and walkers with them), it has no parked cars, bus stops or through
+-- traffic (cars still cross it at the lights), and lane lines either side of the double yellow.
+-- The race runs FROM to TO along it (2,000 studs: half a mile, the game's 4,000 studs to the mile),
+-- its start arch at FROM and finish arch at TO.
+Metro.RACE = (function()
+	local j, i0, i1, extra = 7, 7, 12, 12
+	return {
+		j = j, -- its street line, V_LINES[j]
+		v = Metro.V_LINES[j],
+		i0 = i0, -- the blocks (by i) along it that stand back
+		i1 = i1,
+		u0 = Metro.U_LINES[i0], -- the wide stretch's ends (crossings)
+		u1 = Metro.U_LINES[i1 + 1],
+		extra = extra,
+		half = KERB + extra, -- its middle to its kerb
+		from = -1000,
+		to = 1000,
+	}
+end)()
+local RACE = Metro.RACE
+
+-- How much further back than usual block (i, j)'s side stands from its street: side 1 (-v),
+-- 2 (+v), 3 (-u), 4 (+u).
+function Metro.inset(i: number, j: number, side: number): number
+	if i >= RACE.i0 and i <= RACE.i1 and ((j == RACE.j - 1 and side == 2) or (j == RACE.j and side == 1)) then
+		return RACE.extra
+	end
+	return 0
+end
+
+-- A street's middle to its kerb: along u on the line v = line (alongU) or along v on u = line, at
+-- s along it. (The race's boulevard at its end crossings counts as wide.)
+function Metro.streetHalf(alongU: boolean, line: number, s: number): number
+	if alongU and math.abs(line - RACE.v) < 1 and s >= RACE.u0 - 0.5 and s <= RACE.u1 + 0.5 then
+		return RACE.half
+	end
+	return KERB
+end
+
 -- ---- The highway --------------------------------------------------------------------------------
 
 -- From just past Highvale's outer crossing (on the world's diagonal, u = 0) to the city's first street.
@@ -225,6 +268,10 @@ function Metro.closed(along: string, line: number, s: number): boolean
 	local U, V = Metro.U_LINES, Metro.V_LINES
 	local u0, u1, v0, v1 = U[RC.I0], U[RC.I1 + 1], V[RC.J0], V[RC.J1 + 1]
 	if along == "x" then
+		-- (The race's boulevard is closed to traffic along it too: cars only cross it.)
+		if math.abs(line - RACE.v) < 1 and s > RACE.u0 + 1 and s < RACE.u1 - 1 then
+			return true
+		end
 		return line > v0 + 1 and line < v1 - 1 and s > u0 + 1 and s < u1 - 1
 	end
 	return line > u0 + 1 and line < u1 - 1 and s > v0 + 1 and s < v1 - 1
@@ -244,7 +291,7 @@ end
 -- Towers this tall get a lobby (lifts, desk, seats) in the middle unit of their first street side.
 local LOBBY_FROM = 160
 type Lot = { u: number, v: number, w: number, d: number, h: number, hex: string, seed: number, faces: { { number } }, lobby: boolean?, district: string?, garage: boolean?, nth: { number }?, row: { { any } }?, storeys: { number }? }
-type Block = { i: number, j: number, u: number, v: number, park: boolean, square: boolean, arena: boolean, lots: { Lot }, district: string }
+type Block = { i: number, j: number, u: number, v: number, park: boolean, square: boolean, arena: boolean, lots: { Lot }, district: string, inset: { number } }
 
 -- The city's parts of town, each with its own shopfronts and trades (shared/Storefront), paving,
 -- lamps and banners (shared/StreetKit):
@@ -262,9 +309,16 @@ Metro.AVENUES = { "PIER AVE", "BEACON AVE", "LINDEN AVE", "CEDAR AVE", "WILLOW A
 Metro.STREETS = { "FRONT ST", "MILL ST", "MARKET ST", "BANK ST", "UNION ST", "CENTRAL ST", "PARK ST", "HILL ST", "RIDGE ST", "SUMMIT ST" }
 Metro.MARKET_FROM, Metro.MARKET_TO = 4, 15 -- the blocks (by i) Market Street runs past
 local DOWNTOWN_FROM, OLD_UNDER = 300, 120
+-- Chinatown (Kegan, 2026-12-15): the west side's blocks i 1..4, rows j 4..7, by the city's edge.
+-- Pagoda fronts (shared/Storefront), dim sum halls and herbal shops, red lanterns strung across its
+-- streets, red-and-gold lamp posts and a gate over every street into it (Metro.gates).
+Metro.CHINATOWN = { 1, 4, 4, 7 }
 local function districtOf(i: number, j: number, high: number): string
 	if high >= DOWNTOWN_FROM then
 		return "downtown"
+	end
+	if i >= Metro.CHINATOWN[1] and i <= Metro.CHINATOWN[2] and j >= Metro.CHINATOWN[3] and j <= Metro.CHINATOWN[4] then
+		return "chinatown"
 	end
 	if (j == Metro.MARKET - 1 or j == Metro.MARKET) and i >= Metro.MARKET_FROM and i <= Metro.MARKET_TO then
 		return "market"
@@ -303,10 +357,15 @@ local ROW_FAMILIES: { [string]: { string } } = {
 	stone = { "#e6dfd2", "#d9c7a5", "#cfc6b6", "#c2b8a3", "#d7c4a3" },
 	dark = { "#3e4a52", "#2f3e46", "#4a3b35", "#38464f", "#5d4037" },
 	grey = { "#d8d6d0", "#bfc2c4", "#9ea3a8", "#a7a39a" },
+	-- (Chinatown's: lacquer reds, jade greens, warm ochres.)
+	lacquer = { "#9e2a22", "#b5382b", "#8a2a1f", "#a63a2c" },
+	jade = { "#4f7f6a", "#3f6f5c", "#5e8c74", "#46786a" },
+	ochre = { "#d6a54a", "#c98f3a", "#e0b75e", "#cf9b52" },
 }
 local ROW_PAINT: { [string]: { string } } = {
 	old = { "brick", "brick", "plaster", "stone", "dark" },
 	market = { "plaster", "plaster", "brick", "stone" },
+	chinatown = { "lacquer", "plaster", "jade", "ochre", "stone", "lacquer" },
 	mixed = { "brick", "plaster", "stone", "grey", "dark" },
 }
 Metro.ROW_PAINT, Metro.ROW_FAMILIES = ROW_PAINT, ROW_FAMILIES
@@ -426,7 +485,8 @@ local function blocks(): { Block }
 			local arena = Metro.inArenaBlock(i, j)
 			local civic = Metro.CIVIC[`{U[i]},{j}`] == true
 			local park = not arena and not civic and (square or (high < 70 and hash(seed, 1) < 0.16))
-			local b: Block = { i = i, j = j, u = cu, v = cv, park = park, square = square, arena = arena, lots = {}, district = districtOf(i, j, high) }
+			local inset = { Metro.inset(i, j, 1), Metro.inset(i, j, 2), Metro.inset(i, j, 3), Metro.inset(i, j, 4) }
+			local b: Block = { i = i, j = j, u = cu, v = cv, park = park, square = square, arena = arena, lots = {}, district = districtOf(i, j, high), inset = inset }
 			table.insert(out, b)
 			if park or arena or civic then
 				continue
@@ -492,6 +552,12 @@ local function blocks(): { Block }
 					end
 				end
 				table.insert(b.lots, { u = lu, v = lv, w = l[3], d = l[4], h = h, hex = hex, seed = s, faces = faces, lobby = h > LOBBY_FROM, district = if b.district == "mixed" then nil else b.district })
+			end
+			-- Along the race's boulevard the lots stop EXTRA short of the street (Metro.RACE).
+			for _, l in b.lots do
+				local u0, u1 = math.max(l.u - l.w / 2, cu - lot + inset[3]), math.min(l.u + l.w / 2, cu + lot - inset[4])
+				local v0, v1 = math.max(l.v - l.d / 2, cv - lot + inset[1]), math.min(l.v + l.d / 2, cv + lot - inset[2])
+				l.u, l.w, l.v, l.d = (u0 + u1) / 2, u1 - u0, (v0 + v1) / 2, v1 - v0
 			end
 			-- Now and then, away from Old Town and Market Street, one lower lot is a multi-storey
 			-- car park (shared/Garage) instead of a building.
@@ -832,12 +898,16 @@ local KERBS = Metro.STEP / 2 - KERB - 1.2
 Metro.LOTS, Metro.BRICKS, Metro.KERBS = LOTS, BRICKS, KERBS
 
 -- A square band round the block's middle from r0 to r1, as four strips side by side (the two
--- across +-v run the whole width, the two across +-u fit between them).
-local function band(out: { Piece }, name: string, r0: number, r1: number, y: number, h: number, c: string, m: string, lod: string)
+-- across +-v run the whole width, the two across +-u fit between them). ins: how much further in
+-- each side (1 -v, 2 +v, 3 -u, 4 +u) stands (Metro.inset).
+local NO_INSET = { 0, 0, 0, 0 }
+local function band(out: { Piece }, name: string, r0: number, r1: number, y: number, h: number, c: string, m: string, lod: string, ins: { number })
 	local t = r1 - r0
-	for _, s in { -1, 1 } do
-		table.insert(out, { n = name, s = "Block", u = 0, y = y, v = s * (r0 + t / 2), w = r1 * 2, h = h, d = t, c = c, m = m, lod = lod, solid = true })
-		table.insert(out, { n = name, s = "Block", u = s * (r0 + t / 2), y = y, v = 0, w = t, h = h, d = r0 * 2, c = c, m = m, lod = lod, solid = true })
+	local uLo, uHi = -(r1 - ins[3]), r1 - ins[4]
+	local vLo, vHi = -(r0 - ins[1]), r0 - ins[2]
+	for k, s in { -1, 1 } do
+		table.insert(out, { n = name, s = "Block", u = (uLo + uHi) / 2, y = y, v = s * (r0 + t / 2 - ins[k]), w = uHi - uLo, h = h, d = t, c = c, m = m, lod = lod, solid = true })
+		table.insert(out, { n = name, s = "Block", u = s * (r0 + t / 2 - ins[k + 2]), y = y, v = (vLo + vHi) / 2, w = t, h = h, d = vHi - vLo, c = c, m = m, lod = lod, solid = true })
 	end
 end
 
@@ -877,6 +947,15 @@ local PAVING: { [string]: Paving } = {
 		planter = PLANTER,
 		lip = LIP,
 	},
+	-- Chinatown: red brick to the doors, grey granite setts along the kerb.
+	chinatown = {
+		kerb = KERB_LOOK,
+		strip = { "#7f7b76", "#9a9b9b", "Cobblestone" },
+		paving = { "#a5503e", "#946a60", "Brick" },
+		inner = { "#9b6a55", "#a8a29a", "Cobblestone" },
+		planter = PLANTER,
+		lip = LIP,
+	},
 	-- Downtown: pale square concrete slabs to the doors and on the plazas, a red brick strip.
 	downtown = {
 		kerb = { "#cfd2d4", "#d3d7da", "Concrete" },
@@ -904,10 +983,17 @@ local function sideBox(out: { Piece }, side: number, r0: number, r1: number, s0:
 end
 
 -- band() with gaps: cuts[side] = { { from, to } } along that side, left out of its strip.
-local function bandCut(out: { Piece }, name: string, r0: number, r1: number, y: number, h: number, c: string, m: string, lod: string, cuts: { [number]: { { number } } })
+-- (ins: each side's inset, as band(): that side's strip in from it, its ends meeting the others'.)
+local function bandCut(out: { Piece }, name: string, r0: number, r1: number, y: number, h: number, c: string, m: string, lod: string, cuts: { [number]: { { number } } }, ins: { number })
 	for side = 1, 4 do
-		local reach = if side <= 2 then r1 else r0
-		local from = -reach
+		local lo, hi
+		if side <= 2 then
+			lo, hi = -(r1 - ins[3]), r1 - ins[4]
+		else
+			lo, hi = -(r0 - ins[1]), r0 - ins[2]
+		end
+		local reach = hi
+		local from = lo
 		local gaps: { { number } } = table.clone(cuts[side] or {})
 		table.sort(gaps, function(x: { number }, z: { number }): boolean
 			return x[1] < z[1]
@@ -915,14 +1001,14 @@ local function bandCut(out: { Piece }, name: string, r0: number, r1: number, y: 
 		table.insert(gaps, { reach, reach })
 		for _, g in gaps do
 			if g[1] > from + 0.01 then
-				sideBox(out, side, r0, r1, from, g[1], { n = name, s = "Block", y = y, h = h, c = c, m = m, lod = lod, solid = true })
+				sideBox(out, side, r0 - ins[side], r1 - ins[side], from, g[1], { n = name, s = "Block", y = y, h = h, c = c, m = m, lod = lod, solid = true })
 			end
 			from = math.max(from, g[2])
 		end
 	end
 end
 
-local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boolean, district: string?, bayList: { Bay }?)
+local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boolean, district: string?, bayList: { Bay }?, ins: { number })
 	local y, h = SINK + CURB / 2, CURB
 	local pv = PAVING[district or "mixed"] or PAVING.mixed
 	local function look(t: { string }): (string, string)
@@ -952,9 +1038,9 @@ local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boo
 			sideBox(out, sd, BRICKS + K + 0.3, half - KERB - 0.5, at - 0.2, at + 0.2, { n = "BayLine", s = "Block", y = SINK + 0.1, h = 0.2, c = paint, lod = "near" })
 		end
 	end
-	bandCut(out, "Kerb", KERBS, half - KERB, y, h, kc, km, "both", kerbCuts)
-	bandCut(out, "Bricks", BRICKS, KERBS, y, h, sc, sm, "both", stripCuts)
-	band(out, "Paving", LOTS, BRICKS, y, h, pc, pm, "both")
+	bandCut(out, "Kerb", KERBS, half - KERB, y, h, kc, km, "both", kerbCuts, ins)
+	bandCut(out, "Bricks", BRICKS, KERBS, y, h, sc, sm, "both", stripCuts, ins)
+	band(out, "Paving", LOTS, BRICKS, y, h, pc, pm, "both", ins)
 	if park then
 		-- A lawn a step up, edged in granite, the edging open where the paths come in.
 		table.insert(out, { n = "Lawn", s = "Block", u = 0, y = SINK + (CURB + 0.4) / 2, v = 0, w = LOTS * 2, h = CURB + 0.4, d = LOTS * 2, c = if winter then "#e8eef2" else "#7cb342", m = if winter then "Snow" else "Grass", lod = "both", solid = true })
@@ -971,14 +1057,15 @@ local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boo
 		end
 	else
 		local ic, im = look(pv.inner)
-		table.insert(out, { n = "Cobbles", s = "Block", u = 0, y = y, v = 0, w = LOTS * 2, h = h, d = LOTS * 2, c = ic, m = im, lod = "both", solid = true })
+		local u0, u1, v0, v1 = -LOTS + ins[3], LOTS - ins[4], -LOTS + ins[1], LOTS - ins[2]
+		table.insert(out, { n = "Cobbles", s = "Block", u = (u0 + u1) / 2, y = y, v = (v0 + v1) / 2, w = u1 - u0, h = h, d = v1 - v0, c = ic, m = im, lod = "both", solid = true })
 	end
 	-- Drains let into the kerb's street face now and then (close up only).
 	for _, side in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do
 		local sd = if side[2] == -1 then 1 elseif side[2] == 1 then 2 elseif side[1] == -1 then 3 else 4
 		for a = -half + 60, half - 60, 70 do
 			-- (In a bay, in its back kerb's face.)
-			local out_: number? = half - KERB + 0.06
+			local out_: number? = half - KERB + 0.06 - ins[sd]
 			for _, bay in bayList or ({} :: { Bay }) do
 				if bay.side == sd and a > bay.a + 1.6 and a < bay.b - 1.6 then
 					out_ = BRICKS + K + 0.06
@@ -1035,17 +1122,23 @@ end
 
 -- In front of a tower set back from its streets: a plaza (the block's cobbles), its edge on the
 -- sidewalk marked by bollards (gaps to walk in by), planters with benches, a fountain on two sides.
-local function plaza(out: { Piece }, l: Lot, winter: boolean, prop: any)
+local function plaza(out: { Piece }, l: Lot, winter: boolean, prop: any, ins: { number }, mid: { number })
 	for fi, f in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do
 		local alongU = f[2] ~= 0
-		local reach = if alongU then l.d / 2 else l.w / 2 -- the tower's face from the middle
+		local LOTS = LOTS - ins[fi] -- (the race's boulevard: this side stands further back)
+		-- The tower's face from the block's middle (a lot along the boulevard was cut back, so its
+		-- middle may sit off the block's), and how wide it is.
+		local reach = if alongU then l.d / 2 + f[2] * (l.v - mid[2]) else l.w / 2 + f[1] * (l.u - mid[1])
 		local span = if alongU then l.w / 2 else l.d / 2
 		local back = LOTS - reach -- how far it stands back
 		if back < 20 then
 			continue
 		end
-		local function at(a: number, r: number): (number, number)
-			return if alongU then a else f[1] * r, if alongU then f[2] * r else a
+		-- (along: from the block's middle; the tower's trees and planters go by its own middle)
+		local shift = if alongU then l.u - mid[1] else l.v - mid[2]
+		local function at(a: number, r: number, own: boolean?): (number, number)
+			local s = a + (if own then shift else 0)
+			return if alongU then s else f[1] * r, if alongU then f[2] * r else s
 		end
 		-- (Facing the street: the bench's turn.)
 		local turn = if f[2] == -1 then 0 elseif f[2] == 1 then math.pi elseif f[1] == -1 then HALF_PI else -HALF_PI
@@ -1060,7 +1153,7 @@ local function plaza(out: { Piece }, l: Lot, winter: boolean, prop: any)
 		local tr = LOTS - back * 0.72
 		for a = -span + 14, span - 14, 30 do
 			if math.abs(a) > 20 and math.abs(math.abs(a) - span * 0.55) > 16 then
-				local u, v = at(a, tr)
+				local u, v = at(a, tr, true)
 				table.insert(out, { n = "TreeGrate", s = "Block", u = u, y = SINK + CURB + 0.02, v = v, w = 5, h = 0.3, d = 5, c = if winter then "#8d9399" else "#3d4044", m = "DiamondPlate", lod = "near" })
 				local sd = l.seed * 31 + fi * 97 + math.floor(a)
 				prop(if hash(sd, 1) < 0.2 then "pine@1" else "tree@1", u, v, CURB, hash(sd, 2) * math.pi * 2, { scale = 0.95 + 0.3 * hash(sd, 3), reach = 700 })
@@ -1068,7 +1161,7 @@ local function plaza(out: { Piece }, l: Lot, winter: boolean, prop: any)
 		end
 		local r = LOTS - back / 2
 		for k, a in { -span * 0.55, span * 0.55 } do
-			local u, v = at(a, r)
+			local u, v = at(a, r, true)
 			if k == 2 and back >= 34 and fi % 2 == 0 then
 				StreetKit.fountain(out, u, v, SINK + CURB, 11, winter)
 			else
@@ -1087,10 +1180,60 @@ local function shelterSide(b: Block): number?
 		return nil
 	end
 	if hash(seed, 500) < 0.36 then
-		return 1 + math.floor(hash(seed, 501) * 4)
+		local side = 1 + math.floor(hash(seed, 501) * 4)
+		-- (No bus stops on the race's boulevard: no buses or parked cars along it.)
+		if b.inset[side] > 0 then
+			return nil
+		end
+		return side
 	end
 	return nil
 end
+-- Chinatown's gates: one over every street that leads out of it, near that end of the street, its
+-- columns on the two sidewalks' furniture lines (GATE_AT from each block's middle) in the slot
+-- before the corner (slot 2 or 11, where no bay, lamp or bus stop goes). Whether a block side's
+-- slot k has a gate's column, and whether this block builds the gate (the +v / +u side's block).
+Metro.GATE_AT = 172.5
+local function inChinatown(i: number, j: number): boolean
+	local C = Metro.CHINATOWN
+	return i >= C[1] and i <= C[2] and j >= C[3] and j <= C[4]
+end
+local function gateSlot(b: Block, side: number, k: number): (boolean, boolean)
+	if k ~= 2 and k ~= 11 then
+		return false, false
+	end
+	local function open(i: number, j: number): boolean
+		local x = blockAt(i, j)
+		return x ~= nil and inChinatown(i, j) and not x.park and not x.arena and not x.square
+	end
+	local oi, oj = b.i, b.j
+	if side == 1 then
+		oj -= 1
+	elseif side == 2 then
+		oj += 1
+	elseif side == 3 then
+		oi -= 1
+	else
+		oi += 1
+	end
+	if not (open(b.i, b.j) and open(oi, oj)) then
+		return false, false
+	end
+	-- (Sides 1 and 2 run along i, 3 and 4 along j; slot 11 is the street's + end, slot 2 its - end.)
+	local step = if k == 11 then 1 else -1
+	local ni, nj = b.i, b.j
+	if side <= 2 then
+		ni += step
+	else
+		nj += step
+	end
+	if inChinatown(ni, nj) then
+		return false, false
+	end
+	return true, side == 2 or side == 4
+end
+Metro.gateSlot = gateSlot
+
 -- Parking bays (Kegan, 2026-12-15: "Add street parking lanes", picked bays cut into the sidewalk):
 -- the city parks its cars in bays let into the sidewalk's kerb strip, so the whole road (kerb to
 -- kerb) is clear to drive. Along each block side the furniture slots run lamp, slot, slot, lamp...
@@ -1123,6 +1266,10 @@ local function bays(b: Block): { Bay }
 		return -edge + 14 + (k - 1) * 28
 	end
 	for side = 1, 4 do
+		-- (None along the race's boulevard, its kerb stood back: Metro.RACE.)
+		if b.inset[side] > 0 then
+			continue
+		end
 		-- (Where a car park's entrance meets this side: no bay across it.)
 		local entries: { number } = {}
 		for _, l in b.lots do
@@ -1140,6 +1287,9 @@ local function bays(b: Block): { Bay }
 			end
 			if shelterSide(b) == side and (pair[1] == SHELTER_SLOT or pair[2] == SHELTER_SLOT) then
 				continue
+			end
+			if (gateSlot(b, side, pair[1])) then
+				continue -- (a Chinatown gate's column stands there)
 			end
 			local spaces = {}
 			for _, k in pair do
@@ -1331,10 +1481,11 @@ end
 
 -- An alley's dressing at its mouth onto the street (end: -1 or 1 along it): a dumpster against
 -- one wall, bin bags and crates against the other, a fire escape up the taller building.
-local function alleyMouth(out: { Piece }, a: Alley, end_: number, seed: number, winter: boolean)
+local function alleyMouth(out: { Piece }, a: Alley, end_: number, seed: number, winter: boolean, lots: number)
 	local function at(across: number, along: number): (number, number)
-		-- (across from the alley's middle line, along from its mouth inward)
-		local l = end_ * (LOTS - 6 - along)
+		-- (across from the alley's middle line, along from its mouth inward; lots: the lots' edge
+		-- on that side, LOTS less the race boulevard's inset)
+		local l = end_ * (lots - 6 - along)
 		if a.alongV then
 			return a.at + across, l
 		end
@@ -1432,7 +1583,7 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 	-- lots' edge the block's own ground: cobbled between and in front of its buildings, a lawn in a
 	-- park.
 	local bayList = bays(b)
-	sidewalk(out, half, b.park, winter, b.district, bayList)
+	sidewalk(out, half, b.park, winter, b.district, bayList, b.inset)
 	-- The bay (and its space's number) a furniture slot at s along side lies in, if any.
 	local function inBay(side: number, at: number): (Bay?, number?)
 		for _, bay in bayList do
@@ -1454,21 +1605,41 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 	for side = 1, 4 do
 		local k = 0
 		local s = -edge + 14
+		-- (Along the race's boulevard the furniture line stands further back with the kerb.)
+		local wide = b.inset[side] > 0
+		local line = edge - b.inset[side]
 		while s < edge - 10 do
 			k += 1
 			local u, v
 			if side == 1 then
-				u, v = s, -edge
+				u, v = s, -line
 			elseif side == 2 then
-				u, v = s, edge
+				u, v = s, line
 			elseif side == 3 then
-				u, v = -edge, s
+				u, v = -line, s
 			else
-				u, v = edge, s
+				u, v = line, s
+			end
+			-- Clear round the race's start and finish arches' posts (server/TrialGates).
+			if wide and (math.abs(b.u + u - RACE.from) < 11 or math.abs(b.u + u - RACE.to) < 11) then
+				s += 28
+				continue
 			end
 			-- (Which way the street is from here, for what faces it: a lamp's arm, a parked car.)
 			local toStreet = if side == 1 then 0 elseif side == 2 then math.pi elseif side == 3 then HALF_PI else -HALF_PI
-			if k % 3 == 1 then
+			local gate, builds = gateSlot(b, side, k)
+			if gate then
+				-- A Chinatown gate over the street (this block builds it, its far column on the
+				-- sidewalk across).
+				if builds then
+					local G = Metro.GATE_AT
+					if side == 2 then
+						StreetKit.gate(out, s, G, s, Metro.STEP - G, SINK + curb, "CHINATOWN", winter)
+					else
+						StreetKit.gate(out, G, s, Metro.STEP - G, s, SINK + curb, "CHINATOWN", winter)
+					end
+				end
+			elseif k % 3 == 1 then
 				-- A street lamp, its arm out over the road, and a bin at its foot.
 				if look then
 					if look.kind == "model" then
@@ -1482,6 +1653,18 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 						if across and across.district == "market" then
 							local far = Metro.STEP - v
 							StreetKit.festoon(out, u, v, u, far, SINK + curb + StreetKit.HANG, 2.2, seed + k)
+						end
+					end
+					if b.district == "chinatown" and (side == 2 or side == 4) then
+						-- Strings of red lanterns across Chinatown's streets, lamp to lamp.
+						local across = if side == 2 then blockAt(b.i, b.j + 1) else blockAt(b.i + 1, b.j)
+						if across and across.district == "chinatown" and not across.park and not across.square then
+							local y = SINK + curb + StreetKit.HANG
+							if side == 2 then
+								StreetKit.lanterns(out, u, v, u, Metro.STEP - v, y, 2.4, seed + k)
+							else
+								StreetKit.lanterns(out, u, v, Metro.STEP - u, v, y, 2.4, seed + k)
+							end
 						end
 					end
 				else
@@ -1611,13 +1794,16 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 		end
 	end
 	if not b.park and #b.lots == 1 then
-		plaza(out, b.lots[1], winter, prop)
+		plaza(out, b.lots[1], winter, prop, b.inset, { b.u, b.v })
 	end
 	-- The alleys between its buildings, dressed where they open on to the street.
 	for k, a in alleys(b) do
 		for _, e in { -1, 1 } do
-			if (e < 0 and a.lo <= -LOTS + 10) or (e > 0 and a.hi >= LOTS - 10) then
-				alleyMouth(out, a, e, seed * 13 + k * 2 + (if e > 0 then 1 else 0), winter)
+			-- (An alley along v opens on the -v / +v sides, one along u on -u / +u.)
+			local side = (if a.alongV then 1 else 3) + (if e > 0 then 1 else 0)
+			local lots = LOTS - b.inset[side]
+			if (e < 0 and a.lo <= -lots + 10) or (e > 0 and a.hi >= lots - 10) then
+				alleyMouth(out, a, e, seed * 13 + k * 2 + (if e > 0 then 1 else 0), winter, lots)
 			end
 		end
 	end
@@ -1643,11 +1829,25 @@ end
 
 -- A crossing of street lines U[i] and V[j], in its own frame: zebras over each street leaving it,
 -- double yellow lines on to the next crossings in +u and +v, traffic lights on two corners.
+-- The half-width (middle to kerb) of the street along u on V_LINES[j] beside block column i (the
+-- race's boulevard is wider).
+local function legHalf(i: number, j: number): number
+	if j == RACE.j and i >= RACE.i0 and i <= RACE.i1 then
+		return RACE.half
+	end
+	return KERB
+end
+Metro.legHalf = legHalf
+
 local function crossing(i: number, j: number, winter: boolean): { Piece }
 	local out: { Piece } = {}
 	local U, V = Metro.U_LINES, Metro.V_LINES
 	local paint = if winter then "#dfe6ea" else "#f5f5f5"
 	local lift = SINK + 0.1
+	-- The street along u here: its half-width on each side of the crossing (west, east), and the
+	-- wider of the two (the zebras over the avenue and the lights stand clear of it).
+	local hW, hE = legHalf(i - 1, j), legHalf(i, j)
+	local hV = math.max(hW, hE)
 	for _, dir in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
 		local ni, nj = i + dir[1], j + dir[2]
 		local highway = U[i] == 0 and j == 1 and dir[2] == -1
@@ -1657,13 +1857,16 @@ local function crossing(i: number, j: number, winter: boolean): { Piece }
 		if Metro.closedStep(i, j, dir[1], dir[2]) then
 			continue
 		end
-		local along = KERB + 4
-		for k = -1.5, 1.5 do
-			local across = k * 6.4
-			if dir[1] ~= 0 then
-				table.insert(out, { n = "Zebra", s = "Block", u = dir[1] * along, y = lift, v = across, w = 6, h = 0.2, d = 3.4, c = paint, lod = "near" })
-			else
-				table.insert(out, { n = "Zebra", s = "Block", u = across, y = lift, v = dir[2] * along, w = 3.4, h = 0.2, d = 6, c = paint, lod = "near" })
+		if dir[1] ~= 0 then
+			-- Over the street along u (as wide as its leg: more stripes over the boulevard).
+			local h = if dir[1] > 0 then hE else hW
+			local m = math.floor((h - 4.4) / 3.2) / 2
+			for k = -m, m do
+				table.insert(out, { n = "Zebra", s = "Block", u = dir[1] * (KERB + 4), y = lift, v = k * 6.4, w = 6, h = 0.2, d = 3.4, c = paint, lod = "near" })
+			end
+		else
+			for k = -1.5, 1.5 do
+				table.insert(out, { n = "Zebra", s = "Block", u = k * 6.4, y = lift, v = dir[2] * (hV + 4), w = 3.4, h = 0.2, d = 6, c = paint, lod = "near" })
 			end
 		end
 	end
@@ -1673,10 +1876,24 @@ local function crossing(i: number, j: number, winter: boolean): { Piece }
 		for _, off in { -0.5, 0.5 } do
 			table.insert(out, { n = "Centre", s = "Block", u = Metro.STEP / 2, y = lift, v = off, w = run, h = 0.2, d = 0.4, c = yellow, lod = "near" })
 		end
+		if hE > KERB then
+			-- The boulevard's lanes: a dashed white line each side of the double yellow.
+			local lane = hE / 2
+			local n = math.floor(run / 30)
+			for _, side in { -1, 1 } do
+				for k = 0, n - 1 do
+					local a = KERB + 8 + (k + 0.5) * run / n
+					table.insert(out, { n = "LaneDash", s = "Block", u = a, y = lift, v = side * lane, w = 10, h = 0.2, d = 0.45, c = paint, lod = "near" })
+				end
+			end
+		end
 	end
 	if j < #V and not Metro.closedStep(i, j, 0, 1) then
+		-- (Along v from here to the next crossing: clear of the street along u at each end.)
+		local a0 = hV + 8
+		local a1 = Metro.STEP - math.max(legHalf(i - 1, j + 1), legHalf(i, j + 1)) - 8
 		for _, off in { -0.5, 0.5 } do
-			table.insert(out, { n = "Centre", s = "Block", u = off, y = lift, v = Metro.STEP / 2, w = 0.4, h = 0.2, d = run, c = yellow, lod = "near" })
+			table.insert(out, { n = "Centre", s = "Block", u = off, y = lift, v = (a0 + a1) / 2, w = 0.4, h = 0.2, d = a1 - a0, c = yellow, lod = "near" })
 		end
 	end
 	-- Manhole covers in the lanes on to the next crossings (Metro.manholes).
@@ -1688,7 +1905,8 @@ local function crossing(i: number, j: number, winter: boolean): { Piece }
 	local inside = Metro.closedStep(i, j, 1, 0) and Metro.closedStep(i, j, -1, 0)
 	if i > 1 and j > 1 and i < #U and j < #V and not inside then
 		for _, c in { { -1, -1, 0 }, { 1, 1, math.pi } } do
-			local cu, cv = c[1] * (KERB + 3), c[2] * (KERB + 3)
+			-- (Its corner's block: the one on the -u side for the -u pole.)
+			local cu, cv = c[1] * (KERB + 3), c[2] * ((if c[1] < 0 then hW else hE) + 3)
 			-- Street-name blades on the pole, reaching in over the crossing: along u the street
 			-- (V_LINES[j]) that runs that way, along v the avenue (U_LINES[i]). Each is held by a
 			-- clamp round the pole and a bracket out to the blade; the name reads on both faces.
@@ -1761,13 +1979,14 @@ function Metro.shelters(): { { [string]: any } }
 	return out
 end
 
--- The city's car parks (shared/Garage), in the city's frame: { u, v, w, d } each.
+-- The city's car parks (shared/Garage), in the city's frame: { u, v, w, d, fu, fv } each, (fu, fv)
+-- the way its entrance faces (its first street side).
 function Metro.garages(): { { number } }
 	local out = {}
 	for _, b in blocks() do
 		for _, l in b.lots do
 			if l.garage then
-				table.insert(out, { l.u, l.v, l.w, l.d })
+				table.insert(out, { l.u, l.v, l.w, l.d, l.faces[1][1], l.faces[1][2] })
 			end
 		end
 	end

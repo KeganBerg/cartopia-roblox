@@ -31,6 +31,7 @@ StreetKit.LOOKS = {
 	old = { kind = "heritage", paint = "#1c1f22", trim = "#b8923a", banner = "#7a1f2b", bannerTc = "#f3e6c8", text = "OLD\nTOWN", basket = true },
 	market = { kind = "heritage", paint = "#1f4a3a", trim = "#c9a24a", banner = "#e0782a", bannerTc = "#fff8e8", text = "MARKET\nST", basket = false },
 	downtown = { kind = "model", paint = "#2b3035", trim = "#2b3035", banner = "#163a63", bannerTc = "#ffffff", text = "DOWN\nTOWN" },
+	chinatown = { kind = "heritage", paint = "#9e1b16", trim = "#d4a53a", banner = "#b71c1c", bannerTc = "#f6cf5a", text = "CHINA\nTOWN", basket = false },
 	highvale = { kind = "heritage", paint = "#1c1f22", trim = "#b8923a", banner = "#1e4d7a", bannerTc = "#f3e6c8", text = "HIGH\nVALE", basket = true },
 } :: { [string]: Look }
 
@@ -249,6 +250,144 @@ function StreetKit.festoon(out: { Piece }, u0: number, v0: number, u1: number, v
 		local drop = sag * (1 - math.abs(s * 2 - 1))
 		local c = WARM[1 + (k + seed) % #WARM]
 		table.insert(out, { n = "Bulb", s = "Ball", u = u0 + du * s, y = y - drop - 0.35, v = v0 + dv * s, w = 0.55, h = 0.7, d = 0.55, c = "#f2e6c4", m = "Glass", lamp = c, lod = "fine" })
+	end
+end
+
+-- A string of round red paper lanterns across a Chinatown street, from (u0, v0) to (u1, v1) at
+-- height y, sagging by sag in the middle: two wires, a lantern about every 5 studs (gold caps, a
+-- red tassel), lit warm red after dark (client/WindowLights, as the lamps' glass).
+function StreetKit.lanterns(out: { Piece }, u0: number, v0: number, u1: number, v1: number, y: number, sag: number, seed: number)
+	local du, dv = u1 - u0, v1 - v0
+	local len = math.sqrt(du * du + dv * dv)
+	local ry = math.atan2(-du, -dv)
+	local half = len / 2
+	local tilt = math.atan2(sag, half)
+	for k, s in { 0.25, 0.75 } do
+		table.insert(out, { n = "LanternWire", s = "Block", u = u0 + du * s, y = y - sag / 2, v = v0 + dv * s, w = 0.12, h = 0.12, d = math.sqrt(half * half + sag * sag), ry = ry, rx = if k == 1 then -tilt else tilt, c = "#1e1e1e", m = "SmoothPlastic", lod = "near" })
+	end
+	local n = math.max(3, math.floor(len / 5))
+	for k = 1, n - 1 do
+		local s = k / n
+		local drop = sag * (1 - math.abs(s * 2 - 1))
+		local u, v = u0 + du * s, v0 + dv * s
+		local top = y - drop
+		local big = (k + seed) % 3 == 0
+		local size = if big then 1.9 else 1.5
+		local h = size * 0.85
+		table.insert(out, { n = "LanternCap", s = "Cylinder", u = u, y = top - 0.25, v = v, w = 0.3, h = size * 0.5, d = size * 0.5, rz = HALF_PI, c = "#d4a53a", m = "Metal", lod = "fine" })
+		table.insert(out, { n = "StreetLantern", s = "Ball", u = u, y = top - 0.35 - h / 2, v = v, w = size, h = h, d = size, c = "#c8302a", m = "SmoothPlastic", lamp = "#ff6b4a", lod = "near" })
+		table.insert(out, { n = "LanternCap", s = "Cylinder", u = u, y = top - 0.4 - h, v = v, w = 0.3, h = size * 0.5, d = size * 0.5, rz = HALF_PI, c = "#d4a53a", m = "Metal", lod = "fine" })
+		table.insert(out, { n = "Tassel", s = "Block", u = u, y = top - 1.05 - h, v = v, w = 0.16, h = 0.9, d = 0.16, c = "#e53935", m = "SmoothPlastic", lod = "fine" })
+	end
+end
+
+-- A Chinatown gate over a street: two red lacquer columns on stone drums with guardian lions,
+-- carved beams in red and gold across the road, the name on a gold-framed plaque between them,
+-- brackets under a double roof of green glazed tiles with ridges and turned-up ends, lanterns
+-- hanging under the lower beam. (u0, v0) and (u1, v1) are the columns' feet (on each sidewalk's
+-- furniture line), y the sidewalk's top; the road runs between them.
+StreetKit.GATE_CLEAR = 22 -- its lower beam's underside over the sidewalk (well over any truck)
+function StreetKit.gate(out: { Piece }, u0: number, v0: number, u1: number, v1: number, y: number, name: string, winter: boolean)
+	local du, dv = u1 - u0, v1 - v0
+	local len = math.sqrt(du * du + dv * dv)
+	local au, av = du / len, dv / len -- across the road, column to column
+	local tu, tv = -av, au -- along the road
+	local ry = math.atan2(-du, -dv) + HALF_PI -- a part's x across the road
+	local mu, mv = (u0 + u1) / 2, (v0 + v1) / 2
+	local RED, GOLD, STONE = "#a8231d", "#d4a53a", "#8f8a82"
+	local TILE, RIDGE = "#2f7d57", "#1f5e40"
+	local SNOW = "#eef2f4"
+	local function put(p: Piece, a: number, t: number)
+		-- a: across from the middle; t: along the road.
+		p.u, p.v = mu + au * a + tu * t, mv + av * a + tv * t
+		p.ry = ry + (p.ry or 0)
+		p.lod = p.lod or "near"
+		table.insert(out, p)
+	end
+	local half = len / 2
+	local C = StreetKit.GATE_CLEAR
+	-- The columns, their drums, gold bands and a lion either side of each (along the road).
+	for _, sd in { -1, 1 } do
+		local a = sd * half
+		put({ n = "GateDrum", s = "Cylinder", y = y + 1, w = 2, h = 3.6, d = 3.6, rz = HALF_PI, c = STONE, m = "Concrete", solid = true }, a, 0)
+		put({ n = "GateColumn", s = "Cylinder", y = y + 2 + (C + 1 - 2) / 2, w = C + 1 - 2, h = 2.6, d = 2.6, rz = HALF_PI, c = RED, m = "SmoothPlastic", solid = true }, a, 0)
+		for _, by in { 3, C - 1.5 } do
+			put({ n = "GateBand", s = "Cylinder", y = y + by, w = 0.5, h = 2.8, d = 2.8, rz = HALF_PI, c = GOLD, m = "Metal", lod = "fine" }, a, 0)
+		end
+		for _, st in { -1, 1 } do
+			local t = st * 3.4
+			put({ n = "GateLionPlinth", s = "Block", y = y + 1.1, w = 2.2, h = 2.2, d = 2.2, c = STONE, m = "Concrete", solid = true }, a, t)
+			put({ n = "GateLion", s = "Ball", y = y + 2.9, w = 1.7, h = 1.5, d = 2, c = "#b9b2a6", m = "Concrete" }, a, t)
+			put({ n = "GateLionHead", s = "Ball", y = y + 4.1, w = 1.5, h = 1.4, d = 1.4, c = "#b9b2a6", m = "Concrete" }, a, t - st * 0.4)
+			put({ n = "GateLionMane", s = "Ball", y = y + 4.2, w = 1.8, h = 1.3, d = 0.9, c = "#a39b8e", m = "Concrete", lod = "fine" }, a, t - st * 0.1)
+			put({ n = "GateLionPaw", s = "Ball", y = y + 2.4, w = 0.7, h = 0.7, d = 0.7, c = "#a39b8e", m = "Concrete", lod = "fine" }, a + 0.45, t - st * 0.85)
+		end
+	end
+	-- The beams: a lower one, the plaque over it, a top one; gold edges.
+	local span = len + 3.2
+	put({ n = "GateBeam", s = "Block", y = y + C + 0.8, w = span, h = 1.6, d = 2.2, c = RED, m = "SmoothPlastic" }, 0, 0)
+	for _, e in { -1, 1 } do
+		put({ n = "GateBeamTrim", s = "Block", y = y + C + 0.8, w = span, h = 0.3, d = 0.2, c = GOLD, m = "Metal", lod = "fine" }, 0, e * 1.15)
+	end
+	put({ n = "GateBeam", s = "Block", y = y + C + 5.4, w = span + 2, h = 1.4, d = 2.4, c = RED, m = "SmoothPlastic" }, 0, 0)
+	for _, e in { -1, 1 } do
+		put({ n = "GateBeamTrim", s = "Block", y = y + C + 5.4, w = span + 2, h = 0.3, d = 0.2, c = GOLD, m = "Metal", lod = "fine" }, 0, e * 1.25)
+	end
+	-- Between the beams: a panel of red and gold with the plaque in the middle, both faces.
+	put({ n = "GatePanel", s = "Block", y = y + C + 3.1, w = len - 1, h = 3, d = 1.2, c = "#7a1612", m = "SmoothPlastic" }, 0, 0)
+	for k = 1, 5 do
+		local a = -len / 2 + 0.5 + k * (len - 1) / 6
+		if math.abs(a) > 8 then
+			put({ n = "GatePanelPost", s = "Block", y = y + C + 3.1, w = 0.5, h = 3, d = 1.5, c = GOLD, m = "Metal", lod = "fine" }, a, 0)
+		end
+	end
+	put({ n = "GatePlaqueFrame", s = "Block", y = y + C + 3.3, w = 15.6, h = 4.6, d = 1.7, c = GOLD, m = "Metal" }, 0, 0)
+	put({ n = "GatePlaque", s = "Block", y = y + C + 3.3, w = 14.6, h = 3.6, d = 1.9, c = "#8e1b17", m = "SmoothPlastic", text = name, both = true, font = "LuckiestGuy", tc = "#f6cf5a", ts = "#3a1205", glow = true, pad = 0.08 }, 0, 0)
+	-- Brackets under the eaves, then the lower roof: a slab each way, tile ribs, a ridge, ends turned up.
+	local function roof(ry0: number, w: number, deep: number, tilt: number, k0: number)
+		for _, st in { -1, 1 } do
+			local cy = y + ry0 - math.sin(tilt) * deep / 2
+			local ct = st * math.cos(tilt) * deep / 2
+			put({ n = "GateRoof", s = "Block", y = cy, w = w, h = 0.5, d = deep, rx = st * tilt, c = TILE, m = "SmoothPlastic" }, 0, ct)
+			local nr = math.floor(w / 2)
+			for k = 0, nr - 1 do
+				put({ n = "GateRoofTile", s = "Block", y = cy + 0.4, w = 0.6, h = 0.35, d = deep, rx = st * tilt, c = RIDGE, m = "SmoothPlastic", lod = "fine" }, -w / 2 + (k + 0.5) * w / nr, ct)
+			end
+			if winter then
+				put({ n = "GateRoofSnow", s = "Block", y = cy + 0.55, w = w - 0.6, h = 0.3, d = deep - 0.6, rx = st * tilt, c = SNOW, m = "Snow" }, 0, ct)
+			end
+			local ey, et = y + ry0 - math.sin(tilt) * deep, st * math.cos(tilt) * deep
+			put({ n = "GateRoofEdge", s = "Cylinder", y = ey, w = w, h = 0.7, d = 0.7, c = RIDGE, m = "SmoothPlastic" }, 0, et)
+			for _, sd in { -1, 1 } do
+				put({ n = "GateRoofTip", s = "Block", y = ey + 0.7, w = 3, h = 0.55, d = 1.2, rz = sd * 0.5, c = RIDGE, m = "SmoothPlastic" }, sd * (w / 2 + 1), et)
+				put({ n = "GateTipBall", s = "Ball", y = ey + 1.6, w = 0.7, h = 0.7, d = 0.7, c = GOLD, m = "Metal", lod = "fine" }, sd * (w / 2 + 2.3), et)
+			end
+		end
+		put({ n = "GateRoofRidge", s = "Block", y = y + ry0 + 0.3, w = w + 1, h = 1, d = 1.2, c = RIDGE, m = "SmoothPlastic" }, 0, 0)
+		for _, sd in { -1, 1 } do
+			put({ n = "GateRidgeEnd", s = "Block", y = y + ry0 + 1.2, w = 2.2, h = 0.8, d = 1, rz = sd * 0.6, c = RIDGE, m = "SmoothPlastic" }, sd * (w / 2 + 0.9), 0)
+		end
+	end
+	local nb = math.max(4, math.floor(span / 5))
+	for k = 0, nb do
+		local a = -span / 2 + k * span / nb
+		put({ n = "GateBracket", s = "Block", y = y + C + 6.6, w = 0.8, h = 1, d = 3.4, c = GOLD, m = "SmoothPlastic", lod = "fine" }, a, 0)
+	end
+	roof(C + 7.8, span + 3, 4.2, 0.42, 0)
+	-- The upper roof over the plaque, shorter and higher.
+	put({ n = "GateUpperPost", s = "Block", y = y + C + 9.6, w = 1, h = 2.4, d = 1, c = RED, m = "SmoothPlastic" }, -6, 0)
+	put({ n = "GateUpperPost", s = "Block", y = y + C + 9.6, w = 1, h = 2.4, d = 1, c = RED, m = "SmoothPlastic" }, 6, 0)
+	put({ n = "GateUpperBeam", s = "Block", y = y + C + 11.1, w = 16, h = 0.8, d = 1.8, c = RED, m = "SmoothPlastic" }, 0, 0)
+	roof(C + 12.4, 17, 3.4, 0.45, 1)
+	-- Lanterns under the lower beam, both sides of the plaque's line.
+	for k = 1, 4 do
+		local a = -len / 2 + k * len / 5
+		local top = y + C
+		put({ n = "GateLanternCord", s = "Block", y = top - 0.4, w = 0.08, h = 0.8, d = 0.08, c = "#1b1b1b", m = "Metal", lod = "fine" }, a, 0)
+		put({ n = "GateLanternCap", s = "Cylinder", y = top - 0.9, w = 0.3, h = 1.1, d = 1.1, rz = HALF_PI, c = GOLD, m = "Metal", lod = "fine" }, a, 0)
+		put({ n = "GateStreetLantern", s = "Ball", y = top - 2.05, w = 2.2, h = 1.9, d = 2.2, c = "#c8302a", m = "SmoothPlastic", lamp = "#ff6b4a" }, a, 0)
+		put({ n = "GateLanternCap", s = "Cylinder", y = top - 3.15, w = 0.3, h = 1.1, d = 1.1, rz = HALF_PI, c = GOLD, m = "Metal", lod = "fine" }, a, 0)
+		put({ n = "GateTassel", s = "Block", y = top - 3.9, w = 0.18, h = 1.2, d = 0.18, c = "#e53935", m = "SmoothPlastic", lod = "fine" }, a, 0)
 	end
 end
 
