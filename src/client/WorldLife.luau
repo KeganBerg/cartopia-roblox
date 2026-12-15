@@ -32,6 +32,8 @@ local RoadClear = require(Shared:WaitForChild("RoadClear")) :: any
 local Signposts = require(Shared:WaitForChild("Signposts")) :: any
 local CityStreets = require(Shared:WaitForChild("CityStreets"))
 local Metro = require(Shared:WaitForChild("Metro")) :: any
+local Downtown = require(Shared:WaitForChild("Downtown")) :: any
+local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local Crashes = require(script.Parent:WaitForChild("Crashes"))
 local ServiceFleet = require(Shared:WaitForChild("ServiceFleet")) :: any
 local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
@@ -61,6 +63,11 @@ local RESPAWN_NEAR, RESPAWN_FAR = 1150, 1350
 local CITY_SHOWN = 820
 local CITY_NEAR, CITY_FAR = 300, 720
 local CITY_LANE = 5.5 -- a city car's middle, right of its street's (clear of the parked cars)
+-- Room kept (studs) between a city car and a car parked at the kerb or one coming the other way,
+-- and between it and the kerb when it pulls in; and how fast it eases across its lane for them.
+local SIDE_GAP = 0.35
+local KERB_GAP = 0.5
+local SIDE_EASE = 7 -- studs a second
 -- Corners: a car takes a turn on a quarter circle from its lane into the new one, slowing to the
 -- speed that circle allows before it and picking up again after.
 local BEND = 14 -- a right turn's radius at least (a left's is wider by both lanes)
@@ -136,6 +143,14 @@ type Car = {
 	job: Job?,
 	kerb: number?,
 	held: number?, -- seconds an emergency vehicle's waited for room round its corner
+	-- On a city street: how far right of the road's middle it's drawn (studs), easing toward its
+	-- lane, pull-over or kerb but never into a parked car or one coming the other way (sideStep).
+	lat: number?,
+	-- The city crossing it's gone into (or is going into): `{x},{z}` in its net, and where that is.
+	-- Nobody crossing its way goes in till it's out (boxStep).
+	inBox: string?,
+	box: Vector3?,
+	boxNet: Net?,
 	mid: number?, -- 0..1, how far it's moved over toward the road's middle (rushing to a call)
 	waitTurn: number?, -- seconds it's waited in a crossing to turn
 	-- A motorbike's rider (a townsperson's figure in a helmet, client/TownLife), how they sit on
@@ -329,13 +344,66 @@ local function distanceTo(n: Net, p: Vector3): number
 	return best
 end
 
+-- Each model's half length and half width, at the size traffic is drawn (from its parts in
+-- Catalog.MODELS, mirrors and all), for keeping clear of the cars beside it.
+local footprints: { [string]: { number } } = {}
+local function footprint(id: string): (number, number)
+	local f = footprints[id]
+	if not f then
+		local mx, mz = 0, 0
+		for _, p in (Catalog.MODELS[id] or {}) :: { any } do
+			if type(p[2]) == "number" and type(p[11]) == "number" then
+				local cf = CFrame.new(p[2], p[3], p[4], p[5], p[6], p[7], p[8])
+				local hx, hy, hz = p[9] / 2, p[10] / 2, p[11] / 2
+				for _, a in { -1, 1 } do
+					for _, b in { -1, 1 } do
+						local q = cf * Vector3.new(a * hx, b * hy, hz)
+						local r = cf * Vector3.new(a * hx, b * hy, -hz)
+						mx = math.max(mx, math.abs(q.X), math.abs(r.X))
+						mz = math.max(mz, math.abs(q.Z), math.abs(r.Z))
+					end
+				end
+			end
+		end
+		-- (Nothing drawn yet: an everyday car's size.)
+		f = if mx > 0 then { mz * SCALE, mx * SCALE } else { 5.5, 3.1 }
+		footprints[id] = f
+	end
+	return f[1], f[2]
+end
+
+local function sizeOf(c: Car): (number, number)
+	return footprint((c.model:GetAttribute("Build") or c.model:GetAttribute("Model") or "") :: string)
+end
+
+-- How far a car's kerb is from its road's middle (Meridian's highway is wider).
+local function kerbOf(c: Car): number
+	local n = c.net
+	if n.name == CityStreets.MERIDIAN.name and c.along == "z" and c.line == 0 and c.s < Metro.V0 then
+		return Metro.HIGHWAY_HALF
+	end
+	return n.width / 2
+end
+
+-- Where a car wants to be across its road, right of the middle: its lane; nearer the middle while
+-- an emergency vehicle rushes to a call; nearer the kerb pulling over for one, or parking at a call.
+-- (On a city street, pulling over goes right in to the kerb, so there's room to get by.)
+local function sideWant(c: Car): number
+	local n = c.net
+	local centre = ServiceFleet.CENTRE * (c.mid or 0) * (1 - (c.kerb or 0))
+	local pull = ServiceFleet.PULL
+	if n.district then
+		local _, hw = sizeOf(c)
+		pull = math.max(pull, kerbOf(c) - KERB_GAP - hw - n.lane)
+	end
+	return n.lane + math.min(1, (c.yield or 0) + (c.kerb or 0)) * pull - centre
+end
+
 -- Where a car is on the road: its lane, right of the road's middle, facing the way it goes (and
 -- tipped up or down a slope).
 local function poseOf(c: Car): CFrame
 	local n = c.net
-	-- (An emergency vehicle on a call runs nearer the middle; a car pulling over, nearer the kerb.)
-	local centre = ServiceFleet.CENTRE * (c.mid or 0) * (1 - (c.kerb or 0))
-	local lane = n.lane + ((c.yield or 0) + (c.kerb or 0)) * ServiceFleet.PULL - centre
+	local lane = c.lat or sideWant(c)
 	local b = c.bend
 	if b then
 		local a = b.d / b.r
@@ -356,6 +424,103 @@ local function poseOf(c: Car): CFrame
 	end
 	-- Car models face +Z.
 	return n.frame * CFrame.new(x, y, z) * CFrame.Angles(0, math.atan2(fx, fz), 0) * CFrame.Angles(-pitch, 0, 0)
+end
+
+-- Cars parked at the city streets' kerbs (shared/Metro's and shared/Downtown's "car" props, each
+-- the model client/CityProps picks for it), by net and road (`{along}{line}`): where along the
+-- road, how far off its middle (+ toward +x or +z) and their half length and width.
+type Parked = { s: number, off: number, hl: number, hw: number }
+local parkedOn: { [Net]: { [string]: { Parked } } } = {}
+
+local function indexParked(props: { any })
+	local list = pool()
+	if #list == 0 then
+		return
+	end
+	for _, n in nets do
+		if not n.district then
+			continue
+		end
+		local byRoad: { [string]: { Parked } } = {}
+		for _, p in props do
+			if p.name ~= "car" or math.abs(p.y - n.top) > 3 then
+				continue
+			end
+			local def = list[p.seed % #list + 1]
+			local hl, hw = footprint(def.id)
+			local q = n.frame:PointToObjectSpace(Vector3.new(p.x, n.top, p.z))
+			for _, along in { "x", "z" } :: { "x" | "z" } do
+				local at = if along == "x" then q.X else q.Z
+				local across = if along == "x" then q.Z else q.X
+				for _, line in roadsOf(n, along) do
+					if math.abs(across - line) < n.width / 2 + 2 then
+						local key = `{along}{line}`
+						byRoad[key] = byRoad[key] or {}
+						table.insert(byRoad[key], { s = at, off = across - line, hl = hl, hw = hw })
+					end
+				end
+			end
+		end
+		parkedOn[n] = byRoad
+	end
+end
+
+-- How far right of a city street's middle a car can be: where it wants to be (sideWant), but
+-- never into a car parked at the kerb beside it (or just ahead, so it eases out in good time) nor
+-- one coming the other way, and never over the kerb. It eases across, never jumps.
+local function sideStep(c: Car, dt: number)
+	local n = c.net
+	if not n.district then
+		c.lat = nil
+		return
+	end
+	local want = sideWant(c)
+	local hl, hw = sizeOf(c)
+	local hi, lo = kerbOf(c) - KERB_GAP - hw, -math.huge
+	if not c.bend then
+		local road = parkedOn[n] and parkedOn[n][`{c.along}{c.line}`]
+		local reach = hl + c.v * 0.8 + 4
+		for _, p in road or {} do
+			local d = (p.s - c.s) * c.dir
+			if d > -(hl + p.hl + 1) and d < reach + p.hl then
+				local side = if c.along == "x" then p.off * c.dir else -p.off * c.dir
+				if side > 0 then
+					hi = math.min(hi, side - p.hw - SIDE_GAP - hw)
+				end
+			end
+		end
+		for _, o in cars do
+			if o ~= c and o.net == n and not o.taken and o.shown and o.along == c.along and o.line == c.line and o.dir ~= c.dir and not o.bend then
+				local oh, ow = sizeOf(o)
+				local d = (o.s - c.s) * c.dir
+				if d > -(hl + oh + 1) and d < hl + oh + (c.v + o.v) * 0.5 + 4 then
+					lo = math.max(lo, -(o.lat or sideWant(o)) + ow + hw + SIDE_GAP)
+				end
+			end
+		end
+	end
+	local target = if lo > hi then (lo + hi) / 2 else math.clamp(want, lo, hi)
+	local at = c.lat
+	if not at or not c.shown then
+		c.lat = target
+	else
+		c.lat = at + math.clamp(target - at, -SIDE_EASE * dt, SIDE_EASE * dt)
+	end
+end
+
+-- Whether a car pulled over on a city street leaves room for an emergency vehicle (the widest,
+-- rushing along nearer the middle) to get by.
+local EMERGENCY_HW = 3.7
+local function roomy(c: Car): boolean
+	local _, hw = sizeOf(c)
+	return (c.lat or sideWant(c)) - hw - SIDE_GAP >= c.net.lane - ServiceFleet.CENTRE + EMERGENCY_HW
+end
+
+-- Whether an emergency vehicle `e` has room to get by `o`, pulled over in its lane ahead of it.
+local function roomBy(e: Car, o: Car): boolean
+	local _, ew = sizeOf(e)
+	local _, ow = sizeOf(o)
+	return (o.lat or sideWant(o)) - ow - SIDE_GAP >= (e.lat or sideWant(e)) + ew
 end
 
 -- A road car: the real model, painted, at the size cars are driven at. Returns it with its detail.
@@ -825,7 +990,7 @@ local function dispatch(model: string, station: string, call: Emergency.Call, n:
 	car.net, car.along, car.line, car.s, car.dir = n, along, line, s, dir
 	car.v, car.idle, car.back = 0, 0, 0
 	car.hold, car.plan, car.turn, car.shown = nil, nil, 0, nil
-	car.yield, car.kerb, car.waitTurn, car.bend, car.held = nil, nil, nil, nil, nil
+	car.yield, car.kerb, car.waitTurn, car.bend, car.held, car.lat = nil, nil, nil, nil, nil, nil
 	car.job = job
 	car.call = 1
 	call.units[car.uid] = false
@@ -1111,6 +1276,7 @@ local function respawn(c: Car, eye: Vector3, rng: Random): boolean
 			c.net, c.along, c.line, c.s = n, along, line, sAt
 			c.dir = if rng:NextNumber() < 0.5 then 1 else -1
 			c.v = c.cruise
+			c.inBox, c.lat = nil, nil
 			c.hold = nil
 			c.plan = nil
 			c.turn = 0
@@ -1132,7 +1298,7 @@ local function clearAhead(c: Car, me: Vector3?): number
 		if o ~= c and not o.taken and o.net == c.net and o.along == c.along and o.line == c.line and o.dir == c.dir then
 			local d = (o.s - c.s) * c.dir
 			-- (Out on a call, it goes by the cars pulled over for it.)
-			if (c.call or 0) > 0 and (o.yield or 0) > 0.5 then
+			if (c.call or 0) > 0 and (o.yield or 0) > 0.5 and roomBy(c, o) then
 				continue
 			end
 			if d > 0 and d < best then
@@ -1199,6 +1365,82 @@ local function crossingClear(c: Car, at: number): boolean
 	return true
 end
 
+-- An unlit crossing: whether c can go over it now (major: on the road with the right of way).
+local function openCrossing(c: Car, at: number, major: boolean): boolean
+	if not major then
+		return crossingClear(c, at)
+	end
+	for _, o in cars do
+		if o ~= c and not o.taken and o.net == c.net and o.along ~= c.along and math.abs(o.line - at) < 1 then
+			local gap = (c.line - o.s) * o.dir
+			local ol = sizeOf(o)
+			if gap > -(ol + 10) and gap < ol + 6 then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- A city crossing, kept to one way across at a time: as a car comes up to the next crossing (as
+-- close as it can still stop short of it) it goes in only if nobody's in it going across its way
+-- (or turning, or about to turn across the cars coming the other way), and holds it till it's out
+-- the other side, so two cars never meet in the middle. Returns how far it can go before it must
+-- stop, while it waits.
+local function boxStep(c: Car): number?
+	local n = c.net
+	if not n.district then
+		c.inBox = nil
+		return nil
+	end
+	local hl = sizeOf(c)
+	local half = n.width / 2
+	if c.inBox then
+		local box = c.box :: Vector3
+		local at = n.frame:PointToObjectSpace((c.shown or poseOf(c)).Position)
+		if c.boxNet ~= n or math.max(math.abs(at.X - box.X), math.abs(at.Z - box.Z)) > half + hl + 1 then
+			c.inBox = nil
+		else
+			return nil
+		end
+	end
+	if c.bend then
+		return nil
+	end
+	local nextLine, ahead = nil :: number?, math.huge
+	for _, l in crossesOf(n, c.along) do
+		local a = (l - c.s) * c.dir
+		if a > 0 and a < ahead then
+			nextLine, ahead = l, a
+		end
+	end
+	if not nextLine or ahead > half + hl + STOP then
+		return nil
+	end
+	-- (Waiting, it waits at the stop line, off the zebra, as for a red.)
+	local before = ahead - STOP
+	if before < -2 then
+		-- Already over the line: it can't stop now, so in it goes.
+		before = 0
+	elseif before > c.v * c.v / 180 + 6 then
+		return nil
+	end
+	local bx = if c.along == "x" then nextLine else c.line
+	local bz = if c.along == "x" then c.line else nextLine
+	local key = `{bx},{bz}`
+	for _, o in cars do
+		if o ~= c and o.inBox == key and o.boxNet == n and not o.taken then
+			local follow = o.along == c.along and o.dir == c.dir and o.line == c.line and not o.bend
+			local passing = o.along == c.along and o.dir ~= c.dir and not o.bend and o.turn == 0 and c.turn == 0
+			if not follow and not passing then
+				return math.max(0, before)
+			end
+		end
+	end
+	c.inBox, c.box, c.boxNet = key, Vector3.new(bx, 0, bz), n
+	return nil
+end
+
 -- Whether an emergency vehicle is going over (or right at) the crossing of the road along `along`
 -- on `line` and the road across it at `at`.
 local function emergencyAt(n: Net, along: "x" | "z", at: number, line: number): boolean
@@ -1239,6 +1481,17 @@ local function stopForLight(c: Car, now: number): number?
 	local cx = if c.along == "x" then nextLine else c.line
 	local cz = if c.along == "x" then c.line else nextLine
 	if not CityStreets.litAt(d, cx, cz) then
+		-- No lights (the city's outer crossings): the roads along z have the right of way. A car
+		-- along x gives way to anyone on the crossing or coming up to it; one along z waits only
+		-- for a car already out on it. (Never both waiting on each other, never both going.)
+		local key = `{cx},{cz}`
+		if not openCrossing(c, nextLine, c.along == "z") then
+			c.hold = key
+			return math.max(0, before)
+		end
+		if c.hold == key then
+			c.hold = nil
+		end
 		return nil
 	end
 	if c.job then
@@ -1549,6 +1802,11 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 	end
 	local red = stopForLight(c, now)
 	local brake = 90
+	if not red then
+		-- (The light's with it, or there's none: it still waits for the crossing to be clear of
+		-- anyone going across its way, or turning across it.)
+		red = boxStep(c)
+	end
 	if red then
 		-- (A stud short of the line, and as hard on the brakes as stopping there takes.)
 		room = math.min(room, math.max(0, red - 1) + GAP)
@@ -1610,8 +1868,10 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 	if room < math.huge and not red and not c.job then
 		want = math.min(want, math.sqrt(aheadV ^ 2 + 2 * FOLLOW_EASE * math.max(0, room - GAP - aheadV * HEADWAY)))
 	end
-	if (c.yield or 0) > 0 then
-		-- Pulled over for an emergency vehicle: easing down to a stop at the side.
+	if (c.yield or 0) > 0 and (not c.net.district or roomy(c)) then
+		-- Pulled over for an emergency vehicle: easing down to a stop at the side. (On a city street
+		-- only where there's room to get by it: beside a parked car, or too wide, it drives on to a
+		-- space rather than stop in the way.)
 		want = math.min(want, c.cruise * (1 - (c.yield :: number)))
 	end
 	if corner then
@@ -2199,6 +2459,11 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 	verges.Parent = workspace
 	spawnCars(nets[1], folder)
 	spawnServices(folder)
+	local props = Metro.props()
+	for _, q in Downtown.props(Landscape) do
+		table.insert(props, q)
+	end
+	indexParked(props)
 	-- Rate My Town's Hall of Fame, on the hub's square.
 	local hub = world:FindFirstChild("Hub")
 	local square = hub and hub:FindFirstChild("Square")
@@ -2283,6 +2548,7 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 			else
 				stepCar(c, dt, me, rng, now)
 			end
+			sideStep(c, dt)
 			local pose = poseOf(c)
 			local function away()
 				-- Too far to see: it turns up again on a road a little way from the camera (in the
