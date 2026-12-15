@@ -84,6 +84,68 @@ return function(test)
 		end
 	end)
 
+	test("signposts: the crossroads signs between the towns lead every driver to the Hub", function()
+		local RoadClear = require("../src/shared/RoadClear")
+		local grid = Signposts.grid()
+		assert(#grid >= 100, `only {#grid} crossroads signs`)
+		local at = {}
+		for i, s in grid do
+			assert(s.small and #s.rows == 1 and s.rows[1].text == "Cartopia Hub", `sign {i}'s rows`)
+			assert(table.find({ -90, 0, 90 }, s.rows[1].arrow), `sign {i} arrow {s.rows[1].arrow}`)
+			-- Its post and its whole panel stand off every road, beside the one it's on.
+			local px, pz = Signposts.smallFrame(s)
+			for t = 0, Signposts.SMALL_WIDTH, 2 do
+				local x, z = px + -s.dz * t, pz + s.dx * t
+				assert(not RoadClear.onGrid(x, z, -0.5), `sign {i}'s panel over a road at {x},{z}`)
+			end
+			at[`{s.x + s.dx * Signposts.SMALL_BACK},{s.z + s.dz * Signposts.SMALL_BACK},{s.dx},{s.dz}`] = s
+		end
+		-- Follow the arrows from every sign: each turn at most 1,400 studs on to the next
+		-- crossroads, and the Hub's spoke within 12 crossroads.
+		local inner = RoadClear.PITCH / 2
+		for i, s in grid do
+			local x, z, dx, dz = s.x + s.dx * Signposts.SMALL_BACK, s.z + s.dz * Signposts.SMALL_BACK, s.dx, s.dz
+			local sign = s
+			local home = false
+			for _ = 1, 12 do
+				local a = sign.rows[1].arrow
+				-- Turn: right of (dx, dz) is (-dz, dx).
+				if a == 90 then
+					dx, dz = -dz, dx
+				elseif a == -90 then
+					dx, dz = dz, -dx
+				end
+				if math.abs(x) + math.abs(z) == inner and (x * dx + z * dz) < 0 then
+					home = true
+					break
+				end
+				-- On to the next crossroads that way.
+				local nx, nz
+				for step = 1, 2 do
+					local tx, tz = x + dx * step * inner, z + dz * step * inner
+					if at[`{tx},{tz},{dx},{dz}`] then
+						nx, nz = tx, tz
+						break
+					end
+				end
+				if not nx then
+					break -- (no sign there: a spot kept clear for something else)
+				end
+				x, z, sign = nx, nz, at[`{nx},{nz},{dx},{dz}`]
+			end
+			if not home then
+				-- Only a missing sign may stop the walk short of the Hub.
+				local missing = true
+				for step = 1, 2 do
+					if at[`{x + dx * step * inner},{z + dz * step * inner},{dx},{dz}`] then
+						missing = false
+					end
+				end
+				assert(missing, `from sign {i} the arrows go round and round`)
+			end
+		end
+	end)
+
 	test("signposts: from a gorge's end the arrows take the shorter way round to Highvale", function()
 		-- The gorge out along x = 2100 (the -z side) meets the Farm Loop on its -z side; Highvale
 		-- is round the -x/-z corner, so drivers turn towards -x.
