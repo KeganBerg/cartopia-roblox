@@ -316,6 +316,40 @@ local function vault(f: Instance)
 		part(f, "CrownPoint", Vector3.new(0.5, 0.9, 0.5), crown * CFrame.new(math.cos(a) * 1.15, 1.05, math.sin(a) * 1.15), "#e8b33a", "Metal")
 		part(f, "CrownGem", Vector3.new(0.35, 0.35, 0.35), crown * CFrame.new(math.cos(a) * 1.35, 0.2, math.sin(a) * 1.35), "#e53935", "Neon", Enum.PartType.Ball)
 	end
+	-- Gus's last page (shared/Sewer's lore: the keeper who fed Joe), pinned by the stool he sat on.
+	local page = part(f, "GusPage", Vector3.new(3.4, 2.5, 0.05), base * CFrame.new(-9, 5.2, D - 0.05) * CFrame.Angles(0, 0, 0.04), "#e6d8b4", "Fabric")
+	do
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Front
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 40
+		gui.LightInfluence = 0.6
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(0.92, 0.9)
+		label.Position = UDim2.fromScale(0.04, 0.05)
+		label.Text = "If you're reading this, you beat Joe. Don't be hard on him. He was only ever hungry. Gus"
+		label.TextScaled = true
+		label.TextWrapped = true
+		label.TextColor3 = Color3.fromHex("#2a1d10")
+		label.FontFace = Font.fromEnum(Enum.Font.PermanentMarker)
+		label.Parent = gui
+		gui.Parent = page
+	end
+	part(f, "Pin", Vector3.new(0.18, 0.18, 0.18), base * CFrame.new(-9, 6.3, D - 0.12), "#c0392b", "SmoothPlastic", Enum.PartType.Ball)
+	local stool = base * CFrame.new(-9, 0, D - 3)
+	part(f, "StoolSeat", Vector3.new(0.3, 1.8, 1.8), stool * CFrame.new(0, 2.1, 0) * CFrame.Angles(0, 0, HALF_PI), "#6b4426", "Wood", Enum.PartType.Cylinder)
+	for k = 0, 2 do
+		local a = k / 3 * math.pi * 2
+		part(f, "StoolLeg", Vector3.new(0.22, 2.1, 0.22), stool * CFrame.new(math.cos(a) * 0.6, 1, math.sin(a) * 0.6) * CFrame.Angles(math.sin(a) * 0.12, 0, -math.cos(a) * 0.12), "#5a3820", "Wood")
+	end
+	local lamp = part(f, "GusLantern", Vector3.new(0.7, 0.9, 0.7), stool * CFrame.new(1.6, 0.45, 0.4), "#ffcf6b", "Neon")
+	part(f, "LanternCap", Vector3.new(0.9, 0.2, 0.9), stool * CFrame.new(1.6, 1, 0.4), "#2f3436", "Metal")
+	local ll = Instance.new("PointLight")
+	ll.Color = Color3.fromHex("#ffb04a")
+	ll.Range = 10
+	ll.Brightness = 0.8
+	ll.Parent = lamp
 	local sign = part(f, "VaultSign", Vector3.new(12, 2.2, 0.3), base * CFrame.new(0, 14.5, D - 0.2), "#3b2a1c", "WoodPlanks")
 	env.sign(sign, "SEWER KING", "#ffd23f", Enum.NormalId.Front)
 	for _, s in { -1, 1 } do
