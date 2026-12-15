@@ -20,6 +20,7 @@ end
 
 local Metro = shared("Metro")
 local Raceway = shared("Raceway")
+local Arena = shared("Arena")
 
 local CityMap = {}
 
@@ -105,6 +106,11 @@ function CityMap.rects(): { Rect }
 			-- (Blocks along the race's boulevard stand further back: Metro.inset.)
 			local ins = b.inset
 			rect(kind, U[i] + S + ins[3], V[j] + S + ins[1], U[i + 1] - S - ins[4], V[j + 1] - S - ins[2], b.district)
+			if kind == "block" and Metro.LANDMARKS[`{U[i]},{j}`] == "arena" then
+				-- Meridian Arena's drum (shared/Arena: x along u, z along v).
+				local hx, hz = Arena.HX + Arena.OUTER, Arena.HZ + Arena.OUTER
+				rect("building", Arena.U - hx, Arena.V - hz, Arena.U + hx, Arena.V + hz, b.district)
+			end
 			if kind == "block" then
 				for _, l in b.lots do
 					rect("building", l.u - l.w / 2, l.v - l.d / 2, l.u + l.w / 2, l.v + l.d / 2, b.district)
@@ -208,6 +214,7 @@ end
 --   station   each subway station's way in (Metro.stations), name = the station's
 --   square    the city square's middle, name "MERIDIAN SQUARE"
 --   raceway   the stadium's middle, name "RACEWAY"
+--   arena     Meridian Arena's court, name "MERIDIAN ARENA"
 --   district  a part of town's name (full map)
 function CityMap.marks(): { Mark }
 	if cache.marks then
@@ -227,6 +234,8 @@ function CityMap.marks(): { Mark }
 	local A = Raceway.ARENA
 	local rx, ry = CityMap.fromCity((A.u0 + A.u1) / 2, (A.v0 + A.v1) / 2)
 	table.insert(out, { kind = "raceway", x = rx, y = ry, name = "RACEWAY" })
+	local ax, ay = CityMap.fromWorld(Arena.toWorld(0, 0))
+	table.insert(out, { kind = "arena", x = ax, y = ay, name = "MERIDIAN ARENA" })
 	for _, m in districtLabels() do
 		table.insert(out, m)
 	end

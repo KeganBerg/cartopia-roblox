@@ -742,6 +742,8 @@ GoldenKeys.start()
 Soccer.start(world, remotes)
 -- Hub props to use (server/HubProps): sit on benches, wish at the fountain, stall treats. No rewards.
 require(script.HubProps).start(world)
+-- Meridian Arena (server/Arena): free treats at its stands, courtside seats, the league table.
+require(script.Arena).start()
 local views: { [Player]: any } = {}
 local slots: { [number]: Player } = {}
 -- Towns of friends and crewmates who aren't in this server, shown read-only on spare plots
@@ -3712,7 +3714,9 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return nil, "no such place"
 			end
 			-- A city warps you only once you've found it by road (Prefs.watchFound).
-			if Prefs.FINDABLE[arg] and not Prefs.hasFound(player, arg) then
+			-- (Meridian Arena opens with Meridian.)
+			local gate = if arg == "arena" then "meridian" else arg
+			if Prefs.FINDABLE[gate] and not Prefs.hasFound(player, gate) then
 				return nil, "not found yet"
 			end
 			local t = os.clock()

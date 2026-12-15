@@ -55,6 +55,10 @@ require(script.Raceway).start()
 require(script.RacewayHud).start()
 -- Racing licence tests at the raceway: the test card, track marks and result (client/LicenceRun).
 require(script.LicenceRun).start()
+-- Meridian Arena downtown and the Town League's game of the day in it (client/Arena,
+-- client/ArenaGame: the players, the ball, the jumbotron, the score card).
+require(script.Arena).start()
+require(script.ArenaGame).start()
 -- The big title as you arrive somewhere new: Meridian City, Downtown Highvale, the Raceway (client/PlaceBanner).
 require(script.PlaceBanner).start()
 -- The Financial District's stock tickers run along their canopies (client/Tickers).

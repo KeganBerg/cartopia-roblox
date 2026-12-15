@@ -528,13 +528,15 @@ function Hud.start()
 	end
 
 	-- The keys row keeps clear of the goal tracker: on a narrower screen (a 1280-wide laptop) the
-	-- trophy pill at its left end reached over the tracker's end (Kegan, 2026-12-15). Then the row
-	-- drops to start under the tracker instead.
-	local KEYS_Y, KEYS_GAP = 48, 12
+	-- trophy pill at its left end reached over the tracker's end (Kegan, 2026-12-15). The row stays
+	-- up in its place by the fuel bar and shrinks just enough to fit (Kegan: "I want them to fit
+	-- up here"); only on a screen too narrow for even KEYS_MIN does it drop under the tracker.
+	local KEYS_Y, KEYS_GAP, KEYS_MIN = 48, 12, 0.7
+	local keysFit = Ui.new("UIScale", { Name = "KeysFit", Scale = 1, Parent = rightRow })
 	local function keysClear()
 		local list = rightRow:FindFirstChildOfClass("UIListLayout")
 		local s = scale.Scale
-		if not list or s <= 0 then
+		if not list or s <= 0 or keysFit.Scale <= 0 then
 			return
 		end
 		local rowRight = (rightRow.AbsolutePosition.X + rightRow.AbsoluteSize.X) / s
@@ -545,12 +547,23 @@ function Hud.start()
 		if not okSize then
 			return
 		end
-		local keysLeft = rowRight - content.X / s
+		-- The row's full width in Root units (AbsoluteContentSize includes KeysFit).
+		local natural = content.X / s / keysFit.Scale
 		local trackerRight = (goalShadow.AbsolutePosition.X + goalShadow.AbsoluteSize.X) / s
 		local trackerBottom = (goalShadow.AbsolutePosition.Y - right.AbsolutePosition.Y + goalShadow.AbsoluteSize.Y) / s
-		local y = KEYS_Y
-		if goalShadow.Visible and center.Visible and keysLeft < trackerRight + KEYS_GAP then
-			y = math.max(KEYS_Y, math.ceil(trackerBottom + KEYS_GAP - 4))
+		local fit, y = 1, KEYS_Y
+		if goalShadow.Visible and center.Visible and natural > 0 then
+			local room = rowRight - (trackerRight + KEYS_GAP)
+			if room < natural then
+				fit = room / natural
+				if fit < KEYS_MIN then
+					fit, y = 1, math.max(KEYS_Y, math.ceil(trackerBottom + KEYS_GAP - 4))
+				end
+			end
+		end
+		fit = math.floor(fit * 100) / 100
+		if math.abs(keysFit.Scale - fit) > 0.005 then
+			keysFit.Scale = fit
 		end
 		if rightRow.Position.Y.Offset ~= y then
 			rightRow.Position = UDim2.new(1, 0, 0, y)
