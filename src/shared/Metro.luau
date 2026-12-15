@@ -680,7 +680,38 @@ Metro.PAVING = PAVING
 
 -- A block's sidewalk and its own ground (see furniture), all with one top, the kerb's.
 local CURB = 0.4
-local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boolean, district: string?)
+-- A rectangle on a block side (1: -v, 2: +v, 3: -u, 4: +u): r0..r1 out from the block's middle,
+-- s0..s1 along the side.
+local function sideBox(out: { Piece }, side: number, r0: number, r1: number, s0: number, s1: number, p: Piece)
+	local r, s, t, l = (r0 + r1) / 2, (s0 + s1) / 2, r1 - r0, s1 - s0
+	if side <= 2 then
+		p.u, p.v, p.w, p.d = s, (if side == 1 then -r else r), l, t
+	else
+		p.u, p.v, p.w, p.d = (if side == 3 then -r else r), s, t, l
+	end
+	table.insert(out, p)
+end
+
+-- band() with gaps: cuts[side] = { { from, to } } along that side, left out of its strip.
+local function bandCut(out: { Piece }, name: string, r0: number, r1: number, y: number, h: number, c: string, m: string, lod: string, cuts: { [number]: { { number } } })
+	for side = 1, 4 do
+		local reach = if side <= 2 then r1 else r0
+		local from = -reach
+		local gaps: { { number } } = table.clone(cuts[side] or {})
+		table.sort(gaps, function(x: { number }, z: { number }): boolean
+			return x[1] < z[1]
+		end)
+		table.insert(gaps, { reach, reach })
+		for _, g in gaps do
+			if g[1] > from + 0.01 then
+				sideBox(out, side, r0, r1, from, g[1], { n = name, s = "Block", y = y, h = h, c = c, m = m, lod = lod, solid = true })
+			end
+			from = math.max(from, g[2])
+		end
+	end
+end
+
+local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boolean, district: string?, bayList: { Bay }?)
 	local y, h = SINK + CURB / 2, CURB
 	local pv = PAVING[district or "mixed"] or PAVING.mixed
 	local function look(t: { string }): (string, string)
@@ -689,8 +720,29 @@ local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boo
 	local kc, km = look(pv.kerb)
 	local sc, sm = look(pv.strip)
 	local pc, pm = look(pv.paving)
-	band(out, "Kerb", KERBS, half - KERB, y, h, kc, km, "both")
-	band(out, "Bricks", BRICKS, KERBS, y, h, sc, sm, "both")
+	-- Parking bays (Metro.bays) let into the kerb and the strip by it: a kerb along the bay's back
+	-- and at its ends, the street's asphalt (under it all) its floor, a white line between spaces.
+	local kerbCuts: { [number]: { { number } } } = {}
+	local stripCuts: { [number]: { { number } } } = {}
+	local K = Metro.BAY_KERB
+	local paint = if winter then "#dfe6ea" else "#f5f5f5"
+	for _, bay in bayList or ({} :: { Bay }) do
+		local sd = bay.side
+		kerbCuts[sd] = kerbCuts[sd] or {}
+		stripCuts[sd] = stripCuts[sd] or {}
+		table.insert(kerbCuts[sd], { bay.a, bay.b })
+		table.insert(stripCuts[sd], { bay.a - K, bay.b + K })
+		sideBox(out, sd, BRICKS, BRICKS + K, bay.a - K, bay.b + K, { n = "Kerb", s = "Block", y = y, h = h, c = kc, m = km, lod = "both", solid = true })
+		for _, e in { bay.a - K, bay.b } do
+			sideBox(out, sd, BRICKS + K, KERBS, e, e + K, { n = "Kerb", s = "Block", y = y, h = h, c = kc, m = km, lod = "both", solid = true })
+		end
+		for n = 2, #bay.spaces do
+			local at = (bay.spaces[n - 1] + bay.spaces[n]) / 2
+			sideBox(out, sd, BRICKS + K + 0.3, half - KERB - 0.5, at - 0.2, at + 0.2, { n = "BayLine", s = "Block", y = SINK + 0.1, h = 0.2, c = paint, lod = "near" })
+		end
+	end
+	bandCut(out, "Kerb", KERBS, half - KERB, y, h, kc, km, "both", kerbCuts)
+	bandCut(out, "Bricks", BRICKS, KERBS, y, h, sc, sm, "both", stripCuts)
 	band(out, "Paving", LOTS, BRICKS, y, h, pc, pm, "both")
 	if park then
 		-- A lawn a step up, edged in granite, the edging open where the paths come in.
@@ -712,8 +764,20 @@ local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boo
 	end
 	-- Drains let into the kerb's street face now and then (close up only).
 	for _, side in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do
+		local sd = if side[2] == -1 then 1 elseif side[2] == 1 then 2 elseif side[1] == -1 then 3 else 4
 		for a = -half + 60, half - 60, 70 do
-			local out_ = half - KERB + 0.06
+			-- (In a bay, in its back kerb's face.)
+			local out_: number? = half - KERB + 0.06
+			for _, bay in bayList or ({} :: { Bay }) do
+				if bay.side == sd and a > bay.a + 1.6 and a < bay.b - 1.6 then
+					out_ = BRICKS + K + 0.06
+				elseif bay.side == sd and a > bay.a - K - 1.6 and a < bay.b + K + 1.6 then
+					out_ = nil
+				end
+			end
+			if not out_ then
+				continue
+			end
 			local u = if side[1] ~= 0 then side[1] * out_ else a
 			local v = if side[2] ~= 0 then side[2] * out_ else a
 			table.insert(out, { n = "Drain", s = "Block", u = u, y = SINK + 0.15, v = v, w = if side[1] ~= 0 then 0.3 else 3, h = 0.3, d = if side[1] ~= 0 then 3 else 0.3, c = "#1d1f21", m = "Metal", lod = "fine" })
@@ -797,6 +861,111 @@ local function shelterSide(b: Block): number?
 	end
 	return nil
 end
+-- Parking bays (Kegan, 2026-12-15: "Add street parking lanes", picked bays cut into the sidewalk):
+-- the city parks its cars in bays let into the sidewalk's kerb strip, so the whole road (kerb to
+-- kerb) is clear to drive. Along each block side the furniture slots run lamp, slot, slot, lamp...
+-- (every 28 from -156): the two slots between lamps make one bay of two spaces (56 long, a space
+-- centred on each slot), the lamp standing on the bit of sidewalk left between bays. Not every
+-- pair is a bay (some keep their trees and benches), never in front of a bus stop or a car park's
+-- entrance, and none by the far corner (the last pair has room for one space only).
+Metro.BAY_IN = BRICKS -- the bay's inner kerb, from the block's middle (its inner edge)
+Metro.BAY_KERB = 1.2 -- the inner and end kerbs' width
+Metro.BAY_SPACE = 28 -- one space's length
+-- A parked car's middle, from the block's middle: halfway between the inner kerb and the road.
+Metro.BAY_CAR = (BRICKS + Metro.BAY_KERB + (Metro.STEP / 2 - KERB)) / 2
+export type Bay = { side: number, a: number, b: number, spaces: { number }, cars: { boolean } }
+local BAYS: { [number]: { Bay } } = {}
+local function bays(b: Block): { Bay }
+	local key = b.i * 1000 + b.j
+	local got = BAYS[key]
+	if got then
+		return got
+	end
+	local out: { Bay } = {}
+	BAYS[key] = out
+	if b.arena then
+		return out
+	end
+	local seed = b.i * 53 + b.j * 11
+	local half = Metro.STEP / 2
+	local edge = half - SIDEWALK + 4
+	local function slot(k: number): number
+		return -edge + 14 + (k - 1) * 28
+	end
+	for side = 1, 4 do
+		-- (Where a car park's entrance meets this side: no bay across it.)
+		local entries: { number } = {}
+		for _, l in b.lots do
+			local f = l.faces[1]
+			if l.garage and f then
+				local s = if side <= 2 then f[2] == (if side == 1 then -1 else 1) else f[1] == (if side == 3 then -1 else 1)
+				if s then
+					table.insert(entries, if side <= 2 then l.u - b.u else l.v - b.v)
+				end
+			end
+		end
+		for _, pair in { { 2, 3 }, { 5, 6 }, { 8, 9 }, { 11 } } do
+			if hash(seed * 4 + side, pair[1] + 300) >= 0.72 then
+				continue
+			end
+			if shelterSide(b) == side and (pair[1] == SHELTER_SLOT or pair[2] == SHELTER_SLOT) then
+				continue
+			end
+			local spaces = {}
+			for _, k in pair do
+				table.insert(spaces, slot(k))
+			end
+			local a, z = spaces[1] - Metro.BAY_SPACE / 2, spaces[#spaces] + Metro.BAY_SPACE / 2
+			local blocked = false
+			for _, e in entries do
+				if e > a - 22 and e < z + 22 then
+					blocked = true
+				end
+			end
+			if blocked then
+				continue
+			end
+			local cars = {}
+			for n = 1, #spaces do
+				cars[n] = hash(seed * 4 + side, pair[n] + 340) < 0.72
+			end
+			table.insert(out, { side = side, a = a, b = z, spaces = spaces, cars = cars })
+		end
+	end
+	return out
+end
+Metro.bays = bays
+
+-- The parking space nearest (u, v) in the city's frame that the city left empty, as (u, v) of its
+-- middle and the way a car in it faces (its turn in the city's frame), or nil if its block has none.
+function Metro.emptyBay(u: number, v: number): (number?, number?, number?)
+	local U, V = Metro.U_LINES, Metro.V_LINES
+	local i = math.clamp(math.floor((u - U[1]) / Metro.STEP) + 1, 1, #U - 1)
+	local j = math.clamp(math.floor((v - V[1]) / Metro.STEP) + 1, 1, #V - 1)
+	local b = blockAt(i, j)
+	if not b then
+		return nil
+	end
+	local best, bu, bv, bt = math.huge, nil, nil, nil
+	for _, bay in bays(b) do
+		for n, s in bay.spaces do
+			if bay.cars[n] then
+				continue
+			end
+			local side = bay.side
+			local r = Metro.BAY_CAR
+			local su = if side <= 2 then s elseif side == 3 then -r else r
+			local sv = if side >= 3 then s elseif side == 1 then -r else r
+			local d = (b.u + su - u) ^ 2 + (b.v + sv - v) ^ 2
+			if d < best then
+				best, bu, bv = d, b.u + su, b.v + sv
+				bt = if side == 1 then HALF_PI elseif side == 2 then -HALF_PI elseif side == 3 then math.pi else 0
+			end
+		end
+	end
+	return bu, bv, bt
+end
+
 -- The name of the street a block's side (1: -v, 2: +v, 3: -u, 4: +u) looks onto.
 local function streetOf(b: Block, side: number): string
 	if side == 1 then
@@ -1032,7 +1201,21 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 	-- it where the lamps, trees and meters stand, then paving slabs to the shopfronts. Inside the
 	-- lots' edge the block's own ground: cobbled between and in front of its buildings, a lawn in a
 	-- park.
-	sidewalk(out, half, b.park, winter, b.district)
+	local bayList = bays(b)
+	sidewalk(out, half, b.park, winter, b.district, bayList)
+	-- The bay (and its space's number) a furniture slot at s along side lies in, if any.
+	local function inBay(side: number, at: number): (Bay?, number?)
+		for _, bay in bayList do
+			if bay.side == side then
+				for n, sp in bay.spaces do
+					if math.abs(sp - at) < 1 then
+						return bay, n
+					end
+				end
+			end
+		end
+		return nil, nil
+	end
 	-- Its part of town's lamps and banners (the game's own street lamp downtown and in the mixed
 	-- blocks, cast-iron lanterns in Old Town and on Market Street).
 	local look = StreetKit.LOOKS[b.district]
@@ -1081,14 +1264,25 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 			elseif k == SHELTER_SLOT and shelterSide(b) == side then
 				-- A bus stop: the shelter, and no car parked in front of it.
 				StreetKit.shelter(out, u, v, SINK + curb, toStreet, streetOf(b, side), seed + side)
-			elseif hash(seed * 4 + side, k) < 0.3 then
-				-- A car parked at the kerb, facing the way the traffic on its side goes, with a meter.
-				local out_ = SIDEWALK - 4 - KERB + 3
-				local cu = u + (if side >= 3 then (if side == 3 then -out_ else out_) else 0)
-				local cv = v + (if side <= 2 then (if side == 1 then -out_ else out_) else 0)
-				local facing = if side == 1 then HALF_PI elseif side == 2 then -HALF_PI elseif side == 3 then math.pi else 0
-				prop("car", cu, cv, 0, facing, { seed = seed * 100 + side * 30 + k })
-				prop("prop:meter", u, v, curb, toStreet)
+			elseif inBay(side, s) then
+				-- A space in a parking bay (Metro.bays): now and then a car in it, facing the way the
+				-- traffic on its side goes; the bay's meter on the sidewalk just past its end.
+				local bay, n = inBay(side, s)
+				assert(bay and n)
+				if bay.cars[n] then
+					local r = Metro.BAY_CAR
+					local cu = if side <= 2 then s elseif side == 3 then -r else r
+					local cv = if side >= 3 then s elseif side == 1 then -r else r
+					local facing = if side == 1 then HALF_PI elseif side == 2 then -HALF_PI elseif side == 3 then math.pi else 0
+					prop("car", cu, cv, 0, facing, { seed = seed * 100 + side * 30 + k })
+				end
+				if n == #bay.spaces then
+					local r = (BRICKS + KERBS) / 2
+					local at = bay.b + 3.5
+					local mu = if side <= 2 then at elseif side == 3 then -r else r
+					local mv = if side >= 3 then at elseif side == 1 then -r else r
+					prop("prop:meter", mu, mv, curb, toStreet)
+				end
 			elseif hash(seed * 4 + side, k + 90) < 0.6 then
 				-- A street tree in a little square of soil.
 				-- A steel grate round its foot, a little proud of the bricks.
