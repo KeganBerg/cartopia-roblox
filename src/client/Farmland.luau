@@ -143,6 +143,11 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 		part:SetAttribute("Night", p.lamp)
 		part:AddTag("Lantern")
 	end
+	if p.clock then
+		-- A street clock's face: client/StreetClocks draws the dial and runs the hands.
+		part:SetAttribute("ClockTrim", p.clock)
+		part:AddTag("StreetClock")
+	end
 	if p.spray then
 		-- Running water (a fountain's jet or splash): a spray out of the part's top, as the hub
 		-- fountain's (shared/HubPlaza).
