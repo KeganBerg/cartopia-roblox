@@ -53,6 +53,9 @@ Interiors.KINDS = {
 	-- (The Financial District's own: picked only there, shared/Storefront's TRADES.financial.)
 	broker = { label = "BROKERS", awning = "#0b2545", floor = "#9aa3ad", wall = "#eef0f2" },
 	jeweler = { label = "JEWELS", awning = "#141518", floor = "#e6e1d8", wall = "#f4efe8" },
+	-- (The Seaport's own: picked only there, shared/Storefront's TRADES.seaport.)
+	fish = { label = "FISH", awning = "#1f5aa6", floor = "#c9d3d8", wall = "#eef6f8" },
+	chowder = { label = "CHOWDER", awning = "#b3261e", floor = "#8d6e63", wall = "#f4ede0" },
 }
 -- The kinds a shop can be, picked by seed (lobby is placed, not picked).
 Interiors.ORDER = { "deli", "ramen", "boutique", "gallery", "bagels", "sushi", "juice", "vinyl", "shoes", "optics", "bistro", "games", "florist", "tea", "burgers", "books", "hotel", "bank", "pharmacy", "gym" }
@@ -75,6 +78,8 @@ table.insert(Interiors.ALL, "dimsum")
 table.insert(Interiors.ALL, "herbal")
 table.insert(Interiors.ALL, "broker")
 table.insert(Interiors.ALL, "jeweler")
+table.insert(Interiors.ALL, "fish")
+table.insert(Interiors.ALL, "chowder")
 
 function Interiors.pick(seed: number): string
 	return Interiors.ORDER[1 + math.floor(hash(seed, 77) * #Interiors.ORDER)]
@@ -2277,6 +2282,137 @@ MORE.jeweler = function(kit)
 end
 
 
+-- ---- The Seaport's own businesses (Kegan, 2026-12-15) --------------------------------------------
+-- fish     a fishmonger's: a long slab of crushed ice with the day's catch laid out on it, a lobster
+--          tank, scales, a chalkboard of prices, crates of fish, nets and a life ring on the walls
+-- chowder  a seafood shack: a counter with a steaming chowder pot, wooden booths, nets and floats
+--          hung from the ceiling, an oar and a ship's wheel on the walls
+
+local CATCH = { "#c0c8cf", "#e6835a", "#9aa7b0", "#f0b27a", "#7f8c8d", "#d98b8b" }
+
+-- A life ring on a wall (side -1 / 1) at depth b: a white ring in red quarters.
+local function lifeRing(kit: Kit, side: number, b: number, y: number)
+	local wa = side * (kit.W / 2 - 0.45)
+	for k = 0, 7 do
+		local ang = k / 8 * math.pi * 2
+		local seg = kit:box("LifeRing", wa, y + math.sin(ang) * 1.1 - 0.45, b + math.cos(ang) * 1.1, 0.3, 0.9, 0.6, if k % 2 == 0 then "#e53935" else "#f4f4f2", "SmoothPlastic")
+		seg.rx = -ang
+	end
+end
+
+-- A net slung across a side wall with floats along its top.
+local function wallNet(kit: Kit, side: number, b: number, len: number, y: number)
+	local wa = side * (kit.W / 2 - 0.35)
+	kit:box("Net", wa, y, b, 0.1, 3.2, len, "#6f9a7a", "Fabric")
+	local n = math.max(2, math.floor(len / 2.4))
+	for k = 0, n - 1 do
+		kit:ball("NetFloat", wa - side * 0.3, y + 3.2, b - len / 2 + (k + 0.5) * len / n, 0.6, if k % 2 == 0 then "#f28c28" else "#f6c445", "SmoothPlastic")
+	end
+end
+
+FIT.fish = function(kit)
+	local W, D = kit.W, kit.D
+	-- The ice slab across the shop: a stainless counter, crushed ice sloping toward the customers,
+	-- the catch laid in rows on it, price tags stuck in the ice.
+	local len = math.min(W - 8, 22)
+	local sb = 10
+	kit:box("IceCounter", 0, 0, sb, len, 3, 3.2, "#cfd8dc", "Metal", true)
+	local ice = kit:box("IceBed", 0, 3, sb, len - 0.4, 0.5, 3, "#e8f6fb", "Ice")
+	ice.rx = 0.12
+	local n = math.floor((len - 1) / 1.5)
+	for row = 0, 1 do
+		for k = 0, n - 1 do
+			local a = -len / 2 + 0.75 + (k + 0.5) * (len - 1.5) / n
+			local f = kit:ball("Catch", a, 3.75 + row * 0.2, sb - 0.6 + row * 1.2, 0.5, CATCH[1 + (k + row * 3) % #CATCH], "SmoothPlastic")
+			f.w, f.h, f.d = 0.7, 0.45, 1.4
+		end
+	end
+	for k = 0, 2 do
+		local tag = kit:box("PriceTag", -len / 2 + 3 + k * (len - 6) / 2, 3.6, sb - 1.4, 1.4, 0.8, 0.1, "#fafafa", "SmoothPlastic")
+		tag.text, tag.tc = ({ "COD", "CRAB", "SALMON" })[k + 1], "#1d3346"
+	end
+	-- The fishmonger behind it, scales on the counter's end.
+	kit:spot(len / 2 - 3, sb + 2.6, 0, -1, nil, "staff")
+	kit:spot(-2, sb - 3, 0, 1)
+	kit:box("Scale", len / 2 - 1.4, 3, sb + 0.8, 1.4, 0.8, 1.2, "#b0b6bc", "Metal")
+	kit:box("ScalePan", len / 2 - 1.4, 3.8, sb + 0.8, 1.6, 0.1, 1.6, "#dfe6ea", "Metal")
+	-- A lobster tank by the side wall: glass, blue water, lobsters on the gravel.
+	local ta = -W / 2 + 3
+	kit:box("TankBase", ta, 0, D - 7, 3.4, 2.4, 6, "#1d3346", "WoodPlanks", true)
+	kit:box("TankWater", ta, 2.4, D - 7, 3, 2.6, 5.6, "#4fb3d9", "Glass").t = 0.45
+	kit:box("TankGravel", ta, 2.4, D - 7, 3, 0.3, 5.6, "#c8b89a", "Sand")
+	for k = 0, 2 do
+		local l = kit:ball("Lobster", ta - 0.6 + (k % 2) * 1.2, 2.95, D - 9 + k * 1.8, 0.5, "#c0392b", "SmoothPlastic")
+		l.w, l.h, l.d = 0.6, 0.4, 1.3
+	end
+	-- The day's prices on a chalkboard over the back.
+	board(kit, 0, 7, math.min(W - 10, 12), 4, "#22302a", "TODAY'S CATCH\nCOD   CRAB   SALMON   OYSTERS")
+end
+
+MORE.fish = function(kit)
+	local W, D = kit.W, kit.D
+	-- Crates of fish on ice along the other side, a net and a life ring on the walls, lamps.
+	local ca = W / 2 - 2.6
+	for k = 0, 1 do
+		local cb = 8 + k * 4
+		kit:box("FishCrate", ca, 0, cb, 2.8, 1.6, 2.4, "#c8a870", "WoodPlanks", true)
+		kit:box("CrateIce", ca, 1.6, cb, 2.4, 0.2, 2, "#e8f6fb", "Ice")
+		for f = 0, 2 do
+			local fish = kit:ball("Catch", ca - 0.8 + f * 0.8, 1.95, cb, 0.4, CATCH[1 + (f + k) % #CATCH], "SmoothPlastic")
+			fish.w, fish.h, fish.d = 0.5, 0.35, 1.1
+		end
+	end
+	wallNet(kit, 1, D - 6, math.min(D - 14, 8), 7)
+	lifeRing(kit, -1, 14, 7)
+	for k = 0, 1 do
+		pendant(kit, -W / 6 + k * W / 3, 10, "#1d3346", 3)
+	end
+end
+
+FIT.chowder = function(kit)
+	local W, D = kit.W, kit.D
+	-- The counter at the back with the big chowder pot steaming on it, the menu over it.
+	local cl = math.min(W - 10, 14)
+	counter(kit, 0, D - 6, cl, "#f4f1ea", "#1d3346")
+	local pa = -cl / 2 + 2
+	kit:pole("ChowderPot", pa, 3.7, D - 6, 1.6, 2.2, "#b0b6bc", "Metal")
+	kit:pole("Chowder", pa, 5.2, D - 6, 0.15, 1.9, "#f3e6c8", "SmoothPlastic")
+	kit:box("Ladle", pa + 0.6, 5.3, D - 6, 0.2, 1.6, 0.2, "#9e9e9e", "Metal")
+	board(kit, 0, 7, math.min(W - 10, 12), 3.6, "#1d3346", "CLAM CHOWDER\nFISH AND CHIPS\nLOBSTER ROLL")
+	-- Wooden booths down the side walls, a table between each pair of benches.
+	for _, side in { -1, 1 } do
+		local wa = side * (W / 2 - 3)
+		for k = 0, 1 do
+			local bb = 9 + k * 8
+			kit:box("BoothTable", wa, 2.4, bb, 3.2, 0.25, 3, "#8a6a4a", "WoodPlanks", true)
+			kit:box("BoothLeg", wa, 0, bb, 0.5, 2.4, 0.5, "#3e2723", "Wood")
+			for _, e in { -1, 1 } do
+				kit:box("BoothSeat", wa, 0, bb + e * 2.6, 3.2, 1.6, 1.4, "#b3261e", "SmoothPlastic", true)
+				kit:box("BoothBack", wa, 1.6, bb + e * 3.2, 3.2, 2.4, 0.3, "#8a6a4a", "WoodPlanks")
+				kit:spot(wa, bb + e * 2.4, 0, -e, 1.6)
+			end
+		end
+	end
+end
+
+MORE.chowder = function(kit)
+	local W, D = kit.W, kit.D
+	-- Nets and floats hung on the walls, an oar, a ship's wheel, lamps like ship's lanterns.
+	wallNet(kit, -1, D - 8, math.min(D - 16, 6), 6.5)
+	lifeRing(kit, 1, D - 8, 8)
+	local wb = 5
+	kit:box("Oar", -W / 2 + 0.5, 5, wb, 0.2, 0.4, 7, "#c8a870", "Wood")
+	local wheel = kit:rod("ShipWheel", W / 2 - 0.5, 9, 11, 0.3, 2.6, "#7a5a3a", "Wood")
+	wheel.ry = 0
+	for k = 0, 3 do
+		local spoke = kit:box("WheelSpoke", W / 2 - 0.5, 9 - 1.8, 11, 0.2, 3.6, 0.25, "#7a5a3a", "Wood")
+		spoke.rx = k * math.pi / 4
+	end
+	for k = 0, 1 do
+		pendant(kit, -W / 6 + k * W / 3, 13, "#c9a24a", 3)
+	end
+end
+
 -- A tall tower's lobby: a security desk, a bank of lifts with call buttons and floor lights,
 -- turnstiles before them, a waiting area with leather benches, the building's directory, a wall of
 -- letterboxes, a big painting, plants and a chandelier.
@@ -2439,7 +2575,7 @@ function Interiors.unit(kind: string, W: number, seed: number, sign: { [string]:
 	local D, H = kit.D, kit.H
 	local look = Interiors.look(kind, seed)
 	-- The floor, the back wall's finish, the side walls' finish, the ceiling and its lights.
-	kit:box("Floor", 0, 0, D / 2, W - 0.2, 0.08, D - 0.6, look.floor, if kind == "bank" or kind == "hotel" or kind == "lobby" or kind == "jeweler" then "Marble" elseif kind == "gym" then "Rubber" elseif kind == "books" or kind == "bistro" or kind == "ramen" then "WoodPlanks" else "SmoothPlastic")
+	kit:box("Floor", 0, 0, D / 2, W - 0.2, 0.08, D - 0.6, look.floor, if kind == "bank" or kind == "hotel" or kind == "lobby" or kind == "jeweler" then "Marble" elseif kind == "gym" then "Rubber" elseif kind == "books" or kind == "bistro" or kind == "ramen" or kind == "chowder" then "WoodPlanks" else "SmoothPlastic")
 	kit:box("BackWall", 0, 0, D - 0.3, W - 0.2, H, 0.2, if look.feature then mix(look.accent, look.wall, 0.25) else look.wall)
 	for _, s in { -1, 1 } do
 		kit:box("SideWall", s * (W / 2 - 0.25), 0, D / 2, 0.2, H, D - 0.6, look.wall)

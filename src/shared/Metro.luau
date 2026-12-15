@@ -42,6 +42,7 @@ local Vendors = shared("Vendors")
 local Garage = shared("Garage")
 local RoadLook = shared("RoadLook")
 local Raceway = shared("Raceway")
+local Harbour = shared("Harbour")
 
 local Metro = {}
 
@@ -304,6 +305,7 @@ type Block = { i: number, j: number, u: number, v: number, park: boolean, square
 --             brick sidewalks, cast-iron lanterns with flower baskets
 --   chinatown the west side (Metro.CHINATOWN): pagoda fronts, red lanterns, gates
 --   financial the tallest towers (Metro.FINANCIAL): granite and bronze, tickers, the bull
+--   seaport   the back corner (Metro.SEAPORT): clapboard fronts, fish and chowder, the harbour
 --   mixed     the rest, between them: a bit of everything, as before
 Metro.MARKET = 3
 -- The streets' names, on the signs at every crossing with lights and on the bus shelters: the
@@ -321,10 +323,18 @@ Metro.CHINATOWN = { 1, 4, 4, 7 }
 -- j 6..7. Black granite and bronze fronts (shared/Storefront), banks, brokerages and jewellers,
 -- lit stock tickers over the shop fronts (client/Tickers), a bronze bull on the towers' plazas.
 Metro.FINANCIAL = { 8, 12, 6, 7 }
+-- The Seaport (Kegan, 2026-12-15): the city's back corner, blocks i 15..18, rows j 7..9. Painted
+-- clapboard fronts in harbour colours, fishmongers and seafood shacks, boardwalk sidewalks, ship's
+-- lanterns; its corner block is the harbour itself (shared/Harbour: Metro.LANDMARKS).
+Metro.SEAPORT = { 15, 18, 7, 9 }
 local function districtOf(i: number, j: number, high: number): string
 	local F = Metro.FINANCIAL
 	if i >= F[1] and i <= F[2] and j >= F[3] and j <= F[4] then
 		return "financial"
+	end
+	local S = Metro.SEAPORT
+	if i >= S[1] and i <= S[2] and j >= S[3] and j <= S[4] then
+		return "seaport"
 	end
 	if high >= DOWNTOWN_FROM then
 		return "downtown"
@@ -348,7 +358,18 @@ Metro.CIVIC = { ["-380,1"] = true, ["-380,2"] = true, ["-380,3"] = true }
 -- Landmark blocks: a big building of their own, drawn by its own module (no towers, lots or
 -- parks; the sidewalks and streets round them stay). "-380,5": Meridian Arena (shared/Arena,
 -- client/Arena), across Meridian Ave from the Raceway.
-Metro.LANDMARKS = { ["-380,5"] = "arena" } :: { [string]: string }
+-- "3040,9": the harbour (shared/Harbour), the Seaport's corner.
+Metro.LANDMARKS = { ["-380,5"] = "arena", ["3040,9"] = "harbour" } :: { [string]: string }
+-- The harbour's block middle (u, v), and its basin in the city's frame (shared/Harbour.BASIN).
+function Metro.harbourBlock(): (number, number)
+	local U, V = Metro.U_LINES, Metro.V_LINES
+	return (U[Harbour.I] + U[Harbour.I + 1]) / 2, (V[Harbour.J] + V[Harbour.J + 1]) / 2
+end
+function Metro.harbourBasin(): { [string]: number }
+	local hu, hv = Metro.harbourBlock()
+	local B = Harbour.BASIN
+	return { u0 = hu + B.u0, u1 = hu + B.u1, v0 = hv + B.v0, v1 = hv + B.v1 }
+end
 
 -- ---- Row buildings: every shop its own building -------------------------------------------------
 -- On the low streets (lots under ROW_UNDER studs, away from downtown's towers) a lot isn't one
@@ -981,6 +1002,15 @@ local PAVING: { [string]: Paving } = {
 		planter = { "#3a3c40", "#55585c", "Slate" },
 		lip = { "#c9a45c", "#c9a45c", "Metal" },
 	},
+	-- The Seaport: weathered timber boardwalk to the doors, a red brick strip, old cobbles behind.
+	seaport = {
+		kerb = { "#c6c8c9", "#d3d7da", "Concrete" },
+		strip = { "#8a4a3a", "#86675d", "Brick" },
+		paving = { "#9a7b5a", "#a89c90", "WoodPlanks" },
+		inner = { "#7f7b76", "#a8a29a", "Cobblestone" },
+		planter = { "#6b4f36", "#7a6a5a", "WoodPlanks" },
+		lip = { "#1d3346", "#1d3346", "Metal" },
+	},
 	-- Downtown: pale square concrete slabs to the doors and on the plazas, a red brick strip.
 	downtown = {
 		kerb = { "#cfd2d4", "#d3d7da", "Concrete" },
@@ -1033,7 +1063,7 @@ local function bandCut(out: { Piece }, name: string, r0: number, r1: number, y: 
 	end
 end
 
-local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boolean, district: string?, bayList: { Bay }?, ins: { number })
+local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boolean, district: string?, bayList: { Bay }?, ins: { number }, hole: { [string]: number }?)
 	local y, h = SINK + CURB / 2, CURB
 	local pv = PAVING[district or "mixed"] or PAVING.mixed
 	local function look(t: { string }): (string, string)
@@ -1083,7 +1113,16 @@ local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boo
 	else
 		local ic, im = look(pv.inner)
 		local u0, u1, v0, v1 = -LOTS + ins[3], LOTS - ins[4], -LOTS + ins[1], LOTS - ins[2]
-		table.insert(out, { n = "Cobbles", s = "Block", u = (u0 + u1) / 2, y = y, v = (v0 + v1) / 2, w = u1 - u0, h = h, d = v1 - v0, c = ic, m = im, lod = "both", solid = true })
+		local rects = { { u0, u1, v0, v1 } }
+		if hole then
+			-- (Round the harbour's basin: four pieces, none over the water.)
+			rects = { { u0, hole.u0, v0, v1 }, { hole.u1, u1, v0, v1 }, { hole.u0, hole.u1, v0, hole.v0 }, { hole.u0, hole.u1, hole.v1, v1 } }
+		end
+		for _, r in rects do
+			if r[2] - r[1] > 0.01 and r[4] - r[3] > 0.01 then
+				table.insert(out, { n = "Cobbles", s = "Block", u = (r[1] + r[2]) / 2, y = y, v = (r[3] + r[4]) / 2, w = r[2] - r[1], h = h, d = r[4] - r[3], c = ic, m = im, lod = "both", solid = true })
+			end
+		end
 	end
 	-- Drains let into the kerb's street face now and then (close up only).
 	for _, side in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do
@@ -1614,7 +1653,11 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 	-- lots' edge the block's own ground: cobbled between and in front of its buildings, a lawn in a
 	-- park.
 	local bayList = bays(b)
-	sidewalk(out, half, b.park, winter, b.district, bayList, b.inset)
+	local harbour = Metro.LANDMARKS[`{Metro.U_LINES[b.i]},{b.j}`] == "harbour"
+	sidewalk(out, half, b.park, winter, b.district, bayList, b.inset, if harbour then Harbour.BASIN else nil)
+	if harbour then
+		Harbour.build(out, prop, winter)
+	end
 	-- The bay (and its space's number) a furniture slot at s along side lies in, if any.
 	local function inBay(side: number, at: number): (Bay?, number?)
 		for _, bay in bayList do
@@ -2235,9 +2278,31 @@ function Metro.fixed(season: string?): { Piece }
 	local v0, v1 = Metro.V0 - Metro.EDGE, Metro.V1 + Metro.EDGE
 	local nu, nv = math.ceil((u1 - u0) / 2000), math.ceil((v1 - v0) / 2000)
 	local su, sv = (u1 - u0) / nu, (v1 - v0) / nv
+	-- (Open over the harbour's basin, shared/Harbour, which has its water and walls below.)
+	local H = Metro.harbourBasin()
 	for a = 0, nu - 1 do
 		for b = 0, nv - 1 do
-			put({ n = "Street", s = "Block", y = Metro.Y - 2, w = su, h = 4, d = sv, c = RoadLook.HEX, m = RoadLook.MATERIAL, road = true, solid = true }, u0 + (a + 0.5) * su, v0 + (b + 0.5) * sv)
+			local t0, t1, s0, s1 = u0 + a * su, u0 + (a + 1) * su, v0 + b * sv, v0 + (b + 1) * sv
+			local rects = { { t0, t1, s0, s1 } }
+			if H.u0 < t1 and H.u1 > t0 and H.v0 < s1 and H.v1 > s0 then
+				local h0, h1, k0, k1 = math.max(H.u0, t0), math.min(H.u1, t1), math.max(H.v0, s0), math.min(H.v1, s1)
+				rects = { { t0, h0, s0, s1 }, { h1, t1, s0, s1 }, { h0, h1, s0, k0 }, { h0, h1, k1, s1 } }
+			end
+			for _, r in rects do
+				if r[2] - r[1] > 0.01 and r[4] - r[3] > 0.01 then
+					put({ n = "Street", s = "Block", y = Metro.Y - 2, w = r[2] - r[1], h = 4, d = r[4] - r[3], c = RoadLook.HEX, m = RoadLook.MATERIAL, road = true, solid = true }, (r[1] + r[2]) / 2, (r[3] + r[4]) / 2)
+				end
+			end
+		end
+	end
+	-- The harbour's water, its bed and quay walls (in the city's ground's hole).
+	do
+		local hu, hv = Metro.harbourBlock()
+		for _, p in Harbour.fixed(winter) do
+			local pu, pv = hu + p.u, hv + p.v
+			p.u, p.v = nil, nil
+			p.y = Metro.Y - SINK + p.y
+			put(p, pu, pv)
 		end
 	end
 	-- The outer streets' far sidewalk (see RIM_SIDES), its bands side by side out from the kerb.
