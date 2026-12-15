@@ -531,11 +531,17 @@ extraRooms = function(out: { Piece }, st: any, r: any, P: any)
 			r:span(kind .. "Wall", dd0, dd1, 8.6, v1, v1 + 1, H - 8.6, wallC, nil, true)
 			r:span("DoorFrame", dd0 - 0.3, dd0, 0, v1 - 0.1, v1 + 1.1, 8.9, "#5d4037", "Wood")
 			r:span("DoorFrame", dd1, dd1 + 0.3, 0, v1 - 0.1, v1 + 1.1, 8.9, "#5d4037", "Wood")
+			local T2 = st.T / 2
+			local vb = if v0 > -T2 + 2 then v0 - 1 else v0
 			for _, eu in { u0, u1 } do
 				if math.abs(eu) < L2 - 2 then
 					local a = if eu == u0 then eu - 1 else eu
-					r:span(kind .. "Wall", a, a + 1, 0, v0, v1 + 1, H, wallC, nil, true)
+					r:span(kind .. "Wall", a, a + 1, 0, vb, v1 + 1, H, wallC, nil, true)
 				end
+			end
+			if v0 > -T2 + 2 then
+				-- (Out in the floor: a back wall too.)
+				r:span(kind .. "Wall", u0 - 1, u1 + 1, 0, v0 - 1, v0, H, wallC, nil, true)
 			end
 			r:span("Skirting", u0, u1, 0.1, v1 - 0.18, v1, 0.6, "#fafafa", "Wood")
 			r:span("Cornice", u0, u1, H - 0.65, v1 - 0.25, v1, 0.35, "#fafafa")
@@ -739,6 +745,199 @@ extraRooms = function(out: { Piece }, st: any, r: any, P: any)
 			end
 			stage(out, st, "plant", u0 + 3, vc, 0)
 			stage(out, st, "plant", u1 - 3, vc, 0)
+		elseif kind == "arcade" then
+			r:span("ArcadeFloor", u0 + 1, u1 - 1, 0.1, v0 + 1, v1 - 1, 0.06, "#1a1033", "SmoothPlastic")
+			for _, e in { 0, 1 } do
+				r:span("ArcadeEdge", u0 + 1, u1 - 1, 0.17, if e == 0 then v0 + 1 else v1 - 1.3, if e == 0 then v0 + 1.3 else v1 - 1, 0.02, "#e040fb", "Neon").lamp = e == 0
+			end
+			local n = math.max(2, math.min(5, math.floor((W - 4) / 3.4)))
+			for j = 1, n do
+				stage(out, st, "arcade-machine", u0 + 2 + (j - 0.5) * (W - 4) / n, v0 + 2.5, math.pi)
+			end
+			stage(out, st, "game-console", uc, v1 - 3, 0)
+			for _, e in { -1, 1 } do
+				stage(out, st, "beanbag", uc + e * 2.5, v1 - 8, math.pi, if e < 0 then "#e53935" else "#1e88e5")
+			end
+			stage(out, st, "neon-sign", uc, v0 + 1, math.pi)
+			stage(out, st, "lava-lamp", u1 - 2.5, v1 - 2.5, 0)
+		elseif kind == "music" then
+			r:span("StageFloor", uc - 9, uc + 9, 0.1, v0 + 1, v0 + 11, 0.9, "#3e2723", "WoodPlanks", true)
+			r:span("StageEdge", uc - 9, uc + 9, 0.95, v0 + 10.8, v0 + 11, 0.06, "#ffb74d", "Neon").lamp = true
+			stage(out, st, "dj-booth", uc + 4, v0 + 6, math.pi)
+			stage(out, st, "piano", uc - 4.5, v1 - 5, 0)
+			for _, e in { -1, 1 } do
+				r:span("Speaker", uc + e * 10 - 1, uc + e * 10 + 1, 0.1, v0 + 2, v0 + 3.6, 5.5, "#212121", "SmoothPlastic", true)
+				r:pole("SpeakerCone", uc + e * 10, 3.4, v0 + 3.65, 0.1, 1.4, "#424242", "Metal").rz = 0
+				r:pole("SpeakerCone", uc + e * 10, 1.4, v0 + 3.65, 0.1, 1.0, "#424242", "Metal").rz = 0
+			end
+			stage(out, st, "armchair", uc + 5, v1 - 4, math.pi, "#455a64")
+			stage(out, st, "bar-stool", uc + 1, v1 - 4, 0, "#c8a27a")
+			stage(out, st, "plant", u0 + 2.5, v1 - 2.5, 0)
+			pendant(r, uc, v0 + 6, "#ffb74d")
+		elseif kind == "spa" then
+			r:span("SpaTiles", u0 + 1, u1 - 1, 0.1, v0 + 1, v1 - 1, 0.06, "#e0e7e9", "Marble")
+			stage(out, st, "hot-tub", uc - 3, vc - 1, 0)
+			-- Two massage beds, rolled towels, candles, bamboo in a long planter.
+			for _, e in { 0, 1 } do
+				local bu = uc + 6 + e * 3.4
+				r:span("SpaBed", bu - 1.2, bu + 1.2, 1.6, vc - 4, vc + 3, 0.6, "#fafafa", "SmoothPlastic", true)
+				r:span("SpaBedLeg", bu - 1, bu + 1, 0.1, vc - 3.6, vc + 2.6, 1.5, "#8d6e63", "Wood")
+				r:rod("Towel", bu, 2.45, vc - 3.2, 1.6, 0.5, "#80cbc4", "SmoothPlastic")
+			end
+			r:span("BambooPlanter", u0 + 2, u1 - 2, 0.1, v1 - 2.6, v1 - 1.2, 1.4, "#5d4037", "Wood", true)
+			local nb = math.floor((W - 4) / 1.3)
+			for j = 1, nb do
+				r:pole("Bamboo", u0 + 2 + (j - 0.5) * (W - 4) / nb, 1.5, v1 - 1.9, 6 + (j % 3), 0.3, "#8bc34a", "SmoothPlastic")
+			end
+			for j = 0, 2 do
+				r:pole("Candle", u0 + 3 + j * 1.2, 0.2, v0 + 2.5, 0.8 + j * 0.3, 0.35, "#fff8e1", "SmoothPlastic")
+			end
+			pendant(r, uc - 3, vc - 1, "#eceff1")
+		elseif kind == "office" then
+			r:span("OfficeFloor", u0 + 1, u1 - 1, 0.1, v0 + 1, v1 - 1, 0.06, "#8d6e63", "WoodPlanks")
+			stage(out, st, "desk", uc - 3, vc, math.pi)
+			stage(out, st, "gaming-chair", uc - 3, vc - 2.6, math.pi, "#37474f")
+			stage(out, st, "desk", uc + 4, vc, math.pi)
+			stage(out, st, "gaming-chair", uc + 4, vc - 2.6, math.pi, "#37474f")
+			stage(out, st, "bookcase", uc - 3, v1 - 1.5, 0)
+			stage(out, st, "bookcase", uc + 3, v1 - 1.5, 0)
+			stage(out, st, "armchair", u0 + 3, v0 + 3, math.pi * 0.75, "#a1887f")
+			stage(out, st, "plant", u1 - 2.5, v0 + 2.5, 0)
+			pendant(r, uc - 3, vc, "#37474f")
+			pendant(r, uc + 4, vc, "#37474f")
+		elseif kind == "gallery" then
+			r:span("GalleryFloor", u0 + 1, u1 - 1, 0.1, v0 + 1, v1 - 1, 0.06, "#eeeeee", "Marble")
+			-- Two free-standing white walls hung with art, sculptures on plinths between them, a bench.
+			for _, e in { -1, 1 } do
+				local gv = vc + e * (D / 2 - 3)
+				r:span("GalleryWall", u0 + 3, u1 - 3, 0.1, gv - 0.4, gv + 0.4, 8, "#fafafa", nil, true)
+				local na = math.max(1, math.floor((W - 6) / 7))
+				for j = 1, na do
+					local au = u0 + 3 + (j - 0.5) * (W - 6) / na
+					art(r, au, 3.4, gv - e * 0.4, -e, ART2[1 + (seed + j + i) % #ART2], ART2[1 + (seed + j + i + 2) % #ART2])
+					r:ball("ArtLight", au, 7.6, gv - e * 0.9, 0.35, "#fff8e1", "Neon")
+				end
+			end
+			for j, du in { -6, 6 } do
+				r:span("Plinth", uc + du - 1, uc + du + 1, 0.1, vc - 1, vc + 1, 3.2, "#fafafa", "Marble", true)
+				if j == 1 then
+					r:ball("Sculpture", uc + du, 4.3, vc, 2, "#c9a227", "Metal")
+				else
+					r:span("Sculpture", uc + du - 0.4, uc + du + 0.4, 3.3, vc - 0.4, vc + 0.4, 3, "#455a64", "Metal").ry = 0.6
+				end
+			end
+			r:span("GalleryBench", uc - 2.5, uc + 2.5, 1.5, vc - 0.8, vc + 0.8, 0.5, "#5d4037", "Wood", true)
+			r:span("GalleryBenchBase", uc - 2, uc + 2, 0.1, vc - 0.6, vc + 0.6, 1.4, "#263238", "Metal")
+		elseif kind == "trophy" then
+			r:span("TrophyFloor", u0 + 1, u1 - 1, 0.1, v0 + 1, v1 - 1, 0.06, "#263238", "SmoothPlastic")
+			local n = math.max(1, math.min(3, math.floor((W - 4) / 6)))
+			for j = 1, n do
+				stage(out, st, "trophy-case", u0 + 2 + (j - 0.5) * (W - 4) / n, v0 + 2, math.pi)
+			end
+			stage(out, st, "round-rug", uc, vc + 2, 0, "#b71c1c")
+			stage(out, st, "armchair", uc - 3, vc + 3, math.pi * 0.8, "#4e342e")
+			stage(out, st, "armchair", uc + 3, vc + 3, -math.pi * 0.8, "#4e342e")
+			stage(out, st, "side-table", uc, vc + 4.5, 0)
+			pendant(r, uc, vc + 2, "#c9a227")
+		elseif kind == "court" then
+			-- An indoor basketball court along its longer side: maple boards, lines, two hoops.
+			local along = W >= D -- (runs along u)
+			local len, wid = math.max(W, D) - 2, math.min(W, D) - 2
+			local function at(a: number, b: number): (number, number)
+				if along then
+					return uc + a, vc + b
+				end
+				return uc + b, vc + a
+			end
+			local function line(n: string, a0: number, a1: number, b0: number, b1: number, c: string)
+				local x0, y0 = at(a0, b0)
+				local x1, y1 = at(a1, b1)
+				r:span(n, math.min(x0, x1), math.max(x0, x1), 0.17, math.min(y0, y1), math.max(y0, y1), 0.03, c, "SmoothPlastic")
+			end
+			line("CourtFloor", -len / 2, len / 2, -wid / 2, wid / 2, "#d9a467")
+			r.out[#r.out].m = "WoodPlanks"
+			r.out[#r.out].y = 0.12
+			local L, Wd = len / 2 - 1, wid / 2 - 1
+			line("CourtLine", -L, L, -Wd, -Wd + 0.3, "#ffffff")
+			line("CourtLine", -L, L, Wd - 0.3, Wd, "#ffffff")
+			line("CourtLine", -L, -L + 0.3, -Wd, Wd, "#ffffff")
+			line("CourtLine", L - 0.3, L, -Wd, Wd, "#ffffff")
+			line("CourtLine", -0.15, 0.15, -Wd, Wd, "#ffffff")
+			for _, e in { -1, 1 } do
+				line("CourtKey", if e < 0 then -L else L - 10, if e < 0 then -L + 10 else L, -3.5, 3.5, "#c62828")
+				local hx, hy = at(e * (L - 1), 0)
+				local bx, by = at(e * (L - 2.6), 0)
+				r:pole("HoopPole", hx, 0.1, hy, 11, 0.5, "#37474f", "Metal")
+				local board = r:box("Backboard", bx, 7.2, by, if along then 0.2 else 4.6, 3, if along then 4.6 else 0.2, "#eceff1", "Glass")
+				board.t = 0.3
+				local rx, ry = at(e * (L - 3.7), 0)
+				r:pole("HoopRim", rx, 7.6, ry, 0.12, 1.9, "#ff5722", "Metal")
+				r:pole("HoopNet", rx, 6.6, ry, 1, 1.5, "#fafafa", "SmoothPlastic").t = 0.5
+			end
+			local cx, cy = at(0, 0)
+			r:pole("CentreCircle", cx, 0.15, cy, 0.04, 7, "#ffffff", "SmoothPlastic")
+			r:pole("CentreSpot", cx, 0.16, cy, 0.05, 6.4, "#d9a467", "WoodPlanks")
+			local qx, qy = at(-L + 6, Wd - 3)
+			r:ball("Basketball", qx, 0.95, qy, 1.6, "#ef6c00", "SmoothPlastic")
+			local sx, sy = at(0, Wd + 0.6)
+			r:span("CourtBench", sx - (if along then 4 else 0.7), sx + (if along then 4 else 0.7), 1.4, sy - (if along then 0.7 else 4), sy + (if along then 0.7 else 4), 0.4, "#455a64", "SmoothPlastic", true)
+			for _, e in { -1, 1 } do
+				local fx, fy = at(e * L * 0.5, 0)
+				r:span("CourtLight", fx - 3, fx + 3, H - 0.5, fy - 3, fy + 3, 0.2, "#fffde7", "Neon").lamp = e < 0
+			end
+		elseif kind == "garden" then
+			-- A garden atrium: a lawn in a timber edge, a pond with stones and lilies, a stepping-
+			-- stone path, palms and shrubs, benches, a skylight strip over it.
+			r:span("GardenEdge", u0 + 0.5, u1 - 0.5, 0.1, v0 + 0.5, v1 - 0.5, 0.5, "#6d4c41", "WoodPlanks", true)
+			r:span("Lawn", u0 + 1, u1 - 1, 0.6, v0 + 1, v1 - 1, 0.05, "#6fa35a", "SmoothPlastic")
+			local pr = math.min(W, D) * 0.18
+			local pu, pv = uc + W * 0.15, vc - D * 0.1
+			r:pole("PondRim", pu, 0.1, pv, 0.75, pr * 2 + 1.2, "#9e9e9e", "Slate")
+			r:pole("Pond", pu, 0.15, pv, 0.7, pr * 2, "#4fa3c7", "Glass").t = 0.25
+			for k = 0, 2 do
+				local a = k * 2.1 + seed % 3
+				r:pole("LilyPad", pu + math.cos(a) * pr * 0.5, 0.88, pv + math.sin(a) * pr * 0.5, 0.05, 1.4, "#4caf50", "SmoothPlastic")
+			end
+			for k = 0, 5 do
+				local a = k / 6 * math.pi * 2
+				r:ball("PondStone", pu + math.cos(a) * (pr + 0.9), 0.7, pv + math.sin(a) * (pr + 0.9), 1.1, "#bdbdbd", "Slate")
+			end
+			local steps = math.floor((D - 4) / 2.6)
+			for k = 1, steps do
+				r:pole("SteppingStone", uc - W * 0.2 + math.sin(k) * 1.2, 0.62, v0 + 2 + (k - 0.5) * (D - 4) / steps, 0.12, 1.8, "#d7ccc8", "Slate")
+			end
+			for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+				stage(out, st, "palm", uc + c[1] * (W / 2 - 4), vc + c[2] * (D / 2 - 4), 0)
+			end
+			for k = 1, 6 do
+				local su = u0 + 2.5 + M.hash(seed + i, k) * (W - 5)
+				local sv = v0 + 2.5 + M.hash(seed + i, k + 9) * (D - 5)
+				if math.abs(su - pu) > pr + 2 or math.abs(sv - pv) > pr + 2 then
+					r:ball("Shrub", su, 1.4, sv, 1.6 + (k % 3) * 0.5, if k % 2 == 0 then "#5b8c5a" else "#7cb342", "SmoothPlastic")
+				end
+			end
+			for _, e in { -1, 1 } do
+				local bu, bv = uc - W * 0.2 + e * 4, vc + D * 0.25
+				r:span("GardenBench", bu - 2.2, bu + 2.2, 1.6, bv - 0.7, bv + 0.7, 0.35, "#8d6e63", "WoodPlanks", true)
+				r:span("GardenBenchLeg", bu - 1.8, bu + 1.8, 0.6, bv - 0.5, bv + 0.5, 1, "#37474f", "Metal")
+			end
+			r:span("Skylight", u0 + 3, u1 - 3, H - 0.42, vc - 2, vc + 2, 0.12, "#e1f5fe", "Neon").lamp = true
+		elseif kind == "beds" then
+			-- A raised planting bed: shrubs round a tree, a low lamp at each end.
+			r:span("BedEdge", u0 + 1, u1 - 1, 0.1, v0 + 1, v1 - 1, 1.4, "#d7ccc8", "Concrete", true)
+			r:span("BedSoil", u0 + 1.4, u1 - 1.4, 1.5, v0 + 1.4, v1 - 1.4, 0.05, "#4e342e", "SmoothPlastic")
+			if math.min(W, D) >= 8 then
+				stage(out, st, "palm", uc, vc, 0)
+			end
+			local n = math.max(2, math.min(10, math.floor((W + D) / 6)))
+			local ru, rv = math.max(0, W / 2 - 2.6), math.max(0, D / 2 - 2.6)
+			for k = 1, n do
+				local a = k / n * math.pi * 2
+				r:ball("Shrub", uc + math.cos(a) * ru, 2.3, vc + math.sin(a) * rv, math.min(2.2, math.min(W, D) - 2.6) + (k % 2) * 0.3, if k % 2 == 0 then "#5b8c5a" else "#7cb342", "SmoothPlastic")
+			end
+			for _, e in { -1, 1 } do
+				r:ball("BedLamp", uc + e * (W / 2 - 1.6), 1.9, vc, 0.6, "#fff3c4", "Neon")
+			end
 		elseif kind == "lounge" then
 			rugAt(r, "LoungeRug2", uc - 9, uc + 9, vc - 6, vc + 6, "#cfd8dc", "#455a64")
 			stage(out, st, "corner-sofa", uc - 2, vc + 2, 0, "#b0a99f")
@@ -787,6 +986,13 @@ local function penthouseRooms(out: { Piece }, st: any, r: any)
 	stage(out, st, "armchair", u0 + 4, v0 + 5, -math.pi / 4, "#a1887f")
 	stage(out, st, "floor-lamp", u0 + 2, v0 + 9, 0, "#c9a227")
 	stage(out, st, "plant", u1 - 3, v0 + 3, 0)
+	-- A bench at the bed's foot, a TV facing the bed, a reading corner.
+	r:span("BedBench", um - 4, um + 4, 1.5, v1 - 11.6, v1 - 10.2, 0.6, "#a1887f", "SmoothPlastic", true)
+	r:span("BedBenchLeg", um - 3.6, um + 3.6, 0.1, v1 - 11.4, v1 - 10.4, 1.4, "#5d4037", "Wood")
+	stage(out, st, "tv-unit", um, v0 + 1.6, math.pi)
+	stage(out, st, "armchair", u0 + 4, v1 - 10, math.pi / 2, "#a1887f")
+	stage(out, st, "side-table", u0 + 4, v1 - 13.5, 0)
+	stage(out, st, "bookcase", u0 + 1.6, v1 - 18, math.pi / 2)
 	-- Wardrobes along the wall by the door.
 	local wv0, wv1 = v0 + 8, dg0 - 1.5
 	if wv1 - wv0 > 6 then
@@ -810,13 +1016,25 @@ local function penthouseRooms(out: { Piece }, st: any, r: any)
 	for i = -1, 1 do
 		stage(out, st, "bar-stool", im + i * 3, kv1 - 10.2, 0, "#c8a27a")
 	end
-	stage(out, st, "dining-table", im, kv0 + 9, 0)
+	-- A long table for eight on a rug, a sideboard behind it, plants at the corners.
+	r:span("DiningRug", im - 10, im + 10, 0.1, kv0 + 3, kv0 + 15, 0.06, "#d8c3a5", "SmoothPlastic")
+	r:span("DiningRugBorder", im - 9.2, im + 9.2, 0.16, kv0 + 3.8, kv0 + 14.2, 0.02, "#6d4c41", "SmoothPlastic")
+	r:span("DiningRugInner", im - 8.8, im + 8.8, 0.17, kv0 + 4.2, kv0 + 13.8, 0.02, "#d8c3a5", "SmoothPlastic")
+	for _, du in { -3.5, 3.5 } do
+		stage(out, st, "dining-table", im + du, kv0 + 9, 0)
+	end
 	for _, e in { -1, 1 } do
-		for _, du in { -2, 2 } do
+		for _, du in { -5, -2, 2, 5 } do
 			stage(out, st, "dining-chair", im + du, kv0 + 9 + e * 3, if e > 0 then math.pi else 0, "#8d6e63")
 		end
 	end
+	r:span("Sideboard", im - 5, im + 5, 0.1, kv0 + 0.8, kv0 + 2.4, 3, "#4e342e", "Wood", true)
+	r:span("SideboardTop", im - 5.1, im + 5.1, 3.1, kv0 + 0.7, kv0 + 2.5, 0.15, "#eceff1", "Marble")
+	for _, du in { -3, 0.5, 3.4 } do
+		r:pole("Vase", im + du, 3.25, kv0 + 1.6, 1 + math.abs(du) * 0.2, 0.7, "#eceff1", "SmoothPlastic")
+	end
 	stage(out, st, "plant", k1 - 3, kv0 + 3, 0)
+	stage(out, st, "plant", k0 + 3, kv0 + 3, 0)
 	-- Pendants over the island and the table.
 	for _, at in { { im - 2.5, kv1 - 7.25 }, { im + 2.5, kv1 - 7.25 }, { im, kv0 + 9 } } do
 		r:pole("PendantCord", at[1], H - 2.1, at[2], 1.8, 0.08, "#212121")
@@ -1033,7 +1251,13 @@ local function penthouseRooms(out: { Piece }, st: any, r: any)
 	for _, e in { -1, 1 } do
 		stage(out, st, "palm", e * (L2 - 3), T2 - 2.5, 0)
 	end
+	-- (The extra rooms' pieces are marked: a phone seeing a lived-in top floor from outside leaves
+	-- them out, client/HomeView.)
+	local first = #out + 1
 	extraRooms(out, st, r, P)
+	for n = first, #out do
+		out[n].extra = true
+	end
 end
 
 function HomeRooms.inside(st: any): { Piece }

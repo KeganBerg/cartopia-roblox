@@ -207,22 +207,64 @@ local NARROW = {
 	{ i = "floor-lamp", x = 1.5, z = 11, r = 0, c = 1 },
 	{ i = "rug", x = -7, z = 7, r = 1, c = 10 },
 }
+-- (Every set has a TV on the wall the sofa faces, the rug between them; dearer homes start
+-- fuller: a table by the window, a plant, a coffee table, and on the top floors a dining set and
+-- an armchair.)
+local function with(base: { Placed }, more: { Placed }): { Placed }
+	local out = table.clone(base)
+	for _, p in more do
+		table.insert(out, p)
+	end
+	return out
+end
+local LOFT = with(Homes.STARTER, {
+	{ i = "tv-unit", x = -12.5, z = 7, r = 3, c = 1 },
+	{ i = "plant", x = 12, z = 3, r = 0, c = 1 },
+})
+local NARROW_TV = with(NARROW, {
+	{ i = "tv-unit", x = -10.5, z = 7, r = 3, c = 1 },
+	{ i = "coffee-table", x = -5.5, z = 7, r = 1, c = 1 },
+	{ i = "plant", x = 10, z = 3, r = 0, c = 1 },
+})
+local APARTMENT = with(Homes.STARTER, {
+	{ i = "tv-unit", x = -12.5, z = 7, r = 3, c = 1 },
+	{ i = "coffee-table", x = -6.5, z = 7, r = 1, c = 1 },
+	{ i = "desk", x = 13, z = 2.5, r = 2, c = 1 },
+	{ i = "plant", x = 18.5, z = 3, r = 0, c = 1 },
+})
+local TOP = with(APARTMENT, {
+	{ i = "side-table", x = 2, z = 4, r = 0, c = 1 },
+	{ i = "dining-table", x = -14, z = 14, r = 0, c = 1 },
+	{ i = "dining-chair", x = -19, z = 14, r = 1, c = 4 },
+	{ i = "dining-chair", x = -9, z = 14, r = 3, c = 4 },
+})
 Homes.STARTERS = {
-	cafe = NARROW,
-	market = NARROW,
-	neon = NARROW,
+	loft = LOFT,
+	cafe = NARROW_TV,
+	market = NARROW_TV,
+	neon = NARROW_TV,
+	apartment = APARTMENT,
 	duplex = {
 		{ i = "double-bed", x = 4.5, z = 12, r = 0, c = 11 },
 		{ i = "sofa", x = -6, z = 6, r = 1, c = 2 },
 		{ i = "floor-lamp", x = -2.5, z = 10, r = 0, c = 1 },
 		{ i = "rug", x = -11, z = 7, r = 1, c = 10 },
+		{ i = "tv-unit", x = -13.5, z = 7, r = 3, c = 1 },
+		{ i = "plant", x = 8, z = 2, r = 0, c = 1 },
+		{ i = "coffee-table", x = -10, z = 6, r = 1, c = 1 },
 	},
 	townhouse = {
 		{ i = "double-bed", x = 5.5, z = 12, r = 0, c = 11 },
 		{ i = "sofa", x = -5, z = 7, r = 1, c = 2 },
 		{ i = "floor-lamp", x = -1, z = 11, r = 0, c = 1 },
 		{ i = "rug", x = -10, z = 7, r = 1, c = 10 },
+		{ i = "tv-unit", x = -14.5, z = 7, r = 3, c = 1 },
+		{ i = "plant", x = 8.5, z = 2, r = 0, c = 1 },
+		{ i = "coffee-table", x = -9, z = 7, r = 1, c = 1 },
 	},
+	penthouse = TOP,
+	villa = TOP,
+	crown = TOP,
 } :: { [string]: { Placed } }
 
 -- A tier's starter set and where it stands.

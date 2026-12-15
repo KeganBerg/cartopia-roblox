@@ -122,8 +122,15 @@ return function(test)
 		for _, tier in Homes.ORDER do
 			for _, e in HomeTowers.flats(towers, tier) do
 				local plan = HomeTowers.plan(e.flat, HomeTowers.storey(e.f))
-				local kept, away = Homes.fitAll(plan, Homes.STARTER)
-				assert(away == 0 and #kept == #Homes.STARTER, `starter doesn't fit {e.flat.id}`)
+				local set = Homes.starterFor(tier)
+				local kept, away = Homes.fitAll(plan, set)
+				assert(away == 0 and #kept == #set, `starter doesn't fit {e.flat.id}`)
+				-- (A TV in every set, on the wall the sofa faces.)
+				local tv = false
+				for _, p in set do
+					tv = tv or p.i == "tv-unit"
+				end
+				assert(tv, `{tier} starter has no TV`)
 			end
 		end
 	end)
@@ -161,7 +168,7 @@ return function(test)
 		assert(paid and paid.coins == 2000, "loft rent")
 		Homes.rent(s, "loft", 0)
 		assert(Homes.live(s, 10) == "loft" and Homes.live(s, Homes.RENT_SECONDS + 1) == nil, "rent runs 7 days")
-		assert(s.items["double-bed"] == 1 and #s.layouts.loft == #Homes.STARTER, "starter set")
+		assert(s.items["double-bed"] == 1 and #s.layouts.loft == #Homes.starterFor("loft"), "starter set")
 		-- Rent ahead at most RENT_AHEAD weeks.
 		for _ = 2, Homes.RENT_AHEAD do
 			assert(Homes.rentCost(s, "loft", rich, 0), "rent ahead")
@@ -224,8 +231,9 @@ return function(test)
 			end
 		end
 		assert(worstShell < 700, `a storey's shell is {worstShell} parts`)
-		-- (The biggest top floors carry up to 7 extra furnished rooms: shared/HomeTowers.penthouse.)
-		assert(worstFull < 2000, `a storey's inside is {worstFull} parts`)
+		-- (The biggest top floors are furnished wall to wall: shared/HomeTowers' fill. Phones seeing
+		-- one from outside leave the extra rooms out: client/HomeView.)
+		assert(worstFull < 4000, `a storey's inside is {worstFull} parts`)
 		-- A lived-in flat (dressed walls, kitchenette, curtains, pictures) before its furniture.
 		assert(worstFlat < 260, `a lived-in flat is {worstFlat} parts`)
 		print("homes budgets", worstShell, worstFull, worstFlat)
@@ -283,7 +291,7 @@ return function(test)
 			-- The starter set fits; the drawn flat stays inside its building's room.
 			local plan = HomeTowers.plan(e.flat, nil)
 			local kept, away = Homes.fitAll(plan, Homes.starterFor(e.tier))
-			assert(away == 0 and #kept == #Homes.STARTER, `starter doesn't fit {e.id}`)
+			assert(away == 0 and #kept == #Homes.starterFor(e.tier), `starter doesn't fit {e.id}`)
 		end
 		for _, tier in Homes.ORDER do
 			if Homes.TIERS[tier].street then

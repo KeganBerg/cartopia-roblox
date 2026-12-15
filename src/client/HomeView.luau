@@ -311,6 +311,16 @@ local function flatLit(o: Open, f: any, flat: any): Model
 	local list = HomeRooms.flat(st, flat, true)
 	if Homes.TOP[flat.tier] then
 		list = HomeRooms.inside(st)
+		-- (Seen from outside on a phone: the main rooms only, not the big floors' extra ones.)
+		if Detail.low() then
+			local kept = {}
+			for _, p in list do
+				if not p.extra then
+					table.insert(kept, p)
+				end
+			end
+			list = kept
+		end
 	end
 	local r = residents[flat.id]
 	if r then

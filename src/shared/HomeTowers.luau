@@ -178,6 +178,7 @@ local function key(n: number): number
 	return math.floor(n * 1000 + 0.5) / 1000
 end
 
+local fill: (st: any, P: any) -> { any }
 local cache: { [any]: Storey } = setmetatable({}, { __mode = "k" }) :: any
 
 -- How a home storey is laid out (nil for a storey that isn't homes).
@@ -281,6 +282,193 @@ function HomeTowers.suite(st: Storey): { number }
 	return { -10, 10, -16, -4 }
 end
 
+-- ---- Filling a top floor -------------------------------------------------------------------------
+
+-- The kinds of extra room, in the order a floor is furnished with them (one of each first, then
+-- round again), and the least room each needs across (u) and deep (v).
+HomeTowers.ROOM_KINDS = {
+	{ "guest", 26, 24 },
+	{ "cinema", 24, 24 },
+	{ "dining", 24, 16 },
+	{ "gym", 20, 16 },
+	{ "wine", 22, 18 },
+	{ "arcade", 18, 14 },
+	{ "library", 22, 20 },
+	{ "music", 20, 16 },
+	{ "spa", 20, 18 },
+	{ "office", 18, 14 },
+	{ "gallery", 20, 14 },
+	{ "lounge", 20, 16 },
+	{ "trophy", 16, 14 },
+}
+local ROOM_MAX_U, ROOM_MAX_V = 32, 26
+local WALK = 3 -- the walkway kept round every room
+local G = 2 -- the grid the free space is measured on
+
+local fills: { [any]: any } = setmetatable({}, { __mode = "k" }) :: any
+
+function fill(st: any, P: any): { any }
+	local hit = fills[st]
+	if hit then
+		return hit
+	end
+	local L2, T2 = st.L / 2, st.T / 2
+	local nu = math.floor((st.L - 2) / G)
+	local nv = math.floor((st.T - 2) / G)
+	local ua, va = -L2 + 1, -T2 + 1
+	local busy: { { boolean } } = {}
+	for i = 1, nu do
+		busy[i] = table.create(nv, false)
+	end
+	local function mark(u0: number, u1: number, v0: number, v1: number)
+		local i0 = math.max(1, math.floor((u0 - ua) / G) + 1)
+		local i1 = math.min(nu, math.ceil((u1 - ua) / G))
+		local j0 = math.max(1, math.floor((v0 - va) / G) + 1)
+		local j1 = math.min(nv, math.ceil((v1 - va) / G))
+		for i = i0, i1 do
+			local col = busy[i]
+			for j = j0, j1 do
+				col[j] = true
+			end
+		end
+	end
+	-- What's already there, a walkway wide round it.
+	local W = WALK
+	mark(-21, 21, -21, 21) -- the lift core and the suite, whichever way the floor turns
+	mark(P.bed[1] - W, P.bed[2] + 1.5 + W, P.bed[3] - W, P.bed[4] + 1.5 + W)
+	mark(P.kitchen[1] - W, P.kitchen[2] + W, P.kitchen[3] - W, P.kitchen[4] + 8 + W)
+	mark(P.media[1] - W, P.media[2] + W, P.media[3] - 1 - W, P.media[3] + 2.5)
+	local big = P.lounge or P.pool or P.garage
+	if big then
+		mark(big[1] - W, big[2] + W, big[3], big[4] + W)
+	end
+	if P.den then
+		mark(P.den[1] - W, P.den[2] + W, P.den[3] - W, P.den[4] + W)
+		mark(P.study[1] - W, P.study[2] + W, P.study[3] - W, P.study[4] + W)
+	end
+	if P.car then
+		mark(P.car[1] - 7 - W, P.car[1] + 7 + W, P.car[2] - 10 - W, P.car[2] + 10 + W)
+		mark(P.piano[1] - 5 - W, P.piano[1] + 5 + W, P.piano[2] - 5 - W, P.piano[2] + 5 + W)
+	end
+	for _, e in { -1, 1 } do
+		mark(e * (L2 - 3) - 3, e * (L2 - 3) + 3, T2 - 6, T2)
+	end
+	-- The starter set's spot by the terrace glass (shared/Homes.STARTER), and the way to it.
+	mark(-20, 20, T2 - 22, T2)
+	-- Largest free rectangle, again and again (the histogram way, a column of the grid at a time).
+	local out = {}
+	local k = 0
+	local seed = st.f.seed
+	local shift = seed % #HomeTowers.ROOM_KINDS
+	local heights = table.create(nv, 0)
+	local bigs = 0
+	for _ = 1, 90 do
+		for j = 1, nv do
+			heights[j] = 0
+		end
+		local best, bi, bj0, bj1, bw = 0, 0, 0, 0, 0
+		for i = 1, nu do
+			local col = busy[i]
+			for j = 1, nv do
+				heights[j] = if col[j] then 0 else heights[j] + 1
+			end
+			-- (heights[j]: free cells running back from column i along u; the widest span of
+			-- rows j0..j1 all at least h gives a rectangle h by (j1 - j0 + 1).)
+			local stack: { number } = {}
+			for j = 1, nv + 1 do
+				local h = if j <= nv then heights[j] else 0
+				while #stack > 0 and heights[stack[#stack]] >= h do
+					local top = table.remove(stack) :: number
+					local th = heights[top]
+					local j0 = if #stack > 0 then stack[#stack] + 1 else 1
+					local wcells = j - j0
+					local area = math.min(th * G, 60 + 2 * W) * math.min(wcells * G, 48 + 2 * W)
+					if th > 0 and area > best then
+						best, bi, bj0, bj1, bw = area, i, j0, j - 1, th
+					end
+				end
+				if j <= nv then
+					table.insert(stack, j)
+				end
+			end
+		end
+		if best == 0 then
+			break
+		end
+		-- The rectangle: cells (bi - bw + 1 .. bi) along u, bj0 .. bj1 along v; a room inside it
+		-- (its walkway round it), at most ROOM_MAX, set against the end nearest the floor's edge.
+		local u0 = ua + (bi - bw) * G
+		local u1 = ua + bi * G
+		local v0 = va + (bj0 - 1) * G
+		local v1 = va + bj1 * G
+		local ru0, ru1, rv0, rv1 = u0 + W, u1 - W, v0 + W, v1 - W
+		-- (Against the glass when the gap reaches it: no walkway needed there.)
+		if u0 <= -L2 + 1.5 then
+			ru0 = u0
+		end
+		if u1 >= L2 - 1.5 then
+			ru1 = u1
+		end
+		if v0 <= -T2 + 1.5 then
+			rv0 = v0
+		end
+		-- (A big gap takes a big room that costs few parts: an indoor sports court or a garden
+		-- atrium; and once a floor has its fill of furnished rooms, the rest are gardens.)
+		local bigKind = nil
+		local maxU, maxV = ROOM_MAX_U, ROOM_MAX_V
+		if ru1 - ru0 >= 44 and rv1 - rv0 >= 30 and bigs < 3 then
+			bigKind = if bigs == 0 then "court" else "garden"
+			maxU, maxV = 60, 48
+		elseif #out - bigs >= 14 then
+			bigKind = "garden"
+			maxU, maxV = 60, 48
+		end
+		if ru1 - ru0 > maxU then
+			if math.abs(ru0) > math.abs(ru1) then
+				ru1 = ru0 + maxU
+			else
+				ru0 = ru1 - maxU
+			end
+		end
+		if rv1 - rv0 > maxV then
+			if math.abs(rv0) > math.abs(rv1) then
+				rv1 = rv0 + maxV
+			else
+				rv0 = rv1 - maxV
+			end
+		end
+		local kind = nil
+		if bigKind and ru1 - ru0 >= 14 and rv1 - rv0 >= 12 then
+			-- (A smaller leftover gap past the floor's fill: a planted bed, cheaper still.)
+			kind = if bigKind == "garden" and #out - bigs >= 14 and math.min(ru1 - ru0, rv1 - rv0) < 30 then "beds" else bigKind
+			bigs += 1
+		end
+		for n = 0, #HomeTowers.ROOM_KINDS - 1 do
+			local c = HomeTowers.ROOM_KINDS[1 + (k + shift + n) % #HomeTowers.ROOM_KINDS]
+			if kind then
+				break
+			end
+			if ru1 - ru0 >= c[2] and rv1 - rv0 >= c[3] then
+				kind = c[1]
+				k += n + 1
+				break
+			end
+		end
+		if kind then
+			table.insert(out, { kind, ru0, ru1, rv0, rv1 })
+			mark(ru0 - W, ru1 + W, rv0 - W, rv1 + W)
+		elseif ru1 - ru0 >= 5 and rv1 - rv0 >= 5 then
+			-- (Too small for any room: a planted bed, so no corner stands bare.)
+			table.insert(out, { "beds", ru0, ru1, rv0, rv1 })
+			mark(ru0 - W, ru1 + W, rv0 - W, rv1 + W)
+		else
+			mark(u0, u1, v0, v1)
+		end
+	end
+	fills[st] = out
+	return out
+end
+
 -- The penthouse's rooms, in the storey's row frame (u along L, v across T; terrace glass at
 -- v = +T / 2, back glass at -T / 2), clear of the lift core and the suite (both inside |u| < 17,
 -- |v| < 17 whichever way the floor turns): a walled master bedroom at the -u end of the back
@@ -321,65 +509,11 @@ function HomeTowers.penthouse(st: Storey): any
 			P.piano = { -cu, T2 - 13 }
 		end
 	end
-	-- More furnished rooms where a big floor has the room (shared/HomeRooms draws each kind):
-	-- { kind, u0, u1, v0, v1 }. The wings past the bedroom and the kitchen, a back band (guest
-	-- bedroom, cinema, library, wine lounge) and a front band (gym, lounges, dining); on very deep
-	-- floors a band between the back rooms and the lift.
-	local extra = {}
-	local function add(kind: string, u0: number, u1: number, v0: number, v1: number)
-		table.insert(extra, { kind, u0, u1, v0, v1 })
-	end
-	local w0, w1 = 66, L2 - 1.5
-	if w1 - w0 >= 26 then
-		local n = math.min(2, math.max(1, math.floor((w1 - w0) / 28)))
-		local sw = math.min(40, (w1 - w0) / n)
-		local back = { [-1] = { "guest", "library" }, [1] = { "cinema", "wine" } }
-		local front = { [-1] = { "gym", "lounge" }, [1] = { "dining", "lounge" } }
-		for _, e in { -1, 1 } do
-			for i = 1, n do
-				local a, b = w0 + (i - 1) * sw + (if i > 1 then 2 else 0), w0 + i * sw
-				local u0, u1 = if e < 0 then -b else a, if e < 0 then -a else b
-				if v1 - v0 >= 24 then
-					add(back[e][i], u0, u1, v0, v1)
-				end
-				local f0 = v1 + 4
-				local f1 = math.min(T2 - 5, f0 + 36)
-				if f1 - f0 >= 18 then
-					add(front[e][i], u0, u1, f0, f1)
-				end
-			end
-		end
-	end
-	local m0, m1 = v1 + 3, -20
-	if m1 - m0 >= 13 then
-		add("dining", 24, math.min(L2 - 2, 60), m0, math.min(m1, m0 + 22))
-		add("lounge", -math.min(L2 - 2, 60), -24, m0, math.min(m1, m0 + 22))
-	end
-	-- Between the bedroom and the kitchen at the back, behind the lift and the suite.
-	if v1 - v0 >= 24 and v1 <= -18 then
-		add(if w1 - w0 >= 26 then "library" else "cinema", -20, 20, v0, v1)
-	end
-	-- Very deep floors: a gym and a wine lounge out in front, either side of the middle, still
-	-- leaving the strip by the terrace glass free (the starter set goes there).
-	local t0 = math.max(top, if P.lounge or P.pool or P.garage then 37 else 21) + 3
-	local half = if P.car then P.car[1] - 9 else math.min(L2 - 6, 40)
-	if T2 - 4 - t0 >= 30 and half - 14 >= 22 then
-		add("gym", -half, -14, t0, t0 + 18)
-		add("wine", 14, half, t0, t0 + 18)
-	end
-	-- (One of each kind at most, and the 7 most wanted, so a huge floor stays within its parts.)
-	local WANT = { guest = 1, cinema = 2, gym = 3, dining = 4, wine = 5, lounge = 6, library = 7 }
-	table.sort(extra, function(a, b)
-		return WANT[a[1]] < WANT[b[1]]
-	end)
-	local kept, seen = {}, {}
-	for _, x in extra do
-		if not seen[x[1]] and #kept < 7 then
-			seen[x[1]] = true
-			table.insert(kept, x)
-		end
-	end
-	P.extra = kept
+	-- The rest of the floor is furnished too, so none of it stands empty: rooms of every kind
+	-- (shared/HomeRooms draws each) packed into the space left, largest gap first, with a
+	-- walkway round each. Only the spot by the terrace glass where a new home's starter set
+	-- stands is kept clear.
+	P.extra = fill(st, P)
 	return P
 end
 
