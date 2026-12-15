@@ -51,6 +51,8 @@ export type Shape = {
 	brick: boolean?, -- a bare brick feature wall (old buildings over shops)
 	island: { number }?, -- a kitchen island: x0, x1, z0, z1 (stools on its z0 side)
 	wardrobe: { number }?, -- a built-in wardrobe wall on the back wall: x0, x1 (2.2 deep)
+	stairs: Rect?, -- the stairs up to the built-in storeys over it (duplex, townhouse)
+	style: string?, -- the over-shop flats' own looks (shared/HomeRooms.STYLES)
 }
 
 local SHAPES: { [string]: Shape } = {
@@ -63,6 +65,64 @@ local SHAPES: { [string]: Shape } = {
 		slide = { -2, 2 },
 		kitchen = { -1.4, 4.6 },
 		brick = true,
+	},
+	-- The flats over shops (shared/HomeStreet): no corridor behind, so the "front door" in the
+	-- back wall is the door to the stairs down to the street.
+	cafe = {
+		w = Homes.TIERS.cafe.w,
+		d = Homes.TIERS.cafe.d,
+		door = { 6, 10 },
+		bath = { x0 = -12, x1 = -6, z0 = 16, z1 = 22 },
+		balcony = { -4, 4, 2.5 },
+		slide = { -2, 2 },
+		kitchen = { -5, 3 },
+		style = "cafe",
+	},
+	market = {
+		w = Homes.TIERS.market.w,
+		d = Homes.TIERS.market.d,
+		door = { 6, 10 },
+		bath = { x0 = -12, x1 = -6, z0 = 18, z1 = 24 },
+		balcony = { -5, 5, 2.5 },
+		slide = { -2, 2 },
+		kitchen = { -5, 4 },
+		island = { -3.5, 2.5, 15, 17.5 },
+		brick = true,
+		style = "market",
+	},
+	neon = {
+		w = Homes.TIERS.neon.w,
+		d = Homes.TIERS.neon.d,
+		door = { 6, 10 },
+		bath = { x0 = -12, x1 = -6, z0 = 16, z1 = 22 },
+		balcony = { -4, 4, 2.5 },
+		slide = { -2, 2 },
+		kitchen = { -5, 3 },
+		style = "neon",
+	},
+	duplex = {
+		w = Homes.TIERS.duplex.w,
+		d = Homes.TIERS.duplex.d,
+		door = { 3, 7 },
+		bath = { x0 = -15, x1 = -9, z0 = 18, z1 = 24 },
+		balcony = { -5, 5, 2.5 },
+		slide = { -2, 2 },
+		kitchen = { -8, 2 },
+		island = { -6, 0, 15, 17.5 },
+		stairs = { x0 = 10.5, x1 = 15, z0 = 4, z1 = 23 },
+		style = "duplex",
+	},
+	townhouse = {
+		w = Homes.TIERS.townhouse.w,
+		d = Homes.TIERS.townhouse.d,
+		door = { 4, 8 },
+		bath = { x0 = -16, x1 = -10, z0 = 18, z1 = 24 },
+		balcony = { -5, 5, 2.5 },
+		slide = { -2, 2 },
+		kitchen = { -9, 2 },
+		stairs = { x0 = 11.5, x1 = 16, z0 = 4, z1 = 23 },
+		brick = true,
+		style = "townhouse",
 	},
 	apartment = {
 		w = Homes.TIERS.apartment.w,
@@ -317,6 +377,10 @@ function HomeTowers.plan(flat: Flat, st: Storey?): any
 	end
 	if s.wardrobe then
 		table.insert(blocked, { x0 = s.wardrobe[1], x1 = s.wardrobe[2], z0 = s.d - 3.5, z1 = s.d })
+	end
+	if s.stairs then
+		local q = s.stairs
+		table.insert(blocked, { x0 = q.x0 - 1, x1 = q.x1, z0 = q.z0 - 2, z1 = q.z1 })
 	end
 	table.insert(blocked, { x0 = -s.w / 2, x1 = -s.w / 2 + 2.9, z0 = 0, z1 = 1.1 })
 	table.insert(blocked, { x0 = s.w / 2 - 2.9, x1 = s.w / 2, z0 = 0, z1 = 1.1 })

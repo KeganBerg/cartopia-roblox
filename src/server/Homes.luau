@@ -18,6 +18,7 @@ local HttpService = game:GetService("HttpService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Homes = require(Shared:WaitForChild("Homes")) :: any
 local HomeTowers = require(Shared:WaitForChild("HomeTowers")) :: any
+local HomeStreet = require(Shared:WaitForChild("HomeStreet")) :: any
 
 local HomesServer = {}
 HomesServer.__index = HomesServer
@@ -119,44 +120,72 @@ end
 -- A free flat of their tier: their last one, else one in the same tower, else the first free.
 -- Which flat of a tier they'd get in this server, without taking it: the one they're in, their
 -- last flat of the tier if free, another free one in that tower, else the first free one.
+-- Every flat of a tier, as { id, key (its tower's, nil over a shop) }: the towers' first, then the
+-- flats over shops (shared/HomeStreet).
+function HomesServer.candidates(self: any, tier: string): { { id: string, key: number? } }
+	local out = {}
+	for _, e in HomeTowers.flats(self:list(), tier) do
+		table.insert(out, { id = e.flat.id, key = e.tower.key })
+	end
+	for _, e in HomeStreet.flats(tier) do
+		table.insert(out, { id = e.id })
+	end
+	return out
+end
+
+-- A flat id's tier (tower or street), or nil.
+local function tierOf(self: any, id: string): string?
+	local e = HomeStreet.find(id)
+	if e then
+		return e.tier
+	end
+	local _, f = HomeTowers.find(self:list(), id)
+	return f and f.homes or nil
+end
+
+-- Which flat of a tier they'd get in this server, without taking it: the one they're in, their
+-- last flat of the tier if free, another free one in that tower, else the first free one.
 function HomesServer.choose(self: any, userId: number, tier: string): string?
 	local s = self.states[userId]
 	local cur = self.flatOf[userId]
-	if cur and string.find(cur, ":", 1, true) then
-		local _, f, flat = HomeTowers.find(self:list(), cur)
-		if flat and f and f.homes == tier then
-			return cur
-		end
+	if cur and tierOf(self, cur) == tier then
+		return cur
 	end
-	local list = HomeTowers.flats(self:list(), tier)
+	local list = self:candidates(tier)
 	local pref = s and s.pref[tier]
 	if pref and not self.taken[pref] then
 		for _, e in list do
-			if e.flat.id == pref then
+			if e.id == pref then
 				return pref
 			end
 		end
 	end
 	if pref then
-		local key = string.match(pref, "^(%-?%d+):")
-		for _, e in list do
-			if tostring(e.tower.key) == key and not self.taken[e.flat.id] then
-				return e.flat.id
+		local key = tonumber(string.match(pref, "^(%-?%d+):") or "")
+		if key then
+			for _, e in list do
+				if e.key == key and not self.taken[e.id] then
+					return e.id
+				end
 			end
 		end
 	end
 	for _, e in list do
-		if not self.taken[e.flat.id] then
-			return e.flat.id
+		if not self.taken[e.id] then
+			return e.id
 		end
 	end
 	return nil
 end
 
--- What area a flat id's tower is in (shared/Homes.AREAS), for its price.
+-- What area a flat id is in (shared/Homes.AREAS), for its price.
 function HomesServer.areaOf(self: any, id: string?): string?
 	if not id then
 		return nil
+	end
+	local e = HomeStreet.find(id)
+	if e then
+		return e.area
 	end
 	local t = HomeTowers.find(self:list(), id)
 	return t and t.area or nil
@@ -323,6 +352,10 @@ function HomesServer.plan(self: any, userId: number): any
 	if not id then
 		return nil
 	end
+	local e = HomeStreet.find(id)
+	if e then
+		return HomeTowers.plan(e.flat, nil)
+	end
 	local _, f, flat = HomeTowers.find(self:list(), id)
 	if not flat then
 		return nil
@@ -371,19 +404,34 @@ function HomesServer.handle(self: any, player: Player, op: any, a: any, b: any):
 		end
 		Homes.buy(s, a)
 		changed = true
-	elseif op == "here" and type(a) == "string" and Homes.TIERS[a] and type(b) == "number" then
-		-- From a buy ring at a home tower's door (client/HomeRings): their flat of this tier goes in
-		-- that tower if one's free (and moves there now if they live in this tier somewhere else).
+	elseif op == "here" and type(a) == "string" and Homes.TIERS[a] and (type(b) == "number" or type(b) == "string") then
+		-- From a buy ring (client/HomeRings): at a home tower's door their flat of this tier goes in
+		-- that tower if one's free; over a shop (b: that flat's id) it's that very flat. Either way
+		-- they move there now if they live in this tier somewhere else.
 		local cur = self.flatOf[userId]
 		local pick: string? = nil
-		for _, e in HomeTowers.flats(self:list(), a) do
-			if e.tower.key == b then
-				if e.flat.id == cur then
-					return self:view(userId), nil
-				end
-				if not self.taken[e.flat.id] then
-					pick = e.flat.id
-					break
+		if type(b) == "string" then
+			local e = HomeStreet.find(b)
+			if not e or e.tier ~= a then
+				return nil, "unknown"
+			end
+			if b == cur then
+				return self:view(userId), nil
+			end
+			if self.taken[b] then
+				return nil, "Someone in this server lives here: try another"
+			end
+			pick = b
+		else
+			for _, e in HomeTowers.flats(self:list(), a) do
+				if e.tower.key == b then
+					if e.flat.id == cur then
+						return self:view(userId), nil
+					end
+					if not self.taken[e.flat.id] then
+						pick = e.flat.id
+						break
+					end
 				end
 			end
 		end

@@ -23,6 +23,7 @@ local function shared(name: string): any
 end
 local HomeTowers = shared("HomeTowers")
 local HomeFurniture = shared("HomeFurniture")
+local Homes = shared("Homes")
 local Interiors = shared("Interiors")
 local M = Interiors.make
 
@@ -242,6 +243,15 @@ local PAINTS = { "#ece4d6", "#dfe6df", "#e4dde6", "#efe2cf", "#dce4ec", "#e9dcd6
 local FEATURES = { "#7d8f7a", "#5f7489", "#a0796a", "#b89a5e", "#56636e", "#8a6f86" }
 local CURTAINS = { "#d9cbb4", "#9fb3c8", "#b7a2a0", "#c8c2a6", "#8e9aa5" }
 local CABINETS = { "#f4f1ec", "#5c6b73", "#c8a27a", "#2f3b45" }
+-- The over-shop flats' own looks (shared/HomeTowers.SHAPES .style, shared/HomeStreet).
+local STYLES: { [string]: { paints: { string }, features: { string }, floor: { string }, cabinets: { string } } } = {
+	cafe = { paints = { "#f1e3cf", "#ece0cb", "#efe6d8" }, features = { "#8a9a5b", "#c06c4c", "#6f8f8a" }, floor = { "#c49a6c", "WoodPlanks" }, cabinets = { "#8a9a5b", "#f4f1ec", "#6f8f8a" } },
+	market = { paints = { "#e9e4dc", "#dcd6cc" }, features = { "#9c5a43" }, floor = { "#8f9497", "Concrete" }, cabinets = { "#2f3b45", "#5c6b73" } },
+	neon = { paints = { "#2b2d42", "#262a3f", "#2d2438" }, features = { "#3d2a5c", "#1d3b4f", "#4a1f3d" }, floor = { "#3e3a45", "WoodPlanks" }, cabinets = { "#1c1f26", "#2f3b45" } },
+	duplex = { paints = { "#f4efe8", "#efe8f0", "#eef0ea" }, features = { "#c9a3a0", "#b8c4b0", "#a9b8c9" }, floor = { "#e6dfd3", "Marble" }, cabinets = { "#f4f1ec", "#2f3b45" } },
+	townhouse = { paints = { "#e9dfcc", "#e3d9c4" }, features = { "#4e5d4a", "#5c3d34", "#3f4f5f" }, floor = { "#7a5232", "WoodPlanks" }, cabinets = { "#4e5d4a", "#5c3d34" } },
+}
+HomeRooms.STYLES = STYLES
 local ART = { { "#e76f51", "#f4a261", "#2a9d8f" }, { "#264653", "#e9c46a", "#f4f1de" }, { "#8ecae6", "#219ebc", "#ffb703" }, { "#d4a5a5", "#9a8c98", "#4a4e69" } }
 
 -- A run of wall from a to b (along x on the back wall, along z on a side wall).
@@ -350,8 +360,10 @@ local function kitchenette(k: any, x0: number, x1: number, d: number, cab: strin
 end
 
 local function dress(k: any, shape: any, w: number, d: number)
-	local paint = PAINTS[1 + math.floor(k:r(21) * #PAINTS)]
-	local feature = FEATURES[1 + math.floor(k:r(22) * #FEATURES)]
+	local look = shape.style and STYLES[shape.style]
+	local paints, features = if look then look.paints else PAINTS, if look then look.features else FEATURES
+	local paint = paints[1 + math.floor(k:r(21) * #paints)]
+	local feature = features[1 + math.floor(k:r(22) * #features)]
 	local x0, x1 = shape.door[1] - 0.3, shape.door[2] + 0.3
 	local b = shape.bath
 	local kit0, kit1 = shape.kitchen[1], shape.kitchen[2]
@@ -404,7 +416,8 @@ local function dress(k: any, shape: any, w: number, d: number)
 	frame(k, "right", d * 0.45, 9.95, 3.6, ART[1 + math.floor(k:r(24) * #ART)])
 	frame(k, "left", math.min(d * 0.35, (if b then b.z0 else d) - 3), 9.85, 3.0, ART[1 + math.floor(k:r(25) * #ART)])
 	-- The kitchenette along the back wall.
-	local cab = CABINETS[1 + math.floor(k:r(26) * #CABINETS)]
+	local cabs = if look then look.cabinets else CABINETS
+	local cab = cabs[1 + math.floor(k:r(26) * #cabs)]
 	kitchenette(k, kit0, kit1, d, cab, kit1 - kit0 >= 6)
 	-- An island with two stools in front of it (City Apartments).
 	local isl = shape.island
@@ -916,6 +929,231 @@ end
 
 -- One flat's room. lit: someone's home (lights on, the room finished); otherwise only its floor and
 -- dim walls, for flats nobody is in.
+-- ---- Over the shops (shared/HomeStreet) ----------------------------------------------------------
+
+local STOREY = HomeTowers.STOREY -- (the shops' buildings' storeys are the towers' too: 14)
+
+-- Pieces added to `out` since `from`, lifted dy (a kit draws from its floor at y 0).
+local function lift(out: { Piece }, from: number, dy: number)
+	for i = from + 1, #out do
+		out[i].y += dy
+	end
+end
+
+-- A built-in piece of furniture (shared/HomeFurniture) at (x, z) in a flat's frame, turned r
+-- quarter turns, dy up.
+local function builtIn(out: { Piece }, id: string, x: number, z: number, r: number, dy: number, colour: string?)
+	local it = Homes.item(id)
+	if not it then
+		return
+	end
+	local from = #out
+	local k = kit(out, x, z, r * HALF_PI, 1)
+	HomeFurniture.draw(k, it, if it.tint then (colour or Homes.PAINT[11]) else nil)
+	lift(out, from, dy)
+end
+
+-- One flight of stairs in a rect: steps from y0 up a storey, rising towards +z (up = 1) or -z
+-- (up = -1), a stringer wall on the x0 side, a handrail on posts and an invisible ramp to walk on.
+local function flight(k: any, q: any, y0: number, up: number, tread: string, stringer: string)
+	local n = 14
+	local run = (q.z1 - q.z0) / n
+	local rise = STOREY / n
+	for i = 1, n do
+		local z0 = if up > 0 then q.z0 + (i - 1) * run else q.z1 - i * run
+		k:span("Step", q.x0 + 0.4, q.x1, y0 + (i - 1) * rise, z0, z0 + run, rise, tread, "WoodPlanks")
+		k:span("StepNose", q.x0 + 0.4, q.x1, y0 + i * rise - 0.08, if up > 0 then z0 - 0.06 else z0 + run - 0.04, if up > 0 then z0 + 0.04 else z0 + run + 0.06, 0.1, "#3e2723", "Wood")
+	end
+	-- (The stringer: a thin wall under the steps' open side, stepped like them.)
+	for i = 1, n, 2 do
+		local z0 = if up > 0 then q.z0 + (i - 1) * run else q.z1 - (i + 1) * run
+		k:span("Stringer", q.x0, q.x0 + 0.4, y0, z0, z0 + run * 2, (i + 1) * rise, stringer, "SmoothPlastic")
+	end
+	-- Handrail: posts at the open side and a rail along their tops.
+	for i = 0, n, 3 do
+		local z = if up > 0 then q.z0 + i * run else q.z1 - i * run
+		k:pole("RailPost", q.x0 + 0.2, y0 + i * rise, z, 3.4, 0.18, "#263238", "Metal")
+	end
+	local len = math.sqrt((q.z1 - q.z0) ^ 2 + STOREY ^ 2)
+	local ang = math.atan(STOREY / (q.z1 - q.z0))
+	local rail = k:box("Handrail", q.x0 + 0.2, y0 + STOREY / 2 + 3.4 - 0.1, (q.z0 + q.z1) / 2, len, 0.2, 0.25, "#3e2723", "Wood")
+	rail.ry += HALF_PI
+	rail.rz = -up * ang
+	-- (Walked on, not the steps: a smooth slope under them.)
+	local ramp = k:box("StairRamp", (q.x0 + q.x1) / 2 + 0.2, y0 + STOREY / 2 - 0.35, (q.z0 + q.z1) / 2, len, 0.5, q.x1 - q.x0 - 0.4, "#ffffff", nil, true)
+	ramp.ry += HALF_PI
+	ramp.rz = -up * ang
+	ramp.t = 1
+end
+
+-- A floor slab at height y over the flat, with holes (rects) left open.
+local function slab(k: any, w: number, d: number, y: number, holes: { any }, top: string, m: string?)
+	-- (Cut into strips across x at each hole's edges, each strip solid but where a hole covers it.)
+	local xs = { -w / 2, w / 2 }
+	for _, h in holes do
+		table.insert(xs, h.x0)
+		table.insert(xs, h.x1)
+	end
+	table.sort(xs)
+	for i = 1, #xs - 1 do
+		local a, b = xs[i], xs[i + 1]
+		if b - a < 0.05 then
+			continue
+		end
+		local mid = (a + b) / 2
+		local cuts = {}
+		for _, h in holes do
+			if mid > h.x0 and mid < h.x1 then
+				table.insert(cuts, { h.z0, h.z1 })
+			end
+		end
+		table.sort(cuts, function(p, q)
+			return p[1] < q[1]
+		end)
+		local z = 0
+		for _, c in cuts do
+			if c[1] - z > 0.05 then
+				k:span("UpperFloor", a, b, y, z, c[1], 2, "#fafafa", nil, true)
+				k:span("UpperFinish", a, b, y + 2, z, c[1], 0.1, top, m)
+			end
+			z = math.max(z, c[2])
+		end
+		if d - z > 0.05 then
+			k:span("UpperFloor", a, b, y, z, d, 2, "#fafafa", nil, true)
+			k:span("UpperFinish", a, b, y + 2, z, d, 0.1, top, m)
+		end
+	end
+end
+
+-- A guard rail along x = x0 from z0 to z1 at height y (round a stairwell).
+local function guard(k: any, x: number, z0: number, z1: number, y: number)
+	k:span("GuardRail", x - 0.12, x + 0.12, y + 3.3, z0, z1, 0.2, "#3e2723", "Wood")
+	k:span("GuardGlass", x - 0.05, x + 0.05, y + 0.2, z0, z1, 3.1, "#cfe6f2", "Glass").t = 0.55
+	for z = z0, z1, 3 do
+		k:pole("GuardPost", x, y, z, 3.4, 0.16, "#263238", "Metal")
+	end
+end
+
+-- The walls of a built-in storey dy up (paint, skirting, cornice), a light and its ceiling.
+local function upperRoom(k: any, out: { Piece }, w: number, d: number, dy: number, paint: string, feature: string, holes: { any })
+	local from = #out
+	wallRun(k, "back", -w / 2, w / 2, w, d, paint)
+	wallRun(k, "left", 0.4, d, w, d, feature)
+	wallRun(k, "right", 0.4, d, w, d, paint)
+	lift(out, from, dy)
+	local brass = "#c9a227"
+	for _, x in { -w / 4, w / 6 } do
+		k:pole("CeilingRose", x, dy + H - 0.45, d / 2, 0.15, 0.7, brass, "Metal")
+		k:pole("PendantCord", x, dy + H - 2.1, d / 2, 1.7, 0.08, "#212121")
+		k:pole("PendantShade", x, dy + H - 2.85, d / 2, 0.8, 1.7, brass, "Metal")
+		local bulb = k:ball("PendantBulb", x, dy + H - 2.95, d / 2, 0.6, "#fff3e0", "Neon")
+		bulb.lamp = true
+	end
+	-- (Its ceiling: under the next storey's slab, or the roof's.)
+	local _ = holes
+end
+
+-- What only the flats over shops have: their look's built-ins (shelves, beams, neon), and the
+-- duplex's and townhouse's stairs and built-in storeys over the furnished one.
+local function streetExtras(out: { Piece }, k: any, shape: any, w: number, d: number, seed: number)
+	local look = shape.style
+	local paint = STYLES[look] and STYLES[look].paints[1] or PAINTS[1]
+	local feature = STYLES[look] and STYLES[look].features[1 + math.floor(k:r(22) * #STYLES[look].features)] or FEATURES[1]
+	if look == "cafe" then
+		-- Open shelves over the kitchenette, jars and mugs on them; plants hanging by the glass.
+		local k0, k1 = shape.kitchen[1], shape.kitchen[2]
+		for i, y in { 7.2, 8.9 } do
+			k:span("Shelf", k0 + 0.3, k1 - 0.3, y, d - 1.1, d - 0.05, 0.18, "#8d6e63", "Wood")
+			for x = k0 + 0.9, k1 - 0.9, 1.2 do
+				local r = k:r(40 + i * 10 + math.floor(x * 3))
+				if r < 0.45 then
+					k:pole("Jar", x, y + 0.18, d - 0.6, 0.9, 0.55, "#e3f2fd", "Glass").t = 0.3
+					k:pole("JarLid", x, y + 1.08, d - 0.6, 0.12, 0.6, "#a1887f", "Wood")
+				elseif r < 0.8 then
+					k:pole("Mug", x, y + 0.18, d - 0.6, 0.6, 0.45, if r < 0.6 then "#f4f1ec" else "#c06c4c", "SmoothPlastic")
+				end
+			end
+		end
+		for _, x in { -w / 2 + 4, w / 2 - 4 } do
+			k:pole("PlantHook", x, H - 2.4, 1.8, 2.1, 0.06, "#5d4037")
+			k:pole("HangingPot", x, H - 3.4, 1.8, 1.0, 1.3, "#d7ccc8", "SmoothPlastic")
+			for j = 0, 4 do
+				local a = j * 1.257
+				k:ball("Trailing", x + math.cos(a) * 0.55, H - 3.3 - (j % 2) * 0.6, 1.8 + math.sin(a) * 0.55, 0.7, if j % 2 == 0 then "#4f7a3a" else "#6b8f47", "SmoothPlastic")
+			end
+		end
+	elseif look == "market" then
+		-- A warehouse ceiling: steel beams across, a round duct along it, cage lamps.
+		for x = -w / 2 + 3, w / 2 - 2, 5 do
+			k:span("BeamWeb", x - 0.12, x + 0.12, H - 1.5, 0, d, 1.2, "#37474f", "Metal")
+			k:span("BeamFlange", x - 0.5, x + 0.5, H - 1.6, 0, d, 0.12, "#37474f", "Metal")
+		end
+		local duct = k:rod("Duct", w / 2 - 3, H - 1.4, d / 2, d - 1, 1.2, "#b0bec5", "Metal")
+		duct.ry = (duct.ry or 0) + HALF_PI
+		for z = 3, d - 3, 6 do
+			k:rod("DuctBand", w / 2 - 3, H - 1.4, z, 0.25, 1.3, "#78909c", "Metal").ry += HALF_PI
+		end
+	elseif look == "neon" then
+		-- Neon coves round the ceiling, pink one side and cyan the other, and a ring over the room.
+		local pink, cyan = "#ff4fa3", "#36e6ff"
+		k:box("NeonCove", -w / 2 + 0.15, H - 0.9, d / 2, 0.12, 0.12, d - 1, pink, "Neon").lamp = true
+		k:box("NeonCove", w / 2 - 0.15, H - 0.9, d / 2, 0.12, 0.12, d - 1, cyan, "Neon").lamp = true
+		k:box("NeonCove", 0, H - 0.9, d - 0.15, w - 1, 0.12, 0.12, pink, "Neon").lamp = true
+		for i = 0, 15 do
+			local a = i * math.pi / 8
+			local seg = k:box("NeonRing", math.cos(a) * 3, H - 1.2, d / 2 - 2 + math.sin(a) * 3, 1.25, 0.14, 0.14, if i % 2 == 0 then cyan else pink, "Neon")
+			seg.ry += -a + HALF_PI
+			seg.lamp = true
+		end
+	end
+	local q = shape.stairs
+	if not q then
+		return
+	end
+	local floors = if look == "townhouse" then 3 else 2
+	local tread = if look == "townhouse" then "#5d4037" else "#d7ccc8"
+	flight(k, q, 0, 1, tread, paint)
+	-- The storey over it: its slab (open over the stairs), a glass guard round the stairwell.
+	local q2 = { x0 = q.x0 - 4.6, x1 = q.x0 - 0.1, z0 = q.z0, z1 = q.z1 }
+	slab(k, w, d, STOREY - 2, { q }, if look == "townhouse" then "#6d4c41" else "#e8e1d6", if look == "townhouse" then "WoodPlanks" else "Marble")
+	guard(k, q.x0, q.z0, q.z1, STOREY)
+	guard(k, q.x0 + (q.x1 - q.x0) / 2, q.z0, q.z0 + 0.3, STOREY)
+	upperRoom(k, out, w, d, STOREY, paint, feature, { q })
+	-- The bedroom up there: a king bed against the back wall, nightstands, lamps, a rug, a chair
+	-- by the glass, the wardrobe on the left wall.
+	local bx = if floors == 3 then -4 else -2
+	builtIn(out, "round-rug", bx, d - 9, 0, STOREY, Homes.PAINT[13])
+	builtIn(out, "king-bed", bx, d - 5.2, 0, STOREY, Homes.PAINT[12])
+	builtIn(out, "nightstand", bx - 6.2, d - 1.6, 0, STOREY)
+	builtIn(out, "nightstand", bx + 6.2, d - 1.6, 0, STOREY)
+	builtIn(out, "wardrobe", -w / 2 + 1.2, 8, 1, STOREY)
+	builtIn(out, "armchair", bx + 4, 3.5, 0, STOREY, Homes.PAINT[2])
+	builtIn(out, "floor-lamp", bx + 6, 2.5, 0, STOREY, Homes.PAINT[1])
+	builtIn(out, "plant", -w / 2 + 2, 2, 0, STOREY)
+	if floors == 2 then
+		-- The roof over the duplex's upper storey.
+		slab(k, w, d, 2 * STOREY - 2, {}, "#fafafa")
+		return
+	end
+	-- The townhouse's third storey: up a second flight beside the first, the study at the top.
+	flight(k, q2, STOREY, -1, tread, paint)
+	slab(k, w, d, 2 * STOREY - 2, { q, q2 }, "#6d4c41", "WoodPlanks")
+	-- (Its ceiling over the first stairwell: the third storey's floor is solid there.)
+	guard(k, q2.x0, q2.z0, q2.z1, 2 * STOREY)
+	upperRoom(k, out, w, d, 2 * STOREY, paint, feature, { q2 })
+	builtIn(out, "bookcase", -8, d - 1, 2, 2 * STOREY)
+	builtIn(out, "bookcase", -2.5, d - 1, 2, 2 * STOREY)
+	builtIn(out, "desk", -8, 3, 2, 2 * STOREY)
+	builtIn(out, "gaming-chair", -8, 5.4, 0, 2 * STOREY, Homes.PAINT[2])
+	builtIn(out, "armchair", -13, 10, 1, 2 * STOREY, Homes.PAINT[6])
+	builtIn(out, "side-table", -13, 13.5, 0, 2 * STOREY)
+	builtIn(out, "rug", -6, 11, 0, 2 * STOREY, Homes.PAINT[10])
+	builtIn(out, "plant", 2, 2, 0, 2 * STOREY)
+	slab(k, w, d, 3 * STOREY - 2, {}, "#fafafa")
+	local _ = seed
+end
+HomeRooms.streetExtras = streetExtras
+
 function HomeRooms.flat(st: any, flat: any, lit: boolean): { Piece }
 	local out: { Piece } = {}
 	local f = st.f
@@ -926,8 +1164,17 @@ function HomeRooms.flat(st: any, flat: any, lit: boolean): { Piece }
 	local w, d = flat.w, flat.d
 	local k = flatKit(out, flat, f.seed * 7 + math.floor(flat.u))
 	local wood = FLOORS[1 + math.floor(k:r(1) * #FLOORS)]
-	k:box("FlatFloor", 0, 0, d / 2, w, 0.1, d - 0.2, wood, "WoodPlanks", true)
-	k:box("FlatCeiling", 0, H - 0.3, d / 2, w, 0.3, d, "#fafafa")
+	local look = shape.style and STYLES[shape.style]
+	k:box("FlatFloor", 0, 0, d / 2, w, 0.1, d - 0.2, if look then look.floor[1] else wood, if look then look.floor[2] else "WoodPlanks", true)
+	if shape.stairs then
+		-- (Open over the stairs up: the storey over it is streetExtras'.)
+		local q = shape.stairs
+		k:span("FlatCeiling", -w / 2, q.x0, H - 0.3, 0, d, 0.3, "#fafafa")
+		k:span("FlatCeiling", q.x0, w / 2, H - 0.3, 0, q.z0, 0.3, "#fafafa")
+		k:span("FlatCeiling", q.x0, w / 2, H - 0.3, q.z1, d, 0.3, "#fafafa")
+	else
+		k:box("FlatCeiling", 0, H - 0.3, d / 2, w, 0.3, d, "#fafafa")
+	end
 	if not lit then
 		return out
 	end
@@ -965,6 +1212,14 @@ function HomeRooms.flat(st: any, flat: any, lit: boolean): { Piece }
 	-- A coat hook and a mat by the front door; a little kitchen-ette shelf over the counter space.
 	local x0, x1 = shape.door[1], shape.door[2]
 	k:span("DoorMat", x0 + 0.3, x1 - 0.3, 0.1, d - 2.6, d - 0.3, 0.05, "#795548", "SmoothPlastic")
+	if flat.street then
+		-- Over a shop: the door to the stairs down to the street (client/HomeStreetView's way out),
+		-- and the flat's own built-ins.
+		k:span("StreetDoorFrame", x0 - 0.3, x1 + 0.3, 0, d - 0.1, d + 0.5, 8.9, "#5d4037", "Wood")
+		k:span("StreetDoor", x0 + 0.1, x1 - 0.1, 0.1, d - 0.25, d - 0.05, 8.5, "#6d4c41", "Wood", true)
+		k:pole("StreetDoorKnob", x1 - 0.6, 4, d - 0.35, 0.3, 0.3, "#c9a227", "Metal")
+		streetExtras(out, k, shape, w, d, f.seed)
+	end
 	return out
 end
 

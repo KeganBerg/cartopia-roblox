@@ -19,6 +19,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Homes = require(Shared:WaitForChild("Homes")) :: any
 local HomeTowers = require(Shared:WaitForChild("HomeTowers")) :: any
+local HomeStreet = require(Shared:WaitForChild("HomeStreet")) :: any
 local HomeRooms = require(Shared:WaitForChild("HomeRooms")) :: any
 local HomeFurniture = require(Shared:WaitForChild("HomeFurniture")) :: any
 local Game = Shared:WaitForChild("Game")
@@ -91,6 +92,44 @@ end
 
 -- Rides the lift to your flat. False (and says why) when you've no home here.
 function HomeFurnish.goHome(): boolean
+	-- Over a shop: straight up into it (client/HomeStreetView).
+	local street = HomeStreet.find(HomeView.mine())
+	if street then
+		local c0 = me.Character
+		local hum0 = c0 and c0:FindFirstChildOfClass("Humanoid")
+		if hum0 and hum0.SeatPart then
+			ask("leaveCar")
+			for _ = 1, 20 do
+				if not hum0.SeatPart then
+					break
+				end
+				task.wait(0.1)
+			end
+		end
+		local HomeStreetView = require(script.Parent:WaitForChild("HomeStreetView")) :: any
+		local ok = false
+		-- (Its building may still be streaming in round the flat.)
+		local x, y, z = HomeStreet.inside(street)
+		pcall(function()
+			me:RequestStreamAroundAsync(Vector3.new(x, y, z), 5)
+		end)
+		for _ = 1, 30 do
+			if HomeStreetView.enter(street) then
+				ok = true
+				break
+			end
+			task.wait(0.3)
+		end
+		if not ok then
+			toast("🏠 Your home isn't open yet. Try again in a moment")
+			return false
+		end
+		local TownCamera = require(script.Parent:WaitForChild("TownCamera")) :: any
+		if not TownCamera.isWalking() then
+			TownCamera.setWalking(true, true)
+		end
+		return true
+	end
 	local key, label, at = HomeView.where()
 	if not key then
 		toast("🏠 Rent a home at any HOMES desk in a city tower's lobby")

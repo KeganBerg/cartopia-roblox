@@ -7,7 +7,7 @@
 -- player's home state, so the server (server/Homes) and the tests share the rules.
 --
 -- A home state (saved with the town's record, server/Homes):
---   tier      the home they live in ("loft", "apartment", "penthouse"), or nil
+--   tier      the home they live in (a Homes.ORDER id), or nil
 --   owned     { [tier] = true }: bought for good
 --   rent      { tier, untilT }: rented until os.time() untilT
 --   pref      { [tier] = flat id }: the flat they picked (shared/HomeTowers), kept on every server
@@ -38,15 +38,25 @@ export type Tier = {
 	w: number, -- a flat's room across (the penthouse: its whole floor)
 	d: number, -- and deep, glass to corridor
 	order: number,
+	street: boolean?, -- only over shops (shared/HomeStreet), never in a tower
+	floors: number?, -- storeys (the ground one furnished, the ones over it built in)
 	title: string?, -- the title over the head of anyone who owns one
 }
 
 Homes.TIERS = {
 	loft = { id = "loft", name = "SHOP LOFT", rent = 2000, buy = 25000, level = 1, items = 40, w = 28, d = 18, order = 1 },
-	apartment = { id = "apartment", name = "CITY APARTMENT", rent = 10000, buy = 120000, level = 10, items = 90, w = 40, d = 22, order = 2 },
-	penthouse = { id = "penthouse", name = "SKY PENTHOUSE", rent = 45000, buy = 600000, gems = 2500, level = 25, items = 160, w = 0, d = 0, order = 3, title = "Penthouse Club" },
+	-- The flats over particular shops (shared/Businesses.flats, shared/HomeStreet; Kegan's 10-home
+	-- ladder, 2026-12-15): a cafe's studio, a market's warehouse loft, a neon studio over a diner or
+	-- an arcade, a boutique's two-storey duplex and an Old Town shop's three-storey townhouse.
+	cafe = { id = "cafe", name = "CAFE STUDIO", rent = 3000, buy = 35000, level = 3, items = 50, w = 24, d = 22, order = 2, street = true },
+	market = { id = "market", name = "MARKET WAREHOUSE", rent = 5000, buy = 60000, level = 5, items = 60, w = 24, d = 24, order = 3, street = true },
+	neon = { id = "neon", name = "NEON STUDIO", rent = 7500, buy = 90000, level = 8, items = 70, w = 24, d = 22, order = 4, street = true },
+	apartment = { id = "apartment", name = "CITY APARTMENT", rent = 10000, buy = 120000, level = 10, items = 90, w = 40, d = 22, order = 5 },
+	duplex = { id = "duplex", name = "BOUTIQUE DUPLEX", rent = 18000, buy = 220000, level = 15, items = 110, w = 30, d = 24, order = 6, street = true, floors = 2 },
+	townhouse = { id = "townhouse", name = "OLD TOWN TOWNHOUSE", rent = 25000, buy = 320000, level = 20, items = 130, w = 32, d = 24, order = 7, street = true, floors = 3 },
+	penthouse = { id = "penthouse", name = "SKY PENTHOUSE", rent = 45000, buy = 600000, gems = 2500, level = 25, items = 160, w = 0, d = 0, order = 8, title = "Penthouse Club" },
 } :: { [string]: Tier }
-Homes.ORDER = { "loft", "apartment", "penthouse" }
+Homes.ORDER = { "loft", "cafe", "market", "neon", "apartment", "duplex", "townhouse", "penthouse" }
 -- The title for owning any home (a penthouse's is better).
 Homes.TITLE = "Homeowner"
 
@@ -107,26 +117,26 @@ local ITEMS: { Item } = {
 	{ id = "coffee-machine", name = "Coffee Bar", cat = "kitchen", coins = 1200, w = 4, d = 2 },
 	-- Lights
 	{ id = "floor-lamp", name = "Floor Lamp", cat = "lights", coins = 400, w = 2, d = 2, tint = true },
-	{ id = "arc-lamp", name = "Arc Lamp", cat = "lights", coins = 900, w = 3, d = 4, home = "apartment" },
+	{ id = "arc-lamp", name = "Arc Lamp", cat = "lights", coins = 900, w = 3, d = 4, home = "cafe" },
 	{ id = "lava-lamp", name = "Lava Lamp", cat = "lights", coins = 600, w = 1, d = 1, tint = true },
 	{ id = "fairy-lights", name = "Fairy Light Tree", cat = "lights", coins = 1000, w = 2, d = 2 },
 	-- Decor
 	{ id = "rug", name = "Rug", cat = "decor", coins = 350, w = 8, d = 6, rug = true, tint = true },
 	{ id = "round-rug", name = "Round Rug", cat = "decor", coins = 450, w = 6, d = 6, rug = true, tint = true },
 	{ id = "plant", name = "House Plant", cat = "decor", coins = 300, w = 2, d = 2 },
-	{ id = "palm", name = "Palm Tree", cat = "decor", coins = 1200, w = 3, d = 3, home = "apartment" },
+	{ id = "palm", name = "Palm Tree", cat = "decor", coins = 1200, w = 3, d = 3, home = "cafe" },
 	{ id = "painting", name = "Painting Easel", cat = "decor", coins = 800, w = 3, d = 2 },
-	{ id = "trophy-case", name = "Trophy Case", cat = "decor", coins = 3000, w = 4, d = 2, home = "apartment" },
+	{ id = "trophy-case", name = "Trophy Case", cat = "decor", coins = 3000, w = 4, d = 2, home = "market" },
 	{ id = "blinds", name = "Blinds", cat = "decor", coins = 500, w = 6, d = 1 },
 	{ id = "neon-sign", name = "Neon Sign", cat = "decor", gems = 60, w = 5, d = 1, tint = true },
 	{ id = "aquarium", name = "Fish Tank", cat = "decor", gems = 120, w = 6, d = 2, home = "apartment" },
 	-- Fun
 	{ id = "game-console", name = "Gaming Setup", cat = "fun", coins = 6000, w = 6, d = 3 },
-	{ id = "pool-table", name = "Pool Table", cat = "fun", coins = 9000, w = 8, d = 5, home = "penthouse" },
+	{ id = "pool-table", name = "Pool Table", cat = "fun", coins = 9000, w = 8, d = 5, home = "duplex" },
 	{ id = "piano", name = "Grand Piano", cat = "fun", coins = 12000, w = 6, d = 8, home = "penthouse" },
 	{ id = "treadmill", name = "Treadmill", cat = "fun", coins = 2800, w = 3, d = 7, home = "apartment" },
-	{ id = "arcade-machine", name = "Arcade Machine", cat = "fun", gems = 80, w = 3, d = 3, home = "apartment" },
-	{ id = "dj-booth", name = "DJ Booth", cat = "fun", gems = 150, w = 7, d = 3, home = "penthouse" },
+	{ id = "arcade-machine", name = "Arcade Machine", cat = "fun", gems = 80, w = 3, d = 3, home = "neon" },
+	{ id = "dj-booth", name = "DJ Booth", cat = "fun", gems = 150, w = 7, d = 3, home = "duplex" },
 	{ id = "hot-tub", name = "Hot Tub", cat = "fun", gems = 250, w = 9, d = 9, home = "penthouse" },
 	{ id = "car-stand", name = "Car Display Stand", cat = "fun", gems = 300, w = 12, d = 18, home = "penthouse" },
 }
@@ -182,6 +192,37 @@ Homes.STARTER = {
 	{ i = "floor-lamp", x = 1.5, z = 11, r = 0, c = 1 },
 	{ i = "rug", x = -7, z = 7, r = 1, c = 10 },
 }
+
+-- (The flats over shops are narrower, and the duplex's and townhouse's stairs stand along their
+-- right wall: their starter sets stand a little differently.)
+local NARROW = {
+	{ i = "double-bed", x = 7, z = 11, r = 0, c = 11 },
+	{ i = "sofa", x = -2, z = 7, r = 1, c = 2 },
+	{ i = "floor-lamp", x = 1.5, z = 11, r = 0, c = 1 },
+	{ i = "rug", x = -7, z = 7, r = 1, c = 10 },
+}
+Homes.STARTERS = {
+	cafe = NARROW,
+	market = NARROW,
+	neon = NARROW,
+	duplex = {
+		{ i = "double-bed", x = 4.5, z = 12, r = 0, c = 11 },
+		{ i = "sofa", x = -6, z = 6, r = 1, c = 2 },
+		{ i = "floor-lamp", x = -2.5, z = 10, r = 0, c = 1 },
+		{ i = "rug", x = -11, z = 7, r = 1, c = 10 },
+	},
+	townhouse = {
+		{ i = "double-bed", x = 5.5, z = 12, r = 0, c = 11 },
+		{ i = "sofa", x = -5, z = 7, r = 1, c = 2 },
+		{ i = "floor-lamp", x = -1, z = 11, r = 0, c = 1 },
+		{ i = "rug", x = -10, z = 7, r = 1, c = 10 },
+	},
+} :: { [string]: { Placed } }
+
+-- A tier's starter set and where it stands.
+function Homes.starterFor(tier: string): { Placed }
+	return Homes.STARTERS[tier] or Homes.STARTER
+end
 
 -- ---- The home state -----------------------------------------------------------------------------
 
@@ -438,7 +479,7 @@ function Homes.giveStarter(s: State, tier: string)
 	s.starter[tier] = true
 	local list = s.layouts[tier] or {}
 	s.layouts[tier] = list
-	for _, p in Homes.STARTER do
+	for _, p in Homes.starterFor(tier) do
 		s.items[p.i] = (s.items[p.i] or 0) + 1
 		table.insert(list, { i = p.i, x = p.x, z = p.z, r = p.r, c = p.c })
 	end

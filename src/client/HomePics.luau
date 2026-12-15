@@ -54,7 +54,7 @@ end
 function HomePics.flat(parent: GuiObject, tier: string): ViewportFrame
 	local vp = viewport(parent, "#9cc8ef")
 	local list = {}
-	local layout = table.clone(Homes.STARTER)
+	local layout = table.clone(Homes.starterFor(tier))
 	local w, d
 	if tier == "penthouse" then
 		w, d = 46, 30

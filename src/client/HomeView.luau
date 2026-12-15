@@ -25,6 +25,7 @@ local HttpService = game:GetService("HttpService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Homes = require(Shared:WaitForChild("Homes")) :: any
 local HomeTowers = require(Shared:WaitForChild("HomeTowers")) :: any
+local HomeStreet = require(Shared:WaitForChild("HomeStreet")) :: any
 local HomeRooms = require(Shared:WaitForChild("HomeRooms")) :: any
 local HomeFurniture = require(Shared:WaitForChild("HomeFurniture")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
@@ -134,6 +135,21 @@ local function mayEnter(r: Resident?): boolean
 	return false
 end
 
+HomeView.mayEnter = mayEnter
+-- (Who lives in each flat over a shop: client/HomeStreetView draws those.)
+function HomeView.residents(): { [string]: Resident }
+	return residents
+end
+-- Told of every flat whose resident or layout changed (client/HomeStreetView).
+local listeners: { (string) -> () } = {}
+function HomeView.onChange(fn: (string) -> ())
+	table.insert(listeners, fn)
+end
+-- Interiors' piece maker (nil until the world's up).
+function HomeView.maker(): any
+	return make
+end
+
 -- ---- Towers -------------------------------------------------------------------------------------
 
 local function frameOf(f: any): CFrame
@@ -200,6 +216,10 @@ local function draw(m: Model, list: { any }, frame: CFrame)
 		part.Parent = m
 	end
 	HomeShowCar.dress(m)
+end
+
+HomeView.draw = function(m: Model, list: { any }, frame: CFrame)
+	draw(m, list, frame)
 end
 
 -- Doors open for whoever may go in; plates show who lives there.
@@ -583,6 +603,9 @@ end
 
 -- A flat changed (someone moved in or out, moved furniture, set their door): rebuild what shows it.
 local function refresh(flatId: string)
+	for _, fn in listeners do
+		task.spawn(fn, flatId)
+	end
 	local key = tonumber(string.match(flatId, "^(%-?%d+):") or "")
 	local label = string.match(flatId, "^%-?%d+:([^:]+):")
 	local t = key and byKey[key]
@@ -683,6 +706,10 @@ end
 
 -- The flat (and its storey) of an id.
 function HomeView.flat(id: string): (any, any)
+	local e = HomeStreet.find(id)
+	if e then
+		return e.f, e.flat
+	end
 	local _, f, flat = HomeTowers.find(towers, id)
 	return f, flat
 end

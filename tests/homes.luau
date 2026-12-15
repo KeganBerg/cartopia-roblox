@@ -11,6 +11,7 @@ return function(test)
 	local Landscape = require("../src/shared/Landscape")
 
 	local towers = HomeTowers.list(Metro, Downtown, Landscape)
+	local HomeStreet = require("../src/shared/HomeStreet")
 
 	test("homes: Kegan's prices (2026-12-14)", function()
 		local T = Homes.TIERS
@@ -227,5 +228,51 @@ return function(test)
 		for _, t in towers do
 			assert(type(t.area) == "string" and Homes.AREAS[t.area], `tower {t.key} area {t.area}`)
 		end
+	end)
+
+	test("homes: flats over shops", function()
+		local count: { [string]: number } = {}
+		local seen = {}
+		for _, e in HomeStreet.list() do
+			count[e.tier] = (count[e.tier] or 0) + 1
+			assert(not seen[e.id], `two {e.id}`)
+			seen[e.id] = true
+			assert(HomeStreet.find(e.id) == e, "find")
+			assert(Homes.AREAS[e.area], `area {e.area}`)
+			-- The glass line is the building's street face, in by its wall: the ring (3 out from
+			-- the face) about 4 studs out from it.
+			local gx, _, gz = HomeStreet.toWorld(e, 0, 0, 0)
+			local fx, _, fz = HomeStreet.toWorld(e, 0, 0, -4)
+			local dist = math.sqrt((fx - e.ring.x) ^ 2 + (fz - e.ring.z) ^ 2)
+			assert(dist < 1, `{e.id} ring {dist} off its window`)
+			assert(math.abs(gx - e.ring.x) + math.abs(gz - e.ring.z) > 2, "glass not at the ring")
+			-- The starter set fits; the drawn flat stays inside its building's room.
+			local plan = HomeTowers.plan(e.flat, nil)
+			local kept, away = Homes.fitAll(plan, Homes.starterFor(e.tier))
+			assert(away == 0 and #kept == #Homes.STARTER, `starter doesn't fit {e.id}`)
+		end
+		for _, tier in Homes.ORDER do
+			if Homes.TIERS[tier].street then
+				assert((count[tier] or 0) >= 4, `only {count[tier] or 0} {tier} flats`)
+			end
+		end
+		assert((count.loft or 0) >= 10, "shop lofts")
+		assert(HomeStreet.find("12:A:1") == nil and HomeStreet.find(nil) == nil, "find nonsense")
+		local worst = 0
+		for _, tier in { "loft", "cafe", "market", "neon", "duplex", "townhouse" } do
+			local e = HomeStreet.flats(tier)[1]
+			local list = HomeRooms.flat(e.f and { f = e.f } or {}, e.flat, true)
+			worst = math.max(worst, #list)
+			local top = 0
+			for _, p in list do
+				assert(math.abs(p.u) <= e.flat.w / 2 + 0.6, `{tier} {p.n} past its side wall at {p.u}`)
+				assert(p.v >= -0.1 and p.v <= e.flat.d + 0.6, `{tier} {p.n} past its glass or back at {p.v}`)
+				top = math.max(top, p.y + p.h / 2)
+			end
+			local floors = Homes.TIERS[tier].floors or 1
+			assert(top <= floors * HomeTowers.STOREY + 0.5, `{tier} pieces up at {top}`)
+			print("street flat", tier, #list, top, count[tier])
+		end
+		assert(worst < 700, `a street flat is {worst} parts`)
 	end)
 end

@@ -14,19 +14,28 @@ local store = require(Game.store) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local HomePics = require(script.Parent.Parent.HomePics)
 local HomeView = require(script.Parent.Parent.HomeView) :: any
+local HomeStreet = require(Shared:WaitForChild("HomeStreet")) :: any
 
 local HomesPanel = {}
 HomesPanel.id = "homes"
 
 local CHIPS = {
 	loft = { "🏪 Over the shops", "🛏️ 1 room", "🪟 Small balcony", "📦 40 items" },
+	cafe = { "☕ Over a cafe", "🛏️ 1 room", "🌿 Plants and shelves", "📦 50 items" },
+	market = { "🧺 Over a market", "🧱 Brick and steel", "🛏️ Open plan", "📦 60 items" },
+	neon = { "🌃 Over a neon shop", "💜 Neon lights", "🛏️ 1 room", "📦 70 items" },
 	apartment = { "🏙️ High in a tower", "🛏️ 3 rooms", "🌇 Big balcony", "📦 90 items" },
+	duplex = { "👗 Over a boutique", "🏢 2 floors", "🛏️ Bedroom upstairs", "📦 110 items" },
+	townhouse = { "🏛️ Old Town", "🏢 3 floors", "📚 Study on top", "📦 130 items" },
 	penthouse = { "👑 Top floor", "🛁 Hot tub", "🌇 Roof terrace", "📦 160 items" },
 }
 -- Card rows: chip rows (two of 28 + a gap) and each button.
 local CHIPS_H = 62
 local BUTTON_H = 54
-local TITLES = { loft = "SHOP LOFT", apartment = "CITY APARTMENT", penthouse = "SKY PENTHOUSE" }
+local function title(id: string): string
+	local t = Homes.TIERS[id]
+	return if t then t.name else ""
+end
 local DOOR = { open = "🚪 OPEN TO ALL", friends = "👥 FRIENDS ONLY", locked = "🔒 LOCKED" }
 local NEXT_DOOR = { open = "friends", friends = "locked", locked = "open" }
 
@@ -105,9 +114,10 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 				Ui.gradient("#34507f", "#1f3358"),
 				Ui.stroke(3, Ui.LINE),
 			})
-			local where = TITLES[view.tier]
+			local where = title(view.tier)
 			local rentLeft = view.rent and view.rent.tier == view.tier and not view.owned[view.tier]
-			Ui.text({ Name = "Where", Text = `🏠 {where}`, TextSize = 26, Stroke = 2.5, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16, 0), Size = UDim2.new(0.34, -16, 1, 0), TextScaled = false, Parent = bar })
+			Ui.text({ Name = "Where", Text = `🏠 {where}`, TextSize = 26, Stroke = 2.5, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16, 8), Size = UDim2.new(0.34, -16, 1, -16), TextScaled = true, Parent = bar })
+			Ui.new("UITextSizeConstraint", { MaxTextSize = 26, Parent = bar:FindFirstChild("Where") })
 			local tag = if rentLeft then left(view.rent.left) else "OWNED"
 			Ui.text({ Name = "Left", Text = tag, TextSize = 18, Stroke = 2, TextColor3 = Color3.fromHex(if rentLeft then "#ffe082" else "#a5d6a7"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0.34, 0, 0, 0), Size = UDim2.new(0.18, 0, 1, 0), Parent = bar })
 			local row = Ui.new("Frame", { Name = "Buttons", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.new(0.5, 0, 0, 48), Parent = bar }, {
@@ -138,7 +148,14 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 				task.spawn(HomeFurnish.goHome)
 			end, { text = "🏠 GO HOME", textSize = 18, textStroke = 2 })
 		end
-		-- The three homes.
+		-- The homes, cheapest first (scrolling sideways); from a ring over a shop, only that flat.
+		local street = type(arg) == "table" and type(arg.flat) == "string" and HomeStreet.find(arg.flat) or nil
+		local tiers = if street then { street.tier } else Homes.ORDER
+		if street then
+			Ui.text({ Name = "Over", Text = `🏪 OVER {string.upper(street.shop.name)}`, TextSize = 24, Stroke = 2.5, Position = UDim2.fromOffset(0, top), Size = UDim2.new(1, 0, 0, 34), Parent = content })
+			top += 42
+		end
+		local cardW = math.max(280, ((content.AbsoluteSize.X > 0 and content.AbsoluteSize.X or 940) - 28) / 3)
 		local cards = Ui.new("ScrollingFrame", {
 			Name = "Cards",
 			BackgroundTransparency = 1,
@@ -151,17 +168,17 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 			ScrollingDirection = Enum.ScrollingDirection.X,
 			Parent = content,
 		}, {
-			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder }),
+			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = if #tiers <= 3 then Enum.HorizontalAlignment.Center else Enum.HorizontalAlignment.Left, Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder }),
 			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 2), PaddingBottom = UDim.new(0, 8) }),
 		})
 		-- Where each tier's flat would be and its prices: the ring's tower when opened from one, else
 		-- where the server would put them (view.offers). Starter areas cost less (shared/Homes.AREAS).
-		local here = type(arg) == "table" and type(arg.tower) == "number" and HomeView.tower(arg.tower) or nil
-		for i, id in Homes.ORDER do
+		local here = type(arg) == "table" and type(arg.tower) == "number" and HomeView.tower(arg.tower) or street
+		for i, id in tiers do
 			local t = Homes.TIERS[id]
-			local area = if here then here.area elseif view and view.offers and view.offers[id] then view.offers[id].area else nil
+			local area = if here and (street or not t.street) then here.area elseif view and view.offers and view.offers[id] then view.offers[id].area else nil
 			local rentPrice, buyPrice = Homes.priceOf(id, area)
-			local card = Ui.new("Frame", { Name = id, LayoutOrder = i, BackgroundColor3 = Ui.WHITE, Size = UDim2.new(1 / 3, -10, 1, -8), Parent = cards }, {
+			local card = Ui.new("Frame", { Name = id, LayoutOrder = i, BackgroundColor3 = Ui.WHITE, Size = UDim2.new(0, cardW, 1, -8), Parent = cards }, {
 				Ui.corner(18),
 				Ui.stroke(3, Ui.LINE),
 				Ui.new("UISizeConstraint", { MinSize = Vector2.new(280, 0) }),
@@ -182,7 +199,7 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 				})
 				Ui.text({ Text = `📍 {Homes.AREA_NAMES[area]}`, TextSize = 18, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30), Parent = where })
 			end
-			Ui.text({ Name = "Title", Text = TITLES[id], TextSize = 30, Stroke = 3, Shadow = 3, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -16, 0, 40), Parent = pic })
+			Ui.text({ Name = "Title", Text = title(id), TextSize = 30, Stroke = 3, Shadow = 3, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -16, 0, 40), Parent = pic })
 			-- What it has.
 			-- (Two rows of two, laid out by hand so they never run off the card.)
 			local chips = Ui.new("Frame", { Name = "Chips", BackgroundTransparency = 1, Position = UDim2.new(0, 12, 0.46, 10), Size = UDim2.new(1, -24, 0, CHIPS_H), Parent = card }, {
@@ -214,7 +231,7 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 				end
 				busy = true
 				-- (Opened from a buy ring: the flat goes in that ring's tower, client/HomeRings.)
-				local here = type(arg) == "table" and type(arg.tower) == "number" and arg.tower or nil
+				local here = if street then street.id elseif type(arg) == "table" and type(arg.tower) == "number" and not t.street then arg.tower else nil
 				if here and (op == "rent" or op == "buy" or op == "moveIn") then
 					local ok, whyHere = HomesPanel.ask("here", a, here)
 					if not ok then
