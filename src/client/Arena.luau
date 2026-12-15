@@ -1266,6 +1266,420 @@ job("near", "concourse", function(m: Model)
 	end
 end)
 
+-- ---- Detail pass (Kegan 2026-12-15: "detail pass everything") ------------------------------------
+
+-- Figure sizes and an arm's turn, for TownLife poses (the statue here, the live fans below).
+local K = TownLife._K :: number
+local LEG = TownLife.LEG :: number
+local SIT = TownLife.SIT_HIP :: number
+local function arm(roll: number, pitch: number): CFrame
+	return CFrame.Angles(pitch, 0, 0) * CFrame.Angles(0, 0, roll)
+end
+
+-- The statue on the plaza's plinth: a Meteor in bronze going up for a dunk, the ball over his head,
+-- a bronze comet's tail under him holding him up.
+job("base", "statue", function(m: Model)
+	local cy = -0.6
+	local sx, sz = (PLAZA_X0 + PLAZA_X1) / 2, 42
+	local top = cy + 6
+	local BRONZE = C("#8c6a3f")
+	local p = TownLife.person("arenaStatue", "", { 0, 0 })
+	p.type = "walker"
+	p.look.top = "tee"
+	p.look.shorts = true
+	p.look.hair = "buzz"
+	local fig = TownLife.figure(p, m, 2.6)
+	if fig.leash then
+		fig.leash:Destroy()
+	end
+	local Kf = fig.k
+	-- In the air: feet 2.2 over the plinth, facing the avenue (+x), knees up, both hands up.
+	local base = CFrame.new(sx, top + 2.2, sz) * CFrame.Angles(0, HALF_PI, 0)
+	local pose = {
+		hip = LEG,
+		lean = -0.12,
+		twist = 0,
+		nod = -0.35,
+		look = 0,
+		legs = { { -0.7, 1.2 }, { -0.25, 0.7 } },
+		arms = { arm(-0.12, -2.85), arm(0.12, -2.95) },
+	}
+	local list, cfs = {}, {}
+	local bones = TownLife.pose(fig, base, pose, nil, list, cfs)
+	for i, q in list do
+		q.CFrame = cfs[i]
+	end
+	for _, d in fig.model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Color = BRONZE
+			d.Material = Enum.Material.Metal
+			d.Reflectance = 0.05
+		end
+	end
+	-- The ball between his hands.
+	local h1 = (bones[8] * CFrame.new(0, -0.205 * Kf, 0.004 * Kf)).Position
+	local h2 = (bones[9] * CFrame.new(0, -0.205 * Kf, 0.004 * Kf)).Position
+	part(m, Vector3.one * 1.5, CFrame.new((h1 + h2) / 2 + Vector3.new(0, 0.55, 0)), BRONZE, Enum.Material.Metal, false, Enum.PartType.Ball)
+	-- The comet's tail: a twisting column of bronze swirls from the plinth up to his hips.
+	local hip = bones[1].Position
+	local foot = Vector3.new(sx - 1.2, top, sz)
+	for q = 0, 5 do
+		local a, b = q / 6, (q + 1) / 6
+		local function at(f: number): Vector3
+			local w = (1 - f) * 0.9
+			return foot:Lerp(hip - Vector3.new(0, 0.6, 0), f) + Vector3.new(math.cos(f * 7) * w, 0, math.sin(f * 7) * w)
+		end
+		bar(m, at(a), at(b), 1.3 - a * 0.7, BRONZE, Enum.Material.Metal, true)
+	end
+	part(m, Vector3.new(0.5, 3.2, 3.2), CFrame.new(foot + Vector3.new(0, 0.25, 0)) * CFrame.Angles(0, 0, HALF_PI), BRONZE, Enum.Material.Metal, false, Enum.PartType.Cylinder)
+	-- Spot lamps at the plinth's corners, aimed up at him.
+	for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+		local lx, lz = sx + c[1] * 6.6, sz + c[2] * 6.6
+		box(m, lx, lz, cy + 1, cy + 1.6, 1, 1, 0, STEEL_DARK, Enum.Material.Metal)
+		lamp(box(m, lx, lz, cy + 1.6, cy + 1.7, 0.8, 0.8, 0, C("#fff3da"), Enum.Material.Neon))
+	end
+end)
+
+job("base", "plazadetail", function(m: Model)
+	local cy = -0.6
+	-- The league's flags along the walk of fame: the eight towns' colours on tall poles.
+	local wx0, wx1 = FX + 17, PLAZA_X1
+	for i, team in League.TEAMS do
+		local side = if i % 2 == 0 then 1 else -1
+		local k = (i - 1) // 2
+		local x = wx0 + 6 + k * ((wx1 - wx0 - 20) / 3)
+		local z = side * 13
+		post(m, x, z, cy, cy + 0.6, 1.6, GRANITE, Enum.Material.Granite, true)
+		post(m, x, z, cy + 0.6, cy + 20, 0.4, C("#d9dde1"), Enum.Material.Metal, true)
+		part(m, Vector3.one * 0.8, CFrame.new(x, cy + 20.3, z), C("#c9a227"), Enum.Material.Metal, false, Enum.PartType.Ball)
+		local flag = box(m, x + 3.3, z, cy + 15, cy + 19.4, 6.2, 0.1, 0, C(team.colour), Enum.Material.Fabric)
+		box(m, x + 3.3, z, cy + 15, cy + 15.5, 6.2, 0.12, 0, C(team.trim), Enum.Material.Fabric)
+		for _, f in { Enum.NormalId.Front, Enum.NormalId.Back } do
+			words(flag, team.abbr, C(team.trim), f, nil, 16)
+		end
+		box(m, x + 0.2, z, cy + 15, cy + 19.4, 0.3, 0.3, 0, STEEL, Enum.Material.Metal)
+	end
+	-- Flower beds either side of the walk by the atrium: a granite kerb, soil, clipped shrubs and
+	-- flowers in the team's colours and white.
+	local FLOWERS = { ORANGE, WHITE, C("#ffcf33"), C("#e8590c") }
+	for _, e in { -1, 1 } do
+		local bx, bz = FX + 24, e * 21
+		box(m, bx, bz, cy, cy + 1.6, 22, 6, 0, C("#a39d94"), Enum.Material.Granite, true)
+		box(m, bx, bz, cy + 1.6, cy + 1.7, 20.8, 4.8, 0, C("#4e3b2c"), Enum.Material.Ground)
+		for q = 0, 4 do
+			local x = bx - 8 + q * 4
+			part(m, Vector3.new(3, 2.4, 3), CFrame.new(x, cy + 2.6, bz + e * 0.6), C("#3f7a2c"), Enum.Material.Grass, false, Enum.PartType.Ball)
+			for f = 0, 2 do
+				local fx = x + 1.3 + f * 0.6
+				local fz = bz - e * (1.4 - f * 0.4)
+				part(m, Vector3.one * 0.7, CFrame.new(fx, cy + 2.05, fz), FLOWERS[(q + f) % #FLOWERS + 1], Enum.Material.SmoothPlastic, false, Enum.PartType.Ball)
+			end
+		end
+	end
+	-- The box office's queue: posts with navy belts between them, a lane up to each window.
+	local kx, kz = FX + 8, -46
+	for _, wz in { kz - 3, kz + 3 } do
+		for _, e in { -1.4, 1.4 } do
+			local z = wz + e
+			for q = 0, 2 do
+				local x = kx + 5.5 + q * 3.5
+				post(m, x, z, cy, cy + 3, 0.3, STEEL, Enum.Material.Metal, true)
+				post(m, x, z, cy, cy + 0.2, 1, STEEL_DARK, Enum.Material.Metal)
+				if q > 0 then
+					box(m, x - 1.75, z, cy + 2.55, cy + 2.85, 3.5, 0.06, 0, NAVY, Enum.Material.Fabric)
+				end
+			end
+		end
+	end
+	-- Bins (rubbish and recycling) by the plaza's benches.
+	for _, z in { -110, -84, 84, 110 } do
+		local bx = PLAZA_X0 + 17
+		for i, col in { C("#2b3550"), C("#2f7d4a") } do
+			local bz = z + 5.6 + (i - 1) * 1.6
+			post(m, bx, bz, cy, cy + 2.8, 1.3, col, Enum.Material.Metal, true)
+			post(m, bx, bz, cy + 2.8, cy + 3, 1.4, STEEL_DARK, Enum.Material.Metal)
+		end
+	end
+	-- A hot dog cart by the statue: striped umbrella, steel cart, its wheels.
+	do
+		local hx, hz = PLAZA_X0 + 26, 64
+		box(m, hx, hz, cy + 1.2, cy + 4, 7, 3.4, 0, C("#d9dde1"), Enum.Material.Metal, true)
+		box(m, hx, hz, cy + 4, cy + 4.2, 7.4, 3.8, 0, C("#c0c6cc"), Enum.Material.Metal)
+		local front = box(m, hx, hz + 1.72, cy + 1.6, cy + 3.6, 6, 0.06, 0, C("#d62828"))
+		words(front, "METEOR DOGS", WHITE, Enum.NormalId.Back, nil, 20)
+		for _, e in { -2.6, 2.6 } do
+			part(m, Vector3.new(0.4, 2.2, 2.2), CFrame.new(hx + e, cy + 1.1, hz + 1.8) * CFrame.Angles(0, HALF_PI, 0), BLACK, Enum.Material.SmoothPlastic, false, Enum.PartType.Cylinder)
+		end
+		post(m, hx, hz, cy + 4.2, cy + 10, 0.25, STEEL, Enum.Material.Metal)
+		for q = 0, 7 do
+			local a = q * math.pi / 4
+			local tip = Vector3.new(hx + math.cos(a) * 4.4, cy + 8.8, hz + math.sin(a) * 4.4)
+			local w = bar(m, Vector3.new(hx, cy + 10.2, hz), tip, 0.12, if q % 2 == 0 then C("#d62828") else C("#ffd166"), Enum.Material.Fabric)
+			w.Size = Vector3.new(3.4, 0.12, w.Size.Z)
+		end
+		-- Buns and a mustard bottle on top.
+		box(m, hx - 2, hz, cy + 4.2, cy + 4.6, 1.6, 1, 0, C("#e0a458"), Enum.Material.SmoothPlastic)
+		post(m, hx + 2.4, hz - 0.8, cy + 4.2, cy + 5.2, 0.4, C("#ffd400"), Enum.Material.SmoothPlastic)
+	end
+	-- The team store's pop-up tent: an orange canopy over a table of folded jerseys and a rack.
+	do
+		local tx, tz = PLAZA_X0 + 43, -98
+		local W, D = 10, 10
+		for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+			post(m, tx + c[1] * W / 2, tz + c[2] * D / 2, cy, cy + 8, 0.3, STEEL, Enum.Material.Metal, true)
+		end
+		box(m, tx, tz, cy + 8, cy + 8.4, W + 0.4, D + 0.4, 0, ORANGE, Enum.Material.Fabric)
+		-- Its roof steps up to a peak in three tiers.
+		box(m, tx, tz, cy + 8.4, cy + 8.9, W * 0.7, D * 0.7, 0, ORANGE, Enum.Material.Fabric)
+		box(m, tx, tz, cy + 8.9, cy + 9.3, W * 0.4, D * 0.4, 0, ORANGE, Enum.Material.Fabric)
+		box(m, tx, tz, cy + 9.3, cy + 9.6, W * 0.15, D * 0.15, 0, NAVY, Enum.Material.Fabric)
+		local valance = box(m, tx + W / 2 + 0.22, tz, cy + 7, cy + 8.4, 0.06, D + 0.4, 0, NAVY, Enum.Material.Fabric)
+		words(valance, "METEORS GEAR", WHITE, Enum.NormalId.Right, nil, 20)
+		box(m, tx + 2, tz, cy + 2.8, cy + 3, 2.6, 7, 0, WHITE, Enum.Material.SmoothPlastic, true)
+		for _, e in { -3, 3 } do
+			box(m, tx + 2, tz + e, cy, cy + 2.8, 2.4, 0.3, 0, STEEL_DARK, Enum.Material.Metal)
+		end
+		for q = 0, 5 do
+			box(m, tx + 2, tz - 2.9 + q * 1.15, cy + 3, cy + 3.35, 1.8, 1, 0, if q % 2 == 0 then NAVY else ORANGE, Enum.Material.Fabric)
+		end
+		-- The rack: jerseys on hangers along a rail.
+		box(m, tx - 2.5, tz, cy + 6, cy + 6.15, 0.15, 8, 0, STEEL, Enum.Material.Metal)
+		for _, e in { -4, 4 } do
+			post(m, tx - 2.5, tz + e, cy, cy + 6.1, 0.2, STEEL, Enum.Material.Metal)
+		end
+		for q = 0, 5 do
+			local z = tz - 3.1 + q * 1.24
+			local j = box(m, tx - 2.5, z, cy + 3.6, cy + 5.9, 0.15, 1.9, HALF_PI, if q % 3 == 2 then WHITE else (if q % 2 == 0 then NAVY else ORANGE), Enum.Material.Fabric)
+			j.CFrame = CFrame.new(tx - 2.5, cy + 4.75, z) * CFrame.Angles(0, HALF_PI, 0)
+		end
+	end
+	-- The arena's map board by the walk: a lit panel on two posts.
+	do
+		local mx, mz = FX + 22, -34
+		for _, e in { -2.6, 2.6 } do
+			post(m, mx, mz + e, cy, cy + 8, 0.35, STEEL_DARK, Enum.Material.Metal, true)
+		end
+		box(m, mx, mz, cy + 2.4, cy + 7.6, 0.5, 5.6, 0, NAVY, Enum.Material.Metal, true)
+		local face = box(m, mx + 0.27, mz, cy + 2.7, cy + 6.6, 0.04, 5, 0, C("#e9edf2"))
+		lamp(face)
+		-- The map on it: the bowl, the court, the doors (the stands as dots).
+		local function onMap(u: number, v: number, w: number, d: number, col: Color3)
+			box(m, mx + 0.3, mz + v, cy + 4.65 + u - d / 2, cy + 4.65 + u + d / 2, 0.02, w, 0, col)
+		end
+		onMap(0, 0, 3.4, 2.2, NAVY2)
+		onMap(0, 0, 1.9, 1.1, MAPLE)
+		onMap(0, 1.75, 0.5, 0.5, ORANGE)
+		onMap(0, -1.75, 0.5, 0.5, ORANGE)
+		onMap(-1.25, 0, 1, 0.25, ORANGE)
+		local title = box(m, mx + 0.29, mz, cy + 6.65, cy + 7.5, 0.02, 5, 0, NAVY)
+		words(title, "ARENA MAP", WHITE, Enum.NormalId.Right, nil, 20)
+	end
+	-- The pickup court's chain-link fence (open on the plaza's side), a mural on its back.
+	do
+		local zc, d = 139, 37
+		local zb = zc + d / 2 + 3.5
+		local zf = zc - d / 2 + 9
+		local FENCE = C("#9aa3ab")
+		local function mesh(x: number, z: number, w: number, dd: number)
+			local g = box(m, x, z, cy, cy + 10, w, dd, 0, FENCE, Enum.Material.DiamondPlate, true)
+			g.Transparency = 0.72
+		end
+		mesh(0, zb, 52, 0.12)
+		for _, e in { -1, 1 } do
+			mesh(e * 26, (zb + zf) / 2, 0.12, zb - zf)
+			box(m, e * 26, (zb + zf) / 2, cy + 9.8, cy + 10.2, 0.3, zb - zf, 0, STEEL, Enum.Material.Metal)
+			for q = 0, 4 do
+				post(m, e * 26, zf + (zb - zf) * q / 4, cy, cy + 10.3, 0.35, STEEL, Enum.Material.Metal, true)
+			end
+		end
+		box(m, 0, zb, cy + 9.8, cy + 10.2, 52, 0.3, 0, STEEL, Enum.Material.Metal)
+		for q = 0, 6 do
+			post(m, -26 + 52 * q / 6, zb, cy, cy + 10.3, 0.35, STEEL, Enum.Material.Metal, true)
+		end
+		-- The mural: MERIDIAN HOOPS over an orange-and-navy sunburst, either side of the hoop.
+		for _, e in { -1, 1 } do
+			local x = e * 15
+			box(m, x, zb - 0.12, cy + 2, cy + 8, 14, 0.08, 0, NAVY)
+			box(m, x, zb - 0.17, cy + 2, cy + 3.4, 14, 0.04, 0, ORANGE)
+			for q = 0, 3 do
+				local ray = box(m, x + e * 3.5, zb - 0.16, cy + 2.5, cy + 9, 0.7, 0.04, 0, NAVY2)
+				ray.CFrame = CFrame.new(x + e * 3.5, cy + 5.5, zb - 0.16) * CFrame.Angles(0, 0, (q - 1.5) * 0.45)
+				ray.Size = Vector3.new(0.7, 5, 0.04)
+			end
+			local wd = box(m, x - e * 1.5, zb - 0.2, cy + 3.8, cy + 7.4, 10, 0.04, 0, NAVY)
+			wd.Transparency = 1
+			words(wd, if e > 0 then "MERIDIAN" else "HOOPS", ORANGE, Enum.NormalId.Front, WHITE, 18)
+		end
+	end
+end)
+
+-- The roof: plant on the crown (air handlers with their fans), lightning rods round its edge.
+job("far", "rooftop", function(m: Model)
+	local y = 56.5
+	for _, c in { { -8, -24 }, { 8, -24 }, { -8, 24 }, { 8, 24 } } do
+		box(m, c[1], c[2], y, y + 3.2, 6, 9, 0, C("#c3c8cd"), Enum.Material.Metal)
+		box(m, c[1], c[2], y + 3.2, y + 3.4, 6.2, 9.2, 0, C("#a9b0b7"), Enum.Material.Metal)
+		for _, e in { -2.2, 2.2 } do
+			post(m, c[1], c[2] + e, y + 3.4, y + 4, 3.4, STEEL_DARK, Enum.Material.Metal)
+			post(m, c[1], c[2] + e, y + 4, y + 4.1, 2.6, BLACK, Enum.Material.Metal)
+		end
+		-- Louvres down its side.
+		for q = 0, 3 do
+			box(m, c[1] + 3.05, c[2], y + 0.5 + q * 0.6, y + 0.8 + q * 0.6, 0.12, 7, 0, STEEL_DARK, Enum.Material.Metal)
+		end
+	end
+	-- Ducts between the units.
+	for _, e in { -1, 1 } do
+		box(m, 0, e * 24, y + 0.5, y + 2, 10, 1.5, 0, C("#b5bbc1"), Enum.Material.Metal)
+	end
+	for _, c in { { -16, -38 }, { 16, -38 }, { -16, 38 }, { 16, 38 }, { -16, 0 }, { 16, 0 } } do
+		post(m, c[1], c[2], y, y + 5, 0.2, STEEL, Enum.Material.Metal)
+	end
+end)
+
+-- Up in the roof: steel trusses across the bowl, speaker clusters off the catwalk's corners, the
+-- Meteors' championship banners.
+job("base", "rafters", function(m: Model)
+	local yt, yb = A.ROOF - 3.2, A.ROOF - 6.6
+	local span = A.HX + O - 3
+	for _, z in { -42, -26, -10, 10, 26, 42 } do
+		box(m, 0, z, yt - 0.5, yt, span * 2, 0.6, 0, STEEL_DARK, Enum.Material.Metal)
+		box(m, 0, z, yb, yb + 0.5, span * 2 - 8, 0.6, 0, STEEL_DARK, Enum.Material.Metal)
+		local n = 10
+		for q = 0, n - 1 do
+			local x0 = -(span - 4) + (span - 4) * 2 * q / n
+			local x1 = -(span - 4) + (span - 4) * 2 * (q + 1) / n
+			local up = q % 2 == 0
+			bar(m, Vector3.new(x0, if up then yb + 0.25 else yt - 0.25, z), Vector3.new(x1, if up then yt - 0.25 else yb + 0.25, z), 0.35, STEEL, Enum.Material.Metal)
+		end
+	end
+	local cy = A.ROOF - 8
+	local w, l = HW + 14, HL + 16
+	for _, c in { { w, l }, { -w, l }, { w, -l }, { -w, -l } } do
+		local sx, sz = c[1] * 0.92, c[2] * 0.95
+		post(m, sx, sz, cy - 1.8, cy - 0.3, 0.15, STEEL)
+		box(m, sx, sz, cy - 6.4, cy - 1.8, 2.6, 2.6, 0, BLACK, Enum.Material.SmoothPlastic)
+		box(m, sx, sz, cy - 5.9, cy - 2.3, 2.66, 2.66, 0, C("#22262c"), Enum.Material.Fabric)
+	end
+	for i, txt in { "TOWN LEAGUE CHAMPIONS", "TOWN LEAGUE FINALISTS" } do
+		local x = -(A.HX + 18)
+		local z = -11 + (i - 1) * 22
+		local b = box(m, x, z, A.ROOF - 21, A.ROOF - 9, 0.15, 7.5, 0, NAVY, Enum.Material.Fabric)
+		box(m, x, z, A.ROOF - 21, A.ROOF - 20.2, 0.17, 7.5, 0, ORANGE, Enum.Material.Fabric)
+		local l2 = words(b, `★\n{txt}`, WHITE, Enum.NormalId.Right, ORANGE, 16)
+		l2.LineHeight = 0.9
+		post(m, x, z, A.ROOF - 9, A.ROOF - 2.6, 0.1, STEEL_DARK)
+	end
+end)
+
+-- The concourse close up: a navy dado along the bowl's wall, the floor's orange and navy inlay,
+-- padded column wraps, the Meteors' player murals, hanging signs, queue lanes at the stands and
+-- high tables to eat at.
+job("near", "concoursedetail", function(m: Model)
+	local CD = A.CONCOURSE_D
+	for _, r in A.runs(CD, 7, false, { vom = true, team = true }) do
+		ringBand(m, CD + 0.3, CD + 0.42, 0, 3, NAVY2, Enum.Material.SmoothPlastic, false, r[1], r[2])
+		ringBand(m, CD + 0.3, CD + 0.48, 3, 3.25, ORANGE, Enum.Material.SmoothPlastic, false, r[1], r[2])
+	end
+	ringBand(m, CD + 8, CD + 8.5, 0, 0.02, ORANGE, Enum.Material.SmoothPlastic, false)
+	ringBand(m, CD + 9, CD + 9.5, 0, 0.02, NAVY2, Enum.Material.SmoothPlastic, false)
+	-- Column wraps.
+	local dcol = CD + 13
+	local Lc = A.around(dcol)
+	for k = 0, 23 do
+		local x, z = A.at(dcol, Lc * (k + 0.5) / 24)
+		post(m, x, z, 0, 3.4, 2.6, NAVY, Enum.Material.Fabric)
+		post(m, x, z, 3.4, 3.7, 2.7, ORANGE, Enum.Material.SmoothPlastic)
+	end
+	-- The murals: each great's number and name on a big panel on the wall (between the TVs).
+	local dw = CD + 0.45
+	local Lw = A.around(dw)
+	local greats = { { "7", "VEGA" }, { "23", "NOVA" }, { "11", "ORION" }, { "3", "COMET" }, { "32", "ATLAS" }, { "5", "LYRA" }, { "21", "RIGEL" }, { "1", "SOL" } }
+	local g = 0
+	for k = 0, 15 do
+		local s = Lw * (k + 0.75) / 16
+		local x, z, nx, nz = A.at(dw, s)
+		local ok = true
+		for _, ds in { -5, 0, 5 } do
+			local px, pz, qx, qz = A.at(dw, s + ds)
+			if A.gapAt(px - qx, pz - qz, 1) ~= nil then
+				ok = false
+			end
+		end
+		if ok and k % 2 == 0 then
+			g += 1
+			local who = greats[(g - 1) % #greats + 1]
+			local yaw = math.atan2(nx, nz)
+			box(m, x + nx * 0.1, z + nz * 0.1, 3.5, 9.6, 9, 0.2, yaw, NAVY, Enum.Material.SmoothPlastic)
+			box(m, x + nx * 0.22, z + nz * 0.22, 3.5, 4.4, 9, 0.05, yaw, ORANGE, Enum.Material.SmoothPlastic)
+			-- A slanting streak (the comet) behind the number.
+			local streak = box(m, x + nx * 0.2, z + nz * 0.2, 5, 9, 1.1, 0.04, yaw, NAVY2, Enum.Material.SmoothPlastic)
+			streak.CFrame = CFrame.new(x + nx * 0.2, 6.8, z + nz * 0.2) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(0, 0, 0.6)
+			streak.Size = Vector3.new(1.1, 7, 0.04)
+			local num = box(m, x + nx * 0.25, z + nz * 0.25, 4.6, 8.4, 5, 0.03, yaw, NAVY)
+			num.Transparency = 1
+			words(num, who[1], ORANGE, Enum.NormalId.Back, WHITE, 16)
+			local name = box(m, x + nx * 0.25, z + nz * 0.25, 8.4, 9.4, 7, 0.03, yaw, NAVY)
+			name.Transparency = 1
+			words(name, who[2], WHITE, Enum.NormalId.Back, nil, 20)
+			local tag = box(m, x + nx * 0.25, z + nz * 0.25, 3.55, 4.35, 8, 0.03, yaw, ORANGE)
+			tag.Transparency = 1
+			words(tag, "METEORS GREATS", NAVY, Enum.NormalId.Back, nil, 20)
+		end
+	end
+	-- Hanging signs across the concourse (read walking round it).
+	local dm = CD + 6.5
+	local Lm = A.around(dm)
+	for k, txt in { "FOOD & DRINK", "TEAM STORE", "SIXTH MAN BAR", "RESTROOMS", "ALL SECTIONS", "EXIT TO PLAZA" } do
+		local x, z, nx, nz = A.at(dm, Lm * (k - 0.5) / 6)
+		local yaw = math.atan2(nx, nz)
+		local sign = box(m, x, z, A.CEILING - 3.1, A.CEILING - 1.5, 0.3, 8, yaw, NAVY, Enum.Material.SmoothPlastic)
+		words(sign, txt, WHITE, Enum.NormalId.Left, nil, 20)
+		words(sign, txt, WHITE, Enum.NormalId.Right, nil, 20)
+		local edge = box(m, x, z, A.CEILING - 3.25, A.CEILING - 3.1, 0.32, 8, yaw, ORANGE, Enum.Material.Neon)
+		lamp(edge)
+		for _, e in { -3, 3 } do
+			post(m, x + nx * e, z + nz * e, A.CEILING - 1.5, A.CEILING - 0.6, 0.1, STEEL)
+		end
+	end
+	-- Queue lanes up to each food stand's counter.
+	for _, s in A.STANDS do
+		if FOOD_COLOURS[s.id] then
+			local f = standFrame(s)
+			for _, e in { -2.6, 2.6 } do
+				for _, zz in { 2.6, 7.4 } do
+					local p = f * CFrame.new(e, 0, zz)
+					post(m, p.X, p.Z, 0, 3, 0.3, STEEL, Enum.Material.Metal)
+					post(m, p.X, p.Z, 0, 0.15, 1, STEEL_DARK, Enum.Material.Metal)
+				end
+				inFrame(m, f, e, 2.55, 2.85, 5, 0.06, 4.8, NAVY, Enum.Material.Fabric)
+			end
+		end
+	end
+	-- High tables with stools, out past the columns where there's no stand.
+	local dt = CD + 19
+	local Lt = A.around(dt)
+	for k = 0, 23 do
+		local x, z = A.at(dt, Lt * (k + 0.5) / 24)
+		local clear = true
+		for _, s in A.STANDS do
+			if math.sqrt((x - s.x) ^ 2 + (z - s.z) ^ 2) < s.w / 2 + 6 then
+				clear = false
+			end
+		end
+		if clear then
+			post(m, x, z, 0, 0.15, 1.8, STEEL_DARK, Enum.Material.Metal, true)
+			post(m, x, z, 0, 3.6, 0.35, STEEL_DARK, Enum.Material.Metal, true)
+			post(m, x, z, 3.6, 3.8, 3, C("#2b2f36"), Enum.Material.SmoothPlastic, true)
+			for _, a in { 0.4, 2.5, 4.6 } do
+				local sx, sz = x + math.cos(a + k) * 2.4, z + math.sin(a + k) * 2.4
+				post(m, sx, sz, 0, 2.6, 0.22, STEEL, Enum.Material.Metal, true)
+				post(m, sx, sz, 2.6, 2.85, 1.3, ORANGE, Enum.Material.SmoothPlastic, true)
+			end
+		end
+	end
+end)
+
 -- ---- The fans ------------------------------------------------------------------------------------
 
 local SKIN = { "#8d5524", "#c68642", "#e0ac69", "#f1c27d", "#ffdbac", "#5c3a21", "#a5714a" }
@@ -1388,12 +1802,6 @@ local function plainFan(m: Instance, f: Fan, up: boolean): { BasePart }
 end
 
 -- A pose for the live townspeople (client/TownLife figures), as client/Raceway's crowd.
-local K = TownLife._K :: number
-local LEG = TownLife.LEG :: number
-local SIT = TownLife.SIT_HIP :: number
-local function arm(roll: number, pitch: number): CFrame
-	return CFrame.Angles(pitch, 0, 0) * CFrame.Angles(0, 0, roll)
-end
 local function fanPose(kind: string, t: number, k: number): any
 	local ph = t + k * 1.7
 	local legs = { { 0, 0 }, { 0, 0 } }
