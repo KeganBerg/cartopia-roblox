@@ -261,7 +261,7 @@ job("far", "exterior", function(m: Model)
 	end
 	-- HOME OF THE METEORS on the back, the team's ball on the ends (the front's sign is the
 	-- atrium's, below).
-	local back = box(m, -FX - 1.9, 0, 21, 31, 0.6, 64, 0, NAVY, Enum.Material.Metal)
+	local back = box(m, -FX - 3.15, 0, 21, 31, 0.6, 64, 0, NAVY, Enum.Material.Metal)
 	words(back, "HOME OF THE METEORS", WHITE, Enum.NormalId.Left, ORANGE, 12)
 	for _, s in { -1, 1 } do
 		local z = s * (A.HZ + O + 1.25)
@@ -709,13 +709,18 @@ for k = 1, LOWER do
 		end
 		-- Aisle steps: half-height steps in each aisle's gap (and the nosing lines).
 		for _, g in A.GAPS do
-			if g.kind == "aisle" and k <= g.rows then
+			if g.kind == "aisle" and k <= g.rows and k > 1 then
 				local dm = d + TREAD / 2
 				local s = A.sOf(dm, g.x + g.nx * (dm + 1), g.z + g.nz * (dm + 1))
 				local x, z, nx, nz = A.at(dm, s)
 				local yaw = math.atan2(nx, nz)
-				box(m, x - nx * TREAD / 4, z - nz * TREAD / 4, y - A.RISE, y - A.RISE / 2, g.half * 2 + 0.2, TREAD / 2, yaw, CONCRETE_DARK, Enum.Material.Concrete, true)
-				box(m, x + nx * 0.02, z + nz * 0.02, y, y + 0.02, g.half * 2, 0.3, yaw, C("#e9c46a"))
+				-- (The half step sits on the row below's back half, in front of this row.)
+				local back = TREAD / 2 + TREAD / 4
+				box(m, x - nx * back, z - nz * back, y - A.RISE, y - A.RISE / 2, g.half * 2 - 0.3, TREAD / 2, yaw, CONCRETE_DARK, Enum.Material.Concrete, true)
+				-- Nosing lines along each step's front edge, just proud of its top.
+				for _, e in { { TREAD / 2 - 0.15, 0 }, { TREAD - 0.15, A.RISE / 2 } } do
+					box(m, x - nx * e[1], z - nz * e[1], y - e[2] + 0.005, y - e[2] + 0.055, g.half * 2 - 0.1, 0.3, yaw, C("#e9c46a"))
+				end
 			end
 		end
 	end)
@@ -726,7 +731,7 @@ for k = 1, UPPER do
 		ringBand(m, d, d + TREAD, y - 1.4, y, CONCRETE, Enum.Material.Concrete, true)
 		if k == UPPER then
 			-- Behind the top row: the wall up to the roof.
-			ringBand(m, d + TREAD, O - 0.4, y - 1.4, A.ROOF - 2, CONCRETE_DARK, Enum.Material.Concrete, true)
+			ringBand(m, d + TREAD, O - 0.4, y - 1.4, A.ROOF - 2.05, CONCRETE_DARK, Enum.Material.Concrete, true)
 		end
 	end)
 end
@@ -756,15 +761,25 @@ job("base", "bowlfront", function(m: Model)
 	ringBand(m, LOWER * TREAD + 0.8, A.UP_D - 1.4, top - 1.2, top - 0.2, CONCRETE, Enum.Material.Concrete, true)
 	-- The concourse's ceiling under the back rows and the upper bowl.
 	-- (Light, with two rings of light panels along it, so the concourse is bright and open.)
-	ringBand(m, A.CONCOURSE_D, O - 0.4, A.CEILING - 0.6, A.CEILING, C("#d9d4ca"), Enum.Material.SmoothPlastic, false)
-	for _, dd in { A.CONCOURSE_D + 6, O - 9 } do
-		for _, p in ringBand(m, dd - 0.5, dd + 0.5, A.CEILING - 0.66, A.CEILING - 0.6, C("#fff6e6"), Enum.Material.Neon, false) do
-			lamp(p)
-		end
+	-- Low under the lower bowl's back rows; past them (under the upper bowl) it steps up, so the
+	-- stands along the outer wall, their names up top, sit under it whole.
+	local back = LOWER * TREAD
+	local HIGH = 14.4
+	ringBand(m, A.CONCOURSE_D, back, A.CEILING - 0.6, A.CEILING, C("#d9d4ca"), Enum.Material.SmoothPlastic, false)
+	ringBand(m, back, O - 0.4, HIGH, HIGH + 0.6, C("#d9d4ca"), Enum.Material.SmoothPlastic, false)
+	ringBand(m, back, back + 0.15, A.CEILING - 0.6, HIGH, C("#d9d4ca"), Enum.Material.SmoothPlastic, false)
+	for _, p in ringBand(m, back + 0.15, back + 0.2, HIGH - 0.9, HIGH - 0.6, ORANGE, Enum.Material.Neon, false) do
+		lamp(p)
+	end
+	for _, p in ringBand(m, A.CONCOURSE_D + 5.5, A.CONCOURSE_D + 6.5, A.CEILING - 0.66, A.CEILING - 0.6, C("#fff6e6"), Enum.Material.Neon, false) do
+		lamp(p)
+	end
+	for _, p in ringBand(m, O - 9.5, O - 8.5, HIGH - 0.06, HIGH, C("#fff6e6"), Enum.Material.Neon, false) do
+		lamp(p)
 	end
 	-- The concourse's inner wall (the back of row 7's mass), with the tunnels' openings.
 	for _, r in A.runs(A.CONCOURSE_D, 7, false, { vom = true, team = true }) do
-		ringBand(m, A.CONCOURSE_D - 0.1, A.CONCOURSE_D + 0.3, 0, A.CEILING - 0.6, WALL, Enum.Material.SmoothPlastic, true, r[1], r[2])
+		ringBand(m, A.CONCOURSE_D + 0.01, A.CONCOURSE_D + 0.3, 0, A.CEILING - 0.6, WALL, Enum.Material.SmoothPlastic, true, r[1], r[2])
 		-- An orange stripe along it at head height.
 		ringBand(m, A.CONCOURSE_D + 0.3, A.CONCOURSE_D + 0.36, 6.2, 6.9, ORANGE, Enum.Material.SmoothPlastic, false, r[1], r[2])
 	end
@@ -810,8 +825,9 @@ end)
 
 job("base", "roofinside", function(m: Model)
 	-- The ceiling under the roof, dark, so the lights and the jumbotron stand out.
-	box(m, 0, 0, A.ROOF - 3, A.ROOF - 2.6, (A.HX - A.RC) * 2 + 0.4, (A.HZ - A.RC) * 2 + 0.4, 0, CEILING, Enum.Material.SmoothPlastic)
-	ringBand(m, -A.RC, O - 0.4, A.ROOF - 3, A.ROOF - 2.6, CEILING, Enum.Material.SmoothPlastic, false)
+	-- (Its underside just below the roof's, so the two never flicker.)
+	box(m, 0, 0, A.ROOF - 3.06, A.ROOF - 2.6, (A.HX - A.RC) * 2 + 0.4, (A.HZ - A.RC) * 2 + 0.4, 0, CEILING, Enum.Material.SmoothPlastic)
+	ringBand(m, -A.RC, O - 0.4, A.ROOF - 3.06, A.ROOF - 2.6, CEILING, Enum.Material.SmoothPlastic, false)
 	-- The catwalk ring over the court and its lights pointing down.
 	local cy = A.ROOF - 8
 	local w, l = HW + 14, HL + 16
@@ -1029,11 +1045,11 @@ local function foodStand(m: Instance, s: any)
 	local cols = FOOD_COLOURS[s.id] or { "#ff8a00", "#14213d" }
 	local c1, c2 = C(cols[1]), C(cols[2])
 	-- Back wall, side walls, soffit with the name.
-	inFrame(m, f, 0, 0, 13.5, -5.6, w, 0.6, WALL, Enum.Material.SmoothPlastic, true)
+	inFrame(m, f, 0, 0, 13.5, -5.6, w - 0.04, 0.6, WALL, Enum.Material.SmoothPlastic, true)
 	for _, e in { -1, 1 } do
 		inFrame(m, f, e * (w / 2 - 0.3), 0, 13.5, -3, 0.6, 5.8, c2, Enum.Material.SmoothPlastic, true)
 	end
-	local head = inFrame(m, f, 0, 10.6, 13.5, -0.2, w, 1, c1, Enum.Material.SmoothPlastic, true)
+	local head = inFrame(m, f, 0, 10.6, 13.5, -0.2, w - 0.04, 1, c1, Enum.Material.SmoothPlastic, true)
 	words(head, `{s.icon} {s.name}`, WHITE, Enum.NormalId.Back, C("#1b1b1b"), 18)
 	lamp(inFrame(m, f, 0, 10.4, 10.6, 0.15, w - 0.4, 0.3, C("#fff2cc"), Enum.Material.Neon))
 	-- The counter: a front panel in the stand's colour, stainless top, a sneeze guard.
@@ -1208,15 +1224,44 @@ end
 local function restrooms(m: Instance, s: any)
 	local f = standFrame(s)
 	local w = s.w
-	inFrame(m, f, 0, 0, 13.5, -1, w, 0.6, C("#dfe7ec"), Enum.Material.SmoothPlastic, true)
+	local TILE = C("#dfe7ec")
+	inFrame(m, f, 0, 0, 13.5, -1, w, 0.6, TILE, Enum.Material.SmoothPlastic, true)
+	-- Tiles up to shoulder height (a band of the team's navy on top), a lit header with the word.
+	inFrame(m, f, 0, 0, 5.4, -0.66, w - 0.2, 0.08, C("#eef3f6"), Enum.Material.Slate)
+	inFrame(m, f, 0, 5.4, 5.8, -0.64, w - 0.2, 0.1, NAVY2, Enum.Material.SmoothPlastic)
+	local head = inFrame(m, f, 0, 11, 12.6, -0.5, w - 2, 0.4, NAVY, Enum.Material.SmoothPlastic)
+	words(head, "RESTROOMS", WHITE, Enum.NormalId.Back, nil, 20)
+	lamp(inFrame(m, f, 0, 10.8, 11, -0.4, w - 2.4, 0.2, C("#fff2cc"), Enum.Material.Neon))
 	for i, e in { -1, 1 } do
-		local door = inFrame(m, f, e * w / 4, 0, 8, -0.62, 5, 0.2, C("#5c6b78"), Enum.Material.Metal)
-		local sign = inFrame(m, f, e * w / 4, 8.6, 10.6, -0.62, 4, 0.2, NAVY)
-		words(sign, if i == 1 then "🚹" else "🚺", WHITE, Enum.NormalId.Back, nil, 20)
-		local _ = door
+		local x = e * w / 4
+		-- The door in its steel frame, a push plate and a kick plate.
+		inFrame(m, f, x, 0, 8.3, -0.6, 5.6, 0.16, STEEL_DARK, Enum.Material.Metal)
+		inFrame(m, f, x, 0, 8, -0.5, 5, 0.12, C("#6f7f8c"), Enum.Material.Metal)
+		inFrame(m, f, x + e * -1.7, 3.6, 4.8, -0.43, 0.5, 0.04, STEEL, Enum.Material.Metal)
+		inFrame(m, f, x, 0, 0.9, -0.43, 4.6, 0.04, STEEL, Enum.Material.Metal)
+		-- Its sign: a figure (a dress for the women's) over the word.
+		local plate = inFrame(m, f, x, 8.6, 10.6, -0.62, 4, 0.2, NAVY)
+		local label = inFrame(m, f, x, 8.7, 9.3, -0.5, 3.6, 0.02, NAVY)
+		label.Transparency = 1
+		words(label, if i == 1 then "MEN" else "WOMEN", WHITE, Enum.NormalId.Back, nil, 30)
+		local _ = plate
+		local fx = x
+		local hp = f * CFrame.new(fx, 10.25, -0.47)
+		part(m, Vector3.new(0.05, 0.42, 0.42), hp * CFrame.Angles(0, HALF_PI, 0), WHITE, Enum.Material.SmoothPlastic, false, Enum.PartType.Cylinder)
+		if i == 1 then
+			inFrame(m, f, fx, 9.4, 9.95, -0.48, 0.42, 0.04, WHITE)
+		else
+			inFrame(m, f, fx, 9.65, 9.95, -0.48, 0.36, 0.04, WHITE)
+			inFrame(m, f, fx, 9.4, 9.65, -0.48, 0.6, 0.04, WHITE)
+		end
 	end
-	-- Water fountains between.
-	inFrame(m, f, 0, 2.6, 3.4, -0.3, 2.6, 1, C("#c9d1d8"), Enum.Material.Metal, true)
+	-- The water fountain between: a steel basin on a bracket, its spout, a bottle filler over it.
+	inFrame(m, f, 0, 2.7, 3.4, -0.2, 2.6, 1.2, C("#c9d1d8"), Enum.Material.Metal, true)
+	inFrame(m, f, 0, 3.4, 3.45, -0.2, 2.2, 0.9, C("#9aa5ae"), Enum.Material.Metal)
+	inFrame(m, f, 0, 1.4, 2.7, -0.55, 0.6, 0.4, STEEL_DARK, Enum.Material.Metal)
+	inFrame(m, f, 0.5, 3.45, 3.75, -0.3, 0.12, 0.3, STEEL, Enum.Material.Metal)
+	inFrame(m, f, 0, 4.2, 6.4, -0.52, 1.6, 0.3, C("#cfd6dc"), Enum.Material.Metal)
+	lamp(inFrame(m, f, 0, 5.6, 6.1, -0.36, 1, 0.04, C("#7fd3ff"), Enum.Material.Neon))
 end
 
 for _, s in A.STANDS do
@@ -1353,7 +1398,7 @@ job("base", "plazadetail", function(m: Model)
 		post(m, x, z, cy + 0.6, cy + 20, 0.4, C("#d9dde1"), Enum.Material.Metal, true)
 		part(m, Vector3.one * 0.8, CFrame.new(x, cy + 20.3, z), C("#c9a227"), Enum.Material.Metal, false, Enum.PartType.Ball)
 		local flag = box(m, x + 3.3, z, cy + 15, cy + 19.4, 6.2, 0.1, 0, C(team.colour), Enum.Material.Fabric)
-		box(m, x + 3.3, z, cy + 15, cy + 15.5, 6.2, 0.12, 0, C(team.trim), Enum.Material.Fabric)
+		box(m, x + 3.3, z, cy + 15, cy + 15.5, 6.24, 0.12, 0, C(team.trim), Enum.Material.Fabric)
 		for _, f in { Enum.NormalId.Front, Enum.NormalId.Back } do
 			words(flag, team.abbr, C(team.trim), f, nil, 16)
 		end
@@ -1463,8 +1508,10 @@ job("base", "plazadetail", function(m: Model)
 		local face = box(m, mx + 0.27, mz, cy + 2.7, cy + 6.6, 0.04, 5, 0, C("#e9edf2"))
 		lamp(face)
 		-- The map on it: the bowl, the court, the doors (the stands as dots).
+		local layer = 0
 		local function onMap(u: number, v: number, w: number, d: number, col: Color3)
-			box(m, mx + 0.3, mz + v, cy + 4.65 + u - d / 2, cy + 4.65 + u + d / 2, 0.02, w, 0, col)
+			layer += 1
+			box(m, mx + 0.27 + layer * 0.012, mz + v, cy + 4.65 + u - d / 2, cy + 4.65 + u + d / 2, 0.02, w, 0, col)
 		end
 		onMap(0, 0, 3.4, 2.2, NAVY2)
 		onMap(0, 0, 1.9, 1.1, MAPLE)
@@ -1530,7 +1577,7 @@ job("far", "rooftop", function(m: Model)
 	end
 	-- Ducts between the units.
 	for _, e in { -1, 1 } do
-		box(m, 0, e * 24, y + 0.5, y + 2, 10, 1.5, 0, C("#b5bbc1"), Enum.Material.Metal)
+		box(m, 0, e * 24, y + 0.5, y + 2, 9.7, 1.5, 0, C("#b5bbc1"), Enum.Material.Metal)
 	end
 	for _, c in { { -16, -38 }, { 16, -38 }, { -16, 38 }, { 16, 38 }, { -16, 0 }, { 16, 0 } } do
 		post(m, c[1], c[2], y, y + 5, 0.2, STEEL, Enum.Material.Metal)
@@ -1565,7 +1612,7 @@ job("base", "rafters", function(m: Model)
 		local x = -(A.HX + 18)
 		local z = -11 + (i - 1) * 22
 		local b = box(m, x, z, A.ROOF - 21, A.ROOF - 9, 0.15, 7.5, 0, NAVY, Enum.Material.Fabric)
-		box(m, x, z, A.ROOF - 21, A.ROOF - 20.2, 0.17, 7.5, 0, ORANGE, Enum.Material.Fabric)
+		box(m, x, z, A.ROOF - 21, A.ROOF - 20.2, 0.19, 7.54, 0, ORANGE, Enum.Material.Fabric)
 		local l2 = words(b, `★\n{txt}`, WHITE, Enum.NormalId.Right, ORANGE, 16)
 		l2.LineHeight = 0.9
 		post(m, x, z, A.ROOF - 9, A.ROOF - 2.6, 0.1, STEEL_DARK)
