@@ -165,7 +165,9 @@ local function build(p: Prop, pool: { any }): Model?
 			end
 		end
 	end
-	m:PivotTo(CFrame.new(p.x, p.y, p.z) * CFrame.Angles(0, p.yaw, 0))
+	-- (Set down onto the sidewalk: the web's props stand on its lot slab, shared/PropHits.FOOT.)
+	local foot = (PropHits.FOOT[p.name] or 0) * p.scale
+	m:PivotTo(CFrame.new(p.x, p.y - foot, p.z) * CFrame.Angles(0, p.yaw, 0))
 	local shapes = PropHits.shapes(p.name, p.scale)
 	if shapes then
 		local at = m:GetPivot()
