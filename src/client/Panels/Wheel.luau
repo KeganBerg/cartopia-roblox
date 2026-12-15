@@ -404,20 +404,103 @@ function Wheel.open(ctx: any): Instance
 	local spin: () -> ()
 
 	-- Wide: two columns of rows (icon, amount, odds at the end), right of the wheel. Tall: four
-	-- columns of tiles (icon over amount over odds) along the bottom.
+	-- columns of tiles (icon over amount over odds) along the bottom. A part or paint name too long
+	-- for its card at full size gets a card twice as wide (Kegan, 2026-12-15: "just expand cards"),
+	-- so every name shows whole at the same size as the amounts.
+	local TOP = 64 -- the title bar
+	local function sliceText(s: any): string
+		local text = amount(s, level)
+		if text == "" then
+			local d = if s.kind == "part" then todayPicks.part else todayPicks.skin
+			text = if d then pickName(d) elseif s.kind == "part" then "Part" else "Paint"
+		end
+		return text
+	end
+	local function oddsWidth(s: any): number
+		return math.min(50, Ui.textWidth(pct(wheel.wheelPct(s)), 20)) + 8 + 8
+	end
+	-- The dock's size for this screen and how its cards pack: { s, col, row, span } per slice.
+	type Card = { s: any, col: number, row: number, span: number }
+	local function plan(vp: Vector2, isWide: boolean): (number, number, number, { Card }, number)
+		local cols = if isWide then 2 else 4
+		local w = if isWide then 384 else math.min(520, vp.X - 16)
+		local cellW = (w - 10 - 5 * (cols - 1)) / cols
+		local spans: { number } = {}
+		for i, s in WHEEL do
+			spans[i] = 1
+			if s.kind == "part" or s.kind == "skin" then
+				local text = sliceText(s)
+				local fits = if isWide
+					then fitSize(text, cellW - (16 + 26) - oddsWidth(s), 30, 22, 22) ~= nil
+					else fitSize(text, cellW - 8, 20, 20, 20) ~= nil
+				if not fits then
+					spans[i] = 2
+				end
+			end
+		end
+		-- Two columns: one wide name card would leave a hole, so then both names go wide.
+		if isWide then
+			local any = false
+			for i, s in WHEEL do
+				any = any or ((s.kind == "part" or s.kind == "skin") and spans[i] == 2)
+			end
+			if any then
+				for i, s in WHEEL do
+					if s.kind == "part" or s.kind == "skin" then
+						spans[i] = 2
+					end
+				end
+			end
+		end
+		-- Pack in wheel order; a single card may step up to fill the gap a wide one leaves.
+		local cards: { Card } = {}
+		local left: { number } = {}
+		for i = 1, #WHEEL do
+			table.insert(left, i)
+		end
+		local row = 0
+		while #left > 0 do
+			local free, col = cols, 0
+			local k = 1
+			local first = #cards + 1
+			while k <= #left and free > 0 do
+				local i = left[k]
+				if spans[i] <= free then
+					table.insert(cards, { s = WHEEL[i], col = col, row = row, span = spans[i] })
+					col += spans[i]
+					free -= spans[i]
+					table.remove(left, k)
+				else
+					k += 1
+				end
+			end
+			-- A short last row sits in the middle, not against the left edge.
+			for c = first, #cards do
+				cards[c].col += free / 2
+			end
+			row += 1
+		end
+		-- Rows as tall as before, a little shorter when that's what it takes to fit under the title.
+		local rowH = if isWide then 46 else 84
+		if isWide then
+			local room = vp.Y - TOP - 16 - (8 + 60) - 10 - 5 * (row - 1)
+			rowH = math.clamp(math.floor(room / row), 36, 46)
+		end
+		local oddsH = row * rowH + (row - 1) * 5 + 10
+		return w, rowH, oddsH, cards, cols
+	end
 	local function buildDock(vp: Vector2)
 		if dock then
 			dock:Destroy()
 		end
 		-- (Tall tiles fit the crowned jackpot's icon, amount and odds without touching the edge.)
-		local rowH = if wide then 46 else 84
-		local cols = if wide then 2 else 4
-		local oddsH = (N / cols) * rowH + (N / cols - 1) * 5 + 10
-		local w = if wide then 384 else math.min(520, vp.X - 16)
+		local w, rowH, oddsH, cards, cols = plan(vp, wide)
+		local cellW = (w - 10 - 5 * (cols - 1)) / cols
 		local f = Ui.new("Frame", {
 			Name = "Dock",
 			AnchorPoint = if wide then Vector2.new(1, 0.5) else Vector2.new(0.5, 1),
-			Position = if wide then UDim2.new(1, -16, 0.5, 0) else UDim2.new(0.5, 0, 1, -10),
+			-- (Wide: centred in the space under the title bar, never tucked under it.)
+			Position = if wide then UDim2.new(1, -16, 0.5, TOP / 2) else UDim2.new(0.5, 0, 1, -10),
 			Size = UDim2.fromOffset(w, oddsH + 8 + 60),
 			BackgroundTransparency = 1,
 			ZIndex = 10,
@@ -426,32 +509,34 @@ function Wheel.open(ctx: any): Instance
 		local odds = Ui.new("Frame", { Name = "Odds", Size = UDim2.new(1, 0, 0, oddsH), BackgroundColor3 = DOCK, BackgroundTransparency = 0.18, ZIndex = 10, Parent = f }, {
 			Ui.corner(14),
 			Ui.stroke(2, Ui.WHITE, 0.75),
-			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5), PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5) }),
-			Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / cols, -5 * (cols - 1) / cols - 1, 0, rowH), CellPadding = UDim2.fromOffset(5, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
-		for i, s in WHEEL do
+		for i, card in cards do
+			local s = card.s
 			local c = tierColor(s.tier)
-			local row = Ui.new("Frame", { Name = s.id, LayoutOrder = i, BackgroundColor3 = Ui.WHITE, ZIndex = 10, Parent = odds }, {
+			local cw = cellW * card.span + 5 * (card.span - 1)
+			local row = Ui.new("Frame", {
+				Name = s.id,
+				LayoutOrder = i,
+				Position = UDim2.fromOffset(5 + card.col * (cellW + 5), 5 + card.row * (rowH + 5)),
+				Size = UDim2.fromOffset(cw, rowH),
+				BackgroundColor3 = Ui.WHITE,
+				ZIndex = 10,
+				Parent = odds,
+			}, {
 				Ui.corner(10),
 				Ui.stroke(2, c),
 				Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(mix(c, Color3.fromHex("#1a1428"), 0.55), mix(c, Color3.fromHex("#120c1c"), 0.25)) }),
 			})
-			local text = amount(s, level)
-			if text == "" then
-				local d = if s.kind == "part" then todayPicks.part else todayPicks.skin
-				text = if d then pickName(d) elseif s.kind == "part" then "Part" else "Paint"
-			end
+			local text = sliceText(s)
 			local icon = sliceIcon(row, s, if wide then 26 else 24, 11)
 			if wide then
 				icon.AnchorPoint = Vector2.new(0, 0.5)
 				icon.Position = UDim2.new(0, 10, 0.5, 0)
 				-- Big bold words (Kegan, 2026-12-12: the odds were tiny).
-				-- (The amount steps down a size or two only if it would run into the odds; a long part or
-				-- paint name goes onto two lines, then smaller, never under the odds.)
-				local cellW = (w - 10 - 5) / 2
-				-- (The odds take only their own width plus a gap, so a name gets all the rest.)
-				local oddsW = math.min(50, Ui.textWidth(pct(wheel.wheelPct(s)), 20)) + 8 + 8
-				local room = cellW - (16 + icon.Size.X.Offset) - oddsW
+				-- (The amount steps down a size or two only if it would run into the odds; a name on a
+				-- wide card goes onto two lines before it gets smaller, never under the odds.)
+				local oddsW = oddsWidth(s)
+				local room = cw - (16 + icon.Size.X.Offset) - oddsW
 				local ts = fitSize(text, room, rowH - 4, 22, 11) or 11
 				Ui.text({ Text = text, TextSize = ts, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16 + icon.Size.X.Offset, 0), Size = UDim2.new(1, -(16 + icon.Size.X.Offset) - oddsW, 1, 0), Stroke = 2, ZIndex = 11, Parent = row })
 				Ui.text({ Text = pct(wheel.wheelPct(s)), TextSize = 20, TextColor3 = Color3.fromHex("#ffe066"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 0), Size = UDim2.new(0, 50, 1, 0), Stroke = 2, ZIndex = 11, Parent = row })
@@ -460,9 +545,8 @@ function Wheel.open(ctx: any): Instance
 				local top0 = (rowH - (ih + 2 + 20 + 2 + 18)) / 2
 				icon.AnchorPoint = Vector2.new(0.5, 0)
 				icon.Position = UDim2.new(0.5, 0, 0, top0)
-				-- (One line under the icon: a long name steps down until it fits the tile.)
-				local tileW = (w - 10 - 5 * (cols - 1)) / cols - 8
-				local ts = fitSize(text, tileW, 20, 20, 11) or 11
+				-- (One line under the icon; a name on a double tile only steps down if it still won't fit.)
+				local ts = fitSize(text, cw - 8, 20, 20, 11) or 11
 				Ui.text({ Text = text, TextSize = ts, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 4, 0, top0 + ih + 2), Size = UDim2.new(1, -8, 0, 20), Stroke = 2, ZIndex = 11, Parent = row })
 				Ui.text({ Text = pct(wheel.wheelPct(s)), TextSize = 18, TextColor3 = Color3.fromHex("#ffe066"), Position = UDim2.fromOffset(0, top0 + ih + 24), Size = UDim2.new(1, 0, 0, 18), Stroke = 2, ZIndex = 11, Parent = row })
 			end
@@ -499,20 +583,21 @@ function Wheel.open(ctx: any): Instance
 	end
 
 	-- ── Fitting the screen ─────────────────────────────────────────────────────────────────────
+	local reserve = 0 -- pixels the dock takes off the screen's side (wide) or bottom (tall)
 	local function layout()
 		local vp = cam.ViewportSize
-		local cf, isWide = shop.camera(vp)
-		cam.CFrame = cf
-		local changed = isWide ~= wide or dock == nil
+		local _, isWide = shop.camera(vp)
 		wide = isWide
 		shop.setWide(wide)
 		Ui.setTextSize(title, if vp.Y < 500 then 16 elseif vp.X >= 900 then 24 else 20)
-		if phase ~= "won" and changed then
+		-- (The cards pack to the screen, so the dock is rebuilt for each new size.)
+		if phase ~= "won" or dock == nil then
 			buildDock(vp)
-		elseif dock then
-			local w = if wide then 384 else math.min(520, vp.X - 16)
-			dock.Size = UDim2.fromOffset(w, dock.Size.Y.Offset)
 		end
+		-- The wheel keeps clear of the dock (it steps back only when the dock would cover it).
+		local d = dock
+		reserve = if d == nil then 0 elseif wide then d.Size.X.Offset + 16 + 8 else d.Size.Y.Offset + 10 + 8
+		cam.CFrame = (shop.camera(vp, reserve))
 		placePrize(false)
 	end
 	layout()
@@ -522,7 +607,7 @@ function Wheel.open(ctx: any): Instance
 	-- camera stays put (the town camera is paused, and nothing else may move it).
 	RunService:BindToRenderStep(SCENE_STEP, Enum.RenderPriority.Camera.Value + 1, function(dt: number)
 		shop.step(math.min(dt, 0.05))
-		cam.CFrame = (shop.camera(cam.ViewportSize))
+		cam.CFrame = (shop.camera(cam.ViewportSize, reserve))
 	end)
 
 	-- ── The spin ────────────────────────────────────────────────────────────────────────────────
