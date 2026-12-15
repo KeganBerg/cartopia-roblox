@@ -317,19 +317,22 @@ for _, s in SPOTS do
 	-- Farmland's parts by level of detail (its models are named Near / Mid / Fine).
 	local farm = ws:FindFirstChild("Farmland")
 	if farm then
-		local lods = {}
+		local lods, guis = {}, {}
 		for _, m in farm:GetChildren() do
-			local n = 0
+			local n, g = 0, 0
 			for _, d in m:GetDescendants() do
 				if d:IsA("BasePart") then
 					n += 1
+				elseif d:IsA("SurfaceGui") then
+					g += 1
 				end
 			end
 			lods[m.Name] = (lods[m.Name] or 0) + n
+			guis[m.Name] = (guis[m.Name] or 0) + g
 		end
 		local line = {}
 		for k, v in lods do
-			table.insert(line, `{k} {v}`)
+			table.insert(line, `{k} {v} ({guis[k]} guis)`)
 		end
 		print("   farmland lods: " .. table.concat(line, ", "))
 	end

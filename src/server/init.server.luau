@@ -658,6 +658,14 @@ do
 end
 -- What's ahead in each player's view streams in when they drive fast (server/Streaming).
 require(script.Streaming).start()
+-- Real frame rates from players, by device and place, into Roblox's analytics (server/FrameStats).
+do
+	local placeIds = {}
+	for _, p in (require(ReplicatedStorage.Shared:WaitForChild("Places")) :: any).LIST do
+		table.insert(placeIds, p.id)
+	end
+	require(script.FrameStats).start(remotes, placeIds)
+end
 
 -- The stunt park's top runs this week (server/Stunts; the park is shared/StuntPark, scored on the
 -- driver's client by client/StuntPark). Score only: no rewards.
