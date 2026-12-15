@@ -333,6 +333,10 @@ end
 -- post office and the bus depot), by "<u line>,<j>": the block from that u street line, j-th from
 -- the city's front. No towers on them: their ground is left for those buildings.
 Metro.CIVIC = { ["-380,1"] = true, ["-380,2"] = true, ["-380,3"] = true }
+-- Landmark blocks: a big building of their own, drawn by its own module (no towers, lots or
+-- parks; the sidewalks and streets round them stay). "-380,5": Meridian Arena (shared/Arena,
+-- client/Arena), across Meridian Ave from the Raceway.
+Metro.LANDMARKS = { ["-380,5"] = "arena" } :: { [string]: string }
 
 -- ---- Row buildings: every shop its own building -------------------------------------------------
 -- On the low streets (lots under ROW_UNDER studs, away from downtown's towers) a lot isn't one
@@ -483,7 +487,7 @@ local function blocks(): { Block }
 			-- The Cartopia Raceway's arena (shared/Raceway) takes these blocks whole: no buildings.
 			-- Nor on the civic blocks, kept for the city's service buildings (and never parks).
 			local arena = Metro.inArenaBlock(i, j)
-			local civic = Metro.CIVIC[`{U[i]},{j}`] == true
+			local civic = Metro.CIVIC[`{U[i]},{j}`] == true or Metro.LANDMARKS[`{U[i]},{j}`] ~= nil
 			local park = not arena and not civic and (square or (high < 70 and hash(seed, 1) < 0.16))
 			local inset = { Metro.inset(i, j, 1), Metro.inset(i, j, 2), Metro.inset(i, j, 3), Metro.inset(i, j, 4) }
 			local b: Block = { i = i, j = j, u = cu, v = cv, park = park, square = square, arena = arena, lots = {}, district = districtOf(i, j, high), inset = inset }

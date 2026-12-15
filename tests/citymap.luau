@@ -76,7 +76,7 @@ return function(test)
 	test("citymap: no secrets: nothing marks the sewer's grate", function()
 		local gx, gy = CityMap.fromWorld(Sewer.GRATE.x, Sewer.GRATE.z)
 		for _, m in CityMap.marks() do
-			assert(m.kind == "station" or m.kind == "square" or m.kind == "raceway" or m.kind == "district", `unexpected mark {m.kind}`)
+			assert(m.kind == "station" or m.kind == "square" or m.kind == "raceway" or m.kind == "arena" or m.kind == "district", `unexpected mark {m.kind}`)
 			local d = math.sqrt((m.x - gx) ^ 2 + (m.y - gy) ^ 2)
 			assert(d > 60 or m.kind == "square", `{m.kind} {m.name} marks the sewer's grate`)
 		end

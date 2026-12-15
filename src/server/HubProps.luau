@@ -76,6 +76,42 @@ local function treat(kind: string, hand: BasePart): Model
 		weld(hand, ball, grip * CFrame.new(0, 5.6, 0))
 		local knot = piece(m, "Knot", Enum.PartType.Ball, Vector3.new(0.4, 0.4, 0.4), colour)
 		weld(hand, knot, grip * CFrame.new(0, 4.3, 0))
+	elseif kind == "hotdog" then
+		-- Meridian Arena's stands (server/Arena): a hot dog in its bun, mustard along it.
+		local bun = piece(m, "Bun", Enum.PartType.Cylinder, Vector3.new(1.3, 0.42, 0.42), Color3.fromHex("#d9a35b"))
+		weld(hand, bun, grip * CFrame.new(0, 0.25, 0))
+		local dog = piece(m, "Sausage", Enum.PartType.Cylinder, Vector3.new(1.5, 0.26, 0.26), Color3.fromHex("#a5432a"))
+		weld(hand, dog, grip * CFrame.new(0, 0.42, 0))
+		local mustard = piece(m, "Mustard", Enum.PartType.Block, Vector3.new(1.1, 0.06, 0.08), Color3.fromHex("#ffd23f"))
+		weld(hand, mustard, grip * CFrame.new(0, 0.56, 0))
+	elseif kind == "pizza" then
+		local slice = piece(m, "Slice", Enum.PartType.Block, Vector3.new(0.8, 0.08, 1.1), Color3.fromHex("#f2c14e"))
+		weld(hand, slice, grip * CFrame.new(0, 0.2, -0.3) * CFrame.Angles(0.5, 0, 0))
+		local crust = piece(m, "Crust", Enum.PartType.Block, Vector3.new(0.9, 0.16, 0.2), Color3.fromHex("#c98a3d"))
+		weld(hand, crust, grip * CFrame.new(0, 0.06, 0.2) * CFrame.Angles(0.5, 0, 0))
+		for k = -1, 1, 2 do
+			local pep = piece(m, "Pepperoni", Enum.PartType.Cylinder, Vector3.new(0.04, 0.24, 0.24), Color3.fromHex("#b23a2b"))
+			weld(hand, pep, grip * CFrame.new(k * 0.18, 0.26, -0.35) * CFrame.Angles(0.5, 0, 0) * UP)
+		end
+	elseif kind == "popcorn" or kind == "nachos" then
+		local tub = piece(m, "Tub", Enum.PartType.Block, Vector3.new(0.8, 0.9, 0.8), if kind == "popcorn" then Color3.fromHex("#e53950") else Color3.fromHex("#264653"))
+		weld(hand, tub, grip * CFrame.new(0, 0.35, 0))
+		for k = 0, 4 do
+			local bit = piece(m, "Bit", Enum.PartType.Ball, Vector3.new(0.3, 0.26, 0.3), if kind == "popcorn" then Color3.fromHex("#fff4d6") else Color3.fromHex("#f4b942"))
+			weld(hand, bit, grip * CFrame.new(math.cos(k * 1.3) * 0.22, 0.85 + (k % 2) * 0.1, math.sin(k * 1.3) * 0.22))
+		end
+	elseif kind == "icecream" then
+		local cone = piece(m, "Cone", Enum.PartType.Block, Vector3.new(0.3, 0.8, 0.3), Color3.fromHex("#d9a35b"))
+		weld(hand, cone, grip * CFrame.new(0, 0.3, 0))
+		local scoop = piece(m, "Scoop", Enum.PartType.Ball, Vector3.new(0.55, 0.55, 0.55), Color3.fromHex("#ff8fab"))
+		weld(hand, scoop, grip * CFrame.new(0, 0.85, 0))
+	elseif kind == "soda" then
+		local cup = piece(m, "Cup", Enum.PartType.Cylinder, Vector3.new(1, 0.62, 0.62), Color3.fromHex("#ff8a00"))
+		weld(hand, cup, grip * CFrame.new(0, 0.4, 0) * UP)
+		local lid = piece(m, "Lid", Enum.PartType.Cylinder, Vector3.new(0.08, 0.66, 0.66), Color3.new(1, 1, 1))
+		weld(hand, lid, grip * CFrame.new(0, 0.92, 0) * UP)
+		local straw = piece(m, "Straw", Enum.PartType.Block, Vector3.new(0.07, 0.6, 0.07), Color3.fromHex("#14213d"))
+		weld(hand, straw, grip * CFrame.new(0.1, 1.2, 0))
 	else
 		local box = piece(m, "SnackBox", Enum.PartType.Block, Vector3.new(0.8, 0.8, 0.5), Color3.fromHex("#e53950"))
 		weld(hand, box, grip * CFrame.new(0, 0.3, 0))
@@ -121,6 +157,9 @@ local function sit(player: Player, seat: Seat)
 	end
 	seat:Sit(humanoid)
 end
+
+-- (Meridian Arena's stands hand out treats too: server/Arena.)
+HubProps.hold = hold
 
 function HubProps.start(world: Model)
 	local hub = world:FindFirstChild("Hub")
