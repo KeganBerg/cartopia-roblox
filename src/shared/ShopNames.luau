@@ -35,6 +35,22 @@ local JAPANESE = {
 	"Koi", "Suzu", "Minato", "Asahi", "Yoru", "Kiri", "Tama", "Sumi", "Nori", "Ume",
 	"Kasa", "Fune", "Iwa", "Hibiki", "Kokoro", "Tsubaki", "Hinata", "Shiki", "Miyabi", "Wa",
 }
+-- Chinatown's lucky words, for its dim sum halls and herbal shops.
+local CHINESE = {
+	"Golden Dragon", "Jade", "Lotus", "Peony", "Phoenix", "Bamboo", "Lucky Star", "Red Lantern", "Silver Moon", "Plum Blossom",
+	"Pearl River", "Golden Koi", "Jade Rabbit", "Twin Dragon", "Double Happiness", "Lucky Cat", "Silk Road", "Crane", "Tiger Lily", "Jasmine",
+	"Moon Gate", "Dragon Well", "Golden Lotus", "Orchid", "Red Phoenix", "Fortune", "Emerald Bay", "Panda", "Cloud Gate", "Lantern Moon",
+	"Golden Bowl", "Jade Palace", "Sunrise", "Eight Treasures", "Spring Rain", "Golden Pagoda", "Lucky Bamboo", "Red Dragon", "Pearl", "Willow",
+	"Golden Gate", "Kumquat", "Lychee", "Lucky Koi", "Jade Mountain", "Silver Dragon", "Moonbeam", "Cherry Blossom", "Ginkgo", "Golden Rooster",
+}
+-- Family names for the shops named after their owners.
+local FAMILY = {
+	"Chen", "Wong", "Lin", "Li", "Zhou", "Huang", "Liu", "Tang", "Wu", "Zhang",
+	"Lam", "Chan", "Leung", "Ho", "Ng", "Lau", "Cheung", "Kwan", "Yip", "Fong",
+	"Mak", "Tse", "Choi", "Tam", "Poon", "Lo", "Yu", "Ma", "Hu", "Guo",
+	"Song", "Xu", "Sun", "Zhao", "Gao", "Luo", "Liang", "Xie", "Han", "Feng",
+	"Deng", "Cao", "Peng", "Pan", "Yuan", "Jiang", "Cai", "Du", "Ye", "Wei",
+}
 -- Fancy words, for boutiques, galleries and hotels.
 local FANCY = {
 	"Aurelia", "Belvedere", "Clemence", "Delphine", "Esme", "Fontaine", "Giselle", "Halcyon", "Isola", "Juniper",
@@ -82,13 +98,15 @@ local PUNS: { [string]: { string } } = {
 	hotel = { "The Snooze Inn", "Hotel Dreamland", "The Comfy Crown", "Pillow Palace", "The Sleepy Owl", "The Grand Yawn" },
 	bank = { "Piggy Bank & Trust", "Coin Castle", "Golden Vault Bank", "Money Tree Savings", "The Big Safe", "Penny Wise Bank" },
 	pharmacy = { "Pill Hill", "Feel Better Pharmacy", "The Cure Corner", "Get Well Drugstore", "Healthy Hearts Pharmacy", "Remedy Rocket" },
+	dimsum = { "Dim Sum Fun", "Bao Wow", "Dumpling Darling", "Bun Voyage", "Steam Team", "Wok This Way" },
+	herbal = { "Root of It All", "Herb Your Enthusiasm", "Ginseng Things", "The Thyme Keeper", "Leaf of Faith", "Jar Jar Herbs" },
 	gym = { "Muscle Beach Gym", "Sweat Shop Fitness", "Lift Off Gym", "Pump House", "Rep It Up", "The Iron Paradise" },
 }
 ShopNames.PUNS = PUNS
 
 -- Each kind's patterns: { text with % where the word goes, which list }. Every pattern of a kind
 -- must make a different name from every other for any two words (they differ in their fixed words).
-local O, P, J, F, U = OWNERS, PLACES, JAPANESE, FANCY, FUN
+local O, P, J, F, U, C, Y = OWNERS, PLACES, JAPANESE, FANCY, FUN, CHINESE, FAMILY
 local PATTERNS: { [string]: { { any } } } = {
 	deli = { { "%'s Deli", O }, { "% Deli", P }, { "% & Sons Deli", O }, { "The % Pickle", U }, { "% Delicatessen", P }, { "%'s Sandwiches", O }, { "% Sandwich Co", P }, { "%'s Corner Deli", O } },
 	ramen = { { "% Ramen", J }, { "Ramen %", J }, { "% Noodle Bar", J }, { "% Ramen House", J }, { "Menya %", J }, { "% Broth Co", J }, { "% Noodle Party", U }, { "Ramen Ya %", J } },
@@ -110,6 +128,8 @@ local PATTERNS: { [string]: { { any } } } = {
 	bank = { { "% Trust", P }, { "% Savings Bank", P }, { "First % Bank", F }, { "% Federal", F }, { "% Credit Union", P }, { "% & Co Bank", F }, { "% National Bank", F }, { "% Piggy Bank", U } },
 	pharmacy = { { "% Pharmacy", P }, { "%'s Pharmacy", O }, { "% Chemist", P }, { "% Health", P }, { "% Drugstore", P }, { "% Apothecary", F }, { "% Care Pharmacy", P }, { "% Remedies", U } },
 	gym = { { "% Gym", P }, { "% Fitness", P }, { "%'s Boxing Club", O }, { "% Iron Works", P }, { "% Athletic Club", F }, { "% Muscle Club", U }, { "% Yoga & Gym", P }, { "%'s Gym", O } },
+	dimsum = { { "% Dim Sum", C }, { "% Dumpling House", C }, { "%'s Dim Sum", Y }, { "% Tea Garden", C }, { "% Bao House", C }, { "%'s Dumplings", Y }, { "% Dim Sum Palace", C }, { "% Noodle & Dim Sum", Y } },
+	herbal = { { "% Herbs", C }, { "%'s Herbal Shop", Y }, { "% Apothecary", C }, { "% Ginseng Co", C }, { "%'s Herb House", Y }, { "% Root & Leaf", C }, { "% Remedies", Y }, { "% Tea & Tonics", C } },
 	lobby = { { "% Tower", SKY }, { "The % Building", SKY }, { "% Heights", SKY }, { "% Spire", SKY }, { "% Plaza", SKY }, { "% Point", SKY }, { "The % Tower", F }, { "% Center", SKY } },
 }
 ShopNames.PATTERNS = PATTERNS

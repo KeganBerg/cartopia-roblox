@@ -139,7 +139,7 @@ end
 
 -- The parts of town worth a name on the full map: one label on each sizeable patch of downtown,
 -- the market and the old town (mixed blocks have none). { kind = "district", x, y, name }.
-CityMap.DISTRICTS = { downtown = "DOWNTOWN", market = "MARKET", old = "OLD TOWN" }
+CityMap.DISTRICTS = { downtown = "DOWNTOWN", market = "MARKET", old = "OLD TOWN", chinatown = "CHINATOWN" }
 local function districtLabels(): { Mark }
 	local U, V = Metro.U_LINES, Metro.V_LINES
 	local ni, nj = #U - 1, #V - 1

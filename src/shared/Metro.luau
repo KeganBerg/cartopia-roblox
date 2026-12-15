@@ -309,9 +309,16 @@ Metro.AVENUES = { "PIER AVE", "BEACON AVE", "LINDEN AVE", "CEDAR AVE", "WILLOW A
 Metro.STREETS = { "FRONT ST", "MILL ST", "MARKET ST", "BANK ST", "UNION ST", "CENTRAL ST", "PARK ST", "HILL ST", "RIDGE ST", "SUMMIT ST" }
 Metro.MARKET_FROM, Metro.MARKET_TO = 4, 15 -- the blocks (by i) Market Street runs past
 local DOWNTOWN_FROM, OLD_UNDER = 300, 120
+-- Chinatown (Kegan, 2026-12-15): the west side's blocks i 1..4, rows j 4..7, by the city's edge.
+-- Pagoda fronts (shared/Storefront), dim sum halls and herbal shops, red lanterns strung across its
+-- streets, red-and-gold lamp posts and a gate over every street into it (Metro.gates).
+Metro.CHINATOWN = { 1, 4, 4, 7 }
 local function districtOf(i: number, j: number, high: number): string
 	if high >= DOWNTOWN_FROM then
 		return "downtown"
+	end
+	if i >= Metro.CHINATOWN[1] and i <= Metro.CHINATOWN[2] and j >= Metro.CHINATOWN[3] and j <= Metro.CHINATOWN[4] then
+		return "chinatown"
 	end
 	if (j == Metro.MARKET - 1 or j == Metro.MARKET) and i >= Metro.MARKET_FROM and i <= Metro.MARKET_TO then
 		return "market"
@@ -350,10 +357,15 @@ local ROW_FAMILIES: { [string]: { string } } = {
 	stone = { "#e6dfd2", "#d9c7a5", "#cfc6b6", "#c2b8a3", "#d7c4a3" },
 	dark = { "#3e4a52", "#2f3e46", "#4a3b35", "#38464f", "#5d4037" },
 	grey = { "#d8d6d0", "#bfc2c4", "#9ea3a8", "#a7a39a" },
+	-- (Chinatown's: lacquer reds, jade greens, warm ochres.)
+	lacquer = { "#9e2a22", "#b5382b", "#8a2a1f", "#a63a2c" },
+	jade = { "#4f7f6a", "#3f6f5c", "#5e8c74", "#46786a" },
+	ochre = { "#d6a54a", "#c98f3a", "#e0b75e", "#cf9b52" },
 }
 local ROW_PAINT: { [string]: { string } } = {
 	old = { "brick", "brick", "plaster", "stone", "dark" },
 	market = { "plaster", "plaster", "brick", "stone" },
+	chinatown = { "lacquer", "plaster", "jade", "ochre", "stone", "lacquer" },
 	mixed = { "brick", "plaster", "stone", "grey", "dark" },
 }
 Metro.ROW_PAINT, Metro.ROW_FAMILIES = ROW_PAINT, ROW_FAMILIES
@@ -935,6 +947,15 @@ local PAVING: { [string]: Paving } = {
 		planter = PLANTER,
 		lip = LIP,
 	},
+	-- Chinatown: red brick to the doors, grey granite setts along the kerb.
+	chinatown = {
+		kerb = KERB_LOOK,
+		strip = { "#7f7b76", "#9a9b9b", "Cobblestone" },
+		paving = { "#a5503e", "#946a60", "Brick" },
+		inner = { "#9b6a55", "#a8a29a", "Cobblestone" },
+		planter = PLANTER,
+		lip = LIP,
+	},
 	-- Downtown: pale square concrete slabs to the doors and on the plazas, a red brick strip.
 	downtown = {
 		kerb = { "#cfd2d4", "#d3d7da", "Concrete" },
@@ -1168,6 +1189,51 @@ local function shelterSide(b: Block): number?
 	end
 	return nil
 end
+-- Chinatown's gates: one over every street that leads out of it, near that end of the street, its
+-- columns on the two sidewalks' furniture lines (GATE_AT from each block's middle) in the slot
+-- before the corner (slot 2 or 11, where no bay, lamp or bus stop goes). Whether a block side's
+-- slot k has a gate's column, and whether this block builds the gate (the +v / +u side's block).
+Metro.GATE_AT = 172.5
+local function inChinatown(i: number, j: number): boolean
+	local C = Metro.CHINATOWN
+	return i >= C[1] and i <= C[2] and j >= C[3] and j <= C[4]
+end
+local function gateSlot(b: Block, side: number, k: number): (boolean, boolean)
+	if k ~= 2 and k ~= 11 then
+		return false, false
+	end
+	local function open(i: number, j: number): boolean
+		local x = blockAt(i, j)
+		return x ~= nil and inChinatown(i, j) and not x.park and not x.arena and not x.square
+	end
+	local oi, oj = b.i, b.j
+	if side == 1 then
+		oj -= 1
+	elseif side == 2 then
+		oj += 1
+	elseif side == 3 then
+		oi -= 1
+	else
+		oi += 1
+	end
+	if not (open(b.i, b.j) and open(oi, oj)) then
+		return false, false
+	end
+	-- (Sides 1 and 2 run along i, 3 and 4 along j; slot 11 is the street's + end, slot 2 its - end.)
+	local step = if k == 11 then 1 else -1
+	local ni, nj = b.i, b.j
+	if side <= 2 then
+		ni += step
+	else
+		nj += step
+	end
+	if inChinatown(ni, nj) then
+		return false, false
+	end
+	return true, side == 2 or side == 4
+end
+Metro.gateSlot = gateSlot
+
 -- Parking bays (Kegan, 2026-12-15: "Add street parking lanes", picked bays cut into the sidewalk):
 -- the city parks its cars in bays let into the sidewalk's kerb strip, so the whole road (kerb to
 -- kerb) is clear to drive. Along each block side the furniture slots run lamp, slot, slot, lamp...
@@ -1221,6 +1287,9 @@ local function bays(b: Block): { Bay }
 			end
 			if shelterSide(b) == side and (pair[1] == SHELTER_SLOT or pair[2] == SHELTER_SLOT) then
 				continue
+			end
+			if (gateSlot(b, side, pair[1])) then
+				continue -- (a Chinatown gate's column stands there)
 			end
 			local spaces = {}
 			for _, k in pair do
@@ -1558,7 +1627,19 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 			end
 			-- (Which way the street is from here, for what faces it: a lamp's arm, a parked car.)
 			local toStreet = if side == 1 then 0 elseif side == 2 then math.pi elseif side == 3 then HALF_PI else -HALF_PI
-			if k % 3 == 1 then
+			local gate, builds = gateSlot(b, side, k)
+			if gate then
+				-- A Chinatown gate over the street (this block builds it, its far column on the
+				-- sidewalk across).
+				if builds then
+					local G = Metro.GATE_AT
+					if side == 2 then
+						StreetKit.gate(out, s, G, s, Metro.STEP - G, SINK + curb, "CHINATOWN", winter)
+					else
+						StreetKit.gate(out, G, s, Metro.STEP - G, s, SINK + curb, "CHINATOWN", winter)
+					end
+				end
+			elseif k % 3 == 1 then
 				-- A street lamp, its arm out over the road, and a bin at its foot.
 				if look then
 					if look.kind == "model" then
@@ -1572,6 +1653,18 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 						if across and across.district == "market" then
 							local far = Metro.STEP - v
 							StreetKit.festoon(out, u, v, u, far, SINK + curb + StreetKit.HANG, 2.2, seed + k)
+						end
+					end
+					if b.district == "chinatown" and (side == 2 or side == 4) then
+						-- Strings of red lanterns across Chinatown's streets, lamp to lamp.
+						local across = if side == 2 then blockAt(b.i, b.j + 1) else blockAt(b.i + 1, b.j)
+						if across and across.district == "chinatown" and not across.park and not across.square then
+							local y = SINK + curb + StreetKit.HANG
+							if side == 2 then
+								StreetKit.lanterns(out, u, v, u, Metro.STEP - v, y, 2.4, seed + k)
+							else
+								StreetKit.lanterns(out, u, v, Metro.STEP - u, v, y, 2.4, seed + k)
+							end
 						end
 					end
 				else
