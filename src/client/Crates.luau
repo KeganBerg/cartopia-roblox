@@ -209,13 +209,13 @@ local function prizeInfo(d: any, cars: { any }): (string, string, string)
 		-- (Amounts with their coin, not the word "coins": the picture says it.)
 		return Ui.commas(d.coins), if d.jackpot then "Jackpot!" else "", "🪙"
 	elseif k == "dupe" then
-		return `🪙 {Ui.commas(d.coins)}`, `{data.carDef(d.model).name} · already yours`, "🔁"
+		return `🪙 {Ui.commas(d.coins)}`, `{data.carDef(d.model).name}, already yours`, "🔁"
 	elseif k == "skin" or k == "skindupe" then
 		local def = crates.skinOf(d.skin, d.part)
 		local kind = if d.part then "Mod Paint" elseif d.skin == data.CUSTOM_PAINT.id then "Unlock" else "Car Paint"
 		local name = if def then def.name else ""
 		if k == "skindupe" then
-			return `🪙 {Ui.commas(d.coins)}`, `{name} {kind} · already yours`, "🎨"
+			return `🪙 {Ui.commas(d.coins)}`, `{name} {kind}, already yours`, "🎨"
 		end
 		local tier = if def then data.SKIN_TIERS[def.tier].name:lower() else ""
 		return `{name} {kind}`, `New {tier} {kind:lower()}!`, "🎨"
@@ -224,12 +224,12 @@ local function prizeInfo(d: any, cars: { any }): (string, string, string)
 	elseif k == "piece" or k == "piecedupe" then
 		local piece = resto.RESTO_PIECES[d.piece + 1]
 		if k == "piecedupe" then
-			return `🪙 {Ui.commas(d.coins)}`, `{piece.name} · already yours`, "🧩"
+			return `🪙 {Ui.commas(d.coins)}`, `{piece.name}, already yours`, "🧩"
 		elseif d.uid then
 			return data.carDef(d.model).name, "Built! Secret car", "🧩"
 		end
 		local have = #resto.piecesOf(store.useGame.getState().restoParts or {}, d.model)
-		return `{piece.icon} {piece.name} piece`, `{data.carDef(d.model).name} · {have}/{resto.PIECE_COUNT}`, "🧩"
+		return `{piece.icon} {piece.name} piece`, `{data.carDef(d.model).name} {have}/{resto.PIECE_COUNT}`, "🧩"
 	elseif k == "hat" then
 		local h = hats.hatDef(d.hat)
 		return if h then h.name else "Hat", "New hat!", if h then h.icon else "🎩"
@@ -534,91 +534,105 @@ local function odds(dock: Instance, order: number, def: any, s: any, width: numb
 		{ "car", "🚗", o.car, "#ff9800", "#e65100" },
 		{ "piece", "🧩", o.piece, "#26c6da", "#00838f" },
 	}
-	-- The slices share the row by their odds (each at least wide enough for its label).
-	local shown, total = {}, 0
+	-- Every pill is as wide as its label (and its drawn arrow, for the ones a tap opens), and what
+	-- room is left goes out evenly, so no pill is squeezed. (The coins' share of the row used to
+	-- follow its odds, which left the others cramped; and the "▾" arrow showed as an empty box.)
+	local ARROW = 10
+	local shown = {}
 	for _, sl in slices do
 		local pct = (sl[3] :: any) :: number
 		if pct > 0 or sl[1] == "mod" or sl[1] == "car" then
-			local label = `{sl[2]} {pct}%` .. (if sl[1] ~= "coins" then " ▾" else "")
-			local need = Ui.textWidth(label, 13) + 10
-			local flex = if sl[1] == "coins" then pct else math.max(pct, 14)
-			table.insert(shown, { sl = sl, label = label, need = need, flex = flex })
-			total += flex
+			table.insert(shown, { sl = sl, label = `{sl[2]} {pct}%`, arrow = sl[1] ~= "coins" })
 		end
 	end
 	local inner = width - 14
 	local gap = 4
-	local free = inner - gap * (#shown - 1)
-	-- Too many slices for the row at full size (Gold and Diamond have every kind): smaller text,
-	-- and if even that won't fit, every pill gives up the same share.
-	local textSize, needAll = 13, 0
-	for _, x in shown do
-		needAll += x.need
-	end
-	if needAll > free then
-		textSize, needAll = 11, 0
-		for _, x in shown do
-			x.need = Ui.textWidth(x.label, 11) + 6
-			needAll += x.need
-		end
-		if needAll > free then
-			for _, x in shown do
-				x.need *= free / needAll
+	-- One row when every label fits at full size; else two rows (Garage, Gold and Diamond have
+	-- most kinds: one row squeezed their words to 12px). If a row still won't fit, smaller text,
+	-- and then every pill in it gives up the same share.
+	local rowsOf: { { any } } = { shown }
+	local textSize = 14
+	local function widths(size: number, pad: number): boolean
+		local fits = true
+		for _, row in rowsOf do
+			local free = inner - gap * (#row - 1)
+			local all = 0
+			for _, x in row do
+				x.need = Ui.textWidth(x.label, size) + pad + (if x.arrow then ARROW + 3 else 0)
+				all += x.need
+			end
+			if all > free then
+				fits = false
+			end
+			for _, x in row do
+				x.w = if all > free then x.need * free / all else x.need + (free - all) / #row
 			end
 		end
+		return fits
 	end
-	local fixed, rest = 0, 0
-	for _, x in shown do
-		x.w = free * x.flex / total
-		if x.w < x.need then
-			x.w = x.need
-			x.fixed = true
-			fixed += x.w
-		else
-			rest += x.flex
+	if not widths(14, 14) and #shown > 3 then
+		local half = math.ceil(#shown / 2)
+		local a, b = {}, {}
+		for k, x in shown do
+			table.insert(if k <= half then a else b, x)
 		end
+		rowsOf = { a, b }
 	end
-	for _, x in shown do
-		if not x.fixed then
-			x.w = math.max(x.need, (free - fixed) * x.flex / rest)
-		end
+	if not widths(14, 14) then
+		textSize = 12
+		widths(12, 8)
 	end
+	local ROW = 30
+	local extra = (#rowsOf - 1) * ROW
 	local left = crates.pityLeft(def, (s.cratePity or {})[def.id] or 0)
 	local open = state.odds
 	local listH = if open then 132 else 0
-	local h = 10 + 26 + (if left then 22 else 0) + listH
+	local h = 10 + 26 + extra + (if left then 22 else 0) + listH
 	local box = glass(dock, { Name = "Odds", LayoutOrder = order, Size = UDim2.new(1, 0, 0, h) })
-	local x = 7
-	for i, it in shown do
-		local sl = it.sl
-		local pill = Ui.new(if sl[1] == "coins" then "Frame" else "TextButton", { Name = sl[1], LayoutOrder = i, Position = UDim2.fromOffset(x, 5), Size = UDim2.fromOffset(it.w, 26), BackgroundColor3 = Ui.WHITE, ZIndex = 6, Parent = box }, {
-			Ui.corner(9),
-			Ui.gradient(sl[4] :: string, sl[5] :: string),
-		})
-		if pill:IsA("TextButton") then
-			pill.Text = ""
-			pill.AutoButtonColor = false
-			pill.Activated:Connect(function()
-				state.odds = if state.odds == sl[1] then nil else sl[1]
-				redraw()
-			end)
+	local x, rowN, i = 7, 0, 0
+	for r, rowList in rowsOf do
+		x = 7
+		rowN = r - 1
+		for _, it in rowList do
+			i += 1
+			local sl = it.sl
+			local pill = Ui.new(if sl[1] == "coins" then "Frame" else "TextButton", { Name = sl[1], LayoutOrder = i, Position = UDim2.fromOffset(x, 5 + rowN * ROW), Size = UDim2.fromOffset(it.w, 26), BackgroundColor3 = Ui.WHITE, ZIndex = 6, Parent = box }, {
+				Ui.corner(9),
+				Ui.gradient(sl[4] :: string, sl[5] :: string),
+			})
+			if pill:IsA("TextButton") then
+				pill.Text = ""
+				pill.AutoButtonColor = false
+				pill.Activated:Connect(function()
+					state.odds = if state.odds == sl[1] then nil else sl[1]
+					redraw()
+				end)
+			end
+			if sl[1] == "mod" and noParts then
+				Ui.new("UIStroke", { Thickness = 0, Parent = pill })
+				pill.BackgroundTransparency = 0.35
+			end
+			-- The label and, on a pill that opens, a drawn arrow (down, or up while open), centred together.
+			local row = Ui.new("Frame", { Name = "Label", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 6, Parent = pill }, {
+				Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }),
+			})
+			Ui.text({ Text = it.label, TextSize = textSize, LayoutOrder = 1, Size = UDim2.fromOffset(Ui.textWidth(it.label, textSize) + 2, 26), ZIndex = 6, Parent = row })
+			if it.arrow then
+				local a = Icons.draw(if open == sl[1] then "chevronUp" else "chevronDown", row, ARROW)
+				a.LayoutOrder = 2
+				a.ZIndex = 6
+			end
+			x += it.w + gap
 		end
-		if sl[1] == "mod" and noParts then
-			Ui.new("UIStroke", { Thickness = 0, Parent = pill })
-			pill.BackgroundTransparency = 0.35
-		end
-		local label = `{sl[2]} {sl[3]}%` .. (if sl[1] ~= "coins" then (if open == sl[1] then " ▴" else " ▾") else "")
-		Ui.text({ Text = label, TextSize = textSize, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = pill })
-		x += it.w + gap
 	end
 	-- A gem crate with every prize won (shared/GemCrates): nothing left to buy.
 	local gem = GemCrates.is(def.id)
 	local done = gem and GemCrates.left(def.id, GemCrates.ownedOf(s)) == 0
 	if done then
-		Ui.text({ Text = "✔ All won!", TextSize = 13, Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 20), ZIndex = 6, Parent = box })
+		Ui.text({ Text = "✔ All won!", TextSize = 13, Position = UDim2.fromOffset(0, 34 + extra), Size = UDim2.new(1, 0, 0, 20), ZIndex = 6, Parent = box })
 	elseif left then
 		local what = if def.pity.tier == "legendary" then "🌟" elseif def.pity.tier == "car" then "🚗" else "✨"
-		Ui.text({ Text = if left <= 1 then `{what} Next one` else `{what} ≤ {left}`, TextSize = 13, Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 20), ZIndex = 6, Parent = box })
+		Ui.text({ Text = if left <= 1 then `{what} Next one` else `{what} ≤ {left}`, TextSize = 13, Position = UDim2.fromOffset(0, 34 + extra), Size = UDim2.new(1, 0, 0, 20), ZIndex = 6, Parent = box })
 	end
 	if not open then
 		return h
@@ -1104,7 +1118,7 @@ function Crates.draw(parent: Instance, ctx: any)
 			local againFree = #freeHere > 0
 			local againDef = crates.crateDef(open.crate) or def
 			if rest or (open.crate == def.id and (againFree or (buyable and level >= def.unlockLevel))) then
-				local label = if rest then "Next" elseif againFree then `🎁 Free · {#freeHere}` else "Again "
+				local label = if rest then "Next" elseif againFree then `🎁 Free {#freeHere}` else "Again "
 				againButton(row, 2, label, not (rest or againFree), againDef, level, 1, ts, bh, function()
 					if rest then
 						nextOne()
@@ -1190,7 +1204,7 @@ function Crates.draw(parent: Instance, ctx: any)
 			end
 			if state.freeRun and #freeHere > 0 then
 				-- More free crates of this kind still waiting: the next ten.
-				againButton(row, 2, `🎁 Open all · {#freeHere}`, false, def, level, 1, ts, bh, function()
+				againButton(row, 2, `🎁 Open all {#freeHere}`, false, def, level, 1, ts, bh, function()
 					go(math.min(MAX_ALL, #freeHere), ALL, true)
 				end)
 			elseif buyable and level >= def.unlockLevel and not state.freeRun then
@@ -1239,9 +1253,23 @@ function Crates.draw(parent: Instance, ctx: any)
 				-- Its drop shadow and soft glow.
 				Ui.new("Frame", { Position = UDim2.fromOffset(0, 4), Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.65, ZIndex = 4, Parent = tab }, { Ui.corner(14) })
 			end
-			local icon = crateIcon(tab, c, 34, 30, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, if wide then 8 else 6) })
+			-- The crate itself: the depot's own 3D model turning slowly (Kegan, 2026-12-15: the tiles
+			-- show the real crates), the flat drawing only if the model can't be made.
+			local iconH = if wide then 40 else 36
+			local iconY = 2
+			local icon: GuiObject = Ui.new("Frame", { Name = "Crate", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, iconY), Size = UDim2.fromOffset(math.floor(iconH * 1.25), iconH), BackgroundTransparency = 1, ZIndex = 6, Parent = tab })
+			local view = (require(script.Parent.RewardPic) :: any).crate3d(icon, c.id, 6)
+			if view then
+				if locked then
+					view.ImageTransparency = 0.45
+				end
+			else
+				icon:Destroy()
+				iconY = if wide then 8 else 6
+				icon = crateIcon(tab, c, 34, 30, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, iconY) })
+			end
 			if sel then
-				TweenService:Create(icon, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Position = UDim2.new(0.5, 0, 0, (if wide then 8 else 6) - 2), Rotation = -3 }):Play()
+				TweenService:Create(icon, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Position = UDim2.new(0.5, 0, 0, iconY - 2) }):Play()
 			end
 			local nameSize = if wide then 15 else 13
 			Ui.text({ Text = (c.name:gsub(" Crate", "")), TextSize = nameSize, Position = UDim2.fromOffset(0, if wide then 42 else 39), Size = UDim2.new(1, 0, 0, nameSize + 2), ZIndex = 6, Parent = tab })
@@ -1289,8 +1317,10 @@ function Crates.draw(parent: Instance, ctx: any)
 		local openAll = #freeHere >= 2
 		local canTen = openAll or (buyable and level >= def.unlockLevel)
 		local allText = "Open all"
+		-- (Clear of each other's white outline and drop shadow: at 6 apart they looked joined.)
+		local BUTTON_GAP = 14
 		local tenW = if openAll then Ui.textWidth(allText, 22) + 40 elseif canTen then math.max(110, 34 + moneyWidth(def, level, 10, 17) + 24) else 0
-		local _, openFace = Ui.button({ Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, if canTen then -(tenW + 6) else 0, 1, -4), ZIndex = 5, Parent = buttons }, if gem then "gem" else "green", function()
+		local _, openFace = Ui.button({ Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, if canTen then -(tenW + BUTTON_GAP) else 0, 1, -4), ZIndex = 5, Parent = buttons }, if gem then "gem" else "green", function()
 			if not waiting then
 				go(1, freeHere[1])
 			end
@@ -1299,7 +1329,7 @@ function Crates.draw(parent: Instance, ctx: any)
 		local line = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(0, 26), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, ZIndex = 6, Parent = openFace }, {
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
-		local openText = if waiting then "Opening…" elseif #freeHere > 0 then `🎁 Free · {#freeHere}` elseif lockedNow then `🔒 Level {def.unlockLevel}` else "Open ·"
+		local openText = if waiting then "Opening…" elseif #freeHere > 0 then `🎁 Free {#freeHere}` elseif lockedNow then `🔒 Level {def.unlockLevel}` else "Open"
 		Ui.text({ Text = openText, TextSize = 22, LayoutOrder = 1, Size = UDim2.fromOffset(Ui.textWidth(openText, 22), 26), Stroke = 2, ZIndex = 6, Parent = line })
 		if not waiting and #freeHere == 0 and not lockedNow then
 			money(line, def, level, 1, 22, nil, { LayoutOrder = 2 })
@@ -1365,6 +1395,18 @@ function Crates.draw(parent: Instance, ctx: any)
 			total += 34 + 6
 		end
 		dock.Size = UDim2.fromOffset(dockW, total)
+		-- On a short window the dock ran off the bottom (the Hub crates button was cut in half):
+		-- it shrinks to fit, keeping a margin above and below.
+		-- (The room the dock has, in its own units: the depot area's height on screen over the
+		-- dock's on-screen size per unit, as Star Pass measures its unit.)
+		local room = H - 24
+		local unit = if total > 0 then dock.AbsoluteSize.Y / total else 0
+		if unit > 0 and root.AbsoluteSize.Y > 0 then
+			room = root.AbsoluteSize.Y / unit - 24
+		end
+		if total > room then
+			Ui.new("UIScale", { Scale = room / total, Parent = dock })
+		end
 	end
 
 	live = render
