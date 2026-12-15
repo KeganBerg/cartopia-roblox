@@ -1958,7 +1958,10 @@ it('exports every building and car', async () => {
   const fd = openSync(`${OUT}.geos`, 'w')
   for (const g of geoList) writeSync(fd, JSON.stringify(g) + '\n')
   closeSync(fd)
-  writeFileSync(OUT, JSON.stringify({ geosFile: `${basename(OUT)}.geos`, models, hatSpots: hatSpotOf, modDrops, wheelsOf, rimsOf, spinsOf, stanceOf, panelDrops, trimOf, townSizes, turbines, city, season: SEASON, grass: PAL.grass, ground: PAL.ground, greens, textures }))
+  // Where each car's driver sits (tools/interiors, which furnishes every car's cabin): CABIN fills
+  // in as the cars are drawn. None in a checkout tools/interiors/apply.mjs hasn't patched.
+  const cabins = ((await import('./scene/CarModel')) as { CABIN?: Record<string, unknown> }).CABIN ?? {}
+  writeFileSync(OUT, JSON.stringify({ geosFile: `${basename(OUT)}.geos`, models, cabins, hatSpots: hatSpotOf, modDrops, wheelsOf, rimsOf, spinsOf, stanceOf, panelDrops, trimOf, townSizes, turbines, city, season: SEASON, grass: PAL.grass, ground: PAL.ground, greens, textures }))
 }, 1_800_000)
 
 // Keep these referenced so tree-shaking type checks don't complain.
