@@ -47,6 +47,9 @@ Interiors.KINDS = {
 	gym = { label = "GYM", awning = "#b71c1c", floor = "#424242", wall = "#cfd8dc" },
 	-- (Not picked at random: each tall tower's lobby, shared/Storefront.)
 	lobby = { label = "LOBBY", awning = "#263238", floor = "#e6e1d8", wall = "#efeae2" },
+	-- (Chinatown's own: picked only there, shared/Storefront's TRADES.chinatown.)
+	dimsum = { label = "DIM SUM", awning = "#b71c1c", floor = "#8d6e63", wall = "#f6e7cf" },
+	herbal = { label = "HERBS", awning = "#5a2e1a", floor = "#a1887f", wall = "#efe2c8" },
 }
 -- The kinds a shop can be, picked by seed (lobby is placed, not picked).
 Interiors.ORDER = { "deli", "ramen", "boutique", "gallery", "bagels", "sushi", "juice", "vinyl", "shoes", "optics", "bistro", "games", "florist", "tea", "burgers", "books", "hotel", "bank", "pharmacy", "gym" }
@@ -65,6 +68,8 @@ end
 -- Every kind that can be built, the lobby too.
 Interiors.ALL = table.clone(Interiors.ORDER)
 table.insert(Interiors.ALL, "lobby")
+table.insert(Interiors.ALL, "dimsum")
+table.insert(Interiors.ALL, "herbal")
 
 function Interiors.pick(seed: number): string
 	return Interiors.ORDER[1 + math.floor(hash(seed, 77) * #Interiors.ORDER)]
@@ -1809,6 +1814,277 @@ do
 		kit:pole("Vase", 0, 1.5, 12, 1, 0.6, "#eceff1", "Glass")
 		kit:ball("Blooms", 0, 2.8, 12, 1, "#f06292", "Fabric")
 	end
+end
+
+
+-- ---- Chinatown's own businesses (Kegan, 2026-12-15) ---------------------------------------------
+-- dimsum  a dim sum hall: round tables in white cloths with glass lazy susans and bamboo
+--         steamers, red lacquer chairs, a steamer counter, a trolley, a fish tank, red lanterns
+-- herbal  a herbal medicine shop: a wall of little drawers with brass knobs, jars of dried herbs,
+--         an abacus and brass scales on the counter, ginseng in a glass case, baskets of goods
+
+local LACQUER = "#a8231d"
+local GOLD = "#d4a53a"
+
+-- A red paper lantern on a cord from the ceiling, its middle at (a, y, b): gold caps, a tassel.
+local function lantern(kit: Kit, a: number, b: number, y: number, size: number)
+	local h = size * 0.85
+	cord(kit, a, y + h / 2 + 0.25, b)
+	kit:pole("LanternCap", a, y + h / 2 - 0.05, b, 0.3, size * 0.5, GOLD, "Metal")
+	local p = kit:ball("Lantern", a, y, b, size, "#d0302a", "SmoothPlastic")
+	p.h = h
+	kit:pole("LanternCap", a, y - h / 2 - 0.25, b, 0.3, size * 0.5, GOLD, "Metal")
+	kit:box("Tassel", a, y - h / 2 - 1.25, b, 0.18, 1, 0.18, "#e53935", "SmoothPlastic")
+end
+
+-- A stack of n bamboo steamers standing on y0, a lid on top.
+local function steamers(kit: Kit, a: number, y0: number, b: number, n: number, size: number)
+	for k = 0, n - 1 do
+		kit:pole("Steamer", a, y0 + k * 0.55, b, 0.5, size, "#c8a165", "WoodPlanks")
+		kit:pole("SteamerBand", a, y0 + k * 0.55 + 0.36, b, 0.1, size + 0.08, "#8d6e3f", "Wood")
+	end
+	kit:pole("SteamerLid", a, y0 + n * 0.55, b, 0.25, size - 0.1, "#d8b47a", "WoodPlanks")
+end
+
+-- A round dim sum table: a white cloth, a glass lazy susan with steamers and a teapot, a cup at
+-- every place, red lacquer chairs round it (each a seat for someone).
+local function roundTable(kit: Kit, a: number, b: number, seats: number)
+	kit:pole("TableFoot", a, 0, b, 0.25, 2.2, "#3e2723", "Wood")
+	kit:pole("TableStem", a, 0, b, 2.5, 0.5, "#3e2723", "Wood")
+	kit:pole("TableTop", a, 2.5, b, 0.25, 5, "#5d4037", "Wood", true)
+	kit:pole("TableCloth", a, 2.75, b, 0.08, 5.2, "#f7f3ea", "SmoothPlastic")
+	kit:pole("LazySusan", a, 2.83, b, 0.12, 2.6, "#cfe8f5", "Glass").t = 0.35
+	steamers(kit, a - 0.6, 2.95, b - 0.3, 2, 1.1)
+	steamers(kit, a + 0.7, 2.95, b + 0.4, 1, 1.1)
+	kit:ball("Teapot", a + 1.5, 3.3, b - 1.3, 0.9, "#f5f5f5")
+	kit:rod("Spout", a + 2, 3.4, b - 1.3, 0.6, 0.15, "#f5f5f5").rz = 0.6
+	for i = 0, seats - 1 do
+		local ang = i / seats * math.pi * 2 + 0.3
+		local ca, cb = math.cos(ang), math.sin(ang)
+		kit:pole("Cup", a + ca * 1.95, 2.83, b + cb * 1.95, 0.4, 0.4, "#f5f5f5")
+		local sa, sb = a + ca * 3.3, b + cb * 3.3
+		kit:box("Seat", sa, 1.6, sb, 1.6, 0.3, 1.6, LACQUER, "Wood")
+		for _, c in { { -0.6, -0.6 }, { 0.6, -0.6 }, { -0.6, 0.6 }, { 0.6, 0.6 } } do
+			kit:box("ChairLeg", sa + c[1], 0, sb + c[2], 0.2, 1.6, 0.2, "#3e2723", "Wood")
+		end
+		local p = kit:box("ChairBack", sa + ca * 0.7, 1.9, sb + cb * 0.7, 1.6, 2, 0.2, LACQUER, "Wood")
+		p.ry = -ang - HALF_PI
+		kit:spot(sa, sb, a - sa, b - sb, 1.9)
+	end
+end
+
+FIT.dimsum = function(kit)
+	local W, D = kit.W, kit.D
+	-- The steamer counter at the back, a steam cabinet behind it under the menu board.
+	local len = math.min(W * 0.4, 12)
+	local ca = W / 2 - len / 2 - 2
+	counter(kit, ca, D - 7, len, "#f1e4c8", LACQUER)
+	for k = 0, math.floor((len - 4) / 1.6) - 1 do
+		steamers(kit, ca - len / 2 + 1.2 + k * 1.6, 3.7, D - 7.3, 2 + k % 2, 1.3)
+	end
+	local cw = math.min(len, 8)
+	kit:box("SteamCabinet", ca, 0, D - 1.7, cw, 4.6, 2, "#cfd8dc", "Metal", true)
+	for k = 0, 1 do
+		kit:box("CabinetDoor", ca - cw / 4 + k * cw / 2, 0.6, D - 2.75, cw / 2 - 0.3, 3.4, 0.1, "#b0bec5", "Metal")
+		kit:box("Handle", ca - cw / 4 + k * cw / 2 + (if k == 0 then cw / 4 - 0.6 else -cw / 4 + 0.6), 2.2, D - 2.85, 0.15, 0.9, 0.1, "#eceff1", "Metal")
+	end
+	kit:box("Steam", ca, 4.6, D - 1.7, cw - 1, 0.5, 1.2, "#fafafa", "SmoothPlastic").t = 0.55
+	board(kit, ca, 7.4, math.min(len, 9), 3, "#8b1a1a", "DIM SUM")
+	-- A fish tank on a stand at the back.
+	local fa = -W / 2 + 4
+	kit:box("TankStand", fa, 0, D - 2.2, 5, 2.8, 2.4, "#3e2723", "Wood", true)
+	kit:box("Tank", fa, 2.8, D - 2.2, 5, 3, 2.2, "#9fd8e8", "Glass").t = 0.55
+	kit:box("TankLid", fa, 5.8, D - 2.2, 5.2, 0.3, 2.4, "#212121", "Metal")
+	kit:box("Gravel", fa, 2.8, D - 2.2, 4.8, 0.35, 2, "#d7ccc8", "Pebble")
+	for k = 0, 2 do
+		local fish = kit:ball("Fish", fa - 1.4 + k * 1.3, 3.9 + (k % 2) * 0.8, D - 2.2 + (k - 1) * 0.3, 0.55, if k == 1 then "#fafafa" else "#ff8f00")
+		fish.w = 0.9
+	end
+	kit:pole("Weed", fa + 1.8, 3.15, D - 2.4, 1.8, 0.35, "#558b2f")
+	-- Round tables, two rows (the first leaves the way in clear).
+	local cols = math.clamp(math.floor((W - 4) / 11), 1, 3)
+	local made = 0
+	for row = 0, 1 do
+		local b = if row == 0 then 9.5 else 16.5
+		for c = 0, cols - 1 do
+			local a = if cols == 1 then -W / 4 else -W / 2 + 5.5 + c * (W - 11) / (cols - 1)
+			if made < 5 and not (row == 0 and math.abs(a) < 4) then
+				roundTable(kit, a, b, if W > 40 then 5 else 4)
+				made += 1
+			end
+		end
+	end
+	-- A dim sum trolley by the door, stacked with steamers.
+	local ta = W / 2 - 3.6
+	for _, y in { 0.7, 2.6 } do
+		kit:box("TrolleyShelf", ta, y, 6, 3, 0.2, 2, "#cfd8dc", "Metal", y < 1)
+	end
+	for _, c in { { -1.35, -0.85 }, { 1.35, -0.85 }, { -1.35, 0.85 }, { 1.35, 0.85 } } do
+		kit:box("TrolleyPost", ta + c[1], 0.35, 6 + c[2], 0.2, 2.45, 0.2, "#b0bec5", "Metal")
+		kit:ball("Wheel", ta + c[1], 0.3, 6 + c[2], 0.5, "#212121", "Rubber")
+	end
+	kit:rod("TrolleyHandle", ta, 3.4, 6 - 1.2, 3, 0.15, "#eceff1", "Metal")
+	for _, c in { -1.35, 1.35 } do
+		kit:box("HandleArm", ta + c, 2.6, 5.4, 0.15, 0.15, 1.4, "#eceff1", "Metal").rx = -0.5
+	end
+	steamers(kit, ta - 0.75, 2.8, 6, 3, 1.2)
+	steamers(kit, ta + 0.75, 2.8, 6, 2, 1.2)
+	steamers(kit, ta, 0.9, 6, 2, 1.2)
+end
+
+FIT.herbal = function(kit)
+	local W, D = kit.W, kit.D
+	-- The wall of little drawers, brass knobs on every one; ginger jars on top.
+	local cw = math.min(W - 6, 22)
+	local cols = math.min(12, math.floor(cw / 1.7))
+	local dw = cw / cols
+	kit:box("DrawerCase", 0, 0, D - 1.7, cw + 0.6, 10.4, 2.2, "#4a2616", "Wood", true)
+	for r = 0, 4 do
+		for c = 0, cols - 1 do
+			local a = -cw / 2 + (c + 0.5) * dw
+			local y0 = 2.3 + r * 1.5
+			kit:box("Drawer", a, y0, D - 2.86, dw - 0.18, 1.32, 0.12, if (r + c) % 2 == 0 then "#7a4a2c" else "#6d4126", "Wood")
+			kit:ball("Knob", a, y0 + 0.66, D - 2.98, 0.22, GOLD, "Metal")
+		end
+	end
+	for _, s in { -1, 1 } do
+		kit:box("CupboardDoor", s * cw / 4, 0.3, D - 2.86, cw / 2 - 0.4, 1.7, 0.12, "#5a2e1a", "Wood")
+	end
+	for k = 0, 2 do
+		local a = -cw / 3 + k * cw / 3
+		kit:ball("GingerJar", a, 11.2, D - 1.7, 1.6, if k == 1 then "#1e4f8a" else "#f3f1ea", "SmoothPlastic").h = 1.6
+		kit:pole("JarLid", a, 11.9, D - 1.7, 0.4, 0.7, "#1e4f8a")
+	end
+	-- The counter: an abacus, brass scales, a mortar and pestle, paper parcels.
+	local len = math.min(W * 0.55, 16)
+	counter(kit, 0, D - 7.5, len, "#d9c7a5", "#5a2e1a")
+	local ab = -len / 2 + 1.8
+	for _, s in { -1, 1 } do
+		kit:box("AbacusSide", ab + s * 1.2, 3.7, D - 7.5, 0.15, 1.6, 0.4, "#3e2723", "Wood")
+	end
+	kit:rod("AbacusBar", ab, 4.55, D - 7.5, 2.4, 0.12, "#3e2723", "Wood")
+	kit:rod("AbacusBar", ab, 5.25, D - 7.5, 2.4, 0.12, "#3e2723", "Wood")
+	for c = 0, 4 do
+		local a = ab - 0.8 + c * 0.4
+		kit:pole("AbacusRod", a, 3.7, D - 7.5, 1.55, 0.05, "#bcaaa4")
+		for k = 0, 2 do
+			kit:ball("Bead", a, 3.95 + k * 0.22 + (if (c + k) % 3 == 0 then 0.25 else 0), D - 7.5, 0.24, "#6d1b1b", "Wood")
+		end
+	end
+	local sa = -len / 2 + 4.6
+	kit:box("ScaleBase", sa, 3.7, D - 7.5, 1.4, 0.3, 0.9, "#8d6e3f", "Wood")
+	kit:pole("ScalePost", sa, 4, D - 7.5, 1.8, 0.15, GOLD, "Metal")
+	kit:rod("ScaleBeam", sa, 5.8, D - 7.5, 2.4, 0.1, GOLD, "Metal")
+	for _, s in { -1, 1 } do
+		kit:pole("ScaleString", sa + s * 1.1, 4.35, D - 7.5, 1.4, 0.04, "#5d4037")
+		kit:pole("ScalePan", sa + s * 1.1, 4.25, D - 7.5, 0.1, 0.9, GOLD, "Metal")
+	end
+	local ma = 1.2
+	kit:pole("Mortar", ma, 3.7, D - 7.5, 0.8, 1, "#616161", "Slate")
+	kit:rod("Pestle", ma + 0.3, 4.7, D - 7.5, 1.4, 0.2, "#9e9e9e", "Slate").rz = 1.1
+	for k = 0, 2 do
+		kit:box("Parcel", ma + 1.6 + k * 0.9, 3.7, D - 7.2 - (k % 2) * 0.5, 0.8, 0.5, 0.7, "#e9dcc0", "SmoothPlastic")
+		kit:box("String", ma + 1.6 + k * 0.9, 3.7, D - 7.2 - (k % 2) * 0.5, 0.08, 0.52, 0.72, "#c62828")
+	end
+	-- Jars of dried herbs on the left wall's shelves, boxed teas and tonics on the right's.
+	local HERBS = { "#8d6e63", "#c62828", "#6d4c41", "#a1887f", "#827717", "#bf8f45", "#4e342e", "#e0c27a" }
+	shelves(kit, "left", 9.5, D - 10, 4, "#5a2e1a", function(k, a, y, b, n)
+		local jar = k:pole("HerbJar", a, y, b, 1.3, 1, "#e8f4f8", "Glass")
+		jar.t = 0.45
+		k:pole("Herbs", a, y + 0.05, b, 0.85, 0.8, HERBS[1 + n % #HERBS], "SmoothPlastic")
+		k:pole("JarLid", a, y + 1.3, b, 0.2, 1.05, if n % 2 == 0 then GOLD else LACQUER, "Metal")
+	end, 1.6)
+	shelves(kit, "right", 9.5, D - 10, 3, "#5a2e1a", function(k, a, y, b, n)
+		k:box("TeaBox", a, y, b, 0.9, 1.5, 1.3, if n % 3 == 0 then LACQUER elseif n % 3 == 1 then "#1f6b4a" else "#e0a526", "SmoothPlastic")
+		k:box("Label", a - 0.46, y + 0.5, b, 0.05, 0.6, 0.9, "#f3ead7", "SmoothPlastic")
+	end, 1.8)
+	-- Ginseng roots in a glass case by the window.
+	local ga = -W / 4
+	kit:box("CaseBase", ga, 0, 9, 4, 3, 2.4, "#4a2616", "Wood", true)
+	kit:box("Velvet", ga, 3, 9, 3.8, 0.12, 2.2, "#7b1f1f", "SmoothPlastic")
+	kit:box("CaseGlass", ga, 3, 9, 4, 1.6, 2.4, "#cfe8f5", "Glass").t = 0.65
+	for k = 0, 2 do
+		local a = ga - 1.1 + k * 1.1
+		kit:rod("Ginseng", a, 3.35, 9, 1.2, 0.3, "#e3c9a0", "SmoothPlastic").ry = 0.6 + k * 0.5
+		kit:rod("Rootlet", a + 0.3, 3.25, 9.2, 0.7, 0.1, "#d7b98a", "SmoothPlastic").ry = -0.4 + k * 0.3
+	end
+	-- Baskets of dried goods on a low stand.
+	local ba = W / 4
+	kit:box("BasketStand", ba, 0, 9, 5, 1.6, 2.6, "#6d4c41", "WoodPlanks", true)
+	local GOODS = { "#b71c1c", "#5d4037", "#efe3c8" }
+	for k = 0, 2 do
+		local a = ba - 1.6 + k * 1.6
+		kit:pole("Basket", a, 1.6, 9, 0.8, 1.4, "#b08850", "Wood")
+		kit:pole("Goods", a, 2.3, 9, 0.2, 1.25, GOODS[k + 1], "SmoothPlastic")
+		kit:box("PriceTag", a, 2.4, 9 - 0.72, 0.8, 0.5, 0.05, "#fafafa", "SmoothPlastic")
+	end
+end
+
+MORE.dimsum = function(kit)
+	local W, D = kit.W, kit.D
+	-- Red lanterns over the tables.
+	local n = math.clamp(math.floor(W / 10), 2, 6)
+	for i = 0, n - 1 do
+		lantern(kit, -W / 2 + (i + 0.5) * W / n, 13, 11.2, 1.7)
+	end
+	-- A gold lucky cat waving on the counter, by the till.
+	local len = math.min(W * 0.4, 12)
+	local ca = W / 2 - len / 2 - 2
+	local la = ca + len / 2 - 0.6
+	kit:ball("LuckyCat", la, 4.15, D - 7, 0.9, GOLD, "Metal")
+	kit:ball("CatHead", la, 4.85, D - 7.05, 0.7, GOLD, "Metal")
+	kit:box("CatCollar", la, 4.5, D - 7.05, 0.75, 0.12, 0.75, "#c62828", "SmoothPlastic")
+	kit:rod("CatPaw", la + 0.4, 5.05, D - 7.05, 0.6, 0.2, GOLD, "Metal").rz = HALF_PI
+	-- A long black lacquer panel on the left wall with a gold dragon winding along it.
+	local pl = math.min(D - 12, 16)
+	local wa = -W / 2 + 0.45
+	kit:box("DragonPanel", wa, 7, 14, 0.12, 3.4, pl, "#1c1210", "SmoothPlastic")
+	kit:box("PanelTrim", wa + 0.06, 6.8, 14, 0.1, 0.2, pl + 0.4, GOLD, "Metal")
+	kit:box("PanelTrim", wa + 0.06, 10.4, 14, 0.1, 0.2, pl + 0.4, GOLD, "Metal")
+	local segs = 9
+	for k = 0, segs - 1 do
+		local b = 14 - pl / 2 + 1.4 + k * (pl - 2.8) / (segs - 1)
+		kit:ball("Dragon", wa + 0.18, 8.7 + math.sin(k * 1.1) * 0.9, b, if k == 0 then 1.1 else 0.8 - k * 0.03, GOLD, "Metal")
+	end
+	-- A lucky diamond on the right wall, a menu poster, a plant by the door.
+	local d = kit:box("LuckyDiamond", W / 2 - 0.42, 7.6, 14, 0.1, 2.4, 2.4, "#c62828", "SmoothPlastic")
+	d.rx = math.pi / 4
+	local d2 = kit:box("DiamondTrim", W / 2 - 0.36, 7.4, 14, 0.06, 2.8, 2.8, GOLD, "Metal")
+	d2.rx = math.pi / 4
+	poster(kit, 1, 20, 6.5, 4, 3, "#f7e7b0", "HAR GOW\nSIU MAI\nBAO")
+	plant(kit, -W / 2 + 2.2, 6.4, 0.9)
+end
+
+MORE.herbal = function(kit)
+	local W, D = kit.W, kit.D
+	-- Bundles of dried herbs hanging from a rail.
+	local rl = math.min(W - 10, 14)
+	kit:rod("HerbRail", 0, 12.5, 15, rl, 0.2, "#5d4037", "Wood")
+	cord(kit, -rl / 2 + 0.4, 12.6, 15)
+	cord(kit, rl / 2 - 0.4, 12.6, 15)
+	local nb = math.max(3, math.floor(rl / 2.2))
+	for k = 0, nb - 1 do
+		local a = -rl / 2 + 1 + k * (rl - 2) / (nb - 1)
+		kit:pole("Twine", a, 12, 15, 0.45, 0.06, "#8d6e3f")
+		kit:box("Tie", a, 11.85, 15, 0.4, 0.2, 0.4, "#c62828", "SmoothPlastic")
+		kit:pole("HerbBundle", a, 10.2, 15, 1.7, 0.7, if k % 3 == 0 then "#6b7f3a" elseif k % 3 == 1 then "#8d6e63" else "#a08a4a", "SmoothPlastic")
+	end
+	-- Red lanterns, hanging scrolls either side of the drawers, a stool at the counter, a plant.
+	for _, s in { -1, 1 } do
+		lantern(kit, s * W / 4, 19, 11, 1.5)
+	end
+	local cw = math.min(W - 6, 22)
+	for _, s in { -1, 1 } do
+		local a = s * (cw / 2 + 1.6)
+		if math.abs(a) + 1 < W / 2 - 0.5 then
+			kit:box("Scroll", a, 3.5, D - 0.55, 1.6, 6.5, 0.08, "#f3ead7", "SmoothPlastic")
+			kit:rod("ScrollRod", a, 10.1, D - 0.55, 2, 0.2, "#3e2723", "Wood")
+			kit:box("Ink", a, 5.5, D - 0.6, 0.3, 3.4, 0.05, "#212121")
+		end
+	end
+	local len = math.min(W * 0.55, 16)
+	stool(kit, -len / 2 + 1.2, D - 10.6, "#9a1b1b", 0, 1)
+	plant(kit, W / 2 - 2.2, 6.2, 0.8)
 end
 
 

@@ -98,6 +98,21 @@ local function fbm(x: number, z: number, seed: number, octaves: number): number
 	return sum / norm
 end
 
+-- Sharp ridges (craggy peaks), 0..1 (shared/Landscape's).
+local function ridge(x: number, z: number, seed: number, octaves: number): number
+	local sum, amp, norm, weight = 0, 0.5, 0, 1
+	for o = 1, octaves do
+		local n = 1 - math.abs(vnoise(x, z, seed + o * 31) * 2 - 1)
+		n = n * n * weight
+		weight = math.clamp(n * 1.6, 0, 1)
+		sum += n * amp
+		norm += amp
+		amp *= 0.5
+		x, z = x * 2.11 - 7.1, z * 2.11 + 3.9
+	end
+	return sum / norm
+end
+
 -- A direction in the city's frame (along u, along v) as a world one (x, z).
 local function dirWorld(du: number, dv: number): (number, number)
 	return du * COS + dv * SIN, -du * SIN + dv * COS
@@ -618,11 +633,24 @@ function MetroEdge.sample(x: number, z: number): { h: number, road: number, lake
 	end
 	-- A gentle roll past the suburbs.
 	h += 8 * (fbm(x / 160, z / 160, 303, 3) - 0.5) * smooth(MetroEdge.HILLS - 20, MetroEdge.HILLS + 60, open)
+	-- And a sheer cliff just past where players can go (MetroEdge.beyond), rising from the foot of
+	-- the hidden wall (MetroEdge.fixed), so the suburbs end at rock,
+	-- not at an invisible wall in an open field. Shared/Landscape's rim is the same range.
+	local past = MetroEdge.beyond(u, v, d)
+	if past > MetroEdge.CLIFF_OUT and fall > 0 then
+		-- (Sheerest at its foot, easing back near the top, with a few ledges.)
+		local k = smooth(MetroEdge.CLIFF_OUT, MetroEdge.CLIFF_OUT + MetroEdge.CLIFF_RUN, past) ^ 0.6
+		k = 0.85 * k + 0.15 * math.floor(k * 4 + 0.5) / 4
+		h += (90 + 200 * fbm(x / 300, z / 300, 304, 3)) * k * fall
+		-- Craggy peaks behind its top.
+		h += 240 * ridge(x / 500, z / 500, 305, 5) ^ 1.2 * smooth(MetroEdge.CLIFF_OUT + MetroEdge.CLIFF_RUN, 260, past) * fall
+	end
 	-- Down to the rim, where the far land (pressed down under all this) carries on.
 	h = lerp(h, MetroEdge.RIM_Y, smooth(OUT - 300, OUT - 5, d))
 	-- And to the world's edge level at the world's edge, where shared/Landscape's ground meets it.
 	-- (Narrower by the roadside stop, whose first forecourts come within 70 of the world's edge.)
-	h = lerp(MetroEdge.EDGE_Y, h, smooth(0, lerp(90, 50, exits * (1 - smooth(260, 300, dh))), edgeDist(x, z)))
+	-- (Where shared/Landscape's rim stands at the edge, its height there: the cliffs run on.)
+	h = lerp(Landscape.edgeY(x, z), h, smooth(0, lerp(90, 50, exits * (1 - smooth(260, 300, dh))), edgeDist(x, z)))
 	return { h = h, road = streetDist(u, v, d), lake = 9, yard = nil }
 end
 
@@ -659,6 +687,10 @@ function MetroEdge.material(x: number, z: number, s: { h: number, road: number }
 		return "Pavement"
 	end
 	if slope > 1 or (slope > 0.75 and s.h > 90) then
+		-- (The cliffs past the walls show bands of darker slate, like shared/Landscape's rim.)
+		if slope > 1.1 and math.floor((s.h + 14 * fbm(x / 120, z / 120, 306, 2)) / 26) % 3 == 0 then
+			return "Slate"
+		end
 		return "Rock"
 	end
 	if winter then
@@ -946,6 +978,20 @@ function MetroEdge.parks(): { Park }
 end
 
 -- ---- Where players can go ---------------------------------------------------------------------
+
+-- How far (u, v) lies past the hidden walls round where players can go (under 0 inside): WALL
+-- round the city's ground, and in front the roadside stop's sides (ROADSIDE_U each side of the
+-- highway). (d: boxDist(u, v), if known.)
+MetroEdge.CLIFF_OUT = 2 -- the cliff's foot is this far past the wall (the wall stands at its foot)
+MetroEdge.CLIFF_RUN = 46 -- and it's this far from foot to top
+function MetroEdge.beyond(u: number, v: number, d: number?): number
+	local past = (d or boxDist(u, v)) - MetroEdge.WALL
+	-- (In front the wall is broken for the roadside stop, whose sides are walled instead.)
+	if v < V0 - MetroEdge.WALL or (v < V0 and math.abs(u) < MetroEdge.ROADSIDE_U) then
+		past = math.min(past, math.abs(u) - MetroEdge.ROADSIDE_U)
+	end
+	return past
+end
 
 -- Inside the drivable suburbs (not the city's own ground, not the highway's deck)?
 function MetroEdge.reachable(x: number, z: number): boolean

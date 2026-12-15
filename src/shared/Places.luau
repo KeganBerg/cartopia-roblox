@@ -90,6 +90,13 @@ local function inStreetRace(x: number, z: number, m: number): boolean
 	local R = Metro.RACE
 	return math.abs(v - R.v) <= R.half + 14 + m and u >= R.from - 180 - m and u <= R.to + 40 + m
 end
+local CT = Metro.CHINATOWN
+local function inChinatown(x: number, z: number, m: number): boolean
+	local u, v = Metro.toCity(x, z)
+	local U, V = Metro.U_LINES, Metro.V_LINES
+	return u >= U[CT[1]] - m and u <= U[CT[2] + 1] + m and v >= V[CT[3]] - m and v <= V[CT[4] + 1] + m
+end
+local ctX, ctZ = Metro.toWorld((Metro.U_LINES[CT[1]] + Metro.U_LINES[CT[2] + 1]) / 2, (Metro.V_LINES[CT[3]] + Metro.V_LINES[CT[4] + 1]) / 2)
 local raceX, raceZ = Raceway.toWorld((Raceway.BOX.x0 + Raceway.BOX.x1) / 2, (Raceway.BOX.z0 + Raceway.BOX.z1) / 2)
 
 -- In the order they're checked: the Raceway first (it may stand inside Meridian), the roadside
@@ -100,11 +107,35 @@ Places.LIST = {
 	{ id = "motorrow", name = "Motor Row", sub = "Car showroom, car wash and paint shop", icon = "🚗", x = MotorRow.CX, z = MotorRow.CZ, warp = true, pin = false },
 	{ id = "raceway", name = Raceway.NAME, sub = "Free laps, the Best Lap board and the Grand Prix", icon = "🏁", x = raceX, z = raceZ, warp = false, pin = true },
 	{ id = "streetrace", name = "Downtown Half Mile", sub = "Street race on Park Street: 2 drivers to start", icon = "⏱", x = streetX, z = streetZ, warp = true, pin = true },
+	-- Chinatown, in Meridian's west side (Metro.CHINATOWN): its own banner as you drive in under a
+	-- gate and a Warp row once found, no pin (it would crowd Meridian's own).
+	{ id = "chinatown", name = "Chinatown", sub = "Dim sum, herbal shops and lantern-lit streets", icon = "🏮", x = ctX, z = ctZ, warp = true, pin = false },
 	{ id = "meridian", name = "Meridian City", sub = "Towers, shops and lifts to the rooftops", icon = "🏙️", x = cityX, z = cityZ, warp = true, pin = true },
 	{ id = "roadside", name = "Meridian Roadside Stop", sub = "Gas, food and a bed for the night", icon = "⛽", x = cityX, z = cityZ, warp = false, pin = false },
 	{ id = "suburbs", name = "Meridian Suburbs", sub = "Quiet streets round the big city", icon = "🏡", x = cityX, z = cityZ, warp = false, pin = false },
 	{ id = "highvale", name = "Downtown Highvale", sub = "Shops and towers on the road to Meridian", icon = "🏬", x = hvMid, z = hvMid, warp = true, pin = true },
 } :: { Place }
+
+-- The camps at the foot of the cliffs round the world's edge (shared/Landscape.CAMPS): a pin each
+-- on the map and a banner as you arrive; you drive out over the fields to find them.
+local CAMP_LOOK: { [string]: { string } } = {
+	ranger = { "Ironcrag Ranger Station", "The rangers' cabin under the north cliffs", "🌲" },
+	lookout = { "Eagle Rock Lookout", "A fire tower under the east cliffs", "🦅" },
+	stargazer = { "Stargazer Point", "A little observatory under the south cliffs", "🔭" },
+	quarry = { "Old Granite Quarry", "A boarded-up mine in the west cliffs", "⛏️" },
+}
+local campTests: { [string]: (x: number, z: number, m: number) -> boolean } = {}
+for _, c in Landscape.CAMPS do
+	local look = CAMP_LOOK[c.kind]
+	if look then
+		local id = `camp_{c.kind}`
+		table.insert(Places.LIST, { id = id, name = look[1], sub = look[2], icon = look[3], x = c.x, z = c.z, warp = false, pin = true })
+		campTests[id] = function(x: number, z: number, m: number): boolean
+			local d, near = Landscape.camp(x, z)
+			return near == c and d <= 10 + m
+		end
+	end
+end
 
 local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 	motorrow = function(x, z, m)
@@ -112,6 +143,7 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 	end,
 	raceway = inRaceway,
 	streetrace = inStreetRace,
+	chinatown = inChinatown,
 	meridian = inMeridian,
 	roadside = function(x, z, _m)
 		return inRoadside(x, z)
@@ -121,6 +153,9 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 	end,
 	highvale = inHighvale,
 }
+for id, t in campTests do
+	TESTS[id] = t
+end
 
 local BY_ID: { [string]: Place } = {}
 for _, p in Places.LIST do
@@ -191,6 +226,14 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 			local back = T.BOX_BACK + 30
 			return { x = g.x - g.dx * back - g.dz * 7, y = route.y, z = g.z - g.dz * back + g.dx * 7, dx = g.dx, dz = g.dz }
 		end
+	elseif id == "chinatown" then
+		-- On the street through its east gate (between rows 5 and 6), past the crossing outside it,
+		-- right-hand lane, heading in under the gate.
+		local U, V = Metro.U_LINES, Metro.V_LINES
+		local u, v = U[CT[2] + 1] + 60, V[CT[3] + 2] - 8
+		local x, z = Metro.toWorld(u, v)
+		local x2, z2 = Metro.toWorld(u - 10, v)
+		return { x = x, y = Metro.Y, z = z, dx = (x2 - x) / 10, dz = (z2 - z) / 10 }
 	elseif id == "highvale" then
 		-- On the avenue in from the Farm Loop (x = the grid's inner line), just short of the first
 		-- crossing, right-hand lane, heading in (-z).
@@ -219,7 +262,7 @@ Places.SECRETS = {
 }
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
-Places.FINDABLE = { meridian = true, highvale = true, sewer = true, icecave = true }
+Places.FINDABLE = { meridian = true, chinatown = true, highvale = true, sewer = true, icecave = true }
 
 -- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
 function Places.entered(id: string, x: number, y: number, z: number): boolean

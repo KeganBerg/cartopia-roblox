@@ -100,6 +100,7 @@ const FAMILY = [
   [/^(Basin|Water|Column|Bowl|Spout)$|^Fountain/, 'fountain'],
   [/^(Hedge|HedgeSnow)$/, 'hedge'],
   [/^(Table|TableLeg|Chair|ChairBack|Umbrella|Parasol)/, 'cafe seats'],
+  [/^Gate/, 'chinatown gate'],
 ]
 function family(name) {
   for (const [re, f] of FAMILY) if (re.test(name)) return f
