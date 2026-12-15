@@ -22,6 +22,7 @@ local Town = require(script.Parent.Town)
 local Ui = require(script.Parent.Ui)
 local Placement = require(script.Parent.Placement)
 local ShotMode = require(script.Parent.ShotMode)
+local HudClear = require(script.Parent.HudClear)
 
 local Jobs = {}
 
@@ -212,6 +213,8 @@ local function update(holder: Instance)
 	local jobsDone = (s.stats and s.stats.jobs) or 0
 	local seen: { [string]: boolean } = {}
 	local count = 0
+	-- (The HUD pills bubbles keep out from under, read once for all of them.)
+	local column = HudClear.column()
 	-- Edit mode clears the town of badges, as on the web, and so does screenshot mode.
 	local shown = not Placement.active() and not ShotMode.hiding()
 	local lit = if highlight and os.clock() < highlight.untilT then highlight.defs else nil
@@ -241,8 +244,11 @@ local function update(holder: Instance)
 			badge.gui.Adornee = spot
 			badge.gui.StudsOffsetWorldSpace = Vector3.new(0, ((m:GetAttribute("Height") :: number?) or 10) + 4, 0)
 		end
-		if badge.gui.Enabled ~= shown then
-			badge.gui.Enabled = shown
+		-- Not while it's behind the HUD's top-centre pills (client/HudClear): its bubble showed
+		-- round them like a card stuck behind.
+		local clear = shown and not HudClear.behind(spot:GetPivot().Position + badge.gui.StudsOffsetWorldSpace, 70, 26, column)
+		if badge.gui.Enabled ~= clear then
+			badge.gui.Enabled = clear
 		end
 		local g = merges.groups:get(b.uid)
 		local members = if g then g.members else { b }
