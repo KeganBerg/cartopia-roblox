@@ -279,7 +279,9 @@ return function(test)
 	end)
 
 	test("catacombs run: the Drowned Crypts, stones, sinking slabs and swinging coffins", function()
-		local points = { pt(Cata.L2_ARRIVE), W(2, 60, 150) }
+		local points = Cata.shaftWalk(2)
+		table.insert(points, pt(Cata.L2_ARRIVE))
+		table.insert(points, W(2, 60, 150))
 		for _, h in Cata.HOPS[2] do
 			if h.id == "hc-1" then
 				-- (Between Hall B and Hall C: the walkway under the coffins.)
@@ -289,7 +291,7 @@ return function(test)
 			table.insert(points, { x = h.x, z = h.z })
 		end
 		table.insert(points, pt(Cata.L2_DOWN))
-		local feet = go("drowned crypts", 2, feetAt(Cata.L2_ARRIVE), points, true)
+		local feet = go("drowned crypts", 2, feetAt(Cata.SHAFTS[2].top), points, true)
 		assert(math.abs(feet - feetAt(Cata.L2_DOWN)) < 1.5, `the way down: feet {feet}, spot {feetAt(Cata.L2_DOWN)}`)
 	end)
 
@@ -309,9 +311,12 @@ return function(test)
 			end
 			return r
 		end
-		local feet = feetAt(Cata.L3_ARRIVE)
-		-- To the north lever (in the far cell) and back to the hall.
-		local route = { A, B, hall }
+		local feet = feetAt(Cata.SHAFTS[3].top)
+		-- Down the long stair, to the north lever (in the far cell) and back to the hall.
+		local route = Cata.shaftWalk(3)
+		for _, p in { A, B, hall } do
+			table.insert(route, p)
+		end
 		for _, p in north do
 			table.insert(route, p)
 		end
@@ -348,7 +353,8 @@ return function(test)
 	end)
 
 	test("catacombs run: the Inferno Gate, over the lava, across the bridge into the vault", function()
-		local points = { pt(Cata.L4_ARRIVE) }
+		local points = Cata.shaftWalk(4)
+		table.insert(points, pt(Cata.L4_ARRIVE))
 		for _, h in Cata.HOPS[4] do
 			table.insert(points, { x = h.x, z = h.z })
 		end
@@ -357,13 +363,35 @@ return function(test)
 		table.insert(points, W(4, 333, 145))
 		local chest = Cata.HELL_CHEST
 		table.insert(points, { x = chest.x, z = chest.z + 2.6 })
-		local feet = go("inferno gate", 4, feetAt(Cata.L4_ARRIVE), points, true)
+		local feet = go("inferno gate", 4, feetAt(Cata.SHAFTS[4].top), points, true)
 		assert(math.abs(feet - chest.y) < 2, `the chest: feet {feet}, chest {chest.y}`)
 		-- The chain back up by the gate stands on the shore.
 		load(4)
 		local b = Cata.L4_BACK
 		local g = ground(b.x, b.z, b.y + 2, b.y - 8)
 		assert(g and b.y - g < 4, "the chain back up has no floor")
+	end)
+
+	test("catacombs: each level's long stair walks down and back up with no jumps, the whole height", function()
+		for level = 2, 4 do
+			local sh = Cata.SHAFTS[level]
+			assert(math.abs(sh.h - (Cata.LEVELS[level - 1].y - Cata.LEVELS[level].y)) < 0.01, `level {level}: the stair doesn't reach the level above`)
+			assert(sh.rise <= 1, `level {level}: steps {sh.rise} high`)
+			load(level)
+			local down = Cata.shaftWalk(level)
+			local _, feet = sample(`level {level} stair down`, level, feetAt(sh.top), down, false)
+			assert(math.abs(feet - Cata.LEVELS[level].y) < 0.6, `level {level}: the stair ends at {feet}`)
+			local up = {}
+			for k = #down, 1, -1 do
+				table.insert(up, down[k])
+			end
+			local _, topFeet = sample(`level {level} stair up`, level, feet, up, false)
+			assert(math.abs(topFeet - (feetAt(sh.top))) < 0.6, `level {level}: the stair's top at {topFeet}`)
+			-- The whole stair counts as the level (lighting, sounds, traps).
+			for k, p in down do
+				assert(Cata.levelAt(p.x, Cata.LEVELS[level].y + sh.h * (1 - k / #down) + 2, p.z) == level, `level {level}: the stair at step {k} isn't in the level`)
+			end
+		end
 	end)
 
 	test("catacombs: every checkpoint has floor, and nothing there can catch you", function()

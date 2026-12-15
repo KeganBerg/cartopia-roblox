@@ -217,6 +217,13 @@ Catacombs.LEVELS = LEVELS
 
 -- Which level (x, y, z) is in, or nil.
 function Catacombs.levelAt(x: number, y: number, z: number): number?
+	-- (The long stairs first: they climb past the level above's floor, west of its bounds.)
+	for lv, sh in (Catacombs :: any).SHAFTS or {} do
+		local r = sh.region
+		if x > r[1] and x < r[2] and z > r[3] and z < r[4] and y > r[5] and y < r[6] then
+			return lv
+		end
+	end
 	local lx, lz = x - OX, z - OZ
 	for _, L in LEVELS do
 		if y < L.y + L.top + 4 and y > L.y + L.bottom - 4 and lx > L.x0 and lx < L.x1 and lz > L.z0 and lz < L.z1 then
@@ -1168,6 +1175,142 @@ local function hopPieces(out: { Piece }, list: { Hop }, look: string)
 end
 
 -- ---------------------------------------------------------------------------------------------
+-- The long stairs down (Kegan, 2026-12-15: "go deeper like the real Paris catacombs"). Each level
+-- below the first is reached by a real walk: a spiral stair in a round stone shaft, from the
+-- height of the level above down to this one's floor, then a passage into its first room. (The
+-- way down from the level above fades you onto the stair's top landing; walk the rest.)
+-- Each shaft stands west of its level, a little further out each level, so no two touch.
+
+export type Shaft = { level: number, cx: number, cz: number, h: number, n: number, rise: number, a0: number, step: number, top: Spot, region: { number } }
+Catacombs.SHAFTS = {} :: { [number]: Shaft }
+local SHAFT_R = 9.6 -- the shaft's inner wall
+local NEWEL = 2.4 -- the stone post up its middle
+local STEP_A = math.rad(15)
+
+-- How deep under the city's streets a height is, in metres (a stud is about 0.28 m).
+local function metresDown(y: number): number
+	return math.floor((21 - y) * 0.28 + 0.5)
+end
+
+local function shaft(out: { Piece }, level: number, look: { [string]: string })
+	local L, above = LEVELS[level], LEVELS[level - 1]
+	local H = above.y - L.y -- the stair climbs the whole way to the level above's floor
+	local cx, cz = -34 - (level - 2) * 26, 150
+	local ox, oy, oz = W(level, 0, 0, 0)
+	local f = frame(ox, oy, oz, 0)
+	local wall, wallM, floorC, floorM = look.wall, look.wallM, look.floor, look.floorM
+	local trim = shade(wall, 0.8)
+	-- The passage from the shaft's foot east into the level (its first room's west door at z 150).
+	local x0 = cx + SHAFT_R - 0.4
+	put(out, f, "PassFloor", "Block", x0 / 2, -1, cz, -x0 + 0.5, 2, 9, floorC, floorM, { solid = true })
+	put(out, f, "PassRoof", "Block", x0 / 2, 10.5, cz, -x0 + 0.5, 1, 10, look.ceil, wallM, { solid = true })
+	for _, e in { -1, 1 } do
+		put(out, f, "PassWall", "Block", x0 / 2, 5, cz + e * 4.5, -x0, 12, 1, wall, wallM, { solid = true })
+		put(out, f, "PassPlinth", "Block", x0 / 2, 0.4, cz + e * 3.85, -x0, 0.8, 0.3, trim, wallM, { fine = true })
+	end
+	-- (The shaft's doorway: a lintel over it.)
+	put(out, f, "DoorLintel", "Block", cx + SHAFT_R + 0.4, 10.6, cz, 1.6, 1.2, 5, trim, wallM, {})
+	for k = 0, math.floor(-x0 / 8) - 1 do
+		local px = -4 - k * 8
+		put(out, f, "PassRib", "Block", px, 9.6, cz, 1, 1, 9, trim, wallM, {})
+		for _, e in { -1, 1 } do
+			put(out, f, "PassPier", "Block", px, 4.8, cz + e * 3.7, 1, 9.6, 0.6, trim, wallM, { solid = true })
+		end
+	end
+	torch(out, frame(ox + x0 / 2, oy, oz + cz - 4, 0), 0, 6.5)
+	plaque(out, frame(ox + x0 / 2 + 6, oy, oz + cz + 4, math.pi), 0, 6, `{metresDown(L.y)} M BELOW MERIDIAN`, 6, 1.6)
+	-- The shaft: floor, ceiling, the round wall (16 faces; the foot's three face the passage and
+	-- start above its doorway), the newel up the middle.
+	local top = H + 12
+	put(out, f, "ShaftFloor", "Cylinder", cx, -1, cz, 2, SHAFT_R * 2 + 2, SHAFT_R * 2 + 2, floorC, floorM, { rz = HALF_PI, solid = true })
+	put(out, f, "ShaftCap", "Cylinder", cx, top + 1, cz, 2, SHAFT_R * 2 + 2, SHAFT_R * 2 + 2, look.ceil, wallM, { rz = HALF_PI, solid = true })
+	for k = 0, 15 do
+		local a = k / 16 * math.pi * 2
+		local y0 = if k == 0 then 10 else -1
+		local wf = frame(ox + cx + math.cos(a) * (SHAFT_R + 0.6), oy, oz + cz + math.sin(a) * (SHAFT_R + 0.6), -a - HALF_PI)
+		put(out, wf, "ShaftWall", "Block", 0, (y0 + top) / 2, 0, 4.1, top - y0, 1.2, wall, wallM, { solid = true })
+	end
+	put(out, f, "Newel", "Cylinder", cx, top / 2, cz, top, NEWEL * 2, NEWEL * 2, shade(wall, 1.1), wallM, { rz = HALF_PI, solid = true })
+	-- The steps: up anticlockwise from just past the foot's doorway, a rise each, their tops
+	-- flush with the next (each slab overlaps its neighbour so there's never a gap underfoot).
+	local a0 = math.rad(30)
+	local n = math.ceil((H - 0.5) / 0.9)
+	local rise = H / n
+	local mid = (NEWEL + SHAFT_R) / 2
+	for i = 1, n do
+		local a = a0 + (i - 1) * STEP_A
+		local y = i * rise
+		local sx, sz = cx + math.cos(a) * mid, cz + math.sin(a) * mid
+		put(out, f, "Step", "Block", sx, y - 0.6, sz, SHAFT_R - NEWEL + 0.2, 1.2, 2.9, floorC, floorM, { ry = -a, solid = true })
+		put(out, f, "StepEdge", "Block", cx + math.cos(a - STEP_A / 2) * mid, y + 0.01, cz + math.sin(a - STEP_A / 2) * mid, SHAFT_R - NEWEL - 0.4, 0.04, 0.2, shade(floorC, 0.7), "SmoothPlastic", { ry = -(a - STEP_A / 2), fine = true })
+		-- Along the outer wall: a rope rail on iron rings, and by turns skull niches, torches and
+		-- (once a turn) a carved depth mark like the old quarrymen's.
+		local wa = a
+		local wx, wz = cx + math.cos(wa) * (SHAFT_R - 0.05), cz + math.sin(wa) * (SHAFT_R - 0.05)
+		local wf = frame(ox + wx, oy, oz + wz, -wa - HALF_PI)
+		put(out, f, "Rail", "Cylinder", cx + math.cos(a) * (SHAFT_R - 0.6), y + 3.2 - rise / 2, cz + math.sin(a) * (SHAFT_R - 0.6), 2.6, 0.22, 0.22, "#8a6a3a", "Fabric", { ry = -a + HALF_PI, rz = math.atan2(rise, 2.5), fine = true })
+		if i % 3 == 0 then
+			put(out, wf, "RailRing", "Block", 0, y + 3.2, 0.25, 0.15, 0.4, 0.5, IRON, "Metal", { fine = true })
+		end
+		local r = hash(level, i, 91)
+		if i % 6 == 3 then
+			torch(out, wf, 0, y + 5.5, nil, 22)
+		elseif i % 24 == 9 then
+			plaque(out, wf, 0, y + 5, `{metresDown(L.y + y)} M`, 3, 1.4)
+		elseif i % 2 == 0 and r < 0.75 then
+			put(out, wf, "Niche", "Block", 0, y + 5.2, 0.04, 2.2, 1.8, 0.06, "#0f0d0a", "SmoothPlastic", {})
+			put(out, wf, "NicheSill", "Block", 0, y + 4.25, 0.3, 2.6, 0.2, 0.6, trim, wallM, { fine = true })
+			skull(out, wf, (r - 0.4) * 0.6, y + 4.8, 0.4, 0.7, if r < 0.3 then BONE_OLD else BONE, (r - 0.4) * 0.8, true)
+		elseif r > 0.85 then
+			put(out, wf, "Moss", "Block", 0, y + 2.5, 0.05, 2.2, 3, 0.08, "#2c3f28", "Grass", { t = 0.2, fine = true })
+		end
+		-- Bones dropped on a step now and then.
+		if r < 0.12 then
+			bone(out, f, sx + math.cos(a + 0.8) * 0.6, y + 0.15, sz + math.sin(a + 0.8) * 0.6, 1.6, a + r * 9, BONE_OLD, true)
+		end
+	end
+	-- The newel carved with a band of skulls each turn.
+	for k = 0, math.floor(H / 21) do
+		local by = 8 + k * 21
+		put(out, f, "NewelBand", "Cylinder", cx, by, cz, 0.6, NEWEL * 2 + 0.4, NEWEL * 2 + 0.4, trim, wallM, { rz = HALF_PI, fine = true })
+	end
+	-- The top landing, past the last step (a third of a turn), with the way back up.
+	local an = a0 + (n - 1) * STEP_A
+	for k = 1, 8 do
+		local a = an + k * STEP_A
+		put(out, f, "Landing", "Block", cx + math.cos(a) * mid, H - 0.6, cz + math.sin(a) * mid, SHAFT_R - NEWEL + 0.2, 1.2, 2.9, floorC, floorM, { ry = -a, solid = true })
+	end
+	local ta = an + 4.5 * STEP_A
+	local topSpot = spot(level, cx + math.cos(ta) * mid, H + 3, cz + math.sin(ta) * mid, -ta - HALF_PI)
+	local lf = frame(ox + cx + math.cos(ta) * (SHAFT_R - 0.05), oy, oz + cz + math.sin(ta) * (SHAFT_R - 0.05), -ta - HALF_PI)
+	plaque(out, lf, 0, H + 6.5, `{n} STEPS DOWN`, 5, 1.6)
+	put(out, lf, "Hatch", "Block", 0, H + 3.4, 0.1, 4, 6.8, 0.3, "#2a1c12", "WoodPlanks", {})
+	put(out, lf, "HatchBand", "Block", 0, H + 4.8, 0.3, 4.2, 0.3, 0.2, IRON, "Metal", { fine = true })
+	put(out, lf, "HatchBand", "Block", 0, H + 1.8, 0.3, 4.2, 0.3, 0.2, IRON, "Metal", { fine = true })
+	put(out, f, "ShaftLight", "Block", cx, H * 0.5, cz, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#ffb357", range = 30, brightness = 0.6 } })
+	local wx0, wy0, wz0 = W(level, 0, 0, 0)
+	Catacombs.SHAFTS[level] = {
+		level = level, cx = wx0 + cx, cz = wz0 + cz, h = H, n = n, rise = rise, a0 = a0, step = STEP_A, top = topSpot,
+		region = { wx0 + cx - SHAFT_R - 2, wx0 - 4, wz0 + cz - SHAFT_R - 2, wz0 + cz + SHAFT_R + 2, wy0 - 4, wy0 + top + 4 },
+	}
+	return topSpot
+end
+
+-- The walk down a level's stair (for the tests): top landing, round the spiral, out the foot.
+function Catacombs.shaftWalk(level: number): { { x: number, z: number } }
+	local sh = Catacombs.SHAFTS[level]
+	local mid = (NEWEL + SHAFT_R) / 2
+	local pts = { { x = sh.top.x, z = sh.top.z } }
+	for i = sh.n, 1, -1 do
+		local a = sh.a0 + (i - 1) * sh.step
+		table.insert(pts, { x = sh.cx + math.cos(a) * mid, z = sh.cz + math.sin(a) * mid })
+	end
+	table.insert(pts, { x = sh.cx + math.cos(0.15) * mid, z = sh.cz + math.sin(0.15) * mid })
+	table.insert(pts, { x = sh.cx + SHAFT_R + 2, z = sh.cz })
+	return pts
+end
+
+-- ---------------------------------------------------------------------------------------------
 -- Level 2: the Drowned Crypts. Water at y = 0 (the walkways' tops are at 0.5 and up); fall in and
 -- the water drags you back to the last checkpoint.
 
@@ -1183,18 +1326,10 @@ local function level2(): { Piece }
 	local f = frame(ox, oy, oz, 0)
 	-- Hall A, where you come down: a dry crypt (x 0..60, z 110..190), shelves of skulls.
 	room(out, 2, 0, 110, 60, 190, 18, { { side = "x1", at = 150, width = 10 }, { side = "x0", at = 150, width = 8, height = 10 } }, CRYPT)
-	-- The stair down into it from level 1 comes in through its -x wall (a short flight, its top
-	-- dark: the long way down is the fade).
-	for k = 0, 5 do
-		put(out, f, "Step", "Block", -2 - k * 1.6, (1 + k) / 2, 150, 1.6, 1 + k, 8, "#5a5448", "Slate", { solid = true })
-	end
-	put(out, f, "StairEnd", "Block", -12, 8, 150, 1, 16, 10, "#0d0b09", "Slate", { solid = true })
-	put(out, f, "StairRoof", "Block", -6, 11, 150, 12, 1, 10, "#2e2c26", "Limestone", { solid = true })
-	for _, e in { -1, 1 } do
-		put(out, f, "StairWall", "Block", -6, 6, 150 + e * 4.5, 12, 12, 1, "#4d4a40", "Limestone", { solid = true })
-	end
+	-- The long stair down from level 1 comes in through its -x wall (shaft()).
+	local top2 = shaft(out, 2, CRYPT)
 	Catacombs.L2_ARRIVE = spot(2, 6, 3, 150, -HALF_PI)
-	Catacombs.L2_OUT = spot(2, -4, 3, 150)
+	Catacombs.L2_OUT = top2
 	-- Hall A's dressing: skull shelves on its long walls, sarcophagi down the middle, Elias's page.
 	for _, zw in { { 110, 1 }, { 190, -1 } } do
 		for k = 0, 4 do
@@ -1413,16 +1548,9 @@ local function level3(): { Piece }
 	local f = frame(ox, oy, oz, 0)
 	-- The way in: a stair down into the west passage (x 0..60, z 140..160).
 	room(out, 3, 0, 140, 60, 160, 12, { { side = "x1", at = 150, width = 8, height = 10 }, { side = "x0", at = 150, width = 8, height = 10 } }, DUNGEON)
-	for k = 0, 5 do
-		put(out, f, "Step", "Block", -2 - k * 1.6, (1 + k) / 2, 150, 1.6, 1 + k, 8, "#4a4640", "Cobblestone", { solid = true })
-	end
-	put(out, f, "StairEnd", "Block", -12, 8, 150, 1, 16, 10, "#0d0b09", "Slate", { solid = true })
-	put(out, f, "StairRoof", "Block", -6, 11, 150, 12, 1, 10, "#26231f", "Brick", { solid = true })
-	for _, e in { -1, 1 } do
-		put(out, f, "StairWall", "Block", -6, 6, 150 + e * 4.5, 12, 12, 1, "#55504a", "Brick", { solid = true })
-	end
+	local top3 = shaft(out, 3, DUNGEON)
 	Catacombs.L3_ARRIVE = spot(3, 6, 3, 150, -HALF_PI)
-	Catacombs.L3_OUT = spot(3, -4, 3, 150)
+	Catacombs.L3_OUT = top3
 	for k = 0, 2 do
 		torch(out, frame(ox + 12 + k * 18, oy, oz + 140, 0), 0, 7)
 	end
@@ -1623,6 +1751,14 @@ local function level4(): { Piece }
 	for k = 0, 11 do
 		local a = k / 12 * math.pi * 2
 		local cx, cz = 180 + math.cos(a) * 215, 150 + math.sin(a) * 185
+		if k == 6 then
+			-- (The west wall: split round the passage from the long stair.)
+			for _, e in { -1, 1 } do
+				put(out, f, "CaveWall", "Block", cx, 25, cz + e * 34.5, 30, 90, 51, ROCK, "Basalt", { solid = true })
+			end
+			put(out, f, "CaveWall", "Block", cx, 42, cz, 30, 56, 18, ROCK, "Basalt", { solid = true })
+			continue
+		end
 		put(out, f, "CaveWall", "Block", cx, 25, cz, 120, 90, 30, if k % 2 == 0 then ROCK else ROCK2, "Basalt", { ry = -a + HALF_PI, solid = true })
 	end
 	put(out, f, "CaveRoof", "Block", 180, 62, 150, 460, 6, 400, "#1a1311", "Basalt", { solid = true })
@@ -1694,16 +1830,9 @@ local function level4(): { Piece }
 	put(out, f, "Lantern", "Block", 3.2, 0.7, 142, 0.8, 1.2, 0.8, "#3a3632", "Metal", { rz = 1.4 })
 	put(out, f, "LanternGlass", "Block", 3.2, 0.7, 142, 0.6, 0.9, 0.6, "#c9b98a", "Glass", { rz = 1.4, t = 0.4, fine = true })
 	-- The way in: a ledge at the cavern's west end, the stair coming down onto it.
-	for k = 0, 5 do
-		put(out, f, "Step", "Block", -2 - k * 1.6, (1 + k) / 2, 150, 1.6, 1 + k, 8, ROCK2, "Basalt", { solid = true })
-	end
-	put(out, f, "StairEnd", "Block", -12, 8, 150, 1, 16, 10, "#0d0b09", "Slate", { solid = true })
-	put(out, f, "StairRoof", "Block", -6, 11, 150, 12, 1, 10, ROCK, "Basalt", { solid = true })
-	for _, e in { -1, 1 } do
-		put(out, f, "StairWall", "Block", -6, 6, 150 + e * 4.5, 12, 12, 1, ROCK, "Basalt", { solid = true })
-	end
+	local top4 = shaft(out, 4, { floor = "#3a2c27", floorM = "Basalt", wall = "#2a201d", wallM = "Basalt", ceil = "#1a1311" })
 	Catacombs.L4_ARRIVE = spot(4, 6, 3, 150, -HALF_PI)
-	Catacombs.L4_OUT = spot(4, -4, 3, 150)
+	Catacombs.L4_OUT = top4
 	-- The run: columns, crumbling crust, a checkpoint island, flame jets between, the bridge.
 	local run = hops(4, "r-", {
 		{ "start", 10, 150, 0, 20, 24, 0 },

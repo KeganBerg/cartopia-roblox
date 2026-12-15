@@ -782,19 +782,19 @@ function Catacombs.start()
 				move(Cata.SEWER_BACK)
 			end },
 			{ at = Cata.L1_DOWN, level = 1, action = "Climb down", object = "Deeper: the Drowned Crypts", go = function()
-				move(Cata.L2_ARRIVE, 2)
+				move(Cata.SHAFTS[2].top, 2)
 			end },
 			{ at = Cata.L2_OUT, level = 2, action = "Climb back up", object = "The Bone Halls", go = function()
 				move(Cata.L1_DOWN, 1)
 			end },
 			{ at = Cata.L2_DOWN, level = 2, action = "Climb down", object = "Deeper: the Dungeons", go = function()
-				move(Cata.L3_ARRIVE, 3)
+				move(Cata.SHAFTS[3].top, 3)
 			end },
 			{ at = Cata.L3_OUT, level = 3, action = "Climb back up", object = "The Drowned Crypts", go = function()
 				move(Cata.L2_DOWN, 2)
 			end },
 			{ at = Cata.L3_DOWN, level = 3, action = "Climb down", object = "Deeper: the Inferno Gate", go = function()
-				move(Cata.L4_ARRIVE, 4)
+				move(Cata.SHAFTS[4].top, 4)
 			end },
 			{ at = Cata.L4_OUT, level = 4, action = "Climb back up", object = "The Dungeons", go = function()
 				move(Cata.L3_DOWN, 3)
