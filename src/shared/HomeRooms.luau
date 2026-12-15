@@ -521,8 +521,8 @@ extraRooms = function(out: { Piece }, st: any, r: any, P: any)
 		-- The end nearest the floor's middle, and which way it lies (+1: u1 is the inner end).
 		local inner = if math.abs(u0) < math.abs(u1) then u0 else u1
 		local io = if inner == u1 then 1 else -1
-		local walled = kind == "guest" or kind == "cinema" or kind == "library"
-		local wallC = if kind == "cinema" then "#2a2a33" else "#ece4d6"
+		local walled = kind == "guest" or kind == "cinema" or kind == "library" or kind == "bath"
+		local wallC = if kind == "cinema" then "#2a2a33" elseif kind == "bath" then "#e8eef0" else "#ece4d6"
 		if walled then
 			-- Front wall (+v) with a doorway near the inner end, side walls where it isn't the glass.
 			local dd0, dd1 = if io > 0 then u1 - 9 else u0 + 4, if io > 0 then u1 - 4 else u0 + 9
@@ -745,6 +745,66 @@ extraRooms = function(out: { Piece }, st: any, r: any, P: any)
 			end
 			stage(out, st, "plant", u0 + 3, vc, 0)
 			stage(out, st, "plant", u1 - 3, vc, 0)
+		elseif kind == "bath" then
+			-- A full bathroom: tiles, a vanity with a lit mirror and twin basins, a toilet, a walk-in
+			-- shower behind glass in the far corner, a tub along the back where there's room.
+			local ou = if io > 0 then u0 else u1 -- (the end away from the door)
+			local function at(a: number): number
+				return ou + io * a -- a studs in from the far end
+			end
+			r:span("BathTiles", u0, u1, 0.1, v0, v1, 0.05, "#dfe5e8", "Marble")
+			for g = v0 + 2, v1 - 1, 2 do
+				r:span("Grout", u0, u1, 0.15, g - 0.03, g + 0.03, 0.01, "#b0b7bc", "SmoothPlastic")
+			end
+			r:span("Wainscot", u0, u1, 0.1, v0, v0 + 0.15, 4.4, "#9fb8c2", "Marble")
+			-- The shower in the far front corner.
+			local s0, s1 = math.min(at(0), at(5)), math.max(at(0), at(5))
+			r:span("ShowerTray", s0 + 0.1, s1 - 0.1, 0.15, v1 - 5, v1 - 0.1, 0.3, "#fafafa", "Marble")
+			r:span("ShowerTiles", s0, s1, 0.1, v1 - 0.15, v1, H - 0.4, "#5f7d8c", "Marble")
+			local gu = at(5)
+			r:span("ShowerGlass", gu - 0.08, gu + 0.08, 0.45, v1 - 5, v1 - 0.1, 7, "#cfe6f2", "Glass").t = 0.6
+			r:span("ShowerGlass", s0, s1, 0.45, v1 - 5.08, v1 - 4.92, 7, "#cfe6f2", "Glass").t = 0.6
+			r:pole("RainHead", at(2.5), 9.2, v1 - 2.5, 0.2, 1.6, "#b0bec5", "Metal")
+			r:span("RainPipe", at(2.5) - 0.08, at(2.5) + 0.08, 9.4, v1 - 2.58, v1 - 2.42, H - 9.4, "#b0bec5", "Metal")
+			-- The vanity along the back wall: twin basins, a lit mirror.
+			local va0, va1 = math.min(at(1), at(8)), math.max(at(1), at(8))
+			r:span("Vanity", va0, va1, 0.4, v0 + 0.15, v0 + 2, 2.5, "#6d4c41", "Wood", true)
+			r:span("VanityTop", va0 - 0.1, va1 + 0.1, 2.9, v0 + 0.1, v0 + 2.1, 0.2, "#eceff1", "Marble", true)
+			for _, a in { 2.75, 6.25 } do
+				r:pole("BasinBowl", at(a), 3.1, v0 + 1.1, 0.4, 1.4, "#fafafa", "Marble")
+				r:pole("Tap", at(a), 3.1, v0 + 0.4, 0.9, 0.16, "#b0bec5", "Metal")
+			end
+			r:span("BathMirror", va0 + 0.3, va1 - 0.3, 4.3, v0 + 0.15, v0 + 0.22, 2.8, "#cfd8dc", "Glass").t = 0.1
+			r:span("MirrorLight", va0 + 0.4, va1 - 0.4, 7.3, v0 + 0.15, v0 + 0.4, 0.2, "#fff3e0", "Neon").lamp = true
+			-- The toilet beside it.
+			local tu = at(10)
+			r:span("Cistern", tu - 0.9, tu + 0.9, 0.1, v0 + 0.15, v0 + 0.8, 3.1, "#fafafa", "Marble", true)
+			r:pole("ToiletBase", tu, 0.1, v0 + 1.4, 1.0, 0.9, "#fafafa", "Marble")
+			r:pole("ToiletBowl", tu, 1.1, v0 + 1.45, 0.6, 1.3, "#fafafa", "Marble")
+			r:pole("ToiletSeat", tu, 1.7, v0 + 1.45, 0.12, 1.35, "#eceff1", "SmoothPlastic")
+			r:span("RollHolder", tu + 1.4, tu + 1.5, 2.6, v0 + 0.15, v0 + 0.8, 0.12, "#b0bec5", "Metal")
+			-- A tub where it's long enough, else a towel rail and a plant.
+			if W >= 20 then
+				local te = math.min(W - 1, 22.5)
+				local b0, b1 = math.min(at(12.5), at(te)), math.max(at(12.5), at(te))
+				r:span("Bathtub", b0, b1, 0.1, v0 + 0.3, v0 + 3.6, 2.2, "#fafafa", "Marble", true)
+				r:span("BathWater", b0 + 0.4, b1 - 0.4, 1.7, v0 + 0.7, v0 + 3.2, 0.3, "#80deea", "Glass").t = 0.3
+			end
+			r:span("TowelRail", s0, s1, 5.2, v1 - 5.4, v1 - 5.3, 0.12, "#b0bec5", "Metal")
+			r:span("Towel", (s0 + s1) / 2 - 1, (s0 + s1) / 2 + 1, 3.6, v1 - 5.55, v1 - 5.15, 1.6, "#ffcc80", "SmoothPlastic")
+			r:span("BathMat", math.min(at(1), at(4)), math.max(at(1), at(4)), 0.15, v1 - 7.4, v1 - 5.6, 0.06, "#80cbc4", "SmoothPlastic")
+			if W < 20 then
+				stage(out, st, "plant", inner - io * 2, v0 + 2.5, 0)
+			else
+				-- (A big bathroom: a bench and plants fill the middle, a plant by the tub's end.)
+				r:span("BathBench", uc - 3, uc + 3, 0.1, vc - 0.9, vc + 0.9, 1.8, "#8d6e63", "Wood", true)
+				r:span("BathBenchTop", uc - 3.1, uc + 3.1, 1.9, vc - 1, vc + 1, 0.2, "#d7ccc8", "Wood")
+				stage(out, st, "plant", uc - io * 5, vc, 0)
+				if W >= 26 then
+					stage(out, st, "plant", at(24.5), v0 + 2.5, 0)
+				end
+			end
+			r:pole("BathLight", uc, H - 0.45, vc, 0.12, 1.2, "#fff3e0", "Neon").lamp = true
 		elseif kind == "arcade" then
 			r:span("ArcadeFloor", u0 + 1, u1 - 1, 0.1, v0 + 1, v1 - 1, 0.06, "#1a1033", "SmoothPlastic")
 			for _, e in { 0, 1 } do
@@ -1284,6 +1344,12 @@ function HomeRooms.inside(st: any): { Piece }
 		s:box("Vanity", a1 - 4.5, 0, b0 + 1.6, 7, 3, 2, "#5d4037", "Wood", true)
 		s:box("VanityTop", a1 - 4.5, 3, b0 + 1.6, 7.2, 0.25, 2.2, "#eceff1", "Marble")
 		s:box("Mirror", a1 - 4.5, 4.4, b0 + 0.65, 6.4, 3.2, 0.1, "#cfd8dc", "Glass").t = 0.1
+		-- The toilet between the bath and the vanity.
+		local tx = a0 + 9
+		s:box("Cistern", tx, 0, b0 + 0.95, 1.8, 3.1, 0.65, "#fafafa", "Marble", true)
+		s:pole("ToiletBase", tx, 0.1, b0 + 2, 1.0, 0.9, "#fafafa", "Marble")
+		s:pole("ToiletBowl", tx, 1.1, b0 + 2.05, 0.6, 1.3, "#fafafa", "Marble")
+		s:pole("ToiletSeat", tx, 1.7, b0 + 2.05, 0.12, 1.35, "#eceff1", "SmoothPlastic")
 		s:box("ShowerGlass", a0 + 10.5, 0, b1 - 3.5, 0.15, 8, 5, "#cfe6f2", "Glass").t = 0.6
 		s:pole("RainHead", a0 + 12.5, 9.2, b1 - 2, 0.2, 1.6, "#b0bec5", "Metal")
 		s:box("RainPipe", a0 + 12.5, 9.4, b1 - 2, 0.15, H - 9.4, 0.15, "#b0bec5", "Metal")
@@ -1717,7 +1783,19 @@ local function streetExtras(out: { Piece }, k: any, shape: any, w: number, d: nu
 	upperRoom(k, out, w, d, STOREY, paint, feature, { q })
 	-- The bedroom up there: a king bed against the back wall, nightstands, lamps, a rug, a chair
 	-- by the glass, the wardrobe on the left wall.
-	local bx = if floors == 3 then -4 else -2
+	local bx = if floors == 3 then -1 else 0
+	-- A bathroom up here too, in the back-left corner (as the one downstairs: its walls, a door
+	-- on its right, tiles, a shower, a basin, a toilet).
+	do
+		local from = #out
+		local b = { x0 = -w / 2, x1 = -w / 2 + 6.5, z0 = d - 7, z1 = d }
+		k:span("BathWall", b.x1 - 0.5, b.x1, 0, b.z0 + 4, b.z1, H, paint, nil, true)
+		k:span("BathWall", b.x1 - 0.5, b.x1, 8.5, b.z0, b.z0 + 4, H - 8.5, paint, nil, true)
+		k:span("BathWall", b.x0, b.x1, 0, b.z0, b.z0 + 0.5, H, paint, nil, true)
+		k:span("BathDoor", b.x1 - 0.4, b.x1 - 0.1, 0.1, b.z0 + 0.5, b.z0 + 3.9, 8.3, "#eceff1", "Wood")
+		bathroom(k, b, seed + 5)
+		lift(out, from, STOREY)
+	end
 	builtIn(out, "round-rug", bx, d - 9, 0, STOREY, Homes.PAINT[13])
 	builtIn(out, "king-bed", bx, d - 5.2, 0, STOREY, Homes.PAINT[12])
 	builtIn(out, "nightstand", bx - 6.2, d - 1.6, 0, STOREY)

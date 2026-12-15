@@ -288,6 +288,7 @@ end
 -- round again), and the least room each needs across (u) and deep (v).
 HomeTowers.ROOM_KINDS = {
 	{ "guest", 26, 24 },
+	{ "bath", 16, 14 },
 	{ "cinema", 24, 24 },
 	{ "dining", 24, 16 },
 	{ "gym", 20, 16 },
@@ -375,6 +376,7 @@ function fill(st: any, P: any): { any }
 	local shift = seed % #HomeTowers.ROOM_KINDS
 	local heights = table.create(nv, 0)
 	local bigs = 0
+	local hasBath = false
 	for _ = 1, 90 do
 		for j = 1, nv do
 			heights[j] = 0
@@ -451,7 +453,12 @@ function fill(st: any, P: any): { any }
 			end
 		end
 		local kind = nil
-		if bigKind and ru1 - ru0 >= 14 and rv1 - rv0 >= 12 then
+		-- (Every top floor gets a second full bathroom, the first room there's space for.)
+		if not hasBath and not bigKind and ru1 - ru0 >= 16 and rv1 - rv0 >= 14 then
+			kind = "bath"
+			hasBath = true
+		end
+		if not kind and bigKind and ru1 - ru0 >= 14 and rv1 - rv0 >= 12 then
 			-- (A smaller leftover gap past the floor's fill: a planted bed, cheaper still.)
 			kind = if bigKind == "garden" and #out - bigs >= 14 and math.min(ru1 - ru0, rv1 - rv0) < 30 then "beds" else bigKind
 			bigs += 1
@@ -461,7 +468,7 @@ function fill(st: any, P: any): { any }
 			if kind then
 				break
 			end
-			if ru1 - ru0 >= c[2] and rv1 - rv0 >= c[3] then
+			if ru1 - ru0 >= c[2] and rv1 - rv0 >= c[3] and not (c[1] == "bath" and hasBath) then
 				kind = c[1]
 				k += n + 1
 				break
