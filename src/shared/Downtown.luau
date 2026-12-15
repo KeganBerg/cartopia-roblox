@@ -21,6 +21,9 @@ local StreetKit = if env.game
 local DistrictKit = if env.game
 	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("DistrictKit")) :: any
 	else (require :: any)("./DistrictKit")
+local Vendors = if env.game
+	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Vendors")) :: any
+	else (require :: any)("./Vendors")
 local Facades = if env.game
 	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Facades")) :: any
 	else (require :: any)("./Facades")
@@ -159,6 +162,7 @@ export type Prop = { name: string, u: number, v: number, y: number, turn: number
 local function furniture(half: number, seed: number, winter: boolean, park: boolean, props: { Prop }?): { Piece }
 	local out: { Piece } = {}
 	local edge = half - SIDEWALK + 4
+	local cart = false
 	local function prop(name: string, u: number, v: number, turn: number, extra: { [string]: any }?)
 		if props then
 			local q: Prop = { name = name, u = u, v = v, y = 0, turn = turn, seed = 0, scale = 1, reach = 320 }
@@ -212,9 +216,19 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 				local r = hash(seed * 4 + side, k + 130)
 				if r < 0.3 then
 					DistrictKit.bench(out, DistrictKit.KITS.highvale, u, v, 0.6, toStreet, winter)
+				elseif r < 0.48 and not cart then
+					-- A street vendor's cart (shared/Vendors), at most one a block, stood out toward
+					-- the kerb (Highvale's furniture line is close to the shops).
+					cart = true
+					Vendors.cart(out, Vendors.kindFor("highvale", seed + side * 3 + k), u, v, 0.6, toStreet, winter, 1.2)
 				elseif r < 0.36 and k % 4 == 2 then
 					-- Now and then Highvale's street clock.
 					DistrictKit.clock(out, DistrictKit.KITS.highvale, u, v, 0.6, toStreet, winter)
+				elseif r < 0.48 and not cart then
+					-- A street vendor's cart (shared/Vendors), at most one a block, stood out toward
+					-- the kerb (Highvale's furniture line is close to the shops).
+					cart = true
+					Vendors.cart(out, Vendors.kindFor("highvale", seed + side * 3 + k), u, v, 0.6, toStreet, winter, 1.2)
 				else
 					prop(if r < 0.6 then "prop:hydrant" elseif r < 0.75 then "prop:bikes" elseif r < 0.9 then "prop:news" else "prop:planter", u, v, toStreet)
 				end

@@ -112,7 +112,7 @@ function InsidePeople.fill(model: Instance, frame: CFrame, spots: { any }, seed:
 		taken[sp] = true
 		local sit = sp.seat ~= nil and sp.role ~= "run"
 		-- Seated: hips just on the seat; on a treadmill: feet on its belt.
-		local y = if sit then sp.seat + 0.25 - TownLife.SIT_HIP * fig.k elseif sp.role == "run" then sp.seat or 0 else 0
+		local y = if sit then sp.seat + 0.25 - TownLife.SIT_HIP * fig.k elseif sp.role == "run" then sp.seat or 0 else sp.y or 0
 		table.insert(people, {
 			fig = fig,
 			base = frame * CFrame.new(sp.a, y, sp.b) * CFrame.Angles(0, sp.turn, 0),

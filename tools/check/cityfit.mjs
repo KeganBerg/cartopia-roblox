@@ -101,6 +101,7 @@ const FAMILY = [
   [/^(Planter|PlanterLip|Soil|Shrub)$/, 'planter'],
   [/^(Basin|Water|Column|Bowl|Spout)$|^Fountain/, 'fountain'],
   [/^(Hedge|HedgeSnow)$/, 'hedge'],
+  [/^(Cart|Sausage|Bottle|Espresso|Cup|Pretzel|Mustard|Napkins|Fruit|Steamer|Wok|Lantern(Pole|Arm)|Roaster|Chestnut|PaperCone|FlowerStep|Bucket|Stems|Bloom|Urn|Mug|Marshmallow|Freezer|ConeSign|Scoop|Cherry)/, 'vendor cart'],
   [/^(Table|TableLeg|Chair|ChairBack|Umbrella|Parasol)/, 'cafe seats'],
   [/^Gate/, 'chinatown gate'],
   [/^Bull/, 'bull statue'],
@@ -121,6 +122,7 @@ export function check(city) {
       const frame = { p: [s.x, s.y - SINK, s.z], R: yawed ? Ry(s.yaw) : I }
       for (const p of s.pieces) {
         if (p.t !== undefined && p.t >= 0.99) continue
+        if (p.who) continue // (a vendor's or customer's spot: shared/Vendors)
         // A building's own parts (shopfronts, ledges, roof plant) all belong to it.
         add(box(place(frame, p), p), { src, si, n: p.n, text: p.text, ground: s.y, family: s.tall > 0 ? `building ${src} ${si}` : family(p.n), isGround: GROUND.has(p.n) })
       }
