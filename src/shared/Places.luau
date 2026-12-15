@@ -106,6 +106,27 @@ Places.LIST = {
 	{ id = "highvale", name = "Downtown Highvale", sub = "Shops and towers on the road to Meridian", icon = "🏬", x = hvMid, z = hvMid, warp = true, pin = true },
 } :: { Place }
 
+-- The camps at the foot of the cliffs round the world's edge (shared/Landscape.CAMPS): a pin each
+-- on the map and a banner as you arrive; you drive out over the fields to find them.
+local CAMP_LOOK: { [string]: { string } } = {
+	ranger = { "Ironcrag Ranger Station", "The rangers' cabin under the north cliffs", "🌲" },
+	lookout = { "Eagle Rock Lookout", "A fire tower under the east cliffs", "🦅" },
+	stargazer = { "Stargazer Point", "A little observatory under the south cliffs", "🔭" },
+	quarry = { "Old Granite Quarry", "A boarded-up mine in the west cliffs", "⛏️" },
+}
+local campTests: { [string]: (x: number, z: number, m: number) -> boolean } = {}
+for _, c in Landscape.CAMPS do
+	local look = CAMP_LOOK[c.kind]
+	if look then
+		local id = `camp_{c.kind}`
+		table.insert(Places.LIST, { id = id, name = look[1], sub = look[2], icon = look[3], x = c.x, z = c.z, warp = false, pin = true })
+		campTests[id] = function(x: number, z: number, m: number): boolean
+			local d, near = Landscape.camp(x, z)
+			return near == c and d <= 10 + m
+		end
+	end
+end
+
 local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 	motorrow = function(x, z, m)
 		return MotorRow.inside(x, z, m)
@@ -121,6 +142,9 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 	end,
 	highvale = inHighvale,
 }
+for id, t in campTests do
+	TESTS[id] = t
+end
 
 local BY_ID: { [string]: Place } = {}
 for _, p in Places.LIST do
