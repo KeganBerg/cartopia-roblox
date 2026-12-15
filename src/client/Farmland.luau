@@ -35,6 +35,7 @@ local Facades = require(script.Parent.Facades)
 local Detail = require(script.Parent.Detail)
 local FadeIn = require(script.Parent.FadeIn)
 local TownTrees = require(script.Parent.TownTrees)
+local InsidePeople = require(script.Parent.InsidePeople)
 
 local Farmland = {}
 
@@ -276,8 +277,15 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 	local m = Instance.new("Model")
 	m.Name = if lod == "near" then "Near" elseif lod == "fine" then "Fine" else "Mid"
 	local lamps: { BasePart } = {}
+	local spots: { any } = {}
 	for _, p in f.pieces do
 		if p.lod == lod or (p.lod == "both" and lod ~= "fine") then
+			if p.who then
+				-- Where someone stands (a street vendor and their customers: shared/Vendors), for
+				-- client/InsidePeople to draw; no part of its own.
+				table.insert(spots, { a = p.u, b = p.v, y = p.y, turn = p.ry or 0, role = p.who })
+				continue
+			end
 			if p.s == "Model" then
 				-- One of the towns' trees (client/TownTrees); from mid range only its biggest pieces.
 				local tree = TownTrees.build(p.tree, p.sc, { lite = lod == "mid", solid = lod ~= "mid" and p.solid, shadow = lod == "near" })
@@ -318,6 +326,9 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 		end
 	end
 	m.Parent = parent
+	if #spots > 0 then
+		InsidePeople.fill(m, f.frame, spots, math.floor(f.at.X * 7 + f.at.Z * 13) % 100000)
+	end
 	-- (A city block's street lamps come up softly rather than flashing on as it's built after dark.)
 	for _, lamp in lamps do
 		FadeIn.show(lamp, FadeIn.LIGHT_TIME)

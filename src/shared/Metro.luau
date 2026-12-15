@@ -38,6 +38,7 @@ local Storefront = shared("Storefront")
 local Facades = shared("Facades")
 local StreetKit = shared("StreetKit")
 local DistrictKit = shared("DistrictKit")
+local Vendors = shared("Vendors")
 local Garage = shared("Garage")
 local RoadLook = shared("RoadLook")
 local Raceway = shared("Raceway")
@@ -1635,6 +1636,7 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 	local kit = DistrictKit.KITS[b.district]
 	local leaf = if winter then "#e3eaee" else "#4f8a33"
 	local edge = half - SIDEWALK + 4
+	local cart = false
 	for side = 1, 4 do
 		local k = 0
 		local s = -edge + 14
@@ -1750,6 +1752,11 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 					local turn = if side <= 2 then 0 else HALF_PI
 					bench(out, u, v, curb, turn)
 				end
+			elseif not wide and not cart and not b.park and hash(seed * 4 + side, k + 170) < 0.3 then
+				-- A street vendor's cart, its seller and now and then a customer (shared/Vendors), at
+				-- most one a block.
+				cart = true
+				Vendors.cart(out, Vendors.kindFor(b.district, seed + side * 3 + k), u, v, SINK + curb, toStreet, winter)
 			else
 				local r = hash(seed * 4 + side, k + 130)
 				prop(if r < 0.4 then "prop:hydrant" elseif r < 0.6 then "prop:bikes" elseif r < 0.8 then "prop:news" else "prop:planter", u, v, curb, toStreet)
@@ -1807,6 +1814,8 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 			end
 		end
 		StreetKit.fountain(out, 0, 0, SINK + curb + 0.4, 18, winter, true)
+		-- An ice cream cart (hot cocoa in winter) on the path in from the south, between its lamps.
+		Vendors.cart(out, "icecream", 0, -52, SINK + curb + 0.5, -HALF_PI, winter)
 		-- Trees in a ring and scattered.
 		for k = 0, 13 do
 			local a = k / 14 * math.pi * 2
