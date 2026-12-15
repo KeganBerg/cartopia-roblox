@@ -17,6 +17,7 @@ local function shared(name: string): any
 	return (require :: any)(`./{name}`)
 end
 local Interiors = shared("Interiors")
+local ShopNames = shared("ShopNames")
 
 local Storefront = {}
 
@@ -32,10 +33,12 @@ type Piece = { [string]: any }
 -- lobby: the tower over it is tall enough for a lobby (its first shop on its first street side).
 -- district: the part of town it stands in (Storefront.DISTRICTS), which leans its shops' trades
 -- and fronts that way; nil for no lean.
-export type Lot = { w: number, d: number, seed: number, faces: { { number } }, lobby: boolean?, district: string? }
+-- nth: each shop's number among its kind (Storefront.number), by its place in Storefront.units' list.
+export type Lot = { w: number, d: number, seed: number, faces: { { number } }, lobby: boolean?, district: string?, nth: { number }? }
 -- One shop: face { fu, fv } (its outward side), theta (its frame's turn: a along its front, b
 -- inward), front { u, v } (its front's middle in the lot's frame), w (its width), seed, kind.
-export type Unit = { face: { number }, theta: number, front: { number }, w: number, seed: number, kind: string, district: string? }
+-- nth: its number among the businesses of its kind (its own name, shared/ShopNames), if numbered.
+export type Unit = { face: { number }, theta: number, front: { number }, w: number, seed: number, kind: string, district: string?, nth: number? }
 
 -- The parts of town, each with its own lean (see Storefront.style and Storefront.trade):
 --   old       Old Town: brick, painted timber and stone fronts; bookshops, tea rooms, bistros
@@ -143,10 +146,28 @@ function Storefront.units(l: Lot): { Unit }
 				seed = seed,
 				kind = kind,
 				district = l.district,
+				nth = if l.nth then l.nth[#out + 1] else nil,
 			})
 		end
 	end
 	return out
+end
+
+-- Numbers every shop on these lots (in this order) among the businesses of its kind, so each has a
+-- name of its own (shared/ShopNames): l.nth. Counting up from 0, or (down) from the top of each
+-- kind's names, so two towns numbered apart never meet in the middle.
+function Storefront.number(lots: { Lot }, down: boolean?)
+	local counts: { [string]: number } = {}
+	for _, l in lots do
+		l.nth = nil
+		local nth = {}
+		for k, u in Storefront.units(l) do
+			local n = counts[u.kind] or 0
+			counts[u.kind] = n + 1
+			nth[k] = if down then ShopNames.size(u.kind) - 1 - n else n
+		end
+		l.nth = nth
+	end
 end
 
 -- The street floor's pieces, added to out:
@@ -330,7 +351,14 @@ local NAMES: { [string]: { string } } = {
 	gym = { "Iron House Gym", "Pulse Fitness", "Peak Gym", "Flex Factory", "Momentum Gym", "Core Club" },
 	lobby = { "One Meridian Plaza", "Harbor Tower", "Skyline Center", "Lexington Tower", "Atlas Building", "Crown Plaza Tower" },
 }
-function Storefront.name(kind: string, seed: number): string
+-- With nth (Storefront.number) the shop's own name, never another's (shared/ShopNames).
+function Storefront.name(kind: string, seed: number, nth: number?): string
+	if nth then
+		local own = ShopNames.of(kind, nth)
+		if own then
+			return own
+		end
+	end
 	local list = NAMES[kind]
 	if not list then
 		return (Interiors.KINDS[kind] :: any).label
@@ -352,8 +380,8 @@ local SHORT: { [string]: string } = {
 	florist = "FLOWERS", tea = "TEA", burgers = "EAT", books = "BOOKS", hotel = "HOTEL", bank = "BANK",
 	pharmacy = "PHARMACY", gym = "GYM", lobby = "LOBBY",
 }
-function Storefront.sign(kind: string, seed: number, style: string): Sign
-	local name = Storefront.name(kind, seed)
+function Storefront.sign(kind: string, seed: number, style: string, nth: number?): Sign
+	local name = Storefront.name(kind, seed, nth)
 	local short = SHORT[kind] or name
 	local r = hash(seed, 52)
 	if style == "brick" then
@@ -551,7 +579,7 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 		box("Neon", 0, TOP + 0.2, -fasciaOut - 0.1, inner - 0.6, 0.22, 0.22, tube, "Neon")
 		box("Neon", 0, H - 0.5, -fasciaOut - 0.1, inner - 0.6, 0.22, 0.22, tube, "Neon")
 	end
-	local sign = Storefront.sign(u.kind, seed, style)
+	local sign = Storefront.sign(u.kind, seed, style, u.nth)
 	local name = sign.name
 	local signW = math.min(inner - 3, 26)
 	-- (Stone carries its letters on the entablature, which stands further out.)
@@ -657,7 +685,9 @@ function Storefront.world(l: Lot, x: number, z: number, yaw: number, y: number):
 	local c, s = math.cos(yaw), math.sin(yaw)
 	for _, u in Storefront.units(l) do
 		local fu, fv = u.front[1], u.front[2]
-		table.insert(out, { x = x + fu * c + fv * s, y = y, z = z - fu * s + fv * c, yaw = yaw + u.theta, w = u.w, kind = u.kind, seed = u.seed })
+		-- (Its sign's name and lettering, for the name board inside: shared/Interiors.unit.)
+		local sign = Storefront.sign(u.kind, u.seed, Storefront.style(u.kind, u.seed, u.district), u.nth)
+		table.insert(out, { x = x + fu * c + fv * s, y = y, z = z - fu * s + fv * c, yaw = yaw + u.theta, w = u.w, kind = u.kind, seed = u.seed, nth = u.nth, district = u.district, name = sign.name, sign = { name = sign.name, font = sign.font, tc = sign.tc } })
 	end
 	return out
 end
