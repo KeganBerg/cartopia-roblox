@@ -80,8 +80,15 @@ local function farmToward(kind: string, dx: number, dz: number): any
 end
 
 -- A point in the middle of the field out beyond a farm, at (u, v) from its yard.
+-- (Never in the rim's rock at the world's edge: brought back toward the farm onto the open scree
+-- in front of the cliffs.)
 local function field(f: any, u: number, v: number): (number, number)
-	return farmAt(f, u, v)
+	local x, z = farmAt(f, u, v)
+	while v > 0 and Landscape.inRock(x, z, 30) do
+		v -= 10
+		x, z = farmAt(f, u, v)
+	end
+	return x, z
 end
 
 local function giverAt(f: any, name: string, say: string): any
@@ -238,15 +245,22 @@ local function build(): { Quest }
 		local cx, cz = field(f, 0, 330)
 		local g = farmToward("dairy", 0.3, 1)
 		local rx, rz = farmAt(g, -50, 30)
-		local hx, hz = 0, Landscape.REACH - 160
+		-- (Stargazer Point's telescope, at the foot of the rim's cliffs: shared/Landscape.CAMPS,
+		-- shared/FarmProps.camp.)
+		local hx, hz = 0, 0
+		for _, c in Landscape.CAMPS do
+			if c.kind == "stargazer" then
+				hx, hz = c.x + c.ax * 16 + c.ox * 4, c.z + c.az * 16 + c.oz * 4
+			end
+		end
 		table.insert(quests, {
 			id = "circle",
 			name = "Strange Signals",
 			secret = true,
 			steps = {
 				spot(cx, cz, "A perfect ring pressed into the field... and static, coming from a silo nearby."),
-				spot(rx, rz, "The old radio on the silo crackles: 'highest field, north, at the world's edge'."),
-				spot(hx, hz, "Lights blink over the edge of the world, then nothing. You were here."),
+				spot(rx, rz, "The old radio on the silo crackles: 'Stargazer Point... south, under the cliffs at the world's edge'."),
+				spot(hx, hz, "Lights blink over the cliffs, seen through Stargazer Point's telescope. You were here."),
 			},
 			finish = "Secret Side Quest found!",
 			title = "Stargazer",

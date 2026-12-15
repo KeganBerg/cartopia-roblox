@@ -362,6 +362,32 @@ function Farmland.start()
 				footing = true,
 			})
 		end
+		-- The camps at the foot of the rim's cliffs (shared/Landscape.CAMPS), drawn like farms.
+		for _, c in Landscape.CAMPS do
+			local at = Vector3.new(c.x, c.y - SINK, c.z)
+			table.insert(farms, {
+				at = at,
+				frame = CFrame.fromMatrix(at, Vector3.new(c.ax, 0, c.az), Vector3.yAxis),
+				pieces = FarmProps.camp(c.kind, c.name, c.seed, Catalog.SEASON),
+				blades = {},
+				moving = {},
+				midAt = math.huge,
+				outMid = math.huge,
+				footing = true,
+			})
+			-- Its signpost by the Farm Loop, facing the road, its arrow pointing up the track.
+			local post = c.post
+			if post then
+				local pat = Vector3.new(post.x, post.y - SINK, post.z)
+				table.insert(farms, {
+					at = pat,
+					frame = CFrame.fromMatrix(pat, Vector3.new(post.dz, 0, -post.dx), Vector3.yAxis),
+					pieces = FarmProps.campPost(c.name, Catalog.SEASON),
+					blades = {},
+					moving = {},
+				})
+			end
+		end
 		-- Downtown Highvale's buildings and blocks.
 		for _, s in Downtown.spots(Landscape, Catalog.SEASON) do
 			local at = Vector3.new(s.x, s.y - SINK, s.z)

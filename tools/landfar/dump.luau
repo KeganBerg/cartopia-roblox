@@ -33,6 +33,7 @@ local COLOURS: { [string]: { number } } = {
 	Asphalt = hex("#8a9097"),
 	Pavement = hex("#d6d2c8"),
 	Rock = hex("#8a8580"),
+	Slate = hex("#6e6b68"),
 	LeafyGrass = hex(CROP[season] or CROP.summer),
 	Mud = hex("#6b5038"),
 	Sand = hex("#d9c9a0"),

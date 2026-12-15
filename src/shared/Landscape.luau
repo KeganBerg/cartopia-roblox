@@ -612,6 +612,162 @@ function Landscape.knoll(x: number, z: number, road: number?): number
 end
 Landscape.KNOLL = KNOLL
 
+
+-- ---------------------------------------------------------------------------------------------
+-- The Rim: a wall of mountains right round the world's edge, the natural end of the world. Past
+-- a scree slope rises a sheer cliff (CLIFF_RUN studs from foot to top: far too steep to climb or
+-- drive), and behind it a massif of peaks; behind those it falls back to the edge, where the far
+-- land carries on. A hidden wall stands at the cliff's foot (Landscape.rimWall), so the climb
+-- ends where the rock turns sheer whatever anyone tries.
+--
+-- By the -x/-z corner (Downtown Highvale and the highway out to Meridian City) the rim narrows to
+-- a cliff hugging the edge behind Highvale's outer street, and stops beside the highway's corridor;
+-- there Meridian's outskirts (shared/MetroEdge) rise into cliffs of their own just past the edge,
+-- meeting the rim's height at the edge, so the two read as one range.
+
+Landscape.RIM = 650 -- the farthest in from the edge the rim's foot reaches
+Landscape.CLIFF_RUN = 42 -- the cliff's run, foot to top
+local RIM_ROUND = 900 -- its corners are rounded this much
+-- Along the two edges that meet at the -x/-z corner, from the corner: no rim by the highway
+-- (RIM_FROM .. RIM_IN it rises), narrow behind Highvale, full from RIM_WIDE on. Meridian's
+-- outskirts lie past the edge up to about LOBE_END from the corner.
+local RIM_FROM, RIM_IN = 330, 480
+local RIM_NARROW, RIM_WIDE = 1000, 2100
+local LOBE_FROM, LOBE_END = 1040, 1240
+Landscape.LOBE_END = LOBE_END
+
+-- How far (x, z) lies in from the world's edge, with the corners rounded.
+function Landscape.rimDepth(x: number, z: number): number
+	local ax, az = math.abs(x), math.abs(z)
+	local inner = Landscape.REACH - RIM_ROUND
+	local dx, dz = ax - inner, az - inner
+	if dx > 0 and dz > 0 then
+		return Landscape.REACH - (inner + math.sqrt(dx * dx + dz * dz))
+	end
+	return Landscape.REACH - math.max(ax, az)
+end
+
+-- How far along the edges (x, z) is from the -x/-z corner (Chebyshev: on the -x edge it's z's
+-- distance from the corner, on the -z edge x's; anywhere else it's big).
+local function cornerAlong(x: number, z: number): number
+	return math.max(x + Landscape.REACH, z + Landscape.REACH)
+end
+Landscape.cornerAlong = cornerAlong
+
+-- The rim's shape round (x, z): whether it's there at all (0..1), how wide (its depths scale),
+-- and how much it falls back to the edge behind its peaks (none where the outskirts lie past it).
+local function rimShape(x: number, z: number): (number, number, number)
+	local s = cornerAlong(x, z)
+	return smooth(RIM_FROM, RIM_IN, s), lerp(0.11, 1, smooth(RIM_NARROW, RIM_WIDE, s)), smooth(LOBE_FROM, LOBE_END, s)
+end
+
+-- How far in from the edge the cliff's foot is at (x, z) (0 where there's no rim).
+function Landscape.rimCliff(x: number, z: number): number
+	local on, scale = rimShape(x, z)
+	if on <= 0 then
+		return 0
+	end
+	-- (Wandering in and out, with buttresses and gullies in its face.)
+	return (410 + 190 * (fbm(x / 700, z / 700, 401, 3) - 0.5) + 70 * (fbm(x / 150, z / 150, 408, 2) - 0.5)) * scale
+end
+
+-- Whether (x, z) is in the rim's rock: past its cliff's foot (less margin), where no one can go
+-- and nothing small is placed (ground cover, the fields' life). The scree in front is fine.
+function Landscape.inRock(x: number, z: number, margin: number?): boolean
+	if Landscape.rimDepth(x, z) > Landscape.RIM then
+		return false
+	end
+	local c = Landscape.rimCliff(x, z)
+	return c > 0 and Landscape.rimDepth(x, z) < c + (margin or 0)
+end
+
+-- The rim's height over the land's edge level at (x, z) (0 clear of it).
+function Landscape.rim(x: number, z: number): number
+	local on, scale, falls = rimShape(x, z)
+	if on <= 0 then
+		return 0
+	end
+	local t = Landscape.rimDepth(x, z)
+	local c = Landscape.rimCliff(x, z)
+	local apron = math.max(170 * scale, 14)
+	if t > c + apron then
+		return 0
+	end
+	-- The scree: a bumpy apron rising to the cliff's foot.
+	local foot = 30 * (1 - smooth(c, c + apron, t)) * (0.7 + 0.6 * fbm(x / 90, z / 90, 402, 2))
+	-- The cliff: sheer, with a few ledges (strata) in its face.
+	local k = smooth(c, c - Landscape.CLIFF_RUN, t) ^ 0.6
+	k = 0.85 * k + 0.15 * math.floor(k * 4 + 0.5) / 4
+	local cliff = (120 + 190 * fbm(x / 300, z / 300, 403, 3)) * k
+	-- The peaks behind it.
+	local peaks = 270 * ridge(x / 520, z / 520, 404, 5) ^ 1.2 * smooth(c - 30, c - 220 * scale, t)
+	-- Back down to the edge, where the far land carries on (except by Meridian's outskirts).
+	local fall = lerp(1, smooth(4, 170 * scale, t), falls)
+	-- (Never over Highvale's own ground, which its narrow stretch runs beside.)
+	local clear = smooth(2, 12, Landscape.cityDistance(x, z))
+	return (foot + cliff + peaks) * fall * on * clear
+end
+
+-- The ground's top at the world's edge nearest (x, z), from inside: where Meridian's outskirts
+-- meet it (shared/MetroEdge).
+function Landscape.edgeY(x: number, z: number): number
+	local R = Landscape.REACH
+	local cx, cz = math.clamp(x, -R, R), math.clamp(z, -R, R)
+	return EDGE_Y + Landscape.rim(cx, cz)
+end
+
+-- The hidden wall just inside the cliff's face, as segments { x0, z0, x1, z1 } (server/Landscape
+-- builds them). Only where the rim is wide; where it narrows by the -x/-z corner its cliff stands
+-- right at the edge, in front of the world's own edge walls (server/World).
+function Landscape.rimWall(): { { number } }
+	local out: { { number } } = {}
+	local R = Landscape.REACH
+	local inner = R - RIM_ROUND
+	local SEG = 60
+	-- Walk the rounded square's outline, then step in to the cliff at each point.
+	local pts: { { number } } = {}
+	local function at(x: number, z: number, nx: number, nz: number)
+		local d = Landscape.rimCliff(x, z)
+		local _, scale = rimShape(x, z)
+		if d <= 0 or scale < 0.35 then
+			table.insert(pts, { 0, 0, 0 })
+			return
+		end
+		-- (Twice: the cliff's depth where the wall stands, not at the edge.)
+		for _ = 1, 2 do
+			d = Landscape.rimCliff(x - nx * d, z - nz * d)
+		end
+		local w = d - 1 -- at the face's foot, where it turns sheer
+		table.insert(pts, { x - nx * w, z - nz * w, 1 })
+	end
+	for side = 0, 3 do
+		-- Each side: its straight from one corner's round to the next's, then the round.
+		local ang = side * math.pi / 2
+		local nx, nz = math.cos(ang), math.sin(ang)
+		local tx, tz = -nz, nx
+		local t = -inner
+		while t < inner do
+			at(nx * R + tx * t, nz * R + tz * t, nx, nz)
+			t += SEG
+		end
+		local cx, cz = (nx + tx) * inner, (nz + tz) * inner
+		local steps = math.ceil(RIM_ROUND * math.pi / 2 / SEG)
+		for q = 0, steps - 1 do
+			local a = ang + (math.pi / 2) * q / steps
+			local ox, oz = math.cos(a), math.sin(a)
+			at(cx + ox * RIM_ROUND, cz + oz * RIM_ROUND, ox, oz)
+		end
+	end
+	table.insert(pts, pts[1])
+	for k = 1, #pts - 1 do
+		local a, b = pts[k], pts[k + 1]
+		if a[3] == 1 and b[3] == 1 then
+			table.insert(out, { a[1], a[2], b[1], b[2] })
+		end
+	end
+	return out
+end
+
 local function natural(x: number, z: number, road: number?): number
 	local m = math.max(math.abs(x), math.abs(z))
 	if m >= Landscape.COUNTRY then
@@ -706,6 +862,8 @@ export type Sample = {
 	yard: number?, -- how far outside a farmstead's yard or drive (0 in it)
 }
 
+local CAMP_EASE = 40 -- how far a camp's pad eases into the land round it
+
 -- The ground's top at (x, z), with the roads levelled into it: flat across each road and its
 -- verges, then blending into the land (cuttings into hills, embankments over dips).
 function Landscape.sample(x: number, z: number): Sample
@@ -723,8 +881,125 @@ function Landscape.sample(x: number, z: number): Sample
 		local blend = math.min(40 + diff * 1.3, 260)
 		h = lerp(bed, h, smooth(BED, BED + blend, d))
 	end
+	-- And the rim rises over it all at the world's edge, its scree merging into the fields (kept
+	-- off the roads' verges and the farms' yards; its cliffs stand far from both).
+	local r = if math.max(math.abs(x), math.abs(z)) > Landscape.REACH - Landscape.RIM then Landscape.rim(x, z) else 0
+	if r > 0 then
+		r *= smooth(Landscape.SHOULDER + 6, Landscape.SHOULDER + 80, d) * smooth(8, 60, yd)
+		local top = EDGE_Y + r
+		-- (A soft maximum, so the scree's foot runs into the rolls without a crease.)
+		local k = 6
+		local soft = if math.abs(top - h) > 4 * k then math.max(top, h) else (top + h + math.sqrt((top - h) ^ 2 + k * k)) / 2
+		h = lerp(h, soft, smooth(0, 6, r))
+	end
+	-- The camps at the rim's foot (Landscape.CAMPS) on their level pads, easing into the scree
+	-- (never cut into the cliff behind).
+	local cd, camp = Landscape.camp(x, z)
+	if camp and cd < CAMP_EASE then
+		if Landscape.rimDepth(x, z) < Landscape.rimCliff(x, z) then
+			-- (In the cliff: only a dip under the pad's level is filled, the rock stands as it is.)
+			h = math.max(h, camp.y)
+		else
+			h = lerp(camp.y, h, smooth(0, CAMP_EASE, cd))
+		end
+	end
 	return { h = h, road = d, lake = lakeQ(x, z), yard = yd }
 end
+
+-- ---------------------------------------------------------------------------------------------
+-- Camps at the foot of the rim's cliffs, one on each side: landmarks at the world's edge for
+-- players to find and missions to use (shared/FarmProps.camp builds them). Each is a level pad
+-- CAMP_W along the cliff by CAMP_D, its back at the cliff's foot (CAMP_BACK from its middle),
+-- in a frame like a farm's: (ax, az) along, (ox, oz) toward the cliff, right-handed.
+-- A dirt track runs to each from the Farm Loop (track: { x0, z0, x1, z1 }, road end first), a
+-- signpost where it leaves the road (post: { x, z, y, dx, dz }: dx, dz along the track).
+export type Camp = { kind: string, name: string, x: number, z: number, y: number, ax: number, az: number, ox: number, oz: number, seed: number, track: { number }?, post: { [string]: number }? }
+local CAMPS: { Camp } = {}
+Landscape.CAMPS = CAMPS
+Landscape.CAMP_W, Landscape.CAMP_D, Landscape.CAMP_BACK = 100, 110, 60
+-- The camp whose pad is nearest (x, z): how far outside its pad (0 on it), and the camp; huge,
+-- nil far from all.
+function Landscape.camp(x: number, z: number): (number, Camp?)
+	local best, bestC = math.huge, nil
+	for _, c in CAMPS do
+		local dx, dz = x - c.x, z - c.z
+		if math.abs(dx) < 260 and math.abs(dz) < 260 then
+			local du = math.max(0, math.abs(dx * c.ax + dz * c.az) - Landscape.CAMP_W / 2)
+			local dv = math.max(0, math.abs(dx * c.ox + dz * c.oz) - Landscape.CAMP_D / 2)
+			local d = math.sqrt(du * du + dv * dv)
+			if d < best then
+				best, bestC = d, c
+			end
+		end
+	end
+	return best, bestC
+end
+
+do
+	-- { kind, name, outward x, z, along }: along the side's own straight (anticlockwise from above).
+	local LIST = {
+		{ "ranger", "IRONCRAG RANGER STATION", 0, -1, 1500 },
+		{ "lookout", "EAGLE ROCK LOOKOUT", 1, 0, 2700 },
+		{ "stargazer", "STARGAZER POINT", 0, 1, 900 },
+		{ "quarry", "OLD GRANITE QUARRY", -1, 0, 1400 },
+	}
+	for i, c in LIST do
+		local ox, oz = c[3], c[4]
+		local tx, tz = -oz, ox
+		local ex, ez = ox * Landscape.REACH + tx * c[5], oz * Landscape.REACH + tz * c[5]
+		-- The cliff's foot there, then the pad's middle CAMP_BACK in front of it.
+		local depth = Landscape.rimCliff(ex, ez)
+		for _ = 1, 2 do
+			depth = Landscape.rimCliff(ex - ox * depth, ez - oz * depth)
+		end
+		local back = depth + Landscape.CAMP_BACK
+		local x, z = ex - ox * back, ez - oz * back
+		local y = Landscape.sample(x, z).h
+		local camp: Camp = { kind = c[1], name = c[2], x = x, z = z, y = y, ax = oz, az = -ox, ox = ox, oz = oz, seed = 700 + i }
+		-- The track: from the nearest point of the Farm Loop to the pad's front.
+		local fx, fz = x - ox * Landscape.CAMP_D / 2, z - oz * Landscape.CAMP_D / 2
+		local best, bestD = nil, math.huge
+		for _, q in ROADS[Landscape.FARM_ROAD] do
+			local d = (q[1] - fx) ^ 2 + (q[2] - fz) ^ 2
+			if d < bestD then
+				best, bestD = q, d
+			end
+		end
+		if best then
+			camp.track = { best[1], best[2], fx, fz }
+			local len = math.sqrt(bestD)
+			local dx, dz = (fx - best[1]) / len, (fz - best[2]) / len
+			-- The post beside the track, just off the road's verge.
+			local px, pz = best[1] + dx * 24 + dz * 9, best[2] + dz * 24 - dx * 9
+			camp.post = { x = px, z = pz, y = 0, dx = dx, dz = dz }
+		end
+		table.insert(CAMPS, camp)
+	end
+	-- (The posts' ground, once every camp is in.)
+	for _, camp in CAMPS do
+		if camp.post then
+			camp.post.y = Landscape.sample(camp.post.x, camp.post.z).h
+		end
+	end
+end
+
+-- How far (x, z) is from the middle of a camp's track (huge far from all).
+function Landscape.campTrack(x: number, z: number): number
+	local best = math.huge
+	for _, c in CAMPS do
+		local t = c.track
+		if t and x > math.min(t[1], t[3]) - 40 and x < math.max(t[1], t[3]) + 40 and z > math.min(t[2], t[4]) - 40 and z < math.max(t[2], t[4]) + 40 then
+			local dx, dz = t[3] - t[1], t[4] - t[2]
+			local len2 = dx * dx + dz * dz
+			local k = math.clamp(((x - t[1]) * dx + (z - t[2]) * dz) / len2, 0, 1)
+			best = math.min(best, math.sqrt((t[1] + dx * k - x) ^ 2 + (t[2] + dz * k - z) ^ 2))
+		end
+	end
+	return best
+end
+Landscape.TRACK_HALF = 5 -- a camp track's width each side of its middle
+
+
 
 -- The snow line: higher outside the winter.
 function Landscape.snowLine(season: string?): number
@@ -783,7 +1058,7 @@ function Landscape.field(x: number, z: number, season: string?): string
 end
 
 -- What the top of the ground at a point is made of: "Asphalt", "Pavement", "Sand", "Snow",
--- "Rock", "Ground" (forest floor, farm yards), "Grass", or in the farmland's fields also
+-- "Rock", "Slate" (the rim's strata and scree), "Ground" (forest floor, farm yards), "Grass", or in the farmland's fields also
 -- "LeafyGrass" (crops) and "Mud" (ploughed rows). slope: rise over run there.
 function Landscape.material(x: number, z: number, s: Sample, slope: number, season: string?): string
 	if s.road < Landscape.ROAD_HALF and not Landscape.underBridge(x, z) then
@@ -795,8 +1070,39 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 	if s.yard and s.yard < 3 then
 		return "Ground"
 	end
+	if math.max(math.abs(x), math.abs(z)) > Landscape.COUNTRY then
+		if Landscape.campTrack(x, z) < Landscape.TRACK_HALF then
+			-- (A dirt track, kept clear in winter too: it shows the way.)
+			return "Ground"
+		end
+		if math.max(math.abs(x), math.abs(z)) > Landscape.REACH - Landscape.RIM and Landscape.camp(x, z) < 1 then
+			return if season == "winter" then "Snow" else "Ground"
+		end
+	end
 	if Landscape.cityDistance(x, z) <= 0 then
 		return "Pavement"
+	end
+	-- The rim (Landscape.rim): scree at its foot, bare rock and darker slate in the cliff's
+	-- strata, snow on the gentler tops.
+	local rim = if math.max(math.abs(x), math.abs(z)) > Landscape.REACH - Landscape.RIM then Landscape.rim(x, z) else 0
+	if rim > 1.5 then
+		local winter = season == "winter"
+		local lift = s.h - EDGE_Y
+		if slope > 1.1 then
+			-- Bands of slate in the rock, a little wavy.
+			local band = math.floor((lift + 14 * fbm(x / 120, z / 120, 405, 2)) / 26) % 3
+			return if band == 0 then "Slate" else "Rock"
+		end
+		local snowy = (if winter then 120 else 230) + 50 * (fbm(x / 200, z / 200, 406, 2) - 0.5)
+		if lift > snowy or (winter and slope < 0.5) then
+			return "Snow"
+		end
+		if slope > 0.6 or lift > 60 then
+			return "Rock"
+		end
+		-- The scree: loose stone and earth, tufts of grass where it's flattest.
+		local mix = fbm(x / 40, z / 40, 407, 2)
+		return if mix > 0.58 then "Slate" elseif mix > 0.42 or slope > 0.3 then "Ground" else "Grass"
 	end
 	if math.max(math.abs(x), math.abs(z)) > Landscape.COUNTRY + 60 and slope < 0.35 then
 		return Landscape.field(x, z, season)

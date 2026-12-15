@@ -55,6 +55,7 @@ local MATERIALS: { [string]: Enum.Material } = {
 	Sand = Enum.Material.Sand,
 	Snow = Enum.Material.Snow,
 	Rock = Enum.Material.Rock,
+	Slate = Enum.Material.Slate,
 	Ground = Enum.Material.Ground,
 	Grass = Enum.Material.Grass,
 	LeafyGrass = Enum.Material.LeafyGrass,
@@ -73,6 +74,7 @@ local function colours(terrain: Terrain, meadow: Color3, season: string?)
 	terrain:SetMaterialColor(Enum.Material.Asphalt, Color3.fromHex(RoadLook.TERRAIN_HEX))
 	terrain:SetMaterialColor(Enum.Material.Pavement, Color3.fromHex("#d6d2c8"))
 	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromHex("#8a8580"))
+	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromHex("#6e6b68"))
 	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromHex(CROP[season or "summer"] or CROP.summer))
 	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromHex("#6b5038"))
 	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromHex("#d9c9a0"))
@@ -372,6 +374,43 @@ local function trees(parent: Instance, season: string?)
 	end
 end
 
+-- The hidden wall at the foot of the rim's cliffs (shared/Landscape.rimWall): the climb ends where
+-- the rock turns sheer, however anyone tries (jumping, cars, flying off ramps). Its inner face lies
+-- on the cliff's foot; it stands from well under the ground to far over the peaks.
+local function rimWall(parent: Instance)
+	local m = Instance.new("Model")
+	m.Name = "RimWall"
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	local THICK, LOW, HIGH = 8, -60, 900
+	for _, w in Land.rimWall() do
+		local x0, z0, x1, z1 = w[1], w[2], w[3], w[4]
+		local dx, dz = x1 - x0, z1 - z0
+		local len = math.sqrt(dx * dx + dz * dz)
+		if len < 0.5 then
+			continue
+		end
+		-- Outward (toward the world's edge): across the piece, away from the world's middle.
+		local ox, oz = dz / len, -dx / len
+		local mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
+		if ox * mx + oz * mz < 0 then
+			ox, oz = -ox, -oz
+		end
+		local at = Vector3.new(mx + ox * THICK / 2, (LOW + HIGH) / 2, mz + oz * THICK / 2)
+		local p = Instance.new("Part")
+		p.Name = "Rim"
+		p.Anchored = true
+		-- (A little longer than its stretch, so the joins close.)
+		p.Size = Vector3.new(THICK, HIGH - LOW, len + THICK)
+		p.CFrame = CFrame.lookAt(at, at + Vector3.new(dx, 0, dz))
+		p.Transparency = 1
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Parent = m
+	end
+	m.Parent = parent
+end
+
 -- Where players are (their characters, or a part they stream round), for the build order.
 local RESORT = 0.5 -- seconds between re-sorts of the chunks still to build
 local FOCUS_REACH = 2400 -- studs round a player that are built before the rest
@@ -402,6 +441,7 @@ function Landscape.build(parent: Instance, meadow: Color3, season: string?, mesh
 	folder.Name = "Landscape"
 	folder.Parent = parent
 	bridge(folder)
+	rimWall(folder)
 	task.spawn(function()
 		local started = os.clock()
 		local R = Land.REACH

@@ -29,7 +29,10 @@ return function(test)
 			-- At the edge, down where the far land carries on.
 			local ex, ez = dx / m * (Landscape.REACH - 1), dz / m * (Landscape.REACH - 1)
 			local e = Landscape.sample(ex, ez)
-			assert(e.h < 2 and e.h > -20, `edge at {ex},{ez} is {e.h}`)
+			-- (Except where Meridian's outskirts lie past the edge: the rim's cliffs run on into theirs.)
+			if Landscape.cornerAlong(ex, ez) > Landscape.LOBE_END then
+				assert(e.h < 2 and e.h > -20, `edge at {ex},{ez} is {e.h}`)
+			end
 		end
 	end)
 
@@ -105,7 +108,10 @@ return function(test)
 			for _, out in { 300, 800, 1300 } do
 				local x, z = dx / m * (Landscape.COUNTRY + out), dz / m * (Landscape.COUNTRY + out)
 				local s = Landscape.sample(x, z)
-				assert(s.h > -4 and s.h < 40 + Landscape.KNOLL, `field at {x},{z} is {s.h}`)
+				-- (The rim's mountains at the edge are their own: tests/rim.)
+				if Landscape.rim(x, z) <= 0 then
+					assert(s.h > -4 and s.h < 40 + Landscape.KNOLL, `field at {x},{z} is {s.h}`)
+				end
 			end
 		end
 		local farms = Landscape.FARMS
