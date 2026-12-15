@@ -88,6 +88,7 @@ local FRAME = "#37474f"
 local WALL = "#f3eee6"
 local TRIM = "#d7ccc8"
 local TILE = "#eceff1"
+HomeRooms.TERRACE = 9 -- the penthouse terrace's depth past its glass
 
 -- ---- Outside ------------------------------------------------------------------------------------
 
@@ -185,7 +186,7 @@ function HomeRooms.shell(st: any, colour: string, lite: boolean?): { Piece }
 			glazing(k, -L / 2 + 0.5, L / 2 - 0.5, if side == 1 then { -4, 4 } else nil, lite)
 			if side == 1 then
 				local tw = math.min(L - 8, 64)
-				balcony(k, -tw / 2, tw / 2, 7, colour, f.seed, lite)
+				balcony(k, -tw / 2, tw / 2, HomeRooms.TERRACE, colour, f.seed, lite)
 			end
 		end
 		for _, side in { 1, -1 } do
@@ -415,8 +416,16 @@ local function dress(k: any, shape: any, w: number, d: number)
 			k:pole("StoolStem", x, 0.25, isl[3] - 0.1, 2.3, 0.2, "#90a4ae", "Metal")
 			k:pole("StoolSeat", x, 2.55, isl[3] - 0.1, 0.35, 1.4, "#c8a27a", "Wood")
 		end
-		k:pole("Vase", (isl[1] + isl[2]) / 2, 3.2, (isl[3] + isl[4]) / 2 + 0.2, 1.0, 0.5, "#eceff1", "SmoothPlastic")
-		k:ball("Flowers", (isl[1] + isl[2]) / 2, 4.4, (isl[3] + isl[4]) / 2 + 0.2, 0.8, "#f48fb1", "SmoothPlastic")
+		local fx, fz = (isl[1] + isl[2]) / 2, (isl[3] + isl[4]) / 2 + 0.2
+		k:pole("Vase", fx, 3.2, fz, 1.1, 0.42, "#cfe6f2", "Glass").t = 0.35
+		for i = 0, 4 do
+			local a = i * 1.257
+			local sx, sz = fx + math.cos(a) * 0.32, fz + math.sin(a) * 0.32
+			k:pole("Stem", sx, 4.3, sz, 0.9, 0.06, "#4f7a3a", "SmoothPlastic")
+			k:ball("Bloom", sx, 5.25, sz, 0.42, if i % 2 == 0 then "#f48fb1" else "#fff59d", "SmoothPlastic")
+		end
+		k:ball("Bloom", fx, 5.45, fz, 0.45, "#ef5350", "SmoothPlastic")
+		k:pole("Stem", fx, 4.3, fz, 1.1, 0.06, "#4f7a3a", "SmoothPlastic")
 	end
 	-- A built-in wardrobe wall (City Apartments' bedroom).
 	local wr = shape.wardrobe
@@ -670,23 +679,64 @@ function HomeRooms.inside(st: any): { Piece }
 		s:pole("RainHead", a0 + 12.5, 9.2, b1 - 2, 0.2, 1.6, "#b0bec5", "Metal")
 		s:box("RainPipe", a0 + 12.5, 9.4, b1 - 2, 0.15, H - 9.4, 0.15, "#b0bec5", "Metal")
 		penthouseRooms(out, st, r)
-		-- Out on the terrace: loungers, planters and a parasol.
+		-- Out on the terrace: a built-in hot tub, loungers with side tables, an outdoor sofa facing the
+		-- view, planters, a parasol and string lights along the rail.
 		local tk = kit(out, 0, 0, st.turn + math.pi, f.seed + 1)
 		tk.oa, tk.ob = turn(0, T / 2, st.turn)
 		local tw = math.min(L - 8, 64)
-		for i = 1, 3 do
-			local x = -tw / 2 + 6 + (i - 1) * 6
-			tk:box("LoungerFrame", x, 0, -3.6, 2.4, 0.9, 5.6, "#eceff1", "SmoothPlastic", true)
-			tk:box("LoungerPad", x, 0.9, -3.9, 2.2, 0.35, 4.6, "#26a69a", "SmoothPlastic")
-			tk:box("LoungerBack", x, 0.9, -1.2, 2.2, 1.6, 0.35, "#26a69a", "SmoothPlastic")
-		end
-		local px = -tw / 2 + 6 + 3 * 6
-		tk:pole("ParasolBase", px, 0, -3.6, 0.3, 1.6, "#37474f", "Metal")
-		tk:pole("ParasolPole", px, 0.3, -3.6, 6.6, 0.25, "#eceff1", "Metal")
-		tk:pole("Parasol", px, 6.9, -3.6, 0.4, 6, "#ffffff", "SmoothPlastic")
+		local dep = HomeRooms.TERRACE
+		local hx = tw / 2 - 7.5
+		tk:box("TubDeck", hx, 0, -dep / 2, 9, 1.4, 8, "#8d6e63", "WoodPlanks", true)
+		tk:box("TubStep", hx - 5.2, 0, -dep / 2, 1.4, 0.7, 3, "#8d6e63", "WoodPlanks", true)
+		tk:box("TubShell", hx, 1.4, -dep / 2, 7.4, 1.3, 6.4, "#eceff1", "Marble", true)
+		tk:box("TubWater", hx, 2.2, -dep / 2, 6.6, 0.4, 5.6, "#4dd0e1", "Glass").t = 0.3
+		tk:box("TubGlow", hx, 1.9, -dep / 2, 6.2, 0.12, 5.2, "#80deea", "Neon").lamp = true
 		for _, e in { -1, 1 } do
-			tk:box("Planter", e * (tw / 2 - 1.6), 0, -3.5, 2.4, 2.2, 5, "#5d4037", "Wood", true)
-			tk:ball("Shrub", e * (tw / 2 - 1.6), 2.9, -3.5, 2.6, "#4f8a33", "SmoothPlastic")
+			tk:box("TubSeat", hx + e * 2.4, 1.6, -dep / 2, 1.4, 0.5, 5.2, "#cfd8dc", "Marble")
+		end
+		tk:box("TubTowels", hx - 2.5, 2.7, -dep / 2 + 3.6, 1.6, 0.45, 1, "#fafafa", "SmoothPlastic")
+		for i = 1, 4 do
+			local x = -tw / 2 + 5 + (i - 1) * 5.2
+			tk:box("LoungerFrame", x, 0, -5.6, 2.4, 0.9, 5.6, "#eceff1", "SmoothPlastic", true)
+			tk:box("LoungerPad", x, 0.9, -5.9, 2.2, 0.35, 4.6, "#26a69a", "SmoothPlastic")
+			tk:box("LoungerBack", x, 0.9, -3.2, 2.2, 1.6, 0.35, "#26a69a", "SmoothPlastic")
+			tk:box("LoungerPillow", x, 1.6, -3.7, 1.8, 0.45, 0.8, "#fafafa", "SmoothPlastic")
+			if i < 4 then
+				tk:pole("SideTable", x + 2.6, 0, -4.4, 1.6, 0.9, "#eceff1", "SmoothPlastic")
+				tk:pole("Drink", x + 2.6, 1.6, -4.4, 0.5, 0.25, "#ffb74d", "Glass").t = 0.3
+			end
+		end
+		local px = -tw / 2 + 5 + 4 * 5.2
+		tk:pole("ParasolBase", px, 0, -5.6, 0.3, 1.6, "#37474f", "Metal")
+		tk:pole("ParasolPole", px, 0.3, -5.6, 6.6, 0.25, "#eceff1", "Metal")
+		tk:pole("Parasol", px, 6.9, -5.6, 0.4, 6, "#ffffff", "SmoothPlastic")
+		-- The outdoor sofa between the loungers and the tub, backs to the glass.
+		local ox = math.max((px + 3.5 + hx - 6) / 2, 9.6) -- (clear of the terrace door)
+		if hx - 6 - ox > 4.5 then
+			tk:box("OutSofaBase", ox, 0, -2.6, 9, 1.4, 3, "#5d4037", "Wood", true)
+			tk:box("OutSofaSeat", ox, 1.4, -2.8, 8.6, 0.5, 2.6, "#f5f1e8", "SmoothPlastic")
+			tk:box("OutSofaBack", ox, 1.4, -1.35, 8.6, 1.9, 0.6, "#f5f1e8", "SmoothPlastic")
+			for _, e in { -1, 1 } do
+				tk:box("OutSofaArm", ox + e * 4.45, 1.4, -2.6, 0.5, 1.2, 3, "#5d4037", "Wood")
+				tk:box("Cushion", ox + e * 2.2, 1.9, -1.8, 1.5, 1.3, 0.4, "#ff8a65", "SmoothPlastic")
+			end
+			tk:box("FireTable", ox, 0, -6.4, 5, 1.6, 2.4, "#455a64", "Slate", true)
+			tk:box("FireGlass", ox, 1.6, -6.4, 3.6, 0.1, 1.2, "#263238", "Glass")
+			tk:box("Fire", ox, 1.7, -6.4, 3, 0.35, 0.5, "#ff8a3d", "Neon").lamp = true
+		end
+		for _, e in { -1, 1 } do
+			tk:box("Planter", e * (tw / 2 - 1.6), 0, -dep + 2.6, 2.4, 2.2, 4, "#5d4037", "Wood", true)
+			tk:ball("Shrub", e * (tw / 2 - 1.6), 2.9, -dep + 2.6, 2.6, "#4f8a33", "SmoothPlastic")
+		end
+		-- String lights on short posts along the rail (bulbs glow at night).
+		local n = math.floor(tw / 3)
+		tk:box("LightLine", 0, 5.4, -dep + 0.25, tw - 1, 0.05, 0.05, "#212121", "SmoothPlastic")
+		for i = 0, n do
+			local x = -tw / 2 + 0.5 + i * (tw - 1) / n
+			tk:ball("Festoon", x, 5.1, -dep + 0.25, 0.35, "#ffe082", "Neon").lamp = true
+		end
+		for _, e in { -1, 1 } do
+			tk:box("LightPost", e * (tw / 2 - 0.5), 3.65, -dep + 0.25, 0.15, 1.8, 0.15, "#212121", "Metal")
 		end
 		-- Ceiling lights in rows, warm.
 		local nx, nz = math.max(1, math.floor(L / 24)), math.max(1, math.floor(T / 24))
@@ -785,6 +835,85 @@ end
 
 local FLOORS = { "#c8a27a", "#b08968", "#a47551", "#8d6e63", "#d2b48c" }
 
+-- A flat's bathroom fitted out (inside its walls; b: the shape's bath rect, the door on its x1
+-- side near z0): a tiled floor and wainscot, tiled shower with a niche, a vanity with a basin and
+-- a lit mirror, a toilet, a heated towel rail, a mat, a plant.
+local BATH_TILES = { { "#e3e7ea", "#9fb3c1" }, { "#efe6da", "#b49a7c" }, { "#e6ece6", "#7fa08a" }, { "#ece9f2", "#8b86a8" } }
+local function bathroom(k: any, b: any, seed: number)
+	local pal = BATH_TILES[1 + seed % #BATH_TILES]
+	local tile, accent = pal[1], pal[2]
+	local x0, x1, z0, z1 = b.x0, b.x1 - 0.5, b.z0 + 0.5, b.z1
+	-- Floor: big tiles with grout lines.
+	k:span("BathTile", x0, x1, 0.1, z0, z1, 0.05, "#d5d9dc", "Marble")
+	for x = x0 + 2, x1 - 0.5, 2 do
+		k:span("Grout", x - 0.03, x + 0.03, 0.15, z0, z1, 0.01, "#b0b7bc", "SmoothPlastic")
+	end
+	for z = z0 + 2, z1 - 0.5, 2 do
+		k:span("Grout", x0, x1, 0.15, z - 0.03, z + 0.03, 0.01, "#b0b7bc", "SmoothPlastic")
+	end
+	-- Wainscot tiles round the room (to y 4.5) and a trim line on top.
+	local function wain(n: string, ax0: number, ax1: number, az0: number, az1: number)
+		k:span(n, ax0, ax1, 0.1, az0, az1, 4.4, tile, "Marble")
+		local tx0, tx1 = if ax1 - ax0 < 0.5 then ax0 - 0.04 else ax0, if ax1 - ax0 < 0.5 then ax1 + 0.04 else ax1
+		local tz0, tz1 = if az1 - az0 < 0.5 then az0 - 0.04 else az0, if az1 - az0 < 0.5 then az1 + 0.04 else az1
+		k:span("TileTrim", tx0, tx1, 4.5, tz0, tz1, 0.22, accent, "SmoothPlastic")
+	end
+	wain("Wainscot", x0, x0 + 0.12, z0, z1) -- party wall
+	wain("Wainscot", x0, x1, z1 - 0.12, z1) -- back
+	wain("Wainscot", x0, x1, z0, z0 + 0.12) -- front
+	-- The shower: tiled to the ceiling in the accent colour, a tray, glass with a frame, a niche.
+	local sx1, sz0 = x0 + 3.2, z1 - 3.2
+	k:span("ShowerTiles", x0, x0 + 0.14, 0.1, sz0, z1, H - 0.4, accent, "Marble")
+	k:span("ShowerTiles", x0, sx1, 0.1, z1 - 0.14, z1, H - 0.4, accent, "Marble")
+	k:span("ShowerTray", x0 + 0.2, sx1, 0.15, sz0, z1 - 0.15, 0.3, "#fafafa", "Marble")
+	k:pole("ShowerDrain", (x0 + sx1) / 2, 0.45, (sz0 + z1) / 2, 0.02, 0.5, "#90a4ae", "Metal")
+	k:span("ShowerGlass", sx1, sx1 + 0.15, 0.45, sz0, z1 - 0.15, 7, "#cfe6f2", "Glass").t = 0.6
+	k:span("GlassFrame", sx1 - 0.02, sx1 + 0.17, 0.45, sz0, sz0 + 0.15, 7, "#90a4ae", "Metal")
+	k:span("GlassFrame", sx1 - 0.02, sx1 + 0.17, 7.45, sz0, z1 - 0.15, 0.12, "#90a4ae", "Metal")
+	k:pole("ShowerHead", x0 + 1.7, 7.8, z1 - 1.6, 0.15, 1, "#b0bec5", "Metal")
+	k:rod("ShowerArm", x0 + 0.9, 8.02, z1 - 1.6, 1.8, 0.15, "#b0bec5", "Metal")
+	k:box("ShowerRiser", x0 + 0.22, 3.6, z1 - 1.6, 0.15, 4.5, 0.15, "#b0bec5", "Metal")
+	k:box("ShowerValve", x0 + 0.24, 3.8, z1 - 1.6, 0.2, 0.5, 0.5, "#b0bec5", "Metal")
+	k:span("Niche", x0 + 0.6, x0 + 2.6, 5, z1 - 0.3, z1 - 0.14, 1.3, "#5d6b74", "SmoothPlastic")
+	k:span("NicheShelf", x0 + 0.6, x0 + 2.6, 5, z1 - 0.7, z1 - 0.14, 0.08, "#fafafa", "Marble")
+	for i, c in { "#ef9a9a", "#80cbc4", "#fff59d" } do
+		k:pole("Bottle", x0 + 0.6 + i * 0.5, 5.08, z1 - 0.45, 0.7 + (i % 2) * 0.2, 0.3, c, "SmoothPlastic")
+	end
+	-- The vanity on the back wall: a cabinet, a stone top, a bowl, a tap, a lit mirror.
+	local vx0, vx1 = math.max(sx1 + 0.4, x1 - 3.4), x1 - 0.2
+	local vm = (vx0 + vx1) / 2
+	k:span("Vanity", vx0, vx1, 0.4, z1 - 1.9, z1 - 0.12, 2.5, "#6d4c41", "Wood", true)
+	k:span("VanityDoor", vx0 + 0.1, vm - 0.05, 0.55, z1 - 1.94, z1 - 1.9, 2.2, "#7b5a4c", "Wood")
+	k:span("VanityDoor", vm + 0.05, vx1 - 0.1, 0.55, z1 - 1.94, z1 - 1.9, 2.2, "#7b5a4c", "Wood")
+	k:span("VanityTop", vx0 - 0.1, vx1 + 0.1, 2.9, z1 - 2.05, z1 - 0.12, 0.2, "#eceff1", "Marble", true)
+	k:pole("BasinBowl", vm, 3.1, z1 - 1.1, 0.4, 1.5, "#fafafa", "Marble")
+	k:pole("BasinWater", vm, 3.42, z1 - 1.1, 0.04, 1.2, "#cfe6f2", "Glass").t = 0.4
+	k:pole("Tap", vm, 3.1, z1 - 0.35, 0.9, 0.16, "#b0bec5", "Metal")
+	k:box("TapSpout", vm, 3.85, z1 - 0.55, 0.14, 0.14, 0.5, "#b0bec5", "Metal")
+	k:span("MirrorFrame", vx0 + 0.1, vx1 - 0.1, 4.2, z1 - 0.2, z1 - 0.12, 3, "#37474f", "Metal")
+	k:span("BathMirror", vx0 + 0.25, vx1 - 0.25, 4.35, z1 - 0.24, z1 - 0.2, 2.7, "#cfd8dc", "Glass").t = 0.1
+	k:span("MirrorLight", vx0 + 0.3, vx1 - 0.3, 7.4, z1 - 0.4, z1 - 0.12, 0.2, "#fff3e0", "Neon").lamp = true
+	k:span("Soap", vx1 - 0.7, vx1 - 0.35, 3.1, z1 - 0.6, z1 - 0.3, 0.6, "#a5d6a7", "SmoothPlastic")
+	-- The toilet against the front wall, by the party wall.
+	local tx = x0 + 1.3
+	k:span("Cistern", tx - 0.9, tx + 0.9, 0.1, z0 + 0.12, z0 + 0.8, 3.1, "#fafafa", "Marble", true)
+	k:span("CisternLid", tx - 0.95, tx + 0.95, 3.2, z0 + 0.1, z0 + 0.85, 0.15, "#fafafa", "Marble")
+	k:box("Flush", tx, 3.35, z0 + 0.45, 0.4, 0.05, 0.3, "#b0bec5", "Metal")
+	k:pole("ToiletBase", tx, 0.1, z0 + 1.4, 1.0, 0.9, "#fafafa", "Marble")
+	k:pole("ToiletBowl", tx, 1.1, z0 + 1.45, 0.6, 1.3, "#fafafa", "Marble")
+	k:pole("ToiletSeat", tx, 1.7, z0 + 1.45, 0.12, 1.35, "#eceff1", "SmoothPlastic")
+	k:box("ToiletLid", tx, 1.82, z0 + 0.95, 1.3, 1.5, 0.12, "#eceff1", "SmoothPlastic")
+	k:box("RollHolder", x0 + 0.2, 2.6, z0 + 2.6, 0.12, 0.12, 0.7, "#b0bec5", "Metal")
+	k:rod("ToiletRoll", x0 + 0.5, 2.6, z0 + 2.6, 0.5, 0.55, "#fafafa", "SmoothPlastic")
+	-- A towel over the shower glass, a mat, a little plant on the vanity.
+	k:box("Towel", sx1 + 0.075, 6.3, sz0 + 1.2, 0.55, 1.4, 1.3, accent, "SmoothPlastic")
+	k:span("BathMat", vx0, vx1, 0.15, z1 - 4.2, z1 - 2.4, 0.06, accent, "SmoothPlastic")
+	k:pole("PlantPot", vx0 + 0.45, 3.1, z1 - 0.5, 0.6, 0.5, "#eceff1", "SmoothPlastic")
+	k:ball("Plant", vx0 + 0.45, 3.95, z1 - 0.5, 0.75, "#5b8c5a", "SmoothPlastic")
+	-- A downlight.
+	k:pole("BathLight", (x0 + x1) / 2, H - 0.45, (z0 + z1) / 2 - 1, 0.12, 1, "#fff3e0", "Neon").lamp = true
+end
+
 -- One flat's room. lit: someone's home (lights on, the room finished); otherwise only its floor and
 -- dim walls, for flats nobody is in.
 function HomeRooms.flat(st: any, flat: any, lit: boolean): { Piece }
@@ -823,17 +952,7 @@ function HomeRooms.flat(st: any, flat: any, lit: boolean): { Piece }
 		k:span("BathWall", b.x1 - 0.5, b.x1, 8.5, b.z0, b.z0 + 4, H - 8.5, WALL, nil, true)
 		k:span("BathWall", b.x0, b.x1, 0, b.z0, b.z0 + 0.5, H, WALL, nil, true)
 		k:span("BathDoor", b.x1 - 0.4, b.x1 - 0.1, 0.1, b.z0 + 0.5, b.z0 + 3.9, 8.3, "#eceff1", "Wood")
-		k:span("BathTile", b.x0, b.x1 - 0.5, 0.1, b.z0 + 0.5, b.z1, 0.05, TILE, "Marble")
-		k:span("ShowerTray", b.x0 + 0.2, b.x0 + 3.2, 0.15, b.z1 - 3.2, b.z1 - 0.1, 0.3, "#fafafa", "Marble")
-		k:span("ShowerGlass", b.x0 + 3.2, b.x0 + 3.35, 0.15, b.z1 - 3.2, b.z1 - 0.1, 7, "#cfe6f2", "Glass").t = 0.6
-		-- The head hangs off an arm from the side wall, fed by a riser and a valve.
-		k:pole("ShowerHead", b.x0 + 1.7, 7.8, b.z1 - 1.6, 0.15, 1, "#b0bec5", "Metal")
-		k:rod("ShowerArm", b.x0 + 0.9, 8.02, b.z1 - 1.6, 1.8, 0.15, "#b0bec5", "Metal")
-		k:box("ShowerRiser", b.x0 + 0.08, 3.6, b.z1 - 1.6, 0.15, 4.5, 0.15, "#b0bec5", "Metal")
-		k:box("ShowerValve", b.x0 + 0.1, 3.8, b.z1 - 1.6, 0.2, 0.5, 0.5, "#b0bec5", "Metal")
-		k:span("Basin", b.x1 - 3.5, b.x1 - 0.7, 0, b.z1 - 1.8, b.z1 - 0.1, 2.9, "#fafafa", "Marble")
-		k:span("BathMirror", b.x1 - 3.4, b.x1 - 0.8, 4, b.z1 - 0.15, b.z1 - 0.1, 2.4, "#cfd8dc", "Glass").t = 0.1
-		k:span("Towel", b.x0 + 3.6, b.x0 + 4.8, 5, b.z0 + 0.5, b.z0 + 0.7, 2.2, "#4fc3f7", "SmoothPlastic")
+		bathroom(k, b, f.seed + math.floor(flat.u))
 	end
 	-- The bedroom wall, with its doorway.
 	local p = shape.part
