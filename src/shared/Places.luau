@@ -96,6 +96,13 @@ local function inChinatown(x: number, z: number, m: number): boolean
 	local U, V = Metro.U_LINES, Metro.V_LINES
 	return u >= U[CT[1]] - m and u <= U[CT[2] + 1] + m and v >= V[CT[3]] - m and v <= V[CT[4] + 1] + m
 end
+local FD = Metro.FINANCIAL
+local function inFinancial(x: number, z: number, m: number): boolean
+	local u, v = Metro.toCity(x, z)
+	local U, V = Metro.U_LINES, Metro.V_LINES
+	return u >= U[FD[1]] - m and u <= U[FD[2] + 1] + m and v >= V[FD[3]] - m and v <= V[FD[4] + 1] + m
+end
+local fdX, fdZ = Metro.toWorld((Metro.U_LINES[FD[1]] + Metro.U_LINES[FD[2] + 1]) / 2, (Metro.V_LINES[FD[3]] + Metro.V_LINES[FD[4] + 1]) / 2)
 local ctX, ctZ = Metro.toWorld((Metro.U_LINES[CT[1]] + Metro.U_LINES[CT[2] + 1]) / 2, (Metro.V_LINES[CT[3]] + Metro.V_LINES[CT[4] + 1]) / 2)
 local raceX, raceZ = Raceway.toWorld((Raceway.BOX.x0 + Raceway.BOX.x1) / 2, (Raceway.BOX.z0 + Raceway.BOX.z1) / 2)
 
@@ -109,6 +116,8 @@ Places.LIST = {
 	{ id = "streetrace", name = "Downtown Half Mile", sub = "Street race on Park Street: 2 drivers to start", icon = "⏱", x = streetX, z = streetZ, warp = true, pin = true },
 	-- Chinatown, in Meridian's west side (Metro.CHINATOWN): its own banner as you drive in under a
 	-- gate and a Warp row once found, no pin (it would crowd Meridian's own).
+	-- The Financial District downtown (Metro.FINANCIAL): the same, no pin.
+	{ id = "financial", name = "Financial District", sub = "Brokers, jewellers, tickers and the bronze bull", icon = "📈", x = fdX, z = fdZ, warp = true, pin = false },
 	{ id = "chinatown", name = "Chinatown", sub = "Dim sum, herbal shops and lantern-lit streets", icon = "🏮", x = ctX, z = ctZ, warp = true, pin = false },
 	{ id = "meridian", name = "Meridian City", sub = "Towers, shops and lifts to the rooftops", icon = "🏙️", x = cityX, z = cityZ, warp = true, pin = true },
 	{ id = "roadside", name = "Meridian Roadside Stop", sub = "Gas, food and a bed for the night", icon = "⛽", x = cityX, z = cityZ, warp = false, pin = false },
@@ -143,6 +152,7 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 	end,
 	raceway = inRaceway,
 	streetrace = inStreetRace,
+	financial = inFinancial,
 	chinatown = inChinatown,
 	meridian = inMeridian,
 	roadside = function(x, z, _m)
@@ -226,6 +236,14 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 			local back = T.BOX_BACK + 30
 			return { x = g.x - g.dx * back - g.dz * 7, y = route.y, z = g.z - g.dz * back + g.dx * 7, dx = g.dx, dz = g.dz }
 		end
+	elseif id == "financial" then
+		-- On the avenue up its west side's middle (clear of the Raceway and the Half Mile's
+		-- boulevard), short of its first crossing, right-hand lane, heading in among the towers.
+		local U, V = Metro.U_LINES, Metro.V_LINES
+		local u, v = U[FD[1] + 1] - 8, V[FD[3]] - 60
+		local x, z = Metro.toWorld(u, v)
+		local x2, z2 = Metro.toWorld(u, v + 10)
+		return { x = x, y = Metro.Y, z = z, dx = (x2 - x) / 10, dz = (z2 - z) / 10 }
 	elseif id == "chinatown" then
 		-- On the street through its east gate (between rows 5 and 6), past the crossing outside it,
 		-- right-hand lane, heading in under the gate.
@@ -262,7 +280,7 @@ Places.SECRETS = {
 }
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
-Places.FINDABLE = { meridian = true, chinatown = true, highvale = true, sewer = true, icecave = true }
+Places.FINDABLE = { meridian = true, chinatown = true, financial = true, highvale = true, sewer = true, icecave = true }
 
 -- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
 function Places.entered(id: string, x: number, y: number, z: number): boolean

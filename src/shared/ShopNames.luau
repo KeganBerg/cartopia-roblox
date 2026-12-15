@@ -100,6 +100,8 @@ local PUNS: { [string]: { string } } = {
 	pharmacy = { "Pill Hill", "Feel Better Pharmacy", "The Cure Corner", "Get Well Drugstore", "Healthy Hearts Pharmacy", "Remedy Rocket" },
 	dimsum = { "Dim Sum Fun", "Bao Wow", "Dumpling Darling", "Bun Voyage", "Steam Team", "Wok This Way" },
 	herbal = { "Root of It All", "Herb Your Enthusiasm", "Ginseng Things", "The Thyme Keeper", "Leaf of Faith", "Jar Jar Herbs" },
+	broker = { "Bull Market Brokers", "Stock Stars", "Bear With Us", "Money Moves", "The Profit Prophets", "Dividend Divas" },
+	jeweler = { "Bling Bling", "Ring Leaders", "Carat Cake", "Gem Dandy", "Rock Solid Jewels", "Hidden Gems" },
 	gym = { "Muscle Beach Gym", "Sweat Shop Fitness", "Lift Off Gym", "Pump House", "Rep It Up", "The Iron Paradise" },
 }
 ShopNames.PUNS = PUNS
@@ -130,6 +132,8 @@ local PATTERNS: { [string]: { { any } } } = {
 	gym = { { "% Gym", P }, { "% Fitness", P }, { "%'s Boxing Club", O }, { "% Iron Works", P }, { "% Athletic Club", F }, { "% Muscle Club", U }, { "% Yoga & Gym", P }, { "%'s Gym", O } },
 	dimsum = { { "% Dim Sum", C }, { "% Dumpling House", C }, { "%'s Dim Sum", Y }, { "% Tea Garden", C }, { "% Bao House", C }, { "%'s Dumplings", Y }, { "% Dim Sum Palace", C }, { "% Noodle & Dim Sum", Y } },
 	herbal = { { "% Herbs", C }, { "%'s Herbal Shop", Y }, { "% Apothecary", C }, { "% Ginseng Co", C }, { "%'s Herb House", Y }, { "% Root & Leaf", C }, { "% Remedies", Y }, { "% Tea & Tonics", C } },
+	broker = { { "% Capital", SKY }, { "% Securities", P }, { "%'s Brokerage", O }, { "% & Partners", O }, { "% Investments", P }, { "% Wealth Co", U }, { "% Stock Shop", U }, { "% Asset Group", SKY } },
+	jeweler = { { "% Jewels", P }, { "%'s Jewellers", O }, { "% Diamonds", P }, { "% Gold & Gems", U }, { "%'s Fine Jewelry", O }, { "% Diamond Co", SKY }, { "% Rings", P }, { "% Gem Vault", SKY } },
 	lobby = { { "% Tower", SKY }, { "The % Building", SKY }, { "% Heights", SKY }, { "% Spire", SKY }, { "% Plaza", SKY }, { "% Point", SKY }, { "The % Tower", F }, { "% Center", SKY } },
 }
 ShopNames.PATTERNS = PATTERNS
