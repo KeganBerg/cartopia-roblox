@@ -66,10 +66,10 @@ local DOOR, TOP = 7, 11.5
 -- backdrop's glow after dark. (The glow is a deeper shade of the backdrop: Neon in the backdrop's
 -- own pale colour, a whole window of it, blew out to a flat white slab in the night bloom.)
 local DISPLAYS = {
-	{ back = "#f3e3c3", glow = "#8a6c45", riser = "#ffffff", goods = { "#e53950", "#2f6fe4", "#f6c445" }, card = "#e53950", cardTc = "#ffffff", word = "SALE" },
-	{ back = "#dfeef0", glow = "#5f7c82", riser = "#2b3035", goods = { "#f5f5f5", "#9fd3c7", "#385170" }, card = "#2b3035", cardTc = "#ffffff", word = "NEW IN" },
-	{ back = "#f7d9d9", glow = "#8c5a5a", riser = "#7a1f2b", goods = { "#f3e6c8", "#b450d6", "#ff8a3d" }, card = "#ffffff", cardTc = "#7a1f2b", word = "OPEN" },
-	{ back = "#e8e2f5", glow = "#6d6490", riser = "#d9cfa8", goods = { "#16a085", "#e0673a", "#2f6fe4" }, card = "#163a63", cardTc = "#ffffff", word = "THIS WEEK" },
+	{ back = "#f3e3c3", glow = "#7a6448", riser = "#ffffff", goods = { "#e53950", "#2f6fe4", "#f6c445" }, card = "#e53950", cardTc = "#ffffff", word = "SALE" },
+	{ back = "#dfeef0", glow = "#566e73", riser = "#2b3035", goods = { "#f5f5f5", "#9fd3c7", "#385170" }, card = "#2b3035", cardTc = "#ffffff", word = "NEW IN" },
+	{ back = "#f7d9d9", glow = "#7a5858", riser = "#7a1f2b", goods = { "#f3e6c8", "#b450d6", "#ff8a3d" }, card = "#ffffff", cardTc = "#7a1f2b", word = "OPEN" },
+	{ back = "#e8e2f5", glow = "#625b7c", riser = "#d9cfa8", goods = { "#16a085", "#e0673a", "#2f6fe4" }, card = "#163a63", cardTc = "#ffffff", word = "THIS WEEK" },
 }
 
 local function onStreet(l: Lot, fu: number, fv: number): boolean
