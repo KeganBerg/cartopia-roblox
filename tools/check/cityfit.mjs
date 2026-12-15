@@ -96,7 +96,7 @@ const FAMILY = [
   [/^(Dumpster|Crate|BinBag)/, 'alley clutter'],
   [/^Escape/, 'fire escape'],
   [/^Bollard/, 'bollard'],
-  [/^(Planter|Soil)$/, 'planter'],
+  [/^(Planter|PlanterLip|Soil|Shrub)$/, 'planter'],
   [/^(Basin|Water|Column|Bowl|Spout)$|^Fountain/, 'fountain'],
   [/^(Hedge|HedgeSnow)$/, 'hedge'],
   [/^(Table|TableLeg|Chair|ChairBack|Umbrella|Parasol)/, 'cafe seats'],

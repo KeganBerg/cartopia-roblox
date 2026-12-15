@@ -152,7 +152,9 @@ return function(test)
 							sz = math.min(sz, math.abs(z - l))
 						end
 						local fromMiddle = if along == "z" then sx else sz
-						assert(math.abs(fromMiddle - 11) < 1e-6, `{d.name}: parked {fromMiddle} from the middle`)
+						-- (In Meridian, in an empty sidewalk bay where its block has one: shared/Metro.bays.)
+						local bay = d == CityStreets.MERIDIAN and math.abs(fromMiddle - (Metro.STEP / 2 - Metro.BAY_CAR)) < 1e-6
+						assert(bay or math.abs(fromMiddle - 11) < 1e-6, `{d.name}: parked {fromMiddle} from the middle`)
 						for _, q in parked[d.name] do
 							local gap = if along == "z" then math.abs(q[2] - z) else math.abs(q[1] - x)
 							local across = if along == "z" then math.abs(q[1] - x) else math.abs(q[2] - z)
