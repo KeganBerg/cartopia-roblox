@@ -208,6 +208,19 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 			return
 		end
 		local n = #ball
+		-- Never back in time: something that happens to the ball while it's still in the air (a
+		-- buzzer as it drops through the net) waits until it comes down.
+		if n > 0 then
+			local prev = ball[n]
+			local free = prev.t1 or prev.t
+			if b.t < free - 1e-4 then
+				local late = free - b.t
+				b.t = free
+				if b.t1 then
+					b.t1 += late
+				end
+			end
+		end
 		if n > 0 and b.t - ball[n].t < 1e-4 then
 			ball[n] = b
 			return
@@ -295,9 +308,31 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 		go(REFS[3], -Sim.HALF_W - 1.6, math.clamp(bz + s * 6, -Sim.HALF_L + 6, Sim.HALF_L - 6), "ref", -2)
 	end
 
+	-- Who a ball flight this beat starts or ends on (their spots can't be nudged).
+	local pinned: { [number]: boolean } = {}
+	local REF_SPEED = 20 -- studs/s: the refs jog to keep up, never sprint across the floor
+	local PLAYER_SPEED = 27 -- studs/s: a sprint (9 m/s)
+	local GAP = 1.6 -- how close two players end a beat (closer only on the ball)
+
 	local function beat(dur: number)
 		if not plan[REFS[1]] then
 			refSpots()
+		end
+		-- The refs go as far as they can in the time.
+		for _, r in REFS do
+			local p = plan[r]
+			if p and not pinned[r] then
+				local d = dist(pos[r][1], pos[r][2], p.x, p.z)
+				local cap = REF_SPEED * dur
+				if d > cap then
+					local f = cap / d
+					p.x = pos[r][1] + (p.x - pos[r][1]) * f
+					p.z = pos[r][2] + (p.z - pos[r][2]) * f
+				end
+				if d / dur > 6 and p.act == "ref" then
+					p.act = "run"
+				end
+			end
 		end
 		local def = other(offence)
 		for r = 1, 5 do
@@ -312,12 +347,55 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 				plan[o] = { x = pos[o][1], z = pos[o][2], act = "idle", face = -1 }
 			end
 		end
+		-- Defenders (and anyone else off the ball) run no faster than a sprint.
+		for a, p in plan do
+			if a <= 16 and not pinned[a] and a ~= holder then
+				local d = dist(pos[a][1], pos[a][2], p.x, p.z)
+				local cap = PLAYER_SPEED * dur
+				if d > cap then
+					local f = cap / d
+					p.x = pos[a][1] + (p.x - pos[a][1]) * f
+					p.z = pos[a][2] + (p.z - pos[a][2]) * f
+				end
+			end
+		end
+		-- Nobody ends a beat inside anyone else: nudge pairs apart (the ball's people stay put).
+		local ids = {}
+		for a in plan do
+			table.insert(ids, a)
+		end
+		table.sort(ids)
+		local tight = { guard = true, block = true, contest = true, rebound = true, tip = true }
+		for _ = 1, 4 do
+			for i = 1, #ids do
+				for j = i + 1, #ids do
+					local a, b = ids[i], ids[j]
+					local pa, pb = plan[a], plan[b]
+					local gap = if tight[pa.act] or tight[pb.act] then 1.2 else GAP
+					local dx, dz = pb.x - pa.x, pb.z - pa.z
+					local L = math.sqrt(dx * dx + dz * dz)
+					if L < gap then
+						local wa = if pinned[a] or a == holder then 0 else 1
+						local wb = if pinned[b] or b == holder then 0 else 1
+						if wa + wb > 0 then
+							if L < 1e-3 then
+								dx, dz, L = (if a < b then 1 else -1), 0, 1
+							end
+							local push = (gap - L) / (wa + wb)
+							pa.x, pa.z = pa.x - dx / L * push * wa, pa.z - dz / L * push * wa
+							pb.x, pb.z = pb.x + dx / L * push * wb, pb.z + dz / L * push * wb
+						end
+					end
+				end
+			end
+		end
 		for a, p in plan do
 			key(a, now, pos[a][1], pos[a][2], p.act, p.face)
 			key(a, now + dur, p.x, p.z, "idle", p.face)
 		end
 		now += dur
 		table.clear(plan)
+		table.clear(pinned)
 	end
 	-- How long a beat needs so nobody planned runs faster than `speed`.
 	local function need(speed: number, min: number): number
@@ -331,6 +409,7 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 	end
 
 	local function hand(a: number): { number }
+		pinned[a] = true
 		local x, z = target(a)
 		return { x, H[a] * 0.62, z }
 	end
@@ -1398,7 +1477,8 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 		local sgn = if t == 1 then 1 else -1
 		key(a, now, pos[a][1], pos[a][2], "walk", 0)
 		key(a, now + 2, -sgn * (14 + k * 2), -sgn * 1.1, "hi5", 0)
-		key(a, now + 8, sgn * (14 - (7 - k) * 2 + 4), -sgn * 1.1, "walk", 0)
+		-- (Everyone walks the same way, so each line keeps its spacing as it passes the other.)
+		key(a, now + 8, -sgn * (14 + k * 2) + sgn * 30, -sgn * 1.1, "walk", 0)
 	end
 	now += 8
 	for a = 1, 16 do

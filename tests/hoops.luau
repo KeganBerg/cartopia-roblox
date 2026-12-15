@@ -89,6 +89,32 @@ return function(test)
 		end
 		assert(made > 10, "baskets")
 	end)
+	test("hoops: the ball never goes back in time, refs never sprint, the handshake line keeps apart", function()
+		for d = 0, 40 do
+			local g = League.featured(d)
+			local s = Sim.play(League.TEAMS[g.home], League.TEAMS[g.away], g.seed, true)
+			for i = 2, #s.ball do
+				assert(s.ball[i].t >= s.ball[i - 1].t - 1e-6, `day {d}: ball segment {i} goes back in time`)
+			end
+			for _, r in { 17, 18, 19 } do
+				local T = s.tracks[r]
+				for i = 2, #T.t do
+					local dt = T.t[i] - T.t[i - 1]
+					local dd = math.sqrt((T.x[i] - T.x[i - 1]) ^ 2 + (T.z[i] - T.z[i - 1]) ^ 2)
+					assert(dt <= 0 or dd / dt < 30 or T.act[i] == "gone" or T.act[i - 1] == "gone", `day {d}: ref {r} at {dd / dt} studs/s`)
+				end
+			end
+			-- The handshake line, half way along: each team's players stay apart.
+			local t = s.length - 11
+			for a = 1, 16 do
+				for b = a + 1, 16 do
+					local ax, az = Sim.at(s.tracks[a], t)
+					local bx, bz = Sim.at(s.tracks[b], t)
+					assert(math.sqrt((ax - bx) ^ 2 + (az - bz) ^ 2) > 1.2, `day {d}: {a} and {b} inside each other in the line`)
+				end
+			end
+		end
+	end)
 	test("hoops: shot mix across a season looks like basketball", function()
 		local att, made = {}, {}
 		local KIND = { ["THREE!"] = "three", JUMPER = "shoot", LAYUP = "layup", ["DUNK!"] = "dunk" }
