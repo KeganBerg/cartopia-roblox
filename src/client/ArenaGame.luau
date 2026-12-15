@@ -165,6 +165,50 @@ local function numberPlate(fig: any, num: string, color: Color3, back: boolean)
 	table.insert(fig.bits, { part = p, bone = 2, off = CFrame.new(0, 0.2 * K, (if back then -0.09 else 0.09) * K), near = true })
 end
 
+-- A small part riding one of the figure's bones (figure units; a cylinder stands up its bone).
+local UP = CFrame.Angles(0, 0, math.pi / 2)
+local function rider(fig: any, bone: number, size: Vector3, off: CFrame, color: Color3, round: boolean)
+	local K = fig.k
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.SmoothPlastic
+	p.Color = color
+	if round then
+		p.Shape = Enum.PartType.Cylinder
+	end
+	p.Size = size * K
+	p.Parent = fig.model
+	table.insert(fig.bits, { part = p, bone = bone, off = CFrame.new(off.Position * K) * (off - off.Position) * (if round then UP else CFrame.identity), near = true })
+end
+
+-- The kit up close: socks, a stripe down each side of the shorts, and on some players wristbands
+-- and a headband (each player always the same).
+local function kit(fig: any, a: number, trim: Color3, hair: string)
+	local white = Color3.fromHex("#f4f4f1")
+	local socks = if h01(a, 11) < 0.7 then white else trim
+	for _, bone in { 6, 7 } do
+		rider(fig, bone, Vector3.new(0.04, 0.066, 0.066), CFrame.new(0, -0.072, 0), socks, true)
+	end
+	for _, bone in { 4, 5 } do
+		for _, e in { -1, 1 } do
+			rider(fig, bone, Vector3.new(0.008, 0.08, 0.03), CFrame.new(e * 0.034, -0.06, 0), trim, false)
+		end
+	end
+	if h01(a, 13) < 0.45 then
+		local band = if h01(a, 17) < 0.5 then white else trim
+		for _, bone in { 8, 9 } do
+			rider(fig, bone, Vector3.new(0.03, 0.044, 0.044), CFrame.new(0, -0.168, 0), band, true)
+		end
+	end
+	if hair ~= "curly" and h01(a, 19) < 0.3 then
+		rider(fig, 3, Vector3.new(0.024, 0.154, 0.154), CFrame.new(0, 0.038, 0), if h01(a, 23) < 0.5 then white else trim, true)
+	end
+end
+
 local HAIRDOS = { "buzz", "short", "curly", "buzz", "short" }
 local function makeActor(td: Today, a: number, parent: Instance): Actor
 	local t = teamOf(a)
@@ -212,6 +256,7 @@ local function makeActor(td: Today, a: number, parent: Instance): Actor
 		end
 		numberPlate(fig, tostring(pl.num), trim, true)
 		numberPlate(fig, tostring(pl.num), trim, false)
+		kit(fig, a, trim, look.hair)
 	end
 	return { fig = fig, k = K, yaw = 0, phase = h01(a, 7) * 6, x = 0, z = 0, hint = 1, shown = false }
 end
