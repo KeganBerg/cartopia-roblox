@@ -297,6 +297,7 @@ make("RemoteFunction", "Crate", remotes)
 make("RemoteFunction", "Social", remotes)
 make("RemoteFunction", "Meshes", remotes)
 make("RemoteFunction", "WebLink", remotes)
+make("RemoteEvent", "LevelPicture", remotes)
 make("RemoteEvent", "Kart", remotes)
 remotes.Parent = RS
 -- The model library the server makes for shop pictures.
@@ -336,11 +337,35 @@ if process.args[4] then
 	hud.openPanel(process.args[4])
 end
 local W, H = 1280, 800
+-- The picture's camera (render.mjs's default, or CAM='{"from":[..],"at":[..],"fov":n}'), so
+-- the bubbles spread for what it sees (client/Jobs.spread).
+do
+	local cam = game.Workspace.CurrentCamera
+	local c = if process.env.CAM then serde.decode("json", process.env.CAM) else { from = { 260, 300, 330 }, at = { 0, 0, 0 } }
+	if process.env.SIZE then
+		W, H = tonumber(string.match(process.env.SIZE, "^(%d+)")), tonumber(string.match(process.env.SIZE, "x(%d+)$"))
+	end
+	cam.ViewportSize = roblox.Vector2.new(W, H)
+	cam.FieldOfView = c.fov or 40
+	-- (Built by hand: Lune's CFrame.lookAt faces the wrong way.)
+	local from, at = roblox.Vector3.new(c.from[1], c.from[2], c.from[3]), roblox.Vector3.new(c.at[1], c.at[2], c.at[3])
+	local look = (at - from).Unit
+	local right = look:Cross(roblox.Vector3.new(0, 1, 0)).Unit
+	cam.CFrame = roblox.CFrame.fromMatrix(from, right, right:Cross(look), -look)
+	if not process.env.NOSPREAD then
+		emu.require(client.Jobs).refresh()
+		emu.require(client.Jobs).spread(0, true)
+	end
+end
 local bubbles = {}
 for _, b in playerGui:GetDescendants() do
-	if b:IsA("BillboardGui") and b.Adornee then
+	if b:IsA("BillboardGui") and b.Adornee and b.Enabled then
 		local label = b:FindFirstChildWhichIsA("TextLabel", true)
 		local at = b.Adornee.CFrame.Position + b.StudsOffsetWorldSpace
+		-- (Roblox doesn't draw one further from the camera than its MaxDistance.)
+		if b.MaxDistance > 0 and (b.Adornee.CFrame.Position - game.Workspace.CurrentCamera.CFrame.Position).Magnitude > b.MaxDistance then
+			continue
+		end
 		table.insert(bubbles, { at = { at.X, at.Y, at.Z }, text = label and label.Text or "", size = { b.Size.X.Offset, b.Size.Y.Offset } })
 	end
 end
