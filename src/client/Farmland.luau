@@ -281,9 +281,10 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 	for _, p in f.pieces do
 		if p.lod == lod or (p.lod == "both" and lod ~= "fine") then
 			if p.who then
-				-- Where someone stands (a street vendor and their customers: shared/Vendors), for
+				-- Where someone stands (a street vendor and their customers: shared/Vendors; road
+				-- workers: shared/Roadworks), for
 				-- client/InsidePeople to draw; no part of its own.
-				table.insert(spots, { a = p.u, b = p.v, y = p.y, turn = p.ry or 0, role = p.who })
+				table.insert(spots, { a = p.u, b = p.v, y = p.y, turn = p.ry or 0, role = p.who, dress = p.dress, keep = p.keep })
 				continue
 			end
 			if p.s == "Model" then
