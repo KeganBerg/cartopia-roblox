@@ -43,6 +43,20 @@ local HITS: { [string]: { { any } } } = {
 
 PropHits.HITS = HITS
 
+-- How far each model's lowest point stands above its own origin. The web game's street props are
+-- drawn standing on its 0.8-stud lot slab, so on the city's sidewalks (which they're placed on, at
+-- the origin) they floated 0.8 studs up; client/CityProps sets them down by this much.
+-- (tests/prophits checks these against the models.)
+PropHits.FOOT = {
+	["prop:hydrant"] = 0.8,
+	["prop:bin"] = 0.8,
+	["prop:bikes"] = 0.8,
+	["prop:news"] = 0.8,
+	["prop:planter"] = 0.75,
+	["prop:meter"] = 0.8,
+	["prop:mail"] = 0.8,
+}
+
 -- Walked (and driven) through on purpose: see above.
 PropHits.WALK = {
 	["playground@1"] = true,
