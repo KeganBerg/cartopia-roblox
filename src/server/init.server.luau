@@ -694,10 +694,12 @@ local placeInCar: (player: Player, cf: CFrame) -> boolean = function(): boolean
 	return false
 end
 local grandPrix: any = nil
+-- Racing licence tests on the raceway (server/Licences, shared/Licences): set below.
+local licences: any = nil
 local raceway = (require(script.Raceway) :: any).start(remotes, world, function(player: Player, cf: CFrame): boolean
 	return placeInCar(player, cf)
 end, function(userId: number): boolean
-	return trials:running(userId) ~= nil or (grandPrix ~= nil and grandPrix.running(userId))
+	return trials:running(userId) ~= nil or (grandPrix ~= nil and grandPrix.running(userId)) or (licences ~= nil and licences.running(userId))
 end)
 -- The hub's hourly events (server/HubEvents, shared/HubEvents): the Car Meet, the Grand Prix at
 -- the raceway and the Snowball Fight. Titles only, no rewards.
@@ -708,9 +710,21 @@ do
 		return trials:running(userId) ~= nil
 	end, raceway)
 end
+-- The racing licence tests (Kegan's pick, 2026-12-15): each opens a campaign chapter.
+licences = (require(script.Licences) :: any).start(remotes, {
+	towns = towns,
+	data = require(Game.data),
+	store = require(Game.store),
+	place = function(player: Player, cf: CFrame): boolean
+		return placeInCar(player, cf)
+	end,
+	busy = function(userId: number): boolean
+		return trials:running(userId) ~= nil or (grandPrix ~= nil and grandPrix.running(userId))
+	end,
+})
 -- No getting out of the car mid-race (server/GetIn): LEAVE RACE ends it first.
 GetIn.racing = function(player: Player): boolean
-	return trials:running(player.UserId) ~= nil or (grandPrix ~= nil and grandPrix.running(player.UserId))
+	return trials:running(player.UserId) ~= nil or (grandPrix ~= nil and grandPrix.running(player.UserId)) or licences.running(player.UserId)
 end
 -- Golden Keys hidden round the world (server/GoldenKeys, shared/GoldenKeys): found by reaching
 -- them, kept per player, a gold "Key Master" title for all of them. Cosmetic only.
