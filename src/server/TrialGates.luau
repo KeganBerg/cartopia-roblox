@@ -116,18 +116,9 @@ local function arch(m: Model, at: Vector3, dir: Vector3, span: number, title: st
 	return beam
 end
 
--- Words painted flat on the road at `cf` (its top face), `w` by `d` studs.
-local function painted(m: Model, cf: CFrame, w: number, d: number, text: string, size: number, color: Color3)
-	local p = part(m, "Paint", Vector3.new(w, 0.1, d), cf, INK)
-	p.Transparency = 1
-	local g = surface(p, Enum.NormalId.Top, 10)
-	g.MaxDistance = 400
-	label(g, text, size, color, UDim2.fromScale(0, 0), UDim2.fromScale(1, 1))
-end
-
 -- Builds a route's start and finish: the start arch at `gate` ({ x, y, z, dx, dz }: where it
 -- stands and the way out of it) with the best-times board on top of it facing the start box, the
--- start box painted on the road behind it (its outline, a grid of slots, "2 DRIVERS TO START"),
+-- start box painted on the road behind it (its outline and a grid of slots),
 -- and the finish arch at the route's last corner. Returns its board, for show.
 function TrialGates.build(parent: Instance, route: any, gate: any, _pitch: number): any
 	local color = Color3.fromHex(route.color)
@@ -167,10 +158,7 @@ function TrialGates.build(parent: Instance, route: any, gate: any, _pitch: numbe
 	part(m, "Frame", Vector3.new(32.4, 24.4, 1.2), boardCf * CFrame.new(0, 0, 0.5), dark)
 	part(m, "Trim", Vector3.new(33, 1.6, 2.4), boardCf * CFrame.new(0, 12.4, 0), color, Enum.Material.Neon)
 	local g = surface(panel, Enum.NormalId.Front, 16)
-	local bg = Instance.new("Frame")
-	bg.Size = UDim2.fromScale(1, 1)
-	bg.BackgroundTransparency = 1
-	bg.Parent = g
+	local bg = g
 	label(bg, string.upper(route.name), 46, color, UDim2.fromOffset(0, 8), UDim2.new(1, 0, 0, 52))
 	label(bg, `{route.need} drivers stop in the box to start`, 20, WHITE, UDim2.fromOffset(16, 58), UDim2.new(1, -32, 0, 26))
 	label(bg, "🏆 BEST TIMES", 24, Color3.fromHex("#ffd23f"), UDim2.fromOffset(0, 96), UDim2.new(1, 0, 0, 30))
@@ -210,14 +198,12 @@ function TrialGates.build(parent: Instance, route: any, gate: any, _pitch: numbe
 			end
 		end
 	end
-	painted(m, face * CFrame.new(0, 0.12, B - 6) * CFrame.Angles(0, math.pi, 0), W - 6, 9, `{route.need} DRIVERS TO START`, 70, WHITE)
 
 	-- The finish arch at the last corner, facing on the same way.
 	local cs = TrialRoutes.corners(route)
 	local last = cs[#cs]
 	local fin = Vector3.new(last[1], y, last[2])
 	arch(m, fin, dir, SPAN, "🏁 FINISH", color, dark)
-	painted(m, CFrame.lookAt(fin, fin + dir) * CFrame.new(0, 0.12, 16) * CFrame.Angles(0, math.pi, 0), W - 6, 9, "FINISH", 80, WHITE)
 
 	m.Parent = parent
 	return { rows = rows, empty = empty }
