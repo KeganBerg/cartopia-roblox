@@ -1,5 +1,6 @@
 --!strict
--- The Town League game's score on the HUD while you're at Meridian Arena (in it or on its plaza):
+-- The Town League game's score on the HUD while you're around Meridian Arena (its plaza and the
+-- streets beside it; not inside, where the jumbotron and boards show it):
 -- a small card in the top-centre stack (client/RacewayHud.layout): the two teams' colours and
 -- short names either side of the score, the period and its clock under it; before the game the
 -- time to tip-off, after it FINAL. Client/ArenaGame updates it every step.
@@ -92,7 +93,8 @@ end
 
 -- td: client/ArenaGame's day (g, home, away, sim); into: seconds into the day; eye: the camera.
 function ArenaCard.update(td: any, into: number, eye: Vector3)
-	local here = A.inside(eye.X, eye.Y, eye.Z) or A.onBlock(eye.X, eye.Z, 6)
+	-- Inside, the jumbotron and boards show the score (Kegan 2026-12-15): the card is for outside.
+	local here = A.onBlock(eye.X, eye.Z, 6) and not A.inside(eye.X, eye.Y, eye.Z)
 	local busy = RaceLock.active and RaceLock.active()
 	if not here or busy or math.abs(eye.Y - A.FLOOR) > 120 then
 		drop()
