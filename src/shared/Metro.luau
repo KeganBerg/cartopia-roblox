@@ -1271,9 +1271,11 @@ local function crossing(i: number, j: number, winter: boolean): { Piece }
 			for k = 1, 2 do
 				local alongU = k == 1
 				local name = if alongU then Metro.STREETS[j] else Metro.AVENUES[i]
-				local LEN = 7.4
+				-- Big bold names: tall blades in the game's sign font (Luckiest Guy), centred, held
+				-- between the walk signal (top SINK + 10.1) and the lights' box (bottom SINK + 13.4).
+				local LEN, H = 8.4, 1.25
 				local reach = 0.75 + LEN / 2
-				local sy = SINK + 11.2 + k * 0.9
+				local sy = SINK + 10.9 + (k - 1) * 1.5
 				local du, dv = if alongU then -c[1] else 0, if alongU then 0 else -c[2]
 				-- (Turned so its long side runs out from the pole: along u unturned, along v a
 				-- quarter turn.)
@@ -1281,13 +1283,14 @@ local function crossing(i: number, j: number, winter: boolean): { Piece }
 				table.insert(out, {
 					n = "StreetSign", s = "Block",
 					u = cu + du * reach, y = sy, v = cv + dv * reach,
-					w = LEN, h = 0.85, d = 0.12, ry = ry, c = "#1d6b3c", m = "SmoothPlastic", lod = "near",
-					text = name, both = true, font = "Oswald", tc = "#ffffff", ts = "none", pad = 0.1,
+					w = LEN, h = H, d = 0.12, ry = ry, c = "#1d6b3c", m = "SmoothPlastic", lod = "near",
+					text = name, both = true, font = "LuckiestGuy", tc = "#ffffff", ts = "#0e3a20", pad = 0.08,
 				})
-				table.insert(out, { n = "SignFrame", s = "Block", u = cu + du * reach, y = sy + 0.47, v = cv + dv * reach, w = LEN + 0.1, h = 0.09, d = 0.16, ry = ry, c = "#e8e8e8", m = "SmoothPlastic", lod = "fine" })
-				table.insert(out, { n = "SignFrame", s = "Block", u = cu + du * reach, y = sy - 0.47, v = cv + dv * reach, w = LEN + 0.1, h = 0.09, d = 0.16, ry = ry, c = "#e8e8e8", m = "SmoothPlastic", lod = "fine" })
-				table.insert(out, { n = "SignBracket", s = "Block", u = cu + du * 0.6, y = sy, v = cv + dv * 0.6, w = 0.5, h = 1.05, d = 0.22, ry = ry, c = "#263238", m = "Metal", lod = "near" })
-				table.insert(out, { n = "SignClamp", s = "Cylinder", u = cu, y = sy, v = cv, w = 1.1, h = 1.0, d = 1.0, rz = HALF_PI, c = "#263238", m = "Metal", lod = "fine" })
+				for _, side in { 1, -1 } do
+					table.insert(out, { n = "SignFrame", s = "Block", u = cu + du * reach, y = sy + side * (H / 2 + 0.045), v = cv + dv * reach, w = LEN + 0.1, h = 0.09, d = 0.16, ry = ry, c = "#e8e8e8", m = "SmoothPlastic", lod = "fine" })
+				end
+				table.insert(out, { n = "SignBracket", s = "Block", u = cu + du * 0.6, y = sy, v = cv + dv * 0.6, w = 0.5, h = H + 0.2, d = 0.22, ry = ry, c = "#263238", m = "Metal", lod = "near" })
+				table.insert(out, { n = "SignClamp", s = "Cylinder", u = cu, y = sy, v = cv, w = H + 0.25, h = 1.0, d = 1.0, rz = HALF_PI, c = "#263238", m = "Metal", lod = "fine" })
 			end
 			table.insert(out, { n = "LightPole", s = "Cylinder", u = cu, y = SINK + 7, v = cv, w = 14, h = 0.8, d = 0.8, rz = HALF_PI, c = "#263238", m = "Metal", lod = "near", solid = true })
 			table.insert(out, { n = "LightBox", s = "Block", u = cu, y = SINK + 15.5, v = cv, w = 1.6, h = 4.2, d = 1.6, ry = c[3], c = "#212121", lod = "near" })
