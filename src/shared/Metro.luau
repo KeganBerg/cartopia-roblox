@@ -645,35 +645,49 @@ local function band(out: { Piece }, name: string, r0: number, r1: number, y: num
 end
 
 -- Each part of town's sidewalk: { colour, winter colour, material } for the kerb, the strip by it
--- (lamps, trees, meters), the paving to the shopfronts and the block's own ground inside.
-type Paving = { kerb: { string }, strip: { string }, paving: { string }, inner: { string } }
+-- (lamps, trees, meters), the paving to the shopfronts, the block's own ground inside, and the
+-- plazas' planters (walls and the lip on top). Kegan, 2026-12-15, picked "concrete slabs + brick"
+-- over the shiny marbled look: no Granite (it renders polished and veined) on any sidewalk; kerbs
+-- and planters are concrete, downtown's paving square concrete slabs (Pavement).
+type Paving = { kerb: { string }, strip: { string }, paving: { string }, inner: { string }, planter: { string }, lip: { string } }
+local KERB_LOOK = { "#bdbab4", "#c6c8c9", "Concrete" }
+local PLANTER = { "#8a8781", "#9a9a98", "Concrete" }
+local LIP = { "#d4d0c8", "#d9dcdd", "Concrete" }
 local PAVING: { [string]: Paving } = {
 	mixed = {
-		kerb = { "#b8b4ac", "#c2c5c7", "Granite" },
+		kerb = KERB_LOOK,
 		strip = { "#9c5c46", "#8e6a60", "Brick" },
 		paving = { "#c6c1b8", "#b7bbbe", "Pavement" },
 		inner = { "#bcb0a0", "#b3aea7", "Cobblestone" },
+		planter = PLANTER,
+		lip = LIP,
 	},
-	-- Old Town: brick to the doors, grey granite setts along the kerb.
+	-- Old Town: brick to the doors, grey setts along the kerb.
 	old = {
-		kerb = { "#b3aea5", "#c2c5c7", "Granite" },
+		kerb = KERB_LOOK,
 		strip = { "#8a857e", "#a3a4a3", "Cobblestone" },
 		paving = { "#a8654b", "#977467", "Brick" },
 		inner = { "#9d8b79", "#aaa49c", "Cobblestone" },
+		planter = PLANTER,
+		lip = LIP,
 	},
 	-- Market Street: warm cobbles, a brick strip.
 	market = {
-		kerb = { "#b8b4ac", "#c2c5c7", "Granite" },
+		kerb = KERB_LOOK,
 		strip = { "#9c5c46", "#8e6a60", "Brick" },
 		paving = { "#c4a888", "#b9b1a6", "Cobblestone" },
 		inner = { "#b89d80", "#b0a89e", "Cobblestone" },
+		planter = PLANTER,
+		lip = LIP,
 	},
-	-- Downtown: pale granite slabs, a dark slate strip, a concrete kerb.
+	-- Downtown: pale square concrete slabs to the doors and on the plazas, a red brick strip.
 	downtown = {
 		kerb = { "#cfd2d4", "#d3d7da", "Concrete" },
-		strip = { "#5d6266", "#7d8286", "Slate" },
-		paving = { "#d6d3cd", "#c9cccf", "Granite" },
-		inner = { "#cbc7c0", "#c4c6c8", "Granite" },
+		strip = { "#8f5a48", "#86675d", "Brick" },
+		paving = { "#cfcbc3", "#c3c6c8", "Pavement" },
+		inner = { "#c9c4bb", "#bfc2c4", "Pavement" },
+		planter = PLANTER,
+		lip = LIP,
 	},
 }
 Metro.PAVING = PAVING
@@ -754,8 +768,8 @@ local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boo
 				-- From the corner to the path (6 either side of the middle).
 				local len = r1 - 6
 				local mid = e * (6 + len / 2)
-				table.insert(out, { n = "Edging", s = "Block", u = mid, y = SINK + (CURB + 0.7) / 2, v = s * LOTS, w = len, h = CURB + 0.7, d = r1 - r0, c = edge, m = "Granite", lod = "near", solid = true })
-				table.insert(out, { n = "Edging", s = "Block", u = s * LOTS, y = SINK + (CURB + 0.7) / 2, v = mid, w = r1 - r0, h = CURB + 0.7, d = len - 1.2, c = edge, m = "Granite", lod = "near", solid = true })
+				table.insert(out, { n = "Edging", s = "Block", u = mid, y = SINK + (CURB + 0.7) / 2, v = s * LOTS, w = len, h = CURB + 0.7, d = r1 - r0, c = edge, m = "Concrete", lod = "near", solid = true })
+				table.insert(out, { n = "Edging", s = "Block", u = s * LOTS, y = SINK + (CURB + 0.7) / 2, v = mid, w = r1 - r0, h = CURB + 0.7, d = len - 1.2, c = edge, m = "Concrete", lod = "near", solid = true })
 			end
 		end
 	else
@@ -787,17 +801,36 @@ end
 
 -- A raised planter with a tree and a bench along its front, at (u, v), long along the block's
 -- side f (its street's way out from the middle); turn: f's turn (0 for -v).
-local function planter(out: { Piece }, u: number, v: number, f: { number }, turn: number, winter: boolean, prop: any, seed: number)
+local function planter(out: { Piece }, u: number, v: number, f: { number }, turn: number, winter: boolean, prop: any, seed: number, pv: Paving)
 	local alongU = f[2] ~= 0
 	local L, D, H = 16, 6, 2.4
-	local rim = if winter then "#b9b5ae" else "#a39d94"
+	local rim, rm = if winter then pv.planter[2] else pv.planter[1], pv.planter[3]
+	local lc, lm = if winter then pv.lip[2] else pv.lip[1], pv.lip[3]
 	local w, d = if alongU then L else D, if alongU then D else L
 	for _, s in { -1, 1 } do
 		-- Long walls, then the ends between them.
-		table.insert(out, { n = "Planter", s = "Block", u = u + (if alongU then 0 else s * (D / 2 - 0.4)), y = SINK + CURB + H / 2, v = v + (if alongU then s * (D / 2 - 0.4) else 0), w = if alongU then L else 0.8, h = H, d = if alongU then 0.8 else L, c = rim, m = "Granite", lod = "near", solid = true })
-		table.insert(out, { n = "Planter", s = "Block", u = u + (if alongU then s * (L / 2 - 0.4) else 0), y = SINK + CURB + H / 2, v = v + (if alongU then 0 else s * (L / 2 - 0.4)), w = if alongU then 0.8 else D - 1.6, h = H, d = if alongU then D - 1.6 else 0.8, c = rim, m = "Granite", lod = "near", solid = true })
+		table.insert(out, { n = "Planter", s = "Block", u = u + (if alongU then 0 else s * (D / 2 - 0.4)), y = SINK + CURB + H / 2, v = v + (if alongU then s * (D / 2 - 0.4) else 0), w = if alongU then L else 0.8, h = H, d = if alongU then 0.8 else L, c = rim, m = rm, lod = "near", solid = true })
+		table.insert(out, { n = "Planter", s = "Block", u = u + (if alongU then s * (L / 2 - 0.4) else 0), y = SINK + CURB + H / 2, v = v + (if alongU then 0 else s * (L / 2 - 0.4)), w = if alongU then 0.8 else D - 1.6, h = H, d = if alongU then D - 1.6 else 0.8, c = rim, m = rm, lod = "near", solid = true })
+		-- A stone lip along the walls' tops, a little proud of them each side (long sides whole,
+		-- the ends between them).
+		table.insert(out, { n = "PlanterLip", s = "Block", u = u + (if alongU then 0 else s * (D / 2 - 0.4)), y = SINK + CURB + H + 0.15, v = v + (if alongU then s * (D / 2 - 0.4) else 0), w = if alongU then L + 0.5 else 1.3, h = 0.3, d = if alongU then 1.3 else L + 0.5, c = lc, m = lm, lod = "near" })
+		table.insert(out, { n = "PlanterLip", s = "Block", u = u + (if alongU then s * (L / 2 - 0.4) else 0), y = SINK + CURB + H + 0.15, v = v + (if alongU then 0 else s * (L / 2 - 0.4)), w = if alongU then 1.3 else D - 2.1, h = 0.3, d = if alongU then D - 2.1 else 1.3, c = lc, m = lm, lod = "near" })
 	end
 	table.insert(out, { n = "Soil", s = "Block", u = u, y = SINK + CURB + (H - 0.3) / 2, v = v, w = w - 1.6, h = H - 0.3, d = d - 1.6, c = if winter then "#eef2f4" else "#4e3b2c", m = if winter then "Snow" else "Ground", lod = "near" })
+	-- Low evergreen shrubs along the bed either side of the tree, each two rounded clumps.
+	local leaf = { "#3f6f2e", "#4f8236", "#5e8f3e" }
+	for _, a in { -5.2, -2.6, 2.6, 5.2 } do
+		for c = 1, 2 do
+			local r = if c == 1 then 1.5 else 1.05
+			local du = if c == 1 then 0 else (hash(seed, 20 + math.floor(a * 10)) - 0.5) * 1.2
+			local au, av = if alongU then a + du else 0, if alongU then 0 else a + du
+			local col = leaf[1 + (math.floor(a * 10) + c + seed) % 3]
+			if winter then
+				col = if c == 1 then "#4d6b45" else "#e6edf0"
+			end
+			table.insert(out, { n = "Shrub", s = "Ball", u = u + au, y = SINK + CURB + H - 0.3 + (if c == 1 then 0.75 else 1.4), v = v + av, w = r * 2, h = r * 2, d = r * 2, c = col, m = if winter and c == 2 then "Snow" else "LeafyGrass", lod = "fine" })
+		end
+	end
 	prop(if hash(seed, 1) < 0.3 then "pine@1" else "tree@1", u, v, CURB + H - 0.3, hash(seed, 2) * math.pi * 2, { scale = 0.85 + 0.3 * hash(seed, 3), reach = 700 })
 	-- The bench in front, on the street side, its back to the planter.
 	bench(out, u + f[1] * (D / 2 + 1.6), v + f[2] * (D / 2 + 1.6), CURB, turn + math.pi)
@@ -842,7 +875,7 @@ local function plaza(out: { Piece }, l: Lot, winter: boolean, prop: any)
 			if k == 2 and back >= 34 and fi % 2 == 0 then
 				StreetKit.fountain(out, u, v, SINK + CURB, 11, winter)
 			else
-				planter(out, u, v, f, turn, winter, prop, l.seed * 7 + fi * 2 + k)
+				planter(out, u, v, f, turn, winter, prop, l.seed * 7 + fi * 2 + k, PAVING[l.district or "mixed"] or PAVING.mixed)
 			end
 		end
 	end
@@ -1749,7 +1782,7 @@ function Metro.fixed(season: string?): { Piece }
 			{ "Kerb", KERB, KERB + 1.2, CURB, kc, km },
 			{ "Bricks", KERB + 1.2, KERB + 7.5, CURB, sc, sm },
 			{ "Paving", KERB + 7.5, Metro.EDGE - 0.8, CURB, pc, pm },
-			{ "Edging", Metro.EDGE - 0.8, Metro.EDGE, CURB + 0.5, if winter then "#c2c5c7" else "#a8a39b", "Granite" },
+			{ "Edging", Metro.EDGE - 0.8, Metro.EDGE, CURB + 0.5, if winter then "#c2c5c7" else "#a8a39b", "Concrete" },
 		}
 		for si, sd in RIM_SIDES do
 			for _, st in rimStretches(si, 0) do
