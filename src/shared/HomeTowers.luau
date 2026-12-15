@@ -332,6 +332,7 @@ export type Tower = {
 	floors: { any }, -- its Floors.plan (all of it, home storeys marked .homes)
 	homes: { any }, -- only the home storeys, low to high (not the roof)
 	city: string, -- "Meridian" / "Highvale"
+	area: string, -- what its rent goes by (shared/Homes.AREAS): "highvale" or its Meridian district
 }
 
 -- Every home tower, in a fixed order (the server and every client agree on it).
@@ -355,7 +356,12 @@ function HomeTowers.list(Metro: any, Downtown: any, Landscape: any): { Tower }
 				end
 			end
 			if #homes > 0 then
-				table.insert(out, { key = k, tower = t, band = band, floors = floors, homes = homes, city = if i == 1 then "Meridian" else "Highvale" })
+				local area = "highvale"
+				if i == 1 then
+					local cu, cv = Metro.toCity(t.unit.x, t.unit.z)
+					area = Metro.district(cu, cv)
+				end
+				table.insert(out, { key = k, tower = t, band = band, floors = floors, homes = homes, city = if i == 1 then "Meridian" else "Highvale", area = area })
 			end
 		end
 	end

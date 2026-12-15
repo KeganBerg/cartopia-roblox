@@ -27,7 +27,7 @@ local ENTER, LEAVE = R - 0.3, 6 -- step in (studs from the middle, flat) / walk 
 local GOLD = Color3.fromHex("#ffd54f")
 local CYAN = Color3.fromHex("#4dd0e1")
 
-type Ring = { key: number, at: CFrame, model: Model?, hoop: { BasePart }, armed: boolean, grounded: boolean? }
+type Ring = { key: number, area: string?, at: CFrame, model: Model?, hoop: { BasePart }, armed: boolean, grounded: boolean? }
 local rings: { Ring } = {}
 local folder: Folder? = nil
 
@@ -140,9 +140,9 @@ local function build(r: Ring)
 		l.TextStrokeTransparency = 0
 		l.Parent = gui
 	end
-	local cheapest = Homes.TIERS[Homes.ORDER[1]]
+	local rent = Homes.priceOf(Homes.ORDER[1], r.area)
 	line("🏠 FLAT ABOVE", 0, 0.58, GOLD, Enum.Font.LuckiestGuy)
-	line(`💰 {commas(cheapest.rent)} / WEEK`, 0.6, 0.4, Color3.new(1, 1, 1), Enum.Font.BuilderSansBold)
+	line(`💰 {commas(rent)} / WEEK`, 0.6, 0.4, Color3.new(1, 1, 1), Enum.Font.BuilderSansBold)
 	-- E (or a tap) works too, for anyone who stops short of stepping in.
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Flat above"
@@ -179,7 +179,7 @@ function HomeRings.start()
 		folder = f
 		for _, t in HomeView.towers() do
 			local x, y, z, yaw = HomeTowers.ringAt(t)
-			table.insert(rings, { key = t.key, at = CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0), model = nil, hoop = {}, armed = true })
+			table.insert(rings, { key = t.key, area = t.area, at = CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0), model = nil, hoop = {}, armed = true })
 		end
 		local me = Players.LocalPlayer
 		local last = 0

@@ -62,6 +62,7 @@ export type Item = {
 	d: number, -- and deep
 	rug: boolean?, -- lies flat: other things may stand on it
 	tint: boolean?, -- takes a paint colour
+	home: string?, -- the cheapest home tier it can go in (nil: every home)
 }
 
 Homes.CATS = {
@@ -79,7 +80,7 @@ local ITEMS: { Item } = {
 	-- Seats
 	{ id = "armchair", name = "Armchair", cat = "seats", coins = 900, w = 4, d = 4, tint = true },
 	{ id = "sofa", name = "Sofa", cat = "seats", coins = 1200, w = 9, d = 4, tint = true },
-	{ id = "corner-sofa", name = "Corner Sofa", cat = "seats", coins = 3500, w = 10, d = 8, tint = true },
+	{ id = "corner-sofa", name = "Corner Sofa", cat = "seats", coins = 3500, w = 10, d = 8, tint = true, home = "apartment" },
 	{ id = "beanbag", name = "Bean Bag", cat = "seats", coins = 400, w = 3, d = 3, tint = true },
 	{ id = "dining-chair", name = "Dining Chair", cat = "seats", coins = 250, w = 2, d = 2, tint = true },
 	{ id = "bar-stool", name = "Bar Stool", cat = "seats", coins = 300, w = 2, d = 2, tint = true },
@@ -87,7 +88,7 @@ local ITEMS: { Item } = {
 	-- Beds
 	{ id = "single-bed", name = "Single Bed", cat = "beds", coins = 800, w = 4, d = 8, tint = true },
 	{ id = "double-bed", name = "Double Bed", cat = "beds", coins = 2000, w = 7, d = 8, tint = true },
-	{ id = "king-bed", name = "King Bed", cat = "beds", coins = 6000, w = 9, d = 9, tint = true },
+	{ id = "king-bed", name = "King Bed", cat = "beds", coins = 6000, w = 9, d = 9, tint = true, home = "apartment" },
 	{ id = "bunk-bed", name = "Bunk Bed", cat = "beds", coins = 2500, w = 4, d = 8, tint = true },
 	{ id = "nightstand", name = "Nightstand", cat = "beds", coins = 350, w = 2, d = 2 },
 	{ id = "wardrobe", name = "Wardrobe", cat = "beds", coins = 1500, w = 5, d = 2 },
@@ -102,32 +103,32 @@ local ITEMS: { Item } = {
 	{ id = "counter", name = "Kitchen Counter", cat = "kitchen", coins = 1600, w = 8, d = 3 },
 	{ id = "fridge", name = "Fridge", cat = "kitchen", coins = 1800, w = 3, d = 3 },
 	{ id = "oven", name = "Oven", cat = "kitchen", coins = 1500, w = 3, d = 3 },
-	{ id = "island", name = "Kitchen Island", cat = "kitchen", coins = 2600, w = 7, d = 4 },
+	{ id = "island", name = "Kitchen Island", cat = "kitchen", coins = 2600, w = 7, d = 4, home = "apartment" },
 	{ id = "coffee-machine", name = "Coffee Bar", cat = "kitchen", coins = 1200, w = 4, d = 2 },
 	-- Lights
 	{ id = "floor-lamp", name = "Floor Lamp", cat = "lights", coins = 400, w = 2, d = 2, tint = true },
-	{ id = "arc-lamp", name = "Arc Lamp", cat = "lights", coins = 900, w = 3, d = 4 },
+	{ id = "arc-lamp", name = "Arc Lamp", cat = "lights", coins = 900, w = 3, d = 4, home = "apartment" },
 	{ id = "lava-lamp", name = "Lava Lamp", cat = "lights", coins = 600, w = 1, d = 1, tint = true },
 	{ id = "fairy-lights", name = "Fairy Light Tree", cat = "lights", coins = 1000, w = 2, d = 2 },
 	-- Decor
 	{ id = "rug", name = "Rug", cat = "decor", coins = 350, w = 8, d = 6, rug = true, tint = true },
 	{ id = "round-rug", name = "Round Rug", cat = "decor", coins = 450, w = 6, d = 6, rug = true, tint = true },
 	{ id = "plant", name = "House Plant", cat = "decor", coins = 300, w = 2, d = 2 },
-	{ id = "palm", name = "Palm Tree", cat = "decor", coins = 1200, w = 3, d = 3 },
+	{ id = "palm", name = "Palm Tree", cat = "decor", coins = 1200, w = 3, d = 3, home = "apartment" },
 	{ id = "painting", name = "Painting Easel", cat = "decor", coins = 800, w = 3, d = 2 },
-	{ id = "trophy-case", name = "Trophy Case", cat = "decor", coins = 3000, w = 4, d = 2 },
+	{ id = "trophy-case", name = "Trophy Case", cat = "decor", coins = 3000, w = 4, d = 2, home = "apartment" },
 	{ id = "blinds", name = "Blinds", cat = "decor", coins = 500, w = 6, d = 1 },
 	{ id = "neon-sign", name = "Neon Sign", cat = "decor", gems = 60, w = 5, d = 1, tint = true },
-	{ id = "aquarium", name = "Fish Tank", cat = "decor", gems = 120, w = 6, d = 2 },
+	{ id = "aquarium", name = "Fish Tank", cat = "decor", gems = 120, w = 6, d = 2, home = "apartment" },
 	-- Fun
 	{ id = "game-console", name = "Gaming Setup", cat = "fun", coins = 6000, w = 6, d = 3 },
-	{ id = "pool-table", name = "Pool Table", cat = "fun", coins = 9000, w = 8, d = 5 },
-	{ id = "piano", name = "Grand Piano", cat = "fun", coins = 12000, w = 6, d = 8 },
-	{ id = "treadmill", name = "Treadmill", cat = "fun", coins = 2800, w = 3, d = 7 },
-	{ id = "arcade-machine", name = "Arcade Machine", cat = "fun", gems = 80, w = 3, d = 3 },
-	{ id = "dj-booth", name = "DJ Booth", cat = "fun", gems = 150, w = 7, d = 3 },
-	{ id = "hot-tub", name = "Hot Tub", cat = "fun", gems = 250, w = 9, d = 9 },
-	{ id = "car-stand", name = "Car Display Stand", cat = "fun", gems = 300, w = 12, d = 18 },
+	{ id = "pool-table", name = "Pool Table", cat = "fun", coins = 9000, w = 8, d = 5, home = "penthouse" },
+	{ id = "piano", name = "Grand Piano", cat = "fun", coins = 12000, w = 6, d = 8, home = "penthouse" },
+	{ id = "treadmill", name = "Treadmill", cat = "fun", coins = 2800, w = 3, d = 7, home = "apartment" },
+	{ id = "arcade-machine", name = "Arcade Machine", cat = "fun", gems = 80, w = 3, d = 3, home = "apartment" },
+	{ id = "dj-booth", name = "DJ Booth", cat = "fun", gems = 150, w = 7, d = 3, home = "penthouse" },
+	{ id = "hot-tub", name = "Hot Tub", cat = "fun", gems = 250, w = 9, d = 9, home = "penthouse" },
+	{ id = "car-stand", name = "Car Display Stand", cat = "fun", gems = 300, w = 12, d = 18, home = "penthouse" },
 }
 Homes.ITEMS = ITEMS
 local BY_ID: { [string]: Item } = {}
@@ -137,6 +138,29 @@ end
 
 function Homes.item(id: any): Item?
 	return if type(id) == "string" then BY_ID[id] else nil
+end
+
+-- Dearer homes take more kinds of furniture: whether an item can go in a tier's home.
+function Homes.itemOpen(id: string, tier: string?): boolean
+	local it = BY_ID[id]
+	if not it then
+		return false
+	end
+	if not it.home then
+		return true
+	end
+	local need, have = Homes.TIERS[it.home], tier and Homes.TIERS[tier]
+	return need ~= nil and have ~= nil and have.order >= need.order
+end
+
+-- "Needs a CITY APARTMENT" for an item a tier's home can't take, else nil.
+function Homes.itemNeeds(id: string, tier: string?): string?
+	if Homes.itemOpen(id, tier) then
+		return nil
+	end
+	local it = BY_ID[id]
+	local need = it and it.home and Homes.TIERS[it.home]
+	return if need then `Needs a {need.name}` else "unknown"
 end
 
 function Homes.tier(id: any): Tier?
@@ -279,13 +303,52 @@ function Homes.title(s: State): string?
 	return nil
 end
 
+-- ---- Where it is --------------------------------------------------------------------------------
+
+-- A home's price goes by where it is (Kegan 2026-12-15: starter areas cheaper, late-game areas
+-- dearer). Highvale is the city by the towns, the first one players reach; Meridian is the late
+-- game, and its districts climb from Old Town to the Financial District. A tier's TIERS prices are
+-- the 1.0 (Market) price. Gem prices don't change with the area.
+Homes.AREAS = {
+	highvale = 0.75,
+	old = 0.9,
+	chinatown = 1.0,
+	market = 1.0,
+	mixed = 1.1,
+	seaport = 1.15,
+	downtown = 1.35,
+	financial = 1.5,
+} :: { [string]: number }
+Homes.AREA_NAMES = {
+	highvale = "HIGHVALE",
+	old = "OLD TOWN",
+	chinatown = "CHINATOWN",
+	market = "MARKET",
+	mixed = "MIDTOWN",
+	seaport = "SEAPORT",
+	downtown = "DOWNTOWN",
+	financial = "FINANCIAL",
+} :: { [string]: string }
+
+local function round(n: number, step: number): number
+	return math.floor(n / step + 0.5) * step
+end
+
+-- A tier's coin prices in an area: rent (a week, to the 100) and buy (to the 1,000).
+function Homes.priceOf(tier: string, area: string?): (number, number)
+	local t = Homes.TIERS[tier]
+	local f = Homes.AREAS[area or "market"] or 1
+	return round(t.rent * f, 100), round(t.buy * f, 1000)
+end
+
 -- ---- Paying ------------------------------------------------------------------------------------
 
 export type Purse = { coins: number, gems: number, level: number }
 export type Paid = { coins: number, gems: number }
 
 -- What renting a tier for RENT_DAYS more costs now, or nil and why not.
-function Homes.rentCost(s: State, tier: string, purse: Purse, now: number): (Paid?, string?)
+-- (area: where the flat is, shared/HomeTowers' tower.area.)
+function Homes.rentCost(s: State, tier: string, purse: Purse, now: number, area: string?): (Paid?, string?)
 	local t = Homes.TIERS[tier]
 	if not t then
 		return nil, "unknown"
@@ -304,10 +367,11 @@ function Homes.rentCost(s: State, tier: string, purse: Purse, now: number): (Pai
 	if from + Homes.RENT_SECONDS > now + Homes.RENT_AHEAD * Homes.RENT_SECONDS then
 		return nil, `Paid up {Homes.RENT_AHEAD} weeks ahead`
 	end
-	if purse.coins < t.rent then
+	local rent = Homes.priceOf(tier, area)
+	if purse.coins < rent then
 		return nil, "Not enough coins"
 	end
-	return { coins = t.rent, gems = 0 }, nil
+	return { coins = rent, gems = 0 }, nil
 end
 
 -- Pays a week's rent (after rentCost said yes): the rent runs 7 more days, they live there.
@@ -320,7 +384,7 @@ function Homes.rent(s: State, tier: string, now: number)
 end
 
 -- What buying a tier costs ("coins" or "gems"), or nil and why not.
-function Homes.buyCost(s: State, tier: string, with: string, purse: Purse): (Paid?, string?)
+function Homes.buyCost(s: State, tier: string, with: string, purse: Purse, area: string?): (Paid?, string?)
 	local t = Homes.TIERS[tier]
 	if not t then
 		return nil, "unknown"
@@ -340,10 +404,11 @@ function Homes.buyCost(s: State, tier: string, with: string, purse: Purse): (Pai
 		end
 		return { coins = 0, gems = t.gems }, nil
 	end
-	if purse.coins < t.buy then
+	local _, buy = Homes.priceOf(tier, area)
+	if purse.coins < buy then
 		return nil, "Not enough coins"
 	end
-	return { coins = t.buy, gems = 0 }, nil
+	return { coins = buy, gems = 0 }, nil
 end
 
 -- Owns it for good (after buyCost said yes). Rent already paid on it just ends.

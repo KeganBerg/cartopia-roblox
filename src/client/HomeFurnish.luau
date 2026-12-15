@@ -607,7 +607,12 @@ local function begin()
 			end
 			order += 1
 			local spare = (view and view.spare and view.spare[it.id]) or ((view and view.items and view.items[it.id]) or 0)
+			local needs = Homes.itemNeeds(it.id, view and view.tier)
 			local _, face = Ui.button({ Name = it.id, LayoutOrder = order, Size = UDim2.fromOffset(160, 166), Parent = row }, "white", function()
+				if needs then
+					toast(`🔒 {needs}`)
+					return
+				end
 				if spare > 0 then
 					startPlacing(it.id)
 					return
@@ -620,7 +625,7 @@ local function begin()
 			local picHolder = Ui.new("Frame", { Name = "Pic", BackgroundTransparency = 1, Position = UDim2.fromOffset(8, 6), Size = UDim2.new(1, -16, 0, 104), Parent = face })
 			HomePics.item(picHolder, it.id, nil)
 			Ui.text({ Name = "Name", Text = it.name, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.INK, Position = UDim2.fromOffset(4, 108), Size = UDim2.new(1, -8, 0, 20), TextScaled = false, TextTruncate = Enum.TextTruncate.AtEnd, Parent = face })
-			Ui.text({ Name = "Price", Text = if spare > 0 then "PLACE" elseif it.gems then `💎 {it.gems}` else `💰 {commas(it.coins or 0)}`, TextSize = 22, Stroke = 2.5, Position = UDim2.fromOffset(4, 130), Size = UDim2.new(1, -8, 0, 30), Parent = face })
+			Ui.text({ Name = "Price", Text = if needs then `🔒 {string.upper(it.home :: string)}` elseif spare > 0 then "PLACE" elseif it.gems then `💎 {it.gems}` else `💰 {commas(it.coins or 0)}`, TextSize = if needs then 18 else 22, Stroke = 2.5, Position = UDim2.fromOffset(4, 130), Size = UDim2.new(1, -8, 0, 30), Parent = face })
 			if spare > 0 then
 				local badge = Ui.new("Frame", { Name = "Have", BackgroundColor3 = Color3.fromHex("#2e7d32"), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 6, 0, -8), Size = UDim2.fromOffset(46, 28), Parent = face }, { Ui.corner(12), Ui.stroke(2, Ui.WHITE) })
 				Ui.text({ Text = `x{spare}`, TextSize = 18, Size = UDim2.fromScale(1, 1), Parent = badge })

@@ -195,4 +195,37 @@ return function(test)
 		assert(worstFlat < 260, `a lived-in flat is {worstFlat} parts`)
 		print("homes budgets", worstShell, worstFull, worstFlat)
 	end)
+
+	test("homes: dearer homes take more furniture, prices by area", function()
+		local open = { loft = 0, apartment = 0, penthouse = 0 }
+		for _, it in Homes.ITEMS do
+			for id in open do
+				if Homes.itemOpen(it.id, id) then
+					open[id] += 1
+				end
+			end
+			if it.home then
+				assert(Homes.TIERS[it.home], `{it.id} home tier`)
+				assert(Homes.itemNeeds(it.id, nil) ~= nil, "no home takes nothing locked")
+			end
+		end
+		assert(open.loft < open.apartment and open.apartment < open.penthouse, "each tier opens more")
+		assert(open.penthouse == #Homes.ITEMS, "a penthouse takes everything")
+		for _, p in Homes.STARTER do
+			assert(Homes.itemOpen(p.i, "loft"), `starter {p.i} fits a loft`)
+		end
+		assert(Homes.itemNeeds("piano", "loft") == "Needs a SKY PENTHOUSE")
+		assert(Homes.itemNeeds("piano", "penthouse") == nil)
+		-- Starter areas cost less than late-game ones.
+		for _, tier in Homes.ORDER do
+			local r1, b1 = Homes.priceOf(tier, "highvale")
+			local r2, b2 = Homes.priceOf(tier, "financial")
+			local r0, b0 = Homes.priceOf(tier, nil)
+			assert(r1 < r0 and r0 < r2 and b1 < b0 and b0 < b2, tier)
+			assert(r0 == Homes.TIERS[tier].rent and b0 == Homes.TIERS[tier].buy, "market = listed price")
+		end
+		for _, t in towers do
+			assert(type(t.area) == "string" and Homes.AREAS[t.area], `tower {t.key} area {t.area}`)
+		end
+	end)
 end

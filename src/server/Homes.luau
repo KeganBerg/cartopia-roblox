@@ -117,7 +117,9 @@ function HomesServer.vacate(self: any, userId: number)
 end
 
 -- A free flat of their tier: their last one, else one in the same tower, else the first free.
-function HomesServer.assign(self: any, userId: number, tier: string): string?
+-- Which flat of a tier they'd get in this server, without taking it: the one they're in, their
+-- last flat of the tier if free, another free one in that tower, else the first free one.
+function HomesServer.choose(self: any, userId: number, tier: string): string?
 	local s = self.states[userId]
 	local cur = self.flatOf[userId]
 	if cur and string.find(cur, ":", 1, true) then
@@ -126,35 +128,48 @@ function HomesServer.assign(self: any, userId: number, tier: string): string?
 			return cur
 		end
 	end
-	self:vacate(userId)
 	local list = HomeTowers.flats(self:list(), tier)
-	local pick: string? = nil
 	local pref = s and s.pref[tier]
 	if pref and not self.taken[pref] then
 		for _, e in list do
 			if e.flat.id == pref then
-				pick = pref
-				break
+				return pref
 			end
 		end
 	end
-	if not pick and pref then
+	if pref then
 		local key = string.match(pref, "^(%-?%d+):")
 		for _, e in list do
 			if tostring(e.tower.key) == key and not self.taken[e.flat.id] then
-				pick = e.flat.id
-				break
+				return e.flat.id
 			end
 		end
 	end
-	if not pick then
-		for _, e in list do
-			if not self.taken[e.flat.id] then
-				pick = e.flat.id
-				break
-			end
+	for _, e in list do
+		if not self.taken[e.flat.id] then
+			return e.flat.id
 		end
 	end
+	return nil
+end
+
+-- What area a flat id's tower is in (shared/Homes.AREAS), for its price.
+function HomesServer.areaOf(self: any, id: string?): string?
+	if not id then
+		return nil
+	end
+	local t = HomeTowers.find(self:list(), id)
+	return t and t.area or nil
+end
+
+function HomesServer.assign(self: any, userId: number, tier: string): string?
+	local s = self.states[userId]
+	local cur = self.flatOf[userId]
+	local pick = self:choose(userId, tier)
+	if pick and pick == cur then
+		return cur
+	end
+	self:vacate(userId)
 	if pick then
 		self.taken[pick] = userId
 		self.flatOf[userId] = pick
@@ -259,8 +274,16 @@ function HomesServer.view(self: any, userId: number): any
 	for id in s.items do
 		spare[id] = Homes.spare(s, id, tier)
 	end
+	-- Where each tier's flat would be for them here, and its prices.
+	local offers = {}
+	for _, id in Homes.ORDER do
+		local area = self:areaOf(self:choose(userId, id))
+		local rent, buy = Homes.priceOf(id, area)
+		offers[id] = { area = area, rent = rent, buy = buy }
+	end
 	return {
 		tier = tier,
+		offers = offers,
 		owned = s.owned,
 		rent = if s.rent then { tier = s.rent.tier, left = math.max(0, s.rent.untilT - now) } else nil,
 		items = s.items,
@@ -325,9 +348,11 @@ function HomesServer.handle(self: any, player: Player, op: any, a: any, b: any):
 		return true, nil
 	elseif op == "rent" and type(a) == "string" and Homes.TIERS[a] then
 		local t = Homes.TIERS[a]
+		local area = self:areaOf(self:choose(userId, a))
+		local rent = Homes.priceOf(a, area)
 		local ok, why = self:pay(player, function(p)
-			return Homes.rentCost(s, a, p, now)
-		end, `🏠 {t.name} rented for {Homes.RENT_DAYS} days: -💰 {commas(t.rent)}`)
+			return Homes.rentCost(s, a, p, now, area)
+		end, `🏠 {t.name} rented for {Homes.RENT_DAYS} days: -💰 {commas(rent)}`)
 		if not ok then
 			return nil, why
 		end
@@ -335,9 +360,11 @@ function HomesServer.handle(self: any, player: Player, op: any, a: any, b: any):
 		changed = true
 	elseif op == "buy" and type(a) == "string" and Homes.TIERS[a] and (b == "coins" or b == "gems") then
 		local t = Homes.TIERS[a]
-		local cost = if b == "gems" then `💎 {commas(t.gems or 0)}` else `💰 {commas(t.buy)}`
+		local area = self:areaOf(self:choose(userId, a))
+		local _, buy = Homes.priceOf(a, area)
+		local cost = if b == "gems" then `💎 {commas(t.gems or 0)}` else `💰 {commas(buy)}`
 		local ok, why = self:pay(player, function(p)
-			return Homes.buyCost(s, a, b, p)
+			return Homes.buyCost(s, a, b, p, area)
 		end, `🔑 {t.name} is yours for good: -{cost}`)
 		if not ok then
 			return nil, why
@@ -379,6 +406,10 @@ function HomesServer.handle(self: any, player: Player, op: any, a: any, b: any):
 		local it = Homes.item(a)
 		if not it then
 			return nil, "unknown"
+		end
+		local needs = Homes.itemNeeds(a, Homes.live(s, now))
+		if needs then
+			return nil, needs
 		end
 		local cost = if it.gems then `💎 {it.gems}` else `💰 {commas(it.coins or 0)}`
 		local ok, why = self:pay(player, function(p)
@@ -434,6 +465,10 @@ function HomesServer.handle(self: any, player: Player, op: any, a: any, b: any):
 			local x, z, r = tonumber(b.x), tonumber(b.z), tonumber(b.r)
 			if not it or not x or not z or not r then
 				return nil, "bad"
+			end
+			local needs = Homes.itemNeeds(a, tier)
+			if needs then
+				return nil, needs
 			end
 			if Homes.spare(s, a, tier) < 1 then
 				return nil, "Buy one first"

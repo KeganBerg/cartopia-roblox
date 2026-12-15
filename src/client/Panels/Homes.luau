@@ -13,6 +13,7 @@ local Game = Shared:WaitForChild("Game")
 local store = require(Game.store) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local HomePics = require(script.Parent.Parent.HomePics)
+local HomeView = require(script.Parent.Parent.HomeView) :: any
 
 local HomesPanel = {}
 HomesPanel.id = "homes"
@@ -153,8 +154,13 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder }),
 			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 2), PaddingBottom = UDim.new(0, 8) }),
 		})
+		-- Where each tier's flat would be and its prices: the ring's tower when opened from one, else
+		-- where the server would put them (view.offers). Starter areas cost less (shared/Homes.AREAS).
+		local here = type(arg) == "table" and type(arg.tower) == "number" and HomeView.tower(arg.tower) or nil
 		for i, id in Homes.ORDER do
 			local t = Homes.TIERS[id]
+			local area = if here then here.area elseif view and view.offers and view.offers[id] then view.offers[id].area else nil
+			local rentPrice, buyPrice = Homes.priceOf(id, area)
 			local card = Ui.new("Frame", { Name = id, LayoutOrder = i, BackgroundColor3 = Ui.WHITE, Size = UDim2.new(1 / 3, -10, 1, -8), Parent = cards }, {
 				Ui.corner(18),
 				Ui.stroke(3, Ui.LINE),
@@ -169,6 +175,13 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 			})
 			local lvl = Ui.new("Frame", { Name = "Level", BackgroundColor3 = Color3.fromHex("#1f2a3d"), BackgroundTransparency = 0.1, Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(84, 30), Parent = pic }, { Ui.corner(12) })
 			Ui.text({ Text = `LVL {t.level}`, TextSize = 20, Size = UDim2.fromScale(1, 1), Parent = lvl })
+			if area and Homes.AREA_NAMES[area] then
+				local where = Ui.new("Frame", { Name = "Area", BackgroundColor3 = Color3.fromHex("#1f2a3d"), BackgroundTransparency = 0.1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30), Parent = pic }, {
+					Ui.corner(12),
+					Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
+				})
+				Ui.text({ Text = `📍 {Homes.AREA_NAMES[area]}`, TextSize = 18, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30), Parent = where })
+			end
 			Ui.text({ Name = "Title", Text = TITLES[id], TextSize = 30, Stroke = 3, Shadow = 3, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -16, 0, 40), Parent = pic })
 			-- What it has.
 			-- (Two rows of two, laid out by hand so they never run off the card.)
@@ -235,7 +248,7 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 				end
 			else
 				local renting = view and view.rent and view.rent.tier == id
-				priceButton(buttons, 1, "garage", if renting then "+7 DAYS" else "RENT", `💰 {commas(t.rent)}`, if renting then nil else "/ 7 DAYS", function()
+				priceButton(buttons, 1, "garage", if renting then "+7 DAYS" else "RENT", `💰 {commas(rentPrice)}`, if renting then nil else "/ 7 DAYS", function()
 					act("rent", id)
 				end)
 				-- (Buying is a lot of coins: a second tap within a few seconds says yes.)
@@ -257,7 +270,7 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 						end)
 					end)
 				end
-				buyButton(2, "green", "coins", `💰 {commas(t.buy)}`)
+				buyButton(2, "green", "coins", `💰 {commas(buyPrice)}`)
 				if t.gems then
 					buyButton(3, "ten", "gems", `💎 {commas(t.gems)}`)
 				end

@@ -10,10 +10,11 @@ local HomeView = require(script.Parent.HomeView)
 
 local HomeDesk = {}
 
-local function open()
+local function open(key: number?)
 	local Hud = require(script.Parent:WaitForChild("Hud")) :: any
 	if Hud.open then
-		Hud.open("homes")
+		-- (This tower's flats and prices: Panels/Homes arg { tower }.)
+		Hud.open("homes", if key then { tower = key } else nil)
 	end
 end
 
@@ -114,7 +115,9 @@ local function desk(m: Instance)
 	p.HoldDuration = 0
 	p.MaxActivationDistance = 10
 	p.RequiresLineOfSight = false
-	p.Triggered:Connect(open)
+	p.Triggered:Connect(function()
+		open(seed)
+	end)
 	p.Parent = deskPart
 end
 
