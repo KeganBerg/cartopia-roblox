@@ -1,12 +1,15 @@
 --!strict
--- Time trials on the shared world's roads. Each route (shared/TrialRoutes) has a start gate; a
--- player who stops their car under it gets a 3-2-1 countdown, then drives through the glowing
--- checkpoints in order to the finish. Times are score only: they win no money, gems or XP.
+-- The time trial: a half-mile street race down Park Street in downtown Meridian (shared/
+-- TrialRoutes, shared/Metro.RACE). Drivers stop their cars in the start box behind the start arch;
+-- once two are in it (Kegan, 2026-12-15) a countdown begins (others stopping in the box before GO
+-- join, up to the route's `most`), then they race through the glowing checkpoints to the finish
+-- arch. Places go by who crosses the finish first; every finisher's time goes on the all-time
+-- board. Score only: no money, gems or XP.
 --
--- The server keeps the time, from where it sees each car (tick, ten times a second), so a time
--- can't be made up on the client. A checkpoint counts when the car's path since the last tick
--- passes within TrialRoutes.RADIUS of it, and the finish time is placed where along that step the
--- car crossed it, so times aren't rounded to the tick.
+-- The server keeps the time, from where it sees each car (ten times a second), so a time can't be
+-- made up on the client. A checkpoint counts when the car's path since the last look passes within
+-- TrialRoutes.RADIUS of it, and the finish time is placed where along that step the car crossed
+-- it, so times aren't rounded to the tick.
 --
 -- Boards: each route's best times this server (memory) and all time (an OrderedDataStore
 -- "TrialBest_v1_<route>", ms, lowest first; names in "TrialNames_v1"). Without DataStores (the
@@ -14,11 +17,16 @@
 --
 -- Remote (in ReplicatedStorage.Cartopia; Trials.start):
 --   Trial  RemoteEvent  server -> client: (event) with event.op one of
---            "count" { route, goAt, points }   the countdown started (goAt: server time, s)
---            "go"    { route, startAt, n }     the clock is running
---            "cp"    { route, i, n, ms }       checkpoint i of n passed, ms into the run
---            "done"  { route, ms, best, pb, place, server, all }   finished (rows: { name, ms, place, me })
---            "cancel" { route, why }           "false" (left before GO), "car", "lost", "warp", "quit"
+--            "wait"  { route, have, need }        in the start box, waiting for more drivers
+--            "unwait" { route }                   left the start box
+--            "count" { route, goAt, points, of }  the countdown started (goAt: server time, s)
+--            "go"    { route, startAt, n }        the clock is running
+--            "cp"    { route, i, n, ms }          checkpoint i of n passed, ms into the run
+--            "done"  { route, race, ms, place, of, best, pb, first, allPlace, allTime, server, all }
+--                    finished (place of `of` in this race; server: this race's finishers, all:
+--                    the all-time board; rows { name, ms, place, me })
+--            "cancel" { route, why }   "false" (left the box before GO), "car", "lost", "warp",
+--                                      "quit", "few" (the other driver left before GO)
 --          client -> server: ("quit")
 
 local TrialRoutes = (if (getfenv(1) :: any).game
@@ -28,25 +36,27 @@ local TrialRoutes = (if (getfenv(1) :: any).game
 local Trials = {}
 Trials.__index = Trials
 
-Trials.COUNT = 3 -- seconds of countdown
-Trials.STOP = 10 -- a car going slower than this (studs a second) under a gate starts the countdown
+Trials.COUNT = 5 -- seconds of countdown (the last three are the big 3-2-1)
+Trials.STOP = 10 -- a car going slower than this (studs a second) in the start box is waiting in it
 Trials.LOST = 60 -- seconds without reaching the next checkpoint: the run is called off
-Trials.JUMP = 400 -- studs in one tick: a warp or respawn, not driving
+Trials.JUMP = 400 -- studs in one look: a warp or respawn, not driving
 Trials.FASTEST = 105 * 1.15 -- studs a second no car can average (CarFeel top speed x boost, and some)
 Trials.TOP = 10 -- rows on a board
 local FRESH = 60
 
 export type Backend = { ordered: (name: string) -> any, plain: (name: string) -> any }
 export type Row = { id: number, name: string, ms: number, place: number }
-type Run = {
+-- One car as the server sees it this look.
+export type Car = { id: number, name: string, x: number, z: number, speed: number, driving: boolean }
+type Heat = {
 	route: string,
-	phase: string, -- "count" or "run"
 	goAt: number,
-	next: number,
-	lastAt: number,
-	points: { any },
+	racers: { [number]: Run },
+	finished: { { id: number, name: string, ms: number, place: number } },
+	of: number, -- how many started (at GO) or are counting down
 }
-type Racer = { x: number?, z: number?, at: number?, run: Run?, clear: { [string]: boolean } }
+type Run = { phase: string, next: number, lastAt: number }
+type Racer = { x: number?, z: number?, at: number?, heat: Heat?, waiting: string?, have: number?, clear: { [string]: boolean } }
 
 export type Trials = typeof(setmetatable(
 	{} :: {
@@ -55,6 +65,7 @@ export type Trials = typeof(setmetatable(
 		gates: { [string]: any },
 		points: { [string]: { any } },
 		players: { [number]: Racer },
+		heats: { Heat },
 		best: { [string]: { [number]: { name: string, ms: number } } }, -- this server
 		mem: { [string]: { [number]: number } }, -- all time, without DataStores
 		names: { [number]: string },
@@ -66,24 +77,29 @@ export type Trials = typeof(setmetatable(
 
 -- backend: DataStores, or nil for memory; pitch: World.PITCH.
 function Trials.new(backend: Backend?, pitch: number): Trials
-	local self = setmetatable({ backend = backend, pitch = pitch, gates = {}, points = {}, players = {}, best = {}, mem = {}, names = {}, pbs = {}, cache = {} }, Trials)
+	local self = setmetatable({ backend = backend, pitch = pitch, gates = {}, points = {}, players = {}, heats = {}, best = {}, mem = {}, names = {}, pbs = {}, cache = {} }, Trials)
 	for _, r in TrialRoutes.LIST do
 		self.gates[r.id] = TrialRoutes.start(r, pitch)
 		self.points[r.id] = TrialRoutes.checkpoints(r, pitch)
 		self.best[r.id] = {}
 	end
+	self:setHeights(function(_x: number, _z: number): number
+		return 0
+	end)
 	return self
 end
 
--- Sets each checkpoint's height (the ground under it), so the clients draw the rings on hills.
+-- Sets each checkpoint's height: the route's road top where it has one (the city's streets are
+-- built on the clients, so a ray from the server wouldn't find them), else the ground under it.
 function Trials.setHeights(self: Trials, heightAt: (x: number, z: number) -> number)
-	for _, list in self.points do
+	for id, list in self.points do
+		local route = TrialRoutes.get(id)
+		local y = route and route.y
 		for _, p in list do
-			p.y = heightAt(p.x, p.z)
+			p.y = y or heightAt(p.x, p.z)
 		end
-	end
-	for _, g in self.gates do
-		g.y = heightAt(g.x, g.z)
+		local g = self.gates[id]
+		g.y = y or heightAt(g.x, g.z)
 	end
 end
 
@@ -96,121 +112,242 @@ function Trials._player(self: Trials, userId: number): Racer
 	return p
 end
 
+-- The route a player is racing (or counting down to), if any.
 function Trials.running(self: Trials, userId: number): string?
 	local p = self.players[userId]
-	return if p and p.run then p.run.route else nil
+	return if p and p.heat then p.heat.route else nil
 end
 
-local function cancel(p: Racer, why: string, out: { any })
-	local run = p.run
-	if run then
-		p.run = nil
-		p.clear[run.route] = true -- leave the gate before it can start again
-		table.insert(out, { op = "cancel", route = run.route, why = why })
+local function push(out: { [number]: { any } }, id: number, e: any)
+	local list = out[id]
+	if not list then
+		list = {}
+		out[id] = list
 	end
+	table.insert(list, e)
 end
 
--- One look at a player's car: where it is (x, z), how fast it's going (studs a second), whether
--- they're driving, and the server's time (s). Returns the events to send them, in order; a
--- finish comes back as { op = "finish", route, ms } for Trials:finish to record and turn into "done".
-function Trials.tick(self: Trials, userId: number, x: number, z: number, speed: number, driving: boolean, now: number): { any }
-	local p = self:_player(userId)
-	local out: { any } = {}
-	local px, pz, pat = p.x, p.z, p.at
-	p.x, p.z, p.at = x, z, now
-	if not driving then
-		cancel(p, "car", out)
-		return out
+local function count(t: { [number]: any }): number
+	local n = 0
+	for _ in t do
+		n += 1
 	end
-	local run = p.run
-	-- Gates left behind can start again.
-	for id, _ in p.clear do
-		local g = self.gates[id]
-		if (x - g.x) ^ 2 + (z - g.z) ^ 2 > (TrialRoutes.START_RADIUS + 20) ^ 2 then
-			p.clear[id] = nil
-		end
-	end
-	if run and px and pz and pat and (x - px) ^ 2 + (z - pz) ^ 2 > Trials.JUMP ^ 2 then
-		cancel(p, "warp", out)
-		return out
-	end
-	if run and run.phase == "count" then
-		local g = self.gates[run.route]
-		if now < run.goAt then
-			if (x - g.x) ^ 2 + (z - g.z) ^ 2 > (TrialRoutes.START_RADIUS + 10) ^ 2 then
-				cancel(p, "false", out)
-			end
-			return out
-		end
-		run.phase = "run"
-		run.lastAt = run.goAt
-		table.insert(out, { op = "go", route = run.route, startAt = run.goAt, n = #run.points })
-	end
-	if run and run.phase == "run" then
-		if not (px and pz and pat) then
-			return out
-		end
-		-- Every checkpoint passed this step (more than one on a short gap at speed).
-		while run.next <= #run.points do
-			local c = run.points[run.next]
-			if not TrialRoutes.passed(px, pz, x, z, c.x, c.z, TrialRoutes.RADIUS) then
-				break
-			end
-			-- When along this step the car came closest to it.
-			local vx, vz = x - px, z - pz
-			local len2 = vx * vx + vz * vz
-			local f = if len2 > 1e-9 then math.clamp(((c.x - px) * vx + (c.z - pz) * vz) / len2, 0, 1) else 1
-			local at = math.max(pat, run.goAt) + (now - math.max(pat, run.goAt)) * f
-			local ms = math.floor((at - run.goAt) * 1000 + 0.5)
-			run.lastAt = now
-			if run.next == #run.points then
-				p.run = nil
-				p.clear[run.route] = true
-				local route = TrialRoutes.get(run.route)
-				local fastest = TrialRoutes.length(route, self.pitch) / Trials.FASTEST * 1000
-				if ms < fastest then
-					table.insert(out, { op = "cancel", route = run.route, why = "warp" })
-				else
-					table.insert(out, { op = "finish", route = run.route, ms = ms })
-				end
-				return out
-			end
-			table.insert(out, { op = "cp", route = run.route, i = run.next, n = #run.points, ms = ms })
-			run.next += 1
-		end
-		if now - run.lastAt > Trials.LOST then
-			cancel(p, "lost", out)
-		end
-		return out
-	end
-	-- Not in a run: a car stopped under a gate starts the countdown.
-	if speed <= Trials.STOP then
-		for id, g in self.gates do
-			if not p.clear[id] and (x - g.x) ^ 2 + (z - g.z) ^ 2 <= TrialRoutes.START_RADIUS ^ 2 then
-				p.run = { route = id, phase = "count", goAt = now + Trials.COUNT, next = 1, lastAt = now, points = self.points[id] }
-				local pts = {}
-				for _, c in self.points[id] do
-					table.insert(pts, { c.x, c.y or 0, c.z, c.dx, c.dz })
-				end
-				table.insert(out, { op = "count", route = id, goAt = now + Trials.COUNT, points = pts })
-				break
-			end
-		end
-	end
-	return out
+	return n
 end
 
--- The player pressed quit.
-function Trials.quit(self: Trials, userId: number): { any }
-	local out = {}
+-- Takes a player out of their heat (why: the cancel's reason). They can't start again till they've
+-- left the start box.
+function Trials._drop(self: Trials, userId: number, why: string, out: { [number]: { any } })
 	local p = self.players[userId]
-	if p then
-		cancel(p, "quit", out)
+	local heat = p and p.heat
+	if not p or not heat then
+		return
+	end
+	heat.racers[userId] = nil
+	p.heat = nil
+	p.clear[heat.route] = true
+	push(out, userId, { op = "cancel", route = heat.route, why = why })
+end
+
+local function inRun(points: { any }, run: Run, px: number, pz: number, pat: number, x: number, z: number, now: number, goAt: number): (string?, number?)
+	-- Every checkpoint passed this step (more than one on a short gap at speed): "cp" or "finish",
+	-- with when (ms after GO), placed where along the step the car came closest.
+	while run.next <= #points do
+		local c = points[run.next]
+		if not TrialRoutes.passed(px, pz, x, z, c.x, c.z, TrialRoutes.RADIUS) then
+			break
+		end
+		local vx, vz = x - px, z - pz
+		local len2 = vx * vx + vz * vz
+		local f = if len2 > 1e-9 then math.clamp(((c.x - px) * vx + (c.z - pz) * vz) / len2, 0, 1) else 1
+		local at = math.max(pat, goAt) + (now - math.max(pat, goAt)) * f
+		local ms = math.floor((at - goAt) * 1000 + 0.5)
+		run.lastAt = now
+		if run.next == #points then
+			return "finish", ms
+		end
+		run.next += 1
+		return "cp", ms
+	end
+	return nil, nil
+end
+
+-- One look at every car in the server (Car: where it is, how fast, whether they're driving) at
+-- server time `now` (s). Returns the events to send, by player; a finish comes as { op = "finish",
+-- route, ms, place, of, rows } for Trials:finish to record and turn into "done".
+function Trials.step(self: Trials, cars: { Car }, now: number): { [number]: { any } }
+	local out: { [number]: { any } } = {}
+	-- First the racers.
+	for _, car in cars do
+		local p = self:_player(car.id)
+		local px, pz, pat = p.x, p.z, p.at
+		p.x, p.z, p.at = car.x, car.z, now
+		local heat = p.heat
+		if not heat then
+			continue
+		end
+		local route = TrialRoutes.get(heat.route)
+		local run = heat.racers[car.id]
+		if not car.driving then
+			self:_drop(car.id, "car", out)
+			continue
+		end
+		if px and pz and pat and (car.x - px) ^ 2 + (car.z - pz) ^ 2 > Trials.JUMP ^ 2 then
+			self:_drop(car.id, "warp", out)
+			continue
+		end
+		if run.phase == "count" then
+			if now < heat.goAt then
+				if not TrialRoutes.inBox(route, car.x, car.z) then
+					self:_drop(car.id, "false", out)
+				end
+				continue
+			end
+			run.phase = "run"
+			run.lastAt = heat.goAt
+			push(out, car.id, { op = "go", route = heat.route, startAt = heat.goAt, n = #self.points[heat.route] })
+		end
+		if not (px and pz and pat) then
+			continue
+		end
+		local points = self.points[heat.route]
+		while true do
+			local what, ms = inRun(points, run, px :: number, pz :: number, pat :: number, car.x, car.z, now, heat.goAt)
+			if not what then
+				break
+			end
+			if what == "finish" then
+				heat.racers[car.id] = nil
+				p.heat = nil
+				p.clear[heat.route] = true
+				local fastest = TrialRoutes.length(route, self.pitch) / Trials.FASTEST * 1000
+				if (ms :: number) < fastest then
+					push(out, car.id, { op = "cancel", route = heat.route, why = "warp" })
+				else
+					local place = #heat.finished + 1
+					table.insert(heat.finished, { id = car.id, name = car.name, ms = ms :: number, place = place })
+					local rows = {}
+					for _, f in heat.finished do
+						table.insert(rows, { name = f.name, ms = f.ms, place = f.place, me = f.id == car.id })
+					end
+					push(out, car.id, { op = "finish", route = heat.route, ms = ms, place = place, of = heat.of, rows = rows })
+				end
+				break
+			end
+			push(out, car.id, { op = "cp", route = heat.route, i = run.next - 1, n = #points, ms = ms })
+		end
+		if p.heat and now - run.lastAt > Trials.LOST then
+			self:_drop(car.id, "lost", out)
+		end
+	end
+
+	-- A countdown left with too few drivers stops: the rest wait again.
+	for _, heat in self.heats do
+		local route = TrialRoutes.get(heat.route)
+		local left = count(heat.racers)
+		if now < heat.goAt and left < route.need then
+			for id, _ in heat.racers do
+				heat.racers[id] = nil
+				local p = self.players[id]
+				if p then
+					p.heat = nil
+					p.waiting = nil
+				end
+				push(out, id, { op = "cancel", route = heat.route, why = "few" })
+			end
+		end
+	end
+	for k = #self.heats, 1, -1 do
+		if next(self.heats[k].racers) == nil then
+			table.remove(self.heats, k)
+		end
+	end
+
+	-- Then the start boxes: who's stopped in one, waiting.
+	for _, route in TrialRoutes.LIST do
+		local waiting: { Car } = {}
+		for _, car in cars do
+			local p = self.players[car.id]
+			if not p or p.heat then
+				continue
+			end
+			local inside = TrialRoutes.inBox(route, car.x, car.z)
+			if p.clear[route.id] and not inside then
+				p.clear[route.id] = nil -- (left the box: can start again)
+			end
+			if inside and car.driving and car.speed <= Trials.STOP and not p.clear[route.id] then
+				table.insert(waiting, car)
+			elseif p.waiting == route.id then
+				p.waiting, p.have = nil, nil
+				push(out, car.id, { op = "unwait", route = route.id })
+			end
+		end
+		table.sort(waiting, function(a, b)
+			return a.id < b.id
+		end)
+		-- Join a countdown that's still a second or more from GO, while it has room.
+		local open: Heat? = nil
+		for _, heat in self.heats do
+			if heat.route == route.id and now < heat.goAt - 1 and count(heat.racers) < route.most then
+				open = heat
+			end
+		end
+		if not open and #waiting >= route.need then
+			local fresh: Heat = { route = route.id, goAt = now + Trials.COUNT, racers = {}, finished = {}, of = 0 }
+			table.insert(self.heats, fresh)
+			open = fresh
+		end
+		local heat = open
+		local pts = {}
+		for _, c in self.points[route.id] do
+			table.insert(pts, { c.x, c.y or 0, c.z, c.dx, c.dz })
+		end
+		local joined: { number } = {}
+		for _, car in waiting do
+			local p = self.players[car.id] :: Racer
+			if heat and count(heat.racers) < route.most then
+				heat.racers[car.id] = { phase = "count", next = 1, lastAt = now }
+				p.heat = heat
+				p.waiting, p.have = nil, nil
+				table.insert(joined, car.id)
+			end
+		end
+		if heat then
+			heat.of = math.max(heat.of, count(heat.racers))
+			for _, id in joined do
+				push(out, id, { op = "count", route = route.id, goAt = heat.goAt, points = pts, of = heat.of })
+			end
+		end
+		-- The rest wait (told again whenever how many are waiting changes).
+		local still = 0
+		for _, car in waiting do
+			if not (self.players[car.id] :: Racer).heat then
+				still += 1
+			end
+		end
+		for _, car in waiting do
+			local p = self.players[car.id] :: Racer
+			if not p.heat and (p.waiting ~= route.id or p.have ~= still) then
+				p.waiting, p.have = route.id, still
+				push(out, car.id, { op = "wait", route = route.id, have = still, need = route.need })
+			end
+		end
 	end
 	return out
+end
+
+-- The player pressed quit (or LEAVE RACE).
+function Trials.quit(self: Trials, userId: number): { any }
+	local out: { [number]: { any } } = {}
+	self:_drop(userId, "quit", out)
+	return out[userId] or {}
 end
 
 function Trials.leave(self: Trials, userId: number)
+	local p = self.players[userId]
+	if p and p.heat then
+		p.heat.racers[userId] = nil
+	end
 	self.players[userId] = nil
 end
 
@@ -390,6 +527,18 @@ function Trials.finish(self: Trials, userId: number, name: string, route: string
 	}
 end
 
+-- A race's "done" event: Trials:finish's record (the player's best, the all-time board) with the
+-- race's own place, how many raced and this race's finishers (e: the step's "finish").
+function Trials.raceDone(done: any, e: any): any
+	done.allPlace = done.place
+	done.place = e.place
+	done.of = e.of
+	done.server = e.rows
+	done.race = true
+	done.allTime = true
+	return done
+end
+
 -- ---------- In Roblox ----------
 
 -- Builds the start gates and boards, and runs the trials for every player in the server. remotes:
@@ -455,7 +604,7 @@ function Trials.start(remotes: Instance, world: Instance, pitch: number)
 				-- ...and for the player's crew, as a race.
 				QuestHooks.crewAct(player.UserId, "trial")
 				task.spawn(function()
-					local done = self:finish(player.UserId, player.DisplayName, e.route, e.ms, os.clock())
+					local done = Trials.raceDone(self:finish(player.UserId, player.DisplayName, e.route, e.ms, os.clock()), e)
 					if player.Parent then
 						remote:FireClient(player, done)
 					end
@@ -484,20 +633,26 @@ function Trials.start(remotes: Instance, world: Instance, pitch: number)
 		end
 		acc = 0
 		local now = workspace:GetServerTimeNow()
+		local cars: { Car } = {}
+		local byId: { [number]: Player } = {}
 		for _, player in Players:GetPlayers() do
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			local driving = player:GetAttribute("Driving") == true
+			byId[player.UserId] = player
 			if not root then
 				if self.players[player.UserId] then
-					send(player, self:tick(player.UserId, 0, 0, 0, false, now))
+					table.insert(cars, { id = player.UserId, name = player.DisplayName, x = 0, z = 0, speed = 0, driving = false })
 				end
 				continue
 			end
 			local p = root.Position
 			local v = root.AssemblyLinearVelocity
-			local events = self:tick(player.UserId, p.X, p.Z, Vector3.new(v.X, 0, v.Z).Magnitude, driving, now)
-			if #events > 0 then
+			local driving = player:GetAttribute("Driving") == true
+			table.insert(cars, { id = player.UserId, name = player.DisplayName, x = p.X, z = p.Z, speed = Vector3.new(v.X, 0, v.Z).Magnitude, driving = driving })
+		end
+		for id, events in self:step(cars, now) do
+			local player = byId[id]
+			if player then
 				send(player, events)
 			end
 		end

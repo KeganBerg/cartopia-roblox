@@ -1473,7 +1473,9 @@ local function stopForLight(c: Car, now: number): number?
 	if not nextLine or ahead > 220 then
 		return nil
 	end
-	local before = ahead - STOP
+	-- (Short of a wide street across, Meridian's race boulevard, by as much more as it's wider.)
+	local across = if c.along == "x" then "z" else "x"
+	local before = ahead - STOP - (CityStreets.halfAt(d, across, nextLine, c.line) - d.kerb)
 	if before < -2 then
 		-- Past the stop line already: through it goes.
 		return nil

@@ -45,6 +45,11 @@ export type District = {
 	closedBlocks: { [string]: boolean },
 	-- Whether a street is closed at s along it (along "x" on z = line, or "z" on x = line), or nil.
 	closed: ((along: string, line: number, s: number) -> boolean)?,
+	-- A street's middle to its kerb where it's wider than `kerb` (Meridian's race boulevard,
+	-- shared/Metro.RACE), or nil; and how much further back than usual block (i, j)'s side stands
+	-- (1 -z, 2 +z, 3 -x, 4 +x).
+	half: ((along: string, line: number, s: number) -> number)?,
+	inset: ((i: number, j: number, side: number) -> number)?,
 }
 
 local KERB = 14
@@ -95,6 +100,10 @@ local MERIDIAN: District = (function()
 		highway = Metro.HIGHWAY_FROM,
 		closedBlocks = closedBlocks,
 		closed = Metro.closed,
+		half = function(along: string, line: number, s: number): number
+			return Metro.streetHalf(along == "x", line, s)
+		end,
+		inset = Metro.inset,
 	}
 end)()
 
@@ -117,6 +126,8 @@ local HIGHVALE: District = (function()
 		highway = nil,
 		closedBlocks = {},
 		closed = nil,
+		half = nil,
+		inset = nil,
 	}
 end)()
 
@@ -233,6 +244,25 @@ end
 
 -- Block (i, j): between streets xs[i], xs[i+1] and zs[j], zs[j+1]. Its middle, and half its span
 -- each way.
+-- A street's middle to its kerb at s along it (along "x" on z = line, or "z" on x = line).
+function CityStreets.halfAt(d: District, along: string, line: number, s: number): number
+	local f = d.half
+	return if f then f(along, line, s) else d.kerb
+end
+
+-- How much further back than usual block (i, j)'s side stands (1 -z, 2 +z, 3 -x, 4 +x).
+function CityStreets.insetOf(d: District, i: number, j: number, side: number): number
+	local f = d.inset
+	return if f then f(i, j, side) else 0
+end
+
+-- A crossing's light pole at corner (cx, cz) (each -1 or 1), from the crossing's middle (X, Z):
+-- POLE out each way, further from a wide street along x.
+function CityStreets.pole(d: District, X: number, Z: number, cx: number, cz: number): (number, number)
+	local h = CityStreets.halfAt(d, "x", Z, X + cx * CityStreets.POLE)
+	return cx * CityStreets.POLE, cz * (CityStreets.POLE + h - d.kerb)
+end
+
 function CityStreets.block(d: District, i: number, j: number): (number, number, number, number)
 	local x0, x1, z0, z1 = d.xs[i], d.xs[i + 1], d.zs[j], d.zs[j + 1]
 	return (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2
@@ -280,6 +310,7 @@ function CityStreets.parking(d: District, x: number, z: number): (number, number
 	local out = 11 -- a street's middle to a parked car's
 	if math.abs(dx) / hx > math.abs(dz) / hz then
 		local sx = if dx >= 0 then 1 else -1
+		out += CityStreets.insetOf(d, i, j, if sx > 0 then 4 else 3)
 		local edge = hz - 20
 		local along = math.clamp(dz, -edge, edge)
 		-- The lamp slots along this side: slot0 in from the corner, then every slotStep.
@@ -291,6 +322,7 @@ function CityStreets.parking(d: District, x: number, z: number): (number, number
 		return cx + sx * (hx - out), cz + s, "z", sx
 	end
 	local sz = if dz >= 0 then 1 else -1
+	out += CityStreets.insetOf(d, i, j, if sz > 0 then 2 else 1)
 	local edge = hx - 20
 	local along = math.clamp(dx, -edge, edge)
 	local first = -edge + d.slot0

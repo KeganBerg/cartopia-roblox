@@ -1,18 +1,23 @@
 --!strict
--- Time trials on the shared world's roads (server/Trials, client/Trials): the routes, and the
--- checkpoints along them.
+-- The time trial: a half-mile street race down Park Street in downtown Meridian, past the city's
+-- tallest towers (server/Trials runs it, server/TrialGates builds its arches, client/Trials draws
+-- the countdown, rings, timer and result card).
 --
--- A route is a line of corners on the world's road grid (server/World): the roads run along the
--- gaps between plots, at x or z = (k - 0.5) * PITCH, plus the four spokes out of the hub along
--- x = 0 and z = 0. Corners are given in half-pitch steps (1 = 700 studs when PITCH is 1400), so a
--- route follows the roads wherever World puts them. Heights aren't stored: the server drops each
--- checkpoint onto whatever ground is there (hills included) when it starts.
+-- Kegan, 2026-12-15: the time trial moved off the world's roads (Halo Ring, Comet Dash and
+-- Switchback Run are gone) onto a widened stretch of Park Street (shared/Metro.RACE), arch, title
+-- and all, and two drivers must be in the start box for the countdown to begin. The race is half a
+-- mile: 2,000 studs, the game's own 4,000 studs to the mile (the "Drive # miles" goals count so).
 --
--- The start gate stands at the first corner, facing the second. A loop ends back at its start gate;
--- a dash ends at its last corner. Checkpoints sit at every corner and at most STEP studs apart
--- along the straights, and must be driven through in order.
+-- A route is a line of corners in world studs, the start gate at the first facing the second, the
+-- finish at the last. Checkpoints sit at every corner and at most STEP studs apart along the
+-- straights, and must be driven through in order. The road's top is route.y.
 --
 -- Pure Luau (no Roblox types), so the tests can load it.
+
+local env = (getfenv(1) :: any)
+local Metro = (if env.game
+	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Metro"))
+	else (require :: any)("./Metro")) :: any
 
 local TrialRoutes = {}
 
@@ -26,38 +31,58 @@ export type Route = {
 	blurb: string,
 	loop: boolean,
 	color: string, -- the gate's and rings' colour
-	corners: { { number } }, -- { x, z } in half-pitch steps
+	corners: { { number } }, -- { x, z } in world studs
+	y: number, -- the road's top
+	race: boolean, -- drivers race each other (places by who finishes first)
+	need: number, -- drivers in the start box before the countdown begins
+	most: number, -- the most drivers in one race
+	miles: number, -- its length as the signs give it
 }
 
-export type Point = { x: number, z: number, dx: number, dz: number, corner: boolean }
+export type Point = { x: number, z: number, dx: number, dz: number, corner: boolean, y: number? }
 
--- Invented names. Keep ids stable: the boards are saved under them.
+local R = Metro.RACE
+local function city(u: number): { number }
+	local x, z = Metro.toWorld(u, R.v)
+	return { x, z }
+end
+
+-- Invented names. Keep the id stable: the best-times board is saved under it.
 TrialRoutes.LIST = {
 	{
-		id = "halo",
-		name = "Halo Ring",
-		blurb = "One lap of the ring road round the Hub.",
-		loop = true,
-		color = "#ffd23f",
-		corners = { { 1, 0.5 }, { 1, 1 }, { -1, 1 }, { -1, -1 }, { 1, -1 }, { 1, 0.5 } }, -- (started at -0.5 until 2026-12-11: right beside Car Soccer)
-	},
-	{
-		id = "comet",
-		name = "Comet Dash",
-		blurb = "Out of the Hub and flat out to the far side.",
+		id = "downtown",
+		name = "Downtown Half Mile",
+		blurb = "Race a friend down Park Street, past the city's tallest towers.",
 		loop = false,
-		color = "#4fc3f7",
-		corners = { { 0.45, 0 }, { 1, 0 }, { 1, -3 }, { 3, -3 }, { 3, 3 }, { 2, 3 } },
-	},
-	{
-		id = "switchback",
-		name = "Switchback Run",
-		blurb = "Zig-zag through the towns. Brake for the bends!",
-		loop = false,
-		color = "#ff6b9a",
-		corners = { { -2.9, 3 }, { -1, 3 }, { -1, 1 }, { -3, 1 }, { -3, -1 }, { -1, -1 }, { -1, -3 }, { -3, -3 } },
+		color = "#ff4f7b",
+		corners = { city(R.from), city(R.to) },
+		y = Metro.Y,
+		race = true,
+		need = 2,
+		most = 4,
+		miles = 0.5,
 	},
 } :: { Route }
+
+-- The three solo trials that ran on the world's roads until 2026-12-15 (Halo Ring, Comet Dash,
+-- Switchback Run): where their start gates and boards stood ({ gate x, z, board x, z }), so the
+-- crossroads signs placed round them (shared/Signposts) keep their spots.
+TrialRoutes.OLD_GATES = { { 700, 350, 642, 326 }, { 315, 0, 291, 58 }, { -2030, 2100, -2054, 2158 } }
+
+-- The start box behind the start arch, in the race street's own frame: `back` studs back from the
+-- arch, the road's width across (kerb to kerb, less a little).
+TrialRoutes.BOX_BACK = 72
+
+-- Whether world (x, z) is in a route's start box.
+function TrialRoutes.inBox(route: Route, x: number, z: number): boolean
+	local a, b = route.corners[1], route.corners[2]
+	local len = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+	local dx, dz = (b[1] - a[1]) / len, (b[2] - a[2]) / len
+	local rx, rz = x - a[1], z - a[2]
+	local along = rx * dx + rz * dz
+	local across = math.abs(-rx * dz + rz * dx)
+	return along <= 4 and along >= -TrialRoutes.BOX_BACK and across <= R.half - 2
+end
 
 function TrialRoutes.get(id: string): Route?
 	for _, r in TrialRoutes.LIST do
@@ -68,17 +93,17 @@ function TrialRoutes.get(id: string): Route?
 	return nil
 end
 
--- The route's corners in studs.
-function TrialRoutes.corners(route: Route, pitch: number): { { number } }
+-- The route's corners in studs. (pitch: unused since the routes left the world's road grid.)
+function TrialRoutes.corners(route: Route, _pitch: number?): { { number } }
 	local out = {}
 	for _, c in route.corners do
-		table.insert(out, { c[1] * pitch / 2, c[2] * pitch / 2 })
+		table.insert(out, { c[1], c[2] })
 	end
 	return out
 end
 
 -- How long the route is, in studs (along its roads).
-function TrialRoutes.length(route: Route, pitch: number): number
+function TrialRoutes.length(route: Route, pitch: number?): number
 	local cs = TrialRoutes.corners(route, pitch)
 	local n = 0
 	for i = 2, #cs do
@@ -96,7 +121,7 @@ local function unit(x: number, z: number): (number, number)
 end
 
 -- The start gate: where it stands and the way a car leaves it ({ x, z, dx, dz }).
-function TrialRoutes.start(route: Route, pitch: number): Point
+function TrialRoutes.start(route: Route, pitch: number?): Point
 	local cs = TrialRoutes.corners(route, pitch)
 	local dx, dz = unit(cs[2][1] - cs[1][1], cs[2][2] - cs[1][2])
 	return { x = cs[1][1], z = cs[1][2], dx = dx, dz = dz, corner = true }
@@ -104,7 +129,7 @@ end
 
 -- The checkpoints after the start, in order; the last one is the finish. Each faces the way the
 -- car is going through it (a corner's faces halfway between the roads in and out).
-function TrialRoutes.checkpoints(route: Route, pitch: number): { Point }
+function TrialRoutes.checkpoints(route: Route, pitch: number?): { Point }
 	local cs = TrialRoutes.corners(route, pitch)
 	local out: { Point } = {}
 	for i = 2, #cs do

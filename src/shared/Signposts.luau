@@ -306,13 +306,12 @@ local function crowded(x: number, z: number): boolean
 	local StuntPark, SoccerField = shared("StuntPark"), shared("SoccerField")
 	local MotorRow, HubEvents = shared("MotorRow"), shared("HubEvents")
 	local m = 4
-	-- A time trial's start gate (posts 32 either side of its middle) and its board beside the road
-	-- (server/TrialGates: 58 out to the right, 24 back).
+	-- Where the old time trials' start gates and boards stood on the world's roads (shared/
+	-- TrialRoutes.OLD_GATES; the race moved downtown on 2026-12-15): the signs placed round them keep
+	-- their spots.
 	local TrialRoutes = shared("TrialRoutes")
-	for _, r in TrialRoutes.LIST do
-		local g = TrialRoutes.start(r, RoadClear.PITCH)
-		local bx, bz = g.x + -g.dz * 58 - g.dx * 24, g.z + g.dx * 58 - g.dz * 24
-		if (x - g.x) ^ 2 + (z - g.z) ^ 2 < 44 ^ 2 or (x - bx) ^ 2 + (z - bz) ^ 2 < 30 ^ 2 then
+	for _, g in TrialRoutes.OLD_GATES do
+		if (x - g[1]) ^ 2 + (z - g[2]) ^ 2 < 44 ^ 2 or (x - g[3]) ^ 2 + (z - g[4]) ^ 2 < 30 ^ 2 then
 			return true
 		end
 	end

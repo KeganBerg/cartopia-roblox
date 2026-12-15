@@ -83,6 +83,13 @@ local inSuburbs = edgeTest("reachable")
 local cityX, cityZ = Metro.toWorld(Metro.U0 * 0.5, (Metro.V0 + Metro.V1) / 2)
 local hv = Landscape.CITY_LINES
 local hvMid = (hv[1] + hv[#hv]) / 2
+-- The street race (shared/TrialRoutes): its pin on the start arch; "there" is its boulevard.
+local streetX, streetZ = Metro.toWorld(Metro.RACE.from, Metro.RACE.v)
+local function inStreetRace(x: number, z: number, m: number): boolean
+	local u, v = Metro.toCity(x, z)
+	local R = Metro.RACE
+	return math.abs(v - R.v) <= R.half + 14 + m and u >= R.from - 180 - m and u <= R.to + 40 + m
+end
 local raceX, raceZ = Raceway.toWorld((Raceway.BOX.x0 + Raceway.BOX.x1) / 2, (Raceway.BOX.z0 + Raceway.BOX.z1) / 2)
 
 -- In the order they're checked: the Raceway first (it may stand inside Meridian), the roadside
@@ -92,6 +99,7 @@ Places.LIST = {
 	-- on the hub's own).
 	{ id = "motorrow", name = "Motor Row", sub = "Car showroom, car wash and paint shop", icon = "🚗", x = MotorRow.CX, z = MotorRow.CZ, warp = true, pin = false },
 	{ id = "raceway", name = Raceway.NAME, sub = "Free laps, the Best Lap board and the Grand Prix", icon = "🏁", x = raceX, z = raceZ, warp = false, pin = true },
+	{ id = "streetrace", name = "Downtown Half Mile", sub = "Street race on Park Street: 2 drivers to start", icon = "⏱", x = streetX, z = streetZ, warp = true, pin = true },
 	{ id = "meridian", name = "Meridian City", sub = "Towers, shops and lifts to the rooftops", icon = "🏙️", x = cityX, z = cityZ, warp = true, pin = true },
 	{ id = "roadside", name = "Meridian Roadside Stop", sub = "Gas, food and a bed for the night", icon = "⛽", x = cityX, z = cityZ, warp = false, pin = false },
 	{ id = "suburbs", name = "Meridian Suburbs", sub = "Quiet streets round the big city", icon = "🏡", x = cityX, z = cityZ, warp = false, pin = false },
@@ -103,6 +111,7 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 		return MotorRow.inside(x, z, m)
 	end,
 	raceway = inRaceway,
+	streetrace = inStreetRace,
 	meridian = inMeridian,
 	roadside = function(x, z, _m)
 		return inRoadside(x, z)
@@ -171,14 +180,16 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 		local F = shared("SoccerField")
 		local d = F.DRIVE
 		return { x = d.x, y = F.PARK.top, z = (d.z0 + d.z1) / 2, dx = 0, dz = -1 }
-	elseif id == "trial" then
-		-- (The time trial goal.) On the hub's +x road, in the right-hand lane 60 studs short of the
-		-- Comet Dash's START gate, facing it: drive under it and stop to start.
+	elseif id == "trial" or id == "streetrace" then
+		-- (The time trial goal, and the Warp menu's row.) On Park Street 30 studs short of the
+		-- street race's start box, in the right-hand lane, facing the start arch: drive on into the
+		-- box and stop.
 		local T = shared("TrialRoutes")
-		local route = T.get("comet")
+		local route = T.LIST[1]
 		if route then
-			local g = T.start(route, Landscape.PITCH)
-			return { x = g.x - g.dx * 60 - g.dz * 7, y = -0.5, z = g.z - g.dz * 60 + g.dx * 7, dx = g.dx, dz = g.dz }
+			local g = T.start(route)
+			local back = T.BOX_BACK + 30
+			return { x = g.x - g.dx * back - g.dz * 7, y = route.y, z = g.z - g.dz * back + g.dx * 7, dx = g.dx, dz = g.dz }
 		end
 	elseif id == "highvale" then
 		-- On the avenue in from the Farm Loop (x = the grid's inner line), just short of the first
