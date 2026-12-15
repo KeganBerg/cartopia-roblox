@@ -54,6 +54,8 @@ local Js = require(Game.__js)
 -- Roblox-only boosts to the web game's odds and gifts (shared/Generous), before anything rolls.
 local Generous = require(ReplicatedStorage.Shared:WaitForChild("Generous"))
 Generous.apply()
+-- The Catacombs' Inferno town theme (shared/Inferno), added to the colour themes before any town loads.
+require(ReplicatedStorage.Shared:WaitForChild("Inferno"))
 
 -- Millisecond clock, so day keys, seasons and events match the web game to the second.
 local function now(): number
@@ -1766,6 +1768,12 @@ act.OnServerInvoke = function(player: Player, name: any, ...: any)
 	if not ok then
 		return false, why
 	end
+	-- The Inferno theme is the Catacombs' prize (shared/Inferno): only theirs once it's conquered.
+	if (name == "setCityTheme" and args[1] == "inferno") or (name == "setBuildingTint" and args[2] == "inferno") then
+		if not (require(ReplicatedStorage.Shared.Inferno) :: any).unlocked(player) then
+			return false, "locked"
+		end
+	end
 	local typed = TYPED[name]
 	if typed and type(args[typed]) == "string" then
 		local clean = filtered(player, args[typed])
@@ -2661,14 +2669,40 @@ do
 		end
 		local gameStore = require(Game.store).useGame
 		local reward = list.reward(quest, tonumber(towns:save(userId).level) or 1)
+		local prize = quest.prize or {}
 		towns:_with(userId, function(s: any)
 			local change: { [string]: any } = { updatedAt = now(), coins = (s.coins or 0) + reward.coins }
 			if reward.bucks then
 				change.bucks = (s.bucks or 0) + reward.bucks
 			end
+			-- The Catacombs' cars (shared/SideQuests prize.car): one each, never twice.
+			local def = prize.car and (require(Game.data) :: any).carDef(prize.car)
+			if def then
+				local has = false
+				for _, c in s.cars or {} do
+					if c.model == prize.car then
+						has = true
+					end
+				end
+				if not has then
+					local cars = table.clone(s.cars or {})
+					local uid = "q" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+					table.insert(cars, { uid = uid, model = prize.car, color = (def.colors or { "#1a1a1a" })[1], upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
+					change.cars = cars
+				end
+			elseif prize.car then
+				warn(`[Cartopia] side quest car {prize.car} isn't in the game's cars`)
+			end
 			gameStore.setState(change)
 			s.toast(`📜 {quest.name}: {Codes.describe(reward)}!`)
 		end)
+		-- The Catacombs' trophies (server/Events.award; EventDefs.SPECIAL).
+		if prize.trophy then
+			local ev = (QuestHooks :: any).events
+			if ev then
+				pcall(ev.award, ev, userId, prize.trophy)
+			end
+		end
 		saveId(userId)
 		local player = Players:GetPlayerByUserId(userId)
 		if player then

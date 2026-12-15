@@ -120,6 +120,33 @@ local function themeArt(color: string?): (Frame) -> ()
 	end
 end
 
+-- The Inferno theme (shared/Inferno, the Catacombs' prize): scorched charcoal-red shops under a
+-- burning sky, embers drifting up, windows glowing like coals; locked, a padlock over it.
+local function infernoArt(locked: boolean): (Frame) -> ()
+	return function(pic: Frame)
+		pic.BackgroundColor3 = Color3.fromHex("#2a0805")
+		Ui.new("UIGradient", { Color = ColorSequence.new(Color3.fromHex("#ff6a1a"), Color3.fromHex("#3a0a06")), Rotation = -90, Parent = pic })
+		Ui.new("Frame", { Position = UDim2.new(0, 0, 1, -12), Size = UDim2.new(1, 0, 0, 12), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#1c0806"), Parent = pic })
+		local hs = { 0.5, 0.66, 0.56 }
+		for i = 1, 3 do
+			local base = Color3.fromHex(if i == 2 then "#3a1410" else "#4a1a12")
+			local x = 0.12 + (i - 1) * 0.27
+			local house = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(x, 0, 1, -8), Size = UDim2.fromScale(0.24, hs[i]), BorderSizePixel = 0, BackgroundColor3 = base, Parent = pic }, { Ui.corner(2) })
+			Ui.new("Frame", { Position = UDim2.fromScale(0, 0), Size = UDim2.new(1, 0, 0, 4), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#ff7a2a"), Parent = house })
+			Ui.new("Frame", { Position = UDim2.fromScale(0.2, 0.45), Size = UDim2.fromScale(0.6, 0.22), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#ffb04a"), Parent = house })
+		end
+		for k = 1, 7 do
+			local x = (k * 0.137) % 1
+			local y = 0.12 + ((k * 0.29) % 0.5)
+			Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.fromHex("#ffcf6a"), Parent = pic }, { Ui.round() })
+		end
+		if locked then
+			Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.45, BorderSizePixel = 0, Parent = pic })
+			Ui.text({ Text = "🔒", TextSize = 34, Size = UDim2.fromScale(1, 1), Parent = pic })
+		end
+	end
+end
+
 local function townTab(ctx: any, list: Instance, s: any): number
 	local h = 0
 	local order = 0
@@ -208,6 +235,8 @@ local function townTab(ctx: any, list: Instance, s: any): number
 	for _, t in cityLook.COLOR_THEMES do
 		table.insert(themes, { id = t.id, name = t.name, c = t.c })
 	end
+	local Inferno = require(ReplicatedStorage.Shared:WaitForChild("Inferno")) :: any
+	local hellOpen = Inferno.unlocked(Players.LocalPlayer)
 	local picH = math.floor(cardW * 220 / 360)
 	local rowsN = math.ceil(#themes / 4)
 	local gridH = rowsN * (picH + 34) + (rowsN - 1) * 10
@@ -217,7 +246,13 @@ local function townTab(ctx: any, list: Instance, s: any): number
 	})
 	for i, t in themes do
 		local on = if t.id == "own" then s.cityTheme == nil else s.cityTheme == t.id
-		card(grid, i, t.name, on, picH, themeArt(t.c), function()
+		local hell = t.id == Inferno.ID
+		card(grid, i, t.name, on, picH, if hell then infernoArt(not hellOpen) else themeArt(t.c), function()
+			if hell and not hellOpen then
+				Sfx.error()
+				ctx.toast("Conquer the Catacombs to unlock the Inferno theme 💀")
+				return
+			end
 			Remote.act("setCityTheme", if t.id == "own" then nil else t.id)
 			saved()
 		end)

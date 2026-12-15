@@ -3,6 +3,7 @@
 -- the level pips, a Now / Level n+1 table, the green Upgrade button, its colour themes and, for
 -- businesses that take one, who drives for it.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
@@ -373,6 +374,12 @@ function Upgrade.open(ctx: any, uid: string?): Instance?
 		local strip = Ui.new("Frame", { Name = "Themes", LayoutOrder = order, Size = UDim2.new(1, 0, 0, 52), BackgroundTransparency = 1, Parent = list }, {
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
+		-- (The Inferno theme only once it's theirs: the Catacombs' prize, shared/Inferno. Eight
+		-- swatches with it: a touch smaller, so the row still fits a phone.)
+		local Inferno = require(ReplicatedStorage.Shared:WaitForChild("Inferno")) :: any
+		local hellShown = Inferno.unlocked(Players.LocalPlayer) or b.tint == Inferno.ID
+		local DOT = if hellShown then 40 else 44
+		(strip:FindFirstChildOfClass("UIListLayout") :: UIListLayout).Padding = UDim.new(0, if DOT < 44 then 8 else 10)
 		local function dot(i: number, id: string?, color: string, icon: string?)
 			local sel = b.tint == id
 			local btn = Ui.new("TextButton", {
@@ -380,7 +387,7 @@ function Upgrade.open(ctx: any, uid: string?): Instance?
 				TextSize = 22,
 				LayoutOrder = i,
 				AutoButtonColor = false,
-				Size = UDim2.fromOffset(44, 44),
+				Size = UDim2.fromOffset(DOT, DOT),
 				BackgroundColor3 = Color3.fromHex(color),
 				Parent = strip,
 			}, { Ui.round(), Ui.stroke(2, if sel then Color3.fromHex("#ff8f00") else Ui.BLACK, if sel then 0 else 0.82) })
@@ -396,7 +403,9 @@ function Upgrade.open(ctx: any, uid: string?): Instance?
 		end
 		dot(0, nil, "#ffffff", "🎨")
 		for i, t in cityLook.COLOR_THEMES do
-			dot(i, t.id, t.c)
+			if t.id ~= Inferno.ID or hellShown then
+				dot(i, t.id, t.c)
+			end
 		end
 		-- The Neon Owl's Rave button, for the DJ only (Rave.luau).
 		if d.id == "club" then

@@ -13,7 +13,8 @@
 --   - the countryside roads (shared/Landscape: the Country Loop, its joins and the bridge);
 --   - each town's spur road and its town square (shared/TownLink, shared/TownSquare);
 --   - the hub's attractions: the stunt park, Car Soccer's stadium and car park, Motor Row, the
---     Car Meet lot with its road in, and the Raceway gate over the hub's -z road (shared/*).
+--     Car Meet lot with its road in, and the Raceway gate over the hub's -z road (shared/*);
+--   - the clearings in the woods (shared/Landscape.CLEARINGS: the Catacombs' shack).
 -- A town's own lane in (TownLink.tiles) is town tiles, kept clear by the town itself.
 --
 -- Plain Luau (no Roblox types), so the tests and tools/emulate/treeroads can use it.
@@ -110,6 +111,7 @@ function RoadClear.blocked(x: number, z: number, margin: number?): boolean
 		or MotorRow.inside(x, z, m)
 		or HubEvents.onLot(x, z, m)
 		or HubEvents.nearArch(x, z)
+		or Landscape.clearing(x, z, m)
 end
 
 return RoadClear

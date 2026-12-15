@@ -243,6 +243,12 @@ end
 local function world(u: number, v: number): (number, number)
 	return Metro.toWorld(u, v)
 end
+Sewer.cityWorld = world
+
+-- The sealed arch to the Catacombs (shared/Catacombs): cell (10, 10)'s +i wall, the maze's far
+-- corner (no valve, ladder or Gus's things there), five cells from Joe's heart. Its end wall is an
+-- old ossuary gate instead of brick (Sewer.cell).
+Sewer.SEALED = { 10, 10, 1, 0 }
 
 -- The drain on the lawn (the grate's top) and where you land at the foot of its ladder.
 Sewer.LAWN_Y = Metro.Y + 0.8 -- the square's lawn top (shared/Metro: its frame sits SINK 0.6 under the street, the lawn's top 1.4 over that)
@@ -681,6 +687,83 @@ local function page(put: any, a: number, y: number, l: number, text: string, w: 
 	put({ n = "Pin", s = "Ball", w = 0.18, h = 0.18, d = 0.18, c = "#c0392b", m = "SmoothPlastic" }, a, y + ph / 2 - 0.15, l + 0.06)
 end
 
+-- The sealed arch to the Catacombs (Sewer.SEALED, shared/Catacombs): in an end wall's frame (its
+-- a along the wall, l through it; `inn` the sign of l that points into the cell), a doorway cut
+-- through the brick, older stone round it lined with bones and skulls, an iron ossuary gate
+-- chained and padlocked, the old warning carved over it, steps going down into the dark behind,
+-- candles someone still lights, and the red X from the map in the shack painted beside it.
+local BONE, BONE_OLD = "#d9cfb2", "#b8ab88"
+local function ossuaryGate(wput: any, look: Look, inn: number)
+	local W = Sewer.HALF + 0.5
+	local H = Sewer.CROWN + 3.4
+	local DW, DH = 5.2, 7.2 -- the doorway (the tunnel's crown is 10 up: lintel and skulls fit under it)
+	local y0 = (Sewer.CROWN + 1 - 2.4) / 2 - H / 2 -- the end wall's foot
+	local side = (W * 2 - DW) / 2
+	for _, e in { -1, 1 } do
+		wput({ n = "EndWall", s = "Block", w = side, h = H, d = 1, c = look.wall, m = look.wallM, solid = true, wall = true }, e * (DW / 2 + side / 2), y0 + H / 2, 0)
+	end
+	wput({ n = "EndWall", s = "Block", w = DW, h = H - DH - (0 - y0), d = 1, c = look.wall, m = look.wallM, solid = true, wall = true }, 0, (DH + y0 + H) / 2, 0)
+	-- The older stone surround: pale limestone jambs and a lintel standing proud of the brick.
+	local stone = "#8f8571"
+	for _, e in { -1, 1 } do
+		wput({ n = "Jamb", s = "Block", w = 1.4, h = DH + 1.4, d = 1.6, c = stone, m = "Limestone", solid = true }, e * (DW / 2 + 0.7), (DH + 1.4) / 2, 0)
+		-- Bones stacked up each jamb's face, a column of skulls in them.
+		wput({ n = "BoneBank", s = "Block", w = 1.2, h = DH - 0.6, d = 0.5, c = BONE_OLD, m = "Pebble" }, e * (DW / 2 + 0.7), (DH - 0.6) / 2 + 0.3, inn * 0.95)
+		for k = 0, 2 do
+			local sy = 1.3 + k * 2.2
+			wput({ n = "Skull", s = "Egg", w = 0.85, h = 0.9, d = 0.95, c = BONE, m = "SmoothPlastic" }, e * (DW / 2 + 0.7), sy, inn * 1.35)
+			for _, q in { -0.19, 0.19 } do
+				wput({ n = "Eye", s = "Ball", w = 0.24, h = 0.24, d = 0.24, c = "#140f0b", m = "SmoothPlastic" }, e * (DW / 2 + 0.7) + q, sy, inn * 1.75)
+			end
+		end
+	end
+	wput({ n = "Lintel", s = "Block", w = DW + 3.6, h = 1.6, d = 1.8, c = stone, m = "Limestone", solid = true }, 0, DH + 0.8, 0)
+	-- A row of skulls along the lintel's top.
+	for k = 0, 5 do
+		local a = -DW / 2 - 0.9 + k * (DW + 1.8) / 5
+		wput({ n = "Skull", s = "Egg", w = 0.8, h = 0.85, d = 0.9, c = if k % 2 == 0 then BONE else BONE_OLD, m = "SmoothPlastic" }, a, DH + 2.05, inn * 0.3)
+	end
+	-- The warning carved into the lintel's face.
+	wput({ n = "Warning", s = "Block", w = DW + 3.2, h = 1.3, d = 0.1, c = "#a69c86", m = "Limestone", text = "STOP. HERE BEGINS THE KINGDOM OF THE DEAD", textFace = if inn > 0 then "Back" else "Front", tc = "#1e1a15" }, 0, DH + 0.8, inn * 0.93)
+	-- The iron gate: bars, cross bars with rivets, spikes on top, a chain and a big padlock.
+	for k = 0, 6 do
+		wput({ n = "Bar", s = "Block", w = 0.28, h = DH - 0.2, d = 0.28, c = "#24211e", m = "Metal", solid = true }, -DW / 2 + 0.4 + k * (DW - 0.8) / 6, DH / 2, inn * 0.1)
+		wput({ n = "Spike", s = "Wedge", w = 0.25, h = 0.5, d = 0.3, c = "#24211e", m = "Metal" }, -DW / 2 + 0.4 + k * (DW - 0.8) / 6, DH + 0.15 - 0.2, inn * 0.1)
+	end
+	for _, y in { 1.4, 4.3, 7.4 } do
+		wput({ n = "CrossBar", s = "Block", w = DW - 0.2, h = 0.3, d = 0.4, c = "#2c2a28", m = "Metal" }, 0, y, inn * 0.1)
+	end
+	wput({ n = "Chain", s = "Block", w = 1.6, h = 0.2, d = 0.25, c = "#4a4440", m = "Metal", rz = 0.5 }, 0.2, 4.6, inn * 0.4)
+	wput({ n = "Chain", s = "Block", w = 1.6, h = 0.2, d = 0.25, c = "#4a4440", m = "Metal", rz = -0.5 }, -0.2, 4.6, inn * 0.45)
+	wput({ n = "Padlock", s = "Block", w = 0.9, h = 1.1, d = 0.45, c = "#6b5a2c", m = "CorrodedMetal" }, 0, 3.9, inn * 0.55)
+	wput({ n = "Keyhole", s = "Block", w = 0.16, h = 0.4, d = 0.05, c = "#0d0b09", m = "SmoothPlastic" }, 0, 3.8, inn * 0.79)
+	-- Behind it: steps going down into black.
+	for k = 0, 5 do
+		wput({ n = "Step", s = "Block", w = DW, h = 0.6, d = 1.6, c = "#3e3a33", m = "Slate" }, 0, -0.5 - k * 1.1, -inn * (1.2 + k * 1.6))
+	end
+	wput({ n = "Dark", s = "Block", w = DW + 2, h = DH + 8, d = 1, c = "#000000", m = "SmoothPlastic", solid = true, wall = true }, 0, DH / 2 - 3, -inn * 11)
+	for _, e in { -1, 1 } do
+		wput({ n = "DarkSide", s = "Block", w = 1, h = DH + 8, d = 10, c = "#0a0908", m = "Slate", solid = true, wall = true }, e * (DW / 2 + 0.5), DH / 2 - 3, -inn * 6)
+	end
+	wput({ n = "DarkTop", s = "Block", w = DW + 2, h = 1, d = 10, c = "#0a0908", m = "Slate", solid = true, wall = true }, 0, DH + 0.5, -inn * 6)
+	wput({ n = "DarkFloor", s = "Block", w = DW + 2, h = 1, d = 11, c = "#0a0908", m = "Slate", solid = true }, 0, -7.6, -inn * 6)
+	-- An iron candle stand either side (still burning: someone comes here), a soft warm glow.
+	for _, e in { -1, 1 } do
+		local ca = e * (DW / 2 + 2.6)
+		wput({ n = "StandFoot", s = "Cylinder", w = 0.2, h = 1.2, d = 1.2, rz = HALF_PI, c = "#24211e", m = "Metal" }, ca, 0.1, inn * 1.6)
+		wput({ n = "Stand", s = "Block", w = 0.18, h = 4.2, d = 0.18, c = "#24211e", m = "Metal" }, ca, 2.2, inn * 1.6)
+		wput({ n = "StandArm", s = "Block", w = 1.6, h = 0.14, d = 0.14, c = "#24211e", m = "Metal" }, ca, 4.2, inn * 1.6)
+		for _, q in { -0.7, 0, 0.7 } do
+			local ch = if q == 0 then 0.9 else 0.6
+			wput({ n = "Candle", s = "Cylinder", w = ch, h = 0.3, d = 0.3, rz = HALF_PI, c = "#efe4c4", m = "SmoothPlastic" }, ca + q, 4.3 + ch / 2, inn * 1.6)
+			wput({ n = "Flame", s = "Egg", w = 0.2, h = 0.4, d = 0.2, c = "#ffb347", m = "Neon" }, ca + q, 4.3 + ch + 0.22, inn * 1.6)
+		end
+	end
+	wput({ n = "GateGlow", s = "Block", w = 0.2, h = 0.2, d = 0.2, c = "#000000", t = 1, lamp = { colour = "#ffb357", range = 16, brightness = 0.9, flicker = true } }, 0, 6, inn * 2.5)
+	-- The red X from Silas's map, sprayed on the brick beside it.
+	wput({ n = "MapX", s = "Block", w = 1.8, h = 1.8, d = 0.05, c = "#000000", t = 1, text = "X", textFace = if inn > 0 then "Back" else "Front", tc = "#b01818", font = "hand" }, -(W - 1.4), 6.4, inn * 0.53)
+end
+
 -- A cell's pieces (the heart's cells have none: client/Sewer builds the heart as one room).
 function Sewer.cell(i: number, j: number): { Piece }
 	local out: { Piece } = {}
@@ -788,6 +871,9 @@ function Sewer.cell(i: number, j: number): { Piece }
 			tunnel(fput, look, Sewer.CELL / 2 - W, seed + d[1] * 3 + d[2] * 5, pipes, -sign)
 			local face = frame(out, cu + da * W, cv + dl * W, turn)
 			spandrels(face, look, sign * -0.5)
+		elseif Sewer.SEALED[1] == i and Sewer.SEALED[2] == j and Sewer.SEALED[3] == d[1] and Sewer.SEALED[4] == d[2] then
+			local wput = frame(out, cu + da * (W + 0.5), cv + dl * (W + 0.5), turn)
+			ossuaryGate(wput, look, -sign)
 		else
 			local wput = frame(out, cu + da * (W + 0.5), cv + dl * (W + 0.5), turn)
 			wput({ n = "EndWall", s = "Block", w = W * 2, h = Sewer.CROWN + 3.4, d = 1, c = look.wall, m = look.wallM, solid = true, wall = true }, 0, (Sewer.CROWN + 1 - 2.4) / 2, 0)
@@ -803,7 +889,7 @@ function Sewer.cell(i: number, j: number): { Piece }
 	end
 	-- Dead ends that hold nothing get a junk pile and a rat hole.
 	local maze = Sewer.maze()
-	local special = (i == 0 and j == 0)
+	local special = (i == 0 and j == 0) or (i == Sewer.SEALED[1] and j == Sewer.SEALED[2])
 	for _, c in maze.valves do
 		special = special or (c[1] == i and c[2] == j)
 	end

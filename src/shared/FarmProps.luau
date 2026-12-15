@@ -1167,7 +1167,7 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 	local x0, z0 = ix * C, iz * C
 	local function ground(x: number, z: number, clear: number): number?
 		local m = math.max(math.abs(x), math.abs(z))
-		if m < Land.COUNTRY + 120 or m > Land.REACH - 50 or Land.cityDistance(x, z) < 40 or Land.inRock(x, z, 10) then
+		if m < Land.COUNTRY + 120 or m > Land.REACH - 50 or Land.cityDistance(x, z) < 40 or Land.inRock(x, z, 10) or Land.clearing(x, z, clear) then
 			return nil
 		end
 		local s = Land.sample(x, z)
@@ -1195,7 +1195,7 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 	-- downtown, on ground no steeper than steep (rise over run). The ground's height, or nil.
 	local function wild(x: number, z: number, clear: number, steep: number): number?
 		local m = math.max(math.abs(x), math.abs(z))
-		if m < Land.INNER + 70 or m > Land.REACH - 50 or Land.cityDistance(x, z) < 40 or Land.underBridge(x, z) or Land.inRock(x, z, 10) then
+		if m < Land.INNER + 70 or m > Land.REACH - 50 or Land.cityDistance(x, z) < 40 or Land.underBridge(x, z) or Land.inRock(x, z, 10) or Land.clearing(x, z, clear) then
 			return nil
 		end
 		local s = Land.sample(x, z)

@@ -1170,6 +1170,36 @@ function TownView._buildingModel(self: TownView, b: any, turn: number, g: any, c
 		Parent = model,
 	})
 	model.PrimaryPart = hit
+	-- The Inferno theme (shared/Inferno, the Catacombs' prize): embers drift up off the roof (no
+	-- lights: a town of them would cost frames).
+	local theme = cityLook.themeFor(b.tint, cityTheme, def.kind == "decor")
+	if theme and theme.id == "inferno" then
+		local top = part({
+			Name = "Embers",
+			Size = Vector3.new(w * TILE * 0.6, 0.2, h * TILE * 0.6),
+			CFrame = CFrame.new(c + Vector3.new(0, math.max(4, size.Y) - 0.5, 0)),
+			Transparency = 1,
+			CanCollide = false,
+			CanTouch = false,
+			CanQuery = false,
+			Parent = model,
+		})
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		e.Shape = Enum.ParticleEmitterShape.Box
+		e.Rate = 2.5
+		e.Lifetime = NumberRange.new(2, 3.5)
+		e.Speed = NumberRange.new(2, 4)
+		e.SpreadAngle = Vector2.new(20, 20)
+		e.EmissionDirection = Enum.NormalId.Top
+		e.Acceleration = Vector3.new(0.4, 0.6, 0)
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0.1) })
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+		e.Color = ColorSequence.new(Color3.fromHex("#ffcf6a"), Color3.fromHex("#ff4a12"))
+		e.LightEmission = 1
+		e.LightInfluence = 0
+		e.Parent = top
+	end
 	-- A tap works a business, and opens a house's or a decoration's upgrades and colours (store
 	-- tapBuilding), as on the web; a decoration with neither takes no taps.
 	if (def.kind ~= "decor" and def.kind ~= "house") or data.themable(def) then

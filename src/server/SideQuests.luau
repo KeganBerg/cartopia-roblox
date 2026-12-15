@@ -25,6 +25,12 @@ local IceCave = (
 		else (require :: any)("../shared/IceCave")
 ) :: any
 
+local Catacombs = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Catacombs"))
+		else (require :: any)("../shared/Catacombs")
+) :: any
+
 local warn: (...any) -> () = (warn :: any) or print
 
 local SideQuests = {}
@@ -147,6 +153,17 @@ function SideQuests.touch(self: SideQuests, userId: number, x: number, z: number
 		table.insert(made, c)
 	end
 	return made
+end
+
+-- The flags steps can need (Step.needs): the ice cave's vault open (set by client/IceCave's puzzle on
+-- the server), and each Catacombs level done (the next level's quest needs the one before).
+function SideQuests.flags(p: { [string]: number }, iceVault: boolean): { [string]: boolean }
+	return {
+		IceVault = iceVault,
+		Cata1 = (p.cata1 or 0) >= Quests.DONE,
+		Cata2 = (p.cata2 or 0) >= Quests.DONE,
+		Cata3 = (p.cata3 or 0) >= Quests.DONE,
+	}
 end
 
 function SideQuests.text(self: SideQuests, userId: number): string
@@ -289,8 +306,9 @@ function SideQuests.start(pay: Pay)
 				continue
 			end
 			local pos = root.Position
-			-- Only out past the mountains, where every quest is (and at the ice cave in the pass).
-			if math.max(math.abs(pos.X), math.abs(pos.Z)) < 4600 and not IceCave.near(pos.X, pos.Z) then
+			-- Only out past the mountains, where every quest is (and at the ice cave in the pass and
+			-- the Catacombs' shack in the south-east woods).
+			if math.max(math.abs(pos.X), math.abs(pos.Z)) < 4600 and not IceCave.near(pos.X, pos.Z) and not Catacombs.nearShack(pos.X, pos.Z) then
 				continue
 			end
 			local id = player.UserId
@@ -299,7 +317,7 @@ function SideQuests.start(pay: Pay)
 			end
 			-- (touch yields while a finished quest is written and paid: off the Heartbeat.)
 			task.spawn(function()
-				local made = self:touch(id, pos.X, pos.Z, pos.Y, { IceVault = player:GetAttribute("IceVault") == true })
+				local made = self:touch(id, pos.X, pos.Z, pos.Y, SideQuests.flags(self.progress[id] or {}, player:GetAttribute("IceVault") == true))
 				if #made == 0 or not player.Parent then
 					return
 				end
