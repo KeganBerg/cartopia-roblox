@@ -2898,6 +2898,38 @@ ____exports.CARS = {
         skill = "nitro",
         likes = {"glasstower", "club", "haunted"},
         colors = {"#2a0b4a", "#120a1e", "#6a1bb0"}
+    },
+    {
+        id = "bonecrusher",
+        name = "Bonecrusher",
+        body = "hearse",
+        price = 52000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 72,
+        grip = 64,
+        weight = 64,
+        skill = "torque",
+        likes = {"haunted", "cinema", "club"},
+        colors = {"#121014", "#2a1f33", "#3b0f12"}
+    },
+    {
+        id = "hellhound",
+        name = "Hellhound",
+        body = "hellhound",
+        price = 640000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 101,
+        grip = 95,
+        weight = 28,
+        skill = "nitro",
+        likes = {"haunted", "glasstower", "club"},
+        colors = {"#140606", "#2b0a0a", "#0a0a0a"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}
