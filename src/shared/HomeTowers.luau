@@ -334,7 +334,20 @@ function fill(st: any, P: any): { any }
 	end
 	-- What's already there, a walkway wide round it.
 	local W = WALK
-	mark(-21, 21, -21, 21) -- the lift core and the suite, whichever way the floor turns
+	-- The lift core with the way out of the lifts, and the suite behind it (floor frame, turned
+	-- into the row frame).
+	local function fromFloor(a0: number, a1: number, b0: number, b1: number)
+		local x0, x1, y0, y1 = math.huge, -math.huge, math.huge, -math.huge
+		for _, c in { { a0, b0 }, { a1, b0 }, { a0, b1 }, { a1, b1 } } do
+			local u, v = turn(c[1], c[2], -st.turn)
+			x0, x1, y0, y1 = math.min(x0, u), math.max(x1, u), math.min(y0, v), math.max(y1, v)
+		end
+		mark(x0 - W, x1 + W, y0 - W, y1 + W)
+	end
+	local cw = st.coreW / 2
+	fromFloor(-cw - 1, cw + 1, -4.5, 13)
+	local q = HomeTowers.suite(st)
+	fromFloor(q[1] - 0.5, q[2] + 0.5, q[3] - 0.5, q[4])
 	mark(P.bed[1] - W, P.bed[2] + 1.5 + W, P.bed[3] - W, P.bed[4] + 1.5 + W)
 	mark(P.kitchen[1] - W, P.kitchen[2] + W, P.kitchen[3] - W, P.kitchen[4] + 8 + W)
 	mark(P.media[1] - W, P.media[2] + W, P.media[3] - 1 - W, P.media[3] + 2.5)
