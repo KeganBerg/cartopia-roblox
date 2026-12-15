@@ -188,7 +188,7 @@ function Driver.pose(rig: Model, cab: Cabin, carScale: number, lean: number?): {
 		local a = (att(ua, side .. "ElbowRigAttachment") - att(ua, side .. "ShoulderRigAttachment")).Magnitude
 		local b1 = (att(la, side .. "WristRigAttachment") - att(la, side .. "ElbowRigAttachment")).Magnitude
 		local b2 = (att(hand, side .. "GripAttachment") - att(hand, side .. "WristRigAttachment")).Magnitude
-		local elbow, reached = Driver.ik(shoulder, grip, a, b1 + b2, Vector3.new(sx * 0.6, -1, 0))
+		local elbow, reached = Driver.ik(shoulder, grip, a, b1 + b2, Vector3.new(sx * 0.3, -1, -0.3))
 		local fore = (reached - elbow).Unit
 		out[side .. "UpperArm"] = along(shoulder, elbow - shoulder, across, att(ua, side .. "ShoulderRigAttachment"))
 		out[side .. "LowerArm"] = along(elbow, fore, across, att(la, side .. "ElbowRigAttachment"))

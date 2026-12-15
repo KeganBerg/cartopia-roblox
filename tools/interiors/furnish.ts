@@ -46,6 +46,8 @@ export type Cabin = {
   roof: number // how high the roof (or the top of the windshield, on open cars) is over the hips
 }
 export const CABIN: Record<string, Cabin> = {}
+// Cars that draw their own driver (a helmeted pilot under a dome): no avatar is seated in them.
+export const DRAWN_DRIVER = new Set(['sunskate', 'comet'])
 
 const marks = new WeakMap<object, Marks>()
 const marksOf = (k: object) => {
@@ -82,6 +84,15 @@ export function markCabin(k: Kit, seats: SeatAt[], wheel: WheelAt) {
 // Where the car's wheels are (brakes() marks them): axles at z and -z, wheels of radius r.
 export function markAxles(k: Kit, z: number, r: number) {
   marksOf(k).axles.push({ z, r }, { z: -z, r })
+}
+
+// The kit seen through a uniform scale by f about `at` (every piece's place and size).
+function scaled(k: Kit, at: V3, f: number): Kit {
+  return {
+    ...k,
+    add: (part: string, geo: BufferGeometry, p: V3 = [0, 0, 0], r: V3 = [0, 0, 0], sc: V3 = [1, 1, 1]) =>
+      k.add(part, geo, [at[0] + (p[0] - at[0]) * f, at[1] + (p[1] - at[1]) * f, at[2] + (p[2] - at[2]) * f], r, [sc[0] * f, sc[1] * f, sc[2] * f]),
+  } as Kit
 }
 
 function drawSeat(k: Kit, x: number, y: number, z: number, w: number, back: number) {
@@ -406,6 +417,7 @@ export function furnish(k: Kit): Cabin | null {
   }
   // Each seat stands on the floor you see from above, its back no taller than the roof over it
   // allows (headrest and all).
+  const sizeOf = new Map<SeatAt, number>()
   for (const st of m.seats) {
     if (st.own) continue
     if (Number.isNaN(tubFloor) || !front.includes(st)) {
@@ -414,12 +426,17 @@ export function furnish(k: Kit): Cabin | null {
       if (Number.isFinite(d) && fy > st.y - 0.05 && fy < st.y + 0.08) st.y = fy - 0.004
     }
     const room = hit([st.x, st.y + 0.04, st.z - 0.02], [0, 1, 0], 1)
-    if (Number.isFinite(room)) st.back = Math.max(0.05, Math.min(st.back, room - 0.075))
-    drawSeat(k, st.x, st.y, st.z, st.w, st.back)
+    // Under a low roof the seat is drawn smaller (all round), in step with the smaller driver
+    // that fits there (server/Driver), so neither looks out of scale with the other.
+    const f = Number.isFinite(room) ? Math.min(1, Math.max(0.62, room / 0.2)) : 1
+    sizeOf.set(st, f)
+    if (Number.isFinite(room)) st.back = Math.max(0.05, Math.min(st.back, (room - 0.075 * f) / f))
+    drawSeat(f < 1 ? scaled(k, [st.x, st.y, st.z], f) : k, st.x, st.y, st.z, st.w, st.back)
   }
   if (!wheel) return null
   // Where the driver sits (the cushion's top in the seat's middle) and the room over it.
-  const hip: V3 = [driver.x, driver.y + 0.025 + 0.02, driver.z + 0.035]
+  const fs = sizeOf.get(driver) ?? 1
+  const hip: V3 = [driver.x, driver.y + 0.045 * fs, driver.z + 0.035 * fs]
   const head = hit([hip[0], hip[1] + 0.01, hip[2] - 0.02], [0, 1, 0], 1.5)
   const roof = Number.isFinite(head) ? head + 0.01 : 0.6
   // The driver (an avatar sized to that room, server/Driver) reaches the wheel: one too far up
@@ -462,6 +479,29 @@ export function furnish(k: Kit): Cabin | null {
     : tubBack - z0 > 0.04 ? floorSheet(hit, -wallL + 0.008, wallR - 0.008, z0, tubBack, lid, 0.004, 0.035) : null
   const full = !driver.own
   if (sheet && full) k.add('floor', sheet)
+  // A rear bench across the back of a cabin long enough for one (the drawing gave it no rear
+  // seats), with room over it for a passenger's head.
+  if (full && m.seats.every((st) => front.includes(st) || st.own)) {
+    const by = tubbed ? lid : floorY
+    // From the back wall up to the front seats' backs (or the sunk tub's back edge).
+    const avail = Math.min(tubbed ? tubBack : Infinity, driver.z - 0.12) - z0
+    const D = Math.min(0.12, avail - 0.01)
+    const bz = z0 + 0.005 + D / 2
+    const room = hit([0, by + 0.04, bz], [0, 1, 0], 1)
+    const bw = Math.min(wallL, wallR) * 2 - 0.05
+    if (D >= 0.09 && room > 0.15 && bw > 0.25) {
+      const backH = Math.min(0.13, room - 0.07)
+      k.add('dash', rb(bw, 0.024, D, 0.006), [0, by + 0.012, bz])
+      k.add('cabin', rb(bw * 0.96, 0.034, D * 0.93, 0.012, 2), [0, by + 0.04, bz + 0.003])
+      for (const sx of [-1 / 6, 1 / 6]) k.add('dash', box(0.003, 0.002, D * 0.8), [sx * bw, by + 0.0575, bz + 0.003])
+      const backZ = z0 + 0.025
+      k.add('cabin', rb(bw * 0.96, backH, 0.035, 0.012, 2), [0, by + 0.05 + backH / 2, backZ], [-BACK_RAKE, 0, 0])
+      if (room > 0.2) for (const sd of [-1, 1]) {
+        k.add('chrome', cyl(0.0025, 0.0025, 0.03, 6), [sd * bw * 0.3, by + 0.05 + backH + 0.008, backZ - 0.012])
+        k.add('cabin', rb(0.07, 0.035, 0.03, 0.01), [sd * bw * 0.3, by + 0.05 + backH + 0.03, backZ - 0.014], [-BACK_RAKE, 0, 0])
+      }
+    }
+  }
   // Floor mats in each front footwell.
   if (full) for (const s of front) {
     const mz = s.z + 0.16
@@ -577,7 +617,12 @@ export function furnish(k: Kit): Cabin | null {
       ctop = driver.y + 0.06
       const cz0c = driver.z - 0.06
       const cz1c = Math.min(dashZ, z1) - 0.01
-      if (cz1c > cz0c + 0.05) k.add('dash', rb(0.064, ctop - floorY, cz1c - cz0c, 0.01), [0, (ctop + floorY) / 2, (cz0c + cz1c) / 2])
+      if (cz1c > cz0c + 0.05) {
+        k.add('dash', rb(0.064, ctop - floorY, cz1c - cz0c, 0.01), [0, (ctop + floorY) / 2, (cz0c + cz1c) / 2])
+        // Trimmed like the seats along its top, a bright line down each side.
+        k.add('cabin', rb(0.05, 0.006, cz1c - cz0c - 0.02, 0.003), [0, ctop + 0.001, (cz0c + cz1c) / 2])
+        for (const sd of [-1, 1]) k.add('chrome', box(0.002, 0.003, cz1c - cz0c - 0.03), [sd * 0.0325, ctop - 0.012, (cz0c + cz1c) / 2])
+      }
     }
     // Gear lever: a leather boot in a trim ring, the shaft and a round knob.
     k.add('chrome', new TorusGeometry(0.016, 0.0025, 4, 16), [0, ctop + 0.002, gz], [Math.PI / 2, 0, 0])

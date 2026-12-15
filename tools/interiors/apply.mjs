@@ -28,19 +28,19 @@ export function apply(web) {
     if (!s.includes(find)) throw new Error(`interiors: can't find ${JSON.stringify(find)} in CarModel.tsx`)
     s = all ? s.replaceAll(find, to) : s.replace(find, to)
   }
-  swap("import { MODEL_SHAPE } from './carLooks'\n", `import { MODEL_SHAPE } from './carLooks'\n${MARK}\nimport { seat as seatIn, steering as steeringIn, furnish, markCabin, markAxles, CABIN } from './carInterior'\nexport { CABIN }\n`)
+  swap("import { MODEL_SHAPE } from './carLooks'\n", `import { MODEL_SHAPE } from './carLooks'\n${MARK}\nimport { seat as seatIn, steering as steeringIn, furnish, markCabin, markAxles, CABIN, DRAWN_DRIVER } from './carInterior'\nexport { CABIN }\n`)
   swap('export function seat(k: Kit, x: number, y: number, z: number, w: number, back: number) {\n',
     `export function seat(k: Kit, x: number, y: number, z: number, w: number, back: number) {\n  return seatIn(k, x, y, z, w, back)\n}\n${MARK}: the web's own seat, no longer drawn.\nexport function seatWeb(k: Kit, x: number, y: number, z: number, w: number, back: number) {\n`)
   swap('export function steering(k: Kit, x: number, y: number, z: number) {\n',
     `export function steering(k: Kit, x: number, y: number, z: number) {\n  return steeringIn(k, x, y, z)\n}\n${MARK}: the web's own wheel, no longer drawn.\nexport function steeringWeb(k: Kit, x: number, y: number, z: number) {\n`)
   swap("  | 'pink' | 'mint' | 'cream' | 'waffle'\n", "  | 'pink' | 'mint' | 'cream' | 'waffle'\n  | 'floor' | 'helm'\n")
-  swap("  seat: new MeshStandardMaterial({ color: '#3e2723', roughness: 0.7 }),\n", "  seat: new MeshStandardMaterial({ color: '#3e2723', roughness: 0.7 }),\n  floor: new MeshStandardMaterial({ color: '#1d1e21', roughness: 0.95 }),\n  helm: new MeshStandardMaterial({ color: '#26282b', roughness: 0.7, metalness: 0.2 }),\n")
+  swap("  seat: new MeshStandardMaterial({ color: '#3e2723', roughness: 0.7 }),\n", "  seat: new MeshStandardMaterial({ color: '#3e2723', roughness: 0.7 }),\n  floor: new MeshStandardMaterial({ color: '#3a3733', roughness: 0.95 }),\n  helm: new MeshStandardMaterial({ color: '#26282b', roughness: 0.7, metalness: 0.2 }),\n")
   swap("const shared = (['black', 'chrome', 'screen', 'seat', 'wood', 'tail', 'amber', 'dash', 'display', 'pink', 'mint', 'cream', 'waffle'] as const)",
     "const shared = (['black', 'chrome', 'screen', 'seat', 'wood', 'tail', 'amber', 'dash', 'display', 'pink', 'mint', 'cream', 'waffle', 'floor', 'helm'] as const)")
   // Every car's Kit (the lofted ones and the everyday boxy ones) is furnished before it's merged.
   swap('    const out = { parts: k.build(), wheel, zones: [cowl, s.lift + s.body,', '    const out = { parts: furnished(k, model ?? body), wheel, zones: [cowl, s.lift + s.body,')
   swap('  const out = { parts: k.build(), wheel, zones: [cowl, top,', '  const out = { parts: furnished(k, model ?? body), wheel, zones: [cowl, top,')
-  swap('function carGeo(body: Body,', `${MARK}\nfunction furnished(k: Kit, id: string) {\n  const cab = furnish(k as never)\n  if (cab) CABIN[id] = cab\n  return k.build()\n}\n\nfunction carGeo(body: Body,`)
+  swap('function carGeo(body: Body,', `${MARK}\nfunction furnished(k: Kit, id: string) {\n  const cab = furnish(k as never)\n  if (cab && !DRAWN_DRIVER.has(id)) CABIN[id] = cab\n  return k.build()\n}\n\nfunction carGeo(body: Body,`)
   swap('export function brakes(k: Kit, wx: number | ((z: number) => number), wz: number, r: number, w: number, yaw?: (z: number) => number) {\n',
     'export function brakes(k: Kit, wx: number | ((z: number) => number), wz: number, r: number, w: number, yaw?: (z: number) => number) {\n  markAxles(k as never, wz, r)\n')
   // The open cars (roadster, buggy, scout) draw their own bucket seats and wheel: mark them.
