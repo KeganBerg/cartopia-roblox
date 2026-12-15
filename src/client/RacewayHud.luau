@@ -239,7 +239,14 @@ function RacewayHud.layout()
 	end
 	-- (With no cards up, the toasts still start under the centre column and a new town's NEXT GOAL
 	-- hand: at a fixed 120 the first drive's "W A S D to drive" toast sat over the hand's tag.)
-	r:SetAttribute("StackBottom", math.max(top, if stackBottom > 0 then stackBottom + GAP else 0))
+	-- (Toasts run up to their list's full width: under a corner block they'd reach, e.g. the
+	-- top-right keys when they've dropped under the goal tracker on a narrower screen.)
+	local toastsTop = top
+	local toasts = r:FindFirstChild("Toasts")
+	if toasts and toasts:IsA("GuiObject") then
+		toastsTop = clearTop(r, toasts, top, blocks)
+	end
+	r:SetAttribute("StackBottom", math.max(toastsTop, if stackBottom > 0 then stackBottom + GAP else 0))
 end
 
 -- ---------- The lap timer ----------
@@ -463,6 +470,7 @@ function RacewayHud.start()
 		local r = hud and hud:WaitForChild("Root", 60)
 		if r and r:WaitForChild("Center", 60) then
 			RacewayHud.layout()
+			r:GetAttributeChangedSignal("KeysY"):Connect(RacewayHud.layout)
 		end
 	end)
 	task.spawn(function()

@@ -527,6 +527,49 @@ function Hud.start()
 		end
 	end
 
+	-- The keys row keeps clear of the goal tracker: on a narrower screen (a 1280-wide laptop) the
+	-- trophy pill at its left end reached over the tracker's end (Kegan, 2026-12-15). Then the row
+	-- drops to start under the tracker instead.
+	local KEYS_Y, KEYS_GAP = 48, 12
+	local function keysClear()
+		local list = rightRow:FindFirstChildOfClass("UIListLayout")
+		local s = scale.Scale
+		if not list or s <= 0 then
+			return
+		end
+		local rowRight = (rightRow.AbsolutePosition.X + rightRow.AbsoluteSize.X) / s
+		-- (pcall: the preview harness has no laid-out content size until it gives one.)
+		local okSize, content = pcall(function()
+			return list.AbsoluteContentSize
+		end)
+		if not okSize then
+			return
+		end
+		local keysLeft = rowRight - content.X / s
+		local trackerRight = (goalShadow.AbsolutePosition.X + goalShadow.AbsoluteSize.X) / s
+		local trackerBottom = (goalShadow.AbsolutePosition.Y - right.AbsolutePosition.Y + goalShadow.AbsoluteSize.Y) / s
+		local y = KEYS_Y
+		if goalShadow.Visible and center.Visible and keysLeft < trackerRight + KEYS_GAP then
+			y = math.max(KEYS_Y, math.ceil(trackerBottom + KEYS_GAP - 4))
+		end
+		if rightRow.Position.Y.Offset ~= y then
+			rightRow.Position = UDim2.new(1, 0, 0, y)
+			-- (The top-centre stack and toasts start under it now: client/RacewayHud.layout.)
+			root:SetAttribute("KeysY", y)
+		end
+	end
+	for _, g in { goalShadow :: Instance, rightRow, center } do
+		(g :: GuiObject):GetPropertyChangedSignal("AbsoluteSize"):Connect(keysClear)
+		;(g :: GuiObject):GetPropertyChangedSignal("Visible"):Connect(keysClear)
+	end
+	goalShadow:GetPropertyChangedSignal("AbsolutePosition"):Connect(keysClear)
+	local keysList = rightRow:FindFirstChildOfClass("UIListLayout")
+	if keysList then
+		keysList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(keysClear)
+	end
+	task.defer(keysClear)
+	ctx.keysClear = keysClear -- (for previews: tools/emulate/clicks.luau)
+
 	-- ── Bottom: SHOP, CARS, SOCIAL, CHAT, EDIT and RACE; Goals and Collect All on the right ───
 	local bar = Ui.new("Frame", { Name = "BottomBar", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -10), Size = UDim2.fromOffset(5 * 66 + 4 * 8, 80), BackgroundTransparency = 1, Parent = root }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),

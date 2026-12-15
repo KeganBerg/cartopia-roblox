@@ -1338,6 +1338,30 @@ _G.topShots = function(hudArg, playerArg, W, H)
 			hand.Visible = true
 			hand.Parent.Visible = true
 		end
+		-- The keys row clears the tracker (Hud keysClear): give it the laid-out sizes it reads.
+		do
+			local rel = {}
+			Gui.onNode = function(g, n)
+				rel[g] = n
+			end
+			Gui.dump(hudArg.gui, W, H)
+			Gui.onNode = nil
+			for g, n in rel do
+				g.AbsolutePosition = R.Vector2.new(n.abs[1], n.abs[2])
+				g.AbsoluteSize = R.Vector2.new(n.abs[3], n.abs[4])
+			end
+			local keys = hudArg.gui:FindFirstChild("Keys", true)
+			local list = keys:FindFirstChildOfClass("UIListLayout")
+			local w, n = 0, 0
+			for _, k in keys:GetChildren() do
+				if k:IsA("GuiObject") and k.Visible then
+					w += k.AbsoluteSize.X
+					n += 1
+				end
+			end
+			list.AbsoluteContentSize = R.Vector2.new(w + math.max(0, n - 1) * list.Padding.Offset * hudArg.gui.Root.UIScale.Scale, 0)
+			hudArg.ctx.keysClear()
+		end
 		emu.require(client.RacewayHud).layout()
 		hudArg.ctx.toast("🚗 W A S D to drive   hold SHIFT to boost")
 		-- (Its pop-in is run to the end: the harness doesn't step tweens.)
