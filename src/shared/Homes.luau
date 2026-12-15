@@ -101,6 +101,8 @@ local ITEMS: { Item } = {
 	{ id = "dining-chair", name = "Dining Chair", cat = "seats", coins = 250, w = 2, d = 2, tint = true },
 	{ id = "bar-stool", name = "Bar Stool", cat = "seats", coins = 300, w = 2, d = 2, tint = true },
 	{ id = "gaming-chair", name = "Gaming Chair", cat = "seats", coins = 2200, w = 3, d = 3, tint = true },
+	{ id = "cinema-seats", name = "Cinema Recliners", cat = "seats", coins = 11000, w = 10, d = 5, tint = true, home = "villa" },
+	{ id = "throne", name = "Crown Throne", cat = "seats", coins = 12000, w = 5, d = 4, tint = true, home = "crown" },
 	-- Beds
 	{ id = "single-bed", name = "Single Bed", cat = "beds", coins = 800, w = 4, d = 8, tint = true },
 	{ id = "double-bed", name = "Double Bed", cat = "beds", coins = 2000, w = 7, d = 8, tint = true },
@@ -108,6 +110,9 @@ local ITEMS: { Item } = {
 	{ id = "bunk-bed", name = "Bunk Bed", cat = "beds", coins = 2500, w = 4, d = 8, tint = true },
 	{ id = "nightstand", name = "Nightstand", cat = "beds", coins = 350, w = 2, d = 2 },
 	{ id = "wardrobe", name = "Wardrobe", cat = "beds", coins = 1500, w = 5, d = 2 },
+	{ id = "dresser", name = "Dresser", cat = "beds", coins = 1200, w = 5, d = 2 },
+	{ id = "vanity", name = "Dressing Table", cat = "beds", coins = 1500, w = 4, d = 2, home = "market" },
+	{ id = "canopy-bed", name = "Canopy Bed", cat = "beds", coins = 9000, w = 9, d = 10, tint = true, home = "duplex" },
 	-- Tables
 	{ id = "coffee-table", name = "Coffee Table", cat = "tables", coins = 500, w = 4, d = 2 },
 	{ id = "dining-table", name = "Dining Table", cat = "tables", coins = 1400, w = 7, d = 4 },
@@ -115,17 +120,30 @@ local ITEMS: { Item } = {
 	{ id = "side-table", name = "Side Table", cat = "tables", coins = 300, w = 2, d = 2 },
 	{ id = "bookcase", name = "Bookcase", cat = "tables", coins = 1300, w = 5, d = 2 },
 	{ id = "tv-unit", name = "TV and Stand", cat = "tables", coins = 2400, w = 7, d = 2 },
+	{ id = "console-table", name = "Console Table", cat = "tables", coins = 700, w = 5, d = 2 },
+	{ id = "round-table", name = "Round Table", cat = "tables", coins = 1600, w = 5, d = 5 },
+	{ id = "media-wall", name = "Big TV Wall", cat = "tables", coins = 6000, w = 12, d = 2, home = "apartment" },
 	-- Kitchen
 	{ id = "counter", name = "Kitchen Counter", cat = "kitchen", coins = 1600, w = 8, d = 3 },
 	{ id = "fridge", name = "Fridge", cat = "kitchen", coins = 1800, w = 3, d = 3 },
 	{ id = "oven", name = "Oven", cat = "kitchen", coins = 1500, w = 3, d = 3 },
 	{ id = "island", name = "Kitchen Island", cat = "kitchen", coins = 2600, w = 7, d = 4, home = "apartment" },
 	{ id = "coffee-machine", name = "Coffee Bar", cat = "kitchen", coins = 1200, w = 4, d = 2 },
+	{ id = "sink-unit", name = "Sink Unit", cat = "kitchen", coins = 1400, w = 5, d = 3 },
+	{ id = "bar-cart", name = "Bar Cart", cat = "kitchen", coins = 900, w = 3, d = 2 },
+	{ id = "breakfast-bar", name = "Breakfast Bar", cat = "kitchen", coins = 1800, w = 6, d = 3, home = "cafe" },
+	{ id = "wine-fridge", name = "Wine Fridge", cat = "kitchen", coins = 2200, w = 3, d = 3, home = "neon" },
+	{ id = "home-bar", name = "Home Bar", cat = "kitchen", coins = 10000, w = 10, d = 4, home = "penthouse" },
 	-- Lights
 	{ id = "floor-lamp", name = "Floor Lamp", cat = "lights", coins = 400, w = 2, d = 2, tint = true },
 	{ id = "arc-lamp", name = "Arc Lamp", cat = "lights", coins = 900, w = 3, d = 4, home = "cafe" },
 	{ id = "lava-lamp", name = "Lava Lamp", cat = "lights", coins = 600, w = 1, d = 1, tint = true },
 	{ id = "fairy-lights", name = "Fairy Light Tree", cat = "lights", coins = 1000, w = 2, d = 2 },
+	{ id = "lamp-table", name = "Lamp Table", cat = "lights", coins = 600, w = 2, d = 2, tint = true },
+	{ id = "globe-lamp", name = "Globe Lamp", cat = "lights", coins = 500, w = 2, d = 2 },
+	{ id = "paper-lantern", name = "Paper Lantern", cat = "lights", coins = 400, w = 2, d = 2, tint = true, home = "cafe" },
+	{ id = "tripod-lamp", name = "Tripod Lamp", cat = "lights", coins = 800, w = 3, d = 3, home = "market" },
+	{ id = "fireplace", name = "Fireplace", cat = "lights", coins = 5000, w = 7, d = 2, home = "duplex" },
 	-- Decor
 	{ id = "rug", name = "Rug", cat = "decor", coins = 350, w = 8, d = 6, rug = true, tint = true },
 	{ id = "round-rug", name = "Round Rug", cat = "decor", coins = 450, w = 6, d = 6, rug = true, tint = true },
@@ -136,6 +154,11 @@ local ITEMS: { Item } = {
 	{ id = "blinds", name = "Blinds", cat = "decor", coins = 500, w = 6, d = 1 },
 	{ id = "neon-sign", name = "Neon Sign", cat = "decor", gems = 60, w = 5, d = 1, tint = true },
 	{ id = "aquarium", name = "Fish Tank", cat = "decor", gems = 120, w = 6, d = 2, home = "apartment" },
+	{ id = "statue", name = "Marble Statue", cat = "decor", coins = 6000, w = 3, d = 3, home = "penthouse" },
+	{ id = "sculpture", name = "Gold Sculpture", cat = "decor", coins = 8000, w = 3, d = 3, home = "villa" },
+	{ id = "koi-pond", name = "Koi Pond", cat = "decor", coins = 9000, w = 9, d = 7, home = "villa" },
+	{ id = "trophy-wall", name = "Champion Trophy Wall", cat = "decor", coins = 12000, w = 12, d = 2, home = "crown" },
+	{ id = "fountain", name = "Marble Fountain", cat = "decor", coins = 12000, w = 8, d = 8, home = "crown" },
 	-- Fun
 	{ id = "game-console", name = "Gaming Setup", cat = "fun", coins = 6000, w = 6, d = 3 },
 	{ id = "pool-table", name = "Pool Table", cat = "fun", coins = 9000, w = 8, d = 5, home = "duplex" },
@@ -188,6 +211,88 @@ Homes.PAINT = {
 	"#eceff1", "#455a64", "#212121", "#8d6e63", "#5d4037", "#c62828", "#ef6c00",
 	"#fdd835", "#43a047", "#00897b", "#1e88e5", "#3949ab", "#8e24aa", "#ec407a",
 }
+
+-- Room looks (FURNISH > ROOM): the wall paint and the floor of each home, free to change. Entry 1
+-- is the home as built; finer ones open with dearer homes (.home, as items). Saved per home as
+-- looks[tier] = { w = wall, f = floor } (indexes: never reorder, only add at the end).
+export type Look = { name: string, hex: string?, m: string?, home: string? }
+Homes.WALLS = {
+	{ name = "As Built" },
+	{ name = "Chalk", hex = "#f4f1ea" },
+	{ name = "Sand", hex = "#e8dcc4" },
+	{ name = "Sage", hex = "#b8c4a8" },
+	{ name = "Sky", hex = "#bcd4e6" },
+	{ name = "Blush", hex = "#ecc9c4" },
+	{ name = "Butter", hex = "#f3e3a6", home = "cafe" },
+	{ name = "Terracotta", hex = "#c9805f", home = "market" },
+	{ name = "Midnight", hex = "#2b2d42", home = "neon" },
+	{ name = "Forest", hex = "#3f5a45", home = "apartment" },
+	{ name = "Navy", hex = "#24364f", home = "duplex" },
+	{ name = "Oxblood", hex = "#6b2c2c", home = "townhouse" },
+	{ name = "Charcoal", hex = "#3a3d42", home = "penthouse" },
+	{ name = "Gold Leaf", hex = "#c9a227", m = "Foil", home = "villa" },
+	{ name = "Onyx", hex = "#1f1f24", m = "Marble", home = "crown" },
+} :: { Look }
+Homes.FLOORS = {
+	{ name = "As Built" },
+	{ name = "Oak", hex = "#b07d4f", m = "WoodPlanks" },
+	{ name = "Pale Ash", hex = "#d9c3a0", m = "WoodPlanks" },
+	{ name = "Cream Carpet", hex = "#e6dccb", m = "SmoothPlastic" },
+	{ name = "Grey Carpet", hex = "#9ea3a8", m = "SmoothPlastic" },
+	{ name = "Walnut", hex = "#6b4529", m = "WoodPlanks", home = "cafe" },
+	{ name = "Concrete", hex = "#9a9b9c", m = "Concrete", home = "market" },
+	{ name = "Slate", hex = "#4b5258", m = "Slate", home = "neon" },
+	{ name = "White Marble", hex = "#ece9e4", m = "Marble", home = "apartment" },
+	{ name = "Red Oak", hex = "#8a4b32", m = "WoodPlanks", home = "duplex" },
+	{ name = "Stone Tile", hex = "#c8bfae", m = "Slate", home = "townhouse" },
+	{ name = "Black Marble", hex = "#2a2a2e", m = "Marble", home = "penthouse" },
+	{ name = "Green Marble", hex = "#3d5c4e", m = "Marble", home = "villa" },
+	{ name = "Gold Marble", hex = "#e8d9b0", m = "Marble", home = "crown" },
+} :: { Look }
+
+-- Whether a home of this tier may use a wall/floor look ("Needs a ..." if not, else nil).
+function Homes.lookNeeds(look: Look?, tier: string?): string?
+	if not look then
+		return "unknown"
+	end
+	if not look.home then
+		return nil
+	end
+	local need, have = Homes.TIERS[look.home], tier and Homes.TIERS[tier]
+	if need and have and have.order >= need.order then
+		return nil
+	end
+	return if need then `Needs a {need.name}` else "unknown"
+end
+
+-- Pieces a room look repaints (shared/HomeRooms names): walls, and floors.
+local WALL_PIECES = { WallPaint = true, BedroomWall = true, KitchenWall = true }
+local FLOOR_PIECES = { FlatFloor = true, FloorFinish = true }
+-- Repaints list[from..] (one home's pieces) with a look { w, f } (nil / 1: as built).
+function Homes.restyle(list: { any }, look: any, from: number?)
+	if type(look) ~= "table" then
+		return
+	end
+	local wall = Homes.WALLS[look.w or 1]
+	local floor = Homes.FLOORS[look.f or 1]
+	wall = if wall and wall.hex then wall else nil
+	floor = if floor and floor.hex then floor else nil
+	if not wall and not floor then
+		return
+	end
+	for i = from or 1, #list do
+		local p = list[i]
+		if wall and WALL_PIECES[p.n] then
+			p.c = wall.hex
+			if wall.m then
+				p.m = wall.m
+			end
+		elseif floor and FLOOR_PIECES[p.n] then
+			p.c = floor.hex
+			p.m = floor.m
+		end
+	end
+end
 
 -- Every new home's free starter set, where it stands in the flat (x across, z in from the glass).
 Homes.STARTER = {
@@ -284,10 +389,11 @@ export type State = {
 	layouts: { [string]: { Placed } },
 	starter: { [string]: boolean },
 	door: string,
+	looks: { [string]: { w: number, f: number } },
 }
 
 function Homes.new(): State
-	return { tier = nil, owned = {}, rent = nil, pref = {}, items = {}, layouts = {}, starter = {}, door = "friends" }
+	return { tier = nil, owned = {}, rent = nil, pref = {}, items = {}, layouts = {}, starter = {}, door = "friends", looks = {} }
 end
 
 local function num(v: any): number?
@@ -348,6 +454,14 @@ function Homes.load(saved: any): State
 	end
 	if saved.door == "open" or saved.door == "locked" or saved.door == "friends" then
 		s.door = saved.door
+	end
+	if type(saved.looks) == "table" then
+		for tid, l in saved.looks do
+			if Homes.TIERS[tid] and type(l) == "table" then
+				local w, f = math.floor(num(l.w) or 1), math.floor(num(l.f) or 1)
+				s.looks[tid] = { w = if Homes.WALLS[w] then w else 1, f = if Homes.FLOORS[f] then f else 1 }
+			end
+		end
 	end
 	if Homes.TIERS[saved.tier] then
 		s.tier = saved.tier

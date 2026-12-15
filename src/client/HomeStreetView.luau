@@ -174,8 +174,9 @@ local function shell(m: Model, e: any, upper: BasePart)
 end
 
 -- The flat itself, furnished by whoever lives there.
-local function rooms(m: Model, e: any, layout: { any })
+local function rooms(m: Model, e: any, layout: { any }, look: any)
 	local list = HomeRooms.flat({ f = e.f }, e.flat, true)
+	Homes.restyle(list, look)
 	HomeView.furnish(list, e.flat, layout)
 	HomeView.draw(m, list, frameOf(e))
 	-- The door down to the street: E to go out.
@@ -256,7 +257,7 @@ local function build(e: any, r: any): Built?
 	m.Name = `Street {e.id}`
 	local ok, err = pcall(function()
 		shell(m, e, upper)
-		rooms(m, e, r and r.layout or {})
+		rooms(m, e, r and r.layout or {}, r and r.look)
 	end)
 	if not ok then
 		warn("HomeStreetView:", err)
@@ -268,7 +269,7 @@ local function build(e: any, r: any): Built?
 end
 
 local function signature(r: any): string
-	return if r then `{r.userId}:{#r.layout}:{tostring(r.layout)}` else ""
+	return if r then `{r.userId}:{#r.layout}:{tostring(r.layout)}:{r.look and r.look.w or 1},{r.look and r.look.f or 1}` else ""
 end
 
 -- Into a flat (yours, or one whose door is open to you): built now, then you're stood inside.

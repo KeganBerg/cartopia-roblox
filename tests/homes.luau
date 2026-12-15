@@ -239,8 +239,29 @@ return function(test)
 		print("homes budgets", worstShell, worstFull, worstFlat)
 	end)
 
+	test("homes: room looks (walls, floors) saved, gated, repainted", function()
+		for _, list in { Homes.WALLS, Homes.FLOORS } do
+			assert(list[1].hex == nil, "first look is as built")
+			for _, l in list do
+				assert(l.m ~= "Fabric" and l.m ~= "Grass", `{l.name}: no knitted looks in homes`)
+				assert(l.home == nil or Homes.TIERS[l.home], `{l.name} home tier`)
+			end
+		end
+		assert(Homes.lookNeeds(Homes.WALLS[2], "loft") == nil, "plain walls open to all")
+		assert(Homes.lookNeeds(Homes.WALLS[#Homes.WALLS], "penthouse") ~= nil, "crown walls locked in a penthouse")
+		assert(Homes.lookNeeds(Homes.WALLS[#Homes.WALLS], "crown") == nil, "crown walls in a crown suite")
+		local s = Homes.load({ looks = { loft = { w = 3, f = 99 }, nope = { w = 2, f = 2 } } })
+		assert(s.looks.loft and s.looks.loft.w == 3 and s.looks.loft.f == 1, "a bad floor falls back to as built")
+		assert(s.looks.nope == nil, "unknown tier dropped")
+		local list = { { n = "WallPaint", c = "#000000" }, { n = "FlatFloor", c = "#000000", m = "WoodPlanks" }, { n = "Sofa", c = "#000000" } }
+		Homes.restyle(list, { w = 4, f = 9 })
+		assert(list[1].c == Homes.WALLS[4].hex, "walls repainted")
+		assert(list[2].c == Homes.FLOORS[9].hex and list[2].m == Homes.FLOORS[9].m, "floor relaid")
+		assert(list[3].c == "#000000", "furniture left alone")
+	end)
+
 	test("homes: dearer homes take more furniture, prices by area", function()
-		local open = { loft = 0, apartment = 0, penthouse = 0 }
+		local open = { loft = 0, apartment = 0, penthouse = 0, villa = 0, crown = 0 }
 		for _, it in Homes.ITEMS do
 			for id in open do
 				if Homes.itemOpen(it.id, id) then
@@ -253,7 +274,9 @@ return function(test)
 			end
 		end
 		assert(open.loft < open.apartment and open.apartment < open.penthouse, "each tier opens more")
-		assert(open.penthouse == #Homes.ITEMS, "a penthouse takes everything")
+		-- (Each top home has pieces of its own: the Sky Villa and the Crown Suite more again.)
+		assert(open.penthouse < open.villa and open.villa < open.crown, "the top homes open more")
+		assert(open.crown == #Homes.ITEMS, "a crown suite takes everything")
 		for _, p in Homes.STARTER do
 			assert(Homes.itemOpen(p.i, "loft"), `starter {p.i} fits a loft`)
 		end

@@ -93,6 +93,7 @@ function HomesServer.toSave(self: any, userId: number): any
 		layouts = s.layouts,
 		starter = s.starter,
 		door = s.door,
+		looks = s.looks,
 	}
 end
 
@@ -239,6 +240,8 @@ function HomesServer.show(self: any, player: Player)
 	value:SetAttribute("Flat", id)
 	value:SetAttribute("Tier", tier)
 	value:SetAttribute("Door", s.door)
+	local look = s.looks[tier]
+	value:SetAttribute("Look", if look then `{look.w},{look.f}` else nil)
 	value:SetAttribute("Name", player.DisplayName)
 	value.Value = HttpService:JSONEncode(s.layouts[tier] or {})
 	player:SetAttribute("HomeFlat", id)
@@ -320,6 +323,7 @@ function HomesServer.view(self: any, userId: number): any
 		layout = if tier then s.layouts[tier] or {} else {},
 		flat = self.flatOf[userId],
 		door = s.door,
+		look = if tier then s.looks[tier] else nil,
 	}
 end
 
@@ -564,6 +568,22 @@ function HomesServer.handle(self: any, player: Player, op: any, a: any, b: any):
 				table.remove(list, k)
 			end
 		end
+		changed = true
+	elseif op == "look" and (a == "w" or a == "f") and type(b) == "number" then
+		-- The room's walls or floor (free; finer looks open with dearer homes).
+		local tier = Homes.live(s, now)
+		if not tier then
+			return nil, "No home"
+		end
+		local n = math.floor(b)
+		local list = if a == "w" then Homes.WALLS else Homes.FLOORS
+		local needs = Homes.lookNeeds(list[n], tier)
+		if needs then
+			return nil, needs
+		end
+		local l = s.looks[tier] or { w = 1, f = 1 }
+		l[a] = n
+		s.looks[tier] = l
 		changed = true
 	elseif op == "door" and (a == "open" or a == "friends" or a == "locked") then
 		s.door = a

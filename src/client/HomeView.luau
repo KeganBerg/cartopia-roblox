@@ -83,7 +83,7 @@ end
 
 -- ---- Who lives where (HomesLive) ----------------------------------------------------------------
 
-type Resident = { userId: number, flat: string, tier: string, door: string, name: string, layout: { any } }
+type Resident = { userId: number, flat: string, tier: string, door: string, name: string, layout: { any }, look: { w: number, f: number }? }
 local residents: { [string]: Resident } = {} -- by flat id
 local friends: { [number]: boolean } = {}
 
@@ -100,6 +100,10 @@ local function readLive(v: Instance): Resident?
 		door = tostring(v:GetAttribute("Door") or "friends"),
 		name = tostring(v:GetAttribute("Name") or ""),
 		layout = if ok and type(layout) == "table" then layout else {},
+		look = (function()
+			local w, f = string.match(tostring(v:GetAttribute("Look") or ""), "^(%d+),(%d+)$")
+			return if w then { w = tonumber(w) :: number, f = tonumber(f) :: number } else nil
+		end)(),
 	}
 end
 
@@ -285,8 +289,14 @@ local function storeyFull(o: Open, f: any): Model
 	local list = HomeRooms.inside(st)
 	for _, flat in st.flats do
 		local r = residents[flat.id]
+		local from = #list + 1
 		for _, p in HomeRooms.flat(st, flat, r ~= nil or Homes.TOP[flat.tier]) do
 			table.insert(list, p)
+		end
+		if r and Homes.TOP[flat.tier] then
+			Homes.restyle(list, r.look)
+		elseif r then
+			Homes.restyle(list, r.look, from)
 		end
 		if r then
 			furnish(list, flat, r.layout)
@@ -324,6 +334,7 @@ local function flatLit(o: Open, f: any, flat: any): Model
 	end
 	local r = residents[flat.id]
 	if r then
+		Homes.restyle(list, r.look)
 		furnish(list, flat, r.layout)
 	end
 	draw(m, list, frameOf(f))
