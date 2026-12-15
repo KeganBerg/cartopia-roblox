@@ -33,6 +33,64 @@ return function(test)
 		end
 	end)
 
+	test("metroedge: every home design's footprint and walls match its model", function()
+		local served = {}
+		for _, name in MetroEdge.served() do
+			served[name] = true
+		end
+		for kind, list in MetroEdge.DESIGNS do
+			assert(MetroEdge.KINDS[kind], `{kind}: no KINDS entry`)
+			local levels = require(`../src/server/Levels/{kind}`)
+			for _, d in list do
+				local name = d[1]
+				assert(string.match(name, `^{kind}@%d+$`), `{name} isn't a {kind}`)
+				local m = Catalog.MODELS[name] or levels[name]
+				assert(m, `no model {name}`)
+				assert(string.find(name, "@1$") ~= nil or served[name], `{name} not served to the client`)
+				local f = footprint(m)
+				for i = 1, 5 do
+					assert(math.abs(f[i] - d[2][i]) < 0.2, `{name} footprint {i}: {d[2][i]} vs the model's {f[i]}`)
+				end
+				-- Its walls inside its footprint.
+				local c = d[3]
+				assert(c[1] - c[3] / 2 >= f[1] - 0.2 and c[1] + c[3] / 2 <= f[2] + 0.2, `{name} walls wider than it`)
+				assert(c[2] - c[4] / 2 >= f[3] - 0.2 and c[2] + c[4] / 2 <= f[4] + 0.2, `{name} walls deeper than it`)
+				assert(c[5] > 0 and c[5] <= f[5], `{name} walls' top`)
+			end
+		end
+	end)
+
+	test("metroedge: homes vary: designs and paint", function()
+		local names, painted, homes = {}, 0, 0
+		local last = nil
+		for _, l in MetroEdge.lots() do
+			if not l.shop then
+				homes += 1
+				names[l.name] = (names[l.name] or 0) + 1
+				local paint = MetroEdge.paintOf(l.kind, l.seed, l.name)
+				if paint then
+					painted += 1
+					for from, to in paint do
+						assert(string.match(from, "^#%x%x%x%x%x%x$") and string.match(to, "^#%x%x%x%x%x%x$"), `paint {from} -> {to}`)
+					end
+				end
+				-- (Never one design twice in a row: next door, the same side of the street.)
+				if last and last.name == l.name and last.fu == l.fu and last.fv == l.fv then
+					local d = math.sqrt((last.u - l.u) ^ 2 + (last.v - l.v) ^ 2)
+					assert(d > last.along + l.along + 40, `{l.name} twice next door at {l.u},{l.v}`)
+				end
+				last = l
+			end
+		end
+		local kinds = 0
+		for _, n in names do
+			kinds += 1
+			assert(n < homes * 0.12, "one design takes over")
+		end
+		assert(kinds >= 25, `only {kinds} designs in use`)
+		assert(painted > homes * 0.2, `only {painted} of {homes} painted`)
+	end)
+
 	test("metroedge: ground meets the world's edge, the city and the rim", function()
 		for k = 0, 120 do
 			-- Along the world's edge, round the corner the highway leaves by.

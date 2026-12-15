@@ -601,6 +601,22 @@ task.spawn(function()
 			m.Parent = library.Buildings
 		end
 	end
+	-- The suburbs' homes in their upgraded designs (shared/MetroEdge.DESIGNS): only the server has
+	-- those levels' models (server/Levels), so client/CityProps copies them from here.
+	do
+		local suburbs = Instance.new("Folder")
+		suburbs.Name = "Suburbs"
+		suburbs.Parent = library
+		local MetroEdge = require(ReplicatedStorage.Shared:WaitForChild("MetroEdge")) :: any
+		for _, name in MetroEdge.served() do
+			TownView.withLevels((string.match(name, "^(%a+)@") :: string))
+			local m = Builder.build(name)
+			if m then
+				m.Name = name
+				m.Parent = suburbs
+			end
+		end
+	end
 	library:SetAttribute("Ready", true)
 	-- The far land at full detail, so its patches don't crack apart (Builder.sharpenHorizon).
 	Builder.sharpenHorizon(300)

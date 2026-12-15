@@ -50,7 +50,7 @@ local LAMP_NIGHT = "#ffd27a"
 
 -- box: a solid box cars stop at, { x, z, width, depth, top } in the model's frame (the suburbs'
 -- houses and shops, shared/MetroEdge: their meshes aren't solid).
-type Prop = { name: string, x: number, y: number, z: number, yaw: number, seed: number, scale: number, reach: number, box: { number }?, at: Vector3, model: Model?, parts: number? }
+type Prop = { name: string, x: number, y: number, z: number, yaw: number, seed: number, scale: number, reach: number, box: { number }?, paint: { [string]: string }?, at: Vector3, model: Model?, parts: number? }
 
 -- The everyday cars the roads' traffic uses (client/WorldLife's pool).
 local function carPool(): { any }
@@ -106,6 +106,15 @@ local function build(p: Prop, pool: { any }): Model?
 				m:ScaleTo(CAR_SCALE)
 			end
 		end
+	elseif string.match(p.name, "^%a+@%d+$") and not Catalog.MODELS[p.name] then
+		-- A suburb home in an upgraded design: the server's copy (ModelLibrary.Suburbs), once there.
+		local lib = ReplicatedStorage:FindFirstChild("ModelLibrary")
+		local suburbs = lib and lib:FindFirstChild("Suburbs")
+		local copy = suburbs and suburbs:FindFirstChild(p.name)
+		if not copy then
+			return nil
+		end
+		m = copy:Clone() :: Model
 	else
 		if not Builder.complete(p.name) then
 			return nil
@@ -136,8 +145,14 @@ local function build(p: Prop, pool: { any }): Model?
 		return nil
 	end
 	local solid = p.name == "car"
+	local paint = p.paint
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") then
+			-- (A suburb home's own colours: MetroEdge.paintOf.)
+			local to = paint and paint["#" .. string.lower(d.Color:ToHex())]
+			if to then
+				d.Color = Color3.fromHex(to)
+			end
 			d.Anchored = true
 			d.CanTouch = false
 			d.CanCollide = solid
