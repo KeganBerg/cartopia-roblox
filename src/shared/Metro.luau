@@ -123,19 +123,26 @@ end)()
 Metro.EXIT_FROM = HV_FROM + math.ceil((8985 - HV_FROM) / Metro.HIGHWAY_SEG) * Metro.HIGHWAY_SEG
 Metro.GATE_HALF = 16 -- each gate's opening each side of its street's middle line
 Metro.GATES = (function()
+	-- Every street that reaches the city's edge runs on out to the suburbs (Kegan, 2026-12-15: an
+	-- invisible wall stopped him driving out of the city toward them; most streets used to end in
+	-- the city's wall). Not the corner streets (they run along the edge, the corner parks are past
+	-- their ends) nor, in front, the highway's own street.
 	local u0, u1 = Metro.U0 - Metro.EDGE, Metro.U1 + Metro.EDGE
 	local v0, v1 = Metro.V0 - Metro.EDGE, Metro.V1 + Metro.EDGE
-	local sideV = { Metro.V0 + 3 * Metro.STEP, Metro.V0 + 6 * Metro.STEP }
-	local out = {
-		{ -1900, v0, 0, -1 },
-		{ 1900, v0, 0, -1 },
-		{ -1900, v1, 0, 1 },
-		{ 0, v1, 0, 1 },
-		{ 1900, v1, 0, 1 },
-	}
-	for _, v in sideV do
-		table.insert(out, { u0, v, -1, 0 })
-		table.insert(out, { u1, v, 1, 0 })
+	local out = {}
+	for _, u in Metro.U_LINES do
+		if u > Metro.U0 + 1 and u < Metro.U1 - 1 then
+			if math.abs(u) > 1 then
+				table.insert(out, { u, v0, 0, -1 })
+			end
+			table.insert(out, { u, v1, 0, 1 })
+		end
+	end
+	for _, v in Metro.V_LINES do
+		if v > Metro.V0 + 1 and v < Metro.V1 - 1 then
+			table.insert(out, { u0, v, -1, 0 })
+			table.insert(out, { u1, v, 1, 0 })
+		end
 	end
 	return out
 end)()
