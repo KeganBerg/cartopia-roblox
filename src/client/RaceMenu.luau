@@ -15,6 +15,7 @@ local store = require(Game.store) :: any
 local data = require(Game.data) :: any
 local raceCar = require(Game.raceCar) :: any
 local Licence = require(ReplicatedStorage.Shared:WaitForChild("Licence")) :: any
+local LicenceRun = require(script.Parent.LicenceRun) :: any
 local venues = require(Game.scene_venues) :: any
 local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
@@ -1633,10 +1634,22 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 					sel = i
 				end
 			end
+			local found = false
 			for i, ch in list do
 				if ch.open and not ch.cleared then
 					sel = i
+					found = true
 					break
+				end
+			end
+			-- Everything open is cleared, and the next chapter waits only on its racing licence:
+			-- that chapter, with its TAKE TEST card.
+			if not found then
+				for i, ch in list do
+					if not ch.open and ch.starsOpen then
+						sel = i
+						break
+					end
 				end
 			end
 		end
@@ -1670,7 +1683,28 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		if not ch.open then
-			Ui.text({ Text = `🔒 Get ★{ch.starsNeed} in the chapters before to open {ch.name}`, Body = true, TextSize = 18, TextWrapped = true, Size = UDim2.new(1, 0, 0, 80), TextColor3 = Ui.MUTED, Parent = rows })
+			if not ch.starsOpen then
+				Ui.text({ LayoutOrder = 1, Text = `🔒 Get ★{ch.starsNeed} in the chapters before to open {ch.name}`, Body = true, TextSize = 18, TextWrapped = true, Size = UDim2.new(1, 0, 0, if ch.licence and not ch.licence.has then 48 else 80), TextColor3 = Ui.MUTED, Parent = rows })
+			end
+			-- Its racing licence (shared/Licences): a short driving test at the Raceway.
+			local lic = ch.licence
+			if lic and not lic.has then
+				local box = Ui.new("Frame", { Name = "LicenceCard", LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 212), BackgroundColor3 = Ui.WHITE, Parent = rows }, { Ui.corner(16), Ui.stroke(2.5, Color3.fromHex(lic.color):Lerp(Color3.new(0, 0, 0), 0.3)) })
+				LicenceRun.badge(box, lic.n, UDim2.fromOffset(132, 82), UDim2.fromOffset(14, 14), not lic.canTake)
+				Ui.text({ Name = "Need", Text = `{lic.name} needed`, TextSize = 22, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(160, 14), Size = UDim2.new(1, -174, 0, 26), TextColor3 = Ui.INK, Parent = box })
+				Ui.text({ Name = "Where", Text = `🏁 {lic.what} at the Raceway`, Body = true, Weight = "heavy", TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(160, 42), Size = UDim2.new(1, -174, 0, 20), TextColor3 = Ui.MUTED, Parent = box })
+				for k, step in lic.steps do
+					Ui.text({ Name = `Step{k}`, Text = `{k}. {step}`, Body = true, Weight = "heavy", TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(160, 62 + (k - 1) * 20), Size = UDim2.new(1, -174, 0, 20), TextColor3 = Ui.INK, Parent = box })
+				end
+				local bp = { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.new(1, -28, 0, 52), Parent = box }
+				if lic.canTake then
+					Ui.buy(bp, "🏁 TAKE TEST", "green", function()
+						LicenceRun.take(ctx, lic.n)
+					end, 22)
+				else
+					Ui.buy(bp, `🔒 Pass the {lic.before} first`, "grey", nil, 20)
+				end
+			end
 			return
 		end
 		local car = myCar()
