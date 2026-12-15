@@ -46,38 +46,57 @@ function HeadTitles.layout(present: { string }): { [string]: number }
 end
 
 -- Where the head sits on the avatar's root at rest (no animation playing), walking the rig's
--- joints from the head down to the root. nil when the rig can't be followed.
+-- joints from the head down to the root. A joint is a Motor6D (C0/C1) or, on rigs with Roblox's
+-- Avatar Joint Upgrade (every R15 game from Feb 2027, and already in Studio), an
+-- AnimationConstraint (its two attachments). If the joints can't be followed, the head's spot on
+-- the root right now, measured once (a still offset, so the titles can't bob with it either).
+type Joint = { part0: BasePart, part1: BasePart, rest: CFrame }
+
+local function joints(char: Instance): { Joint }
+	local out: { Joint } = {}
+	for _, d in char:GetDescendants() do
+		if d:IsA("Motor6D") then
+			if d.Part0 and d.Part1 then
+				table.insert(out, { part0 = d.Part0, part1 = d.Part1, rest = d.C0 * d.C1:Inverse() })
+			end
+		elseif d:IsA("AnimationConstraint") then
+			local a0, a1 = d.Attachment0, d.Attachment1
+			local p0 = a0 and a0.Parent
+			local p1 = a1 and a1.Parent
+			if a0 and a1 and p0 and p1 and p0:IsA("BasePart") and p1:IsA("BasePart") then
+				table.insert(out, { part0 = p0, part1 = p1, rest = a0.CFrame * a1.CFrame:Inverse() })
+			end
+		end
+	end
+	return out
+end
+
 local function restOnRoot(head: BasePart, root: BasePart): Vector3?
 	local char = head.Parent
 	if not char then
 		return nil
 	end
-	local joints: { Motor6D } = {}
-	for _, d in char:GetDescendants() do
-		if d:IsA("Motor6D") and d.Part0 and d.Part1 then
-			table.insert(joints, d)
-		end
-	end
+	local list = joints(char)
 	local cf = CFrame.identity
 	local part: BasePart = head
 	for _ = 1, 8 do
 		if part == root then
 			return cf.Position
 		end
-		local joint: Motor6D? = nil
-		for _, j in joints do
-			if j.Part1 == part then
+		local joint: Joint? = nil
+		for _, j in list do
+			if j.part1 == part then
 				joint = j
 				break
 			end
 		end
 		if not joint then
-			return nil
+			break
 		end
-		cf = joint.C0 * joint.C1:Inverse() * cf
-		part = joint.Part0 :: BasePart
+		cf = joint.rest * cf
+		part = joint.part0
 	end
-	return nil
+	return root.CFrame:PointToObjectSpace(head.Position)
 end
 
 -- The local player's own title mount while they drive (client/CarDrive): an invisible part that
