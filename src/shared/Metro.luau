@@ -39,6 +39,7 @@ local Facades = shared("Facades")
 local StreetKit = shared("StreetKit")
 local DistrictKit = shared("DistrictKit")
 local Vendors = shared("Vendors")
+local Roadworks = shared("Roadworks")
 local Garage = shared("Garage")
 local RoadLook = shared("RoadLook")
 local Raceway = shared("Raceway")
@@ -1316,7 +1317,8 @@ Metro.BAY_KERB = 1.2 -- the inner and end kerbs' width
 Metro.BAY_SPACE = 28 -- one space's length
 -- A parked car's middle, from the block's middle: halfway between the inner kerb and the road.
 Metro.BAY_CAR = (BRICKS + Metro.BAY_KERB + (Metro.STEP / 2 - KERB)) / 2
-export type Bay = { side: number, a: number, b: number, spaces: { number }, cars: { boolean } }
+-- works: closed for roadworks (shared/Roadworks), no cars in it and none parked there by the city.
+export type Bay = { side: number, a: number, b: number, spaces: { number }, cars: { boolean }, works: boolean? }
 local BAYS: { [number]: { Bay } } = {}
 local function bays(b: Block): { Bay }
 	local key = b.i * 1000 + b.j
@@ -1382,6 +1384,22 @@ local function bays(b: Block): { Bay }
 			table.insert(out, { side = side, a = a, b = z, spaces = spaces, cars = cars })
 		end
 	end
+	-- Now and then one two-space bay in a block is closed for roadworks.
+	if hash(seed, 777) < 0.3 then
+		local two: { Bay } = {}
+		for _, bay in out do
+			if #bay.spaces == 2 then
+				table.insert(two, bay)
+			end
+		end
+		if #two > 0 then
+			local bay = two[1 + math.floor(hash(seed, 778) * #two) % #two]
+			bay.works = true
+			for n in bay.cars do
+				bay.cars[n] = false
+			end
+		end
+	end
 	return out
 end
 Metro.bays = bays
@@ -1398,6 +1416,9 @@ function Metro.emptyBay(u: number, v: number): (number?, number?, number?)
 	end
 	local best, bu, bv, bt = math.huge, nil, nil, nil
 	for _, bay in bays(b) do
+		if bay.works then
+			continue -- (closed for roadworks)
+		end
 		for n, s in bay.spaces do
 			if bay.cars[n] then
 				continue
@@ -1677,6 +1698,18 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 	-- Its bins, benches and street clock (shared/DistrictKit; the mixed blocks keep the game's own
 	-- bin and the plain bench).
 	local kit = DistrictKit.KITS[b.district]
+	-- A bay closed for roadworks (shared/Roadworks): its barriers, trench, digger and workers.
+	for _, bay in bayList do
+		if bay.works then
+			local sd = bay.side
+			local along = (bay.a + bay.b) / 2
+			local r = (BRICKS + Metro.BAY_KERB + half - KERB) / 2
+			local wu = if sd <= 2 then along elseif sd == 3 then -r else r
+			local wv = if sd >= 3 then along elseif sd == 1 then -r else r
+			local turn = if sd == 1 then 0 elseif sd == 2 then math.pi elseif sd == 3 then HALF_PI else -HALF_PI
+			Roadworks.bay(out, wu, wv, turn, bay.b - bay.a, SINK, winter, seed + sd)
+		end
+	end
 	local leaf = if winter then "#e3eaee" else "#4f8a33"
 	local edge = half - SIDEWALK + 4
 	local cart = false
