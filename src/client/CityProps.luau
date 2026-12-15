@@ -19,6 +19,7 @@ local MetroEdge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local Paint = require(Shared.Models:WaitForChild("Paint")) :: any
 local Catalog = require(Shared.Models:WaitForChild("Catalog")) :: any
+local PropHits = require(Shared:WaitForChild("PropHits")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
 local FadeIn = require(script.Parent:WaitForChild("FadeIn"))
 
@@ -42,7 +43,10 @@ local CAR_SCALE = 0.8 -- the size cars are driven at (server/Drive.SCALE)
 -- A street lamp's head after dark: the colour its glass glows (client/WindowLights lights it, as the
 -- city's lanterns, through the dusk). By day it keeps the model's own dim glass.
 local LAMP_NIGHT = "#ffd27a"
-local SOLID = { car = true, ["prop:lamp"] = true, ["prop:hydrant"] = true, ["prop:bikes"] = true, ["prop:news"] = true, ["prop:planter"] = true, ["prop:meter"] = true }
+-- What a player bumps into and a car stops at: a parked car's own parts (client/Crashes shoves it
+-- by them), and for every other kind the plain invisible shapes fitted to it (shared/PropHits),
+-- never its meshes (a mesh collides as its whole box: the lamp's curved pole stood an invisible
+-- wall out over the kerb).
 
 -- box: a solid box cars stop at, { x, z, width, depth, top } in the model's frame (the suburbs'
 -- houses and shops, shared/MetroEdge: their meshes aren't solid).
@@ -131,7 +135,7 @@ local function build(p: Prop, pool: { any }): Model?
 		m:Destroy()
 		return nil
 	end
-	local solid = SOLID[p.name] == true
+	local solid = p.name == "car"
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true
@@ -147,6 +151,29 @@ local function build(p: Prop, pool: { any }): Model?
 		end
 	end
 	m:PivotTo(CFrame.new(p.x, p.y, p.z) * CFrame.Angles(0, p.yaw, 0))
+	local shapes = PropHits.shapes(p.name, p.scale)
+	if shapes then
+		local at = m:GetPivot()
+		for _, h in shapes do
+			local hit = Instance.new("Part")
+			hit.Name = "Hit"
+			hit.Anchored = true
+			hit.Transparency = 1
+			hit.CanCollide = true
+			hit.CanTouch = false
+			hit.CastShadow = false
+			if h.round then
+				-- (A cylinder lies along its X: stood up.)
+				hit.Shape = Enum.PartType.Cylinder
+				hit.Size = Vector3.new(h.size[2], h.size[1], h.size[3])
+				hit.CFrame = at * CFrame.new(h.at[1], h.at[2], h.at[3]) * CFrame.Angles(0, 0, math.pi / 2)
+			else
+				hit.Size = Vector3.new(h.size[1], h.size[2], h.size[3])
+				hit.CFrame = at * CFrame.new(h.at[1], h.at[2], h.at[3])
+			end
+			hit.Parent = m
+		end
+	end
 	if p.name == "car" then
 		-- Hit, it's shoved like any car and stays where it stops (client/Crashes).
 		m:SetAttribute("Parked", true)

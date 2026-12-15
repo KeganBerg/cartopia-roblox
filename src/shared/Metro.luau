@@ -956,7 +956,7 @@ local function alleyMouth(out: { Piece }, a: Alley, end_: number, seed: number, 
 		table.insert(out, { n = "BinBag", s = "Ball", u = bu, y = SINK + 0.4 + 0.8, v = bv, w = 1.7, h = 1.6, d = 1.7, c = "#1d1f22", m = "Plastic", lod = "fine" })
 	end
 	local cu, cv = at(-side * (wall - 0.2), 10)
-	table.insert(out, { n = "Crate", s = "Block", u = cu, y = SINK + 0.4 + 1.1, v = cv, w = 2.2, h = 2.2, d = 2.2, ry = turn + 0.2, c = "#a1774f", m = "WoodPlanks", lod = "fine" })
+	table.insert(out, { n = "Crate", s = "Block", u = cu, y = SINK + 0.4 + 1.1, v = cv, w = 2.2, h = 2.2, d = 2.2, ry = turn + 0.2, c = "#a1774f", m = "WoodPlanks", lod = "fine", solid = true })
 	table.insert(out, { n = "Crate", s = "Block", u = cu, y = SINK + 0.4 + 3.2, v = cv, w = 2, h = 2, d = 2, ry = turn - 0.15, c = "#8d6748", m = "WoodPlanks", lod = "fine" })
 	-- The fire escape, on the side wall of the taller of the two (not a car park).
 	local lot = if a.left.h >= a.right.h then a.left else a.right
@@ -1659,7 +1659,7 @@ function Metro.fixed(season: string?): { Piece }
 				put({ n = "Pillar", s = "Block", y = (my - 2 + -40) / 2, w = 4, h = my - 2 + 40, d = 4, c = "#b0b0b0", m = "Concrete", solid = true }, side * 12, mid)
 			end
 			local side = if k % 8 == 2 then 1 else -1
-			put({ n = "LampPost", s = "Block", y = my + 9, w = 0.8, h = 18, d = 0.8, c = "#37474f", m = "Metal" }, side * (Metro.HIGHWAY_HALF - 1.2), mid)
+			put({ n = "LampPost", s = "Block", y = my + 9, w = 0.8, h = 18, d = 0.8, c = "#37474f", m = "Metal", solid = true }, side * (Metro.HIGHWAY_HALF - 1.2), mid)
 			put({ n = "Lamp", s = "Block", y = my + 18.2, w = 4, h = 0.8, d = 2, c = "#fff3c4", m = "Neon" }, side * (Metro.HIGHWAY_HALF - 3), mid)
 		end
 	end

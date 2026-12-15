@@ -129,8 +129,8 @@ local function disc(parent: Instance, d: number, w: number, cf: CFrame, color: C
 end
 
 -- A post or pipe standing up: a cylinder `d` across and `h` tall.
-local function post(parent: Instance, d: number, h: number, cf: CFrame, color: Color3, material: Enum.Material?): Part
-	return part(parent, Vector3.new(h, d, d), cf * CFrame.Angles(0, 0, math.pi / 2), color, material, false, Enum.PartType.Cylinder)
+local function post(parent: Instance, d: number, h: number, cf: CFrame, color: Color3, material: Enum.Material?, collide: boolean?): Part
+	return part(parent, Vector3.new(h, d, d), cf * CFrame.Angles(0, 0, math.pi / 2), color, material, collide, Enum.PartType.Cylinder)
 end
 
 -- A heading (dx, dz) as a turn about Y: a part's +Z then points that way.
@@ -2991,8 +2991,8 @@ local function fanZone()
 	end
 	for i2, p in poles do
 		add("mid", p.X, p.Z, function(m)
-			post(m, 0.5, 16, CFrame.new(p.X, TOP + 8, p.Z), STEEL_DARK, Enum.Material.Metal)
-			part(m, Vector3.new(1.4, 0.6, 1.4), CFrame.new(p.X, TOP + 0.3, p.Z), CONCRETE, Enum.Material.Concrete)
+			post(m, 0.5, 16, CFrame.new(p.X, TOP + 8, p.Z), STEEL_DARK, Enum.Material.Metal, true)
+			part(m, Vector3.new(1.4, 0.6, 1.4), CFrame.new(p.X, TOP + 0.3, p.Z), CONCRETE, Enum.Material.Concrete, true)
 		end)
 		-- (Strings: across to the pole opposite, and along to the next one on the same side.)
 		local links = {}
@@ -3112,16 +3112,19 @@ local function fanZone()
 							if math.abs(cm:GetScale() - CAR_SCALE) > 1e-3 then
 								cm:ScaleTo(CAR_SCALE)
 							end
+							-- Solid, as the city's kerbside cars are: hit, it's shoved and stays where it
+							-- stops (client/Crashes).
 							for _, dd in cm:GetDescendants() do
 								if dd:IsA("BasePart") then
 									dd.Anchored = true
 									dd.CanTouch = false
-									dd.CanCollide = false
-									dd.CanQuery = false
+									dd.CanCollide = true
+									dd.CanQuery = true
 									dd.CastShadow = false
 								end
 							end
 							cm:PivotTo(CFrame.new(bx, TOP, bz) * CFrame.Angles(0, turn + jitter, 0))
+							cm:SetAttribute("Parked", true)
 							cm.Parent = m
 						end, { def.id })
 					end
@@ -3135,8 +3138,8 @@ local function fanZone()
 				while z < P.z1 - 10 do
 					local lz = z
 					add("mid", lx, lz, function(m)
-						post(m, 0.6, 22, CFrame.new(lx, TOP + 11, lz), STEEL_DARK, Enum.Material.Metal)
-						part(m, Vector3.new(1.6, 1, 1.6), CFrame.new(lx, TOP + 0.5, lz), CONCRETE, Enum.Material.Concrete)
+						post(m, 0.6, 22, CFrame.new(lx, TOP + 11, lz), STEEL_DARK, Enum.Material.Metal, true)
+						part(m, Vector3.new(1.6, 1, 1.6), CFrame.new(lx, TOP + 0.5, lz), CONCRETE, Enum.Material.Concrete, true)
 						for _, e in { -1, 1 } do
 							part(m, Vector3.new(4.4, 0.35, 0.35), CFrame.new(lx + e * 2.2, TOP + 21.6, lz), STEEL_DARK, Enum.Material.Metal)
 							part(m, Vector3.new(2.2, 0.5, 1.2), CFrame.new(lx + e * 4.3, TOP + 21.3, lz), STEEL_DARK, Enum.Material.Metal)
@@ -3150,8 +3153,8 @@ local function fanZone()
 		end
 		-- The park's sign at its lane end.
 		add("mid", cx, P.z0 + 3, function(m)
-			post(m, 0.4, 10, CFrame.new(cx - 5, TOP + 5, P.z0 + 3), STEEL, Enum.Material.Metal)
-			post(m, 0.4, 10, CFrame.new(cx + 5, TOP + 5, P.z0 + 3), STEEL, Enum.Material.Metal)
+			post(m, 0.4, 10, CFrame.new(cx - 5, TOP + 5, P.z0 + 3), STEEL, Enum.Material.Metal, true)
+			post(m, 0.4, 10, CFrame.new(cx + 5, TOP + 5, P.z0 + 3), STEEL, Enum.Material.Metal, true)
 			local sign = part(m, Vector3.new(12, 3.6, 0.3), CFrame.new(cx, TOP + 9, P.z0 + 3), Color3.fromHex("#1565c0"))
 			for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
 				words(sign, `🅿️ FAN PARKING {string.char(64 + pi)}`, WHITE, face, nil, family("LuckiestGuy"), 14, 400)
