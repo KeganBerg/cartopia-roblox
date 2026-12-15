@@ -237,7 +237,9 @@ function RacewayHud.layout()
 	if flashHolder and flashHolder.Parent then
 		setTop(flashHolder, flashY)
 	end
-	r:SetAttribute("StackBottom", if stackBottom > 0 then stackBottom + GAP else nil)
+	-- (With no cards up, the toasts still start under the centre column and a new town's NEXT GOAL
+	-- hand: at a fixed 120 the first drive's "W A S D to drive" toast sat over the hand's tag.)
+	r:SetAttribute("StackBottom", math.max(top, if stackBottom > 0 then stackBottom + GAP else 0))
 end
 
 -- ---------- The lap timer ----------
@@ -453,6 +455,16 @@ end
 RacewayHud._updateGo = updateGo
 
 function RacewayHud.start()
+	-- Lay the stack out once the HUD is up, so StackBottom (where toasts start) follows the centre
+	-- column from the first toast on (layout watches the column from its first run).
+	task.spawn(function()
+		local pg = player:WaitForChild("PlayerGui")
+		local hud = pg:WaitForChild("Cartopia", 120)
+		local r = hud and hud:WaitForChild("Root", 60)
+		if r and r:WaitForChild("Center", 60) then
+			RacewayHud.layout()
+		end
+	end)
 	task.spawn(function()
 		local remotes = ReplicatedStorage:WaitForChild("Cartopia")
 		local r = remotes:WaitForChild("Raceway", 60) :: RemoteEvent?

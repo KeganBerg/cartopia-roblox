@@ -175,6 +175,16 @@ function Hud.start()
 	})
 	-- At most three at once, newest at the bottom: quick collects round the town used to stack a
 	-- tall pile of toasts down the middle of the screen. The same words twice only restart the one.
+	local function toastTop(): number
+		local stackBottom = root:GetAttribute("StackBottom")
+		return if type(stackBottom) == "number" then math.max(120, stackBottom) else 120
+	end
+	-- Toasts already up move with the stack (a NEXT GOAL hand or quest card showing up under them).
+	root:GetAttributeChangedSignal("StackBottom"):Connect(function()
+		if toasts.AnchorPoint.Y == 0 then
+			toasts.Position = UDim2.new(0.5, 0, 0, toastTop())
+		end
+	end)
 	local MAX_TOASTS = 3
 	local toastN = 0
 	local shown: { { frame: Frame, text: string, n: number } } = {}
@@ -199,9 +209,7 @@ function Hud.start()
 		local layout = toasts:FindFirstChildOfClass("UIListLayout")
 		toasts.AnchorPoint = Vector2.new(0.5, if menuOpen then 1 else 0)
 		-- (Below the top-centre stack when cards are up there: client/RacewayHud.layout.)
-		local stackBottom = root:GetAttribute("StackBottom")
-		local topY = if type(stackBottom) == "number" then math.max(120, stackBottom) else 120
-		toasts.Position = if menuOpen then UDim2.new(0.5, 0, 1, -18) else UDim2.new(0.5, 0, 0, topY)
+		toasts.Position = if menuOpen then UDim2.new(0.5, 0, 1, -18) else UDim2.new(0.5, 0, 0, toastTop())
 		if layout then
 			layout.VerticalAlignment = if menuOpen then Enum.VerticalAlignment.Bottom else Enum.VerticalAlignment.Top
 		end
