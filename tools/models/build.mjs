@@ -1136,7 +1136,12 @@ export function convert(data) {
   const stance = {}
   for (const [car, byMod] of Object.entries(data.stanceOf ?? {}))
     for (const [mod, rise] of Object.entries(byMod)) (stance[car] ??= {})[mod] = rise * SCALE
-  return { models: out, scenery, races, looks, meshes, stats, ground, seasonHide, hatSpots, modDrops, wheels, rims, panelDrops, trim, stance, spins, townSizes: data.townSizes ?? {}, turbines: (data.turbines ?? []).map(([x, y, z, yaw, tint]) => [x * SCALE, y * SCALE, z * SCALE, yaw, tint]), city: (data.city ?? []).map(([x, y, z, w, h, d, yaw, c]) => [x * SCALE, y * SCALE, z * SCALE, w * SCALE, h * SCALE, d * SCALE, yaw, c]), textures: [...(data.textures ?? []), ...skinTextures()] }
+  // Where each car's driver sits (tools/interiors), in studs from the car's middle on the ground.
+  const cabins = {}
+  for (const [id, c] of Object.entries(data.cabins ?? {})) {
+    cabins[id] = { hip: c.hip.map((x) => x * SCALE), back: c.back, wheel: c.wheel.map((x) => x * SCALE), tilt: c.tilt, rim: c.rim * SCALE, pedals: c.pedals.map((x) => x * SCALE), roof: c.roof * SCALE }
+  }
+  return { models: out, scenery, races, looks, meshes, stats, ground, seasonHide, hatSpots, cabins, modDrops, wheels, rims, panelDrops, trim, stance, spins, townSizes: data.townSizes ?? {}, turbines: (data.turbines ?? []).map(([x, y, z, yaw, tint]) => [x * SCALE, y * SCALE, z * SCALE, yaw, tint]), city: (data.city ?? []).map(([x, y, z, w, h, d, yaw, c]) => [x * SCALE, y * SCALE, z * SCALE, w * SCALE, h * SCALE, d * SCALE, yaw, c]), textures: [...(data.textures ?? []), ...skinTextures()] }
 }
 
 // The car skins baked by skins.mjs (kept in tools/models/skins/), as textures to upload: each
@@ -1297,6 +1302,9 @@ Catalog.LOOKS = {
     }
     return s
   }
+  cat += '}\n\n-- Where each car\'s driver sits (tools/interiors), in studs from the car\'s middle on the ground: the\n-- seat\'s hip point, the seat back\'s lean, the steering wheel\'s middle, tilt and radius, the pedals,\n-- and the room over the hips up to the roof.\nCatalog.CABINS = {\n'
+  const v3 = (v) => `Vector3.new(${v.map(num).join(', ')})`
+  for (const [id, c] of Object.entries(result.cabins ?? {})) cat += `\t[${str(id)}] = { hip = ${v3(c.hip)}, back = ${num(c.back)}, wheel = ${v3(c.wheel)}, tilt = ${num(c.tilt)}, rim = ${num(c.rim)}, pedals = ${v3(c.pedals)}, roof = ${num(c.roof)} },\n`
   cat += '}\n\n-- Where each car wears a hat ("hat:<id>" models): { x, y, z, qx, qy, qz, qw, scale } from the car\'s\n-- middle on the ground, in studs.\nCatalog.HAT_SPOTS = {\n'
   for (const [id, s] of Object.entries(result.hatSpots ?? {})) cat += `\t[${str(id)}] = { ${s.map(num).join(', ')} },\n`
   const lists = (o) => Object.entries(o).map(([k, v]) => `[${str(k)}] = { ${v.map(num).join(', ')} }`).join(', ')

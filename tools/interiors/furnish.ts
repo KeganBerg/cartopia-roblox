@@ -1,0 +1,606 @@
+// rollcars-style patch (Roblox only, tools/interiors/apply.mjs): every car's cabin, furnished.
+//
+// The web draws a car's inside as a few blocks seen through tinted glass: two seats, a slab of a
+// dash, a ring for a wheel. Close up in Roblox (driving your own car, the camera a few studs
+// off) that read as an empty box, and the cabin floor was the body's own painted top, so a skin
+// ran across it under the glass. This draws a proper inside into every car, whatever drew its
+// body: carpet over the floor, door cards with armrests, handles and speakers, bucket seats with
+// bolsters and headrests on posts, a dash with a gauge binnacle, vents and a centre stack, a
+// steering wheel with spokes and a column, a console with a gear lever, handbrake and cup
+// holders, and pedals in the footwell.
+//
+// It works from where each car's own drawing put its seats and wheel (seat() and steering(),
+// which every car calls) and finds the cabin's floor, sides and dash by casting rays at the
+// car's own paint and glass, so it fits the boxy everyday cars and the lofted exotics alike.
+// Everything goes into the car's existing interior parts ('cabin', 'dash', 'display', 'chrome',
+// 'black', 'tail') plus one new one, 'floor' (carpet), so a car gains one part, not dozens.
+//
+// It also measures where a driver sits (CABIN), so the game can seat the player's avatar in the
+// driver's seat at a size that fits under the roof with its hands on the wheel.
+
+import { BoxGeometry, BufferGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, Raycaster, SphereGeometry, TorusGeometry, Vector3 } from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { roundedBox } from './roundedBox'
+
+type V3 = [number, number, number]
+// The Kit, as far as this file needs it (CarModel's Kit: its parts and add()).
+type Kit = {
+  parts: Map<string, BufferGeometry[]>
+  add(part: string, geo: BufferGeometry, p?: V3, r?: V3, s?: V3): void
+}
+// own: drawn by the car itself (an open car's bucket seats and wheel), so only measured here.
+type SeatAt = { x: number; y: number; z: number; w: number; back: number; own?: boolean }
+type WheelAt = { x: number; y: number; z: number; tilt?: number; rim?: number; own?: boolean }
+type Marks = { seats: SeatAt[]; wheels: WheelAt[]; axles: { z: number; r: number }[] }
+
+// Where a driver sits in each car (model id), in the car's own units (the web's; Roblox's are 10
+// to one): the seat's hip point, the steering wheel's middle and how far the rim reaches, where
+// the pedals are, and the roof over the driver's head. The exporter writes it to the catalogue.
+export type Cabin = {
+  hip: V3 // the middle of the seat cushion's top, where the driver's hips go
+  back: number // the seat back's lean (radians back from upright)
+  wheel: V3 // the steering wheel's middle
+  tilt: number // the wheel's tilt (radians, about x)
+  rim: number // the wheel's radius
+  pedals: V3 // the middle of the pedals' faces
+  roof: number // how high the roof (or the top of the windshield, on open cars) is over the hips
+}
+export const CABIN: Record<string, Cabin> = {}
+
+const marks = new WeakMap<object, Marks>()
+const marksOf = (k: object) => {
+  let m = marks.get(k)
+  if (!m) marks.set(k, (m = { seats: [], wheels: [], axles: [] }))
+  return m
+}
+
+const rb = (w: number, h: number, d: number, r: number, seg = 1) =>
+  roundedBox(w, h, d, seg, Math.max(0.0005, Math.min(r, w / 2 - 0.0005, h / 2 - 0.0005, d / 2 - 0.0005)))
+const box = (w: number, h: number, d: number) => new BoxGeometry(w, h, d)
+const cyl = (rt: number, rb2: number, h: number, seg = 10) => new CylinderGeometry(rt, rb2, h, seg)
+const disc = (r: number, seg = 16) => new CircleGeometry(r, seg)
+
+const WHEEL_R = 0.038
+const BACK_RAKE = 0.18
+
+// A bucket seat: a cushion with raised side bolsters and a stitched middle, a raked back with
+// bolsters, a headrest on two posts, and the rails it slides on. (x, y, z): the floor under the
+// middle of the seat; w its width; back the height of its back.
+export function seat(k: Kit, x: number, y: number, z: number, w: number, back: number) {
+  marksOf(k).seats.push({ x, y, z, w, back })
+}
+
+// For a car that draws its own seats and wheel (the open cars): where they are, so its cabin is
+// finished round them and its driver seated. Seats as seat() takes them (y: the floor under the
+// cushion, which is 0.045 under the hips); the wheel's middle, tilt and radius.
+export function markCabin(k: Kit, seats: SeatAt[], wheel: WheelAt) {
+  const m = marksOf(k)
+  for (const st of seats) m.seats.push({ ...st, own: true })
+  m.wheels.push({ ...wheel, own: true })
+}
+
+// Where the car's wheels are (brakes() marks them): axles at z and -z, wheels of radius r.
+export function markAxles(k: Kit, z: number, r: number) {
+  marksOf(k).axles.push({ z, r }, { z: -z, r })
+}
+
+function drawSeat(k: Kit, x: number, y: number, z: number, w: number, back: number) {
+  const cy = y + 0.025
+  // Rails and the frame under the cushion.
+  for (const sd of [-1, 1]) k.add('black', box(0.008, 0.008, 0.12), [x + sd * w * 0.3, y + 0.004, z + 0.04])
+  k.add('dash', rb(w * 0.86, 0.02, 0.1, 0.006), [x, y + 0.012, z + 0.045])
+  // Cushion: the middle panel a touch lower than the bolsters either side, and a raised front lip.
+  k.add('cabin', rb(w * 0.6, 0.034, 0.104, 0.012, 2), [x, cy, z + 0.045])
+  for (const sd of [-1, 1]) k.add('cabin', rb(w * 0.22, 0.046, 0.11, 0.014, 2), [x + sd * w * 0.39, cy + 0.006, z + 0.045])
+  k.add('cabin', rb(w * 0.6, 0.04, 0.02, 0.009, 2), [x, cy + 0.004, z + 0.094])
+  // Stitch lines across the middle panel.
+  for (const dz of [-0.02, 0.012, 0.044]) k.add('dash', box(w * 0.56, 0.002, 0.003), [x, cy + 0.0175, z + 0.045 + dz])
+  // Back: raked, about its foot at the back of the cushion.
+  const foot: V3 = [x, cy + 0.01, z - 0.008]
+  const rake = -BACK_RAKE
+  const up = (t: number): V3 => [x, foot[1] + Math.cos(BACK_RAKE) * t, foot[2] - Math.sin(BACK_RAKE) * t]
+  const mid = up(back / 2)
+  k.add('cabin', rb(w * 0.62, back, 0.036, 0.012, 2), [x, mid[1], mid[2]], [rake, 0, 0])
+  for (const sd of [-1, 1]) {
+    const b = up(back * 0.44)
+    k.add('cabin', rb(w * 0.2, back * 0.86, 0.05, 0.014, 2), [x + sd * w * 0.4, b[1], b[2] + 0.006], [rake, sd * 0.25, 0])
+  }
+  for (const t of [0.3, 0.55, 0.8]) {
+    const p = up(back * t)
+    k.add('dash', box(w * 0.58, 0.003, 0.002), [x, p[1], p[2] + 0.0185], [rake, 0, 0])
+  }
+  // Headrest on two posts.
+  const hr = up(back + 0.035)
+  for (const sd of [-1, 1]) {
+    const p = up(back + 0.012)
+    k.add('chrome', cyl(0.003, 0.003, 0.03, 6), [x + sd * w * 0.13, p[1], p[2]], [rake, 0, 0])
+  }
+  k.add('cabin', rb(w * 0.5, 0.042, 0.034, 0.014, 2), [x, hr[1], hr[2]], [rake, 0, 0])
+}
+
+// A steering wheel: a padded rim, three spokes, the hub with its badge, and the column with its
+// shroud and stalks running into the dash. (x, y, z): the wheel's middle.
+export function steering(k: Kit, x: number, y: number, z: number) {
+  marksOf(k).wheels.push({ x, y, z })
+}
+
+// The wheel itself, drawn once the dash round it has been measured (its column would get in the way).
+function drawWheel(k: Kit, x: number, y: number, z: number, dashZ?: number) {
+  const tilt = -0.5
+  // Points on the wheel's own plane (u across, v up the face), into the car.
+  const c = Math.cos(tilt), s = Math.sin(tilt)
+  const at = (u: number, v: number, w = 0): V3 => [x + u, y + v * c - w * s, z + v * s + w * c]
+  k.add('helm', new TorusGeometry(WHEEL_R, 0.0075, 8, 28), [x, y, z], [tilt, 0, 0])
+  // Grips: thicker leather at ten and two.
+  for (const sd of [-1, 1]) {
+    const a = Math.PI / 2 - sd * 1.0
+    k.add('helm', new TorusGeometry(WHEEL_R, 0.0092, 6, 6, 0.5), [x, y, z], [tilt, 0, a - 0.25], [1, 1, 1])
+  }
+  // Spokes: left, right and down, meeting at the hub.
+  for (const a of [0, Math.PI, -Math.PI / 2]) {
+    const len = WHEEL_R - 0.012
+    const m = at((Math.cos(a) * len) / 2, (Math.sin(a) * len) / 2 + (a === -Math.PI / 2 ? 0 : -0.004))
+    k.add('helm', rb(a === -Math.PI / 2 ? 0.012 : len, a === -Math.PI / 2 ? len : 0.012, 0.006, 0.003), m, [tilt, 0, 0])
+  }
+  k.add('helm', cyl(0.016, 0.018, 0.014, 14), at(0, -0.002, 0.004), [tilt + Math.PI / 2, 0, 0])
+  k.add('chrome', cyl(0.007, 0.007, 0.003, 12), at(0, -0.002, -0.0045), [tilt + Math.PI / 2, 0, 0])
+  // Column: from the hub forward and down into the dash, with a shroud and two stalks.
+  const col0 = at(0, 0, 0.012)
+  const len = 0.085
+  // The web's column: a cylinder turned 1.0 rad about x, centred 0.04 ahead of the wheel.
+  if (dashZ !== undefined && dashZ > col0[2] + 0.02) {
+    // On into the dash's face, however far ahead it stands.
+    const end: V3 = [x, col0[1] - 0.035, dashZ + 0.01]
+    const dy = end[1] - col0[1], dz = end[2] - col0[2]
+    const l = Math.hypot(dy, dz)
+    k.add('helm', cyl(0.009, 0.011, l, 8), [x, (col0[1] + end[1]) / 2, (col0[2] + end[2]) / 2], [Math.atan2(dz, dy), 0, 0])
+  } else k.add('helm', cyl(0.009, 0.011, len, 8), [x, y - 0.02, z + 0.04], [1.0, 0, 0])
+  k.add('helm', rb(0.034, 0.026, 0.04, 0.008), [x, col0[1] - 0.012, col0[2] + 0.024], [tilt + 0.5, 0, 0])
+  for (const sd of [-1, 1]) k.add('black', rb(0.03, 0.005, 0.005, 0.002), [x + sd * 0.026, col0[1] - 0.008, col0[2] + 0.024], [0, 0, sd * 0.15])
+}
+
+// ---------------------------------------------------------------------------------------------
+
+// The car's shell (paint, glass and dark trim) to cast rays at.
+function shellOf(k: Kit, parts: string[]) {
+  const list: BufferGeometry[] = []
+  for (const p of parts) for (const g of k.parts.get(p) ?? []) {
+    const c = new BufferGeometry()
+    c.setAttribute('position', g.getAttribute('position'))
+    if (g.index) c.setIndex(g.index)
+    list.push(c)
+  }
+  if (!list.length) return null
+  const mesh = new Mesh(mergeGeometries(list)!, new MeshBasicMaterial({ side: DoubleSide }))
+  mesh.updateMatrixWorld(true)
+  return mesh
+}
+
+function caster(mesh: Mesh | null) {
+  const ray = new Raycaster()
+  // Distance to the first surface from p along d (Infinity if none within far).
+  return (p: V3, d: V3, far = 3): number => {
+    if (!mesh) return Infinity
+    ray.set(new Vector3(...p), new Vector3(...d).normalize())
+    ray.far = far
+    const hit = ray.intersectObject(mesh, false)[0]
+    return hit ? hit.distance : Infinity
+  }
+}
+
+// A sheet following the floor: a grid of points cast down onto it, each raised `lift`, kept only
+// where the floor is within `band` of y0 (so it doesn't climb the tunnel or the seat bases).
+function floorSheet(hit: (p: V3, d: V3, far?: number) => number, x0: number, x1: number, z0: number, z1: number, y0: number, lift: number, band: number) {
+  const nx = 10, nz = Math.max(6, Math.round((z1 - z0) / 0.05))
+  const ys: number[][] = []
+  for (let i = 0; i <= nx; i++) {
+    ys.push([])
+    for (let j = 0; j <= nz; j++) {
+      const x = x0 + ((x1 - x0) * i) / nx, z = z0 + ((z1 - z0) * j) / nz
+      const d = hit([x, y0 + 0.06, z], [0, -1, 0], 0.2)
+      const y = y0 + 0.06 - d
+      ys[i].push(Number.isFinite(d) && Math.abs(y - y0) < band ? y + lift : NaN)
+    }
+  }
+  const pos: number[] = []
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    const q = [ys[i][j], ys[i + 1][j], ys[i + 1][j + 1], ys[i][j + 1]]
+    if (q.some((v) => Number.isNaN(v))) continue
+    const X = (a: number) => x0 + ((x1 - x0) * a) / nx, Z = (b: number) => z0 + ((z1 - z0) * b) / nz
+    const A = [X(i), q[0], Z(j)], B = [X(i + 1), q[1], Z(j)], C = [X(i + 1), q[2], Z(j + 1)], D = [X(i), q[3], Z(j + 1)]
+    pos.push(...A, ...C, ...B, ...A, ...D, ...C)
+  }
+  if (!pos.length) return null
+  const g = new BufferGeometry()
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3))
+  g.computeVertexNormals()
+  return g
+}
+
+// A round gauge: dark face, lit ring of marks, a red needle and a chrome bezel, facing -z then
+// turned by r. p: its middle.
+function gauge(k: Kit, p: V3, r: number, rot: V3, needle: number) {
+  k.add('black', disc(r, 18), p, rot)
+  k.add('display', new TorusGeometry(r * 0.78, r * 0.06, 3, 18, Math.PI * 1.5), [p[0], p[1], p[2] - 0.0006], [rot[0], rot[1], -Math.PI * 0.25])
+  k.add('chrome', new TorusGeometry(r, r * 0.09, 4, 18), [p[0], p[1], p[2] - 0.0004], rot)
+  k.add('tail', box(r * 0.07, r * 0.75, 0.0012), [p[0] + Math.sin(needle) * r * 0.35, p[1] + Math.cos(needle) * r * 0.35, p[2] - 0.0012], [rot[0], rot[1], -needle])
+}
+
+// Cuts the hole for the cabin's tub out of a body's top: every upward-facing triangle between
+// heights y0 and y1 loses the part of it inside the box x0..x1, z0..z1 (the parts outside are
+// kept, cut along the box's edges, their normals and texture coordinates carried along).
+type Vert = number[] // the vertex's attributes, laid end to end: position first
+function clip(poly: Vert[], axis: 0 | 2, at: number, keepBelow: boolean): Vert[] {
+  const out: Vert[] = []
+  const inside = (v: Vert) => (keepBelow ? v[axis] <= at : v[axis] >= at)
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length]
+    const ia = inside(a), ib = inside(b)
+    if (ia) out.push(a)
+    if (ia !== ib) {
+      const t = (at - a[axis]) / (b[axis] - a[axis])
+      out.push(a.map((x, k) => x + (b[k] - x) * t))
+    }
+  }
+  return out
+}
+function cutLid(k: Kit, parts: string[], x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, both = false, any = false, minUp = 0.45) {
+  for (const part of parts) {
+    const list = k.parts.get(part)
+    if (!list) continue
+    k.parts.set(part, list.map((g) => {
+      const src = g.index ? g.toNonIndexed() : g
+      const names = Object.keys(src.attributes).sort((p, q) => (p === 'position' ? -1 : q === 'position' ? 1 : 0))
+      const attrs = names.map((n) => src.getAttribute(n))
+      const pos = src.getAttribute('position')
+      const vert = (i: number): Vert => attrs.flatMap((at) => Array.from({ length: at.itemSize }, (_, c) => at.array[i * at.itemSize + c] as number))
+      const tris: Vert[][] = []
+      let changed = false
+      for (let t = 0; t < pos.count; t += 3) {
+        const tri = [vert(t), vert(t + 1), vert(t + 2)]
+        const [a, b, c] = tri
+        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx
+        const up = (both ? Math.abs(ny) : ny) / (Math.hypot(nx, ny, nz) || 1)
+        const lo = Math.min(a[1], b[1], c[1]), hi = Math.max(a[1], b[1], c[1])
+        const minX = Math.min(a[0], b[0], c[0]), maxX = Math.max(a[0], b[0], c[0]), minZ = Math.min(a[2], b[2], c[2]), maxZ = Math.max(a[2], b[2], c[2])
+        if ((!any && up < minUp) || hi < y0 || lo > y1 || maxX <= x0 || minX >= x1 || maxZ <= z0 || minZ >= z1) {
+          tris.push(tri)
+          continue
+        }
+        changed = true
+        // The pieces outside the box: left of it, right of it, and in front and behind between.
+        const mid = clip(clip(tri, 0, x0, false), 0, x1, true)
+        for (const piece of [clip(tri, 0, x0, true), clip(tri, 0, x1, false), clip(mid, 2, z0, true), clip(mid, 2, z1, false)]) {
+          for (let i = 1; i + 1 < piece.length; i++) tris.push([piece[0], piece[i], piece[i + 1]])
+        }
+      }
+      if (!changed) return g
+      const out = new BufferGeometry()
+      let off = 0
+      for (const at of attrs) {
+        const n = at.itemSize
+        const arr: number[] = []
+        for (const tri of tris) for (const v of tri) for (let c = 0; c < n; c++) arr.push(v[off + c])
+        out.setAttribute(names[attrs.indexOf(at)], new Float32BufferAttribute(arr, n))
+        off += n
+      }
+      return out
+    }))
+  }
+}
+
+// An open-topped tub: its floor (bottom box b at y0) and its four walls up to the top box t at y1,
+// all facing in.
+function tub(k: Kit, b: number[], t: number[], y0: number, y1: number) {
+  const [bx0, bx1, bz0, bz1] = b, [tx0, tx1, tz0, tz1] = t
+  const P = [
+    [bx0, y0, bz0], [bx1, y0, bz0], [bx1, y0, bz1], [bx0, y0, bz1],
+    [tx0, y1, tz0], [tx1, y1, tz0], [tx1, y1, tz1], [tx0, y1, tz1],
+  ]
+  const quad = (a: number, b2: number, c: number, d: number) => [...P[a], ...P[b2], ...P[c], ...P[a], ...P[c], ...P[d]]
+  const mk = (pos: number[]) => {
+    const g = new BufferGeometry()
+    g.setAttribute('position', new Float32BufferAttribute(pos, 3))
+    g.computeVertexNormals()
+    return g
+  }
+  k.add('floor', mk(quad(0, 3, 2, 1)))
+  // Sides, front and back (the front, under the dash, in carpet too).
+  k.add('dash', mk([...quad(0, 4, 7, 3), ...quad(1, 2, 6, 5), ...quad(0, 1, 5, 4)]))
+  k.add('floor', mk(quad(3, 7, 6, 2)))
+}
+
+// After a car's own drawing: the rest of its inside, fitted to it. Returns where its driver sits.
+export function furnish(k: Kit): Cabin | null {
+  const m = marks.get(k)
+  if (!m) return null
+  if (!m.seats.length) {
+    for (const w of m.wheels) if (!w.own) drawWheel(k, w.x, w.y, w.z)
+    return null
+  }
+  let hit = caster(shellOf(k, ['paint', 'glass']))
+  let paintHit = caster(shellOf(k, ['paint']))
+  const wheel = m.wheels[0] as WheelAt | undefined
+  // Rays look down from just under the wheel (or the seat backs, in a car without one).
+  const lookFrom = wheel ? wheel.y - 0.005 : Math.max(...m.seats.map((s) => s.y + s.back * 0.6))
+  const frontZ = Math.max(...m.seats.map((s) => s.z))
+  const front = m.seats.filter((s) => Math.abs(s.z - frontZ) < 0.03)
+  const driver = wheel ? front.reduce((a, b) => (Math.abs(b.x - wheel.x) < Math.abs(a.x - wheel.x) ? b : a)) : front[0]
+  // A front row sat far back from its wheel (vans, buses, wagons) slides up to it, so whoever
+  // drives reaches the wheel and pedals.
+  if (wheel && !driver.own && wheel.z - driver.z > 0.17) {
+    const shift = wheel.z - driver.z - 0.14
+    for (const st of front) st.z += shift
+  }
+  // The front of the cabin is sunk into the body: its top over the front seats and footwells is
+  // cut away and a carpeted tub set in, so the front seats sit low behind the doors as in a real
+  // car, with the room over them a driver needs. On a lofted body whose top already ran over
+  // the seats (only their backs showing) the tub goes down to the floor its drawing sat them on.
+  let tubFloor = NaN
+  let lid = NaN
+  let tubBack = NaN
+  let tubRect: number[] | null = null
+  if (wheel && !driver.own) {
+    const dl = paintHit([driver.x, lookFrom, driver.z + 0.05], [0, -1, 0], 0.4)
+    lid = lookFrom - dl
+    if (Number.isFinite(dl)) {
+      const mz = driver.z + 0.05
+      const rect = (y: number, c: typeof hit) => [
+        -Math.min(c([0, y, mz], [-1, 0, 0], 1), 0.6) + 0.012,
+        Math.min(c([0, y, mz], [1, 0, 0], 1), 0.6) - 0.012,
+        mz - Math.min(c([driver.x * 0.5, y, mz], [0, 0, -1], 2), 1.5) + 0.012,
+        mz + Math.min(c([driver.x * 0.5, y, mz], [0, 0, 1], 1.5), 1) - 0.012,
+      ]
+      const t = rect(lid + 0.02, hit)
+      // Only the front row's part of the cabin: rear rows keep their seats up on the body.
+      const rows = m.seats.some((st) => st.z < driver.z - 0.1)
+      if (rows) t[2] = Math.max(t[2], driver.z - 0.1)
+      // Down to the drawing's own floor when it buried the seats; otherwise as deep as the body
+      // allows, at most 0.1 under its top and clear of the underside.
+      const under = paintHit([driver.x, lid - 0.004, mz], [0, -1, 0], 0.6)
+      const bottom = lid - 0.004 - (Number.isFinite(under) ? under : 0.06)
+      let f = lid > driver.y + 0.035 ? driver.y : Math.max(lid - 0.1, bottom + 0.035)
+      // A hollow body (its top over the cabin is glass, the paint under the seats only the
+      // underside): the floor goes where the drawing sat the seats, the tub's walls up to the glass.
+      const hollow = lid < driver.y - 0.02
+      if (hollow) {
+        const dg = hit([driver.x, lookFrom, mz], [0, -1, 0], 0.4)
+        lid = Math.min(driver.y + 0.12, Math.max(driver.y + 0.06, lookFrom - dg))
+        // The floor sinks to just over the underside, for the room a driver needs under the roof.
+        const ub = paintHit([driver.x, driver.y, mz], [0, -1, 0], 0.4)
+        f = Number.isFinite(ub) ? Math.max(driver.y - ub + 0.035, driver.y - 0.1) : driver.y
+        // (The wheel comes down part of the way with the seat, still clear of the driver's knees.)
+        wheel.y = Math.max(f + 0.11, wheel.y - (driver.y - f) * 0.5)
+        const tt = rect(f + 0.03, hit)
+        for (let i = 0; i < 4; i++) t[i] = i % 2 ? Math.min(t[i], tt[i]) : Math.max(t[i], tt[i])
+      }
+      // Never down into a wheel: the tub stops short of each axle whose tyre top is over its floor.
+      for (const ax of m.axles) {
+        const cy = ax.r, cz = ax.z
+        if (2 * cy + 0.012 < f) continue
+        const reach = cy * 1.18 + 0.01
+        if (cz > mz && cz - reach < t[3]) t[3] = Math.max(cz - reach, driver.z + 0.2)
+        if (cz < mz && cz + reach > t[2]) t[2] = Math.min(cz + reach, driver.z - 0.1)
+        if (cz > mz && cz - reach < driver.z + 0.2) f = Math.max(f, 2 * cy + 0.012)
+      }
+      if (f < lid - 0.025 && t[1] - t[0] > 0.2 && t[3] - t[2] > 0.2) {
+        if (!hollow) cutLid(k, ['paint', 'stripe'], t[0], t[1], t[2], t[3], f - 0.02, lid + 0.03, true)
+        // (And anything else of the body's own running through it low down, like a glowing spine.)
+        cutLid(k, ['display', 'dark', 'black'], t[0], t[1], t[2], t[3], f - 0.02, lid - 0.015, true, true)
+        // (A glass house drawn as a closed box sunk into the body has a floor of glass, too.)
+        if (!hollow) cutLid(k, ['glass'], t[0] - 0.01, t[1] + 0.01, t[2] - 0.01, t[3] + 0.01, f - 0.01, lid + 0.03, true)
+        // (In a hollow body only its flat glass floor goes, low over the seats; a raked screen stays.)
+        else cutLid(k, ['glass'], t[0] - 0.01, t[1] + 0.01, t[2] - 0.01, t[3] + 0.01, f - 0.01, f + 0.1, true, false, 0.97)
+        hit = caster(shellOf(k, ['paint', 'glass']))
+        paintHit = caster(shellOf(k, ['paint']))
+        const r = rect(f + 0.012, hit)
+        const b = [Math.max(t[0], r[0]), Math.min(t[1], r[1]), Math.max(t[2], r[2]), Math.min(t[3], r[3])]
+        tub(k, b, t, f, lid + 0.001)
+        tubFloor = f
+        tubBack = t[2]
+        tubRect = t
+        for (const st of front) st.y = f
+      }
+    }
+  }
+  // Each seat stands on the floor you see from above, its back no taller than the roof over it
+  // allows (headrest and all).
+  for (const st of m.seats) {
+    if (st.own) continue
+    if (Number.isNaN(tubFloor) || !front.includes(st)) {
+      const d = paintHit([st.x, lookFrom, st.z + 0.05], [0, -1, 0], 0.4)
+      const fy = lookFrom - d
+      if (Number.isFinite(d) && fy > st.y - 0.05 && fy < st.y + 0.08) st.y = fy - 0.004
+    }
+    const room = hit([st.x, st.y + 0.04, st.z - 0.02], [0, 1, 0], 1)
+    if (Number.isFinite(room)) st.back = Math.max(0.05, Math.min(st.back, room - 0.075))
+    drawSeat(k, st.x, st.y, st.z, st.w, st.back)
+  }
+  if (!wheel) return null
+  // Where the driver sits (the cushion's top in the seat's middle) and the room over it.
+  const hip: V3 = [driver.x, driver.y + 0.025 + 0.02, driver.z + 0.035]
+  const head = hit([hip[0], hip[1] + 0.01, hip[2] - 0.02], [0, 1, 0], 1.5)
+  const roof = Number.isFinite(head) ? head + 0.01 : 0.6
+  // The driver (an avatar sized to that room, server/Driver) reaches the wheel: one too far up
+  // or ahead comes back towards the shoulders on a longer column.
+  const wheelZ0 = wheel.z
+  if (!wheel.own) {
+    const room = Math.min(roof, 0.3)
+    const reach = 0.46 * room * 0.85
+    const sy = hip[1] + 0.58 * room, sz = hip[2] - 0.02
+    const dy = wheel.y - sy, dz = wheel.z - sz
+    const d = Math.hypot(dy, dz)
+    if (d > reach) {
+      wheel.y = Math.max(hip[1] + 0.35 * room, sy + (dy / d) * reach)
+      wheel.z = sz + (dz / d) * reach
+    }
+  }
+  // (Every wheel the drawing asked for is drawn at the end, after the dash is measured.)
+  const wheelsLeft = () => { for (const w of m.wheels) if (!w.own) drawWheel(k, w.x, w.y, w.z, w === wheel && atWheel ? atWheel.face : undefined) }
+  const side = Math.sign(wheel.x) || 1
+  // What's already inside (the car's own dash and console), to stand things on.
+  const inside = caster(shellOf(k, ['dash', 'paint']))
+
+  // Floor: straight down from in front of the driver's seat.
+  const df = paintHit([driver.x, lookFrom, driver.z + 0.12], [0, -1, 0], 0.4)
+  const floorY = Number.isFinite(tubFloor) ? tubFloor : Number.isFinite(df) ? lookFrom - df : driver.y
+  // The cabin's sides and ends, a little above the floor.
+  const tubbed = Number.isFinite(tubFloor)
+  // (Over a sunk floor, measured at the body's top: below it the rays would run off inside the body.)
+  const sy = (tubbed ? lid : floorY) + 0.03
+  const midZ = driver.z + 0.05
+  const wallR = Math.min(hit([0, sy, midZ], [1, 0, 0], 1), 0.6)
+  const wallL = Math.min(hit([0, sy, midZ], [-1, 0, 0], 1), 0.6)
+  const fwd = Math.min(hit([driver.x * 0.5, sy, midZ], [0, 0, 1], 1.5), 1.2)
+  const aft = Math.min(hit([driver.x * 0.5, sy, midZ], [0, 0, -1], 2.5), 2)
+  // The front of the footwell can be far under the dash: keep the carpet to the cabin itself.
+  const z1 = Math.min(midZ + fwd - 0.01, wheel.z + 0.14)
+  const z0 = midZ - aft + 0.01
+  // Carpet over the rest of the floor (behind the tub, under the rear seats).
+  const sheet = !Number.isFinite(tubFloor) ? floorSheet(hit, -wallL + 0.008, wallR - 0.008, z0, z1, floorY, 0.004, 0.035)
+    : tubBack - z0 > 0.04 ? floorSheet(hit, -wallL + 0.008, wallR - 0.008, z0, tubBack, lid, 0.004, 0.035) : null
+  const full = !driver.own
+  if (sheet && full) k.add('floor', sheet)
+  // Floor mats in each front footwell.
+  if (full) for (const s of front) {
+    const mz = s.z + 0.16
+    if (mz + 0.05 > z1) continue
+    const d = hit([s.x, floorY + 0.05, mz], [0, -1, 0], 0.2)
+    if (!Number.isFinite(d)) continue
+    k.add('black', rb(s.w * 0.85, 0.004, 0.1, 0.0015), [s.x, floorY + 0.05 - d + 0.0065, mz])
+  }
+
+  // Door cards: up each side from the floor, with an armrest, a pull handle, a speaker and a
+  // window switch, standing just inside the glass (the lower of the two heights decides how far in).
+  const hDoor = tubbed ? lid - floorY + 0.018 : Math.max(0.04, Math.min(0.085, (driver.back + 0.06) * 0.45))
+  const cz0 = Math.max(z0 + 0.02, driver.z - 0.1), cz1 = Math.min(z1 - 0.02, driver.z + 0.3)
+  const cardLen = cz1 - cz0
+  if (full && cardLen > 0.12) for (const sd of [-1, 1]) {
+    const wallAt = (y: number, z: number) => Math.min(hit([0, y, z], [sd, 0, 0], 1), 0.6)
+    let inner = tubRect ? (sd > 0 ? tubRect[1] : -tubRect[0]) + 0.003 : Infinity
+    if (!tubRect) for (const y of tubbed ? [sy] : [sy, floorY + hDoor]) for (const z of [cz0 + 0.02, (cz0 + cz1) / 2, cz1 - 0.02]) inner = Math.min(inner, wallAt(y, z))
+    if (!Number.isFinite(inner) || inner < 0.15) continue
+    const x = sd * (inner - 0.009)
+    const cz = (cz0 + cz1) / 2
+    k.add('dash', rb(0.012, hDoor, cardLen, 0.004), [x, floorY + hDoor / 2, cz])
+    // An upholstered insert in the seats' colour, and the armrest along it.
+    k.add('cabin', rb(0.006, hDoor * 0.42, cardLen * 0.62, 0.0025), [x - sd * 0.0075, floorY + hDoor * 0.62, cz - cardLen * 0.08])
+    k.add('cabin', rb(0.022, 0.012, cardLen * 0.42, 0.005), [x - sd * 0.016, floorY + hDoor * 0.48, cz - cardLen * 0.02])
+    k.add('chrome', rb(0.004, 0.01, 0.03, 0.0018), [x - sd * 0.0075, floorY + hDoor * 0.78, cz + cardLen * 0.27])
+    k.add('black', rb(0.004, 0.008, 0.018, 0.002), [x - sd * 0.02, floorY + hDoor * 0.48 + 0.0065, cz + cardLen * 0.08])
+    // Speaker low down at the front.
+    const sp: V3 = [x - sd * 0.0065, floorY + Math.min(0.022, hDoor * 0.3), cz + cardLen * 0.33]
+    k.add('black', disc(Math.min(0.016, hDoor * 0.22), 14), sp, [0, (sd * -Math.PI) / 2, 0])
+    k.add('chrome', new TorusGeometry(Math.min(0.016, hDoor * 0.22), 0.0016, 3, 14), [sp[0] - sd * 0.0004, sp[1], sp[2]], [0, (sd * -Math.PI) / 2, 0])
+  }
+
+  // Dash: the car's own dash (its top and the face toward the driver), found by casting forward
+  // at falling heights until a ray meets it, in front of the wheel and across the middle.
+  const dashOnly = caster(shellOf(k, ['dash']))
+  const scan = (x: number, z0: number) => {
+    for (let y = wheel.y + 0.04; y > floorY + 0.04; y -= 0.005) {
+      const d = dashOnly([x, y, z0], [0, 0, 1], 0.35)
+      if (Number.isFinite(d)) {
+        const lower = dashOnly([x, y - 0.025, z0], [0, 0, 1], 0.35)
+        return { top: y, face: z0 + Math.min(d, Number.isFinite(lower) ? lower : d) }
+      }
+    }
+    return null
+  }
+  const atWheel = scan(wheel.x, Math.max(wheel.z, wheelZ0) + 0.012)
+  const dashZ = atWheel ? atWheel.face : wheel.z + 0.07
+  // Gauge binnacle: a hooded pod standing on the dash behind the wheel, two dials and a screen
+  // facing the driver over the rim.
+  if (full && atWheel) {
+    const by = Math.max(atWheel.top + 0.018, wheel.y + 0.012)
+    const bz = atWheel.face + 0.01
+    // Room for it under the screen and body, measured up from the wheel (never from inside the body).
+    const roomUp = hit([wheel.x, wheel.y, bz], [0, 1, 0], 0.4) - (by - wheel.y)
+    if (roomUp > 0.035) {
+      const h = by + 0.022 - atWheel.top
+      k.add('dash', rb(0.11, h, 0.04, 0.008), [wheel.x, atWheel.top + h / 2 - 0.004, bz + 0.012])
+      k.add('dash', rb(0.12, 0.007, 0.05, 0.003), [wheel.x, by + 0.022, bz + 0.004], [0.12, 0, 0])
+      k.add('black', box(0.1, 0.034, 0.002), [wheel.x, by, bz - 0.0085])
+      for (const [dx, nd] of [[-0.026, 0.9], [0.026, -0.4]] as const) gauge(k, [wheel.x + dx, by, bz - 0.0098], 0.0145, [0, Math.PI, 0], nd)
+      k.add('display', box(0.014, 0.018, 0.001), [wheel.x, by, bz - 0.0098])
+    }
+  }
+  // Centre stack on the dash's face: a screen over a row of climate knobs, a vent either side.
+  const mid = full ? scan(0, driver.z + 0.1) : null
+  if (mid) {
+    const fz = mid.face - 0.002
+    const sy2 = mid.top - 0.032
+    k.add('dash', rb(0.1, 0.07, 0.02, 0.006), [0, sy2, fz + 0.006])
+    k.add('black', box(0.07, 0.036, 0.002), [0, sy2 + 0.01, fz - 0.0045])
+    k.add('display', box(0.064, 0.031, 0.001), [0, sy2 + 0.01, fz - 0.006])
+    for (const dx of [-0.024, 0, 0.024]) k.add('chrome', cyl(0.0065, 0.0065, 0.006, 12), [dx, sy2 - 0.023, fz - 0.005], [Math.PI / 2, 0, 0])
+    for (const sd of [-1, 1]) {
+      k.add('chrome', rb(0.026, 0.014, 0.004, 0.002), [sd * 0.068, mid.top - 0.016, mid.face - 0.002])
+      k.add('black', box(0.022, 0.01, 0.002), [sd * 0.068, mid.top - 0.016, mid.face - 0.0045])
+      for (const dy of [-0.003, 0.0, 0.003]) k.add('dash', box(0.02, 0.0012, 0.002), [sd * 0.068, mid.top - 0.016 + dy, mid.face - 0.0058])
+    }
+    // Round vents at each end of the dash, out past each front seat.
+    for (const st of front) {
+      const vx = st.x + Math.sign(st.x || 1) * st.w * 0.42
+      const at = scan(vx, driver.z + 0.1)
+      if (!at) continue
+      const vy = at.top - 0.018, vz = at.face - 0.002
+      k.add('chrome', cyl(0.012, 0.012, 0.004, 14), [vx, vy, vz], [Math.PI / 2, 0, 0])
+      k.add('black', cyl(0.0095, 0.0095, 0.004, 14), [vx, vy, vz - 0.0015], [Math.PI / 2, 0, 0])
+      for (const dy of [-0.004, 0, 0.004]) k.add('dash', box(0.017, 0.0012, 0.002), [vx, vy + dy, vz - 0.0036])
+    }
+  }
+
+  // Pedals: clutch, brake and throttle hanging in the driver's footwell under the dash.
+  const pz = Math.min(z1 - 0.025, wheel.z + 0.1)
+  const pd = hit([wheel.x, floorY + 0.06, pz], [0, -1, 0], 0.2)
+  const pFloor = Number.isFinite(pd) ? floorY + 0.06 - pd : floorY
+  const pedalY = pFloor + 0.035
+  for (const [dx, wide] of [[-side * 0.033, 0.018], [0, 0.022], [side * 0.032, 0.013]] as const) {
+    const px = wheel.x + dx
+    const tall = dx === side * 0.032 ? 0.036 : 0.024
+    k.add('black', rb(wide, tall, 0.005, 0.002), [px, pedalY, pz], [-0.55, 0, 0])
+    k.add('chrome', box(wide * 0.8, tall * 0.8, 0.0015), [px, pedalY, pz - 0.0028], [-0.55, 0, 0])
+    if (dx !== side * 0.032) k.add('dash', box(0.005, 0.045, 0.005), [px, pedalY + 0.03, pz + 0.018], [0.4, 0, 0])
+  }
+  // A foot rest left of the clutch.
+  k.add('black', rb(0.018, 0.04, 0.004, 0.002), [wheel.x - side * 0.068, pFloor + 0.025, pz + 0.01], [-0.7, 0, 0])
+
+  // Console between the front seats: one of the car's own, or a new one up to the dash.
+  if (front.length >= 2 || Math.abs(driver.x) > 0.08) {
+    const gz = driver.z + 0.11
+    const top0 = driver.y + 0.2
+    const dc = inside([0, top0, gz], [0, -1, 0], 0.3)
+    let ctop = Number.isFinite(dc) ? top0 - dc : NaN
+    if (!(ctop > floorY + 0.02 && ctop < driver.y + 0.11)) {
+      ctop = driver.y + 0.06
+      const cz0c = driver.z - 0.06
+      const cz1c = Math.min(dashZ, z1) - 0.01
+      if (cz1c > cz0c + 0.05) k.add('dash', rb(0.064, ctop - floorY, cz1c - cz0c, 0.01), [0, (ctop + floorY) / 2, (cz0c + cz1c) / 2])
+    }
+    // Gear lever: a leather boot in a trim ring, the shaft and a round knob.
+    k.add('chrome', new TorusGeometry(0.016, 0.0025, 4, 16), [0, ctop + 0.002, gz], [Math.PI / 2, 0, 0])
+    k.add('cabin', new ConeGeometry(0.016, 0.024, 10), [0, ctop + 0.013, gz])
+    k.add('chrome', cyl(0.0035, 0.0035, 0.032, 6), [0, ctop + 0.038, gz - 0.004], [-0.15, 0, 0])
+    k.add('black', new SphereGeometry(0.01, 10, 8), [0, ctop + 0.056, gz - 0.007])
+    k.add('chrome', disc(0.006, 10), [0, ctop + 0.0661, gz - 0.007], [-Math.PI / 2, 0, 0])
+    // Handbrake behind it, cup holders beside, and a padded armrest lid at the back.
+    k.add('dash', rb(0.012, 0.012, 0.07, 0.005), [0, ctop + 0.012, gz - 0.07], [0.22, 0, 0])
+    k.add('chrome', box(0.006, 0.004, 0.006), [0, ctop + 0.024, gz - 0.1])
+    for (const sd of [-1, 1]) k.add('black', disc(0.0085, 12), [sd * 0.017, ctop + 0.0015, gz - 0.03], [-Math.PI / 2, 0, 0])
+    k.add('cabin', rb(0.06, 0.018, 0.08, 0.007), [0, ctop + 0.014, driver.z - 0.04])
+  }
+
+  wheelsLeft()
+  const cab: Cabin = {
+    hip,
+    back: BACK_RAKE,
+    wheel: [wheel.x, wheel.y, wheel.z],
+    tilt: wheel.tilt ?? -0.5,
+    rim: wheel.rim ?? WHEEL_R,
+    pedals: [wheel.x, pedalY, pz],
+    roof,
+  }
+  return cab
+}

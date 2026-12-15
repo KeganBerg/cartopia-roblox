@@ -7,6 +7,8 @@
 --
 -- Car models face +Z (the web's yaw convention); an avatar faces -Z, so the car is turned round.
 
+local Driver = require(script.Parent.Driver)
+
 local Drive = {}
 
 Drive.SPEED = 70 -- studs a second until the driver's own client/CarDrive takes the wheel (shared/CarFeel.TOP)
@@ -94,6 +96,13 @@ function Drive.set(player: Player, model: Model | false | nil)
 	end
 	car.Parent = character
 	hide(character, true)
+	-- A copy of the avatar takes the driver's seat once its look has loaded (server/Driver).
+	task.spawn(function()
+		local ok, err = pcall(Driver.seat, character, car, Drive.SCALE)
+		if not ok then
+			warn("Driver.seat:", err)
+		end
+	end)
 	humanoid.WalkSpeed = Drive.SPEED
 	humanoid.UseJumpPower = true
 	humanoid.JumpPower = 0
