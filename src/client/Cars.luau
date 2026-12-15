@@ -13,6 +13,7 @@ local UserInputService = game:GetService("UserInputService")
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
 local data = require(Game.data) :: any
+local Licence = require(ReplicatedStorage.Shared:WaitForChild("Licence")) :: any
 local raceCar = require(Game.raceCar) :: any
 local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
@@ -766,7 +767,7 @@ function Cars.open(ctx: any, tab: any): Instance
 		for _, u in s.showcase or {} do
 			busy[u] = busy[u] or { kind = "star" }
 		end
-		local racingNow = raceCar.raceCarOf(s.cars, s.raceCar)
+		local racingNow = Licence.raceCarOf(data, raceCar, s.cars, s.raceCar, s.level)
 		if racingNow then
 			busy[racingNow.uid] = { kind = "flag" }
 		end
@@ -922,7 +923,7 @@ function Cars.open(ctx: any, tab: any): Instance
 		local pad = Ui.new("Frame", { Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -24, 1, -24), BackgroundTransparency = 1, ZIndex = 3, Parent = detail })
 		Ui.text({ Text = car.d.name, TextSize = 28, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -116, 0, 32), ZIndex = 3, Parent = pad })
 		traits(pad, car.d, 40, false)
-		local racing = raceCar.raceCarOf(s.cars, s.raceCar)
+		local racing = Licence.raceCarOf(data, raceCar, s.cars, s.raceCar, s.level)
 		local isRace = racing ~= nil and racing.uid == car.c.uid
 		local onShow = table.find(s.showcase or {}, car.c.uid) ~= nil
 		-- Race with it / show it off: a flag and a star beside the name, lit up (green, gold) when
@@ -935,7 +936,15 @@ function Cars.open(ctx: any, tab: any): Instance
 			end
 			Ui.text({ Name = "Word", Text = word, TextSize = 12, TextColor3 = if lit then Ui.WHITE else LINE, Stroke = if lit then 1.5 else nil, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -3), Size = UDim2.new(1, 0, 0, 14), ZIndex = 4, Parent = face })
 		end
-		local _, raceFace = Kit.button({ Name = "Race", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -58, 0, 0), Size = UDim2.fromOffset(52, 46), Parent = pad }, if isRace then "green" else "white", { { kind = "flag" } }, function()
+		-- A car above their level races once they reach its Showroom level (shared/Licence): a navy
+		-- lock over the level instead of the flag over RACE. Driving it is never locked.
+		local raceNeed = if Licence.ok(data, car.c.model, s.level) then nil else Licence.need(data, car.c.model)
+		local raceProps = { Name = "Race", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -58, 0, 0), Size = UDim2.fromOffset(52, 46), Parent = pad }
+		local _, raceFace = Kit.button(raceProps, if raceNeed then "navy" elseif isRace then "green" else "white", { { kind = if raceNeed then "lock" else "flag" } }, function()
+			if raceNeed then
+				ctx.toast(`Race the {car.d.name} from level {raceNeed}. You can drive it any time!`)
+				return
+			end
 			if isRace then
 				ctx.toast(`{car.d.name} is already your race car`)
 				return
@@ -945,8 +954,8 @@ function Cars.open(ctx: any, tab: any): Instance
 			render()
 		end, 18)
 		raceFace.ZIndex = 3
-		wordUnder(raceFace, "RACE", isRace)
-		TapTip.hold(raceFace, if isRace then "Your race car" else "Race with this car")
+		wordUnder(raceFace, if raceNeed then `LV {raceNeed}` else "RACE", isRace or raceNeed ~= nil)
+		TapTip.hold(raceFace, if raceNeed then `Races from level {raceNeed}` elseif isRace then "Your race car" else "Race with this car")
 		local _, showFace = Kit.button({ Name = "Show", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(52, 46), Parent = pad }, if onShow then "gold" else "white", { { kind = "star" } }, function()
 			Remote.act("toggleShowcase", car.c.uid)
 			ctx.toast(if onShow then `{car.d.name} is off show` else `{car.d.name} is on show in your town`)
@@ -1342,7 +1351,7 @@ function Cars.open(ctx: any, tab: any): Instance
 			CrateDepot.draw(content, ctx)
 		elseif current == "cards" then
 			-- Your race car turns on the stage; its card is picked on the right.
-			local car = raceCar.raceCarOf(s.cars, s.raceCar)
+			local car = Licence.raceCarOf(data, raceCar, s.cars, s.raceCar, s.level)
 			if car then
 				local d = data.carDef(car.model)
 				stage(car.model, Paint.jobOf(car), data.performance(d, car.upgrades, car.mods), nil, car.hat)

@@ -256,7 +256,7 @@ return function(test)
 		end)
 		-- The starter car sits under Chapter 1's ladder: no change.
 		assert(before.pi <= data.campaignRivalPi(data.CAMPAIGN[1], 0), `starter rival {before.pi}`)
-		-- Swap the race car for a Mythic (PI 90).
+		-- Swap the race car for a Mythic (PI 90), at a level that may race it (shared/Licence).
 		towns:_with(1, function()
 			local s = store.useGame.getState()
 			local cars = table.clone(s.cars)
@@ -265,7 +265,7 @@ return function(test)
 			car.upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 }
 			car.mods = {}
 			cars[1] = car
-			store.useGame.setState({ cars = cars, raceCar = car.uid })
+			store.useGame.setState({ cars = cars, raceCar = car.uid, level = math.max(s.level or 1, data.carDef("raiden").unlockLevel) })
 		end)
 		local myPi = towns:_with(1, function(s)
 			local _, pi = races:_car(s)
@@ -285,6 +285,27 @@ return function(test)
 		local started, why = races:start(1, "campaign", { chapter = 0, race = 0 })
 		assert(started, `start: {why}`)
 		assert(started.spec.rival.pi > before.pi + 20, `race pi {started.spec.rival.pi}`)
+	end)
+
+	test("races: a lucky car above the player's level doesn't race (shared/Licence)", function()
+		local races, towns = setup()
+		local store = require(G .. "store")
+		local stock = towns:_with(1, function(s)
+			local car = races:_car(s)
+			return car.uid
+		end)
+		towns:_with(1, function()
+			local s = store.useGame.getState()
+			local cars = table.clone(s.cars)
+			table.insert(cars, { uid = "lucky", model = "raiden", color = "#ff0000", upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 }, mods = {} })
+			store.useGame.setState({ cars = cars, raceCar = "lucky", level = 3 })
+		end)
+		local raced, saved = towns:_with(1, function(s)
+			local car = races:_car(s)
+			return car.uid, store.useGame.getState().raceCar
+		end)
+		assert(raced == stock, `raced {raced}`)
+		assert(saved == stock, `save points at {saved}`)
 	end)
 
 	test("races: paint rivals race at their venue over their distance, and a first win opens the colour", function()

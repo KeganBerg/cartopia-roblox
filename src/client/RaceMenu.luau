@@ -14,6 +14,7 @@ local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
 local data = require(Game.data) :: any
 local raceCar = require(Game.raceCar) :: any
+local Licence = require(ReplicatedStorage.Shared:WaitForChild("Licence")) :: any
 local venues = require(Game.scene_venues) :: any
 local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
@@ -80,10 +81,10 @@ local function stars(n: number): string
 	return string.rep("★", n) .. string.rep("☆", 3 - n)
 end
 
--- The car picked to race with, else the best one.
+-- The car picked to race with, else the best one (only cars their level may race, shared/Licence).
 local function myCar(): any?
 	local s = store.useGame.getState()
-	return raceCar.raceCarOf(s.cars, s.raceCar)
+	return Licence.raceCarOf(data, raceCar, s.cars, s.raceCar, s.level)
 end
 
 -- The town rival a card is for (its id is "rival-<id>").
@@ -306,10 +307,17 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local piChip = Ui.new("Frame", { Position = UDim2.fromOffset(100, 50), Size = UDim2.fromOffset(math.ceil(Ui.textWidth(piText, 13)) + 14, 18), BackgroundColor3 = Color3.fromHex("#ffd54f"), Parent = face }, { Ui.corner(6), Ui.stroke(1.5, Ui.LINE) })
 		Ui.text({ Text = piText, TextSize = 13, TextColor3 = Ui.LINE, Size = UDim2.fromScale(1, 1), Parent = piChip })
 		Ui.text({ Text = skill, Body = true, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 100 + piChip.Size.X.Offset, 0, 50), Size = UDim2.fromOffset(300, 18), TextColor3 = Color3.fromHex("#cfe0ff"), Parent = face })
-		if #s.cars > 1 then
+		-- Only the cars their level may race (shared/Licence).
+		local racers = {}
+		for _, c in s.cars do
+			if Licence.ok(data, c.model, s.level) then
+				table.insert(racers, c)
+			end
+		end
+		if #racers > 1 then
 			-- Each tap moves to the next car down by PI, round to the quickest again.
 			local function nextCar()
-				local list = table.clone(s.cars)
+				local list = table.clone(racers)
 				table.sort(list, function(a, b)
 					return raceCar.carPi(a) > raceCar.carPi(b)
 				end)
@@ -966,7 +974,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local evp = events.eventProgress(s.event)
 		local evWon = if evp then evp.won or 0 else 0
 		-- The PI the event's rivals sit around: the one entered with, else the best car's (Race.tsx evBase).
-		local evBest = raceCar.bestCar(s.cars or {})
+		local evBest = Licence.bestCar(data, raceCar, s.cars or {}, s.level)
 		local evBase = if evp and evp.pi then evp.pi elseif evBest then raceCar.carPi(evBest) else 0
 		local function eventScene(face: GuiObject, o: { [string]: any })
 			o.night = ev.night
@@ -1214,7 +1222,9 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 				-- The rival's car is close to your best one (Rivals.tsx rivalMatch).
 				local best = 10
 				for _, c in s.cars do
-					best = math.max(best, raceCar.carPi(c))
+					if Licence.ok(data, c.model, s.level) then
+						best = math.max(best, raceCar.carPi(c))
+					end
 				end
 				local ladder = rivals.rivalPi(cur.def, cur.visit, best)
 				local near, nearD = nil, math.huge
