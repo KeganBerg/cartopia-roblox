@@ -326,6 +326,8 @@ local STONE = { "#e6dfd2", "#d9c7a5", "#cfc6b6", "#e8e2d4" }
 local CONCRETE = { "#d8d6d0", "#bfc2c4", "#2d3033", "#e4e1da", "#9ea3a8" }
 local CANVAS = { { "#2e7d32", "#f5f1e6" }, { "#c62828", "#fdf6e3" }, { "#1565c0", "#f5f5f5" }, { "#f9a825", "#fffdf5" }, { "#6a1b9a", "#ffffff" }, { "#00695c", "#f5f1e6" }, { "#d84315", "#fff8e1" }, { "#263238", "#eceff1" } }
 local CREAM = "#e8e0d2"
+-- Bold sign colours (lightboxes): every business picks its own.
+local BRANDS = { "#e53935", "#1e88e5", "#43a047", "#8e24aa", "#fb8c00", "#00897b", "#d81b60", "#3949ab", "#f4511e", "#6d4c41", "#00acc1", "#c0ca33" }
 
 -- Every business's name, invented, by kind (a shop picks one by its seed). Each says what it is.
 local NAMES: { [string]: { string } } = {
@@ -390,8 +392,9 @@ function Storefront.sign(kind: string, seed: number, style: string, nth: number?
 	elseif style == "timber" then
 		return { name = name, font = if r < 0.5 then "Garamond" else "Merriweather", tc = "#f3ead7", ts = "#1b1b1b", pad = 0.12, glass = if hash(seed, 54) < 0.6 then short else nil }
 	elseif style == "modern" then
-		-- Steel letters standing off a plain fascia, no board.
-		return { name = if r < 0.5 then string.upper(name) else name, font = if r < 0.35 then "Michroma" elseif r < 0.7 then "Oswald" else "TitilliumWeb", tc = if hash(seed, 55) < 0.6 then "#1b1b1b" else "#fafafa", ts = "none", pad = 0.18 }
+		-- A lit lightbox in the business's own colour, big bold letters with a dark outline.
+		local plate = pick(BRANDS, seed, 59)
+		return { name = string.upper(name), font = if r < 0.4 then "GothamBlack" elseif r < 0.7 then "LuckiestGuy" else "DenkOne", plate = plate, plateM = "SmoothPlastic", tc = "#ffffff", ts = "#14171a", glow = true, pad = 0.1 }
 	elseif style == "market" then
 		-- A painted board in big friendly letters; the name again on the awning.
 		return { name = string.upper(name), font = if r < 0.4 then "DenkOne" elseif r < 0.7 then "Bangers" else "SpecialElite", plate = "#f3ead7", plateM = "Wood", tc = "#2e2a24", ts = "none", pad = 0.12 }
@@ -400,13 +403,14 @@ function Storefront.sign(kind: string, seed: number, style: string, nth: number?
 		local tube = pick({ "#ff4f8b", "#4ff0ff", "#ffd34f" }, seed, 56)
 		return { name = name, font = if r < 0.6 then "Kalam" else "PermanentMarker", tc = tube, ts = "#ffffff", glow = true, pad = 0.05, box = short, boxTc = "#c62828" }
 	elseif style == "stone" then
-		-- Letters cut in the stone.
-		return { name = string.upper(name), font = if r < 0.5 then "Bodoni" else "Garamond", tc = "#5e5648", ts = "none", pad = 0.2 }
+		-- Gilded letters on a deep-coloured panel framed in the stone, lit at night.
+		local plate = pick({ "#0d2a4a", "#1f4d3a", "#3b1420", "#1b1b1f", "#2c1f4a" }, seed, 59)
+		return { name = string.upper(name), font = if r < 0.5 then "Bodoni" else "Fondamento", plate = plate, plateM = "SmoothPlastic", tc = "#f2c84b", ts = "#3a2a08", glow = true, pad = 0.12 }
 	elseif style == "cafe" then
 		return { name = string.lower(name), font = "FredokaOne", tc = "#f5f5f5", ts = "none", pad = 0.16, tag = pick({ "fresh every morning", "open late", "made by hand", "eat in or take away" }, seed, 57), blade = if hash(seed, 58) < 0.35 then short else nil, bladeC = "#1d1d1d", bladeTc = "#f5f5f5", bladeFont = "FredokaOne" }
 	elseif style == "boutique" then
 		-- Gold script on the fascia and the glass, a brass hanging sign.
-		return { name = name, font = if r < 0.5 then "Kalam" else "IndieFlower", tc = "#c9a24a", ts = "none", pad = 0.1, glass = short, glassFont = "Garamond", blade = string.sub(name, 1, 1), bladeC = "#1d1d1d", bladeTc = "#d9b65a", bladeFont = "Garamond" }
+		return { name = name, font = if r < 0.5 then "Kalam" else "Fondamento", tc = "#e9c25a", ts = "#2a1d05", pad = 0.08, glass = short, glassFont = "Garamond", blade = string.sub(name, 1, 1), bladeC = "#1d1d1d", bladeTc = "#d9b65a", bladeFont = "Garamond" }
 	elseif style == "neon" then
 		local tube = pick({ "#4ff0ff", "#ff4fd8", "#7dff6a", "#ffd34f" }, seed, 5)
 		return { name = string.upper(name), font = if r < 0.5 then "Bangers" else "Arcade", tc = tube, ts = "#ffffff", glow = true, pad = 0.08 }

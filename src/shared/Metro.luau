@@ -716,7 +716,7 @@ local function rowBuilding(out: { Piece }, l: Lot, m: { any }, winter: boolean)
 			table.insert(out, { n = "RowCornice", s = "Block", u = cu, y = SINK + mh - 1.4, v = cv, w = cw, h = 1.6, d = cd, c = trim, lod = "near" })
 		end
 	end
-	table.insert(out, { n = "RowCoping", s = "Block", u = du, y = SINK + mh + 0.25, v = dv, w = mw, h = 0.5, d = md, c = cap, lod = "near" })
+	table.insert(out, { n = "RowCoping", s = "Block", u = du, y = SINK + mh + 0.25, v = dv, w = mw, h = 0.5, d = md, c = cap, lod = "fine" })
 	-- On its roof, by its seed.
 	local r = hash(seed, 84)
 	local ru, rv = du + (hash(seed, 85) - 0.5) * (mw - 8), dv + (hash(seed, 86) - 0.5) * (md - 8)
