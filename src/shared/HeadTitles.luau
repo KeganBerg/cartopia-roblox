@@ -80,6 +80,13 @@ local function restOnRoot(head: BasePart, root: BasePart): Vector3?
 	return nil
 end
 
+-- The local player's own title mount while they drive (client/CarDrive): an invisible part that
+-- the car's drawing step moves to the root's pose each frame, in step with the drawn car and the
+-- chase camera. Hung on the root itself, the titles were drawn where the engine draws the root,
+-- which can be a physics step away from where the script drew the car and placed the camera
+-- (high frame rates step physics less often than frames), so they shook over the car.
+local mount: { char: Instance, part: BasePart }? = nil
+
 -- While a player drives, their hidden avatar keeps playing its run animation inside the car, so
 -- the head bobs and sways; titles hung on the head then bounce about over the car. So while
 -- driving the stack hangs on the root instead (welded rigidly to the car), at the head's resting
@@ -96,6 +103,9 @@ local function driveMount(head: Instance): (BasePart?, Vector3?)
 	local rest = restOnRoot(head, root)
 	if not rest then
 		return nil, nil
+	end
+	if mount and mount.char == char and mount.part.Parent then
+		return mount.part, rest
 	end
 	return root, rest
 end
@@ -147,6 +157,22 @@ function HeadTitles.stack(head: Instance)
 		top.MaxDistance = HeadTitles.MAX_DISTANCE
 		top.AlwaysOnTop = false
 		top.LightInfluence = 0
+	end
+end
+
+-- Sets (or clears, part nil) the part the local player's titles hang on while they drive; it must
+-- sit exactly where the root is drawn. Restacks that player's titles.
+function HeadTitles.setMount(char: Instance, part: BasePart?)
+	if part then
+		mount = { char = char, part = part }
+	elseif mount and mount.char == char then
+		mount = nil
+	else
+		return
+	end
+	local head = char:FindFirstChild("Head")
+	if head then
+		HeadTitles.stack(head)
 	end
 end
 
