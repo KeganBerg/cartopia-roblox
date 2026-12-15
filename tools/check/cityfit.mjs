@@ -87,6 +87,11 @@ function depth(A, B, stopBelow = -Infinity) {
 const GROUND = new Set(['Kerb', 'Bricks', 'Paving', 'Cobbles', 'Lawn', 'Edging', 'Path', 'Drain', 'Zebra', 'Centre', 'TreeGrate', 'Manhole', 'ManholeRim', 'Mat'])
 const FAMILY = [
   [/^(Lantern|Banner|Festoon|Basket|Flowers|Wreath)/, 'lantern'],
+  [/^(Dock|Bike(Tyre|Rim|Hub|Frame|Fork|Saddle|Bars|Basket|Guard))/, 'bike dock'],
+  [/^Scooter/, 'scooters'],
+  [/^Cabinet/, 'street cabinet'],
+  [/^Phone/, 'payphone'],
+  [/^Map[A-Z]/, 'map board'],
   [/^(Snowman|Hay|Pumpkin|Gourd|Corn|Tulip)/, 'seasonal'],
   [/^(Sign|SignPost)$/, 'gate sign'],
   [/^(StreetSign|Sign(Frame|Bracket|Clamp)|LightPole|LightBox|Signal)$/, 'signal'],

@@ -41,6 +41,7 @@ local DistrictKit = shared("DistrictKit")
 local Vendors = shared("Vendors")
 local Roadworks = shared("Roadworks")
 local Seasonal = shared("Seasonal")
+local StreetClutter = shared("StreetClutter")
 local Garage = shared("Garage")
 local RoadLook = shared("RoadLook")
 local Raceway = shared("Raceway")
@@ -1714,7 +1715,7 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?, season: st
 	end
 	local leaf = if winter then "#e3eaee" else "#4f8a33"
 	local edge = half - SIDEWALK + 4
-	local cart = false
+	local cart, mapped = false, false
 	for side = 1, 4 do
 		local k = 0
 		local s = -edge + 14
@@ -1842,6 +1843,12 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?, season: st
 				-- most one a block.
 				cart = true
 				Vendors.cart(out, Vendors.kindFor(b.district, seed + side * 3 + k), u, v, SINK + curb, toStreet, winter)
+			elseif hash(seed * 4 + side, k + 190) < 0.45 then
+				-- Everyday sidewalk clutter (shared/StreetClutter): hire bikes and scooters, a street
+				-- cabinet, a payphone, a map board.
+				local kind = StreetClutter.pick(b.district, hash(seed * 4 + side, k + 210), mapped)
+				mapped = mapped or kind == "mapboard"
+				StreetClutter.put(out, kind, u, v, SINK + curb, toStreet, winter, seed + side * 7 + k)
 			else
 				local r = hash(seed * 4 + side, k + 130)
 				prop(if r < 0.4 then "prop:hydrant" elseif r < 0.6 then "prop:bikes" elseif r < 0.8 then "prop:news" else "prop:planter", u, v, curb, toStreet)

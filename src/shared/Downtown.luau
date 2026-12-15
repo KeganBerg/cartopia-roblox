@@ -24,6 +24,9 @@ local DistrictKit = if env.game
 local Seasonal = if env.game
 	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Seasonal")) :: any
 	else (require :: any)("./Seasonal")
+local StreetClutter = if env.game
+	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("StreetClutter")) :: any
+	else (require :: any)("./StreetClutter")
 local Vendors = if env.game
 	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Vendors")) :: any
 	else (require :: any)("./Vendors")
@@ -165,7 +168,7 @@ export type Prop = { name: string, u: number, v: number, y: number, turn: number
 local function furniture(half: number, seed: number, winter: boolean, park: boolean, props: { Prop }?, season: string?): { Piece }
 	local out: { Piece } = {}
 	local edge = half - SIDEWALK + 4
-	local cart = false
+	local cart, mapped = false, false
 	local function prop(name: string, u: number, v: number, turn: number, extra: { [string]: any }?)
 		if props then
 			local q: Prop = { name = name, u = u, v = v, y = 0, turn = turn, seed = 0, scale = 1, reach = 320 }
@@ -227,6 +230,11 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 					-- the kerb (Highvale's furniture line is close to the shops).
 					cart = true
 					Vendors.cart(out, Vendors.kindFor("highvale", seed + side * 3 + k), u, v, 0.6, toStreet, winter, 1.2)
+				elseif r < 0.62 then
+					-- Everyday sidewalk clutter (shared/StreetClutter), Old Town's kind (no hire bikes).
+					local kind = StreetClutter.pick("old", hash(seed * 4 + side, k + 210), mapped)
+					mapped = mapped or kind == "mapboard"
+					StreetClutter.put(out, kind, u, v, 0.6, toStreet, winter, seed + side * 7 + k)
 				elseif r < 0.36 and k % 4 == 2 then
 					-- Now and then Highvale's street clock.
 					DistrictKit.clock(out, DistrictKit.KITS.highvale, u, v, 0.6, toStreet, winter)
@@ -235,6 +243,11 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 					-- the kerb (Highvale's furniture line is close to the shops).
 					cart = true
 					Vendors.cart(out, Vendors.kindFor("highvale", seed + side * 3 + k), u, v, 0.6, toStreet, winter, 1.2)
+				elseif r < 0.62 then
+					-- Everyday sidewalk clutter (shared/StreetClutter), Old Town's kind (no hire bikes).
+					local kind = StreetClutter.pick("old", hash(seed * 4 + side, k + 210), mapped)
+					mapped = mapped or kind == "mapboard"
+					StreetClutter.put(out, kind, u, v, 0.6, toStreet, winter, seed + side * 7 + k)
 				else
 					prop(if r < 0.6 then "prop:hydrant" elseif r < 0.75 then "prop:bikes" elseif r < 0.9 then "prop:news" else "prop:planter", u, v, toStreet)
 				end
