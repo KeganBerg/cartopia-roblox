@@ -853,6 +853,27 @@ local function buildCave(): { Piece }
 			local sx, sy, sz = W(f.x - 20, (k + 1) * LEDGE_Y / steps - 0.7, backZ + 33 - k * 2.4)
 			put(list, nil, "Stair", "Block", sx, sy, sz, ID, 8, 1.4, 3, if k % 2 == 0 then "#d9f1fd" else "#c4e6f8", "Ice", { solid = true })
 			put(list, nil, "StairRock", "Block", sx, (OY + sy) / 2 - 0.5, sz, ID, 8, sy - OY, 3, "#4f6f8f", "Slate", { solid = true })
+			-- Snow banked at the back of each tread, frost down its front edge.
+			put(list, nil, "StepSnow", "Block", sx, sy + 0.72, sz - 1.1, ypr(0, 0.25, 0), 7.6, 0.25, 0.9, "#f4f9ff", "Snow")
+			put(list, nil, "StepFrost", "Block", sx, sy + 0.2, sz + 1.52, ID, 7.8, 0.9, 0.06, "#eaf7ff", "Glacier", { t = 0.35 })
+		end
+		-- The expedition's rope handrail up the open side: posts every third step, rope between.
+		local tops = {}
+		for k = 0, steps - 1, 3 do
+			local px, py, pz = W(f.x - 20 + 3.7, (k + 1) * LEDGE_Y / steps - 0.7, backZ + 33 - k * 2.4)
+			put(list, nil, "RailPost", "Cylinder", px, py + 2.2, pz, rotZ(math.pi / 2), 3.6, 0.35, 0.35, "#6b4426", "Wood")
+			put(list, nil, "PostCap", "Ball", px, py + 4.05, pz, ID, 0.5, 0.5, 0.5, "#f4f9ff", "Snow")
+			table.insert(tops, { px, py + 3.7, pz })
+		end
+		for k = 1, #tops - 1 do
+			local a, b = tops[k], tops[k + 1]
+			-- (Sagging a little in the middle: two lengths meeting low.)
+			local mx, my, mz = (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 - 0.35, (a[3] + b[3]) / 2
+			for _, seg in { { a, { mx, my, mz } }, { { mx, my, mz }, b } } do
+				local p, q = seg[1], seg[2]
+				local ex, ey, ez = q[1] - p[1], q[2] - p[2], q[3] - p[3]
+				put(list, nil, "Rope", "Cylinder", (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, (p[3] + q[3]) / 2, axisX(ex, ey, ez), math.sqrt(ex * ex + ey * ey + ez * ez) + 0.1, 0.18, 0.18, "#b08a55", "Fabric")
+			end
 		end
 	end
 
@@ -876,9 +897,28 @@ local function buildCave(): { Piece }
 		local cx, cy, cz = W(e.x + 10, top / 2 - 0.5, e.z - 4 + 5 + run / 2)
 		local tilt = ypr(0, -ang, 0)
 		put(list, nil, "Slide", "Block", cx, cy, cz, tilt, 7, 1, math.sqrt(run * run + top * top) + 1, "#bfe8fb", "Ice", { solid = true, t = 0.1 })
+		local len = math.sqrt(run * run + top * top) + 1
 		for _, side in { -1, 1 } do
-			put(list, nil, "SlideSide", "Block", cx + side * 3.8, cy + 1, cz, tilt, 0.8, 2, math.sqrt(run * run + top * top) + 1, "#e6f8ff", "Glacier", { solid = true, t = 0.2 })
+			put(list, nil, "SlideSide", "Block", cx + side * 3.8, cy + 1, cz, tilt, 0.8, 2, len, "#e6f8ff", "Glacier", { solid = true, t = 0.2 })
+			-- Rounded rails along the sides' tops.
+			local rx, ry, rz = apply(tilt, side * 3.8, 2.05, 0)
+			put(list, nil, "SlideRail", "Cylinder", cx + rx, cy + ry, cz + rz, mul(tilt, rotY(math.pi / 2)), len, 0.9, 0.9, "#f2fbff", "Glacier", { t = 0.15 })
 		end
+		-- A glowing streak of clear ice down its middle, and a snow bank where you land.
+		local gx, gy, gz = apply(tilt, 0, 0.52, 0)
+		put(list, nil, "SlideGlow", "Block", cx + gx, cy + gy, cz + gz, tilt, 1.6, 0.06, len - 1.5, "#8fe9ff", "Neon", { t = 0.55 })
+		local lx, _, lz = W(e.x + 10, 0, e.z - 4 + 5 + run + 3)
+		put(list, nil, "LandingSnow", "Ball", lx, OY + 0.1, lz, ID, 9, 1.4, 5, "#f4f9ff", "Snow")
+		-- The ledge at the top: a snow cap, icicles under its lip, and a wooden arrow from the
+		-- expedition pointing down the chute.
+		local tx, ty, tz = W(e.x + 10, top, e.z - 4)
+		put(list, nil, "TopSnow", "Block", tx, ty + 0.03, tz - 1, ID, 7.4, 0.08, 7, "#f4f9ff", "Snow")
+		for k = 0, 5 do
+			spike(list, tx - 3.6 + k * 1.45, ty - 2.1, tz - 5.2, 1.2 + 1.6 * hash(k, 171), 0.55, 0, "#d4f1ff", "Glass")
+		end
+		local sx, sy, sz = W(e.x + 13.2, top, e.z - 4 - 3)
+		put(list, nil, "SignPost", "Block", sx, sy + 1.6, sz, ID, 0.3, 3.2, 0.3, "#6b4426", "Wood")
+		put(list, nil, "SlideSign", "Block", sx - 0.2, sy + 2.9, sz + 0.9, rotY(math.pi / 2), 0.2 + 2.6 - 0.2, 0.9, 0.2, "#9a6a3c", "WoodPlanks", { text = "SLIDE THIS WAY >", textFace = "Front", tc = "#2a1708", font = "hand" })
 	end
 
 	-- The Frozen Lake: glassy ice over dark water, fish frozen in it, cracks, an aurora across the
