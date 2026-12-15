@@ -648,6 +648,39 @@ local function lamp(put: any, look: Look, a: number, y: number, l: number, flick
 	put({ n = "Chain", s = "Block", w = 0.12, h = Sewer.CROWN - y - 0.8, d = 0.12, c = "#2b3033", m = "Metal" }, a, (Sewer.CROWN + y + 0.8) / 2, l)
 end
 
+-- Lore (Kegan, 2026-12-15: "as detailed as possible for maximum engagement and community lore
+-- building"): Gus, the old sewer keeper, fed a little rat called Joe, and Joe kept growing. Spray
+-- paint on the tunnel walls, Gus's log pages by the three valves (nearest first, so they read in
+-- order on the hunt), a MISSING poster for Gus where you climb down, brass Water Works plates in
+-- the old brick, and the city's lost things in Joe's junk piles.
+local GRAFFITI = {
+	{ "JOE WAS HERE", "#e0463c" },
+	{ "DON'T FEED THE RAT", "#f2d64b" },
+	{ "TURN BACK", "#e0463c" },
+	{ "GUS 4 EVER", "#7fe08a" },
+	{ "THE RAT IS REAL", "#f2f2f2" },
+	{ "SQUEAK", "#f29fd0" },
+	{ "WHO ATE MY LUNCH?", "#f2d64b" },
+	{ "IT'S BIGGER THAN A CAR", "#e0463c" },
+	{ "KEEP LEFT", "#f2f2f2" },
+	{ "J.", "#7fd4f2" },
+}
+Sewer.GRAFFITI = GRAFFITI
+local LOG = {
+	"GUS'S LOG. Day 1. Fed the little rat my sandwich. Calling him Joe.",
+	"GUS'S LOG. Day 40. Joe ate my boots. Joe is the size of a dog now.",
+	"GUS'S LOG. Day 200. Joe is the size of a CAR. Only a car could stop him now. Gus",
+}
+Sewer.LOG = LOG
+
+-- A page pinned to a wall (in a frame whose +l points out of the wall into the room): paper, a
+-- pin, its text on the face toward the room.
+local function page(put: any, a: number, y: number, l: number, text: string, w: number?, h: number?, colour: string?)
+	local pw, ph = w or 2.6, h or 1.9
+	put({ n = "Page", s = "Block", w = pw, h = ph, d = 0.05, rz = 0.04, c = colour or "#e6d8b4", m = "Fabric", text = text, textFace = "Back", tc = "#2a1d10", font = "hand" }, a, y, l)
+	put({ n = "Pin", s = "Ball", w = 0.18, h = 0.18, d = 0.18, c = "#c0392b", m = "SmoothPlastic" }, a, y + ph / 2 - 0.15, l + 0.06)
+end
+
 -- A cell's pieces (the heart's cells have none: client/Sewer builds the heart as one room).
 function Sewer.cell(i: number, j: number): { Piece }
 	local out: { Piece } = {}
@@ -675,6 +708,12 @@ function Sewer.cell(i: number, j: number): { Piece }
 		else
 			-- No lamp: a faint cold glow from nowhere in particular, so it's dark but never black.
 			put({ n = "Fill", s = "Block", w = 0.2, h = 0.2, d = 0.2, c = "#000000", t = 1, lamp = { colour = "#7d9c92", range = 30, brightness = 0.35 } }, 0, Sewer.CROWN - 1, 0)
+		end
+		-- Spray paint on about a third of the straights, on the wall away from the drain grate.
+		if hash(seed, 30) < 0.36 then
+			local g = GRAFFITI[1 + math.floor(hash(seed, 31) * #GRAFFITI) % #GRAFFITI]
+			local side = if hash(seed, 3) < 0.5 and hash(seed, 4) >= 0.5 then -1 else 1
+			put({ n = "Graffiti", s = "Block", w = 0.05, h = 2.2, d = 8, c = "#000000", t = 1, text = g[1], textFace = if side == 1 then "Left" else "Right", tc = g[2], font = "hand", textRot = (hash(seed, 32) - 0.5) * 8 }, side * (Sewer.HALF - 0.03), 1.7, 5)
 		end
 		if hash(seed, 3) < 0.5 then
 			local side = if hash(seed, 4) < 0.5 then -1 else 1
@@ -711,6 +750,30 @@ function Sewer.cell(i: number, j: number): { Piece }
 	if hash(seed, 6) < 0.45 then
 		put({ n = "SumpGlow", s = "Cylinder", w = 0.04, h = 3.8, d = 3.8, rz = HALF_PI, c = "#3fd07e", m = "Neon", t = 0.45, lamp = { colour = "#59f59a", range = 14, brightness = 0.9 } }, 0, 0.14, 0)
 	end
+	-- Now and then something the city lost down its drains, in a corner by a pier: a traffic
+	-- cone, a hubcap, or a gnawed bone and a wedge of cheese (Joe's).
+	if hash(seed, 41) < 0.45 then
+		local ca, cl = if hash(seed, 42) < 0.5 then -1 else 1, if hash(seed, 43) < 0.5 then -1 else 1
+		local cp = frame(out, cu + ca * (W - 2.8), cv + cl * (W - 2.8), hash(seed, 44) * 6.28)
+		local kind = math.floor(hash(seed, 45) * 3)
+		if kind == 0 then
+			cp({ n = "Cone", s = "Block", w = 1.6, h = 0.2, d = 1.6, c = "#e8682c", m = "SmoothPlastic" }, 0, 0.1, 0)
+			for k = 0, 3 do
+				local sz = 1.1 - k * 0.25
+				cp({ n = "Cone", s = "Cylinder", w = 0.5, h = sz, d = sz, rz = HALF_PI, c = if k % 2 == 1 then "#f2f2f2" else "#e8682c", m = "SmoothPlastic" }, 0, 0.45 + k * 0.48, 0)
+			end
+		elseif kind == 1 then
+			cp({ n = "Hubcap", s = "Cylinder", w = 0.15, h = 1.7, d = 1.7, rz = HALF_PI + 0.12, c = "#b8bec4", m = "Metal" }, 0, 0.12, 0)
+			cp({ n = "Hub", s = "Cylinder", w = 0.12, h = 0.6, d = 0.6, rz = HALF_PI + 0.12, c = "#7d858c", m = "Metal" }, 0.02, 0.22, 0)
+		else
+			cp({ n = "Bone", s = "Cylinder", w = 2.4, h = 0.42, d = 0.42, c = "#d8d0b8", m = "SmoothPlastic" }, 0, 0.22, 0)
+			for _, e in { -1.2, 1.2 } do
+				cp({ n = "Knob", s = "Ball", w = 0.6, h = 0.6, d = 0.6, c = "#d8d0b8", m = "SmoothPlastic" }, e, 0.3, -0.2)
+				cp({ n = "Knob", s = "Ball", w = 0.6, h = 0.6, d = 0.6, c = "#d8d0b8", m = "SmoothPlastic" }, e, 0.3, 0.2)
+			end
+			cp({ n = "Cheese", s = "Wedge", w = 1.1, h = 0.65, d = 1.4, ry = 0.8, c = "#f2c94c", m = "SmoothPlastic" }, 0.4, 0.33, 1.2)
+		end
+	end
 	-- Litter and puddles on the chamber's floor, drips over the sump.
 	grime(put, look, W * 2 - 2, seed + 17, 1, false)
 	put({ n = "Drips", s = "Block", w = 6, h = 0.2, d = 6, c = "#000000", t = 1, fx = "drip" }, 0, Sewer.CROWN - 0.6, 0)
@@ -729,6 +792,13 @@ function Sewer.cell(i: number, j: number): { Piece }
 			local wput = frame(out, cu + da * (W + 0.5), cv + dl * (W + 0.5), turn)
 			wput({ n = "EndWall", s = "Block", w = W * 2, h = Sewer.CROWN + 3.4, d = 1, c = look.wall, m = look.wallM, solid = true, wall = true }, 0, (Sewer.CROWN + 1 - 2.4) / 2, 0)
 			wput({ n = "Damp", s = "Block", w = W * 2 - 2.8, h = 1.1, d = 0.1, c = shade(look.wall, 0.55), m = look.wallM }, 0, 0.55, -sign * 0.55)
+			if Sewer.zone(i, j) == "brick" and hash(seed + d[1] * 3 + d[2] * 5, 40) < 0.18 then
+				-- A brass plate from when the tunnels were built.
+				wput({ n = "Plate", s = "Block", w = 4.2, h = 1.5, d = 0.12, c = "#a27b3a", m = "Metal", text = "MERIDIAN WATER WORKS 1911", textFace = if sign > 0 then "Front" else "Back", tc = "#3a2a10" }, 0, 5.2, -sign * 0.56)
+				for _, e in { -1.9, 1.9 } do
+					wput({ n = "Rivet", s = "Ball", w = 0.2, h = 0.2, d = 0.2, c = "#6e5224", m = "Metal" }, e, 5.2, -sign * 0.64)
+				end
+			end
 		end
 	end
 	-- Dead ends that hold nothing get a junk pile and a rat hole.
@@ -746,9 +816,48 @@ function Sewer.cell(i: number, j: number): { Piece }
 			n += 1
 		end
 	end
+	-- Gus's log by each valve (to the right of the wheel), in the order the hunt finds them.
+	for k, c in maze.valves do
+		if c[1] == i and c[2] == j then
+			local ou, ov = deadEnd(i, j)
+			local back = frame(out, cu - ou * (W - 2.6), cv - ov * (W - 2.6), math.atan2(ou, ov))
+			page(back, 3.9, 4.2, -2.52, LOG[k] or LOG[#LOG])
+		end
+	end
+	-- Where you climb down: a MISSING poster for Gus, and his hard hat, lunchbox and lantern.
+	if i == 0 and j == 0 then
+		for _, d in DIRS do
+			if not opens[`{d[1]},{d[2]}`] and not (d[1] == -1 and d[2] == 0) then
+				local da, dl = -d[1], -d[2]
+				local turn = math.atan2(da, dl)
+				local wall = frame(out, cu + da * (W - 2.6), cv + dl * (W - 2.6), turn + math.pi)
+				page(wall, -2.6, 4.4, -2.52, "MISSING: GUS, the sewer keeper. Last seen feeding a rat. Don't go down there.", 3, 2.4, "#efe6cf")
+				wall({ n = "HardHat", s = "Ball", w = 1.3, h = 1.3, d = 1.3, c = "#f2b632", m = "SmoothPlastic" }, 2.4, 0.25, 0.4)
+				wall({ n = "Brim", s = "Cylinder", w = 0.1, h = 1.8, d = 1.8, rz = HALF_PI, c = "#e0a422", m = "SmoothPlastic" }, 2.4, 0.3, 0.4)
+				wall({ n = "Lunchbox", s = "Block", w = 1.4, h = 0.9, d = 0.8, ry = 0.3, c = "#2e6aa8", m = "Metal" }, 3.8, 0.45, -0.6)
+				wall({ n = "Handle", s = "Block", w = 0.8, h = 0.12, d = 0.12, ry = 0.3, c = "#1b1b1b", m = "Metal" }, 3.8, 1.0, -0.6)
+				wall({ n = "Crust", s = "Wedge", w = 0.6, h = 0.25, d = 0.9, ry = 1.1, c = "#d9a35b", m = "SmoothPlastic" }, 3.1, 0.12, 0.5)
+				break
+			end
+		end
+	end
 	if n == 1 and not special then
 		local ou, ov = deadEnd(i, j)
 		local back = frame(out, cu - ou * (W - 2.6), cv - ov * (W - 2.6), math.atan2(ou, ov))
+		-- Things the city lost down its drains: a traffic cone, a hubcap, a gnawed bone, cheese.
+		back({ n = "Cone", s = "Cylinder", w = 0.25, h = 1.6, d = 1.6, rz = HALF_PI, c = "#e8682c", m = "SmoothPlastic" }, -0.9, 0.12, 1.4)
+		for k = 0, 3 do
+			local sz = 1.1 - k * 0.25
+			back({ n = "Cone", s = "Cylinder", w = 0.5, h = sz, d = sz, rz = HALF_PI, c = if k % 2 == 1 then "#f2f2f2" else "#e8682c", m = "SmoothPlastic" }, -0.9, 0.5 + k * 0.48, 1.4)
+		end
+		back({ n = "Hubcap", s = "Cylinder", w = 0.15, h = 1.7, d = 1.7, rz = 0.1, ry = 0.5, c = "#b8bec4", m = "Metal" }, 1.6, 0.1, 1.6)
+		back({ n = "Bone", s = "Cylinder", w = 2.6, h = 0.45, d = 0.45, ry = 0.7, c = "#d8d0b8", m = "SmoothPlastic" }, 0.6, 0.25, 2.6)
+		for _, e in { -1, 1 } do
+			local bx, bl = 0.6 + e * 1.3 * math.cos(0.7), 2.6 - e * 1.3 * math.sin(0.7)
+			back({ n = "Knob", s = "Ball", w = 0.6, h = 0.6, d = 0.6, c = "#d8d0b8", m = "SmoothPlastic" }, bx + 0.2, 0.3, bl)
+			back({ n = "Knob", s = "Ball", w = 0.6, h = 0.6, d = 0.6, c = "#d8d0b8", m = "SmoothPlastic" }, bx - 0.2, 0.3, bl + 0.2)
+		end
+		back({ n = "Cheese", s = "Wedge", w = 1.2, h = 0.7, d = 1.5, ry = -0.6, c = "#f2c94c", m = "SmoothPlastic" }, -2.3, 0.35, 2.4)
 		back({ n = "Barrel", s = "Cylinder", w = 3.2, h = 2.4, d = 2.4, rz = HALF_PI, c = "#2e5e3a", m = "Metal" }, -3.4, 1.6, 0)
 		back({ n = "Hoop", s = "Cylinder", w = 0.25, h = 2.5, d = 2.5, rz = HALF_PI, c = "#1f2a22", m = "Metal" }, -3.4, 2.6, 0)
 		back({ n = "Barrel", s = "Cylinder", w = 3.2, h = 2.4, d = 2.4, ry = 0.4, c = "#8a3a2a", m = "Metal" }, -2.2, 1.2, 1.6)
