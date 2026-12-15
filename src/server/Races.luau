@@ -17,6 +17,9 @@ Races.__index = Races
 local Licence = (if (getfenv(1) :: any).game
 	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Licence"))
 	else (require :: any)("../shared/Licence")) :: any
+local Licences = (if (getfenv(1) :: any).game
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Licences"))
+	else (require :: any)("../shared/Licences")) :: any
 
 -- Quick Race rival towns (Race.tsx TOWNS).
 local TOWNS = { "Transamsylvania", "Gearville", "Piston Peak", "Nitro Bay", "Chrome City", "Rustbelt Row", "Turbo Falls", "Muffler Hills" }
@@ -317,6 +320,27 @@ function Races._campaignRival(self: Races, s: any, ci: number, i: number): Rival
 	}
 end
 
+-- The racing licence a chapter needs (shared/Licences), for the Race menu's licence card. nil:
+-- the first chapter, which needs none.
+local function licenceCard(s: any, data: any, ci: number): any?
+	local lic, n = Licences.forChapter(ci)
+	if not lic then
+		return nil
+	end
+	return {
+		n = n,
+		id = lic.id,
+		name = lic.name,
+		short = lic.short,
+		color = lic.color,
+		what = lic.what,
+		steps = lic.steps,
+		has = Licences.has(s, data, n),
+		canTake = Licences.canTake(s, data, n),
+		before = if n > 1 then Licences.LIST[n - 1].name else nil,
+	}
+end
+
 -- Every campaign chapter for the race menu: open or not, its races' stars, rivals and prizes.
 function Races.campaign(self: Races, userId: number): { any }
 	local data, store = self.mods.data, self.mods.store
@@ -335,7 +359,10 @@ function Races.campaign(self: Races, userId: number): { any }
 				name = ch.name,
 				blurb = ch.blurb,
 				venue = ch.venue,
-				open = data.campaignOpen(s.campaign, ci - 1, level),
+				open = data.campaignOpen(s.campaign, ci - 1, level) and (level == math.huge or Licences.chapterOk(s, data, ci - 1)),
+				-- The stars and the boss before it are done (the licence may still be missing).
+				starsOpen = data.campaignOpen(s.campaign, ci - 1, level),
+				licence = licenceCard(s, data, ci - 1),
 				starsNeed = data.campaignStarsNeed(ci - 1),
 				cleared = data.campaignCleared(s.campaign, ch),
 				coins = ch.coins,
@@ -512,6 +539,12 @@ function Races.start(self: Races, userId: number, mode: string, arg: any): (any?
 			local before = if i == 0 then 1 else s.campaign[data.campaignRaceId(ch, i - 1)] or 0
 			if not data.campaignOpen(s.campaign, ci, store.gateLevel(s)) or before == 0 then
 				why = "That race isn't open yet"
+				return
+			end
+			-- Its racing licence (shared/Licences; the admin skips it as every lock).
+			if store.gateLevel(s) ~= math.huge and not Licences.chapterOk(s, data, ci) then
+				local lic = Licences.forChapter(ci)
+				why = `Pass the {lic.name} at the Raceway first`
 				return
 			end
 			rival = self:_campaignRival(s, ci, i)

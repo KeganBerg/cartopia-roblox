@@ -55,6 +55,8 @@ require(script.CityProps).start()
 require(script.Raceway).start()
 -- Lap timer, lap results and the Grand Prix GO card (client/RacewayHud).
 require(script.RacewayHud).start()
+-- Racing licence tests at the raceway: the test card, track marks and result (client/LicenceRun).
+require(script.LicenceRun).start()
 -- The big title as you arrive somewhere new: Meridian City, Downtown Highvale, the Raceway (client/PlaceBanner).
 require(script.PlaceBanner).start()
 -- Side Quests out there: quest givers, markers, clues, banner and tracker (client/SideQuests).

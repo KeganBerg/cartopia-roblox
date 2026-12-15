@@ -209,12 +209,15 @@ function RacewayHud.layout()
 			stackBottom = math.max(stackBottom, bottomOf(q))
 		end
 	end
-	local lap = r:FindFirstChild("RacewayLap") :: GuiObject?
-	if lap then
-		y = clearTop(r, lap, y, blocks)
-		setTop(lap, y)
-		y = bottomOf(lap) + GAP + LIFT
-		stackBottom = math.max(stackBottom, bottomOf(lap))
+	-- The lap card, and a racing licence test's card (client/LicenceRun) under it.
+	for _, name in { "RacewayLap", "LicenceTest" } do
+		local lap = r:FindFirstChild(name) :: GuiObject?
+		if lap then
+			y = clearTop(r, lap, y, blocks)
+			setTop(lap, y)
+			y = bottomOf(lap) + GAP + LIFT
+			stackBottom = math.max(stackBottom, bottomOf(lap))
+		end
 	end
 	local flashY = FLASH_Y
 	for _, name in { "RaceHint", "RacewayGo" } do
