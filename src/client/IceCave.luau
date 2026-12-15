@@ -96,7 +96,8 @@ local function make(p: any): BasePart
 		label.TextScaled = true
 		label.TextWrapped = true
 		label.TextColor3 = if p.tc then Color3.fromHex(p.tc) else Color3.new(1, 1, 1)
-		label.FontFace = Font.fromEnum(Enum.Font.LuckiestGuy)
+		-- (The explorers' pages are handwritten.)
+		label.FontFace = Font.fromEnum(if p.font == "hand" then Enum.Font.PermanentMarker else Enum.Font.LuckiestGuy)
 		if not p.tc then
 			local stroke = Instance.new("UIStroke")
 			stroke.Thickness = 3
