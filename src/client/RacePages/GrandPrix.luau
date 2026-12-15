@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
 local data = require(Game.data) :: any
+local Licence = require(ReplicatedStorage.Shared:WaitForChild("Licence")) :: any
 local K = require(Game.kart) :: any
 local gpBeat = require(Game.gpBeat) :: any
 local raceCar = require(Game.raceCar) :: any
@@ -49,7 +50,7 @@ function GrandPrix.draw(page: Frame, ctx: any, api: any)
 	local s = store.useGame.getState()
 	local level = store.gateLevel(s)
 	local gp = s.gp or {}
-	local best = raceCar.bestCar(s.cars)
+	local best = Licence.bestCar(data, raceCar, s.cars, s.level)
 	local myBest = if best then raceCar.carPi(best) else 0
 	local grid = Ui.new("Frame", { Name = "GrandPrix", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = page }, {
 		Ui.new("UIGridLayout", { CellSize = UDim2.new(0.25, -9, 1, -6), CellPadding = UDim2.fromOffset(12, 0), SortOrder = Enum.SortOrder.LayoutOrder }),

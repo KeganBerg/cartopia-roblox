@@ -107,7 +107,10 @@ local function cornerAt(d: District, i: number, j: number, k: number, way: numbe
 	local c = CORNERS[k]
 	-- Anticlockwise walkers keep to the outside (nearer the kerb), clockwise to the inside.
 	local r = d.ring - way * SIDE
-	return cx + c[1] * (hx - r), cz + c[2] * (hz - r)
+	-- (A side along a wide street stands further back: Meridian's race boulevard.)
+	local rx = r + CityStreets.insetOf(d, i, j, if c[1] < 0 then 3 else 4)
+	local rz = r + CityStreets.insetOf(d, i, j, if c[2] < 0 then 1 else 2)
+	return cx + c[1] * (hx - rx), cz + c[2] * (hz - rz)
 end
 
 local function onRoad(d: District, x: number, z: number): boolean
@@ -117,7 +120,7 @@ local function onRoad(d: District, x: number, z: number): boolean
 		end
 	end
 	for _, l in d.zs do
-		if math.abs(z - l) < d.kerb then
+		if math.abs(z - l) < CityStreets.halfAt(d, "x", l, x) then
 			return true
 		end
 	end
@@ -233,9 +236,12 @@ local function atCorner(w: Walker, rng: Random)
 	local X, Z = d.xs[ci], d.zs[cj]
 	local sx, sz = c[1], c[2]
 	w.path = {}
+	-- (A wide street along x here, Meridian's race boulevard, puts the zebras over the street at X
+	-- further out, and the walk over it is longer.)
+	local wideX = math.max(CityStreets.halfAt(d, "x", Z, X - 17), CityStreets.halfAt(d, "x", Z, X + 17)) - d.kerb
 	if axis == "x" then
 		-- Over the street at X, on the zebra on this block's side of the crossing.
-		local zz = Z - sz * ZEBRA
+		local zz = Z - sz * (ZEBRA + wideX)
 		table.insert(w.path, { X - sx * WAIT, zz, 3 }) -- 3: waits here for the lights
 		table.insert(w.path, { X + sx * WAIT, zz })
 		w.i += sx
@@ -243,8 +249,9 @@ local function atCorner(w: Walker, rng: Random)
 		w.corner = if sz < 0 then (if -sx < 0 then 1 else 2) else (if -sx < 0 then 4 else 3)
 	else
 		local xx = X - sx * ZEBRA
-		table.insert(w.path, { xx, Z - sz * WAIT, 3 })
-		table.insert(w.path, { xx, Z + sz * WAIT })
+		local wait = WAIT + CityStreets.halfAt(d, "x", Z, xx) - d.kerb
+		table.insert(w.path, { xx, Z - sz * wait, 3 })
+		table.insert(w.path, { xx, Z + sz * wait })
 		w.j += sz
 		w.corner = if -sz < 0 then (if sx < 0 then 1 else 2) else (if sx < 0 then 4 else 3)
 	end
@@ -523,7 +530,8 @@ local LIT = {
 local function makeLamps(folder: Instance, d: District, X: number, Z: number): Lamps
 	local parts, faces = {}, {}
 	for _, c in { { -1, -1 }, { 1, 1 } } do
-		local bx, bz = X + c[1] * CityStreets.POLE, Z + c[2] * CityStreets.POLE
+		local px, pz = CityStreets.pole(d, X, Z, c[1], c[2])
+		local bx, bz = X + px, Z + pz
 		-- A face looking along ±x is seen by traffic driving along x, ±z by traffic along z.
 		for _, f in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
 			local p = Instance.new("Part")
@@ -545,7 +553,8 @@ local function makeLamps(folder: Instance, d: District, X: number, Z: number): L
 	-- crosswalks it stands by, facing the people waiting across the street.
 	local walks: { Walk } = {}
 	for _, c in { { -1, -1 }, { 1, 1 } } do
-		local bx, bz = X + c[1] * CityStreets.POLE, Z + c[2] * CityStreets.POLE
+		local px, pz = CityStreets.pole(d, X, Z, c[1], c[2])
+		local bx, bz = X + px, Z + pz
 		for _, f in { { -c[1], 0 }, { 0, -c[2] } } do
 			local wx, wz = CityStreets.toWorld(d, bx + f[1] * 0.85, bz + f[2] * 0.85)
 			local dx, dz = CityStreets.toWorld(d, f[1], f[2])

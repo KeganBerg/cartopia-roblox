@@ -14,6 +14,8 @@ local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
 local data = require(Game.data) :: any
 local raceCar = require(Game.raceCar) :: any
+local Licence = require(ReplicatedStorage.Shared:WaitForChild("Licence")) :: any
+local LicenceRun = require(script.Parent.LicenceRun) :: any
 local venues = require(Game.scene_venues) :: any
 local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
@@ -80,10 +82,10 @@ local function stars(n: number): string
 	return string.rep("★", n) .. string.rep("☆", 3 - n)
 end
 
--- The car picked to race with, else the best one.
+-- The car picked to race with, else the best one (only cars their level may race, shared/Licence).
 local function myCar(): any?
 	local s = store.useGame.getState()
-	return raceCar.raceCarOf(s.cars, s.raceCar)
+	return Licence.raceCarOf(data, raceCar, s.cars, s.raceCar, s.level)
 end
 
 -- The town rival a card is for (its id is "rival-<id>").
@@ -306,10 +308,17 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local piChip = Ui.new("Frame", { Position = UDim2.fromOffset(100, 50), Size = UDim2.fromOffset(math.ceil(Ui.textWidth(piText, 13)) + 14, 18), BackgroundColor3 = Color3.fromHex("#ffd54f"), Parent = face }, { Ui.corner(6), Ui.stroke(1.5, Ui.LINE) })
 		Ui.text({ Text = piText, TextSize = 13, TextColor3 = Ui.LINE, Size = UDim2.fromScale(1, 1), Parent = piChip })
 		Ui.text({ Text = skill, Body = true, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 100 + piChip.Size.X.Offset, 0, 50), Size = UDim2.fromOffset(300, 18), TextColor3 = Color3.fromHex("#cfe0ff"), Parent = face })
-		if #s.cars > 1 then
+		-- Only the cars their level may race (shared/Licence).
+		local racers = {}
+		for _, c in s.cars do
+			if Licence.ok(data, c.model, s.level) then
+				table.insert(racers, c)
+			end
+		end
+		if #racers > 1 then
 			-- Each tap moves to the next car down by PI, round to the quickest again.
 			local function nextCar()
-				local list = table.clone(s.cars)
+				local list = table.clone(racers)
 				table.sort(list, function(a, b)
 					return raceCar.carPi(a) > raceCar.carPi(b)
 				end)
@@ -966,7 +975,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local evp = events.eventProgress(s.event)
 		local evWon = if evp then evp.won or 0 else 0
 		-- The PI the event's rivals sit around: the one entered with, else the best car's (Race.tsx evBase).
-		local evBest = raceCar.bestCar(s.cars or {})
+		local evBest = Licence.bestCar(data, raceCar, s.cars or {}, s.level)
 		local evBase = if evp and evp.pi then evp.pi elseif evBest then raceCar.carPi(evBest) else 0
 		local function eventScene(face: GuiObject, o: { [string]: any })
 			o.night = ev.night
@@ -1214,7 +1223,9 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 				-- The rival's car is close to your best one (Rivals.tsx rivalMatch).
 				local best = 10
 				for _, c in s.cars do
-					best = math.max(best, raceCar.carPi(c))
+					if Licence.ok(data, c.model, s.level) then
+						best = math.max(best, raceCar.carPi(c))
+					end
 				end
 				local ladder = rivals.rivalPi(cur.def, cur.visit, best)
 				local near, nearD = nil, math.huge
@@ -1623,10 +1634,22 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 					sel = i
 				end
 			end
+			local found = false
 			for i, ch in list do
 				if ch.open and not ch.cleared then
 					sel = i
+					found = true
 					break
+				end
+			end
+			-- Everything open is cleared, and the next chapter waits only on its racing licence:
+			-- that chapter, with its TAKE TEST card.
+			if not found then
+				for i, ch in list do
+					if not ch.open and ch.starsOpen then
+						sel = i
+						break
+					end
 				end
 			end
 		end
@@ -1660,7 +1683,28 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		if not ch.open then
-			Ui.text({ Text = `🔒 Get ★{ch.starsNeed} in the chapters before to open {ch.name}`, Body = true, TextSize = 18, TextWrapped = true, Size = UDim2.new(1, 0, 0, 80), TextColor3 = Ui.MUTED, Parent = rows })
+			if not ch.starsOpen then
+				Ui.text({ LayoutOrder = 1, Text = `🔒 Get ★{ch.starsNeed} in the chapters before to open {ch.name}`, Body = true, TextSize = 18, TextWrapped = true, Size = UDim2.new(1, 0, 0, if ch.licence and not ch.licence.has then 48 else 80), TextColor3 = Ui.MUTED, Parent = rows })
+			end
+			-- Its racing licence (shared/Licences): a short driving test at the Raceway.
+			local lic = ch.licence
+			if lic and not lic.has then
+				local box = Ui.new("Frame", { Name = "LicenceCard", LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 212), BackgroundColor3 = Ui.WHITE, Parent = rows }, { Ui.corner(16), Ui.stroke(2.5, Color3.fromHex(lic.color):Lerp(Color3.new(0, 0, 0), 0.3)) })
+				LicenceRun.badge(box, lic.n, UDim2.fromOffset(132, 82), UDim2.fromOffset(14, 14), not lic.canTake)
+				Ui.text({ Name = "Need", Text = `{lic.name} needed`, TextSize = 22, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(160, 14), Size = UDim2.new(1, -174, 0, 26), TextColor3 = Ui.INK, Parent = box })
+				Ui.text({ Name = "Where", Text = `🏁 {lic.what} at the Raceway`, Body = true, Weight = "heavy", TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(160, 42), Size = UDim2.new(1, -174, 0, 20), TextColor3 = Ui.MUTED, Parent = box })
+				for k, step in lic.steps do
+					Ui.text({ Name = `Step{k}`, Text = `{k}. {step}`, Body = true, Weight = "heavy", TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(160, 62 + (k - 1) * 20), Size = UDim2.new(1, -174, 0, 20), TextColor3 = Ui.INK, Parent = box })
+				end
+				local bp = { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.new(1, -28, 0, 52), Parent = box }
+				if lic.canTake then
+					Ui.buy(bp, "🏁 TAKE TEST", "green", function()
+						LicenceRun.take(ctx, lic.n)
+					end, 22)
+				else
+					Ui.buy(bp, `🔒 Pass the {lic.before} first`, "grey", nil, 20)
+				end
+			end
 			return
 		end
 		local car = myCar()

@@ -228,7 +228,9 @@ end
 -- One town on a board: place, the owner's face, town and owner, their car on show, the points.
 local function townRow(list: Instance, order: number, r: any, kit: any, plus: boolean)
 	local buttons = {}
-	if r.here then
+	-- In this server: drive over. Away: their town from above (server/AwayTowns).
+	local canVisit = r.here or (not r.mine and (r.id or 0) > 0)
+	if canVisit then
 		table.insert(buttons, { text = "🏠 Visit", kind = "garage", width = 96, onClick = function()
 			kit.visit(r.id)
 		end })
@@ -254,7 +256,7 @@ local function townRow(list: Instance, order: number, r: any, kit: any, plus: bo
 			st.Color = GOLD
 		end
 	end
-	local right = 16 + (if r.here then 124 else 0)
+	local right = 16 + (if canVisit then 124 else 0)
 	local pts = `{if plus then "+" else ""}{Ui.commas(r.points or 0)}`
 	local pw = math.max(Ui.textWidth(pts, 24) + 8, 110)
 	Ui.text({ Name = "Points", Text = pts, TextSize = 24, TextColor3 = GREEN, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -right, 0.5, 0), Size = UDim2.fromOffset(pw, 32), Parent = rowFrame })

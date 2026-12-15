@@ -21,7 +21,10 @@ end
 
 -- Rarest first. x: each car's base "1 in X" (the Commons have none: they're what's left). The
 -- five gem cars (salon, lambo, sovereign, orafo, fulmine) left on 2026-12-10: they only come from
--- the Gold and Diamond Crates or a gem buy now (shared/GemCrates, Kegan's call).
+-- the Gold and Diamond Crates or a gem buy now (shared/GemCrates, Kegan's call). The three secret
+-- resto-mods (sprint, revenant, pontone: the fastest cars in the game) left on 2026-12-15 so a
+-- new player can't roll past every Mythic in their first hour; as on the web, they're built from
+-- crate pieces only.
 RollOdds.TIERS = {
 	-- The Lucky Roll's own cars (Kegan's pick, 2026-12-11; drawn in tools/rollcars): each in a
 	-- tier of its own at its own uneven "1 in X", looking and sounding like its rank. Ethereal is
@@ -42,11 +45,11 @@ RollOdds.TIERS = {
 		name = "Legendary",
 		x = 25000,
 		color = "#ffb300",
-		cars = { "tusker", "rattler", "gtr", "revenant", "shinden", "cottonmouth", "pontone", "ringmeister" },
+		cars = { "tusker", "rattler", "gtr", "shinden", "cottonmouth", "ringmeister" },
 	},
 	{ id = "epic3", name = "Epic", x = 5300, color = "#a64dff", rank = "epic", cars = { "sunskate" } },
 	{ id = "epic2", name = "Epic", x = 3700, color = "#a64dff", rank = "epic", cars = { "fireline" } },
-	{ id = "epic", name = "Epic", x = 2500, color = "#a64dff", cars = { "gullwing", "stomper", "charger", "kreis", "vette", "current", "bergmeister", "hellcat", "sprint" } },
+	{ id = "epic", name = "Epic", x = 2500, color = "#a64dff", cars = { "gullwing", "stomper", "charger", "kreis", "vette", "current", "bergmeister", "hellcat" } },
 	{ id = "rare3", name = "Rare", x = 430, color = "#2f8bff", rank = "rare", cars = { "stretch" } },
 	{ id = "rare2", name = "Rare", x = 310, color = "#2f8bff", rank = "rare", cars = { "paddle" } },
 	{ id = "rare", name = "Rare", x = 250, color = "#2f8bff", cars = { "ridgeback", "speedster", "baron", "stallion", "crusher", "lemans", "kitsune", "rally" } },
@@ -228,7 +231,8 @@ end
 RollOdds.EVENT_AURAS = { id = "event", name = "Event", x = 0, color = "#ff8a3a", luck = 1, cars = { "ev_inferno", "ev_storm", "ev_frost", "ev_starfall" } } :: Tier
 
 -- A duplicate pays back this share of the car's price (coins; gems for a car sold for gems).
-RollOdds.DUPE_SHARE = 0.05
+-- 5% until 2026-12-15: duplicates paid several times a new town's income (Kegan picked 2%).
+RollOdds.DUPE_SHARE = 0.02
 
 function RollOdds.potion(id: string): any
 	for _, p in RollOdds.POTIONS do

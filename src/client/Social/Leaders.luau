@@ -186,7 +186,8 @@ function Leaders.draw(list: Instance, kit: any, state: any)
 			order += 1
 			local mine = r.id == me.UserId
 			local buttons = {}
-			if r.here then
+			-- In this server: drive over. Away: their town from above (server/AwayTowns).
+			if r.here or (not mine and (r.id or 0) > 0) then
 				table.insert(buttons, { text = "🏠 Visit", kind = "garage", width = 92, onClick = function()
 					kit.visit(r.id)
 				end })
@@ -206,14 +207,15 @@ function Leaders.draw(list: Instance, kit: any, state: any)
 			-- Their crew's tag after the name (web ClanTag on leaderboard rows).
 			-- (At the row's right, before its buttons; the name gives up the room.)
 			if r.crew and rowFrame then
-				local right = 10
+				-- (Measured as Panels/Friends' row lays its buttons out, so it sits just left of them.)
+				local right = 12
 				for _, b in buttons do
-					right += b.width + 6
+					right += math.max(math.round(b.width * 1.2), 58) + 8
 				end
 				local pill = Crew.tag(rowFrame, r.crew, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -right, 0, 8) })
 				for _, d in rowFrame:GetChildren() do
 					if d:IsA("TextLabel") and d.Text == name then
-						d.Size = UDim2.new(1, -54 - right - pill.Size.X.Offset - 8, 0, 20)
+						d.Size = UDim2.new(1, -80 - right - pill.Size.X.Offset - 8, 0, 28)
 					end
 				end
 			end

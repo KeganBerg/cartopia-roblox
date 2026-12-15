@@ -57,6 +57,7 @@ local WHY = {
 	["loading"] = "Their town is on its way. Try again in a moment.",
 	["couldn't load"] = "Couldn't load their town. Try again.",
 	["no plots"] = "Every plot in this server is taken right now",
+	["towns busy"] = "Lots of towns are open right now. Try again in a minute.",
 	["racing"] = "One of you is already in a live race",
 	["wait"] = "Give them a moment before asking again",
 	["expired"] = "That challenge has run out",

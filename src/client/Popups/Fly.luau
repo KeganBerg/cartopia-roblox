@@ -14,6 +14,7 @@ local Icons = require(script.Parent.Parent.Icons)
 local Remote = require(script.Parent.Parent.Remote)
 local Kit = require(script.Parent.Kit)
 local Juice = require(script.Parent.Parent.Juice)
+local Town = require(script.Parent.Parent.Town)
 
 local Fly = {}
 
@@ -251,8 +252,7 @@ function Fly.start(ctx: any)
 				local uid = d:IsA("Model") and d:GetAttribute("Uid")
 				if uid and want[uid] then
 					want[uid] = nil
-					local h = (d:GetAttribute("Height") :: number?) or 10
-					Juice.world(d:GetPivot().Position + Vector3.new(0, h + 2, 0), { big = gain.coins >= 1000 })
+					Juice.world(d:GetPivot().Position + Vector3.new(0, Town.overRoof(d :: Model, 2), 0), { big = gain.coins >= 1000 })
 				end
 			end
 		end

@@ -166,6 +166,26 @@ local function make(p: any, parent: Instance): BasePart
 		mesh.MeshType = Enum.MeshType.Sphere
 		mesh.Parent = part
 	end
+	if p.text then
+		-- Spray paint, Gus's pages, the Water Works plates.
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = (Enum.NormalId :: any)[p.textFace or "Front"]
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 40
+		gui.LightInfluence = 0.6
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(0.92, 0.9)
+		label.Position = UDim2.fromScale(0.04, 0.05)
+		label.Text = p.text
+		label.TextScaled = true
+		label.TextWrapped = true
+		label.Rotation = p.textRot or 0
+		label.TextColor3 = Color3.fromHex(p.tc or "#ffffff")
+		label.FontFace = if p.font == "hand" then Font.fromEnum(Enum.Font.PermanentMarker) else Ui.TITLE
+		label.Parent = gui
+		gui.Parent = part
+	end
 	if p.lamp then
 		local light = Instance.new("PointLight")
 		light.Color = Color3.fromHex(p.lamp.colour)

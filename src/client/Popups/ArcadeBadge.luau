@@ -29,7 +29,7 @@ local function make(model: Model, parent: Instance, open: () -> ()): Badge
 		Active = true,
 		LightInfluence = 0,
 		Size = UDim2.fromOffset(46, 44),
-		StudsOffsetWorldSpace = Vector3.new(0, ((model:GetAttribute("Height") :: number?) or 10) + 4 + LIFT, 0),
+		StudsOffsetWorldSpace = Vector3.new(0, Town.overRoof(model, 4 + LIFT), 0),
 		MaxDistance = MAX_DISTANCE,
 		ResetOnSpawn = false,
 		Parent = parent,

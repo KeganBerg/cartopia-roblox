@@ -607,6 +607,19 @@ local function stall(m: Instance, cf: CFrame, kind: any, rng: Random)
 	t.Font = Enum.Font.LuckiestGuy
 	t.TextColor3 = Color3.new(1, 1, 1)
 	t.Parent = gui
+	-- The stall's name on the board's outer face too (it looks out along a road into the square),
+	-- and a striped back wall instead of bare planks.
+	local outer = part(s, "StallSignBack", Vector3.new(17, 4.4, 0.4), cf * CFrame.new(0, 20.6, -2.95), Color3.fromHex("#1a2340"))
+	local og = Instance.new("SurfaceGui")
+	og.Face = Enum.NormalId.Back
+	og.CanvasSize = Vector2.new(340, 88)
+	og.LightInfluence = 0
+	og.Parent = outer
+	local ot = t:Clone()
+	ot.Parent = og
+	for i = -2, 2 do
+		part(s, "StallBackStripe", Vector3.new(4, 11.4, 0.3), cf * CFrame.new(i * 4, 6.6, 6.62), if i % 2 == 0 then c else CREAM, { Material = M.WoodPlanks })
+	end
 	-- Wares on the counter.
 	for i, w in kind.wares do
 		local x = (i - 2) * 6
@@ -698,6 +711,17 @@ local function stage(m: Instance, at: Vector3, name: string, title: string, acce
 	for k = -3, 3 do
 		ball(s, "BackBulb", 1.4, (back * CFrame.new(k * 4, 29.6, 0)).Position, if k % 2 == 0 then GLOW else accent, { Material = M.Neon, CanCollide = false })
 	end
+	-- The backdrop's outer face looks down a road into the square: the stage's name there too,
+	-- so it isn't a bare gold board to anyone walking or driving in.
+	local out = part(s, "BackOut", Vector3.new(27.4, 12.6, 0.4), back * CFrame.new(0, 21, 0.75), Color3.fromHex("#1a2340"), { Material = M.SmoothPlastic })
+	local og = Instance.new("SurfaceGui")
+	og.Face = Enum.NormalId.Back
+	og.CanvasSize = Vector2.new(548, 252)
+	og.LightInfluence = 0
+	og.Parent = out
+	local first, rest = string.match(title, "^(TOP CAR) (.+)$")
+	words(og, "Head", first or title, 0.1, 0.42, GOLD, Color3.fromHex("#0d1428"))
+	words(og, "Sub", rest or "", 0.56, 0.3, Color3.new(1, 1, 1), Color3.fromHex("#0d1428"))
 end
 
 -- The season's centrepiece: in winter a giant decorated pine (stacked tiers, snow on each,

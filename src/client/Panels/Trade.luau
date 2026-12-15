@@ -70,6 +70,18 @@ local CLOSED: { [string]: string } = {
 local state: any = nil
 local redraw: (() -> ())? = nil
 local invites: { any } = {}
+
+-- The uids of the cars this player has put in a trade that's still open (the garage keeps them
+-- out of "sell duplicates").
+function Trade.offered(): { [string]: boolean }
+	local out = {}
+	if state and state.kind == "trade" and state.me then
+		for _, c in state.me.offer or {} do
+			out[c.uid] = true
+		end
+	end
+	return out
+end
 local invitesAt = 0
 local inviteChanged = Instance.new("BindableEvent")
 

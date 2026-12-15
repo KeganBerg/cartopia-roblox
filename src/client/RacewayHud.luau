@@ -70,10 +70,102 @@ end
 
 local GAP = 14
 local LIFT = 4 -- a card's face sits this far above its frame (Ui.shadowed drop)
-local BANNER_Y = 192 -- a banner's spot when no lap card is up
-local QUEST_Y = 124 -- a Side Quest card's spot, just under the goal tracker
 local FLASH_Y = 240 -- the flash's spot when no banner is up
 local flashHolder: Frame? = nil
+
+-- Where the HUD's centre column (town name, MY CARS, goal tracker; client/Hud's Center) ends
+-- just now: the stack starts GAP under it, so a card sits right under the last pill shown and
+-- moves up when that pill goes (Kegan, 2026-12-14: the Grand Prix banner sat too low under
+-- "Paint a car"). Watches the column so the stack follows it.
+local watched: Instance? = nil
+local function centreBottom(r: Instance): number
+	local c = r:FindFirstChild("Center")
+	if not (c and c:IsA("GuiObject")) then
+		return 110
+	end
+	if watched ~= c then
+		watched = c
+		local function watch(k: Instance)
+			if k:IsA("GuiObject") then
+				k:GetPropertyChangedSignal("Visible"):Connect(function()
+					RacewayHud.layout()
+				end)
+				local hand = k:FindFirstChild("GoalHand")
+				if hand then
+					hand:GetPropertyChangedSignal("Visible"):Connect(function()
+						RacewayHud.layout()
+					end)
+				end
+			end
+		end
+		for _, k in c:GetChildren() do
+			watch(k)
+		end
+		c.ChildAdded:Connect(watch)
+	end
+	if not c.Visible then
+		return 0
+	end
+	local pad = 0
+	local list = c:FindFirstChildOfClass("UIListLayout")
+	if list then
+		pad = list.Padding.Offset
+	end
+	local h, n, hang = 0, 0, 0
+	for _, k in c:GetChildren() do
+		if k:IsA("GuiObject") and k.Visible then
+			h += k.Size.Y.Offset
+			n += 1
+			-- (A new town's hand and NEXT GOAL tag bob under the goal tracker: client/Guide.)
+			local hand = k:FindFirstChild("GoalHand")
+			if hand and hand:IsA("GuiObject") and hand.Visible then
+				hang = math.max(hang, hand.Position.Y.Offset + hand.Size.Y.Offset)
+			end
+		end
+	end
+	return c.Position.Y.Offset + h + math.max(0, n - 1) * pad + hang
+end
+
+-- The HUD's corner blocks (level dial, counters, hub event pill, STORE; fuel and the top-right
+-- keys), in Root's units: a wide card in the stack starts under any it would reach across (a
+-- small phone's Grand Prix banner is wider than the gap between them).
+local function corners(r: Instance): { { number } }
+	local out = {}
+	local scale = r:FindFirstChildOfClass("UIScale")
+	local s = if scale then scale.Scale else 1
+	local at = (r :: GuiObject).AbsolutePosition
+	for _, side in { "Left", "Right" } do
+		local f = r:FindFirstChild(side)
+		if f and f:IsA("GuiObject") and f.Visible then
+			for _, k in f:GetChildren() do
+				-- (Hidden ones too: an open menu hides the ones it covers for a moment, client/Hud.)
+				if k:IsA("GuiObject") and k.AbsoluteSize.X > 0 then
+					local p = (k.AbsolutePosition - at) / s
+					local z = k.AbsoluteSize / s
+					table.insert(out, { p.X, p.X + z.X, p.Y + z.Y })
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- Where a centred card's top can go, at or below y, clear of the corner blocks.
+local function clearTop(r: Instance, g: GuiObject, y: number, blocks: { { number } }): number
+	local W = (r :: GuiObject).Size.X.Offset
+	local w = W * g.Size.X.Scale + g.Size.X.Offset
+	local cap = g:FindFirstChildOfClass("UISizeConstraint")
+	if cap then
+		w = math.clamp(w, cap.MinSize.X, cap.MaxSize.X)
+	end
+	local x0, x1 = W / 2 - w / 2, W / 2 + w / 2
+	for _, b in blocks do
+		if b[1] < x1 and b[2] > x0 then
+			y = math.max(y, b[3] + GAP)
+		end
+	end
+	return y
+end
 
 -- Top and bottom edges whatever the anchor (Motion.pop centres a pop-up's anchor while it grows).
 local function topOf(g: GuiObject): number
@@ -102,21 +194,30 @@ function RacewayHud.layout()
 	if not r then
 		return
 	end
-	local y = BANNER_Y
+	local top = centreBottom(r) + GAP
+	local blocks = corners(r)
+	local y = top
 	local stackBottom = 0
-	local qy = QUEST_Y
+	local qy = top
 	for _, name in { "RatJoeBar", "SideQuestBanner", "SideQuestTracker" } do
 		local q = r:FindFirstChild(name) :: GuiObject?
 		if q and q:IsA("GuiObject") then
+			qy = clearTop(r, q, qy, blocks)
 			setTop(q, qy)
 			qy = bottomOf(q) + GAP + LIFT
 			y = math.max(y, qy)
 			stackBottom = math.max(stackBottom, bottomOf(q))
 		end
 	end
-	local lap = r:FindFirstChild("RacewayLap") :: GuiObject?
-	if lap then
-		y = math.max(y, bottomOf(lap) + GAP + LIFT)
+	-- The lap card, and a racing licence test's card (client/LicenceRun) under it.
+	for _, name in { "RacewayLap", "LicenceTest" } do
+		local lap = r:FindFirstChild(name) :: GuiObject?
+		if lap then
+			y = clearTop(r, lap, y, blocks)
+			setTop(lap, y)
+			y = bottomOf(lap) + GAP + LIFT
+			stackBottom = math.max(stackBottom, bottomOf(lap))
+		end
 	end
 	local flashY = FLASH_Y
 	for _, name in { "RaceHint", "RacewayGo" } do
@@ -126,6 +227,7 @@ function RacewayHud.layout()
 			b.Visible = not RacewayHud.underground
 		end
 		if b and b:IsA("GuiObject") and b.Visible then
+			y = clearTop(r, b, y, blocks)
 			setTop(b, y)
 			y = bottomOf(b) + GAP + LIFT
 			flashY = math.max(flashY, bottomOf(b) + GAP)

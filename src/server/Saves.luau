@@ -292,18 +292,10 @@ end
 
 -- Reads a player's save without taking its lock (nil for a player who never played), for showing
 -- their town to visitors while they're away (server/AwayTowns). Never written back.
+-- A plain GetAsync: no UpdateAsync, no lock, nothing written, ever.
 function Saves.peek(self: Saves, userId: number): any?
-	local key = keyOf(userId)
-	local record: Record? = nil
 	local store = self.store :: any
-	if store.GetAsync then
-		record = store:GetAsync(key)
-	else
-		store:UpdateAsync(key, function(old: Record?): Record?
-			record = old
-			return nil -- leave it untouched
-		end)
-	end
+	local record = store:GetAsync(keyOf(userId))
 	return if type(record) == "table" then record.save else nil
 end
 

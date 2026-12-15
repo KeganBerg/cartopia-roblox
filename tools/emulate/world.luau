@@ -13,7 +13,7 @@ local process = require("@lune/process")
 local Emu = require("./roblox")
 local roblox = require("@lune/roblox")
 local Gui = require("./gui")
-local Instance, Vector3, CFrame = roblox.Instance, roblox.Vector3, roblox.CFrame
+local Instance, Vector3, CFrame, Color3, Enum = roblox.Instance, roblox.Vector3, roblox.CFrame, roblox.Color3, roblox.Enum
 
 local emu = Emu.load(process.args[1] or "build/place.rbxl")
 local game = emu.game
@@ -129,6 +129,39 @@ for _, m in WorldLife.cars() do
 	onRoad += 1
 end
 print(`{onRoad} road cars in sight, {#game.Workspace.Verges:GetChildren()} verge stretches built`)
+
+-- The road signs (server/Signposts), with the crossroads signs between the towns. render.mjs
+-- draws no Frame-built sign face, so each crossroads panel gets a see-through strip that says it.
+local signFolder = emu.require(SSS.Server.Signposts).start(world)
+local ARROWS = { [0] = "↑", [90] = "→", [-90] = "←", [45] = "↗", [-45] = "↖" }
+local smalls = 0
+for _, m in signFolder:GetChildren() do
+	if string.sub(m.Name, 1, 10) == "Crossroads" then
+		smalls += 1
+		local panel = m.Panel
+		local strip = Instance.new("Part")
+		strip.Name = "PreviewFace"
+		strip.Size = panel.Size
+		strip.CFrame = panel.CFrame * CFrame.new(0, 0, -0.15) * CFrame.Angles(0, math.pi, 0)
+		strip.Color = Color3.fromHex("#0b6a39")
+		strip.Parent = m
+		local g = Instance.new("SurfaceGui")
+		g.Face = Enum.NormalId.Back
+		g.CanvasSize = roblox.Vector2.new(520, 152)
+		g.Parent = strip
+		local t = Instance.new("TextLabel")
+		t.Size = roblox.UDim2.fromScale(1, 1)
+		t.BackgroundTransparency = 1
+		t.TextColor3 = Color3.new(1, 1, 1)
+		t.TextScaled = true
+		local face = panel:FindFirstChild("Face")
+		local row = face and face:FindFirstChild("Board") and face.Board:FindFirstChild("Row1")
+		local deg = row and row.Arrow.Rotation or 0
+		t.Text = (if deg < 0 then ARROWS[deg] .. " " else "") .. "Cartopia Hub" .. (if deg >= 0 then " " .. ARROWS[deg] else "")
+		t.Parent = g
+	end
+end
+print(`{smalls} crossroads signs`)
 
 local parts = {}
 for _, d in game.Workspace:GetDescendants() do

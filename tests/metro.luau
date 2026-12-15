@@ -74,7 +74,9 @@ return function(test)
 				worst = math.max(worst, n)
 			end
 		end
-		assert(worst < 2600, `{worst} detail parts round one crossing`)
+		-- (2,800 since every low-street shop got its own building, 2026-12-15: those replaced the
+		-- skyline's low blocks, so a street spot holds ~500 fewer parts in all on a phone.)
+		assert(worst < 2800, `{worst} detail parts round one crossing`)
 		for _, s in spots do
 			assert(s.yaw == Metro.YAW, "spot turned the city's way")
 			for _, p in s.pieces do
@@ -175,8 +177,12 @@ return function(test)
 				assert(p.y >= Metro.Y + 0.5, "a car in the garage's floor")
 			elseif p.name == "car" then
 				cars += 1
-				-- In the parking strip, clear of the traffic lane (5.5 from the middle) and the kerb.
-				assert(d >= 8.5 and d <= 13.5, `a parked car {d} from the street's middle`)
+				-- In a bay let into the sidewalk (Metro.bays): wholly off the road (its kerb 14 from the
+				-- middle, a car 5 wide) and clear of the bay's back kerb.
+				local off = Metro.STEP / 2 - Metro.BAY_CAR
+				assert(math.abs(d - off) < 0.01, `a parked car {d} from the street's middle`)
+				assert(d - 2.5 > Metro.KERB + 0.3, "a parked car sticks out into the road")
+				assert(d + 2.5 < Metro.STEP / 2 - Metro.BAY_IN - Metro.BAY_KERB - 0.3, "a parked car in the bay's kerb")
 				assert(math.abs(p.y - Metro.Y) < 0.01, "on the street")
 			else
 				if p.name == "tree@1" or p.name == "pine@1" then
@@ -207,5 +213,70 @@ return function(test)
 				assert(p.n ~= "Car" and p.n ~= "Cabin" and p.n ~= "Wheels" and p.n ~= "Leaves" and p.n ~= "Trunk" and p.n ~= "Hydrant", `a stand-in {p.n}`)
 			end
 		end
+	end)
+
+	test("metro: Park Street's race boulevard is wide, clear of parked cars and bus stops, its lots back", function()
+		local R = Metro.RACE
+		local Sewer = require("../src/shared/Sewer")
+		local on = function(u: number, v: number, pad: number): boolean
+			return math.abs(v - R.v) < R.half + pad and u > R.u0 and u < R.u1
+		end
+		for _, b in Metro.blocks() do
+			local along = (b.j == R.j - 1 or b.j == R.j) and b.i >= R.i0 and b.i <= R.i1
+			if along then
+				assert(not b.park and not b.arena, `block {b.i},{b.j} on the boulevard is built on`)
+			end
+			for _, l in b.lots do
+				-- Every lot's edge at least a sidewalk (and its kerb) from the boulevard's middle.
+				local near = math.min(math.abs(l.v - l.d / 2 - R.v), math.abs(l.v + l.d / 2 - R.v))
+				if along then
+					assert(near >= R.half + 10 + 3 - 1e-6, `lot on block {b.i},{b.j} only {near} from the boulevard's middle`)
+				end
+			end
+		end
+		-- No parked cars or bus stops on it; its sidewalk furniture stands with the kerb, set back.
+		for _, p in Metro.props() do
+			local u, v = Metro.toCity(p.x, p.z)
+			if p.name == "car" then
+				assert(not on(u, v, 4), `a car parked on the boulevard at {u},{v}`)
+			end
+			local mid = math.huge -- (the avenues' own lamps stand by the crossings)
+			for _, l in Metro.U_LINES do
+				mid = math.min(mid, math.abs(u - l))
+			end
+			if p.name == "prop:lamp" and math.abs(v - R.v) < 60 and u > R.u0 + 30 and u < R.u1 - 30 and mid > 30 then
+				assert(math.abs(math.abs(v - R.v) - (R.half + 6)) < 0.5, `a lamp {math.abs(v - R.v)} from the boulevard's middle`)
+				assert(math.abs(u - R.from) > 10 and math.abs(u - R.to) > 10, "lamps clear of the arches' posts")
+			end
+		end
+		for _, s in Metro.shelters() do
+			local u, v = Metro.toCity(s.x, s.z)
+			assert(not on(u, v, 14), `a bus stop on the boulevard at {u}`)
+		end
+		for _, e in Sewer.exits() do
+			local u, v = Metro.toCity(e.top.x, e.top.z)
+			assert(not on(u, v, 14), "a sewer manhole on the boulevard")
+		end
+		-- The kerb bands stand at the boulevard's edge, not the old street's.
+		local spots = Metro.spots("winter")
+		local kerbs = 0
+		for _, sp in spots do
+			local u0, v0 = Metro.toCity(sp.x, sp.z)
+			for _, p in sp.pieces do
+				if p.n == "Kerb" and p.d and p.d < 2 then
+					local v = v0 + p.v
+					local u = u0 + p.u
+					if math.abs(v - R.v) < 40 and u > R.u0 + 30 and u < R.u1 - 30 then
+						kerbs += 1
+						assert(math.abs(math.abs(v - R.v) - (R.half + 0.6)) < 0.01, `a kerb {math.abs(v - R.v)} from the boulevard's middle`)
+					end
+				end
+			end
+		end
+		assert(kerbs == 2 * (R.i1 - R.i0 + 1), `the boulevard's kerbs ({kerbs})`)
+		-- Closed to traffic along it, open across it.
+		assert(Metro.closed("x", R.v, 0.5 * (R.u0 + R.u1) + 1), "closed along")
+		assert(not Metro.closed("z", 0, R.v), "open across")
+		assert(Metro.streetHalf(true, R.v, 0) == R.half and Metro.streetHalf(true, R.v, R.u1 + 50) == Metro.KERB, "half widths")
 	end)
 end

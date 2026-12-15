@@ -321,8 +321,7 @@ local function Forklift(folder: Instance, x: number, z: number, ry: number)
 	for _, w in { { -0.5, 0.5 }, { 0.5, 0.5 }, { -0.5, -0.55 }, { 0.5, -0.55 } } do
 		part(folder, Vector3.new(0.2, 0.48, 0.48), at * CF(w[1], 0.24, w[2]), { color = "#1c1c1c", shape = "Cylinder" })
 	end
-	local beacon = part(folder, Vector3.new(0.08, 0.14, 0.14), at * CF(0.3, 2.28, -0.4) * UPRIGHT, { color = "#ff9100", material = Enum.Material.Neon, shape = "Cylinder", shadow = false })
-	light("PointLight", beacon, { Color = hex("#ff6d00"), Brightness = 1.5, Range = 6 })
+	part(folder, Vector3.new(0.08, 0.14, 0.14), at * CF(0.3, 2.28, -0.4) * UPRIGHT, { color = "#ff9100", material = Enum.Material.Neon, shape = "Cylinder", shadow = false })
 end
 
 local function Drum(folder: Instance, x: number, z: number, color: string)
@@ -371,8 +370,7 @@ local function HangingLamp(folder: Instance, x: number, z: number, y: number)
 	local at = CFrame.new(ORIGIN + P(x, y, z))
 	part(folder, Vector3.new(0.024, 2.8, 0.024), at * CF(0, 1.4, 0), { color = "#263238" })
 	part(folder, Vector3.new(0.32, 0.84, 0.84), at * UPRIGHT, { color = "#2e3b43", shape = "Cylinder", material = Enum.Material.Metal })
-	local bulb = part(folder, Vector3.new(0.2, 0.2, 0.2), at * CF(0, -0.18, 0), { color = "#fff8e1", material = Enum.Material.Neon, shape = "Ball", shadow = false })
-	light("SpotLight", bulb, { Face = Enum.NormalId.Bottom, Color = hex("#ffd18a"), Brightness = 0.6, Range = 30, Angle = 70 })
+	part(folder, Vector3.new(0.2, 0.2, 0.2), at * CF(0, -0.18, 0), { color = "#fff8e1", material = Enum.Material.Neon, shape = "Ball", shadow = false })
 end
 
 -- The building: concrete floor with its walkways, the lift and its hazard ring, the corrugated
@@ -413,8 +411,7 @@ local function Depot(folder: Instance)
 			box(3.4, 0.03, 0.02, -6.2, 2.0 + i * 0.2, -6.71, { color = "#8a9aa3", shadow = false })
 		end
 		box(3.2, 1.9, 0.05, -6.2, 1.0, -7.06, { color = "#1a2a4a", material = Enum.Material.Neon, shadow = false })
-		local street = box(3.0, 0.6, 0.02, -6.2, 0.9, -7.0, { color = "#7aa7ff", material = Enum.Material.Neon, transparency = 0.6, shadow = false })
-		light("PointLight", street, { Color = hex("#7aa7ff"), Brightness = 1.2, Range = 22 })
+		box(3.0, 0.6, 0.02, -6.2, 0.9, -7.0, { color = "#7aa7ff", material = Enum.Material.Neon, transparency = 0.6, shadow = false })
 		for _, dx in { -1.75, 1.75 } do
 			box(0.14, 4, 0.14, -6.2 + dx, 2, -6.82, { color = "#ffc400" })
 			for i = 0, 7 do
@@ -430,7 +427,6 @@ local function Depot(folder: Instance)
 		for _, t in { { 0, 0.7, 5.3, 0.05 }, { 0, -0.7, 5.3, 0.05 }, { -2.65, 0, 0.05, 1.4 }, { 2.65, 0, 0.05, 1.4 } } do
 			box(t[3], t[4], 0.05, t[1], 3.3 + t[2], -6.74, { color = "#00e5ff", material = Enum.Material.Neon, shadow = false })
 		end
-		light("PointLight", face, { Color = hex("#ff4fd8"), Brightness = 0.55, Range = 30 })
 		local sub = box(2.2, 0.55, 0.04, 5.9, 3.0, -6.82, { color = "#263238", shadow = false })
 		sign(sub, "LOADING BAY 3", "#ffc400", "#263238", Enum.Font.GothamBlack)
 	end
@@ -467,22 +463,10 @@ local function Depot(folder: Instance)
 	part(folder, Vector3.new(0.12, 0.12, 0.12), at * CF(2.4, 0.53, 1.4), { color = "#ff6d00", shape = "Ball" })
 	HangingLamp(folder, -6, -3, 5.4)
 	HangingLamp(folder, 6, -3, 5.4)
-	-- The work lamp right over the lift (its shade hangs up in the dark; the light is the scene's key).
-	local lamp = part(folder, Vector3.new(0.3, 0.3, 0.3), CFrame.lookAt(ORIGIN + P(0, 7, 1.2), ORIGIN), { color = "#2e3b43", transparency = 1, shadow = false })
-	-- No shadows from the key: with them on, the lamp's own shade and the crate's lid could throw
-	-- the whole crate into shadow and it showed near black.
-	light("SpotLight", lamp, { Face = Enum.NormalId.Front, Color = hex("#ffe8c2"), Brightness = 1.8, Range = 60, Angle = 57, Shadows = false })
-	-- A soft key from the camera's side, so the crate's front always reads (Roblox lights fade to
-	-- nothing at their edge, and the spot alone left the depot dark).
-	local front = part(folder, Vector3.new(0.3, 0.3, 0.3), CFrame.lookAt(ORIGIN + P(0, 2.4, 6), ORIGIN + P(0, 0.8, 0)), { transparency = 1, shadow = false })
-	light("SurfaceLight", front, { Face = Enum.NormalId.Front, Color = hex("#fff1de"), Brightness = 1, Range = 40, Angle = 75 })
-	-- Fill: the warm lamps over the racking, the sign's pink and a soft light from the camera's side.
-	for _, x in { -6, 6 } do
-		local f = part(folder, Vector3.new(0.1, 0.1, 0.1), at * CF(x, 4.6, -3), { transparency = 1, shadow = false })
-		light("PointLight", f, { Color = hex("#ffd18a"), Brightness = 0.9, Range = 40 })
-	end
-	local fill = part(folder, Vector3.new(0.1, 0.1, 0.1), at * CF(0, 4, 7), { transparency = 1, shadow = false })
-	light("PointLight", fill, { Color = hex("#8a9ae0"), Brightness = 0.7, Range = 55 })
+	-- No lamps light the room: Roblox (Lighting.Technology ShadowMap) builds a lamp's light into a
+	-- grid round the camera over a second or two after the camera jumps up here, so the depot
+	-- opened dim and then brightened (Kegan, 2026-12-11 and 2026-12-14). The indoor ambient lights
+	-- it all from the very first frame, as the Daily Spin room; the bulbs and neon still glow.
 	-- Specks of dust turning slowly in the work lamp's beam.
 	local dust = part(folder, Vector3.new(3.4, 4.6, 3.4), at * CF(0, 2.8, 0), { transparency = 1, shadow = false })
 	local e = Instance.new("ParticleEmitter")
@@ -1160,12 +1144,9 @@ local hidden: { [GuiObject]: boolean } = {}
 local hudRoot: Instance? = nil
 local hudKeep: Instance? = nil
 local oldFov = 70
--- The depot's exposure, and the extra it opens with while its lamps' light builds up (seconds).
--- (Lamps, exposure and colour toned down 2026-12-13: Kegan saw the Diamond Crate blown to white
--- and a pink haze over the floor; the crates keep their own colours now.)
-local BASE_EXPOSURE = -0.05
-local WARM_EXPOSURE = 0.45
-local WARM_TIME = 1.6
+-- The depot's exposure. (Toned down 2026-12-13: Kegan saw the Diamond Crate blown to white and a
+-- pink haze over the floor; the crates keep their own colours.)
+local EXPOSURE = 0.1
 local frame: { x: number, y: number, w: number, h: number } = { x = 0, y = 0, w = 1, h = 1 }
 
 local function tierOf(drop: any): number
@@ -1684,15 +1665,12 @@ function CrateScene.enter(area: { x: number, y: number, w: number, h: number }, 
 	hidden = {}
 	hideHud()
 	TownCamera.setPaused(true)
-	-- Brighter than the web's room fill (#3d4060, exposure -0.1): in Roblox that left the depot near
-	-- black, with only the neon showing. The ambient is what lights it from the very first frame:
-	-- the lamps' light (Lighting.Technology ShadowMap works local lights into a grid round the
-	-- camera) only builds up over a second or so after the camera jumps up here, so the room
-	-- opened dark (Kegan, 2026-12-11). The exposure starts higher and eases down as the lamps come in.
+	-- Brighter than the web's room fill (#3d4060, exposure -0.1): the ambient is all that lights the
+	-- room (no lamps, see Depot), so the first frame is the final frame.
 	local look = {
-		ambient = hex("#8186b0"),
+		ambient = hex("#c2bcd8"),
 		brightness = 0,
-		exposure = BASE_EXPOSURE + WARM_EXPOSURE,
+		exposure = EXPOSURE,
 		bloom = 0.3,
 		threshold = 2,
 		saturation = 0.22,
@@ -1702,7 +1680,6 @@ function CrateScene.enter(area: { x: number, y: number, w: number, h: number }, 
 		fogEnd = 30 * K,
 	}
 	DayNight.setIndoor(look)
-	local warm = 0
 	local cam = workspace.CurrentCamera
 	cam.CameraType = Enum.CameraType.Scriptable
 	oldFov = cam.FieldOfView
@@ -1710,11 +1687,6 @@ function CrateScene.enter(area: { x: number, y: number, w: number, h: number }, 
 	cam.CFrame = base
 	RunService:BindToRenderStep("CrateDepot", Enum.RenderPriority.Camera.Value + 2, function(dt: number)
 		hideHud()
-		if warm < WARM_TIME then
-			warm = math.min(WARM_TIME, warm + math.min(dt, 0.1))
-			local k = 1 - warm / WARM_TIME
-			look.exposure = BASE_EXPOSURE + WARM_EXPOSURE * k * k
-		end
 		tick(math.min(dt, 1 / 20))
 	end)
 end

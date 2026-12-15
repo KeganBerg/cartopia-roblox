@@ -9,6 +9,10 @@
 
 local Boss = {}
 Boss.id = "boss"
+local Licence = (if (getfenv(1) :: any).game
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Licence"))
+	else (require :: any)("../../shared/Licence")) :: any
+
 
 -- Crew news for a series won (server/QuestHooks; missing in tests).
 local hooksOk, QuestHooks = pcall(function(): any
@@ -44,9 +48,9 @@ local function week(self: any): string
 	return self.mods.game("trial").trialWeek()
 end
 
--- The player's best car's PI: what the prize is sized by.
+-- The player's best car's PI (one their level may race, shared/Licence): what the prize is sized by.
 local function base(self: any, s: any): number
-	local best = self.mods.raceCar.bestCar(s.cars)
+	local best = Licence.bestCar(self.mods.data, self.mods.raceCar, s.cars, s.level)
 	return if best then self.mods.raceCar.carPi(best) else 10
 end
 

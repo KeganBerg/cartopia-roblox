@@ -6,7 +6,9 @@
 --
 -- Driving onto someone's plot in the shared world makes it a visit: the server sets the player's
 -- "Visiting" attribute (server/init's plot watch) and this asks for the town's details; Visit in
--- the Friends menu drives you over and hands them in with ctx.setVisit. Tapping a bubble, or the
+-- the Friends menu drives you over and hands them in with ctx.setVisit. A town whose owner is
+-- offline or on another server (server/AwayTowns, info.view) is shown from above instead, one
+-- plot, as your own town view (TownCamera.setFocus), until Home. Tapping a bubble, or the
 -- building itself, helps there. Home takes you back to the view over your own town.
 --
 -- Rate My Town (server/Ratings): a row of five stars over the banner rates the town for this week,
@@ -20,6 +22,7 @@ local StarterGui = game:GetService("StarterGui")
 local Ui = require(script.Parent.Parent.Ui)
 local Remote = require(script.Parent.Parent.Remote)
 local TownCamera = require(script.Parent.Parent.TownCamera)
+local Town = require(script.Parent.Parent.Town)
 local Countryside = require(script.Parent.Parent.Countryside)
 local Builder = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Models"):WaitForChild("Builder"))
 
@@ -262,7 +265,7 @@ function Visit.start(ctx: any)
 					Active = true,
 					LightInfluence = 0,
 					Size = UDim2.fromOffset(44, 44),
-					StudsOffsetWorldSpace = Vector3.new(0, ((m:GetAttribute("Height") :: number?) or 10) + 4, 0),
+					StudsOffsetWorldSpace = Vector3.new(0, Town.overRoof(m, 4), 0),
 					MaxDistance = 900,
 					ResetOnSpawn = false,
 					Parent = bubbles,
@@ -293,6 +296,11 @@ function Visit.start(ctx: any)
 		made = {}
 		town = info
 		ctx.visiting = info
+		-- Off any town the view was over (a visit from above), unless this is the same visit again.
+		local f0 = TownCamera.focus()
+		if f0 and not (info and info.view and f0:GetAttribute("Owner") == info.host) then
+			TownCamera.setFocus(nil)
+		end
 		if not info then
 			return
 		end
@@ -311,8 +319,28 @@ function Visit.start(ctx: any)
 				end
 				task.wait(0.25)
 			end
-			if not f or town ~= info then
+			if town ~= info then
 				return
+			end
+			if not f then
+				if info.view then
+					-- Their town never arrived: back home rather than over an empty plot.
+					ctx.toast("Couldn't load their town. Try again.")
+					Remote.social("home", nil, true)
+					if town == info then
+						setVisit(nil)
+					end
+				end
+				return
+			end
+			if info.view then
+				-- Their owner is away (server/AwayTowns): the view over their town from above, as
+				-- over your own, kept to their plot, instead of a drive across the world to it.
+				-- (Focus first: Hud's onWalking then leaves them here instead of taking them home.)
+				TownCamera.setFocus(f)
+				if TownCamera.isWalking() then
+					TownCamera.setWalking(false)
+				end
 			end
 			Builder.useLibrary(60)
 			local holder = Instance.new("Folder")
@@ -323,6 +351,20 @@ function Visit.start(ctx: any)
 		end)
 	end
 	ctx.setVisit = setVisit
+	-- Out of a visit from above and back over your own town (EDIT works on your own town).
+	ctx.leaveVisit = function()
+		if TownCamera.focus() then
+			Remote.social("home", nil, true)
+			setVisit(nil)
+		end
+	end
+	-- Driving off from a town seen from above: the camera follows the car, and My Town later
+	-- comes back over your own town (the visit itself ends when you leave their plot).
+	TownCamera.onWalking(function(on: boolean)
+		if on and TownCamera.focus() then
+			TownCamera.setFocus(nil)
+		end
+	end)
 
 	me:GetAttributeChangedSignal("Visiting"):Connect(function()
 		local host = me:GetAttribute("Visiting")

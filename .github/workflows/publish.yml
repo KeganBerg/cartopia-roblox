@@ -55,6 +55,9 @@ jobs:
       - name: Add the city's service vehicles to the web game (Roblox only, tools/servicecars)
         run: node tools/servicecars/apply.mjs web
 
+      - name: Furnish every car's interior and measure its driver's seat (Roblox only, tools/interiors)
+        run: node tools/interiors/apply.mjs web
+
       - name: Convert the web game to Luau and record golden data from it
         run: |
           npm ci --prefix web

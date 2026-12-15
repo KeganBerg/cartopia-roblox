@@ -11,6 +11,7 @@
 -- another player clicking it is helping out on a visit (onVisit).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local HttpService = game:GetService("HttpService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Game = Shared:WaitForChild("Game")
@@ -20,6 +21,7 @@ local lualib = require(Game.lualib_bundle) :: any
 local roadLayout = require(Game.scene_traffic_layout) :: any
 local streetFurniture = require(Game.streetFurniture) :: any
 local merge = require(Game.merge) :: any
+local trafficLevel = require(Game.traffic) :: any
 local cityLook = require(Game.cityLook) :: any
 local Builder = require(Shared.Models.Builder)
 local Pictures = require(Shared.Pictures)
@@ -33,14 +35,16 @@ local Skins = require(Shared.Models.Skins)
 local Ladders = require(Shared.Models.Ladders)
 local Grand = require(Shared.Models.Grand)
 local TownLink = require(Shared.TownLink)
+local RoadLook = require(Shared.RoadLook)
 
 local SCALE = Catalog.SCALE
 local TILE = data.TILE * SCALE -- studs per tile
 local GRID = data.GRID
 local PLOT = data.PLOT
 
--- Asphalt and lawn in the web game's colours (textures.ts asphaltTex; season.ts grass).
-local ASPHALT = Color3.fromHex("#9ba1a8")
+-- Asphalt and lawn in the web game's colours (textures.ts asphaltTex; season.ts grass). The
+-- asphalt is every road's (shared/RoadLook), so the town's streets run on into the world's.
+local ASPHALT = Color3.fromHex(RoadLook.HEX)
 local GRIME = Color3.fromHex("#5f646b")
 local PAVING = Color3.fromHex("#eadfc8")
 local GRASS = Color3.fromHex(Catalog.GRASS)
@@ -662,7 +666,7 @@ function TownView._roadModel(self: TownView, t: any): Model
 		Size = Vector3.new(TILE, 0.02 * SCALE - LAND_BASE, TILE),
 		CFrame = CFrame.new(c + Vector3.new(0, (0.02 * SCALE + LAND_BASE) / 2, 0)),
 		Color = ASPHALT,
-		Material = Enum.Material.Asphalt,
+		Material = (Enum.Material :: any)[RoadLook.MATERIAL],
 		CastShadow = false,
 		Parent = m,
 	})
@@ -1441,6 +1445,42 @@ function TownView.render(self: TownView, save: any)
 	self:_renderBuildings(save.buildings or {}, roadSet, save.cityTheme)
 	self:_renderLawn(save.land or {}, drawn, save.buildings or {})
 	self:_renderCars(save.cars or {}, save.buildings or {}, roadSet)
+	self:_publishLife(save)
+end
+
+-- What other players' screens need to drive this town's cars round its roads (client/AwayLife):
+-- the roads, the buildings the traffic parks at and turns by, and the cars with their speed (PI),
+-- the town's traffic pace and whether each is stalled. Only the town's owner runs its traffic
+-- from the save itself (client/TownLife).
+function TownView._publishLife(self: TownView, save: any)
+	local buildings = {}
+	for _, b in save.buildings or {} do
+		table.insert(buildings, { uid = b.uid, def = b.def, x = b.x, z = b.z, rot = b.rot, car = b.car })
+	end
+	local cars = {}
+	for _, c in save.cars or {} do
+		local ok, pi = pcall(function()
+			return data.performance(data.carDef(c.model), c.upgrades, c.mods)
+		end)
+		table.insert(cars, {
+			uid = c.uid,
+			model = c.model,
+			pi = if ok and type(pi) == "number" then pi else 30,
+			stalled = (c.flat or c.lowFuel) and true or false,
+		})
+	end
+	local okPace, pace = pcall(function()
+		return trafficLevel.townTraffic(save).pace
+	end)
+	local text = HttpService:JSONEncode({
+		roads = save.roads or {},
+		buildings = buildings,
+		cars = cars,
+		pace = if okPace and type(pace) == "number" then pace else 1,
+	})
+	if self.folder:GetAttribute("Life") ~= text then
+		self.folder:SetAttribute("Life", text)
+	end
 end
 
 TownView.MEADOW = MEADOW

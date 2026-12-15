@@ -26,6 +26,11 @@ local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local Warp = {}
 -- Opens the "Where to?" picker (set once the HUD's button is built).
 Warp.open = function() end
+-- Warps straight somewhere ("hub", "place:<id>", ...; see travel below) with the swirl, as a Warp
+-- menu row does (set once the HUD's button is built; Goals' Go uses it). false: not ready yet.
+Warp.go = function(_to: string, _name: string?): boolean
+	return false
+end
 
 local RADIUS = 16 -- how close to a pad's middle counts as on it (its disc is 18 across)
 -- How far from a pad's middle to step before it can open again: just off its disc (it was 26, a
@@ -658,6 +663,13 @@ function Warp.start(ctx: any)
 	-- (What the "warp" tip pulses, client/Popups/Tips; its Show me opens the picker.)
 	face:SetAttribute("Tut", "warp")
 	Warp.open = pick
+	Warp.go = function(to: string, name: string?): boolean
+		if busy or me:GetAttribute("NeedsPlot") == true then
+			return false
+		end
+		task.spawn(go, to, name)
+		return true
+	end
 	if ctx.column then
 		ctx.column(holder, 4)
 	end

@@ -24,13 +24,13 @@ require(script.Countryside).start()
 require(script.Horizon).start()
 require(script.SkyExtras).start()
 require(script.TownLife).start()
+-- Other players' towns: their cars drive round their roads too (AwayLife).
+require(script.AwayLife).start()
 -- Far towns stand on the skyline: each building's far copy shows until the real one streams in.
 require(script.TownFar).start()
 require(script.WorldLife).start()
 -- People on the sidewalks of Meridian City and Downtown Highvale, and their traffic lights (CityLife).
 require(script.CityLife).start()
--- The time trial routes dressed as race tracks: barriers, trees, sponsor boards, grandstands.
-require(script.TrialScenery).start()
 -- The farmsteads out in the farmland past the mountains, drawn by distance (client/Farmland).
 require(script.Farmland).start()
 -- City windows up close: real glazing on the towers round the camera (client/Facades).
@@ -59,6 +59,8 @@ require(script.CityProps).start()
 require(script.Raceway).start()
 -- Lap timer, lap results and the Grand Prix GO card (client/RacewayHud).
 require(script.RacewayHud).start()
+-- Racing licence tests at the raceway: the test card, track marks and result (client/LicenceRun).
+require(script.LicenceRun).start()
 -- The big title as you arrive somewhere new: Meridian City, Downtown Highvale, the Raceway (client/PlaceBanner).
 require(script.PlaceBanner).start()
 -- Side Quests out there: quest givers, markers, clues, banner and tracker (client/SideQuests).
@@ -89,7 +91,7 @@ require(script.SkinMotion).start()
 require(script.TapTip).start()
 require(script.Fps).start()
 require(script.Hud).start()
--- Time trials on the world's roads: countdown, checkpoint rings, timer and results (server/Trials).
+-- The street race downtown: waiting card, countdown, checkpoint rings, timer and results (server/Trials).
 require(script.Trials).start()
 -- The hub's hourly events: the next-event pill, the snowball fight's throwing (server/HubEvents).
 require(script.HubEvents).start()

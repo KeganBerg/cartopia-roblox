@@ -158,7 +158,8 @@ function Meet.draw(list: Instance, kit: any, state: any)
 			end
 			local acts = actions(row, 220)
 			Card.like(acts, d.id, likes[tostring(d.id)] or { likes = 0, liked = false }, { LayoutOrder = 1, Size = UDim2.fromOffset(92, HEAD) })
-			if d.here then
+			-- In this server: drive over. Away: their town from above (server/AwayTowns).
+			if d.here or (d.id ~= Players.LocalPlayer.UserId and (d.id or 0) > 0) then
 				Ui.buy({ Name = "Visit", LayoutOrder = 2, Size = UDim2.fromOffset(118, HEAD), Parent = acts }, "🏠 Visit", "garage", function()
 					kit.visit(d.id)
 				end, 20)

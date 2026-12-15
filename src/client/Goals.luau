@@ -63,6 +63,14 @@ local function race(ctx: any, tab: string)
 	ctx.open("race", RACE_TAB[tab] or "hub")
 end
 
+-- Closes the menu and warps (client/Popups/Warp), then the hint; just the hint if Warp can't go.
+local function warpThen(ctx: any, to: string, name: string, hint: string)
+	ctx.close()
+	local Warp = require(script.Parent.Popups.Warp) :: any
+	Warp.go(to, name)
+	ctx.toast(hint)
+end
+
 -- Where a goal gets done, as goTo in ui/Goals.tsx.
 local function goTo(ctx: any, stat: string, def: string?)
 	local s = store.useGame.getState()
@@ -173,18 +181,17 @@ local function goTo(ctx: any, stat: string, def: string?)
 		ctx.open("keys")
 	elseif stat == "bossRaces" or stat == "bossWins" then
 		ctx.open("race", "boss")
+	-- Out in the world: Go warps you there in your car (on foot for the Hub), like a Warp menu row,
+	-- then says what to do. (It only told you where to go until 2026-12-14, and from your town the
+	-- stunt park or a START gate was a long way to find.)
 	elseif stat == "trialsDone" then
-		ctx.close()
-		ctx.toast("⏱ Drive out on the world roads and stop under a time trial's START gate.")
+		warpThen(ctx, "place:trial", "the Downtown Half Mile", "⏱ Stop in the start box with another driver to begin the race.")
 	elseif stat == "bigStunts" then
-		ctx.close()
-		ctx.toast("🛹 Head to the stunt park by the Hub: chain jumps, flips and drifts for 2,500+ points.")
+		warpThen(ctx, "place:stuntpark", "the Stunt Park", "🛹 Chain jumps, flips and drifts for 2,500+ points. Start with the Kicker ahead!")
 	elseif stat == "soccerGoals" then
-		ctx.close()
-		ctx.toast("⚽ Car Soccer is beside the Hub: knock the ball into a goal with your car.")
+		warpThen(ctx, "place:soccer", "Car Soccer", "⚽ Drive onto a side's pad by a gate to join a match, then knock the ball in.")
 	elseif stat == "hubEvents" then
-		ctx.close()
-		ctx.toast("🎉 Hub events start every hour: Car Meet at :00, Grand Prix at :20, Snowball Fight at :40.")
+		warpThen(ctx, "hub", "the Hub", "🎉 Hub events every hour: Car Meet at :00, Grand Prix at :20, Snowball Fight at :40.")
 	else
 		ctx.open("race")
 	end

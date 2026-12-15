@@ -8,6 +8,7 @@
 -- loop creates nothing; badges are capped and fade out past MaxDistance.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
@@ -22,11 +23,15 @@ local Town = require(script.Parent.Town)
 local Ui = require(script.Parent.Ui)
 local Placement = require(script.Parent.Placement)
 local ShotMode = require(script.Parent.ShotMode)
+local HudClear = require(script.Parent.HudClear)
+local BubbleSpread = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("BubbleSpread"))
 
 local Jobs = {}
 
 local MAX_BADGES = 60
-local MAX_DISTANCE = 900
+-- The town camera stands up to 900 studs from the middle of the view (client/TownCamera), so 900
+-- hid the far half of the town's bubbles at full zoom-out; past this they'd be specks anyway.
+local MAX_DISTANCE = 1400
 
 type Badge = {
 	gui: BillboardGui,
@@ -45,6 +50,15 @@ type Badge = {
 	merged: TextLabel,
 	flash: Frame,
 	look: string,
+	-- Over the roof (Town.overRoof), and how far it's nudged off that to clear the bubbles in
+	-- front of it (Jobs.spread), in studs.
+	base: number,
+	lift: Vector3,
+	target: Vector3,
+	-- Clear of the HUD's top-centre pills (update, 4 a second), and whether there was no room
+	-- for it at all over a crowded street (spread).
+	clear: boolean,
+	crowded: boolean,
 }
 local badges: { [string]: Badge } = {}
 -- The businesses whose bubbles flash after a "Show me", until when (os.clock).
@@ -89,7 +103,8 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 		Active = true,
 		LightInfluence = 0,
 		Size = UDim2.fromOffset(170, 52),
-		StudsOffsetWorldSpace = Vector3.new(0, ((model:GetAttribute("Height") :: number?) or 10) + 4, 0),
+		StudsOffsetWorldSpace = Vector3.new(0, Town.overRoof(model, 4), 0),
+		Enabled = false,
 		MaxDistance = MAX_DISTANCE,
 		ResetOnSpawn = false,
 		Parent = parent,
@@ -163,6 +178,11 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 		driver = driver,
 		merged = merged,
 		look = "",
+		base = Town.overRoof(model, 4),
+		lift = Vector3.zero,
+		target = Vector3.zero,
+		clear = false,
+		crowded = false,
 	}
 end
 
@@ -212,6 +232,8 @@ local function update(holder: Instance)
 	local jobsDone = (s.stats and s.stats.jobs) or 0
 	local seen: { [string]: boolean } = {}
 	local count = 0
+	-- (The HUD pills bubbles keep out from under, read once for all of them.)
+	local column = HudClear.column()
 	-- Edit mode clears the town of badges, as on the web, and so does screenshot mode.
 	local shown = not Placement.active() and not ShotMode.hiding()
 	local lit = if highlight and os.clock() < highlight.untilT then highlight.defs else nil
@@ -239,10 +261,16 @@ local function update(holder: Instance)
 		local spot = m.PrimaryPart or m
 		if badge.gui.Adornee ~= spot then
 			badge.gui.Adornee = spot
-			badge.gui.StudsOffsetWorldSpace = Vector3.new(0, ((m:GetAttribute("Height") :: number?) or 10) + 4, 0)
+			badge.base = Town.overRoof(m, 4)
+			badge.gui.StudsOffsetWorldSpace = Vector3.new(0, badge.base, 0) + badge.lift
 		end
-		if badge.gui.Enabled ~= shown then
-			badge.gui.Enabled = shown
+		-- Not while it's behind the HUD's top-centre pills (client/HudClear): its bubble showed
+		-- round them like a card stuck behind. (Where it sits over its own roof: one nudged under
+		-- the pills is spread's to hide, so it doesn't blink on and off.)
+		badge.clear = shown and not HudClear.behind(spot:GetPivot().Position + Vector3.new(0, badge.base, 0), 70, 26, column)
+		local vis = badge.clear and not badge.crowded
+		if badge.gui.Enabled ~= vis then
+			badge.gui.Enabled = vis
 		end
 		local g = merges.groups:get(b.uid)
 		local members = if g then g.members else { b }
@@ -348,6 +376,112 @@ local function update(holder: Instance)
 	end
 end
 
+-- Bubbles over neighbouring buildings drew over each other (a row of towers seen from the town
+-- camera stacked four bubbles into one heap). Each frame, nearest first, a bubble that would
+-- overlap one already placed takes the smallest nudge (up, or a little to the side) that clears
+-- every one placed; one with no room within reach waits hidden until the camera comes closer (its
+-- building still takes taps). Ready coins are placed first, so a crowd never hides one of those.
+-- What a bubble covers round its point: the gui is centred on it, its shell starts 23 px over
+-- it; the level and driver chips stick out 10 px each side and 6 over the top, the tail 6 under.
+local CHIPS_W, CHIPS_UP, TAIL = 20, 6, 6
+local placedAt: CFrame? = nil
+local placedT = 0
+
+local function shownFrame(b: Badge): Frame
+	return if b.look == "ready" then b.ready elseif b.look == "working" then b.working else b.idle
+end
+
+-- Works out where every bubble goes (when the camera moved, or 4 times a second for new looks
+-- and widths) and eases them there. `snap` puts them there at once (the emulator's pictures).
+function Jobs.spread(dt: number, snap: boolean?)
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	local t = os.clock()
+	if snap or placedAt ~= cam.CFrame or t - placedT > 0.25 then
+		placedAt, placedT = cam.CFrame, t
+		local rects: { BubbleSpread.Rect } = {}
+		local list = {}
+		local camAt = cam.CFrame.Position
+		local right = cam.CFrame.RightVector
+		right = Vector3.new(right.X, 0, right.Z)
+		right = if right.Magnitude > 1e-3 then right.Unit else Vector3.new(1, 0, 0)
+		for _, b in badges do
+			b.target = Vector3.zero
+			local spot = b.gui.Adornee
+			if not b.clear or not spot or not spot:IsA("BasePart") then
+				b.crowded = false
+				continue
+			end
+			local at = spot.CFrame.Position + Vector3.new(0, b.base, 0)
+			if (at - camAt).Magnitude > MAX_DISTANCE then
+				b.crowded = false
+				continue
+			end
+			local p, onScreen = cam:WorldToViewportPoint(at)
+			if not onScreen or p.Z <= 0 then
+				b.crowded = false
+				continue
+			end
+			-- Pixels a stud moves it up the screen (fewer the more the camera looks down), and
+			-- across it.
+			local up = cam:WorldToViewportPoint(at + Vector3.new(0, 1, 0))
+			local side = cam:WorldToViewportPoint(at + right)
+			local perUp, perSide = p.Y - up.Y, side.X - p.X
+			if perUp < 0.05 or perSide < 0.05 then
+				b.crowded = false
+				continue
+			end
+			local f = shownFrame(b)
+			local h = f.Size.Y.Offset
+			table.insert(list, { b = b, perUp = perUp, perSide = perSide, at = at })
+			table.insert(rects, {
+				x = p.X,
+				top = p.Y - 23 - CHIPS_UP,
+				bottom = p.Y - 23 + h + TAIL,
+				w = f.Size.X.Offset + CHIPS_W,
+				-- Ready coins first, then nearest first.
+				order = (if b.look == "ready" then 0 else 1e6) + p.Z,
+			})
+		end
+		local moves = BubbleSpread.place(rects)
+		local column = if #list > 0 then HudClear.column() else {}
+		for i, it in list do
+			local m = moves[i]
+			local b = it.b
+			if m == false then
+				b.crowded = true
+			else
+				local off = right * (m[1] / it.perSide) + Vector3.new(0, -m[2] / it.perUp, 0)
+				-- (Nudged up under the HUD's pills: no room for it either.)
+				b.crowded = off.Magnitude > 0 and HudClear.behind(it.at + off, 70, 26, column)
+				b.target = if b.crowded then Vector3.zero else off
+			end
+		end
+	end
+	local k = if snap then 1 else math.min(1, dt * 10)
+	for _, b in badges do
+		local on = b.clear and not b.crowded
+		if b.gui.Enabled ~= on then
+			b.gui.Enabled = on
+			-- Shown again: straight to its place rather than sliding over from the roof.
+			if on then
+				b.lift = b.target
+			end
+		end
+		local lift = b.lift:Lerp(b.target, k)
+		if (lift - b.target).Magnitude < 0.01 then
+			lift = b.target
+		end
+		local want = Vector3.new(0, b.base, 0) + lift
+		b.lift = lift
+		if b.gui.StudsOffsetWorldSpace ~= want then
+			b.gui.StudsOffsetWorldSpace = want
+		end
+	end
+end
+
 local holder: Folder? = nil
 
 function Jobs.start(gui: ScreenGui)
@@ -357,6 +491,11 @@ function Jobs.start(gui: ScreenGui)
 		while true do
 			task.wait(0.25)
 			update(holder :: Folder)
+		end
+	end)
+	RunService.RenderStepped:Connect(function(dt)
+		if next(badges) ~= nil then
+			Jobs.spread(dt)
 		end
 	end)
 end

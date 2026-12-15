@@ -69,13 +69,13 @@ end
 
 -- One building w by d, h tall, in its own frame (street level y = 0).
 -- faces: which of its sides look onto a street ({ su, sv } each): those get shops.
-local function building(w: number, d: number, h: number, seed: number, winter: boolean, faces: { { number } }): { Piece }
+local function building(w: number, d: number, h: number, seed: number, winter: boolean, faces: { { number } }, nth: { number }?): { Piece }
 	local out: { Piece } = {}
 	local wall = WALLS[1 + math.floor(hash(seed, 1) * #WALLS)]
 	-- The street floor: walk-in shops on its street sides (shared/Storefront), the shops' floor a
 	-- little over the street (its top is SINK up this frame).
 	-- (Highvale's a country town's main street: its shops lean to Old Town's fronts and trades.)
-	local lot = { w = w, d = d, seed = seed, faces = faces, lobby = h > LOBBY_FROM, district = DISTRICT }
+	local lot = { w = w, d = d, seed = seed, faces = faces, lobby = h > LOBBY_FROM, district = DISTRICT, nth = nth }
 	Storefront.floor(out, lot, FLOOR, darker(wall, 0.86), darker(wall, 0.7))
 	local base = FLOOR + Storefront.HEIGHT
 	-- The tower: windows all over (client/Farmland puts the window picture on "win" pieces), in one
@@ -243,7 +243,7 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 		table.insert(out, { n = "Sign", s = "Block", u = sc, y = 9, v = sc, w = 46, h = 12, d = 2, ry = turn, c = "#1e3a5f", lod = "both", solid = true, text = "HIGHVALE" })
 		for _, du in { -18, 18 } do
 			-- Along the sign's own x: (cos turn, -sin turn).
-			table.insert(out, { n = "SignPost", s = "Block", u = sc + du * math.cos(turn), y = 2, v = sc - du * math.sin(turn), w = 2, h = 4, d = 2, c = "#37474f", lod = "near" })
+			table.insert(out, { n = "SignPost", s = "Block", u = sc + du * math.cos(turn), y = 2, v = sc - du * math.sin(turn), w = 2, h = 4, d = 2, c = "#37474f", lod = "near", solid = true })
 		end
 	end
 	return out
@@ -307,7 +307,7 @@ local function crossing(lines: { number }, i: number, j: number, winter: boolean
 end
 
 -- Every spot downtown. Landscape: shared/Landscape; season: Catalog.SEASON.
-type DLot = { x: number, z: number, w: number, d: number, h: number, seed: number, faces: { { number } }, lobby: boolean? }
+type DLot = { x: number, z: number, w: number, d: number, h: number, seed: number, faces: { { number } }, lobby: boolean?, district: string?, nth: { number }? }
 type DBlock = { x: number, z: number, half: number, seed: number, park: boolean, lots: { DLot } }
 
 -- The blocks between the streets and the lots on each (in world x, z).
@@ -358,6 +358,15 @@ local function layout(Landscape: any): { DBlock }
 			end
 		end
 	end
+	-- Every shop its own name (shared/ShopNames), counted down from the top of each kind's names so
+	-- none is ever one of Meridian's (counted up).
+	local shops = {}
+	for _, b in out do
+		for _, l in b.lots do
+			table.insert(shops, l)
+		end
+	end
+	Storefront.number(shops, true)
 	return out
 end
 
@@ -374,7 +383,7 @@ function Downtown.spots(Landscape: any, season: string?): { Spot }
 	for _, b in layout(Landscape) do
 		table.insert(out, { x = b.x, y = y, z = b.z, pieces = furniture(b.half, b.seed, winter, b.park, nil), tall = 0 })
 		for _, l in b.lots do
-			table.insert(out, { x = l.x, y = y, z = l.z, pieces = building(l.w, l.d, l.h, l.seed, winter, l.faces), tall = l.h })
+			table.insert(out, { x = l.x, y = y, z = l.z, pieces = building(l.w, l.d, l.h, l.seed, winter, l.faces, l.nth), tall = l.h })
 		end
 	end
 	return out

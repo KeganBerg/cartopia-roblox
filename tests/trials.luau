@@ -1,8 +1,10 @@
 --!nocheck
--- Tests for shared/TrialRoutes and server/Trials: time trials on the world's roads, kept in memory.
+-- Tests for shared/TrialRoutes and server/Trials: the time trial, a half-mile street race down
+-- Park Street in Meridian (shared/Metro.RACE), kept in memory.
 
 local TrialRoutes = require("../src/shared/TrialRoutes")
 local Trials = require("../src/server/Trials")
+local Metro = require("../src/shared/Metro")
 local World = require("../src/server/World")
 
 local function expectEq(a, b, what)
@@ -18,181 +20,311 @@ local function expect(c, what)
 end
 
 local PITCH = World.PITCH
+local ROUTE = TrialRoutes.LIST[1]
+local ID = ROUTE.id
 
--- Whether (x, z) lies on one of the world's roads: the grid lines between plots, or a hub spoke.
-local function onRoad(x, z)
-	local function line(v)
-		local k = v / PITCH + 0.5
-		return math.abs(k - math.floor(k + 0.5)) < 1e-6
-	end
-	return line(x) or line(z) or math.abs(x) < 1e-6 or math.abs(z) < 1e-6
+-- A point `back` studs behind the start arch (inside the start box for 0..BOX_BACK), `side`
+-- studs right of the street's middle.
+local function behind(t, back, side)
+	local g = t.gates[ID]
+	return g.x - g.dx * back - g.dz * (side or 0), g.z - g.dz * back + g.dx * (side or 0)
 end
 
--- Drives a car along route's checkpoints from its gate in small steps at `speed`, ticking every
--- 0.1 s. Returns every event.
-local function drive(t, userId, id, speed, from)
+local function car(id, x, z, speed, driving)
+	return { id = id, name = `P{id}`, x = x, z = z, speed = speed or 0, driving = driving ~= false }
+end
+
+-- One step; returns the events by player.
+local function step(t, cars, now)
+	return t:step(cars, now)
+end
+
+local function ops(list)
 	local out = {}
-	local now = from
-	local g = t.gates[id]
-	local x, z = g.x, g.z
-	local targets = t.points[id]
-	for _, c in targets do
-		while true do
-			local dx, dz = c.x - x, c.z - z
+	for _, e in list or {} do
+		table.insert(out, e.op)
+	end
+	return table.concat(out, ",")
+end
+
+-- Two (or more) drivers stop in the box and wait out the countdown. Returns the time after GO.
+local function launch(t, ids, now)
+	local cars = {}
+	for k, id in ids do
+		local x, z = behind(t, 20 + 10 * k, if k % 2 == 0 then 8 else -8)
+		table.insert(cars, car(id, x, z))
+	end
+	local ev = step(t, cars, now)
+	for _, id in ids do
+		expect(string.find(ops(ev[id]), "count"), `{id} counts down ({ops(ev[id])})`)
+	end
+	now += Trials.COUNT + 0.05
+	ev = step(t, cars, now)
+	for _, id in ids do
+		expectEq(ops(ev[id]), "go", `{id} goes`)
+	end
+	return now, cars
+end
+
+-- Drives every car along the checkpoints at its own speed (studs a second), ticking every 0.1 s,
+-- until all are past the finish. Returns every event by player, and the time.
+local function race(t, cars, speeds, now)
+	local out = {}
+	local targets = t.points[ID]
+	local nextOf = {}
+	for _, c in cars do
+		nextOf[c.id] = 1
+		out[c.id] = {}
+	end
+	for _ = 1, 20000 do
+		now += 0.1
+		local moving = false
+		for _, c in cars do
+			local k = nextOf[c.id]
+			local goal = targets[math.min(k, #targets)]
+			local gx, gz = goal.x + (if k > #targets then goal.dx * 40 else 0), goal.z + (if k > #targets then goal.dz * 40 else 0)
+			local dx, dz = gx - c.x, gz - c.z
 			local d = math.sqrt(dx * dx + dz * dz)
-			local step = speed * 0.1
-			if d <= step then
-				x, z = c.x, c.z
+			local s = speeds[c.id] * 0.1
+			if d <= s then
+				c.x, c.z = gx, gz
+				nextOf[c.id] = k + 1
 			else
-				x, z = x + dx / d * step, z + dz / d * step
+				c.x, c.z = c.x + dx / d * s, c.z + dz / d * s
 			end
-			now += 0.1
-			for _, e in t:tick(userId, x, z, speed, true, now) do
-				table.insert(out, e)
-			end
-			if d <= step then
-				break
+			c.speed = speeds[c.id]
+			if nextOf[c.id] <= #targets + 1 then
+				moving = true
 			end
 		end
-	end
-	-- One more tick just past the end.
-	now += 0.1
-	for _, e in t:tick(userId, x + 1, z + 1, speed, true, now) do
-		table.insert(out, e)
+		for id, list in step(t, cars, now) do
+			for _, e in list do
+				table.insert(out[id], e)
+			end
+		end
+		if not moving then
+			break
+		end
 	end
 	return out, now
 end
 
--- Stops under a gate and waits out the countdown. Returns the time after GO.
-local function launch(t, userId, id, now)
-	local g = t.gates[id]
-	local ev = t:tick(userId, g.x, g.z, 0, true, now)
-	expectEq(ev[1] and ev[1].op, "count", "countdown starts")
-	now += Trials.COUNT + 0.05
-	ev = t:tick(userId, g.x, g.z, 0, true, now)
-	expectEq(ev[1] and ev[1].op, "go", "go")
-	return now
+local function find(list, op)
+	for _, e in list do
+		if e.op == op then
+			return e
+		end
+	end
+	return nil
 end
 
 return function(test)
-	test("trials: every route runs along the world's roads, checkpoints close together", function()
-		expect(#TrialRoutes.LIST >= 3, "three routes")
-		for _, r in TrialRoutes.LIST do
-			local cs = TrialRoutes.corners(r, PITCH)
-			for i = 2, #cs do
-				local a, b = cs[i - 1], cs[i]
-				expect(a[1] == b[1] or a[2] == b[2], `{r.id}: leg {i} runs along x or z`)
-				-- Both ends of the leg on the same road line.
-				if a[1] == b[1] then
-					expect(onRoad(a[1], 1e9) or math.abs(a[1]) < 1e-6, `{r.id}: leg {i} on a road (x = {a[1]})`)
-				else
-					expect(onRoad(1e9, a[2]) or math.abs(a[2]) < 1e-6, `{r.id}: leg {i} on a road (z = {a[2]})`)
+	test("trials: the race runs half a mile down Park Street, by the city's tallest towers", function()
+		expectEq(#TrialRoutes.LIST, 1, "one route: the street race")
+		local R = Metro.RACE
+		local cs = TrialRoutes.corners(ROUTE)
+		expectEq(#cs, 2, "a straight dash")
+		-- Half a mile, at the game's own 4,000 studs to the mile.
+		expect(math.abs(TrialRoutes.length(ROUTE) - 4000 * ROUTE.miles) < 1e-6, "half a mile")
+		expectEq(ROUTE.miles, 0.5, "0.5 miles")
+		for _, c in cs do
+			local u, v = Metro.toCity(c[1], c[2])
+			expect(math.abs(v - R.v) < 1e-6, "on Park Street's middle line")
+			expect(u > R.u0 + 60 and u < R.u1 - 60, "inside the wide stretch, clear of its end crossings")
+			for _, l in Metro.U_LINES do
+				expect(math.abs(u - l) > 60, `arch clear of the crossing at u = {l}`)
+			end
+		end
+		expectEq(Metro.STREETS[R.j], "PARK ST", "Park Street")
+		-- The start box stops short of the crossing behind it.
+		local u0 = Metro.toCity(cs[1][1], cs[1][2])
+		local crossBehind = -math.huge
+		for _, l in Metro.U_LINES do
+			if l < u0 then
+				crossBehind = math.max(crossBehind, l)
+			end
+		end
+		expect(u0 - TrialRoutes.BOX_BACK > crossBehind + Metro.KERB + 30, "box clear of the crossing behind it")
+		-- The street runs past the tallest building in the city.
+		local tallest, tallestJ = 0, 0
+		for _, b in Metro.blocks() do
+			for _, l in b.lots do
+				if l.h > tallest then
+					tallest, tallestJ = l.h, b.j
 				end
 			end
-			for _, c in cs do
-				expect(math.abs(c[1]) <= 3 * PITCH / 2 and math.abs(c[2]) <= 3 * PITCH / 2, `{r.id}: inside the outer ring road`)
-			end
-			local pts = TrialRoutes.checkpoints(r, PITCH)
-			local g = TrialRoutes.start(r, PITCH)
-			local px, pz = g.x, g.z
-			for _, p in pts do
-				local d = math.sqrt((p.x - px) ^ 2 + (p.z - pz) ^ 2)
-				expect(d <= TrialRoutes.STEP + 1e-6, `{r.id}: checkpoints at most {TrialRoutes.STEP} apart`)
-				expect(d > TrialRoutes.RADIUS * 2, `{r.id}: checkpoints far enough apart`)
-				px, pz = p.x, p.z
-			end
-			local last = pts[#pts]
-			if r.loop then
-				expect(math.abs(last.x - g.x) < 1e-6 and math.abs(last.z - g.z) < 1e-6, `{r.id}: a loop ends at its gate`)
-			end
-			local len = TrialRoutes.length(r, PITCH)
-			expect(len > 3000 and len < 12000, `{r.id}: a sensible length ({len})`)
 		end
+		expect(tallestJ == R.j - 1 or tallestJ == R.j, `the tallest tower (block row {tallestJ}) is on Park Street`)
+		-- Checkpoints close together, the last the finish arch.
+		local g = TrialRoutes.start(ROUTE)
+		local pts = TrialRoutes.checkpoints(ROUTE)
+		local px, pz = g.x, g.z
+		for _, p in pts do
+			local d = math.sqrt((p.x - px) ^ 2 + (p.z - pz) ^ 2)
+			expect(d <= TrialRoutes.STEP + 1e-6 and d > TrialRoutes.RADIUS * 2, "checkpoints spaced")
+			px, pz = p.x, p.z
+		end
+		expect(math.abs(pts[#pts].x - cs[2][1]) < 1e-6 and math.abs(pts[#pts].z - cs[2][2]) < 1e-6, "finish at the finish arch")
+		-- The box: behind the arch, kerb to kerb.
+		local t = Trials.new(nil, PITCH)
+		local x, z = behind(t, 30, 0)
+		expect(TrialRoutes.inBox(ROUTE, x, z), "middle of the box")
+		x, z = behind(t, 30, R.half - 3)
+		expect(TrialRoutes.inBox(ROUTE, x, z), "by the kerb")
+		x, z = behind(t, 30, R.half + 2)
+		expect(not TrialRoutes.inBox(ROUTE, x, z), "on the sidewalk")
+		x, z = behind(t, -20, 0)
+		expect(not TrialRoutes.inBox(ROUTE, x, z), "past the arch")
+		x, z = behind(t, TrialRoutes.BOX_BACK + 10, 0)
+		expect(not TrialRoutes.inBox(ROUTE, x, z), "behind the box")
+		expectEq(t.points[ID][1].y, Metro.Y, "rings on the street's top")
 		expectEq(TrialRoutes.format(62350), "1:02.35", "format")
 		expectEq(TrialRoutes.format(4100), "4.10", "format short")
 	end)
 
-	test("trials: stop under a gate, count down, drive the rings, get a time", function()
+	test("trials: one driver waits; a second starts the countdown; places by who finishes first", function()
 		local t = Trials.new(nil, PITCH)
-		local now = launch(t, 1, "halo", 100)
-		local events, done = drive(t, 1, "halo", 90, now)
-		local cps, fin = 0, nil
-		for _, e in events do
+		local x, z = behind(t, 30, -8)
+		local ev = step(t, { car(1, x, z) }, 10)
+		expectEq(ops(ev[1]), "wait", "alone: waits")
+		expectEq(ev[1][1].have, 1, "1 in the box")
+		expectEq(ev[1][1].need, 2, "needs 2")
+		expectEq(t:running(1), nil, "not racing yet")
+		-- Still alone a while later: no countdown, nothing new to say.
+		ev = step(t, { car(1, x, z) }, 30)
+		expectEq(ev[1], nil, "no repeat")
+		-- Driving past the box at speed, or on foot in it, doesn't count.
+		local x2, z2 = behind(t, 40, 8)
+		ev = step(t, { car(1, x, z), car(2, x2, z2, 60) }, 31)
+		expectEq(ev[2], nil, "passing by")
+		ev = step(t, { car(1, x, z), car(2, x2, z2, 0, false) }, 32)
+		expectEq(ev[2], nil, "on foot")
+		-- A second driver stops in the box: both count down.
+		local now, cars = launch(t, { 1, 2 }, 33)
+		expectEq(t:running(1), ID, "racing")
+		local events, done = race(t, cars, { [1] = 100, [2] = 90 }, now)
+		local f1, f2 = find(events[1], "finish"), find(events[2], "finish")
+		expect(f1 and f2, "both finish")
+		expectEq(f1.place, 1, "faster car first")
+		expectEq(f2.place, 2, "second")
+		expectEq(f1.of, 2, "of two")
+		-- (From 30 studs back in the box.)
+		local expected = (TrialRoutes.length(ROUTE) + 30) / 100 * 1000
+		expect(math.abs(f1.ms - expected) < 250, `time about distance/speed ({f1.ms} vs {expected})`)
+		local cps = 0
+		for _, e in events[1] do
 			if e.op == "cp" then
 				cps += 1
 				expectEq(e.i, cps, "checkpoints in order")
-			elseif e.op == "finish" then
-				fin = e
 			end
 		end
-		expectEq(cps, #t.points.halo - 1, "every checkpoint")
-		expect(fin, "finished")
-		local expected = TrialRoutes.length(TrialRoutes.get("halo"), PITCH) / 90 * 1000
-		expect(math.abs(fin.ms - expected) < 250, `time about distance/speed ({fin.ms} vs {expected})`)
-		expectEq(t:running(1), nil, "run over")
-		-- Sitting at the gate after a loop doesn't start another until they've left it.
-		expectEq(#t:tick(1, t.gates.halo.x, t.gates.halo.z, 0, true, done + 1), 0, "no restart in place")
-		local d = t:finish(1, "Ann", "halo", fin.ms, done)
-		expectEq(d.op, "done", "done")
+		expectEq(cps, #t.points[ID] - 1, "every checkpoint")
+		expectEq(#f2.rows, 2, "the race's finishers so far")
+		expect(f2.rows[2].me and f2.rows[1].name == "P1", "rows")
+		expectEq(t:running(1), nil, "race over")
+		expectEq(#t.heats, 0, "heat cleared")
+		-- The done card: the race's place, the all-time board.
+		local d = Trials.raceDone(t:finish(1, "P1", ID, f1.ms, done), f1)
+		expect(d.race and d.allTime, "a race, all-time board")
+		expectEq(d.place, 1, "race place")
+		expectEq(d.allPlace, 1, "all-time place")
 		expect(d.pb and d.first, "first time is a best")
-		expectEq(d.all[1].name, "Ann", "all-time board")
-		expectEq(d.server[1].ms, fin.ms, "server board")
-		expectEq(d.place, 1, "place")
+		expectEq(d.all[1].name, "P1", "all-time board")
 	end)
 
-	test("trials: best times keep the fastest, boards rank fastest first", function()
+	test("trials: up to four race; others wait for the next; joining before GO", function()
 		local t = Trials.new(nil, PITCH)
-		t:finish(1, "Ann", "comet", 90000, 0)
-		local d = t:finish(1, "Ann", "comet", 95000, 0)
-		expect(not d.pb, "slower is no best")
-		expectEq(d.best, 90000, "best kept")
-		d = t:finish(2, "Bo", "comet", 80000, 0)
-		expectEq(d.all[1].name, "Bo", "Bo first")
-		expectEq(d.all[2].ms, 90000, "Ann second with her best")
-		d = t:finish(1, "Ann", "comet", 70000, 0)
-		expect(d.pb, "faster is a best")
-		expectEq(d.all[1].name, "Ann", "Ann back on top at once")
-		expectEq(#d.all, 2, "one row each")
-		expectEq(t:pb(1, "comet"), 70000, "pb")
+		local cars = {}
+		for id = 1, 2 do
+			local x, z = behind(t, 12 + 11 * id, if id % 2 == 0 then 8 else -8)
+			table.insert(cars, car(id, x, z))
+		end
+		local ev = step(t, cars, 0)
+		expect(find(ev[1], "count") and find(ev[2], "count"), "two start it")
+		local goAt = find(ev[1], "count").goAt
+		-- Three more stop in the box a second later: two join (four in all), one waits.
+		for id = 3, 5 do
+			local x, z = behind(t, 12 + 11 * id, if id % 2 == 0 then 8 else -8)
+			table.insert(cars, car(id, x, z))
+		end
+		ev = step(t, cars, 1)
+		expectEq(find(ev[3], "count").goAt, goAt, "3 joins the same countdown")
+		expect(find(ev[4], "count"), "4 joins")
+		expectEq(ops(ev[5]), "wait", "5 waits for the next race")
+		expectEq(find(ev[4], "count").of, 4, "four racing")
+		-- Too late to join: within a second of GO.
+		local t2 = Trials.new(nil, PITCH)
+		local a, b = behind(t2, 30, -8)
+		local c, d = behind(t2, 50, 8)
+		step(t2, { car(1, a, b), car(2, c, d) }, 0)
+		local e, f = behind(t2, 40, 0)
+		ev = step(t2, { car(1, a, b), car(2, c, d), car(3, e, f) }, Trials.COUNT - 0.5)
+		expectEq(ops(ev[3]), "wait", "too late: waits")
 	end)
 
-	test("trials: false starts, leaving the car, warps, quitting and getting lost", function()
+	test("trials: a false start, and the other driver goes back to waiting", function()
 		local t = Trials.new(nil, PITCH)
-		local g = t.gates.comet
-		-- Driving past at speed starts nothing.
-		expectEq(#t:tick(1, g.x, g.z, 60, true, 0), 0, "passing by")
-		-- On foot starts nothing.
-		expectEq(#t:tick(2, g.x, g.z, 0, false, 0), 0, "on foot")
-		-- Driving off before GO: a false start.
-		t:tick(1, g.x, g.z, 0, true, 1)
-		local ev = t:tick(1, g.x + g.dx * 80, g.z + g.dz * 80, 40, true, 2)
-		expectEq(ev[1].why, "false", "false start")
-		-- Back under the gate (after leaving it) starts again.
-		t:tick(1, g.x + g.dx * 200, g.z + g.dz * 200, 0, true, 3)
-		local now = launch(t, 1, "comet", 4)
-		ev = t:tick(1, g.x, g.z, 0, false, now + 0.1)
-		expectEq(ev[1].why, "car", "left the car")
-		t:tick(1, g.x + g.dx * 200, g.z + g.dz * 200, 0, true, now + 1)
-		now = launch(t, 1, "comet", now + 2)
-		ev = t:tick(1, g.x + 2000, g.z, 50, true, now + 0.1)
-		expectEq(ev[1].why, "warp", "warped")
-		t:tick(1, g.x + g.dx * 200, g.z + g.dz * 200, 0, true, now + 1)
-		now = launch(t, 1, "comet", now + 2)
-		ev = t:quit(1)
-		expectEq(ev[1].why, "quit", "quit")
-		t:tick(1, g.x + g.dx * 200, g.z + g.dz * 200, 0, true, now + 1)
-		now = launch(t, 1, "comet", now + 2)
-		ev = t:tick(1, g.x, g.z, 0, true, now + Trials.LOST + 1)
-		expectEq(ev[1].why, "lost", "lost")
+		local a, b = behind(t, 30, -8)
+		local c, d = behind(t, 50, 8)
+		step(t, { car(1, a, b), car(2, c, d) }, 0)
+		-- 2 drives off through the arch before GO.
+		local gx, gz = behind(t, -60, 8)
+		local ev = step(t, { car(1, a, b), car(2, gx, gz, 40) }, 1)
+		expectEq(ev[2][1].why, "false", "false start")
+		expectEq(ev[1][1].why, "few", "countdown off")
+		expectEq(ev[1][2].op, "wait", "1 waits again")
+		-- 2 can't start again until it's left the box: back in it now, it's let in (it left).
+		ev = step(t, { car(1, a, b), car(2, c, d) }, 2)
+		expect(find(ev[1], "count") and find(ev[2], "count"), "a new countdown")
+	end)
+
+	test("trials: leaving the car, warps, quitting and getting lost", function()
+		for _, case in { "car", "warp", "quit", "lost" } do
+			local t = Trials.new(nil, PITCH)
+			local now, cars = launch(t, { 1, 2 }, 0)
+			local ev
+			if case == "car" then
+				cars[1].driving = false
+				ev = step(t, cars, now + 0.1)
+			elseif case == "warp" then
+				cars[1].x += 2000
+				ev = step(t, cars, now + 0.1)
+			elseif case == "quit" then
+				ev = { [1] = t:quit(1) }
+			else
+				ev = step(t, cars, now + Trials.LOST + 1)
+			end
+			expectEq(ev[1][1].why, case, case)
+			expectEq(t:running(1), nil, `{case}: out`)
+			if case ~= "lost" then
+				expectEq(t:running(2), ID, `{case}: the other races on`)
+			end
+		end
 	end)
 
 	test("trials: an impossible time doesn't count", function()
 		local t = Trials.new(nil, PITCH)
-		local now = launch(t, 1, "switchback", 0)
+		local now, cars = launch(t, { 1, 2 }, 0)
 		-- Far faster than any car (the rings ticked off a few studs at a time, never a warp).
-		local events = drive(t, 1, "switchback", 3500, now)
-		local last = events[#events]
+		local events = race(t, cars, { [1] = 3500, [2] = 3500 }, now)
+		local last = events[1][#events[1]]
 		expectEq(last.op, "cancel", "called off")
 		expectEq(last.why, "warp", "as a warp")
+	end)
+
+	test("trials: best times keep the fastest, boards rank fastest first", function()
+		local t = Trials.new(nil, PITCH)
+		t:finish(1, "Ann", ID, 90000, 0)
+		local d = t:finish(1, "Ann", ID, 95000, 0)
+		expect(not d.pb, "slower is no best")
+		expectEq(d.best, 90000, "best kept")
+		d = t:finish(2, "Bo", ID, 80000, 0)
+		expectEq(d.all[1].name, "Bo", "Bo first")
+		expectEq(d.all[2].ms, 90000, "Ann second with her best")
+		d = t:finish(1, "Ann", ID, 70000, 0)
+		expect(d.pb, "faster is a best")
+		expectEq(d.all[1].name, "Ann", "Ann back on top at once")
+		expectEq(#d.all, 2, "one row each")
+		expectEq(t:pb(1, ID), 70000, "pb")
 	end)
 end

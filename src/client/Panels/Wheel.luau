@@ -11,6 +11,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -174,6 +175,22 @@ local function sliceIcon(parent: Instance, s: any, size: number, z: number): Fra
 	return swatch(parent, if def then def.swatch else SKIN_SWATCH, size, { ZIndex = z })
 end
 
+-- The biggest text size (from big down to small) at which these words fit width x height, wrapping
+-- onto more lines only where the height allows it. Long part and paint names ("Water Cannon
+-- Turret") ran past their box at a fixed size; nil when even small is too big.
+local function fitSize(text: string, width: number, height: number, big: number, small: number): number?
+	for ts = big, small, -1 do
+		local ok, got = pcall(TextService.GetTextSize, TextService, Ui.translate(text), ts, Ui.displayEnum(ts), Vector2.new(width, 10000))
+		if not ok then
+			return nil
+		end
+		if got.X <= width and got.Y <= height then
+			return ts
+		end
+	end
+	return nil
+end
+
 -- One line of what was won (Prize): gems, coins, the part's name or the paint.
 local function prizeLine(parent: Instance, spin: any): Frame
 	local line = Ui.new("Frame", { Name = "PrizeLine", Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, LayoutOrder = 2, Parent = parent }, {
@@ -181,27 +198,30 @@ local function prizeLine(parent: Instance, spin: any): Frame
 	})
 	local d = spin.open.drop
 	local gems = wheel.spinGems(spin.open)
-	local function words(text: string)
-		Ui.text({ Text = text, TextSize = 28, Size = UDim2.fromOffset(math.min(300, Ui.textWidth(text, 28) + 4), 36), TextTruncate = Enum.TextTruncate.AtEnd, LayoutOrder = 3, Parent = line })
+	-- (The card's inside is 370 - 10 - 24 wide; the words share it with the icon, and a swatch.)
+	local function words(text: string, beside: number)
+		local room = 370 - 10 - 24 - beside - 4
+		local ts = fitSize(text, room, 36, 28, 18) or 18
+		Ui.text({ Text = text, TextSize = ts, Size = UDim2.fromOffset(math.min(room, Ui.textWidth(text, ts) + 4), 36), TextTruncate = Enum.TextTruncate.AtEnd, LayoutOrder = 3, Parent = line })
 	end
 	if gems > 0 then
 		Icons.picture("bucks", line, 30).LayoutOrder = 2
-		words(`+{gems}`)
+		words(`+{gems}`, 30 + 8)
 	elseif d.kind == "coins" or d.kind == "skindupe" then
 		if d.kind == "skindupe" then
 			local def = crates.skinOf(d.skin, d.part)
 			swatch(line, def and def.swatch, 28, { LayoutOrder = 1 })
 		end
 		Icons.draw("coin", line, 28).LayoutOrder = 2
-		words(`+{Ui.commas(d.coins)}`)
+		words(`+{Ui.commas(d.coins)}`, 28 + 8 + (if d.kind == "skindupe" then 28 + 8 else 0))
 	elseif d.kind == "mod" then
 		Icons.picture(modIcon(d.mod), line, 30).LayoutOrder = 2
 		local m = data.modDef(d.mod)
-		words(if m then m.name else "New part")
+		words(if m then m.name else "New part", 30 + 8)
 	elseif d.kind == "skin" then
 		local def = crates.skinOf(d.skin, d.part)
 		swatch(line, def and def.swatch, 28, { LayoutOrder = 1 })
-		words(if def then def.name else "New paint")
+		words(if def then def.name else "New paint", 28 + 8)
 	end
 	return line
 end
@@ -426,21 +446,24 @@ function Wheel.open(ctx: any): Instance
 				icon.AnchorPoint = Vector2.new(0, 0.5)
 				icon.Position = UDim2.new(0, 10, 0.5, 0)
 				-- Big bold words (Kegan, 2026-12-12: the odds were tiny).
-				-- (The amount steps down a size or two only if it would run into the odds.)
+				-- (The amount steps down a size or two only if it would run into the odds; a long part or
+				-- paint name goes onto two lines, then smaller, never under the odds.)
 				local cellW = (w - 10 - 5) / 2
-				local room = cellW - (16 + icon.Size.X.Offset) - 58
-				local ts = 22
-				while ts > 16 and Ui.textWidth(text, ts) > room do
-					ts -= 1
-				end
-				Ui.text({ Text = text, TextSize = ts, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16 + icon.Size.X.Offset, 0), Size = UDim2.new(1, -(16 + icon.Size.X.Offset) - 58, 1, 0), Stroke = 2, ZIndex = 11, Parent = row })
+				-- (The odds take only their own width plus a gap, so a name gets all the rest.)
+				local oddsW = math.min(50, Ui.textWidth(pct(wheel.wheelPct(s)), 20)) + 8 + 8
+				local room = cellW - (16 + icon.Size.X.Offset) - oddsW
+				local ts = fitSize(text, room, rowH - 4, 22, 11) or 11
+				Ui.text({ Text = text, TextSize = ts, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16 + icon.Size.X.Offset, 0), Size = UDim2.new(1, -(16 + icon.Size.X.Offset) - oddsW, 1, 0), Stroke = 2, ZIndex = 11, Parent = row })
 				Ui.text({ Text = pct(wheel.wheelPct(s)), TextSize = 20, TextColor3 = Color3.fromHex("#ffe066"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 0), Size = UDim2.new(0, 50, 1, 0), Stroke = 2, ZIndex = 11, Parent = row })
 			else
 				local ih = icon.Size.Y.Offset
 				local top0 = (rowH - (ih + 2 + 20 + 2 + 18)) / 2
 				icon.AnchorPoint = Vector2.new(0.5, 0)
 				icon.Position = UDim2.new(0.5, 0, 0, top0)
-				Ui.text({ Text = text, TextSize = 20, Position = UDim2.fromOffset(0, top0 + ih + 2), Size = UDim2.new(1, 0, 0, 20), Stroke = 2, ZIndex = 11, Parent = row })
+				-- (One line under the icon: a long name steps down until it fits the tile.)
+				local tileW = (w - 10 - 5 * (cols - 1)) / cols - 8
+				local ts = fitSize(text, tileW, 20, 20, 11) or 11
+				Ui.text({ Text = text, TextSize = ts, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 4, 0, top0 + ih + 2), Size = UDim2.new(1, -8, 0, 20), Stroke = 2, ZIndex = 11, Parent = row })
 				Ui.text({ Text = pct(wheel.wheelPct(s)), TextSize = 18, TextColor3 = Color3.fromHex("#ffe066"), Position = UDim2.fromOffset(0, top0 + ih + 24), Size = UDim2.new(1, 0, 0, 18), Stroke = 2, ZIndex = 11, Parent = row })
 			end
 		end

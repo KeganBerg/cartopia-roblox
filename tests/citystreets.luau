@@ -89,7 +89,9 @@ return function(test)
 			for _, p in pieces do
 				if p.n == "Signal" then
 					found += 1
-					assert(math.abs(math.abs(p.u) - CityStreets.POLE) < 1e-6 and math.abs(math.abs(p.v) - CityStreets.POLE) < 1e-6, `{label}: lamp off the pole`)
+					-- (Along Meridian's race boulevard the poles stand further out across it: CityStreets.pole.)
+					local wide = math.abs(math.abs(p.v) - CityStreets.POLE - Metro.RACE.extra) < 1e-6
+					assert(math.abs(math.abs(p.u) - CityStreets.POLE) < 1e-6 and (math.abs(math.abs(p.v) - CityStreets.POLE) < 1e-6 or wide), `{label}: lamp off the pole`)
 					local y = frameY + p.y
 					local ok = false
 					for _, h in CityStreets.LAMPS :: any do
@@ -152,7 +154,11 @@ return function(test)
 							sz = math.min(sz, math.abs(z - l))
 						end
 						local fromMiddle = if along == "z" then sx else sz
-						assert(math.abs(fromMiddle - 11) < 1e-6, `{d.name}: parked {fromMiddle} from the middle`)
+						-- (In Meridian, in an empty sidewalk bay where its block has one: shared/Metro.bays.)
+						local bay = d == CityStreets.MERIDIAN and math.abs(fromMiddle - (Metro.STEP / 2 - Metro.BAY_CAR)) < 1e-6
+						-- (Further out along Meridian's race boulevard, as wide again as its kerbs stand back.)
+						local wide = d == CityStreets.MERIDIAN and math.abs(fromMiddle - 11 - Metro.RACE.extra) < 1e-6
+						assert(bay or wide or math.abs(fromMiddle - 11) < 1e-6, `{d.name}: parked {fromMiddle} from the middle`)
 						for _, q in parked[d.name] do
 							local gap = if along == "z" then math.abs(q[2] - z) else math.abs(q[1] - x)
 							local across = if along == "z" then math.abs(q[1] - x) else math.abs(q[2] - z)
