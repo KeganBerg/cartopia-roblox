@@ -25,6 +25,7 @@ local Landscape = shared("Landscape")
 local Metro = shared("Metro")
 local Downtown = shared("Downtown")
 local Raceway = shared("Raceway")
+local Arena = shared("Arena")
 local MetroEdge = shared("MetroEdge")
 local MotorRow = shared("MotorRow")
 
@@ -97,6 +98,7 @@ local function inChinatown(x: number, z: number, m: number): boolean
 	return u >= U[CT[1]] - m and u <= U[CT[2] + 1] + m and v >= V[CT[3]] - m and v <= V[CT[4] + 1] + m
 end
 local ctX, ctZ = Metro.toWorld((Metro.U_LINES[CT[1]] + Metro.U_LINES[CT[2] + 1]) / 2, (Metro.V_LINES[CT[3]] + Metro.V_LINES[CT[4] + 1]) / 2)
+local arenaX, arenaZ = Arena.toWorld(0, 0)
 local raceX, raceZ = Raceway.toWorld((Raceway.BOX.x0 + Raceway.BOX.x1) / 2, (Raceway.BOX.z0 + Raceway.BOX.z1) / 2)
 
 -- In the order they're checked: the Raceway first (it may stand inside Meridian), the roadside
@@ -106,6 +108,9 @@ Places.LIST = {
 	-- on the hub's own).
 	{ id = "motorrow", name = "Motor Row", sub = "Car showroom, car wash and paint shop", icon = "🚗", x = MotorRow.CX, z = MotorRow.CZ, warp = true, pin = false },
 	{ id = "raceway", name = Raceway.NAME, sub = "Free laps, the Best Lap board and the Grand Prix", icon = "🏁", x = raceX, z = raceZ, warp = false, pin = true },
+	-- Meridian Arena, across Meridian Ave from the Raceway (shared/Arena): a banner as you walk or
+	-- drive onto its block, a Warp row once Meridian's found; no pin (it would sit on the Raceway's).
+	{ id = "arena", name = Arena.NAME, sub = "The Meteors play a Town League game every day", icon = "🏀", x = arenaX, z = arenaZ, warp = true, pin = false },
 	{ id = "streetrace", name = "Downtown Half Mile", sub = "Street race on Park Street: 2 drivers to start", icon = "⏱", x = streetX, z = streetZ, warp = true, pin = true },
 	-- Chinatown, in Meridian's west side (Metro.CHINATOWN): its own banner as you drive in under a
 	-- gate and a Warp row once found, no pin (it would crowd Meridian's own).
@@ -142,6 +147,9 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 		return MotorRow.inside(x, z, m)
 	end,
 	raceway = inRaceway,
+	arena = function(x, z, m)
+		return Arena.onBlock(x, z, m)
+	end,
 	streetrace = inStreetRace,
 	chinatown = inChinatown,
 	meridian = inMeridian,
@@ -226,6 +234,9 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 			local back = T.BOX_BACK + 30
 			return { x = g.x - g.dx * back - g.dz * 7, y = route.y, z = g.z - g.dz * back + g.dx * 7, dx = g.dx, dz = g.dz }
 		end
+	elseif id == "arena" then
+		-- On Meridian Ave in front of its plaza, right-hand lane, heading along it.
+		return Arena.spot()
 	elseif id == "chinatown" then
 		-- On the street through its east gate (between rows 5 and 6), past the crossing outside it,
 		-- right-hand lane, heading in under the gate.

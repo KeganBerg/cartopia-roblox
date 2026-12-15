@@ -165,7 +165,7 @@ local function drawCity(parent: Instance, S: number, full: boolean): Frame
 			Parent = canvas,
 		}, { Ui.round() })
 	end
-	-- The marks: subway stations, the Raceway's flag, and (full map) the names.
+	-- The marks: subway stations, the Raceway's flag, Meridian Arena's ball, and (full map) the names.
 	local disc = if full then 30 else 22
 	for _, m in M.marks() do
 		local x, y = m.x * S, m.y * S
@@ -181,6 +181,12 @@ local function drawCity(parent: Instance, S: number, full: boolean): Frame
 			if full then
 				Ui.text({ Name = "RacewayName", Text = m.name, TextSize = 20, Stroke = 2, StrokeColor = INK, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x, y + disc / 2 + 6), Size = UDim2.fromOffset(200, 22), ZIndex = 12, Parent = canvas })
 			end
+		elseif m.kind == "arena" then
+			if not full then
+				marker(canvas, "Arena", x, y, disc + 4, "#ff8a00", "🏀", 10)
+			else
+				Ui.text({ Name = "ArenaName", Text = m.name, TextSize = 20, Stroke = 2, StrokeColor = INK, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x, y + disc / 2 + 6), Size = UDim2.fromOffset(200, 22), ZIndex = 12, Parent = canvas })
+			end
 		elseif m.kind == "square" and full then
 			Ui.text({ Name = "SquareName", Text = m.name, TextSize = 18, Stroke = 2, StrokeColor = INK, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x, y + (map().STREET + 190) * S + 6), Size = UDim2.fromOffset(240, 20), ZIndex = 12, Parent = canvas })
 		elseif m.kind == "district" and full then
@@ -192,7 +198,7 @@ end
 CityMapUi.drawCity = drawCity
 
 -- The pins' colours by kind of place (shared/CityRoute.places).
-local PIN = { station = SUBWAY, raceway = "#e53935", civic = "#ef6c00", garage = "#1976d2" }
+local PIN = { station = SUBWAY, raceway = "#e53935", arena = "#ff8a00", civic = "#ef6c00", garage = "#1976d2" }
 CityMapUi.PIN = PIN
 
 -- The GPS's way on a map drawn at `S` (client/CityGps.remaining): a violet line with a white edge,

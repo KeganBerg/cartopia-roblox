@@ -1407,6 +1407,21 @@ _G.topShots = function(hudArg, playerArg, W, H)
 	Emu.resumeWaits()
 	dump("laps")
 	RH._event({ op = "off" })
+	-- Meridian Arena's score card (client/ArenaCard) with the quest still on: mid-game, then before
+	-- the tip-off.
+	do
+		local AC = emu.require(client.ArenaCard)
+		local A = emu.require(RS.Shared.Arena)
+		local L = emu.require(RS.Shared.HoopsLeague)
+		local td = emu.require(client.ArenaGame)._load(40)
+		local ax, az = A.toWorld(20, 0)
+		local eye = roblox.Vector3.new(ax, A.FLOOR + 8, az)
+		AC.update(td, L.TIP + 420, eye)
+		dump("arena")
+		AC.update(td, L.TIP - 75, eye)
+		dump("arena-pre")
+		AC._drop()
+	end
 	-- A tower lift's floor picker (client/Lifts -> Panels/Lift).
 	local floors = {}
 	for i, k in { "offices", "offices", "apartments", "gym", "restaurant", "lounge", "garden", "penthouse" } do

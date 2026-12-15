@@ -27,6 +27,7 @@ end
 
 local Metro = shared("Metro")
 local Raceway = shared("Raceway")
+local Arena = shared("Arena")
 local CityServices = shared("CityServices")
 
 local CityRoute = {}
@@ -110,7 +111,7 @@ end
 export type Place = { id: string, name: string, icon: string, kind: string, x: number, z: number, u: number, v: number, stop: Snap }
 
 local PLACES: { Place }? = nil
--- The places on the full map you can be routed to: the Raceway's gate, City Hall, the hospital,
+-- The places on the full map you can be routed to: the Raceway's gate, Meridian Arena, City Hall, the hospital,
 -- the fire station, every subway station (Meridian Square's among them) and the car parks. Each
 -- stops on the street outside its way in.
 function CityRoute.places(): { Place }
@@ -130,6 +131,9 @@ function CityRoute.places(): { Place }
 	local rx, rz = Metro.toWorld((A.u0 + A.u1) / 2, (A.v0 + A.v1) / 2)
 	local gu = Raceway.toCity(Raceway.GATE.x, Raceway.ORIGIN.z)
 	add("raceway", "Raceway", "🏁", "raceway", rx, rz, gu, A.v1)
+	-- Meridian Arena: its pin on the court's middle, its stop on Meridian Ave by the plaza's walk.
+	local ax, az = Arena.toWorld(0, 0)
+	add("arena", "Meridian Arena", "🏀", "arena", ax, az, 0, Arena.V)
 	-- The city's services: the street their fronts face. (The police station, post office and bus
 	-- depot stand too close to these for a pin each on the map.)
 	local CIVIC = { cityhall = { "City Hall", "🏛️" }, hospital = { "Hospital", "🏥" }, firehouse = { "Fire Station", "🚒" } }

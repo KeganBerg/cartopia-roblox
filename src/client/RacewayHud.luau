@@ -199,7 +199,7 @@ function RacewayHud.layout()
 	local y = top
 	local stackBottom = 0
 	local qy = top
-	for _, name in { "RatJoeBar", "SideQuestBanner", "SideQuestTracker" } do
+	for _, name in { "RatJoeBar", "SideQuestBanner", "SideQuestTracker", "ArenaScore" } do
 		local q = r:FindFirstChild(name) :: GuiObject?
 		if q and q:IsA("GuiObject") then
 			qy = clearTop(r, q, qy, blocks)
