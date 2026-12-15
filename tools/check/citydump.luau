@@ -119,8 +119,20 @@ for _, k in { "farm", "orchard", "windmill", "dairy", "vineyard", "ranch" } do
 	room(`{k} farmstead`, FarmProps.pieces(k, 3, season), FarmProps.SINK)
 end
 
+local rings = {}
+for _, t in towers do
+	local x, y, z, yaw = HomeTowers.ringAt(t)
+	local tries = {}
+	for a = -12, 12, 2 do
+		local tx, _, tz = HomeTowers.ringAt(t, a)
+		table.insert(tries, { a = a, x = tx, z = tz })
+	end
+	table.insert(rings, { key = t.key, x = x, y = y, z = z, yaw = yaw, r = HomeTowers.RING_R, tries = tries })
+end
+
 print(enc({
 	rooms = rooms,
+	homeRings = rings,
 	season = season,
 	metro = Metro.spots(season),
 	downtown = Downtown.spots(Landscape, season),

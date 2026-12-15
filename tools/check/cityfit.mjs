@@ -185,7 +185,7 @@ export function check(city) {
     list.push(o)
     floating.set(k, list)
   })
-  return { items: items.length, floating: [...floating.values()], overlaps }
+  return { items: items.length, all: items, floating: [...floating.values()], overlaps }
 }
 
 // A furnished room or a farm's props on its own: every piece must reach the floor (ground) through
@@ -228,6 +228,22 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const city = JSON.parse(json)
     const r = check(city)
     for (const room of city.rooms) r.floating.push(...checkRoom(room))
+    // The homes' buy rings (client/HomeRings): each pad on open sidewalk, nothing standing in the
+    // ring or its hoop, and a ground piece's top level with the pad under it.
+    for (const g of city.homeRings || []) {
+      const blocked = (x, z) => {
+        const ring = box({ p: [x, g.y + 4, z], R: Ry(g.yaw) }, { w: 2 * g.r + 0.4, h: 7.6, d: 2 * g.r + 0.4 })
+        return r.all.find((o) => !o.meta.isGround && o.max[0] > ring.min[0] && o.min[0] < ring.max[0] && o.max[1] > ring.min[1] && o.min[1] < ring.max[1] && o.max[2] > ring.min[2] && o.min[2] < ring.max[2] && depth(o, ring) > 0.05)
+      }
+      const groundTop = (x, z) => r.all.filter((o) => o.meta.isGround && o.min[0] < x && o.max[0] > x && o.min[2] < z && o.max[2] > z && o.max[1] <= g.y + 3).reduce((a, o) => Math.max(a, o.max[1]), -1e9)
+      const fine = (x, z) => !blocked(x, z) // (client/HomeRings sets the pad on whatever ground is under it)
+      if (fine(g.x, g.z)) continue
+      const hit = blocked(g.x, g.z)
+      const clear = g.tries.filter((t) => fine(t.x, t.z)).map((t) => t.a).sort((a, b) => Math.abs(a) - Math.abs(b))
+      console.error(`${season}: home ring of tower ${g.key} at (${g.x.toFixed(1)}, ${g.y.toFixed(1)}, ${g.z.toFixed(1)}): ${label(hit)} (${where(hit)}) in it; clear with HomeTowers.RING_SHIFT ${clear.length ? clear[0] : 'none in -12..12'}`)
+      if (process.env.RINGDEBUG) for (const t of g.tries) { const b = blocked(t.x, t.z); console.error(`   a=${t.a} ${b ? label(b) : 'clear'} top=${groundTop(t.x, t.z).toFixed(1)}`) }
+      bad++
+    }
     // Report each kind once with a few places, so one bad helper doesn't print hundreds of lines.
     const kinds = new Map()
     for (const group of r.floating) {

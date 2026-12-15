@@ -190,6 +190,32 @@ local function rectIn(flat: Flat, a0: number, a1: number, b0: number, b1: number
 	return { x0 = key(x0), x1 = key(x1), z0 = key(z0), z1 = key(z1) }
 end
 
+-- The buy ring outside a home tower's street door (client/HomeRings): its pad's middle on the
+-- sidewalk, RING_OUT studs out from the lobby's front, and the way the front faces.
+HomeTowers.RING_OUT = -4.2
+HomeTowers.RING_R = 2.8
+-- (Some doors have a bench, a tree or a bin right outside: those rings slide along the front this
+-- far, by tower key. tools/check/cityfit.mjs fails on a ring with anything in it and says where it
+-- would be clear.)
+HomeTowers.RING_SHIFT = {
+	[114114] = 2,
+	[181115] = 6,
+	[298214] = -4,
+	[406114] = 2,
+	[512114] = -2,
+	[512214] = -4,
+	[777214] = -2,
+	[797214] = 2,
+	[839114] = 4,
+} :: { [number]: number }
+function HomeTowers.ringAt(t: any, shift: number?): (number, number, number, number)
+	local u = t.tower.unit
+	local c, s = math.cos(u.yaw), math.sin(u.yaw)
+	local a = shift or HomeTowers.RING_SHIFT[t.key] or 0
+	-- (CFrame.Angles(0, yaw, 0) * (a, 0, RING_OUT): x += a * cos + RING_OUT * sin, z += -a * sin + RING_OUT * cos.)
+	return u.x + a * c + HomeTowers.RING_OUT * s, u.y, u.z - a * s + HomeTowers.RING_OUT * c, u.yaw
+end
+
 -- The penthouse's own bathroom suite: behind the lift core, in the floor frame (a0, a1, b0, b1).
 function HomeTowers.suite(st: Storey): { number }
 	return { -10, 10, -16, -4 }

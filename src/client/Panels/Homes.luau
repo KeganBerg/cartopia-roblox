@@ -2,7 +2,8 @@
 -- The HOMES menu (at the HOMES desk in a home tower's lobby, client/HomeDesk, and the map's HOME
 -- button): rent or buy a Shop Loft, City Apartment or Sky Penthouse (shared/Homes, Kegan's prices),
 -- and for the home you have, GO HOME, FURNISH and who may come in.
--- arg: { furnish = true } opens straight on your home's bar (as from the map).
+-- arg: { furnish = true } opens straight on your home's bar (as from the map); { tower = key } from
+-- a buy ring (client/HomeRings): renting or buying puts the flat in that tower.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -199,6 +200,16 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 					return
 				end
 				busy = true
+				-- (Opened from a buy ring: the flat goes in that ring's tower, client/HomeRings.)
+				local here = type(arg) == "table" and type(arg.tower) == "number" and arg.tower or nil
+				if here and (op == "rent" or op == "buy" or op == "moveIn") then
+					local ok, whyHere = HomesPanel.ask("here", a, here)
+					if not ok then
+						busy = false
+						ctx.toast(whyHere or "Try again")
+						return
+					end
+				end
 				local res, why = HomesPanel.ask(op, a, b)
 				busy = false
 				if res then

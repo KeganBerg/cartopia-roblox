@@ -344,6 +344,31 @@ function HomesServer.handle(self: any, player: Player, op: any, a: any, b: any):
 		end
 		Homes.buy(s, a)
 		changed = true
+	elseif op == "here" and type(a) == "string" and Homes.TIERS[a] and type(b) == "number" then
+		-- From a buy ring at a home tower's door (client/HomeRings): their flat of this tier goes in
+		-- that tower if one's free (and moves there now if they live in this tier somewhere else).
+		local cur = self.flatOf[userId]
+		local pick: string? = nil
+		for _, e in HomeTowers.flats(self:list(), a) do
+			if e.tower.key == b then
+				if e.flat.id == cur then
+					return self:view(userId), nil
+				end
+				if not self.taken[e.flat.id] then
+					pick = e.flat.id
+					break
+				end
+			end
+		end
+		if not pick then
+			return nil, "Every flat of that kind here is taken: try another tower"
+		end
+		s.pref[a] = pick
+		if s.tier == a and Homes.live(s, now) == a then
+			self:vacate(userId)
+			self:show(player)
+		end
+		changed = true
 	elseif op == "moveIn" and type(a) == "string" and Homes.TIERS[a] then
 		local ok, why = Homes.moveTo(s, a, now)
 		if not ok then
