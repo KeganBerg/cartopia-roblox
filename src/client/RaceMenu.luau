@@ -21,6 +21,8 @@ local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
 local Motion = require(script.Parent.Motion)
 local Thumb = require(script.Parent.Thumb)
+local Pictures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Pictures")) :: any
+local AuraTextures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AuraTextures")) :: any
 local CallCardArt = require(script.Parent.CallCardArt)
 local callCards = require(Game.callCards) :: any
 local DragStrip = require(script.Parent.DragStrip)
@@ -435,358 +437,150 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			end
 			return face, card
 		end
-		-- The mode's badge, top left (.rm-tag): a pill set PAD in, clear of the frame.
-		local function hubTag(face: GuiObject, text: string, color: string)
-			local w = math.ceil(Ui.textWidth(text, 15)) + 24
-			local base = Color3.fromHex(color)
-			local f = Ui.new("Frame", { Name = "Tag", Position = UDim2.fromOffset(PAD - 2, PAD - 2), Size = UDim2.fromOffset(w, 27), BackgroundColor3 = Ui.WHITE, ZIndex = 20, Parent = face }, { Ui.round(), Ui.stroke(2.5, Ui.LINE) })
+		-- The cards are bright colour bursts, one colour for each mode: a two-colour gradient, a
+		-- soft sunburst behind the car, a gloss across the top, the car itself, then the words.
+		local BURST: { [string]: { string } } = {
+			campaign = { "#ff7a3d", "#e5342b" },
+			tour = { "#a56bff", "#6a2fd6" },
+			gp = { "#ffc93d", "#f08a12" },
+			event = { "#35d0ff", "#1380e0" },
+			trial = { "#3fe0a8", "#0f9e7b" },
+			boss = { "#7b4dff", "#2a1466" },
+			raceway = { "#ff6a8a", "#c2183f" },
+			quick = { "#ff7a3d", "#e5342b" },
+		}
+		local DARK_PILL = Color3.fromHex("#0b0e1a")
+		-- The mode's badge, top left: a dark pill with the mode's name in its own colour.
+		local function hubTag(face: GuiObject, text: string, color: string, size: number?)
+			local s = size or 14
+			local w = math.ceil(Ui.textWidth(text, s)) + 24
+			local f = Ui.new("Frame", { Name = "Tag", Position = UDim2.fromOffset(PAD - 2, PAD - 2), Size = UDim2.fromOffset(w, s + 13), BorderSizePixel = 0, BackgroundColor3 = DARK_PILL, BackgroundTransparency = 0.4, ZIndex = 20, Parent = face }, { Ui.round() })
 			f:SetAttribute("Flat", true)
-			Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(base:Lerp(Ui.WHITE, 0.25), base), Parent = f })
-			Ui.text({ Text = text, TextSize = 15, Size = UDim2.fromScale(1, 1), Stroke = 2, Shadow = 2, ZIndex = 20, Parent = f })
+			Ui.text({ Text = text, TextSize = s, TextColor3 = Color3.fromHex(color):Lerp(Ui.WHITE, 0.45), Size = UDim2.fromScale(1, 1), ZIndex = 20, Parent = f })
 		end
-		-- A dark chip of small text (.rm-meta): a card's progress, bottom left.
+		-- Dark chips of small text along a card's foot: its progress and the time left. They go
+		-- left to right and one that would run past `room` is left out, never squeezed or overlapped.
+		-- locked: the first chip is yellow (what to do to open the mode).
 		local CHIP_H = 26
-		local function chip(parent: Instance, text: string, props: { [string]: any })
-			local w = math.ceil(Ui.textWidth(text, 13) * 1.02) + 18
-			local f = Ui.new("Frame", { Name = "Chip", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, PAD, 1, -PAD), Size = UDim2.fromOffset(w, CHIP_H), BackgroundColor3 = Color3.fromHex("#0b1530"), BackgroundTransparency = 0.3, ZIndex = 20, Parent = parent }, { Ui.corner(9), Ui.stroke(1.5, Color3.fromHex("#8da2c8"), 0.35) })
-			for k, v in props do
-				(f :: any)[k] = v
+		local function chips(face: GuiObject, texts: { string }, room: number, locked: boolean?, bottom: number?): { Frame }
+			local made = {}
+			local x = PAD
+			for i, text in texts do
+				local w = math.ceil(Ui.textWidth(text, 13) * 1.02) + 22
+				if x + w > PAD + room then
+					break
+				end
+				local warn = locked == true and i == 1
+				local f = Ui.new("Frame", { Name = "Chip", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, x, 1, -(bottom or PAD)), Size = UDim2.fromOffset(w, CHIP_H), BorderSizePixel = 0, BackgroundColor3 = if warn then Color3.fromHex("#ffd84a") else DARK_PILL, BackgroundTransparency = if warn then 0 else 0.45, ZIndex = 20, Parent = face }, { Ui.round() })
+				f:SetAttribute("Flat", true)
+				Ui.text({ Text = text, Body = true, Weight = "heavy", TextSize = 13, TextColor3 = if warn then DARK_PILL else Ui.WHITE, Size = UDim2.fromScale(1, 1), ZIndex = 20, Parent = f })
+				table.insert(made, f)
+				x += w + 6
 			end
-			Ui.text({ Text = text, Body = true, TextSize = 13, Size = UDim2.fromScale(1, 1), ZIndex = 20, Parent = f })
-			return f
+			return made
 		end
-		-- A card's name, bottom left over the dark fade, just above its progress chip. One line:
-		-- a long name steps its size down to fit instead of wrapping up into the picture.
-		local TITLE_BOTTOM = PAD + CHIP_H + 4
+		-- A card's name, bottom left just above its chips, white with a thick outline. A long name
+		-- takes two lines beside the car, then steps its size down to fit.
+		local TITLE_BOTTOM = PAD + CHIP_H + 6
 		local function title(face: GuiObject, text: string, size: number?, room: number?)
 			local s = size or 22
 			local fit = (room or 230) - 4
-			while s > 15 and Ui.textWidth(text, s) > fit do
+			local lines = { text }
+			if Ui.textWidth(text, s) > fit then
+				local best, bestD = nil, math.huge
+				for i = 1, #text do
+					if string.sub(text, i, i) == " " then
+						local d = math.abs(Ui.textWidth(string.sub(text, 1, i - 1), s) - Ui.textWidth(string.sub(text, i + 1), s))
+						if d < bestD then
+							best, bestD = i, d
+						end
+					end
+				end
+				if best then
+					lines = { string.sub(text, 1, best - 1), string.sub(text, best + 1) }
+				end
+			end
+			local function widest(): number
+				local w = 0
+				for _, l in lines do
+					w = math.max(w, Ui.textWidth(l, s))
+				end
+				return w
+			end
+			while s > 15 and widest() > fit do
 				s -= 1
 			end
-			return Ui.text({ Text = text, TextSize = s, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, PAD, 1, -TITLE_BOTTOM), Size = UDim2.new(1, -2 * PAD, 0, s + 6), Stroke = 3, Shadow = 3, ZIndex = 20, Parent = face })
+			local h = #lines * math.ceil(s * 0.95) + 6
+			return Ui.text({ Text = table.concat(lines, "\n"), TextSize = s, LineHeight = 0.9, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, PAD, 1, -TITLE_BOTTOM), Size = UDim2.new(1, -2 * PAD, 0, h), Stroke = 3, Shadow = 3, ZIndex = 20, Parent = face })
 		end
-		-- The cars stand just above the words, so a name never runs across them.
-		local CARS_BOTTOM = TITLE_BOTTOM + 30
-		-- The tiles' pictures move, as the web's race clips play behind its tiles (TileClip): the
-		-- road streams away under the cars, the start lights count down to green and the gantry
-		-- falls behind, the finish banner sways, the Grand Prix car weaves through the bends.
-		-- Each tile adds a step here, and one loop runs them while the front page shows.
+		-- The cards' cars idle gently (an engine's rumble): each card adds a step here, and one
+		-- loop runs them while the front page shows.
 		local steps: { (number, number) -> () } = {}
-		local LIGHT_OFF = Color3.fromHex("#3a3a3a")
-		local RED, AMBER, GREEN = Color3.fromHex("#e53935"), Color3.fromHex("#ffb300"), Color3.fromHex("#43e047")
-		-- The picture: sky, the road and the cars on it, darker toward the bottom for the words.
-		-- o.move: "start" (Campaign), "finish" (Pro Tour), "weave" (Grand Prix) or "cruise".
-		local function scene(face: GuiObject, o: { [string]: any })
-			local night = o.night == true
-			local horizon = o.horizon or 0.6
-			-- The road's width (part of the card's) at v, 0 at the horizon and 1 at the bottom edge. Its
-			-- far end is set so the cars, standing where the words leave room, fit inside its lanes
-			-- at a size that reads (about 46% of the card's height wide).
-			local roadTop = 0.16
-			local cardH = o.h or 150
-			local cardW = o.w or cardH * 1.7
-			local frontY = if o.carsBottom then 1 - o.carsBottom / cardH else (o.carsAt or 0.8)
-			local frontV = math.clamp((frontY - horizon) / (1 - horizon), 0.02, 0.98)
-			if o.road ~= false and o.kind ~= "podium" and #(o.cars or {}) > 0 then
-				local need = 2 * (cardH * 0.46 / 0.9) / cardW
-				roadTop = math.clamp((need - 0.94 * frontV) / (1 - frontV), 0.16, 0.7)
+		-- The picture. o.c: the mode's two colours; o.w, o.h: the picture's size; o.cars: the cars
+		-- ({ model, color }; the first in front, a second behind it to the left); o.yaw, o.pitch:
+		-- how the front car is seen; o.carW: its width; o.right, o.bottom: how far in from the
+		-- picture's right and bottom edges it stands; o.tall: a lone car on a wide card stands
+		-- taller; o.big: the Next race card.
+		local function burst(face: GuiObject, o: { [string]: any })
+			local c1, c2 = Color3.fromHex(o.c[1]), Color3.fromHex(o.c[2])
+			face.BackgroundColor3 = Ui.WHITE
+			Ui.new("UIGradient", { Rotation = 50, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, c1), ColorSequenceKeypoint.new(1, c2) }), Parent = face })
+			local art = Ui.new("Frame", { Name = "Scene", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 1, Parent = face })
+			local bottom = o.bottom or (PAD + CHIP_H + 8)
+			local right = o.right or 6
+			local carH = math.min(o.h - bottom - 12, if o.tall then o.h else o.h * 0.64)
+			local carW = o.carW or math.min(o.w * 0.56, carH * 1.5)
+			carH = carW / 1.5
+			local cx, cy = o.w - right - carW / 2, o.h - bottom - carH / 2
+			-- The sunburst behind the car: a soft picture (tools/auratex "rays") that fades out toward
+			-- its rim, so it never ends in a hard edge. It isn't turned: Roblox doesn't clip a
+			-- rotated picture to the card.
+			local reach = math.max(cx, o.w - cx, o.h) * 2.3
+			local rays = Ui.new("ImageLabel", { Name = "Rays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(cx, cy), Size = UDim2.fromOffset(reach, reach), BackgroundTransparency = 1, ImageColor3 = Ui.WHITE, ImageTransparency = 0.7, ScaleType = Enum.ScaleType.Stretch, ZIndex = 1, Parent = art })
+			rays:SetAttribute("Key", "auratex:rays")
+			if AuraTextures.rays and AuraTextures.rays.id ~= 0 then
+				Pictures.set(rays, "Image", AuraTextures.rays.id)
+			else
+				rays.Visible = false
 			end
-			local function roadW(v: number): number
-				return roadTop + (0.94 - roadTop) * v
-			end
-			-- Everything in the picture sits in one layer under the tile's words, with its own
-			-- explicit order (sky, hills, ground, cars, shade) so no two pieces tie.
-			local tileFace = face
-			face = Ui.new("Frame", { Name = "Scene", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 1, Parent = tileFace })
-			-- Sky: three-stop gradient, a soft sun (or moon and stars) and two drifting clouds.
-			local sky = Ui.new("Frame", { Name = "Sky", BorderSizePixel = 0, Size = UDim2.fromScale(1, horizon + 0.02), BackgroundColor3 = Ui.WHITE, ZIndex = 1, Parent = face })
-			local skyTop = Color3.fromHex(if night then "#0e1533" else (o.skyTop or "#5fb2ff"))
-			local skyLow = Color3.fromHex(if night then "#3d3f7d" else (o.skyBottom or "#dff1ff"))
-			Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, skyTop), ColorSequenceKeypoint.new(0.6, skyTop:Lerp(skyLow, 0.6)), ColorSequenceKeypoint.new(1, skyLow) }), Parent = sky })
-			local sunAt = UDim2.fromScale(o.sunX or 0.82, horizon * 0.38)
-			Ui.new("Frame", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = sunAt, Size = UDim2.fromOffset(64, 64), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex(if night then "#9fb4ff" else "#fff3c4"), BackgroundTransparency = if night then 0.85 else 0.6, ZIndex = 2, Parent = face }, { Ui.round() })
-			Ui.new("Frame", { Name = "Sun", AnchorPoint = Vector2.new(0.5, 0.5), Position = sunAt, Size = UDim2.fromOffset(26, 26), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex(if night then "#eef1ff" else "#fff8dc"), ZIndex = 3, Parent = face }, { Ui.round() })
-			if night then
-				for i = 1, 9 do
-					local sx, sy = ((i * 0.618) % 1) * 0.9 + 0.03, ((i * 0.377) % 1) * horizon * 0.8 + 0.02
-					Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(sx, sy), Size = UDim2.fromOffset(if i % 3 == 0 then 3 else 2, if i % 3 == 0 then 3 else 2), BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.2, ZIndex = 2, Parent = face }, { Ui.round() })
-				end
-			end
-			local clouds: { { f: Frame, x: number } } = {}
-			for i, c in { { 0.2, 0.3, 1 }, { 0.6, 0.55, 0.75 } } do
-				local cl = Ui.new("Frame", { Name = "Cloud", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(c[1], horizon * c[2]), Size = UDim2.fromOffset(math.round(60 * c[3]), math.round(24 * c[3])), BackgroundTransparency = 1, ZIndex = 3, Parent = face })
-				local tint = if night then Color3.fromHex("#5a5f99") else Ui.WHITE
-				local tr = if night then 0.55 else 0.1
-				local cw, ch = math.round(60 * c[3]), math.round(24 * c[3])
-				-- A flat base and two round puffs on top.
-				Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromOffset(cw, math.round(ch * 0.5)), BorderSizePixel = 0, BackgroundColor3 = tint, BackgroundTransparency = tr, ZIndex = 1, Parent = cl }, { Ui.round() })
-				Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.38, 1), Size = UDim2.fromOffset(math.round(ch * 0.9), math.round(ch * 0.9)), BorderSizePixel = 0, BackgroundColor3 = tint, BackgroundTransparency = tr, ZIndex = 1, Parent = cl }, { Ui.round() })
-				Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.64, 1), Size = UDim2.fromOffset(math.round(ch * 0.7), math.round(ch * 0.7)), BorderSizePixel = 0, BackgroundColor3 = tint, BackgroundTransparency = tr, ZIndex = 1, Parent = cl }, { Ui.round() })
-				table.insert(clouds, { f = cl, x = c[1] + i * 0.1 })
-			end
-			-- Far hills along the horizon, half hidden behind the ground.
-			local hillC = Color3.fromHex(if night then "#2a3a5c" else (o.hills or "#8fc7a0"))
-			for _, hl in if o.hills == false then {} else { { 0.15, 0.55, 0.5 }, { 0.5, 0.7, 0.32 }, { 0.88, 0.6, 0.45 } } do
-				Ui.new("Frame", { Name = "Hill", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(hl[1], horizon), Size = UDim2.new(hl[2], 0, horizon * hl[3] * 2, 0), BorderSizePixel = 0, BackgroundColor3 = hillC, ZIndex = 4, Parent = face }, { Ui.round() })
-			end
-			-- Each mode has its own place: Campaign the town's back streets, the Pro Tour a stadium,
-			-- the Grand Prix a podium under falling confetti (drawn once the ground is down).
-			if o.kind == "streets" then
-				-- Shops and flats down both sides of the street: tall at the card's edges, smaller
-				-- toward the far end, each with a shaded side wall facing the road, a cornice, rows of
-				-- windows, a shop window and door on the ground floor, an awning or a roof tank.
-				local FRONTS = { "#e9a66b", "#d8735a", "#f3d49a", "#b9664c", "#c7b3e6", "#8fc1d9", "#f0b8c4", "#a5d6a7" }
-				local WIDE = { 0.15, 0.12, 0.095, 0.075 }
-				local TALL = { 1.08, 0.86, 0.68, 0.52 }
-				local AWN = { "#e53935", "#1e88e5", "#43a047", "#fb8c00" }
-				for side = 0, 1 do
-					local x = -0.02
-					for i = 1, 4 do
-						local k = side * 4 + i
-						local bw, bh = WIDE[i], horizon * TALL[i]
-						local front = Color3.fromHex(FRONTS[(k * 3) % #FRONTS + 1])
-						if night then
-							front = front:Lerp(Color3.fromHex("#1b2140"), 0.55)
-						end
-						local dark = front:Lerp(Ui.BLACK, 0.32)
-						local left = if side == 0 then x else 1 - x - bw
-						local b = Ui.new("Frame", { Name = "Shop", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(left, horizon + 0.03), Size = UDim2.fromScale(bw, bh), BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = face })
-						Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(front:Lerp(Ui.WHITE, 0.12), front:Lerp(Ui.BLACK, 0.08)), Parent = b })
-						-- The side wall facing the road, in shade.
-						Ui.new("Frame", { Name = "Side", AnchorPoint = Vector2.new(if side == 0 then 0 else 1, 1), Position = UDim2.fromScale(if side == 0 then 1 else 0, 1), Size = UDim2.new(0.16, 0, 0.94, 0), BorderSizePixel = 0, BackgroundColor3 = dark, Parent = b })
-						-- Cornice along the top.
-						Ui.new("Frame", { Name = "Cornice", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(1.06, 0, 0.06, 2), BorderSizePixel = 0, BackgroundColor3 = dark, Parent = b })
-						-- Windows above the shop: two or three columns, frames and a sill.
-						local cols = if i <= 2 then 3 else 2
-						local rows = if i == 1 then 3 elseif i <= 3 then 2 else 1
-						for wy = 0, rows - 1 do
-							for wx = 0, cols - 1 do
-								local lit = night or (k + wy * 2 + wx) % 4 == 0
-								local w = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale((wx + 0.5) / cols * 0.84 + (if side == 0 then 0 else 0.16), 0.14 + wy * 0.2), Size = UDim2.fromScale(0.5 / cols, 0.12), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex(if lit then "#ffe9a8" else "#bcdcf5"), Parent = b }, { Ui.stroke(1, dark) })
-								Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 1), Size = UDim2.new(1.2, 0, 0, 2), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#fdf6ec"), Parent = w })
-							end
-						end
-						-- Ground floor: a dark shop window and a door.
-						local shopX = if side == 0 then 0.06 else 0.22
-						Ui.new("Frame", { Name = "Window", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(shopX, 0.97), Size = UDim2.fromScale(0.46, 0.2), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex(if night then "#ffd98a" else "#2f4a66"), Parent = b }, { Ui.stroke(1, dark) })
-						Ui.new("Frame", { Name = "Door", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(shopX + 0.52, 0.97), Size = UDim2.fromScale(0.18, 0.24), BorderSizePixel = 0, BackgroundColor3 = dark:Lerp(Ui.BLACK, 0.3), Parent = b })
-						if k % 2 == 1 then
-							-- A striped awning over the shop.
-							local c = Color3.fromHex(AWN[(k // 2) % #AWN + 1])
-							local aw = Ui.new("Frame", { Name = "Awning", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(shopX - 0.04, 0.75), Size = UDim2.fromScale(0.58, 0.08), BorderSizePixel = 0, BackgroundColor3 = c, Parent = b })
-							for st = 0, 2 do
-								Ui.new("Frame", { Position = UDim2.fromScale((st * 2 + 1) / 6, 0), Size = UDim2.fromScale(1 / 6, 1), BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, Parent = aw })
-							end
-						else
-							-- A water tank on the roof.
-							Ui.new("Frame", { Name = "Tank", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(if side == 0 then 0.35 else 0.65, 0), Size = UDim2.new(0.22, 0, 0.12, 0), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex(if night then "#3b3f55" else "#8d6e63"), Parent = b }, { Ui.corner(2) })
-						end
-						x += bw
-					end
-				end
-				-- A pavement kerb along the foot of the buildings, either side of the road (it stops
-				-- where the road meets it, and sits behind the cars).
-				local kerbY = horizon + 0.02
-				local gap = roadW(0.02 / (1 - horizon)) / 2
-				for _, side in { 0, 1 } do
-					Ui.new("Frame", { Name = "Pavement", AnchorPoint = Vector2.new(side, 0), Position = UDim2.fromScale(side, kerbY), Size = UDim2.new(0.5 - gap, 0, 0, 3), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex(if night then "#555a70" else "#eee4d2"), ZIndex = 6, Parent = face })
-				end
-			elseif o.kind == "stadium" then
-				-- A grandstand along the horizon: a roof, three tiers of crowd, floodlights at the ends.
-				local standTop = horizon - 0.15
-				local stand = Ui.new("Frame", { Name = "Stand", Position = UDim2.fromScale(-0.02, standTop), Size = UDim2.fromScale(1.04, 0.15 + 0.03), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex(if night then "#2a2f45" else "#4a5370"), ZIndex = 4, Parent = face })
-				Ui.new("Frame", { Name = "Roof", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 0), Size = UDim2.new(1, 0, 0, 5), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex(if night then "#14182a" else "#2c3348"), Parent = stand })
-				local CROWD = { "#ff6b6b", "#ffd54f", "#4fc3f7", "#ffffff", "#81c784", "#ba68c8", "#ff8a65" }
-				for row = 0, 1 do
-					Ui.new("Frame", { Position = UDim2.fromScale(0, 0.08 + row * 0.42), Size = UDim2.new(1, 0, 0, 1), BorderSizePixel = 0, BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.7, Parent = stand })
-					for i = 0, 13 do
-						local c = Color3.fromHex(CROWD[(i * 3 + row * 5) % #CROWD + 1]):Lerp(Color3.fromHex("#4a5370"), 0.35)
-						Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale((i + 0.5 + (row % 2) * 0.5) / 14, 0.3 + row * 0.4), Size = UDim2.fromOffset(4, 4), BorderSizePixel = 0, BackgroundColor3 = if night then c:Lerp(Ui.BLACK, 0.35) else c, Parent = stand }, { Ui.round() })
-					end
-				end
-				for _, fx in { 0.06 } do
-					local pole = Ui.new("Frame", { Name = "Floodlight", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(fx, horizon), Size = UDim2.new(0, 3, horizon * 0.75, 0), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#2c3348"), ZIndex = 4, Parent = face })
-					Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(16, 7), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#fff7d1"), Parent = pole }, { Ui.corner(2), Ui.stroke(1.5, Color3.fromHex("#2c3348")) })
-					Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(40, 40), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#fff3c4"), BackgroundTransparency = if night then 0.55 else 0.8, ZIndex = 0, Parent = pole }, { Ui.round() })
-				end
-			end
-			-- Ground: grass either side of a road that narrows toward the horizon.
-			local ground = Ui.new("Frame", { Name = "Ground", BorderSizePixel = 0, Position = UDim2.fromScale(0, horizon), Size = UDim2.fromScale(1, 1 - horizon), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, ZIndex = 5, Parent = face })
-			Ui.gradient(o.groundTop or (if night then "#2f5240" else "#86cf6e"), o.groundBottom or (if night then "#1a2e24" else "#4f9e45")).Parent = ground
-			local move = o.move or "cruise"
-			if o.road ~= false then
-				-- Thin slices, each a little wider than the one above: a smooth edge on a big card.
-				local N = if o.big then 64 else 34
-				local asphaltTop = Color3.fromHex(if night then "#4a5160" else "#a3abb5")
-				local asphaltLow = Color3.fromHex(if night then "#262b35" else "#555d68")
-				local kerb = Color3.fromHex(if night then "#c9cfd8" else "#ffffff")
-				for i = 0, N - 1 do
-					local v = (i + 0.5) / N
-					local w = roadW(v)
-					local yAt = UDim2.new(0.5, 0, i / N, 0)
-					local hh = UDim2.new(0, 0, 1 / N, 1)
-					local slice = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = yAt, Size = UDim2.new(w, 0, 0, 0) + hh, BorderSizePixel = 0, BackgroundColor3 = asphaltTop:Lerp(asphaltLow, v), ZIndex = 1, Parent = ground })
-					-- White edge lines, wider nearer the camera.
-					-- (A race track's kerbs are red and white.)
-					local ew = math.max(1, math.round(1 + v * (if o.kerbs then 5 else 3)))
-					local kc = if o.kerbs and (i // 2) % 2 == 0 then Color3.fromHex("#e53935") else kerb
-					Ui.new("Frame", { Size = UDim2.new(0, ew, 1, 0), BorderSizePixel = 0, BackgroundColor3 = kc, ZIndex = 1, Parent = slice })
-					Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, ew, 1, 0), BorderSizePixel = 0, BackgroundColor3 = kc, ZIndex = 1, Parent = slice })
-				end
-			end
-			-- A soft haze where the sky meets the land.
-			local haze = Ui.new("Frame", { Name = "Haze", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, horizon), Size = UDim2.new(1, 0, 0, 14), BorderSizePixel = 0, BackgroundColor3 = if night then Color3.fromHex("#6a6fb0") else Ui.WHITE, ZIndex = 6, Parent = face })
-			Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.45), NumberSequenceKeypoint.new(1, 1) }), Parent = haze })
-			-- Lane lines running toward you; they stream off toward the horizon as you drive.
-			local dashes: { Frame } = {}
-			if o.road ~= false then
-				for _ = 1, 5 do
-					table.insert(dashes, Ui.new("Frame", { BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#fff4c2"), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 2, Parent = ground }, { Ui.corner(1) }))
-				end
-			end
-			local function road(u0: number)
-				for i, d in dashes do
-					-- u: 0 at the horizon, 1 at the bottom edge; nearer lines are longer and wider.
-					local u = 1 - ((i - 1) / #dashes + u0) % 1
-					local k = u * u
-					d.Position = UDim2.fromScale(0.5, 0.02 + k * 1.05)
-					d.Size = UDim2.new(0, 2 + u * 5, 0.03 + k * 0.2, 0)
-					d.BackgroundTransparency = 0.1 + (1 - u) * 0.5
-				end
-			end
-			road(0.15)
-			local lights: { Frame } = {}
-			local bar: Frame? = nil
-			local banner: Frame? = nil
-			-- On a small tile the start lights hang in the top right corner, clear of the words.
-			local small = o.small == true
-			local barAt = if small then UDim2.new(1, -12, 0, 10) else UDim2.new(0.5, 0, 0, 18)
-			if o.banner == "lights" then
-				local lw = if small then 16 else 20
-				bar = Ui.new("Frame", { Name = "Lights", AnchorPoint = Vector2.new(if small then 1 else 0.5, 0), Position = barAt, Size = UDim2.fromOffset(lw * 3 + 20, lw + 10), BackgroundColor3 = Color3.fromHex("#1d2433"), ZIndex = 7, Parent = face }, { Ui.corner(8), Ui.stroke(2, Ui.LINE) })
-				for i, c in { "#e53935", "#e53935", "#ffb300" } do
-					table.insert(lights, Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new((i - 0.5) / 3, 0, 0.5, 0), Size = UDim2.fromOffset(lw, lw), BackgroundColor3 = Color3.fromHex(c), Parent = bar }, { Ui.round(), Ui.stroke(1.5, Ui.BLACK, 0.5) }))
-				end
-			elseif o.banner == "finish" then
-				-- The finish gantry over the road, on two posts, just above the horizon.
-				local bh = if small then 18 else 24
-				local gantry = Ui.new("Frame", { Name = "Gantry", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, horizon, 4), Size = UDim2.new(0.5, 0, horizon * 0.62, 0), BackgroundTransparency = 1, ZIndex = 7, Parent = face })
-				for _, px in { 0, 1 } do
-					Ui.new("Frame", { AnchorPoint = Vector2.new(px, 0), Position = UDim2.fromScale(px, 0), Size = UDim2.new(0, 4, 1, 0), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#2c3348"), Parent = gantry })
-				end
-				banner = Ui.new("Frame", { Name = "Finish", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(1, 6, 0, bh), BackgroundColor3 = Color3.fromHex("#b3262e"), BorderSizePixel = 0, Parent = gantry }, { Ui.stroke(1.5, Ui.LINE) })
-				Ui.gradient("#d23a3f", "#8e1f27").Parent = banner
-				Ui.text({ Text = "FINISH", TextSize = bh - 5, Size = UDim2.fromScale(1, 1), TextColor3 = Ui.WHITE, Stroke = 1.5, Parent = banner })
-				for i = 0, 15 do
-					Ui.new("Frame", { BorderSizePixel = 0, BackgroundColor3 = if i % 2 == 0 then Ui.WHITE else Ui.BLACK, Position = UDim2.new(i / 16, 0, 1, 0), Size = UDim2.new(1 / 16, 1, 0, 4), Parent = banner })
-				end
-			end
-			-- The Grand Prix podium: second, first and third, the winner's car on top.
-			local podiumTop: number? = nil
-			local confetti: { { f: Frame, x: number, y: number, v: number, spin: number } } = {}
-			if o.kind == "podium" then
-				local pw = if small then 30 else 40
-				local px = o.podiumX or 0.7
-				local base = o.podiumBottom or 0
-				local hs = { 22, 32, 15 }
-				local cs = { { "#eef2f7", "#aab6c4" }, { "#ffe27a", "#e0a800" }, { "#f3b98a", "#b9733e" } }
-				local nums = { "2", "1", "3" }
-				for i = 1, 3 do
-					local b = Ui.new("Frame", { Name = "Podium", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(px, (i - 2) * pw, 1, -base), Size = UDim2.fromOffset(pw + 1, hs[i]), BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, ZIndex = 7, Parent = face }, { Ui.stroke(1.5, Ui.LINE) })
-					Ui.gradient(cs[i][1], cs[i][2]).Parent = b
-					Ui.text({ Text = nums[i], TextSize = math.min(hs[i] - 2, 18), Size = UDim2.fromScale(1, 1), TextColor3 = Ui.WHITE, Stroke = 1.5, ZIndex = 7, Parent = b })
-				end
-				podiumTop = base + hs[2]
-				local CONF = { "#ff5252", "#ffd740", "#40c4ff", "#69f0ae", "#e040fb", "#ffffff", "#ff9100" }
-				for i = 1, (if small then 16 else 26) do
-					local f = Ui.new("Frame", { Name = "Confetti", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(if i % 2 == 0 then 5 else 4, if i % 2 == 0 then 8 else 6), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex(CONF[i % #CONF + 1]), ZIndex = 8, Parent = face })
-					table.insert(confetti, { f = f, x = ((i * 0.618) % 1) * 0.6 + px - 0.3, y = (i * 0.377) % 1, v = 0.12 + ((i * 0.29) % 1) * 0.1, spin = 90 + (i * 37) % 120 })
-				end
-			end
+			-- A gloss across the top and a deeper shade along the foot, where the words sit.
+			local gloss = Ui.new("Frame", { Name = "Gloss", Size = UDim2.fromScale(1, 0.5), BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, ZIndex = 2, Parent = art })
+			Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.86), NumberSequenceKeypoint.new(1, 1) }), Parent = gloss })
+			local shade = Ui.new("Frame", { Name = "Shade", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0.55), BorderSizePixel = 0, BackgroundColor3 = c2:Lerp(Ui.BLACK, 0.55), ZIndex = 2, Parent = art })
+			Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.55) }), Parent = shade })
+			-- The cars, each on a soft shadow under its wheels.
+			local pics: { { pic: ViewportFrame, at: UDim2, shadow: Frame } } = {}
 			local cars = o.cars or {}
-			local pics: { { pic: ViewportFrame, at: UDim2, shadow: Frame, sat: UDim2 } } = {}
-			for i, c in cars do
-				local n = #cars
-				-- o.slots: where each car stands ({ x, w } as parts of the width); o.carsBottom: how
-				-- far up from the bottom (pixels) they stand, clear of the words under them.
-				local slot = if o.slots then o.slots[i] else nil
-				local w = if slot then slot.w elseif n == 1 then 0.62 else 0.48
-				local x = if slot then slot.x elseif n == 1 then 0.5 else (i - 0.5) / n
-				local stand = if podiumTop and i == 1 then UDim2.new(x, 0, 1, -podiumTop) elseif o.carsBottom then UDim2.new(x, 0, 1, -o.carsBottom) else UDim2.fromScale(x, o.carsAt or 0.8)
-				local carsH = o.carsH or 0.42
-				local size = UDim2.fromScale(w, carsH)
-				local aspect: number? = nil
-				local yaw = if x >= 0.5 then -34 else 34
-				local pitch = 9
-				-- On a road the cars drive in its lanes, at the size the road is where they stand, seen
-				-- from the same eye as the road (looking down it, a little from above), so they sit in
-				-- the picture instead of being pasted on it.
-				if o.road ~= false and not podiumTop then
-					-- In the road's lanes: the first car at the front of the right-hand lane, a second
-					-- one behind it in the left-hand lane. Each sits in the middle of its lane, as wide
-					-- as the lane allows there (no wider than 52% of the card's height; the one behind a
-					-- little smaller), seen from the scene's eye, looking down the road.
-					local back = i > 1
-					local sy = if back then horizon + math.max(0.05, (frontY - horizon) * 0.45) else frontY
-					local v = math.clamp((sy - horizon) / (1 - horizon), 0.02, 1)
-					local lane = roadW(v) / 2
-					local cw = math.min(lane * (if o.view == "drift" then 1 else 0.88) * cardW, cardH * (o.carMax or 0.52) * (if back then 0.82 else 1))
-					w = cw / cardW
-					-- (Near the centre line where the lane is wide, so a big card's car stays clear of its button.)
-					x = 0.5 + (if back then -1 else 1) * math.min(lane / 2, w * 0.62 + 0.004)
-					stand = UDim2.new(x, 0, sy, 0)
-					aspect = 1.15
-					size = UDim2.fromScale(w, 1)
-					-- Each mode sees its cars its own way (o.view), so no two cards look alike: from
-					-- behind as they launch for the lights, nose first over the finish, sideways in a
-					-- drift, from behind on a lone run, and head-on for a boss.
-					local off = (x - 0.5) * 110
-					local view = o.view or "front"
-					if view == "rear" then
-						yaw, pitch = 180 + off, 11
-					elseif view == "front" then
-						yaw, pitch = -off - (if back then -28 else 28), 12
-					elseif view == "drift" then
-						yaw, pitch = -62, 14
-					elseif view == "chase" then
-						yaw, pitch = 148, 13
-					else
-						yaw, pitch = -off * 0.5, 7
-					end
+			for i = math.min(#cars, 2), 1, -1 do
+				local c = cars[i]
+				local back = i > 1
+				local k = if back then 0.78 else 1
+				local w, h = carW * k, carH * k
+				local at = UDim2.fromOffset(cx - (if back then carW * 0.56 else 0), o.h - bottom - (if back then carH * 0.14 else 0))
+				local size = UDim2.fromOffset(w, h)
+				local sh = Ui.new("Frame", { Name = "CarShadow", AnchorPoint = Vector2.new(0.5, 1), Position = at, Size = size, BackgroundTransparency = 1, ZIndex = 4, Parent = art })
+				-- (One soft round picture, tools/auratex "glow", tinted dark: no rings, no edge.)
+				local pool = Ui.new("ImageLabel", { Name = "Pool", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ImageColor3 = Color3.fromHex("#05070d"), ImageTransparency = 0.35, ScaleType = Enum.ScaleType.Stretch, Visible = false, ZIndex = 4, Parent = sh })
+				pool:SetAttribute("Key", "auratex:glow")
+				local hasPool = AuraTextures.glow ~= nil and AuraTextures.glow.id ~= 0
+				if hasPool then
+					Pictures.set(pool, "Image", AuraTextures.glow.id)
 				end
-				local sh = Ui.new("Frame", { Name = "CarShadow", AnchorPoint = Vector2.new(0.5, 1), Position = stand, Size = size, BackgroundTransparency = 1, ZIndex = 7, Parent = face })
-				if aspect then
-					Ui.new("UIAspectRatioConstraint", { AspectRatio = aspect, Parent = sh })
-				end
-				local pools = {}
-				for k = 1, 8 do
-					table.insert(pools, Ui.new("Frame", { Name = "Pool", AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#05070d"), BackgroundTransparency = 0.8, Visible = false, ZIndex = 7, Parent = sh }, { Ui.round() }))
-				end
-				local function shade(fp: { x0: number, x1: number, y0: number, y1: number }?)
-					if not fp then
-						return
-					end
-					local cx, cy = (fp.x0 + fp.x1) / 2, fp.y0 + (fp.y1 - fp.y0) * 0.62
-					local fw, fh = (fp.x1 - fp.x0) * 1.1, math.max(0.08, (fp.y1 - fp.y0) * 0.95)
-					for k, pool in pools do
-						-- Rings from wide and faint to small and dark: a smooth fall-off, no hard edge.
-						local f = 1 - (k - 1) * 0.1
-						pool.Position = UDim2.fromScale(cx, cy)
-						pool.Size = UDim2.fromScale(fw * f, fh * f)
-						pool.BackgroundTransparency = if k >= 7 then 0.8 else 0.9
-						pool.Visible = true
-					end
-				end
-				local hint = aspect or w * (o.w or (o.h or 150) * 1.7) / (carsH * (o.h or 150))
+				local yaw = (o.yaw or -34) + (if back then 10 else 0)
 				local pic: ViewportFrame
 				local posed: Model? = nil
 				local function pose()
 					if not posed then
 						return
 					end
-					local abs = pic.AbsoluteSize
-					shade(Thumb.pose(pic, posed, { yaw = yaw, pitch = pitch, aspect = if abs.X > 0 and abs.Y > 0 then abs.X / abs.Y else hint }))
+					local fp = Thumb.pose(pic, posed, { yaw = yaw, pitch = o.pitch or 11, aspect = 1.5 })
+					if fp then
+						local px, py = (fp.x0 + fp.x1) / 2, fp.y0 + (fp.y1 - fp.y0) * 0.62
+						local fw, fh = (fp.x1 - fp.x0) * 1.5, math.max(0.12, (fp.y1 - fp.y0) * 1.5)
+						pool.Position = UDim2.fromScale(px, py)
+						pool.Size = UDim2.fromScale(fw, fh)
+						pool.Visible = hasPool
+					end
 				end
 				pic = Thumb.new("Cars", c.model, size, Color3.fromHex(c.color), nil, function(m)
 					posed = m
@@ -794,95 +588,21 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 						pose()
 					end
 				end)
-				if aspect then
-					Ui.new("UIAspectRatioConstraint", { AspectRatio = aspect, Parent = pic })
-				end
-				-- Lit like the scene around it: cool moonlight at night, warm low sun at a sunset,
-				-- bright day otherwise, from the sun's side.
-				if night then
-					pic.Ambient = Color3.fromRGB(92, 100, 150)
-					pic.LightColor = Color3.fromRGB(185, 195, 255)
-				elseif o.warm then
-					pic.Ambient = Color3.fromRGB(196, 160, 150)
-					pic.LightColor = Color3.fromRGB(255, 214, 170)
-				else
-					pic.Ambient = Color3.fromRGB(178, 184, 196)
-					pic.LightColor = Color3.fromRGB(255, 250, 238)
-				end
-				pic.LightDirection = Vector3.new(if (o.sunX or 0.8) >= 0.5 then -1 else 1, -1.6, -0.7)
+				pic.Ambient = Color3.fromRGB(186, 190, 200)
+				pic.LightColor = Color3.fromRGB(255, 250, 238)
+				pic.LightDirection = Vector3.new(-1, -1.6, -0.7)
 				pose()
-				pic:GetPropertyChangedSignal("AbsoluteSize"):Connect(pose)
 				pic.AnchorPoint = Vector2.new(0.5, 1)
-				pic.Position = stand
-				pic.ZIndex = if i > 1 then 7 else 8
-				pic.Parent = face
-				table.insert(pics, { pic = pic, at = pic.Position, shadow = sh, sat = sh.Position })
+				pic.Position = at
+				pic.ZIndex = if back then 5 else 6
+				pic.Parent = art
+				table.insert(pics, { pic = pic, at = at, shadow = sh })
 			end
-			-- A dark fade up from the bottom: the card's name and progress sit on it, never on the art.
-			local shade = Ui.new("Frame", { Name = "Shade", BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#0b1530"), Size = UDim2.fromScale(1, 1), ZIndex = 9, Parent = face })
-			local fadeFrom = math.clamp(1 - (o.fade or 84) / (o.h or 150), 0.2, 0.8)
-			Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(fadeFrom, 1), NumberSequenceKeypoint.new(math.min(0.98, fadeFrom + (1 - fadeFrom) * 0.45), 0.45), NumberSequenceKeypoint.new(1, 0.12) }), Parent = shade })
-
-			-- Each tile starts at its own point in the loop, so they don't all move in step.
+			-- Each card starts at its own point in the loop, so they don't all move in step.
 			local offset = 1.2 + #steps * 1.3
-			local barScale = if bar then Motion.scaleOf(bar) else nil
-			local roadAt = 0
-			table.insert(steps, function(t: number, dt: number)
-				local tt = t + offset
-				local speed = 0.55
-				if move == "start" then
-					-- 5 seconds: red, red, amber, then green; the cars launch and the gantry falls behind.
-					local ph = tt % 5
-					local go = ph >= 1.5
-					local lit = if ph < 0.5 then 1 elseif ph < 1 then 2 elseif ph < 1.5 then 3 else 0
-					for i, l in lights do
-						l.BackgroundColor3 = if go then GREEN elseif i <= lit then (if i == 3 then AMBER else RED) else LIGHT_OFF
-					end
-					local g = if go then math.min(1, (ph - 1.5) / 3) else 0
-					local e = 1 - (1 - g) ^ 2
-					if bar and barScale then
-						barScale.Scale = 1 - e * 0.7
-						if not small then
-							bar.Position = UDim2.new(0.5, 0, horizon * e * 0.92, 18 * (1 - e))
-						end
-						bar.Visible = g < 1
-					end
-					speed = if go then 0.25 + e * 0.9 else 0
-				elseif move == "finish" and banner then
-					-- The banner flaps in the wind.
-					banner.Rotation = math.sin(tt * 1.7) * 1.6
-					banner.Position = UDim2.new(0.5, 0, 0, math.sin(tt * 2.3) * 1.5)
-					speed = 0.8
-				elseif move == "weave" or move == "podium" then
-					speed = 0
-				end
-				for _, c in confetti do
-					c.y = (c.y + c.v * dt) % 1.1
-					c.f.Position = UDim2.fromScale(c.x + math.sin(tt * 2 + c.spin) * 0.02, c.y - 0.05)
-					c.f.Rotation = (tt * c.spin) % 360
-				end
-				roadAt = (roadAt + speed * dt) % 1
-				road(roadAt)
-				-- The cars: an engine's rumble, a racer edging ahead and back, a weave through bends.
+			table.insert(steps, function(t: number)
 				for i, p in pics do
-					-- (The shadow goes where the car goes, so its wheels stay on it; only the engine's
-					-- rumble lifts the body, by under a pixel. No tilting: the cars stay level.)
-					local rumble = math.sin(tt * 19 + i * 2) * 0.6
-					local x, y = 0, 0
-					if move == "finish" or (move == "start" and #pics > 1) then
-						y = math.sin(tt * 0.9 + i * math.pi) * 2.5
-					elseif move == "podium" then
-						rumble = 0
-					elseif move == "weave" then
-						x = math.sin(tt * 1.1) * 10
-					else
-						y = math.sin(tt * 1.4 + i) * 1.2
-					end
-					p.pic.Position = p.at + UDim2.fromOffset(x, y + rumble)
-					p.shadow.Position = p.sat + UDim2.fromOffset(x, y)
-				end
-				for i, c in clouds do
-					c.f.Position = UDim2.fromScale((c.x + tt * 0.006 * i) % 1.3 - 0.15, c.f.Position.Y.Scale)
+					p.pic.Position = p.at + UDim2.fromOffset(0, math.sin((t + offset) * 19 + i * 2) * 0.6)
 				end
 			end)
 		end
@@ -943,32 +663,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			table.insert(campCars, { model = rv.model, color = rv.color })
 		end
 		local tourCars = if car then { { model = car.model, color = car.color }, { model = (if list and list[1] and list[1].races[5] then list[1].races[5].rival.model else car.model), color = "#cfd8dc" } } else {}
-		-- Each mode's own place (o: where the cars stand, the card's height for the fade).
-		local function campScene(face: GuiObject, o: { [string]: any })
-			o.kind = "streets"
-			o.banner = "lights"
-			o.move = "start"
-			o.view = "rear"
-			o.cars = campCars
-			o.hills = false
-			o.groundTop = "#d9cbb1"
-			o.groundBottom = "#a39176"
-			o.skyBottom = "#ffe9cf"
-			o.horizon = o.horizon or 0.46
-			scene(face, o)
-		end
-		local function tourScene(face: GuiObject, o: { [string]: any })
-			o.kind = "stadium"
-			o.banner = "finish"
-			o.move = "finish"
-			o.view = "front"
-			o.night = leg.night
-			o.kerbs = true
-			o.cars = tourCars
-			o.hills = false
-			o.horizon = o.horizon or 0.46
-			scene(face, o)
-		end
+		local mineCars = if mine then { mine } else {}
 
 		-- The weekly event's progress, used by the lead card and its tile.
 		local ev = events.eventFor()
@@ -977,21 +672,6 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		-- The PI the event's rivals sit around: the one entered with, else the best car's (Race.tsx evBase).
 		local evBest = Licence.bestCar(data, raceCar, s.cars or {}, s.level)
 		local evBase = if evp and evp.pi then evp.pi elseif evBest then raceCar.carPi(evBest) else 0
-		local function eventScene(face: GuiObject, o: { [string]: any })
-			o.night = ev.night
-			o.horizon = 0.5
-			o.skyTop = "#ff9a5a"
-			o.warm = true
-			o.skyBottom = "#ffe3b8"
-			o.sunX = 0.7
-			o.view = "drift"
-			o.move = "weave"
-			o.hills = "#c9a27a"
-			o.groundTop = "#e3c48c"
-			o.groundBottom = "#b98a55"
-			o.cars = if car then { { model = car.model, color = car.color } } else {}
-			scene(face, o)
-		end
 		-- Inside sizes: a card's picture is its size less the frame all round.
 		local canvasW = W - 16
 		local function inner(h: number): number
@@ -1011,70 +691,65 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		end
 		do
 			local lh = inner(leadH)
+			local lw = canvasW - 2 * INSET
 			-- The words sit above the button on a phone, beside it on wider screens; the cars
-			-- stand on the right, above the button.
+			-- stand on the right, beside the button (above it on a phone).
 			local foot = if phone then PAD + BTN_H + 8 else PAD
-			local carsAt = { h = lh, w = canvasW - 2 * INSET, big = true, carsBottom = if phone then PAD + BTN_H + 6 else PAD + 6, carsH = 0.46, slots = { { x = 0.6, w = 0.24 }, { x = 0.82, w = 0.24 } }, fade = 128 }
 			local hero: { [string]: any }
+			local heroCars = campCars
 			if pick == "campaign" and list and nextRace and rv then
 				local ch = list[ci]
-				hero = { tag = "CAMPAIGN", title = `{rv.name}{if rv.boss then " 👑" else ""}`, meta = `{ch.name}   {nextRace}/{#ch.races}`, prize = rv.prize, open = "campaign", go = function()
+				hero = { mode = "campaign", vs = true, title = `{rv.name}{if rv.boss then " 👑" else ""}`, chips = { ch.name, `Race {nextRace} of {#ch.races}` }, prize = rv.prize, open = "campaign", go = function()
 					start("campaign", { chapter = ci - 1, race = nextRace :: number - 1 })
 				end }
-				campScene(lead, carsAt)
 			elseif pick == "event" then
-				hero = { tag = "WEEKLY EVENT", title = ev.name, meta = `{evWon + 1}/{events.EVENT_RACES}   ⏳ {trial.shortLeft(data.msToNextWeek())}`, prize = events.eventPrize(evBase, evWon), open = "event", go = function()
+				hero = { mode = "event", title = ev.name, chips = { "Weekly Event", `Race {evWon + 1} of {events.EVENT_RACES}`, `⏳ {trial.shortLeft(data.msToNextWeek())}` }, prize = events.eventPrize(evBase, evWon), open = "event", go = function()
 					start("event", nil)
 				end }
-				carsAt.slots = { { x = 0.72, w = 0.3 } }
-				eventScene(lead, carsAt)
+				heroCars = mineCars
 			elseif pick == "tour" then
-				hero = { tag = "PRO TOUR", title = tour.tourRivalName(won), meta = if leg.night then `{tv.name} at Midnight` else `{tv.name} {leg.name}`, prize = fairRace.tourPayNow(won), open = "tour", go = function()
+				hero = { mode = "tour", vs = true, title = tour.tourRivalName(won), chips = { "Pro Tour", if leg.night then `{tv.name} at Midnight` else `{tv.name} {leg.name}` }, prize = fairRace.tourPayNow(won), open = "tour", go = function()
 					start("tour", nil)
 				end }
-				tourScene(lead, carsAt)
+				heroCars = tourCars
 			else
-				hero = { tag = if pick == "loading" then "" else "QUICK RACE", title = if pick == "loading" then "Loading..." else "Pick a rival", meta = if pick == "loading" then nil else "🏁", prize = nil, open = "quick", go = function()
+				hero = { mode = "quick", title = if pick == "loading" then "Loading..." else "Pick a rival", chips = if pick == "loading" then nil else { "Quick Race" }, prize = nil, open = "quick", go = function()
 					show("quick")
 				end }
-				carsAt.banner = "lights"
-				carsAt.move = "start"
-				carsAt.cars = campCars
-				carsAt.horizon = 0.46
-				scene(lead, carsAt)
 			end
+			local bw = btnW("RACE")
+			local carW = if phone then math.min(lw * 0.4, (lh - foot - 46) * 1.5) else math.min(lw * 0.3, (lh - 30) * 1.5)
+			burst(lead, { c = BURST[hero.mode], w = lw, h = lh, cars = heroCars, yaw = -34, carW = carW, right = if phone then PAD else PAD + bw + 6, bottom = if phone then foot + 2 else PAD - 2, big = true })
 			if pick ~= "loading" then
 				leadCard.Activated:Connect(function()
 					show(hero.open)
 				end)
 			end
-			-- The green ▶ NEXT RACE badge, top left.
-			local tagText = "▶ NEXT RACE"
-			local tw = math.ceil(Ui.textWidth(tagText, 17)) + 30
-			local t = Ui.new("Frame", { Name = "Tag", Position = UDim2.fromOffset(PAD - 2, PAD - 2), Size = UDim2.fromOffset(tw, 32), BackgroundColor3 = Ui.WHITE, ZIndex = 20, Parent = lead }, { Ui.round(), Ui.stroke(2.5, Ui.LINE), Ui.gradient("#7ee05a", "#2f9e35") })
-			t:SetAttribute("Flat", true)
-			Ui.text({ Text = tagText, TextSize = 17, Size = UDim2.fromScale(1, 1), Stroke = 2.5, Shadow = 2, ZIndex = 20, Parent = t })
-			-- Bottom left: the mode, the name, then the progress chip.
-			local hasMeta = hero.meta ~= nil
-			if hasMeta then
-				chip(lead, hero.meta, { Position = UDim2.new(0, PAD + 2, 1, -foot) })
+			hubTag(lead, "NEXT RACE", BURST[hero.mode][1], 16)
+			-- Bottom left: the name (VS before a rival's), then the chips.
+			local room = lw * (if phone then 0.5 else 0.42)
+			if hero.chips then
+				chips(lead, hero.chips, if phone then lw - 2 * PAD else lw - bw - 3 * PAD, false, foot)
 			end
-			local titleBottom = foot + (if hasMeta then CHIP_H + 4 else 0)
+			local titleBottom = foot + (if hero.chips then CHIP_H + 6 else 0)
 			local big = if phone then 30 else 36
-			local room = (canvasW - 2 * INSET) * (if phone then 0.5 else 0.46)
-			while big > 22 and Ui.textWidth(hero.title, big) > room do
+			local vsW = if hero.vs then math.ceil(Ui.textWidth("VS", big * 0.55)) + 8 else 0
+			while big > 22 and Ui.textWidth(hero.title, big) > room - vsW do
 				big -= 1
 			end
-			Ui.text({ Text = hero.title, TextSize = big, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, PAD + 2, 1, -titleBottom), Size = UDim2.new(0, room + 10, 0, big + 6), Stroke = 3, Shadow = 3, ZIndex = 20, Parent = lead })
-			if hero.tag ~= "" then
-				Ui.text({ Text = hero.tag, TextSize = 14, TextColor3 = Color3.fromHex("#ffe066"), TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, PAD + 3, 1, -(titleBottom + big + 6)), Size = UDim2.new(1, -2 * PAD, 0, 16), Stroke = 1.5, ZIndex = 20, Parent = lead })
+			if hero.vs then
+				Ui.text({ Text = "VS", TextSize = math.round(big * 0.55), TextColor3 = Color3.fromHex("#ffd84a"), TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, PAD + 2, 1, -(titleBottom + big * 0.3)), Size = UDim2.fromOffset(vsW, math.round(big * 0.55) + 6), Stroke = 2.5, Shadow = 2, ZIndex = 20, Parent = lead })
 			end
+			Ui.text({ Text = hero.title, TextSize = big, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, PAD + 2 + vsW, 1, -titleBottom), Size = UDim2.new(0, room - vsW + 10, 0, big + 6), Stroke = 3, Shadow = 3, ZIndex = 20, Parent = lead })
 			if pick ~= "loading" then
-				local label = if hero.prize ~= nil then `🏁 {money(hero.prize)}  ⛽{data.RACE_FUEL}` else "🏁 Go"
+				-- What the race pays and the fuel it takes, top right; the button only says RACE.
+				if hero.prize ~= nil then
+					Ui.text({ Name = "Prize", Text = `{money(hero.prize)}   ⛽{data.RACE_FUEL}`, TextSize = if phone then 20 else 24, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -PAD - 2, 0, PAD - 2), Size = UDim2.fromOffset(200, 30), Stroke = 3, Shadow = 2, ZIndex = 20, Parent = lead })
+				end
 				local where: { [string]: any } = if phone
 					then { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -PAD), Size = UDim2.new(1, -2 * PAD, 0, BTN_H) }
-					else { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -PAD, 1, -PAD), Size = UDim2.fromOffset(btnW(label), BTN_H) }
-				local shadow = goButton(lead, where, label, hero.go, nil, BTN_TEXT)
+					else { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -PAD, 1, -PAD), Size = UDim2.fromOffset(bw, BTN_H) }
+				local shadow = goButton(lead, where, "RACE", hero.go, nil, BTN_TEXT + 4)
 				-- The tutorial's first race (client/Popups/Tutorial points here, the web's .rm-lead .rm-lead-go).
 				if pick == "campaign" then
 					local goFace = shadow:FindFirstChildWhichIsA("TextButton", true)
@@ -1101,31 +776,28 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		end
 		-- How wide a small card's picture is, for fitting its name.
 		local tileW = (canvasW - TG * (storyCols - 1)) / storyCols - 2 * INSET
-		-- On a small card: two cars side by side in the right half, above the words.
-		local pair = { { x = 0.5, w = 0.32 }, { x = 0.78, w = 0.32 } }
-
 		local camp = hubTile(campAt, "Campaign", campOpen)
-		campScene(camp, { h = th, w = tileW, small = true, slots = pair, carsBottom = CARS_BOTTOM, carsH = 0.36 })
-		hubTag(camp, "CAMPAIGN", "#ffb21a")
+		burst(camp, { c = BURST.campaign, w = tileW, h = th, cars = if rv then { { model = rv.model, color = rv.color } } else mineCars, yaw = -34 })
+		hubTag(camp, "CAMPAIGN", BURST.campaign[1])
 		if list then
 			local ch = list[ci]
-			title(camp, ch.name, 22, tileW)
-			chip(camp, `Chapter {ci}/{#list}   ⭐ {got}/{total}`, {})
+			title(camp, ch.name, 22, tileW * 0.58)
+			chips(camp, { `Chapter {ci} of {#list}`, `⭐ {got}/{total}` }, tileW - 2 * PAD)
 		else
-			title(camp, "Loading...", 22, tileW)
+			title(camp, "Loading...", 22, tileW * 0.58)
 		end
 
 		local tourFace = hubTile(tourAt, "Tour", function()
 			show("tour")
 		end)
-		tourScene(tourFace, { h = th, w = tileW, small = true, slots = pair, carsBottom = CARS_BOTTOM, carsH = 0.36 })
-		hubTag(tourFace, "PRO TOUR", "#b48cff")
-		title(tourFace, if leg.night then `{tv.name} at Midnight` else `{tv.name} {leg.name}`, 22, tileW)
+		burst(tourFace, { c = BURST.tour, w = tileW, h = th, cars = if tourCars[2] then { tourCars[2] } else {}, yaw = 30, pitch = 10 })
+		hubTag(tourFace, "PRO TOUR", BURST.tour[1])
+		title(tourFace, if leg.night then `{tv.name} at Midnight` else `{tv.name} {leg.name}`, 22, tileW * 0.58)
 		if tourOpen then
 			local done = won % tour.TOUR_RACES
-			chip(tourFace, `Leg {leg.index + 1}{if leg.night then "   🌙" else ""}  {string.rep("●", done)}{string.rep("○", tour.TOUR_RACES - done)}`, {})
+			chips(tourFace, { `Leg {leg.index + 1}{if leg.night then "   🌙" else ""}`, `{string.rep("●", done)}{string.rep("○", tour.TOUR_RACES - done)}` }, tileW - 2 * PAD)
 		else
-			chip(tourFace, `🔒 Clear {if list and list[1] then list[1].name else "Back Streets"}`, {})
+			chips(tourFace, { `🔒 Clear {if list and list[1] then list[1].name else "Back Streets"}` }, tileW - 2 * PAD, true)
 		end
 		local gp = s.gp or {}
 		local series, si = nil, 0
@@ -1158,9 +830,9 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local gpFace = hubTile(gpAt, "GrandPrix", function()
 			show("gp")
 		end)
-		scene(gpFace, { h = th, w = tileW, small = true, kind = "podium", move = "podium", horizon = 0.42, road = false, groundTop = "#8bd46f", groundBottom = "#3f8c3a", podiumX = if phone then 0.8 else 0.7, podiumBottom = CARS_BOTTOM - 8, slots = { { x = if phone then 0.8 else 0.7, w = if phone then 0.22 else 0.4 } }, carsH = 0.3, cars = if car then { { model = car.model, color = car.color } } else {} })
-		hubTag(gpFace, "GRAND PRIX", "#ffd84a")
-		title(gpFace, series.name, 22, tileW)
+		burst(gpFace, { c = BURST.gp, w = if phone then canvasW - 2 * INSET else tileW, h = th, cars = mineCars, yaw = 62, pitch = 9 })
+		hubTag(gpFace, "GRAND PRIX", BURST.gp[1])
+		title(gpFace, series.name, 22, (if phone then canvasW - 2 * INSET else tileW) * 0.58)
 		do
 			-- The rounds as numbered pips, bottom left where the other cards keep their progress.
 			local pips = Ui.new("Frame", { Name = "Rounds", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, PAD, 1, -PAD), Size = UDim2.fromOffset(25 * data.GP_ROUNDS, CHIP_H), BackgroundTransparency = 1, ZIndex = 20, Parent = gpFace }, {
@@ -1297,12 +969,12 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			show("event")
 		end)
 		local halfW = (canvasW - TG) / 2 - 2 * INSET
-		eventScene(evFace, { h = th, w = halfW, slots = { { x = 0.74, w = 0.42 } }, carsBottom = CARS_BOTTOM, carsH = 0.44 })
-		hubTag(evFace, "WEEKLY EVENT", ev.color or "#ff5fa2")
-		title(evFace, ev.name, 22, halfW)
+		burst(evFace, { c = BURST.event, w = halfW, h = th, cars = mineCars, yaw = -62, pitch = 14 })
+		hubTag(evFace, "WEEKLY EVENT", BURST.event[1])
+		title(evFace, ev.name, 22, halfW * 0.58)
 		do
 			local pipsText = `{string.rep("●", evWon)}{string.rep("○", events.EVENT_RACES - evWon)}`
-			local c = chip(evFace, if evWon >= events.EVENT_RACES then "✔ Cleared" else pipsText .. "      ", {})
+			local c = chips(evFace, { if evWon >= events.EVENT_RACES then "✔ Cleared" else pipsText .. "      ", `⏳ {trial.shortLeft(data.msToNextWeek())}` }, halfW - 2 * PAD)[1]
 			-- The event skin's swatch (.rm-ev-swatch).
 			local skin = data.skinDef(ev.skin)
 			if skin and skin.swatch and evWon < events.EVENT_RACES then
@@ -1319,11 +991,11 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local trialFace = hubTile(at(2, 1, 1, y, tileH), "Trial", function()
 			show("trial")
 		end)
-		scene(trialFace, { h = th, w = halfW, view = "chase", horizon = 0.46, cars = if car then { { model = car.model, color = car.color } } else {}, slots = { { x = 0.74, w = 0.42 } }, carsBottom = CARS_BOTTOM, carsH = 0.44 })
-		hubTag(trialFace, "TIME TRIAL", "#5ce0d0")
-		title(trialFace, tvn.name, 22, halfW)
+		burst(trialFace, { c = BURST.trial, w = halfW, h = th, cars = mineCars, yaw = 148, pitch = 13 })
+		hubTag(trialFace, "TIME TRIAL", BURST.trial[1])
+		title(trialFace, tvn.name, 22, halfW * 0.58)
 		local trialBest = PAGES.trial and PAGES.trial.last and PAGES.trial.last.week == week and PAGES.trial.last.board.me
-		chip(trialFace, `{if trialBest then string.format("⏱️ %.3fs", trialBest.t) else "⏱️ --"}   ⏳ {trial.shortLeft(data.msToNextWeek())}`, {})
+		chips(trialFace, { if trialBest then string.format("⏱️ %.3fs", trialBest.t) else "No time yet", `⏳ {trial.shortLeft(data.msToNextWeek())}` }, halfW - 2 * PAD)
 		y += tileH + TG + 4
 
 		-- The weekly boss (RacePages/Boss): a full-width night tile with the boss's car.
@@ -1333,13 +1005,12 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			local bossFace = hubTile(at(1, 0, 1, y, tileH), "Boss", function()
 				show("boss")
 			end)
-			scene(bossFace, { h = th, w = canvasW - 2 * INSET, view = "head", carMax = 0.62, night = true, horizon = 0.5, hills = "#3a1020", groundTop = "#3b2a33", groundBottom = "#1a1016", cars = { { model = bossCar.id, color = boss.color } }, slots = { { x = 0.74, w = 0.4 } }, carsBottom = CARS_BOTTOM, carsH = 0.5 })
-			local glow = Ui.new("Frame", { Name = "BossGlow", BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex(boss.color), BackgroundTransparency = 0.72, ZIndex = 2, Parent = bossFace })
-			Ui.new("UIGradient", { Rotation = 0, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(0.6, 0.8), NumberSequenceKeypoint.new(1, 1) }), Parent = glow })
-			hubTag(bossFace, "👹 WEEKLY BOSS", "#e53935")
-			title(bossFace, `{boss.icon} {boss.name}`, 24, (canvasW - 2 * INSET) * 0.55)
+			local bossW = canvasW - 2 * INSET
+			burst(bossFace, { c = BURST.boss, w = bossW, h = th, cars = { { model = bossCar.id, color = boss.color } }, yaw = -10, pitch = 7, bottom = PAD, tall = true })
+			hubTag(bossFace, "WEEKLY BOSS", BURST.boss[1])
+			title(bossFace, `{boss.icon} {boss.name}`, 24, bossW * 0.55)
 			local slain = Players.LocalPlayer and Players.LocalPlayer:GetAttribute("BossSlayer") == week
-			chip(bossFace, if slain then `✔ Beaten   ⏳ {trial.shortLeft(data.msToNextWeek())}` else `{boss.title}   Best of {Bosses.BEST_OF}   ⏳ {trial.shortLeft(data.msToNextWeek())}`, {})
+			chips(bossFace, if slain then { "✔ Beaten", `⏳ {trial.shortLeft(data.msToNextWeek())}` } else { boss.title, `Best of {Bosses.BEST_OF}`, `⏳ {trial.shortLeft(data.msToNextWeek())}` }, bossW * 0.62)
 			y += tileH + TG + 4
 		end
 
@@ -1356,13 +1027,13 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			end
 			local rwFace = hubTile(at(1, 0, 1, y, tileH), "Raceway", go)
 			local rwW = canvasW - 2 * INSET
-			scene(rwFace, { h = th, w = rwW, kind = "stadium", banner = "finish", move = "finish", view = "front", kerbs = true, hills = false, horizon = 0.46, slots = { { x = 0.72, w = 0.3 } }, carsBottom = CARS_BOTTOM, carsH = 0.44, cars = if car then { { model = car.model, color = car.color } } else {} })
-			hubTag(rwFace, "🏁 RACEWAY", "#ff3b5c")
-			title(rwFace, "Cartopia Raceway", 24, rwW * 0.55)
+			burst(rwFace, { c = BURST.raceway, w = rwW, h = th, cars = mineCars, yaw = 34, bottom = PAD, right = PAD + (if phone then 130 else 160) + 10, tall = true })
+			hubTag(rwFace, "RACEWAY", BURST.raceway[1])
+			title(rwFace, "Cartopia Raceway", 24, rwW * 0.5)
 			local Ev = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HubEvents")) :: any
 			local t = workspace:GetServerTimeNow()
 			local st = Ev.state(t)
-			chip(rwFace, if st.id == "race" and st.phase == "live" then "🏁 Grand Prix LIVE now!" else `🏁 Grand Prix at {Ev.localTime(Ev.nextStart("race", t))}`, {})
+			chips(rwFace, { if st.id == "race" and st.phase == "live" then "Grand Prix LIVE now!" else `Grand Prix at {Ev.localTime(Ev.nextStart("race", t))}` }, rwW * 0.6)
 			local bw = if phone then 130 else 160
 			goButton(rwFace, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -PAD, 1, -PAD), Size = UDim2.fromOffset(bw, BTN_H) }, "DRIVE THERE", go, "green", BTN_TEXT)
 			y += tileH + TG + 4
