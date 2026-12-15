@@ -26,12 +26,18 @@ local TILE_W, TILE_H = 132, 172
 local HEAD_H = 64
 local PER_ROW = 5
 
+-- The cars won in the Catacombs, under the sewer maze (shared/SideQuests).
+local CATACOMBS: { [string]: boolean } = { bonecrusher = true, hellhound = true }
+
 -- Where a missing car comes from, as a chip: an icon and a short word or number, no dots.
 local function source(def: any, restoParts: { string }): ({ Kit.Item }, string, string)
 	if def.season then
 		return { { kind = "flag", text = `SEASON {def.season}` } }, "#e8f5e9", "#1b5e20"
 	elseif def.secret then
 		return { { kind = "parts", text = `{#resto.piecesOf(restoParts, def.id)}/{resto.PIECE_COUNT}` } }, "#e0f7fa", "#006064"
+	elseif CATACOMBS[def.id] then
+		-- The Catacombs' prizes (shared/SideQuests cata2, cata4): deep under the sewer.
+		return { { kind = "star", text = "SECRET" } }, "#2a1210", "#ffb04a"
 	elseif def.event then
 		-- An event's prize (Panels/Events).
 		return { { kind = "star", text = "EVENT" } }, "#efe3ff", "#3b0a6b"
@@ -50,6 +56,9 @@ end
 
 -- Where to find a car, in words (a toast when it can't be opened here).
 function Collection.where(def: any): string
+	if CATACOMBS[def.id] then
+		return "A secret, deep under the sewer"
+	end
 	if def.event then
 		return "Events"
 	end

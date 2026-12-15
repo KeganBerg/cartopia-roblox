@@ -1125,6 +1125,24 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 end
 
 -- ---------------------------------------------------------------------------------------------
+-- Clearings: spots in the woods kept free of trees, bushes, rocks and grass, for something built
+-- there. The Catacombs' hidden shack (shared/Catacombs.SHACK): every scatterer asks clearing().
+
+Landscape.CLEARINGS = {
+	{ x = 3700, z = 4400, r = 30 }, -- the Catacombs' shack in the south-east woods
+}
+-- Whether (x, z) is in a clearing, or within margin studs of one.
+function Landscape.clearing(x: number, z: number, margin: number?): boolean
+	for _, c in Landscape.CLEARINGS do
+		local r = c.r + (margin or 0)
+		if (x - c.x) ^ 2 + (z - c.z) ^ 2 < r * r then
+			return true
+		end
+	end
+	return false
+end
+
+-- ---------------------------------------------------------------------------------------------
 -- Trees: { x, z, y (ground), kind ("pine" | "oak"), scale, turn }
 
 Landscape.CROWN = 6.6 -- how far a tree's crown reaches from its trunk, at scale 1
@@ -1157,7 +1175,7 @@ function Landscape.trees(season: string?): { { any } }
 			if here.road < Landscape.SHOULDER + Landscape.CROWN * scale + 2 or here.lake < 1.35 or here.h > Landscape.snowLine(season) - 30 then
 				continue
 			end
-			if Landscape.underBridge(x, z) then
+			if Landscape.underBridge(x, z) or Landscape.clearing(x, z, Landscape.CROWN * scale) then
 				continue
 			end
 			local dx = Landscape.sample(x + 6, z).h - Landscape.sample(x - 6, z).h

@@ -8,21 +8,23 @@ local Landscape = require("../src/shared/Landscape")
 local Downtown = require("../src/shared/Downtown")
 
 return function(test)
-	test("side quests: six with givers, five secret, each with a title", function()
+	test("side quests: six with givers, nine secret (four the Catacombs' levels), each with a title or prize", function()
 		local side, secret, ids = 0, 0, {}
 		for _, q in Quests.LIST do
 			assert(not ids[q.id], `two quests called {q.id}`)
 			ids[q.id] = true
 			if q.secret then
 				secret += 1
-				assert(q.title and not q.giver, `{q.id}: a secret quest needs a title and no giver`)
+				-- (The Catacombs' first level starts at Old Silas and ends in the dark: a giver, staying.)
+				assert(q.title or q.prize, `{q.id}: a secret quest needs a title or a prize`)
+				assert(not q.giver or q.stay, `{q.id}: a secret quest with a giver must end at its last spot`)
 			else
 				side += 1
 				assert(q.giver, `{q.id}: no giver`)
 			end
 			assert(#q.steps >= 1 and #q.steps <= (if q.id == "sewer" then 5 else 4), `{q.id}: {#q.steps} steps`)
 		end
-		assert(side == 6 and secret == 5, `{side} side, {secret} secret`)
+		assert(side == 6 and secret == 9, `{side} side, {secret} secret`)
 	end)
 
 	test("side quests: every spot is past the mountains, inside the world, not in a building", function()
@@ -45,7 +47,8 @@ return function(test)
 		for _, q in Quests.LIST do
 			-- (The sewer's spots are under Meridian and Frostfall Cavern's in the mountain pass:
 			-- tests/sewer.luau and tests/icecave.luau check those.)
-			if q.id == "sewer" or q.id == "icecave" then
+			-- (The Catacombs': tests/catacombs.luau.)
+			if q.id == "sewer" or q.id == "icecave" or string.sub(q.id, 1, 4) == "cata" then
 				continue
 			end
 			if q.giver then

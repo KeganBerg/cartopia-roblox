@@ -155,7 +155,7 @@ end
 
 local CARD_W = 400 -- the tracker
 -- Quests whose finish has its own prize card, so the banner stays away then.
-local OWN_PRIZE: { [string]: boolean } = { sewer = true }
+local OWN_PRIZE: { [string]: boolean } = { sewer = true, cata1 = true, cata2 = true, cata3 = true, cata4 = true }
 local BANNER_W = 470 -- a quest's banner
 local PAD = 14
 
@@ -332,7 +332,8 @@ function SideQuests.start()
 		local markers: { [string]: Part } = {}
 		local clues: { [string]: Part } = {}
 		for k, q in Quests.LIST do
-			if q.giver then
+			-- (A secret quest's giver is drawn by its own place: Old Silas by client/Catacombs.)
+			if q.giver and not q.secret then
 				givers[q.id] = { k = k }
 			end
 		end
@@ -491,9 +492,11 @@ function SideQuests.start()
 				-- A secret quest's clue: its first spot always, later ones only close up.
 				local c = clues[q.id]
 				local cx, cy, cz
-				if q.secret and step < Quests.DONE then
+				-- (Not before a giver's started it; a hidden spot only right by it.)
+				if q.secret and step < Quests.DONE and not (q.giver and step == 0) then
 					local s = q.steps[math.max(1, step)]
-					if s and (step <= 1 or far(s.x, s.z) < CLUE_NEAR) and far(s.x, s.z) < MARKER_DRAW then
+					local close = s ~= nil and far(s.x, s.z) < CLUE_NEAR
+					if s and (close or (step <= 1 and not s.hidden)) and far(s.x, s.z) < MARKER_DRAW then
 						cx, cy, cz = s.x, s.y, s.z
 					end
 				end

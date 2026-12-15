@@ -24,6 +24,10 @@ function TrophyPic.colors(kind: string): (string, string)
 	if th then
 		return th.color, th.dark
 	end
+	local sp = Defs.SPECIAL[kind]
+	if sp then
+		return sp.color, sp.dark
+	end
 	return Defs.MONTH.color, Defs.MONTH.dark
 end
 

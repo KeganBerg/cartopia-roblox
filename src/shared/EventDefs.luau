@@ -298,8 +298,20 @@ function EventDefs.trophyId(kind: string, grade: number): string
 	return `{kind}:{grade}`
 end
 
+-- Trophies won outside the events (one of each, always grade 4, no grade in the name): the
+-- Catacombs' Iron Skull (level 3) and Hellfire (level 4), Kegan's prizes (shared/SideQuests cata3,
+-- cata4). Their animated pictures are baked with the rest (tools/trophies).
+EventDefs.SPECIAL = {
+	ironskull = { trophy = "Iron Skull", color = "#d6d0c4", dark = "#2b2724" },
+	hellfire = { trophy = "Hellfire Trophy", color = "#ff5a1f", dark = "#3a0a06" },
+} :: { [string]: { trophy: string, color: string, dark: string } }
+
 -- The name a trophy shows: "Gold Inferno Cup".
 function EventDefs.trophyName(kind: string, grade: number): string
+	local sp = EventDefs.SPECIAL[kind]
+	if sp then
+		return sp.trophy
+	end
 	local th = EventDefs.theme(kind)
 	local name = if th then th.trophy elseif kind == "void" then EventDefs.MONTH.trophy else kind
 	return `{EventDefs.GRADES[grade] or ""} {name}`

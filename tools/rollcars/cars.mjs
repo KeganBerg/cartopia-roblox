@@ -85,4 +85,17 @@ export const ROLL_CARS = [
     power: 100, grip: 94, weight: 30, skill: 'nitro', likes: ['glasstower', 'club', 'haunted'], colors: ['#2a0b4a', '#120a1e', '#6a1bb0'],
     shape: { len: 1.46, wid: 0.84, body: 0.2, lift: 0.07, cabinLen: 0.6, cabinH: 0.14, cabinZ: -0.1, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
   },
+  // The Catacombs' prizes (Roblox only, Kegan's pick 2026-12-15; shared/SideQuests cata2, cata4):
+  // the Bonecrusher for clearing the Drowned Crypts, the Hellhound for the Inferno Gate. Never
+  // rolled, sold or in a crate (not in RollOdds' pools); event: nothing sells them.
+  {
+    id: 'bonecrusher', name: 'Bonecrusher', body: 'hearse', geo: 'hearseGeo', cls: 'muscle', price: 52000, unlockLevel: 1, event: true,
+    power: 72, grip: 64, weight: 64, skill: 'torque', likes: ['haunted', 'cinema', 'club'], colors: ['#121014', '#2a1f33', '#3b0f12'],
+    shape: { len: 1.7, wid: 0.74, body: 0.25, lift: 0.1, cabinLen: 1.0, cabinH: 0.22, cabinZ: -0.2, taper: 0.95, hood: 0, wheel: 0.15, drop: 0.01, nose: 0.03 },
+  },
+  {
+    id: 'hellhound', name: 'Hellhound', body: 'hellhound', geo: 'hellhoundGeo', cls: 'super', price: 640000, unlockLevel: 1, event: true,
+    power: 101, grip: 95, weight: 28, skill: 'nitro', likes: ['haunted', 'glasstower', 'club'], colors: ['#140606', '#2b0a0a', '#0a0a0a'],
+    shape: { len: 1.46, wid: 0.86, body: 0.2, lift: 0.07, cabinLen: 0.56, cabinH: 0.13, cabinZ: -0.1, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
+  },
 ]

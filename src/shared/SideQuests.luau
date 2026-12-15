@@ -30,6 +30,12 @@ local IceCave = (
 		else (require :: any)("./IceCave")
 ) :: any
 
+local Catacombs = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Catacombs"))
+		else (require :: any)("./Catacombs")
+) :: any
+
 local SideQuests = {}
 
 SideQuests.PAY = { coins = 600, coinsPerLevel = 200, secretBucks = 15 }
@@ -39,7 +45,8 @@ SideQuests.DONE = 99 -- the step a finished quest is on
 -- band: for a spot above or below another place (the sewer under Meridian, the ice cave in the pass), the
 -- heights the player's middle (HumanoidRootPart) must be between to count as there.
 -- needs: a flag the server must have set for the player first (e.g. "IceVault": the ice cave's vault is open).
-export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string?, needs: string? }
+-- hidden: no sparkle clue at it until you're right by it (a spot that's the secret to find).
+export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string?, needs: string?, hidden: boolean? }
 export type Quest = {
 	id: string,
 	name: string,
@@ -49,6 +56,8 @@ export type Quest = {
 	finish: string, -- said when it's done
 	title: string?, -- a secret one's title
 	pay: { coins: number, coinsPerLevel: number, bucks: number? }?, -- its own reward (Kegan's), not PAY
+	stay: boolean?, -- a giver's quest that ends at its last spot (no going back to the giver)
+	prize: { car: string?, trophy: string?, theme: string? }?, -- what else it gives (server pays it)
 }
 
 local function ground(x: number, z: number): number
@@ -356,6 +365,81 @@ local function build(): { Quest }
 			pay = { coins = 400, coinsPerLevel = 150, bucks = 10 },
 		})
 	end
+	-- Secret: the Catacombs (shared/Catacombs), four quests, one a level. Old Silas at the quarry
+	-- camp gives a rusty key and a riddle; it opens a chest in a shack hidden in the south-east
+	-- woods, which holds the Bone Key and an old sewer map with an X: the sealed gate at the sewer
+	-- maze's far corner. Each level's way down is the next quest. Kegan's prizes (2026-12-15).
+	do
+		local s = Catacombs.SILAS
+		local c = Catacombs.CHEST
+		local g = Catacombs.GATE_PROMPT
+		local deep = { Sewer.FLOOR - 4, Sewer.FLOOR + 14 }
+		local function band(level: number): { number }
+			local L = Catacombs.LEVELS[level]
+			return { L.y + L.bottom, L.y + L.top }
+		end
+		local function at(p: any, level: number, text: string, needs: string?): Step
+			return { x = p.x, y = p.y, z = p.z, band = band(level), text = text, needs = needs, hidden = true }
+		end
+		table.insert(quests, {
+			id = "cata1",
+			name = "The Bone Halls",
+			secret = true,
+			giver = {
+				name = "Old Silas",
+				x = s.x,
+				y = s.y,
+				z = s.z,
+				say = "My brother went under the city and never came up. Take this rusty key. 'Where the pines hide a roof of tin, far from roads, south and east, it waits within.'",
+			},
+			steps = {
+				{ x = c.x, y = c.y, z = c.z, hidden = true, text = "The rusty key fits! Inside: a Bone Key and an old sewer map. The X marks the maze's far corner, a long way from Rat Joe." },
+				{ x = g.x, y = g.y, z = g.z, band = deep, hidden = true, text = "A gate of bones and iron. The Bone Key turns... stairs lead down into the Catacombs. Find the way through the Bone Halls." },
+				at(Catacombs.L1_DOWN, 1, "A shaft drops deeper into the dark. The Bone Halls are behind you."),
+			},
+			finish = "Secret Side Quest found!",
+			title = "Bone Collector",
+			stay = true,
+			pay = { coins = 600, coinsPerLevel = 200, bucks = 10 },
+		})
+		table.insert(quests, {
+			id = "cata2",
+			name = "The Drowned Crypts",
+			secret = true,
+			steps = {
+				at(Catacombs.L2_ARRIVE, 2, "Black water and coffins swinging on chains. Cross the Drowned Crypts.", "Cata1"),
+				at(Catacombs.L2_DOWN, 2, "You made it over the water. The Bonecrusher hearse is yours!"),
+			},
+			finish = "Level 2 cleared!",
+			pay = { coins = 800, coinsPerLevel = 250, bucks = 15 },
+			prize = { car = "bonecrusher" },
+		})
+		table.insert(quests, {
+			id = "cata3",
+			name = "The Dungeons",
+			secret = true,
+			steps = {
+				at(Catacombs.L3_ARRIVE, 3, "Cells, spikes and fire, and something in armour walking the halls. Pull three levers to raise the portcullis.", "Cata2"),
+				at(Catacombs.L3_DOWN, 3, "The portcullis is up. The Iron Skull trophy is yours!"),
+			},
+			finish = "Level 3 cleared!",
+			pay = { coins = 1000, coinsPerLevel = 300, bucks = 25 },
+			prize = { trophy = "ironskull" },
+		})
+		table.insert(quests, {
+			id = "cata4",
+			name = "The Inferno Gate",
+			secret = true,
+			steps = {
+				at(Catacombs.L4_ARRIVE, 4, "Rivers of lava and a gate shaped like a skull. Cross the fire to the Hell Gate's vault.", "Cata3"),
+				at(Catacombs.HELL_CHEST, 4, "The Hellhound, the Hellfire trophy and the Inferno town theme are yours, Lord of the Catacombs!"),
+			},
+			finish = "The Catacombs are conquered!",
+			title = "Lord of the Catacombs",
+			pay = { coins = 1500, coinsPerLevel = 400, bucks = 50 },
+			prize = { car = "hellhound", trophy = "hellfire", theme = "inferno" },
+		})
+	end
 	return quests
 end
 
@@ -422,7 +506,7 @@ function SideQuests.move(progress: { [string]: number }, x: number, z: number, y
 			if at(s, x, z, y, flags) then
 				if step < n then
 					table.insert(out, { id = q.id, step = step + 1, event = "step" })
-				elseif q.giver then
+				elseif q.giver and not q.stay then
 					table.insert(out, { id = q.id, step = n + 1, event = "back" })
 				else
 					table.insert(out, { id = q.id, step = SideQuests.DONE, event = "finish" })
@@ -463,7 +547,10 @@ function SideQuests.hint(q: Quest, step: number): string?
 		return nil
 	end
 	if q.secret then
-		-- What the last spot reached said: the clue to the next.
+		-- What the last spot reached said: the clue to the next (at the first, the giver's riddle).
+		if step == 1 and q.giver then
+			return q.giver.say
+		end
 		return q.steps[math.max(1, step - 1)].text
 	end
 	if step <= #q.steps then
