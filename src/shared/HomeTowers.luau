@@ -194,10 +194,10 @@ function HomeTowers.storey(f: any): Storey?
 	local L, T = math.max(W, D), math.min(W, D)
 	local coreW = if W >= 70 then 16 else 10
 	local st: Storey = { f = f, tier = f.homes, turn = th, L = L, T = T, span = 0, flats = {}, coreW = coreW }
-	if f.homes == "penthouse" then
+	if Homes.TOP[f.homes] then
 		-- One flat, the whole floor: its frame on the +v glass looking in.
 		local oa, ob = turn(0, T / 2, th)
-		table.insert(st.flats, { id = `{f.towerKey or 0}:{f.label}:P`, slot = "P", tier = "penthouse", side = 1, u = 0, w = L, d = T, oa = key(oa), ob = key(ob), yaw = th + math.pi })
+		table.insert(st.flats, { id = `{f.towerKey or 0}:{f.label}:P`, slot = "P", tier = f.homes, side = 1, u = 0, w = L, d = T, oa = key(oa), ob = key(ob), yaw = th + math.pi })
 		st.span = L / 2
 	else
 		local s = SHAPES[f.homes]
@@ -302,6 +302,13 @@ function HomeTowers.penthouse(st: Storey): any
 	-- (Shallow floors leave the space by the terrace glass to the starter set instead.)
 	if T2 >= 55 then
 		P.lounge = { -15, 15, 21.5, 37 }
+		-- (The Sky Villa's indoor pool and the Crown Suite's car showroom take the lounge's place;
+		-- shared/HomeBand only puts them on floors this deep.)
+		if st.tier == "villa" then
+			P.pool, P.lounge = P.lounge, nil
+		elseif st.tier == "crown" then
+			P.garage, P.lounge = P.lounge, nil
+		end
 	end
 	if wing - 26 >= 18 and top - 20 >= v1 + 10 then
 		P.den = { 26, wing, top - 20, top }
@@ -320,7 +327,7 @@ end
 -- What a flat's furniture may stand on (shared/Homes.Plan).
 function HomeTowers.plan(flat: Flat, st: Storey?): any
 	local blocked: { Rect } = {}
-	if flat.tier == "penthouse" then
+	if Homes.TOP[flat.tier] then
 		local s = st :: Storey
 		local cw = s.coreW / 2
 		-- The lift core and the way out of the lifts, and the bathroom suite behind the core.
@@ -340,8 +347,9 @@ function HomeTowers.plan(flat: Flat, st: Storey?): any
 		rowRect(P.bed[1] - 0.5, P.bed[2] + 1.5, P.bed[3] - 1, P.bed[4] + 1.5)
 		rowRect(P.kitchen[1] - 0.5, P.kitchen[2] + 1, P.kitchen[3] - 1, P.kitchen[4] + 8)
 		rowRect(P.media[1] - 0.5, P.media[2] + 0.5, P.media[3] - 1, P.media[3] + 2.5)
-		if P.lounge then
-			rowRect(P.lounge[1] - 0.5, P.lounge[2] + 0.5, P.lounge[3], P.lounge[4] + 0.5)
+		local big = P.lounge or P.pool or P.garage
+		if big then
+			rowRect(big[1] - 0.5, big[2] + 0.5, big[3], big[4] + 0.5)
 		end
 		if P.den then
 			rowRect(P.den[1] - 0.5, P.den[2] + 0.5, P.den[3] - 0.5, P.den[4] + 0.5)

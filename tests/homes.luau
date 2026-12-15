@@ -35,11 +35,11 @@ return function(test)
 
 	test("homes: home towers in both cities, every tier", function()
 		assert(#towers >= 20, `only {#towers} home towers`)
-		local tiers = { loft = 0, apartment = 0, penthouse = 0 }
+		local tiers = { loft = 0, apartment = 0, penthouse = 0, villa = 0, crown = 0 }
 		for _, t in towers do
 			assert(t.band.first >= 2, "homes on the street floor")
 			local last = t.homes[#t.homes]
-			assert(last.homes == "penthouse", "no penthouse on top")
+			assert(Homes.TOP[last.homes], "no penthouse on top")
 			for _, f in t.homes do
 				tiers[f.homes] += 1
 			end
@@ -50,6 +50,39 @@ return function(test)
 		assert(HomeBand.tier({ first = 3, last = 10 }, 3) == "loft" and HomeBand.tier({ first = 3, last = 10 }, 5) == "apartment" and HomeBand.tier({ first = 3, last = 10 }, 10) == "penthouse", "tiers")
 	end)
 
+	test("homes: Sky Villa and Crown Suite tops, the crown's helipad", function()
+		local Floors = require("../src/shared/Floors")
+		local n = { penthouse = 0, villa = 0, crown = 0 }
+		for _, t in towers do
+			n[t.band.top] += 1
+			local roof = t.floors[#t.floors]
+			if t.band.top == "crown" and roof.kind == "roof" then
+				assert(roof.helipad, "crown roof without a helipad")
+				local pieces = Floors.room(roof)
+				local pad, cells = false, 0
+				for _, p in pieces do
+					if p.n == "PadBase" then
+						pad = true
+					end
+				end
+				assert(pad, "no pad drawn")
+				-- Nothing solid but the pad's own parts on the deck.
+				local padB = roof.D / 2 - Floors.PAD_R - 2
+				for _, p in pieces do
+					if p.solid and not string.find(p.n, "^Pad") and p.n ~= "HeliBody" and math.abs(p.u) < Floors.PAD_R and math.abs(p.v - padB) < Floors.PAD_R then
+						cells += 1
+					end
+				end
+				assert(cells == 0, `{cells} solid pieces on the helipad`)
+			end
+		end
+		print("home tops", n.penthouse, n.villa, n.crown)
+		assert(n.crown >= 1 and n.villa >= 1 and n.penthouse >= 5, "tops")
+		local T = Homes.TIERS
+		assert(T.villa.rent == 70000 and T.villa.buy == 1000000 and T.villa.gems == 4000 and T.villa.level == 30 and T.villa.items == 200, "villa")
+		assert(T.crown.rent == 120000 and T.crown.buy == 2000000 and T.crown.gems == 8000 and T.crown.level == 40 and T.crown.items == 250, "crown")
+	end)
+
 	test("homes: flats fit their storey, don't overlap, ids are unique and found again", function()
 		local ids = {}
 		for _, t in towers do
@@ -58,7 +91,7 @@ return function(test)
 				assert(st, "no layout")
 				assert(#st.flats >= 1, "no flats")
 				-- The lift hall between the corridors leaves room round the lift core.
-				if st.tier ~= "penthouse" then
+				if not Homes.TOP[st.tier] then
 					local s = HomeTowers.SHAPES[st.tier]
 					assert(st.T / 2 - s.d - 1 - HomeTowers.CORRIDOR - 1 >= 8, `hall too tight ({st.T})`)
 					assert(st.span <= st.L / 2 - 1 + 1e-6, "row past the tower's side")

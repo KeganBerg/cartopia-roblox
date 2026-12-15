@@ -285,7 +285,7 @@ local function storeyFull(o: Open, f: any): Model
 	local list = HomeRooms.inside(st)
 	for _, flat in st.flats do
 		local r = residents[flat.id]
-		for _, p in HomeRooms.flat(st, flat, r ~= nil or flat.tier == "penthouse") do
+		for _, p in HomeRooms.flat(st, flat, r ~= nil or Homes.TOP[flat.tier]) do
 			table.insert(list, p)
 		end
 		if r then
@@ -309,7 +309,7 @@ local function flatLit(o: Open, f: any, flat: any): Model
 	local st = HomeTowers.storey(f)
 	local m = newModel(`Home {flat.id}`)
 	local list = HomeRooms.flat(st, flat, true)
-	if flat.tier == "penthouse" then
+	if Homes.TOP[flat.tier] then
 		list = HomeRooms.inside(st)
 	end
 	local r = residents[flat.id]
@@ -363,7 +363,7 @@ local function body(o: Open): Model
 	end
 	-- The sides past the rows' ends, over the loft and apartment storeys.
 	local top = last.y - 2
-	if last.homes ~= "penthouse" then
+	if not Homes.TOP[last.homes] then
 		top = last.y + HomeTowers.H
 	end
 	if top - slab0 > 1 then
@@ -667,7 +667,7 @@ function HomeView.mayRide(key: number, label: string): (boolean, string?)
 		return true, nil
 	end
 	for _, f in t.homes do
-		if f.homes == "penthouse" and (f.label == label or label == "R") then
+		if Homes.TOP[f.homes] and (f.label == label or label == "R") then
 			-- (The roof terrace and its hot tub go with the penthouse.)
 			local r = residents[`{key}:{f.label}:P`]
 			if r and not mayEnter(r) then
@@ -689,7 +689,7 @@ function HomeView.where(id: string?): (number?, string?, Vector2?)
 		return nil, nil, nil
 	end
 	local x, z = 0, flat.d - 6
-	if flat.tier == "penthouse" then
+	if Homes.TOP[flat.tier] then
 		x, z = 0, 10
 	end
 	local a, b = HomeTowers.toFloor(flat, x, z)

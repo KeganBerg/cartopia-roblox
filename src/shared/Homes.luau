@@ -55,8 +55,14 @@ Homes.TIERS = {
 	duplex = { id = "duplex", name = "BOUTIQUE DUPLEX", rent = 18000, buy = 220000, level = 15, items = 110, w = 30, d = 24, order = 6, street = true, floors = 2 },
 	townhouse = { id = "townhouse", name = "OLD TOWN TOWNHOUSE", rent = 25000, buy = 320000, level = 20, items = 130, w = 32, d = 24, order = 7, street = true, floors = 3 },
 	penthouse = { id = "penthouse", name = "SKY PENTHOUSE", rent = 45000, buy = 600000, gems = 2500, level = 25, items = 160, w = 0, d = 0, order = 8, title = "Penthouse Club" },
+	-- The tops of the tallest home towers (shared/HomeBand): a penthouse with an indoor pool, and
+	-- one with a car showroom, a car lift and a helipad on its roof.
+	villa = { id = "villa", name = "SKY VILLA", rent = 70000, buy = 1000000, gems = 4000, level = 30, items = 200, w = 0, d = 0, order = 9, title = "Penthouse Club" },
+	crown = { id = "crown", name = "CROWN SUITE", rent = 120000, buy = 2000000, gems = 8000, level = 40, items = 250, w = 0, d = 0, order = 10, title = "Penthouse Club" },
 } :: { [string]: Tier }
-Homes.ORDER = { "loft", "cafe", "market", "neon", "apartment", "duplex", "townhouse", "penthouse" }
+Homes.ORDER = { "loft", "cafe", "market", "neon", "apartment", "duplex", "townhouse", "penthouse", "villa", "crown" }
+-- The whole-floor homes on top of a home tower (one flat, its own roof terrace).
+Homes.TOP = { penthouse = true, villa = true, crown = true } :: { [string]: boolean }
 -- The title for owning any home (a penthouse's is better).
 Homes.TITLE = "Homeowner"
 
@@ -335,8 +341,10 @@ end
 
 -- The title over their head: a penthouse owner's, or any owner's.
 function Homes.title(s: State): string?
-	if s.owned.penthouse then
-		return Homes.TIERS.penthouse.title
+	for _, id in { "crown", "villa", "penthouse" } do
+		if s.owned[id] then
+			return Homes.TIERS[id].title
+		end
 	end
 	for _ in s.owned do
 		return Homes.TITLE

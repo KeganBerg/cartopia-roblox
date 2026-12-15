@@ -56,7 +56,7 @@ function HomePics.flat(parent: GuiObject, tier: string): ViewportFrame
 	local list = {}
 	local layout = table.clone(Homes.starterFor(tier))
 	local w, d
-	if tier == "penthouse" then
+	if Homes.TOP[tier] then
 		w, d = 46, 30
 		local k = HomeRooms.kit(list, 0, 0, 0, 3)
 		k:box("Floor", 0, -0.6, d / 2, w, 0.6, d, "#d7ccc8", "Marble")

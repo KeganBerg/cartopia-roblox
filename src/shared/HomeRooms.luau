@@ -177,7 +177,7 @@ function HomeRooms.shell(st: any, colour: string, lite: boolean?): { Piece }
 	local r = rows(out, st)
 	-- The slab under the storey: the band between this storey's glass and the one below's.
 	r:box("Slab", 0, -SLAB, 0, L, SLAB, T, colour, "Concrete", true)
-	if st.tier == "penthouse" then
+	if Homes.TOP[st.tier] then
 		-- Glass right round, with a deep terrace on the +v side.
 		for _, side in { 1, -1 } do
 			local k = kit(out, 0, 0, st.turn + (if side == 1 then math.pi else 0), f.seed + side)
@@ -620,6 +620,69 @@ local function penthouseRooms(out: { Piece }, st: any, r: any)
 		stage(out, st, "plant", -16.5, 22.5, 0)
 		stage(out, st, "plant", 16.5, 22.5, 0)
 	end
+	-- ---- The Sky Villa's indoor pool, where the lounge would be: a raised plunge pool in white
+	-- marble coping, lit blue from inside, towels and plants at its corners.
+	if P.pool then
+		local p0, p1, pv0, pv1 = P.pool[1] + 1, P.pool[2] - 1, P.pool[3] + 1, P.pool[4] - 1
+		local wall, coping = 1.0, "#f5f5f5"
+		r:span("PoolDeck", p0 - 1, p1 + 1, 0.1, pv0 - 1, pv1 + 1, 0.12, "#bcaaa4", "WoodPlanks")
+		r:span("PoolWall", p0, p1, 0.1, pv0, pv0 + wall, 1.6, "#eceff1", "Marble", true)
+		r:span("PoolWall", p0, p1, 0.1, pv1 - wall, pv1, 1.6, "#eceff1", "Marble", true)
+		r:span("PoolWall", p0, p0 + wall, 0.1, pv0, pv1, 1.6, "#eceff1", "Marble", true)
+		r:span("PoolWall", p1 - wall, p1, 0.1, pv0, pv1, 1.6, "#eceff1", "Marble", true)
+		r:span("PoolCoping", p0 - 0.15, p1 + 0.15, 1.7, pv0 - 0.15, pv0 + wall + 0.1, 0.2, coping, "Marble")
+		r:span("PoolCoping", p0 - 0.15, p1 + 0.15, 1.7, pv1 - wall - 0.1, pv1 + 0.15, 0.2, coping, "Marble")
+		r:span("PoolCoping", p0 - 0.15, p0 + wall + 0.1, 1.7, pv0, pv1, 0.2, coping, "Marble")
+		r:span("PoolCoping", p1 - wall - 0.1, p1 + 0.15, 1.7, pv0, pv1, 0.2, coping, "Marble")
+		-- Inside: tiles with lane lines, lights in the walls, the water.
+		local i0, i1, iv0, iv1 = p0 + wall, p1 - wall, pv0 + wall, pv1 - wall
+		r:span("PoolTiles", i0, i1, 0.12, iv0, iv1, 0.06, "#4fc3f7", "SmoothPlastic")
+		for k = 1, 3 do
+			local v = iv0 + k * (iv1 - iv0) / 4
+			r:span("PoolLane", i0 + 1, i1 - 1, 0.19, v - 0.12, v + 0.12, 0.02, "#0277bd", "SmoothPlastic")
+		end
+		for _, u in { i0 + 0.05, i1 - 0.05 } do
+			for _, v in { (iv0 + iv1) / 2 - 3, (iv0 + iv1) / 2 + 3 } do
+				r:box("PoolLight", u, 0.6, v, 0.1, 0.4, 1.0, "#80deea", "Neon").lamp = true
+			end
+		end
+		local water = r:span("PoolWater", i0, i1, 0.2, iv0, iv1, 1.25, "#29b6f6", "Glass")
+		water.t = 0.35
+		-- Steps in at one end and a chrome ladder at the other.
+		for k = 0, 2 do
+			r:span("PoolStep", i0, i0 + 3 - k, 0.2, iv0, iv1, 0.4 * (k + 1), "#e0f7fa", "Marble")
+		end
+		for _, v in { (iv0 + iv1) / 2 - 1, (iv0 + iv1) / 2 + 1 } do
+			r:pole("LadderRail", i1 - 0.4, 0.2, v, 2.6, 0.15, "#cfd8dc", "Metal")
+		end
+		r:span("LadderTop", i1 - 0.4, i1 + 0.6, 2.7, (iv0 + iv1) / 2 - 1.05, (iv0 + iv1) / 2 + 1.05, 0.12, "#cfd8dc", "Metal")
+		-- Towels rolled on the coping, plants in the corners, a skylight glow over the water.
+		for k, c in { "#ffffff", "#ffcc80", "#80cbc4" } do
+			r:rod("Towel", p1 - 2.5, 2.05, pv0 + 0.5 + k * 0.55, 1.6, 0.5, c, "SmoothPlastic")
+		end
+		stage(out, st, "plant", P.pool[1] - 1.5, P.pool[3] + 1.5, 0)
+		stage(out, st, "plant", P.pool[2] + 1.5, P.pool[3] + 1.5, 0)
+		r:span("Skylight", i0 + 2, i1 - 2, H - 0.42, iv0 + 1, iv1 - 1, 0.12, "#e1f5fe", "Neon").lamp = true
+	end
+	-- ---- The Crown Suite's car showroom, where the lounge would be: two of the game's real cars on
+	-- turntables (client/HomeShowCar), on a dark polished floor behind a rope line.
+	if P.garage then
+		local g0, g1, gv0, gv1 = P.garage[1], P.garage[2], P.garage[3], P.garage[4]
+		local gm = (gv0 + gv1) / 2
+		r:span("ShowroomFloor", g0, g1, 0.1, gv0, gv1, 0.08, "#263238", "Marble")
+		r:span("ShowroomEdge", g0, g1, 0.12, gv0, gv0 + 0.3, 0.08, "#ffd54f", "Neon").lamp = true
+		for _, u in { -7.4, 7.4 } do
+			stage(out, st, "car-stand", u, gm + 0.5, math.pi / 2)
+			r:pole("SpotCan", u, H - 1.2, gm + 0.5, 1.0, 1.0, "#212121", "Metal")
+			r:ball("SpotBulb", u, H - 1.75, gm + 0.5, 0.6, "#fffde7", "Neon").lamp = true
+		end
+		-- Rope line along the front: brass posts, red rope.
+		for u = g0 + 1, g1 - 1, 4 do
+			r:pole("RopePost", u, 0.1, gv0 + 0.8, 2.8, 0.25, "#c9a227", "Metal")
+			r:ball("RopeTop", u, 3.0, gv0 + 0.8, 0.45, "#c9a227", "Metal")
+		end
+		r:span("Rope", g0 + 1, g1 - 1, 2.55, gv0 + 0.72, gv0 + 0.88, 0.14, "#b71c1c", "SmoothPlastic")
+	end
 	-- ---- A games den (+u) and a study (-u), each on its own rug.
 	if P.den then
 		local d0, d1, dv0, dv1 = P.den[1], P.den[2], P.den[3], P.den[4]
@@ -653,7 +716,32 @@ local function penthouseRooms(out: { Piece }, st: any, r: any)
 		stage(out, st, "floor-lamp", s1 - 2.5, sv + 8.5, 0, "#c9a227")
 	end
 	-- ---- By the terrace glass: a show car on its stand and a grand piano, palms in the corners.
-	if P.car then
+	if P.car and st.tier == "crown" then
+		-- The Crown Suite's car lift: a steel deck with hazard edges between four guide rails up
+		-- to the ceiling, glass on three sides, a car on it (client/HomeShowCar).
+		local cu, cv = P.car[1], P.car[2]
+		local lw, ld = 8, 15
+		r:span("LiftPit", cu - lw / 2 - 0.4, cu + lw / 2 + 0.4, 0.1, cv - ld / 2 - 0.4, cv + ld / 2 + 0.4, 0.1, "#212121", "Metal")
+		r:span("LiftDeck", cu - lw / 2, cu + lw / 2, 0.2, cv - ld / 2, cv + ld / 2, 0.45, "#90a4ae", "DiamondPlate", true)
+		for k = 0, 7 do
+			local v = cv - ld / 2 + (k + 0.5) * ld / 8
+			for _, e in { -1, 1 } do
+				r:span("LiftHazard", cu + e * (lw / 2 - 0.35) - 0.3, cu + e * (lw / 2 - 0.35) + 0.3, 0.66, v - ld / 16, v + ld / 16, 0.03, if k % 2 == 0 then "#fdd835" else "#212121", "SmoothPlastic")
+			end
+		end
+		for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+			r:span("LiftRail", cu + c[1] * (lw / 2 + 0.2) - 0.3, cu + c[1] * (lw / 2 + 0.2) + 0.3, 0, cv + c[2] * (ld / 2 + 0.2) - 0.3, cv + c[2] * (ld / 2 + 0.2) + 0.3, H, "#455a64", "Metal")
+		end
+		for _, e in { -1, 1 } do
+			r:span("LiftGlass", cu + e * (lw / 2 + 0.2) - 0.06, cu + e * (lw / 2 + 0.2) + 0.06, 0.65, cv - ld / 2, cv + ld / 2, H - 0.9, "#cfe6f2", "Glass").t = 0.65
+		end
+		r:span("LiftGlass", cu - lw / 2, cu + lw / 2, 0.65, cv + ld / 2 + 0.14, cv + ld / 2 + 0.26, H - 0.9, "#cfe6f2", "Glass").t = 0.65
+		r:span("LiftBeacon", cu - 1, cu + 1, H - 0.5, cv - ld / 2 - 0.3, cv - ld / 2 + 0.3, 0.2, "#ffb300", "Neon").lamp = true
+		local spot = r:box("ShowCarSpot", cu, 0.75, cv, 5, 0.1, 13, "#ffffff")
+		spot.t = 1
+		stage(out, st, "piano", P.piano[1], P.piano[2], math.pi)
+		stage(out, st, "round-rug", P.piano[1], P.piano[2], 0, "#d7ccc8")
+	elseif P.car then
 		stage(out, st, "car-stand", P.car[1], P.car[2], math.pi)
 		stage(out, st, "piano", P.piano[1], P.piano[2], math.pi)
 		stage(out, st, "round-rug", P.piano[1], P.piano[2], 0, "#d7ccc8")
@@ -670,7 +758,7 @@ function HomeRooms.inside(st: any): { Piece }
 	local L, T = st.L, st.T
 	local r = rows(out, st)
 	local carpet = CARPET[1 + (f.seed % #CARPET)]
-	if st.tier == "penthouse" then
+	if Homes.TOP[st.tier] then
 		-- One room: its floor and ceiling, and the bathroom suite behind the lift core.
 		r:box("FloorFinish", 0, 0, 0, L - 0.6, 0.1, T - 0.6, "#d7ccc8", "Marble", true)
 		r:box("Ceiling", 0, H - 0.3, 0, L, 0.3, T, "#fafafa")
@@ -1157,7 +1245,7 @@ HomeRooms.streetExtras = streetExtras
 function HomeRooms.flat(st: any, flat: any, lit: boolean): { Piece }
 	local out: { Piece } = {}
 	local f = st.f
-	if flat.tier == "penthouse" then
+	if Homes.TOP[flat.tier] then
 		return out -- (its room is the whole storey: inside())
 	end
 	local shape = HomeTowers.SHAPES[flat.tier]
@@ -1233,7 +1321,7 @@ function HomeRooms.dim(st: any): { Piece }
 	for i, flat in st.flats do
 		local k = flatKit(out, flat, f.seed * 3 + i)
 		local w, d = flat.w, flat.d
-		if flat.tier == "penthouse" then
+		if Homes.TOP[flat.tier] then
 			k:box("DimFloor", 0, 0, d / 2, w - 1, 0.1, d - 1, "#cbbfb3", "Marble")
 			k:box("DimWall", 0, 0, d / 2, w * 0.5, H, 1, tones[1], nil)
 			k:box("DimLight", 0, H - 0.4, d / 2 - 6, w * 0.4, 0.1, 2, "#fff3e0", "SmoothPlastic").night = true

@@ -28,6 +28,8 @@ local CHIPS = {
 	duplex = { "👗 Over a boutique", "🏢 2 floors", "🛏️ Bedroom upstairs", "📦 110 items" },
 	townhouse = { "🏛️ Old Town", "🏢 3 floors", "📚 Study on top", "📦 130 items" },
 	penthouse = { "👑 Top floor", "🛁 Hot tub", "🌇 Roof terrace", "📦 160 items" },
+	villa = { "🏙️ Top of a tall tower", "🏊 Indoor pool", "🌇 Roof terrace", "📦 200 items" },
+	crown = { "👑 Tallest towers", "🚗 Car lift and garage", "🚁 Helipad", "📦 250 items" },
 }
 -- Card rows: chip rows (two of 28 + a gap) and each button.
 local CHIPS_H = 62
