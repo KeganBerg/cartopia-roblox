@@ -38,6 +38,7 @@ local BRAKE = 80
 local SCRUB = 70
 local SPIN_GRIP = 2.6 -- and how fast its spin dies away (a second)
 local GRAVITY = 110 -- for a hard hit's little hop
+local CLIMB = 1.2 -- studs: the most a knocked car's ground steps up at once (a kerb, not a car)
 local RECOVER = 2.2 -- seconds at a stop before its driver pulls back into the lane
 local BACK_MAX = 34 -- knocked further than this from its lane: it waits out of sight instead
 local PLAYER_WEIGHT = 1.5 -- the player's car counts as this much heavier than its footprint
@@ -546,8 +547,13 @@ local function prepare(dt: number)
 			b.vx = f.X * along + sx * keep
 			b.vz = f.Z * along + sz * keep
 			k.pos += Vector3.new(b.vx * dt, 0, b.vz * dt)
-			-- The ground under it (up onto a kerb or a verge).
+			-- The ground under it (up onto a kerb or a verge). Never up onto anything taller than a
+			-- kerb: a parked car's roof, a player's car or a bench isn't ground, so it isn't climbed
+			-- (it stops against those instead: unstick), nor driven on and stacked.
 			local ground = workspace:Raycast(k.pos + Vector3.new(0, 6, 0), Vector3.new(0, -14, 0), ray)
+			if ground and ground.Position.Y - k.pos.Y > CLIMB then
+				ground = nil
+			end
 			if ground then
 				k.pos = Vector3.new(k.pos.X, k.pos.Y + (ground.Position.Y - k.pos.Y) * math.min(1, dt * 12), k.pos.Z)
 			end

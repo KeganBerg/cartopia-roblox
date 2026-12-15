@@ -62,12 +62,14 @@ Storefront.HEIGHT = 15.6 -- the street floor's storey, floor to the tower's firs
 Storefront.MIN = 22 -- narrower runs are left solid
 local GLASS = "#9fc6dc"
 local DOOR, TOP = 7, 11.5
--- Corner display windows: backdrop, riser and goods colours and the card in the window.
+-- Corner display windows: backdrop, riser and goods colours and the card in the window, and the
+-- backdrop's glow after dark. (The glow is a deeper shade of the backdrop: Neon in the backdrop's
+-- own pale colour, a whole window of it, blew out to a flat white slab in the night bloom.)
 local DISPLAYS = {
-	{ back = "#f3e3c3", riser = "#ffffff", goods = { "#e53950", "#2f6fe4", "#f6c445" }, card = "#e53950", cardTc = "#ffffff", word = "SALE" },
-	{ back = "#dfeef0", riser = "#2b3035", goods = { "#f5f5f5", "#9fd3c7", "#385170" }, card = "#2b3035", cardTc = "#ffffff", word = "NEW IN" },
-	{ back = "#f7d9d9", riser = "#7a1f2b", goods = { "#f3e6c8", "#b450d6", "#ff8a3d" }, card = "#ffffff", cardTc = "#7a1f2b", word = "OPEN" },
-	{ back = "#e8e2f5", riser = "#d9cfa8", goods = { "#16a085", "#e0673a", "#2f6fe4" }, card = "#163a63", cardTc = "#ffffff", word = "THIS WEEK" },
+	{ back = "#f3e3c3", glow = "#8a6c45", riser = "#ffffff", goods = { "#e53950", "#2f6fe4", "#f6c445" }, card = "#e53950", cardTc = "#ffffff", word = "SALE" },
+	{ back = "#dfeef0", glow = "#5f7c82", riser = "#2b3035", goods = { "#f5f5f5", "#9fd3c7", "#385170" }, card = "#2b3035", cardTc = "#ffffff", word = "NEW IN" },
+	{ back = "#f7d9d9", glow = "#8c5a5a", riser = "#7a1f2b", goods = { "#f3e6c8", "#b450d6", "#ff8a3d" }, card = "#ffffff", cardTc = "#7a1f2b", word = "OPEN" },
+	{ back = "#e8e2f5", glow = "#6d6490", riser = "#d9cfa8", goods = { "#16a085", "#e0673a", "#2f6fe4" }, card = "#163a63", cardTc = "#ffffff", word = "THIS WEEK" },
 }
 
 local function onStreet(l: Lot, fu: number, fv: number): boolean
@@ -214,7 +216,7 @@ function Storefront.floor(out: { Piece }, l: Lot, floor: number, wall: string, b
 					return fu - side[1] * n, fv + a
 				end
 				local bu, bv = behind(0, 0.95)
-				table.insert(out, { n = "Display", s = "Block", u = bu, y = floor + TOP / 2, v = bv, w = if alongU then pane else 0.1, h = TOP - 0.6, d = if alongU then 0.1 else pane, c = look.back, m = "SmoothPlastic", lamp = look.back, lod = "near" })
+				table.insert(out, { n = "Display", s = "Block", u = bu, y = floor + TOP / 2, v = bv, w = if alongU then pane else 0.1, h = TOP - 0.6, d = if alongU then 0.1 else pane, c = look.back, m = "SmoothPlastic", lamp = look.glow, lod = "near" })
 				for r, a in { -pane * 0.24, pane * 0.24 } do
 					local rh = if r == 1 then 1.3 else 2.1
 					local ru, rv = behind(a, 0.55)

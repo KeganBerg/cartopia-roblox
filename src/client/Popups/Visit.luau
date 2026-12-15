@@ -22,6 +22,7 @@ local StarterGui = game:GetService("StarterGui")
 local Ui = require(script.Parent.Parent.Ui)
 local Remote = require(script.Parent.Parent.Remote)
 local TownCamera = require(script.Parent.Parent.TownCamera)
+local Town = require(script.Parent.Parent.Town)
 local Countryside = require(script.Parent.Parent.Countryside)
 local Builder = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Models"):WaitForChild("Builder"))
 
@@ -264,7 +265,7 @@ function Visit.start(ctx: any)
 					Active = true,
 					LightInfluence = 0,
 					Size = UDim2.fromOffset(44, 44),
-					StudsOffsetWorldSpace = Vector3.new(0, ((m:GetAttribute("Height") :: number?) or 10) + 4, 0),
+					StudsOffsetWorldSpace = Vector3.new(0, Town.overRoof(m, 4), 0),
 					MaxDistance = 900,
 					ResetOnSpawn = false,
 					Parent = bubbles,
