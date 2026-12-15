@@ -41,11 +41,9 @@ emu.require(RS.Shared.SoccerField).ball(world)
 
 -- The top-car stages' backdrops as client/HubShow fills them (sample rows; the cars themselves
 -- are drawn on the clients).
-for name, row in { ShowStage = { "Nebula GT", "PI 912", "owned by Kbergy" }, ServerStage = { "Thunder Coupe", "PI 655", "owned by Player1" } } do
-	local gui = world.Hub.Plaza[name].Info:FindFirstChildOfClass("SurfaceGui")
-	gui.Car.Text, gui.Pi.Text, gui.Owner.Text = row[1], row[2], row[3]
-	-- render.mjs draws one label a part: show each line on its own see-through strip.
-	local info = gui.Parent
+-- render.mjs draws one label a part: show each line of a board on its own see-through strip.
+local function strips(info)
+	local gui = info:FindFirstChildOfClass("SurfaceGui")
 	gui.Enabled = false
 	for _, l in gui:GetChildren() do
 		local h = l.Size.Y.Scale * info.Size.Y
@@ -62,6 +60,17 @@ for name, row in { ShowStage = { "Nebula GT", "PI 912", "owned by Kbergy" }, Ser
 		c.Size = UDim2.fromScale(1, 1)
 		c.Position = UDim2.new()
 		c.Parent = g
+	end
+end
+for name, row in { ShowStage = { "Nebula GT", "PI 912", "owned by Kbergy" }, ServerStage = { "Thunder Coupe", "PI 655", "owned by Player1" } } do
+	local gui = world.Hub.Plaza[name].Info:FindFirstChildOfClass("SurfaceGui")
+	gui.Car.Text, gui.Pi.Text, gui.Owner.Text = row[1], row[2], row[3]
+	strips(world.Hub.Plaza[name].Info)
+	strips(world.Hub.Plaza[name].BackOut)
+end
+for _, d in world:GetDescendants() do
+	if d:IsA("BasePart") and (d.Name == "BackSign" or d.Name == "BackBoard") then
+		strips(d)
 	end
 end
 
