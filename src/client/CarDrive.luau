@@ -24,6 +24,7 @@ local CarFeel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("C
 local Drift = require(ReplicatedStorage.Shared:WaitForChild("Drift")) :: any
 local Wheels = require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Wheels"))
 local TownCamera = require(script.Parent.TownCamera) :: any
+local HeadTitles = require(ReplicatedStorage.Shared:WaitForChild("HeadTitles")) :: any
 
 local CarDrive = {}
 
@@ -75,6 +76,36 @@ local orbit = 0 -- extra look-round angle from a drag
 local orbitHeld = false
 local orbitLetGo = 0
 local orbitTouch: InputObject? = nil
+
+-- What this player's head titles hang on while driving (shared/HeadTitles), moved to the root's
+-- pose in the same render step as the drawn car and the camera, so the titles can't shake.
+local titleMount: BasePart? = nil
+local mountChar: Model? = nil
+
+local function dropMount()
+	local m, character = titleMount, mountChar
+	titleMount, mountChar = nil, nil
+	if m then
+		if character then
+			HeadTitles.setMount(character, nil)
+		end
+		m:Destroy()
+	end
+end
+
+local function makeMount(character: Model, root: BasePart)
+	dropMount()
+	local m = Instance.new("Part")
+	m.Name = "TitleMount"
+	m.Size = Vector3.new(0.2, 0.2, 0.2)
+	m.Transparency = 1
+	m.Anchored = true
+	m.CanCollide, m.CanQuery, m.CanTouch, m.CastShadow = false, false, false, false
+	m.CFrame = root.CFrame
+	m.Parent = workspace
+	titleMount, mountChar = m, character
+	HeadTitles.setMount(character, m)
+end
 
 -- The leaning body: a local copy of the car moved each frame, the real one hidden.
 local body: { car: Model, copy: Model, parts: { BasePart }, rel: { CFrame }, hidden: { Instance }, switched: { Instance }, pivot: Vector3, added: RBXScriptConnection, wheels: Wheels.Rig? }? = nil
@@ -286,6 +317,10 @@ local function begin()
 	zoom = 1
 	fov = workspace.CurrentCamera.FieldOfView
 	pcall(makeBody, root, humanoid, car)
+	local character = player.Character
+	if character then
+		pcall(makeMount, character, root)
+	end
 end
 
 local function finish()
@@ -294,6 +329,7 @@ local function finish()
 	carried, flying = false, false
 	quietControls(nil)
 	dropBody()
+	dropMount()
 	orbitTouch = nil
 	orbitHeld = false
 	if UserInputService.MouseBehavior == Enum.MouseBehavior.LockCurrentPosition then
@@ -418,6 +454,9 @@ local function renderStep(dt: number)
 	end
 	dt = math.min(dt, 0.1)
 	local here = root.CFrame
+	if titleMount then
+		titleMount.CFrame = here
+	end
 
 	if body then
 		keepHidden()
@@ -607,6 +646,7 @@ function CarDrive.start(isBoosting: () -> boolean, isDrifting: (() -> boolean)?)
 			active = false
 			dropBody()
 		end
+		dropMount()
 	end)
 end
 

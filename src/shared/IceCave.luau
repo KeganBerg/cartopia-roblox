@@ -468,6 +468,42 @@ local function crystal(list: { Piece }, f: Frame, h: number, w: number, colour: 
 	end
 end
 
+-- A crystal cluster growing out of a wall: a dark rock knuckle with four faceted crystals fanning
+-- out of it (the biggest lit from inside by a neon core), leaning out of the wall and up. The
+-- frame's +z points out of the wall. lit: a small lamp in it, so the facets catch light in the dark.
+local function wallCluster(list: { Piece }, x: number, y: number, z: number, outYaw: number, size: number, colour: string, seed: number, lit: boolean?)
+	local base = rotY(outYaw)
+	local f = frame(x, y, z, base)
+	put(list, f, "CrystalRock", "Ball", 0, -0.5 * size, 0.3 * size, ypr(0, 0.3, 0), 3.4 * size, 1.8 * size, 2.8 * size, "#1c2b3a", "Slate")
+	put(list, f, "CrystalRock", "Ball", (hash(seed, 1) - 0.5) * 2 * size, -1.1 * size, 0.1 * size, ID, 2.2 * size, 1.4 * size, 2 * size, "#162330", "Slate")
+	local spec = {
+		{ 0, 0.5, 6, 1.5, 0.5, 0 },
+		{ -1.1, 0.3, 4, 1.0, 0.75, 0.45 },
+		{ 1.2, 0.4, 3.4, 0.9, 0.85, -0.5 },
+		{ 0.3, 1.0, 2.4, 0.7, 1.1, -0.15 },
+	}
+	for i, c in spec do
+		local jit = hash(seed, i + 10)
+		local lx, ly, lz = apply(base, c[1] * size, 0, c[2] * size)
+		local r = mul(base, ypr(jit * 0.8, c[5] + (jit - 0.5) * 0.2, c[6]))
+		local h, w = c[3] * size * (0.85 + 0.3 * jit), c[4] * size
+		local cf = frame(x + lx, y + ly, z + lz, r)
+		-- (The two small ones are fine detail: phones keep the big two.)
+		local was = FINE
+		FINE = was or i > 2
+		crystal(list, cf, h, w, colour, false)
+		FINE = was
+		if i == 1 then
+			-- (The glowing heart inside the big one.)
+			put(list, cf, "CrystalCore", "Block", 0, h * 0.4, 0, ID, w * 0.35, h * 0.62, w * 0.35, colour, "Neon", { t = 0.1 })
+		end
+	end
+	if lit then
+		local lx, ly, lz = apply(base, 0, 2 * size, 2.5 * size)
+		put(list, nil, "CrystalGlow", "Ball", x + lx, y + ly, z + lz, ID, 0.5, 0.5, 0.5, colour, "Neon", { t = 1, light = { colour = colour, range = 14, brightness = 1.6 } })
+	end
+end
+
 -- A spike hanging down from (x, y, z) (an icicle), or standing up when up.
 local function spike(list: { Piece }, x: number, y: number, z: number, len: number, w: number, yaw: number, colour: string, m: string, up: boolean?)
 	local f = frame(x, y, z, rotY(yaw))
@@ -767,11 +803,11 @@ local function buildCave(): { Piece }
 			local ex, ey, ez = W(g.x + side * (g.rx + 2), CHASM_Y / 2 - 1, g.z - 2)
 			put(list, nil, "ChasmEnd", "Block", ex, ey, ez, ID, 4, -CHASM_Y + 2, cw + 8, "#04070b", "SmoothPlastic", { solid = true })
 		end
-		-- Faint crystals deep in its walls, like stars in the dark.
-		for k = 1, 9 do
+		-- Crystal clusters growing out of its walls, glowing in the dark far below the bridge.
+		for k = 1, 6 do
 			local side = if k % 2 == 0 then -1 else 1
-			local cx, cy, cz = W(g.x + (hash(k, 51) - 0.5) * g.rx * 1.6, -12 - 16 * hash(k, 52), g.z - 2 + side * (cw / 2 - 0.3))
-			crystal(list, frame(cx, cy, cz, ypr(if side == 1 then math.pi else 0, -1.1, 0)), 1.6 + 2 * hash(k, 53), 0.7, if k % 3 == 0 then "#8a3cff" else "#2ad4ff", true)
+			local cx, cy, cz = W(g.x + ((k - 0.5) / 6 - 0.5) * g.rx * 1.6 + (hash(k, 51) - 0.5) * 6, -11 - 14 * hash(k, 52), g.z - 2 + side * (cw / 2 + 0.2))
+			wallCluster(list, cx, cy, cz, if side == 1 then math.pi else 0, 0.8 + 0.5 * hash(k, 53), if k % 3 == 0 then "#9a5cff" else "#3ad8ff", k + 500, true)
 		end
 		-- The room's floor disc covers the trench: lay two half floors instead (the disc above is
 		-- replaced by these: see the "gallery" floor fix below).
@@ -988,13 +1024,13 @@ local function buildCave(): { Piece }
 				local ix, iy, iz = W(ex - nx * 0.6, -4, ez - nz * 0.6)
 				put(list, nil, "Rime", "Block", ix, iy, iz, ypr(yaw, 0, (hash(k, 81) - 0.5) * 0.3), per / n * (0.5 + 0.6 * hash(k, 82)), 8, 0.6, "#9fd3ef", "Glacier", { t = 0.2 })
 			end
-			-- Now and then a faint crystal deep down: stars in the dark.
+			-- Now and then a crystal cluster growing out of the wall, glowing far down.
 			if hash(k, 83) < 0.32 then
-				local cx, cz = edge(v, a, 1.5)
-				local cy = -12 - 18 * hash(k, 84)
+				local cx, cz = edge(v, a, 0.5)
+				local cy = -12 - 16 * hash(k, 84)
 				local wx, wy, wz = W(cx, cy, cz)
-				local col = if hash(k, 85) < 0.5 then "#8a3cff" else "#2ad4ff"
-				crystal(list, frame(wx, wy, wz, ypr(math.atan2(math.cos(a), math.sin(a)), -1.1 + 0.4 * hash(k, 86), 0)), 2 + 3 * hash(k, 87), 0.8 + 0.6 * hash(k, 88), col, true)
+				local col = if hash(k, 85) < 0.5 then "#9a5cff" else "#3ad8ff"
+				wallCluster(list, wx, wy, wz, math.atan2(-nx, -nz), 0.9 + 0.6 * hash(k, 87), col, k + 600, hash(k, 86) < 0.6)
 			end
 		end
 		-- The bottom: black, with layers of dark mist over it.
@@ -1353,6 +1389,134 @@ local function buildCave(): { Piece }
 		end
 	end
 
+	-- The lost expedition (Kegan, 2026-12-15: "as detailed as possible for maximum engagement and
+	-- community lore building"). Six explorers went in after the crystals: their pages, left on
+	-- little stands room by room, tell what happened, and the vault's old carving hints at who
+	-- was here before them. (Nothing here is solid: none of it gets in the way.)
+	local kept: { { number } } = {} -- (world x, z: no boulders dropped here)
+	do
+		local function stand(wx: number, wy: number, wz: number, tx: number, tz: number, text: string, nm: string?)
+			-- A page clipped to a board on a post, leaning back, its face turned to (tx, tz).
+			table.insert(kept, { wx, wz })
+			local dx, dz = tx - wx, tz - wz
+			local yaw = math.atan2(-dx, -dz)
+			local base = frame(wx, wy, wz, rotY(yaw))
+			put(list, base, "Post", "Block", 0, 1.2, 0.35, rotX(0.12), 0.3, 2.4, 0.3, "#6b4426", "Wood")
+			put(list, base, "Foot", "Block", 0, 0.1, 0.35, ID, 1.2, 0.2, 0.9, "#5a3820", "Wood")
+			local bx, by, bz = apply(base.r, 0, 2.7, 0)
+			local board = frame(wx + bx, wy + by, wz + bz, mul(rotY(yaw), rotX(0.45)))
+			put(list, board, "Board", "Block", 0, 0, 0, ID, 3.8, 2.8, 0.2, "#7a4a24", "WoodPlanks")
+			put(list, board, "Clip", "Block", 0, 1.3, -0.14, ID, 0.9, 0.3, 0.12, "#aab4be", "Metal")
+			put(list, board, nm or "Page", "Block", 0, -0.08, -0.12, rotZ(0.03), 3.4, 2.4, 0.05, "#efe3c2", "Fabric", { text = text, textFace = "Front", tc = "#3a2a14", font = "hand" })
+		end
+		local hl, gl, fl, el, ll, vl = ROOMS.hall, ROOMS.gallery, ROOMS.falls, ROOMS.echo, ROOMS.lake, ROOMS.vault
+
+		-- The Hall: their supply crate, stencilled.
+		do
+			local cx, cy, cz = W(hl.x + 18, 0, hl.z + 12)
+			table.insert(kept, { cx, cz })
+			local fr = frame(cx, cy, cz, rotY(0.3))
+			put(list, fr, "Stencil", "Block", 0, 1.6, -1.53, ID, 3.6, 1.3, 0.05, "#b88a5a", "WoodPlanks", { text = "FROSTFALL EXPEDITION", textFace = "Front", tc = "#2a1708" })
+			put(list, fr, "Stencil", "Block", 2.03, 1.5, 0, rotY(-math.pi / 2), 2.2, 1.1, 0.05, "#b88a5a", "WoodPlanks", { text = "6 OF US", textFace = "Front", tc = "#2a1708" })
+		end
+		-- The Gallery, by the pack: day 3.
+		do
+			local x, y, z = W(gl.x + 20, 0, gl.z + 20)
+			local tx, _, tz = W(gl.x + 4, 0, gl.z - 2)
+			stand(x, y, z, tx, tz, "Day 3. Pip crossed the bridge first. Says the dark down there hums.")
+		end
+		-- The Frozen Falls' ledge, by the crystal behind the falls: day 5.
+		do
+			local backZ = fl.z - fl.rz + 8
+			local x, y, z = W(fl.x + 10, LEDGE_Y, backZ + 1)
+			stand(x, y, z, x, z + 10, "Day 5. The beast in the ice is older than the mountain. Its eye followed my lamp.")
+		end
+		-- The Echo Tunnels, under the ice axe: day 7.
+		do
+			local x, y, z = W(el.x - 10, 0, el.z + 9)
+			local tx, _, tz = W(el.x + 4, 0, el.z + 6)
+			stand(x, y, z, tx, tz, "Day 7. Shout and the walls shout back. Once they answered before we did.")
+		end
+		-- The lake, by the ice wall to the vault: day 9.
+		do
+			local ux, uz = vl.x - ll.x, vl.z - ll.z
+			local ul = math.sqrt(ux * ux + uz * uz)
+			ux, uz = ux / ul, uz / ul
+			local x, y, z = W(ll.x + ux * 48 + uz * 9, 0, ll.z + uz * 48 - ux * 9)
+			local tx, _, tz = W(ll.x, 0, ll.z)
+			stand(x, y, z, tx, tz, "Day 9. Four stones, four colours. The stars in the wall know the order.")
+		end
+		-- The Abyss: B.'s note at the start, Pip's things at the finish.
+		do
+			local start, finish = IceCave.HOPS[1], IceCave.HOPS[#IceCave.HOPS]
+			local nx = IceCave.HOPS[2]
+			local post = frame(start.x, start.y, start.z, rotY(start.yaw))
+			local px, _, pz = apply(post.r, 4, 0, 4.5)
+			stand(start.x + px, start.y, start.z + pz, nx.x, nx.z, "Pip went across for the violet one. Pip never came back. B.")
+			-- Pip made it: goggles, a scarf and a page at the finish.
+			stand(finish.x - 2, finish.y, finish.z + 5, finish.x - 14, finish.z, "Made it! Can't jump back. Leaving the violet one for the next brave driver. Pip")
+			local g = frame(finish.x - 4.5, finish.y, finish.z + 4, rotY(0.6))
+			for _, u in { -0.45, 0.45 } do
+				put(list, g, "Goggle", "Cylinder", u, 0.25, 0, rotZ(math.pi / 2), 0.3, 0.75, 0.75, "#3a3f46", "Metal")
+				put(list, g, "Lens", "Cylinder", u, 0.42, 0, rotZ(math.pi / 2), 0.08, 0.6, 0.6, "#ffb347", "Glass", { t = 0.2 })
+			end
+			put(list, g, "Strap", "Block", 0, 0.1, 0.5, ID, 1.6, 0.12, 0.25, "#5a3820", "Fabric")
+			for k = 0, 3 do
+				put(list, g, "Scarf", "Block", 1.6 + k * 0.9, 0.12, -0.6 + (hash(k, 151) - 0.5) * 0.6, rotY((hash(k, 152) - 0.5) * 0.8), 1, 0.2, 0.7, if k % 2 == 0 then "#c0392b" else "#f2f2f2", "Fabric")
+			end
+		end
+		-- The vault: the captain's last page, and the old carving on the back wall.
+		do
+			local x, y, z = W(vl.x - 12, 0, vl.z + 9)
+			local tx, _, tz = W(vl.x - 26, 0, vl.z)
+			stand(x, y, z, tx, tz, "Last page. The car was here long before us. So were THEY. Capt. B. Holt", "LastPage")
+			-- The carving: a slab of dark stone, four stars over a car, tall figures round it, all
+			-- cut in glowing lines.
+			local mx, my, mz = W(vl.x + vl.rx - 7, 9, vl.z)
+			local mf = frame(mx, my, mz, rotY(math.pi / 2)) -- its face (-Z) toward the door
+			put(list, mf, "Carving", "Block", 0, 0, 0, ID, 15, 11, 1, "#1e2d3e", "Slate")
+			put(list, mf, "CarvingRim", "Block", 0, 5.6, 0, ID, 15.6, 0.6, 1.3, "#2b3f55", "Slate")
+			put(list, mf, "CarvingRim", "Block", 0, -5.6, 0, ID, 15.6, 0.6, 1.3, "#2b3f55", "Slate")
+			local line = "#8fe9ff"
+			local function seg(x1: number, y1: number, x2: number, y2: number, wd: number?)
+				local dx, dy = x2 - x1, y2 - y1
+				put(list, mf, "Glyph", "Block", (x1 + x2) / 2, (y1 + y2) / 2, -0.52, rotZ(math.atan2(dy, dx)), math.sqrt(dx * dx + dy * dy) + 0.1, wd or 0.22, 0.06, line, "Neon", { t = 0.15 })
+			end
+			-- Four stars across the top.
+			for i = 0, 3 do
+				local sx, sy = -4.5 + i * 3, 3.6
+				seg(sx - 0.8, sy, sx + 0.8, sy, 0.18)
+				seg(sx, sy - 0.8, sx, sy + 0.8, 0.18)
+				seg(sx - 0.45, sy - 0.45, sx + 0.45, sy + 0.45, 0.14)
+				seg(sx - 0.45, sy + 0.45, sx + 0.45, sy - 0.45, 0.14)
+			end
+			-- The car, side on.
+			seg(-3.4, -2.2, 3.4, -2.2)
+			seg(-3.4, -2.2, -3.4, -1.0)
+			seg(3.4, -2.2, 3.4, -1.2)
+			seg(-3.4, -1.0, -1.6, -0.8)
+			seg(-1.6, -0.8, -0.8, 0.6)
+			seg(-0.8, 0.6, 1.4, 0.6)
+			seg(1.4, 0.6, 2.2, -1.0)
+			seg(2.2, -1.0, 3.4, -1.2)
+			for _, u in { -2, 2 } do
+				put(list, mf, "Glyph", "Cylinder", u, -2.4, -0.52, rotY(math.pi / 2), 0.06, 1.4, 1.4, line, "Neon", { t = 0.15 })
+				put(list, mf, "Glyph", "Cylinder", u, -2.4, -0.56, rotY(math.pi / 2), 0.06, 0.9, 0.9, "#1e2d3e", "Slate")
+			end
+			-- Tall thin figures either side, arms up to the stars.
+			for _, u in { -6, -4.9, 4.9, 6 } do
+				put(list, mf, "Glyph", "Ball", u, 1.3, -0.52, ID, 0.6, 0.6, 0.1, line, "Neon", { t = 0.15 })
+				seg(u, 0.9, u, -3.6, 0.2)
+				local sx = if u < 0 then 1 else -1
+				seg(u, 0.4, u + sx * 0.7, 1.6, 0.14)
+				seg(u, 0.4, u - sx * 0.5, 1.4, 0.14)
+				seg(u, -3.6, u - 0.4, -4.4, 0.14)
+				seg(u, -3.6, u + 0.4, -4.4, 0.14)
+			end
+			put(list, mf, "CarvingGlow", "Ball", 0, 0, -3, ID, 0.4, 0.4, 0.4, line, "Neon", { t = 1, light = { colour = "#7fe3ff", range = 14, brightness = 1.2 } })
+		end
+	end
+
 	-- (Rocks scattered over the floors.)
 	for name: string, r: any in ROOMS :: { [string]: any } do
 		if r.pit then
@@ -1365,6 +1529,11 @@ local function buildCave(): { Piece }
 			local near = false
 			for _, h in openings(name) do
 				if angleOff(a, h) < 0.45 then
+					near = true
+				end
+			end
+			for _, c in kept do
+				if (bx - c[1]) ^ 2 + (bz - c[2]) ^ 2 < 81 then
 					near = true
 				end
 			end

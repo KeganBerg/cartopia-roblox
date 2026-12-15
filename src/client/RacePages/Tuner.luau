@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
 local data = require(Game.data) :: any
+local Licence = require(ReplicatedStorage.Shared:WaitForChild("Licence")) :: any
 local venues = require(Game.scene_venues) :: any
 local distance = require(Game.distance) :: any
 local raceCar = require(Game.raceCar) :: any
@@ -364,7 +365,7 @@ function Tuner.extras(ctx: any, which: any, _started: any, again: (string, any) 
 				Ui.stroke(2, Color3.fromHex("#ffb300")),
 			})
 			local s = store.useGame.getState()
-			local car = raceCar.raceCarOf(s.cars, s.raceCar)
+			local car = Licence.raceCarOf(data, raceCar, s.cars, s.raceCar, s.level)
 			local pic = if car
 				then Thumb.car(car.model, UDim2.fromOffset(90, 58), Paint.jobOf(car), nil, car.mods, { body = { pattern = pat.id } })
 				else Thumb.new("Cars", t.car, UDim2.fromOffset(90, 58), Color3.fromHex(t.color))
