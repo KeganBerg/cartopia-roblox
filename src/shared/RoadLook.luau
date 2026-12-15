@@ -17,8 +17,8 @@ local RoadLook = {}
 RoadLook.HEX = "#9ba1a8"
 RoadLook.MATERIAL = "Asphalt"
 
--- Terrain's Asphalt texture is lighter than a part's of the same colour, so the Terrain roads take
--- a darker colour to look the same where they meet a part road (measured in Studio side by side).
+-- The Terrain roads' colour. Terrain's Asphalt texture isn't the same picture as a part's, so if the
+-- two ever look apart where a Terrain road meets a part road, tune this one (not HEX) in Studio.
 RoadLook.TERRAIN_HEX = "#9ba1a8"
 
 -- Every road part carries this attribute (true), so the weather can coat them all alike
