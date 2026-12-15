@@ -96,6 +96,18 @@ DRAW.back = function(c)
 	bar(c, 8, 12, 15, 19.5, 3.4)
 end
 
+-- The small arrows on a pill that opens a list (the "▾"/"▴" characters draw as empty boxes in the
+-- game's fonts).
+DRAW.chevronDown = function(c)
+	bar(c, 4, 8.5, 12, 16.5, 4.4)
+	bar(c, 12, 16.5, 20, 8.5, 4.4)
+end
+
+DRAW.chevronUp = function(c)
+	bar(c, 4, 15.5, 12, 7.5, 4.4)
+	bar(c, 12, 7.5, 20, 15.5, 4.4)
+end
+
 DRAW.shop = function(c)
 	part(c, 3, 4, 18, 5, 0.6)
 	for _, x in { 4.5, 9.5, 14.5, 19.5 } do
