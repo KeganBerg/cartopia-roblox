@@ -19,6 +19,7 @@ local Thumb = require(script.Parent.Parent.Thumb)
 local Icons = require(script.Parent.Parent.Icons) :: any
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local Juice = require(script.Parent.Parent.Juice)
+local RarityBg = require(script.Parent.Parent.RarityBg)
 local RollOdds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RollOdds")) :: any
 local HttpService = game:GetService("HttpService")
 local Auras = require(script.Parent.Parent.Auras)
@@ -226,20 +227,10 @@ function Roll.open(ctx: any): Instance
 		Ui.stroke(3, GOLD),
 		Ui.gradient("#2a2f6e", "#0c1028"),
 	})
-	-- A soft round glow behind the car: rings of light, fainter outward.
-	local glow = Ui.new("Frame", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromOffset(300, 300), BackgroundTransparency = 1, Parent = stage })
-	local rings: { Frame } = {}
-	for i, k in { 1, 0.74, 0.5 } do
-		table.insert(rings, Ui.new("Frame", { Name = "Ring", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(k, k), BackgroundColor3 = GOLD, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = i, Parent = glow }, { Ui.round() }))
-	end
-	local function setGlow(color: Color3?, on: boolean)
-		for i, r in rings do
-			r.BackgroundTransparency = if on then 0.9 - i * 0.12 else 1
-			if color then
-				r.BackgroundColor3 = color
-			end
-		end
-	end
+	-- The pull's rarity background (client/RarityBg): the stage turns its colour, with a soft glow,
+	-- turning rays and sparkles round the car, more of it the rarer the pull. It replaced plain
+	-- rings of light on the navy stage (Kegan, 2026-12-14).
+	local rarityBg = RarityBg.new(stage, { corner = 16, focus = Vector2.new(0.5, 98 / 262) })
 	local carHolder = Ui.new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 38), Size = UDim2.fromOffset(240, 120), BackgroundTransparency = 1, Parent = stage })
 	-- The reel: a strip of picture tiles that slides past the gold window and stops on the pull.
 	local reel = Ui.new("Frame", { Name = "Reel", Position = UDim2.fromOffset(0, 44), Size = UDim2.new(1, 0, 0, TILE + 8), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 2, Parent = stage })
@@ -577,7 +568,14 @@ function Roll.open(ctx: any): Instance
 	})
 	local bestText = Ui.text({ Name = "Best", Text = "", Body = true, TextSize = 13, TextColor3 = Ui.MUTED, LayoutOrder = 14, Size = UDim2.new(1, 0, 0, 18), Parent = list })
 
+	-- Redrawn only when the board changed (refresh runs every 10 s, also while scrolled down to it).
+	local boardSeen: string? = nil
 	local function drawBoard(rows: { any }?)
+		local key = HttpService:JSONEncode(rows or {})
+		if key == boardSeen then
+			return
+		end
+		boardSeen = key
 		for _, c in boardCard:GetChildren() do
 			if c:IsA("TextLabel") or c:IsA("Frame") then
 				c:Destroy()
@@ -988,7 +986,7 @@ function Roll.open(ctx: any): Instance
 			thumb:Destroy()
 			thumb = nil
 		end
-		setGlow(nil, false)
+		rarityBg:hide()
 		fillStrip("all", randomItems())
 		centre = 3
 		placeStrip(centre)
@@ -1020,7 +1018,7 @@ function Roll.open(ctx: any): Instance
 			thumb:Destroy()
 			thumb = nil
 		end
-		setGlow(nil, false)
+		rarityBg:hide()
 		setExtra({})
 		oddsLabel.Text = ""
 		-- A fresh strip with the pull on its tile; the tiles in the window now stay where they are.
@@ -1170,9 +1168,12 @@ function Roll.open(ctx: any): Instance
 			vp.Parent = carHolder
 			thumb = vp
 		end
-		if got.x >= 250 then
-			setGlow(if shiny then Color3.fromHex(shiny.color) else color, true)
-		end
+		-- Every pull gets its rarity's background; a shiny shows in its finish's colour.
+		rarityBg:show({
+			rank = if shiny and RollOdds.rankOf(tier) == "common" then "rare" else RollOdds.rankOf(tier),
+			color = if shiny then Color3.fromHex(shiny.color) else color,
+			rainbow = string.sub(tier.id, 1, 6) == "divine" or (shiny ~= nil and (shiny.id == "cosmic" or shiny.id == "galaxy")),
+		})
 		if fx.flash then
 			flash(ctx.gui, if shiny then Color3.fromHex(shiny.color) else color, got.x >= 25000)
 		end
@@ -1209,7 +1210,6 @@ function Roll.open(ctx: any): Instance
 					local c = rainbow(os.clock() - t0)
 					nameLabel.TextColor3 = c
 					tierLabel.TextColor3 = c
-					setGlow(c, true)
 					task.wait()
 				end
 			end)
@@ -1224,10 +1224,8 @@ function Roll.open(ctx: any): Instance
 		end
 		rolling = true
 		setResult(nil)
-		-- The reel is at the top: bring it into view (they may have scrolled down to the potions).
-		if list.CanvasPosition.Y > 0 then
-			list.CanvasPosition = Vector2.new(0, 0)
-		end
+		-- The view stays wherever the player scrolled it (Kegan, 2026-12-14: with Auto on, every
+		-- roll jumped back to the top and he couldn't reach the potions). Never move it here.
 		-- The coin counter stays still until the reveal (a duplicate's refund gave the pull away).
 		Juice.holdMoney()
 		local ok, got = Remote.social("roll", "all", true)

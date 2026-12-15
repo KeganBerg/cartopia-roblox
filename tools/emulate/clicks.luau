@@ -1366,9 +1366,39 @@ _G.topShots = function(hudArg, playerArg, W, H)
 	Emu.resumeWaits()
 	game.Workspace:SetAttribute("HubEvent", serde.encode("json", { id = "race", phase = "live", from = NOW - 60, to = NOW + 540, nextId = "snow", nextAt = NOW + 1140, heat = { n = 0, open = true }, fight = "Snowball Fight", icon = "❄️" }))
 	emu.require(client.HubEvents)._preview(false)
-	emu.require(client.HubEvents)._previewBanner(0, 2000, true)
+	do
+		local G1 = emu.require(RS.Shared.Raceway).WORLD_GRID[1]
+		emu.require(client.HubEvents)._previewBanner(G1.x, G1.z, true)
+	end
 	Emu.resumeWaits()
+	-- (The tracker only shows near the quest's next spot, so stand one in for the stack check.)
+	if not hudRoot:FindFirstChild("SideQuestTracker") then
+		local stand = roblox.Instance.new("Frame")
+		stand.Name = "SideQuestTracker"
+		stand.AnchorPoint = roblox.Vector2.new(0.5, 0)
+		stand.Position = roblox.UDim2.new(0.5, 0, 0, 124)
+		stand.Size = roblox.UDim2.fromOffset(260, 36)
+		stand.BackgroundColor3 = roblox.Color3.fromHex("#1d3a78")
+		stand.Parent = hudRoot
+		emu.require(client.RacewayHud).layout()
+	end
 	dump("quest-gp")
+	-- The Grand Prix banner with no quest above it: right under the HUD's centre column.
+	do
+		local away = {}
+		for _, c in hudRoot:GetChildren() do
+			if string.sub(c.Name, 1, 9) == "SideQuest" then
+				table.insert(away, c)
+				c.Parent = nil
+			end
+		end
+		emu.require(client.RacewayHud).layout()
+		dump("gp")
+		for _, c in away do
+			c.Parent = hudRoot
+		end
+		emu.require(client.RacewayHud).layout()
+	end
 	-- Free laps at the Raceway: the lap card and a lap's flash, with the quest still on.
 	local RH = emu.require(client.RacewayHud)
 	RH._event({ op = "start", at = NOW - 23.4 })
@@ -2350,6 +2380,30 @@ do
 					end
 					store.useGame.setState({ cars = cars, claimedSets = { "classics" } })
 				end)
+				signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+			end
+			-- DUPES=1: a garage with copies of the same cars in other paints, parts and mods, to see
+			-- them stacked (MENU_LIST="cars@x3" opens the three-copy stack).
+			if name == "cars" and process.env.DUPES and not _G.dupesIn then
+				_G.dupesIn = true
+				towns:_with(1, function()
+					local st = store.useGame.getState()
+					local cars = table.clone(st.cars)
+					local base = cars[1]
+					local paints = { "#e53935", "#1e88e5", "#fdd835", "#43a047", "#8e24aa" }
+					for k, m in { "woodie", "woodie", "woodie", "hauler", "hauler", "bug", "miata", "miata", "zippy" } do
+						local c = table.clone(base)
+						c.uid = `dupe{k}`
+						c.model = m
+						c.color = paints[k % #paints + 1]
+						c.upgrades = { engine = k % 4, turbo = 0, tires = (k * 2) % 5, weight = 0 }
+						c.mods = if k % 3 == 0 then { "spoiler" } else {}
+						table.insert(cars, c)
+					end
+					store.useGame.setState({ cars = cars, showcase = { "dupe2" } })
+				end)
+				emu.require(client.Cars).view.kind = "all"
+				emu.require(client.Cars).view.sort = "pi"
 				signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
 			end
 			if name == "flat" and arg == "" then
@@ -5867,6 +5921,26 @@ do
 		if g then
 			print(`tutorial: cleared a leftover {n} screen`)
 			g.Parent = nil
+		end
+	end
+	-- While a new player picks a plot (NeedsPlot), none of the HUD shows over Pick Your Spot;
+	-- it all comes back once the town is built.
+	do
+		player:SetAttribute("NeedsPlot", true)
+		signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+		Emu.resumeWaits()
+		print(`picking a plot: HUD {if hud.root.Visible then "SHOWN" else "hidden"}`)
+		if hud.root.Visible then
+			bad += 1
+			print("[tutorial] the HUD shows over the plot picker")
+		end
+		player:SetAttribute("NeedsPlot", false)
+		signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+		Emu.resumeWaits()
+		print(`town built: HUD {if hud.root.Visible then "shown" else "HIDDEN"}`)
+		if not hud.root.Visible then
+			bad += 1
+			print("[tutorial] the HUD didn't come back after the plot was built")
 		end
 	end
 	-- A new account's saved settings, as server/Prefs sets them on join (the welcome splash waits

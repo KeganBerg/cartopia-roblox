@@ -134,6 +134,14 @@ function Hud.start()
 	Motion.bindAll(gui)
 	local root = Ui.new("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromOffset(REF_W, REF_H), Parent = gui })
 	local scale = Ui.new("UIScale", { Scale = 1, Parent = root })
+	-- Before they've picked a plot (Popups/Claim, drawn under the HUD) the picker is the only
+	-- thing on screen: no counters, keys, goal cards or event pills over Pick Your Spot. All of
+	-- it comes back the moment their town is built.
+	local function showForPlot()
+		root.Visible = Players.LocalPlayer:GetAttribute("NeedsPlot") ~= true
+	end
+	Players.LocalPlayer:GetAttributeChangedSignal("NeedsPlot"):Connect(showForPlot)
+	showForPlot()
 	local left = Ui.new("Frame", { Name = "Left", Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(250, 120), BackgroundTransparency = 1, Parent = root })
 	local function fit()
 		-- The screen the GUI is drawn on, which can be smaller than the camera's view (safe
@@ -993,6 +1001,7 @@ function Hud.start()
 		local editing = Placement.active()
 		-- Before they've picked a plot (Popups/Claim) there's no town to play yet.
 		local picking = Players.LocalPlayer:GetAttribute("NeedsPlot") == true
+		root.Visible = not picking
 		bar.Visible = not editing and not visiting and not picking and not underMenu[bar]
 		race.Visible = not editing and not visiting and not picking and on("race")
 		dock.Visible = not editing and not visiting and not picking and on("gems")

@@ -190,6 +190,19 @@ function TradingPost.build(parent: Instance, top: number): Model
 		{ text = "Shinies welcome! ✨", y = 0.82, h = 0.14, color = CYAN },
 	})
 
+	-- The back looks out along the road into the square: the booth's name on the wall and on the
+	-- big sign's outer face, so it isn't a bare wall to anyone walking or driving in.
+	-- (sign() turns its board round, so turning cf round first shows the words outward.)
+	local OUT = CFrame.Angles(0, math.pi, 0)
+	part(m, "BackFrame", Vector3.new(17, 9, 0.3), cf * CFrame.new(0, foot + 7, 9.25), GOLD, { Material = M.Metal })
+	sign(m, "BackBoard", Vector3.new(16, 8, 0.3), cf * CFrame.new(0, foot + 7, 9.45) * OUT, TEAL_DARK, Vector2.new(320, 160), {
+		{ text = "🤝 TRADING POST", y = 0.14, h = 0.4, color = GOLD },
+		{ text = "Swap cars with players", y = 0.6, h = 0.24, color = WHITE },
+	})
+	sign(m, "BackSign", Vector3.new(24, 6.4, 0.3), signAt * CFrame.new(0, 0, 0.95) * OUT, TEAL_DARK, Vector2.new(480, 128), {
+		{ text = "🤝 TRADING POST 🤝", y = 0.14, h = 0.72, color = GOLD },
+	})
+
 	-- The pedestal in the middle with the green button (it carries the prompt) and a shiny gem.
 	local ped = cf * CFrame.new(0, foot, -6.5)
 	cyl(m, "Pedestal", 4.4, 3.6, ped * CFrame.new(0, 1.8, 0) * UP, TEAL_DARK, { CastShadow = true })

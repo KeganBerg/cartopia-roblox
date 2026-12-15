@@ -33,6 +33,7 @@ local Icons = require(script.Parent.Icons)
 local Thumb = require(script.Parent.Thumb)
 local CallCardArt = require(script.Parent.CallCardArt)
 local CrateScene = require(script.Parent.CrateScene)
+local RarityBg = require(script.Parent.RarityBg)
 local TownCamera = require(script.Parent.TownCamera) :: any
 local Square = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TownSquare")) :: any
 
@@ -802,6 +803,8 @@ local RARITY = { "COMMON", "RARE", "EPIC", "LEGENDARY" }
 local RARITY_FACE = { { "#7fd8ff", "#1e88e5" }, { "#c9a7ff", "#7c3aed" }, { "#ff9be8", "#d81b9c" }, { "#ffe680", "#ff9800" } }
 local RARITY_EDGE = { "#bfeaff", "#e6d6ff", "#ffd3f4", "#fff3c4" }
 local INK = Color3.fromHex("#120c2a")
+-- How lively each tier's card window is (client/RarityBg looks).
+local CARD_RANK = { "uncommon", "rare", "epic", "legendary" }
 -- Kinds that are only ever won once (a car, a built resto car), worth a NEW! tag; turned to coins
 -- because they were already yours, a DUPE tag.
 local function tagOf(d: any): (string?, string?)
@@ -923,6 +926,9 @@ local function prizeCard(parent: Instance, i: number, d: any, x: number, y: numb
 			end
 		end
 	end
+	-- Its rarity glowing behind it in the dark window (client/RarityBg, compact): a soft glow for
+	-- every prize, slow rays from Rare, a twinkle or two on the rarest.
+	RarityBg.new(win, { corner = 12, compact = true, focus = Vector2.new(0.5, 0.5) }):show({ rank = CARD_RANK[tier], color = Color3.fromHex(face[1]) }, not pop)
 	-- What kind of prize it is, where the picture alone can't say (a paint, a part, a hat).
 	local badge = if d.kind == "mod" then "⚙️" elseif d.kind == "skin" then "🎨" elseif d.kind == "hat" then "🎩" elseif d.kind == "callcard" then "🃏" else nil
 	if badge then
