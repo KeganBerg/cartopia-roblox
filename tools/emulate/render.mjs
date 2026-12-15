@@ -88,6 +88,16 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
     for (const v of Object.values(n)) if (v && typeof v === 'object') findTrophies(v)
   }
   findTrophies(gui)
+  // The soft aura pictures (tools/auratex/build.mjs: rays, glow...), as "auratex:<name>".
+  const findAura = (n) => {
+    if (!n || typeof n !== 'object') return
+    if (typeof n.image?.key === 'string' && n.image.key.startsWith('auratex:') && !images[n.image.key]) {
+      const file = join(ROOT, 'build/auratex', n.image.key.slice(8) + '.png')
+      if (existsSync(file)) images[n.image.key] = 'data:image/png;base64,' + readFileSync(file).toString('base64')
+    }
+    for (const v of Object.values(n)) if (v && typeof v === 'object') findAura(v)
+  }
+  findAura(gui)
   // The HUD's currency icons (tools/icons/build.mjs), as "icons:<file>", with the sheet's size
   // (read from the PNG header) since it isn't 1024 square.
   const imageSize = {}
