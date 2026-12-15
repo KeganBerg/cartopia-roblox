@@ -300,6 +300,8 @@ type Block = { i: number, j: number, u: number, v: number, park: boolean, square
 --             diners and cafes on warm cobbles, green lanterns, festoons of bulbs across it
 --   old       the low streets (round the highway's way in too): brick, timber and stone fronts,
 --             brick sidewalks, cast-iron lanterns with flower baskets
+--   chinatown the west side (Metro.CHINATOWN): pagoda fronts, red lanterns, gates
+--   financial the tallest towers (Metro.FINANCIAL): granite and bronze, tickers, the bull
 --   mixed     the rest, between them: a bit of everything, as before
 Metro.MARKET = 3
 -- The streets' names, on the signs at every crossing with lights and on the bus shelters: the
@@ -313,7 +315,15 @@ local DOWNTOWN_FROM, OLD_UNDER = 300, 120
 -- Pagoda fronts (shared/Storefront), dim sum halls and herbal shops, red lanterns strung across its
 -- streets, red-and-gold lamp posts and a gate over every street into it (Metro.gates).
 Metro.CHINATOWN = { 1, 4, 4, 7 }
+-- The Financial District (Kegan, 2026-12-15): the tallest towers' blocks downtown, i 8..12, rows
+-- j 6..7. Black granite and bronze fronts (shared/Storefront), banks, brokerages and jewellers,
+-- lit stock tickers over the shop fronts (client/Tickers), a bronze bull on the towers' plazas.
+Metro.FINANCIAL = { 8, 12, 6, 7 }
 local function districtOf(i: number, j: number, high: number): string
+	local F = Metro.FINANCIAL
+	if i >= F[1] and i <= F[2] and j >= F[3] and j <= F[4] then
+		return "financial"
+	end
 	if high >= DOWNTOWN_FROM then
 		return "downtown"
 	end
@@ -333,6 +343,10 @@ end
 -- post office and the bus depot), by "<u line>,<j>": the block from that u street line, j-th from
 -- the city's front. No towers on them: their ground is left for those buildings.
 Metro.CIVIC = { ["-380,1"] = true, ["-380,2"] = true, ["-380,3"] = true }
+-- Landmark blocks: a big building of their own, drawn by its own module (no towers, lots or
+-- parks; the sidewalks and streets round them stay). "-380,5": Meridian Arena (shared/Arena,
+-- client/Arena), across Meridian Ave from the Raceway.
+Metro.LANDMARKS = { ["-380,5"] = "arena" } :: { [string]: string }
 
 -- ---- Row buildings: every shop its own building -------------------------------------------------
 -- On the low streets (lots under ROW_UNDER studs, away from downtown's towers) a lot isn't one
@@ -483,7 +497,7 @@ local function blocks(): { Block }
 			-- The Cartopia Raceway's arena (shared/Raceway) takes these blocks whole: no buildings.
 			-- Nor on the civic blocks, kept for the city's service buildings (and never parks).
 			local arena = Metro.inArenaBlock(i, j)
-			local civic = Metro.CIVIC[`{U[i]},{j}`] == true
+			local civic = Metro.CIVIC[`{U[i]},{j}`] == true or Metro.LANDMARKS[`{U[i]},{j}`] ~= nil
 			local park = not arena and not civic and (square or (high < 70 and hash(seed, 1) < 0.16))
 			local inset = { Metro.inset(i, j, 1), Metro.inset(i, j, 2), Metro.inset(i, j, 3), Metro.inset(i, j, 4) }
 			local b: Block = { i = i, j = j, u = cu, v = cv, park = park, square = square, arena = arena, lots = {}, district = districtOf(i, j, high), inset = inset }
@@ -561,7 +575,7 @@ local function blocks(): { Block }
 			end
 			-- Now and then, away from Old Town and Market Street, one lower lot is a multi-storey
 			-- car park (shared/Garage) instead of a building.
-			if #b.lots >= 2 and (b.district == "mixed" or b.district == "downtown") and hash(seed, 77) < 0.3 then
+			if #b.lots >= 2 and (b.district == "mixed" or b.district == "downtown" or b.district == "financial") and hash(seed, 77) < 0.3 then
 				for _, l in b.lots do
 					if Garage.fits(l.w, l.d) and l.h < 150 and #l.faces > 0 then
 						l.garage, l.lobby, l.h = true, false, Garage.HEIGHT
@@ -574,7 +588,7 @@ local function blocks(): { Block }
 	-- On the low streets every shop gets its own building over it (rowBuildings).
 	for _, b in out do
 		for _, l in b.lots do
-			if not l.garage and not l.lobby and l.h < ROW_UNDER and #l.faces > 0 and b.district ~= "downtown" then
+			if not l.garage and not l.lobby and l.h < ROW_UNDER and #l.faces > 0 and b.district ~= "downtown" and b.district ~= "financial" then
 				rowBuildings(l)
 			end
 		end
@@ -956,6 +970,15 @@ local PAVING: { [string]: Paving } = {
 		planter = PLANTER,
 		lip = LIP,
 	},
+	-- The Financial District: big warm-grey slabs to the doors, a dark slate strip by the kerb.
+	financial = {
+		kerb = { "#cfd2d4", "#d3d7da", "Concrete" },
+		strip = { "#4a4d52", "#6f7377", "Slate" },
+		paving = { "#d6d0c4", "#c9cbcc", "Pavement" },
+		inner = { "#cdc6b8", "#c2c4c5", "Pavement" },
+		planter = { "#3a3c40", "#55585c", "Slate" },
+		lip = { "#c9a45c", "#c9a45c", "Metal" },
+	},
 	-- Downtown: pale square concrete slabs to the doors and on the plazas, a red brick strip.
 	downtown = {
 		kerb = { "#cfd2d4", "#d3d7da", "Concrete" },
@@ -1121,8 +1144,10 @@ local function planter(out: { Piece }, u: number, v: number, f: { number }, turn
 end
 
 -- In front of a tower set back from its streets: a plaza (the block's cobbles), its edge on the
--- sidewalk marked by bollards (gaps to walk in by), planters with benches, a fountain on two sides.
+-- sidewalk marked by bollards (gaps to walk in by), planters with benches, a fountain on two sides
+-- (in the Financial District a bronze bull in place of one planter).
 local function plaza(out: { Piece }, l: Lot, winter: boolean, prop: any, ins: { number }, mid: { number })
+	local bull = false -- (one to a tower)
 	for fi, f in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do
 		local alongU = f[2] ~= 0
 		local LOTS = LOTS - ins[fi] -- (the race's boulevard: this side stands further back)
@@ -1164,6 +1189,10 @@ local function plaza(out: { Piece }, l: Lot, winter: boolean, prop: any, ins: { 
 			local u, v = at(a, r, true)
 			if k == 2 and back >= 34 and fi % 2 == 0 then
 				StreetKit.fountain(out, u, v, SINK + CURB, 11, winter)
+			elseif k == 1 and l.district == "financial" and back >= 28 and not bull then
+				bull = true
+				-- The Financial District's bronze bull, side on to the street.
+				StreetKit.bull(out, u, v, SINK + CURB, turn, winter)
 			else
 				planter(out, u, v, f, turn, winter, prop, l.seed * 7 + fi * 2 + k, PAVING[l.district or "mixed"] or PAVING.mixed)
 			end

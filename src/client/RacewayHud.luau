@@ -199,7 +199,7 @@ function RacewayHud.layout()
 	local y = top
 	local stackBottom = 0
 	local qy = top
-	for _, name in { "RatJoeBar", "SideQuestBanner", "SideQuestTracker" } do
+	for _, name in { "RatJoeBar", "SideQuestBanner", "SideQuestTracker", "ArenaScore" } do
 		local q = r:FindFirstChild(name) :: GuiObject?
 		if q and q:IsA("GuiObject") then
 			qy = clearTop(r, q, qy, blocks)
@@ -237,7 +237,16 @@ function RacewayHud.layout()
 	if flashHolder and flashHolder.Parent then
 		setTop(flashHolder, flashY)
 	end
-	r:SetAttribute("StackBottom", if stackBottom > 0 then stackBottom + GAP else nil)
+	-- (With no cards up, the toasts still start under the centre column and a new town's NEXT GOAL
+	-- hand: at a fixed 120 the first drive's "W A S D to drive" toast sat over the hand's tag.)
+	-- (Toasts run up to their list's full width: under a corner block they'd reach, e.g. the
+	-- top-right keys when they've dropped under the goal tracker on a narrower screen.)
+	local toastsTop = top
+	local toasts = r:FindFirstChild("Toasts")
+	if toasts and toasts:IsA("GuiObject") then
+		toastsTop = clearTop(r, toasts, top, blocks)
+	end
+	r:SetAttribute("StackBottom", math.max(toastsTop, if stackBottom > 0 then stackBottom + GAP else 0))
 end
 
 -- ---------- The lap timer ----------
@@ -453,6 +462,17 @@ end
 RacewayHud._updateGo = updateGo
 
 function RacewayHud.start()
+	-- Lay the stack out once the HUD is up, so StackBottom (where toasts start) follows the centre
+	-- column from the first toast on (layout watches the column from its first run).
+	task.spawn(function()
+		local pg = player:WaitForChild("PlayerGui")
+		local hud = pg:WaitForChild("Cartopia", 120)
+		local r = hud and hud:WaitForChild("Root", 60)
+		if r and r:WaitForChild("Center", 60) then
+			RacewayHud.layout()
+			r:GetAttributeChangedSignal("KeysY"):Connect(RacewayHud.layout)
+		end
+	end)
 	task.spawn(function()
 		local remotes = ReplicatedStorage:WaitForChild("Cartopia")
 		local r = remotes:WaitForChild("Raceway", 60) :: RemoteEvent?

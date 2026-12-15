@@ -47,20 +47,23 @@ export type Unit = { face: { number }, theta: number, front: { number }, w: numb
 --   downtown  the towers' streets: glass and stone; banks, hotels, galleries, sushi, gyms
 --   chinatown pagoda fronts (red lacquer, green tiled eaves, gold-on-red signs); dim sum halls,
 --             herbal shops, tea houses, noodle bars, bakeries
-Storefront.DISTRICTS = { "old", "market", "downtown", "chinatown" }
+--   financial black granite and bronze, lit tickers on the canopies; banks, brokers, jewellers
+Storefront.DISTRICTS = { "old", "market", "downtown", "chinatown", "financial" }
 local TRADES: { [string]: { string } } = {
 	old = { "books", "tea", "bistro", "florist", "boutique", "bagels", "vinyl", "deli" },
 	market = { "deli", "bagels", "juice", "florist", "burgers", "tea", "ramen" },
 	downtown = { "bank", "hotel", "gallery", "sushi", "gym", "optics", "pharmacy", "shoes" },
 	chinatown = { "dimsum", "dimsum", "dimsum", "herbal", "herbal", "tea", "ramen", "bagels", "florist", "games" },
+	financial = { "broker", "broker", "broker", "jeweler", "jeweler", "bank", "bank", "hotel", "sushi", "bistro", "shoes" },
 }
 -- How often a shop takes one of its part of town's trades (else any).
-local KEEN: { [string]: number } = { chinatown = 0.75 }
+local KEEN: { [string]: number } = { chinatown = 0.75, financial = 0.75 }
 local LEANS: { [string]: { string } } = {
 	old = { "brick", "brick", "timber", "timber", "stone", "cafe", "boutique" },
 	market = { "market", "market", "market", "diner", "cafe", "timber", "brick" },
 	downtown = { "modern", "modern", "modern", "stone", "stone", "boutique", "cafe", "neon" },
 	chinatown = { "pagoda", "pagoda", "pagoda", "pagoda", "neon", "cafe", "timber" },
+	financial = { "granite", "granite", "granite", "stone", "stone", "modern" },
 }
 
 Storefront.UNIT = 46 -- about this wide
@@ -281,7 +284,9 @@ end
 -- Which style: by the business (a bank looks like a bank), else by the shop's seed.
 --   pagoda    red lacquer columns, dark lattice glazing, a green glazed-tile eave with turned-up
 --             ends, gold letters on a red board, a tall sign down the front, lanterns by the door
-Storefront.STYLES = { "brick", "timber", "modern", "market", "diner", "stone", "cafe", "boutique", "neon", "pagoda" }
+--   granite   polished black granite piers with bronze fins, tall clear glass in bronze, gilded
+--             letters on black glass, a bronze canopy carrying a lit stock ticker
+Storefront.STYLES = { "brick", "timber", "modern", "market", "diner", "stone", "cafe", "boutique", "neon", "pagoda", "granite" }
 local LIKES: { [string]: { string } } = {
 	deli = { "market", "brick" },
 	ramen = { "cafe", "timber" },
@@ -305,6 +310,8 @@ local LIKES: { [string]: { string } } = {
 	gym = { "modern", "brick" },
 	lobby = { "stone", "modern" },
 	dimsum = { "pagoda" },
+	broker = { "granite", "modern" },
+	jeweler = { "granite", "stone" },
 	herbal = { "pagoda", "timber" },
 }
 function Storefront.style(kind: string, seed: number, district: string?): string
@@ -343,6 +350,17 @@ local CREAM = "#e8e0d2"
 -- Chinatown's pagoda fronts: lacquer reds, gold, glazed tiles ({ eave, ridge and edge }).
 local LACQUER = { "#a8231d", "#8e1b17", "#9e2a22", "#b52a20" }
 local GOLD = "#d4a53a"
+-- The Financial District's granite fronts: bronze, and the market's prices on their tickers.
+local BRONZE = "#9c7a42"
+local function quote(sym: string, ch: number): string
+	local up = ch >= 0
+	return `<font color="{if up then "#2ee88a" else "#ff5a5a"}">{sym} {if up then "+" else ""}{string.format("%.1f", ch)}%</font>`
+end
+Storefront.TICKER = table.concat({
+	quote("MRD", 2.4), quote("CRTP", 1.8), quote("HVLE", -0.6), quote("TURBO", 3.1), quote("RUSTY", 0.9),
+	quote("LUCKY", 7.7), quote("GEMS", 4.2), quote("DRFT", -1.2), quote("KART", 0.5), quote("RACE", 2.2),
+	quote("FARM", -0.3), quote("TIRE", 1.4),
+}, "     ") .. "     "
 local TILES = { { "#2f7d57", "#1f5e40" }, { "#2a6f6a", "#1d514e" }, { "#c9871f", "#9a6414" }, { "#3d7a3a", "#2a5a28" } }
 -- Bold sign colours (lightboxes): every business picks its own.
 local BRANDS = { "#e53935", "#1e88e5", "#43a047", "#8e24aa", "#fb8c00", "#00897b", "#d81b60", "#3949ab", "#f4511e", "#6d4c41", "#00acc1", "#c0ca33" }
@@ -371,6 +389,8 @@ local NAMES: { [string]: { string } } = {
 	gym = { "Iron House Gym", "Pulse Fitness", "Peak Gym", "Flex Factory", "Momentum Gym", "Core Club" },
 	dimsum = { "Golden Dragon Dim Sum", "Jade Garden", "Lucky Star Dim Sum", "Red Lantern Teahouse", "Phoenix Palace", "Lotus Dim Sum" },
 	herbal = { "Chen Herbal Shop", "Jade Root Herbs", "Golden Lotus Herbs", "Wong Apothecary", "Five Treasures Herbs", "Old Pine Herbs" },
+	broker = { "Meridian Capital", "Bullseye Brokers", "Summit Securities", "Golden Ledger", "Ironclad Investments", "Bluechip & Co" },
+	jeweler = { "Diamond Dome", "Carat Club", "Gilded Gem", "Sparkle & Stone", "The Ring Vault", "Goldleaf Jewels" },
 	lobby = { "One Meridian Plaza", "Harbor Tower", "Skyline Center", "Lexington Tower", "Atlas Building", "Crown Plaza Tower" },
 }
 -- With nth (Storefront.number) the shop's own name, never another's (shared/ShopNames).
@@ -400,7 +420,7 @@ local SHORT: { [string]: string } = {
 	deli = "DELI", ramen = "RAMEN", boutique = "SHOP", gallery = "ART", bagels = "BAKERY", sushi = "SUSHI",
 	juice = "JUICE", vinyl = "RECORDS", shoes = "SHOES", optics = "EYES", bistro = "CAFE", games = "GAMES",
 	florist = "FLOWERS", tea = "TEA", burgers = "EAT", books = "BOOKS", hotel = "HOTEL", bank = "BANK",
-	pharmacy = "PHARMACY", gym = "GYM", lobby = "LOBBY", dimsum = "DIM SUM", herbal = "HERBS",
+	pharmacy = "PHARMACY", gym = "GYM", lobby = "LOBBY", dimsum = "DIM SUM", herbal = "HERBS", broker = "STOCKS", jeweler = "JEWELS",
 }
 function Storefront.sign(kind: string, seed: number, style: string, nth: number?): Sign
 	local name = Storefront.name(kind, seed, nth)
@@ -431,6 +451,9 @@ function Storefront.sign(kind: string, seed: number, style: string, nth: number?
 	elseif style == "boutique" then
 		-- Gold script on the fascia and the glass, a brass hanging sign.
 		return { name = name, font = if r < 0.5 then "Kalam" else "Fondamento", tc = "#e9c25a", ts = "#2a1d05", pad = 0.08, glass = short, glassFont = "Garamond", blade = string.sub(name, 1, 1), bladeC = "#1d1d1d", bladeTc = "#d9b65a", bladeFont = "Garamond" }
+	elseif style == "granite" then
+		-- Gilded letters on black glass, lit; the canopy's ticker runs the market's prices.
+		return { name = string.upper(name), font = if r < 0.5 then "Bodoni" else "GothamBlack", plate = "#0e0f12", plateM = "Glass", tc = "#ecc96a", ts = "#2a1d05", glow = true, pad = 0.14, ticker = true }
 	elseif style == "pagoda" then
 		-- Gold letters on a red lacquer board (or red on gold), lit after dark, and the trade's word
 		-- down a tall red sign hung out over the sidewalk.
@@ -510,6 +533,10 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 		wall, wallM = pick(PASTEL, seed, 1), "Plaster"
 		frame, frameM = "#c9a24a", "Metal"
 		riser, pierW, pierOut, pierM, bars, transom = 1.2, 1.8, 0.8, "Plaster", 4.5, true
+	elseif style == "granite" then
+		wall, wallM = pick({ "#1c1d21", "#24262b", "#2b2622" }, seed, 1), "SmoothPlastic"
+		frame, frameM = BRONZE, "Metal"
+		riser, pierW, pierOut, pierM, bars, transom = 0.8, 2.6, 1, "SmoothPlastic", 0, true
 	elseif style == "pagoda" then
 		wall, wallM = pick(LACQUER, seed, 1), "SmoothPlastic"
 		frame, frameM = "#3b1f14", "Wood"
@@ -603,6 +630,8 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 		fasciaC, fasciaM = "#1b1b22", "Metal"
 	elseif style == "pagoda" then
 		fasciaC, fasciaM = wall, "SmoothPlastic"
+	elseif style == "granite" then
+		fasciaC, fasciaM = wall, "SmoothPlastic"
 	end
 	box("Fascia", 0, TOP, -fasciaOut / 2 + 0.4, inner, H - TOP, fasciaOut, fasciaC, fasciaM, { solid = true })
 	if style == "brick" or style == "timber" or style == "boutique" then
@@ -615,6 +644,14 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 	elseif style == "diner" then
 		box("Chrome", 0, TOP, -fasciaOut - 0.1, inner, 0.3, 0.3, "#dfe6ea", "Metal", { lod = "fine" })
 		box("Chrome", 0, H - 0.3, -fasciaOut - 0.1, inner, 0.3, 0.3, "#dfe6ea", "Metal", { lod = "fine" })
+	elseif style == "granite" then
+		-- Bronze fins up the piers, a bronze band along the fascia's head.
+		for _, sd in { -1, 1 } do
+			for _, e in { -0.7, 0.7 } do
+				box("Fin", sd * (W / 2 - pierW / 2) + e, 0, -pierOut - 0.05, 0.25, H, 0.3, BRONZE, "Metal", { lod = "fine" })
+			end
+		end
+		box("Band", 0, H - 0.5, -fasciaOut - 0.05, inner, 0.4, 0.35, BRONZE, "Metal", { lod = "fine" })
 	elseif style == "pagoda" then
 		-- Gold beads along the fascia's foot and head.
 		box("Bead", 0, TOP, -fasciaOut - 0.05, inner, 0.3, 0.4, GOLD, "Metal", { lod = "fine" })
@@ -718,6 +755,23 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 				box("ChairBack", a + c2 * 2.5, 1.6, -2.4, 0.15, 1.4, 1.1, "#263238", "Metal", { lod = "fine" })
 			end
 		end
+	elseif style == "granite" then
+		-- A bronze canopy on two tie rods, lights under it, its front a lit stock ticker that runs
+		-- the market's prices along the street (client/Tickers scrolls it).
+		local cw, deep = inner - 0.4, 4.2
+		box("Canopy", 0, TOP + 0.1, -fasciaOut - deep / 2, cw, 0.4, deep, BRONZE, "Metal")
+		box("TickerBack", 0, TOP - 0.5, -fasciaOut - deep + 0.15, cw, 1.4, 0.3, "#0b0d10", "SmoothPlastic")
+		put({ n = "Ticker", s = "Block", y = floor + TOP + 0.2, w = cw - 0.4, h = 1.1, d = 0.1, c = "#0b0d10", m = "SmoothPlastic", text = Storefront.TICKER, rich = true, ticker = true, font = "GothamBlack", tc = "#2ee88a", ts = "none", glow = true, lod = "fine" }, 0, -fasciaOut - deep - 0.05)
+		for _, sd in { -1, 1 } do
+			put({ n = "TieRod", s = "Block", y = floor + TOP + 2.2, w = 0.15, h = 0.15, d = deep + 0.6, rx = -0.55, c = BRONZE, m = "Metal", lod = "fine" }, sd * (cw / 2 - 1), -fasciaOut - deep / 2 + 0.1)
+		end
+		local nl = math.max(2, math.floor(cw / 6))
+		for k = 0, nl - 1 do
+			box("Downlight", -cw / 2 + (k + 0.5) * cw / nl, TOP - 0.05, -fasciaOut - deep / 2, 0.8, 0.15, 0.8, "#fff3d6", "Neon", { lod = "fine" })
+		end
+		-- The building's number on a bronze plate by the door.
+		local plate = box("Number", (DOOR / 2 + 1.2), 7.4, -0.25, 1.6, 0.9, 0.1, BRONZE, "Metal", { lod = "fine" })
+		plate.text, plate.font, plate.tc, plate.ts = tostring(10 + seed % 290), "Bodoni", "#1c1d21", "none"
 	elseif style == "pagoda" then
 		-- A glazed green tile eave over the fascia: a ridge along the wall, rows of round tiles down
 		-- the slope, a rounded edge, its ends turned up with gold tips.

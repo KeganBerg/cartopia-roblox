@@ -215,7 +215,24 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 				pad.PaddingRight = UDim.new(0, py)
 				pad.Parent = label
 			end
+			label.RichText = p.rich == true
 			label.Parent = gui
+			if p.ticker then
+				-- A stock ticker (client/Tickers): the words at their own size in a strip `span`
+				-- bands long, and a second copy after it, so they run round without a gap.
+				local plain = string.gsub(p.text, "<[^>]->", "")
+				local span = math.max(1.5, #plain * 0.62 * p.h / p.w)
+				gui.ClipsDescendants = true
+				label.Name = "TickA"
+				label.Size = UDim2.fromScale(span, 1)
+				label.TextXAlignment = Enum.TextXAlignment.Left
+				local copy = label:Clone()
+				copy.Name = "TickB"
+				copy.Position = UDim2.fromScale(span, 0)
+				copy.Parent = gui
+				part:SetAttribute("TickerSpan", span)
+				part:AddTag("Ticker")
+			end
 			gui.Parent = part
 		end
 	end
@@ -246,6 +263,10 @@ local function footing(part: BasePart, p: any, frame: CFrame)
 	part.CFrame = frame * CFrame.new(0, -FOOTING / 2, 0) * rest(p)
 end
 
+-- Phones and low graphics settings (client/Detail, looked at every update): far-off signs drawn
+-- without their lettering (a few pixels across on a phone, and each is a costly SurfaceGui).
+local plainFar = false
+
 local function build(f: Farm, lod: string, parent: Instance): Model
 	local m = Instance.new("Model")
 	m.Name = if lod == "near" then "Near" elseif lod == "fine" then "Fine" else "Mid"
@@ -267,6 +288,13 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 			if lod == "mid" then
 				-- Far off: no shadows, nothing to bump into but the main walls.
 				part.CastShadow = false
+				if plainFar then
+					for _, gui in part:GetChildren() do
+						if gui:IsA("SurfaceGui") and gui:FindFirstChildOfClass("TextLabel") then
+							gui:Destroy()
+						end
+					end
+				end
 				if f.footing then
 					footing(part, p, f.frame)
 				end
@@ -624,6 +652,7 @@ function Farmland.start()
 				lastEye = now
 				wait = 0.5
 				low = Detail.low()
+				plainFar = low
 				local flat = Vector3.new(moved.X, 0, moved.Z)
 				if flat.Magnitude > 400 then -- (a teleport, not driving)
 					flat = Vector3.zero

@@ -20,7 +20,7 @@ Prefs.hasFound = function(_player: Player, _id: string): boolean
 end
 
 -- The places that can be found (their Warp rows wait until then; shared/Places.FINDABLE).
-Prefs.FINDABLE = { meridian = true, chinatown = true, highvale = true, sewer = true, icecave = true }
+Prefs.FINDABLE = { meridian = true, chinatown = true, financial = true, highvale = true, sewer = true, icecave = true }
 local function cleanFound(raw: any): { string }
 	local out = {}
 	if type(raw) == "table" then

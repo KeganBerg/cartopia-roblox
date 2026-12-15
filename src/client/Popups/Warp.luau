@@ -56,6 +56,10 @@ end
 -- secret (the sewer, the ice cave): the server
 -- keeps the list (server/Prefs) in the FoundPlaces attribute. Other places are always open.
 local function found(id: string): boolean
+	-- (Meridian Arena opens with Meridian.)
+	if id == "arena" then
+		id = "meridian"
+	end
 	if id ~= "meridian" and id ~= "highvale" and id ~= "sewer" and id ~= "icecave" then
 		return true
 	end

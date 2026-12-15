@@ -63,8 +63,14 @@ require(script.Raceway).start()
 require(script.RacewayHud).start()
 -- Racing licence tests at the raceway: the test card, track marks and result (client/LicenceRun).
 require(script.LicenceRun).start()
+-- Meridian Arena downtown and the Town League's game of the day in it (client/Arena,
+-- client/ArenaGame: the players, the ball, the jumbotron, the score card).
+require(script.Arena).start()
+require(script.ArenaGame).start()
 -- The big title as you arrive somewhere new: Meridian City, Downtown Highvale, the Raceway (client/PlaceBanner).
 require(script.PlaceBanner).start()
+-- The Financial District's stock tickers run along their canopies (client/Tickers).
+require(script.Tickers).start()
 -- Side Quests out there: quest givers, markers, clues, banner and tracker (client/SideQuests).
 require(script.SideQuests).start()
 -- The secret sewer maze under Meridian's city square and Rat Joe's cistern (client/Sewer, client/RatJoe).
@@ -92,6 +98,8 @@ require(script.SkinMotion).start()
 -- Tap-to-explain bubbles and Settings' FPS counter, over every screen.
 require(script.TapTip).start()
 require(script.Fps).start()
+-- One frame-rate sample a minute to the server's analytics (client/FrameStats).
+require(script.FrameStats).start()
 require(script.Hud).start()
 -- The street race downtown: waiting card, countdown, checkpoint rings, timer and results (server/Trials).
 require(script.Trials).start()

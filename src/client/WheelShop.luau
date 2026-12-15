@@ -573,7 +573,9 @@ function WheelShop.build(level: number, art: Art?): Shop
 
 	-- Where the camera stands for this screen (the web's useFitCamera and view offset: on a wide
 	-- screen the wheel sits left of the dock, on a tall one high above it); and whether it's wide.
-	function shop.camera(vp: Vector2): (CFrame, boolean)
+	-- reserve: pixels the odds dock takes off the right (wide) or the bottom (tall). When the dock
+	-- would cover the tyre, the wheel steps back and over into the space that's left.
+	function shop.camera(vp: Vector2, reserve: number?): (CFrame, boolean)
 		-- (A phone on its side counts as wide too: the odds beside the wheel, not over half of it.)
 		local wide = vp.X > vp.Y * 1.25 and (vp.X >= 900 or vp.X > vp.Y * 1.6)
 		local aspect = vp.X / math.max(1, vp.Y)
@@ -582,10 +584,26 @@ function WheelShop.build(level: number, art: Art?): Shop
 		local dist = math.max(halfH / t, halfW / (t * aspect)) * S
 		local target = P(0, CY + 0.25, 0)
 		local dir = Vector3.new(0, 0.1, 1).Unit
+		-- three's setViewOffset slides the picture; sliding the camera the same way matches it at the wheel.
+		-- (In metres at the wheel, and the wheel's centre on screen in pixels.)
+		local k = vp.Y / 2 / (dist / S * t)
+		local slide = if wide then 0.32 * dist / S * t * aspect else 0.34 * dist / S * t
+		local RW = TYRE_OUT + 0.1
+		if reserve and reserve > 0 then
+			local span = if wide then vp.X else vp.Y
+			-- (The look point sits 0.25 above the wheel's middle.)
+			local at = span / 2 - slide * k + (if wide then 0 else 0.25 * k)
+			local free = span - reserve
+			if at + RW * k > free then
+				local k2 = math.min(k, free / (2 * RW + 0.2))
+				local at2 = math.min(at, free - (RW + 0.05) * k2)
+				dist *= k / k2
+				slide = (span / 2 - at2 + (if wide then 0 else 0.25 * k2)) / k2
+			end
+		end
 		local from = target + dir * dist
 		local look = CFrame.lookAt(from, target)
-		-- three's setViewOffset slides the picture; sliding the camera the same way matches it at the wheel.
-		local shift = if wide then look.RightVector * (0.32 * dist * t * aspect) else look.UpVector * -(0.34 * dist * t)
+		local shift = if wide then look.RightVector * (slide * S) else look.UpVector * -(slide * S)
 		return CFrame.lookAt(from + shift, target + shift), wide
 	end
 

@@ -29,6 +29,7 @@ local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Catalog = require(Models:WaitForChild("Catalog")) :: any
 local FacadeShape = require(Shared:WaitForChild("Facades")) :: any
 local Facades = require(script.Parent.Facades)
+local Detail = require(script.Parent.Detail)
 
 local Horizon = {}
 
@@ -409,6 +410,10 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 	local hasDay = day and day.image ~= 0
 	local hasGlow = glow and glow.image ~= 0
 	local panes: { Texture } = {}
+	-- Each window picture's face (its middle and outward normal): on phones and low graphics
+	-- settings a picture on a face turned away from the camera is taken off (it can't be seen: a
+	-- texture shows only from in front), about half the skyline's pictures at any moment.
+	local paneFaces: { { tex: Texture, part: BasePart, at: Vector3, n: Vector3, on: boolean } } = {}
 	local glows: { SurfaceGui } = {}
 	-- (Each lot's highest roof, by its seed, and the spires: where the red lights go.)
 	local roofs: { [any]: { cf: CFrame, size: Vector3, lift: number, seed: number } } = {}
@@ -459,10 +464,13 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 		-- The window picture, fitted to whole windows, and real windows up close (client/Facades).
 		for _, side in Facades.dress(p, if hasDay then day else nil, colour, r[9] or k) do
 			local face = side.face
+			local normal = cf:VectorToWorldSpace(Vector3.fromNormalId(face))
 			if side.texture then
 				table.insert(panes, side.texture)
+				local half = if face == Enum.NormalId.Left or face == Enum.NormalId.Right then size.X / 2 else size.Z / 2
+				table.insert(paneFaces, { tex = side.texture, part = p, at = cf.Position + normal * half, n = normal, on = true })
 			end
-			local facing = cf:VectorToWorldSpace(Vector3.fromNormalId(face)):Dot(toTown)
+			local facing = normal:Dot(toTown)
 			-- (Lit windows on the faces looking the town's way, on the taller towers only: each is
 			-- a SurfaceGui, drawn only after dark, tiled to the same windows.)
 			-- (The same picture client/Facades puts on faces near the camera, and the windows it
@@ -531,7 +539,24 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 	local camera = workspace.CurrentCamera
 	local shown = -1
 	local sized = -math.huge
+	local faced = -math.huge
+	local function face(eye: Vector3?)
+		for _, pf in paneFaces do
+			-- (A little past edge-on still counts as facing: no picture pops as a face turns.)
+			local want = eye == nil or pf.n:Dot(eye - pf.at) > -8
+			if want ~= pf.on then
+				pf.on = want
+				pf.tex.Parent = if want then pf.part else nil
+			end
+		end
+	end
 	return function(t: number)
+		-- (Phones: the pictures on faces turned away taken off, twice a second.)
+		if t - faced > 0.5 then
+			faced = t
+			local cam = workspace.CurrentCamera
+			face(if cam and Detail.low() then cam.CFrame.Position else nil)
+		end
 		-- A slow soft pulse (about 3 s), never a hard on and off.
 		local glow = math.clamp((math.sin(t * 2.1) + 0.35) * 1.6, 0, 1)
 		glow = glow * glow * (3 - 2 * glow)

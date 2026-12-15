@@ -660,6 +660,14 @@ do
 end
 -- What's ahead in each player's view streams in when they drive fast (server/Streaming).
 require(script.Streaming).start()
+-- Real frame rates from players, by device and place, into Roblox's analytics (server/FrameStats).
+do
+	local placeIds = {}
+	for _, p in (require(ReplicatedStorage.Shared:WaitForChild("Places")) :: any).LIST do
+		table.insert(placeIds, p.id)
+	end
+	require(script.FrameStats).start(remotes, placeIds)
+end
 
 -- The stunt park's top runs this week (server/Stunts; the park is shared/StuntPark, scored on the
 -- driver's client by client/StuntPark). Score only: no rewards.
@@ -736,6 +744,8 @@ GoldenKeys.start()
 Soccer.start(world, remotes)
 -- Hub props to use (server/HubProps): sit on benches, wish at the fountain, stall treats. No rewards.
 require(script.HubProps).start(world)
+-- Meridian Arena (server/Arena): free treats at its stands, courtside seats, the league table.
+require(script.Arena).start()
 local views: { [Player]: any } = {}
 local slots: { [number]: Player } = {}
 -- Towns of friends and crewmates who aren't in this server, shown read-only on spare plots
@@ -3737,7 +3747,9 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return nil, "no such place"
 			end
 			-- A city warps you only once you've found it by road (Prefs.watchFound).
-			if Prefs.FINDABLE[arg] and not Prefs.hasFound(player, arg) then
+			-- (Meridian Arena opens with Meridian.)
+			local gate = if arg == "arena" then "meridian" else arg
+			if Prefs.FINDABLE[gate] and not Prefs.hasFound(player, gate) then
 				return nil, "not found yet"
 			end
 			local t = os.clock()

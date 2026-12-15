@@ -22,7 +22,7 @@ return function(test)
 	end)
 
 	test("places: the Warp menu's spots are on the road, in the place, facing in", function()
-		for _, id in { "meridian", "highvale", "chinatown" } do
+		for _, id in { "meridian", "highvale", "chinatown", "financial" } do
 			local s = Places.spot(id)
 			assert(s, `no spot for {id}`)
 			assert(math.abs(s.dx * s.dx + s.dz * s.dz - 1) < 1e-3, "a unit way")
