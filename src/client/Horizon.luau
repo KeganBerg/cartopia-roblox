@@ -436,14 +436,19 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 		if size.Y < CITY_WINDOWS_FROM then
 			continue
 		end
+		-- (A low street's core behind its shops' own buildings, shared/Metro rowBuildings: windows,
+		-- but no cornice: it would stick out through those buildings.)
+		local plain = r[10] == true
 		-- A cornice: a slightly wider, darker slab round the roof's edge.
-		local h, s, v = colour:ToHSV()
-		local cap = part(folder, Vector3.new(size.X + 6, 8, size.Z + 6), Color3.fromHSV(h, s, v * 0.78))
-		cap.Name = "Cornice"
-		-- (Its foot in the band over the top floor's windows, so it never cuts them.)
 		local _, cv = FacadeShape.fit(size.Y)
 		local lift = size.Y / 2 + 4 - (1 - FacadeShape.TOP) * cv * 0.8
-		cap.CFrame = cf * CFrame.new(0, lift, 0)
+		if not plain then
+			local h, s, v = colour:ToHSV()
+			local cap = part(folder, Vector3.new(size.X + 6, 8, size.Z + 6), Color3.fromHSV(h, s, v * 0.78))
+			cap.Name = "Cornice"
+			-- (Its foot in the band over the top floor's windows, so it never cuts them.)
+			cap.CFrame = cf * CFrame.new(0, lift, 0)
+		end
 		local key = r[9] or k
 		local best = roofs[key]
 		if not best or cf.Y + size.Y / 2 > best.cf.Y + best.size.Y / 2 then

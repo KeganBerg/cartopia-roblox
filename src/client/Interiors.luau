@@ -68,25 +68,43 @@ local function make(p: any, frame: CFrame): BasePart
 		part.Transparency = p.t
 	end
 	if p.text then
-		local gui = Instance.new("SurfaceGui")
-		gui.Face = Enum.NormalId.Front
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		gui.PixelsPerStud = 24
-		local label = Instance.new("TextLabel")
-		label.BackgroundTransparency = 1
-		label.Size = UDim2.fromScale(1, 1)
-		label.Text = p.text
-		label.TextScaled = true
-		label.TextColor3 = if p.tc then Color3.fromHex(p.tc) else Color3.new(1, 1, 1)
-		label.FontFace = Font.fromEnum(Enum.Font.LuckiestGuy)
-		if not p.tc then
-			local stroke = Instance.new("UIStroke")
-			stroke.Thickness = 3
-			stroke.Color = Color3.fromHex("#0d1b2a")
-			stroke.Parent = label
+		-- (A shop's name board takes its sign's font, shared/Storefront.sign, and shows on both faces.)
+		local font = Font.fromEnum(Enum.Font.LuckiestGuy)
+		if p.font then
+			local ok, f = pcall(function()
+				return Font.fromEnum((Enum.Font :: any)[p.font])
+			end)
+			if ok and f then
+				font = f
+			end
 		end
-		label.Parent = gui
-		gui.Parent = part
+		for _, face in (if p.both then { Enum.NormalId.Front, Enum.NormalId.Back } else { Enum.NormalId.Front }) do
+			local gui = Instance.new("SurfaceGui")
+			gui.Face = face
+			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			gui.PixelsPerStud = 24
+			local label = Instance.new("TextLabel")
+			label.BackgroundTransparency = 1
+			label.Size = UDim2.fromScale(1, 1)
+			label.Text = p.text
+			label.TextScaled = true
+			label.TextColor3 = if p.tc then Color3.fromHex(p.tc) else Color3.new(1, 1, 1)
+			label.FontFace = font
+			if p.both then
+				local pad = Instance.new("UIPadding")
+				pad.PaddingTop, pad.PaddingBottom = UDim.new(0.14, 0), UDim.new(0.14, 0)
+				pad.PaddingLeft, pad.PaddingRight = UDim.new(0.04, 0), UDim.new(0.04, 0)
+				pad.Parent = label
+			end
+			if not p.tc then
+				local stroke = Instance.new("UIStroke")
+				stroke.Thickness = 3
+				stroke.Color = Color3.fromHex("#0d1b2a")
+				stroke.Parent = label
+			end
+			label.Parent = gui
+			gui.Parent = part
+		end
 	end
 	if p.light then
 		-- The room's light shines down from its ceiling. (A PointLight here shone up through the
@@ -254,7 +272,7 @@ function InteriorsClient.start()
 				m.Name = s.unit.kind
 				-- (Which shop: a lobby's lifts find their tower by it, client/Lifts.)
 				m:SetAttribute("Seed", s.unit.seed)
-				local pieces, spots = Interiors.unit(s.unit.kind, s.unit.w, s.unit.seed)
+				local pieces, spots = Interiors.unit(s.unit.kind, s.unit.w, s.unit.seed, s.unit.sign)
 				for _, piece in pieces do
 					make(piece, s.frame).Parent = m
 				end

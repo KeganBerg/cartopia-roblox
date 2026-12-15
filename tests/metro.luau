@@ -74,7 +74,9 @@ return function(test)
 				worst = math.max(worst, n)
 			end
 		end
-		assert(worst < 2600, `{worst} detail parts round one crossing`)
+		-- (2,800 since every low-street shop got its own building, 2026-12-15: those replaced the
+		-- skyline's low blocks, so a street spot holds ~500 fewer parts in all on a phone.)
+		assert(worst < 2800, `{worst} detail parts round one crossing`)
 		for _, s in spots do
 			assert(s.yaw == Metro.YAW, "spot turned the city's way")
 			for _, p in s.pieces do
