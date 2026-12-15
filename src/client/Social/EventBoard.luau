@@ -77,7 +77,8 @@ function EventBoard.draw(list: Instance, kit: any, period: string, order: number
 			local mine = r.id == me.UserId
 			local place = if r.outside then "100+" else (MEDALS[i] or `#{i}`)
 			local buttons = {}
-			if r.here then
+			-- In this server: drive over. Away: their town from above (server/AwayTowns).
+			if r.here or (not mine and (r.id or 0) > 0) then
 				table.insert(buttons, { text = "🏠 Visit", kind = "garage", width = 92, onClick = function()
 					kit.visit(r.id)
 				end })

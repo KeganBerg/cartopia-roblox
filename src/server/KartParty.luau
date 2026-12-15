@@ -17,6 +17,10 @@
 
 local KartParty = {}
 KartParty.__index = KartParty
+local Licence = (if (getfenv(1) :: any).game
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Licence"))
+	else (require :: any)("../shared/Licence")) :: any
+
 
 KartParty.MAX = 6 -- players in a party (game/kart.ts FIELD)
 KartParty.START_WAIT = 8 -- seconds after the deal before the lights go regardless
@@ -170,7 +174,7 @@ function KartParty._car(self: KartParty, userId: number): (any?, number)
 	end
 	local car, pi = nil, 0
 	self.towns:_with(userId, function(s: any)
-		car = raceCar.raceCarOf(s.cars, s.raceCar)
+		car = Licence.raceCarOf(data, raceCar, s.cars, s.raceCar, s.level)
 		if car then
 			pi = data.performance(data.carDef(car.model), car.upgrades, car.mods)
 		end

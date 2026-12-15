@@ -508,6 +508,10 @@ function Tutorial.start(ctx: any)
 		end
 	end
 
+	local function picking(): boolean
+		return Players.LocalPlayer:GetAttribute("NeedsPlot") == true
+	end
+
 	function Tutorial.refresh()
 		local s = store.useGame.getState()
 		if s.level == nil then
@@ -515,8 +519,9 @@ function Tutorial.start(ctx: any)
 		end
 		-- The card: hidden behind menus (they carry their own pointers) and on visits.
 		local st = Rules.step(s)
-		-- (Also hidden under the first welcome splash, Popups/FirstWelcome.)
-		local hidden = st == nil or ctx.panel() ~= nil or raceScreen() ~= nil or s.visiting or Kit.showing() == "firstWelcome"
+		-- (Also hidden under the first welcome splash, Popups/FirstWelcome, and while they're still
+		-- picking a plot: the town isn't built yet, and the card sat over Pick Your Spot.)
+		local hidden = st == nil or picking() or ctx.panel() ~= nil or raceScreen() ~= nil or s.visiting or Kit.showing() == "firstWelcome"
 		if st == nil or not st.pick then
 			paint, rim = nil, nil
 		end
@@ -538,7 +543,7 @@ function Tutorial.start(ctx: any)
 	local function frame()
 		local s = store.useGame.getState()
 		local layer = layerNow()
-		if s.level == nil or (s.tutorial or 99) >= 99 or s.visiting or not layer then
+		if s.level == nil or (s.tutorial or 99) >= 99 or s.visiting or not layer or picking() then
 			Guide.point(nil)
 			ring.Visible, hand.Visible = false, false
 			for _, p in panes do

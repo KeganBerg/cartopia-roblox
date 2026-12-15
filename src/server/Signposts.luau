@@ -103,15 +103,18 @@ function Signposts.face(panel: BasePart, rows: { any }, w: number, h: number): S
 	local arrowBox = math.floor(rowH * 0.78)
 	local inner = W - inset * 2
 	-- One column for the pictures and names: past the left arrows' room when any row turns left.
-	local anyLeft = false
+	-- (And the names run on to the right edge when no row's arrow is on the right.)
+	local anyLeft, anyRight = false, false
 	for _, r in rows do
 		if r.arrow < 0 then
 			anyLeft = true
+		else
+			anyRight = true
 		end
 	end
 	local x0 = padX + (if anyLeft then arrowBox + 16 else 0)
 	local textX = x0 + tile + 18
-	local textW = inner - padX - arrowBox - 16 - textX
+	local textW = inner - padX - (if anyRight then arrowBox + 16 else 0) - textX
 	-- One size for every name on the sign: as big as the row allows, smaller only when the longest
 	-- name needs it (Builder Sans ExtraBold runs about 0.55 of its size a letter).
 	local size = math.floor(rowH * 0.5)
@@ -202,6 +205,35 @@ function Signposts.build(parent: Instance, s: any, i: number): Model
 	return m
 end
 
+-- One crossroads sign (shared/Signposts.grid): a post just past the kerb on a footing, the panel
+-- beside it reaching out over the verge, its back galvanised. Five parts.
+function Signposts.buildSmall(parent: Instance, s: any, i: number, top: number): Model
+	local m = Instance.new("Model")
+	m.Name = `Crossroads{i}`
+	local px, pz, mx, mz = S.smallFrame(s)
+	local W = S.SMALL_WIDTH
+	local H = S.ROW + 2.4
+	local bottom = top + S.SMALL_LOW
+	local face = Vector3.new(-s.dx, 0, -s.dz)
+	local mid = Vector3.new(mx, bottom + H / 2, mz)
+	local panelCf = CFrame.lookAt(mid, mid + face)
+	local base = Vector3.new(px, top, pz)
+	part(m, "Footing", Vector3.new(2.6, 1.2, 2.6), CFrame.lookAt(base + Vector3.new(0, -0.3, 0), base + Vector3.new(0, -0.3, 0) + face), CONCRETE, Enum.Material.Concrete)
+	local postTop = bottom + H + 0.8
+	local post = pipe(m, "Post", base + Vector3.new(0, -20, 0), Vector3.new(px, postTop, pz), 1.1, STEEL)
+	post.CanCollide = true
+	part(m, "Cap", Vector3.new(0.4, 1.4, 1.4), CFrame.new(px, postTop + 0.15, pz) * CFrame.Angles(0, 0, math.pi / 2), STEEL_DARK, Enum.Material.Metal, Enum.PartType.Cylinder)
+	part(m, "Back", Vector3.new(W - 3, H - 3, 0.3), panelCf * CFrame.new(0, 0, 0.25), STEEL_DARK, Enum.Material.Metal)
+	local panel = part(m, "Panel", Vector3.new(W, H, 0.2), panelCf, GREEN_BOTTOM)
+	panel.Transparency = 1
+	panel.CastShadow = false
+	local gui = Signposts.face(panel, s.rows, W, H)
+	gui.MaxDistance = 400
+	m.PrimaryPart = post
+	m.Parent = parent
+	return m
+end
+
 function Signposts.start(world: Instance): Folder
 	local folder = Instance.new("Folder")
 	folder.Name = "Signposts"
@@ -209,6 +241,15 @@ function Signposts.start(world: Instance): Folder
 		local ok, err = pcall(Signposts.build, folder, s, i)
 		if not ok then
 			warn(`[Cartopia] signpost {i}: {err}`)
+		end
+	end
+	-- The crossroads signs between the towns, on the grid's road top.
+	local top = world:GetAttribute("RoadTop")
+	local y = if type(top) == "number" then top else -0.5
+	for i, s in S.grid() do
+		local ok, err = pcall(Signposts.buildSmall, folder, s, i, y)
+		if not ok then
+			warn(`[Cartopia] crossroads sign {i}: {err}`)
 		end
 	end
 	folder.Parent = world

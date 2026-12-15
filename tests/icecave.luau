@@ -33,8 +33,16 @@ return function(test)
 			local g = Landscape.sample(p.x, p.z).h
 			assert(p.y + math.min(r, 20) < g - 14, `{p.n} at {p.x},{p.y},{p.z} pokes up into the ground ({g})`)
 		end
-		assert(n > 800 and n < 3000, `{n} pieces`)
-		assert(#Cave.entrance() < 400, `{#Cave.entrance()} entrance pieces`)
+		assert(n > 800 and n < 4200, `{n} pieces`)
+		-- What a phone builds (no fine detail) stays lighter.
+		local coarse = 0
+		for _, p in Cave.pieces() do
+			if not p.fine then
+				coarse += 1
+			end
+		end
+		assert(coarse < 2800, `{coarse} pieces on a phone`)
+		assert(#Cave.entrance() < 500, `{#Cave.entrance()} entrance pieces`)
 		-- Where you arrive, the crystals, pedestals and chest are all in the cave.
 		for _, s in { Cave.ARRIVE, Cave.EXIT, Cave.CHEST, Cave.CAR } do
 			assert(Cave.inside(s.x, s.y, s.z))
@@ -115,7 +123,8 @@ return function(test)
 			if i > 1 then
 				local a = hops[i - 1]
 				local gap = math.sqrt((h.x - a.x) ^ 2 + (h.z - a.z) ^ 2) - reach(a) - reach(h)
-				assert(gap > 1 and gap < 8, `gap {i - 1} to {i}: {gap}`)
+				-- (tests/icecaverun checks each jump against the avatar's own.)
+				assert(gap < 8, `gap {i - 1} to {i}: {gap}`)
 				assert(h.y - a.y <= 1.6, `step {i} too high`)
 			end
 		end

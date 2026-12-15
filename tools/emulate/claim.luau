@@ -133,3 +133,30 @@ local nodes = Gui.dump(map, W, H)
 fs.writeFile("build/claim.json", serde.encode("json", { parts = {} }))
 fs.writeFile("build/claim-gui.json", serde.encode("json", { nodes = nodes, bubbles = {} }))
 print("ok")
+
+-- A brand new town waits behind the picker at tutorial step 0: the tutorial's card (and any
+-- queued pop-up) must not show over Pick Your Spot, only once the town is built.
+do
+	local store = emu.require(RS.Shared.Game.store)
+	store.useGame.setState({ tutorial = 0, level = 1, coins = 2500, townName = "My Town" })
+	local root = hud:FindFirstChild("Root") or hud
+	local ctx = { gui = root, panel = function() return nil end }
+	local Tut = emu.require(client.Popups.Tutorial)
+	local thread = coroutine.create(function()
+		local ok, err = pcall(Tut.start, ctx)
+		if not ok then
+			print(`(tutorial start: {err})`)
+		end
+	end)
+	coroutine.resume(thread)
+	Emu.resumeWaits()
+	Tut.refresh()
+	local over = root:FindFirstChild("Tutorial")
+	print(`tutorial card while picking: {if over then "SHOWN" else "hidden"}`)
+	assert(not over, "the tutorial's card shows over the plot picker")
+	player:SetAttribute("NeedsPlot", false)
+	Tut.refresh()
+	local after = root:FindFirstChild("Tutorial")
+	print(`tutorial card once the town is built: {if after then "shown" else "HIDDEN"}`)
+	assert(after, "the tutorial's card should show once the plot is picked")
+end

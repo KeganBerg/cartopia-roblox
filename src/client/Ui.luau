@@ -862,7 +862,7 @@ function Ui.panel(gui: Instance, title: string, opts: { [string]: any }): (TextB
 	local shadow, sheet = Ui.shadowed({
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.5, 4),
-		Size = UDim2.new(1, -40, 1, -40),
+		Size = UDim2.new(1, -200, 1, -40),
 		Parent = overlay,
 	}, { radius = 24, stroke = 4, drop = 8, soft = 10, dark = 0.4, color = Ui.WHITE, baseColor = Color3.fromHex("#2b5cb5"), class = "TextButton" })
 	-- A soft light from the top, as the plot picker's card.
@@ -872,11 +872,14 @@ function Ui.panel(gui: Instance, title: string, opts: { [string]: any }): (TextB
 	sheet:SetAttribute("SinkTaps", true)
 	shadow:SetAttribute("MotionSheet", true)
 	Ui.new("UISizeConstraint", { MaxSize = Vector2.new(w, h), Parent = shadow })
-	-- Keep the sheet clear of Roblox's own buttons in the top bar.
+	-- Keep the sheet clear of Roblox's own buttons in the top bar, and of the HUD's side columns
+	-- (Robux STORE on the left, the button column and RACE on the right, ~94 of the HUD's units
+	-- each): on a small phone a wide menu ran over them. (Hud hides the counters, bottom buttons
+	-- and top keys a menu still covers.)
 	local function clearTopbar()
 		local _, top = Ui.topbarInset()
 		shadow.Position = UDim2.new(0.5, 0, 0.5, 4 + top / 2)
-		shadow.Size = UDim2.new(1, -40, 1, -40 - top)
+		shadow.Size = UDim2.new(1, -200, 1, -40 - top)
 	end
 	clearTopbar()
 	pcall(function()

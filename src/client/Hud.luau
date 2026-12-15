@@ -134,6 +134,14 @@ function Hud.start()
 	Motion.bindAll(gui)
 	local root = Ui.new("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromOffset(REF_W, REF_H), Parent = gui })
 	local scale = Ui.new("UIScale", { Scale = 1, Parent = root })
+	-- Before they've picked a plot (Popups/Claim, drawn under the HUD) the picker is the only
+	-- thing on screen: no counters, keys, goal cards or event pills over Pick Your Spot. All of
+	-- it comes back the moment their town is built.
+	local function showForPlot()
+		root.Visible = Players.LocalPlayer:GetAttribute("NeedsPlot") ~= true
+	end
+	Players.LocalPlayer:GetAttributeChangedSignal("NeedsPlot"):Connect(showForPlot)
+	showForPlot()
 	local left = Ui.new("Frame", { Name = "Left", Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(250, 120), BackgroundTransparency = 1, Parent = root })
 	local function fit()
 		-- The screen the GUI is drawn on, which can be smaller than the camera's view (safe
@@ -214,6 +222,8 @@ function Hud.start()
 	-- place swaps them at once.
 	local open: Instance? = nil
 	local current: string? = nil -- its name (the web's s.panel), for the tutorial
+	-- (Set further down: HUD groups under an open menu's sheet step aside.)
+	local coverHud: () -> () = function() end
 	local function close(instant: boolean?)
 		current = nil
 		if open then
@@ -221,6 +231,7 @@ function Hud.start()
 			open = nil
 			Motion.panelOut(o, instant)
 		end
+		coverHud()
 	end
 
 	local openPanel: (string, any?) -> ()
@@ -461,7 +472,7 @@ function Hud.start()
 	fuelButton:SetAttribute("Tut", "fuel")
 	local fuelSub = Ui.text({ Name = "FuelSub", Text = "", TextSize = 13, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 28), Size = UDim2.fromOffset(260, 16), TextXAlignment = Enum.TextXAlignment.Right, Shadow = 2, Parent = right })
 	TapTip.mark(fuelSub, "Fuel refill rate: faster at levels 15, 30, 50 and 75")
-	local rightRow = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 48), Size = UDim2.fromOffset(360, Ui.HUD_TILE + 8), BackgroundTransparency = 1, Parent = right }, {
+	local rightRow = Ui.new("Frame", { Name = "Keys", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 48), Size = UDim2.fromOffset(360, Ui.HUD_TILE + 8), BackgroundTransparency = 1, Parent = right }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	-- Trophies first (far left), as tall as the keys beside it and on their centre line (Ui.hudTile).
@@ -542,6 +553,10 @@ function Hud.start()
 	end)
 	local editButton = iconButton(5, "edit", "cone", "EDIT", function()
 		close()
+		-- Over someone else's town (a visit from above): home first, EDIT is for your own.
+		if ctx.leaveVisit then
+			ctx.leaveVisit()
+		end
 		TownCamera.setWalking(false)
 		TownCamera.setFree(false)
 		-- During the tutorial edit mode opens on Move (roads and the rest come after), as the web.
@@ -619,6 +634,10 @@ function Hud.start()
 		walkFace:SetAttribute("Tip", if on then "My Town" else "Drive")
 		-- The server puts them in their car, or takes them out and back home.
 		-- (A walk on foot from the Warp menu stays on foot.)
+		-- (Back to the view over a town visited from above, Popups/Visit, stays there.)
+		if not on and TownCamera.focus() then
+			return
+		end
 		if not on or (Players.LocalPlayer:GetAttribute("Driving") ~= true and not TownCamera.isFootWalk()) then
 			-- Driving: the car the garage shows (the one you picked or last drove, else your race car).
 			task.spawn(Remote.social, if on then "drive" else "home", if on then GetIn.driveUid() else nil, true)
@@ -835,9 +854,12 @@ function Hud.start()
 			toast("That screen is coming to Roblox soon")
 		end
 		Motion.swapping = false
+		coverHud()
 	end
 
 	-- ── Refresh ───────────────────────────────────────────────────────────────────────────────
+	-- HUD groups an open menu's sheet reaches over, hidden until it closes (coverHud below).
+	local underMenu: { [GuiObject]: boolean } = {}
 	local lastXp, lastLevel = -1, -1
 	local lastCollectState = ""
 	local function refresh()
@@ -890,8 +912,8 @@ function Hud.start()
 		end
 		;(gems.Parent :: any).Parent.Visible = on("gems")
 		;(parts.Parent :: any).Parent.Visible = on("parts")
-		fuelButton.Visible = on("fuel")
-		fuelSub.Visible = on("fuel")
+		fuelButton.Visible = on("fuel") and not underMenu[fuelButton]
+		fuelSub.Visible = on("fuel") and not underMenu[fuelSub]
 		carsShadow.Visible = not visiting and on("cars")
 		trophySlot.Visible = on("trophies")
 		shopButton.Visible = on("shop")
@@ -945,7 +967,7 @@ function Hud.start()
 		end
 		duelsSeen = challenges
 		-- Pops the mail open once, when nothing else is on screen and the tutorial is done.
-		if waiting > 0 and not mailShown and not open and not visiting and not inTutorial and not Placement.active() and os.clock() - startedAt > 20 then
+		if waiting > 0 and not mailShown and not open and not visiting and not inTutorial and not Placement.active() and Players.LocalPlayer:GetAttribute("NeedsPlot") ~= true and os.clock() - startedAt > 20 then
 			mailShown = true
 			openPanel("gifts")
 		end
@@ -979,7 +1001,8 @@ function Hud.start()
 		local editing = Placement.active()
 		-- Before they've picked a plot (Popups/Claim) there's no town to play yet.
 		local picking = Players.LocalPlayer:GetAttribute("NeedsPlot") == true
-		bar.Visible = not editing and not visiting and not picking
+		root.Visible = not picking
+		bar.Visible = not editing and not visiting and not picking and not underMenu[bar]
 		race.Visible = not editing and not visiting and not picking and on("race")
 		dock.Visible = not editing and not visiting and not picking and on("gems")
 		walk.Visible = not editing and not picking and on("views")
@@ -994,6 +1017,112 @@ function Hud.start()
 		shotDock.Visible = cam.Visible and TownCamera.isFree() and not inTutorial
 		socialButton.Visible = on("social")
 		chatButton.Visible = on("social") and Players.LocalPlayer:GetAttribute("CanChat") == true
+	end
+
+	-- ── Menus over the HUD ─────────────────────────────────────────────────────────────────────
+	-- On a phone a menu's sheet reaches over the level dial, the counters, the bottom buttons and the top-right
+	-- keys, and their edges peeked out round it (Kegan: no overlapping containers, ever). While a
+	-- menu is open, each of these groups that its sheet touches steps aside, whole (half a row of
+	-- keys looks broken), and comes back when it closes. Groups clear of the sheet stay, and a tap
+	-- on one still goes straight to it (Ui.keyUnder skips hidden keys).
+	-- Where the open menu's sheet comes to rest (not where its pop-in has it this frame), on screen.
+	local function sheetBox(): (Vector2?, Vector2?)
+		if not (open and open.Parent) then
+			return nil, nil
+		end
+		-- (The sheet is the menu's own, in its pop-in holder while it moves, or one level down in
+		-- a menu that swaps panels in a holder of its own, as Rusty's Rescue.)
+		local function find(o: Instance, depth: number): GuiObject?
+			for _, c in o:GetChildren() do
+				if c:GetAttribute("MotionSheet") then
+					return c :: GuiObject
+				end
+			end
+			if depth > 0 then
+				for _, c in o:GetChildren() do
+					if c:IsA("GuiObject") then
+						local found = find(c, depth - 1)
+						if found then
+							return found
+						end
+					end
+				end
+			end
+			return nil
+		end
+		local sheet = find(open, 2)
+		if not sheet then
+			return nil, nil
+		end
+		-- (The backdrop it sits in is the whole of Root, in the HUD's units.)
+		local W, H = root.Size.X.Offset, root.Size.Y.Offset
+		local w = W * sheet.Size.X.Scale + sheet.Size.X.Offset
+		local h = H * sheet.Size.Y.Scale + sheet.Size.Y.Offset
+		local limit = sheet:FindFirstChildOfClass("UISizeConstraint")
+		if limit then
+			w = math.clamp(w, limit.MinSize.X, limit.MaxSize.X)
+			h = math.clamp(h, limit.MinSize.Y, limit.MaxSize.Y)
+		end
+		local x = W * sheet.Position.X.Scale + sheet.Position.X.Offset - w * sheet.AnchorPoint.X
+		local y = H * sheet.Position.Y.Scale + sheet.Position.Y.Offset - h * sheet.AnchorPoint.Y
+		-- A little round it for its outline and drop shadow.
+		local s = scale.Scale
+		return root.AbsolutePosition + Vector2.new(x - 8, y - 8) * s, Vector2.new(w + 16, h + 18) * s
+	end
+	local function touches(g: GuiObject, at: Vector2, size: Vector2): boolean
+		local pieces: { GuiObject } = {}
+		for _, c in g:GetChildren() do
+			if c:IsA("GuiObject") and c.Visible then
+				table.insert(pieces, c)
+			end
+		end
+		if #pieces == 0 then
+			pieces = { g }
+		end
+		for _, c in pieces do
+			local p, z = c.AbsolutePosition, c.AbsoluteSize
+			if z.X > 0 and z.Y > 0 and p.X < at.X + size.X and p.X + z.X > at.X and p.Y < at.Y + size.Y and p.Y + z.Y > at.Y then
+				return true
+			end
+		end
+		return false
+	end
+	-- (Bar and fuel are shown by refresh's own rules, which keep them hidden while underMenu.)
+	local ruled: { [GuiObject]: boolean } = { [bar] = true, [fuelButton] = true, [fuelSub] = true }
+	local coverKey = ""
+	coverHud = function()
+		local at, size = sheetBox()
+		local key = if at and size then `{math.round(at.X)},{math.round(at.Y)},{math.round(size.X)},{math.round(size.Y)}` else ""
+		if key == coverKey then
+			return
+		end
+		coverKey = key
+		-- Everything back first (another menu, or none), then hide what this one touches.
+		local back = false
+		for g in underMenu do
+			underMenu[g] = nil
+			back = true
+			if not ruled[g] and g.Parent then
+				g.Visible = true
+			end
+		end
+		if back then
+			refresh()
+		end
+		if not (at and size) then
+			return
+		end
+		local groups: { GuiObject } = { speedo, pills, bar, rightRow, fuelButton, fuelSub }
+		local eventPill = left:FindFirstChild("HubEventPill")
+		if eventPill and eventPill:IsA("GuiObject") then
+			table.insert(groups, eventPill)
+		end
+		for _, g in groups do
+			if g.Visible and touches(g, at, size) then
+				underMenu[g] = true
+				g.Visible = false
+			end
+		end
 	end
 
 	Remote.changed:Connect(function(snap)
@@ -1018,6 +1147,8 @@ function Hud.start()
 		while true do
 			task.wait(0.5)
 			refresh()
+			-- (A menu that closed some other way, or moved for the top bar.)
+			coverHud()
 		end
 	end)
 	if Remote.last then

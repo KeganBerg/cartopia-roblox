@@ -40,10 +40,13 @@ local LANDSCAPE = "horizon:landscape"
 -- a far copy alone, before or without its real tree, stood out as a crude cone pair.
 local LANDTREES = "horizon:landtrees"
 
--- Every mesh the far land needs, by key.
-local function meshKeys(): { string }
+-- Every mesh the far land needs, by key (of names: LAND and LANDSCAPE by default). The far trees
+-- (LANDTREES) aren't waited for: on 2026-12-14 most of their meshes failed to upload, the wait
+-- never ended and servers drew no far land or skyline at all (Kegan: "What happened to the
+-- horizon"). They're drawn only once all of theirs are here (haveAll).
+local function meshKeys(names: { string }?): { string }
 	local keys, seen = {}, {}
-	for _, name in { LAND, LANDSCAPE, LANDTREES } do
+	for _, name in names or { LAND, LANDSCAPE } do
 		for _, p in Scenery.MODELS[name] or {} do
 			local key = p[13]
 			if p[1] == "m" and type(key) == "string" and not seen[key] then
@@ -53,6 +56,20 @@ local function meshKeys(): { string }
 		end
 	end
 	return keys
+end
+
+-- Whether the server has shared every mesh of model name (no box stand-ins).
+local function haveAll(name: string): boolean
+	local library = ReplicatedStorage:FindFirstChild("MeshLibrary")
+	if not library then
+		return false
+	end
+	for _, key in meshKeys({ name }) do
+		if not library:FindFirstChild(key) then
+			return false
+		end
+	end
+	return true
 end
 
 -- Waits (up to timeout seconds) until the server has shared every mesh of the far land, and says
@@ -199,7 +216,7 @@ function Horizon.draw(origin: Vector3, parent: Instance, reach: number?, noLands
 		end
 		landscape:Destroy()
 		-- (Kept together under FarTrees, which Horizon.farTrees shows only away from the camera.)
-		local trees = if Scenery.MODELS[LANDTREES] then Builder.build(LANDTREES) else nil
+		local trees = if Scenery.MODELS[LANDTREES] and haveAll(LANDTREES) then Builder.build(LANDTREES) else nil
 		if trees then
 			trees.Name = "FarTrees"
 			for _, d in trees:GetDescendants() do
@@ -355,8 +372,7 @@ end
 
 -- ---- The far city -----------------------------------------------------------------------------
 -- Horizon.tsx City: towers tallest in the middle, stepping back in tiers, low blocks round their
--- feet, a radio mast on the tallest with a blinking red light and red aircraft lights on the next
--- eight. Built here from plain parts (Scenery.CITY, about 200) rather than baked into the land, so
+-- feet, and red aircraft-warning lamps on the tall roofs and spires (real-sized up close). Built here from plain parts (Scenery.CITY, about 200) rather than baked into the land, so
 -- each tower wears the web's window picture (Catalog.TEXTURES tower) tiled four windows across
 -- and eight floors up, and after dark about half its windows light up (towerGlow, drawn unlit
 -- through a SurfaceGui), fading in with the dusk as the web's emissive windows do. Only the faces
@@ -368,6 +384,11 @@ local CITY_WINDOWS_FROM = 12
 -- towards the town (the dot of their outward normal with the way to it): about 150 of them.
 local CITY_GLOW_FROM = 100
 local CITY_GLOW_FACING = 0.15
+-- Red warning lamps on buildings whose roof is at least this high over the street (studs).
+local LAMPS_FROM = 220
+-- A lamp's lens: its real size (studs) up close; past that it grows this much a stud away, so it
+-- stays a dot about 3 pixels across, up to LAMP_FAR.
+local LAMP_NEAR, LAMP_PER_STUD, LAMP_FAR = 1.5, 0.0038, 14
 -- Window pictures drawn at this many pixels a stud (a SurfaceGui's canvas).
 local CITY_PPS = 0.5
 
@@ -389,7 +410,10 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 	local hasGlow = glow and glow.image ~= 0
 	local panes: { Texture } = {}
 	local glows: { SurfaceGui } = {}
-	local tallest, tops = nil, {}
+	-- (Each lot's highest roof, by its seed, and the spires: where the red lights go.)
+	local roofs: { [any]: { cf: CFrame, size: Vector3, lift: number, seed: number } } = {}
+	local spires: { { cf: CFrame, size: Vector3 } } = {}
+	local boxes: { { cf: CFrame, size: Vector3 } } = {}
 	for k, r in rows do
 		local size = Vector3.new(r[4], r[5], r[6])
 		local cf = CFrame.new(origin + Vector3.new(r[1], r[2], r[3])) * CFrame.fromEulerAnglesYXZ(0, r[7], 0)
@@ -399,20 +423,18 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 		p.CFrame = cf
 		p.CanCollide = true
 		p.CanQuery = true
+		table.insert(boxes, { cf = cf, size = size })
 		-- (A spire on a tall tower's roof: plain dark steel. Windows tiled on an 8-stud face lit up
 		-- after dark as one thin bright streak standing over the skyline.)
 		if size.X < 12 and size.Z < 12 then
 			p.Name = "Spire"
 			p.Color = Color3.fromHex("#37474f")
 			p.Material = Enum.Material.Metal
+			table.insert(spires, { cf = cf, size = size })
 			continue
 		end
 		if size.Y < CITY_WINDOWS_FROM then
 			continue
-		end
-		table.insert(tops, { cf = cf, size = size })
-		if not tallest or cf.Y + size.Y / 2 > tallest.cf.Y + tallest.size.Y / 2 then
-			tallest = tops[#tops]
 		end
 		-- A cornice: a slightly wider, darker slab round the roof's edge.
 		local h, s, v = colour:ToHSV()
@@ -420,7 +442,13 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 		cap.Name = "Cornice"
 		-- (Its foot in the band over the top floor's windows, so it never cuts them.)
 		local _, cv = FacadeShape.fit(size.Y)
-		cap.CFrame = cf * CFrame.new(0, size.Y / 2 + 4 - (1 - FacadeShape.TOP) * cv * 0.8, 0)
+		local lift = size.Y / 2 + 4 - (1 - FacadeShape.TOP) * cv * 0.8
+		cap.CFrame = cf * CFrame.new(0, lift, 0)
+		local key = r[9] or k
+		local best = roofs[key]
+		if not best or cf.Y + size.Y / 2 > best.cf.Y + best.size.Y / 2 then
+			roofs[key] = { cf = cf, size = size, lift = lift + 4, seed = if type(r[9]) == "number" then r[9] else k }
+		end
 		local toTown = (origin - cf.Position) * Vector3.new(1, 0, 1)
 		toTown = if toTown.Magnitude > 0 then toTown.Unit else Vector3.zAxis
 		-- The window picture, fitted to whole windows, and real windows up close (client/Facades).
@@ -443,44 +471,84 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 			end
 		end
 	end
-	-- Red lights: a beacon on a mast over the tallest, and one on each of the next eight tops.
-	local beacon: BasePart? = nil
-	local blinkers: { BasePart } = {}
-	if tallest then
-		table.sort(tops, function(a, b)
-			return a.cf.Y + a.size.Y / 2 > b.cf.Y + b.size.Y / 2
-		end)
-		local red = Color3.fromHex("#ff3030")
-		local top = tallest.cf.Position + Vector3.new(0, tallest.size.Y / 2, 0)
-		local b = part(folder, Vector3.new(44, 44, 44), red, Enum.PartType.Ball)
-		b.Name = "Beacon"
-		b.Material = Enum.Material.Neon
-		b.CFrame = CFrame.new(top + Vector3.new(0, 290, 0))
-		beacon = b
-		for i = 2, math.min(9, #tops) do
-			local t = tops[i]
-			local l = part(folder, Vector3.new(30, 30, 30), red, Enum.PartType.Ball)
-			l.Name = "AircraftLight"
-			l.Material = Enum.Material.Neon
-			l.CFrame = CFrame.new(t.cf.Position + Vector3.new(0, t.size.Y / 2 + 12, 0))
-			table.insert(blinkers, l)
+	-- Red aircraft-warning lights, as on real towers: a small lamp on two opposite corners of
+	-- each tall building's cornice and one on the tip of each spire, all slowly pulsing together.
+	-- (They used to be 30 to 44-stud red balls floating over the roofs: from the street they read
+	-- as huge red spotlights.) A lamp is its real size (a lens about a stud and a half) up close,
+	-- and grows with distance to stay a small dot a few pixels across seen from the far land.
+	local lamps: { BasePart } = {}
+	local lampFoot: { CFrame } = {}
+	local function inside(at: Vector3): boolean
+		for _, b in boxes do
+			local o = b.cf:PointToObjectSpace(at)
+			if math.abs(o.X) < b.size.X / 2 + 1 and math.abs(o.Y) < b.size.Y / 2 + 1 and math.abs(o.Z) < b.size.Z / 2 + 1 then
+				return true
+			end
 		end
+		return false
+	end
+	local red = Color3.fromHex("#ff2a1f")
+	local steel = Color3.fromHex("#263238")
+	local function lamp(foot: CFrame)
+		local housing = part(folder, Vector3.new(0.9, 1.4, 1.4), steel, Enum.PartType.Cylinder)
+		housing.Name = "WarningLampBase"
+		housing.Material = Enum.Material.Metal
+		housing.CFrame = foot * CFrame.new(0, 0.45, 0) * CFrame.Angles(0, 0, math.pi / 2)
+		local lens = part(folder, Vector3.new(LAMP_NEAR, LAMP_NEAR, LAMP_NEAR), red, Enum.PartType.Ball)
+		lens.Name = "WarningLamp"
+		lens.Material = Enum.Material.Neon
+		local seat = foot * CFrame.new(0, 0.9, 0)
+		lens.CFrame = seat * CFrame.new(0, LAMP_NEAR / 2 - 0.2, 0)
+		table.insert(lamps, lens)
+		table.insert(lampFoot, seat)
+	end
+	for _, roof in roofs do
+		local top = roof.cf.Y + roof.size.Y / 2 - Metro.Y
+		if top < LAMPS_FROM then
+			continue
+		end
+		-- (Two opposite corners, an inset in from the cornice's outer edge; which pair by its seed.)
+		local flip = if roof.seed % 2 == 0 then 1 else -1
+		local ix, iz = roof.size.X / 2 + 3 - 1.6, roof.size.Z / 2 + 3 - 1.6
+		for _, sgn in { 1, -1 } do
+			local foot = roof.cf * CFrame.new(sgn * ix, roof.lift, sgn * flip * iz)
+			if not inside(foot.Position + Vector3.new(0, 1, 0)) then
+				lamp(foot)
+			end
+		end
+	end
+	for _, sp in spires do
+		lamp(sp.cf * CFrame.new(0, sp.size.Y / 2, 0))
 	end
 	folder.Parent = parent
 
 	local lit = -1
-	local beaconOn, blinkOn = true, true
+	local camera = workspace.CurrentCamera
+	local shown = -1
+	local sized = -math.huge
 	return function(t: number)
-		local on = math.sin(t * 3) > 0.2
-		if beacon and on ~= beaconOn then
-			beaconOn = on
-			beacon.Transparency = if on then 0 else 1
+		-- A slow soft pulse (about 3 s), never a hard on and off.
+		local glow = math.clamp((math.sin(t * 2.1) + 0.35) * 1.6, 0, 1)
+		glow = glow * glow * (3 - 2 * glow)
+		local fade = math.floor((1 - glow) * 0.85 * 40 + 0.5) / 40
+		if fade ~= shown then
+			shown = fade
+			for _, l in lamps do
+				l.Transparency = fade
+			end
 		end
-		on = math.sin(t * 2.1 + 1) > 0.1
-		if on ~= blinkOn then
-			blinkOn = on
-			for _, l in blinkers do
-				l.Transparency = if on then 0 else 1
+		-- (Sizes follow the camera a few times a second.)
+		if camera and t - sized > 0.25 then
+			sized = t
+			local eye = camera.CFrame.Position
+			for i, l in lamps do
+				local seat = lampFoot[i]
+				local d = (seat.Position - eye).Magnitude
+				local across = math.clamp(d * LAMP_PER_STUD, LAMP_NEAR, LAMP_FAR)
+				if math.abs(across - l.Size.X) > 0.05 * across then
+					l.Size = Vector3.new(across, across, across)
+					l.CFrame = seat * CFrame.new(0, across / 2 - 0.2, 0)
+				end
 			end
 		end
 		-- The windows light as the web's do: with the night, and a little under heavy cloud.

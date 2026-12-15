@@ -13,6 +13,7 @@ local UserInputService = game:GetService("UserInputService")
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
 local data = require(Game.data) :: any
+local Licence = require(ReplicatedStorage.Shared:WaitForChild("Licence")) :: any
 local raceCar = require(Game.raceCar) :: any
 local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
@@ -33,6 +34,7 @@ local SkinShop = require(script.Parent.SkinShop)
 local Dyno = require(script.Parent.Dyno)
 local Paint = require(ReplicatedStorage.Shared.Models.Paint)
 local GetIn = require(script.Parent.GetIn) :: any
+local Trade = require(script.Parent.Panels.Trade) :: any
 
 local Cars = {}
 
@@ -62,6 +64,10 @@ end
 local lastTab = "garage"
 local lastSale: string? = nil
 local garageView = { kind = "all", sort = "pi" }
+-- The stacks of same-model cars opened in the list (by model), kept while the game runs.
+local openStacks: { [string]: boolean } = {}
+-- (Previews set the list back to All / Top PI.)
+Cars.view = garageView
 local saleView = { kind = "all", sort = "level" }
 local CAR_SORTS = { { id = "pi", label = "Top PI" }, { id = "pi-low", label = "Low PI" }, { id = "name", label = "A–Z" }, { id = "new", label = "Newest" } }
 local SALE_SORTS = { { id = "level", label = "Level" }, { id = "cheap", label = "Price ↑" }, { id = "dear", label = "Price ↓" }, { id = "pi", label = "Top PI" }, { id = "name", label = "A–Z" } }
@@ -158,7 +164,9 @@ local function picker(parent: Instance, icon: string, x: number, label: string, 
 end
 
 -- One row in the car list: picture, name, and a line under it.
-local function listItem(parent: Instance, order: number, model: string, color: string, name: string, sub: { Kit.Item }, right: string?, selected: boolean, dim: boolean, onTap: () -> (), owned: boolean?)
+-- count: how many copies the row stands for (2+: a gold "x2" badge on the picture); open: its
+-- copies are listed under it.
+local function listItem(parent: Instance, order: number, model: string, color: string, name: string, sub: { Kit.Item }, right: string?, selected: boolean, dim: boolean, onTap: () -> (), owned: boolean?, count: number?, open: boolean?)
 	local h = 62
 	local b = Ui.new("TextButton", {
 		Text = "",
@@ -176,6 +184,17 @@ local function listItem(parent: Instance, order: number, model: string, color: s
 		pic.ImageTransparency = 0.45
 	end
 	pic.Parent = box
+	if count and count > 1 then
+		local badge = Ui.new("Frame", { Name = "Count", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 6, 1, 3), Size = UDim2.fromOffset(if count > 9 then 38 else 32, 22), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = box }, {
+			Ui.round(),
+			Ui.gradient("#ffd84d", "#ffad14"),
+			Ui.new("UIStroke", { Thickness = 2, Color = Color3.fromHex("#8a4b00") }),
+		})
+		Ui.text({ Text = `x{count}`, TextSize = 16, Stroke = 1.5, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = badge })
+	end
+	if open then
+		b.BackgroundColor3 = Color3.fromHex("#f2f7ff")
+	end
 	local ink = if dim then Color3.fromHex("#78849a") else LINE
 	local hasSub = #sub > 0
 	local nameW = -80 - (if right then 52 elseif owned then 26 else 0)
@@ -191,6 +210,54 @@ local function listItem(parent: Instance, order: number, model: string, color: s
 		Kit.icon("check", b, 22, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 6) })
 	end
 	b.Activated:Connect(onTap)
+end
+
+-- One copy in an opened stack, under its row: its own picture (paint), its upgrade levels and mods,
+-- what it's doing (race car, on show, at work, in a trade) and its PI.
+local function copyItem(parent: Instance, order: number, r: any, selected: boolean, doing: { Kit.Item }, onTap: () -> ())
+	local holder = Ui.new("Frame", { Name = "Copy", LayoutOrder = order, Size = UDim2.new(1, -4, 0, 50), BackgroundTransparency = 1, ZIndex = 3, Parent = parent })
+	-- The stack's rail down the left, so the copies read as part of the row above.
+	Ui.new("Frame", { Position = UDim2.fromOffset(9, -6), Size = UDim2.new(0, 4, 1, 6), BackgroundColor3 = Color3.fromHex("#bcd3f2"), BorderSizePixel = 0, ZIndex = 3, Parent = holder }, { Ui.round() })
+	local b = Ui.new("TextButton", {
+		Text = "",
+		AutoButtonColor = false,
+		Position = UDim2.fromOffset(20, 0),
+		Size = UDim2.new(1, -20, 1, 0),
+		BackgroundColor3 = if selected then Color3.fromHex("#eaf3ff") else Ui.WHITE,
+		ZIndex = 3,
+		Parent = holder,
+	}, { Ui.corner(11), Ui.stroke(2, if selected then Color3.fromHex("#2f7ff0") else Ui.EDGE) })
+	local box = Ui.new("Frame", { Position = UDim2.fromOffset(5, 4), Size = UDim2.fromOffset(50, 42), BackgroundColor3 = Color3.fromHex("#e9f1fb"), ZIndex = 3, Parent = b }, { Ui.corner(9) })
+	local pic = Thumb.new("Cars", r.c.model, UDim2.fromScale(1, 1), Color3.fromHex(r.c.color))
+	pic.ZIndex = 3
+	pic.Parent = box
+	local levels = 0
+	for _, v in r.c.upgrades or {} do
+		levels += v
+	end
+	local items: { Kit.Item } = { { kind = "tune", text = tostring(levels) } }
+	if #(r.c.mods or {}) > 0 then
+		table.insert(items, { kind = "mods", text = tostring(#r.c.mods) })
+	end
+	for _, it in doing do
+		table.insert(items, it)
+	end
+	Kit.line(b, items, 14, { color = LINE, align = "left" }, { Position = UDim2.fromOffset(62, 0), Size = UDim2.new(1, -116, 1, 0) })
+	local pi = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(44, 30), ZIndex = 3, Parent = b }, { Ui.corner(8), Ui.gradient("#3d8bff", "#1e5fd0"), Ui.new("UIStroke", { Thickness = 1.5, Color = Color3.fromHex("#123d8a") }) })
+	Ui.text({ Text = tostring(r.pi), TextSize = 17, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = pi })
+	b.Activated:Connect(onTap)
+end
+
+-- A white garage button with its words in red (selling).
+local function redWords(face: Instance)
+	local label = face:FindFirstChild("Line")
+	if label then
+		for _, t in label:GetChildren() do
+			if t:IsA("TextLabel") then
+				t.TextColor3 = Color3.fromHex("#c62828")
+			end
+		end
+	end
 end
 
 -- tab: the tab to open on, or { car = uid, paint = colour } for the garage's Paint tab with that
@@ -666,13 +733,189 @@ function Cars.open(ctx: any, tab: any): Instance
 		local scroll = Ui.scroller({ Position = UDim2.fromOffset(8, 50), Size = UDim2.new(1, -12, 1, -58), ZIndex = 3, Parent = listCard })
 		Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = scroll })
 		Ui.new("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2), Parent = scroll })
-		for i, r in list do
-			listItem(scroll, i, r.c.model, r.c.color, r.d.name, {}, tostring(r.pi), r == car, false, function()
-				selected = r.c.uid
-				-- DRIVE (and V) bring the car you picked.
-				GetIn.choose(r.c.uid)
-				render()
-			end)
+		local function pick(uid: string)
+			selected = uid
+			-- DRIVE (and V) bring the car you picked.
+			GetIn.choose(uid)
+			render()
+		end
+		-- Same-model cars stack into one row with a count, in the list's order (its first copy is
+		-- the one the sort put highest). A tap opens the stack: each copy, with its own paint,
+		-- parts and mods, can still be picked, raced, sold or traded.
+		local stacks: { { model: string, rows: { any } } } = {}
+		local stackOf: { [string]: any } = {}
+		for _, r in list do
+			local st = stackOf[r.c.model]
+			if not st then
+				st = { model = r.c.model, rows = {} }
+				stackOf[r.c.model] = st
+				table.insert(stacks, st)
+			end
+			table.insert(st.rows, r)
+		end
+		-- Cars "sell duplicates" never touches: the race car, cars on show, at work, in a trade,
+		-- and the one DRIVE brings.
+		local busy: { [string]: Kit.Item } = {}
+		for u in Trade.offered() do
+			busy[u] = { kind = "lock" }
+		end
+		for _, b in s.buildings do
+			if b.car then
+				busy[b.car] = busy[b.car] or { kind = "town" }
+			end
+		end
+		for _, u in s.showcase or {} do
+			busy[u] = busy[u] or { kind = "star" }
+		end
+		local racingNow = Licence.raceCarOf(data, raceCar, s.cars, s.raceCar, s.level)
+		if racingNow then
+			busy[racingNow.uid] = { kind = "flag" }
+		end
+		local driveNow = GetIn.driveUid()
+		-- The copies a stack can sell: all but its best (highest PI, then most work done, then
+		-- the oldest) and the busy ones, only for cars the garage can sell at all.
+		local function extrasOf(st: any): { any }
+			local out = {}
+			local d = st.rows[1].d
+			if #st.rows < 2 or d.bucks or d.parked or (data.sellValue(st.model) or 0) <= 0 then
+				return out
+			end
+			local function work(r: any): number
+				local n = #(r.c.mods or {})
+				for _, v in r.c.upgrades or {} do
+					n += v
+				end
+				return n
+			end
+			local best = st.rows[1]
+			for _, r in st.rows do
+				if r.pi > best.pi or (r.pi == best.pi and (work(r) > work(best) or (work(r) == work(best) and r.i < best.i))) then
+					best = r
+				end
+			end
+			for _, r in st.rows do
+				if r ~= best and not busy[r.c.uid] and r.c.uid ~= driveNow then
+					table.insert(out, r)
+				end
+			end
+			return out
+		end
+		-- "Sell duplicates?" with the cars going and the coins coming, always asked.
+		local function sellMany(rows: { any })
+			local total = 0
+			for _, r in rows do
+				total += data.sellValue(r.c.model)
+			end
+			Confirm.ask(overlay, {
+				pref = "askSell",
+				always = true,
+				icon = "💰",
+				title = if #rows == 1 then "Sell 1 duplicate?" else `Sell {#rows} duplicates?`,
+				ok = "Sell",
+				bodyHeight = 112,
+				body = function(box: Frame)
+					local strip = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 38), BackgroundTransparency = 1, ZIndex = 41, Parent = box }, {
+						Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+					})
+					local shown = if #rows > 6 then 5 else #rows
+					for i = 1, shown do
+						local c = rows[i].c
+						local tile = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.fromOffset(46, 38), BackgroundColor3 = Color3.fromHex("#e9f1fb"), ZIndex = 41, Parent = strip }, { Ui.corner(8) })
+						local pic = Thumb.new("Cars", c.model, UDim2.fromScale(1, 1), Color3.fromHex(c.color))
+						pic.ZIndex = 41
+						pic.Parent = tile
+					end
+					if #rows > shown then
+						local more = Ui.new("Frame", { LayoutOrder = 99, Size = UDim2.fromOffset(46, 38), BackgroundColor3 = Color3.fromHex("#e9f1fb"), ZIndex = 41, Parent = strip }, { Ui.corner(8) })
+						Ui.text({ Text = `+{#rows - shown}`, TextSize = 18, TextColor3 = LINE, Size = UDim2.fromScale(1, 1), ZIndex = 41, Parent = more })
+					end
+					Kit.line(box, { { kind = "coin", text = Ui.commas(total) } }, 20, { color = LINE }, { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 28), ZIndex = 41 })
+					Ui.text({ Text = "Your best of each stays", Body = true, Weight = "heavy", TextSize = 15, TextColor3 = LINE, Position = UDim2.fromOffset(0, 72), Size = UDim2.new(1, 0, 0, 20), ZIndex = 41, Parent = box })
+				end,
+				onOk = function()
+					task.spawn(function()
+						local sold = 0
+						for _, r in rows do
+							local ok = Remote.act("sellCar", r.c.uid)
+							if ok then
+								sold += 1
+							end
+							if r.c.uid == selected then
+								selected = nil
+							end
+							-- (Gently: the server takes a burst of actions, then about 10 a second.)
+							task.wait(0.15)
+						end
+						if sold > 0 then
+							ctx.toast(if sold == 1 then "Sold 1 duplicate" else `Sold {sold} duplicates`)
+						end
+						if page.Parent then
+							render()
+						end
+					end)
+				end,
+			})
+		end
+		local function sellButton(order: number, label: string, rows: { any })
+			local total = 0
+			for _, r in rows do
+				total += data.sellValue(r.c.model)
+			end
+			local holder = Ui.new("Frame", { Name = "SellDupes", LayoutOrder = order, Size = UDim2.new(1, -4, 0, 46), BackgroundTransparency = 1, ZIndex = 3, Parent = scroll })
+			local _, face = Kit.button({ Position = UDim2.fromOffset(20, 2), Size = UDim2.new(1, -20, 0, 40), Parent = holder }, "white", { { text = label }, { kind = "coin", text = Ui.commas(total) } }, function()
+				sellMany(rows)
+			end, 15)
+			face.ZIndex = 3
+			redWords(face)
+		end
+		local order = 0
+		local allExtras: { any } = {}
+		for _, st in stacks do
+			local n = #st.rows
+			local top = st.rows[1]
+			order += 1
+			local extras = extrasOf(st)
+			for _, r in extras do
+				table.insert(allExtras, r)
+			end
+			if n == 1 then
+				listItem(scroll, order, top.c.model, top.c.color, top.d.name, {}, tostring(top.pi), top == car, false, function()
+					pick(top.c.uid)
+				end)
+				continue
+			end
+			local open = openStacks[st.model] == true
+			local holds = table.find(st.rows, car) ~= nil
+			local model = st.model
+			listItem(scroll, order, top.c.model, top.c.color, top.d.name, {}, tostring(top.pi), holds and not open, false, function()
+				if open then
+					openStacks[model] = nil
+					render()
+				else
+					openStacks[model] = true
+					if holds then
+						render()
+					else
+						pick(top.c.uid)
+					end
+				end
+			end, nil, n, open)
+			if open then
+				for _, r in st.rows do
+					order += 1
+					copyItem(scroll, order, r, r == car, if busy[r.c.uid] then { busy[r.c.uid] } else {}, function()
+						pick(r.c.uid)
+					end)
+				end
+				if #extras > 0 then
+					order += 1
+					sellButton(order, if #extras == 1 then "SELL EXTRA" else `SELL {#extras} EXTRAS`, extras)
+				end
+			end
+		end
+		-- Every stack's extras at once, at the end of the list.
+		if #allExtras > 0 then
+			sellButton(order + 1, "SELL DUPES", allExtras)
 		end
 
 		-- The details: name, traits, the racing and show-off toggles, then the tabs.
@@ -680,25 +923,45 @@ function Cars.open(ctx: any, tab: any): Instance
 		local pad = Ui.new("Frame", { Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -24, 1, -24), BackgroundTransparency = 1, ZIndex = 3, Parent = detail })
 		Ui.text({ Text = car.d.name, TextSize = 28, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -116, 0, 32), ZIndex = 3, Parent = pad })
 		traits(pad, car.d, 40, false)
-		local racing = raceCar.raceCarOf(s.cars, s.raceCar)
+		local racing = Licence.raceCarOf(data, raceCar, s.cars, s.raceCar, s.level)
 		local isRace = racing ~= nil and racing.uid == car.c.uid
 		local onShow = table.find(s.showcase or {}, car.c.uid) ~= nil
 		-- Race with it / show it off: a flag and a star beside the name, lit up (green, gold) when
-		-- on, so the tabs and their list get the room on a phone. Held, each says what it is.
-		local _, raceFace = Kit.button({ Name = "Race", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -58, 0, 0), Size = UDim2.fromOffset(52, 46), Parent = pad }, if isRace then "green" else "white", { { kind = "flag" } }, function()
-			if not isRace then
-				Remote.act("setRaceCar", car.c.uid)
-				ctx.toast(`{car.d.name} is your race car`)
-				render()
+		-- on, so the tabs and their list get the room on a phone. Each says what it is under its
+		-- icon, and every tap answers with a toast (an icon that did nothing read as broken).
+		local function wordUnder(face: TextButton, word: string, lit: boolean)
+			local line = face:FindFirstChild("Line") :: Frame?
+			if line then
+				line.Size = UDim2.new(1, 0, 0, 30)
 			end
-		end, 24)
+			Ui.text({ Name = "Word", Text = word, TextSize = 12, TextColor3 = if lit then Ui.WHITE else LINE, Stroke = if lit then 1.5 else nil, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -3), Size = UDim2.new(1, 0, 0, 14), ZIndex = 4, Parent = face })
+		end
+		-- A car above their level races once they reach its Showroom level (shared/Licence): a navy
+		-- lock over the level instead of the flag over RACE. Driving it is never locked.
+		local raceNeed = if Licence.ok(data, car.c.model, s.level) then nil else Licence.need(data, car.c.model)
+		local raceProps = { Name = "Race", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -58, 0, 0), Size = UDim2.fromOffset(52, 46), Parent = pad }
+		local _, raceFace = Kit.button(raceProps, if raceNeed then "navy" elseif isRace then "green" else "white", { { kind = if raceNeed then "lock" else "flag" } }, function()
+			if raceNeed then
+				ctx.toast(`Race the {car.d.name} from level {raceNeed}. You can drive it any time!`)
+				return
+			end
+			if isRace then
+				ctx.toast(`{car.d.name} is already your race car`)
+				return
+			end
+			Remote.act("setRaceCar", car.c.uid)
+			ctx.toast(`{car.d.name} is your race car`)
+			render()
+		end, 18)
 		raceFace.ZIndex = 3
-		TapTip.hold(raceFace, if isRace then "Your race car" else "Race with this car")
+		wordUnder(raceFace, if raceNeed then `LV {raceNeed}` else "RACE", isRace or raceNeed ~= nil)
+		TapTip.hold(raceFace, if raceNeed then `Races from level {raceNeed}` elseif isRace then "Your race car" else "Race with this car")
 		local _, showFace = Kit.button({ Name = "Show", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(52, 46), Parent = pad }, if onShow then "gold" else "white", { { kind = "star" } }, function()
 			Remote.act("toggleShowcase", car.c.uid)
-			ctx.toast(if onShow then "Off show" else "On show in your town")
+			ctx.toast(if onShow then `{car.d.name} is off show` else `{car.d.name} is on show in your town`)
 			render()
-		end, 24)
+		end, 18)
+		wordUnder(showFace, "SHOW", false)
 		TapTip.hold(showFace, if onShow then "On show in your town" else "Show it off in your town")
 		-- On foot out in the world: DRIVE brings this car to the road beside you and sits you in it
 		-- (client/GetIn.spawn), RECALL the one you got out of. Under the turntable, big and green.
@@ -1088,7 +1351,7 @@ function Cars.open(ctx: any, tab: any): Instance
 			CrateDepot.draw(content, ctx)
 		elseif current == "cards" then
 			-- Your race car turns on the stage; its card is picked on the right.
-			local car = raceCar.raceCarOf(s.cars, s.raceCar)
+			local car = Licence.raceCarOf(data, raceCar, s.cars, s.raceCar, s.level)
 			if car then
 				local d = data.carDef(car.model)
 				stage(car.model, Paint.jobOf(car), data.performance(d, car.upgrades, car.mods), nil, car.hat)

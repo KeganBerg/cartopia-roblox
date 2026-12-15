@@ -38,6 +38,28 @@ return function(test)
 		assert(road ~= nil, "on a Highvale road")
 	end)
 
+	test("places: the goals' Go spots (stunt park, Car Soccer, time trial) face where they lead", function()
+		local StuntPark = require("../src/shared/StuntPark")
+		local SoccerField = require("../src/shared/SoccerField")
+		local TrialRoutes = require("../src/shared/TrialRoutes")
+		local s = Places.spot("stuntpark")
+		assert(s and StuntPark.inside(s.x, s.z), "the stunt spot is on the pad")
+		-- Straight on, under the Kicker's arch (x -292) and up to its lip (x -336), still on the pad.
+		assert(StuntPark.inside(s.x + s.dx * 130, s.z + s.dz * 130), "the Kicker's run-up stays on the pad")
+		assert(not StuntPark.inside(s.x - s.dx * 30, s.z - s.dz * 30), "it starts at the pad's hub edge")
+		local f = Places.spot("soccer")
+		local d = SoccerField.DRIVE
+		assert(f and math.abs(f.x - d.x) <= d.half and f.z >= d.z0 and f.z <= d.z1, "the soccer spot is on the drive in")
+		local P = SoccerField.PARK
+		local ax, az = f.x + f.dx * 60, f.z + f.dz * 60
+		assert(ax >= P.x0 and ax <= P.x1 and az >= P.z0 and az <= P.z1, "the drive leads into the car park")
+		local t = Places.spot("trial")
+		local g = TrialRoutes.start(TrialRoutes.get("comet"), Landscape.PITCH)
+		local gap = math.sqrt((g.x - t.x) ^ 2 + (g.z - t.z) ^ 2)
+		assert(t and gap > TrialRoutes.START_RADIUS and gap < 100, `the trial spot is {gap} studs from its gate`)
+		assert(t.dx * g.dx + t.dz * g.dz > 0.99, "facing the gate's way")
+	end)
+
 	test("places: rumours are hints, never pins or rows", function()
 		for _, r in Places.RUMOURS do
 			assert(Places.get(r.id) == nil, `{r.id} is listed as a place`)
@@ -59,6 +81,68 @@ return function(test)
 			local px, pz = Signposts.frame(s)
 			local d = math.sqrt((px - s.x) ^ 2 + (pz - s.z) ^ 2)
 			assert(d > s.half and d < s.half + 10, `sign {i}'s post {d} from the middle`)
+		end
+	end)
+
+	test("signposts: the crossroads signs between the towns lead every driver to the Hub", function()
+		local RoadClear = require("../src/shared/RoadClear")
+		local grid = Signposts.grid()
+		assert(#grid >= 100, `only {#grid} crossroads signs`)
+		local at = {}
+		for i, s in grid do
+			assert(s.small and #s.rows == 1 and s.rows[1].text == "Cartopia Hub", `sign {i}'s rows`)
+			assert(table.find({ -90, 0, 90 }, s.rows[1].arrow), `sign {i} arrow {s.rows[1].arrow}`)
+			-- Its post and its whole panel stand off every road, beside the one it's on.
+			local px, pz = Signposts.smallFrame(s)
+			for t = 0, Signposts.SMALL_WIDTH, 2 do
+				local x, z = px + -s.dz * t, pz + s.dx * t
+				assert(not RoadClear.onGrid(x, z, -0.5), `sign {i}'s panel over a road at {x},{z}`)
+			end
+			at[`{s.x + s.dx * Signposts.SMALL_BACK},{s.z + s.dz * Signposts.SMALL_BACK},{s.dx},{s.dz}`] = s
+		end
+		-- Follow the arrows from every sign: each turn at most 1,400 studs on to the next
+		-- crossroads, and the Hub's spoke within 12 crossroads.
+		local inner = RoadClear.PITCH / 2
+		for i, s in grid do
+			local x, z, dx, dz = s.x + s.dx * Signposts.SMALL_BACK, s.z + s.dz * Signposts.SMALL_BACK, s.dx, s.dz
+			local sign = s
+			local home = false
+			for _ = 1, 12 do
+				local a = sign.rows[1].arrow
+				-- Turn: right of (dx, dz) is (-dz, dx).
+				if a == 90 then
+					dx, dz = -dz, dx
+				elseif a == -90 then
+					dx, dz = dz, -dx
+				end
+				if math.abs(x) + math.abs(z) == inner and (x * dx + z * dz) < 0 then
+					home = true
+					break
+				end
+				-- On to the next crossroads that way.
+				local nx, nz
+				for step = 1, 2 do
+					local tx, tz = x + dx * step * inner, z + dz * step * inner
+					if at[`{tx},{tz},{dx},{dz}`] then
+						nx, nz = tx, tz
+						break
+					end
+				end
+				if not nx then
+					break -- (no sign there: a spot kept clear for something else)
+				end
+				x, z, sign = nx, nz, at[`{nx},{nz},{dx},{dz}`]
+			end
+			if not home then
+				-- Only a missing sign may stop the walk short of the Hub.
+				local missing = true
+				for step = 1, 2 do
+					if at[`{x + dx * step * inner},{z + dz * step * inner},{dx},{dz}`] then
+						missing = false
+					end
+				end
+				assert(missing, `from sign {i} the arrows go round and round`)
+			end
 		end
 	end)
 

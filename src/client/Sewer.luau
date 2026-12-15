@@ -40,11 +40,11 @@ local QUEST = "sewer"
 -- Down there it's dark: a dim green-grey murk the lamps throw warm pools into, thick fog that
 -- swallows the tunnel past a few cells. (setIndoor's exposure is in EV: below 0 is darker.)
 local INDOOR = {
-	ambient = Color3.fromHex("#222c27"),
+	ambient = Color3.fromHex("#2e3a35"),
 	brightness = 0,
-	exposure = -0.25,
-	bloom = 1.1,
-	threshold = 1.05,
+	exposure = -0.15,
+	bloom = 0.75,
+	threshold = 1.35,
 	saturation = -0.08,
 	contrast = 0.18,
 	fog = Color3.fromHex("#08100c"),
@@ -165,6 +165,26 @@ local function make(p: any, parent: Instance): BasePart
 		local mesh = Instance.new("SpecialMesh")
 		mesh.MeshType = Enum.MeshType.Sphere
 		mesh.Parent = part
+	end
+	if p.text then
+		-- Spray paint, Gus's pages, the Water Works plates.
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = (Enum.NormalId :: any)[p.textFace or "Front"]
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 40
+		gui.LightInfluence = 0.6
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(0.92, 0.9)
+		label.Position = UDim2.fromScale(0.04, 0.05)
+		label.Text = p.text
+		label.TextScaled = true
+		label.TextWrapped = true
+		label.Rotation = p.textRot or 0
+		label.TextColor3 = Color3.fromHex(p.tc or "#ffffff")
+		label.FontFace = if p.font == "hand" then Font.fromEnum(Enum.Font.PermanentMarker) else Ui.TITLE
+		label.Parent = gui
+		gui.Parent = part
 	end
 	if p.lamp then
 		local light = Instance.new("PointLight")
