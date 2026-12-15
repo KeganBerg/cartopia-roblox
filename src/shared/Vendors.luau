@@ -160,7 +160,7 @@ local function hotdog(put: (Piece, number, number) -> (), y: number, winter: boo
 	-- Two steam wells with domed lids, a griddle, ketchup and mustard.
 	for _, a in { -1.4, 0 } do
 		put({ n = "CartWell", s = "Cylinder", y = y + 3.55, w = 0.3, h = 1.2, d = 1.2, rz = HALF_PI, c = "#dfe3e6", m = "Metal" }, a, 0)
-		put({ n = "CartLid", s = "Ball", y = y + 3.65, w = 1.1, h = 0.55, d = 1.1, c = "#e8ebee", m = "Metal" }, a, 0)
+		put({ n = "CartLid", s = "Egg", y = y + 3.65, w = 1.1, h = 0.55, d = 1.1, c = "#e8ebee", m = "Metal" }, a, 0)
 		put({ n = "CartLidKnob", s = "Ball", y = y + 3.98, w = 0.18, h = 0.18, d = 0.18, c = DARK, m = "Metal" }, a, 0)
 	end
 	put({ n = "CartGriddle", s = "Block", y = y + 3.45, w = 1.4, h = 0.1, d = 1.3, c = "#3a3a3a", m = "Metal" }, 1.6, 0)
@@ -182,7 +182,7 @@ local function coffee(put: (Piece, number, number) -> (), y: number, winter: boo
 	sign(put, y, L, D, "COFFEE", "#f4ecd8", "#1f5a46", "#f4ecd8")
 	-- The espresso machine: a steel box, its group heads and a dome on top; cups stacked by it.
 	put({ n = "Espresso", s = "Block", y = y + 4.15, w = 1.8, h = 1.5, d = 1.1, c = "#d3d8dc", m = "Metal" }, -1, 0.3)
-	put({ n = "EspressoTop", s = "Ball", y = y + 4.95, w = 0.9, h = 0.45, d = 0.9, c = "#c9a45c", m = "Metal" }, -1, 0.3)
+	put({ n = "EspressoTop", s = "Egg", y = y + 4.95, w = 0.9, h = 0.45, d = 0.9, c = "#c9a45c", m = "Metal" }, -1, 0.3)
 	for _, a in { -1.45, -0.55 } do
 		put({ n = "EspressoHead", s = "Cylinder", y = y + 3.85, w = 0.3, h = 0.35, d = 0.35, ry = HALF_PI, c = DARK, m = "Metal" }, a, -0.35)
 	end
@@ -247,13 +247,13 @@ local function dumpling(put: (Piece, number, number) -> (), y: number, winter: b
 		for k = 0, 2 do
 			put({ n = "Steamer", s = "Cylinder", y = y + 3.65 + k * 0.42, w = 0.4, h = 1.15, d = 1.15, rz = HALF_PI, c = if k % 2 == 0 then "#d6b478" else "#c9a464", m = "WoodPlanks" }, a, 0)
 		end
-		put({ n = "SteamerLid", s = "Ball", y = y + 4.85, w = 1.1, h = 0.35, d = 1.1, c = "#d6b478", m = "WoodPlanks" }, a, 0)
+		put({ n = "SteamerLid", s = "Egg", y = y + 4.85, w = 1.1, h = 0.35, d = 1.1, c = "#d6b478", m = "WoodPlanks" }, a, 0)
 	end
-	put({ n = "Wok", s = "Ball", y = y + 3.65, w = 1.4, h = 0.5, d = 1.4, c = "#2b2b2b", m = "Metal" }, 1.4, 0)
+	put({ n = "Wok", s = "Egg", y = y + 3.65, w = 1.4, h = 0.5, d = 1.4, c = "#2b2b2b", m = "Metal" }, 1.4, 0)
 	-- A pole at the back corner with an arm and a red lantern on it.
 	put({ n = "LanternPole", s = "Cylinder", y = y + 5.6, w = 4.2, h = 0.14, d = 0.14, rz = HALF_PI, c = "#d4a53a", m = "Metal" }, -L / 2 + 0.2, D / 2 - 0.2)
 	put({ n = "LanternArm", s = "Cylinder", y = y + 7.6, w = 1.4, h = 0.12, d = 0.12, c = "#d4a53a", m = "Metal" }, -L / 2 + 0.85, D / 2 - 0.2)
-	put({ n = "CartLantern", s = "Ball", y = y + 6.7, w = 1.1, h = 1.3, d = 1.1, c = "#d32f2f", m = "SmoothPlastic", lamp = "#ff6a4a", lod = "near" }, -L / 2 + 1.4, D / 2 - 0.2)
+	put({ n = "CartLantern", s = "Egg", y = y + 6.7, w = 1.1, h = 1.3, d = 1.1, c = "#d32f2f", m = "SmoothPlastic", lamp = "#ff6a4a", lod = "near" }, -L / 2 + 1.4, D / 2 - 0.2)
 	put({ n = "CartLanternCap", s = "Cylinder", y = y + 7.38, w = 0.14, h = 0.55, d = 0.55, rz = HALF_PI, c = "#d4a53a", m = "Metal" }, -L / 2 + 1.4, D / 2 - 0.2)
 	put({ n = "CartLanternTassel", s = "Block", y = y + 5.85, w = 0.1, h = 0.45, d = 0.1, c = "#f6cf5a", m = "Fabric" }, -L / 2 + 1.4, D / 2 - 0.2)
 end
@@ -269,7 +269,7 @@ local function flowers(put: (Piece, number, number) -> (), y: number, winter: bo
 		put({ n = "RoasterCoals", s = "Block", y = y + 3.6, w = 1.8, h = 0.25, d = 0.9, c = "#ff6d00", m = "Neon", lamp = "#ff7a2a" }, -0.9, 0)
 		put({ n = "RoasterPipe", s = "Cylinder", y = y + 5.6, w = 1.6, h = 0.3, d = 0.3, rz = HALF_PI, c = "#2b2b2b", m = "Metal" }, -1.8, 0.3)
 		for k = 0, 4 do
-			put({ n = "Chestnut", s = "Ball", y = y + 4.95, w = 0.3, h = 0.24, d = 0.3, c = "#6d3b1f", m = "SmoothPlastic" }, -1.7 + k * 0.38, (k % 2) * 0.2 - 0.1)
+			put({ n = "Chestnut", s = "Egg", y = y + 4.95, w = 0.3, h = 0.24, d = 0.3, c = "#6d3b1f", m = "SmoothPlastic" }, -1.7 + k * 0.38, (k % 2) * 0.2 - 0.1)
 		end
 		for k = 0, 3 do
 			put({ n = "PaperCone", s = "Cylinder", y = y + 3.65, w = 0.5, h = 0.4, d = 0.4, rz = HALF_PI, c = "#e8d9b5", m = "SmoothPlastic" }, 1.1 + (k % 2) * 0.55, -0.4 + math.floor(k / 2) * 0.6)
@@ -290,7 +290,7 @@ local function flowers(put: (Piece, number, number) -> (), y: number, winter: bo
 		end
 		put({ n = "Bucket", s = "Cylinder", y = y + h + 0.35, w = 0.7, h = 0.75, d = 0.75, rz = HALF_PI, c = "#9aa4ab", m = "Metal", lod = if k == 0 then "near" else "fine" }, a, t)
 		put({ n = "Stems", s = "Cylinder", y = y + h + 0.9, w = 0.5, h = 0.6, d = 0.6, rz = HALF_PI, c = "#4f8a33", m = "Grass" }, a, t)
-		put({ n = "Bloom", s = "Ball", y = y + h + 1.3, w = 0.95, h = 0.6, d = 0.95, c = colours[k + 1], m = "Fabric" }, a, t)
+		put({ n = "Bloom", s = "Egg", y = y + h + 1.3, w = 0.95, h = 0.6, d = 0.95, c = colours[k + 1], m = "Fabric" }, a, t)
 	end
 	canopy(put, y, L, D, "#1f4a3a", "#f4ecd8", "#b8923a", winter)
 end
@@ -303,11 +303,11 @@ local function icecream(put: (Piece, number, number) -> (), y: number, winter: b
 		chassis(put, y, L, D, "#f4ecd8")
 		sign(put, y, L, D, "HOT COCOA", "#f4ecd8", "#5d3a24", "#f4ecd8")
 		put({ n = "Urn", s = "Cylinder", y = y + 4.35, w = 1.9, h = 1.3, d = 1.3, rz = HALF_PI, c = "#c0c6cc", m = "Metal" }, -1.2, 0)
-		put({ n = "UrnLid", s = "Ball", y = y + 5.3, w = 1.3, h = 0.5, d = 1.3, c = "#c0c6cc", m = "Metal" }, -1.2, 0)
+		put({ n = "UrnLid", s = "Egg", y = y + 5.3, w = 1.3, h = 0.5, d = 1.3, c = "#c0c6cc", m = "Metal" }, -1.2, 0)
 		put({ n = "UrnTap", s = "Block", y = y + 3.8, w = 0.2, h = 0.3, d = 0.4, c = DARK, m = "Metal" }, -1.2, -0.8)
 		for k = 0, 3 do
 			put({ n = "Mug", s = "Cylinder", y = y + 3.65, w = 0.5, h = 0.45, d = 0.45, rz = HALF_PI, c = if k % 2 == 0 then "#c62828" else "#f4ecd8", m = "SmoothPlastic" }, 0.4 + k * 0.55, -0.5)
-			put({ n = "Marshmallow", s = "Ball", y = y + 3.94, w = 0.22, h = 0.18, d = 0.22, c = "#ffffff", m = "SmoothPlastic" }, 0.4 + k * 0.55, -0.5)
+			put({ n = "Marshmallow", s = "Egg", y = y + 3.94, w = 0.22, h = 0.18, d = 0.22, c = "#ffffff", m = "SmoothPlastic" }, 0.4 + k * 0.55, -0.5)
 		end
 		umbrella(put, y, 0.6, 1.1, 3.3, "#5d3a24", "#f4ecd8", winter)
 		return
@@ -322,7 +322,7 @@ local function icecream(put: (Piece, number, number) -> (), y: number, winter: b
 	end
 	put({ n = "ConeSign", s = "Cylinder", y = y + 4.25, w = 1.4, h = 0.7, d = 0.7, rz = HALF_PI, c = "#d7a35c", m = "WoodPlanks" }, 1.6, 0)
 	for k, c in { "#fff3e0", "#f48fb1", "#6d4c41" } do
-		put({ n = "Scoop", s = "Ball", y = y + 4.85 + (k - 1) * 0.5, w = 0.85, h = 0.7, d = 0.85, c = c, m = "SmoothPlastic" }, 1.6, 0)
+		put({ n = "Scoop", s = "Egg", y = y + 4.85 + (k - 1) * 0.5, w = 0.85, h = 0.7, d = 0.85, c = c, m = "SmoothPlastic" }, 1.6, 0)
 	end
 	put({ n = "Cherry", s = "Ball", y = y + 6.15, w = 0.28, h = 0.28, d = 0.28, c = "#d50000", m = "SmoothPlastic" }, 1.6, 0)
 	umbrella(put, y, -0.6, 1.1, 3.3, "#f48fb1", "#ffffff", winter)

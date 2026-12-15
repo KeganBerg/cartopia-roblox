@@ -21,6 +21,9 @@ local StreetKit = if env.game
 local DistrictKit = if env.game
 	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("DistrictKit")) :: any
 	else (require :: any)("./DistrictKit")
+local Seasonal = if env.game
+	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Seasonal")) :: any
+	else (require :: any)("./Seasonal")
 local Vendors = if env.game
 	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Vendors")) :: any
 	else (require :: any)("./Vendors")
@@ -159,7 +162,7 @@ export type Prop = { name: string, u: number, v: number, y: number, turn: number
 
 -- A block's street furniture: lamps and trees along its sidewalks (block middle cx, cz; half its
 -- span half). In its own frame (u = x - cx).
-local function furniture(half: number, seed: number, winter: boolean, park: boolean, props: { Prop }?): { Piece }
+local function furniture(half: number, seed: number, winter: boolean, park: boolean, props: { Prop }?, season: string?): { Piece }
 	local out: { Piece } = {}
 	local edge = half - SIDEWALK + 4
 	local cart = false
@@ -196,6 +199,9 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 				-- on every other lamp slot (the slots between stay clear: cars park only between them).
 				if k % 4 == 1 then
 					StreetKit.lamp(out, StreetKit.LOOKS.highvale, u, v, 0.6, toStreet, winter, seed * 16 + side * 4 + k, true)
+					if season == "winter" then
+						Seasonal.wreath(out, u, v, 0.6, toStreet, 0.375, 5.6)
+					end
 				end
 				if not park and hash(seed * 4 + side, k + 20) < 0.4 then
 					-- Highvale's cast-iron bin (shared/DistrictKit).
@@ -243,6 +249,17 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 		table.insert(out, { n = "Path", s = "Block", u = 0, y = 0.5, v = 0, w = inner * 2, h = 0.8, d = 10, c = "#d7ccc8", lod = "near" })
 		table.insert(out, { n = "Path", s = "Block", u = 0, y = 0.5, v = 0, w = 10, h = 0.8, d = inner * 2, c = "#d7ccc8", lod = "near" })
 		StreetKit.fountain(out, 0, 0, 0.8, 13, winter, true)
+		-- The season's dressing either side of the fountain (shared/Seasonal), facing it.
+		for q, c in { { 16, 16 }, { -16, -16 } } do
+			local face = math.atan2(c[1], c[2])
+			if season == "winter" then
+				Seasonal.snowman(out, c[1], c[2], 0.8, face, seed + q)
+			elseif season == "spring" then
+				Seasonal.tulips(out, c[1], c[2], 0.8, face + HALF_PI, 3, 8, seed + q)
+			elseif season == "fall" then
+				Seasonal.harvest(out, c[1], c[2], 0.8, face, seed + q)
+			end
+		end
 		for k = 0, 9 do
 			local a = k / 10 * math.pi * 2
 			local r = inner * 0.72
@@ -402,7 +419,7 @@ function Downtown.spots(Landscape: any, season: string?): { Spot }
 		end
 	end
 	for _, b in layout(Landscape) do
-		table.insert(out, { x = b.x, y = y, z = b.z, pieces = furniture(b.half, b.seed, winter, b.park, nil), tall = 0 })
+		table.insert(out, { x = b.x, y = y, z = b.z, pieces = furniture(b.half, b.seed, winter, b.park, nil, season), tall = 0 })
 		for _, l in b.lots do
 			table.insert(out, { x = l.x, y = y, z = l.z, pieces = building(l.w, l.d, l.h, l.seed, winter, l.faces, l.nth), tall = l.h })
 		end

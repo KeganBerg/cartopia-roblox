@@ -125,10 +125,10 @@ function Roadworks.bay(out: { Piece }, u: number, v: number, turn: number, len: 
 	put({ n = "RoadPlate", s = "Block", y = y + 0.08, w = 3.6, h = 0.16, d = 3, ry = 0.04, c = "#6f747a", m = "DiamondPlate", lod = "near" }, ta - tl / 2 - 2.2, inner)
 	-- The spoil heap with a shovel stuck in it (snow on it in winter).
 	local ha = ta - tl / 2 - 6.8
-	put({ n = "Spoil", s = "Ball", y = y + 0.4, w = 4.2, h = 1.6, d = 3.2, c = "#6b4a2f", m = "Ground", lod = "near" }, ha, inner)
-	put({ n = "Spoil", s = "Ball", y = y + 0.3, w = 2.4, h = 1.1, d = 2, c = "#5d4027", m = "Ground" }, ha + 1.6, inner + 0.6)
+	put({ n = "Spoil", s = "Egg", y = y + 0.4, w = 4.2, h = 1.6, d = 3.2, c = "#6b4a2f", m = "Ground", lod = "near" }, ha, inner)
+	put({ n = "Spoil", s = "Egg", y = y + 0.3, w = 2.4, h = 1.1, d = 2, c = "#5d4027", m = "Ground" }, ha + 1.6, inner + 0.6)
 	if winter then
-		put({ n = "SpoilSnow", s = "Ball", y = y + 0.62, w = 3.4, h = 1.25, d = 2.5, c = "#eef2f5", m = "Snow" }, ha - 0.2, inner - 0.1)
+		put({ n = "SpoilSnow", s = "Egg", y = y + 0.62, w = 3.4, h = 1.25, d = 2.5, c = "#eef2f5", m = "Snow" }, ha - 0.2, inner - 0.1)
 	end
 	put({ n = "ShovelHandle", s = "Cylinder", y = y + 1.55, w = 2.6, h = 0.12, d = 0.12, rz = 1.25, c = "#8d6e63", m = "Wood" }, ha - 0.5, inner + 0.2)
 	put({ n = "ShovelBlade", s = "Block", y = y + 0.45, w = 0.55, h = 0.6, d = 0.08, rz = 1.25 - HALF_PI, c = "#5f6468", m = "Metal" }, ha - 0.1, inner + 0.2)
