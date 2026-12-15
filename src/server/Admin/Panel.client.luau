@@ -1049,6 +1049,47 @@ local toggle = Ui.button({ Name = "AdminButton", AnchorPoint = Vector2.new(0, 0.
 end, { radius = 12, stroke = 2, drop = 2, text = "🛠", textSize = 20 })
 toggle:SetAttribute("NoMotion", true)
 
+-- It sits just under the HUD's Robux STORE button (or the counters), in the strip on the left that
+-- nothing else uses, and steps aside while any menu, page or pop-up covers the screen: it sat over
+-- the Cars list and the STORE label on a phone (Kegan, 2026-12-14: "somewhere that doesn't
+-- interfere with any menu or my HUD whatsoever"). Shown again with the admin panel open, to close it.
+local toggleHolder = toggle :: GuiObject
+local function placeToggle()
+	local pg = player:FindFirstChildOfClass("PlayerGui")
+	local hud = pg and pg:FindFirstChild("Cartopia")
+	local root = hud and hud:FindFirstChild("Root")
+	if not (root and root:IsA("GuiObject")) then
+		return
+	end
+	local covered = false
+	local screen = root.AbsoluteSize
+	for _, c in root:GetChildren() do
+		if c:IsA("GuiObject") and c.Visible and c.AbsoluteSize.X >= screen.X * 0.6 and c.AbsoluteSize.Y >= screen.Y * 0.6 then
+			covered = true
+			break
+		end
+	end
+	local scale = root:FindFirstChildOfClass("UIScale")
+	local s = if scale then scale.Scale else 1
+	local left = root:FindFirstChild("Left")
+	local under = left and (left:FindFirstChild("RobuxStore") :: GuiObject?)
+	if not (under and under.Visible) then
+		under = left and (left:FindFirstChild("Pills") :: GuiObject?)
+	end
+	local y = if under then under.AbsolutePosition.Y + under.AbsoluteSize.Y + 10 * s else screen.Y * 0.5
+	-- (The HUD ignores the top bar's inset; this screen may not: measure from the screen's top.)
+	local top = holder.IgnoreGuiInset and 0 or game:GetService("GuiService"):GetGuiInset().Y
+	toggleHolder.AnchorPoint = Vector2.new(0, 0)
+	toggleHolder.Position = UDim2.fromOffset(math.floor(12 * s + 0.5), math.floor(y - top + 0.5))
+	toggleHolder.Visible = open ~= nil or not covered
+end
+task.spawn(function()
+	while toggle.Parent do
+		pcall(placeToggle)
+		task.wait(0.2)
+	end
+end)
+
 toastLabel = Ui.text({
 	Name = "AdminToast",
 	Visible = false,

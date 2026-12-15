@@ -74,6 +74,8 @@ function Kit.line(parent: Instance, items: { Item }, size: number, opts: { [stri
 				TextColor3 = o.color or Ui.WHITE,
 				Shadow = o.shadow,
 				ShadowColor = o.shadowColor,
+				Stroke = o.stroke,
+				StrokeColor = o.strokeColor,
 				LayoutOrder = i * 2,
 				Size = UDim2.fromOffset(w, math.floor(size * 1.3)),
 				ZIndex = z,
@@ -89,7 +91,7 @@ local DARK = { green = "#0f2a12", garage = "#0b2350", ten = "#2e0b52", navy = "#
 
 -- A chunky button with an icon line inside. colors: green (buy), ten (gems), navy (locked),
 -- garage (blue), white, gold, red.
-function Kit.button(props: { [string]: any }, colors: string, items: { Item }, onClick: (() -> ())?, size: number?): (Frame, TextButton)
+function Kit.button(props: { [string]: any }, colors: string, items: { Item }, onClick: (() -> ())?, size: number?, outline: number?): (Frame, TextButton)
 	local light = colors == "white" or colors == "grey" or colors == "gold"
 	local shadow, face = Ui.button(props, colors, onClick, {
 		radius = 12,
@@ -103,6 +105,8 @@ function Kit.button(props: { [string]: any }, colors: string, items: { Item }, o
 		color = if light then Kit.INK else Ui.WHITE,
 		shadow = if light then nil else 2,
 		shadowColor = Color3.fromHex(DARK[colors] or DARK.green),
+		stroke = if light then nil else outline,
+		strokeColor = Color3.fromHex(DARK[colors] or DARK.green),
 	}, { ZIndex = 4 })
 	return shadow, face
 end
@@ -122,15 +126,41 @@ function Kit.costItems(cost: { [string]: any }): { Item }
 	return items
 end
 
+-- How wide a line of items is at `size` (Kit.line's pieces and gaps).
+function Kit.lineWidth(items: { Item }, size: number): number
+	local w, pieces = 0, 0
+	for _, it in items do
+		if it.kind then
+			w += math.floor(size * 1.25 + 0.5)
+			pieces += 1
+		end
+		if it.text and it.text ~= "" then
+			w += Ui.textWidth(it.text, size) + 4
+			pieces += 1
+		end
+	end
+	return w + math.max(0, pieces - 1) * math.max(3, math.floor(size * 0.25))
+end
+
 -- A buy button showing its price: green for coins, purple for gems, "FREE" when it costs nothing.
+-- The price is as big as the button takes (up to 24, the bold display face with an outline;
+-- never under 16), so "🪙 97,700 ⚙️ 20" reads at a glance on a phone (Kegan, 2026-12-14: prices
+-- were hard to read). A size passed in is the most it grows to.
 function Kit.price(props: { [string]: any }, cost: { [string]: any }, onClick: () -> (), size: number?): (Frame, TextButton)
 	local items = Kit.costItems(cost)
 	if #items == 0 then
 		items = { { text = "FREE" } }
 	end
 	local gems = (cost.bucks or 0) > 0 and (cost.coins or 0) == 0
-	local n = #items
-	return Kit.button(props, if gems then "ten" else "green", items, onClick, size or (if n > 1 then 15 else 18))
+	local box = props.Size
+	local w = if typeof(box) == "UDim2" and box.X.Scale == 0 then box.X.Offset else 140
+	local h = if typeof(box) == "UDim2" and box.Y.Scale == 0 and box.Y.Offset > 0 then box.Y.Offset else 44
+	local fit = math.max(size or 24, 16)
+	-- (Room for the button's rounded ends, and its words' outline and drop above and below.)
+	while fit > 16 and (Kit.lineWidth(items, fit) > w - 18 or fit * 1.25 > h - 10) do
+		fit -= 1
+	end
+	return Kit.button(props, if gems then "ten" else "green", items, onClick, fit, 1.5)
 end
 
 -- A part, colour or hat that unlocks at a level: navy, a gold lock and the level.
