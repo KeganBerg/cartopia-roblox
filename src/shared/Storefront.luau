@@ -48,22 +48,26 @@ export type Unit = { face: { number }, theta: number, front: { number }, w: numb
 --   chinatown pagoda fronts (red lacquer, green tiled eaves, gold-on-red signs); dim sum halls,
 --             herbal shops, tea houses, noodle bars, bakeries
 --   financial black granite and bronze, lit tickers on the canopies; banks, brokers, jewellers
-Storefront.DISTRICTS = { "old", "market", "downtown", "chinatown", "financial" }
+--   seaport   painted clapboard in harbour colours, rope and life rings, ship's lanterns;
+--             fishmongers, chowder and crab shacks, tea rooms, a harbour hotel
+Storefront.DISTRICTS = { "old", "market", "downtown", "chinatown", "financial", "seaport" }
 local TRADES: { [string]: { string } } = {
 	old = { "books", "tea", "bistro", "florist", "boutique", "bagels", "vinyl", "deli" },
 	market = { "deli", "bagels", "juice", "florist", "burgers", "tea", "ramen" },
 	downtown = { "bank", "hotel", "gallery", "sushi", "gym", "optics", "pharmacy", "shoes" },
 	chinatown = { "dimsum", "dimsum", "dimsum", "herbal", "herbal", "tea", "ramen", "bagels", "florist", "games" },
 	financial = { "broker", "broker", "broker", "jeweler", "jeweler", "bank", "bank", "hotel", "sushi", "bistro", "shoes" },
+	seaport = { "fish", "fish", "fish", "chowder", "chowder", "chowder", "tea", "bistro", "hotel", "books", "florist" },
 }
 -- How often a shop takes one of its part of town's trades (else any).
-local KEEN: { [string]: number } = { chinatown = 0.75, financial = 0.75 }
+local KEEN: { [string]: number } = { chinatown = 0.75, financial = 0.75, seaport = 0.75 }
 local LEANS: { [string]: { string } } = {
 	old = { "brick", "brick", "timber", "timber", "stone", "cafe", "boutique" },
 	market = { "market", "market", "market", "diner", "cafe", "timber", "brick" },
 	downtown = { "modern", "modern", "modern", "stone", "stone", "boutique", "cafe", "neon" },
 	chinatown = { "pagoda", "pagoda", "pagoda", "pagoda", "neon", "cafe", "timber" },
 	financial = { "granite", "granite", "granite", "stone", "stone", "modern" },
+	seaport = { "dock", "dock", "dock", "dock", "brick", "timber", "cafe" },
 }
 
 Storefront.UNIT = 46 -- about this wide
@@ -286,7 +290,9 @@ end
 --             ends, gold letters on a red board, a tall sign down the front, lanterns by the door
 --   granite   polished black granite piers with bronze fins, tall clear glass in bronze, gilded
 --             letters on black glass, a bronze canopy carrying a lit stock ticker
-Storefront.STYLES = { "brick", "timber", "modern", "market", "diner", "stone", "cafe", "boutique", "neon", "pagoda", "granite" }
+--   dock      painted clapboard in harbour colours with white trim, a rope along the fascia, a
+--             striped awning, a ship's lantern by the door, a life ring, crates and a barrel out front
+Storefront.STYLES = { "brick", "timber", "modern", "market", "diner", "stone", "cafe", "boutique", "neon", "pagoda", "granite", "dock" }
 local LIKES: { [string]: { string } } = {
 	deli = { "market", "brick" },
 	ramen = { "cafe", "timber" },
@@ -312,6 +318,8 @@ local LIKES: { [string]: { string } } = {
 	dimsum = { "pagoda" },
 	broker = { "granite", "modern" },
 	jeweler = { "granite", "stone" },
+	fish = { "dock", "market" },
+	chowder = { "dock", "diner" },
 	herbal = { "pagoda", "timber" },
 }
 function Storefront.style(kind: string, seed: number, district: string?): string
@@ -350,6 +358,9 @@ local CREAM = "#e8e0d2"
 -- Chinatown's pagoda fronts: lacquer reds, gold, glazed tiles ({ eave, ridge and edge }).
 local LACQUER = { "#a8231d", "#8e1b17", "#9e2a22", "#b52a20" }
 local GOLD = "#d4a53a"
+-- The Seaport's clapboard: harbour colours, white trim, rope.
+local HARBOUR = { "#2f5d7c", "#b3261e", "#e0b23c", "#3f7f6e", "#1d3346", "#6fa3b8", "#e07b24" }
+local TRIM, ROPE = "#f4f1ea", "#c8a870"
 -- The Financial District's granite fronts: bronze, and the market's prices on their tickers.
 local BRONZE = "#9c7a42"
 local function quote(sym: string, ch: number): string
@@ -391,6 +402,8 @@ local NAMES: { [string]: { string } } = {
 	herbal = { "Chen Herbal Shop", "Jade Root Herbs", "Golden Lotus Herbs", "Wong Apothecary", "Five Treasures Herbs", "Old Pine Herbs" },
 	broker = { "Meridian Capital", "Bullseye Brokers", "Summit Securities", "Golden Ledger", "Ironclad Investments", "Bluechip & Co" },
 	jeweler = { "Diamond Dome", "Carat Club", "Gilded Gem", "Sparkle & Stone", "The Ring Vault", "Goldleaf Jewels" },
+	fish = { "Pier Fish Co", "Gull Point Seafood", "Tidewater Fish", "Saltwind Fishmongers", "Blue Harbor Fish", "Net and Hook" },
+	chowder = { "Pier Chowder House", "Crabby Jack's", "Lobster Pot", "The Galley", "Clam Cove", "Anchor Fry House" },
 	lobby = { "One Meridian Plaza", "Harbor Tower", "Skyline Center", "Lexington Tower", "Atlas Building", "Crown Plaza Tower" },
 }
 -- With nth (Storefront.number) the shop's own name, never another's (shared/ShopNames).
@@ -420,7 +433,7 @@ local SHORT: { [string]: string } = {
 	deli = "DELI", ramen = "RAMEN", boutique = "SHOP", gallery = "ART", bagels = "BAKERY", sushi = "SUSHI",
 	juice = "JUICE", vinyl = "RECORDS", shoes = "SHOES", optics = "EYES", bistro = "CAFE", games = "GAMES",
 	florist = "FLOWERS", tea = "TEA", burgers = "EAT", books = "BOOKS", hotel = "HOTEL", bank = "BANK",
-	pharmacy = "PHARMACY", gym = "GYM", lobby = "LOBBY", dimsum = "DIM SUM", herbal = "HERBS", broker = "STOCKS", jeweler = "JEWELS",
+	pharmacy = "PHARMACY", gym = "GYM", lobby = "LOBBY", dimsum = "DIM SUM", herbal = "HERBS", broker = "STOCKS", jeweler = "JEWELS", fish = "FISH", chowder = "CHOWDER",
 }
 function Storefront.sign(kind: string, seed: number, style: string, nth: number?): Sign
 	local name = Storefront.name(kind, seed, nth)
@@ -454,6 +467,10 @@ function Storefront.sign(kind: string, seed: number, style: string, nth: number?
 	elseif style == "granite" then
 		-- Gilded letters on black glass, lit; the canopy's ticker runs the market's prices.
 		return { name = string.upper(name), font = if r < 0.5 then "Bodoni" else "GothamBlack", plate = "#0e0f12", plateM = "Glass", tc = "#ecc96a", ts = "#2a1d05", glow = true, pad = 0.14, ticker = true }
+	elseif style == "dock" then
+		-- Big friendly painted letters on a white plank board, the trade's word on a board hung out.
+		local paint = pick(HARBOUR, seed, 1)
+		return { name = string.upper(name), font = if r < 0.5 then "LuckiestGuy" else "DenkOne", plate = TRIM, plateM = "WoodPlanks", tc = if paint == "#e0b23c" or paint == "#6fa3b8" then "#1d3346" else paint, ts = "none", pad = 0.12, blade = short, bladeC = "#1d3346", bladeTc = TRIM, bladeFont = "LuckiestGuy" }
 	elseif style == "pagoda" then
 		-- Gold letters on a red lacquer board (or red on gold), lit after dark, and the trade's word
 		-- down a tall red sign hung out over the sidewalk.
@@ -533,6 +550,10 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 		wall, wallM = pick(PASTEL, seed, 1), "Plaster"
 		frame, frameM = "#c9a24a", "Metal"
 		riser, pierW, pierOut, pierM, bars, transom = 1.2, 1.8, 0.8, "Plaster", 4.5, true
+	elseif style == "dock" then
+		wall, wallM = pick(HARBOUR, seed, 1), "WoodPlanks"
+		frame, frameM = TRIM, "WoodPlanks"
+		riser, pierW, pierOut, pierM, bars, transom = 2.6, 1.8, 0.9, "WoodPlanks", 4.5, true
 	elseif style == "granite" then
 		wall, wallM = pick({ "#1c1d21", "#24262b", "#2b2622" }, seed, 1), "SmoothPlastic"
 		frame, frameM = BRONZE, "Metal"
@@ -644,6 +665,10 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 	elseif style == "diner" then
 		box("Chrome", 0, TOP, -fasciaOut - 0.1, inner, 0.3, 0.3, "#dfe6ea", "Metal", { lod = "fine" })
 		box("Chrome", 0, H - 0.3, -fasciaOut - 0.1, inner, 0.3, 0.3, "#dfe6ea", "Metal", { lod = "fine" })
+	elseif style == "dock" then
+		-- A white cornice over the fascia, a rope along its foot.
+		box("Cornice", 0, H - 0.8, -fasciaOut - 0.2, W + 0.4, 0.8, 1.2, TRIM, "WoodPlanks")
+		put({ n = "Rope", s = "Cylinder", y = floor + TOP + 0.2, w = inner, h = 0.45, d = 0.45, c = ROPE, m = "Fabric", lod = "fine" }, 0, -fasciaOut - 0.15)
 	elseif style == "granite" then
 		-- Bronze fins up the piers, a bronze band along the fascia's head.
 		for _, sd in { -1, 1 } do
@@ -753,6 +778,31 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 			for _, c2 in { -1, 1 } do
 				box("Chair", a + c2 * 2, 0, -2.4, 1.1, 1.6, 1.1, "#263238", "Metal", { lod = "fine" })
 				box("ChairBack", a + c2 * 2.5, 1.6, -2.4, 0.15, 1.4, 1.1, "#263238", "Metal", { lod = "fine" })
+			end
+		end
+	elseif style == "dock" then
+		-- A striped awning in the front's colour; a ship's lantern on a bracket by the door; a life
+		-- ring on the pier; a barrel and a crate (or a lobster pot) out front.
+		local paint = pick(HARBOUR, seed, 1)
+		slope("Awning", inner - 0.6, 4.6, if paint == "#1d3346" then "#2f5d7c" else "#1d3346", nil, 0.9)
+		local sd = if hash(seed, 44) < 0.5 then -1 else 1
+		local la = sd * (DOOR / 2 + 1.3)
+		box("LanternArm", la, 8.6, -0.7, 0.2, 0.2, 1.2, "#1b1b1b", "Metal", { lod = "fine" })
+		box("LanternCap", la, 8.25, -1.25, 0.9, 0.35, 0.9, "#1b1b1b", "Metal", { lod = "fine" })
+		put({ n = "ShopLantern", s = "Block", y = floor + 7.55, w = 0.75, h = 1.05, d = 0.75, c = "#ffe9b0", m = "Glass", lamp = "#ffcf7a", lod = "fine" }, la, -1.25)
+		box("LanternCap", la, 6.85, -1.25, 0.9, 0.18, 0.9, "#c9a24a", "Metal", { lod = "fine" })
+		local ra = -sd * (W / 2 - pierW / 2)
+		for k = 0, 7 do
+			local ang = k / 8 * math.pi * 2
+			put({ n = "LifeRing", s = "Block", y = floor + 6.5 + math.sin(ang) * 0.9, w = 0.5, h = 0.75, d = 0.25, rz = ang, c = if k % 2 == 0 then "#e53935" else "#f4f4f2", m = "SmoothPlastic", lod = "fine" }, ra + math.cos(ang) * 0.9, -pierOut - 0.15)
+		end
+		if pane > 4 then
+			local ca = sd * (W / 2 - pierW - 2.2)
+			put({ n = "Barrel", s = "Cylinder", y = floor + 1.4, w = 2.8, h = 2, d = 2, rz = math.pi / 2, c = "#7a5a3a", m = "WoodPlanks", lod = "fine" }, ca, -1.6)
+			if hash(seed, 45) < 0.5 then
+				box("Crate", ca - sd * 2.4, 0, -1.6, 2, 1.6, 2, "#b08a5a", "WoodPlanks", { lod = "fine" })
+			else
+				box("LobsterPot", ca - sd * 2.4, 0, -1.6, 2.2, 1.4, 2.8, "#35543c", "Fabric", { lod = "fine" })
 			end
 		end
 	elseif style == "granite" then

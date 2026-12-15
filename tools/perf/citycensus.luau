@@ -302,7 +302,7 @@ for _, s in SPOTS do
 				if d:IsA("BasePart") and d.Transparency < 1 then
 					local q = d.CFrame.Position
 					local r = if top.Name == "HorizonCity" then 3000 else 700
-					if Vector3.new(q.X - eye.X, 0, q.Z - eye.Z).Magnitude < r then
+					if Vector3.new(q.X - eye.X, 0, q.Z - eye.Z).Magnitude < r or d.Size.X > 400 or d.Size.Z > 400 then
 						local ok, row = pcall(Gui.partOf, d)
 						if ok then
 							table.insert(out, row)

@@ -105,6 +105,19 @@ const FAMILY = [
   [/^(Table|TableLeg|Chair|ChairBack|Umbrella|Parasol)/, 'cafe seats'],
   [/^Gate/, 'chinatown gate'],
   [/^Bull/, 'bull statue'],
+  // The harbour (shared/Harbour): each kind of thing on the quays is one object's parts.
+  [/^Boat/, 'boat'],
+  [/^(Pier|RingPost|RingBuoy)/, 'pier'],
+  [/^Jetty/, 'jetty'],
+  [/^Anchor/, 'anchor'],
+  [/^Light(Base|Tower|Door|Window|Gallery|Rail|Room|Lamp|Dome|Vane)$/, 'lighthouse'],
+  [/^Crane/, 'crane'],
+  [/^(Hall|Stall)/, 'fish hall'],
+  [/^Gull/, 'gull'],
+  [/^Office/, 'harbour office'],
+  [/^Box(Body|Rib|Word|Bar|Snow)$/, 'container'],
+  [/^Port(Post|Sign)$/, 'port sign'],
+  [/^MooringBollard$/, 'mooring bollard'],
 ]
 function family(name) {
   for (const [re, f] of FAMILY) if (re.test(name)) return f
