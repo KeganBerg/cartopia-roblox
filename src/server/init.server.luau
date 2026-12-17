@@ -77,6 +77,7 @@ local Crates = require(script.Crates)
 local Arcade = require(script.Arcade)
 local Policies = require(script.Policies)
 local Purchases = require(script.Purchases)
+local Guard = require(script.Guard)
 local Policy = require(ReplicatedStorage.Shared.Policy)
 local Splash = require(script.Splash)
 local Social = require(script.Social)
@@ -3301,7 +3302,7 @@ do
 	local MAX_SPEED = 260 -- studs a second; faster is a teleport, not driving
 	local lastAt: { [Player]: Vector3 } = {}
 	local studs: { [Player]: number } = {}
-	local driftAt: { [Player]: number } = {}
+	local driftAt: { [Player]: Guard.DriftState } = {}
 	local drift = Instance.new("RemoteEvent")
 	drift.Name = "EventDrift"
 	drift.Parent = remotes
@@ -3313,10 +3314,9 @@ do
 		if not hum or not hum.SeatPart then
 			return
 		end
-		local t = os.clock()
-		local gap = t - (driftAt[player] or (t - 10))
-		driftAt[player] = t
-		local ok = math.floor(math.min(secs, gap + 1, 30))
+		-- Held to the real time since the last report, however often they report (Guard.drift).
+		local ok, state = Guard.drift(driftAt[player], secs, os.clock())
+		driftAt[player] = state
 		if ok > 0 then
 			events:count(player.UserId, "driftSec", ok)
 		end
@@ -4426,9 +4426,20 @@ MarketplaceService.ProcessReceipt = function(info: any)
 	return if result == "granted" then Enum.ProductPurchaseDecision.PurchaseGranted else Enum.ProductPurchaseDecision.NotProcessedYet
 end
 
--- A car pack's Game Pass bought in game (payPass above).
+-- A car pack's Game Pass bought in game (payPass above). Exploiters can fire this event with
+-- bought = true for a pass they never paid for, so nothing is given until Roblox itself says they
+-- own it (Guard.ownsPass asks UserOwnsGamePassAsync, waiting a little for a fresh buy to show up).
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, pass: number, bought: boolean)
-	if not bought then
+	if not bought or type(pass) ~= "number" then
+		return
+	end
+	local owns = Guard.ownsPass(function()
+		return pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, pass)
+	end, task.wait)
+	if not owns or not player.Parent then
+		if not owns then
+			warn(`[Cartopia] game pass {pass} for {player.Name}: Roblox doesn't say they own it, nothing given`)
+		end
 		return
 	end
 	for id, p in GamePasses do

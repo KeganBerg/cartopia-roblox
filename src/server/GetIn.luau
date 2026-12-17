@@ -22,6 +22,7 @@ local Panels = require(Shared.Models.Panels) :: any
 local Trim = require(Shared.Models.Trim) :: any
 local Skins = require(Shared.Models.Skins) :: any
 local Drive = require(script.Parent.Drive) :: any
+local Guard = require(script.Parent.Guard)
 local CarCall = require(Shared.CarCall) :: any
 local Metro = require(Shared.Metro) :: any
 local Landscape = require(Shared.Landscape) :: any
@@ -333,7 +334,13 @@ function GetIn.start(towns: any)
 	local remote = Instance.new("RemoteFunction")
 	remote.Name = "GetIn"
 	remote.Parent = remotes
+	-- Every get in builds a car model here, so a script spamming enter/exit could lag the whole
+	-- server: a few a second at most (far more than a player pressing E ever needs).
+	local calls = Guard.bucket(3, 6)
 	remote.OnServerInvoke = function(player: Player, op: any, spec: any)
+		if not calls.allow(player, os.clock()) then
+			return false, "slow down"
+		end
 		if op == "enter" then
 			return GetIn.enter(player, towns, spec)
 		elseif op == "exit" then
@@ -347,6 +354,7 @@ function GetIn.start(towns: any)
 	Players.PlayerRemoving:Connect(function(player)
 		riding[player] = nil
 		called[player] = nil
+		calls.forget(player)
 	end)
 end
 
