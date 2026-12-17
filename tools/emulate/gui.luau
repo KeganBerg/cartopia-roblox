@@ -151,6 +151,17 @@ function Gui.partOf(d)
 				clear = label.BackgroundTransparency >= 1 or nil,
 				stroke = if label.TextStrokeTransparency < 1 then label.TextStrokeColor3:ToHex() else nil,
 				face = enumName(surface.Face),
+				font = (fontOf(label)),
+				-- A UIStroke round the letters: its colour and thickness in studs.
+				ustroke = (function()
+					local st = label:FindFirstChildOfClass("UIStroke")
+					if not st then
+						return nil
+					end
+					local ppu = if surface:IsA("SurfaceGui") then surface.PixelsPerStud else 50
+					return { st.Color:ToHex(), st.Thickness / ppu }
+				end)(),
+				rot = if label.Rotation ~= 0 then label.Rotation else nil,
 			}
 			elseif surface and surface:GetAttribute("Checker") then (function()
 				local back = surface:FindFirstChildOfClass("Frame")

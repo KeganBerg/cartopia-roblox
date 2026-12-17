@@ -28,6 +28,7 @@ local A = require(Shared:WaitForChild("Arena")) :: any
 local Sim = require(Shared:WaitForChild("HoopsSim")) :: any
 local League = require(Shared:WaitForChild("HoopsLeague")) :: any
 local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
+local SignKit = require(script.Parent:WaitForChild("SignKit")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 local DayNight = require(script.Parent:WaitForChild("DayNight")) :: any
 
@@ -73,6 +74,7 @@ local FONT = Font.new("rbxasset://fonts/families/LuckiestGuy.json")
 local BODY = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
 
 local T = League.TEAMS[League.HOME]
+local F = SignKit.FONTS
 
 -- ---- Pieces -------------------------------------------------------------------------------------
 
@@ -111,6 +113,55 @@ local function bar(parent: Instance, a: Vector3, b: Vector3, w: number, color: C
 		return part(parent, Vector3.new(L, w, w), cf * CFrame.Angles(0, HALF_PI, 0), color, material, false, Enum.PartType.Cylinder)
 	end
 	return part(parent, Vector3.new(w, w, L), cf, color, material)
+end
+
+-- A queue post at (x, z) on the floor y: a weighted base, a chrome post, its cap.
+local CHROME = Color3.fromHex("#c9ced4")
+local function stanchion(parent: Instance, x: number, z: number, y: number)
+	post(parent, x, z, y, y + 0.1, 1.1, Color3.fromHex("#2b2f36"), Enum.Material.Metal)
+	post(parent, x, z, y + 0.1, y + 0.22, 0.5, Color3.fromHex("#2b2f36"), Enum.Material.Metal)
+	post(parent, x, z, y + 0.22, y + 3, 0.24, CHROME, Enum.Material.Metal, true)
+	post(parent, x, z, y + 3, y + 3.1, 0.36, Color3.fromHex("#2b2f36"), Enum.Material.Metal)
+end
+-- A queue belt from post (x0, z0) to post (x1, z1): out of its cassette on the first post's top,
+-- clipped into the second's, the fabric running from post side to post side.
+local function belt(parent: Instance, x0: number, z0: number, x1: number, z1: number, y: number, color: Color3)
+	local a, b = Vector3.new(x0, y + 2.75, z0), Vector3.new(x1, y + 2.75, z1)
+	local L = (b - a).Magnitude
+	local cf = CFrame.lookAt((a + b) / 2, b)
+	part(parent, Vector3.new(0.04, 0.22, L - 0.24), cf, color, Enum.Material.Fabric)
+	part(parent, Vector3.new(0.4, 0.42, 0.4), CFrame.new(a), Color3.fromHex("#2b2f36"), Enum.Material.Metal)
+	part(parent, Vector3.new(0.3, 0.26, 0.3), CFrame.new(b), Color3.fromHex("#2b2f36"), Enum.Material.Metal)
+end
+-- A ball rack: a chrome frame with two tiers of rails (the back one higher), each ball sitting
+-- on its tier's two rails. `f`: the rack's middle on the floor, its long side along x.
+local function ballRack(parent: Instance, f: CFrame, n: number)
+	local W = n * 0.86 + 0.4
+	local R = 0.39 -- a ball's radius
+	local RAIL = 0.12
+	for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+		local p = f * CFrame.new(c[1] * W / 2, 0, c[2] * 0.75)
+		post(parent, p.X, p.Z, p.Y, p.Y + (if c[2] < 0 then 2.9 else 1.7), 0.12, CHROME, Enum.Material.Metal)
+		post(parent, p.X, p.Z, p.Y, p.Y + 0.05, 0.3, Color3.fromHex("#2b2f36"), Enum.Material.Metal)
+	end
+	for t, tier in { { 0.4, 1.5 }, { -0.4, 2.7 } } do
+		local tz, ty = tier[1], tier[2]
+		for _, e in { -0.3, 0.3 } do
+			part(parent, Vector3.new(W, RAIL, RAIL), f * CFrame.new(0, ty, tz + e), CHROME, Enum.Material.Metal, false, Enum.PartType.Cylinder)
+		end
+		-- (Resting on two rails 0.6 apart: the ball's middle this far over theirs.)
+		local up = math.sqrt((R + RAIL / 2) ^ 2 - 0.3 ^ 2)
+		for q = 0, n - 1 do
+			local x = -(n - 1) * 0.43 + q * 0.86
+			local ball = part(parent, Vector3.one * R * 2, f * CFrame.new(x, ty + up, tz) * CFrame.Angles(0, (q + t) * 0.9, 0.4), Color3.fromHex("#e2661b"), Enum.Material.SmoothPlastic, false, Enum.PartType.Ball)
+			ball.Name = "RackBall"
+		end
+	end
+	-- The frame's side bars joining the tiers.
+	for _, e in { -1, 1 } do
+		part(parent, Vector3.new(0.1, 0.1, 1.5), f * CFrame.new(e * W / 2, 1.5, 0), CHROME, Enum.Material.Metal)
+		part(parent, Vector3.new(0.1, 0.1, 1.5), f * CFrame.new(e * W / 2, 2.7, 0), CHROME, Enum.Material.Metal)
+	end
 end
 
 -- Words on a part's face.
@@ -261,8 +312,11 @@ job("far", "exterior", function(m: Model)
 	end
 	-- HOME OF THE METEORS on the back, the team's ball on the ends (the front's sign is the
 	-- atrium's, below).
-	local back = box(m, -FX - 3.15, 0, 21, 31, 0.6, 64, 0, NAVY, Enum.Material.Metal)
-	words(back, "HOME OF THE METEORS", WHITE, Enum.NormalId.Left, ORANGE, 12)
+	box(m, -FX - 3.15, 0, 21, 31, 0.6, 64, 0, NAVY, Enum.Material.Metal)
+	-- Raised channel letters on it, white faces outlined in orange on deep orange returns.
+	SignKit.letters(m, SignKit.facing(Vector3.new(-FX - 3.45 - 6 * 0.12, 26, 0), Vector3.new(-1, 0, 0)), 60, 7.4, "HOME OF THE METEORS", {
+		font = F.lucky, tc = WHITE, ts = ORANGE, side = C("#a84300"), layers = 6, step = 0.12,
+	})
 	for _, s in { -1, 1 } do
 		local z = s * (A.HZ + O + 1.25)
 		-- A basketball: an orange disc with its black seams.
@@ -294,7 +348,7 @@ job("far", "exterior", function(m: Model)
 		words(num, b[2], ORANGE, Enum.NormalId.Right, WHITE, 8)
 		local nm = box(m, x + 0.14, z, 20.8, 24.6, 0.05, 12, 0, WHITE)
 		nm.Transparency = 1
-		words(nm, b[3], WHITE, Enum.NormalId.Right, nil, 10)
+		SignKit.label(nm, b[3], WHITE, F.lucky, C("#0a1224"), Enum.NormalId.Right)
 		local _ = cloth
 		box(m, x, z, 39, 39.6, 0.5, 14, 0, STEEL_DARK, Enum.Material.Metal)
 		box(m, x, z, 19.1, 19.5, 0.5, 14, 0, STEEL_DARK, Enum.Material.Metal)
@@ -310,10 +364,10 @@ job("far", "exterior", function(m: Model)
 	for _, p in { box(m, ax1 + 1.65, 0, ah + 0.9, ah + 1.2, 0.1, az * 2 + 2, 0, ORANGE, Enum.Material.Neon), box(m, ax1 + 1.65, 0, ah - 5.9, ah - 5.6, 0.1, az * 2 + 2, 0, ORANGE, Enum.Material.Neon) } do
 		lamp(p)
 	end
-	local title = box(m, ax1 + 1.7, 0, ah - 5.4, ah + 0.7, 0.1, az * 2 - 4, 0, NAVY)
-	title.Transparency = 1
-	local tl = words(title, "MERIDIAN ARENA", WHITE, Enum.NormalId.Right, ORANGE, 10)
-	tl.LineHeight = 0.9
+	-- MERIDIAN ARENA in raised channel letters on the brow.
+	SignKit.letters(m, SignKit.facing(Vector3.new(ax1 + 1.65 + 6 * 0.12, ah - 2.35, 0), Vector3.new(1, 0, 0)), az * 2 - 4, 6, "MERIDIAN ARENA", {
+		font = F.lucky, tc = WHITE, ts = ORANGE, side = C("#a84300"), layers = 6, step = 0.12,
+	})
 	local _ = brow
 	-- Glass walls: the front (open where the doors are) and the two sides.
 	local function pane(x: number, z: number, y0: number, y1: number, w: number, d: number)
@@ -344,7 +398,10 @@ job("far", "exterior", function(m: Model)
 	part(m, Vector3.new(7, 7, 7), CFrame.new((ax0 + ax1) / 2, ah - 9, 0), ORANGE, Enum.Material.SmoothPlastic, false, Enum.PartType.Ball)
 	post(m, (ax0 + ax1) / 2, 0, ah - 5.5, ah - 0.4, 0.15, STEEL)
 	local inner = box(m, ax0 + 1.2, 0, 15, 26, 0.3, 30, 0, NAVY, Enum.Material.Fabric)
-	words(inner, "WELCOME TO METEOR COUNTRY", ORANGE, Enum.NormalId.Right, nil, 12)
+	SignKit.label(inner, "WELCOME TO METEOR COUNTRY", ORANGE, F.bangers, WHITE, Enum.NormalId.Right)
+	for _, y in { 15.15, 25.85 } do
+		box(m, ax0 + 1.37, 0, y - 0.15, y + 0.15, 0.04, 30, 0, ORANGE, Enum.Material.Fabric)
+	end
 	-- The doors in the front's lower glass: steel frames, the doors standing open between panes.
 	local n = 8
 	for q = 0, n do
@@ -508,12 +565,12 @@ job("base", "plaza", function(m: Model)
 		end
 		-- A bench and a ball rack by the side.
 		box(m, -w / 2 - 1.5, zc, cy, cy + 1.6, 1.6, 10, 0, C("#8a5a32"), Enum.Material.Wood, true)
-		for q = 0, 2 do
-			part(m, Vector3.new(1.3, 1.3, 1.3), CFrame.new(w / 2 + 1.6, cy + 2.2, zc - 1.6 + q * 1.6), ORANGE, Enum.Material.SmoothPlastic, false, Enum.PartType.Ball)
-		end
-		box(m, w / 2 + 1.6, zc, cy, cy + 1.5, 1.6, 5, 0, STEEL_DARK, Enum.Material.Metal, true)
-		local sign = box(m, -w / 2 - 2.5, zc, cy + 4, cy + 6.5, 0.2, 12, 0, NAVY)
-		words(sign, "PICKUP COURT", WHITE, Enum.NormalId.Right, nil, 20)
+		ballRack(m, CFrame.new(w / 2 + 1.8, cy, zc) * CFrame.Angles(0, -HALF_PI, 0), 4)
+		-- Its sign on two posts, lettered both sides (the court and the plaza).
+		SignKit.cabinet(m, SignKit.facing(Vector3.new(-w / 2 - 2.5 + 0.3, cy + 5.25, zc), Vector3.new(1, 0, 0)), 12, 2.5, {
+			text = "PICKUP COURT", font = F.bangers, tc = WHITE, ts = NAVY, face = ORANGE, can = NAVY,
+			icon = "ball", both = true, depth = 0.6,
+		})
 		post(m, -w / 2 - 2.5, zc - 5, cy, cy + 4, 0.3, STEEL_DARK)
 		post(m, -w / 2 - 2.5, zc + 5, cy, cy + 4, 0.3, STEEL_DARK)
 	end
@@ -525,8 +582,10 @@ job("base", "plaza", function(m: Model)
 		local w = box(m, kx + 3.55, z, cy + 3.5, cy + 6.5, 0.1, 4, 0, C("#ffe9b3"), Enum.Material.Neon)
 		lamp(w)
 	end
-	local tk = box(m, kx + 3.6, kz, cy + 7, cy + 8.6, 0.1, 10, 0, NAVY)
-	words(tk, "BOX OFFICE", WHITE, Enum.NormalId.Right, nil, 20)
+	SignKit.cabinet(m, SignKit.facing(Vector3.new(kx + 3.5 + 0.4, cy + 7.8, kz), Vector3.new(1, 0, 0)), 10.4, 1.7, {
+		text = "BOX OFFICE", font = F.lucky, tc = WHITE, ts = NAVY, face = ORANGE, can = NAVY,
+		icon = "ticket", depth = 0.4, glow = C("#fff2cc"),
+	})
 	-- Bike racks.
 	for k = 0, 3 do
 		local z = 60 + k * 3
@@ -1027,6 +1086,47 @@ local function inFrame(m: Instance, f: CFrame, x: number, y0: number, y1: number
 	return p
 end
 
+-- A sign's frame from a stand's: (x, y, z) in it, reading out into the concourse (+z).
+local function outFrame(f: CFrame, x: number, y: number, z: number): CFrame
+	return f * CFrame.new(x, y, z) * CFrame.Angles(0, math.pi, 0)
+end
+
+-- Every stand's own sign: its colours, its font, the icons drawn at its ends, and the short word
+-- on the blade sign hung out from its side so it reads from along the concourse.
+local STAND_SIGNS: { [string]: any } = {
+	dogs = { face = C("#d62828"), can = C("#ffd166"), tc = C("#ffd166"), ts = C("#3a0a0a"), font = F.bangers, icon = "dog", blade = "DOGS" },
+	pizza = { face = C("#2a9d8f"), can = C("#e9c46a"), tc = WHITE, ts = C("#0d3b35"), font = F.lucky, icon = "pizza", blade = "PIZZA" },
+	fries = { face = C("#ffb703"), can = C("#e63946"), tc = C("#e63946"), ts = WHITE, font = F.denk, icon = "fries", blade = "FRIES" },
+	popcorn = { face = C("#c1121f"), can = C("#fdf0d5"), tc = C("#fdf0d5"), ts = C("#5a0008"), font = F.fredoka, icon = "popcorn", blade = "POPCORN" },
+	nachos = { face = C("#264653"), can = C("#f4a261"), tc = C("#f4a261"), ts = C("#0f1f26"), font = F.marker, icon = "nachos", blade = "NACHOS" },
+	icecream = { face = C("#ff8fab"), can = C("#a2d2ff"), tc = WHITE, ts = C("#8a2b4a"), font = F.fredoka, icon = "cone", blade = "SCOOPS" },
+	drinks = { face = C("#0077b6"), can = C("#90e0ef"), tc = WHITE, ts = C("#023e58"), font = F.gotham, icon = "cup", blade = "DRINKS" },
+	snackbar = { face = NAVY, can = C("#6b4226"), tc = ORANGE, ts = C("#0a0f1e"), font = F.lucky, iconL = "cup", iconR = "dog", blade = "BAR" },
+	store = { face = ORANGE, can = NAVY, tc = WHITE, ts = NAVY, font = F.lucky, iconL = "jersey", iconR = "ball", blade = "STORE" },
+	restrooms = { face = C("#1d3557"), can = C("#cfd6dc"), tc = WHITE, ts = C("#0b1726"), font = F.gotham, iconL = "man", iconR = "woman", blade = "RESTROOMS", bladeIcon = "both" },
+}
+
+-- A stand's name sign on its soffit (y0..y1 in its frame, front at z) and its blade sign out
+-- from its side wall's front, both lit.
+local function standSign(m: Instance, f: CFrame, s: any, w: number, y0: number, y1: number, z: number, wallZ: number)
+	local st = STAND_SIGNS[s.id]
+	local h = y1 - y0
+	SignKit.cabinet(m, outFrame(f, 0, (y0 + y1) / 2, z), w, h, {
+		text = s.name, font = st.font, tc = st.tc, ts = st.ts, face = st.face, can = st.can,
+		icon = st.icon, iconL = st.iconL, iconR = st.iconR, round = true, glow = C("#fff2cc"),
+	})
+	-- The blade: out from the stand's left side wall (seen from the concourse), reading along it.
+	local bw, bh, reach = 6.4, 2.3, 0.7
+	local x = s.w / 2 - 0.3
+	local zc = wallZ + reach + bw / 2
+	-- (Its +x runs back to the wall: the stand's -z.)
+	local bcf = f * CFrame.fromMatrix(Vector3.new(x, 8.4, zc), Vector3.new(0, 0, -1), Vector3.new(0, 1, 0))
+	SignKit.blade(m, bcf, bw, bh, reach, {
+		text = st.blade, font = st.font, tc = st.tc, ts = st.ts, face = st.face, can = st.can,
+		iconL = st.bladeIcon or st.icon or st.iconL,
+	})
+end
+
 local FOOD_COLOURS = {
 	dogs = { "#d62828", "#ffd166" },
 	pizza = { "#2a9d8f", "#e9c46a" },
@@ -1049,44 +1149,16 @@ local function foodStand(m: Instance, s: any)
 	for _, e in { -1, 1 } do
 		inFrame(m, f, e * (w / 2 - 0.3), 0, 13.5, -3, 0.6, 5.8, c2, Enum.Material.SmoothPlastic, true)
 	end
-	local head = inFrame(m, f, 0, 10.6, 13.5, -0.2, w - 0.04, 1, c1, Enum.Material.SmoothPlastic, true)
-	words(head, `{s.icon} {s.name}`, WHITE, Enum.NormalId.Back, C("#1b1b1b"), 18)
-	lamp(inFrame(m, f, 0, 10.4, 10.6, 0.15, w - 0.4, 0.3, C("#fff2cc"), Enum.Material.Neon))
+	inFrame(m, f, 0, 10.6, 13.5, -0.2, w - 0.04, 1, c2, Enum.Material.SmoothPlastic, true)
+	standSign(m, f, s, w - 1.4, 10.9, 13.2, 0.3 + 0.5, -0.1)
 	-- The counter: a front panel in the stand's colour, stainless top, a sneeze guard.
 	inFrame(m, f, 0, 0, 3.4, -0.3, w - 1.2, 1.4, c1, Enum.Material.SmoothPlastic, true)
 	inFrame(m, f, 0, 3.4, 3.6, -0.3, w - 1, 1.8, C("#cfd6dc"), Enum.Material.Metal, true)
 	local guard = inFrame(m, f, 0, 4.6, 6.2, -0.9, w - 2, 0.1, C("#e6f4ff"), Enum.Material.Glass)
 	guard.Transparency = 0.7
 	-- The menu boards on the back wall (lit), what's on offer.
-	local menu = inFrame(m, f, 0, 6.6, 10, -5.25, w - 3, 0.1, C("#1b1d22"), Enum.Material.SmoothPlastic)
-	local g = Instance.new("SurfaceGui")
-	g.Face = Enum.NormalId.Back
-	g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	g.PixelsPerStud = 22
-	g.LightInfluence = 0
-	g.MaxDistance = 260
-	local list = Instance.new("Frame")
-	list.BackgroundTransparency = 1
-	list.Size = UDim2.fromScale(1, 1)
-	list.Parent = g
-	local layout = Instance.new("UIGridLayout")
-	layout.CellSize = UDim2.fromScale(0.5, 0.5)
-	layout.CellPadding = UDim2.fromOffset(0, 0)
-	layout.Parent = list
-	for _, item in s.menu do
-		local l = Instance.new("TextLabel")
-		l.BackgroundTransparency = 1
-		l.Text = item
-		l.TextScaled = true
-		l.FontFace = BODY
-		l.TextColor3 = C("#ffe9a8")
-		local pad = Instance.new("UIPadding")
-		pad.PaddingTop, pad.PaddingBottom = UDim.new(0.18, 0), UDim.new(0.18, 0)
-		pad.PaddingLeft, pad.PaddingRight = UDim.new(0.05, 0), UDim.new(0.05, 0)
-		pad.Parent = l
-		l.Parent = list
-	end
-	g.Parent = menu
+	local st = STAND_SIGNS[s.id]
+	SignKit.menu(m, outFrame(f, 0, 8.3, -5.3), w - 3, 3.4, s.name, s.menu, { band = st.face, tag = st.can, font = st.font })
 	-- The kitchen: its own machine on a back counter.
 	inFrame(m, f, 0, 0, 3.2, -4.4, w - 2, 1.8, C("#cfd6dc"), Enum.Material.Metal, true)
 	local id = s.id
@@ -1094,10 +1166,10 @@ local function foodStand(m: Instance, s: any)
 		-- A popcorn cart: glass box on red legs, full of popcorn.
 		for _, x in { -w / 4, w / 4 } do
 			inFrame(m, f, x, 3.2, 3.6, -4.4, 3, 2, C("#c1121f"), Enum.Material.SmoothPlastic)
-			local glass = inFrame(m, f, x, 3.6, 6.4, -4.4, 3, 2, C("#fff7e0"), Enum.Material.Glass)
+			local glass = inFrame(m, f, x, 3.6, 6.0, -4.4, 3, 2, C("#fff7e0"), Enum.Material.Glass)
 			glass.Transparency = 0.55
 			inFrame(m, f, x, 3.6, 5.2, -4.4, 2.7, 1.7, C("#fff1b8"), Enum.Material.Sand)
-			inFrame(m, f, x, 6.4, 6.9, -4.4, 3.2, 2.2, C("#c1121f"), Enum.Material.SmoothPlastic)
+			inFrame(m, f, x, 6.0, 6.45, -4.4, 3.2, 2.2, C("#c1121f"), Enum.Material.SmoothPlastic)
 		end
 	elseif id == "dogs" then
 		-- A roller grill of hot dogs.
@@ -1108,15 +1180,16 @@ local function foodStand(m: Instance, s: any)
 		inFrame(m, f, w / 4, 3.2, 5.6, -4.4, 3, 1.6, C("#cfd6dc"), Enum.Material.Metal)
 	elseif id == "pizza" then
 		-- A deck oven, a pizza on a stand.
-		inFrame(m, f, -w / 4, 3.2, 8, -4.6, 5, 1.8, C("#7a2e16"), Enum.Material.Brick)
-		inFrame(m, f, -w / 4, 4.4, 5.6, -3.65, 3.4, 0.1, C("#ff7b00"), Enum.Material.Neon)
+		-- (Kept under the menu board: its top at 6.4.)
+		inFrame(m, f, -w / 4, 3.2, 6.4, -4.6, 5, 1.8, C("#7a2e16"), Enum.Material.Brick)
+		inFrame(m, f, -w / 4, 4.1, 5.3, -3.65, 3.4, 0.1, C("#ff7b00"), Enum.Material.Neon)
 		local pz = part(m, Vector3.new(0.2, 2.4, 2.4), f * CFrame.new(w / 4, 3.4, -4.2) * CFrame.Angles(0, 0, HALF_PI), C("#f6bd60"), Enum.Material.SmoothPlastic, false, Enum.PartType.Cylinder)
 		pz.Name = "Pizza"
 	elseif id == "drinks" or id == "icecream" then
 		-- Drink fountains: a tall dispenser with its taps and lit panel.
 		for _, x in { -w / 4, w / 4 } do
-			inFrame(m, f, x, 3.2, 7.4, -4.6, 3.2, 1.6, C("#e5e5e5"), Enum.Material.Metal)
-			lamp(inFrame(m, f, x, 5.6, 7.1, -3.78, 2.8, 0.06, cols and c2 or WHITE, Enum.Material.Neon))
+			inFrame(m, f, x, 3.2, 6.4, -4.6, 3.2, 1.6, C("#e5e5e5"), Enum.Material.Metal)
+			lamp(inFrame(m, f, x, 5.0, 6.1, -3.78, 2.8, 0.06, cols and c2 or WHITE, Enum.Material.Neon))
 			for q = -1, 1 do
 				inFrame(m, f, x + q * 0.8, 4.4, 5, -3.7, 0.3, 0.3, C("#333333"), Enum.Material.Metal)
 			end
@@ -1127,19 +1200,15 @@ local function foodStand(m: Instance, s: any)
 			inFrame(m, f, q * 2.4, 3.2, 3.9, -4.4, 2, 1.6, C("#8a8f96"), Enum.Material.Metal)
 			inFrame(m, f, q * 2.4, 3.9, 4.6, -4.4, 1.6, 1.2, C("#b0b5bb"), Enum.Material.Metal)
 		end
-		lamp(inFrame(m, f, 0, 7.8, 8.1, -2.6, w - 4, 0.6, C("#ff9b4a"), Enum.Material.Neon))
+		-- The heat lamp over the fryers (under the menu board, not across it).
+		inFrame(m, f, 0, 6.0, 6.3, -4.0, w - 4, 0.8, STEEL_DARK, Enum.Material.Metal)
+		lamp(inFrame(m, f, 0, 5.9, 6.0, -4.0, w - 4.4, 0.5, C("#ff9b4a"), Enum.Material.Neon))
 	end
 	-- Cups, boxes and napkins on the counter.
 	for q = -2, 2 do
 		local p = part(m, Vector3.new(0.9, 0.55, 0.55), f * CFrame.new(q * 1.4, 4.05, -0.6) * CFrame.Angles(0, 0, HALF_PI), if q % 2 == 0 then c1 else WHITE, Enum.Material.SmoothPlastic, false, Enum.PartType.Cylinder)
 		p.Name = "Cup"
 	end
-	-- Queue rails in front.
-	for _, e in { -1, 1 } do
-		post(m, (f * CFrame.new(e * (w / 2 - 2), 0, 5)).X, (f * CFrame.new(e * (w / 2 - 2), 0, 5)).Z, 0, 3, 0.3, STEEL, Enum.Material.Metal)
-	end
-	local a, b = f * CFrame.new(-(w / 2 - 2), 2.8, 5), f * CFrame.new(w / 2 - 2, 2.8, 5)
-	bar(m, a.Position, b.Position, 0.15, C("#c0392b"), Enum.Material.Fabric)
 end
 
 -- The Sixth Man snack bar: a long bar with stools, high tables, TVs over the bar.
@@ -1147,9 +1216,8 @@ local function snackBar(m: Instance, s: any)
 	local f = standFrame(s)
 	local w = s.w
 	inFrame(m, f, 0, 0, 13.5, -6, w, 0.6, C("#3b2a20"), Enum.Material.Wood, true)
-	local head = inFrame(m, f, 0, 10.4, 13.5, -0.4, w, 1, NAVY, Enum.Material.SmoothPlastic, true)
-	words(head, "🥤 SIXTH MAN SNACK BAR", ORANGE, Enum.NormalId.Back, BLACK, 18)
-	lamp(inFrame(m, f, 0, 10.2, 10.4, -0.1, w - 0.4, 0.3, ORANGE, Enum.Material.Neon))
+	inFrame(m, f, 0, 10.4, 13.5, -0.4, w, 1, C("#3b2a20"), Enum.Material.Wood, true)
+	standSign(m, f, s, w * 0.62, 10.7, 13.2, 0.1 + 0.5, 0)
 	for _, e in { -1, 1 } do
 		inFrame(m, f, e * (w / 2 - 0.3), 0, 13.5, -3, 0.6, 6, C("#3b2a20"), Enum.Material.Wood, true)
 	end
@@ -1194,8 +1262,8 @@ local function teamStore(m: Instance, s: any)
 	local f = standFrame(s)
 	local w = s.w
 	inFrame(m, f, 0, 0, 13.5, -6, w, 0.6, NAVY, Enum.Material.SmoothPlastic, true)
-	local head = inFrame(m, f, 0, 10.4, 13.5, -0.4, w, 1, ORANGE, Enum.Material.SmoothPlastic, true)
-	words(head, "🏀 METEORS TEAM STORE", WHITE, Enum.NormalId.Back, NAVY, 18)
+	inFrame(m, f, 0, 10.4, 13.5, -0.4, w, 1, NAVY, Enum.Material.SmoothPlastic, true)
+	standSign(m, f, s, w - 2, 10.7, 13.2, 0.1 + 0.5, 0)
 	for _, e in { -1, 1 } do
 		inFrame(m, f, e * (w / 2 - 0.3), 0, 13.5, -3, 0.6, 6, NAVY, Enum.Material.SmoothPlastic, true)
 	end
@@ -1206,12 +1274,8 @@ local function teamStore(m: Instance, s: any)
 		words(j, tostring(T.roster[q + 1].num), if q % 2 == 0 then ORANGE else NAVY, Enum.NormalId.Back, nil, 20)
 		inFrame(m, f, x, 8.6, 8.8, -5.6, 2.8, 0.3, STEEL, Enum.Material.Metal)
 	end
-	-- A cage of basketballs.
-	local c = f * CFrame.new(-w / 4, 0, -2.4)
-	inFrame(m, f, -w / 4, 0, 3, -2.4, 3.4, 2.4, STEEL_DARK, Enum.Material.DiamondPlate)
-	for q = 0, 5 do
-		part(m, Vector3.new(0.8, 0.8, 0.8), c * CFrame.new(-1.1 + (q % 3) * 1.1, 3.4 + math.floor(q / 3) * 0.7, -0.4 + math.floor(q / 3) * 0.7), C("#e86a17"), Enum.Material.SmoothPlastic, false, Enum.PartType.Ball)
-	end
+	-- A rack of basketballs (back tier toward the wall).
+	ballRack(m, f * CFrame.new(-w / 4, 0, -2.4), 4)
 	-- The counter.
 	inFrame(m, f, w / 4, 0, 3.4, -1, w / 2 - 2, 1.4, WHITE, Enum.Material.SmoothPlastic, true)
 	inFrame(m, f, w / 4, 3.4, 3.6, -1, w / 2 - 1.6, 1.6, NAVY, Enum.Material.SmoothPlastic, true)
@@ -1229,9 +1293,7 @@ local function restrooms(m: Instance, s: any)
 	-- Tiles up to shoulder height (a band of the team's navy on top), a lit header with the word.
 	inFrame(m, f, 0, 0, 5.4, -0.66, w - 0.2, 0.08, C("#eef3f6"), Enum.Material.Slate)
 	inFrame(m, f, 0, 5.4, 5.8, -0.64, w - 0.2, 0.1, NAVY2, Enum.Material.SmoothPlastic)
-	local head = inFrame(m, f, 0, 11, 12.6, -0.5, w - 2, 0.4, NAVY, Enum.Material.SmoothPlastic)
-	words(head, "RESTROOMS", WHITE, Enum.NormalId.Back, nil, 20)
-	lamp(inFrame(m, f, 0, 10.8, 11, -0.4, w - 2.4, 0.2, C("#fff2cc"), Enum.Material.Neon))
+	standSign(m, f, s, w - 2, 10.8, 12.9, -0.7 + 0.45, -0.7)
 	for i, e in { -1, 1 } do
 		local x = e * w / 4
 		-- The door in its steel frame, a push plate and a kick plate.
@@ -1239,21 +1301,11 @@ local function restrooms(m: Instance, s: any)
 		inFrame(m, f, x, 0, 8, -0.5, 5, 0.12, C("#6f7f8c"), Enum.Material.Metal)
 		inFrame(m, f, x + e * -1.7, 3.6, 4.8, -0.43, 0.5, 0.04, STEEL, Enum.Material.Metal)
 		inFrame(m, f, x, 0, 0.9, -0.43, 4.6, 0.04, STEEL, Enum.Material.Metal)
-		-- Its sign: a figure (a dress for the women's) over the word.
-		local plate = inFrame(m, f, x, 8.6, 10.6, -0.62, 4, 0.2, NAVY)
-		local label = inFrame(m, f, x, 8.7, 9.3, -0.5, 3.6, 0.02, NAVY)
-		label.Transparency = 1
-		words(label, if i == 1 then "MEN" else "WOMEN", WHITE, Enum.NormalId.Back, nil, 30)
-		local _ = plate
-		local fx = x
-		local hp = f * CFrame.new(fx, 10.25, -0.47)
-		part(m, Vector3.new(0.05, 0.42, 0.42), hp * CFrame.Angles(0, HALF_PI, 0), WHITE, Enum.Material.SmoothPlastic, false, Enum.PartType.Cylinder)
-		if i == 1 then
-			inFrame(m, f, fx, 9.4, 9.95, -0.48, 0.42, 0.04, WHITE)
-		else
-			inFrame(m, f, fx, 9.65, 9.95, -0.48, 0.36, 0.04, WHITE)
-			inFrame(m, f, fx, 9.4, 9.65, -0.48, 0.6, 0.04, WHITE)
-		end
+		-- Its sign over the door: the figure and the word on a lit plate.
+		SignKit.cabinet(m, outFrame(f, x, 9.6, -0.7 + 0.3), 4.6, 1.5, {
+			text = if i == 1 then "MEN" else "WOMEN", font = F.gotham, tc = WHITE, ts = C("#0b1726"),
+			face = C("#1d3557"), can = C("#cfd6dc"), iconL = if i == 1 then "man" else "woman", depth = 0.3,
+		})
 	end
 	-- The water fountain between: a steel basin on a bracket, its spout, a bottle filler over it.
 	inFrame(m, f, 0, 2.7, 3.4, -0.2, 2.6, 1.2, C("#c9d1d8"), Enum.Material.Metal, true)
@@ -1305,8 +1357,14 @@ job("near", "concourse", function(m: Model)
 			local dd = A.CONCOURSE_D + 0.4
 			local yaw = math.atan2(g.nx, g.nz)
 			local x, z = g.x + g.nx * dd, g.z + g.nz * dd
-			local sign = box(m, x, z, A.CEILING - 2.6, A.CEILING - 0.7, 8, 0.3, yaw, NAVY)
-			words(sign, `SECTION {100 + i}`, WHITE, Enum.NormalId.Back, nil, 20)
+			-- (Facing out into the concourse: the way the tunnel's opening looks.)
+			local cf = CFrame.new(x, A.CEILING - 1.7, z) * CFrame.Angles(0, yaw + math.pi, 0)
+			SignKit.cabinet(m, cf, 7.4, 1.9, {
+				text = `SECTION {100 + i}`, font = F.lucky, tc = WHITE, ts = NAVY, face = NAVY2, can = ORANGE,
+				iconL = "ball", depth = 0.45, glow = C("#fff2cc"),
+			})
+			-- (Up into the ceiling's underside, 0.6 under its top.)
+			SignKit.hang(m, cf, 7.4, 1.9, 1.7 - 0.55, STEEL_DARK)
 		end
 	end
 end)
@@ -1397,10 +1455,18 @@ job("base", "plazadetail", function(m: Model)
 		post(m, x, z, cy, cy + 0.6, 1.6, GRANITE, Enum.Material.Granite, true)
 		post(m, x, z, cy + 0.6, cy + 20, 0.4, C("#d9dde1"), Enum.Material.Metal, true)
 		part(m, Vector3.one * 0.8, CFrame.new(x, cy + 20.3, z), C("#c9a227"), Enum.Material.Metal, false, Enum.PartType.Ball)
-		local flag = box(m, x + 3.3, z, cy + 15, cy + 19.4, 6.2, 0.1, 0, C(team.colour), Enum.Material.Fabric)
+		box(m, x + 3.3, z, cy + 15, cy + 19.4, 6.2, 0.1, 0, C(team.colour), Enum.Material.Fabric)
 		box(m, x + 3.3, z, cy + 15, cy + 15.5, 6.24, 0.12, 0, C(team.trim), Enum.Material.Fabric)
+		box(m, x + 0.75, z, cy + 15.5, cy + 19.4, 0.5, 0.12, 0, C(team.trim), Enum.Material.Fabric)
+		-- The team's name big in its trim colour, its town under it, both sides.
+		local dark = C(team.colour):Lerp(Color3.new(0, 0, 0), 0.55)
+		local nm = box(m, x + 3.55, z, cy + 16.85, cy + 19.2, 5.3, 0.16, 0, C(team.colour))
+		nm.Transparency = 1
+		local tw = box(m, x + 3.55, z, cy + 15.6, cy + 16.85, 5.3, 0.16, 0, C(team.colour))
+		tw.Transparency = 1
 		for _, f in { Enum.NormalId.Front, Enum.NormalId.Back } do
-			words(flag, team.abbr, C(team.trim), f, nil, 16)
+			SignKit.label(nm, string.upper(team.name), C(team.trim), F.lucky, dark, f)
+			SignKit.label(tw, string.upper(team.town), WHITE, F.body, dark, f)
 		end
 		box(m, x + 0.2, z, cy + 15, cy + 19.4, 0.3, 0.3, 0, STEEL, Enum.Material.Metal)
 	end
@@ -1428,10 +1494,9 @@ job("base", "plazadetail", function(m: Model)
 			local z = wz + e
 			for q = 0, 2 do
 				local x = kx + 5.5 + q * 3.5
-				post(m, x, z, cy, cy + 3, 0.3, STEEL, Enum.Material.Metal, true)
-				post(m, x, z, cy, cy + 0.2, 1, STEEL_DARK, Enum.Material.Metal)
+				stanchion(m, x, z, cy)
 				if q > 0 then
-					box(m, x - 1.75, z, cy + 2.55, cy + 2.85, 3.5, 0.06, 0, NAVY, Enum.Material.Fabric)
+					belt(m, x - 3.5, z, x, z, cy, NAVY)
 				end
 			end
 		end
@@ -1450,8 +1515,10 @@ job("base", "plazadetail", function(m: Model)
 		local hx, hz = PLAZA_X0 + 26, 64
 		box(m, hx, hz, cy + 1.2, cy + 4, 7, 3.4, 0, C("#d9dde1"), Enum.Material.Metal, true)
 		box(m, hx, hz, cy + 4, cy + 4.2, 7.4, 3.8, 0, C("#c0c6cc"), Enum.Material.Metal)
-		local front = box(m, hx, hz + 1.72, cy + 1.6, cy + 3.6, 6, 0.06, 0, C("#d62828"))
-		words(front, "METEOR DOGS", WHITE, Enum.NormalId.Back, nil, 20)
+		SignKit.cabinet(m, SignKit.facing(Vector3.new(hx, cy + 2.6, hz + 1.7 + 0.25), Vector3.new(0, 0, 1)), 6.2, 1.8, {
+			text = "METEOR DOGS", font = F.bangers, tc = C("#ffd166"), ts = C("#3a0a0a"), face = C("#d62828"), can = C("#ffd166"),
+			icon = "dog", depth = 0.25,
+		})
 		for _, e in { -2.6, 2.6 } do
 			part(m, Vector3.new(0.4, 2.2, 2.2), CFrame.new(hx + e, cy + 1.1, hz + 1.8) * CFrame.Angles(0, HALF_PI, 0), BLACK, Enum.Material.SmoothPlastic, false, Enum.PartType.Cylinder)
 		end
@@ -1479,7 +1546,7 @@ job("base", "plazadetail", function(m: Model)
 		box(m, tx, tz, cy + 8.9, cy + 9.3, W * 0.4, D * 0.4, 0, ORANGE, Enum.Material.Fabric)
 		box(m, tx, tz, cy + 9.3, cy + 9.6, W * 0.15, D * 0.15, 0, NAVY, Enum.Material.Fabric)
 		local valance = box(m, tx + W / 2 + 0.22, tz, cy + 7, cy + 8.4, 0.06, D + 0.4, 0, NAVY, Enum.Material.Fabric)
-		words(valance, "METEORS GEAR", WHITE, Enum.NormalId.Right, nil, 20)
+		SignKit.label(valance, "METEORS GEAR", WHITE, F.bangers, ORANGE, Enum.NormalId.Right)
 		box(m, tx + 2, tz, cy + 2.8, cy + 3, 2.6, 7, 0, WHITE, Enum.Material.SmoothPlastic, true)
 		for _, e in { -3, 3 } do
 			box(m, tx + 2, tz + e, cy, cy + 2.8, 2.4, 0.3, 0, STEEL_DARK, Enum.Material.Metal)
@@ -1518,8 +1585,12 @@ job("base", "plazadetail", function(m: Model)
 		onMap(0, 1.75, 0.5, 0.5, ORANGE)
 		onMap(0, -1.75, 0.5, 0.5, ORANGE)
 		onMap(-1.25, 0, 1, 0.25, ORANGE)
-		local title = box(m, mx + 0.29, mz, cy + 6.65, cy + 7.5, 0.02, 5, 0, NAVY)
-		words(title, "ARENA MAP", WHITE, Enum.NormalId.Right, nil, 20)
+		local title = box(m, mx + 0.29, mz, cy + 6.65, cy + 7.5, 0.02, 5, 0, ORANGE)
+		SignKit.label(title, "ARENA MAP", WHITE, F.lucky, NAVY, Enum.NormalId.Right)
+		-- You are here: a red pin under the doors, toward this side.
+		local pin = CFrame.new(mx + 0.4, cy + 4.65 - 1.75, mz - 0.9)
+		part(m, Vector3.new(0.06, 0.42, 0.42), pin, WHITE, Enum.Material.SmoothPlastic, false, Enum.PartType.Cylinder)
+		part(m, Vector3.new(0.08, 0.28, 0.28), pin * CFrame.new(0.02, 0, 0), C("#e53935"), Enum.Material.Neon, false, Enum.PartType.Cylinder)
 	end
 	-- The pickup court's chain-link fence (open on the plaza's side), a mural on its back.
 	do
@@ -1674,19 +1745,41 @@ job("near", "concoursedetail", function(m: Model)
 			words(tag, "METEORS GREATS", NAVY, Enum.NormalId.Back, nil, 20)
 		end
 	end
-	-- Hanging signs across the concourse (read walking round it).
+	-- Hanging signs across the concourse: each face names the next place ahead of the people
+	-- walking toward it (the store, the bar, the restrooms, the way out) with an arrow on.
 	local dm = CD + 6.5
 	local Lm = A.around(dm)
-	for k, txt in { "FOOD & DRINK", "TEAM STORE", "SIXTH MAN BAR", "RESTROOMS", "ALL SECTIONS", "EXIT TO PLAZA" } do
-		local x, z, nx, nz = A.at(dm, Lm * (k - 0.5) / 6)
-		local yaw = math.atan2(nx, nz)
-		local sign = box(m, x, z, A.CEILING - 3.1, A.CEILING - 1.5, 0.3, 8, yaw, NAVY, Enum.Material.SmoothPlastic)
-		words(sign, txt, WHITE, Enum.NormalId.Left, nil, 20)
-		words(sign, txt, WHITE, Enum.NormalId.Right, nil, 20)
-		local edge = box(m, x, z, A.CEILING - 3.25, A.CEILING - 3.1, 0.32, 8, yaw, ORANGE, Enum.Material.Neon)
-		lamp(edge)
-		for _, e in { -3, 3 } do
-			post(m, x + nx * e, z + nz * e, A.CEILING - 1.5, A.CEILING - 0.6, 0.1, STEEL)
+	local DEST = {}
+	for _, st in A.STANDS do
+		if st.kind ~= "food" then
+			local name = if st.kind == "bar" then "SIXTH MAN BAR" elseif st.kind == "store" then "TEAM STORE" else "RESTROOMS"
+			local icon = if st.kind == "bar" then "cup" elseif st.kind == "store" then "jersey" else "both"
+			table.insert(DEST, { name = name, icon = icon, s = A.sOf(dm, st.x, st.z) })
+		end
+	end
+	table.insert(DEST, { name = "EXIT TO PLAZA", icon = "ball", s = A.sOf(dm, 1000, 0) })
+	for k = 1, 6 do
+		local sk = Lm * (k - 0.5) / 6
+		local x, z, _, _, tx, tz = A.at(dm, sk)
+		local y = A.CEILING - 2.35
+		for _, dir in { 1, -1 } do
+			local best, bd = nil, math.huge
+			for _, d in DEST do
+				local ahead = ((d.s - sk) * dir) % Lm
+				if ahead > 6 and ahead < bd then
+					best, bd = d, ahead
+				end
+			end
+			-- (Read by people walking `dir` round: it looks back at them.)
+			local look = Vector3.new(-tx * dir, 0, -tz * dir)
+			local cf = SignKit.facing(Vector3.new(x, y, z) + look * 0.35, look)
+			SignKit.cabinet(m, cf, 8.4, 1.7, {
+				text = best.name, font = F.lucky, tc = WHITE, ts = NAVY, face = NAVY2, can = ORANGE,
+				iconL = "up", iconR = best.icon, depth = 0.35,
+			})
+			if dir == 1 then
+				SignKit.hang(m, cf, 8.4, 1.7, A.CEILING - 0.55 - y, STEEL_DARK)
+			end
 		end
 	end
 	-- Queue lanes up to each food stand's counter.
@@ -1694,12 +1787,10 @@ job("near", "concoursedetail", function(m: Model)
 		if FOOD_COLOURS[s.id] then
 			local f = standFrame(s)
 			for _, e in { -2.6, 2.6 } do
-				for _, zz in { 2.6, 7.4 } do
-					local p = f * CFrame.new(e, 0, zz)
-					post(m, p.X, p.Z, 0, 3, 0.3, STEEL, Enum.Material.Metal)
-					post(m, p.X, p.Z, 0, 0.15, 1, STEEL_DARK, Enum.Material.Metal)
-				end
-				inFrame(m, f, e, 2.55, 2.85, 5, 0.06, 4.8, NAVY, Enum.Material.Fabric)
+				local p0, p1 = f * CFrame.new(e, 0, 2.6), f * CFrame.new(e, 0, 7.4)
+				stanchion(m, p0.X, p0.Z, 0)
+				stanchion(m, p1.X, p1.Z, 0)
+				belt(m, p1.X, p1.Z, p0.X, p0.Z, 0, C(FOOD_COLOURS[s.id][1]))
 			end
 		end
 	end
