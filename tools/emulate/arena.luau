@@ -170,6 +170,26 @@ cam("table", { 0, 7, 12 }, { -26, 2, 0 }, 60)
 cam("statue", { 168, 7, 30 }, { 142.5, 11, 42 }, 50)
 cam("tent", { 172, 8, -84 }, { 150, 4, -98 }, 60)
 cam("rafters", { 0, 20, -50 }, { 0, 40, 0 }, 75)
+-- Close-ups of the concourse stands (signs, menus, queues) from the concourse.
+for _, st in A.STANDS do
+	local nx, nz = st.nx, st.nz
+	local tx, tz = -nz, nx
+	cam(`stand-{st.id}`, { st.x + nx * 16 + tx * 3, 7, st.z + nz * 16 + tz * 3 }, { st.x, 8, st.z }, 70)
+	cam(`blade-{st.id}`, { st.x + nx * 6 + tx * 18, 7.5, st.z + nz * 6 + tz * 18 }, { st.x + nx * 4 + tx * 9, 8, st.z + nz * 4 + tz * 9 }, 60)
+	cam(`queue-{st.id}`, { st.x + nx * 12 + tx * 6, 9, st.z + nz * 12 + tz * 6 }, { st.x + nx * 4, 1, st.z + nz * 4 }, 60)
+	cam(`rack-{st.id}`, { st.x + nx * 7 + tx * 4, 4.5, st.z + nz * 7 + tz * 4 }, { st.x - tx * 1, 2, st.z - nz * 1 }, 60)
+end
+cam("boxoffice", { 91 + 8 + 16, 6, -46 + 6 }, { 91 + 8, 6, -46 }, 60)
+cam("back", { -150, 30, 30 }, { -91, 26, 0 }, 60)
+cam("cart", { 107 + 26 + 6, 6, 64 + 16 }, { 107 + 26, 2.5, 64 }, 60)
+cam("brow", { 140, 22, 8 }, { 92, 28, 0 }, 50)
+cam("flags", { 150, 9, -34 }, { 125, 15, -13 }, 55)
+do
+	local dm = A.CONCOURSE_D + 6.5
+	local x, z, _, _, tx, tz = A.at(dm, A.around(dm) * 0.5 / 6)
+	cam("hang", { x + tx * 14, 5, z + tz * 14 }, { x, A.CEILING - 2.6, z }, 55)
+	cam("hang2", { x - tx * 14, 5, z - tz * 14 }, { x, A.CEILING - 2.6, z }, 55)
+end
 cam("walk", { 175, 9, -20 }, { 100, 12, 0 }, 70)
 cam("entrance", { 96, 6, 0 }, { 70, 6, 0 }, 75)
 cam("rimS", { 16, 8, -18 }, { 0, 6, -38 }, 65)
