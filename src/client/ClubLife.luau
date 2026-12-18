@@ -542,6 +542,8 @@ end
 
 ---------------------------------------------------------------------------------------------------
 
+-- Bars the dance floor has stepped on through breakdowns (ClubBeat.inBreak), and when it last did.
+local breakSteps, breakBar, breakAt = 0, nil :: number?, -99
 -- One frame of the club's light, the same for every club in every town (call once a frame): the
 -- music's (the club's own track, or Rave Mode's from client/Rave while it's on).
 function ClubLife.look(dt: number): Look
@@ -569,6 +571,24 @@ function ClubLife.look(dt: number): Look
 	end
 	shown = nil
 	local floorStep, floorMix = ClubBeat.fade(p)
+	-- Breakdowns: no kick to count, so the floor steps on once a bar (on the beat grid) instead,
+	-- and keeps those bars so it never jumps back when the kick returns.
+	local bar = p.beat // 4
+	if ClubBeat.inBreak(p) then
+		if breakBar ~= nil and bar ~= breakBar then
+			breakSteps += 1
+			breakAt = os.clock()
+		end
+		breakBar = bar
+	else
+		breakBar = nil
+	end
+	floorStep += breakSteps
+	local since = os.clock() - breakAt
+	if since < ClubBeat.BREAK_FADE then
+		local f = since / ClubBeat.BREAK_FADE
+		floorMix = math.min(floorMix, f * f * (3 - 2 * f))
+	end
 	return {
 		colour = ClubBeat.blend(p),
 		w = ease("w", ClubBeat.glow(p, "w", false), dt),
