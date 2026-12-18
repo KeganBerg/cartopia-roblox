@@ -41,8 +41,8 @@ local NOW = 1765000000000
 Js.setClock(function()
 	return NOW
 end)
-roblox.implementMethod("RunService", "BindToRenderStep", function() end)
-roblox.implementMethod("RunService", "UnbindFromRenderStep", function() end)
+Emu.onBind = function() end
+Emu.onUnbind = function() end
 local fake = 0
 local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local Rave = emu.require(Client.Rave)

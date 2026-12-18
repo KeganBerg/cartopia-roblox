@@ -16,10 +16,10 @@ local SECONDS = tonumber(process.args[2] or "12")
 local ONLY = process.args[3]
 
 local conns = Emu.frames
-pcall(roblox.implementMethod, "RunService", "BindToRenderStep", function(_, _name, _prio, fn)
+Emu.onBind = function(_, _name, _prio, fn)
 	table.insert(conns, { tag = Emu.frameTag, fn = fn, on = true })
-end)
-pcall(roblox.implementMethod, "RunService", "UnbindFromRenderStep", function() end)
+end
+Emu.onUnbind = function() end
 pcall(roblox.implementMethod, "RunService", "IsStudio", function()
 	return false
 end)

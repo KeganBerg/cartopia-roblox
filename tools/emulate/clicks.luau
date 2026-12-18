@@ -379,12 +379,12 @@ do
 end
 -- Render steps, run by hand.
 local renderSteps = {}
-roblox.implementMethod("RunService", "BindToRenderStep", function(_, name, _, fn)
+Emu.onBind = function(_, name, _, fn)
 	renderSteps[name] = fn
-end)
-roblox.implementMethod("RunService", "UnbindFromRenderStep", function(_, name)
+end
+Emu.onUnbind = function(_, name)
 	renderSteps[name] = nil
-end)
+end
 remotes.Parent = RS
 local lib = Instance.new("Folder")
 lib.Name = "ModelLibrary"

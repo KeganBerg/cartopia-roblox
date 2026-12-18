@@ -222,12 +222,12 @@ end)
 
 -- Render steps, run by hand.
 local renderSteps = {}
-roblox.implementMethod("RunService", "BindToRenderStep", function(_, name, _, fn)
+Emu.onBind = function(_, name, _, fn)
 	renderSteps[name] = fn
-end)
-roblox.implementMethod("RunService", "UnbindFromRenderStep", function(_, name)
+end
+Emu.onUnbind = function(_, name)
 	renderSteps[name] = nil
-end)
+end
 local function run(seconds)
 	for _ = 1, math.floor(seconds * 30 + 0.5) do
 		t += 1 / 30

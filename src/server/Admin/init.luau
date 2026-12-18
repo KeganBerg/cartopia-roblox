@@ -26,6 +26,8 @@
 --     "inspect" target               their save, summed up
 --     "reset"  target, "RESET"       a brand new town in place of theirs (saved at once)
 --     "kick"   target, reason        removes them from this server
+--     "flight" target, on            lets them fly (client/Flight) or stops it: the CanFly attribute
+--                                    on their Player, so it ends when they leave. Admins always can.
 
 local Admin = {}
 Admin.__index = Admin
@@ -114,7 +116,7 @@ end
 -- One player's line in the panel.
 function Admin._card(self: Admin, p: any): { [string]: any }
 	local m = self.mods
-	local out: { [string]: any } = { userId = p.UserId, name = p.Name, display = p.DisplayName }
+	local out: { [string]: any } = { userId = p.UserId, name = p.Name, display = p.DisplayName, canFly = p:GetAttribute("CanFly") == true }
 	if m.towns:isOpen(p.UserId) then
 		local s = m.towns:save(p.UserId)
 		out.town = s.townName
@@ -176,7 +178,16 @@ function Admin.run(self: Admin, caller: any, op: any, target: any, a: any, b: an
 		return false, "not here"
 	end
 
-	if op == "kick" then
+	if op == "flight" then
+		if type(a) ~= "boolean" then
+			return false, "bad amount"
+		end
+		if Admin.isAdmin(who.UserId) then
+			return true, true
+		end
+		who:SetAttribute("CanFly", a)
+		return true, a
+	elseif op == "kick" then
 		local reason = if type(a) == "string" and #a > 0 then string.sub(a, 1, 120) else "Removed by the game's owner."
 		who:Kick(reason)
 		return true, nil
@@ -312,6 +323,8 @@ function Admin.start(self: Admin, Players: Players)
 		if not Admin.isAdmin(player.UserId) or not panel then
 			return
 		end
+		-- Admins can always fly (client/Flight).
+		player:SetAttribute("CanFly", true)
 		local gui = player:WaitForChild("PlayerGui", 30)
 		if not gui or gui:FindFirstChild("CartopiaAdmin") then
 			return
