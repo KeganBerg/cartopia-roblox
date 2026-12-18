@@ -80,6 +80,8 @@ require(script.SkyRun).start()
 require(script.OldRoad).start()
 -- Hollow Pines Funland, the abandoned fairground in the southern pines: built only near it (client/ThemePark).
 require(script.ThemePark).start()
+-- Shipwreck Cove, the secret on the lake's east shore: built only near it (client/Cove).
+require(script.Cove).start()
 -- The Catacombs: Old Silas, the shack in the woods, the gate in the sewer and the four levels
 -- under it (client/Catacombs); the Inferno town theme they unlock (shared/Inferno).
 require(ReplicatedStorage.Shared:WaitForChild("Inferno"))

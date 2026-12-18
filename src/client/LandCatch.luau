@@ -24,6 +24,7 @@ local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Sewer = require(Shared:WaitForChild("Sewer")) :: any
 local MetroEdge = require(Shared:WaitForChild("MetroEdge")) :: any
 local IceCave = require(Shared:WaitForChild("IceCave")) :: any
+local Cove = require(Shared:WaitForChild("Cove")) :: any
 local Catacombs = require(Shared:WaitForChild("Catacombs")) :: any
 
 local LandCatch = {}
@@ -119,6 +120,10 @@ function LandCatch.start()
 		local p = root.Position
 		-- (Frostfall Cavern lies inside the mountain, under its ground: not a fall.)
 		if IceCave.inside(p.X, p.Y, p.Z) then
+			return
+		end
+		-- (Nor the shipwreck cove's grotto, deep under its ridge: client/Cove catches its falls.)
+		if Cove.inGrotto(p.X, p.Y, p.Z) then
 			return
 		end
 		-- (Nor the Catacombs, deep under the sewer: shared/Catacombs catches its own falls.)

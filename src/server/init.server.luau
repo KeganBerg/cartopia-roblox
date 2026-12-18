@@ -546,6 +546,13 @@ end)
 require(script.ThemePark).start(remotes, function(player: Player, text: string)
 	if Prefs.keepPark then
 		Prefs.keepPark(player, text)
+		end
+	end)
+-- Shipwreck Cove's key and doubloons (server/Cove, shared/Cove). (No new top-level local: this
+-- script is at Luau's limit.)
+require(script.Cove).start(remotes, function(player: Player, text: string)
+	if Prefs.keepCove then
+		Prefs.keepCove(player, text)
 	end
 end)
 remotes.Parent = ReplicatedStorage
@@ -3848,7 +3855,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			end
 			local hp = hostRoot.Position
 			local Shared = ReplicatedStorage.Shared
-			for _, name in { "Sewer", "IceCave", "Catacombs" } do
+			for _, name in { "Sewer", "IceCave", "Catacombs", "Cove" } do
 				local m = Shared:FindFirstChild(name)
 				local ok, inside = pcall(function()
 					return m ~= nil and (require(m) :: any).inside(hp.X, hp.Y, hp.Z) == true

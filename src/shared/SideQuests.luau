@@ -36,6 +36,12 @@ local Catacombs = (
 		else (require :: any)("./Catacombs")
 ) :: any
 
+local Cove = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Cove"))
+		else (require :: any)("./Cove")
+) :: any
+
 local FarmProps = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FarmProps"))
@@ -452,6 +458,32 @@ local function build(): { Quest }
 			title = "Ice Breaker",
 			prize = { car = "glacier", aura = "permafrost", coins = 325000, gems = 3250 },
 			pay = { coins = 400, coinsPerLevel = 150, bucks = 10 },
+		})
+	end
+	-- Secret: Shipwreck Cove (shared/Cove). The Saltwind's wreck on the lake's east shore: her crow's
+	-- nest (the Brass Key), her cabin (the captain's log), the grotto behind the falls (the third
+	-- doubloon), then the vault's chest once its door is open (three doubloons). Kegan's prize bundle
+	-- (2026-12-18: "Yes, as proposed").
+	do
+		local sign = Cove.SIGN
+		local key = Cove.SPOTS.key
+		local desk = Cove.SPOTS.d2
+		local d3 = Cove.SPOTS.d3
+		local c = Cove.CHEST
+		table.insert(quests, {
+			id = "cove",
+			name = "The Saltwind's Hoard",
+			secret = true,
+			steps = {
+				{ x = sign.x, y = sign.y, z = sign.z, text = "The Saltwind, lost 1887. A lantern burns in her crow's nest... climb her rigging and see what's up there." },
+				{ x = key.x, y = key.y, z = key.z, band = { key.y - 3, key.y + 8 }, needs = "CoveKey", hidden = true, text = "Young Tam's hiding place! The Brass Key opens the captain's cabin at her stern. Cross the flooded hold to reach it." },
+				{ x = desk.x, y = desk.y, z = desk.z, band = { desk.y - 3, desk.y + 8 }, needs = "CoveKey", hidden = true, text = "The captain's log: three doubloons open her vault behind the white water. Find the way behind the waterfall." },
+				{ x = d3.x, y = d3.y, z = d3.z, band = { d3.y - 3, d3.y + 8 }, hidden = true, text = "The smugglers' lantern, and the last doubloon! Now to the vault's round door." },
+				{ x = c.x, y = c.y, z = c.z, band = { c.y - 4, c.y + 14 }, needs = "CoveVault", hidden = true, text = "The Saltwind Vault! The Tidebreaker, the captain's hoard and the Tidecaller aura are yours, Cove Raider!" },
+			},
+			finish = "Secret Side Quest found!",
+			title = "Cove Raider",
+			prize = { car = "tidebreaker", aura = "tidecaller", coins = 250000, gems = 2500 },
 		})
 	end
 	-- Secret: the Catacombs (shared/Catacombs), four quests, one a level. Old Silas at the quarry
