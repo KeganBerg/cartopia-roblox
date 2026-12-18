@@ -163,9 +163,13 @@ local function put(p: Piece): Piece
 end
 
 -- A part at (u, y, v) in the park's frame, sized w x h x d along its own X, Y, Z, turned by r.
+-- While set, every piece made belongs to that Big Wheel gondola (p.ride = its number), or with
+-- TURN set, to the wheel itself (p.turn = "wheel"): client/ThemePark moves them once it turns.
+local RIDE: number? = nil
+local TURN: string? = nil
 local function part(n: string, s: string, u: number, y: number, v: number, w: number, h: number, d: number, c: string, m: string, r: { number }?, extra: { [string]: any }?): Piece
 	local x, wy, z = W(u, y, v)
-	local p: Piece = { n = n, s = s, x = x, y = wy, z = z, r = r or I, w = w, h = h, d = d, c = c, m = m }
+	local p: Piece = { n = n, s = s, x = x, y = wy, z = z, r = r or I, w = w, h = h, d = d, c = c, m = m, ride = RIDE, turn = TURN }
 	if extra then
 		for k, val in extra do
 			p[k] = val
@@ -784,9 +788,36 @@ local function midway()
 		ball("Litter", b[1] + 1.4, 0.5, b[2] + 0.6, 1, 0.5, 0.8, "#cfc8b0", "SmoothPlastic", nil, { fine = true })
 	end
 	-- Popcorn boxes and a lost balloon string on the path.
+	-- (Red-and-cream striped cartons, some knocked over, old kernels spilt round them.)
 	for i = 1, 8 do
 		local u, v = (hash(i, 1, 33) - 0.5) * 14, -150 + hash(i, 2, 33) * 90
-		block("Popcorn", u, 0.75, v, 0.7, 0.9, 0.7, if i % 2 == 0 then C.red else C.cream, "SmoothPlastic", i, { fine = true })
+		local over = i % 3 == 0
+		local r = if over then mul(ry(i), rz(math.pi / 2)) else ry(i)
+		local cy = if over then 0.65 else 0.75 -- (the path's top is at 0.3)
+		local function at3(dx: number, dy: number, dz: number): (number, number, number)
+			return u + r[1] * dx + r[2] * dy + r[3] * dz, cy + r[4] * dx + r[5] * dy + r[6] * dz, v + r[7] * dx + r[8] * dy + r[9] * dz
+		end
+		part("Popcorn", "Block", u, cy, v, 0.7, 0.9, 0.7, C.cream, "SmoothPlastic", r, { fine = true })
+		-- (Two red stripes on every side, the carton's top rim folded out.)
+		for _, sx in { -0.18, 0.18 } do
+			local x, y, z = at3(sx, 0, 0)
+			part("PopcornStripe", "Block", x, y, z, 0.14, 0.88, 0.76, C.red, "SmoothPlastic", r, { fine = true })
+			x, y, z = at3(0, 0, sx)
+			part("PopcornStripe", "Block", x, y, z, 0.76, 0.88, 0.14, C.red, "SmoothPlastic", r, { fine = true })
+		end
+		local x, y, z = at3(0, 0.47, 0)
+		part("PopcornRim", "Block", x, y, z, 0.78, 0.06, 0.78, C.cream, "SmoothPlastic", r, { fine = true })
+		-- Kernels: heaped in an upright carton, spilt out of a fallen one.
+		for k = 1, 4 do
+			local kx, ky, kz
+			if over then
+				kx, ky, kz = at3((hash(i, k, 41) - 0.5) * 0.5, 0.7 + k * 0.25, (hash(i, k, 42) - 0.5) * 0.5)
+				ky = 0.42
+			else
+				kx, ky, kz = at3((hash(i, k, 41) - 0.5) * 0.4, 0.55, (hash(i, k, 42) - 0.5) * 0.4)
+			end
+			ball("Kernel", kx, ky, kz, 0.24, 0.2, 0.24, if k % 2 == 0 then "#f3e4b0" else "#fff4d6", "SmoothPlastic", nil, { fine = true })
+		end
 	end
 end
 
@@ -808,15 +839,37 @@ local function zara()
 	part("ZaraCrown", "Wedge", u, 13.3, v - 1.65, 4.6, 1.8, 3.3, C.yellow, "Metal")
 	part("ZaraCrown", "Wedge", u, 13.3, v + 1.65, 4.6, 1.8, 3.3, C.yellow, "Metal", ry(math.pi))
 	sign("ZaraSign", u + f * 2.4, 12.2, v, 5.4, 1.3, f, 0, "MADAME ZARA", "#2a1a30", C.gold)
-	-- Her bust.
+	-- Her bust: a gold-fringed shawl on her shoulders, arms reaching round the crystal ball, a
+	-- painted face (brows, nose, red lips), hoop earrings, a striped turban with a jewel and plume.
+	local skin = "#d9b48f"
 	ball("ZaraBody", u - 0.4, 7, v, 2.4, 2.6, 3, "#6a2f7a", "Fabric")
-	ball("ZaraHead", u - 0.3, 9.2, v, 1.7, 1.9, 1.7, "#d9b48f", "SmoothPlastic")
+	ball("ZaraShawl", u - 0.45, 7.95, v, 2.3, 1.1, 3.4, "#b8893a", "Fabric")
+	for k = -3, 3 do
+		ball("ZaraFringe", u + 0.55, 7.55, v + k * 0.42, 0.22, 0.4, 0.22, C.gold, "Fabric", nil, { fine = true })
+	end
+	bar("ZaraNeck", { u - 0.35, 8.1, v }, { u - 0.35, 8.7, v }, 0.38, skin, "SmoothPlastic")
+	for k = -2, 2 do
+		ball("ZaraBead", u + 0.62, 7.95 - math.abs(k) * -0.08 - 0.25, v + k * 0.3, 0.2, 0.2, 0.2, if k % 2 == 0 then C.gold else "#3ad1a8", "Metal", nil, { fine = true })
+	end
+	ball("ZaraHead", u - 0.3, 9.2, v, 1.7, 1.9, 1.7, skin, "SmoothPlastic")
+	ball("ZaraNose", u + 0.55, 9.05, v, 0.3, 0.42, 0.26, "#cfa680", "SmoothPlastic")
+	block("ZaraLips", u + 0.48, 8.62, v, 0.14, 0.13, 0.42, "#9a2a3a", "SmoothPlastic", 0)
 	ball("ZaraTurban", u - 0.4, 10.3, v, 2.1, 1.4, 2.1, "#7a2a3a", "Fabric")
+	ball("ZaraWrap", u - 0.4, 10.05, v, 2.2, 0.5, 2.2, C.gold, "Fabric")
+	ball("ZaraTopKnot", u - 0.45, 11.05, v, 0.8, 0.6, 0.8, "#7a2a3a", "Fabric")
+	part("ZaraPlume", "Wedge", u + 0.15, 11.4, v, 0.12, 1.4, 0.6, "#d8b8ff", "Fabric", ry(-math.pi / 2), { fine = true })
 	ball("ZaraJewel", u + 0.6, 10.2, v, 0.45, 0.45, 0.45, "#3ad1a8", "Neon", nil, { tag = "on" })
 	ball("ZaraJewel", u + 0.6, 10.2, v, 0.45, 0.45, 0.45, "#2c5a50", "Glass", nil, { tag = "off" })
 	for _, s in { -1, 1 } do
-		ball("ZaraEye", u + 0.5, 9.4, v + s * 0.4, 0.3, 0.3, 0.3, C.black, "SmoothPlastic")
-		ball("ZaraHand", u + 0.7, 6.4, v + s * 1, 0.8, 0.5, 0.8, "#d9b48f", "SmoothPlastic")
+		ball("ZaraEyeWhite", u + 0.43, 9.4, v + s * 0.38, 0.22, 0.3, 0.38, "#f2ece0", "SmoothPlastic")
+		ball("ZaraEye", u + 0.5, 9.4, v + s * 0.38, 0.2, 0.22, 0.22, C.black, "SmoothPlastic")
+		part("ZaraBrow", "Block", u + 0.46, 9.72, v + s * 0.38, 0.1, 0.08, 0.4, "#2a1a20", "SmoothPlastic", rx(s * 0.25))
+		bar("ZaraEarring", { u - 0.3, 8.5, v + s * 0.86 }, { u - 0.3, 8.5, v + s * 0.92 }, 0.22, C.gold, "Metal")
+		-- Her arms: shoulder to elbow, elbow to the hands cupping the ball.
+		bar("ZaraArm", { u - 0.5, 7.8, v + s * 1.4 }, { u + 0.15, 6.5, v + s * 1.55 }, 0.34, "#6a2f7a", "Fabric")
+		bar("ZaraArm", { u + 0.15, 6.5, v + s * 1.55 }, { u + 0.6, 6.45, v + s * 1.05 }, 0.3, "#6a2f7a", "Fabric")
+		ball("ZaraHand", u + 0.7, 6.4, v + s * 1, 0.8, 0.5, 0.8, skin, "SmoothPlastic")
+		ball("ZaraBangle", u + 0.42, 6.45, v + s * 1.18, 0.42, 0.42, 0.42, C.gold, "Metal", nil, { fine = true })
 	end
 	-- The crystal ball: dark until the power's back, then glowing.
 	ball("CrystalBall", u + 0.8, 6.6, v, 1.6, 1.6, 1.6, "#4a5a7a", "Glass", nil, { tag = "off", t = 0.2 })
@@ -1348,6 +1401,10 @@ local function horse(u: number, v: number, a: number, y: number, fallen: boolean
 	end
 	if not fallen then
 		bar("HorsePole", { u, 1.4, v }, { u, EAVE_Y, v }, 0.18, "#c9a44a", "Metal", { tag = "spin" })
+		-- Its seat (unseen): on the saddle behind the pole, facing where the horse looks (a seat's
+		-- rider faces its -Z, so turned half round from the horse's own Z).
+		local sx, sy, sz = off(0, 1.15, -0.85)
+		part("HorseSeat", "Block", sx, sy, sz, 1.2, 0.1, 1.2, colour, "SmoothPlastic", mul(r, ry(math.pi)), { tag = "spin", seat = "horse", t = 1 })
 	else
 		-- Its pole snapped: a stub on the platform, the rest above.
 		local pu, pv = u + math.cos(a) * 1.5, v + math.sin(a) * 1.5
@@ -1728,10 +1785,10 @@ local function funhouse()
 			local cu, cv = cellMid(i, j)
 			-- East side of cell (i, j) (not the last column: the house's wall is there).
 			if i < mz.n and not mazeOpen[i][j].e then
-				block("Mirror", cu + mz.cell / 2, FLOOR_Y + 4.75, cv, 0.4, 9.5, mz.cell - 0.6, "#c9d6da", "Glass", 0, { solid = true, refl = 0.55, t = 0.05 })
+				block("Mirror", cu + mz.cell / 2, FLOOR_Y + 4.75, cv, 0.4, 9.5, mz.cell - 0.6, "#d2dbe0", "Glass", 0, { solid = true, refl = 0.12, t = 0.05 })
 			end
 			if j < mz.n and not mazeOpen[i][j].s then
-				block("Mirror", cu, FLOOR_Y + 4.75, cv + mz.cell / 2, mz.cell - 0.6, 9.5, 0.4, "#c9d6da", "Glass", 0, { solid = true, refl = 0.55, t = 0.05 })
+				block("Mirror", cu, FLOOR_Y + 4.75, cv + mz.cell / 2, mz.cell - 0.6, 9.5, 0.4, "#d2dbe0", "Glass", 0, { solid = true, refl = 0.12, t = 0.05 })
 			end
 		end
 	end
@@ -1740,7 +1797,7 @@ local function funhouse()
 			block("MirrorPost", mz.u0 + i * mz.cell, FLOOR_Y + 4.75, mz.v0 + j * mz.cell, 0.7, 9.5, 0.7, "#1d1b1a", "Metal", 0, { solid = true })
 		end
 	end
-	block("MazeCeiling", mz.u0 + mz.n * mz.cell / 2, FLOOR_Y + 10.25, mz.v0 + mz.n * mz.cell / 2, mz.n * mz.cell, 0.5, mz.n * mz.cell, "#141216", "SmoothPlastic", 0, { solid = true })
+	block("MazeCeiling", mz.u0 + mz.n * mz.cell / 2, FLOOR_Y + 10.25, mz.v0 + mz.n * mz.cell / 2, mz.n * mz.cell, 0.5, mz.n * mz.cell, "#2e2734", "WoodPlanks", 0, { solid = true })
 	for _, c in { { 2, 2 }, { 5, 3 }, { 3, 5 }, { 1, 4 } } do
 		local cu, cv = cellMid(c[1], c[2])
 		ball("MazeLamp", cu, FLOOR_Y + 9.6, cv, 0.7, 0.4, 0.7, "#c8a8ff", "Neon", nil, { light = { range = 16, brightness = 0.7, colour = "#b98aff" } })
@@ -1879,6 +1936,19 @@ local GONDOLAS = 16
 local HANG = 11 -- a cabin's floor lies this far under its pivot
 local CAB_W, CAB_D, CAB_H = 6, 4.6, 6.2 -- a cabin: across (u), deep (v), its walls' height to the roof
 ThemePark.WHEEL_HANG = HANG
+-- Once the chest is taken the wheel turns again (client/ThemePark): its rings, spokes, bulbs and
+-- pivots (p.turn == "wheel") turn by theta about its axle (CFrame.Angles(0, 0, theta) at
+-- WHEEL_AXLE); each gondola (p.ride == k) moves with its pivot, unturned, by gondolaShift(k, theta).
+ThemePark.WHEEL_SPEED = 2 * math.pi / 90 -- (a turn in a minute and a half: a slow walk at the rim)
+do
+	local x, y, z = W(WHEEL.u, WHEEL.hub, WHEEL.v)
+	ThemePark.WHEEL_AXLE = { x = x, y = y, z = z }
+end
+function ThemePark.gondolaShift(k: number, theta: number): (number, number)
+	local a = k / GONDOLAS * math.pi * 2
+	-- (A point at angle a, turned by theta about +z, is at angle a - theta.)
+	return WHEEL.r * (math.sin(a - theta) - math.sin(a)), WHEEL.r * (math.cos(a - theta) - math.cos(a))
+end
 -- Platforms on the climb (u0, u1, v0, v1, top).
 local P1 = { u0 = 27, u1 = 35, v0 = 100, v1 = 106, top = 30 }
 local P2 = { u0 = 3, u1 = 11, v0 = 100, v1 = 106, top = 30 }
@@ -1895,7 +1965,7 @@ local LADDERS = {
 }
 -- The gangway from the top of ladder 3 to the top gondola's open front (along +v at u 1), a plank
 -- missing in between.
-local GANG = { u = 1, w = 2.2, pieces = { { P3.v0, 105 }, { 108, W_FRONT + 3 - CAB_D / 2 + 0.6 } } }
+local GANG = { u = 1, w = 2.2, pieces = { { P3.v0, 105 }, { 108, W_FRONT + 3 - CAB_D / 2 + 0.6 } }, SHORT = W_FRONT - 1.2 }
 ThemePark.WHEEL_CLIMB = { P1 = P1, P2 = P2, P3 = P3, GIRDER = GIRDER, LADDERS = LADDERS, GANG = GANG, CAB_FLOOR = CAB_FLOOR }
 ThemePark.CHEST = at(0, CAB_FLOOR, WHEEL.v + 1) -- the last riders' chest, in the top gondola (feet height)
 -- The service cage round ladder 1's foot (its gate opens with the power).
@@ -1934,10 +2004,18 @@ local function cabin(k: number, a: number, pu: number, py: number, top: boolean)
 		piece("CabinPost", s * (CAB_W / 2 - 0.2), CAB_H / 2, CAB_D / 2 - 0.2, 0.35, CAB_H, 0.35, C.steel, "Metal", true)
 		piece("CabinBench", s * (CAB_W / 2 - 0.9), 0.9, 0, 1.2, 0.3, CAB_D - 1, "#5a3a2a", "WoodPlanks", true)
 	end
+	-- Its seat (unseen) on the -u bench, its rider facing across the cabin (+u, where the top
+	-- gondola's note is): once the wheel turns again (client/ThemePark), riders hop in from the
+	-- boarding deck as it comes by.
+	do
+		local x, y, z = at3(-(CAB_W / 2 - 0.9), 1.1, 0)
+		part("CabinSeat", "Block", x, y, z, 1.2, 0.1, 1.2, col, "SmoothPlastic", mul(r, ry(-math.pi / 2)), { seat = "wheel", t = 1 })
+	end
 	piece("CabinBack", 0, 1.4, CAB_D / 2 - 0.15, CAB_W, 2.8, 0.3, col, "Metal", true)
 	piece("CabinGateBar", 0, 2.2, -CAB_D / 2 + 0.15, CAB_W - 0.8, 0.2, 0.2, C.steel, "Metal", nil, nil, { fine = true })
 	-- Its roof: a little peaked canopy, the hanger up to the pivot.
-	piece("CabinRoof", 0, CAB_H + 0.2, 0, CAB_W + 0.8, 0.4, CAB_D + 0.8, col, "Metal", true)
+	-- (Its overhang stops short of the rims' planes: the rims pass it once the wheel turns.)
+	piece("CabinRoof", 0, CAB_H + 0.2, 0, CAB_W + 0.8, 0.4, CAB_D + 0.4, col, "Metal", true)
 	piece("CabinRoofCap", 0, CAB_H + 0.7, 0, CAB_W - 1.2, 0.6, CAB_D - 1, C.cream, "Metal")
 	local hx, hy, hz = at3(0, CAB_H + 1, 0)
 	bar("Hanger", { hx, hy, hz }, { pu, py, cv }, 0.25, C.steel, "Metal")
@@ -1953,7 +2031,9 @@ local function wheel()
 	for _, v in { W_FRONT, W_BACK } do
 		bar("HubDrum", { 0, hubY, v - 0.6 }, { 0, hubY, v + 0.6 }, 5, C.rust, "CorrodedMetal", { solid = true, far = true })
 	end
-	-- Each plane: the outer and inner rings, the lacing between them, the spokes, bulbs.
+	-- Each plane: the outer and inner rings, the lacing between them, the spokes, bulbs (all of
+	-- it turns once the wheel does).
+	TURN = "wheel"
 	local seg = 32
 	for _, v in { W_FRONT, W_BACK } do
 		for k = 0, seg - 1 do
@@ -1982,14 +2062,19 @@ local function wheel()
 	for k = 0, GONDOLAS - 1 do
 		local a = k / GONDOLAS * math.pi * 2
 		local p = wheelPoint(a, WHEEL.r, WHEEL.v)
+		TURN = "wheel"
 		bar("Pivot", { p[1], p[2], W_FRONT }, { p[1], p[2], W_BACK }, 0.35, C.steel, "Metal", { far = true })
+		-- (Each cabin keeps upright as it goes round: it moves with its pivot, unturned.)
+		TURN, RIDE = nil, k
 		if k == 5 or k == 11 or k == 13 then
 			-- (Only a bent hanger left.)
 			bar("Hanger", { p[1], p[2], WHEEL.v }, { p[1] + 1.2, p[2] - 4, WHEEL.v + 0.6 }, 0.25, C.steel, "Metal")
-			continue
+		else
+			cabin(k, a, p[1], p[2], k == 0)
 		end
-		cabin(k, a, p[1], p[2], k == 0)
+		RIDE = nil
 	end
+	TURN = nil
 	-- The fallen cabins, smashed in the grass.
 	for i, f in { { -40, 96, 0.4 }, { 34, 144, -0.7 }, { -30, 146, 1.9 } } do
 		local col = ({ "#c98a8a", "#8ab0c9", "#9ac98a" })[i]
@@ -2077,10 +2162,46 @@ local function wheel()
 	for i, p in { P1, P2, P3 } do
 		block("Platform", (p.u0 + p.u1) / 2, p.top - 0.3, (p.v0 + p.v1) / 2, p.u1 - p.u0, 0.6, p.v1 - p.v0, "#5a5650", "DiamondPlate", 0, { solid = true })
 		if i < 3 then
-			for _, c in { { p.u0 + 0.4, p.v0 + 0.4 }, { p.u1 - 0.4, p.v0 + 0.4 }, { p.u0 + 0.4, p.v1 - 0.4 }, { p.u1 - 0.4, p.v1 - 0.4 } } do
-				bar("PlatformPost", { c[1], -0.5, c[2] }, { c[1], p.top - 0.6, c[2] }, 0.35, C.rust, "CorrodedMetal", { solid = true })
+			-- A lattice tower under it: four stout legs on footings, X-braced on its sides from
+			-- head height up (you walk in under level 1 to the cage), ties where the braces meet.
+			-- (Not level 1's east side: ladder 1 climbs right beside it.)
+			local c00, c10, c01, c11 = { p.u0 + 0.5, p.v0 + 0.5 }, { p.u1 - 0.5, p.v0 + 0.5 }, { p.u0 + 0.5, p.v1 - 0.5 }, { p.u1 - 0.5, p.v1 - 0.5 }
+			for _, c in { c00, c10, c01, c11 } do
+				bar("PlatformPost", { c[1], -0.5, c[2] }, { c[1], p.top - 0.6, c[2] }, 0.5, C.rust, "CorrodedMetal", { solid = true })
+				block("PostFoot", c[1], 0.3, c[2], 1.8, 0.9, 1.8, "#8a8780", "Concrete", 0, { solid = true })
+			end
+			local sides = { { c00, c10 }, { c01, c11 }, { c00, c01 } }
+			if i == 2 then
+				table.insert(sides, { c10, c11 })
+			end
+			local y0, y1 = 8, p.top - 1.2
+			local mid = (y0 + y1) / 2
+			for _, sd in sides do
+				local a, b = sd[1], sd[2]
+				for _, yy in { y0, mid, y1 } do
+					beam("TowerTie", { a[1], yy, a[2] }, { b[1], yy, b[2] }, 0.4, 0.4, C.rustDark, "CorrodedMetal")
+				end
+				for _, span in { { y0, mid }, { mid, y1 } } do
+					beam("TowerBrace", { a[1], span[1], a[2] }, { b[1], span[2], b[2] }, 0.3, 0.3, C.rust, "CorrodedMetal", { fine = true })
+					beam("TowerBrace", { b[1], span[1], b[2] }, { a[1], span[2], a[2] }, 0.3, 0.3, C.rust, "CorrodedMetal", { fine = true })
+				end
 			end
 		else
+			-- (Two columns from the ground on its west side, two standing on level 2 on its east.)
+			for _, c in { { p.u0 + 0.6, p.v0 + 0.6, 0 }, { p.u0 + 0.6, p.v1 - 0.6, 0 }, { P2.u1 - 0.6, p.v0 + 0.6, P2.top }, { P2.u1 - 0.6, p.v1 - 0.6, P2.top } } do
+				bar("DeckColumn", { c[1], c[3] - 0.5, c[2] }, { c[1], p.top - 0.6, c[2] }, 0.45, C.rust, "CorrodedMetal", { solid = true })
+				if c[3] == 0 then
+					block("PostFoot", c[1], 0.3, c[2], 1.8, 0.9, 1.8, "#8a8780", "Concrete", 0, { solid = true })
+				else
+					block("ColumnShoe", c[1], c[3] + 0.15, c[2], 1.3, 0.3, 1.3, C.rustDark, "CorrodedMetal", 0)
+				end
+			end
+			for _, yy in { 8, 20, 42 } do
+				beam("TowerTie", { p.u0 + 0.6, yy, p.v0 + 0.6 }, { p.u0 + 0.6, yy, p.v1 - 0.6 }, 0.4, 0.4, C.rustDark, "CorrodedMetal")
+			end
+			beam("TowerBrace", { p.u0 + 0.6, 8, p.v0 + 0.6 }, { p.u0 + 0.6, 20, p.v1 - 0.6 }, 0.3, 0.3, C.rust, "CorrodedMetal", { fine = true })
+			beam("TowerBrace", { p.u0 + 0.6, 20, p.v0 + 0.6 }, { p.u0 + 0.6, 42, p.v1 - 0.6 }, 0.3, 0.3, C.rust, "CorrodedMetal", { fine = true })
+			beam("TowerBrace", { p.u0 + 0.6, 42, p.v0 + 0.6 }, { p.u0 + 0.6, p.top - 1.2, p.v1 - 0.6 }, 0.3, 0.3, C.rust, "CorrodedMetal", { fine = true })
 			-- (The hub deck hangs off the front legs on struts.)
 			for _, u in { p.u0 + 1, p.u1 - 1 } do
 				beam("DeckStrut", { u, p.top - 0.6, p.v1 - 0.4 }, { 26 * (1 - (p.top - 8) / WHEEL.hub), p.top - 8, (W_FRONT - 9) + 2 * (p.top - 8) / WHEEL.hub }, 0.5, 0.5, C.rust, "CorrodedMetal")
@@ -2104,18 +2225,28 @@ local function wheel()
 		local h = l.y1 - l.y0
 		part("Ladder", "Truss", l.u, l.y0 + h / 2, l.v, 2, h, 2, "#7a6a5a", "CorrodedMetal", nil, { solid = true })
 	end
-	-- The gangway to the top gondola: planks on a rusty frame, one gone.
-	for _, g in GANG.pieces do
-		beam("Gangway", { GANG.u, CAB_FLOOR - 0.25, g[1] }, { GANG.u, CAB_FLOOR - 0.25, g[2] }, GANG.w, 0.5, C.wood, "WoodPlanks", { solid = true })
-		bar("GangRail", { GANG.u - GANG.w / 2, CAB_FLOOR + 2.6, g[1] }, { GANG.u - GANG.w / 2, CAB_FLOOR + 2.6, g[2] }, 0.1, C.rust, "CorrodedMetal")
-		for _, gv in { g[1] + 0.2, g[2] - 0.2 } do
-			bar("GangPost", { GANG.u - GANG.w / 2, CAB_FLOOR - 0.3, gv }, { GANG.u - GANG.w / 2, CAB_FLOOR + 2.65, gv }, 0.1, C.rust, "CorrodedMetal")
+	-- The gangway to the top gondola: planks on a rusty frame, one gone. Once the wheel turns
+	-- again (the chest's taken), its far end is drawn back clear of the passing gondolas, spokes
+	-- and bulbs ("gangFar" -> "gangShort").
+	for i, g in GANG.pieces do
+		local ends = if i == 2 then { { g[2], "gangFar" }, { GANG.SHORT, "gangShort" } } else { { g[2], nil :: string? } }
+		for _, e in ends do
+			local g1, tag = e[1] :: number, e[2] :: string?
+			beam("Gangway", { GANG.u, CAB_FLOOR - 0.25, g[1] }, { GANG.u, CAB_FLOOR - 0.25, g1 }, GANG.w, 0.5, C.wood, "WoodPlanks", { solid = true, tag = tag })
+			bar("GangRail", { GANG.u - GANG.w / 2, CAB_FLOOR + 2.6, g[1] }, { GANG.u - GANG.w / 2, CAB_FLOOR + 2.6, g1 }, 0.1, C.rust, "CorrodedMetal", { tag = tag })
+			for _, gv in { g[1] + 0.2, g1 - 0.2 } do
+				if tag == "gangShort" and gv == g[1] + 0.2 then
+					continue -- (that post is the same either way: drawn once, untagged, below)
+				end
+				bar("GangPost", { GANG.u - GANG.w / 2, CAB_FLOOR - 0.3, gv }, { GANG.u - GANG.w / 2, CAB_FLOOR + 2.65, gv }, 0.1, C.rust, "CorrodedMetal", { tag = if gv == g[1] + 0.2 then nil else tag })
+			end
 		end
 	end
 	-- (The gangway's far end rests on the wheel's pivot bar; its near end on ladder 3's top.)
 	beam("GangStay", { GANG.u, CAB_FLOOR - 0.5, 104 }, { GANG.u - 1, P3.top + 12, P3.v0 + 1 }, 0.3, 0.3, C.rust, "CorrodedMetal")
 	-- The top gondola's chest and the last riders' note.
 	local ch = { u = 0, v = WHEEL.v + 1 } -- (ThemePark.CHEST)
+	RIDE = 0 -- (the chest and the note go round with the top gondola)
 	block("Chest", ch.u, CAB_FLOOR + 0.8, ch.v, 2.4, 1.6, 1.6, "#6a4a2a", "WoodPlanks", 0, { solid = true, tag = "chestShut" })
 	block("ChestLid", ch.u, CAB_FLOOR + 1.85, ch.v, 2.5, 0.5, 1.7, "#7a5a32", "WoodPlanks", 0, { tag = "chestShut" })
 	block("ChestBand", ch.u, CAB_FLOOR + 1.2, ch.v - 0.82, 2.5, 0.3, 0.05, C.gold, "Metal", 0, { tag = "chestShut" })
@@ -2124,6 +2255,7 @@ local function wheel()
 	part("ChestLid", "Block", ch.u, CAB_FLOOR + 2.4, ch.v + 1, 2.5, 1.7, 0.4, "#7a5a32", "WoodPlanks", rx(-0.3), { tag = "chestOpen" })
 	ball("ChestGlow", ch.u, CAB_FLOOR + 1.7, ch.v, 1.8, 0.5, 1, C.gold, "Neon", nil, { tag = "chestOpen", light = { range = 10, brightness = 1, colour = "#ffd060" } })
 	note(CAB_W / 2 - 0.35, CAB_FLOOR + 3, WHEEL.v, -1, 0, "We waited\nfor it to\nturn again.\nIt never did.\nTake it.\n- the last\nriders", 2.4, 3.6)
+	RIDE = nil
 end
 ThemePark.WHEEL_START = at(CAGE.u0 - 3, 0, (CAGE.v0 + CAGE.v1) / 2)
 ThemePark.WHEEL_START.yaw = -math.pi / 2
