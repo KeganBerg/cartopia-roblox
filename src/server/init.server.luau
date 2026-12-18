@@ -2766,6 +2766,8 @@ do
 	require(script.CityKey).start(remotes, sideQuests)
 	-- The Lantern Trail's field lamps (server/Lantern).
 	require(script.Lantern).start(remotes, sideQuests)
+	-- Gus's lost log pages round the sewer maze (server/SewerLog).
+	require(script.SewerLog).start(remotes, sideQuests)
 end
 
 local rollsInfo: (Player) -> any
