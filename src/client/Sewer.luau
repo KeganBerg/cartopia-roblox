@@ -1095,14 +1095,21 @@ function SewerClient.start()
 			-- back points from the head out to the camera: up is looking down.
 			local tilt = math.asin(math.clamp(back.Y / dist, -1, 1))
 			local want = math.clamp(tilt, -TUNNEL_PITCH_UP, TUNNEL_PITCH_DOWN)
-			if math.abs(want - tilt) < 1e-3 then
+			camRay.FilterDescendantsInstances = { character }
+			local at = cam.CFrame.Position
+			if math.abs(want - tilt) >= 1e-3 then
+				local dir = flat.Unit * math.cos(want) + Vector3.new(0, math.sin(want), 0)
+				local hit = workspace:Raycast(focus, dir * (dist + 0.5), camRay)
+				local reach = if hit then math.max(0.5, hit.Distance - 0.5) else dist
+				at = focus + dir * math.min(dist, reach)
+			end
+			-- Never right under the bricks (a jump lifts it there): at least ROOF_GAP below the roof.
+			local up = workspace:Raycast(at, Vector3.new(0, ROOF_GAP, 0), camRay)
+			if up then
+				at -= Vector3.new(0, ROOF_GAP - up.Distance, 0)
+			elseif at == cam.CFrame.Position then
 				return
 			end
-			local dir = flat.Unit * math.cos(want) + Vector3.new(0, math.sin(want), 0)
-			camRay.FilterDescendantsInstances = { character }
-			local hit = workspace:Raycast(focus, dir * (dist + 0.5), camRay)
-			local reach = if hit then math.max(0.5, hit.Distance - 0.5) else dist
-			local at = focus + dir * math.min(dist, reach)
 			cam.CFrame = CFrame.lookAt(at, focus)
 		end)
 		RunService.Heartbeat:Connect(function(dt)
