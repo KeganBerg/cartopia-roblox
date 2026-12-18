@@ -328,6 +328,11 @@ local function storeyFull(o: Open, f: any): Model
 			prompt.HoldDuration = 0
 			prompt.MaxActivationDistance = 8
 			prompt.RequiresLineOfSight = false
+			-- (Hidden while you furnish, also when the flat is redrawn after a change.)
+			local okF, furnishing = pcall(function()
+				return (require(script.Parent:WaitForChild("HomeFurnish")) :: any).active()
+			end)
+			prompt.Enabled = not (okF and furnishing)
 			prompt.Triggered:Connect(function()
 				local HomeFurnish = require(script.Parent:WaitForChild("HomeFurnish")) :: any
 				HomeFurnish.go()

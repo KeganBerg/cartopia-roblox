@@ -1558,17 +1558,17 @@ function hallDress(r: any, st: any, hall: number, outer: number)
 			shade.lamp = true
 			r:pole("Bowl", at(0.7), 2.85, v0 + 0.8, 0.35, 1, "#455a64", "Marble")
 			r:box("MirrorFrame", at(0.1), 4.3, v0, 0.12, 3.1, 2.7, brass, "Metal")
-			r:box("Mirror", at(0.17), 4.45, v0, 0.06, 2.8, 2.4, "#cfd8dc", "Glass")
+			r:box("Mirror", at(0.17), 4.45, v0, 0.06, 2.8, 2.4, "#8fa6b2", "Glass")
 		else
 			-- A bench with a cushion, and the residents' mailboxes beside it.
 			r:box("HallBench", at(0.8), 1.2, v0, 1.6, 0.3, 4, OAKW, "Wood", true)
 			r:box("BenchCushion", at(0.8), 1.5, v0, 1.4, 0.3, 3.8, "#c8b79e", "SmoothPlastic")
 			r:box("BenchBase", at(0.8), 0, v0, 1.2, 1.2, 3.4, "#3e2723", "Wood", true)
 			local mv = v0 + (if v0 > 0 then -1 else 1) * 3.8
-			r:box("Mailboxes", at(0.25), 3.6, mv, 0.5, 3, 3, "#9e8f6e", "Metal")
+			r:box("Mailboxes", at(0.25), 3.6, mv, 0.5, 3, 3, "#3e3a36", "Metal")
 			for i = 0, 2 do
 				for j = 0, 1 do
-					r:box("MailDoor", at(0.52), 3.8 + i * 0.95, mv - 0.7 + j * 1.4, 0.05, 0.8, 1.25, "#bfae86", "Metal")
+					r:box("MailDoor", at(0.52), 3.8 + i * 0.95, mv - 0.7 + j * 1.4, 0.05, 0.8, 1.25, "#b8953f", "Metal")
 				end
 			end
 		end

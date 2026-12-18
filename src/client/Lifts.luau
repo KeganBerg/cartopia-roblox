@@ -72,12 +72,34 @@ end
 
 -- Put back what this floor hid or let through, and take the floor away.
 local INDOOR_ZOOM = 14 -- the walking camera's furthest on a tower floor
+
+-- On a storey the camera stays inside its glass and under its ceiling: Roblox's camera passes
+-- through see-through glass, so near a window it would swing outside and look back in. Run just
+-- after the camera's own update; f: the floor (W, D), frame: its frame.
+local function keepIn(frame: CFrame, f: any)
+	local hw, hd, top = f.W / 2 - 0.8, f.D / 2 - 0.8, Floors.H - 0.5
+	RunService:BindToRenderStep("LiftsKeepIn", Enum.RenderPriority.Camera.Value + 2, function()
+		local cam = workspace.CurrentCamera
+		-- (Not a scripted camera: furnishing's view from over the flat, the telescope.)
+		if not cam or cam.CameraType == Enum.CameraType.Scriptable then
+			return
+		end
+		local cf = cam.CFrame
+		local p = frame:PointToObjectSpace(cf.Position)
+		local q = Vector3.new(math.clamp(p.X, -hw, hw), math.clamp(p.Y, 0.5, top), math.clamp(p.Z, -hd, hd))
+		if q ~= p then
+			cam.CFrame = CFrame.new(frame:PointToWorldSpace(q)) * cf.Rotation
+		end
+	end)
+end
+
 local function leave()
 	local h = here
 	if not h then
 		return
 	end
 	here = nil
+	RunService:UnbindFromRenderStep("LiftsKeepIn")
 	pcall(HomeView.left)
 	if h.zoom and me.CameraMaxZoomDistance == INDOOR_ZOOM then
 		me.CameraMaxZoomDistance = h.zoom
@@ -459,6 +481,9 @@ local function buildFloor(t: Tower, index: number): (any, CFrame, Model)
 	local zoom = me.CameraMaxZoomDistance
 	if not roof and zoom > INDOOR_ZOOM then
 		me.CameraMaxZoomDistance = INDOOR_ZOOM
+	end
+	if not roof then
+		keepIn(frame, f)
 	end
 	here = { tower = t, index = index, model = m, frame = frame, hidden = hidden, watch = watch, zoom = if not roof then zoom else nil }
 	for _, c in calls do

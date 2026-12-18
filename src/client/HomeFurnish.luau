@@ -287,7 +287,8 @@ local function hideAbove(f: any, flat: any, frame: CFrame)
 				local p = frame:PointToObjectSpace(d.Position)
 				local ceiling = d.Name == "FlatCeiling" or d.Name == "Ceiling" or d.Name == "CorridorCeiling" or d.Name == "HallCeiling"
 				local here = math.abs(p.X) < f.W / 2 + 15 and math.abs(p.Z) < f.D / 2 + 15
-				if here and ((ceiling and math.abs(p.Y - 11.7) < 1) or p.Y - d.Size.Y / 2 > 11.5) then
+				-- (Ceiling lights and mouldings too: they'd float over the room.)
+				if here and ((ceiling and math.abs(p.Y - 11.7) < 1) or p.Y - d.Size.Y / 2 > 10.9) then
 					hiddenAbove[d] = d.LocalTransparencyModifier
 					d.LocalTransparencyModifier = 1
 				end
@@ -856,8 +857,9 @@ local function begin()
 			if not h then
 				break
 			end
+			-- (Only a piece of furniture stops it: window glass, frames and walls in the way don't.)
 			local inst = h.Instance :: BasePart
-			if inst.LocalTransparencyModifier < 1 and inst.Transparency < 1 then
+			if inst.LocalTransparencyModifier < 1 and inst.Transparency < 1 and inst:GetAttribute("Item") ~= nil then
 				hit = h
 				break
 			end
