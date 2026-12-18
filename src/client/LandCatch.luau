@@ -27,6 +27,7 @@ local IceCave = require(Shared:WaitForChild("IceCave")) :: any
 local Cove = require(Shared:WaitForChild("Cove")) :: any
 local Catacombs = require(Shared:WaitForChild("Catacombs")) :: any
 local Museum = require(Shared:WaitForChild("Museum")) :: any
+local Bunker = require(Shared:WaitForChild("Bunker")) :: any
 
 local LandCatch = {}
 
@@ -129,6 +130,10 @@ function LandCatch.start()
 		end
 		-- (Nor the Catacombs, deep under the sewer: shared/Catacombs catches its own falls.)
 		if Catacombs.inside(p.X, p.Y, p.Z) then
+			return
+		end
+		-- (Nor Bunker 9, deep under Gull Island.)
+		if Bunker.inside(p.X, p.Y, p.Z) then
 			return
 		end
 		local feet = p.Y - root.Size.Y / 2 - humanoid.HipHeight

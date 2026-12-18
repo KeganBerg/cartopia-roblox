@@ -166,6 +166,14 @@ export const ROLL_CARS = [
     power: 149, grip: 122, weight: 24, skill: 'slipstream', likes: ['diner', 'haunted', 'garage'], colors: ['#eef6fa', '#16324a', '#9fe8ff'],
     shape: { len: 1.5, wid: 0.84, body: 0.2, lift: 0.07, cabinLen: 0.5, cabinH: 0.12, cabinZ: -0.12, taper: 0.5, fastback: 0.5, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.06 },
   },
+  // Bunker 9's prize (Roblox only, Kegan's pick 2026-12-18; shared/SideQuests "bunker"): the
+  // armoured staff car in the missile silo. PI 137. Never rolled, sold or in a crate (not in
+  // RollOdds' pools); event: nothing sells it.
+  {
+    id: 'ironcurtain', name: 'Iron Curtain', body: 'ironcurtain', geo: 'ironcurtainGeo', cls: 'super', price: 850000, unlockLevel: 1, event: true,
+    power: 154, grip: 124, weight: 30, skill: 'torque', likes: ['garage', 'cityhall', 'hq'], colors: ['#2e3430', '#14171a', '#b3261e'],
+    shape: { len: 1.62, wid: 0.78, body: 0.25, lift: 0.1, cabinLen: 0.9, cabinH: 0.2, cabinZ: -0.12, taper: 0.95, hood: 0, wheel: 0.155, drop: 0.01, nose: 0.03 },
+  },
   // The Shipwreck Cove's prize (Roblox only, Kegan's pick 2026-12-18; shared/SideQuests "cove"):
   // a pirate ship made into a hot rod. Never rolled, sold or in a crate (not in RollOdds' pools).
   {

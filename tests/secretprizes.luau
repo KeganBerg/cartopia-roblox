@@ -24,6 +24,7 @@ local WANT = {
 	-- The Midnight Museum (the "New quests, secrets and OP prizes" doc, approved 02:36 UTC).
 	museum = { car = "nightglass", aura = "moonlight", coins = 650000, gems = 6500, luck = 1.85 },
 	phantom = { car = "hwyphantom", aura = "spectre", coins = 550000, gems = 5500, luck = 1.75 },
+	bunker = { car = "ironcurtain", aura = "staticfield", coins = 600000, gems = 6000, luck = 1.8 },
 }
 
 return function(test)

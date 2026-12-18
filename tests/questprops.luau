@@ -30,6 +30,10 @@ return function(test)
 				if q.id == "phantom" and (k == 1 or k >= 6) then
 					continue
 				end
+				-- (Bunker 9's boathouse, masts and levels are client/Bunker's: tests/bunker.)
+				if q.id == "bunker" then
+					continue
+				end
 				local found = false
 				for _, g in groups do
 					if g.quest == q.id and (g.x - s.x) ^ 2 + (g.z - s.z) ^ 2 < (SideQuests.REACH + 14) ^ 2 then

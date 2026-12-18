@@ -864,6 +864,31 @@ Auras.LOOKS = {
 		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#ffffff", "#9fe8ff", "#16324a" } } },
 		trail = { width = 3.8, life = 1.6, colors = { "#f2fdff", "#9fe8ff", "#16324a" } },
 	},
+	-- Bunker 9's (the Iron Curtain, in the missile silo): Static (its id staticfield, since "static"
+	-- is a car skin's). Radio static crackling round you in phosphor green, arcs jumping, a radar
+	-- sweep turning at your feet, a number station's glow.
+	staticfield = {
+		colors = { "#e6ffe9", "#4dff88", "#10301c" },
+		blurb = "Static: the bunker's radio crackle, phosphor-green arcs and a radar sweep at your feet",
+		icon = ARC,
+		emit = {
+			-- Static crackling off you: little sparks and arcs, flickering.
+			{ at = V(0, 0, 0), tex = ARC, rate = 9, life = { 0.12, 0.22 }, speed = { 0, 0.3 }, spread = 180, size = { 1.2, 2.2 }, spin = 360, light = 1, colors = { "#ffffff", "#4dff88" } },
+			{ at = V(0, -0.4, 0), tex = SPARK, rate = 14, life = { 0.3, 0.5 }, speed = { 1.5, 3.5 }, spread = 180, size = { 0.25, 0.25 }, light = 1, colors = { "#e6ffe9", "#4dff88" } },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 2, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 5.5, 6.5 }, light = 0.45, colors = { "#4dff88" }, locked = true },
+			-- The radar's sweep on the ground, and its blips.
+			{ at = V(0, FEET + 0.1, 0), tex = NEBULA, rate = 1.5, life = { 2.2, 2.8 }, speed = { 0.01, 0.01 }, size = { 6, 7.5 }, spin = 90, light = 0.55, colors = { "#2bd46a", "#10301c" }, locked = true, flat = true },
+			{ at = V(0, FEET + 0.15, 0), tex = STAR, rate = 4, life = { 0.6, 1 }, speed = { 0.4, 1 }, spread = 90, size = { 0.3, 0.3 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#7dffb0" } },
+			flatRing(FEET + 0.06, 2.8, { "#e6ffe9", "#4dff88" }, 0.9),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.8, width = 0.3, colors = { "#e6ffe9", "#4dff88" }, spin = 1.2 },
+			{ y = FEET + 0.05, r = 1.6, width = 0.14, colors = { "#7dffb0", "#2bd46a" }, spin = -0.8 },
+		},
+		bolts = { n = 3, r = 2.4, colors = { "#ffffff", "#4dff88" } },
+		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#ffffff", "#4dff88", "#10301c" } } },
+		trail = { width = 3.6, life = 1.2, colors = { "#e6ffe9", "#4dff88", "#10301c" } },
+	},
 	tidecaller = {
 		colors = { "#e8fbff", "#2ec4c4", "#0b3a5a" },
 		blurb = "The Saltwind's sea: a whirlpool at your feet, spray and foam, a waterspout and the captain's gold",

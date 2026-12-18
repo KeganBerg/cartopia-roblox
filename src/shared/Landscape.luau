@@ -61,6 +61,9 @@ local WIGGLE = 70
 -- The lake, on the east side, and the bridge across it along the loop (x = LOOP).
 local LAKE_X, LAKE_Z, LAKE_A, LAKE_B = LOOP + 120, -650, 360, 600
 Landscape.LAKE = { x = LAKE_X, z = LAKE_Z, a = LAKE_A, b = LAKE_B }
+-- Gull Island, out in the lake east of the bridge (Bunker 9's boathouse: shared/Bunker): a low
+-- grassy top r across, its sandy shore sloping down into the lake bed by out.
+Landscape.ISLAND = { x = LAKE_X + 90, z = LAKE_Z - 230, r = 26, out = 58, top = -2 + 2.8 }
 -- The shipwreck cove's beach on its east shore (Landscape.coveCut).
 local COVE_X, COVE_Z = LOOP + 510, -650
 Landscape.DECK = 9 -- the bridge's road top over the roads' start level
@@ -1005,6 +1008,13 @@ local function natural(x: number, z: number, road: number?): number
 		h = Landscape.WATER - 2.5 - 14 * (1 - q)
 	elseif q < 1.7 then
 		h = lerp(Landscape.WATER + 0.8, h, smooth(1, 1.7, q))
+	end
+	-- Gull Island: its low top, a little crowned, and its shore down to the bed.
+	local isl = Landscape.ISLAND
+	local di = math.sqrt((x - isl.x) ^ 2 + (z - isl.z) ^ 2)
+	if di < isl.out then
+		local top = isl.top + 1.4 * math.max(0, 1 - (di / isl.r) ^ 2)
+		h = lerp(top, h, smooth(isl.r, isl.out, di))
 	end
 	return h
 end
