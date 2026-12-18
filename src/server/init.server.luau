@@ -521,6 +521,13 @@ do
 		end)
 	end)
 end
+-- Clients ask for a picture they're showing that isn't in yet (server/Pictures.hurry).
+do
+	local pictureRemote = Instance.new("RemoteEvent")
+	pictureRemote.Name = "Picture"
+	pictureRemote.Parent = remotes
+	;(require(script.Pictures) :: any).start(pictureRemote)
+end
 local prefsRemote = Instance.new("RemoteEvent")
 prefsRemote.Name = "Prefs"
 prefsRemote.Parent = remotes
