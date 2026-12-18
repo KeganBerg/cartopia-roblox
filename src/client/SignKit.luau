@@ -6,6 +6,8 @@
 -- Every builder takes `cf`: the middle of the sign's face, its LookVector pointing out at the
 -- people reading it. Parts are built behind that plane (the cabinet) and in front (icons).
 
+local SignText = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SignText")) :: any
+
 local SignKit = {}
 
 local HALF_PI = math.pi / 2
@@ -325,17 +327,23 @@ function SignKit.label(p: BasePart, text: string, color: Color3, font: Font?, st
 	l.TextScaled = true
 	l.TextColor3 = color
 	l.FontFace = font or SignKit.FONTS.lucky
+	local outline = 0
 	if stroke then
 		local st = Instance.new("UIStroke")
-		st.Thickness = math.max(2, h * g.PixelsPerStud * 0.045)
+		outline = math.max(2, h * g.PixelsPerStud * 0.045)
+		st.Thickness = outline
 		st.Color = stroke
 		st.LineJoinMode = Enum.LineJoinMode.Round
 		st.Parent = l
 	end
+	-- A clear margin round the words and their outline, the capitals in the middle (shared/SignText).
+	local w = if face == Enum.NormalId.Left or face == Enum.NormalId.Right then p.Size.Z else p.Size.X
+	local px, py = SignText.inset(w * g.PixelsPerStud, h * g.PixelsPerStud, 0.1, outline)
 	local pad = Instance.new("UIPadding")
-	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.1, 0), UDim.new(0.06, 0)
-	pad.PaddingLeft, pad.PaddingRight = UDim.new(0.03, 0), UDim.new(0.03, 0)
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, py), UDim.new(0, py)
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, px), UDim.new(0, px)
 	pad.Parent = l
+	SignText.centre(l)
 	l.Parent = g
 	g.Parent = p
 	return l
@@ -530,7 +538,7 @@ function SignKit.menu(m: Instance, cf: CFrame, w: number, h: number, title: stri
 		local cell = part(m, Vector3.new(cw, rowH * 0.8, 0.05), cf * CFrame.new(x0 - rowH * 0.45 - cw / 2, y, -0.07), C("#15171c"))
 		cell.Transparency = 1
 		local l = SignKit.label(cell, item, C("#fff1cf"), SignKit.FONTS.body, nil, Enum.NormalId.Front)
-		l.TextXAlignment = Enum.TextXAlignment.Left
+		l.TextXAlignment = Enum.TextXAlignment.Left -- signtext: a menu's list reads from its tags
 		-- Every line the same size: the longest one's fit, not each scaled on its own.
 		l.TextScaled = false
 		l.TextSize = math.floor(rowH * 0.8 * 0.62 * (cell:FindFirstChildOfClass("SurfaceGui") :: SurfaceGui).PixelsPerStud)
