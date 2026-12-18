@@ -164,12 +164,25 @@ local function covered(pill: Frame): boolean
 end
 
 function LandHint.start()
+	local pill: Frame? = nil
+	local stop: (() -> ())? = nil
+	local finished = false
+	-- Whatever happens to the check below, the pill is gone a little after GIVE_UP (it stayed on
+	-- screen for good in the live game, 2026-12-18).
+	task.delay(GIVE_UP + 2, function()
+		finished = true
+		local p, s = pill, stop
+		pill, stop = nil, nil
+		if p and p.Parent then
+			pcall(fadeOut, p, s or function() end)
+		elseif s then
+			pcall(s)
+		end
+	end)
 	task.spawn(function()
 		local started = os.clock()
 		local missing = 0
-		local pill: Frame? = nil
-		local stop: (() -> ())? = nil
-		while os.clock() - started < GIVE_UP do
+		while not finished and os.clock() - started < GIVE_UP do
 			-- One step at a time under pcall: an error mid-check used to end this loop with the
 			-- pill still up, so it stayed on screen for the rest of the visit.
 			local ok, done = pcall(function(): boolean
@@ -198,8 +211,11 @@ function LandHint.start()
 			end
 			task.wait(0.25)
 		end
-		if pill and stop then
-			fadeOut(pill, stop)
+		finished = true
+		local p, s = pill, stop
+		pill, stop = nil, nil
+		if p and s then
+			fadeOut(p, s)
 		end
 	end)
 end
