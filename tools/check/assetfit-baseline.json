@@ -2,27 +2,27 @@
   "icecave": {
     "floating": 2,
     "zfight": 0,
-    "hidden": 198
+    "hidden": 184
   },
   "deepfreeze": {
     "floating": 2,
     "zfight": 0,
-    "hidden": 201
+    "hidden": 187
   },
   "funland": {
     "floating": 2,
     "zfight": 1,
-    "hidden": 24
+    "hidden": 13
   },
   "cove": {
     "floating": 11,
     "zfight": 2,
-    "hidden": 214
+    "hidden": 189
   },
   "skyframe": {
     "floating": 10,
     "zfight": 9,
-    "hidden": 564
+    "hidden": 532
   },
   "rooftop": {
     "floating": 0,
@@ -52,7 +52,7 @@
   "world": {
     "floating": 29,
     "zfight": 59,
-    "hidden": 55
+    "hidden": 23
   },
   "town": {
     "floating": 1,
@@ -61,7 +61,22 @@
   },
   "raceway": {
     "floating": 206,
-    "zfight": 348,
-    "hidden": 1429
+    "zfight": 351,
+    "hidden": 678
+  },
+  "bunker": {
+    "floating": 0,
+    "zfight": 0,
+    "hidden": 0
+  },
+  "museum": {
+    "floating": 0,
+    "zfight": 0,
+    "hidden": 0
+  },
+  "phantom": {
+    "floating": 0,
+    "zfight": 0,
+    "hidden": 0
   }
 }

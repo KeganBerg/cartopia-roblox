@@ -36,6 +36,7 @@ local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
 local HubEv = require(Shared:WaitForChild("HubEvents")) :: any
 local data = require(Shared:WaitForChild("Game"):WaitForChild("data")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
+local FadeIn = require(script.Parent:WaitForChild("FadeIn"))
 
 local Raceway = {}
 
@@ -45,13 +46,23 @@ local KEEP = 1.15 -- built cells are cleared past this times their reach
 -- Above this (studs over the track) only the far tier is drawn: higher than any roof in Meridian,
 -- so the view from a tower's top keeps the stadium (the town view and claim map are far off).
 local TOP_Y = 2400
-local PER_STEP = 3 -- cells queued a step at most (no hitch when arriving)
+local PER_STEP = 8 -- cells queued a step at most, nearest first (pump does the work over frames)
 Raceway.PUMP_SECONDS = 0.002 -- a frame's time for building queued cells (tools/perf/racelap.luau sets more: Lune is slower)
+-- ... and while the camera's (nearly) still with cells waiting: waiting on the grid for GO, or just
+-- arrived. Nobody's driving, so a few more milliseconds a frame go on getting the stadium ready.
+local PUMP_STILL, PUMP_STILL_LOW = 0.005, 0.003
+local STILL = 8 -- studs a second
+local STEP_EVERY = 0.25 -- seconds between looks at what's wanted
+local LEAD = 1 -- seconds ahead, at the camera's focus's speed, that cells count as near (built before they're reached)
+local EASE_BACK = 0.25 -- (slowing: the look-ahead eases back by this much of the gap a step)
 local CAR_SCALE = 0.8 -- the size cars are driven at (server/Drive.SCALE)
 
 local TOP = R.TOP :: number
 local GROUND = R.GROUND :: number
 local THICK = 1 -- painted surface parts reach this far down (into the lawn)
+-- The kerbs stand a little proud of the track and the gravel, as real ones do: the gravel's
+-- straight edges cut a little into a bend's kerbs, and at one height they flickered there.
+local KERB_TOP = TOP + 0.15
 local WINTER = Catalog.SEASON == "winter"
 
 -- Track space into the city.
@@ -177,7 +188,7 @@ end
 -- A ring's piece between angles a and b round (cx, cz), from radius r0 out to r1, as a
 -- trapezoid: a block between the two chords, and a triangle at each end (`full`), or the block
 -- alone (thin strips, where the ends' slivers don't show).
-local function band(parent: Instance, cx: number, cz: number, a: number, b: number, r0: number, r1: number, color: Color3, full: boolean, material: Enum.Material?)
+local function band(parent: Instance, cx: number, cz: number, a: number, b: number, r0: number, r1: number, color: Color3, full: boolean, material: Enum.Material?, top: number?)
 	local h = math.abs(b - a) / 2
 	local m = (a + b) / 2
 	local mx, mz = math.cos(m), math.sin(m)
@@ -188,7 +199,7 @@ local function band(parent: Instance, cx: number, cz: number, a: number, b: numb
 	local d0, d1 = r0 * cosH, r1 * cosH
 	local inner = 2 * r0 * sinH
 	local mid = (d0 + d1) / 2
-	slab(parent, cx + mx * mid, cz + mz * mid, tx, tz, inner, d1 - d0, color, nil, material)
+	slab(parent, cx + mx * mid, cz + mz * mid, tx, tz, inner, d1 - d0, color, top, material)
 	if full then
 		local wide = (r1 - r0) * sinH
 		for _, e in { -1, 1 } do
@@ -286,7 +297,7 @@ type Cell = { key: string, x: number, z: number, tiers: { [string]: { (Instance)
 local cells: { [string]: Cell } = {}
 local REACH = { far = FAR, base = BASE, mid = MID, near = NEAR, fine = FINE }
 -- Each tier's reach on phones and low graphics settings, as a share of the above.
-local LOW: { [string]: number } = { far = 1, base = 0.65, mid = 0.7, near = 0.7, fine = 0.8 }
+local LOW: { [string]: number } = { far = 1, base = 0.55, mid = 0.45, near = 0.4, fine = 0.6 }
 
 -- Pieces that need car models loaded (needs: Builder ids) go in a tier of their own for those
 -- ids, so the rest of their cell never waits on them.
@@ -663,8 +674,8 @@ local function trackSurface()
 				local mx, mz = p.cx + math.cos((a + b) / 2) * p.r, p.cz + math.sin((a + b) / 2) * p.r
 				local c = if k % 2 == 0 then RED else WHITE
 				add("base", mx, mz, function(m)
-					band(m, p.cx, p.cz, a, b, p.r - EDGE - KERB, p.r - EDGE, c, false)
-					band(m, p.cx, p.cz, a, b, p.r + EDGE, p.r + EDGE + KERB, c, false)
+					band(m, p.cx, p.cz, a, b, p.r - EDGE - KERB, p.r - EDGE, c, false, nil, KERB_TOP)
+					band(m, p.cx, p.cz, a, b, p.r + EDGE, p.r + EDGE + KERB, c, false, nil, KERB_TOP)
 				end)
 			end
 			-- The gravel trap round the outside, out to GRAVEL.
@@ -738,7 +749,7 @@ local function trackSurface()
 								continue
 							end
 							local o = side * (R.EDGE + R.KERB / 2)
-							slab(m, p.ax + dx * sm + rx * o, p.az + dz * sm + rz * o, dx, dz, s1 - s0, R.KERB, c)
+							slab(m, p.ax + dx * sm + rx * o, p.az + dz * sm + rz * o, dx, dz, s1 - s0, R.KERB, c, KERB_TOP)
 						end
 					end)
 				end
@@ -3562,7 +3573,7 @@ end
 -- Starts drawing near the camera. Returns the step (for tools/emulate): (eye, all?) -> (); all
 -- builds every cell in reach at once and keeps what it built (so several eyes fill a whole
 -- picture). eye is in the world.
-function Raceway.attach(): (eye: Vector3, all: boolean?, dt: number?) -> ()
+function Raceway.attach(): (eye: Vector3, all: boolean?, dt: number?, ahead: Vector3?) -> ()
 	plan()
 	local folder = Instance.new("Folder")
 	folder.Name = "Raceway"
@@ -3576,6 +3587,7 @@ function Raceway.attach(): (eye: Vector3, all: boolean?, dt: number?) -> ()
 	-- Cells being built, and cells being taken down, a little each frame (pump), so a lap at race
 	-- speed never builds a whole stand in one frame (race lag, 2026-12-15).
 	local jobs: { any } = {}
+	local jobOf: { [string]: any } = {} -- a cell's job while it's being built, by its key
 	local dying: { Instance } = {}
 	local goingList: { [Instance]: { at: number, kids: { Instance } } } = {}
 	-- Does some of `job` (a cell's model: its pieces in track space into `m`, then into the city,
@@ -3621,6 +3633,11 @@ function Raceway.attach(): (eye: Vector3, all: boolean?, dt: number?) -> ()
 				if job.j > #list then
 					local owner: Model = job.owner
 					owner:SetAttribute("Building", nil)
+					if job.hidden then
+						-- (Put in the world only now it's whole, with a short dissolve: client/FadeIn.)
+						owner.Parent = folder
+						FadeIn.show(owner)
+					end
 					if job.done then
 						m:Destroy()
 						job.done(owner)
@@ -3673,16 +3690,22 @@ function Raceway.attach(): (eye: Vector3, all: boolean?, dt: number?) -> ()
 				end
 				continue
 			end
-			if not job.owner.Parent then
+			if job.gone or (not job.hidden and not job.owner.Parent) then
 				-- (Taken away before it was finished.)
 				FOLK[job.m] = nil
 				job.m:Destroy()
 				table.remove(jobs, 1)
+				if jobOf[job.k] == job then
+					jobOf[job.k] = nil
+				end
 				continue
 			end
 			local done = work(job, 1)
 			if done then
 				table.remove(jobs, 1)
+				if jobOf[job.k] == job then
+					jobOf[job.k] = nil
+				end
 			end
 		end
 	end
@@ -3694,7 +3717,10 @@ function Raceway.attach(): (eye: Vector3, all: boolean?, dt: number?) -> ()
 	local lastEye: Vector3? = nil
 	local speed = 0
 	local fast = false
-	return function(eye: Vector3, all: boolean?, dt: number?)
+	Raceway._still = function(): boolean
+		return speed < STILL
+	end
+	return function(eye: Vector3, all: boolean?, dt: number?, ahead: Vector3?)
 		if dt and dt > 0 and lastEye then
 			local v = Vector3.new(eye.X - lastEye.X, 0, eye.Z - lastEye.Z).Magnitude / dt
 			speed += (math.min(v, 400) - speed) * 0.6
@@ -3713,10 +3739,19 @@ function Raceway.attach(): (eye: Vector3, all: boolean?, dt: number?) -> ()
 		local ex, ez = R.toLocal(eye.X, eye.Z)
 		local up = eye.Y - R.LIFT
 		local high = up > TOP_Y
-		local budget = if all then math.huge else PER_STEP
+		-- (Where the camera will be LEAD seconds on, in track space: a cell counts as near as the
+		-- nearer of now and then.)
+		local ax, az = ex, ez
+		if ahead then
+			ax, az = R.toLocal(ahead.X, ahead.Z)
+		end
+		-- Cells to build, gathered first and then started nearest first (a table's own order
+		-- built the far side of the stadium before the stand next to the player).
+		local toBuild: { { c: any, slot: string, k: string, fns: { any }, d: number } } = {}
 		for key, c in cells do
 			-- (Seen from high up, half the height counts as distance too: client/Detail.distance.)
-			local d = math.max(math.sqrt((c.x - ex) ^ 2 + (c.z - ez) ^ 2), math.abs(up) * 0.5)
+			local flat = math.min(math.sqrt((c.x - ex) ^ 2 + (c.z - ez) ^ 2), math.sqrt((c.x - ax) ^ 2 + (c.z - az) ^ 2))
+			local d = math.max(flat, math.abs(up) * 0.5)
 			for slot, fns in c.tiers do
 				if #fns == 0 then
 					continue
@@ -3733,33 +3768,61 @@ function Raceway.attach(): (eye: Vector3, all: boolean?, dt: number?) -> ()
 							f.band:Destroy()
 						end
 						folks[k] = nil
+						if jobOf[k] then
+							jobOf[k].gone = true
+						end
+						jobOf[k] = nil
 						if not have:GetAttribute("Building") then
-							-- (Taken down a few pieces a frame: a whole stand at once is a hitch.)
+							-- (Dissolved away, then taken down a few pieces a frame: a whole stand at
+							-- once is a hitch.)
 							have.Name = "Going"
-							table.insert(dying, have)
+							local going = have
+							FadeIn.hide(going, nil, function()
+								table.insert(dying, going)
+							end)
 						else
 							have:Destroy()
 						end
+					elseif jobOf[k] then
+						-- (Still being built: how near it is now, for the order below.)
+						jobOf[k].d = d
 					end
-				elseif (not high or tier == "far") and d < reach and (tier ~= "far" or d > BASE * baseScale) and budget > 0 and needsMet(c.needs[slot]) then
-					budget -= 1
-					local owner = Instance.new("Model")
-					owner.Name = k
-					owner.Parent = folder
-					built[k] = owner
-					local job = { k = k, owner = owner, m = Instance.new("Model"), fns = fns, i = 1, phase = "build", d = d }
-					if all then
-						work(job, math.huge)
-					else
-						-- (Built over the next frames, a piece at a time: pump.)
-						owner:SetAttribute("Building", true)
-						table.insert(jobs, job)
-					end
+				elseif (not high or tier == "far") and d < reach and (tier ~= "far" or d > BASE * baseScale) and needsMet(c.needs[slot]) then
+					table.insert(toBuild, { c = c, slot = slot, k = k, fns = fns, d = d })
 				end
 				if folks[k] then
 					folks[k].d = d
 				end
 			end
+		end
+		table.sort(toBuild, function(a, b)
+			return a.d < b.d
+		end)
+		for i, w in toBuild do
+			if not all and i > PER_STEP then
+				break
+			end
+			local owner = Instance.new("Model")
+			owner.Name = w.k
+			built[w.k] = owner
+			-- (Kept out of the world until it's whole: hidden.)
+			local job = { k = w.k, owner = owner, m = Instance.new("Model"), fns = w.fns, i = 1, phase = "build", d = w.d, hidden = true }
+			if all then
+				work(job, math.huge)
+			else
+				-- (Built over the next frames, a piece at a time: pump.)
+				owner:SetAttribute("Building", true)
+				table.insert(jobs, job)
+				jobOf[w.k] = job
+			end
+		end
+		-- The queue nearest first too (the one under way keeps going: it's partly built).
+		if #jobs > 2 then
+			local first = table.remove(jobs, 1)
+			table.sort(jobs, function(a, b)
+				return a.d < b.d
+			end)
+			table.insert(jobs, 1, first)
 		end
 		-- A cell's people: townspeople within FINE (a couple of cells' worth a step), the plain
 		-- far-off ones (its Band) otherwise.
@@ -3843,19 +3906,43 @@ function Raceway.start()
 	task.spawn(function()
 		local step = Raceway.attach()
 		local pump = (Raceway :: any)._pump
+		local backlog = (Raceway :: any)._backlog
+		local still = (Raceway :: any)._still
 		local wait, since = 0, 0
+		local lastFocus: Vector3? = nil
+		local pace = Vector3.zero
 		RunService.Heartbeat:Connect(function(dt: number)
-			-- (Queued cells: about 2 ms a frame.)
-			pump(Raceway.PUMP_SECONDS)
+			-- (Queued cells: about 2 ms a frame, more while the camera's still and cells wait.)
+			local limit = Raceway.PUMP_SECONDS
+			if still() and backlog() > 0 then
+				limit = if Detail.low() then PUMP_STILL_LOW else PUMP_STILL
+			end
+			pump(limit)
 			wait -= dt
 			since += dt
 			if wait > 0 then
 				return
 			end
-			wait = 0.4
+			wait = STEP_EVERY
 			local cam = workspace.CurrentCamera
 			if cam then
-				step(cam.CFrame.Position, nil, since)
+				-- The look-ahead follows the camera's focus (the player's car), not the camera, which
+				-- swings round it when turned; it eases back when slowing (client/Farmland does the same).
+				local focus = cam.Focus.Position
+				if (focus - cam.CFrame.Position).Magnitude > 150 then
+					focus = cam.CFrame.Position
+				end
+				local v = if lastFocus then (focus - lastFocus) / math.max(since, 1 / 60) else Vector3.zero
+				lastFocus = focus
+				v = Vector3.new(v.X, 0, v.Z)
+				if v.Magnitude > 400 then -- (a warp, not driving)
+					pace = Vector3.zero
+				elseif v.Magnitude >= pace.Magnitude then
+					pace = v
+				else
+					pace = pace:Lerp(v, EASE_BACK)
+				end
+				step(cam.CFrame.Position, nil, since, cam.CFrame.Position + pace * LEAD)
 			end
 			since = 0
 		end)

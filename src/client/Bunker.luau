@@ -237,7 +237,9 @@ function Bunker.start()
 				;(ms :: any)[key] = b
 				local list = {}
 				for _, p in mastPieces(ms) do
-					if (tier == "far" and p.tier == "far") or (tier == "near" and p.tier ~= "fine") or (tier == "fine" and p.tier == "fine") then
+					-- (far: the plain shapes, "far" ones and the stand-ins only seen from afar, "faronly";
+					-- near: everything but the fine detail and those stand-ins.)
+					if (tier == "far" and (p.tier == "far" or p.tier == "faronly")) or (tier == "near" and p.tier ~= "fine" and p.tier ~= "faronly") or (tier == "fine" and p.tier == "fine") then
 						table.insert(list, p)
 					end
 				end
@@ -565,6 +567,17 @@ function Bunker.start()
 					end
 					for _, part in tagged("board") do
 						part.Color = if on then Color3.fromHex("#1d4a2a") else Color3.fromHex("#1d2620")
+					end
+					-- (The cables as the board starts, or as fixed, glowing along the way through.)
+					for _, part in tagged("cable0") do
+						part.Transparency = if on then 1 else 0
+					end
+					for _, part in tagged("cable1") do
+						part.Transparency = if on then 0 else 1
+					end
+					for _, part in tagged("outlamp") do
+						part.Color = if on then Color3.fromHex("#fff3b0") else Color3.fromHex("#3a4a3a")
+						part.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
 					end
 				end)
 				change("cmd", cmd, function(on: boolean, instant: boolean)

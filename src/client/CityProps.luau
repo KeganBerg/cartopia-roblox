@@ -291,6 +291,7 @@ function CityProps.start()
 		local built: { Prop } = {}
 		local wait = 0
 		local last: Vector3? = nil
+		local pace = Vector3.zero -- the speed the look-ahead uses
 		local lastAt = os.clock()
 		RunService.Heartbeat:Connect(function(dt)
 			wait -= dt
@@ -322,8 +323,15 @@ function CityProps.start()
 			vel = Vector3.new(vel.X, 0, vel.Z)
 			if vel.Magnitude > 400 then -- (a teleport, not driving)
 				vel = Vector3.zero
+				pace = Vector3.zero
+			elseif vel.Magnitude >= pace.Magnitude then
+				pace = vel
+			else
+				-- (Slowing or stopping: eased back over a few seconds, so what was dressed ahead is
+				-- let go a little at a time, not all at once the moment the player stops.)
+				pace = pace:Lerp(vel, 0.18)
 			end
-			local ahead = p + vel * LEAD
+			local ahead = p + pace * LEAD
 			local function near(at: Vector3): number
 				return math.min(Detail.distance(at, p), Detail.distance(at, ahead))
 			end

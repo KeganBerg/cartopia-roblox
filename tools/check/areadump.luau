@@ -41,6 +41,7 @@ pcall(function()
 	emu.require(RS.Shared.Models.Builder).previewMeshes = true
 end)
 local Places = emu.require(RS.Shared.Places)
+local Landscape = emu.require(RS.Shared.Landscape)
 
 local world = Instance.new("Folder")
 world.Name = "World"
@@ -213,6 +214,95 @@ AREAS.skyframe = {
 	end,
 }
 
+-- Pieces in a frame (x, y, z, turned yaw) into world pieces, turned as Farmland.make does.
+local function framed(list, out, fx, fy, fz, yaw)
+	local function mul(a, b)
+		local o = {}
+		for i = 0, 2 do
+			for j = 0, 2 do
+				o[i * 3 + j + 1] = a[i * 3 + 1] * b[j + 1] + a[i * 3 + 2] * b[j + 4] + a[i * 3 + 3] * b[j + 7]
+			end
+		end
+		return o
+	end
+	local function rot(axis, t)
+		local c, s = math.cos(t), math.sin(t)
+		if axis == "y" then
+			return { c, 0, s, 0, 1, 0, -s, 0, c }
+		elseif axis == "z" then
+			return { c, -s, 0, s, c, 0, 0, 0, 1 }
+		end
+		return { 1, 0, 0, 0, c, -s, 0, s, c }
+	end
+	local c, s = math.cos(yaw), math.sin(yaw)
+	for _, p in list do
+		-- (Trees are TownTrees models; "faronly" stand-ins are never drawn with the near pieces.)
+		if p.s == "Model" or p.tier == "faronly" then
+			continue
+		end
+		local q = table.clone(p)
+		q.x = fx + p.u * c + p.v * s
+		q.z = fz - p.u * s + p.v * c
+		q.y = fy + p.y
+		local r = mul(rot("y", yaw + (p.ry or 0)), rot("z", p.rz or 0))
+		if p.rx then
+			r = mul(r, rot("x", p.rx))
+		end
+		q.r = r
+		table.insert(out, q)
+	end
+	return out
+end
+
+-- Bunker 9: Gull Island's boathouse, the three masts on their hills, the levels and the silo.
+AREAS.bunker = {
+	pieces = function()
+		local Bk = emu.require(RS.Shared.Bunker)
+		local out = {}
+		framed(Bk.islandPieces(), out, Bk.ISLAND.x, 0, Bk.ISLAND.z, 0)
+		framed(Bk.pieces(), out, Bk.ISLAND.x, 0, Bk.ISLAND.z, 0)
+		for k, sp in Bk.mastSpots() do
+			local c, sn = math.cos(sp.yaw), math.sin(sp.yaw)
+			framed(Bk.mastPieces(k, function(u, v)
+				return Landscape.sample(sp.x + u * c + v * sn, sp.z - u * sn + v * c).h - sp.y
+			end), out, sp.x, sp.y, sp.z, sp.yaw)
+		end
+		return out
+	end,
+}
+
+-- The Midnight Museum on its Meridian block (its street level is the city's, not the hills').
+AREAS.museum = {
+	pieces = function()
+		local Mu = emu.require(RS.Shared.Museum)
+		local out = {}
+		local x0, z0 = Mu.toWorld(0, 0)
+		framed(Mu.pieces(), out, x0, Mu.worldY(0), z0, Mu.YAW)
+		return out
+	end,
+}
+
+-- The Phantom of the Highway's memorials (QuestProps' groups for the quest).
+AREAS.phantom = {
+	pieces = function()
+		local QuestProps = emu.require(RS.Shared.QuestProps)
+		local out = {}
+		for _, g in QuestProps.build("summer") do
+			if g.quest == "phantom" then
+				local n = #out
+				framed(g.pieces, out, g.x, g.y, g.z, g.yaw)
+				-- (Danny's stands on the highway's deck, over the valley: its floor is the deck.)
+				if g.y - Landscape.sample(g.x, g.z).h > 4 then
+					for i = n + 1, #out do
+						out[i].floorAt = g.y
+					end
+				end
+			end
+		end
+		return out
+	end,
+}
+
 -- The shared world the server builds (server/World): the Hub plaza and its booths, the world
 -- roads, signposts, plot fences and meadow, the stunt park, Motor Row, the Raceway.
 AREAS.world = {
@@ -311,13 +401,18 @@ AREAS.town = {
 
 local spec = AREAS[area]
 assert(spec, `unknown area {area}`)
-local Landscape = emu.require(RS.Shared.Landscape)
 local function hex(c)
 	return string.lower(string.gsub(c or "#999999", "#", ""))
 end
 -- The ground's height under a part (Terrain isn't built here): for telling a piece standing on
 -- the hills from one hanging in the air.
 local function withGround(q)
+	-- (A piece standing on a deck the sampler doesn't know, the highway's: its own floor.)
+	if q.floorAt then
+		q.ground = q.floorAt
+		q.floorAt = nil
+		return q
+	end
 	local ok, smp = pcall(Landscape.sample, q.cf[1], q.cf[3])
 	if not (ok and smp) then
 		-- (Exactly on the world's middle the sampler has no answer: a hair off it.)
@@ -344,6 +439,7 @@ if spec.pieces then
 				material = p.m or "SmoothPlastic",
 				transparency = p.t or 0,
 				tier = p.tier,
+				floorAt = p.floorAt,
 			}))
 		end
 	end
