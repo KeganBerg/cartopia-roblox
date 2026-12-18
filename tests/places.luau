@@ -215,4 +215,19 @@ return function(test)
 			assert(found.via == nil, "in the farmland: its own road off the Farm Loop")
 		end
 	end)
+	test("places: every secret in the Warp menu is findable (its row waits until it's found)", function()
+		-- (client/Popups/Warp shows a row only for a findable place on the player's FoundPlaces
+		-- list; the server refuses a warp to a findable place that isn't, so the two must agree.)
+		for _, sec in Places.SECRETS do
+			assert(Places.FINDABLE[sec.id], `{sec.id} isn't in Places.FINDABLE`)
+		end
+		local src = io and io.open and io.open("src/server/Prefs.luau") or nil
+		if src then
+			local text = src:read("*a")
+			src:close()
+			for id in Places.FINDABLE do
+				assert(string.find(text, `{id} = true`, 1, true), `server/Prefs.FINDABLE lacks {id}`)
+			end
+		end
+	end)
 end
