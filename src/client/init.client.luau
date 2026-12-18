@@ -37,6 +37,8 @@ require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild
 require(script.Farmland).start()
 -- Benches, fences, snowmen, sleds and rocks on the open meadow round the player (client/MeadowProps).
 require(script.MeadowProps).start()
+-- The meadow's fun spots: sled rides, sliding on the frozen ponds, campfires (client/FunSpots).
+require(script.FunSpots).start()
 -- City windows up close: real glazing on the towers round the camera (client/Facades).
 require(script.Facades).start()
 -- Nobody drops through the countryside's ground before it has streamed in (client/LandCatch).

@@ -95,7 +95,7 @@ local function hull(put: (Piece, number, number) -> Piece, len: number, beam: nu
 	put({ n = pre .. "Hull", s = "Block", y = low + h / 2, w = beam, h = h, d = body, c = c, m = "SmoothPlastic" }, 0, -beam / 4)
 	local side = beam / math.sqrt(2)
 	put({ n = pre .. "Bow", s = "Block", y = low + h / 2, w = side, h = h, d = side, ry = math.pi / 4, c = c, m = "SmoothPlastic" }, 0, body / 2 - beam / 4)
-	put({ n = pre .. "Band", s = "Block", y = high - 0.45, w = beam + 0.12, h = 0.7, d = body, c = band, m = "SmoothPlastic", lod = "fine" }, 0, -beam / 4)
+	put({ n = pre .. "Band", s = "Block", y = high - 0.45, w = beam + 0.12, h = 0.7, d = body + 0.12, c = band, m = "SmoothPlastic", lod = "fine" }, 0, -beam / 4)
 	put({ n = pre .. "BowBand", s = "Block", y = high - 0.45, w = side + 0.09, h = 0.7, d = side + 0.09, ry = math.pi / 4, c = band, m = "SmoothPlastic", lod = "fine" }, 0, body / 2 - beam / 4)
 	put({ n = pre .. "Deck", s = "Block", y = high + 0.05, w = beam - 0.8, h = 0.1, d = body - 0.8, c = deck, m = "WoodPlanks", lod = "fine" }, 0, -beam / 4)
 end
@@ -209,8 +209,11 @@ local function rope(out: { Piece }, u0: number, v0: number, y0: number, u1: numb
 	table.insert(out, { n = "MooringRope", s = "Block", u = (u0 + u1) / 2, y = (y0 + y1) / 2, v = (v0 + v1) / 2, w = 0.22, h = 0.22, d = len, ry = math.atan2(du, dv), rx = math.atan2(-dy, flat), c = "#d8c49a", m = "Fabric", lod = "fine" })
 end
 
--- A shipping container standing on (u, v) at y, long along u (turned: along v): ribbed sides, the
--- doors' end with their locking bars, the line's name along both sides.
+-- A shipping container standing on (u, v) at y, long along u (turned: along v), in real
+-- proportions (a 40-foot box 32 long, or a 20-foot one 16 long; 7.2 wide, 7.6 tall: a 5-stud
+-- avatar comes up to the doors' middle): corrugated steel sides, the frame's corner posts and top
+-- rails a shade darker, the doors' end with their locking bars and hinges, the line's name along
+-- both sides.
 local LINES = {
 	{ c = "#1f5aa6", tc = "#ffffff", word = "MERIDIAN LINE" },
 	{ c = "#b3261e", tc = "#ffffff", word = "CARTOPIA" },
@@ -218,72 +221,436 @@ local LINES = {
 	{ c = "#e07b24", tc = "#ffffff", word = "HARBOR STAR" },
 	{ c = "#6b7178", tc = "#ffffff", word = "HIGHVALE CARGO" },
 	{ c = "#00838f", tc = "#ffffff", word = "SEA TURTLE" },
+	{ c = "#7b2d3b", tc = "#f4f1ea", word = "RED PELICAN" },
+	{ c = "#c9a227", tc = "#1d1f22", word = "SUNNY SHIP CO" },
 }
-local CL, CW, CH = 24, 9.6, 10
-local function container(out: { Piece }, u: number, y: number, v: number, along: boolean, k: number, winter: boolean)
+local CL, CW, CH = 32, 7.2, 7.6
+Harbour.BOX = { L = CL, W = CW, H = CH }
+local function darker(hex: string, k: number): string
+	local r, g, b = tonumber(string.sub(hex, 2, 3), 16) :: number, tonumber(string.sub(hex, 4, 5), 16) :: number, tonumber(string.sub(hex, 6, 7), 16) :: number
+	return string.format("#%02x%02x%02x", math.floor(r * k), math.floor(g * k), math.floor(b * k))
+end
+-- (u, v) in the block's frame of the point (x, z) in a thing's own frame at (a, b) turned yaw.
+local function at(a: number, b: number, yaw: number, x: number, z: number): (number, number)
+	local c, s = math.cos(yaw), math.sin(yaw)
+	return a + x * c + z * s, b - x * s + z * c
+end
+-- (yaw: 0 long along v, HALF_PI long along u.)
+local function container(out: { Piece }, u: number, y: number, v: number, yaw: number, k: number, winter: boolean, len: number?, lod: string?)
+	local L = len or CL
 	local line = LINES[1 + math.floor(hash(k, 3) * #LINES)]
-	local put = framed(out, u, v, if along then HALF_PI else 0)
-	-- (Its own frame: x across, z along.)
-	put({ n = "BoxBody", s = "Block", y = y + CH / 2, w = CW, h = CH, d = CL, c = line.c, m = "Metal", solid = true }, 0, 0)
-	for _, sd in { -1, 1 } do
-		for r = 1, 5 do
-			put({ n = "BoxRib", s = "Block", y = y + CH / 2, w = 0.25, h = CH - 1, d = 0.8, c = line.c, m = "Metal", lod = "fine" }, sd * (CW / 2 + 0.1), -CL / 2 + r * CL / 6)
+	local put = framed(out, u, v, yaw)
+	local edge = darker(line.c, 0.72)
+	-- (Its own frame: x across, z along; the doors at +z.)
+	put({ n = "BoxBody", s = "Block", y = y + CH / 2, w = CW, h = CH, d = L, c = line.c, m = "CorrugatedSteel", solid = true, lod = lod or "near" }, 0, 0)
+	-- The frame: four corner posts, the top side rails.
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			put({ n = "BoxPost", s = "Block", y = y + CH / 2, w = 0.5, h = CH + 0.06, d = 0.5, c = edge, m = "Metal", lod = "fine" }, sx * (CW / 2 - 0.2), sz * (L / 2 - 0.2))
 		end
-		put({ n = "BoxWord", s = "Block", y = y + CH * 0.62, w = CL * 0.62, h = 2.4, d = 0.1, ry = sd * -HALF_PI, c = "#000000", t = 1, text = line.word, font = "GothamBlack", tc = line.tc, ts = "none", lod = "fine" }, sd * (CW / 2 + 0.25), 0)
+		put({ n = "BoxRail", s = "Block", y = y + CH - 0.3, w = 0.2, h = 0.44, d = L - 0.3, c = edge, m = "Metal", lod = "fine" }, sx * (CW / 2 + 0.02), 0)
+		put({ n = "BoxWord", s = "Block", y = y + CH * 0.6, w = math.min(L * 0.7, 20), h = if L > 20 then 2 else 1.4, d = 0.1, ry = sx * -HALF_PI, c = "#000000", t = 1, text = line.word, font = "GothamBlack", tc = line.tc, ts = "none", lod = "fine" }, sx * (CW / 2 + 0.12), 0)
 	end
-	-- The doors' end: two locking bars on each door.
+	-- The doors' end: the seam down the middle, two locking bars on each door, hinges at the sides.
+	put({ n = "BoxDoor", s = "Block", y = y + CH / 2, w = CW - 0.9, h = CH - 0.9, d = 0.12, c = darker(line.c, 0.9), m = "Metal", lod = "fine" }, 0, L / 2 + 0.06)
 	for d = -1, 1, 2 do
 		for bar = -1, 1, 2 do
-			put({ n = "BoxBar", s = "Block", y = y + CH / 2, w = 0.25, h = CH - 1.4, d = 0.25, c = "#2a2d30", m = "Metal", lod = "fine" }, d * CW / 4 + bar * 1.1, CL / 2 + 0.12)
+			put({ n = "BoxBar", s = "Block", y = y + CH / 2, w = 0.2, h = CH - 1.2, d = 0.2, c = "#2a2d30", m = "Metal", lod = "fine" }, d * CW / 4 + bar * 0.8, L / 2 + 0.2)
 		end
 	end
 	if winter then
-		put({ n = "BoxSnow", s = "Block", y = y + CH + 0.2, w = CW - 0.2, h = 0.4, d = CL - 0.2, c = "#eef3f6", m = "Snow", lod = "fine" }, 0, 0)
+		put({ n = "BoxSnow", s = "Block", y = y + CH + 0.15, w = CW - 0.3, h = 0.3, d = L - 0.3, c = "#eef3f6", m = "Snow", lod = "fine" }, 0, 0)
 	end
 end
 
--- A harbour crane on its rails along the quay's edge, its jib out over the water (turned yaw: in
--- its own frame x runs along the rails and +z out to the water).
-local function crane(out: { Piece }, u: number, v: number, yaw: number, c1: string, seed: number)
+-- A ship-to-shore container crane on its rails along the south quay (turned yaw: in its own frame x
+-- runs along the rails, +z out over the water). Its portal straddles the quay (waterside legs by
+-- the edge, landside legs 32 back), the boom runs out over the moored ship and back over the yard,
+-- held by stays from the A-frame's head; the trolley and the operator's cab under it, the spreader
+-- on its ropes with a box in its grip.
+Harbour.CRANE = { span = 32, gap = 18, legH = 40, boomY = 44, out = 58, back = -30 }
+local function stsCrane(out: { Piece }, u: number, v: number, yaw: number, c1: string, seed: number, winter: boolean)
+	local C = Harbour.CRANE
 	local put = framed(out, u, v, yaw)
-	local GAP, SPAN = 12, 14 -- legs apart along the rails, and across them
-	local legH = 22
+	local GAP, SPAN, H = C.gap, C.span, C.legH
+	local zw, zl = SPAN / 2, -SPAN / 2 -- the waterside and landside legs
+	local steel = "#2a2d30"
 	for _, x in { -GAP / 2, GAP / 2 } do
-		for _, z in { -SPAN / 2, SPAN / 2 } do
-			put({ n = "CraneLeg", s = "Block", y = G + legH / 2, w = 1.4, h = legH, d = 1.4, c = c1, m = "Metal", solid = true }, x, z)
-			put({ n = "CraneBogie", s = "Block", y = G + 0.8, w = 2.8, h = 1.6, d = 2.2, c = "#2a2d30", m = "Metal", lod = "fine" }, x, z)
+		for _, z in { zw, zl } do
+			put({ n = "CraneLeg", s = "Block", y = G + H / 2, w = 1.8, h = H, d = 1.8, c = c1, m = "Metal", solid = true, lod = "both" }, x, z)
+			-- The bogies on the rail, and a yellow-and-black band round the leg's foot.
+			put({ n = "CraneBogie", s = "Block", y = G + 1, w = 2.4, h = 2, d = 4.4, c = steel, m = "Metal", lod = "fine" }, x, z)
+			for b = 0, 2 do
+				put({ n = "CraneBand", s = "Block", y = G + 2.6 + b * 0.8, w = 1.9, h = 0.4, d = 1.9, c = if b % 2 == 0 then "#f6c445" else "#1d1f22", m = "SmoothPlastic", lod = "fine" }, x, z)
+			end
 		end
-		-- Braces across each side of the portal.
-		put({ n = "CraneBrace", s = "Block", y = G + legH * 0.55, w = 0.6, h = 0.6, d = math.sqrt(SPAN * SPAN + 100), rx = math.atan2(10, SPAN), c = c1, m = "Metal", lod = "fine" }, x, 0)
+		-- The sill beam low across each side (the portal's knee), and a brace up the landside pair.
+		put({ n = "CraneSill", s = "Block", y = G + 14, w = 1.4, h = 1.8, d = SPAN, c = c1, m = "Metal" }, x, 0)
+		local bl = math.sqrt(SPAN * SPAN + (H - 16) ^ 2)
+		put({ n = "CraneBrace", s = "Block", y = G + 14 + (H - 16) / 2, w = 0.8, h = 0.8, d = bl, rx = -math.atan2(H - 16, SPAN), c = c1, m = "Metal", lod = "fine" }, x, 0)
 	end
-	for _, z in { -SPAN / 2, SPAN / 2 } do
-		put({ n = "CraneBeam", s = "Block", y = G + legH - 0.7, w = GAP + 1.4, h = 1.4, d = 1.4, c = c1, m = "Metal" }, 0, z)
+	-- The portal's top beams along the rails, at both pairs of legs.
+	for _, z in { zw, zl } do
+		put({ n = "CraneBeam", s = "Block", y = G + H - 1, w = GAP + 1.8, h = 2, d = 1.8, c = c1, m = "Metal" }, 0, z)
+		put({ n = "CraneBeam", s = "Block", y = G + 15, w = GAP, h = 1.2, d = 1.2, c = c1, m = "Metal", lod = "fine" }, 0, z)
 	end
-	-- The machinery house on top, the operator's cab at its water side, the A-frame behind.
-	local top = G + legH
-	put({ n = "CraneHouse", s = "Block", y = top + 3.5, w = 10, h = 7, d = 12, c = "#f4f1ea", m = "Metal" }, 0, -1)
-	put({ n = "CraneStripe", s = "Block", y = top + 6.2, w = 10.1, h = 0.8, d = 12.1, c = c1, m = "Metal", lod = "fine" }, 0, -1)
-	put({ n = "CraneCab", s = "Block", y = top + 2.4, w = 4, h = 4, d = 3.6, c = "#f4f1ea", m = "Metal" }, 3, 6.6)
-	put({ n = "CraneCabGlass", s = "Block", y = top + 3, w = 4.1, h = 2, d = 3.7, c = "#1e2a33", m = "Glass", lod = "fine" }, 3, 6.6)
-	put({ n = "CraneMast", s = "Block", y = top + 12, w = 1.4, h = 10, d = 1.4, c = c1, m = "Metal" }, 0, -5)
-	-- The jib: a lattice boom rising out over the water, a tie back to the mast's head.
-	local jl, lift = 34, 0.42
-	local jy, jz = top + 7.4 + math.sin(lift) * jl / 2, 4 + math.cos(lift) * jl / 2
-	put({ n = "CraneJib", s = "Block", y = jy, w = 2, h = 1.6, d = jl, rx = -lift, c = c1, m = "Metal" }, 0, jz)
-	for k = 1, 6 do
-		local f = k / 7
-		put({ n = "CraneLattice", s = "Block", y = top + 7.4 + math.sin(lift) * jl * f, w = 2.1, h = 1.7, d = 0.3, rx = -lift, c = "#2a2d30", m = "Metal", lod = "fine" }, 0, 4 + math.cos(lift) * jl * f)
+	-- The boom: two box girders, out over the water and back over the yard, with ties across.
+	local by = G + C.boomY
+	local z0, z1 = C.back, C.out
+	local bl = z1 - z0
+	for _, x in { -3.2, 3.2 } do
+		put({ n = "CraneBoom", s = "Block", y = by, w = 1.6, h = 3, d = bl, c = c1, m = "Metal", lod = "both" }, x, (z0 + z1) / 2)
+		put({ n = "CraneWalk", s = "Block", y = by - 1.4, w = 1, h = 0.2, d = bl, c = "#8a9096", m = "DiamondPlate", lod = "fine" }, x + (if x > 0 then 1.3 else -1.3), (z0 + z1) / 2)
 	end
-	local hy, hz = top + 7.4 + math.sin(lift) * jl, 4 + math.cos(lift) * jl
-	local ty, tz = top + 17, -5
-	local tl = math.sqrt((hy - ty) ^ 2 + (hz - tz) ^ 2)
-	put({ n = "CraneTie", s = "Block", y = (hy + ty) / 2, w = 0.3, h = 0.3, d = tl, rx = -math.atan2(hy - ty, hz - tz), c = "#2a2d30", m = "Metal", lod = "fine" }, 0, (hz + tz) / 2)
-	-- The hook on its cable from the jib's head, hanging over the water.
-	local cable = 9 + 8 * hash(seed, 4)
-	put({ n = "CraneCable", s = "Block", y = hy - cable / 2, w = 0.15, h = cable, d = 0.15, c = "#2a2d30", m = "Metal", lod = "fine" }, 0, hz)
-	put({ n = "CraneHook", s = "Block", y = hy - cable - 0.7, w = 1.4, h = 1.4, d = 1.4, c = "#f6c445", m = "Metal", lod = "fine" }, 0, hz)
-	put({ n = "CraneLamp", s = "Ball", y = hy + 1.1, w = 0.6, h = 0.6, d = 0.6, c = "#ff3b30", m = "SmoothPlastic", lamp = "#ff3b30", lod = "fine" }, 0, hz)
-	put({ n = "CraneSign", s = "Block", y = top + 4, w = 9, h = 1.8, d = 0.1, ry = math.pi, c = "#000000", t = 1, text = "PORT OF MERIDIAN", font = "GothamBlack", tc = c1, ts = "none", lod = "fine" }, 0, -7.06)
+	-- (The boom stands on posts over the portal's top beams.)
+	for _, z in { zw, zl } do
+		for _, x in { -3.2, 3.2 } do
+			put({ n = "CranePost", s = "Block", y = G + H + (C.boomY - H - 1.5) / 2, w = 1.4, h = C.boomY - H - 1.5, d = 1.4, c = c1, m = "Metal" }, x, z)
+		end
+	end
+	local z = z0 + 4
+	while z < z1 do
+		put({ n = "CraneTie", s = "Block", y = by + 1.2, w = 6.4, h = 0.5, d = 0.5, c = c1, m = "Metal", lod = "fine" }, 0, z)
+		z += 7
+	end
+	-- The A-frame over the waterside legs, and the stays from its head to the boom's ends.
+	local ay = by + 20
+	for _, x in { -3.2, 3.2 } do
+		for _, dz in { -6, 6 } do
+			local l = math.sqrt(36 + 20 * 20)
+			put({ n = "CraneFrame", s = "Block", y = by + 10, w = 1.2, h = 1.2, d = l, rx = -math.atan2(20, -dz), c = c1, m = "Metal" }, x, zw - 4 + dz / 2)
+		end
+	end
+	put({ n = "CraneApex", s = "Block", y = ay, w = 8, h = 1.6, d = 1.6, c = c1, m = "Metal" }, 0, zw - 4)
+	put({ n = "CraneLamp", s = "Ball", y = ay + 1.3, w = 1, h = 1, d = 1, c = "#ff3b30", m = "SmoothPlastic", lamp = "#ff3b30" }, 0, zw - 4)
+	for _, e in { { z1 - 6, 1 }, { zw + 22, 1 }, { z0 + 4, -1 } } do
+		local ez = e[1]
+		local dz, dy = ez - (zw - 4), (by + 1.5) - ay
+		local l = math.sqrt(dz * dz + dy * dy)
+		for _, x in { -3.2, 3.2 } do
+			put({ n = "CraneStay", s = "Block", y = (ay + by + 1.5) / 2, w = 0.4, h = 0.4, d = l, rx = -math.atan2(dy, dz), c = steel, m = "Metal" }, x, (zw - 4 + ez) / 2)
+		end
+	end
+	-- The machinery house on the back of the boom, the line's name down its side.
+	put({ n = "CraneHouse", s = "Block", y = by + 4.6, w = 11, h = 6.2, d = 13, c = "#f4f1ea", m = "Metal" }, 0, z0 + 8)
+	put({ n = "CraneStripe", s = "Block", y = by + 6.6, w = 11.1, h = 0.8, d = 13.1, c = c1, m = "Metal", lod = "fine" }, 0, z0 + 8)
+	if winter then
+		put({ n = "CraneSnow", s = "Block", y = by + 7.85, w = 10.8, h = 0.3, d = 12.8, c = "#eef3f6", m = "Snow", lod = "fine" }, 0, z0 + 8)
+	end
+	for _, sd in { -1, 1 } do
+		put({ n = "CraneSign", s = "Block", y = by + 4.4, w = 11, h = 2.2, d = 0.1, ry = sd * -HALF_PI, c = "#000000", t = 1, text = "PORT OF MERIDIAN", font = "GothamBlack", tc = "#1d3346", ts = "none", lod = "fine" }, sd * 5.56, z0 + 8)
+	end
+	-- The trolley on the boom over the ship, the cab under it, the spreader with a box below.
+	local tz = 24 + 10 * hash(seed, 5)
+	put({ n = "CraneTrolley", s = "Block", y = by + 0.2, w = 8.6, h = 2.2, d = 6, c = "#f4f1ea", m = "Metal" }, 0, tz)
+	put({ n = "CraneCab", s = "Block", y = by - 3.6, w = 4, h = 3.6, d = 4.4, c = "#f4f1ea", m = "Metal" }, 0, tz + 4)
+	put({ n = "CraneCabGlass", s = "Block", y = by - 3.4, w = 4.1, h = 2, d = 4.5, c = "#22343f", m = "Glass", lod = "fine" }, 0, tz + 4)
+	local drop = 1.6 + 0.8 * hash(seed, 6) -- (the box carried up clear of the ship's stacks)
+	for _, x in { -2.6, 2.6 } do
+		put({ n = "CraneRope", s = "Block", y = by - 1 - drop / 2, w = 0.15, h = drop, d = 0.15, c = steel, m = "Metal", lod = "fine" }, x, tz)
+	end
+	local sy = by - 1 - drop
+	put({ n = "CraneSpreader", s = "Block", y = sy - 0.5, w = 3.2, h = 1, d = CL, ry = HALF_PI, c = "#f6c445", m = "Metal" }, 0, tz)
+	local line = LINES[1 + math.floor(hash(seed, 8) * #LINES)]
+	put({ n = "CraneBox", s = "Block", y = sy - 1 - CH / 2, w = CL, h = CH, d = CW, c = line.c, m = "CorrugatedSteel" }, 0, tz)
+	-- A ladder up the landside leg, lamps under the boom.
+	put({ n = "CraneLadder", s = "Block", y = G + H / 2, w = 1.2, h = H - 2, d = 0.2, c = "#f6c445", m = "Metal", lod = "fine" }, -GAP / 2 - 1.5, zl)
+	for _, lz in { zw + 6, zw + 26, z1 - 4 } do
+		for _, x in { -3.2, 3.2 } do
+			put({ n = "CraneFlood", s = "Block", y = by - 1.8, w = 1.2, h = 0.6, d = 1, c = "#fff7e0", m = "SmoothPlastic", lamp = "#fff3d6", lod = "fine" }, x, lz)
+		end
+	end
+end
+
+-- The container ship moored along the south quay, bow to +u (its own frame: +z its bow, x across,
+-- +x to its quay side when turned): a dark hull with the red boot-topping at the water, a raised
+-- forecastle, the hatch covers with boxes stacked on them, the white superstructure aft (cabins,
+-- bridge with its wings, the funnel in the line's colours), lifeboats, masts and lights.
+Harbour.SHIP = { u = -3, len = 96, beam = 24 }
+local function containerShip(out: { Piece }, a: number, b: number, yaw: number, name: string, winter: boolean)
+	local S = Harbour.SHIP
+	local put = framed(out, a, b, yaw)
+	local L, Bm = S.len, S.beam
+	local low, deck = WY - 5, WY + 8
+	local hullC, boot, sheer = "#203a5c", "#9c2a22", "#f4f1ea"
+	local bowL = 18 -- the bow's taper, from z = L/2 - bowL to the stem
+	local mid = (L - bowL) / 2
+	local zs = -L / 2 -- the stern
+	local zb = L / 2 - bowL -- where the bow's taper starts
+	-- The hull's square body, the boot-topping band at the water, the sheer strake along the top.
+	put({ n = "ShipHull", s = "Block", y = (low + deck) / 2, w = Bm, h = deck - low, d = mid * 2, c = hullC, m = "Metal", solid = true, lod = "both" }, 0, zs + mid)
+	put({ n = "ShipBoot", s = "Block", y = WY + 0.3, w = Bm + 0.14, h = 1.6, d = mid * 2 + 0.1, c = boot, m = "Metal", lod = "near" }, 0, zs + mid)
+	put({ n = "ShipSheer", s = "Block", y = deck - 0.5, w = Bm + 0.14, h = 0.6, d = mid * 2 + 0.1, c = sheer, m = "Metal", lod = "fine" }, 0, zs + mid)
+	-- The bow: two wedges laid on their sides, back to back along the middle line, from the beam
+	-- to the stem (a Wedge's triangle turned flat: its square end aft, its point at the stem), the
+	-- red boot-topping round them at the water.
+	local bowH = deck + 2 - low
+	for _, sd in { -1, 1 } do
+		put({ n = "ShipBow", s = "Wedge", y = low + bowH / 2, w = bowH, h = Bm / 2, d = bowL, ry = math.pi, rz = sd * HALF_PI, c = hullC, m = "Metal", solid = true, lod = "both" }, sd * Bm / 4, zb + bowL / 2)
+		put({ n = "ShipBoot", s = "Wedge", y = WY + 0.3, w = 1.6, h = Bm / 2 + 0.08, d = bowL + 0.16, ry = math.pi, rz = sd * HALF_PI, c = boot, m = "Metal" }, sd * (Bm / 4 + 0.04), zb + bowL / 2 + 0.08)
+		put({ n = "ShipFocsleDeck", s = "Wedge", y = deck + 2.1, w = 0.2, h = Bm / 2 - 0.5, d = bowL - 1, ry = math.pi, rz = sd * HALF_PI, c = "#5b6168", m = "DiamondPlate", lod = "fine" }, sd * (Bm / 4 - 0.25), zb + bowL / 2 - 0.5)
+		put({ n = "ShipSheer", s = "Wedge", y = deck + 1.5, w = 0.6, h = Bm / 2 + 0.08, d = bowL + 0.16, ry = math.pi, rz = sd * HALF_PI, c = sheer, m = "Metal", lod = "fine" }, sd * (Bm / 4 + 0.04), zb + bowL / 2 + 0.08)
+		-- The name on the bow, the anchor in its hawse.
+		put({ n = "ShipName", s = "Block", y = deck - 2.2, w = 14, h = 2, d = 0.1, ry = sd * -HALF_PI, c = "#000000", t = 1, text = name, font = "GothamBlack", tc = "#f4f1ea", ts = "none", lod = "fine" }, sd * (Bm / 2 + 0.12), zb - 9)
+		put({ n = "ShipHawse", s = "Cylinder", y = deck - 1, w = 0.3, h = 1.8, d = 1.8, c = "#141516", m = "Metal", lod = "fine" }, sd * (Bm / 2 + 0.1), zb - 3)
+		put({ n = "ShipAnchor", s = "Block", y = deck - 2.8, w = 0.4, h = 2.4, d = 1.8, c = "#2a2d30", m = "Metal", lod = "fine" }, sd * (Bm / 2 + 0.25), zb - 3)
+		-- Draught marks by the stern.
+		for m = 0, 2 do
+			put({ n = "ShipMark", s = "Block", y = WY + 1.4 + m * 1.4, w = 0.1, h = 0.3, d = 1.2, c = "#f4f1ea", m = "SmoothPlastic", lod = "fine" }, sd * (Bm / 2 + 0.1), zs + 3)
+		end
+	end
+	-- The forecastle deck over the bow (a step up), its rail and the foremast with its light.
+	put({ n = "ShipFocsle", s = "Block", y = deck + 1, w = Bm, h = 2, d = 6, c = hullC, m = "Metal", solid = true, lod = "near" }, 0, zb - 3)
+	put({ n = "ShipFocsleDeck", s = "Block", y = deck + 2.05, w = Bm - 0.6, h = 0.1, d = 5.6, c = "#5b6168", m = "DiamondPlate", lod = "fine" }, 0, zb - 3)
+	put({ n = "ShipForemast", s = "Cylinder", y = deck + 8, w = 12, h = 0.7, d = 0.7, rz = HALF_PI, c = "#f6c445", m = "Metal", lod = "near" }, 0, zb + 2)
+	put({ n = "ShipLamp", s = "Ball", y = deck + 14.3, w = 0.7, h = 0.7, d = 0.7, c = "#ffffff", m = "SmoothPlastic", lamp = "#fff3d6", lod = "fine" }, 0, zb + 2)
+	for _, sd in { -1, 1 } do
+		put({ n = "ShipWinch", s = "Cylinder", y = deck + 2.8, w = 2.6, h = 1.4, d = 1.4, c = "#3f7d4f", m = "Metal", lod = "fine" }, sd * 5, zb - 3)
+	end
+	-- The deck: hatch covers in a row, each a shade lighter than the hull, with boxes on them.
+	put({ n = "ShipDeck", s = "Block", y = deck + 0.1, w = Bm - 0.6, h = 0.2, d = mid * 2 - 0.6, c = "#5b6168", m = "DiamondPlate", lod = "near" }, 0, zs + mid)
+	local hatches = { { zs + 19, CL + 1 }, { zs + 19 + CL + 3, 17 } }
+	for hn, h in hatches do
+		put({ n = "ShipHatch", s = "Block", y = deck + 0.7, w = Bm - 2, h = 1, d = h[2], c = "#3d6a84", m = "Metal", lod = "near" }, 0, h[1] + h[2] / 2)
+		-- (Three rows across the hatch, one to three high, the bay's boxes 40-foot or 20-foot.)
+		local boxL = if h[2] > 20 then CL else 16
+		for r = -1, 1 do
+			local tiers = 1 + math.floor(hash(hn * 5 + r, 31) * 3)
+			local fu, fv = at(a, b, yaw, r * (CW + 0.3), h[1] + h[2] / 2)
+			local top = LINES[1 + math.floor(hash(hn * 31 + r * 7 + tiers - 1, 3) * #LINES)]
+			table.insert(out, { n = "BoxFar", s = "Block", u = fu, y = deck + 1.2 + tiers * CH / 2, v = fv, w = CW, h = tiers * CH, d = boxL, ry = yaw, c = top.c, m = "CorrugatedSteel", lod = "mid" })
+			for t = 0, tiers - 1 do
+				local cu, cv = at(a, b, yaw, r * (CW + 0.3), h[1] + h[2] / 2)
+				container(out, cu, deck + 1.2 + t * CH, cv, yaw, hn * 31 + r * 7 + t, winter, boxL)
+			end
+		end
+	end
+	-- The rails round the main deck's edge (posts and a top rail; boxes take the deck).
+	for _, sd in { -1, 1 } do
+		put({ n = "ShipRail", s = "Block", y = deck + 1.9, w = 0.2, h = 0.2, d = mid * 2 - 8, c = "#e8e8e4", m = "Metal", lod = "fine" }, sd * (Bm / 2 - 0.3), zs + mid - 3)
+		local z = zs + 2
+		while z < zb - 6 do
+			put({ n = "ShipRail", s = "Block", y = deck + 1, w = 0.15, h = 1.8, d = 0.15, c = "#e8e8e4", m = "Metal", lod = "fine" }, sd * (Bm / 2 - 0.3), z)
+			z += 4
+		end
+	end
+	-- The superstructure aft: four decks of cabins, the bridge on top with wings out to the sides,
+	-- window bands on every deck, the funnel behind, the radar mast, lifeboats either side.
+	local sz0, sd = zs + 4, 13 -- its back and depth
+	local sw = Bm - 4
+	local storey = 3.6
+	for k = 0, 3 do
+		local yk = deck + k * storey
+		put({ n = "ShipHouse", s = "Block", y = yk + storey / 2, w = sw, h = storey, d = sd, c = "#f4f4f2", m = "SmoothPlastic", solid = k == 0, lod = "both" }, 0, sz0 + sd / 2)
+		put({ n = "ShipWindows", s = "Block", y = yk + storey * 0.55, w = sw + 0.12, h = 1.1, d = sd - 2, c = "#22343f", m = "Glass", lod = "near" }, 0, sz0 + sd / 2)
+		put({ n = "ShipFront", s = "Block", y = yk + storey * 0.55, w = sw - 2, h = 1.1, d = 0.1, c = "#22343f", m = "Glass", lod = "fine" }, 0, sz0 + sd + 0.06)
+	end
+	local brY = deck + 4 * storey
+	put({ n = "ShipBridge", s = "Block", y = brY + 2, w = Bm + 2, h = 4, d = 7, c = "#f4f4f2", m = "SmoothPlastic", lod = "both" }, 0, sz0 + sd - 3.5)
+	put({ n = "ShipBridgeGlass", s = "Block", y = brY + 2.4, w = Bm + 2.1, h = 1.6, d = 7.1, c = "#22343f", m = "Glass", lod = "near" }, 0, sz0 + sd - 3.5)
+	put({ n = "ShipBridgeTop", s = "Block", y = brY + 4.15, w = Bm + 2.4, h = 0.3, d = 7.4, c = if winter then "#eef3f6" else "#d6d8da", m = if winter then "Snow" else "Metal", lod = "near" }, 0, sz0 + sd - 3.5)
+	put({ n = "ShipMast", s = "Block", y = brY + 8, w = 0.8, h = 8, d = 0.8, c = "#f4f4f2", m = "Metal", lod = "near" }, 0, sz0 + sd - 4)
+	put({ n = "ShipRadar", s = "Block", y = brY + 10.5, w = 5, h = 0.4, d = 0.6, c = "#1d1f22", m = "Metal", lod = "fine" }, 0, sz0 + sd - 4)
+	put({ n = "ShipRadar", s = "Block", y = brY + 8.5, w = 4, h = 0.3, d = 0.6, ry = 0.7, c = "#1d1f22", m = "Metal", lod = "fine" }, 0, sz0 + sd - 4)
+	put({ n = "ShipLamp", s = "Ball", y = brY + 12.4, w = 0.7, h = 0.7, d = 0.7, c = "#ffffff", m = "SmoothPlastic", lamp = "#fff3d6", lod = "fine" }, 0, sz0 + sd - 4)
+	-- (Port red and starboard green lamps on the bridge wings.)
+	put({ n = "ShipLamp", s = "Ball", y = brY + 4.8, w = 0.8, h = 0.8, d = 0.8, c = "#e53935", m = "SmoothPlastic", lamp = "#ff3b30", lod = "fine" }, -(Bm / 2 + 0.6), sz0 + sd - 3.5)
+	put({ n = "ShipLamp", s = "Ball", y = brY + 4.8, w = 0.8, h = 0.8, d = 0.8, c = "#43a047", m = "SmoothPlastic", lamp = "#5cff7a", lod = "fine" }, Bm / 2 + 0.6, sz0 + sd - 3.5)
+	-- The funnel: black top, the line's red band, a white M.
+	put({ n = "ShipFunnel", s = "Block", y = brY + 4.5, w = 5, h = 9, d = 5.5, c = "#c62828", m = "Metal", lod = "both" }, 0, sz0 + 3)
+	put({ n = "ShipFunnelTop", s = "Block", y = brY + 9.6, w = 5.1, h = 1.4, d = 5.6, c = "#1d1f22", m = "Metal", lod = "near" }, 0, sz0 + 3)
+	for _, sd2 in { -1, 1 } do
+		put({ n = "ShipLogo", s = "Block", y = brY + 5, w = 3, h = 3, d = 0.1, ry = sd2 * -HALF_PI, c = "#000000", t = 1, text = "M", font = "LuckiestGuy", tc = "#f4f1ea", ts = "none", lod = "fine" }, sd2 * 2.56, sz0 + 3)
+		-- An orange enclosed lifeboat in its davits on each side.
+		put({ n = "ShipLifeboat", s = "Block", y = deck + storey * 2 + 1.4, w = 2.6, h = 2.4, d = 8, c = "#f57c00", m = "SmoothPlastic", lod = "near" }, sd2 * (sw / 2 + 1.6), sz0 + sd / 2)
+		put({ n = "ShipLifeboatTop", s = "Block", y = deck + storey * 2 + 2.9, w = 2, h = 0.6, d = 6.4, c = "#f4f4f2", m = "SmoothPlastic", lod = "fine" }, sd2 * (sw / 2 + 1.6), sz0 + sd / 2)
+		for _, dz in { -2.5, 2.5 } do
+			put({ n = "ShipDavit", s = "Block", y = deck + storey * 2 + 2.75, w = 1.8, h = 0.4, d = 0.4, c = "#e8e8e4", m = "Metal", lod = "fine" }, sd2 * (sw / 2 + 0.8), sz0 + sd / 2 + dz)
+		end
+	end
+	-- The stern: the transom with the ship's name and port, the flag on its staff.
+	put({ n = "ShipStern", s = "Block", y = deck - 2.4, w = 13, h = 1.6, d = 0.1, c = "#000000", t = 1, text = name .. "  MERIDIAN", font = "GothamBlack", tc = "#f4f1ea", ts = "none", lod = "fine" }, 0, zs - 0.06)
+	put({ n = "ShipFlagstaff", s = "Block", y = deck + 3, w = 0.3, h = 6, d = 0.3, c = "#e8e8e4", m = "Metal", lod = "fine" }, 0, zs + 1)
+	put({ n = "ShipFlag", s = "Block", y = deck + 5, w = 0.1, h = 2, d = 3, c = "#1f5aa6", m = "Fabric", lod = "fine" }, 0, zs - 0.6)
+end
+
+-- A reach stacker (the yard's big yellow lifter): a heavy chassis on four fat tyres, the cab to one
+-- side, the telescopic boom from its back up over the front with a box held in its spreader.
+local function reachStacker(out: { Piece }, u: number, v: number, yaw: number, seed: number)
+	local put = framed(out, u, v, yaw)
+	local Y = "#f2b705"
+	put({ n = "StackerBody", s = "Block", y = G + 3, w = 6, h = 3, d = 14, c = Y, m = "Metal", solid = true }, 0, 0)
+	put({ n = "StackerWeight", s = "Block", y = G + 3.6, w = 6.2, h = 3.6, d = 3, c = "#2a2d30", m = "Metal" }, 0, -6.4)
+	put({ n = "StackerCab", s = "Block", y = G + 6.6, w = 3, h = 4, d = 3.6, c = Y, m = "Metal" }, -1.5, -1)
+	put({ n = "StackerGlass", s = "Block", y = G + 7, w = 3.1, h = 2.4, d = 3.7, c = "#22343f", m = "Glass", lod = "fine" }, -1.5, -1)
+	for _, sx in { -1, 1 } do
+		for _, z in { -4.5, 5 } do
+			put({ n = "StackerTyre", s = "Cylinder", y = G + 1.8, w = 1.6, h = 3.6, d = 3.6, c = "#1b1b1b", m = "SmoothPlastic" }, sx * 3.6, z)
+			put({ n = "StackerHub", s = "Cylinder", y = G + 1.8, w = 1.7, h = 1.6, d = 1.6, c = "#b0b6bc", m = "Metal", lod = "fine" }, sx * 3.6, z)
+		end
+	end
+	local lift = 0.38
+	local bl = 20
+	put({ n = "StackerBoom", s = "Block", y = G + 5 + math.sin(lift) * bl / 2, w = 1.8, h = 1.8, d = bl, rx = -lift, c = Y, m = "Metal" }, 1, -4 + math.cos(lift) * bl / 2)
+	local hy, hz = G + 5 + math.sin(lift) * bl, -4 + math.cos(lift) * bl
+	put({ n = "StackerSpreader", s = "Block", y = hy - 1, w = CL - 2, h = 1, d = 2.4, c = "#2a2d30", m = "Metal" }, 1, hz)
+	local line = LINES[1 + math.floor(hash(seed, 9) * #LINES)]
+	put({ n = "StackerBox", s = "Block", y = hy - 1.5 - CH / 2, w = CL, h = CH, d = CW, c = line.c, m = "CorrugatedSteel" }, 1, hz)
+	put({ n = "StackerBeacon", s = "Ball", y = G + 8.9, w = 0.6, h = 0.6, d = 0.6, c = "#ff9800", m = "SmoothPlastic", lamp = "#ffb74d", lod = "fine" }, -1.5, -1)
+end
+
+-- A tractor unit with its trailer and a box on it, waiting at the yard (its own frame: +z ahead).
+local function boxTruck(out: { Piece }, u: number, v: number, yaw: number, cab: string, seed: number, winter: boolean)
+	local put = framed(out, u, v, yaw)
+	put({ n = "TruckCab", s = "Block", y = G + 4.6, w = 6.4, h = 5, d = 5.4, c = cab, m = "SmoothPlastic", solid = true }, 0, 16)
+	put({ n = "TruckGlass", s = "Block", y = G + 5.6, w = 5.8, h = 2, d = 0.1, c = "#22343f", m = "Glass", lod = "fine" }, 0, 18.75)
+	put({ n = "TruckGrille", s = "Block", y = G + 3, w = 4.6, h = 1.6, d = 0.1, c = "#b0b6bc", m = "Metal", lod = "fine" }, 0, 18.76)
+	put({ n = "TruckChassis", s = "Block", y = G + 2.2, w = 5, h = 1, d = 40, c = "#2a2d30", m = "Metal" }, 0, -2)
+	for _, sx in { -1, 1 } do
+		for _, z in { 16.5, 10, -14, -17 } do
+			put({ n = "TruckTyre", s = "Cylinder", y = G + 1.5, w = 1.2, h = 3, d = 3, c = "#1b1b1b", m = "SmoothPlastic", lod = if z == 16.5 or z == -17 then "near" else "fine" }, sx * 2.8, z)
+		end
+		put({ n = "TruckLamp", s = "Block", y = G + 2.6, w = 0.9, h = 0.6, d = 0.1, c = "#fff7e0", m = "SmoothPlastic", lamp = "#fff3d6", lod = "fine" }, sx * 2.4, 18.77)
+	end
+	local cu, cv = at(u, v, yaw, 0, -4)
+	container(out, cu, G + 2.7, cv, yaw, seed, winter)
+end
+
+-- A gabled roof over a w x d box whose walls top out at y (its own frame), the ridge along x: the
+-- gable ends filled in the walls' colour (two wedges back to back), the roof's two slopes as plates
+-- overhanging a little, a ridge cap.
+local function gable(put: (Piece, number, number) -> Piece, pre: string, y: number, w: number, d: number, rise: number, wall: string, wallM: string, roof: string, roofM: string, winter: boolean)
+	for _, sd in { -1, 1 } do
+		put({ n = pre .. "Gable", s = "Wedge", y = y + rise / 2, w = w, h = rise, d = d / 2, ry = if sd > 0 then math.pi else 0, c = wall, m = wallM, lod = "near" }, 0, sd * d / 4)
+		-- (The plate along the slope, a half-thickness out from it, run on past the eaves by 1.2.)
+		local pitch = math.atan2(rise, d / 2)
+		local slope = math.sqrt((d / 2) ^ 2 + rise * rise)
+		local over = 1.2
+		local cz = d / 4 + 0.26 * math.sin(pitch) + over / 2 * math.cos(pitch)
+		local cy = y + rise / 2 + 0.26 * math.cos(pitch) - over / 2 * math.sin(pitch)
+		put({ n = pre .. "Roof", s = "Block", y = cy, w = w + 1.6, h = 0.5, d = slope + over, rx = sd * pitch, c = if winter then "#e8eef2" else roof, m = if winter then "Snow" else roofM, lod = "near" }, 0, sd * cz)
+	end
+	put({ n = pre .. "Ridge", s = "Block", y = y + rise + 0.25, w = w + 1.7, h = 0.6, d = 0.9, c = "#3a3f44", m = "Metal", lod = "fine" }, 0, 0)
+end
+
+-- A window on a wall face: glass (lit warm after dark) in a white frame with a sill. The wall's face
+-- is at x (its own frame), facing out along sx (+1 or -1) when along is false; along z otherwise.
+local function window(put: (Piece, number, number) -> Piece, pre: string, x: number, y: number, z: number, w: number, h: number, alongX: boolean, sd: number)
+	local function at2(across: number, out2: number): (number, number)
+		if alongX then
+			return x + across, z + out2 * sd
+		end
+		return x + out2 * sd, z + across
+	end
+	local gx, gz = at2(0, 0.06)
+	put({ n = pre .. "Glass", s = "Block", y = y, w = if alongX then w else 0.14, h = h, d = if alongX then 0.14 else w, c = "#2c3e4a", m = "Glass", lamp = "#ffd89a", lod = "fine" }, gx, gz)
+	local fx, fz = at2(0, 0.12)
+	put({ n = pre .. "Frame", s = "Block", y = y + h / 2 + 0.15, w = if alongX then w + 0.6 else 0.2, h = 0.3, d = if alongX then 0.2 else w + 0.6, c = "#f4f1ea", m = "SmoothPlastic", lod = "fine" }, fx, fz)
+	local sx2, sz2 = at2(0, 0.22)
+	put({ n = pre .. "Sill", s = "Block", y = y - h / 2 - 0.15, w = if alongX then w + 0.8 else 0.4, h = 0.3, d = if alongX then 0.4 else w + 0.8, c = "#f4f1ea", m = "SmoothPlastic", lod = "fine" }, sx2, sz2)
+	put({ n = pre .. "Mullion", s = "Block", y = y, w = if alongX then 0.2 else 0.2, h = h, d = 0.2, c = "#f4f1ea", m = "SmoothPlastic", lod = "fine" }, fx, fz)
+end
+
+-- The harbour master's office: a two-storey brick house on a stone plinth, a slate roof with a
+-- chimney, a lookout cupola on the ridge with a lamp, white-framed windows all round, the door
+-- under a canopy facing the basin and its sign over it (its own frame: +x to the basin).
+local function harbourOffice(out: { Piece }, u: number, v: number, winter: boolean)
+	local put = framed(out, u, v, 0)
+	local W, D, H = 28, 16, 12 -- along u, along v, the walls' height
+	local brick, stone = "#9a4a36", "#8d8a82"
+	put({ n = "OfficePlinth", s = "Block", y = G + 0.6, w = W + 0.8, h = 1.2, d = D + 0.8, c = stone, m = "Slate", solid = true }, 0, 0)
+	put({ n = "OfficeWall", s = "Block", y = G + 1.2 + H / 2, w = W, h = H, d = D, c = brick, m = "Brick", solid = true, lod = "both" }, 0, 0)
+	put({ n = "OfficeBand", s = "Block", y = G + 1.2 + H / 2, w = W + 0.3, h = 0.5, d = D + 0.3, c = "#e8e2d4", m = "Concrete", lod = "fine" }, 0, 0)
+	put({ n = "OfficeEave", s = "Block", y = G + 1.2 + H - 0.3, w = W + 0.5, h = 0.6, d = D + 0.5, c = "#e8e2d4", m = "Concrete", lod = "fine" }, 0, 0)
+	local top = G + 1.2 + H
+	gable(put, "Office", top, W, D, 6, brick, "Brick", "#3b4450", "Slate", winter)
+	-- The chimney at the back end, the cupola on the ridge.
+	put({ n = "OfficeChimney", s = "Block", y = top + 5, w = 2.4, h = 6, d = 2.4, c = brick, m = "Brick" }, -W / 2 + 4, -3)
+	put({ n = "OfficeCupola", s = "Block", y = top + 7.6, w = 4.4, h = 3.4, d = 4.4, c = "#f4f1ea", m = "WoodPlanks" }, 2, 0)
+	put({ n = "OfficeCupolaGlass", s = "Block", y = top + 7.8, w = 4.5, h = 1.8, d = 4.5, c = "#2c3e4a", m = "Glass", lamp = "#ffd89a", lod = "fine" }, 2, 0)
+	put({ n = "OfficeCupolaRoof", s = "Block", y = top + 9.6, w = 5.2, h = 0.6, d = 5.2, c = if winter then "#e8eef2" else "#2f6e5a", m = if winter then "Snow" else "Metal" }, 2, 0)
+	put({ n = "OfficeVane", s = "Block", y = top + 11.2, w = 0.2, h = 2.6, d = 0.2, c = "#1d1f22", m = "Metal", lod = "fine" }, 2, 0)
+	put({ n = "OfficeVaneArrow", s = "Block", y = top + 12, w = 2, h = 0.15, d = 0.15, c = "#1d1f22", m = "Metal", lod = "fine" }, 2, 0)
+	-- The front (+x, to the basin): door with its canopy and steps, a window each side, three upstairs.
+	local fx = W / 2
+	put({ n = "OfficeDoor", s = "Block", y = G + 1.2 + 3.6, w = 0.3, h = 7.2, d = 3.6, c = "#1d3346", m = "WoodPlanks", lod = "near" }, fx + 0.1, 0)
+	put({ n = "OfficeDoorFrame", s = "Block", y = G + 1.2 + 7.5, w = 0.4, h = 0.5, d = 4.6, c = "#f4f1ea", m = "SmoothPlastic", lod = "fine" }, fx + 0.15, 0)
+	put({ n = "OfficeCanopy", s = "Block", y = G + 1.2 + 8.4, w = 3, h = 0.4, d = 6, c = "#1d3346", m = "Metal", lod = "near" }, fx + 1.5, 0)
+	put({ n = "OfficeStep", s = "Block", y = G + 0.6, w = 2.4, h = 1.2, d = 6, c = stone, m = "Slate", solid = true, lod = "fine" }, fx + 1.6, 0)
+	put({ n = "OfficeSign", s = "Block", y = G + 1.2 + 10.2, w = 13, h = 2.2, d = 0.3, ry = -HALF_PI, c = "#1d3346", m = "WoodPlanks", text = "HARBOR MASTER", font = "LuckiestGuy", tc = "#f6cf5a", ts = "none", lod = "both" }, fx + 0.2, 0)
+	for _, z in { -5.2, 5.2 } do
+		window(put, "Office", fx, G + 1.2 + 3.6, z, 2.8, 3.4, false, 1)
+	end
+	for _, z in { -5.2, 5.2 } do
+		window(put, "Office", fx, G + 1.2 + 9.4, z, 2.4, 2.6, false, 1)
+	end
+	-- The long sides (+-z): four windows on each storey.
+	for _, sd in { -1, 1 } do
+		for k = 0, 3 do
+			local x = -W / 2 + 4 + k * 6.6
+			window(put, "Office", x, G + 1.2 + 3.6, sd * D / 2, 2.8, 3.4, true, sd)
+			window(put, "Office", x, G + 1.2 + 9.2, sd * D / 2, 2.6, 2.8, true, sd)
+		end
+	end
+	-- The flagpole by the back corner, the port's blue flag.
+	put({ n = "OfficeMast", s = "Cylinder", y = G + 14, w = 28, h = 0.5, d = 0.5, rz = HALF_PI, c = "#f4f4f2", m = "Metal" }, -W / 2 - 2.5, 4)
+	put({ n = "OfficeFlag", s = "Block", y = G + 25.2, w = 0.1, h = 3, d = 5, c = "#1e6f8a", m = "Fabric", lod = "fine" }, -W / 2 - 2.5, 6.75)
+	put({ n = "OfficeMastTop", s = "Ball", y = G + 28.2, w = 0.8, h = 0.8, d = 0.8, c = "#c9a24a", m = "Metal", lod = "fine" }, -W / 2 - 2.5, 4)
+end
+
+-- The cold store: a long brick warehouse on the west quay, a corrugated roof, three roller doors on
+-- a loading dock toward the basin, high windows, the name painted big on its walls (+x to the
+-- basin, the ridge along x).
+local function coldStore(out: { Piece }, u: number, v: number, winter: boolean)
+	local put = framed(out, u, v, 0)
+	local W, D, H = 44, 36, 16
+	local brick = "#7d3a2d"
+	put({ n = "StoreWall", s = "Block", y = G + H / 2, w = W, h = H, d = D, c = brick, m = "Brick", solid = true, lod = "both" }, 0, 0)
+	put({ n = "StoreBase", s = "Block", y = G + 0.8, w = W + 0.3, h = 1.6, d = D + 0.3, c = "#5c5a55", m = "Concrete", lod = "fine" }, 0, 0)
+	put({ n = "StoreEave", s = "Block", y = G + H - 0.4, w = W + 0.4, h = 0.8, d = D + 0.4, c = "#d9d2c3", m = "Concrete", lod = "fine" }, 0, 0)
+	gable(put, "Store", G + H, W, D, 7, brick, "Brick", "#7f8a91", "CorrugatedSteel", winter)
+	-- The loading dock along the front, its bumpers, three roller doors.
+	local fx = W / 2
+	put({ n = "StoreDock", s = "Block", y = G + 1.4, w = 5, h = 2.8, d = D - 4, c = "#8f8c85", m = "Concrete", solid = true }, fx + 2.5, 0)
+	for k = -1, 1 do
+		local z = k * 11
+		put({ n = "StoreDoor", s = "Block", y = G + 2.8 + 4.5, w = 0.3, h = 9, d = 7.6, c = "#b8bec4", m = "CorrugatedSteel", lod = "near" }, fx + 0.1, z)
+		put({ n = "StoreDoorFrame", s = "Block", y = G + 2.8 + 9.3, w = 0.5, h = 0.6, d = 8.6, c = "#f6c445", m = "Metal", lod = "fine" }, fx + 0.2, z)
+		for _, e in { -1, 1 } do
+			put({ n = "StoreDoorFrame", s = "Block", y = G + 2.8 + 4.5, w = 0.5, h = 9, d = 0.5, c = "#f6c445", m = "Metal", lod = "fine" }, fx + 0.2, z + e * 4.05)
+			put({ n = "StoreBumper", s = "Block", y = G + 1.8, w = 0.6, h = 1.4, d = 0.9, c = "#141516", m = "SmoothPlastic", lod = "fine" }, fx + 5.3, z + e * 3)
+		end
+		put({ n = "StoreLamp", s = "Block", y = G + 2.8 + 10.4, w = 1, h = 0.5, d = 1.6, c = "#fff7e0", m = "SmoothPlastic", lamp = "#fff3d6", lod = "fine" }, fx + 0.8, z)
+	end
+	put({ n = "StoreSign", s = "Block", y = G + H + 3, w = 24, h = 3.2, d = 0.3, ry = -HALF_PI, c = "#000000", t = 1, text = "COLD STORE", font = "LuckiestGuy", tc = "#f4f1ea", ts = "none", lod = "both" }, fx + 0.2, 0)
+	-- The long sides: the name painted big, a row of high windows.
+	for _, sd in { -1, 1 } do
+		put({ n = "StoreSign", s = "Block", y = G + H - 3.4, w = 34, h = 3.6, d = 0.3, ry = if sd > 0 then math.pi else 0, c = "#000000", t = 1, text = "MERIDIAN COLD STORE", font = "LuckiestGuy", tc = "#f1e6cf", ts = "none", lod = "both" }, 0, sd * (D / 2 + 0.2))
+		for k = 0, 4 do
+			window(put, "Store", -W / 2 + 6 + k * 8, G + 6.5, sd * D / 2, 4, 2.6, true, sd)
+		end
+	end
+	-- Pallets of crates by the dock.
+	for k = 0, 2 do
+		local z = -D / 2 + 3 + k * 2.8
+		put({ n = "StorePallet", s = "Block", y = G + 0.3, w = 3.6, h = 0.6, d = 2.4, c = "#b08a5a", m = "WoodPlanks", lod = "fine" }, fx + 9, z + 30)
+		put({ n = "StoreCrate", s = "Block", y = G + 1.8, w = 3.2, h = 2.4, d = 2.2, c = if k == 1 then "#e7e2d6" else "#c8a870", m = if k == 1 then "Fabric" else "WoodPlanks", lod = "fine" }, fx + 9, z + 30)
+	end
+end
+
+-- A navigation buoy floating in the basin: a can (red) or a cone-topped (green) float, a band, a
+-- little cage with its light on top.
+local function buoy(out: { Piece }, u: number, v: number, red: boolean)
+	local c = if red then "#c62828" else "#2e7d32"
+	table.insert(out, { n = "BuoyBody", s = "Cylinder", u = u, y = WY + 1.2, v = v, w = 4, h = 3.4, d = 3.4, rz = HALF_PI, c = c, m = "SmoothPlastic", lod = "near" })
+	table.insert(out, { n = "BuoyBand", s = "Cylinder", u = u, y = WY + 2.2, v = v, w = 0.6, h = 3.5, d = 3.5, rz = HALF_PI, c = "#f4f1ea", m = "SmoothPlastic", lod = "fine" })
+	if red then
+		table.insert(out, { n = "BuoyTop", s = "Block", u = u, y = WY + 4.6, v = v, w = 1.6, h = 2.8, d = 1.6, c = c, m = "Metal", lod = "fine" })
+	else
+		table.insert(out, { n = "BuoyTop", s = "Wedge", u = u, y = WY + 4.6, v = v - 0.4, w = 1.6, h = 2.8, d = 0.8, c = c, m = "Metal", lod = "fine" })
+		table.insert(out, { n = "BuoyTop", s = "Wedge", u = u, y = WY + 4.6, v = v + 0.4, w = 1.6, h = 2.8, d = 0.8, ry = math.pi, c = c, m = "Metal", lod = "fine" })
+	end
+	table.insert(out, { n = "BuoyLamp", s = "Ball", u = u, y = WY + 6.4, v = v, w = 0.8, h = 0.8, d = 0.8, c = if red then "#ff8a80" else "#b9f6ca", m = "SmoothPlastic", lamp = if red then "#ff3b30" else "#5cff7a", lod = "fine" })
 end
 
 -- The fish market hall: an open-sided steel shed with a gabled roof, its name on both gables, stalls
@@ -304,7 +671,7 @@ local function fishHall(out: { Piece }, u: number, v: number, winter: boolean)
 	for _, sd in { -1, 1 } do
 		put({ n = "HallRoof", s = "Block", y = G + H + math.tan(pitch) * half / 2, w = sl, h = 0.6, d = D + 4, rz = sd * -pitch, c = if winter then "#e8eef2" else "#9aa7ae", m = if winter then "Snow" else "Metal" }, sd * half / 2, 0)
 	end
-	put({ n = "HallRidge", s = "Block", y = G + H + math.tan(pitch) * half + 0.2, w = 1.2, h = 0.6, d = D + 4, c = "#2f5d7c", m = "Metal" }, 0, 0)
+	put({ n = "HallRidge", s = "Block", y = G + H + math.tan(pitch) * half + 0.2, w = 1.2, h = 0.6, d = D + 4.3, c = "#2f5d7c", m = "Metal" }, 0, 0)
 	-- The gables: a board with the name across each end.
 	for _, e in { -1, 1 } do
 		put({ n = "HallGable", s = "Block", y = G + H + 2.4, w = W - 4, h = 4.6, d = 0.4, c = "#f4f1ea", m = "WoodPlanks" }, 0, e * (D / 2 + 0.5))
@@ -544,51 +911,112 @@ function Harbour.build(out: { Piece }, prop: Prop, winter: boolean)
 	trawler(out, tu, 70, 0, "SALTY SUE")
 	rope(out, B.u0 - 0.8, 63, G + 2.2, tu - 5.5, 58, WY + 3.2)
 	rope(out, B.u0 - 0.8, 99, G + 2.2, tu - 5.5, 84, WY + 3.2)
-	tug(out, P.u - P.w / 2 - 6.4, -14, math.pi, "BIG BERTHA")
-	rope(out, P.u - P.w / 2 + 0.3, -20, deck + 0.4, P.u - P.w / 2 - 1.8, -18, WY + 2.8)
+	tug(out, P.u - P.w / 2 - 6.4, 8, math.pi, "BIG BERTHA")
+	rope(out, P.u - P.w / 2 + 0.3, 2, deck + 0.4, P.u - P.w / 2 - 1.8, 4, WY + 2.8)
 	dinghy(out, B.u1 - 4, 30, 0.3)
 	tug(out, 116, B.v0 + 7, HALF_PI, "LITTLE TOOT")
-
-	-- ---- The south quay: the container yard and two cranes.
-	for k, c in ({ { -24, "#c62828" }, { 30, "#f6b400" } } :: { { any } }) do
-		crane(out, c[1], B.v0 - 8, 0, c[2], k)
+	-- The container ship along the south quay under the cranes, bow toward the pier, its lines
+	-- out to the bollards fore and aft.
+	local S = Harbour.SHIP
+	local shipV = B.v0 + 3 + S.beam / 2
+	containerShip(out, S.u, shipV, HALF_PI, "MERIDIAN STAR", winter)
+	local shipDeck = WY + 8
+	for _, r in { { -46, -48 }, { -28, -38 }, { 8, 12 }, { 26, 18 } } do
+		rope(out, r[1], B.v0 - 0.8, G + 2.2, r[2], shipV - S.beam / 2 + 0.4, shipDeck + 0.4)
 	end
-	-- (Crane rails along the quay.)
-	for _, z in { B.v0 - 1, B.v0 - 15 } do
-		table.insert(out, { n = "CraneRail", s = "Block", u = (B.u0 + B.u1) / 2 - 20, y = G + 0.05, v = z, w = B.u1 - B.u0 - 40, h = 0.1, d = 0.5, c = "#55595d", m = "Metal", lod = "fine" })
+	-- Navigation buoys and white mooring buoys out in the basin.
+	buoy(out, 112, 58, true)
+	buoy(out, 112, 112, false)
+	for _, m in { { 26, 52 }, { 34, 108 } } do
+		table.insert(out, { n = "BuoyMooring", s = "Ball", u = m[1], y = WY + 0.4, v = m[2], w = 2.6, h = 2.6, d = 2.6, c = "#f4f4f2", m = "SmoothPlastic", lod = "near" })
+		table.insert(out, { n = "BuoyRing", s = "Cylinder", u = m[1], y = WY + 1.8, v = m[2], w = 0.3, h = 1, d = 1, rz = HALF_PI, c = "#2a2d30", m = "Metal", lod = "fine" })
 	end
-	-- Containers: stacks in rows along u behind the cranes, 1 to 3 high.
-	local k = 0
-	for row = 0, 2 do
-		local cv = -LOTS + 18 + row * 13
-		local cu = -LOTS + 30
-		while cu < B.u1 - 4 do
-			if cu > -50 or row < 2 then
-				local stack = 1 + math.floor(hash(k, 7) * 3)
-				for s = 0, stack - 1 do
-					container(out, cu, G + s * CH, cv, true, k * 3 + s, winter)
-				end
-			end
-			k += 1
-			cu += CL + 3
+	-- Along the walls at the water: the green weed line.
+	do
+		local cu, cv = (B.u0 + B.u1) / 2, (B.v0 + B.v1) / 2
+		local W, D = B.u1 - B.u0, B.v1 - B.v0
+		for _, q in { { B.u0 + 1.56, cv, 0.12, D - 3.2 }, { B.u1 - 1.56, cv, 0.12, D - 3.2 }, { cu, B.v0 + 1.56, W - 3.2, 0.12 }, { cu, B.v1 - 1.56, W - 3.2, 0.12 } } do
+			table.insert(out, { n = "QuayWeed", s = "Block", u = q[1], y = WY + 0.35, v = q[2], w = q[3], h = 0.9, d = q[4], c = "#2f4a35", m = "Slate", lod = "near" })
 		end
 	end
+
+	-- ---- The south quay: two ship-to-shore cranes over the ship, the container yard behind.
+	local cv0 = B.v0 - 5 - Harbour.CRANE.span / 2
+	for k, c in ({ { -18, "#c62828" }, { 18, "#f6b400" } } :: { { any } }) do
+		stsCrane(out, c[1], cv0, 0, c[2], k, winter)
+	end
+	-- (Crane rails along the quay under both pairs of legs, a yellow-and-black edge line by the water.)
+	for _, z in { cv0 + Harbour.CRANE.span / 2, cv0 - Harbour.CRANE.span / 2 } do
+		table.insert(out, { n = "CraneRail", s = "Block", u = -10, y = G + 0.08, v = z, w = 120, h = 0.16, d = 0.7, c = "#55595d", m = "Metal", lod = "fine" })
+	end
+	do
+		local x0, x1 = B.u0 + 1, P.u - P.w / 2 - 2
+		local n = 0
+		local x = x0
+		while x < x1 do
+			local len = math.min(3, x1 - x)
+			table.insert(out, { n = "QuayStripe", s = "Block", u = x + len / 2, y = G + 0.05, v = B.v0 - 2.6, w = len, h = 0.1, d = 0.9, c = if n % 2 == 0 then "#f6c445" else "#1d1f22", m = "SmoothPlastic", lod = "fine" })
+			x += 3
+			n += 1
+		end
+	end
+	-- The yard: two blocks of stacks (40-foot boxes, the odd pair of 20-foot ones), one to four
+	-- high, a driving lane between them with its painted lines, a reach stacker carrying a box
+	-- down the lane, two trucks waiting with theirs. (The corner by the cranes' west end stays open
+	-- for Foreman Hank's pallet: shared/CityQuests.crates.)
+	local COLS = { -128, -94, -60, -26, 8, 42, 76, 110 }
+	local ROWS = { { v = -155, a = true }, { v = -147.5, a = true }, { v = -140, a = true }, { v = -120, a = false }, { v = -112.5, a = false } }
+	local k = 0
+	for ri, r in ROWS do
+		for ci, cu in COLS do
+			k += 1
+			if not r.a and cu < -50 then
+				continue -- (Hank's corner)
+			end
+			local roll = hash(k, 7)
+			if roll < 0.1 or (not r.a and ci == 3) then
+				continue -- (an empty slot)
+			end
+			local stack = 1 + math.floor(hash(k, 13) * (if r.a then 4 else 3))
+			local pair = hash(k, 17) < 0.25
+			-- (From far off, past the boxes' own detail: the stack as one block in its top box's colour.)
+			local top = LINES[1 + math.floor(hash(k * 5 + stack - 1, 3) * #LINES)]
+			table.insert(out, { n = "BoxFar", s = "Block", u = cu, y = G + stack * CH / 2, v = r.v, w = CL, h = stack * CH, d = CW, c = top.c, m = "CorrugatedSteel", lod = "mid" })
+			for s = 0, stack - 1 do
+				if pair and s == stack - 1 then
+					container(out, cu - 8.1, G + s * CH, r.v, HALF_PI, k * 5 + s, winter, 15.8)
+					container(out, cu + 8.1, G + s * CH, r.v, HALF_PI, k * 5 + s + 50, winter, 15.8)
+				else
+					container(out, cu, G + s * CH, r.v, HALF_PI, k * 5 + s, winter)
+				end
+			end
+		end
+	end
+	for _, yv in { -135.4, -124.6 } do
+		table.insert(out, { n = "YardLine", s = "Block", u = 0, y = G + 0.05, v = yv, w = 290, h = 0.1, d = 0.5, c = "#f6c445", m = "SmoothPlastic", lod = "fine" })
+	end
+	-- (The lane's dashed middle line.)
+	for x = -140, 136, 12 do
+		table.insert(out, { n = "YardLine", s = "Block", u = x, y = G + 0.05, v = -130, w = 6, h = 0.1, d = 0.4, c = "#f4f1ea", m = "SmoothPlastic", lod = "fine" })
+	end
+	-- Tall floodlight masts over the yard (lit after dark), a rail of lamps on each head.
+	for _, m in { { -77, -96 }, { 25, -96 }, { 127, -96 } } do
+		table.insert(out, { n = "MastPole", s = "Cylinder", u = m[1], y = G + 18, v = m[2], w = 36, h = 1.2, d = 1.2, rz = HALF_PI, c = "#8a9096", m = "Metal", solid = true, lod = "both" })
+		table.insert(out, { n = "MastFoot", s = "Cylinder", u = m[1], y = G + 0.6, v = m[2], w = 1.2, h = 2.6, d = 2.6, rz = HALF_PI, c = "#6d7378", m = "Concrete", lod = "fine" })
+		table.insert(out, { n = "MastHead", s = "Block", u = m[1], y = G + 36.4, v = m[2], w = 7, h = 0.6, d = 1.4, c = "#55595d", m = "Metal", lod = "near" })
+		for q = -1, 1 do
+			table.insert(out, { n = "MastLamp", s = "Block", u = m[1] + q * 2.4, y = G + 35.6, v = m[2], w = 1.8, h = 1, d = 1.2, c = "#fff7e0", m = "SmoothPlastic", lamp = "#fff3d6", lod = "fine" })
+		end
+	end
+	reachStacker(out, -60, -112, math.pi, 4)
+	boxTruck(out, -112, -130, HALF_PI, "#1f5aa6", 11, winter)
+	boxTruck(out, 78, -130, -HALF_PI, "#c62828", 12, winter)
 
 	-- ---- The west quay: the fish market hall, the harbour master's office, the anchor.
 	fishHall(out, (-LOTS + B.u0) / 2 - 2, 52, winter)
-	do
-		local ou, ov = (-LOTS + B.u0) / 2, -10
-		local put = framed(out, ou, ov, 0)
-		put({ n = "OfficeWall", s = "Block", y = G + 6, w = 28, h = 12, d = 16, c = "#f4f1ea", m = "WoodPlanks", solid = true }, 0, 0)
-		put({ n = "OfficeRoof", s = "Block", y = G + 12.4, w = 30, h = 0.8, d = 18, c = "#1d3346", m = "Metal" }, 0, 0)
-		put({ n = "OfficeDoor", s = "Block", y = G + 3.6, w = 3.6, h = 7.2, d = 0.3, c = "#1d3346", m = "WoodPlanks", lod = "fine" }, 14.1, 0).ry = HALF_PI
-		for _, z in { -5, 5 } do
-			put({ n = "OfficeWindow", s = "Block", y = G + 6, w = 3.2, h = 3.6, d = 0.3, c = "#1e2a33", m = "Glass", lod = "fine" }, 14.1, z).ry = HALF_PI
-		end
-		put({ n = "OfficeSign", s = "Block", y = G + 10, w = 16, h = 2.4, d = 0.3, ry = -HALF_PI, c = "#1d3346", m = "WoodPlanks", text = "HARBOR MASTER", font = "LuckiestGuy", tc = "#f4f1ea", ts = "none", lod = "both" }, 14.2, 0)
-		put({ n = "OfficeMast", s = "Cylinder", y = G + 14, w = 28, h = 0.5, d = 0.5, rz = HALF_PI, c = "#f4f4f2", m = "Metal" }, -16.5, 4)
-		put({ n = "OfficeFlag", s = "Block", y = G + 25.2, w = 0.1, h = 3, d = 5, c = "#1e6f8a", m = "Fabric", lod = "fine" }, -16.5, 6.75)
-	end
+	harbourOffice(out, (-LOTS + B.u0) / 2, -10, winter)
+	-- The cold store at the quay's north end.
+	coldStore(out, -109, 120, winter)
 	do
 		-- An old ship's anchor on a stone plinth on the west quay, between the office and the hall.
 		local au, av = -LOTS + 22, 8
@@ -605,10 +1033,10 @@ function Harbour.build(out: { Piece }, prop: Prop, winter: boolean)
 	for _, sd in { -1, 1 } do
 		table.insert(out, { n = "PortPost", s = "Block", u = -LOTS + 8, y = G + 7, v = -80 + sd * 13, w = 1, h = 14, d = 1, c = "#1d3346", m = "Metal", solid = true })
 	end
-	table.insert(out, { n = "PortSign", s = "Block", u = -LOTS + 8, y = G + 12.4, v = -80, w = 27, h = 3.6, d = 0.5, ry = HALF_PI, c = "#1d3346", m = "WoodPlanks", text = "PORT OF MERIDIAN", font = "LuckiestGuy", tc = "#f6cf5a", ts = "#0e1c28", both = true, lod = "both" })
+	table.insert(out, { n = "PortSign", s = "Block", u = -LOTS + 8, y = G + 12.4, v = -80, w = 26.4, h = 3.6, d = 0.5, ry = HALF_PI, c = "#1d3346", m = "WoodPlanks", text = "PORT OF MERIDIAN", font = "LuckiestGuy", tc = "#f6cf5a", ts = "#0e1c28", both = true, lod = "both" })
 
 	-- ---- Clutter on the quays: crates, barrels, lobster pots, nets; lamps and benches; gulls.
-	local spots = { { -100, 8 }, { -70, 95 }, { -110, 110 }, { 150, 60 }, { 152, -20 }, { 20, 152 }, { 90, 152 }, { -40, 152 } }
+	local spots = { { -100, 8 }, { -70, 95 }, { -76, 146 }, { 150, 60 }, { 152, -20 }, { 20, 152 }, { 90, 152 }, { -40, 152 } }
 	for n, s in spots do
 		local su, sv = s[1], s[2]
 		local r = hash(n, 11)

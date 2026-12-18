@@ -666,7 +666,7 @@ export function convert(data) {
       stats.windows += r.windows
       if (process.env.WALK_LOG && (r.moved || r.windows)) console.log(`${name}: ${r.moved} moved, ${r.windows} windows`)
     }
-    out[name] = scenery.has(model.id) ? mergeScenery(model.kind === 'race' ? cutLong(parts) : parts, model.id) : parts
+    out[name] = scenery.has(model.id) ? mergeScenery(model.kind === 'race' ? cutLong(parts) : parts, model.id, model.bare) : parts
   }
 
   // Blocks longer than a Roblox part can be, cut into equal lengths along their long sides.
@@ -728,7 +728,9 @@ export function convert(data) {
   // The countryside is thousands of small meshes (trees, tufts, crops). Drawn one part each it
   // would cost the frame rate, so its meshes are baked together: one mesh per patch of ground and
   // look, up to MERGE_TRIS triangles each. Blocks and other plain parts stay as they are.
-  function mergeScenery(parts, owner) {
+  // bare: an oblong ({ x0, z0, ax, az, cx, cz, s0, s1, c } in studs: a corner, the directions along
+  // and across it, and how far each way) where the far land gets no backing (see regroup).
+  function mergeScenery(parts, owner, bare) {
     const out = []
     const groups = new Map()
     // (The far trees are horizon pieces, but whole meshes a square each: no patches, no backing.)
@@ -753,7 +755,7 @@ export function convert(data) {
     // The far land's pieces are huge (the terrain is one mesh, split only by colour), so its
     // triangles are sorted into patches one by one; elsewhere a piece goes whole to its patch.
     const hulls = horizon ? new Map() : null
-    for (const list of horizon ? regroup(groups, hulls, owner === LANDSCAPE) : groups.values()) {
+    for (const list of horizon ? regroup(groups, hulls, owner === LANDSCAPE, bare) : groups.values()) {
       let pos = [], nrm = [], idx = []
       const flush = () => {
         if (!idx.length) return
@@ -989,14 +991,24 @@ export function convert(data) {
   // pines standing on it): only the ground's gentler faces go into the backing. Walls and the
   // pines' tiers, welded in and simplified, became spikes and pale diamonds pushed sideways by the
   // sink, standing up through the real shops and trees; their roofs alone stay islands, sunk away.
-  function* regroup(groups, hulls, groundOnly = false) {
+  // bare (see mergeScenery): no backing for the triangles whose middle lies in it. Over the Hollow
+  // Peak Tunnel (tools/landfar/tunnel.luau) the far copy is lowered under the tunnel's road with
+  // the true mountain drawn again over it; the mountain's backing, sunk 30 studs, stood in the
+  // tunnel.
+  function* regroup(groups, hulls, groundOnly = false, bare = null) {
+    const inBare = (tri) => {
+      if (!bare) return false
+      const x = (tri[0][0] + tri[1][0] + tri[2][0]) / 3 - bare.x0, z = (tri[0][2] + tri[1][2] + tri[2][2]) / 3 - bare.z0
+      const s = x * bare.ax + z * bare.az, c = x * bare.cx + z * bare.cz
+      return s >= bare.s0 && s <= bare.s1 && Math.abs(c) <= bare.c
+    }
     const patches = new Map()
     for (const list of groups.values()) {
       for (const p of list) {
         const m = clip(split(placed(p)))
         for (let t = 0; t < m.idx.length; t += 3) {
           const tri0 = hulls && [0, 1, 2].map((j) => m.pos.slice(m.idx[t + j] * 3, m.idx[t + j] * 3 + 3))
-          if (hulls && (!groundOnly || upFacing(tri0) >= HULL_GROUND_UP)) {
+          if (hulls && (!groundOnly || upFacing(tri0) >= HULL_GROUND_UP) && !inBare(tri0)) {
             const tri = tri0
             const hk = [0, 2].map((k) => Math.floor((tri[0][k] + tri[1][k] + tri[2][k]) / 3 / HULL_CHUNK)).join(',')
             let h = hulls.get(hk)
