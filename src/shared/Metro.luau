@@ -53,7 +53,8 @@ local Metro = {}
 type Piece = { [string]: any }
 -- wide: a landmark block whose small trimmings (its "fine" pieces) show from across it, not only
 -- right by its middle (the harbour: client/Farmland WIDE_FINE).
-export type Spot = { x: number, y: number, z: number, yaw: number, pieces: { Piece }, tall: number, far: boolean?, rows: boolean?, wide: boolean? }
+-- (With Metro.spots(season, true), pieces is nil and make() builds them when asked: see there.)
+export type Spot = { x: number, y: number, z: number, yaw: number, pieces: { Piece }?, make: (() -> { Piece })?, tall: number, far: boolean?, rows: boolean?, wide: boolean? }
 
 Metro.NAME = "MERIDIAN CITY"
 Metro.YAW = -3 * math.pi / 4 -- the web's towers' yaw: u runs along (cos, -sin), v along (sin, cos)
@@ -2220,19 +2221,30 @@ function Metro.manholes(): { { number } }
 end
 
 -- Every detail spot in the city. season: Catalog.SEASON.
-function Metro.spots(season: string?): { Spot }
+-- lazy: each spot carries make() instead of its pieces, building them afresh each time it's
+-- called (the same pieces every time: they follow only the lot's seed). The whole city's pieces are
+-- ~340k tables, over 200 MB of Lua memory; client/Farmland holds a block's only while building it.
+function Metro.spots(season: string?, lazy: boolean?): { Spot }
 	local winter = season == "winter"
 	local out: { Spot } = {}
-	local function add(u: number, v: number, pieces: { Piece }, tall: number)
+	local function add(u: number, v: number, make: () -> { Piece }, tall: number, known: { Piece }?)
 		local x, z = Metro.toWorld(u, v)
-		table.insert(out, { x = x, y = Metro.Y, z = z, yaw = Metro.YAW, pieces = pieces, tall = tall })
+		local spot: Spot = { x = x, y = Metro.Y, z = z, yaw = Metro.YAW, tall = tall }
+		if lazy then
+			spot.make = make
+		else
+			spot.pieces = known or make()
+		end
+		table.insert(out, spot)
 	end
 	local U, V = Metro.U_LINES, Metro.V_LINES
 	for i = 1, #U do
 		for j = 1, #V do
 			local c = crossing(i, j, winter)
 			if #c > 0 then
-				add(U[i], V[j], c, 0)
+				add(U[i], V[j], function()
+					return crossing(i, j, winter)
+				end, 0, c)
 			end
 		end
 	end
@@ -2241,19 +2253,35 @@ function Metro.spots(season: string?): { Spot }
 			-- (The raceway draws its own: client/Raceway.)
 			continue
 		end
-		add(b.u, b.v, furniture(b, winter, nil, season), 0)
+		add(b.u, b.v, function()
+			return furniture(b, winter, nil, season)
+		end, 0)
 		if Metro.LANDMARKS[`{U[b.i]},{b.j}`] == "harbour" then
 			out[#out].wide = true
 		end
 		for _, l in b.lots do
+			-- A low street's shop buildings (masses marked [7]: rowBuilding) go in a spot of their own.
+			local hasRows = false
+			for _, m in masses(l) do
+				if m[7] then
+					hasRows = true
+				end
+			end
 			local rows: { Piece } = {}
-			add(l.u, l.v, building(l, winter, rows), l.h)
+			local main = if lazy then nil else building(l, winter, rows)
+			add(l.u, l.v, function()
+				return building(l, winter, {})
+			end, l.h, main)
 			-- (Its solid street floor shows from anywhere: the towers stand on it.)
 			out[#out].far = true
 			-- A low street's shop buildings: their plain shapes from a good way off (client/Farmland
 			-- ROW_MID), so the street seen from a roof is the one walked down.
-			if #rows > 0 then
-				add(l.u, l.v, rows, l.h)
+			if hasRows then
+				add(l.u, l.v, function()
+					local r: { Piece } = {}
+					building(l, winter, r)
+					return r
+				end, l.h, if lazy then nil else rows)
 				out[#out].rows = true
 			end
 		end
