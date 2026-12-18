@@ -12,9 +12,14 @@
 --   the server only (Prefs.markFound, from Prefs.watchFound), never changed by the client, and
 --   shown to their client in the FoundPlaces attribute (a JSON list). The Warp menu offers a city
 --   only once it's found (Kegan, 2026-12-14).
+-- - how far they've got with Frostfall Cavern's crystal puzzle (shared/IceCave encode: the crystals
+--   they hold, the pedestals lit, the vault open): the server's too (Prefs.keepIce, from server/
+--   IceCave), so leaving before the chest doesn't lose the crystals. Put back in their IceCave
+--   attribute on join.
 
 local Prefs = {}
 Prefs.markFound = nil :: ((Player, string) -> boolean)?
+Prefs.keepIce = nil :: ((Player, string) -> ())?
 Prefs.hasFound = function(_player: Player, _id: string): boolean
 	return false
 end
@@ -31,6 +36,17 @@ local function cleanFound(raw: any): { string }
 		end
 	end
 	return out
+end
+
+-- The ice cave's puzzle as shared/IceCave encodes it, or nil if it isn't that.
+function Prefs.cleanIce(raw: any): string?
+	if type(raw) ~= "string" or #raw > 48 then
+		return nil
+	end
+	if not string.match(raw, "^have=[cvpg,]*;lit=[cvpg,]*;open=[01]$") then
+		return nil
+	end
+	return raw
 end
 
 local function vol(v: any, fallback: number): number
@@ -82,6 +98,7 @@ function Prefs.clean(raw: any): any
 		effects = vol(t.effects, 1),
 		ui = Prefs.cleanUi(t.ui),
 		found = cleanFound(t.found),
+		ice = Prefs.cleanIce(t.ice),
 	}
 end
 
@@ -98,8 +115,9 @@ function Prefs.merge(current: any, raw: any): any
 	end
 	local next = Prefs.clean(raw)
 	next.ui = base.ui
-	-- (What they've found is the server's to say, not the client's.)
+	-- (What they've found, and the ice cave's puzzle, are the server's to say, not the client's.)
 	next.found = base.found
+	next.ice = base.ice
 	return next
 end
 
@@ -130,6 +148,13 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 		-- Always set, so the client knows its settings are in (the flashing warning waits on it).
 		player:SetAttribute("UiPrefs", HttpService:JSONEncode(p.ui))
 		player:SetAttribute("FoundPlaces", HttpService:JSONEncode(p.found))
+		-- (Where they'd got to in the ice cave, unless they've been in it already this visit.)
+		if p.ice and player:GetAttribute("IceCave") == nil then
+			player:SetAttribute("IceCave", p.ice)
+			if string.find(p.ice, "open=1", 1, true) then
+				player:SetAttribute("IceVault", true)
+			end
+		end
 	end)
 	-- A place this player has found (Prefs.FINDABLE): kept with their settings from now on.
 	Prefs.markFound = function(player: Player, id: string): boolean
@@ -141,6 +166,16 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 		changed[player] = true
 		player:SetAttribute("FoundPlaces", HttpService:JSONEncode(p.found))
 		return true
+	end
+	-- The ice cave's puzzle as it stands now (server/IceCave, after every change).
+	Prefs.keepIce = function(player: Player, text: string)
+		local p = current[player]
+		local ice = Prefs.cleanIce(text)
+		if not p or not ice or p.ice == ice then
+			return
+		end
+		p.ice = ice
+		changed[player] = true
 	end
 	Prefs.hasFound = function(player: Player, id: string): boolean
 		local p = current[player]

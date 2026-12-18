@@ -326,66 +326,93 @@ local function hideChevrons()
 	end
 end
 
--- The arrow: a flat violet arrow with a white rim, a stud thick, floating ahead of you.
+-- The arrow: a flat violet arrow with an even white rim, floating ahead of you, leaning back toward
+-- the camera at a fixed tilt. (Kegan, 2026-12-17: "looks weird and acts odd, not polished or
+-- smooth". It used to turn its face 70% toward the camera every frame, so it stood up like a
+-- billboard filling the screen on foot and wobbled with every camera move; its rim was lit plastic
+-- that went grey at night and was thicker at the bottom than round the head; it was rebuilt (a
+-- pop) whenever you got in or out of a car; and after being hidden it flew back across the city
+-- from wherever it was last.)
+CityGps.ARROW_CAR = 1.3 -- its size driving
+CityGps.ARROW_FOOT = 0.42 -- ... and on foot (about as long as you are tall)
+CityGps.ARROW_TILT = math.rad(42) -- how far its face leans up off flat, toward the camera
 local arrow: Model? = nil
-local arrowParts: { { part: BasePart, at: CFrame } } = {}
+local arrowParts: { { part: BasePart, size: Vector3, at: CFrame } } = {}
 local arrowAim: number? = nil -- its heading now (eases toward the way)
-local arrowPos: Vector3? = nil
-local arrowScale = 0
+local arrowPos: Vector3? = nil -- where it floats now (eases toward its spot ahead of you)
+local arrowFwd: Vector3? = nil -- the way you face, smoothed (so turning on foot swings it round, not jumps)
+local arrowView: Vector3? = nil -- the flat way back toward the camera, smoothed
+local arrowSize = 0 -- its size now (eases between car and foot)
+local arrowGrow = 0 -- 0..1 as it pops in after being hidden
+local arrowApplied = -1 -- the size its parts were last made at
 
-local function buildArrow(f: Folder, scale: number)
-	if arrow and arrowScale == scale then
+local function buildArrow(f: Folder)
+	if arrow then
 		if arrow.Parent ~= f then
 			arrow.Parent = f
 		end
 		return
 	end
-	if arrow then
-		arrow:Destroy()
-	end
 	arrowParts = {}
-	arrowScale = scale
+	arrowApplied = -1
 	local m = Instance.new("Model")
 	m.Name = "RouteArrow"
-	local S = scale
 	local function add(shape: string, color: Color3, material: Enum.Material, size: Vector3, at: CFrame)
 		local p: BasePart = if shape == "Wedge" then Instance.new("WedgePart") else Instance.new("Part")
 		p.Name = "Arrow"
 		bare(p, color, material)
-		p.Size = size * S
+		p.Size = size
 		p.Parent = m
-		table.insert(arrowParts, { part = p, at = CFrame.new(at.Position * S) * at.Rotation })
+		table.insert(arrowParts, { part = p, size = size, at = at })
 	end
-	-- In the arrow's own frame: its tip toward -z, flat in x-z, T thick. The head is two wedges
+	-- In the arrow's own frame (size 1): its tip toward -z, flat in x-z. The head is two wedges
 	-- turned on their sides (a wedge's slope runs top-back to bottom-front; a quarter turn about z
 	-- lays it flat), each half of the triangle; the shaft runs back from the head's base.
-	local T, Tr = 1.1, 0.8 -- the arrow's thickness, and its rim's (sitting a little lower)
-	local HALF, HEAD, SHAFT_W, SHAFT_L = 3.6, 4.6, 2.5, 5
-	local RIM = 0.75
-	local up = Vector3.new(0, -0.2, 0)
+	local T, Tr = 0.6, 0.4 -- the arrow's thickness, and its rim's (sitting a little lower)
+	local HALF, HEAD, SHAFT_W, SHAFT_L = 3.6, 4.6, 2.5, 4.8
+	local RIM = 0.55 -- the rim's width, the same all the way round
+	local RIM_Y = -0.16
 	local function head(w: number, l: number, back: number, color: Color3, material: Enum.Material, thick: number, y: number)
 		-- Left half: the wedge's right angle at the base's middle, so turned +90 about z.
 		add("Wedge", color, material, Vector3.new(thick, w, l), CFrame.new(-w / 2, y, back - l / 2) * CFrame.Angles(0, 0, math.rad(90)))
 		add("Wedge", color, material, Vector3.new(thick, w, l), CFrame.new(w / 2, y, back - l / 2) * CFrame.Angles(0, 0, math.rad(-90)))
 	end
-	local white = Color3.new(1, 1, 1)
-	-- The white rim: the same arrow a little bigger, a little lower.
-	head(HALF + RIM * 1.6, HEAD + RIM * 2.2, RIM * 0.6, white, Enum.Material.SmoothPlastic, Tr, up.Y)
-	add("Part", white, Enum.Material.SmoothPlastic, Vector3.new(SHAFT_W + RIM * 2, Tr, SHAFT_L + RIM * 1.2), CFrame.new(0, up.Y, SHAFT_L / 2 + RIM * 0.2))
+	-- The rim's head: the head's triangle grown about its incentre, which moves every edge out by
+	-- exactly RIM (its base ends up RIM behind the head's).
+	local inr = HALF * HEAD / (HALF + math.sqrt(HALF * HALF + HEAD * HEAD))
+	local k = (inr + RIM) / inr
+	-- Lit by its own glow (neon), so it stays clean white at night as well as by day.
+	local rim = Color3.fromHex("#f6f0ff")
+	head(HALF * k, HEAD * k, RIM, rim, Enum.Material.Neon, Tr, RIM_Y)
+	add("Part", rim, Enum.Material.Neon, Vector3.new(SHAFT_W + RIM * 2, Tr, SHAFT_L + RIM), CFrame.new(0, RIM_Y, (SHAFT_L + RIM) / 2))
 	-- The arrow.
 	head(HALF, HEAD, 0, CityGps.COLOR, Enum.Material.Neon, T, 0)
-	add("Part", CityGps.COLOR, Enum.Material.Neon, Vector3.new(SHAFT_W, T, SHAFT_L), CFrame.new(0, 0, SHAFT_L / 2 - 0.2))
+	add("Part", CityGps.COLOR, Enum.Material.Neon, Vector3.new(SHAFT_W, T, SHAFT_L + 0.2), CFrame.new(0, 0, SHAFT_L / 2 - 0.1))
 	m.Parent = f
 	arrow = m
 end
 
-local function placeArrow(pose: CFrame)
+local function placeArrow(pose: CFrame, scale: number)
+	-- (Resized only when its size moves: while it pops in, or eases between car and foot.)
+	local resize = math.abs(scale - arrowApplied) > 0.002
+	if resize then
+		arrowApplied = scale
+	end
 	local list, cfs = {}, {}
 	for _, e in arrowParts do
+		if resize then
+			e.part.Size = e.size * scale
+		end
 		table.insert(list, e.part)
-		table.insert(cfs, pose * e.at)
+		table.insert(cfs, pose * (CFrame.new(e.at.Position * scale) * e.at.Rotation))
 	end
 	workspace:BulkMoveTo(list, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
+-- Forget where the arrow was, so it pops in fresh where you are next time it shows.
+local function resetArrow()
+	arrowAim, arrowPos, arrowFwd, arrowView = nil, nil, nil, nil
+	arrowGrow = 0
 end
 
 -- The beam over the stop, with the place's icon and name.
@@ -465,6 +492,7 @@ local function hideAll()
 	if folder then
 		folder.Parent = nil
 	end
+	resetArrow()
 end
 
 local function clearParts()
@@ -474,7 +502,7 @@ local function clearParts()
 		beam:Destroy()
 		beam, beamFor, beamLabel = nil, nil, nil
 	end
-	arrowAim, arrowPos = nil, nil
+	resetArrow()
 end
 
 -- ── Public ────────────────────────────────────────────────────────────────────────────────────
@@ -595,12 +623,22 @@ local function step(dt: number)
 	end
 	-- The arrow: ahead of the car (or you), pointing at the way a little further on.
 	local car = driving()
-	buildArrow(f, if car then 1.45 else 0.7)
+	buildArrow(f)
+	-- Smoothing rates (per second, frame-rate independent): 1 - e^(-rate * dt) of the way each frame.
+	local function ease(rate: number): number
+		return 1 - math.exp(-rate * dt)
+	end
 	local look = r.CFrame.LookVector
-	local fwd = Vector3.new(look.X, 0, look.Z)
-	fwd = if fwd.Magnitude > 1e-3 then fwd.Unit else Vector3.new(0, 0, -1)
-	local ahead = if car then 24 else 9
-	local high = if car then 9.5 else 4.5
+	local fwdNow = Vector3.new(look.X, 0, look.Z)
+	fwdNow = if fwdNow.Magnitude > 1e-3 then fwdNow.Unit else Vector3.new(0, 0, -1)
+	-- (On foot you turn on the spot in a frame: the arrow swings round you instead of jumping.)
+	local fwd = if arrowFwd then (arrowFwd :: Vector3):Lerp(fwdNow, ease(if car then 9 else 5)) else fwdNow
+	fwd = if fwd.Magnitude > 1e-3 then fwd.Unit else fwdNow
+	arrowFwd = fwd
+	-- (On foot it floats above head height: any lower and, from the camera behind you, your own
+	-- head hid it.)
+	local ahead = if car then 24 else 12
+	local high = if car then 9 else 5.5
 	local want = Vector3.new(at.X, 0, at.Z) + fwd * ahead
 	local road = route().groundY(Metro.toCity(at.X, at.Z))
 	want = Vector3.new(want.X, math.max(road, at.Y - 3) + high, want.Z)
@@ -618,31 +656,48 @@ local function step(dt: number)
 	end
 	local aim = math.atan2(-to.X, -to.Z)
 	-- Ease its turn and its glide (critically damped feel, no snapping).
-	local ease = 1 - math.exp(-8 * dt)
 	if arrowAim then
 		local d = (aim - arrowAim + math.pi) % (2 * math.pi) - math.pi
-		arrowAim = (arrowAim :: number) + d * ease
+		arrowAim = (arrowAim :: number) + d * ease(7)
 	else
 		arrowAim = aim
 	end
-	arrowPos = if arrowPos then (arrowPos :: Vector3):Lerp(want, 1 - math.exp(-14 * dt)) else want
-	local bob = math.sin(now * 2.4) * 0.35
+	-- (Teleported, or back after being hidden: start where it belongs, don't fly across the city.)
+	if arrowPos and ((arrowPos :: Vector3) - want).Magnitude > 60 then
+		arrowPos = nil
+		arrowGrow = 0
+	end
+	arrowPos = if arrowPos then (arrowPos :: Vector3):Lerp(want, ease(10)) else want
+	-- Its size eases between car and foot; it pops in (a little overshoot) when it first shows.
+	local sizeWant = if car then CityGps.ARROW_CAR else CityGps.ARROW_FOOT
+	arrowSize = if arrowSize > 0 then arrowSize + (sizeWant - arrowSize) * ease(6) else sizeWant
+	arrowGrow = math.min(1, arrowGrow + dt / 0.35)
+	local g = arrowGrow - 1
+	local pop = 1 + 2.2 * g * g * g + 1.2 * g * g -- back-out: 0 → ~1.06 → 1
+	local scale = arrowSize * math.max(0.02, pop)
+	local bob = math.sin(now * 2.2) * 0.22 * arrowSize
 	local pos = (arrowPos :: Vector3) + Vector3.new(0, bob, 0)
-	-- Its face turned mostly toward the camera, pointing the way as seen from there: straight on
-	-- reads as an arrow standing up and leaning ahead, a turn as an arrow pointing round it.
-	-- (Lying flat, an arrow straight ahead was seen edge on from behind the car.)
-	local dir = Vector3.new(-math.sin(arrowAim :: number), 0, -math.cos(arrowAim :: number))
+	-- Its face leans a fixed way up off flat toward the camera (from straight on, an arrow leaning
+	-- ahead; on a turn, one pointing round it), and that lean only follows the camera slowly and
+	-- only round, never up and down: so it reads from behind the car without standing up like a
+	-- billboard, and it doesn't wobble as the camera moves. (Lying flat it was seen edge on.)
 	local cam = workspace.CurrentCamera
-	local face = Vector3.yAxis
+	local viewNow = -fwd
 	if cam then
 		local toCam = cam.CFrame.Position - pos
+		toCam = Vector3.new(toCam.X, 0, toCam.Z)
 		if toCam.Magnitude > 1e-3 then
-			face = (toCam.Unit * 0.7 + Vector3.yAxis * 0.3).Unit
+			viewNow = toCam.Unit
 		end
 	end
-	local way = dir - face * dir:Dot(face)
-	way = if way.Magnitude > 1e-3 then way.Unit else Vector3.yAxis:Cross(face).Unit
-	placeArrow(CFrame.fromMatrix(pos, way:Cross(face), face, -way))
+	local view = if arrowView then (arrowView :: Vector3):Lerp(viewNow, ease(4)) else viewNow
+	view = if view.Magnitude > 1e-3 then view.Unit else viewNow
+	arrowView = view
+	local face = Vector3.yAxis * math.cos(CityGps.ARROW_TILT) + view * math.sin(CityGps.ARROW_TILT)
+	local dir = Vector3.new(-math.sin(arrowAim :: number), 0, -math.cos(arrowAim :: number))
+	-- (The way in the face's plane: never zero, as the face never leans further than ARROW_TILT.)
+	local way = (dir - face * dir:Dot(face)).Unit
+	placeArrow(CFrame.fromMatrix(pos, way:Cross(face), face, -way), scale)
 end
 
 function CityGps.start()

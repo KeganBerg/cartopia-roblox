@@ -48,6 +48,7 @@ CityMapUi.MINI = 196 -- its card, rim included
 CityMapUi.RIM = 5 -- the white rim round the map (the map's square corners sit inside the card's rounding)
 CityMapUi.SCALE = 0.17 -- HUD units per stud: about 1,100 studs (three blocks) across
 CityMapUi.TOP = 112 -- under the coins/keys row at the top right
+CityMapUi.lastKey = -1 -- when M last went to this map (client/Popups/Warp leaves that press alone)
 CityMapUi.EDGE = 10 -- from the screen's right edge, as the HUD's other top-right items
 
 -- The map's colours: light streets between blocks tinted by their part of town, darker buildings.
@@ -493,6 +494,9 @@ function CityMapUi.start(ctx: any)
 		if processed or input.KeyCode ~= Enum.KeyCode.M then
 			return
 		end
+		if holder.Visible or (full and full.Parent) then
+			CityMapUi.lastKey = os.clock()
+		end
 		toggleFull()
 	end)
 
@@ -563,6 +567,10 @@ function CityMapUi.start(ctx: any)
 	update()
 	RunService.RenderStepped:Connect(update)
 	CityMapUi.toggle = toggleFull
+	-- (Whether M is this map's: client/Popups/Warp opens the world map with it everywhere else.)
+	CityMapUi.shown = function(): boolean
+		return holder.Visible or (full ~= nil and full.Parent ~= nil)
+	end
 	CityMapUi.redraw = redrawRoutes
 	CityMapUi.update = update
 	CityMapUi.place = place

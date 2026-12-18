@@ -31,6 +31,8 @@ require(script.TownFar).start()
 require(script.WorldLife).start()
 -- People on the sidewalks of Meridian City and Downtown Highvale, and their traffic lights (CityLife).
 require(script.CityLife).start()
+-- Words on signs the server builds (the Hub's) sit in the sign's middle (shared/SignText).
+require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SignText")).watch()
 -- The farmsteads out in the farmland past the mountains, drawn by distance (client/Farmland).
 require(script.Farmland).start()
 -- City windows up close: real glazing on the towers round the camera (client/Facades).

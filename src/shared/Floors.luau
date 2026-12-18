@@ -16,6 +16,7 @@ local function shared(name: string): any
 	return (require :: any)(`./{name}`)
 end
 local Interiors = shared("Interiors")
+local Rooftops = shared("Rooftops")
 local M = Interiors.make
 local hash = M.hash
 
@@ -30,6 +31,7 @@ Floors.MOST = 60 -- floors listed at most (the top ones of a very tall tower)
 Floors.ROOM_MAX = 140 -- a floor's room is at most this wide either way (the middle of a vast one)
 Floors.INSET = 4 -- in from the tower's faces (clear of its corner piers)
 Floors.MIN = 50 -- a floor narrower than this either way is left as plain tower (no room to furnish)
+Floors.ROOF_MAX = 400 -- the roof reaches the tower's edge (a stud in), however big (Meridian's widest is 326)
 Floors.SPAWN = { 0, 9 } -- where you step out of the lift: (a, b), facing +b
 local CELL = 17 -- a cell of furniture: each kind's pieces stay within 8.5 of its middle
 local MOST_CELLS = 16
@@ -99,7 +101,7 @@ function Floors.plan(tower: { [string]: any }, seed: number): { Floor }
 	-- (Right to the edge, a stud in: up there there are no piers in the way, only the railing. The
 	-- narrow way round goes across, so the lift's doors face down the long way.)
 	local s = segs[#segs]
-	local W, D = math.min(s[5] - 2, Floors.ROOM_MAX), math.min(s[6] - 2, Floors.ROOM_MAX)
+	local W, D = math.min(s[5] - 2, Floors.ROOF_MAX), math.min(s[6] - 2, Floors.ROOF_MAX)
 	if W >= 18 and D >= 22 then
 		table.insert(out, { label = "R", name = "Roof", kind = "roof", y = tower.top, x = s[3], z = s[4], yaw = tower.yaw, W = W, D = D, seed = seed * 131 + 999 })
 	end
@@ -434,6 +436,18 @@ function Floors.room(f: Floor): { Piece }
 	local roof = f.kind == "roof"
 	local W, D, H = f.W, f.D, Floors.H
 	local kit = Interiors.kit(W, D, H, f.seed)
+	if roof then
+		-- The roof is shared/Rooftops' (parapet, lift lobby, terrace, plant).
+		Rooftops.build(kit, W, D)
+		local people = Interiors.settle(kit, -W / 2 + 2, W / 2 - 2, -D / 2 + 2, D / 2 - 2, 0, 3)
+		for i = #people, 1, -1 do
+			local sp = people[i]
+			if not sp.seat and math.abs(sp.a - Floors.SPAWN[1]) < 5 and math.abs(sp.b - Floors.SPAWN[2]) < 6 then
+				table.remove(people, i)
+			end
+		end
+		return kit.out, people
+	end
 	-- The floor slab (on the roof, a deck over the tower's top).
 	kit:box("Floor", 0, -0.6, 0, W, 0.6, D, info.floor, info.mat, true)
 	if not roof then

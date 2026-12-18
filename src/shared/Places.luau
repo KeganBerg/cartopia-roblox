@@ -139,12 +139,14 @@ Places.LIST = {
 } :: { Place }
 
 -- The camps at the foot of the cliffs round the world's edge (shared/Landscape.CAMPS): a pin each
--- on the map and a banner as you arrive; you drive out over the fields to find them.
+-- on the map, road signs out to them (Places.routes) and a banner as you arrive (Kegan, 2026-12-18:
+-- "I dont see a quarry in the game").
 local CAMP_LOOK: { [string]: { string } } = {
-	ranger = { "Ironcrag Ranger Station", "The rangers' cabin under the north cliffs", "🌲" },
-	lookout = { "Eagle Rock Lookout", "A fire tower under the east cliffs", "🦅" },
-	stargazer = { "Stargazer Point", "A little observatory under the south cliffs", "🔭" },
-	quarry = { "Old Granite Quarry", "A boarded-up mine in the west cliffs", "⛏️" },
+	-- { name, line, icon, the road signs' shorter name }
+	ranger = { "Ironcrag Ranger Station", "The rangers' cabin under the north cliffs", "🌲", "Ironcrag Rangers" },
+	lookout = { "Eagle Rock Lookout", "A fire tower under the east cliffs", "🦅", "Eagle Rock Lookout" },
+	stargazer = { "Stargazer Point", "A little observatory under the south cliffs", "🔭", "Stargazer Point" },
+	quarry = { "Old Granite Quarry", "A terraced granite quarry in the west cliffs", "⛏️", "Old Granite Quarry" },
 }
 local campTests: { [string]: (x: number, z: number, m: number) -> boolean } = {}
 for _, c in Landscape.CAMPS do
@@ -211,6 +213,8 @@ function Places.at(x: number, z: number, margin: number?): Place?
 end
 
 -- ---- Getting there (the Warp menu) ---------------------------------------------------------------
+
+local CAMP_RUN = 40 -- studs short of a camp's pad that its Warp spot stands (on its track)
 
 -- Where the Warp menu's Go! puts you, in your car facing the way in: { x, y (the road's top), z,
 -- dx, dz }. The Raceway has its own (server/Raceway: a free pit-lane spot).
@@ -285,6 +289,24 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 		-- crossing, right-hand lane, heading in (-z).
 		local inner = hv[1]
 		return { x = inner + 7, y = Landscape.CITY_Y, z = inner + 70, dx = 0, dz = -1 }
+	elseif string.sub(id, 1, 5) == "camp_" then
+		-- The cliff camps (their map pins): on the camp's dirt track, CAMP_RUN short of its pad,
+		-- facing the camp. Read from Landscape.CAMPS, so a camp that moves takes its spot along.
+		local kind = string.sub(id, 6)
+		for _, c in Landscape.CAMPS do
+			local t = c.track
+			if c.kind == kind and t then
+				local tx, tz = t[3] - t[1], t[4] - t[2]
+				local len = math.sqrt(tx * tx + tz * tz)
+				if len < 1 then
+					break
+				end
+				local dx, dz = tx / len, tz / len
+				local back = math.min(CAMP_RUN, len)
+				local x, z = t[3] - dx * back, t[4] - dz * back
+				return { x = x, y = Landscape.sample(x, z).h, z = z, dx = dx, dz = dz }
+			end
+		end
 	end
 	return nil
 end
@@ -355,7 +377,9 @@ end
 -- Farm Loop, then in at its own way off it. { id, name, icon, entry = { x, z } (where its way in
 -- leaves the Farm Loop), out = { dx, dz } (the way that road leaves it), via = "highvale" (reached
 -- through Highvale's streets and the highway) }
-function Places.routes(): { { id: string, name: string, icon: string, entry: { number }, out: { number }, via: string? } }
+-- A camp's route (camp = true) also names road: the road in from the ring road (ROADS[2..5])
+-- whose gorge meets the Farm Loop nearest its track, so only that road's signs carry it.
+function Places.routes(): { { id: string, name: string, icon: string, entry: { number }, out: { number }, via: string?, camp: boolean?, road: number? } }
 	local loop = Landscape.ROADS[Landscape.FARM_ROAD]
 	-- Highvale's way in: its avenue off the Farm Loop along x = the inner line (the loop's point
 	-- nearest it, on the city's side).
@@ -393,6 +417,23 @@ function Places.routes(): { { id: string, name: string, icon: string, entry: { n
 		end
 		local r2 = Raceway.ROAD_IN[2] or r
 		table.insert(out, { id = "raceway", name = Raceway.NAME, icon = "🏁", entry = { e[1], e[2] }, out = unit(r2[1] - e[1], r2[2] - e[2]) })
+	end
+	-- The camps: up their tracks off the Farm Loop.
+	for _, c in Landscape.CAMPS do
+		local look = CAMP_LOOK[c.kind]
+		local t = c.track
+		if look and t then
+			local road, bestD = 2, math.huge
+			for k = 2, 5 do
+				local g = Landscape.ROADS[Landscape.FARM_ROAD + k - 1]
+				local last = g[#g]
+				local d = (last[1] - t[1]) ^ 2 + (last[2] - t[2]) ^ 2
+				if d < bestD then
+					road, bestD = k, d
+				end
+			end
+			table.insert(out, { id = `camp_{c.kind}`, name = look[4], icon = look[3], entry = { t[1], t[2] }, out = unit(t[3] - t[1], t[4] - t[2]), camp = true, road = road })
+		end
 	end
 	return out
 end

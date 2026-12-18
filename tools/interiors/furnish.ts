@@ -187,6 +187,19 @@ function shellOf(k: Kit, parts: string[]) {
   return mesh
 }
 
+// How far these parts reach: the lowest and highest z (the car's tail and nose, for paint) and
+// the widest x either side.
+function shellBox(k: Kit, parts: string[]): [number, number, number] {
+  let lo = Infinity, hi = -Infinity, wide = 0
+  for (const p of parts) for (const g of k.parts.get(p) ?? []) {
+    g.computeBoundingBox()
+    lo = Math.min(lo, g.boundingBox!.min.z)
+    hi = Math.max(hi, g.boundingBox!.max.z)
+    wide = Math.max(wide, -g.boundingBox!.min.x, g.boundingBox!.max.x)
+  }
+  return [lo, hi, wide]
+}
+
 function caster(mesh: Mesh | null) {
   const ray = new Raycaster()
   // Distance to the first surface from p along d (Infinity if none within far).
@@ -255,7 +268,12 @@ function clip(poly: Vert[], axis: 0 | 2, at: number, keepBelow: boolean): Vert[]
   }
   return out
 }
-function cutLid(k: Kit, parts: string[], x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, both = false, any = false, minUp = 0.45) {
+// skirt: close what the cut opens. Every edge the cut leaves open (the body's paint, cut along the
+// box or taken out a whole triangle at a time where the body rises behind the seats) gets a
+// curtain dropped from it down to skirt.y in skirt.part, so no gap between the body and the tub's
+// walls lets you see into the hollow body (or out through it to the sky).
+function cutLid(k: Kit, parts: string[], x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, both = false, any = false, minUp = 0.45, skirt?: { y: number; part: string }) {
+  const curtain: number[] = []
   for (const part of parts) {
     const list = k.parts.get(part)
     if (!list) continue
@@ -287,6 +305,31 @@ function cutLid(k: Kit, parts: string[], x0: number, x1: number, z0: number, z1:
         }
       }
       if (!changed) return g
+      if (skirt) {
+        const key = (v: Vert) => `${v[0].toFixed(4)},${v[1].toFixed(4)},${v[2].toFixed(4)}`
+        const edges = (list: Vert[][]) => {
+          const n = new Map<string, number>()
+          for (const tri of list) for (let i = 0; i < 3; i++) {
+            const a = key(tri[i]), b = key(tri[(i + 1) % 3])
+            const e = a < b ? `${a}|${b}` : `${b}|${a}`
+            n.set(e, (n.get(e) ?? 0) + 1)
+          }
+          return n
+        }
+        const was = edges(Array.from({ length: pos.count / 3 }, (_, t) => [vert(3 * t), vert(3 * t + 1), vert(3 * t + 2)]))
+        const now = edges(tris)
+        const near = (v: Vert) => v[0] >= x0 - 1e-3 && v[0] <= x1 + 1e-3 && v[2] >= z0 - 1e-3 && v[2] <= z1 + 1e-3 && v[1] >= y0 && v[1] <= y1 + 0.08
+        for (const tri of tris) for (let i = 0; i < 3; i++) {
+          const a = tri[i], b = tri[(i + 1) % 3]
+          const ka = key(a), kb = key(b)
+          const e = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`
+          if (now.get(e) !== 1 || was.get(e) === 1 || !near(a) || !near(b)) continue
+          if (Math.min(a[1], b[1]) < skirt.y + 0.002) continue
+          const A = [a[0], a[1], a[2]], B = [b[0], b[1], b[2]], Bd = [b[0], skirt.y, b[2]], Ad = [a[0], skirt.y, a[2]]
+          // Both faces: seen from the cabin and from inside the body.
+          curtain.push(...A, ...B, ...Bd, ...A, ...Bd, ...Ad, ...A, ...Bd, ...B, ...A, ...Ad, ...Bd)
+        }
+      }
       const out = new BufferGeometry()
       let off = 0
       for (const at of attrs) {
@@ -298,6 +341,12 @@ function cutLid(k: Kit, parts: string[], x0: number, x1: number, z0: number, z1:
       }
       return out
     }))
+  }
+  if (skirt && curtain.length) {
+    const g = new BufferGeometry()
+    g.setAttribute('position', new Float32BufferAttribute(curtain, 3))
+    g.computeVertexNormals()
+    k.add(skirt.part, g)
   }
 }
 
@@ -332,6 +381,9 @@ export function furnish(k: Kit): Cabin | null {
   }
   let hit = caster(shellOf(k, ['paint', 'glass']))
   let paintHit = caster(shellOf(k, ['paint']))
+  // The body's own half width: no ray that runs off an open cabin's side (nothing there to hit)
+  // may put the cabin's sides, carpet or door cards out past it, in the air beside the car.
+  const half = Math.min(0.6, shellBox(k, ['paint'])[2] - 0.03)
   const wheel = m.wheels[0] as WheelAt | undefined
   // Rays look down from just under the wheel (or the seat backs, in a car without one).
   const lookFrom = wheel ? wheel.y - 0.005 : Math.max(...m.seats.map((s) => s.y + s.back * 0.6))
@@ -358,15 +410,18 @@ export function furnish(k: Kit): Cabin | null {
     if (Number.isFinite(dl)) {
       const mz = driver.z + 0.05
       const rect = (y: number, c: typeof hit) => [
-        -Math.min(c([0, y, mz], [-1, 0, 0], 1), 0.6) + 0.012,
-        Math.min(c([0, y, mz], [1, 0, 0], 1), 0.6) - 0.012,
+        -Math.min(c([0, y, mz], [-1, 0, 0], 1), half) + 0.012,
+        Math.min(c([0, y, mz], [1, 0, 0], 1), half) - 0.012,
         mz - Math.min(c([driver.x * 0.5, y, mz], [0, 0, -1], 2), 1.5) + 0.012,
         mz + Math.min(c([driver.x * 0.5, y, mz], [0, 0, 1], 1.5), 1) - 0.012,
       ]
       const t = rect(lid + 0.02, hit)
       // Only the front row's part of the cabin: rear rows keep their seats up on the body.
-      const rows = m.seats.some((st) => st.z < driver.z - 0.1)
-      if (rows) t[2] = Math.max(t[2], driver.z - 0.1)
+      // (And never further back than just behind the front seats: past them the body's own top
+      // stays, a bulkhead behind the seats, where cutting on back to the far wall left a dark,
+      // stepped opening under the rear glass that read as a hole in the car.)
+      // (Short cabins keep the length a tub needs.)
+      t[2] = Math.max(t[2], Math.min(driver.z - 0.1, t[3] - 0.21))
       // Down to the drawing's own floor when it buried the seats; otherwise as deep as the body
       // allows, at most 0.1 under its top and clear of the underside.
       const under = paintHit([driver.x, lid - 0.004, mz], [0, -1, 0], 0.6)
@@ -396,11 +451,13 @@ export function furnish(k: Kit): Cabin | null {
         if (cz > mz && cz - reach < driver.z + 0.2) f = Math.max(f, 2 * cy + 0.012)
       }
       if (f < lid - 0.025 && t[1] - t[0] > 0.2 && t[3] - t[2] > 0.2) {
-        if (!hollow) cutLid(k, ['paint', 'stripe'], t[0], t[1], t[2], t[3], f - 0.02, lid + 0.03, true)
+        if (!hollow) cutLid(k, ['paint', 'stripe'], t[0], t[1], t[2], t[3], f - 0.02, lid + 0.03, true, false, 0.45, { y: f, part: 'dash' })
         // (And anything else of the body's own running through it low down, like a glowing spine.)
         cutLid(k, ['display', 'dark', 'black'], t[0], t[1], t[2], t[3], f - 0.02, lid - 0.015, true, true)
-        // (A glass house drawn as a closed box sunk into the body has a floor of glass, too.)
-        if (!hollow) cutLid(k, ['glass'], t[0] - 0.01, t[1] + 0.01, t[2] - 0.01, t[3] + 0.01, f - 0.01, lid + 0.03, true)
+        // (A glass house drawn as a closed box sunk into the body has a floor of glass, too. Only
+        // that flat floor goes: a canopy's side windows lean in over the tub, and cutting them
+        // left a hole in the side of the cabin you could see the sky through.)
+        if (!hollow) cutLid(k, ['glass'], t[0] - 0.01, t[1] + 0.01, t[2] - 0.01, t[3] + 0.01, f - 0.01, lid + 0.01, true, false, 0.97)
         // (In a hollow body only its flat glass floor goes, low over the seats; a raked screen stays.)
         else cutLid(k, ['glass'], t[0] - 0.01, t[1] + 0.01, t[2] - 0.01, t[3] + 0.01, f - 0.01, f + 0.1, true, false, 0.97)
         hit = caster(shellOf(k, ['paint', 'glass']))
@@ -467,21 +524,24 @@ export function furnish(k: Kit): Cabin | null {
   // (Over a sunk floor, measured at the body's top: below it the rays would run off inside the body.)
   const sy = (tubbed ? lid : floorY) + 0.03
   const midZ = driver.z + 0.05
-  const wallR = Math.min(hit([0, sy, midZ], [1, 0, 0], 1), 0.6)
-  const wallL = Math.min(hit([0, sy, midZ], [-1, 0, 0], 1), 0.6)
+  const wallR = Math.min(hit([0, sy, midZ], [1, 0, 0], 1), half)
+  const wallL = Math.min(hit([0, sy, midZ], [-1, 0, 0], 1), half)
   const fwd = Math.min(hit([driver.x * 0.5, sy, midZ], [0, 0, 1], 1.5), 1.2)
-  const aft = Math.min(hit([driver.x * 0.5, sy, midZ], [0, 0, -1], 2.5), 2)
+  // Back: the first wall behind the seats. An open cabin with nothing behind it at that height
+  // (a ray running off the car) stops at the body's own tail instead: the cabin's floor, carpet
+  // and rear bench were laid out two car lengths behind, floating in the open.
+  const aftRay = hit([driver.x * 0.5, sy, midZ], [0, 0, -1], 2.5)
+  const tail = midZ - shellBox(k, ['paint'])[0] - 0.03
+  const backWall = Number.isFinite(aftRay) && aftRay <= tail + 0.03
+  const aft = Math.max(0.05, Math.min(aftRay, tail, 2))
   // The front of the footwell can be far under the dash: keep the carpet to the cabin itself.
   const z1 = Math.min(midZ + fwd - 0.01, wheel.z + 0.14)
   const z0 = midZ - aft + 0.01
-  // Carpet over the rest of the floor (behind the tub, under the rear seats).
-  const sheet = !Number.isFinite(tubFloor) ? floorSheet(hit, -wallL + 0.008, wallR - 0.008, z0, z1, floorY, 0.004, 0.035)
-    : tubBack - z0 > 0.04 ? floorSheet(hit, -wallL + 0.008, wallR - 0.008, z0, tubBack, lid, 0.004, 0.035) : null
   const full = !driver.own
-  if (sheet && full) k.add('floor', sheet)
   // A rear bench across the back of a cabin long enough for one (the drawing gave it no rear
   // seats), with room over it for a passenger's head.
-  if (full && m.seats.every((st) => front.includes(st) || st.own)) {
+  let bench = false
+  if (full && backWall && m.seats.every((st) => front.includes(st) || st.own)) {
     const by = tubbed ? lid : floorY
     // From the back wall up to the front seats' backs (or the sunk tub's back edge).
     const avail = Math.min(tubbed ? tubBack : Infinity, driver.z - 0.12) - z0
@@ -490,6 +550,7 @@ export function furnish(k: Kit): Cabin | null {
     const room = hit([0, by + 0.04, bz], [0, 1, 0], 1)
     const bw = Math.min(wallL, wallR) * 2 - 0.05
     if (D >= 0.09 && room > 0.15 && bw > 0.25) {
+      bench = true
       const backH = Math.min(0.13, room - 0.07)
       k.add('dash', rb(bw, 0.024, D, 0.006), [0, by + 0.012, bz])
       k.add('cabin', rb(bw * 0.96, 0.034, D * 0.93, 0.012, 2), [0, by + 0.04, bz + 0.003])
@@ -502,6 +563,13 @@ export function furnish(k: Kit): Cabin | null {
       }
     }
   }
+  // Carpet over the rest of the floor: the whole cabin's, or (behind a sunk tub) only under rear
+  // seats. A two-seater's body behind its seats stays its own paint: carpet laid there, under the
+  // rear glass of a mid-engined car, read as a dark hole in the body.
+  const rear = bench || m.seats.some((st) => !front.includes(st) && !st.own)
+  const sheet = !Number.isFinite(tubFloor) ? floorSheet(hit, -wallL + 0.008, wallR - 0.008, z0, z1, floorY, 0.004, 0.035)
+    : rear && tubBack - z0 > 0.04 ? floorSheet(hit, -wallL + 0.008, wallR - 0.008, z0, tubBack, lid, 0.004, 0.035) : null
+  if (sheet && full) k.add('floor', sheet)
   // Floor mats in each front footwell.
   if (full) for (const s of front) {
     const mz = s.z + 0.16
@@ -517,7 +585,8 @@ export function furnish(k: Kit): Cabin | null {
   const cz0 = Math.max(z0 + 0.02, driver.z - 0.1), cz1 = Math.min(z1 - 0.02, driver.z + 0.3)
   const cardLen = cz1 - cz0
   if (full && cardLen > 0.12) for (const sd of [-1, 1]) {
-    const wallAt = (y: number, z: number) => Math.min(hit([0, y, z], [sd, 0, 0], 1), 0.6)
+    // (Only against a real side: a ray that meets nothing leaves Infinity, and no door card.)
+    const wallAt = (y: number, z: number) => { const d = hit([0, y, z], [sd, 0, 0], 1); return d <= half ? d : Infinity }
     let inner = tubRect ? (sd > 0 ? tubRect[1] : -tubRect[0]) + 0.003 : Infinity
     if (!tubRect) for (const y of tubbed ? [sy] : [sy, floorY + hDoor]) for (const z of [cz0 + 0.02, (cz0 + cz1) / 2, cz1 - 0.02]) inner = Math.min(inner, wallAt(y, z))
     if (!Number.isFinite(inner) || inner < 0.15) continue

@@ -529,11 +529,21 @@ Rave.start(remotes)
 -- Live events (night, day, rave, weather, banner) the owner starts from the admin panel, in every server.
 local live = LiveEvents.roblox()
 -- Frostfall Cavern's crystal puzzle (server/IceCave, shared/IceCave).
-IceCave.start(remotes)
+IceCave.start(remotes, function(player: Player, text: string)
+	-- (Kept with their account: server/Prefs.)
+	if Prefs.keepIce then
+		Prefs.keepIce(player, text)
+	end
+end)
 remotes.Parent = ReplicatedStorage
 Prefs.start(DataStoreService:GetDataStore("Prefs_v1"), prefsRemote, Players)
 -- The cities and secrets each player has found (their Warp rows wait until then: Prefs.watchFound).
 Prefs.watchFound(Players, (require(ReplicatedStorage.Shared:WaitForChild("Places")) :: any).entered)
+-- Where everyone is, for the world map's pings (server/MapPings).
+do
+	local MapPings = require(script.MapPings) :: any
+	MapPings.start(Players)
+end
 GetIn.start(towns)
 
 Splash.start()

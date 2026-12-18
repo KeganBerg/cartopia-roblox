@@ -279,6 +279,31 @@ function Remote.meshesFor(car: string)
 	end
 end
 
+-- The mod and custom paint meshes of every car in a race, asked for all at once, waiting at most
+-- timeout seconds (a race won't hold its start for a slow pack). Without them another racer's
+-- spoiler or panels came out as grey boxes: their cars' packs had never been asked for on this
+-- client (Kegan, 2026-12-17). Each look is { model, mods?, panels? }.
+function Remote.meshesForRacers(looks: { any }, timeout: number?)
+	local waiting = 0
+	local asked: { [string]: boolean } = {}
+	for _, look in looks do
+		local model = type(look) == "table" and look.model
+		local dressed = type(look) == "table" and ((type(look.mods) == "table" and #look.mods > 0) or look.panels ~= nil)
+		if type(model) == "string" and dressed and not meshesHere[model] and not asked[model] then
+			asked[model] = true
+			waiting += 1
+			task.spawn(function()
+				Remote.meshesFor(model)
+				waiting -= 1
+			end)
+		end
+	end
+	local start = os.clock()
+	while waiting > 0 and os.clock() - start < (timeout or 4) do
+		task.wait(0.05)
+	end
+end
+
 -- The model library's name for a building at a level ("<id>@<level>"; level 1 is just the id),
 -- asking the server to add it the first time (only the level 1 models are there from the start).
 local levelAsked: { [string]: boolean } = {}

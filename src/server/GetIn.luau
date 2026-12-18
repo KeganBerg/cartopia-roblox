@@ -52,10 +52,20 @@ local function everyday(id: string): boolean
 	return c ~= nil and c.id == id and not c.bucks and not c.parked and (c.price or 0) > 0 and c.price <= EVERYDAY_MAX
 end
 
+-- Whether a car wears mods or custom paint, whose shapes are in the car's own lazy mod pack.
+local function hasExtras(car: any): boolean
+	return car.uid ~= nil and ((type(car.mods) == "table" and #car.mods > 0) or Panels.key(car.panels) ~= "")
+end
+
 -- The car as the player sees it in town: theirs with paint, mods and all, or a plain painted one.
 local function build(car: any): Model?
-	-- Its own shapes first (a pack that failed or is still queued would leave it a pile of boxes).
+	-- Its own shapes first (a pack that failed or is still queued would leave it a pile of boxes),
+	-- and its mods' and custom paint's (otherwise a car called from the garage before the town
+	-- drew it would wear its spoiler as a grey box).
 	Builder.loadCar(car.model, 8)
+	if hasExtras(car) then
+		Builder.loadFor(car.model, 8)
+	end
 	local m = Builder.build(car.model)
 	if not m then
 		return nil
@@ -95,11 +105,14 @@ local function whenBuilt(player: Player, character: Model, car: any, m: Model)
 	end
 	task.spawn(function()
 		local deadline = os.clock() + 120
-		while os.clock() < deadline and not Builder.loadCar(car.model, 10) do
+		while os.clock() < deadline and not (Builder.loadCar(car.model, 10) and (not hasExtras(car) or Builder.modsReady(car.model))) do
+			if hasExtras(car) then
+				Builder.loadFor(car.model, 10)
+			end
 			task.wait(5)
 		end
 		local now = character:FindFirstChild("Car")
-		if now == m and Builder.complete(car.model) then
+		if now == m and Builder.complete(car.model) and (not hasExtras(car) or Builder.modsReady(car.model)) then
 			local fresh = build(car)
 			if fresh then
 				Drive.set(player, fresh)

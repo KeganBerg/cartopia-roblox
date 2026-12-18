@@ -66,6 +66,10 @@ for i = 1, #lobbies, 4 do
 	for k = 1, #plan, math.max(1, #plan // 6) do
 		room(`{plan[k].kind} floor {k} of lobby tower {i}`, (Floors.room(plan[k])), 0)
 	end
+	-- (And its roof, shared/Rooftops: every set piece and the parapet stand on it.)
+	if plan[#plan].kind == "roof" then
+		room(`roof of lobby tower {i}`, (Floors.room(plan[#plan])), 0)
+	end
 end
 for _, k in FarmProps.GALLERY do
 	if k ~= "bird" then
