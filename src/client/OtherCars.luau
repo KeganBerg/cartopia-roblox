@@ -30,10 +30,10 @@ local FLIP = CFrame.Angles(0, math.pi, 0) -- car models face +Z, avatars -Z
 
 -- Studs from the camera within which another player's wheels turn (low settings: NEAR_LOW), with
 -- a gap before they stop so they don't flick at the edge.
-local NEAR, NEAR_LOW = 320, 180
+local NEAR, NEAR_LOW = 380, 180
 local FAR_EXTRA = 40
 -- Drift smoke and marks: this near, and at most this many other cars at once.
-local DRIFT_NEAR, DRIFT_NEAR_LOW = 260, 140
+local DRIFT_NEAR, DRIFT_NEAR_LOW = 340, 140
 local DRIFT_MAX, DRIFT_MAX_LOW = 4, 2
 -- Slip (degrees) a car must pass to count as drifting, and drop under to stop (a gap, so a car
 -- right at the edge doesn't flicker marks on and off), and the speed it must be going.
