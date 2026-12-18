@@ -36,12 +36,12 @@
   },
   "catacombs": {
     "floating": 1,
-    "zfight": 33,
-    "hidden": 277
+    "zfight": 23,
+    "hidden": 276
   },
   "city": {
     "floating": 0,
-    "zfight": 169,
+    "zfight": 17,
     "hidden": 0
   },
   "rooms": {
@@ -51,12 +51,17 @@
   },
   "world": {
     "floating": 29,
-    "zfight": 114,
+    "zfight": 59,
     "hidden": 55
   },
   "town": {
     "floating": 1,
     "zfight": 1,
     "hidden": 0
+  },
+  "raceway": {
+    "floating": 206,
+    "zfight": 348,
+    "hidden": 1429
   }
 }

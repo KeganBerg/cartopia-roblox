@@ -460,12 +460,12 @@ end
 -- a back of two.
 local function bench(m: Instance, face: CFrame)
 	for _, s in { -1, 1 } do
-		part(m, "BenchLeg", Vector3.new(1, 4.2, 5), face * CFrame.new(s * 7, 2.1, 0), IRON, { Material = M.Metal })
+		part(m, "BenchLeg", Vector3.new(1, 4.2, 4.6), face * CFrame.new(s * 7, 2.1, 0), IRON, { Material = M.Metal })
 		part(m, "BenchArm", Vector3.new(1.2, 0.8, 5.4), face * CFrame.new(s * 7, 5.8, -0.2), IRON, { Material = M.Metal })
 	end
 	-- One plank seat and one plank back (the planks' own texture draws the slats): every bench
 	-- piece is always loaded, and the square has 16 benches.
-	part(m, "BenchSlat", Vector3.new(15, 0.7, 5), face * CFrame.new(0, 4.4, 0), WOOD, { Material = M.WoodPlanks })
+	part(m, "BenchSlat", Vector3.new(14.8, 0.7, 5), face * CFrame.new(0, 4.4, 0), WOOD, { Material = M.WoodPlanks })
 	part(m, "BenchBack", Vector3.new(15, 3.7, 0.6), face * CFrame.new(0, 7.7, 2.6) * CFrame.Angles(math.rad(-12), 0, 0), WOOD, { Material = M.WoodPlanks })
 	-- Two places to sit, facing the bench's front: the E prompt sits you down (server/HubProps);
 	-- walking into one doesn't (CanTouch off), and jump gets you up.
@@ -575,7 +575,7 @@ local function stall(m: Instance, cf: CFrame, kind: any, rng: Random)
 	s.Parent = m
 	local c = kind.colour
 	part(s, "StallFloor", Vector3.new(24, 0.6, 15), cf * CFrame.new(0, 0.3, 0.5), STONE, { Material = M.Pavement })
-	part(s, "StallBack", Vector3.new(21, 12, 1), cf * CFrame.new(0, 6.6, 6), c, { Material = M.WoodPlanks, CastShadow = true })
+	part(s, "StallBack", Vector3.new(20, 12, 1), cf * CFrame.new(0, 6.6, 6), c, { Material = M.WoodPlanks, CastShadow = true })
 	part(s, "Counter", Vector3.new(21, 5, 4), cf * CFrame.new(0, 3.1, -3.5), c, { Material = M.WoodPlanks, CastShadow = true })
 	part(s, "CounterPanel", Vector3.new(17, 3, 0.4), cf * CFrame.new(0, 3.1, -5.6), CREAM, { Material = M.WoodPlanks })
 	local top = part(s, "CounterTop", Vector3.new(22, 0.6, 5), cf * CFrame.new(0, 5.9, -3.5), CREAM, { Material = M.Marble })

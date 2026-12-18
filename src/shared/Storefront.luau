@@ -242,7 +242,7 @@ function Storefront.corner(out: { Piece }, l: Lot, c: { number }, floor: number,
 		local back0, back1 = -pane / 2 - 0.5, (D / 2 + 0.9) - DEEP - 0.15 -- (x from the far end to the other arm's backdrop)
 		put("Display", (back0 + back1) / 2, DEEP + 0.1, floor, back1 - back0, TOP, 0.2, look.back, "SmoothPlastic", "near").lamp = look.glow
 		put("DisplayEnd", -pane / 2 - 0.4, DEEP / 2 + 0.05, floor, 0.4, TOP, DEEP + 0.3, wall, nil, "fine").solid = true
-		put("DisplayDeck", (back0 + D / 2 + 0.9) / 2, (DEEP + 0.15) / 2 + 0.1, floor, D / 2 + 0.9 - back0, 0.8, DEEP - 0.1, look.deck, "Fabric")
+		put("DisplayDeck", (back0 + D / 2 + 0.8) / 2, (DEEP + 0.15) / 2 + 0.1, floor, D / 2 + 0.8 - back0, 0.8, DEEP - 0.1, look.deck, "Fabric")
 		-- What's on show, bay by bay along the arm (clear of the corner, which has its own piece).
 		local x0, x1 = -pane / 2 + 0.6, back1 - 0.6
 		local bays = 3
@@ -934,8 +934,9 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 		-- the market's prices along the street (client/Tickers scrolls it).
 		local cw, deep = inner - 0.4, 4.2
 		box("Canopy", 0, TOP + 0.1, -fasciaOut - deep / 2, cw, 0.4, deep, BRONZE, "Metal")
-		box("TickerBack", 0, TOP - 0.5, -fasciaOut - deep + 0.15, cw, 1.4, 0.3, "#0b0d10", "SmoothPlastic")
-		put({ n = "Ticker", s = "Block", y = floor + TOP + 0.2, w = cw - 0.4, h = 1.1, d = 0.1, c = "#0b0d10", m = "SmoothPlastic", text = Storefront.TICKER, rich = true, ticker = true, font = "GothamBlack", tc = "#2ee88a", ts = "none", glow = true, lod = "fine" }, 0, -fasciaOut - deep - 0.05)
+		-- (A little proud of the canopy's front, never flush with it.)
+		box("TickerBack", 0, TOP - 0.5, -fasciaOut - deep + 0.05, cw, 1.4, 0.3, "#0b0d10", "SmoothPlastic")
+		put({ n = "Ticker", s = "Block", y = floor + TOP + 0.2, w = cw - 0.4, h = 1.1, d = 0.1, c = "#0b0d10", m = "SmoothPlastic", text = Storefront.TICKER, rich = true, ticker = true, font = "GothamBlack", tc = "#2ee88a", ts = "none", glow = true, lod = "fine" }, 0, -fasciaOut - deep - 0.15)
 		for _, sd in { -1, 1 } do
 			put({ n = "TieRod", s = "Block", y = floor + TOP + 2.2, w = 0.15, h = 0.15, d = deep + 0.6, rx = -0.55, c = BRONZE, m = "Metal", lod = "fine" }, sd * (cw / 2 - 1), -fasciaOut - deep / 2 + 0.1)
 		end
@@ -961,9 +962,12 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 		end
 		local ly, lb = floor + top - math.sin(tilt) * deep, -0.8 - math.cos(tilt) * deep
 		put({ n = "EaveEdge", s = "Cylinder", y = ly, w = ew, h = 0.55, d = 0.55, c = tile[2], m = "SmoothPlastic", lod = "fine" }, 0, lb)
+		-- (The upturned tips stay inside the shop's own width: the next shop's tips met them face
+		-- to face and flickered.)
+		local tipX = math.min(ew / 2 + 0.5, W / 2 - 1.75)
 		for _, sd in { -1, 1 } do
-			put({ n = "EaveTip", s = "Block", y = ly + 0.45, w = 1.8, h = 0.4, d = 0.9, rz = sd * 0.55, c = tile[2], m = "SmoothPlastic", lod = "fine" }, sd * (ew / 2 + 0.5), lb)
-			put({ n = "TipBall", s = "Ball", y = ly + 1.05, w = 0.5, h = 0.5, d = 0.5, c = GOLD, m = "Metal", lod = "fine" }, sd * (ew / 2 + 1.3), lb)
+			put({ n = "EaveTip", s = "Block", y = ly + 0.45, w = 1.8, h = 0.4, d = 0.9, rz = sd * 0.55, c = tile[2], m = "SmoothPlastic", lod = "fine" }, sd * tipX, lb)
+			put({ n = "TipBall", s = "Ball", y = ly + 1.05, w = 0.5, h = 0.5, d = 0.5, c = GOLD, m = "Metal", lod = "fine" }, sd * (tipX + 0.8), lb)
 		end
 		-- Red lanterns either side of the door, on arms from the fascia's foot (lit after dark).
 		for _, sd in { -1, 1 } do

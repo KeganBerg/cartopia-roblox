@@ -881,7 +881,8 @@ local function pitLane()
 			local zz = (k + 0.5) * 32
 			while zz < w1 - 14 do
 				if zz > w0 + 14 then
-					local b = part(m, Vector3.new(0.2, 2.4, 28), CFrame.new(P.x1 - 0.4, TOP + 1.9, zz), WHITE)
+					-- (Above the navy foot, whose face is in the same plane.)
+					local b = part(m, Vector3.new(0.2, 2.4, 28), CFrame.new(P.x1 - 0.4, TOP + 2.05, zz), WHITE)
 					logo(b, k, Enum.NormalId.Right, 300)
 				end
 				k += 1
@@ -1021,7 +1022,8 @@ local function garages()
 			part(m, Vector3.new(x1 - x0 + 2.4, 1.6, 0.8), CFrame.new(fx + 1, TOP + H + 1.4 + UP + 1.8, za + 0.4), NAVY)
 			part(m, Vector3.new(x1 - x0 + 2.4, 1.6, 0.8), CFrame.new(fx + 1, TOP + H + 1.4 + UP + 1.8, zb - 0.4), NAVY)
 			-- The fascia along the lane, in the raceway's red.
-			part(m, Vector3.new(0.8, 2.4, zb - za), CFrame.new(x1 + 1.6, TOP + H + 0.4, zm), RED)
+			-- (Its face 0.2 proud of the roof slab's, never flush: they flickered.)
+			part(m, Vector3.new(0.8, 2.4, zb - za + 0.4), CFrame.new(x1 + 1.8, TOP + H + 0.4, zm), RED)
 			-- The back: a dark plinth along it and a band of the raceway's red under the roof.
 			part(m, Vector3.new(0.6, 1.4, zb - za), CFrame.new(x0 - 0.2, TOP + 0.7, zm), STEEL_DARK)
 			part(m, Vector3.new(0.6, 1.6, zb - za), CFrame.new(x0 - 0.2, TOP + H - 0.8, zm), RED)
@@ -1033,13 +1035,13 @@ local function garages()
 			local n = math.floor((zb - za) / 6)
 			for k = 0, n do
 				local z = za + 1.5 + (zb - za - 3) * k / n
-				part(m, Vector3.new(0.5, UP - 1.6, 0.4), CFrame.new(x1 - 7.6, TOP + H + 1.4 + UP / 2, z), STEEL_DARK, Enum.Material.Metal)
+				part(m, Vector3.new(0.5, UP - 1.4, 0.4), CFrame.new(x1 - 7.6, TOP + H + 1.4 + UP / 2, z), STEEL_DARK, Enum.Material.Metal)
 				part(m, Vector3.new(0.25, 3.6, 0.25), CFrame.new(x1 + 0.3, TOP + H + 3.2, z), STEEL, Enum.Material.Metal)
 				-- The back's windows, split.
 				part(m, Vector3.new(0.5, 3.4, 0.5), CFrame.new(x0 + 3.7, TOP + H + 1.4 + UP / 2 + 0.6, z), STEEL_DARK, Enum.Material.Metal)
 			end
 			part(m, Vector3.new(0.35, 0.35, zb - za), CFrame.new(x1 + 0.3, TOP + H + 5, zm), STEEL, Enum.Material.Metal)
-			local pane = part(m, Vector3.new(0.15, 3.2, zb - za), CFrame.new(x1 + 0.35, TOP + H + 3.1, zm), GLASS, Enum.Material.Glass)
+			local pane = part(m, Vector3.new(0.15, 3.2, zb - za), CFrame.new(x1 + 0.3, TOP + H + 3.1, zm), GLASS, Enum.Material.Glass)
 			pane.Transparency = 0.6
 			-- Air conditioners and vents on the roof.
 			local k = 0
@@ -1093,9 +1095,10 @@ local function garages()
 			end
 			-- Over the door: the roller door's drum housing, the team's name and number.
 			part(m, Vector3.new(2.6, 2.6, G.width), CFrame.new(x1 - 1.3, TOP + H - 1.3, gz), Color3.fromHex("#b0bec5"), Enum.Material.Metal)
-			local header = part(m, Vector3.new(1, 3.4, G.width - 10), CFrame.new(x1 + 1.5, TOP + H - 2.3, gz - 4), col)
+			-- (Under the fascia, touching it: their faces in one plane must not overlap.)
+			local header = part(m, Vector3.new(1, 3.4, G.width - 10), CFrame.new(x1 + 1.5, TOP + H - 2.5, gz - 4), col)
 			words(header, t[1], col2, Enum.NormalId.Right, NAVY, nil, 16, 600)
-			local num = part(m, Vector3.new(1, 3.4, 8), CFrame.new(x1 + 1.5, TOP + H - 2.3, gz + G.width / 2 - 5), NAVY)
+			local num = part(m, Vector3.new(1, 3.4, 8), CFrame.new(x1 + 1.5, TOP + H - 2.5, gz + G.width / 2 - 5), NAVY)
 			words(num, tostring(i), WHITE, Enum.NormalId.Right, nil, nil, 16, 600)
 			-- The door, half up (two garages have it lower, the car being worked on).
 			local down = if i % 4 == 2 then 6 else 3
@@ -1475,7 +1478,8 @@ local function grandstand()
 			part(m, Vector3.new(d, h, 1.4), CFrame.new(front + d / 2, TOP + h / 2, zEnd), CONCRETE, Enum.Material.Concrete, true)
 			local out = if zEnd == GS.z0 then -1 else 1
 			part(m, Vector3.new(d + 0.4, 4, 1.8), CFrame.new(front + d / 2, TOP + 2, zEnd), NAVY)
-			part(m, Vector3.new(d + 0.4, 3, 1.8), CFrame.new(front + d / 2, TOP + h - 1.5, zEnd), RED)
+			-- (A cap a little over the wall's top and the back wall's: their tops flickered.)
+			part(m, Vector3.new(d + 0.4, 3.2, 1.8), CFrame.new(front + d / 2, TOP + h - 1.4, zEnd), RED)
 			local sign = part(m, Vector3.new(d - 8, 9, 0.4), CFrame.new(front + d / 2, TOP + h * 0.55, zEnd + out * 0.9), RED)
 			words(sign, R.NAME, WHITE, if out < 0 then Enum.NormalId.Front else Enum.NormalId.Back, NAVY, nil, 12, 900)
 		end)
@@ -1485,7 +1489,7 @@ local function grandstand()
 	local zc = (GS.z0 + GS.z1) / 2
 	add("base", front, zc, function(m)
 		for _, s in { -1, 1 } do
-			part(m, Vector3.new(1.6, 18, 1.6), CFrame.new(backX + 3, TOP + backH + 9, zc + s * 22), STEEL_DARK, Enum.Material.Metal)
+			part(m, Vector3.new(1.3, 18, 1.3), CFrame.new(backX + 3, TOP + backH + 9, zc + s * 22), STEEL_DARK, Enum.Material.Metal)
 		end
 		part(m, Vector3.new(1.2, 1.2, 46), CFrame.new(backX + 3, TOP + backH + 4, zc), STEEL_DARK, Enum.Material.Metal)
 	end)
@@ -1564,7 +1568,7 @@ local function tyreWall(m: Instance, a: Vector3, b: Vector3, k: number)
 	local cf = CFrame.lookAt(mid, mid + (b - a))
 	-- The belt over the front (red and white panels) and the tyres stacked behind it.
 	part(m, Vector3.new(0.5, 3.8, len), cf * CFrame.new(0, 1.9, 0), if k % 2 == 0 then RED else WHITE, nil, true)
-	part(m, Vector3.new(3.6, 3.4, len), cf * CFrame.new(2, 1.7, 0), TYRE, nil, true)
+	part(m, Vector3.new(3.6, 3.4, len), cf * CFrame.new(2.05, 1.7, 0), TYRE, nil, true)
 	local tyres = math.max(1, math.floor(len / 3.6))
 	for q = 0, tyres - 1 do
 		local f = (q + 0.5) / tyres - 0.5
@@ -1841,7 +1845,7 @@ local function bridge()
 		-- Towers either side, a deck across with railings, and a sponsor's name on both faces.
 		for _, e in { -1, 1 } do
 			local t = cf * CFrame.new(0, 0, e * span / 2)
-			part(m, Vector3.new(10, H + 8, 8), t * CFrame.new(0, (H + 8) / 2, 0), CONCRETE, Enum.Material.Concrete, true)
+			part(m, Vector3.new(10.4, H + 8, 8), t * CFrame.new(0, (H + 8) / 2, 0), CONCRETE, Enum.Material.Concrete, true)
 			part(m, Vector3.new(10.6, 1.2, 8.6), t * CFrame.new(0, H + 8.6, 0), RED)
 			-- Stairs down the tower's outside.
 			for k = 0, 10 do
@@ -1904,7 +1908,12 @@ local function stadium()
 		local a0, a1, c, out, alongX = sd[1], sd[2], sd[3], sd[4], sd[5]
 		-- The sidewalk's strips (granite kerb, bricks, paving), from the street out to the wall,
 		-- running the side's whole length past the corners to the cross streets' kerbs.
+		-- (The sides along x own the corners: the others stop at their strips, so no corner is
+		-- laid twice and flickers.)
 		local ea0, ea1 = a0 - WALL - SW + 14, a1 + WALL + SW - 14
+		if not alongX then
+			ea0, ea1 = a0 - WALL, a1 + WALL
+		end
 		local strips = { { 14, 15.2, "#b8b4ac", Enum.Material.Granite }, { 15.2, 21.5, "#9c5c46", Enum.Material.Brick }, { 21.5, SW, "#c6c1b8", Enum.Material.Pavement } }
 		if WINTER then
 			strips = { { 14, 15.2, "#c2c5c7", Enum.Material.Granite }, { 15.2, 21.5, "#8e6a60", Enum.Material.Brick }, { 21.5, SW, "#b7bbbe", Enum.Material.Pavement } }
@@ -2111,7 +2120,7 @@ local function transporter(m: Instance, cf: CFrame, t: { string }, tier: string,
 		fairing.Parent = m
 		part(m, Vector3.new(W - 0.6, 4.4, 3.4), at(0, 4.6, -25.3), col, nil, true)
 		-- The tractor's chassis.
-		part(m, Vector3.new(4, 1.2, 14), at(0, 2.4, -16.5), STEEL_DARK, Enum.Material.Metal)
+		part(m, Vector3.new(4, 1.2, 13.6), at(0, 2.4, -16.3), STEEL_DARK, Enum.Material.Metal)
 		-- Wheels: twins on the trailer's three axles and the tractor's drive axles, singles at the
 		-- front.
 		for _, wz in trailerWheels do
@@ -2121,7 +2130,7 @@ local function transporter(m: Instance, cf: CFrame, t: { string }, tier: string,
 		end
 		for _, wz in tractorWheels do
 			for _, e in { -1, 1 } do
-				disc(m, 3.8, if wz == -23.2 then 1.2 else 1.9, at(e * (W / 2 - (if wz == -23.2 then 0.7 else 1.1)), 1.9, wz), TYRE)
+				disc(m, 3.8, if wz == -23.2 then 1.2 else 1.9, at(e * (W / 2 - (if wz == -23.2 then 0.6 else 1.1)), 1.9, wz), TYRE)
 			end
 		end
 		return
@@ -2132,7 +2141,7 @@ local function transporter(m: Instance, cf: CFrame, t: { string }, tier: string,
 			for _, wz in list do
 				for _, e in { -1, 1 } do
 					local single = wz == -23.2
-					local x = e * (W / 2 - (if single then 0.7 else 1.1) + (if single then 0.62 else 0.97))
+					local x = e * (W / 2 - (if single then 0.6 else 1.1) + (if single then 0.62 else 0.97))
 					disc(m, 2.5, 0.1, at(x, 1.9, wz), CHROME, Enum.Material.Metal)
 					disc(m, 0.9, 0.16, at(x + e * 0.04, 1.9, wz), col2)
 				end
@@ -2175,7 +2184,7 @@ local function transporter(m: Instance, cf: CFrame, t: { string }, tier: string,
 		local nose = -27
 		local ws = part(m, Vector3.new(W - 1.2, 3.4, 0.2), at(0, 9, -23.55) * CFrame.Angles(math.rad(-8), 0, 0), GLASS:Lerp(NAVY, 0.45), Enum.Material.Glass)
 		ws.Transparency = 0.15
-		part(m, Vector3.new(0.3, 3.4, 0.3), at(0, 9, -23.6) * CFrame.Angles(math.rad(-8), 0, 0), BLACK)
+		part(m, Vector3.new(0.3, 3.4, 0.3), at(0, 9, -23.7) * CFrame.Angles(math.rad(-8), 0, 0), BLACK)
 		for _, e in { -1, 1 } do
 			local side = part(m, Vector3.new(0.2, 2.6, 3.4), at(e * (W / 2 - 0.05), 9, -21.5), GLASS:Lerp(NAVY, 0.45), Enum.Material.Glass)
 			side.Transparency = 0.15
@@ -2241,7 +2250,7 @@ local function transporter(m: Instance, cf: CFrame, t: { string }, tier: string,
 		for _, list in { trailerWheels, tractorWheels } do
 			for _, wz in list do
 				local single = wz == -23.2
-				local x = e * (W / 2 - (if single then 0.7 else 1.1) + (if single then 0.62 else 0.97) + 0.08)
+				local x = e * (W / 2 - (if single then 0.6 else 1.1) + (if single then 0.62 else 0.97) + 0.08)
 				for k = 0, 5 do
 					local a = k * math.pi / 3
 					part(m, Vector3.new(0.12, 0.2, 0.2), at(x, 1.9 + math.sin(a) * 0.75, wz + math.cos(a) * 0.75), CHROME, Enum.Material.Metal)
@@ -2347,7 +2356,7 @@ local function paddock()
 		-- The steps, in their metals, a number on each.
 		for _, st in STEPS do
 			local block = part(m, Vector3.new(13, st[2] :: number, 10), cf * CFrame.new(st[1] :: number, 1.5 + (st[2] :: number) / 2, 2), Color3.fromHex("#f5f5f5"), nil, true)
-			part(m, Vector3.new(13.3, 1.2, 10.3), cf * CFrame.new(st[1] :: number, 1.5 + (st[2] :: number) - 0.6, 2), st[4] :: Color3, Enum.Material.Metal)
+			part(m, Vector3.new(13.3, 1.2, 10.3), cf * CFrame.new(st[1] :: number, 1.5 + (st[2] :: number) - 0.5, 2), st[4] :: Color3, Enum.Material.Metal)
 			local face = part(m, Vector3.new(7, 6, 0.2), cf * CFrame.new(st[1] :: number, 1.5 + (st[2] :: number) / 2 - 0.4, -3.1), st[4] :: Color3, Enum.Material.Metal)
 			words(face, st[3] :: string, NAVY, Enum.NormalId.Front, WHITE, nil, 12, 500)
 			local _ = block
