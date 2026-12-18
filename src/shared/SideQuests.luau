@@ -36,6 +36,12 @@ local Catacombs = (
 		else (require :: any)("./Catacombs")
 ) :: any
 
+local FarmProps = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FarmProps"))
+		else (require :: any)("./FarmProps")
+) :: any
+
 local SideQuests = {}
 
 SideQuests.PAY = { coins = 600, coinsPerLevel = 200, secretBucks = 15 }
@@ -100,9 +106,62 @@ local function field(f: any, u: number, v: number): (number, number)
 	return x, z
 end
 
-local function giverAt(f: any, name: string, say: string): any
-	local x, z = farmAt(f, 0, -44)
-	return { name = name, x = x, y = f.y, z = z, say = say }
+-- Whether a circle r across round (u, v) in a farm's yard is clear of what stands there
+-- (FarmProps.pieces: its house, barn, tractor, fences, trees... anything on the ground).
+local farmPieces: { [any]: { any } } = {}
+local function clearIn(f: any, u: number, v: number, r: number): boolean
+	local list = farmPieces[f]
+	if not list then
+		list = FarmProps.pieces(f.kind, f.seed, nil)
+		farmPieces[f] = list
+	end
+	for _, p in list do
+		if p.lod ~= "mid" and p.y - p.h / 2 < 5 and p.y + p.h / 2 > 0.3 then
+			local ry = p.ry or 0
+			local c, s = math.cos(ry), math.sin(ry)
+			local du, dv = u - p.u, v - p.v
+			-- (A piece's own (a, b) sits at (a c + b s, -a s + b c) in the yard: FarmProps' put.)
+			local a, b = du * c - dv * s, du * s + dv * c
+			if math.abs(a) < p.w / 2 + r and math.abs(b) < p.d / 2 + r then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- The nearest clear spot (r across) to (u, v) in a farm's yard, trying a little to each side.
+local function clearNear(f: any, u: number, v: number, r: number): (number, number)
+	for ring = 0, 8 do
+		for _, du in (if ring == 0 then { 0 } else { ring * 3, -ring * 3 }) do
+			for _, dv in { 0, -3, 3, -6 } do
+				if clearIn(f, u + du, v + dv, r) then
+					return u + du, v + dv
+				end
+			end
+		end
+	end
+	return u, v
+end
+
+-- A giver stands at their farm's yard front, on a clear spot. (ax, az, ox, oz: their farm's way
+-- along the road and into the yard; u, v: where in it they stand; for what stands round them:
+-- shared/QuestProps, SideQuests.clear.)
+local function giverAt(f: any, name: string, say: string, thanks: string): any
+	local u, v = clearNear(f, 0, -46, 8)
+	local x, z = farmAt(f, u, v)
+	return { name = name, x = x, y = f.y, z = z, say = say, thanks = thanks, ax = f.ax, az = f.az, ox = f.ox, oz = f.oz, farm = f, u = u, v = v }
+end
+
+SideQuests.clearInFarm = clearNear
+
+-- Whether (du, dv) from a giver (in their farm's frame) is clear r across, and the nearest that is.
+function SideQuests.clearNear(giver: any, du: number, dv: number, r: number): (number, number)
+	if not giver.farm then
+		return du, dv
+	end
+	local u, v = clearNear(giver.farm, giver.u + du, giver.v + dv, r)
+	return u - giver.u, v - giver.v
 end
 
 local function build(): { Quest }
@@ -124,7 +183,7 @@ local function build(): { Quest }
 			id = "cows",
 			name = "Runaway Cows",
 			secret = false,
-			giver = giverAt(f, "Farmer Mabel", "Three of my cows pushed through the fence! Can you find them?"),
+			giver = giverAt(f, "Farmer Mabel", "Three of my cows pushed through the fence! Can you find them?", "Daisy, Clover and Biscuit haven't left my side since. Thank you, dear!"),
 			steps = {
 				spot(ax, az, "Daisy's mooing over by the hedgerow."),
 				spot(bx, bz, "Clover wandered off the other way."),
@@ -136,13 +195,15 @@ local function build(): { Quest }
 	-- 2. Pie delivery: from an orchard to the fountain in Highvale Square.
 	do
 		local f = farmToward("orchard", -1, -0.2)
-		local sx, sz = (lines[1] + lines[2]) / 2 + 18, (lines[1] + lines[2]) / 2 + 18
+		-- (Where the mayor waits: on the lawn by the fountain, clear of the paths, benches and the
+		-- season's snowmen or tulips at (16, 16) and (-16, -16): shared/Downtown.)
+		local sx, sz = (lines[1] + lines[2]) / 2 + 16, (lines[1] + lines[2]) / 2 - 9
 		table.insert(quests, {
 			id = "pie",
 			name = "Still Warm",
 			secret = false,
-			giver = giverAt(f, "Gran Otto", "My apple pie for the mayor! Get it to Highvale Square while it's warm."),
-			steps = { { x = sx, y = cy, z = sz, text = "Take the pie to the fountain in Highvale Square." } },
+			giver = giverAt(f, "Gran Otto", "My apple pie for the mayor! Get it to Highvale Square while it's warm.", "The mayor wants the recipe now. Ha! Never."),
+			steps = { { x = sx, y = cy, z = sz, text = "Take the pie to Mayor Bellweather, by the fountain in Highvale Square." } },
 			finish = "The mayor loved it. Here's a slice of the thanks.",
 		})
 	end
@@ -170,7 +231,7 @@ local function build(): { Quest }
 			id = "hats",
 			name = "Hats Off",
 			secret = false,
-			giver = giverAt(f, "Pip the Miller", "The gale blew my scarecrows' hats all down the Farm Loop!"),
+			giver = giverAt(f, "Pip the Miller", "The gale blew my scarecrows' hats all down the Farm Loop!", "Not a crow in sight since those hats went back on."),
 			steps = steps,
 			finish = "My scarecrows look proper again. Thank you!",
 		})
@@ -182,7 +243,7 @@ local function build(): { Quest }
 			id = "courier",
 			name = "Rush Hour",
 			secret = false,
-			giver = { name = "Dex the Courier", x = gx, y = cy, z = gz, say = "I'm swamped! Three parcels, three doors downtown." },
+			giver = { name = "Dex the Courier", x = gx, y = cy, z = gz, say = "I'm swamped! Three parcels, three doors downtown.", thanks = "Not one parcel late all week. Come drive for us any time!", ax = 1, az = 0, ox = 0, oz = 1 },
 			steps = {
 				(function(): Step
 					local x, z = corner(3, 2, -24, 30)
@@ -217,13 +278,13 @@ local function build(): { Quest }
 		for k = 1, 3 do
 			local g = others[k * 2 - 1] or others[k]
 			local x, z = farmAt(g, 0, -44)
-			table.insert(steps, { x = x, y = g.y, z = z, text = texts[k] })
+			table.insert(steps, { x = x, y = g.y, z = z, text = texts[k], farm = g } :: any)
 		end
 		table.insert(quests, {
 			id = "hay",
 			name = "Hay Day",
 			secret = false,
-			giver = giverAt(f, "Farmer Juno", "Winter's here and my neighbours are short of hay. Run some over?"),
+			giver = giverAt(f, "Farmer Juno", "Winter's here and my neighbours are short of hay. Run some over?", "Every barn on the loop's full thanks to you."),
 			steps = steps,
 			finish = "Every barn's full. Good hauling!",
 		})
@@ -242,7 +303,7 @@ local function build(): { Quest }
 			id = "photos",
 			name = "Picture Perfect",
 			secret = false,
-			giver = giverAt(f, "Lu the Photographer", "I'm making a postcard set: one shot from every gorge!"),
+			giver = giverAt(f, "Lu the Photographer", "I'm making a postcard set: one shot from every gorge!", "The postcards are selling out! Your shots are the best ones."),
 			steps = steps,
 			finish = "Four perfect postcards. Thank you!",
 		})
@@ -281,7 +342,10 @@ local function build(): { Quest }
 		local mid = (lines[1] + lines[2]) / 2
 		local inner = math.abs(lines[1] - lines[2]) / 2 - 24
 		local sx, sz = mid + inner - 16 - 8, mid + inner - 16 - 8
-		local ax, az = corner(5, 3, 30, 0)
+		-- (On the last street's sidewalk, on the city's side, halfway along a block.)
+		local mid0 = (lines[1] + lines[2]) / 2
+		local inward = if mid0 < lines[5] then -1 else 1
+		local ax, az = lines[5] + 19 * inward, (lines[2] + lines[3]) / 2
 		local bx, bz = (lines[1] + lines[2]) / 2 + 22, (lines[1] + lines[2]) / 2
 		table.insert(quests, {
 			id = "cityKey",
@@ -444,6 +508,21 @@ local function build(): { Quest }
 end
 
 SideQuests.LIST = build()
+
+-- How the quest givers (and the people in their quests) look: client/QuestFolk dresses a
+-- townsperson (client/TownLife) in it; shared/QuestProps says where each stands.
+SideQuests.LOOKS = {
+	cows = { skin = "#f1c27d", shirt = "#c0392b", pants = "#3b5b8c", top = "stripe", hair = "long", hairColour = "#b0703a", hat = "sun", hatColour = "#e8cf8a", apron = "#3b5b8c", hold = "pail", pose = "wave" },
+	pie = { skin = "#ffdbac", shirt = "#8e6fa8", pants = "#5d4037", top = "jacket", coat = "#a1887f", hair = "bun", hairColour = "#d9d9d9", glasses = true, apron = "#fafafa", hold = "pie", pose = "wave" },
+	hats = { skin = "#e0ac69", shirt = "#f5f0e1", pants = "#6d4c41", top = "tee", hair = "short", hairColour = "#4e342e", hat = "flat", hatColour = "#5d4a3a", apron = "#ece4cf", beard = "#4e342e", hold = "hat", pose = "wave" },
+	courier = { skin = "#8d5524", shirt = "#ef6c00", pants = "#263238", top = "polo", hair = "cap", hairColour = "#1b1b1b", hatColour = "#ef6c00", bag = "#5d4037", hold = "clipboard", pose = "wave" },
+	hay = { skin = "#c68642", shirt = "#2e7d32", pants = "#3e4a59", top = "jacket", coat = "#2e7d32", hair = "ponytail", hairColour = "#2b1d17", hat = "beanie", hatColour = "#c62828", hold = "pitchfork", pose = "wave" },
+	photos = { skin = "#ffdbac", shirt = "#263238", pants = "#795548", top = "hoodie", coat = "#455a64", hair = "curly", hairColour = "#c0392b", hat = "beret", hatColour = "#212121", glasses = true, hold = "camera", pose = "wave" },
+	mayor = { skin = "#e0ac69", shirt = "#fafafa", pants = "#212121", top = "jacket", coat = "#1f2a44", hair = "short", hairColour = "#9e9e9e", hat = "top", hatColour = "#1b1b1b", sash = "#d4a72c", beard = "#9e9e9e", pose = "hold" },
+	courierA = { skin = "#c68642", shirt = "#ad1457", pants = "#37474f", top = "tee", hair = "ponytail", hairColour = "#1b1b1b", pose = "wave" },
+	courierB = { skin = "#ffdbac", shirt = "#546e7a", pants = "#424242", top = "jacket", coat = "#6d4c41", hair = "buzz", hairColour = "#bdbdbd", glasses = true, pose = "wave" },
+	courierC = { skin = "#8d5524", shirt = "#1565c0", pants = "#455a64", top = "hoodie", coat = "#00838f", hair = "curly", hairColour = "#2b1d17", pose = "wave" },
+}
 SideQuests.byId = {} :: { [string]: Quest }
 for _, q in SideQuests.LIST do
 	SideQuests.byId[q.id] = q

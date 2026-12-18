@@ -1,0 +1,306 @@
+--!strict
+-- The Side Quests' people (shared/SideQuests.LOOKS, placed by shared/QuestProps): a townsperson
+-- (client/TownLife's figure, so they match everyone else in the game) dressed for who they are
+-- (a sun hat, a flat cap, a beret, a top hat, an apron, a mayor's sash, a courier's bag, glasses, a
+-- beard) with the thing they're known by in their hands (a milk pail, a pie, a straw hat, a parcel,
+-- a pitchfork, a camera, a clipboard). They breathe, turn their head to you when you're close and
+-- wave when they've something for you.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TownLife = require(script.Parent.TownLife) :: any
+
+local QuestFolk = {}
+
+local K = TownLife._K :: number -- studs per figure unit
+local LEG = TownLife.LEG :: number
+local HIPS, TORSO, HEAD, ARM_L, ARM_R = 1, 2, 3, 8, 9
+local HALF_PI = math.pi / 2
+local UP = CFrame.Angles(0, 0, HALF_PI) -- a cylinder standing up
+
+export type Folk = {
+	model: Model,
+	fig: any,
+	base: CFrame,
+	extras: { { part: BasePart, bone: number, off: CFrame } },
+	held: { { part: BasePart, off: CFrame } }, -- in the hands' frame (upright, facing as they do)
+	hold: string?,
+	head: BasePart, -- an invisible part at the head, for signs and the Talk prompt
+	look: any,
+	seed: number,
+}
+
+local function part(parent: Instance, size: Vector3, colour: string, shape: Enum.PartType?, material: Enum.Material?): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.CastShadow = false
+	p.Size = size
+	p.Color = Color3.fromHex(colour)
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	if shape then
+		p.Shape = shape
+	end
+	p.Parent = parent
+	return p
+end
+
+local function egg(parent: Instance, size: Vector3, colour: string, material: Enum.Material?): Part
+	local p = part(parent, size, colour, nil, material)
+	local m = Instance.new("SpecialMesh")
+	m.MeshType = Enum.MeshType.Sphere
+	m.Parent = p
+	return p
+end
+
+-- What they hold, in studs, in a frame at their hands (upright, facing the way they face). One
+-- hand: the right's; two hands: between them.
+local function holdThing(f: Folk, what: string)
+	local m = f.model
+	local list = f.held
+	local function add(p: BasePart, off: CFrame)
+		p.Name = "Held"
+		table.insert(list, { part = p, off = off })
+	end
+	if what == "pail" then
+		-- A milk pail hanging from the hand by its handle.
+		add(part(m, Vector3.new(1.1, 1.3, 1.3), "#cfd8dc", Enum.PartType.Cylinder, Enum.Material.Metal), CFrame.new(0, -0.95, 0) * UP)
+		add(part(m, Vector3.new(0.1, 1.36, 1.36), "#78909c", Enum.PartType.Cylinder, Enum.Material.Metal), CFrame.new(0, -0.42, 0) * UP)
+		add(part(m, Vector3.new(0.05, 1.18, 1.18), "#fafafa", Enum.PartType.Cylinder, Enum.Material.SmoothPlastic), CFrame.new(0, -0.47, 0) * UP)
+		add(part(m, Vector3.new(1.3, 0.08, 0.08), "#455a64", nil, Enum.Material.Metal), CFrame.new(0, 0.05, 0))
+	elseif what == "pie" then
+		add(part(m, Vector3.new(0.26, 1.9, 1.9), "#e8e2d6", Enum.PartType.Cylinder), CFrame.new(0, 0.05, 0.25) * UP)
+		add(part(m, Vector3.new(0.3, 1.7, 1.7), "#d39a4a", Enum.PartType.Cylinder), CFrame.new(0, 0.28, 0.25) * UP)
+		for k = -1, 1 do
+			add(part(m, Vector3.new(0.18, 0.08, 1.4), "#e7b765"), CFrame.new(k * 0.42, 0.46, 0.25))
+			add(part(m, Vector3.new(1.4, 0.08, 0.18), "#e7b765"), CFrame.new(0, 0.47, 0.25 + k * 0.42))
+		end
+		add(part(m, Vector3.new(2.3, 0.06, 2.3), "#c62828", nil, Enum.Material.Fabric), CFrame.new(0, -0.12, 0.25))
+	elseif what == "parcel" then
+		add(part(m, Vector3.new(1.9, 1.3, 1.5), "#c49a6c", nil, Enum.Material.Cardboard), CFrame.new(0, 0.35, 0.3))
+		add(part(m, Vector3.new(1.94, 0.05, 0.42), "#d9c7a0"), CFrame.new(0, 1.01, 0.3))
+		add(part(m, Vector3.new(0.6, 0.04, 0.45), "#fafafa"), CFrame.new(0.45, 1.03, 0.1))
+	elseif what == "hat" then
+		-- A scarecrow's straw hat held out in both hands, crown up, tipped toward you.
+		local at = CFrame.new(0, 0.1, 0.35) * CFrame.Angles(0.25, 0, 0)
+		add(part(m, Vector3.new(0.16, 2.9, 2.9), "#d9b45f", Enum.PartType.Cylinder, Enum.Material.Fabric), at * UP)
+		add(part(m, Vector3.new(0.9, 1.5, 1.5), "#d9b45f", Enum.PartType.Cylinder, Enum.Material.Fabric), at * CFrame.new(0, 0.5, 0) * UP)
+		add(part(m, Vector3.new(0.28, 1.56, 1.56), "#b23a2e", Enum.PartType.Cylinder, Enum.Material.Fabric), at * CFrame.new(0, 0.22, 0) * UP)
+		add(part(m, Vector3.new(0.08, 1.36, 1.36), "#b8913d", Enum.PartType.Cylinder, Enum.Material.Fabric), at * CFrame.new(0, 0.97, 0) * UP)
+	elseif what == "pitchfork" then
+		add(part(m, Vector3.new(0.18, 6.4, 0.18), "#8d6b44", nil, Enum.Material.Wood), CFrame.new(0, 1.0, 0.1))
+		add(part(m, Vector3.new(1.1, 0.14, 0.14), "#78909c", nil, Enum.Material.Metal), CFrame.new(0, 4.2, 0.1))
+		for k = -1, 1 do
+			add(part(m, Vector3.new(0.09, 1.3, 0.09), "#90a4ae", nil, Enum.Material.Metal), CFrame.new(k * 0.48, 4.85, 0.1))
+		end
+	elseif what == "camera" then
+		-- A camera held up in both hands, lens toward you.
+		add(part(m, Vector3.new(1.3, 0.85, 0.6), "#1d1d1f"), CFrame.new(0, 0.3, 0.35))
+		add(part(m, Vector3.new(0.6, 0.55, 0.55), "#121212", Enum.PartType.Cylinder), CFrame.new(0, 0.28, 0.8) * CFrame.Angles(0, HALF_PI, 0))
+		add(part(m, Vector3.new(0.05, 0.4, 0.4), "#3a6a8a", Enum.PartType.Cylinder, Enum.Material.Glass), CFrame.new(0, 0.28, 1.11) * CFrame.Angles(0, HALF_PI, 0))
+		add(part(m, Vector3.new(0.4, 0.25, 0.35), "#2b2b2b"), CFrame.new(-0.3, 0.84, 0.35))
+	elseif what == "clipboard" then
+		add(part(m, Vector3.new(1.2, 1.6, 0.08), "#8d6b44", nil, Enum.Material.Wood), CFrame.new(0, 0.5, 0.15) * CFrame.Angles(-0.6, 0, 0))
+		add(part(m, Vector3.new(1.0, 1.3, 0.04), "#fafafa"), CFrame.new(0, 0.48, 0.2) * CFrame.Angles(-0.6, 0, 0))
+		add(part(m, Vector3.new(0.5, 0.15, 0.12), "#9e9e9e", nil, Enum.Material.Metal), CFrame.new(0, 1.14, -0.15) * CFrame.Angles(-0.6, 0, 0))
+	end
+end
+
+-- What they wear over the townsperson's clothes, fixed to a bone (figure units, as TownLife's).
+local function dress(f: Folk, look: any)
+	local m = f.model
+	local function on(p: BasePart, bone: number, x: number, y: number, z: number, turn: CFrame?)
+		p.Name = "Wear"
+		table.insert(f.extras, { part = p, bone = bone, off = CFrame.new(x * K, y * K, z * K) * (turn or CFrame.identity) })
+	end
+	local hat, hc = look.hat, look.hatColour or "#5d4a3a"
+	if hat == "sun" or hat == "straw" then
+		on(part(m, Vector3.new(0.012, 0.34, 0.34) * K, hc, Enum.PartType.Cylinder, Enum.Material.Fabric), HEAD, 0, 0.068, -0.01, UP)
+		on(part(m, Vector3.new(0.085, 0.17, 0.17) * K, hc, Enum.PartType.Cylinder, Enum.Material.Fabric), HEAD, 0, 0.11, -0.015, UP)
+		on(part(m, Vector3.new(0.022, 0.176, 0.176) * K, "#c0392b", Enum.PartType.Cylinder, Enum.Material.Fabric), HEAD, 0, 0.085, -0.015, UP)
+	elseif hat == "flat" then
+		on(egg(m, Vector3.new(0.185, 0.07, 0.19) * K, hc, Enum.Material.Fabric), HEAD, 0, 0.06, -0.005)
+		on(part(m, Vector3.new(0.13, 0.012, 0.06) * K, hc, nil, Enum.Material.Fabric), HEAD, 0, 0.052, 0.088, CFrame.Angles(0.15, 0, 0))
+	elseif hat == "beret" then
+		on(egg(m, Vector3.new(0.21, 0.055, 0.2) * K, hc, Enum.Material.Fabric), HEAD, 0.015, 0.075, -0.01, CFrame.Angles(0, 0, -0.18))
+		on(part(m, Vector3.new(0.01, 0.02, 0.01) * K, hc), HEAD, 0.02, 0.105, -0.01)
+	elseif hat == "top" then
+		on(part(m, Vector3.new(0.012, 0.25, 0.25) * K, hc, Enum.PartType.Cylinder), HEAD, 0, 0.07, -0.01, UP)
+		on(part(m, Vector3.new(0.16, 0.15, 0.15) * K, hc, Enum.PartType.Cylinder), HEAD, 0, 0.15, -0.01, UP)
+		on(part(m, Vector3.new(0.03, 0.155, 0.155) * K, "#8a1c1c", Enum.PartType.Cylinder), HEAD, 0, 0.095, -0.01, UP)
+	end
+	if look.glasses then
+		for _, s in { -1, 1 } do
+			on(part(m, Vector3.new(0.006, 0.034, 0.034) * K, "#263238", Enum.PartType.Cylinder), HEAD, s * 0.03, 0.012, 0.079, CFrame.Angles(0, HALF_PI, 0))
+		end
+		on(part(m, Vector3.new(0.03, 0.006, 0.006) * K, "#263238"), HEAD, 0, 0.016, 0.081)
+	end
+	if look.beard then
+		on(egg(m, Vector3.new(0.12, 0.085, 0.06) * K, look.beard, Enum.Material.Fabric), HEAD, 0, -0.045, 0.058)
+		on(part(m, Vector3.new(0.06, 0.012, 0.012) * K, look.beard, nil, Enum.Material.Fabric), HEAD, 0, -0.018, 0.08)
+	end
+	if look.apron then
+		on(part(m, Vector3.new(0.15, 0.24, 0.012) * K, look.apron, nil, Enum.Material.Fabric), TORSO, 0, 0.1, 0.09)
+		on(part(m, Vector3.new(0.1, 0.07, 0.012) * K, look.apron, nil, Enum.Material.Fabric), TORSO, 0, 0.25, 0.088)
+		on(part(m, Vector3.new(0.06, 0.04, 0.008) * K, "#ffffff", nil, Enum.Material.Fabric), TORSO, 0.03, 0.08, 0.097)
+		on(part(m, Vector3.new(0.18, 0.012, 0.012) * K, look.apron, nil, Enum.Material.Fabric), TORSO, 0, 0.2, 0.0, CFrame.Angles(0, 0, 0))
+	end
+	if look.sash then
+		on(part(m, Vector3.new(0.035, 0.34, 0.012) * K, look.sash, nil, Enum.Material.Fabric), TORSO, 0, 0.17, 0.091, CFrame.Angles(0, 0, 0.62))
+		on(part(m, Vector3.new(0.035, 0.34, 0.012) * K, look.sash, nil, Enum.Material.Fabric), TORSO, 0, 0.17, -0.091, CFrame.Angles(0, 0, -0.62))
+		on(part(m, Vector3.new(0.008, 0.04, 0.04) * K, "#f5d76e", Enum.PartType.Cylinder, Enum.Material.Metal), TORSO, -0.04, 0.24, 0.096, CFrame.Angles(0, HALF_PI, 0))
+	end
+	if look.bag then
+		on(part(m, Vector3.new(0.022, 0.36, 0.01) * K, look.bag, nil, Enum.Material.Leather), TORSO, 0, 0.17, 0.09, CFrame.Angles(0, 0, -0.6))
+		on(part(m, Vector3.new(0.022, 0.36, 0.01) * K, look.bag, nil, Enum.Material.Leather), TORSO, 0, 0.17, -0.09, CFrame.Angles(0, 0, 0.6))
+		on(part(m, Vector3.new(0.05, 0.1, 0.13) * K, look.bag, nil, Enum.Material.Leather), TORSO, -0.115, 0.06, 0)
+		on(part(m, Vector3.new(0.052, 0.04, 0.132) * K, "#3e2a1f", nil, Enum.Material.Leather), TORSO, -0.115, 0.1, 0)
+	end
+end
+
+-- A quest person: `look` (shared/SideQuests.LOOKS), standing at base (feet, facing its -Z...
+-- TownLife's figures face +z), in parent.
+function QuestFolk.build(id: string, look: any, base: CFrame, parent: Instance): Folk
+	local p = TownLife.person(`quest:{id}`, "", { 0, 0 })
+	p.type = "walker"
+	p.colors.skin = look.skin or p.colors.skin
+	p.colors.shirt = look.shirt or p.colors.shirt
+	p.colors.pants = look.pants or p.colors.pants
+	p.colors.hair = look.hairColour or p.colors.hair
+	p.look.top = look.top or "tee"
+	p.look.shorts = false
+	p.look.coat = look.coat or p.look.coat
+	p.look.hair = look.hair or "short"
+	if look.hat == "beanie" then
+		p.look.hair = "beanie"
+		p.colors.hair = look.hatColour or "#c62828"
+	elseif look.hair == "cap" then
+		p.look.hat = look.hatColour or p.look.hat
+	end
+	if look.hat == "sun" or look.hat == "straw" or look.hat == "flat" or look.hat == "beret" or look.hat == "top" then
+		-- (Short hair under a hat, so none pokes through its crown.)
+		if p.look.hair == "curly" or p.look.hair == "bun" then
+			p.look.hair = "short"
+		end
+	end
+	local m = Instance.new("Model")
+	m.Name = id
+	m.Parent = parent
+	local fig = TownLife.figure(p, m)
+	if fig.leash then
+		fig.leash:Destroy()
+	end
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CanCollide = false
+			d.CanTouch = false
+			d.CanQuery = false
+		end
+	end
+	local head = part(m, Vector3.new(1, 1, 1), "#ffffff")
+	head.Name = "QuestHead"
+	head.Transparency = 1
+	head.CFrame = base * CFrame.new(0, 5.2, 0)
+	local f: Folk = { model = m, fig = fig, base = base, extras = {}, held = {}, hold = nil, head = head, look = look, seed = #id * 7 + string.byte(id, 1) }
+	dress(f, look)
+	return f
+end
+
+-- Puts in their hands what they hold now (nil: nothing).
+function QuestFolk.setHold(f: Folk, what: string?)
+	if f.hold == what then
+		return
+	end
+	for _, h in f.held do
+		h.part:Destroy()
+	end
+	f.held = {}
+	f.hold = what
+	if what then
+		holdThing(f, what)
+	end
+end
+
+local function arm(roll: number, pitch: number): CFrame
+	return CFrame.Angles(pitch, 0, 0) * CFrame.Angles(0, 0, roll)
+end
+
+-- Poses them at time t: `eye` where the player is (they look toward them within ~30 studs), wave:
+-- whether they've something for the player (they wave when the player's within ~60 studs).
+function QuestFolk.update(f: Folk, t: number, eye: Vector3?)
+	local ph = t + f.seed
+	local breathe = math.sin(ph * 1.7) * 0.004
+	local look, nod = math.sin(ph * 0.35) * 0.25, 0
+	local d = math.huge
+	if eye then
+		local rel = f.base:PointToObjectSpace(eye)
+		d = Vector2.new(rel.X, rel.Z).Magnitude
+		if d < 34 then
+			-- (Their front is +z: TownLife's figures face it.)
+			look = math.clamp(math.atan2(rel.X, rel.Z), -1, 1)
+			nod = math.clamp(-math.atan2(rel.Y - 5, math.max(d, 1)) * 0.6, -0.4, 0.3)
+		end
+	end
+	local hold = f.hold
+	local two = hold == "pie" or hold == "parcel" or hold == "camera" or hold == "hat"
+	-- The arms: holding (one hand or two), and the free one waving when you're near and they've
+	-- work for you (look.pose "wave"), else hanging easy, swaying a little.
+	local sway = math.sin(ph * 1.7) * 0.03
+	local left, right = arm(-0.08 - sway, 0.05), arm(0.08 + sway, 0.05)
+	if two then
+		local c = if hold == "camera" then 0.42 else 0.3
+		local pitch = if hold == "camera" then -1.35 else -1.15
+		left, right = arm(c, pitch), arm(-c, pitch)
+	elseif hold == "pail" then
+		right = arm(0.22, 0.05)
+	elseif hold == "clipboard" then
+		right = arm(-0.15, -1.0)
+	elseif hold == "pitchfork" then
+		right = arm(-0.05, -0.55)
+	end
+	if f.look.pose == "wave" and (f :: any).waving and d < 60 and not two then
+		local w = math.sin(ph * 6) * 0.3
+		left = arm(-2.45 - w, -0.25)
+	elseif f.look.pose == "wave" and (f :: any).waving and d < 60 and two then
+		nod = -0.12 + math.sin(ph * 4) * 0.05
+	end
+	local pose = {
+		hip = LEG + breathe,
+		lean = 0,
+		twist = math.sin(ph * 0.5) * 0.03,
+		nod = nod,
+		look = look,
+		legs = { { 0, 0 }, { 0, 0 } },
+		arms = { left, right },
+	}
+	local list, cfs = {}, {}
+	local bones = TownLife.pose(f.fig, f.base, pose, nil, list, cfs)
+	for _, e in f.extras do
+		table.insert(list, e.part)
+		table.insert(cfs, bones[e.bone] * e.off)
+	end
+	if #f.held > 0 then
+		local function hand(b: CFrame): Vector3
+			return (b * CFrame.new(0, -0.205 * K, 0.004 * K)).Position
+		end
+		local at: Vector3
+		if two then
+			at = (hand(bones[ARM_L]) + hand(bones[ARM_R])) / 2
+		else
+			at = hand(bones[ARM_R])
+		end
+		local frame = CFrame.new(at) * f.base.Rotation
+		for _, h in f.held do
+			table.insert(list, h.part)
+			table.insert(cfs, frame * h.off)
+		end
+	end
+	workspace:BulkMoveTo(list, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+	f.head.CFrame = bones[HEAD] * CFrame.new(0, 0.1 * K, 0)
+	local _ = HIPS
+end
+
+return QuestFolk

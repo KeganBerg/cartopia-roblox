@@ -6,8 +6,8 @@
 -- Remote Cartopia.GetIn (RemoteFunction): ("enter", { uid, model, color, cf }) -> ok or why not;
 -- ("exit") -> ok, where the car was left (CFrame, nose along +Z), and the uid it was got in by;
 -- ("spawn", { uid, spots }) -> ok or why not (and seconds to wait): one of the player's own cars
--- brought to them on foot (shared/CarCall), at the first of the spots (nearest road first) with
--- room for it, the player sat in it. Already in a car, the new one takes its place.
+-- brought to them (shared/CarCall), at the first of the spots (nearest road first) with room for
+-- it, the player sat in it. Already in a car, the new one takes its place. Not mid-race.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -256,6 +256,10 @@ function GetIn.spawn(player: Player, towns: any, spec: any): (boolean, string?, 
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not (character and humanoid and root) or humanoid.Health <= 0 then
 		return false, "no avatar", nil
+	end
+	-- (Not mid-race: a car swapped in would leave the race car behind.)
+	if GetIn.racing(player) then
+		return false, "racing", nil
 	end
 	local now = os.clock()
 	local left = CarCall.wait(called[player], now)

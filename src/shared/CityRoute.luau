@@ -142,7 +142,8 @@ function CityRoute.places(): { Place }
 		local c = CIVIC[b.id]
 		if c then
 			local f = FACE[b.face]
-			local reach = math.max(b.w, b.d) / 2 + 30
+			-- (Its front, then out across its forecourt to the street.)
+			local reach = b.front + 20
 			add(b.id, c[1], c[2], "civic", b.x, b.z, b.u + f[1] * reach, b.v + f[2] * reach)
 		end
 	end

@@ -498,6 +498,24 @@ function Catacombs.start()
 			local s = Cata.SILAS
 			local head = anchor(m, "SilasHead", s.x, s.y + 4.4, s.z)
 			silasMark = giverSigns(m, head, "Old Silas")
+			-- Talking to him (Kegan, 2026-12-18: "Can't talk to him..."): E says his piece again
+			-- whatever the quest's step. (Walking up to him is still what starts it: the server's
+			-- SideQuests.move, which shows the same words.)
+			local talk = prompt(head, "Talk", "Old Silas", 10)
+			talk.Triggered:Connect(function()
+				local st = progress("cata1")
+				local q = Quests.byId.cata1
+				local text = if st >= Quests.DONE
+					then "You came back up... Elias would have liked you. Keep that Bone Key close."
+					elseif st >= 2 then "So the chest opened. Follow the map's X to the sewer maze's far corner, and mind the bones."
+					else (q and q.giver and q.giver.say or "")
+				local okSq, SideQuests = pcall(require, script.Parent.SideQuests)
+				if okSq and SideQuests.say then
+					SideQuests.say("cata1", text)
+				else
+					toast(text)
+				end
+			end)
 			-- The chest: E when you're there without the key says so (with it, the quest opens it).
 			local c = Cata.CHEST
 			local chestAt = anchor(m, "Chest", c.x, c.y + 2, c.z)

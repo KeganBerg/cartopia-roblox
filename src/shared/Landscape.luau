@@ -903,6 +903,10 @@ function Landscape.sample(x: number, z: number): Sample
 			h = lerp(camp.y, h, smooth(0, CAMP_EASE, cd))
 		end
 	end
+	-- The quarry's cut: benches stepping back up into the cliff (Landscape.quarryCut).
+	if camp and camp.kind == "quarry" then
+		h = Landscape.quarryCut(camp, x, z, h)
+	end
 	return { h = h, road = d, lake = lakeQ(x, z), yard = yd }
 end
 
@@ -981,6 +985,43 @@ do
 			camp.post.y = Landscape.sample(camp.post.x, camp.post.z).h
 		end
 	end
+end
+
+-- The Old Granite Quarry's cut into the cliff behind its camp (Kegan, 2026-12-18: the quarry
+-- must read as a real quarry, in the cliff's own rock): in the camp's frame (u along the cliff, v
+-- in toward it), bench k runs from v = QUARRY_FRONT + k * QUARRY_STEP back, its floor QUARRY_RISE
+-- higher than the one before and narrower by 3 a side; the bottom bench is built up to its height
+-- in front of the cliff's foot (the mine's mouth goes into its face: a slot down to the pad, roofed
+-- by FarmProps.quarry's rock), the rest cut down into the cliff wherever it stands higher. Its
+-- sides ease back into the cliff over QUARRY_EDGE.
+Landscape.QUARRY_FRONT, Landscape.QUARRY_STEP, Landscape.QUARRY_RISE, Landscape.QUARRY_HALF = 57, 12, 24, 48
+Landscape.QUARRY_MOUTH = 6.4 -- the mine's slot's half width (its timber frame's outer edge)
+local QUARRY_EDGE = 10
+function Landscape.quarryCut(camp: Camp, x: number, z: number, h: number): number
+	local dx, dz = x - camp.x, z - camp.z
+	local u = dx * camp.ax + dz * camp.az
+	local v = dx * camp.ox + dz * camp.oz
+	if v < Landscape.QUARRY_FRONT then
+		return h
+	end
+	local k = math.floor((v - Landscape.QUARRY_FRONT) / Landscape.QUARRY_STEP)
+	local half = Landscape.QUARRY_HALF - 3 * k
+	if half <= 6 then
+		return h
+	end
+	local out = math.abs(u) - half
+	if out >= QUARRY_EDGE then
+		return h
+	end
+	local floor = camp.y + Landscape.QUARRY_RISE * (k + 1)
+	local want: number
+	if k == 0 then
+		-- The bottom bench, the mine's slot through its face.
+		want = if math.abs(u) < Landscape.QUARRY_MOUTH and v < Landscape.QUARRY_FRONT + 7 then camp.y else floor
+	else
+		want = math.min(h, floor)
+	end
+	return if out <= 0 then want else lerp(want, h, smooth(0, QUARRY_EDGE, out))
 end
 
 -- How far (x, z) is from the middle of a camp's track (huge far from all).

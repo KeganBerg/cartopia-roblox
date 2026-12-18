@@ -889,7 +889,7 @@ local function stationAt(id: string): Vector3?
 		local out = {}
 		for _, b in CityServices.buildings() do
 			local fx, fz = math.sin(b.yaw), math.cos(b.yaw)
-			out[b.id] = Vector3.new(b.x + fx * (b.d / 2 + 12), Metro.Y, b.z + fz * (b.d / 2 + 12))
+			out[b.id] = Vector3.new(b.x + fx * (b.front + 12), Metro.Y, b.z + fz * (b.front + 12))
 		end
 		stations = out
 	end

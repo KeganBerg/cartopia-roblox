@@ -55,6 +55,8 @@ function CarCall.why(reason: string?, left: number?): string
 		return "Move to an open road"
 	elseif reason == "not your car" then
 		return "That car isn't yours"
+	elseif reason == "racing" then
+		return "Finish the race first"
 	end
 	return "Can't bring your car here"
 end

@@ -358,6 +358,23 @@ end
 -- post office and the bus depot), by "<u line>,<j>": the block from that u street line, j-th from
 -- the city's front. No towers on them: their ground is left for those buildings.
 Metro.CIVIC = { ["-380,1"] = true, ["-380,2"] = true, ["-380,3"] = true }
+-- Driveways across a block's sidewalk kept clear (no lamp, tree, meter or parking bay in them): a
+-- block's { side (1 -v, 2 +v, 3 -u, 4 +u), from, to (along the side, from the block's middle) }.
+-- The fire station's two bays (shared/CityServices; tests/cityservices.luau checks they match).
+Metro.DRIVES = { ["-380,3"] = { { 4, -110, -46 } } } :: { [string]: { { number } } }
+local function inDrive(i: number, j: number, side: number, a: number, b: number): boolean
+	local list = Metro.DRIVES[`{Metro.U_LINES[i]},{j}`]
+	if not list then
+		return false
+	end
+	for _, d in list do
+		if d[1] == side and b > d[2] and a < d[3] then
+			return true
+		end
+	end
+	return false
+end
+Metro.inDrive = inDrive
 -- Landmark blocks: a big building of their own, drawn by its own module (no towers, lots or
 -- parks; the sidewalks and streets round them stay). "-380,5": Meridian Arena (shared/Arena,
 -- client/Arena), across Meridian Ave from the Raceway.
@@ -1374,7 +1391,7 @@ local function bays(b: Block): { Bay }
 				table.insert(spaces, slot(k))
 			end
 			local a, z = spaces[1] - Metro.BAY_SPACE / 2, spaces[#spaces] + Metro.BAY_SPACE / 2
-			local blocked = false
+			local blocked = inDrive(b.i, b.j, side, a, z)
 			for _, e in entries do
 				if e > a - 22 and e < z + 22 then
 					blocked = true
@@ -1740,6 +1757,11 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?, season: st
 			end
 			-- Clear round the race's start and finish arches' posts (server/TrialGates).
 			if wide and (math.abs(b.u + u - RACE.from) < 11 or math.abs(b.u + u - RACE.to) < 11) then
+				s += 28
+				continue
+			end
+			-- Nothing across a driveway (Metro.DRIVES).
+			if inDrive(b.i, b.j, side, s - 4, s + 4) then
 				s += 28
 				continue
 			end
@@ -2563,6 +2585,20 @@ function Metro.inside(x: number, z: number, margin: number?): boolean
 		return true
 	end
 	return math.abs(u) <= Metro.HIGHWAY_HALF + m and v >= Metro.HIGHWAY_FROM - m and v < Metro.V0
+end
+
+-- Every block, for the Warp menu's map picture (tools/worldmap): { i, j, u, v, park, arena,
+-- district, lots = { { u, v, w (along u), d (along v), h, hex } } }.
+function Metro.mapBlocks(): { { [string]: any } }
+	local out = {}
+	for _, b in blocks() do
+		local lots = {}
+		for _, l in b.lots do
+			table.insert(lots, { u = l.u, v = l.v, w = l.w, d = l.d, h = l.h, hex = l.hex })
+		end
+		table.insert(out, { i = b.i, j = b.j, u = b.u, v = b.v, park = b.park, arena = b.arena, district = b.district, lots = lots })
+	end
+	return out
 end
 
 -- The park blocks (the square among them), for the people walking the city (shared/CityStreets):

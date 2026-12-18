@@ -219,21 +219,21 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 			label.TextScaled = true
 			label.TextColor3 = if p.tc then Color3.fromHex(p.tc) else Color3.new(1, 1, 1)
 			label.FontFace = font
-			if p.ts ~= "none" then
+			local outline = if p.ts == "none" then 0 else SignText.outline(p.h * 20, if p.ts then 2 else 6)
+			if outline > 0 then
 				local stroke = Instance.new("UIStroke")
-				stroke.Thickness = if p.ts then 2 else 6
+				stroke.Thickness = outline
 				stroke.Color = Color3.fromHex(p.ts or "#0d1b2a")
 				stroke.Parent = label
 			end
-			if p.pad then
-				local pad = Instance.new("UIPadding")
-				local py = math.floor(p.h * 20 * p.pad)
-				pad.PaddingTop = UDim.new(0, py)
-				pad.PaddingBottom = UDim.new(0, py)
-				pad.PaddingLeft = UDim.new(0, py)
-				pad.PaddingRight = UDim.new(0, py)
-				pad.Parent = label
-			end
+			-- A clear margin round the words (and their outline) on every sign (shared/SignText).
+			local px, py = SignText.inset(p.w * 20, p.h * 20, p.pad, outline)
+			local pad = Instance.new("UIPadding")
+			pad.PaddingTop = UDim.new(0, py)
+			pad.PaddingBottom = UDim.new(0, py)
+			pad.PaddingLeft = UDim.new(0, px)
+			pad.PaddingRight = UDim.new(0, px)
+			pad.Parent = label
 			label.RichText = p.rich == true
 			label.Parent = gui
 			if p.ticker then
@@ -761,5 +761,8 @@ function Farmland.start()
 		end)
 	end)
 end
+
+-- One FarmProps-style piece as a part in a frame (client/SideQuests draws the quests' things with it).
+Farmland.make = make
 
 return Farmland

@@ -116,11 +116,8 @@ local function desk(kit: any, a: number, b: number, s: number, k: number)
 	for _, e in { -1, 1 } do
 		kit:box("DeskLeg", a + e * 2.1, 0, b, 0.3, 2.5, 2.8, "#78909c", "Metal")
 	end
-	-- (On a stand: a foot on the desk and a neck up to the screen.)
-	kit:box("MonitorFoot", a, 2.75, b - s * 0.75, 1, 0.08, 0.7, "#212121", "Metal")
-	kit:box("MonitorNeck", a, 2.75, b - s * 0.75, 0.25, 0.9, 0.15, "#212121", "Metal")
-	kit:box("Monitor", a, 2.75, b - s * 0.9, 2.4, 1.6, 0.15, "#212121", "Metal").y += 0.6
-	kit:box("Screen", a, 2.95, b - s * 0.98, 2.2, 1.3, 0.05, if kit:r(k) < 0.5 then "#4fc3f7" else "#80cbc4", "Neon").y += 0.6
+	-- (Its monitor at the back of the desk, the screen turned to the sitter.)
+	M.monitor(kit, a, 2.75, b - s * 0.75, s, 0, 2.4, 1.6, if kit:r(k) < 0.5 then "#4fc3f7" else "#80cbc4", 0.5)
 	kit:box("Keyboard", a, 2.75, b + s * 0.3, 1.8, 0.1, 0.6, "#424242")
 	kit:box("Mug", a + 1.5, 2.75, b + s * 0.2, 0.4, 0.5, 0.4, M.bright(kit, k + 3))
 	-- The chair, pulled up on the sitter's side.
@@ -181,11 +178,11 @@ end
 local MODULES: { [string]: { (kit: any, a: number, b: number, k: number) -> () } } = {}
 
 MODULES.offices = {
-	function(kit, a, b, k) -- a pod of four desks with a screen between
+	function(kit, a, b, k) -- a pod of four desks with a screen between, the monitors back to back on it
 		kit:box("Divider", a, 0, b, 10, 4, 0.3, "#b0bec5", "Fabric")
 		for _, e in { -1, 1 } do
-			desk(kit, a + e * 2.6, b - 2, 1, k + e)
-			desk(kit, a + e * 2.6, b + 2, -1, k + e + 4)
+			desk(kit, a + e * 2.6, b - 2, -1, k + e)
+			desk(kit, a + e * 2.6, b + 2, 1, k + e + 4)
 		end
 		M.plant(kit, a + 7, b - 6, 1)
 	end,
@@ -489,7 +486,8 @@ function Floors.room(f: Floor): { Piece }
 	end
 	-- The lift core in the middle, its two lifts' doors facing +b, the call panel between them.
 	-- (One lift in a narrow tower, two in a wide one.)
-	local coreH = if roof then 10 else H
+	-- (On the roof, tall enough for the floor sign under its cap.)
+	local coreH = if roof then 11 else H
 	local two = W >= 70
 	local coreW = if two then 16 else 10
 	kit:box("Core", 0, 0, 0, coreW, coreH, 8, info.wall, nil, true)
