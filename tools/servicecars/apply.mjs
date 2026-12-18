@@ -29,7 +29,8 @@ export function apply(web) {
   const dir = join(src, 'scene/serviceCars')
   mkdirSync(dir, { recursive: true })
   for (const f of readdirSync(join(HERE, 'geo'))) copyFileSync(join(HERE, 'geo', f), join(dir, f))
-  const list = SERVICE_CARS.map(({ id, body, paint, stripe }) => ({ id, body, paint, stripe }))
+  // (shape: where the four wheels stand, for the exporter's list of each one's wheel pieces.)
+  const list = SERVICE_CARS.map(({ id, body, paint, stripe, shape }) => ({ id, body, paint, stripe, shape: { len: shape.len, wid: shape.wid, wheel: shape.wheel } }))
   write('scene/serviceCars/index.ts', [
     MARK,
     "import type { Kit } from '../CarModel'",
@@ -38,7 +39,7 @@ export function apply(web) {
     'export const SERVICE_CARS: Record<string, (k: Kit, fit: ExoticFit, h: ExoticHelpers) => void> = {',
     ...SERVICE_CARS.map((c) => `  ${c.body}: ${c.geo},`),
     '}',
-    `export const SERVICE_LIST: { id: string; body: string; paint: string; stripe: string }[] = ${JSON.stringify(list)}`,
+    `export const SERVICE_LIST: { id: string; body: string; paint: string; stripe: string; shape: { len: number; wid: number; wheel: number } }[] = ${JSON.stringify(list)}`,
     '',
   ].join('\n'))
 

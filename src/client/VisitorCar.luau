@@ -17,6 +17,7 @@ local Game = Shared:WaitForChild("Game")
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local Builder = require(Shared.Models:WaitForChild("Builder")) :: any
 local Paint = require(Shared.Models:WaitForChild("Paint")) :: any
+local CarDetail = require(script.Parent:WaitForChild("CarDetail")) :: any
 local store = require(Game.store) :: any
 local Remote = require(script.Parent.Remote)
 local Town = require(script.Parent.Town)
@@ -47,6 +48,8 @@ local LOOKS = {
 
 local traffic = TownLife._traffic
 local models: { [string]: Model } = {}
+-- Each car's pieces, for rolling its wheels as it drives (client/CarDetail).
+local details: { [string]: any } = {}
 local sizes: { [string]: { number } } = {}
 local shownId: string? = nil
 local folder: Folder? = nil
@@ -78,6 +81,7 @@ local function build(c: any): Model?
 	Paint.apply(m, Paint.jobOf(c), stripes)
 	m.Name = c.uid
 	m:SetAttribute("Visitor", true)
+	m:SetAttribute("Model", c.model)
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true
@@ -121,7 +125,10 @@ local function updateCars()
 		local size = (Catalog.TOWN_SIZE or {})[c.model] or { 0.8, 0.45, 0.8 }
 		sizes[c.uid] = size
 		if not models[c.uid] then
-			models[c.uid] = build(c) :: any
+			local m = build(c)
+			models[c.uid] = m :: any
+			-- (Measured as built, before the step scales it to the town.)
+			details[c.uid] = if m then CarDetail.track(m) else nil
 		end
 		table.insert(specs, { uid = c.uid, len = size[1], wid = size[2], cruise = CRUISE[visitor.kind] or 1.4, stalled = false })
 	end
@@ -275,6 +282,7 @@ function VisitorCar.step(dt: number)
 				m:Destroy()
 				models[uid] = nil
 				sizes[uid] = nil
+				details[uid] = nil
 			end
 			continue
 		end
@@ -282,7 +290,17 @@ function VisitorCar.step(dt: number)
 		if math.abs(m:GetScale() - k) > 0.001 then
 			m:ScaleTo(k)
 		end
-		m:PivotTo(CFrame.new((origin :: Vector3) + Vector3.new(a.x * S, 0.02 * S, a.z * S)) * CFrame.Angles(0, a.yaw, 0))
+		local at = CFrame.new((origin :: Vector3) + Vector3.new(a.x * S, 0.02 * S, a.z * S)) * CFrame.Angles(0, a.yaw, 0)
+		m:PivotTo(at)
+		-- Its wheels roll with how far it moved and the front pair steer, like the town's own cars.
+		local d = details[uid]
+		if d then
+			local cam = workspace.CurrentCamera
+			if cam then
+				CarDetail.lod(d, (at.Position - cam.CFrame.Position).Magnitude)
+			end
+			CarDetail.wheels(d, at, math.min(dt, 0.1))
+		end
 	end
 	updateBadge(now())
 end
