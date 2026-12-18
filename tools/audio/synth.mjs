@@ -629,6 +629,50 @@ S['hub-crowd-loop'] = () => {
   return out
 }
 
+// The Catacombs' Inferno Gate: a cavern over a lake of lava. A deep, slow rumble under
+// everything, the lava's thick bubbles rising and popping now and then, and a soft crackle of
+// cooling crust, all well down and warm (Kegan, 2026-12-14: soft, background, no harsh highs,
+// nothing clicky). Seamless: built a bit long and cross-faded end into start, like the crowd.
+S['inferno-loop'] = () => {
+  const L = 24, X = 3
+  const b = buf(L + X)
+  // The rumble: brown noise kept low, breathing slowly.
+  for (const pan of [-0.35, 0.35]) {
+    const ph = rand() * TAU
+    const r = filter(filter(noise(L + X, (t) => 0.75 + 0.25 * Math.sin(TAU * 0.07 * t + ph), 'brown'), 110, 'lp'), 30, 'hp')
+    mix(b, r, 0, 1.2, pan)
+  }
+  // The roar of the heat: a little pink noise round 250 Hz, swelling and easing.
+  mix(b, filter(noise(L + X, (t) => 0.5 + 0.5 * Math.sin(TAU * 0.045 * t), 'pink'), 260, 'bp', 0.8), 0, 0.22, 0)
+  // Lava bubbles: a low, rounded blub rising in pitch, each eased in and out (no clicks).
+  for (let i = 0; i < 11; i++) {
+    const sec = rr(0.22, 0.4)
+    const f0 = rr(55, 80)
+    const blub = filter(tone(sec, (t) => f0 * (1 + 1.2 * (t / sec) ** 2), swell(sec * 0.25, sec * 0.25, sec * 0.5)), 420, 'lp')
+    mix(b, blub, rr(0.5, L + X - 1), rr(0.18, 0.3), rr(-0.7, 0.7))
+  }
+  // Cooling crust: sparse, soft ticks of band-limited noise, rounded off and kept quiet.
+  for (let i = 0; i < 60; i++) {
+    const tick = filter(filter(noise(0.05, swell(0.004, 0, 0.04), 'pink'), rr(900, 1800), 'bp', 1.2), 2400, 'lp')
+    mix(b, tick, rr(0, L + X - 0.1), rr(0.025, 0.06), rr(-0.9, 0.9))
+  }
+  const w = reverb(b, 0.4, 1.8, 0.7)
+  const out = [new Float32Array(L * SR), new Float32Array(L * SR)]
+  const XN = X * SR
+  // (out runs on from its last sample, w[L], into its first, which is w[L] fading into w[0].)
+  for (let ch = 0; ch < 2; ch++) {
+    for (let i = 0; i < L * SR; i++) out[ch][i] = w[ch][i]
+    for (let i = 0; i < XN; i++) {
+      const k = i / XN
+      out[ch][i] = w[ch][i + L * SR] * (1 - k) + w[ch][i] * k
+    }
+  }
+  let m = 1e-9
+  for (const ch of out) for (const v of ch) m = Math.max(m, Math.abs(v))
+  for (const ch of out) for (let i = 0; i < ch.length; i++) ch[i] = (ch[i] / m) * 0.1
+  return out
+}
+
 // ── Write ────────────────────────────────────────────────────────────────────────────────────
 function write(b, file) {
   const n = b[0].length

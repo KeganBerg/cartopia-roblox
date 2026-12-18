@@ -42,11 +42,18 @@ local rng = Random.new()
 
 -- Registers a place under or inside the world: at(p) says how far you're in it (0..1) at p; its
 -- bed (a key of PlaceSounds.BEDS) and calls (keys of PlaceSounds.CALLS) play while you are, and
--- the outdoor sounds fade by the same share. Presets: "sewer", "iceCave".
+-- the outdoor sounds fade by the same share. Presets: "sewer", "iceCave", and the Catacombs'
+-- "catacombs", "crypts", "dungeons", "inferno".
 --   PlaceSounds.place("sewer", function(p) return if inSewer(p) then 1 else 0 end)
 local PRESETS = {
 	sewer = { bed = "sewer", music = "sewerMusic", calls = { "drip", "rat" } },
 	iceCave = { bed = "iceCave", music = "iceCaveMusic", calls = { "ice", "drip" } },
+	-- The Catacombs' four levels, under the sewers (client/Catacombs; the Inferno's lava bed is its
+	-- own loop there).
+	catacombs = { bed = "catacombs", music = "sewerMusic", calls = { "drip" } },
+	crypts = { bed = "sewer", music = "sewerMusic", calls = { "drip" } },
+	dungeons = { bed = "catacombs", music = "sewerMusic", calls = { "drip", "rat" } },
+	inferno = { music = "sewerMusic", calls = {} },
 }
 function PlaceSounds.place(name: string, at: (Vector3) -> number, bed: string?, calls: { string }?)
 	local preset = (PRESETS :: any)[name]
@@ -483,7 +490,7 @@ function PlaceSounds.start()
 		for name, want in wantBed do
 			drive(name, want, dt)
 		end
-		for _, name in { "sewer", "iceCave" } do
+		for _, name in { "sewer", "iceCave", "catacombs" } do
 			if beds[name] and not wantBed[name] then
 				drive(name, 0, dt)
 			end
