@@ -21,33 +21,15 @@ local function resolve(id: number?)
 	Pictures.resolve(id, true)
 end
 
--- The pictures every player sees, looked up once when the server starts.
--- In the order they're needed: the screen as it looks now (the time of day worked out as the
--- loading screen does), then the other times of day.
+-- The pictures every player sees, looked up once when the server starts, ahead of the 3D shapes:
+-- the loading screen's street, its sharper tiles for big screens, the wordmark and shadow.
 function Splash.start()
-	local m = (DateTime.now().UnixTimestampMillis % 1200000) / 1200000
-	local d = math.abs(m + 0.05 * math.sin(2 * math.pi * m) - 0.5)
-	local x = math.clamp((0.3 - d) / 0.2, 0, 1)
-	local n = x * x * (3 - 2 * x)
-	local now = if n > 0.7 then "night" elseif n > 0.08 then "dusk" else "day"
-	-- Ahead of the 3D shapes: this time of day's screen, then the other times of day's.
+	resolve(Images.street)
 	resolve(Images.wordmark)
-	resolve(Images.vignette)
 	resolve(Images.shadow)
-	local tiles = Images.tiles or {}
-	for _, time in { now, "day", "dusk", "night" } do
-		for _, kind in { Images.town, Images.sun } do
-			resolve(kind[time].wide)
-			resolve(kind[time].tall)
-		end
-		-- Big screens' sharper tiles of them.
-		for _, name in { "town", "sun" } do
-			for _, shape in { "wide", "tall" } do
-				for _, t in tiles[`{name}-{time}-{shape}`] or {} do
-					resolve(t.id)
-				end
-			end
-		end
+	resolve(Images.vignette)
+	for _, t in (Images.tiles or {}).street or {} do
+		resolve(t.id)
 	end
 	-- The HUD's coin, gem and parts icons, on screen as soon as the town is.
 	resolve(IconImages.sheet)
