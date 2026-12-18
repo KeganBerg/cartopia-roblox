@@ -152,24 +152,53 @@ local function show(ctx: any, done: () -> ())
 	-- label: the coin says it. The number's box is sized for the final total, so nothing shifts
 	-- as it counts up.
 	local finalText = Ui.commas(coins)
-	-- Shrink the number (and coin with it) until the pair fits inside the tile with a margin.
-	local NUM, COIN, GAP = 64, 84, 12
-	local room = PW - 40
-	local numW = Ui.textWidth(finalText, NUM) + 10
-	if COIN + GAP + numW > room then
-		local k = room / (COIN + GAP + numW)
-		NUM, COIN, GAP = math.floor(NUM * k), math.floor(COIN * k), math.floor(GAP * k)
-		numW = Ui.textWidth(finalText, NUM) + 10
-	end
-	local groupW = COIN + GAP + numW
-	local gx = math.floor((PW - groupW) / 2)
+	-- Coin + number are one group, centred in the tile. The group is laid out from the number's
+	-- real drawn width (TextBounds of the final total in the real font, plus its outline), not
+	-- TextService's old-enum estimate, which reads Luckiest Guy narrower than it draws: the coin
+	-- ended up hard against the left edge and the number leaning right. If the pair is too wide
+	-- for the tile, the number and coin shrink together. Re-laid out when the font loads.
+	local STROKE = 3.5
+	local NUM0, COIN0, GAP0 = 64, 84, 12
+	local NUM, COIN, GAP = NUM0, COIN0, GAP0
+	local room = PW - 48
 	local top, bottom = 20, PH - 8 -- clear of the ribbon, and of the tile's bottom lip
 	local mid = math.floor((top + bottom) / 2)
-	local coinHolder = Ui.new("Frame", { Name = "CoinHolder", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(gx, mid), Size = UDim2.fromOffset(COIN, COIN), BackgroundTransparency = 1, ZIndex = 5, Parent = tf })
+	local gx = 0
+	local numW = Ui.textWidth(finalText, NUM) + STROKE * 2
+	local coinHolder = Ui.new("Frame", { Name = "CoinHolder", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(0, mid), Size = UDim2.fromOffset(COIN, COIN), BackgroundTransparency = 1, ZIndex = 5, Parent = tf })
 	local coin = Icons.picture("coin", coinHolder, COIN)
 	coin.ZIndex = 5
 	-- (The outlined number's shadow hangs 5 below: lift it by half that so the pair looks centred.)
-	local amount = Ui.text({ Name = "Amount", Text = if Juice.reduced() then finalText else "0", TextSize = NUM, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(gx + COIN + GAP, mid + 2), Size = UDim2.fromOffset(numW, NUM + 6), Stroke = 3.5, StrokeColor = BROWN, Shadow = 5, ShadowColor = BROWN, ZIndex = 6, Parent = tf })
+	local amount = Ui.text({ Name = "Amount", Text = if Juice.reduced() then finalText else "0", TextSize = NUM, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(0, mid + 2), Size = UDim2.fromOffset(numW, NUM + 6), Stroke = STROKE, StrokeColor = BROWN, Shadow = 5, ShadowColor = BROWN, ZIndex = 6, Parent = tf })
+	-- An invisible copy of the final total, to read its real width (the shown one counts up).
+	local measure = Ui.text({ Name = "Measure", Text = finalText, TextSize = NUM0, TextTransparency = 1, Size = UDim2.fromOffset(10000, NUM0 + 6), Position = UDim2.fromOffset(0, 0), ZIndex = 1, Parent = tf })
+	local function layout()
+		-- (pcall: the preview emulator has no TextBounds.)
+		local ok, bounds = pcall(function()
+			return measure.TextBounds
+		end)
+		local w0 = if ok and bounds then bounds.X else 0
+		if w0 <= 0 then
+			w0 = Ui.textWidth(finalText, NUM0)
+		end
+		local full = COIN0 + GAP0 + w0 + STROKE * 2
+		local k = math.min(1, room / full)
+		NUM, COIN, GAP = math.floor(NUM0 * k), math.floor(COIN0 * k), math.floor(GAP0 * k)
+		numW = math.ceil(w0 * k + STROKE * 2)
+		gx = math.floor((PW - (COIN + GAP + numW)) / 2)
+		coinHolder.Size = UDim2.fromOffset(COIN, COIN)
+		coin.Size = UDim2.fromOffset(COIN, COIN)
+		amount.TextSize = NUM
+		local face = amount:FindFirstChild("Face") :: TextLabel?
+		if face then
+			face.TextSize = NUM -- (Roblox copies it too; the preview emulator fires no change signals)
+		end
+		amount.Size = UDim2.fromOffset(numW, NUM + 6)
+		amount.Position = UDim2.fromOffset(gx + COIN + GAP + STROKE, mid + 2)
+		coinHolder.Position = UDim2.fromOffset(gx, mid)
+	end
+	layout()
+	measure:GetPropertyChangedSignal("TextBounds"):Connect(layout)
 	-- The red ribbon over its top edge.
 	local ribbon, ribbonFace = Ui.shadowed({ Name = "Ribbon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(200, 36), ZIndex = 8, Parent = card }, { radius = 18, stroke = 3, drop = 3, colors = "red" })
 	local _r = ribbon
