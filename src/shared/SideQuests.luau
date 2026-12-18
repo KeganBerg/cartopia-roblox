@@ -58,6 +58,11 @@ local SkyRun = (
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SkyRun"))
 		else (require :: any)("./SkyRun")
 ) :: any
+local CityKey = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("CityKey"))
+		else (require :: any)("./CityKey")
+) :: any
 local StarCircle = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("StarCircle"))
@@ -427,6 +432,17 @@ local function build(): { Quest }
 		local inward = if mid0 < lines[5] then -1 else 1
 		local ax, az = lines[5] + 19 * inward, (lines[2] + lines[3]) / 2
 		local bx, bz = (lines[1] + lines[2]) / 2 + 22, (lines[1] + lines[2]) / 2
+		-- Then the long chain (shared/CityKey, Kegan's plan 2026-12-18): seven clues across
+		-- Highvale and Meridian City, four with a number, and the vault under the fountain.
+		-- (Steps 1 to 3 kept their places: a player part way keeps their step.)
+		local k = CityKey.spots()
+		local function at(p: any, text: string, extra: { [string]: any }?): Step
+			local st: Step = { x = p.x, y = p.y, z = p.z, text = text }
+			for key, v in extra or {} do
+				(st :: any)[key] = v
+			end
+			return st
+		end
 		table.insert(quests, {
 			id = "cityKey",
 			name = "The Founder's Key",
@@ -434,7 +450,15 @@ local function build(): { Quest }
 			steps = {
 				{ x = sx, y = cy, z = sz, text = "Scratched on the back of the HIGHVALE sign: 'the key sleeps where the city ends'." },
 				{ x = ax, y = cy, z = az, text = "At the last street, a chalk arrow: 'rest where it all began'." },
-				{ x = bx, y = cy, z = bz, text = "Under the square's bench, an old brass key. The founder's!" },
+				{ x = bx, y = cy, z = bz, text = "Under the square's bench, an old brass key, the founder's! Its bow is stamped with a little weather vane, like the one on the square's lawn." },
+				at(k.vane, `The old weather vane creaks round. Its tail is cut into a 9, and its arrow points down the street to {k.books.name}.`),
+				at(k.books, `In {k.books.name}'s book return, a slip a hundred years overdue: 'Return to the {k.bus.street} bus stop, Meridian City'.`),
+				at(k.bus, "On the bus stop's map, a pin hole marked 3, at the street corner just along. Something's written on the drain cover there."),
+				at(k.manhole, `Cast in the drain cover: 'Where rings in windows shine and glow, ask the jeweller what they know'. {k.jeweller.name} is the nearest.`),
+				at(k.jeweller, `{k.jeweller.name}'s board: 'WE BUY OLD KEYS. Ask for lot 5'. Scrawled under it: 'the pigeon in Highvale's square remembers'.`),
+				at(k.pigeon, "The stone pigeon's plinth is carved with a 7. Its beak points at the bench across the lawn."),
+				at(k.plaque, "The bench's brass plaque: 'For the founder, who kept his gold under the water'. Four numbers, four dials: the hatch by the fountain!"),
+				at(k.hatch, "The dials click round and the hatch by the fountain swings open: the founder's vault!", { needs = CityKey.VAULT_KEY, reach = CityKey.NEAR }),
 			},
 			finish = "Secret Side Quest found!",
 			title = "City Sleuth",

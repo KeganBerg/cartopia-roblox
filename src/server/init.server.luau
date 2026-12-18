@@ -2762,6 +2762,8 @@ do
 	end)
 	-- The Star Circle's radios and telescope (server/StarCircle) mark the quest's state.
 	require(script.StarCircle).start(remotes, sideQuests)
+	-- The Founder's Key's vault dials (server/CityKey).
+	require(script.CityKey).start(remotes, sideQuests)
 end
 
 local rollsInfo: (Player) -> any

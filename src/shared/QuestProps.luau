@@ -24,6 +24,7 @@ local Landscape = shared("Landscape")
 local SideQuests = shared("SideQuests")
 local FarmProps = shared("FarmProps")
 local StarCircle = shared("StarCircle")
+local CityKey = shared("CityKey")
 
 local QuestProps = {}
 
@@ -727,6 +728,157 @@ local function build(season: string?): { Group }
 		add(K, "KeyBit", "Block", 0.8, 0.08, 0.22, 0.3, 0.14, 0.3, "#d4a72c", { m = "Metal" })
 		add(K, "KeyBit", "Block", 0.55, 0.08, 0.2, 0.15, 0.14, 0.25, "#d4a72c", { m = "Metal" })
 		table.insert(out, kg)
+
+		-- The long chain's clues (shared/CityKey): they stand there from the start, for anyone to
+		-- wonder at; only the chain makes sense of them.
+		local k = CityKey.spots()
+		local LAWN = 0.65 -- the square's lawn over its paving
+		local stone, dkStone, brass, iron = "#b9b2a6", "#8e877b", "#c9a227", "#2f3338"
+		-- The weather vane on its iron post in the lawn: a cockerel-free arrow, N E S W letters,
+		-- its tail cut into a 9; turned to point toward the bookshop.
+		do
+			local yaw = facing(k.vane.x, k.vane.z, k.books.x, k.books.z)
+			local g = group("cityVane", q.id, k.vane.x, k.vane.y + LAWN, k.vane.z, yaw, 0, DONE)
+			local P = g.pieces
+			add(P, "VaneBase", "Cylinder", 0, 0.3, 0, 0.6, 2.4, 2.4, dkStone, { rz = HALF_PI, m = "Slate", solid = true })
+			add(P, "VaneFoot", "Cylinder", 0, 0.9, 0, 0.7, 1.2, 1.2, iron, { rz = HALF_PI, m = "Metal" })
+			add(P, "VanePost", "Cylinder", 0, 6, 0, 10.4, 0.4, 0.4, iron, { rz = HALF_PI, m = "Metal", solid = true })
+			for _, h in { 2.4, 9.2 } do
+				add(P, "VaneCollar", "Cylinder", 0, h, 0, 0.35, 0.65, 0.65, iron, { rz = HALF_PI, m = "Metal", lod = "fine" })
+			end
+			-- The compass arms and their letters (N toward -z of the world: the vane turns, they don't).
+			local letters = { { "N", 0, -1 }, { "E", 1, 0 }, { "S", 0, 1 }, { "W", -1, 0 } }
+			for _, l in letters do
+				-- (World directions into the group's frame.)
+				local c, sn = math.cos(-yaw), math.sin(-yaw)
+				local du, dv = l[2] * c + l[3] * sn, -l[2] * sn + l[3] * c
+				add(P, "VaneArm", "Block", du * 0.9, 9.9, dv * 0.9, 0.1, 0.1, 1.8, iron, { ry = math.atan2(du, dv), m = "Metal" })
+				add(P, "VaneLetter", "Block", du * 2, 9.9, dv * 2, 0.9, 0.9, 0.06, brass, { ry = math.atan2(du, dv) + HALF_PI, m = "Metal", text = l[1], tc = "#2f3338", ts = "none", font = "Oswald", pad = 0.02, both = true })
+			end
+			-- The arrow on top, pointing ahead (+v), its tail a flat 9.
+			add(P, "VaneShaft", "Block", 0, 11.2, 0, 0.12, 0.12, 4.6, iron, { m = "Metal" })
+			add(P, "VaneHead", "Wedge", 0, 11.2, 2.7, 0.1, 0.9, 1, iron, { m = "Metal", rx = HALF_PI })
+			add(P, "VaneTail", "Block", 0, 11.25, -2.5, 0.08, 1.5, 1.2, brass, { m = "Metal", text = "9", tc = "#2f3338", ts = "none", font = "Oswald", pad = 0.02, both = true, ry = HALF_PI })
+			add(P, "VaneCap", "Ball", 0, 11.2, 0, 0.35, 0.35, 0.35, brass, { m = "Metal" })
+			table.insert(out, g)
+		end
+		-- The bookshop's book return: a blue drop box by its door, a yellowed slip poking out.
+		do
+			local b = k.books
+			local g = group("bookReturn", q.id, b.x, b.y, b.z, b.yaw + math.pi, 0, DONE)
+			local P = g.pieces
+			add(P, "ReturnBox", "Block", 0, 1.9, 0, 2.2, 3, 1.8, "#2b5ea8", { m = "Metal", solid = true })
+			add(P, "ReturnTop", "Cylinder", 0, 3.4, 0, 1.8, 2.2, 2.2, "#2b5ea8", { rz = HALF_PI, ry = HALF_PI, m = "Metal" })
+			add(P, "ReturnSlot", "Block", 0, 2.85, -0.92, 1.4, 0.28, 0.06, "#14284a", { m = "Metal" })
+			add(P, "ReturnSign", "Block", 0, 1.9, -0.93, 1.8, 0.9, 0.04, "#f2efe6", { m = "SmoothPlastic", text = "BOOK RETURN", tc = "#14284a", ts = "none", font = "Oswald", pad = 0.08 })
+			add(P, "ReturnFoot", "Block", 0, 0.2, 0, 2.4, 0.4, 2, "#1d3f73", { m = "Metal" })
+			add(P, "Slip", "Block", 0.25, 2.95, -1.02, 0.7, 0.5, 0.03, "#efe2b8", { m = "SmoothPlastic", rz = 0.15, text = "OVERDUE", tc = "#8a2a1e", ts = "none", font = "PermanentMarker", pad = 0.05 })
+			table.insert(out, g)
+		end
+		-- The bus stop's map: a route board on a post beside the shelter, a pin hole marked 3.
+		do
+			local bs = k.bus
+			local g = group("busMap", q.id, bs.x, bs.y, bs.z, bs.yaw, 0, DONE)
+			local P = g.pieces
+			-- (Beside the shelter, toward the street's end: its own spot on the furniture line.)
+			local u = -9
+			add(P, "MapPost", "Block", u - 1.4, 2.6, 0, 0.25, 5.2, 0.25, "#8c969e", { m = "Metal", solid = true })
+			add(P, "MapPost", "Block", u + 1.4, 2.6, 0, 0.25, 5.2, 0.25, "#8c969e", { m = "Metal", solid = true })
+			add(P, "MapFrame", "Block", u, 3.6, 0, 3.4, 2.6, 0.25, "#163a63", { m = "Metal" })
+			add(P, "Map", "Block", u, 3.6, 0, 3.1, 2.3, 0.32, "#f2efe6", { m = "SmoothPlastic", text = "ROUTE MAP\n\u{25CF} 3", tc = "#163a63", ts = "none", font = "Oswald", pad = 0.1, both = true })
+			add(P, "Pin", "Ball", u + 0.9, 3.2, 0.2, 0.18, 0.18, 0.18, "#e53935", { m = "SmoothPlastic", lod = "fine" })
+			table.insert(out, g)
+		end
+		-- The drain cover at the corner: a big cast-iron disc, flush, the rhyme round its rim.
+		do
+			local mh = k.manhole
+			local g = group("drainCover", q.id, mh.x, mh.y, mh.z, 0, 0, DONE)
+			local P = g.pieces
+			add(P, "Cover", "Cylinder", 0, 0.02, 0, 0.12, 4.4, 4.4, "#3a3d42", { rz = HALF_PI, m = "DiamondPlate" })
+			add(P, "CoverRim", "Cylinder", 0, 0.01, 0, 0.1, 4.9, 4.9, "#2a2c30", { rz = HALF_PI, m = "Metal" })
+			add(P, "CoverText", "Block", 0, 0.09, 0, 3, 3, 0.04, "#3a3d42", { m = "Metal", rx = HALF_PI, text = "WHERE RINGS IN WINDOWS SHINE AND GLOW, ASK THE JEWELLER WHAT THEY KNOW", tc = "#c9c2b0", ts = "none", font = "Oswald", pad = 0.08, both = true })
+			table.insert(out, g)
+		end
+		-- The jeweller's sandwich board on the sidewalk.
+		do
+			local j = k.jeweller
+			local g = group("jewellerBoard", q.id, j.x, j.y, j.z, j.yaw, 0, DONE)
+			local P = g.pieces
+			for _, side in { -1, 1 } do
+				add(P, "Board", "Block", 0, 1.9, side * 0.45, 2.4, 3.4, 0.12, "#1e1e22", { m = "Wood", rx = side * 0.14, text = "WE BUY\nOLD KEYS\nask for lot 5", tc = "#f5e6b8", ts = "none", font = "PermanentMarker", pad = 0.12, both = true })
+				add(P, "BoardFrame", "Block", 0, 3.65, side * 0.2, 2.6, 0.18, 0.18, "#b08d3a", { m = "Wood" })
+			end
+			table.insert(out, g)
+		end
+		-- The stone pigeon on its plinth in the lawn, its beak toward the plaque's bench.
+		do
+			local pg = k.pigeon
+			local yaw = facing(pg.x, pg.z, k.plaque.x, k.plaque.z)
+			local g = group("pigeonStatue", q.id, pg.x, pg.y + LAWN, pg.z, yaw, 0, DONE)
+			local P = g.pieces
+			add(P, "Plinth", "Block", 0, 0.25, 0, 3.6, 0.5, 3.6, dkStone, { m = "Slate", solid = true })
+			add(P, "Plinth", "Block", 0, 1.9, 0, 2.8, 2.8, 2.8, stone, { m = "Slate", solid = true })
+			add(P, "PlinthCap", "Block", 0, 3.45, 0, 3.2, 0.3, 3.2, dkStone, { m = "Slate" })
+			add(P, "Carving", "Block", 0, 1.9, 0, 1.4, 1.6, 2.9, stone, { m = "Slate", text = "7", tc = "#5d574d", ts = "none", font = "Oswald", pad = 0.02, both = true })
+			-- The pigeon: body, breast, head, beak, tail, wings, feet.
+			local bird = "#a39d93"
+			add(P, "Body", "Ball", 0, 4.6, -0.1, 1.5, 1.3, 2.2, bird, { s = "Egg", m = "Slate" })
+			add(P, "Breast", "Ball", 0, 4.8, 0.6, 1.3, 1.3, 1.2, bird, { m = "Slate" })
+			add(P, "Head", "Ball", 0, 5.75, 0.95, 0.85, 0.85, 0.85, bird, { m = "Slate" })
+			add(P, "Beak", "Block", 0, 5.65, 1.5, 0.22, 0.2, 0.45, "#7e776c", { m = "Slate" })
+			add(P, "Tail", "Block", 0, 4.75, -1.4, 0.9, 0.2, 1, bird, { m = "Slate", rx = -0.35 })
+			for _, side in { -1, 1 } do
+				add(P, "Wing", "Ball", side * 0.7, 4.75, -0.2, 0.35, 1, 1.9, "#968f84", { s = "Egg", m = "Slate", rz = side * 0.2 })
+				add(P, "Eye", "Ball", side * 0.36, 5.85, 1.2, 0.14, 0.14, 0.14, "#3a3631", { m = "Slate", lod = "fine" })
+				add(P, "Foot", "Block", side * 0.3, 3.75, 0.1, 0.18, 0.3, 0.6, "#7e776c", { m = "Slate", lod = "fine" })
+			end
+			table.insert(out, g)
+		end
+		-- The plaque on the bench's back (the bench across the fountain from the key's).
+		do
+			local pl = k.plaque
+			local g = group("benchPlaque", q.id, pl.x, pl.y, pl.z, HALF_PI, 0, DONE)
+			-- (Downtown's bench: its back 1.05 behind the seat's middle, boards at 3.05 and 3.75 up.)
+			add(g.pieces, "Plaque", "Block", 0, 3.4, -0.95, 1.8, 0.5, 0.06, brass, { m = "Metal", text = "FOR THE FOUNDER", tc = "#3a2a10", ts = "none", font = "Oswald", pad = 0.04, both = true })
+			table.insert(out, g)
+		end
+		-- The hatch by the fountain: an iron plate in the lawn with four brass dials, each marked
+		-- with its clue's picture; open (a ladder down into the glow) once the vault's done.
+		do
+			local h = k.hatch
+			local yaw = facing(h.x, h.z, mid, mid)
+			local closed = group("vaultHatch", q.id, h.x, h.y + LAWN, h.z, yaw, 0, #q.steps)
+			local P = closed.pieces
+			add(P, "HatchFrame", "Block", 0, 0.05, 0, 4.6, 0.3, 4.6, dkStone, { m = "Slate" })
+			add(P, "Hatch", "Block", 0, 0.22, 0, 3.8, 0.12, 3.8, iron, { m = "DiamondPlate" })
+			add(P, "HatchHandle", "Block", 0, 0.34, -1.4, 1.2, 0.12, 0.2, brass, { m = "Metal", lod = "fine" })
+			for i = 1, #CityKey.DIALS do
+				local u = -1.35 + (i - 1) * 0.9
+				add(P, "Dial", "Cylinder", u, 0.3, 0.9, 0.12, 0.7, 0.7, brass, { rz = HALF_PI, m = "Metal" })
+				add(P, "DialMark", "Block", u, 0.37, 1.1, 0.08, 0.02, 0.24, "#3a2a10", { m = "Metal", lod = "fine" })
+			end
+			table.insert(out, closed)
+			local open = group("vaultOpen", q.id, h.x, h.y + LAWN, h.z, yaw, DONE, DONE)
+			local O = open.pieces
+			-- (The frame as a ring of four stones round the hole, so the dark shaft and the gold glow
+			-- from below show inside it.)
+			for _, side in { -1, 1 } do
+				add(O, "HatchFrame", "Block", 0, 0.05, side * 2.05, 4.6, 0.3, 0.5, dkStone, { m = "Slate" })
+				add(O, "HatchFrame", "Block", side * 2.05, 0.05, 0, 0.5, 0.3, 3.6, dkStone, { m = "Slate" })
+			end
+			add(O, "Shaft", "Block", 0, 0.04, 0, 3.6, 0.1, 3.6, "#140f08", { m = "SmoothPlastic" })
+			add(O, "Glow", "Block", 0, 0.1, 0.3, 2.4, 0.04, 2.2, "#ffcf6b", { m = "Neon" })
+			add(O, "Hatch", "Block", 0, 1.9, -2.2, 3.8, 3.8, 0.12, iron, { m = "DiamondPlate", rx = -0.1 })
+			add(O, "HatchHandle", "Block", 0, 3.3, -2.05, 1.2, 0.2, 0.12, brass, { m = "Metal", lod = "fine" })
+			-- The ladder's top, poking up out of the hole at the near side.
+			for _, u in { -1, 1 } do
+				add(O, "LadderRail", "Block", u * 0.75, 0.6, 1.35, 0.15, 1.2, 0.15, "#8a6a3a", { m = "Wood" })
+			end
+			for k = 1, 2 do
+				add(O, "LadderRung", "Block", 0, 0.25 + k * 0.4, 1.35, 1.5, 0.1, 0.1, "#8a6a3a", { m = "Wood" })
+			end
+			table.insert(out, open)
+		end
 	end
 
 	-- Secret: The Lantern Trail. A lantern in the hedgerow (until the trail's done) with boot
