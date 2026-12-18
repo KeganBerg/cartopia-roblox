@@ -212,6 +212,8 @@ end
 
 -- ---- Getting there (the Warp menu) ---------------------------------------------------------------
 
+local CAMP_RUN = 40 -- studs short of a camp's pad that its Warp spot stands (on its track)
+
 -- Where the Warp menu's Go! puts you, in your car facing the way in: { x, y (the road's top), z,
 -- dx, dz }. The Raceway has its own (server/Raceway: a free pit-lane spot).
 function Places.spot(id: string): { x: number, y: number, z: number, dx: number, dz: number }?
@@ -285,6 +287,24 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 		-- crossing, right-hand lane, heading in (-z).
 		local inner = hv[1]
 		return { x = inner + 7, y = Landscape.CITY_Y, z = inner + 70, dx = 0, dz = -1 }
+	elseif string.sub(id, 1, 5) == "camp_" then
+		-- The cliff camps (their map pins): on the camp's dirt track, CAMP_RUN short of its pad,
+		-- facing the camp. Read from Landscape.CAMPS, so a camp that moves takes its spot along.
+		local kind = string.sub(id, 6)
+		for _, c in Landscape.CAMPS do
+			local t = c.track
+			if c.kind == kind and t then
+				local tx, tz = t[3] - t[1], t[4] - t[2]
+				local len = math.sqrt(tx * tx + tz * tz)
+				if len < 1 then
+					break
+				end
+				local dx, dz = tx / len, tz / len
+				local back = math.min(CAMP_RUN, len)
+				local x, z = t[3] - dx * back, t[4] - dz * back
+				return { x = x, y = Landscape.sample(x, z).h, z = z, dx = dx, dz = dz }
+			end
+		end
 	end
 	return nil
 end
