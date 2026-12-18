@@ -249,7 +249,7 @@ function RacewayHud.layout()
 		local scale = r:FindFirstChildOfClass("UIScale")
 		floor = (r :: GuiObject).Size.Y.Offset - driveTop / (if scale then scale.Scale else 1) - GAP
 	end
-	for _, name in { "RaceHint", "RacewayGo" } do
+	for _, name in { "RaceHint", "DragwayHint", "RacewayGo" } do
 		local b = r:FindFirstChild(name) :: GuiObject?
 		-- (Down in the sewer under Meridian, the Grand Prix banner keeps out of the way; so it does
 		-- when the stack above it leaves it no room over the drive buttons. The hub event pill in
@@ -258,6 +258,9 @@ function RacewayHud.layout()
 		if b and b:IsA("GuiObject") and name == "RaceHint" then
 			room = clearTop(r, b, y, blocks) + b.Size.Y.Offset <= floor
 			b.Visible = not RacewayHud.underground and room
+		elseif b and b:IsA("GuiObject") and name == "DragwayHint" then
+			-- (The Dragway's banner, client/Dragway: the same rule over the drive buttons.)
+			b.Visible = clearTop(r, b, y, blocks) + b.Size.Y.Offset <= floor
 		end
 		if b and b:IsA("GuiObject") and b.Visible then
 			y = clearTop(r, b, y, blocks)

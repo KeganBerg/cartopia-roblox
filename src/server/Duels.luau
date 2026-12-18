@@ -31,7 +31,7 @@ export type Mods = {
 }
 
 type Invite = { id: string, from: number, to: number, at: number }
-type Race = { id: string, a: number, b: number, at: number, times: { [number]: number }, started: { [number]: boolean } }
+type Race = { id: string, a: number, b: number, at: number, times: { [number]: number }, started: { [number]: boolean }, lanes: { [number]: number }? }
 
 export type Duels = typeof(setmetatable(
 	{} :: {
@@ -189,6 +189,40 @@ function Duels.answer(self: Duels, userId: number, id: string, accept: boolean):
 	self.mods.send(userId, "go", { id = id, vs = inv.from, card = self.mods.card(inv.from) })
 	self:_tell(userId)
 	return id, nil
+end
+
+-- Starts a race between two players straight away, with no challenge first: the two cars side
+-- by side in the Cartopia Dragway's stopping boxes (server/DragLanes). lanes: each player's lane on
+-- the strip (1 or 2), sent with "go" so each game draws the race on the strip itself. Returns the
+-- race id, or nil and why not.
+function Duels.start(self: Duels, a: number, b: number, lanes: { [number]: number }): (string?, string?)
+	if a == b or self.of[a] or self.of[b] then
+		return nil, "racing"
+	end
+	if not self.mods.here(a) or not self.mods.here(b) then
+		return nil, "not here"
+	end
+	-- Anything either of them had waiting, sent or got, goes.
+	for other, o in self.invites do
+		if o.from == a or o.from == b or o.to == a or o.to == b then
+			self.invites[other] = nil
+			self:_tell(o.to)
+		end
+	end
+	self.seq += 1
+	local id = `drag-{a}-{self.seq}`
+	self.races[id] = { id = id, a = a, b = b, at = self.mods.clock(), times = {}, started = {}, lanes = lanes }
+	self.of[a], self.of[b] = id, id
+	self.mods.send(a, "go", { id = id, vs = b, card = self.mods.card(b), dragway = lanes[a] })
+	self.mods.send(b, "go", { id = id, vs = a, card = self.mods.card(a), dragway = lanes[b] })
+	return id, nil
+end
+
+-- A player's lane on the Cartopia Dragway in the race they're in (Duels.start), or nil.
+function Duels.lane(self: Duels, userId: number): number?
+	local id = self.of[userId]
+	local race = id and self.races[id]
+	return race and race.lanes and race.lanes[userId] or nil
 end
 
 -- The race a player is in and who against, or nil.

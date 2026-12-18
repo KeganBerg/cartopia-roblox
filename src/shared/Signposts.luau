@@ -321,7 +321,7 @@ local function crowded(x: number, z: number): boolean
 			return true
 		end
 	end
-	return TownLink.covers(x, z, m) or TownSquare.covers(x, z, m) or StuntPark.inside(x, z, m) or SoccerField.covers(x, z, m) or MotorRow.inside(x, z, m) or HubEvents.onLot(x, z, m) or HubEvents.nearArch(x, z) or RoadClear.onCountry(x, z, m)
+	return TownLink.covers(x, z, m) or TownSquare.covers(x, z, m) or StuntPark.inside(x, z, m) or SoccerField.covers(x, z, m) or shared("Dragway").covers(x, z, m) or MotorRow.inside(x, z, m) or HubEvents.onLot(x, z, m) or HubEvents.nearArch(x, z) or RoadClear.onCountry(x, z, m)
 end
 
 -- (Each sign's y is 0: server/Signposts stands them on the grid's road top, World's RoadTop.)

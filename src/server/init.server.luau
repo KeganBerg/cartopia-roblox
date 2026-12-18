@@ -738,6 +738,21 @@ end
 -- The time trial: the half-mile street race down Park Street in Meridian (server/Trials): its
 -- arches, start box, checkpoints and best-times board.
 local trials = Trials.start(remotes, world, World.PITCH)
+-- The Cartopia Dragway off the hub's +x, -z corner (shared/Dragway, server/DragLanes): stop in a
+-- lane's box at the line for this week's Time Trial alone, or a live race with the car beside you.
+local DragLanes = require(script.DragLanes) :: any
+pcall(function()
+	local trialWeek = (require(Game.trial) :: any).trialWeek
+	DragLanes.start(remotes, world, duels, function(userId: number): boolean
+		return duels:racing(userId) ~= nil
+	end, function(): { any }
+		local rows = {}
+		for i, r in races.mods.boards.trial:board(trialWeek(), 0, 5).top do
+			rows[i] = { name = r.town or "Racer", t = r.t }
+		end
+		return rows
+	end)
+end)
 -- Road signs pointing the way out to the new places: Highvale, Meridian City, the Raceway
 -- (server/Signposts, shared/Signposts).
 pcall(function()
@@ -1886,6 +1901,8 @@ raceRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 	-- A live race's finish: the server's replay of this run, then the other racer's (waited for
 	-- here, outside the town), for the race mode "live" to call it.
 	local live = races.pending[player.UserId]
+	-- A race run on the Cartopia Dragway: its lane, for the time on the finish gantry.
+	local dragLane = if op == "finish" and live and live.extra then live.extra.dragway else nil
 	if op == "finish" and live and live.mode == "live" then
 		local DragRace = require(ReplicatedStorage.Shared.DragRace) :: any
 		local myTime = math.huge
@@ -1966,6 +1983,10 @@ raceRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 	end
 	if op == "start" or op == "finish" or op == "act" or op == "kartStart" or op == "kartFinish" or op == "partyFinish" then
 		push(player)
+	end
+	if dragLane and type(result) == "table" and type(result.myTime) == "number" then
+		local kmh = if type(result.top) == "number" then (require(Game.race) :: any).kmh(result.top) else nil
+		pcall(DragLanes.showTime, world, dragLane, result.myTime, kmh)
 	end
 	if result == nil then
 		return false, why

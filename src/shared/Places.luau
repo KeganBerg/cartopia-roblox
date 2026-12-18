@@ -29,6 +29,7 @@ local Arena = shared("Arena")
 local MetroEdge = shared("MetroEdge")
 local MotorRow = shared("MotorRow")
 local FarmProps = shared("FarmProps")
+local Dragway = shared("Dragway")
 
 local Places = {}
 
@@ -122,6 +123,8 @@ Places.LIST = {
 	-- Beside the hub (on its -x road): a Warp row and an arrival banner, no map pin (it would sit
 	-- on the hub's own).
 	{ id = "motorrow", name = "Motor Row", sub = "Car showroom, car wash and paint shop", icon = "🚗", x = MotorRow.CX, z = MotorRow.CZ, warp = true, pin = false },
+	-- The drag strip in the spare land off the hub's +x, -z corner (shared/Dragway): the same.
+	{ id = "dragway", name = Dragway.NAME, sub = "Stop in a lane's box at the line to race", icon = "🏁", x = Dragway.SX, z = Dragway.SZ - Dragway.LENGTH / 2, warp = true, pin = false },
 	{ id = "raceway", name = Raceway.NAME, sub = "Free laps, the Best Lap board and the Grand Prix", icon = "🏁", x = raceX, z = raceZ, warp = false, pin = true },
 	-- Meridian Arena, across Meridian Ave from the Raceway (shared/Arena): a banner as you walk or
 	-- drive onto its block, a Warp row once Meridian's found; no pin (it would sit on the Raceway's).
@@ -189,6 +192,9 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 	motorrow = function(x, z, m)
 		return MotorRow.inside(x, z, m)
 	end,
+	dragway = function(x, z, m)
+		return Dragway.covers(x, z, m)
+	end,
 	raceway = inRaceway,
 	arena = function(x, z, m)
 		return Arena.onBlock(x, z, m)
@@ -255,6 +261,12 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 		local x, z = MotorRow.worldXZ(inX + MotorRow.WALK_DIR * 90, back)
 		local x2, z2 = MotorRow.worldXZ(inX + MotorRow.WALK_DIR * 80, back)
 		return { x = x, y = -0.5, z = z, dx = (x2 - x) / 10, dz = (z2 - z) / 10 }
+	elseif id == "dragway" then
+		-- In lane 1 at the start of the staging lanes, under the arch, facing up the strip: drive
+		-- on into the yellow box and stop.
+		local x, z = Dragway.toWorld(Dragway.LANE, Dragway.STAGE.s0 + 4)
+		local x2, z2 = Dragway.toWorld(Dragway.LANE, Dragway.STAGE.s0 + 14)
+		return { x = x, y = Dragway.TOP, z = z, dx = (x2 - x) / 10, dz = (z2 - z) / 10 }
 	elseif id == "meridian" then
 		-- On the highway just short of the first street, in the right-hand lane, heading in.
 		local v = Metro.V0 - 90
