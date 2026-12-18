@@ -156,11 +156,20 @@ function Visit.start(ctx: any)
 
 	-- The star row over the banner: "Rate this town", five stars, and the town's stars this week.
 	local function drawRater(info: any)
-		local w = 360
-		local shadow, face = Ui.shadowed({ Name = "RateTown", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14 - 64 - 10), Size = UDim2.fromOffset(w, 48), Parent = ctx.gui }, { radius = 16, stroke = 3, drop = 4, dark = 0.3, color = Color3.fromHex("#fff8e1") })
+		local w = 380
+		-- Clear of the banner below: its face is lifted 5 over its side and both cards' 3-px
+		-- outlines draw outside them, so this leaves a real ~12 px gap (10 left them touching).
+		local RATE_GAP = 5 + 3 + 3 + 12
+		local shadow, face = Ui.shadowed({ Name = "RateTown", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14 - 64 - RATE_GAP), Size = UDim2.fromOffset(w, 48), Parent = ctx.gui }, { radius = 16, stroke = 3, drop = 4, dark = 0.3, color = Color3.fromHex("#fff8e1") })
 		rater = shadow
-		local label = Ui.text({ Name = "Label", Text = "Rate this town", TextSize = 15, TextColor3 = Color3.fromHex("#795548"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 0), Size = UDim2.fromOffset(110, 48), Parent = face })
-		local score = Ui.text({ Name = "Score", Text = "", Body = true, TextSize = 13, TextColor3 = Color3.fromHex("#8d6e63"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 0), Size = UDim2.fromOffset(60, 48), Parent = face })
+		-- One centred row (label, stars, score) so the card has even margins whatever the label says
+		-- and whether or not the town has a score yet.
+		local row = Ui.new("Frame", { Name = "Row", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = face }, {
+			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8) }),
+		})
+		local label = Ui.text({ Name = "Label", LayoutOrder = 1, Text = "Rate this town", TextSize = 15, TextColor3 = Color3.fromHex("#795548"), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 34), Parent = row })
+		local starRow = Ui.new("Frame", { Name = "Stars", LayoutOrder = 2, BackgroundTransparency = 1, Size = UDim2.fromOffset(5 * 34, 34), Parent = row })
+		local score = Ui.text({ Name = "Score", LayoutOrder = 3, Visible = false, Text = "", Body = true, TextSize = 13, TextColor3 = Color3.fromHex("#8d6e63"), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 34), Parent = row })
 		local stars: { TextButton } = {}
 		local mine: number? = nil
 		local waitUntil = 0
@@ -173,12 +182,14 @@ function Visit.start(ctx: any)
 		end
 		local function show(r: any)
 			mine = r.mine
-			Ui.setText(score, if (r.n or 0) > 0 then `⭐{string.format("%.1f", r.avg)} ({r.n})` else "")
+			local has = (r.n or 0) > 0
+			Ui.setText(score, if has then `⭐{string.format("%.1f", r.avg)} ({r.n})` else "")
+			score.Visible = has
 			Ui.setText(label, if mine then "Your stars" else "Rate this town")
 			paint()
 		end
 		for i = 1, 5 do
-			local b = Ui.new("TextButton", { Name = `Star{i}`, Text = "⭐", TextSize = 24, Font = Enum.Font.LuckiestGuy, TextColor3 = Ui.WHITE, BackgroundTransparency = 1, AutoButtonColor = false, Position = UDim2.fromOffset(118 + (i - 1) * 34, 7), Size = UDim2.fromOffset(34, 34), Parent = face })
+			local b = Ui.new("TextButton", { Name = `Star{i}`, Text = "⭐", TextSize = 24, Font = Enum.Font.LuckiestGuy, TextColor3 = Ui.WHITE, BackgroundTransparency = 1, AutoButtonColor = false, Position = UDim2.fromOffset((i - 1) * 34, 0), Size = UDim2.fromOffset(34, 34), Parent = starRow })
 			b:SetAttribute("NoMotion", true)
 			stars[i] = b
 			b.MouseEnter:Connect(function()
