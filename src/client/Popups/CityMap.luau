@@ -21,6 +21,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -341,6 +342,81 @@ function CityMapUi.start(ctx: any)
 		fullYou = arrow(frame, 30)
 		drawRoute(canvas, fullS, 6, 0)
 
+		-- The secrets under way in the city (and under it): the world map's soft purple search
+		-- circle round where the next clue is (shared/SideQuests searchArea, client/Popups/Warp), with
+		-- a 🔍 to tap for the last clue. Only once that secret's started; under the places' pins.
+		local clueSpots: { Vector2 } = {}
+		pcall(function()
+			local Quests = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SideQuests")) :: any
+			local progress = Quests.decode(Players.LocalPlayer:GetAttribute("SideQuests") :: string?)
+			local taken: { Vector2 } = {}
+			for _, p in Route.places() do
+				local px, py = M.fromWorld(p.x, p.z)
+				table.insert(taken, Vector2.new(px * fullS, py * fullS))
+			end
+			-- (And the names that stay put: the square's, the Raceway's, the Arena's.)
+			local names: { { number } } = {}
+			for _, l in canvas:GetChildren() do
+				if l:IsA("TextLabel") and l.Name ~= "District" then
+					local w = Ui.textWidth(l.Text, l.TextSize) + 8
+					local lx = l.Position.X.Offset - l.AnchorPoint.X * w
+					local ly = l.Position.Y.Offset - l.AnchorPoint.Y * l.Size.Y.Offset
+					table.insert(names, { lx, ly, lx + w, ly + l.Size.Y.Offset })
+				end
+			end
+			for _, q in Quests.LIST do
+				local step = progress[q.id] or 0
+				local cx, cz, r = Quests.searchArea(q, step, progress)
+				if not cx then
+					continue
+				end
+				local x, y = M.fromWorld(cx, cz)
+				if x < 0 or y < 0 or x > M.W or y > M.H then
+					continue
+				end
+				local ring = Ui.new("Frame", { Name = `Search{q.id}`, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x * fullS, y * fullS), Size = UDim2.fromOffset(2 * r * fullS, 2 * r * fullS), BackgroundColor3 = hex("#9575cd"), BackgroundTransparency = 0.5, ZIndex = 10, Parent = canvas }, {
+					Ui.round(),
+					Ui.stroke(3, hex("#673ab7"), 0.05),
+				})
+				TweenService:Create(ring, TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { BackgroundTransparency = 0.68 }):Play()
+				local clue = Quests.hint(q, if step <= 0 then 1 else step)
+				local words = if step <= 0 then `🔍 {q.name}: the way on is somewhere in this circle.` else `🔍 {q.name}: the next clue's somewhere in this circle.`
+				if step > 0 and clue then
+					words ..= ` {clue}`
+				end
+				-- (Its 🔍 sits in the circle clear of the places' pins and the other 🔍s.)
+				local R = r * fullS
+				local bx, by = R, R
+				for _, o in { { 0, 0 }, { 0.45, 0 }, { -0.45, 0 }, { 0, 0.45 }, { 0, -0.45 }, { 0.32, 0.32 }, { -0.32, 0.32 }, { 0.32, -0.32 }, { -0.32, -0.32 }, { 0.6, 0 }, { -0.6, 0 }, { 0, 0.6 }, { 0, -0.6 } } do
+					local tx, ty = x * fullS + o[1] * R, y * fullS + o[2] * R
+					local ok = tx > 18 and ty > 18 and tx < M.W * fullS - 18 and ty < M.H * fullS - 18
+					for _, b in taken do
+						ok = ok and (b.X - tx) ^ 2 + (b.Y - ty) ^ 2 > 36 * 36
+					end
+					for _, l in names do
+						ok = ok and not (tx + 17 > l[1] and tx - 17 < l[3] and ty + 17 > l[2] and ty - 17 < l[4])
+					end
+					if ok then
+						bx, by = R + o[1] * R, R + o[2] * R
+						table.insert(taken, Vector2.new(tx, ty))
+						table.insert(clueSpots, Vector2.new(tx, ty))
+						break
+					end
+				end
+				local badge = Ui.new("TextButton", { Name = "Clue", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(bx, by), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = hex("#ede7f6"), ZIndex = 11, Parent = ring }, {
+					Ui.round(),
+					Ui.stroke(2.5, hex("#5e35b1")),
+				})
+				Ui.text({ Name = "Icon", Text = "🔍", TextSize = 16, Size = UDim2.fromScale(1, 1), ZIndex = 11, Parent = badge })
+				Ui.onTap(badge :: any, function()
+					pcall(Sfx.tab)
+					if ctx.toast then
+						ctx.toast(words)
+					end
+				end)
+			end
+		end)
+
 		-- The places: a pin each, to tap. The one tapped grows with a white ring; the one being
 		-- routed to wears the route's violet.
 		local pins: { [string]: { holder: Frame, scale: UIScale, ring: Frame } } = {}
@@ -381,6 +457,9 @@ function CityMapUi.start(ctx: any)
 		-- (or a block) to the first spot clear of every pin and the names already placed.
 		do
 			local boxes: { { number } } = {}
+			for _, c in clueSpots do
+				table.insert(boxes, { c.X - 19, c.Y - 19, c.X + 19, c.Y + 19 })
+			end
 			for _, p in Route.places() do
 				local x, y = M.fromWorld(p.x, p.z)
 				table.insert(boxes, { x * fullS - PIN_SIZE / 2 - 4, y * fullS - PIN_SIZE / 2 - 4, x * fullS + PIN_SIZE / 2 + 4, y * fullS + PIN_SIZE / 2 + 4 })

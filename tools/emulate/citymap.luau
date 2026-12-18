@@ -5,6 +5,7 @@
 --
 -- writes build/citymap-mini-gui.json (the HUD with the minimap, driving in the city) and
 -- build/citymap-full-gui.json (the full map open). SIZE=844x390 lays it out at a phone's size
+-- (QUESTS="museum=4,sewer=3" sets Side Quest progress: secrets under way draw search circles.)
 -- (the HUD at its 0.66 floor). AT=u,v puts you elsewhere in the city (city frame).
 
 local fs = require("@lune/fs")
@@ -116,6 +117,7 @@ local fx, fz = Metro.toWorld(au - 30, av + 100)
 -- (Turned by angle: the emulator's CFrame.lookAt flips some headings.)
 hrp.CFrame = CFrame.new(x, Metro.Y + 3, z) * CFrame.Angles(0, math.atan2(-(fx - x), -(fz - z)), 0)
 player:SetAttribute("Driving", true)
+if process.env.QUESTS then player:SetAttribute("SideQuests", process.env.QUESTS) end
 
 local cam = game.Workspace.CurrentCamera or Instance.new("Camera")
 cam.Parent = game.Workspace

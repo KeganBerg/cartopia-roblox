@@ -121,7 +121,8 @@ function Floors.plan(tower: { [string]: any }, seed: number): { Floor }
 	local s = segs[#segs]
 	local W, D = math.min(s[5] - 2, Floors.ROOF_MAX), math.min(s[6] - 2, Floors.ROOF_MAX)
 	if W >= 18 and D >= 22 then
-		table.insert(out, { label = "R", name = "Roof", kind = "roof", y = tower.top, x = s[3], z = s[4], yaw = tower.yaw, W = W, D = D, seed = seed * 131 + 999, homes = if band then "roof" else nil, helipad = band ~= nil and band.top == "crown" })
+		-- (Its deck a hair over the tower's own top: level with it, the two flickered. Kegan, 2026-12-18.)
+		table.insert(out, { label = "R", name = "Roof", kind = "roof", y = tower.top + 0.15, x = s[3], z = s[4], yaw = tower.yaw, W = W, D = D, seed = seed * 131 + 999, homes = if band then "roof" else nil, helipad = band ~= nil and band.top == "crown" })
 	end
 	return out
 end

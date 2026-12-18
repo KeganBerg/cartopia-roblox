@@ -54,6 +54,21 @@ function Splash.start()
 	for _, id in CallCardLooks.sheets do
 		Pictures.resolve(id)
 	end
+	-- The world map's picture (M, the Warp menu: Shared.WorldMapArt), whole and in tiles. Never
+	-- looked up before 2026-12-18, so the map showed a bare green sheet (Kegan: "You broke the map").
+	local okMap, art = pcall(function()
+		return require(ReplicatedStorage.Shared:WaitForChild("WorldMapArt", 5) :: ModuleScript) :: any
+	end)
+	if okMap and type(art) == "table" then
+		for _, id in (if type(art.tiles) == "table" then art.tiles else {}) :: { any } do
+			if type(id) == "number" and id ~= 0 then
+				Pictures.resolve(id)
+			end
+		end
+		if type(art.id) == "number" and art.id ~= 0 then
+			Pictures.resolve(art.id)
+		end
+	end
 end
 
 -- A player's car (a CARS id) and paint (#rrggbb) for their loading screen.

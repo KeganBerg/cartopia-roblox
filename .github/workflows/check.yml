@@ -34,6 +34,7 @@ jobs:
           node tools/check/labels.mjs
           node tools/check/cityfit.mjs
           node tools/check/signtext.mjs
+          node tools/check/giverclear.mjs
           node tools/check/facing.mjs
 
       - uses: CompeyDev/setup-rokit@v0.1.2

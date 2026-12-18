@@ -318,6 +318,44 @@ AREAS.world = {
 	end,
 }
 
+-- The Cartopia Raceway (shared/Raceway): what the server builds (gantry, board, podium) and what
+-- every client draws (client/Raceway: track, pit lane, pit building, stands, stadium, paddock),
+-- every tier but the far one (only drawn from over 1,500 studs away, never with the rest).
+AREAS.raceway = {
+	-- (Its pieces are plain Parts in each cell's Model: not the web game's mesh models.)
+	plainParts = true,
+	build = function()
+		local SSS = game:GetService("ServerScriptService")
+		local R = emu.require(RS.Shared.Raceway)
+		local SRaceway = emu.require(SSS.Server.Raceway)
+		local function TW(x, z)
+			local wx, wz = R.toWorld(x, z)
+			return Vector3.new(wx, R.worldY(10), wz)
+		end
+		local folder = Instance.new("Folder")
+		folder.Name = "RacewayAudit"
+		folder.Parent = game.Workspace
+		SRaceway.build(folder)
+		local step = emu.require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Raceway).attach()
+		for i = 1, #R.PATH, 30 do
+			step(TW(R.PATH[i][1], R.PATH[i][2]), true)
+		end
+		local I = R.INSIDE
+		for _, at in { { R.PODIUM.x, R.PODIUM.z }, { R.GATE.x, I.z0 }, { R.GRANDSTAND.x0, (R.GRANDSTAND.z0 + R.GRANDSTAND.z1) / 2 }, { I.x0, I.z0 }, { I.x1, I.z1 }, { I.x0, I.z1 }, { I.x1, I.z0 }, { (I.x0 + I.x1) / 2, I.z0 }, { (I.x0 + I.x1) / 2, I.z1 }, { I.x0, (I.z0 + I.z1) / 2 }, { I.x1, (I.z0 + I.z1) / 2 } } do
+			step(TW(at[1], at[2]), true)
+		end
+		Emu.resumeWaits()
+		local drawn = game.Workspace:FindFirstChild("Raceway")
+		for _, m in drawn:GetChildren() do
+			if string.match(m.Name, "/far$") then
+				m:Destroy()
+			end
+		end
+		drawn.Parent = folder
+		return folder
+	end,
+}
+
 -- A grown town (server/TownView: roads, lawns, square, the buildings of the showcase town, its
 -- cars) with the countryside the client draws round it (client/Countryside).
 AREAS.town = {
@@ -420,14 +458,15 @@ if spec.build then
 	local made = spec.build()
 	local parts = {}
 	for _, d in made:GetDescendants() do
-		if d:IsA("BasePart") and d.Transparency < 1 then
+		-- (Parts parked far under the world, such as the crowd's unused flags, aren't drawn.)
+		if d:IsA("BasePart") and d.Transparency < 1 and d.CFrame.Y > -5000 then
 			local ok, q = pcall(Gui.partOf, d)
 			if not ok then
 				local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = d.CFrame:GetComponents()
 				q = { shape = "Block", name = d:GetFullName(), cf = { x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 }, size = { d.Size.X, d.Size.Y, d.Size.Z }, color = d.Color:ToHex(), transparency = d.Transparency, material = "Metal" }
 			end
 			withGround(q)
-			if tonumber(d.Name) or (d.Name == "Part" and d.Parent and d.Parent:IsA("Model")) then
+			if tonumber(d.Name) or (not spec.plainParts and d.Name == "Part" and d.Parent and d.Parent:IsA("Model")) then
 				q.model = d.Parent.Name
 			end
 			table.insert(parts, q)

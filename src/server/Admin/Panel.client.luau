@@ -102,10 +102,24 @@ local function targetCard(): any
 end
 
 -- ---------- Fly, noclip and speed (this player's own avatar) ----------
+-- Flying works like Minecraft's creative mode (Kegan, 2026-12-18): double-tap jump on foot to take
+-- off or drop, jump (Space) climbs, Shift sinks, WASD moves flat whichever way the camera looks,
+-- Ctrl flies twice as fast, and letting go stops you dead (no drift). Sinking onto the ground
+-- lands you. The fly speed is picked on the chip at the bottom while flying (- / +), or in the
+-- panel's Move page; on a phone the chip has hold-to-climb and hold-to-sink buttons too.
 local flying = false
 local noclip = false
 local flyForce: LinearVelocity? = nil
 local flyAlign: AlignOrientation? = nil
+local flyVel = Vector3.zero
+local FLY_BASE = 40 -- studs a second at x1 (a 5-stud avatar: about Minecraft's fly speed, scaled)
+local FLY_SPEEDS = { 0.5, 1, 2, 4, 8, 16 }
+local flySpeed = 2 -- an index into FLY_SPEEDS
+local holdUp, holdDown = false, false -- the phone chip's buttons
+local lastJump = 0 -- the last JumpRequest (it repeats every frame while jump is held)
+local pressAt = 0 -- when the last separate jump press began
+local flyChanged: () -> () = function() end
+local menuCovered = false -- a menu or pop-up covers the screen (placeToggle, below)
 
 local function rootPart(): BasePart?
 	local c = player.Character
@@ -114,6 +128,7 @@ end
 
 local function stopFly()
 	flying = false
+	holdUp, holdDown = false, false
 	if flyForce then
 		local att = flyForce.Attachment0
 		flyForce:Destroy()
@@ -128,7 +143,9 @@ local function stopFly()
 	local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if h then
 		h.PlatformStand = false
+		h:ChangeState(Enum.HumanoidStateType.Freefall)
 	end
+	flyChanged()
 end
 
 local function startFly()
@@ -139,6 +156,7 @@ local function startFly()
 	end
 	stopFly()
 	flying = true
+	flyVel = Vector3.zero
 	local att = Instance.new("Attachment")
 	att.Name = "AdminFly"
 	att.Parent = root
@@ -159,33 +177,87 @@ local function startFly()
 	if h then
 		h.PlatformStand = true
 	end
+	flyChanged()
 end
 
-local FLY_SPEED = 80
-RunService.RenderStepped:Connect(function()
+-- Only on foot: in a car, Space is the drift.
+local function canFly(): boolean
+	return TownCamera.isWalking() and GetIn.riding() == nil and rootPart() ~= nil
+end
+
+-- A separate jump press is a JumpRequest after a gap (held jump repeats every frame). Two presses
+-- within 0.3 s toggle flying, as in Minecraft.
+UserInputService.JumpRequest:Connect(function()
+	local t = os.clock()
+	local fresh = t - lastJump > 0.1
+	lastJump = t
+	if not fresh then
+		return
+	end
+	if t - pressAt < 0.3 then
+		pressAt = 0
+		if flying then
+			stopFly()
+		elseif canFly() then
+			startFly()
+		end
+	else
+		pressAt = t
+	end
+end)
+
+local function keyDown(...: Enum.KeyCode): boolean
+	for _, k in { ... } do
+		if UserInputService:IsKeyDown(k) then
+			return true
+		end
+	end
+	return false
+end
+
+local function ground(root: BasePart, h: Humanoid?): boolean
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { player.Character :: any }
+	local reach = root.Size.Y / 2 + (if h then h.HipHeight else 2) + 0.4
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -reach, 0), params)
+	return hit ~= nil and hit.Instance.CanCollide
+end
+
+RunService.RenderStepped:Connect(function(dt: number)
 	local lv, ao = flyForce, flyAlign
-	if flying and lv and ao then
-		local cam = workspace.CurrentCamera
-		local look = cam.CFrame
-		local move = Vector3.zero
-		-- WASD, or the thumbstick, follows the camera; Space goes up and Q (or Ctrl) down.
-		local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-		if h and h.MoveDirection.Magnitude > 0 then
-			local flat = Vector3.new(look.LookVector.X, 0, look.LookVector.Z)
-			local ahead = if flat.Magnitude > 0 then flat.Unit else Vector3.zAxis
-			-- MoveDirection is flat; tilt it with the camera's pitch when heading where it looks.
-			local along = h.MoveDirection:Dot(ahead)
-			move = h.MoveDirection + Vector3.new(0, look.LookVector.Y * along, 0)
-		end
-		if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
-			move += Vector3.yAxis
-		end
-		if UserInputService:IsKeyDown(Enum.KeyCode.Q) or UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
-			move -= Vector3.yAxis
-		end
-		local fast = if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then 3 else 1
-		lv.VectorVelocity = if move.Magnitude > 0 then move.Unit * FLY_SPEED * fast * GetIn.speedScale else Vector3.zero
-		ao.CFrame = CFrame.lookAt(Vector3.zero, Vector3.new(look.LookVector.X, 0, look.LookVector.Z) + Vector3.new(0, 0, 1e-4))
+	if not (flying and lv and ao) then
+		return
+	end
+	local root = rootPart()
+	if not root or GetIn.riding() ~= nil then
+		stopFly()
+		return
+	end
+	local look = workspace.CurrentCamera.CFrame.LookVector
+	local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	-- WASD (or the thumbstick) moves flat, the way the camera faces; MoveDirection already is.
+	local move = if h then Vector3.new(h.MoveDirection.X, 0, h.MoveDirection.Z) else Vector3.zero
+	if move.Magnitude > 1 then
+		move = move.Unit
+	end
+	local typing = UserInputService:GetFocusedTextBox() ~= nil
+	local up = holdUp or (not typing and keyDown(Enum.KeyCode.Space, Enum.KeyCode.ButtonA)) or os.clock() - lastJump < 0.12
+	local down = holdDown or (not typing and keyDown(Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift, Enum.KeyCode.ButtonB))
+	local y = (if up then 1 else 0) - (if down then 1 else 0)
+	local fast = if not typing and keyDown(Enum.KeyCode.LeftControl, Enum.KeyCode.RightControl, Enum.KeyCode.ButtonL3) then 2 else 1
+	local speed = FLY_BASE * FLY_SPEEDS[flySpeed] * fast
+	local want = Vector3.new(move.X * speed, y * speed * 0.75, move.Z * speed)
+	-- A quick ease in and out (a tenth of a second), so it starts and stops crisply but never jerks.
+	flyVel = flyVel:Lerp(want, 1 - math.exp(-dt * 22))
+	if want.Magnitude == 0 and flyVel.Magnitude < 0.5 then
+		flyVel = Vector3.zero
+	end
+	lv.VectorVelocity = flyVel
+	ao.CFrame = CFrame.lookAt(Vector3.zero, Vector3.new(look.X, 0, look.Z) + Vector3.new(0, 0, 1e-4))
+	-- Sinking onto solid ground lands you.
+	if down and not up and ground(root, h) then
+		stopFly()
 	end
 end)
 RunService.Stepped:Connect(function()
@@ -200,7 +272,70 @@ end)
 player.CharacterAdded:Connect(function()
 	flying = false
 	flyForce, flyAlign = nil, nil
+	flyChanged()
 end)
+
+-- The fly chip, bottom centre while flying: the speed with - and +, and on a phone hold-to-climb
+-- and hold-to-sink buttons.
+local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local CHIP_W = if touch then 336 else 224
+local flyChip, chipFace = Ui.shadowed({
+	Name = "AdminFly",
+	Visible = false,
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -16),
+	Size = UDim2.fromOffset(CHIP_W, 56),
+	ZIndex = 55,
+	Parent = holder,
+}, { radius = 14, stroke = 2.5, drop = 3, colors = "navy" })
+local chipScale = Ui.new("UIScale", { Parent = flyChip }) :: UIScale
+flyChip:SetAttribute("NoMotion", true)
+Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = chipFace })
+local function chipButton(order: number, text: string, colors: string, onClick: (() -> ())?): TextButton
+	local shadow, face = Ui.button({ Size = UDim2.fromOffset(40, 40), LayoutOrder = order, ZIndex = 56, Parent = chipFace }, colors, onClick, { radius = 10, stroke = 2, drop = 2, text = text, textSize = 26 })
+	shadow:SetAttribute("NoMotion", true)
+	return face
+end
+local function hold(face: TextButton, set: (boolean) -> ())
+	face.InputBegan:Connect(function(i: InputObject)
+		if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then
+			set(true)
+		end
+	end)
+	face.InputEnded:Connect(function(i: InputObject)
+		if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then
+			set(false)
+		end
+	end)
+end
+if touch then
+	hold(chipButton(1, "▼", "garage"), function(on: boolean)
+		holdDown = on
+	end)
+end
+chipButton(2, "-", "broke", function()
+	flySpeed = math.max(1, flySpeed - 1)
+	flyChanged()
+end)
+local speedText = Ui.text({ Name = "Speed", Text = "", TextSize = 22, Size = UDim2.fromOffset(110, 40), LayoutOrder = 3, ZIndex = 56, Stroke = 2, Parent = chipFace })
+chipButton(4, "+", "green", function()
+	flySpeed = math.min(#FLY_SPEEDS, flySpeed + 1)
+	flyChanged()
+end)
+if touch then
+	hold(chipButton(5, "▲", "garage"), function(on: boolean)
+		holdUp = on
+	end)
+end
+local function speedName(i: number): string
+	local v = FLY_SPEEDS[i]
+	return `FLY ×{v}`
+end
+flyChanged = function()
+	flyChip.Visible = flying and not menuCovered
+	speedText.Text = speedName(flySpeed)
+end
+flyChanged()
 
 -- ---------- The debug readout (top right) ----------
 local debugOn = false
@@ -553,7 +688,7 @@ local function pageMove(list: Instance, redraw: () -> ())
 		redraw()
 	end)
 	local s = row(list, 3)
-	label(s, "Speed", 60)
+	label(s, "Walk", 60)
 	for _, v in SPEEDS do
 		button(s, `x{v}`, 60, if GetIn.speedScale == v then "green" else "grey", function()
 			GetIn.speedScale = v
@@ -561,8 +696,21 @@ local function pageMove(list: Instance, redraw: () -> ())
 			redraw()
 		end)
 	end
-	local tip = row(list, 4, 44)
-	Ui.text({ Text = "Fly: WASD to move, Space up, Q down, Shift faster.", Body = true, TextSize = 14, TextColor3 = Ui.MUTED, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 1, 0), Parent = tip })
+	-- The fly speed and how to fly, one block (row 4) so the rows below keep their order.
+	local block = row(list, 4, ROW + 42)
+	local blockList = block:FindFirstChildOfClass("UIListLayout") :: UIListLayout
+	blockList.FillDirection = Enum.FillDirection.Vertical
+	local f = row(block, 1)
+	label(f, "Fly", 60)
+	for i, v in FLY_SPEEDS do
+		button(f, `x{v}`, 52, if flySpeed == i then "green" else "grey", function()
+			flySpeed = i
+			flyChanged()
+			redraw()
+		end)
+	end
+	local tip = row(block, 2, 36)
+	Ui.text({ Text = "Double-tap jump to fly or drop. Space up, Shift down, Ctrl faster.", Body = true, TextSize = 14, TextColor3 = Ui.MUTED, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 1, 0), Parent = tip })
 
 	heading(list, "Teleport the chosen player", 5)
 	local t = row(list, 6)
@@ -1061,10 +1209,29 @@ local function placeToggle()
 	if not (root and root:IsA("GuiObject")) then
 		return
 	end
-	local covered = false
 	local screen = root.AbsoluteSize
+	-- A menu covers the screen with something you can see or tap (a dimmed backdrop, a tap-away
+	-- button). Empty full-screen layers don't count: the reward fly-to-HUD layer (Popups/Fly) stays
+	-- in the HUD after the first reward and hid this button for good (Kegan, 2026-12-18).
+	local function covers(c: Instance, depth: number): boolean
+		if not (c:IsA("GuiObject") and c.Visible and c.AbsoluteSize.X >= screen.X * 0.6 and c.AbsoluteSize.Y >= screen.Y * 0.6) then
+			return false
+		end
+		if c:IsA("GuiButton") or c.BackgroundTransparency < 1 then
+			return true
+		end
+		if depth > 0 then
+			for _, k in c:GetChildren() do
+				if covers(k, depth - 1) then
+					return true
+				end
+			end
+		end
+		return false
+	end
+	local covered = false
 	for _, c in root:GetChildren() do
-		if c:IsA("GuiObject") and c.Visible and c.AbsoluteSize.X >= screen.X * 0.6 and c.AbsoluteSize.Y >= screen.Y * 0.6 then
+		if covers(c, 2) then
 			covered = true
 			break
 		end
@@ -1082,6 +1249,13 @@ local function placeToggle()
 	toggleHolder.AnchorPoint = Vector2.new(0, 0)
 	toggleHolder.Position = UDim2.fromOffset(math.floor(12 * s + 0.5), math.floor(y - top + 0.5))
 	toggleHolder.Visible = open ~= nil or not covered
+	-- The fly chip at the HUD's size, out of the way of menus; the admin toasts sit above it.
+	menuCovered = covered
+	chipScale.Scale = s
+	flyChip.Visible = flying and not covered and open == nil
+	if toastLabel then
+		(toastLabel :: TextLabel).Position = UDim2.new(0.5, 0, 1, if flying then -(16 + 56 * s + 16) else -24)
+	end
 end
 task.spawn(function()
 	while toggle.Parent do

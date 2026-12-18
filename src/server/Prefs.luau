@@ -365,8 +365,14 @@ function Prefs.watchFound(players: Players, inside: (string, number, number, num
 				if root and Prefs.markFound then
 					local at = root.Position
 					for id in Prefs.FINDABLE do
-						if not Prefs.hasFound(player, id) and inside(id, at.X, at.Y, at.Z) then
-							Prefs.markFound(player, id)
+						-- (One place's check failing mustn't stop the others, or this loop, for good.)
+						if not Prefs.hasFound(player, id) then
+							local ok, isIn = pcall(inside, id, at.X, at.Y, at.Z)
+							if ok and isIn then
+								Prefs.markFound(player, id)
+							elseif not ok then
+								warn(`[Cartopia] found check {id}: {isIn}`)
+							end
 						end
 					end
 				end

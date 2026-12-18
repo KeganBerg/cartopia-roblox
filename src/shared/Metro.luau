@@ -2445,6 +2445,11 @@ function Metro.fixed(season: string?): { Piece }
 			for _, st in rimStretches(si, 0) do
 				local a0, a1 = st[1], st[2]
 				-- (Not across the side streets' own sidewalks at the corners: those run on out.)
+				-- The sides along u own the four corner squares: the others stop at their kerb,
+				-- so no corner is laid twice (it flickered).
+				if not sd[3] then
+					a0, a1 = math.max(a0, Metro.V0 - KERB), math.min(a1, Metro.V1 + KERB)
+				end
 				local len = a1 - a0
 				local n = math.ceil(len / 2000)
 				for k = 0, n - 1 do

@@ -23,13 +23,13 @@ return function(test)
 			local list = Floors.plan(t, t.unit.seed)
 			assert(#list >= 2, `a tower with only {#list} floors`)
 			total += #list
-			assert(list[#list].kind == "roof" and list[#list].y == t.top, "no roof on top")
+			assert(list[#list].kind == "roof" and math.abs(list[#list].y - (t.top + 0.15)) < 1e-6, "no roof on top (its deck 0.15 over the tower's top)")
 			local last = -math.huge
 			for _, f in list do
 				kinds[f.kind] = true
 				assert(f.y > last, "floors out of order")
 				last = f.y
-				assert(f.y >= t.base and f.y <= t.top, "a floor outside its tower")
+				assert(f.y >= t.base and f.y <= t.top + 0.15, "a floor outside its tower")
 				if f.kind ~= "roof" then
 					assert(f.y + Floors.H <= t.top, "a floor through the roof")
 				end
@@ -38,7 +38,7 @@ return function(test)
 				for _, s in t.segs do
 					-- (A home tower's home storeys are its whole top block: their glass is its faces.)
 					local inset = if f.homes and f.kind ~= "roof" then 0 elseif f.kind == "roof" then 1 else Floors.INSET
-					if f.y >= s[1] - 0.01 and f.y <= s[2] + 0.01 and f.W <= s[5] - 2 * inset + 0.01 and f.D <= s[6] - 2 * inset + 0.01 then
+					if f.y >= s[1] - 0.01 and f.y <= s[2] + (if f.kind == "roof" then 0.16 else 0.01) and f.W <= s[5] - 2 * inset + 0.01 and f.D <= s[6] - 2 * inset + 0.01 then
 						inside = true
 					end
 				end

@@ -773,7 +773,7 @@ local function build(season: string?): { Group }
 			-- The arrow on top, pointing ahead (+v), its tail a flat 9.
 			add(P, "VaneShaft", "Block", 0, 11.2, 0, 0.12, 0.12, 4.6, iron, { m = "Metal" })
 			add(P, "VaneHead", "Wedge", 0, 11.2, 2.7, 0.1, 0.9, 1, iron, { m = "Metal", rx = HALF_PI })
-			add(P, "VaneTail", "Block", 0, 11.25, -2.5, 0.08, 1.5, 1.2, brass, { m = "Metal", text = "9", tc = "#2f3338", ts = "none", font = "Oswald", pad = 0.02, both = true, ry = HALF_PI })
+			add(P, "VaneTail", "Block", 0, 11.25, -2.5, 1.2, 1.5, 0.08, brass, { m = "Metal", text = "9", tc = "#2f3338", ts = "none", font = "Oswald", pad = 0.02, both = true, ry = HALF_PI })
 			add(P, "VaneCap", "Ball", 0, 11.2, 0, 0.35, 0.35, 0.35, brass, { m = "Metal" })
 			table.insert(out, g)
 		end
@@ -1071,10 +1071,12 @@ local function build(season: string?): { Group }
 		local rank = at("taxiRank", q.id, f.sal, 0, DONE)
 		local R = rank.pieces
 		-- (Out at the kerb in front of Sal: the rank's post and its sign, read along the street.)
-		local ku, kv = 0.5, 6.5
-		add(R, "RankPost", "Cylinder", ku, 3.4, kv, 6.8, 0.36, 0.36, "#263238", { rz = HALF_PI, m = "Metal", solid = true })
+		-- (Off to Sal's side, so the sign never hides him or his ❗ from the street; the post holds the
+		-- sign up from under it, the sign's faces read by traffic both ways.)
+		local ku, kv = -3, 6.5
+		add(R, "RankPost", "Cylinder", ku, 2.5, kv, 5, 0.36, 0.36, "#263238", { rz = HALF_PI, m = "Metal", solid = true })
 		add(R, "RankBase", "Cylinder", ku, 0.12, kv, 0.24, 1.2, 1.2, "#37474f", { rz = HALF_PI, m = "Metal" })
-		add(R, "RankSign", "Block", ku, 6.2, kv, 0.2, 1.5, 3.4, "#fdd835", { m = "SmoothPlastic", ry = HALF_PI, text = "TAXI", tc = "#1b1b1b", ts = "none", both = true, font = "LuckiestGuy", pad = 0.1 })
+		add(R, "RankSign", "Block", ku, 6.2, kv, 3.4, 1.5, 0.2, "#fdd835", { m = "SmoothPlastic", ry = HALF_PI, text = "TAXI", tc = "#1b1b1b", ts = "none", both = true, font = "LuckiestGuy", pad = 0.1 })
 		for k = 0, 7 do
 			add(R, "Check", "Block", ku, 5.23, kv - 1.5 + k * 0.43, 0.24, 0.43, 0.43, if k % 2 == 0 then "#1b1b1b" else "#fafafa", { lod = "fine" })
 		end
@@ -1873,7 +1875,7 @@ local function build(season: string?): { Group }
 		local tbl = group("errandsPie", q.id, pieStep.x, pieStep.y, pieStep.z, 0, 0, 3)
 		table_(tbl.pieces, 0, 0, 0, "#c8e6c9")
 		pie(tbl.pieces, 0, 2.75, 0)
-		add(tbl.pieces, "PieNote", "Block", 1, 2.78, 0.6, 0.8, 0.04, 0.5, "#fff8e1", { text = "SILAS", tc = "#3e2723", font = "PermanentMarker", pad = 0.06, rx = -HALF_PI })
+		add(tbl.pieces, "PieNote", "Block", 1, 2.78, 0.6, 0.8, 0.5, 0.04, "#fff8e1", { text = "SILAS", tc = "#3e2723", font = "PermanentMarker", pad = 0.06, rx = HALF_PI })
 		table.insert(out, tbl)
 	end
 
@@ -1886,7 +1888,7 @@ local function build(season: string?): { Group }
 		local log = at("surveyLog", q.id, sv.scope, 0, DONE)
 		add(log.pieces, "LogStand", "Block", -2.6, 1.6, -1.5, 0.3, 3.2, 0.3, "#5d4037", { m = "Wood" })
 		add(log.pieces, "LogBook", "Block", -2.6, 3.3, -1.5, 1.6, 0.25, 1.2, "#283593", { rx = -0.4 })
-		add(log.pieces, "LogPage", "Block", -2.6, 3.43, -1.5, 1.4, 0.04, 1.05, "#fff8e1", { rx = -0.4, text = "COMET LOG", tc = "#283593", font = "PermanentMarker", pad = 0.08 })
+		add(log.pieces, "LogPage", "Block", -2.6, 3.43, -1.5, 1.4, 1.05, 0.04, "#fff8e1", { rx = HALF_PI - 0.4, text = "COMET LOG", tc = "#283593", font = "PermanentMarker", pad = 0.08 })
 		lantern(log.pieces, -1.6, 0, -2.4, true)
 		table.insert(out, log)
 		for k, cm in CampQuests.COMETS do
