@@ -118,7 +118,8 @@ return function(test)
 		for _, q in SideQuests.LIST do
 			for i = 1, #q.steps do
 				local x, _, z = SideQuests.target(q, i)
-				if x then
+				-- (Meridian City stands on its own ground, out past the rim: tests/cityquests.)
+				if x and not Metro.inside(x, z) then
 					clear(`side quest {q.id} step {i}`, x, z)
 				end
 			end

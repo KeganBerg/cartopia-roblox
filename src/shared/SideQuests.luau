@@ -79,6 +79,12 @@ local ThemePark = (
 		else (require :: any)("./ThemePark")
 ) :: any
 
+local CityQuests = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("CityQuests"))
+		else (require :: any)("./CityQuests")
+) :: any
+
 local SideQuests = {}
 
 SideQuests.PAY = { coins = 600, coinsPerLevel = 200, secretBucks = 15 }
@@ -90,7 +96,12 @@ SideQuests.DONE = 99 -- the step a finished quest is on
 -- needs: a flag the server must have set for the player first (e.g. "IceVault": the ice cave's vault is open).
 -- hidden: no sparkle clue at it until you're right by it (a spot that's the secret to find).
 -- reach: closer than REACH (a strongbox inside a crane cab: not from the deck outside it).
-export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string?, needs: string?, hidden: boolean?, reach: number? }
+-- timed: seconds to get here from the step before (a fare before the meter runs out); the server
+-- starts the clock as the step before is reached (or, run out, as you go back to where the run
+-- starts: restart) and the step needs its flag "Leg:<quest id>" (server/SideQuests).
+-- late: what the tracker says once a timed step's time has run out. restart: "giver" (back to the
+-- giver for another go: Auntie Mei's hot basket) or, by default, the step before.
+export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string?, needs: string?, hidden: boolean?, reach: number?, timed: number?, late: string?, restart: string? }
 export type Quest = {
 	id: string,
 	name: string,
@@ -347,6 +358,89 @@ local function build(): { Quest }
 			giver = giverAt(f, "Lu the Photographer", "I'm making a postcard set: one shot from every gorge!", "The postcards are selling out! Your shots are the best ones."),
 			steps = steps,
 			finish = "Four perfect postcards. Thank you!",
+		})
+	end
+
+	-- Meridian City's everyday quests (Kegan's approved plan, 2026-12-18; where everything is:
+	-- shared/CityQuests). Each stop is on the street's sidewalk (band: not from the sewer under it).
+	local function city(st: any, text: string, extra: { [string]: any }?): Step
+		local out: Step = { x = st.x, y = st.y, z = st.z, text = text, band = CityQuests.BAND }
+		for k, v in extra or {} do
+			(out :: any)[k] = v
+		end
+		return out
+	end
+	local function cityGiver(st: any, name: string, say: string, thanks: string): any
+		-- (Their frame: o out to the street the way they face, a along the shop front.)
+		local ox, oz = math.sin(st.yaw), math.cos(st.yaw)
+		return { name = name, x = st.x, y = st.y, z = st.z, say = say, thanks = thanks, ax = oz, az = -ox, ox = -ox, oz = -oz, city = true }
+	end
+	-- 7. Rush Hour Fares: Sal's cab is in the shop; drive his five fares, each before the meter runs out.
+	do
+		local f = CityQuests.fares()
+		local steps: { Step } = {}
+		for k, fare in f.fares do
+			local lead = if k == 1 then "" else "At the kerb, the next fare waves you down. "
+			table.insert(steps, city(fare.stop, `{lead}Fare {k} of 5: {fare.who} {fare.does} {fare.stop.name}. Drive there before the meter runs out!`, {
+				timed = fare.time,
+				late = `The meter ran out and {fare.who} got out to walk! Go back to where they got in to pick them up again.`,
+			}))
+		end
+		table.insert(quests, {
+			id = "fares",
+			name = "Rush Hour Fares",
+			secret = false,
+			giver = cityGiver(f.sal, "Sal the Cabbie", "My cab's in the shop and five fares are waiting! Take them in your car, and beat the meter every time.", "Five fares, five big tips. You ever want to drive a cab, kid, you call me!"),
+			steps = steps,
+			finish = "Every fare on time! Sal hands over the tips.",
+		})
+	end
+	-- 8. Dumpling Dash: Auntie Mei's four orders round Chinatown, each before it goes cold.
+	do
+		local d = CityQuests.dumplings()
+		local steps: { Step } = {}
+		for k, o in d.orders do
+			table.insert(steps, city(o.stop, `Basket {k} of 4: hot dumplings for {o.name}. Quick, before they go cold!`, {
+				timed = o.time,
+				restart = "giver",
+				late = "Too slow! The dumplings went cold. Back to Auntie Mei's for a hot basket.",
+			}))
+		end
+		table.insert(quests, {
+			id = "dumplings",
+			name = "Dumpling Dash",
+			secret = false,
+			giver = cityGiver(d.mei, "Auntie Mei", "Four orders and my delivery boy is off sick! Hot dumplings, quick, before they go cold!", "Every basket got there steaming. You're family now!"),
+			steps = steps,
+			finish = "Four hot baskets, four happy shops! Mei pays you in coins and dumplings.",
+		})
+	end
+	-- 9. Dockside Crates: five crates off Foreman Hank's pallet, each to its boat before the horn.
+	do
+		local c = CityQuests.crates()
+		local WHERE = {
+			"the trawler SALTY SUE, on the west quay",
+			"the tug BIG BERTHA, along the lighthouse pier",
+			"the tug LITTLE TOOT, at the end of the south quay",
+			"the yacht SEA BREEZE, down the jetty",
+			"the lighthouse, at the end of the pier",
+		}
+		local steps: { Step } = {}
+		for k, b in c.boats do
+			table.insert(steps, city(c.yard, `Crate {k} of 5: grab the crate stencilled {b.name} off Hank's pallet.`, { reach = 10 }))
+			table.insert(steps, city(b.stop, `Carry it to {WHERE[k]}, before the horn!`, {
+				timed = b.time,
+				reach = 10,
+				late = "HONK! The horn went and the crate missed its boat. Back to Hank's pallet for another go.",
+			}))
+		end
+		table.insert(quests, {
+			id = "crates",
+			name = "Dockside Crates",
+			secret = false,
+			giver = cityGiver(c.hank, "Foreman Hank", "Tide's turning and five boats are waiting on their crates! Each one's stencilled with its boat. Beat the horn!", "Not one boat sailed short. Best hand on the docks!"),
+			steps = steps,
+			finish = "Five crates, five boats, no horns! Hank pays you off.",
 		})
 	end
 
@@ -830,6 +924,22 @@ SideQuests.LOOKS = {
 	courierA = { skin = "#c68642", shirt = "#ad1457", pants = "#37474f", top = "tee", hair = "ponytail", hairColour = "#1b1b1b", pose = "wave" },
 	courierB = { skin = "#ffdbac", shirt = "#546e7a", pants = "#424242", top = "jacket", coat = "#6d4c41", hair = "buzz", hairColour = "#bdbdbd", glasses = true, pose = "wave" },
 	courierC = { skin = "#8d5524", shirt = "#1565c0", pants = "#455a64", top = "hoodie", coat = "#00838f", hair = "curly", hairColour = "#2b1d17", pose = "wave" },
+	-- Meridian City's quests (shared/CityQuests).
+	fares = { skin = "#e0ac69", shirt = "#fdd835", pants = "#37474f", top = "jacket", coat = "#212121", hair = "short", hairColour = "#4e342e", hat = "flat", hatColour = "#212121", beard = "#4e342e", hold = "clipboard", pose = "wave" },
+	fare1 = { skin = "#ffdbac", shirt = "#f8bbd0", pants = "#5d4037", top = "jacket", coat = "#7b1fa2", hair = "bun", hairColour = "#cfcfcf", glasses = true, hold = "shopping", pose = "wave" },
+	fare2 = { skin = "#c68642", shirt = "#ffb300", pants = "#263238", top = "hoodie", coat = "#00897b", hair = "curly", hairColour = "#1b1b1b", hat = "beret", hatColour = "#c62828", hold = "canvas", pose = "wave" },
+	fare3 = { skin = "#8d5524", shirt = "#d32f2f", pants = "#212121", top = "tee", hair = "cap", hairColour = "#1b1b1b", hatColour = "#1565c0", hold = "duffel", pose = "wave" },
+	fare4 = { skin = "#f1c27d", shirt = "#fafafa", pants = "#1f2a44", top = "jacket", coat = "#1f2a44", hair = "short", hairColour = "#5d4037", glasses = true, hold = "briefcase", pose = "wave" },
+	fare5 = { skin = "#e0ac69", shirt = "#212121", pants = "#37474f", top = "hoodie", coat = "#6a1b9a", hair = "ponytail", hairColour = "#ec407a", hold = "records", pose = "wave" },
+	dumplings = { skin = "#f1c27d", shirt = "#c62828", pants = "#212121", top = "jacket", coat = "#b71c1c", hair = "bun", hairColour = "#9e9e9e", apron = "#fafafa", glasses = true, hold = "steamer", pose = "wave" },
+	orderA = { skin = "#f1c27d", shirt = "#2e7d32", pants = "#37474f", top = "polo", hair = "short", hairColour = "#1b1b1b", glasses = true, pose = "wave" },
+	orderB = { skin = "#ffdbac", shirt = "#8d6e63", pants = "#4e342e", top = "tee", hair = "ponytail", hairColour = "#3e2723", apron = "#a5d6a7", pose = "wave" },
+	orderC = { skin = "#c68642", shirt = "#3949ab", pants = "#212121", top = "hoodie", coat = "#7e57c2", hair = "cap", hairColour = "#1b1b1b", hatColour = "#fdd835", pose = "wave" },
+	orderD = { skin = "#e0ac69", shirt = "#fff59d", pants = "#5d4037", top = "tee", hair = "long", hairColour = "#6d4c41", apron = "#66bb6a", pose = "wave" },
+	crates = { skin = "#c68642", shirt = "#ff6f00", pants = "#263238", top = "jacket", coat = "#ff8f00", hair = "short", hairColour = "#3e2723", hat = "hard", hatColour = "#fdd835", beard = "#3e2723", hold = "clipboard", pose = "wave" },
+	deckhand1 = { skin = "#ffdbac", shirt = "#1565c0", pants = "#263238", top = "stripe", hair = "beanie", hat = "beanie", hatColour = "#c62828", beard = "#8d6e63", pose = "wave" },
+	deckhand2 = { skin = "#8d5524", shirt = "#fafafa", pants = "#1f2a44", top = "stripe", hair = "beanie", hat = "beanie", hatColour = "#1f2a44", pose = "wave" },
+	deckhand3 = { skin = "#e0ac69", shirt = "#f9a825", pants = "#37474f", top = "jacket", coat = "#f9a825", hair = "curly", hairColour = "#4e342e", pose = "wave" },
 }
 SideQuests.byId = {} :: { [string]: Quest }
 for _, q in SideQuests.LIST do
@@ -862,6 +972,32 @@ for _, q in SideQuests.LIST do
 			break
 		end
 	end
+end
+
+-- A timed step needs its run's clock still going (server/SideQuests: "Leg:<quest id>").
+for _, q in SideQuests.LIST do
+	for _, st in q.steps do
+		if st.timed and not st.needs then
+			st.needs = `Leg:{q.id}`
+		end
+	end
+end
+
+-- Where a run to step p starts again once its time's run out (and where the server starts its
+-- clock): the giver ("restart" = "giver", or the first step), or the step before.
+function SideQuests.restartAt(q: Quest, p: number): (number?, number?, number?)
+	local s = q.steps[p]
+	if not s then
+		return nil
+	end
+	if (s.restart == "giver" or p == 1) and q.giver then
+		return q.giver.x, q.giver.y, q.giver.z
+	end
+	local b = q.steps[p - 1]
+	if b then
+		return b.x, b.y, b.z
+	end
+	return nil
 end
 
 function SideQuests.reward(q: Quest, level: number): { coins: number, bucks: number? }

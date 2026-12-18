@@ -4,6 +4,7 @@
 local SideQuests = require("../src/shared/SideQuests")
 local QuestProps = require("../src/shared/QuestProps")
 local Landscape = require("../src/shared/Landscape")
+local Metro = require("../src/shared/Metro")
 
 return function(test)
 	local groups = QuestProps.build("winter")
@@ -54,6 +55,10 @@ return function(test)
 
 	test("questprops: nothing out in the fields is in the rim's rock", function()
 		for _, g in groups do
+			-- (Meridian City's are on its streets: tests/cityquests.)
+			if Metro.inside(g.x, g.z) then
+				continue
+			end
 			assert(not Landscape.inRock(g.x, g.z, 4), `{g.id} is in the rock at {g.x}, {g.z}`)
 		end
 	end)

@@ -26,6 +26,7 @@ local FarmProps = shared("FarmProps")
 local StarCircle = shared("StarCircle")
 local CityKey = shared("CityKey")
 local Lantern = shared("Lantern")
+local CityQuests = shared("CityQuests")
 
 local QuestProps = {}
 
@@ -62,6 +63,8 @@ export type Group = {
 	name: string?, -- a folk's name (over their head) or an object's tag
 	hold: { lo: number, hi: number, what: string }?, -- what a folk holds, and while when
 	blink: boolean?, -- its pieces named "Blink" blink (the radio's light)
+	wave: boolean?, -- a folk who waves all the while they're shown (a fare waving down a cab)
+	waveTill: number?, -- a folk who waves while the quest's step is under this (a deckhand, till their crate's come)
 }
 
 local DONE = SideQuests.DONE
@@ -1040,6 +1043,138 @@ local function build(season: string?): { Group }
 			end
 		end
 		local _ = s3
+	end
+
+	-- ---- Meridian City's everyday quests (shared/CityQuests). A group at a stand faces out of
+	-- the shop toward the street (+v); its people stand on the sidewalk.
+	local function at(id: string, quest: string, st: any, lo: number, hi: number, turn: number?): Group
+		return group(id, quest, st.x, st.y, st.z, st.yaw + (turn or 0), lo, hi)
+	end
+	local function person(id: string, quest: string, st: any, lo: number, hi: number, look: string, name: string, turn: number?): Group
+		local g = at(id, quest, st, lo, hi, turn)
+		g.folk = SideQuests.LOOKS[look]
+		g.name = name
+		table.insert(out, g)
+		return g
+	end
+
+	-- 7. Rush Hour Fares: Sal at the taxi rank (its sign and a luggage trolley), each fare waiting
+	-- at the kerb where the last got out (waving you down), then at their stop with their things.
+	do
+		local q = byId.fares
+		local f = CityQuests.fares()
+		local rank = at("taxiRank", q.id, f.sal, 0, DONE)
+		local R = rank.pieces
+		-- (Out at the kerb in front of Sal: the rank's post and its sign, read along the street.)
+		local ku, kv = 0.5, 6.5
+		add(R, "RankPost", "Cylinder", ku, 3.4, kv, 6.8, 0.36, 0.36, "#263238", { rz = HALF_PI, m = "Metal", solid = true })
+		add(R, "RankBase", "Cylinder", ku, 0.12, kv, 0.24, 1.2, 1.2, "#37474f", { rz = HALF_PI, m = "Metal" })
+		add(R, "RankSign", "Block", ku, 6.2, kv, 0.2, 1.5, 3.4, "#fdd835", { m = "SmoothPlastic", ry = HALF_PI, text = "TAXI", tc = "#1b1b1b", ts = "none", both = true, font = "LuckiestGuy", pad = 0.1 })
+		for k = 0, 7 do
+			add(R, "Check", "Block", ku, 5.23, kv - 1.5 + k * 0.43, 0.24, 0.43, 0.43, if k % 2 == 0 then "#1b1b1b" else "#fafafa", { lod = "fine" })
+		end
+		add(R, "RankRoof", "Block", ku, 7.05, kv, 0.5, 0.2, 3.6, "#263238", { m = "Metal" })
+		-- (A bench for the fares against the hotel's front, facing the street.)
+		local bu, bv = -5, -1.6
+		add(R, "BenchSeat", "Block", bu, 1.5, bv, 4.2, 0.3, 1.3, "#6d4c33", { m = "WoodPlanks", solid = true })
+		add(R, "BenchBack", "Block", bu, 2.5, bv - 0.6, 4.2, 1.4, 0.2, "#6d4c33", { m = "WoodPlanks" })
+		for _, e in { -1, 1 } do
+			add(R, "BenchLeg", "Block", bu + e * 1.8, 0.75, bv, 0.25, 1.5, 1.2, "#263238", { m = "Metal" })
+		end
+		-- (Luggage by the bench.)
+		add(R, "Suitcase", "Block", bu - 3, 1.2, bv, 1.6, 2.4, 0.8, "#8e2b2b", { m = "Leather" })
+		add(R, "SuitcaseHandle", "Block", bu - 3, 2.55, bv, 0.7, 0.3, 0.2, "#1b1b1b", { m = "Rubber", lod = "fine" })
+		add(R, "Suitcase", "Block", bu - 3.2, 0.7, bv + 1.2, 1.4, 1.4, 0.9, "#2e5e8e", { m = "Leather" })
+		table.insert(out, rank)
+		for k, fare in f.fares do
+			-- Waiting to be picked up: the first at the rank, each next where the last got out.
+			local wait = if k == 1 then CityQuests.atShop({ x = f.sal.x, y = f.sal.y, z = f.sal.z, yaw = f.sal.yaw + math.pi }, 4.5, 7) else f.fares[k - 1].wait
+			local w = person(`fareWait:{k}`, q.id, wait, 0, k - 1, fare.look, fare.who)
+			w.wave = true
+			-- There, with their things, at the shop's door.
+			person(`fareThere:{k}`, q.id, fare.wait, k + 1, DONE, fare.look, fare.who, math.pi * 0.85)
+		end
+	end
+
+	-- 8. Dumpling Dash: Auntie Mei's steamer cart outside her shop; each shop's keeper out front,
+	-- waving for their order till it's come, then holding the takeaway box.
+	do
+		local q = byId.dumplings
+		local d = CityQuests.dumplings()
+		local cart = at("meiCart", q.id, d.mei, 0, DONE)
+		local C = cart.pieces
+		local cu, cv = -3.8, 0.4
+		add(C, "CartBody", "Block", cu, 2.1, cv, 3.6, 1.6, 2.2, "#b71c1c", { m = "WoodPlanks", solid = true })
+		add(C, "CartTop", "Block", cu, 2.95, cv, 3.8, 0.12, 2.4, "#5d4037", { m = "Wood" })
+		add(C, "CartTrim", "Block", cu, 1.25, cv, 3.7, 0.12, 2.3, "#d4a72c", { m = "Metal", lod = "fine" })
+		add(C, "CartSign", "Block", cu, 2.1, cv - 1.12, 3.2, 1.1, 0.05, "#b71c1c", { text = "HOT DIM SUM", tc = "#ffd23f", ts = "none", font = "LuckiestGuy", pad = 0.1 })
+		for _, e in { -1, 1 } do
+			add(C, "CartWheel", "Cylinder", cu + e * 1.95, 0.75, cv + 0.5, 0.22, 1.5, 1.5, "#212121", { m = "Rubber" })
+			add(C, "CartLeg", "Block", cu + e * 1.5, 0.65, cv - 0.6, 0.2, 1.3, 0.2, "#5d4037", { m = "Wood" })
+		end
+		add(C, "CartHandle", "Block", cu, 2.7, cv + 1.55, 3.4, 0.14, 0.14, "#5d4037", { m = "Wood", lod = "fine" })
+		-- Bamboo steamers in stacks, a wisp of steam over each.
+		for j, sp in { { -1, 0.1, 3 }, { 0.15, -0.3, 2 }, { 1.2, 0.3, 4 } } do
+			for k = 0, sp[3] - 1 do
+				add(C, "Steamer", "Cylinder", cu + sp[1], 3.25 + k * 0.42, cv + sp[2], 0.4, 1.05, 1.05, "#d9b77a", { rz = HALF_PI, m = "WoodPlanks" })
+				add(C, "SteamerBand", "Cylinder", cu + sp[1], 3.25 + k * 0.42, cv + sp[2], 0.1, 1.09, 1.09, "#a8844a", { rz = HALF_PI, m = "Wood", lod = "fine" })
+			end
+			add(C, "SteamerLid", "Cylinder", cu + sp[1], 3.1 + sp[3] * 0.42, cv + sp[2], 0.12, 0.9, 0.9, "#c9a46a", { rz = HALF_PI, m = "WoodPlanks" })
+			add(C, "Steam", "Ball", cu + sp[1], 3.7 + sp[3] * 0.42, cv + sp[2], 0.7, 0.9, 0.7, "#ffffff", { t = 0.55, m = "SmoothPlastic", lod = "fine" })
+			local _ = j
+		end
+		-- A red paper lantern over it on a pole.
+		add(C, "LanternPole", "Cylinder", cu - 1.8, 4.6, cv + 1, 6.6, 0.16, 0.16, "#5d4037", { rz = HALF_PI, m = "Wood" })
+		add(C, "LanternArm", "Block", cu - 1.1, 7.8, cv + 1, 1.6, 0.12, 0.12, "#5d4037", { m = "Wood" })
+		add(C, "PaperLantern", "Ball", cu - 0.45, 6.9, cv + 1, 1.2, 1.4, 1.2, "#d32f2f", { s = "Egg", m = "SmoothPlastic", light = { colour = "#ff8a65", range = 10, brightness = 0.6 } })
+		add(C, "LanternCap", "Cylinder", cu - 0.45, 7.65, cv + 1, 0.16, 0.5, 0.5, "#d4a72c", { rz = HALF_PI, m = "Metal", lod = "fine" })
+		add(C, "LanternTassel", "Block", cu - 0.45, 5.95, cv + 1, 0.12, 0.6, 0.12, "#ffd23f", { m = "Fabric", lod = "fine" })
+		table.insert(out, cart)
+		for k, o in d.orders do
+			local g = person(`dumplingOrder:{k}`, q.id, o.who, 0, DONE, o.look, o.name)
+			g.name = nil
+			g.hold = { lo = k + 1, hi = DONE, what = "takeaway" }
+		end
+	end
+
+	-- 9. Dockside Crates: Hank's pallet of five crates (one fewer for each you've taken), each
+	-- stencilled with its boat, and a deckhand at each boat, waving for theirs, the crate down
+	-- beside them once it's come.
+	do
+		local q = byId.crates
+		local c = CityQuests.crates()
+		local INK = { "#c62828", "#1565c0", "#2e7d32", "#6a1b9a", "#ef6c00" }
+		local function crate(P: { Piece }, u: number, y: number, v: number, name: string, ink: string, turn: number)
+			local o: { Piece } = {}
+			add(o, "Crate", "Block", 0, 1.3, 0, 3, 2.6, 2.6, "#b08a5a", { m = "WoodPlanks", solid = true })
+			for _, h in { 0.12, 2.48 } do
+				add(o, "CrateRim", "Block", 0, h, 0, 3.06, 0.24, 2.66, "#8d6b44", { m = "Wood", lod = "fine" })
+			end
+			for _, e in { -1, 1 } do
+				add(o, "CrateSlat", "Block", e * 1.42, 1.3, 0, 0.24, 2.5, 2.66, "#8d6b44", { m = "Wood", lod = "fine" })
+			end
+			-- (The boat's name stencilled on its front, read from -v, and its back.)
+			add(o, "Stencil", "Block", 0, 1.3, -1.32, 2.6, 1.2, 0.04, "#b08a5a", { t = 1, text = name, tc = ink, ts = "none", both = true, font = "LuckiestGuy", pad = 0.04, lod = "fine" })
+			put(P, o, u, y, v, turn)
+		end
+		local pal = at("cratePallet", q.id, c.pallet, 0, DONE)
+		pallet(pal.pieces, 0, 0, 0, 8, 6)
+		table.insert(out, pal)
+		for k, b in c.boats do
+			-- On the pallet: two rows of two and one on top, the top one taken first... the order
+			-- they go in: 5 on top, then 4..1.
+			local slot = ({ { -2, -1.5, 0 }, { 2, -1.5, 0 }, { -2, 1.5, 0 }, { 2, 1.5, 0 }, { 0, 0, 2.6 } })[6 - k]
+			local on = at(`palletCrate:{k}`, q.id, c.pallet, 0, 2 * k - 1)
+			crate(on.pieces, slot[1], 1.05 + slot[3], slot[2], b.name, INK[k], (k % 2) * 0.08)
+			table.insert(out, on)
+			-- At its boat: the deckhand, and the crate once it's there.
+			local hand = person(`deckhand:{k}`, q.id, b.stop, 0, DONE, `deckhand{(k - 1) % 3 + 1}`, b.name, math.pi)
+			hand.name = nil
+			hand.waveTill = 2 * k + 1
+			local down = at(`crateDown:{k}`, q.id, b.stop, 2 * k + 1, DONE)
+			crate(down.pieces, 3.2, 0, 0.5, b.name, INK[k], 0.2)
+			table.insert(out, down)
+		end
 	end
 	return out
 end
