@@ -81,6 +81,49 @@ return function(test)
 		end
 	end)
 
+	test("roofs: every tower's roof reaches its edge, a parapet round it, the sign clear of the eave", function()
+		local Rooftops = require("../src/shared/Rooftops")
+		local most = 0
+		for _, t in towers() do
+			local plan = Floors.plan(t, t.unit.seed)
+			local f = plan[#plan]
+			local s = t.segs[#t.segs]
+			-- (Right to the tower's edge, a stud in: no roof stops partway across.)
+			assert(math.abs(f.W - (s[5] - 2)) < 0.01 and math.abs(f.D - (s[6] - 2)) < 0.01, `roof {f.W}x{f.D} on a {s[5]}x{s[6]} top`)
+			local pieces = Floors.room(f)
+			most = math.max(most, #pieces)
+			assert(#pieces < 950, `roof {f.W}x{f.D}: {#pieces} pieces`)
+			local parapet, sign, fascia, tower = 0, nil, nil, false
+			for _, p in pieces do
+				if p.n == "Parapet" then
+					parapet += 1
+				elseif p.n == "FloorSign" then
+					sign = p
+				elseif p.n == "HutFascia" then
+					fascia = p
+				elseif p.n == "WaterTank" then
+					tower = true
+				end
+				-- Everything on the roof stands inside its parapet.
+				assert(math.abs(p.u) <= f.W / 2 + 0.05 and math.abs(p.v) <= f.D / 2 + 0.05, `{p.n} off the roof`)
+				local up = if p.s == "Cylinder" and p.rz and math.abs(p.rz - math.pi / 2) < 0.01 then p.w else p.h
+				if not p.rz or up == p.w then
+					assert(p.y - up / 2 >= -0.61, `{p.n} sunk into the roof`)
+				end
+			end
+			assert(parapet == 4, "no parapet")
+			assert(sign and sign.text == "ROOFTOP", "no sign")
+			assert(fascia and sign.y + sign.h / 2 <= fascia.y - fascia.h / 2 + 0.01, "the sign runs into the eave")
+			assert(sign.y - sign.h / 2 >= 8.6, "the sign over the doors")
+			if f.W >= 90 and f.D >= 90 then
+				assert(tower, `a {f.W}x{f.D} roof with no water tower`)
+			end
+		end
+		assert(most > 300, "roofs barely dressed")
+		-- The hut is tall enough for a 5-stud avatar to walk out under its canopy.
+		assert(Rooftops.HUT_H >= 12)
+	end)
+
 	test("floors: no two neighbouring towers' plans are the same", function()
 		local all = towers()
 		local seen, same = {}, 0

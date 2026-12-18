@@ -102,6 +102,11 @@ local function make(p: any, frame: CFrame): BasePart
 				stroke.Color = Color3.fromHex("#0d1b2a")
 				stroke.Parent = label
 			end
+			if p.centre then
+				-- (A sign's word in the middle of its board, up and down too: shared/SignText.)
+				local SignText = require(Shared:WaitForChild("SignText")) :: any
+				SignText.mark(label, p.font or "LuckiestGuy")
+			end
 			label.Parent = gui
 			gui.Parent = part
 		end

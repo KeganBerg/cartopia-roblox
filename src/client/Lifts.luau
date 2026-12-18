@@ -26,7 +26,7 @@ local InsidePeople = require(script.Parent:WaitForChild("InsidePeople"))
 local Lifts = {}
 
 type Tower = { unit: any, yaw: number, base: number, top: number, segs: { { number } }, floors: { any }? }
-type Here = { tower: Tower, index: number, model: Model?, frame: CFrame?, hidden: { [BasePart]: { any } } }
+type Here = { tower: Tower, index: number, model: Model?, frame: CFrame?, hidden: { [BasePart]: { any } }, watch: RBXScriptConnection? }
 
 local me = Players.LocalPlayer
 local here: Here? = nil
@@ -75,6 +75,9 @@ local function leave()
 		return
 	end
 	here = nil
+	if h.watch then
+		h.watch:Disconnect()
+	end
 	for part, was in h.hidden do
 		if part.Parent then
 			part.CanCollide = was[1]
@@ -88,6 +91,51 @@ local function leave()
 end
 
 local pick: (Tower, string) -> ()
+
+-- On the roof: everything the city draws on and round the tower's top (client/Horizon's cornice
+-- slab, client/Farmland's roof plant, coping, tanks and the tower's warning lamps) is hidden and let
+-- through, so the roof you see is the one you stand on (shared/Rooftops builds its own parapet and
+-- plant). Most of those parts can't be found by a spatial query (CanQuery off), so the whole
+-- workspace is looked through once, and parts drawn later while you're up here (streamed detail)
+-- are caught as they come. Only the tower's mast and spire stay: they rise out of the lift's hut.
+local KEEP = { Spire = true, Mast = true, Light = true }
+local function hideRoof(frame: CFrame, f: any, mine: Instance, hidden: { [BasePart]: { any } }): RBXScriptConnection
+	local hw, hd = f.W / 2 + 7, f.D / 2 + 7
+	local function check(d: Instance)
+		if not d:IsA("BasePart") or d:IsA("Terrain") or not d.Anchored or hidden[d] or KEEP[d.Name] or d:IsDescendantOf(mine) then
+			return
+		end
+		local cf = frame:ToObjectSpace(d.CFrame)
+		local s = d.Size / 2
+		local p = cf.Position
+		local ex = math.abs(cf.XVector.X) * s.X + math.abs(cf.YVector.X) * s.Y + math.abs(cf.ZVector.X) * s.Z
+		local ey = math.abs(cf.XVector.Y) * s.X + math.abs(cf.YVector.Y) * s.Y + math.abs(cf.ZVector.Y) * s.Z
+		local ez = math.abs(cf.XVector.Z) * s.X + math.abs(cf.YVector.Z) * s.Y + math.abs(cf.ZVector.Z) * s.Z
+		-- (Over the roof's top, 0.3 up to the hut's roof; the tower's own body ends at 0.)
+		if p.Y + ey < 0.3 or p.Y - ey > 14 or math.abs(p.X) - ex > hw or math.abs(p.Z) - ez > hd then
+			return
+		end
+		hidden[d] = { d.CanCollide, d.CastShadow, d.LocalTransparencyModifier }
+		d.CanCollide = false
+		d.CastShadow = false
+		d.LocalTransparencyModifier = 1
+	end
+	for _, d in workspace:GetDescendants() do
+		check(d)
+	end
+	-- (A new part is looked at once whoever made it has placed it, unless you've left by then.)
+	local conn: RBXScriptConnection
+	conn = workspace.DescendantAdded:Connect(function(d)
+		if d:IsA("BasePart") then
+			task.defer(function()
+				if conn.Connected then
+					check(d)
+				end
+			end)
+		end
+	end)
+	return conn
+end
 
 local function prompt(part: BasePart, t: Tower, label: string)
 	local p = Instance.new("ProximityPrompt")
@@ -393,27 +441,27 @@ local function go(t: Tower, index: number)
 			params.FilterType = Enum.RaycastFilterType.Exclude
 			params.FilterDescendantsInstances = { m, me.Character :: any }
 			local roof = f.kind == "roof"
-			local size = if roof then Vector3.new(f.W, 13, f.D) else Vector3.new(f.W, Floors.H, f.D)
-			local centre = frame * CFrame.new(0, if roof then 7 else Floors.H / 2, 0)
-			for _, part in workspace:GetPartBoundsInBox(centre, size, params) do
-				if part:IsA("Terrain") or not part.Anchored then
-					continue
-				end
-				local big = math.max(part.Size.X, part.Size.Y, part.Size.Z) > 24
-				if roof and part.Size.Y < 400 then
-					hidden[part] = { part.CanCollide, part.CastShadow, part.LocalTransparencyModifier }
-					part.CanCollide = false
-					part.LocalTransparencyModifier = 1
-				elseif big then
-					hidden[part] = { part.CanCollide, part.CastShadow, part.LocalTransparencyModifier }
-					part.CanCollide = false
-					part.CastShadow = false
+			local watch: RBXScriptConnection? = nil
+			if roof then
+				watch = hideRoof(frame, f, m, hidden)
+			else
+				local size = Vector3.new(f.W, Floors.H, f.D)
+				local centre = frame * CFrame.new(0, Floors.H / 2, 0)
+				for _, part in workspace:GetPartBoundsInBox(centre, size, params) do
+					if part:IsA("Terrain") or not part.Anchored then
+						continue
+					end
+					if math.max(part.Size.X, part.Size.Y, part.Size.Z) > 24 then
+						hidden[part] = { part.CanCollide, part.CastShadow, part.LocalTransparencyModifier }
+						part.CanCollide = false
+						part.CastShadow = false
+					end
 				end
 			end
 			m.Parent = folder
 			-- Who's up here (client/InsidePeople).
 			InsidePeople.fill(m, frame, spots, f.seed)
-			here = { tower = t, index = index, model = m, frame = frame, hidden = hidden }
+			here = { tower = t, index = index, model = m, frame = frame, hidden = hidden, watch = watch }
 			for _, c in calls do
 				prompt(c, t, f.label)
 			end
