@@ -9,6 +9,7 @@
 --   cluster    after tapping the first grouped ❗ badge
 --   warp       the Warp menu scrolled to its small map
 -- SIZE=844x390 lays the screens out at a phone's size. AT=x,z puts you there (default the hub).
+-- FACE=dx,dz turns the camera that way (default north, 0,-1).
 -- Set src/shared/WorldMapArt.luau's ids to non-zero first to see the baked picture (build/worldmap).
 
 local fs = require("@lune/fs")
@@ -124,6 +125,16 @@ do
 	pcall(function()
 		cam0.ViewportSize = roblox.Vector2.new(W, H)
 	end)
+	-- FACE=dx,dz: the way the camera looks (the compass and your dot's point follow it).
+	local fx, fz = string.match(process.env.FACE or "0,-1", "(-?[%d.]+),(-?[%d.]+)")
+	local V3 = roblox.Vector3
+	-- (Built from its axes: Lune's CFrame.lookAt looks backwards when the target is straight along z.)
+	local lx, lz = tonumber(fx), tonumber(fz)
+	local n = math.sqrt(lx * lx + lz * lz)
+	lx, lz = lx / n, lz / n
+	cam0.CFrame = CFrame.fromMatrix(V3.new(0, 20, 0), V3.new(-lz, 0, lx), V3.new(0, 1, 0))
+	local lv = cam0.CFrame.LookVector
+	assert(math.abs(lv.X - lx) < 1e-3 and math.abs(lv.Z - lz) < 1e-3, `FACE: camera looks {lv}`)
 end
 local root = Instance.new("Frame")
 root.Name = "Root"
