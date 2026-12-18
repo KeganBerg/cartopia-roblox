@@ -139,6 +139,7 @@ RollOdds.AURA_NAMES = {
 	brass = "Brass",
 	wisp = "Wisp",
 	steelstorm = "Steelstorm",
+	stratosphere = "Stratosphere",
 }
 
 -- The machine's three kinds of roll.
@@ -252,6 +253,8 @@ RollOdds.SECRET_AURAS = {
 	{ id = "wisp", name = "Wisp", x = 0, color = "#9ffff0", luck = 1.5, secret = true, cars = { "wisp" } },
 	-- The Skyframe (shared/SideQuests "skyframe"): the crane cab's strongbox. Kegan's pick: x2.
 	{ id = "steelstorm", name = "Steelstorm", x = 0, color = "#ffc61a", luck = 2, secret = true, cars = { "steelstorm" } },
+	-- The Sky Climb's (the hardest secret): x2.
+	{ id = "stratosphere", name = "Stratosphere", x = 0, color = "#9fd3ff", luck = 2, secret = true, cars = { "stratosphere" } },
 } :: { any }
 
 -- A duplicate pays back this share of the car's price (coins; gems for a car sold for gems).

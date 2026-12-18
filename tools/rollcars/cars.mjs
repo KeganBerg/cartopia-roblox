@@ -134,4 +134,12 @@ export const ROLL_CARS = [
     power: 148, grip: 128, weight: 24, skill: 'nitro', likes: ['glasstower', 'hq', 'helipad'], colors: ['#ffc61a', '#1c1c1c', '#ff8a00'],
     shape: { len: 1.48, wid: 0.86, body: 0.2, lift: 0.07, cabinLen: 0.56, cabinH: 0.13, cabinZ: -0.08, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
   },
+  // The Sky Climb's prize (Roblox only, Kegan's pick 2026-12-18; shared/SideQuests skyclimb): the
+  // hardest secret's car, PI 145, the top of the secret cars' 120-145. Never rolled, sold or in a
+  // crate (not in RollOdds' pools); event: nothing sells it.
+  {
+    id: 'stratos', name: 'Stratos', body: 'stratos', geo: 'stratosGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
+    power: 158, grip: 138, weight: 12, skill: 'nitro', likes: ['glasstower', 'club', 'cinema'], colors: ['#f4f1ea', '#e3c873', '#dbe8f5'],
+    shape: { len: 1.5, wid: 0.84, body: 0.2, lift: 0.07, cabinLen: 0.5, cabinH: 0.14, cabinZ: -0.06, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
+  },
 ]

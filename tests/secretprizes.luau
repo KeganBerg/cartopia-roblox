@@ -18,6 +18,7 @@ local WANT = {
 	lantern = { car = "wisp", aura = "wisp", coins = 150000, gems = 1500, luck = 1.5 },
 	-- The Skyframe (Kegan's "Yes, as proposed", 2026-12-18 01:59 UTC; + 2,500 coins per level as pay).
 	skyframe = { car = "highrise", aura = "steelstorm", coins = 50000, gems = 1000, luck = 2 },
+	skyclimb = { car = "stratos", aura = "stratosphere", coins = 1000000, gems = 10000, luck = 2 },
 }
 
 return function(test)

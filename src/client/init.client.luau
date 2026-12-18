@@ -73,6 +73,9 @@ require(script.SideQuests).start()
 require(script.Sewer).start()
 -- Frostfall Cavern, the secret ice cave in the mountain pass: built only near it (client/IceCave).
 require(script.IceCave).start()
+-- The Rooftop Run up Meridian's tallest tower and the Sky Climb over it: built only near it
+-- (client/SkyRun).
+require(script.SkyRun).start()
 -- The Catacombs: Old Silas, the shack in the woods, the gate in the sewer and the four levels
 -- under it (client/Catacombs); the Inferno town theme they unlock (shared/Inferno).
 require(ReplicatedStorage.Shared:WaitForChild("Inferno"))

@@ -192,13 +192,15 @@ function SideQuests.touch(self: SideQuests, userId: number, x: number, z: number
 end
 
 -- The flags steps can need (Step.needs): the ice cave's vault open (set by client/IceCave's puzzle on
--- the server), and each Catacombs level done (the next level's quest needs the one before).
+-- the server), each Catacombs level done (the next level's quest needs the one before), and the
+-- Rooftop Run done (the Sky Climb starts at its crow's nest).
 function SideQuests.flags(p: { [string]: number }, iceVault: boolean): { [string]: boolean }
 	return {
 		IceVault = iceVault,
 		Cata1 = (p.cata1 or 0) >= Quests.DONE,
 		Cata2 = (p.cata2 or 0) >= Quests.DONE,
 		Cata3 = (p.cata3 or 0) >= Quests.DONE,
+		Rooftop = (p.rooftop or 0) >= Quests.DONE,
 	}
 end
 

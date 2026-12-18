@@ -3842,6 +3842,16 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 					return nil, "friend secret"
 				end
 			end
+			do
+				-- (Up the Rooftop Run or the Sky Climb: no lifts to a friend part way up.)
+				local ok, up = pcall(function()
+					local Sky = require(Shared:WaitForChild("SkyRun")) :: any
+					return (Sky.onRun(hp.X, hp.Y - 3, hp.Z) or 0) >= 3 or (hp.Y > 1700 and Sky.inside(hp.X, hp.Y, hp.Z))
+				end)
+				if ok and up then
+					return nil, "friend secret"
+				end
+			end
 			local t = os.clock()
 			local last = player:GetAttribute("PlaceTravelAt") :: number?
 			if last and t - last < 3 then

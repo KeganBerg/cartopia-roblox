@@ -9,7 +9,8 @@ return function(test)
 	local groups = QuestProps.build("winter")
 
 	test("questprops: every step of the farm, Highvale and first three secret quests has something there", function()
-		local SKIP = { sewer = true, icecave = true, cata1 = true, cata2 = true, cata3 = true, cata4 = true, skyframe = true }
+		-- (The Rooftop Run's and the Sky Climb's steps are on the course itself: shared/SkyRun.)
+		local SKIP = { sewer = true, icecave = true, cata1 = true, cata2 = true, cata3 = true, cata4 = true, rooftop = true, skyclimb = true, skyframe = true }
 		for _, q in SideQuests.LIST do
 			if SKIP[q.id] then
 				continue
