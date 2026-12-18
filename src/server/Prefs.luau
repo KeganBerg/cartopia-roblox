@@ -196,6 +196,30 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 	-- Players whose saved settings were read (or who have none yet). A read that failed every try
 	-- leaves them out: their defaults are never written over what's saved.
 	local readOk: { [Player]: boolean } = {}
+	-- A player's settings written a few seconds after they change (a burst of changes is one write).
+	local WRITE_GAP = 6 -- (within the DataStore write budget of 10 a minute per player)
+	local pending: { [Player]: boolean } = {}
+	local function writeSoon(player: Player)
+		if pending[player] or not readOk[player] then
+			return
+		end
+		pending[player] = true
+		task.delay(WRITE_GAP, function()
+			pending[player] = nil
+			local p = current[player]
+			if not p or not changed[player] then
+				return
+			end
+			changed[player] = false
+			writing += 1
+			local ok = pcall(store.SetAsync, store, tostring(player.UserId), p)
+			writing -= 1
+			if not ok and current[player] then
+				-- Tried again on the next change, or on leaving.
+				changed[player] = true
+			end
+		end)
+	end
 	players.PlayerAdded:Connect(function(player)
 		local ok, saved = false, nil
 		for try = 1, 3 do
@@ -210,11 +234,15 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 		end
 		readOk[player] = ok
 		local p = Prefs.clean(if ok then saved else nil)
+		local hadEarly = early[player] ~= nil
 		for _, raw in early[player] or {} do
 			p = Prefs.merge(p, raw)
 		end
 		early[player] = nil
 		current[player] = p
+		if hadEarly then
+			writeSoon(player)
+		end
 		if ok and saved ~= nil then
 			player:SetAttribute("SoundPrefs", HttpService:JSONEncode(p))
 		end
@@ -298,20 +326,12 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 			end
 			return
 		end
-		local day = p.ui and p.ui.autoDay
 		current[player] = Prefs.merge(p, raw)
 		Prefs.showTitle(player, current[player].ui)
-		-- The day's pop-ups (Daily Rewards, Daily Spin) just showed: written now, not only on leaving,
-		-- so a rejoin on another server straight away already knows (once a day per account).
-		local now = current[player].ui and current[player].ui.autoDay
-		if now ~= day and readOk[player] then
-			local copy = current[player]
-			task.spawn(function()
-				writing += 1
-				pcall(store.SetAsync, store, tostring(player.UserId), copy)
-				writing -= 1
-			end)
-		end
+		-- Written within seconds, not only on leaving: "Don't show me this again", tips seen, the
+		-- day's pop-ups (Daily Rewards, Daily Spin) and the rest then hold on a rejoin straight away,
+		-- on any server.
+		writeSoon(player)
 	end)
 	players.PlayerRemoving:Connect(function(player)
 		local p = current[player]
