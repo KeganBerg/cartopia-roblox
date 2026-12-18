@@ -88,26 +88,53 @@ function GroundCover.cell(ix: number, iz: number, season: string?): { Piece }
 		p.lod = "near"
 		table.insert(out, p)
 	end
-	-- Grass clumps: three blades fanning out from a point (the middle one upright).
-	local function clump(x: number, y: number, z: number, k: number, colour: string, tall: number)
-		local turn = hash(seed, k + 100) * math.pi
-		for b = -1, 1 do
-			local lean = b * 0.38
-			local h = tall * (1 - math.abs(b) * 0.2)
-			-- Tipped about its own middle: shift it so its foot stays at the clump's point.
-			local du = -math.sin(lean) * h / 2
-			add({ n = "Blade", s = "Block", u = x + du * math.cos(turn), y = y + math.cos(lean) * h / 2 - 0.3, v = z - du * math.sin(turn), w = 0.5, h = h, d = 0.15, ry = turn, rz = lean, c = colour, m = "Grass" })
+	-- Grass clumps: BLADES thin tapering blades (wedges, their tips pointed) fanning out from a point,
+	-- each leaning out a little its own way, in two shades. (Three flat slabs read as shards.)
+	local BLADES = 5
+	local function clump(x: number, y: number, z: number, k: number, colour: string, tall: number, dry: boolean)
+		local turn = hash(seed, k + 100) * math.pi * 2
+		for b = 1, BLADES do
+			local a = turn + b * (math.pi * 2 / BLADES) + (hash(seed, k * 8 + b + 150) - 0.5) * 0.9
+			local h = tall * (0.65 + 0.35 * hash(seed, k * 8 + b + 170))
+			local lean = 0.3 + 0.35 * hash(seed, k * 8 + b + 190)
+			-- (A wedge's tip is at the top of its +Z edge; tilted toward its -Z, turned so that leans
+			-- out along a, its foot at the clump's point and a hair under the ground.)
+			local ry = a - HALF_PI
+			local up = { math.sin(-lean) * math.sin(ry), math.cos(lean), math.sin(-lean) * math.cos(ry) }
+			local foot = 0.25
+			add({
+				n = "Blade",
+				s = "Wedge",
+				u = x + math.cos(a) * 0.15 + up[1] * (h / 2 - foot),
+				y = y + up[2] * (h / 2 - foot),
+				v = z - math.sin(a) * 0.15 + up[3] * (h / 2 - foot),
+				w = 0.12,
+				h = h,
+				d = 0.5,
+				ry = ry,
+				rx = -lean,
+				c = if b % 2 == 0 then colour else (if dry then "#a99b6e" else "#6f9a3c"),
+				m = "Grass",
+			})
 		end
 	end
+	-- Where this cell's boulder will lie (4. below), if it has one: the clumps keep out of it.
+	local bx, bz, br = 0, 0, -1
+	if hash(seed, 800) < 0.4 then
+		bx, bz = spot(801)
+		br = (5 + 5 * hash(seed, 802)) * 0.8
+	end
+	local function clearOfBoulder(x: number, z: number): boolean
+		return (x - bx) ^ 2 + (z - bz) ^ 2 > (br + 1) ^ 2
+	end
 	-- 1. Grass clumps and weeds on grass (dry, frosted tufts in winter).
-	for k = 1, 16 do
+	for k = 1, 14 do
 		local x, z = spot(k)
 		local y, m = ground(x, z, season, 1)
-		if y and (m == "Grass" or m == "Ground" or (winter and m == "Snow")) then
+		if y and (m == "Grass" or m == "Ground" or (winter and m == "Snow")) and clearOfBoulder(x, z) then
 			local colour = greens[1 + math.floor(hash(seed, k + 200) * #greens)]
-			-- (Winter's dry tufts lie low, half buried in the snow: tall pale blades stood up out of
-			-- it like shards.)
-			clump(x, y, z, k, colour, (1.6 + 1.4 * hash(seed, k + 300)) * (if winter then 0.5 else 1))
+			-- (Winter's dry tufts are shorter, poking up out of the snow.)
+			clump(x, y, z, k, colour, (1.6 + 1.4 * hash(seed, k + 300)) * (if winter then 0.75 else 1), winter or season == "fall")
 		end
 	end
 	for k = 1, 3 do
@@ -157,9 +184,11 @@ function GroundCover.cell(ix: number, iz: number, season: string?): { Piece }
 	for k = 1, 4 do
 		local x, z = spot(700 + k)
 		local y, m = ground(x, z, season, 1)
-		if y and m ~= "Sand" then
+		-- (In winter most lie under the snow: only the odd one on a bare bank or by the road.)
+		if y and m ~= "Sand" and not (winter and m == "Snow" and k > 1) and clearOfBoulder(x, z) then
+			-- A rounded stone half sunk in the ground (a box read as a dropped brick).
 			local size = 0.8 + 1.4 * hash(seed, 720 + k)
-			add({ n = "Stone", s = "Block", u = x, y = y + size * 0.25, v = z, w = size * 1.3, h = size * 0.7, d = size, ry = hash(seed, 730 + k) * math.pi, rz = (hash(seed, 740 + k) - 0.5) * 0.4, c = if hash(seed, 750 + k) < 0.5 then "#8f8a84" else "#a39d94", m = "Slate" })
+			add({ n = "Stone", s = "Egg", u = x, y = y + size * 0.1, v = z, w = size * 1.3, h = size * 0.7, d = size, ry = hash(seed, 730 + k) * math.pi, rz = (hash(seed, 740 + k) - 0.5) * 0.3, c = if hash(seed, 750 + k) < 0.5 then "#8f8a84" else "#a39d94", m = "Slate" })
 		end
 	end
 	if hash(seed, 800) < 0.4 then

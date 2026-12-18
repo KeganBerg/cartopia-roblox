@@ -20,6 +20,7 @@ local Edge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local RoadLook = require(Shared:WaitForChild("RoadLook")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
+local Wires = require(Shared:WaitForChild("Wires")) :: any
 
 -- The ground at (x, z): shared/Landscape's inside the world, shared/MetroEdge's round Meridian
 -- City past the world's edge (the city's own ground counts as its, so the columns at its edge see
@@ -417,6 +418,12 @@ local function oldRoad(parent: Instance, season: string?)
 			SignText.mark(label, "LuckiestGuy")
 			label.Parent = gui
 			gui.Parent = part
+		end
+		if p.wire then
+			-- A telephone wire: one smooth Beam from this anchor to the next pole (shared/Wires).
+			part.CanCollide = false
+			part.CanQuery = false
+			Wires.hang(part, part.Position, Vector3.new(p.wire.x, p.wire.y, p.wire.z), p.wire.sag)
 		end
 		if p.light then
 			local l = Instance.new("PointLight")

@@ -336,6 +336,9 @@ return function(test)
 					if p.n == "Pole" or p.n == "Crossarm" then
 						-- Telephone poles stand on the verge, just off the road.
 						assert(Landscape.road(p.u, p.v) > Landscape.SHOULDER + 1, `{p.n} on a road at {p.u},{p.v}`)
+					elseif p.n == "Insulator" or p.n == "ArmBrace" then
+						-- (Up on the crossarm, its road end over the verge, never over the asphalt.)
+						assert(Landscape.road(p.u, p.v) > Landscape.ROAD_HALF + 2, `{p.n} over a road at {p.u},{p.v}`)
 					elseif p.n ~= "Wire" and not p.a then
 						assert(Landscape.road(p.u, p.v) > 24, `{p.n} on a road at {p.u},{p.v}`)
 					end

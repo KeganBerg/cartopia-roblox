@@ -32,6 +32,7 @@ local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
+local Wires = require(Shared:WaitForChild("Wires")) :: any
 local Facades = require(script.Parent.Facades)
 local Detail = require(script.Parent.Detail)
 local FadeIn = require(script.Parent.FadeIn)
@@ -163,6 +164,11 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 	part.CastShadow = p.shadow == true
 	if p.t then
 		part.Transparency = p.t
+	end
+	if p.wire then
+		-- A telephone wire: one smooth Beam from this invisible anchor to its far end (shared/Wires).
+		local w = p.wire
+		Wires.hang(part, cf.Position, (frame * CFrame.new(w.u, w.y, w.v)).Position, w.sag)
 	end
 	if p.lamp then
 		-- A street lamp's glass: lit at night in this colour (client/WindowLights).
