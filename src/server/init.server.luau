@@ -3820,6 +3820,31 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return nil, "too soon"
 			end
 			player:SetAttribute("PlaceTravelAt", t)
+			-- Up a tower (on a floor or its roof, in Meridian or Downtown Highvale): those floors
+			-- are built only on the screen of whoever rides the lift, so the client takes you up
+			-- by lift to their floor (client/Lifts.joinAt) rather than leaving you on the tower's
+			-- bare top or inside it.
+			if not Drive.isDriving(host) then
+				local okUp, up = pcall(function(): boolean
+					local Metro = require(Shared:WaitForChild("Metro")) :: any
+					local L = require(Shared:WaitForChild("Landscape")) :: any
+					if Metro.inside(hp.X, hp.Z) then
+						return hp.Y > Metro.Y + 12
+					end
+					return hp.X > L.CITY_LO and hp.X < L.CITY_HI and hp.Z > L.CITY_LO and hp.Z < L.CITY_HI and hp.Y > 12
+				end)
+				if okUp and up then
+					pcall(function()
+						player:RequestStreamAroundAsync(hp, 10)
+					end)
+					if not player.Parent or player.Character ~= character then
+						return nil, "try again"
+					end
+					Drive.set(player, false)
+					setVisiting(player, nil)
+					return { up = true, x = hp.X, y = hp.Y, z = hp.Z }, nil
+				end
+			end
 			local look = hostRoot.CFrame.LookVector * Vector3.new(1, 0, 1)
 			local dir = if look.Magnitude > 0.01 then look.Unit else Vector3.new(0, 0, -1)
 			local side = Vector3.new(-dir.Z, 0, dir.X)

@@ -323,8 +323,21 @@ function Warp.start(ctx: any)
 			ok, res = Remote.social("friend", tonumber(string.sub(to, 8)))
 			if ok then
 				ctx.setVisit(nil)
-				if res == "foot" and not TownCamera.isWalking() then
+				local up = type(res) == "table" and res.up == true
+				if (res == "foot" or up) and not TownCamera.isWalking() then
 					TownCamera.setWalking(true, true)
+				end
+				if up then
+					-- Up a tower: by lift to their floor or roof (built round you on the way up).
+					local at = Vector3.new(res.x, res.y, res.z)
+					local Lifts = require(script.Parent.Parent:WaitForChild("Lifts")) :: any
+					if not Lifts.joinAt(at) then
+						-- (Not on any floor: right beside them.)
+						local char = Players.LocalPlayer.Character
+						if char then
+							char:PivotTo(CFrame.new(at + Vector3.new(0, 1, 0)))
+						end
+					end
 				end
 			end
 		elseif to == "home" then
