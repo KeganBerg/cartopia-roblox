@@ -362,6 +362,9 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	local carsFolder = Instance.new("Folder")
 	carsFolder.Name = "RaceCars"
 	carsFolder.Parent = world
+	-- (Both cars' spoilers and custom panels, so neither comes out as grey boxes. A live race waits
+	-- less, as the other player's countdown has already begun.)
+	Remote.meshesForRacers({ car, rival }, if live then 1.5 else 4)
 	local meModel, meFlame, meTrail, meSmoke, meBack = placeCar(car.model, Paint.jobOf(car), car.hat, car.mods, car.panels, car.trim, car.skin, car.modSkin, LANE, carsFolder)
 	local themModel, themFlame, themTrail, themSmoke, themBack = placeCar(rival.model, { color = rival.color }, nil, rival.mods, rival.panels, rival.trim, rival.skin, rival.modSkin, -LANE, carsFolder)
 	if spec.ghost then

@@ -182,6 +182,8 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 	local fog = { color = hex(KartWorld.FOG), near = 100 * S, far = 340 * S }
 	DayNight.setRaceFog(fog)
 	local views = {}
+	-- (Every racer's spoilers and custom panels, so none comes out as grey boxes.)
+	Remote.meshesForRacers(field)
 	for i, f in field do
 		views[i] = KartWorld.kart(f, folder)
 	end

@@ -72,6 +72,27 @@ local function standIn(own: { { any } }, old: { any }, taken: { [number]: number
 	return best
 end
 
+-- How far a roof wing's own pieces float over the car's highest point, to bring it down onto the
+-- roof (0 when it doesn't). The web draws Bonecrusher's wings 0.07 studs over its coach roof, a gap
+-- you could see daylight through (Kegan, 2026-12-17); any other car's wing sits on its roof or
+-- its boot already. Only a small gap counts: a wing on struts is meant to stand off.
+local SEAT_GAP = 0.2
+local function seatDrop(parts: { { any } }, own: { { any } }, standFor: { [number]: number }): number
+	local top = -math.huge
+	for _, p in parts do
+		top = math.max(top, p[3] + p[10] / 2)
+	end
+	local low = math.huge
+	for k, p in own do
+		if not standFor[k] then
+			low = math.min(low, p[3] - p[10] / 2)
+		end
+	end
+	local gap = low - top
+	-- (Sunk a hair into the roof, so no seam shows where they meet.)
+	return if gap > 0 and gap < SEAT_GAP then gap + 0.02 else 0
+end
+
 -- Fits `mods` onto a freshly built car `model` of type `carId` (its parts untouched since
 -- Builder.build). build: Builder.build. Comes after Paint.apply, Panels.apply and Paint.wearHat:
 -- mod parts in the body colour take the car's paint, rims its rim colour, and a stance carries the
@@ -147,12 +168,13 @@ function Mods.fit(model: Model, carId: string, mods: { string }?, build: (string
 		end
 		local folder = Instance.new("Model")
 		folder.Name = `Mod {d.id}`
+		local seat = if d.slot == "spoiler" and parts then seatDrop(parts, own, standFor) else 0
 		for _, p in m:GetChildren() do
 			local i = tonumber(p.Name)
 			local look = i and own[i] and own[i][12]
 			local stands = i and standFor[i]
 			if p:IsA("BasePart") and not (stands and not keep[stands]) then
-				p.CFrame = pivot * p.CFrame
+				p.CFrame = pivot * (if stands then p.CFrame else CFrame.new(0, -seat, 0) * p.CFrame)
 				if stands then
 					-- The car's own part redrawn, not the mod's: a mod skin leaves it be (Skins).
 					p:SetAttribute("StandIn", true)
