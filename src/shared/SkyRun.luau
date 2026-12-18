@@ -1220,7 +1220,8 @@ SkyRun.ZONES = {
 		pool = {
 			{ "car:civic", 2.6 }, { "car:charger", 2.4 }, { "car:courier", 2.2 }, { "car:hauler", 2 }, { "car:schoolbus", 2 },
 			{ "car:cruiser", 2.4 }, { "car:fireline", 2.2 }, { "car:camper", 2.4 }, { "car:pip", 2.8 }, { "car:keibox", 2.8 },
-			{ "busstop@1", 1.4 }, { "hotdog@1", 1.6 },
+			{ "busstop@1", 1.4 }, { "hotdog@1", 1.6 }, { "car:tusker", 2.2 }, { "gas@1", 0.9 }, { "tires@1", 1 },
+			{ "trailer@1", 1 }, { "tacos@1", 1.4 }, { "wraps@1", 1.4 }, { "muffler@1", 0.9 }, { "parts@1", 0.9 },
 		},
 		cloud = "#eef3f8",
 		sky = "#9fd3ff",
@@ -1233,7 +1234,9 @@ SkyRun.ZONES = {
 		pool = {
 			{ "pizza@1", 0.9 }, { "donut@1", 0.9 }, { "burger@1", 0.9 }, { "icecream@1", 0.9 }, { "coffee@1", 0.9 },
 			{ "laundry@1", 0.9 }, { "lube@1", 0.9 }, { "arcade@1", 0.9 }, { "fountain@1", 1.2 }, { "gazebo@1", 1 },
-			{ "bench@1", 1.6 }, { "hedge@1", 1.4 }, { "court@1", 0.9 },
+			{ "bench@1", 1.6 }, { "hedge@1", 1.4 }, { "court@1", 0.9 }, { "bungalow@1", 0.9 }, { "cottage@1", 0.9 },
+			{ "townhouse@1", 0.9 }, { "diner@1", 0.9 }, { "postoffice@1", 0.9 }, { "vet@1", 0.9 }, { "picnic@1", 1.6 },
+			{ "koi@1", 1.2 }, { "tennis@1", 0.9 },
 		},
 		cloud = "#ffffff",
 		sky = "#8ecbff",
@@ -1246,6 +1249,7 @@ SkyRun.ZONES = {
 		pool = {
 			{ "fly:balloon:1", 1.3 }, { "fly:balloon:2", 1.3 }, { "fly:balloon:3", 1.3 }, { "fly:balloon:4", 1.3 },
 			{ "minigolf@1", 0.8 }, { "playground@1", 0.8 }, { "hotdog@1", 1.6 }, { "icecream@1", 0.9 }, { "car:bug", 2.8 }, { "car:buggy", 2.6 },
+			{ "funfair@1", 0.8 }, { "bowling@1", 0.9 }, { "skatepark@1", 0.8 }, { "pool@1", 0.8 }, { "pumpkins@1", 1.4 }, { "jacklamp@1", 1.4 },
 		},
 		cloud = "#fff3fb",
 		sky = "#b5c8ff",
@@ -1257,7 +1261,8 @@ SkyRun.ZONES = {
 		top = 4250,
 		pool = {
 			{ "fly:blimp", 1.3 }, { "fly:heli", 1.4 }, { "fly:plane:1", 1.5 }, { "fly:plane:2", 1.5 }, { "fly:plane:3", 1.5 },
-			{ "billboard@1", 1.2 }, { "car:tusker", 2.2 }, { "car:crusher", 2.2 },
+			{ "billboard@1", 1.2 }, { "car:tusker", 2.2 }, { "car:crusher", 2.2 }, { "helipad@1", 0.9 }, { "haunted@1", 0.8 },
+			{ "junkyard@1", 0.8 }, { "graves@1", 1.2 }, { "firehouse@1", 0.8 }, { "deadtree@1", 1.3 },
 		},
 		cloud = "#7d8591",
 		sky = "#55606e",
@@ -1270,6 +1275,7 @@ SkyRun.ZONES = {
 		pool = {
 			{ "car:orbita", 2.6 }, { "car:singularity", 2.6 }, { "car:voidmonarch", 2.4 }, { "car:hover", 2.6 }, { "car:prism", 2.6 },
 			{ "car:paradox", 2.6 }, { "car:nightwing", 2.6 }, { "car:jetsetter", 2.6 }, { "fly:rocket", 1.5 },
+			{ "dynolab@1", 0.8 }, { "racefab@1", 0.8 }, { "helipad@1", 0.9 },
 		},
 		cloud = "#1b2340",
 		sky = "#0b1030",
@@ -1418,6 +1424,86 @@ local function stepStone(zone: string, x: number, z: number, top: number, ry: nu
 		local a = ry + 0.4 + k * math.pi * 2 / 3 + (hash(seed, k, 3) - 0.5) * 0.6
 		local cx, cz = along(x, z, a, 3.7, 0)
 		put({ n = "Vein", s = "Block", x = cx, y = top - 2.4 + (hash(seed, k, 4) - 0.5), z = cz, w = 0.6, h = 1.9, d = 0.6, ry = a, rz = -0.6, c = "#b388ff", m = "Neon", fine = true })
+	end
+	return i
+end
+
+-- The harder bits between models (Kegan 2026-12-18: "not enough random objects that provide enough
+-- challenge"): a narrow beam to walk (narrower the higher the zone) and a run of pole tops to hop.
+-- Each zone dresses them its own way. Every one is still a solid level box (tests/skyrun plays them).
+SkyRun.BEAM_W = { rush = 2.2, town = 1.9, fair = 1.7, storm = 1.5, space = 1.4 }
+local function beam(zone: string, x: number, z: number, top: number, len: number, wide: number, ry: number, seed: number): number
+	if zone == "rush" then
+		-- A steel I-beam off a building site, its web and lower flange under the walk.
+		local i = stand("Girder", x, z, top, len, wide, 0.4, ry, "#d84315", "Metal")
+		put({ n = "GirderWeb", s = "Block", x = x, y = top - 1.2, z = z, w = len, h = 1.6, d = 0.35, ry = ry, c = "#bf360c", m = "Metal" })
+		put({ n = "GirderFlange", s = "Block", x = x, y = top - 2.2, z = z, w = len, h = 0.4, d = wide, ry = ry, c = "#d84315", m = "Metal" })
+		for _, e in { -1, 1 } do
+			local bx, bz = along(x, z, ry, e * (len / 2 - 0.6), 0)
+			put({ n = "GirderBolts", s = "Block", x = bx, y = top - 1.2, z = bz, w = 0.6, h = 1.2, d = 0.6, ry = ry, c = "#3e2723", m = "Metal", fine = true })
+		end
+		return i
+	elseif zone == "town" then
+		-- A washing line's plank between two chimney pots: socks and shirts hung under it.
+		local i = stand("Plank", x, z, top, len, wide, 0.5, ry, "#a1887f", "WoodPlanks")
+		for _, e in { -1, 1 } do
+			local px, pz = along(x, z, ry, e * (len / 2 + 0.7), 0)
+			put({ n = "ChimneyPot", s = "Cylinder", x = px, y = top - 2.5, z = pz, w = 4, h = 1.6, d = 1.6, rz = HALF_PI, c = "#b85c38", m = "Brick" })
+		end
+		local cols = { "#ef5350", "#42a5f5", "#ffee58", "#66bb6a", "#ffffff" }
+		for k = 1, math.floor(len / 3) do
+			local cx, cz = along(x, z, ry, -len / 2 + k * 3 - 1.2, 0)
+			put({ n = "Washing", s = "Block", x = cx, y = top - 1.5, z = cz, w = 1.4, h = 2, d = 0.1, ry = ry, c = cols[(k + seed) % #cols + 1], m = "Fabric", fine = true })
+		end
+		return i
+	elseif zone == "fair" then
+		-- A candy-striped tightrope pole, red and white bands.
+		-- (You stand on an unseen flat top over the round pole.)
+		local i = stand("CandyPole", x, z, top, len, wide, 0.2, ry, "#ffffff", "SmoothPlastic", nil, { t = 1 })
+		local n = math.max(2, math.floor(len / 2))
+		for k = 0, n - 1 do
+			local cx, cz = along(x, z, ry, -len / 2 + (k + 0.5) * len / n, 0)
+			put({ n = "CandyBand", s = "Cylinder", x = cx, y = top - wide / 2, z = cz, w = len / n, h = wide, d = wide, ry = ry, c = if k % 2 == 0 then "#e53935" else "#ffffff", m = "SmoothPlastic" })
+		end
+		for _, e in { -1, 1 } do
+			local cx, cz = along(x, z, ry, e * (len / 2 + 0.3), 0)
+			put({ n = "CandyKnob", s = "Ball", x = cx, y = top - wide / 2, z = cz, w = wide + 0.3, h = wide + 0.3, d = wide + 0.3, c = "#ffca28", m = "SmoothPlastic", fine = true })
+		end
+		return i
+	elseif zone == "storm" then
+		-- A lightning rod's long copper pipe, its glass insulators under it.
+		local i = stand("RodPipe", x, z, top, len, wide, 0.2, ry, "#b87333", "Metal", nil, { t = 1 })
+		put({ n = "Pipe", s = "Cylinder", x = x, y = top - wide / 2, z = z, w = len, h = wide, d = wide, ry = ry, c = "#a0622d", m = "Metal" })
+		for _, e in { -0.3, 0.3 } do
+			local cx, cz = along(x, z, ry, e * len, 0)
+			put({ n = "Insulator", s = "Cylinder", x = cx, y = top - wide - 0.5, z = cz, w = 1, h = 1, d = 1, rz = HALF_PI, c = "#80deea", m = "Glass", t = 0.3, fine = true })
+		end
+		return i
+	end
+	-- (space) A light bridge: a dark rail, its edges glowing.
+	local i = stand("LightRail", x, z, top, len, wide, 0.4, ry, "#1a1f3a", "Metal")
+	for _, e in { -1, 1 } do
+		local cx, cz = along(x, z, ry, 0, e * (wide / 2 + 0.08))
+		put({ n = "RailGlow", s = "Block", x = cx, y = top - 0.2, z = cz, w = len, h = 0.12, d = 0.16, ry = ry, c = "#7c4dff", m = "Neon", fine = true })
+	end
+	return i
+end
+
+-- One pole top to land on: a small cap (its look by zone) on a thin column hanging under it.
+local function poleTop(zone: string, x: number, z: number, top: number, ry: number, seed: number): number
+	local look = ({
+		rush = { "#ffb300", "#424242", "Metal" }, -- traffic bollards
+		town = { "#ffffff", "#8d6e63", "SmoothPlastic" }, -- bird tables
+		fair = { "#ab47bc", "#fff176", "SmoothPlastic" }, -- carousel poles
+		storm = { "#90a4ae", "#455a64", "Metal" }, -- lightning conductors
+		space = { "#3e3a4a", "#b388ff", "Slate" }, -- crystal spikes
+	})[zone] or { "#90a4ae", "#455a64", "Metal" }
+	local i = stand("PoleTop", x, z, top, 2.6, 2.6, 0.6, ry, look[1], look[3])
+	put({ n = "PoleColumn", s = "Cylinder", x = x, y = top - 6.6, z = z, w = 12, h = 0.9, d = 0.9, rz = HALF_PI, c = look[2], m = if zone == "space" then "Neon" else "Metal" })
+	if zone == "fair" then
+		put({ n = "PoleBall", s = "Ball", x = x, y = top - 12.6, z = z, w = 1.6, h = 1.6, d = 1.6, c = "#ffca28", m = "SmoothPlastic", fine = true })
+	elseif zone == "space" then
+		put({ n = "PoleCrystal", s = "Block", x = x, y = top - 13, z = z, w = 1, h = 2.4, d = 1, ry = ry + seed, c = "#b388ff", m = "Neon", fine = true })
 	end
 	return i
 end
@@ -1656,6 +1742,9 @@ local function buildSky()
 	-- (The spire's top and its beacon: keep clear.)
 	table.insert(fixed, { ax - 12, ax + 12, nest.y - 30, nest.y + 12, az - 12, az + 12 })
 	local zoneStart = true
+	-- The beam just walked, if the last step was one: points along it, so the next model can't be
+	-- set down with the beam run into its walls (clear() lets the last few come close).
+	local lastBeam: { { number } }? = nil
 	while prev.top < SkyRun.SUMMIT_Y - 20 do
 		local zone = SkyRun.ZONES[zoneIx]
 		if prev.top > zone.top and zoneIx < #SkyRun.ZONES then
@@ -1694,8 +1783,12 @@ local function buildSky()
 				kind = "check"
 			elseif sinceLadder > 9 and r < 0.5 then
 				kind = "post"
-			elseif r < 0.32 then
+			elseif r < 0.18 then
 				kind = "stone"
+			elseif r < 0.32 then
+				kind = "beam"
+			elseif r < 0.4 then
+				kind = "poles"
 			end
 			local before = #C.pieces
 			local beforeS = #C.stands
@@ -1703,6 +1796,8 @@ local function buildSky()
 			local beforeL = #C.ladders
 			local ok = false
 			local si = 0
+			local from: any = nil -- (where the next step leaves from, if not this one's whole box)
+			local beamPts: { { number } }? = nil
 			if kind == "model" then
 				local pick = zone.pool[math.floor(hash(seed, count, 20 + tries) * #zone.pool) + 1]
 				local n, scale = pick[1], pick[2]
@@ -1738,7 +1833,13 @@ local function buildSky()
 						si = placeModel(n, scale, x, z, top, ry, paint, zone.id, plan.grow)
 						local m = C.models[#C.models]
 						local bb = modelAABB(m)
-						if clear(bb, 3) then
+						local pierced = false
+						for _, q in lastBeam or {} do
+							if q[1] > bb[1] + 0.3 and q[1] < bb[2] - 0.3 and q[2] > bb[3] + 0.3 and q[2] < bb[4] - 0.3 and q[3] > bb[5] + 0.3 and q[3] < bb[6] - 0.3 then
+								pierced = true
+							end
+						end
+						if not pierced and clear(bb, 3) then
 							ok = true
 							table.insert(placed, bb)
 							local b = profile(modelName(n)).box
@@ -1801,6 +1902,69 @@ local function buildSky()
 						end
 					end
 				end
+			elseif kind == "beam" then
+				-- A narrow beam out along the heading, a short jump up onto its end.
+				local wide = SkyRun.BEAM_W[zone.id] or 1.6
+				local len = 12 + hash(seed, count, 56) * 10
+				local rise = 0.4 + hash(seed, count, 57) * 1.4
+				local gap = math.min(2.2 + hash(seed, count, 58) * 1.4, SkyRun.maxGap(rise) - 0.8)
+				local bry = yawOf(hx, hz)
+				local dist = pa + gap + len / 2
+				local x, z = prev.x + hx * dist, prev.z + hz * dist
+				local ex, ez = x - ax, z - az
+				if ex * ex + ez * ez < AXIS_R * AXIS_R then
+					local top = prev.top + rise
+					si = beam(zone.id, x, z, top, len, wide, bry, count)
+					-- (The next jump leaves from its far end: off a long thin beam's side it would
+					-- run along it.)
+					local fx, fz = prev.x + hx * (dist + len / 2 - wide / 2), prev.z + hz * (dist + len / 2 - wide / 2)
+					from = { x = fx, z = fz, top = top, w = wide, d = wide, ry = bry }
+					local pts = {}
+					for k = 0, math.floor(len) do
+						local a = -len / 2 + k
+						for _, dy in { -0.1, -2.2 } do
+							table.insert(pts, { x + hx * a, top + dy, z + hz * a })
+						end
+					end
+					beamPts = pts
+					local r2 = len / 2 + 1
+					local b = { x - r2, x + r2, top - 3, top, z - r2, z + r2 }
+					if clear(b, 3) then
+						ok = true
+						table.insert(placed, b)
+					end
+				end
+			elseif kind == "poles" then
+				-- Three or four pole tops in a row, each a fair jump on, weaving a little.
+				local n = 3 + math.floor(hash(seed, count, 59) * 2)
+				local px, pz, pt = prev.x, prev.z, prev.top
+				local pr = pa
+				local h0 = math.atan2(hz, hx)
+				local boxes = {}
+				for k = 1, n do
+					local hk = h0 + (hash(seed, count, 60 + k) - 0.5) * 0.7
+					local kx, kz = math.cos(hk), math.sin(hk)
+					local rise = 0.3 + hash(seed, count, 70 + k) * 1.5
+					local gap = math.min(2.4 + hash(seed, count, 80 + k) * 1.6, SkyRun.maxGap(rise) - 0.9)
+					local dist = pr + gap + 1.3
+					px, pz, pt = px + kx * dist, pz + kz * dist, pt + rise
+					si = poleTop(zone.id, px, pz, pt, yawOf(kx, kz), count + k)
+					pr = 1.3
+					table.insert(boxes, { px - 2, px + 2, pt - 3, pt, pz - 2, pz + 2 })
+				end
+				local ex, ez = px - ax, pz - az
+				local fits = ex * ex + ez * ez < AXIS_R * AXIS_R
+				for _, b in boxes do
+					if fits and not clear(b, 3) then
+						fits = false
+					end
+				end
+				if fits then
+					ok = true
+					for _, b in boxes do
+						table.insert(placed, b)
+					end
+				end
 			else
 				-- A post climbed by a ladder: its ladder's foot right by the last stand's edge.
 				local height = 22 + hash(seed, count, 55) * 14
@@ -1824,7 +1988,8 @@ local function buildSky()
 			end
 			if ok then
 				heading = math.atan2(C.stands[si].z - prev.z, C.stands[si].x - prev.x)
-				prev = C.stands[si]
+				prev = from or C.stands[si]
+				lastBeam = beamPts
 				done = true
 				-- Every ~250 up, a checkpoint isle next.
 				if sinceCheck > 40 or (prev.top - (C.checks[#C.checks] and C.checks[#C.checks].y or 0)) > 260 then
