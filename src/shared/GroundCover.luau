@@ -203,14 +203,11 @@ function GroundCover.cell(ix: number, iz: number, season: string?): { Piece }
 			for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
 				low = math.min(low, Land.sample(x + o[1] * size * 0.6, z + o[2] * size * 0.6).h)
 			end
-			local mid = low + size * 0.2
-			add({ n = "Boulder", s = "Block", u = x, y = mid, v = z, w = size * 1.2, h = size * 0.85, d = size, ry = turn, rz = tilt, c = "#8a8580", m = "Slate", solid = true })
-			-- A smaller stone leaning on it: a lumpy boulder rather than a box.
-			add({ n = "Boulder", s = "Block", u = x + math.cos(turn) * size * 0.5, y = low + size * 0.1, v = z - math.sin(turn) * size * 0.5, w = size * 0.7, h = size * 0.55, d = size * 0.65, ry = turn + 0.6, rz = -tilt - 0.15, c = "#9b958c", m = "Slate", solid = true })
-			-- Moss (snow in winter) lying on its tilted top, a little proud of it.
-			local up = size * 0.455
-			local side = -math.sin(tilt) * up
-			add({ n = "Moss", s = "Block", u = x + side * math.cos(turn), y = mid + math.cos(tilt) * up, v = z - side * math.sin(turn), w = size * 1.05, h = size * 0.12, d = size * 0.85, ry = turn, rz = tilt, c = if winter then "#eef2f5" else "#5f7f35", m = if winter then "Snow" else "Grass" })
+			-- Craggy, as the countryside's boulders (FarmProps): two near-cubes tipped well over
+			-- and half sunk, moss (snow in winter) lying over the top that their corners poke through.
+			add({ n = "Boulder", s = "Block", u = x, y = low + size * 0.12, v = z, w = size, h = size * 0.85, d = size * 0.9, ry = turn, rz = 0.6 + tilt, rx = 0.5 - tilt, c = "#8a8580", m = "Slate", solid = true })
+			add({ n = "Boulder", s = "Block", u = x + math.cos(turn) * size * 0.45, y = low + size * 0.02, v = z - math.sin(turn) * size * 0.45, w = size * 0.7, h = size * 0.65, d = size * 0.65, ry = turn + 0.9, rz = -0.55, rx = 0.7, c = "#9b958c", m = "Slate", solid = true })
+			add({ n = "Moss", s = "Egg", u = x, y = low + size * 0.5, v = z, w = size * 0.95, h = size * 0.3, d = size * 0.88, ry = turn, c = if winter then "#eef2f5" else "#5f7f35", m = if winter then "Snow" else "Grass" })
 		end
 	end
 	-- 5. Where the land is wooded (the south's forest, glades round the countryside, the farmland's
@@ -257,6 +254,46 @@ function GroundCover.cell(ix: number, iz: number, season: string?): { Piece }
 			if winter then
 				local side = -math.sin(tilt) * 1.1
 				add({ n = "Snow", s = "Block", u = x + side * math.cos(turn), y = mid + math.cos(tilt) * 1.1, v = z - side * math.sin(turn), w = 11, h = 0.3, d = 1.4, ry = turn, rz = tilt, c = "#eef2f5", m = "Snow" })
+			end
+		end
+	end
+	-- 7. Winter: wind-blown drifts (low mounds of the same snow, so the white land isn't one smooth
+	-- sheet up close) and now and then a frozen puddle in a level hollow, dry reeds at its edge.
+	if winter then
+		for k = 1, 3 do
+			local x, z = spot(1100 + k)
+			local y = ground(x, z, season, 6)
+			if y and clearOfBoulder(x, z) then
+				local len = 7 + 7 * hash(seed, 1110 + k)
+				local tall = 0.9 + 0.8 * hash(seed, 1120 + k)
+				local turn = hash(seed, 1130 + k) * math.pi
+				-- (Its ends on the ground on a slope: bedded at the lower of its two ends.)
+				local ex, ez = math.cos(turn) * len * 0.45, -math.sin(turn) * len * 0.45
+				local low = math.min(y :: number, Land.sample(x + ex, z + ez).h, Land.sample(x - ex, z - ez).h)
+				add({ n = "Drift", s = "Egg", u = x, y = low + tall * 0.2, v = z, w = len, h = tall, d = len * (0.35 + 0.15 * hash(seed, 1140 + k)), ry = turn, c = "#f4f7fa", m = "Snow" })
+			end
+		end
+		if hash(seed, 1150) < 0.22 then
+			local x, z = spot(1151)
+			local y = ground(x, z, season, 8)
+			local r = 3 + 3 * hash(seed, 1152)
+			if y and clearOfBoulder(x, z) then
+				-- Level enough under the whole pond (its rim no more than a few tenths off).
+				local lo, hi = y :: number, y :: number
+				for a = 0, 5 do
+					local t = a / 6 * math.pi * 2
+					local h = Land.sample(x + math.cos(t) * r, z + math.sin(t) * r).h
+					lo, hi = math.min(lo, h), math.max(hi, h)
+				end
+				if hi - lo < 0.25 then
+					add({ n = "Ice", s = "Cylinder", u = x, y = hi + 0.06, v = z, w = 0.12, h = r * 2, d = r * 2 * 0.8, rz = HALF_PI, ry = hash(seed, 1153) * math.pi, c = "#bfe2f0", m = "Ice" })
+					for b = 0, 2 do
+						local t = hash(seed, 1160 + b) * math.pi * 2
+						local u, v = x + math.cos(t) * (r * 0.85), z + math.sin(t) * (r * 0.75)
+						local gy = Land.sample(u, v).h
+						add({ n = "DryReed", s = "Block", u = u, y = gy + 1.1, v = v, w = 0.18, h = 2.4, d = 0.18, rz = (b - 1) * 0.2, c = "#a99b6e", m = "Grass" })
+					end
+				end
 			end
 		end
 	end

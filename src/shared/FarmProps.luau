@@ -1388,19 +1388,24 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 		for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
 			y = math.min(y, Land.sample(x + o[1] * size * 0.7, z + o[2] * size * 0.7).h)
 		end
+		-- A craggy boulder: two near-cubes tipped well over (35 to 50 degrees two ways) and half
+		-- sunk, so edges and corners break the top and no flat box face shows; a third, smaller one
+		-- at their foot. (Upright slabs read as dropped paving.)
 		local grey = if hash(salt, 1) < 0.5 then "#8a8580" else "#9b958c"
+		local other = if grey == "#8a8580" then "#9b958c" else "#8a8580"
 		local turn = hash(salt, 2) * math.pi
-		local tilt = (hash(salt, 3) - 0.5) * 0.5
-		table.insert(out, { n = "Rock", s = "Block", u = x, y = y + size * 0.12, v = z, w = size * 1.3, h = size * 0.8, d = size, ry = turn, rz = tilt, c = grey, m = "Slate", lod = "both", solid = true })
-		-- A second, smaller stone leaning on it: a lumpy boulder rather than a box.
-		local ox, oz = math.cos(turn) * size * 0.45, -math.sin(turn) * size * 0.45
-		table.insert(out, { n = "Rock", s = "Block", u = x + ox, y = y + size * 0.05, v = z + oz, w = size * 0.8, h = size * 0.6, d = size * 0.75, ry = turn + 0.7, rz = -tilt - 0.15, c = if grey == "#8a8580" then "#9b958c" else "#8a8580", m = "Slate", lod = "both", solid = true })
+		local rz1 = 0.6 + 0.25 * hash(salt, 3)
+		local rx1 = 0.45 + 0.3 * hash(salt, 7)
+		table.insert(out, { n = "Rock", s = "Block", u = x, y = y + size * 0.12, v = z, w = size, h = size * 0.85, d = size * 0.9, ry = turn, rz = rz1, rx = rx1, c = grey, m = "Slate", lod = "both", solid = true })
+		local sa = turn + 2.1
+		local ou, ov = math.cos(sa) * size * 0.45, -math.sin(sa) * size * 0.45
+		table.insert(out, { n = "Rock", s = "Block", u = x + ou, y = y + size * 0.02, v = z + ov, w = size * 0.75, h = size * 0.7, d = size * 0.7, ry = turn + 0.9, rz = -0.55, rx = 0.7, c = other, m = "Slate", lod = "both", solid = true })
+		local fa = turn - 1.7
+		table.insert(out, { n = "Rock", s = "Block", u = x + math.cos(fa) * size * 0.72, y = y - size * 0.05, v = z - math.sin(fa) * size * 0.72, w = size * 0.42, h = size * 0.4, d = size * 0.42, ry = fa, rz = 0.7, rx = 0.5, c = grey, m = "Slate", lod = "both", solid = true })
 		if winter then
-			-- Snow on top from any distance (a bare grey box on the white land looked out of place).
-			-- (On the tilted top: its middle 0.42 size up the rock's own up, from the rock's middle.)
-			local up = size * 0.42
-			local side = -math.sin(tilt) * up
-			table.insert(out, { n = "Snowcap", s = "Block", u = x + side * math.cos(turn), y = y + size * 0.12 + math.cos(tilt) * up, v = z - side * math.sin(turn), w = size * 1.1, h = size * 0.12, d = size * 0.8, ry = turn, rz = tilt, c = SNOW, m = "Snow", lod = "both" })
+			-- Snow lying over its top (a bare grey rock on the white land looked out of place): a
+			-- low mound the rock's upper corners poke through.
+			table.insert(out, { n = "Snowcap", s = "Egg", u = x, y = y + size * 0.5, v = z, w = size * 0.95, h = size * 0.32, d = size * 0.9, ry = turn, c = SNOW, m = "Snow", lod = "both" })
 		end
 	end
 	local function wildTree(x: number, z: number, size: number, salt: number)
@@ -1433,6 +1438,56 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 			local size = 4 + 4 * hash(seed, 840 + k)
 			if y and y < snow and clearOfRocks(x, z, size * 0.7) then
 				shrub(out, Land, x, y, z, size, seed + k, winter, "near")
+			end
+		end
+		-- An old split-rail fence wandering across the slopes now and then (snow along its rails in
+		-- winter), a post leaning or a rail down here and there; it stops short of roads and steep
+		-- ground.
+		if hash(seed, 1500) < 0.55 then
+			local fx, fz = x0 + 60 + hash(seed, 1501) * (C - 120), z0 + 60 + hash(seed, 1502) * (C - 120)
+			local dir = hash(seed, 1503) * math.pi * 2
+			local posts: { { number } } = {}
+			for k = 0, 9 do
+				local a = dir + (hash(seed, 1510 + k) - 0.5) * 0.25
+				if k > 0 then
+					fx += math.cos(a) * 9
+					fz -= math.sin(a) * 9
+				end
+				local gy = wild(fx, fz, 2, 0.45)
+				if not gy or not clearOfRocks(fx, fz, 1.5) then
+					break
+				end
+				table.insert(posts, { fx, gy, fz })
+			end
+			for k, p in posts do
+				local lean = if hash(seed, 1530 + k) < 0.15 then 0.25 else 0
+				table.insert(out, { n = "FencePost", s = "Block", u = p[1], y = p[2] + 1.6, v = p[3], w = 0.55, h = 4, d = 0.55, ry = dir, rz = lean, c = WOOD, m = "Wood", lod = "near", solid = true })
+				if winter then
+					-- (On the post's top, 2.0 up its own axis from its middle.)
+					local off = -math.sin(lean) * 2.0
+					table.insert(out, { n = "PostSnow", s = "Block", u = p[1] + off * math.cos(dir), y = p[2] + 1.6 + math.cos(lean) * 2.0 + 0.08, v = p[3] - off * math.sin(dir), w = 0.62, h = 0.18, d = 0.62, ry = dir, rz = lean, c = SNOW, m = "Snow", lod = "near" })
+				end
+				local q = posts[k + 1]
+				if q and lean == 0 then
+					local dx, dz, dy = q[1] - p[1], q[3] - p[3], q[2] - p[2]
+					local flat = math.sqrt(dx * dx + dz * dz)
+					local len = math.sqrt(flat * flat + dy * dy)
+					for r, hgt in { 1.4, 2.9 } do
+						-- (Now and then the lower rail is down, lying in the snow by the posts.)
+						local down = r == 1 and hash(seed, 1550 + k) < 0.12
+						local ry, rz = math.atan2(-dz, dx), math.atan2(dy, flat)
+						local u, v, y = (p[1] + q[1]) / 2, (p[3] + q[3]) / 2, (p[2] + q[2]) / 2 + hgt
+						if down then
+							u -= math.sin(ry) * 0.9
+							v -= math.cos(ry) * 0.9
+							y = (p[2] + q[2]) / 2 + 0.15
+						end
+						table.insert(out, { n = "FenceRail", s = "Block", u = u, y = y, v = v, w = len - 0.2, h = 0.32, d = 0.26, ry = ry, rz = rz, c = WOOD, m = "Wood", lod = "near" })
+						if winter and r == 2 then
+							table.insert(out, { n = "RailSnow", s = "Block", u = u, y = y + 0.24, v = v, w = len - 0.4, h = 0.16, d = 0.34, ry = ry, rz = rz, c = SNOW, m = "Snow", lod = "near" })
+						end
+					end
+				end
 			end
 		end
 		for st = 0, 1 do
