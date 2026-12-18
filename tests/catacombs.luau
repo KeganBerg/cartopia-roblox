@@ -480,14 +480,19 @@ return function(test)
 				assert(a[k] ~= nil, `{path}.{tostring(k)} appeared`)
 			end
 		end
-		for level = 1, 4 do
-			local first = snap(Cata.pieces(level))
-			local module = snap(Cata)
-			Cata.release(level)
-			local again = Cata.pieces(level)
-			same(first, snap(again), `level {level} pieces`)
-			same(module, snap(Cata), `level {level} module`)
-			Cata.release(level)
+		-- Walked down level by level (each let go on leaving), twice: every rebuild makes what the
+		-- first build at load made, and the lists stay as they were.
+		local module = snap(Cata)
+		for _ = 1, 2 do
+			for level = 1, 4 do
+				local again = Cata.pieces(level)
+				assert(Cata.print(again) == Cata.PRINTS[level], `level {level} made different pieces the second time`)
+				local twice = snap(again)
+				Cata.release(level)
+				same(twice, snap(Cata.pieces(level)), `level {level} pieces`)
+				same(module, snap(Cata), `level {level} module`)
+				Cata.release(level)
+			end
 		end
 	end)
 end

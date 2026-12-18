@@ -2973,11 +2973,21 @@ end
 -- same pieces every time, their lists not added to twice.
 
 local CACHE: { [number]: { Piece } } = {}
-local built: { [number]: boolean } = {}
--- The lists a level's build adds to, for keeping a rebuild from adding to them again.
+-- Per level: how long each of its lists was just before its first build (a rebuild sees them so
+-- again, so it makes the same pieces), and a print of what that first build made (tests compare).
+local before: { [number]: { number } } = {}
+Catacombs.PRINTS = {} :: { [number]: number }
+-- The lists a level's build adds to.
 local function lists(level: number): { { any } }
 	HOPS[level] = HOPS[level] or {}
 	return { ROOMS, HOPS[level], SWINGS, Catacombs.DROPS, Catacombs.LEVERS, Catacombs.SPIKES, Catacombs.JETS, Catacombs.GUARD.path }
+end
+function Catacombs.print(pieces: { Piece }): number
+	local sum = #pieces
+	for i, p in pieces do
+		sum = (sum + (p.x or 0) * 3.1 + (p.y or 0) * 5.3 + (p.z or 0) * 7.7 + (p.w or 0) + (p.h or 0) * 2 + (p.d or 0) * 4 + i % 97) % 1e9
+	end
+	return sum
 end
 local makeLevel: (number) -> { Piece }
 function Catacombs.pieces(level: number): { Piece }
@@ -2986,21 +2996,38 @@ function Catacombs.pieces(level: number): { Piece }
 		return got
 	end
 	local out: { Piece }
-	if built[level] then
-		local keep = lists(level)
-		local sizes = {}
+	local keep = lists(level)
+	local sizes = before[level]
+	if sizes then
+		-- Made again: the lists as they were for its first build, then back as they are.
+		local tails = {}
 		for i, l in keep do
-			sizes[i] = #l
+			local tail = {}
+			for k = sizes[i] + 1, #l do
+				table.insert(tail, l[k])
+			end
+			tails[i] = tail
+			for k = #l, sizes[i] + 1, -1 do
+				l[k] = nil
+			end
 		end
 		out = makeLevel(level)
 		for i, l in keep do
 			for k = #l, sizes[i] + 1, -1 do
 				l[k] = nil
 			end
+			for _, v in tails[i] do
+				table.insert(l, v)
+			end
 		end
 	else
+		local at = {}
+		for i, l in keep do
+			at[i] = #l
+		end
+		before[level] = at
 		out = makeLevel(level)
-		built[level] = true
+		Catacombs.PRINTS[level] = Catacombs.print(out)
 	end
 	CACHE[level] = out
 	return out
