@@ -79,7 +79,7 @@ local function sofa(kit: any, a: number, y0: number, b: number, len: number, s: 
 	local seg = (len - 1.6) / n
 	for i = 0, n - 1 do
 		local sa = a - len / 2 + 0.8 + (i + 0.5) * seg
-		kit:box("SeatCushion", sa, y0 + 1.2, b + s * 0.2, seg - 0.1, 0.6, 2.6, cushion)
+		kit:box("SofaCushion", sa, y0 + 1.2, b + s * 0.2, seg - 0.1, 0.6, 2.6, cushion)
 		kit:box("BackCushion", sa, y0 + 1.6, b - s * 1.15, seg - 0.1, 1.9, 0.8, cushion)
 		kit:spot(sa, b + s * 0.4, 0, s, y0 + 1.8)
 	end
@@ -109,7 +109,7 @@ local function lounge(kit: any, a: number, y0: number, b: number, k: number)
 	for _, e in { -1, 1 } do
 		local ca = a + e * 5.3
 		kit:box("ChairBase", ca, y0, b + 0.6, 3, 1.2, 3, "#3e4a52", "Wood", true)
-		kit:box("ChairSeat", ca, y0 + 1.2, b + 0.6, 2.6, 0.55, 2.6, cushion)
+		kit:box("CouchSeat", ca, y0 + 1.2, b + 0.6, 2.6, 0.55, 2.6, cushion)
 		kit:box("ChairBack", ca + e * 1.25, y0 + 1.2, b + 0.6, 0.5, 2.4, 3, "#3e4a52", "Wood")
 		kit:box("ChairBackCushion", ca + e * 0.85, y0 + 1.75, b + 0.6, 0.6, 1.7, 2.5, cushion)
 		kit:spot(ca, b + 0.6, -e, 0, y0 + 1.75)
@@ -174,7 +174,7 @@ local function firePit(kit: any, a: number, y0: number, b: number, k: number)
 		local ry = -t - HALF_PI
 		local ca, cb = a + math.cos(t) * 5.2, b + math.sin(t) * 5.2
 		kit:box("LoungeChair", ca, y0, cb, 2.8, 1.2, 2.8, "#8d6e63", "Wood", true).ry = ry
-		kit:box("LoungeCushion", ca, y0 + 1.2, cb, 2.5, 0.45, 2.5, cushion).ry = ry
+		kit:box("LoungerCushion", ca, y0 + 1.2, cb, 2.5, 0.45, 2.5, cushion).ry = ry
 		local ba, bb = a + math.cos(t) * 6.5, b + math.sin(t) * 6.5
 		kit:box("LoungeBack", ba, y0 + 1.2, bb, 2.8, 2.6, 0.35, "#8d6e63", "Wood").ry = ry
 		kit:spot(ca, cb, a - ca, b - cb, y0 + 1.65)
@@ -490,7 +490,7 @@ local function hut(kit: any, W: number): number
 	sign.text = "ROOFTOP"
 	sign.centre = true
 	sign.ry = math.pi
-	kit:box("SignGlow", 0, 8.85, front + 0.3, w - 1.4, 0.1, 0.12, "#4dd0e1", "Neon")
+	kit:box("SignEdge", 0, 8.85, front + 0.3, w - 1.4, 0.1, 0.12, "#4dd0e1", "Neon")
 	-- The canopy over the doors: a steel plate on two tie rods, a light strip under its edge.
 	kit:box("Canopy", 0, 8.62, front + 1.6, w - 0.6, 0.22, 3, "#37474f", "Metal")
 	kit:box("CanopyLight", 0, 8.55, front + 2.95, w - 1, 0.08, 0.2, WARM, "Neon").light = { range = 14, brightness = 1.2, colour = "#ffe2b0" }
@@ -500,7 +500,7 @@ local function hut(kit: any, W: number): number
 		-- Wall lamps either side of the doors.
 		local la = e * (w / 2 - 0.85)
 		kit:box("WallLamp", la, 6.2, front + 0.2, 0.6, 1.1, 0.4, "#263238", "Metal")
-		kit:box("WallLampGlow", la, 6.35, front + 0.42, 0.4, 0.8, 0.06, WARM, "Neon")
+		kit:box("WallLampLens", la, 6.35, front + 0.42, 0.4, 0.8, 0.06, WARM, "Neon")
 	end
 	-- On its roof: a small air-con box and two vent pipes, clear of the middle (a tower's mast or
 	-- spire comes up through there).
