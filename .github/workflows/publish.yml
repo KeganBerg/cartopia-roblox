@@ -206,3 +206,13 @@ jobs:
           if [ "$code" != 200 ]; then echo "::error title=Roblox refused the publish::HTTP $code $(head -c 500 response.txt)"; exit 1; fi
           echo "::notice title=Published to Roblox::attempt $attempt: $(cat response.txt)"
           git tag -f published && git push -qf origin published
+
+      # One server holds at most as many players as the world has plots (20, server/World).
+      - name: Keep the server size at 20 players
+        if: env.CAN_PUBLISH == 'true'
+        continue-on-error: true
+        env:
+          API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          UNIVERSE: ${{ vars.ROBLOX_UNIVERSE_ID || '10771588518' }}
+          PLACE: ${{ vars.ROBLOX_PLACE_ID || '82604390904451' }}
+        run: node tools/store/serversize.mjs
