@@ -2354,19 +2354,19 @@ end
 
 -- The cliff behind a camp, dressed: buttresses of layered rock standing out of the face along
 -- its foot (leaning back into it), ledges on them, fallen boulders in front, snow on their tops
--- in winter. at: the camp (Landscape.CAMPS) to find the cliff's foot from; skip(u): leave that
--- stretch bare (the quarry's own cut).
+-- in winter. at: the camp (Landscape.CAMPS) to find the cliff's foot from.
 local CRAG = { "#6e6b68", "#7a7672", "#837f79", "#696561" }
-local function cliffFoot(out: { Piece }, Land: any, at: any, seed: number, winter: boolean, skip: ((number) -> boolean)?)
+local function cliffFoot(out: { Piece }, Land: any, at: any, seed: number, winter: boolean)
 	-- (u, v in the camp's frame to the ground's height over the pad, the pad's y = 0.)
 	local function ground(u: number, v: number): number
 		return Land.sample(at.x + at.ax * u + at.ox * v, at.z + at.az * u + at.oz * v).h - at.y
 	end
-	-- Where the cliff starts to rise behind the pad at u (nil: no cliff found).
+	-- Where the cliff starts to rise behind the pad at u (nil: no sheer cliff there).
 	local function foot(u: number): number?
-		for v = 24, 170, 2 do
+		for v = 36, 170, 2 do
 			if ground(u, v) > 6 then
-				return v
+				-- (Only a real cliff: well up a few studs further in, not a slope of scree.)
+				return if ground(u, v + 10) > 24 then v else nil
 			end
 		end
 		return nil
@@ -2385,7 +2385,7 @@ local function cliffFoot(out: { Piece }, Land: any, at: any, seed: number, winte
 		local w = 9 + 7 * hash(seed, 1500 + k)
 		local mid = u + w / 2
 		local fv = foot(mid)
-		if fv and not (skip and skip(mid)) then
+		if fv then
 			-- A buttress: tall, its back well into the rock, leaning in; a second, lower one in
 			-- front of it, turned a little the other way, so the face reads as broken stone.
 			local edge = 1 - 0.55 * (mid / 78) ^ 2
@@ -2448,11 +2448,9 @@ function FarmProps.camp(kind: string, name: string, seed: number, season: string
 		quarry(out, seed, winter)
 	end
 	campSign(out, 0, -38, name, winter)
-	if at and Land then
-		-- (The quarry's middle is its own cut face round the mine.)
-		cliffFoot(out, Land, at, seed, winter, if kind == "quarry" then function(u: number): boolean
-			return math.abs(u) < 34
-		end else nil)
+	if at and Land and kind ~= "quarry" then
+		-- (The quarry's cliff is its own terraced cut.)
+		cliffFoot(out, Land, at, seed, winter)
 	end
 	-- Pines either side, standing back toward the cliff.
 	for k, at in { { -40, 30 }, { -34, 44 }, { 40, 34 }, { 46, 18 }, { -44, 8 } } do
