@@ -12,6 +12,17 @@
 local TownSquare = {}
 
 TownSquare.PITCH = 1400 -- server/World.PITCH
+-- Grid cells that aren't plots (no town, square or spur): the hub's four diagonal neighbours,
+-- kept for the hub to grow into since servers hold 20 players (2026-12-18; server/World.SPARE).
+TownSquare.SPARE = { { 1, 1 }, { -1, 1 }, { -1, -1 }, { 1, -1 } }
+function TownSquare.spare(gx: number, gz: number): boolean
+	for _, c in TownSquare.SPARE do
+		if c[1] == gx and c[2] == gz then
+			return true
+		end
+	end
+	return false
+end
 TownSquare.WIDTH = 200 -- along the town's edge
 TownSquare.NEAR = 562 -- from the town's middle: just past its furthest land (+-560)...
 TownSquare.FAR = 675 -- ...to the road's kerb (PITCH / 2 - (ROAD_W / 2 + KERB))
@@ -80,7 +91,7 @@ end
 -- trees and bushes to keep off. Plots sit on the PITCH grid; the hub's middle (0, 0) has none.
 function TownSquare.covers(x: number, z: number, pad: number?): boolean
 	local gx, gz = math.round(x / TownSquare.PITCH), math.round(z / TownSquare.PITCH)
-	if gx == 0 and gz == 0 then
+	if (gx == 0 and gz == 0) or TownSquare.spare(gx, gz) then
 		return false
 	end
 	local m = pad or 0

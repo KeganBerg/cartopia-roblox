@@ -1546,6 +1546,14 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 	if slope > 0.85 or (slope > 0.55 and s.h > 110) then
 		return "Rock"
 	end
+	if season == "winter" then
+		-- Snow lies over the countryside, as on its trees and the farmland's fields: the frosted
+		-- grass shows through only in patches on the steeper banks, where the wind has blown it off.
+		if slope < 0.4 or fbm(x / 45, z / 45, 412, 2) < 0.6 then
+			return "Snow"
+		end
+		return "Grass"
+	end
 	local _, _, south = sides(x, z)
 	if south > 0.45 and fbm(x / 300, z / 300, 60, 3) > 0.48 then
 		return "Ground"
@@ -1602,7 +1610,7 @@ function Landscape.trees(season: string?): { { any } }
 			local n, e, s, w = sides(x, z)
 			-- Forests come in clumps.
 			local clump = smooth(0.42, 0.62, fbm(x / 650, z / 650, 70, 3))
-			local density = (0.44 * s + 0.28 * w + 0.3 * e + 0.22 * n) * (0.25 + 0.75 * clump)
+			local density = (0.44 * s + 0.4 * w + 0.3 * e + 0.3 * n) * (0.25 + 0.75 * clump)
 			if hash(ix, iz, 9) > density then
 				continue
 			end

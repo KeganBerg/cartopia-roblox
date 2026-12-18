@@ -82,8 +82,9 @@ return function(test)
 
 	test("landscape: trees stand clear of roads, water and each other's spot", function()
 		local trees = Landscape.trees("winter")
-		-- (Up to ~170 of them are the thick pines round Hollow Pines Funland.)
-		assert(#trees > 250 and #trees < 820, `{#trees} trees`)
+		-- (Up to ~170 of them are the thick pines round Hollow Pines Funland; the west hills and the
+		-- pass got more clumps on 2026-12-18.)
+		assert(#trees > 250 and #trees < 900, `{#trees} trees`)
 		for _, t in trees do
 			local d = Landscape.road(t[1], t[2])
 			assert(d > 30, `tree on a road at {t[1]},{t[2]}`)
@@ -336,6 +337,9 @@ return function(test)
 					if p.n == "Pole" or p.n == "Crossarm" then
 						-- Telephone poles stand on the verge, just off the road.
 						assert(Landscape.road(p.u, p.v) > Landscape.SHOULDER + 1, `{p.n} on a road at {p.u},{p.v}`)
+					elseif p.n == "Insulator" or p.n == "ArmBrace" then
+						-- (Up on the crossarm, its road end over the verge, never over the asphalt.)
+						assert(Landscape.road(p.u, p.v) > Landscape.ROAD_HALF + 2, `{p.n} over a road at {p.u},{p.v}`)
 					elseif p.n ~= "Wire" and not p.a then
 						assert(Landscape.road(p.u, p.v) > 24, `{p.n} on a road at {p.u},{p.v}`)
 					end

@@ -1372,7 +1372,7 @@ it('exports every building and car', async () => {
     }
     const THREE = await import('three')
     type EdgeGrid = { step: number; x0: number; z0: number; nx: number; nz: number; h: (number | null)[]; c: number[]; lots: [number, number, number, number, number, number, number, number, number, number, number][]; look: Record<string, [string, string]> }
-    const d = JSON.parse(raw) as { step: number; x0: number; n: number; pure: Record<string, number>; h: (number | null)[]; c: number[]; trees: [number, number, number, string, number][]; edge?: EdgeGrid }
+    const d = JSON.parse(raw) as { step: number; x0: number; n: number; pure: Record<string, number>; h: (number | null)[]; c: number[]; lid?: [number, number, number, number, number, number][]; bare?: Record<string, number>; trees: [number, number, number, string, number][]; edge?: EdgeGrid }
     // Each facet's colour snaps to the nearest of the land's pure colours or an even mix of two
     // (build.mjs keeps these exactly for this model), so a slope keeps to a few clean shades.
     const rgb = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255]
@@ -1434,6 +1434,19 @@ it('exports every building and car', async () => {
           for (const q of t) vert(...at(q), avg)
         }
       }
+    }
+    // Over the Hollow Peak Tunnel (tools/landfar/tunnel.luau): the grid above is lowered under its
+    // road there, and the true mountain is drawn again over it, facet by facet, as a lid.
+    for (const [k1, k2, k3, h1, h2, h3] of d.lid ?? []) {
+      let r = 0, g = 0, bl = 0
+      for (const q of [k1, k2, k3]) {
+        r += (d.c[q] >> 16) & 255
+        g += (d.c[q] >> 8) & 255
+        bl += d.c[q] & 255
+      }
+      const avg = snap((Math.round(r / 3) << 16) | (Math.round(g / 3) << 8) | Math.round(bl / 3))
+      const ks = [k1, k2, k3], hs = [h1, h2, h3]
+      for (let t = 0; t < 3; t++) vert(d.x0 + (ks[t] % N) * d.step, hs[t] - SINK, d.x0 + Math.floor(ks[t] / N) * d.step, avg)
     }
     // Meridian City's outskirts (shared/MetroEdge, its own grid in the dump): the same, and its
     // houses and shops as a box under a roof each, a little smaller than the real ones (which
@@ -1570,7 +1583,7 @@ it('exports every building and car', async () => {
       treeTris += c.pos.length / 9
     }
     console.log(`landfar: ${landPos.length / 9} triangles, trees ${treeTris} in ${trees.children.length} squares (${d.trees.length} trees)`)
-    return { land: meshOf(landPos, landCol, 'landfar'), trees }
+    return { land: meshOf(landPos, landCol, 'landfar'), trees, bare: d.bare }
   }
   async function horizon() {
     const { Horizon } = await import('./scene/Horizon')
@@ -1760,7 +1773,7 @@ it('exports every building and car', async () => {
       if (landfar) {
         const own = new Group()
         own.add(landfar.land)
-        models.push({ id: 'horizon:landscape', kind: 'scenery', pieces: walk(own, geos, geoList) })
+        models.push({ id: 'horizon:landscape', kind: 'scenery', pieces: walk(own, geos, geoList), bare: landfar.bare })
         // Its trees, a model of their own in squares (see landfarMesh).
         const trees = new Group()
         trees.add(landfar.trees)

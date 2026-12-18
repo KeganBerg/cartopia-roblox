@@ -11,7 +11,9 @@
 --   - the checkpoints: step on one and its flag and ring turn green (a toast says which); fall
 --     from above it and the screen drops to black and puts you back on it;
 --   - at the dumpster under the fire escape, an E prompt back up to your furthest checkpoint (once
---     you've reached one); at the Summit, an E prompt back down to the street.
+--     you've reached one); at the Summit, an E prompt back down to the street;
+--   - while you're up on it, an EXIT button (client/FootExit, drawn by client/GetIn) back down to
+--     the alley by the dumpster, your checkpoints kept.
 --   Phones and low graphics leave out the extra detail (pieces marked fine) and build less far.
 
 local Players = game:GetService("Players")
@@ -28,6 +30,7 @@ local Motion = require(script.Parent.Motion) :: any
 local Ui = require(script.Parent.Ui) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Detail = require(script.Parent.Detail) :: any
+local FootExit = require(script.Parent.FootExit) :: any
 
 local SkyRun = {}
 SkyRun.step = nil :: ((dt: number) -> ())?
@@ -509,6 +512,18 @@ function SkyRun.start()
 				unflash(f)
 			end)
 		end
+		-- EXIT (client/FootExit): back down to the alley, facing the dumpster (its prompt takes you
+		-- back up to your furthest checkpoint).
+		local exitWay = {
+			icon = "🏙",
+			title = "Leave the parkour?",
+			body = "Back down to the street. Your checkpoints are saved.",
+			leave = function()
+				local w = Sky.WARP
+				last = 0
+				teleport(CFrame.lookAt(Vector3.new(w.x, w.y + 3, w.z), Vector3.new(w.lx, w.y + 3, w.lz)), "#000000")
+			end,
+		}
 		local function onCheck(i: number): CFrame
 			local c = checks[i]
 			return CFrame.new(c.x, c.y + 3.2, c.z) * CFrame.Angles(0, c.ry + math.pi / 2, 0)
@@ -672,6 +687,9 @@ function SkyRun.start()
 				return
 			end
 			tickWait = 0.25
+			-- Up on the course (over the alley, in its blocks or the sky over the big tower): EXIT.
+			local up = root ~= nil and not rescuing and p.Y > Sky.FIRE_ESCAPE.y + 9 and Sky.inside(p.X, p.Y, p.Z, 30)
+			FootExit.set("skyrun", if up then exitWay else nil)
 			if not Sky.near(p.X, p.Z) then
 				if folder then
 					clearAll()

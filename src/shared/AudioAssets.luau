@@ -686,7 +686,7 @@ return {
 			},
 		},
 		features = {
-			id = 0,
+			id = 88820668800312,
 			regions = {
 				["advent-open"] = {
 					start = 0.28,

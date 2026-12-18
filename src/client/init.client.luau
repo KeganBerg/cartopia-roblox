@@ -35,6 +35,10 @@ require(script.CityLife).start()
 require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SignText")).watch()
 -- The farmsteads out in the farmland past the mountains, drawn by distance (client/Farmland).
 require(script.Farmland).start()
+-- Benches, fences, snowmen, sleds and rocks on the open meadow round the player (client/MeadowProps).
+require(script.MeadowProps).start()
+-- The meadow's fun spots: sled rides, sliding on the frozen ponds, campfires (client/FunSpots).
+require(script.FunSpots).start()
 -- City windows up close: real glazing on the towers round the camera (client/Facades).
 require(script.Facades).start()
 -- Nobody drops through the countryside's ground before it has streamed in (client/LandCatch).
@@ -73,6 +77,8 @@ require(script.ArenaGame).start()
 require(script.PlaceBanner).start()
 -- The Financial District's stock tickers run along their canopies (client/Tickers).
 require(script.Tickers).start()
+-- The Globe Tower's globe turns slowly on its tilted axis, as on the web (client/GlobeSpin).
+require(script.GlobeSpin).start()
 -- Street clocks in the old town, Financial District and Highvale tell the game's time (client/StreetClocks).
 require(script.StreetClocks).start()
 -- Side Quests out there: quest givers, markers, clues, banner and tracker (client/SideQuests).

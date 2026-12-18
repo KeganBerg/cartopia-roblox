@@ -89,6 +89,24 @@ local function tintGround(p: BasePart, from: string, to: string)
 	end
 end
 
+-- The open meadow in winter: snow, like the rolling Terrain laid over it inside the ring road
+-- (server/MeadowGround), which Roblox doesn't draw past the streaming radius, so the flat parts
+-- show from afar and must read as the same snow. (Its picture is the frosted grass's: hidden.)
+local MEADOW_SNOW = Color3.fromHex("#eef2f6")
+local function snowMeadow(p: BasePart, on: boolean)
+	if on then
+		p.Material = Enum.Material.Snow
+		p.Color = MEADOW_SNOW
+	else
+		p.Material = Enum.Material.SmoothPlastic
+	end
+	for _, t in p:GetChildren() do
+		if t:IsA("Texture") and t.Name == "Ground" and on then
+			t.Transparency = 1
+		end
+	end
+end
+
 -- Gives one part today's look.
 local function paint(p: BasePart, s: Seen)
 	if string.sub(s.kind, 1, 5) == "only:" then
@@ -108,6 +126,9 @@ local function paint(p: BasePart, s: Seen)
 	p.Color = Color3.fromHex(to)
 	if s.kind == "ground" then
 		tintGround(p, s.hex, to)
+		if p.Name == "Meadow" then
+			snowMeadow(p, target == "winter")
+		end
 	end
 	if s.hide then
 		p.Transparency = if SeasonColours.shows(s.hide, target) then s.see else 1

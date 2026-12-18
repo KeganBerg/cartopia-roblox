@@ -13,7 +13,7 @@ end
 
 return function(test)
 	test("world: plots ring the hub, nearest first, far enough apart for a whole town", function()
-		expectEq(World.COUNT, 24, "plots")
+		expectEq(World.COUNT, 20, "plots")
 		local seen = {}
 		for i = 0, World.COUNT - 1 do
 			local x, z = World.originXZ(i)
@@ -29,8 +29,12 @@ return function(test)
 		end
 		local x0, z0 = World.originXZ(0)
 		expectEq(math.abs(x0) + math.abs(z0), World.PITCH, "first plot is beside the hub")
-		local x8, z8 = World.originXZ(8)
-		expectEq(math.max(math.abs(x8), math.abs(z8)), 2 * World.PITCH, "ninth plot starts the second ring")
+		local x4, z4 = World.originXZ(4)
+		expectEq(math.max(math.abs(x4), math.abs(z4)), 2 * World.PITCH, "fifth plot starts the second ring")
+		for _, c in World.SPARE do
+			expectEq(World.plotAtXZ(c[1] * World.PITCH, c[2] * World.PITCH), nil, "a spare cell by the hub")
+			assert(not TownSquare.covers(c[1] * World.PITCH, c[2] * World.PITCH - 620), "no square on a spare cell")
+		end
 	end)
 
 	test("world: a position is on the plot it's in", function()

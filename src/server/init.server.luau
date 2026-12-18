@@ -683,6 +683,18 @@ do
 	if not ok then
 		warn(`Landscape: {err}`)
 	end
+	-- The open meadow inside the ring road: rolling snow (or grass), paths, patches, as Terrain
+	-- over its flat parts, following them as plots are claimed and land bought (server/MeadowGround).
+	local okMeadow, errMeadow = pcall(require(script.MeadowGround).start, season)
+	if not okMeadow then
+		warn(`MeadowGround: {errMeadow}`)
+	end
+	-- Fun spots on the meadow: a sled hill, a campfire and (in winter) a frozen pond round every
+	-- town and the hub (server/FunSpots).
+	local okFun, errFun = pcall(require(script.FunSpots).start, world, season)
+	if not okFun then
+		warn(`FunSpots: {errFun}`)
+	end
 end
 
 -- The home world's ground streams out for players away in Meridian City (server/Districts).

@@ -27,7 +27,7 @@
   "rooftop": {
     "floating": 0,
     "zfight": 0,
-    "hidden": 37
+    "hidden": 5
   },
   "sewer": {
     "floating": 3,
@@ -78,5 +78,10 @@
     "floating": 0,
     "zfight": 0,
     "hidden": 0
+  },
+  "country": {
+    "floating": 0,
+    "zfight": 0,
+    "hidden": 33
   }
 }

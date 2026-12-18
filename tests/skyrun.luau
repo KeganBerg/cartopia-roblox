@@ -424,4 +424,56 @@ return function(test)
 			end
 		end
 	end)
+
+	test("skyrun: every ladder can be climbed out of (no floor over the climber)", function()
+		-- You hang on a ladder's face (either side): that column, from its foot to its top, must have
+		-- nothing solid in it, or your head meets a floor's underside (Kegan 2026-12-18: the fire
+		-- escape's drop ladder ran up under its landing).
+		local K = SkyRun.CLIMBER
+		local bad = {}
+		for li, L in ladders do
+			local lc, ls = math.cos(L.ry), math.sin(L.ry)
+			local open = false
+			local lastHit = ""
+			for _, side in { -1, 1 } do
+				local hit = nil
+				for _, p in pieces do
+					if p.solid and p.s ~= "Truss" and not hit then
+						local upright = p.s == "Cylinder" and p.rz ~= nil
+						local half = if upright then p.w / 2 else p.h / 2
+						if p.y + half > L.y0 + 1 and p.y - half < L.y1 - 0.05 then
+							local pc, ps = math.cos(p.ry or 0), math.sin(p.ry or 0)
+							for _, a in { -K.a + 0.05, 0, K.a - 0.05 } do
+								for _, o in { K.o0 + 0.05, (K.o0 + K.o1) / 2, K.o1 - 0.05 } do
+									local wx = L.x + lc * a + ls * side * o
+									local wz = L.z - ls * a + lc * side * o
+									local dx, dz = wx - p.x, wz - p.z
+									local inside
+									if upright then
+										inside = dx * dx + dz * dz < (p.h / 2) ^ 2
+									elseif p.s == "Block" or p.s == "Wedge" then
+										inside = math.abs(dx * pc - dz * ps) < p.w / 2 and math.abs(dx * ps + dz * pc) < p.d / 2
+									else
+										inside = false
+									end
+									if inside then
+										hit = p.n
+									end
+								end
+							end
+						end
+					end
+				end
+				if not hit then
+					open = true
+				else
+					lastHit ..= hit .. " "
+				end
+			end
+			if not open then
+				table.insert(bad, `ladder {li} at y {math.floor(L.y0)} ({lastHit})`)
+			end
+		end
+		assert(#bad == 0, `climber blocked on both sides: {table.concat(bad, ", ")}`)
+	end)
 end
