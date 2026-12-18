@@ -42,6 +42,11 @@ local MotorRow = if roblox
 local HubEvents = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HubEvents")) :: any
 	else nil
+-- The Cartopia Dragway in the spare cell off the hub's +x, -z corner (Roblox only: built from parts;
+-- its layout numbers are plain, so the ground's holes and road gaps use them everywhere).
+local Dragway = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Dragway")) :: any
+	else (require :: any)("../shared/Dragway")
 local TownLink = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TownLink")) :: any
 	else (require :: any)("../shared/TownLink")
@@ -299,9 +304,10 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 		frame(own, cx, cz, LOT / 2, TOWN)
 	end
 	-- The spare cells by the hub (World.SPARE): plain meadow out to their roads' kerbs.
+	-- (Less the Dragway's paving, shared/Dragway, in the +x, -z one.)
 	for _, c in World.SPARE do
 		local cx, cz = c[1] * World.PITCH, c[2] * World.PITCH
-		fill(ground, cx - verge, cx + verge, cz - verge, cz + verge)
+		fillMinus(ground, cx - verge, cx + verge, cz - verge, cz + verge, if c[1] == 1 and c[2] == -1 then Dragway.holes() else {})
 	end
 	-- Round the hub's square, between its four spokes.
 	local lotHoles = if HubEvents then HubEvents.holes() else {}
@@ -421,8 +427,10 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 				-- In pieces of at most 2,000 studs.
 				local a, b = stops[j] + cross, stops[j + 1] - cross
 				local pieces = math.ceil((b - a) / TILE)
+				-- (The ring road's -z kerb opens where the Dragway's drives meet it, shared/Dragway.)
+				local gaps = if alongX and at == Dragway.ROAD_LINE then Dragway.kerbGaps() else nil
 				for q = 0, pieces - 1 do
-					road(a + (b - a) * q / pieces, a + (b - a) * (q + 1) / pieces, at, alongX)
+					road(a + (b - a) * q / pieces, a + (b - a) * (q + 1) / pieces, at, alongX, gaps)
 				end
 			end
 			-- The crossroads squares along this line (each drawn once: on the lines along x).
@@ -539,6 +547,11 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	-- score are server/Soccer's).
 	if SoccerField then
 		SoccerField.build(root)
+	end
+	-- The Cartopia Dragway in the spare land off the hub's +x, -z corner (shared/Dragway; its races
+	-- are run by server/Dragway).
+	if roblox then
+		Dragway.build(root)
 	end
 	-- Motor Row on the hub's -x road, with its car park off the road: a car showroom, a car wash
 	-- and a paint shop (shared/MotorRow; their desks open menus, client/MotorRow).

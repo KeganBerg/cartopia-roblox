@@ -154,6 +154,10 @@ do
 					continue
 				end
 				plot += 1
+				-- (Not round the spare cells by the hub: they hold the hub's own places now.)
+				if TownSquare.spare(gx, gz) then
+					continue
+				end
 				local cx, cz = gx * PITCH, gz * PITCH
 				table.insert(PATHS, loop(cx, cz, TRAIL, 120, plot * 1.7))
 				local sx0, sx1, sz0, sz1 = TownSquare.rectXZ(cx, cz)

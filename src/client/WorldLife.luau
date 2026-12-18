@@ -25,6 +25,7 @@ local HallOfFame = require(script.Parent:WaitForChild("HallOfFame"))
 local TownSquare = require(Shared:WaitForChild("TownSquare")) :: any
 local TownLink = require(Shared:WaitForChild("TownLink")) :: any
 local StuntPark = require(Shared:WaitForChild("StuntPark")) :: any
+local Dragway = require(Shared:WaitForChild("Dragway")) :: any
 local SoccerField = require(Shared:WaitForChild("SoccerField")) :: any
 local MotorRow = require(Shared:WaitForChild("MotorRow")) :: any
 local HubEvents = require(Shared:WaitForChild("HubEvents")) :: any
@@ -2249,7 +2250,7 @@ local function buildStretch(g: Grid, folder: Folder, along: "x" | "z", line: num
 					end
 				end
 			end
-			if not TownLink.covers(lamp.X, lamp.Z, 8) and not TownSquare.covers(lamp.X, lamp.Z, 8) and not StuntPark.inside(lamp.X, lamp.Z, 8) and not SoccerField.covers(lamp.X, lamp.Z, 8) and not MotorRow.inside(lamp.X, lamp.Z, 8) and not HubEvents.onLot(lamp.X, lamp.Z, 8) and not HubEvents.nearArch(lamp.X, lamp.Z) and not Signposts.nearSmall(lamp.X, lamp.Z, 30) then
+			if not TownLink.covers(lamp.X, lamp.Z, 8) and not TownSquare.covers(lamp.X, lamp.Z, 8) and not StuntPark.inside(lamp.X, lamp.Z, 8) and not SoccerField.covers(lamp.X, lamp.Z, 8) and not Dragway.covers(lamp.X, lamp.Z, 8) and not MotorRow.inside(lamp.X, lamp.Z, 8) and not HubEvents.onLot(lamp.X, lamp.Z, 8) and not HubEvents.nearArch(lamp.X, lamp.Z) and not Signposts.nearSmall(lamp.X, lamp.Z, 30) then
 				makeLamp(m, lamp, if along == "x" then Vector3.new(0, 0, -side) else Vector3.new(-side, 0, 0))
 			end
 			-- Something growing further out: mostly trees in little clumps.
