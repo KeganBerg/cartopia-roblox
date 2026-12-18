@@ -41,6 +41,9 @@ export type Ui = {
 	title: string,
 	-- Their aura's effect drawn (false: only its name shows, for everyone; client/Auras).
 	auraFx: boolean,
+	-- The day (YYYY-MM-DD, UTC like store.today) Daily Rewards or the Daily Spin last opened by
+	-- itself: they pop up on their own once a day, not on every rejoin (Popups/DailySpin).
+	autoDay: string?,
 }
 
 local prefs: Ui = { graphics = "auto", fps = false, reduceMotion = nil, calmFlash = nil, flashHide = false, askLeave = true, askSell = true, tips = {}, lang = nil, title = "all", auraFx = true }
@@ -133,6 +136,7 @@ local function read(raw: any): Ui
 		lang = if t.lang == "en" or t.lang == "es" or t.lang == "pt" then t.lang else nil,
 		title = HeadTitles.clean(t.title),
 		auraFx = t.auraFx ~= false,
+		autoDay = if type(t.autoDay) == "string" and string.match(t.autoDay, "^%d%d%d%d%-%d%d%-%d%d$") then t.autoDay else nil,
 	}
 end
 

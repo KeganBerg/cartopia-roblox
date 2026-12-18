@@ -227,14 +227,17 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 		end
 		table.insert(ball, b)
 	end
+	local inHands = false -- (the ball's last segment: in someone's hands, or a flight)
 	local function hold(a: number, dribble: boolean, at: number?)
 		holder = a
+		inHands = true
 		ballSeg({ t = at or now, k = "hold", a = a, d = dribble })
 	end
 	-- Where the ball's last flight ends (kept with or without rec: plays read it).
 	local lastLand: { number } = { 0, Sim.FLOOR_BALL, 0 }
 	local function arc(t0: number, t1: number, p0: { number }, p1: { number }, h: number)
 		lastLand = p1
+		inHands = false
 		ballSeg({ t = t0, k = "arc", t1 = t1, p0 = p0, p1 = p1, h = h })
 	end
 	local function event(kind: string, team: number, a: number, pts: number, text: string)
@@ -414,6 +417,29 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 		return { x, H[a] * 0.62, z }
 	end
 
+	-- The ball tossed over to actor r from wherever it is (its holder's hands, or where its last
+	-- flight came down), caught at `at`: never a jump into their hands. (Reads no one's plan
+	-- and pins nobody, so the game's plays are just as they were.)
+	local function tossTo(r: number, t0: number)
+		if holder == r then
+			return
+		end
+		local from: { number }
+		if inHands and holder then
+			local hx, hz = target(holder)
+			from = { hx, H[holder] * 0.62, hz }
+		else
+			from = { lastLand[1], lastLand[2], lastLand[3] }
+		end
+		local keep = lastLand
+		local rx, rz = target(r)
+		-- (A firm two-handed toss: ~30 studs/s, a little arc.)
+		local at = t0 + math.clamp(dist(from[1], from[3], rx, rz) / 30, 0.45, 1.3)
+		ballSeg({ t = t0, k = "arc", t1 = at, p0 = from, p1 = { rx, H[r] * 0.62, rz }, h = 0.8 })
+		lastLand = keep
+		hold(r, false, at)
+	end
+
 	-- Is (x, z) a three for team t?
 	local function isThree(t: number, x: number, z: number): boolean
 		local rz = rimOf(t)
@@ -543,14 +569,14 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 				event("ft", t, a, 1, "FREE THROW")
 				throughNet(t, now)
 				if k < n then
-					hold(REFS[1], false, now + 1.25)
+					tossTo(REFS[1], now + 0.65)
 					beat(1.3)
 				end
 			elseif k < n then
 				event("ftmiss", t, a, 0, "")
 				local p = { 0.8, Sim.FLOOR_BALL, rz - s * 3 }
 				arc(now, now + 0.6, { 0, Sim.RIM_Y, rz - s * Sim.RIM_R }, p, 1.5)
-				hold(REFS[1], false, now + 1.2)
+				tossTo(REFS[1], now + 0.7)
 				beat(1.3)
 			end
 		end
@@ -1223,9 +1249,12 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 
 	-- ---- Periods, benches, the intro and the outro ---------------------------------------------
 
+	-- Which of the 8 chairs each player has: the three on the bench at once (6-8 in the 1st and
+	-- 3rd, 1, 3, 4 in the 2nd and 4th) a chair apart, so they never sit shoulder to shoulder.
+	local CHAIR = { 1, 6, 3, 5, 7, 0, 2, 4 }
 	local function benchSeat(a: number): (number, number)
 		local t = teamOf[a]
-		local k = (a - 1) % 8
+		local k = CHAIR[(a - 1) % 8 + 1]
 		local z0, z1 = Sim.BENCH_Z[t][1], Sim.BENCH_Z[t][2]
 		return Sim.BENCH_X, z0 + (z1 - z0) * k / 7
 	end
@@ -1264,7 +1293,7 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 		setLineups(1)
 		for a = 1, 16 do
 			local x, z = benchSeat(a)
-			key(a, now, x + 1.2, z, "clap", 0)
+			key(a, now, x + 2.0, z, "clap", 0) -- (in front of their chairs)
 		end
 		for k, r in REFS do
 			key(r, now, -Sim.HALF_W - 2, (k - 2) * 6, "ref", 0)
@@ -1352,7 +1381,8 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 	-- Off to the benches for a break of `len` seconds, then out again for period p.
 	local function breakTo(p: number, len: number)
 		local stop = pend + len
-		-- Walk off; the ref takes the ball.
+		-- Walk off; the ball's tossed to the ref.
+		tossTo(REFS[2], now)
 		for a = 1, 16 do
 			local x, z = benchSeat(a)
 			if onCourt[a] then
@@ -1360,7 +1390,6 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 				key(a, now + 3.5, x + 2.4, z, "huddle", 0)
 			end
 		end
-		hold(REFS[2], false)
 		for k, r in REFS do
 			key(r, now, pos[r][1], pos[r][2], "walk", 0)
 			key(r, now + 3.5, Sim.HALF_W + 2, (k - 2) * 8, "ref", 0)
@@ -1455,7 +1484,7 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 
 	-- The outro: the winners celebrate in a bunch at centre court, then both teams' handshake line
 	-- (every player, bench too), then off down their tunnels.
-	hold(REFS[2], false, now)
+	tossTo(REFS[2], now)
 	for a = 1, 16 do
 		local t = teamOf[a]
 		local x, z = pos[a][1], pos[a][2]

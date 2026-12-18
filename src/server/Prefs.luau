@@ -91,6 +91,8 @@ function Prefs.cleanUi(raw: any): any
 		lang = if t.lang == "en" or t.lang == "es" or t.lang == "pt" then t.lang else nil,
 		title = Prefs.cleanTitle(t.title),
 		auraFx = bool(t.auraFx),
+		-- The day Daily Rewards or the Daily Spin last popped up by itself (client/Popups/DailySpin).
+		autoDay = if type(t.autoDay) == "string" and string.match(t.autoDay, "^%d%d%d%d%-%d%d%-%d%d$") then t.autoDay else nil,
 	}
 end
 

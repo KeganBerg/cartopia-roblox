@@ -108,6 +108,8 @@ function Gui.partOf(d)
 	local label = surface and surface:FindFirstChildOfClass("TextLabel")
 	return {
 		shape = shape,
+		-- (Where it came from: for audits such as tools/emulate/zfight.mjs.)
+		name = if _G.emuPartNames then d:GetFullName() else nil,
 		mesh = d:GetAttribute("Mesh"),
 		imported = if d:IsA("MeshPart") then d:GetAttribute("Imported") == true else nil,
 		texture = (function()
