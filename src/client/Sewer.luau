@@ -28,6 +28,7 @@ local CarDrive = require(script.Parent.CarDrive) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local RatJoe = require(script.Parent.RatJoe) :: any
 local RacewayHud = require(script.Parent.RacewayHud) :: any
+local TownCamera = require(script.Parent.TownCamera) :: any
 
 local SewerClient = {}
 
@@ -1073,6 +1074,44 @@ function SewerClient.start()
 				end
 			end
 		end)
+		-- In the tunnels, right after Roblox's camera (and TownCamera's lens) have placed the camera:
+		-- keep its tilt gentle so it stays behind the avatar under the arch, and pull it in short
+		-- of any brick between it and the avatar's head.
+		local camRay = RaycastParams.new()
+		camRay.FilterType = Enum.RaycastFilterType.Exclude
+		RunService:BindToRenderStep("SewerCamera", Enum.RenderPriority.Camera.Value + 2, function()
+			local cam = workspace.CurrentCamera
+			local character = player.Character
+			if not inTunnels or not character or cam.CameraType ~= Enum.CameraType.Custom then
+				return
+			end
+			local focus = cam.Focus.Position
+			local back = cam.CFrame.Position - focus
+			local dist = back.Magnitude
+			local flat = Vector3.new(back.X, 0, back.Z)
+			if dist < 0.6 or flat.Magnitude < 0.01 then
+				return
+			end
+			-- back points from the head out to the camera: up is looking down.
+			local tilt = math.asin(math.clamp(back.Y / dist, -1, 1))
+			local want = math.clamp(tilt, -TUNNEL_PITCH_UP, TUNNEL_PITCH_DOWN)
+			camRay.FilterDescendantsInstances = { character }
+			local at = cam.CFrame.Position
+			if math.abs(want - tilt) >= 1e-3 then
+				local dir = flat.Unit * math.cos(want) + Vector3.new(0, math.sin(want), 0)
+				local hit = workspace:Raycast(focus, dir * (dist + 0.5), camRay)
+				local reach = if hit then math.max(0.5, hit.Distance - 0.5) else dist
+				at = focus + dir * math.min(dist, reach)
+			end
+			-- Never right under the bricks (a jump lifts it there): at least ROOF_GAP below the roof.
+			local up = workspace:Raycast(at, Vector3.new(0, ROOF_GAP, 0), camRay)
+			if up then
+				at -= Vector3.new(0, ROOF_GAP - up.Distance, 0)
+			elseif at == cam.CFrame.Position then
+				return
+			end
+			cam.CFrame = CFrame.lookAt(at, focus)
+		end)
 		RunService.Heartbeat:Connect(function(dt)
 			clock += dt
 			-- Lamps flicker, valve wheels spin, rats run: every frame, only while down there.
@@ -1289,6 +1328,17 @@ function SewerClient.start()
 				end
 				if inArena then
 					RatJoe.enter()
+				end
+			end
+			-- Low roof in the maze: a nearer camera and a lower jump (not in the cistern: it's tall).
+			inTunnels = inside and not inArena and p.Y > Layout.FLOOR - 10 and not CarDrive.isActive()
+			TownCamera.setRoomCap(if inTunnels then TUNNEL_CAM else nil)
+			local humanoid = character:FindFirstChildOfClass("Humanoid")
+			if humanoid and humanoid.UseJumpPower and humanoid.JumpPower > 0 then
+				-- (0 is the car's seat, server/Drive: leave that alone.)
+				local want = if inTunnels then tunnelJumpPower else NORMAL_JUMP_POWER
+				if math.abs(humanoid.JumpPower - want) > 0.01 and (inTunnels or math.abs(humanoid.JumpPower - tunnelJumpPower) < 0.01) then
+					humanoid.JumpPower = want
 				end
 			end
 			-- A valve not yet turnable: say which comes first.
