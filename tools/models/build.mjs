@@ -1141,7 +1141,21 @@ export function convert(data) {
   for (const [id, c] of Object.entries(data.cabins ?? {})) {
     cabins[id] = { hip: c.hip.map((x) => x * SCALE), back: c.back, wheel: c.wheel.map((x) => x * SCALE), tilt: c.tilt, rim: c.rim * SCALE, pedals: c.pedals.map((x) => x * SCALE), roof: c.roof * SCALE }
   }
-  return { models: out, scenery, races, looks, meshes, stats, ground, seasonHide, hatSpots, cabins, modDrops, wheels, rims, panelDrops, trim, stance, spins, townSizes: data.townSizes ?? {}, turbines: (data.turbines ?? []).map(([x, y, z, yaw, tint]) => [x * SCALE, y * SCALE, z * SCALE, yaw, tint]), city: (data.city ?? []).map(([x, y, z, w, h, d, yaw, c]) => [x * SCALE, y * SCALE, z * SCALE, w * SCALE, h * SCALE, d * SCALE, yaw, c]), textures: [...(data.textures ?? []), ...skinTextures()] }
+  return { models: out, scenery, races, looks, meshes, stats, ground, seasonHide, hatSpots, cabins, modDrops, wheels, rims, panelDrops, trim, stance, spins, townSizes: data.townSizes ?? {}, turbines: (data.turbines ?? []).map(([x, y, z, yaw, tint]) => [x * SCALE, y * SCALE, z * SCALE, yaw, tint]), city: (data.city ?? []).map(([x, y, z, w, h, d, yaw, c]) => [x * SCALE, y * SCALE, z * SCALE, w * SCALE, h * SCALE, d * SCALE, yaw, c]), textures: [...(data.textures ?? []), ...skinTextures(), ...propTextures()] }
+}
+
+// The game's own prop pictures (tools/models/props: the Catacombs' stacked bone ends), as textures
+// to upload: props.json lists each one's key and how many studs one picture covers.
+function propTextures() {
+  const dir = join(HERE, 'props')
+  if (!existsSync(join(dir, 'props.json'))) return []
+  mkdirSync(TEX_DIR, { recursive: true })
+  return JSON.parse(readFileSync(join(dir, 'props.json'), 'utf8')).map((t) => {
+    const data = readFileSync(join(dir, t.file))
+    const name = `${t.file.replace(/\.png$/, '')}-${createHash('sha1').update(data).digest('hex').slice(0, 16)}`
+    copyFileSync(join(dir, t.file), join(TEX_DIR, `${name}.png`))
+    return { key: t.key, name, file: `${name}.png`, span: t.studs / SCALE }
+  })
 }
 
 // The car skins baked by skins.mjs (kept in tools/models/skins/), as textures to upload: each

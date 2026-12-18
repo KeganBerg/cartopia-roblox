@@ -229,29 +229,51 @@ local OX, OZ = Catacombs.GATE.x - 180, Catacombs.GATE.z - 180
 Catacombs.ORIGIN = { x = OX, z = OZ }
 export type Level = { id: number, name: string, short: string, y: number, x0: number, x1: number, z0: number, z1: number, top: number, bottom: number }
 local LEVELS: { Level } = {
-	{ id = 1, name = "BONE HALLS", short = "Bone Halls", y = -150, x0 = -20, x1 = 380, z0 = -20, z1 = 380, top = 16, bottom = -40 },
+	{ id = 1, name = "BONE HALLS", short = "Bone Halls", y = -150, x0 = -38, x1 = 380, z0 = -20, z1 = 380, top = 16, bottom = -40 },
 	{ id = 2, name = "DROWNED CRYPTS", short = "Drowned Crypts", y = -205, x0 = -20, x1 = 380, z0 = -20, z1 = 300, top = 30, bottom = -30 },
 	{ id = 3, name = "THE DUNGEONS", short = "The Dungeons", y = -265, x0 = -20, x1 = 380, z0 = -20, z1 = 300, top = 26, bottom = -20 },
 	{ id = 4, name = "INFERNO GATE", short = "Inferno Gate", y = -335, x0 = -40, x1 = 400, z0 = -40, z1 = 340, top = 60, bottom = -50 },
 }
 Catacombs.LEVELS = LEVELS
 
--- Which level (x, y, z) is in, or nil.
-function Catacombs.levelAt(x: number, y: number, z: number): number?
-	-- (The long stairs first: they climb past the level above's floor, west of its bounds.)
+-- Which level (x, y, z) is in, or nil. `prefer`: the level you're on now, kept while you're
+-- still in its box (so a jump never flips you to a level whose box overlaps yours).
+-- (The levels' boxes overlap in height: the Bone Halls' pits reach down past the Drowned Crypts'
+-- ceiling, the Dungeons' floor and the Inferno's high cavern too. Kegan, 2026-12-18: a jump on
+-- the Crypts' stones counted as the Bone Halls, which dropped the Crypts and sent him to a Bone
+-- Halls checkpoint. So where two boxes hold you, you're on the one whose floor is nearest under
+-- your feet.)
+function Catacombs.levelAt(x: number, y: number, z: number, prefer: number?): number?
+	-- (The long stairs first: each a column round its spiral and the passage at its foot.)
+	local inShaft: number? = nil
 	for lv, sh in (Catacombs :: any).SHAFTS or {} do
-		local r = sh.region
-		if x > r[1] and x < r[2] and z > r[3] and z < r[4] and y > r[5] and y < r[6] then
-			return lv
+		for _, r in sh.boxes do
+			if x > r[1] and x < r[2] and z > r[3] and z < r[4] and y > r[5] and y < r[6] then
+				if lv == prefer then
+					return lv
+				end
+				inShaft = lv
+			end
 		end
+	end
+	if inShaft then
+		return inShaft
 	end
 	local lx, lz = x - OX, z - OZ
+	local best: number? = nil
+	local first: number? = nil
 	for _, L in LEVELS do
 		if y < L.y + L.top + 4 and y > L.y + L.bottom - 4 and lx > L.x0 and lx < L.x1 and lz > L.z0 and lz < L.z1 then
-			return L.id
+			if L.id == prefer then
+				return L.id
+			end
+			first = first or L.id
+			if L.y <= y + 4 and (best == nil or L.y > LEVELS[best :: number].y) then
+				best = L.id
+			end
 		end
 	end
-	return nil
+	return best or first
 end
 function Catacombs.inside(x: number, y: number, z: number): boolean
 	return Catacombs.levelAt(x, y, z) ~= nil
@@ -302,7 +324,9 @@ local function candle(list: { Piece }, f: Frame, a: number, y: number, l: number
 	end
 end
 
--- A skull facing +l (the room) at (a, y, l), size k (1: a real skull's size, about 1 stud).
+-- A skull facing +l (the room) at (a, y, l), size k (1: a real skull's size, about 1 stud):
+-- the domed cranium, the narrower face under it with cheekbones, deep eye sockets, the nose hole,
+-- a row of teeth and the jaw (Kegan, 2026-12-18: the old ones were an egg with dots).
 local function skull(list: { Piece }, f: Frame, a: number, y: number, l: number, k: number, colour: string?, yaw: number?, fine: boolean?)
 	local c = colour or BONE
 	local g = frame(f.x, f.y, f.z, f.yaw)
@@ -311,61 +335,75 @@ local function skull(list: { Piece }, f: Frame, a: number, y: number, l: number,
 	g.x, g.z = f.x + a * cy + l * sy, f.z - a * sy + l * cy
 	g.y = f.y + y
 	g.yaw = f.yaw + (yaw or 0)
-	put(list, g, "Skull", "Egg", 0, 0.05 * k, 0, 0.9 * k, 0.95 * k, 1.05 * k, c, "SmoothPlastic", { fine = fine })
-	put(list, g, "Jaw", "Block", 0, -0.42 * k, 0.22 * k, 0.6 * k, 0.28 * k, 0.5 * k, shade(c, 0.92), "SmoothPlastic", { fine = fine })
+	local dark = "#1a130d"
+	put(list, g, "Skull", "Egg", 0, 0.12 * k, -0.08 * k, 0.92 * k, 0.9 * k, 1.05 * k, c, "SmoothPlastic", { fine = fine })
+	put(list, g, "SkullFace", "Egg", 0, -0.2 * k, 0.16 * k, 0.76 * k, 0.56 * k, 0.72 * k, shade(c, 0.97), "SmoothPlastic", { fine = fine })
 	for _, e in { -1, 1 } do
-		put(list, g, "Eye", "Ball", e * 0.2 * k, 0.02 * k, 0.43 * k, 0.26 * k, 0.26 * k, 0.26 * k, "#140f0b", "SmoothPlastic", { fine = true })
+		put(list, g, "Eye", "Egg", e * 0.2 * k, 0.0, 0.4 * k, 0.28 * k, 0.25 * k, 0.24 * k, dark, "SmoothPlastic", { fine = true })
+		put(list, g, "Cheek", "Egg", e * 0.3 * k, -0.16 * k, 0.27 * k, 0.2 * k, 0.16 * k, 0.3 * k, shade(c, 1.04), "SmoothPlastic", { fine = true })
 	end
-	put(list, g, "Nose", "Wedge", 0, -0.18 * k, 0.48 * k, 0.12 * k, 0.16 * k, 0.08 * k, "#140f0b", "SmoothPlastic", { fine = true })
+	put(list, g, "Nose", "Egg", 0, -0.17 * k, 0.47 * k, 0.11 * k, 0.17 * k, 0.08 * k, dark, "SmoothPlastic", { fine = true })
+	put(list, g, "Teeth", "Block", 0, -0.4 * k, 0.43 * k, 0.36 * k, 0.1 * k, 0.08 * k, shade(c, 1.1), "SmoothPlastic", { fine = true })
+	put(list, g, "Jaw", "Egg", 0, -0.52 * k, 0.2 * k, 0.6 * k, 0.26 * k, 0.5 * k, shade(c, 0.92), "SmoothPlastic", { fine = fine })
 end
 Catacombs.skull = skull
 
--- A long bone lying along a (length len) at (a, y, l), knobbed both ends.
+-- A long bone lying along a (length len) at (a, y, l): the shaft, and at each end a knuckle of two
+-- lobes side by side (a femur's ends), read from a step away.
 local function bone(list: { Piece }, f: Frame, a: number, y: number, l: number, len: number, yaw: number?, colour: string?, fine: boolean?)
 	local c = colour or BONE
 	local yy = yaw or 0
-	put(list, f, "Bone", "Cylinder", a, y, l, len, 0.26, 0.26, c, "SmoothPlastic", { ry = yy, fine = fine })
+	put(list, f, "Bone", "Cylinder", a, y, l, len - 0.3, 0.22, 0.22, c, "SmoothPlastic", { ry = yy, fine = fine })
 	local ca, sa = math.cos(yy), math.sin(yy)
-	-- (Each end one knuckle, a ball stretched across the bone: two lobes read from a step away.)
+	-- (Each end one knuckle stretched across the bone, wider than the shaft: reads as the two
+	-- lobes of a femur's end from a step away, one piece each.)
 	for _, e in { -1, 1 } do
-		put(list, f, "Knob", "Egg", a + e * len / 2 * ca, y, l - e * len / 2 * sa, 0.36, 0.36, 0.62, c, "SmoothPlastic", { ry = yy, fine = true })
+		put(list, f, "Knob", "Egg", a + e * (len / 2 - 0.15) * ca, y, l - e * (len / 2 - 0.15) * sa, 0.3, 0.32, 0.5, shade(c, 0.97), "SmoothPlastic", { ry = yy, fine = fine })
 	end
 end
 Catacombs.bone = bone
 
+-- A bank of bones stacked end-on, the ossuary's way: a block whose faces carry the picture of the
+-- bone ends (tools/models/props: Catalog.TEXTURES.cata_boneends; until it's uploaded, a plain
+-- bone-brown block, never the old Pebble pattern).
+local function bank(list: { Piece }, f: Frame, a: number, y: number, l: number, w: number, h: number, d: number, o: { [string]: any }?)
+	local q = { tex = "cata_boneends", solid = true }
+	for key, v in o or {} do
+		q[key] = v
+	end
+	return put(list, f, "BoneBank", "Block", a, y, l, w, h, d, "#5e533f", "SmoothPlastic", q)
+end
+Catacombs.bank = bank
+
 -- A wall of bones in a frame whose +l points out of the wall into the room, its face at l = 0,
--- `len` along a, from the floor up `h`: Paris-style courses of bone ends (the Pebble material reads
--- as stacked knuckles end-on), a band of skulls, a cornice of bones laid along it, a skull cross.
+-- `len` along a, from the floor up `h`: Paris-style banks of bone ends, a stone ledge with a band
+-- of skulls on it, the upper bank set back, a cornice of long bones laid along the top, and on
+-- rich walls a cross of skulls set into the upper bank.
 local function boneWall(list: { Piece }, f: Frame, len: number, h: number, seed: number, rich: boolean)
-	-- The stacked bone ends, two tones in courses, built out from the wall's face (l 0..0.8).
-	put(list, f, "BoneBank", "Block", 0, h * 0.25, 0.4, len, h * 0.5, 0.8, BONE_OLD, "Pebble", { solid = true })
-	put(list, f, "BoneBank", "Block", 0, h * 0.5 + h * 0.18, 0.35, len, h * 0.36, 0.7, BONE, "Pebble", { solid = true })
-	-- Courses of femurs laid along both banks' faces (fine).
-	for c = 0, 3 do
-		put(list, f, "BoneCourse", "Cylinder", 0, 0.5 + c * (h * 0.5 - 1) / 3.5, 0.82, len - 0.2, 0.44, 0.44, if c % 2 == 0 then BONE else BONE_OLD, "SmoothPlastic", { fine = true })
-	end
-	for c = 0, 1 do
-		put(list, f, "BoneCourse", "Cylinder", 0, h * 0.5 + 0.9 + c * h * 0.13, 0.72, len - 0.2, 0.4, 0.4, if c % 2 == 0 then BONE_OLD else BONE, "SmoothPlastic", { fine = true })
-	end
-	-- A ledge of long bones laid along between the courses, the skulls sitting on it.
-	put(list, f, "BoneLedge", "Block", 0, h * 0.5 - 0.35, 0.95, len, 0.3, 0.5, BONE_OLD, "Pebble", {})
-	local n = math.max(2, math.floor(len / 2.4))
+	local lower, upper = h * 0.5, h * 0.36
+	bank(list, f, 0, lower / 2, 0.4, len, lower, 0.8)
+	bank(list, f, 0, lower + 0.35 + upper / 2, 0.32, len, upper, 0.64)
+	-- The ledge: a limestone shelf with a lip, the skulls sitting on it.
+	put(list, f, "BoneLedge", "Block", 0, lower + 0.17, 0.62, len, 0.34, 1.24, "#857b66", "Limestone", { solid = true })
+	put(list, f, "LedgeLip", "Block", 0, lower + 0.05, 1.27, len, 0.14, 0.08, "#6e6553", "Limestone", { fine = true })
+	local n = math.max(2, math.floor(len / 1.9))
 	for k = 0, n - 1 do
 		local a = -len / 2 + (k + 0.5) * len / n
-		if not rich and k % 2 == 1 then
+		if not rich and k % 3 == 2 then
 			continue
 		end
-		skull(list, f, a, h * 0.5 + 0.3, 1.1, 0.95 + hash(seed, k, 1) * 0.12, if hash(seed, k, 2) < 0.3 then BONE_OLD else BONE, (hash(seed, k, 3) - 0.5) * 0.35, k % 2 == 1)
+		skull(list, f, a, lower + 0.34 + 0.6, 0.85, 0.9 + hash(seed, k, 1) * 0.12, if hash(seed, k, 2) < 0.3 then BONE_OLD else BONE, (hash(seed, k, 3) - 0.5) * 0.35, k % 2 == 1)
 	end
-	-- Bones laid along the top as a cornice.
-	for k = 0, math.floor(len / 3) - 1 do
-		bone(list, f, -len / 2 + 1.5 + k * 3, h * 0.86 + 0.15, 0.85, 2.7, (hash(seed, k, 4) - 0.5) * 0.08, BONE, true)
+	-- Long bones laid along the top as a cornice, ends overlapping a little.
+	for k = 0, math.floor(len / 2.8) - 1 do
+		bone(list, f, -len / 2 + 1.45 + k * 2.8, lower + 0.35 + upper + 0.13, 0.3 + (k % 2) * 0.22, 2.5, (hash(seed, k, 4) - 0.5) * 0.08, if k % 3 == 0 then BONE_OLD else BONE, true)
 	end
-	-- And a cross of skulls set into the upper course on rich walls (the ossuary's patterns).
+	-- And a cross of skulls set into the upper bank on rich walls (the ossuary's patterns).
 	if rich then
-		local a0 = (hash(seed, 9, 9) - 0.5) * (len - 6)
-		for _, d in { { 0, 0 }, { -1.1, 0 }, { 1.1, 0 }, { 0, 1.1 } } do
-			skull(list, f, a0 + d[1], h * 0.7 + d[2], 0.95, 0.8, BONE, 0, true)
+		local a0 = (hash(seed, 9, 9) - 0.5) * math.max(0, len - 6)
+		local yc = lower + 0.35 + upper * 0.55
+		for _, dd in { { 0, 0 }, { -0.95, 0 }, { 0.95, 0 }, { 0, 0.95 }, { 0, -0.95 } } do
+			skull(list, f, a0 + dd[1], yc + dd[2], 0.62, 0.72, BONE, 0, true)
 		end
 	end
 end
@@ -387,11 +425,16 @@ local function page(list: { Piece }, f: Frame, a: number, y: number, l: number, 
 end
 Catacombs.page = page
 
--- An iron wall torch: bracket, cup, flame that lights (frame +l out of the wall).
+-- An iron wall torch (frame +l out of the wall): an iron bracket out to a collar holding a wooden torch, its head wrapped in pitch-soaked rag, and a two-layer flame
+-- (a bright core inside the outer flame) that lights.
 local function torch(list: { Piece }, f: Frame, a: number, y: number, colour: string?, range: number?)
 	put(list, f, "Bracket", "Block", a, y - 0.6, 0.45, 0.25, 1.4, 0.9, IRON, "Metal", { rx = -0.5, fine = true })
-	put(list, f, "TorchCup", "Cylinder", a, y, 0.95, 0.6, 0.7, 0.7, IRON, "Metal", { rz = HALF_PI })
-	put(list, f, "TorchFlame", "Egg", a, y + 0.6, 0.95, 0.55, 1.1, 0.55, colour or FLAME, "Neon", { fx = "flame", light = { colour = colour or "#ff9a3c", range = range or 26, brightness = 1.6, flicker = true } })
+	put(list, f, "TorchCollar", "Cylinder", a, y - 0.62, 0.95, 0.16, 0.46, 0.46, IRON, "Metal", { rz = HALF_PI, fine = true })
+	put(list, f, "TorchHandle", "Cylinder", a, y - 0.55, 0.95, 1.5, 0.26, 0.26, "#4a3220", "Wood", { rz = HALF_PI, fine = true })
+	put(list, f, "TorchCup", "Cylinder", a, y, 0.95, 0.55, 0.44, 0.44, "#2e2216", "Fabric", { rz = HALF_PI })
+	put(list, f, "TorchWrap", "Cylinder", a, y - 0.12, 0.95, 0.1, 0.48, 0.48, "#4a3a28", "Fabric", { rz = HALF_PI, fine = true })
+	put(list, f, "TorchCore", "Egg", a, y + 0.45, 0.95, 0.3, 0.6, 0.3, "#ffe3a3", "Neon", { fine = true })
+	put(list, f, "TorchFlame", "Egg", a, y + 0.6, 0.95, 0.55, 1.1, 0.55, colour or FLAME, "Neon", { t = 0.15, fx = "flame", light = { colour = colour or "#ff9a3c", range = range or 26, brightness = 1.6, flicker = true } })
 end
 Catacombs.torch = torch
 
@@ -631,10 +674,44 @@ function Catacombs.cell1Pieces(i: number, j: number): { Piece }
 			local oa, ol = if alongX then e * (4.5 + rest / 2) else 0, if alongX then 0 else e * (4.5 + rest / 2)
 			put(out, f, "Floor", "Block", oa, -1, ol, if alongX then rest else CELL1, 2, if alongX then CELL1 else rest, "#6e6656", "Slate", { solid = true })
 		end
-		put(out, f, "PitDark", "Block", 0, -29.4, 0, cw, 1, cl, "#000000", "SmoothPlastic", { solid = true })
-		for _, e in { -1, 1 } do
-			put(out, f, "PitWall", "Block", if alongX then e * 4.6 else 0, -15, if alongX then 0 else e * 4.6, if alongX then 0.4 else cw, 28, if alongX then cl else 0.4, "#141210", "Slate", { solid = true })
+		-- The pit under it (Kegan, 2026-12-18: a black void with bare grey sides): rough rock walls
+		-- all round, a rubble floor with old bones and rusted spikes, lit faintly from below so you
+		-- can see what you'd land in. (Falling in still catches you 4 studs down.)
+		local function pit(n: string, s: string, pa: number, py: number, pl: number, sa: number, sh: number, sl: number, c: string, mat: string, o: { [string]: any }?)
+			-- (pa/sa along the crack's length, pl/sl across the tunnel.)
+			if alongX then
+				return put(out, f, n, s, pa, py, pl, sa, sh, sl, c, mat, o)
+			end
+			return put(out, f, n, s, pl, py, pa, sl, sh, sa, c, mat, o)
 		end
+		local DEEP = 14
+		pit("PitFloor", "Block", 0, -DEEP - 0.5, 0, 9.8, 1, HALF1 * 2 + 1, "#3b342b", "Slate", { solid = true })
+		for _, e in { -1, 1 } do
+			-- (Ends under the floor's edges; sides under the tunnel's walls, their tops just under the floor.)
+			pit("PitWall", "Block", e * 4.75, -DEEP / 2 - 0.05, 0, 0.4, DEEP, HALF1 * 2 + 1, "#4a4237", "Slate", { solid = true })
+			pit("PitWall", "Block", 0, -DEEP / 2 - 0.05, e * (HALF1 + 0.2), 9, DEEP, 0.4, "#4a4237", "Slate", { solid = true })
+			-- Ledges of harder rock stepping down the sides, and seams of darker stone.
+			for k = 0, 2 do
+				local r = hash(seed, k * 2 + e, 80)
+				pit("PitLedge", "Block", (r - 0.5) * 5, -2.5 - k * 3.6 - r, e * (HALF1 - 0.15), 2.2 + r * 2.4, 0.7 + r * 0.5, 0.5, shade("#4a4237", 0.85 + r * 0.25), "Slate", { fine = k == 2 })
+			end
+			pit("PitSeam", "Block", e * 4.45, -6 - hash(seed, e, 81) * 4, 0, 0.12, 1.2, HALF1 * 2, "#2a251f", "Slate", { fine = true })
+		end
+		-- The bottom: broken slabs that fell before, rubble, bones and a skull, rusted spikes.
+		for k = 1, 3 do
+			local r1, r2 = hash(seed, k, 82), hash(seed, k, 83)
+			pit("FallenSlab", "Block", (r1 - 0.5) * 3, -DEEP + 0.25, (r2 - 0.5) * 4, 2.8, 0.5, 2.6, "#5c5446", "Slate", { ry = r1 * 2, rz = (r2 - 0.5) * 0.3 })
+		end
+		for k = 1, 7 do
+			local r1, r2 = hash(seed, k, 84), hash(seed, k, 85)
+			pit("Spike", "Wedge", (r1 - 0.5) * 7.4, -DEEP + 1.1, (r2 - 0.5) * 8.4, 0.35, 2.2, 0.35, "#4a3a2c", "CorrodedMetal", { ry = r1 * 6, fine = k > 4 })
+		end
+		-- (In the corners, clear of the fallen slabs.)
+		local across = if alongX then HALF_PI else 0
+		bone(out, f, if alongX then -3.7 else -1, -DEEP + 0.15, if alongX then -1 else -3.7, 2.2, across, BONE_OLD, true)
+		bone(out, f, if alongX then 3.8 else -2, -DEEP + 0.15, if alongX then -2 else 3.8, 1.8, across + 0.2, BONE_OLD, true)
+		skull(out, f, if alongX then 3.5 else 3.7, -DEEP + 0.5, if alongX then 3.7 else 3.5, 0.85, BONE_OLD, 0.6, true)
+		pit("PitGlow", "Block", 0, -DEEP + 3, 0, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#c9772f", range = 16, brightness = 0.7 } })
 		-- The slab, cut into three, cracked across (client/Catacombs drops it when stood on).
 		for k = -1, 1 do
 			local sa, sl = if alongX then k * 3 else 0, if alongX then 0 else k * 3
@@ -655,7 +732,12 @@ function Catacombs.cell1Pieces(i: number, j: number): { Piece }
 	end
 	-- The ceiling: low and soot-black from old torches, a rib across the middle.
 	put(out, f, "Ceiling", "Block", 0, H1 + 1, 0, CELL1, 2, CELL1, "#3d382f", "Limestone", { solid = true })
-	put(out, f, "Rib", "Block", 0, H1 - 0.5, 0, if opens["1,0"] or opens["-1,0"] then 1.6 else CELL1, 1, if opens["1,0"] or opens["-1,0"] then CELL1 else 1.6, STONE_DARK, "Limestone", { fine = true })
+	if i == 0 and j == 0 then
+		-- (The way in: the rib stops short of the carved lintel over the long stair.)
+		put(out, f, "Rib", "Block", 1.5, H1 - 0.5, 0, CELL1 - 3, 1, 1.6, STONE_DARK, "Limestone", { fine = true })
+	else
+		put(out, f, "Rib", "Block", 0, H1 - 0.5, 0, if opens["1,0"] or opens["-1,0"] then 1.6 else CELL1, 1, if opens["1,0"] or opens["-1,0"] then CELL1 else 1.6, STONE_DARK, "Limestone", { fine = true })
+	end
 	-- Piers at the cell's corners, drawn once (each cell its +i+j corner; the edges theirs).
 	local corners = { { 1, 1 } }
 	if i == 0 then
@@ -713,15 +795,16 @@ function Catacombs.cell1Pieces(i: number, j: number): { Piece }
 				local bf = frame(bx, y, bz, math.atan2(-px, -pz))
 				local len = CELL1 / 2 - HALF1
 				local bh = 2.6 + hash(seed, k * 2 + e, 71) * 0.8
-				put(out, bf, "BoneBank", "Block", 0, bh / 2, 0.3, len, bh, 0.6, BONE_OLD, "Pebble", { solid = true })
-				for c = 0, 1 do
-					local cyy = 0.5 + c * (bh - 0.9) / 1.6
-					put(out, bf, "BoneCourse", "Cylinder", 0, cyy, 0.62, len, 0.4, 0.4, if c % 2 == 0 then BONE else BONE_OLD, "SmoothPlastic", { fine = true })
+				bank(out, bf, 0, bh / 2, 0.3, len, bh, 0.6)
+				-- A stone coping along its top, long bones laid on it.
+				put(out, bf, "BoneLedge", "Block", 0, bh + 0.12, 0.33, len, 0.24, 0.72, "#857b66", "Limestone", { fine = true })
+				for b = 0, math.floor(len / 2.6) - 1 do
+					bone(out, bf, -len / 2 + 1.4 + b * 2.6, bh + 0.39, 0.3 + (b % 2) * 0.15, 2.4, (hash(seed, k * 8 + b, 77) - 0.5) * 0.1, if b % 2 == 0 then BONE else BONE_OLD, true)
 				end
-				put(out, bf, "BoneLedge", "Block", 0, bh + 0.12, 0.35, len, 0.25, 0.7, BONE_OLD, "Pebble", { fine = true })
 				if hash(seed, k * 2 + e, 72) < 0.4 then
-					local sa = (hash(seed, k * 2 + e, 76) - 0.5) * 4
-					skull(out, bf, sa, bh + 0.62, 0.4, 0.78 + hash(seed, k * 4 + e, 73) * 0.1, if hash(seed, k + e, 74) < 0.4 then BONE_OLD else BONE, (hash(seed, k, 75) - 0.5) * 0.4, true)
+					-- (At the bank's end, clear of the bones on its coping.)
+					local sa = len / 2 - 0.75
+					skull(out, bf, sa, bh + 0.8, 0.4, 0.78 + hash(seed, k * 4 + e, 73) * 0.1, if hash(seed, k + e, 74) < 0.4 then BONE_OLD else BONE, (hash(seed, k, 75) - 0.5) * 0.4, true)
 				end
 			end
 		end
@@ -743,6 +826,11 @@ function Catacombs.cell1Pieces(i: number, j: number): { Piece }
 		local fx, fz = f.x + d[1] * HALF1, f.z + d[2] * HALF1
 		local wf = frame(fx, y, fz, yaw)
 		put(out, wf, "Face", "Block", 0, H1 / 2, -0.5, HALF1 * 2, H1, 1, STONE, "Limestone", { solid = true })
+		-- (The way down's cell: its -z face carries the DEEPER sign (level1Extras), kept clear.)
+		if i == m.exit[1] and j == m.exit[2] and d[1] == 0 and d[2] == -1 then
+			dressed += 1
+			continue
+		end
 		local roll = hash(seed, k, 20)
 		if roll < 0.62 then
 			boneWall(out, wf, HALF1 * 2 - 0.4, 8.4, seed * 7 + k, roll < 0.25)
@@ -831,15 +919,16 @@ local function level1Extras(): { Piece }
 	end
 	for _, e in { -1, 1 } do
 		-- (Its ends just inside the walls it meets, not flush with their faces.)
-		put(out, f, "StairWall", "Block", e * (HALF1 + 0.5), 9, 11, 1, 22, 21.9, STONE_DARK, "Limestone", { solid = true })
+		-- (From the maze's wall's back face on, never along its face: the two fought, 2026-12-18.)
+		put(out, f, "StairWall", "Block", e * (HALF1 + 0.5), 9, 11.725, 1, 22, 20.45, STONE_DARK, "Limestone", { solid = true })
 		-- Bones stacked up the stair's sides, stepping up with it.
 		for k = 0, 4 do
-			put(out, f, "BoneBank", "Block", e * (HALF1 - 0.3), 1.2 + k * 2, 7.5 + k * 3.2, 0.6, 2.4, 3.2, BONE_OLD, "Pebble", {})
+			bank(out, f, e * (HALF1 - 0.3), 1.2 + k * 2, 7.5 + k * 3.2, 0.6, 2.4, 3.2, { solid = false, texFaces = { if e == 1 then "Left" else "Right", "Top", "Front", "Back" } })
 		end
 	end
 	put(out, f, "StairRoof", "Block", 0, 21, 11, HALF1 * 2 + 2, 1, 22, "#3d382f", "Limestone", { solid = true })
 	put(out, f, "StairEnd", "Block", 0, 13, 22.5, HALF1 * 2 + 2, 26, 1, "#0d0b09", "Slate", { solid = true })
-	put(out, f, "Lintel", "Block", 0, H1 - 1, -0.4, HALF1 * 2 + 1, 2, 1.2, "#9a907b", "Limestone", { text = Catacombs.SIGNS[1], textFace = "Front", tc = "#1e1a15", font = "serif" })
+	put(out, f, "Lintel", "Block", 0, H1 - 1, -0.4, HALF1 * 2, 2, 1.2, "#9a907b", "Limestone", { text = Catacombs.SIGNS[1], textFace = "Front", tc = "#1e1a15", font = "serif" })
 	torch(out, frame(x - CELL1 / 2 + 2, y, z - HALF1 + 0.6, 0), 0, 7)
 	-- The way out: back up the stair (client/Catacombs: E at its foot).
 	Catacombs.L1_OUT = spot(1, -CELL1 / 2 - 4, 3, 0)
@@ -881,6 +970,20 @@ local function chain(out: { Piece }, f: Frame, a: number, l: number, y0: number,
 	end
 end
 Catacombs.chain = chain
+
+-- An iron lantern hanging on a chain from the ceiling (y0) to y: a cage with a candle-lit glass,
+-- a cap and a ring, and the warm light it throws.
+local function lantern(out: { Piece }, f: Frame, a: number, l: number, y0: number, y: number, colour: string?, range: number?)
+	chain(out, f, a, l, y0, y + 0.9, true)
+	put(out, f, "LanternRing", "Cylinder", a, y + 0.95, l, 0.12, 0.5, 0.5, IRON, "Metal", { fine = true })
+	put(out, f, "LanternCap", "Wedge", a, y + 0.7, l, 0.9, 0.35, 0.9, IRON, "Metal", {})
+	put(out, f, "LanternGlass", "Block", a, y, l, 0.72, 1, 0.72, colour or "#ffc46b", "Neon", { t = 0.15, light = { colour = colour or "#ffb357", range = range or 20, brightness = 1.1, flicker = true } })
+	for _, c in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
+		put(out, f, "LanternBar", "Block", a + c[1] * 0.38, y, l + c[2] * 0.38, 0.1, 1.05, 0.1, IRON, "Metal", { fine = true })
+	end
+	put(out, f, "LanternBase", "Block", a, y - 0.55, l, 0.9, 0.12, 0.9, IRON, "Metal", {})
+end
+Catacombs.lantern = lantern
 
 type Room = { level: number, x0: number, z0: number, x1: number, z1: number, h: number, doors: { Door }, look: { [string]: string }, water: boolean, trap: boolean?, y: number? }
 local ROOMS: { Room } = {}
@@ -939,7 +1042,7 @@ Catacombs.room = room
 -- floors flagstone seams, puddles, bones and rubble in the corners (not in trap rooms or over
 -- water); cobwebs in the upper corners. All of it hugs the walls or lies flat, so no jump or trap
 -- changes. kind: "dungeon" | "crypt" | "obsidian".
-local WALL_ITEMS = { Bracket = true, TorchCup = true, Plaque = true, Page = true, LeverBase = true, Armour = true, Shields = true, Skull = true, IronMaiden = true, Rack = true, Bucket = true, Straw = true, Bar = true, PortBar = true, Table = true, Pillar = true, Coffin = true, CoffinHead = true, ChestBase = true, Dais = true, BoneBank = true, Island = true, Stone = true, Slab = true }
+local WALL_ITEMS = { Bracket = true, TorchCup = true, Plaque = true, Page = true, LeverBase = true, Armour = true, Shields = true, Skull = true, IronMaiden = true, Rack = true, Bucket = true, Straw = true, Bar = true, PortBar = true, Table = true, Pillar = true, Coffin = true, CoffinHead = true, ChestBase = true, Dais = true, BoneBank = true, Island = true, Stone = true, Slab = true, TorchPlate = true, Bunk = true, WeaponRack = true, RackPost = true, Barrel = true, Crate = true, Brazier = true, Stocks = true }
 local function dress(out: { Piece }, level: number, kind: string)
 	-- What's already on the walls (torches, pages, levers...): nothing of the pass goes over them.
 	local taken: { { number } } = {}
@@ -1166,6 +1269,10 @@ local function dress(out: { Piece }, level: number, kind: string)
 					blocked = true
 				end
 			end
+			-- (Nor where furniture already stands.)
+			if not free(ox + cn[1], oz + cn[2], 1.6) then
+				blocked = true
+			end
 			if blocked then
 				continue
 			end
@@ -1270,6 +1377,19 @@ local function hopPieces(out: { Piece }, list: { Hop }, look: string)
 				put(out, f, "Column", "Block", 0, -9, 0, h.w, 18, h.d, "#2a201d", "Basalt", { solid = true, ry = 0.1 })
 				put(out, f, "ColumnTop", "Block", 0, -0.12, 0, h.w + 0.2, 0.25, h.d + 0.2, "#3b2d28", "Basalt", { solid = true, fine = true })
 				put(out, f, "Glow", "Block", 0, -5.5, 0, h.w + 0.12, 1.2, h.d + 0.12, "#ff6a1f", "Neon", { t = 0.35, fine = true })
+				-- Shorter columns grown against it (basalt cools in clusters), well under its top, and
+				-- the cooling cracks across the top, faintly hot.
+				local seed = math.floor(h.x * 7 + h.z * 13)
+				for k = 0, 2 do
+					local ang = k * 2.1 + hash(seed, k, 1)
+					local sw = h.w * (0.4 + hash(seed, k, 2) * 0.15)
+					local top = -1.6 - hash(seed, k, 3) * 2.5
+					local rr = h.w / 2 + sw * 0.2
+					put(out, f, "Column", "Block", math.cos(ang) * rr, top - 7, math.sin(ang) * rr, sw, 14, sw, if k % 2 == 0 then "#2f2421" else "#261d1a", "Basalt", { ry = ang, solid = true })
+					put(out, f, "ColumnTop", "Block", math.cos(ang) * rr, top + 0.05, math.sin(ang) * rr, sw + 0.1, 0.2, sw + 0.1, "#3b2d28", "Basalt", { ry = ang, fine = true })
+				end
+				put(out, f, "HotCrack", "Block", 0, 0.02, 0, 0.1, 0.03, h.d * 0.7, "#ff5a1a", "Neon", { ry = 0.6 + hash(seed, 4, 1), t = 0.3, fine = true })
+				put(out, f, "HotCrack", "Block", h.w * 0.15, 0.02, 0, 0.08, 0.03, h.d * 0.4, "#ff5a1a", "Neon", { ry = -0.5, t = 0.3, fine = true })
 			end
 		end
 	end
@@ -1282,7 +1402,7 @@ end
 -- way down from the level above fades you onto the stair's top landing; walk the rest.)
 -- Each shaft stands west of its level, a little further out each level, so no two touch.
 
-export type Shaft = { level: number, cx: number, cz: number, h: number, n: number, rise: number, a0: number, step: number, top: Spot, region: { number } }
+export type Shaft = { level: number, cx: number, cz: number, h: number, n: number, rise: number, a0: number, step: number, top: Spot, boxes: { { number } } }
 Catacombs.SHAFTS = {} :: { [number]: Shaft }
 local SHAFT_R = 9.6 -- the shaft's inner wall
 local NEWEL = 2.4 -- the stone post up its middle
@@ -1304,7 +1424,7 @@ local function shaft(out: { Piece }, level: number, look: { [string]: string })
 	-- The passage from the shaft's foot east into the level (its first room's west door at z 150).
 	local x0 = cx + SHAFT_R - 0.4
 	put(out, f, "PassFloor", "Block", x0 / 2, -1, cz, -x0 + 0.5, 2, 9, floorC, floorM, { solid = true })
-	put(out, f, "PassRoof", "Block", x0 / 2, 10.5, cz, -x0 + 0.5, 1, 10, look.ceil, wallM, { solid = true })
+	put(out, f, "PassRoof", "Block", x0 / 2, 10.5, cz, -x0 + 0.5, 1, 9.8, look.ceil, wallM, { solid = true })
 	for _, e in { -1, 1 } do
 		put(out, f, "PassWall", "Block", x0 / 2, 5, cz + e * 4.5, -x0, 12, 1, wall, wallM, { solid = true })
 		put(out, f, "PassPlinth", "Block", x0 / 2, 0.4, cz + e * 3.85, -x0, 0.8, 0.3, trim, wallM, { fine = true })
@@ -1319,7 +1439,8 @@ local function shaft(out: { Piece }, level: number, look: { [string]: string })
 		end
 	end
 	torch(out, frame(ox + x0 / 2, oy, oz + cz - 4, 0), 0, 6.5)
-	plaque(out, frame(ox + x0 / 2 + 6, oy, oz + cz + 4, math.pi), 0, 6, `{metresDown(L.y)} M BELOW MERIDIAN`, 6, 1.6)
+	-- (Between two of the passage's piers, not across one.)
+	plaque(out, frame(ox - 8 - 8 * math.floor(-x0 / 16), oy, oz + cz + 4, math.pi), 0, 6, `{metresDown(L.y)} M BELOW MERIDIAN`, 6, 1.6)
 	-- The shaft: floor, ceiling, the round wall (16 faces; the foot's three face the passage and
 	-- start above its doorway), the newel up the middle.
 	local top = H + 12
@@ -1384,7 +1505,7 @@ local function shaft(out: { Piece }, level: number, look: { [string]: string })
 	local ta = an + 4.5 * STEP_A
 	local topSpot = spot(level, cx + math.cos(ta) * mid, H + 3, cz + math.sin(ta) * mid, -ta - HALF_PI)
 	local lf = frame(ox + cx + math.cos(ta) * (SHAFT_R - 0.05), oy, oz + cz + math.sin(ta) * (SHAFT_R - 0.05), -ta - HALF_PI)
-	plaque(out, lf, 0, H + 6.5, `{n} STEPS DOWN`, 5, 1.6)
+	plaque(out, lf, 0, H + 8.4, `{n} STEPS DOWN`, 5, 1.6)
 	put(out, lf, "Hatch", "Block", 0, H + 3.4, 0.1, 4, 6.8, 0.3, "#2a1c12", "WoodPlanks", {})
 	put(out, lf, "HatchBand", "Block", 0, H + 4.8, 0.3, 4.2, 0.3, 0.2, IRON, "Metal", { fine = true })
 	put(out, lf, "HatchBand", "Block", 0, H + 1.8, 0.3, 4.2, 0.3, 0.2, IRON, "Metal", { fine = true })
@@ -1392,7 +1513,13 @@ local function shaft(out: { Piece }, level: number, look: { [string]: string })
 	local wx0, wy0, wz0 = W(level, 0, 0, 0)
 	Catacombs.SHAFTS[level] = {
 		level = level, cx = wx0 + cx, cz = wz0 + cz, h = H, n = n, rise = rise, a0 = a0, step = STEP_A, top = topSpot,
-		region = { wx0 + cx - SHAFT_R - 2, wx0 - 4, wz0 + cz - SHAFT_R - 2, wz0 + cz + SHAFT_R + 2, wy0 - 4, wy0 + top + 4 },
+		-- (Where it counts as this level: the column round the spiral, its whole height, and the
+		-- passage at its foot, only as high as the passage: the level above's own passage runs
+		-- past over it.)
+		boxes = {
+			{ wx0 + cx - SHAFT_R - 2, wx0 + cx + SHAFT_R + 2, wz0 + cz - SHAFT_R - 2, wz0 + cz + SHAFT_R + 2, wy0 - 4, wy0 + top + 4 },
+			{ wx0 + cx + SHAFT_R, wx0 + L.x0 + 2, wz0 + cz - 6, wz0 + cz + 6, wy0 - 4, wy0 + 16 },
+		},
 	}
 	return topSpot
 end
@@ -1446,7 +1573,8 @@ local function level2(): { Piece }
 		put(out, f, "Effigy", "Egg", sx - 2.4, 3.4, 150 - 9, 1.2, 0.9, 1.4, "#9c9381", "Limestone", { fine = true })
 		put(out, f, "Effigy", "Block", sx + 0.6, 3.3, 150 - 9, 4.2, 0.7, 1.6, "#9c9381", "Limestone", { fine = true })
 	end
-	page(out, frame(ox + 18 - 3.5, oy + 2.8, oz + 150 - 9 + 1.8, 0), 0, 0.35, 0, Catacombs.JOURNAL[3], 2.6, 1.7)
+	-- (Pinned to the tomb's side under its lid, not cut through by it.)
+	page(out, frame(ox + 18, oy, oz + 150 - 9 + 1.73, 0), 0, 1.3, 0, Catacombs.JOURNAL[3], 2.4, 1.6)
 	-- The floor's edge here is the water's: water fills the rest of the level (one sheet).
 	put(out, f, "Water", "Block", 210, -1, 150, 420, 0.6, 330, "#0e1b17", "Glass", { t = 0.12 })
 	put(out, f, "WaterBed", "Block", 210, -14, 150, 420, 2, 330, "#050807", "Slate", { solid = true })
@@ -1466,6 +1594,23 @@ local function level2(): { Piece }
 		{ "check", 140, 150, 1.2, 10, 12, 0 },
 	})
 	hopPieces(out, p1, "crypt")
+	-- Its light (Kegan, 2026-12-18: lit so you can see every stone): torches down both walls,
+	-- lanterns hung low over the way, and a cold glow under the water so the stones stand out.
+	for k = 0, 3 do
+		local tx = 70 + k * 20
+		torch(out, frame(ox + tx, oy, oz + 138, 0), 0, 7, nil, 24)
+		torch(out, frame(ox + tx + 10, oy, oz + 162, math.pi), 0, 7, nil, 24)
+	end
+	for _, lx in { 76.6, 100.9, 125.2 } do
+		lantern(out, f, lx, 150, 14, 8.2)
+	end
+	for k = 0, 3 do
+		put(out, f, "WaterGlow", "Block", 70 + k * 20, -3, 150, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#4fa89a", range = 18, brightness = 0.6 } })
+	end
+	for _, c in { { 61.5, 146.2, 0.5 }, { 61.5, 153.8, 0.5 }, { 136.5, 145.6, 1.2 }, { 136.5, 154.4, 1.2 } } do
+		candle(out, f, c[1], c[3], c[2], 1.1, true, false)
+		candle(out, f, c[1] + 0.5, c[3], c[2] + (if c[2] < 150 then 0.4 else -0.4), 0.7, true, true)
+	end
 	-- Hall B (x 140..220, z 100..200): a great flooded crypt; the way is across sinking tomb slabs
 	-- between drowned coffins and columns.
 	room(out, 2, 140, 100, 220, 200, 24, { { side = "x0", at = 150, width = 10 }, { side = "x1", at = 150, width = 8, height = 12 } }, CRYPT, true)
@@ -1506,7 +1651,9 @@ local function level2(): { Piece }
 	end
 	put(out, f, "Mist", "Block", 180, 0.6, 150, 70, 0.2, 90, "#000000", "SmoothPlastic", { t = 1, fx = "mist" })
 	put(out, f, "Fill", "Block", 180, 18, 150, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#5f8f86", range = 60, brightness = 0.45 } })
-	page(out, frame(ox + 215 - 4, oy + 2.4, oz + 150 + 4.4, math.pi), 0, 0.6, 0, Catacombs.JOURNAL[4], 2.6, 1.7)
+	-- (Nailed to a stake on the checkpoint's island, clear of its slab.)
+	put(out, f, "PageStake", "Block", 215 - 4, 2.4 + 2.1, 150 + 4.6, 0.35, 4.2, 0.35, WOOD, "Wood", {})
+	page(out, frame(ox + 215 - 4, oy + 2.4, oz + 150 + 4.4, math.pi), 0, 2.3, 0, Catacombs.JOURNAL[4], 2.6, 1.7)
 	-- Passage 2 (x 220..300, z 142..158): a narrow walkway over the water, three coffins swinging
 	-- across it on chains. Get hit and you're in.
 	room(out, 2, 220, 140, 300, 160, 22, { { side = "x0", at = 150, width = 8, height = 12 }, { side = "x1", at = 150, width = 10 } }, CRYPT, true)
@@ -1553,7 +1700,7 @@ local function level2(): { Piece }
 	put(out, df, "DownArch", "Block", 0, 8.6, -0.2, 8, 1.4, 1.2, "#7c7464", "Limestone", { text = "DEEPER", textFace = "Back", tc = "#1e1a15", font = "serif" })
 	for _, e in { -1, 1 } do
 		put(out, df, "DownJamb", "Block", e * 3.6, 4, -0.2, 1.2, 8, 1.2, "#7c7464", "Limestone", {})
-		skull(out, df, e * 3.6, 8.8, 0.5, 1, BONE, 0, false)
+		skull(out, df, e * 3.6, 9.8, -0.1, 1, BONE, 0, false)
 	end
 	torch(out, df, 5.5, 6)
 	Catacombs.L2_DOWN = spot(2, 365, 10.4, 162)
@@ -1631,33 +1778,186 @@ local function skeleton(out: { Piece }, f: Frame, a: number, l: number, sitting:
 		end
 		return
 	end
-	-- Standing: skull, ribcage, arms, pelvis, legs (about avatar height).
-	skull(out, g, 0, 4.6, 0, 1.05, c, 0, fine)
-	if tag then
-		for _, p in { out[#out], out[#out - 1], out[#out - 2], out[#out - 3] } do
-			p.tag = tag
+	-- Standing (about avatar height, facing +l; Kegan, 2026-12-18: the guard had no head and a
+	-- boxy body): a skull on a neck of vertebrae, a spine, a ribcage of curved ribs round a
+	-- breastbone, collarbones and shoulder blades, arms and legs of round bones with knobbed
+	-- joints, a pelvis, hands and feet.
+	local first = #out + 1
+	skull(out, g, 0, 4.75, 0.05, 1.05, c, 0, fine)
+	for k = 0, 2 do
+		put(out, g, "Neck", "Cylinder", 0, 4.13 - k * 0.14, -0.05, 0.12, 0.2, 0.2, shade(c, 0.95), "SmoothPlastic", o({ rz = HALF_PI, fine = k == 1 }))
+	end
+	for k = 0, 5 do
+		put(out, g, "Vertebra", "Block", 0, 3.75 - k * 0.3, -0.22, 0.24, 0.2, 0.24, shade(c, if k % 2 == 0 then 1 else 0.94), "SmoothPlastic", o({ fine = k % 2 == 1 }))
+	end
+	-- The ribcage: each rib a pair of bars bent forward round the chest, shorter going down.
+	for k = 0, 3 do
+		local ry0 = 3.55 - k * 0.3
+		local half = 0.62 - k * 0.05
+		for _, e in { -1, 1 } do
+			put(out, g, "Rib", "Cylinder", e * half * 0.62, ry0, -0.08, half * 0.9, 0.12, 0.12, c, "SmoothPlastic", o({ ry = e * 0.5, rz = e * 0.12, fine = k == 3 }))
+			put(out, g, "Rib", "Cylinder", e * half * 0.55, ry0 - 0.08, 0.28, half * 0.7, 0.11, 0.11, c, "SmoothPlastic", o({ ry = -e * 0.75, rz = e * 0.18, fine = true }))
 		end
 	end
-	put(out, g, "Spine", "Block", 0, 3, -0.15, 0.3, 2.4, 0.3, c, "SmoothPlastic", o())
-	for k = 0, 3 do
-		put(out, g, "Rib", "Block", 0, 3.6 - k * 0.42, 0.05, 1.5 - k * 0.15, 0.14, 0.8, c, "SmoothPlastic", o({ fine = k % 2 == 1 }))
-	end
-	put(out, g, "Pelvis", "Block", 0, 2, 0, 1.2, 0.45, 0.7, c, "SmoothPlastic", o())
-	put(out, g, "Collar", "Cylinder", 0, 4.05, 0, 1.6, 0.16, 0.16, c, "SmoothPlastic", o({ fine = true }))
-	put(out, g, "Sternum", "Block", 0, 3.35, 0.38, 0.2, 1.1, 0.1, c, "SmoothPlastic", o({ fine = true }))
+	put(out, g, "Sternum", "Block", 0, 3.3, 0.42, 0.18, 0.95, 0.1, c, "SmoothPlastic", o())
 	for _, e in { -1, 1 } do
-		put(out, g, "Shoulder", "Egg", e * 0.82, 3.95, 0, 0.34, 0.34, 0.34, c, "SmoothPlastic", o({ fine = true }))
-		put(out, g, "Arm", "Block", e * 0.9, 3.35, 0, 0.22, 1.1, 0.22, c, "SmoothPlastic", o({ rz = e * 0.1 }))
-		put(out, g, "Forearm", "Block", e * 0.98, 2.35, 0.08, 0.2, 1, 0.2, c, "SmoothPlastic", o({ rx = -0.15 }))
-		put(out, g, "Hand", "Block", e * 1, 1.7, 0.15, 0.12, 0.4, 0.28, c, "SmoothPlastic", o({ fine = true }))
-		put(out, g, "Hip", "Egg", e * 0.5, 2.05, 0, 0.5, 0.45, 0.55, c, "SmoothPlastic", o({ fine = true }))
-		put(out, g, "Leg", "Block", e * 0.4, 1.45, 0, 0.26, 0.95, 0.26, c, "SmoothPlastic", o())
-		put(out, g, "Knee", "Egg", e * 0.4, 0.95, 0.04, 0.34, 0.34, 0.34, c, "SmoothPlastic", o({ fine = true }))
-		put(out, g, "Shin", "Block", e * 0.4, 0.5, 0, 0.24, 0.85, 0.24, c, "SmoothPlastic", o())
-		put(out, g, "Foot", "Block", e * 0.4, 0.08, 0.2, 0.36, 0.16, 0.7, c, "SmoothPlastic", o())
+		put(out, g, "Collar", "Cylinder", e * 0.42, 3.92, 0.18, 0.75, 0.12, 0.12, c, "SmoothPlastic", o({ ry = e * 0.35 }))
+		put(out, g, "Blade", "Egg", e * 0.45, 3.55, -0.32, 0.55, 0.65, 0.1, shade(c, 0.94), "SmoothPlastic", o({ fine = true }))
+		-- The arm: shoulder, upper arm, elbow, two forearm bones, the hand's knuckles and fingers.
+		put(out, g, "Shoulder", "Ball", e * 0.82, 3.88, 0.05, 0.3, 0.3, 0.3, c, "SmoothPlastic", o())
+		put(out, g, "Arm", "Cylinder", e * 0.88, 3.33, 0.05, 1.0, 0.17, 0.17, c, "SmoothPlastic", o({ rz = HALF_PI + e * 0.08 }))
+		put(out, g, "Elbow", "Ball", e * 0.93, 2.8, 0.07, 0.22, 0.22, 0.22, c, "SmoothPlastic", o({ fine = true }))
+		for _, s2 in { -1, 1 } do
+			put(out, g, "Forearm", "Cylinder", e * 0.95 + s2 * 0.05, 2.32, 0.14, 0.9, 0.1, 0.1, c, "SmoothPlastic", o({ rz = HALF_PI, rx = 0.15, fine = s2 == 1 }))
+		end
+		put(out, g, "Hand", "Block", e * 0.97, 1.8, 0.22, 0.1, 0.22, 0.24, c, "SmoothPlastic", o())
+		put(out, g, "Fingers", "Block", e * 0.97, 1.58, 0.24, 0.08, 0.28, 0.2, shade(c, 0.95), "SmoothPlastic", o({ fine = true }))
+		-- The pelvis's wings, the hip joint, thigh, knee, shin, ankle and foot.
+		put(out, g, "Pelvis", "Egg", e * 0.32, 2.1, -0.02, 0.62, 0.48, 0.5, c, "SmoothPlastic", o({ rz = e * 0.35 }))
+		put(out, g, "Hip", "Ball", e * 0.38, 1.88, 0.05, 0.26, 0.26, 0.26, c, "SmoothPlastic", o({ fine = true }))
+		put(out, g, "Leg", "Cylinder", e * 0.38, 1.42, 0.05, 0.92, 0.18, 0.18, c, "SmoothPlastic", o({ rz = HALF_PI }))
+		put(out, g, "Knee", "Ball", e * 0.38, 0.94, 0.08, 0.26, 0.26, 0.26, c, "SmoothPlastic", o())
+		put(out, g, "Shin", "Cylinder", e * 0.38, 0.52, 0.05, 0.8, 0.15, 0.15, c, "SmoothPlastic", o({ rz = HALF_PI }))
+		put(out, g, "Foot", "Block", e * 0.4, 0.07, 0.22, 0.28, 0.14, 0.62, c, "SmoothPlastic", o())
+		put(out, g, "Heel", "Ball", e * 0.4, 0.12, -0.05, 0.2, 0.2, 0.2, c, "SmoothPlastic", o({ fine = true }))
+	end
+	put(out, g, "Sacrum", "Egg", 0, 2.05, -0.2, 0.32, 0.42, 0.22, shade(c, 0.94), "SmoothPlastic", o())
+	if tag then
+		for i = first, #out do
+			out[i].tag = tag
+		end
 	end
 end
 Catacombs.skeleton = skeleton
+
+-- ---------------------------------------------------------------------------------------------
+-- Dungeon furniture (Kegan, 2026-12-18: the Dungeons and the Inferno up to the Bone Halls' detail).
+-- Each in frame f, standing at (a, l) on the floor (y 0) unless given a y.
+
+local WOOD, WOOD_DARK = "#5a3b24", "#3a2618"
+
+-- A barrel: staved body, two iron hoops, a lid.
+local function barrel(out: { Piece }, f: Frame, a: number, l: number, h: number, seed: number)
+	local d = h * 0.72
+	put(out, f, "Barrel", "Cylinder", a, h / 2, l, h, d, d, shade(WOOD, 0.9 + hash(seed, 1, 1) * 0.2), "WoodPlanks", { rz = HALF_PI, solid = true })
+	put(out, f, "BarrelBelly", "Cylinder", a, h / 2, l, h * 0.5, d + 0.16, d + 0.16, shade(WOOD, 0.95), "WoodPlanks", { rz = HALF_PI, fine = true })
+	for _, y in { h * 0.14, h * 0.86 } do
+		put(out, f, "Hoop", "Cylinder", a, y, l, 0.16, d + 0.1, d + 0.1, IRON, "Metal", { rz = HALF_PI, fine = true })
+	end
+	put(out, f, "BarrelLid", "Cylinder", a, h + 0.02, l, 0.06, d - 0.2, d - 0.2, WOOD_DARK, "WoodPlanks", { rz = HALF_PI, fine = true })
+end
+
+-- A crate of rough planks: a box with corner posts and a cross brace on two sides.
+local function crate(out: { Piece }, f: Frame, a: number, y: number, l: number, k: number, yaw: number)
+	local cf = frame(f.x + a * math.cos(f.yaw) + l * math.sin(f.yaw), f.y + y, f.z - a * math.sin(f.yaw) + l * math.cos(f.yaw), f.yaw + yaw)
+	put(out, cf, "Crate", "Block", 0, k / 2, 0, k, k, k, "#7a5a36", "WoodPlanks", { solid = true })
+	for _, c in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
+		put(out, cf, "CratePost", "Block", c[1] * (k / 2 - 0.05), k / 2, c[2] * (k / 2 - 0.05), 0.3, k + 0.02, 0.3, "#5a3f24", "Wood", { fine = true })
+	end
+	for _, e in { -1, 1 } do
+		put(out, cf, "CrateBrace", "Block", 0, k / 2, e * (k / 2 + 0.04), k * 1.25, 0.28, 0.08, "#5a3f24", "Wood", { rz = 0.785 * e, fine = true })
+	end
+end
+
+-- A brazier on three legs: an iron bowl of glowing coals with a fire that lights the room.
+local function brazier(out: { Piece }, f: Frame, a: number, l: number, colour: string?, range: number?)
+	for k = 0, 2 do
+		local ang = k * math.pi * 2 / 3
+		put(out, f, "BrazierLeg", "Block", a + math.cos(ang) * 0.75, 1.3, l + math.sin(ang) * 0.75, 0.2, 2.7, 0.2, IRON, "Metal", { ry = -ang, rz = 0.22, fine = true })
+		put(out, f, "BrazierFoot", "Ball", a + math.cos(ang) * 1.05, 0.12, l + math.sin(ang) * 1.05, 0.3, 0.24, 0.3, IRON, "Metal", { fine = true })
+	end
+	put(out, f, "Brazier", "Cylinder", a, 2.75, l, 0.7, 1.9, 1.9, IRON, "Metal", { rz = HALF_PI, solid = true })
+	put(out, f, "BrazierRim", "Cylinder", a, 3.12, l, 0.14, 2.1, 2.1, "#3a3632", "Metal", { rz = HALF_PI, fine = true })
+	for k = 1, 5 do
+		local ang = k * 1.3
+		put(out, f, "Coal", "Ball", a + math.cos(ang) * 0.45, 3.15, l + math.sin(ang) * 0.45, 0.5, 0.36, 0.5, if k % 2 == 0 then "#ff6a1f" else "#3a1a10", if k % 2 == 0 then "Neon" else "Slate", { fine = true })
+	end
+	put(out, f, "BrazierCore", "Egg", a, 3.7, l, 0.6, 1, 0.6, "#ffd08a", "Neon", { fine = true })
+	put(out, f, "BrazierFire", "Egg", a, 3.95, l, 1.1, 1.7, 1.1, colour or "#ff8a2a", "Neon", { t = 0.15, fx = "flame", light = { colour = colour or "#ff9a3c", range = range or 30, brightness = 1.5, flicker = true } })
+end
+
+-- An iron ring chandelier hung on a chain from the ceiling (y0) at height y: spokes, eight
+-- candles, and the warm light it throws over a room.
+local function chandelier(out: { Piece }, f: Frame, a: number, l: number, y0: number, y: number, r: number)
+	chain(out, f, a, l, y0, y + 1.4, true)
+	put(out, f, "ChandHub", "Cylinder", a, y + 0.6, l, 1.4, 0.5, 0.5, IRON, "Metal", { rz = HALF_PI, fine = true })
+	for k = 0, 11 do
+		local ang = k * math.pi / 6
+		put(out, f, "ChandRing", "Block", a + math.cos(ang) * r, y, l + math.sin(ang) * r, 0.3, 0.26, 2 * r * math.sin(math.pi / 12) + 0.06, IRON, "Metal", { ry = -ang })
+	end
+	for k = 0, 3 do
+		local ang = k * math.pi / 2 + math.pi / 4
+		put(out, f, "ChandSpoke", "Block", a + math.cos(ang) * r / 2, y + 0.3, l + math.sin(ang) * r / 2, r, 0.16, 0.16, IRON, "Metal", { ry = -ang, rz = -0.12, fine = true })
+	end
+	for k = 0, 7 do
+		local ang = k * math.pi / 4 + 0.2
+		put(out, f, "ChandCup", "Cylinder", a + math.cos(ang) * r, y + 0.2, l + math.sin(ang) * r, 0.14, 0.5, 0.5, IRON, "Metal", { rz = HALF_PI, fine = true })
+		candle(out, f, a + math.cos(ang) * r, y + 0.27, l + math.sin(ang) * r, 0.7 + hash(k, 3, 9) * 0.4, true, true)
+	end
+	put(out, f, "ChandGlow", "Block", a, y - 0.5, l, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#ffb45a", range = 40, brightness = 1.3, flicker = true } })
+end
+
+-- A tattered banner hung from an iron rod (frame +l out of the wall), top at y: a gold-edged cloth
+-- with the Guild's skull and crossed bones, its foot torn into uneven tails.
+local function banner(out: { Piece }, f: Frame, a: number, y: number, w: number, len: number, colour: string, seed: number)
+	put(out, f, "BannerRod", "Cylinder", a, y, 0.55, w + 0.9, 0.18, 0.18, IRON, "Metal", { fine = true })
+	for _, e in { -1, 1 } do
+		put(out, f, "BannerFinial", "Ball", a + e * (w / 2 + 0.5), y, 0.55, 0.32, 0.32, 0.32, IRON, "Metal", { fine = true })
+		put(out, f, "BannerHook", "Block", a + e * (w / 2 + 0.1), y + 0.15, 0.28, 0.14, 0.14, 0.6, IRON, "Metal", { fine = true })
+	end
+	put(out, f, "Banner", "Block", a, y - len / 2 - 0.1, 0.55, w, len, 0.08, colour, "Fabric", {})
+	local gold = "#9a7a34"
+	for _, e in { -1, 1 } do
+		put(out, f, "BannerEdge", "Block", a + e * (w / 2 - 0.25), y - len / 2 - 0.1, 0.6, 0.22, len, 0.04, gold, "Fabric", { fine = true })
+	end
+	put(out, f, "BannerEdge", "Block", a, y - 0.55, 0.6, w, 0.22, 0.04, gold, "Fabric", { fine = true })
+	-- The tails, each its own length.
+	local n = 4
+	for k = 0, n - 1 do
+		local tl = 0.5 + hash(seed, k, 5) * 1.4
+		put(out, f, "BannerTail", "Block", a - w / 2 + (k + 0.5) * w / n, y - len - 0.1 - tl / 2, 0.55, w / n - 0.12, tl, 0.08, colour, "Fabric", { rz = (hash(seed, k, 6) - 0.5) * 0.12, fine = true })
+	end
+	-- The emblem: crossed bones behind a skull.
+	local ey = y - len * 0.45
+	for _, e in { -1, 1 } do
+		put(out, f, "BannerBone", "Block", a, ey - 0.1, 0.61, w * 0.62, 0.22, 0.03, "#d8ccab", "Fabric", { rz = 0.7 * e, fine = true })
+	end
+	skull(out, f, a, ey, 0.5, 0.9, "#d8ccab", 0, true)
+end
+
+-- A weapon rack against a wall (frame +l out of it): a frame of posts and rails, spears, an axe
+-- and a sword standing in it.
+local function weaponRack(out: { Piece }, f: Frame, a: number, l: number)
+	for _, e in { -1.6, 1.6 } do
+		put(out, f, "RackPost", "Block", a + e, 2.4, l, 0.35, 4.8, 0.35, WOOD_DARK, "Wood", {})
+		put(out, f, "RackFoot", "Block", a + e, 0.12, l + 0.2, 0.5, 0.24, 1.2, WOOD_DARK, "Wood", { fine = true })
+	end
+	put(out, f, "WeaponRack", "Block", a, 0.6, l, 3.6, 0.3, 0.8, WOOD_DARK, "Wood", { solid = true })
+	put(out, f, "RackRail", "Block", a, 3.6, l, 3.6, 0.3, 0.3, WOOD_DARK, "Wood", { fine = true })
+	for k = 0, 2 do
+		local x = a - 1.05 + k * 1.05
+		put(out, f, "Spear", "Cylinder", x, 3.1, l + 0.05, 5.6, 0.14, 0.14, "#4a3220", "Wood", { rz = HALF_PI, fine = true })
+		put(out, f, "SpearTip", "Egg", x, 6.15, l + 0.05, 0.16, 0.7, 0.28, "#8a8a8e", "Metal", { fine = true })
+	end
+	-- A sword leaning at the end.
+	put(out, f, "Blade", "Block", a + 2.15, 1.8, l + 0.3, 0.3, 3, 0.06, "#9a9ca0", "Metal", { rz = -0.12, fine = true })
+	put(out, f, "Guard", "Block", a + 2.32, 3.35, l + 0.3, 1, 0.14, 0.16, "#6a5a3a", "Metal", { rz = -0.12, fine = true })
+	put(out, f, "Grip", "Cylinder", a + 2.38, 3.85, l + 0.3, 0.9, 0.16, 0.16, "#3a2618", "Leather", { rz = HALF_PI - 0.12, fine = true })
+end
+
+-- A hanging cage on a chain (bottom at y): a ring top and bottom, bars round, a skull inside.
+local function cage(out: { Piece }, f: Frame, a: number, l: number, y0: number, y: number)
+	chain(out, f, a, l, y0, y + 4.4, true)
+	put(out, f, "CageTop", "Cylinder", a, y + 4.1, l, 0.25, 2.8, 2.8, IRON, "Metal", { rz = HALF_PI })
+	put(out, f, "CageCap", "Ball", a, y + 4.3, l, 1.6, 0.5, 1.6, IRON, "Metal", { fine = true })
+	put(out, f, "CageFloor", "Cylinder", a, y + 0.1, l, 0.2, 2.8, 2.8, IRON, "Metal", { rz = HALF_PI })
+	for k = 0, 9 do
+		local ang = k * math.pi / 5
+		put(out, f, "CageBar", "Cylinder", a + math.cos(ang) * 1.3, y + 2.1, l + math.sin(ang) * 1.3, 4, 0.14, 0.14, IRON, "Metal", { rz = HALF_PI, fine = k % 2 == 1 })
+	end
+	skull(out, f, a + 0.3, y + 0.55, l + 0.2, 0.8, BONE_OLD, 0.6, true)
+	bone(out, f, a - 0.3, y + 0.32, l - 0.2, 1.8, 0.9, BONE_OLD, true)
+end
 
 local function level3(): { Piece }
 	local out: { Piece } = {}
@@ -1690,7 +1990,48 @@ local function level3(): { Piece }
 		put(out, f, "TableLeg", "Block", 120 + e[1], 1.2, 150 + e[2], 0.5, 2.4, 0.5, "#3a2418", "Wood", { fine = true })
 	end
 	put(out, f, "Plate", "Cylinder", 116, 2.9, 150, 0.1, 1.4, 1.4, "#7a7468", "Metal", { rz = HALF_PI, fine = true })
-	put(out, f, "Mug", "Cylinder", 118, 3.3, 150.8, 0.8, 0.6, 0.6, "#5a4a3a", "Metal", { fine = true })
+	put(out, f, "Mug", "Cylinder", 118, 3.25, 150.8, 0.7, 0.6, 0.6, "#5a4a3a", "Metal", { rz = HALF_PI, fine = true })
+	put(out, f, "MugHandle", "Block", 118.38, 3.25, 150.8, 0.14, 0.45, 0.12, "#5a4a3a", "Metal", { fine = true })
+	-- Benches either side of the table, candles and a candlestick on it, a chandelier over each end.
+	for _, e in { -1, 1 } do
+		put(out, f, "Bench", "Block", 120, 1.6, 150 + e * 3.7, 12, 0.35, 1.4, WOOD, "WoodPlanks", { solid = true })
+		for _, bx in { -5, 5 } do
+			put(out, f, "BenchLeg", "Block", 120 + bx, 0.72, 150 + e * 3.7, 0.3, 1.44, 1.1, WOOD_DARK, "Wood", { fine = true })
+		end
+		-- (Hung from the ceiling beams nearest the table's ends.)
+		chandelier(out, f, 120 + e * 60 / 13, 150, 18.8, 12.5, 2.6)
+	end
+	put(out, f, "Candlestick", "Cylinder", 121.5, 3.1, 149.4, 0.5, 0.7, 0.7, "#6a5a3a", "Metal", { rz = HALF_PI, fine = true })
+	candle(out, f, 121.5, 3.35, 149.4, 1.1, true, true)
+	candle(out, f, 114.5, 2.85, 149.2, 0.6, true, true)
+	candle(out, f, 125.5, 2.85, 151.1, 0.8, false, true)
+	put(out, f, "Bread", "Egg", 116.6, 3.05, 151, 0.9, 0.45, 0.6, "#8a6a3a", "Sand", { ry = 0.4, fine = true })
+	-- Braziers either side of the way in and of the portcullis.
+	for _, b in { { 66, 142 }, { 66, 158 }, { 174, 142 }, { 174, 158 } } do
+		brazier(out, f, b[1], b[2])
+	end
+	-- Banners of the Guild high on the walls, between the pilasters.
+	for i, z in { 108, 132, 168, 192 } do
+		banner(out, frame(ox + 60, oy, oz + z, HALF_PI), 0, 17, 4, 6.5, if i % 2 == 0 then "#5a1414" else "#3a1a12", i)
+		-- (By the portcullis the gate room's own wall stands 2 in front of the hall's.)
+		local wx = if z > 128 and z < 172 then 178 else 180
+		banner(out, frame(ox + wx, oy, oz + z, -HALF_PI), 0, 17, 4, 6.5, if i % 2 == 0 then "#3a1a12" else "#5a1414", i + 10)
+	end
+	for i, x in { 90, 150 } do
+		banner(out, frame(ox + x, oy, oz + 90, 0), 0, 17, 4, 6.5, "#5a1414", i + 20)
+		-- (The cell blocks' corridor walls stand 2 in front of the hall's north wall.)
+		banner(out, frame(ox + x, oy, oz + 208, math.pi), 0, 17, 4, 6.5, "#5a1414", i + 30)
+	end
+	-- The guards' stores: barrels and crates in two corners, weapon racks on the south wall.
+	for k, b in { { 65, 204, 3.2 }, { 68.6, 205.6, 2.8 }, { 65.2, 200.4, 2.6 }, { 175, 96, 3.2 }, { 171.4, 94.4, 2.8 } } do
+		barrel(out, f, b[1], b[2], b[3], k)
+	end
+	crate(out, f, 72.5, 0, 205.4, 3, 0.15)
+	crate(out, f, 72.3, 3, 205.5, 2.2, -0.3)
+	crate(out, f, 175.2, 0, 100.6, 2.6, 0.4)
+	for _, x in { 102, 138 } do
+		weaponRack(out, frame(ox + x, oy, oz + 90, 0), 0, 0.6)
+	end
 	skull(out, f, 124, 3.4, 149.5, 0.9, BONE, 0.5, true)
 	put(out, f, "Keys", "Block", 126, 2.9, 150.6, 1, 0.1, 0.5, "#8a7a3a", "Metal", { fine = true })
 	-- The guard's patrol: round the pillars, clockwise (frame).
@@ -1703,16 +2044,44 @@ local function level3(): { Piece }
 	local gx, gy, gz = W(3, 75, 0, 105)
 	local gf = frame(gx, gy, gz, 0)
 	skeleton(out, gf, 0, 0, false, "guard", false)
-	put(out, gf, "Helm", "Egg", 0, 5.15, 0, 1.25, 0.8, 1.35, "#5a5a5e", "Metal", { tag = "guard" })
-	put(out, gf, "HelmCrest", "Block", 0, 5.55, 0, 0.18, 0.5, 1.3, "#7a1f1f", "Fabric", { tag = "guard" })
-	put(out, gf, "Breastplate", "Block", 0, 3.3, 0.1, 1.7, 1.6, 0.9, "#4c4c50", "Metal", { tag = "guard" })
-	put(out, gf, "Tabard", "Block", 0, 2.2, 0.48, 1.2, 1.6, 0.06, "#5a1414", "Fabric", { tag = "guard" })
-	put(out, gf, "Spear", "Block", 1.1, 3.2, 0.3, 0.16, 6.4, 0.16, "#3a2a1a", "Wood", { tag = "guard" })
-	put(out, gf, "SpearHead", "Wedge", 1.1, 6.6, 0.3, 0.1, 0.9, 0.4, "#9a9a9e", "Metal", { tag = "guard" })
-	put(out, gf, "Lantern", "Block", -1.1, 2.4, 0.6, 0.6, 0.9, 0.6, "#ffd27a", "Neon", { tag = "guard", t = 0.2, light = { colour = "#ffcf7a", range = 18, brightness = 1.4 } })
-	for _, e in { -1, 1 } do
-		put(out, gf, "EyeGlow", "Ball", e * 0.2, 4.66, 0.47, 0.18, 0.18, 0.18, "#ff3b20", "Neon", { tag = "guard" })
+	-- His kit (Kegan, 2026-12-18: rebuilt so he reads as an armoured skeleton): a rusted kettle
+	-- helm with a brim over his skull, red eyes burning in the sockets, a breastplate over the
+	-- ribs (the ribs showing under it), pauldrons, a belt with a tattered tabard, a spear with a
+	-- leaf blade, and his lantern on a chain.
+	local IRON2, RUST, CLOTH = "#55565a", "#6b4a35", "#5a1414"
+	local function kit(n: string, s2: string, a: number, y: number, l: number, w: number, h: number, d: number, c: string, m: string, o: { [string]: any }?)
+		local q: { [string]: any } = { tag = "guard" }
+		for key, v in o or {} do
+			q[key] = v
+		end
+		return put(out, gf, n, s2, a, y, l, w, h, d, c, m, q)
 	end
+	kit("Helm", "Egg", 0, 5.28, -0.04, 1.08, 0.78, 1.18, IRON2, "Metal")
+	kit("HelmBrim", "Cylinder", 0, 5.02, -0.02, 0.08, 1.38, 1.4, shade(IRON2, 0.85), "Metal", { rz = HALF_PI })
+	kit("HelmBand", "Cylinder", 0, 5.1, -0.04, 0.12, 1.12, 1.12, RUST, "CorrodedMetal", { rz = HALF_PI, fine = true })
+	kit("HelmSpike", "Wedge", 0, 5.78, -0.04, 0.14, 0.3, 0.14, shade(IRON2, 1.1), "Metal", { fine = true })
+	for _, e in { -1, 1 } do
+		kit("EyeGlow", "Ball", e * 0.21, 4.75, 0.47, 0.13, 0.13, 0.13, "#ff3b20", "Neon")
+		kit("Pauldron", "Egg", e * 0.86, 3.98, 0.02, 0.62, 0.4, 0.7, IRON2, "Metal", { rz = e * -0.35 })
+		kit("PauldronRim", "Egg", e * 0.9, 3.86, 0.02, 0.66, 0.16, 0.74, RUST, "CorrodedMetal", { rz = e * -0.35, fine = true })
+		kit("Greave", "Cylinder", e * 0.38, 0.55, 0.06, 0.55, 0.24, 0.26, IRON2, "Metal", { rz = HALF_PI, fine = true })
+	end
+	kit("Breastplate", "Egg", 0, 3.45, 0.2, 1.25, 1.05, 0.5, IRON2, "Metal")
+	kit("PlateRidge", "Block", 0, 3.45, 0.45, 0.08, 0.85, 0.06, shade(IRON2, 1.15), "Metal", { fine = true })
+	kit("Belt", "Cylinder", 0, 2.38, 0, 0.18, 1.0, 0.75, "#3a2a1a", "Leather", { rz = HALF_PI })
+	kit("Buckle", "Block", 0, 2.38, 0.38, 0.22, 0.16, 0.05, "#9a8a4a", "Metal", { fine = true })
+	kit("Tabard", "Block", 0, 1.75, 0.34, 0.75, 1.15, 0.05, CLOTH, "Fabric", { rx = 0.05 })
+	kit("TabardTear", "Wedge", 0.18, 1.08, 0.34, 0.3, 0.25, 0.05, CLOTH, "Fabric", { rz = math.pi, fine = true })
+	kit("TabardBack", "Block", 0, 1.85, -0.35, 0.8, 1.2, 0.05, shade(CLOTH, 0.85), "Fabric", { fine = true })
+	-- The spear in his right hand, a leaf blade on a socket.
+	kit("Spear", "Cylinder", 1.02, 3.1, 0.3, 6.2, 0.14, 0.14, "#3a2a1a", "Wood", { rz = HALF_PI })
+	kit("SpearSocket", "Cylinder", 1.02, 6.25, 0.3, 0.35, 0.2, 0.2, IRON2, "Metal")
+	kit("SpearHead", "Egg", 1.02, 6.8, 0.3, 0.1, 0.9, 0.32, shade(IRON2, 1.2), "Metal")
+	-- The lantern in his left: a cage round a glowing glass, on a ring.
+	kit("LanternRing", "Cylinder", -1.0, 2.0, 0.28, 0.06, 0.3, 0.3, IRON, "Metal", { fine = true })
+	kit("LanternCap", "Wedge", -1.0, 1.75, 0.28, 0.5, 0.2, 0.5, IRON, "Metal")
+	kit("Lantern", "Block", -1.0, 1.4, 0.28, 0.42, 0.55, 0.42, "#ffd27a", "Neon", { t = 0.2, light = { colour = "#ffcf7a", range = 18, brightness = 1.4 } })
+	kit("LanternBase", "Block", -1.0, 1.08, 0.28, 0.5, 0.08, 0.5, IRON, "Metal")
 	-- The north cells (x 60..180, z 210..250): a corridor along them, six cells with bars; lever 1
 	-- in the far cell.
 	room(out, 3, 100, 210, 140, 226, 12, { { side = "z0", at = 120, width = 8, height = 10 }, { side = "x0", at = 218, width = 6, height = 9 }, { side = "x1", at = 218, width = 6, height = 9 } }, DUNGEON)
@@ -1749,6 +2118,21 @@ local function level3(): { Piece }
 				chain(out, cf, -1.2, -0.7, 6, 3.6, true)
 			end
 			put(out, f, "Straw", "Block", (c0 + c1) / 2 + 2, 0.1, 238, 5, 0.2, 3, "#8a7a3a", "Grass", { fine = true })
+			if not (leverIn and k == 2) then
+				-- A plank bunk on two chains off the side wall, a blanket on it; a bowl by the bucket.
+				-- (The next cell's wall stands in front of this one's side.)
+				local bf = frame(ox + (if k < 2 then c1 - 2 else c1), oy, oz + 236, -HALF_PI)
+				put(out, bf, "Bunk", "Block", 0, 2, 1.2, 6, 0.3, 2.3, WOOD, "WoodPlanks", { solid = true })
+				put(out, bf, "Blanket", "Block", -0.8, 2.2, 1.25, 3.4, 0.12, 2.1, "#4a4436", "Fabric", { rz = 0.02, fine = true })
+				for _, e in { -2.7, 2.7 } do
+					put(out, bf, "Staple", "Block", e, 5.4, 0.15, 0.4, 0.4, 0.3, IRON, "Metal", { fine = true })
+					for q = 0, 3 do
+						local t = (q + 0.5) / 4
+						put(out, bf, "Link", "Block", e, 5.3 - t * 3.1, 0.2 + t * 2, 0.12, 0.85, 0.45, IRON, "Metal", { rx = -0.57, fine = true })
+					end
+				end
+				put(out, f, "Bowl", "Cylinder", c0 + 3.4, 0.2, 241.6, 0.4, 0.9, 0.9, "#5a5048", "Metal", { rz = HALF_PI, fine = true })
+			end
 			put(out, f, "Bucket", "Cylinder", c0 + 2, 0.6, 241, 1.2, 1, 1, "#4a4038", "Metal", { fine = true })
 		end
 	end
@@ -1788,10 +2172,50 @@ local function level3(): { Piece }
 	end
 	room(out, 3, 100, 6, 140, 30, 12, { { side = "z1", at = 120, width = 8, height = 10 } }, DUNGEON)
 	lever(out, frame(ox + 120, oy, oz + 8, 0), 0, 0, "south")
-	put(out, f, "Rack", "Block", 106, 2, 18, 3, 1.2, 9, "#4a3020", "WoodPlanks", { solid = true })
-	put(out, f, "RackWheel", "Cylinder", 106, 2.5, 22.6, 0.4, 3, 3, "#3a2418", "Wood", { fine = true })
-	put(out, f, "IronMaiden", "Block", 135, 4, 12, 3.2, 8, 3, "#3a3836", "Metal", { solid = true, ry = -0.3 })
-	put(out, f, "MaidenFace", "Egg", 135, 7, 13.4, 1.4, 1.8, 0.6, "#4a4846", "Metal", { ry = -0.3, fine = true })
+	-- The rack: a plank bed on a frame, a roller at each end with its spokes, ropes to the middle.
+	put(out, f, "Rack", "Block", 106, 2.2, 18, 2.4, 0.25, 8.4, "#4a3020", "WoodPlanks", { solid = true })
+	for _, e in { -1, 1 } do
+		put(out, f, "RackRail", "Block", 106 + e * 1.35, 2.1, 18, 0.45, 0.6, 9.6, WOOD_DARK, "Wood", {})
+		for _, z in { 13.6, 22.4 } do
+			put(out, f, "RackLeg", "Block", 106 + e * 1.35, 0.95, z, 0.45, 1.9, 0.45, WOOD_DARK, "Wood", { fine = true })
+		end
+	end
+	for _, z in { 13.4, 22.6 } do
+		put(out, f, "RackWheel", "Cylinder", 106, 2.6, z, 3.4, 0.7, 0.7, "#3a2418", "Wood", {})
+		for q = 0, 1 do
+			put(out, f, "RackSpoke", "Block", 107.85, 2.6, z, 0.2, 2.2, 0.2, "#3a2418", "Wood", { rx = q * HALF_PI + 0.4, fine = true })
+		end
+		put(out, f, "Rope", "Cylinder", 106, 2.45, z + (if z < 18 then 1.6 else -1.6), 3.2, 0.12, 0.12, "#8a6a3a", "Fabric", { ry = HALF_PI, fine = true })
+	end
+	-- The iron maiden, its door hanging open: bands, a face, spikes inside the door.
+	do
+		local mf = frame(ox + 135, oy, oz + 12, -0.3)
+		put(out, mf, "IronMaiden", "Block", 0, 4, 0, 3.2, 8, 3, "#3a3836", "Metal", { solid = true })
+		put(out, mf, "MaidenHead", "Egg", 0, 8.2, 0, 2.6, 1.4, 2.6, "#3a3836", "Metal", {})
+		put(out, mf, "MaidenFace", "Egg", 0, 7, 1.4, 1.4, 1.8, 0.6, "#4a4846", "Metal", { fine = true })
+		put(out, mf, "MaidenEyes", "Block", 0, 7.3, 1.7, 0.8, 0.12, 0.06, "#0a0808", "SmoothPlastic", { fine = true })
+		for _, y in { 1, 3.4, 5.8 } do
+			put(out, mf, "MaidenBand", "Block", 0, y, 0, 3.36, 0.3, 3.16, "#262422", "Metal", { fine = true })
+		end
+		put(out, mf, "MaidenDoor", "Block", 2.2, 4, 2.2, 0.25, 7.6, 2.8, "#34322f", "Metal", { ry = -0.9 })
+		for q = 0, 5 do
+			put(out, mf, "MaidenSpike", "Wedge", 2.0 + (q % 2) * 0.3, 1.6 + q * 1.1, 1.8 + (q % 2) * 0.5, 0.14, 0.5, 0.2, "#8a8a8e", "Metal", { ry = -0.9 - HALF_PI, rx = -HALF_PI, fine = true })
+		end
+	end
+	-- A cage hung from the ceiling, a brazier by the lever, stocks by the door.
+	cage(out, f, 128, 24, 12, 4.2)
+	brazier(out, f, 112, 10, "#ff7a2a", 24)
+	do
+		local sf = frame(ox + 108, oy, oz + 27.2, math.pi)
+		for _, e in { -1.6, 1.6 } do
+			put(out, sf, "StocksPost", "Block", e, 1.6, 0, 0.5, 3.2, 0.5, WOOD_DARK, "Wood", {})
+		end
+		put(out, sf, "Stocks", "Block", 0, 2.4, 0, 3.8, 1.2, 0.45, WOOD, "WoodPlanks", { solid = true })
+		put(out, sf, "StocksSplit", "Block", 0, 2.4, 0.24, 3.8, 0.05, 0.04, "#1e140c", "SmoothPlastic", { fine = true })
+		for _, e in { -1.1, 0, 1.1 } do
+			put(out, sf, "StocksHole", "Cylinder", e, 2.4, 0.24, 0.04, if e == 0 then 0.75 else 0.45, if e == 0 then 0.75 else 0.45, "#0c0806", "SmoothPlastic", { ry = HALF_PI, fine = true })
+		end
+	end
 	torch(out, frame(ox + 100, oy, oz + 18, HALF_PI), 0, 7, "#ff8a4a", 20)
 	torch(out, frame(ox + 140, oy, oz + 18, -HALF_PI), 0, 7, "#ff8a4a", 20)
 	-- The fire grates (east of the north cells... the hall's x1 side is the portcullis; the fire
@@ -1840,6 +2264,9 @@ local function level3(): { Piece }
 	put(out, f, "Shields", "Cylinder", 244, 6, 46.2, 0.3, 2.6, 2.6, "#6a1414", "Metal", { rz = HALF_PI, ry = HALF_PI, fine = true })
 	torch(out, frame(ox + 240, oy, oz + 74, math.pi), 0, 7)
 	page(out, frame(ox + 236, oy, oz + 47, 0), 0, 5, 0.1, Catacombs.JOURNAL[6], 2.8, 1.9)
+	weaponRack(out, frame(ox + 246.5, oy, oz + 74, math.pi), 0, 0.6)
+	barrel(out, f, 233.6, 71.8, 3, 41)
+	barrel(out, f, 236.4, 72.2, 2.6, 42)
 	-- A doorway joins the spike corridor to the fire corridor: the spike corridor's x1 wall at z 60.
 	-- (room() above drew the fire corridor's x0 door at z 60; the spike corridor needs one too.)
 	-- The portcullis room (x 180..220, z 130..170): the stair down, behind the gate.
@@ -1859,6 +2286,9 @@ local function level3(): { Piece }
 	put(out, f, "PitDark", "Cylinder", 205, 0.18, 150, 0.3, 8.4, 8.4, "#000000", "SmoothPlastic", { rz = HALF_PI })
 	put(out, f, "HellGlow", "Block", 205, -2, 150, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#ff4a1a", range = 16, brightness = 1.6 } })
 	plaque(out, frame(ox + 220, oy, oz + 150, -HALF_PI), 0, 7, "THE FIRE BELOW", 7, 1.8)
+	for _, z in { 138, 162 } do
+		brazier(out, f, 192, z, "#ff6a2a", 28)
+	end
 	for _, rm in ROOMS do
 		if rm.level == 3 and ((rm.x0 == 112 and rm.z0 == 30) or (rm.x0 == 128 and rm.z0 == 52)) then
 			rm.trap = true
@@ -1904,7 +2334,7 @@ local function level4(): { Piece }
 		end
 		put(out, f, "CaveWall", "Block", cx, 25, cz, 120, 90, 30, if k % 2 == 0 then ROCK else ROCK2, "Basalt", { ry = -a + HALF_PI, solid = true })
 	end
-	put(out, f, "CaveRoof", "Block", 180, 62, 150, 460, 6, 400, "#1a1311", "Basalt", { solid = true })
+	put(out, f, "CaveRoof", "Block", 180.25, 62, 150, 459.5, 6, 400, "#1a1311", "Basalt", { solid = true })
 	for k = 1, 22 do
 		local cx, cz = hash(k, 6, 1) * 360, hash(k, 6, 2) * 300
 		local len = 6 + hash(k, 6, 3) * 18
@@ -1913,6 +2343,45 @@ local function level4(): { Piece }
 	put(out, f, "Fill", "Block", 180, 30, 150, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#ff5a1f", range = 60, brightness = 0.6 } })
 	for _, c in { { 60, 60 }, { 300, 60 }, { 60, 250 }, { 300, 250 }, { 180, 150 } } do
 		put(out, f, "LavaLight", "Block", c[1], 2, c[2], 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#ff4a12", range = 60, brightness = 0.9 } })
+	end
+	-- Basalt columns crowding the foot of each cavern wall, standing out of the lava at their own
+	-- heights, glowing where the lava licks them (not by the way in, nor behind the gate).
+	for k = 0, 11 do
+		if k == 6 or k == 0 then
+			continue
+		end
+		local a = k / 12 * math.pi * 2
+		local cx, cz = 180 + math.cos(a) * 215, 150 + math.sin(a) * 185
+		local nx, nz = -math.cos(a), -math.sin(a)
+		for q = 0, 8 do
+			local t = -48 + q * 12 + (hash(k, q, 41) - 0.5) * 5
+			local inset = 16.5 + hash(k, q, 42) * 4
+			local px, pz = cx + nx * inset - nz * t, cz + nz * inset + nx * t
+			local cw = 4 + hash(k, q, 43) * 4
+			-- (Not buried in the next wall round, where two slabs meet.)
+			local buried = false
+			for _, j in { k - 1, k + 1 } do
+				local b = j / 12 * math.pi * 2
+				local bx, bz = 180 + math.cos(b) * 215, 150 + math.sin(b) * 185
+				local rx, rz = px - bx, pz - bz
+				local along = math.abs(rx * math.cos(b) + rz * math.sin(b))
+				local across = math.abs(-rx * math.sin(b) + rz * math.cos(b))
+				if along < 15 + cw and across < 60 + cw then
+					buried = true
+				end
+			end
+			if buried then
+				continue
+			end
+			local ch = 14 + hash(k, q, 44) * 34
+			put(out, f, "WallColumn", "Block", px, -4 + ch / 2, pz, cw, ch, cw * 0.87, if q % 2 == 0 then ROCK else ROCK2, "Basalt", { ry = hash(k, q, 45) * 3, fine = q % 3 == 1 })
+			put(out, f, "WallColumnTop", "Block", px, -4 + ch + 0.08, pz, cw + 0.2, 0.3, cw * 0.87 + 0.2, "#3b2d28", "Basalt", { ry = hash(k, q, 45) * 3, fine = true })
+			put(out, f, "WallColumnGlow", "Block", px, -2.6, pz, cw + 0.14, 1.4, cw * 0.87 + 0.14, "#ff6a1f", "Neon", { ry = hash(k, q, 45) * 3, t = 0.4, fine = true })
+		end
+	end
+	-- (The run lit along its length, so every jump can be seen: a warm wash from the lava.)
+	for k = 0, 6 do
+		put(out, f, "RunLight", "Block", 30 + k * 40, 9, 150, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#ff8a3a", range = 34, brightness = 0.7 } })
 	end
 	-- Detail: lava falls pouring down the cavern walls, glowing veins in the rock, obsidian spires
 	-- standing out of the lava, cages hung high on chains (all well clear of the run).
@@ -2070,7 +2539,10 @@ local function level4(): { Piece }
 		put(out, gf, "BrazierFire", "Egg", e * 20, 3.4, 8, 2, 3.4, 2, "#ff8a2a", "Neon", { fx = "flame", light = { colour = "#ff7a2a", range = 26, brightness = 1.6, flicker = true } })
 	end
 	for k = 0, 6 do
-		put(out, gf, "Tooth", "Wedge", -4.5 + k * 1.5, 11.3, 1.4, 1.1, 1.6, 0.8, "#d9cfb2", "SmoothPlastic", { rz = math.pi })
+		-- Fangs hanging from the skull's upper jaw: rounded, long and short by turns, old ivory
+		-- (they were flat slabs that the lava's glow lit up like lamps).
+		local long = k % 3 == 0
+		put(out, gf, "Tooth", "Egg", -4.5 + k * 1.5, 12, 1.4, if long then 1.05 else 0.8, if long then 3.6 else 2.4, 0.75, if k % 2 == 0 then "#b9ab88" else "#a99a78", "SmoothPlastic", {})
 	end
 	put(out, gf, "Nose", "Wedge", 0, 16.5, 1.6, 3, 3, 1.4, "#000000", "SmoothPlastic", {})
 	for k = 0, 9 do
@@ -2456,13 +2928,17 @@ end
 
 -- What catches a player whose feet are at (x, y, z) at time t, if anything: "fell", "water",
 -- "swing", "spikes", "fire", "guard", "lava". (client/Catacombs fades them back to a checkpoint.)
-function Catacombs.caught(x: number, y: number, z: number, t: number): string?
-	local level = Catacombs.levelAt(x, y + 3, z)
+function Catacombs.caught(x: number, y: number, z: number, t: number, prefer: number?): string?
+	local level = Catacombs.levelAt(x, y + 3, z, prefer) or prefer
 	if not level then
 		return nil
 	end
 	local L = LEVELS[level]
 	local up = y - L.y
+	-- (Fallen out through the bottom of any level, somehow: back to the checkpoint.)
+	if up < L.bottom + 2 then
+		return "fell"
+	end
 	if level == 1 then
 		return if up < -4 then "fell" else nil
 	elseif level == 2 then

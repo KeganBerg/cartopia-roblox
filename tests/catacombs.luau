@@ -407,4 +407,31 @@ return function(test)
 			end
 		end
 	end)
+
+	test("catacombs: anywhere you can stand or jump counts as that level (none overlaps another)", function()
+		-- (Kegan, 2026-12-18: a jump on the Drowned Crypts' stones counted as the Bone Halls above,
+		-- which took the Crypts away and dropped him at a Bone Halls checkpoint.)
+		for level = 1, 4 do
+			local L = Cata.LEVELS[level]
+			local bad = 0
+			local first = nil
+			for _, p in Cata.pieces(level) do
+				-- A flat top you could stand on, in the level (not a pit's bottom: falling there catches you).
+				if p.solid and math.abs(p.r[5]) > 0.999 and p.w >= 1.5 and p.d >= 1.5 then
+					local top = p.y + p.h / 2
+					local name = p.n or ""
+					if top - L.y > -3 and top - L.y < L.top - 3 and not (string.find(name, "Ceiling") or string.find(name, "Roof") or string.find(name, "Cap")) then
+						for _, up in { 0.5, 3, 6, 9 } do
+							local got = Cata.levelAt(p.x, top + up, p.z)
+							if got ~= level and top + up < L.y + L.top then
+								bad += 1
+								first = first or `{p.n} at ({math.floor(p.x)}, {math.floor(top + up)}, {math.floor(p.z)}) counts as {got}`
+							end
+						end
+					end
+				end
+			end
+			assert(bad == 0, `level {level}: {bad} spots count as another level, e.g. {first}`)
+		end
+	end)
 end
