@@ -43,7 +43,7 @@ local Facades = {}
 
 local TAG = "Facade"
 -- Chunks are built within REACH studs of the camera and kept until OUT; at most MAX at once.
-local REACH, OUT, MAX = 270, 310, 84
+local REACH, OUT, MAX = 210, 245, 64
 -- Phones and low graphics settings: fewer, closer.
 local REACH_LOW, OUT_LOW, MAX_LOW = 140, 170, 26
 -- How often the wanted chunks are worked out (seconds), and how long of each frame may go on
