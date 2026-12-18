@@ -686,37 +686,71 @@ local function hudScaleOf(wait: boolean?): UIScale?
 	return root and root:FindFirstChildOfClass("UIScale") :: any
 end
 
+-- A menu or a pop-up is up on the HUD (Ui.panel's backdrop, the Cars page, a prize card, the
+-- full city map): every full-screen button layer on its Root. The drive buttons step aside under
+-- it, as the HUD's own pieces do (client/Hud coverHud): they sat over the menu's sheet on phones.
+local function hudRoot(): Instance?
+	local pg = player:FindFirstChildOfClass("PlayerGui")
+	local hud = pg and pg:FindFirstChild("Cartopia")
+	return hud and hud:FindFirstChild("Root")
+end
+local function hudCovered(): boolean
+	local root = hudRoot()
+	if not root then
+		return false
+	end
+	for _, c in root:GetChildren() do
+		if c:IsA("GuiButton") and c.Visible and c.Size.X.Scale >= 1 and c.Size.Y.Scale >= 1 then
+			return true
+		end
+	end
+	return false
+end
+
 local function paintButtons()
+	local covered = hudCovered()
 	if boostButton then
-		boostButton.Visible = UserInputService.TouchEnabled and TownCamera.isWalking()
+		boostButton.Visible = UserInputService.TouchEnabled and TownCamera.isWalking() and not covered
 		;(boostButton :: any).BackgroundColor3 = if buttonOn then Color3.fromHex("#ff9100") else Color3.fromHex("#1b1f24")
 	end
 	if boostLabel then
 		boostLabel.Text = if driving() then "BOOST" else "SPRINT"
 	end
 	if driftButton then
-		driftButton.Visible = UserInputService.TouchEnabled and driving() and TownCamera.isWalking()
+		driftButton.Visible = UserInputService.TouchEnabled and driving() and TownCamera.isWalking() and not covered
 		;(driftButton :: any).BackgroundColor3 = if driftOn then Color3.fromHex("#2ec5ff") else Color3.fromHex("#1b1f24")
 	end
 	local inCar = driving() and TownCamera.isWalking() and not TownCamera.isPaused()
 	local racing = inCar and RaceLock.active()
 	if exitButton then
-		exitButton.Visible = inCar and not racing
+		exitButton.Visible = inCar and not racing and not covered
 	end
 	if leaveButton then
-		leaveButton.Visible = racing
+		leaveButton.Visible = racing and not covered
 	end
 	local onFoot = not driving() and TownCamera.isWalking() and not TownCamera.isPaused() and FootExit.current() ~= nil
 	if footButton then
-		footButton.Visible = onFoot
+		footButton.Visible = onFoot and not covered
 	end
 	if photoButton then
-		photoButton.Visible = inCar
+		photoButton.Visible = inCar and not covered
 		-- Beside whichever of EXIT and LEAVE RACE shows.
 		photoButton.Position = if racing then photoHome - UDim2.fromOffset(LEAVE_W - 92, 0) else photoHome
 	end
 	if inCar or onFoot then
 		placeExitRow()
+	end
+	-- How high the BOOST/DRIFT pair reaches, in screen pixels up from the bottom (0 when they're
+	-- away): the top-centre stack keeps its cards above them (client/RacewayHud.layout).
+	local top = 0
+	for _, b in { boostButton, driftButton } do
+		if b and b.Visible then
+			top = math.max(top, -b.Position.Y.Offset + b.Size.Y.Offset)
+		end
+	end
+	local root = hudRoot()
+	if root and root:GetAttribute("DriveTop") ~= top then
+		root:SetAttribute("DriveTop", top)
 	end
 end
 
@@ -938,6 +972,20 @@ local function makeButtons()
 	end
 	placeExitRow()
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeExitRow)
+	-- Menus and pop-ups coming and going on the HUD (hudCovered).
+	task.spawn(function()
+		local pg = player:WaitForChild("PlayerGui")
+		local hud = pg:WaitForChild("Cartopia", 60)
+		local root = hud and hud:WaitForChild("Root", 60)
+		if root then
+			local function again()
+				task.defer(paintButtons)
+			end
+			root.ChildAdded:Connect(again)
+			root.ChildRemoved:Connect(again)
+			again()
+		end
+	end)
 	task.spawn(function()
 		-- The HUD's scale arrives once the HUD is built.
 		local hudScale = hudScaleOf(true)
@@ -953,6 +1001,11 @@ end
 -- Sets the walking pace again at once (after speedScale changes).
 function GetIn.applySpeed()
 	applySpeed()
+end
+
+-- (For previews: tools/emulate/clicks.luau OVERLAPS=1 paints the buttons by hand.)
+function GetIn.repaint()
+	paintButtons()
 end
 
 function GetIn.start()

@@ -1277,6 +1277,238 @@ if process.env.TOPBAR then
 	emu.require(client.Ui).topbar = { left = 104, height = 58 }
 end
 local hud = emu.require(client.Hud).start()
+-- OVERLAPS=1 (see the MENU_SHOTS block).
+_G.overlapAudit = function(hudArg, playerArg, W, H)
+	local Ov = require("./overlaps")
+	Ov.verbose = process.env.OVERLAP_DEBUG ~= nil
+	local realCheck = Ov.check
+	Ov.check = function(label, list, w, h, opts)
+		opts = opts or {}
+		opts.shots = process.env.OVERLAP_SHOTS
+		return realCheck(label, list, w, h, opts)
+	end
+	local Gui = require("./gui")
+	local pg = playerArg.PlayerGui
+	local function screens()
+		local out = {}
+		for _, g in pg:GetChildren() do
+			if g:IsA("ScreenGui") then
+				table.insert(out, g)
+			end
+		end
+		return out
+	end
+	local root = hudArg.gui:FindFirstChild("Root")
+	-- (Screens earlier checks in this run left behind, as topShots does.)
+	pcall(hudArg.ctx.close)
+	local function quiet()
+		for _, g in pg:GetChildren() do
+			if g:IsA("ScreenGui") and g ~= hudArg.gui then
+				g.Enabled = false
+			end
+		end
+	end
+	quiet()
+	Ov.list(root, W, H)
+	Ov.check("hud", screens(), W, H)
+	local was = {}
+	for _, c in root:GetChildren() do
+		if c:IsA("GuiObject") and not c.Visible and c.Name ~= "WarpPicker" and c.Name ~= "Panel" then
+			was[c.Name] = true
+			c.Visible = true
+		end
+	end
+	Ov.check("everything", screens(), W, H)
+	for _, c in root:GetChildren() do
+		if c:IsA("GuiObject") and was[c.Name] then
+			c.Visible = false
+		end
+	end
+	-- (The harness lays nothing out by itself: where each HUD piece is, as Roblox would have it, so
+	-- the HUD's own clearance code (RacewayHud.layout's corner blocks) sees real sizes.)
+	local function settle()
+		for _ = 1, 2 do
+			local got = {}
+			Gui.onNode = function(g, n)
+				table.insert(got, { g, n })
+			end
+			Gui.dump(hudArg.gui, W, H, true)
+			Gui.onNode = nil
+			for _, gn in got do
+				local g, n = gn[1], gn[2]
+				if g:IsA("GuiObject") then
+					g.AbsolutePosition = roblox.Vector2.new(n.abs[1], n.abs[2])
+					g.AbsoluteSize = roblox.Vector2.new(n.abs[3], n.abs[4])
+				end
+			end
+			emu.require(client.RacewayHud).layout()
+			-- (Attribute signals don't fire here: the toasts follow the stack by hand, as Hud does.)
+			local tl = root:FindFirstChild("Toasts")
+			local sb = root:GetAttribute("StackBottom")
+			if tl and tl.AnchorPoint.Y == 0 and type(sb) == "number" then
+				tl.Position = roblox.UDim2.new(0.5, 0, 0, math.max(120, sb))
+			end
+			if hudArg.ctx.coverHud then
+				hudArg.ctx.coverHud()
+			end
+		end
+	end
+	-- Each menu, with a toast that arrives while it's open.
+	local MENUS = string.split(process.env.OVERLAP_MENUS or "advent,arcade,bank,cars,codes,crates,daily,deals,events,flat,friends,garage,goals,homes,inventory,keys,login,race,rescue,roll,season,shop,showroom,trade,welcome,menu,store", ",")
+	for _, id in MENUS do
+		local ok, err = pcall(function()
+			hudArg.ctx.open(id)
+			Emu.resumeWaits()
+			settle()
+			hudArg.ctx.toast("+120 coins, +2 parts, +15 XP")
+			local tl = hudArg.gui:FindFirstChild("Toasts", true)
+			for _, d in tl:GetDescendants() do
+				if d:IsA("UIScale") then
+					d.Scale = 1
+				end
+			end
+			if process.env.OVERLAP_DEBUG then
+				for _, n in { "Race", "Dock", "Walk", "BottomBar" } do
+					local c = root:FindFirstChild(n)
+					print(`[dbg] menu {id} {n} visible {c and c.Visible} abs {c and c.AbsolutePosition} {c and c.AbsoluteSize}`)
+				end
+				print(`[dbg] root abs {root.AbsolutePosition} {root.AbsoluteSize}`)
+			end
+			Ov.check("menu " .. id, screens(), W, H)
+		end)
+		if not ok then
+			print(`[overlap] menu {id}: couldn't open ({err})`)
+		end
+		pcall(hudArg.ctx.close)
+		quiet()
+		hudArg.gui.Enabled = true
+		-- (A closed menu drops away on frames the harness doesn't run: gone, as it is after them.)
+		for _, c in root:GetChildren() do
+			if c.Name == "Panel" then
+				c:Destroy()
+			end
+		end
+		local tl = hudArg.gui:FindFirstChild("Toasts", true)
+		for _, t in tl:GetChildren() do
+			if t:IsA("GuiObject") then
+				t:Destroy()
+			end
+		end
+	end
+	-- Out in the world: everything that stacks at the top (topShots' states), each also with the
+	-- city minimap where it sits on foot in Meridian and the phone's drive buttons (client/GetIn).
+	-- The phone's drive buttons (client/GetIn), as in a car on a touch screen: painted by GetIn's
+	-- own rules (they step aside under a menu or pop-up).
+	local TC = emu.require(client.TownCamera)
+	local realWalking, realPaused = TC.isWalking, TC.isPaused
+	local function driveButtons(on)
+		local gi = pg:FindFirstChild("GetIn")
+		if not gi then
+			return false
+		end
+		gi.Enabled = on
+		playerArg:SetAttribute("Driving", on)
+		TC.isWalking = function()
+			return on
+		end
+		TC.isPaused = function()
+			return false
+		end
+		local GI = emu.require(client.GetIn)
+		if GI.repaint then
+			GI.repaint()
+		else
+			-- (An older GetIn, for before pictures: every drive button up.)
+			for _, n in { "Boost", "Drift" } do
+				local b = gi:FindFirstChild(n)
+				if b then
+					b.Visible = on
+				end
+			end
+			local row = gi:FindFirstChild("ExitRow")
+			for _, n in { "Exit", "Photo" } do
+				local b = row and row:FindFirstChild(n)
+				if b then
+					b.Visible = on
+				end
+			end
+		end
+		TC.isWalking, TC.isPaused = realWalking, realPaused
+		if not on then
+			root:SetAttribute("DriveTop", 0)
+		end
+		return true
+	end
+	_G.overlapState = function(name)
+		local mini = root:FindFirstChild("CityMinimap")
+		settle()
+		local list = screens()
+		Ov.check("world " .. name, list, W, H)
+		if driveButtons(true) then
+			settle()
+			Ov.check("world " .. name .. " +driving", screens(), W, H)
+			driveButtons(false)
+			settle()
+		end
+		if mini then
+			-- (As CityMap's place(): left of the button column when that reaches up to it, the
+			-- column as it is on foot: Goals + Collect, Drive, Warp, your cars.)
+			local CM = emu.require(client.Popups.CityMap)
+			local rh = root.Size.Y.Offset
+			local colTop = 10 + 61 + 5 + 12 + (61 * 2 + 12) + 12 + (61 + 12) * 3 - 12
+			local clear = rh - colTop > CM.TOP + CM.MINI + 4 + 12
+			local right = if clear then CM.EDGE else (hudArg.ctx.columnLeft or 82) + 12
+			mini.Position = roblox.UDim2.new(1, -right, 0, CM.TOP)
+			mini.Visible = true
+			mini:SetAttribute("CornerBlock", true)
+			settle()
+			if process.env.OVERLAP_DEBUG then
+				for _, n in { "SideQuestBanner", "Toasts", "CityMinimap" } do
+					local c = root:FindFirstChild(n)
+					if c then
+						print(`[dbg] {name} {n} pos {c.Position} size {c.Size} anchor {c.AnchorPoint}`)
+					end
+				end
+				print(`[dbg] StackBottom {root:GetAttribute("StackBottom")}`)
+			end
+			Ov.check("world " .. name .. " +city map", screens(), W, H)
+			mini.Visible = false
+			mini:SetAttribute("CornerBlock", false)
+			settle()
+		end
+	end
+	-- Menus opened while driving (a phone's drive buttons up).
+	if not pg:FindFirstChild("GetIn") then
+		pcall(function()
+			game:GetService("UserInputService").TouchEnabled = true
+		end)
+		local ok, err = pcall(emu.require(client.GetIn).start)
+		if not ok then
+			print(`[overlap] GetIn.start: {err}`)
+		end
+		quiet()
+	end
+	if driveButtons(true) then
+		for _, id in { "mycars", "goals", "race", "store", "menu", "friends" } do
+			pcall(function()
+				driveButtons(true)
+				hudArg.ctx.open(id)
+				Emu.resumeWaits()
+				driveButtons(true)
+				settle()
+				Ov.check("driving menu " .. id, screens(), W, H)
+			end)
+			pcall(hudArg.ctx.close)
+			quiet()
+			hudArg.gui.Enabled = true
+		end
+		driveButtons(false)
+	else
+		print("[overlap] no GetIn screen in this run")
+	end
+	_G.topShots(hudArg, playerArg, W, H)
+	_G.overlapState = nil
+end
 -- TOP_SHOTS pictures (see the MENU_SHOTS block): what stacks at the top of the screen at once.
 _G.topShots = function(hudArg, playerArg, W, H)
 	local fs = require("@lune/fs")
@@ -1311,6 +1543,9 @@ _G.topShots = function(hudArg, playerArg, W, H)
 		end
 		fs.writeFile(`build/shot-top-{name}-gui.json`, serde.encode("json", { nodes = nodes, bubbles = {} }))
 		print(`[top] wrote top-{name}`)
+		if _G.overlapState then
+			_G.overlapState(name)
+		end
 	end
 	-- A world to stand in, past the mountains (Side Quests start once World has its Reach).
 	local world = game.Workspace:FindFirstChild("World")
@@ -2270,6 +2505,12 @@ do
 		-- Roblox's top bar are moved down by its 58 px, as Roblox draws them.
 		if process.env.TOP_SHOTS then
 			_G.topShots(hud, player, pw or 1280, ph or 800)
+		end
+		-- OVERLAPS=1: what can sit on top of what (tools/emulate/overlaps.luau): the HUD, then
+		-- the HUD with every group shown, then each menu and pop-up over it. Exits after.
+		if process.env.OVERLAPS then
+			_G.overlapAudit(hud, player, pw or 1280, ph or 800)
+			process.exit(0)
 		end
 		-- TAPS=1: does a tap on each HUD key reach that key? The topmost thing that takes input
 		-- (a button, or anything Active) at its middle and near its edges must be the key itself.
