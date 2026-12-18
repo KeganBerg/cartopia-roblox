@@ -58,6 +58,9 @@ jobs:
       - name: Furnish every car's interior and measure its driver's seat (Roblox only, tools/interiors)
         run: node tools/interiors/apply.mjs web
 
+      - name: Widen the Box Flares and Widebody arches so turned and lifted tyres stay inside (Roblox only, tools/kitfit)
+        run: node tools/kitfit/apply.mjs web
+
       - name: Convert the web game to Luau and record golden data from it
         run: |
           npm ci --prefix web
