@@ -18,7 +18,11 @@ local DayNight = {}
 
 -- Set by the race screen while a race runs: its venue's fog colour and distances (studs). A room
 -- (the Daily Spin's tyre shop) also shuts out the sun: only its own lamps and `ambient` light it.
-export type Fog = { color: Color3, near: number, far: number, room: { ambient: Color3 }? }
+-- `owner` is the scene's own screen or world: once it is gone the fog goes with it, so a scene that
+-- closed without ending its fog (an error in its close, a screen removed some other way) can't
+-- leave its haze over the town or the city streets (2026-12-18: the Daily Spin's dark room fog,
+-- ending at 300 studs, was found over Meridian at night with no race running).
+export type Fog = { color: Color3, near: number, far: number, room: { ambient: Color3 }?, owner: Instance? }
 DayNight.raceFog = nil :: Fog?
 DayNight.indoor = nil :: any
 local airKept: Atmosphere? = nil
@@ -195,6 +199,14 @@ local function apply(now: number)
 	-- A race brings its venue's haze (RaceScene's linear fog). Roblox ignores Lighting's fog while an
 	-- Atmosphere is in Lighting, so the town's air steps out for the race.
 	local race = DayNight.raceFog
+	local owner = race and race.owner
+	if owner then
+		local ok, inGame = pcall(owner.IsDescendantOf, owner, game)
+		if not (ok and inGame) then
+			DayNight.raceFog = nil
+			race = nil
+		end
+	end
 	if race then
 		if airKept == nil then
 			airKept = Lighting:FindFirstChild("Air") :: Atmosphere?

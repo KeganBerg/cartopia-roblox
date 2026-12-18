@@ -112,9 +112,11 @@ function Signposts.face(panel: BasePart, rows: { any }, w: number, h: number): S
 			anyRight = true
 		end
 	end
+	-- Each row's picture and name together sit in the middle of the room between the arrows.
 	local x0 = padX + (if anyLeft then arrowBox + 16 else 0)
-	local textX = x0 + tile + 18
-	local textW = inner - padX - (if anyRight then arrowBox + 16 else 0) - textX
+	local gapX = 18
+	local roomW = inner - padX - (if anyRight then arrowBox + 16 else 0) - x0
+	local textW = roomW - tile - gapX
 	-- One size for every name on the sign: as big as the row allows, smaller only when the longest
 	-- name needs it (Builder Sans ExtraBold runs about 0.55 of its size a letter).
 	local size = math.floor(rowH * 0.5)
@@ -124,21 +126,32 @@ function Signposts.face(panel: BasePart, rows: { any }, w: number, h: number): S
 	for i, r in rows do
 		local y = top + (i - 1) * rowH
 		local row = ui("Frame", { Name = `Row{i}`, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, rowH) }, board)
-		local chip = ui("Frame", { Name = "Tile", BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, x0, 0.5, 0), Size = UDim2.fromOffset(tile, tile) }, row)
+		local group = ui("Frame", { Name = "Group", BackgroundTransparency = 1, Position = UDim2.fromOffset(x0, 0), Size = UDim2.new(0, roomW, 1, 0) }, row)
+		ui("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, gapX),
+		}, group)
+		local chip = ui("Frame", { Name = "Tile", LayoutOrder = 1, BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Size = UDim2.fromOffset(tile, tile) }, group)
 		ui("UICorner", { CornerRadius = UDim.new(0, 14) }, chip)
 		ui("TextLabel", { Name = "Icon", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Text = r.icon, TextSize = math.floor(tile * 0.68), FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold) }, chip)
-		ui("TextLabel", {
+		local name = ui("TextLabel", {
 			Name = "Name",
+			LayoutOrder = 2,
 			BackgroundTransparency = 1,
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, textX, 0.5, 2),
-			Size = UDim2.new(0, textW, 0, rowH),
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.new(0, 0, 0, rowH),
 			Text = r.text,
 			TextColor3 = Color3.new(1, 1, 1),
-			TextXAlignment = Enum.TextXAlignment.Left,
+			TextXAlignment = Enum.TextXAlignment.Center,
 			TextSize = size,
 			FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.ExtraBold),
-		}, row)
+		}, group)
+		-- (Builder Sans's capitals sit a touch high in their line: 2 px down.)
+		ui("UIPadding", { PaddingTop = UDim.new(0, 4) }, name)
+		ui("UISizeConstraint", { MaxSize = Vector2.new(textW, math.huge) }, name)
 		-- Left arrows go on the left, the rest on the right, as on real signs.
 		local ax = if r.arrow < 0 then padX + arrowBox / 2 else inner - padX - arrowBox / 2
 		arrow(row, arrowBox, r.arrow, ax, rowH / 2)

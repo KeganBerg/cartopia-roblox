@@ -479,6 +479,28 @@ function Events.claimPlaces(self: Events, userId: number): number
 	return won
 end
 
+-- Gives a one-of-a-kind trophy won outside the events (EventDefs.SPECIAL: the Catacombs' Iron
+-- Skull and Hellfire), once, and puts it on show. Its own prize card shows it (no reveal pop-up).
+function Events.award(self: Events, userId: number, kind: string): boolean
+	local rec = self:_roll(userId)
+	if not rec or not Defs.SPECIAL[kind] then
+		return false
+	end
+	for _, tr in rec.trophies do
+		if tr.k == kind then
+			return true
+		end
+	end
+	table.insert(rec.trophies, { k = kind, g = 4, at = "The Catacombs", p = 0 })
+	rec.trophy = #rec.trophies
+	self.dirty[userId] = self.dirty[userId] or self.mods.now()
+	self:save(userId, true)
+	if self.mods.changed then
+		self.mods.changed(userId)
+	end
+	return true
+end
+
 -- Shows a trophy (index into trophies, nil for none) and a title ("" for none, nil for automatic).
 function Events.equip(self: Events, userId: number, trophy: any, title: any): (boolean, string?)
 	local rec = self.recs[userId]

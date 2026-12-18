@@ -40,7 +40,7 @@ end
 function Tour.chip(s: any): string
 	local won = s.tour or 0
 	local r = tour.tourRank(tour.tourLegOf(won))
-	return `{r.icon} {r.name} · 🌍 {Ui.commas(won)}`
+	return `{r.icon} {r.name}   🌍 {Ui.commas(won)}`
 end
 
 local function opened(s: any): boolean
@@ -81,7 +81,7 @@ function Tour.draw(page: Frame, _ctx: any, api: any)
 	-- The leg's banner (.rm-banner).
 	local left = Ui.new("Frame", { Position = UDim2.fromOffset(0, 70), Size = UDim2.new(0.38, -6, 1, -70), BackgroundTransparency = 1, Parent = page })
 	local _, banner = api.tile(left, { Size = UDim2.fromScale(1, 1) }, if leg.night then "#3949ab" else "#9575cd", if leg.night then "#1a1446" else "#5e35b1", true)
-	Ui.text({ Text = `Leg {cur + 1} · {if leg.night then "🌙 Under the lights" else "Daytime"} · {SKY_ICON[sky] or ""}`, Body = true, TextSize = 14, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 14), Size = UDim2.new(1, -28, 0, 36), TextYAlignment = Enum.TextYAlignment.Top, Parent = banner })
+	Ui.text({ Text = `Leg {cur + 1}   {if leg.night then "🌙 Under the lights" else "Daytime"}   {SKY_ICON[sky] or ""}`, Body = true, TextSize = 14, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 14), Size = UDim2.new(1, -28, 0, 36), TextYAlignment = Enum.TextYAlignment.Top, Parent = banner })
 	Ui.text({ Text = legName(leg), TextSize = 28, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Position = UDim2.fromOffset(14, 50), Size = UDim2.new(1, -28, 0, 70), TextYAlignment = Enum.TextYAlignment.Top, Stroke = 3, Shadow = 3, Parent = banner })
 	Ui.text({ Text = v.icon or "🏁", TextSize = 80, Position = UDim2.fromOffset(0, 116), Size = UDim2.new(1, 0, 0, 96), Parent = banner })
 	local chips = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -12), Size = UDim2.new(1, -24, 0, 92), BackgroundTransparency = 1, Parent = banner }, {
@@ -92,7 +92,7 @@ function Tour.draw(page: Frame, _ctx: any, api: any)
 	for i, text in {
 		`👑 Boss bonus {api.money(tour.tourLegBonus(cur))}`,
 		`{won - first} of {tour.TOUR_RACES} won`,
-		if toRank > 0 then `{rank.icon} {rank.name} · {tour.tourRank(cur + toRank).icon} {toRank}` else `{rank.icon} {rank.name}`,
+		if toRank > 0 then `{rank.icon} {rank.name}   {tour.tourRank(cur + toRank).icon} {toRank}` else `{rank.icon} {rank.name}`,
 	} do
 		local c = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.new(0, 0, 0, 24), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.55, Parent = chips }, {
 			Ui.corner(12),
@@ -149,12 +149,12 @@ function Tour.extras(_ctx: any, _which: any, started: any, again: (string, any) 
 	local step = race % tour.TOUR_RACES
 	local dist = distance.DIST[distance.tourDist(race)].label
 	return {
-		title = `{if leg.night then "🌙" else "🌍"} Pro Tour · Leg {leg.index + 1} · {if tour.tourIsBoss(race) then "Boss race" else `Race {step + 1} of {tour.TOUR_RACES}`} · {dist}`,
+		title = `{if leg.night then "🌙" else "🌍"} Pro Tour   Leg {leg.index + 1}   {if tour.tourIsBoss(race) then "Boss race" else `Race {step + 1} of {tour.TOUR_RACES}`}   {dist}`,
 		heading = function(res: any): string?
 			return if res.legBonus then "LEG CLEARED!" else nil
 		end,
 		buttons = function(res: any): { DragStrip.Button }?
-			local label = if res.won then `▶ Next · ${Ui.commas(TourRivals.tour(rules, res.tour or race + 1).prize)}` else "↻ Retry"
+			local label = if res.won then `▶ Next   ${Ui.commas(TourRivals.tour(rules, res.tour or race + 1).prize)}` else "↻ Retry"
 			return { { text = "Back", kind = "garage" }, { text = label, go = again("tour", nil) } }
 		end,
 	}

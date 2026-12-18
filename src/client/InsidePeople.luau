@@ -86,7 +86,7 @@ function InsidePeople.fill(model: Instance, frame: CFrame, spots: { any }, seed:
 		end
 	end
 	for i, sp in spots do
-		if sp.role ~= "staff" and hash(seed, i) < 0.55 then
+		if sp.role ~= "staff" and (sp.keep or hash(seed, i) < 0.55) then
 			table.insert(order, sp)
 		end
 	end
@@ -100,6 +100,15 @@ function InsidePeople.fill(model: Instance, frame: CFrame, spots: { any }, seed:
 		if p.type == "dog" or p.type == "jogger" then
 			p.type = "walker"
 		end
+		if sp.dress == "work" then
+			-- A road worker (shared/Roadworks): hi-vis orange jacket with light trim, a yellow cap.
+			p.look.top = "jacket"
+			p.look.coat = "#ff7a00"
+			p.look.trim = "#e8e8e8"
+			p.look.hair = "cap"
+			p.look.hat = "#f9b90f"
+			p.look.shorts = false
+		end
 		local fig = TownLife.figure(p, model)
 		for _, x in fig.model:GetDescendants() do
 			if x:IsA("BasePart") then
@@ -112,7 +121,7 @@ function InsidePeople.fill(model: Instance, frame: CFrame, spots: { any }, seed:
 		taken[sp] = true
 		local sit = sp.seat ~= nil and sp.role ~= "run"
 		-- Seated: hips just on the seat; on a treadmill: feet on its belt.
-		local y = if sit then sp.seat + 0.25 - TownLife.SIT_HIP * fig.k elseif sp.role == "run" then sp.seat or 0 else 0
+		local y = if sit then sp.seat + 0.25 - TownLife.SIT_HIP * fig.k elseif sp.role == "run" then sp.seat or 0 else sp.y or 0
 		table.insert(people, {
 			fig = fig,
 			base = frame * CFrame.new(sp.a, y, sp.b) * CFrame.Angles(0, sp.turn, 0),
@@ -175,6 +184,14 @@ local function poseOf(w: Who, t: number): any
 		end
 		look = math.sin(k * 0.3) * 0.12
 		lean = 0.12
+	elseif w.role == "dig" then
+		-- Bent over the hole, both hands down on a spade, digging and lifting in a slow rhythm.
+		local dig = math.max(0, math.sin(k * 1.4))
+		for i, s in { -1, 1 } do
+			arms[i] = CFrame.Angles(-0.7 - dig * 0.55, 0, 0) * CFrame.Angles(0, 0, s * 0.12)
+		end
+		look = 0
+		lean = 0.22 + dig * 0.18
 	elseif w.role == "run" then
 		local stride = k * 9
 		local swing = math.sin(stride) * 0.85

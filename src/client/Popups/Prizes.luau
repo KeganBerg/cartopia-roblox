@@ -136,9 +136,9 @@ SHOW.campaignPrize = function(ctx, prize, close)
 			local s = store.useGame.getState()
 			-- The data's chapter numbers start at 0, as on the web.
 			local open = data.campaignOpen(s.campaign, ci, store.gateLevel(s))
-			table.insert(after, `⏭ {nextCh.name}{if open then "" else ` · 🔒 ★{data.campaignStarsNeed(ci)}`}`)
+			table.insert(after, `⏭ {nextCh.name}{if open then "" else `   🔒 ★{data.campaignStarsNeed(ci)}`}`)
 		else
-			table.insert(after, "🏆 Campaign done · 🌍 Pro Tour")
+			table.insert(after, "🏆 Campaign done   🌍 Pro Tour")
 		end
 	end
 	local title = if prize.cleared then `{ch.name} cleared!` else `{ch.name}: all three stars!`
@@ -343,7 +343,7 @@ SHOW.masteryPrize = function(ctx, p, close)
 		else "🎨 New colour!"
 	local lines: { string } = {}
 	if t then
-		table.insert(lines, `{d.name} · 💎 {t.bucks}{if (t.trophies or 0) > 0 then ` · 🏆 {t.trophies}` else ""}`)
+		table.insert(lines, `{d.name}   💎 {t.bucks}{if (t.trophies or 0) > 0 then `   🏆 {t.trophies}` else ""}`)
 	end
 	if (p.xp or 0) > 0 then
 		table.insert(lines, `⭐ {Ui.commas(p.xp)} XP`)

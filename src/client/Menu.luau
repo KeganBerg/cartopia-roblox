@@ -120,6 +120,33 @@ local function themeArt(color: string?): (Frame) -> ()
 	end
 end
 
+-- The Inferno theme (shared/Inferno, the Catacombs' prize): scorched charcoal-red shops under a
+-- burning sky, embers drifting up, windows glowing like coals; locked, a padlock over it.
+local function infernoArt(locked: boolean): (Frame) -> ()
+	return function(pic: Frame)
+		pic.BackgroundColor3 = Color3.fromHex("#2a0805")
+		Ui.new("UIGradient", { Color = ColorSequence.new(Color3.fromHex("#ff6a1a"), Color3.fromHex("#3a0a06")), Rotation = -90, Parent = pic })
+		Ui.new("Frame", { Position = UDim2.new(0, 0, 1, -12), Size = UDim2.new(1, 0, 0, 12), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#1c0806"), Parent = pic })
+		local hs = { 0.5, 0.66, 0.56 }
+		for i = 1, 3 do
+			local base = Color3.fromHex(if i == 2 then "#3a1410" else "#4a1a12")
+			local x = 0.12 + (i - 1) * 0.27
+			local house = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(x, 0, 1, -8), Size = UDim2.fromScale(0.24, hs[i]), BorderSizePixel = 0, BackgroundColor3 = base, Parent = pic }, { Ui.corner(2) })
+			Ui.new("Frame", { Position = UDim2.fromScale(0, 0), Size = UDim2.new(1, 0, 0, 4), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#ff7a2a"), Parent = house })
+			Ui.new("Frame", { Position = UDim2.fromScale(0.2, 0.45), Size = UDim2.fromScale(0.6, 0.22), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#ffb04a"), Parent = house })
+		end
+		for k = 1, 7 do
+			local x = (k * 0.137) % 1
+			local y = 0.12 + ((k * 0.29) % 0.5)
+			Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.fromHex("#ffcf6a"), Parent = pic }, { Ui.round() })
+		end
+		if locked then
+			Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.45, BorderSizePixel = 0, Parent = pic })
+			Ui.text({ Text = "🔒", TextSize = 34, Size = UDim2.fromScale(1, 1), Parent = pic })
+		end
+	end
+end
+
 local function townTab(ctx: any, list: Instance, s: any): number
 	local h = 0
 	local order = 0
@@ -208,6 +235,8 @@ local function townTab(ctx: any, list: Instance, s: any): number
 	for _, t in cityLook.COLOR_THEMES do
 		table.insert(themes, { id = t.id, name = t.name, c = t.c })
 	end
+	local Inferno = require(ReplicatedStorage.Shared:WaitForChild("Inferno")) :: any
+	local hellOpen = Inferno.unlocked(Players.LocalPlayer)
 	local picH = math.floor(cardW * 220 / 360)
 	local rowsN = math.ceil(#themes / 4)
 	local gridH = rowsN * (picH + 34) + (rowsN - 1) * 10
@@ -217,7 +246,13 @@ local function townTab(ctx: any, list: Instance, s: any): number
 	})
 	for i, t in themes do
 		local on = if t.id == "own" then s.cityTheme == nil else s.cityTheme == t.id
-		card(grid, i, t.name, on, picH, themeArt(t.c), function()
+		local hell = t.id == Inferno.ID
+		card(grid, i, t.name, on, picH, if hell then infernoArt(not hellOpen) else themeArt(t.c), function()
+			if hell and not hellOpen then
+				Sfx.error()
+				ctx.toast("Conquer the Catacombs to unlock the Inferno theme 💀")
+				return
+			end
 			Remote.act("setCityTheme", if t.id == "own" then nil else t.id)
 			saved()
 		end)
@@ -399,6 +434,118 @@ local GRAPHICS = {
 
 local TOUCH = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 
+-- Head title (shared/HeadTitles): show your titles or not, and which one, like equipping a title
+-- in other Roblox games. Everyone sees the pick (server/Prefs sets the HeadTitle attribute).
+-- Each earned title is shown just as it looks over your head (its own words, colour and outline).
+local HeadTitles = require(ReplicatedStorage.Shared:WaitForChild("HeadTitles")) :: any
+local lastTitle = "all"
+
+-- The titles on this player's head now, bottom to top: { name, label }.
+local function myTitles(): { { name: string, label: TextLabel } }
+	local out = {}
+	local me = Players.LocalPlayer
+	local head = me and me.Character and me.Character:FindFirstChild("Head")
+	if not head then
+		return out
+	end
+	for _, n in HeadTitles.ORDER do
+		local g = head:FindFirstChild(n)
+		local l = g and g:FindFirstChildWhichIsA("TextLabel", true)
+		if l and l.Text ~= "" then
+			table.insert(out, { name = n, label = l })
+		end
+	end
+	return out
+end
+
+-- The round tick at a picker row's end: green with a ✔ when picked.
+local function pickMark(row: Frame, on: boolean)
+	local c = Ui.new("Frame", { Name = "Tick", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(36, 36), BackgroundColor3 = Ui.WHITE, Parent = row }, {
+		Ui.round(),
+		Ui.stroke(2.5, if on then Color3.fromHex("#1f7a2a") else Ui.EDGE),
+		if on then Ui.gradient("#8ef05c", "#2fae35") else Ui.gradient("#ffffff", "#eef3fa"),
+	})
+	if on then
+		Ui.text({ Text = "✔", TextSize = 20, TextColor3 = Ui.WHITE, Size = UDim2.fromScale(1, 1), Parent = c })
+	end
+end
+
+local function titleGroup(list: Instance, order: number, redraw: () -> ()): Frame
+	local g, row = group(list, order, "🏷️", "Head title")
+	local pick = Prefs.get().title
+	if pick ~= "none" then
+		lastTitle = pick
+	end
+	local r = row(66)
+	label(r, "Show titles", "Over your head, everyone sees them")
+	switch(r, pick ~= "none", function(on)
+		Prefs.set({ title = if on then lastTitle else "none" })
+		redraw()
+	end)
+	if pick == "none" then
+		return g
+	end
+	local have = myTitles()
+	if #have == 0 then
+		label(row(66), "No titles yet", "Win events, quests and secrets to earn one")
+		return g
+	end
+	-- What shows now: the pick if they still have it, otherwise every title.
+	local showing = "all"
+	for _, t in have do
+		if t.name == pick then
+			showing = pick
+		end
+	end
+	local function option(id: string, draw: (Frame) -> ())
+		local o = row(58)
+		local b = Ui.new("TextButton", { Name = id, Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = o })
+		b:SetAttribute("NoMotion", true)
+		if showing == id then
+			Ui.new("Frame", { Name = "Picked", ZIndex = 1, Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 1, -8), BackgroundColor3 = Color3.fromHex("#e9f9e2"), Parent = o }, { Ui.corner(12) })
+		end
+		draw(o)
+		for _, d in o:GetChildren() do
+			if d:IsA("GuiObject") and d.Name ~= "Picked" and d ~= b then
+				d.ZIndex = 2
+			end
+		end
+		pickMark(o, showing == id)
+		b.ZIndex = 3
+		b.Activated:Connect(function()
+			if showing ~= id then
+				Prefs.set({ title = id })
+				redraw()
+			end
+		end)
+	end
+	option("all", function(o)
+		label(o, "All titles")
+	end)
+	for _, t in have do
+		option(t.name, function(o)
+			-- The title itself, as it looks over the head: its words, colour and outline, on a
+			-- night-sky strip so pale titles read as they do in the world.
+			local strip = Ui.new("Frame", { Name = "Title", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0), Size = UDim2.new(1, -78, 0, 40), BackgroundColor3 = Ui.WHITE, Parent = o }, {
+				Ui.corner(12),
+				Ui.gradient("#3a5a8c", "#1d2f52"),
+			})
+			strip:SetAttribute("NoI18n", true)
+			local copy = t.label:Clone()
+			copy.AnchorPoint = Vector2.new(0, 0.5)
+			copy.Position = UDim2.new(0, 12, 0.5, 0)
+			copy.Size = UDim2.new(1, -24, 0, 30)
+			copy.TextScaled = false
+			copy.TextSize = 24
+			copy.TextTruncate = Enum.TextTruncate.AtEnd
+			copy.TextXAlignment = Enum.TextXAlignment.Left
+			copy.ZIndex = 3
+			copy.Parent = strip
+		end)
+	end
+	return g
+end
+
 -- Brings the player's web town over (server/WebLink) with the code from the web game's Settings,
 -- Play on Roblox. Only what was earned by playing comes over; packs paid for on the web stay there.
 local function webTownGroup(ctx: any, list: Instance, order: number): Frame
@@ -489,11 +636,20 @@ local function settingsTab(ctx: any, list: Instance, redraw: () -> ()): number
 		Prefs.set({ fps = on })
 	end)
 
+	local gT = titleGroup(list, 3, redraw)
+	-- Their aura's glow on or off for everyone; its name stays with the titles above.
+	local gA, rowA = group(list, 4, "💫", "Aura")
+	r = rowA(66)
+	label(r, "Aura effect", "Glow round you. Its title stays")
+	switch(r, prefs.auraFx, function(on)
+		Prefs.set({ auraFx = on })
+	end)
+
 	-- Karts steer with the on-screen ◀ ▶ buttons or the keys (client/KartRun): nothing to pick.
-	local g3, row3 = group(list, 3, "🏎️", "Karts")
+	local g3, row3 = group(list, 5, "🏎️", "Karts")
 	label(row3(66), "Steering", if TOUCH then "◀ ▶ pads to steer; the gas is automatic" else "WASD or arrows, Space or Shift to drift")
 
-	local g4, row4 = group(list, 4, "♿", "Accessibility")
+	local g4, row4 = group(list, 6, "♿", "Accessibility")
 	r = row4(66)
 	label(r, "Reduce motion", "Calmer animations and effects")
 	switch(r, Prefs.reduceMotion(), function(on)
@@ -505,7 +661,7 @@ local function settingsTab(ctx: any, list: Instance, redraw: () -> ()): number
 		Prefs.set({ calmFlash = on })
 	end)
 
-	local g5, row5 = group(list, 5, "✋", "Ask first")
+	local g5, row5 = group(list, 7, "✋", "Ask first")
 	r = row5(66)
 	label(r, "Leaving Rusty's", "Before your haul is left behind")
 	switch(r, prefs.askLeave, function(on)
@@ -516,9 +672,9 @@ local function settingsTab(ctx: any, list: Instance, redraw: () -> ()): number
 	switch(r, prefs.askSell, function(on)
 		Prefs.set({ askSell = on })
 	end)
-	local g6 = webTownGroup(ctx, list, 6)
+	local g6 = webTownGroup(ctx, list, 8)
 	local h = 0
-	for _, g in { g0, g1, g2, g3, g4, g5, g6 } do
+	for _, g in { g0, g1, g2, gT, gA, g3, g4, g5, g6 } do
 		h += g.Size.Y.Offset + GAP
 	end
 	return h

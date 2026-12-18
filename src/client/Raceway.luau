@@ -42,7 +42,9 @@ local Raceway = {}
 local CELL = 200
 local FAR, BASE, MID, NEAR, FINE = 6000, 1500, 950, 560, 180
 local KEEP = 1.15 -- built cells are cleared past this times their reach
-local TOP_Y = 500 -- above this (the town or claim view), none is drawn
+-- Above this (studs over the track) only the far tier is drawn: higher than any roof in Meridian,
+-- so the view from a tower's top keeps the stadium (the town view and claim map are far off).
+local TOP_Y = 2400
 local PER_STEP = 3 -- cells queued a step at most (no hitch when arriving)
 Raceway.PUMP_SECONDS = 0.002 -- a frame's time for building queued cells (tools/perf/racelap.luau sets more: Lune is slower)
 local CAR_SCALE = 0.8 -- the size cars are driven at (server/Drive.SCALE)
@@ -3700,10 +3702,12 @@ function Raceway.attach(): (eye: Vector3, all: boolean?, dt: number?) -> ()
 		local scale = if low then LOW.fine else 1
 		-- (In track space.)
 		local ex, ez = R.toLocal(eye.X, eye.Z)
-		local high = eye.Y - R.LIFT > TOP_Y
+		local up = eye.Y - R.LIFT
+		local high = up > TOP_Y
 		local budget = if all then math.huge else PER_STEP
 		for key, c in cells do
-			local d = math.sqrt((c.x - ex) ^ 2 + (c.z - ez) ^ 2)
+			-- (Seen from high up, half the height counts as distance too: client/Detail.distance.)
+			local d = math.max(math.sqrt((c.x - ex) ^ 2 + (c.z - ez) ^ 2), math.abs(up) * 0.5)
 			for slot, fns in c.tiers do
 				if #fns == 0 then
 					continue

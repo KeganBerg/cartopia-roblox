@@ -50,6 +50,7 @@ export type Pulse = {
 	sinceKick: number,
 	untilKick: number,
 	beatMs: number,
+	beat: number, -- beats into the recording (whole), for the breakdowns' once-a-bar colour step
 }
 
 -- Each track's notes, unpacked once: per kind, the sixteenths it plays on and how strongly, and
@@ -133,7 +134,7 @@ function ClubBeat.pulse(wall: number): Pulse
 		env[kind] = 0
 	end
 	if not t then
-		return { step = 0, env = env, live = false, track = -1, grid = 0, bpm = 120, sinceKick = 1, untilKick = math.huge, beatMs = 500 }
+		return { step = 0, env = env, live = false, track = -1, grid = 0, bpm = 120, sinceKick = 1, untilKick = math.huge, beatMs = 500, beat = 0 }
 	end
 	local beatS = t.six * 4
 	local night = math.floor(wall / DAY_MS)
@@ -156,6 +157,7 @@ function ClubBeat.pulse(wall: number): Pulse
 			sinceKick = since / 1000,
 			untilKick = beatS - since / 1000,
 			beatMs = beatS * 1000,
+			beat = beat,
 		}
 	end
 	local n = math.floor(at / t.six)
@@ -215,6 +217,7 @@ function ClubBeat.pulse(wall: number): Pulse
 		sinceKick = sinceKick,
 		untilKick = untilKick,
 		beatMs = beatS * 1000,
+		beat = math.floor(at / beatS),
 	}
 end
 
@@ -244,26 +247,61 @@ local function hueLerp(a: Color3, b: Color3, f: number): Color3
 end
 ClubBeat.hueLerp = hueLerp
 
--- The club's colour this moment, faded over from the last one around each kick
--- (clubLedColor with the change spread over a few frames either side of the beat).
--- (Reduce flashing moves on once a bar: client/ClubLife glides that slowly instead.)
-function ClubBeat.blend(p: Pulse): Color3
-	local now, before, since = ClubBeat.colour(p, false)
+-- Which colour step the club is on this moment and how far it has faded over to it from the one
+-- before (0..1, eased): the change is spread over a few frames either side of each kick
+-- (clubLedColor with the cut softened). The windows' colour and the dance floor's tiles share it.
+function ClubBeat.fade(p: Pulse): (number, number)
+	local since = p.sinceKick
 	local beatS = p.beatMs / 1000
 	local w = math.clamp(beatS * ClubBeat.FADE_BEATS, ClubBeat.FADE_MIN, ClubBeat.FADE_MAX)
 	local lead = w * ClubBeat.FADE_LEAD
-	local f, from, to
+	local step, f
 	if p.untilKick < lead then
-		from, to = now, ClubBeat.RAINBOW[(p.step + 1) % #ClubBeat.RAINBOW + 1]
-		f = (lead - p.untilKick) / w
+		step, f = p.step + 1, (lead - p.untilKick) / w
 	elseif since < w - lead then
-		from, to = before, now
-		f = (since + lead) / w
+		step, f = p.step, (since + lead) / w
 	else
-		return now
+		return p.step, 1
 	end
 	f = math.clamp(f, 0, 1)
-	return hueLerp(from, to, f * f * (3 - 2 * f))
+	return step, f * f * (3 - 2 * f)
+end
+
+-- The club's colour this moment (ClubBeat.fade over the rainbow).
+-- (Reduce flashing moves on once a bar: client/ClubLife glides that slowly instead.)
+function ClubBeat.blend(p: Pulse): Color3
+	local step, f = ClubBeat.fade(p)
+	local n = #ClubBeat.RAINBOW
+	local to = ClubBeat.RAINBOW[step % n + 1]
+	if f >= 1 then
+		return to
+	end
+	return hueLerp(ClubBeat.RAINBOW[(step - 1) % n + 1], to, f)
+end
+
+-- How brightly the rooftop dance floor glows right now (0.5..~1.3): a steady glow that punches up
+-- on every kick and swells with the bassline you hear, so from the town view the floor you see
+-- from above pumps with the low end. Muted (not live): a soft pulse on the beat.
+-- The other notes (chords, leads, claps) lift it a little too, so it still breathes in a
+-- breakdown with no kick.
+ClubBeat.FLOOR = { base = 0.5, kick = 0.6, bass = 0.3, notes = 0.3 }
+local NOTES = { "stab", "lead", "acid", "clap", "open", "perc" }
+function ClubBeat.floor(p: Pulse): number
+	local k = ClubBeat.FLOOR
+	local other = 0
+	for _, kind in NOTES do
+		other = math.max(other, p.env[kind] or 0)
+	end
+	return k.base + k.kick * (p.env.kick or 0) + k.bass * (p.env.bass or 0) + k.notes * other
+end
+
+-- In a breakdown (no kick for two beats or more) the kick count stands still, so the dance floor
+-- would hold one colour: there it moves on once a bar instead, on the beat grid, fading over
+-- BREAK_FADE seconds. ClubLife keeps the bars it has added, so the floor never jumps back when
+-- the kick returns.
+ClubBeat.BREAK_FADE = 0.35
+function ClubBeat.inBreak(p: Pulse): boolean
+	return p.live and p.sinceKick > 2 * p.beatMs / 1000
 end
 
 -- How much the music flashes one part of the club (clubLeds.ts flashOf).

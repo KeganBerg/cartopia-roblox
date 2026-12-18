@@ -37,14 +37,20 @@ local Scenery = shared("Scenery")
 local Storefront = shared("Storefront")
 local Facades = shared("Facades")
 local StreetKit = shared("StreetKit")
+local DistrictKit = shared("DistrictKit")
+local Vendors = shared("Vendors")
+local Roadworks = shared("Roadworks")
+local Seasonal = shared("Seasonal")
+local StreetClutter = shared("StreetClutter")
 local Garage = shared("Garage")
 local RoadLook = shared("RoadLook")
 local Raceway = shared("Raceway")
+local Harbour = shared("Harbour")
 
 local Metro = {}
 
 type Piece = { [string]: any }
-export type Spot = { x: number, y: number, z: number, yaw: number, pieces: { Piece }, tall: number, far: boolean? }
+export type Spot = { x: number, y: number, z: number, yaw: number, pieces: { Piece }, tall: number, far: boolean?, rows: boolean? }
 
 Metro.NAME = "MERIDIAN CITY"
 Metro.YAW = -3 * math.pi / 4 -- the web's towers' yaw: u runs along (cos, -sin), v along (sin, cos)
@@ -302,6 +308,7 @@ type Block = { i: number, j: number, u: number, v: number, park: boolean, square
 --             brick sidewalks, cast-iron lanterns with flower baskets
 --   chinatown the west side (Metro.CHINATOWN): pagoda fronts, red lanterns, gates
 --   financial the tallest towers (Metro.FINANCIAL): granite and bronze, tickers, the bull
+--   seaport   the back corner (Metro.SEAPORT): clapboard fronts, fish and chowder, the harbour
 --   mixed     the rest, between them: a bit of everything, as before
 Metro.MARKET = 3
 -- The streets' names, on the signs at every crossing with lights and on the bus shelters: the
@@ -319,10 +326,18 @@ Metro.CHINATOWN = { 1, 4, 4, 7 }
 -- j 6..7. Black granite and bronze fronts (shared/Storefront), banks, brokerages and jewellers,
 -- lit stock tickers over the shop fronts (client/Tickers), a bronze bull on the towers' plazas.
 Metro.FINANCIAL = { 8, 12, 6, 7 }
+-- The Seaport (Kegan, 2026-12-15): the city's back corner, blocks i 15..18, rows j 7..9. Painted
+-- clapboard fronts in harbour colours, fishmongers and seafood shacks, boardwalk sidewalks, ship's
+-- lanterns; its corner block is the harbour itself (shared/Harbour: Metro.LANDMARKS).
+Metro.SEAPORT = { 15, 18, 7, 9 }
 local function districtOf(i: number, j: number, high: number): string
 	local F = Metro.FINANCIAL
 	if i >= F[1] and i <= F[2] and j >= F[3] and j <= F[4] then
 		return "financial"
+	end
+	local S = Metro.SEAPORT
+	if i >= S[1] and i <= S[2] and j >= S[3] and j <= S[4] then
+		return "seaport"
 	end
 	if high >= DOWNTOWN_FROM then
 		return "downtown"
@@ -343,10 +358,40 @@ end
 -- post office and the bus depot), by "<u line>,<j>": the block from that u street line, j-th from
 -- the city's front. No towers on them: their ground is left for those buildings.
 Metro.CIVIC = { ["-380,1"] = true, ["-380,2"] = true, ["-380,3"] = true }
+-- Driveways across a block's sidewalk kept clear (no lamp, tree, meter or parking bay in them): a
+-- block's { side (1 -v, 2 +v, 3 -u, 4 +u), from, to (along the side, from the block's middle) }.
+-- The fire station's two bays (shared/CityServices; tests/cityservices.luau checks they match).
+Metro.DRIVES = { ["-380,3"] = { { 4, -110, -46 } } } :: { [string]: { { number } } }
+local function inDrive(i: number, j: number, side: number, a: number, b: number): boolean
+	local list = Metro.DRIVES[`{Metro.U_LINES[i]},{j}`]
+	if not list then
+		return false
+	end
+	for _, d in list do
+		if d[1] == side and b > d[2] and a < d[3] then
+			return true
+		end
+	end
+	return false
+end
+Metro.inDrive = inDrive
 -- Landmark blocks: a big building of their own, drawn by its own module (no towers, lots or
 -- parks; the sidewalks and streets round them stay). "-380,5": Meridian Arena (shared/Arena,
 -- client/Arena), across Meridian Ave from the Raceway.
-Metro.LANDMARKS = { ["-380,5"] = "arena" } :: { [string]: string }
+-- "3040,9": the harbour (shared/Harbour), the Seaport's corner.
+-- (The Skyframe, "1520,7": the half-built skyscraper by the Seaport, the secret climb; shared/
+-- Skyframe builds it, so no lots or towers here.)
+Metro.LANDMARKS = { ["-380,5"] = "arena", ["3040,9"] = "harbour", ["1520,7"] = "skyframe" } :: { [string]: string }
+-- The harbour's block middle (u, v), and its basin in the city's frame (shared/Harbour.BASIN).
+function Metro.harbourBlock(): (number, number)
+	local U, V = Metro.U_LINES, Metro.V_LINES
+	return (U[Harbour.I] + U[Harbour.I + 1]) / 2, (V[Harbour.J] + V[Harbour.J + 1]) / 2
+end
+function Metro.harbourBasin(): { [string]: number }
+	local hu, hv = Metro.harbourBlock()
+	local B = Harbour.BASIN
+	return { u0 = hu + B.u0, u1 = hu + B.u1, v0 = hv + B.v0, v1 = hv + B.v1 }
+end
 
 -- ---- Row buildings: every shop its own building -------------------------------------------------
 -- On the low streets (lots under ROW_UNDER studs, away from downtown's towers) a lot isn't one
@@ -781,7 +826,10 @@ local function rowBuilding(out: { Piece }, l: Lot, m: { any }, winter: boolean)
 	local mh, mw, md, du, dv, hex, seed = m[2], m[3], m[4], m[5], m[6], m[8], m[9]
 	local lo = Metro.BASE
 	local tall = mh - lo
-	table.insert(out, { n = "Upper", s = "Block", u = du, y = SINK + lo + tall / 2, v = dv, w = mw, h = tall, d = md, c = hex, m = "SmoothPlastic", lod = "near", solid = true, win = true, shadow = true, seed = seed })
+	-- (Drawn from further off too, its plain shape with the window picture: past client/Farmland's
+	-- NEAR a low street would otherwise be only its row core, smaller and a different colour, a
+	-- different street from a tower's roof. Metro.spots puts these in a spot of their own.)
+	table.insert(out, { n = "Upper", s = "Block", u = du, y = SINK + lo + tall / 2, v = dv, w = mw, h = tall, d = md, c = hex, m = "SmoothPlastic", lod = "both", solid = true, win = true, shadow = true, seed = seed })
 	-- Which of its sides look onto a street (the cornice runs along those).
 	local trim = darker(hex, 0.78)
 	local cap = if winter then "#eef2f5" else darker(hex, 0.7)
@@ -815,7 +863,8 @@ local function rowBuilding(out: { Piece }, l: Lot, m: { any }, winter: boolean)
 	end
 end
 
-local function building(l: Lot, winter: boolean): { Piece }
+-- rows: where the shops' own buildings over a low street go (rowBuilding), if apart from the rest.
+local function building(l: Lot, winter: boolean, rows: { Piece }?): { Piece }
 	if l.garage then
 		return Garage.pieces(l.w, l.d, SINK + 0.4, l.faces[1], l.seed, winter)
 	end
@@ -828,7 +877,7 @@ local function building(l: Lot, winter: boolean): { Piece }
 	for k, m in masses(l) do
 		local y0, mh, mw, md, du, dv = m[1], m[2], m[3], m[4], m[5], m[6]
 		if m[7] then
-			rowBuilding(out, l, m, winter)
+			rowBuilding(rows or out, l, m, winter)
 			continue
 		end
 		if mw < 12 then
@@ -979,6 +1028,15 @@ local PAVING: { [string]: Paving } = {
 		planter = { "#3a3c40", "#55585c", "Slate" },
 		lip = { "#c9a45c", "#c9a45c", "Metal" },
 	},
+	-- The Seaport: weathered timber boardwalk to the doors, a red brick strip, old cobbles behind.
+	seaport = {
+		kerb = { "#c6c8c9", "#d3d7da", "Concrete" },
+		strip = { "#8a4a3a", "#86675d", "Brick" },
+		paving = { "#9a7b5a", "#a89c90", "WoodPlanks" },
+		inner = { "#7f7b76", "#a8a29a", "Cobblestone" },
+		planter = { "#6b4f36", "#7a6a5a", "WoodPlanks" },
+		lip = { "#1d3346", "#1d3346", "Metal" },
+	},
 	-- Downtown: pale square concrete slabs to the doors and on the plazas, a red brick strip.
 	downtown = {
 		kerb = { "#cfd2d4", "#d3d7da", "Concrete" },
@@ -1031,7 +1089,7 @@ local function bandCut(out: { Piece }, name: string, r0: number, r1: number, y: 
 	end
 end
 
-local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boolean, district: string?, bayList: { Bay }?, ins: { number })
+local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boolean, district: string?, bayList: { Bay }?, ins: { number }, hole: { [string]: number }?)
 	local y, h = SINK + CURB / 2, CURB
 	local pv = PAVING[district or "mixed"] or PAVING.mixed
 	local function look(t: { string }): (string, string)
@@ -1081,7 +1139,16 @@ local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boo
 	else
 		local ic, im = look(pv.inner)
 		local u0, u1, v0, v1 = -LOTS + ins[3], LOTS - ins[4], -LOTS + ins[1], LOTS - ins[2]
-		table.insert(out, { n = "Cobbles", s = "Block", u = (u0 + u1) / 2, y = y, v = (v0 + v1) / 2, w = u1 - u0, h = h, d = v1 - v0, c = ic, m = im, lod = "both", solid = true })
+		local rects = { { u0, u1, v0, v1 } }
+		if hole then
+			-- (Round the harbour's basin: four pieces, none over the water.)
+			rects = { { u0, hole.u0, v0, v1 }, { hole.u1, u1, v0, v1 }, { hole.u0, hole.u1, v0, hole.v0 }, { hole.u0, hole.u1, hole.v1, v1 } }
+		end
+		for _, r in rects do
+			if r[2] - r[1] > 0.01 and r[4] - r[3] > 0.01 then
+				table.insert(out, { n = "Cobbles", s = "Block", u = (r[1] + r[2]) / 2, y = y, v = (r[3] + r[4]) / 2, w = r[2] - r[1], h = h, d = r[4] - r[3], c = ic, m = im, lod = "both", solid = true })
+			end
+		end
 	end
 	-- Drains let into the kerb's street face now and then (close up only).
 	for _, side in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do
@@ -1275,7 +1342,8 @@ Metro.BAY_KERB = 1.2 -- the inner and end kerbs' width
 Metro.BAY_SPACE = 28 -- one space's length
 -- A parked car's middle, from the block's middle: halfway between the inner kerb and the road.
 Metro.BAY_CAR = (BRICKS + Metro.BAY_KERB + (Metro.STEP / 2 - KERB)) / 2
-export type Bay = { side: number, a: number, b: number, spaces: { number }, cars: { boolean } }
+-- works: closed for roadworks (shared/Roadworks), no cars in it and none parked there by the city.
+export type Bay = { side: number, a: number, b: number, spaces: { number }, cars: { boolean }, works: boolean? }
 local BAYS: { [number]: { Bay } } = {}
 local function bays(b: Block): { Bay }
 	local key = b.i * 1000 + b.j
@@ -1325,7 +1393,7 @@ local function bays(b: Block): { Bay }
 				table.insert(spaces, slot(k))
 			end
 			local a, z = spaces[1] - Metro.BAY_SPACE / 2, spaces[#spaces] + Metro.BAY_SPACE / 2
-			local blocked = false
+			local blocked = inDrive(b.i, b.j, side, a, z)
 			for _, e in entries do
 				if e > a - 22 and e < z + 22 then
 					blocked = true
@@ -1339,6 +1407,22 @@ local function bays(b: Block): { Bay }
 				cars[n] = hash(seed * 4 + side, pair[n] + 340) < 0.72
 			end
 			table.insert(out, { side = side, a = a, b = z, spaces = spaces, cars = cars })
+		end
+	end
+	-- Now and then one two-space bay in a block is closed for roadworks.
+	if hash(seed, 777) < 0.3 then
+		local two: { Bay } = {}
+		for _, bay in out do
+			if #bay.spaces == 2 then
+				table.insert(two, bay)
+			end
+		end
+		if #two > 0 then
+			local bay = two[1 + math.floor(hash(seed, 778) * #two) % #two]
+			bay.works = true
+			for n in bay.cars do
+				bay.cars[n] = false
+			end
 		end
 	end
 	return out
@@ -1357,6 +1441,9 @@ function Metro.emptyBay(u: number, v: number): (number?, number?, number?)
 	end
 	local best, bu, bv, bt = math.huge, nil, nil, nil
 	for _, bay in bays(b) do
+		if bay.works then
+			continue -- (closed for roadworks)
+		end
 		for n, s in bay.spaces do
 			if bay.cars[n] then
 				continue
@@ -1590,7 +1677,8 @@ local function stations(): { { [string]: any } }
 end
 
 -- A block's sidewalk, street furniture and (for a park) its lawn, in the block's frame.
-local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
+-- season: Catalog.SEASON, for the seasonal dressing (shared/Seasonal); nil leaves it off.
+local function furniture(b: Block, winter: boolean, props: { Prop }?, season: string?): { Piece }
 	local out: { Piece } = {}
 	-- The game's own models (cars, trees, lamps, hydrants...), for client/CityProps, in the block's frame.
 	local function prop(name: string, u: number, v: number, y: number, turn: number, extra: { [string]: any }?)
@@ -1612,7 +1700,11 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 	-- lots' edge the block's own ground: cobbled between and in front of its buildings, a lawn in a
 	-- park.
 	local bayList = bays(b)
-	sidewalk(out, half, b.park, winter, b.district, bayList, b.inset)
+	local harbour = Metro.LANDMARKS[`{Metro.U_LINES[b.i]},{b.j}`] == "harbour"
+	sidewalk(out, half, b.park, winter, b.district, bayList, b.inset, if harbour then Harbour.BASIN else nil)
+	if harbour then
+		Harbour.build(out, prop, winter)
+	end
 	-- The bay (and its space's number) a furniture slot at s along side lies in, if any.
 	local function inBay(side: number, at: number): (Bay?, number?)
 		for _, bay in bayList do
@@ -1629,8 +1721,24 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 	-- Its part of town's lamps and banners (the game's own street lamp downtown and in the mixed
 	-- blocks, cast-iron lanterns in Old Town and on Market Street).
 	local look = StreetKit.LOOKS[b.district]
+	-- Its bins, benches and street clock (shared/DistrictKit; the mixed blocks keep the game's own
+	-- bin and the plain bench).
+	local kit = DistrictKit.KITS[b.district]
+	-- A bay closed for roadworks (shared/Roadworks): its barriers, trench, digger and workers.
+	for _, bay in bayList do
+		if bay.works then
+			local sd = bay.side
+			local along = (bay.a + bay.b) / 2
+			local r = (BRICKS + Metro.BAY_KERB + half - KERB) / 2
+			local wu = if sd <= 2 then along elseif sd == 3 then -r else r
+			local wv = if sd >= 3 then along elseif sd == 1 then -r else r
+			local turn = if sd == 1 then 0 elseif sd == 2 then math.pi elseif sd == 3 then HALF_PI else -HALF_PI
+			Roadworks.bay(out, wu, wv, turn, bay.b - bay.a, SINK, winter, seed + sd)
+		end
+	end
 	local leaf = if winter then "#e3eaee" else "#4f8a33"
 	local edge = half - SIDEWALK + 4
+	local cart, mapped = false, false
 	for side = 1, 4 do
 		local k = 0
 		local s = -edge + 14
@@ -1651,6 +1759,11 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 			end
 			-- Clear round the race's start and finish arches' posts (server/TrialGates).
 			if wide and (math.abs(b.u + u - RACE.from) < 11 or math.abs(b.u + u - RACE.to) < 11) then
+				s += 28
+				continue
+			end
+			-- Nothing across a driveway (Metro.DRIVES).
+			if inDrive(b.i, b.j, side, s - 4, s + 4) then
 				s += 28
 				continue
 			end
@@ -1675,6 +1788,10 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 						prop("prop:lamp", u, v, curb, toStreet)
 					end
 					StreetKit.lamp(out, look, u, v, SINK + curb, toStreet, winter, seed * 16 + side * 4 + k, k % 6 == 1)
+					if season == "winter" then
+						-- A Christmas wreath on the post (shared/Seasonal).
+						Seasonal.wreath(out, u, v, SINK + curb, toStreet, if look.kind == "model" then 0.55 else 0.375, 5.6)
+					end
 					if b.district == "market" and side == 2 and b.j == Metro.MARKET - 1 then
 						-- Festoons of bulbs across Market Street, to the lamp facing this one,
 						-- where both sides are on Market Street.
@@ -1698,11 +1815,23 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 					end
 				else
 					prop("prop:lamp", u, v, curb, toStreet)
+					if season == "winter" then
+						Seasonal.wreath(out, u, v, SINK + curb, toStreet, 0.55, 5.6)
+					end
 				end
 				if hash(seed * 4 + side, k + 20) < 0.45 then
 					local du, dv = if side >= 3 then 0 else 3.2, if side <= 2 then 0 else 3.2
-					prop("prop:bin", u + du, v + dv, curb, toStreet)
+					if kit then
+						-- (A twin bin reaches 1.7 along the kerb: a little further from the lamp.)
+						local off = if kit.bin == "steel" then 0.6 else 0
+						DistrictKit.bin(out, kit, u + du + (if du > 0 then off else 0), v + dv + (if dv > 0 then off else 0), SINK + curb, toStreet, winter)
+					else
+						prop("prop:bin", u + du, v + dv, curb, toStreet)
+					end
 				end
+			elseif kit and kit.clock and k == 2 and side == 1 + seed % 4 and not inBay(side, s) then
+				-- The part of town's street clock, once a block.
+				DistrictKit.clock(out, kit, u, v, SINK + curb, toStreet, winter)
 			elseif k == SHELTER_SLOT and shelterSide(b) == side then
 				-- A bus stop: the shelter, and no car parked in front of it.
 				StreetKit.shelter(out, u, v, SINK + curb, toStreet, streetOf(b, side), seed + side)
@@ -1731,8 +1860,23 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 				table.insert(out, { n = "TreeGrate", s = "Block", u = u, y = SINK + curb + 0.02, v = v, w = 5, h = 0.3, d = 5, c = if winter then "#8d9399" else "#3d4044", m = "DiamondPlate", lod = "near" })
 				prop(if hash(seed, k * 7 + side) < 0.25 then "pine@1" else "tree@1", u, v, curb, hash(seed + side, k) * math.pi * 2, { scale = 0.9 + 0.35 * hash(seed + k, side), reach = 700 })
 			elseif hash(seed * 4 + side, k + 70) < 0.5 then
-				local turn = if side <= 2 then 0 else HALF_PI
-				bench(out, u, v, curb, turn)
+				if kit then
+					DistrictKit.bench(out, kit, u, v, SINK + curb, toStreet, winter)
+				else
+					local turn = if side <= 2 then 0 else HALF_PI
+					bench(out, u, v, curb, turn)
+				end
+			elseif not wide and not cart and not b.park and hash(seed * 4 + side, k + 170) < 0.3 then
+				-- A street vendor's cart, its seller and now and then a customer (shared/Vendors), at
+				-- most one a block.
+				cart = true
+				Vendors.cart(out, Vendors.kindFor(b.district, seed + side * 3 + k), u, v, SINK + curb, toStreet, winter)
+			elseif hash(seed * 4 + side, k + 190) < 0.45 then
+				-- Everyday sidewalk clutter (shared/StreetClutter): hire bikes and scooters, a street
+				-- cabinet, a payphone, a map board.
+				local kind = StreetClutter.pick(b.district, hash(seed * 4 + side, k + 210), mapped)
+				mapped = mapped or kind == "mapboard"
+				StreetClutter.put(out, kind, u, v, SINK + curb, toStreet, winter, seed + side * 7 + k)
 			else
 				local r = hash(seed * 4 + side, k + 130)
 				prop(if r < 0.4 then "prop:hydrant" elseif r < 0.6 then "prop:bikes" elseif r < 0.8 then "prop:news" else "prop:planter", u, v, curb, toStreet)
@@ -1790,6 +1934,21 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?): { Piece }
 			end
 		end
 		StreetKit.fountain(out, 0, 0, SINK + curb + 0.4, 18, winter, true)
+		-- The season's dressing on the lawns either side of the fountain (shared/Seasonal):
+		-- snowmen in winter, tulip beds in spring, harvest displays in the fall, facing the fountain.
+		local lawn = SINK + curb + 0.4
+		for q, c in { { 32, 32 }, { -32, -32 }, { 32, -32 }, { -32, 32 } } do
+			local face = math.atan2(c[1], c[2])
+			if season == "winter" and q <= 2 then
+				Seasonal.snowman(out, c[1], c[2], lawn, face, seed + q)
+			elseif season == "spring" then
+				Seasonal.tulips(out, c[1], c[2], lawn, face + HALF_PI, 4, 10, seed + q)
+			elseif season == "fall" and q >= 3 then
+				Seasonal.harvest(out, c[1], c[2], lawn, face, seed + q)
+			end
+		end
+		-- An ice cream cart (hot cocoa in winter) on the path in from the south, between its lamps.
+		Vendors.cart(out, "icecream", 0, -52, SINK + curb + 0.5, -HALF_PI, winter)
 		-- Trees in a ring and scattered.
 		for k = 0, 13 do
 			local a = k / 14 * math.pi * 2
@@ -2074,11 +2233,18 @@ function Metro.spots(season: string?): { Spot }
 			-- (The raceway draws its own: client/Raceway.)
 			continue
 		end
-		add(b.u, b.v, furniture(b, winter, nil), 0)
+		add(b.u, b.v, furniture(b, winter, nil, season), 0)
 		for _, l in b.lots do
-			add(l.u, l.v, building(l, winter), l.h)
+			local rows: { Piece } = {}
+			add(l.u, l.v, building(l, winter, rows), l.h)
 			-- (Its solid street floor shows from anywhere: the towers stand on it.)
 			out[#out].far = true
+			-- A low street's shop buildings: their plain shapes from a good way off (client/Farmland
+			-- ROW_MID), so the street seen from a roof is the one walked down.
+			if #rows > 0 then
+				add(l.u, l.v, rows, l.h)
+				out[#out].rows = true
+			end
 		end
 	end
 	return out
@@ -2209,9 +2375,31 @@ function Metro.fixed(season: string?): { Piece }
 	local v0, v1 = Metro.V0 - Metro.EDGE, Metro.V1 + Metro.EDGE
 	local nu, nv = math.ceil((u1 - u0) / 2000), math.ceil((v1 - v0) / 2000)
 	local su, sv = (u1 - u0) / nu, (v1 - v0) / nv
+	-- (Open over the harbour's basin, shared/Harbour, which has its water and walls below.)
+	local H = Metro.harbourBasin()
 	for a = 0, nu - 1 do
 		for b = 0, nv - 1 do
-			put({ n = "Street", s = "Block", y = Metro.Y - 2, w = su, h = 4, d = sv, c = RoadLook.HEX, m = RoadLook.MATERIAL, road = true, solid = true }, u0 + (a + 0.5) * su, v0 + (b + 0.5) * sv)
+			local t0, t1, s0, s1 = u0 + a * su, u0 + (a + 1) * su, v0 + b * sv, v0 + (b + 1) * sv
+			local rects = { { t0, t1, s0, s1 } }
+			if H.u0 < t1 and H.u1 > t0 and H.v0 < s1 and H.v1 > s0 then
+				local h0, h1, k0, k1 = math.max(H.u0, t0), math.min(H.u1, t1), math.max(H.v0, s0), math.min(H.v1, s1)
+				rects = { { t0, h0, s0, s1 }, { h1, t1, s0, s1 }, { h0, h1, s0, k0 }, { h0, h1, k1, s1 } }
+			end
+			for _, r in rects do
+				if r[2] - r[1] > 0.01 and r[4] - r[3] > 0.01 then
+					put({ n = "Street", s = "Block", y = Metro.Y - 2, w = r[2] - r[1], h = 4, d = r[4] - r[3], c = RoadLook.HEX, m = RoadLook.MATERIAL, road = true, solid = true }, (r[1] + r[2]) / 2, (r[3] + r[4]) / 2)
+				end
+			end
+		end
+	end
+	-- The harbour's water, its bed and quay walls (in the city's ground's hole).
+	do
+		local hu, hv = Metro.harbourBlock()
+		for _, p in Harbour.fixed(winter) do
+			local pu, pv = hu + p.u, hv + p.v
+			p.u, p.v = nil, nil
+			p.y = Metro.Y - SINK + p.y
+			put(p, pu, pv)
 		end
 	end
 	-- The outer streets' far sidewalk (see RIM_SIDES), its bands side by side out from the kerb.
@@ -2399,6 +2587,20 @@ function Metro.inside(x: number, z: number, margin: number?): boolean
 		return true
 	end
 	return math.abs(u) <= Metro.HIGHWAY_HALF + m and v >= Metro.HIGHWAY_FROM - m and v < Metro.V0
+end
+
+-- Every block, for the Warp menu's map picture (tools/worldmap): { i, j, u, v, park, arena,
+-- district, lots = { { u, v, w (along u), d (along v), h, hex } } }.
+function Metro.mapBlocks(): { { [string]: any } }
+	local out = {}
+	for _, b in blocks() do
+		local lots = {}
+		for _, l in b.lots do
+			table.insert(lots, { u = l.u, v = l.v, w = l.w, d = l.d, h = l.h, hex = l.hex })
+		end
+		table.insert(out, { i = b.i, j = b.j, u = b.u, v = b.v, park = b.park, arena = b.arena, district = b.district, lots = lots })
+	end
+	return out
 end
 
 -- The park blocks (the square among them), for the people walking the city (shared/CityStreets):

@@ -5,9 +5,11 @@
 -- clock, so every player hears the same moment of the same track: night n plays trackOf(n), and
 -- the track has been looping since the night began.
 --
--- It's louder the nearer the camera is to the club, and the town's music gives way to it as it
--- does (Music.duck). It follows the Town sounds switch and slider, is quiet during races and
--- arcade games, and stops under Rave Mode (Rave has the music then).
+-- Where it plays (Kegan, 2026-12-18, shared/ClubHear): in the town view over a town with a club,
+-- and on foot or driving anywhere inside the limits of a town (yours or another player's) that has
+-- one; soft, a little louder by the club's door, fading out as you leave the town. It takes the
+-- town music's place (Music.duck). It follows the Town sounds switch and slider, is quiet during
+-- races and arcade games and underground, and stops under Rave Mode (Rave has the music then).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -21,7 +23,7 @@ local ClubSet = require(Shared:WaitForChild("ClubSet")) :: any
 local RaveTime = require(Shared:WaitForChild("RaveTime")) :: any
 local Mixer = require(script.Parent.Mixer)
 local Music = require(script.Parent.Music)
-local Town = require(script.Parent.Parent.Town)
+local ClubHear = require(Shared:WaitForChild("ClubHear")) :: any
 
 local Club = {}
 
@@ -41,31 +43,62 @@ function Club.trackOf(night: number): number
 	return ClubSet.trackOf(night, #TRACKS)
 end
 
--- How near the club sounds, 0..1: 1 with the camera close by, nothing from the far side of town.
-local function near(): number
-	if not clock.isNight() then
-		return 0
+-- The towns with a club (shared/ClubHear.Town), by their Workspace.Towns folder, looked over
+-- once a second: every town's buildings are drawn by the server (TownView), so a visited town's
+-- club counts as your own does.
+local towns: { any } = {}
+local byFolder: { [Instance]: any } = {}
+local function scanTowns()
+	towns, byFolder = {}, {}
+	local folder = workspace:FindFirstChild("Towns")
+	if not folder then
+		return
 	end
-	local s = store.useGame.getState()
-	local club = nil
-	for _, b in s.buildings or {} do
-		if b.def == "club" then
-			club = b
-			break
+	for _, f in folder:GetChildren() do
+		local origin = f:GetAttribute("Origin")
+		local tile = f:GetAttribute("TileSize")
+		local grid = f:GetAttribute("Grid")
+		local buildings = f:FindFirstChild("Buildings")
+		if typeof(origin) ~= "Vector3" or type(tile) ~= "number" or type(grid) ~= "number" or not buildings then
+			continue
+		end
+		local clubs = {}
+		for _, m in buildings:GetChildren() do
+			if m:GetAttribute("Def") == "club" then
+				local hit = m:FindFirstChild("Hit")
+				local at = if hit and hit:IsA("BasePart") then hit.Position elseif m:IsA("Model") then m:GetPivot().Position else origin
+				table.insert(clubs, { x = at.X, z = at.Z })
+			end
+		end
+		local t = { x = origin.X, z = origin.Z, half = grid * tile / 2, tile = tile, clubs = clubs }
+		byFolder[f] = t
+		if #clubs > 0 then
+			table.insert(towns, t)
 		end
 	end
-	if not club then
-		return 0
+end
+
+-- The town camera (client/TownCamera), found once it's loaded (it needs Sounds/Mixer first).
+local TownCamera: any = nil
+local Town: any = nil
+
+-- The club track's volume and how much it takes the town music's place, where you are.
+local function level(): (number, number)
+	if not clock.isNight() then
+		return 0, 0
 	end
-	local at = Town.tileToWorld(club.x, club.z)
-	local folder = Town.folder()
 	local cam = workspace.CurrentCamera
-	if not at or not folder or not cam then
-		return 0
+	if not cam then
+		return 0, 0
 	end
-	local tile = (folder:GetAttribute("TileSize") :: number?) or 8
-	local d = (cam.CFrame.Position - at).Magnitude / tile
-	return math.clamp(1 - (d - 6) / 24, 0, 1)
+	local p = cam.Focus.Position
+	local view = nil
+	if TownCamera and not TownCamera.isWalking() then
+		-- The bird's-eye town view: over the town it's looking at (a visited one, or your own).
+		local f = TownCamera.focus() or (Town and Town.folder())
+		view = f and byFolder[f]
+	end
+	return ClubHear.level(towns, p.X, p.Z, view)
 end
 
 -- How far the recording you hear is ahead of the wall clock (s), smoothed (as Sounds/Rave's), so
@@ -109,15 +142,35 @@ function Club.start()
 	if #TRACKS == 0 then
 		return
 	end
+	task.spawn(function()
+		local ok, cam = pcall(require, script.Parent.Parent:WaitForChild("TownCamera") :: any)
+		if ok then
+			TownCamera = cam
+		end
+		local ok2, town = pcall(require, script.Parent.Parent:WaitForChild("Town") :: any)
+		if ok2 then
+			Town = town
+		end
+	end)
 	local acc = 0
+	local scanAcc = math.huge
 	local n = 0
+	local sinceSeek = math.huge
 	RunService.Heartbeat:Connect(function(dt)
-		-- How near only changes as the camera moves; once every few frames is plenty.
+		sinceSeek += dt
+		scanAcc += dt
+		if scanAcc >= 1 then
+			scanAcc = 0
+			scanTowns()
+		end
+		-- Where you are only changes as the camera moves; once every few frames is plenty.
 		acc += dt
 		if acc >= 0.1 then
 			acc = 0
-			n = if rave or Mixer.held() or Mixer.muted() or not Mixer.settings().town.on then 0 else near() * (1 - Mixer.under())
-			Music.duck(n)
+			local gate = if rave or Mixer.held() or Mixer.muted() or not Mixer.settings().town.on then 0 else 1 - Mixer.under()
+			local volume, presence = level()
+			n = volume * gate
+			Music.duck(presence * gate)
 		end
 		-- Ease the lights' clock onto the sound (a quarter second), jump if it's well out.
 		if heardWant then
@@ -152,18 +205,24 @@ function Club.start()
 				return
 			end
 			Mixer.region(sound, track.start, track.length, true)
+			-- Start it where everyone is in tonight's track, rather than seeking once it plays.
+			sound.TimePosition = track.start + ((wall - night * clock.DAY_MS) / 1000) % track.length
 			sound:Play()
+			sinceSeek = 0
 		end
 		local s = sound :: Sound
 		-- Where everyone is in tonight's track: looping since the night began.
 		local want = track.start + ((wall - night * clock.DAY_MS) / 1000) % track.length
-		if s.IsLoaded and math.abs(s.TimePosition - want) > 0.25 and math.abs(s.TimePosition - want) < track.length - 0.25 then
+		local off = RaveTime.drift(s.TimePosition, want, track.length)
+		if s.IsLoaded and ClubHear.needsSeek(off, sinceSeek) then
+			-- Well out (still loading when it started, or a real hitch): back onto the clock, once.
 			s.TimePosition = want
-		elseif s.IsLoaded and s.IsPlaying then
-			heardWant = RaveTime.drift(s.TimePosition, want, track.length)
+			sinceSeek = 0
+		elseif s.IsLoaded and s.IsPlaying and sinceSeek > 0.5 then
+			heardWant = off
 			audible = n > 0.05
 		end
-		Mixer.ease(s, n, 0.5, dt)
+		Mixer.ease(s, n * ClubHear.GAIN, 0.5, dt)
 	end)
 end
 

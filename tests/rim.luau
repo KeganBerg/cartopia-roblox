@@ -172,10 +172,12 @@ return function(test)
 					near += 1
 				end
 				assert(math.abs(p.u) < W / 2 + 2, `{c.kind} {p.n} off its pad at u {p.u}`)
-				assert(p.v > -D / 2 and p.v < B + 10, `{c.kind} {p.n} off its pad at v {p.v}`)
-				-- Nothing stands in the rock, but the mine's mouth set into it.
+				-- (The quarry's benches are cut back into the cliff: Landscape.quarryCut.)
+				local cut = p.n == "MouthRock" or p.n == "BenchStone"
+				assert(p.v > -D / 2 and p.v < B + (if cut then 40 else 10), `{c.kind} {p.n} off its pad at v {p.v}`)
+				-- Nothing stands in the rock, but the mine's mouth and the quarry's cut set into it.
 				local x, z = at(p.u, p.v)
-				if not string.find(p.n, "^Mine") and p.n ~= "Lintel" and p.n ~= "Board" then -- (MineDark, MinePost, MineRock, MineSign)
+				if not cut and not string.find(p.n, "^Mine") and p.n ~= "Lintel" and p.n ~= "Board" then -- (MineDark, MinePost, MineSign)
 					local r = math.max(p.w, p.d) / 2
 					assert(not Landscape.inRock(x, z, -r), `{c.kind} {p.n} in the cliff at {p.u},{p.v}`)
 				end

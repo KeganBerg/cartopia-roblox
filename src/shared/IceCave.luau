@@ -95,6 +95,7 @@ IceCave.TUNNELS = TUNNELS
 local TUNNEL_W = 22 -- floor width
 local TUNNEL_H = 20 -- to the roof
 local LEAN_SIGN = -1 -- a tunnel wall's pitch that leans its top in over the floor
+local TUNNEL_FLOOR = -0.3 -- a tunnel floor's top (the rooms' floors are at 0)
 
 -- Where you arrive inside (by the Hall's way out, looking in), and where you come back out (in
 -- front of the falls, looking at the road).
@@ -118,6 +119,8 @@ IceCave.COLOURS = COLOURS
 IceCave.IDS = { "c", "v", "p", "g" }
 -- The order the stars on the ice wall show, left to right (the puzzle's answer).
 IceCave.ORDER = { "c", "p", "v", "g" }
+local LAKE_R = math.min(ROOMS.lake.rx, ROOMS.lake.rz) * 0.72 -- the Frozen Lake's ice (round, in the lake room)
+IceCave.LAKE_R = LAKE_R
 local CHASM_Y = -34 -- the Gallery's chasm bottom: a black void too (under the cave's floor)
 local CHASM_W = 18 -- its width (across z), along the Gallery's x through its middle
 local LEDGE_Y = 14 -- the Frozen Falls' ledge (low enough that the leaning walls clear your head)
@@ -151,9 +154,10 @@ do
 	}
 	local l = ROOMS.lake
 	IceCave.PEDESTALS = {
-		c = at(l.x, 0, l.z + l.rz - 14),
+		-- (On the shore, round the ice: LAKE_R.)
+		c = at(l.x, 0, l.z + LAKE_R + 7),
 		v = at(l.x + l.rx - 16, 0, l.z),
-		p = at(l.x, 0, l.z - l.rz + 16),
+		p = at(l.x, 0, l.z - LAKE_R - 7),
 		g = at(l.x - l.rx + 16, 0, l.z),
 	}
 	local v = ROOMS.vault
@@ -586,7 +590,9 @@ local function room(list: { Piece }, name: string, seed: number, floorColour: st
 		local width = per / n * 1.45
 		local colour = if hash(seed, k, 2) < 0.3 then ICE_WALL[1 + k % #ICE_WALL] else ROCK[1 + math.floor(hash(seed, k, 3) * #ROCK)]
 		local mat = if hash(seed, k, 2) < 0.3 then "Glacier" else "Slate"
-		if not hole then
+		-- (The Abyss's finish: its ice tunnel's rock face stands there instead: the Abyss below.)
+		local door = r.pit and angleOff(a, 0) < 0.12
+		if not hole and not door then
 			local h1 = r.h * (0.5 + 0.12 * hash(seed, k, 4))
 			local lean = -(0.12 + 0.12 * hash(seed, k, 5))
 			local x, y, z = W(ex + nx * 3, h1 / 2 - 2, ez + nz * 3)
@@ -623,6 +629,8 @@ local function room(list: { Piece }, name: string, seed: number, floorColour: st
 	end
 	-- Icicles from the roof.
 	local count = math.floor(r.rx * r.rz / 70)
+	-- (Over a pit they're extra detail: the Abyss has its own long ones.)
+	FINE = r.pit == true
 	for k = 1, count do
 		local u, v = (hash(seed, k, 20) - 0.5) * 1.6, (hash(seed, k, 21) - 0.5) * 1.6
 		if u * u + v * v > 0.8 then
@@ -631,6 +639,7 @@ local function room(list: { Piece }, name: string, seed: number, floorColour: st
 		local x, y, z = W(r.x + u * r.rx, r.h - 2 - (u * u + v * v) * r.h * 0.35, r.z + v * r.rz)
 		spike(list, x, y, z, 4 + 9 * hash(seed, k, 22), 1 + 1.4 * hash(seed, k, 23), hash(seed, k, 24) * math.pi, if k % 3 == 0 then "#e6f7ff" else "#bfe8ff", "Glass")
 	end
+	FINE = false
 	-- Crystal clusters round the edge (not round a pit: they'd hang over it).
 	local clusters = if r.pit then 0 else math.floor(per / 45)
 	for k = 1, clusters do
@@ -675,7 +684,9 @@ local function tunnel(list: { Piece }, a: string, b: string, seed: number)
 	local ux, uz = dx / len, dz / len
 	local yaw = math.atan2(ux, uz) -- its back (+Z) along the tunnel
 	local mx, mz = (ax + bx) / 2, (az + bz) / 2
-	local x, y, z = W(mx, -1.06, mz)
+	-- (A third of a stud under the rooms' floors where the two overlap: level with them, the snow and
+	-- the ice flickered through each other.)
+	local x, y, z = W(mx, TUNNEL_FLOOR - 1, mz)
 	put(list, nil, "Floor", "Block", x, y, z, rotY(yaw), TUNNEL_W + 8, 2, len + 4, FLOOR_ICE, "Ice", { solid = true })
 	local n = math.max(2, math.ceil(len / 10))
 	for k = 0, n - 1 do
@@ -709,8 +720,9 @@ local function tunnel(list: { Piece }, a: string, b: string, seed: number)
 		end
 	end
 	-- A glow strip of ice in the floor's middle, lighting the way.
-	local gx, gy, gz = W(mx, 0.05, mz)
-	put(list, nil, "Glow", "Block", gx, gy, gz, rotY(yaw), 0.8, 0.2, len - 6, "#7fdcff", "Neon", { t = 0.7 })
+	-- (Inlaid in the tunnel's floor: under the rooms' floors at its ends, so it shows only in the tunnel.)
+	local gx, gy, gz = W(mx, TUNNEL_FLOOR + 0.12, mz)
+	put(list, nil, "Glow", "Block", gx, gy, gz, rotY(yaw), 0.8, 0.08, len - 6, "#7fdcff", "Neon", { t = 0.7 })
 end
 
 -- A frozen waterfall: columns of ice falling from (x, top, z) along the way yaw faces, width wide.
@@ -749,6 +761,9 @@ local function buildCave(): { Piece }
 	room(list, "echo", 41, FLOOR_SNOW, "Snow")
 	room(list, "lake", 53, FLOOR_SNOW, "Snow")
 	room(list, "vault", 67, "#cfe9f7", "Ice")
+	-- (The Abyss needs its walls and roof too: without them, from the run you saw out past the cave
+	-- into the void. Its pit walls below are drawn with the run.)
+	room(list, "void", 71, FLOOR_SNOW, "Snow")
 	for i, t in TUNNELS do
 		tunnel(list, t[1], t[2], 100 + i)
 	end
@@ -761,6 +776,11 @@ local function buildCave(): { Piece }
 		put(list, nil, "WayOut", "Block", x, y + 10, z, ID, TUNNEL_W, 20, 2, "#dff6ff", "Neon", { t = 0.35, light = { colour = "#bfefff", range = 30, brightness = 2 } })
 		frozenFalls(list, x, y + 21, z - 2, 0, TUNNEL_W + 2, y, 3)
 		put(list, nil, "Lintel", "Block", x, y + 27, z + 1, ypr(0, -0.15, 0), TUNNEL_W + 16, 14, 8, "#45637f", "Slate", { solid = true })
+		-- Rock either side of it, closing the slits between the falls and the walls (you could see
+		-- out past the cave through them).
+		for _, side in { -1, 1 } do
+			put(list, nil, "Jamb", "Block", x + side * 19, y + 19, z - 1, ypr(0, 0, side * 0.04), 16, 42, 8, ROCK[2], "Slate", { solid = true })
+		end
 		-- Explorer's notes: a crate, a lantern, a journal on a stand.
 		local cx, cy, cz = W(h.x + 18, 0, h.z + 12)
 		put(list, nil, "Crate", "Block", cx, cy + 1.5, cz, rotY(0.3), 4, 3, 3, "#8a5a33", "WoodPlanks", { solid = true })
@@ -769,7 +789,7 @@ local function buildCave(): { Piece }
 		-- (A wooden board leaning back on its stand, its face turned to where you arrive.)
 		local jyaw = math.atan2(13, -6)
 		put(list, nil, "Journal", "Block", cx - 5, cy + 4.7, cz - 2, mul(rotY(jyaw), rotX(0.45)), 3.8, 2.7, 0.3, "#9a6a3c", "WoodPlanks", { text = "Four crystals sleep in these caves. Light them as the stars say.", textFace = "Front", tc = "#2a1708" })
-		put(list, nil, "Frame", "Block", cx - 5, cy + 4.7, cz - 2, mul(rotY(jyaw), rotX(0.45)), 4.2, 3.1, 0.2, "#5a3a1e", "Wood")
+		put(list, nil, "Frame", "Block", cx - 5, cy + 4.7, cz - 2, mul(rotY(jyaw), rotX(0.45)), 4.2, 3.1, 0.1, "#5a3a1e", "Wood")
 		-- The alcove's curtain of icicles (from floor to roof, gaps between to slip through).
 		-- (A row across the way to the alcove, 11 in from the wall.)
 		local ca, sa = math.cos(ALCOVE_A), math.sin(ALCOVE_A)
@@ -795,13 +815,16 @@ local function buildCave(): { Piece }
 		local x, y, z = W(g.x, CHASM_Y - 1, g.z - 2)
 		put(list, nil, "Void", "Block", x, y, z, ID, g.rx * 2 + 8, 2, cw + 4, "#000000", "SmoothPlastic", { solid = true })
 		for _, side in { -1, 1 } do
-			local wx, wy, wz = W(g.x, -4, g.z - 2 + side * (cw / 2 + 2))
-			put(list, nil, "ChasmWall", "Block", wx, wy, wz, ypr(0, side * 0.08, 0), g.rx * 2 + 8, 8, 4, "#4a6d8e", "Slate", { solid = true })
+			-- (Its rock lip stands a little proud of the floor's edge and under its top: level with the
+			-- floor, tilted, the two flickered through each other along the chasm.)
+			local wx, wy, wz = W(g.x, -4.3, g.z - 2 + side * (cw / 2 + 1.7))
+			put(list, nil, "ChasmWall", "Block", wx, wy, wz, ID, g.rx * 2 + 8, 8, 4, "#4a6d8e", "Slate", { solid = true })
 			local dx, dy, dz = W(g.x, (CHASM_Y - 8) / 2, g.z - 2 + side * (cw / 2 + 2.2))
 			put(list, nil, "ChasmWall", "Block", dx, dy, dz, ID, g.rx * 2 + 8, -CHASM_Y - 6, 4, "#04070b", "SmoothPlastic", { solid = true })
 			-- Its ends, under where the room's walls stand.
-			local ex, ey, ez = W(g.x + side * (g.rx + 2), CHASM_Y / 2 - 1, g.z - 2)
-			put(list, nil, "ChasmEnd", "Block", ex, ey, ez, ID, 4, -CHASM_Y + 2, cw + 8, "#04070b", "SmoothPlastic", { solid = true })
+			-- (Its top under the floor's, not level with it.)
+			local ex, ey, ez = W(g.x + side * (g.rx + 2), (CHASM_Y - 2 - 0.5) / 2, g.z - 2)
+			put(list, nil, "ChasmEnd", "Block", ex, ey, ez, ID, 4.4, -CHASM_Y + 1.5, cw + 9, "#04070b", "SmoothPlastic", { solid = true })
 		end
 		-- Crystal clusters growing out of its walls, glowing in the dark far below the bridge.
 		for k = 1, 6 do
@@ -812,7 +835,8 @@ local function buildCave(): { Piece }
 		-- The room's floor disc covers the trench: lay two half floors instead (the disc above is
 		-- replaced by these: see the "gallery" floor fix below).
 		-- The ice bridge.
-		local bx, by, bz = W(g.x + 4, -0.6, g.z - 2)
+		-- (Its ends lie on the floor, a little proud of it so the two don't flicker.)
+		local bx, by, bz = W(g.x + 4, -0.45, g.z - 2)
 		put(list, nil, "Bridge", "Block", bx, by, bz, ID, 9, 1.2, cw + 8, "#cdeeff", "Ice", { solid = true, t = 0.15 })
 		for _, side in { -1, 1 } do
 			for k = 0, 4 do
@@ -849,13 +873,17 @@ local function buildCave(): { Piece }
 		put(list, nil, "Ledge", "Block", lx, ly, lz, ID, 38, 2, 8, "#cfe9f7", "Ice", { solid = true })
 		put(list, nil, "LedgeRock", "Block", lx, ly - LEDGE_Y / 2, lz - 1, ID, 38, LEDGE_Y - 2, 7, "#45637f", "Slate", { solid = true })
 		local steps = 12
+		-- (Each tread exactly a step deep and its rock a little narrower and right under it: treads
+		-- that overlapped their neighbours, and rock flush with their sides, flickered.)
+		-- (The top step, level with the ledge, stops where the ledge starts rather than lying in it.)
 		for k = 0, steps - 1 do
-			local sx, sy, sz = W(f.x - 20, (k + 1) * LEDGE_Y / steps - 0.7, backZ + 33 - k * 2.4)
-			put(list, nil, "Stair", "Block", sx, sy, sz, ID, 8, 1.4, 3, if k % 2 == 0 then "#d9f1fd" else "#c4e6f8", "Ice", { solid = true })
-			put(list, nil, "StairRock", "Block", sx, (OY + sy) / 2 - 0.5, sz, ID, 8, sy - OY, 3, "#4f6f8f", "Slate", { solid = true })
+			local tw = if k == steps - 1 then 6 else 8
+			local sx, sy, sz = W(f.x - 24 + tw / 2, (k + 1) * LEDGE_Y / steps - 0.7, backZ + 33 - k * 2.4)
+			put(list, nil, "Stair", "Block", sx, sy, sz, ID, tw, 1.4, 2.4, if k % 2 == 0 then "#d9f1fd" else "#c4e6f8", "Ice", { solid = true })
+			put(list, nil, "StairRock", "Block", sx, (OY - 1 + sy - 0.7) / 2, sz, ID, tw - 0.3, sy - 0.7 - (OY - 1), 2.4, "#4f6f8f", "Slate", { solid = true })
 			-- Snow banked at the back of each tread, frost down its front edge.
-			put(list, nil, "StepSnow", "Block", sx, sy + 0.72, sz - 1.1, ypr(0, 0.25, 0), 7.6, 0.25, 0.9, "#f4f9ff", "Snow")
-			put(list, nil, "StepFrost", "Block", sx, sy + 0.2, sz + 1.52, ID, 7.8, 0.9, 0.06, "#eaf7ff", "Glacier", { t = 0.35 })
+			put(list, nil, "StepSnow", "Block", sx, sy + 0.72, sz - 0.8, ypr(0, 0.25, 0), tw - 0.4, 0.25, 0.8, "#f4f9ff", "Snow")
+			put(list, nil, "StepFrost", "Block", sx, sy + 0.2, sz + 1.3, ID, tw - 0.2, 0.9, 0.06, "#eaf7ff", "Glacier", { t = 0.35 })
 		end
 		-- The expedition's rope handrail up the open side: posts every third step, rope between.
 		local tops = {}
@@ -881,21 +909,26 @@ local function buildCave(): { Piece }
 	do
 		local e = ROOMS.echo
 		local top = SLIDE_TOP
-		local bx, _, bz = W(e.x - 12, 0, e.z - 4)
-		-- (Twelve low steps: about a stud each, so you walk up them.)
+		-- (The last step ends where the ledge begins, not under it.)
+		local bx, _, bz = W(e.x - 12.4, 0, e.z - 4)
+		-- (Twelve low steps: about a stud each, so you walk up them. Each tread exactly a step deep
+		-- and its rock a little narrower and right under it: treads that overlapped their neighbours,
+		-- and rock flush with their sides, flickered pink and blue down the stairs' side.)
 		for k = 0, 11 do
 			local sy = OY + (k + 1) * top / 12 - 0.7
-			put(list, nil, "Stair", "Block", bx + k * 1.6, sy, bz, ID, 2.2, 1.4, 9, if k % 2 == 0 then "#d9f1fd" else "#c4e6f8", "Ice", { solid = true })
-			put(list, nil, "StairRock", "Block", bx + k * 1.6, (OY + sy) / 2 - 0.5, bz, ID, 2.2, sy - OY, 9, "#4f6f8f", "Slate", { solid = true })
+			put(list, nil, "Stair", "Block", bx + k * 1.6, sy, bz, ID, 1.6, 1.4, 9, if k % 2 == 0 then "#d9f1fd" else "#c4e6f8", "Ice", { solid = true })
+			put(list, nil, "StairRock", "Block", bx + k * 1.6, (OY - 1 + sy - 0.7) / 2, bz, ID, 1.6, sy - 0.7 - (OY - 1), 8.7, "#4f6f8f", "Slate", { solid = true })
 		end
 		local px, py, pz = W(e.x + 10, top - 1, e.z - 4)
 		put(list, nil, "Top", "Block", px, py, pz, ID, 8, 2, 10, "#cfe9f7", "Ice", { solid = true })
-		put(list, nil, "TopRock", "Block", px, (OY + py) / 2 - 1, pz, ID, 8, py - OY, 10, "#45637f", "Slate", { solid = true })
+		put(list, nil, "TopRock", "Block", px, (OY - 1 + py - 1) / 2, pz, ID, 7.7, py - 1 - (OY - 1), 9.7, "#45637f", "Slate", { solid = true })
 		-- The slide: a tilted ice chute from the top down to the nook's floor, with low sides.
 		local run = 14
 		local ang = math.atan2(top, run)
 		local cx, cy, cz = W(e.x + 10, top / 2 - 0.5, e.z - 4 + 5 + run / 2)
-		local tilt = ypr(0, -ang, 0)
+		-- (Pitched so it falls away from the ledge: high at the ledge's edge, down at the nook. It was
+		-- pitched the other way, rising from the ledge's foot into the air, a walkway into a wall.)
+		local tilt = ypr(0, ang, 0)
 		put(list, nil, "Slide", "Block", cx, cy, cz, tilt, 7, 1, math.sqrt(run * run + top * top) + 1, "#bfe8fb", "Ice", { solid = true, t = 0.1 })
 		local len = math.sqrt(run * run + top * top) + 1
 		for _, side in { -1, 1 } do
@@ -905,14 +938,14 @@ local function buildCave(): { Piece }
 			put(list, nil, "SlideRail", "Cylinder", cx + rx, cy + ry, cz + rz, mul(tilt, rotY(math.pi / 2)), len, 0.9, 0.9, "#f2fbff", "Glacier", { t = 0.15 })
 		end
 		-- A glowing streak of clear ice down its middle, and a snow bank where you land.
-		local gx, gy, gz = apply(tilt, 0, 0.52, 0)
+		local gx, gy, gz = apply(tilt, 0, 0.6, 0)
 		put(list, nil, "SlideGlow", "Block", cx + gx, cy + gy, cz + gz, tilt, 1.6, 0.06, len - 1.5, "#8fe9ff", "Neon", { t = 0.55 })
 		local lx, _, lz = W(e.x + 10, 0, e.z - 4 + 5 + run + 3)
 		put(list, nil, "LandingSnow", "Ball", lx, OY + 0.1, lz, ID, 9, 1.4, 5, "#f4f9ff", "Snow")
 		-- The ledge at the top: a snow cap, icicles under its lip, and a wooden arrow from the
 		-- expedition pointing down the chute.
 		local tx, ty, tz = W(e.x + 10, top, e.z - 4)
-		put(list, nil, "TopSnow", "Block", tx, ty + 0.03, tz - 1, ID, 7.4, 0.08, 7, "#f4f9ff", "Snow")
+		put(list, nil, "TopSnow", "Block", tx, ty + 0.07, tz - 1, ID, 7.4, 0.08, 7, "#f4f9ff", "Snow")
 		for k = 0, 5 do
 			spike(list, tx - 3.6 + k * 1.45, ty - 2.1, tz - 5.2, 1.2 + 1.6 * hash(k, 171), 0.55, 0, "#d4f1ff", "Glass")
 		end
@@ -926,10 +959,17 @@ local function buildCave(): { Piece }
 	do
 		local l = ROOMS.lake
 		local lx, _, lz = W(l.x, -0.4, l.z)
-		local lr = math.min(l.rx, l.rz) * 0.8
+		local lr = LAKE_R
 		put(list, nil, "LakeBed", "Cylinder", lx, OY + 0.1, lz, rotZ(math.pi / 2), 0.2, lr * 2 + 2, lr * 2 + 2, "#0f3552", "Slate")
 		put(list, nil, "LakeIce", "Cylinder", lx, OY + 0.9, lz, rotZ(math.pi / 2), 0.6, lr * 2, lr * 2, "#8fd8f6", "Ice", { t = 0.4, solid = true })
-		put(list, nil, "LakeRim", "Cylinder", lx, OY + 0.45, lz, rotZ(math.pi / 2), 0.9, lr * 2 + 5, lr * 2 + 5, "#e9f5fc", "Snow", { solid = true })
+		-- The snowy shore round it: a ring of low banks (it was a whole snow disc, which hid the dark
+		-- water, the frozen fish and the bubbles under the ice).
+		local banks = 28
+		for k = 0, banks - 1 do
+			local a = k / banks * 2 * math.pi
+			local rr = lr + 1
+			put(list, nil, "LakeRim", "Ball", lx + math.cos(a) * rr, OY + 0.4, lz + math.sin(a) * rr, rotY(math.atan2(-math.cos(a), -math.sin(a))), 2 * math.pi * rr / banks * 1.35, 1.6, 3.6, "#e9f5fc", "Snow", { solid = true })
+		end
 		local fishColours = { "#ff8a3d", "#ffd24a", "#ff5a7a", "#7cf5b0" }
 		for k = 1, 10 do
 			local a, d = hash(k, 5) * 6.28, (0.2 + 0.7 * hash(k, 6)) * lr * 1.1
@@ -943,7 +983,7 @@ local function buildCave(): { Piece }
 		for k = 1, 9 do
 			local a = hash(k, 8) * 6.28
 			local d = hash(k, 9) * lr * 0.9
-			local cx, cy, cz = lx + math.cos(a) * d, OY + 1.22, lz + math.sin(a) * d
+			local cx, cy, cz = lx + math.cos(a) * d, OY + 1.26, lz + math.sin(a) * d
 			put(list, nil, "Crack", "Block", cx, cy, cz, rotY(hash(k, 10) * 6.28), 0.25, 0.05, 10 + 14 * hash(k, 11), "#ffffff", "Neon", { t = 0.4 })
 		end
 		-- The aurora: three soft bands of light waving across the roof.
@@ -974,8 +1014,8 @@ local function buildCave(): { Piece }
 			put(list, nil, "Column", "Cylinder", p.x, p.y + 4.1, p.z, rotZ(math.pi / 2), 5, 5, 5, "#8ea6bd", "Marble", { solid = true })
 			put(list, nil, "Bowl", "Cylinder", p.x, p.y + 7.2, p.z, rotZ(math.pi / 2), 1.2, 7, 7, "#5c7189", "Slate", { solid = true })
 			-- Its colour, in the ring round its foot (dim until lit) and a gem in its face.
-			put(list, nil, "Rune", "Cylinder", p.x, p.y + 1.7, p.z, rotZ(math.pi / 2), 0.25, 10.2, 10.2, col.c, "Glass", { t = 0.3, tag = `dark:{id}` })
-			put(list, nil, "Rune", "Cylinder", p.x, p.y + 1.7, p.z, rotZ(math.pi / 2), 0.25, 10.2, 10.2, col.glow, "Neon", { tag = `lit:{id}` })
+			put(list, nil, "Rune", "Cylinder", p.x, p.y + 1.8, p.z, rotZ(math.pi / 2), 0.25, 10.2, 10.2, col.c, "Glass", { t = 0.3, tag = `dark:{id}` })
+			put(list, nil, "Rune", "Cylinder", p.x, p.y + 1.8, p.z, rotZ(math.pi / 2), 0.25, 10.2, 10.2, col.glow, "Neon", { tag = `lit:{id}` })
 			-- (The gem faces the lake's middle.)
 			local yaw = math.atan2(ROOMS.lake.x + OX - p.x, ROOMS.lake.z + OZ - p.z)
 			local fr = frame(p.x, p.y + 4.4, p.z, rotY(yaw))
@@ -1012,7 +1052,7 @@ local function buildCave(): { Piece }
 			local u = (hash(k, 13) - 0.5) * TUNNEL_W
 			local vv = -2 - hash(k, 14) * 12
 			local s = 1 + 2.6 * hash(k, 15)
-			put(list, fr, "Shard", "Block", u, s * 0.3, vv, ypr(hash(k, 16) * 6.28, (hash(k, 17) - 0.5) * 1.2, (hash(k, 18) - 0.5) * 1.2), s, s * 0.6, s * 0.8, "#cdefff", "Glacier", { t = 0.2, tag = "shard" })
+			put(list, fr, "Shard", "Block", u, s * 0.3 + TUNNEL_FLOOR, vv, ypr(hash(k, 16) * 6.28, (hash(k, 17) - 0.5) * 1.2, (hash(k, 18) - 0.5) * 1.2), s, s * 0.6, s * 0.8, "#cdefff", "Glacier", { t = 0.2, tag = "shard" })
 		end
 	end
 
@@ -1028,9 +1068,9 @@ local function buildCave(): { Piece }
 		local fr = frame(c.x, c.y, c.z, rotY(math.pi + 0.5))
 		put(list, fr, "Chest", "Block", 0, 2, 0, ID, 7, 4, 4.5, "#7a4a24", "WoodPlanks", { solid = true })
 		for _, u in { -3.2, 0, 3.2 } do
-			put(list, fr, "Band", "Block", u, 2, 0, ID, 0.5, 4.1, 4.6, "#ffc93c", "Metal")
+			put(list, fr, "Band", "Block", u, 2, 0, ID, 0.5, 4.2, 4.75, "#ffc93c", "Metal")
 		end
-		put(list, fr, "Lid", "Cylinder", 0, 4, 0, ID, 7, 4.5, 4.5, "#7a4a24", "WoodPlanks")
+		put(list, fr, "Lid", "Cylinder", 0, 4, 0, ID, 6.9, 4.5, 4.5, "#7a4a24", "WoodPlanks")
 		put(list, fr, "Lock", "Block", 0, 3.4, -2.35, ID, 1, 1.4, 0.3, "#ffd34d", "Metal")
 		for k = 1, 14 do
 			local cx, cz = (hash(k, 21) - 0.5) * 16, -4 - hash(k, 22) * 6
@@ -1134,7 +1174,7 @@ local function buildCave(): { Piece }
 				under(f, top, h.w, h.d, i * 7, 5, tag)
 				if h.kind == "crumble" then
 					for k = 1, 4 do
-						put(list, f, "Crack", "Block", (hash(i, k, 5) - 0.5) * h.w * 0.6, top + 0.02, (hash(i, k, 6) - 0.5) * h.d * 0.6, rotY(hash(i, k, 7) * 3), 0.18, 0.04, h.d * (0.4 + 0.4 * hash(i, k, 8)), "#ffffff", "Neon", { t = 0.45, tag = tag })
+						put(list, f, "Crack", "Block", (hash(i, k, 5) - 0.5) * h.w * 0.6, top + 0.06, (hash(i, k, 6) - 0.5) * h.d * 0.6, rotY(hash(i, k, 7) * 3), 0.18, 0.04, h.d * (0.4 + 0.4 * hash(i, k, 8)), "#ffffff", "Neon", { t = 0.45, tag = tag })
 					end
 				end
 			elseif h.kind == "beam" then
@@ -1143,7 +1183,7 @@ local function buildCave(): { Piece }
 				put(list, f, "Rim", "Block", 0, top - 1.3, 0, ID, h.w + 0.5, 0.25, h.d, "#6fdcff", "Neon", { t = 0.35 })
 				for _, u in { -h.d * 0.3, h.d * 0.3 } do
 					local len = top - IceCave.VOID_Y
-					put(list, f, "Prop", "Cylinder", 0, top - 1.2 - len / 2, u, rotZ(math.pi / 2), len, 1.4, 1.4, "#8fc4e0", "Glacier", { t = 0.15 })
+					put(list, f, "Prop", "Cylinder", 0, top - 0.9 - len / 2, u, rotZ(math.pi / 2), len, 1.4, 1.4, "#8fc4e0", "Glacier", { t = 0.15 })
 				end
 				under(f, top, h.w, h.d, i * 7, 3)
 			else
@@ -1184,7 +1224,11 @@ local function buildCave(): { Piece }
 					crystal(list, frame(h.x + ox, h.y - 0.3, h.z + oz, ypr(hash(k, 98) * 6, (hash(k, 97) - 0.5) * 0.6, (hash(k, 96) - 0.5) * 0.6)), 3 + 2 * hash(k, 95), 1, COLOURS.v.c, false)
 				end
 				local d = IceCave.VOID_DOOR
-				local door = frame(d.x, h.y, d.z, rotY(-math.pi / 2)) -- its front (-Z) toward the run
+				local door = frame(d.x, h.y, d.z, rotY(math.pi / 2)) -- its front (-Z) toward the run
+				-- The rock face it's cut into, standing in the wall's place (room: the gap left for it).
+				local v = ROOMS.void
+				local rx, _, rz = W(v.x + v.rx + 6, 0, v.z)
+				put(list, nil, "DoorRock", "Block", rx, OY + 24, rz, ID, 10, 56, 20, "#45637f", "Slate", { solid = true })
 				put(list, door, "Mouth", "Block", 0, 4, 0.6, ID, 6, 8, 0.6, "#0b2236", "SmoothPlastic", {})
 				put(list, door, "Frost", "Block", 0, 4, -0.2, ID, 6.4, 8.4, 0.3, "#dff6ff", "Neon", { t = 0.55, light = { colour = "#bfefff", range = 16, brightness = 1.4 } })
 				for _, u in { -4, 4 } do
@@ -1367,9 +1411,10 @@ local function buildCave(): { Piece }
 			put(list, fr, "Lantern", "Block", -2.4, 0.4, 1.2, ypr(0.3, 0, math.pi / 2), 0.8, 1, 0.8, "#ffcf6b", "Neon", { light = { colour = "#ffb04a", range = 14, brightness = 1 } })
 			put(list, fr, "Map", "Block", -1, 0.05, -2.4, rotY(0.4), 2.4, 0.06, 1.8, "#e9d9b0", "Fabric")
 		end
-		-- An ice axe stuck in the Echo Tunnels' wall by the stairs.
+		-- An ice axe stuck in the rock side of the Echo stairs, near their top (it hung in the air
+		-- beside them).
 		do
-			local ax, ay, az = W(e.x - 14, 8, e.z - 4 + 6.4)
+			local ax, ay, az = W(e.x + 0.6, 7, e.z - 4 + 4.5 + 0.5)
 			local fr = frame(ax, ay, az, ID)
 			put(list, fr, "Handle", "Block", 0, -1.4, 0.6, rotX(-0.5), 0.3, 3.6, 0.3, "#6b4426", "Wood")
 			put(list, fr, "Pick", "Block", 0, 0.2, -0.3, rotX(-0.5), 0.3, 0.5, 2.4, "#aab4be", "Metal")
@@ -1378,7 +1423,7 @@ local function buildCave(): { Piece }
 		-- The lake: bubbles frozen in the ice, and someone's ice-fishing spot.
 		do
 			local lx, _, lz = W(l.x, 0, l.z)
-			local lr = math.min(l.rx, l.rz) * 0.8
+			local lr = LAKE_R
 			FINE = true
 			for k = 1, 18 do
 				local a, d = hash(k, 71) * 6.28, (0.15 + 0.8 * hash(k, 72)) * lr
@@ -1447,7 +1492,7 @@ local function buildCave(): { Piece }
 			local board = frame(wx + bx, wy + by, wz + bz, mul(rotY(yaw), rotX(0.45)))
 			put(list, board, "Board", "Block", 0, 0, 0, ID, 3.8, 2.8, 0.2, "#7a4a24", "WoodPlanks")
 			put(list, board, "Clip", "Block", 0, 1.3, -0.14, ID, 0.9, 0.3, 0.12, "#aab4be", "Metal")
-			put(list, board, nm or "Page", "Block", 0, -0.08, -0.12, rotZ(0.03), 3.4, 2.4, 0.05, "#efe3c2", "Fabric", { text = text, textFace = "Front", tc = "#3a2a14", font = "hand" })
+			put(list, board, nm or "Page", "Block", 0, -0.08, -0.16, rotZ(0.03), 3.4, 2.4, 0.05, "#efe3c2", "Fabric", { text = text, textFace = "Front", tc = "#3a2a14", font = "hand" })
 		end
 		local hl, gl, fl, el, ll, vl = ROOMS.hall, ROOMS.gallery, ROOMS.falls, ROOMS.echo, ROOMS.lake, ROOMS.vault
 
@@ -1456,8 +1501,8 @@ local function buildCave(): { Piece }
 			local cx, cy, cz = W(hl.x + 18, 0, hl.z + 12)
 			table.insert(kept, { cx, cz })
 			local fr = frame(cx, cy, cz, rotY(0.3))
-			put(list, fr, "Stencil", "Block", 0, 1.6, -1.53, ID, 3.6, 1.3, 0.05, "#b88a5a", "WoodPlanks", { text = "FROSTFALL EXPEDITION", textFace = "Front", tc = "#2a1708" })
-			put(list, fr, "Stencil", "Block", 2.03, 1.5, 0, rotY(-math.pi / 2), 2.2, 1.1, 0.05, "#b88a5a", "WoodPlanks", { text = "6 OF US", textFace = "Front", tc = "#2a1708" })
+			put(list, fr, "Stencil", "Block", 0, 1.6, -1.6, ID, 3.6, 1.3, 0.05, "#b88a5a", "WoodPlanks", { text = "FROSTFALL EXPEDITION", textFace = "Front", tc = "#2a1708" })
+			put(list, fr, "Stencil", "Block", 2.1, 1.5, 0, rotY(-math.pi / 2), 2.2, 1.1, 0.05, "#b88a5a", "WoodPlanks", { text = "6 OF US", textFace = "Front", tc = "#2a1708" })
 		end
 		-- The Gallery, by the pack: day 3.
 		do
@@ -1473,8 +1518,8 @@ local function buildCave(): { Piece }
 		end
 		-- The Echo Tunnels, under the ice axe: day 7.
 		do
-			local x, y, z = W(el.x - 10, 0, el.z + 9)
-			local tx, _, tz = W(el.x + 4, 0, el.z + 6)
+			local x, y, z = W(el.x - 2, 0, el.z + 4.5)
+			local tx, _, tz = W(el.x - 12, 0, el.z + 16)
 			stand(x, y, z, tx, tz, "Day 7. Shout and the walls shout back. Once they answered before we did.")
 		end
 		-- The lake, by the ice wall to the vault: day 9.
@@ -1520,7 +1565,7 @@ local function buildCave(): { Piece }
 			local line = "#8fe9ff"
 			local function seg(x1: number, y1: number, x2: number, y2: number, wd: number?)
 				local dx, dy = x2 - x1, y2 - y1
-				put(list, mf, "Glyph", "Block", (x1 + x2) / 2, (y1 + y2) / 2, -0.52, rotZ(math.atan2(dy, dx)), math.sqrt(dx * dx + dy * dy) + 0.1, wd or 0.22, 0.06, line, "Neon", { t = 0.15 })
+				put(list, mf, "Glyph", "Block", (x1 + x2) / 2, (y1 + y2) / 2, -0.58, rotZ(math.atan2(dy, dx)), math.sqrt(dx * dx + dy * dy) + 0.1, wd or 0.22, 0.06, line, "Neon", { t = 0.15 }) -- (proud of the slab, not in its face)
 			end
 			-- Four stars across the top.
 			for i = 0, 3 do
@@ -1540,12 +1585,12 @@ local function buildCave(): { Piece }
 			seg(1.4, 0.6, 2.2, -1.0)
 			seg(2.2, -1.0, 3.4, -1.2)
 			for _, u in { -2, 2 } do
-				put(list, mf, "Glyph", "Cylinder", u, -2.4, -0.52, rotY(math.pi / 2), 0.06, 1.4, 1.4, line, "Neon", { t = 0.15 })
-				put(list, mf, "Glyph", "Cylinder", u, -2.4, -0.56, rotY(math.pi / 2), 0.06, 0.9, 0.9, "#1e2d3e", "Slate")
+				put(list, mf, "Glyph", "Cylinder", u, -2.4, -0.58, rotY(math.pi / 2), 0.06, 1.4, 1.4, line, "Neon", { t = 0.15 })
+				put(list, mf, "Glyph", "Cylinder", u, -2.4, -0.66, rotY(math.pi / 2), 0.06, 0.9, 0.9, "#1e2d3e", "Slate")
 			end
 			-- Tall thin figures either side, arms up to the stars.
 			for _, u in { -6, -4.9, 4.9, 6 } do
-				put(list, mf, "Glyph", "Ball", u, 1.3, -0.52, ID, 0.6, 0.6, 0.1, line, "Neon", { t = 0.15 })
+				put(list, mf, "Glyph", "Ball", u, 1.3, -0.58, ID, 0.6, 0.6, 0.1, line, "Neon", { t = 0.15 })
 				seg(u, 0.9, u, -3.6, 0.2)
 				local sx = if u < 0 then 1 else -1
 				seg(u, 0.4, u + sx * 0.7, 1.6, 0.14)
@@ -1574,6 +1619,16 @@ local function buildCave(): { Piece }
 			end
 			for _, c in kept do
 				if (bx - c[1]) ^ 2 + (bz - c[2]) ^ 2 < 81 then
+					near = true
+				end
+			end
+			-- (Not out on the lake's ice, nor in a pedestal.)
+			if name == "lake" and (bx - OX - r.x) ^ 2 + (bz - OZ - r.z) ^ 2 < (LAKE_R + 7) ^ 2 then
+				near = true
+			end
+			for _, id in IceCave.IDS do
+				local p = IceCave.PEDESTALS[id]
+				if (bx - p.x) ^ 2 + (bz - p.z) ^ 2 < 100 then
 					near = true
 				end
 			end
@@ -1746,7 +1801,7 @@ local function buildEntrance(): { Piece }
 		local crate = at(7, 2, 0.3)
 		put(list, crate, "Crate", "Block", 0, 1.2, 0, ID, 3, 2.4, 2.4, "#8a5a33", "WoodPlanks", { solid = true })
 		for _, y in { 0.45, 1.95 } do
-			put(list, crate, "Band", "Block", 0, y, 0, ID, 3.06, 0.22, 2.46, "#5a3a1e", "Wood", {})
+			put(list, crate, "Band", "Block", 0, y, 0, ID, 3.16, 0.22, 2.56, "#5a3a1e", "Wood", {})
 		end
 		put(list, crate, "Base", "Cylinder", 0, 2.5, 0, rotZ(math.pi / 2), 0.2, 0.9, 0.9, "#3b3f45", "Metal", {})
 		put(list, crate, "Lantern", "Block", 0, 3.05, 0, ID, 0.65, 0.9, 0.65, "#ffcf6b", "Neon", { light = { colour = "#ffb04a", range = 16, brightness = 1.4 } })

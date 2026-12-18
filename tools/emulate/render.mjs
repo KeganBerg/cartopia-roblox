@@ -8,7 +8,7 @@
 //
 // Uses the web repo's three.js and Playwright. CHROMIUM=<path> picks the browser.
 
-import { existsSync, readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync, mkdirSync, copyFileSync, readdirSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { dirname, join, resolve } from 'node:path'
 import { createRequire } from 'node:module'
@@ -88,6 +88,21 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
     for (const v of Object.values(n)) if (v && typeof v === 'object') findTrophies(v)
   }
   findTrophies(gui)
+  // The soft aura pictures (tools/auratex/build.mjs: rays, glow...), as "auratex:<name>".
+  const findAura = (n) => {
+    if (!n || typeof n !== 'object') return
+    if (typeof n.image?.key === 'string' && n.image.key.startsWith('auratex:') && !images[n.image.key]) {
+      const file = join(ROOT, 'build/auratex', n.image.key.slice(8) + '.png')
+      if (existsSync(file)) images[n.image.key] = 'data:image/png;base64,' + readFileSync(file).toString('base64')
+    }
+    // (And the Warp menu's world map, tools/worldmap/build.mjs: "worldmap:map".)
+    if (typeof n.image?.key === 'string' && n.image.key.startsWith('worldmap:') && !images[n.image.key]) {
+      const file = join(ROOT, 'build/worldmap', n.image.key.slice(9) + '.png')
+      if (existsSync(file)) images[n.image.key] = 'data:image/png;base64,' + readFileSync(file).toString('base64')
+    }
+    for (const v of Object.values(n)) if (v && typeof v === 'object') findAura(v)
+  }
+  findAura(gui)
   // The HUD's currency icons (tools/icons/build.mjs), as "icons:<file>", with the sheet's size
   // (read from the PNG header) since it isn't 1024 square.
   const imageSize = {}
@@ -110,12 +125,17 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
     for (const face of ['Lf', 'Bk', 'Rt', 'Ft', 'Up', 'Dn']) sky[face] = 'data:image/png;base64,' + readFileSync(join(ROOT, 'build/sky', `${scene.sky.season}-${scene.sky.step}-${face}.png`)).toString('base64')
   }
   writeFileSync(join(dir, 'scene.js'), `window.SCENE = ${JSON.stringify({ ...scene, meshes: used, textures, images, imageSize, sky, gui: gui ?? null, camera: camera ?? null, topbar: !!process.env.TOPBAR })}`)
-  writeFileSync(join(dir, 'scene.html'), PAGE)
+  // Sign fonts (TTFs named by Roblox family, e.g. LuckiestGuy.ttf) from FONTS, when given.
+  const fonts = []
+  if (process.env.FONTS) {
+    for (const f of readdirSync(process.env.FONTS)) if (f.endsWith('.ttf')) { copyFileSync(join(process.env.FONTS, f), join(dir, f)); fonts.push(f.slice(0, -4)) }
+  }
+  writeFileSync(join(dir, 'scene.html'), PAGE.replace('/*FONTS*/', fonts.map((f) => `@font-face{font-family:rbx-${f};src:url(${f}.ttf)}`).join('')).replace('window.FONTS=[]', 'window.FONTS=' + JSON.stringify(fonts)))
   const server = createServer((q, r) => {
     const f = join(dir, decodeURIComponent(new URL(q.url, 'http://x').pathname))
     try {
       const body = readFileSync(f)
-      r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : 'text/html' })
+      r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.ttf') ? 'font/ttf' : 'text/html' })
       r.end(body)
     } catch {
       r.writeHead(404).end()
@@ -135,13 +155,14 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
 }
 
 const PAGE = `<!doctype html><html><head><meta charset="utf-8">
-<style>html,body{margin:0;overflow:hidden;background:#87b7e0}#ui{position:fixed;inset:0;pointer-events:none;font-family:'Luckiest Guy','Fredoka One','Arial Rounded MT Bold',system-ui,sans-serif}
+<style>/*FONTS*/html,body{margin:0;overflow:hidden;background:#87b7e0}#ui{position:fixed;inset:0;pointer-events:none;font-family:'Luckiest Guy','Fredoka One','Arial Rounded MT Bold',system-ui,sans-serif}
 #ui div{position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;white-space:nowrap}</style>
 <script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
-<script src="scene.js"></script></head><body><div id="ui"></div>
+<script src="scene.js"></script><script>window.FONTS=[]</script></head><body><div id="ui"></div>
 <script type="module">
 import * as T from 'three'
 const S = window.SCENE
+for (const f of window.FONTS) await document.fonts.load('40px rbx-' + f)
 const W = innerWidth, H = innerHeight
 const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
 renderer.setSize(W, H)
@@ -324,10 +345,26 @@ for (const p of parts) {
     const x2 = cv.getContext('2d'); if (!p.text.clear) { x2.fillStyle = '#' + p.text.bg; x2.fillRect(0, 0, cv.width, cv.height) } x2.fillStyle = '#' + p.text.fg
     // Chequers (the finish line): two rows of squares, as Builder draws them.
     if (p.text.checker) for (let i = 0; i < p.text.checker; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2) x2.fillRect(i * cv.width / p.text.checker, j * cv.height / 2, cv.width / p.text.checker + 1, cv.height / 2 + 1)
-    let fs = cv.height * 0.7; x2.font = '900 ' + fs + 'px Arial Black, sans-serif'; x2.textAlign = 'center'; x2.textBaseline = 'middle'
-    while (x2.measureText(p.text.text).width > cv.width * 0.88 && fs > 10) { fs -= 2; x2.font = '900 ' + fs + 'px Arial Black, sans-serif' }
-    if (p.text.stroke) { x2.lineJoin = 'round'; x2.lineWidth = fs * 0.18; x2.strokeStyle = '#' + p.text.stroke; x2.strokeText(p.text.text, cv.width / 2, cv.height / 2 + 2) }
-    if (!p.text.checker) x2.fillText(p.text.text, cv.width / 2, cv.height / 2 + 2)
+    const turn0 = { Right: Math.PI / 2, Left: -Math.PI / 2, Front: Math.PI }[p.text.face] ?? 0
+    const across0 = turn0 === 0 || turn0 === Math.PI ? p.size[0] : p.size[2]
+    if (across0 > 0.01) cv.height = Math.max(32, Math.min(2048, Math.round(512 * p.size[1] / across0)))
+    x2.fillStyle = '#' + p.text.bg; if (!p.text.clear) x2.fillRect(0, 0, cv.width, cv.height); x2.fillStyle = '#' + p.text.fg
+    if (p.text.checker) for (let i = 0; i < p.text.checker; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2) x2.fillRect(i * cv.width / p.text.checker, j * cv.height / 2, cv.width / p.text.checker + 1, cv.height / 2 + 1)
+    const fam = p.text.font && window.FONTS.includes(p.text.font) ? 'rbx-' + p.text.font : 'Arial Black, sans-serif'
+    const lines = String(p.text.text).split('\\n')
+    const pxs = cv.width / Math.max(across0, 0.01)
+    const sw = p.text.ustroke ? p.text.ustroke[1] * pxs * 2 : 0
+    // Roblox's TextScaled inside the label's padding (top 10%, bottom 6%, sides 3%).
+    const boxW = cv.width * 0.94 - sw, boxH = cv.height * 0.84 - sw
+    let fs = boxH / lines.length; x2.font = '900 ' + fs + 'px ' + fam; x2.textAlign = 'center'; x2.textBaseline = 'middle'
+    while (Math.max(...lines.map((l) => x2.measureText(l).width)) > boxW && fs > 4) { fs *= 0.95; x2.font = '900 ' + fs + 'px ' + fam }
+    const cy0 = cv.height * 0.1 + (cv.height * 0.84) / 2
+    lines.forEach((l, i) => {
+      const y = cy0 + (i - (lines.length - 1) / 2) * fs + fs * 0.06
+      if (p.text.ustroke) { x2.lineJoin = 'round'; x2.lineWidth = sw; x2.strokeStyle = '#' + p.text.ustroke[0]; x2.strokeText(l, cv.width / 2, y) }
+      else if (p.text.stroke) { x2.lineJoin = 'round'; x2.lineWidth = fs * 0.18; x2.strokeStyle = '#' + p.text.stroke; x2.strokeText(l, cv.width / 2, y) }
+      if (!p.text.checker) { x2.fillStyle = '#' + p.text.fg; x2.fillText(l, cv.width / 2, y) }
+    })
     const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace
     const face = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: tex, transparent: !!p.text.clear }))
     face.matrixAutoUpdate = false

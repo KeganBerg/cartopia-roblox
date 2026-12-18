@@ -63,6 +63,10 @@ local WINDOW_GLASS = Color3.fromHex("#2a4a63")
 -- shows its 4 x 4 tile picture twice across (2.9 x 0.94 web units), the front window one 4 x 4
 -- grid of LED cells (1.9 x 0.4). Each cell fills 28 of every 32 pixels.
 local DANCE = { "#ff2bd6", "#00e5ff", "#ffea00", "#7c4dff", "#76ff03", "#ff6d00" }
+local DANCE_C: { Color3 } = {}
+for i, hex in DANCE do
+	DANCE_C[i] = Color3.fromHex(hex)
+end
 local FLOOR_CELL = { 2.9 / 8 * S, 0.94 / 4 * S }
 local FRONT_CELL = { 1.9 / 4 * S, 0.4 / 4 * S }
 local FILL = 28 / 32
@@ -95,7 +99,7 @@ local function glide(target: Color3, dt: number, beatMs: number): Color3
 end
 -- Flash strengths, rising over a few frames (a quick ease in) and settling back a little slower,
 -- so a new note never drops the light in one frame.
-local flashes = { w = 0, f = 0 }
+local flashes = { w = 0, f = 0, floor = 0 }
 local function ease(which: string, want: number, dt: number): number
 	local was = flashes[which]
 	local v = was + (want - was) * (1 - math.exp(-dt / (if want > was then 0.02 else 0.09)))
@@ -149,7 +153,7 @@ type Leds = {
 	tubes: { { part: BasePart, day: Color3, night: Color3 } },
 	windows: { { part: BasePart, color: Color3, material: Enum.Material, reflect: number, transparency: number } },
 	front: { BasePart },
-	floor: { { part: BasePart, color: Color3 } },
+	floor: { { part: BasePart, color: Color3, tile: number } },
 	wash: { SurfaceLight },
 	key: string, -- what was last drawn, so an unchanged frame writes nothing
 }
@@ -253,8 +257,9 @@ local function buildLeds(m: Model, folder: Instance): Leds
 					local at = CFrame.new(face + along * ((i + 0.5) / na - 0.5) * la + across * ((j + 0.5) / nb - 0.5) * lb) * rot
 					if floor then
 						-- danceFloorTex: tile (i, j) of its 4 x 4 picture.
-						local col = Color3.fromHex(DANCE[((i % 4) * 3 + (j % 4) * 2) % #DANCE + 1])
-						table.insert(leds.floor, { part = cell(folder, at, la / na * FILL, lb / nb * FILL, LED_DARK:Lerp(col, 0.32)), color = col })
+						local tile = ((i % 4) * 3 + (j % 4) * 2) % #DANCE
+						local col = DANCE_C[tile + 1]
+						table.insert(leds.floor, { part = cell(folder, at, la / na * FILL, lb / nb * FILL, LED_DARK:Lerp(col, 0.32)), color = col, tile = tile })
 					else
 						table.insert(leds.front, cell(folder, at, la / na * FILL, lb / nb * FILL, LED_DARK:Lerp(Color3.new(1, 1, 1), 0.32)))
 					end
@@ -386,8 +391,10 @@ local function stepDance(dt: number, grid: number, bpm: number, clapNow: number)
 end
 
 -- One frame of a club's lights. `look`: the colour, how brightly the windows (w) and the front
--- window (f) flash, the dance floor's strength, and the night (0 by day).
-type Look = { colour: Color3, w: number, f: number, floor: number, night: number, rave: boolean }
+-- window (f) flash, the dance floor's strength, and the night (0 by day). The dance floor's tiles
+-- move one colour along their palette on every kick (floorStep), fading over with the windows'
+-- colour (floorMix 0..1 from the step before), and glow brighter on the kick and the bass.
+type Look = { colour: Color3, w: number, f: number, floor: number, floorStep: number, floorMix: number, night: number, rave: boolean }
 local function lightLife(L: Life, look: Look)
 	local leds = L.leds
 	local n = look.night
@@ -399,7 +406,7 @@ local function lightLife(L: Life, look: Look)
 	local q = function(x: number): number
 		return math.floor(x * 40 + 0.5)
 	end
-	local key = `{look.colour:ToHex()}|{q(look.w * n)}|{q(look.f * n)}|{q(look.floor * n)}|{q(n)}`
+	local key = `{look.colour:ToHex()}|{q(look.w * n)}|{q(look.f * n)}|{q(look.floor * n)}|{q(n)}|{look.floorStep}|{q(look.floorMix)}`
 	if key == leds.key then
 		return
 	end
@@ -430,11 +437,16 @@ local function lightLife(L: Life, look: Look)
 			c.Color = LED_DARK:Lerp(Color3.new(1, 1, 1), 0.32)
 		end
 	end
+	local nd = #DANCE_C
+	local k = math.clamp(look.floor, 0.35, 1) * n
 	for _, t in leds.floor do
 		if on then
 			t.part.Material = Enum.Material.Neon
-			local k = math.clamp(look.floor, 0.35, 1) * n
-			t.part.Color = Color3.new(t.color.R * k, t.color.G * k, t.color.B * k)
+			local c = DANCE_C[(t.tile + look.floorStep) % nd + 1]
+			if look.floorMix < 1 then
+				c = ClubBeat.hueLerp(DANCE_C[(t.tile + look.floorStep - 1) % nd + 1], c, look.floorMix)
+			end
+			t.part.Color = Color3.new(c.R * k, c.G * k, c.B * k)
 		else
 			t.part.Material = Enum.Material.SmoothPlastic
 			t.part.Color = LED_DARK:Lerp(t.color, 0.32)
@@ -530,6 +542,65 @@ end
 
 ---------------------------------------------------------------------------------------------------
 
+-- Bars the dance floor has stepped on through breakdowns (ClubBeat.inBreak), and when it last did.
+local breakSteps, breakBar, breakAt = 0, nil :: number?, -99
+-- One frame of the club's light, the same for every club in every town (call once a frame): the
+-- music's (the club's own track, or Rave Mode's from client/Rave while it's on).
+function ClubLife.look(dt: number): Look
+	local open = clock.isNight()
+	local night = clock.nightAmount(clock.dayPhase())
+	local wall = DateTime.now().UnixTimestampMillis
+	local calm = Players.LocalPlayer ~= nil and Players.LocalPlayer:GetAttribute("CalmFlashing") == true
+	local rave = raveNow and raveNow()
+	if rave then
+		stepDance(dt, rave.grid, rave.bpm, 0)
+		local hit = if calm then 0.25 else rave.hit
+		-- Rave Mode's colour already fades over on its beat (RaveTime.hue), as every light in town.
+		shown = nil
+		return { colour = rave.colour, w = ease("w", 1.6 * hit, dt), f = ease("f", 1.4 * hit, dt), floor = (0.8 + 1.6 * hit) / 2.4, floorStep = 0, floorMix = 1, night = night, rave = true }
+	end
+	local p = ClubBeat.pulse(wall)
+	stepDance(dt, p.grid, p.bpm, p.env.clap)
+	-- On the kick: the colour fades over in the few frames around each kick you hear
+	-- (ClubBeat.fade), the windows and the dance floor's tiles together, and the floor pumps with
+	-- the kick and the bass. Reduce flashing moves on once a bar: a slow glide over to it, and the
+	-- floor holds a steady glow.
+	if calm then
+		local colour = glide(ClubBeat.colour(p, true), dt, p.beatMs * 4)
+		return { colour = colour, w = ease("w", ClubBeat.glow(p, "w", true), dt), f = ease("f", ClubBeat.glow(p, "f", true), dt), floor = 1.3 / 1.6, floorStep = 0, floorMix = 1, night = if open then night else 0, rave = false }
+	end
+	shown = nil
+	local floorStep, floorMix = ClubBeat.fade(p)
+	-- Breakdowns: no kick to count, so the floor steps on once a bar (on the beat grid) instead,
+	-- and keeps those bars so it never jumps back when the kick returns.
+	local bar = p.beat // 4
+	if ClubBeat.inBreak(p) then
+		if breakBar ~= nil and bar ~= breakBar then
+			breakSteps += 1
+			breakAt = os.clock()
+		end
+		breakBar = bar
+	else
+		breakBar = nil
+	end
+	floorStep += breakSteps
+	local since = os.clock() - breakAt
+	if since < ClubBeat.BREAK_FADE then
+		local f = since / ClubBeat.BREAK_FADE
+		floorMix = math.min(floorMix, f * f * (3 - 2 * f))
+	end
+	return {
+		colour = ClubBeat.blend(p),
+		w = ease("w", ClubBeat.glow(p, "w", false), dt),
+		f = ease("f", ClubBeat.glow(p, "f", false), dt),
+		floor = ease("floor", ClubBeat.floor(p), dt),
+		floorStep = floorStep,
+		floorMix = floorMix,
+		night = if open then night else 0,
+		rave = false,
+	}
+end
+
 -- Where a building model TownView drew stands: its middle on the ground, turned as it was turned.
 local function frameOf(model: Model): CFrame?
 	local hit = model:FindFirstChild("Hit") :: BasePart?
@@ -604,7 +675,9 @@ local function lightPenthouse(pent: Pent, look: Look)
 	end
 end
 
-function ClubLife.attach(town: Folder, parent: Instance?): (() -> (), (dt: number) -> ())
+-- `lazy` (another player's town): its clubs' dancers and LEDs are only made while the camera is
+-- within reach of them, and dropped again once it's well away.
+function ClubLife.attach(town: Folder, parent: Instance?, lazy: boolean?): (() -> (), (dt: number, given: Look?) -> (), () -> ())
 	local buildings = town:WaitForChild("Buildings")
 	local holder = Instance.new("Folder")
 	holder.Name = "Clubs"
@@ -622,6 +695,13 @@ function ClubLife.attach(town: Folder, parent: Instance?): (() -> (), (dt: numbe
 			local frame = frameOf(m)
 			if not frame then
 				continue
+			end
+			if lazy then
+				local cam = workspace.CurrentCamera
+				local d = if cam then (cam.CFrame.Position - frame.Position).Magnitude else 0
+				if d > FAR + (if lives[m.Name] then 500 else 300) then
+					continue
+				end
 			end
 			local lvl = (m:GetAttribute("Level") :: number?) or 1
 			local key = `{lvl}|{frame}`
@@ -644,35 +724,11 @@ function ClubLife.attach(town: Folder, parent: Instance?): (() -> (), (dt: numbe
 	end
 
 	local time = 0
-	local function step(dt: number)
+	local function step(dt: number, given: Look?)
 		time += dt
 		local open = clock.isNight()
 		local night = clock.nightAmount(clock.dayPhase())
-		-- The music: the club's own track, or Rave Mode's (client/Rave) while it's on.
-		local wall = DateTime.now().UnixTimestampMillis
-		local calm = Players.LocalPlayer ~= nil and Players.LocalPlayer:GetAttribute("CalmFlashing") == true
-		local rave = raveNow and raveNow()
-		local look: Look
-		if rave then
-			stepDance(dt, rave.grid, rave.bpm, 0)
-			local hit = if calm then 0.25 else rave.hit
-			-- Rave Mode's colour already fades over on its beat (RaveTime.hue), as every light in town.
-			shown = nil
-			look = { colour = rave.colour, w = ease("w", 1.6 * hit, dt), f = ease("f", 1.4 * hit, dt), floor = (0.8 + 1.6 * hit) / 2.4, night = night, rave = true }
-		else
-			local p = ClubBeat.pulse(wall)
-			stepDance(dt, p.grid, p.bpm, p.env.clap)
-			-- On the kick: the colour fades over in the few frames around each kick you hear
-			-- (ClubBeat.blend). Reduce flashing moves on once a bar: a slow glide over to it.
-			local colour
-			if calm then
-				colour = glide(ClubBeat.colour(p, true), dt, p.beatMs * 4)
-			else
-				colour = ClubBeat.blend(p)
-				shown = nil
-			end
-			look = { colour = colour, w = ease("w", ClubBeat.glow(p, "w", calm), dt), f = ease("f", ClubBeat.glow(p, "f", calm), dt), floor = 1.3 / 1.6, night = if open then night else 0, rave = false }
-		end
+		local look = given or ClubLife.look(dt)
 		lightPenthouse(pent, look)
 		local cam = workspace.CurrentCamera
 		local eye = if cam then cam.CFrame.Position else nil
@@ -696,7 +752,11 @@ function ClubLife.attach(town: Folder, parent: Instance?): (() -> (), (dt: numbe
 			workspace:BulkMoveTo(list, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 		end
 	end
-	return scan, step
+	local function drop()
+		holder:Destroy()
+		table.clear(lives)
+	end
+	return scan, step, drop
 end
 
 function ClubLife.start()
@@ -709,28 +769,57 @@ function ClubLife.start()
 	if ok and type(Sounds) == "table" and Sounds.Club and Sounds.Club.where then
 		ClubBeat.follow(Sounds.Club.where)
 	end
-	task.spawn(function()
-		local folder: Folder? = nil
-		while not folder do
-			folder = Town.folder()
-			if not folder then
-				task.wait(0.5)
+	-- Every town's clubs (yours, and the other players' towns you can see or visit): each town's
+	-- buildings are drawn by the server (TownView) the same way.
+	type Attached = { scan: () -> (), step: (number, Look?) -> (), drop: () -> () }
+	local attached: { [Instance]: Attached } = {}
+	local function refresh()
+		local towns = workspace:FindFirstChild("Towns")
+		local mine = Town.folder()
+		local seen = {}
+		for _, f in (if towns then towns:GetChildren() else {}) do
+			if not f:IsA("Folder") or not f:FindFirstChild("Buildings") then
+				continue
+			end
+			seen[f] = true
+			local a = attached[f]
+			if not a then
+				local scan, step, drop = ClubLife.attach(f, nil, f ~= mine)
+				a = { scan = scan, step = step, drop = drop }
+				attached[f] = a
+				if f == mine then
+					Remote.changed:Connect(function()
+						if attached[f] then
+							task.defer(a.scan)
+						end
+					end)
+				end
+			end
+			a.scan()
+		end
+		for f, a in attached do
+			if not seen[f] then
+				a.drop()
+				attached[f] = nil
 			end
 		end
-		local scan, step = ClubLife.attach(folder :: Folder)
-		Remote.changed:Connect(function()
-			task.defer(scan)
-		end)
-		scan()
-		local wait = 0
-		RunService.RenderStepped:Connect(function(dt)
-			wait -= dt
-			if wait <= 0 then
-				wait = 1
-				scan()
-			end
-			step(math.min(dt, 0.1))
-		end)
+	end
+	local wait = 0
+	RunService.RenderStepped:Connect(function(dt)
+		dt = math.min(dt, 0.1)
+		wait -= dt
+		if wait <= 0 then
+			wait = 1
+			refresh()
+		end
+		if next(attached) == nil then
+			return
+		end
+		-- One look a frame, shared by every club (the music is the same everywhere).
+		local look = ClubLife.look(dt)
+		for _, a in attached do
+			a.step(dt, look)
+		end
 	end)
 end
 

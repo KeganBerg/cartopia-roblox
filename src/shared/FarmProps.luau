@@ -767,6 +767,8 @@ local function cowModel(hide: string, patch: string): { Piece }
 	return o
 end
 
+FarmProps.cowPieces = cowModel
+
 local COWS = { { "#fafafa", "#1f1f1f" }, { "#8a5a3c", "#f3ece2" }, { "#f3ece2", "#7a4b2e" } }
 
 local function cow(out: { Piece }, u: number, v: number, turn: number, seed: number?)
@@ -1167,7 +1169,7 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 	local x0, z0 = ix * C, iz * C
 	local function ground(x: number, z: number, clear: number): number?
 		local m = math.max(math.abs(x), math.abs(z))
-		if m < Land.COUNTRY + 120 or m > Land.REACH - 50 or Land.cityDistance(x, z) < 40 or Land.inRock(x, z, 10) then
+		if m < Land.COUNTRY + 120 or m > Land.REACH - 50 or Land.cityDistance(x, z) < 40 or Land.inRock(x, z, 10) or Land.clearing(x, z, clear) then
 			return nil
 		end
 		local s = Land.sample(x, z)
@@ -1195,7 +1197,7 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 	-- downtown, on ground no steeper than steep (rise over run). The ground's height, or nil.
 	local function wild(x: number, z: number, clear: number, steep: number): number?
 		local m = math.max(math.abs(x), math.abs(z))
-		if m < Land.INNER + 70 or m > Land.REACH - 50 or Land.cityDistance(x, z) < 40 or Land.underBridge(x, z) or Land.inRock(x, z, 10) then
+		if m < Land.INNER + 70 or m > Land.REACH - 50 or Land.cityDistance(x, z) < 40 or Land.underBridge(x, z) or Land.inRock(x, z, 10) or Land.clearing(x, z, clear) then
 			return nil
 		end
 		local s = Land.sample(x, z)
@@ -1537,10 +1539,15 @@ local function mailbox(out: { Piece }, u: number, v: number)
 end
 
 -- The pieces of one farm. farm: a Landscape.FARMS entry (kind, seed); season: Catalog.SEASON.
+-- Which side of a farm's yard its house stands (1: +u), the barn and pens the other way.
+function FarmProps.flip(seed: number): number
+	return if hash(seed, 50) < 0.5 then 1 else -1
+end
+
 function FarmProps.pieces(kind: string, seed: number, season: string?): { Piece }
 	local out: { Piece } = {}
 	local winter = season == "winter"
-	local flip = if hash(seed, 50) < 0.5 then 1 else -1 -- which side the house stands
+	local flip = FarmProps.flip(seed) -- which side the house stands
 	house(out, 44 * flip, 18, seed, winter)
 	mailbox(out, 13, -64)
 	gate(out, FarmProps.name(kind, seed), winter)
@@ -1814,12 +1821,27 @@ local function picnic(out: { Piece }, u: number, v: number, ry: number, winter: 
 	put(out, m, u, 0, v, ry)
 end
 
+-- A name on two lines, split at the space nearest its middle, so every camp's board letters its
+-- name the same size and big for the board (one long line ran small, wrapping left it crowded).
+local function twoLines(name: string): string
+	local mid, best = #name / 2, nil
+	for i = 1, #name do
+		if string.sub(name, i, i) == " " and (best == nil or math.abs(i - mid) < math.abs(best - mid)) then
+			best = i
+		end
+	end
+	if best == nil then
+		return name
+	end
+	return string.sub(name, 1, best - 1) .. "\n" .. string.sub(name, best + 1)
+end
+
 -- A camp's name board: two posts, a carved board with its name (facing -v), a little roof.
 local function campSign(out: { Piece }, u: number, v: number, name: string, winter: boolean)
 	for _, side in { -1, 1 } do
 		add(out, "SignPost", "Block", u + side * 7, 4, v, 0.9, 8, 0.9, LOG_DARK, { m = "Wood", solid = true })
 	end
-	table.insert(out, { n = "CampSign", s = "Block", u = u, y = 5.4, v = v - 0.1, w = 13, h = 3.4, d = 0.5, c = "#5d4037", m = "WoodPlanks", lod = "near", text = name, both = true })
+	table.insert(out, { n = "CampSign", s = "Block", u = u, y = 5.4, v = v - 0.1, w = 13, h = 3.4, d = 0.5, c = "#5d4037", m = "WoodPlanks", lod = "near", text = twoLines(name), both = true, pad = 0.06 })
 	add(out, "SignRoof", "Block", u, 7.9, v, 15.6, 0.4, 2.2, if winter then SNOW else "#4e342e", { m = if winter then "Snow" else "WoodPlanks" })
 end
 
@@ -2079,35 +2101,59 @@ local function stargazer(out: { Piece }, seed: number, winter: boolean)
 	stores(out, -12, cv + 2, seed)
 end
 
--- The old quarry: a mine's mouth in the cliff (a timber frame, boarded up), rails out of it with
--- a tipped ore cart, a tool shed, piles of cut stone, a crane's mast and boom.
+-- The old quarry: benches cut back up into the cliff's own rock (the terrain: Landscape.quarryCut),
+-- a mine's mouth (a timber frame, boarded up) in the bottom bench's face, rails out of it with a
+-- tipped ore cart, a tool shed, piles of cut stone, a crane's mast and boom, a ladder up to the
+-- first bench, blocks left on the benches.
+-- (Kegan, 2026-12-18: "I dont see a quarry", then "Quarry is broken" at a first try built of
+-- parts: the cut is now the cliff itself, so it wears its rock on every face.)
+-- The cut's numbers (shared/Landscape): FRONT, STEP, RISE, HALF, MOUTH.
+FarmProps.QUARRY = { front = 57, step = 12, rise = 24, half = 48, mouth = 6.4 }
 local function quarry(out: { Piece }, seed: number, winter: boolean)
 	local back = 60 -- Landscape.CAMP_BACK: the cliff's foot
-	local mv = back - 2
+	local mv = back - 2 -- where the rails, fire and stores are laid out from
+	local Q = FarmProps.QUARRY
+	local mf = Q.front -- the mine's frame: on the bottom bench's face
+	-- Rock over the mine's slot (the terrain can't roof it): the bottom bench's face closed over
+	-- the lintel, in the cliff's own slate.
+	table.insert(out, { n = "MouthRock", s = "Block", u = 0, y = (14.4 + Q.rise) / 2, v = mf + 4, w = Q.mouth * 2 + 2, h = Q.rise - 14.4, d = 8, c = "#6e6b68", m = "Slate", lod = "both", solid = true })
+	-- Blocks of cut granite left lying on the benches, and a wooden crane's skid on the first.
+	for k = 0, 3 do
+		local top = Q.rise * (k + 1)
+		local half = Q.half - 3 * k
+		for j = 0, 2 do
+			local bu = (hash(seed, 1300 + k * 7 + j) - 0.5) * (half * 1.4)
+			local bv = Q.front + k * Q.step + 3 + hash(seed, 1310 + k * 7 + j) * (Q.step - 7)
+			local size = 2.2 + hash(seed, 1320 + k * 7 + j) * 1.6
+			add(out, "BenchStone", "Block", bu, top + size * 0.35, bv, size * 1.3, size * 0.8, size, if j % 2 == 0 then "#9e9890" else "#8a8580", { m = "Slate", ry = hash(seed, 1340 + k * 7 + j) * 0.6, solid = true })
+		end
+	end
+	-- A ladder up the bottom bench's face to its top, left of the mouth.
+	local lu = -20
+	for _, side in { -1, 1 } do
+		add(out, "LadderRail", "Block", lu + side * 1.1, Q.rise / 2 + 1, mf - 0.6, 0.3, Q.rise + 2, 0.3, "#6d4c41", { m = "Wood" })
+	end
+	for y = 1, Q.rise, 1.6 do
+		add(out, "Rung", "Block", lu, y, mf - 0.6, 2.2, 0.2, 0.2, "#6d4c41", { m = "Wood" })
+	end
 	-- The mouth: dark inside, timber posts and lintel, boards nailed across.
-	add(out, "MineDark", "Block", 0, 6, mv + 4, 9.6, 12, 8, "#0b0b0b")
-	table.insert(out, { n = "MineDark", s = "Block", u = 0, y = 6, v = mv + 4, w = 9.6, h = 12, d = 8, c = "#111111", lod = "mid" })
+	add(out, "MineDark", "Block", 0, 6, mf + 4, 9.6, 12, 8, "#0b0b0b")
+	table.insert(out, { n = "MineDark", s = "Block", u = 0, y = 6, v = mf + 4, w = 9.6, h = 12, d = 8, c = "#111111", lod = "mid" })
 	for _, side in { -1, 1 } do
-		add(out, "MinePost", "Block", side * 5.6, 6.5, mv, 1.6, 13, 1.6, LOG, { m = "Wood", solid = true })
+		add(out, "MinePost", "Block", side * 5.6, 6.5, mf, 1.6, 13, 1.6, LOG, { m = "Wood", solid = true })
 	end
-	add(out, "Lintel", "Block", 0, 13.6, mv, 14, 1.8, 1.8, LOG, { m = "Wood", solid = true })
-	-- Rock round the mouth, where it was cut out of the cliff's foot (hides the dark's sides).
-	for _, side in { -1, 1 } do
-		add(out, "MineRock", "Block", side * 9.6, 7.5, mv + 4, 6.4, 15, 9, "#7a7672", { m = "Slate", solid = true, ry = side * 0.08 })
-		add(out, "MineRock", "Block", side * 11.5, 3.5, mv + 1.5, 5, 7, 5, "#8a8580", { m = "Slate", solid = true, ry = side * 0.3, rz = side * 0.1 })
-	end
-	add(out, "MineRock", "Block", 0, 17.5, mv + 4, 18, 6, 9, "#7a7672", { m = "Slate", rx = -0.05 })
+	add(out, "Lintel", "Block", 0, 13.6, mf, 14, 1.8, 1.8, LOG, { m = "Wood", solid = true })
 	for k, y in { 3, 6.5, 10 } do
-		add(out, "Board", "Block", 0, y, mv - 1.1, 11, 1, 0.3, if k % 2 == 0 then "#a1764a" else "#8d6748", { m = "WoodPlanks", rz = (hash(seed, 970 + k) - 0.5) * 0.3, solid = true })
+		add(out, "Board", "Block", 0, y, mf - 1.1, 11, 1, 0.3, if k % 2 == 0 then "#a1764a" else "#8d6748", { m = "WoodPlanks", rz = (hash(seed, 970 + k) - 0.5) * 0.3, solid = true })
 	end
-	table.insert(out, { n = "MineSign", s = "Block", u = 0, y = 15.6, v = mv - 0.4, w = 9, h = 2, d = 0.4, c = "#6d4c41", m = "WoodPlanks", lod = "near", text = "KEEP OUT" })
-	-- Rails out of the mouth, curving off to the stone piles.
-	for k = 0, 9 do
+	table.insert(out, { n = "MineSign", s = "Block", u = 0, y = 17, v = mf - 0.6, w = 9, h = 2, d = 0.4, c = "#6d4c41", m = "WoodPlanks", lod = "near", text = "KEEP OUT" })
+	-- Rails out of the mouth (stopping short of the fire's log seats), the cart tipped off their end.
+	for k = 0, 7 do
 		local rv = mv - 3 - k * 4
 		add(out, "Sleeper", "Block", 0, 0.2, rv, 5, 0.4, 1, "#5d4037", { m = "Wood" })
 	end
 	for _, side in { -1, 1 } do
-		add(out, "Rail", "Block", side * 1.6, 0.55, mv - 21, 0.3, 0.35, 40, "#78909c", { m = "Metal" })
+		add(out, "Rail", "Block", side * 1.6, 0.55, mv - 16, 0.3, 0.35, 30, "#78909c", { m = "Metal" })
 	end
 	-- The ore cart, tipped off the end of the rails.
 	local cart: { Piece } = {}
@@ -2119,7 +2165,7 @@ local function quarry(out: { Piece }, seed: number, winter: boolean)
 			add(cart, "Wheel", "Cylinder", side * 2.1, 0.8, wv, 0.4, 1.6, 1.6, "#37474f", { m = "Metal" })
 		end
 	end
-	put(out, cart, 2.5, FarmProps.SINK, mv - 44, 0.4)
+	put(out, cart, 2.5, FarmProps.SINK, mv - 36, 0.4)
 	-- Cut stone: stacks of blocks, a heap of rubble.
 	for k = 0, 5 do
 		local su = -18 + (k % 3) * 3.2

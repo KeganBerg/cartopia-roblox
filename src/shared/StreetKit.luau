@@ -33,6 +33,7 @@ StreetKit.LOOKS = {
 	downtown = { kind = "model", paint = "#2b3035", trim = "#2b3035", banner = "#163a63", bannerTc = "#ffffff", text = "DOWN\nTOWN" },
 	chinatown = { kind = "heritage", paint = "#9e1b16", trim = "#d4a53a", banner = "#b71c1c", bannerTc = "#f6cf5a", text = "CHINA\nTOWN", basket = false },
 	financial = { kind = "model", paint = "#2b3035", trim = "#c9a45c", banner = "#0b2545", bannerTc = "#f2d27a", text = "FINANCIAL\nDISTRICT" },
+	seaport = { kind = "heritage", paint = "#1d3346", trim = "#c9a24a", banner = "#1e6f8a", bannerTc = "#f4f1ea", text = "SEA\nPORT", basket = false },
 	highvale = { kind = "heritage", paint = "#1c1f22", trim = "#b8923a", banner = "#1e4d7a", bannerTc = "#f3e6c8", text = "HIGH\nVALE", basket = true },
 } :: { [string]: Look }
 

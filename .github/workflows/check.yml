@@ -2,7 +2,9 @@
 # (publish.yml), so a mistake can't block every publish once it reaches main: luau-analyze on the
 # files it covers, unknown globals and syntax errors in every hand-written script
 # (tools/check/globals.mjs), labels left reading "Label" (tools/check/labels.mjs), city pieces that
-# float or stick through each other (tools/check/cityfit.mjs), and the tests.
+# float or stick through each other (tools/check/cityfit.mjs), sign words off the middle
+# (tools/check/signtext.mjs), furniture in shops and tower floors turned away from the people
+# using it or signs hidden behind things (tools/check/facing.mjs), and the tests.
 name: Check
 
 on:
@@ -31,6 +33,8 @@ jobs:
           node tools/check/globals.mjs
           node tools/check/labels.mjs
           node tools/check/cityfit.mjs
+          node tools/check/signtext.mjs
+          node tools/check/facing.mjs
 
       - name: Slow patterns (warnings only)
         run: node tools/check/slow-patterns.mjs

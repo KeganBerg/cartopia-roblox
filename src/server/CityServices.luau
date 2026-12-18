@@ -25,8 +25,8 @@ end
 -- One service building, glazed, sized and in place, or nil if its model isn't there.
 function CityServices.build(b: any): Model?
 	withLevels(b.id)
-	local name = Builder.buildingName(b.id, Services.LEVEL)
-	local m = if name then Builder.build(name) else nil
+	-- (Its wide design where it has one: b.name, e.g. "firehouse@10/2x1x1".)
+	local m = Builder.build(b.name)
 	if not m then
 		return nil
 	end

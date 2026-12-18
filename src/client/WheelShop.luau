@@ -9,6 +9,7 @@
 -- Built on the client far from every town (10 studs to the web's metre), and only while the Daily
 -- Spin is open. The panel (Panels/Wheel) turns the wheel, kicks the flapper and says what won.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 
@@ -121,6 +122,9 @@ export type Shop = {
 	destroy: () -> (),
 }
 
+-- The Part and Paint slices' SurfaceGuis, kept in PlayerGui (see prize): taken down with the shop.
+local adorned: { Instance } = {}
+
 -- Draws a slice's prize picture into its SurfaceGui (Part and Paint: today's exact item).
 -- name: the item's name, shown where the other slices show their amount.
 export type Art = { [string]: { draw: (gui: SurfaceGui) -> (), name: string } }
@@ -169,7 +173,25 @@ local function prize(s: any, add: (props: { [string]: any }, at: CFrame) -> Base
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 40
 	gui.LightInfluence = 0
-	gui.Parent = card
+	if s.kind == "part" or s.kind == "skin" then
+		-- These show your car in a ViewportFrame, and Roblox draws no ViewportFrame in a SurfaceGui
+		-- that sits in the Workspace (the Riptide and Chrome Spokes slices were empty, 2026-12-18):
+		-- kept in the player's PlayerGui, shown on the card through Adornee, taken down with the shop.
+		local pg = Players.LocalPlayer and Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+		if pg then
+			gui.Adornee = card
+			gui.ResetOnSpawn = false
+			gui.Parent = pg
+			table.insert(adorned, gui)
+			card.Destroying:Once(function()
+				gui:Destroy()
+			end)
+		else
+			gui.Parent = card
+		end
+	else
+		gui.Parent = card
+	end
 	local px = 0.5 * S * 40 -- the card's height in pixels
 	local function icon(kind: string, size: number, x: number, y: number)
 		local g = Icons.picture(kind, gui, size)
@@ -667,6 +689,10 @@ function WheelShop.build(level: number, art: Art?): Shop
 
 	function shop.destroy()
 		world:Destroy()
+		for _, g in adorned do
+			g:Destroy()
+		end
+		table.clear(adorned)
 	end
 
 	shop.setAngle(0)

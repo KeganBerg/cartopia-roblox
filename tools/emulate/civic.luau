@@ -74,7 +74,7 @@ local function near(x, z, r)
 end
 local function add(shape, cf, size, color, material, transparency)
 	local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = cf:GetComponents()
-	table.insert(parts, { shape = shape, cf = { x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 }, size = { size.X, size.Y, size.Z }, color = string.gsub(color, "#", ""), material = material or "SmoothPlastic", transparency = transparency or 0 })
+	table.insert(parts, { shape = shape, cf = { x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 }, size = { size.X, size.Y, size.Z }, color = string.gsub(color or "#9e9e9e", "#", ""), material = material or "SmoothPlastic", transparency = transparency or 0 })
 end
 local function model(m)
 	for _, d in m:GetDescendants() do
@@ -149,6 +149,39 @@ for _, b in CityServices.buildings() do
 		table.insert(problems, `{b.name} spills out of its block`)
 	end
 	model(m)
+end
+-- REF=u,v[,du,dv]: for scale, two 5-stud players at (u, v) and a fire engine (drawn at 0.8, as
+-- traffic) du, dv from them.
+-- (REF=<service id>: in front of that building's door instead.)
+local refAt = process.env.REF
+if refAt and not string.find(refAt, ",") then
+	for _, b in CityServices.buildings() do
+		if b.id == refAt then
+			local f = b.front or b.d / 2
+			local du = if b.face == "+u" then 1 elseif b.face == "-u" then -1 else 0
+			local dv = if b.face == "+v" then 1 elseif b.face == "-v" then -1 else 0
+			refAt = `{b.u + du * (f + 6) + 8 * dv},{b.v + dv * (f + 6) - 8 * du},{du * 6},{dv * 6 - 14}`
+		end
+	end
+end
+if refAt then
+	local r = triple(refAt)
+	local function figure(u, v)
+		local x, z = Metro.toWorld(u, v)
+		local y = Metro.Y + 0.4
+		add("Block", CFrame.new(x, y + 1, z), Vector3.new(1.6, 2, 0.9), "#1e3a8a")
+		add("Block", CFrame.new(x, y + 3, z), Vector3.new(2, 2, 1), "#e11d48")
+		add("Block", CFrame.new(x, y + 4.5, z), Vector3.new(1.1, 1, 1.1), "#facc15")
+	end
+	figure(r[1], r[2])
+	figure(r[1] + 1, r[2] + 2.5)
+	local car = Builder.build(process.env.CAR or "fireline")
+	if car then
+		car:ScaleTo(0.8)
+		local x, z = Metro.toWorld(r[1] + (r[3] or 0), r[2] + (r[4] or 12))
+		car:PivotTo(CFrame.new(x, Metro.Y, z) * CFrame.Angles(0, Metro.YAW + math.pi / 2, 0))
+		model(car)
+	end
 end
 local f = game.Workspace:FindFirstChild("RoadTraffic")
 for _, x in (if f then f:GetDescendants() else {}) do

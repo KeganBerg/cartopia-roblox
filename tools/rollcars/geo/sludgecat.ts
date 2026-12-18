@@ -1,0 +1,150 @@
+import { ConeGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from 'three'
+import type { Kit } from '../CarModel'
+import { Loft } from '../loft'
+import { Surface, bodyRing, box, disc, flatWell, glassRing, greenhouse, interior, poly, type ExoticFit, type ExoticHelpers } from '../exoticCars'
+import { SIDES, rbox, beam, tube, wellX, type V3 } from './kit'
+
+// Sludgecat: Under Meridian's prize (Roblox only), a sewer-born street racer. A low, wide cat
+// of a car crouched to pounce: almond cat's-eye lamps, a whiskered nose over a storm-drain
+// grille, two pointed ears on the roof, a tail curling up off the back for a wing, drain-pipe
+// side exhausts along the sills and slime dripping off every lip, with a leaking barrel of
+// glowing ooze strapped to the deck. Our own drawing; the name is invented.
+
+export const SLUDGECAT = { len: 1.44, wid: 0.84, wheel: 0.15 }
+
+export function sludgecatGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
+  const r = SLUDGECAT.wheel
+  const wz = SLUDGECAT.len * 0.33
+  const fz = 0.7
+  const tz = -0.7
+
+  // Body: a blunt, rounded cat's head of a nose, big haunches and a short tail.
+  const body = new Loft([
+    bodyRing(fz, 0.3, 0.09, 0.13, 0.15, 0.12, 0.158, true),
+    bodyRing(0.65, 0.37, 0.084, 0.16, 0.19, 0.16, 0.178, true),
+    bodyRing(0.56, 0.41, 0.08, 0.2, 0.24, 0.18, 0.19, true),
+    bodyRing(0.44, 0.42, 0.078, 0.23, 0.27, 0.2, 0.2, true),
+    bodyRing(0.3, 0.414, 0.078, 0.236, 0.268, 0.21, 0.21, true),
+    bodyRing(0.12, 0.4, 0.078, 0.232, 0.258, 0.22, 0.226, true),
+    bodyRing(-0.06, 0.402, 0.078, 0.236, 0.262, 0.23, 0.238, true),
+    bodyRing(-0.24, 0.42, 0.078, 0.256, 0.288, 0.24, 0.25, true),
+    bodyRing(-0.42, 0.43, 0.08, 0.264, 0.296, 0.24, 0.254, true),
+    bodyRing(-0.56, 0.42, 0.084, 0.262, 0.292, 0.235, 0.252, true),
+    bodyRing(-0.65, 0.39, 0.092, 0.252, 0.28, 0.22, 0.244, true),
+    bodyRing(tz, 0.35, 0.1, 0.24, 0.262, 0.2, 0.232, true),
+  ], 5)
+  k.add('paint', body.geometry({ capFront: true, capBack: true }))
+  const S = new Surface(k, body, 5, 3)
+
+  // A rounded bubble of a canopy, its roof black.
+  const glass = new Loft([
+    glassRing(0.26, 0.28, 0.224, 0.25, 0.25, true),
+    glassRing(0.16, 0.296, 0.232, 0.23, 0.33, true),
+    glassRing(0.04, 0.3, 0.238, 0.22, 0.376, true),
+    glassRing(-0.08, 0.3, 0.244, 0.21, 0.386, true),
+    glassRing(-0.2, 0.292, 0.25, 0.2, 0.37, true),
+    glassRing(-0.3, 0.27, 0.254, 0.17, 0.336, true),
+    glassRing(-0.38, 0.22, 0.258, 0.12, 0.296, true),
+    glassRing(-0.43, 0.16, 0.26, 0.08, 0.274, true),
+  ], 5)
+  k.add('glass', glass.geometry({ capFront: true, capBack: true }))
+  greenhouse(k, h, glass, { roof: [0.04, -0.3], pillar: [0.26, 0.04], belt: [0.26, -0.42], mirror: [0.2, 0.28, 0.24], roofPart: 'black' })
+  const roofY = (z: number) => glass.near(z).pts[4][1] + 0.009
+  interior(k, h, -0.12, 0.14)
+
+  const R = 0.176
+  for (const zz of [wz, -wz]) flatWell(k, S, zz, r - 0.004, R, r, wellX(S, zz, R))
+
+  // Ears: two pointed, slightly turned-out ears on the roof's front corners, dark inside.
+  for (const sd of SIDES) {
+    const z = -0.02
+    const y = roofY(z)
+    k.add('black', new ConeGeometry(0.05, 0.1, 4), [sd * 0.13, y + 0.04, z], [-0.15, Math.PI / 4, sd * -0.25])
+    k.add('mint', new ConeGeometry(0.028, 0.06, 4), [sd * 0.127, y + 0.035, z + 0.016], [-0.15, Math.PI / 4, sd * -0.25])
+  }
+
+  // Cat's eyes: almond lamps with a slit pupil, under a dark brow.
+  for (const sd of SIDES) {
+    const x = sd * 0.22, z = 0.63
+    const eye = poly([[-0.07, 0], [-0.035, 0.022], [0.035, 0.022], [0.07, 0], [0.035, -0.022], [-0.035, -0.022]])
+    S.top('lamp', eye, x, z, 0.004, sd * 0.25)
+    S.top('black', box(0.008, 0.04, 0.004), x, z, 0.007, sd * 0.25)
+    S.top('black', box(0.13, 0.012, 0.006), x, z + 0.03, 0.005, sd * 0.32)
+  }
+  // Nose: a little black cat's nose, whiskers swept back off it, and a storm-drain grille.
+  k.add('black', new SphereGeometry(0.022, 12, 8), [0, S.y(0, 0.68) + 0.004, 0.68], [0, 0, 0], [1.3, 0.6, 1])
+  for (const sd of SIDES) for (const dy of [-0.012, 0.004, 0.02]) {
+    beam(k, 'chrome', [sd * 0.06, 0.13 + dy, fz + 0.004], [sd * 0.24, 0.135 + dy * 1.8, fz - 0.05], 0.0035)
+  }
+  k.add('black', rbox(0.34, 0.06, 0.01, 0.01), [0, 0.11, fz + 0.002])
+  for (let i = 0; i < 9; i++) k.add('chrome', box(0.006, 0.05, 0.006), [-0.14 + i * 0.035, 0.11, fz + 0.006])
+  if (!fit.kit) {
+    k.add('black', box(0.6, 0.014, 0.06), [0, 0.078, fz - 0.02])
+    // Slime dripping off the splitter.
+    for (const x of [-0.22, -0.08, 0.05, 0.19]) drip(k, [x, 0.07, fz], 0.03 + (Math.abs(x) * 0.07))
+  }
+
+  // Sills: a drain pipe each side, bolted on with flanges, ending in a pipe mouth behind the
+  // front wheel and dribbling ooze.
+  for (const sd of SIDES) {
+    const x = sd * (S.side(0) + 0.022)
+    if (!fit.exhaust) {
+      k.add('chrome', new CylinderGeometry(0.022, 0.022, 0.6, 14), [x, 0.1, -0.02], [Math.PI / 2, 0, 0])
+      for (const z of [0.2, -0.02, -0.24]) k.add('dark', new TorusGeometry(0.025, 0.006, 6, 14), [x, 0.1, z])
+      k.add('black', disc(0.018, 14), [x, 0.1, 0.281], [0, 0, 0])
+      drip(k, [x, 0.08, 0.27], 0.04)
+    }
+    // Slime running down the fenders.
+    for (const z of [0.4, -0.3, -0.55]) drip(k, [sd * (S.side(z) + 0.004), S.wallTop(z) - 0.02, z], 0.05)
+  }
+
+  // A barrel of glowing ooze strapped across the deck, leaking down the back.
+  if (!fit.hood) {
+    const bz = -0.52
+    const by = S.y(0, bz)
+    k.add('dark', new CylinderGeometry(0.06, 0.06, 0.2, 18), [0, by + 0.06, bz], [0, 0, Math.PI / 2])
+    for (const x of [-0.07, 0, 0.07]) k.add('black', new TorusGeometry(0.062, 0.006, 6, 18), [x, by + 0.06, bz], [0, Math.PI / 2, 0])
+    k.add('amber', disc(0.045, 16), [0.101, by + 0.06, bz], [0, Math.PI / 2, 0])
+    k.add('amber', disc(0.045, 16), [-0.101, by + 0.06, bz], [0, -Math.PI / 2, 0])
+    for (const sd of SIDES) beam(k, 'black', [sd * 0.05, by - 0.004, bz + 0.07], [sd * 0.05, by - 0.004, bz - 0.07], 0.012, 0.004)
+    drip(k, [0.04, by + 0.01, bz - 0.06], 0.05)
+  }
+
+  // The tail: curling up off the back and over, for a wing, with a fluffy tip.
+  if (!fit.spoiler) {
+    const ty0 = S.y(0, tz + 0.04)
+    const pts: V3[] = [[0, ty0, tz + 0.04], [0, ty0 + 0.08, tz - 0.02], [0, ty0 + 0.2, tz - 0.03], [0, ty0 + 0.27, tz + 0.03], [0, ty0 + 0.25, tz + 0.1]]
+    tube(k, 'paint', pts, 0.022, 20, 10)
+    k.add('black', new SphereGeometry(0.034, 14, 10), pts[4])
+    // A wing blade across the tail's top.
+    k.add('black', rbox(0.62, 0.014, 0.09, 0.006), [0, ty0 + 0.27, tz + 0.03], [0.1, 0, 0])
+    for (const sd of SIDES) k.add('black', rbox(0.012, 0.07, 0.11, 0.004), [sd * 0.31, ty0 + 0.25, tz + 0.03])
+  }
+
+  // Back: paw-print tail lamps, the plate, a grate diffuser.
+  const ty = 0.2
+  k.add('black', box(0.66, 0.07, 0.006), [0, ty, tz + 0.001])
+  for (const sd of SIDES) {
+    const x = sd * 0.22
+    k.add('tail', disc(0.024, 14), [x, ty - 0.006, tz - 0.003], [0, Math.PI, 0])
+    for (const [dx, dy] of [[-0.03, 0.022], [-0.01, 0.034], [0.01, 0.034], [0.03, 0.022]]) k.add('tail', disc(0.009, 10), [x + dx, ty - 0.006 + dy, tz - 0.003], [0, Math.PI, 0])
+  }
+  k.add('chrome', rbox(0.11, 0.03, 0.004, 0.004), [0, 0.14, tz - 0.002])
+  if (!fit.kit) {
+    k.add('black', box(0.64, 0.03, 0.06), [0, 0.09, tz + 0.02])
+    for (let i = 0; i < 7; i++) k.add('chrome', box(0.006, 0.026, 0.006), [-0.15 + i * 0.05, 0.09, tz - 0.012])
+  }
+  if (!fit.exhaust) for (const sd of SIDES) {
+    k.add('chrome', new CylinderGeometry(0.02, 0.02, 0.04, 14), [sd * 0.26, 0.1, tz - 0.01], [Math.PI / 2, 0, 0])
+    k.add('black', disc(0.015, 14), [sd * 0.26, 0.1, tz - 0.031], [0, Math.PI, 0])
+  }
+
+  h.brakes(k, (z) => wellX(S, z, R) - 0.025, wz, r, 0.14)
+}
+
+// A drip of slime hanging from (x, y, z): a blob and a teardrop under it.
+function drip(k: Kit, p: V3, len: number) {
+  k.add('mint', new SphereGeometry(0.012, 10, 8), p)
+  k.add('mint', new CylinderGeometry(0.007, 0.011, len, 8), [p[0], p[1] - len / 2, p[2]])
+  k.add('mint', new SphereGeometry(0.011, 10, 8), [p[0], p[1] - len, p[2]])
+}

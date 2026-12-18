@@ -8,6 +8,7 @@ local Quests = require("../src/shared/SideQuests")
 local Server = require("../src/server/SideQuests")
 local Landscape = require("../src/shared/Landscape")
 local RoadClear = require("../src/shared/RoadClear")
+local Prefs = require("../src/server/Prefs")
 
 return function(test)
 	test("ice cave: the falls and camp stay off every road, on the ground", function()
@@ -143,5 +144,73 @@ return function(test)
 				assert(not Cave.inVoid(o.x + r.x, o.y + 3, o.z + r.z), name)
 			end
 		end
+	end)
+
+	test("ice cave: the Echo slide runs down from the ledge, the Abyss is walled in, the pedestals stand on the shore", function()
+		local o, e = Cave.ORIGIN, Cave.ROOMS.echo
+		local top, slide
+		for _, p in Cave.pieces() do
+			if p.n == "Top" then
+				top = p
+			elseif p.n == "Slide" then
+				slide = p
+			end
+		end
+		assert(top and slide)
+		-- The slide's top face at each end (its length runs along its own Z).
+		local function at(sz)
+			local r = slide.r
+			local lx, ly, lz = 0, slide.h / 2, sz * slide.d / 2
+			return slide.x + r[1] * lx + r[2] * ly + r[3] * lz, slide.y + r[4] * lx + r[5] * ly + r[6] * lz, slide.z + r[7] * lx + r[8] * ly + r[9] * lz
+		end
+		local _, y1, z1 = at(-1)
+		local _, y2, z2 = at(1)
+		local hiY, hiZ, loY = y1, z1, y2
+		if y2 > y1 then
+			hiY, hiZ, loY = y2, z2, y1
+		end
+		local ledgeTop, ledgeEdge = top.y + top.h / 2, top.z + top.d / 2
+		assert(math.abs(hiZ - ledgeEdge) < 1, `the slide's high end is at {hiZ - ledgeEdge} from the ledge's edge`)
+		assert(hiY >= ledgeTop and hiY < ledgeTop + 0.5, "the slide's top meets the ledge")
+		assert(loY < o.y + 0.1, "the slide comes down to the floor")
+		-- The Abyss has walls and a roof over the run.
+		local v = Cave.ROOMS.void
+		local walls, roof = 0, 0
+		for _, p in Cave.pieces() do
+			local u, w = (p.x - o.x - v.x) / (v.rx + 12), (p.z - o.z - v.z) / (v.rz + 12)
+			if u * u + w * w < 1 then
+				if p.n == "Wall" then
+					walls += 1
+				elseif p.n == "Roof" and p.y > o.y + v.h * 0.5 then
+					roof += 1
+				end
+			end
+		end
+		assert(walls > 15 and roof > 15, `{walls} walls, {roof} roof pieces round the Abyss`)
+		-- Every pedestal stands clear of the lake's ice.
+		local l = Cave.ROOMS.lake
+		for _, id in Cave.IDS do
+			local p = Cave.PEDESTALS[id]
+			local d = math.sqrt((p.x - o.x - l.x) ^ 2 + (p.z - o.z - l.z) ^ 2)
+			assert(d - 4.7 > Cave.LAKE_R, `the {id} pedestal stands on the ice`)
+		end
+		assert(e)
+	end)
+
+	test("ice cave: the puzzle is kept with the account, only as the server encodes it", function()
+		local s = Cave.fresh()
+		s.have.c, s.have.p = true, true
+		table.insert(s.lit, "c")
+		local text = Cave.encode(s)
+		assert(Prefs.cleanIce(text) == text, text)
+		local kept = Prefs.clean({ ice = text })
+		assert(kept.ice == text)
+		assert(Prefs.cleanIce("have=c,x;lit=;open=0") == nil and Prefs.cleanIce(7) == nil)
+		assert(Prefs.clean({ ice = "open=1" }).ice == nil)
+		-- The client can't set it.
+		assert(Prefs.merge({ ice = text }, { music = { on = false }, ice = "have=c,v,p,g;lit=c,p,v,g;open=1" }).ice == text)
+		assert(Prefs.merge({ ice = text }, { ui = { fps = true } }).ice == text)
+		local back = Cave.decode(kept.ice)
+		assert(back.have.c and back.have.p and not back.have.v and back.lit[1] == "c" and not back.open)
 	end)
 end

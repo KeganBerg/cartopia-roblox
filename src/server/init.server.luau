@@ -54,6 +54,8 @@ local Js = require(Game.__js)
 -- Roblox-only boosts to the web game's odds and gifts (shared/Generous), before anything rolls.
 local Generous = require(ReplicatedStorage.Shared:WaitForChild("Generous"))
 Generous.apply()
+-- The Catacombs' Inferno town theme (shared/Inferno), added to the colour themes before any town loads.
+require(ReplicatedStorage.Shared:WaitForChild("Inferno"))
 
 -- Millisecond clock, so day keys, seasons and events match the web game to the second.
 local function now(): number
@@ -75,6 +77,7 @@ local Crates = require(script.Crates)
 local Arcade = require(script.Arcade)
 local Policies = require(script.Policies)
 local Purchases = require(script.Purchases)
+local Guard = require(script.Guard)
 local Policy = require(ReplicatedStorage.Shared.Policy)
 local Splash = require(script.Splash)
 local Social = require(script.Social)
@@ -520,6 +523,13 @@ do
 		end)
 	end)
 end
+-- Clients ask for a picture they're showing that isn't in yet (server/Pictures.hurry).
+do
+	local pictureRemote = Instance.new("RemoteEvent")
+	pictureRemote.Name = "Picture"
+	pictureRemote.Parent = remotes
+	;(require(script.Pictures) :: any).start(pictureRemote)
+end
 local prefsRemote = Instance.new("RemoteEvent")
 prefsRemote.Name = "Prefs"
 prefsRemote.Parent = remotes
@@ -528,11 +538,34 @@ Rave.start(remotes)
 -- Live events (night, day, rave, weather, banner) the owner starts from the admin panel, in every server.
 local live = LiveEvents.roblox()
 -- Frostfall Cavern's crystal puzzle (server/IceCave, shared/IceCave).
-IceCave.start(remotes)
+IceCave.start(remotes, function(player: Player, text: string)
+	-- (Kept with their account: server/Prefs.)
+	if Prefs.keepIce then
+		Prefs.keepIce(player, text)
+	end
+end)
+-- Hollow Pines Funland's Golden Tickets (server/ThemePark, shared/ThemePark), kept like the cave's.
+require(script.ThemePark).start(remotes, function(player: Player, text: string)
+	if Prefs.keepPark then
+		Prefs.keepPark(player, text)
+		end
+	end)
+-- Shipwreck Cove's key and doubloons (server/Cove, shared/Cove). (No new top-level local: this
+-- script is at Luau's limit.)
+require(script.Cove).start(remotes, function(player: Player, text: string)
+	if Prefs.keepCove then
+		Prefs.keepCove(player, text)
+	end
+end)
 remotes.Parent = ReplicatedStorage
 Prefs.start(DataStoreService:GetDataStore("Prefs_v1"), prefsRemote, Players)
 -- The cities and secrets each player has found (their Warp rows wait until then: Prefs.watchFound).
 Prefs.watchFound(Players, (require(ReplicatedStorage.Shared:WaitForChild("Places")) :: any).entered)
+-- Where everyone is, for the world map's pings (server/MapPings).
+do
+	local MapPings = require(script.MapPings) :: any
+	MapPings.start(Players)
+end
 GetIn.start(towns)
 
 Splash.start()
@@ -1799,6 +1832,12 @@ act.OnServerInvoke = function(player: Player, name: any, ...: any)
 	if not ok then
 		return false, why
 	end
+	-- The Inferno theme is the Catacombs' prize (shared/Inferno): only theirs once it's conquered.
+	if (name == "setCityTheme" and args[1] == "inferno") or (name == "setBuildingTint" and args[2] == "inferno") then
+		if not (require(ReplicatedStorage.Shared.Inferno) :: any).unlocked(player) then
+			return false, "locked"
+		end
+	end
 	local typed = TYPED[name]
 	if typed and type(args[typed]) == "string" then
 		local clean = filtered(player, args[typed])
@@ -2688,20 +2727,65 @@ end)
 -- Frostfall Cavern its own smaller one, shared/SideQuests).
 do
 	local list = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SideQuests")) :: any
-	SideQuests.start(function(userId: number, quest: any): boolean
+	local sideQuests = SideQuests.start(function(userId: number, quest: any, bundleOnly: boolean?): boolean
 		if not towns:isOpen(userId) then
 			return false
 		end
 		local gameStore = require(Game.store).useGame
-		local reward = list.reward(quest, tonumber(towns:save(userId).level) or 1)
+		local prize = quest.prize or {}
+		-- A secret's prize bundle (Kegan's OP prizes): its aura first (server/Rolls, kept on
+		-- QuestHooks: this chunk is at its locals limit), so nothing goes in twice if the player's
+		-- rolls aren't loaded yet (then it's tried again later).
+		if prize.aura then
+			local r = (QuestHooks :: any).rolls
+			if not r or not r:has(userId) then
+				return false
+			end
+			local owned = r.records[userId].auras[prize.aura]
+			if not owned then
+				if not r:grantAura(userId, prize.aura) then
+					return false
+				end
+				-- (Worn at once, so its luck is on straight away.)
+				pcall(r.wear, r, userId, prize.aura)
+			end
+		end
+		local reward = if bundleOnly then { coins = 0 } else list.reward(quest, tonumber(towns:save(userId).level) or 1)
 		towns:_with(userId, function(s: any)
-			local change: { [string]: any } = { updatedAt = now(), coins = (s.coins or 0) + reward.coins }
-			if reward.bucks then
-				change.bucks = (s.bucks or 0) + reward.bucks
+			local change: { [string]: any } = { updatedAt = now(), coins = (s.coins or 0) + reward.coins + (prize.coins or 0) }
+			if reward.bucks or prize.gems then
+				change.bucks = (s.bucks or 0) + (reward.bucks or 0) + (prize.gems or 0)
+			end
+			-- The Catacombs' cars (shared/SideQuests prize.car): one each, never twice.
+			local def = prize.car and (require(Game.data) :: any).carDef(prize.car)
+			if def then
+				local has = false
+				for _, c in s.cars or {} do
+					if c.model == prize.car then
+						has = true
+					end
+				end
+				if not has then
+					local cars = table.clone(s.cars or {})
+					local uid = "q" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+					table.insert(cars, { uid = uid, model = prize.car, color = (def.colors or { "#1a1a1a" })[1], upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
+					change.cars = cars
+				end
+			elseif prize.car then
+				warn(`[Cartopia] side quest car {prize.car} isn't in the game's cars`)
 			end
 			gameStore.setState(change)
-			s.toast(`📜 {quest.name}: {Codes.describe(reward)}!`)
+			if not prize.aura then
+				s.toast(`📜 {quest.name}: {Codes.describe(reward)}!`)
+			end
 		end)
+		-- The Catacombs' trophies (server/Events.award; EventDefs.SPECIAL).
+		if prize.trophy and not bundleOnly then
+			local ev = (QuestHooks :: any).events
+			if ev then
+				pcall(ev.award, ev, userId, prize.trophy)
+			end
+		end
 		saveId(userId)
 		local player = Players:GetPlayerByUserId(userId)
 		if player then
@@ -2709,6 +2793,12 @@ do
 		end
 		return true
 	end)
+	-- The Star Circle's radios and telescope (server/StarCircle) mark the quest's state.
+	require(script.StarCircle).start(remotes, sideQuests)
+	-- The Founder's Key's vault dials (server/CityKey).
+	require(script.CityKey).start(remotes, sideQuests)
+	-- The Lantern Trail's field lamps (server/Lantern).
+	require(script.Lantern).start(remotes, sideQuests)
 end
 
 local rollsInfo: (Player) -> any
@@ -2797,6 +2887,7 @@ do
 		return (if shiny then shiny.name .. " " else "") .. carName(model)
 	end
 	rolls = Rolls.new({
+		-- (QuestHooks.rolls, set below: the side quests' prize bundles give auras.)
 		now = os.time,
 		rand = function(): number
 			return rand:NextNumber()
@@ -3000,6 +3091,7 @@ do
 			end
 		end,
 	})
+	;(QuestHooks :: any).rolls = rolls
 	-- Goal chests and level ups give potions.
 	towns.onChange = function(userId: number, before: any, after: any)
 		if not rolls:has(userId) then
@@ -3300,7 +3392,7 @@ do
 	local MAX_SPEED = 260 -- studs a second; faster is a teleport, not driving
 	local lastAt: { [Player]: Vector3 } = {}
 	local studs: { [Player]: number } = {}
-	local driftAt: { [Player]: number } = {}
+	local driftAt: { [Player]: Guard.DriftState } = {}
 	local drift = Instance.new("RemoteEvent")
 	drift.Name = "EventDrift"
 	drift.Parent = remotes
@@ -3312,10 +3404,9 @@ do
 		if not hum or not hum.SeatPart then
 			return
 		end
-		local t = os.clock()
-		local gap = t - (driftAt[player] or (t - 10))
-		driftAt[player] = t
-		local ok = math.floor(math.min(secs, gap + 1, 30))
+		-- Held to the real time since the last report, however often they report (Guard.drift).
+		local ok, state = Guard.drift(driftAt[player], secs, os.clock())
+		driftAt[player] = state
 		if ok > 0 then
 			events:count(player.UserId, "driftSec", ok)
 		end
@@ -3701,6 +3792,15 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return nil, "too soon"
 			end
 			player:SetAttribute("PlaceTravelAt", t)
+			if spot.drive then
+				-- (A secret road: back in your car on it, facing the way in.)
+				local at = Vector3.new(spot.x, spot.y, spot.z)
+				if not placeInCar(player, CFrame.lookAt(at, at + Vector3.new(spot.dx, 0, spot.dz))) then
+					return nil, "can't drive here"
+				end
+				-- (The client keeps its driving camera: "drive", not the walking one.)
+				return "drive", nil
+			end
 			Drive.set(player, false)
 			setVisiting(player, nil)
 			local at = Vector3.new(spot.x, spot.y + 4, spot.z)
@@ -3763,6 +3863,133 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return nil, "can't drive here"
 			end
 			return true, nil
+		elseif op == "friend" and type(arg) == "number" then
+			-- To a friend in this server (the world map's friend pings, client/Popups/Warp; Kegan,
+			-- 2026-12-18: "click friends on map and teleport to them"). Driving: in your own car
+			-- just behind theirs, on the road they came along. On foot: on foot beside them, facing
+			-- them. Never into a race, and never into a secret (the sewer, the catacombs, the ice
+			-- cave): those stay for each player to find.
+			local host = Players:GetPlayerByUserId(arg)
+			local character = player.Character
+			if not host or host == player or not slotOf(host) then
+				return nil, "friend gone"
+			end
+			if not slotOf(player) or not character then
+				return nil, "claim first"
+			end
+			if not areFriends(player, arg) then
+				return nil, "not friends"
+			end
+			local hostChar = host.Character
+			local hostRoot = hostChar and hostChar:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local hostHum = hostChar and hostChar:FindFirstChildOfClass("Humanoid")
+			if not (hostChar and hostRoot and hostHum) or hostHum.Health <= 0 then
+				return nil, "friend gone"
+			end
+			if GetIn.racing(player) then
+				return nil, "finish race"
+			end
+			if GetIn.racing(host) then
+				return nil, "friend racing"
+			end
+			local hp = hostRoot.Position
+			local Shared = ReplicatedStorage.Shared
+			for _, name in { "Sewer", "IceCave", "Catacombs", "Cove" } do
+				local m = Shared:FindFirstChild(name)
+				local ok, inside = pcall(function()
+					return m ~= nil and (require(m) :: any).inside(hp.X, hp.Y, hp.Z) == true
+				end)
+				if ok and inside then
+					return nil, "friend secret"
+				end
+			end
+			do
+				-- (Up the Rooftop Run or the Sky Climb: no lifts to a friend part way up.)
+				local ok, up = pcall(function()
+					local Sky = require(Shared:WaitForChild("SkyRun")) :: any
+					return (Sky.onRun(hp.X, hp.Y - 3, hp.Z) or 0) >= 3 or (hp.Y > 1700 and Sky.inside(hp.X, hp.Y, hp.Z))
+				end)
+				if ok and up then
+					return nil, "friend secret"
+				end
+			end
+			local t = os.clock()
+			local last = player:GetAttribute("PlaceTravelAt") :: number?
+			if last and t - last < 3 then
+				return nil, "too soon"
+			end
+			player:SetAttribute("PlaceTravelAt", t)
+			-- Up a tower (on a floor or its roof, in Meridian or Downtown Highvale): those floors
+			-- are built only on the screen of whoever rides the lift, so the client takes you up
+			-- by lift to their floor (client/Lifts.joinAt) rather than leaving you on the tower's
+			-- bare top or inside it.
+			if not Drive.isDriving(host) then
+				local okUp, up = pcall(function(): boolean
+					local Metro = require(Shared:WaitForChild("Metro")) :: any
+					local L = require(Shared:WaitForChild("Landscape")) :: any
+					if Metro.inside(hp.X, hp.Z) then
+						return hp.Y > Metro.Y + 12
+					end
+					return hp.X > L.CITY_LO and hp.X < L.CITY_HI and hp.Z > L.CITY_LO and hp.Z < L.CITY_HI and hp.Y > 12
+				end)
+				if okUp and up then
+					pcall(function()
+						player:RequestStreamAroundAsync(hp, 10)
+					end)
+					if not player.Parent or player.Character ~= character then
+						return nil, "try again"
+					end
+					Drive.set(player, false)
+					setVisiting(player, nil)
+					return { up = true, x = hp.X, y = hp.Y, z = hp.Z }, nil
+				end
+			end
+			local look = hostRoot.CFrame.LookVector * Vector3.new(1, 0, 1)
+			local dir = if look.Magnitude > 0.01 then look.Unit else Vector3.new(0, 0, -1)
+			local side = Vector3.new(-dir.Z, 0, dir.X)
+			if Drive.isDriving(host) then
+				-- Their car's length plus a gap behind, else a lane to either side of that.
+				local feet = hp.Y - (hostHum.HipHeight + hostRoot.Size.Y / 2)
+				local yaw = math.atan2(dir.X, dir.Z)
+				local pick: Vector3? = nil
+				for _, off in { -dir * 22, -dir * 22 + side * 10, -dir * 22 - side * 10, -dir * 36 } do
+					local spot = GetIn.clearSpot(CFrame.new(hp + off) * CFrame.Angles(0, yaw, 0), character, feet)
+					if spot then
+						pick = spot.Position
+						break
+					end
+				end
+				-- (Meridian City and the far land are built on each client: the server has no
+				-- ground there, so straight behind them, where they've just driven.)
+				local at = pick or Vector3.new(hp.X - dir.X * 22, feet, hp.Z - dir.Z * 22)
+				if not placeInCar(player, CFrame.lookAt(at, at + dir)) then
+					return nil, "try again"
+				end
+				return "car", nil
+			end
+			-- On foot: a step behind them, else to a side or in front, never through a wall.
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { character, hostChar }
+			params.RespectCanCollide = true
+			local stand = hp + Vector3.new(dir.X, 0, dir.Z) * 1.5
+			for _, off in { -dir * 4, side * 4, -side * 4, dir * 4 } do
+				local hit = workspace:Raycast(hp, off * 1.4, params)
+				if not hit then
+					stand = hp + off
+					break
+				end
+			end
+			pcall(function()
+				player:RequestStreamAroundAsync(stand, 10)
+			end)
+			if not player.Parent or player.Character ~= character then
+				return nil, "try again"
+			end
+			Drive.set(player, false)
+			setVisiting(player, nil)
+			character:PivotTo(CFrame.lookAt(stand + Vector3.new(0, 0.5, 0), Vector3.new(hp.X, stand.Y + 0.5, hp.Z)))
+			return "foot", nil
 		elseif op == "drive" then
 			if not views[player] then
 				return nil, "claim first"
@@ -4425,9 +4652,20 @@ MarketplaceService.ProcessReceipt = function(info: any)
 	return if result == "granted" then Enum.ProductPurchaseDecision.PurchaseGranted else Enum.ProductPurchaseDecision.NotProcessedYet
 end
 
--- A car pack's Game Pass bought in game (payPass above).
+-- A car pack's Game Pass bought in game (payPass above). Exploiters can fire this event with
+-- bought = true for a pass they never paid for, so nothing is given until Roblox itself says they
+-- own it (Guard.ownsPass asks UserOwnsGamePassAsync, waiting a little for a fresh buy to show up).
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, pass: number, bought: boolean)
-	if not bought then
+	if not bought or type(pass) ~= "number" then
+		return
+	end
+	local owns = Guard.ownsPass(function()
+		return pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, pass)
+	end, task.wait)
+	if not owns or not player.Parent then
+		if not owns then
+			warn(`[Cartopia] game pass {pass} for {player.Name}: Roblox doesn't say they own it, nothing given`)
+		end
 		return
 	end
 	for id, p in GamePasses do

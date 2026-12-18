@@ -17,6 +17,7 @@ local function shared(name: string): any
 end
 local Interiors = shared("Interiors")
 local HomeBand = shared("HomeBand")
+local Rooftops = shared("Rooftops")
 local M = Interiors.make
 local hash = M.hash
 
@@ -34,6 +35,7 @@ Floors.MOST = 60 -- floors listed at most (the top ones of a very tall tower)
 Floors.ROOM_MAX = 140 -- a floor's room is at most this wide either way (the middle of a vast one)
 Floors.INSET = 4 -- in from the tower's faces (clear of its corner piers)
 Floors.MIN = 50 -- a floor narrower than this either way is left as plain tower (no room to furnish)
+Floors.ROOF_MAX = 400 -- the roof reaches the tower's edge (a stud in), however big (Meridian's widest is 326)
 Floors.SPAWN = { 0, 9 } -- where you step out of the lift: (a, b), facing +b
 local CELL = 17 -- a cell of furniture: each kind's pieces stay within 8.5 of its middle
 local MOST_CELLS = 16
@@ -117,7 +119,7 @@ function Floors.plan(tower: { [string]: any }, seed: number): { Floor }
 	-- (Right to the edge, a stud in: up there there are no piers in the way, only the railing. The
 	-- narrow way round goes across, so the lift's doors face down the long way.)
 	local s = segs[#segs]
-	local W, D = math.min(s[5] - 2, Floors.ROOM_MAX), math.min(s[6] - 2, Floors.ROOM_MAX)
+	local W, D = math.min(s[5] - 2, Floors.ROOF_MAX), math.min(s[6] - 2, Floors.ROOF_MAX)
 	if W >= 18 and D >= 22 then
 		table.insert(out, { label = "R", name = "Roof", kind = "roof", y = tower.top, x = s[3], z = s[4], yaw = tower.yaw, W = W, D = D, seed = seed * 131 + 999, homes = if band then "roof" else nil, helipad = band ~= nil and band.top == "crown" })
 	end
@@ -145,11 +147,8 @@ local function desk(kit: any, a: number, b: number, s: number, k: number)
 	for _, e in { -1, 1 } do
 		kit:box("DeskLeg", a + e * 2.1, 0, b, 0.3, 2.5, 2.8, "#78909c", "Metal")
 	end
-	-- (On a stand: a foot on the desk and a neck up to the screen.)
-	kit:box("MonitorFoot", a, 2.75, b - s * 0.75, 1, 0.08, 0.7, "#212121", "Metal")
-	kit:box("MonitorNeck", a, 2.75, b - s * 0.75, 0.25, 0.9, 0.15, "#212121", "Metal")
-	kit:box("Monitor", a, 2.75, b - s * 0.9, 2.4, 1.6, 0.15, "#212121", "Metal").y += 0.6
-	kit:box("Screen", a, 2.95, b - s * 0.98, 2.2, 1.3, 0.05, if kit:r(k) < 0.5 then "#4fc3f7" else "#80cbc4", "Neon").y += 0.6
+	-- (Its monitor at the back of the desk, the screen turned to the sitter.)
+	M.monitor(kit, a, 2.75, b - s * 0.75, s, 0, 2.4, 1.6, if kit:r(k) < 0.5 then "#4fc3f7" else "#80cbc4", 0.5)
 	kit:box("Keyboard", a, 2.75, b + s * 0.3, 1.8, 0.1, 0.6, "#424242")
 	kit:box("Mug", a + 1.5, 2.75, b + s * 0.2, 0.4, 0.5, 0.4, M.bright(kit, k + 3))
 	-- The chair, pulled up on the sitter's side.
@@ -286,11 +285,11 @@ end
 local MODULES: { [string]: { (kit: any, a: number, b: number, k: number) -> () } } = {}
 
 MODULES.offices = {
-	function(kit, a, b, k) -- a pod of four desks with a screen between
+	function(kit, a, b, k) -- a pod of four desks with a screen between, the monitors back to back on it
 		kit:box("Divider", a, 0, b, 10, 4, 0.3, "#b0bec5", "SmoothPlastic")
 		for _, e in { -1, 1 } do
-			desk(kit, a + e * 2.6, b - 2, 1, k + e)
-			desk(kit, a + e * 2.6, b + 2, -1, k + e + 4)
+			desk(kit, a + e * 2.6, b - 2, -1, k + e)
+			desk(kit, a + e * 2.6, b + 2, 1, k + e + 4)
 		end
 		M.plant(kit, a + 7, b - 6, 1)
 	end,
@@ -624,6 +623,31 @@ function Floors.room(f: Floor): { Piece }
 	if f.homes and not roof then
 		liftCore(kit, f, info, false)
 		return kit.out, {}
+	end
+	if roof then
+		-- The roof is shared/Rooftops' (parapet, lift lobby, terrace, plant).
+		-- (A home tower's roof: the Crown Suite's helipad keeps its circle clear, and the
+		-- penthouse's hot tub takes the terrace cell nearest the lift.)
+		local padB = D / 2 - Floors.PAD_R - 2
+		local skipped = Rooftops.build(kit, W, D, {
+			keep = if f.helipad then { { 0, padB, Floors.PAD_R + 2 } } else nil,
+			skip = if f.homes == "roof" then 1 else 0,
+		})
+		if f.helipad then
+			helipad(kit, 0, padB)
+		end
+		if f.homes == "roof" and skipped[1] then
+			hotTub(kit, skipped[1][1], skipped[1][2])
+		end
+		local people = Interiors.settle(kit, -W / 2 + 2, W / 2 - 2, -D / 2 + 2, D / 2 - 2, 0, 3)
+		for i = #people, 1, -1 do
+			local sp = people[i]
+			local onPad = f.helipad and math.abs(sp.a) < Floors.PAD_R + 1 and math.abs(sp.b - padB) < Floors.PAD_R + 1
+			if onPad or (not sp.seat and math.abs(sp.a - Floors.SPAWN[1]) < 5 and math.abs(sp.b - Floors.SPAWN[2]) < 6) then
+				table.remove(people, i)
+			end
+		end
+		return kit.out, people
 	end
 	local flatsTier = if f.kind == "apartments" or f.kind == "lofts" then Floors.flatsTier(W, D) else nil
 	-- The floor slab (on the roof, a deck over the tower's top).

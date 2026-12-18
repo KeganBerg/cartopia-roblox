@@ -382,6 +382,16 @@ return function(test)
 			many[i] = `t{i}`
 		end
 		expectEq(#Prefs.cleanUi({ tips = many }).tips, Prefs.MAX_TIPS, "tips capped")
+		expectEq(Prefs.clean(nil).ui.title, "all", "titles show by default")
+		expectEq(Prefs.clean(nil).ui.auraFx, true, "aura effect on by default")
+		expectEq(Prefs.cleanUi({ auraFx = false }).auraFx, false, "aura effect can be turned off")
+		expectEq(Prefs.cleanUi({ title = "none" }).title, "none", "titles can be hidden")
+		expectEq(Prefs.cleanUi({ title = "SideQuestTitle" }).title, "SideQuestTitle", "one title can be picked")
+		expectEq(Prefs.cleanUi({ title = "Hacker" }).title, "all", "unknown title is all")
+		for _, n in require("../src/shared/HeadTitles").ORDER do
+			expectEq(Prefs.cleanTitle(n), n, "every head title can be picked: " .. n)
+		end
+		expectEq(Prefs.merge(Prefs.clean(nil), { ui = { title = "none" } }).ui.title, "none", "a pick from the client is kept")
 		local a = Prefs.merge(p, { ui = { graphics = "saver", tips = { "gems" } } })
 		expectEq(a.ui.graphics, "saver", "settings change")
 		expectEq(a.music.volume, 0.5, "sound kept")
@@ -389,6 +399,10 @@ return function(test)
 		expectEq(b.music.on, false, "sound change")
 		expectEq(b.ui.graphics, "saver", "settings kept through a sound change")
 		expectEq(b.ui.tips[1], "gems", "tips kept")
+		-- The day the daily pop-ups last opened by themselves (once a day, not every rejoin).
+		expectEq(Prefs.cleanUi({ autoDay = "2026-12-18" }).autoDay, "2026-12-18", "pop-up day kept")
+		expectEq(Prefs.cleanUi({ autoDay = "tomorrow" }).autoDay, nil, "only a date")
+		expectEq(Prefs.merge(Prefs.merge(p, { ui = { autoDay = "2026-12-18" } }), { music = { on = true, volume = 0.4 } }).ui.autoDay, "2026-12-18", "kept through a sound change")
 	end)
 	test("towns: track skins go on a tank by level, and only on a tank", function()
 		expectEq(Towns.check("skinTracks", { "c1", "magma" }, 2), true, "skinTracks")

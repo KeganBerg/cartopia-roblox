@@ -9,6 +9,18 @@ local serde = require("@lune/serde")
 local process = require("@lune/process")
 local Emu = require("./roblox")
 local roblox = require("@lune/roblox")
+-- A perspective camera's projection, as Roblox's (FieldOfView is the vertical angle), for
+-- client/Jobs.spread. (Here, not in roblox.luau: clicks.luau implements its own, and Lune lets a
+-- method be implemented only once.)
+pcall(roblox.implementMethod, "Camera", "WorldToViewportPoint", function(cam, p)
+	local v = cam.CFrame:PointToObjectSpace(p)
+	local size = cam.ViewportSize
+	local z = -v.Z
+	local f = (size.Y / 2) / math.tan(math.rad(cam.FieldOfView) / 2)
+	local x = size.X / 2 + (if z ~= 0 then v.X / z * f else 0)
+	local y = size.Y / 2 - (if z ~= 0 then v.Y / z * f else 0)
+	return roblox.Vector3.new(x, y, z), z > 0 and x >= 0 and x <= size.X and y >= 0 and y <= size.Y
+end)
 local Instance, Vector3 = roblox.Instance, roblox.Vector3
 
 local place, out = process.args[1] or "build/place.rbxl", process.args[2] or "build/town.json"

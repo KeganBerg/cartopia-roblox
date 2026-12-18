@@ -1454,7 +1454,7 @@ function HomeRooms.inside(st: any): { Piece }
 			r:span("CorridorEnd", e * (span + 0.5) - 0.5, e * (span + 0.5) + 0.5, 0, v0, v1, H, WALL, nil, true)
 			-- (And the row's end wall, glass to corridor: past it is the tower's corner, nobody's.)
 			r:span("RowEnd", e * (span + 0.5) - 0.5, e * (span + 0.5) + 0.5, 0, side * (T / 2 - 0.3), v0, H, WALL, nil, true)
-			local sign = r:box("ExitSign", e * (span - 0.2), 8.2, (v0 + v1) / 2, 0.2, 0.8, 2.4, "#2e7d32", "Neon")
+			local sign = r:box("ExitSign", e * (span - 0.2), 8.2, (v0 + v1) / 2, 2.4, 0.8, 0.2, "#2e7d32", "Neon")
 			sign.ry = (sign.ry or 0) + (if e > 0 then HALF_PI else -HALF_PI)
 			sign.text = "EXIT"
 			sign.tc = "#ffffff"

@@ -22,7 +22,7 @@ return function(test)
 	end)
 
 	test("places: the Warp menu's spots are on the road, in the place, facing in", function()
-		for _, id in { "meridian", "highvale", "chinatown", "financial" } do
+		for _, id in { "meridian", "highvale", "chinatown", "financial", "seaport" } do
 			local s = Places.spot(id)
 			assert(s, `no spot for {id}`)
 			assert(math.abs(s.dx * s.dx + s.dz * s.dz - 1) < 1e-3, "a unit way")
@@ -63,6 +63,26 @@ return function(test)
 		assert(Places.at(t.x, t.z) and (Places.at(t.x, t.z) :: any).id == "streetrace", "in the street race's place")
 		assert(t.y == route.y, "on the street's top")
 		assert(t.dx * g.dx + t.dz * g.dz > 0.99, "facing the gate's way")
+	end)
+
+	test("places: every map pin warps somewhere (the cliff camps too)", function()
+		for _, p in Places.LIST do
+			-- (The Raceway's pin uses its own travel remote: server/Raceway.)
+			if p.pin and p.id ~= "raceway" then
+				local s = Places.spot(p.id)
+				assert(s, `{p.id}'s pin has no Warp spot`)
+				assert(math.abs(s.dx * s.dx + s.dz * s.dz - 1) < 1e-3, `{p.id}: a unit way`)
+			end
+		end
+		for _, c in Landscape.CAMPS do
+			local s = Places.spot(`camp_{c.kind}`)
+			assert(s, `no spot for camp {c.kind}`)
+			-- On its track, not yet on the pad, and driving on reaches the camp.
+			assert(Landscape.campTrack(s.x, s.z) < Landscape.TRACK_HALF, `{c.kind}: off its track`)
+			assert(not Places.inside(`camp_{c.kind}`, s.x, s.z), `{c.kind}: starts on the pad`)
+			assert(Places.inside(`camp_{c.kind}`, s.x + s.dx * 45, s.z + s.dz * 45), `{c.kind}: driving on doesn't reach it`)
+			assert(math.abs(s.y - Landscape.sample(s.x, s.z).h) < 1e-6, `{c.kind}: not on the ground`)
+		end
 	end)
 
 	test("places: rumours are hints, never pins or rows", function()

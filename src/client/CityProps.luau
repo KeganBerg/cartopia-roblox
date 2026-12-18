@@ -20,6 +20,7 @@ local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :
 local Paint = require(Shared.Models:WaitForChild("Paint")) :: any
 local Catalog = require(Shared.Models:WaitForChild("Catalog")) :: any
 local PropHits = require(Shared:WaitForChild("PropHits")) :: any
+local Grand = require(Shared.Models:WaitForChild("Grand")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
 local FadeIn = require(script.Parent:WaitForChild("FadeIn"))
 
@@ -29,6 +30,8 @@ local CELL = 200 -- the lookup grid
 local SLACK = 80 -- built within a prop's reach, cleared past reach + this
 local MOST = 420 -- built at once, nearest first
 local PER_TICK = 40 -- built per check (spreads the work over a few frames)
+local BUDGET = 0.003 -- seconds of a frame that may go on building; the rest waits for the next frame
+local LEAD = 1.5 -- seconds ahead, at the player's speed, that props count as near (built before you reach them)
 -- Phones and low graphics settings (client/Detail): fewer at once, and each kind only out to
 -- LOW_REACH (trees still read from down the street; hydrants and meters only up close).
 local MOST_LOW = 220
@@ -47,6 +50,39 @@ local LAMP_NIGHT = "#ffd27a"
 -- by them), and for every other kind the plain invisible shapes fitted to it (shared/PropHits),
 -- never its meshes (a mesh collides as its whole box: the lamp's curved pole stood an invisible
 -- wall out over the kerb).
+
+-- A suburb home's or roadside shop's own pieces a player stands on and bumps into, as in the towns
+-- (server/TownView): its blocks and wedges as drawn (not glass-thin or tiny bits), and its roof's
+-- meshes, which collide as their own shape (the packs' meshes keep Roblox's hull, exact for a
+-- roof). Before 2026-12-18 only the box below its roof was solid: a player on a pitched roof sank
+-- through the shingles to the top of the walls. Other meshes (shrubs, lamps, mailboxes) stay
+-- clear. `box` is its main walls (MetroEdge lot core, already scaled): a mesh counts as roof when
+-- it starts near or over their top and spans a fifth of their footprint.
+local function solidHome(m: Model, box: { number })
+	local at = m:GetPivot()
+	local top, area = box[5], box[3] * box[4]
+	for _, d in m:GetDescendants() do
+		if not d:IsA("BasePart") or d.Name == "Solid" or d.Name == "Hit" then
+			continue
+		end
+		local s = d.Size
+		if d.Transparency >= 0.9 or s.X + s.Y + s.Z < 3 then
+			continue
+		end
+		if d:IsA("MeshPart") then
+			local cf = at:ToObjectSpace(d.CFrame)
+			local rx, ry, rz = cf.RightVector, cf.UpVector, cf.LookVector
+			local hx = math.abs(rx.X) * s.X + math.abs(ry.X) * s.Y + math.abs(rz.X) * s.Z
+			local hy = math.abs(rx.Y) * s.X + math.abs(ry.Y) * s.Y + math.abs(rz.Y) * s.Z
+			local hz = math.abs(rx.Z) * s.X + math.abs(ry.Z) * s.Y + math.abs(rz.Z) * s.Z
+			if cf.Position.Y - hy / 2 < top - 2 or hx * hz < area * 0.2 then
+				continue
+			end
+		end
+		d.CanCollide = true
+		d.CanQuery = true
+	end
+end
 
 -- box: a solid box cars stop at, { x, z, width, depth, top } in the model's frame (the suburbs'
 -- houses and shops, shared/MetroEdge: their meshes aren't solid).
@@ -115,6 +151,9 @@ local function build(p: Prop, pool: { any }): Model?
 			return nil
 		end
 		m = copy:Clone() :: Model
+		if p.scale ~= 1 then
+			m:ScaleTo(m:GetScale() * p.scale)
+		end
 	else
 		if not Builder.complete(p.name) then
 			return nil
@@ -197,6 +236,9 @@ local function build(p: Prop, pool: { any }): Model?
 	end
 	if p.box then
 		local b = p.box
+		-- Its windows real glass that lights up at night, as the towns' and the city's services'.
+		Grand.glazeModel(m)
+		solidHome(m, b)
 		local solid = Instance.new("Part")
 		solid.Name = "Solid"
 		solid.Anchored = true
@@ -248,12 +290,15 @@ function CityProps.start()
 		local span = math.ceil((farthest + SLACK) / CELL)
 		local built: { Prop } = {}
 		local wait = 0
+		local last: Vector3? = nil
+		local lastAt = os.clock()
 		RunService.Heartbeat:Connect(function(dt)
 			wait -= dt
 			if wait > 0 then
 				return
 			end
 			wait = 0.35
+			local start = os.clock()
 			local low = Detail.low()
 			local most = if low then MOST_LOW else MOST
 			local function reachOf(q: Prop): number
@@ -269,13 +314,26 @@ function CityProps.start()
 			if not p then
 				return
 			end
+			-- Where the player will be LEAD seconds on at their speed: a prop counts as near as the
+			-- nearer of now and then, so the street ahead is dressed before it's reached.
+			local now = os.clock()
+			local vel = if last then (p - last) / math.max(now - lastAt, 1 / 60) else Vector3.zero
+			last, lastAt = p, now
+			vel = Vector3.new(vel.X, 0, vel.Z)
+			if vel.Magnitude > 400 then -- (a teleport, not driving)
+				vel = Vector3.zero
+			end
+			local ahead = p + vel * LEAD
+			local function near(at: Vector3): number
+				return math.min(Detail.distance(at, p), Detail.distance(at, ahead))
+			end
 			-- Clear what's been left behind (everything, once out of the city).
 			local inCity = Metro.inside(p.X, p.Z, farthest) or MetroEdge.near(p.X, p.Z, farthest) or Downtown.inside(Landscape, p.X, p.Z, farthest)
 			for i = #built, 1, -1 do
 				local b = built[i]
-				if not inCity or (b.at - p).Magnitude > reachOf(b) + SLACK then
+				if not inCity or near(b.at) > reachOf(b) + SLACK then
 					if b.model then
-						b.model:Destroy()
+						FadeIn.out(b.model)
 						b.model = nil
 					end
 					table.remove(built, i)
@@ -291,7 +349,7 @@ function CityProps.start()
 				for iz = cz - span, cz + span do
 					for _, q in grid[key(ix, iz)] or {} do
 						if not q.model then
-							local d = (q.at - p).Magnitude
+							local d = near(q.at)
 							if d < reachOf(q) then
 								table.insert(want, { prop = q, d = d })
 							end
@@ -302,8 +360,19 @@ function CityProps.start()
 			if #want == 0 then
 				return
 			end
+			-- Nearest first, and what the camera looks towards before what's behind it.
+			local look = if cam then cam.CFrame.LookVector else Vector3.zAxis
+			local function urgency(w: { prop: Prop, d: number }): number
+				local to = Vector3.new(w.prop.at.X - p.X, 0, w.prop.at.Z - p.Z)
+				local m = to.Magnitude
+				local facing = if m > 1 then (to.X * look.X + to.Z * look.Z) / m else 1
+				return w.d * (1.6 - 0.6 * facing)
+			end
+			for _, w in want do
+				(w :: any).u = urgency(w)
+			end
 			table.sort(want, function(a, b)
-				return a.d < b.d
+				return (a :: any).u < (b :: any).u
 			end)
 			local made = 0
 			local partsNow = 0
@@ -315,13 +384,18 @@ function CityProps.start()
 				if made >= PER_TICK then
 					break
 				end
+				if os.clock() - start > BUDGET then
+					-- (Out of this frame's share: the rest next frame, not in 0.35 s.)
+					wait = 0
+					break
+				end
 				-- Full (by count, or on a phone by parts): make room by dropping the furthest ones
 				-- built, if they're further than this.
 				local blocked = false
 				while #built >= most or partsNow >= partsMost do
 					local far, fi = -1, 0
 					for i, b in built do
-						local d = (b.at - p).Magnitude
+						local d = near(b.at)
 						if d > far then
 							far, fi = d, i
 						end
@@ -332,7 +406,7 @@ function CityProps.start()
 					end
 					local b = built[fi]
 					if b.model then
-						b.model:Destroy()
+						FadeIn.out(b.model)
 						b.model = nil
 					end
 					partsNow -= b.parts or 0

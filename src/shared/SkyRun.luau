@@ -1,0 +1,1880 @@
+--!strict
+-- The Rooftop Run and the Sky Climb: a secret parkour course over downtown Meridian (shared/Metro),
+-- on foot only (Kegan, 2026-12-18: "secrets and exploration are the focus").
+--
+--   Rooftop Run  A rusty fire escape round the side of an old podium block's shops (its drop ladder
+--                hangs out of reach: climb the dumpster) leads onto the roofs. From there you climb
+--                the next tower's face by its billboards, cross the street on a tower crane's jib to
+--                the city's tallest tower, and climb its setbacks (a builders' scaffold, window
+--                cleaners' cradles, the giant screen's frame) and its spire to the crow's nest at
+--                the very top: the end of the run (shared/SideQuests "rooftop").
+--   Sky Climb    From the crow's nest it keeps going up, about 3,000 studs over the city, on giant
+--                floating things from the game's own models (cars, buses, the towns' buildings,
+--                the fair, the blimp and planes, the rocket), zone by zone (Rush Hour, Cloud Town,
+--                Funfair Drift, Storm Front, Edge of Space) to the Summit (shared/SideQuests
+--                "skyclimb", Kegan's prize).
+--
+-- Falls fade back to your last checkpoint (client/SkyRun); the checkpoints are the two quests'
+-- steps, so the server keeps them (server/SideQuests). Every jump is fair at a walk, so it plays on
+-- phones (tests/skyrun: a full scripted run over the solid pieces, jump by jump).
+--
+-- Plain arithmetic, so the tests and preview tools can use it. Pieces are in world space:
+--   { n, s, x, y, z, w, h, d, ry, rx?, rz?, c, m, solid?, t?, fine?, light?, text?, ... }
+-- client/SkyRun makes each a part at CFrame.new(x, y, z) * CFrame.Angles(0, ry, 0) *
+-- CFrame.Angles(rx, 0, rz). Shapes: "Block", "Wedge", "Cylinder" (along x), "Ball", "Egg" (a
+-- sphere mesh stretched to the size), "Truss" (an invisible TrussPart: what an avatar climbs).
+-- Models are the game's own (shared/Models/Catalog), placed by client/SkyRun:
+--   { name, x, y, z, yaw, scale, paint?, stand (its landing box's index in SkyRun.stands()) }
+
+local env = (getfenv(1) :: any)
+local function shared(name: string): any
+	if env.game then
+		return require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name)) :: any
+	end
+	return (require :: any)(`./{name}`)
+end
+local function catalog(): any
+	if env.game then
+		return require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Models"):WaitForChild("Catalog")) :: any
+	end
+	return (require :: any)("./Models/Catalog")
+end
+local Metro = shared("Metro")
+
+local SkyRun = {}
+
+SkyRun.NAME = "ROOFTOP RUN"
+SkyRun.SKY_NAME = "SKY CLIMB"
+
+-- ---- An avatar's jump --------------------------------------------------------------------------
+-- (server/Drive: WalkSpeed 16, JumpPower 50; Roblox's gravity 196.2.)
+SkyRun.WALK = 16
+SkyRun.JUMP_V = 50
+SkyRun.GRAVITY = 196.2
+SkyRun.APEX = SkyRun.JUMP_V * SkyRun.JUMP_V / (2 * SkyRun.GRAVITY) -- ~6.37 studs
+SkyRun.STEP_UP = 1.2 -- what you walk up without jumping
+
+-- How far (across) a jump carries at a walk before you're back down to `rise` over where you left.
+function SkyRun.carry(rise: number): number
+	local v, g = SkyRun.JUMP_V, SkyRun.GRAVITY
+	local disc = v * v - 2 * g * rise
+	if disc < 0 then
+		return 0
+	end
+	return SkyRun.WALK * (v + math.sqrt(disc)) / g
+end
+-- How high the jump is (over where you left) once it's `x` studs across.
+function SkyRun.arc(x: number): number
+	local t = x / SkyRun.WALK
+	return SkyRun.JUMP_V * t - SkyRun.GRAVITY * t * t / 2
+end
+-- The most a gap (edge to edge, across) may be for a jump `rise` up, with room to spare: what the
+-- course is laid to. tests/skyrun checks every jump against it.
+SkyRun.MAX_RISE = 4.2
+function SkyRun.maxGap(rise: number): number
+	if rise > SkyRun.MAX_RISE then
+		return -1
+	end
+	return SkyRun.carry(math.max(rise, 0)) - 2.6
+end
+
+-- ---- Pieces and stands -------------------------------------------------------------------------
+
+export type Piece = { [string]: any }
+-- A stand: a solid top you land on, a box turned ry about y: its top's middle (x, top, z), w across
+-- its own x and d across its own z. via: how you get onto it from the one before:
+-- "hop" (a jump), "walk" (level, touching), "climb" (up the ladder `ladder`), "start".
+export type Stand = { n: string?, x: number, z: number, top: number, w: number, d: number, ry: number, via: string, ladder: number?, tag: string?, down: boolean? }
+
+local YAW = Metro.YAW
+local HALF_PI = math.pi / 2
+
+-- World direction of city direction (du, dv) and the yaw that turns a part's own x onto it.
+local function dirWorld(du: number, dv: number): (number, number)
+	return du * math.cos(YAW) + dv * math.sin(YAW), -du * math.sin(YAW) + dv * math.cos(YAW)
+end
+local function yawOf(wx: number, wz: number): number
+	return math.atan2(-wz, wx)
+end
+SkyRun.yawOf = yawOf
+local function cityYaw(du: number, dv: number): number
+	return yawOf(dirWorld(du, dv))
+end
+
+local function hash(a: number, b: number, c: number?): number
+	local h = math.sin(a * 127.1 + b * 311.7 + (c or 0) * 74.7) * 43758.5453
+	return h - math.floor(h)
+end
+SkyRun.hash = hash
+
+local function shade(hex: string, k: number): string
+	local r, g, b = tonumber(string.sub(hex, 2, 3), 16) :: number, tonumber(string.sub(hex, 4, 5), 16) :: number, tonumber(string.sub(hex, 6, 7), 16) :: number
+	local function c(v: number): string
+		return string.format("%02x", math.clamp(math.floor(v * k + 0.5), 0, 255))
+	end
+	return "#" .. c(r) .. c(g) .. c(b)
+end
+SkyRun.shade = shade
+
+-- The course as it's laid: its pieces, stands, models, ladders and checkpoints.
+type Course = {
+	pieces: { Piece },
+	stands: { Stand },
+	models: { { [string]: any } },
+	ladders: { { [string]: any } },
+	checks: { { [string]: any } },
+}
+
+local C: Course = { pieces = {}, stands = {}, models = {}, ladders = {}, checks = {} }
+
+local function put(p: Piece): Piece
+	p.ry = p.ry or 0
+	p.m = p.m or "SmoothPlastic"
+	table.insert(C.pieces, p)
+	return p
+end
+
+-- A solid stand (a block), drawn: its top at `top`. Returns its index in the stands.
+local function stand(n: string, x: number, z: number, top: number, w: number, d: number, h: number, ry: number, c: string, m: string?, via: string?, extra: { [string]: any }?): number
+	local p = put({ n = n, s = "Block", x = x, y = top - h / 2, z = z, w = w, h = h, d = d, ry = ry, c = c, m = m, solid = true })
+	if extra then
+		for k, v in extra do
+			p[k] = v
+		end
+	end
+	table.insert(C.stands, { n = n, x = x, z = z, top = top, w = w, d = d, ry = ry, via = via or "hop" })
+	return #C.stands
+end
+
+-- A point `a` along and `o` across from (x, z), with yaw ry (a part's own x along `a`).
+local function along(x: number, z: number, ry: number, a: number, o: number): (number, number)
+	local ax, az = math.cos(ry), -math.sin(ry)
+	local ox, oz = math.sin(ry), math.cos(ry)
+	return x + ax * a + ox * o, z + az * a + oz * o
+end
+SkyRun.along = along
+
+-- ---- Ladders ------------------------------------------------------------------------------------
+-- A ladder drawn like the towns' (two rails and rungs: shared/Models/Ladders) with an invisible
+-- truss in it (what an avatar climbs), from y0 to y1 at (x, z), its rungs across ry, climbed from the
+-- side `face` (+1: from +z in its frame). Its top is level with what you step off onto.
+local function ladder(x: number, z: number, y0: number, y1: number, ry: number, c: string?, cage: boolean?): number
+	local h = y1 - y0
+	local col = c or "#c9ced3"
+	put({ n = "Truss", s = "Truss", x = x, y = y0 + h / 2, z = z, w = 2, h = h, d = 2, ry = ry, c = col, solid = true, t = 1 })
+	for _, s in { -1, 1 } do
+		local rx, rz = along(x, z, ry, s * 1.15, 0)
+		put({ n = "LadderRail", s = "Block", x = rx, y = y0 + h / 2, z = rz, w = 0.3, h = h, d = 0.5, ry = ry, c = col, m = "Metal" })
+	end
+	local k = 0
+	local y = y0 + 0.8
+	while y < y1 - 0.2 do
+		put({ n = "Rung", s = "Cylinder", x = x, y = y, z = z, w = 2.3, h = 0.22, d = 0.22, ry = ry, c = col, m = "Metal", fine = k % 2 == 1 })
+		y += 1.1
+		k += 1
+	end
+	if cage then
+		-- A safety cage: hoops every 6 studs from 8 up and three bars.
+		local hy = y0 + 8
+		while hy < y1 - 1 do
+			for _, s in { -1, 1 } do
+				local bx, bz = along(x, z, ry, s * 1.6, 1.2)
+				put({ n = "Cage", s = "Block", x = bx, y = hy, z = bz, w = 0.2, h = 0.2, d = 2.6, ry = ry, c = col, m = "Metal", fine = true })
+			end
+			local fx, fz = along(x, z, ry, 0, 2.4)
+			put({ n = "Cage", s = "Block", x = fx, y = hy, z = fz, w = 3.4, h = 0.2, d = 0.2, ry = ry, c = col, m = "Metal", fine = true })
+			hy += 6
+		end
+		if y1 - y0 > 10 then
+			for _, o in { { -1.6, 1.2 }, { 1.6, 1.2 }, { 0, 2.4 } } do
+				local bx, bz = along(x, z, ry, o[1], o[2])
+				put({ n = "CageBar", s = "Block", x = bx, y = (y0 + 8 + y1) / 2, z = bz, w = 0.15, h = y1 - y0 - 8, d = 0.15, ry = ry, c = col, m = "Metal", fine = true })
+			end
+		end
+	end
+	table.insert(C.ladders, { x = x, z = z, y0 = y0, y1 = y1, ry = ry })
+	return #C.ladders
+end
+
+-- ---- Detailed rooftop things (solid stands, dressed) ---------------------------------------------
+
+-- An air-con unit: a grey box with a fan grille on top, louvres down its sides.
+local function aircon(x: number, z: number, top: number, w: number, d: number, ry: number, via: string?): number
+	local i = stand("AirCon", x, z, top, w, d, 4, ry, "#b7bcc2", "Metal", via)
+	put({ n = "AirConFan", s = "Cylinder", x = x, y = top + 0.06, z = z, w = 0.1, h = math.min(w, d) * 0.7, d = math.min(w, d) * 0.7, ry = ry, rz = HALF_PI, c = "#3a3f44", m = "Metal" })
+	for _, s in { -1, 1 } do
+		local lx, lz = along(x, z, ry, 0, s * (d / 2 + 0.05))
+		put({ n = "Louvre", s = "Block", x = lx, y = top - 2.2, z = lz, w = w * 0.8, h = 2.4, d = 0.1, ry = ry, c = "#8d949b", m = "Metal", fine = true })
+	end
+	return i
+end
+
+-- A rooftop water tank on legs (the old wooden kind): you land on its lid.
+local function waterTank(x: number, z: number, top: number, r: number, via: string?): number
+	local legs = 7
+	local body = 9
+	local i = #C.stands + 1
+	put({ n = "TankBody", s = "Cylinder", x = x, y = top - body / 2, z = z, w = body, h = r * 2, d = r * 2, rz = HALF_PI, c = "#8d6e63", m = "WoodPlanks", solid = true })
+	table.insert(C.stands, { x = x, z = z, top = top, w = r * 1.4, d = r * 1.4, ry = 0, via = via or "hop" })
+	for _, k in { 0.25, 0.5, 0.75 } do
+		put({ n = "TankHoop", s = "Cylinder", x = x, y = top - body * k, z = z, w = 0.35, h = r * 2 + 0.25, d = r * 2 + 0.25, rz = HALF_PI, c = "#37474f", m = "Metal", fine = true })
+	end
+	put({ n = "TankLid", s = "Cylinder", x = x, y = top + 0.15, z = z, w = 0.3, h = r * 2 + 0.4, d = r * 2 + 0.4, rz = HALF_PI, c = "#6d4c41", m = "WoodPlanks" })
+	for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+		put({ n = "TankLeg", s = "Block", x = x + c[1] * r * 0.6, y = top - body - legs / 2, z = z + c[2] * r * 0.6, w = 0.8, h = legs, d = 0.8, c = "#37474f", m = "Metal" })
+	end
+	return i
+end
+
+-- A checkpoint pad: a glowing ring and a flag on a stand (client/SkyRun lights it once reached).
+local function checkpoint(si: number, label: string, zone: string)
+	local s = C.stands[si]
+	s.tag = "check"
+	put({ n = "CheckRing", s = "Cylinder", x = s.x, y = s.top + 0.08, z = s.z, w = 0.16, h = 7, d = 7, rz = HALF_PI, c = "#ffd54f", m = "Neon", tag = `check:{#C.checks + 1}` })
+	put({ n = "CheckDisc", s = "Cylinder", x = s.x, y = s.top + 0.1, z = s.z, w = 0.16, h = 6, d = 6, rz = HALF_PI, c = "#37474f", m = "Metal" })
+	local fx, fz = along(s.x, s.z, s.ry, 2.6, 2.6)
+	put({ n = "CheckPole", s = "Cylinder", x = fx, y = s.top + 3.5, z = fz, w = 7, h = 0.3, d = 0.3, rz = HALF_PI, c = "#eceff1", m = "Metal" })
+	put({ n = "CheckFlag", s = "Block", x = fx + 0.0, y = s.top + 6.1, z = fz, w = 2.6, h = 1.6, d = 0.08, ry = s.ry, c = "#ffb300", m = "Fabric", tag = `flag:{#C.checks + 1}` })
+	table.insert(C.checks, { stand = si, x = s.x, y = s.top, z = s.z, ry = s.ry, label = label, zone = zone })
+end
+
+-- ---- The city's towers ---------------------------------------------------------------------------
+
+-- A tower's mass, from shared/Metro (by its lot's seed): { u, v, w, d, y0, top } in city space.
+type Mass = { u: number, v: number, w: number, d: number, y0: number, top: number }
+local function massesOf(seed: number): { Mass }
+	local out = {}
+	for _, r in Metro.towers() do
+		if r[9] == seed then
+			local u, v = Metro.toCity(r[1], r[3])
+			table.insert(out, { u = u, v = v, w = r[4], d = r[6], y0 = r[2] - r[5] / 2, top = r[2] + r[5] / 2 })
+		end
+	end
+	table.sort(out, function(a, b)
+		return a.top < b.top
+	end)
+	return out
+end
+
+-- The city's tallest building (its spire is the highest thing in Meridian) and the one across the
+-- street with the billboards.
+SkyRun.TALL_SEED = 5961
+SkyRun.NEXT_SEED = 5431
+SkyRun.CORNICE_UP = 8.4
+-- The gantry over the big tower's real roof: over its lift's hut (12.5), the hut's air-con (14) and
+-- its lamp posts (13.4), and out of client/Lifts' hidden band (up to 14) with its underside.
+SkyRun.GANTRY_UP = 15.4 -- a roof deck's top over the roof (over client/Horizon's cornice cap)
+
+-- ---- The Rooftop Run ----------------------------------------------------------------------------
+
+-- A climb up a tower's face: from stand `from` (near the wall, low) to `y1` (a stand's top), in
+-- the face's frame: (fu, fv) on the wall (city), `al` the face's along direction (city unit), `out`
+-- its outward normal (city unit), between a0 and a1 along it. kind picks the dressing.
+type Face = { fu: number, fv: number, au: number, av: number, ou: number, ov: number, a0: number, a1: number }
+local function facePoint(f: Face, a: number, o: number): (number, number)
+	return Metro.toWorld(f.fu + f.au * a + f.ou * o, f.fv + f.av * a + f.ov * o)
+end
+local function faceYaw(f: Face): number
+	return cityYaw(f.au, f.av)
+end
+-- Which of a face-turned part's faces looks out from the wall ("Front" is its -z).
+local function faceFront(f: Face): string
+	local ry = faceYaw(f)
+	local ox, oz = dirWorld(f.ou, f.ov)
+	return if math.sin(ry) * ox + math.cos(ry) * oz < 0 then "Front" else "Back"
+end
+
+local AD_WORDS = {
+	{ "MERIDIAN COLA", "#d32f2f", "#ffffff" },
+	{ "DRIVE BIG", "#1565c0", "#ffeb3b" },
+	{ "SKY HIGH INSURANCE", "#00897b", "#ffffff" },
+	{ "TURBO TACOS", "#ef6c00", "#fff3e0" },
+	{ "ZIPPY CAR WASH", "#6a1b9a", "#ffffff" },
+	{ "GEMS GEMS GEMS", "#ad1457", "#fce4ec" },
+	{ "OCTANE ENERGY", "#212121", "#76ff03" },
+	{ "VISIT HIGHVALE", "#2e7d32", "#ffffff" },
+}
+
+-- A climb up a face goes in two bands out from the wall (clear of the cornice caps, 3 out): an
+-- inner one and an outer one, the climb sweeping along one, then turning out (or in) to sweep back
+-- along the other, so nothing is ever just over the band you're on.
+local BANDS = { { o0 = 3.6, o1 = 7.8 }, { o0 = 10.2, o1 = 14.4 } }
+local HOP_A, HOP_O = 4.6, 4.2 -- a hop stand's size along and out
+
+-- A rest on the climb (a stand `wide` along, in band b at along a): a billboard's catwalk, a
+-- scaffold bay, a window cleaners' cradle or the screen's gantry, by theme, dressed.
+local function rest(f: Face, a: number, b: number, top: number, wide: number, theme: string, k: number): number
+	local ry = faceYaw(f)
+	local band = BANDS[b]
+	local om = (band.o0 + band.o1) / 2
+	local x, z = facePoint(f, a, om)
+	local front = faceFront(f)
+	if theme == "billboard" or theme == "screen" then
+		local i = stand("Catwalk", x, z, top, wide, HOP_O, 0.6, ry, "#546e7a", "DiamondPlate")
+		local sw = wide - 8
+		local sx, sz = facePoint(f, a, band.o0 - 0.6)
+		if theme == "billboard" then
+			local words = AD_WORDS[(k - 1) % #AD_WORDS + 1]
+			put({ n = "Billboard", s = "Block", x = sx, y = top + 6.2, z = sz, w = sw, h = 10, d = 0.6, ry = ry, c = words[2], m = "SmoothPlastic", text = words[1], tc = words[3], textFace = front, sign = true })
+		else
+			-- A panel of the giant screen: lit, its picture a colour wash.
+			local hue = ({ "#7c4dff", "#18ffff", "#ff4081", "#ffd740" })[(k - 1) % 4 + 1]
+			put({ n = "ScreenPanel", s = "Block", x = sx, y = top + 6.2, z = sz, w = sw, h = 10, d = 0.6, ry = ry, c = hue, m = "Neon", t = 0.15 })
+		end
+		for _, yy in { top + 1.0, top + 11.4 } do
+			put({ n = "SignFrame", s = "Block", x = sx, y = yy, z = sz, w = sw + 0.6, h = 0.6, d = 0.9, ry = ry, c = "#37474f", m = "Metal" })
+		end
+		-- Lamps on arms over the sign, a rail along the catwalk's front.
+		for j = -1, 1 do
+			local lx, lz = facePoint(f, a + j * sw * 0.33, band.o0 + 0.6)
+			put({ n = "SignLamp", s = "Block", x = lx, y = top + 12.2, z = lz, w = 1.2, h = 0.5, d = 0.9, ry = ry, c = "#fff59d", m = "Neon", fine = true })
+		end
+		local rx, rz = facePoint(f, a, band.o1 - 0.1)
+		put({ n = "CatwalkRail", s = "Block", x = rx, y = top + 2.4, z = rz, w = wide - 6, h = 0.2, d = 0.2, ry = ry, c = "#ffca28", m = "Metal" })
+		for j = 0, 3 do
+			local px, pz = facePoint(f, a - (wide - 6) / 2 + j * (wide - 6) / 3, band.o1 - 0.1)
+			put({ n = "CatwalkPost", s = "Block", x = px, y = top + 1.2, z = pz, w = 0.2, h = 2.4, d = 0.2, ry = ry, c = "#ffca28", m = "Metal", fine = true })
+		end
+		-- Struts back to the wall under it.
+		for _, j in { -0.35, 0.35 } do
+			local bx, bz = facePoint(f, a + j * wide, (band.o1 + 0.2) / 2)
+			put({ n = "Strut", s = "Block", x = bx, y = top - 1.2, z = bz, w = 0.5, h = 0.5, d = band.o1 - 0.2, ry = ry, c = "#37474f", m = "Metal", fine = true })
+		end
+		return i
+	elseif theme == "scaffold" then
+		local i = stand("ScaffoldBoard", x, z, top, wide, HOP_O, 0.5, ry, "#a1887f", "WoodPlanks")
+		for _, sa in { -1, 1 } do
+			for _, o in { band.o0 + 0.2, band.o1 - 0.2 } do
+				local px, pz = facePoint(f, a + sa * (wide / 2 - 0.3), o)
+				put({ n = "ScaffoldPole", s = "Cylinder", x = px, y = top - 3, z = pz, w = 6, h = 0.35, d = 0.35, rz = HALF_PI, c = "#b0bec5", m = "Metal" })
+			end
+		end
+		local tx, tz = facePoint(f, a, band.o1 - 0.1)
+		put({ n = "ToeBoard", s = "Block", x = tx, y = top + 0.35, z = tz, w = wide - 6, h = 0.5, d = 0.12, ry = ry, c = "#ff8f00", m = "SmoothPlastic", fine = true })
+		put({ n = "GuardRail", s = "Block", x = tx, y = top + 3.2, z = tz, w = wide - 6, h = 0.22, d = 0.22, ry = ry, c = "#b0bec5", m = "Metal" })
+		-- Bags of cement and a toolbox on it (to the wall side).
+		local cx, cz = facePoint(f, a - wide * 0.2, band.o0 + 0.8)
+		put({ n = "CementBag", s = "Block", x = cx, y = top + 0.4, z = cz, w = 1.8, h = 0.8, d = 1.2, ry = ry + 0.2, c = "#d7ccc8", m = "Fabric", fine = true })
+		local bx, bz = facePoint(f, a + wide * 0.25, band.o0 + 0.7)
+		put({ n = "Toolbox", s = "Block", x = bx, y = top + 0.5, z = bz, w = 1.6, h = 1, d = 0.8, ry = ry, c = "#d32f2f", m = "Metal", fine = true })
+		return i
+	end
+	-- (cradle) A window cleaners' cradle on its hoist cables.
+	local i = stand("Cradle", x, z, top, wide, HOP_O, 0.5, ry, "#90a4ae", "DiamondPlate")
+	for _, sa in { -1, 1 } do
+		local ex, ez = facePoint(f, a + sa * (wide / 2 - 0.2), om)
+		put({ n = "CradleEnd", s = "Block", x = ex, y = top + 1.6, z = ez, w = 0.3, h = 3.2, d = HOP_O, ry = ry, c = "#29b6f6", m = "Metal" })
+		put({ n = "Hoist", s = "Block", x = ex, y = top + 3.6, z = ez, w = 0.9, h = 0.9, d = 1.4, ry = ry, c = "#0277bd", m = "Metal", fine = true })
+		put({ n = "Cable", s = "Block", x = ex, y = top + 7.2, z = ez, w = 0.12, h = 6.4, d = 0.12, ry = ry, c = "#263238", m = "Metal", fine = true })
+	end
+	local fx, fz = facePoint(f, a, band.o1 - 0.1)
+	put({ n = "CradleRail", s = "Block", x = fx, y = top + 2.8, z = fz, w = wide - 6, h = 0.25, d = 0.25, ry = ry, c = "#29b6f6", m = "Metal" })
+	local bx, bz = facePoint(f, a - wide * 0.3, band.o0 + 0.8)
+	put({ n = "Bucket", s = "Cylinder", x = bx, y = top + 0.6, z = bz, w = 1.2, h = 1.2, d = 1.2, rz = HALF_PI, c = "#ffeb3b", m = "SmoothPlastic", fine = true })
+	put({ n = "Squeegee", s = "Block", x = bx + 0.0, y = top + 1.3, z = bz, w = 1.4, h = 0.15, d = 0.3, ry = ry + 0.4, c = "#212121", m = "Rubber", fine = true })
+	return i
+end
+
+-- A hop stand on the climb: a little thing off the wall by theme (neon sign box, a putlog board,
+-- a planter, a floodlight), at along a in band b.
+local function hopStand(f: Face, a: number, b: number, top: number, theme: string, k: number): number
+	local ry = faceYaw(f)
+	local band = BANDS[b]
+	local o = (band.o0 + band.o1) / 2
+	local x, z = facePoint(f, a, o)
+	local function arm(t: number)
+		-- (Its arm back to the wall, under it.)
+		local bx, bz = facePoint(f, a, (band.o0 + 0.2) / 2)
+		put({ n = "Arm", s = "Block", x = bx, y = top - t + 0.3, z = bz, w = 0.5, h = 0.5, d = band.o0 - 0.2, ry = ry, c = "#37474f", m = "Metal", fine = b == 1 })
+	end
+	if theme == "scaffold" then
+		local i = stand("Putlog", x, z, top, HOP_A, HOP_O, 0.5, ry, "#a1887f", "WoodPlanks")
+		local px, pz = facePoint(f, a, (band.o1 + 0.2) / 2)
+		put({ n = "PutlogTube", s = "Cylinder", x = px, y = top - 0.6, z = pz, w = 0.3, h = 0.3, d = band.o1, ry = ry, c = "#b0bec5", m = "Metal" })
+		return i
+	elseif theme == "cradle" then
+		local i = stand("Planter", x, z, top, HOP_A, HOP_O, 2, ry, "#78909c", "Concrete")
+		put({ n = "Shrub", s = "Egg", x = x, y = top + 0.3, z = z, w = 3.4, h = 1, d = 2.6, ry = ry, c = "#558b2f", m = "Grass", fine = true })
+		arm(2)
+		return i
+	elseif theme == "screen" then
+		local i = stand("Floodlight", x, z, top, HOP_A, HOP_O, 2.2, ry, "#263238", "Metal")
+		local gx, gz = facePoint(f, a, band.o1 + 0.06)
+		put({ n = "FloodGlass", s = "Block", x = gx, y = top - 1.1, z = gz, w = 3.6, h = 1.6, d = 0.1, ry = ry, c = "#e1f5fe", m = "Neon", fine = true })
+		arm(2.2)
+		return i
+	end
+	local hue = ({ "#ff4081", "#40c4ff", "#ffd740", "#69f0ae" })[(k - 1) % 4 + 1]
+	local i = stand("NeonBox", x, z, top, HOP_A, HOP_O, 2.6, ry, "#263238", "Metal")
+	local gx, gz = facePoint(f, a, band.o1 + 0.06)
+	put({ n = "NeonFace", s = "Block", x = gx, y = top - 1.3, z = gz, w = 4, h = 1.8, d = 0.1, ry = ry, c = hue, m = "Neon" })
+	arm(2.6)
+	return i
+end
+
+-- The climb up a face from stand `from` (on the roof below, at along fa) to the roof deck at y1:
+-- hops sweeping along a band, rests every ~24 up (some up a ladder), turning to the other band at
+-- the face's ends, and a caged ladder up over the cornice at the top. Checkpoints on rests every
+-- ~100 up, named from `names` in order.
+local function faceClimb(f: Face, from: number, fa: number, y1: number, theme: string, seed: number, names: { string }?, zone: string)
+	local s0 = C.stands[from]
+	local y = s0.top
+	local a = fa
+	local hl = HOP_A / 2 -- the current stand's half length along
+	local b = 1
+	local dir = if fa < (f.a0 + f.a1) / 2 then 1 else -1
+	local lo, hi = f.a0 + 5, f.a1 - 5
+	local lastRest, lastCheck = y, y
+	local k = 0
+	local justRested = false
+	local named = 0
+	-- (The first hop is off the starting stand: its half length along the face, roughly.)
+	hl = math.max(s0.w, s0.d) / 2
+	while y < y1 - 26 do
+		k += 1
+		local gap = 3 + hash(seed, k, 1) * 1.2
+		local rise = 2.3 + hash(seed, k, 2) * 0.9
+		local wide = 16 + math.floor(hash(seed, k, 3) * 6)
+		-- A rest, if due and there's room for it and a hop after.
+		local restAt = a + dir * (hl + gap + wide / 2)
+		local roomRest = restAt + dir * (wide / 2 + gap + HOP_A) <= hi and restAt + dir * (wide / 2 + gap + HOP_A) >= lo
+		if y - lastRest > 22 and roomRest and not justRested then
+			local ladderUp = hash(seed, k, 4) < 0.4
+			local ri: number
+			if ladderUp then
+				local climb = 10 + math.floor(hash(seed, k, 5) * 7)
+				climb = math.min(climb, y1 - 26 - y)
+				local ta = a + dir * (hl + 1)
+				local tx, tz = facePoint(f, ta, (BANDS[b].o0 + BANDS[b].o1) / 2)
+				local li = ladder(tx, tz, y, y + climb, faceYaw(f) + HALF_PI)
+				y += climb
+				local ra = a + dir * (hl + 2.2 + wide / 2)
+				ri = rest(f, ra, b, y, wide, theme, k)
+				C.stands[ri].via = "climb"
+				C.stands[ri].ladder = li
+				a = ra
+			else
+				y += rise
+				ri = rest(f, restAt, b, y, wide, theme, k)
+				a = restAt
+			end
+			hl = wide / 2
+			lastRest = y
+			justRested = true
+			if y - lastCheck > 95 then
+				named += 1
+				checkpoint(ri, (names and names[named]) or "Checkpoint", zone)
+				lastCheck = y
+			end
+			continue
+		end
+		local na = a + dir * (hl + gap + HOP_A / 2)
+		if na + dir * HOP_A / 2 > hi or na - HOP_A / 2 < lo or (dir < 0 and na - HOP_A / 2 < lo) then
+			-- Turn: out (or in) to the other band at the end of this stand, and back along.
+			local nb = if b == 1 then 2 else 1
+			local ta = a + dir * (hl - HOP_A / 2)
+			y += 2.4
+			hopStand(f, ta, nb, y, theme, k)
+			b = nb
+			a = ta
+			hl = HOP_A / 2
+			dir = -dir
+			justRested = false
+			continue
+		end
+		y += rise
+		hopStand(f, na, b, y, theme, k)
+		a = na
+		hl = HOP_A / 2
+		justRested = false
+	end
+	-- Up over the cornice: into the inner band (turning if needed), a hatch step, a caged ladder.
+	if b == 2 then
+		-- (Ending out on the outer band: a short ladder between the bands, from this stand up to one
+		-- on the inner band, well over the inner band's stands below.)
+		local tx, tz = facePoint(f, a, (BANDS[1].o1 + BANDS[2].o0) / 2)
+		local li = ladder(tx, tz, y, y + 12, faceYaw(f))
+		y += 12
+		local ri = hopStand(f, a, 1, y, theme, k + 1)
+		C.stands[ri].via = "climb"
+		C.stands[ri].ladder = li
+		hl = HOP_A / 2
+	end
+	local na = a + dir * (hl + 3.2 + 1.5)
+	if na > hi + 3 or na < lo - 3 then
+		dir = -dir
+		na = a + dir * (hl + 3.2 + 1.5)
+	end
+	y += 2
+	local hx, hz = facePoint(f, na, 6.2)
+	stand("HatchStep", hx, hz, y, 3, 2.2, 0.5, faceYaw(f), "#546e7a", "DiamondPlate")
+	local tx, tz = facePoint(f, na, 4)
+	local ox, oz = dirWorld(f.ou, f.ov)
+	local li = ladder(tx, tz, y, y1, math.atan2(ox, oz), "#ffca28", true)
+	return li
+end
+
+-- A roof deck over a tower mass's roof (what you walk on up there: over client/Horizon's cornice
+-- cap, which isn't solid): planks over the roof, a low parapet round it. Returns its stand.
+local function roofDeck(m: Mass, hole: Mass?, via: string): number
+	local top = m.top + SkyRun.CORNICE_UP
+	local x, z = Metro.toWorld(m.u, m.v)
+	local ry = YAW
+	local w, d = m.w + 6, m.d + 6
+	-- (Holes: where the next mass up stands, the deck is four strips round it.)
+	if hole then
+		local u0, u1, v0, v1 = m.u - w / 2, m.u + w / 2, m.v - d / 2, m.v + d / 2
+		local hu0, hu1, hv0, hv1 = hole.u - hole.w / 2 - 0.2, hole.u + hole.w / 2 + 0.2, hole.v - hole.d / 2 - 0.2, hole.v + hole.d / 2 + 0.2
+		local first: number? = nil
+		local strips = {
+			{ u0, hu0, v0, v1 },
+			{ hu1, u1, v0, v1 },
+			{ hu0, hu1, v0, hv0 },
+			{ hu0, hu1, hv1, v1 },
+		}
+		for _, s in strips do
+			if s[2] - s[1] > 1 and s[4] - s[3] > 1 then
+				local sx, sz = Metro.toWorld((s[1] + s[2]) / 2, (s[3] + s[4]) / 2)
+				local i = stand("RoofDeck", sx, sz, top, s[2] - s[1], s[4] - s[3], 1.2, ry, "#8d8f91", "Concrete", via)
+				first = first or i
+			end
+		end
+		return first :: number
+	end
+	return stand("RoofDeck", x, z, top, w, d, 1.2, ry, "#8d8f91", "Concrete", via)
+end
+
+-- Rooftop dressing round a deck (fine detail): vents, skylights, a pigeon coop, gravel. Not stands.
+local function roofDress(m: Mass, seed: number, keep: { { number } })
+	local top = m.top + SkyRun.CORNICE_UP
+	for k = 1, 6 do
+		local du = (hash(seed, k, 1) - 0.5) * (m.w - 14)
+		local dv = (hash(seed, k, 2) - 0.5) * (m.d - 14)
+		local clear = true
+		for _, p in keep do
+			if math.abs(m.u + du - p[1]) < p[3] and math.abs(m.v + dv - p[2]) < p[3] then
+				clear = false
+			end
+		end
+		if clear then
+			local x, z = Metro.toWorld(m.u + du, m.v + dv)
+			local r = hash(seed, k, 3)
+			if r < 0.4 then
+				put({ n = "Vent", s = "Cylinder", x = x, y = top + 1.5, z = z, w = 3, h = 1.4, d = 1.4, rz = HALF_PI, c = "#9e9e9e", m = "Metal", fine = true })
+				put({ n = "VentCap", s = "Cylinder", x = x, y = top + 3.1, z = z, w = 0.4, h = 2.4, d = 2.4, rz = HALF_PI, c = "#757575", m = "Metal", fine = true })
+			elseif r < 0.7 then
+				put({ n = "Skylight", s = "Block", x = x, y = top + 0.6, z = z, w = 8, h = 1.2, d = 5, ry = YAW, c = "#b3e5fc", m = "Glass", t = 0.35, fine = true })
+				put({ n = "SkylightFrame", s = "Block", x = x, y = top + 0.3, z = z, w = 8.6, h = 0.6, d = 5.6, ry = YAW, c = "#546e7a", m = "Metal", fine = true })
+			else
+				put({ n = "Dish", s = "Cylinder", x = x, y = top + 2.6, z = z, w = 0.4, h = 4, d = 4, ry = YAW + 0.7, rz = 0.5, c = "#eceff1", m = "SmoothPlastic", fine = true })
+				put({ n = "DishPost", s = "Block", x = x, y = top + 1.2, z = z, w = 0.4, h = 2.4, d = 0.4, c = "#9e9e9e", m = "Metal", fine = true })
+			end
+		end
+	end
+end
+
+-- ---- The Rooftop Run's route ---------------------------------------------------------------------
+-- The places along it (filled in by build()): the fire escape's foot, the crow's nest at the top.
+SkyRun.FIRE_ESCAPE = { x = 0, y = 0, z = 0 }
+SkyRun.WARP = { x = 0, y = 0, z = 0, lx = 0, lz = 0 }
+SkyRun.CROWS_NEST = { x = 0, y = 0, z = 0 }
+SkyRun.SUMMIT = { x = 0, y = 0, z = 0 }
+
+-- The big tower's real roof (shared/Floors' roof floor of its lift: what client/Lifts builds), as
+-- { f = the floor, pieces = Floors.room's pieces in its frame }, or nil if it has none.
+local REAL_ROOF: any = nil
+local function realRoof(m: Mass): any
+	if REAL_ROOF ~= nil then
+		return REAL_ROOF or nil
+	end
+	REAL_ROOF = false
+	local Floors = shared("Floors")
+	local x, z = Metro.toWorld(m.u, m.v)
+	for _, t in Metro.lobbies() do
+		local sg = t.segs[#t.segs]
+		if math.abs(sg[3] - x) < 1 and math.abs(sg[4] - z) < 1 then
+			local fl = Floors.plan(t, t.unit.seed)
+			local f = fl[#fl]
+			if f and f.kind == "roof" then
+				REAL_ROOF = { f = f, pieces = Floors.room(f) }
+			end
+		end
+	end
+	return REAL_ROOF or nil
+end
+SkyRun.realRoof = function(): any
+	return REAL_ROOF or nil
+end
+
+-- The maintenance gantry over the big tower's roof: from the climb's ladder (li) at the roof's +v
+-- face straight in, then across to a square collar round the spire, all at gTop (over the
+-- lift's hut, its lamp posts and the terrace's lights), steel posts down to the roof where the
+-- roof is clear. Returns the collar's stand.
+local function gantry(m: Mass, li: number, gTop: number): number
+	local roof = realRoof(m)
+	-- (The ladder's u, from its world spot.)
+	local L = C.ladders[li]
+	local lU = Metro.toCity(L.x, L.z)
+	local face = m.v + m.d / 2
+	local COL = 8 -- the collar's half size
+	local W = 3.2 -- the walkway's width
+	local steel, deck = "#37474f", "#546e7a"
+	local runs = {}
+	if math.abs(lU - m.u) <= COL - W / 2 then
+		table.insert(runs, { lU, (face + 3 + m.v + COL) / 2, W, face + 3 - (m.v + COL) + 0.4 })
+	else
+		local s = if lU > m.u then 1 else -1
+		table.insert(runs, { lU, (face + 3 + m.v - W / 2) / 2, W, face + 3 - (m.v - W / 2) })
+		local u0, u1 = m.u + s * (COL - 0.2), lU + s * W / 2
+		table.insert(runs, { (u0 + u1) / 2, m.v, math.abs(u1 - u0), W })
+	end
+	local first: number? = nil
+	for _, r in runs do
+		local x, z = Metro.toWorld(r[1], r[2])
+		local i = stand("Gantry", x, z, gTop, r[3], r[4], 0.4, YAW, deck, "DiamondPlate", "walk")
+		first = first or i
+		-- Toe boards and handrails down both long sides.
+		local long = r[3] > r[4]
+		for _, e in { -1, 1 } do
+			local ex, ez = Metro.toWorld(r[1] + (if long then 0 else e * (r[3] / 2 - 0.1)), r[2] + (if long then e * (r[4] / 2 - 0.1) else 0))
+			local len = if long then r[3] else r[4]
+			put({ n = "GantryRail", s = "Block", x = ex, y = gTop + 3.2, z = ez, w = if long then len else 0.2, h = 0.2, d = if long then 0.2 else len, ry = YAW, c = "#ffca28", m = "Metal" })
+			put({ n = "GantryRail", s = "Block", x = ex, y = gTop + 1.7, z = ez, w = if long then len else 0.12, h = 0.12, d = if long then 0.12 else len, ry = YAW, c = "#ffca28", m = "Metal", fine = true })
+			put({ n = "ToeBoard", s = "Block", x = ex, y = gTop + 0.25, z = ez, w = if long then len else 0.1, h = 0.5, d = if long then 0.1 else len, ry = YAW, c = steel, m = "Metal", fine = true })
+		end
+	end
+	local cx, cz = Metro.toWorld(m.u, m.v)
+	stand("Collar", cx, cz, gTop, COL * 2, COL * 2, 0.6, YAW, deck, "DiamondPlate", "walk")
+	-- Posts down to the roof every ~9, where nothing of the roof is near.
+	local function clearAt(u: number, v: number): boolean
+		if not roof then
+			return true
+		end
+		for _, p in roof.pieces do
+			local r = math.sqrt(p.w * p.w + p.d * p.d) / 2 + 1
+			if (p.u - (u - m.u)) ^ 2 + (p.v - (v - m.v)) ^ 2 < r * r then
+				return false
+			end
+		end
+		return true
+	end
+	for _, r in runs do
+		local long = r[3] > r[4]
+		local len = if long then r[3] else r[4]
+		local n = math.max(1, math.floor(len / 9))
+		for i = 0, n do
+			local t = -len / 2 + 1 + (len - 2) * i / n
+			for _, e in { -1, 1 } do
+				local u = r[1] + (if long then t else e * (r[3] / 2 - 0.4))
+				local v = r[2] + (if long then e * (r[4] / 2 - 0.4) else t)
+				local inside = math.abs(u - m.u) < m.w / 2 - 1.5 and math.abs(v - m.v) < m.d / 2 - 1.5
+				if inside and clearAt(u, v) then
+					local px, pz = Metro.toWorld(u, v)
+					put({ n = "GantryPost", s = "Block", x = px, y = (m.top + gTop - 0.4) / 2, z = pz, w = 0.5, h = gTop - 0.4 - m.top, d = 0.5, ry = YAW, c = steel, m = "Metal" })
+				end
+			end
+		end
+	end
+	return first :: number
+end
+
+local function buildRooftop()
+	local T = massesOf(SkyRun.TALL_SEED) -- base, tier 2, 3, 4, spire
+	local N = massesOf(SkyRun.NEXT_SEED)
+	assert(#T >= 5 and #N >= 5, "SkyRun: the towers moved")
+	-- (N: podium, then the two towers' masses by height: find the podium and the shorter tower.)
+	local podium = N[1]
+	for _, m in N do
+		if m.y0 < podium.y0 + 0.01 and m.w > podium.w then
+			podium = m
+		end
+	end
+	-- The shorter tower on the podium (nearer the big one: larger u); its top tier comes later.
+	local na: Mass? = nil
+	for _, m in N do
+		if m.w > 20 and m ~= podium and m.u > podium.u then
+			if not na or m.top < (na :: Mass).top then
+				na = m
+			end
+		end
+	end
+	local nLow = na :: Mass
+	local base, t2, t3, t4, spire = T[1], T[2], T[3], T[4], T[5]
+	for _, m in T do
+		if m.w < 12 then
+			spire = m
+		end
+	end
+
+	-- 1. The fire escape: on the podium's face toward the big tower (+u), at its +v end, clear of
+	--    the shops (their units stop ~30 short of the corner).
+	local pf: Face = { fu = podium.u + podium.w / 2, fv = podium.v, au = 0, av = 1, ou = 1, ov = 0, a0 = -podium.d / 2, a1 = podium.d / 2 }
+	local ea = podium.d / 2 - 15 -- (along the face from its middle: the fire escape's middle)
+	local ry = faceYaw(pf)
+	local street = Metro.Y + 0.4
+	local roofTop = podium.top + SkyRun.CORNICE_UP
+	local rust = "#6d4c41"
+	-- The fire escape stands off the wall on brackets, clear of the cornice cap (3 out): landings
+	-- 6.2 deep at each end (along ea -13..-7 and +7..+13), stairs between them in two bands (the
+	-- inner one up from the right, the outer one back up from the left), the top landing level with
+	-- the roof deck. Its drop ladder hangs over the dumpster.
+	local IN0, IN1, OUT0, OUT1 = 3.3, 6.3, 6.5, 9.5
+	local LM, RM = ea - 10, ea + 10 -- the landings' middles (along)
+	local levels = { street + 15 }
+	local n = math.max(1, math.floor((roofTop - levels[1]) / 13 + 0.5))
+	for k = 1, n do
+		table.insert(levels, levels[1] + (roofTop - levels[1]) * k / n)
+	end
+	-- A dumpster on the sidewalk, under the right landing: the way up.
+	do
+		local dx, dz = facePoint(pf, RM, 6.4)
+		stand("Dumpster", dx, dz, street + 4.6, 8, 5, 4.6, ry, "#2e7d32", "Metal", "start")
+		local lx, lz = facePoint(pf, RM, 6.4)
+		put({ n = "DumpsterLid", s = "Block", x = lx, y = street + 4.47, z = lz, w = 8.3, h = 0.3, d = 5.3, ry = ry, c = "#1b5e20", m = "Metal" })
+		for _, s2 in { -1, 1 } do
+			for _, o in { 4.4, 8.4 } do
+				local wx, wz = facePoint(pf, RM + s2 * 3.4, o)
+				put({ n = "DumpsterWheel", s = "Cylinder", x = wx, y = street + 0.5, z = wz, w = 0.5, h = 1, d = 1, ry = ry, c = "#212121", m = "Rubber", fine = true })
+			end
+		end
+		local tx, tz = facePoint(pf, RM, 8.95)
+		put({ n = "DumpsterTag", s = "Block", x = tx, y = street + 2.6, z = tz, w = 4, h = 1.2, d = 0.05, ry = ry, c = "#fdd835", m = "SmoothPlastic", text = "NO ROOF ACCESS", tc = "#212121", textFace = faceFront(pf), fine = true })
+		SkyRun.FIRE_ESCAPE = { x = dx, y = street, z = dz }
+		-- (Where the Warp menu puts you once found: in the alley, facing the dumpster.)
+		local wx, wz = facePoint(pf, RM, 15)
+		SkyRun.WARP = { x = wx, y = street, z = wz, lx = dx, lz = dz }
+		for k = 1, 3 do
+			local bx, bz = facePoint(pf, RM - 5.5 - k * 1.7, 5 + hash(k, 3) * 3)
+			put({ n = "BinBag", s = "Egg", x = bx, y = street + 0.9, z = bz, w = 2, h = 1.8, d = 2, c = "#263238", m = "Plastic", fine = true })
+		end
+	end
+	-- The drop ladder: from 1.2 over the dumpster's lid up to the first landing's edge.
+	do
+		local lx, lz = facePoint(pf, RM - 2, OUT1 - 2.4)
+		local li = ladder(lx, lz, street + 4.6 + 1.2, levels[1], ry, rust)
+		local x, z = facePoint(pf, RM, (IN0 + OUT1) / 2)
+		local i = stand("FireLanding", x, z, levels[1], 6, OUT1 - IN0, 0.4, ry, rust, "DiamondPlate", "climb")
+		C.stands[i].ladder = li
+	end
+	local function landingDress(a: number, y: number)
+		-- Its rail round the outside and the brackets back to the wall.
+		local rx, rz = facePoint(pf, a, OUT1 - 0.1)
+		put({ n = "FireRail", s = "Block", x = rx, y = y + 3, z = rz, w = 6, h = 0.2, d = 0.2, ry = ry, c = rust, m = "Metal" })
+		for _, s2 in { -1, 1 } do
+			local bx, bz = facePoint(pf, a + s2 * 2.8, (IN0 + 0.0) / 2 + 1)
+			put({ n = "FireBracket", s = "Block", x = bx, y = y - 0.9, z = bz, w = 0.4, h = 0.4, d = IN0 + 0.4, ry = ry, c = rust, m = "Metal", fine = true })
+			local px, pz = facePoint(pf, a + s2 * 2.9, OUT1 - 0.1)
+			put({ n = "FirePost", s = "Block", x = px, y = y + 1.5, z = pz, w = 0.2, h = 3, d = 0.2, ry = ry, c = rust, m = "Metal", fine = true })
+		end
+	end
+	landingDress(RM, levels[1])
+	for k = 2, #levels do
+		local y0, y1 = levels[k - 1], levels[k]
+		-- Stairs: from the landing just reached (right on even k-1... alternating) to the other end.
+		local fromA = if k % 2 == 0 then RM else LM
+		local toA = if k % 2 == 0 then LM else RM
+		local s2 = if toA > fromA then 1 else -1
+		local o0, o1 = if k % 2 == 0 then IN0 else OUT0, if k % 2 == 0 then IN1 else OUT1
+		local runFrom, runTo = fromA + s2 * 3, toA - s2 * 3
+		local len = math.abs(runTo - runFrom)
+		local steps = math.max(2, math.ceil((y1 - y0) / 0.85))
+		local run = len / (steps - 1)
+		local rise = (y1 - y0) / steps
+		for j = 1, steps - 1 do
+			local sa = runFrom + s2 * (j - 0.5) * run
+			local x, z = facePoint(pf, sa, (o0 + o1) / 2)
+			stand("FireStep", x, z, y0 + j * rise, run + 0.02, o1 - o0, 0.25, ry, rust, "DiamondPlate", "walk")
+		end
+		local x, z = facePoint(pf, toA, (IN0 + OUT1) / 2)
+		stand("FireLanding", x, z, y1, 6, OUT1 - IN0, 0.4, ry, rust, "DiamondPlate", "walk")
+		landingDress(toA, y1)
+		-- The stair's stringer rail.
+		local rx, rz = facePoint(pf, (runFrom + runTo) / 2, if o0 == IN0 then IN1 + 0.05 else OUT1 + 0.05)
+		put({ n = "StairRail", s = "Block", x = rx, y = (y0 + y1) / 2 + 3, z = rz, w = len + 1, h = 0.2, d = 0.2, ry = ry, c = rust, m = "Metal", rz = -s2 * math.atan2(y1 - y0, len) })
+	end
+	-- The top landing is level with the roof deck (the deck reaches 3 out over the cornice): walk on.
+	local ta = if #levels % 2 == 0 then LM else RM
+	roofDeck(podium, nil, "walk")
+	-- Lore: a notice taped by the hatch.
+	do
+		local x, z = facePoint(pf, ta - 4, -6)
+		put({ n = "RoofNote", s = "Block", x = x, y = roofTop + 3.2, z = z, w = 2.4, h = 3, d = 0.1, ry = ry + math.pi, c = "#fff8e1", m = "SmoothPlastic", text = "UP IS THE ONLY WAY. - R.", tc = "#3e2723", font = "hand", textFace = "Front", fine = true })
+		local px, pz = facePoint(pf, ta - 4, -6.4)
+		put({ n = "NotePost", s = "Block", x = px, y = roofTop + 2, z = pz, w = 0.4, h = 4, d = 0.4, ry = ry, c = "#5d4037", m = "Wood", fine = true })
+	end
+
+	-- 2. Across the podium's roof to the shorter tower's face (toward the big one): a few vents
+	--    and air-con units as steps, then the billboard climb up its +u face.
+	local nf: Face = { fu = nLow.u + nLow.w / 2, fv = nLow.v, au = 0, av = 1, ou = 1, ov = 0, a0 = -nLow.d / 2, a1 = nLow.d / 2 }
+	do
+		local x, z = facePoint(nf, nLow.d / 2 - 6, 6)
+		local i = aircon(x, z, roofTop + 2.6, 6, 5, faceYaw(nf))
+		checkpoint(i, "The podium roof", "rooftop")
+	end
+	faceClimb(nf, #C.stands, nLow.d / 2 - 6, nLow.top + SkyRun.CORNICE_UP, "billboard", 11, { "The billboards", "The neon signs", "High billboards", "Top billboards", "Billboard heights" }, "rooftop")
+	-- Its roof: round the top tier.
+	local nTier: Mass? = nil
+	for _, m in N do
+		if m.y0 > nLow.top - 1 and m.y0 < nLow.top + 1 and math.abs(m.u - nLow.u) < 1 then
+			nTier = m
+		end
+	end
+	local tier = nTier :: Mass
+	roofDeck(nLow, tier, "climb")
+	roofDress(nLow, 21, { { tier.u, tier.v, tier.w / 2 + 8 } })
+	-- 3. Up its top tier's face (+u) on cradles.
+	local tf: Face = { fu = tier.u + tier.w / 2, fv = tier.v, au = 0, av = -1, ou = 1, ov = 0, a0 = -tier.d / 2, a1 = tier.d / 2 }
+	do
+		local x, z = facePoint(tf, -tier.d / 2 + 8, 7)
+		local i = aircon(x, z, nLow.top + SkyRun.CORNICE_UP + 2.6, 5, 5, faceYaw(tf), "walk")
+		checkpoint(i, "Over the billboards", "rooftop")
+	end
+	faceClimb(tf, #C.stands, -tier.d / 2 + 8, tier.top + SkyRun.CORNICE_UP, "cradle", 12, { "The tier cradles" }, "rooftop")
+	roofDeck(tier, nil, "climb")
+	roofDress(tier, 22, { { tier.u + tier.w / 2 - 6, tier.v + tier.d / 2 - 6, 14 } })
+
+	-- 4. The crane: on the big tower's first roof, its jib out over the street to this roof. Up a
+	--    water tank and a ladder to the jib's tip; walk the jib; down the mast's ladder.
+	local tTop = tier.top + SkyRun.CORNICE_UP
+	local baseTop = base.top + SkyRun.CORNICE_UP
+	local mastU = t2.u + t2.w / 2 - 22
+	local mastV = t2.v + t2.d / 2 + 20 -- (out past the scaffold's bands under the jib)
+	local jibY = math.max(tTop, baseTop) + 34
+	local tipU = tier.u + tier.w / 2 - 10
+	do
+		-- A water tank on the tier's roof under the jib's tip, a ladder up it, its lid by the jib.
+		local wx, wz = Metro.toWorld(tipU - 6, mastV)
+		waterTank(wx, wz, jibY - 16, 5, "hop")
+		-- (From the deck: up a ladder on the tank's side.)
+		local lx, lz = Metro.toWorld(tipU - 6 + 5.9, mastV)
+		local li = ladder(lx, lz, tTop, jibY - 16, cityYaw(0, 1))
+		C.stands[#C.stands].via = "climb"
+		C.stands[#C.stands].ladder = li
+		-- Then a ladder from the lid up to the jib's walkway, at the tip.
+		local jx, jz = Metro.toWorld(tipU - 6 + 0.8, mastV + 3.2)
+		local li2 = ladder(jx, jz, jibY - 16, jibY, cityYaw(1, 0))
+		-- The jib: a lattice girder with a walkway on top (the stand), its tip over the tank.
+		local len = mastU - (tipU - 6)
+		local cx, cz = Metro.toWorld((mastU + tipU - 6) / 2, mastV)
+		local ji = stand("JibWalk", cx, cz, jibY, len + 2, 2.8, 0.4, cityYaw(1, 0), "#ffc107", "DiamondPlate", "climb")
+		C.stands[ji].ladder = li2
+		put({ n = "Jib", s = "Block", x = cx, y = jibY - 3, z = cz, w = len, h = 5.2, d = 3.6, ry = cityYaw(1, 0), c = "#ffb300", m = "Metal", t = 0.6 })
+		local k = 0
+		local u = tipU - 6
+		while u < mastU do
+			for _, s in { -1, 1 } do
+				local bx, bz = Metro.toWorld(u + 2, mastV + s * 1.7)
+				put({ n = "JibBrace", s = "Block", x = bx, y = jibY - 3, z = bz, w = 0.35, h = 5.6, d = 0.35, ry = cityYaw(1, 0), rz = 0.7 * (if k % 2 == 0 then 1 else -1), c = "#ff8f00", m = "Metal", fine = true })
+			end
+			u += 4
+			k += 1
+		end
+		-- Handrails along both sides of the walkway.
+		for _, s in { -1, 1 } do
+			local rx, rz = Metro.toWorld((mastU + tipU - 6) / 2, mastV + s * 1.35)
+			put({ n = "JibRail", s = "Block", x = rx, y = jibY + 2.4, z = rz, w = len, h = 0.18, d = 0.18, ry = cityYaw(1, 0), c = "#ffeb3b", m = "Metal" })
+		end
+		-- The mast: a lattice tower from the big tower's roof deck to the jib, its ladder inside.
+		local mx, mz = Metro.toWorld(mastU, mastV)
+		put({ n = "Mast", s = "Block", x = mx, y = (baseTop + jibY) / 2 - 2, z = mz, w = 6, h = jibY - baseTop - 4, d = 6, ry = YAW, c = "#ffb300", m = "Metal", t = 0.55 })
+		for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+			local px, pz = Metro.toWorld(mastU + c[1] * 2.8, mastV + c[2] * 2.8)
+			put({ n = "MastLeg", s = "Block", x = px, y = (baseTop + jibY) / 2 - 2, z = pz, w = 0.6, h = jibY - baseTop - 4, d = 0.6, ry = YAW, c = "#ff8f00", m = "Metal" })
+		end
+		-- The cab over the mast, the counter-jib and its concrete blocks behind.
+		put({ n = "Cab", s = "Block", x = mx, y = jibY + 3.5, z = mz, w = 6, h = 6, d = 6, ry = YAW, c = "#ffca28", m = "Metal" })
+		local gx, gz = Metro.toWorld(mastU - 3.05, mastV)
+		put({ n = "CabGlass", s = "Block", x = gx, y = jibY + 4.2, z = gz, w = 0.1, h = 3, d = 5, ry = YAW, c = "#80deea", m = "Glass", t = 0.3 })
+		local apex = jibY + 18
+		put({ n = "Apex", s = "Block", x = mx, y = (jibY + 6.5 + apex) / 2, z = mz, w = 2, h = apex - jibY - 6.5, d = 2, ry = YAW, c = "#ff8f00", m = "Metal" })
+		local ux, uz = Metro.toWorld(mastU + 18, mastV)
+		put({ n = "CounterJib", s = "Block", x = ux, y = jibY - 1, z = uz, w = 30, h = 2.4, d = 3, ry = YAW, c = "#ffb300", m = "Metal" })
+		local wx2, wz2 = Metro.toWorld(mastU + 29, mastV)
+		put({ n = "Counterweight", s = "Block", x = wx2, y = jibY - 5, z = wz2, w = 7, h = 7, d = 5, ry = YAW, c = "#9e9e9e", m = "Concrete" })
+		-- Tie bars from the apex out to the jib and the counter-jib.
+		for _, e in { { tipU + 20, jibY + 2 }, { mastU + 30, jibY + 1 } } do
+			local du = e[1] - mastU
+			local dy = e[2] - apex
+			local l = math.sqrt(du * du + dy * dy)
+			local bx, bz = Metro.toWorld(mastU + du / 2, mastV)
+			put({ n = "Tie", s = "Block", x = bx, y = apex + dy / 2, z = bz, w = l, h = 0.25, d = 0.25, ry = cityYaw(1, 0), rz = math.atan2(-dy, du) * -1, c = "#455a64", m = "Metal", fine = true })
+		end
+		-- The hook hanging off the jib's middle.
+		local hx, hz = Metro.toWorld((mastU + tipU) / 2 - 10, mastV)
+		put({ n = "HookCable", s = "Block", x = hx, y = jibY - 15, z = hz, w = 0.2, h = 20, d = 0.2, c = "#263238", m = "Metal", fine = true })
+		put({ n = "Hook", s = "Block", x = hx, y = jibY - 26, z = hz, w = 2, h = 2.6, d = 1.2, c = "#ffeb3b", m = "Metal" })
+		-- Down: the mast's ladder (its side toward +v), from the jib to a landing on the roof.
+		local dx, dz = Metro.toWorld(mastU, mastV + 4.2)
+		local mox, moz = dirWorld(0, 1)
+		local di = ladder(dx, dz, baseTop, jibY, math.atan2(mox, moz), "#ffca28", true)
+		-- (The walk off the jib onto the ladder at its top: a little landing by the mast.)
+		local lx2, lz2 = Metro.toWorld(mastU, mastV + 2.6)
+		stand("MastLanding", lx2, lz2, jibY, 4, 3.6, 0.4, YAW, "#ffc107", "DiamondPlate", "walk")
+		local deck = roofDeck(base, t2, "climb")
+		C.stands[deck].ladder = di
+		C.stands[deck].down = true
+		local cx2, cz2 = Metro.toWorld(mastU - 10, mastV + 8)
+		aircon(cx2, cz2, baseTop + 2.4, 6, 5, YAW, "hop")
+	end
+	-- 5. The big tower's second tier: a builders' scaffold up its +v face.
+	-- (Its +u end, under the crane's mast, is left to the crane.)
+	local f2: Face = { fu = t2.u, fv = t2.v + t2.d / 2, au = -1, av = 0, ou = 0, ov = 1, a0 = -t2.w / 2 + 34, a1 = t2.w / 2 }
+	do
+		local x, z = facePoint(f2, t2.w / 2 - 30, 9)
+		local i = aircon(x, z, baseTop + 2.4, 6, 5, faceYaw(f2), "hop")
+		checkpoint(i, "Across the crane", "rooftop")
+	end
+	roofDress(base, 23, { { mastU, mastV, 26 }, { t2.u, t2.v, t2.w / 2 + 12 } })
+	faceClimb(f2, #C.stands, t2.w / 2 - 30, t2.top + SkyRun.CORNICE_UP, "scaffold", 13, { "The scaffold", "High scaffold", "Top of the scaffold", "Scaffold heights" }, "rooftop")
+	roofDeck(t2, t3, "climb")
+	-- 6. Tier three: the window cleaners' cradles up its +u face.
+	local f3: Face = { fu = t3.u + t3.w / 2, fv = t3.v, au = 0, av = 1, ou = 1, ov = 0, a0 = -t3.d / 2, a1 = t3.d / 2 }
+	do
+		local x, z = facePoint(f3, -t3.d / 2 + 10, 8)
+		local i = aircon(x, z, t2.top + SkyRun.CORNICE_UP + 2.4, 6, 5, faceYaw(f3), "hop")
+		checkpoint(i, "The cradles", "rooftop")
+	end
+	faceClimb(f3, #C.stands, -t3.d / 2 + 10, t3.top + SkyRun.CORNICE_UP, "cradle", 14, { "The window cradles", "High cradles" }, "rooftop")
+	roofDeck(t3, t4, "climb")
+	-- 7. Tier four: the giant screen's frame up its +v face.
+	local f4: Face = { fu = t4.u, fv = t4.v + t4.d / 2, au = 1, av = 0, ou = 0, ov = 1, a0 = -t4.w / 2, a1 = t4.w / 2 }
+	do
+		local x, z = facePoint(f4, -t4.w / 2 + 8, 8)
+		local i = aircon(x, z, t3.top + SkyRun.CORNICE_UP + 2.4, 6, 5, faceYaw(f4), "hop")
+		checkpoint(i, "The big screen", "rooftop")
+	end
+	-- Its roof is a real one (shared/Rooftops: the lift's hut, a terrace, the plant, a glass guard
+	-- round the edge with an unseen wall over it), so the climb doesn't land on it: it goes up past
+	-- the guard to a maintenance gantry high over the terrace, in to a collar round the spire over
+	-- the lift's hut.
+	local gTop = t4.top + SkyRun.GANTRY_UP
+	local topLadder = faceClimb(f4, #C.stands, -t4.w / 2 + 8, gTop, "screen", 15, { "The screen gantry", "High gantry" }, "rooftop")
+	gantry(t4, topLadder, gTop)
+	-- 8. The spire: a spiral of maintenance platforms round it, ladders between, to the crow's nest.
+	local sx, sz = Metro.toWorld(spire.u, spire.v)
+	local sTop = spire.top
+	local y = gTop
+	local ang = 0.6
+	local k = 5 -- (its first: a ladder up from the collar)
+	while y < sTop - 12 do
+		k += 1
+		local r = 8.5
+		ang += 1.15
+		local up = 3 + hash(16, k) * 0.8
+		if k % 6 == 0 then
+			-- A ladder straight up the spire's side to the next ring.
+			local cl = math.min(18, sTop - 12 - y)
+			if cl > 6 then
+				-- (From the last step: the ladder by it, the ring right over it.)
+				ang -= 1.15
+				local lx, lz = sx + math.cos(ang) * 5.2, sz + math.sin(ang) * 5.2
+				local li = ladder(lx, lz, y, y + cl, yawOf(-math.sin(ang), math.cos(ang)))
+				y += cl
+				local px, pz = sx + math.cos(ang + 0.0) * 8.2, sz + math.sin(ang) * 8.2
+				local i = stand("SpireRing", px, pz, y, 5, 5, 0.6, yawOf(math.cos(ang), math.sin(ang)), "#90a4ae", "DiamondPlate", "climb")
+				C.stands[i].ladder = li
+				continue
+			end
+		end
+		y += up
+		local px, pz = sx + math.cos(ang) * r, sz + math.sin(ang) * r
+		stand("SpireStep", px, pz, y, 4.6, 4.2, 0.6, yawOf(math.cos(ang), math.sin(ang)), "#78909c", "DiamondPlate")
+		local bx, bz = sx + math.cos(ang) * 5.2, sz + math.sin(ang) * 5.2
+		put({ n = "SpireArm", s = "Block", x = bx, y = y - 0.8, z = bz, w = 3.6, h = 0.6, d = 0.6, ry = yawOf(math.cos(ang), math.sin(ang)), c = "#455a64", m = "Metal" })
+		if k == 14 then
+			checkpoint(#C.stands, "The spire", "rooftop")
+		end
+	end
+	-- The crow's nest: a ring platform round the spire's top, railed, a beacon on top.
+	local nestY = sTop + 1
+	-- (Its last step up: from the last spire step onto the nest.)
+	local li = ladder(sx + math.cos(ang + 0.6) * 5.2, sz + math.sin(ang + 0.6) * 5.2, y, nestY, yawOf(-math.sin(ang + 0.6), math.cos(ang + 0.6)))
+	local nest = stand("CrowsNest", sx, sz, nestY, 22, 22, 1, YAW, "#546e7a", "DiamondPlate", "climb")
+	C.stands[nest].ladder = li
+	C.stands[nest].tag = "nest"
+	for _, s in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+		local rx, rz = Metro.toWorld(spire.u + s[1] * 10.8, spire.v + s[2] * 10.8)
+		put({ n = "NestRail", s = "Block", x = rx, y = nestY + 2.2, z = rz, w = if s[1] ~= 0 then 0.25 else 22, h = 0.25, d = if s[1] ~= 0 then 22 else 0.25, ry = YAW, c = "#ffca28", m = "Metal" })
+	end
+	-- (Rail posts at the corners and halfway along each side.)
+	for _, c in { { -1, -1 }, { 0, -1 }, { 1, -1 }, { 1, 0 }, { 1, 1 }, { 0, 1 }, { -1, 1 }, { -1, 0 } } do
+		local px, pz = Metro.toWorld(spire.u + c[1] * 10.8, spire.v + c[2] * 10.8)
+		put({ n = "NestPost", s = "Block", x = px, y = nestY + 1.15, z = pz, w = 0.3, h = 2.3, d = 0.3, ry = YAW, c = "#ffca28", m = "Metal" })
+	end
+	-- The beacon, on a mast at the nest's back corner (clear of the checkpoint in the middle).
+	local mx, mz = Metro.toWorld(spire.u - 9.6, spire.v - 9.6)
+	put({ n = "Beacon", s = "Ball", x = mx, y = nestY + 9, z = mz, w = 2.2, h = 2.2, d = 2.2, c = "#ff1744", m = "Neon", light = { range = 18, brightness = 1.4, colour = "#ff1744" } })
+	put({ n = "BeaconMast", s = "Cylinder", x = mx, y = nestY + 4, z = mz, w = 8, h = 0.8, d = 0.8, rz = HALF_PI, c = "#37474f", m = "Metal" })
+	SkyRun.CROWS_NEST = { x = sx, y = nestY, z = sz }
+	checkpoint(nest, "The crow's nest", "rooftop")
+end
+
+-- ---- The Sky Climb ------------------------------------------------------------------------------
+-- Giant floating things from the game's own models (shared/Models/Catalog), zone by zone. Each model
+-- stands you on an invisible box over its roof (client/SkyRun: its "Hit"), worked out here from its
+-- parts: the top of its big parts (signs and chimneys left out), over their footprint, a little in.
+
+-- A model's landing box at scale 1 (in its own frame): { x, z (its middle), w, d, top }, and its
+-- whole box { x0, x1, y0, y1, z0, z1 }.
+local PROFILES: { [string]: any } = {}
+local function profile(name: string): any
+	if PROFILES[name] then
+		return PROFILES[name]
+	end
+	local parts = catalog().MODELS[name]
+	assert(parts, `SkyRun: no model {name}`)
+	local boxes = {}
+	local X0, X1, Y0, Y1, Z0, Z1 = math.huge, -math.huge, math.huge, -math.huge, math.huge, -math.huge
+	for _, p in parts do
+		local x, y, z, qx, qy, qz, qw, sx, sy, sz = p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11]
+		local r00, r01, r02 = 1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - qz * qw), 2 * (qx * qz + qy * qw)
+		local r10, r11, r12 = 2 * (qx * qy + qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - qx * qw)
+		local r20, r21, r22 = 2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy)
+		local hx = (math.abs(r00) * sx + math.abs(r01) * sy + math.abs(r02) * sz) / 2
+		local hy = (math.abs(r10) * sx + math.abs(r11) * sy + math.abs(r12) * sz) / 2
+		local hz = (math.abs(r20) * sx + math.abs(r21) * sy + math.abs(r22) * sz) / 2
+		table.insert(boxes, { x - hx, x + hx, y - hy, y + hy, z - hz, z + hz })
+		X0, X1 = math.min(X0, x - hx), math.max(X1, x + hx)
+		Y0, Y1 = math.min(Y0, y - hy), math.max(Y1, y + hy)
+		Z0, Z1 = math.min(Z0, z - hz), math.max(Z1, z + hz)
+	end
+	local area = (X1 - X0) * (Z1 - Z0)
+	local roof = -math.huge
+	for _, b in boxes do
+		if (b[2] - b[1]) * (b[6] - b[5]) >= area * 0.12 then
+			roof = math.max(roof, b[4])
+		end
+	end
+	local u0, u1, w0, w1 = math.huge, -math.huge, math.huge, -math.huge
+	for _, b in boxes do
+		if (b[2] - b[1]) * (b[6] - b[5]) >= area * 0.12 and b[4] >= roof - 0.8 then
+			u0, u1, w0, w1 = math.min(u0, b[1]), math.max(u1, b[2]), math.min(w0, b[5]), math.max(w1, b[6])
+		end
+	end
+	local pr = {
+		top = roof,
+		x = (u0 + u1) / 2,
+		z = (w0 + w1) / 2,
+		w = (u1 - u0) * 0.8,
+		d = (w1 - w0) * 0.8,
+		box = { X0, X1, Y0, Y1, Z0, Z1 },
+		boxes = boxes,
+	}
+	-- (Something standing up off the roof over where you'd land, like a sign or a giant cone: the
+	-- landing box is cut back to the bigger side clear of it; too little left, no good to land on.)
+	local lx0, lx1, lz0, lz1 = pr.x - pr.w / 2, pr.x + pr.w / 2, pr.z - pr.d / 2, pr.z + pr.d / 2
+	for _, b in boxes do
+		if b[3] >= roof - 0.3 and b[4] > roof + 0.3 and b[1] < lx1 and b[2] > lx0 and b[5] < lz1 and b[6] > lz0 then
+			-- (The four ways to keep clear of it, by what's left; the biggest one wins.)
+			local best, cut = -1, nil
+			for _, c in { { lx0, b[1] - 0.6, lz0, lz1 }, { b[2] + 0.6, lx1, lz0, lz1 }, { lx0, lx1, lz0, b[5] - 0.6 }, { lx0, lx1, b[6] + 0.6, lz1 } } do
+				local a = math.max(0, c[2] - c[1]) * math.max(0, c[4] - c[3])
+				if a > best then
+					best, cut = a, c
+				end
+			end
+			lx0, lx1, lz0, lz1 = cut[1], cut[2], cut[3], cut[4]
+		end
+	end
+	pr.x, pr.z, pr.w, pr.d = (lx0 + lx1) / 2, (lz0 + lz1) / 2, math.max(0, lx1 - lx0), math.max(0, lz1 - lz0)
+	pr.blocked = pr.w < 3.5 or pr.d < 3.5
+	PROFILES[name] = pr
+	return pr
+end
+SkyRun.profile = profile
+
+-- Cars land you on their roof: the middle of the body, not over the hood.
+local CAR_ROOF = { w = 0.66, d = 0.36 }
+
+-- The zones, bottom to top: their models (name, scale; "car:" picks a car painted from its own
+-- colours) and the sky's look there (client/SkyRun).
+type Zone = { id: string, name: string, top: number, pool: { { any } }, cloud: string, sky: string, deco: string }
+SkyRun.ZONES = {
+	{
+		id = "rush",
+		name = "RUSH HOUR",
+		top = 2450,
+		pool = {
+			{ "car:civic", 2.6 }, { "car:charger", 2.4 }, { "car:courier", 2.2 }, { "car:hauler", 2 }, { "car:schoolbus", 2 },
+			{ "car:cruiser", 2.4 }, { "car:fireline", 2.2 }, { "car:camper", 2.4 }, { "car:pip", 2.8 }, { "car:keibox", 2.8 },
+			{ "busstop@1", 1.4 }, { "hotdog@1", 1.6 },
+		},
+		cloud = "#eef3f8",
+		sky = "#9fd3ff",
+		deco = "cones",
+	},
+	{
+		id = "town",
+		name = "CLOUD TOWN",
+		top = 3050,
+		pool = {
+			{ "pizza@1", 0.9 }, { "donut@1", 0.9 }, { "burger@1", 0.9 }, { "icecream@1", 0.9 }, { "coffee@1", 0.9 },
+			{ "laundry@1", 0.9 }, { "lube@1", 0.9 }, { "arcade@1", 0.9 }, { "fountain@1", 1.2 }, { "gazebo@1", 1 },
+			{ "bench@1", 1.6 }, { "hedge@1", 1.4 }, { "court@1", 0.9 },
+		},
+		cloud = "#ffffff",
+		sky = "#8ecbff",
+		deco = "clouds",
+	},
+	{
+		id = "fair",
+		name = "FUNFAIR DRIFT",
+		top = 3650,
+		pool = {
+			{ "fly:balloon:1", 1.3 }, { "fly:balloon:2", 1.3 }, { "fly:balloon:3", 1.3 }, { "fly:balloon:4", 1.3 },
+			{ "minigolf@1", 0.8 }, { "playground@1", 0.8 }, { "hotdog@1", 1.6 }, { "icecream@1", 0.9 }, { "car:bug", 2.8 }, { "car:buggy", 2.6 },
+		},
+		cloud = "#fff3fb",
+		sky = "#b5c8ff",
+		deco = "lights",
+	},
+	{
+		id = "storm",
+		name = "STORM FRONT",
+		top = 4250,
+		pool = {
+			{ "fly:blimp", 1.3 }, { "fly:heli", 1.4 }, { "fly:plane:1", 1.5 }, { "fly:plane:2", 1.5 }, { "fly:plane:3", 1.5 },
+			{ "billboard@1", 1.2 }, { "car:tusker", 2.2 }, { "car:crusher", 2.2 },
+		},
+		cloud = "#7d8591",
+		sky = "#55606e",
+		deco = "storm",
+	},
+	{
+		id = "space",
+		name = "EDGE OF SPACE",
+		top = 4850,
+		pool = {
+			{ "car:orbita", 2.6 }, { "car:singularity", 2.6 }, { "car:voidmonarch", 2.4 }, { "car:hover", 2.6 }, { "car:prism", 2.6 },
+			{ "car:paradox", 2.6 }, { "car:nightwing", 2.6 }, { "car:jetsetter", 2.6 }, { "fly:rocket", 1.5 },
+		},
+		cloud = "#1b2340",
+		sky = "#0b1030",
+		deco = "stars",
+	},
+} :: { Zone }
+SkyRun.SUMMIT_Y = 4980
+
+local function modelName(n: string): string
+	if string.sub(n, 1, 4) == "car:" then
+		return string.sub(n, 5)
+	end
+	return n
+end
+local function isCar(n: string): boolean
+	return string.sub(n, 1, 4) == "car:"
+end
+
+-- A model's landing box at a scale and yaw, its middle at (x, z), top at `top`: where its origin
+-- goes, and its stand.
+local function placeModel(n: string, scale: number, x: number, z: number, top: number, ry: number, paint: string?, zone: string, grow: any?): number
+	local name = modelName(n)
+	local pr = profile(name)
+	local w, d, ox, oz = pr.w, pr.d, pr.x, pr.z
+	local roof = pr.top
+	if isCar(n) then
+		local b = pr.box
+		w, d = (b[2] - b[1]) * CAR_ROOF.w, (b[6] - b[5]) * CAR_ROOF.d
+		ox, oz = (b[1] + b[2]) / 2, (b[5] + b[6]) / 2
+		roof = b[4]
+	end
+	-- (The model's origin, so its landing box's middle lands on (x, z).)
+	local ax, az = along(0, 0, ry, ox * scale, oz * scale)
+	local mx, mz = x - ax, z - az
+	local my = top - roof * scale
+	-- Its landing box (invisible: the model is what's seen), grown out over the roof's edge
+	-- toward the way in (`grow`, from approach()).
+	local hx, hz, hw, hd = x, z, w * scale, d * scale
+	if grow and grow.by > 0 then
+		hx, hz = x - grow.ax * grow.by / 2, z - grow.az * grow.by / 2
+		if grow.onX then
+			hw += grow.by
+		else
+			hd += grow.by
+		end
+	end
+	local p = put({ n = "Hit", s = "Block", x = hx, y = top - 1, z = hz, w = hw, h = 2, d = hd, ry = ry, c = "#ffffff", solid = true, t = 1 })
+	table.insert(C.stands, { x = hx, z = hz, top = top, w = hw, d = hd, ry = ry, via = "hop" })
+	local si = #C.stands
+	p.stand = si
+	table.insert(C.models, { name = name, x = mx, y = my, z = mz, yaw = ry, scale = scale, paint = paint, stand = si, zone = zone, car = isCar(n) })
+	return si
+end
+
+-- A model's whole box in the world (axis-aligned, conservative), for keeping things apart.
+local function modelAABB(m: { [string]: any }): { number }
+	local b = profile(m.name).box
+	local s = m.scale
+	local c, sn = math.cos(m.yaw), math.sin(m.yaw)
+	local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+	for _, px in { b[1], b[2] } do
+		for _, pz in { b[5], b[6] } do
+			-- (Its own x along (cos, -sin), z along (sin, cos).)
+			local wx = m.x + (px * c + pz * sn) * s
+			local wz = m.z + (-px * sn + pz * c) * s
+			x0, x1, z0, z1 = math.min(x0, wx), math.max(x1, wx), math.min(z0, wz), math.max(z1, wz)
+		end
+	end
+	return { x0, x1, m.y + b[3] * s, m.y + b[4] * s, z0, z1 }
+end
+SkyRun.modelAABB = modelAABB
+
+-- Cloud puffs (not solid, drawn only near: fine) round (x, y, z).
+local function cloud(x: number, y: number, z: number, size: number, colour: string, seed: number)
+	for k = 1, 4 do
+		local a = hash(seed, k) * math.pi * 2
+		local r = size * 0.35 * hash(seed, k, 2)
+		put({ n = "Cloud", s = "Egg", x = x + math.cos(a) * r, y = y + (hash(seed, k, 3) - 0.5) * size * 0.2, z = z + math.sin(a) * r, w = size * (0.6 + 0.4 * hash(seed, k, 4)), h = size * 0.35, d = size * (0.5 + 0.4 * hash(seed, k, 5)), c = colour, m = "SmoothPlastic", t = 0.08, cloud = true, fine = k > 2 })
+	end
+end
+
+-- A cloud island under a building: a puffy solid slab (the building stands on it) with puffs.
+local function cloudPad(x: number, z: number, top: number, w: number, d: number, ry: number, colour: string, seed: number)
+	put({ n = "CloudPad", s = "Egg", x = x, y = top - 3, z = z, w = w * 1.25, h = 7, d = d * 1.25, ry = ry, c = colour, m = "SmoothPlastic" })
+	cloud(x, top - 6, z, math.max(w, d) * 1.1, colour, seed)
+end
+
+-- Traffic cones on a stand's top (Rush Hour dressing).
+local function cones(si: number, seed: number)
+	local s = C.stands[si]
+	for k = 1, 2 do
+		local a, o = (hash(seed, k) - 0.5) * s.w * 0.7, (hash(seed, k, 2) - 0.5) * s.d * 0.7
+		local x, z = along(s.x, s.z, s.ry, a, o)
+		put({ n = "Cone", s = "Block", x = x, y = s.top + 0.1, z = z, w = 1.6, h = 0.2, d = 1.6, c = "#212121", m = "Rubber", fine = true })
+		put({ n = "ConeBody", s = "Cylinder", x = x, y = s.top + 1.3, z = z, w = 2.2, h = 0.9, d = 0.9, rz = HALF_PI, c = "#ff6d00", m = "SmoothPlastic", fine = true })
+		put({ n = "ConeStripe", s = "Cylinder", x = x, y = s.top + 1.5, z = z, w = 0.4, h = 0.95, d = 0.95, rz = HALF_PI, c = "#ffffff", m = "SmoothPlastic", fine = true })
+	end
+end
+
+-- Hop stones between models: themed small things (a road slab, a cloud puff, a crate, a girder).
+local function stepStone(zone: string, x: number, z: number, top: number, ry: number, seed: number): number
+	if zone == "rush" then
+		-- A slab of road with its lane line (a broken overpass piece).
+		local i = stand("RoadSlab", x, z, top, 8, 6, 2.2, ry, "#3c3f43", "Asphalt")
+		put({ n = "LaneLine", s = "Block", x = x, y = top + 0.03, z = z, w = 5, h = 0.05, d = 0.4, ry = ry, c = "#fdd835", m = "SmoothPlastic", fine = true })
+		local kx, kz = along(x, z, ry, 0, 3.3)
+		put({ n = "Kerb", s = "Block", x = kx, y = top - 0.6, z = kz, w = 8, h = 1.6, d = 0.6, ry = ry, c = "#9e9e9e", m = "Concrete", fine = true })
+		return i
+	elseif zone == "town" then
+		local i = stand("CloudStep", x, z, top, 6.5, 6.5, 3, ry, "#ffffff", "SmoothPlastic")
+		put({ n = "Puff", s = "Egg", x = x, y = top - 1.4, z = z, w = 8.5, h = 3.4, d = 8, ry = ry, c = "#ffffff", m = "SmoothPlastic", fine = false })
+		return i
+	elseif zone == "fair" then
+		-- A gift crate with ribbon (the game's prize crates).
+		local col = ({ "#ec407a", "#7e57c2", "#26c6da", "#ffca28" })[math.floor(hash(seed, 1) * 4) + 1]
+		local i = stand("Crate", x, z, top, 6, 6, 6, ry, col, "SmoothPlastic")
+		put({ n = "Ribbon", s = "Block", x = x, y = top - 3, z = z, w = 6.08, h = 6.08, d = 1, ry = ry, c = "#ffffff", m = "SmoothPlastic" })
+		put({ n = "Ribbon", s = "Block", x = x, y = top - 3, z = z, w = 1, h = 6.08, d = 6.08, ry = ry, c = "#ffffff", m = "SmoothPlastic" })
+		put({ n = "Bow", s = "Egg", x = x, y = top + 0.5, z = z, w = 2.4, h = 1.2, d = 1.2, ry = ry + 0.6, c = "#ffffff", m = "SmoothPlastic", fine = true })
+		return i
+	elseif zone == "storm" then
+		-- A storm-dark cloud chunk with a bolt of light under it.
+		local i = stand("StormStep", x, z, top, 6.5, 6.5, 3, ry, "#6b7280", "SmoothPlastic")
+		put({ n = "StormPuff", s = "Egg", x = x, y = top - 1.6, z = z, w = 9, h = 3.6, d = 8.4, ry = ry, c = "#596170", m = "SmoothPlastic" })
+		if hash(seed, 2) < 0.3 then
+			put({ n = "Bolt", s = "Block", x = x, y = top - 9, z = z, w = 0.5, h = 10, d = 0.5, rz = 0.25, c = "#fff59d", m = "Neon", fine = true, flicker = true })
+		end
+		return i
+	end
+	-- (space) A drifting meteor chunk with glowing veins.
+	local i = stand("Meteor", x, z, top, 6, 6, 4.5, ry, "#3e3a4a", "Slate")
+	put({ n = "MeteorRock", s = "Egg", x = x, y = top - 2.6, z = z, w = 8, h = 5, d = 7.4, ry = ry + 0.4, c = "#2c2838", m = "Slate" })
+	put({ n = "Vein", s = "Block", x = x, y = top - 2.2, z = z, w = 7.2, h = 0.3, d = 0.3, ry = ry + 0.9, c = "#b388ff", m = "Neon", fine = true })
+	return i
+end
+
+-- A tall model climbed by a ladder up its side (a flagpole, the clock tower, a lamp post): from the
+-- last stand, a ladder up to a little platform at its top.
+local function climbPost(zone: string, x: number, z: number, base: number, height: number, ry: number, seed: number): number
+	-- The post itself (a steel girder column, themed), a ladder up its face, a platform on top.
+	local col = ({ rush = "#ffb300", town = "#eceff1", fair = "#ff80ab", storm = "#90a4ae", space = "#7c4dff" })[zone] or "#90a4ae"
+	local mid = base + height / 2
+	put({ n = "Post", s = "Block", x = x, y = mid - 2, z = z, w = 3, h = height - 4, d = 3, ry = ry, c = col, m = "Metal", solid = true })
+	-- (`ry` turns its x back toward where you come from: the ladder on that face.)
+	local lx, lz = along(x, z, ry, 2.5, 0)
+	local li = ladder(lx, lz, base, base + height, ry + HALF_PI)
+	local px, pz = along(x, z, ry, 0.5, 0)
+	local i = stand("PostTop", px, pz, base + height, 7, 7.4, 0.8, ry, shade(col, 0.8), "DiamondPlate", "climb")
+	C.stands[i].ladder = li
+	if zone == "rush" then
+		-- A traffic light head on the post.
+		local hx, hz = along(x, z, ry, 0, -2.6)
+		put({ n = "SignalHead", s = "Block", x = hx, y = base + height - 7, z = hz, w = 2.6, h = 7, d = 2, ry = ry, c = "#212121", m = "Metal" })
+		for k, c in { "#ff1744", "#ffd600", "#00e676" } do
+			local gx, gz = along(x, z, ry, 0, -3.65)
+			put({ n = "SignalLamp", s = "Cylinder", x = gx, y = base + height - 4.8 - (k - 1) * 2.1, z = gz, w = 0.15, h = 1.6, d = 1.6, ry = ry + HALF_PI, c = c, m = "Neon", fine = true })
+		end
+	end
+	return i
+end
+
+-- How far out from a box's middle a line along (hx, hz) leaves it (a box w by d turned ry).
+local function exitR(w: number, d: number, ry: number, hx: number, hz: number): number
+	local ca = math.abs(hx * math.cos(ry) - hz * math.sin(ry))
+	local co = math.abs(hx * math.sin(ry) + hz * math.cos(ry))
+	return math.min(if ca > 1e-6 then w / 2 / ca else math.huge, if co > 1e-6 then d / 2 / co else math.huge)
+end
+
+-- How to get onto a model turned ry, coming along (hx, hz): straight onto its landing box over the
+-- bit of body in front of it (its lip), or, when that's too far, up a step first: an invisible
+-- box over the next-highest flat stretch of its body (a car's hood, a stall's counter), then up
+-- onto its roof. Its body's heights come from its parts' boxes, sampled across the landing box's
+-- width. nil if neither works from this side. r1, r2: the climb's dice for the rise and the gap.
+local function approach(n: string, scale: number, ry: number, hx: number, hz: number, r1: number, r2: number): any
+	local pr = profile(modelName(n))
+	local B = pr.box
+	local lx, lz, lw, ld, roof = pr.x, pr.z, pr.w, pr.d, pr.top
+	if isCar(n) then
+		lx, lz = (B[1] + B[2]) / 2, (B[5] + B[6]) / 2
+		lw, ld = (B[2] - B[1]) * CAR_ROOF.w, (B[6] - B[5]) * CAR_ROOF.d
+		roof = B[4]
+	end
+	-- (Along which of its own axes we come, and which way.)
+	local ca = hx * math.cos(ry) - hz * math.sin(ry)
+	local co = hx * math.sin(ry) + hz * math.cos(ry)
+	local onX = math.abs(ca) >= math.abs(co)
+	local sg = if onX then (if ca >= 0 then 1 else -1) else (if co >= 0 then 1 else -1)
+	local lc, lsz, latc, latsz = lx, lw, lz, ld
+	local bodyNear = if sg > 0 then B[1] else B[2]
+	if not onX then
+		lc, lsz, latc, latsz = lz, ld, lx, lw
+		bodyNear = if sg > 0 then B[5] else B[6]
+	end
+	local edge = lc - sg * lsz / 2 -- the landing box's near edge
+	local lipL = math.max(0, sg * (edge - bodyNear))
+	-- (Nothing of it that's solid up over its roof, like a sign, over the way in: client/SkyRun
+	-- makes those solid, and they'd be in the jump's way.)
+	for _, b in pr.boxes do
+		if b[3] >= roof - 0.3 and (b[2] - b[1]) * (b[6] - b[5]) * scale * scale > 1 then
+			local a0, a1, l0, l1 = b[1], b[2], b[5], b[6]
+			if not onX then
+				a0, a1, l0, l1 = b[5], b[6], b[1], b[2]
+			end
+			local n0, n1 = math.min(bodyNear, edge + sg * 1.5), math.max(bodyNear, edge + sg * 1.5)
+			if a1 > n0 - 0.5 and a0 < n1 + 0.5 and l0 < latc + latsz / 2 + 1 and l1 > latc - latsz / 2 - 1 then
+				return nil
+			end
+		end
+	end
+	local w, d = lw * scale, ld * scale
+	-- A step: the body's height over each slice in front of the landing box, out from it.
+	local function heightAt(t: number): number
+		local a = edge - sg * t
+		local hgt = -math.huge
+		for _, b in pr.boxes do
+			local a0, a1, l0, l1 = b[1], b[2], b[5], b[6]
+			if not onX then
+				a0, a1, l0, l1 = b[5], b[6], b[1], b[2]
+			end
+			if a >= a0 and a <= a1 and l0 < latc + latsz / 2 and l1 > latc - latsz / 2 then
+				hgt = math.max(hgt, b[4])
+			end
+		end
+		return hgt
+	end
+	local DT = 0.25
+	local t = 0
+	-- (Past any of the roof that reaches out over the edge.)
+	while t < lipL and heightAt(t) >= roof - 0.3 do
+		t += DT
+	end
+	local t0 = t
+	-- (That much of the roof is landed on too: the landing box grows out over it.)
+	local axx, axz = if onX then math.cos(ry) else math.sin(ry), if onX then -math.sin(ry) else math.cos(ry)
+	axx, axz = axx * sg, axz * sg
+	local ext = t0 * scale
+	local grow = { ax = axx, az = axz, by = ext, onX = onX }
+	-- Straight on.
+	local rise = (if isCar(n) then 0.6 + r1 * 1.4 else 1.4 + r1 * 1.8)
+	local lip = lipL * scale
+	local gapMax = SkyRun.maxGap(rise) - 0.4
+	local gap = math.min(2.2 + r2 * 1.2, gapMax - (lip - ext))
+	if gap >= 1.2 and SkyRun.arc(gap) >= rise + 0.6 then
+		return { gap = gap, lip = lip, rise = rise, w = w, d = d, grow = grow }
+	end
+	local hi, lo = -math.huge, math.huge
+	while t < lipL do
+		local hgt = heightAt(t)
+		if hgt == -math.huge or math.max(hi, hgt) - math.min(lo, hgt) > 1 / scale then
+			break
+		end
+		hi, lo = math.max(hi, hgt), math.min(lo, hgt)
+		t += DT
+	end
+	local t1 = t
+	local drop = (roof - hi) * scale
+	if (t1 - t0) * scale < 2.4 or drop < 0.5 or drop > SkyRun.MAX_RISE - 0.5 then
+		return nil
+	end
+	local lip2 = (lipL - t1) * scale
+	local rise1 = 0.6 + r1 * 1.2
+	local gapMax1 = SkyRun.maxGap(rise1) - 0.4
+	local gap1 = math.min(2.2 + r2 * 1.2, gapMax1 - lip2)
+	if gap1 < 1.2 or SkyRun.arc(gap1) < rise1 + 0.6 then
+		return nil
+	end
+	-- (The step's middle from the landing box's middle, back along the way we came, in the world.)
+	local along_ = (t1 - t0) * scale - 0.2
+	return {
+		gap = gap1,
+		lip = lip,
+		rise = rise1 + drop,
+		w = w,
+		d = d,
+		grow = grow,
+		step = {
+			ax = axx,
+			az = axz,
+			off = lsz * scale / 2 + (t0 + t1) / 2 * scale,
+			drop = drop,
+			w = if onX then along_ else latsz * scale,
+			d = if onX then latsz * scale else along_,
+		},
+	}
+end
+
+local function buildSky()
+	local nest = SkyRun.CROWS_NEST
+	-- The climb winds round an axis over the big tower, out to AXIS_R from it.
+	local ax, az = nest.x, nest.z
+	local AXIS_R = 210
+	local seed = 101
+	local prev = C.stands[#C.stands]
+	local heading = 0.4
+	local zoneIx = 1
+	-- (Models with nowhere clear to land are left out of the pools.)
+	for _, zn in SkyRun.ZONES do
+		for i = #zn.pool, 1, -1 do
+			local n = zn.pool[i][1]
+			if not isCar(n) and profile(modelName(n)).blocked then
+				table.remove(zn.pool, i)
+			end
+		end
+	end
+	local count = 0
+	local sinceLadder = 0
+	local sinceCheck = 0
+	local placed: { { number } } = {} -- whole boxes of what's out here, to keep things apart
+	local fixed: { { number } } = {}
+	local history: { any } = {}
+	local backs = 0
+	local skipPush = false
+	local stuck = 0 -- (rounds in a row with nothing placed: look past more of what's just below)
+	-- (What's placed, by 40-stud bands of height, for clear(): checked against what's near in height
+	-- only. A step undone leaves stale entries behind; they're told by placed[i] no longer being them.)
+	local BAND = 40
+	local bands: { [number]: { { any } } } = {}
+	local indexed = 0
+	local function bandIn(i: number)
+		local q = placed[i]
+		for k = math.floor((q[3] - 3) / BAND), math.floor((q[4] + 7.5) / BAND) do
+			local l = bands[k]
+			if not l then
+				l = {}
+				bands[k] = l
+			end
+			table.insert(l, { i, q } :: { any })
+		end
+	end
+	local function clear(b: { number }, ignore: number): boolean
+		ignore += stuck
+		local function hits(q: { number }, i: number?): boolean
+			if b[1] < q[2] + 1.5 and b[2] > q[1] - 1.5 and b[5] < q[6] + 1.5 and b[6] > q[5] - 1.5 and b[3] < q[4] + 7.5 and b[4] > q[3] - 3 then
+				if not i or i <= #placed - ignore then
+					-- (Room over each thing for a jump: 9 studs.)
+					return true
+				end
+				-- (The few before the last, just behind: never right over their heads.)
+				if i < #placed and b[1] < q[2] + 0.5 and b[2] > q[1] - 0.5 and b[5] < q[6] + 0.5 and b[6] > q[5] - 0.5 and b[3] < q[4] + 6.5 and b[4] > q[4] then
+					return true
+				end
+			end
+			return false
+		end
+		for _, q in fixed do
+			if hits(q, nil) then
+				return false
+			end
+		end
+		indexed = math.min(indexed, #placed)
+		while indexed < #placed do
+			indexed += 1
+			bandIn(indexed)
+		end
+		for k = math.floor(b[3] / BAND), math.floor(b[4] / BAND) do
+			for _, e in (bands[k] or {}) :: { { any } } do
+				local i, q = e[1], e[2]
+				if placed[i] == q and hits(q, i) then
+					return false
+				end
+			end
+		end
+		return true
+	end
+	table.insert(placed, { prev.x - prev.w / 2, prev.x + prev.w / 2, prev.top - 4, prev.top, prev.z - prev.d / 2, prev.z + prev.d / 2 })
+	-- (The spire's top and its beacon: keep clear.)
+	table.insert(fixed, { ax - 12, ax + 12, nest.y - 30, nest.y + 12, az - 12, az + 12 })
+	local zoneStart = true
+	while prev.top < SkyRun.SUMMIT_Y - 20 do
+		local zone = SkyRun.ZONES[zoneIx]
+		if prev.top > zone.top and zoneIx < #SkyRun.ZONES then
+			zoneIx += 1
+			zone = SkyRun.ZONES[zoneIx]
+			zoneStart = true
+		end
+		count += 1
+		-- (Where we were before this step: to come back to if it leads nowhere.)
+		if stuck == 0 and not skipPush then
+			table.insert(history, { pieces = #C.pieces, stands = #C.stands, models = #C.models, ladders = #C.ladders, checks = #C.checks, placed = #placed, prev = prev, heading = heading, sinceLadder = sinceLadder, sinceCheck = sinceCheck, zoneIx = zoneIx, zoneStart = zoneStart })
+		end
+		skipPush = false
+		sinceLadder += 1
+		sinceCheck += 1
+		-- Where to: drift the heading, pulled back toward the axis when far out.
+		local dx, dz = prev.x - ax, prev.z - az
+		local far = math.sqrt(dx * dx + dz * dz)
+		local turn = (hash(seed, count, 1) - 0.5) * 1.6
+		if far > AXIS_R * 0.6 then
+			local back = math.atan2(-dz, -dx)
+			local diff = (back - heading + math.pi) % (2 * math.pi) - math.pi
+			turn += diff * math.clamp((far - AXIS_R * 0.6) / (AXIS_R * 0.4), 0, 1) * 0.8
+		end
+		local tries = 0
+		local done = false
+		while not done and tries < 14 do
+			tries += 1
+			local h = heading + turn + (tries - 1) * (if tries % 2 == 0 then 0.45 else -0.45) * math.ceil((tries - 1) / 2)
+			local hx, hz = math.cos(h), math.sin(h)
+			-- The last stand's reach along h (its box's support).
+			local pa = exitR(prev.w, prev.d, prev.ry, hx, hz)
+			local r = hash(seed, count, 3 + tries)
+			local kind = "model"
+			if zoneStart then
+				kind = "check"
+			elseif sinceLadder > 9 and r < 0.5 then
+				kind = "post"
+			elseif r < 0.32 then
+				kind = "stone"
+			end
+			local before = #C.pieces
+			local beforeS = #C.stands
+			local beforeM = #C.models
+			local beforeL = #C.ladders
+			local ok = false
+			local si = 0
+			if kind == "model" then
+				local pick = zone.pool[math.floor(hash(seed, count, 20 + tries) * #zone.pool) + 1]
+				local n, scale = pick[1], pick[2]
+				-- Which side we come at it from: the first of its four that works (straight onto its
+				-- roof, or up a step on its body first, like a car's hood).
+				local k0 = math.floor(hash(seed, count, 41) * 4)
+				local plan, ry = nil, 0
+				for kk = 0, 3 do
+					ry = yawOf(hx, hz) + ((k0 + kk) % 4) * HALF_PI + (hash(seed, count, 40) - 0.5) * 0.3
+					plan = approach(n, scale, ry, hx, hz, hash(seed, count, 50), hash(seed, count, 51))
+					if plan then
+						break
+					end
+				end
+				if plan then
+					local dist = pa + plan.gap + plan.lip + exitR(plan.w, plan.d, ry, hx, hz)
+					local x, z = prev.x + hx * dist, prev.z + hz * dist
+					local top = prev.top + plan.rise
+					-- Keep it within reach of the axis.
+					local ex, ez = x - ax, z - az
+					if ex * ex + ez * ez < AXIS_R * AXIS_R then
+						local paint = nil
+						if isCar(n) then
+							paint = ({ "#e53935", "#1e88e5", "#fdd835", "#43a047", "#fb8c00", "#8e24aa", "#eceff1", "#212121" })[math.floor(hash(seed, count, 60) * 8) + 1]
+						end
+						if plan.step then
+							-- (The step: an invisible box over that part of its body, just before its roof.)
+							local st = plan.step
+							local cx, cz = x - st.ax * st.off, z - st.az * st.off
+							put({ n = "Hit", s = "Block", x = cx, y = top - st.drop - 1, z = cz, w = st.w, h = 2, d = st.d, ry = ry, c = "#ffffff", solid = true, t = 1 })
+							table.insert(C.stands, { x = cx, z = cz, top = top - st.drop, w = st.w, d = st.d, ry = ry, via = "hop" })
+						end
+						si = placeModel(n, scale, x, z, top, ry, paint, zone.id, plan.grow)
+						local m = C.models[#C.models]
+						local bb = modelAABB(m)
+						if clear(bb, 3) then
+							ok = true
+							table.insert(placed, bb)
+							local b = profile(modelName(n)).box
+							if zone.deco == "clouds" and not isCar(n) then
+								local px, pz = along(m.x, m.z, ry, (b[1] + b[2]) / 2 * scale, (b[5] + b[6]) / 2 * scale)
+								cloudPad(px, pz, m.y + 0.6, (b[2] - b[1]) * scale, (b[6] - b[5]) * scale, ry, zone.cloud, count)
+							end
+							if zone.deco == "cones" and isCar(n) and hash(seed, count, 70) < 0.4 then
+								cones(si, count)
+							end
+						end
+					end
+				end
+			elseif kind == "stone" or kind == "check" then
+				local w = if kind == "check" then 14 else 7
+				local rise = if kind == "check" then 1.5 else 1.8 + hash(seed, count, 52) * 1.6
+				local gap = 2.6 + hash(seed, count, 53) * 1.6
+				gap = math.min(gap, SkyRun.maxGap(rise) - 0.8)
+				local sry = if kind == "check" then yawOf(hx, hz) else yawOf(hx, hz) + (hash(seed, count, 54) - 0.5) * 0.6
+				local dist = pa + gap + exitR(w, w, sry, hx, hz)
+				local x, z = prev.x + hx * dist, prev.z + hz * dist
+				local ex, ez = x - ax, z - az
+				if ex * ex + ez * ez < AXIS_R * AXIS_R then
+					local top = prev.top + rise
+					if kind == "check" then
+						si = stand("SkyIsle", x, z, top, w, w, 3, yawOf(hx, hz), zone.cloud, "SmoothPlastic")
+						put({ n = "IslePuff", s = "Egg", x = x, y = top - 2.4, z = z, w = w * 1.3, h = 5, d = w * 1.25, c = zone.cloud, m = "SmoothPlastic" })
+					else
+						si = stepStone(zone.id, x, z, top, sry, count)
+					end
+					local b = { x - w * 0.8, x + w * 0.8, top - 6, top, z - w * 0.8, z + w * 0.8 }
+					if clear(b, 3) then
+						ok = true
+						table.insert(placed, b)
+						if kind == "check" then
+							local nth = 1
+							for _, c in C.checks do
+								if c.zone == zone.id then
+									nth += 1
+								end
+							end
+							checkpoint(si, if nth == 1 then zone.name else `{zone.name} {nth}`, zone.id)
+							zoneStart = false
+							sinceCheck = 0
+							-- (The zone's name board over the isle.)
+							local bx, bz = along(x, z, yawOf(hx, hz), 0, 0)
+							put({ n = "ZoneSign", s = "Block", x = bx, y = top + 9, z = bz, w = 12, h = 3, d = 0.3, ry = yawOf(hx, hz) + HALF_PI, c = "#263238", m = "SmoothPlastic", text = zone.name, tc = "#ffffff", textFace = "Front", sign = true })
+							put({ n = "ZoneSign", s = "Block", x = bx, y = top + 9, z = bz, w = 12, h = 3, d = 0.3, ry = yawOf(hx, hz) - HALF_PI, c = "#263238", m = "SmoothPlastic", text = zone.name, tc = "#ffffff", textFace = "Front", sign = true })
+							put({ n = "ZoneSignPole", s = "Block", x = bx, y = top + 3.8, z = bz, w = 0.5, h = 7.6, d = 0.5, c = "#37474f", m = "Metal" })
+						end
+					end
+				end
+			else
+				-- A post climbed by a ladder: its ladder's foot right by the last stand's edge.
+				local height = 22 + hash(seed, count, 55) * 14
+				local ry = yawOf(hx, hz) + math.pi
+				-- (Facing back at us: the ladder on its near face.)
+				local dist = pa + 0.6 + 2.5 + 2
+				local x, z = prev.x + hx * dist, prev.z + hz * dist
+				local ex, ez = x - ax, z - az
+				if ex * ex + ez * ez < AXIS_R * AXIS_R then
+					-- (A short stand at the ladder's foot, level with the last one.)
+					local fx, fz = prev.x + hx * (pa + 0.6), prev.z + hz * (pa + 0.6)
+					stand("PostFoot", fx, fz, prev.top, 2.4, 3.4, 0.5, yawOf(hx, hz), "#546e7a", "DiamondPlate", "walk")
+					si = climbPost(zone.id, x, z, prev.top, height, ry, count)
+					local b = { x - 5, x + 5, prev.top, prev.top + height, z - 5, z + 5 }
+					if clear(b, 3) then
+						ok = true
+						table.insert(placed, b)
+						sinceLadder = 0
+					end
+				end
+			end
+			if ok then
+				heading = math.atan2(C.stands[si].z - prev.z, C.stands[si].x - prev.x)
+				prev = C.stands[si]
+				done = true
+				-- Every ~250 up, a checkpoint isle next.
+				if sinceCheck > 40 or (prev.top - (C.checks[#C.checks] and C.checks[#C.checks].y or 0)) > 260 then
+					zoneStart = true
+				end
+			else
+				-- Undo what was put down for this try.
+				for i = #C.pieces, before + 1, -1 do
+					C.pieces[i] = nil
+				end
+				for i = #C.stands, beforeS + 1, -1 do
+					C.stands[i] = nil
+				end
+				for i = #C.models, beforeM + 1, -1 do
+					C.models[i] = nil
+				end
+				for i = #C.ladders, beforeL + 1, -1 do
+					C.ladders[i] = nil
+				end
+			end
+		end
+		if not done then
+			-- (Boxed in: turn round and try again next time; still boxed in, step back one and go
+			-- another way from there.)
+			heading += math.pi * 0.7
+			stuck += 1
+			if stuck >= 3 and #history > 1 then
+				table.remove(history) -- (where we're boxed in)
+				local h = history[#history] :: any -- (the step before: from there again)
+				skipPush = true
+				for _, t in ({ { C.pieces, h.pieces }, { C.stands, h.stands }, { C.models, h.models }, { C.ladders, h.ladders }, { C.checks, h.checks }, { placed, h.placed } } :: { any }) do
+					for i = #t[1], t[2] + 1, -1 do
+						t[1][i] = nil
+					end
+				end
+				prev, heading, sinceLadder, sinceCheck, zoneIx, zoneStart = h.prev, h.heading + math.pi * 0.5, h.sinceLadder, h.sinceCheck, h.zoneIx, h.zoneStart
+				stuck = 0
+				backs += 1
+				assert(backs < 400, "SkyRun: the climb keeps boxing itself in")
+			end
+		else
+			stuck = 0
+		end
+		-- Clouds drifting by (decor).
+		if count % 3 == 0 then
+			local a = hash(seed, count, 90) * math.pi * 2
+			local rr = 40 + hash(seed, count, 91) * 120
+			cloud(prev.x + math.cos(a) * rr, prev.top - 20 + hash(seed, count, 92) * 40, prev.z + math.sin(a) * rr, 30 + hash(seed, count, 93) * 30, zone.cloud, count)
+		end
+		assert(count < 2000, "SkyRun: the climb didn't reach the summit")
+	end
+	-- The Summit: a golden plaza, the trophy and the prize podium, a way home.
+	local h = heading
+	local hx, hz = math.cos(h), math.sin(h)
+	local pa = exitR(prev.w, prev.d, prev.ry, hx, hz) + 2.6 + 18
+	local cx, cz = prev.x + hx * pa, prev.z + hz * pa
+	local top = prev.top + 1.5
+	local si = stand("Summit", cx, cz, top, 36, 36, 4, yawOf(hx, hz), "#ffd54f", "Marble")
+	-- (A marble rim round the plaza, a touch lower than it: solid, so a step off it is still floor.)
+	put({ n = "SummitRim", s = "Cylinder", x = cx, y = top - 2.6, z = cz, w = 5, h = 54, d = 54, rz = HALF_PI, c = "#fff8e1", m = "SmoothPlastic", solid = true })
+	put({ n = "SummitCloud", s = "Egg", x = cx, y = top - 7, z = cz, w = 70, h = 12, d = 64, c = "#ffffff", m = "SmoothPlastic", t = 0.05 })
+	-- (Eight pillars round it, the way in from the last jump between two of them.)
+	local back = math.atan2(-hz, -hx)
+	for k = 0, 7 do
+		local a = back + math.pi / 8 + k * math.pi / 4
+		local px, pz = cx + math.cos(a) * 16, cz + math.sin(a) * 16
+		put({ n = "SummitPillar", s = "Cylinder", x = px, y = top + 5, z = pz, w = 10, h = 1.6, d = 1.6, rz = HALF_PI, c = "#fff8e1", m = "Marble", solid = true })
+		put({ n = "SummitFlame", s = "Ball", x = px, y = top + 10.6, z = pz, w = 1.6, h = 1.6, d = 1.6, c = "#ffca28", m = "Neon", fine = true })
+	end
+	-- (The trophy stands back from the middle, where you land.)
+	local tx, tz = along(cx, cz, yawOf(hx, hz), 0, 9)
+	put({ n = "TrophyBase", s = "Block", x = tx, y = top + 2, z = tz, w = 6, h = 4, d = 6, ry = yawOf(hx, hz), c = "#5d4037", m = "Wood", solid = true })
+	put({ n = "TrophyCup", s = "Cylinder", x = tx, y = top + 9, z = tz, w = 6, h = 6, d = 6, rz = HALF_PI, c = "#ffd54f", m = "Metal" })
+	put({ n = "TrophyStem", s = "Cylinder", x = tx, y = top + 5, z = tz, w = 2, h = 1.6, d = 1.6, rz = HALF_PI, c = "#ffd54f", m = "Metal" })
+	put({ n = "TrophyStar", s = "Ball", x = tx, y = top + 13.2, z = tz, w = 2.4, h = 2.4, d = 2.4, c = "#fff59d", m = "Neon", light = { range = 24, brightness = 1.2, colour = "#ffe082" } })
+	-- (The sign, its words both ways: two thin boards back to back.)
+	for _, side in { -1, 1 } do
+		local wx, wz = along(cx, cz, yawOf(hx, hz), 0, -12 + side * 0.21)
+		put({ n = "SummitSign", s = "Block", x = wx, y = top + 6, z = wz, w = 18, h = 4, d = 0.4, ry = yawOf(hx, hz) + (if side > 0 then math.pi else 0), c = "#263238", m = "SmoothPlastic", text = "ABOVE THE CLOUDS", tc = "#ffd54f", textFace = "Front", sign = true })
+	end
+	local wx, wz = along(cx, cz, yawOf(hx, hz), 0, -12)
+	put({ n = "SummitSignPost", s = "Block", x = wx, y = top + 2, z = wz, w = 0.6, h = 4, d = 0.6, c = "#37474f", m = "Metal" })
+	C.stands[si].via = "hop"
+	C.stands[si].tag = "summit"
+	SkyRun.SUMMIT = { x = cx, y = top, z = cz }
+	checkpoint(si, "The Summit", "summit")
+	-- (Its last jump: over the gap from the last thing.)
+end
+
+local built = false
+local function build()
+	if built then
+		return
+	end
+	built = true
+	buildRooftop()
+	SkyRun.SKY_FROM = #C.stands
+	buildSky()
+end
+
+function SkyRun.pieces(): { Piece }
+	build()
+	return C.pieces
+end
+function SkyRun.stands(): { Stand }
+	build()
+	return C.stands
+end
+function SkyRun.models(): { { [string]: any } }
+	build()
+	return C.models
+end
+function SkyRun.ladders(): { { [string]: any } }
+	build()
+	return C.ladders
+end
+function SkyRun.checks(): { { [string]: any } }
+	build()
+	return C.checks
+end
+
+-- Whether (x, y, z) is on or round the course: the big tower's block and the sky over it (from the
+-- street up). margin widens it.
+function SkyRun.inside(x: number, y: number, z: number, margin: number?): boolean
+	build()
+	local m = margin or 0
+	local u, v = Metro.toCity(x, z)
+	if u > -320 - m and u < 340 + m and v > 11360 - m and v < 11660 + m and y < 1900 then
+		return true
+	end
+	local n = SkyRun.CROWS_NEST
+	local dx, dz = x - n.x, z - n.z
+	return y >= 1700 and y < SkyRun.SUMMIT.y + 200 and dx * dx + dz * dz < (260 + m) * (260 + m)
+end
+
+-- The stand a player at (x, y (feet), z) is standing on or just over, or nil: by a grid of the
+-- stands (cheap enough for the server's once-a-second checks, server/Prefs and SideQuests).
+local STAND_GRID: { [string]: { number } }? = nil
+local GRID = 24
+function SkyRun.onRun(x: number, y: number, z: number): number?
+	build()
+	if not STAND_GRID then
+		local g: { [string]: { number } } = {}
+		for i, s in C.stands do
+			local r = math.sqrt(s.w * s.w + s.d * s.d) / 2
+			for cx = math.floor((s.x - r) / GRID), math.floor((s.x + r) / GRID) do
+				for cz = math.floor((s.z - r) / GRID), math.floor((s.z + r) / GRID) do
+					local k = `{cx},{cz}`
+					g[k] = g[k] or {}
+					table.insert(g[k], i)
+				end
+			end
+		end
+		STAND_GRID = g
+	end
+	local list = (STAND_GRID :: any)[`{math.floor(x / GRID)},{math.floor(z / GRID)}`]
+	if not list then
+		return nil
+	end
+	for _, i in list do
+		local s = C.stands[i]
+		if y > s.top - 1 and y < s.top + 8 then
+			local dx, dz = x - s.x, z - s.z
+			local c, n = math.cos(s.ry), math.sin(s.ry)
+			local a, o = dx * c - dz * n, dx * n + dz * c
+			if math.abs(a) <= s.w / 2 + 1.5 and math.abs(o) <= s.d / 2 + 1.5 then
+				return i
+			end
+		end
+	end
+	return nil
+end
+
+-- Whether (x, z) is near enough the course to build it (client/SkyRun) or check it (server).
+function SkyRun.near(x: number, z: number, r: number?): boolean
+	build()
+	local n = SkyRun.CROWS_NEST
+	local dx, dz = x - n.x, z - n.z
+	local reach = (r or 0) + 700
+	return dx * dx + dz * dz < reach * reach
+end
+
+-- The checkpoints, as the quests' steps (shared/SideQuests): the rooftop ones up to the crow's nest,
+-- the sky ones from there to the summit. Each { x, y (its top), z, label }.
+function SkyRun.rooftopChecks(): { { [string]: any } }
+	local out = {}
+	for _, c in SkyRun.checks() do
+		if c.zone == "rooftop" then
+			table.insert(out, c)
+		end
+	end
+	return out
+end
+function SkyRun.skyChecks(): { { [string]: any } }
+	local out = {}
+	for _, c in SkyRun.checks() do
+		if c.zone ~= "rooftop" then
+			table.insert(out, c)
+		end
+	end
+	return out
+end
+
+return SkyRun

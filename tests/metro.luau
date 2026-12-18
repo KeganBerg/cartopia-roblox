@@ -65,7 +65,8 @@ return function(test)
 				for _, s in spots do
 					if math.sqrt((s.x - x) ^ 2 + (s.z - z) ^ 2) < 450 then
 						for _, p in s.pieces do
-							if p.lod == "near" or p.lod == "both" then
+							-- (A person's spot, shared/Vendors and Roadworks, is no part.)
+							if (p.lod == "near" or p.lod == "both") and not p.who then
 								n += 1
 							end
 						end

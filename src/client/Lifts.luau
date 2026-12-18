@@ -28,7 +28,7 @@ local TowerTrims = require(script.Parent:WaitForChild("TowerTrims"))
 local Lifts = {}
 
 type Tower = { unit: any, yaw: number, base: number, top: number, segs: { { number } }, floors: { any }? }
-type Here = { tower: Tower, index: number, model: Model?, frame: CFrame?, hidden: { [BasePart]: { any } } }
+type Here = { tower: Tower, index: number, model: Model?, frame: CFrame?, hidden: { [BasePart]: { any } }, watch: RBXScriptConnection? }
 
 local me = Players.LocalPlayer
 local here: Here? = nil
@@ -78,6 +78,9 @@ local function leave()
 	end
 	here = nil
 	pcall(HomeView.left)
+	if h.watch then
+		h.watch:Disconnect()
+	end
 	for part, was in h.hidden do
 		if part.Parent then
 			part.CanCollide = was[1]
@@ -93,6 +96,60 @@ end
 local pick: (Tower, string) -> ()
 -- Every tower with lifts, by its lobby's seed (filled once the world's up).
 local all: { [number]: Tower } = {}
+
+-- On the roof: everything the city draws on and round the tower's top (client/Horizon's cornice
+-- slab, client/Farmland's roof plant, coping, tanks and the tower's warning lamps) is hidden and let
+-- through, so the roof you see is the one you stand on (shared/Rooftops builds its own parapet and
+-- plant). Most of those parts can't be found by a spatial query (CanQuery off), so the whole
+-- workspace is looked through once, and parts drawn later while you're up here (streamed detail)
+-- are caught as they come. Only the tower's mast and spire stay: they rise out of the lift's hut.
+local KEEP = { Spire = true, Mast = true, Light = true }
+local function hideRoof(frame: CFrame, f: any, mine: Instance, hidden: { [BasePart]: { any } }): RBXScriptConnection
+	local hw, hd = f.W / 2 + 7, f.D / 2 + 7
+	local function check(d: Instance)
+		if not d:IsA("BasePart") or d:IsA("Terrain") or not d.Anchored or hidden[d] or KEEP[d.Name] or d:IsDescendantOf(mine) then
+			return
+		end
+		-- (Things other features put on a roof on purpose, such as a parkour run's course, carry
+		-- the RoofKeep attribute, on the part or a model or folder it's in: never hidden.)
+		local a: Instance? = d
+		while a and a ~= workspace do
+			if a:GetAttribute("RoofKeep") then
+				return
+			end
+			a = a.Parent
+		end
+		local cf = frame:ToObjectSpace(d.CFrame)
+		local s = d.Size / 2
+		local p = cf.Position
+		local ex = math.abs(cf.XVector.X) * s.X + math.abs(cf.YVector.X) * s.Y + math.abs(cf.ZVector.X) * s.Z
+		local ey = math.abs(cf.XVector.Y) * s.X + math.abs(cf.YVector.Y) * s.Y + math.abs(cf.ZVector.Y) * s.Z
+		local ez = math.abs(cf.XVector.Z) * s.X + math.abs(cf.YVector.Z) * s.Y + math.abs(cf.ZVector.Z) * s.Z
+		-- (Over the roof's top, 0.3 up to the hut's roof; the tower's own body ends at 0.)
+		if p.Y + ey < 0.3 or p.Y - ey > 14 or math.abs(p.X) - ex > hw or math.abs(p.Z) - ez > hd then
+			return
+		end
+		hidden[d] = { d.CanCollide, d.CastShadow, d.LocalTransparencyModifier }
+		d.CanCollide = false
+		d.CastShadow = false
+		d.LocalTransparencyModifier = 1
+	end
+	for _, d in workspace:GetDescendants() do
+		check(d)
+	end
+	-- (A new part is looked at once whoever made it has placed it, unless you've left by then.)
+	local conn: RBXScriptConnection
+	conn = workspace.DescendantAdded:Connect(function(d)
+		if d:IsA("BasePart") then
+			task.defer(function()
+				if conn.Connected then
+					check(d)
+				end
+			end)
+		end
+	end)
+	return conn
+end
 
 local function prompt(part: BasePart, t: Tower, label: string)
 	local p = Instance.new("ProximityPrompt")
@@ -329,6 +386,82 @@ local function telescope(part: BasePart, frame: CFrame)
 	p.Parent = part
 end
 
+-- Builds floor `index` of tower t round its real place (the roof for the top one) and makes it
+-- the one you're on: the tower's body lets you through, on the roof whatever stands where the
+-- terrace goes is hidden. Used by the lift, and by the roof watcher in Lifts.start when you reach
+-- a tower's top some other way. Returns the floor, its frame and its model.
+local function buildFloor(t: Tower, index: number): (any, CFrame, Model)
+	local f = floorsOf(t)[index]
+	local frame = CFrame.new(f.x, f.y, f.z) * CFrame.Angles(0, f.yaw, 0)
+	local folder = workspace:FindFirstChild("TowerFloor") or Instance.new("Folder")
+	folder.Name = "TowerFloor"
+	folder.Parent = workspace
+	local make = (require(script.Parent:WaitForChild("Interiors")) :: any).make
+	local m = Instance.new("Model")
+	m.Name = `{f.kind} {f.label}`
+	local calls: { BasePart } = {}
+	-- A home storey: its corridors, flats and glass are client/HomeView's, built now.
+	if f.homes then
+		local okHome, whyNot = pcall(HomeView.arrive, t.unit.seed, f.label)
+		if not okHome then
+			warn("Lifts: homes", whyNot)
+		end
+	end
+	local pieces, spots = Floors.room(f)
+	for _, piece in pieces do
+		local part = make(piece, frame)
+		if piece.n == "LiftCall" then
+			table.insert(calls, part)
+		end
+		part.Parent = m
+	end
+	-- What's in the floor's way: the tower's body lets you through and casts no shadow on it;
+	-- on the roof, whatever stands where the terrace goes is hidden.
+	local hidden: { [BasePart]: { any } } = {}
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { m, me.Character :: any, workspace:FindFirstChild("HomeView") :: any }
+	local roof = f.kind == "roof"
+	local watch: RBXScriptConnection? = nil
+	if roof then
+		watch = hideRoof(frame, f, m, hidden)
+	else
+		local size = Vector3.new(f.W, Floors.H, f.D)
+		local centre = frame * CFrame.new(0, Floors.H / 2, 0)
+		for _, part in workspace:GetPartBoundsInBox(centre, size, params) do
+			if part:IsA("Terrain") or not part.Anchored then
+				continue
+			end
+			if math.max(part.Size.X, part.Size.Y, part.Size.Z) > 24 then
+				hidden[part] = { part.CanCollide, part.CastShadow, part.LocalTransparencyModifier }
+				part.CanCollide = false
+				part.CastShadow = false
+			end
+		end
+		-- (And the tower's outside trim across this storey: a ledge band through the room,
+		-- client/TowerTrims.)
+		for _, part in TowerTrims.find(centre, size + Vector3.new(0, 2, 0)) do
+			if not hidden[part] then
+				hidden[part] = { part.CanCollide, part.CastShadow, part.LocalTransparencyModifier }
+				part.CanCollide = false
+				part.LocalTransparencyModifier = 1
+			end
+		end
+	end
+	m.Parent = folder
+	-- Who's up here (client/InsidePeople).
+	InsidePeople.fill(m, frame, spots, f.seed)
+	here = { tower = t, index = index, model = m, frame = frame, hidden = hidden, watch = watch }
+	for _, c in calls do
+		prompt(c, t, f.label)
+	end
+	local scope = m:FindFirstChild("Telescope")
+	if scope and scope:IsA("BasePart") then
+		telescope(scope, frame)
+	end
+	return f, frame, m
+end
+
 -- Ride to the tower's floor index (0: the lobby). at: where on the floor to step out (its frame's
 -- a, b), else out of the lift.
 local function go(t: Tower, index: number, at: Vector2?)
@@ -387,75 +520,7 @@ local function go(t: Tower, index: number, at: Vector2?)
 				end
 			end
 		else
-			local f = floorsOf(t)[index]
-			local frame = CFrame.new(f.x, f.y, f.z) * CFrame.Angles(0, f.yaw, 0)
-			local folder = workspace:FindFirstChild("TowerFloor") or Instance.new("Folder")
-			folder.Name = "TowerFloor"
-			folder.Parent = workspace
-			local make = (require(script.Parent:WaitForChild("Interiors")) :: any).make
-			local m = Instance.new("Model")
-			m.Name = `{f.kind} {f.label}`
-			local calls: { BasePart } = {}
-			-- A home storey: its corridors, flats and glass are client/HomeView's, built now.
-			if f.homes then
-				local okHome, whyNot = pcall(HomeView.arrive, t.unit.seed, f.label)
-				if not okHome then
-					warn("Lifts: homes", whyNot)
-				end
-			end
-			local pieces, spots = Floors.room(f)
-			for _, piece in pieces do
-				local part = make(piece, frame)
-				if piece.n == "LiftCall" then
-					table.insert(calls, part)
-				end
-				part.Parent = m
-			end
-			-- What's in the floor's way: the tower's body lets you through and casts no shadow on it;
-			-- on the roof, whatever stands where the terrace goes is hidden.
-			local hidden: { [BasePart]: { any } } = {}
-			local params = OverlapParams.new()
-			params.FilterType = Enum.RaycastFilterType.Exclude
-			params.FilterDescendantsInstances = { m, me.Character :: any, workspace:FindFirstChild("HomeView") :: any }
-			local roof = f.kind == "roof"
-			local size = if roof then Vector3.new(f.W, 13, f.D) else Vector3.new(f.W, Floors.H, f.D)
-			local centre = frame * CFrame.new(0, if roof then 7 else Floors.H / 2, 0)
-			for _, part in workspace:GetPartBoundsInBox(centre, size, params) do
-				if part:IsA("Terrain") or not part.Anchored then
-					continue
-				end
-				local big = math.max(part.Size.X, part.Size.Y, part.Size.Z) > 24
-				if roof and part.Size.Y < 400 then
-					hidden[part] = { part.CanCollide, part.CastShadow, part.LocalTransparencyModifier }
-					part.CanCollide = false
-					part.LocalTransparencyModifier = 1
-				elseif big then
-					hidden[part] = { part.CanCollide, part.CastShadow, part.LocalTransparencyModifier }
-					part.CanCollide = false
-					part.CastShadow = false
-				end
-			end
-			-- (And the tower's outside trim across this storey: a ledge band through the room.)
-			if not roof then
-				for _, part in TowerTrims.find(centre, size + Vector3.new(0, 2, 0)) do
-					if not hidden[part] then
-						hidden[part] = { part.CanCollide, part.CastShadow, part.LocalTransparencyModifier }
-						part.CanCollide = false
-						part.LocalTransparencyModifier = 1
-					end
-				end
-			end
-			m.Parent = folder
-			-- Who's up here (client/InsidePeople).
-			InsidePeople.fill(m, frame, spots, f.seed)
-			here = { tower = t, index = index, model = m, frame = frame, hidden = hidden }
-			for _, c in calls do
-				prompt(c, t, f.label)
-			end
-			local scope = m:FindFirstChild("Telescope")
-			if scope and scope:IsA("BasePart") then
-				telescope(scope, frame)
-			end
+			local f, frame, m = buildFloor(t, index)
 			local spot = (frame * CFrame.new(Floors.SPAWN[1], 0, Floors.SPAWN[2])).Position
 			arrive = function()
 				open(m, spot)
@@ -509,6 +574,28 @@ pick = function(t: Tower, label: string)
 	})
 end
 
+-- Every tower with lifts (set once the city's lobbies are known, in Lifts.start).
+local allTowers: { Tower } = {}
+
+-- To the tower floor (or roof) at `pos`, the way the lift takes you: the floor is built round you
+-- and you step out of its lift. For warping to a friend who is up a tower (client/Popups/Warp):
+-- without it you'd land on the tower's bare top or inside its body, as no floor is drawn on your
+-- screen until you ride a lift. false: `pos` isn't on any tower floor.
+function Lifts.joinAt(pos: Vector3): boolean
+	for _, t in allTowers do
+		for index, f in floorsOf(t) do
+			local frame = CFrame.new(f.x, f.y, f.z) * CFrame.Angles(0, f.yaw, 0)
+			local p = frame:PointToObjectSpace(pos)
+			local top = if f.kind == "roof" then 20 else Floors.H + 1
+			if math.abs(p.X) <= f.W / 2 + 2 and math.abs(p.Z) <= f.D / 2 + 2 and p.Y > -3 and p.Y < top then
+				task.spawn(go, t, index)
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Whether you're up a tower (on a floor or the roof), not in its lobby or out in the street.
 function Lifts.up(): boolean
 	return here ~= nil
@@ -543,6 +630,9 @@ function Lifts.start()
 		end
 		for _, t in Downtown.lobbies(Landscape) do
 			towers[t.unit.seed] = t
+		end
+		for _, t in towers do
+			table.insert(allTowers, t)
 		end
 		-- The lobbies' call panels, as client/Interiors furnishes each lobby.
 		local shops = workspace:WaitForChild("ShopInsides", math.huge)
@@ -579,8 +669,43 @@ function Lifts.start()
 			local r = root()
 			local f = floorsOf(h.tower)[h.index]
 			local p = if r then (h.frame :: CFrame):PointToObjectSpace(r.Position) else nil
-			if not p or math.abs(p.X) > f.W / 2 + 8 or math.abs(p.Z) > f.D / 2 + 8 or p.Y < -12 or p.Y > 30 then
+			-- (A roof stays a little longer than a floor: it's also built as you come up to it.)
+			local m, lo, hi = if f.kind == "roof" then 40 else 8, if f.kind == "roof" then -20 else -12, if f.kind == "roof" then 60 else 30
+			if not p or math.abs(p.X) > f.W / 2 + m or math.abs(p.Z) > f.D / 2 + m or p.Y < lo or p.Y > hi then
 				leave()
+			end
+		end)
+		-- On a tower's top some other way (a rooftop run, climbing, flying, a fall from higher up):
+		-- build its roof round you as you come up to it, as the lift would, so you never stand on
+		-- the bare top of the tower. Nothing moves you; it just appears.
+		local look = 0
+		RunService.Heartbeat:Connect(function(dt)
+			look -= dt
+			if look > 0 or busy or here then
+				return
+			end
+			look = 0.5
+			local r = root()
+			if not r then
+				return
+			end
+			local pos = r.Position
+			for _, t in allTowers do
+				-- (Only towers whose top is about your height get their floors planned.)
+				if pos.Y < t.top - 8 or pos.Y > t.top + 45 then
+					continue
+				end
+				local list = floorsOf(t)
+				local f = list[#list]
+				if not f or f.kind ~= "roof" then
+					continue
+				end
+				local frame = CFrame.new(f.x, f.y, f.z) * CFrame.Angles(0, f.yaw, 0)
+				local p = frame:PointToObjectSpace(pos)
+				if math.abs(p.X) <= f.W / 2 + 24 and math.abs(p.Z) <= f.D / 2 + 24 and p.Y > -6 and p.Y < 40 then
+					buildFloor(t, #list)
+					return
+				end
 			end
 		end)
 	end)

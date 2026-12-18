@@ -1,0 +1,1221 @@
+--!strict
+-- The Catacombs on this player's screen (shared/Catacombs lays them out; shared/SideQuests cata1..4
+-- are the quests; the server checks where players are and pays). Built on this client only:
+--
+--   - Old Silas at the Old Granite Quarry camp (a ❗ over him: walk up to start), and the shack in
+--     the south-east woods with its chest (open once you've the rusty key), both only when near;
+--   - the sealed gate at the sewer maze's far corner (shared/Sewer draws it): E opens it with the
+--     Bone Key from the shack's chest, and down you go;
+--   - the four levels, each a box of its own deep under the maze, built round the player a few
+--     hundred parts a frame (the Bone Halls' maze only near you: it's big), with E prompts at each
+--     level's way down and back up;
+--   - the traps: cracked floors and slabs that shake and drop away, coffins swinging on chains,
+--     spikes and fire jets on a beat (the server's clock, so everyone sees them alike), the
+--     dungeon guard on his round, the lava; caught by any and the screen drops to black, putting
+--     you back at the last checkpoint you reached (no dying: the ice cave's rule);
+--   - the Dungeons' three levers and their portcullis, the Hellhound in the Hell Gate's vault;
+--   - each level's own light (DayNight's indoor light), the place banner and the sewer's sounds.
+--   Phones and low graphics leave out the extra detail (pieces marked fine).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Cata = require(Shared:WaitForChild("Catacombs")) :: any
+local Sewer = require(Shared:WaitForChild("Sewer")) :: any
+local Quests = require(Shared:WaitForChild("SideQuests")) :: any
+local DayNight = require(script.Parent.DayNight) :: any
+local Motion = require(script.Parent.Motion) :: any
+local Ui = require(script.Parent.Ui) :: any
+local Sfx = require(script.Parent.Sounds.Sfx) :: any
+local Detail = require(script.Parent.Detail) :: any
+
+local Catacombs = {}
+
+local BUDGET = 240 -- parts built a frame
+local REACH1 = 84 -- the Bone Halls are built this far round you (the maze is big; fog hides past it)
+local DROP1 = 40 -- and taken down this much further out
+local GATE_NEAR = 160 -- the gate's prompt is made this near it, down in the sewer
+local SHAKE, FALL, BACK = 1, 1.5, 4 -- a cracked floor: shakes, drops, comes back (seconds)
+
+local player = Players.LocalPlayer
+
+-- ---------------------------------------------------------------------------------------------
+-- Pieces into parts.
+
+local function material(name: string?): Enum.Material
+	if name then
+		local ok, m = pcall(function()
+			return (Enum.Material :: any)[name]
+		end)
+		if ok and m then
+			return m
+		end
+	end
+	return Enum.Material.SmoothPlastic
+end
+
+-- Roblox's own particle pictures (no uploads needed).
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+local FIRE = "rbxasset://textures/particles/fire_main.dds"
+local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
+
+-- A torch's or brazier's flame: soft licks of fire and a few rising embers (no smoke clouds).
+local function flame(part: BasePart, big: boolean)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Flame"
+	e.Texture = FIRE
+	e.Rate = if big then 14 else 7
+	e.Lifetime = NumberRange.new(0.35, 0.6)
+	e.Speed = NumberRange.new(1.5, 3)
+	e.SpreadAngle = Vector2.new(8, 8)
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-40, 40)
+	local s = if big then 1.6 else 0.7
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, s), NumberSequenceKeypoint.new(1, s * 0.2) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.6, 0.55), NumberSequenceKeypoint.new(1, 1) })
+	e.Color = ColorSequence.new(Color3.fromHex("#ffd27a"), Color3.fromHex("#ff5a1a"))
+	e.LightEmission = 0.8
+	e.LightInfluence = 0
+	e.Parent = part
+	local em = Instance.new("ParticleEmitter")
+	em.Name = "Embers"
+	em.Texture = SPARK
+	em.Rate = if big then 3 else 1.2
+	em.Lifetime = NumberRange.new(1.2, 2)
+	em.Speed = NumberRange.new(2, 4)
+	em.SpreadAngle = Vector2.new(25, 25)
+	em.EmissionDirection = Enum.NormalId.Top
+	em.Acceleration = Vector3.new(0, 1.5, 0)
+	em.Size = NumberSequence.new(0.12)
+	em.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	em.Color = ColorSequence.new(Color3.fromHex("#ffb050"))
+	em.LightEmission = 1
+	em.LightInfluence = 0
+	em.Parent = part
+end
+
+-- Dust motes drifting in a torch's light.
+local function dust(part: BasePart)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Dust"
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	e.Rate = 0.8
+	e.Lifetime = NumberRange.new(5, 8)
+	e.Speed = NumberRange.new(0.1, 0.3)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Acceleration = Vector3.new(0, -0.08, 0)
+	e.Size = NumberSequence.new(0.07)
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.45), NumberSequenceKeypoint.new(0.7, 0.5), NumberSequenceKeypoint.new(1, 1) })
+	e.Color = ColorSequence.new(Color3.fromHex("#d8c9a6"))
+	e.LightEmission = 0.2
+	e.LightInfluence = 1
+	e.Parent = part
+end
+
+-- Low mist over black water: big, faint, slow puffs.
+local function mist(part: BasePart)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Mist"
+	e.Texture = SMOKE
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	e.Rate = 1.2
+	e.Lifetime = NumberRange.new(7, 10)
+	e.Speed = NumberRange.new(0.2, 0.5)
+	e.SpreadAngle = Vector2.new(60, 60)
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Drag = 0.6
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-8, 8)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 3), NumberSequenceKeypoint.new(1, 7) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.86), NumberSequenceKeypoint.new(0.7, 0.88), NumberSequenceKeypoint.new(1, 1) })
+	e.Color = ColorSequence.new(Color3.fromHex("#4f6f66"))
+	e.LightEmission = 0
+	e.LightInfluence = 1
+	e.Parent = part
+end
+
+-- Flames whose light wavers: { light, base, seed }.
+local flickers: { { light: PointLight, base: number, seed: number } } = {}
+
+local FONTS = {
+	hand = Enum.Font.PermanentMarker,
+	serif = Enum.Font.Fondamento,
+}
+
+local function make(p: any): BasePart
+	local part: BasePart
+	if p.s == "Wedge" then
+		part = Instance.new("WedgePart")
+	else
+		local q = Instance.new("Part")
+		if p.s == "Cylinder" then
+			q.Shape = Enum.PartType.Cylinder
+		elseif p.s == "Ball" or p.s == "Egg" then
+			if p.s == "Ball" and math.abs(p.w - p.h) < 0.01 and math.abs(p.w - p.d) < 0.01 then
+				q.Shape = Enum.PartType.Ball
+			else
+				-- An egg (a skull, a flame): a box with a sphere mesh stretched to it.
+				local mesh = Instance.new("SpecialMesh")
+				mesh.MeshType = Enum.MeshType.Sphere
+				mesh.Parent = q
+			end
+		end
+		part = q
+	end
+	part.Name = p.n
+	part.Anchored = true
+	part.Size = Vector3.new(p.w, p.h, p.d)
+	local r = p.r
+	part.CFrame = CFrame.new(p.x, p.y, p.z, r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9])
+	part.Color = Color3.fromHex(p.c)
+	part.Material = material(p.m)
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.CanCollide = p.solid == true
+	part.CanQuery = p.solid == true
+	part.CanTouch = false
+	part.CastShadow = false
+	if p.t then
+		part.Transparency = p.t
+	end
+	if p.text then
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = (Enum.NormalId :: any)[p.textFace or "Front"]
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 40
+		gui.LightInfluence = if p.tc then 0.6 else 0
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(0.9, 0.86)
+		label.AnchorPoint = Vector2.new(0.5, 0.5)
+		label.Position = UDim2.fromScale(0.5, 0.5)
+		label.Text = p.text
+		label.TextScaled = true
+		label.TextWrapped = true
+		label.TextColor3 = if p.tc then Color3.fromHex(p.tc) else Color3.new(1, 1, 1)
+		label.FontFace = Font.fromEnum((FONTS :: any)[p.font or ""] or Enum.Font.LuckiestGuy)
+		if not p.tc then
+			local stroke = Instance.new("UIStroke")
+			stroke.Thickness = 3
+			stroke.Color = Color3.fromHex("#140c08")
+			stroke.Parent = label
+		end
+		label.Parent = gui
+		gui.Parent = part
+	end
+	if p.light then
+		local l = Instance.new("PointLight")
+		l.Range = p.light.range
+		l.Brightness = p.light.brightness
+		l.Color = Color3.fromHex(p.light.colour)
+		l.Shadows = false
+		l.Parent = part
+		if p.light.flicker then
+			table.insert(flickers, { light = l, base = p.light.brightness, seed = math.random() * 100 })
+		end
+	end
+	if p.fx == "flame" then
+		flame(part, p.w > 2)
+	elseif p.fx == "dust" then
+		dust(part)
+	elseif p.fx == "mist" then
+		mist(part)
+	end
+	if p.tag then
+		part:SetAttribute("Tag", p.tag)
+	end
+	return part
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Each level's light: no sun this deep, the torches and candles doing the lighting.
+
+local LOOKS = {
+	-- The Bone Halls: dusty, candle-warm, old bone and limestone.
+	{ ambient = Color3.fromHex("#3a332a"), brightness = 0, exposure = -0.2, bloom = 0.7, threshold = 1.3, saturation = -0.05, contrast = 0.15, fog = Color3.fromHex("#0d0a07"), fogStart = 14, fogEnd = 90 },
+	-- The Drowned Crypts: cold green-blue murk over black water.
+	{ ambient = Color3.fromHex("#2b3936"), brightness = 0, exposure = -0.15, bloom = 0.7, threshold = 1.3, saturation = -0.08, contrast = 0.16, fog = Color3.fromHex("#08110f"), fogStart = 30, fogEnd = 160 },
+	-- The Dungeons: near black between the torches.
+	{ ambient = Color3.fromHex("#2e2a26"), brightness = 0, exposure = -0.2, bloom = 0.8, threshold = 1.25, saturation = -0.05, contrast = 0.2, fog = Color3.fromHex("#0a0807"), fogStart = 24, fogEnd = 130 },
+	-- The Inferno Gate: lava-lit red.
+	{ ambient = Color3.fromHex("#4a2418"), brightness = 0, exposure = -0.1, bloom = 1.0, threshold = 1.1, saturation = 0.1, contrast = 0.18, fog = Color3.fromHex("#1c0603"), fogStart = 60, fogEnd = 320 },
+}
+
+-- ---------------------------------------------------------------------------------------------
+-- Little helpers.
+
+local function toast(text: string)
+	local pg = player:FindFirstChild("PlayerGui")
+	local hud = pg and pg:FindFirstChild("Cartopia")
+	local root = hud and hud:FindFirstChild("Root")
+	local list = root and root:FindFirstChild("Toasts")
+	if not list then
+		return
+	end
+	local t = Ui.toast(list, text, math.floor(os.clock() * 10) % 100000)
+	task.delay(4, function()
+		Motion.out(t)
+	end)
+end
+
+local function sfx(name: string)
+	pcall(function()
+		local f = Sfx[name]
+		if type(f) == "function" then
+			f()
+		end
+	end)
+end
+
+-- The screen fading to black (or a colour) while the player is moved.
+local function fade(colour: string?, time: number?): Frame?
+	local pg = player:FindFirstChild("PlayerGui")
+	if not pg then
+		return nil
+	end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "CataFade"
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 50
+	gui.ResetOnSpawn = false
+	local f = Instance.new("Frame")
+	f.Size = UDim2.fromScale(1, 1)
+	f.BackgroundColor3 = Color3.fromHex(colour or "#000000")
+	f.BackgroundTransparency = 1
+	f.BorderSizePixel = 0
+	f.Parent = gui
+	gui.Parent = pg
+	TweenService:Create(f, TweenInfo.new(time or 0.35, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { BackgroundTransparency = 0 }):Play()
+	return f
+end
+local function unfade(f: Frame?)
+	if not f then
+		return
+	end
+	local t = TweenService:Create(f, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { BackgroundTransparency = 1 })
+	t.Completed:Connect(function()
+		if f.Parent then
+			(f.Parent :: Instance):Destroy()
+		end
+	end)
+	t:Play()
+end
+
+local function prompt(parent: BasePart, action: string, object: string, distance: number?): ProximityPrompt
+	local p = Instance.new("ProximityPrompt")
+	p.ActionText = action
+	p.ObjectText = object
+	p.KeyboardKeyCode = Enum.KeyCode.E
+	p.GamepadKeyCode = Enum.KeyCode.ButtonX
+	p.HoldDuration = 0
+	p.MaxActivationDistance = distance or 12
+	p.RequiresLineOfSight = false
+	p.Parent = parent
+	return p
+end
+
+-- An invisible anchor for a prompt at a spot.
+local function anchor(parent: Instance, name: string, x: number, y: number, z: number): Part
+	local a = Instance.new("Part")
+	a.Name = name
+	a.Anchored = true
+	a.CanCollide = false
+	a.CanQuery = false
+	a.CanTouch = false
+	a.Transparency = 1
+	a.Size = Vector3.new(2, 2, 2)
+	a.CFrame = CFrame.new(x, y, z)
+	a.Parent = parent
+	return a
+end
+
+local function progress(id: string): number
+	return Quests.decode(player:GetAttribute("SideQuests") :: string?)[id] or 0
+end
+
+-- The ❗ over a quest giver (as client/SideQuests draws its givers) and their name.
+local function giverSigns(m: Model, head: BasePart, name: string): TextLabel
+	local sign = Instance.new("BillboardGui")
+	sign.Name = "Sign"
+	sign.Size = UDim2.fromScale(4, 4)
+	sign.StudsOffsetWorldSpace = Vector3.new(0, 4.6, 0)
+	sign.LightInfluence = 0
+	sign.MaxDistance = 260
+	sign.Adornee = head
+	local mark = Instance.new("TextLabel")
+	mark.BackgroundTransparency = 1
+	mark.Size = UDim2.fromScale(1, 1)
+	mark.FontFace = Ui.TITLE
+	mark.TextScaled = true
+	mark.Text = "!"
+	mark.TextColor3 = Color3.fromHex("#ffd23f")
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 3
+	stroke.Color = Color3.fromHex("#7a4a00")
+	stroke.Parent = mark
+	mark.Parent = sign
+	sign.Parent = m
+	local tag = Instance.new("BillboardGui")
+	tag.Name = "Name"
+	tag.Size = UDim2.fromScale(10, 1.2)
+	tag.StudsOffsetWorldSpace = Vector3.new(0, 2.6, 0)
+	tag.LightInfluence = 0
+	tag.MaxDistance = 90
+	tag.Adornee = head
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.FontFace = Ui.HEAVY
+	label.TextScaled = true
+	label.Text = name
+	label.TextColor3 = Color3.new(1, 1, 1)
+	local s2 = Instance.new("UIStroke")
+	s2.Thickness = 2
+	s2.Parent = label
+	label.Parent = tag
+	tag.Parent = m
+	return mark
+end
+
+-- ---------------------------------------------------------------------------------------------
+
+function Catacombs.start()
+	task.spawn(function()
+		-- Only in the shared world (server/World sets its Reach).
+		local world = workspace:WaitForChild("World", math.huge)
+		while type(world:GetAttribute("Reach")) ~= "number" do
+			task.wait(1)
+		end
+		local low = Detail.low()
+
+		-- Tagged parts, by tag, wherever they're built.
+		local tagged: { [string]: { BasePart } } = {}
+		local function remember(part: BasePart)
+			local tag = part:GetAttribute("Tag")
+			if type(tag) == "string" then
+				tagged[tag] = tagged[tag] or {}
+				table.insert(tagged[tag], part)
+			end
+		end
+		local function forget(part: BasePart)
+			local tag = part:GetAttribute("Tag")
+			local list = type(tag) == "string" and tagged[tag]
+			if list then
+				local i = table.find(list, part)
+				if i then
+					table.remove(list, i)
+				end
+			end
+		end
+
+		-- -----------------------------------------------------------------------------------
+		-- Up top: Old Silas and the shack.
+
+		local top: Model? = nil
+		local topBuilding = false
+		local silasMark: TextLabel? = nil
+
+		local function refreshTop()
+			local s = progress("cata1")
+			if silasMark then
+				silasMark.Text = if s >= Quests.DONE then "✔" elseif s == 0 then "!" else "?"
+				silasMark.TextColor3 = Color3.fromHex(if s >= Quests.DONE then "#7cf29c" elseif s == 0 then "#ffd23f" else "#cfd8dc")
+			end
+			-- The shack's chest: shut with its padlock until you've the rusty key; open (and the
+			-- padlock off) once it's been opened.
+			local open = s >= 2
+			for _, part in tagged["chest:shack"] or {} do
+				if part.Name == "Padlock" then
+					part.Transparency = if open then 1 else 0
+				elseif part.Name == "ChestLid" then
+					local base = part:GetAttribute("Base") :: CFrame?
+					if not base then
+						part:SetAttribute("Base", part.CFrame)
+						base = part.CFrame
+					end
+					-- Tipped back on its hinge at the back edge.
+					local b = base :: CFrame
+					part.CFrame = if open then b * CFrame.new(0, 0.9, 1.2) * CFrame.Angles(-1.25, 0, 0) else b
+				end
+			end
+		end
+
+		local function buildTop()
+			if top or topBuilding then
+				return
+			end
+			topBuilding = true
+			local m = Instance.new("Model")
+			m.Name = "CatacombsTop"
+			m.Parent = workspace
+			top = m
+			local count = 0
+			local function add(list: { any })
+				for _, p in list do
+					if top ~= m then
+						return
+					end
+					if p.fine and low then
+						continue
+					end
+					local part = make(p)
+					remember(part)
+					part.Parent = m
+					count += 1
+					if count % BUDGET == 0 then
+						task.wait()
+					end
+				end
+			end
+			add(Cata.silasPieces())
+			add(Cata.shackPieces())
+			-- The pines hiding the shack: the towns' own pines.
+			pcall(function()
+				local TownTrees = require(script.Parent.TownTrees) :: any
+				for _, t in Cata.shackTrees() do
+					if top ~= m then
+						return
+					end
+					local tree = TownTrees.build("pine", t[3] / TownTrees.HEIGHT.pine, { solid = true, shadow = true })
+					if tree then
+						local Landscape = require(Shared:WaitForChild("Landscape")) :: any
+						tree:PivotTo(CFrame.new(t[1], Landscape.sample(t[1], t[2]).h, t[2]) * CFrame.Angles(0, t[1] % 6.28, 0))
+						tree.Parent = m
+					end
+				end
+			end)
+			if top ~= m then
+				topBuilding = false
+				return
+			end
+			-- Silas's signs over his head.
+			local s = Cata.SILAS
+			local head = anchor(m, "SilasHead", s.x, s.y + 4.4, s.z)
+			silasMark = giverSigns(m, head, "Old Silas")
+			-- Talking to him (Kegan, 2026-12-18: "Can't talk to him..."): E says his piece again
+			-- whatever the quest's step. (Walking up to him is still what starts it: the server's
+			-- SideQuests.move, which shows the same words.)
+			local talk = prompt(head, "Talk", "Old Silas", 10)
+			talk.Triggered:Connect(function()
+				local st = progress("cata1")
+				local q = Quests.byId.cata1
+				local text = if st >= Quests.DONE
+					then "You came back up... Elias would have liked you. Keep that Bone Key close."
+					elseif st >= 2 then "So the chest opened. Follow the map's X to the sewer maze's far corner, and mind the bones."
+					else (q and q.giver and q.giver.say or "")
+				local okSq, SideQuests = pcall(require, script.Parent.SideQuests)
+				if okSq and SideQuests.say then
+					SideQuests.say("cata1", text)
+				else
+					toast(text)
+				end
+			end)
+			-- The chest: E when you're there without the key says so (with it, the quest opens it).
+			local c = Cata.CHEST
+			local chestAt = anchor(m, "Chest", c.x, c.y + 2, c.z)
+			local p = prompt(chestAt, "Open", "Old chest", 8)
+			p.Triggered:Connect(function()
+				local st = progress("cata1")
+				if st == 0 then
+					toast("A heavy padlock, rusted shut. Someone must have its key... 🔒")
+					sfx("error")
+				elseif st >= 2 then
+					toast("Empty now. The map's X marks the sewer maze's far corner 🗺️")
+				end
+			end)
+			topBuilding = false
+			refreshTop()
+		end
+
+		local function clearTop()
+			if top then
+				for _, d in top:GetDescendants() do
+					if d:IsA("BasePart") then
+						forget(d)
+					end
+				end
+				top:Destroy()
+			end
+			top, silasMark = nil, nil
+		end
+
+		-- -----------------------------------------------------------------------------------
+		-- The levels.
+
+		type Built = { model: Model, chunks: { [string]: { BasePart } }, ready: boolean }
+		local levels: { [number]: Built } = {}
+		local building = false
+
+		local function levelModel(level: number): Built
+			local b = levels[level]
+			if not b then
+				local m = Instance.new("Model")
+				m.Name = `Catacombs{level}`
+				m.Parent = workspace
+				b = { model = m, chunks = {}, ready = false }
+				levels[level] = b
+			end
+			return b
+		end
+
+		-- Builds one chunk's pieces (or the level's big pieces: key "big").
+		local function buildChunk(level: number, key: string)
+			local b = levelModel(level)
+			if b.chunks[key] then
+				return
+			end
+			local parts: { BasePart } = {}
+			b.chunks[key] = parts
+			local list = if key == "big" then {} else Cata.chunks(level)[key] or {}
+			if key == "big" then
+				for _, p in Cata.pieces(level) do
+					if Cata.isBig(p) then
+						table.insert(list, p)
+					end
+				end
+			end
+			local count = 0
+			for _, p in list do
+				if levels[level] ~= b then
+					return
+				end
+				if (p.fine and low) or (key ~= "big" and Cata.isBig(p)) then
+					continue
+				end
+				local part = make(p)
+				remember(part)
+				part.Parent = b.model
+				table.insert(parts, part)
+				count += 1
+				if count % BUDGET == 0 then
+					task.wait()
+				end
+			end
+		end
+
+		local function dropChunk(level: number, key: string)
+			local b = levels[level]
+			local parts = b and b.chunks[key]
+			if not parts then
+				return
+			end
+			for _, part in parts do
+				forget(part)
+				part:Destroy()
+			end
+			b.chunks[key] = nil
+		end
+
+		local function clearLevel(level: number)
+			local b = levels[level]
+			if not b then
+				return
+			end
+			for key in b.chunks do
+				dropChunk(level, key)
+			end
+			b.model:Destroy()
+			levels[level] = nil
+		end
+
+		-- The chunks wanted round (x, z) on a level: all of a small level, the Bone Halls' near you.
+		local function wanted(level: number, x: number, z: number, extra: number): { [string]: boolean }
+			local out: { [string]: boolean } = { big = true }
+			local C = Cata.CHUNK
+			for key in Cata.chunks(level) do
+				if level ~= 1 then
+					out[key] = true
+				else
+					local cx, cz = string.match(key, "^(-?%d+),(-?%d+)$")
+					local mx, mz = (tonumber(cx) :: number + 0.5) * C, (tonumber(cz) :: number + 0.5) * C
+					if (mx - x) ^ 2 + (mz - z) ^ 2 < (REACH1 + extra + C * 0.71) ^ 2 then
+						out[key] = true
+					end
+				end
+			end
+			return out
+		end
+
+		-- Brings a level up to date round (x, z): nearest chunks first. Waits until done.
+		local function stream(level: number, x: number, z: number, must: boolean?)
+			if building then
+				if not must then
+					return
+				end
+				-- (A move waits for the round already under way, then builds where it's going.)
+				while building do
+					task.wait()
+				end
+			end
+			building = true
+			local want = wanted(level, x, z, 0)
+			local keys = {}
+			for key in want do
+				if not levelModel(level).chunks[key] then
+					table.insert(keys, key)
+				end
+			end
+			local C = Cata.CHUNK
+			table.sort(keys, function(a, b)
+				if a == "big" or b == "big" then
+					return a == "big" and b ~= "big"
+				end
+				local ax, az = string.match(a, "^(-?%d+),(-?%d+)$")
+				local bx, bz = string.match(b, "^(-?%d+),(-?%d+)$")
+				local da = ((tonumber(ax) :: number + 0.5) * C - x) ^ 2 + ((tonumber(az) :: number + 0.5) * C - z) ^ 2
+				local db = ((tonumber(bx) :: number + 0.5) * C - x) ^ 2 + ((tonumber(bz) :: number + 0.5) * C - z) ^ 2
+				return da < db
+			end)
+			for _, key in keys do
+				buildChunk(level, key)
+			end
+			-- The Bone Halls behind you come down again.
+			if level == 1 then
+				local keep = wanted(1, x, z, DROP1)
+				local b = levels[1]
+				if b then
+					for key in b.chunks do
+						if not keep[key] then
+							dropChunk(1, key)
+						end
+					end
+				end
+			end
+			levelModel(level).ready = true
+			building = false
+		end
+
+		-- -----------------------------------------------------------------------------------
+		-- State shown on the parts: the levers pulled and the portcullis, the vault's chest.
+
+		local pulled: { [string]: boolean } = {}
+		local portOpen = false
+		local function leversDone(): boolean
+			local n = 0
+			for _ in pulled do
+				n += 1
+			end
+			return n >= #Cata.LEVERS
+		end
+		local function refreshLevels()
+			-- A pulled lever lies forward (its arm and knob turned on its base's pivot).
+			for _, lv in Cata.LEVERS do
+				for _, part in tagged[`lever:{lv.id}`] or {} do
+					local base = part:GetAttribute("Base") :: CFrame?
+					if not base then
+						part:SetAttribute("Base", part.CFrame)
+						base = part.CFrame
+					end
+					local pivot = CFrame.new(lv.x, lv.y + 3.2, lv.z)
+					local rel = pivot:Inverse() * (base :: CFrame)
+					-- (Turned about the lever's own across axis.)
+					local axis = (base :: CFrame).RightVector
+					part.CFrame = if pulled[lv.id] then pivot * CFrame.fromAxisAngle(pivot:VectorToObjectSpace(axis), -1.2) * rel else base :: CFrame
+				end
+			end
+			-- The portcullis: up out of the way once all three are pulled (or the level's done).
+			local open = portOpen or progress("cata3") >= Quests.DONE
+			for _, part in tagged["gate:portcullis"] or {} do
+				local base = part:GetAttribute("Base") :: CFrame?
+				if not base then
+					part:SetAttribute("Base", part.CFrame)
+					base = part.CFrame
+				end
+				part.CFrame = if open then (base :: CFrame) + Vector3.new(0, 10.5, 0) else base :: CFrame
+				if part.Name == "Portcullis" then
+					part.CanCollide = not open
+					part.CanQuery = not open
+				end
+			end
+			-- The Hell Gate's chest: open once the Catacombs are conquered.
+			local won = progress("cata4") >= Quests.DONE
+			for _, part in tagged["chest:hell"] or {} do
+				if part.Name == "ChestLid" then
+					local base = part:GetAttribute("Base") :: CFrame?
+					if not base then
+						part:SetAttribute("Base", part.CFrame)
+						base = part.CFrame
+					end
+					part.CFrame = if won then (base :: CFrame) * CFrame.new(0, 1, 1.3) * CFrame.Angles(-1.25, 0, 0) else base :: CFrame
+				end
+			end
+		end
+
+		-- -----------------------------------------------------------------------------------
+		-- Moving: fade to black, build what's there, move, fade back.
+
+		local moving = false
+		local function move(to: any, level: number?, message: string?)
+			if moving then
+				return
+			end
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if not (character and root and humanoid) then
+				return
+			end
+			if player:GetAttribute("Driving") == true or humanoid.SeatPart then
+				toast("Hop out of the car first 🚶")
+				return
+			end
+			moving = true
+			local f = fade("#000000", 0.35)
+			sfx("step")
+			task.wait(0.4)
+			if level then
+				stream(level, to.x, to.z, true)
+				refreshLevels()
+			end
+			if character.Parent then
+				character:PivotTo(CFrame.new(to.x, to.y, to.z) * CFrame.Angles(0, to.yaw or 0, 0))
+				root.AssemblyLinearVelocity = Vector3.zero
+				root.AssemblyAngularVelocity = Vector3.zero
+			end
+			if not level then
+				-- Back up in the sewer: held still behind the black while its tunnels build round you.
+				root.Anchored = true
+				task.wait(1.2)
+				root.Anchored = false
+			end
+			task.wait(0.15)
+			unfade(f)
+			if message then
+				toast(message)
+			end
+			moving = false
+		end
+		Catacombs.move = move
+
+		-- The ways in, down, up and out. (Each level's arrival faces into it; going up brings you
+		-- out at the way down of the level above.)
+		local WAYS: { { at: any, level: number, action: string, object: string, go: () -> () } } = {
+			{ at = Cata.L1_OUT, level = 1, action = "Climb back up", object = "To the sewer", go = function()
+				move(Cata.SEWER_BACK)
+			end },
+			{ at = Cata.L1_DOWN, level = 1, action = "Climb down", object = "Deeper: the Drowned Crypts", go = function()
+				move(Cata.SHAFTS[2].top, 2)
+			end },
+			{ at = Cata.L2_OUT, level = 2, action = "Climb back up", object = "The Bone Halls", go = function()
+				move(Cata.L1_DOWN, 1)
+			end },
+			{ at = Cata.L2_DOWN, level = 2, action = "Climb down", object = "Deeper: the Dungeons", go = function()
+				move(Cata.SHAFTS[3].top, 3)
+			end },
+			{ at = Cata.L3_OUT, level = 3, action = "Climb back up", object = "The Drowned Crypts", go = function()
+				move(Cata.L2_DOWN, 2)
+			end },
+			{ at = Cata.L3_DOWN, level = 3, action = "Climb down", object = "Deeper: the Inferno Gate", go = function()
+				move(Cata.SHAFTS[4].top, 4)
+			end },
+			{ at = Cata.L4_OUT, level = 4, action = "Climb back up", object = "The Dungeons", go = function()
+				move(Cata.L3_DOWN, 3)
+			end },
+			{ at = Cata.L4_BACK, level = 4, action = "Take the long stair up", object = "Back to the sewer", go = function()
+				move(Cata.SEWER_BACK, nil, "Up the long stair, back into the sewer 🐀")
+			end },
+		}
+		local wayParts: { [number]: Model } = {}
+		local function ways(level: number)
+			if wayParts[level] then
+				return
+			end
+			local m = Instance.new("Model")
+			m.Name = `CataWays{level}`
+			m.Parent = workspace
+			wayParts[level] = m
+			for _, w in WAYS do
+				if w.level == level then
+					local a = anchor(m, "Way", w.at.x, w.at.y + 1, w.at.z)
+					prompt(a, w.action, w.object, 10).Triggered:Connect(w.go)
+				end
+			end
+			if level == 3 then
+				for _, lv in Cata.LEVERS do
+					local a = anchor(m, "Lever", lv.x, lv.y + 4, lv.z)
+					local p = prompt(a, "Pull", "Rusty lever", 8)
+					p.Triggered:Connect(function()
+						if pulled[lv.id] then
+							return
+						end
+						pulled[lv.id] = true
+						p.Enabled = false
+						local n = 0
+						for _ in pulled do
+							n += 1
+						end
+						sfx("unlock")
+						if leversDone() then
+							portOpen = true
+							toast("Somewhere a portcullis grinds open... ⛓️")
+						else
+							toast(`A lever clanks down ({n}/{#Cata.LEVERS}) ⛓️`)
+						end
+						refreshLevels()
+					end)
+				end
+			end
+		end
+		local function unways(level: number)
+			local m = wayParts[level]
+			if m then
+				m:Destroy()
+				wayParts[level] = nil
+			end
+		end
+
+		-- The gate in the sewer: E with the Bone Key (cata1 past the shack's chest).
+		local gateModel: Model? = nil
+		local function gate(on: boolean)
+			if on and not gateModel then
+				local m = Instance.new("Model")
+				m.Name = "CataGate"
+				m.Parent = workspace
+				gateModel = m
+				local g = Cata.GATE_PROMPT
+				local a = anchor(m, "Gate", g.x, g.y, g.z)
+				local p = prompt(a, "Open the gate", "The Catacombs", 11)
+				p.Triggered:Connect(function()
+					if progress("cata1") < 2 then
+						toast("Locked tight. The keyhole is shaped like a bone... 🦴")
+						sfx("error")
+						return
+					end
+					sfx("unlock")
+					move(Cata.L1_ARRIVE, 1, "The Bone Key turns. Into the Catacombs... 💀")
+				end)
+			elseif not on and gateModel then
+				gateModel:Destroy()
+				gateModel = nil
+			end
+		end
+
+		-- The Hellhound itself in the vault (for show; it's yours once you reach the chest).
+		local hellCar: Model? = nil
+		local function showCar(on: boolean)
+			if on and not hellCar then
+				local ok, err = pcall(function()
+					local Kit = require(script.Parent.ArcadeKit) :: any
+					local c = Cata.HELL_CAR
+					local m = Kit.car({ model = c.model, color = "#1a0806" }, 2.2, 1.0, workspace)
+					m:PivotTo(CFrame.new(c.x, c.y, c.z) * CFrame.Angles(0, c.yaw + math.pi / 2, 0))
+					for _, d in m:GetDescendants() do
+						if d:IsA("BasePart") then
+							d.CastShadow = false
+						end
+					end
+					hellCar = m
+				end)
+				if not ok then
+					warn("Catacombs: Hellhound:", err)
+				end
+			elseif not on and hellCar then
+				hellCar:Destroy()
+				hellCar = nil
+			end
+		end
+
+		player:GetAttributeChangedSignal("SideQuests"):Connect(function()
+			refreshTop()
+			refreshLevels()
+		end)
+
+		-- -----------------------------------------------------------------------------------
+		-- Inside: checkpoints, cracked floors, the traps.
+
+		local here: number? = nil -- the level the player's in
+		local reached: { [number]: number } = {} -- the furthest checkpoint reached on each level
+		local caughtNow = false
+		local crumbles: { [string]: { t: number, parts: { { part: BasePart, cf: CFrame, t: number, solid: boolean } } } } = {}
+
+		local function crumble(tag: string, dt: number)
+			local c = crumbles[tag]
+			if not c then
+				local parts = {}
+				for _, part in tagged[tag] or {} do
+					table.insert(parts, { part = part, cf = part.CFrame, t = part.Transparency, solid = part.CanCollide })
+				end
+				crumbles[tag] = { t = 0, parts = parts }
+				sfx("step")
+				return
+			end
+			local before = c.t
+			c.t += dt
+			if c.t < SHAKE then
+				local j = 0.12 + c.t * 0.25
+				for _, q in c.parts do
+					if q.part.Parent then
+						q.part.CFrame = q.cf * CFrame.new((math.random() - 0.5) * j, 0, (math.random() - 0.5) * j)
+					end
+				end
+			elseif c.t < FALL then
+				if before < SHAKE then
+					for _, q in c.parts do
+						q.part.CanCollide = false
+					end
+				end
+				local k = (c.t - SHAKE) / (FALL - SHAKE)
+				for _, q in c.parts do
+					if q.part.Parent then
+						q.part.CFrame = q.cf * CFrame.new(0, -k * k * 14, 0) * CFrame.Angles(k * 0.3, 0, k * 0.2)
+						q.part.Transparency = q.t + (1 - q.t) * k
+					end
+				end
+			elseif c.t >= BACK then
+				for _, q in c.parts do
+					q.part.CFrame = q.cf
+					q.part.Transparency = q.t
+					q.part.CanCollide = q.solid
+				end
+				crumbles[tag] = nil
+			end
+		end
+
+		local function lightRing(level: number, k: number)
+			local s = Cata.checks(level)[k]
+			if not s then
+				return
+			end
+			for tag, list in tagged do
+				if string.sub(tag, 1, 6) == "check:" then
+					for _, part in list do
+						if (part.Position - Vector3.new(s.x, part.Position.Y, s.z)).Magnitude < 10 then
+							part.Transparency = 0.15
+							part.Color = Color3.fromHex("#9cf2b0")
+						end
+					end
+				end
+			end
+		end
+
+		local rayParams = RaycastParams.new()
+		rayParams.FilterType = Enum.RaycastFilterType.Include
+
+		local clock = 0
+		RunService.Heartbeat:Connect(function(dt)
+			clock += dt
+			if not here then
+				return
+			end
+			local t = workspace:GetServerTimeNow()
+			-- Flames waver.
+			for fi = #flickers, 1, -1 do
+				local f = flickers[fi]
+				if f.light.Parent == nil then
+					table.remove(flickers, fi)
+					continue
+				end
+				f.light.Brightness = f.base * (0.85 + math.noise(clock * 3, f.seed) * 0.3)
+			end
+			for tag in crumbles do
+				crumble(tag, dt)
+			end
+			-- The traps, on the server's clock.
+			if here == 2 then
+				for _, sw in Cata.SWINGS do
+					local a = Cata.swingAngle(sw, t)
+					local pivot = CFrame.new(sw.x, sw.y, sw.z)
+					for _, part in tagged[`swing:{sw.id}`] or {} do
+						local base = part:GetAttribute("Base") :: CFrame?
+						if not base then
+							part:SetAttribute("Base", part.CFrame)
+							base = part.CFrame
+						end
+						part.CFrame = pivot * CFrame.Angles(a, 0, 0) * (pivot:Inverse() * (base :: CFrame))
+					end
+				end
+			elseif here == 3 then
+				for _, sp in Cata.SPIKES do
+					local lift = Cata.spikeLift(sp, t) * 2.1
+					for _, part in tagged[`spike:{sp.id}`] or {} do
+						local base = part:GetAttribute("Base") :: CFrame?
+						if not base then
+							part:SetAttribute("Base", part.CFrame)
+							base = part.CFrame
+						end
+						part.CFrame = (base :: CFrame) + Vector3.new(0, lift, 0)
+					end
+				end
+				local gx, gz, gyaw = Cata.guardAt(t)
+				local g0 = Cata.GUARD.path[1]
+				local from = CFrame.new(g0[1], Cata.LEVELS[3].y, g0[2])
+				local to = CFrame.new(gx, Cata.LEVELS[3].y, gz) * CFrame.Angles(0, gyaw + math.pi, 0)
+				-- (A little bob in his step.)
+				to += Vector3.new(0, math.abs(math.sin(t * 5)) * 0.15, 0)
+				for _, part in tagged.guard or {} do
+					local base = part:GetAttribute("Base") :: CFrame?
+					if not base then
+						part:SetAttribute("Base", part.CFrame)
+						base = part.CFrame
+					end
+					part.CFrame = to * (from:Inverse() * (base :: CFrame))
+				end
+			end
+			if here == 3 or here == 4 then
+				for _, j in Cata.JETS do
+					if j.level == here then
+						local k = Cata.jetSize(j, t)
+						for _, part in tagged[`jet:{j.id}`] or {} do
+							local base = part:GetAttribute("Base") :: CFrame?
+							local size = part:GetAttribute("Size0") :: Vector3?
+							if not base then
+								part:SetAttribute("Base", part.CFrame)
+								part:SetAttribute("Size0", part.Size)
+								base, size = part.CFrame, part.Size
+							end
+							local s0 = size :: Vector3
+							part.Size = Vector3.new(s0.X * (0.4 + 0.6 * k), s0.Y * math.max(0.05, k), s0.Z * (0.4 + 0.6 * k))
+							part.CFrame = (base :: CFrame) - Vector3.new(0, s0.Y * (1 - math.max(0.05, k)) / 2, 0)
+							part.Transparency = 1 - 0.85 * k
+							local l = part:FindFirstChildOfClass("PointLight")
+							if l then
+								l.Enabled = k > 0.05
+							end
+							for _, e in part:GetChildren() do
+								if e:IsA("ParticleEmitter") then
+									e.Enabled = k > 0.5
+								end
+							end
+						end
+					end
+				end
+			end
+			-- The player: checkpoints, cracked floors, getting caught.
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if not (root and humanoid) or humanoid.Health <= 0 or caughtNow or moving then
+				return
+			end
+			local p = root.Position
+			local level = here :: number
+			local built = levels[level]
+			if not (built and built.ready) then
+				return
+			end
+			local checks = Cata.checks(level)
+			for k, s in checks do
+				if k > (reached[level] or 1) and (Vector3.new(s.x, s.y, s.z) - p).Magnitude < Cata.REACH then
+					reached[level] = k
+					lightRing(level, k)
+					toast("Checkpoint! ✓")
+					sfx("sparkle")
+				end
+			end
+			rayParams.FilterDescendantsInstances = { built.model }
+			local hit = workspace:Raycast(p, Vector3.new(0, -6, 0), rayParams)
+			local tag = hit and hit.Instance:GetAttribute("Tag")
+			if type(tag) == "string" and string.sub(tag, 1, 8) == "crumble:" and not crumbles[tag] then
+				crumble(tag, 0)
+			end
+			local feet = p.Y - root.Size.Y / 2 - humanoid.HipHeight
+			local why = Cata.caught(p.X, feet, p.Z, t)
+			if why then
+				caughtNow = true
+				local back = checks[reached[level] or 1]
+				sfx("error")
+				task.spawn(function()
+					local f = fade("#000000", 0.2)
+					task.wait(0.25)
+					if character and character.Parent then
+						character:PivotTo(CFrame.new(back.x, back.y, back.z) * CFrame.Angles(0, back.yaw or 0, 0))
+						root.AssemblyLinearVelocity = Vector3.zero
+						root.AssemblyAngularVelocity = Vector3.zero
+					end
+					toast(`{Cata.CAUGHT[why] or "☠"} Back to the checkpoint`)
+					task.wait(0.3)
+					unfade(f)
+					caughtNow = false
+				end)
+			end
+		end)
+		player.CharacterAdded:Connect(function()
+			caughtNow = false
+		end)
+
+		-- -----------------------------------------------------------------------------------
+		-- Where the player is: what to build, the light, the banner, the sounds.
+
+		local banner: any = nil
+		local placeBanner = script.Parent:FindFirstChild("PlaceBanner")
+		if placeBanner then
+			pcall(function()
+				banner = require(placeBanner :: any)
+			end)
+		end
+		local placeSounds = script.Parent:FindFirstChild("PlaceSounds")
+		if placeSounds then
+			pcall(function()
+				-- (The sewer's own dripping, echoing bed, deeper down.)
+				(require(placeSounds :: any) :: any).place("catacombs", function(p: Vector3): number
+					return Cata.depth(p.X, p.Y, p.Z)
+				end, "sewer", { "drip" })
+			end)
+		end
+		local greeted: { [number]: boolean } = {}
+
+		local wait = 0
+		RunService.Heartbeat:Connect(function(dt)
+			wait -= dt
+			if wait > 0 then
+				return
+			end
+			wait = 0.3
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local cam = workspace.CurrentCamera
+			local p = if root then root.Position elseif cam then cam.CFrame.Position else nil
+			if not p then
+				return
+			end
+			-- Up top.
+			local s = Cata.SILAS
+			local nearTop = Cata.nearShack(p.X, p.Z, Cata.NEAR) or (p.X - s.x) ^ 2 + (p.Z - s.z) ^ 2 < Cata.NEAR * Cata.NEAR
+			if nearTop and p.Y > -60 then
+				if not top then
+					task.spawn(buildTop)
+				end
+			elseif top and not (Cata.nearShack(p.X, p.Z, Cata.NEAR + 150) or (p.X - s.x) ^ 2 + (p.Z - s.z) ^ 2 < (Cata.NEAR + 150) ^ 2) then
+				clearTop()
+			end
+			-- The gate, down in the sewer.
+			local g = Cata.GATE
+			gate(Sewer.inside(p.X, p.Y - 3, p.Z) and (p.X - g.x) ^ 2 + (p.Z - g.z) ^ 2 < GATE_NEAR * GATE_NEAR)
+			-- The levels.
+			local level = Cata.levelAt(p.X, p.Y, p.Z)
+			if level then
+				if not moving then
+					task.spawn(stream, level, p.X, p.Z)
+				end
+				ways(level)
+			end
+			for k in levels do
+				if k ~= level and not moving then
+					clearLevel(k)
+					unways(k)
+				end
+			end
+			showCar(level == 4)
+			if level ~= here then
+				here = level
+				DayNight.setIndoor(if level then LOOKS[level] else nil)
+				if level then
+					refreshLevels()
+					local L = Cata.LEVELS[level]
+					if banner and type(banner.show) == "function" then
+						pcall(banner.show, L.name, if greeted[level] then nil else `The Catacombs, level {level}`, "💀", true)
+					end
+					greeted[level] = true
+				end
+			end
+		end)
+	end)
+end
+
+return Catacombs

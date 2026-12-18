@@ -30,6 +30,7 @@ local Catalog = require(Models:WaitForChild("Catalog")) :: any
 local FacadeShape = require(Shared:WaitForChild("Facades")) :: any
 local Facades = require(script.Parent.Facades)
 local Detail = require(script.Parent.Detail)
+local FadeIn = require(script.Parent.FadeIn)
 
 local Horizon = {}
 
@@ -222,8 +223,11 @@ function Horizon.draw(origin: Vector3, parent: Instance, reach: number?, noLands
 			trees.Name = "FarTrees"
 			for _, d in trees:GetDescendants() do
 				if d:IsA("BasePart") then
-					-- (Hidden until the first look round the camera; each square right under FarTrees.)
-					d.Transparency = 1
+					-- (Hidden until the first look round the camera, which dissolves in the ones away
+					-- from it; each square right under FarTrees.)
+					d.Transparency = 0
+					d.LocalTransparencyModifier = 1
+					d:SetAttribute("FarHidden", true)
 					d.Parent = trees
 				end
 			end
@@ -501,6 +505,7 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 		return false
 	end
 	local red = Color3.fromHex("#ff2a1f")
+	local redDay = Color3.fromHex("#8e2a24") -- (an unlit lens by day)
 	local steel = Color3.fromHex("#263238")
 	local function lamp(foot: CFrame)
 		local housing = part(folder, Vector3.new(0.9, 1.4, 1.4), steel, Enum.PartType.Cylinder)
@@ -536,6 +541,8 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 	folder.Parent = parent
 
 	local lit = -1
+	local lampsLit: boolean? = nil
+	local sizedNight = -1
 	local camera = workspace.CurrentCamera
 	local shown = -1
 	local sized = -math.huge
@@ -557,10 +564,24 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 			local cam = workspace.CurrentCamera
 			face(if cam and Detail.low() then cam.CFrame.Position else nil)
 		end
-		-- A slow soft pulse (about 3 s), never a hard on and off.
+		-- The windows light as the web's do: with the night, and a little under heavy cloud. The
+		-- warning lamps follow the same dusk: by day each is just its small red lens (no glow, its
+		-- real size), so no field of red dots hangs over the skyline in sunshine; after dark it
+		-- glows, pulses and grows with distance to stay a dot a few pixels across.
+		local want = Facades.glowLevel()
+		local lampNight = math.clamp((want - 0.15) / 0.5, 0, 1)
+		local glowing = lampNight > 0
+		if glowing ~= lampsLit then
+			lampsLit = glowing
+			for _, l in lamps do
+				l.Material = if glowing then Enum.Material.Neon else Enum.Material.SmoothPlastic
+				l.Color = if glowing then red else redDay
+			end
+		end
+		-- A slow soft pulse (about 3 s), never a hard on and off (after dark only).
 		local glow = math.clamp((math.sin(t * 2.1) + 0.35) * 1.6, 0, 1)
 		glow = glow * glow * (3 - 2 * glow)
-		local fade = math.floor((1 - glow) * 0.85 * 40 + 0.5) / 40
+		local fade = math.floor((1 - glow) * 0.85 * lampNight * 40 + 0.5) / 40
 		if fade ~= shown then
 			shown = fade
 			for _, l in lamps do
@@ -568,21 +589,20 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 			end
 		end
 		-- (Sizes follow the camera a few times a second.)
-		if camera and t - sized > 0.25 then
+		if camera and (t - sized > 0.25 or lampNight ~= sizedNight) then
 			sized = t
+			sizedNight = lampNight
 			local eye = camera.CFrame.Position
 			for i, l in lamps do
 				local seat = lampFoot[i]
 				local d = (seat.Position - eye).Magnitude
-				local across = math.clamp(d * LAMP_PER_STUD, LAMP_NEAR, LAMP_FAR)
+				local across = LAMP_NEAR + (math.clamp(d * LAMP_PER_STUD, LAMP_NEAR, LAMP_FAR) - LAMP_NEAR) * lampNight
 				if math.abs(across - l.Size.X) > 0.05 * across then
 					l.Size = Vector3.new(across, across, across)
 					l.CFrame = seat * CFrame.new(0, across / 2 - 0.2, 0)
 				end
 			end
 		end
-		-- The windows light as the web's do: with the night, and a little under heavy cloud.
-		local want = Facades.glowLevel()
 		if want == lit then
 			return
 		end
@@ -603,6 +623,7 @@ end
 -- 1,000), so a far copy is never seen up close. Looked at every FAR_TREES_EVERY seconds.
 local FAR_TREES_HIDE = 350
 local FAR_TREES_EVERY = 0.25
+local FAR_TREES_FADE = 0.9 -- seconds a square takes to dissolve in or out
 
 -- Whether a far tree square (a part, axis-aligned) should show for a camera at eye.
 function Horizon.farTreeShows(part: BasePart, eye: Vector3): boolean
@@ -627,16 +648,26 @@ local function farTrees(land: Model?, dt: number)
 	local eye = camera.CFrame.Position
 	for _, d in trees:GetChildren() do
 		if d:IsA("BasePart") then
-			local want = if Horizon.farTreeShows(d, eye) then 0 else 1
-			if d.Transparency ~= want then
-				d.Transparency = want
+			-- (Dissolving in and out over FAR_TREES_FADE rather than switching: client/FadeIn.)
+			local hide = not Horizon.farTreeShows(d, eye)
+			if (d:GetAttribute("FarHidden") == true) ~= hide then
+				d:SetAttribute("FarHidden", hide)
+				if hide then
+					FadeIn.hide(d, FAR_TREES_FADE)
+				else
+					FadeIn.show(d, FAR_TREES_FADE)
+				end
 			end
 		end
 	end
 end
 
--- True once the far land is drawn (client/LandHint waits for it).
+-- True once the far land is drawn sharp (or that has given up).
 Horizon.ready = false
+-- True once the far land is first drawn, sharp or not (or that has given up): what the Loading
+-- pill waits for (client/LandHint). Sharpening can take another minute and more on a new server,
+-- and the pill sat there all that time while the game was ready to play (2026-12-18).
+Horizon.drawn = false
 local LANDSCAPE_WAIT = 75 -- seconds to wait for sharp far land before drawing it anyway
 
 function Horizon.start()
@@ -653,6 +684,9 @@ function Horizon.start()
 		-- Without its meshes (not uploaded yet, or a pack that failed) the land would be a city
 		-- and some cars standing on nothing, so it waits for the next server instead.
 		if not waitForMeshes(180) then
+			-- Nothing more is coming: the Loading pill (client/LandHint) mustn't wait on it.
+			Horizon.ready = true
+			Horizon.drawn = true
 			return
 		end
 		Builder.useLibrary(5)
@@ -679,7 +713,11 @@ function Horizon.start()
 		-- LANDSCAPE_WAIT seconds, if sharpening never finishes); the Loading pill shows meanwhile.
 		local library = ReplicatedStorage:FindFirstChild("MeshLibrary")
 		local sharp = not library or library:GetAttribute("HorizonSharp") == true
-		redraw(not sharp)
+		local okDraw, errDraw = pcall(redraw, not sharp)
+		if not okDraw then
+			warn(`[Cartopia] far land: {errDraw}`)
+		end
+		Horizon.drawn = true
 		Horizon.ready = sharp
 		if not sharp then
 			task.spawn(function()
@@ -690,7 +728,10 @@ function Horizon.start()
 				end
 				-- (Let the last swapped meshes replicate.)
 				task.wait(3)
-				redraw()
+				local ok, err = pcall(redraw)
+				if not ok then
+					warn(`[Cartopia] far land: {err}`)
+				end
 				Horizon.ready = true
 			end)
 		end

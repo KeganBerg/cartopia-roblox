@@ -208,20 +208,36 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 			return
 		end
 		local n = #ball
+		-- Never back in time: something that happens to the ball while it's still in the air (a
+		-- buzzer as it drops through the net) waits until it comes down.
+		if n > 0 then
+			local prev = ball[n]
+			local free = prev.t1 or prev.t
+			if b.t < free - 1e-4 then
+				local late = free - b.t
+				b.t = free
+				if b.t1 then
+					b.t1 += late
+				end
+			end
+		end
 		if n > 0 and b.t - ball[n].t < 1e-4 then
 			ball[n] = b
 			return
 		end
 		table.insert(ball, b)
 	end
+	local inHands = false -- (the ball's last segment: in someone's hands, or a flight)
 	local function hold(a: number, dribble: boolean, at: number?)
 		holder = a
+		inHands = true
 		ballSeg({ t = at or now, k = "hold", a = a, d = dribble })
 	end
 	-- Where the ball's last flight ends (kept with or without rec: plays read it).
 	local lastLand: { number } = { 0, Sim.FLOOR_BALL, 0 }
 	local function arc(t0: number, t1: number, p0: { number }, p1: { number }, h: number)
 		lastLand = p1
+		inHands = false
 		ballSeg({ t = t0, k = "arc", t1 = t1, p0 = p0, p1 = p1, h = h })
 	end
 	local function event(kind: string, team: number, a: number, pts: number, text: string)
@@ -295,9 +311,31 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 		go(REFS[3], -Sim.HALF_W - 1.6, math.clamp(bz + s * 6, -Sim.HALF_L + 6, Sim.HALF_L - 6), "ref", -2)
 	end
 
+	-- Who a ball flight this beat starts or ends on (their spots can't be nudged).
+	local pinned: { [number]: boolean } = {}
+	local REF_SPEED = 20 -- studs/s: the refs jog to keep up, never sprint across the floor
+	local PLAYER_SPEED = 27 -- studs/s: a sprint (9 m/s)
+	local GAP = 1.6 -- how close two players end a beat (closer only on the ball)
+
 	local function beat(dur: number)
 		if not plan[REFS[1]] then
 			refSpots()
+		end
+		-- The refs go as far as they can in the time.
+		for _, r in REFS do
+			local p = plan[r]
+			if p and not pinned[r] then
+				local d = dist(pos[r][1], pos[r][2], p.x, p.z)
+				local cap = REF_SPEED * dur
+				if d > cap then
+					local f = cap / d
+					p.x = pos[r][1] + (p.x - pos[r][1]) * f
+					p.z = pos[r][2] + (p.z - pos[r][2]) * f
+				end
+				if d / dur > 6 and p.act == "ref" then
+					p.act = "run"
+				end
+			end
 		end
 		local def = other(offence)
 		for r = 1, 5 do
@@ -312,12 +350,55 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 				plan[o] = { x = pos[o][1], z = pos[o][2], act = "idle", face = -1 }
 			end
 		end
+		-- Defenders (and anyone else off the ball) run no faster than a sprint.
+		for a, p in plan do
+			if a <= 16 and not pinned[a] and a ~= holder then
+				local d = dist(pos[a][1], pos[a][2], p.x, p.z)
+				local cap = PLAYER_SPEED * dur
+				if d > cap then
+					local f = cap / d
+					p.x = pos[a][1] + (p.x - pos[a][1]) * f
+					p.z = pos[a][2] + (p.z - pos[a][2]) * f
+				end
+			end
+		end
+		-- Nobody ends a beat inside anyone else: nudge pairs apart (the ball's people stay put).
+		local ids = {}
+		for a in plan do
+			table.insert(ids, a)
+		end
+		table.sort(ids)
+		local tight = { guard = true, block = true, contest = true, rebound = true, tip = true }
+		for _ = 1, 4 do
+			for i = 1, #ids do
+				for j = i + 1, #ids do
+					local a, b = ids[i], ids[j]
+					local pa, pb = plan[a], plan[b]
+					local gap = if tight[pa.act] or tight[pb.act] then 1.2 else GAP
+					local dx, dz = pb.x - pa.x, pb.z - pa.z
+					local L = math.sqrt(dx * dx + dz * dz)
+					if L < gap then
+						local wa = if pinned[a] or a == holder then 0 else 1
+						local wb = if pinned[b] or b == holder then 0 else 1
+						if wa + wb > 0 then
+							if L < 1e-3 then
+								dx, dz, L = (if a < b then 1 else -1), 0, 1
+							end
+							local push = (gap - L) / (wa + wb)
+							pa.x, pa.z = pa.x - dx / L * push * wa, pa.z - dz / L * push * wa
+							pb.x, pb.z = pb.x + dx / L * push * wb, pb.z + dz / L * push * wb
+						end
+					end
+				end
+			end
+		end
 		for a, p in plan do
 			key(a, now, pos[a][1], pos[a][2], p.act, p.face)
 			key(a, now + dur, p.x, p.z, "idle", p.face)
 		end
 		now += dur
 		table.clear(plan)
+		table.clear(pinned)
 	end
 	-- How long a beat needs so nobody planned runs faster than `speed`.
 	local function need(speed: number, min: number): number
@@ -331,8 +412,32 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 	end
 
 	local function hand(a: number): { number }
+		pinned[a] = true
 		local x, z = target(a)
 		return { x, H[a] * 0.62, z }
+	end
+
+	-- The ball tossed over to actor r from wherever it is (its holder's hands, or where its last
+	-- flight came down), caught at `at`: never a jump into their hands. (Reads no one's plan
+	-- and pins nobody, so the game's plays are just as they were.)
+	local function tossTo(r: number, t0: number)
+		if holder == r then
+			return
+		end
+		local from: { number }
+		if inHands and holder then
+			local hx, hz = target(holder)
+			from = { hx, H[holder] * 0.62, hz }
+		else
+			from = { lastLand[1], lastLand[2], lastLand[3] }
+		end
+		local keep = lastLand
+		local rx, rz = target(r)
+		-- (A firm two-handed toss: ~30 studs/s, a little arc.)
+		local at = t0 + math.clamp(dist(from[1], from[3], rx, rz) / 30, 0.45, 1.3)
+		ballSeg({ t = t0, k = "arc", t1 = at, p0 = from, p1 = { rx, H[r] * 0.62, rz }, h = 0.8 })
+		lastLand = keep
+		hold(r, false, at)
 	end
 
 	-- Is (x, z) a three for team t?
@@ -464,14 +569,14 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 				event("ft", t, a, 1, "FREE THROW")
 				throughNet(t, now)
 				if k < n then
-					hold(REFS[1], false, now + 1.25)
+					tossTo(REFS[1], now + 0.65)
 					beat(1.3)
 				end
 			elseif k < n then
 				event("ftmiss", t, a, 0, "")
 				local p = { 0.8, Sim.FLOOR_BALL, rz - s * 3 }
 				arc(now, now + 0.6, { 0, Sim.RIM_Y, rz - s * Sim.RIM_R }, p, 1.5)
-				hold(REFS[1], false, now + 1.2)
+				tossTo(REFS[1], now + 0.7)
 				beat(1.3)
 			end
 		end
@@ -1144,9 +1249,12 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 
 	-- ---- Periods, benches, the intro and the outro ---------------------------------------------
 
+	-- Which of the 8 chairs each player has: the three on the bench at once (6-8 in the 1st and
+	-- 3rd, 1, 3, 4 in the 2nd and 4th) a chair apart, so they never sit shoulder to shoulder.
+	local CHAIR = { 1, 6, 3, 5, 7, 0, 2, 4 }
 	local function benchSeat(a: number): (number, number)
 		local t = teamOf[a]
-		local k = (a - 1) % 8
+		local k = CHAIR[(a - 1) % 8 + 1]
 		local z0, z1 = Sim.BENCH_Z[t][1], Sim.BENCH_Z[t][2]
 		return Sim.BENCH_X, z0 + (z1 - z0) * k / 7
 	end
@@ -1185,7 +1293,7 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 		setLineups(1)
 		for a = 1, 16 do
 			local x, z = benchSeat(a)
-			key(a, now, x + 1.2, z, "clap", 0)
+			key(a, now, x + 2.0, z, "clap", 0) -- (in front of their chairs)
 		end
 		for k, r in REFS do
 			key(r, now, -Sim.HALF_W - 2, (k - 2) * 6, "ref", 0)
@@ -1273,7 +1381,8 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 	-- Off to the benches for a break of `len` seconds, then out again for period p.
 	local function breakTo(p: number, len: number)
 		local stop = pend + len
-		-- Walk off; the ref takes the ball.
+		-- Walk off; the ball's tossed to the ref.
+		tossTo(REFS[2], now)
 		for a = 1, 16 do
 			local x, z = benchSeat(a)
 			if onCourt[a] then
@@ -1281,7 +1390,6 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 				key(a, now + 3.5, x + 2.4, z, "huddle", 0)
 			end
 		end
-		hold(REFS[2], false)
 		for k, r in REFS do
 			key(r, now, pos[r][1], pos[r][2], "walk", 0)
 			key(r, now + 3.5, Sim.HALF_W + 2, (k - 2) * 8, "ref", 0)
@@ -1376,7 +1484,7 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 
 	-- The outro: the winners celebrate in a bunch at centre court, then both teams' handshake line
 	-- (every player, bench too), then off down their tunnels.
-	hold(REFS[2], false, now)
+	tossTo(REFS[2], now)
 	for a = 1, 16 do
 		local t = teamOf[a]
 		local x, z = pos[a][1], pos[a][2]
@@ -1398,7 +1506,8 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 		local sgn = if t == 1 then 1 else -1
 		key(a, now, pos[a][1], pos[a][2], "walk", 0)
 		key(a, now + 2, -sgn * (14 + k * 2), -sgn * 1.1, "hi5", 0)
-		key(a, now + 8, sgn * (14 - (7 - k) * 2 + 4), -sgn * 1.1, "walk", 0)
+		-- (Everyone walks the same way, so each line keeps its spacing as it passes the other.)
+		key(a, now + 8, -sgn * (14 + k * 2) + sgn * 30, -sgn * 1.1, "walk", 0)
 	end
 	now += 8
 	for a = 1, 16 do

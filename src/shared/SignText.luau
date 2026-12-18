@@ -1,0 +1,173 @@
+--!strict
+-- Words on signs sit in the middle of the sign, up and down as well as across.
+--
+-- Roblox centres a line of text by its line box: the font's ascent over its baseline plus its
+-- descent under it (hhea). Signs are written in capitals, which only fill from the baseline up to
+-- the cap height, so in a font with a deep descent the letters ride high. Luckiest Guy (the
+-- game's sign font) puts its capitals 15% of the line above the middle: on Meridian's street-name
+-- blades the names hugged the top edge (Kegan, 2026-12-18: "Words on signs on streets always need
+-- to be center").
+--
+-- METRICS holds each sign font's measured line box and capitals (font units, from the font files:
+-- hhea ascent/descent/lineGap, and the mean top and foot of H E I T), and its mean advance per
+-- capital, small letter and space (in ems), which tools/check/signtext.mjs lays text out with. SignText.centre moves a label
+-- down (or up) by just enough to put the capitals' middle on the label's middle, whatever size
+-- TextScaled picks. tools/check/signtext.mjs fails if a sign uses a font with no metrics here, or
+-- if any font's capitals would still sit off the middle.
+
+local SignText = {}
+
+export type Metrics = { upm: number, asc: number, desc: number, gap: number, capTop: number, capFoot: number, upper: number, lower: number, space: number }
+
+-- Keyed by the name client/Farmland takes (Enum.Font names) and by the font family file's name
+-- (rbxasset://fonts/families/<name>.json). Fonts with ordinary metrics (their capitals already
+-- within a few % of the middle) are listed too, so every sign font is accounted for.
+SignText.METRICS = {
+	LuckiestGuy = { upm = 2048, asc = 1440, desc = 608, gap = 0, capTop = 1430, capFoot = 6, upper = 0.590, lower = 0.595, space = 0.195 },
+	SpecialElite = { upm = 2048, asc = 1440, desc = 608, gap = 0, capTop = 1432, capFoot = -29, upper = 0.601, lower = 0.577, space = 0.293 },
+	Kalam = { upm = 1000, asc = 1063, desc = 531, gap = 0, capTop = 716, capFoot = 18, upper = 0.594, lower = 0.453, space = 0.401 },
+	Arcade = { upm = 1000, asc = 1000, desc = 0, gap = 0, capTop = 1000, capFoot = 125, upper = 1.000, lower = 1.000, space = 1.000 },
+	PressStart2P = { upm = 1000, asc = 1000, desc = 0, gap = 0, capTop = 1000, capFoot = 125, upper = 1.000, lower = 1.000, space = 1.000 },
+	Fondamento = { upm = 2048, asc = 2060, desc = 774, gap = 0, capTop = 1439, capFoot = 0, upper = 0.703, lower = 0.489, space = 0.244 },
+	Bangers = { upm = 1000, asc = 883, desc = 181, gap = 0, capTop = 733, capFoot = -1, upper = 0.420, lower = 0.420, space = 0.195 },
+	Merriweather = { upm = 2000, asc = 1968, desc = 546, gap = 0, capTop = 1486, capFoot = 0, upper = 0.678, lower = 0.549, space = 0.237 },
+	DenkOne = { upm = 2048, asc = 2118, desc = 442, gap = 0, capTop = 1690, capFoot = 0, upper = 0.550, lower = 0.485, space = 0.244 },
+	-- (Fredoka One measured from Fredoka, its redrawn successor on Google Fonts: both keep their
+	-- capitals within 3% of the middle.)
+	FredokaOne = { upm = 1000, asc = 974, desc = 236, gap = 0, capTop = 687, capFoot = -11, upper = 0.661, lower = 0.506, space = 0.260 },
+	Oswald = { upm = 1000, asc = 1193, desc = 289, gap = 0, capTop = 810, capFoot = 0, upper = 0.489, lower = 0.400, space = 0.229 },
+	PermanentMarker = { upm = 1024, asc = 1136, desc = 325, gap = 31, capTop = 748, capFoot = -14, upper = 0.675, lower = 0.554, space = 0.370 },
+	Michroma = { upm = 2048, asc = 2368, desc = 544, gap = 0, capTop = 1536, capFoot = 0, upper = 1.013, lower = 0.719, space = 0.284 },
+	-- Roblox's own faces (Builder Sans, Gotham) and its serif stand-ins (Bodoni, Garamond) aren't
+	-- published font files; they keep text-face metrics with the capitals about the middle.
+	BuilderSans = "plain",
+	GothamBlack = "plain",
+	GothamSSm = "plain",
+	Gotham = "plain",
+	Bodoni = "plain",
+	Garamond = "plain",
+} :: { [string]: Metrics | string }
+
+-- How far to move a line down so its capitals' middle sits on the line box's middle, as a share
+-- of the line's height (negative = up). 0 for a "plain" or unknown font.
+function SignText.shift(font: string): number
+	local m = SignText.METRICS[font]
+	if type(m) ~= "table" then
+		return 0
+	end
+	local line = m.asc + m.desc + m.gap
+	-- Measured from the line box's top: the baseline is gap/2 + asc down, the capitals' middle
+	-- half their height above it.
+	local capMid = m.gap / 2 + m.asc - (m.capTop + m.capFoot) / 2
+	return (line / 2 - capMid) / line
+end
+
+-- The key SignText.METRICS knows a font by: an Enum.Font name as is, or a Font's family file.
+function SignText.key(font: any): string
+	if type(font) == "string" then
+		return font
+	end
+	local family = font and (font :: any).Family
+	if type(family) == "string" then
+		return string.match(family, "([%w]+)%.json$") or family
+	end
+	return ""
+end
+
+-- The clear margin round a sign's words, as a share of the sign's height, when the sign doesn't
+-- ask for its own (Kegan, 2026-12-18: "scale text correctly on all signage": the Old Granite
+-- Quarry's name ran into its board's edges).
+SignText.MARGIN = 0.12
+
+-- A sign label's padding in pixels, (across, up and down), on a face `w` x `h` pixels, its words
+-- outlined `stroke` thick: up and down `pad` of the height (SignText.MARGIN if nil); across at
+-- least that, a tenth of the face's shorter side and 4% of its width; the outline's thickness on
+-- top of each, so the outline never reaches the edge either.
+function SignText.inset(w: number, h: number, pad: number?, stroke: number?): (number, number)
+	local line = math.ceil(stroke or 0)
+	local y = math.floor(h * (pad or SignText.MARGIN) + 0.5)
+	local x = math.max(y, math.ceil(math.min(w, h) * 0.1), math.floor(w * 0.04 + 0.5))
+	return x + line, y + line
+end
+
+-- An outline `want` px thick at most, thinner on a small sign (6% of its height, 1 px at least):
+-- a 6 px outline on a 12 px clock label left no room for the letters.
+function SignText.outline(h: number, want: number): number
+	return math.max(1, math.min(want, math.floor(h * 0.06)))
+end
+
+-- How many lines TextScaled laid a label's words on (wrapped, or broken with "\n"), from its
+-- TextBounds: for n lines each line is TextBounds.Y / n high, which fixes the size; the words laid
+-- out at that size no wider than TextBounds.X come out TextBounds.Y high only for the right n.
+local function lineCount(label: TextLabel, font: string, bounds: Vector2): number
+	local ok, n = pcall(function()
+		local enum = (Enum.Font :: any)[font]
+		local TextService = game:GetService("TextService")
+		local line100 = TextService:GetTextSize("M", 100, enum, Vector2.new(1e5, 1e5)).Y
+		if line100 <= 0 then
+			return 1
+		end
+		local best, bestErr = 1, math.huge
+		for k = 1, 4 do
+			local size = 100 * bounds.Y / k / line100
+			local y = TextService:GetTextSize(label.Text, size, enum, Vector2.new(bounds.X + 1, 1e5)).Y
+			local err = math.abs(y - bounds.Y)
+			if err < bestErr then
+				best, bestErr = k, err
+			end
+		end
+		return best
+	end)
+	return if ok and type(n) == "number" then n else 1
+end
+
+-- Keeps a centred sign label's capitals in its middle: moves it by the font's shift times the
+-- height of one of its lines (TextScaled's choice), again whenever that changes.
+function SignText.centre(label: TextLabel, font: any?)
+	local key = SignText.key(font or label.FontFace)
+	local k = SignText.shift(key)
+	if math.abs(k) < 0.005 then
+		return
+	end
+	local base = label.Position
+	local function place()
+		local ok, bounds = pcall(function()
+			return label.TextBounds
+		end)
+		if not ok or typeof(bounds) ~= "Vector2" or bounds.Y <= 0 then
+			return
+		end
+		local line = bounds.Y / lineCount(label, key, bounds)
+		label.Position = base + UDim2.fromOffset(0, math.floor(k * line + 0.5))
+	end
+	place()
+	pcall(function()
+		label:GetPropertyChangedSignal("TextBounds"):Connect(place)
+	end)
+end
+
+-- For signs a server script builds (where no text is laid out): tags the label so every player's
+-- client centres it (SignText.watch, started by client/init).
+SignText.TAG = "SignText"
+function SignText.mark(label: TextLabel, font: any?)
+	if font then
+		label:SetAttribute("SignFont", SignText.key(font))
+	end
+	label:AddTag(SignText.TAG)
+end
+
+function SignText.watch()
+	local CollectionService = game:GetService("CollectionService")
+	local function centre(label: Instance)
+		if label:IsA("TextLabel") and not label:GetAttribute("SignCentred") then
+			label:SetAttribute("SignCentred", true)
+			SignText.centre(label, label:GetAttribute("SignFont") :: any)
+		end
+	end
+	CollectionService:GetInstanceAddedSignal(SignText.TAG):Connect(centre)
+	for _, label in CollectionService:GetTagged(SignText.TAG) do
+		centre(label)
+	end
+end
+
+return SignText

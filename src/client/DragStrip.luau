@@ -357,11 +357,15 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	-- venue's pale haze turned the whole sky white-grey and, under the result screen's dim, the race
 	-- looked washed out (Kegan, 2026-12-13). The haze leans halfway to the venue's sky so the sky
 	-- stays blue, and sits a quarter further out so the street keeps its colour.
-	local fog = { color = hex(look.fog):Lerp(hex(look.sky), 0.5), near = look.fogNear * S * 1.25, far = look.fogFar * S * 1.25 }
-	DayNight.setRaceFog(fog)
+	-- (The fog belongs to the race's cars folder: it can't outlive the race, DayNight.Fog.)
 	local carsFolder = Instance.new("Folder")
 	carsFolder.Name = "RaceCars"
 	carsFolder.Parent = world
+	local fog = { color = hex(look.fog):Lerp(hex(look.sky), 0.5), near = look.fogNear * S * 1.25, far = look.fogFar * S * 1.25, owner = carsFolder }
+	DayNight.setRaceFog(fog)
+	-- (Both cars' spoilers and custom panels, so neither comes out as grey boxes. A live race waits
+	-- less, as the other player's countdown has already begun.)
+	Remote.meshesForRacers({ car, rival }, if live then 1.5 else 4)
 	local meModel, meFlame, meTrail, meSmoke, meBack = placeCar(car.model, Paint.jobOf(car), car.hat, car.mods, car.panels, car.trim, car.skin, car.modSkin, LANE, carsFolder)
 	local themModel, themFlame, themTrail, themSmoke, themBack = placeCar(rival.model, { color = rival.color }, nil, rival.mods, rival.panels, rival.trim, rival.skin, rival.modSkin, -LANE, carsFolder)
 	if spec.ghost then
@@ -463,7 +467,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	local laneDots = {}
-	for i, lane in { { name = `You · {data.carDef(car.model).name}`, color = car.color }, { name = `{rival.name} · {rival.carName}`, color = rival.color } } do
+	for i, lane in { { name = `You   {data.carDef(car.model).name}`, color = car.color }, { name = `{rival.name}   {rival.carName}`, color = rival.color } } do
 		local row = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = Color3.fromHex("#0d1b2a"), BackgroundTransparency = 0.35, Parent = lanes }, { Ui.corner(14), Ui.stroke(2, Ui.WHITE, 0.6) })
 		Ui.text({ Text = lane.name, Body = true, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(34, 0), Size = UDim2.new(1, -46, 1, 0), TextTransparency = 0.15, Parent = row })
 		Ui.new("Frame", { Name = "Finish", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0.95, 0, 0, 3), Size = UDim2.new(0, 4, 1, -6), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = row })
@@ -641,7 +645,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		-- How the run went: launch, perfect shifts, top speed.
 		local launch = res.launch or ""
 		local launchWord = if launch:sub(1, 7) == "PERFECT" then "Perfect" elseif launch:sub(1, 4) == "Good" then "Good" elseif launch:sub(1, 5) == "WHEEL" then "Spin" else "Bogged"
-		line(`Launch {launchWord}  ·  Perfect {res.perfect}/{math.max(res.shifts, 1)}  ·  Top {race.kmh(res.top)} km/h`, y, 15, Ui.MUTED, { Body = true })
+		line(`Launch {launchWord}   Perfect {res.perfect}/{math.max(res.shifts, 1)}   Top {race.kmh(res.top)} km/h`, y, 15, Ui.MUTED, { Body = true })
 		y += 30
 		local coins = res.coins or 0
 		-- (No coins line on a race that pays none, the weekly boss's.)

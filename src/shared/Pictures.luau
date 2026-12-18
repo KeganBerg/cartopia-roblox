@@ -5,7 +5,59 @@
 -- rest the server looks the image up (server/Pictures) and shares it as the Workspace attribute
 -- Splash<id> = "rbxassetid://<image>".
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
 local Pictures = {}
+
+-- (Asked once: previews (tools/emulate) have no IsClient and ask nothing.)
+local onClient = (function(): boolean
+	local ok, yes = pcall(function()
+		return RunService:IsClient()
+	end)
+	return ok and yes == true
+end)()
+
+-- On a client: when each id was last asked for (server/Pictures.hurry), so a screen full of the same
+-- picture asks once, and a picture still missing later asks again.
+local asked: { [number]: number } = {}
+local ASK_AGAIN = 20
+
+local function ask(id: number)
+	if not onClient then
+		return
+	end
+	local now = os.clock()
+	if asked[id] and now - asked[id] < ASK_AGAIN then
+		return
+	end
+	asked[id] = now
+	local remotes = ReplicatedStorage:FindFirstChild("Cartopia")
+	local remote = remotes and remotes:FindFirstChild("Picture")
+	if remote and remote:IsA("RemoteEvent") then
+		remote:FireServer(id)
+	end
+end
+
+-- While picture `id` is still missing, asks again now and then (one watcher per id, for a while).
+local watching: { [number]: boolean } = {}
+local WATCH_ASKS = 15
+local function watch(id: number)
+	if watching[id] or not onClient then
+		return
+	end
+	watching[id] = true
+	task.spawn(function()
+		for _ = 1, WATCH_ASKS do
+			task.wait(ASK_AGAIN + 1)
+			if workspace:GetAttribute(`Splash{id}`) ~= nil then
+				break
+			end
+			ask(id)
+		end
+		watching[id] = nil
+	end)
+end
 
 -- The content string to show for an uploaded picture's id.
 function Pictures.content(id: number): string
@@ -20,6 +72,10 @@ function Pictures.set(inst: Instance, prop: string, id: number)
 	if workspace:GetAttribute(key) ~= nil then
 		return
 	end
+	-- Not in yet: ask the server to hurry it (or try again if its lookup failed), and fill it in the
+	-- moment it arrives.
+	ask(id)
+	watch(id)
 	local conn: RBXScriptConnection
 	conn = workspace:GetAttributeChangedSignal(key):Connect(function()
 		conn:Disconnect()

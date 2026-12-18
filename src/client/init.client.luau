@@ -31,6 +31,8 @@ require(script.TownFar).start()
 require(script.WorldLife).start()
 -- People on the sidewalks of Meridian City and Downtown Highvale, and their traffic lights (CityLife).
 require(script.CityLife).start()
+-- Words on signs the server builds (the Hub's) sit in the sign's middle (shared/SignText).
+require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SignText")).watch()
 -- The farmsteads out in the farmland past the mountains, drawn by distance (client/Farmland).
 require(script.Farmland).start()
 -- City windows up close: real glazing on the towers round the camera (client/Facades).
@@ -71,16 +73,36 @@ require(script.ArenaGame).start()
 require(script.PlaceBanner).start()
 -- The Financial District's stock tickers run along their canopies (client/Tickers).
 require(script.Tickers).start()
+-- Street clocks in the old town, Financial District and Highvale tell the game's time (client/StreetClocks).
+require(script.StreetClocks).start()
 -- Side Quests out there: quest givers, markers, clues, banner and tracker (client/SideQuests).
 require(script.SideQuests).start()
 -- The secret sewer maze under Meridian's city square and Rat Joe's cistern (client/Sewer, client/RatJoe).
 require(script.Sewer).start()
 -- Frostfall Cavern, the secret ice cave in the mountain pass: built only near it (client/IceCave).
 require(script.IceCave).start()
+-- The Rooftop Run up Meridian's tallest tower and the Sky Climb over it: built only near it
+-- (client/SkyRun).
+require(script.SkyRun).start()
+-- The Old Meridian Road's secret tunnel: its "SECRET FOUND!" title (client/OldRoad).
+require(script.OldRoad).start()
+-- Hollow Pines Funland, the abandoned fairground in the southern pines: built only near it (client/ThemePark).
+require(script.ThemePark).start()
+-- Shipwreck Cove, the secret on the lake's east shore: built only near it (client/Cove).
+require(script.Cove).start()
+-- The Catacombs: Old Silas, the shack in the woods, the gate in the sewer and the four levels
+-- under it (client/Catacombs); the Inferno town theme they unlock (shared/Inferno).
+require(ReplicatedStorage.Shared:WaitForChild("Inferno"))
+require(script.Catacombs).start()
+-- The Skyframe: the half-built skyscraper by the Seaport, the secret climb to the crane's cab
+-- (client/Skyframe, shared/Skyframe).
+require(script.Skyframe).start()
 require(script.TownSquare).start()
 require(script.GetIn).start()
 require(script.StuntPark).start()
 require(script.DriftFx).start()
+-- Other players' cars: wheels roll and steer, drifts leave smoke and skid marks.
+require(script.OtherCars).start()
 -- The hub's top-car stages: best car in the game and in this server (client/HubShow).
 require(script.HubShow).start()
 -- Motor Row's walk-in shops by the hub: desk prompts, show cars, the wash's brushes (client/MotorRow).

@@ -60,9 +60,10 @@ for _, pair in { { "ClickDetector", "MouseClick" }, { "GuiButton", "Activated" }
 	end)
 end
 
--- No other players here.
+-- No other players here, unless a harness puts some in Emu.players.
+Emu.players = {}
 pcall(roblox.implementMethod, "Players", "GetPlayers", function()
-	return {}
+	return table.clone(Emu.players)
 end)
 
 -- The emulator stands in for a desktop with a mouse (TouchEnabled and MouseEnabled are set on
@@ -140,16 +141,6 @@ pcall(function()
 			return part.CFrame
 		end)
 	end
-end)
--- A perspective camera's projection, as Roblox's (FieldOfView is the vertical angle).
-pcall(roblox.implementMethod, "Camera", "WorldToViewportPoint", function(cam, p)
-	local v = cam.CFrame:PointToObjectSpace(p)
-	local size = cam.ViewportSize
-	local z = -v.Z
-	local f = (size.Y / 2) / math.tan(math.rad(cam.FieldOfView) / 2)
-	local x = size.X / 2 + (if z ~= 0 then v.X / z * f else 0)
-	local y = size.Y / 2 - (if z ~= 0 then v.Y / z * f else 0)
-	return roblox.Vector3.new(x, y, z), z > 0 and x >= 0 and x <= size.X and y >= 0 and y <= size.Y
 end)
 roblox.implementMethod("Model", "PivotTo", function(model, cf)
 	local old = pivots[model] or pivotOf(model)

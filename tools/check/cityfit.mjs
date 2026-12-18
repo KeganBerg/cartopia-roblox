@@ -27,20 +27,20 @@ const DEEP = 0.35
 const SINK = 0.6 // a spot's frame sits this far under the street's top (FarmProps.SINK)
 
 // ---- Geometry: Roblox CFrames as { p, R (row-major 3x3) } and oriented boxes --------------------
-const mul = (A, B) => {
+export const mul = (A, B) => {
   const r = new Array(9)
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) r[i * 3 + j] = A[i * 3] * B[j] + A[i * 3 + 1] * B[3 + j] + A[i * 3 + 2] * B[6 + j]
   return r
 }
-const Ry = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, s, 0, 1, 0, -s, 0, c] }
+export const Ry = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, s, 0, 1, 0, -s, 0, c] }
 const Rz = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c, -s, 0, s, c, 0, 0, 0, 1] }
 const Rx = (a) => { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, c, -s, 0, s, c] }
-const I = [1, 0, 0, 0, 1, 0, 0, 0, 1]
+export const I = [1, 0, 0, 0, 1, 0, 0, 0, 1]
 const mv = (R, v) => [R[0] * v[0] + R[1] * v[1] + R[2] * v[2], R[3] * v[0] + R[4] * v[1] + R[5] * v[2], R[6] * v[0] + R[7] * v[1] + R[8] * v[2]]
 const cmul = (a, b) => { const v = mv(a.R, b.p); return { p: [a.p[0] + v[0], a.p[1] + v[1], a.p[2] + v[2]], R: mul(a.R, b.R) } }
 
 // client/Farmland's rest(): at (u, y, v), turned ry about up, rz about v, sail offset, then rx.
-function place(frame, p) {
+export function place(frame, p) {
   let cf = cmul(frame, { p: [p.u, p.y, p.v], R: mul(Ry(p.ry || 0), Rz(p.rz || 0)) })
   if (p.su || p.sy) cf = cmul(cf, { p: [p.su || 0, p.sy || 0, 0], R: I })
   if (p.rx) cf = cmul(cf, { p: [0, 0, 0], R: Rx(p.rx) })
@@ -50,7 +50,7 @@ function place(frame, p) {
 // The box a part fills (a cylinder lies along its x, as wide as its smaller other side).
 // A "Model" piece (one of the towns' trees, client/TownTrees) stands on its foot at (u, y, v): its
 // w x h x d box reaches from there up.
-function box(cf, p) {
+export function box(cf, p) {
   let w = p.w, h = p.h, d = p.d
   if (p.s === 'Model') cf = cmul(cf, { p: [0, h / 2, 0], R: I })
   if (p.s === 'Cylinder') { h = d = Math.min(h, d) }
@@ -64,7 +64,7 @@ function box(cf, p) {
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 // How far two boxes push into each other (separating-axis test): negative is the gap between them.
-function depth(A, B, stopBelow = -Infinity) {
+export function depth(A, B, stopBelow = -Infinity) {
   const T = [B.c[0] - A.c[0], B.c[1] - A.c[1], B.c[2] - A.c[2]]
   const axes = [...A.ax, ...B.ax]
   for (const a of A.ax) for (const b of B.ax) {
@@ -86,22 +86,45 @@ function depth(A, B, stopBelow = -Infinity) {
 // Ground the furniture stands in (anything may sink into it).
 const GROUND = new Set(['Kerb', 'Bricks', 'Paving', 'Cobbles', 'Lawn', 'Edging', 'Path', 'Drain', 'Zebra', 'Centre', 'TreeGrate', 'Manhole', 'ManholeRim', 'Mat'])
 const FAMILY = [
-  [/^(Lantern|Banner|Festoon|Basket|Flowers)/, 'lantern'],
+  [/^(Lantern|Banner|Festoon|Basket|Flowers|Wreath)/, 'lantern'],
+  [/^(Dock|Bike(Tyre|Rim|Hub|Frame|Fork|Saddle|Bars|Basket|Guard))/, 'bike dock'],
+  [/^Scooter/, 'scooters'],
+  [/^Cabinet/, 'street cabinet'],
+  [/^Phone/, 'payphone'],
+  [/^Map[A-Z]/, 'map board'],
+  [/^(Snowman|Hay|Pumpkin|Gourd|Corn|Tulip)/, 'seasonal'],
   [/^(Sign|SignPost)$/, 'gate sign'],
   [/^(StreetSign|Sign(Frame|Bracket|Clamp)|LightPole|LightBox|Signal)$/, 'signal'],
   [/^(Shelter|BusStop)/, 'shelter'],
   [/^Subway/, 'subway'],
   [/^Garage/, 'garage'],
   [/^Bench/, 'bench'],
+  [/^Bin[A-Z]/, 'district bin'],
+  [/^Clock/, 'street clock'],
   [/^(Dumpster|Crate|BinBag)/, 'alley clutter'],
   [/^Escape/, 'fire escape'],
   [/^Bollard/, 'bollard'],
   [/^(Planter|PlanterLip|Soil|Shrub)$/, 'planter'],
   [/^(Basin|Water|Column|Bowl|Spout)$|^Fountain/, 'fountain'],
   [/^(Hedge|HedgeSnow)$/, 'hedge'],
+  [/^(Barrier|Cone(Base|Body|Mid|Band|Tip)|Trench|RoadPlate|Spoil|Shovel|Digger|SignLeg|SignBoard|SignRim|SignText|Pipe(Bearer|Stack|Snow))/, 'roadworks'],
+  [/^(Cart|Sausage|Bottle|Espresso|Cup|Pretzel|Mustard|Napkins|Fruit|Steamer|Wok|Lantern(Pole|Arm)|Roaster|Chestnut|PaperCone|FlowerStep|Bucket|Stems|Bloom|Urn|Mug|Marshmallow|Freezer|ConeSign|Scoop|Cherry)/, 'vendor cart'],
   [/^(Table|TableLeg|Chair|ChairBack|Umbrella|Parasol)/, 'cafe seats'],
   [/^Gate/, 'chinatown gate'],
   [/^Bull/, 'bull statue'],
+  // The harbour (shared/Harbour): each kind of thing on the quays is one object's parts.
+  [/^Boat/, 'boat'],
+  [/^(Pier|RingPost|RingBuoy)/, 'pier'],
+  [/^Jetty/, 'jetty'],
+  [/^Anchor/, 'anchor'],
+  [/^Light(Base|Tower|Door|Window|Gallery|Rail|Room|Lamp|Dome|Vane)$/, 'lighthouse'],
+  [/^Crane/, 'crane'],
+  [/^(Hall|Stall)/, 'fish hall'],
+  [/^Gull/, 'gull'],
+  [/^Office/, 'harbour office'],
+  [/^Box(Body|Rib|Word|Bar|Snow)$/, 'container'],
+  [/^Port(Post|Sign)$/, 'port sign'],
+  [/^MooringBollard$/, 'mooring bollard'],
 ]
 function family(name) {
   for (const [re, f] of FAMILY) if (re.test(name)) return f
@@ -119,6 +142,7 @@ export function check(city) {
       const frame = { p: [s.x, s.y - SINK, s.z], R: yawed ? Ry(s.yaw) : I }
       for (const p of s.pieces) {
         if (p.t !== undefined && p.t >= 0.99) continue
+        if (p.who) continue // (a vendor's or customer's spot: shared/Vendors)
         // A building's own parts (shopfronts, ledges, roof plant) all belong to it.
         add(box(place(frame, p), p), { src, si, n: p.n, text: p.text, ground: s.y, family: s.tall > 0 ? `building ${src} ${si}` : family(p.n), isGround: GROUND.has(p.n) })
       }

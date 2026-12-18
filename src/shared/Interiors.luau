@@ -53,6 +53,9 @@ Interiors.KINDS = {
 	-- (The Financial District's own: picked only there, shared/Storefront's TRADES.financial.)
 	broker = { label = "BROKERS", awning = "#0b2545", floor = "#9aa3ad", wall = "#eef0f2" },
 	jeweler = { label = "JEWELS", awning = "#141518", floor = "#e6e1d8", wall = "#f4efe8" },
+	-- (The Seaport's own: picked only there, shared/Storefront's TRADES.seaport.)
+	fish = { label = "FISH", awning = "#1f5aa6", floor = "#c9d3d8", wall = "#eef6f8" },
+	chowder = { label = "CHOWDER", awning = "#b3261e", floor = "#8d6e63", wall = "#f4ede0" },
 }
 -- The kinds a shop can be, picked by seed (lobby is placed, not picked).
 Interiors.ORDER = { "deli", "ramen", "boutique", "gallery", "bagels", "sushi", "juice", "vinyl", "shoes", "optics", "bistro", "games", "florist", "tea", "burgers", "books", "hotel", "bank", "pharmacy", "gym" }
@@ -75,6 +78,8 @@ table.insert(Interiors.ALL, "dimsum")
 table.insert(Interiors.ALL, "herbal")
 table.insert(Interiors.ALL, "broker")
 table.insert(Interiors.ALL, "jeweler")
+table.insert(Interiors.ALL, "fish")
+table.insert(Interiors.ALL, "chowder")
 
 function Interiors.pick(seed: number): string
 	return Interiors.ORDER[1 + math.floor(hash(seed, 77) * #Interiors.ORDER)]
@@ -292,6 +297,39 @@ local function cabinet(kit: Kit, a: number, w: number, h: number, depth: number,
 	end
 end
 
+-- A desk monitor standing on a desk top at height `top`, its middle at (a, b), its screen facing
+-- (0, face) in b (+1 towards +b, -1 towards -b) and turned ry more: a weighted foot, a neck up
+-- the back, a slim housing with a rear hump, and the screen on the viewer's side. glow: the
+-- screen's colour (Neon), or nil for a dark screen that show() lights. Returns show(name, x, y, w,
+-- h, c, rz): a lit strip on the screen, x across and y up from its middle (a chart line, a bar).
+local function monitor(kit: Kit, a: number, top: number, b: number, face: number, ry: number, w: number, h: number, glow: string?, lift: number?): (string, number, number, number, number, string, number?) -> ()
+	local theta = ry + (if face > 0 then 0 else math.pi)
+	local c, s = math.cos(theta), math.sin(theta)
+	local function at(x: number, z: number): (number, number)
+		return a + x * c + z * s, b - x * s + z * c
+	end
+	local function put(n: string, x: number, y0: number, z: number, pw: number, ph: number, pd: number, col: string, m: string?): Piece
+		local pa, pb = at(x, z)
+		local p = kit:box(n, pa, y0, pb, pw, ph, pd, col, m)
+		p.ry = theta
+		return p
+	end
+	local up = lift or 0.55
+	local y0 = top + 0.08 + up
+	put("MonitorFoot", 0, top, -0.2, math.min(1.2, w * 0.5), 0.08, 0.75, "#1b1d21", "Metal")
+	put("MonitorNeck", 0, top + 0.08, -0.32, 0.24, up + h * 0.4, 0.12, "#2b2e33", "Metal")
+	put("Monitor", 0, y0, 0, w, h, 0.14, "#1b1d21", "SmoothPlastic")
+	put("MonitorBack", 0, y0 + h * 0.2, -0.15, w * 0.6, h * 0.55, 0.16, "#1b1d21", "SmoothPlastic")
+	local screen = put(if glow then "Screen" else "ScreenBase", 0, y0 + 0.08, 0.085, w - 0.16, h - 0.2, 0.03, glow or "#0b1622", if glow then "Neon" else "SmoothPlastic")
+	local _ = screen
+	return function(n: string, x: number, y: number, sw: number, sh: number, col: string, rz: number?)
+		local p = put(n, x, y0 + h / 2 + y - sh / 2, 0.11, sw, sh, 0.02, col, "Neon")
+		if rz then
+			p.rz = rz
+		end
+	end
+end
+
 -- ---- Each business ------------------------------------------------------------------------------
 
 local FIT: { [string]: (kit: Kit) -> () } = {}
@@ -383,7 +421,6 @@ FIT.ramen = function(kit)
 		local l = kit:ball("Lantern", a, 12.2, 12, 1.8, "#e53935", "Neon")
 		l.h = 2.2
 	end
-	board(kit, W / 2 - 9, 9.5, 8, 3, "#b71c1c", "RAMEN")
 end
 
 FIT.boutique = function(kit)
@@ -403,12 +440,21 @@ FIT.boutique = function(kit)
 		end
 	end
 	-- Two mannequins by the window.
+	-- (Each on a round plinth and a steel stand: a dress flaring from the waist, a fitted top with
+	-- its arms, a neck and a head, all one height with a shopper.)
 	for _, a in { -W / 2 + 4, W / 2 - 4 } do
-		kit:pole("Stand", a, 0, 3, 0.2, 1.6, "#424242", "Metal")
-		kit:pole("Pole", a, 0.2, 3, 2.4, 0.2, "#424242", "Metal")
-		kit:box("Body", a, 2.6, 3, 1.8, 2.6, 1, "#eeeeee")
-		kit:box("Dress", a, 2.4, 3, 2.2, 1.8, 1.4, bright(kit, a > 0 and 31 or 32), "Fabric")
-		kit:ball("Head", a, 6, 3, 1.1, "#eeeeee")
+		local dress = bright(kit, a > 0 and 31 or 32)
+		kit:pole("Stand", a, 0, 3, 0.3, 1.8, "#e9e4dc", "Marble")
+		kit:pole("Pole", a, 0.3, 3, 1.2, 0.2, "#9e9e9e", "Metal")
+		kit:box("Skirt", a, 1.5, 3, 1.9, 1.3, 1.3, dress, "Fabric")
+		kit:box("SkirtTop", a, 2.8, 3, 1.5, 0.9, 1.0, dress, "Fabric")
+		kit:box("Body", a, 3.7, 3, 1.5, 1.9, 0.85, dress, "Fabric")
+		for _, e in { -1, 1 } do
+			local arm = kit:box("Arm", a + e * 0.92, 3.75, 3, 0.36, 1.8, 0.42, "#efe9df")
+			arm.rz = e * 0.08
+		end
+		kit:pole("Neck", a, 5.6, 3, 0.3, 0.36, "#efe9df")
+		kit:ball("Head", a, 6.35, 3, 0.95, "#efe9df")
 	end
 	-- A table of folded shirts in piles.
 	kit:box("DisplayTable", 0, 0, 6, 6, 2.6, 3, "#f5f5f5", "Wood", true)
@@ -487,8 +533,8 @@ FIT.bagels = function(kit)
 		kit:pole("Cup", len / 2 - 6 + i * 0.7, 3.7, 15.8, 0.7, 0.55, "#fafafa")
 	end
 	board(kit, 0, 10, 10, 3.6, "#3e2723", "FRESH BAGELS")
-	cafeTable(kit, -W / 4, 6, "#ffe0b2", "#6d4c41", true, 3)
-	cafeTable(kit, W / 4, 6, "#ffe0b2", "#6d4c41", true, 3)
+	cafeTable(kit, -W / 4, 7.5, "#ffe0b2", "#6d4c41", true, 3)
+	cafeTable(kit, W / 4, 7.5, "#ffe0b2", "#6d4c41", true, 3)
 end
 
 FIT.sushi = function(kit)
@@ -689,7 +735,9 @@ FIT.bistro = function(kit)
 			kit:rod("Wine", -rackW / 2 + 0.8 + c * 1.6, 4.9 + r * 1.6, D - 1.2, 0.4, 0.5, if (r + c) % 3 == 0 then "#880e4f" else "#1b5e20", "Glass").ry = HALF_PI
 		end
 	end
-	board(kit, W / 2 - 5, 6, 6, 4, "#263238", "TODAY")
+	-- (The day's board beside the wine rack, never in front of it.)
+	local tw = math.min(6, W / 2 - rackW / 2 - 1.6)
+	board(kit, rackW / 2 + 0.6 + tw / 2, 6, tw, 4, "#263238", "TODAY")
 	for i = 0, 2 do
 		local a = -W / 3 + i * W / 3
 		kit:rod("Cord", a, 13.6, 11, 3.4, 0.1, "#212121").rz = HALF_PI
@@ -717,6 +765,12 @@ FIT.games = function(kit)
 	end, 0.8)
 	kit:box("TV", W / 2 - 0.6, 4, 12, 0.3, 4.4, 7.4, "#111111")
 	kit:box("TVScreen", W / 2 - 0.8, 4.2, 12, 0.05, 4, 7, "#7e57c2", "Neon")
+	-- (A racing game on it: a dusk sky, the road running off to a low sun, a car on the road.)
+	kit:box("TVRoad", W / 2 - 0.84, 4.2, 12, 0.03, 1.5, 7, "#37474f")
+	kit:box("TVLine", W / 2 - 0.86, 4.85, 12, 0.02, 0.12, 5.6, "#fff59d", "Neon")
+	kit:box("TVSun", W / 2 - 0.84, 6.4, 13.4, 0.03, 0.9, 0.9, "#ffb74d", "Neon")
+	kit:box("TVCar", W / 2 - 0.87, 4.55, 11.4, 0.04, 0.6, 1.2, "#e53935")
+	kit:box("TVCarTop", W / 2 - 0.87, 5.15, 11.5, 0.04, 0.35, 0.7, "#b71c1c")
 	kit:box("Console", W / 2 - 2, 0, 12, 2, 2, 5, "#212121", nil, true)
 	for i = 0, 1 do
 		kit:ball("Beanbag", W / 2 - 8, 1.5, 9.5 + i * 5, 3, if i == 0 then "#ff7043" else "#26c6da", "Fabric")
@@ -836,7 +890,8 @@ FIT.burgers = function(kit)
 	for i = 0, 2 do
 		kit:box("Tap", len / 2 - 4.1 + i * 1.1, 4.8, 16.6, 0.8, 1, 0.1, bright(kit, 900 + i), "Neon")
 	end
-	board(kit, 0, 9.5, math.min(len - 4, 18), 4, "#bf360c", "BURGERS FRIES SHAKES")
+	-- (A header strip over the menu screens, MORE.burgers.)
+	board(kit, 0, 12.75, math.min(len - 4, 18), 1.9, "#bf360c", "BURGERS FRIES SHAKES")
 	-- Booths by the window.
 	local booths = math.max(1, math.floor((W - 4) / 11))
 	for i = 0, booths - 1 do
@@ -1194,6 +1249,10 @@ MORE.ramen = function(kit)
 	end
 	kit:pole("RiceCooker", W / 2 - 4, 3.9, D - 6, 1.4, 1.6, "#eceff1", "Metal")
 	kit:box("Hood", 0, 11, D - 2.5, 20, 1.6, 4, "#9e9e9e", "Metal")
+	-- The shop's word on the hood's front, over the steaming pots (a board on the back wall hid
+	-- behind the hood).
+	local word = kit:box("MenuBoard", 0, 11.1, D - 4.56, 8, 1.4, 0.12, "#b71c1c")
+	word.text = "RAMEN"
 end
 
 MORE.boutique = function(kit)
@@ -1280,7 +1339,7 @@ MORE.bagels = function(kit)
 	end
 	-- Sacks of coffee beans by the wall, a sugar station, pendant lamps.
 	for i = 0, 2 do
-		kit:box("Sack", W / 2 - 2.2, 0.08, 9 + i * 2.6, 2, 2.6 - (i % 2) * 0.4, 2.2, "#bcaaa4", "Fabric", true).text = if i == 1 then "BEANS" else nil
+		kit:box("Sack", W / 2 - 2.2, 0.08, 12.5 + i * 2.6, 2, 2.6 - (i % 2) * 0.4, 2.2, "#bcaaa4", "Fabric", true).text = if i == 1 then "BEANS" else nil
 	end
 	kit:box("SugarStation", -W / 2 + 1.6, 0.08, 12, 2.4, 3.4, 3, "#8d6e63", "Wood", true)
 	for k = 0, 2 do
@@ -1393,8 +1452,10 @@ MORE.vinyl = function(kit)
 		kit:box("Cassette", -2.6 + k * 0.75, 3.7, D - 8.1, 0.6, 1.2, 0.15, bright(kit, 240 + k))
 	end
 	-- A neon note on the wall and a rug.
-	kit:box("NeonNote", 0, 10, D - 0.6, 1, 3, 0.15, "#ff4081", "Neon")
-	kit:ball("NeonHead", -0.6, 8.6, D - 0.6, 1.2, "#ff4081", "Neon")
+	-- (Between the first two posters on the back wall, FIT.vinyl.)
+	local na = -W / 2 + 12
+	kit:box("NeonNote", na, 10, D - 0.6, 1, 3, 0.15, "#ff4081", "Neon")
+	kit:ball("NeonHead", na - 0.6, 8.6, D - 0.6, 1.2, "#ff4081", "Neon")
 	kit:box("Rug", 0, 0.08, 14, math.min(W - 6, 16), 0.05, 8, "#6d4c41", "Fabric")
 end
 
@@ -1450,7 +1511,7 @@ MORE.optics = function(kit)
 	kit:box("SofaBack", W / 2 - 1.1, 1.8, 15, 0.6, 2.2, 6, "#90caf9", "Fabric")
 	kit:box("SideTable", W / 2 - 2.4, 0.08, 19.4, 2, 2, 2, "#fafafa", "Wood", true)
 	kit:box("Magazine", W / 2 - 2.4, 2.1, 19.4, 1.2, 0.1, 1, "#ef5350")
-	poster(kit, -1, 14, 6, 5, 6, "#1565c0", "SEE BETTER")
+	poster(kit, -1, 8.5, 6, 5, 6, "#1565c0", "SEE BETTER")
 	plant(kit, W / 2 - 2.5, D - 3, 1.2)
 end
 
@@ -1574,6 +1635,8 @@ MORE.tea = function(kit)
 	end
 end
 
+local MENU_PAGES = { "CLASSIC  5\nCHEESE  6\nDOUBLE  8", "FRIES  3\nRINGS  4\nNUGGETS  5", "SHAKES  4\nSODA  2\nSUNDAE  3" }
+
 MORE.burgers = function(kit)
 	local W, D = kit.W, kit.D
 	local len = math.min(W * 0.75, 34)
@@ -1595,8 +1658,12 @@ MORE.burgers = function(kit)
 	end
 	for k = 0, 2 do
 		local a = -len / 3 + k * len / 3
+		-- (Each screen a page of the menu: a lit header in its colour over the items and prices.)
 		kit:box("MenuScreen", a, 9.5, D - 0.7, 5, 3, 0.2, "#111111")
-		kit:box("ScreenGlow", a, 9.7, D - 0.85, 4.6, 2.6, 0.05, bright(kit, 500 + k), "Neon")
+		local lines = kit:box("ScreenBase", a, 9.7, D - 0.82, 4.6, 1.95, 0.04, "#161616", "SmoothPlastic")
+		lines.text = MENU_PAGES[k + 1]
+		lines.tc, lines.font = "#fff8e1", "GothamBlack"
+		kit:box("ScreenGlow", a, 11.7, D - 0.81, 4.6, 0.6, 0.02, bright(kit, 500 + k), "Neon")
 	end
 	kit:box("Shake", len / 2 - 6, 3.7, 16.4, 0.7, 1.4, 0.7, "#f8bbd0")
 	kit:ball("Cream", len / 2 - 6, 5.2, 16.4, 0.7, "#fafafa")
@@ -1631,9 +1698,10 @@ MORE.books = function(kit)
 	kit:ball("Land", W / 2 - 2.8, 4.3, D - 14.3, 1.2, "#43a047")
 	kit:box("StepStool", -W / 2 + 4, 0.08, D - 6, 1.6, 1.4, 1.4, "#8d6e63", "Wood", true)
 	for i = 0, 1 do
-		pendant(kit, -W / 5 + i * W / 2.5, 7, "#33691e", 3.4)
+		pendant(kit, -W / 5 + i * W / 2.5, 10, "#33691e", 3.4)
 	end
-	poster(kit, 1, 20, 8, 4, 3, "#5d4037", "READ")
+	-- (On the side wall past the end of its shelves, FIT.books.)
+	poster(kit, 1, D - 5, 8, 4, 3, "#5d4037", "READ")
 end
 
 MORE.hotel = function(kit)
@@ -2102,30 +2170,47 @@ end
 local BRONZE = "#b08a4a"
 local UP, DOWN = "#2ee88a", "#ff5a5a"
 
--- A trading desk at (a, b) facing the door's way (its screens' backs to the door): three screens of
--- charts, a keyboard, an office chair behind it (a seat for a trader).
+-- A trading desk at (a, b): its trader sits on the door's side facing the market wall (+b), three
+-- screens of charts angled round them, a keyboard and mouse, a phone and a coffee, papers, and a
+-- drawer pedestal under the desk's walnut top on a dark steel frame.
 local function tradeDesk(kit: Kit, a: number, b: number, k: number)
-	kit:box("DeskTop", a, 2.6, b, 6, 0.25, 2.6, "#e9e6e0", "SmoothPlastic", true)
+	kit:box("DeskTop", a, 2.5, b, 6, 0.2, 2.6, "#5b4636", "Wood", true)
+	kit:box("DeskEdge", a, 2.42, b - 1.31, 6, 0.28, 0.06, "#2b2e33", "Metal")
 	for _, s in { -1, 1 } do
-		kit:box("DeskPanel", a + s * 2.85, 0, b, 0.25, 2.6, 2.4, "#3a3d42", "Metal")
+		kit:box("DeskLeg", a + s * 2.85, 0, b - 1.1, 0.18, 2.5, 0.18, "#2b2e33", "Metal")
+		kit:box("DeskLeg", a + s * 2.85, 0, b + 1.1, 0.18, 2.5, 0.18, "#2b2e33", "Metal")
 	end
+	kit:box("ModestyPanel", a, 0.9, b + 1.15, 5.5, 1.5, 0.08, "#3a3d42", "Metal")
+	kit:box("Pedestal", a + 2, 0, b + 0.3, 1.3, 2.2, 1.8, "#3a3d42", "Metal", true)
+	kit:box("DrawerPull", a + 2, 1.6, b - 0.62, 0.6, 0.06, 0.06, "#b0b6bc", "Metal")
 	for m = -1, 1 do
 		local ma = a + m * 1.9
-		kit:box("MonitorStand", ma, 2.85, b - 0.6, 0.3, 0.9, 0.3, "#2b2e33", "Metal")
-		local scr = kit:box("Monitor", ma, 3.4, b - 0.75, 1.8, 1.15, 0.12, "#0b1622", "SmoothPlastic")
-		scr.ry = m * -0.25
+		local mb = b + 0.55 + math.abs(m) * -0.2
+		local show = monitor(kit, ma, 2.6, mb, -1, m * 0.3, 1.8, 1.15, nil, 0.45)
 		local up = (k + m) % 3 ~= 0
-		local line = kit:box("Chart", ma, 3.85, b - 0.83, 1.4, 0.1, 0.04, if up then UP else DOWN, "Neon")
-		line.ry, line.rz = m * -0.25, if up then 0.25 else -0.25
+		-- A price line across the screen, a candle row under it and the ticker's colour bar on top.
+		show("Chart", 0, 0.12, 1.3, 0.07, if up then UP else DOWN, if up then 0.22 else -0.22)
+		for i = -1, 1 do
+			local hgt = 0.12 + 0.18 * hash(k * 5 + m + 3, 70 + i)
+			show("ChartBar", i * 0.4, -0.3 + hgt / 2, 0.16, hgt, if (i + k + m) % 3 == 0 then DOWN else UP)
+		end
 	end
-	kit:box("Keyboard", a, 2.85, b + 0.5, 2, 0.1, 0.7, "#2b2e33", "SmoothPlastic")
-	-- The chair, on the door side (the trader faces the screens, away from the door).
-	local cb = b + 2.3
-	kit:pole("ChairBase", a, 0, cb, 0.25, 1.6, "#2b2e33", "Metal")
-	kit:pole("ChairStem", a, 0.25, cb, 1.35, 0.25, "#9e9e9e", "Metal")
-	kit:box("ChairSeat", a, 1.6, cb, 1.6, 0.35, 1.6, "#1f2a3a", "SmoothPlastic")
-	kit:box("ChairBack", a, 1.95, cb + 0.75, 1.6, 2, 0.25, "#1f2a3a", "SmoothPlastic")
-	kit:spot(a, cb, 0, -1, 1.95)
+	kit:box("Keyboard", a - 0.3, 2.7, b - 0.55, 2, 0.08, 0.65, "#2b2e33", "SmoothPlastic")
+	kit:box("Mouse", a + 1.2, 2.7, b - 0.5, 0.25, 0.1, 0.4, "#2b2e33", "SmoothPlastic")
+	kit:box("DeskPhone", a - 2.3, 2.7, b + 0.2, 0.7, 0.25, 0.9, "#1b1d21", "SmoothPlastic")
+	kit:pole("Coffee", a + 2.3, 2.7, b - 0.4, 0.45, 0.35, "#fafafa", "SmoothPlastic")
+	local paper = kit:box("Papers", a + 1.7, 2.7, b + 0.35, 0.9, 0.05, 1.1, "#f5f5f0", "SmoothPlastic")
+	paper.ry = 0.2 + 0.3 * hash(k, 71)
+	-- The chair, on the door side, the trader facing the screens and the market wall beyond them.
+	local cb = b - 2.2
+	kit:pole("ChairBase", a, 0, cb, 0.15, 1.7, "#2b2e33", "Metal")
+	kit:pole("ChairStem", a, 0.15, cb, 1.3, 0.25, "#9e9e9e", "Metal")
+	kit:box("ChairSeat", a, 1.45, cb, 1.6, 0.35, 1.6, "#1f2a3a", "Fabric")
+	kit:box("ChairBack", a, 1.8, cb - 0.8, 1.6, 2.1, 0.25, "#1f2a3a", "Fabric")
+	for _, s in { -1, 1 } do
+		kit:box("ChairArm", a + s * 0.85, 2.05, cb, 0.15, 0.12, 1.1, "#2b2e33", "Metal")
+	end
+	kit:spot(a, cb, 0, 1, 1.8)
 end
 
 FIT.broker = function(kit)
@@ -2151,21 +2236,23 @@ FIT.broker = function(kit)
 		local tag = kit:box("ClockName", a, 11.6, D - 0.55, 2.4, 0.6, 0.1, "#2b2e33", "SmoothPlastic")
 		tag.text, tag.tc = name, "#f5f5f5"
 	end
-	-- Rows of trading desks, screens facing the market wall.
+	-- Rows of trading desks, the traders facing the market wall over their screens.
 	local per = math.max(1, math.floor((W - 4) / 7))
 	local made = 0
+	local ra = -W / 2 + 4.2
 	for row = 0, 1 do
-		local b = if row == 0 then 11 else 17
+		local b = if row == 0 then 12 else 18.5
 		for c = 0, per - 1 do
 			local a = -((per - 1) * 7) / 2 + c * 7
-			if made < 8 and not (row == 0 and math.abs(a) < 4.2) then
+			-- (Clear of the door's way in and of the reception desk by it.)
+			local byDesk = row == 0 and a - 3 < ra + 3.5
+			if made < 6 and not (row == 0 and math.abs(a) < 4.2) and not byDesk then
 				tradeDesk(kit, a, b, made)
 				made += 1
 			end
 		end
 	end
 	-- A reception desk by the door.
-	local ra = -W / 2 + 4.2
 	kit:box("Reception", ra, 0, 6, 4.6, 3.4, 2, "#1c1d21", "SmoothPlastic", true)
 	kit:box("ReceptionTop", ra, 3.4, 6, 5, 0.25, 2.4, BRONZE, "Metal")
 	kit:spot(ra, 8.2, 0, -1, nil, "staff")
@@ -2277,6 +2364,137 @@ MORE.jeweler = function(kit)
 end
 
 
+-- ---- The Seaport's own businesses (Kegan, 2026-12-15) --------------------------------------------
+-- fish     a fishmonger's: a long slab of crushed ice with the day's catch laid out on it, a lobster
+--          tank, scales, a chalkboard of prices, crates of fish, nets and a life ring on the walls
+-- chowder  a seafood shack: a counter with a steaming chowder pot, wooden booths, nets and floats
+--          hung from the ceiling, an oar and a ship's wheel on the walls
+
+local CATCH = { "#c0c8cf", "#e6835a", "#9aa7b0", "#f0b27a", "#7f8c8d", "#d98b8b" }
+
+-- A life ring on a wall (side -1 / 1) at depth b: a white ring in red quarters.
+local function lifeRing(kit: Kit, side: number, b: number, y: number)
+	local wa = side * (kit.W / 2 - 0.45)
+	for k = 0, 7 do
+		local ang = k / 8 * math.pi * 2
+		local seg = kit:box("LifeRing", wa, y + math.sin(ang) * 1.1 - 0.45, b + math.cos(ang) * 1.1, 0.3, 0.9, 0.6, if k % 2 == 0 then "#e53935" else "#f4f4f2", "SmoothPlastic")
+		seg.rx = -ang
+	end
+end
+
+-- A net slung across a side wall with floats along its top.
+local function wallNet(kit: Kit, side: number, b: number, len: number, y: number)
+	local wa = side * (kit.W / 2 - 0.35)
+	kit:box("Net", wa, y, b, 0.1, 3.2, len, "#6f9a7a", "Fabric")
+	local n = math.max(2, math.floor(len / 2.4))
+	for k = 0, n - 1 do
+		kit:ball("NetFloat", wa - side * 0.3, y + 3.2, b - len / 2 + (k + 0.5) * len / n, 0.6, if k % 2 == 0 then "#f28c28" else "#f6c445", "SmoothPlastic")
+	end
+end
+
+FIT.fish = function(kit)
+	local W, D = kit.W, kit.D
+	-- The ice slab across the shop: a stainless counter, crushed ice sloping toward the customers,
+	-- the catch laid in rows on it, price tags stuck in the ice.
+	local len = math.min(W - 8, 22)
+	local sb = 10
+	kit:box("IceCounter", 0, 0, sb, len, 3, 3.2, "#cfd8dc", "Metal", true)
+	local ice = kit:box("IceBed", 0, 3, sb, len - 0.4, 0.5, 3, "#e8f6fb", "Ice")
+	ice.rx = 0.12
+	local n = math.floor((len - 1) / 1.5)
+	for row = 0, 1 do
+		for k = 0, n - 1 do
+			local a = -len / 2 + 0.75 + (k + 0.5) * (len - 1.5) / n
+			local f = kit:ball("Catch", a, 3.75 + row * 0.2, sb - 0.6 + row * 1.2, 0.5, CATCH[1 + (k + row * 3) % #CATCH], "SmoothPlastic")
+			f.w, f.h, f.d = 0.7, 0.45, 1.4
+		end
+	end
+	for k = 0, 2 do
+		local tag = kit:box("PriceTag", -len / 2 + 3 + k * (len - 6) / 2, 3.6, sb - 1.4, 1.4, 0.8, 0.1, "#fafafa", "SmoothPlastic")
+		tag.text, tag.tc = ({ "COD", "CRAB", "SALMON" })[k + 1], "#1d3346"
+	end
+	-- The fishmonger behind it, scales on the counter's end.
+	kit:spot(len / 2 - 3, sb + 2.6, 0, -1, nil, "staff")
+	kit:spot(-2, sb - 3, 0, 1)
+	kit:box("Scale", len / 2 - 1.4, 3, sb + 0.8, 1.4, 0.8, 1.2, "#b0b6bc", "Metal")
+	kit:box("ScalePan", len / 2 - 1.4, 3.8, sb + 0.8, 1.6, 0.1, 1.6, "#dfe6ea", "Metal")
+	-- A lobster tank by the side wall: glass, blue water, lobsters on the gravel.
+	local ta = -W / 2 + 3
+	kit:box("TankBase", ta, 0, D - 7, 3.4, 2.4, 6, "#1d3346", "WoodPlanks", true)
+	kit:box("TankWater", ta, 2.4, D - 7, 3, 2.6, 5.6, "#4fb3d9", "Glass").t = 0.45
+	kit:box("TankGravel", ta, 2.4, D - 7, 3, 0.3, 5.6, "#c8b89a", "Sand")
+	for k = 0, 2 do
+		local l = kit:ball("Lobster", ta - 0.6 + (k % 2) * 1.2, 2.95, D - 9 + k * 1.8, 0.5, "#c0392b", "SmoothPlastic")
+		l.w, l.h, l.d = 0.6, 0.4, 1.3
+	end
+	-- The day's prices on a chalkboard over the back.
+	board(kit, 0, 7, math.min(W - 10, 12), 4, "#22302a", "TODAY'S CATCH\nCOD   CRAB   SALMON   OYSTERS")
+end
+
+MORE.fish = function(kit)
+	local W, D = kit.W, kit.D
+	-- Crates of fish on ice along the other side, a net and a life ring on the walls, lamps.
+	local ca = W / 2 - 2.6
+	for k = 0, 1 do
+		local cb = 8 + k * 4
+		kit:box("FishCrate", ca, 0, cb, 2.8, 1.6, 2.4, "#c8a870", "WoodPlanks", true)
+		kit:box("CrateIce", ca, 1.6, cb, 2.4, 0.2, 2, "#e8f6fb", "Ice")
+		for f = 0, 2 do
+			local fish = kit:ball("Catch", ca - 0.8 + f * 0.8, 1.95, cb, 0.4, CATCH[1 + (f + k) % #CATCH], "SmoothPlastic")
+			fish.w, fish.h, fish.d = 0.5, 0.35, 1.1
+		end
+	end
+	wallNet(kit, 1, D - 6, math.min(D - 14, 8), 7)
+	lifeRing(kit, -1, 14, 7)
+	for k = 0, 1 do
+		pendant(kit, -W / 6 + k * W / 3, 10, "#1d3346", 3)
+	end
+end
+
+FIT.chowder = function(kit)
+	local W, D = kit.W, kit.D
+	-- The counter at the back with the big chowder pot steaming on it, the menu over it.
+	local cl = math.min(W - 10, 14)
+	counter(kit, 0, D - 6, cl, "#f4f1ea", "#1d3346")
+	local pa = -cl / 2 + 2
+	kit:pole("ChowderPot", pa, 3.7, D - 6, 1.6, 2.2, "#b0b6bc", "Metal")
+	kit:pole("Chowder", pa, 5.2, D - 6, 0.15, 1.9, "#f3e6c8", "SmoothPlastic")
+	kit:box("Ladle", pa + 0.6, 5.3, D - 6, 0.2, 1.6, 0.2, "#9e9e9e", "Metal")
+	board(kit, 0, 7, math.min(W - 10, 12), 3.6, "#1d3346", "CLAM CHOWDER\nFISH AND CHIPS\nLOBSTER ROLL")
+	-- Wooden booths down the side walls, a table between each pair of benches.
+	for _, side in { -1, 1 } do
+		local wa = side * (W / 2 - 3)
+		for k = 0, 1 do
+			local bb = 9 + k * 8
+			kit:box("BoothTable", wa, 2.4, bb, 3.2, 0.25, 3, "#8a6a4a", "WoodPlanks", true)
+			kit:box("BoothLeg", wa, 0, bb, 0.5, 2.4, 0.5, "#3e2723", "Wood")
+			for _, e in { -1, 1 } do
+				kit:box("BoothSeat", wa, 0, bb + e * 2.6, 3.2, 1.6, 1.4, "#b3261e", "SmoothPlastic", true)
+				kit:box("BoothBack", wa, 1.6, bb + e * 3.2, 3.2, 2.4, 0.3, "#8a6a4a", "WoodPlanks")
+				kit:spot(wa, bb + e * 2.4, 0, -e, 1.6)
+			end
+		end
+	end
+end
+
+MORE.chowder = function(kit)
+	local W, D = kit.W, kit.D
+	-- Nets and floats hung on the walls, an oar, a ship's wheel, lamps like ship's lanterns.
+	wallNet(kit, -1, D - 8, math.min(D - 16, 6), 6.5)
+	lifeRing(kit, 1, D - 8, 8)
+	local wb = 5
+	kit:box("Oar", -W / 2 + 0.5, 5, wb, 0.2, 0.4, 7, "#c8a870", "Wood")
+	local wheel = kit:rod("ShipWheel", W / 2 - 0.5, 9, 11, 0.3, 2.6, "#7a5a3a", "Wood")
+	wheel.ry = 0
+	for k = 0, 3 do
+		local spoke = kit:box("WheelSpoke", W / 2 - 0.5, 9 - 1.8, 11, 0.2, 3.6, 0.25, "#7a5a3a", "Wood")
+		spoke.rx = k * math.pi / 4
+	end
+	for k = 0, 1 do
+		pendant(kit, -W / 6 + k * W / 3, 13, "#c9a24a", 3)
+	end
+end
+
 -- A tall tower's lobby: a security desk, a bank of lifts with call buttons and floor lights,
 -- turnstiles before them, a waiting area with leather benches, the building's directory, a wall of
 -- letterboxes, a big painting, plants and a chandelier.
@@ -2346,7 +2564,8 @@ end
 MORE.lobby = function(kit)
 	local W, D = kit.W, kit.D
 	-- The directory on the side wall: the building's tenants, floor by floor.
-	poster(kit, 1, D - 6, 4, 5, 6, "#263238", "DIRECTORY")
+	poster(kit, 1, D - 6, 4, 5, 5.6, "#263238")
+	poster(kit, 1, D - 6, 9.7, 5, 1.2, "#263238", "DIRECTORY")
 	for k = 0, 5 do
 		kit:box("Plate", W / 2 - 0.52, 4.6 + k * 0.85, D - 6, 0.05, 0.5, 4, "#c9a227", "Metal")
 	end
@@ -2439,7 +2658,7 @@ function Interiors.unit(kind: string, W: number, seed: number, sign: { [string]:
 	local D, H = kit.D, kit.H
 	local look = Interiors.look(kind, seed)
 	-- The floor, the back wall's finish, the side walls' finish, the ceiling and its lights.
-	kit:box("Floor", 0, 0, D / 2, W - 0.2, 0.08, D - 0.6, look.floor, if kind == "bank" or kind == "hotel" or kind == "lobby" or kind == "jeweler" then "Marble" elseif kind == "gym" then "Rubber" elseif kind == "books" or kind == "bistro" or kind == "ramen" then "WoodPlanks" else "SmoothPlastic")
+	kit:box("Floor", 0, 0, D / 2, W - 0.2, 0.08, D - 0.6, look.floor, if kind == "bank" or kind == "hotel" or kind == "lobby" or kind == "jeweler" then "Marble" elseif kind == "gym" then "Rubber" elseif kind == "books" or kind == "bistro" or kind == "ramen" or kind == "chowder" then "WoodPlanks" else "SmoothPlastic")
 	kit:box("BackWall", 0, 0, D - 0.3, W - 0.2, H, 0.2, if look.feature then mix(look.accent, look.wall, 0.25) else look.wall)
 	for _, s in { -1, 1 } do
 		kit:box("SideWall", s * (W / 2 - 0.25), 0, D / 2, 0.2, H, D - 0.6, look.wall)
@@ -2570,6 +2789,6 @@ end
 function Interiors.kit(W: number, D: number, H: number, seed: number): any
 	return setmetatable({ out = {}, W = W, D = D, H = H, seed = seed, spots = {} }, Kit)
 end
-Interiors.make = { cafeTable = cafeTable, stool = stool, plant = plant, pendant = pendant, bright = bright, hash = hash }
+Interiors.make = { cafeTable = cafeTable, stool = stool, plant = plant, pendant = pendant, bright = bright, hash = hash, monitor = monitor }
 
 return Interiors

@@ -41,6 +41,7 @@ local PEOPLE, PEOPLE_PHONE = 36, 18
 local REACH = 360 -- people further from the camera than this come back nearer
 local SPAWN_NEAR, SPAWN_FAR = 110, 300 -- on a sidewalk this far from the camera
 local DRAWN = 320 -- figures are drawn within this of the camera
+local EDGE = 50 -- ... fading away over the last this many studs
 local ACTIVE = 300 -- the camera this near a city's streets brings its people out
 local LIGHTS_NEAR, LIGHTS_FAR = 520, 680 -- lit lamps made within, cleared past
 local SIDE = 0.9 -- each way round a block keeps this far to its own side of the walking line
@@ -74,7 +75,8 @@ type Walker = {
 	cross: { number }?, -- the crossing it's waiting at: x, z
 	axis: "x" | "z", -- and the way it's crossing
 	door: Door?, -- the shop it's going into / coming out of
-	fade: number, -- 0 seen .. 1 gone (going in or out of a door)
+	fade: number, -- 0 seen .. 1 gone (going in or out of a door, or just come onto the street)
+	edge: number?, -- how far faded by being near the edge of DRAWN
 	paused: boolean, -- stopped on the road for a car
 	shown: boolean,
 	bones: { CFrame }?, -- its bones as last drawn
@@ -276,7 +278,8 @@ local function place(w: Walker, eye: Vector3, rng: Random): boolean
 	end
 	local ex, ez = CityStreets.toLocal(d, eye.X, eye.Z)
 	local ni, nj = blocks(d)
-	for _ = 1, 10 do
+	local camera = workspace.CurrentCamera
+	for attempt = 1, 10 do
 		-- A block within reach, then a corner of it, and partway along the side after it.
 		local x0, z0 = ex + rng:NextNumber(-SPAWN_FAR, SPAWN_FAR), ez + rng:NextNumber(-SPAWN_FAR, SPAWN_FAR)
 		local i, j = CityStreets.blockAt(d, x0, z0)
@@ -293,12 +296,21 @@ local function place(w: Walker, eye: Vector3, rng: Random): boolean
 		if dist < SPAWN_NEAR or dist > SPAWN_FAR then
 			continue
 		end
+		-- Somewhere out of view if that can be found (round a corner, behind the camera), so no
+		-- one appears on an open sidewalk; they fade in all the same.
+		if camera and attempt < 8 then
+			local wx, wz = CityStreets.toWorld(d, x, z)
+			local _, onScreen = camera:WorldToViewportPoint(Vector3.new(wx, d.y + d.walk + 2.5, wz))
+			if onScreen then
+				continue
+			end
+		end
 		w.d, w.i, w.j, w.way, w.corner = d, i, j, way, k
 		w.x, w.z = x, z
 		w.state = "walk"
 		w.door = nil
 		w.cross = nil
-		w.fade = 0
+		w.fade = 1 -- (fading in over the first steps, as out of a door)
 		w.heading = math.atan2(bx - ax, bz - az)
 		nextLeg(w, rng)
 		return true
@@ -484,9 +496,18 @@ local function draw(w: Walker, eye: Vector3, list: { BasePart }, cfs: { CFrame }
 		y = door.floor
 	end
 	local at = Vector3.new(wx, y, wz)
-	if (at - eye).Magnitude > DRAWN then
+	local far = (at - eye).Magnitude
+	if far > DRAWN then
 		TownLife.hideFigure(w.fig, list, cfs)
 		return
+	end
+	-- (Thinning away over the last EDGE studs before DRAWN rather than vanishing there.)
+	if w.fade == 0 and w.state == "walk" then
+		local edge = math.clamp((far - (DRAWN - EDGE)) / EDGE, 0, 1)
+		if edge > 0 or (w.edge or 0) > 0 then
+			w.edge = edge
+			setFade(w, edge)
+		end
 	end
 	local moving = w.state == "walk" and not w.paused
 	local jog = w.jog
@@ -1105,7 +1126,7 @@ function CityLife.attach(): (rawDt: number, eye: Vector3, now: number) -> ()
 					TownLife.hideFigure(w.fig, list, cfs)
 					continue
 				end
-				setFade(w, 0)
+				setFade(w, w.fade)
 			end
 			local d = w.d :: District
 			local wx, wz = CityStreets.toWorld(d, w.x, w.z)

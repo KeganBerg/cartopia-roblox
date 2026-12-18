@@ -35,6 +35,16 @@ local ArenaGame = {}
 
 local PLACE: CFrame = Arena.PLACE
 local CT = A.COURT_TOP
+-- The floor under a spot: the court's boards (and their apron) or the event floor round them
+-- (client/Arena's floor job), and the bench chairs' seats.
+local FLOOR_Y = 0.12
+local BENCH_SEAT = 1.4
+local function floorAt(x: number, z: number): number
+	if math.abs(x) <= Sim.HALF_W + 4.5 and math.abs(z) <= Sim.HALF_L + 4.5 then
+		return CT
+	end
+	return FLOOR_Y
+end
 local HIDDEN = CFrame.new(0, -10000, 0)
 local K0 = TownLife._K :: number
 local LEG = TownLife.LEG :: number
@@ -165,6 +175,50 @@ local function numberPlate(fig: any, num: string, color: Color3, back: boolean)
 	table.insert(fig.bits, { part = p, bone = 2, off = CFrame.new(0, 0.2 * K, (if back then -0.09 else 0.09) * K), near = true })
 end
 
+-- A small part riding one of the figure's bones (figure units; a cylinder stands up its bone).
+local UP = CFrame.Angles(0, 0, math.pi / 2)
+local function rider(fig: any, bone: number, size: Vector3, off: CFrame, color: Color3, round: boolean)
+	local K = fig.k
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.SmoothPlastic
+	p.Color = color
+	if round then
+		p.Shape = Enum.PartType.Cylinder
+	end
+	p.Size = size * K
+	p.Parent = fig.model
+	table.insert(fig.bits, { part = p, bone = bone, off = CFrame.new(off.Position * K) * (off - off.Position) * (if round then UP else CFrame.identity), near = true })
+end
+
+-- The kit up close: socks, a stripe down each side of the shorts, and on some players wristbands
+-- and a headband (each player always the same).
+local function kit(fig: any, a: number, trim: Color3, hair: string)
+	local white = Color3.fromHex("#f4f4f1")
+	local socks = if h01(a, 11) < 0.7 then white else trim
+	for _, bone in { 6, 7 } do
+		rider(fig, bone, Vector3.new(0.04, 0.066, 0.066), CFrame.new(0, -0.072, 0), socks, true)
+	end
+	for _, bone in { 4, 5 } do
+		for _, e in { -1, 1 } do
+			rider(fig, bone, Vector3.new(0.008, 0.08, 0.03), CFrame.new(e * 0.034, -0.06, 0), trim, false)
+		end
+	end
+	if h01(a, 13) < 0.45 then
+		local band = if h01(a, 17) < 0.5 then white else trim
+		for _, bone in { 8, 9 } do
+			rider(fig, bone, Vector3.new(0.03, 0.044, 0.044), CFrame.new(0, -0.168, 0), band, true)
+		end
+	end
+	if hair ~= "curly" and h01(a, 19) < 0.3 then
+		rider(fig, 3, Vector3.new(0.024, 0.154, 0.154), CFrame.new(0, 0.038, 0), if h01(a, 23) < 0.5 then white else trim, true)
+	end
+end
+
 local HAIRDOS = { "buzz", "short", "curly", "buzz", "short" }
 local function makeActor(td: Today, a: number, parent: Instance): Actor
 	local t = teamOf(a)
@@ -212,6 +266,7 @@ local function makeActor(td: Today, a: number, parent: Instance): Actor
 		end
 		numberPlate(fig, tostring(pl.num), trim, true)
 		numberPlate(fig, tostring(pl.num), trim, false)
+		kit(fig, a, trim, look.hair)
 	end
 	return { fig = fig, k = K, yaw = 0, phase = h01(a, 7) * 6, x = 0, z = 0, hint = 1, shown = false }
 end
@@ -263,6 +318,7 @@ end
 
 -- How an actor stands for `act`, `tau` seconds into it, moving at `speed` (studs/s), its stride at
 -- `phase`; and how high off the floor (studs) it is.
+local CROUCH = { guard = true, def = true, slide = true, box = true, post = true, scoop = true, screen = true, tipset = true, ftset = true }
 local function poseOf(act: string, tau: number, speed: number, phase: number, k: number, clock: number): (any, number)
 	local legs = legsStill()
 	local arms = { arm(-0.1, 0.05), arm(0.1, 0.05) }
@@ -279,6 +335,7 @@ local function poseOf(act: string, tau: number, speed: number, phase: number, k:
 		lean = 0.04 + 0.14 * amp
 		hip = LEG + math.abs(math.cos(phase)) * 0.02 * amp
 	end
+	local stride = { { legs[1][1], legs[1][2] }, { legs[2][1], legs[2][2] } }
 	local J = Sim.ACTS[act]
 	if J and J.up > 0 and tau < J.dur then
 		local f = tau / J.dur
@@ -391,6 +448,14 @@ local function poseOf(act: string, tau: number, speed: number, phase: number, k:
 			arms = { arm(0.25, 0.35), arm(-0.25, 0.35) }
 		end
 	end
+	-- Crouched moves (a defender's stance, boxing out, a screen) on the move: the legs still stride,
+	-- bent, so nobody glides across the floor on frozen knees.
+	if amp > 0.08 and lift == 0 and CROUCH[act] then
+		local c = 1 - 0.6 * amp
+		for i = 1, 2 do
+			legs[i] = { stride[i][1] + legs[i][1] * c, stride[i][2] + legs[i][2] * c }
+		end
+	end
 	return { hip = hip, lean = lean, twist = twist, nod = nod, look = look, legs = legs, arms = arms }, lift
 end
 
@@ -428,6 +493,7 @@ local function warmup(td: Today, a: number, into: number): (number, number, stri
 	local _ = rim
 	return x, z, if math.abs(w) > 0.85 then "jog" else "idle", 0, 0
 end
+local CATCH = 4.6 -- (a warm-up pass's end: the next shooter's chest)
 local function warmBall(t: number, into: number): (number, number, number)
 	local rim = dirOf(1, t) * Sim.RIM_Z
 	local cyc = into / WARM_SHOT + (if t == 2 then 0.5 else 0)
@@ -440,7 +506,9 @@ local function warmBall(t: number, into: number): (number, number, number)
 	local rel = Sim.ACTS.shoot.dur * Sim.ACTS.shoot.rel
 	local hand = 7.4
 	if f < rel then
-		return x1, hand + f * 1.4, z1
+		-- Caught at the chest, up into the shot.
+		local top = hand + rel * 1.4
+		return x1, CATCH + (top - CATCH) * (f / rel), z1
 	elseif f < rel + 1.0 then
 		-- Up and through the hoop.
 		local q = (f - rel) / 1.0
@@ -451,7 +519,7 @@ local function warmBall(t: number, into: number): (number, number, number)
 	end
 	-- Passed out to the next shooter.
 	local q = math.clamp((f - rel - 1.3) / (WARM_SHOT - rel - 1.3), 0, 1)
-	return x2 * q, Sim.FLOOR_BALL + (5 - Sim.FLOOR_BALL) * q + 2 * q * (1 - q), rim + (z2 - rim) * q
+	return x2 * q, Sim.FLOOR_BALL + (CATCH - Sim.FLOOR_BALL) * q + 2 * q * (1 - q), rim + (z2 - rim) * q
 end
 
 -- ---- Each frame: everyone into place ----------------------------------------------------------------
@@ -460,6 +528,73 @@ local function angleTo(cur: number, want: number, maxStep: number): number
 	local d = (want - cur + math.pi) % (2 * math.pi) - math.pi
 	return cur + math.clamp(d, -maxStep, maxStep)
 end
+
+-- Two players' paths cross between the game's keyframes (each actor's track is straight lines
+-- between them): pushed apart each frame so nobody runs through anybody. The ball's holder and
+-- anyone sitting stay put; the others share the push.
+local GAP = 1.6
+local TIGHT = { guard = true, block = true, contest = true, rebound = true, tip = true }
+local function separate(spots: { [number]: { any } }, holder: number?)
+	for _ = 1, 2 do
+		for a = 1, 19 do
+			local p = spots[a]
+			if not p or p[3] == "gone" or p[3] == "sit" then
+				continue
+			end
+			for b = a + 1, 19 do
+				local q = spots[b]
+				if not q or q[3] == "gone" or q[3] == "sit" then
+					continue
+				end
+				local dx, dz = q[1] - p[1], q[2] - p[2]
+				local d = math.sqrt(dx * dx + dz * dz)
+				-- (Closer on the ball: a defender up against the dribbler, a box out, HoopsSim's.)
+				local gap = if TIGHT[p[3]] or TIGHT[q[3]] then 1.2 else GAP
+				if d < gap then
+					if d < 1e-3 then
+						dx, dz, d = (if a < b then 1 else -1), 0, 1
+					end
+					local push = gap - d
+					local wa = if a == holder then 0 elseif b == holder then 1 else 0.5
+					local nx, nz = dx / d, dz / d
+					p[1] -= nx * push * wa
+					p[2] -= nz * push * wa
+					q[1] += nx * push * (1 - wa)
+					q[2] += nz * push * (1 - wa)
+				end
+			end
+		end
+	end
+end
+
+-- A pose part way from `a` to `b` (w 0..1): when an actor changes what it's doing, its arms and
+-- legs swing over to the new pose rather than snapping.
+local function blendPose(a: any, b: any, w: number): any
+	local function n(k: string): number
+		return a[k] + (b[k] - a[k]) * w
+	end
+	local legs = {}
+	for i = 1, 2 do
+		legs[i] = { a.legs[i][1] + (b.legs[i][1] - a.legs[i][1]) * w, a.legs[i][2] + (b.legs[i][2] - a.legs[i][2]) * w }
+	end
+	return {
+		hip = n("hip"),
+		lean = n("lean"),
+		twist = n("twist"),
+		nod = n("nod"),
+		look = n("look"),
+		legs = legs,
+		arms = { a.arms[1]:Lerp(b.arms[1], w), a.arms[2]:Lerp(b.arms[2], w) },
+	}
+end
+local BLEND = 0.18 -- seconds to swing from one pose to the next
+local VMAX = 26 -- studs/s: the fastest anyone's drawn running (a sprint, 9 m/s)
+
+-- Where the ball was drawn last frame, and how far that's off where the game has it now.
+local ballLast: Vector3? = nil
+local ballShown: Vector3? = nil
+local ballOff = Vector3.zero
+local ballSrc = ""
 
 -- (The emulator steps its own clock: ArenaGame._clock.)
 local clockOf = os.clock
@@ -487,8 +622,12 @@ local function stepPlayers(td: Today, into: number, eye: Vector3?)
 			(actors[1] :: any).ballHint = bi
 		end
 	end
+	ArenaGame._ballState = { holder = holder, dribbling = dribbling, seg = bi }
 	local positions: { [number]: Vector3 } = {}
 	local hands: { [number]: { Vector3 } } = {}
+	-- Where everyone is this frame (the game's tracks, or the warm-ups), then nudged apart where
+	-- two paths cross between the tracks' keyframes, then posed.
+	local spots: { [number]: { any } } = {}
 	for a = 1, 19 do
 		local ac = actors[a]
 		if not ac then
@@ -523,6 +662,32 @@ local function stepPlayers(td: Today, into: number, eye: Vector3?)
 			tau = t - (tr.t[i] or t)
 			local _ = f
 		end
+		-- Nobody's drawn faster than a sprint: where the game's track runs ahead of that, they fall
+		-- a little behind and catch up (a jump in time still jumps).
+		local acx = ac :: any
+		local tx, tz = x, z
+		if ac.shown and act ~= "gone" and dt > 0 and acx.tx then
+			local jumped = math.sqrt((tx - acx.tx) ^ 2 + (tz - acx.tz) ^ 2) > 8
+			local dx, dz = x - ac.x, z - ac.z
+			local lag = math.sqrt(dx * dx + dz * dz)
+			-- (Well behind, a burst to catch up.)
+			local vmax = VMAX + math.clamp(lag - 4, 0, 6) * 1.5
+			if not jumped and lag > vmax * dt then
+				local f = vmax * dt / lag
+				x, z = ac.x + dx * f, ac.z + dz * f
+			end
+		end
+		acx.tx, acx.tz = tx, tz
+		spots[a] = { x, z, act, face, tau }
+	end
+	separate(spots, holder)
+	for a = 1, 19 do
+		local ac = actors[a]
+		local sp = spots[a]
+		if not ac or not sp then
+			continue
+		end
+		local x, z, act, face, tau = sp[1], sp[2], sp[3], sp[4], sp[5]
 		if act == "gone" then
 			if ac.shown then
 				TownLife.hideFigure(ac.fig, list, cfs)
@@ -533,11 +698,14 @@ local function stepPlayers(td: Today, into: number, eye: Vector3?)
 		-- How fast they're going, the stride's phase, which way they face.
 		local dx, dz = x - ac.x, z - ac.z
 		local moved = math.sqrt(dx * dx + dz * dz)
-		local speed = if ac.shown and dt > 0 then math.min(moved / math.max(dt, 1 / 60), 14) else 0
+
+		local speed = if ac.shown and dt > 0 then math.min(moved / math.max(dt, 1 / 60), 32) else 0
 		if moved > 8 then
 			speed = 0 -- (a jump in time: no sprint pose)
 		end
-		ac.phase += speed * dt * (math.pi / 2.4)
+		-- (Half a stride a step, the steps longer the faster they go, so the feet keep up with the
+		-- floor at a sprint as at a jog: no sliding.)
+		ac.phase += speed * dt * math.pi / (1.5 + speed * 0.16) * (ac.k / 7.68) ^ -0.5
 		local want = ac.yaw
 		if face == 0 then
 			if speed > 0.8 then
@@ -570,7 +738,61 @@ local function stepPlayers(td: Today, into: number, eye: Vector3?)
 		ac.yaw = if ac.shown then angleTo(ac.yaw, want, dt * 9) else want
 		ac.x, ac.z = x, z
 		local pose, lift = poseOf(act, tau, speed, ac.phase, a, clock)
-		local base = PLACE * CFrame.new(x, CT + lift, z) * CFrame.Angles(0, ac.yaw, 0)
+		local acx = ac :: any
+		local base
+		if act == "sit" then
+			-- On their bench chair (client/Arena: its seat SEAT_TOP high, its middle 0.6 behind
+			-- BENCH_X), facing the court: the hips on the cushion, the thighs sloping down just
+			-- enough that the shoes rest on the floor (taller players' legs are longer).
+			local K = ac.k
+			local hipY = BENCH_SEAT + 0.039 * K -- (the thigh's half thickness, TownLife)
+			local drop = hipY - 0.133 * K - FLOOR_Y -- the shoes' height with level thighs
+			local tilt = math.asin(math.clamp(drop / (0.115 * K), 0, 0.75))
+			pose.legs = { { -math.pi / 2 + tilt, math.pi / 2 - tilt }, { -math.pi / 2 + tilt, math.pi / 2 - tilt } }
+			ac.yaw = if ac.shown then angleTo(ac.yaw, math.pi / 2, dt * 9) else math.pi / 2
+			base = CFrame.new(Sim.BENCH_X - 0.75, hipY - SIT * K, z)
+		else
+			base = CFrame.new(x, floorAt(x, z) + lift, z)
+		end
+		-- Smoothly from what it was doing: a new act's pose blends in; a jump in where its body is
+		-- (onto a chair, a nudge) glides over rather than snapping.
+		if acx.lastAct ~= act then
+			acx.from = acx.shownPose
+			acx.bt = 0
+			acx.lastAct = act
+		end
+		if acx.from and ac.shown then
+			acx.bt += dt / BLEND
+			if acx.bt >= 1 then
+				acx.from = nil
+			else
+				local w = acx.bt * acx.bt * (3 - 2 * acx.bt)
+				pose = blendPose(acx.from, pose, w)
+			end
+		end
+		acx.shownPose = pose
+		local at = base.Position
+		if acx.lastAt and ac.shown then
+			-- (The target's own jump this frame, past what its running and jumping explain.)
+			local jump = (at - acx.lastAt).Magnitude
+			local step = speed * dt + 0.35 + math.abs(lift - (acx.lastLift or 0))
+			if jump > step and jump < 6 then
+				acx.off = acx.shownAt - at
+			end
+		else
+			acx.off = nil
+		end
+		if acx.off then
+			acx.off *= math.exp(-dt / 0.07)
+			if acx.off.Magnitude < 0.01 then
+				acx.off = nil
+			end
+		end
+		local shownAt = at + (acx.off or Vector3.zero)
+		acx.shownAt = shownAt
+		acx.lastAt = at
+		acx.lastLift = lift
+		base = PLACE * CFrame.new(shownAt) * CFrame.Angles(0, ac.yaw, 0)
 		local bones = TownLife.pose(ac.fig, base, pose, eye, list, cfs)
 		ac.shown = true
 		positions[a] = Vector3.new(x, lift, z)
@@ -608,12 +830,34 @@ local function stepPlayers(td: Today, into: number, eye: Vector3?)
 		elseif by > -50 then
 			cf = PLACE * CFrame.new(bx, CT + by, bz)
 		end
+		-- Caught, let go, or its holder's hands moving to a new pose: where the ball's drawn
+		-- glides from where it was (a flight's end is never quite where the hands are).
+		if cf ~= HIDDEN then
+			local at = cf.Position
+			local src = `{holder}:{dribbling}:{bi}`
+			if ballLast and ballShown then
+				local jump = (at - ballLast).Magnitude
+				if jump < 12 and (src ~= ballSrc or (holder ~= nil and not dribbling and jump > 0.6)) then
+					ballOff = ballShown - at
+				end
+			else
+				ballOff = Vector3.zero
+			end
+			ballOff *= math.exp(-dt / 0.06)
+			ballLast = at
+			ballSrc = src
+			ballShown = at + ballOff
+			cf = CFrame.new(ballShown)
+		else
+			ballLast, ballShown = nil, nil
+		end
 		table.insert(list, b)
 		table.insert(cfs, cf)
 	end
 	if #list > 0 then
 		workspace:BulkMoveTo(list, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 	end
+	ArenaGame._hands = hands
 end
 
 -- ---- What the screens show ---------------------------------------------------------------------
@@ -918,6 +1162,13 @@ end
 ArenaGame._show = show
 ArenaGame._boards = boards
 ArenaGame._paint = paint
+-- (For tools/emulate/arena.luau's FILM: who's where, each frame.)
+ArenaGame._actors = function(): { [number]: any }
+	return actors
+end
+ArenaGame._ball = function(): BasePart?
+	return ball
+end
 
 -- ---- The crowd and its sound --------------------------------------------------------------------
 

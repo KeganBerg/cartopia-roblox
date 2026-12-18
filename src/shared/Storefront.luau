@@ -48,22 +48,26 @@ export type Unit = { face: { number }, theta: number, front: { number }, w: numb
 --   chinatown pagoda fronts (red lacquer, green tiled eaves, gold-on-red signs); dim sum halls,
 --             herbal shops, tea houses, noodle bars, bakeries
 --   financial black granite and bronze, lit tickers on the canopies; banks, brokers, jewellers
-Storefront.DISTRICTS = { "old", "market", "downtown", "chinatown", "financial" }
+--   seaport   painted clapboard in harbour colours, rope and life rings, ship's lanterns;
+--             fishmongers, chowder and crab shacks, tea rooms, a harbour hotel
+Storefront.DISTRICTS = { "old", "market", "downtown", "chinatown", "financial", "seaport" }
 local TRADES: { [string]: { string } } = {
 	old = { "books", "tea", "bistro", "florist", "boutique", "bagels", "vinyl", "deli" },
 	market = { "deli", "bagels", "juice", "florist", "burgers", "tea", "ramen" },
 	downtown = { "bank", "hotel", "gallery", "sushi", "gym", "optics", "pharmacy", "shoes" },
 	chinatown = { "dimsum", "dimsum", "dimsum", "herbal", "herbal", "tea", "ramen", "bagels", "florist", "games" },
 	financial = { "broker", "broker", "broker", "jeweler", "jeweler", "bank", "bank", "hotel", "sushi", "bistro", "shoes" },
+	seaport = { "fish", "fish", "fish", "chowder", "chowder", "chowder", "tea", "bistro", "hotel", "books", "florist" },
 }
 -- How often a shop takes one of its part of town's trades (else any).
-local KEEN: { [string]: number } = { chinatown = 0.75, financial = 0.75 }
+local KEEN: { [string]: number } = { chinatown = 0.75, financial = 0.75, seaport = 0.75 }
 local LEANS: { [string]: { string } } = {
 	old = { "brick", "brick", "timber", "timber", "stone", "cafe", "boutique" },
 	market = { "market", "market", "market", "diner", "cafe", "timber", "brick" },
 	downtown = { "modern", "modern", "modern", "stone", "stone", "boutique", "cafe", "neon" },
 	chinatown = { "pagoda", "pagoda", "pagoda", "pagoda", "neon", "cafe", "timber" },
 	financial = { "granite", "granite", "granite", "stone", "stone", "modern" },
+	seaport = { "dock", "dock", "dock", "dock", "brick", "timber", "cafe" },
 }
 
 Storefront.UNIT = 46 -- about this wide
@@ -72,14 +76,14 @@ Storefront.HEIGHT = 15.6 -- the street floor's storey, floor to the tower's firs
 Storefront.MIN = 22 -- narrower runs are left solid
 local GLASS = "#9fc6dc"
 local DOOR, TOP = 7, 11.5
--- Corner display windows: backdrop, riser and goods colours and the card in the window, and the
--- backdrop's glow after dark. (The glow is a deeper shade of the backdrop: Neon in the backdrop's
--- own pale colour, a whole window of it, blew out to a flat white slab in the night bloom.)
+-- Corner display windows: the backdrop (a deep, muted shade, so the window reads as a lit room
+-- behind glass, never a flat coloured panel) and its glow after dark (a touch warmer, Neon only on
+-- the backdrop, behind the goods), the deck's carpet, the risers and plinths, goods and the card.
 local DISPLAYS = {
-	{ back = "#f3e3c3", glow = "#7a6448", riser = "#ffffff", goods = { "#e53950", "#2f6fe4", "#f6c445" }, card = "#e53950", cardTc = "#ffffff", word = "SALE" },
-	{ back = "#dfeef0", glow = "#566e73", riser = "#2b3035", goods = { "#f5f5f5", "#9fd3c7", "#385170" }, card = "#2b3035", cardTc = "#ffffff", word = "NEW IN" },
-	{ back = "#f7d9d9", glow = "#7a5858", riser = "#7a1f2b", goods = { "#f3e6c8", "#b450d6", "#ff8a3d" }, card = "#ffffff", cardTc = "#7a1f2b", word = "OPEN" },
-	{ back = "#e8e2f5", glow = "#625b7c", riser = "#d9cfa8", goods = { "#16a085", "#e0673a", "#2f6fe4" }, card = "#163a63", cardTc = "#ffffff", word = "THIS WEEK" },
+	{ back = "#3b2f28", glow = "#5a4434", deck = "#6d5a4a", riser = "#f4efe6", goods = { "#e53950", "#2f6fe4", "#f6c445", "#f5f5f5" }, card = "#e53950", cardTc = "#ffffff", word = "SALE" },
+	{ back = "#26363b", glow = "#3a5157", deck = "#9aa5a8", riser = "#2b3035", goods = { "#f5f5f5", "#9fd3c7", "#385170", "#e0673a" }, card = "#2b3035", cardTc = "#ffffff", word = "NEW IN" },
+	{ back = "#3e2228", glow = "#5c343c", deck = "#c9b9a6", riser = "#7a1f2b", goods = { "#f3e6c8", "#b450d6", "#ff8a3d", "#2f6fe4" }, card = "#ffffff", cardTc = "#7a1f2b", word = "OPEN" },
+	{ back = "#232a3c", glow = "#363f58", deck = "#b9ae94", riser = "#d9cfa8", goods = { "#16a085", "#e0673a", "#2f6fe4", "#f6c445" }, card = "#163a63", cardTc = "#ffffff", word = "THIS WEEK" },
 }
 
 local function onStreet(l: Lot, fu: number, fv: number): boolean
@@ -183,6 +187,165 @@ function Storefront.number(lots: { Lot }, down: boolean?)
 	end
 end
 
+-- The corner window's depth: from the glass back to its backdrop.
+local DISPLAY_DEEP = 4.6
+
+-- One corner window where two shop runs meet (Storefront.floor): c is the corner ({ -1 / 1,
+-- -1 / 1 }). Each street face is an arm of the window, DISPLAY_DEEP deep behind its glass; the
+-- solid corner block fills the rest of the corner. Structure (backdrops, ceiling, end walls,
+-- glass) is "near"; what's on show is "fine".
+function Storefront.corner(out: { Piece }, l: Lot, c: { number }, floor: number, wall: string)
+	local w, d = l.w, l.d
+	local H = Storefront.HEIGHT
+	local D = Storefront.DEPTH
+	local DEEP = DISPLAY_DEEP
+	local mid = floor + H / 2
+	local deck = floor + 0.8 -- the display's raised floor (as high as the sill)
+	local cu, cv = c[1] * (w / 2 - D / 2), c[2] * (d / 2 - D / 2)
+	-- The solid block in the corner, behind both arms.
+	local bs = D - DEEP - 0.2
+	table.insert(out, { n = "Corner", s = "Block", u = c[1] * (w / 2 - D + bs / 2), y = mid, v = c[2] * (d / 2 - D + bs / 2), w = bs, h = H, d = bs, c = wall, lod = "near", solid = true })
+	-- The window's ceiling over both arms, a little under the top of the glass.
+	table.insert(out, { n = "DisplayCeiling", s = "Block", u = c[1] * (w / 2 - D / 2 - 0.15), y = floor + TOP - 0.1, v = c[2] * (d / 2 - D / 2 - 0.15), w = D - 0.3, h = 0.4, d = D - 0.3, c = "#2a2724", lod = "near" })
+	local pane = D - 3
+	-- (The face on the u side, then the one on the v side.)
+	for fi, side in { { c[1], 0 }, { 0, c[2] } } do
+		local alongU = side[2] ~= 0
+		local fu = if alongU then cu - c[1] * 0.9 else c[1] * (w / 2 - 0.15)
+		local fv = if alongU then c[2] * (d / 2 - 0.15) else cv - c[2] * 0.9
+		-- (Along the pane, x grows towards the corner.)
+		local cs = if alongU then c[1] else c[2]
+		local sd = l.seed * 17 + (if alongU then 1 else 2) + (c[1] + 2) * 3 + (c[2] + 2) * 7
+		local look = DISPLAYS[1 + math.floor(hash(sd, 1) * #DISPLAYS) % #DISPLAYS]
+		-- A block at x along the pane, n back from the glass, standing on y0: along x by up by deep.
+		local function put(name: string, x: number, n: number, y0: number, along: number, up: number, deep: number, col: string, mat: string?, lod: string?, shape: string?): Piece
+			local u, v
+			if alongU then
+				u, v = fu + cs * x, fv - side[2] * n
+			else
+				u, v = fu - side[1] * n, fv + cs * x
+			end
+			local p = { n = name, s = shape or "Block", u = u, y = y0 + up / 2, v = v, w = if alongU then along else deep, h = up, d = if alongU then deep else along, c = col, m = mat or "SmoothPlastic", lod = lod or "fine" }
+			table.insert(out, p)
+			return p
+		end
+		-- An upright cylinder (its axis up), dia across, standing on y0.
+		local function post(name: string, x: number, n: number, y0: number, height: number, dia: number, col: string, mat: string?): Piece
+			local p = put(name, x, n, y0, dia, height, dia, col, mat, "fine", "Cylinder")
+			p.w, p.h, p.d, p.rz = height, dia, dia, math.pi / 2
+			return p
+		end
+		local function ball(name: string, x: number, n: number, y: number, size: number, col: string, mat: string?): Piece
+			return put(name, x, n, y - size / 2, size, size, size, col, mat, "fine", "Ball")
+		end
+		-- The arm's backdrop, end wall, glass, fascia and sill.
+		local back0, back1 = -pane / 2 - 0.5, (D / 2 + 0.9) - DEEP - 0.15 -- (x from the far end to the other arm's backdrop)
+		put("Display", (back0 + back1) / 2, DEEP + 0.1, floor, back1 - back0, TOP, 0.2, look.back, "SmoothPlastic", "near").lamp = look.glow
+		put("DisplayEnd", -pane / 2 - 0.4, DEEP / 2 + 0.05, floor, 0.4, TOP, DEEP + 0.3, wall, nil, "fine").solid = true
+		put("DisplayDeck", (back0 + D / 2 + 0.9) / 2, (DEEP + 0.15) / 2 + 0.1, floor, D / 2 + 0.9 - back0, 0.8, DEEP - 0.1, look.deck, "Fabric")
+		-- What's on show, bay by bay along the arm (clear of the corner, which has its own piece).
+		local x0, x1 = -pane / 2 + 0.6, back1 - 0.6
+		local bays = 3
+		local bw = (x1 - x0) / bays
+		local start = math.floor(hash(sd, 30) * 3)
+		for b = 0, bays - 1 do
+			local x = x0 + (b + 0.5) * bw
+			local kind = (start + b) % 3
+			local k = sd * 7 + b * 31
+			local function good(j: number): string
+				return look.goods[1 + math.floor(hash(k, 40 + j) * #look.goods) % #look.goods]
+			end
+			if kind == 0 then
+				-- Two mannequins on round plinths, dressed in the window's colours.
+				for m = -1, 1, 2 do
+					local mx, mn = x + m * 1.7, DEEP * 0.5 + m * 0.4
+					post("MannequinPlinth", mx, mn, deck, 0.3, 1.5, look.riser)
+					post("MannequinStand", mx, mn, deck + 0.3, 0.8, 0.16, "#b8b8b8", "Metal")
+					put("MannequinLegs", mx, mn, deck + 1.1, 1.0, 2.3, 0.55, if m < 0 then "#2b2f36" else good(m), "Fabric")
+					put("MannequinBody", mx, mn, deck + 3.4, 1.5, 2.0, 0.75, good(m + 3), "Fabric")
+					for e = -1, 1, 2 do
+						put("MannequinArm", mx + e * 0.95, mn, deck + 3.55, 0.35, 1.8, 0.4, good(m + 3), "Fabric")
+					end
+					post("MannequinNeck", mx, mn, deck + 5.4, 0.3, 0.34, "#efe9df")
+					ball("MannequinHead", mx, mn, deck + 6.15, 0.9, "#efe9df")
+				end
+			elseif kind == 1 then
+				-- Stepped risers with goods on each, a price tag at the front of each.
+				for r = -1, 1 do
+					local rh = 0.9 + (1 - math.abs(r)) * 0.9 + (r + 1) * 0.35
+					local rx, rn = x + r * 2.3, DEEP * 0.55
+					put("DisplayRiser", rx, rn, deck, 2.1, rh, 1.7, look.riser)
+					for g = -1, 1, 2 do
+						local gh = 0.7 + 0.9 * hash(k, 10 + r * 3 + g)
+						if hash(k, 50 + r * 3 + g) < 0.5 then
+							put("DisplayGood", rx + g * 0.5, rn, deck + rh, 0.8, gh, 0.7, good(r * 3 + g))
+						else
+							post("DisplayGood", rx + g * 0.5, rn, deck + rh, gh + 0.3, 0.6, good(r * 3 + g), "Glass")
+						end
+					end
+					put("PriceTag", rx, rn - 0.88, deck + rh - 0.45, 0.7, 0.35, 0.05, "#fafafa")
+				end
+			else
+				-- Shelves on the backdrop, each laid with goods; a basket of rolled goods below.
+				for s = 0, 2 do
+					local sy = deck + 1.9 + s * 2.1
+					put("DisplayShelf", x, DEEP - 0.55, sy, bw - 1.2, 0.2, 1.1, look.riser, "Wood")
+					local n = 4
+					for i = 0, n - 1 do
+						local gx = x - (bw - 2) / 2 + (i + 0.5) * (bw - 2) / n
+						local gh = 0.7 + 0.7 * hash(k, 60 + s * 5 + i)
+						if (i + s) % 2 == 0 then
+							put("DisplayGood", gx, DEEP - 0.55, sy + 0.2, 0.9, gh, 0.7, good(s * 5 + i))
+						else
+							post("DisplayGood", gx, DEEP - 0.55, sy + 0.2, gh + 0.2, 0.5, good(s * 5 + i), "Glass")
+						end
+					end
+				end
+				post("DisplayBasket", x, DEEP * 0.45, deck, 1.1, 1.8, "#8d6e63", "WoodPlanks")
+				for i = -1, 1 do
+					post("DisplayRoll", x + i * 0.45, DEEP * 0.45, deck + 1.1, 1.0, 0.4, good(20 + i), "Fabric")
+				end
+			end
+			-- A spotlight over the bay, turned down onto it.
+			post("DisplaySpot", x, 1.6, floor + TOP - 0.9, 0.6, 0.7, "#1c1c1c", "Metal")
+			ball("DisplayLamp", x, 1.6, floor + TOP - 1.05, 0.45, "#fff1cf", "Neon")
+		end
+		-- The card in the window, the glass (with a slim mullion between bays), fascia and sill.
+		-- (The end wall and sill are close-up trims: from further off the glass hides both, and the
+		-- city's part budget has no room for them.)
+		local cx = x0 + bw * 1.5
+		local card = put("DisplayCard", cx, 0.25, floor + TOP - 3.05, 2.6, 1.3, 0.06, look.card)
+		card.w, card.d = 2.6, 0.06
+		card.ry = if alongU then (if side[2] > 0 then math.pi else 0) else (if side[1] > 0 then -math.pi / 2 else math.pi / 2)
+		card.text, card.font, card.tc, card.ts, card.pad = look.word, "Oswald", look.cardTc, "none", 0.12
+		for b = 1, bays - 1 do
+			put("Mullion", x0 + b * bw, 0.15, floor + 0.8, 0.35, TOP - 0.8, 0.45, wall, nil, "fine")
+		end
+		table.insert(out, { n = "Glass", s = "Block", u = fu, y = floor + TOP / 2, v = fv, w = if alongU then pane else 0.3, h = TOP, d = if alongU then 0.3 else pane, c = GLASS, m = "Glass", t = 0.55, lod = "near", solid = true })
+		table.insert(out, { n = "Fascia", s = "Block", u = fu, y = floor + TOP + (H - TOP) / 2, v = fv, w = if alongU then D else 0.8, h = H - TOP, d = if alongU then 0.8 else D, c = wall, lod = "near", solid = true })
+		table.insert(out, { n = "Sill", s = "Block", u = fu, y = floor + 0.4, v = fv, w = if alongU then pane else 0.9, h = 0.8, d = if alongU then 0.9 else pane, c = wall, lod = "fine", solid = true })
+		-- In the corner where the arms meet (once): the window's centrepiece, a toy car turning on a
+		-- two-tier plinth under its own spotlight.
+		if fi == 2 then
+			local hx, hn = D / 2 + 0.8 - DEEP / 2, DEEP / 2 + 0.05
+			post("HeroPlinth", hx, hn, deck, 0.6, 3.2, look.riser)
+			post("HeroPlinth", hx, hn, deck + 0.6, 0.5, 2.4, look.card)
+			local car = look.goods[1]
+			put("HeroCar", hx, hn, deck + 1.45, 2.0, 0.55, 1.0, car)
+			put("HeroCabin", hx - 0.1, hn, deck + 2.0, 1.1, 0.45, 0.9, "#cfe3ee", "Glass")
+			for e = -1, 1, 2 do
+				for f = -1, 1, 2 do
+					local wh = put("HeroWheel", hx + e * 0.65, hn + f * 0.45, deck + 1.1, 0.5, 0.5, 0.2, "#1b1b1b", nil, "fine", "Cylinder")
+					wh.w, wh.h, wh.d, wh.ry = 0.2, 0.5, 0.5, if alongU then math.pi / 2 else 0
+				end
+			end
+			post("DisplaySpot", hx, hn, floor + TOP - 0.9, 0.6, 0.7, "#1c1c1c", "Metal")
+			ball("DisplayLamp", hx, hn, floor + TOP - 1.05, 0.45, "#fff1cf", "Neon")
+		end
+	end
+	table.insert(out, { n = "Pillar", s = "Block", u = c[1] * (w / 2 - 0.8), y = mid, v = c[2] * (d / 2 - 0.8), w = 1.6, h = H, d = 1.6, c = wall, lod = "near", solid = true })
+end
+
 -- The street floor's pieces, added to out:
 --   mid:  one solid block (drawn from far off)
 --   near: the solid core behind the shops and corners, and each shop's front: glass either side
@@ -201,51 +364,10 @@ function Storefront.floor(out: { Piece }, l: Lot, floor: number, wall: string, b
 	if u1 - u0 > 1 and v1 - v0 > 1 then
 		table.insert(out, { n = "Core", s = "Block", u = (u0 + u1) / 2, y = mid, v = (v0 + v1) / 2, w = u1 - u0, h = H, d = v1 - v0, c = wall, lod = "near", solid = true })
 	end
-	-- Where two shop runs meet, a corner block dressed as a lit display window on both streets:
-	-- glass over a warm-lit display, a pillar at the corner, the fascia carried round it.
+	-- Where two shop runs meet, a corner shop window wrapped round both streets (Storefront.corner).
 	for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
 		if onStreet(l, c[1], 0) and onStreet(l, 0, c[2]) then
-			local cu, cv = c[1] * (w / 2 - D / 2), c[2] * (d / 2 - D / 2)
-			table.insert(out, { n = "Corner", s = "Block", u = cu - c[1] * 0.6, y = mid, v = cv - c[2] * 0.6, w = D - 1.2, h = H, d = D - 1.2, c = wall, lod = "near", solid = true })
-			local pane = D - 3
-			-- (The face on the u side, then the one on the v side.)
-			for _, side in { { c[1], 0 }, { 0, c[2] } } do
-				local alongU = side[2] ~= 0
-				local fu = if alongU then cu - c[1] * 0.9 else c[1] * (w / 2 - 0.15)
-				local fv = if alongU then c[2] * (d / 2 - 0.15) else cv - c[2] * 0.9
-				local iu = if alongU then fu else fu - side[1] * 0.5
-				local iv = if alongU then fv - side[2] * 0.5 else fv
-				-- The display behind the glass: a warm backdrop (lit at night), two risers of
-				-- goods and a card in the window.
-				local sd = l.seed * 17 + (if alongU then 1 else 2) + (c[1] + 2) * 3 + (c[2] + 2) * 7
-				local look = DISPLAYS[1 + math.floor(hash(sd, 1) * #DISPLAYS) % #DISPLAYS]
-				local function behind(a: number, n: number): (number, number)
-					-- (a along the pane, n back from the glass)
-					if alongU then
-						return fu + a, fv - side[2] * n
-					end
-					return fu - side[1] * n, fv + a
-				end
-				local bu, bv = behind(0, 0.95)
-				table.insert(out, { n = "Display", s = "Block", u = bu, y = floor + TOP / 2, v = bv, w = if alongU then pane else 0.1, h = TOP - 0.6, d = if alongU then 0.1 else pane, c = look.back, m = "SmoothPlastic", lamp = look.glow, lod = "near" })
-				for r, a in { -pane * 0.24, pane * 0.24 } do
-					local rh = if r == 1 then 1.3 else 2.1
-					local ru, rv = behind(a, 0.55)
-					table.insert(out, { n = "DisplayRiser", s = "Block", u = ru, y = floor + 0.8 + rh / 2, v = rv, w = if alongU then 3.2 else 0.7, h = rh, d = if alongU then 0.7 else 3.2, c = look.riser, m = "SmoothPlastic", lod = "fine" })
-					for g = -1, 1, 2 do
-						local gh = 0.8 + 0.9 * hash(sd, 10 + r * 3 + g)
-						local gu, gv = behind(a + g * 0.75, 0.55)
-						local col = look.goods[1 + math.floor(hash(sd, 20 + r * 3 + g) * #look.goods) % #look.goods]
-						table.insert(out, { n = "DisplayGood", s = "Block", u = gu, y = floor + 0.8 + rh + gh / 2, v = gv, w = if alongU then 1.1 else 0.5, h = gh, d = if alongU then 0.5 else 1.1, c = col, m = "SmoothPlastic", lod = "fine" })
-					end
-				end
-				local cu2, cv2 = behind(pane * 0.3, 0.25)
-				table.insert(out, { n = "DisplayCard", s = "Block", u = cu2, y = floor + TOP - 2.4, v = cv2, w = 2.6, h = 1.3, d = 0.06, ry = if alongU then (if side[2] > 0 then math.pi else 0) else (if side[1] > 0 then -math.pi / 2 else math.pi / 2), c = look.card, m = "SmoothPlastic", text = look.word, font = "Oswald", tc = look.cardTc, ts = "none", pad = 0.12, lod = "fine" })
-				table.insert(out, { n = "Glass", s = "Block", u = fu, y = floor + TOP / 2, v = fv, w = if alongU then pane else 0.3, h = TOP, d = if alongU then 0.3 else pane, c = GLASS, m = "Glass", t = 0.55, lod = "near", solid = true })
-				table.insert(out, { n = "Fascia", s = "Block", u = fu, y = floor + TOP + (H - TOP) / 2, v = fv, w = if alongU then D else 0.8, h = H - TOP, d = if alongU then 0.8 else D, c = wall, lod = "near", solid = true })
-				table.insert(out, { n = "Sill", s = "Block", u = fu, y = floor + 0.4, v = fv, w = if alongU then pane else 0.9, h = 0.8, d = if alongU then 0.9 else pane, c = wall, lod = "near", solid = true })
-			end
-			table.insert(out, { n = "Pillar", s = "Block", u = c[1] * (w / 2 - 0.8), y = mid, v = c[2] * (d / 2 - 0.8), w = 1.6, h = H, d = 1.6, c = wall, lod = "near", solid = true })
+			Storefront.corner(out, l, c, floor, wall)
 		end
 	end
 	-- A run too short for shops is solid wall too (Storefront.units skips it).
@@ -286,7 +408,9 @@ end
 --             ends, gold letters on a red board, a tall sign down the front, lanterns by the door
 --   granite   polished black granite piers with bronze fins, tall clear glass in bronze, gilded
 --             letters on black glass, a bronze canopy carrying a lit stock ticker
-Storefront.STYLES = { "brick", "timber", "modern", "market", "diner", "stone", "cafe", "boutique", "neon", "pagoda", "granite" }
+--   dock      painted clapboard in harbour colours with white trim, a rope along the fascia, a
+--             striped awning, a ship's lantern by the door, a life ring, crates and a barrel out front
+Storefront.STYLES = { "brick", "timber", "modern", "market", "diner", "stone", "cafe", "boutique", "neon", "pagoda", "granite", "dock" }
 local LIKES: { [string]: { string } } = {
 	deli = { "market", "brick" },
 	ramen = { "cafe", "timber" },
@@ -312,6 +436,8 @@ local LIKES: { [string]: { string } } = {
 	dimsum = { "pagoda" },
 	broker = { "granite", "modern" },
 	jeweler = { "granite", "stone" },
+	fish = { "dock", "market" },
+	chowder = { "dock", "diner" },
 	herbal = { "pagoda", "timber" },
 }
 function Storefront.style(kind: string, seed: number, district: string?): string
@@ -350,6 +476,9 @@ local CREAM = "#e8e0d2"
 -- Chinatown's pagoda fronts: lacquer reds, gold, glazed tiles ({ eave, ridge and edge }).
 local LACQUER = { "#a8231d", "#8e1b17", "#9e2a22", "#b52a20" }
 local GOLD = "#d4a53a"
+-- The Seaport's clapboard: harbour colours, white trim, rope.
+local HARBOUR = { "#2f5d7c", "#b3261e", "#e0b23c", "#3f7f6e", "#1d3346", "#6fa3b8", "#e07b24" }
+local TRIM, ROPE = "#f4f1ea", "#c8a870"
 -- The Financial District's granite fronts: bronze, and the market's prices on their tickers.
 local BRONZE = "#9c7a42"
 local function quote(sym: string, ch: number): string
@@ -391,6 +520,8 @@ local NAMES: { [string]: { string } } = {
 	herbal = { "Chen Herbal Shop", "Jade Root Herbs", "Golden Lotus Herbs", "Wong Apothecary", "Five Treasures Herbs", "Old Pine Herbs" },
 	broker = { "Meridian Capital", "Bullseye Brokers", "Summit Securities", "Golden Ledger", "Ironclad Investments", "Bluechip & Co" },
 	jeweler = { "Diamond Dome", "Carat Club", "Gilded Gem", "Sparkle & Stone", "The Ring Vault", "Goldleaf Jewels" },
+	fish = { "Pier Fish Co", "Gull Point Seafood", "Tidewater Fish", "Saltwind Fishmongers", "Blue Harbor Fish", "Net and Hook" },
+	chowder = { "Pier Chowder House", "Crabby Jack's", "Lobster Pot", "The Galley", "Clam Cove", "Anchor Fry House" },
 	lobby = { "One Meridian Plaza", "Harbor Tower", "Skyline Center", "Lexington Tower", "Atlas Building", "Crown Plaza Tower" },
 }
 -- With nth (Storefront.number) the shop's own name, never another's (shared/ShopNames).
@@ -420,7 +551,7 @@ local SHORT: { [string]: string } = {
 	deli = "DELI", ramen = "RAMEN", boutique = "SHOP", gallery = "ART", bagels = "BAKERY", sushi = "SUSHI",
 	juice = "JUICE", vinyl = "RECORDS", shoes = "SHOES", optics = "EYES", bistro = "CAFE", games = "GAMES",
 	florist = "FLOWERS", tea = "TEA", burgers = "EAT", books = "BOOKS", hotel = "HOTEL", bank = "BANK",
-	pharmacy = "PHARMACY", gym = "GYM", lobby = "LOBBY", dimsum = "DIM SUM", herbal = "HERBS", broker = "STOCKS", jeweler = "JEWELS",
+	pharmacy = "PHARMACY", gym = "GYM", lobby = "LOBBY", dimsum = "DIM SUM", herbal = "HERBS", broker = "STOCKS", jeweler = "JEWELS", fish = "FISH", chowder = "CHOWDER",
 }
 function Storefront.sign(kind: string, seed: number, style: string, nth: number?): Sign
 	local name = Storefront.name(kind, seed, nth)
@@ -454,6 +585,10 @@ function Storefront.sign(kind: string, seed: number, style: string, nth: number?
 	elseif style == "granite" then
 		-- Gilded letters on black glass, lit; the canopy's ticker runs the market's prices.
 		return { name = string.upper(name), font = if r < 0.5 then "Bodoni" else "GothamBlack", plate = "#0e0f12", plateM = "Glass", tc = "#ecc96a", ts = "#2a1d05", glow = true, pad = 0.14, ticker = true }
+	elseif style == "dock" then
+		-- Big friendly painted letters on a white plank board, the trade's word on a board hung out.
+		local paint = pick(HARBOUR, seed, 1)
+		return { name = string.upper(name), font = if r < 0.5 then "LuckiestGuy" else "DenkOne", plate = TRIM, plateM = "WoodPlanks", tc = if paint == "#e0b23c" or paint == "#6fa3b8" then "#1d3346" else paint, ts = "none", pad = 0.12, blade = short, bladeC = "#1d3346", bladeTc = TRIM, bladeFont = "LuckiestGuy" }
 	elseif style == "pagoda" then
 		-- Gold letters on a red lacquer board (or red on gold), lit after dark, and the trade's word
 		-- down a tall red sign hung out over the sidewalk.
@@ -533,6 +668,10 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 		wall, wallM = pick(PASTEL, seed, 1), "Plaster"
 		frame, frameM = "#c9a24a", "Metal"
 		riser, pierW, pierOut, pierM, bars, transom = 1.2, 1.8, 0.8, "Plaster", 4.5, true
+	elseif style == "dock" then
+		wall, wallM = pick(HARBOUR, seed, 1), "WoodPlanks"
+		frame, frameM = TRIM, "WoodPlanks"
+		riser, pierW, pierOut, pierM, bars, transom = 2.6, 1.8, 0.9, "WoodPlanks", 4.5, true
 	elseif style == "granite" then
 		wall, wallM = pick({ "#1c1d21", "#24262b", "#2b2622" }, seed, 1), "SmoothPlastic"
 		frame, frameM = BRONZE, "Metal"
@@ -644,6 +783,10 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 	elseif style == "diner" then
 		box("Chrome", 0, TOP, -fasciaOut - 0.1, inner, 0.3, 0.3, "#dfe6ea", "Metal", { lod = "fine" })
 		box("Chrome", 0, H - 0.3, -fasciaOut - 0.1, inner, 0.3, 0.3, "#dfe6ea", "Metal", { lod = "fine" })
+	elseif style == "dock" then
+		-- A white cornice over the fascia, a rope along its foot.
+		box("Cornice", 0, H - 0.8, -fasciaOut - 0.2, W + 0.4, 0.8, 1.2, TRIM, "WoodPlanks")
+		put({ n = "Rope", s = "Cylinder", y = floor + TOP + 0.2, w = inner, h = 0.45, d = 0.45, c = ROPE, m = "Fabric", lod = "fine" }, 0, -fasciaOut - 0.15)
 	elseif style == "granite" then
 		-- Bronze fins up the piers, a bronze band along the fascia's head.
 		for _, sd in { -1, 1 } do
@@ -753,6 +896,31 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 			for _, c2 in { -1, 1 } do
 				box("Chair", a + c2 * 2, 0, -2.4, 1.1, 1.6, 1.1, "#263238", "Metal", { lod = "fine" })
 				box("ChairBack", a + c2 * 2.5, 1.6, -2.4, 0.15, 1.4, 1.1, "#263238", "Metal", { lod = "fine" })
+			end
+		end
+	elseif style == "dock" then
+		-- A striped awning in the front's colour; a ship's lantern on a bracket by the door; a life
+		-- ring on the pier; a barrel and a crate (or a lobster pot) out front.
+		local paint = pick(HARBOUR, seed, 1)
+		slope("Awning", inner - 0.6, 4.6, if paint == "#1d3346" then "#2f5d7c" else "#1d3346", nil, 0.9)
+		local sd = if hash(seed, 44) < 0.5 then -1 else 1
+		local la = sd * (DOOR / 2 + 1.3)
+		box("LanternArm", la, 8.6, -0.7, 0.2, 0.2, 1.2, "#1b1b1b", "Metal", { lod = "fine" })
+		box("LanternCap", la, 8.25, -1.25, 0.9, 0.35, 0.9, "#1b1b1b", "Metal", { lod = "fine" })
+		put({ n = "ShopLantern", s = "Block", y = floor + 7.55, w = 0.75, h = 1.05, d = 0.75, c = "#ffe9b0", m = "Glass", lamp = "#ffcf7a", lod = "fine" }, la, -1.25)
+		box("LanternCap", la, 6.85, -1.25, 0.9, 0.18, 0.9, "#c9a24a", "Metal", { lod = "fine" })
+		local ra = -sd * (W / 2 - pierW / 2)
+		for k = 0, 7 do
+			local ang = k / 8 * math.pi * 2
+			put({ n = "LifeRing", s = "Block", y = floor + 6.5 + math.sin(ang) * 0.9, w = 0.5, h = 0.75, d = 0.25, rz = ang, c = if k % 2 == 0 then "#e53935" else "#f4f4f2", m = "SmoothPlastic", lod = "fine" }, ra + math.cos(ang) * 0.9, -pierOut - 0.15)
+		end
+		if pane > 4 then
+			local ca = sd * (W / 2 - pierW - 2.2)
+			put({ n = "Barrel", s = "Cylinder", y = floor + 1.4, w = 2.8, h = 2, d = 2, rz = math.pi / 2, c = "#7a5a3a", m = "WoodPlanks", lod = "fine" }, ca, -1.6)
+			if hash(seed, 45) < 0.5 then
+				box("Crate", ca - sd * 2.4, 0, -1.6, 2, 1.6, 2, "#b08a5a", "WoodPlanks", { lod = "fine" })
+			else
+				box("LobsterPot", ca - sd * 2.4, 0, -1.6, 2.2, 1.4, 2.8, "#35543c", "Fabric", { lod = "fine" })
 			end
 		end
 	elseif style == "granite" then

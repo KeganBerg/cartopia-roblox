@@ -1495,7 +1495,8 @@ _G.topShots = function(hudArg, playerArg, W, H)
 		local A = emu.require(RS.Shared.Arena)
 		local L = emu.require(RS.Shared.HoopsLeague)
 		local td = emu.require(client.ArenaGame)._load(40)
-		local ax, az = A.toWorld(20, 0)
+		-- On the plaza: the card is for outside the arena (inside, the boards show the score).
+		local ax, az = A.toWorld(A.HX + A.OUTER + 10, 0)
 		local eye = roblox.Vector3.new(ax, A.FLOOR + 8, az)
 		AC.update(td, L.TIP + 420, eye)
 		dump("arena")
@@ -2427,6 +2428,38 @@ do
 		if process.env.TOWNS_FAKE then
 			_G.fakeTopTowns(emu, client, process.env.TOWNS_FAKE)
 		end
+		-- HEAD_TITLES=1: the player wears an aura name, Sewer King and Boss Slayer (for Menu >
+		-- Settings > Head title); HEAD_TITLE=<pick> sets their pick too.
+		if process.env.HEAD_TITLES then
+			local char = player.Character
+			if not char then
+				char = roblox.Instance.new("Model")
+				char.Name = player.Name
+				player.Character = char
+				char.Parent = game.Workspace
+			end
+			local head = char:FindFirstChild("Head") or roblox.Instance.new("Part")
+			head.Name = "Head"
+			head.Parent = char
+			for _, t in { { "AuraName", "✨ Frost Bloom", "#7fd3ff", "#000000", 0.3 }, { "SideQuestTitle", "🔍 Sewer King", "#9be7ff", "#0b3954", 0 }, { "BossTitle", "Boss Slayer", "#ff5252", "#3b0000", 0 } } do
+				local g = roblox.Instance.new("BillboardGui")
+				g.Name = t[1]
+				local l = roblox.Instance.new("TextLabel")
+				l.BackgroundTransparency = 1
+				l.Size = roblox.UDim2.fromScale(1, 1)
+				l.Font = roblox.Enum.Font.LuckiestGuy
+				l.TextScaled = true
+				l.Text = t[2]
+				l.TextColor3 = roblox.Color3.fromHex(t[3])
+				l.TextStrokeColor3 = roblox.Color3.fromHex(t[4])
+				l.TextStrokeTransparency = t[5]
+				l.Parent = g
+				g.Parent = head
+			end
+			if process.env.HEAD_TITLE then
+				emu.require(client.Prefs).set({ title = process.env.HEAD_TITLE })
+			end
+		end
 		for _, p in list do
 			hud.ctx.close()
 			-- (name:arg opens a menu on a page, e.g. race:hub; name@Tab then taps the tab, button
@@ -2480,7 +2513,7 @@ do
 			end
 			-- DUPES=1: a garage with copies of the same cars in other paints, parts and mods, to see
 			-- them stacked (MENU_LIST="cars@x3" opens the three-copy stack).
-			if name == "cars" and process.env.DUPES and not _G.dupesIn then
+			if (name == "cars" or name == "mycars") and process.env.DUPES and not _G.dupesIn then
 				_G.dupesIn = true
 				towns:_with(1, function()
 					local st = store.useGame.getState()
@@ -2504,6 +2537,17 @@ do
 			end
 			if name == "flat" and arg == "" then
 				arg = stuckCar("flat")
+			end
+			-- MYCARS_STATE=1: the car picker with the second car driven and the fourth left parked.
+			if name == "mycars" and process.env.MYCARS_STATE then
+				local cars = store.useGame.getState().cars
+				local GetInC = emu.require(client.GetIn)
+				GetInC.riding = function()
+					return cars[2] and cars[2].uid
+				end
+				GetInC.parked = function()
+					return cars[4] and cars[4].uid
+				end
 			end
 			do
 				-- (TAPS=1: how long each menu takes to build and how many pieces it makes.)
@@ -2535,6 +2579,18 @@ do
 					print(`no "{tap}" to tap in {name}`)
 				end
 			end
+			-- (The car picker fits its tiles to its laid-out width, which the emulator never sets.)
+			if name == "mycars" then
+				local list = emu.require(client.Panels.MyCars).list
+				local root = hud.gui:FindFirstChild("Root")
+				local k = root and root:FindFirstChildOfClass("UIScale")
+				if list and k then
+					local units = if pw then math.floor(pw / k.Scale + 0.5) else 1280
+					local width = math.min(720, units - 200) - 28
+					list.AbsoluteSize = roblox.Vector2.new(width * k.Scale, 400)
+					emu.require(client.Panels.MyCars).relayout()
+				end
+			end
 			p = string.gsub(string.gsub(p, ":", "-"), "@", "-")
 			-- The Daily Spin takes its own screen and the tyre shop (not the HUD).
 			if name == "daily" then
@@ -2555,11 +2611,19 @@ do
 						back.BackgroundColor3 = roblox.Color3.fromHex("#ab47bc")
 						back.Parent = art
 						local i = 0
-						for _, d in shopWorld:GetDescendants() do
+						-- (The Part and Paint slices' guis sit in PlayerGui, on their cards by Adornee.)
+						local guis = shopWorld:GetDescendants()
+						for _, d in player.PlayerGui:GetChildren() do
 							if d:IsA("SurfaceGui") and d.Name == "PrizeArt" then
+								table.insert(guis, d)
+							end
+						end
+						for _, d in guis do
+							if d:IsA("SurfaceGui") and d.Name == "PrizeArt" then
+								local card = if d.Adornee then d.Adornee else d.Parent
 								local cell = Instance.new("Frame")
 								cell.Position = roblox.UDim2.fromOffset(10 + i * 280, 10)
-								cell.Size = roblox.UDim2.fromOffset(math.floor(d.Parent.Size.X * 40 + 0.5), math.floor(d.Parent.Size.Y * 40 + 0.5))
+								cell.Size = roblox.UDim2.fromOffset(math.floor(card.Size.X * 40 + 0.5), math.floor(card.Size.Y * 40 + 0.5))
 								cell.BackgroundColor3 = if i % 2 == 0 then roblox.Color3.fromHex("#7e3591") else roblox.Color3.fromHex("#ab47bc")
 								cell.Parent = back
 								for _, c in d:GetChildren() do
@@ -2613,6 +2677,23 @@ do
 				local scroller = mineCard and mineCard.Parent
 				if scroller and scroller:IsA("ScrollingFrame") then
 					scroller.CanvasPosition = roblox.Vector2.new(0, tonumber(process.env.TOWNS_SCROLL))
+				end
+			end
+			-- SCROLL_TO=name: the list scrolled so the card of that name is at its top.
+			if process.env.SCROLL_TO then
+				local cardFrame = hud.gui:FindFirstChild(process.env.SCROLL_TO, true)
+				local scroller = cardFrame and cardFrame:FindFirstAncestorWhichIsA("ScrollingFrame")
+				if cardFrame and scroller then
+					-- (Lune lays nothing out: add up the cards listed above it.)
+					local y = 0
+					local layout = cardFrame.Parent:FindFirstChildWhichIsA("UIListLayout")
+					local gap = if layout then layout.Padding.Offset else 0
+					for _, c in cardFrame.Parent:GetChildren() do
+						if c:IsA("GuiObject") and c ~= cardFrame and c.LayoutOrder < cardFrame.LayoutOrder then
+							y += c.Size.Y.Offset + gap
+						end
+					end
+					scroller.CanvasPosition = roblox.Vector2.new(0, y)
 				end
 			end
 			shot(`m-{p}`, nil, pw, ph)

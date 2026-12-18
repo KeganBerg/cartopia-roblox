@@ -82,6 +82,8 @@ function FlashWarning.show(gui: Instance, done: (() -> ())?): Instance
 	tickRow.Activated:Connect(function()
 		hide = not hide
 		paintTick()
+		-- Kept the moment it's ticked (written with the account within seconds), not only on Got it.
+		Prefs.set({ flashHide = hide })
 	end)
 	y += 34 + 10
 	local closed = false

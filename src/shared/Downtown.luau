@@ -18,6 +18,18 @@ local Storefront = if env.game
 local StreetKit = if env.game
 	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("StreetKit")) :: any
 	else (require :: any)("./StreetKit")
+local DistrictKit = if env.game
+	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("DistrictKit")) :: any
+	else (require :: any)("./DistrictKit")
+local Seasonal = if env.game
+	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Seasonal")) :: any
+	else (require :: any)("./Seasonal")
+local StreetClutter = if env.game
+	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("StreetClutter")) :: any
+	else (require :: any)("./StreetClutter")
+local Vendors = if env.game
+	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Vendors")) :: any
+	else (require :: any)("./Vendors")
 local Facades = if env.game
 	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Facades")) :: any
 	else (require :: any)("./Facades")
@@ -153,9 +165,10 @@ export type Prop = { name: string, u: number, v: number, y: number, turn: number
 
 -- A block's street furniture: lamps and trees along its sidewalks (block middle cx, cz; half its
 -- span half). In its own frame (u = x - cx).
-local function furniture(half: number, seed: number, winter: boolean, park: boolean, props: { Prop }?): { Piece }
+local function furniture(half: number, seed: number, winter: boolean, park: boolean, props: { Prop }?, season: string?): { Piece }
 	local out: { Piece } = {}
 	local edge = half - SIDEWALK + 4
+	local cart, mapped = false, false
 	local function prop(name: string, u: number, v: number, turn: number, extra: { [string]: any }?)
 		if props then
 			local q: Prop = { name = name, u = u, v = v, y = 0, turn = turn, seed = 0, scale = 1, reach = 320 }
@@ -189,9 +202,13 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 				-- on every other lamp slot (the slots between stay clear: cars park only between them).
 				if k % 4 == 1 then
 					StreetKit.lamp(out, StreetKit.LOOKS.highvale, u, v, 0.6, toStreet, winter, seed * 16 + side * 4 + k, true)
+					if season == "winter" then
+						Seasonal.wreath(out, u, v, 0.6, toStreet, 0.375, 5.6)
+					end
 				end
 				if not park and hash(seed * 4 + side, k + 20) < 0.4 then
-					prop("prop:bin", u + (if side >= 3 then 0 else 3.2), v + (if side <= 2 then 0 else 3.2), toStreet)
+					-- Highvale's cast-iron bin (shared/DistrictKit).
+					DistrictKit.bin(out, DistrictKit.KITS.highvale, u + (if side >= 3 then 0 else 3.2), v + (if side <= 2 then 0 else 3.2), 0.6, toStreet, winter)
 				end
 			elseif not park and hash(seed * 4 + side, k) < 0.3 then
 				-- A car parked at the kerb, facing the way the traffic on its side goes, and a meter.
@@ -207,7 +224,30 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 			elseif not park then
 				local r = hash(seed * 4 + side, k + 130)
 				if r < 0.3 then
-					bench(out, u, v, 0.6, if side <= 2 then 0 else HALF_PI)
+					DistrictKit.bench(out, DistrictKit.KITS.highvale, u, v, 0.6, toStreet, winter)
+				elseif r < 0.48 and not cart then
+					-- A street vendor's cart (shared/Vendors), at most one a block, stood out toward
+					-- the kerb (Highvale's furniture line is close to the shops).
+					cart = true
+					Vendors.cart(out, Vendors.kindFor("highvale", seed + side * 3 + k), u, v, 0.6, toStreet, winter, 1.2)
+				elseif r < 0.62 then
+					-- Everyday sidewalk clutter (shared/StreetClutter), Old Town's kind (no hire bikes).
+					local kind = StreetClutter.pick("old", hash(seed * 4 + side, k + 210), mapped)
+					mapped = mapped or kind == "mapboard"
+					StreetClutter.put(out, kind, u, v, 0.6, toStreet, winter, seed + side * 7 + k)
+				elseif r < 0.36 and k % 4 == 2 then
+					-- Now and then Highvale's street clock.
+					DistrictKit.clock(out, DistrictKit.KITS.highvale, u, v, 0.6, toStreet, winter)
+				elseif r < 0.48 and not cart then
+					-- A street vendor's cart (shared/Vendors), at most one a block, stood out toward
+					-- the kerb (Highvale's furniture line is close to the shops).
+					cart = true
+					Vendors.cart(out, Vendors.kindFor("highvale", seed + side * 3 + k), u, v, 0.6, toStreet, winter, 1.2)
+				elseif r < 0.62 then
+					-- Everyday sidewalk clutter (shared/StreetClutter), Old Town's kind (no hire bikes).
+					local kind = StreetClutter.pick("old", hash(seed * 4 + side, k + 210), mapped)
+					mapped = mapped or kind == "mapboard"
+					StreetClutter.put(out, kind, u, v, 0.6, toStreet, winter, seed + side * 7 + k)
 				else
 					prop(if r < 0.6 then "prop:hydrant" elseif r < 0.75 then "prop:bikes" elseif r < 0.9 then "prop:news" else "prop:planter", u, v, toStreet)
 				end
@@ -222,6 +262,17 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 		table.insert(out, { n = "Path", s = "Block", u = 0, y = 0.5, v = 0, w = inner * 2, h = 0.8, d = 10, c = "#d7ccc8", lod = "near" })
 		table.insert(out, { n = "Path", s = "Block", u = 0, y = 0.5, v = 0, w = 10, h = 0.8, d = inner * 2, c = "#d7ccc8", lod = "near" })
 		StreetKit.fountain(out, 0, 0, 0.8, 13, winter, true)
+		-- The season's dressing either side of the fountain (shared/Seasonal), facing it.
+		for q, c in { { 16, 16 }, { -16, -16 } } do
+			local face = math.atan2(c[1], c[2])
+			if season == "winter" then
+				Seasonal.snowman(out, c[1], c[2], 0.8, face, seed + q)
+			elseif season == "spring" then
+				Seasonal.tulips(out, c[1], c[2], 0.8, face + HALF_PI, 3, 8, seed + q)
+			elseif season == "fall" then
+				Seasonal.harvest(out, c[1], c[2], 0.8, face, seed + q)
+			end
+		end
 		for k = 0, 9 do
 			local a = k / 10 * math.pi * 2
 			local r = inner * 0.72
@@ -381,7 +432,7 @@ function Downtown.spots(Landscape: any, season: string?): { Spot }
 		end
 	end
 	for _, b in layout(Landscape) do
-		table.insert(out, { x = b.x, y = y, z = b.z, pieces = furniture(b.half, b.seed, winter, b.park, nil), tall = 0 })
+		table.insert(out, { x = b.x, y = y, z = b.z, pieces = furniture(b.half, b.seed, winter, b.park, nil, season), tall = 0 })
 		for _, l in b.lots do
 			table.insert(out, { x = l.x, y = y, z = l.z, pieces = building(l.w, l.d, l.h, l.seed, winter, l.faces, l.nth), tall = l.h })
 		end

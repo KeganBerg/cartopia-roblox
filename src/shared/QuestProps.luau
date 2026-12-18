@@ -1,0 +1,1054 @@
+--!strict
+-- The things that stand at the Side Quests' spots (shared/SideQuests), so every step is something
+-- you can see when you get there, not just a glowing column: the runaway cows out in the fields
+-- (and back by Farmer Mabel once found), the scarecrows' hats on the Farm Loop's verge, the
+-- people waiting for Dex's parcels, empty hay pallets at the neighbours' gates (stacked once you've
+-- been), the photo viewpoints, the mayor at Highvale's fountain, and the secrets' clues: a crop
+-- circle, a crackling radio, a scratched sign, a chalk arrow, a brass key under a bench, a lantern
+-- in a hedgerow and boot prints. Plain arithmetic, so the tests share it; client/SideQuests turns
+-- each group's pieces into parts (client/Farmland.make) near the player.
+--
+-- A group is pieces in its own frame (u across, y up, v ahead: as shared/FarmProps), standing at
+-- (x, y, z) turned yaw about up, shown while the quest's step is from lo to hi (SideQuests: 0 not
+-- begun, 1..n heading for step n, n + 1 back to the giver, DONE finished).
+--   folk: a person stands here (client/QuestFolk draws them), with this look.
+--   tag: a name shown over it up close (a cow's).
+
+local roblox: any = (getfenv(1) :: any).game
+local function shared(name: string): any
+	return if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name))
+		else (require :: any)("./" .. name)
+end
+local Landscape = shared("Landscape")
+local SideQuests = shared("SideQuests")
+local FarmProps = shared("FarmProps")
+local StarCircle = shared("StarCircle")
+local CityKey = shared("CityKey")
+local Lantern = shared("Lantern")
+
+local QuestProps = {}
+
+export type Piece = { [string]: any }
+export type Look = {
+	skin: string?,
+	shirt: string?,
+	pants: string?,
+	top: string?, -- TownLife's tops: "tee" | "stripe" | "jacket" | "hoodie" | "polo"
+	coat: string?,
+	hair: string?, -- TownLife's hair: "short" | "long" | "ponytail" | "bun" | "cap" | "curly" | "buzz"
+	hairColour: string?,
+	hat: string?, -- worn over it (client/QuestFolk): "straw" | "flat" | "beret" | "top" | "cap" | "beanie" | "sun"
+	hatColour: string?,
+	apron: string?, -- an apron's colour
+	sash: string?, -- a mayor's sash
+	bag: string?, -- a courier's shoulder bag
+	beard: string?,
+	glasses: boolean?,
+	hold: string?, -- in their hands: "pail" | "pie" | "hat" | "parcel" | "pitchfork" | "camera" | "clipboard"
+	pose: string?, -- "wave" (when you're near: a giver with work for you) | "hold" | "point"
+}
+export type Group = {
+	id: string,
+	quest: string,
+	x: number,
+	y: number,
+	z: number,
+	yaw: number,
+	lo: number,
+	hi: number,
+	pieces: { Piece },
+	folk: Look?,
+	name: string?, -- a folk's name (over their head) or an object's tag
+	hold: { lo: number, hi: number, what: string }?, -- what a folk holds, and while when
+	blink: boolean?, -- its pieces named "Blink" blink (the radio's light)
+}
+
+local DONE = SideQuests.DONE
+local HALF_PI = math.pi / 2
+local SINK = FarmProps.SINK
+
+local function hash(a: number, b: number): number
+	local n = bit32.bxor(a * 73856093 % 4294967296, b * 19349663 % 4294967296)
+	n = bit32.bxor(n, bit32.rshift(n, 13))
+	n = (n * 1103515) % 4294967296
+	n = bit32.bxor(n, bit32.rshift(n, 16))
+	return n / 4294967296
+end
+
+local function add(out: { Piece }, n: string, s: string, u: number, y: number, v: number, w: number, h: number, d: number, c: string, o: { [string]: any }?): Piece
+	local p: Piece = { n = n, s = s, u = u, y = y, v = v, w = w, h = h, d = d, c = c, lod = "near" }
+	if o then
+		for k, x in o do
+			p[k] = x
+		end
+	end
+	table.insert(out, p)
+	return p
+end
+
+-- Copies a list of pieces into out, moved to (u, y, v) and turned yaw (as FarmProps' own put).
+local function put(out: { Piece }, list: { Piece }, u: number, y: number, v: number, yaw: number)
+	local c, s = math.cos(yaw), math.sin(yaw)
+	for _, p in list do
+		local q = table.clone(p)
+		-- (CFrame.Angles(0, yaw, 0) takes (a, b) to (a c + b s, -a s + b c).)
+		q.u = u + p.u * c + p.v * s
+		q.v = v - p.u * s + p.v * c
+		q.y = y + p.y
+		q.ry = (p.ry or 0) + yaw
+		table.insert(out, q)
+	end
+end
+
+-- The yaw that turns a frame's +v (ahead) to point from (x, z) toward (tx, tz).
+local function facing(x: number, z: number, tx: number, tz: number): number
+	-- (CFrame.Angles(0, a, 0)'s +Z is (sin a, cos a).)
+	return math.atan2(tx - x, tz - z)
+end
+
+local function ground(x: number, z: number): number
+	return Landscape.sample(x, z).h
+end
+
+local function group(id: string, quest: string, x: number, y: number, z: number, yaw: number, lo: number, hi: number): Group
+	return { id = id, quest = quest, x = x, y = y, z = z, yaw = yaw, lo = lo, hi = hi, pieces = {} }
+end
+
+-- A point u across and v ahead of a group's frame, in the world.
+local function world(g: Group, u: number, v: number): (number, number)
+	local c, s = math.cos(g.yaw), math.sin(g.yaw)
+	return g.x + u * c + v * s, g.z - u * s + v * c
+end
+
+-- The height of the ground under (u, v) of a group, in its frame.
+local function under(g: Group, u: number, v: number): number
+	local x, z = world(g, u, v)
+	return ground(x, z) - g.y
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The things.
+
+-- A straw hat, brim down, tipped `tilt` (a scarecrow's: FarmProps' scarecrow wears the same).
+local STRAW, STRAW_DARK = "#d9b45f", "#b8913d"
+local function strawHat(out: { Piece }, u: number, y: number, v: number, tilt: number, band: string)
+	local o: { Piece } = {}
+	add(o, "Brim", "Cylinder", 0, 0.1, 0, 0.2, 3.4, 3.4, STRAW, { rz = HALF_PI, m = "Fabric" })
+	add(o, "BrimEdge", "Cylinder", 0, 0.14, 0, 0.16, 3.55, 3.55, STRAW_DARK, { rz = HALF_PI, m = "Fabric" })
+	add(o, "Crown", "Cylinder", 0, 0.75, 0, 1.1, 1.7, 1.7, STRAW, { rz = HALF_PI, m = "Fabric" })
+	add(o, "Top", "Cylinder", 0, 1.32, 0, 0.1, 1.5, 1.5, STRAW_DARK, { rz = HALF_PI, m = "Fabric" })
+	add(o, "Band", "Cylinder", 0, 0.42, 0, 0.32, 1.76, 1.76, band, { rz = HALF_PI, m = "Fabric" })
+	add(o, "Feather", "Block", 0.7, 0.9, 0.55, 0.12, 1.1, 0.35, "#f5f0e1", { rz = -0.5, m = "Fabric", lod = "fine" })
+	for _, p in o do
+		-- Tipped over: rx about u, lifting the brim's -v edge, so it leans on the ground.
+		p.rx = tilt
+		local yy, vv = p.y, p.v
+		p.y = yy * math.cos(tilt) + vv * math.sin(tilt)
+		p.v = vv * math.cos(tilt) - yy * math.sin(tilt)
+	end
+	put(out, o, u, y, v, 0)
+end
+
+-- A small heap of snow or a grass tuft at a lost thing, so it reads as having landed there.
+local function tuft(out: { Piece }, u: number, y: number, v: number, winter: boolean, seed: number)
+	for k = 1, 4 do
+		local a = hash(seed, k) * math.pi * 2
+		local r = 1.4 + hash(seed, k + 9) * 1.4
+		if winter then
+			add(out, "Drift", "Ball", u + math.cos(a) * r, y - 0.3, v + math.sin(a) * r, 1.6, 1.0, 1.6, "#eef3f6", { s = "Egg", m = "Snow" })
+		else
+			add(out, "Grass", "Block", u + math.cos(a) * r, y + 0.35, v + math.sin(a) * r, 0.25, 1.1, 0.25, "#7aa64a", { m = "Grass", rz = (hash(seed, k + 3) - 0.5) * 0.6, lod = "fine" })
+		end
+	end
+end
+
+-- A cow with a collar and bell (FarmProps' cow), its hooves on y.
+local COW_LOOKS = { { "#fafafa", "#1f1f1f" }, { "#8a5a3c", "#f3ece2" }, { "#f3ece2", "#7a4b2e" } }
+local function cow(out: { Piece }, u: number, y: number, v: number, yaw: number, look: number)
+	local hide = COW_LOOKS[look]
+	local o = FarmProps.cowPieces(hide[1], hide[2])
+	-- The collar round the neck and its brass bell.
+	add(o, "Collar", "Block", 0, 3.95, -2.85, 1.9, 0.4, 1.45, "#b23a2e", { m = "Leather" })
+	add(o, "Bell", "Ball", 0, 3.25, -3.25, 0.75, 0.75, 0.75, "#d4a72c", { m = "Metal" })
+	add(o, "BellLip", "Cylinder", 0, 3.0, -3.25, 0.2, 0.95, 0.95, "#b8901f", { rz = HALF_PI, m = "Metal", lod = "fine" })
+	put(out, o, u, y + SINK - 0.5, v, yaw)
+end
+
+-- A cardboard parcel, taped, a label on top.
+local function parcel(out: { Piece }, u: number, y: number, v: number, w: number, h: number, d: number, yaw: number)
+	local o: { Piece } = {}
+	add(o, "Parcel", "Block", 0, h / 2, 0, w, h, d, "#c49a6c", { m = "Cardboard" })
+	add(o, "Tape", "Block", 0, h + 0.01, 0, w + 0.04, 0.05, 0.45, "#d9c7a0", { m = "SmoothPlastic", lod = "fine" })
+	add(o, "Tape", "Block", 0, h / 2, d / 2 + 0.02, 0.45, h + 0.04, 0.05, "#d9c7a0", { m = "SmoothPlastic", lod = "fine" })
+	add(o, "Label", "Block", w * 0.22, h + 0.03, -d * 0.2, w * 0.35, 0.04, d * 0.3, "#fafafa", { lod = "fine" })
+	put(out, o, u, y, v, yaw)
+end
+
+-- A square bale of hay, twine round it (FarmProps' look).
+local HAY, HAY_DARK = "#d8b65a", "#b8963f"
+local function squareBale(out: { Piece }, u: number, y: number, v: number, yaw: number)
+	local o: { Piece } = {}
+	add(o, "Bale", "Block", 0, 1, 0, 4.2, 2, 2.4, HAY, { m = "Fabric" })
+	add(o, "BaleEnd", "Block", 2.12, 1, 0, 0.06, 1.8, 2.2, HAY_DARK, { m = "Fabric", lod = "fine" })
+	add(o, "BaleEnd", "Block", -2.12, 1, 0, 0.06, 1.8, 2.2, HAY_DARK, { m = "Fabric", lod = "fine" })
+	for _, a in { -1.1, 1.1 } do
+		add(o, "Twine", "Block", a, 1, 0, 0.14, 2.06, 2.46, "#8a6a2e", { m = "Fabric", lod = "fine" })
+	end
+	put(out, o, u, y, v, yaw)
+end
+
+-- A wooden pallet on the ground.
+local function pallet(out: { Piece }, u: number, y: number, v: number, w: number, d: number)
+	for k = 0, 4 do
+		add(out, "Slat", "Block", u - w / 2 + 0.5 + k * (w - 1) / 4, y + 0.85, v, 0.9, 0.2, d, "#b08a5a", { m = "WoodPlanks" })
+	end
+	for _, e in { -1, 0, 1 } do
+		add(out, "Runner", "Block", u, y + 0.4, v + e * (d / 2 - 0.5), w, 0.7, 0.8, "#8d6b44", { m = "Wood" })
+	end
+end
+
+-- A sign on two posts with words on its face (toward -v, the way it's read from), at height y.
+local function postSign(out: { Piece }, u: number, y: number, v: number, w: number, text: string, colour: string, ink: string)
+	add(out, "Board", "Block", u, y + 3.4, v, w, 1.8, 0.25, colour, { m = "WoodPlanks", text = text, tc = ink, ts = "none", both = true, font = "PermanentMarker", pad = 0.08 })
+	for _, e in { -1, 1 } do
+		add(out, "Post", "Block", u + e * (w / 2 - 0.4), y + 1.7, v + 0.2, 0.35, 3.4 + 1.1, 0.35, "#6d4c33", { m = "Wood" })
+	end
+end
+
+-- A camera on a tripod, looking along +v.
+local function tripod(out: { Piece }, u: number, y: number, v: number, yaw: number)
+	local o: { Piece } = {}
+	for k = 0, 2 do
+		local a = k / 3 * math.pi * 2 + 0.4
+		add(o, "Leg", "Block", math.cos(a) * 0.75, 2.25, math.sin(a) * 0.75, 0.16, 4.6, 0.16, "#2b2b2b", { m = "Metal", rz = math.cos(a) * 0.18, rx = -math.sin(a) * 0.18 })
+		add(o, "Foot", "Block", math.cos(a) * 1.45, 0.08, math.sin(a) * 1.45, 0.3, 0.16, 0.3, "#151515", { m = "Rubber", lod = "fine" })
+	end
+	add(o, "Head", "Block", 0, 4.6, 0, 0.6, 0.35, 0.6, "#2b2b2b", { m = "Metal" })
+	add(o, "Camera", "Block", 0, 5.2, 0, 1.5, 0.95, 0.75, "#1d1d1f", { m = "SmoothPlastic" })
+	add(o, "Lens", "Cylinder", 0, 5.15, 0.6, 0.75, 0.62, 0.62, "#121212", { rz = HALF_PI, ry = HALF_PI, m = "SmoothPlastic" })
+	add(o, "Glass", "Cylinder", 0, 5.15, 0.98, 0.06, 0.48, 0.48, "#3a6a8a", { rz = HALF_PI, ry = HALF_PI, m = "Glass", lod = "fine" })
+	add(o, "Grip", "Block", 0.62, 5.2, 0.05, 0.3, 0.9, 0.7, "#3a2a1f", { m = "Leather", lod = "fine" })
+	add(o, "Shutter", "Cylinder", 0.45, 5.72, -0.05, 0.12, 0.22, 0.22, "#b0b0b0", { rz = HALF_PI, m = "Metal", lod = "fine" })
+	add(o, "Flash", "Block", -0.35, 5.83, 0, 0.5, 0.3, 0.45, "#2b2b2b", { m = "SmoothPlastic", lod = "fine" })
+	put(out, o, u, y, v, yaw)
+end
+
+-- An old valve radio on a crate, its aerial up, a red light that blinks (named "Blink").
+local function radio(out: { Piece }, u: number, y: number, v: number, yaw: number)
+	local o: { Piece } = {}
+	add(o, "Crate", "Block", 0, 1.4, 0, 3, 2.8, 2.4, "#8d6b44", { m = "WoodPlanks", solid = true })
+	for _, h in { 0.5, 2.3 } do
+		add(o, "Band", "Block", 0, h, 0, 3.04, 0.25, 2.44, "#6d5233", { m = "Wood", lod = "fine" })
+	end
+	add(o, "Radio", "Block", 0, 3.65, 0, 2.4, 1.7, 1.3, "#5a3a24", { m = "Wood" })
+	add(o, "Grille", "Block", -0.45, 3.65, -0.66, 1.2, 1.2, 0.05, "#c9b48a", { m = "Fabric" })
+	for k = 0, 3 do
+		add(o, "Slit", "Block", -0.45, 3.2 + k * 0.3, -0.69, 1.1, 0.06, 0.03, "#5a3a24", { lod = "fine" })
+	end
+	add(o, "Dial", "Cylinder", 0.65, 3.85, -0.68, 0.06, 0.7, 0.7, "#f1e3b5", { rz = HALF_PI, ry = HALF_PI, m = "SmoothPlastic" })
+	add(o, "Needle", "Block", 0.65, 3.85, -0.72, 0.05, 0.5, 0.03, "#b23a2e", { rz = 0.5, lod = "fine" })
+	add(o, "Knob", "Cylinder", 0.45, 3.15, -0.72, 0.2, 0.28, 0.28, "#2b2b2b", { rz = HALF_PI, ry = HALF_PI, lod = "fine" })
+	add(o, "Knob", "Cylinder", 0.85, 3.15, -0.72, 0.2, 0.28, 0.28, "#2b2b2b", { rz = HALF_PI, ry = HALF_PI, lod = "fine" })
+	add(o, "Aerial", "Block", 0.9, 5.6, 0.3, 0.1, 3.2, 0.1, "#9e9e9e", { m = "Metal", rz = -0.25 })
+	add(o, "AerialTip", "Ball", 1.3, 7.15, 0.3, 0.25, 0.25, 0.25, "#9e9e9e", { m = "Metal", lod = "fine" })
+	add(o, "Blink", "Ball", -0.95, 4.55, -0.5, 0.3, 0.3, 0.3, "#ff3b30", { m = "Neon" })
+	add(o, "Cable", "Block", 1.35, 2.2, 0, 0.12, 2.6, 0.12, "#222222", { rz = 0.05, lod = "fine" })
+	add(o, "Battery", "Block", -0.9, 0.5, -1.6, 0.9, 1, 0.7, "#2e5e3e", { m = "SmoothPlastic" })
+	put(out, o, u, y, v, yaw)
+end
+
+-- A boot print pressed in the snow or mud (a heel and a sole), along +v.
+local function boot(out: { Piece }, u: number, y: number, v: number, yaw: number, winter: boolean)
+	local c = if winter then "#b9c6cf" else "#5a4636"
+	local o: { Piece } = {}
+	add(o, "Print", "Ball", 0, 0, 0.35, 0.95, 0.12, 1.3, c, { s = "Egg", m = if winter then "Snow" else "Ground" })
+	add(o, "Print", "Ball", 0, 0, -0.75, 0.8, 0.12, 0.8, c, { s = "Egg", m = if winter then "Snow" else "Ground" })
+	put(out, o, u, y, v, yaw)
+end
+
+-- A lantern, lit: its frame, warm glass, a ring to hang it by (named "Lamp": lit at night).
+local function lantern(out: { Piece }, u: number, y: number, v: number, lit: boolean)
+	add(out, "LanternBase", "Block", u, y + 0.15, v, 0.9, 0.3, 0.9, "#2a2622", { m = "Metal" })
+	add(out, "LanternGlass", "Block", u, y + 0.85, v, 0.72, 1.1, 0.72, "#ffcf7a", { m = if lit then "Neon" else "Glass", t = 0.15, light = if lit then { colour = "#ffcf7a", range = 12, brightness = 0.7 } else nil })
+	for _, c in { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } } do
+		add(out, "LanternPost", "Block", u + c[1] * 0.38, y + 0.85, v + c[2] * 0.38, 0.1, 1.1, 0.1, "#2a2622", { m = "Metal", lod = "fine" })
+	end
+	add(out, "LanternTop", "Wedge", u, y + 1.55, v, 0.9, 0.3, 0.9, "#2a2622", { m = "Metal" })
+	add(out, "LanternRing", "Cylinder", u, y + 1.95, v, 0.08, 0.5, 0.5, "#2a2622", { m = "Metal", lod = "fine" })
+end
+
+-- A note pinned to a board on a post, the words on it in pencil.
+local function note(out: { Piece }, u: number, y: number, v: number, text: string)
+	add(out, "NotePost", "Block", u, y + 1.9, v + 0.2, 0.4, 3.8 + 1, 0.4, "#6d4c33", { m = "Wood" })
+	add(out, "NoteBoard", "Block", u, y + 3.6, v, 2.6, 2, 0.2, "#7a5a3a", { m = "WoodPlanks" })
+	add(out, "Note", "Block", u, y + 3.6, v - 0.12, 2.1, 1.6, 0.04, "#f3ead2", { m = "SmoothPlastic", text = text, tc = "#3a3a46", ts = "none", font = "PermanentMarker", pad = 0.06 })
+	add(out, "Pin", "Ball", u, y + 4.3, v - 0.16, 0.18, 0.18, 0.18, "#b23a2e", { lod = "fine" })
+end
+
+-- A little table with a cloth on it.
+local function table_(out: { Piece }, u: number, y: number, v: number, cloth: string)
+	add(out, "Table", "Block", u, y + 2.6, v, 3, 0.2, 2.2, "#8d6b44", { m = "WoodPlanks", solid = true })
+	add(out, "Cloth", "Block", u, y + 2.72, v, 3.1, 0.06, 2.3, cloth, { m = "Fabric" })
+	for _, c in { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } } do
+		add(out, "TableLeg", "Block", u + c[1] * 1.3, y + 1.25, v + c[2] * 0.9, 0.2, 2.5, 0.2, "#6d5233", { m = "Wood" })
+	end
+end
+
+-- A pie in its dish, lattice on top.
+local function pie(out: { Piece }, u: number, y: number, v: number)
+	add(out, "PieDish", "Cylinder", u, y + 0.15, v, 0.3, 1.9, 1.9, "#e8e2d6", { rz = HALF_PI, m = "SmoothPlastic" })
+	add(out, "Pie", "Cylinder", u, y + 0.42, v, 0.34, 1.7, 1.7, "#d39a4a", { rz = HALF_PI, m = "SmoothPlastic" })
+	for k = -1, 1 do
+		add(out, "Lattice", "Block", u + k * 0.42, y + 0.62, v, 0.18, 0.08, 1.4, "#e7b765", { lod = "fine" })
+		add(out, "Lattice", "Block", u, y + 0.63, v + k * 0.42, 1.4, 0.08, 0.18, "#e7b765", { lod = "fine" })
+	end
+end
+
+-- Chalk on the ground: a thin pale part with the words on its top (its Top face).
+-- (Turned so its front faces up, the words' top toward +v; an arrow drawn in chalk strokes past
+-- them, pointing on along +v.)
+local function chalk(out: { Piece }, u: number, y: number, v: number, w: number, d: number, text: string, ink: string)
+	add(out, "Chalk", "Block", u, y + 0.04, v, w, d, 0.06, "#cfd3d6", { t = 1, rx = HALF_PI, text = text, tc = ink, ts = "none", font = "PermanentMarker", pad = 0.04 })
+	local tip = v + d / 2 + 4
+	add(out, "Stroke", "Block", u, y + 0.04, v + d / 2 + 1.8, 0.4, 0.06, 4.2, ink, { m = "SmoothPlastic" })
+	for _, e in { -1, 1 } do
+		add(out, "Stroke", "Block", u + e * 0.8, y + 0.045, tip - 0.8, 0.4, 0.06, 2.4, ink, { ry = -e * 0.75 })
+	end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Each quest's things.
+
+-- The giver's own frame (their farm's: u along the road, v into the yard), from shared/SideQuests.
+local function giverFrame(q: any): (number, number, number, number, number, number)
+	local g = q.giver
+	return g.x, g.z, g.ax or 1, g.az or 0, g.ox or 0, g.oz or 1
+end
+
+-- A group in a giver's farm frame at (u, v) from where they stand (yard's level).
+local function atGiver(id: string, q: any, u: number, v: number, lo: number, hi: number, r: number?): Group
+	local gx, gz, ax, az, ox, oz = giverFrame(q)
+	-- (Nudged to clear ground in their yard: shared/SideQuests.clearNear.)
+	if r then
+		u, v = SideQuests.clearNear(q.giver, u, v, r)
+	end
+	local x, z = gx + ax * u + ox * v, gz + az * u + oz * v
+	-- (Turned so its +v runs along the farm's o, into the yard.)
+	return group(id, q.id, x, q.giver.y, z, math.atan2(ox, oz), lo, hi)
+end
+
+local function build(season: string?): { Group }
+	local winter = season == "winter"
+	local out: { Group } = {}
+	local byId = SideQuests.byId
+
+	-- The quest givers themselves (and the mayor and Dex's customers: people with no quest).
+	local LOOKS: { [string]: Look } = SideQuests.LOOKS
+	for _, q in SideQuests.LIST do
+		if q.giver and not q.secret then
+			local g = q.giver
+			local _, _, _, _, ox, oz = giverFrame(q)
+			-- Facing out of the yard, toward the road you drive up.
+			local gr = group(`giver:{q.id}`, q.id, g.x, g.y, g.z, math.atan2(-ox, -oz), 0, DONE)
+			gr.folk = LOOKS[q.id]
+			gr.name = g.name
+			table.insert(out, gr)
+		end
+	end
+
+	-- 1. Runaway Cows: Daisy, Clover and Biscuit out in the fields (until found), then back in
+	-- the yard beside Farmer Mabel; a broken bit of fence where they got out, until all are home.
+	do
+		local q = byId.cows
+		local names = { "Daisy", "Clover", "Biscuit" }
+		for k, s in q.steps do
+			local yaw = hash(k, 31) * math.pi * 2
+			local gr = group(`cow:{k}`, q.id, s.x, ground(s.x, s.z), s.z, yaw, 0, k)
+			cow(gr.pieces, 0, 0, 0, 0, k)
+			gr.name = names[k]
+			table.insert(out, gr)
+			-- Back home: in the dairy's pen with the others (FarmProps' dairy: a fence from u 4 to 30
+			-- on the barn's side, v -54 to -26), along its back rail.
+			local f = q.giver.farm
+			local flip = FarmProps.flip(f.seed)
+			local home = atGiver(`cowHome:{k}`, q, flip * (10 + (k - 1) * 7) - q.giver.u, -30 - q.giver.v, k + 1, DONE, 2.6)
+			cow(home.pieces, 0, 0, 0, math.pi + (k - 2) * 0.15, k)
+			home.name = names[k]
+			table.insert(out, home)
+		end
+		local fence = atGiver("cowFence", q, 12, -2, 0, #q.steps, 4.5)
+		local F = fence.pieces
+		-- A post snapped off, one rail down and one hanging, hoof prints going out.
+		add(F, "Post", "Block", -3, 1.6, 0, 0.6, 3.2, 0.6, "#7a5236", { m = "Wood", solid = true })
+		add(F, "PostStump", "Block", 3, 0.6, 0, 0.6, 1.2, 0.6, "#7a5236", { m = "Wood" })
+		add(F, "PostTop", "Block", 3.6, 0.35, 1.2, 0.6, 0.6, 2.2, "#7a5236", { m = "Wood", ry = 0.4 })
+		add(F, "Rail", "Block", 0.2, 0.25, -0.8, 6.2, 0.45, 0.35, "#8d6b44", { m = "Wood", ry = 0.12 })
+		add(F, "Rail", "Block", 0.1, 1.8, 0, 6.4, 0.45, 0.35, "#8d6b44", { m = "Wood", rz = -0.35 })
+		for k = 1, 5 do
+			add(F, "Hoof", "Ball", -1 + k * 0.6, -0.02, -1.5 - k * 1.6, 0.7, 0.1, 0.8, if winter then "#b9c6cf" else "#5a4636", { s = "Egg", m = if winter then "Snow" else "Ground" })
+		end
+		table.insert(out, fence)
+	end
+
+	-- 2. Still Warm: Gran Otto holds the pie until it's delivered; the mayor waits by Highvale's
+	-- fountain, and has it on a table once it's there.
+	do
+		local q = byId.pie
+		local s = q.steps[1]
+		-- The fountain's middle is the square's: the spot is 18 out each way. The mayor stands on
+		-- the path facing the fountain, beside the spot; the table at his side.
+		local mid = (Landscape.CITY_LINES[1] + Landscape.CITY_LINES[2]) / 2
+		local yaw = facing(s.x, s.z, mid, mid)
+		local mayor = group("mayor", q.id, s.x, s.y + 0.3, s.z, yaw + math.pi, 0, DONE)
+		mayor.folk = SideQuests.LOOKS.mayor
+		mayor.name = "Mayor Bellweather"
+		mayor.hold = { lo = 2, hi = DONE, what = "pie" }
+		table.insert(out, mayor)
+		local tbl = group("mayorTable", q.id, s.x, s.y + 0.3, s.z, yaw + math.pi, 0, DONE)
+		table_(tbl.pieces, 3.6, 0, 0.4, "#c62828")
+		add(tbl.pieces, "Plate", "Cylinder", 3.6, 2.82, 0.4, 0.08, 1.4, 1.4, "#fafafa", { rz = HALF_PI })
+		add(tbl.pieces, "Card", "Block", 3.6, 3.2, 1.1, 1.5, 0.8, 0.06, "#fff8e1", { text = "FOR THE MAYOR", tc = "#8a1c1c", ts = "none", font = "Fondamento", rx = 0.3, pad = 0.05 })
+		table.insert(out, tbl)
+		-- (The giver holds the pie while it's still to go: client/QuestFolk reads hold.)
+	end
+
+	-- 3. Hats Off: the scarecrows' straw hats on the verge of the Farm Loop, each where it landed.
+	do
+		local q = byId.hats
+		local bands = { "#b23a2e", "#2e5e8e", "#3a7a3a", "#7a3a7a" }
+		for k, s in q.steps do
+			local gr = group(`hat:{k}`, q.id, s.x, ground(s.x, s.z), s.z, hash(k, 51) * math.pi * 2, 0, k)
+			strawHat(gr.pieces, 0, 0.05, 0, 0.32 + hash(k, 52) * 0.3, bands[k])
+			tuft(gr.pieces, 0, 0, 0, winter, 300 + k)
+			table.insert(out, gr)
+		end
+	end
+
+	-- 4. Rush Hour: Dex's trolley of parcels (one fewer for each delivered) and the three people
+	-- waiting at their doors, holding their parcel once it's come.
+	do
+		local q = byId.courier
+		local trolley = atGiver("trolley", q, 3.2, 1.2, 0, DONE)
+		local T = trolley.pieces
+		add(T, "Deck", "Block", 0, 0.45, 0, 2.6, 0.2, 2, "#455a64", { m = "Metal" })
+		add(T, "Back", "Block", 0, 2.2, 0.95, 2.4, 3.4, 0.12, "#455a64", { m = "Metal" })
+		add(T, "Handle", "Block", 0, 4.0, 1.15, 2.2, 0.2, 0.2, "#212121", { m = "Rubber" })
+		for _, e in { -1, 1 } do
+			add(T, "Wheel", "Cylinder", e * 1.35, 0.5, 0.75, 0.35, 1, 1, "#212121", { m = "Rubber" })
+			add(T, "Hub", "Cylinder", e * 1.55, 0.5, 0.75, 0.1, 0.4, 0.4, "#9e9e9e", { m = "Metal", lod = "fine" })
+			add(T, "Rail", "Block", e * 1.2, 2.25, 1.0, 0.14, 3.6, 0.16, "#37474f", { m = "Metal" })
+		end
+		table.insert(out, trolley)
+		-- The parcels on it: three, then two, then one.
+		for k = 1, 3 do
+			local p = atGiver(`trolleyParcel:{k}`, q, 3.2, 1.2, 0, k)
+			-- (Parcel k is gone once step k + 1 has begun: the top one first.)
+			p.hi = 3 - k + 1
+			parcel(p.pieces, 0, 0.55 + (k - 1) * 1.05, -0.05, 2.1 - k * 0.2, 1.05, 1.5, (k - 2) * 0.12)
+			table.insert(out, p)
+		end
+		local who = { "courierA", "courierB", "courierC" }
+		local names = { "Rosa", "Mr. Finch", "Kip" }
+		local mid = (Landscape.CITY_LINES[1] + Landscape.CITY_LINES[2]) / 2
+		for k, s in q.steps do
+			-- Standing on the spot, facing the street's middle line they're nearest (the way a
+			-- driver comes up), the parcel in their arms once it's come.
+			local yaw = facing(s.x, s.z, mid, s.z)
+			local lines = Landscape.CITY_LINES
+			local bestD, bx, bz = math.huge, s.x, s.z
+			for _, l in lines do
+				if math.abs(s.x - l) < bestD then
+					bestD, bx, bz = math.abs(s.x - l), l, s.z
+				end
+				if math.abs(s.z - l) < bestD then
+					bestD, bx, bz = math.abs(s.z - l), s.x, l
+				end
+			end
+			yaw = facing(s.x, s.z, bx, bz)
+			local gr = group(`recipient:{k}`, q.id, s.x, s.y + 0.3, s.z, yaw, 0, DONE)
+			gr.folk = SideQuests.LOOKS[who[k]]
+			gr.name = names[k]
+			gr.hold = { lo = k + 1, hi = DONE, what = "parcel" }
+			table.insert(out, gr)
+		end
+	end
+
+	-- 5. Hay Day: (Juno's own farm has its loaded wagon: FarmProps' hay farm.) An empty pallet with
+	-- a sign at each neighbour's gate, stacked with bales once you've been.
+	do
+		local q = byId.hay
+		for k, s in q.steps do
+			-- At the neighbour's yard front beside the drive (the spot), on clear ground in their
+			-- yard, square to it, the sign facing the road.
+			local f = (s :: any).farm
+			local u, v = SideQuests.clearInFarm(f, 9, -46, 4.5)
+			local x, z = f.x + f.ax * u + f.ox * v, f.z + f.az * u + f.oz * v
+			-- (+v toward the road: -o.)
+			local yaw = math.atan2(-f.ox, -f.oz)
+			local gr = group(`hayDrop:{k}`, q.id, x, f.y, z, yaw, 0, DONE)
+			pallet(gr.pieces, 0, 0, 0, 5, 4)
+			postSign(gr.pieces, 0, 0, -2.8, 4.4, "HAY PLEASE!", "#e9dcc0", "#5a3a24")
+			table.insert(out, gr)
+			local full = group(`hayStack:{k}`, q.id, x, f.y, z, yaw, k + 1, DONE)
+			squareBale(full.pieces, 0, 1.05, -0.6, 0)
+			squareBale(full.pieces, 0, 1.05, 0.7, 0)
+			squareBale(full.pieces, 0, 3.05, 0, HALF_PI)
+			table.insert(out, full)
+		end
+	end
+
+	-- 6. Picture Perfect: a tripod and a VIEWPOINT sign at each gorge's view.
+	do
+		local q = byId.photos
+		for k, s in q.steps do
+			-- Looking back down the gorge (the road comes up it toward the farmland).
+			local road = Landscape.ROADS[Landscape.FARM_ROAD + k]
+			local p0 = road[math.floor(#road * 0.6)]
+			local yaw = facing(s.x, s.z, p0[1], p0[2])
+			-- Off the road onto its verge, the sign beside it.
+			local side = Landscape.SHOULDER + 2
+			local c, sn = math.cos(yaw), math.sin(yaw)
+			local x, z = s.x + c * side, s.z - sn * side
+			local gr = group(`viewpoint:{k}`, q.id, x, ground(x, z), z, yaw, 0, DONE)
+			tripod(gr.pieces, 0, -0.2, 0, 0)
+			postSign(gr.pieces, 3.6, -0.4, -1.5, 4.6, "VIEWPOINT", "#3e5c76", "#ffffff")
+			table.insert(out, gr)
+		end
+	end
+
+	-- Secret: Strange Signals (shared/StarCircle). Four crop circles, each with its star sign burned
+	-- in (the first from the start, each next from the step heading to it), the radio by the silo,
+	-- the old field radios at three cliff camps, and the falling star's crater in the south woods.
+	do
+		local q = byId.circle
+		local flat = if winter then "Snow" else "Grass"
+		local c = if winter then "#a9b9c4" else "#d8c07a"
+		local edge = if winter then "#93a5b2" else "#b89a52"
+		local burnt = if winter then "#6f7d88" else "#6b5233"
+		local function cropCircle(id: string, s: any, lo: number, sign: any, turn: number)
+			local gr = group(id, q.id, s.x, 0, s.z, 0, lo, DONE)
+			-- Rings of flattened crop: segments round each, each on the ground under it.
+			local function ring(r: number, w: number, cx: number, cz: number)
+				local n = math.max(8, math.floor(r * math.pi * 2 / 2.6))
+				for k = 0, n - 1 do
+					local a = (k + 0.5) / n * math.pi * 2
+					local u, v = cx + math.cos(a) * r, cz + math.sin(a) * r
+					local seg = r * math.pi * 2 / n + 0.35
+					add(gr.pieces, "Flat", "Block", u, ground(s.x + u, s.z + v) + 0.02, v, w, 0.5, seg, if k % 2 == 0 then c else edge, { ry = -a, m = flat })
+				end
+			end
+			ring(17, 2.4, 0, 0)
+			ring(10, 1.6, 0, 0)
+			-- Three small circles round the outside, a spoke to each.
+			for k = 0, 2 do
+				local a = k / 3 * math.pi * 2 + 0.3 + turn
+				local cx, cz = math.cos(a) * 25, math.sin(a) * 25
+				ring(3.4, 1.4, cx, cz)
+				for t = 0, 2 do
+					local r = 18.6 + t * 1.7
+					local u, v = math.cos(a) * r, math.sin(a) * r
+					add(gr.pieces, "Flat", "Block", u, ground(s.x + u, s.z + v) + 0.02, v, 1.2, 0.5, 1.9, edge, { ry = -a, m = flat })
+				end
+			end
+			-- The star sign burned into the middle: its stars scorched discs, its lines scorched
+			-- strips between them (8 across, inside the inner ring).
+			local R = 7.2
+			local function pt(i: number): (number, number)
+				local st = sign.stars[i]
+				return st[1] * R, -st[2] * R
+			end
+			for _, l in sign.lines do
+				local u0, v0 = pt(l[1])
+				local u1, v1 = pt(l[2])
+				local du, dv = u1 - u0, v1 - v0
+				local len = math.sqrt(du * du + dv * dv)
+				local mu, mv = (u0 + u1) / 2, (v0 + v1) / 2
+				add(gr.pieces, "Burn", "Block", mu, ground(s.x + mu, s.z + mv) + 0.04, mv, 0.45, 0.5, len, burnt, { ry = math.atan2(du, dv), m = flat })
+			end
+			for i = 1, #sign.stars do
+				local u, v = pt(i)
+				add(gr.pieces, "Burn", "Cylinder", u, ground(s.x + u, s.z + v) + 0.05, v, 0.5, 1.6, 1.6, burnt, { rz = HALF_PI, m = flat })
+			end
+			table.insert(out, gr)
+		end
+		-- Circle 1 (the chain's start) and circles 2 to 4 (steps 3 to 5).
+		cropCircle("cropCircle", q.steps[1], 0, StarCircle.SIGNS[1], 0)
+		for k = 2, 4 do
+			cropCircle(`cropCircle{k}`, q.steps[k + 1], k + 1, StarCircle.SIGNS[k], k * 0.7)
+		end
+		local r = q.steps[2]
+		local rg = group("radio", q.id, r.x, ground(r.x, r.z), r.z, facing(r.x, r.z, 0, 0), 0, DONE)
+		radio(rg.pieces, 0, SINK - 0.6, 0, 0)
+		rg.blink = true
+		table.insert(out, rg)
+		-- The camps' old field radios: a trestle table with the set on it, a folding chair, a
+		-- tall guyed aerial mast and a battery box, facing out from the cliff.
+		for _, rd in StarCircle.RADIOS do
+			local st: any = nil
+			for _, x in q.steps do
+				if x.needs == StarCircle.tuneKey(rd.kind) then
+					st = x
+				end
+			end
+			local camp: any = nil
+			for _, cp in Landscape.CAMPS do
+				if cp.kind == rd.kind then
+					camp = cp
+				end
+			end
+			-- (Ahead: away from the cliff, toward the camp's track.)
+			local yaw = math.atan2(-camp.ox, -camp.oz)
+			local g = group(`campRadio_{rd.kind}`, q.id, st.x, st.y, st.z, yaw, 0, DONE)
+			local P = g.pieces
+			local wood, dark = "#8d6b44", "#5a3a24"
+			add(P, "Top", "Block", 0, 2.7, 0, 5, 0.25, 2.6, wood, { m = "WoodPlanks", solid = true })
+			for _, su in { -2.1, 2.1 } do
+				for _, sv in { -1, 1 } do
+					add(P, "Leg", "Block", su, 1.3, sv, 0.25, 2.6, 0.25, dark, { m = "Wood", rx = sv * 0.12 })
+				end
+				add(P, "Rail", "Block", su, 0.7, 0, 0.18, 0.18, 2.1, dark, { m = "Wood", lod = "fine" })
+			end
+			-- The set: a big valve radio with a glowing dial, headphones beside it.
+			add(P, "Set", "Block", 0.4, 3.85, 0.3, 2.6, 2.05, 1.5, "#4a3a2a", { m = "Wood" })
+					for _, side in { -1, 1 } do
+						add(P, "Eye", "Wedge", side * 0.28, 4.75, -4.62, 0.3, 0.25, 0.05, "#2a1a10", { m = "SmoothPlastic", rx = HALF_PI, lod = "fine" })
+					end
+					add(P, "Grin", "Block", 0, 4.35, -4.62, 0.7, 0.14, 0.05, "#2a1a10", { m = "SmoothPlastic", lod = "fine" })
+			add(P, "DialGlow", "Block", 0.85, 4.25, -0.51, 1.1, 0.5, 0.04, "#ffcf6b", { m = "Neon" })
+			add(P, "Needle", "Block", 0.7, 4.25, -0.54, 0.05, 0.45, 0.02, "#b23a2e", { lod = "fine" })
+			add(P, "Grille", "Block", -0.35, 3.6, -0.51, 0.9, 1, 0.04, "#c9b48a", { m = "Fabric" })
+			for k = 0, 2 do
+				add(P, "Knob", "Cylinder", 0.45 + k * 0.4, 3.35, -0.58, 0.18, 0.3, 0.3, "#1a1a1a", { rz = HALF_PI, ry = HALF_PI, lod = "fine" })
+			end
+			add(P, "Blink", "Ball", -0.75, 4.55, -0.5, 0.26, 0.26, 0.26, "#ff3b30", { m = "Neon" })
+			add(P, "Phones", "Cylinder", -1.7, 2.95, -0.2, 0.25, 0.9, 0.9, "#222222", { rz = HALF_PI, lod = "fine" })
+			add(P, "Phones", "Cylinder", -1.7, 2.95, 0.5, 0.25, 0.9, 0.9, "#222222", { rz = HALF_PI, lod = "fine" })
+			add(P, "Band", "Block", -1.7, 3.25, 0.15, 0.18, 0.1, 0.8, "#444444", { lod = "fine" })
+			add(P, "Notebook", "Block", 1.7, 2.86, -0.6, 0.9, 0.06, 1.2, "#e8dcc0", { ry = 0.2, m = "SmoothPlastic", lod = "fine" })
+			-- The chair, pulled out in front.
+			add(P, "Seat", "Block", 0, 1.6, -2.1, 1.6, 0.18, 1.5, "#3f5b3a", { m = "Fabric" })
+			add(P, "Back", "Block", 0, 2.6, -2.85, 1.6, 1.4, 0.15, "#3f5b3a", { m = "Fabric", rx = -0.12 })
+			for _, cu in { -0.7, 0.7 } do
+				add(P, "ChairLeg", "Block", cu, 0.8, -2.1, 0.12, 1.75, 0.12, "#7a7a7a", { m = "Metal", rx = 0.35 })
+				add(P, "ChairLeg", "Block", cu, 0.8, -2.1, 0.12, 1.75, 0.12, "#7a7a7a", { m = "Metal", rx = -0.35 })
+			end
+			-- The battery box and the cable up to the set.
+			add(P, "Battery", "Block", 2.4, 0.55, 1.4, 1.4, 1.1, 1, "#2e5e3e", { m = "SmoothPlastic", solid = true })
+			add(P, "Cable", "Block", 2.4, 1.9, 1.1, 0.12, 2.2, 0.12, "#222222", { lod = "fine" })
+			-- The mast behind, with its cross arms and three guy wires.
+			local mu, mv = -1.5, 3.6
+			add(P, "Mast", "Cylinder", mu, 7, mv, 14, 0.35, 0.35, "#9e9e9e", { rz = HALF_PI, m = "Metal", solid = true })
+			for k, h in { 10.5, 12.6 } do
+				add(P, "Arm", "Block", mu, h, mv, 3.2 - k * 0.8, 0.12, 0.12, "#9e9e9e", { m = "Metal" })
+			end
+			add(P, "MastTip", "Ball", mu, 14.1, mv, 0.4, 0.4, 0.4, "#ff3b30", { m = "Neon" })
+			for k = 0, 2 do
+				local a = k / 3 * math.pi * 2 + 0.4
+				local gu, gv = mu + math.cos(a) * 6, mv + math.sin(a) * 6
+				local du, dv, dy = gu - mu, gv - mv, -11
+				local len = math.sqrt(du * du + dv * dv + dy * dy)
+				local horiz = math.sqrt(du * du + dv * dv)
+				add(P, "Guy", "Block", (mu + gu) / 2, 6.5, (mv + gv) / 2, 0.06, 0.06, len, "#cfcfcf", {
+					ry = math.atan2(du, dv),
+					rx = math.atan2(11, horiz),
+					lod = "fine",
+				})
+				add(P, "Peg", "Block", gu, 0.2, gv, 0.25, 0.6, 0.25, dark, { m = "Wood", lod = "fine" })
+			end
+			g.blink = true
+			table.insert(out, g)
+		end
+		-- The crater: a ring of thrown-up earth, scorched ground, steaming rocks and the fallen star
+		-- glowing at its heart (shown once the star's fallen; the smoke and light: client/StarCircle).
+		local cr = q.steps[#q.steps]
+		local cg = group("starCrater", q.id, cr.x, cr.y, cr.z, 0, #q.steps, DONE)
+		local C = cg.pieces
+		local soil = if winter then "#7c7a78" else "#6b5139"
+		local scorch = if winter then "#55575e" else "#2f2620"
+		-- (Scorched ground in tiles that follow the slope, darker toward the middle.)
+		for iu = -3, 3 do
+			for iv = -3, 3 do
+				local u, v = iu * 3.2, iv * 3.2
+				local d = math.sqrt(u * u + v * v)
+				if d < 10.5 then
+					add(C, "Scorch", "Block", u, under(cg, u, v) + 0.03, v, 3.3, 0.4, 3.3, if d < 5 then scorch else soil, { m = "Ground" })
+				end
+			end
+		end
+		-- The thrown-up rim, low and lumpy, and clods flung out past it.
+		for k = 0, 35 do
+			local a = k / 36 * math.pi * 2
+			local rr = 11.6 + (k % 3) * 0.35
+			local u, v = math.cos(a) * rr, math.sin(a) * rr
+			add(C, "Rim", "Ball", u, under(cg, u, v), v, 3.6, 0.9 + (k % 4) * 0.18, 3.2, soil, { s = "Egg", ry = -a, m = "Ground" })
+		end
+		for k = 0, 9 do
+			local a = k / 10 * math.pi * 2 + 0.31
+			local rr = 15 + (k % 3) * 2.2
+			local u, v = math.cos(a) * rr, math.sin(a) * rr
+			add(C, "Clod", "Ball", u, under(cg, u, v) + 0.1, v, 1.2, 0.6, 0.9, soil, { s = "Egg", ry = a, m = "Ground", lod = "fine" })
+		end
+		for k = 0, 6 do
+			local a = k / 7 * math.pi * 2 + 0.5
+			local d = 6 + (k % 3)
+			local u, v = math.cos(a) * d, math.sin(a) * d
+			add(C, "Rock", "Ball", u, under(cg, u, v) + 0.4, v, 1.6 + (k % 2) * 0.8, 1.2, 1.4, "#4a4a52", { s = "Egg", ry = a, m = "Basalt" })
+		end
+		add(C, "Star", "Ball", 0, under(cg, 0, 0) + 0.5, 0, 3, 3, 3, "#fff3c4", { m = "Neon" })
+		for k = 0, 3 do
+			local a = k / 4 * math.pi * 2 + 0.2
+			local u, v = math.cos(a) * 2.2, math.sin(a) * 2.2
+			add(C, "Shard", "Block", u, under(cg, u, v) + 1, v, 0.5, 1.8, 0.5, "#c9b8ff", { m = "Neon", ry = a, rz = 0.4, lod = "fine" })
+		end
+		table.insert(out, cg)
+	end
+
+	-- Secret: The Founder's Key. Scratches on the back of the HIGHVALE sign, a chalk arrow at the
+	-- city's last street, and the key under the square's bench (until it's found).
+	do
+		local q = byId.cityKey
+		local s1, s2 = q.steps[1], q.steps[2]
+		local lay = Lantern.current()
+		local mill = q.steps[#q.steps - 1] -- (the windmill's gate, where the miller walks)
+		local s3 = mill
+		local mid = (Landscape.CITY_LINES[1] + Landscape.CITY_LINES[2]) / 2
+		-- The sign's back faces the square's middle: a small brass plate scratched with the words.
+		-- (The sign itself: shared/Downtown, at (sc, sc) from the square's middle, 2 thick, its
+		-- foot 3 up; the clue's spot is 8 behind it each way.)
+		local sx, sz = s1.x + 8, s1.z + 8
+		local yaw = facing(sx, sz, mid, mid)
+		local sg = group("signScratch", q.id, sx, s1.y, sz, yaw, 0, DONE)
+		add(sg.pieces, "Scratch", "Block", 0, 4.6, 1.08, 7, 2.4, 0.12, "#56677a", { m = "Metal", text = "the key sleeps where the city ends", tc = "#d9e2ec", ts = "none", font = "PermanentMarker", pad = 0.06, both = true })
+		table.insert(out, sg)
+		-- The chalk arrow, on the last street's sidewalk, pointing along it back toward the square.
+		local yaw2 = facing(s2.x, s2.z, s2.x, mid)
+		local ch = group("chalkArrow", q.id, s2.x, s2.y + 0.3, s2.z, yaw2, 0, DONE)
+		chalk(ch.pieces, 0, 0, -2, 7, 4.5, "rest where it all began", "#f2f2f2")
+		table.insert(out, ch)
+		-- The brass key under the bench (on the path), with a glint (client/SideQuests' clue).
+		local kg = group("brassKey", q.id, s3.x, s3.y + 0.35, s3.z, 0.6, 0, DONE - 1)
+		local K = kg.pieces
+		add(K, "KeyBow", "Cylinder", -0.55, 0.08, 0, 0.14, 0.75, 0.75, "#d4a72c", { rz = HALF_PI, m = "Metal" })
+		add(K, "KeyHole", "Cylinder", -0.55, 0.1, 0, 0.16, 0.32, 0.32, "#5a4a2a", { rz = HALF_PI, m = "Metal", lod = "fine" })
+		add(K, "KeyShaft", "Block", 0.35, 0.08, 0, 1.2, 0.14, 0.18, "#d4a72c", { m = "Metal" })
+		add(K, "KeyBit", "Block", 0.8, 0.08, 0.22, 0.3, 0.14, 0.3, "#d4a72c", { m = "Metal" })
+		add(K, "KeyBit", "Block", 0.55, 0.08, 0.2, 0.15, 0.14, 0.25, "#d4a72c", { m = "Metal" })
+		table.insert(out, kg)
+
+		-- The long chain's clues (shared/CityKey): they stand there from the start, for anyone to
+		-- wonder at; only the chain makes sense of them.
+		local k = CityKey.spots()
+		local LAWN = 0.65 -- the square's lawn over its paving
+		local stone, dkStone, brass, iron = "#b9b2a6", "#8e877b", "#c9a227", "#2f3338"
+		-- The weather vane on its iron post in the lawn: a cockerel-free arrow, N E S W letters,
+		-- its tail cut into a 9; turned to point toward the bookshop.
+		do
+			local yaw = facing(k.vane.x, k.vane.z, k.books.x, k.books.z)
+			local g = group("cityVane", q.id, k.vane.x, k.vane.y + LAWN, k.vane.z, yaw, 0, DONE)
+			local P = g.pieces
+			add(P, "VaneBase", "Cylinder", 0, 0.3, 0, 0.6, 2.4, 2.4, dkStone, { rz = HALF_PI, m = "Slate", solid = true })
+			add(P, "VaneFoot", "Cylinder", 0, 0.9, 0, 0.7, 1.2, 1.2, iron, { rz = HALF_PI, m = "Metal" })
+			add(P, "VanePost", "Cylinder", 0, 6, 0, 10.4, 0.4, 0.4, iron, { rz = HALF_PI, m = "Metal", solid = true })
+			for _, h in { 2.4, 9.2 } do
+				add(P, "VaneCollar", "Cylinder", 0, h, 0, 0.35, 0.65, 0.65, iron, { rz = HALF_PI, m = "Metal", lod = "fine" })
+			end
+			-- The compass arms and their letters (N toward -z of the world: the vane turns, they don't).
+			local letters = { { "N", 0, -1 }, { "E", 1, 0 }, { "S", 0, 1 }, { "W", -1, 0 } }
+			for _, l in letters do
+				-- (World directions into the group's frame.)
+				local c, sn = math.cos(-yaw), math.sin(-yaw)
+				local du, dv = l[2] * c + l[3] * sn, -l[2] * sn + l[3] * c
+				add(P, "VaneArm", "Block", du * 0.9, 9.9, dv * 0.9, 0.1, 0.1, 1.8, iron, { ry = math.atan2(du, dv), m = "Metal" })
+				add(P, "VaneLetter", "Block", du * 2, 9.9, dv * 2, 0.9, 0.9, 0.06, brass, { ry = math.atan2(du, dv) + HALF_PI, m = "Metal", text = l[1], tc = "#2f3338", ts = "none", font = "Oswald", pad = 0.02, both = true })
+			end
+			-- The arrow on top, pointing ahead (+v), its tail a flat 9.
+			add(P, "VaneShaft", "Block", 0, 11.2, 0, 0.12, 0.12, 4.6, iron, { m = "Metal" })
+			add(P, "VaneHead", "Wedge", 0, 11.2, 2.7, 0.1, 0.9, 1, iron, { m = "Metal", rx = HALF_PI })
+			add(P, "VaneTail", "Block", 0, 11.25, -2.5, 0.08, 1.5, 1.2, brass, { m = "Metal", text = "9", tc = "#2f3338", ts = "none", font = "Oswald", pad = 0.02, both = true, ry = HALF_PI })
+			add(P, "VaneCap", "Ball", 0, 11.2, 0, 0.35, 0.35, 0.35, brass, { m = "Metal" })
+			table.insert(out, g)
+		end
+		-- The bookshop's book return: a blue drop box by its door, a yellowed slip poking out.
+		do
+			local b = k.books
+			local g = group("bookReturn", q.id, b.x, b.y, b.z, b.yaw + math.pi, 0, DONE)
+			local P = g.pieces
+			add(P, "ReturnBox", "Block", 0, 1.9, 0, 2.2, 3, 1.8, "#2b5ea8", { m = "Metal", solid = true })
+			add(P, "ReturnTop", "Cylinder", 0, 3.4, 0, 1.8, 2.2, 2.2, "#2b5ea8", { rz = HALF_PI, ry = HALF_PI, m = "Metal" })
+			add(P, "ReturnSlot", "Block", 0, 2.85, -0.92, 1.4, 0.28, 0.06, "#14284a", { m = "Metal" })
+			add(P, "ReturnSign", "Block", 0, 1.9, -0.93, 1.8, 0.9, 0.04, "#f2efe6", { m = "SmoothPlastic", text = "BOOK RETURN", tc = "#14284a", ts = "none", font = "Oswald", pad = 0.08 })
+			add(P, "ReturnFoot", "Block", 0, 0.2, 0, 2.4, 0.4, 2, "#1d3f73", { m = "Metal" })
+			add(P, "Slip", "Block", 0.25, 2.95, -1.02, 0.7, 0.5, 0.03, "#efe2b8", { m = "SmoothPlastic", rz = 0.15, text = "OVERDUE", tc = "#8a2a1e", ts = "none", font = "PermanentMarker", pad = 0.05 })
+			table.insert(out, g)
+		end
+		-- The bus stop's map: a route board on a post beside the shelter, a pin hole marked 3.
+		do
+			local bs = k.bus
+			local g = group("busMap", q.id, bs.x, bs.y, bs.z, bs.yaw, 0, DONE)
+			local P = g.pieces
+			-- (Beside the shelter, toward the street's end: its own spot on the furniture line.)
+			local u = -9
+			add(P, "MapPost", "Block", u - 1.4, 2.6, 0, 0.25, 5.2, 0.25, "#8c969e", { m = "Metal", solid = true })
+			add(P, "MapPost", "Block", u + 1.4, 2.6, 0, 0.25, 5.2, 0.25, "#8c969e", { m = "Metal", solid = true })
+			add(P, "MapFrame", "Block", u, 3.6, 0, 3.4, 2.6, 0.25, "#163a63", { m = "Metal" })
+			add(P, "Map", "Block", u, 3.6, 0, 3.1, 2.3, 0.32, "#f2efe6", { m = "SmoothPlastic", text = "ROUTE MAP\n\u{25CF} 3", tc = "#163a63", ts = "none", font = "Oswald", pad = 0.1, both = true })
+			add(P, "Pin", "Ball", u + 0.9, 3.2, 0.2, 0.18, 0.18, 0.18, "#e53935", { m = "SmoothPlastic", lod = "fine" })
+			table.insert(out, g)
+		end
+		-- The drain cover at the corner: a big cast-iron disc, flush, the rhyme round its rim.
+		do
+			local mh = k.manhole
+			local g = group("drainCover", q.id, mh.x, mh.y, mh.z, 0, 0, DONE)
+			local P = g.pieces
+			add(P, "Cover", "Cylinder", 0, 0.02, 0, 0.12, 4.4, 4.4, "#3a3d42", { rz = HALF_PI, m = "DiamondPlate" })
+			add(P, "CoverRim", "Cylinder", 0, 0.01, 0, 0.1, 4.9, 4.9, "#2a2c30", { rz = HALF_PI, m = "Metal" })
+			add(P, "CoverText", "Block", 0, 0.09, 0, 3, 3, 0.04, "#3a3d42", { m = "Metal", rx = HALF_PI, text = "WHERE RINGS IN WINDOWS SHINE AND GLOW, ASK THE JEWELLER WHAT THEY KNOW", tc = "#c9c2b0", ts = "none", font = "Oswald", pad = 0.08, both = true })
+			table.insert(out, g)
+		end
+		-- The jeweller's sandwich board on the sidewalk.
+		do
+			local j = k.jeweller
+			local g = group("jewellerBoard", q.id, j.x, j.y, j.z, j.yaw, 0, DONE)
+			local P = g.pieces
+			for _, side in { -1, 1 } do
+				add(P, "Board", "Block", 0, 1.9, side * 0.45, 2.4, 3.4, 0.12, "#1e1e22", { m = "Wood", rx = side * 0.14, text = "WE BUY\nOLD KEYS\nask for lot 5", tc = "#f5e6b8", ts = "none", font = "PermanentMarker", pad = 0.12, both = true })
+				add(P, "BoardFrame", "Block", 0, 3.65, side * 0.2, 2.6, 0.18, 0.18, "#b08d3a", { m = "Wood" })
+			end
+			table.insert(out, g)
+		end
+		-- The stone pigeon on its plinth in the lawn, its beak toward the plaque's bench.
+		do
+			local pg = k.pigeon
+			local yaw = facing(pg.x, pg.z, k.plaque.x, k.plaque.z)
+			local g = group("pigeonStatue", q.id, pg.x, pg.y + LAWN, pg.z, yaw, 0, DONE)
+			local P = g.pieces
+			add(P, "Plinth", "Block", 0, 0.25, 0, 3.6, 0.5, 3.6, dkStone, { m = "Slate", solid = true })
+			add(P, "Plinth", "Block", 0, 1.9, 0, 2.8, 2.8, 2.8, stone, { m = "Slate", solid = true })
+			add(P, "PlinthCap", "Block", 0, 3.45, 0, 3.2, 0.3, 3.2, dkStone, { m = "Slate" })
+			add(P, "Carving", "Block", 0, 1.9, 0, 1.4, 1.6, 2.9, stone, { m = "Slate", text = "7", tc = "#5d574d", ts = "none", font = "Oswald", pad = 0.02, both = true })
+			-- The pigeon: body, breast, head, beak, tail, wings, feet.
+			local bird = "#a39d93"
+			add(P, "Body", "Ball", 0, 4.6, -0.1, 1.5, 1.3, 2.2, bird, { s = "Egg", m = "Slate" })
+			add(P, "Breast", "Ball", 0, 4.8, 0.6, 1.3, 1.3, 1.2, bird, { m = "Slate" })
+			add(P, "Head", "Ball", 0, 5.75, 0.95, 0.85, 0.85, 0.85, bird, { m = "Slate" })
+			add(P, "Beak", "Block", 0, 5.65, 1.5, 0.22, 0.2, 0.45, "#7e776c", { m = "Slate" })
+			add(P, "Tail", "Block", 0, 4.75, -1.4, 0.9, 0.2, 1, bird, { m = "Slate", rx = -0.35 })
+			for _, side in { -1, 1 } do
+				add(P, "Wing", "Ball", side * 0.7, 4.75, -0.2, 0.35, 1, 1.9, "#968f84", { s = "Egg", m = "Slate", rz = side * 0.2 })
+				add(P, "Eye", "Ball", side * 0.36, 5.85, 1.2, 0.14, 0.14, 0.14, "#3a3631", { m = "Slate", lod = "fine" })
+				add(P, "Foot", "Block", side * 0.3, 3.75, 0.1, 0.18, 0.3, 0.6, "#7e776c", { m = "Slate", lod = "fine" })
+			end
+			table.insert(out, g)
+		end
+		-- The plaque on the bench's back (the bench across the fountain from the key's).
+		do
+			local pl = k.plaque
+			local g = group("benchPlaque", q.id, pl.x, pl.y, pl.z, HALF_PI, 0, DONE)
+			-- (Downtown's bench: its back 1.05 behind the seat's middle, boards at 3.05 and 3.75 up.)
+			add(g.pieces, "Plaque", "Block", 0, 3.4, -0.95, 1.8, 0.5, 0.06, brass, { m = "Metal", text = "FOR THE FOUNDER", tc = "#3a2a10", ts = "none", font = "Oswald", pad = 0.04, both = true })
+			table.insert(out, g)
+		end
+		-- The hatch by the fountain: an iron plate in the lawn with four brass dials, each marked
+		-- with its clue's picture; open (a ladder down into the glow) once the vault's done.
+		do
+			local h = k.hatch
+			local yaw = facing(h.x, h.z, mid, mid)
+			local closed = group("vaultHatch", q.id, h.x, h.y + LAWN, h.z, yaw, 0, #q.steps)
+			local P = closed.pieces
+			add(P, "HatchFrame", "Block", 0, 0.05, 0, 4.6, 0.3, 4.6, dkStone, { m = "Slate" })
+			add(P, "Hatch", "Block", 0, 0.22, 0, 3.8, 0.12, 3.8, iron, { m = "DiamondPlate" })
+			add(P, "HatchHandle", "Block", 0, 0.34, -1.4, 1.2, 0.12, 0.2, brass, { m = "Metal", lod = "fine" })
+			for i = 1, #CityKey.DIALS do
+				local u = -1.35 + (i - 1) * 0.9
+				add(P, "Dial", "Cylinder", u, 0.3, 0.9, 0.12, 0.7, 0.7, brass, { rz = HALF_PI, m = "Metal" })
+				add(P, "DialMark", "Block", u, 0.37, 1.1, 0.08, 0.02, 0.24, "#3a2a10", { m = "Metal", lod = "fine" })
+			end
+			table.insert(out, closed)
+			local open = group("vaultOpen", q.id, h.x, h.y + LAWN, h.z, yaw, DONE, DONE)
+			local O = open.pieces
+			-- (The frame as a ring of four stones round the hole, so the dark shaft and the gold glow
+			-- from below show inside it.)
+			for _, side in { -1, 1 } do
+				add(O, "HatchFrame", "Block", 0, 0.05, side * 2.05, 4.6, 0.3, 0.5, dkStone, { m = "Slate" })
+				add(O, "HatchFrame", "Block", side * 2.05, 0.05, 0, 0.5, 0.3, 3.6, dkStone, { m = "Slate" })
+			end
+			add(O, "Shaft", "Block", 0, 0.04, 0, 3.6, 0.1, 3.6, "#140f08", { m = "SmoothPlastic" })
+			add(O, "Glow", "Block", 0, 0.1, 0.3, 2.4, 0.04, 2.2, "#ffcf6b", { m = "Neon" })
+			add(O, "Hatch", "Block", 0, 1.9, -2.2, 3.8, 3.8, 0.12, iron, { m = "DiamondPlate", rx = -0.1 })
+			add(O, "HatchHandle", "Block", 0, 3.3, -2.05, 1.2, 0.2, 0.12, brass, { m = "Metal", lod = "fine" })
+			-- The ladder's top, poking up out of the hole at the near side.
+			for _, u in { -1, 1 } do
+				add(O, "LadderRail", "Block", u * 0.75, 0.6, 1.35, 0.15, 1.2, 0.15, "#8a6a3a", { m = "Wood" })
+			end
+			for k = 1, 2 do
+				add(O, "LadderRung", "Block", 0, 0.25 + k * 0.4, 1.35, 1.5, 0.1, 0.1, "#8a6a3a", { m = "Wood" })
+			end
+			table.insert(out, open)
+		end
+	end
+
+	-- Secret: The Lantern Trail. A lantern in the hedgerow (until the trail's done) with boot
+	-- prints going off, and a note pinned behind the far barn.
+	do
+		local q = byId.lantern
+		local s1, s2 = q.steps[1], q.steps[2]
+		local lay = Lantern.current()
+		local mill = q.steps[#q.steps - 1] -- (the windmill's gate, where the miller walks)
+		local s3 = mill
+		local yaw = facing(s1.x, s1.z, s2.x, s2.z)
+		local lg = group("lantern", q.id, s1.x, ground(s1.x, s1.z), s1.z, yaw, 0, DONE - 1)
+		lantern(lg.pieces, 0, -0.1, 0, true)
+		tuft(lg.pieces, 0, 0, 0, winter, 777)
+		table.insert(out, lg)
+		local bg = group("bootPrints", q.id, s1.x, 0, s1.z, yaw, 0, DONE)
+		for k = 1, 10 do
+			local u, v = (if k % 2 == 0 then 0.7 else -0.7), 2 + k * 2.1
+			local x, z = world(bg, u, v)
+			boot(bg.pieces, u, ground(x, z) + 0.02, v, 0, winter)
+		end
+		table.insert(out, bg)
+		local ng = group("lanternNote", q.id, s2.x, s2.y, s2.z, facing(s2.x, s2.z, s1.x, s1.z) + math.pi, 0, DONE)
+		note(ng.pieces, 0, 0, 0, "follow the pale light\nit comes at night")
+		for k = 1, 6 do
+			local u, v = (if k % 2 == 0 then 0.7 else -0.7), -2 - k * 2.1
+			boot(ng.pieces, u + 1.5, 0.02, v, 0, winter)
+		end
+		table.insert(out, ng)
+		-- At the windmill, the lantern's hook by its door: the lantern hangs there once it's yours.
+		local wg = group("lanternHome", q.id, s3.x, s3.y, s3.z, 0, DONE, DONE)
+		-- A post with an arm, the lantern hung from it (a hook and chain).
+		add(wg.pieces, "LampPost", "Block", 0, 3.4, 0, 0.5, 6.8, 0.5, "#4a3626", { m = "Wood", solid = true })
+		add(wg.pieces, "LampArm", "Block", 0.9, 6.4, 0, 2.2, 0.35, 0.35, "#4a3626", { m = "Wood" })
+		add(wg.pieces, "Chain", "Block", 1.7, 5.75, 0, 0.08, 1, 0.08, "#2a2622", { m = "Metal" })
+		lantern(wg.pieces, 1.7, 3.3, 0, true)
+		table.insert(out, wg)
+		-- By the windmill's gate till then: the miller's old millstone against a post, and a
+		-- weathered board pointing into his field.
+		do
+			local mg = group("millGate", q.id, s3.x, s3.y, s3.z, 0, 0, DONE - 1)
+			local P = mg.pieces
+			add(P, "GatePost", "Block", 0, 2.2, 0, 0.6, 4.4, 0.6, "#5a4330", { m = "Wood", solid = true })
+			add(P, "Millstone", "Cylinder", 0.9, 1.5, 0.2, 0.7, 3, 3, "#8f8a80", { m = "Slate", ry = 0.15 })
+			add(P, "MillstoneEye", "Cylinder", 1.28, 1.5, 0.25, 0.1, 0.7, 0.7, "#5d574d", { m = "Slate", ry = 0.15, lod = "fine" })
+			add(P, "FieldBoard", "Block", -1.3, 3.5, 0, 2.6, 0.8, 0.14, "#6d5233", { m = "WoodPlanks", text = "MILL FIELD", tc = "#f1e4c4", ts = "none", font = "PermanentMarker", pad = 0.08, both = true })
+			add(P, "FieldBoardTip", "Wedge", -2.85, 3.5, 0, 0.14, 0.8, 0.5, "#6d5233", { m = "WoodPlanks", rz = HALF_PI })
+			tuft(P, 0.6, 0, -0.6, winter, 4242)
+			table.insert(out, mg)
+		end
+		-- Where the pale light hangs at each farm: a ring of toadstools, a stake in the middle with
+		-- the miller's torn page pinned to it (gone once you've read it).
+		if lay then
+			for k, lt in lay.lights do
+				local stepAt = 2 + k
+				local pg = group(`diaryPage{k}`, q.id, lt.x, lt.y, lt.z, k * 1.3, 0, stepAt)
+				local P = pg.pieces
+				for i = 1, 9 do
+					local a = i / 9 * 2 * math.pi + k
+					local r = 3.4 + (i % 3) * 0.25
+					local u, v = math.cos(a) * r, math.sin(a) * r
+					local h = 0.45 + (i % 4) * 0.12
+					add(P, "Stalk", "Cylinder", u, h / 2, v, h, 0.22, 0.22, "#efe6d2", { rz = HALF_PI, m = "SmoothPlastic", lod = "fine" })
+					add(P, "Cap", "Ball", u, h + 0.05, v, 0.75, 0.38, 0.75, if i % 2 == 0 then "#b3402e" else "#c9794a", { s = "Egg" })
+				end
+				add(P, "Stake", "Block", 0, 1.3, 0, 0.3, 2.6, 0.3, "#5a4330", { m = "Wood", solid = true })
+				add(P, "Page", "Block", 0, 1.9, -0.18, 1.3, 1.6, 0.04, "#e9dcb8", { m = "SmoothPlastic", rz = 0.06, text = `page {Lantern.FOUND[k]}`, tc = "#4a3a2a", ts = "none", font = "PermanentMarker", pad = 0.18 })
+				add(P, "PageTear", "Wedge", 0.45, 1.05, -0.18, 0.4, 0.16, 0.04, "#e9dcb8", { m = "SmoothPlastic", rz = math.pi })
+				add(P, "Pin", "Ball", 0, 2.55, -0.22, 0.16, 0.16, 0.16, "#2a2622", { lod = "fine" })
+				tuft(P, 1.2, 0, 1.4, winter, 900 + k)
+				table.insert(out, pg)
+			end
+			-- The miller's five field lamps, each by its landmark: unlit till the trail's done
+			-- (client/Popups/Lantern lights them as you go), then burning for good.
+			for i, lamp in Lantern.LAMPS do
+				local sp = lay.lamps[i]
+				local yaw = facing(sp.x, sp.z, s3.x, s3.z)
+				local mark = group(`lampSite:{lamp.id}`, q.id, sp.x, sp.y, sp.z, yaw, 0, DONE)
+				local P = mark.pieces
+				if lamp.id == "well" then
+					for j = 0, 7 do
+						local a = j / 8 * 2 * math.pi
+						add(P, "WellStone", "Block", math.cos(a) * 1.75, 0.6, -4 + math.sin(a) * 1.75, 1.5, 1.2, 0.7, if j % 2 == 0 then "#8f8a80" else "#7d776c", { m = "Slate", ry = -a + HALF_PI, solid = true })
+					end
+					add(P, "WellWater", "Cylinder", 0, 0.5, -4, 0.1, 3, 3, "#1c2a33", { rz = HALF_PI, m = "SmoothPlastic" })
+					for _, side in { -1, 1 } do
+						add(P, "WellPost", "Block", side * 1.9, 2.1, -4, 0.3, 3, 0.3, "#5a4330", { m = "Wood" })
+						add(P, "WellRoof", "Wedge", side * 0.6, 3.85, -4, 1.3, 0.6, 2.8, "#6d4c33", { m = "WoodPlanks", ry = side * HALF_PI })
+					end
+					add(P, "WellCrank", "Cylinder", 0, 3.1, -4, 3.6, 0.22, 0.22, "#4a3626", { m = "Wood" })
+					add(P, "WellRope", "Block", 0, 2.4, -4, 0.06, 1.4, 0.06, "#c8b48a", { m = "Fabric", lod = "fine" })
+					add(P, "Bucket", "Cylinder", 0, 1.55, -4, 0.6, 0.6, 0.6, "#6d5233", { rz = HALF_PI, m = "WoodPlanks" })
+				elseif lamp.id == "scarecrow" then
+					add(P, "Pole", "Block", 0, 2.6, -4, 0.3, 5.2, 0.3, "#5a4330", { m = "Wood", solid = true })
+					add(P, "Arms", "Block", 0, 3.6, -4, 4, 0.25, 0.25, "#5a4330", { m = "Wood" })
+					add(P, "Shirt", "Block", 0, 3.1, -4, 1.5, 1.8, 0.7, "#7a3b2e", { m = "Fabric" })
+					add(P, "Sleeves", "Block", 0, 3.6, -4, 3.2, 0.55, 0.55, "#7a3b2e", { m = "Fabric" })
+					add(P, "Patch", "Block", 0.3, 3.3, -4.37, 0.45, 0.45, 0.04, "#c9a227", { m = "Fabric", lod = "fine" })
+					for _, side in { -1, 1 } do
+						add(P, "Straw", "Block", side * 1.75, 3.55, -4, 0.4, 0.5, 0.3, "#d8b45a", { m = "Grass", lod = "fine" })
+					end
+					add(P, "Head", "Ball", 0, 4.6, -4, 1.3, 1.1, 1.3, "#d9782a", { m = "SmoothPlastic" })
+					add(P, "Face", "Block", 0, 4.6, -4.62, 0.8, 0.5, 0.04, "#2a1a10", { m = "SmoothPlastic", text = "▲ ▲\n◡", tc = "#2a1a10", ts = "none", lod = "fine", t = 1 })
+					add(P, "HatBrim", "Cylinder", 0, 5.2, -4, 0.1, 2, 2, "#4a3a2a", { rz = HALF_PI, m = "Fabric" })
+					add(P, "HatTop", "Cylinder", 0, 5.55, -4, 0.7, 1.1, 1.1, "#4a3a2a", { rz = HALF_PI, m = "Fabric" })
+				elseif lamp.id == "gate" then
+					for _, side in { -1, 1 } do
+						add(P, "GatePost", "Block", side * 2.4, 1.5, -4, 0.45, 3, 0.45, "#5a4330", { m = "Wood", solid = true })
+						add(P, "FenceRail", "Block", side * 5, 1.9, -4, 4.6, 0.25, 0.15, "#6d5233", { m = "Wood" })
+						add(P, "FenceRail", "Block", side * 5, 1.1, -4, 4.6, 0.25, 0.15, "#6d5233", { m = "Wood" })
+						add(P, "FencePost", "Block", side * 7.3, 1.2, -4, 0.3, 2.4, 0.3, "#5a4330", { m = "Wood" })
+					end
+					for j = 0, 4 do
+						add(P, "GateBar", "Block", 0, 0.6 + j * 0.42, -4, 4.4, 0.18, 0.12, "#8a6a44", { m = "Wood" })
+					end
+					add(P, "GateBrace", "Block", 0, 1.45, -4, 4.6, 0.18, 0.12, "#8a6a44", { m = "Wood", rz = 0.36 })
+				elseif lamp.id == "pond" then
+					local ice = winter
+					add(P, "Pond", "Cylinder", 0, 0.08, -6, 0.16, 9, 7, if ice then "#cfe3ec" else "#3f6f83", { rz = HALF_PI, m = if ice then "Ice" else "Glass", t = if ice then 0 else 0.1 })
+					for j = 0, 9 do
+						local a = j / 10 * 2 * math.pi
+						add(P, "PondStone", "Ball", math.cos(a) * 4.6, 0.15, -6 + math.sin(a) * 3.6, 1.1, 0.5, 0.9, "#8f8a80", { m = "Slate" })
+					end
+					for j = 1, 5 do
+						add(P, "Reed", "Block", -3 + j * 0.3, 1.1, -3.2 - (j % 2) * 0.3, 0.1, 2.2, 0.1, "#6b7d3a", { m = "Grass", lod = "fine", rz = (j - 3) * 0.06 })
+					end
+					if not ice then
+						add(P, "LilyPad", "Cylinder", 1.5, 0.18, -6.5, 0.04, 1.1, 1.1, "#4f7a3a", { rz = HALF_PI, lod = "fine" })
+						add(P, "LilyPad", "Cylinder", -1.2, 0.18, -7.4, 0.04, 0.9, 0.9, "#4f7a3a", { rz = HALF_PI, lod = "fine" })
+					end
+					add(P, "Frog", "Ball", 3.6, 0.55, -4.2, 0.6, 0.4, 0.7, "#5c8a3a", { s = "Egg", lod = "fine" })
+				elseif lamp.id == "oak" then
+					add(P, "Trunk", "Cylinder", 0, 3.5, -6, 7, 2, 2, "#4e3b2a", { rz = HALF_PI, m = "Wood", solid = true })
+					add(P, "Root", "Block", 0.9, 0.3, -5.2, 1.4, 0.6, 0.8, "#4e3b2a", { m = "Wood", ry = 0.6 })
+					add(P, "Root", "Block", -0.9, 0.3, -6.7, 1.4, 0.6, 0.8, "#4e3b2a", { m = "Wood", ry = -0.8 })
+					add(P, "Bough", "Cylinder", 1.6, 6.6, -6, 4, 0.8, 0.8, "#4e3b2a", { rz = HALF_PI - 0.9, m = "Wood" })
+					add(P, "Bough", "Cylinder", -1.6, 6.9, -6.3, 4, 0.8, 0.8, "#4e3b2a", { rz = HALF_PI + 0.8, m = "Wood" })
+					local leaf = if winter then "#dfe8ec" else "#3f6a2e"
+					for j, c in { { 0, 9.2, -6, 7 }, { 3.2, 8, -5.4, 5 }, { -3.2, 8.3, -6.6, 5.2 }, { 0.6, 8.2, -8.6, 4.6 }, { -0.4, 8.4, -3.6, 4.4 } } do
+						add(P, "Canopy", "Ball", c[1], c[2], c[3], c[4], c[4] * 0.75, c[4], leaf, { m = if winter then "Snow" else "Grass", lod = if j == 1 then "near" else "near" })
+					end
+				end
+				-- The lamp's own post beside it, its lantern hung from an arm.
+				add(P, "LampPost", "Block", 2.4, 2.6, 0, 0.4, 5.2, 0.4, "#3a2e24", { m = "Wood", solid = true })
+				add(P, "LampArm", "Block", 1.65, 4.95, 0, 1.9, 0.28, 0.28, "#3a2e24", { m = "Wood" })
+				add(P, "LampHook", "Block", 1, 4.55, 0, 0.08, 0.6, 0.08, "#2a2622", { m = "Metal", lod = "fine" })
+				lantern(P, 1, 2.2, 0, false)
+				table.insert(out, mark)
+				local lit = group(`lampLit:{lamp.id}`, q.id, sp.x, sp.y, sp.z, yaw, DONE, DONE)
+				add(lit.pieces, "LampFlame", "Block", 1, 3.05, 0, 0.5, 0.75, 0.5, "#ffcf7a", { m = "Neon", t = 0.1, light = { colour = "#ffcf7a", range = 14, brightness = 0.9 } })
+				table.insert(out, lit)
+			end
+		end
+		local _ = s3
+	end
+	return out
+end
+
+QuestProps.build = build
+
+-- Whether a group shows at step (0 not begun .. DONE).
+function QuestProps.shows(g: Group, step: number): boolean
+	return step >= g.lo and step <= g.hi
+end
+
+return QuestProps
