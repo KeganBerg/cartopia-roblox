@@ -36,6 +36,11 @@ jobs:
           node tools/check/signtext.mjs
           node tools/check/facing.mjs
 
+      - uses: CompeyDev/setup-rokit@v0.1.2
+
+      - name: Asset audit (floating, flickering, hidden pieces in every place)
+        run: node tools/check/assetfit.mjs
+
       - name: Slow patterns (warnings only)
         run: node tools/check/slow-patterns.mjs
 
