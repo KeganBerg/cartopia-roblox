@@ -3,17 +3,22 @@
 -- "Drive" prompt (E, or a tap on phones) shows over the nearest car, in town (TownLife), on the
 -- roads between the plots (WorldLife) or parked; the
 -- car then drives like the DRIVE button's (server/Drive, with the feel in client/CarDrive). E or
--- the EXIT button gets out on foot, and the car stays parked right where it was left (never rolling
--- on by itself) until the player walks well away, then rejoins the traffic.
+-- the EXIT button gets out on foot, and the car stays parked right where it was left, in every
+-- part of the world (Kegan, 2026-12-18: no driving off, no vanishing, no going home): it's drawn
+-- here as a copy of the car just driven (client-owned, so streaming never takes it back to its lot
+-- in the player's town), solid to walk into and shoved like any parked car if driven into
+-- (client/Crashes). It stays until the player gets in another car or calls one (one car out at a
+-- time), or a car they no longer own.
 --
 -- In a race (client/RaceLock: a time trial, the Grand Prix, free laps at the raceway) there's no
 -- getting out: EXIT gives way to LEAVE RACE, which asks first and then ends the race; E only says
 -- so. Nor while another screen has the camera (a drag race, karts, an arcade game).
 --
--- Calling your own car on foot (server/GetIn "spawn", shared/CarCall): GetIn.spawn(uid) from the
--- CARS menu's DRIVE button, and V or the car tile over RACE (GetIn.call) for the car you left, or
--- else the last one you drove, or else your race car. It pulls up on the nearest clear road beside
--- you, facing the way the camera looks, and you're in it. One car out at a time; 10 s between calls.
+-- Calling your own car (server/GetIn "spawn", shared/CarCall): GetIn.spawn(uid) from the CARS
+-- menu's DRIVE button and from the car picker (client/Panels/MyCars, the car tile over RACE or V).
+-- It pulls up on the nearest clear road beside you, facing the way the camera looks, and you're in
+-- it; called while driving, it takes the place of the car you're in. One car out at a time; 10 s
+-- between calls.
 --
 -- Also Shift: a sprint on foot and a boost in a car, held (and the drag race's boost, DragStrip).
 -- Phones get a SPRINT/BOOST button for it: tap to sprint on foot, hold to boost. Shift lock is off
@@ -41,6 +46,7 @@ local raceCar = require(Game:WaitForChild("raceCar")) :: any
 local CarCall = require(Shared:WaitForChild("CarCall")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
+local Crashes = require(script.Parent.Crashes) :: any
 
 -- Where the cars come from: the town's traffic, and the roads between the plots. Road cars'
 -- uids start "visitor:road:".
@@ -57,7 +63,7 @@ local player = Players.LocalPlayer
 local WALK = 16
 local SPRINT = 26
 local REACH = 14 -- how close to a car the prompt shows
-local GIVE_BACK = 160 -- walk this far from a car you left and it rejoins the traffic
+local HIDDEN = CFrame.new(0, -10000, 0)
 
 local shiftHeld = false
 local buttonOn = false
@@ -66,10 +72,13 @@ local spaceHeld = false
 local driftOn = false
 local driftHinted = false
 local hint: (string, number?) -> () = function() end
--- The uid of the town car the player is in (nil on foot, or in their race car from DRIVE).
+-- The uid of the town car the player is in (nil on foot, or in their race car from DRIVE), and
+-- a townsfolk car's paint (its parked copy has none of its own to send back on getting in again).
 local riding: string? = nil
--- The car last got out of, left parked.
-local left: { uid: string, at: Vector3 }? = nil
+local ridingColor: string? = nil
+-- The car last got out of, left parked: its own copy (`model`) where it was left.
+local left: { uid: string, model: Model, color: string? }? = nil
+local parkedFolder: Folder? = nil
 local busy = false
 -- The player's own car they drove last (for V when none is left out), and when they last called one.
 local lastOwn: string? = nil
@@ -118,22 +127,129 @@ local function applySpeed()
 	end
 end
 
+-- The parked car goes: its copy is taken away and the town's (or road's) own car goes back to
+-- the traffic. (Only when the player gets in, or calls, another car, or no longer owns it.)
 local function giveBack()
 	if left then
-		source(left.uid).give(left.uid)
+		local was = left
 		left = nil
+		local id = was.model:GetAttribute("CrashId")
+		if type(id) == "number" then
+			Crashes.drop(`parked:{id}`)
+		end
+		was.model:Destroy()
+		source(was.uid).give(was.uid)
 		changed()
 	end
 end
 
+-- A copy of the car being driven, to leave parked: taken from the car welded round the avatar
+-- (server/Drive) just before getting out, as it is (paint, mods, skin), without the driver, its
+-- welds, sounds and lights, or the player's titles. Its pivot is put back on the ground under the
+-- avatar, nose along +Z, as server/Drive placed it. nil: not driving.
+local function snapshot(): Model?
+	local character = player.Character
+	local root = rootPart()
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local car = character and character:FindFirstChild("Car") :: Model?
+	if not (root and humanoid and car) then
+		return nil
+	end
+	local pose = root.CFrame * CFrame.new(0, -(root.Size.Y / 2 + humanoid.HipHeight), 0) * CFrame.Angles(0, math.pi, 0)
+	local ok, copy = pcall(function()
+		return car:Clone()
+	end)
+	if not ok or not copy then
+		return nil
+	end
+	local rig = copy:FindFirstChild("Driver")
+	if rig then
+		rig:Destroy()
+	end
+	for _, d in copy:GetDescendants() do
+		if d:IsA("WeldConstraint") or d:IsA("JointInstance") or d:IsA("Sound") or d:IsA("Light") or d:IsA("Script") or d:IsA("LocalScript")
+			or d:IsA("LayerCollector") or d:IsA("Highlight") or d:IsA("Humanoid") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+			d.Massless = false
+			d.LocalTransparencyModifier = 0
+			d:SetAttribute("CarDriveI", nil)
+		elseif d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Trail") or d:IsA("Fire") or d:IsA("Smoke") or d:IsA("Sparkles") then
+			-- (client/CarDrive switches these off on the driven car while its own copy shows.)
+			(d :: any).Enabled = true
+		end
+	end
+	copy.PrimaryPart = nil
+	copy.WorldPivot = pose
+	return copy
+end
+
+-- One invisible solid box round a parked car's body (the meshes themselves never collide, as the
+-- city's parked cars: shared/PropHits), so the player walks round it and client/Crashes can shove it.
+local function addHitbox(m: Model)
+	local pivot = m:GetPivot()
+	local lo, hi = Vector3.new(math.huge, math.huge, math.huge), Vector3.new(-math.huge, -math.huge, -math.huge)
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			local h = d.Size / 2
+			for _, sx in { -1, 1 } do
+				for _, sy in { -1, 1 } do
+					for _, sz in { -1, 1 } do
+						local p = pivot:PointToObjectSpace(d.CFrame * Vector3.new(h.X * sx, h.Y * sy, h.Z * sz))
+						lo = lo:Min(p)
+						hi = hi:Max(p)
+					end
+				end
+			end
+		end
+	end
+	if hi.X <= lo.X or hi.Z <= lo.Z then
+		return
+	end
+	-- From just over the ground (kerbs) to the roof, a touch inside the mirrors and bumpers.
+	local bottom = math.max(lo.Y, 0.6)
+	local size = Vector3.new((hi.X - lo.X) * 0.9, math.max(1, hi.Y - bottom), (hi.Z - lo.Z) * 0.96)
+	local hit = Instance.new("Part")
+	hit.Name = "Hit"
+	hit.Anchored = true
+	hit.Transparency = 1
+	hit.CanCollide = true
+	hit.CanQuery = true
+	hit.CanTouch = false
+	hit.CastShadow = false
+	hit.Size = size
+	hit.CFrame = pivot * CFrame.new((lo.X + hi.X) / 2, bottom + size.Y / 2, (lo.Z + hi.Z) / 2)
+	hit.Parent = m
+end
+
 -- Leaves car `uid` parked at `at` (nose along +Z), standing still: a car with nobody in it never
 -- drives on by itself (Kegan, 2026-12-14: an empty car rolled on into the raceway's barrier).
-local function park(uid: string, at: CFrame)
-	local m = source(uid).take(uid)
-	if m then
-		m:PivotTo(at)
+-- `copy`: the snapshot of it taken before getting out.
+local function park(uid: string, at: CFrame, copy: Model, color: string?)
+	giveBack()
+	-- The town's (or road's) own car stays out of the traffic, out of sight, while this one's parked.
+	local own = source(uid).take(uid)
+	if own then
+		own:PivotTo(HIDDEN)
 	end
-	left = { uid = uid, at = at.Position }
+	if not (parkedFolder and parkedFolder.Parent) then
+		local f = Instance.new("Folder")
+		f.Name = "ParkedCar"
+		f.Parent = workspace
+		parkedFolder = f
+	end
+	copy.Name = uid
+	copy:PivotTo(at)
+	-- Driven into, it's shoved and stays where it stops, as the city's parked cars (client/Crashes).
+	copy:SetAttribute("Parked", true)
+	copy:SetAttribute("ParkedUid", uid)
+	addHitbox(copy)
+	copy.Parent = parkedFolder
+	left = { uid = uid, model = copy, color = color }
 	changed()
 end
 
@@ -152,27 +268,47 @@ function GetIn.enter(uid: string, model: Model)
 		return
 	end
 	busy = true
-	if left and left.uid ~= uid then
-		giveBack()
-	end
+	local again = left ~= nil and left.uid == uid
 	local cf = model:GetPivot()
-	source(uid).take(uid)
+	-- (A parked townsfolk car's copy has no paint of its own to send: the paint it was got in with.)
+	local color = if again and left and left.color then left.color else model:GetAttribute("Color")
+	if not again then
+		source(uid).take(uid)
+	end
+	-- (The parked copy's solid box would shove the avatar as the server sits it in the car's place.)
+	local hit = if again and left then left.model:FindFirstChild("Hit") :: BasePart? else nil
+	if hit then
+		hit.CanCollide = false
+	end
 	local ok, good = pcall(function()
-		return rem:InvokeServer("enter", { uid = uid, model = model:GetAttribute("Model"), color = model:GetAttribute("Color"), cf = cf })
+		return rem:InvokeServer("enter", { uid = uid, model = model:GetAttribute("Model"), color = color, cf = cf })
 	end)
 	busy = false
 	if not (ok and good == true) then
-		if not (left and left.uid == uid) then
+		if not again then
 			source(uid).give(uid)
+		end
+		if hit and hit.Parent then
+			hit.CanCollide = true
 		end
 		return
 	end
-	if left and left.uid == uid then
+	if again and left then
+		-- In the parked car again: its copy goes (the real one is round the avatar now).
+		local id = left.model:GetAttribute("CrashId")
+		if type(id) == "number" then
+			Crashes.drop(`parked:{id}`)
+		end
+		left.model:Destroy()
 		left = nil
+	else
+		-- In another car: the one parked before goes back (one car out at a time), and the
+		-- town's copy of this one hides while the player drives the real one.
+		giveBack()
+		model:PivotTo(HIDDEN)
 	end
-	-- The town's copy hides while the player drives the real one.
-	model:PivotTo(CFrame.new(0, -10000, 0))
 	riding = uid
+	ridingColor = if type(color) == "string" then color else nil
 	if not string.find(uid, "^visitor:") then
 		lastOwn = uid
 	end
@@ -198,21 +334,32 @@ function GetIn.exit()
 		return
 	end
 	busy = true
+	-- The car as it is, taken before the server takes it off the avatar.
+	local copy = snapshot()
 	local ok, good, at, uid = pcall(function()
 		return rem:InvokeServer("exit")
 	end)
 	busy = false
 	if not (ok and good == true) and driving() then
 		-- Still in it (the server said no: a race had just started): the car stays as it is.
+		if copy then
+			copy:Destroy()
+		end
 		return
 	end
 	local was = riding
 	riding = nil
-	if ok and good == true and typeof(at) == "CFrame" and type(uid) == "string" and uid == was then
-		park(uid, at)
-	elseif was then
-		source(was).give(was)
+	if ok and good == true and typeof(at) == "CFrame" and type(uid) == "string" and uid == was and copy then
+		park(uid, at, copy, ridingColor)
+	else
+		if copy then
+			copy:Destroy()
+		end
+		if was then
+			source(was).give(was)
+		end
 	end
+	ridingColor = nil
 	applySpeed()
 	changed()
 end
@@ -302,19 +449,28 @@ function GetIn.stateOf(uid: string): string?
 	return "spawn"
 end
 
--- Calls one of your own cars to you and sits you in it. Returns whether it came.
-function GetIn.spawn(uid: string): boolean
+-- Calls one of your own cars to you and sits you in it (driving, it takes the place of the car
+-- you're in). Returns whether it came. `say`: where a "why not" line goes (the picker's own toast,
+-- over its backdrop), else the line under the top of the screen.
+function GetIn.spawn(uid: string, say: ((string) -> ())?): boolean
 	local rem = remote()
 	local root = rootPart()
+	local tell = say or function(text: string)
+		toast(text)
+	end
 	if busy or not rem or not root or not TownCamera.isWalking() then
 		return false
 	end
 	if driving() and riding == uid then
 		return false
 	end
+	if locked() then
+		tell(CarCall.why("racing"))
+		return false
+	end
 	local wait = CarCall.wait(lastCall, os.clock())
 	if wait > 0 then
-		toast(CarCall.why("wait", wait))
+		tell(CarCall.why("wait", wait))
 		return false
 	end
 	busy = true
@@ -324,24 +480,23 @@ function GetIn.spawn(uid: string): boolean
 	end)
 	busy = false
 	if not (ok and good == true) then
-		toast(CarCall.why(if ok then why else nil, if ok then secs else nil))
+		tell(CarCall.why(if ok then why else nil, if ok then secs else nil))
 		return false
 	end
 	lastCall = os.clock()
-	-- One car out at a time: the one you were in, or left out, goes back to the town's traffic.
+	-- One car out at a time: the one you were in, or left parked (this one too: it's brought
+	-- to you), goes back to the town's traffic.
 	if riding and riding ~= uid then
 		source(riding).give(riding)
 	end
-	if left and left.uid ~= uid then
-		giveBack()
-	end
-	left = nil
+	giveBack()
 	-- The town's copy of this car hides while you drive the real one.
 	local m = TownLife.take(uid)
 	if m then
-		m:PivotTo(CFrame.new(0, -10000, 0))
+		m:PivotTo(HIDDEN)
 	end
 	riding = uid
+	ridingColor = nil
 	lastOwn = uid
 	applySpeed()
 	changed()
@@ -380,7 +535,7 @@ function GetIn.driveUid(): string?
 	return car and car.uid
 end
 
--- V / the car tile: your car, to you.
+-- Your car, to you, with no picker: the one you left, else the last you drove, else your race car.
 function GetIn.call()
 	if driving() then
 		return
@@ -396,6 +551,30 @@ end
 -- Whether you can call a car right now (on foot out in the world).
 function GetIn.canCall(): boolean
 	return TownCamera.isWalking() and not driving()
+end
+
+-- Whether the car picker can bring a car now: out in the world, on foot or driving (a car called
+-- while driving takes the place of the one you're in), but not in a race or another screen.
+function GetIn.canPick(): boolean
+	return TownCamera.isWalking() and not locked()
+end
+
+-- Seconds until another car can be called (0: now).
+function GetIn.coolLeft(): number
+	return CarCall.wait(lastCall, os.clock())
+end
+
+-- The car left parked, and where it is now (nil: none).
+function GetIn.parked(): (string?, Vector3?)
+	if left and left.model.Parent then
+		return left.uid, left.model:GetPivot().Position
+	end
+	return nil, nil
+end
+
+-- The car being driven (nil on foot, or in a car not got in here, as the HUD's DRIVE race car).
+function GetIn.riding(): string?
+	return if driving() then riding else nil
 end
 
 -- Runs fn whenever the car you're in or left out changes.
@@ -459,11 +638,8 @@ local function stepPrompt()
 	for uid, m in WorldLife.cars() do
 		consider(uid, m)
 	end
-	if left then
-		local m = source(left.uid).modelOf(left.uid)
-		if m then
-			consider(left.uid, m)
-		end
+	if left and left.model.Parent then
+		consider(left.uid, left.model)
 	end
 	promptUid, promptModel = bestUid, bestModel
 	if not (bestUid and bestModel) then
@@ -736,11 +912,11 @@ function GetIn.start()
 	TownCamera.onWalking(function(on: boolean)
 		if not on then
 			-- Back to the town view: the town car goes back to the traffic, the sprint stops.
+			-- (A car left parked stays where it is, for when they're back out in the world.)
 			if riding then
 				source(riding).give(riding)
 				riding = nil
 			end
-			giveBack()
 			buttonOn = false
 		end
 		paintButtons()
@@ -798,8 +974,6 @@ function GetIn.start()
 			spaceHeld = true
 		elseif input.KeyCode == Enum.KeyCode.E and not processed and driving() and TownCamera.isWalking() and not TownCamera.isPaused() then
 			task.spawn(GetIn.exit)
-		elseif input.KeyCode == Enum.KeyCode.V and not processed and GetIn.canCall() then
-			task.spawn(GetIn.call)
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input: InputObject)
@@ -811,19 +985,42 @@ function GetIn.start()
 		end
 	end)
 	local wasPaused = TownCamera.isPaused()
+	local nextOwnCheck = 0
 	RunService.RenderStepped:Connect(function()
 		stepPrompt()
-		local root = rootPart()
-		if left and not driving() and root and (root.Position - left.at).Magnitude > GIVE_BACK then
-			giveBack()
+		if left then
+			if not left.model.Parent then
+				-- (Gone with the world it stood in.)
+				left = nil
+				changed()
+			else
+				-- The town's (or road's) own copy stays hidden while this one's parked: streamed
+				-- back in, a town car comes back at its lot.
+				local own = source(left.uid).modelOf(left.uid)
+				if own and own:GetPivot().Position.Y > HIDDEN.Position.Y + 1 then
+					own:PivotTo(HIDDEN)
+				end
+				-- Sold, traded or given away: it goes.
+				if not string.find(left.uid, "^visitor:") and os.clock() >= nextOwnCheck then
+					nextOwnCheck = os.clock() + 2
+					if not ownsCar(left.uid) then
+						giveBack()
+					end
+				end
+			end
 		end
 		-- Another screen took the camera or gave it back: EXIT hides or shows.
 		if TownCamera.isPaused() ~= wasPaused then
 			wasPaused = TownCamera.isPaused()
 			paintButtons()
+			changed()
 		end
 	end)
-	RaceLock.onChange(paintButtons)
+	RaceLock.onChange(function()
+		paintButtons()
+		-- (The car picker's tile hides in a race.)
+		changed()
+	end)
 	paintButtons()
 end
 

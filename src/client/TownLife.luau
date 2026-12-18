@@ -1806,12 +1806,10 @@ function TownLife.cars(): { [string]: Model }
 end
 
 -- Takes a car off the road (the player is getting in): the sim lets go of it and its model
--- stays put for whoever moves it. Returns the model.
+-- stays put for whoever moves it. Returns the model (nil while the town isn't streamed in: the
+-- car is still kept out of the traffic, so it doesn't drive round the town while it's out).
 function TownLife.take(uid: string): Model?
 	local m = modelOf(uid)
-	if not m then
-		return nil
-	end
 	taken[uid] = true
 	Crashes.drop(`town:{uid}`)
 	local a = traffic.agents:get(uid)

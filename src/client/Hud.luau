@@ -783,22 +783,35 @@ function Hud.start()
 	TownCamera.onFree(function(on: boolean)
 		shotDock.Visible = on and cam.Visible
 	end)
-	-- Your car, to you (client/GetIn.call): on foot out in the world, a car tile just over Race
-	-- brings the car you left (or the last you drove, or your race car) to the road beside you.
+	-- Your cars (client/Panels/MyCars): out in the world, on foot or driving, a car tile just over
+	-- Race opens the car picker; the car tapped there comes to the road beside you (GetIn.spawn).
 	-- V does the same on a keyboard.
 	local callTile = Ui.new("Frame", { Name = "CallCar", AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(60, TILE_H), BackgroundTransparency = 1, Visible = false, Parent = root })
 	local _, callFace = Ui.button({ Name = "CallCarButton", Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(TILE, TILE), Parent = callTile }, "showroom", function()
-		task.spawn(GetIn.call)
+		openPanel("mycars")
 	end, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6 })
 	local callIcon = Icons.picture("car", callFace, 38)
 	callIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 	callIcon.Position = UDim2.fromScale(0.5, 0.5)
-	callFace:SetAttribute("Tip", if UserInputService.KeyboardEnabled then "Your car (V)" else "Your car")
+	callFace:SetAttribute("Tip", if UserInputService.KeyboardEnabled then "Your cars (V)" else "Your cars")
 	joinColumn(callTile, 0.5)
 	local callAllowed = false
 	local function paintCall()
-		callTile.Visible = callAllowed and GetIn.canCall()
+		callTile.Visible = callAllowed and GetIn.canPick()
+		-- (Into a race, or another screen took the camera: the picker closes.)
+		if current == "mycars" and not callTile.Visible then
+			close()
+		end
 	end
+	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if input.KeyCode == Enum.KeyCode.V and not processed and callTile.Visible then
+			if current == "mycars" then
+				close()
+			elseif current == nil then
+				openPanel("mycars")
+			end
+		end
+	end)
 	TownCamera.onWalking(function()
 		task.defer(paintCall)
 	end)
