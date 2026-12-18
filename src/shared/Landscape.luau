@@ -60,6 +60,8 @@ local WIGGLE = 70
 
 -- The lake, on the east side, and the bridge across it along the loop (x = LOOP).
 local LAKE_X, LAKE_Z, LAKE_A, LAKE_B = LOOP + 120, -650, 360, 600
+-- The shipwreck cove's beach on its east shore (Landscape.coveCut).
+local COVE_X, COVE_Z = LOOP + 510, -650
 Landscape.DECK = 9 -- the bridge's road top over the roads' start level
 Landscape.BRIDGE = { x = LOOP, z0 = LAKE_Z - 640, z1 = LAKE_Z + 640 }
 local RAMP = 170
@@ -907,6 +909,10 @@ function Landscape.sample(x: number, z: number): Sample
 	if camp and camp.kind == "quarry" then
 		h = Landscape.quarryCut(camp, x, z, h)
 	end
+	-- The shipwreck cove on the lake's east shore (Landscape.coveCut): a sandy beach under a cliff.
+	if x > COVE_X - 70 and x < COVE_X + 160 and math.abs(z - COVE_Z) < 170 then
+		h = Landscape.coveCut(x, z, h)
+	end
 	return { h = h, road = d, lake = lakeQ(x, z), yard = yd }
 end
 
@@ -1042,6 +1048,60 @@ Landscape.TRACK_HALF = 5 -- a camp track's width each side of its middle
 
 
 
+-- The shipwreck cove (shared/Cove; Kegan, 2026-12-18): a crescent of sand on the lake's east shore
+-- under a sheer cliff, the wreck aground on it, a waterfall spilling over the cliff into a pool at
+-- its foot (the sea cave lies behind it, deep under the ridge). In the cove's frame u = x - COVE_X
+-- (east, into the land), v = z - COVE_Z (along the shore): the cliff's foot curves round the beach
+-- (Landscape.coveFoot), its top at COVE_TOP, the falls' notch at v = COVE_FALLS_V with a stream bed
+-- running back east from it, and the pool under the falls. It eases back into the land past
+-- |v| 115..165.
+Landscape.COVE = { x = COVE_X, z = COVE_Z, top = 46, notch = 41, fallsV = 45, poolR = 9 }
+function Landscape.coveFoot(v: number): number
+	return 38 - 0.0045 * v * v
+end
+-- The beach's top at u (the same all along it): from just under the water at the lake's edge up to
+-- the cliff's foot.
+function Landscape.coveBeach(u: number): number
+	return -2.6 + (u + 32) * 0.062
+end
+function Landscape.coveCut(x: number, z: number, h: number): number
+	local c = Landscape.COVE
+	local u, v = x - c.x, z - c.z
+	local av = math.abs(v)
+	if av >= 165 or u < -62 or u > 150 then
+		return h
+	end
+	local foot = Landscape.coveFoot(v)
+	local beach = Landscape.coveBeach(math.min(u, foot))
+	local notch = math.abs(v - c.fallsV) < 8
+	local top = (if notch then c.notch + math.max(0, u - foot) * 0.04 else c.top + 2.5 * math.sin(v / 23 + 0.6) + 1.5 * math.sin(v / 9))
+	local want: number
+	if u < foot then
+		-- The beach, sinking into the lake's bed past its edge; the pool under the falls.
+		want = lerp(h, beach, smooth(-62, -30, u))
+		local pu, pv = u - (Landscape.coveFoot(c.fallsV) - 7), v - c.fallsV
+		local pd = math.sqrt(pu * pu + pv * pv)
+		if pd < c.poolR + 3 then
+			want -= 1.8 * (1 - smooth(c.poolR - 3, c.poolR + 3, pd))
+		end
+	else
+		-- The cliff: a sheer face, then its top easing back into the ridge behind.
+		local face = lerp(beach, top, smooth(foot, foot + 7, u))
+		want = lerp(face, math.max(h, beach), smooth(foot + 25, foot + 100, u))
+	end
+	return lerp(h, want, 1 - smooth(115, 165, av))
+end
+-- Whether (x, z) is the cove's sand (the beach, out to the water) or its cliff.
+function Landscape.inCove(x: number, z: number): (boolean, boolean)
+	local c = Landscape.COVE
+	local u, v = x - c.x, z - c.z
+	if math.abs(v) > 140 or u < -40 or u > 140 then
+		return false, false
+	end
+	local foot = Landscape.coveFoot(v)
+	return u < foot + 1, u >= foot + 1 and u < foot + 30
+end
+
 -- The snow line: higher outside the winter.
 function Landscape.snowLine(season: string?): number
 	return if season == "winter" then 190 else 255
@@ -1148,6 +1208,14 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 	if math.max(math.abs(x), math.abs(z)) > Landscape.COUNTRY + 60 and slope < 0.35 then
 		return Landscape.field(x, z, season)
 	end
+	-- The shipwreck cove: sand to the cliff's foot, then bare rock in bands up its face.
+	local sand, cliff = Landscape.inCove(x, z)
+	if sand then
+		return "Sand"
+	elseif cliff and slope > 0.9 then
+		local band = math.floor((s.h + 3 * math.sin(z / 17)) / 7) % 3
+		return if band == 1 then "Slate" else "Rock"
+	end
 	if s.lake < 1.25 and s.h < Landscape.WATER + 2 then
 		return "Sand"
 	end
@@ -1171,6 +1239,7 @@ end
 
 Landscape.CLEARINGS = {
 	{ x = 3700, z = 4400, r = 30 }, -- the Catacombs' shack in the south-east woods
+	{ x = COVE_X - 5, z = COVE_Z, r = 100 }, -- the shipwreck cove's beach (shared/Cove)
 }
 -- Whether (x, z) is in a clearing, or within margin studs of one.
 function Landscape.clearing(x: number, z: number, margin: number?): boolean
