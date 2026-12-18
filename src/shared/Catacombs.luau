@@ -2964,14 +2964,48 @@ function Catacombs.shackTrees(): { { number } }
 end
 
 -- ---------------------------------------------------------------------------------------------
--- A level's pieces (built once, cached), and its pieces in build chunks.
+-- A level's pieces (cached while wanted), and its pieces in build chunks.
+--
+-- Building a level also fills its lists (rooms, hops, swings, levers, spikes, jets, drops, the
+-- guard's path), which everything else reads; those stay for good. Its pieces (~45k tables for the
+-- four levels, ~35 MB of Lua memory) are let go once the lists exist and again when the player
+-- leaves a level (Catacombs.release, client/Catacombs), and made afresh when it's next built: the
+-- same pieces every time, their lists not added to twice.
 
 local CACHE: { [number]: { Piece } } = {}
+local built: { [number]: boolean } = {}
+-- The lists a level's build adds to, for keeping a rebuild from adding to them again.
+local function lists(level: number): { { any } }
+	HOPS[level] = HOPS[level] or {}
+	return { ROOMS, HOPS[level], SWINGS, Catacombs.DROPS, Catacombs.LEVERS, Catacombs.SPIKES, Catacombs.JETS, Catacombs.GUARD.path }
+end
+local makeLevel: (number) -> { Piece }
 function Catacombs.pieces(level: number): { Piece }
 	local got = CACHE[level]
 	if got then
 		return got
 	end
+	local out: { Piece }
+	if built[level] then
+		local keep = lists(level)
+		local sizes = {}
+		for i, l in keep do
+			sizes[i] = #l
+		end
+		out = makeLevel(level)
+		for i, l in keep do
+			for k = #l, sizes[i] + 1, -1 do
+				l[k] = nil
+			end
+		end
+	else
+		out = makeLevel(level)
+		built[level] = true
+	end
+	CACHE[level] = out
+	return out
+end
+function makeLevel(level: number): { Piece }
 	local out: { Piece }
 	if level == 1 then
 		out = {}
@@ -2992,7 +3026,6 @@ function Catacombs.pieces(level: number): { Piece }
 	else
 		out = level4()
 	end
-	CACHE[level] = out
 	return out
 end
 
@@ -3021,9 +3054,17 @@ function Catacombs.isBig(p: Piece): boolean
 	return math.max(p.w, p.d) > Catacombs.CHUNK * 1.5
 end
 
--- Make sure the levels (and their lists: hops, levers, spikes, jets, swings, spots) exist.
+-- Lets a level's pieces go (it's made again when next asked for: Catacombs.pieces).
+function Catacombs.release(level: number)
+	CACHE[level] = nil
+	CHUNKS[level] = nil
+end
+
+-- Make sure the levels' lists (hops, levers, spikes, jets, swings, spots) exist; their pieces
+-- wait till someone goes down.
 for k = 1, 4 do
 	Catacombs.pieces(k)
+	Catacombs.release(k)
 end
 
 -- ---------------------------------------------------------------------------------------------
