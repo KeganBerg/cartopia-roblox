@@ -52,6 +52,13 @@ local WHY = {
 	["no free crate"] = "No free crates of that kind left",
 	["crate complete"] = "You've won everything in that crate!",
 	["not here"] = "They've left this server",
+	-- Warping to a friend from the world map (server op "friend").
+	["friend gone"] = "Your friend isn't out in the world right now",
+	["friend racing"] = "Your friend is racing. Try again when they finish!",
+	["finish race"] = "Finish your race first",
+	["friend secret"] = "🤫 Your friend is somewhere secret. Find it yourself!",
+	["too soon"] = "Wait a moment, then try again",
+	["claim first"] = "Pick your town first",
 	["friends only"] = "You can visit the towns of friends and crewmates",
 	["no town"] = "They haven't built a town in Cartopia yet",
 	["loading"] = "Their town is on its way. Try again in a moment.",
