@@ -14,6 +14,7 @@
 -- bob, and the portal's colour drifts round the rainbow.
 
 local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -26,6 +27,7 @@ local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local Warp = {}
 -- Opens the "Where to?" picker (set once the HUD's button is built).
 Warp.open = function() end
+Warp.map = function() end
 -- Warps straight somewhere ("hub", "place:<id>", ...; see travel below) with the swirl, as a Warp
 -- menu row does (set once the HUD's button is built; Goals' Go uses it). false: not ready yet.
 Warp.go = function(_to: string, _name: string?): boolean
@@ -383,8 +385,11 @@ function Warp.start(ctx: any)
 		Ui.new("UIGradient", { Rotation = 90, Color = Ui.seq("#eaf3de", "#d6e6c6"), Parent = card })
 		local area = Ui.new("Frame", { Name = "Area", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(math.floor(mapH * MAP_ASPECT), mapH), BackgroundTransparency = 1, Parent = card })
 		local L = P.landscape()
-		-- The land: farmland, the mountains' band, then the towns' plain.
-		worldRect(P, area, "Farmland", 0, 0, L.REACH * 2, L.REACH * 2, "#cfe2a2", 0.04)
+		-- The land: the cliffs round the world's edge, the farmland inside them, the mountains'
+		-- band, then the towns' plain. (The cliffs' foot is about 400 in from the edge: the camps
+		-- stand at it, so their pins sit right by the grey.)
+		worldRect(P, area, "Cliffs", 0, 0, L.REACH * 2, L.REACH * 2, "#a8a29a", 0.04)
+		worldRect(P, area, "Farmland", 0, 0, (L.REACH - 400) * 2, (L.REACH - 400) * 2, "#cfe2a2", 0.03)
 		worldRect(P, area, "Country", 0, 0, L.COUNTRY * 2, L.COUNTRY * 2, "#93c27f", 0.06)
 		worldRect(P, area, "Towns", 0, 0, L.INNER * 2, L.INNER * 2, "#bfe2a9", 0.02)
 		-- The ring roads, the Country Loop and the Farm Loop.
@@ -482,6 +487,22 @@ function Warp.start(ctx: any)
 					end
 				end, p.id == "highvale" or p.id == "meridian", if p.id == "highvale" or p.id == "meridian" then 1 else nil)
 			end
+		end
+		-- Which way is north (the world's -z: the mountain pass side), in the card's corner: a
+		-- needle turned to point there, an N at its tip.
+		do
+			local nx, ny = P.mapXY(0, -1000)
+			local ang = math.deg(math.atan2(nx, ny)) -- clockwise from straight up the card
+			local rose = Ui.new("Frame", { Name = "North", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -12), Size = UDim2.fromOffset(60, 60), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.1, ZIndex = 8, Parent = card }, {
+				Ui.round(),
+				Ui.stroke(3, Color3.fromHex("#5e35b1")),
+			})
+			local turn = Ui.new("Frame", { Name = "Needle", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(60, 60), BackgroundTransparency = 1, Rotation = ang, ZIndex = 9, Parent = rose })
+			Ui.new("Frame", { Name = "Tip", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(6, 20), BackgroundColor3 = Color3.fromHex("#e53935"), BorderSizePixel = 0, ZIndex = 9, Parent = turn }, { Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+			Ui.new("Frame", { Name = "Tail", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(6, 14), BackgroundColor3 = Color3.fromHex("#90a4ae"), BorderSizePixel = 0, ZIndex = 9, Parent = turn }, { Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+			-- The N stays upright, out past the needle's tip.
+			local r = math.rad(ang)
+			Ui.text({ Name = "N", Text = "N", TextSize = 18, Stroke = 2, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, math.sin(r) * 21, 0.5, -math.cos(r) * 21), Size = UDim2.fromOffset(18, 18), ZIndex = 10, Parent = rose })
 		end
 		-- You: a dot with a soft ring, following you while the map is open.
 		local you = Ui.new("Frame", { Name = "You", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = Color3.fromHex("#2f6fd6"), ZIndex = 7, Parent = area }, {
@@ -647,6 +668,55 @@ function Warp.start(ctx: any)
 	face:SetAttribute("Tip", "Warp")
 	-- (What the "warp" tip pulses, client/Popups/Tips; its Show me opens the picker.)
 	face:SetAttribute("Tut", "warp")
+	-- The world map on its own (M anywhere outside Meridian, whose own map M opens there): the
+	-- same map as the Warp menu's Places, pins and all.
+	local function worldMapPanel()
+		if open and open.Parent then
+			if open.Name == "WorldMap" then
+				open:Destroy()
+				open = nil
+			end
+			return
+		end
+		if busy or me:GetAttribute("NeedsPlot") == true then
+			return
+		end
+		local P = places()
+		if not P then
+			return
+		end
+		local overlay: Instance
+		local function close()
+			if overlay and overlay.Parent then
+				overlay:Destroy()
+			end
+			open = nil
+		end
+		local o, _sheet, body = Ui.panel(ctx.gui, "🗺️ Map", { width = 560, height = 470, onClose = close })
+		overlay = o
+		overlay.Name = "WorldMap"
+		open = overlay
+		pcall(Sfx.menuOpen)
+		local list = Ui.new("Frame", { Name = "List", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = body })
+		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), Parent = list })
+		Ui.new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
+		worldMap(list, 1, P)
+	end
+	Warp.map = worldMapPanel
+	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if processed or input.KeyCode ~= Enum.KeyCode.M then
+			return
+		end
+		-- (Inside Meridian, M is its own map's: client/Popups/CityMap.)
+		local okCity, CityMapUi = pcall(require, script.Parent.CityMap)
+		if okCity and CityMapUi.shown and (CityMapUi.shown() or os.clock() - (CityMapUi.lastKey or -1) < 0.2) then
+			return
+		end
+		if open and open.Parent and open.Name ~= "WorldMap" then
+			return
+		end
+		worldMapPanel()
+	end)
 	Warp.open = pick
 	Warp.go = function(to: string, name: string?): boolean
 		if busy or me:GetAttribute("NeedsPlot") == true then
