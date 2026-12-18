@@ -26,12 +26,16 @@ local function root(): Instance?
 	return hud and hud:FindFirstChild("Root")
 end
 
--- Is the land round this player in?
-local function landIn(): boolean
+-- How long the far land may keep the pill up once the ground round the player is in: the game is
+-- playable without it, and its meshes can take minutes to arrive on a slow connection.
+local FAR_WAIT = 20
+
+-- Is the land round this player in? (`waited`: seconds since joining.)
+local function landIn(waited: number): boolean
 	local world = workspace:FindFirstChild("World")
 	local folder = world and world:FindFirstChild("Landscape")
 	local terrain = (folder and folder:GetAttribute("TerrainSeconds") ~= nil) or Players.LocalPlayer:GetAttribute("LandNear") == true
-	return terrain and Horizon.drawn == true
+	return terrain and (Horizon.drawn == true or waited >= FAR_WAIT)
 end
 
 -- The pill: navy, a soft white ring turning (a gradient arc, no hard ends) and the word.
@@ -186,7 +190,7 @@ function LandHint.start()
 			-- One step at a time under pcall: an error mid-check used to end this loop with the
 			-- pill still up, so it stayed on screen for the rest of the visit.
 			local ok, done = pcall(function(): boolean
-				if landIn() then
+				if landIn(os.clock() - started) then
 					return true
 				end
 				missing += 0.25
