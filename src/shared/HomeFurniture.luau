@@ -382,7 +382,7 @@ DRAW["floor-lamp"] = function(k, w, d, c)
 	k:pole("LampStem", 0, 0.35, 0, 5.05, 0.15, BLACK, "Metal")
 	k:pole("Harp", 0, 5.1, 0, 0.12, 0.9, BLACK, "Metal")
 	local s = k:pole("LampShade", 0, 5.2, 0, 1.4, 1.6, c, "SmoothPlastic")
-	k:pole("ShadeTrim", 0, 6.5, 0, 0.1, 1.65, shade(c, 0.7), "SmoothPlastic")
+	k:pole("ShadeTrim", 0, 6.45, 0, 0.1, 1.65, shade(c, 0.7), "SmoothPlastic")
 	local glow = k:pole("LampGlow", 0, 5.25, 0, 1.2, 1.2, "#fff3e0", "Neon")
 	glow.lamp = true
 	glow.light = { range = 14, brightness = 1, colour = "#ffd9a0" }
@@ -427,23 +427,24 @@ end
 
 -- Decor
 DRAW["rug"] = function(k, w, d, c)
-	k:box("Rug", 0, 0, 0, w, 0.08, d, c, "SmoothPlastic")
-	k:box("RugBorder", 0, 0.08, 0, w - 0.6, 0.02, d - 0.6, shade(c, 1.2), "SmoothPlastic")
-	k:box("RugInner", 0, 0.1, 0, w - 1.4, 0.02, d - 1.4, c, "SmoothPlastic")
+	-- (Its layers clear of every floor finish's top, so none flicker: 0.1 flats, 0.16 rooms.)
+	k:box("Rug", 0, 0.02, 0, w, 0.16, d, c, "SmoothPlastic")
+	k:box("RugBorder", 0, 0.18, 0, w - 0.6, 0.02, d - 0.6, shade(c, 1.2), "SmoothPlastic")
+	k:box("RugInner", 0, 0.2, 0, w - 1.4, 0.02, d - 1.4, c, "SmoothPlastic")
 	-- A pattern: a diamond in the middle and stripes at each end; fringes past the ends.
-	local dia = k:box("RugDiamond", 0, 0.12, 0, math.min(w, d) * 0.35, 0.02, math.min(w, d) * 0.35, shade(c, 0.75), "SmoothPlastic")
+	local dia = k:box("RugDiamond", 0, 0.22, 0, math.min(w, d) * 0.35, 0.02, math.min(w, d) * 0.35, shade(c, 0.75), "SmoothPlastic")
 	dia.ry = (dia.ry or 0) + math.pi / 4
 	for _, e in { -1, 1 } do
-		k:box("Fringe", e * (w / 2 + 0.2), 0, 0, 0.4, 0.04, d - 0.4, "#f5f0e6", "SmoothPlastic")
+		k:box("Fringe", e * (w / 2 + 0.2), 0.02, 0, 0.4, 0.06, d - 0.4, "#f5f0e6", "SmoothPlastic")
 	end
 end
 DRAW["round-rug"] = function(k, w, d, c)
-	k:pole("Rug", 0, 0, 0, 0.08, w, c, "SmoothPlastic")
-	k:pole("RugRing", 0, 0.08, 0, 0.02, w - 0.8, shade(c, 1.2), "SmoothPlastic")
-	k:pole("RugMiddle", 0, 0.1, 0, 0.02, w - 1.8, c, "SmoothPlastic")
-	k:pole("RugRing", 0, 0.12, 0, 0.02, w * 0.45, shade(c, 0.75), "SmoothPlastic")
-	k:pole("RugMiddle", 0, 0.14, 0, 0.02, w * 0.3, c, "SmoothPlastic")
-	k:pole("RugDot", 0, 0.16, 0, 0.02, 0.8, shade(c, 1.35), "SmoothPlastic")
+	k:pole("Rug", 0, 0.02, 0, 0.16, w, c, "SmoothPlastic")
+	k:pole("RugRing", 0, 0.18, 0, 0.02, w - 0.8, shade(c, 1.2), "SmoothPlastic")
+	k:pole("RugMiddle", 0, 0.2, 0, 0.02, w - 1.8, c, "SmoothPlastic")
+	k:pole("RugRing", 0, 0.22, 0, 0.02, w * 0.45, shade(c, 0.75), "SmoothPlastic")
+	k:pole("RugMiddle", 0, 0.24, 0, 0.02, w * 0.3, c, "SmoothPlastic")
+	k:pole("RugDot", 0, 0.26, 0, 0.02, 0.8, shade(c, 1.35), "SmoothPlastic")
 end
 DRAW["plant"] = function(k, w, d, c)
 	-- A glazed pot with a rim and soil, a fiddle-leaf fig: a stem and leaves turned every way.
@@ -657,7 +658,7 @@ DRAW["hot-tub"] = function(k, w, d, c)
 	end
 
 	k:box("TubWater", 0, 2.4, 0, w - 1.2, 0.7, d - 1.2, "#4dd0e1", "Glass").t = 0.25
-	local glow = k:box("TubGlow", 0, 2.2, 0, w - 1.6, 0.1, d - 1.6, "#80deea", "Neon")
+	local glow = k:box("TubGlow", 0, 2.15, 0, w - 1.6, 0.1, d - 1.6, "#80deea", "Neon")
 	glow.lamp = true
 	glow.light = { range = 14, brightness = 1.2, colour = "#80deea" }
 	-- Seats round the inside, headrests, jets, bubbles.
@@ -704,7 +705,7 @@ DRAW["car-stand"] = function(k, w, d, c)
 		k:pole("SpotStand", e * (w / 2 - 0.7), 0, d / 2 - 0.7, 6, 0.2, BLACK, "Metal")
 		local spot = k:pole("Spot", e * (w / 2 - 0.7), 6, d / 2 - 1, 1.2, 0.9, BLACK, "Metal")
 		spot.rx = -0.9
-		k:pole("SpotGlow", e * (w / 2 - 0.7), 6, d / 2 - 1.5, 0.05, 0.7, "#fff3e0", "Neon").lamp = true
+		k:pole("SpotGlow", e * (w / 2 - 0.7), 6.03, d / 2 - 1.5, 0.05, 0.7, "#fff3e0", "Neon").lamp = true
 	end
 end
 
@@ -805,7 +806,7 @@ DRAW["canopy-bed"] = function(k, w, d, c)
 	-- Drapes tied back at each post.
 	for _, x in { -1, 1 } do
 		for _, z in { -1, 1 } do
-			k:box("Drape", x * (w / 2 - 0.7), 2.5, z * (d / 2 - 0.7), 0.5, 7.6, 0.5, shade(c, 1.5), "SmoothPlastic")
+			k:box("Drape", x * (w / 2 - 0.73), 2.5, z * (d / 2 - 0.73), 0.5, 7.6, 0.5, shade(c, 1.5), "SmoothPlastic")
 			k:box("DrapeTie", x * (w / 2 - 0.7), 5, z * (d / 2 - 0.7), 0.6, 0.2, 0.6, "#c9a227", "Metal")
 		end
 	end
@@ -1069,12 +1070,12 @@ DRAW["koi-pond"] = function(k, w, d, c)
 		local a = i * 1.05
 		k:ball("PondStone", math.cos(a) * (w / 2 - 0.3), 1.2, math.sin(a) * (d / 2 - 0.3), 0.9, "#757575", "Slate")
 	end
-	k:box("PondGlow", 0, 0.25, 0, w - 2, 0.05, d - 2, "#80cbc4", "Neon").lamp = true
+	k:box("PondGlow", 0, 0.31, 0, w - 2, 0.05, d - 2, "#80cbc4", "Neon").lamp = true
 end
 DRAW["trophy-wall"] = function(k, w, d, c)
 	local gold = "#d4a72c"
 	k:box("TrophyWall", 0, 0, d / 2 - 0.4, w, 10, 0.8, "#1a237e", "SmoothPlastic", true)
-	k:box("WallTrim", 0, 9.6, d / 2 - 0.9, w, 0.4, 0.3, gold, "Metal")
+	k:box("WallTrim", 0, 9.55, d / 2 - 0.9, w, 0.4, 0.3, gold, "Metal")
 	k:box("Banner", 0, 7.4, d / 2 - 0.85, w * 0.5, 1.6, 0.06, "#c62828", "SmoothPlastic")
 	k:box("BannerStripe", 0, 7.5, d / 2 - 0.9, w * 0.5 - 0.4, 0.15, 0.04, gold, "Metal")
 	for row, y in { 1.8, 4.6 } do

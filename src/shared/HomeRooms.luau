@@ -99,7 +99,7 @@ HomeRooms.TERRACE = 9 -- the penthouse terrace's depth past its glass
 local function glazing(k: any, x0: number, x1: number, slide: { number }?, lite: boolean?)
 	if lite then
 		-- (Far off: one pane with its frame, the door's frame as two mullions.)
-		k:box("Glass", (x0 + x1) / 2, 0, 0.2, x1 - x0, H, 0.3, GLASS, "Glass", true).t = 0.55
+		k:box("Glass", (x0 + x1) / 2, 0.1, 0.2, x1 - x0 - 0.04, H - 0.3, 0.3, GLASS, "Glass", true).t = 0.55
 		if slide then
 			k:box("DoorFrame", slide[1], 0, 0.2, 0.4, H, 0.6, FRAME, "Metal")
 			k:box("DoorFrame", slide[2], 0, 0.2, 0.4, H, 0.6, FRAME, "Metal")
@@ -111,7 +111,7 @@ local function glazing(k: any, x0: number, x1: number, slide: { number }?, lite:
 		if b - a < 0.2 then
 			return
 		end
-		k:box("Glass", (a + b) / 2, 0, 0.2, b - a, H, 0.3, GLASS, "Glass", true).t = 0.55
+		k:box("Glass", (a + b) / 2, 0.1, 0.2, b - a - 0.04, H - 0.3, 0.3, GLASS, "Glass", true).t = 0.55
 		-- Mullions about every 7 studs.
 		local n = math.max(1, math.floor((b - a) / 7 + 0.5))
 		for i = 1, n - 1 do
@@ -125,7 +125,7 @@ local function glazing(k: any, x0: number, x1: number, slide: { number }?, lite:
 		k:box("DoorFrame", slide[1], 0, 0.2, 0.4, H, 0.6, FRAME, "Metal")
 		k:box("DoorFrame", slide[2], 0, 0.2, 0.4, H, 0.6, FRAME, "Metal")
 		k:box("DoorHead", (slide[1] + slide[2]) / 2, 8.6, 0.2, slide[2] - slide[1], 0.4, 0.6, FRAME, "Metal")
-		k:box("Transom", (slide[1] + slide[2]) / 2, 9, 0.2, slide[2] - slide[1], H - 9, 0.3, GLASS, "Glass", true).t = 0.55
+		k:box("Transom", (slide[1] + slide[2]) / 2, 9, 0.2, slide[2] - slide[1] - 0.04, H - 9.2, 0.3, GLASS, "Glass", true).t = 0.55
 		local dw = slide[2] - slide[1]
 		k:box("SlideDoor", slide[2] + dw / 2 - 0.2, 0, 0.75, dw, 8.6, 0.2, GLASS, "Glass").t = 0.5
 		k:box("SlideRail", slide[2] + dw / 2 - 0.2, 8.5, 0.75, dw + 0.2, 0.15, 0.3, FRAME, "Metal")
@@ -134,7 +134,7 @@ local function glazing(k: any, x0: number, x1: number, slide: { number }?, lite:
 	end
 	-- A sill and a head rail along the whole run.
 	k:box("Sill", (x0 + x1) / 2, 0, 0.45, x1 - x0, 0.3, 0.6, FRAME, "Metal")
-	k:box("Head", (x0 + x1) / 2, H - 0.4, 0.45, x1 - x0, 0.4, 0.6, FRAME, "Metal")
+	k:box("Head", (x0 + x1) / 2, H - 0.42, 0.45, x1 - x0 + 0.04, 0.4, 0.6, FRAME, "Metal") -- (its top a hair under the ceiling and walls')
 end
 
 -- A balcony out past the glass: x0..x1, dep deep, glass balustrade on its three open sides.
@@ -149,7 +149,7 @@ local function balcony(k: any, x0: number, x1: number, dep: number, colour: stri
 	end
 	k:box("Balcony", cx, -1.2, -dep / 2, w, 1.2, dep, colour, "Concrete", true)
 	k:box("BalconyDeck", cx, 0, -dep / 2, w - 0.4, 0.05, dep - 0.2, "#a1887f", "WoodPlanks", true)
-	k:box("BalconyEdge", cx, -1.3, -dep + 0.15, w + 0.1, 0.3, 0.3, FRAME, "Metal")
+	k:box("BalconyEdge", cx, -1.3, -dep + 0.13, w + 0.1, 0.3, 0.3, FRAME, "Metal")
 	-- Glass panes in a frame, a hand rail on top (solid: nobody steps off).
 	k:box("Balustrade", cx, 0, -dep + 0.25, w - 0.4, 3.4, 0.15, "#cfe6f2", "Glass", true).t = 0.6
 	k:box("HandRail", cx, 3.4, -dep + 0.25, w, 0.25, 0.35, "#b0bec5", "Metal")
@@ -499,7 +499,7 @@ local function bookRow(r: any, u0: number, u1: number, y: number, fv: number, s:
 		-- (A run of books in one colour and height a part, so a wall of shelves stays cheap.)
 		local w = 1.3 + ((k + i) % 3) * 0.45
 		local h = 1.1 + ((k * 3 + i) % 4) * 0.15
-		r:span("Book", u, u + w - 0.12, y, math.min(fv, fv + s * 0.8), math.max(fv, fv + s * 0.8), h, BOOKS[1 + (k + i) % #BOOKS], "SmoothPlastic")
+		r:span("Book", u, u + w - 0.12, y, math.min(fv - s * 0.06, fv + s * 0.74), math.max(fv - s * 0.06, fv + s * 0.74), h, BOOKS[1 + (k + i) % #BOOKS], "SmoothPlastic")
 		u += w
 	end
 end
@@ -807,7 +807,7 @@ extraRooms = function(out: { Piece }, st: any, r: any, P: any)
 			end
 			r:pole("BathLight", uc, H - 0.45, vc, 0.12, 1.2, "#fff3e0", "Neon").lamp = true
 		elseif kind == "arcade" then
-			r:span("ArcadeFloor", u0 + 1, u1 - 1, 0.1, v0 + 1, v1 - 1, 0.06, "#1a1033", "SmoothPlastic")
+			r:span("ArcadeFloor", u0 + 1.03, u1 - 1.03, 0.1, v0 + 1.03, v1 - 1.03, 0.06, "#1a1033", "SmoothPlastic")
 			for _, e in { 0, 1 } do
 				r:span("ArcadeEdge", u0 + 1, u1 - 1, 0.17, if e == 0 then v0 + 1 else v1 - 1.3, if e == 0 then v0 + 1.3 else v1 - 1, 0.02, "#e040fb", "Neon").lamp = e == 0
 			end
@@ -823,7 +823,7 @@ extraRooms = function(out: { Piece }, st: any, r: any, P: any)
 			stage(out, st, "lava-lamp", u1 - 2.5, v1 - 2.5, 0)
 		elseif kind == "music" then
 			r:span("StageFloor", uc - 9, uc + 9, 0.1, v0 + 1, v0 + 11, 0.9, "#3e2723", "WoodPlanks", true)
-			r:span("StageEdge", uc - 9, uc + 9, 0.95, v0 + 10.8, v0 + 11, 0.06, "#ffb74d", "Neon").lamp = true
+			r:span("StageEdge", uc - 9, uc + 9, 0.95, v0 + 10.82, v0 + 11.02, 0.06, "#ffb74d", "Neon").lamp = true
 			stage(out, st, "dj-booth", uc + 4, v0 + 6, math.pi)
 			stage(out, st, "piano", uc - 4.5, v1 - 5, 0)
 			for _, e in { -1, 1 } do
@@ -836,7 +836,7 @@ extraRooms = function(out: { Piece }, st: any, r: any, P: any)
 			stage(out, st, "plant", u0 + 2.5, v1 - 2.5, 0)
 			pendant(r, uc, v0 + 6, "#ffb74d")
 		elseif kind == "spa" then
-			r:span("SpaTiles", u0 + 1, u1 - 1, 0.1, v0 + 1, v1 - 1, 0.06, "#e0e7e9", "Marble")
+			r:span("SpaTiles", u0 + 1.03, u1 - 1.03, 0.1, v0 + 1.03, v1 - 1.03, 0.06, "#e0e7e9", "Marble")
 			stage(out, st, "hot-tub", uc - 3, vc - 1, 0)
 			-- Two massage beds, rolled towels, candles, bamboo in a long planter.
 			for _, e in { 0, 1 } do
@@ -855,7 +855,7 @@ extraRooms = function(out: { Piece }, st: any, r: any, P: any)
 			end
 			pendant(r, uc - 3, vc - 1, "#eceff1")
 		elseif kind == "office" then
-			r:span("OfficeFloor", u0 + 1, u1 - 1, 0.1, v0 + 1, v1 - 1, 0.06, "#8d6e63", "WoodPlanks")
+			r:span("OfficeFloor", u0 + 1.03, u1 - 1.03, 0.1, v0 + 1.03, v1 - 1.03, 0.06, "#8d6e63", "WoodPlanks")
 			stage(out, st, "desk", uc - 3, vc, math.pi)
 			stage(out, st, "gaming-chair", uc - 3, vc - 2.6, math.pi, "#37474f")
 			stage(out, st, "desk", uc + 4, vc, math.pi)
@@ -867,7 +867,7 @@ extraRooms = function(out: { Piece }, st: any, r: any, P: any)
 			pendant(r, uc - 3, vc, "#37474f")
 			pendant(r, uc + 4, vc, "#37474f")
 		elseif kind == "gallery" then
-			r:span("GalleryFloor", u0 + 1, u1 - 1, 0.1, v0 + 1, v1 - 1, 0.06, "#eeeeee", "Marble")
+			r:span("GalleryFloor", u0 + 1.03, u1 - 1.03, 0.1, v0 + 1.03, v1 - 1.03, 0.06, "#eeeeee", "Marble")
 			-- Two free-standing white walls hung with art, sculptures on plinths between them, a bench.
 			for _, e in { -1, 1 } do
 				local gv = vc + e * (D / 2 - 3)
@@ -890,7 +890,7 @@ extraRooms = function(out: { Piece }, st: any, r: any, P: any)
 			r:span("GalleryBench", uc - 2.5, uc + 2.5, 1.5, vc - 0.8, vc + 0.8, 0.5, "#5d4037", "Wood", true)
 			r:span("GalleryBenchBase", uc - 2, uc + 2, 0.1, vc - 0.6, vc + 0.6, 1.4, "#263238", "Metal")
 		elseif kind == "trophy" then
-			r:span("TrophyFloor", u0 + 1, u1 - 1, 0.1, v0 + 1, v1 - 1, 0.06, "#263238", "SmoothPlastic")
+			r:span("TrophyFloor", u0 + 1.03, u1 - 1.03, 0.1, v0 + 1.03, v1 - 1.03, 0.06, "#263238", "SmoothPlastic")
 			local n = math.max(1, math.min(3, math.floor((W - 4) / 6)))
 			for j = 1, n do
 				stage(out, st, "trophy-case", u0 + 2 + (j - 0.5) * (W - 4) / n, v0 + 2, math.pi)
@@ -925,7 +925,8 @@ extraRooms = function(out: { Piece }, st: any, r: any, P: any)
 			line("CourtLine", L - 0.3, L, -Wd, Wd, "#ffffff")
 			line("CourtLine", -0.15, 0.15, -Wd, Wd, "#ffffff")
 			for _, e in { -1, 1 } do
-				line("CourtKey", if e < 0 then -L else L - 10, if e < 0 then -L + 10 else L, -3.5, 3.5, "#c62828")
+				line("CourtKey", if e < 0 then -L + 0.3 else L - 10, if e < 0 then -L + 10 else L - 0.3, -3.5, 3.5, "#c62828")
+				r.out[#r.out].y -= 0.01 -- (under the lines it meets)
 				local hx, hy = at(e * (L - 1), 0)
 				local bx, by = at(e * (L - 1.35), 0) -- (on the pole)
 				r:pole("HoopPole", hx, 0.1, hy, 11, 0.5, "#37474f", "Metal")
@@ -954,7 +955,7 @@ extraRooms = function(out: { Piece }, st: any, r: any, P: any)
 			local pr = math.min(W, D) * 0.18
 			local pu, pv = uc + W * 0.15, vc - D * 0.1
 			r:pole("PondRim", pu, 0.1, pv, 0.75, pr * 2 + 1.2, "#9e9e9e", "Slate")
-			r:pole("Pond", pu, 0.15, pv, 0.7, pr * 2, "#4fa3c7", "Glass").t = 0.25
+			r:pole("Pond", pu, 0.15, pv, 0.65, pr * 2, "#4fa3c7", "Glass").t = 0.25
 			for k = 0, 2 do
 				local a = k * 2.1 + seed % 3
 				r:pole("LilyPad", pu + math.cos(a) * pr * 0.5, 0.88, pv + math.sin(a) * pr * 0.5, 0.05, 1.4, "#4caf50", "SmoothPlastic")
@@ -1264,7 +1265,7 @@ local function penthouseRooms(out: { Piece }, st: any, r: any)
 		stage(out, st, "bar-stool", d0 + 3, dv0 + 3, 0, "#c8a27a")
 		local s0, s1, sv0, sv1 = P.study[1], P.study[2], P.study[3], P.study[4]
 		local su, sv = (s0 + s1) / 2, (sv0 + sv1) / 2
-		r:span("StudyRug", s0 + 1, s1 - 1, 0.1, sv0 + 1, sv1 - 1, 0.06, "#6d4c41", "SmoothPlastic")
+		r:span("StudyRug", s0 + 1.03, s1 - 1.03, 0.1, sv0 + 1.03, sv1 - 1.03, 0.06, "#6d4c41", "SmoothPlastic")
 		r:span("StudyRugBorder", s0 + 1.8, s1 - 1.8, 0.16, sv0 + 1.8, sv1 - 1.8, 0.02, "#d7ccc8", "SmoothPlastic")
 		r:span("StudyRugInner", s0 + 2.2, s1 - 2.2, 0.17, sv0 + 2.2, sv1 - 2.2, 0.02, "#6d4c41", "SmoothPlastic")
 		for i = -1, 1 do
@@ -1528,10 +1529,10 @@ function hallDress(r: any, st: any, hall: number, outer: number)
 			return w - e * dep
 		end
 		-- Feature paint, wainscot and its rail, a crown moulding.
-		r:box("HallPaint", at(0.05), 0, 0, 0.1, H, len - 0.2, paint, "SmoothPlastic")
-		r:box("Wainscot", at(0.12), 0.6, 0, 0.12, 3, len - 0.2, OAKW, "Wood")
-		r:box("WainscotRail", at(0.2), 3.55, 0, 0.25, 0.25, len - 0.2, "#6d4c33", "Wood")
-		r:box("Crown", at(0.15), H - 0.6, 0, 0.3, 0.3, len - 0.2, TRIM, "SmoothPlastic")
+		r:box("HallPaint", at(0.05), 0, 0, 0.1, H, len - 0.1, paint, "SmoothPlastic")
+		r:box("Wainscot", at(0.12), 0.6, 0, 0.12, 3, len - 0.3, OAKW, "Wood")
+		r:box("WainscotRail", at(0.2), 3.55, 0, 0.25, 0.25, len - 0.4, "#6d4c33", "Wood")
+		r:box("Crown", at(0.15), H - 0.6, 0, 0.3, 0.3, len - 0.25, TRIM, "SmoothPlastic")
 		-- Framed art in the middle, a sconce either side.
 		local aw = math.min(5, len * 0.3)
 		r:box("ArtFrame", at(0.15), 4.6, 0, 0.2, 3.4, aw + 0.4, "#212121", "Wood")
@@ -1615,14 +1616,14 @@ local function bathroom(k: any, b: any, seed: number)
 	k:span("ShowerTray", x0 + 0.2, sx1, 0.15, sz0, z1 - 0.15, 0.3, "#fafafa", "Marble")
 	k:pole("ShowerDrain", (x0 + sx1) / 2, 0.45, (sz0 + z1) / 2, 0.02, 0.5, "#90a4ae", "Metal")
 	k:span("ShowerGlass", sx1, sx1 + 0.15, 0.45, sz0, z1 - 0.15, 7, "#cfe6f2", "Glass").t = 0.6
-	k:span("GlassFrame", sx1 - 0.02, sx1 + 0.17, 0.45, sz0, sz0 + 0.15, 7, "#90a4ae", "Metal")
-	k:span("GlassFrame", sx1 - 0.02, sx1 + 0.17, 7.45, sz0, z1 - 0.15, 0.12, "#90a4ae", "Metal")
+	k:span("GlassFrame", sx1 - 0.02, sx1 + 0.17, 0.45, sz0 - 0.02, sz0 + 0.15, 7, "#90a4ae", "Metal")
+	k:span("GlassFrame", sx1 - 0.02, sx1 + 0.17, 7.45, sz0, z1 - 0.13, 0.12, "#90a4ae", "Metal")
 	k:pole("ShowerHead", x0 + 1.7, 7.8, z1 - 1.6, 0.15, 1, "#b0bec5", "Metal")
 	k:rod("ShowerArm", x0 + 0.9, 8.02, z1 - 1.6, 1.8, 0.15, "#b0bec5", "Metal")
 	k:box("ShowerRiser", x0 + 0.22, 3.6, z1 - 1.6, 0.15, 4.5, 0.15, "#b0bec5", "Metal")
 	k:box("ShowerValve", x0 + 0.24, 3.8, z1 - 1.6, 0.2, 0.5, 0.5, "#b0bec5", "Metal")
 	k:span("Niche", x0 + 0.6, x0 + 2.6, 5, z1 - 0.3, z1 - 0.14, 1.3, "#5d6b74", "SmoothPlastic")
-	k:span("NicheShelf", x0 + 0.6, x0 + 2.6, 5, z1 - 0.7, z1 - 0.14, 0.08, "#fafafa", "Marble")
+	k:span("NicheShelf", x0 + 0.63, x0 + 2.57, 5.03, z1 - 0.7, z1 - 0.16, 0.08, "#fafafa", "Marble")
 	for i, c in { "#ef9a9a", "#80cbc4", "#fff59d" } do
 		k:pole("Bottle", x0 + 0.6 + i * 0.5, 5.08, z1 - 0.45, 0.7 + (i % 2) * 0.2, 0.3, c, "SmoothPlastic")
 	end
