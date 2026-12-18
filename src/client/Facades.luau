@@ -7,8 +7,9 @@
 -- Meridian towers, client/Farmland's Highvale ones while they're drawn) is watched here: a few
 -- times a second the faces turned towards the camera and near it are cut into chunks of windows
 -- (shared/Facades.chunk), the nearest MAX of them within REACH are built, nearest first and a
--- little each frame, and any that fall out of reach are dropped at once. So only the windows round
--- the player ever hold their detail, and a whole skyline costs no more than one street.
+-- little each frame, and any that fall out of reach are dropped. So only the windows round
+-- the player ever hold their detail, and a whole skyline costs no more than one street. Chunks
+-- out of reach dissolve away (client/FadeIn) rather than vanishing.
 --
 -- A chunk that would stand inside another tower (where a podium or wing meets a face) isn't built.
 -- While the camera or the player is inside a tower (its walk-in floors, shared/Floors), none of that
@@ -48,6 +49,7 @@ local REACH_LOW, OUT_LOW, MAX_LOW = 140, 170, 26
 -- How often the wanted chunks are worked out (seconds), and how long of each frame may go on
 -- building them.
 local EVERY = 0.2
+local FOCUS_FAR = 150 -- the camera's focus further than this from the camera isn't where it's looking
 local BUDGET = 0.002
 
 local SIDES = { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }
@@ -187,17 +189,27 @@ local function faceFrame(part: BasePart, face: Enum.NormalId): (CFrame, number)
 	return CFrame.fromMatrix(foot, up:Cross(n), up, n), across
 end
 
-local function dropFace(fr: FaceRec, key: number?)
+-- (soft: out of reach, so it dissolves away; a face turned from the camera or a tower being
+-- walked in clears at once.)
+local function dropFace(fr: FaceRec, key: number?, soft: boolean?)
+	local function drop(c: any)
+		if soft then
+			FadeIn.out(c.model)
+		else
+			FadeIn.stop(c.model)
+			c.model:Destroy()
+		end
+	end
 	if key then
 		local c = fr.built[key]
 		if c then
-			c.model:Destroy()
+			drop(c)
 			fr.built[key] = nil
 		end
 		return
 	end
 	for k, c in fr.built do
-		c.model:Destroy()
+		drop(c)
 		fr.built[k] = nil
 	end
 end
@@ -331,17 +343,21 @@ end
 
 type Want = { fr: FaceRec, key: number, ci: number, cj: number, d: number }
 
--- What should be built now, nearest first (at most max of them).
-local function wanted(eye: Vector3, body: Vector3?, reach: number, out: number, max: number): { Want }
+-- What should be built now, nearest first (at most max of them), measured from `from`: the
+-- camera's focus (the player or their car), not the camera itself, which swings round them when
+-- it's turned. Measured from the camera, a turn changed which windows were nearest and which faces
+-- it stood in front of, and ~2,000 parts of windows were built and dropped on every look round.
+-- (Whether the camera is inside a tower still goes by the camera: eye.)
+local function wanted(eye: Vector3, from: Vector3, body: Vector3?, reach: number, out: number, max: number): { Want }
 	local list: { Want } = {}
 	local near: { BasePart } = {}
 	for part, e in entries do
-		if (part.Position - eye).Magnitude - e.radius < out then
+		if (part.Position - from).Magnitude - e.radius < out then
 			table.insert(near, part)
 		else
 			for _, fr in e.faces do
 				if next(fr.built) then
-					dropFace(fr)
+					dropFace(fr, nil, true)
 				end
 			end
 		end
@@ -353,7 +369,7 @@ local function wanted(eye: Vector3, body: Vector3?, reach: number, out: number, 
 		local within = inside(part, eye, 0.5) or (body ~= nil and inside(part, body, 0.5))
 		for _, fr in e.faces do
 			local f = fr.f
-			local p = fr.frame:PointToObjectSpace(eye)
+			local p = fr.frame:PointToObjectSpace(from)
 			if within or p.Z < -1 then
 				if next(fr.built) then
 					dropFace(fr)
@@ -504,7 +520,12 @@ function Facades.start()
 			local character = Players.LocalPlayer and Players.LocalPlayer.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local low = lowGraphics()
-			local want = wanted(cam.CFrame.Position, if root then root.Position else nil, if low then REACH_LOW else REACH, if low then OUT_LOW else OUT, if low then MAX_LOW else MAX)
+			-- (A scene camera that never sets its focus: measure from the camera after all.)
+			local from = cam.Focus.Position
+			if (from - cam.CFrame.Position).Magnitude > FOCUS_FAR then
+				from = cam.CFrame.Position
+			end
+			local want = wanted(cam.CFrame.Position, from, if root then root.Position else nil, if low then REACH_LOW else REACH, if low then OUT_LOW else OUT, if low then MAX_LOW else MAX)
 			-- Drop what's no longer wanted; queue what's missing, nearest first.
 			local keep: { [FaceRec]: { [number]: boolean } } = {}
 			table.clear(queue)
@@ -521,7 +542,7 @@ function Facades.start()
 						local k = keep[fr]
 						for key in fr.built do
 							if not (k and k[key]) then
-								dropFace(fr, key)
+								dropFace(fr, key, true)
 							end
 						end
 					end

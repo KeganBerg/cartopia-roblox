@@ -30,6 +30,7 @@ local Catalog = require(Models:WaitForChild("Catalog")) :: any
 local FacadeShape = require(Shared:WaitForChild("Facades")) :: any
 local Facades = require(script.Parent.Facades)
 local Detail = require(script.Parent.Detail)
+local FadeIn = require(script.Parent.FadeIn)
 
 local Horizon = {}
 
@@ -222,8 +223,11 @@ function Horizon.draw(origin: Vector3, parent: Instance, reach: number?, noLands
 			trees.Name = "FarTrees"
 			for _, d in trees:GetDescendants() do
 				if d:IsA("BasePart") then
-					-- (Hidden until the first look round the camera; each square right under FarTrees.)
-					d.Transparency = 1
+					-- (Hidden until the first look round the camera, which dissolves in the ones away
+					-- from it; each square right under FarTrees.)
+					d.Transparency = 0
+					d.LocalTransparencyModifier = 1
+					d:SetAttribute("FarHidden", true)
 					d.Parent = trees
 				end
 			end
@@ -619,6 +623,7 @@ end
 -- 1,000), so a far copy is never seen up close. Looked at every FAR_TREES_EVERY seconds.
 local FAR_TREES_HIDE = 350
 local FAR_TREES_EVERY = 0.25
+local FAR_TREES_FADE = 0.9 -- seconds a square takes to dissolve in or out
 
 -- Whether a far tree square (a part, axis-aligned) should show for a camera at eye.
 function Horizon.farTreeShows(part: BasePart, eye: Vector3): boolean
@@ -643,9 +648,15 @@ local function farTrees(land: Model?, dt: number)
 	local eye = camera.CFrame.Position
 	for _, d in trees:GetChildren() do
 		if d:IsA("BasePart") then
-			local want = if Horizon.farTreeShows(d, eye) then 0 else 1
-			if d.Transparency ~= want then
-				d.Transparency = want
+			-- (Dissolving in and out over FAR_TREES_FADE rather than switching: client/FadeIn.)
+			local hide = not Horizon.farTreeShows(d, eye)
+			if (d:GetAttribute("FarHidden") == true) ~= hide then
+				d:SetAttribute("FarHidden", hide)
+				if hide then
+					FadeIn.hide(d, FAR_TREES_FADE)
+				else
+					FadeIn.show(d, FAR_TREES_FADE)
+				end
 			end
 		end
 	end
