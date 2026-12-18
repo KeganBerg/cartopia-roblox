@@ -220,6 +220,36 @@ local KINDS: { [string]: { number } } = {
 	pizza = { -16.3, 16.3, -17.3, 17.8, 21.2 },
 }
 MetroEdge.KINDS = KINDS
+-- The size each kind is drawn at (its footprint and walls above are the model's own, at 1). The
+-- towns' models have 4 to 8 stud doors; the city's standard is a door about 8 studs tall, 1.6 times a
+-- 5-stud player, as the civic buildings (shared/CityServices.SCALE), with a garage a parked car fits
+-- in and a mailbox (prop:mail, MAIL_SCALE) about waist high. Up to 2026-12-18 they stood at 1: front
+-- doors no taller than a player, cottages smaller than the cars going by.
+local SCALES: { [string]: number } = {
+	house = 1.4, -- 6-stud door
+	cottage = 1.75, -- 4.2
+	bungalow = 1.4, -- 5.9
+	duplex = 1.45, -- 6.2, and its garage
+	townhouse = 1.2, -- 7.8
+	victorian = 1.35, -- 6.2
+	cabin = 1.4, -- 5.6 to 6.2
+	mansion = 1.2, -- 8.8
+	villa = 1, -- 7.5 already (and its deep plan just fits in front of the suburbs' wall)
+	gas = 1.1, -- the shops' 6.6 to 6.8 (the gas station's canopy over a car; the row still ends
+	-- short of the suburb street)
+	diner = 1.1,
+	motel = 1.1,
+	burger = 1.1,
+	market = 1.1,
+	tires = 1.1,
+	coffee = 1.1,
+	pizza = 1.1,
+}
+MetroEdge.SCALES = SCALES
+MetroEdge.MAIL_SCALE = 0.85 -- a 3-stud mailbox (the model's 3.5)
+function MetroEdge.scaleOf(kind: string): number
+	return SCALES[kind] or 1
+end
 -- Each one's main walls (its biggest upright box): middle x, z, width, depth, top. The far copies
 -- (tools/landfar) draw a little inside these, so up close the real model always hides its copy.
 MetroEdge.CORE = {
@@ -423,6 +453,7 @@ export type Lot = {
 	core: { number }, -- its main walls (CORE's shape) for its design
 	mail: boolean, -- its design has its own mailbox
 	top: number, -- its design's top
+	scale: number, -- the size it's drawn at (MetroEdge.scaleOf); the sizes above are already scaled
 }
 
 local lotList: { Lot }? = nil
@@ -435,7 +466,10 @@ function MetroEdge.lots(): { Lot }
 	local out: { Lot } = {}
 	-- design: a home's { model, footprint, main walls } (DESIGNS); shops have the one.
 	local function place(kind: string, u: number, v: number, fu: number, fv: number, shop: boolean, seed: number, design: { any }?)
-		local k = if design then design[2] else KINDS[kind]
+		local s = MetroEdge.scaleOf(kind)
+		local k0 = if design then design[2] else KINDS[kind]
+		local k = { k0[1] * s, k0[2] * s, k0[3] * s, k0[4] * s, k0[5] * s }
+		local c0 = if design then design[3] else MetroEdge.CORE[kind]
 		-- The origin goes where the footprint's middle should be, less the model's own offset.
 		local x, z = Metro.toWorld(u, v)
 		local wx, wz = dirWorld(fu, fv)
@@ -455,9 +489,10 @@ function MetroEdge.lots(): { Lot }
 			fv = fv,
 			shop = shop,
 			seed = seed,
-			core = if design then design[3] else MetroEdge.CORE[kind],
+			core = { c0[1] * s, c0[2] * s, c0[3] * s, c0[4] * s, c0[5] * s },
 			mail = design ~= nil and design[4] == true,
 			top = k[5],
+			scale = s,
 		})
 	end
 	-- Along each straight side of the street: a row each side, fronts to the street.
@@ -492,7 +527,8 @@ function MetroEdge.lots(): { Lot }
 					di = di % #list + 1
 				end
 				local design = list[di]
-				local k = design[2]
+				local ks = MetroEdge.scaleOf(kind)
+				local k = { design[2][1] * ks, design[2][2] * ks, design[2][3] * ks, design[2][4] * ks }
 				local half = math.max(-k[1], k[2])
 				local gap = 10 + 8 * hash(si, seed, 403)
 				local mid = t + half + gap / 2
@@ -530,10 +566,11 @@ function MetroEdge.lots(): { Lot }
 		local list = SHOPS[if side < 0 then 1 else 2]
 		local v = MetroEdge.SHOPS_FROM
 		for i, kind in list do
-			local k = KINDS[kind]
+			local ks = MetroEdge.scaleOf(kind)
+			local k = { KINDS[kind][1] * ks, KINDS[kind][2] * ks, KINDS[kind][3] * ks, KINDS[kind][4] * ks }
 			local half = math.max(-k[1], k[2])
 			local mid = v + half
-			v = mid + half + 11
+			v = mid + half + 8
 			seed += 1
 			place(kind, side * (MetroEdge.SHOPS_U + math.max(-k[3], k[4])), mid, -side, 0, true, seed + i)
 		end
@@ -804,7 +841,7 @@ function MetroEdge.props(): { { [string]: any } }
 	end
 	for _, l in MetroEdge.lots() do
 		-- (box: its main walls, solid, so cars stop at them: { x, z, width, depth, top } in the model's frame.)
-		table.insert(out, { name = l.name, x = l.x, y = l.y, z = l.z, yaw = l.yaw, seed = l.seed, scale = 1, reach = if l.shop then 900 else 540, box = l.core, paint = MetroEdge.paintOf(l.kind, l.seed, l.name) })
+		table.insert(out, { name = l.name, x = l.x, y = l.y, z = l.z, yaw = l.yaw, seed = l.seed, scale = l.scale, reach = if l.shop then 900 else 540, box = l.core, paint = MetroEdge.paintOf(l.kind, l.seed, l.name) })
 		if l.shop then
 			-- Cars parked nose in along its forecourt (not at the gas station's pumps), and a lamp at
 			-- its corner by the frontage road.
@@ -837,7 +874,7 @@ function MetroEdge.props(): { { [string]: any } }
 		-- A mailbox by the sidewalk, at the driveway (unless the home has its own).
 		if not l.mail then
 			local mu, mv = at(drive * (l.along - 10), l.deep + 6.5)
-			add("prop:mail", mu, mv, l.yaw, l.seed, 1, 260)
+			add("prop:mail", mu, mv, l.yaw, l.seed, MetroEdge.MAIL_SCALE, 260)
 		end
 		-- A tree in the back yard now and then, over the roof from the street.
 		if hash(l.seed, 1, 406) < 0.55 then
