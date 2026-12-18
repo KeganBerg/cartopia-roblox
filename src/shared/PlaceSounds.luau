@@ -116,16 +116,17 @@ PlaceSounds.BEDS = {
 	-- sewers and their own plays; nothing else from above is heard). Kegan (2026-12-17): the warm
 	-- lo-fi tracks sounded like the city's music carrying on down there; the sewers want their own,
 	-- dark and creepy. Slow drones and low pulses, no stabs or screams, so it creeps rather than
-	-- jumps. (APM library music, free in the Creator Store. rms is an estimate for a mastered
-	-- library track until it's measured in Studio; the drones are mastered quieter than the rest.)
+	-- jumps. (APM library music, free in the Creator Store. rms measured in Studio, 2026-12-17, as
+	-- above, over three 4 s stretches of each: Dark Sewer and Creepy Night are mastered far louder
+	-- than the two drones, so each gets its own gain and all four sit at the same soft level.)
 	sewerMusic = {
 		target = -34,
 		music = true,
 		clips = {
-			{ id = 1839456798, rms = -21, name = "Dark Sewer (APM, Atmospheric Bass Drama: low synth pulse)" },
-			{ id = 1846999567, rms = -24, name = "Creepy Night (APM, Creative Drones & Clusters)" },
-			{ id = 71555461626609, rms = -24, name = "The Lurking Dread (APM, Scary Drones & Textures)" },
-			{ id = 135913400399552, rms = -24, name = "Dreadful Descent (APM, Horror Atmosphere)" },
+			{ id = 1839456798, rms = -9.2, name = "Dark Sewer (APM, Atmospheric Bass Drama: low synth pulse)" },
+			{ id = 1846999567, rms = -12.2, name = "Creepy Night (APM, Creative Drones & Clusters)" },
+			{ id = 71555461626609, rms = -19.3, name = "The Lurking Dread (APM, Scary Drones & Textures)" },
+			{ id = 135913400399552, rms = -18.1, name = "Dreadful Descent (APM, Horror Atmosphere)" },
 		},
 	},
 	iceCaveMusic = {
