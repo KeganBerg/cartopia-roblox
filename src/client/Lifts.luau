@@ -23,6 +23,7 @@ local Interiors = require(Shared:WaitForChild("Interiors")) :: any
 local HomeView = require(script.Parent:WaitForChild("HomeView")) :: any
 
 local InsidePeople = require(script.Parent:WaitForChild("InsidePeople"))
+local TowerTrims = require(script.Parent:WaitForChild("TowerTrims"))
 
 local Lifts = {}
 
@@ -432,6 +433,16 @@ local function go(t: Tower, index: number, at: Vector2?)
 					hidden[part] = { part.CanCollide, part.CastShadow, part.LocalTransparencyModifier }
 					part.CanCollide = false
 					part.CastShadow = false
+				end
+			end
+			-- (And the tower's outside trim across this storey: a ledge band through the room.)
+			if not roof then
+				for _, part in TowerTrims.find(centre, size + Vector3.new(0, 2, 0)) do
+					if not hidden[part] then
+						hidden[part] = { part.CanCollide, part.CastShadow, part.LocalTransparencyModifier }
+						part.CanCollide = false
+						part.LocalTransparencyModifier = 1
+					end
 				end
 			end
 			m.Parent = folder

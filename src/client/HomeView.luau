@@ -39,6 +39,7 @@ local ClockShift = require(script.Parent.ClockShift)
 local Detail = require(script.Parent.Detail)
 local Facades = require(script.Parent.Facades)
 local HomeShowCar = require(script.Parent.HomeShowCar)
+local TowerTrims = require(script.Parent.TowerTrims)
 
 local HomeView = {}
 
@@ -421,7 +422,14 @@ end
 -- ---- Opening and closing a tower ----------------------------------------------------------------
 
 local function hide(o: Open)
-	for _, part in bodies(o.t) do
+	-- The tower's top block, and its outside trim over the home storeys (client/TowerTrims: a ledge
+	-- band would cut through the flats with the body gone).
+	local parts = bodies(o.t)
+	local s = topSeg(o.t)
+	for _, part in TowerTrims.find(CFrame.new(s[3], (s[1] + s[2]) / 2, s[4]) * CFrame.Angles(0, o.t.tower.yaw or 0, 0), Vector3.new(s[5], s[2] - s[1], s[6])) do
+		table.insert(parts, part)
+	end
+	for _, part in parts do
 		if o.hidden[part] then
 			continue
 		end
