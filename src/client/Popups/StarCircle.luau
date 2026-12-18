@@ -144,6 +144,11 @@ local function drawSign(parent: Instance, sign: any, size: number, color: Color3
 	end
 end
 
+-- (Shared with the other secrets' puzzle cards: Popups/CityKey.)
+StarCircle.holdButton = holdButton
+StarCircle.card = card
+StarCircle.INK, StarCircle.NAVY, StarCircle.LCD, StarCircle.GOLDEN = INK, NAVY, LCD, GOLDEN
+
 -- ---------------------------------------------------------------------------------------------
 -- The radio's dial.
 

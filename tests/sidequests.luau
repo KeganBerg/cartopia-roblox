@@ -23,7 +23,7 @@ return function(test)
 				assert(q.giver, `{q.id}: no giver`)
 			end
 			-- (The Rooftop Run's and the Sky Climb's steps are their checkpoints: tests/skyrun.)
-			local most = if q.id == "sewer" or q.id == "cove" then 5 elseif q.id == "circle" then 10 elseif q.id == "rooftop" or q.id == "skyclimb" then 40 elseif q.id == "skyframe" then 7 else 4
+			local most = if q.id == "sewer" or q.id == "cove" then 5 elseif q.id == "circle" then 10 elseif q.id == "cityKey" then 11 elseif q.id == "rooftop" or q.id == "skyclimb" then 40 elseif q.id == "skyframe" then 7 else 4
 			assert(#q.steps >= 1 and #q.steps <= most, `{q.id}: {#q.steps} steps`)
 		end
 		assert(side == 6 and secret == 14, `{side} side, {secret} secret`)
@@ -60,6 +60,10 @@ return function(test)
 			for i, s in q.steps do
 				-- (The Star Circle's falling star lands in the south woods' hills: tests/starcircle.)
 				if q.id == "circle" and i == #q.steps then
+					continue
+				end
+				-- (The City Key's bus stop, drain cover and jeweller are in Meridian City: tests/citykey.)
+				if q.id == "cityKey" and i >= 6 and i <= 8 then
 					continue
 				end
 				check(`{q.id} {i}`, s.x, s.y, s.z)
@@ -124,8 +128,10 @@ return function(test)
 		sq:touch(1, q.steps[1].x, q.steps[1].z)
 		assert(paid == 1, "paid twice")
 		-- A secret one gives its title.
+		-- (Its vault's dials turned right: server/CityKey marks it.)
+		sq:mark(1, "key.vault", 1)
 		for _, st in Quests.byId.cityKey.steps do
-			sq:touch(1, st.x, st.z)
+			sq:touch(1, st.x, st.z, nil, Server.flags(sq.progress[1], false, false, false, false, sq.state[1]))
 		end
 		assert(sq:title(1) == "City Sleuth", `title {sq:title(1)}`)
 	end)

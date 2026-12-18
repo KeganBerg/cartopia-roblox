@@ -76,8 +76,10 @@ return function(test)
 		end)
 		-- Player 1 finishes the City Key now: paid once, its bundle with it, nothing owed after.
 		sq:load(1)
+		-- (Its vault's dials turned right: server/CityKey marks it.)
+		sq:mark(1, "key.vault", 1)
 		for _, st in Quests.byId.cityKey.steps do
-			sq:touch(1, st.x, st.z)
+			sq:touch(1, st.x, st.z, nil, Server.flags(sq.progress[1], false, false, false, false, sq.state[1]))
 		end
 		assert(#calls == 1 and calls[1].id == "cityKey" and not calls[1].bundle, "not paid with the quest")
 		assert(sq.bundles[1].cityKey, "bundle not marked")
