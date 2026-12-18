@@ -119,6 +119,7 @@ local function outlined(parent: Instance, text: string, size: number, props: { [
 end
 
 local W_CARD = 760
+local CAR_W, CAR_H = 480, 236 -- the car's picture
 local function show(ctx: any, id: string, bundleOnly: boolean, level: number, done: () -> ())
 	local q = Quests.byId[id]
 	local prize = q.prize or {}
@@ -154,7 +155,7 @@ local function show(ctx: any, id: string, bundleOnly: boolean, level: number, do
 
 	-- (Wider for a long row of rewards: a phone fits the card by its height, so that costs nothing.)
 	local W = if #tiles > 4 then W_CARD + 140 else W_CARD
-	local h = 590
+	local h = 616
 	local RIBBON = 30 -- how far the heading's banner stands above the card
 	local overlay = Kit.overlay(ctx, false)
 	-- Shrunk to fit the screen (a phone), never grown.
@@ -211,10 +212,16 @@ local function show(ctx: any, id: string, bundleOnly: boolean, level: number, do
 	outlined(tag, qn, 20, { Name = "QuestName", TextColor3 = accent:Lerp(Ui.WHITE, 0.35), Size = UDim2.fromScale(1, 1), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 6 })
 
 	-- The car itself, its real model, big in the middle of the glow.
-	local carBox = Ui.new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 86), Size = UDim2.fromOffset(380, 210), BackgroundTransparency = 1, ZIndex = 4, Parent = face })
+	local carBox = Ui.new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 82), Size = UDim2.fromOffset(CAR_W, CAR_H), BackgroundTransparency = 1, ZIndex = 4, Parent = face })
 	if def then
 		local ok, vp = pcall(function()
-			return Thumb.car(prize.car, UDim2.fromScale(1, 1), { color = (def.colors or { "#1a1a1a" })[1] })
+			-- Posed big: three-quarter front view, filling its box (Kegan wants the car the hero).
+			return Thumb.car(prize.car, UDim2.fromScale(1, 1), { color = (def.colors or { "#1a1a1a" })[1] }, nil, nil, nil, nil, nil, nil, function(m: Model)
+				local vpNow = m:FindFirstAncestorOfClass("ViewportFrame")
+				if vpNow then
+					Thumb.pose(vpNow, m, { yaw = 30, pitch = 14, aspect = CAR_W / CAR_H, fill = 0.96, middle = true })
+				end
+			end)
 		end)
 		if ok and vp then
 			vp.ZIndex = 4
@@ -232,8 +239,8 @@ local function show(ctx: any, id: string, bundleOnly: boolean, level: number, do
 		local pw = Ui.textWidth(piText, 22) + 30
 		local total = nw + 14 + pw
 		local x0 = (W - total) / 2
-		outlined(face, name, nameSize, { Name = "CarName", TextColor3 = accent, Position = UDim2.fromOffset(x0, 300), Size = UDim2.fromOffset(nw + 8, 50), TextXAlignment = Enum.TextXAlignment.Left })
-		local _, piFace = Ui.shadowed({ Name = "Pi", Position = UDim2.fromOffset(x0 + nw + 14, 312), Size = UDim2.fromOffset(pw, 32), ZIndex = 4, Parent = face }, {
+		outlined(face, name, nameSize, { Name = "CarName", TextColor3 = accent, Position = UDim2.fromOffset(x0, 322), Size = UDim2.fromOffset(nw + 8, 50), TextXAlignment = Enum.TextXAlignment.Left })
+		local _, piFace = Ui.shadowed({ Name = "Pi", Position = UDim2.fromOffset(x0 + nw + 14, 334), Size = UDim2.fromOffset(pw, 32), ZIndex = 4, Parent = face }, {
 			radius = 16,
 			drop = 4,
 			color = Ui.WHITE,
@@ -265,7 +272,7 @@ local function show(ctx: any, id: string, bundleOnly: boolean, level: number, do
 		rowW += math.floor(unit * weight[i])
 	end
 	local th = 124
-	local ty = 358
+	local ty = 382
 	local pic = math.min(66, math.floor(unit * 0.46))
 	local x = (W - rowW) / 2
 	for i, kind in tiles do
@@ -336,7 +343,7 @@ local function show(ctx: any, id: string, bundleOnly: boolean, level: number, do
 		Kit.dismiss(overlay)
 		done()
 	end
-	local claim = Ui.buy({ Name = "Claim", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 502), Size = UDim2.fromOffset(260, 62), ZIndex = 5, Parent = face }, "Claim!", "green", close, 34)
+	local claim = Ui.buy({ Name = "Claim", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 528), Size = UDim2.fromOffset(260, 62), ZIndex = 5, Parent = face }, "Claim!", "green", close, 34)
 	claim.ZIndex = 5
 	Sfx.win()
 	task.delay(0.25, function()
