@@ -22,12 +22,19 @@ return function(test)
 	end
 	-- The solid pieces, as boxes (balls and cylinders boxed: a little stricter than the game).
 	local solids = {}
-	local function load(openWall)
+	-- (chapter: the final chapter's pieces too, the carving's seal open.)
+	local function load(openWall, chapter)
 		table.clear(solids)
-		for _, p in Cave.pieces() do
-			if p.solid and not (openWall and p.tag == "wall") then
-				local r = p.r
-				table.insert(solids, { p = p, cx = p.x, cy = p.y, cz = p.z, r = r, hx = p.w / 2, hy = p.h / 2, hz = p.d / 2 })
+		local lists = { Cave.pieces() }
+		if chapter then
+			table.insert(lists, Cave.chapter())
+		end
+		for _, list in lists do
+			for _, p in list do
+				if p.solid and not (openWall and p.tag == "wall") and not (chapter and p.tag == "seal") then
+					local r = p.r
+					table.insert(solids, { p = p, cx = p.x, cy = p.y, cz = p.z, r = r, hx = p.w / 2, hy = p.h / 2, hz = p.d / 2 })
+				end
 			end
 		end
 	end
@@ -226,5 +233,126 @@ return function(test)
 		end
 		local v, f = Cave.CRYSTALS.v, hops[#hops]
 		assert(math.abs(v.y - f.y) < 0.01)
+	end)
+
+	test("ice cave run: every keepsake can be walked to and stood by", function()
+		load(true, true)
+		local h, f, e, l = R.hall, R.falls, R.echo, R.lake
+		local K = {}
+		for _, k in Cave.KEEPS do
+			K[k.id] = k
+		end
+		-- Lying on a floor, nothing solid through it (Juno's axe is in the stairs' side: stood by from them).
+		for _, k in Cave.KEEPS do
+			if k.id ~= "juno" then
+				local g = ground(k.x, k.z, k.y + 3, k.y - 3)
+				assert(g and math.abs(g - k.y) < 0.8, `{k.id} lies at {k.y - O.y}, the floor at {g and g - O.y}`)
+				assert(not wall(k.x, k.y, k.z), `{k.id} is inside something`)
+			end
+		end
+		local function to(k, feet)
+			near(feet, k, k.id)
+		end
+		local m = K.marta
+		to(m, route("hall to marta", O.y, { W(h.x, h.z), Cave.CURTAIN_GAP.out, Cave.CURTAIN_GAP.inn, { x = m.x, z = m.z } }))
+		local a = K.ames
+		to(a, route("falls to ames", O.y, { W(f.x - 10, f.z + 10), { x = a.x, z = a.z } }))
+		local backZ = f.z - f.rz + 8
+		local su = K.sully
+		to(su, route("up the falls stairs to sully", O.y, { W(f.x - 20, backZ + 36), W(f.x - 20, backZ + 6.6), W(f.x - 12, backZ + 3), { x = su.x, z = su.z } }))
+		local ho = K.holt
+		to(ho, route("lake to holt", O.y, { W(l.x, l.z), { x = ho.x, z = ho.z } }))
+		-- Juno's axe: from the Echo stairs, within reach (server/IceKeep: KEEP_NEAR + 4 across, 12 up).
+		local j = K.juno
+		local feet = route("echo stairs to juno", O.y, { W(e.x - 16, e.z - 4), W(e.x + 0.5, e.z - 4) })
+		local dx, dz = O.x + e.x + 0.5 - j.x, O.z + e.z - 4 - j.z
+		assert(math.sqrt(dx * dx + dz * dz) < Cave.KEEP_NEAR and math.abs(feet + 3 - j.y) < 12, "juno's axe is out of reach")
+		-- Pip's goggles: on the Abyss's finish (its jumps are checked above).
+		local p, fin = K.pip, Cave.HOPS[#Cave.HOPS]
+		assert(math.abs(p.y - fin.y) < 0.01 and math.abs(p.x - fin.x) < fin.w / 2 and math.abs(p.z - fin.z) < fin.d / 2)
+	end)
+
+	test("ice cave run: the carving seals the Deep Freeze until it opens; then through to its start", function()
+		local v = R.vault
+		local c = Cave.CARVING
+		local st = Cave.FREEZE_START
+		load(true, false)
+		local ok = pcall(route, "seal shut", O.y, { { x = c.x, z = c.z }, W(v.x + 40, v.z) })
+		assert(not ok, "the seal doesn't block the way on")
+		load(true, true)
+		jumps = 0
+		-- (From where the tunnel from the lake comes in, round the plinth.)
+		local l = R.lake
+		local ang = math.atan2(v.z - l.z, v.x - l.x) + math.pi
+		local door = W(v.x + (v.rx - 12) * math.cos(ang), v.z + (v.rz - 12) * math.sin(ang))
+		local feet = route("vault through the tunnel to the start", O.y, { door, W(v.x - 6, v.z + 16), W(v.x + 20, v.z + 12), { x = c.x, z = c.z }, { x = st.x, z = st.z } })
+		near(feet, { y = st.y - 3 }, "the deep freeze's start")
+		assert(jumps == 0, `{jumps} steps on the way need a jump`)
+		-- And back from the top: where the tunnel down puts you is on the vault's floor.
+		local b = Cave.FREEZE_BACK
+		local g = ground(b.x, b.z, b.y + 2, b.y - 8)
+		assert(g and b.y - g < 4, "the way down lands on nothing")
+	end)
+
+	test("ice cave run: every jump in the Deep Freeze clears at a walk, landing on the next top, nothing in the way", function()
+		load(true, true)
+		local hops = Cave.FREEZE_HOPS
+		local function reach(hp)
+			if hp.kind == "beam" then
+				return hp.d / 2
+			end
+			return math.min(hp.w, hp.d) / 2
+		end
+		for i = 2, #hops do
+			local a, b = hops[i - 1], hops[i]
+			local rise = b.y - a.y
+			assert(rise <= JUMP_UP - 2.5, `hop {i}: {rise} up`)
+			local t = (JUMP_V + math.sqrt(JUMP_V * JUMP_V - 2 * GRAV * math.max(0, rise))) / GRAV
+			local carry = WALK * t
+			local gap = math.sqrt((b.x - a.x) ^ 2 + (b.z - a.z) ^ 2) - reach(a) - reach(b)
+			assert(gap + 2.5 <= carry - 0.5, `hop {i - 1} to {i}: a {gap} gap, a walk carries {carry}`)
+			assert(gap >= 2, `hop {i - 1} to {i}: only {gap} apart`)
+			-- (The summit's middle holds the Glacier in its ice: its top is checked where you land.)
+			local lx, lz = b.x, b.z
+			if b.kind == "summit" then
+				local l = math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
+				lx, lz = b.x + (a.x - b.x) / l * (reach(b) - 1.5), b.z + (a.z - b.z) / l * (reach(b) - 1.5)
+			end
+			local g = ground(lx, lz, b.y + 3, b.y - 3)
+			assert(g and math.abs(g - b.y) < 0.6, `hop {i}: its top is at {g}, not {b.y}`)
+			-- Room to stand: nothing solid at head height over its middle, or on the line between.
+			for k = 0, 4 do
+				local x, z = a.x + (lx - a.x) * k / 4, a.z + (lz - a.z) * k / 4
+				local w = wall(x, math.max(a.y, b.y) + 0.5, z)
+				assert(not w, `hop {i - 1} to {i}: {w and w.n} in the way`)
+			end
+		end
+		for _, s in { Cave.FREEZE_START, Cave.FREEZE_CHECKS[1], Cave.FREEZE_CHECKS[2] } do
+			local g = ground(s.x, s.z, s.y + 2, s.y - 8)
+			assert(g and s.y - g < 4, "a place you come back to has no floor")
+		end
+		-- On the summit: from where you land to the chest, the top's step and the way down.
+		local top = hops[#hops]
+		local prev = hops[#hops - 1]
+		local l = math.sqrt((prev.x - top.x) ^ 2 + (prev.z - top.z) ^ 2)
+		local land = { x = top.x + (prev.x - top.x) / l * 7.5, z = top.z + (prev.z - top.z) / l * 7.5 }
+		jumps = 0
+		local feet = route("onto the summit", top.y, { land, { x = Cave.FREEZE_SUMMIT.x, z = Cave.FREEZE_SUMMIT.z } })
+		near(feet, Cave.FREEZE_SUMMIT, "the summit's step")
+		-- (To a couple of studs in front of the way down: it's cut into the wall.)
+		local d0 = Cave.FREEZE_DOOR
+		local cx, cz = Cave.ORIGIN.x + Cave.FREEZE.x, Cave.ORIGIN.z + Cave.FREEZE.z
+		local dl = math.sqrt((d0.x - cx) ^ 2 + (d0.z - cz) ^ 2)
+		-- (Round the Glacier's block of ice: out past its near end.)
+		local c, sn = math.cos(top.yaw), math.sin(top.yaw)
+		local function at(out, along)
+			return { x = top.x + c * out + sn * along, z = top.z - sn * out + c * along }
+		end
+		feet = route("summit to the way down", feet, { { x = Cave.FREEZE_SUMMIT.x, z = Cave.FREEZE_SUMMIT.z }, at(-6, -8), at(2, -8.5), { x = d0.x - (d0.x - cx) / dl * 2.5, z = d0.z - (d0.z - cz) / dl * 2.5 } })
+		assert(jumps == 0, `{jumps} steps on the summit need a jump`)
+		assert(math.abs(feet - top.y) < 0.6, "the summit isn't flat to the way down")
+		local d = Cave.FREEZE_DOOR
+		local dx, dz = d.x - Cave.FREEZE_SUMMIT.x, d.z - Cave.FREEZE_SUMMIT.z
+		assert(math.sqrt(dx * dx + dz * dz) < 24, "the way down is far from where you stand")
 	end)
 end

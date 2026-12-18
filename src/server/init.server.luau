@@ -2768,6 +2768,8 @@ do
 	require(script.Lantern).start(remotes, sideQuests)
 	-- Gus's lost log pages round the sewer maze (server/SewerLog).
 	require(script.SewerLog).start(remotes, sideQuests)
+	-- The lost explorers' keepsakes round Frostfall Cavern (server/IceKeep).
+	require(script.IceKeep).start(remotes, sideQuests)
 end
 
 local rollsInfo: (Player) -> any
