@@ -42,6 +42,12 @@ local FarmProps = (
 		else (require :: any)("./FarmProps")
 ) :: any
 
+local Skyframe = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Skyframe"))
+		else (require :: any)("./Skyframe")
+) :: any
+
 local SideQuests = {}
 
 SideQuests.PAY = { coins = 600, coinsPerLevel = 200, secretBucks = 15 }
@@ -52,7 +58,8 @@ SideQuests.DONE = 99 -- the step a finished quest is on
 -- heights the player's middle (HumanoidRootPart) must be between to count as there.
 -- needs: a flag the server must have set for the player first (e.g. "IceVault": the ice cave's vault is open).
 -- hidden: no sparkle clue at it until you're right by it (a spot that's the secret to find).
-export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string?, needs: string?, hidden: boolean? }
+-- reach: closer than REACH (a strongbox inside a crane cab: not from the deck outside it).
+export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string?, needs: string?, hidden: boolean?, reach: number? }
 export type Quest = {
 	id: string,
 	name: string,
@@ -512,6 +519,42 @@ local function build(): { Quest }
 			prize = { car = "hellhound", trophy = "hellfire", theme = "inferno", aura = "hellfire", coins = 750000, gems = 7500 },
 		})
 	end
+	-- Secret: the Skyframe (shared/Skyframe), the half-built skyscraper by the Seaport. In through
+	-- the loose hoarding panel, the hoist key off the foreman's desk, up the scaffold and the
+	-- concrete floors to the hoist on Floor 12, up the bare steel to Floor 40, the crane's mast to
+	-- its cab. Kegan's prize (2026-12-18): the Highrise (135 PI), the Steelstorm aura (x2 luck),
+	-- 1,000 gems, 50,000 coins + 2,500 a level, the Skywalker title.
+	do
+		local function at(a: number, y: number, l: number, text: string, band: { number }, reach: number?): Step
+			local x, _, z = Skyframe.at(a, y, l)
+			return { x = x, y = y, z = z, band = band, text = text, hidden = true, reach = reach }
+		end
+		local G = Skyframe.G
+		local function floor(k: number): { number }
+			local y = Skyframe.floorY(k)
+			return { y + 0.5, y + 9 }
+		end
+		local gap, desk, sw, ch = Skyframe.GAP, Skyframe.DESK, Skyframe.SWITCH, Skyframe.CHEST
+		local C = Skyframe.CHECKS
+		table.insert(quests, {
+			id = "skyframe",
+			name = "The Skyframe",
+			secret = true,
+			steps = {
+				at(gap.a + 22, G, gap.l, "Behind the hoarding: a whole building site, left as it was. The site office might say where the way up starts.", { G - 2, G + 9 }),
+				at(desk.a, desk.y, desk.l, "The HOIST KEY! The hoist runs from Floor 12. Up the scaffold to Floor 4, then find each floor's way up.", { desk.y + 0.5, desk.y + 7 }, 8),
+				at(sw.a, sw.y, sw.l, "The key turns and the hoist hums into life. Ride the cage up to Floor 24.", floor(12), 10),
+				at(C[4].a, Skyframe.floorY(24), C[4].l, "The concrete ends at Floor 24. Bare steel from here: beams, ladders, the crane's swinging load.", floor(24)),
+				at(C[5].a, Skyframe.floorY(32), C[5].l, "Floor 32. The goods hoist on the far side runs up to 36. Mind the loose planks.", floor(32)),
+				at(C[6].a, Skyframe.floorY(40), C[6].l, "Topped out, Floor 40! Across the crane's tie and up its mast to the cab.", floor(40)),
+				at(ch.a, Skyframe.SLEW_Y, ch.l, "The foreman's strongbox! The Highrise, the Steelstorm aura, a pile of gems and coins, and the Skywalker title are yours.", { Skyframe.SLEW_Y + 0.5, Skyframe.SLEW_Y + 8 }, 5),
+			},
+			finish = "Secret Side Quest found!",
+			title = "Skywalker",
+			pay = { coins = 50000, coinsPerLevel = 2500, bucks = 1000 },
+			prize = { car = "highrise", aura = "steelstorm" },
+		})
+	end
 	return quests
 end
 
@@ -548,8 +591,9 @@ function SideQuests.reward(q: Quest, level: number): { coins: number, bucks: num
 	}
 end
 
-local function near(x: number, z: number, px: number, pz: number): boolean
-	return (x - px) ^ 2 + (z - pz) ^ 2 <= SideQuests.REACH * SideQuests.REACH
+local function near(x: number, z: number, px: number, pz: number, reach: number?): boolean
+	local r = reach or SideQuests.REACH
+	return (x - px) ^ 2 + (z - pz) ^ 2 <= r * r
 end
 
 -- Whether a player at (px, py, pz) is at step s (py: their middle's height; a step with a band
@@ -564,7 +608,7 @@ local function at(s: Step, px: number, pz: number, py: number?, flags: { [string
 	if s.needs and not (flags and flags[s.needs]) then
 		return false
 	end
-	return near(s.x, s.z, px, pz)
+	return near(s.x, s.z, px, pz, s.reach)
 end
 SideQuests.at = at
 

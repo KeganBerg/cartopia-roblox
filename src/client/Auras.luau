@@ -733,6 +733,33 @@ Auras.LOOKS = {
 		},
 		trail = { width = 3.4, life = 1.4, colors = { "#e8fffb", "#9ffff0", "#2a8a8a" } },
 	},
+	-- The Skyframe's (the crane cab's strongbox): a welder's storm. Hot sparks spraying off and
+	-- bouncing down, golden rivets wheeling round you, a hazard-yellow ring at your feet and the
+	-- blue-white crackle of a welding arc.
+	steelstorm = {
+		colors = { "#fff3b0", "#ffc61a", "#3a4a5c" },
+		blurb = "Steelstorm: a welder's storm of sparks and rivets",
+		icon = SHARD,
+		emit = {
+			-- The spray of sparks: fast, small, falling and gone.
+			{ at = V(0, 0.4, 0), tex = STAR, rate = 26, life = { 0.5, 0.8 }, speed = { 6, 11 }, spread = 75, size = { 0.22, 0.04 }, accel = V(0, -26, 0), drag = 0.4, light = 1, colors = { "#ffffff", "#ffd95a", "#ff8a1a" } },
+			-- A few bigger ones bouncing round the feet.
+			{ at = V(0, FEET + 0.3, 0), tex = STAR, rate = 6, life = { 0.4, 0.7 }, speed = { 2, 4 }, spread = 80, size = { 0.3, 0.06 }, accel = V(0, -12, 0), light = 1, colors = { "#fff3b0", "#ff9a1a" } },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 2, life = { 0.6, 0.9 }, speed = { 0, 0 }, size = { 4.2, 5 }, light = 0.5, colors = { "#9fd0ff" }, locked = true },
+			flatRing(FEET + 0.06, 2.5, { "#ffc61a" }, 0.8),
+			disc({ "#ffb000" }, 6.5, 0.6),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.5, width = 0.4, colors = { "#ffd21f", "#ffc61a" } },
+			{ y = FEET + 0.06, r = 2.95, width = 0.14, colors = { "#2b2f36", "#4a5563" }, spin = 0.25 },
+		},
+		bolts = { n = 2, r = 2.3, colors = { "#ffffff", "#8fd0ff" } },
+		orbits = {
+			{ n = 3, r = 2.3, y = -1.2, speed = 0.8, tilt = 12, emit = comet({ "#fff3b0", "#ffb000" }, 0.8, 0.9) },
+			{ n = 2, r = 1.9, y = 1.4, speed = -0.6, tilt = -10, emit = comet({ "#e8eef5", "#7a8a9c" }, 0.7, 0.6) },
+		},
+		trail = { width = 3, life = 0.8, colors = { "#fff3b0", "#ffc61a", "#3a4a5c" } },
+	},
 } :: { [string]: Look }
 
 -- Flame Ring's flames: eight standing evenly round the ring.

@@ -318,6 +318,7 @@ end
 Places.RUMOURS = {
 	{ id = "sewer", icon = "🐀", text = "Locals swear something lives in the drains under Meridian's city square" },
 	{ id = "icecave", icon = "🧊", text = "Drivers swear a waterfall at the top of the mountain pass never thaws" },
+	{ id = "skyframe", icon = "🏗️", text = "Dockers say a crane by the Seaport still has its cab light on" },
 }
 
 -- ---- Secrets you've found (Warp menu) -----------------------------------------------------------
@@ -327,10 +328,11 @@ Places.RUMOURS = {
 Places.SECRETS = {
 	{ id = "sewer", name = "Under Meridian", sub = "The drain in Meridian Square", icon = "🐀" },
 	{ id = "icecave", name = "Frostfall Cavern", sub = "The frozen falls on the Mountain Pass", icon = "🧊" },
+	{ id = "skyframe", name = "The Skyframe", sub = "The half-built tower by the Seaport", icon = "🏗️" },
 }
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
-Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true }
+Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, skyframe = true }
 
 -- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
 function Places.entered(id: string, x: number, y: number, z: number): boolean
@@ -338,6 +340,8 @@ function Places.entered(id: string, x: number, y: number, z: number): boolean
 		return shared("Sewer").inside(x, y, z)
 	elseif id == "icecave" then
 		return shared("IceCave").inside(x, y, z)
+	elseif id == "skyframe" then
+		return shared("Skyframe").inside(x, y, z)
 	end
 	return Places.FINDABLE[id] == true and Places.inside(id, x, z)
 end
@@ -355,6 +359,8 @@ function Places.secretSpot(id: string): { [string]: number }?
 		-- On the snow in front of the frozen falls, facing them (they face the road, +z).
 		local z = e.z + 16
 		return { x = e.x, y = Landscape.sample(e.x, z).h, z = z, lx = e.x, lz = e.z }
+	elseif id == "skyframe" then
+		return shared("Skyframe").warpSpot()
 	end
 	return nil
 end

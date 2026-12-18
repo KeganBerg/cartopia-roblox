@@ -126,4 +126,12 @@ export const ROLL_CARS = [
     power: 129, grip: 118, weight: 28, skill: 'smooth', likes: ['haunted', 'diner', 'motel'], colors: ['#cfe8e3', '#2a3a3a', '#e8fffb'],
     shape: { len: 1.48, wid: 0.8, body: 0.2, lift: 0.09, cabinLen: 0.5, cabinH: 0.13, cabinZ: -0.13, taper: 0.6, hood: 0, wheel: 0.15, drop: 0.01, nose: 0.05 },
   },
+  // The Skyframe's prize (Roblox only, Kegan's pick 2026-12-18; shared/SideQuests skyframe): the
+  // Highrise, out of the tower crane's cab. PI 135 (Kegan: secret cars 120 to 145, harder secrets
+  // higher). Never rolled, sold or in a crate; event: nothing sells it.
+  {
+    id: 'highrise', name: 'Highrise', body: 'highrise', geo: 'highriseGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
+    power: 148, grip: 128, weight: 24, skill: 'nitro', likes: ['glasstower', 'hq', 'helipad'], colors: ['#ffc61a', '#1c1c1c', '#ff8a00'],
+    shape: { len: 1.48, wid: 0.86, body: 0.2, lift: 0.07, cabinLen: 0.56, cabinH: 0.13, cabinZ: -0.08, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
+  },
 ]
