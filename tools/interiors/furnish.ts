@@ -187,6 +187,17 @@ function shellOf(k: Kit, parts: string[]) {
   return mesh
 }
 
+// The lowest z any of these parts reaches (the car's tail, for paint).
+function shellBox(k: Kit, parts: string[]): [number, number] {
+  let lo = Infinity, hi = -Infinity
+  for (const p of parts) for (const g of k.parts.get(p) ?? []) {
+    g.computeBoundingBox()
+    lo = Math.min(lo, g.boundingBox!.min.z)
+    hi = Math.max(hi, g.boundingBox!.max.z)
+  }
+  return [lo, hi]
+}
+
 function caster(mesh: Mesh | null) {
   const ray = new Raycaster()
   // Distance to the first surface from p along d (Infinity if none within far).
@@ -472,7 +483,13 @@ export function furnish(k: Kit): Cabin | null {
   const wallR = Math.min(hit([0, sy, midZ], [1, 0, 0], 1), 0.6)
   const wallL = Math.min(hit([0, sy, midZ], [-1, 0, 0], 1), 0.6)
   const fwd = Math.min(hit([driver.x * 0.5, sy, midZ], [0, 0, 1], 1.5), 1.2)
-  const aft = Math.min(hit([driver.x * 0.5, sy, midZ], [0, 0, -1], 2.5), 2)
+  // Back: the first wall behind the seats. An open cabin with nothing behind it at that height
+  // (a ray running off the car) stops at the body's own tail instead: the cabin's floor, carpet
+  // and rear bench were laid out two car lengths behind, floating in the open.
+  const aftRay = hit([driver.x * 0.5, sy, midZ], [0, 0, -1], 2.5)
+  const tail = midZ - shellBox(k, ['paint'])[0] - 0.03
+  const backWall = Number.isFinite(aftRay) && aftRay <= tail + 0.03
+  const aft = Math.max(0.05, Math.min(aftRay, tail, 2))
   // The front of the footwell can be far under the dash: keep the carpet to the cabin itself.
   const z1 = Math.min(midZ + fwd - 0.01, wheel.z + 0.14)
   const z0 = midZ - aft + 0.01
@@ -483,7 +500,7 @@ export function furnish(k: Kit): Cabin | null {
   if (sheet && full) k.add('floor', sheet)
   // A rear bench across the back of a cabin long enough for one (the drawing gave it no rear
   // seats), with room over it for a passenger's head.
-  if (full && m.seats.every((st) => front.includes(st) || st.own)) {
+  if (full && backWall && m.seats.every((st) => front.includes(st) || st.own)) {
     const by = tubbed ? lid : floorY
     // From the back wall up to the front seats' backs (or the sunk tub's back edge).
     const avail = Math.min(tubbed ? tubBack : Infinity, driver.z - 0.12) - z0
