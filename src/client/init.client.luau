@@ -35,6 +35,8 @@ require(script.CityLife).start()
 require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SignText")).watch()
 -- The farmsteads out in the farmland past the mountains, drawn by distance (client/Farmland).
 require(script.Farmland).start()
+-- Benches, fences, snowmen, sleds and rocks on the open meadow round the player (client/MeadowProps).
+require(script.MeadowProps).start()
 -- City windows up close: real glazing on the towers round the camera (client/Facades).
 require(script.Facades).start()
 -- Nobody drops through the countryside's ground before it has streamed in (client/LandCatch).

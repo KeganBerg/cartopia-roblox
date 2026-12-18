@@ -32,6 +32,7 @@ local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
+local Wires = require(Shared:WaitForChild("Wires")) :: any
 local Facades = require(script.Parent.Facades)
 local Detail = require(script.Parent.Detail)
 local FadeIn = require(script.Parent.FadeIn)
@@ -44,6 +45,10 @@ local NEAR, OUT_NEAR = 450, 560
 -- City blocks (Meridian's and Downtown Highvale's shopfronts, signs, benches) on phones and low
 -- graphics settings (client/Detail): full detail only this close; their plain shapes past it.
 local CITY_NEAR_LOW, CITY_OUT_NEAR_LOW = 250, 320
+-- ... and on a PC: further than a farm's (NEAR), so the shopfronts, signs and awnings down a street
+-- are still there a block or two ahead while driving, and from a tower's roof the streets round it
+-- keep theirs. (Past it, the block's plain shape with its window picture.)
+local CITY_NEAR, CITY_OUT_NEAR = 700, 800
 -- Small trimmings (FarmProps' "fine" pieces: tyre lugs, eyes, window bars, flowers) only this close.
 local FINE, OUT_FINE = 170, 220
 local FINE_LOW, OUT_FINE_LOW = 110, 150 -- (phones and low graphics settings: too small to see further off)
@@ -163,6 +168,11 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 	part.CastShadow = p.shadow == true
 	if p.t then
 		part.Transparency = p.t
+	end
+	if p.wire then
+		-- A telephone wire: one smooth Beam from this invisible anchor to its far end (shared/Wires).
+		local w = p.wire
+		Wires.hang(part, cf.Position, (frame * CFrame.new(w.u, w.y, w.v)).Position, w.sag)
 	end
 	if p.lamp then
 		-- A street lamp's glass: lit at night in this colour (client/WindowLights).
@@ -559,8 +569,11 @@ function Farmland.start()
 		-- Phones and low graphics settings (looked at every update): city blocks' detail closer in.
 		local low = false
 		local function wantsNear(f: Farm, d: number): boolean
-			if f.city and low then
-				return if f.near then d < CITY_OUT_NEAR_LOW else d < CITY_NEAR_LOW
+			if f.city then
+				if low then
+					return if f.near then d < CITY_OUT_NEAR_LOW else d < CITY_NEAR_LOW
+				end
+				return if f.near then d < CITY_OUT_NEAR else d < CITY_NEAR
 			end
 			return if f.near then d < OUT_NEAR else d < NEAR
 		end

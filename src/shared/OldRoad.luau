@@ -11,7 +11,7 @@
 --     and a water main along the walls, two jet fans, SOS cabinets with extinguishers, "TO
 --     HIGHVALE" / "TO RING ROAD" stencils, old crates and a drum by the east end;
 --   - outside: the knocked-aside ROAD CLOSED barricades, cones and signs at both ends, leaning
---     telephone poles with sagging wires, rusty guardrails where the road runs on an embankment.
+--     telephone poles with sagging wires (Beams: shared/Wires), rusty guardrails where the road runs on an embankment.
 --
 -- Plain arithmetic (no Roblox calls), so the tests and preview tools can use it. A piece (as
 -- shared/IceCave's): { n, s ("Block" | "Wedge" | "Ball" | "Cylinder": its axis along X, as
@@ -442,10 +442,11 @@ local function portal(out: { Piece }, east: boolean, season: string?)
 	end
 	-- Icicles along the lintel in winter.
 	if season == "winter" then
+		-- (Under the ring's flat crown, KNEE either side of the middle, each hung from its stones.)
 		for i = 0, 9 do
-			local a = -12 + i * 2.7 + hash(i, 40) * 0.8
+			local a = -KNEE + 0.4 + i * 1.6 + hash(i, 40) * 0.5
 			local len = 1.2 + 2.6 * hash(i, if east then 42 else 41)
-			local q = p(a, T.CROWN + 1.4 - len / 2, 2.6)
+			local q = p(a, T.CROWN + 0.2 - len / 2, 2.0)
 			piece(out, "Icicle", "Cylinder", q, mul(UP, -1), RIGHT, len, 0.35, 0.35, "#d8eef8", "Glass", { t = 0.25 })
 		end
 	end
@@ -573,25 +574,21 @@ local function pole(out: { Piece }, x: number, y: number, z: number, dx: number,
 	piece(out, "Crossarm", "Block", armAt, ACROSS, AX, 7.4, 0.55, 0.55, "#5a4636", "Wood")
 	local tips = {}
 	for _, a in { -3.1, 0.0, 3.1 } do
-		local base = add(armAt, add(mul(ACROSS, a), mul(AX, 0.35)))
+		-- (The middle one stands on the pole's top, the others on the arm.)
+		local base = if a == 0 then add(v(x, y - 1, z), mul(AX, H)) else add(armAt, add(mul(ACROSS, a), mul(AX, 0.35)))
 		piece(out, "Insulator", "Cylinder", add(base, mul(AX, 0.35)), AX, ACROSS, 0.7, 0.42, 0.42, "#6fae8f", "Glass", { t = 0.1 })
 		table.insert(tips, add(base, mul(AX, 0.75)))
 	end
 	return tips
 end
 
--- A wire from a to b, sagging in the middle (two straight bits).
+-- A wire from a to b, sagging in the middle: an invisible anchor at a carrying the wire's far end
+-- (shared/Wires draws it as one smooth Beam; straight part bits read as a jagged chain).
 local function wire(out: { Piece }, a: Vec, b: Vec, sag: number)
-	local mid = add(mul(add(a, b), 0.5), v(0, -sag, 0))
-	for _, pair in { { a, mid }, { mid, b } } do
-		local p, q = pair[1], pair[2]
-		local d = add(q, mul(p, -1))
-		local len = math.sqrt(d[1] ^ 2 + d[2] ^ 2 + d[3] ^ 2)
-		local Z = unit(d)
-		local X = unit(cross(UP, Z))
-		local Y = cross(Z, X)
-		piece(out, "Wire", "Block", mul(add(p, q), 0.5), X, Y, 0.12, 0.12, len, "#1f1f1f", "SmoothPlastic")
-	end
+	piece(out, "Wire", "Block", a, v(1, 0, 0), UP, 0.2, 0.2, 0.2, "#24282b", "SmoothPlastic", {
+		t = 1,
+		wire = { x = b[1], y = b[2], z = b[3], sag = sag },
+	})
 end
 
 local function outside(out: { Piece }, _season: string?)
