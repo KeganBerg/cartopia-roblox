@@ -60,6 +60,7 @@ MetroEdge.RIM_Y = -22 -- the ground at the rim, just over the far land pressed d
 MetroEdge.HILLS = 250 -- the hills start rising this far from the city's ground (and past the shops)
 MetroEdge.SHOPS_FROM = 9012 -- the first shop's near end (along the highway, past the world's edge)
 MetroEdge.SHOPS_U = 150 -- the roadside shops' fronts' line, each side of the highway's middle
+MetroEdge.UNDER_DECK = 14 -- the ground under the highway deck's middle, under its top (past the exits)
 
 local U0, U1 = Metro.U0 - Metro.EDGE, Metro.U1 + Metro.EDGE
 local V0, V1 = Metro.V0 - Metro.EDGE, Metro.V1 + Metro.EDGE
@@ -655,7 +656,12 @@ function MetroEdge.sample(x: number, z: number): { h: number, road: number, lake
 		local hy = Metro.highwayY(math.clamp(v, Metro.HIGHWAY_FROM, Metro.V0))
 		local beside = hy - lerp(2.6, 1.2, smooth(Metro.HIGHWAY_HALF, Metro.HIGHWAY_HALF + 10, dh))
 		local walled = lerp(beside, h, smooth(Metro.HIGHWAY_HALF + 10, 110, dh))
-		local level = if dh < Metro.HIGHWAY_HALF then hy - 2.6 else lerp(hy - 0.15, h, smooth(Metro.HIGHWAY_HALF + 2, 120, dh))
+		-- (Under the deck the ground drops well away: Roblox draws Terrain seen from 25 studs up
+		-- or more at a coarse level of detail that filled a shallow gap under the deck and drew
+		-- snow over the road, Kegan 2026-12-18. Deep under its middle like the dip before the
+		-- exits, back up to just under its edges, where the slip roads meet it.)
+		local under = lerp(MetroEdge.UNDER_DECK, 2.6, smooth(Metro.HIGHWAY_HALF - 6, Metro.HIGHWAY_HALF - 1, dh))
+		local level = if dh < Metro.HIGHWAY_HALF then hy - under else lerp(hy - 0.15, h, smooth(Metro.HIGHWAY_HALF + 2, 120, dh))
 		h = lerp(walled, level, exits)
 	end
 	-- The hills, past the suburbs and away from the highway, lower in front of the city.
