@@ -37,6 +37,18 @@ local BUILD_PER_TICK = 5 -- cells built a tick at most, so walking on never hitc
 local SURFACE_REACH = 650 -- the drain and lids are drawn this near
 local HALF_PI = math.pi / 2
 local QUEST = "sewer"
+-- The tunnels' brick roof is only ~8 studs over the walkways: up there the follow camera stays
+-- this near (no squeezing against the roof), and a jump is this high (studs), enough to climb out
+-- of the water channel (2.2) without the avatar's head banging the roof (Kegan, 2026-12-18).
+local TUNNEL_CAM = 8
+local TUNNEL_JUMP = 3
+local NORMAL_JUMP_POWER = 50 -- server/Drive's on foot
+local tunnelJumpPower = math.sqrt(2 * workspace.Gravity * TUNNEL_JUMP)
+-- And the camera's tilt there: a steep look down lifted it into the roof, where Roblox's pop-in
+-- pressed it right under the bricks behind the avatar's head (Studio check, 2026-12-18).
+local TUNNEL_PITCH_DOWN, TUNNEL_PITCH_UP = math.rad(12), math.rad(20)
+local ROOF_GAP = 1 -- studs the camera keeps under the roof
+local inTunnels = false -- this player's avatar is up in the maze's tunnels (not the cistern)
 
 -- Down there it's dark: a dim green-grey murk the lamps throw warm pools into, thick fog that
 -- swallows the tunnel past a few cells. (setIndoor's exposure is in EV: below 0 is darker.)
