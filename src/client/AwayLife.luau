@@ -204,14 +204,37 @@ local function step(t: Town, dt: number, eye: Vector3)
 	end
 end
 
--- Stops running a town: its cars go back to where the server parked them (full size), out of
--- sight by then.
+-- Puts every car of a town that isn't running out of sight. The server parks them full size,
+-- sideways across the road and nose to tail (TownView._renderCars), which from a distance looked
+-- like cars stuck all over the roads; a town's cars only show while its traffic drives them.
+local function hideCars(folder: Folder)
+	local cars = folder:FindFirstChild("Cars")
+	if not cars then
+		return
+	end
+	for _, m in cars:GetChildren() do
+		if m:IsA("Model") and m:GetPivot().Position.Y > HIDDEN.Position.Y + 1 then
+			m:PivotTo(HIDDEN)
+		end
+	end
+end
+
+-- Stops running a town: its cars go out of sight (not left frozen mid-road, nor back on the
+-- server's parked spots).
 local function stop(t: Town)
 	running[t.folder] = nil
 	for _, d in t.details do
 		Crashes.drop(`away:{d.model.Name}`)
 	end
+	if t.folder.Parent then
+		hideCars(t.folder)
+	end
 end
+
+-- How often the towns that aren't running are checked again (the server parks their cars again
+-- whenever the town changes, and cars stream in at the server's spots).
+local HIDE_EVERY = 0.5
+local hideLeft = 0
 
 -- One frame: the nearest other towns to the camera run, the rest stop.
 function AwayLife.step(dt: number, eye: Vector3)
@@ -221,10 +244,12 @@ function AwayLife.step(dt: number, eye: Vector3)
 	end
 	local me = Players.LocalPlayer and Players.LocalPlayer.UserId
 	local near: { { f: Folder, d: number } } = {}
+	local others: { Folder } = {}
 	for _, f in towns:GetChildren() do
 		if not f:IsA("Folder") or f:GetAttribute("Owner") == me then
 			continue
 		end
+		table.insert(others, f)
 		local o = f:GetAttribute("Origin")
 		if typeof(o) ~= "Vector3" or type(f:GetAttribute("Life")) ~= "string" then
 			continue
@@ -244,6 +269,15 @@ function AwayLife.step(dt: number, eye: Vector3)
 	for f, t in running do
 		if not keep[f] or not f.Parent then
 			stop(t)
+		end
+	end
+	hideLeft -= dt
+	if hideLeft <= 0 then
+		hideLeft = HIDE_EVERY
+		for _, f in others do
+			if not keep[f] then
+				hideCars(f)
+			end
 		end
 	end
 	for f in keep do

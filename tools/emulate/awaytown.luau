@@ -188,3 +188,29 @@ for _ in moved do
 end
 print(`after (driven here): {math.floor(shownSum / math.max(1, samples) * 10) / 10} cars out on average (max {shownMax}), {nMoved} drove; frames with cars overlapping {framesWith} of {samples} (worst {worst} pairs {example})`)
 assert(nMoved > 0, "nobody drove")
+
+-- Walking away past FAR: the town stops and its cars go out of sight, not frozen mid-road or back
+-- on the server's parked spots (which looked like cars stuck all over the roads from a distance).
+local far = Vector3.new(5000, 40, 5000)
+for _ = 1, 3 do
+	AwayLife.step(dt, far)
+end
+local left = 0
+for _, m in view.folder.Cars:GetChildren() do
+	if m:GetPivot().Position.Y > -1000 then
+		left += 1
+	end
+end
+-- ...and when the server parks them again (the town changed), they're put away again.
+view:render(towns:save(2))
+for _ = 1, 30 do
+	AwayLife.step(dt, far)
+end
+local back = 0
+for _, m in view.folder.Cars:GetChildren() do
+	if m:GetPivot().Position.Y > -1000 then
+		back += 1
+	end
+end
+print(`far away: {left} cars left showing after it stopped, {back} after the server parked them again`)
+assert(left == 0 and back == 0, "a stopped town's cars still show")
