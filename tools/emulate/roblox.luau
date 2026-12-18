@@ -73,9 +73,20 @@ pcall(roblox.implementMethod, "UserInputService", "GetMouseLocation", function()
 end)
 
 -- Render-step bindings (client/Sewer's tunnel camera, and the like): no frames run here, so
--- binding does nothing.
-pcall(roblox.implementMethod, "RunService", "BindToRenderStep", function() end)
-pcall(roblox.implementMethod, "RunService", "UnbindFromRenderStep", function() end)
+-- binding does nothing unless a harness hooks it (Emu.onBind / Emu.onUnbind, called as the
+-- methods are: self, name, priority, fn), to run render steps by hand.
+Emu.onBind = nil :: any
+Emu.onUnbind = nil :: any
+pcall(roblox.implementMethod, "RunService", "BindToRenderStep", function(...)
+	if Emu.onBind then
+		Emu.onBind(...)
+	end
+end)
+pcall(roblox.implementMethod, "RunService", "UnbindFromRenderStep", function(...)
+	if Emu.onUnbind then
+		Emu.onUnbind(...)
+	end
+end)
 
 -- No frames run here, so nothing waits on them (a menu closing goes at once: client/Motion).
 pcall(roblox.implementMethod, "RunService", "IsRunning", function()

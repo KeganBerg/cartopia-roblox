@@ -92,12 +92,12 @@ local TAG = if W < H then "" else `-{W}x{H}`
 
 -- Render steps, run by hand.
 local renderSteps = {}
-roblox.implementMethod("RunService", "BindToRenderStep", function(_, name, _, fn)
+Emu.onBind = function(_, name, _, fn)
 	renderSteps[name] = fn
-end)
-roblox.implementMethod("RunService", "UnbindFromRenderStep", function(_, name)
+end
+Emu.onUnbind = function(_, name)
 	renderSteps[name] = nil
-end)
+end
 
 local player = Instance.new("Player")
 player.Name = "Player1"
