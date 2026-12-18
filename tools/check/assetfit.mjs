@@ -21,7 +21,7 @@ import { join } from 'node:path'
 import { place, Ry, I } from './cityfit.mjs'
 
 const ROOT = join(import.meta.dirname, '../..')
-const AREAS = ['world', 'icecave', 'deepfreeze', 'funland', 'cove', 'skyframe', 'rooftop', 'sewer', 'catacombs', 'city', 'rooms']
+const AREAS = ['world', 'town', 'icecave', 'deepfreeze', 'funland', 'cove', 'skyframe', 'rooftop', 'sewer', 'catacombs', 'city', 'rooms']
 // Meridian, Highvale and the furnished rooms come from tools/check/citydump.luau's pieces (placed
 // as client/Farmland places them); tools/check/cityfit.mjs already holds them to "nothing
 // floating", so only flickering faces are counted for them here (cityfit's overlap rule covers the rest).

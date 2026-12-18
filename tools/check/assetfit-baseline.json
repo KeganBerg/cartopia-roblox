@@ -53,5 +53,10 @@
     "floating": 29,
     "zfight": 114,
     "hidden": 55
+  },
+  "town": {
+    "floating": 1,
+    "zfight": 1,
+    "hidden": 0
   }
 }
