@@ -5,9 +5,10 @@
 --   whose bubble to tap, the lot for Rusty's): a soft column of light from the ground, rings
 --   pulsing out on the ground, sparkles drifting up, and a big double chevron bobbing over it.
 --   Popups/Tutorial calls it every frame with the spot (or nil); it only rebuilds when needed.
--- - Guide.goalArrow(ctx, tracker, button): after the tutorial, for a new town's first levels, the
---   tutorial's pointing hand and a "NEXT GOAL" tag bob under the HUD's goal tracker whenever the
---   player has been idle a few seconds, until they tap it a few times.
+-- - Guide.goalArrow(ctx, tracker, button): after the tutorial, for a new town's first levels, a
+--   soft gold ring ripples out of the HUD's goal tracker (client/TapCue, the tutorial's pulse) and
+--   a "NEXT GOAL" tag bobs under it whenever the player has been idle a few seconds, until they
+--   tap it a few times.
 --
 -- Client-only parts (nobody else sees them), no collisions, no shadows, a handful of parts, and
 -- nothing runs while there's nothing to point at.
@@ -20,6 +21,7 @@ local Ui = require(script.Parent.Ui)
 local Town = require(script.Parent.Town)
 local Juice = require(script.Parent.Juice)
 local HudClear = require(script.Parent.HudClear)
+local TapCue = require(script.Parent.TapCue)
 
 local Guide = {}
 
@@ -255,16 +257,21 @@ end
 -- Shown for a new town's first levels; gone for good (this session) after this many taps.
 Guide.GOAL_LEVELS = 4
 Guide.GOAL_TAPS = 3
-local IDLE = 4 -- seconds without input before the hand comes back
+local IDLE = 4 -- seconds without input before the hint comes back
 
 function Guide.goalArrow(ctx: any, tracker: GuiObject, button: GuiButton?, open: (() -> ())?)
 	local store = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("store")) :: any
 	-- The whole hint is a button: tapping it opens Goals, like the tracker above it.
-	local holder = Ui.new("TextButton", { Name = "GoalHand", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.fromOffset(120, 74), BackgroundTransparency = 1, Visible = false, ZIndex = 8, Parent = tracker })
-	-- The hand and tag bob together in one mover frame, so they never drift apart.
+	-- (Still named GoalHand: HudClear and RacewayHud keep clear of it by that name.)
+	local holder = Ui.new("TextButton", { Name = "GoalHand", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.fromOffset(120, 40), BackgroundTransparency = 1, Visible = false, ZIndex = 8, Parent = tracker })
+	-- The tag bobs in its own mover frame (eased, sub-pixel), clear of the ripple's reach.
 	local mover = Ui.new("Frame", { Name = "Bob", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 8, Parent = holder })
-	Ui.text({ Name = "Hand", Text = "👆", TextSize = 36, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(44, 40), ZIndex = 8, Parent = mover })
-	local tagShadow, tagFace = Ui.shadowed({ Name = "Tag", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 42), Size = UDim2.fromOffset(104, 24), ZIndex = 8, Parent = mover }, { radius = 12, stroke = 2.5, drop = 3, colors = "gold" })
+	local tagShadow, tagFace = Ui.shadowed({ Name = "Tag", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 12), Size = UDim2.fromOffset(104, 24), ZIndex = 8, Parent = mover }, { radius = 12, stroke = 2.5, drop = 3, colors = "gold" })
+	-- The pulse round the tracker itself: its frame is the tracker's own box. (The tracker sits in
+	-- the HUD's centre column and sizes itself to its words, so it can't breathe in place; the ring
+	-- ripples out of it alone, a short way: MY CARS sits just above it.)
+	local cue = TapCue.new(tracker, 7, "GoalCue", 6)
+	cue.frame.Size = UDim2.fromScale(1, 1)
 	local _ = tagShadow
 	Ui.text({ Text = "NEXT GOAL", TextSize = 14, TextColor3 = Color3.fromHex("#4a2f00"), Size = UDim2.fromScale(1, 1), ZIndex = 9, Parent = tagFace })
 	local taps = 0
@@ -304,13 +311,19 @@ function Guide.goalArrow(ctx: any, tracker: GuiObject, button: GuiButton?, open:
 			and os.clock() - lastInput > IDLE
 		if want ~= holder.Visible then
 			holder.Visible = want
+			cue.frame.Visible = want
 			if want then
 				shownAt = os.clock()
 				Juice.sparkles(tracker, { count = 5 })
 			end
 		end
 		if want then
-			mover.Position = UDim2.fromOffset(0, Guide.bob(os.clock() - shownAt, Juice.reduced()))
+			local now = os.clock()
+			mover.Position = UDim2.fromOffset(0, Guide.bob(now - shownAt, Juice.reduced()))
+			-- The tracker's box in its own units (the HUD is laid out at 1280x800 and scaled).
+			local k = if tracker.Size.Y.Offset > 0 then tracker.AbsoluteSize.Y / tracker.Size.Y.Offset else 1
+			k = if k > 0 then k else 1
+			TapCue.step(cue, now - shownAt, tracker.AbsoluteSize.X / k, tracker.AbsoluteSize.Y / k)
 		end
 	end)
 end

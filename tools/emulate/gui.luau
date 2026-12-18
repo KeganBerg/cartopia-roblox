@@ -339,6 +339,11 @@ local function node(g, r)
 		if g.ImageRectSize.X > 0 then
 			n.image.rect = { g.ImageRectOffset.X, g.ImageRectOffset.Y, g.ImageRectSize.X, g.ImageRectSize.Y }
 		end
+		-- 9-sliced (client/TapCue's rings): the middle cut and how big the corners draw, in pixels.
+		if enumName(g.ScaleType) == "Slice" then
+			local c = g.SliceCenter
+			n.image.slice = { c.Min.X, c.Min.Y, c.Max.X, c.Max.Y, g.SliceScale }
+		end
 	end
 	if g:IsA("ViewportFrame") then
 		-- What it shows: its parts and camera, which render.mjs draws as a little picture.

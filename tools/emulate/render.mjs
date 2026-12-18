@@ -94,7 +94,12 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
     if (!n || typeof n !== 'object') return
     if (typeof n.image?.key === 'string' && n.image.key.startsWith('auratex:') && !images[n.image.key]) {
       const file = join(ROOT, 'build/auratex', n.image.key.slice(8) + '.png')
-      if (existsSync(file)) images[n.image.key] = 'data:image/png;base64,' + readFileSync(file).toString('base64')
+      if (existsSync(file)) {
+        const buf = readFileSync(file)
+        images[n.image.key] = 'data:image/png;base64,' + buf.toString('base64')
+        // (Its size, for a piece of it: client/TapCue cuts the ring into corners and strips.)
+        mapSizes[n.image.key] = [buf.readUInt32BE(16), buf.readUInt32BE(20)]
+      }
     }
     // (And the Warp menu's world map, tools/worldmap/build.mjs: "worldmap:map".)
     if (typeof n.image?.key === 'string' && n.image.key.startsWith('worldmap:') && !images[n.image.key]) {
@@ -609,6 +614,21 @@ function draw(node, into = ui, ox = 0, oy = 0) {
     const wrap = document.createElement('div')
     Object.assign(wrap.style, { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', opacity: 1 - node.image.t, isolation: 'isolate' })
     const r = node.image.rect
+    // 9-sliced: the corners keep their size (SliceScale, in screen pixels), the sides and middle
+    // stretch. Drawn as the picture's mask over the tint (the sliced pictures are white).
+    const sl = node.image.slice
+    if (sl) {
+      const [iw, ih] = S.imageSize?.[node.image.key] ?? [256, 256]
+      const k = sl[4]
+      const cut = [sl[1], iw - sl[2], ih - sl[3], sl[0]].join(' ') + ' fill / ' + [sl[1] * k, (iw - sl[2]) * k, (ih - sl[3]) * k, sl[0] * k].map((v) => v + 'px').join(' ')
+      const m = document.createElement('div')
+      Object.assign(m.style, { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', opacity: 1 - node.image.t, background: '#' + (node.image.color || 'ffffff'), WebkitMaskBoxImage: 'url(' + src + ') ' + cut })
+      el.append(m)
+      into.append(el)
+      const kids = (Array.isArray(node.children) ? node.children : []).map((k, i) => [k, i]).sort((a, b) => (a[0].z ?? 1) - (b[0].z ?? 1) || a[1] - b[1])
+      for (const [kid] of kids) draw(kid, el, px, py)
+      return
+    }
     // A sheet's piece: the sheet drawn scaled so the piece fills the box.
     const piece = r && { backgroundImage: 'url(' + src + ')', backgroundSize: ((S.imageSize?.[node.image.key]?.[0] ?? 1024) * pw / r[2]) + 'px ' + ((S.imageSize?.[node.image.key]?.[1] ?? 1024) * ph / r[3]) + 'px', backgroundPosition: (-r[0] * pw / r[2]) + 'px ' + (-r[1] * ph / r[3]) + 'px', backgroundRepeat: 'no-repeat' }
     const img = document.createElement(r ? 'div' : 'img')

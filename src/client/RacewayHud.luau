@@ -116,7 +116,7 @@ local function centreBottom(r: Instance): number
 		if k:IsA("GuiObject") and k.Visible then
 			h += k.Size.Y.Offset
 			n += 1
-			-- (A new town's hand and NEXT GOAL tag bob under the goal tracker: client/Guide.)
+			-- (A new town's NEXT GOAL tag bobs under the goal tracker: client/Guide.)
 			local hand = k:FindFirstChild("GoalHand")
 			if hand and hand:IsA("GuiObject") and hand.Visible then
 				hang = math.max(hang, hand.Position.Y.Offset + hand.Size.Y.Offset)
@@ -238,7 +238,7 @@ function RacewayHud.layout()
 		setTop(flashHolder, flashY)
 	end
 	-- (With no cards up, the toasts still start under the centre column and a new town's NEXT GOAL
-	-- hand: at a fixed 120 the first drive's "W A S D to drive" toast sat over the hand's tag.)
+	-- tag: at a fixed 120 the first drive's "W A S D to drive" toast sat over that tag.)
 	-- (Toasts run up to their list's full width: under a corner block they'd reach, e.g. the
 	-- top-right keys when they've dropped under the goal tracker on a narrower screen.)
 	local toastsTop = top

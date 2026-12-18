@@ -388,7 +388,7 @@ function Hud.start()
 	local parts = counter(3, "parts", function()
 		openPanel("need", { res = "parts", missing = 0 })
 	end)
-	-- What a one-time tip pulses (client/Popups/Tips), as the tutorial's hand finds its buttons.
+	-- What a one-time tip pulses (client/Popups/Tips), as the tutorial's pulse finds its buttons.
 	;(gems.Parent :: Instance):SetAttribute("Tut", "gems")
 	-- Held, the speedometer says what it is (client/TapTip); the line follows the XP.
 	TapTip.hold(speedo, "Menu")
@@ -453,7 +453,7 @@ function Hud.start()
 	-- 2 + icon 22 + 6 + words + 6 + bar 44 + 8.
 	fitPill(goalShadow, goalRow, gtText, 88)
 	local gtGlow = Fly.glow(goalFace, 14)
-	-- New towns: the tutorial's hand and a NEXT GOAL tag bob under the tracker when idle (client/Guide).
+	-- New towns: a soft ring ripples out of the tracker and a NEXT GOAL tag bobs under it when idle (client/Guide).
 	Guide.goalArrow(ctx, goalShadow, goalRow, function()
 		openPanel("goals")
 	end)
@@ -597,7 +597,7 @@ function Hud.start()
 		local mid = Color3.fromHex(c[1]):Lerp(Color3.fromHex(c[2]), 0.5)
 		Icons.draw(icon, face, 31, Ui.WHITE, mid, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 		Ui.text({ Text = label, TextSize = 15, Position = UDim2.fromOffset(-10, 64), Size = UDim2.new(1, 20, 0, 16), Shadow = 2, Stroke = 1.5, StrokeColor = LINE, Parent = holder })
-		-- Where the tutorial's hand points (client/Popups/Tutorial): "shop", "cars", "edit".
+		-- Where the tutorial's pulse goes (client/Popups/Tutorial): "shop", "cars", "edit".
 		face:SetAttribute("Tut", string.lower(label))
 		return holder
 	end

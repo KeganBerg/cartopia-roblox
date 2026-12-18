@@ -6290,8 +6290,8 @@ do
 		local l = c and c:FindFirstChild("Line", true)
 		return l and l.Text or "(no card)"
 	end
-	-- The hand must sit on its target: the ring hugs the box of the very button it names, and the
-	-- finger's tip is inside the screen.
+	-- The pulse must sit on its target: its rings are drawn round the very box of the button it
+	-- names (client/TapCue), and that box is on the screen.
 	local function checkHand(tag)
 		relayout()
 		-- (Lune can't read Position off a mesh part it made without defaults: harness, not game.)
@@ -6302,22 +6302,19 @@ do
 		end
 		local s = store.useGame.getState()
 		local box, el = Tut.box(s, layer())
-		local ringG = layer():FindFirstChild("TutRing")
-		local handG = layer():FindFirstChild("TutHand")
+		local cueG = layer():FindFirstChild("TutCue")
 		if not box then
 			return "resting"
 		end
 		local lw, lh = layer().Size.X.Offset, layer().Size.Y.Offset
 		local cx, cy = box.x + box.w / 2, box.y + box.h / 2
-		local r = ringG and ringG.Visible and ringG.Position
-		local okRing = r and r.X.Offset <= cx and r.Y.Offset <= cy and r.X.Offset + ringG.Size.X.Offset >= cx and r.Y.Offset + ringG.Size.Y.Offset >= cy
-		local hx, hy = handG.Position.X.Offset, handG.Position.Y.Offset
-		local okHand = handG.Visible and hx >= 0 and hx <= lw and hy >= 0 and hy <= lh and math.abs(hx - cx) < 2
+		local p = cueG and cueG.Visible and cueG.Position
+		local okCue = p and math.abs(p.X.Offset - box.x) < 1 and math.abs(p.Y.Offset - box.y) < 1 and math.abs(cueG.Size.X.Offset - box.w) < 1 and math.abs(cueG.Size.Y.Offset - box.h) < 1
 		local okIn = cx >= 0 and cy >= 0 and cx <= lw and cy <= lh
 		local what = if el then tostring(el:GetAttribute("Tut")) else "lot"
-		if not (okRing and okHand and okIn) then
+		if not (okCue and okIn) then
 			bad += 1
-			print(`[tutorial {tag}] the hand is off its target {what}: box {math.floor(box.x)},{math.floor(box.y)} {math.floor(box.w)}x{math.floor(box.h)}, hand {hx},{hy}, screen {lw}x{lh}`)
+			print(`[tutorial {tag}] the pulse is off its target {what}: box {math.floor(box.x)},{math.floor(box.y)} {math.floor(box.w)}x{math.floor(box.h)}, screen {lw}x{lh}`)
 		end
 		return `{what} at {math.floor(cx)},{math.floor(cy)}`
 	end
@@ -6565,16 +6562,16 @@ do
 		print(`  [diag] showing {tostring(Kit.showing())} hudUp {Kit.hudUp()} gui {hud.gui.Enabled} levelUp {tostring(st.levelUp)} mode {tostring(st.mode)} visiting {tostring(st.visiting)} root [{table.concat(kids, " ")}]`)
 	end
 	assert(goal, "no goal screen after the last step")
-	-- One frame of the hand's own loop, so it's put away for the picture as it would be in game.
+	-- One frame of the pulse's own loop, so it's put away for the picture as it would be in game.
 	pcall(Tut.frame)
 	local handShown = false
 	for _, d in hud.root:GetDescendants() do
-		if d.Name == "TutHand" and d.Visible then
+		if d.Name == "TutCue" and d.Visible then
 			handShown = true
 		end
 	end
-	print(`tutorial step 9: the goal screen; the hand {if Tut.box(s, hud.root) or handShown then "points" else "rests"}`)
-	assert(not handShown, "the hand still shows over the goal screen")
+	print(`tutorial step 9: the goal screen; the pulse {if Tut.box(s, hud.root) or handShown then "shows" else "rests"}`)
+	assert(not handShown, "the pulse still shows over the goal screen")
 	picture("goal", false)
 	local go = find(goal, function(d)
 		return d:IsA("TextButton") and d.Name == "Face" and label(d) == "Let's go!"

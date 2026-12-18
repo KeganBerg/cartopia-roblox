@@ -1,13 +1,15 @@
 --!strict
 -- The first ten minutes, as the web game's Tutorial and TutHand (ui/Tutorial.tsx, ui/TutHand.tsx):
--- a navy card over the bottom bar with the step's one line (and Next or Skip), and a big pointing
--- finger with a gold ring on whatever to tap next: a pizza bubble, a HUD button, a card in a menu,
--- the glowing lot for Rusty's, a menu's X when a new player wanders off, the race pedal. Left
--- alone for a while, the screen dims around that tap. Taps go straight through.
+-- a navy card over the bottom bar with the step's one line (and Next or Skip), and a soft pulse on
+-- whatever to tap next (client/TapCue: the button breathes and a soft gold glow ring ripples out
+-- of it): a pizza bubble, a HUD button, a card in a menu, the glowing lot for Rusty's, a menu's X
+-- when a new player wanders off, the race pedal. Kegan (2026-12-18) swapped the web's pointing
+-- hand for this pulse. Left alone for a while, the screen dims around that tap. Taps go straight
+-- through.
 --
 -- The rules (steps, what each waits for, the unlocks) are in shared/Tutorial. The step moves on
--- with setTutorial, which the server only accepts once the step is done. Buttons the hand can
--- point at carry a `Tut` attribute naming them (set where each button is made).
+-- with setTutorial, which the server only accepts once the step is done. Buttons the pulse can
+-- go on carry a `Tut` attribute naming them (set where each button is made).
 --
 -- The tutorial has no spoken lines (Kegan asked for the voice to go); a step that moves on by
 -- itself gives the little step sound (Sfx.step).
@@ -30,13 +32,14 @@ local Placement = require(Client.Placement)
 local TownCamera = require(Client.TownCamera)
 local Kit = require(script.Parent.Kit)
 local Guide = require(Client.Guide)
+local TapCue = require(Client.TapCue)
 local Sfx = require(Client.Sounds.Sfx)
 
 local Tutorial = {}
 
 local IDLE = 6 -- seconds left alone before the screen dims around the next tap
 local CARD_W = 440
-local PAD = 6 -- the ring's gap round its target
+local PAD = 6 -- the clear gap round the target when the screen dims
 
 local TOUCH = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 
@@ -144,7 +147,7 @@ function Tutorial.target(s: any): { string } | string | nil
 			return { "start-here" }
 		end
 		-- The race menu: the first campaign race. In the race: the pedal on the line, then SHIFT
-		-- each time its light says now (the hand comes and goes with it).
+		-- each time its light says now (the pulse comes and goes with it).
 		if panel == "race" then
 			return { "camp-go", "launch", "shift-now" }
 		end
@@ -389,7 +392,7 @@ local function drawCard(root: GuiObject, s: any, redraw: () -> ()): Frame?
 					Ui.round(),
 					Ui.stroke(if sel then 3 else 2, if sel then Color3.fromHex("#ffca28") else Ui.WHITE),
 				})
-				-- The hand points at the third dot of a row still to pick, as the web.
+				-- The pulse goes on the third dot of a row still to pick, as the web.
 				if j == 3 and row.get() == nil then
 					dot:SetAttribute("Tut", row.tut)
 				end
@@ -439,26 +442,20 @@ local function drawCard(root: GuiObject, s: any, redraw: () -> ()): Frame?
 	return shadow
 end
 
--- ── The hand and ring ──────────────────────────────────────────────────────────────────────────
+-- ── The dim ────────────────────────────────────────────────────────────────────────────────────
 
-local function makeHand(): (Frame, Frame, TextLabel, { Frame })
-	local ring = Ui.new("Frame", { Name = "TutRing", BackgroundTransparency = 1, Visible = false, ZIndex = 60 }, {
-		Ui.corner(16),
-		Ui.new("UIStroke", { Thickness = 4, Color = Color3.fromHex("#ffca28") }),
-	})
-	-- The dim round the target: four panes, so the ring's middle stays clear.
+-- The dim round the target: four panes, so the target's middle stays clear.
+local function makeDim(): { Frame }
 	local panes = {}
 	for i = 1, 4 do
 		panes[i] = Ui.new("Frame", { Name = `Dim{i}`, BackgroundColor3 = Color3.fromHex("#081020"), BackgroundTransparency = 0.45, BorderSizePixel = 0, Visible = false, ZIndex = 59 })
 	end
-	local hand = Ui.new("Frame", { Name = "TutHand", BackgroundTransparency = 1, Size = UDim2.fromOffset(56, 56), Visible = false, ZIndex = 61 })
-	local finger = Ui.text({ Text = "👆", TextSize = 46, Size = UDim2.fromScale(1, 1), ZIndex = 61, Parent = hand })
-	return ring, hand, finger, panes
+	return panes
 end
 
 -- ── Running it ─────────────────────────────────────────────────────────────────────────────────
 
--- The layer the hand draws in: the race screen while a race is on, else the HUD's frame.
+-- The layer the pulse draws in: the race screen while a race is on, else the HUD's frame.
 -- Rusty's 3D search has its own screen over the lot (the HUD is off while it's up).
 local function rescueScreen(): Frame?
 	local pg = Players.LocalPlayer:FindFirstChild("PlayerGui")
@@ -480,7 +477,10 @@ local targetKey = ""
 function Tutorial.start(ctx: any)
 	ctxRef = ctx
 	local root: GuiObject = ctx.gui
-	local ring, hand, finger, panes = makeHand()
+	local panes = makeDim()
+	-- The pulse's rings (drawn in the layer) and the target's breath.
+	local cue = TapCue.new(nil :: any, 60, "TutCue")
+	local breathe = TapCue.breather()
 
 	local function redraw()
 		cardKey = ""
@@ -539,19 +539,20 @@ function Tutorial.start(ctx: any)
 		advance()
 	end
 
-	-- Every frame: the hand follows its target (bubbles move with the camera).
+	-- Every frame: the pulse follows its target (bubbles move with the camera).
 	local function frame()
 		local s = store.useGame.getState()
 		local layer = layerNow()
 		if s.level == nil or (s.tutorial or 99) >= 99 or s.visiting or not layer or picking() then
 			Guide.point(nil)
-			ring.Visible, hand.Visible = false, false
+			cue.frame.Visible = false
+			breathe(nil, os.clock())
 			for _, p in panes do
 				p.Visible = false
 			end
 			return
 		end
-		for _, g in { ring, hand, panes[1], panes[2], panes[3], panes[4] } do
+		for _, g in { cue.frame, panes[1], panes[2], panes[3], panes[4] } do
 			if g.Parent ~= layer then
 				g.Parent = layer
 			end
@@ -573,38 +574,22 @@ function Tutorial.start(ctx: any)
 			glided = glideKey
 			TownCamera.lookAt(off)
 		end
+		local now = os.clock()
 		if not box then
-			ring.Visible, hand.Visible = false, false
+			cue.frame.Visible = false
+			breathe(nil, now)
 			for _, p in panes do
 				p.Visible = false
 			end
 			return
 		end
 		local lw, lh = layer.Size.X.Offset, layer.Size.Y.Offset
-		-- Point up from below, or down from above when the target sits low on the screen. On the
-		-- card's own Next the hand comes from above: from below it sat right on Skip.
-		local onCard = el ~= nil and card ~= nil and el:IsDescendantOf(card)
-		local below = not onCard and box.y + box.h + 80 < lh
-		local cx = box.x + box.w / 2
-		local bob = math.abs(math.sin(os.clock() * math.pi)) * 10
-		if below then
-			local tip = box.y + box.h * 0.6
-			hand.AnchorPoint = Vector2.new(0.4, 0)
-			hand.Position = UDim2.fromOffset(math.round(cx), math.round(tip + 4 + bob))
-			finger.Rotation = 0
-		else
-			local tip = box.y + box.h * 0.4
-			hand.AnchorPoint = Vector2.new(0.6, 1)
-			hand.Position = UDim2.fromOffset(math.round(cx), math.round(tip - 4 - bob))
-			finger.Rotation = 180
-		end
-		ring.Position = UDim2.fromOffset(math.round(box.x - PAD), math.round(box.y - PAD))
-		ring.Size = UDim2.fromOffset(math.round(box.w + PAD * 2), math.round(box.h + PAD * 2))
-		local stroke = ring:FindFirstChildOfClass("UIStroke")
-		if stroke then
-			stroke.Color = Color3.fromHex("#ffca28"):Lerp(Color3.fromHex("#fff8e1"), (math.sin(os.clock() * math.pi * 2) + 1) / 2)
-		end
-		ring.Visible, hand.Visible = true, true
+		-- The target breathes and the soft ring ripples out of it (client/TapCue), at sub-pixel
+		-- positions so it glides along with a moving bubble.
+		breathe(el, now)
+		TapCue.place(cue, box.x, box.y, box.w, box.h)
+		TapCue.step(cue, now, box.w, box.h)
+		cue.frame.Visible = true
 		-- Left alone, the rest of the screen dims around the next tap.
 		local dim = os.clock() - lastInput > IDLE
 		local x0, y0 = box.x - PAD, box.y - PAD
