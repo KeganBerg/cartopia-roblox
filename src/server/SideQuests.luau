@@ -336,6 +336,13 @@ function SideQuests.flags(p: { [string]: number }, iceVault: boolean, parkPower:
 	return f
 end
 
+-- Whether the server checks quest spots for a player at (x, z): out past the mountains, where most
+-- quests are, and at the ice cave in the pass, the Catacombs' shack in the south-east woods, the theme
+-- park, the Star Circle's crater and the inland quest spots (tests/walkthrough: every spot is watched).
+function SideQuests.watched(x: number, z: number): boolean
+	return math.max(math.abs(x), math.abs(z)) >= 4600 or IceCave.near(x, z) or Catacombs.nearShack(x, z) or ThemePark.near(x, z) or Quests.nearCrater(x, z) or Quests.nearInland(x, z)
+end
+
 -- Sets a player's quest state key (kept, the bigger number wins) and saves it. Whether it changed.
 function SideQuests.mark(self: SideQuests, userId: number, key: string, value: number): boolean
 	local st = self.state[userId]
@@ -568,7 +575,7 @@ function SideQuests.start(pay: Pay)
 			local pos = root.Position
 			-- Only out past the mountains, where every quest is (and at the ice cave in the pass,
 			-- the Catacombs' shack in the south-east woods, the theme park and the Star Circle's crater).
-			if math.max(math.abs(pos.X), math.abs(pos.Z)) < 4600 and not IceCave.near(pos.X, pos.Z) and not Catacombs.nearShack(pos.X, pos.Z) and not ThemePark.near(pos.X, pos.Z) and not Quests.nearCrater(pos.X, pos.Z) and not Quests.nearInland(pos.X, pos.Z) then
+			if not SideQuests.watched(pos.X, pos.Z) then
 				continue
 			end
 			local id = player.UserId

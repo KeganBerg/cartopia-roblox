@@ -207,7 +207,9 @@ function CityQuests.dumplings(): { shop: Stand, mei: Stand, orders: { Order } }
 	local cu, cv = (U[C[1]] + U[C[2] + 1]) / 2, (V[C[3]] + V[C[4] + 1]) / 2
 	local b0 = nearest("dimsum", cu, cv)
 	local shop = atShop(b0, CityQuests.STOP, 0)
-	local mei = atShop(b0, CityQuests.OUT, -6)
+	-- (Out past the dim sum shop's awning, before its door and clear of Chinatown's lantern posts, so
+	-- her ❗ and her cart stay clear of them: tools/check/giverclear.mjs.)
+	local mei = atShop(b0, CityQuests.OUT + 4, 0)
 	local used: { [string]: boolean } = { [b0.key] = true }
 	local out: { Order } = {}
 	local from = shop
