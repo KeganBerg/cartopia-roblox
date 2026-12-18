@@ -13,6 +13,7 @@ local store = require(Game.store) :: any
 local data = require(Game.data) :: any
 local Quests = require(ReplicatedStorage.Shared:WaitForChild("SideQuests")) :: any
 local Defs = require(ReplicatedStorage.Shared:WaitForChild("EventDefs")) :: any
+local Cata = require(ReplicatedStorage.Shared:WaitForChild("Catacombs")) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Kit = require(script.Parent.Kit)
 local Icons = require(script.Parent.Parent.Icons)
@@ -212,7 +213,7 @@ end
 local ITEMS = {
 	rusty = {
 		title = "🗝️ Rusty Key",
-		text = "From Old Silas. It opens an old chest in a tin-roofed shack hidden in the pines, far to the south-east past the farms. No road goes there.",
+		text = `From Old Silas. It opens an old chest in a shack hidden in the south-east woods, {Cata.SHACK_WAY}. No road goes there.`,
 	},
 	bone = {
 		title = "💀 Bone Key and map",

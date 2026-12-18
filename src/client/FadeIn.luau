@@ -43,7 +43,7 @@ type Fade = {
 	m: number, -- the modifier written last
 	t: number,
 	time: number,
-	done: (() -> ())?,
+	done: ((number) -> ())?, -- called with how many parts were in it
 }
 
 local fades: { Fade } = {}
@@ -53,6 +53,10 @@ local fadeOf: { [Instance]: Fade } = setmetatable({}, { __mode = "k" }) :: any
 local brightOf: { [Light]: number } = setmetatable({}, { __mode = "k" }) :: any
 local fading = 0
 local running = false
+-- What's faded away and waits to be destroyed: a few hundred parts a frame (DESTROY_PER_FRAME),
+-- not a whole street's worth in the one frame their fades end together.
+local doomed: { { root: Instance, n: number } } = {}
+local DESTROY_PER_FRAME = 300
 
 local function smooth(x: number): number
 	x = math.clamp(x, 0, 1)
@@ -94,11 +98,17 @@ local function step(dt: number)
 				fadeOf[f.root] = nil
 			end
 			if f.done then
-				f.done()
+				f.done(#f.parts)
 			end
 		end
 	end
-	if #fades == 0 then
+	local budget = DESTROY_PER_FRAME
+	while #doomed > 0 and budget > 0 do
+		local d = table.remove(doomed, 1) :: { root: Instance, n: number }
+		budget -= math.max(d.n, 1)
+		d.root:Destroy()
+	end
+	if #fades == 0 and #doomed == 0 then
 		running = false
 	end
 end
@@ -146,7 +156,7 @@ local function cancel(root: Instance): number?
 	return f.m
 end
 
-local function begin(root: Instance, from: number, to: number, time: number, done: (() -> ())?)
+local function begin(root: Instance, from: number, to: number, time: number, done: ((number) -> ())?)
 	-- (Already fading the other way, e.g. turning back to something on its way out: carry on from
 	-- where it is, over the part of the time that's left.)
 	local was = cancel(root)
@@ -162,7 +172,7 @@ local function begin(root: Instance, from: number, to: number, time: number, don
 			p.LocalTransparencyModifier = to
 		end
 		if done then
-			done()
+			done(#parts)
 		end
 		return
 	end
@@ -201,7 +211,9 @@ end
 -- Dissolves root away and keeps it, then calls done (to take it out of the workspace, say). A
 -- FadeIn.show on it before then turns it back, and done is never called.
 function FadeIn.hide(root: Instance, time: number?, done: (() -> ())?)
-	begin(root, 0, 1, time or FadeIn.TIME, done)
+	begin(root, 0, 1, time or FadeIn.TIME, if done then function(_: number)
+		done()
+	end else nil)
 end
 
 -- Drops root's fade where it is, without its done (it's being destroyed or rebuilt anyway).
@@ -216,8 +228,9 @@ function FadeIn.out(root: Instance, time: number?)
 		return
 	end
 	root:SetAttribute("FadingOut", true)
-	begin(root, 0, 1, time or FadeIn.TIME, function()
-		root:Destroy()
+	begin(root, 0, 1, time or FadeIn.TIME, function(n: number)
+		table.insert(doomed, { root = root, n = n })
+		start()
 	end)
 end
 
