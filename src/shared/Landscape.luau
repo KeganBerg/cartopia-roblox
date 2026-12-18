@@ -1546,6 +1546,14 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 	if slope > 0.85 or (slope > 0.55 and s.h > 110) then
 		return "Rock"
 	end
+	if season == "winter" then
+		-- Snow lies over the countryside, as on its trees and the farmland's fields: the frosted
+		-- grass shows through only in patches on the steeper banks, where the wind has blown it off.
+		if slope < 0.4 or fbm(x / 45, z / 45, 412, 2) < 0.6 then
+			return "Snow"
+		end
+		return "Grass"
+	end
 	local _, _, south = sides(x, z)
 	if south > 0.45 and fbm(x / 300, z / 300, 60, 3) > 0.48 then
 		return "Ground"

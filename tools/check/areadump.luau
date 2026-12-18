@@ -303,6 +303,50 @@ AREAS.phantom = {
 	end,
 }
 
+-- The countryside past the ring road, in winter (the season it's in most of the time players see
+-- it now): the Old Meridian Road's poles, barricades and tunnel (shared/OldRoad, world pieces),
+-- and round a spot on each side of the band (the old road's start, the west hills, the south
+-- woods, the lake shore, the mountain pass) what client/Farmland draws near the player: the
+-- countryside's rocks, shrubs and stands of trees (FarmProps.cell) and the ground cover
+-- (GroundCover.cell).
+AREAS.country = {
+	pieces = function()
+		local OldRoad = emu.require(RS.Shared.OldRoad)
+		local FarmProps = emu.require(RS.Shared.FarmProps)
+		local GroundCover = emu.require(RS.Shared.GroundCover)
+		local season = "winter"
+		local out = {}
+		for _, p in OldRoad.pieces(season) do
+			table.insert(out, p)
+		end
+		local spots = { { -3600, -3640 }, { -4100, 300 }, { 600, 4050 }, { 4000, 600 }, { 300, -4100 } }
+		local seenF, seenG = {}, {}
+		for _, at in spots do
+			local FC = FarmProps.CELL
+			for ix = math.floor((at[1] - 200) / FC), math.floor((at[1] + 200) / FC) do
+				for iz = math.floor((at[2] - 200) / FC), math.floor((at[2] + 200) / FC) do
+					local key = `{ix},{iz}`
+					if not seenF[key] then
+						seenF[key] = true
+						framed((FarmProps.cell(Landscape, ix, iz, season)), out, 0, 0, 0, 0)
+					end
+				end
+			end
+			local GC = GroundCover.CELL
+			for ix = math.floor((at[1] - 150) / GC), math.floor((at[1] + 150) / GC) do
+				for iz = math.floor((at[2] - 150) / GC), math.floor((at[2] + 150) / GC) do
+					local key = `{ix},{iz}`
+					if not seenG[key] then
+						seenG[key] = true
+						framed(GroundCover.cell(ix, iz, season), out, 0, 0, 0, 0)
+					end
+				end
+			end
+		end
+		return out
+	end,
+}
+
 -- The shared world the server builds (server/World): the Hub plaza and its booths, the world
 -- roads, signposts, plot fences and meadow, the stunt park, Motor Row, the Raceway.
 AREAS.world = {

@@ -1235,12 +1235,41 @@ FarmProps.CELL = 400
 
 export type Animal = { kind: string, x: number, y: number, z: number, r: number, speed: number, phase: number }
 
+-- A shrub at (u, v), its foot y (the ground's lowest point under it, so no side floats over a slope):
+-- three leafy lumps of greens, or in winter a dark evergreen with a cap of snow on top (one white
+-- ball on the snow read as a stray snowball). Land: shared/Landscape, to bed it on its slope.
+local function shrub(out: { Piece }, Land: any, u: number, y: number, v: number, size: number, salt: number, winter: boolean, lod: string)
+	for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+		y = math.min(y, Land.sample(u + o[1] * size * 0.5, v + o[2] * size * 0.5).h)
+	end
+	local turn = hash(salt, 21) * math.pi * 2
+	local greens = if winter then { "#4d6a45", "#56744c", "#45603f" } else { "#4a7f2e", "#5b8f37", "#3f7228" }
+	-- The main lump, and two smaller ones leaning out of it either side.
+	table.insert(out, { n = "Bush", s = "Egg", u = u, y = y + size * 0.32, v = v, w = size, h = size * 0.78, d = size * 0.9, ry = turn, c = greens[1], m = "Grass", lod = lod })
+	for k = 0, 1 do
+		local a = turn + (k - 0.5) * 2.4
+		local r = size * 0.32
+		local sz = size * (0.6 + 0.12 * hash(salt, 22 + k))
+		table.insert(out, { n = "Bush", s = "Egg", u = u + math.cos(a) * r, y = y + sz * 0.3, v = v - math.sin(a) * r, w = sz, h = sz * 0.8, d = sz, ry = a, c = greens[2 + k], m = "Grass", lod = lod })
+	end
+	if winter then
+		-- Snow lying on its top, a little smaller than the lump and flattened, and a dab on each
+		-- side lump.
+		for k = 0, 1 do
+			local a = turn + (k - 0.5) * 2.4
+			local sz = size * (0.6 + 0.12 * hash(salt, 22 + k))
+			table.insert(out, { n = "BushSnow", s = "Egg", u = u + math.cos(a) * size * 0.36, y = y + sz * 0.62, v = v - math.sin(a) * size * 0.36, w = sz * 0.62, h = sz * 0.26, d = sz * 0.58, ry = a, c = SNOW, m = "Snow", lod = lod })
+		end
+		table.insert(out, { n = "BushSnow", s = "Egg", u = u, y = y + size * 0.62, v = v, w = size * 0.76, h = size * 0.32, d = size * 0.68, ry = turn, c = SNOW, m = "Snow", lod = lod })
+	end
+end
+
 -- Telephone poles along the Farm Loop's inner side (away from most farms), one every POLE_EVERY
 -- studs: { x, y (the ground), z, yaw (the road's way: a part turned yaw runs its X along it), next
 -- (a wire runs on to the next pole) }. None where another road, a farm's drive or downtown is.
 local POLE_EVERY, POLE_OFF = 80, 21
--- How far a wire sags mid-span, and how many straight bits draw the sag.
-local WIRE_SAG, WIRE_BITS = 2.4, 4
+-- How far a wire sags mid-span.
+local WIRE_SAG = 2.4
 local poleCache: { any }? = nil
 function FarmProps.poles(Land: any): { any }
 	if poleCache then
@@ -1317,7 +1346,7 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 		if not y then
 			return
 		end
-		table.insert(out, { n = "Bush", s = "Ball", u = x, y = y + size * 0.3, v = z, w = size, h = size, d = size, c = if winter then "#dfe6e9" else "#4a7f2e", m = if winter then "Snow" else "Grass", lod = "near" })
+		shrub(out, Land, x, y, z, size, math.floor(x * 7 + z * 13), winter, "near")
 	end
 	local seed = ix * 7919 + iz * 104729
 	-- Anywhere in the countryside or the farmland (not only the fields): off roads, water, yards and
@@ -1339,11 +1368,22 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 		return s.h
 	end
 	local snow = Land.snowLine(season)
+	-- The boulders put down in this cell so far ({ x, z, reach }): shrubs keep out of them.
+	local rocks: { { number } } = {}
+	local function clearOfRocks(x: number, z: number, r: number): boolean
+		for _, b in rocks do
+			if (x - b[1]) ^ 2 + (z - b[2]) ^ 2 < (b[3] + r) ^ 2 then
+				return false
+			end
+		end
+		return true
+	end
 	local function boulder(x: number, z: number, size: number, salt: number)
 		local y = wild(x, z, size, 0.9)
 		if not y then
 			return
 		end
+		table.insert(rocks, { x, z, size * 1.2 })
 		-- Bedded on the lowest ground under it, so no edge stands clear of a slope.
 		for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
 			y = math.min(y, Land.sample(x + o[1] * size * 0.7, z + o[2] * size * 0.7).h)
@@ -1355,7 +1395,7 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 		-- A second, smaller stone leaning on it: a lumpy boulder rather than a box.
 		local ox, oz = math.cos(turn) * size * 0.45, -math.sin(turn) * size * 0.45
 		table.insert(out, { n = "Rock", s = "Block", u = x + ox, y = y + size * 0.05, v = z + oz, w = size * 0.8, h = size * 0.6, d = size * 0.75, ry = turn + 0.7, rz = -tilt - 0.15, c = if grey == "#8a8580" then "#9b958c" else "#8a8580", m = "Slate", lod = "both", solid = true })
-		if winter and y < snow then
+		if winter then
 			-- Snow on top from any distance (a bare grey box on the white land looked out of place).
 			-- (On the tilted top: its middle 0.42 size up the rock's own up, from the rock's middle.)
 			local up = size * 0.42
@@ -1390,9 +1430,9 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 		for k = 1, 16 do
 			local x, z = x0 + hash(seed, 800 + k) * C, z0 + hash(seed, 820 + k) * C
 			local y = wild(x, z, 3, 0.6)
-			if y and y < snow then
-				local size = 4 + 4 * hash(seed, 840 + k)
-				table.insert(out, { n = "Bush", s = "Ball", u = x, y = y + size * 0.3, v = z, w = size, h = size, d = size, c = if winter then "#dfe6e9" else (if k % 2 == 0 then "#4a7f2e" else "#5b8f37"), m = if winter then "Snow" else "Grass", lod = "near" })
+			local size = 4 + 4 * hash(seed, 840 + k)
+			if y and y < snow and clearOfRocks(x, z, size * 0.7) then
+				shrub(out, Land, x, y, z, size, seed + k, winter, "near")
 			end
 		end
 		for st = 0, 1 do
@@ -1617,39 +1657,35 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 		table.insert(out, { n = "Pole", s = "Cylinder", u = p.x, y = p.y + 11, v = p.z, w = 22.6, h = 1, d = 1, rz = HALF_PI, c = "#6d5a4b", m = "Wood", lod = "near", solid = true })
 		-- The crossarm runs across the road (the wires run along it).
 		table.insert(out, { n = "Crossarm", s = "Block", u = p.x, y = top - 1.2, v = p.z, w = 7, h = 0.5, d = 0.5, ry = p.yaw + HALF_PI, c = "#6d5a4b", m = "Wood", lod = "near" })
+		local acrossX, acrossZ = math.cos(p.yaw + HALF_PI), -math.sin(p.yaw + HALF_PI)
+		-- Glass insulators on the crossarm, the wires tied on their tips; a brace under the arm.
+		for _, side in { -3, 3 } do
+			table.insert(out, { n = "Insulator", s = "Cylinder", u = p.x + acrossX * side, y = top - 0.65, v = p.z + acrossZ * side, w = 0.6, h = 0.38, d = 0.38, rz = HALF_PI, c = "#6fae8f", m = "Glass", lod = "near" })
+		end
+		table.insert(out, { n = "ArmBrace", s = "Block", u = p.x + acrossX * 1.1, y = top - 2.2, v = p.z + acrossZ * 1.1, w = 0.25, h = 2.4, d = 0.25, ry = p.yaw + HALF_PI, rz = -0.75, c = "#5a4a3d", m = "Metal", lod = "near" })
 		local q = poles[i % #poles + 1]
 		if p.next and q then
-			local acrossX, acrossZ = math.cos(p.yaw + HALF_PI), -math.sin(p.yaw + HALF_PI)
 			local qtop = q.y + 22
 			for _, side in { -3, 3 } do
 				local ax, az = p.x + acrossX * side, p.z + acrossZ * side
 				local bx, bz = q.x + acrossX * side, q.z + acrossZ * side
-				-- Sagging between the poles (a straight wire read as a line ruled across the view):
-				-- WIRE_BITS straight bits along a curve SAG studs low in the middle.
-				local function at(t: number): (number, number, number)
-					return ax + (bx - ax) * t, top - 0.9 + (qtop - top) * t - WIRE_SAG * 4 * t * (1 - t), az + (bz - az) * t
-				end
-				for k = 0, WIRE_BITS - 1 do
-					local x1, y1, z1 = at(k / WIRE_BITS)
-					local x2, y2, z2 = at((k + 1) / WIRE_BITS)
-					local dx, dz, dy = x2 - x1, z2 - z1, y2 - y1
-					local flat = math.sqrt(dx * dx + dz * dz)
-					table.insert(out, {
-						n = "Wire",
-						s = "Block",
-						u = (x1 + x2) / 2,
-						y = (y1 + y2) / 2,
-						v = (z1 + z2) / 2,
-						-- (A touch longer, so the bits meet without a gap at each bend.)
-						w = math.sqrt(flat * flat + dy * dy) + 0.15,
-						h = 0.12,
-						d = 0.12,
-						ry = math.atan2(-dz, dx),
-						rz = math.atan2(dy, flat),
-						c = "#263238",
-						lod = "near",
-					})
-				end
+				-- Sagging between the poles (a straight wire read as a line ruled across the view): one
+				-- smooth Beam from an invisible anchor (shared/Wires; straight part bits looked like a
+				-- jagged chain from afar).
+				table.insert(out, {
+					n = "Wire",
+					s = "Block",
+					u = ax,
+					y = top - 0.35,
+					v = az,
+					w = 0.2,
+					h = 0.2,
+					d = 0.2,
+					t = 1,
+					c = "#24282b",
+					lod = "near",
+					wire = { u = bx, y = qtop - 0.35, v = bz, sag = WIRE_SAG },
+				})
 			end
 		end
 	end
