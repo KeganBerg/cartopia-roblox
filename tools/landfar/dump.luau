@@ -11,6 +11,7 @@ local Landscape = require("../../src/shared/Landscape")
 local MetroEdge = require("../../src/shared/MetroEdge")
 local Metro = require("../../src/shared/Metro")
 local FarmProps = require("../../src/shared/FarmProps")
+local Tunnel = require("./tunnel")
 
 local args = { ... }
 local season = args[1] or "summer"
@@ -132,6 +133,10 @@ do
 	end
 	heights = low
 end
+
+-- Kept out of the Hollow Peak Tunnel (tools/landfar/tunnel.luau): the grid lowered under its road
+-- along it, and the true mountain over it drawn again as a lid.
+local lid = Tunnel.fit(heights, n, x0, STEP)
 
 -- Softened: each point's colour blended with its neighbours' (a 3 by 3 weighted blur), so the
 -- facets of a slope change colour gradually rather than in patches (rock, snow and grass meeting).
@@ -342,4 +347,10 @@ for name, c in COLOURS do
 	table.insert(pure, string.format('"%s":%d', name, math.floor(c[1] + 0.5) * 65536 + math.floor(c[2] + 0.5) * 256 + math.floor(c[3] + 0.5)))
 end
 table.insert(pure, string.format('"Water":%d', WATER[1] * 65536 + WATER[2] * 256 + WATER[3]))
-print(string.format('{%s,"step":%d,"x0":%d,"n":%d,"inner":%d,"reach":%d,"season":"%s","pure":{%s},"h":[%s],"c":[%s],"trees":[%s]}', edge[1], STEP, x0, n, INNER, R, season, table.concat(pure, ","), table.concat(hs, ","), table.concat(cs, ","), table.concat(trees, ",")))
+local lids = {}
+for _, f in lid do
+	table.insert(lids, string.format("[%d,%d,%d,%.1f,%.1f,%.1f]", f[1], f[2], f[3], f[4], f[5], f[6]))
+end
+local B = Tunnel.BARE
+local bare = string.format('{"x0":%.3f,"z0":%.3f,"ax":%.6f,"az":%.6f,"cx":%.6f,"cz":%.6f,"s0":%.1f,"s1":%.1f,"c":%.1f}', B.x0, B.z0, B.ax, B.az, B.cx, B.cz, B.s0, B.s1, B.c)
+print(string.format('{%s,"step":%d,"x0":%d,"n":%d,"inner":%d,"reach":%d,"season":"%s","pure":{%s},"h":[%s],"c":[%s],"lid":[%s],"bare":%s,"trees":[%s]}', edge[1], STEP, x0, n, INNER, R, season, table.concat(pure, ","), table.concat(hs, ","), table.concat(cs, ","), table.concat(lids, ","), bare, table.concat(trees, ",")))
