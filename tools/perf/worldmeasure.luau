@@ -9,6 +9,10 @@
 -- it back). A last "drive" pass moves the character in a straight line at car speed and reports the
 -- worst frame and how many frames went over 33 ms (hitches while things build).
 --
+-- Studio's client is held to 60 fps, so on a fast PC read cpuMs/gpuMs (render frame times) and the
+-- LuaHeap memory rather than fps. Measure phone detail in a fresh client (what PC detail built
+-- stays built).
+--
 -- _G.WORLD_DETAIL = "phone" | "low" | "high" first makes client/Detail (Studio only) act as that
 -- device. _G.WORLD_SPOTS = { "hub", "meadow", ... } picks spots; _G.WORLD_SETTLE seconds (15).
 local Players = game:GetService("Players")
@@ -33,7 +37,8 @@ local char = player.Character or player.CharacterAdded:Wait()
 local root = char:WaitForChild("HumanoidRootPart") :: BasePart
 
 local function placeSpot(id: string)
-	local s = Places.spot(id)
+	local ok, s = pcall(Places.spot, id)
+	s = if ok then s else nil
 	if not s then
 		return nil
 	end
@@ -99,8 +104,9 @@ local function frames(seconds: number)
 		end
 		last = t
 		n += 1
-		cpu += stat("RenderCPUFrameTime") or 0
-		gpu += stat("RenderGPUFrameTime") or 0
+		-- (These two are in seconds.)
+		cpu += (Stats :: any).RenderCPUFrameTime * 1000
+		gpu += (Stats :: any).RenderGPUFrameTime * 1000
 		hb += stat("HeartbeatTimeMs") or 0
 		samples += 1
 	end)

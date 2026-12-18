@@ -280,4 +280,35 @@ return function(test)
 		assert(not Metro.closed("z", 0, R.v), "open across")
 		assert(Metro.streetHalf(true, R.v, 0) == R.half and Metro.streetHalf(true, R.v, R.u1 + 50) == Metro.KERB, "half widths")
 	end)
+	test("metro: lazy spots make the same pieces as the eager ones, every time and in any order", function()
+		-- (client/Farmland holds a block's pieces only while it builds it, and makes them again later.)
+		local function same(a: any, b: any): boolean
+			if type(a) ~= "table" or type(b) ~= "table" then
+				return a == b
+			end
+			for k, v in a do
+				if not same(v, b[k]) then
+					return false
+				end
+			end
+			for k in b do
+				if a[k] == nil then
+					return false
+				end
+			end
+			return true
+		end
+		for _, season in { "winter", "summer" } do
+			local eager = Metro.spots(season)
+			local lazy = Metro.spots(season, true)
+			assert(#eager == #lazy, `{#lazy} lazy spots vs {#eager}`)
+			for i = #lazy, 1, -7 do
+				local s, e = lazy[i], eager[i]
+				assert(s.pieces == nil and s.make, "a lazy spot carries make(), not pieces")
+				assert(s.x == e.x and s.z == e.z and s.tall == e.tall and s.far == e.far and s.rows == e.rows, `spot {i} moved`)
+				assert(same(s.make(), e.pieces), `spot {i} ({season}) made different pieces`)
+				assert(same(s.make(), e.pieces), `spot {i} ({season}) made different pieces the second time`)
+			end
+		end
+	end)
 end

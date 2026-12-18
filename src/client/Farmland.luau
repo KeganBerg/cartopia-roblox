@@ -77,13 +77,20 @@ local ROW_MID_LOW, ROW_OUT_MID_LOW = 800, 900
 -- The ground cover (grass clumps, flowers, stones: shared/GroundCover) only right round the
 -- player: cells whose nearest edge is within COVER studs (COVER_LOW on low graphics settings).
 local COVER, COVER_LOW, COVER_OUT = 130, 70, 50
+-- A farm or block that makes its own pieces (Farm.make) lets them go once it's this much farther
+-- off than where its detail is dropped and nothing of it is being built: made again if it's needed.
+local KEEP_PIECES = 250
 -- The crops standing in the row fields (FarmProps.crops): taller, so drawn a little further out.
 local CROPS, CROPS_LOW, CROPS_OUT = 170, 100, 50
 
 type Farm = {
 	at: Vector3,
 	frame: CFrame,
-	pieces: { any },
+	-- Its pieces. A farm or Meridian block may have make() instead: its pieces are made when it's
+	-- built and let go again once it's well away (piecesOf, KEEP_PIECES), as the whole city's
+	-- pieces held at once were over 200 MB of Lua memory on every client.
+	pieces: { any }?,
+	make: (() -> { any })?,
 	near: Model?,
 	fine: Model?,
 	mid: Model?,
@@ -321,11 +328,22 @@ local function giveWay()
 	end
 end
 
+-- A farm's pieces: made now if it makes its own (see Farm.make), and kept till it's well away.
+local function piecesOf(f: Farm): { any }
+	local got = f.pieces
+	if got then
+		return got
+	end
+	local made = if f.make then f.make() else {}
+	f.pieces = made
+	return made
+end
+
 local function build(f: Farm, lod: string, parent: Instance): Model
 	local m = Instance.new("Model")
 	m.Name = if lod == "near" then "Near" elseif lod == "fine" then "Fine" else "Mid"
 	local spots: { any } = {}
-	for _, p in f.pieces do
+	for _, p in piecesOf(f) do
 		if p.lod == lod or (p.lod == "both" and lod ~= "fine") then
 			if p.who then
 				-- Where someone stands (a street vendor and their customers: shared/Vendors; road
@@ -443,7 +461,9 @@ function Farmland.start()
 			table.insert(farms, {
 				at = at,
 				frame = CFrame.fromMatrix(at, Vector3.new(f.ax, 0, f.az), Vector3.yAxis),
-				pieces = FarmProps.pieces(f.kind, f.seed, Catalog.SEASON),
+				make = function()
+					return FarmProps.pieces(f.kind, f.seed, Catalog.SEASON)
+				end,
 				blades = {},
 				moving = {},
 				-- (Its simple shape from any distance: see the top.)
@@ -494,12 +514,12 @@ function Farmland.start()
 		end
 		-- Meridian City's detail (shared/Metro): sidewalks, shopfronts, signs, lamps, trees, parked
 		-- cars, crossings, parks. Its towers themselves are client/Horizon's, drawn from anywhere.
-		for _, s in Metro.spots(Catalog.SEASON) do
+		for _, s in Metro.spots(Catalog.SEASON, true) do
 			local at = Vector3.new(s.x, s.y - SINK, s.z)
 			table.insert(farms, {
 				at = at,
 				frame = CFrame.new(at) * CFrame.Angles(0, s.yaw, 0),
-				pieces = s.pieces,
+				make = s.make,
 				blades = {},
 				moving = {},
 				city = true,
@@ -773,7 +793,7 @@ function Farmland.start()
 								continue
 							end
 							local c: Farm = { at = Vector3.new((ix + 0.5) * size, 0, (iz + 0.5) * size), frame = CFrame.identity, pieces = piecesOf(ix, iz), blades = {}, moving = {}, cover = true }
-							if #c.pieces > 0 then
+							if #(c.pieces :: { any }) > 0 then
 								-- (Built through the queue like the farms: a little each frame.)
 								queue[c] = math.sqrt(dx * dx + dz * dz)
 							end
@@ -847,7 +867,12 @@ function Farmland.start()
 					return math.max(d, math.abs(now.Y - at.Y) * 0.5)
 				end
 				for _, f in farms do
-					place(f, far(f.at))
+					local d = far(f.at)
+					place(f, d)
+					-- (Well away and nothing of it being built: its pieces go till they're needed.)
+					if f.make and f.pieces and f ~= busy and not queue[f] and not f.near and not f.fine and d > (if f.city then CITY_OUT_NEAR else OUT_NEAR) + KEEP_PIECES then
+						f.pieces = nil
+					end
 				end
 				local m = math.max(math.abs(eye.X), math.abs(eye.Z))
 				if m > Landscape.INNER - COVER - GC or next(covers) then
