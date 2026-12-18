@@ -47,6 +47,11 @@ local CITY_NEAR_LOW, CITY_OUT_NEAR_LOW = 250, 320
 -- Small trimmings (FarmProps' "fine" pieces: tyre lugs, eyes, window bars, flowers) only this close.
 local FINE, OUT_FINE = 170, 220
 local FINE_LOW, OUT_FINE_LOW = 110, 150 -- (phones and low graphics settings: too small to see further off)
+-- A wide landmark block (the Seaport's harbour, shared/Metro Spot.wide: 326 studs across, its
+-- ship, cranes and yard far from its middle): its trimmings from across the block and the streets
+-- round it, so the bollards, ropes, box doors and windows are there when seen from its edge.
+local WIDE_FINE, OUT_WIDE_FINE = 400, 460
+local WIDE_FINE_LOW, OUT_WIDE_FINE_LOW = 190, 230
 local MID, OUT_MID = 1000, 1100
 -- How far a farm's far shape reaches under its yard (the far copy of the land is 6 studs down).
 local FOOTING = 8
@@ -90,6 +95,7 @@ type Farm = {
 	outMid: number?,
 	rows: boolean?, -- a low street's shop buildings (ROW_MID, closer on phones)
 	footing: boolean?, -- its simple shape's walls reach FOOTING studs under the ground
+	wide: boolean?, -- a wide landmark block: its fine pieces from further off (WIDE_FINE)
 	-- A tree (FarmProps "Model" piece) was left out of its near or mid shape while the trees'
 	-- meshes were on their way: built again once they're here.
 	redo: boolean?,
@@ -497,6 +503,7 @@ function Farmland.start()
 				midAt = if s.far then math.huge elseif s.rows then ROW_MID elseif s.tall > 0 then CITY_MID else nil,
 				outMid = if s.far then math.huge elseif s.rows then ROW_OUT_MID elseif s.tall > 0 then CITY_OUT_MID else nil,
 				rows = s.rows,
+				wide = s.wide,
 			})
 		end
 		-- The fields' cells, made as the camera comes near and dropped once it's well away.
@@ -564,6 +571,13 @@ function Farmland.start()
 			end
 			return if f.near then d < OUT_NEAR else d < NEAR
 		end
+		-- Whether its small trimmings show at d (a little further to drop them than to make them).
+		local function wantsFine(f: Farm, d: number): boolean
+			if f.wide then
+				return if f.fine then d < (if low then OUT_WIDE_FINE_LOW else OUT_WIDE_FINE) else d < (if low then WIDE_FINE_LOW else WIDE_FINE)
+			end
+			return if f.fine then d < (if low then OUT_FINE_LOW else OUT_FINE) else d < (if low then FINE_LOW else FINE)
+		end
 		-- Whether its simple shape shows at d (a little further to drop it than to make it).
 		local function wantsMid(f: Farm, d: number): boolean
 			local shown = f.mid ~= nil and f.mid.Parent ~= nil
@@ -587,7 +601,7 @@ function Farmland.start()
 				end
 			end
 			local wantNear = wantsNear(f, d)
-			local wantFine = wantNear and (if f.fine then d < (if low then OUT_FINE_LOW else OUT_FINE) else d < (if low then FINE_LOW else FINE))
+			local wantFine = wantNear and wantsFine(f, d)
 			-- Every change of detail is a short dissolve (client/FadeIn), never a pop: what's built
 			-- fades in, what's dropped fades out first, and a farm's simple shape fades away a little
 			-- slower than its detail comes in over it, so nothing shows through in between.
@@ -643,7 +657,7 @@ function Farmland.start()
 				return
 			end
 			local wantNear = wantsNear(f, d)
-			local wantFine = wantNear and (if f.fine then d < (if low then OUT_FINE_LOW else OUT_FINE) else d < (if low then FINE_LOW else FINE))
+			local wantFine = wantNear and wantsFine(f, d)
 			local wantMid = not wantNear and wantsMid(f, d)
 			if (wantNear and not f.near) or (wantFine and not f.fine) or (wantMid and not f.mid) then
 				queue[f] = d

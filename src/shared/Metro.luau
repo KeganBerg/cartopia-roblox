@@ -51,7 +51,9 @@ local Harbour = shared("Harbour")
 local Metro = {}
 
 type Piece = { [string]: any }
-export type Spot = { x: number, y: number, z: number, yaw: number, pieces: { Piece }, tall: number, far: boolean?, rows: boolean? }
+-- wide: a landmark block whose small trimmings (its "fine" pieces) show from across it, not only
+-- right by its middle (the harbour: client/Farmland WIDE_FINE).
+export type Spot = { x: number, y: number, z: number, yaw: number, pieces: { Piece }, tall: number, far: boolean?, rows: boolean?, wide: boolean? }
 
 Metro.NAME = "MERIDIAN CITY"
 Metro.YAW = -3 * math.pi / 4 -- the web's towers' yaw: u runs along (cos, -sin), v along (sin, cos)
@@ -2240,6 +2242,9 @@ function Metro.spots(season: string?): { Spot }
 			continue
 		end
 		add(b.u, b.v, furniture(b, winter, nil, season), 0)
+		if Metro.LANDMARKS[`{U[b.i]},{b.j}`] == "harbour" then
+			out[#out].wide = true
+		end
 		for _, l in b.lots do
 			local rows: { Piece } = {}
 			add(l.u, l.v, building(l, winter, rows), l.h)

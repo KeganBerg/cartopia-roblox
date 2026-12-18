@@ -216,6 +216,8 @@ const PATTERN = {
   Concrete: (g) => { for (let i = 0; i < 400; i++) { const v = 205 + ((i * 37) % 50); g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; g.fillRect((i * 53) % 64, (i * 29) % 64, 2, 2) } },
 }
 PATTERN.Pebble = PATTERN.Concrete
+// Corrugated steel's ribs (containers, sheds): a rib every 2 studs, across the face's width.
+PATTERN.CorrugatedSteel = (g) => { for (let x = 0; x < 64; x += 16) { g.fillStyle = '#9a9a9a'; g.fillRect(x, 0, 4, 64); g.fillStyle = '#e8e8e8'; g.fillRect(x + 8, 0, 3, 64) } }
 const patternTex = {}
 function patterned(mat, material, size) {
   const draw = PATTERN[material]
