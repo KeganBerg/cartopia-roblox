@@ -22,12 +22,13 @@ Prefs.markFound = nil :: ((Player, string) -> boolean)?
 Prefs.keepIce = nil :: ((Player, string) -> ())?
 -- (Hollow Pines Funland's Golden Tickets and power the same way: shared/ThemePark encode.)
 Prefs.keepPark = nil :: ((Player, string) -> ())?
+Prefs.keepCove = nil :: ((Player, string) -> ())?
 Prefs.hasFound = function(_player: Player, _id: string): boolean
 	return false
 end
 
 -- The places that can be found (their Warp rows wait until then; shared/Places.FINDABLE).
-Prefs.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true }
+Prefs.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true }
 local function cleanFound(raw: any): { string }
 	local out = {}
 	if type(raw) == "table" then
@@ -54,6 +55,17 @@ function Prefs.cleanIce(raw: any): string?
 		return nil
 	end
 	if not string.match(raw, "^have=[cvpg,]*;lit=[cvpg,]*;open=[01]$") then
+		return nil
+	end
+	return raw
+end
+
+-- The shipwreck cove's items as shared/Cove encodes them, or nil if it isn't that.
+function Prefs.cleanCove(raw: any): string?
+	if type(raw) ~= "string" or #raw > 40 then
+		return nil
+	end
+	if not string.match(raw, "^have=[%w,]*;open=[01]$") then
 		return nil
 	end
 	return raw
@@ -146,6 +158,7 @@ function Prefs.clean(raw: any): any
 		found = cleanFound(t.found),
 		ice = Prefs.cleanIce(t.ice),
 		park = cleanPark(t.park),
+		cove = Prefs.cleanCove(t.cove),
 	}
 end
 
@@ -166,6 +179,7 @@ function Prefs.merge(current: any, raw: any): any
 	next.found = base.found
 	next.ice = base.ice
 	next.park = base.park
+	next.cove = base.cove
 	return next
 end
 
@@ -209,6 +223,13 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 		Prefs.showTitle(player, p.ui)
 		player:SetAttribute("FoundPlaces", HttpService:JSONEncode(p.found))
 		-- (Where they'd got to in the ice cave, unless they've been in it already this visit.)
+		-- (And in the shipwreck cove: the key and doubloons they hold, the vault open.)
+		if p.cove and player:GetAttribute("Cove") == nil then
+			player:SetAttribute("Cove", p.cove)
+			if string.find(p.cove, "open=1", 1, true) then
+				player:SetAttribute("CoveVault", true)
+			end
+		end
 		if p.ice and player:GetAttribute("IceCave") == nil then
 			player:SetAttribute("IceCave", p.ice)
 			if string.find(p.ice, "open=1", 1, true) then
@@ -232,6 +253,16 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 		changed[player] = true
 		player:SetAttribute("FoundPlaces", HttpService:JSONEncode(p.found))
 		return true
+	end
+	-- The shipwreck cove's items as they stand now (server/Cove, after every change).
+	Prefs.keepCove = function(player: Player, text: string)
+		local p = current[player]
+		local cove = Prefs.cleanCove(text)
+		if not p or not cove or p.cove == cove then
+			return
+		end
+		p.cove = cove
+		changed[player] = true
 	end
 	-- The ice cave's puzzle as it stands now (server/IceCave, after every change).
 	Prefs.keepIce = function(player: Player, text: string)

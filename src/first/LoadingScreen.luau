@@ -1,12 +1,13 @@
 --!strict
--- The loading screen, drawn as the web game's own (scripts/splash/build.mjs in the web repo): the
--- town in this season and time of day, slowly panning; the sunburst panel with the "Cartopia"
--- wordmark popping in, the tag line and the loading pill, its gold bar filling up; and the player's
--- own race car in their paint parking in front, bobbing, then driving off when the game is ready.
+-- The loading screen: the player's own race car in their paint, parked on a busy Main Street
+-- (a render of the game's own buildings and cars, tools/splash/art), the "Cartopia" wordmark,
+-- what's on next in the Hub (Shared.HubEvents: its name, a live countdown and where it is), the
+-- friends already playing, and the loading bar. Every player sees it each time they join, so it
+-- shows them a reason to stay: the next event, and who's here.
 --
--- The pictures are the web's, uploaded by tools/splash/build.mjs (SplashImages). Each one shows
--- once it has downloaded; until then (or if it was never uploaded) a stand-in drawn from frames
--- takes its place, so the screen is never blank.
+-- The pictures are uploaded by tools/splash/build.mjs (SplashImages). Each one shows once it has
+-- downloaded; until then a stand-in drawn from frames takes its place (a soft sky over a soft
+-- street-grey ground, the name in the display font), so the screen never looks broken.
 
 local TweenService = game:GetService("TweenService")
 
@@ -17,22 +18,20 @@ LoadingScreen.__index = LoadingScreen
 
 local INK = Color3.fromHex("#14213d")
 local FONT = Font.fromEnum(Enum.Font.LuckiestGuy)
+local BODY = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
 local HERO_W = 572 -- the Hot Shot's render width; other cars scale against it, as on the web
 local WORDMARK_AR = 1150 / 4070 -- height over width of the wordmark's picture
-local SETTLE = 2 -- seconds before the layout stays as it is (see LoadingScreen.centred)
--- Screens this many points across (or more) get the sharper tiled town and sun
--- (SplashImages.tiles); phones keep the single pictures, a smaller download.
+-- Screens this many points across (or more) get the sharper tiled street (SplashImages.tiles);
+-- phones keep the single picture, a smaller download.
 local BIG = 1000
 local TILES = 4 -- the most tiles a picture is cut into
 
--- The page colour and the stand-in sun's colours by time of day (the web's --s1..--s4).
-local LOOKS = {
-	day = { bg = "#3f8f3a", s = { "#fff4c9", "#ffc46b", "#ff9b5c", "#ef6f8e" } },
-	dusk = { bg = "#3f8f3a", s = { "#ffd9a3", "#ff9d6c", "#d4618f", "#6c4aa1" } },
-	night = { bg = "#18213a", s = { "#5a5fc0", "#3a3f96", "#262b6c", "#151a45" } },
+-- Where each Hub event happens, in the card's words (Shared.HubEvents has the timetable).
+local WHERE = {
+	meet = "At the Meet Lot in the Hub",
+	race = "At the Cartopia Raceway",
+	snow = "In the Hub square",
 }
--- Where the web scatters its night stars, as shares of the sun's side of the screen.
-local STARS = { { 0.22, 0.7, 2 }, { 0.34, 0.58, 2 }, { 0.48, 0.8, 1.5 }, { 0.64, 0.62, 2 }, { 0.76, 0.76, 1.5 }, { 0.58, 0.88, 2 }, { 0.12, 0.52, 1.5 }, { 0.86, 0.6, 2 } }
 
 local function new(class: string, props: { [string]: any }): any
 	local inst = Instance.new(class)
@@ -74,6 +73,23 @@ local function easeInOut(t: number): number
 	return (1 - math.cos(math.pi * clamp(t, 0, 1))) / 2
 end
 
+-- A vertical gradient (top to bottom) of colours at the given stops.
+local function gradient(parent: Instance, stops: { { number | string } }, transparency: { { number } }?): UIGradient
+	local keys = {}
+	for _, s in stops do
+		table.insert(keys, ColorSequenceKeypoint.new(s[1] :: number, Color3.fromHex(s[2] :: string)))
+	end
+	local g = new("UIGradient", { Rotation = 90, Color = ColorSequence.new(keys), Parent = parent })
+	if transparency then
+		local tk = {}
+		for _, s in transparency do
+			table.insert(tk, NumberSequenceKeypoint.new(s[1], s[2]))
+		end
+		g.Transparency = NumberSequence.new(tk)
+	end
+	return g
+end
+
 -- A picture from SplashImages: hidden until it has loaded.
 local function picture(props: { [string]: any }): ImageLabel
 	props.BackgroundTransparency = 1
@@ -92,6 +108,29 @@ local function tileLabels(over: ImageLabel): { ImageLabel }
 	return labels
 end
 
+-- White words with an ink outline, the game's title look.
+local function outlined(props: { [string]: any }): TextLabel
+	props.BackgroundTransparency = 1
+	props.FontFace = props.FontFace or FONT
+	props.TextColor3 = props.TextColor3 or Color3.new(1, 1, 1)
+	local l = new("TextLabel", props)
+	new("UIStroke", { Color = INK, Thickness = 2.5, LineJoinMode = Enum.LineJoinMode.Round, Parent = l })
+	return l
+end
+
+-- A raised card: a white face with an ink outline on a solid darker side, the game's 3D look.
+local function card(name: string, z: number, parent: Instance): (Frame, Frame)
+	local side = new("Frame", { Name = name .. "Side", BackgroundColor3 = INK, BorderSizePixel = 0, ZIndex = z, Parent = parent })
+	round(side, UDim.new(0, 16))
+	local face = new("Frame", { Name = name, BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = z + 1, Parent = parent })
+	round(face, UDim.new(0, 16))
+	new("UIStroke", { Color = INK, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = face })
+	gradient(face, { { 0, "#ffffff" }, { 1, "#e6ecfa" } })
+	return face, side
+end
+
+export type Friend = { userId: number, name: string }
+
 export type Options = {
 	-- The content string for an uploaded image id (the server may have found its image's own id;
 	-- see Loading.client), and whether it's surely an image's (not a decal's, which shows nothing).
@@ -101,6 +140,10 @@ export type Options = {
 	isLoaded: ((image: ImageLabel) -> boolean)?,
 	-- The screen's size in pixels, for previews outside Roblox. Defaults to the ScreenGui's.
 	size: Vector2?,
+	-- The time now (seconds, UTC), for previews. Defaults to os.time().
+	now: (() -> number)?,
+	-- Shared.HubEvents, for previews. Defaults to the one in ReplicatedStorage once it's in.
+	hubEvents: any?,
 }
 
 export type LoadingScreen = typeof(setmetatable(
@@ -110,7 +153,6 @@ export type LoadingScreen = typeof(setmetatable(
 		scale: UIScale,
 		parts: { [string]: any },
 		opts: Options,
-		tod: string,
 		model: string?,
 		paint: Color3,
 		progress: number,
@@ -121,20 +163,17 @@ export type LoadingScreen = typeof(setmetatable(
 		goSince: number?,
 		w: number,
 		h: number,
-		box: { [string]: Rect },
-		tagY: { number },
+		u: number,
+		laid: boolean,
 		fading: boolean,
+		friends: { Friend },
+		hub: any?,
 		-- Each picture's content string: whether it has downloaded (false while it's on its way),
 		-- and the ones that are surely images.
 		fetched: { [string]: boolean },
 		sure: { [string]: boolean },
-		-- A wide screen whose town picture isn't in yet stacks everything down the middle instead
-		-- of in the web's left panel, which looked broken beside a bare background. Settled
-		-- (locked) once the town arrives or after a moment, so the screen doesn't jump about later.
-		centred: boolean,
-		locked: boolean,
-		-- Whether this screen gets the tiled pictures, and whether it's time to fetch them (once
-		-- the single town picture is in, so that comes first).
+		-- Whether this screen gets the tiled street, and whether it's time to fetch it (once the
+		-- single street picture is in, so that comes first).
 		big: boolean,
 		tilesAsked: boolean,
 	},
@@ -154,6 +193,7 @@ function LoadingScreen.new(parent: Instance, opts: Options?): LoadingScreen
 		Name = "Cover",
 		Size = UDim2.fromScale(1, 1),
 		BorderSizePixel = 0,
+		BackgroundColor3 = Color3.fromHex("#79b4f5"),
 		AutoButtonColor = false,
 		Text = "",
 		ClipsDescendants = true,
@@ -162,31 +202,36 @@ function LoadingScreen.new(parent: Instance, opts: Options?): LoadingScreen
 	local scale = new("UIScale", { Parent = root })
 	local p: { [string]: any } = {}
 
-	-- Sized to cover the screen as the web's object-fit: cover does (see step).
-	p.town = picture({ Name = "Town", ScaleType = Enum.ScaleType.Stretch, ZIndex = 1, Parent = root })
-	p.townTiles = tileLabels(p.town)
-	p.vignette = picture({ Name = "Edge", Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Stretch, ZIndex = 2, Parent = root })
-	-- The sun: the web's picture, or until it loads a rounded panel in its colours.
-	p.sunStandIn = new("Frame", { Name = "SunStandIn", BorderSizePixel = 0, BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 3, Parent = root })
-	round(p.sunStandIn)
-	p.sunGradient = new("UIGradient", { Parent = p.sunStandIn })
-	p.sun = picture({ Name = "Sun", ScaleType = Enum.ScaleType.Stretch, ZIndex = 4, Parent = root })
-	p.sunTiles = tileLabels(p.sun)
-	p.stars = {}
-	for i, s in STARS do
-		local star = new("Frame", {
-			Name = `Star{i}`,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Size = UDim2.fromOffset(s[3] * 2, s[3] * 2),
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			BorderSizePixel = 0,
-			Visible = false,
-			ZIndex = 5,
-			Parent = root,
-		})
-		round(star)
-		p.stars[i] = star
-	end
+	-- The sky behind the street's rooftops, and the stand-in ground under it until the street
+	-- picture is in.
+	p.sky = new("Frame", { Name = "Sky", Size = UDim2.fromScale(1, 1), BorderSizePixel = 0, BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 1, Parent = root })
+	gradient(p.sky, { { 0, "#3f7fe6" }, { 0.3, "#79b4f5" }, { 0.5, "#cfe6ff" }, { 0.62, "#ffe9c8" }, { 1, "#ffe9c8" } })
+	p.ground = new("Frame", { Name = "Ground", BorderSizePixel = 0, BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 2, Parent = root })
+	p.groundGradient = gradient(p.ground, { { 0, "#dfe7f3" }, { 0.35, "#9aa3b8" }, { 1, "#4d5468" } }, { { 0, 1 }, { 0.25, 0 }, { 1, 0 } })
+
+	-- The street, sized to cover the screen (see step).
+	p.street = picture({ Name = "Street", ScaleType = Enum.ScaleType.Stretch, ZIndex = 3, Parent = root })
+	p.streetTiles = tileLabels(p.street)
+
+	-- Soft shade at the top (behind the wordmark) and bottom (behind the bar and friends).
+	p.topShade = new("Frame", { Name = "TopShade", BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#0a1030"), ZIndex = 4, Parent = root })
+	gradient(p.topShade, { { 0, "#0a1030" }, { 1, "#0a1030" } }, { { 0, 0.55 }, { 1, 1 } })
+	p.bottomShade = new("Frame", { Name = "BottomShade", BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#0a1030"), ZIndex = 4, Parent = root })
+	gradient(p.bottomShade, { { 0, "#0a1030" }, { 1, "#0a1030" } }, { { 0, 1 }, { 1, 0.35 } })
+
+	-- The car: its render, its paint layer tinted with the player's paint, and a soft shadow.
+	p.car = new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, ZIndex = 10, Parent = root })
+	p.shadow = picture({
+		Name = "Shadow",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.9),
+		Size = UDim2.fromScale(1.05, 0.3),
+		ScaleType = Enum.ScaleType.Stretch,
+		ZIndex = 10,
+		Parent = p.car,
+	})
+	p.body = picture({ Name = "Body", Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Stretch, ZIndex = 11, Parent = p.car })
+	p.paint = picture({ Name = "Paint", Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Stretch, ZIndex = 12, Parent = p.body })
 
 	-- The wordmark, or the name in the display font until it loads.
 	p.wordmark = picture({ Name = "Wordmark", AnchorPoint = Vector2.new(0.5, 0.5), ScaleType = Enum.ScaleType.Fit, ZIndex = 20, Parent = root })
@@ -202,131 +247,45 @@ function LoadingScreen.new(parent: Instance, opts: Options?): LoadingScreen
 		Parent = root,
 	})
 	p.titleScale = new("UIScale", { Parent = p.title })
-	new("UIGradient", {
-		Rotation = 90,
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromHex("#fff8d6")),
-			ColorSequenceKeypoint.new(0.45, Color3.fromHex("#ffe066")),
-			ColorSequenceKeypoint.new(1, Color3.fromHex("#ffaa1a")),
-		}),
-		Parent = p.title,
-	})
+	gradient(p.title, { { 0, "#fff8d6" }, { 0.45, "#ffe066" }, { 1, "#ffaa1a" } })
 	p.titleStroke = new("UIStroke", { Color = INK, Thickness = 6, LineJoinMode = Enum.LineJoinMode.Round, Parent = p.title })
 
-	-- The tag line: white with an ink outline and a drop, one line each.
-	p.tag = {}
-	for i, line in { "Build your town", "Collect cars", "Race your friends" } do
-		local l = new("TextLabel", {
-			Name = `Tag{i}`,
-			AnchorPoint = Vector2.new(0.5, 0),
-			BackgroundTransparency = 1,
-			FontFace = FONT,
-			Text = line,
-			TextColor3 = Color3.new(1, 1, 1),
-			ZIndex = 21,
-			Parent = root,
-		})
-		new("UIStroke", { Color = INK, Thickness = 2.5, LineJoinMode = Enum.LineJoinMode.Round, Parent = l })
-		local drop = new("TextLabel", {
-			Name = `TagDrop{i}`,
-			AnchorPoint = Vector2.new(0.5, 0),
-			BackgroundTransparency = 1,
-			FontFace = FONT,
-			Text = line,
-			TextColor3 = INK,
-			ZIndex = 20,
-			Parent = root,
-		})
-		new("UIStroke", { Color = INK, Thickness = 2.5, LineJoinMode = Enum.LineJoinMode.Round, Parent = drop })
-		p.tag[i] = { l, drop }
+	-- The next Hub event: an icon, its name, a big live countdown and where it happens.
+	p.event = new("Frame", { Name = "Event", BackgroundTransparency = 1, Visible = false, ZIndex = 30, Parent = root })
+	p.eventFace, p.eventSide = card("Card", 30, p.event)
+	p.eventBadge = new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Color3.fromHex("#ffd21f"), BorderSizePixel = 0, ZIndex = 33, Parent = p.eventFace })
+	round(p.eventBadge)
+	new("UIStroke", { Color = INK, Thickness = 3, Parent = p.eventBadge })
+	gradient(p.eventBadge, { { 0, "#fff3a0" }, { 1, "#ffb21a" } })
+	p.eventIcon = new("TextLabel", { Name = "Icon", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", FontFace = BODY, ZIndex = 34, Parent = p.eventBadge })
+	p.eventName = new("TextLabel", { Name = "Name", BackgroundTransparency = 1, FontFace = FONT, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, Text = "", ZIndex = 33, Parent = p.eventFace })
+	p.eventTime = new("TextLabel", { Name = "Time", BackgroundTransparency = 1, FontFace = FONT, TextColor3 = Color3.fromHex("#2563eb"), TextXAlignment = Enum.TextXAlignment.Left, Text = "", ZIndex = 33, Parent = p.eventFace })
+	p.eventWhere = new("TextLabel", { Name = "Where", BackgroundTransparency = 1, FontFace = BODY, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, Text = "", ZIndex = 33, Parent = p.eventFace })
+
+	-- Friends already playing: their avatar heads and how many.
+	p.friends = new("Frame", { Name = "Friends", BackgroundTransparency = 1, Visible = false, ZIndex = 30, Parent = root })
+	p.heads = {}
+	for i = 1, 3 do
+		local head = new("ImageLabel", { Name = `Head{i}`, BackgroundColor3 = Color3.fromHex("#79b4f5"), BorderSizePixel = 0, Image = "", Visible = false, ZIndex = 31 + (3 - i), Parent = p.friends })
+		round(head)
+		new("UIStroke", { Color = INK, Thickness = 3, Parent = head })
+		p.heads[i] = head
 	end
+	p.friendsText = outlined({ Name = "Text", TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, Text = "", ZIndex = 35, Parent = p.friends })
 
-	-- The car: its render, its paint layer tinted with the player's paint, and a soft shadow (the
-	-- web's .car::after: an ellipse 96% of the car wide, 28% high, its bottom 3% below the car's,
-	-- fading out from its middle).
-	p.car = new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, ZIndex = 10, Parent = root })
-	p.shadow = picture({
-		Name = "Shadow",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.89),
-		Size = UDim2.fromScale(0.96, 0.28),
-		ScaleType = Enum.ScaleType.Stretch,
-		ZIndex = 10,
-		Parent = p.car,
-	})
-	p.body = picture({ Name = "Body", Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Stretch, ZIndex = 11, Parent = p.car })
-	p.paint = picture({ Name = "Paint", Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Stretch, ZIndex = 12, Parent = p.body })
-
-	-- The pill (.ld): an amber body that the gold bar fills, a spinning tyre and the label.
-	p.pillDrop = new("Frame", { Name = "PillDrop", BackgroundColor3 = INK, BorderSizePixel = 0, ZIndex = 29, Parent = root })
-	round(p.pillDrop)
-	p.pill = new("Frame", {
-		Name = "Pill",
-		BackgroundColor3 = Color3.fromHex("#c9790e"),
-		BorderSizePixel = 0,
-		ClipsDescendants = true,
-		ZIndex = 30,
-		Parent = root,
-	})
-	round(p.pill)
-	new("UIStroke", { Color = INK, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = p.pill })
-	p.fill = new("Frame", { Name = "Fill", BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 31, Parent = p.pill })
+	-- The bar: what's loading and how far along, a gold fill in an ink-outlined track.
+	p.label = outlined({ Name = "Label", TextXAlignment = Enum.TextXAlignment.Left, Text = "", ZIndex = 40, Parent = root })
+	p.percent = outlined({ Name = "Percent", TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Color3.fromHex("#ffd21f"), Text = "", ZIndex = 40, Parent = root })
+	p.barDrop = new("Frame", { Name = "BarDrop", BackgroundColor3 = INK, BorderSizePixel = 0, ZIndex = 40, Parent = root })
+	round(p.barDrop)
+	p.bar = new("Frame", { Name = "Bar", BackgroundColor3 = Color3.fromHex("#1c2550"), BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 41, Parent = root })
+	round(p.bar)
+	new("UIStroke", { Color = INK, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = p.bar })
+	p.fill = new("Frame", { Name = "Fill", BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 42, Parent = p.bar })
 	round(p.fill)
-	new("UIGradient", {
-		Rotation = 90,
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromHex("#fff6c4")),
-			ColorSequenceKeypoint.new(0.12, Color3.fromHex("#ffe98a")),
-			ColorSequenceKeypoint.new(1, Color3.fromHex("#ffb21a")),
-		}),
-		Parent = p.fill,
-	})
-	p.tyre = new("Frame", {
-		Name = "Tyre",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Size = UDim2.fromOffset(26, 26),
-		BackgroundColor3 = Color3.fromHex("#e8ecf4"),
-		BorderSizePixel = 0,
-		ZIndex = 33,
-		Parent = p.pill,
-	})
-	round(p.tyre)
-	new("UIStroke", { Color = INK, Thickness = 5, Parent = p.tyre })
-	for a = 0, 135, 45 do
-		new("Frame", {
-			Name = "Spoke",
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.new(1, 0, 0, 4),
-			Rotation = a,
-			BorderSizePixel = 0,
-			BackgroundColor3 = Color3.fromHex("#c3cad8"),
-			ZIndex = 33,
-			Parent = p.tyre,
-		})
-	end
-	local hub = new("Frame", {
-		Name = "Hub",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.36, 0.36),
-		BackgroundColor3 = INK,
-		BorderSizePixel = 0,
-		ZIndex = 34,
-		Parent = p.tyre,
-	})
-	round(hub)
-	p.label = new("TextLabel", {
-		Name = "Label",
-		BackgroundTransparency = 1,
-		FontFace = FONT,
-		TextSize = 20,
-		TextColor3 = INK,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Text = "",
-		ZIndex = 33,
-		Parent = p.pill,
-	})
+	gradient(p.fill, { { 0, "#fff3a0" }, { 0.45, "#ffd21f" }, { 1, "#ff9f0a" } })
+	p.shine = new("Frame", { Name = "Shine", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.45, BorderSizePixel = 0, ZIndex = 43, Parent = p.fill })
+	round(p.shine)
 
 	local self = setmetatable({
 		gui = gui,
@@ -334,29 +293,28 @@ function LoadingScreen.new(parent: Instance, opts: Options?): LoadingScreen
 		scale = scale,
 		parts = p,
 		opts = opts or {},
-		tod = "day",
 		model = nil,
 		paint = Color3.fromHex("#d32f2f"),
-		progress = 0.06,
-		shownProgress = 0.06,
-		text = "Loading your town…",
+		progress = 0.04,
+		shownProgress = 0.04,
+		text = "Loading your town",
 		clock = 0,
 		carSince = nil,
 		goSince = nil,
 		w = 0,
 		h = 0,
-		box = {},
-		tagY = {},
+		u = 1,
+		laid = false,
 		fading = false,
+		friends = {},
+		hub = (opts or {}).hubEvents,
 		fetched = {},
 		sure = {},
-		centred = true,
-		locked = false,
 		big = false,
 		tilesAsked = false,
 	}, LoadingScreen)
-	self:setTime("day")
 	self:set(self.text, self.progress)
+	self:refreshImages()
 	gui.Parent = parent
 	return self
 end
@@ -411,7 +369,6 @@ end
 -- Points every picture at its image (again, after the server finds an image's own id).
 function LoadingScreen.refreshImages(self: LoadingScreen)
 	local p = self.parts
-	local kind = if self.w >= self.h then "wide" else "tall"
 	local function set(image: ImageLabel, id: number, key: string)
 		local content = self:_content(id)
 		if image.Image ~= content then
@@ -423,28 +380,22 @@ function LoadingScreen.refreshImages(self: LoadingScreen)
 			image:SetAttribute("Key", key)
 		end
 	end
-	local function setTiles(labels: { ImageLabel }, key: string)
-		local tiles = if self.big and self.tilesAsked then (Images :: any).tiles and (Images :: any).tiles[key] else nil
-		for i, label in labels do
-			local t = tiles and tiles[i]
-			if t and t.id ~= 0 then
-				label.Visible = true
-				label.Position = UDim2.fromScale(t.x, t.y)
-				label.Size = UDim2.fromScale(t.w, t.h)
-				set(label, t.id, `{key}-t{i}`)
-			else
-				label.Visible = false
-				label.Image = ""
-			end
+	local tiles = if self.big and self.tilesAsked then (Images.tiles or {}).street else nil
+	for i, label in p.streetTiles do
+		local t = tiles and tiles[i]
+		if t and t.id ~= 0 then
+			label.Visible = true
+			label.Position = UDim2.fromScale(t.x, t.y)
+			label.Size = UDim2.fromScale(t.w, t.h)
+			set(label, t.id, `street-t{i}`)
+		else
+			label.Visible = false
+			label.Image = ""
 		end
 	end
-	set(p.town, Images.town[self.tod][kind], `town-{self.tod}-{kind}`)
-	set(p.sun, Images.sun[self.tod][kind], `sun-{self.tod}-{kind}`)
-	setTiles(p.townTiles, `town-{self.tod}-{kind}`)
-	setTiles(p.sunTiles, `sun-{self.tod}-{kind}`)
-	set(p.vignette, Images.vignette, "vignette")
+	set(p.street, Images.street or 0, "street")
 	set(p.wordmark, Images.wordmark, "wordmark")
-	set(p.shadow, (Images :: any).shadow or 0, "shadow")
+	set(p.shadow, Images.shadow or 0, "shadow")
 	local car = self.model and Images.cars[self.model]
 	set(p.body, if car then car.car else 0, `car-{self.model}`)
 	set(p.paint, if car then car.paint else 0, `paint-{self.model}`)
@@ -453,28 +404,11 @@ end
 -- Every image the screen shows, for ContentProvider:PreloadAsync.
 function LoadingScreen.images(self: LoadingScreen): { Instance }
 	local p = self.parts
-	return { p.town, p.sun, p.wordmark, p.body, p.paint, p.vignette, p.shadow }
+	return { p.street, p.wordmark, p.body, p.paint, p.shadow }
 end
 
--- Day, dusk or night: the town render, the sun and the stars change with the town clock.
-function LoadingScreen.setTime(self: LoadingScreen, tod: string)
-	local look = LOOKS[tod] or LOOKS.day
-	self.tod = if LOOKS[tod] then tod else "day"
-	self.root.BackgroundColor3 = Color3.fromHex(look.bg)
-	local s = {}
-	for i, h in look.s do
-		s[i] = Color3.fromHex(h)
-	end
-	self.parts.sunGradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, s[3]),
-		ColorSequenceKeypoint.new(0.5, s[2]),
-		ColorSequenceKeypoint.new(1, s[3]),
-	})
-	for _, star in self.parts.stars do
-		star.Visible = self.tod == "night"
-	end
-	self:refreshImages()
-end
+-- Kept for Loading.client: the street is always shown by day (its render is a day scene).
+function LoadingScreen.setTime(_self: LoadingScreen, _tod: string) end
 
 -- The player's race car (a CARS id) and its paint. A car without a render shows the Hot Shot.
 function LoadingScreen.setCar(self: LoadingScreen, model: string?, paint: string?)
@@ -487,135 +421,217 @@ function LoadingScreen.setCar(self: LoadingScreen, model: string?, paint: string
 	if model ~= self.model then
 		self.model = model
 		self.carSince = nil
-		self.box = {}
 	end
 	self:refreshImages()
 end
 
+-- Friends already in the game (at most three heads are shown; the count says how many).
+function LoadingScreen.setFriends(self: LoadingScreen, friends: { Friend })
+	self.friends = friends
+	local p = self.parts
+	for i, head in p.heads do
+		local f = friends[i]
+		head.Visible = f ~= nil
+		head.Image = if f then `rbxthumb://type=AvatarHeadShot&id={f.userId}&w=150&h=150` else ""
+	end
+	local n = #friends
+	p.friendsText.Text = if n == 1 then `{friends[1].name}\nis playing` else `{n} friends\nplaying now`
+	p.friends.Visible = n > 0
+	self.laid = false
+end
+
 -- What is loading now, and how far along everything is (0 to 1). The bar eases towards it.
 function LoadingScreen.set(self: LoadingScreen, text: string, progress: number)
-	self.text = text
+	-- (The web's trailing "…" reads as clutter next to the percentage.)
+	self.text = string.gsub(text, "…$", "")
 	self.progress = math.max(self.progress, clamp(progress, 0, 1))
-	self.parts.label.Text = text
-	self.box = {} -- the pill's width follows its label
+	self.parts.label.Text = self.text
 end
 
-local function textWidth(text: string, size: number): number
-	local ok, v = pcall(function()
-		return game:GetService("TextService"):GetTextSize(text, size, Enum.Font.LuckiestGuy, Vector2.new(2000, 200)).X
-	end)
-	return if ok and v and v > 0 then v else #text * size * 0.55
-end
-
--- Lays everything out for a w by h screen, as the web's CSS does for wide and tall screens.
-function LoadingScreen._layout(self: LoadingScreen, w: number, h: number)
-	local p = self.parts
-	local kindChanged = (self.w >= self.h) ~= (w >= h)
-	-- Centred: a wide screen laid out down the middle (see LoadingScreen.centred).
-	local centred = w >= h and self.centred
-	local wide = w >= h and not centred
-	self.w, self.h = w, h
-	local box: { [string]: Rect } = {}
-
-	-- The sun panel, and its picture with the margin round it for the rim and glow.
-	local sx, sy, sw, sh
-	if centred then
-		sx, sy, sw, sh = -0.1 * w, -0.45 * h, 1.2 * w, 1.05 * h
-	elseif wide then
-		sx, sy, sw, sh = -0.24 * w, -0.3 * h, 0.7 * w, 1.6 * h
+-- The street picture's box on screen (covering it, keeping its shape), and where the car sits.
+function LoadingScreen._street(self: LoadingScreen, w: number, h: number): (number, number, number, number)
+	local aspect = Images.streetAspect or 16 / 9
+	local slot = Images.streetCar or { x = 0.4, bottom = 0.85, w = 0.15 }
+	-- The car's wheels sit clear of the bar and its label under them: on a short wide screen
+	-- (a phone on its side) the street is drawn bigger so it can move up that far.
+	local wantBottom = h - 118 * self.u
+	local dw, dh
+	if w / h > aspect then
+		dw, dh = w, w / aspect
 	else
-		sx, sy, sw, sh = -0.3 * w, -0.24 * h, 1.6 * w, 0.7 * h
+		dh, dw = h, h * aspect
 	end
-	p.sunStandIn.Position = UDim2.fromOffset(sx, sy)
-	p.sunStandIn.Size = UDim2.fromOffset(sw, sh)
-	p.sunGradient.Rotation = if wide then 0 else 90
-	local pad = Images.PAD
-	p.sun.Position = UDim2.fromOffset(sx - sw * pad, sy - sh * pad)
-	p.sun.Size = UDim2.fromOffset(sw * (1 + 2 * pad), sh * (1 + 2 * pad))
-	for i, s in STARS do
-		local rx, rw = 0, if wide then w * 0.5 else w
-		p.stars[i].Position = UDim2.fromOffset(rx + s[1] * rw, s[2] * h * (if wide then 1 else 0.55))
-	end
-
-	-- Wordmark, tag line and pill, stacked.
-	local wmw = if centred
-		then math.min(0.4 * w, 520, 0.22 * h / WORDMARK_AR)
-		elseif wide then math.min(0.36 * w, 520)
-		else math.min(0.8 * w, 560)
-	local fs = if centred
-		then clamp(0.03 * h, 15, 26)
-		elseif wide then clamp(0.021 * w, 18, 30)
-		else clamp(0.046 * w, 15, 24)
-	local cx = if wide then 0.23 * w else 0.5 * w
-	local top = if centred then 0.07 * h elseif wide then 0.15 * h else 0.06 * h
-	local wmh = wmw * WORDMARK_AR
-	box.wordmark = Rect.new(cx - wmw / 2, top, cx + wmw / 2, top + wmh)
-	local tagTop = if centred then top + wmh + 0.02 * h else top + wmw * (if wide then 0.32 else 0.3)
-	local tagHidden = (w >= h and h <= 520) or (w < h and h <= 640)
-	local tagW = if wide then 0.46 * w else w
-	local tagCx = tagW / 2
-	for i, pair in p.tag do
-		self.tagY[i] = tagTop + (i - 1) * fs * 1.25
-		for j, l in pair do
-			l.Visible = not tagHidden
-			l.TextSize = fs
-			l.Size = UDim2.fromOffset(tagW, fs * 1.25)
-			l.Position = UDim2.fromOffset(tagCx, self.tagY[i] + (if j == 2 then 3 else 0))
+	if w >= h then
+		local need = (h - wantBottom) / (1 - slot.bottom)
+		if dh < need then
+			dw, dh = need * aspect, need
 		end
 	end
-
-	local labelW = textWidth(self.text, 20)
-	local pw, ph = 16 + 26 + 10 + labelW + 26, 50
-	local pillTop
-	if wide then
-		pillTop = if tagHidden then tagTop + 12 else tagTop + fs * 4.6
-		box.pill = Rect.new(cx - pw / 2, pillTop, cx + pw / 2, pillTop + ph)
-	else
-		pillTop = h - (if centred then 0.07 else 0.06) * h - ph
-		box.pill = Rect.new(w / 2 - pw / 2, pillTop, w / 2 + pw / 2, pillTop + ph)
+	-- A slow drift (25 s each way), slightly zoomed so its edges never show.
+	local t = self.clock
+	local drift = easeInOut((t / 25) % 2 <= 1 and (t / 25) % 1 or 1 - (t / 25) % 1)
+	local z = 1.02 + 0.03 * drift
+	dw, dh = dw * z, dh * z
+	-- Across: the car a little left of the middle (wide), or in the middle (tall).
+	local wantX = if w >= h then 0.42 * w else 0.5 * w
+	local x = clamp(wantX - slot.x * dw, w - dw, 0)
+	local y = clamp(wantBottom - slot.bottom * dh, h - dh, 0)
+	if w < h then
+		y = clamp(0.72 * h - slot.bottom * dh, h - dh, 0)
 	end
-	p.pill.Position = UDim2.fromOffset(box.pill.Min.X, box.pill.Min.Y)
-	p.pill.Size = UDim2.fromOffset(pw, ph)
-	p.pillDrop.Position = UDim2.fromOffset(box.pill.Min.X - 1.5, box.pill.Min.Y + 5)
-	p.pillDrop.Size = UDim2.fromOffset(pw + 3, ph + 1.5)
-	p.tyre.Position = UDim2.fromOffset(16 + 13, ph / 2)
-	p.label.Position = UDim2.fromOffset(16 + 26 + 10, 0)
-	p.label.Size = UDim2.fromOffset(labelW + 8, ph)
+	return x, y, dw, dh
+end
 
-	-- The car, centred in the space under the pill (wide) or below the tag line (tall).
-	local car = self.model and Images.cars[self.model]
-	local cw0, ch0 = if car then car.w else HERO_W, if car then car.h else 438
-	local k = clamp(cw0 / HERO_W, 0.8, 1.25)
-	local ar = ch0 / cw0
-	local cw, ctop, ccx
-	if centred then
-		-- In the gap between the tag line and the pill.
-		local above = if tagHidden then top + wmh + 0.04 * h else tagTop + fs * 3.75 + 0.03 * h
-		local below = pillTop - 0.04 * h
-		cw = math.min(math.min(0.36 * w, 460) * k, (below - above) / ar)
-		ctop = above + (below - above - cw * ar) / 2
-		ccx = 0.5 * w
-	elseif wide then
-		local ldb = if tagHidden then top + wmw * 0.32 + 76 else tagTop + fs * 4.6 + 64
-		local cmax = if tagHidden then math.min(0.22 * w, 300) else math.min(0.3 * w, 460)
-		cw = math.min(cmax * k, (h - ldb - 0.08 * h) / ar)
-		ctop = ldb + (h - ldb - cw * ar) / 2
-		ccx = 0.24 * w
-	else
-		cw = math.min(0.76 * w, 340) * k
-		ctop = (if tagHidden then 0.3 else 0.37) * h
-		ccx = 0.5 * w
+-- Lays out everything but the street and the car (which move every frame) for a w by h screen.
+function LoadingScreen._layout(self: LoadingScreen, w: number, h: number)
+	local p = self.parts
+	local tall = w < h
+	local u = clamp(math.min(w / 1280, h / 720), 0.72, 1.6)
+	self.u = u
+	self.w, self.h = w, h
+	self.laid = true
+
+	p.topShade.Size = UDim2.fromOffset(w, 0.3 * h)
+	p.bottomShade.Position = UDim2.fromOffset(0, 0.6 * h)
+	p.bottomShade.Size = UDim2.fromOffset(w, 0.4 * h)
+	p.ground.Position = UDim2.fromOffset(0, 0.4 * h)
+	p.ground.Size = UDim2.fromOffset(w, 0.6 * h)
+
+	-- The wordmark, centred at the top.
+	local wmw = if tall then 0.84 * w else math.min(0.4 * w, 560 * u, 0.2 * h / WORDMARK_AR)
+	local wmh = wmw * WORDMARK_AR
+	local wmTop = 0.03 * h
+	for _, g in { p.wordmark, p.title } do
+		g.Position = UDim2.fromOffset(w / 2, wmTop + wmh / 2)
+		g.Size = UDim2.fromOffset(wmw, wmh)
 	end
-	box.car = Rect.new(ccx - cw / 2, ctop, ccx + cw / 2, ctop + cw * ar)
-	self.box = box
+	p.title.TextSize = math.floor(wmh * 0.75)
+
+	-- The bar, at the bottom in the middle; its label and percentage over it.
+	local barW = if tall then 0.84 * w else math.min(520 * u, 0.42 * w)
+	local barH = 18 * u
+	local barY = h - 28 * u - barH
+	local barX = (w - barW) / 2
+	p.bar.Position = UDim2.fromOffset(barX, barY)
+	p.bar.Size = UDim2.fromOffset(barW, barH)
+	p.barDrop.Position = UDim2.fromOffset(barX - 1.5, barY + 5 * u)
+	p.barDrop.Size = UDim2.fromOffset(barW + 3, barH)
+	p.shine.Position = UDim2.new(0, barH * 0.4, 0.14, 0)
+	p.shine.Size = UDim2.new(1, -barH * 0.8, 0.28, 0)
+	local fs = 22 * u
+	for _, l in { p.label, p.percent } do
+		l.TextSize = fs
+		l.Size = UDim2.fromOffset(barW, fs * 1.2)
+		l.Position = UDim2.fromOffset(barX, barY - 10 * u - fs * 1.2)
+	end
+
+	-- The event card: on the right, over the lawn across the street (wide); under the wordmark
+	-- (tall).
+	local cw, ch = 340 * u, 128 * u
+	local cx, cy
+	if tall then
+		cw = math.min(cw, 0.9 * w)
+		cx, cy = (w - cw) / 2, wmTop + wmh + 16 * u
+	else
+		cx = w - cw - 28 * u
+		cy = math.min(0.58 * h, barY - 24 * u - ch)
+	end
+	p.event.Position = UDim2.fromOffset(cx, cy)
+	p.event.Size = UDim2.fromOffset(cw, ch)
+	p.eventFace.Size = UDim2.fromScale(1, 1)
+	p.eventSide.Position = UDim2.fromOffset(0, 6 * u)
+	p.eventSide.Size = UDim2.fromScale(1, 1)
+	local badge = 70 * u
+	p.eventBadge.Position = UDim2.new(0, 16 * u, 0.5, 0)
+	p.eventBadge.Size = UDim2.fromOffset(badge, badge)
+	local tx = 16 * u + badge + 14 * u
+	local tw = cw - tx - 12 * u
+	p.eventName.Position = UDim2.fromOffset(tx, 14 * u)
+	p.eventName.Size = UDim2.fromOffset(tw, 24 * u)
+	p.eventName.TextSize = 24 * u
+	p.eventTime.Position = UDim2.fromOffset(tx, 42 * u)
+	p.eventTime.Size = UDim2.fromOffset(tw, 44 * u)
+	p.eventTime.TextSize = 44 * u
+	p.eventIcon.TextSize = badge * 0.56
+	p.eventWhere.Position = UDim2.fromOffset(tx, 90 * u)
+	p.eventWhere.Size = UDim2.fromOffset(tw, 22 * u)
+	p.eventWhere.TextSize = 19 * u
+	p.eventWhere.TextScaled = false
+	p.eventWhere.TextTruncate = Enum.TextTruncate.AtEnd
+
+	-- Friends playing: bottom left (wide), clear of the bar; above the bar (tall).
+	local head = 50 * u
+	local n = math.min(#self.friends, 3)
+	local headsW = if n > 0 then head + (n - 1) * head * 0.7 else 0
+	local textW = 170 * u
+	local fw = headsW + 10 * u + textW
+	local fy = if tall then barY - 24 * u - fs * 1.2 - head else h - 24 * u - head
+	local fx = if tall then (w - fw) / 2 else 26 * u
+	p.friends.Position = UDim2.fromOffset(fx, fy)
+	p.friends.Size = UDim2.fromOffset(fw, head)
+	for i, hd in p.heads do
+		hd.Size = UDim2.fromOffset(head, head)
+		hd.Position = UDim2.fromOffset((i - 1) * head * 0.7, 0)
+	end
+	p.friendsText.Position = UDim2.fromOffset(headsW + 10 * u, 0)
+	p.friendsText.Size = UDim2.fromOffset(textW, head)
+	p.friendsText.TextSize = 20 * u
+	-- On a narrow wide screen the friends would run under the bar: they step aside for it.
+	p.friends.Visible = n > 0 and (tall or fx + fw < barX - 8 * u)
+
 	local big = math.max(w, h) >= BIG
-	if kindChanged or big ~= self.big then
+	if big ~= self.big then
 		self.big = big
 		self:refreshImages()
 	end
 end
 
--- One frame: lays out (when the screen size or label changed) and moves everything.
+-- Shared.HubEvents, once it has arrived (ReplicatedFirst runs before ReplicatedStorage is in).
+function LoadingScreen._hubEvents(self: LoadingScreen): any?
+	if self.hub then
+		return self.hub
+	end
+	local rs = game:GetService("ReplicatedStorage")
+	local shared = rs:FindFirstChild("Shared")
+	local mod = shared and shared:FindFirstChild("HubEvents")
+	if mod and mod:IsA("ModuleScript") then
+		local ok, m = pcall(require, mod)
+		if ok then
+			self.hub = m
+		end
+	end
+	return self.hub
+end
+
+-- The event card's words for now: the event on or coming up next, and when.
+function LoadingScreen._event(self: LoadingScreen)
+	local p = self.parts
+	local hub = self:_hubEvents()
+	if not hub then
+		p.event.Visible = false
+		return
+	end
+	local now = if self.opts.now then self.opts.now() else os.time()
+	local st = hub.state(now)
+	local id = if st.phase == "live" then st.id else st.nextId
+	local k = hub.get(id)
+	if not k then
+		p.event.Visible = false
+		return
+	end
+	local name, emoji = k.name, k.emoji
+	if id == "snow" then
+		name, emoji = hub.fight(Images.SEASON)
+	end
+	p.eventIcon.Text = emoji
+	p.eventName.Text = name
+	p.eventTime.Text = if st.phase == "live" then "On now!" else `in {hub.clock(st.nextAt - now)}`
+	p.eventTime.TextColor3 = if st.phase == "live" then Color3.fromHex("#16a34a") else Color3.fromHex("#2563eb")
+	p.eventWhere.Text = WHERE[id] or ""
+	p.event.Visible = true
+end
+
+-- One frame: lays out (when the screen size changed) and moves everything.
 function LoadingScreen.step(self: LoadingScreen, dt: number)
 	self.clock += dt
 	local t = self.clock
@@ -626,147 +642,107 @@ function LoadingScreen.step(self: LoadingScreen, dt: number)
 		local cam = workspace.CurrentCamera
 		w, h = if cam then cam.ViewportSize.X else 1280, if cam then cam.ViewportSize.Y else 800
 	end
-	-- The web's layout once the town picture is in; down the middle until then, settled after a
-	-- moment either way.
-	if not self.locked then
-		local townIn = self:_loaded(p.town)
-		if townIn or self.clock > SETTLE then
-			self.locked = true
-		end
-		if self.centred == townIn then
-			self.centred = not townIn
-			self.box = {}
-		end
-	end
-	if w ~= self.w or h ~= self.h or not self.box.pill or not self.box.car then
+	if w ~= self.w or h ~= self.h or not self.laid then
 		self:_layout(w, h)
 	end
-	local box = self.box
+	local u = self.u
 
-	-- Pictures fade in as they arrive; their stand-ins step aside.
+	-- Pictures fade in as they arrive.
 	local function show(image: ImageLabel, target: number?)
 		local want = if self:_loaded(image) then (target or 0) else 1
 		image.ImageTransparency += (want - image.ImageTransparency) * math.min(1, dt * 6)
 		return image.ImageTransparency < 0.99
 	end
-	-- A picture's sharper tiles fade in over it once every one of them is in.
-	local function showTiles(labels: { ImageLabel }, base: ImageLabel)
-		local all = self:_loaded(base) and base.ImageTransparency < 0.5
-		for _, label in labels do
-			if label.Visible and not self:_loaded(label) then
-				all = false
-			end
-		end
-		for _, label in labels do
-			if label.Visible then
-				local want = if all then 0 else 1
-				label.ImageTransparency += (want - label.ImageTransparency) * math.min(1, dt * 6)
-			end
-		end
-	end
-	-- The tiles are fetched once the single town picture is in.
-	if not self.tilesAsked and self:_loaded(p.town) then
+	-- The street's sharper tiles are fetched once the single picture is in, and fade in over it
+	-- once every one of them is.
+	if not self.tilesAsked and self:_loaded(p.street) then
 		self.tilesAsked = true
 		self:refreshImages()
 	end
 	-- While the screen fades away (finish) only the car still moves.
-	local fading = self.fading
-	if not fading then
-		show(p.vignette)
-		if self.centred and w >= h then
-			-- The sun picture is drawn for the web's shapes; the stand-in fits this one.
-			p.sun.ImageTransparency = 1
-		else
-			show(p.sun)
+	if not self.fading then
+		show(p.street)
+		local all = self:_loaded(p.street) and p.street.ImageTransparency < 0.5
+		for _, label in p.streetTiles do
+			if label.Visible and not self:_loaded(label) then
+				all = false
+			end
 		end
-		showTiles(p.sunTiles, p.sun)
-		p.sunStandIn.BackgroundTransparency = math.clamp(1 - p.sun.ImageTransparency, 0, 1)
-		show(p.town)
-		showTiles(p.townTiles, p.town)
+		for _, label in p.streetTiles do
+			if label.Visible then
+				label.ImageTransparency += ((if all then 0 else 1) - label.ImageTransparency) * math.min(1, dt * 6)
+			end
+		end
+		-- The stand-in ground steps aside as the street comes in.
+		p.ground.BackgroundTransparency = 1 - p.street.ImageTransparency
 	end
-
-	-- The town pans back and forth (40 s each way), slightly zoomed so its edges never show.
-	local pan = easeInOut((t / 40) % 2 <= 1 and (t / 40) % 1 or 1 - (t / 40) % 1)
-	local tw, th = w * 1.08 * 1.1, h * 1.08 * 1.1
-	local dx, dy = (-0.03 + 0.06 * pan) * tw, (0.015 - 0.03 * pan) * th
-	-- Covering that box, keeping the render's shape (what ScaleType.Crop does, but with a known
-	-- size so the tiles line up over it).
-	local aspect = ((Images :: any).townAspect or {})[if w >= h then "wide" else "tall"] or tw / th
-	local cover = math.max(tw / aspect, th)
-	local dw, dh = aspect * cover, cover
-	p.town.Size = UDim2.fromOffset(dw, dh)
-	p.town.Position = UDim2.fromOffset(w / 2 + dx - dw / 2, h / 2 + dy - dh / 2)
-
-	-- Stars twinkle (3 s).
-	for i, star in p.stars do
-		star.BackgroundTransparency = 0.6 * (0.5 + 0.5 * math.sin(t * math.pi / 3 + i))
-	end
+	local sx, sy, sw, sh = self:_street(w, h)
+	p.street.Position = UDim2.fromOffset(sx, sy)
+	p.street.Size = UDim2.fromOffset(sw, sh)
 
 	-- The wordmark pops in (0.7 s, overshooting).
-	local wm = box.wordmark
 	local pop = clamp(t / 0.7, 0, 1)
 	local popScale = 0.6 + 0.4 * bezier(0.2, 1.6, 0.4, 1, pop)
-	for _, g in { p.wordmark, p.title } do
-		g.Position = UDim2.fromOffset((wm.Min.X + wm.Max.X) / 2, (wm.Min.Y + wm.Max.Y) / 2)
-		g.Size = UDim2.fromOffset(wm.Width, wm.Height)
-	end
-	p.title.TextSize = math.floor(wm.Height * 0.75)
 	p.wordmarkScale.Scale = popScale
 	p.titleScale.Scale = popScale
-	if fading then
-		return self:_moveCar(t, w, h)
+	if self.fading then
+		return self:_moveCar(t, w, h, sx, sy, sw, sh)
 	end
 	local markIn = show(p.wordmark, 1 - pop)
 	p.title.TextTransparency = if markIn then 1 else 1 - pop
 	p.titleStroke.Transparency = p.title.TextTransparency
 
-	-- The tag line rises in after it (0.6 s, from 0.15 s).
-	local rise = clamp((t - 0.15) / 0.6, 0, 1)
-	local eased = 1 - (1 - rise) ^ 2
-	for i, pair in p.tag do
-		for j, l in pair do
-			l.TextTransparency = 1 - eased
-			local stroke = l:FindFirstChildOfClass("UIStroke")
-			if stroke then
-				stroke.Transparency = 1 - eased
-			end
-			l.Position = UDim2.fromOffset(l.Position.X.Offset, self.tagY[i] + (if j == 2 then 3 else 0) + 10 * (1 - eased))
+	-- The cards rise in after it (0.6 s, from 0.3 s).
+	local rise = 1 - (1 - clamp((t - 0.3) / 0.6, 0, 1)) ^ 2
+	self:_event()
+	p.eventFace.Position = UDim2.fromOffset(0, 16 * u * (1 - rise))
+	p.eventSide.Position = UDim2.fromOffset(0, 6 * u + 16 * u * (1 - rise))
+	for _, d in p.event:GetDescendants() do
+		if d:IsA("TextLabel") then
+			d.TextTransparency = 1 - rise
+		elseif d:IsA("UIStroke") then
+			d.Transparency = 1 - rise
+		elseif d:IsA("Frame") then
+			d.BackgroundTransparency = 1 - rise
 		end
 	end
+	p.friendsText.TextTransparency = 1 - rise
 
-	-- The pill's bar fills (eases towards the progress) and the tyre spins (0.8 s a turn).
+	-- The bar fills (eases towards the progress).
 	self.shownProgress += (self.progress - self.shownProgress) * math.min(1, dt * 5)
-	local pill = box.pill
-	local fillW = math.max(pill.Height, pill.Width * self.shownProgress)
-	p.fill.Size = UDim2.fromOffset(fillW, pill.Height)
-	p.tyre.Rotation = (p.tyre.Rotation + dt * 450) % 360
+	local barH = p.bar.Size.Y.Offset
+	p.fill.Size = UDim2.fromOffset(math.max(barH, p.bar.Size.X.Offset * self.shownProgress), barH)
+	p.percent.Text = `{math.floor(self.shownProgress * 100 + 0.5)}%`
 
-	-- The car's render and paint fade in; at night it's a little darker, as on the web.
+	-- The car's render and paint fade in.
 	local bodyIn = show(p.body)
 	show(p.paint)
-	local shade = if self.tod == "night" then 0.85 else 1
-	p.body.ImageColor3 = Color3.new(shade, shade, shade)
-	p.paint.ImageColor3 = self.paint:Lerp(Color3.new(0, 0, 0), 1 - shade)
+	p.paint.ImageColor3 = self.paint
 	if bodyIn and not self.carSince then
 		self.carSince = t
 	end
 	p.shadow.ImageTransparency = if self:_loaded(p.shadow) then p.body.ImageTransparency else 1
-	self:_moveCar(t, w, h)
+	self:_moveCar(t, w, h, sx, sy, sw, sh)
 end
 
--- The car parks (0.7 s, overshooting) once its render is in, bobs, and drives off at the end.
-function LoadingScreen._moveCar(self: LoadingScreen, t: number, w: number, h: number)
+-- The car rolls down the street into its spot (0.8 s) once its render is in, idles with a little
+-- bounce, and drives off towards the bottom left at the end.
+function LoadingScreen._moveCar(self: LoadingScreen, t: number, w: number, h: number, sx: number, sy: number, sw: number, sh: number)
 	local p = self.parts
-	local car = self.box.car
+	local slot = Images.streetCar or { x = 0.4, bottom = 0.85, w = 0.15 }
+	local car = self.model and Images.cars[self.model]
+	local cw0, ch0 = if car then car.w else HERO_W, if car then car.h else 438
+	local cw = slot.w * sw * clamp(cw0 / HERO_W, 0.8, 1.25)
+	local ch = cw * ch0 / cw0
 	local x, y, rot, sc = 0, 0, 0, 1
 	if self.carSince then
-		local park = clamp((t - self.carSince) / 0.7, 0, 1)
-		local e = bezier(0.2, 1.3, 0.4, 1, park)
-		x, y, sc = 0.3 * car.Width * (1 - e), -0.14 * car.Height * (1 - e), 0.9 + 0.1 * e
+		-- From further up the street (up and to the right, a little smaller).
+		local e = bezier(0.2, 1.15, 0.4, 1, clamp((t - self.carSince) / 0.8, 0, 1))
+		x, y, sc = 0.9 * cw * (1 - e), -0.45 * ch * (1 - e), 0.7 + 0.3 * e
 	end
-	-- Bob 1.5% up and down (1.6 s each way).
-	local bob = easeInOut((t / 1.6) % 2 <= 1 and (t / 1.6) % 1 or 1 - (t / 1.6) % 1)
-	local bobY = -0.015 * car.Height * bob
+	-- An idle bounce, 1% (0.9 s).
+	local bob = easeInOut((t / 0.9) % 2 <= 1 and (t / 0.9) % 1 or 1 - (t / 0.9) % 1)
+	local bobY = -0.01 * ch * bob
 	if self.goSince then
 		local g = clamp((t - self.goSince) / 0.9, 0, 1)
 		local vmax = math.max(w, h)
@@ -774,23 +750,24 @@ function LoadingScreen._moveCar(self: LoadingScreen, t: number, w: number, h: nu
 		-- A little lurch back first (to 18%), then off the bottom left of the screen.
 		if e < 0.18 then
 			local f = e / 0.18
-			x, y, rot = 0.06 * car.Width * f, -0.03 * car.Height * f, -1.5 * f
+			x, y, rot = 0.06 * cw * f, -0.03 * ch * f, -1.5 * f
 		else
 			local f = (e - 0.18) / 0.82
-			x = 0.06 * car.Width + (-0.95 * vmax - 0.06 * car.Width) * f
-			y = -0.03 * car.Height + (0.42 * vmax + 0.03 * car.Height) * f
+			x = 0.06 * cw + (-0.95 * vmax - 0.06 * cw) * f
+			y = -0.03 * ch + (0.5 * vmax + 0.03 * ch) * f
+			sc = 1 + 0.6 * f
 			rot = -1.5 + 3.5 * f
 		end
 		bobY = 0
 	end
-	p.car.Size = UDim2.fromOffset(car.Width * sc, car.Height * sc)
-	p.car.Position = UDim2.fromOffset((car.Min.X + car.Max.X) / 2 + x, car.Min.Y + y + car.Height * (1 - sc) / 2)
+	p.car.Size = UDim2.fromOffset(cw * sc, ch * sc)
+	p.car.Position = UDim2.fromOffset(sx + slot.x * sw + x, sy + slot.bottom * sh + y)
 	p.car.Rotation = rot
 	p.body.Position = UDim2.fromOffset(0, bobY)
 end
 
--- The game is ready: the bar fills, the pill says so, the car drives off and the screen fades
--- away. Returns once it's gone.
+-- The game is ready: the bar fills, the car drives off and the screen fades away. Returns once
+-- it's gone.
 function LoadingScreen.finish(self: LoadingScreen)
 	self:set("Let's go!", 1)
 	task.wait(0.25)

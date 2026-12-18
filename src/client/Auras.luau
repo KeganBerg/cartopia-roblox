@@ -810,6 +810,34 @@ Auras.LOOKS = {
 		},
 		trail = { width = 3, life = 0.8, colors = { "#fff3b0", "#ffc61a", "#3a4a5c" } },
 	},
+	tidecaller = {
+		colors = { "#e8fbff", "#2ec4c4", "#0b3a5a" },
+		blurb = "The Saltwind's sea: a whirlpool at your feet, spray and foam, a waterspout and the captain's gold",
+		icon = DROP,
+		emit = {
+			-- Spray thrown up and falling back, sea foam rising, a whirlpool turning under you.
+			{ at = V(0, FEET + 0.2, 0), tex = DROP, rate = 16, life = { 0.8, 1.2 }, speed = { 4, 6.5 }, spread = 28, size = { 0.45, 0.3 }, accel = V(0, -16, 0), light = 0.7, colors = { "#ffffff", "#7fe8e8" } },
+			{ at = V(0, FEET + 0.3, 0), tex = BUBBLE, rate = 9, life = { 1.4, 2 }, speed = { 0.8, 1.8 }, spread = 40, size = { 0.45, 0.2 }, accel = V(0, 1.2, 0), light = 0.6, colors = { "#e8fbff", "#2ec4c4" } },
+			{ at = V(0, FEET + 0.08, 0), tex = WISP, rate = 2, life = { 1.6, 2 }, speed = { 0.01, 0.01 }, size = { 6.5, 8 }, light = 0.5, colors = { "#7fe8e8", "#0b3a5a" }, locked = true, flat = true, spin = 220 },
+			-- Glints of gold in the spray now and then (the hoard's doubloons).
+			{ at = V(0, 0.5, 0), tex = STAR, rate = 4, life = { 0.8, 1.2 }, speed = { 0.4, 1 }, spread = 180, size = { 0.4, 0.4 }, sizeKeys = TWINKLE, light = 1, colors = { "#fff2b0", "#ffcf3a" } },
+			flatRing(FEET + 0.06, 3, { "#e8fbff", "#2ec4c4" }, 0.9),
+			disc({ "#2ec4c4" }, 9, 0.8),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 3, width = 0.4, colors = { "#e8fbff", "#0b3a5a" }, spin = 0.6 },
+			{ y = -1.2, r = 2.6, width = 0.18, colors = { "#7fe8e8", "#2ec4c4" }, tilt = 12, spin = 0.9 },
+			{ y = 0.6, r = 2.2, width = 0.14, colors = { "#e8fbff", "#2ec4c4" }, tilt = -12, spin = -1.1 },
+		},
+		crown = { n = 5, r = 0.85, colors = { "#fff2b0", "#2ec4c4" } },
+		orbits = {
+			-- Spray spiralling up round you like a waterspout.
+			{ n = 3, r = 2.8, y = -1.6, speed = 0.9, tilt = 10, emit = comet({ "#e8fbff", "#2ec4c4" }, 0.9, 0.9) },
+			{ n = 3, r = 2.2, y = 0.8, speed = 1.2, tilt = -10, emit = comet({ "#ffffff", "#7fe8e8" }, 0.8, 0.9) },
+		},
+		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#e8fbff", "#2ec4c4", "#0b3a5a" } } },
+		trail = { width = 4.2, life = 1.5, colors = { "#e8fbff", "#2ec4c4", "#0b3a5a" } },
+	},
 } :: { [string]: Look }
 
 -- Flame Ring's flames: eight standing evenly round the ring.

@@ -150,4 +150,11 @@ export const ROLL_CARS = [
     power: 138, grip: 116, weight: 24, skill: 'torque', likes: ['funfair', 'haunted', 'diner'], colors: ['#b3121f', '#f2e6c9', '#1a1a1a'],
     shape: { len: 1.5, wid: 0.8, body: 0.2, lift: 0.06, cabinLen: 0.5, cabinH: 0.2, cabinZ: -0.12, taper: 0.9, hood: 0, wheel: 0.15, drop: 0.01, nose: 0.03, tyre: 0.16 },
   },
+  // The Shipwreck Cove's prize (Roblox only, Kegan's pick 2026-12-18; shared/SideQuests "cove"):
+  // a pirate ship made into a hot rod. Never rolled, sold or in a crate (not in RollOdds' pools).
+  {
+    id: 'tidebreaker', name: 'Tidebreaker', body: 'tidebreaker', geo: 'tidebreakerGeo', cls: 'muscle', price: 520000, unlockLevel: 1, event: true,
+    power: 145, grip: 118, weight: 22, skill: 'slipstream', likes: ['waterpark', 'haunted', 'market'], colors: ['#4a2c17', '#1b2a3a', '#c9a24a'],
+    shape: { len: 1.6, wid: 0.86, body: 0.26, lift: 0.08, cabinLen: 0.4, cabinH: 0.1, cabinZ: -0.06, taper: 0.5, hood: 0, wheel: 0.16, drop: 0, nose: 0.08, track: 0.35, tyre: 0.15, open: true },
+  },
 ]

@@ -141,6 +141,7 @@ RollOdds.AURA_NAMES = {
 	steelstorm = "Steelstorm",
 	stratosphere = "Stratosphere",
 	carnival = "Carnival Lights",
+	tidecaller = "Tidecaller",
 }
 
 -- The machine's three kinds of roll.
@@ -257,6 +258,8 @@ RollOdds.SECRET_AURAS = {
 	-- The Sky Climb's (the hardest secret): x2.
 	{ id = "stratosphere", name = "Stratosphere", x = 0, color = "#9fd3ff", luck = 2, secret = true, cars = { "stratosphere" } },
 	{ id = "carnival", name = "Carnival Lights", x = 0, color = "#ffcf3a", luck = 2, secret = true, cars = { "carnival" } }, -- Hollow Pines Funland
+	-- The Shipwreck Cove's (Kegan approved 2026-12-18: x1.4).
+	{ id = "tidecaller", name = "Tidecaller", x = 0, color = "#2ec4c4", luck = 1.4, secret = true, cars = { "tidecaller" } },
 } :: { any }
 
 -- A duplicate pays back this share of the car's price (coins; gems for a car sold for gems).

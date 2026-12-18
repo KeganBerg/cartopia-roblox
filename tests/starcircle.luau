@@ -164,7 +164,7 @@ return function(test)
 		local function go(k)
 			local s = q.steps[k]
 			sq.nightNow = night.id
-			return sq:touch(1, s.x, s.z, s.y + 3, Server.flags(p, false, false, sq.state[1], night))
+			return sq:touch(1, s.x, s.z, s.y + 3, Server.flags(p, false, false, false, false, sq.state[1], night))
 		end
 		go(1)
 		assert(p.circle == 2, "the first circle doesn't start it")
@@ -219,7 +219,7 @@ return function(test)
 		assert(again.state[1][Star.SCOPE_KEY] == 1 and again.state[1]["circle.night"] == 102, "state lost")
 		local s = q.steps[10]
 		again.nightNow = 102
-		again:touch(1, s.x, s.z, s.y + 3, Server.flags(again.progress[1], false, false, again.state[1], night))
+		again:touch(1, s.x, s.z, s.y + 3, Server.flags(again.progress[1], false, false, false, false, again.state[1], night))
 		assert(again.progress[1].circle == Quests.DONE, "the crater doesn't finish it")
 	end)
 
