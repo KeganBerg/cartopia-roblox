@@ -554,19 +554,33 @@ local function build(): { Quest }
 		})
 	end
 	-- Secret: Frostfall Cavern (shared/IceCave). The frozen falls at the top of the mountain pass,
-	-- then the chest in the Frozen Vault, once its ice wall is broken (the crystal puzzle).
+	-- then the chest in the Frozen Vault, once its ice wall is broken (the crystal puzzle), then the
+	-- six keepsakes, the carving and the Deep Freeze's climb to the Glacier (the prize at the top).
 	-- Kegan, 2026-12-14: easier to find than the sewer, so a smaller prize (400 + 150 a level,
 	-- 10 gems) and the Ice Breaker title.
 	do
 		local e = IceCave.ENTRANCE
 		local c = IceCave.CHEST
+		local k = IceCave.CARVING
+		local checks = IceCave.FREEZE_CHECKS
+		local top = IceCave.FREEZE_SUMMIT
+		-- The final chapter (Kegan's approved plan, 2026-12-18): the six lost explorers' keepsakes
+		-- open the carving (server/IceKeep marks KEEP_KEY), then the Deep Freeze's climb to the
+		-- Glacier. (Steps 4 and 5: its checkpoints, on the ledges themselves.)
+		local function ledge(p: any, text: string, reach: number): Step
+			return { x = p.x, y = p.y - 3, z = p.z, band = { p.y - 6, p.y + 6 }, reach = reach, hidden = true, text = text }
+		end
 		table.insert(quests, {
 			id = "icecave",
 			name = "Frostfall Cavern",
 			secret = true,
 			steps = {
 				{ x = e.x, y = e.y, z = e.z + 10, text = "A waterfall frozen solid... and cold air breathing out from behind it. Step through the ice!" },
-				{ x = c.x, y = c.y, z = c.z, band = { c.y - 4, c.y + 16 }, needs = "IceVault", text = "The ice wall shatters! A car frozen in ice, and a chest of coins and gems. It's yours." },
+				{ x = c.x, y = c.y, z = c.z, band = { c.y - 4, c.y + 16 }, needs = "IceVault", text = "The ice wall shatters! In the chest, Captain Holt's list: Pip, Marta, Doc Ames, Sully, Juno and Holt. Each left a keepsake in these caves. Find all six for the carving." },
+				{ x = k.x, y = k.y, z = k.z, band = { k.y - 4, k.y + 16 }, reach = 12, needs = IceCave.KEEP_KEY, hidden = true, text = "Six keepsakes laid under the carving... its lines blaze and the stone grinds aside. Behind it, a shaft of ice climbing into the dark: the Deep Freeze." },
+				ledge(checks[1], "First checkpoint in the Deep Freeze. Fall now and you're back here. Keep climbing.", 7),
+				ledge(checks[2], "Second checkpoint! Sully's radio crackles from far above: \"...frozen solid... at the very top...\"", 7),
+				{ x = top.x, y = top.y, z = top.z, band = { top.y - 4, top.y + 10 }, reach = 8, hidden = true, text = "The top of the Deep Freeze! The Glacier, frozen solid where THEY left it, and the old ones' hoard. It's yours, Ice Breaker!" },
 			},
 			finish = "Secret Side Quest found!",
 			title = "Ice Breaker",

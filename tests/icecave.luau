@@ -42,7 +42,9 @@ return function(test)
 				coarse += 1
 			end
 		end
-		assert(coarse < 2800, `{coarse} pieces on a phone`)
+		-- (2,820 since the final chapter's seal took the place of the vault wall's slabs over its way on;
+		-- the chapter's own pieces are built only once a player gets that far: tested below.)
+		assert(coarse < 2820, `{coarse} pieces on a phone`)
 		assert(#Cave.entrance() < 500, `{#Cave.entrance()} entrance pieces`)
 		-- Where you arrive, the crystals, pedestals and chest are all in the cave.
 		for _, s in { Cave.ARRIVE, Cave.EXIT, Cave.CHEST, Cave.CAR } do
@@ -79,7 +81,7 @@ return function(test)
 		assert(Cave.place(s, "c", at(Cave.PEDESTALS.c)) == "done")
 	end)
 
-	test("ice cave: its secret quest starts at the falls, the chest needs the vault open and pays Kegan's prize", function()
+	test("ice cave: its secret quest starts at the falls, through the vault, the keepsakes and the Deep Freeze to Kegan's prize", function()
 		local q = Quests.byId.icecave
 		assert(q and q.secret and q.title == "Ice Breaker")
 		local r = Quests.reward(q, 4)
@@ -98,7 +100,31 @@ return function(test)
 		sq:touch(7, c.x, c.z, c.y + 3, { IceVault = false })
 		assert(sq.progress[7].icecave == 2 and paid == 0, "finished too soon")
 		sq:touch(7, c.x, c.z, c.y + 3, { IceVault = true })
-		assert(sq.progress[7].icecave == Quests.DONE and paid == 1, "the chest didn't finish it")
+		assert(sq.progress[7].icecave == 3 and paid == 0, "the chest didn't send them after the keepsakes")
+		-- The carving needs all six keepsakes (server/IceKeep marks KEEP_KEY).
+		local k, s4, s5, top = q.steps[3], q.steps[4], q.steps[5], q.steps[6]
+		assert(k.needs == Cave.KEEP_KEY)
+		sq:touch(7, k.x, k.z, k.y + 3, Server.flags(sq.progress[7], nil, nil, nil, nil, sq.state[7]))
+		assert(sq.progress[7].icecave == 3, "the carving opened without the keepsakes")
+		for i = 1, #Cave.KEEPS do
+			assert(sq:mark(7, `ice.k{i}`, 1))
+		end
+		sq:mark(7, Cave.KEEP_KEY, 1)
+		sq:touch(7, k.x, k.z, k.y + 3, Server.flags(sq.progress[7], nil, nil, nil, nil, sq.state[7]))
+		assert(sq.progress[7].icecave == 4, "the keepsakes didn't open the carving")
+		-- The climb: the summit from the start doesn't count; the checkpoints, then the top.
+		local st = Cave.FREEZE_START
+		sq:touch(7, top.x, top.z, st.y)
+		assert(sq.progress[7].icecave == 4)
+		sq:touch(7, s4.x, s4.z, s4.y + 3)
+		sq:touch(7, s5.x, s5.z, s5.y + 3)
+		assert(sq.progress[7].icecave == 6 and paid == 0, "the checkpoints didn't count")
+		-- (Not from the last shelf below the summit, only on it.)
+		local shelf = Cave.FREEZE_HOPS[#Cave.FREEZE_HOPS - 1]
+		sq:touch(7, shelf.x, shelf.z, shelf.y + 3)
+		assert(sq.progress[7].icecave == 6, "the top counted from the shelf below")
+		sq:touch(7, top.x, top.z, top.y + 3)
+		assert(sq.progress[7].icecave == Quests.DONE and paid == 1, "the top didn't finish it")
 		assert(sq:title(7) == "Ice Breaker")
 	end)
 	test("ice cave: the Abyss's hops are jumpable, over the void, and falling in counts", function()
@@ -212,5 +238,86 @@ return function(test)
 		assert(Prefs.merge({ ice = text }, { ui = { fps = true } }).ice == text)
 		local back = Cave.decode(kept.ice)
 		assert(back.have.c and back.have.p and not back.have.v and back.lit[1] == "c" and not back.open)
+	end)
+
+	test("ice cave: the final chapter's keepsakes lie where you can reach them, each in the cave", function()
+		local seen = {}
+		for _, k in Cave.KEEPS do
+			assert(not seen[k.id], k.id)
+			seen[k.id] = true
+			assert(Cave.inside(k.x, k.y + 1, k.z), `{k.id} is outside the cave`)
+			assert(k.icon and k.hint and k.what and #k.text > 20, k.id)
+			assert(Cave.keepIndex(k.id))
+			assert(not string.find(k.text .. k.hint .. k.what, "·"), k.id)
+			-- Its pieces (in the cave, or the chapter's) carry its tag.
+			local n = 0
+			for _, list in { Cave.pieces(), Cave.chapter() } do
+				for _, p in list do
+					if p.tag == `keep:{k.id}` then
+						n += 1
+						assert((p.x - k.x) ^ 2 + (p.z - k.z) ^ 2 < 36, `{k.id}: a piece {p.n} far from its spot`)
+					end
+				end
+			end
+			assert(n >= 2, `{k.id}: {n} pieces`)
+		end
+		assert(#Cave.KEEPS == 6)
+	end)
+
+	test("ice cave: the Deep Freeze lies in the mountain, its run is fair, and its pieces stay light", function()
+		local n, coarse, lights = 0, 0, 0
+		for _, p in Cave.chapter() do
+			n += 1
+			if not p.fine then
+				coarse += 1
+			end
+			if p.light then
+				lights += 1
+			end
+			local r = math.max(p.w, p.h, p.d) / 2
+			assert(Cave.inside(p.x, p.y, p.z), `{p.n} at {p.x},{p.y},{p.z} is outside the box`)
+			local g = Landscape.sample(p.x, p.z).h
+			assert(p.y + math.min(r, 20) < g - 14, `{p.n} at {p.x},{p.y},{p.z} pokes up into the ground ({g})`)
+		end
+		assert(n < 1100 and coarse < 700 and lights <= 20, `{n} pieces, {coarse} on a phone, {lights} lights`)
+		local hops = Cave.FREEZE_HOPS
+		assert(hops[1].kind == "start" and hops[#hops].kind == "summit")
+		local checks = 0
+		for i, h in hops do
+			if h.kind == "check" then
+				checks += 1
+			end
+			assert(Cave.inFreeze(h.x, h.y + 3, h.z), `hop {i} isn't in the shaft`)
+			assert(not Cave.freezeFell(h.x, h.y + 3, h.z, h.y), `hop {i} counts as a fall`)
+			if i > 1 then
+				assert(h.y - hops[i - 1].y <= 3.3 and h.y >= hops[i - 1].y, `step {i}: {h.y - hops[i - 1].y} up`)
+			end
+			-- Nothing above it within a jump and a head's height (the turn above).
+			for j, o in hops do
+				if j ~= i and o.y > h.y and o.y - h.y < 14 then
+					local d = math.sqrt((o.x - h.x) ^ 2 + (o.z - h.z) ^ 2)
+					assert(d > 4, `hop {j} hangs over hop {i}`)
+				end
+			end
+		end
+		assert(checks == #Cave.FREEZE_CHECKS and checks == 2)
+		-- It's a longer climb than the Abyss, and well up.
+		assert(#hops > #Cave.HOPS * 2, `{#hops} hops`)
+		assert(hops[#hops].y - hops[1].y > 80)
+		-- A fall below the start, or a checkpoint, counts; the vault and the tunnel don't.
+		local s = Cave.FREEZE_START
+		assert(Cave.freezeFell(s.x, s.y - 16, s.z, hops[1].y))
+		local c = Cave.CARVING
+		assert(not Cave.inFreeze(c.x, c.y + 3, c.z))
+		for _, spot in { Cave.FREEZE_START, Cave.FREEZE_CHECKS[1], Cave.FREEZE_CHECKS[2], Cave.FREEZE_BACK, Cave.FREEZE_SUMMIT, Cave.FREEZE_CAR, Cave.FREEZE_CHEST, Cave.FREEZE_DOOR } do
+			assert(Cave.inside(spot.x, spot.y + 1, spot.z))
+		end
+		-- The Abyss and the Deep Freeze don't reach each other's voids.
+		for _, h in Cave.HOPS do
+			assert(not Cave.inFreeze(h.x, h.y, h.z))
+		end
+		for _, h in hops do
+			assert(not Cave.inVoid(h.x, h.y - 20, h.z))
+		end
 	end)
 end

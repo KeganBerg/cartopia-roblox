@@ -113,6 +113,25 @@ AREAS.icecave = {
 		return list
 	end,
 }
+-- The ice cave's final chapter (Cave.chapter(): the keepsakes, the Deep Freeze), built from the
+-- keepsakes step on: the quest there, the vault open.
+AREAS.deepfreeze = {
+	client = "IceCave",
+	attrs = { IceCave = "have=c,v,p,g;lit=c,p,v,g;open=1", IceVault = true, SideQuests = "icecave=3", IceKeeps = "000000" },
+	walk = function()
+		local Cave = emu.require(RS.Shared.IceCave)
+		local list = spotWalk("icecave")
+		for _, k in Cave.KEEPS do
+			table.insert(list, { k.x, k.y + 3, k.z })
+		end
+		for i, h in Cave.FREEZE_HOPS do
+			if i % 4 == 1 or i == #Cave.FREEZE_HOPS then
+				table.insert(list, { h.x, h.y + 3, h.z })
+			end
+		end
+		return list
+	end,
+}
 AREAS.funland = {
 	client = "ThemePark",
 	walk = function()
