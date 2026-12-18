@@ -490,7 +490,7 @@ function MotorRow.build(parent: Instance, season: string?): Model
 		-- Side walls: a solid foot, a band of glass, a solid top.
 		for _, x in { -W + 1, W - 1 } do
 			box(s, "SideWall", Vector3.new(2, 10, Z1 - Z0), x, F0 + 5, ZM, NAVY, { CastShadow = true })
-			box(s, "SideGlass", Vector3.new(1, 13, Z1 - Z0), x, F0 + 16.5, ZM, GLASS, { Material = M.Glass, Transparency = 0.55 })
+			box(s, "SideGlass", Vector3.new(1, 13, Z1 - Z0 - 2), x, F0 + 16.5, ZM - 1, GLASS, { Material = M.Glass, Transparency = 0.55 })
 			box(s, "SideTop", Vector3.new(2, 5, Z1 - Z0), x, F0 + 25.5, ZM, NAVY, { CastShadow = true })
 			box(s, "SideTrim", Vector3.new(2.4, 0.8, Z1 - Z0), x, F0 + 10, ZM, GOLD, { Material = M.Metal })
 		end
@@ -754,7 +754,7 @@ function MotorRow.build(parent: Instance, season: string?): Model
 		rod(s, "CanHandle", Vector3.new(cx, cy + 19, cz), Vector3.new(cx + 7.2, cy + 12, cz), 0.6, IRON, {})
 		rod(s, "BrushHandle", Vector3.new(XM - 14, cy, ZM + 12), Vector3.new(XM - 8, cy + 16, ZM + 6), 1.6, WOOD, { Material = M.Wood })
 		box(s, "BrushBand", Vector3.new(4.4, 2, 2), XM - 14.6, cy + 1.6, ZM + 12.6, STEEL, { Material = M.Metal })
-		box(s, "BrushHead", Vector3.new(4.6, 3, 2.4), XM - 15.2, cy + 0.2, ZM + 13, Color3.fromHex("#ffc531"), {})
+		box(s, "BrushHead", Vector3.new(4.6, 3, 2.4), XM - 15.35, cy + 0.2, ZM + 13, Color3.fromHex("#ffc531"), {})
 		-- Inside: the spray booth (client/MotorRow paints a car on its stand), a wall of swatches,
 		-- shelves of cans and the counter.
 		local bx, bz = XM, ZM + 6
@@ -1074,7 +1074,8 @@ function MotorRow.build(parent: Instance, season: string?): Model
 		-- A colour wheel over the swatches inside.
 		for k = 0, 7 do
 			local a = k * math.pi / 8
-			box(d, "Wheel", Vector3.new(7, 1.2, 0.3), X0 + 17, T + 18, 10 - 2.3, RAINBOW[k + 1], { CanCollide = false }, CFrame.Angles(0, 0, a))
+			-- (Each spoke a hair in front of the last: in one plane they flickered where they cross.)
+			box(d, "Wheel", Vector3.new(7, 1.2, 0.3), X0 + 17, T + 18, 10 - 2.3 - k * 0.04, RAINBOW[k + 1], { CanCollide = false }, CFrame.Angles(0, 0, a))
 		end
 		ball(d, "WheelHub", 1.6, X0 + 17, T + 18, 10 - 2.6, WHITE, {})
 		-- A warm light in the booth for the evening.

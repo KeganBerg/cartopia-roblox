@@ -462,7 +462,8 @@ function Harbour.build(out: { Piece }, prop: Prop, winter: boolean)
 	-- ---- The lighthouse pier: a timber deck on piles from the south quay, its head round the light.
 	local deck = G -- (its top, level with the quays)
 	local wood = if winter then "#8f8378" else "#8a6a4a"
-	local pv0, pv1 = B.v0, Hd.v - Hd.d / 2
+	-- (From the quay wall's inner face: over its top the two tops flickered.)
+	local pv0, pv1 = B.v0 + 1.5, Hd.v - Hd.d / 2
 	table.insert(out, { n = "PierDeck", s = "Block", u = P.u, y = deck - 0.4, v = (pv0 + pv1) / 2, w = P.w, h = 0.8, d = pv1 - pv0, c = wood, m = "WoodPlanks", solid = true })
 	table.insert(out, { n = "PierDeck", s = "Block", u = Hd.u, y = deck - 0.4, v = Hd.v, w = Hd.w, h = 0.8, d = Hd.d, c = wood, m = "WoodPlanks", solid = true })
 	for _, sd in { -1, 1 } do

@@ -221,7 +221,7 @@ function Raceway.build(world: Instance): Instance
 	local xL = R.START.x + R.EDGE + 5
 	local H = 26
 	for _, x in { xR, xL } do
-		newPart(g, "Tower", Vector3.new(3.4, H + 6, 3.4), CFrame.new(x, TOP + (H + 6) / 2, z), Color3.fromHex("#4b555f"), Enum.Material.Metal, true)
+		newPart(g, "Tower", Vector3.new(3.8, H + 6, 3.8), CFrame.new(x, TOP + (H + 6) / 2, z), Color3.fromHex("#4b555f"), Enum.Material.Metal, true)
 		newPart(g, "Cap", Vector3.new(4.4, 1, 4.4), CFrame.new(x, TOP + H + 6.5, z), RED)
 	end
 	local span = xL - xR
@@ -247,7 +247,7 @@ function Raceway.build(world: Instance): Instance
 	end
 	-- The lap record on a board up the left tower, facing the grid.
 	local rec = newPart(g, "Record", Vector3.new(14, 6, 0.6), CFrame.new(xL + 9, TOP + 16, z), INK)
-	newPart(g, "RecordArm", Vector3.new(7, 0.6, 0.6), CFrame.new(xL + 4.5, TOP + 16, z), Color3.fromHex("#4b555f"), Enum.Material.Metal)
+	newPart(g, "RecordArm", Vector3.new(7, 0.6, 0.4), CFrame.new(xL + 4.5, TOP + 16, z), Color3.fromHex("#4b555f"), Enum.Material.Metal)
 	local rg = surface(rec, Enum.NormalId.Front, 20)
 	label(rg, "LAP RECORD", UDim2.fromScale(0.04, 0.04), UDim2.fromScale(0.92, 0.36), Color3.fromHex("#ffd23f"))
 	label(rg, "SET IT!", UDim2.fromScale(0.04, 0.44), UDim2.fromScale(0.92, 0.52), WHITE, nil, "Value")
