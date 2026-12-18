@@ -356,6 +356,26 @@ function Bunker.powered(turns: { { number } }): ({ { boolean } }, boolean)
 	return lit, out
 end
 
+-- The way through (row, col, the ends it must join), and the turns that make it: the board as
+-- it looks once fixed (drawn on the junction board in the world after the wiring's done).
+Bunker.WIRE.path = { { 2, 1, 2 + 8 }, { 2, 2, 8 + 1 }, { 1, 2, 4 + 2 }, { 1, 3, 8 + 2 }, { 1, 4, 8 + 4 }, { 2, 4, 1 + 4 }, { 3, 4, 1 + 2 }, { 3, 5, 8 + 2 } }
+do
+	local W = Bunker.WIRE
+	local solved = {}
+	for r = 1, W.rows do
+		solved[r] = table.clone(W.start[r])
+	end
+	for _, p in W.path do
+		for t = 0, 3 do
+			if bit32.band(Bunker.ends(W.tiles[p[1]][p[2]], t), p[3]) == p[3] then
+				solved[p[1]][p[2]] = t
+				break
+			end
+		end
+	end
+	W.solved = solved
+end
+
 -- ---------------------------------------------------------------------------------------------
 -- The quest's spots (shared/SideQuests "bunker"): { x, y, z }.
 
@@ -391,6 +411,7 @@ local RUST = "#7a4b2a"
 local YELLOW = "#f2c230"
 local WOOD = "#6b4f36"
 local OLD_WOOD = "#7d6b56"
+local CEILING_DARK = "#6c6d67" -- inside the shafts between the levels
 
 -- A piece list with helpers: add(...) and beam(p0, p1, ...) (a block from one point to another).
 local function list(): ({ Piece }, (n: string, s: string, u: number, y: number, v: number, w: number, h: number, d: number, c: string, o: { [string]: any }?) -> Piece)
@@ -456,7 +477,7 @@ function Bunker.islandPieces(): { Piece }
 	add("HatchHub", "Cylinder", hu, Y + 0.92, hv, 0.2, 0.5, 0.5, DARK, { m = "Metal", rz = HALF_PI, tag = "hatch" })
 	for k = 0, 2 do
 		local a = k / 3 * math.pi
-		add("Spoke", "Block", hu, Y + 0.85, hv, 1.5, 0.12, 0.14, "#a83224", { m = "Metal", ry = a, tag = "hatch", tier = "fine" })
+		add("Spoke", "Block", hu, Y + 0.85 + 0.12, hv, 1.5, 0.12, 0.14, "#a83224", { m = "Metal", ry = a, tag = "hatch", tier = "fine" })
 	end
 	add("Stencil", "Block", hu, Y + 0.11, hv - 2.6, 3.4, 0.9, 0.02, "#8d8f8a", { rx = HALF_PI, text = "STATION 9", tc = "#e0c341", ts = "none", font = "Oswald", pad = 0.04 })
 	-- The dark shaft under the lid once it's open (a black disc just under it).
@@ -531,8 +552,11 @@ function Bunker.islandPieces(): { Piece }
 	end
 	add("LifeRing", "Cylinder", -15, Y + 4.5, B.v1 - 0.45, 0.3, 2, 2, "#e8542f", { m = "SmoothPlastic", ry = HALF_PI, tier = "fine" })
 	add("LifeHole", "Cylinder", -15, Y + 4.5, B.v1 - 0.4, 0.32, 1.1, 1.1, OLD_WOOD, { m = "WoodPlanks", ry = HALF_PI, tier = "fine" })
-	add("Lamp", "Ball", -11, Y + WALL_H - 0.6, mid, 0.7, 0.7, 0.7, "#ffd27a", { m = "Neon", light = { colour = "#ffcf85", range = 14, brightness = 0.7 } })
-	add("LampCage", "Cylinder", -11, Y + WALL_H - 0.2, mid, 0.3, 0.9, 0.9, DARK, { m = "Metal", rz = HALF_PI })
+	-- (Hung from a tie beam across the walls' tops.)
+	add("TieBeam", "Block", -11, Y + WALL_H + 0.2, mid, 0.4, 0.4, wid, OLD_WOOD, { m = "Wood" })
+	add("LampRod", "Block", -11, Y + WALL_H - 0.15, mid, 0.08, 0.4, 0.08, DARK, { m = "Metal" })
+	add("Lamp", "Ball", -11, Y + WALL_H - 0.75, mid, 0.7, 0.7, 0.7, "#ffd27a", { m = "Neon", light = { colour = "#ffcf85", range = 14, brightness = 0.7 } })
+	add("LampCage", "Cylinder", -11, Y + WALL_H - 0.35, mid, 0.3, 0.9, 0.9, DARK, { m = "Metal", rz = HALF_PI })
 
 	-- Round the island: a MoD sign, two vent stacks (the bunker breathing), rocks, a flagpole.
 	local g = function(u: number, v: number): number
@@ -601,7 +625,7 @@ function Bunker.mastPieces(k: number, ground: ((u: number, v: number) -> number)
 	for _, c in CORNERS do
 		local u0, _, v0 = corner(c[1], c[2], 0)
 		local u1, _, v1 = corner(c[1], c[2], H)
-		beamOf(add, "LegFar", u0, 0, v0, u1, H, v1, 0.5, "#d9d9d4", { m = "Metal", tier = "far" })
+		beamOf(add, "LegFar", u0, 0, v0, u1, H, v1, 0.5, "#d9d9d4", { m = "Metal", tier = "faronly" })
 		for b = 0, BANDS - 1 do
 			local ya, yb = b * H / BANDS, (b + 1) * H / BANDS
 			local ua, _, va = corner(c[1], c[2], ya)
@@ -629,8 +653,9 @@ function Bunker.mastPieces(k: number, ground: ((u: number, v: number) -> number)
 	add("Mast", "Cylinder", tu, H + 4, tv, 8, 0.3, 0.3, "#d9d9d4", { m = "Metal", rz = HALF_PI, tier = "far" })
 	for d = 0, 2 do
 		local y = H + 2 + d * 2.4
-		add("Dipole", "Cylinder", tu, y, tv, 0.12, 5 - d * 1.2, 0.12, "#e2e2dc", { m = "Metal", tier = "fine" })
-		add("Dipole", "Block", tu, y, tv, 0.12, 0.12, 5 - d * 1.2, "#e2e2dc", { m = "Metal", tier = "fine" })
+		-- (A cross of two rods through the mast.)
+		add("Dipole", "Block", tu, y, tv, 5 - d * 1.2, 0.12, 0.12, "#e2e2dc", { m = "Metal", tier = "fine" })
+		add("Dipole", "Block", tu, y + 0.13, tv, 0.12, 0.12, 5 - d * 1.2, "#e2e2dc", { m = "Metal", tier = "fine" })
 	end
 	add("WarnLamp", "Ball", tu, H + 8.3, tv, 0.9, 0.9, 0.9, "#ff2a1a", { m = "Neon", tag = "blink", tier = "far" })
 	add("Dish", "Cylinder", tu + B1 + 0.4, H * 0.7, tv, 0.3, 2.6, 2.6, "#d0d3d6", { m = "Metal", ry = -HALF_PI, rz = HALF_PI + 0.4, tier = "fine" })
@@ -646,7 +671,7 @@ function Bunker.mastPieces(k: number, ground: ((u: number, v: number) -> number)
 	local hut = Bunker.HUT
 	local hy = gy(hut.u, hut.v)
 	local hw, hd, hh = hut.w, hut.d, hut.h
-	add("HutFloor", "Block", hut.u, hy + 0.2, hut.v, hw, 0.8, hd, "#8d8f8a", { m = "Concrete", solid = true, tier = "far" })
+	add("HutFloor", "Block", hut.u, hy + 0.2, hut.v, hw - 0.1, 0.8, hd - 0.1, "#8d8f8a", { m = "Concrete", solid = true, tier = "far" })
 	add("HutBack", "Block", hut.u, hy + hh / 2, hut.v - hd / 2 + 0.3, hw, hh, 0.6, "#a4a196", { m = "Concrete", solid = true, tier = "far" })
 	for _, side in { -1, 1 } do
 		add("HutSide", "Block", hut.u + side * (hw / 2 - 0.3), hy + hh / 2, hut.v, 0.6, hh, hd, "#a4a196", { m = "Concrete", solid = true, tier = "far" })
@@ -706,25 +731,42 @@ local function roomShell(add: any, r: Room)
 	local T = 0.5
 	local cu, cv = (r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2
 	local W, D = r.u1 - r.u0, r.v1 - r.v0
-	-- Floor and ceiling (holes for the shafts: the floor's split round them).
-	local holes = {}
-	for _, s in Bunker.SHAFTS do
-		if s.from == r.f and s.u > r.u0 and s.u < r.u1 and s.v > r.v0 and s.v < r.v1 then
-			table.insert(holes, s)
+	-- Floor and ceiling, each split round a shaft's hole: the floor round a shaft down from this
+	-- level, the ceiling round one coming down into it from the level above.
+	local function slab(name: string, y: number, from: number, colour: string)
+		local hole = nil
+		for _, s in Bunker.SHAFTS do
+			if s.from == from and s.u > r.u0 and s.u < r.u1 and s.v > r.v0 and s.v < r.v1 then
+				hole = s
+			end
 		end
-	end
-	if #holes == 0 then
-		add("Floor", "Block", cu, Y - 0.5, cv, W, 1, D, FLOOR, { m = "Concrete", solid = true })
-	else
-		local s = holes[1]
+		if not hole then
+			add(name, "Block", cu, y, cv, W, 1, D, colour, { m = "Concrete", solid = true })
+			return
+		end
+		local s = hole
 		local h = s.w / 2
 		-- (Four slabs round the hole.)
-		add("Floor", "Block", (r.u0 + s.u - h) / 2, Y - 0.5, cv, s.u - h - r.u0, 1, D, FLOOR, { m = "Concrete", solid = true })
-		add("Floor", "Block", (s.u + h + r.u1) / 2, Y - 0.5, cv, r.u1 - s.u - h, 1, D, FLOOR, { m = "Concrete", solid = true })
-		add("Floor", "Block", s.u, Y - 0.5, (r.v0 + s.v - h) / 2, s.w, 1, s.v - h - r.v0, FLOOR, { m = "Concrete", solid = true })
-		add("Floor", "Block", s.u, Y - 0.5, (s.v + h + r.v1) / 2, s.w, 1, r.v1 - s.v - h, FLOOR, { m = "Concrete", solid = true })
+		add(name, "Block", (r.u0 + s.u - h) / 2, y, cv, s.u - h - r.u0, 1, D, colour, { m = "Concrete", solid = true })
+		add(name, "Block", (s.u + h + r.u1) / 2, y, cv, r.u1 - s.u - h, 1, D, colour, { m = "Concrete", solid = true })
+		add(name, "Block", s.u, y, (r.v0 + s.v - h) / 2, s.w, 1, s.v - h - r.v0, colour, { m = "Concrete", solid = true })
+		add(name, "Block", s.u, y, (s.v + h + r.v1) / 2, s.w, 1, r.v1 - s.v - h, colour, { m = "Concrete", solid = true })
 	end
-	add("Ceiling", "Block", cu, Y + H + 0.5, cv, W, 1, D, CEIL, { m = "Concrete", solid = true })
+	slab("Floor", Y - 0.5, r.f, FLOOR)
+	slab("Ceiling", Y + H + 0.5, r.f - 1, CEIL)
+	-- The shaft's walls, from this room's ceiling up to the floor above: a closed concrete tube
+	-- round the ladder (nobody steps off it into the gap between the levels).
+	for _, s in Bunker.SHAFTS do
+		if s.from == r.f - 1 and s.u > r.u0 and s.u < r.u1 and s.v > r.v0 and s.v < r.v1 then
+			local y0, y1 = Y + H + 1, Bunker.floorY(s.from) - 1
+			local h, t = s.w / 2, 0.4
+			local ym, hh = (y0 + y1) / 2, y1 - y0
+			add("ShaftWall", "Block", s.u - h - t / 2, ym, s.v, t, hh, s.w + t * 2, CEILING_DARK, { m = "Concrete", solid = true })
+			add("ShaftWall", "Block", s.u + h + t / 2, ym, s.v, t, hh, s.w + t * 2, CEILING_DARK, { m = "Concrete", solid = true })
+			add("ShaftWall", "Block", s.u, ym, s.v - h - t / 2, s.w, hh, t, CEILING_DARK, { m = "Concrete", solid = true })
+			add("ShaftWall", "Block", s.u, ym, s.v + h + t / 2, s.w, hh, t, CEILING_DARK, { m = "Concrete", solid = true })
+		end
+	end
 	-- Walls: along each side, split round doorways.
 	local function side(axis: string, at: number, a0: number, a1: number, inward: number)
 		local gaps = {}
@@ -748,24 +790,32 @@ local function roomShell(add: any, r: Room)
 			table.insert(segs, { p, a1 })
 		end
 		local wc = at + inward * T / 2 -- the wall's middle line
-		local function block(n: string, a: number, b: number, y0: number, y1: number, c: string, m: string, o: { [string]: any }?)
+		local function block(n: string, a: number, b: number, y0: number, y1: number, c: string, m: string, o: { [string]: any }?, proud: number?)
 			local mid, len = (a + b) / 2, b - a
 			local opts: { [string]: any } = { m = m, solid = true }
 			for k, x in (o or {}) :: { [string]: any } do
 				opts[k] = x
 			end
+			-- (proud: how far it stands out of the wall's room side, as a skirting board.)
+			-- (Its back kept a hair in front of the wall's, so the two never share a face.)
+			local t = if proud then T + proud - 0.04 else T
+			local at2 = if proud then at + inward * (0.04 + t / 2) else wc
 			if axis == "u" then
-				add(n, "Block", wc, Y + (y0 + y1) / 2, mid, T, y1 - y0, len, c, opts)
+				add(n, "Block", at2, Y + (y0 + y1) / 2, mid, t, y1 - y0, len, c, opts)
 			else
-				add(n, "Block", mid, Y + (y0 + y1) / 2, wc, len, y1 - y0, T, c, opts)
+				add(n, "Block", mid, Y + (y0 + y1) / 2, at2, len, y1 - y0, t, c, opts)
 			end
 		end
 		for _, s in segs do
+			-- (A sliver no longer than the wall is thick is the corner of the wall it meets.)
+			if s[2] - s[1] <= T + 0.01 then
+				continue
+			end
 			block("Dado", s[1], s[2], 0, 4, DADO, "SmoothPlastic")
 			block("Stripe", s[1], s[2], 4, 4.3, STRIPE, "SmoothPlastic", { solid = false })
 			block("WallUp", s[1], s[2], 4.3, H, UPPER, "SmoothPlastic")
 			-- (A skirting line at the foot, darker.)
-			block("Skirt", s[1], s[2], 0, 0.4, "#3c4838", "SmoothPlastic", { solid = false, tier = "fine" })
+			block("Skirt", s[1] + 0.03, s[2] - 0.03, 0, 0.4, "#3c4838", "SmoothPlastic", { solid = false, tier = "fine" }, 0.12)
 		end
 		for _, g in gaps do
 			-- Over the doorway, and its steel frame (on this side).
@@ -843,6 +893,17 @@ local function ladder(add: any, u: number, v: number, y0: number, y1: number, ac
 		add("LadderRail", "Block", if across == "u" then u + side else u, y0 + len / 2, if across == "v" then v + side else v, 0.18, len, 0.18, "#8b949b", { m = "Metal" })
 	end
 	for y = y0 + 0.8, y1 - 0.2, 1 do
+		-- (None inside a floor or ceiling slab it passes.)
+		local inSlab = false
+		for f = 1, 3 do
+			local fy = Bunker.floorY(f)
+			if (y > fy - 1.1 and y < fy + 0.1) or (y > fy + Bunker.ROOM_H - 0.1 and y < fy + Bunker.ROOM_H + 1.1) then
+				inSlab = true
+			end
+		end
+		if inSlab then
+			continue
+		end
 		add("Rung", "Block", u, y, v, if across == "u" then 1.5 else 0.12, 0.12, if across == "v" then 1.5 else 0.12, "#a7b0b6", { m = "Metal", tier = "fine" })
 	end
 	add("Truss", "Truss", u, y0 + len / 2, v, 2, len, 2, "#8b949b", { solid = true, t = 1 })
@@ -901,14 +962,23 @@ local function console(add: any, u: number, Y: number, v: number, face: string, 
 	local along = if fu ~= 0 then "v" else "u"
 	local bw, bd = if along == "u" then w else 2.2, if along == "v" then w else 2.2
 	add("Console", "Block", u, Y + 1.5, v, bw, 3, bd, "#5f6b5c", { m = "Metal", solid = true })
-	add("ConsoleTop", "Block", u + fu * 0.2, Y + 3.25, v + fv * 0.2, if along == "u" then w else 1.8, 0.5, if along == "v" then w else 1.8, "#4c5649", { m = "Metal", ry = ry, rx = 0.45 })
+	-- (The sloped top in its own frame: across it local x, tipped back so its front edge, toward
+	-- the operator, is the low one; its lights sit on it, turned with it.)
+	local TILT = -0.45
+	local tu, tY, tv = u + fu * 0.2, Y + 3.25, v + fv * 0.2
+	local function onTop(x: number, y: number, z: number): (number, number, number)
+		local c, s = math.cos(TILT), math.sin(TILT)
+		local y1, z1 = y * c - z * s, y * s + z * c
+		local cr, sr = math.cos(ry), math.sin(ry)
+		return tu + x * cr + z1 * sr, tY + y1, tv - x * sr + z1 * cr
+	end
+	add("ConsoleTop", "Block", tu, tY, tv, w + 0.1, 0.5, 1.8, "#4c5649", { m = "Metal", ry = ry, rx = TILT })
 	local n = math.floor(w / 0.8)
 	for k = 1, n do
 		local t = (k - 0.5) / n - 0.5
-		local lu = if along == "u" then u + t * w else u + fu * 0.55
-		local lv = if along == "v" then v + t * w else v + fv * 0.55
+		local lu, ly, lv = onTop(t * w, 0.25 + 0.07, 0.35)
 		local col = ({ "#ff5a3c", "#ffd24a", "#7dff8a", "#6fd3ff", "#ffffff" })[(seed + k) % 5 + 1]
-		add("Light", "Block", lu, Y + 3.42, lv, 0.22, 0.22, 0.22, col, { m = "Neon", tier = "fine", tag = "blinky" })
+		add("Light", "Block", lu, ly, lv, 0.22, 0.22, 0.22, col, { m = "Neon", ry = ry, rx = TILT, tier = "fine", tag = "blinky" })
 	end
 	add("Screen", "Block", u - fu * 0.6, Y + 4.4, v - fv * 0.6, if along == "u" then math.min(w - 0.6, 2.6) else 0.2, 1.6, if along == "v" then math.min(w - 0.6, 2.6) else 0.2, "#0d2a1a", { m = "Glass" })
 	add("ScreenGlow", "Block", u - fu * 0.48, Y + 4.4, v - fv * 0.48, if along == "u" then math.min(w - 1, 2.2) else 0.04, 1.2, if along == "v" then math.min(w - 1, 2.2) else 0.04, "#3ddc84", { m = "Neon", t = 0.35, tier = "fine" })
@@ -918,8 +988,11 @@ end
 local function wallClock(add: any, u: number, y: number, v: number, face: string)
 	add("Clock", "Cylinder", u, y, v, 0.2, 1.8, 1.8, "#f2efe6", { m = "SmoothPlastic", ry = FACE[face] + HALF_PI })
 	add("ClockRim", "Cylinder", u, y, v, 0.15, 2, 2, DARK, { m = "Metal", ry = FACE[face] + HALF_PI })
-	add("Hand", "Block", u, y + 0.3, v, 0.08, 0.6, 0.08, DARK, { ry = FACE[face], tier = "fine" })
-	add("Hand", "Block", u, y, v, 0.08, 0.08, 0.08, DARK, { ry = FACE[face], tier = "fine" })
+	-- (The hands on the face, in front of it.)
+	local du = if face == "u+" then 0.14 elseif face == "u-" then -0.14 else 0
+	local dv = if face == "v+" then 0.14 elseif face == "v-" then -0.14 else 0
+	add("Hand", "Block", u + du, y + 0.3, v + dv, 0.08, 0.6, 0.08, DARK, { ry = FACE[face], tier = "fine" })
+	add("Hand", "Block", u + du, y - 0.15, v + dv, 0.08, 0.36, 0.08, DARK, { ry = FACE[face], rz = 1.1, tier = "fine" })
 end
 
 -- The furnishings, room by room.
@@ -929,11 +1002,11 @@ local function furnish(add: any)
 	-- ---- Level 1 ----
 	-- The ladder room: the ladder up into its shaft (a dark square in the ceiling), a sign.
 	ladder(add, Bunker.DOWN.u, -4.8, Y1, Y1 + H + 4, "u")
-	add("ShaftDark", "Block", 0, Y1 + H + 0.02, -4.4, 3, 0.04, 3, "#050607", { tier = "near" })
+	add("ShaftDark", "Block", 0, Y1 + H - 0.03, -4.4, 3, 0.04, 3, "#050607", { tier = "near" })
 	sign(add, 0, Y1 + 6.6, 5.45, 7, 1.4, "v-", "CIVIL DEFENCE STATION 9", "#e8e2c6", "#9b2f22")
 	sign(add, -5.45, Y1 + 5.4, 0, 3.6, 1.6, "u+", "LEVEL 1", "#e8e2c6", "#1b1b1b")
 	add("Extinguisher", "Cylinder", 5.3, Y1 + 1.4, 3, 2.2, 0.8, 0.8, "#c0392b", { m = "Metal", rz = HALF_PI })
-	add("Hooks", "Block", -5.6, Y1 + 5.8, -2.5, 0.2, 0.3, 3, STEEL, { m = "Metal" })
+	add("Hooks", "Block", -5.38, Y1 + 5.8, -2.5, 0.2, 0.3, 3, STEEL, { m = "Metal" })
 	for k = 0, 2 do
 		add("Coat", "Block", -5.3, Y1 + 4.4, -3.6 + k * 1.1, 0.5, 2.6, 0.9, ({ "#4f5a3f", "#5a5040", "#3f4a5a" })[k + 1], { m = "Fabric", tier = "fine" })
 	end
@@ -1073,7 +1146,7 @@ local function furnish(add: any)
 	add("Stove", "Block", 4, Y2 + 3.65, 82.6, 2.4, 0.1, 1.6, "#2a2d30", { m = "Metal" })
 	add("Fridge", "Block", 12, Y2 + 3.4, 81.6, 2.6, 6.8, 2.6, "#e8e5da", { m = "SmoothPlastic", solid = true })
 	add("FridgeHandle", "Block", 10.66, Y2 + 4.2, 80.6, 0.15, 1.6, 0.15, "#8a8f93", { m = "Metal", tier = "fine" })
-	add("Poster", "Block", -7.45, Y2 + 5.6, 75, 2.4, 3.2, 0.05, "#e9d9a8", { ry = FACE["u-"], text = "LOOSE\nTALK\nCOSTS\nLIVES", tc = "#1b3a5a", ts = "none", font = "Oswald", pad = 0.2 })
+	add("Poster", "Block", -7.45, Y2 + 5.6, 75, 2.4, 3.2, 0.05, "#e9d9a8", { ry = FACE["u+"], text = "LOOSE\nTALK\nCOSTS\nLIVES", tc = "#1b3a5a", ts = "none", font = "Oswald", pad = 0.2 })
 	-- The map room: the big table with the region on it, the wall map, pins.
 	add("MapTable", "Block", -19, Y2 + 2.6, 49, 10, 0.4, 7, "#4b3a2a", { m = "Wood", solid = true })
 	add("MapTop", "Block", -19, Y2 + 2.82, 49, 9.4, 0.04, 6.4, "#cfd8b8", { m = "SmoothPlastic" })
@@ -1106,11 +1179,36 @@ local function furnish(add: any)
 	local wa = Bunker.WIRE_AT
 	add("Board", "Block", wa.u - 0.6, Y2 + 4.2, wa.v, 0.6, 5, 7, "#3c4838", { m = "Metal", solid = true })
 	add("BoardFace", "Block", wa.u - 0.28, Y2 + 4.2, wa.v, 0.05, 4.4, 6.4, "#1d2620", { m = "SmoothPlastic", tag = "board" })
-	for r = 1, 4 do
-		for c = 1, 5 do
-			add("Tile", "Block", wa.u - 0.24, Y2 + 6 - (r - 1) * 1.1, wa.v - 2.4 + (c - 1) * 1.2, 0.04, 0.9, 0.9, "#4a5a50", { m = "SmoothPlastic", tag = "tile", tier = "fine" })
+	-- The tiles, as on the card (column 1 on the left as you face the board, which is +v here), each
+	-- with its cables drawn twice: as the board starts (tag cable0) and as it is once fixed (cable1,
+	-- shown glowing after the wiring's done).
+	local W = Bunker.WIRE
+	local inPath = {}
+	for _, p in W.path do
+		inPath[p[1] * 10 + p[2]] = true
+	end
+	for r = 1, W.rows do
+		for c = 1, W.cols do
+			local ty, tv = Y2 + 6 - (r - 1) * 1.1, wa.v + 2.4 - (c - 1) * 1.2
+			add("Tile", "Block", wa.u - 0.24, ty, tv, 0.04, 0.9, 0.9, "#4a5a50", { m = "SmoothPlastic", tag = "tile", tier = "fine" })
+			for set, turns in { W.start, W.solved } do
+				local e = Bunker.ends(W.tiles[r][c], turns[r][c])
+				local tag = `cable{set - 1}`
+				local col = if set == 2 and inPath[r * 10 + c] then "#5dff9a" else "#a9b0a6"
+				local o = { m = if set == 2 and inPath[r * 10 + c] then "Neon" else "SmoothPlastic", tag = tag, tier = "fine", t = if set == 2 then 1 else nil }
+				add("CableHub", "Block", wa.u - 0.19, ty, tv, 0.06, 0.2, 0.2, col, o)
+				-- (N up, E to the viewer's right = -v, S down, W = +v.)
+				for _, arm in { { 1, 0.24, 0 }, { 2, 0, -0.24 }, { 4, -0.24, 0 }, { 8, 0, 0.24 } } do
+					if bit32.band(e, arm[1]) ~= 0 then
+						add("Cable", "Block", wa.u - 0.2, ty + arm[2], tv + arm[3], 0.04, if arm[2] ~= 0 then 0.42 else 0.12, if arm[3] ~= 0 then 0.42 else 0.12, col, o)
+					end
+				end
+			end
 		end
 	end
+	-- Where the power comes in and the lamp it must light.
+	add("FeedIn", "Block", wa.u - 0.235, Y2 + 6 - (W.inRow - 1) * 1.1, wa.v + 3.05, 0.04, 0.12, 0.4, "#ffd24a", { m = "Neon", tier = "fine" })
+	add("OutLamp", "Ball", wa.u - 0.1, Y2 + 6 - (W.outRow - 1) * 1.1, wa.v - 3.1, 0.4, 0.4, 0.4, "#3a4a3a", { m = "SmoothPlastic", tag = "outlamp", tier = "fine" })
 	sign(add, wa.u - 0.24, Y2 + 7.5, wa.v, 4.4, 0.7, "u+", "LEVEL 3 POWER", YELLOW, "#1b1b1b")
 	for k = 0, 3 do
 		add("Breaker", "Block", -45.4, Y2 + 4, 52.5 + k * 1.9, 0.8, 3.4, 1.6, "#6b7a63", { m = "Metal" })
@@ -1152,7 +1250,7 @@ local function furnish(add: any)
 		add("KeyPlate", "Cylinder", kk.u, Y3 + 3.34, kk.v - 0.9, 0.08, 1.2, 1.2, "#2a2d30", { m = "Metal", rz = HALF_PI })
 		add("Key", "Block", kk.u, Y3 + 3.6, kk.v - 0.9, 0.2, 0.6, 0.5, "#c9a227", { m = "Metal", tag = `key:{k}` })
 		add("KeyLed", "Ball", kk.u + 1.1, Y3 + 3.45, kk.v - 0.6, 0.35, 0.35, 0.35, "#5a1010", { m = "SmoothPlastic", tag = `keyled:{k}` })
-		sign(add, kk.u, Y3 + 3.32, kk.v - 2.21, 3, 0.5, "v-", if k == 1 then "KEY ONE" else "KEY TWO", YELLOW, "#1b1b1b", { tier = "fine" })
+		sign(add, kk.u, Y3 + 3.32, kk.v - 2.21, 3, 0.5, "v+", if k == 1 then "KEY ONE" else "KEY TWO", YELLOW, "#1b1b1b", { tier = "fine" })
 	end
 	sign(add, 15, Y3 + 7.4, 48.55, 9, 1.4, "v+", "TURN BOTH KEYS TOGETHER", "#9b2f22", "#f2e9c8")
 	add("RedPhone", "Block", 14.2, Y3 + 3.4, 73.4, 1, 0.5, 0.8, "#b3261e", { m = "SmoothPlastic", tier = "fine" })
@@ -1178,7 +1276,8 @@ function Bunker.stairStep(k: number): (number, number, number)
 	local S, st = Bunker.SILO, Bunker.STAIR
 	local a = st.a0 + (k - 0.5) / st.n * st.turn * math.pi * 2
 	local r = (st.r0 + st.r1) / 2
-	local top = Bunker.Y3 - (k / st.n) * (Bunker.Y3 - S.floor)
+	-- (The last step a rise above the floor: no step lies level with it.)
+	local top = Bunker.Y3 - (k / (st.n + 1)) * (Bunker.Y3 - S.floor)
 	return S.u + math.cos(a) * r, S.v + math.sin(a) * r, top
 end
 local function silo(add: any)
@@ -1196,7 +1295,8 @@ local function silo(add: any)
 		if da < 0.2 then
 			-- (Over and under the passage's opening.)
 			add("SiloWall", "Block", u, (Y3 + Bunker.DOOR_H + S.top) / 2, v, 1.2, S.top - Y3 - Bunker.DOOR_H, w, CONCRETE, { m = "Concrete", ry = -a, solid = true })
-			add("SiloWall", "Block", u, (S.floor + Y3) / 2, v, 1.2, Y3 - S.floor, w, CONCRETE, { m = "Concrete", ry = -a, solid = true })
+			-- (Its top under the passage's floor slab, not level with the floor.)
+			add("SiloWall", "Block", u, (S.floor + Y3 - 1) / 2, v, 1.2, Y3 - 1 - S.floor, w, CONCRETE, { m = "Concrete", ry = -a, solid = true })
 		else
 			add("SiloWall", "Block", u, S.floor + H / 2, v, 1.2, H, w, if k % 2 == 0 then CONCRETE else "#83857f", { m = "Concrete", ry = -a, solid = true })
 		end
@@ -1231,6 +1331,16 @@ local function silo(add: any)
 	for _, side in { -1, 1 } do
 		add("LaunchRail", "Block", S.u + side * 6.2, S.floor + 14, S.v + 9.6, 0.6, 28, 0.6, "#8b949b", { m = "Metal" })
 	end
+	-- The silo's name stencilled high on the wall across from the landing, over the ribs.
+	add("SiloSign", "Block", S.u + S.r - 0.32, S.floor + 19, S.v, 9, 2.6, 0.06, "#e8e2c6", { ry = FACE["u-"], text = "SILO 9", tc = "#9b2f22", ts = "none", font = "Oswald", pad = 0.3 })
+	add("SiloSignStripe", "Block", S.u + S.r - 0.32, S.floor + 17.2, S.v, 9, 0.5, 0.06, YELLOW, { ry = FACE["u-"], tier = "fine" })
+	-- The umbilical arm that fed the missile: out from the wall, its hose hanging to the pad.
+	local au, av = S.u, S.v + S.r - 4.5 -- (out past the stair, its hose over the pad's edge)
+	add("ArmBeam", "Block", au, S.floor + 18, av, 1.2, 1.2, 9.2, "#8b949b", { m = "Metal", solid = true })
+	add("ArmStripe", "Block", au, S.floor + 18, av - 4.2, 1.26, 1.26, 0.6, YELLOW, { m = "SmoothPlastic", tier = "fine" })
+	add("ArmBrace", "Wedge", au, S.floor + 16.6, S.v + S.r - 1.1, 0.8, 1.6, 2.2, "#7c858c", { m = "Metal", ry = math.pi })
+	add("Hose", "Cylinder", au, S.floor + 13, av - 4.1, 9.4, 0.5, 0.5, "#1b1b1b", { m = "Rubber", rz = HALF_PI })
+	add("HoseEnd", "Cylinder", au, S.floor + 8.1, av - 4.1, 0.6, 0.8, 0.8, "#c0392b", { m = "Metal", rz = HALF_PI, tier = "fine" })
 	-- Floodlights low on the wall, pointing at the pad (on once the silo's open), and a red
 	-- beacon turning up by the landing.
 	for k = 0, 3 do
@@ -1248,7 +1358,7 @@ local function silo(add: any)
 		local r = (st.r0 + S.r) / 2
 		local u, v = S.u + math.cos(a) * r, S.v + math.sin(a) * r
 		local w = (la1 - la0) / 6 * r + 0.3
-		add("Landing", "Block", u, Y3 - 0.25, v, S.r - st.r0 + 0.6, 0.5, w, "#5d6670", { m = "DiamondPlate", ry = -a, solid = true })
+		add("Landing", "Block", u, Y3 - 0.23, v, S.r - st.r0 + 0.6, 0.5, w, "#5d6670", { m = "DiamondPlate", ry = -a, solid = true })
 		local iu, iv = S.u + math.cos(a) * (st.r0 + 0.1), S.v + math.sin(a) * (st.r0 + 0.1)
 		add("Rail", "Block", iu, Y3 + 3.1, iv, 0.15, 0.15, w, YELLOW, { m = "Metal", ry = -a, solid = true })
 		add("RailPost", "Block", iu, Y3 + 1.55, iv, 0.15, 3.1, 0.15, YELLOW, { m = "Metal" })

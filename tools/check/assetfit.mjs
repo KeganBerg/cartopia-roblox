@@ -21,7 +21,7 @@ import { join } from 'node:path'
 import { place, Ry, I } from './cityfit.mjs'
 
 const ROOT = join(import.meta.dirname, '../..')
-const AREAS = ['world', 'town', 'icecave', 'deepfreeze', 'funland', 'cove', 'skyframe', 'rooftop', 'sewer', 'catacombs', 'city', 'rooms']
+const AREAS = ['world', 'town', 'icecave', 'deepfreeze', 'funland', 'cove', 'skyframe', 'rooftop', 'sewer', 'catacombs', 'city', 'rooms', 'bunker', 'museum', 'phantom']
 // Meridian, Highvale and the furnished rooms come from tools/check/citydump.luau's pieces (placed
 // as client/Farmland places them); tools/check/cityfit.mjs already holds them to "nothing
 // floating", so only flickering faces are counted for them here (cityfit's overlap rule covers the rest).
@@ -102,6 +102,13 @@ function inside(B, pt, shrink = 0) {
   const r = [pt[0] - B.c[0], pt[1] - B.c[1], pt[2] - B.c[2]]
   for (let j = 0; j < 3; j++) if (Math.abs(dot(r, B.ax[j])) > B.ext[j] - shrink) return false
   return true
+}
+// Inside a cylinder (its axis the part's x): within its length and its round, not its box's corners.
+function insideRound(B, pt, shrink = 0) {
+  const r = [pt[0] - B.c[0], pt[1] - B.c[1], pt[2] - B.c[2]]
+  if (Math.abs(dot(r, B.ax[0])) > B.ext[0] - shrink) return false
+  const a = dot(r, B.ax[1]), b = dot(r, B.ax[2])
+  return Math.sqrt(a * a + b * b) <= B.ext[1] - shrink
 }
 const corners = (B) => {
   const out = []
@@ -199,7 +206,8 @@ function hidden(parts, boxes, G) {
       const q = parts[C.i]
       if (q.transparency > 0.05 || meshy(q) || q.shape === 'Ball' || q.shape === 'Wedge' || q.shape === 'CornerWedge' || q.shape === 'mesh' || q.shape === 'ellipsoid') continue
       if (C.ext[0] * C.ext[1] * C.ext[2] <= B.ext[0] * B.ext[1] * B.ext[2]) continue
-      if (cs.every((pt) => inside(C, pt, -0.01))) { found.push({ what: label(p) + ' in ' + label(q), at: B.c.map((v) => +v.toFixed(1)) }); break }
+      const within = q.shape === 'Cylinder' ? insideRound : inside
+      if (cs.every((pt) => within(C, pt, -0.01))) { found.push({ what: label(p) + ' in ' + label(q), at: B.c.map((v) => +v.toFixed(1)) }); break }
     }
   }
   return found

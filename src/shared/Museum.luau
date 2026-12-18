@@ -346,7 +346,7 @@ local function column(out: { Piece }, a: number, l: number, y0: number, h: numbe
 	if t ~= "far" then
 		for k = 0, 7 do
 			local ang = k / 8 * math.pi * 2
-			add(out, "Flute", "Block", a + math.cos(ang) * r * 0.97, y0 + h / 2, l + math.sin(ang) * r * 0.97, 0.25, h - 5, 0.25, STONE_D, { m = "Limestone", tier = "fine" })
+			add(out, "Flute", "Block", a + math.cos(ang) * (r + 0.02), y0 + h / 2, l + math.sin(ang) * (r + 0.02), 0.25, h - 5, 0.25, STONE_D, { m = "Limestone", tier = "fine" })
 		end
 	end
 	add(out, "Capital", "Cylinder", a, y0 + h - 1.7, l, 1.2, r * 2.5, r * 2.5, STONE, { m = "Limestone", rz = HALF_PI, tier = t })
@@ -504,7 +504,7 @@ local function outside(out: { Piece })
 	for _, at in { { -110, 110 }, { 110, 110 }, { -110, -150 }, { 110, -150 }, { -135, 20 }, { 135, 20 } } do
 		add(out, "Planter", "Block", at[1], Museum.PLAZA + 1.2, at[2], 8, 2.4, 8, STONE_D, { m = "Limestone", solid = true })
 		add(out, "PlanterSoil", "Block", at[1], Museum.PLAZA + 2.3, at[2], 7, 0.3, 7, "#4e3b2a", { m = "Ground" })
-		add(out, "Topiary", "Ball", at[1], Museum.PLAZA + 5.5, at[2], 5, 6, 5, "#3e6b35", { s = "Egg", m = "Grass" })
+		add(out, "Topiary", "Ball", at[1], Museum.PLAZA + 4.85, at[2], 5, 6, 5, "#3e6b35", { s = "Egg", m = "Grass" })
 	end
 	for _, e in { -1, 1 } do
 		for k = 0, 1 do
@@ -518,7 +518,7 @@ local function outside(out: { Piece })
 	end
 	-- A fountain in the plaza's middle, in front of the steps.
 	add(out, "FountainBasin", "Cylinder", 0, Museum.PLAZA + 0.9, 132, 1.8, 26, 26, STONE_D, { m = "Limestone", rz = HALF_PI, solid = true })
-	add(out, "FountainWater", "Cylinder", 0, Museum.PLAZA + 1.7, 132, 0.2, 23.5, 23.5, "#5fa8c9", { m = "Glass", t = 0.25, rz = HALF_PI })
+	add(out, "FountainWater", "Cylinder", 0, Museum.PLAZA + 1.86, 132, 0.2, 23.5, 23.5, "#5fa8c9", { m = "Glass", t = 0.25, rz = HALF_PI })
 	add(out, "FountainColumn", "Cylinder", 0, Museum.PLAZA + 4, 132, 6, 2.4, 2.4, STONE, { m = "Limestone", rz = HALF_PI, solid = true })
 	add(out, "FountainBowl", "Cylinder", 0, Museum.PLAZA + 7.2, 132, 0.8, 8, 8, STONE, { m = "Limestone", rz = HALF_PI })
 	add(out, "FountainJet", "Block", 0, Museum.PLAZA + 7.8, 132, 0.6, 0.6, 0.6, "#bfe7f7", { t = 0.6, spray = { rate = 26, speed = 16, life = 1.2, size = 0.5, spread = 12 } })
@@ -580,7 +580,7 @@ local function shell(out: { Piece })
 	add(out, "Drum", "Cylinder", 0, P + H + 5, -4, 8, 44, 44, STONE, { m = "Limestone", rz = HALF_PI, tier = "far" })
 	for k = 0, 11 do
 		local ang = k / 12 * math.pi * 2
-		add(out, "DrumWindow", "Block", math.cos(ang) * 22, P + H + 5, -4 + math.sin(ang) * 22, 0.3, 4.4, 3.2, "#2e3f56", { m = "Glass", ry = -ang, t = 0.1 })
+		add(out, "DrumWindow", "Block", math.cos(ang) * 22.12, P + H + 5, -4 + math.sin(ang) * 22.12, 0.3, 4.4, 3.2, "#2e3f56", { m = "Glass", ry = -ang, t = 0.1 })
 	end
 	add(out, "Dome", "Ball", 0, P + H + 9, -4, 42, 30, 42, "#7fa79a", { s = "Egg", m = "Metal", tier = "far", shadow = true })
 	add(out, "DomeRib", "Ball", 0, P + H + 9.05, -4, 42.4, 30.2, 3, "#6b9083", { s = "Egg", m = "Metal" })
@@ -620,7 +620,8 @@ local function halls(out: { Piece })
 	add(out, "Ceiling", "Block", 0, P + H - 0.5, 23, 48, 1, 14, "#efe9dc", { m = "Plaster", solid = true })
 	add(out, "Ceiling", "Block", 0, P + H - 0.5, -35, 48, 1, 14, "#efe9dc", { m = "Plaster", solid = true })
 	add(out, "Oculus", "Cylinder", 0, P + H - 0.2, -4, 0.6, 48, 48, GOLD, { m = "Metal", rz = HALF_PI })
-	add(out, "Skylight", "Cylinder", 0, P + H + 1.6, -4, 0.3, 40, 40, "#cfe7f2", { m = "Glass", t = 0.45, rz = HALF_PI })
+	-- (Just under the gold oculus, so the hall below sees a glass disc ringed in gold.)
+	add(out, "Skylight", "Cylinder", 0, P + H - 0.56, -4, 0.3, 40, 40, "#cfe7f2", { m = "Glass", t = 0.45, rz = HALF_PI })
 	-- The entrance hall: the ticket desk, ropes, a floor plan board, the ceiling lamps.
 	add(out, "Desk", "Block", 30, P + 2, 44, 18, 4, 4, WOOD, { m = "Wood", solid = true })
 	add(out, "DeskTop", "Block", 30, P + 4.1, 44, 18.6, 0.3, 4.6, "#3b2e25", { m = "Wood" })
@@ -668,7 +669,7 @@ local function halls(out: { Piece })
 		add(out, "Pedestal", "Cylinder", a, P + 3.4, l, 5.2, 2.4, 2.4, MARBLE, { m = "Marble", rz = HALF_PI, solid = true })
 		for j = 0, 5 do
 			local ang = j / 6 * math.pi * 2
-			add(out, "Flute", "Block", a + math.cos(ang) * 1.18, P + 3.4, l + math.sin(ang) * 1.18, 0.18, 4.6, 0.18, MARBLE_V, { m = "Marble", tier = "fine" })
+			add(out, "Flute", "Block", a + math.cos(ang) * 1.22, P + 3.4, l + math.sin(ang) * 1.22, 0.18, 4.6, 0.18, MARBLE_V, { m = "Marble", tier = "fine" })
 		end
 		add(out, "PedestalCap", "Block", a, P + 6.2, l, 3, 0.4, 3, MARBLE_V, { m = "Marble" })
 		local tone = if k % 2 == 0 then "#f2efe8" else "#e9e4da"
@@ -772,7 +773,7 @@ local function wing(out: { Piece })
 			if cr then
 				-- (Warped: a lifted plank end and a split.)
 				add(out, "Warp", "Block", ba + 2, P + 0.12, bl - 2.4, 3.6, 0.25, 1, "#4a2e1a", { m = "WoodPlanks", rz = 0.08 })
-				add(out, "Split", "Block", ba - 1.5, P + 0.06, bl + 1, 0.2, 0.05, 5, "#2a1a10", { tier = "fine" })
+				add(out, "Split", "Block", ba - 1.5, P + 0.12, bl + 1, 0.2, 0.05, 5, "#2a1a10", { tier = "fine" })
 			end
 		end
 	end
@@ -805,7 +806,7 @@ local function wing(out: { Piece })
 	for k, s in Museum.STONES do
 		add(out, "Stone", "Cylinder", s.a, (Museum.DROP + P) / 2, s.l, P - Museum.DROP, s.r * 2, s.r * 2, "#3a3f4a", { m = "Slate", rz = HALF_PI, solid = true })
 		add(out, "StoneTop", "Cylinder", s.a, P + 0.05, s.l, 0.1, s.r * 2 - 0.6, s.r * 2 - 0.6, "#c9b27a", { m = "Marble", rz = HALF_PI })
-		add(out, "StoneGlow", "Cylinder", s.a, P + 0.07, s.l, 0.06, s.r * 2 + 0.2, s.r * 2 + 0.2, "#7fb2ff", { m = "Neon", rz = HALF_PI, t = 0.5, tier = "fine" })
+		add(out, "StoneGlow", "Cylinder", s.a, P + 0.05, s.l, 0.06, s.r * 2 + 0.2, s.r * 2 + 0.2, "#7fb2ff", { m = "Neon", rz = HALF_PI, t = 0.5, tier = "fine" })
 	end
 	for k, arm in Museum.ARMS do
 		local s = Museum.STONES[arm.stone]
