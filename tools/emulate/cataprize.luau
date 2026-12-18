@@ -79,7 +79,8 @@ Instance.new("PlayerGui").Parent = player
 game:GetService("Players").LocalPlayer = player
 player.Parent = game:GetService("Players")
 local SIZES = { laptop = { 1280, 720 }, sideways = { 844, 390 }, upright = { 390, 844 } }
-for _, id in { "cata1", "cata2", "cata3", "cata4" } do
+-- (ITEM=1: the chain's item cards instead, "rusty" and "bone".)
+for _, id in if process.env.ITEM then { "rusty", "bone" } else { "cata1", "cata2", "cata3", "cata4" } do
 	for name, wh in SIZES do
 		if process.env.SIZE and process.env.SIZE ~= name then
 			continue
@@ -99,7 +100,11 @@ for _, id in { "cata1", "cata2", "cata3", "cata4" } do
 			root.AbsoluteSize = Vector2.new(W, H)
 		end)
 		store.useGame.setState({ level = 12 })
-		CataPrize.show({ gui = root, open = function() end, toast = function() end }, id, 12, function() end)
+		if process.env.ITEM then
+			CataPrize.item({ gui = root, open = function() end, toast = function() end }, id, function() end)
+		else
+			CataPrize.show({ gui = root, open = function() end, toast = function() end }, id, 12, function() end)
+		end
 		Emu.resumeWaits()
 		local nodes = Gui.dump(gui, W, H)
 		fs.writeFile(`build/cataprize-{id}-{name}-gui.json`, serde.encode("json", { nodes = nodes, bubbles = {} }))

@@ -88,6 +88,51 @@ for j = 0, n do
 	end
 end
 
+-- Kept under the real ground where the land is steep: the copy's facets run straight between
+-- points STEP apart, so in front of a sheer cliff (the rim, the quarry's cut) a facet from the
+-- cliff's foot to its top stood out of the ground as a pale sheet hiding the real rock (Kegan,
+-- 2026-12-18: "Mine entrance is hidden by the snow"). Where a point's neighbours differ from it
+-- by more than STEEP, it takes the lowest ground in the square STEP round it (sampled FINE
+-- apart): every facet then lies under the ground it covers.
+do
+	local N = n + 1
+	local STEEP, FINE = 10, 8
+	local low = table.clone(heights)
+	for j = 0, n do
+		for i = 0, n do
+			local k = j * N + i + 1
+			local h = heights[k]
+			if h == -9999 then
+				continue
+			end
+			local steep = false
+			for dj = -1, 1 do
+				for di = -1, 1 do
+					local ii, jj = i + di, j + dj
+					if ii >= 0 and ii <= n and jj >= 0 and jj <= n then
+						local q = heights[jj * N + ii + 1]
+						if q ~= -9999 and math.abs(q - h) > STEEP then
+							steep = true
+						end
+					end
+				end
+			end
+			if steep then
+				local x, z = x0 + i * STEP, x0 + j * STEP
+				local m = h
+				for a = -STEP, STEP, FINE do
+					for b = -STEP, STEP, FINE do
+						local ps = Landscape.sample(x + a, z + b)
+						m = math.min(m, math.max(ps.h, Landscape.WATER - 0.5))
+					end
+				end
+				low[k] = math.floor(m * 10 + 0.5) / 10
+			end
+		end
+	end
+	heights = low
+end
+
 -- Softened: each point's colour blended with its neighbours' (a 3 by 3 weighted blur), so the
 -- facets of a slope change colour gradually rather than in patches (rock, snow and grass meeting).
 do
