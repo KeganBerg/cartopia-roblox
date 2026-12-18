@@ -207,6 +207,16 @@ function Login.open(ctx: any, arg: any?): Instance
 				Motion.pop(tick, 0.4, 2.2)
 			end
 		end
+		-- Opened by itself at the day's first login: closes once the celebration has played, so the
+		-- Daily Spin comes next on its own (it sat open on the countdown until its X, 2026-12-18).
+		-- Opened from the 📅 button it stays, showing the countdown.
+		if arg == "auto" then
+			task.delay(1.8, function()
+				if overlay.Parent then
+					ctx.close()
+				end
+			end)
+		end
 	end
 
 	local lastDay = Shared.dayOf(Login.now())
