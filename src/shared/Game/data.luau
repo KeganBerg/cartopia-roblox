@@ -3010,6 +3010,54 @@ ____exports.CARS = {
         skill = "smooth",
         likes = {"haunted", "diner", "motel"},
         colors = {"#cfe8e3", "#2a3a3a", "#e8fffb"}
+    },
+    {
+        id = "highrise",
+        name = "Highrise",
+        body = "highrise",
+        price = 900000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 148,
+        grip = 128,
+        weight = 24,
+        skill = "nitro",
+        likes = {"glasstower", "hq", "helipad"},
+        colors = {"#ffc61a", "#1c1c1c", "#ff8a00"}
+    },
+    {
+        id = "stratos",
+        name = "Stratos",
+        body = "stratos",
+        price = 900000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 158,
+        grip = 138,
+        weight = 12,
+        skill = "nitro",
+        likes = {"glasstower", "club", "cinema"},
+        colors = {"#f4f1ea", "#e3c873", "#dbe8f5"}
+    },
+    {
+        id = "phantom",
+        name = "Midway Phantom",
+        body = "phantom",
+        price = 380000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 138,
+        grip = 116,
+        weight = 24,
+        skill = "torque",
+        likes = {"funfair", "haunted", "diner"},
+        colors = {"#b3121f", "#f2e6c9", "#1a1a1a"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}

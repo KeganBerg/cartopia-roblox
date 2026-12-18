@@ -8,7 +8,7 @@ return {
 	wordmark = 98386456373932,
 	vignette = 137561749022393,
 	shadow = 107023576960947,
-	street = 0,
+	street = 111235053799694,
 	-- Where the Hot Shot sits in the street picture (shares of its width and height): its middle,
 	-- the bottom of its wheels and its width. Other cars scale against it by their render width.
 	streetCar = { x = 0.4021, bottom = 0.8496, w = 0.1527 },
@@ -16,7 +16,7 @@ return {
 	-- A sharper copy of the street for big screens: tiles laid over the picture of the same
 	-- name, each at x, y and w by h as shares of the whole.
 	tiles = {
-		["street"] = { { id = 0, x = 0, y = 0, w = 0.50117, h = 0.50208 }, { id = 0, x = 0.49883, y = 0, w = 0.50117, h = 0.50208 }, { id = 0, x = 0, y = 0.49792, w = 0.50117, h = 0.50208 }, { id = 0, x = 0.49883, y = 0.49792, w = 0.50117, h = 0.50208 } },
+		["street"] = { { id = 114592990073228, x = 0, y = 0, w = 0.50117, h = 0.50208 }, { id = 71771304608244, x = 0.49883, y = 0, w = 0.50117, h = 0.50208 }, { id = 109497108983407, x = 0, y = 0.49792, w = 0.50117, h = 0.50208 }, { id = 79918174505427, x = 0.49883, y = 0.49792, w = 0.50117, h = 0.50208 } },
 	},
 	-- Each car's hero render and paint layer, and the render's size in pixels.
 	cars = {
