@@ -1,5 +1,5 @@
 --!nocheck
--- The Rooftop Run and Sky Climb prize cards (client/Popups/SkyPrize), on a laptop, a phone sideways
+-- The Rooftop Run prize card (client/Popups/SkyPrize), on a laptop, a phone sideways
 -- and a phone upright.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
@@ -79,7 +79,7 @@ Instance.new("PlayerGui").Parent = player
 game:GetService("Players").LocalPlayer = player
 player.Parent = game:GetService("Players")
 local SIZES = { laptop = { 1280, 720 }, sideways = { 844, 390 }, upright = { 390, 844 } }
-for _, id in { "rooftop", "skyclimb" } do
+for _, id in { "rooftop" } do
 	for name, wh in SIZES do
 		if process.env.SIZE and process.env.SIZE ~= name then
 			continue

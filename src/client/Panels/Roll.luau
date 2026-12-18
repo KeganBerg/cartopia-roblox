@@ -365,13 +365,29 @@ function Roll.open(ctx: any): Instance
 				c:Destroy()
 			end
 		end
-		local tiers = RollOdds.tiersOf("auras")
+		-- The secrets' auras and the events' (never rolled) first, once owned; then the roll's.
+		local owned = info.auras or {}
+		local tiers = {}
+		for _, t in RollOdds.SECRET_AURAS do
+			if owned[t.cars[1]] then
+				table.insert(tiers, t)
+			end
+		end
+		for _, id in RollOdds.EVENT_AURAS.cars do
+			if owned[id] then
+				table.insert(tiers, { id = RollOdds.EVENT_AURAS.id, color = RollOdds.EVENT_AURAS.color, luck = 1, special = true, cars = { id } })
+			end
+		end
+		for _, t in RollOdds.tiersOf("auras") do
+			table.insert(tiers, t)
+		end
 		local n = 0
 		for ti = 1, #tiers do
 			local t = tiers[ti]
+			local special = t.secret or t.special
 			for _, id in t.cars do
 				n += 1
-				local have = (info.auras or {})[id] or 0
+				local have = owned[id] or 0
 				local on = info.aura == id
 				local color = Color3.fromHex(t.color)
 				local tile = Ui.new("TextButton", { Name = id, Text = "", AutoButtonColor = false, LayoutOrder = n, BackgroundColor3 = if on then Color3.fromHex("#fff7d6") else Ui.WHITE, Parent = auraCard }, {
@@ -389,7 +405,7 @@ function Roll.open(ctx: any): Instance
 				Ui.text({ Text = itemName("auras", id), TextSize = 12, TextScaled = true, TextColor3 = if have > 0 then Ui.INK else Ui.MUTED, Position = UDim2.fromOffset(4, 62), Size = UDim2.new(1, -8, 0, 15), Parent = tile })
 				Ui.text({
 					Name = "State",
-					Text = if on then "✅ ON" elseif have > 1 then `x{have}` elseif have > 0 then "" else chanceShort(RollOdds.chancesAll(1).auras[t.id].car),
+					Text = if on then "✅ ON" elseif special then (if (t.luck or 1) > 1 then `🍀 x{t.luck}` else "") elseif have > 1 then `x{have}` elseif have > 0 then "" else chanceShort(RollOdds.chancesAll(1).auras[t.id].car),
 					Body = true,
 					Weight = "heavy",
 					TextSize = 12,
@@ -727,6 +743,12 @@ function Roll.open(ctx: any): Instance
 		quasar = "💫",
 		bigbang = "💥",
 		genesis = "🪽",
+		hellfire = "🔥",
+		toxic = "☣️",
+		permafrost = "🧊",
+		shootingstar = "🌠",
+		brass = "🗝️",
+		wisp = "🕯️",
 		stratosphere = "☁️",
 	}
 	-- An ImageLabel showing aura picture `key` (frame 0 of a flipbook), or nil before it's uploaded.

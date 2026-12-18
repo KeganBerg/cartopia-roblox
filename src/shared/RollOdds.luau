@@ -128,6 +128,16 @@ RollOdds.AURA_NAMES = {
 	quasar = "Quasar",
 	bigbang = "Big Bang",
 	genesis = "Genesis",
+	ev_inferno = "Inferno",
+	ev_storm = "Storm",
+	ev_frost = "Frostbite",
+	ev_starfall = "Starfall",
+	hellfire = "Hellfire",
+	toxic = "Toxic",
+	permafrost = "Permafrost",
+	shootingstar = "Shooting Star",
+	brass = "Brass",
+	wisp = "Wisp",
 	stratosphere = "Stratosphere",
 }
 
@@ -230,11 +240,17 @@ end
 -- The weekly events' auras (shared/EventDefs: 1,500 points in a theme's week). Not in AURA_TIERS,
 -- so the machine never rolls them; tierOf still knows them, so they can be owned and worn.
 RollOdds.EVENT_AURAS = { id = "event", name = "Event", x = 0, color = "#ff8a3a", luck = 1, cars = { "ev_inferno", "ev_storm", "ev_frost", "ev_starfall" } } :: Tier
-
--- The secret places' auras (shared/SideQuests prize.aura): one a tier, owned and worn like the
--- others, never rolled (not in AURA_TIERS). Kegan, 2026-12-18: each secret's prize has an aura with
--- big luck. The Sky Climb's Stratosphere: x2 luck while worn.
+-- The secrets' auras (Kegan's OP secret prizes, 2026-12-18): each secret's prize bundle
+-- (shared/SideQuests prize.aura) gives its own, with big luck while worn. One tier each (its own
+-- luck); never rolled, owned and worn like the others. Harder secrets, more luck.
 RollOdds.SECRET_AURAS = {
+	{ id = "hellfire", name = "Hellfire", x = 0, color = "#ff3d00", luck = 1.9, secret = true, cars = { "hellfire" } },
+	{ id = "toxic", name = "Toxic", x = 0, color = "#7cff3a", luck = 1.65, secret = true, cars = { "toxic" } },
+	{ id = "permafrost", name = "Permafrost", x = 0, color = "#7fe3ff", luck = 1.65, secret = true, cars = { "permafrost" } },
+	{ id = "shootingstar", name = "Shooting Star", x = 0, color = "#c9a6ff", luck = 1.55, secret = true, cars = { "shootingstar" } },
+	{ id = "brass", name = "Brass", x = 0, color = "#e0a83a", luck = 1.5, secret = true, cars = { "brass" } },
+	{ id = "wisp", name = "Wisp", x = 0, color = "#9ffff0", luck = 1.5, secret = true, cars = { "wisp" } },
+	-- The Sky Climb's (the hardest secret): x2.
 	{ id = "stratosphere", name = "Stratosphere", x = 0, color = "#9fd3ff", luck = 2, secret = true, cars = { "stratosphere" } },
 } :: { any }
 
@@ -262,7 +278,6 @@ function RollOdds.tierOf(model: string, pool: string?): Tier?
 	if pool == "auras" and table.find(RollOdds.EVENT_AURAS.cars, model) then
 		return RollOdds.EVENT_AURAS
 	end
-	-- The secret places' auras, the same.
 	if pool == "auras" then
 		for _, t in RollOdds.SECRET_AURAS do
 			if table.find(t.cars, model) then

@@ -524,10 +524,14 @@ function SideQuests.start()
 			if not q then
 				return
 			end
+			-- (A prize bundle paid late: only its card, Popups/SecretPrize.)
+			if event == "bundle" then
+				return
+			end
 			latest = if event == "finish" then nil else id
 			read()
 			-- (A quest with its own prize card shows its pay there: the sewer's Popups/SewerPrize.)
-			if event == "finish" and OWN_PRIZE[q.id] then
+			if event == "finish" and (OWN_PRIZE[q.id] or (q.prize and q.prize.aura)) then
 				refreshTracker()
 				return
 			end

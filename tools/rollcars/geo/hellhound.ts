@@ -9,7 +9,8 @@ import { SIDES, rbox, beam, tube, wellX, type V3 } from './kit'
 // sweeping back off the front fenders, a snarling nose: a fanged splitter, slit eyes burning red
 // under heavy brows, a glowing maw; a ridge of spines down the spine of the roof and the engine
 // deck, a wing like a pair of bat's wings on bony struts, and four pipes breathing fire out of a
-// tail of three red claw-marks. Our own drawing; the name is invented.
+// tail of three red claw-marks. Rebuilt with a blower through the hood and glowing arches
+// (2026-12-18, the secret's prize bundle). Our own drawing; the name is invented.
 
 export const HELLHOUND = { len: 1.46, wid: 0.86, wheel: 0.15 }
 
@@ -196,6 +197,30 @@ export function hellhoundGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   }
   // A glowing ring set in the engine deck: the heart of the fire.
   k.add('amber', new TorusGeometry(0.035, 0.005, 6, 24), [0, S.y(0, -0.4) + 0.012, -0.4], [Math.PI / 2, 0, 0])
+
+  // Rebuilt for the bundle (2026-12-18, PI 140): a blower burning through the hood, its intake
+  // glowing, with two stacks breathing fire; molten light round every wheel arch.
+  if (!fit.hood) {
+    const bz = 0.4
+    const by = S.y(0, bz)
+    k.add('black', rbox(0.13, 0.06, 0.16, 0.012), [0, by + 0.02, bz])
+    for (let i = 0; i < 5; i++) k.add('dark', box(0.135, 0.004, 0.006), [0, by + 0.005 + i * 0.01, bz + 0.081])
+    k.add('black', rbox(0.15, 0.03, 0.09, 0.01), [0, by + 0.065, bz + 0.02])
+    k.add('amber', box(0.12, 0.016, 0.004), [0, by + 0.065, bz + 0.066])
+    for (const sd of SIDES) {
+      k.add('black', new CylinderGeometry(0.014, 0.017, 0.08, 12), [sd * 0.05, by + 0.1, bz - 0.04])
+      k.add('tail', disc(0.011, 12), [sd * 0.05, by + 0.141, bz - 0.04], [-Math.PI / 2, 0, 0])
+      k.add('amber', new ConeGeometry(0.01, 0.04, 8), [sd * 0.05, by + 0.16, bz - 0.04])
+    }
+  }
+  for (const sd of SIDES) for (const zz of [wz, -wz]) {
+    const pts: V3[] = []
+    for (let i = 0; i <= 8; i++) {
+      const a = (i / 8) * Math.PI
+      pts.push([sd * (wellX(S, zz, R) + 0.006), r + Math.sin(a) * (R + 0.006), zz + Math.cos(a) * (R + 0.006)])
+    }
+    for (let i = 0; i + 1 < pts.length; i++) beam(k, 'amber', pts[i], pts[i + 1], 0.004, 0.004)
+  }
 
   h.brakes(k, (z) => wellX(S, z, R) - 0.025, wz, r, 0.14)
 }

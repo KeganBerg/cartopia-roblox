@@ -1,10 +1,9 @@
 --!strict
--- The prize cards for the Rooftop Run and the Sky Climb (shared/SideQuests rooftop, skyclimb;
--- Kegan's prizes of 2026-12-18): once a quest is paid, server/SideQuests sets "SideQuestNote"
--- "<n>|<id>|finish|...", and this card shows exactly what went in: the coins, the gems and the
--- title as it shows over your head; for the Sky Climb also the Stratos itself (its real model,
--- turning) and the Stratosphere aura (its orb, its luck). Confetti and the win sound, like the
--- Catacombs' card.
+-- The Rooftop Run's prize card (shared/SideQuests rooftop; Kegan's prize of 2026-12-18): once the
+-- quest is paid, server/SideQuests sets "SideQuestNote" "<n>|rooftop|finish|...", and this card
+-- shows exactly what went in: the coins, the gems and the title as it shows over your head (a car
+-- or an aura too, if a prize here ever has one). The Sky Climb's bundle has an aura, so
+-- Popups/SecretPrize shows it. Confetti and the win sound, like the Catacombs' card.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,9 +28,9 @@ local SkyPrize = {}
 local W = 380
 local H2 = Color3.fromHex("#1565c0")
 local SKY_TOP, SKY_BOTTOM = "#5fb4ff", "#e3f2ff"
+-- (The Sky Climb's bundle has an aura: Popups/SecretPrize shows it.)
 local HEADS = {
 	rooftop = "Rooftop Run cleared!",
-	skyclimb = "Above the clouds!",
 }
 local ICONS = { rooftop = "🏙", skyclimb = "☁️" }
 
