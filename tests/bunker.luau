@@ -291,4 +291,80 @@ return function(test)
 		go(10)
 		assert(p.bunker == Quests.DONE, `finished on {p.bunker}`)
 	end)
+
+	test("bunker and museum: every sign's words face open air, not a wall", function()
+		-- Rotation of a piece (as Farmland.make: Ry * Rz * Rx), as rows.
+		local function rot(p)
+			local function mul(a, b)
+				local o = {}
+				for i = 0, 2 do
+					for j = 0, 2 do
+						o[i * 3 + j + 1] = a[i * 3 + 1] * b[j + 1] + a[i * 3 + 2] * b[j + 4] + a[i * 3 + 3] * b[j + 7]
+					end
+				end
+				return o
+			end
+			local cy, sy = math.cos(p.ry or 0), math.sin(p.ry or 0)
+			local cz, sz = math.cos(p.rz or 0), math.sin(p.rz or 0)
+			local cx, sx = math.cos(p.rx or 0), math.sin(p.rx or 0)
+			return mul(mul({ cy, 0, sy, 0, 1, 0, -sy, 0, cy }, { cz, -sz, 0, sz, cz, 0, 0, 0, 1 }), { 1, 0, 0, 0, cx, -sx, 0, sx, cx })
+		end
+		local bad = {}
+		local function check(list, where)
+			local solids = {}
+			for _, q in list do
+				if q.s == "Block" and q.w and (q.t or 0) < 0.5 and math.min(q.w, q.h, q.d) > 0.08 then
+					table.insert(solids, { q = q, r = rot(q) })
+				end
+			end
+			for _, p in list do
+				if p.text then
+					local r = rot(p)
+					-- (The Front face's middle, and a point 0.3 out from it.)
+					local d = p.d / 2 + 0.3
+					local x, y, z = p.u - r[3] * d, p.y - r[6] * d, p.v - r[9] * d
+					for _, s in solids do
+						local q = s.q
+						if q ~= p then
+							local dx, dy, dz = x - q.u, y - q.y, z - q.v
+							local R = s.r
+							local lx = R[1] * dx + R[4] * dy + R[7] * dz
+							local ly = R[2] * dx + R[5] * dy + R[8] * dz
+							local lz = R[3] * dx + R[6] * dy + R[9] * dz
+							if math.abs(lx) < q.w / 2 and math.abs(ly) < q.h / 2 and math.abs(lz) < q.d / 2 then
+								table.insert(bad, `{where}: "{string.gsub(p.text, "\n", " ")}" ({p.n} at {p.u},{p.v}) faces into {q.n}`)
+								break
+							end
+						end
+					end
+				end
+			end
+		end
+		check(Bunker.pieces(), "bunker")
+		check(Bunker.islandPieces(), "island")
+		check(Bunker.mastPieces(1), "mast")
+		check(require("../src/shared/Museum").pieces(), "museum")
+		assert(#bad == 0, table.concat(bad, "; "))
+	end)
+
+	test("bunker: the ladders between the levels are open all the way, walled round", function()
+		for k, sh in Bunker.SHAFTS do
+			local top, bottom = Bunker.floorY(sh.from) + 3, Bunker.floorY(sh.from + 1)
+			local h = sh.w / 2 - 0.6
+			local walls = 0
+			for _, p in Bunker.pieces() do
+				local solid = p.solid and (p.t or 0) < 1 and p.s ~= "Truss" and p.tag ~= "hatch:3"
+				local ry = (p.ry or 0) % math.pi
+				if solid and p.s == "Block" and (ry < 0.01 or ry > math.pi - 0.01) and not p.rx and not p.rz then
+					-- (A box overlapping the column the climber goes up: inside the hole, between the floors.)
+					local hits = math.abs(p.u - sh.u) < p.w / 2 + h and math.abs(p.v - sh.v) < p.d / 2 + h and p.y - p.h / 2 < top and p.y + p.h / 2 > bottom + 0.1
+					assert(not hits, `shaft {k} blocked by {p.n} at {p.u},{p.y},{p.v}`)
+				end
+				if p.n == "ShaftWall" and math.abs(p.u - sh.u) < sh.w and math.abs(p.v - sh.v) < sh.w then
+					walls += 1
+				end
+			end
+			assert(walls == 4, `shaft {k} has {walls} walls`)
+		end
+	end)
 end
