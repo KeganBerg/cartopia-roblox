@@ -1434,7 +1434,7 @@ local function climbPost(zone: string, x: number, z: number, base: number, heigh
 	local li = ladder(lx, lz, base, base + height, ry + HALF_PI)
 	climbFrom(li, x, z)
 	-- (Its edge stops short of the ladder's face, so you climb up past it and step on.)
-	local px, pz = along(x, z, ry, -0.65, 0)
+	local px, pz = along(x, z, ry, -1.2, 0)
 	local i = stand("PostTop", px, pz, base + height, 7, 7.4, 0.8, ry, shade(col, 0.8), "DiamondPlate", "climb")
 	C.stands[i].ladder = li
 	if zone == "rush" then
@@ -1812,7 +1812,7 @@ local function buildSky()
 				if ex * ex + ez * ez < AXIS_R * AXIS_R then
 					-- (A short stand at the ladder's foot, level with the last one.)
 					local fx, fz = prev.x + hx * (pa + 0.6), prev.z + hz * (pa + 0.6)
-					stand("PostFoot", fx, fz, prev.top + 0.04, 2.4, 3.4, 0.5, yawOf(hx, hz), "#546e7a", "DiamondPlate", "walk")
+					stand("PostFoot", fx, fz, prev.top + 0.07, 2.4, 3.4, 0.5, yawOf(hx, hz), "#546e7a", "DiamondPlate", "walk")
 					si = climbPost(zone.id, x, z, prev.top, height, ry, count)
 					local b = { x - 5, x + 5, prev.top, prev.top + height, z - 5, z + 5 }
 					if clear(b, 3) then
