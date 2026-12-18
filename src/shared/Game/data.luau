@@ -3092,6 +3092,22 @@ ____exports.CARS = {
         colors = {"#eef6fa", "#16324a", "#9fe8ff"}
     },
     {
+        id = "ironcurtain",
+        name = "Iron Curtain",
+        body = "ironcurtain",
+        price = 850000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 154,
+        grip = 124,
+        weight = 30,
+        skill = "torque",
+        likes = {"garage", "cityhall", "hq"},
+        colors = {"#2e3430", "#14171a", "#b3261e"}
+    },
+    {
         id = "tidebreaker",
         name = "Tidebreaker",
         body = "tidebreaker",
