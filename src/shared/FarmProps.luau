@@ -767,6 +767,8 @@ local function cowModel(hide: string, patch: string): { Piece }
 	return o
 end
 
+FarmProps.cowPieces = cowModel
+
 local COWS = { { "#fafafa", "#1f1f1f" }, { "#8a5a3c", "#f3ece2" }, { "#f3ece2", "#7a4b2e" } }
 
 local function cow(out: { Piece }, u: number, v: number, turn: number, seed: number?)
@@ -1537,10 +1539,15 @@ local function mailbox(out: { Piece }, u: number, v: number)
 end
 
 -- The pieces of one farm. farm: a Landscape.FARMS entry (kind, seed); season: Catalog.SEASON.
+-- Which side of a farm's yard its house stands (1: +u), the barn and pens the other way.
+function FarmProps.flip(seed: number): number
+	return if hash(seed, 50) < 0.5 then 1 else -1
+end
+
 function FarmProps.pieces(kind: string, seed: number, season: string?): { Piece }
 	local out: { Piece } = {}
 	local winter = season == "winter"
-	local flip = if hash(seed, 50) < 0.5 then 1 else -1 -- which side the house stands
+	local flip = FarmProps.flip(seed) -- which side the house stands
 	house(out, 44 * flip, 18, seed, winter)
 	mailbox(out, 13, -64)
 	gate(out, FarmProps.name(kind, seed), winter)

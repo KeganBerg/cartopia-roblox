@@ -762,4 +762,7 @@ function Farmland.start()
 	end)
 end
 
+-- One FarmProps-style piece as a part in a frame (client/SideQuests draws the quests' things with it).
+Farmland.make = make
+
 return Farmland
