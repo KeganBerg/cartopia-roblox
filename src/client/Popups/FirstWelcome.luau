@@ -1,8 +1,8 @@
 --!strict
 -- The first minute's welcome: the moment a brand new town first appears (tutorial step 0, after
 -- the plot picker's own confetti), a gold splash says "Welcome to <town>!" over turning light
--- rays, shows the starter coins every new town already has (store.ts's new town: no new reward,
--- only what's in the save) as a gold prize tile that counts the coins up, and on "Collect!" the coins burst off the button into the HUD's coin
+-- rays, shows the starter coins every new town already has (store.ts's starterTown: no new reward,
+-- only what's in the save; the fixed starter amount, never the player's whole balance) as a gold prize tile that counts the coins up, and on "Collect!" the coins burst off the button into the HUD's coin
 -- counter and paper flies. Then the tutorial's first card. Shown once per account (client/Prefs).
 
 local Players = game:GetService("Players")
@@ -52,7 +52,9 @@ local function show(ctx: any, done: () -> ())
 	local leaving = false
 	local W, H = 540, 452
 	local card: Frame
-	local coins = s.coins or 0
+	-- The starter gift is the new town's starting coins (store.starterTown, 2,500), not the
+	-- balance: a town that already had coins added (an admin "set", a Studio test) showed millions.
+	local coins = (store.starterTown() :: any).coins or 0
 	local function close(from: GuiObject?)
 		if leaving or overlay.Parent == nil then
 			return
@@ -150,8 +152,15 @@ local function show(ctx: any, done: () -> ())
 	-- label: the coin says it. The number's box is sized for the final total, so nothing shifts
 	-- as it counts up.
 	local finalText = Ui.commas(coins)
+	-- Shrink the number (and coin with it) until the pair fits inside the tile with a margin.
 	local NUM, COIN, GAP = 64, 84, 12
+	local room = PW - 40
 	local numW = Ui.textWidth(finalText, NUM) + 10
+	if COIN + GAP + numW > room then
+		local k = room / (COIN + GAP + numW)
+		NUM, COIN, GAP = math.floor(NUM * k), math.floor(COIN * k), math.floor(GAP * k)
+		numW = Ui.textWidth(finalText, NUM) + 10
+	end
 	local groupW = COIN + GAP + numW
 	local gx = math.floor((PW - groupW) / 2)
 	local top, bottom = 20, PH - 8 -- clear of the ribbon, and of the tile's bottom lip
@@ -160,7 +169,7 @@ local function show(ctx: any, done: () -> ())
 	local coin = Icons.picture("coin", coinHolder, COIN)
 	coin.ZIndex = 5
 	-- (The outlined number's shadow hangs 5 below: lift it by half that so the pair looks centred.)
-	local amount = Ui.text({ Name = "Amount", Text = if Juice.reduced() then finalText else "0", TextSize = NUM, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(gx + COIN + GAP, mid + 2), Size = UDim2.fromOffset(numW, 70), Stroke = 3.5, StrokeColor = BROWN, Shadow = 5, ShadowColor = BROWN, ZIndex = 6, Parent = tf })
+	local amount = Ui.text({ Name = "Amount", Text = if Juice.reduced() then finalText else "0", TextSize = NUM, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(gx + COIN + GAP, mid + 2), Size = UDim2.fromOffset(numW, NUM + 6), Stroke = 3.5, StrokeColor = BROWN, Shadow = 5, ShadowColor = BROWN, ZIndex = 6, Parent = tf })
 	-- The red ribbon over its top edge.
 	local ribbon, ribbonFace = Ui.shadowed({ Name = "Ribbon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(200, 36), ZIndex = 8, Parent = card }, { radius = 18, stroke = 3, drop = 3, colors = "red" })
 	local _r = ribbon

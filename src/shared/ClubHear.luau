@@ -16,6 +16,11 @@ ClubHear.DOOR = 1 -- right by the club
 ClubHear.NEAR_TILES = 6 -- full DOOR loudness within this many tiles of the club...
 ClubHear.FAR_TILES = 18 -- ...easing back to INSIDE by this many
 ClubHear.EDGE = 80 -- studs past a town's edge over which it fades away
+-- The club recordings play much quieter than the town's songs (Studio, 2026-12-18: PlaybackLoudness
+-- ~43 at Volume 1 in the Town group vs ~167 for a town song at its Volume 0.38 in the Music group,
+-- about 9 dB under). The Sound's Volume is the level above times GAIN: about 3 dB under the town
+-- music anywhere in town, level with it by the door. Still soft, still the background.
+ClubHear.GAIN = 2.6
 
 local function smooth(t: number): number
 	t = math.clamp(t, 0, 1)
