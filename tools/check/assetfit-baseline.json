@@ -4,6 +4,11 @@
     "zfight": 0,
     "hidden": 198
   },
+  "deepfreeze": {
+    "floating": 2,
+    "zfight": 0,
+    "hidden": 201
+  },
   "funland": {
     "floating": 2,
     "zfight": 1,

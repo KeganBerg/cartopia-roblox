@@ -2031,7 +2031,7 @@ local function buildChapter(): { Piece }
 	FINE = true
 	for k = 1, 10 do
 		local u, w = (hash(k, 60) - 0.5) * 1.3, (hash(k, 61) - 0.5) * 1.3
-		local ix, iy, iz = W(FREEZE.x + u * R, FREEZE.h - 2, FREEZE.z + w * R)
+		local ix, iy, iz = W(FREEZE.x + u * R, FREEZE.h - 5, FREEZE.z + w * R)
 		-- (Short enough that their tips stay well over the summit's heads.)
 		spike(list, ix, iy, iz, 4 + 5 * hash(k, 62), 1.2 + 1.2 * hash(k, 63), hash(k, 64) * 3, "#bfe8ff", "Glass")
 	end
