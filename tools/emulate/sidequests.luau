@@ -126,6 +126,20 @@ for _ = 1, 40 do
 	end
 end
 
+-- EXTRA=lantern: the Lantern Trail's ghost light and the miller's ghost (client/Popups/Lantern),
+-- by the spot, for a look at them.
+if process.env.EXTRA == "lantern" then
+	local L = emu.require(Client.Popups.Lantern)
+	local f = game.Workspace:FindFirstChild("SideQuests") or game.Workspace
+	L.ghost(f, Vector3.new(tx + 4, ty, tz + 4), Vector3.new(tx + 4, ty, tz - 20))
+	local w = L.wisp(f)
+	w.Position = Vector3.new(tx - 4, ty + 6, tz + 2)
+	for _, c in w:GetChildren() do
+		if c:IsA("BasePart") then
+			c.Position = w.Position
+		end
+	end
+end
 local parts = {}
 local sq = game.Workspace:FindFirstChild("SideQuests")
 if sq and process.env.LIST then

@@ -235,9 +235,10 @@ end
 -- Rooftop Run done (the Sky Climb starts at its crow's nest), Hollow Pines Funland's power on, and the
 -- shipwreck cove's Brass Key taken and vault opened (server/Cove).
 -- state: the player's quest state (SideQuests.mark: each key above 0 is a flag of its own name);
--- night: whether it's night now and which (shared/SideQuests nightId): "Night", and "NewNight:<id>"
+-- night: whether it's night now and which (shared/SideQuests nightId): "Night", "Midnight" (from
+-- midnight till dawn, night.mid) and "NewNight:<id>"
 -- for a nightly quest whose last step was reached on an earlier night.
-function SideQuests.flags(p: { [string]: number }, iceVault: boolean, parkPower: boolean?, coveKey: boolean?, coveVault: boolean?, state: { [string]: number }?, night: { on: boolean, id: number }?): { [string]: boolean }
+function SideQuests.flags(p: { [string]: number }, iceVault: boolean, parkPower: boolean?, coveKey: boolean?, coveVault: boolean?, state: { [string]: number }?, night: { on: boolean, id: number, mid: boolean? }?): { [string]: boolean }
 	local f: { [string]: boolean } = {
 		IceVault = iceVault,
 		ParkPower = parkPower == true,
@@ -255,6 +256,8 @@ function SideQuests.flags(p: { [string]: number }, iceVault: boolean, parkPower:
 	end
 	if night then
 		f.Night = night.on
+		-- (From midnight till dawn: the Lantern Trail's miller walks, shared/Lantern.)
+		f.Midnight = night.on and night.mid == true
 		for _, id in Quests.NIGHTLY do
 			local last = (state or {})[`{id}.night`]
 			f[`NewNight:{id}`] = night.on and (last == nil or night.id > last)
@@ -384,6 +387,7 @@ function SideQuests.start(pay: Pay)
 	local DataStoreService = game:GetService("DataStoreService")
 	local RunService = game:GetService("RunService")
 	local clock = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("clock")) :: any
+	local Lantern = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Lantern")) :: any
 
 	local store: Store? = nil
 	local ok, ds = pcall(function()
@@ -478,7 +482,7 @@ function SideQuests.start(pay: Pay)
 		acc = 0
 		-- (The town clock's night: game/clock, the same for everyone.)
 		local now = DateTime.now().UnixTimestampMillis
-		local night = { on = clock.isNight(now), id = Quests.nightId(now) }
+		local night = { on = clock.isNight(now), id = Quests.nightId(now), mid = Lantern.midnight(clock.dayPhase(now)) }
 		self.nightNow = night.id
 		for _, player in Players:GetPlayers() do
 			local character = player.Character

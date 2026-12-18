@@ -23,7 +23,7 @@ return function(test)
 				assert(q.giver, `{q.id}: no giver`)
 			end
 			-- (The Rooftop Run's and the Sky Climb's steps are their checkpoints: tests/skyrun.)
-			local most = if q.id == "sewer" or q.id == "cove" then 5 elseif q.id == "circle" then 10 elseif q.id == "cityKey" then 11 elseif q.id == "rooftop" or q.id == "skyclimb" then 40 elseif q.id == "skyframe" then 7 else 4
+			local most = if q.id == "sewer" or q.id == "cove" then 5 elseif q.id == "circle" then 10 elseif q.id == "cityKey" then 11 elseif q.id == "lantern" then 9 elseif q.id == "rooftop" or q.id == "skyclimb" then 40 elseif q.id == "skyframe" then 7 else 4
 			assert(#q.steps >= 1 and #q.steps <= most, `{q.id}: {#q.steps} steps`)
 		end
 		assert(side == 6 and secret == 14, `{side} side, {secret} secret`)
