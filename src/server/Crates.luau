@@ -22,6 +22,9 @@ local WheelPicks = (if (getfenv(1) :: any).game
 local Crates = {}
 Crates.__index = Crates
 
+-- Roblox's warn, or print where there is none (the plain-Luau tests).
+Crates.log = (warn :: any) or print
+
 -- The free source that asks for every free crate of a kind at once, and how many one ask opens
 -- (ten, as many as the ×10 reveal shows; "Open all" again opens the next ten).
 Crates.ALL = "*"
@@ -90,6 +93,7 @@ function Crates.open(self: Crates, userId: number, id: any, free: any, count: an
 			n = math.min(n, left)
 		end
 		local opened: any = nil
+		local needBefore = self.store.useGame.getState().need
 		-- No await happens on this path (no server opener is plugged in), so the promise has
 		-- settled by the time openCrate returns.
 		local promise = self.store.openCrate(id, free, n)
@@ -97,7 +101,15 @@ function Crates.open(self: Crates, userId: number, id: any, free: any, count: an
 			opened = value
 		end)
 		if opened == nil then
-			return nil, "not opened"
+			-- Short on coins, gems or level: the store's "you need" pop-up says so. Anything else
+			-- must not fail silently (a player tapped Open and saw the crate only flicker): say
+			-- why in the server log and let the client tell the player.
+			if self.store.useGame.getState().need ~= needBefore then
+				return nil, "not opened"
+			end
+			local st = self.store.useGame.getState()
+			Crates.log(`[Cartopia] crate {id} x{n} for {userId} didn't open (free {tostring(free)}, level {st.level}, gems {st.bucks}, coins {st.coins})`)
+			return nil, "crate failed"
 		end
 		return opened, nil
 	end)

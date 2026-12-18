@@ -669,6 +669,8 @@ function Horizon.start()
 		-- Without its meshes (not uploaded yet, or a pack that failed) the land would be a city
 		-- and some cars standing on nothing, so it waits for the next server instead.
 		if not waitForMeshes(180) then
+			-- Nothing more is coming: the Loading pill (client/LandHint) mustn't wait on it.
+			Horizon.ready = true
 			return
 		end
 		Builder.useLibrary(5)
@@ -706,7 +708,10 @@ function Horizon.start()
 				end
 				-- (Let the last swapped meshes replicate.)
 				task.wait(3)
-				redraw()
+				local ok, err = pcall(redraw)
+				if not ok then
+					warn(`[Cartopia] far land: {err}`)
+				end
 				Horizon.ready = true
 			end)
 		end

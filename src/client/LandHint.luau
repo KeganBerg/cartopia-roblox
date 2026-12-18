@@ -170,19 +170,31 @@ function LandHint.start()
 		local pill: Frame? = nil
 		local stop: (() -> ())? = nil
 		while os.clock() - started < GIVE_UP do
-			if landIn() then
+			-- One step at a time under pcall: an error mid-check used to end this loop with the
+			-- pill still up, so it stayed on screen for the rest of the visit.
+			local ok, done = pcall(function(): boolean
+				if landIn() then
+					return true
+				end
+				missing += 0.25
+				if not pill and missing >= SHOW_AFTER then
+					local parent = root()
+					if parent then
+						pill, stop = build(parent)
+					end
+				end
+				if pill then
+					-- Out of the way of any card on screen; back once the spot is clear.
+					pill.Visible = not covered(pill)
+				end
+				return false
+			end)
+			if not ok then
+				warn(`[Cartopia] Loading pill: {done}`)
 				break
 			end
-			missing += 0.25
-			if not pill and missing >= SHOW_AFTER then
-				local parent = root()
-				if parent then
-					pill, stop = build(parent)
-				end
-			end
-			if pill then
-				-- Out of the way of any card on screen; back once the spot is clear.
-				pill.Visible = not covered(pill)
+			if done then
+				break
 			end
 			task.wait(0.25)
 		end
