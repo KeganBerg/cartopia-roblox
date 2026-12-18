@@ -39,6 +39,7 @@ local WorldLife = require(script.Parent.WorldLife) :: any
 local CarDrive = require(script.Parent.CarDrive) :: any
 local ShotMode = require(script.Parent.ShotMode) :: any
 local RaceLock = require(script.Parent.RaceLock)
+local FootExit = require(script.Parent.FootExit)
 local Confirm = require(script.Parent.Confirm) :: any
 local Prefs = require(script.Parent.Prefs) :: any
 local store = require(Game:WaitForChild("store")) :: any
@@ -658,6 +659,7 @@ end
 
 local exitButton: GuiObject? = nil
 local leaveButton: GuiObject? = nil
+local footButton: GuiObject? = nil -- EXIT on foot (client/FootExit: up on the rooftop parkour)
 local photoHome = UDim2.new() -- where 📸 sits beside EXIT (it moves over for LEAVE RACE)
 local photoButton: GuiObject? = nil
 local boostButton: GuiObject? = nil
@@ -704,12 +706,16 @@ local function paintButtons()
 	if leaveButton then
 		leaveButton.Visible = racing
 	end
+	local onFoot = not driving() and TownCamera.isWalking() and not TownCamera.isPaused() and FootExit.current() ~= nil
+	if footButton then
+		footButton.Visible = onFoot
+	end
 	if photoButton then
 		photoButton.Visible = inCar
 		-- Beside whichever of EXIT and LEAVE RACE shows.
 		photoButton.Position = if racing then photoHome - UDim2.fromOffset(LEAVE_W - 92, 0) else photoHome
 	end
-	if inCar then
+	if inCar or onFoot then
 		placeExitRow()
 	end
 end
@@ -835,6 +841,50 @@ local function makeButtons()
 	end, { text = "LEAVE RACE", textSize = 18, textStroke = 0.6, stroke = 3, drop = BTN_DROP, soft = 4, dark = 0.3 })
 	leave.Visible = false
 	leaveButton = leave
+	-- EXIT on foot, in the same spot (client/FootExit: up on the rooftop parkour): asks first, then
+	-- takes you back down.
+	local foot = Ui.button({
+		Name = "FootExit",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.fromScale(1, 1),
+		Size = UDim2.fromOffset(92, 48),
+		Parent = row,
+	}, "red", function()
+		local way = FootExit.current()
+		if not way then
+			return
+		end
+		local over = gui.Parent and gui.Parent:FindFirstChild("FootExitAsk") or Ui.new("ScreenGui", {
+			Name = "FootExitAsk",
+			ResetOnSpawn = false,
+			IgnoreGuiInset = true,
+			DisplayOrder = 5,
+			ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+			Parent = gui.Parent,
+		})
+		if over:FindFirstChild("Confirm") then
+			return
+		end
+		Confirm.ask(over, {
+			pref = "askLeave",
+			icon = way.icon,
+			title = way.title,
+			ok = "Leave",
+			z = 60,
+			bodyHeight = 48,
+			body = function(b: Frame)
+				Ui.text({ Text = way.body, Body = true, TextSize = 16, TextWrapped = true, TextColor3 = Ui.INK, ZIndex = 60, Size = UDim2.fromScale(1, 1), Parent = b })
+			end,
+			onOk = function()
+				local now = FootExit.current()
+				if now then
+					task.spawn(now.leave)
+				end
+			end,
+		})
+	end, { text = "EXIT", textSize = 18, textStroke = 0.6, stroke = 3, drop = BTN_DROP, soft = 4, dark = 0.3 })
+	foot.Visible = false
+	footButton = foot
 
 	-- 📸 beside EXIT (the web's Cruise.tsx camera button while driving your own car): the menus
 	-- step aside, Roblox's own capture takes the view and offers to save it (client/ShotMode),
@@ -1016,6 +1066,7 @@ function GetIn.start()
 			changed()
 		end
 	end)
+	FootExit.onChange(paintButtons)
 	RaceLock.onChange(function()
 		paintButtons()
 		-- (The car picker's tile hides in a race.)
