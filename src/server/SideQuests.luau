@@ -62,6 +62,11 @@ export type SideQuests = typeof(setmetatable(
 		progress: { [number]: { [string]: number } },
 		-- The prize bundles paid ({ [quest id] = true }; saved as "b" beside "p").
 		bundles: { [number]: { [string]: boolean } },
+		-- Other things a quest keeps ({ ["<quest>.night"] = the night its last step was reached,
+		-- ["star.ranger"] = 1 once that radio's tuned... }; saved as "s"; the bigger number wins).
+		state: { [number]: { [string]: number } },
+		-- The night it is now (shared/SideQuests nightId), stamped on the nightly quests' steps.
+		nightNow: number?,
 		loaded: { [number]: boolean },
 		busy: { [number]: boolean },
 	},
@@ -69,7 +74,7 @@ export type SideQuests = typeof(setmetatable(
 ))
 
 function SideQuests.new(store: Store?, pay: Pay): SideQuests
-	return setmetatable({ store = store, pay = pay, progress = {}, bundles = {}, loaded = {}, busy = {} }, SideQuests)
+	return setmetatable({ store = store, pay = pay, progress = {}, bundles = {}, state = {}, loaded = {}, busy = {} }, SideQuests)
 end
 
 local function keyOf(userId: number): string
@@ -100,6 +105,18 @@ local function cleanBundles(b: any): { [string]: boolean }
 	return out
 end
 
+local function cleanState(t: any): { [string]: number }
+	local out: { [string]: number } = {}
+	if type(t) == "table" then
+		for k, v in t do
+			if type(k) == "string" and #k <= 40 and string.match(k, "^[%w_]+%.[%w_]+$") and type(v) == "number" and v == v and math.abs(v) < 1e12 then
+				out[k] = math.floor(v)
+			end
+		end
+	end
+	return out
+end
+
 -- A quest with a prize bundle (an aura in its prize).
 function SideQuests.hasBundle(q: any): boolean
 	return q ~= nil and q.prize ~= nil and q.prize.aura ~= nil
@@ -108,6 +125,7 @@ end
 function SideQuests.load(self: SideQuests, userId: number): { [string]: number }
 	local p = self.progress[userId] or {}
 	local b = self.bundles[userId] or {}
+	local st = self.state[userId] or {}
 	if self.store then
 		local ok, got = pcall(function()
 			return (self.store :: Store):GetAsync(keyOf(userId))
@@ -119,12 +137,16 @@ function SideQuests.load(self: SideQuests, userId: number): { [string]: number }
 			for id in cleanBundles(type(got) == "table" and got.b) do
 				b[id] = true
 			end
+			for k, v in cleanState(type(got) == "table" and got.s) do
+				st[k] = math.max(st[k] or v, v)
+			end
 		else
 			warn("SideQuests: couldn't load", userId, got)
 		end
 	end
 	self.progress[userId] = p
 	self.bundles[userId] = b
+	self.state[userId] = st
 	self.loaded[userId] = true
 	return p
 end
@@ -144,7 +166,11 @@ function SideQuests.write(self: SideQuests, userId: number): boolean
 			for id in self.bundles[userId] or {} do
 				paid[id] = true
 			end
-			return { p = merged, b = paid }
+			local kept = cleanState(type(old) == "table" and old.s)
+			for k, v in self.state[userId] or {} do
+				kept[k] = math.max(kept[k] or v, v)
+			end
+			return { p = merged, b = paid, s = kept }
 		end)
 	end)
 	if not ok then
@@ -192,6 +218,13 @@ function SideQuests.touch(self: SideQuests, userId: number, x: number, z: number
 		else
 			p[c.id] = c.step
 		end
+		-- (A nightly quest's step: the night it was reached, so the next needs a new one.)
+		if self.nightNow and table.find(Quests.NIGHTLY, c.id) then
+			local st = self.state[userId]
+			if st then
+				st[`{c.id}.night`] = math.max(st[`{c.id}.night`] or self.nightNow, self.nightNow)
+			end
+		end
 		table.insert(made, c)
 	end
 	return made
@@ -200,8 +233,11 @@ end
 -- The flags steps can need (Step.needs): the ice cave's vault open (set by client/IceCave's puzzle on
 -- the server), each Catacombs level done (the next level's quest needs the one before), and the
 -- Rooftop Run done (the Sky Climb starts at its crow's nest), and Hollow Pines Funland's power on.
-function SideQuests.flags(p: { [string]: number }, iceVault: boolean, parkPower: boolean?): { [string]: boolean }
-	return {
+-- state: the player's quest state (SideQuests.mark: each key above 0 is a flag of its own name);
+-- night: whether it's night now and which (shared/SideQuests nightId): "Night", and "NewNight:<id>"
+-- for a nightly quest whose last step was reached on an earlier night.
+function SideQuests.flags(p: { [string]: number }, iceVault: boolean, parkPower: boolean?, state: { [string]: number }?, night: { on: boolean, id: number }?): { [string]: boolean }
+	local f: { [string]: boolean } = {
 		IceVault = iceVault,
 		ParkPower = parkPower == true,
 		Cata1 = (p.cata1 or 0) >= Quests.DONE,
@@ -209,6 +245,30 @@ function SideQuests.flags(p: { [string]: number }, iceVault: boolean, parkPower:
 		Cata3 = (p.cata3 or 0) >= Quests.DONE,
 		Rooftop = (p.rooftop or 0) >= Quests.DONE,
 	}
+	for k, v in state or {} do
+		if v > 0 then
+			f[k] = true
+		end
+	end
+	if night then
+		f.Night = night.on
+		for _, id in Quests.NIGHTLY do
+			local last = (state or {})[`{id}.night`]
+			f[`NewNight:{id}`] = night.on and (last == nil or night.id > last)
+		end
+	end
+	return f
+end
+
+-- Sets a player's quest state key (kept, the bigger number wins) and saves it. Whether it changed.
+function SideQuests.mark(self: SideQuests, userId: number, key: string, value: number): boolean
+	local st = self.state[userId]
+	if not st or not self.loaded[userId] or (st[key] or -math.huge) >= value then
+		return false
+	end
+	st[key] = value
+	self:write(userId)
+	return true
 end
 
 function SideQuests.text(self: SideQuests, userId: number): string
@@ -273,6 +333,7 @@ end
 function SideQuests.leave(self: SideQuests, userId: number)
 	self.progress[userId] = nil
 	self.bundles[userId] = nil
+	self.state[userId] = nil
 	self.loaded[userId] = nil
 	self.busy[userId] = nil
 end
@@ -319,6 +380,7 @@ function SideQuests.start(pay: Pay)
 	local Players = game:GetService("Players")
 	local DataStoreService = game:GetService("DataStoreService")
 	local RunService = game:GetService("RunService")
+	local clock = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("clock")) :: any
 
 	local store: Store? = nil
 	local ok, ds = pcall(function()
@@ -411,6 +473,10 @@ function SideQuests.start(pay: Pay)
 			return
 		end
 		acc = 0
+		-- (The town clock's night: game/clock, the same for everyone.)
+		local now = DateTime.now().UnixTimestampMillis
+		local night = { on = clock.isNight(now), id = Quests.nightId(now) }
+		self.nightNow = night.id
 		for _, player in Players:GetPlayers() do
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -418,9 +484,9 @@ function SideQuests.start(pay: Pay)
 				continue
 			end
 			local pos = root.Position
-			-- Only out past the mountains, where every quest is (and at the ice cave in the pass and
-			-- the Catacombs' shack in the south-east woods).
-			if math.max(math.abs(pos.X), math.abs(pos.Z)) < 4600 and not IceCave.near(pos.X, pos.Z) and not Catacombs.nearShack(pos.X, pos.Z) and not ThemePark.near(pos.X, pos.Z) then
+			-- Only out past the mountains, where every quest is (and at the ice cave in the pass,
+			-- the Catacombs' shack in the south-east woods, the theme park and the Star Circle's crater).
+			if math.max(math.abs(pos.X), math.abs(pos.Z)) < 4600 and not IceCave.near(pos.X, pos.Z) and not Catacombs.nearShack(pos.X, pos.Z) and not ThemePark.near(pos.X, pos.Z) and not Quests.nearCrater(pos.X, pos.Z) then
 				continue
 			end
 			local id = player.UserId
@@ -429,7 +495,7 @@ function SideQuests.start(pay: Pay)
 			end
 			-- (touch yields while a finished quest is written and paid: off the Heartbeat.)
 			task.spawn(function()
-				local made = self:touch(id, pos.X, pos.Z, pos.Y, SideQuests.flags(self.progress[id] or {}, player:GetAttribute("IceVault") == true, player:GetAttribute("ParkPower") == true))
+				local made = self:touch(id, pos.X, pos.Z, pos.Y, SideQuests.flags(self.progress[id] or {}, player:GetAttribute("IceVault") == true, player:GetAttribute("ParkPower") == true, self.state[id], night))
 				if #made == 0 or not player.Parent then
 					return
 				end

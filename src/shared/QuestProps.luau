@@ -23,6 +23,7 @@ end
 local Landscape = shared("Landscape")
 local SideQuests = shared("SideQuests")
 local FarmProps = shared("FarmProps")
+local StarCircle = shared("StarCircle")
 
 local QuestProps = {}
 
@@ -514,44 +515,188 @@ local function build(season: string?): { Group }
 		end
 	end
 
-	-- Secret: Strange Signals. The crop circle pressed into the field, and the radio by the silo.
+	-- Secret: Strange Signals (shared/StarCircle). Four crop circles, each with its star sign burned
+	-- in (the first from the start, each next from the step heading to it), the radio by the silo,
+	-- the old field radios at three cliff camps, and the falling star's crater in the south woods.
 	do
 		local q = byId.circle
-		local s = q.steps[1]
-		local gr = group("cropCircle", q.id, s.x, 0, s.z, 0, 0, DONE)
-		-- (Trodden down: packed, bluish snow in winter, flattened gold stalks otherwise.)
+		local flat = if winter then "Snow" else "Grass"
 		local c = if winter then "#a9b9c4" else "#d8c07a"
 		local edge = if winter then "#93a5b2" else "#b89a52"
-		-- Rings of flattened crop: segments round each, each on the ground under it.
-		local function ring(r: number, w: number, cx: number, cz: number)
-			local n = math.max(8, math.floor(r * math.pi * 2 / 2.6))
-			for k = 0, n - 1 do
-				local a = (k + 0.5) / n * math.pi * 2
-				local u, v = cx + math.cos(a) * r, cz + math.sin(a) * r
-				local seg = r * math.pi * 2 / n + 0.35
-				add(gr.pieces, "Flat", "Block", u, ground(s.x + u, s.z + v) + 0.02, v, w, 0.5, seg, if k % 2 == 0 then c else edge, { ry = -a, m = if winter then "Snow" else "Grass" })
+		local burnt = if winter then "#6f7d88" else "#6b5233"
+		local function cropCircle(id: string, s: any, lo: number, sign: any, turn: number)
+			local gr = group(id, q.id, s.x, 0, s.z, 0, lo, DONE)
+			-- Rings of flattened crop: segments round each, each on the ground under it.
+			local function ring(r: number, w: number, cx: number, cz: number)
+				local n = math.max(8, math.floor(r * math.pi * 2 / 2.6))
+				for k = 0, n - 1 do
+					local a = (k + 0.5) / n * math.pi * 2
+					local u, v = cx + math.cos(a) * r, cz + math.sin(a) * r
+					local seg = r * math.pi * 2 / n + 0.35
+					add(gr.pieces, "Flat", "Block", u, ground(s.x + u, s.z + v) + 0.02, v, w, 0.5, seg, if k % 2 == 0 then c else edge, { ry = -a, m = flat })
+				end
 			end
-		end
-		ring(17, 2.4, 0, 0)
-		ring(10, 1.6, 0, 0)
-		-- Three small circles round the outside, a spoke to each, and a dot in the middle.
-		for k = 0, 2 do
-			local a = k / 3 * math.pi * 2 + 0.3
-			local cx, cz = math.cos(a) * 25, math.sin(a) * 25
-			ring(3.4, 1.4, cx, cz)
-			for t = 0, 2 do
-				local r = 18.6 + t * 1.7
-				local u, v = math.cos(a) * r, math.sin(a) * r
-				add(gr.pieces, "Flat", "Block", u, ground(s.x + u, s.z + v) + 0.02, v, 1.2, 0.5, 1.9, edge, { ry = -a, m = if winter then "Snow" else "Grass" })
+			ring(17, 2.4, 0, 0)
+			ring(10, 1.6, 0, 0)
+			-- Three small circles round the outside, a spoke to each.
+			for k = 0, 2 do
+				local a = k / 3 * math.pi * 2 + 0.3 + turn
+				local cx, cz = math.cos(a) * 25, math.sin(a) * 25
+				ring(3.4, 1.4, cx, cz)
+				for t = 0, 2 do
+					local r = 18.6 + t * 1.7
+					local u, v = math.cos(a) * r, math.sin(a) * r
+					add(gr.pieces, "Flat", "Block", u, ground(s.x + u, s.z + v) + 0.02, v, 1.2, 0.5, 1.9, edge, { ry = -a, m = flat })
+				end
 			end
+			-- The star sign burned into the middle: its stars scorched discs, its lines scorched
+			-- strips between them (8 across, inside the inner ring).
+			local R = 7.2
+			local function pt(i: number): (number, number)
+				local st = sign.stars[i]
+				return st[1] * R, -st[2] * R
+			end
+			for _, l in sign.lines do
+				local u0, v0 = pt(l[1])
+				local u1, v1 = pt(l[2])
+				local du, dv = u1 - u0, v1 - v0
+				local len = math.sqrt(du * du + dv * dv)
+				local mu, mv = (u0 + u1) / 2, (v0 + v1) / 2
+				add(gr.pieces, "Burn", "Block", mu, ground(s.x + mu, s.z + mv) + 0.04, mv, 0.45, 0.5, len, burnt, { ry = math.atan2(du, dv), m = flat })
+			end
+			for i = 1, #sign.stars do
+				local u, v = pt(i)
+				add(gr.pieces, "Burn", "Cylinder", u, ground(s.x + u, s.z + v) + 0.05, v, 0.5, 1.6, 1.6, burnt, { rz = HALF_PI, m = flat })
+			end
+			table.insert(out, gr)
 		end
-		add(gr.pieces, "Flat", "Cylinder", 0, ground(s.x, s.z) + 0.02, 0, 0.5, 4, 4, edge, { rz = HALF_PI, m = if winter then "Snow" else "Grass" })
-		table.insert(out, gr)
+		-- Circle 1 (the chain's start) and circles 2 to 4 (steps 3 to 5).
+		cropCircle("cropCircle", q.steps[1], 0, StarCircle.SIGNS[1], 0)
+		for k = 2, 4 do
+			cropCircle(`cropCircle{k}`, q.steps[k + 1], k + 1, StarCircle.SIGNS[k], k * 0.7)
+		end
 		local r = q.steps[2]
 		local rg = group("radio", q.id, r.x, ground(r.x, r.z), r.z, facing(r.x, r.z, 0, 0), 0, DONE)
 		radio(rg.pieces, 0, SINK - 0.6, 0, 0)
 		rg.blink = true
 		table.insert(out, rg)
+		-- The camps' old field radios: a trestle table with the set on it, a folding chair, a
+		-- tall guyed aerial mast and a battery box, facing out from the cliff.
+		for _, rd in StarCircle.RADIOS do
+			local st: any = nil
+			for _, x in q.steps do
+				if x.needs == StarCircle.tuneKey(rd.kind) then
+					st = x
+				end
+			end
+			local camp: any = nil
+			for _, cp in Landscape.CAMPS do
+				if cp.kind == rd.kind then
+					camp = cp
+				end
+			end
+			-- (Ahead: away from the cliff, toward the camp's track.)
+			local yaw = math.atan2(-camp.ox, -camp.oz)
+			local g = group(`campRadio_{rd.kind}`, q.id, st.x, st.y, st.z, yaw, 0, DONE)
+			local P = g.pieces
+			local wood, dark = "#8d6b44", "#5a3a24"
+			add(P, "Top", "Block", 0, 2.7, 0, 5, 0.25, 2.6, wood, { m = "WoodPlanks", solid = true })
+			for _, su in { -2.1, 2.1 } do
+				for _, sv in { -1, 1 } do
+					add(P, "Leg", "Block", su, 1.3, sv, 0.25, 2.6, 0.25, dark, { m = "Wood", rx = sv * 0.12 })
+				end
+				add(P, "Rail", "Block", su, 0.7, 0, 0.18, 0.18, 2.1, dark, { m = "Wood", lod = "fine" })
+			end
+			-- The set: a big valve radio with a glowing dial, headphones beside it.
+			add(P, "Set", "Block", 0.4, 3.85, 0.3, 2.6, 2.05, 1.5, "#4a3a2a", { m = "Wood" })
+			add(P, "Face", "Block", 0.4, 3.85, -0.47, 2.4, 1.85, 0.06, "#2b2b2b", { m = "Metal" })
+			add(P, "DialGlow", "Block", 0.85, 4.25, -0.51, 1.1, 0.5, 0.04, "#ffcf6b", { m = "Neon" })
+			add(P, "Needle", "Block", 0.7, 4.25, -0.54, 0.05, 0.45, 0.02, "#b23a2e", { lod = "fine" })
+			add(P, "Grille", "Block", -0.35, 3.6, -0.51, 0.9, 1, 0.04, "#c9b48a", { m = "Fabric" })
+			for k = 0, 2 do
+				add(P, "Knob", "Cylinder", 0.45 + k * 0.4, 3.35, -0.58, 0.18, 0.3, 0.3, "#1a1a1a", { rz = HALF_PI, ry = HALF_PI, lod = "fine" })
+			end
+			add(P, "Blink", "Ball", -0.75, 4.55, -0.5, 0.26, 0.26, 0.26, "#ff3b30", { m = "Neon" })
+			add(P, "Phones", "Cylinder", -1.7, 2.95, -0.2, 0.25, 0.9, 0.9, "#222222", { rz = HALF_PI, lod = "fine" })
+			add(P, "Phones", "Cylinder", -1.7, 2.95, 0.5, 0.25, 0.9, 0.9, "#222222", { rz = HALF_PI, lod = "fine" })
+			add(P, "Band", "Block", -1.7, 3.25, 0.15, 0.18, 0.1, 0.8, "#444444", { lod = "fine" })
+			add(P, "Notebook", "Block", 1.7, 2.86, -0.6, 0.9, 0.06, 1.2, "#e8dcc0", { ry = 0.2, m = "SmoothPlastic", lod = "fine" })
+			-- The chair, pulled out in front.
+			add(P, "Seat", "Block", 0, 1.6, -2.1, 1.6, 0.18, 1.5, "#3f5b3a", { m = "Fabric" })
+			add(P, "Back", "Block", 0, 2.6, -2.85, 1.6, 1.4, 0.15, "#3f5b3a", { m = "Fabric", rx = -0.12 })
+			for _, cu in { -0.7, 0.7 } do
+				add(P, "ChairLeg", "Block", cu, 0.8, -2.1, 0.12, 1.75, 0.12, "#7a7a7a", { m = "Metal", rx = 0.35 })
+				add(P, "ChairLeg", "Block", cu, 0.8, -2.1, 0.12, 1.75, 0.12, "#7a7a7a", { m = "Metal", rx = -0.35 })
+			end
+			-- The battery box and the cable up to the set.
+			add(P, "Battery", "Block", 2.4, 0.55, 1.4, 1.4, 1.1, 1, "#2e5e3e", { m = "SmoothPlastic", solid = true })
+			add(P, "Cable", "Block", 2.4, 1.9, 1.1, 0.12, 2.2, 0.12, "#222222", { lod = "fine" })
+			-- The mast behind, with its cross arms and three guy wires.
+			local mu, mv = -1.5, 3.6
+			add(P, "Mast", "Cylinder", mu, 7, mv, 14, 0.35, 0.35, "#9e9e9e", { rz = HALF_PI, m = "Metal", solid = true })
+			for k, h in { 10.5, 12.6 } do
+				add(P, "Arm", "Block", mu, h, mv, 3.2 - k * 0.8, 0.12, 0.12, "#9e9e9e", { m = "Metal" })
+			end
+			add(P, "MastTip", "Ball", mu, 14.1, mv, 0.4, 0.4, 0.4, "#ff3b30", { m = "Neon" })
+			for k = 0, 2 do
+				local a = k / 3 * math.pi * 2 + 0.4
+				local gu, gv = mu + math.cos(a) * 6, mv + math.sin(a) * 6
+				local du, dv, dy = gu - mu, gv - mv, -11
+				local len = math.sqrt(du * du + dv * dv + dy * dy)
+				local horiz = math.sqrt(du * du + dv * dv)
+				add(P, "Guy", "Block", (mu + gu) / 2, 6.5, (mv + gv) / 2, 0.06, 0.06, len, "#cfcfcf", {
+					ry = math.atan2(du, dv),
+					rx = math.atan2(11, horiz),
+					lod = "fine",
+				})
+				add(P, "Peg", "Block", gu, 0.2, gv, 0.25, 0.6, 0.25, dark, { m = "Wood", lod = "fine" })
+			end
+			g.blink = true
+			table.insert(out, g)
+		end
+		-- The crater: a ring of thrown-up earth, scorched ground, steaming rocks and the fallen star
+		-- glowing at its heart (shown once the star's fallen; the smoke and light: client/StarCircle).
+		local cr = q.steps[#q.steps]
+		local cg = group("starCrater", q.id, cr.x, cr.y, cr.z, 0, #q.steps, DONE)
+		local C = cg.pieces
+		local soil = if winter then "#7c7a78" else "#6b5139"
+		local scorch = if winter then "#55575e" else "#2f2620"
+		-- (Scorched ground in tiles that follow the slope, darker toward the middle.)
+		for iu = -3, 3 do
+			for iv = -3, 3 do
+				local u, v = iu * 3.2, iv * 3.2
+				local d = math.sqrt(u * u + v * v)
+				if d < 10.5 then
+					add(C, "Scorch", "Block", u, under(cg, u, v) + 0.03, v, 3.3, 0.4, 3.3, if d < 5 then scorch else soil, { m = "Ground" })
+				end
+			end
+		end
+		-- The thrown-up rim, low and lumpy, and clods flung out past it.
+		for k = 0, 35 do
+			local a = k / 36 * math.pi * 2
+			local rr = 11.6 + (k % 3) * 0.35
+			local u, v = math.cos(a) * rr, math.sin(a) * rr
+			add(C, "Rim", "Ball", u, under(cg, u, v), v, 3.6, 0.9 + (k % 4) * 0.18, 3.2, soil, { s = "Egg", ry = -a, m = "Ground" })
+		end
+		for k = 0, 9 do
+			local a = k / 10 * math.pi * 2 + 0.31
+			local rr = 15 + (k % 3) * 2.2
+			local u, v = math.cos(a) * rr, math.sin(a) * rr
+			add(C, "Clod", "Ball", u, under(cg, u, v) + 0.1, v, 1.2, 0.6, 0.9, soil, { s = "Egg", ry = a, m = "Ground", lod = "fine" })
+		end
+		for k = 0, 6 do
+			local a = k / 7 * math.pi * 2 + 0.5
+			local d = 6 + (k % 3)
+			local u, v = math.cos(a) * d, math.sin(a) * d
+			add(C, "Rock", "Ball", u, under(cg, u, v) + 0.4, v, 1.6 + (k % 2) * 0.8, 1.2, 1.4, "#4a4a52", { s = "Egg", ry = a, m = "Basalt" })
+		end
+		add(C, "Star", "Ball", 0, under(cg, 0, 0) + 0.5, 0, 3, 3, 3, "#fff3c4", { m = "Neon" })
+		for k = 0, 3 do
+			local a = k / 4 * math.pi * 2 + 0.2
+			local u, v = math.cos(a) * 2.2, math.sin(a) * 2.2
+			add(C, "Shard", "Block", u, under(cg, u, v) + 1, v, 0.5, 1.8, 0.5, "#c9b8ff", { m = "Neon", ry = a, rz = 0.4, lod = "fine" })
+		end
+		table.insert(out, cg)
 	end
 
 	-- Secret: The Founder's Key. Scratches on the back of the HIGHVALE sign, a chalk arrow at the
