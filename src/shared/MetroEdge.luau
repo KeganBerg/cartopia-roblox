@@ -674,13 +674,16 @@ function MetroEdge.sample(x: number, z: number): { h: number, road: number, lake
 	-- the hidden wall (MetroEdge.fixed), so the suburbs end at rock,
 	-- not at an invisible wall in an open field. Shared/Landscape's rim is the same range.
 	local past = MetroEdge.beyond(u, v, d)
-	if past > MetroEdge.CLIFF_OUT and fall > 0 then
+	-- (Its foot wanders back from the wall a little, with buttresses and gullies, so it never runs
+	-- in a dead straight line along the city's side.)
+	local foot = MetroEdge.CLIFF_OUT + MetroEdge.cliffWander(x, z)
+	if past > foot and fall > 0 then
 		-- (Sheerest at its foot, easing back near the top, with a few ledges.)
-		local k = smooth(MetroEdge.CLIFF_OUT, MetroEdge.CLIFF_OUT + MetroEdge.CLIFF_RUN, past) ^ 0.6
+		local k = smooth(foot, foot + MetroEdge.CLIFF_RUN, past) ^ 0.6
 		k = 0.85 * k + 0.15 * math.floor(k * 4 + 0.5) / 4
 		h += (90 + 200 * fbm(x / 300, z / 300, 304, 3)) * k * fall
 		-- Craggy peaks behind its top.
-		h += 240 * ridge(x / 500, z / 500, 305, 5) ^ 1.2 * smooth(MetroEdge.CLIFF_OUT + MetroEdge.CLIFF_RUN, 260, past) * fall
+		h += 240 * ridge(x / 500, z / 500, 305, 5) ^ 1.2 * smooth(foot + MetroEdge.CLIFF_RUN, 260, past) * fall
 	end
 	-- Down to the rim, where the far land (pressed down under all this) carries on.
 	h = lerp(h, MetroEdge.RIM_Y, smooth(OUT - 300, OUT - 5, d))
@@ -723,9 +726,18 @@ function MetroEdge.material(x: number, z: number, s: { h: number, road: number }
 	if d < S - MetroEdge.WALK and onParkPath(u, v) then
 		return "Pavement"
 	end
-	if slope > 1 or (slope > 0.75 and s.h > 90) then
+	-- Bare rock only where it's steep (the cliffs, the crags), all of a piece: a lower bar on high
+	-- ground speckled the hills' faces with rock wherever their slope hovered round it.
+	if slope > MetroEdge.ROCK_SLOPE then
+		-- (In winter, snow-filled gullies streak down the cliffs past the walls, so their rock
+		-- doesn't read as one long dark band along the city's side.)
+		if winter and slope < 4 and MetroEdge.beyond(u, v, d) > 0 and fbm(x / 90, z / 90, 310, 2) > 0.56 then
+			return "Snow"
+		end
 		-- (The cliffs past the walls show bands of darker slate, like shared/Landscape's rim.)
-		if slope > 1.1 and math.floor((s.h + 14 * fbm(x / 120, z / 120, 306, 2)) / 26) % 3 == 0 then
+		-- (Wavy and tilted, so no band runs level and straight along the cliff.)
+		local dip = 0.04 * (x + z)
+		if slope > 1.1 and math.floor((s.h + dip + 40 * fbm(x / 160, z / 160, 306, 2)) / 26) % 3 == 0 then
 			return "Slate"
 		end
 		return "Rock"
@@ -1021,6 +1033,14 @@ end
 -- highway). (d: boxDist(u, v), if known.)
 MetroEdge.CLIFF_OUT = 2 -- the cliff's foot is this far past the wall (the wall stands at its foot)
 MetroEdge.CLIFF_RUN = 46 -- and it's this far from foot to top
+MetroEdge.CLIFF_WANDER = 26 -- the foot wanders back from the wall by up to this
+MetroEdge.ROCK_SLOPE = 1.05 -- the hills are bare rock (not grass or snow) only this steep
+
+-- How far the cliff's foot stands back from MetroEdge.CLIFF_OUT at (x, z), 0..CLIFF_WANDER.
+function MetroEdge.cliffWander(x: number, z: number): number
+	local w = 34 * (fbm(x / 600, z / 600, 307, 3) - 0.2) + 14 * (fbm(x / 140, z / 140, 308, 2) - 0.5)
+	return math.clamp(w, 0, MetroEdge.CLIFF_WANDER)
+end
 function MetroEdge.beyond(u: number, v: number, d: number?): number
 	local past = (d or boxDist(u, v)) - MetroEdge.WALL
 	-- (In front the wall is broken for the roadside stop, whose sides are walled instead.)
