@@ -27,20 +27,20 @@ const DEEP = 0.35
 const SINK = 0.6 // a spot's frame sits this far under the street's top (FarmProps.SINK)
 
 // ---- Geometry: Roblox CFrames as { p, R (row-major 3x3) } and oriented boxes --------------------
-const mul = (A, B) => {
+export const mul = (A, B) => {
   const r = new Array(9)
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) r[i * 3 + j] = A[i * 3] * B[j] + A[i * 3 + 1] * B[3 + j] + A[i * 3 + 2] * B[6 + j]
   return r
 }
-const Ry = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, s, 0, 1, 0, -s, 0, c] }
+export const Ry = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, s, 0, 1, 0, -s, 0, c] }
 const Rz = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c, -s, 0, s, c, 0, 0, 0, 1] }
 const Rx = (a) => { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, c, -s, 0, s, c] }
-const I = [1, 0, 0, 0, 1, 0, 0, 0, 1]
+export const I = [1, 0, 0, 0, 1, 0, 0, 0, 1]
 const mv = (R, v) => [R[0] * v[0] + R[1] * v[1] + R[2] * v[2], R[3] * v[0] + R[4] * v[1] + R[5] * v[2], R[6] * v[0] + R[7] * v[1] + R[8] * v[2]]
 const cmul = (a, b) => { const v = mv(a.R, b.p); return { p: [a.p[0] + v[0], a.p[1] + v[1], a.p[2] + v[2]], R: mul(a.R, b.R) } }
 
 // client/Farmland's rest(): at (u, y, v), turned ry about up, rz about v, sail offset, then rx.
-function place(frame, p) {
+export function place(frame, p) {
   let cf = cmul(frame, { p: [p.u, p.y, p.v], R: mul(Ry(p.ry || 0), Rz(p.rz || 0)) })
   if (p.su || p.sy) cf = cmul(cf, { p: [p.su || 0, p.sy || 0, 0], R: I })
   if (p.rx) cf = cmul(cf, { p: [0, 0, 0], R: Rx(p.rx) })
@@ -50,7 +50,7 @@ function place(frame, p) {
 // The box a part fills (a cylinder lies along its x, as wide as its smaller other side).
 // A "Model" piece (one of the towns' trees, client/TownTrees) stands on its foot at (u, y, v): its
 // w x h x d box reaches from there up.
-function box(cf, p) {
+export function box(cf, p) {
   let w = p.w, h = p.h, d = p.d
   if (p.s === 'Model') cf = cmul(cf, { p: [0, h / 2, 0], R: I })
   if (p.s === 'Cylinder') { h = d = Math.min(h, d) }
@@ -64,7 +64,7 @@ function box(cf, p) {
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 // How far two boxes push into each other (separating-axis test): negative is the gap between them.
-function depth(A, B, stopBelow = -Infinity) {
+export function depth(A, B, stopBelow = -Infinity) {
   const T = [B.c[0] - A.c[0], B.c[1] - A.c[1], B.c[2] - A.c[2]]
   const axes = [...A.ax, ...B.ax]
   for (const a of A.ax) for (const b of B.ax) {
