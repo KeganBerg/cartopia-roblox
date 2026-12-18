@@ -78,6 +78,8 @@ require(script.IceCave).start()
 require(script.SkyRun).start()
 -- The Old Meridian Road's secret tunnel: its "SECRET FOUND!" title (client/OldRoad).
 require(script.OldRoad).start()
+-- Hollow Pines Funland, the abandoned fairground in the southern pines: built only near it (client/ThemePark).
+require(script.ThemePark).start()
 -- The Catacombs: Old Silas, the shack in the woods, the gate in the sewer and the four levels
 -- under it (client/Catacombs); the Inferno town theme they unlock (shared/Inferno).
 require(ReplicatedStorage.Shared:WaitForChild("Inferno"))

@@ -140,6 +140,7 @@ RollOdds.AURA_NAMES = {
 	wisp = "Wisp",
 	steelstorm = "Steelstorm",
 	stratosphere = "Stratosphere",
+	carnival = "Carnival Lights",
 }
 
 -- The machine's three kinds of roll.
@@ -255,6 +256,7 @@ RollOdds.SECRET_AURAS = {
 	{ id = "steelstorm", name = "Steelstorm", x = 0, color = "#ffc61a", luck = 2, secret = true, cars = { "steelstorm" } },
 	-- The Sky Climb's (the hardest secret): x2.
 	{ id = "stratosphere", name = "Stratosphere", x = 0, color = "#9fd3ff", luck = 2, secret = true, cars = { "stratosphere" } },
+	{ id = "carnival", name = "Carnival Lights", x = 0, color = "#ffcf3a", luck = 2, secret = true, cars = { "carnival" } }, -- Hollow Pines Funland
 } :: { any }
 
 -- A duplicate pays back this share of the car's price (coins; gems for a car sold for gems).

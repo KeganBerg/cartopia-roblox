@@ -542,6 +542,12 @@ IceCave.start(remotes, function(player: Player, text: string)
 		Prefs.keepIce(player, text)
 	end
 end)
+-- Hollow Pines Funland's Golden Tickets (server/ThemePark, shared/ThemePark), kept like the cave's.
+require(script.ThemePark).start(remotes, function(player: Player, text: string)
+	if Prefs.keepPark then
+		Prefs.keepPark(player, text)
+	end
+end)
 remotes.Parent = ReplicatedStorage
 Prefs.start(DataStoreService:GetDataStore("Prefs_v1"), prefsRemote, Players)
 -- The cities and secrets each player has found (their Warp rows wait until then: Prefs.watchFound).

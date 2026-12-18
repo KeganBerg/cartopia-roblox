@@ -1066,6 +1066,33 @@ export type Sample = {
 
 local CAMP_EASE = 40 -- how far a camp's pad eases into the land round it
 
+-- Hollow Pines Funland, the abandoned theme park (shared/ThemePark builds it): a round level pad
+-- r studs across at y in a hidden valley behind the southern forest's hills, easing into the
+-- slopes round it over `ease` studs, and an overgrown dirt track up to its gate from the Country
+-- Loop (track: { x0, z0 (on the road), x1, z1 (the gate) }), kept clear like a clearing.
+local PARK = { x = 120, z = 4330, y = 36, r = 178, ease = 60, track = { 120, 4000, 120, 4158 } }
+Landscape.PARK = PARK
+do
+	-- (The track starts at the loop's middle line, found by walking north from the gate.)
+	local z = PARK.track[4]
+	while z > 3700 and (Landscape.road(PARK.x, z)) > 1 do
+		z -= 1
+	end
+	PARK.track[2] = z
+end
+Landscape.PARK_TRACK_HALF = 6
+-- How far (x, z) is from the middle of the park's track (huge far from it).
+function Landscape.parkTrack(x: number, z: number): number
+	local t = PARK.track
+	if x < t[1] - 40 or x > t[3] + 40 or z < t[2] - 40 or z > t[4] + 40 then
+		return math.huge
+	end
+	local dx, dz = t[3] - t[1], t[4] - t[2]
+	local len2 = dx * dx + dz * dz
+	local k = math.clamp(((x - t[1]) * dx + (z - t[2]) * dz) / len2, 0, 1)
+	return math.sqrt((t[1] + dx * k - x) ^ 2 + (t[2] + dz * k - z) ^ 2)
+end
+
 -- The ground's top at (x, z), with the roads levelled into it: flat across each road and its
 -- verges, then blending into the land (cuttings into hills, embankments over dips).
 function Landscape.sample(x: number, z: number): Sample
@@ -1113,6 +1140,15 @@ function Landscape.sample(x: number, z: number): Sample
 	-- The quarry's cut: benches stepping back up into the cliff (Landscape.quarryCut).
 	if camp and camp.kind == "quarry" then
 		h = Landscape.quarryCut(camp, x, z, h)
+	end
+	-- The abandoned theme park's level ground in its hidden valley (Landscape.PARK).
+	local pk = PARK
+	local pdx, pdz = x - pk.x, z - pk.z
+	if math.abs(pdx) < pk.r + pk.ease and math.abs(pdz) < pk.r + pk.ease then
+		local pd = math.sqrt(pdx * pdx + pdz * pdz) - pk.r
+		if pd < pk.ease then
+			h = lerp(pk.y, h, smooth(0, pk.ease, pd))
+		end
 	end
 	return { h = h, road = d, lake = lakeQ(x, z), yard = yd }
 end
@@ -1341,6 +1377,10 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 			return if season == "winter" then "Snow" else "Ground"
 		end
 	end
+	if Landscape.parkTrack(x, z) < Landscape.PARK_TRACK_HALF - 1.5 then
+		-- (The theme park's old track: bare earth, grass creeping in at its edges.)
+		return "Ground"
+	end
 	if Landscape.cityDistance(x, z) <= 0 then
 		return "Pavement"
 	end
@@ -1392,9 +1432,13 @@ end
 
 Landscape.CLEARINGS = {
 	{ x = 3700, z = 4400, r = 30 }, -- the Catacombs' shack in the south-east woods
+	{ x = PARK.x, z = PARK.z, r = PARK.r }, -- Hollow Pines Funland (shared/ThemePark), and its track
 }
 -- Whether (x, z) is in a clearing, or within margin studs of one.
 function Landscape.clearing(x: number, z: number, margin: number?): boolean
+	if Landscape.parkTrack(x, z) < Landscape.PARK_TRACK_HALF + (margin or 0) then
+		return true
+	end
 	for _, c in Landscape.CLEARINGS do
 		local r = c.r + (margin or 0)
 		if (x - c.x) ^ 2 + (z - c.z) ^ 2 < r * r then
@@ -1449,6 +1493,50 @@ function Landscape.trees(season: string?): { { any } }
 			local kind = if w > 0.5 and hash(ix, iz, 10) < 0.55 then "oak" else "pine"
 			local tree: { any } = { x, z, here.h, kind, scale, hash(ix, iz, 12) * 2 * math.pi }
 			table.insert(out, tree)
+		end
+	end
+	-- Thick woods round the old fairground, so it's found, not seen from the loop road
+	-- (only the Big Wheel's top shows over the pines).
+	local pk = PARK
+	local CELL_P = 30
+	local nearby = {}
+	for _, t in out do
+		if math.abs(t[1] - pk.x) < pk.r + 220 and math.abs(t[2] - pk.z) < pk.r + 220 then
+			table.insert(nearby, t)
+		end
+	end
+	for ix = -12, 12 do
+		for iz = -12, 12 do
+			local x = pk.x + (ix + 0.1 + 0.8 * hash(ix, iz, 31)) * CELL_P
+			local z = pk.z + (iz + 0.1 + 0.8 * hash(ix, iz, 32)) * CELL_P
+			local d = math.sqrt((x - pk.x) ^ 2 + (z - pk.z) ^ 2)
+			if d < pk.r + 14 or d > pk.r + 170 or hash(ix, iz, 33) > 0.85 - (d - pk.r) / 400 then
+				continue
+			end
+			local scale = 3.4 + 2.4 * hash(ix, iz, 34)
+			local here = Landscape.sample(x, z)
+			if here.road < Landscape.SHOULDER + Landscape.CROWN * scale + 2 or here.lake < 1.35 or here.h > Landscape.snowLine(season) - 30 then
+				continue
+			end
+			if Landscape.underBridge(x, z) or Landscape.clearing(x, z, Landscape.CROWN * scale) or Landscape.inRock(x, z, 4) then
+				continue
+			end
+			local dx = Landscape.sample(x + 6, z).h - Landscape.sample(x - 6, z).h
+			local dz = Landscape.sample(x, z + 6).h - Landscape.sample(x, z - 6).h
+			if math.sqrt(dx * dx + dz * dz) / 12 > 0.6 then
+				continue
+			end
+			local crowded = false
+			for _, t in nearby do
+				if (t[1] - x) ^ 2 + (t[2] - z) ^ 2 < 16 * 16 then
+					crowded = true
+					break
+				end
+			end
+			if crowded then
+				continue
+			end
+			table.insert(out, { x, z, here.h, if hash(ix, iz, 35) < 0.3 then "oak" else "pine", scale, hash(ix, iz, 36) * 2 * math.pi })
 		end
 	end
 	return out

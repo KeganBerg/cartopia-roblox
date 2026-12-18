@@ -323,6 +323,7 @@ Places.RUMOURS = {
 	-- (The Old Meridian Road out of the ring road's -x/-z corner, under the mountains to Highvale:
 	-- shared/Landscape.OLD_ROAD, shared/OldRoad.)
 	{ id = "tunnel", icon = "🚇", text = "Old truckers say the ring road's corner facing the city towers was never a dead end" },
+	{ id = "funland", icon = "🎡", text = "Campers in the southern pine hills hear an old fairground organ playing at night" },
 }
 
 -- ---- Secrets you've found (Warp menu) -----------------------------------------------------------
@@ -335,10 +336,11 @@ Places.SECRETS = {
 	{ id = "skyframe", name = "The Skyframe", sub = "The half-built tower by the Seaport", icon = "🏗️" },
 	{ id = "rooftop", name = "The Rooftop Run", sub = "A fire escape in downtown Meridian", icon = "🏙" },
 	{ id = "tunnel", name = "Hollow Peak Tunnel", sub = "The old road under the mountains to Highvale", icon = "🚇" },
+	{ id = "funland", name = "Hollow Pines Funland", sub = "The old fairground in the southern pines", icon = "🎡" },
 }
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
-Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, tunnel = true }
+Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true }
 
 -- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
 function Places.entered(id: string, x: number, y: number, z: number): boolean
@@ -355,6 +357,8 @@ function Places.entered(id: string, x: number, y: number, z: number): boolean
 	elseif id == "tunnel" then
 		-- (Well inside the Hollow Peak Tunnel, past its portals.)
 		return Places.inTunnel(x, y, z)
+	elseif id == "funland" then
+		return shared("ThemePark").inside(x, z)
 	end
 	return Places.FINDABLE[id] == true and Places.inside(id, x, z)
 end
@@ -390,6 +394,10 @@ function Places.secretSpot(id: string): { [string]: number }?
 		-- On the old road, short of the west portal, facing it.
 		local spot = shared("OldRoad").spot()
 		return { x = spot.x, y = spot.y, z = spot.z, lx = spot.x + spot.dx * 20, lz = spot.z + spot.dz * 20, drive = 1, dx = spot.dx, dz = spot.dz }
+	elseif id == "funland" then
+		-- On the dirt track just outside the chained gate, facing it.
+		local s = shared("ThemePark").GATE_SPOT
+		return { x = s.x, y = s.y, z = s.z, lx = s.lx, lz = s.lz }
 	end
 	return nil
 end
