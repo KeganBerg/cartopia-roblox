@@ -31,6 +31,14 @@ local Motion = require(script.Parent.Motion) :: any
 local Ui = require(script.Parent.Ui) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Detail = require(script.Parent.Detail) :: any
+local Pictures = require(Shared:WaitForChild("Pictures")) :: any
+-- Uploaded pictures laid over pieces (Piece.tex: the stacked bone ends on the bone banks).
+local TEXTURES: { [string]: any } = (function()
+	local ok, cat = pcall(function()
+		return require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
+	end)
+	return if ok and cat and cat.TEXTURES then cat.TEXTURES else {}
+end)()
 
 local Catacombs = {}
 
@@ -183,6 +191,23 @@ local function make(p: any): BasePart
 	part.CastShadow = false
 	if p.t then
 		part.Transparency = p.t
+	end
+	local tile = p.tex and TEXTURES[p.tex]
+	if tile and (tile.image or 0) > 0 then
+		for _, face in p.texFaces or { "Back", "Top", "Left", "Right" } do
+			local tex = Instance.new("Texture")
+			tex.Name = "Tile"
+			Pictures.set(tex, "Texture", tile.image)
+			tex.Face = (Enum.NormalId :: any)[face]
+			tex.StudsPerTileU = tile.span
+			tex.StudsPerTileV = tile.span
+			-- (Each bank starts the picture somewhere else, so neighbours don't line up.)
+			tex.OffsetStudsU = (p.x * 0.37 + p.z * 0.61) % tile.span
+			if p.texColour then
+				tex.Color3 = Color3.fromHex(p.texColour)
+			end
+			tex.Parent = part
+		end
 	end
 	if p.text then
 		local gui = Instance.new("SurfaceGui")

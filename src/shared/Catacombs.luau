@@ -325,7 +325,9 @@ local function candle(list: { Piece }, f: Frame, a: number, y: number, l: number
 	end
 end
 
--- A skull facing +l (the room) at (a, y, l), size k (1: a real skull's size, about 1 stud).
+-- A skull facing +l (the room) at (a, y, l), size k (1: a real skull's size, about 1 stud):
+-- the domed cranium, the narrower face under it with cheekbones, deep eye sockets, the nose hole,
+-- a row of teeth and the jaw (Kegan, 2026-12-18: the old ones were an egg with dots).
 local function skull(list: { Piece }, f: Frame, a: number, y: number, l: number, k: number, colour: string?, yaw: number?, fine: boolean?)
 	local c = colour or BONE
 	local g = frame(f.x, f.y, f.z, f.yaw)
@@ -334,61 +336,75 @@ local function skull(list: { Piece }, f: Frame, a: number, y: number, l: number,
 	g.x, g.z = f.x + a * cy + l * sy, f.z - a * sy + l * cy
 	g.y = f.y + y
 	g.yaw = f.yaw + (yaw or 0)
-	put(list, g, "Skull", "Egg", 0, 0.05 * k, 0, 0.9 * k, 0.95 * k, 1.05 * k, c, "SmoothPlastic", { fine = fine })
-	put(list, g, "Jaw", "Block", 0, -0.42 * k, 0.22 * k, 0.6 * k, 0.28 * k, 0.5 * k, shade(c, 0.92), "SmoothPlastic", { fine = fine })
+	local dark = "#1a130d"
+	put(list, g, "Skull", "Egg", 0, 0.12 * k, -0.08 * k, 0.92 * k, 0.9 * k, 1.05 * k, c, "SmoothPlastic", { fine = fine })
+	put(list, g, "SkullFace", "Egg", 0, -0.2 * k, 0.16 * k, 0.76 * k, 0.56 * k, 0.72 * k, shade(c, 0.97), "SmoothPlastic", { fine = fine })
 	for _, e in { -1, 1 } do
-		put(list, g, "Eye", "Ball", e * 0.2 * k, 0.02 * k, 0.43 * k, 0.26 * k, 0.26 * k, 0.26 * k, "#140f0b", "SmoothPlastic", { fine = true })
+		put(list, g, "Eye", "Egg", e * 0.2 * k, 0.0, 0.4 * k, 0.28 * k, 0.25 * k, 0.24 * k, dark, "SmoothPlastic", { fine = true })
+		put(list, g, "Cheek", "Egg", e * 0.3 * k, -0.16 * k, 0.27 * k, 0.2 * k, 0.16 * k, 0.3 * k, shade(c, 1.04), "SmoothPlastic", { fine = true })
 	end
-	put(list, g, "Nose", "Wedge", 0, -0.18 * k, 0.48 * k, 0.12 * k, 0.16 * k, 0.08 * k, "#140f0b", "SmoothPlastic", { fine = true })
+	put(list, g, "Nose", "Egg", 0, -0.17 * k, 0.47 * k, 0.11 * k, 0.17 * k, 0.08 * k, dark, "SmoothPlastic", { fine = true })
+	put(list, g, "Teeth", "Block", 0, -0.4 * k, 0.43 * k, 0.36 * k, 0.1 * k, 0.08 * k, shade(c, 1.1), "SmoothPlastic", { fine = true })
+	put(list, g, "Jaw", "Egg", 0, -0.52 * k, 0.2 * k, 0.6 * k, 0.26 * k, 0.5 * k, shade(c, 0.92), "SmoothPlastic", { fine = fine })
 end
 Catacombs.skull = skull
 
--- A long bone lying along a (length len) at (a, y, l), knobbed both ends.
+-- A long bone lying along a (length len) at (a, y, l): the shaft, and at each end a knuckle of two
+-- lobes side by side (a femur's ends), read from a step away.
 local function bone(list: { Piece }, f: Frame, a: number, y: number, l: number, len: number, yaw: number?, colour: string?, fine: boolean?)
 	local c = colour or BONE
 	local yy = yaw or 0
-	put(list, f, "Bone", "Cylinder", a, y, l, len, 0.26, 0.26, c, "SmoothPlastic", { ry = yy, fine = fine })
+	put(list, f, "Bone", "Cylinder", a, y, l, len - 0.3, 0.22, 0.22, c, "SmoothPlastic", { ry = yy, fine = fine })
 	local ca, sa = math.cos(yy), math.sin(yy)
-	-- (Each end one knuckle, a ball stretched across the bone: two lobes read from a step away.)
+	-- (Each end one knuckle stretched across the bone, wider than the shaft: reads as the two
+	-- lobes of a femur's end from a step away, one piece each.)
 	for _, e in { -1, 1 } do
-		put(list, f, "Knob", "Egg", a + e * len / 2 * ca, y, l - e * len / 2 * sa, 0.36, 0.36, 0.62, c, "SmoothPlastic", { ry = yy, fine = true })
+		put(list, f, "Knob", "Egg", a + e * (len / 2 - 0.15) * ca, y, l - e * (len / 2 - 0.15) * sa, 0.3, 0.32, 0.5, shade(c, 0.97), "SmoothPlastic", { ry = yy, fine = fine })
 	end
 end
 Catacombs.bone = bone
 
+-- A bank of bones stacked end-on, the ossuary's way: a block whose faces carry the picture of the
+-- bone ends (tools/models/props: Catalog.TEXTURES.cata_boneends; until it's uploaded, a plain
+-- bone-brown block, never the old Pebble pattern).
+local function bank(list: { Piece }, f: Frame, a: number, y: number, l: number, w: number, h: number, d: number, o: { [string]: any }?)
+	local q = { tex = "cata_boneends", solid = true }
+	for key, v in o or {} do
+		q[key] = v
+	end
+	return put(list, f, "BoneBank", "Block", a, y, l, w, h, d, "#5e533f", "SmoothPlastic", q)
+end
+Catacombs.bank = bank
+
 -- A wall of bones in a frame whose +l points out of the wall into the room, its face at l = 0,
--- `len` along a, from the floor up `h`: Paris-style courses of bone ends (the Pebble material reads
--- as stacked knuckles end-on), a band of skulls, a cornice of bones laid along it, a skull cross.
+-- `len` along a, from the floor up `h`: Paris-style banks of bone ends, a stone ledge with a band
+-- of skulls on it, the upper bank set back, a cornice of long bones laid along the top, and on
+-- rich walls a cross of skulls set into the upper bank.
 local function boneWall(list: { Piece }, f: Frame, len: number, h: number, seed: number, rich: boolean)
-	-- The stacked bone ends, two tones in courses, built out from the wall's face (l 0..0.8).
-	put(list, f, "BoneBank", "Block", 0, h * 0.25, 0.4, len, h * 0.5, 0.8, BONE_OLD, "Pebble", { solid = true })
-	put(list, f, "BoneBank", "Block", 0, h * 0.5 + h * 0.18, 0.35, len, h * 0.36, 0.7, BONE, "Pebble", { solid = true })
-	-- Courses of femurs laid along both banks' faces (fine).
-	for c = 0, 3 do
-		put(list, f, "BoneCourse", "Cylinder", 0, 0.5 + c * (h * 0.5 - 1) / 3.5, 0.82, len - 0.2, 0.44, 0.44, if c % 2 == 0 then BONE else BONE_OLD, "SmoothPlastic", { fine = true })
-	end
-	for c = 0, 1 do
-		put(list, f, "BoneCourse", "Cylinder", 0, h * 0.5 + 0.9 + c * h * 0.13, 0.72, len - 0.2, 0.4, 0.4, if c % 2 == 0 then BONE_OLD else BONE, "SmoothPlastic", { fine = true })
-	end
-	-- A ledge of long bones laid along between the courses, the skulls sitting on it.
-	put(list, f, "BoneLedge", "Block", 0, h * 0.5 - 0.35, 0.95, len, 0.3, 0.5, BONE_OLD, "Pebble", {})
-	local n = math.max(2, math.floor(len / 2.4))
+	local lower, upper = h * 0.5, h * 0.36
+	bank(list, f, 0, lower / 2, 0.4, len, lower, 0.8)
+	bank(list, f, 0, lower + 0.35 + upper / 2, 0.32, len, upper, 0.64)
+	-- The ledge: a limestone shelf with a lip, the skulls sitting on it.
+	put(list, f, "BoneLedge", "Block", 0, lower + 0.17, 0.62, len, 0.34, 1.24, "#857b66", "Limestone", { solid = true })
+	put(list, f, "LedgeLip", "Block", 0, lower + 0.05, 1.27, len, 0.14, 0.08, "#6e6553", "Limestone", { fine = true })
+	local n = math.max(2, math.floor(len / 1.9))
 	for k = 0, n - 1 do
 		local a = -len / 2 + (k + 0.5) * len / n
-		if not rich and k % 2 == 1 then
+		if not rich and k % 3 == 2 then
 			continue
 		end
-		skull(list, f, a, h * 0.5 + 0.3, 1.1, 0.95 + hash(seed, k, 1) * 0.12, if hash(seed, k, 2) < 0.3 then BONE_OLD else BONE, (hash(seed, k, 3) - 0.5) * 0.35, k % 2 == 1)
+		skull(list, f, a, lower + 0.34 + 0.6, 0.85, 0.9 + hash(seed, k, 1) * 0.12, if hash(seed, k, 2) < 0.3 then BONE_OLD else BONE, (hash(seed, k, 3) - 0.5) * 0.35, k % 2 == 1)
 	end
-	-- Bones laid along the top as a cornice.
-	for k = 0, math.floor(len / 3) - 1 do
-		bone(list, f, -len / 2 + 1.5 + k * 3, h * 0.86 + 0.15, 0.85, 2.7, (hash(seed, k, 4) - 0.5) * 0.08, BONE, true)
+	-- Long bones laid along the top as a cornice, ends overlapping a little.
+	for k = 0, math.floor(len / 2.8) - 1 do
+		bone(list, f, -len / 2 + 1.45 + k * 2.8, lower + 0.35 + upper + 0.13, 0.3 + (k % 2) * 0.22, 2.5, (hash(seed, k, 4) - 0.5) * 0.08, if k % 3 == 0 then BONE_OLD else BONE, true)
 	end
-	-- And a cross of skulls set into the upper course on rich walls (the ossuary's patterns).
+	-- And a cross of skulls set into the upper bank on rich walls (the ossuary's patterns).
 	if rich then
-		local a0 = (hash(seed, 9, 9) - 0.5) * (len - 6)
-		for _, d in { { 0, 0 }, { -1.1, 0 }, { 1.1, 0 }, { 0, 1.1 } } do
-			skull(list, f, a0 + d[1], h * 0.7 + d[2], 0.95, 0.8, BONE, 0, true)
+		local a0 = (hash(seed, 9, 9) - 0.5) * math.max(0, len - 6)
+		local yc = lower + 0.35 + upper * 0.55
+		for _, dd in { { 0, 0 }, { -0.95, 0 }, { 0.95, 0 }, { 0, 0.95 }, { 0, -0.95 } } do
+			skull(list, f, a0 + dd[1], yc + dd[2], 0.62, 0.72, BONE, 0, true)
 		end
 	end
 end
@@ -775,15 +791,16 @@ function Catacombs.cell1Pieces(i: number, j: number): { Piece }
 				local bf = frame(bx, y, bz, math.atan2(-px, -pz))
 				local len = CELL1 / 2 - HALF1
 				local bh = 2.6 + hash(seed, k * 2 + e, 71) * 0.8
-				put(out, bf, "BoneBank", "Block", 0, bh / 2, 0.3, len, bh, 0.6, BONE_OLD, "Pebble", { solid = true })
-				for c = 0, 1 do
-					local cyy = 0.5 + c * (bh - 0.9) / 1.6
-					put(out, bf, "BoneCourse", "Cylinder", 0, cyy, 0.62, len, 0.4, 0.4, if c % 2 == 0 then BONE else BONE_OLD, "SmoothPlastic", { fine = true })
+				bank(out, bf, 0, bh / 2, 0.3, len, bh, 0.6)
+				-- A stone coping along its top, long bones laid on it.
+				put(out, bf, "BoneLedge", "Block", 0, bh + 0.12, 0.33, len, 0.24, 0.72, "#857b66", "Limestone", { fine = true })
+				for b = 0, math.floor(len / 2.6) - 1 do
+					bone(out, bf, -len / 2 + 1.4 + b * 2.6, bh + 0.39, 0.3 + (b % 2) * 0.15, 2.4, (hash(seed, k * 8 + b, 77) - 0.5) * 0.1, if b % 2 == 0 then BONE else BONE_OLD, true)
 				end
-				put(out, bf, "BoneLedge", "Block", 0, bh + 0.12, 0.35, len, 0.25, 0.7, BONE_OLD, "Pebble", { fine = true })
 				if hash(seed, k * 2 + e, 72) < 0.4 then
-					local sa = (hash(seed, k * 2 + e, 76) - 0.5) * 4
-					skull(out, bf, sa, bh + 0.62, 0.4, 0.78 + hash(seed, k * 4 + e, 73) * 0.1, if hash(seed, k + e, 74) < 0.4 then BONE_OLD else BONE, (hash(seed, k, 75) - 0.5) * 0.4, true)
+					-- (At the bank's end, clear of the bones on its coping.)
+					local sa = len / 2 - 0.75
+					skull(out, bf, sa, bh + 0.8, 0.4, 0.78 + hash(seed, k * 4 + e, 73) * 0.1, if hash(seed, k + e, 74) < 0.4 then BONE_OLD else BONE, (hash(seed, k, 75) - 0.5) * 0.4, true)
 				end
 			end
 		end
@@ -902,7 +919,7 @@ local function level1Extras(): { Piece }
 		put(out, f, "StairWall", "Block", e * (HALF1 + 0.5), 9, 11.725, 1, 22, 20.45, STONE_DARK, "Limestone", { solid = true })
 		-- Bones stacked up the stair's sides, stepping up with it.
 		for k = 0, 4 do
-			put(out, f, "BoneBank", "Block", e * (HALF1 - 0.3), 1.2 + k * 2, 7.5 + k * 3.2, 0.6, 2.4, 3.2, BONE_OLD, "Pebble", {})
+			bank(out, f, e * (HALF1 - 0.3), 1.2 + k * 2, 7.5 + k * 3.2, 0.6, 2.4, 3.2, { solid = false, texFaces = { if e == 1 then "Left" else "Right", "Top", "Front", "Back" } })
 		end
 	end
 	put(out, f, "StairRoof", "Block", 0, 21, 11, HALF1 * 2 + 2, 1, 22, "#3d382f", "Limestone", { solid = true })
@@ -1740,30 +1757,54 @@ local function skeleton(out: { Piece }, f: Frame, a: number, l: number, sitting:
 		end
 		return
 	end
-	-- Standing: skull, ribcage, arms, pelvis, legs (about avatar height).
-	skull(out, g, 0, 4.6, 0, 1.05, c, 0, fine)
-	if tag then
-		for _, p in { out[#out], out[#out - 1], out[#out - 2], out[#out - 3] } do
-			p.tag = tag
+	-- Standing (about avatar height, facing +l; Kegan, 2026-12-18: the guard had no head and a
+	-- boxy body): a skull on a neck of vertebrae, a spine, a ribcage of curved ribs round a
+	-- breastbone, collarbones and shoulder blades, arms and legs of round bones with knobbed
+	-- joints, a pelvis, hands and feet.
+	local first = #out + 1
+	skull(out, g, 0, 4.75, 0.05, 1.05, c, 0, fine)
+	for k = 0, 2 do
+		put(out, g, "Neck", "Cylinder", 0, 4.13 - k * 0.14, -0.05, 0.12, 0.2, 0.2, shade(c, 0.95), "SmoothPlastic", o({ rz = HALF_PI, fine = k == 1 }))
+	end
+	for k = 0, 5 do
+		put(out, g, "Vertebra", "Block", 0, 3.75 - k * 0.3, -0.22, 0.24, 0.2, 0.24, shade(c, if k % 2 == 0 then 1 else 0.94), "SmoothPlastic", o({ fine = k % 2 == 1 }))
+	end
+	-- The ribcage: each rib a pair of bars bent forward round the chest, shorter going down.
+	for k = 0, 3 do
+		local ry0 = 3.55 - k * 0.3
+		local half = 0.62 - k * 0.05
+		for _, e in { -1, 1 } do
+			put(out, g, "Rib", "Cylinder", e * half * 0.62, ry0, -0.08, half * 0.9, 0.12, 0.12, c, "SmoothPlastic", o({ ry = e * 0.5, rz = e * 0.12, fine = k == 3 }))
+			put(out, g, "Rib", "Cylinder", e * half * 0.55, ry0 - 0.08, 0.28, half * 0.7, 0.11, 0.11, c, "SmoothPlastic", o({ ry = -e * 0.75, rz = e * 0.18, fine = true }))
 		end
 	end
-	put(out, g, "Spine", "Block", 0, 3, -0.15, 0.3, 2.4, 0.3, c, "SmoothPlastic", o())
-	for k = 0, 3 do
-		put(out, g, "Rib", "Block", 0, 3.6 - k * 0.42, 0.05, 1.5 - k * 0.15, 0.14, 0.8, c, "SmoothPlastic", o({ fine = k % 2 == 1 }))
-	end
-	put(out, g, "Pelvis", "Block", 0, 2, 0, 1.2, 0.45, 0.7, c, "SmoothPlastic", o())
-	put(out, g, "Collar", "Cylinder", 0, 4.05, 0, 1.6, 0.16, 0.16, c, "SmoothPlastic", o({ fine = true }))
-	put(out, g, "Sternum", "Block", 0, 3.35, 0.38, 0.2, 1.1, 0.1, c, "SmoothPlastic", o({ fine = true }))
+	put(out, g, "Sternum", "Block", 0, 3.3, 0.42, 0.18, 0.95, 0.1, c, "SmoothPlastic", o())
 	for _, e in { -1, 1 } do
-		put(out, g, "Shoulder", "Egg", e * 0.82, 3.95, 0, 0.34, 0.34, 0.34, c, "SmoothPlastic", o({ fine = true }))
-		put(out, g, "Arm", "Block", e * 0.9, 3.35, 0, 0.22, 1.1, 0.22, c, "SmoothPlastic", o({ rz = e * 0.1 }))
-		put(out, g, "Forearm", "Block", e * 0.98, 2.35, 0.08, 0.2, 1, 0.2, c, "SmoothPlastic", o({ rx = -0.15 }))
-		put(out, g, "Hand", "Block", e * 1, 1.7, 0.15, 0.12, 0.4, 0.28, c, "SmoothPlastic", o({ fine = true }))
-		put(out, g, "Hip", "Egg", e * 0.5, 2.05, 0, 0.5, 0.45, 0.55, c, "SmoothPlastic", o({ fine = true }))
-		put(out, g, "Leg", "Block", e * 0.4, 1.45, 0, 0.26, 0.95, 0.26, c, "SmoothPlastic", o())
-		put(out, g, "Knee", "Egg", e * 0.4, 0.95, 0.04, 0.34, 0.34, 0.34, c, "SmoothPlastic", o({ fine = true }))
-		put(out, g, "Shin", "Block", e * 0.4, 0.5, 0, 0.24, 0.85, 0.24, c, "SmoothPlastic", o())
-		put(out, g, "Foot", "Block", e * 0.4, 0.08, 0.2, 0.36, 0.16, 0.7, c, "SmoothPlastic", o())
+		put(out, g, "Collar", "Cylinder", e * 0.42, 3.92, 0.18, 0.75, 0.12, 0.12, c, "SmoothPlastic", o({ ry = e * 0.35 }))
+		put(out, g, "Blade", "Egg", e * 0.45, 3.55, -0.32, 0.55, 0.65, 0.1, shade(c, 0.94), "SmoothPlastic", o({ fine = true }))
+		-- The arm: shoulder, upper arm, elbow, two forearm bones, the hand's knuckles and fingers.
+		put(out, g, "Shoulder", "Ball", e * 0.82, 3.88, 0.05, 0.3, 0.3, 0.3, c, "SmoothPlastic", o())
+		put(out, g, "Arm", "Cylinder", e * 0.88, 3.33, 0.05, 1.0, 0.17, 0.17, c, "SmoothPlastic", o({ rz = HALF_PI + e * 0.08 }))
+		put(out, g, "Elbow", "Ball", e * 0.93, 2.8, 0.07, 0.22, 0.22, 0.22, c, "SmoothPlastic", o({ fine = true }))
+		for _, s2 in { -1, 1 } do
+			put(out, g, "Forearm", "Cylinder", e * 0.95 + s2 * 0.05, 2.32, 0.14, 0.9, 0.1, 0.1, c, "SmoothPlastic", o({ rz = HALF_PI, rx = 0.15, fine = s2 == 1 }))
+		end
+		put(out, g, "Hand", "Block", e * 0.97, 1.8, 0.22, 0.1, 0.22, 0.24, c, "SmoothPlastic", o())
+		put(out, g, "Fingers", "Block", e * 0.97, 1.58, 0.24, 0.08, 0.28, 0.2, shade(c, 0.95), "SmoothPlastic", o({ fine = true }))
+		-- The pelvis's wings, the hip joint, thigh, knee, shin, ankle and foot.
+		put(out, g, "Pelvis", "Egg", e * 0.32, 2.1, -0.02, 0.62, 0.48, 0.5, c, "SmoothPlastic", o({ rz = e * 0.35 }))
+		put(out, g, "Hip", "Ball", e * 0.38, 1.88, 0.05, 0.26, 0.26, 0.26, c, "SmoothPlastic", o({ fine = true }))
+		put(out, g, "Leg", "Cylinder", e * 0.38, 1.42, 0.05, 0.92, 0.18, 0.18, c, "SmoothPlastic", o({ rz = HALF_PI }))
+		put(out, g, "Knee", "Ball", e * 0.38, 0.94, 0.08, 0.26, 0.26, 0.26, c, "SmoothPlastic", o())
+		put(out, g, "Shin", "Cylinder", e * 0.38, 0.52, 0.05, 0.8, 0.15, 0.15, c, "SmoothPlastic", o({ rz = HALF_PI }))
+		put(out, g, "Foot", "Block", e * 0.4, 0.07, 0.22, 0.28, 0.14, 0.62, c, "SmoothPlastic", o())
+		put(out, g, "Heel", "Ball", e * 0.4, 0.12, -0.05, 0.2, 0.2, 0.2, c, "SmoothPlastic", o({ fine = true }))
+	end
+	put(out, g, "Sacrum", "Egg", 0, 2.05, -0.2, 0.32, 0.42, 0.22, shade(c, 0.94), "SmoothPlastic", o())
+	if tag then
+		for i = first, #out do
+			out[i].tag = tag
+		end
 	end
 end
 Catacombs.skeleton = skeleton
@@ -1812,16 +1853,44 @@ local function level3(): { Piece }
 	local gx, gy, gz = W(3, 75, 0, 105)
 	local gf = frame(gx, gy, gz, 0)
 	skeleton(out, gf, 0, 0, false, "guard", false)
-	put(out, gf, "Helm", "Egg", 0, 5.15, 0, 1.25, 0.8, 1.35, "#5a5a5e", "Metal", { tag = "guard" })
-	put(out, gf, "HelmCrest", "Block", 0, 5.55, 0, 0.18, 0.5, 1.3, "#7a1f1f", "Fabric", { tag = "guard" })
-	put(out, gf, "Breastplate", "Block", 0, 3.3, 0.1, 1.7, 1.6, 0.9, "#4c4c50", "Metal", { tag = "guard" })
-	put(out, gf, "Tabard", "Block", 0, 2.2, 0.48, 1.2, 1.6, 0.06, "#5a1414", "Fabric", { tag = "guard" })
-	put(out, gf, "Spear", "Block", 1.1, 3.2, 0.3, 0.16, 6.4, 0.16, "#3a2a1a", "Wood", { tag = "guard" })
-	put(out, gf, "SpearHead", "Wedge", 1.1, 6.6, 0.3, 0.1, 0.9, 0.4, "#9a9a9e", "Metal", { tag = "guard" })
-	put(out, gf, "Lantern", "Block", -1.1, 2.4, 0.6, 0.6, 0.9, 0.6, "#ffd27a", "Neon", { tag = "guard", t = 0.2, light = { colour = "#ffcf7a", range = 18, brightness = 1.4 } })
-	for _, e in { -1, 1 } do
-		put(out, gf, "EyeGlow", "Ball", e * 0.2, 4.66, 0.47, 0.18, 0.18, 0.18, "#ff3b20", "Neon", { tag = "guard" })
+	-- His kit (Kegan, 2026-12-18: rebuilt so he reads as an armoured skeleton): a rusted kettle
+	-- helm with a brim over his skull, red eyes burning in the sockets, a breastplate over the
+	-- ribs (the ribs showing under it), pauldrons, a belt with a tattered tabard, a spear with a
+	-- leaf blade, and his lantern on a chain.
+	local IRON2, RUST, CLOTH = "#55565a", "#6b4a35", "#5a1414"
+	local function kit(n: string, s2: string, a: number, y: number, l: number, w: number, h: number, d: number, c: string, m: string, o: { [string]: any }?)
+		local q: { [string]: any } = { tag = "guard" }
+		for key, v in o or {} do
+			q[key] = v
+		end
+		return put(out, gf, n, s2, a, y, l, w, h, d, c, m, q)
 	end
+	kit("Helm", "Egg", 0, 5.28, -0.04, 1.08, 0.78, 1.18, IRON2, "Metal")
+	kit("HelmBrim", "Cylinder", 0, 5.02, -0.02, 0.08, 1.38, 1.4, shade(IRON2, 0.85), "Metal", { rz = HALF_PI })
+	kit("HelmBand", "Cylinder", 0, 5.1, -0.04, 0.12, 1.12, 1.12, RUST, "CorrodedMetal", { rz = HALF_PI, fine = true })
+	kit("HelmSpike", "Wedge", 0, 5.78, -0.04, 0.14, 0.3, 0.14, shade(IRON2, 1.1), "Metal", { fine = true })
+	for _, e in { -1, 1 } do
+		kit("EyeGlow", "Ball", e * 0.21, 4.75, 0.47, 0.13, 0.13, 0.13, "#ff3b20", "Neon")
+		kit("Pauldron", "Egg", e * 0.86, 3.98, 0.02, 0.62, 0.4, 0.7, IRON2, "Metal", { rz = e * -0.35 })
+		kit("PauldronRim", "Egg", e * 0.9, 3.86, 0.02, 0.66, 0.16, 0.74, RUST, "CorrodedMetal", { rz = e * -0.35, fine = true })
+		kit("Greave", "Cylinder", e * 0.38, 0.55, 0.06, 0.55, 0.24, 0.26, IRON2, "Metal", { rz = HALF_PI, fine = true })
+	end
+	kit("Breastplate", "Egg", 0, 3.45, 0.2, 1.25, 1.05, 0.5, IRON2, "Metal")
+	kit("PlateRidge", "Block", 0, 3.45, 0.45, 0.08, 0.85, 0.06, shade(IRON2, 1.15), "Metal", { fine = true })
+	kit("Belt", "Cylinder", 0, 2.38, 0, 0.18, 1.0, 0.75, "#3a2a1a", "Leather", { rz = HALF_PI })
+	kit("Buckle", "Block", 0, 2.38, 0.38, 0.22, 0.16, 0.05, "#9a8a4a", "Metal", { fine = true })
+	kit("Tabard", "Block", 0, 1.75, 0.34, 0.75, 1.15, 0.05, CLOTH, "Fabric", { rx = 0.05 })
+	kit("TabardTear", "Wedge", 0.18, 1.08, 0.34, 0.3, 0.25, 0.05, CLOTH, "Fabric", { rz = math.pi, fine = true })
+	kit("TabardBack", "Block", 0, 1.85, -0.35, 0.8, 1.2, 0.05, shade(CLOTH, 0.85), "Fabric", { fine = true })
+	-- The spear in his right hand, a leaf blade on a socket.
+	kit("Spear", "Cylinder", 1.02, 3.1, 0.3, 6.2, 0.14, 0.14, "#3a2a1a", "Wood", { rz = HALF_PI })
+	kit("SpearSocket", "Cylinder", 1.02, 6.25, 0.3, 0.35, 0.2, 0.2, IRON2, "Metal")
+	kit("SpearHead", "Egg", 1.02, 6.8, 0.3, 0.1, 0.9, 0.32, shade(IRON2, 1.2), "Metal")
+	-- The lantern in his left: a cage round a glowing glass, on a ring.
+	kit("LanternRing", "Cylinder", -1.0, 2.0, 0.28, 0.06, 0.3, 0.3, IRON, "Metal", { fine = true })
+	kit("LanternCap", "Wedge", -1.0, 1.75, 0.28, 0.5, 0.2, 0.5, IRON, "Metal")
+	kit("Lantern", "Block", -1.0, 1.4, 0.28, 0.42, 0.55, 0.42, "#ffd27a", "Neon", { t = 0.2, light = { colour = "#ffcf7a", range = 18, brightness = 1.4 } })
+	kit("LanternBase", "Block", -1.0, 1.08, 0.28, 0.5, 0.08, 0.5, IRON, "Metal")
 	-- The north cells (x 60..180, z 210..250): a corridor along them, six cells with bars; lever 1
 	-- in the far cell.
 	room(out, 3, 100, 210, 140, 226, 12, { { side = "z0", at = 120, width = 8, height = 10 }, { side = "x0", at = 218, width = 6, height = 9 }, { side = "x1", at = 218, width = 6, height = 9 } }, DUNGEON)
@@ -2179,7 +2248,10 @@ local function level4(): { Piece }
 		put(out, gf, "BrazierFire", "Egg", e * 20, 3.4, 8, 2, 3.4, 2, "#ff8a2a", "Neon", { fx = "flame", light = { colour = "#ff7a2a", range = 26, brightness = 1.6, flicker = true } })
 	end
 	for k = 0, 6 do
-		put(out, gf, "Tooth", "Wedge", -4.5 + k * 1.5, 11.3, 1.4, 1.1, 1.6, 0.8, "#d9cfb2", "SmoothPlastic", { rz = math.pi })
+		-- Fangs hanging from the skull's upper jaw: rounded, long and short by turns, old ivory
+		-- (they were flat slabs that the lava's glow lit up like lamps).
+		local long = k % 3 == 0
+		put(out, gf, "Tooth", "Egg", -4.5 + k * 1.5, 12, 1.4, if long then 1.05 else 0.8, if long then 3.6 else 2.4, 0.75, if k % 2 == 0 then "#b9ab88" else "#a99a78", "SmoothPlastic", {})
 	end
 	put(out, gf, "Nose", "Wedge", 0, 16.5, 1.6, 3, 3, 1.4, "#000000", "SmoothPlastic", {})
 	for k = 0, 9 do
