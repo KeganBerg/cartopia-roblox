@@ -240,6 +240,272 @@ function MeadowLand.pathDistance(x: number, z: number, cap: number?): number
 	return math.sqrt(best)
 end
 
+-- Whether (x, z) is open meadow a thing may stand on (the rest is checked on the real ground).
+local function open(x: number, z: number, margin: number): boolean
+	if math.max(math.abs(x), math.abs(z)) > MeadowLand.REACH - margin then
+		return false
+	end
+	return not RoadClear.blocked(x, z, margin)
+end
+MeadowLand.open = open
+
+-- ---- Fun spots -------------------------------------------------------------------------------
+-- Places to play on the meadow (Kegan picked them, 2026-12-18): round every town and the hub, a
+-- sledding hill you ride down (server/FunSpots hands you a sled at the top), a campfire with log
+-- seats round it, and in winter a frozen pond you slide across (client/FunSpots). They sit on the
+-- meadow that's always there: round a town, between its land (TOWN_LAND) and its roads, and round
+-- the hub's square; never on a road, path, lane or another attraction.
+--   kind "hill": (x, z) is the top of the run, where the slope starts; (fx, fz) points down it.
+--   kind "pond", "fire": (x, z) is the middle.
+export type Spot = { kind: string, x: number, z: number, fx: number, fz: number, i: number }
+local SPOTS: { Spot } = {}
+MeadowLand.SPOTS = SPOTS
+
+MeadowLand.POND_R = 22 -- the ice's radius
+MeadowLand.FIRE_R = 9 -- the trodden circle round the fire
+-- The hill, along its run (a: studs down the slope from its top, b: studs across it).
+local HILL = {
+	H = 13, -- height over the meadow
+	BACK = -46, -- the foot of its back (where you walk up)
+	TOP = -14, -- the flat top runs from here to 0
+	SLOPE = 80, -- the slope runs down from 0 to here
+	RUN = 130, -- and the flat run-out past it, to here
+	HALF = 9, -- full height this far either side of the middle
+	FOOT = 26, -- and down to the meadow by here
+}
+MeadowLand.HILL = HILL
+local TOWN_LAND = 560 -- how far a town's land reaches from its middle (server/World TOWN)
+
+-- The hill's own height at (a, b) along/across its run.
+function MeadowLand.hillRise(a: number, b: number): number
+	local h
+	if a < HILL.BACK or a > HILL.SLOPE then
+		return 0
+	elseif a < HILL.TOP then
+		h = smooth(HILL.BACK, HILL.TOP, a)
+	elseif a <= 0 then
+		h = 1
+	else
+		h = 1 - smooth(0, HILL.SLOPE, a)
+	end
+	return HILL.H * h * (1 - smooth(HILL.HALF, HILL.FOOT, math.abs(b)))
+end
+
+-- Points over a spot's ground (with margin studs round it), for checking where it can go.
+local function footprint(kind: string, x: number, z: number, fx: number, fz: number, margin: number): { { number } }
+	local pts = {}
+	if kind == "hill" then
+		for a = HILL.BACK - margin, HILL.RUN + margin, 12 do
+			for b = -(HILL.FOOT + margin), HILL.FOOT + margin, 10 do
+				table.insert(pts, { x + fx * a - fz * b, z + fz * a + fx * b })
+			end
+		end
+	else
+		local r = (if kind == "pond" then MeadowLand.POND_R + 6 else MeadowLand.FIRE_R + 6) + margin
+		table.insert(pts, { x, z })
+		for k = 0, 11 do
+			local t = k / 12 * math.pi * 2
+			table.insert(pts, { x + math.cos(t) * r, z + math.sin(t) * r })
+			table.insert(pts, { x + math.cos(t) * r * 0.5, z + math.sin(t) * r * 0.5 })
+		end
+	end
+	return pts
+end
+
+-- How far a spot's ground reaches round its (x, z), for lookups.
+local function reach(s: Spot): number
+	return if s.kind == "hill" then HILL.RUN + 14 elseif s.kind == "pond" then MeadowLand.POND_R + 16 else MeadowLand.FIRE_R + 12
+end
+
+-- Whether (x, z) is within margin studs of a spot's ground.
+local function inSpot(x: number, z: number, margin: number): boolean
+	for _, s in SPOTS do
+		local dx, dz = x - s.x, z - s.z
+		if s.kind == "hill" then
+			local a, b = dx * s.fx + dz * s.fz, -dx * s.fz + dz * s.fx
+			if a > HILL.BACK - 12 - margin and a < HILL.RUN + 12 + margin and math.abs(b) < HILL.FOOT + 10 + margin then
+				return true
+			end
+		else
+			local r = reach(s) + margin
+			if dx * dx + dz * dz < r * r then
+				return true
+			end
+		end
+	end
+	return false
+end
+MeadowLand.inSpot = inSpot
+
+do
+	local verge = PITCH / 2 - RoadClear.ROAD_W / 2 - RoadClear.KERB -- a plot's middle to its roads' kerbs
+	-- Whether a spot fits at (x, z): all its ground on open meadow, off the paths and other spots;
+	-- round a town, all of it in the frame between the town's land and its roads.
+	local function fits(kind: string, x: number, z: number, fx: number, fz: number, cx: number, cz: number, town: boolean): boolean
+		for _, q in footprint(kind, x, z, fx, fz, 4) do
+			local px, pz = q[1], q[2]
+			local ox, oz = math.abs(px - cx), math.abs(pz - cz)
+			if town then
+				if math.max(ox, oz) < TOWN_LAND + 14 or ox > verge or oz > verge then
+					return false
+				end
+			elseif math.max(ox, oz) < RoadClear.HUB / 2 + 30 then
+				return false
+			end
+			if not open(px, pz, 6) or MeadowLand.pathDistance(px, pz, 14) < MeadowLand.PATH_HALF + 6 or inSpot(px, pz, 14) then
+				return false
+			end
+		end
+		return true
+	end
+	-- Tries the places round (cx, cz) in a shuffled order (the same every time) till one fits.
+	local function place(kind: string, cx: number, cz: number, town: boolean, seed: number)
+		local tries = {}
+		if town then
+			-- Along the middle of the frame round the town, on all four sides.
+			local mid = (TOWN_LAND + verge) / 2
+			for side = 0, 3 do
+				local nx, nz = if side == 0 then 1 elseif side == 2 then -1 else 0, if side == 1 then 1 elseif side == 3 then -1 else 0
+				for t = -600, 600, 30 do
+					local x, z = cx + nx * mid - nz * t, cz + nz * mid + nx * t
+					-- (A hill runs along the frame, either way.)
+					for _, dir in { 1, -1 } do
+						table.insert(tries, { x, z, -nz * dir, nx * dir, hash(side * 100 + t, dir, seed) })
+					end
+				end
+			end
+		else
+			-- Round the hub's square, nearest its footpath first (where players walk past).
+			for x = -640, 640, 30 do
+				for z = -640, 640, 30 do
+					for d = 0, 3 do
+						local fx, fz = if d == 0 then 1 elseif d == 2 then -1 else 0, if d == 1 then 1 elseif d == 3 then -1 else 0
+						local r = math.max(math.abs(x), math.abs(z))
+						table.insert(tries, { x, z, fx, fz, math.abs(r - HUB_TRAIL) / 300 + hash(x, z * 4 + d, seed) * 0.4 })
+					end
+				end
+			end
+		end
+		table.sort(tries, function(p, q)
+			return p[5] < q[5]
+		end)
+		for _, t in tries do
+			if fits(kind, t[1], t[2], t[3], t[4], cx, cz, town) then
+				table.insert(SPOTS, { kind = kind, x = t[1], z = t[2], fx = t[3], fz = t[4], i = #SPOTS + 1 })
+				return
+			end
+		end
+	end
+	local plot = 0
+	for ring = 1, RINGS do
+		for gx = -ring, ring do
+			for gz = -ring, ring do
+				if math.max(math.abs(gx), math.abs(gz)) ~= ring then
+					continue
+				end
+				plot += 1
+				for k, kind in { "hill", "pond", "fire" } do
+					place(kind, gx * PITCH, gz * PITCH, true, plot * 7 + k)
+				end
+			end
+		end
+	end
+	for k, kind in { "hill", "pond", "fire" } do
+		place(kind, 0, 0, false, 900 + k)
+	end
+end
+
+-- The spots by BUCKET-stud cell, for the surface's lookups.
+local spotBuckets: { [number]: { Spot } } = {}
+for _, s in SPOTS do
+	local r = reach(s)
+	for bx = math.floor((s.x - r) / BUCKET), math.floor((s.x + r) / BUCKET) do
+		for bz = math.floor((s.z - r) / BUCKET), math.floor((s.z + r) / BUCKET) do
+			local key = bucketKey(bx, bz)
+			local list = spotBuckets[key]
+			if not list then
+				list = {}
+				spotBuckets[key] = list
+			end
+			table.insert(list, s)
+		end
+	end
+end
+
+-- The spots whose ground may reach (x, z).
+function MeadowLand.spotsNear(x: number, z: number): { Spot }
+	return spotBuckets[bucketKey(math.floor(x / BUCKET), math.floor(z / BUCKET))] or {}
+end
+
+-- The pond's ice, a hill's packed run, the fire's trodden circle: the ground at (x, z) as the
+-- spots there shape it (top and mat as the open meadow's before).
+local function shapeSpots(x: number, z: number, winter: boolean, top: number, mat: string): (number, string)
+	for _, s in MeadowLand.spotsNear(x, z) do
+		local dx, dz = x - s.x, z - s.z
+		if s.kind == "hill" then
+			local a, b = dx * s.fx + dz * s.fz, -dx * s.fz + dz * s.fx
+			-- Smoothed flat under it (no drifts or patches), then the hill on that.
+			local w = (1 - smooth(HILL.FOOT, HILL.FOOT + 10, math.abs(b))) * smooth(HILL.BACK - 12, HILL.BACK, a) * (1 - smooth(HILL.RUN, HILL.RUN + 12, a))
+			if w > 0 then
+				local base = (if winter then SNOW else GRASS) + (noise(x / 26, z / 26, 14) - 0.5) * 0.15
+				top = top + (base - top) * w
+				top += MeadowLand.hillRise(a, b)
+				if w > 0.5 then
+					mat = if winter then "Snow" else "Grass"
+					-- The sleds' run, packed down the middle from the top to the end of the run-out.
+					if winter and math.abs(b) < 3 and a > HILL.TOP and a < HILL.RUN - 6 then
+						mat = "Path"
+					end
+				end
+				if winter then
+					top -= 0.25 * (1 - smooth(2.5, 4.5, math.abs(b))) * smooth(HILL.TOP, HILL.TOP + 6, a) * (1 - smooth(HILL.RUN - 12, HILL.RUN - 4, a))
+				end
+			end
+		else
+			local d = math.sqrt(dx * dx + dz * dz)
+			if s.kind == "pond" and winter then
+				local R = MeadowLand.POND_R
+				-- Level ice, a soft bank of snow round it, easing out into the meadow.
+				top = ICE + (top - ICE) * smooth(R, R + 14, d)
+				top += 0.9 * smooth(R, R + 3, d) * (1 - smooth(R + 4, R + 11, d))
+				if d < R then
+					mat = "Ice"
+				elseif d < R + 8 then
+					mat = "Snow"
+				end
+			elseif s.kind == "fire" then
+				local R = MeadowLand.FIRE_R
+				local flat = if winter then PATH.winter + 0.1 else EARTH
+				top = flat + (top - flat) * smooth(R, R + 10, d)
+				if d < 3.4 then
+					mat = "Earth"
+				elseif d < R then
+					mat = if winter then "Path" else "Earth"
+				elseif d < R + 4 and (mat == "Ice" or mat == "Earth") then
+					mat = if winter then "Snow" else "Grass"
+				end
+			end
+		end
+	end
+	return top, mat
+end
+
+-- The spots this season has (no pond out of winter: there's no ice to slide on).
+function MeadowLand.spots(season: string?): { Spot }
+	local out = {}
+	for _, s in SPOTS do
+		if s.kind ~= "pond" or season == "winter" then
+			table.insert(out, s)
+		end
+	end
+	return out
+end
+
+-- The ground's height (studs over MEADOW_TOP) at (x, z) on open meadow, well away from its edges
+-- (server/FunSpots stands the spots' things on it).
+function MeadowLand.groundTop(x: number, z: number, season: string?): number
+	return (MeadowLand.surface(x, z, season, 99, 99))
+end
 -- ---- The surface ----------------------------------------------------------------------------
 -- The ground's top (studs over MEADOW_TOP) and its material ("Snow", "Grass", "Earth", "Ice",
 -- "Path") at (x, z). edge: studs to the meadow's nearest edge (a road, a town's own land, a hole);
@@ -290,6 +556,7 @@ function MeadowLand.surface(x: number, z: number, season: string?, edge: number,
 	elseif dp < W + 8 then
 		top = path + (top - path) * smooth(W, W + 8, dp)
 	end
+	top, mat = shapeSpots(x, z, winter, top, mat)
 	-- Down under the flat parts at the meadow's edge.
 	top = MeadowLand.SINK + (top - MeadowLand.SINK) * smooth(2, 14, edge)
 	return top, mat
@@ -305,14 +572,6 @@ export type Prop = { kind: string, x: number, z: number, ry: number, pick: numbe
 local WINTER_KINDS = { "bench", "snowman", "fence", "sled", "rocks", "bench", "fence", "snowman" }
 local STOP = 75 -- studs of path between things along it
 
--- Whether (x, z) is open meadow a thing may stand on (the rest is checked on the real ground).
-local function open(x: number, z: number, margin: number): boolean
-	if math.max(math.abs(x), math.abs(z)) > MeadowLand.REACH - margin then
-		return false
-	end
-	return not RoadClear.blocked(x, z, margin)
-end
-MeadowLand.open = open
 
 -- Along each path, every STOP studs, alternately left and right of it.
 local stops: { [number]: { Prop } } = {}
@@ -373,7 +632,7 @@ function MeadowLand.cell(ix: number, iz: number, season: string?): { Prop }
 				p = q
 			end
 		end
-		local ok = open(p.x, p.z, 8) and MeadowLand.pathDistance(p.x, p.z, 20) > MeadowLand.PATH_HALF + 3
+		local ok = open(p.x, p.z, 8) and MeadowLand.pathDistance(p.x, p.z, 20) > MeadowLand.PATH_HALF + 3 and not inSpot(p.x, p.z, 4)
 		if ok and p.kind == "fence" and p.fx and p.fz and p.len then
 			-- (A fence's ends too: another path may cross near it.)
 			for _, e in { -0.5, 0.5 } do
@@ -392,7 +651,7 @@ function MeadowLand.cell(ix: number, iz: number, season: string?): { Prop }
 			-- (Spread over the cell in thirds, so two never land on each other.)
 			local x = (ix + (k - 1) / 3 + 0.05 + hash(ix, iz, 50 + k) * 0.25) * C
 			local z = (iz + 0.1 + hash(ix, iz, 60 + k) * 0.8) * C
-			if open(x, z, 24) and MeadowLand.pathDistance(x, z, 30) >= 24 then
+			if open(x, z, 24) and MeadowLand.pathDistance(x, z, 30) >= 24 and not inSpot(x, z, 8) then
 				local pick = hash(ix, iz, 70 + k)
 				local kind
 				if winter then
