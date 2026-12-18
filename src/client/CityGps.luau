@@ -635,8 +635,10 @@ local function step(dt: number)
 	local fwd = if arrowFwd then (arrowFwd :: Vector3):Lerp(fwdNow, ease(if car then 9 else 5)) else fwdNow
 	fwd = if fwd.Magnitude > 1e-3 then fwd.Unit else fwdNow
 	arrowFwd = fwd
-	local ahead = if car then 24 else 11
-	local high = if car then 9 else 3.6
+	-- (On foot it floats above head height: any lower and, from the camera behind you, your own
+	-- head hid it.)
+	local ahead = if car then 24 else 12
+	local high = if car then 9 else 5.5
 	local want = Vector3.new(at.X, 0, at.Z) + fwd * ahead
 	local road = route().groundY(Metro.toCity(at.X, at.Z))
 	want = Vector3.new(want.X, math.max(road, at.Y - 3) + high, want.Z)
