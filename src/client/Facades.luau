@@ -49,6 +49,7 @@ local REACH_LOW, OUT_LOW, MAX_LOW = 140, 170, 26
 -- How often the wanted chunks are worked out (seconds), and how long of each frame may go on
 -- building them.
 local EVERY = 0.2
+local FOCUS_FAR = 150 -- the camera's focus further than this from the camera isn't where it's looking
 local BUDGET = 0.002
 
 local SIDES = { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }
@@ -519,7 +520,12 @@ function Facades.start()
 			local character = Players.LocalPlayer and Players.LocalPlayer.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local low = lowGraphics()
-			local want = wanted(cam.CFrame.Position, cam.Focus.Position, if root then root.Position else nil, if low then REACH_LOW else REACH, if low then OUT_LOW else OUT, if low then MAX_LOW else MAX)
+			-- (A scene camera that never sets its focus: measure from the camera after all.)
+			local from = cam.Focus.Position
+			if (from - cam.CFrame.Position).Magnitude > FOCUS_FAR then
+				from = cam.CFrame.Position
+			end
+			local want = wanted(cam.CFrame.Position, from, if root then root.Position else nil, if low then REACH_LOW else REACH, if low then OUT_LOW else OUT, if low then MAX_LOW else MAX)
 			-- Drop what's no longer wanted; queue what's missing, nearest first.
 			local keep: { [FaceRec]: { [number]: boolean } } = {}
 			table.clear(queue)
