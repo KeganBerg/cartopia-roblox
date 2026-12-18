@@ -34,9 +34,9 @@ local N = CHUNK + 2 * PAD
 local SURFACE_LIFT = V / 2
 local TOP = MeadowLand.MEADOW_TOP
 -- The rows written: down past the edges' sunk ground (with a full voxel under it), up past the
--- highest drift.
+-- highest drift and the sled hills' tops (MeadowLand.HILL).
 local Y0 = math.floor((TOP + MeadowLand.SINK - SURFACE_LIFT - 2 * V) / V) * V
-local Y1 = math.ceil((TOP + 9 - SURFACE_LIFT) / V) * V
+local Y1 = math.ceil((TOP + 9 + MeadowLand.HILL.H - SURFACE_LIFT) / V) * V
 -- Chunks reaching this far out share voxels with the countryside's (server/Landscape writes Air
 -- over everything of its own chunks it doesn't fill), so they wait till it's done.
 local SHARED_FROM = Land.INNER - S
@@ -212,6 +212,11 @@ local function standing(x0: number, z0: number, clear: { boolean }, cap: { boole
 	local ground = world and world:FindFirstChild("Ground")
 	if ground then
 		table.insert(skip, ground)
+	end
+	-- (The fun spots' things, server/FunSpots: their ground is MeadowLand's own shape.)
+	local spots = world and world:FindFirstChild("FunSpots")
+	if spots then
+		table.insert(skip, spots)
 	end
 	local towns = workspace:FindFirstChild("Towns")
 	if towns then
