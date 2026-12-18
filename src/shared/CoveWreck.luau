@@ -72,7 +72,7 @@ local function skin(half: string, s: number, t: number, side: number): (number, 
 	return a, y + e, w * (1 - 0.012 * e)
 end
 
-local function plank(list: { Piece }, f: Frame, half: string, s0: number, s1: number, t0: number, t1: number, side: number, c: string, thick: number, o: { [string]: any }?)
+local function plank(list: { Piece }, f: Frame, half: string, s0: number, s1: number, t0: number, t1: number, side: number, c: string, thick: number, o: { [string]: any }?, row: number?)
 	local a00, y00, w00 = skin(half, s0, t0, side)
 	local a10, y10, w10 = skin(half, s1, t0, side)
 	local a01, y01, w01 = skin(half, s0, t1, side)
@@ -87,7 +87,9 @@ local function plank(list: { Piece }, f: Frame, half: string, s0: number, s1: nu
 	local r = K.axisX(xa, xy, xw, ua, uy, uw)
 	-- Pushed in by half its thickness, so its outer face is the skin.
 	local nx, ny, nz = K.apply(r, 0, 0, 1)
-	local push = -thick / 2 * (if nz * side > 0 then 1 else -1)
+	-- (Every other row stands 0.04 proud, so rows that overlap never share a face's plane.)
+	local proud = if (row or 0) % 2 == 0 then 0 else 0.04
+	local push = -(thick / 2 - proud) * (if nz * side > 0 then 1 else -1)
 	local ca, cy, cw = (a00 + a10 + a01 + a11) / 4 + nx * push, (y00 + y10 + y01 + y11) / 4 + ny * push, (w00 + w10 + w01 + w11) / 4 + nz * push
 	put(list, f, "Plank", "Block", ca, cy, cw, r, lx + 0.25, ly + 0.08, thick, c, "Wood", o or { solid = true })
 end
@@ -141,23 +143,25 @@ local function hull(list: { Piece }, half: string)
 			for k = 0, N - 1 do
 				if present(half, s, s1, k, side) then
 					local c = if k <= 2 then ALGAE[1 + math.floor(hash(s, k, side) * #ALGAE)] else WOOD[1 + math.floor(hash(s, k + 9, side) * #WOOD)]
-					local thick = if k == 6 or k == 8 then 1.0 else 0.6
+					local thick = if k == 6 or k == 8 then 1.0 else 0.6 + (k % 2) * 0.08 -- (alternate: no shared faces)
 					if k == 6 or k == 8 then
 						c = WOOD_DARK -- the wales: heavy dark strakes along her sides
 					end
-					plank(list, f, half, s, s1, k / N, (k + 1) / N, side, c, thick)
+					plank(list, f, half, s, s1, k / N, (k + 1) / N, side, c, thick, nil, k)
 				end
 			end
 			-- The bulwark over the deck: planks up to its height, a cap rail along the top.
 			local bul = math.min(bulwark(s), bulwark(s1))
 			local rows = math.max(2, math.ceil(bul / 1.6))
 			local ragged = (half == "bow" and s < Cove.BREAK_BOW + 4) or (half == "stern" and s1 > Cove.BREAK_STERN - 4)
+			-- (The boarding gap: no bulwark there, the net comes up to it.)
+			local gap = half == "bow" and side == -1 and math.abs(s - Cove.BOARD_GAP) < 0.01
 			for k = 0, rows - 1 do
-				if not ragged or hash(s, k, side + 7) > 0.5 then
-					plank(list, f, half, s, s1, 1 + k * bul / rows / 10, 1 + (k + 1) * bul / rows / 10, side, WOOD[1 + (k + math.floor(s)) % #WOOD], 0.5)
+				if (not ragged or hash(s, k, side + 7) > 0.5) and not gap then
+					plank(list, f, half, s, s1, 1 + k * bul / rows / 10, 1 + (k + 1) * bul / rows / 10, side, WOOD[1 + (k + math.floor(s)) % #WOOD], 0.5, nil, k + 1)
 				end
 			end
-			if not ragged then
+			if not ragged and not gap then
 				local a1, y1, w1 = skin(half, s, 1 + bul / 10, side)
 				local a2, y2, w2 = skin(half, s1, 1 + bul / 10, side)
 				beam(list, f, "Rail", "Block", a1, y1 + 0.25, w1 - 0.35 * side, a2, y2 + 0.25, w2 - 0.35 * side, 0.5, WOOD_PALE, "Wood", { solid = true }, 1.2)
@@ -206,15 +210,17 @@ local function hull(list: { Piece }, half: string)
 			local h = (t1 - t0) * Cove.depth(s0)
 			-- (The windows' row is left to the gallery below.)
 			local yy = Cove.depth(s0)
+			-- (Rows alternately a hair thicker: their overlapping faces never share a plane.)
+			local tt = 0.6 + (k % 2) * 0.08
 			if y > yy + 1 and y < yy + 6.6 then
 				for _, part in { -1, 1 } do
-					put(list, f, "Transom", "Block", a - 0.3, y, part * (w - 0.9), ID, 0.6, h + 0.08, 1.8, WOOD[1 + k % #WOOD], "Wood", { solid = true })
+					put(list, f, "Transom", "Block", a - 0.3, y, part * (w - 0.9), ID, tt, h + 0.08, 1.8, WOOD[1 + k % #WOOD], "Wood", { solid = true })
 				end
 				for _, u in { -3.6, 0, 3.6 } do
-					put(list, f, "Transom", "Block", a - 0.3, y, u + 1.8 * (if u >= 0 then 1 else -1) * 0 + (if u == 0 then 0 else 0), ID, 0.6, h + 0.08, 0.9, WOOD_DARK, "Wood", { solid = true })
+					put(list, f, "Transom", "Block", a - 0.3, y, u, ID, tt + 0.04, h + 0.08, 0.9, WOOD_DARK, "Wood", { solid = true })
 				end
 			else
-				put(list, f, "Transom", "Block", a - 0.3, y, 0, ID, 0.6, h + 0.08, w * 2 + 0.2, WOOD[1 + k % #WOOD], "Wood", { solid = true })
+				put(list, f, "Transom", "Block", a - 0.3, y, 0, ID, tt, h + 0.08, w * 2 + 0.2, WOOD[1 + k % #WOOD], "Wood", { solid = true })
 			end
 		end
 		-- Gallery windows: three lit panes (the light seen from the bridge at night), frames, a
@@ -226,9 +232,9 @@ local function hull(list: { Piece }, half: string)
 				local cu = u + 1.8
 				put(list, f, "Window", "Block", a - 0.45, yy + 3.8, cu, ID, 0.2, 4.6, 2.6, "#ffb347", "Neon", { t = 0.35, light = if i == 2 then { colour = "#ffb347", range = 18, brightness = 1.2 } else nil })
 				for _, dy in { -1.2, 0.6 } do
-					put(list, f, "Muntin", "Block", a - 0.6, yy + 3.8 + dy, cu, ID, 0.2, 0.2, 2.6, WOOD_DARK, "Wood")
+					put(list, f, "Muntin", "Block", a - 0.6, yy + 3.8 + dy, cu, ID, 0.3, 0.2, 2.6, WOOD_DARK, "Wood")
 				end
-				put(list, f, "Muntin", "Block", a - 0.6, yy + 3.8, cu, ID, 0.2, 4.6, 0.2, WOOD_DARK, "Wood")
+				put(list, f, "Muntin", "Block", a - 0.6, yy + 3.8, cu, ID, 0.3, 4.6, 0.2, WOOD_DARK, "Wood")
 				put(list, f, "Arch", "Cylinder", a - 0.55, yy + 6.1, cu, ID, 0.3, 2.9, 2.9, BRASS, "Metal")
 			end
 		end
@@ -500,7 +506,7 @@ local function crate(list: { Piece }, f: Frame, size: number, h: number, seed: n
 	local was = K.FINE
 	fine(true)
 	for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
-		put(list, f, "Batten", "Block", c[1] * (size / 2 - 0.1), -h / 2, c[2] * (size / 2 - 0.1), ID, 0.35, h + 0.02, 0.35, "#5a4026", "Wood", { tag = tag })
+		put(list, f, "Batten", "Block", c[1] * (size / 2 - 0.1), -h / 2, c[2] * (size / 2 - 0.1), ID, 0.35, h + 0.12, 0.35, "#5a4026", "Wood", { tag = tag })
 	end
 	put(list, f, "Stencil", "Block", 0, -h / 2, -size / 2 - 0.02, ID, size * 0.6, h * 0.35, 0.05, "#3a2a14", "SmoothPlastic", { tag = tag, t = 0.3 })
 	fine(was)
@@ -561,7 +567,7 @@ local function hops(list: { Piece }, course: string, hl: { any }, overY: (any) -
 		elseif look == "crates" or look == "crate" or look == "stack" then
 			local hgt = if look == "stack" then h.y + 1 else 3.6
 			local p = hit(list, h, course, i, "#8a6a45", "WoodPlanks", 0.5)
-			p.t = if look == "stack" then 0 else 1
+			p.t = 1
 			local f = K.frame(h.x, h.y, h.z, rotY(h.yaw))
 			crate(list, f, math.min(h.w, h.d), math.min(hgt, h.y - Cove.WATER + 1), i, tag)
 			if look == "crates" or look == "stack" then
@@ -662,9 +668,10 @@ local function hops(list: { Piece }, course: string, hl: { any }, overY: (any) -
 				fine(false)
 			end
 			hangFrom(list, h.x, h.y, h.z, overY(h), if look == "block" then 0.4 else 1.2, h.yaw, tag)
-		elseif look == "spar" or look == "crumble" or look == "yard" then
-			-- A broken yard (spar) hanging level on its ropes; a "crumble" one is a rotten hatch cover.
-			if look == "crumble" then
+		elseif look == "spar" or look == "crumble" or look == "cover" or look == "yard" then
+			-- A broken yard (spar) hanging level on its ropes; a "crumble" (or the hold's "cover") is
+			-- a rotten hatch cover.
+			if look == "crumble" or look == "cover" then
 				hit(list, h, course, i, "#5c4a36", "Wood", 0.5)
 				local f = K.frame(h.x, h.y, h.z, rotY(h.yaw))
 				fine(true)
@@ -966,11 +973,11 @@ local function props(list: { Piece })
 		fine(false)
 	end
 	do
-		local x, y, z = Cove.world("bow", 86, Cove.depth(86) + 3.1, -7)
+		local x, y, z = Cove.world("bow", 86, Cove.depth(86) + 3.1, 7)
 		barrel(list, x, y, z, 2.4, 3.1, nil, true)
-		local x2, y2, z2 = Cove.world("bow", 87.5, Cove.depth(87.5) + 3.1, -4.8)
+		local x2, y2, z2 = Cove.world("bow", 87.5, Cove.depth(87.5) + 3.1, 4.8)
 		barrel(list, x2, y2, z2, 2.4, 3.1, nil, true)
-		local cr = onDeck(103, -4)
+		local cr = onDeck(103, 4.5)
 		crate(list, K.sub(cr, 0, 3, 0, rotY(0.3)), 3, 3, 7, nil, true)
 		crate(list, K.sub(cr, 1, 5.4, 0.4, rotY(0.7)), 2.4, 2.4, 8, nil, true)
 	end
@@ -1246,7 +1253,7 @@ local function falls(list: { Piece })
 	for k = -3, 3 do
 		local z = F.z + k * 1.9
 		local len = top - bottom
-		put(list, nil, "Falls", "Block", x - 0.6 - math.abs(k) * 0.15, bottom + len / 2, z, rotZ(0.02), 0.6, len, 2.1, if k % 2 == 0 then "#d8f1ff" else "#bfe6f7", "Glass", { t = 0.35, tag = if k == 0 then "falls" else nil })
+		put(list, nil, "Falls", "Block", x - 0.6 - math.abs(k) * 0.15 - (k % 2) * 0.12, bottom + len / 2, z, rotZ(0.02), 0.6, len, 2.1, if k % 2 == 0 then "#d8f1ff" else "#bfe6f7", "Glass", { t = 0.35, tag = if k == 0 then "falls" else nil })
 	end
 	-- The lip it spills over and the stream back up the notch.
 	put(list, nil, "Lip", "Cylinder", x - 0.4, top, F.z, ID, 1.6, 1.8, 14, "#e6f6ff", "Glass", { t = 0.3 })
@@ -1298,6 +1305,19 @@ function Wreck.pieces(): { Piece }
 		put(list, nil, "BoomPost", "Cylinder", ax, (ay + Cove.LAND_Y) / 2, az, UP, ay - Cove.LAND_Y + Cove.QUARTER.rise, 1.6, 1.6, "#5a4026", "Wood", { solid = true })
 		rope(list, nil, bx, boomY + 0.6, bz, ax, ay + 9, az, 0.25, true)
 		put(list, nil, "BoomMast", "Cylinder", ax, ay + 4.5, az, UP, 9, 1.2, 1.2, "#5a4026", "Wood")
+	end
+	-- The way aboard: the boarding net, and a plank from it through the gap to the deck.
+	hops(list, "board", { Cove.BOARD }, function(_h: any): number
+		return 0
+	end)
+	do
+		local b, d = Cove.BOARD, Cove.BOARD_DECK
+		beam(list, nil, "BoardPlank", "Block", b.x, b.y - 0.7, b.z, d.x + (b.x - d.x) * 0.55, d.y + 0.05, d.z + (b.z - d.z) * 0.55, 0.3, "#7a5c3b", "WoodPlanks", { solid = true }, 2.6)
+		-- Gap posts either side.
+		for _, ds in { -1.6, 1.6 } do
+			local px, py, pz = Cove.world("bow", Cove.BOARD_GAP + 1.5 + ds, Cove.depth(Cove.BOARD_GAP + 1.5 + ds) + 1.6, -(Cove.beam(Cove.BOARD_GAP + 1.5 + ds) * 0.94 - 0.3))
+			put(list, nil, "GapPost", "Block", px, py, pz, ID, 0.6, 3.4, 0.6, WOOD_DARK, "Wood", { solid = true })
+		end
 	end
 	stair(list)
 	beach(list)

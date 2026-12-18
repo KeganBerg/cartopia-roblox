@@ -20,6 +20,7 @@ local WANT = {
 	skyframe = { car = "highrise", aura = "steelstorm", coins = 50000, gems = 1000, luck = 2 },
 	skyclimb = { car = "stratos", aura = "stratosphere", coins = 1000000, gems = 10000, luck = 2 },
 	funland = { car = "phantom", aura = "carnival", coins = 25000, gems = 750, luck = 2 },
+	cove = { car = "tidebreaker", aura = "tidecaller", coins = 250000, gems = 2500, luck = 1.4 },
 }
 
 return function(test)

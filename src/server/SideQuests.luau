@@ -199,11 +199,14 @@ end
 
 -- The flags steps can need (Step.needs): the ice cave's vault open (set by client/IceCave's puzzle on
 -- the server), each Catacombs level done (the next level's quest needs the one before), and the
--- Rooftop Run done (the Sky Climb starts at its crow's nest), and Hollow Pines Funland's power on.
-function SideQuests.flags(p: { [string]: number }, iceVault: boolean, parkPower: boolean?): { [string]: boolean }
+-- Rooftop Run done (the Sky Climb starts at its crow's nest), Hollow Pines Funland's power on, and the
+-- shipwreck cove's Brass Key taken and vault opened (server/Cove).
+function SideQuests.flags(p: { [string]: number }, iceVault: boolean, parkPower: boolean?, coveKey: boolean?, coveVault: boolean?): { [string]: boolean }
 	return {
 		IceVault = iceVault,
 		ParkPower = parkPower == true,
+		CoveKey = coveKey == true,
+		CoveVault = coveVault == true,
 		Cata1 = (p.cata1 or 0) >= Quests.DONE,
 		Cata2 = (p.cata2 or 0) >= Quests.DONE,
 		Cata3 = (p.cata3 or 0) >= Quests.DONE,
@@ -429,7 +432,7 @@ function SideQuests.start(pay: Pay)
 			end
 			-- (touch yields while a finished quest is written and paid: off the Heartbeat.)
 			task.spawn(function()
-				local made = self:touch(id, pos.X, pos.Z, pos.Y, SideQuests.flags(self.progress[id] or {}, player:GetAttribute("IceVault") == true, player:GetAttribute("ParkPower") == true))
+				local made = self:touch(id, pos.X, pos.Z, pos.Y, SideQuests.flags(self.progress[id] or {}, player:GetAttribute("IceVault") == true, player:GetAttribute("ParkPower") == true, player:GetAttribute("CoveKey") == true, player:GetAttribute("CoveVault") == true))
 				if #made == 0 or not player.Parent then
 					return
 				end

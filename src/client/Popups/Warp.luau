@@ -72,7 +72,7 @@ local function found(id: string): boolean
 	if id == "arena" then
 		id = "meridian"
 	end
-	if id ~= "meridian" and id ~= "highvale" and id ~= "sewer" and id ~= "icecave" then
+	if id ~= "meridian" and id ~= "highvale" and id ~= "sewer" and id ~= "icecave" and id ~= "cove" then
 		return true
 	end
 	local raw = game:GetService("Players").LocalPlayer:GetAttribute("FoundPlaces")

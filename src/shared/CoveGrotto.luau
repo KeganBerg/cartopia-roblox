@@ -103,9 +103,13 @@ local function room(list: { Piece }, name: string, seed: number)
 	local n = math.max(16, math.ceil(per / 10))
 	for k = 0, n - 1 do
 		local a = k / n * 2 * math.pi + (hash(seed, k, 1) - 0.5) * 0.06
+		local width = per / n * 1.5
 		local hole: any = nil
 		for _, h in holes do
-			local half = math.atan2(h.w / 2 + 5, (r.rx + r.rz) / 2)
+			-- (Clear of the tunnel by a slab's half-width: the ellipse's own radius there turns
+			-- studs along the wall into an angle.)
+			local rt = math.sqrt((r.rx * math.sin(h.a)) ^ 2 + (r.rz * math.cos(h.a)) ^ 2)
+			local half = (h.w / 2 + width / 2 + 1) / rt
 			if angleOff(a, h.a) < half then
 				hole = h
 			end
@@ -115,7 +119,6 @@ local function room(list: { Piece }, name: string, seed: number)
 		local nl = math.sqrt(nx * nx + nz * nz)
 		nx, nz = nx / nl, nz / nl
 		local yaw = math.atan2(nx, nz)
-		local width = per / n * 1.5
 		local colour = rockColour(seed, k)
 		if r.pit and hash(seed, k, 2) < 0.5 then
 			colour = WET[1 + k % #WET]
@@ -176,6 +179,24 @@ local function room(list: { Piece }, name: string, seed: number)
 	fine(false)
 end
 
+-- Whether (lx, lz) (grotto-local) is inside a tunnel's way other than t's.
+local function crossing(t: any, lx: number, lz: number): boolean
+	for _, o in Cove.TUNNELS do
+		if o ~= t then
+			local dx, dz = o.x1 - o.x0, o.z1 - o.z0
+			local len = math.sqrt(dx * dx + dz * dz)
+			local ux, uz = dx / len, dz / len
+			local px, pz = lx - o.x0, lz - o.z0
+			local along = px * ux + pz * uz
+			local across = math.abs(-px * uz + pz * ux)
+			if along > -o.w / 2 - 2 and along < len + o.w / 2 + 2 and across < o.w / 2 + 1 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- A tunnel: floor, two walls, a roof, mine timbers every few studs (the smugglers shored it up).
 local function tunnel(list: { Piece }, t: any, seed: number)
 	local dx, dz = t.x1 - t.x0, t.z1 - t.z0
@@ -192,9 +213,14 @@ local function tunnel(list: { Piece }, t: any, seed: number)
 		local z0 = k * len / n + len / n / 2
 		local seg = len / n + 1.5
 		for _, side in { -1, 1 } do
-			sub(z0, "Wall", "Block", side * (t.w / 2 + 2), t.h / 2 - 0.5, ypr(0, 0, side * (0.04 + 0.05 * hash(seed, k, side))), 4, t.h + 2, seg, rockColour(seed, k + side), "Slate", { solid = true })
+			-- (Not across another tunnel's way, where two meet.)
+			local wx, _, wz = K.at(f, side * (t.w / 2 + 2), 0, z0)
+			if crossing(t, wx - G.x, wz - G.z) then
+				continue
+			end
+			sub(z0, "Wall", "Block", side * (t.w / 2 + 2), t.h / 2 - 0.5, ypr(0, 0, side * (0.04 + 0.05 * hash(seed, k, side))), 4 + (k % 2) * 0.3, t.h + 2, seg, rockColour(seed, k + side), "Slate", { solid = true })
 		end
-		sub(z0, "Roof", "Block", (hash(seed, k, 5) - 0.5) * 1.2, t.h + 1.5, ypr(0, (hash(seed, k, 6) - 0.5) * 0.08, 0), t.w + 6, 3.5, seg, rockColour(seed, k + 3), "Slate", { solid = true })
+		sub(z0, "Roof", "Block", (hash(seed, k, 5) - 0.5) * 1.2, t.h + 1.5, ypr(0, (hash(seed, k, 6) - 0.5) * 0.08, 0), t.w + 6 + (k % 2) * 0.3, 3.5 + (k % 2) * 0.2, seg, rockColour(seed, k + 3), "Slate", { solid = true })
 		-- Timbers: two posts and a cap beam.
 		if k % 2 == 0 then
 			for _, side in { -1, 1 } do
@@ -549,7 +575,7 @@ local function cavern(list: { Piece })
 	for k = 0, 7 do
 		local z = 4 + k * 1.7
 		local top = (k + 1) * 1.25
-		gput(list, "Step", "Block", r.x, top / 2, z, ID, 8, top, 1.9, rockColour(43, k), "Slate", { solid = true })
+		gput(list, "Step", "Block", r.x, top / 2, z, ID, 8 + (k % 2) * 0.3, top, 1.9, rockColour(43, k), "Slate", { solid = true })
 	end
 	lantern(list, r.x + 5, 11.5, 16, true)
 	-- Stalagmites on the floor.
@@ -577,7 +603,11 @@ local function vault(list: { Piece })
 	local v = Cove.VAULT_DOOR
 	local dx, dz = v.x - G.x, v.z - G.z - 2.6
 	-- The door's frame.
-	gput(list, "DoorFrame", "Cylinder", dx, 5.6, dz, rotY(math.pi / 2), 1.2, 11.6, 11.6, "#4a4a4c", "Metal", { solid = true })
+	-- The door's frame: an iron ring of segments round the opening.
+	for k = 0, 15 do
+		local a = (k + 0.5) / 16 * math.pi * 2
+		gput(list, "DoorFrame", "Block", dx + math.cos(a) * 5.6, 5.6 + math.sin(a) * 5.6, dz, rotZ(a + math.pi / 2), 2.3, 1, 1.4, "#4a4a4c", "Metal")
+	end
 	for _, side in { -1, 1 } do
 		gput(list, "DoorJamb", "Block", dx + side * 6.5, 5.6, dz, ID, 2, 12, 2, ROCK[1], "Slate", { solid = true })
 	end

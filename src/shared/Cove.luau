@@ -327,6 +327,19 @@ do
 	Cove.DECK_DIR = deckDir
 end
 
+-- The way aboard: a boarding net down the bow half's port side (toward the beach's sign) from a gap
+-- in her bulwark (stations GAP0..GAP0+3), a plank across from it to the deck.
+Cove.BOARD_GAP = 89
+do
+	local s = Cove.BOARD_GAP + 1.5
+	local dx, dy, dz = Cove.world("bow", s, Cove.depth(s), -(Cove.beam(s) - 4))
+	local ex, ey, ez = Cove.world("bow", s, Cove.depth(s), -(Cove.beam(s) + 1.3))
+	local hx, _, hz = K.apply(Cove.BOW.r, 1, 0, 0)
+	local ground = Landscape.sample(ex, ez).h
+	Cove.BOARD = { kind = "ladder", x = ex, y = ey + 0.4, z = ez, w = 2, d = 2, yaw = math.atan2(hx, hz), bottom = ground - 0.5, look = "net" }
+	Cove.BOARD_DECK = { x = dx, y = dy, z = dz }
+end
+
 -- The landing in front of the captain's cabin (between the cabin's forward wall and the hold).
 function Cove.LANDING(): { x: number, y: number, z: number, yaw: number }
 	local s = (Cove.QUARTER.s1 + 16) / 2
@@ -352,7 +365,7 @@ do
 		{ "barrel", 8.6, -2.6, 2.6, 3.6, 3.6, 0, "barrels" },
 		{ "plank", 3.5, -6.5, 2.2, 5, 2.6, 0.3, "keel" },
 		{ "crate", -2.5, -6.5, 2.8, 4, 4, 0.25, "crate" },
-		{ "crumble", -8.5, -5.5, 2.4, 4.6, 4.6, 0.1, "cover" },
+		{ "crumble", -9.6, -4.4, 2.4, 4.4, 4.4, 0.1, "cover" },
 		{ "barrel", -14.5, -6.5, 3.2, 3.4, 3.4, 0, "barrel" },
 		{ "check", -18.5, 0.5, 3.8, 5, 5, 0, "stack" },
 		{ "barrel", -18, 7, 4.4, 3.4, 3.4, 0, "barrel" },
@@ -425,10 +438,40 @@ do
 	Cove.OUTSIDE = { x = ox, y = Landscape.sample(ox, z).h + 3, z = z, yaw = math.pi / 2 }
 end
 
+-- The beach's warning sign (shared/CoveWreck draws it), and the spot the Warp menu puts you by it,
+-- facing it (the wreck past it).
+do
+	local sx, sz = COVE.x, COVE.z - 40
+	Cove.SIGN = { x = sx, y = Landscape.sample(sx, sz).h, z = sz }
+	local x, z = sx - 4, sz - 6
+	Cove.BEACH_SPOT = { x = x, y = Landscape.sample(x, z).h, z = z, lx = sx, lz = sz }
+end
+
+-- On the wreck: aboard either half (on deck, in her hold, up her masts), not just beside her.
+function Cove.onWreck(x: number, y: number, z: number): boolean
+	if y < Cove.WATER - 4 or y > 90 then
+		return false
+	end
+	if Cove.inHold(x, z) and y > Cove.HOLD_WATER + 1 then
+		return true
+	end
+	local B = Cove.BOW
+	local dx, dz = x - B.x, z - B.z
+	local r = B.r
+	local a = r[1] * dx + r[7] * dz
+	local w = r[3] * dx + r[9] * dz
+	local s = Cove.BREAK_BOW + a
+	if a > 0 and s < Cove.SHIP_LEN + 2 and math.abs(w) < Cove.beam(math.min(s, Cove.SHIP_LEN)) + 1 then
+		local _, deckY = Cove.world("bow", s, Cove.depth(s), 0)
+		return y > deckY - 1
+	end
+	return false
+end
+
 -- The grotto's pocket under the ridge (deep under the land: server/Landscape fills only a dozen
 -- studs under the ground's top).
 Cove.GROTTO = { x = 4610, y = -110, z = -640 }
-Cove.BOX = { x0 = 4500, x1 = 4730, y0 = -135, y1 = -40, z0 = -760, z1 = -520 }
+Cove.BOX = { x0 = 4478, x1 = 4730, y0 = -135, y1 = -40, z0 = -760, z1 = -520 }
 
 function Cove.inGrotto(x: number, y: number, z: number): boolean
 	local b = Cove.BOX

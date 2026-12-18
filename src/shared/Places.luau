@@ -321,6 +321,7 @@ Places.RUMOURS = {
 	{ id = "skyframe", icon = "🏗️", text = "Dockers say a crane by the Seaport still has its cab light on" },
 	{ id = "rooftop", icon = "🏙", text = "Couriers say a fire escape by Meridian's tallest tower keeps going up" },
 	{ id = "funland", icon = "🎡", text = "Campers in the southern pine hills hear an old fairground organ playing at night" },
+	{ id = "cove", icon = "🏴‍☠️", text = "Fishermen on the lake bridge see a lantern at night in an old wreck's crow's nest" },
 }
 
 -- ---- Secrets you've found (Warp menu) -----------------------------------------------------------
@@ -333,10 +334,11 @@ Places.SECRETS = {
 	{ id = "skyframe", name = "The Skyframe", sub = "The half-built tower by the Seaport", icon = "🏗️" },
 	{ id = "rooftop", name = "The Rooftop Run", sub = "A fire escape in downtown Meridian", icon = "🏙" },
 	{ id = "funland", name = "Hollow Pines Funland", sub = "The old fairground in the southern pines", icon = "🎡" },
+	{ id = "cove", name = "Shipwreck Cove", sub = "The Saltwind's beach on the lake's east shore", icon = "🏴‍☠️" },
 }
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
-Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true }
+Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, cove = true }
 
 -- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
 function Places.entered(id: string, x: number, y: number, z: number): boolean
@@ -352,6 +354,10 @@ function Places.entered(id: string, x: number, y: number, z: number): boolean
 		return si ~= nil and si >= 3
 	elseif id == "funland" then
 		return shared("ThemePark").inside(x, z)
+	elseif id == "cove" then
+		-- (Found once you're on the wreck or down in the grotto, not from the beach.)
+		local Cove = shared("Cove")
+		return Cove.inGrotto(x, y, z) or Cove.onWreck(x, y, z)
 	end
 	return Places.FINDABLE[id] == true and Places.inside(id, x, z)
 end
@@ -378,6 +384,10 @@ function Places.secretSpot(id: string): { [string]: number }?
 	elseif id == "funland" then
 		-- On the dirt track just outside the chained gate, facing it.
 		local s = shared("ThemePark").GATE_SPOT
+		return { x = s.x, y = s.y, z = s.z, lx = s.lx, lz = s.lz }
+	elseif id == "cove" then
+		-- On the beach by the wreck's warning sign, facing the bow.
+		local s = shared("Cove").BEACH_SPOT
 		return { x = s.x, y = s.y, z = s.z, lx = s.lx, lz = s.lz }
 	end
 	return nil
