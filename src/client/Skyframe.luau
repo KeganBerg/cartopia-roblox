@@ -398,8 +398,11 @@ function Skyframe.start()
 					end
 				end
 				-- (The scissor's crossed arms: a second, mirrored arm each side.)
+				-- (A copy of the list: each twin carries the same tag, so remembering it adds to the
+				-- list, and walking the live list would clone twins of twins forever, filling the
+				-- player's memory until Roblox crashed.)
 				if mv.kind == "scissor" then
-					for _, arm in tagged[`arm:{mv.id}`] or {} do
+					for _, arm in table.clone(tagged[`arm:{mv.id}`] or {}) do
 						local twin = arm:Clone()
 						twin:SetAttribute("Twin", true)
 						twin.Parent = holder
