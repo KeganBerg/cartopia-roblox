@@ -9,6 +9,7 @@
 --   cluster    after tapping the first grouped ❗ badge
 --   warp       the Warp menu scrolled to its small map
 -- SIZE=844x390 lays the screens out at a phone's size. AT=x,z puts you there (default the hub).
+-- QUESTS="museum=4,cove=2" sets their Side Quest progress (secrets under way show search circles).
 -- Set src/shared/WorldMapArt.luau's ids to non-zero first to see the baked picture (build/worldmap).
 
 local fs = require("@lune/fs")
@@ -96,6 +97,7 @@ if process.env.AT then
 end
 hrp.CFrame = CFrame.new(atX, 3, atZ)
 player:SetAttribute("FoundPlaces", "[\"meridian\",\"highvale\"]")
+if process.env.QUESTS then player:SetAttribute("SideQuests", process.env.QUESTS) end
 
 local remotes = Instance.new("Folder")
 remotes.Name = "Cartopia"

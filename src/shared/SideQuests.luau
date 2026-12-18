@@ -1352,12 +1352,16 @@ function SideQuests.nearCrater(x: number, z: number): boolean
 	return (x - c.x) ^ 2 + (z - c.z) ^ 2 < 300 * 300
 end
 
--- The everyday quests' spots in the countryside, short of the farmland (Birdwatch's lake shore:
--- server/SideQuests checks quests near them too, as it does by the crater).
+-- Every quest's spots and givers in the countryside, short of the farmland (Birdwatch's lake shore,
+-- Bunker 9's island and masts, the Shipwreck Cove's beach: server/SideQuests checks quests near them
+-- too, as it does by the crater; tests/walkthrough checks every spot is watched).
 SideQuests.INLAND = {} :: { { number } }
 for _, q in SideQuests.LIST do
-	-- (And Bunker 9's: its island out in the lake, the bunker under it, its masts on the hills.)
-	if not q.secret or q.id == "bunker" then
+	do
+		local g = q.giver :: any
+		if g and not g.city and math.max(math.abs(g.x), math.abs(g.z)) < 4600 then
+			table.insert(SideQuests.INLAND, { g.x, g.z })
+		end
 		for _, st in q.steps do
 			if math.max(math.abs(st.x), math.abs(st.z)) < 4600 and not (q.giver and (q.giver :: any).city) then
 				table.insert(SideQuests.INLAND, { st.x, st.z })
@@ -1540,6 +1544,39 @@ function SideQuests.target(q: Quest, step: number): (number?, number?, number?)
 		return q.giver.x, q.giver.y, q.giver.z
 	end
 	return nil
+end
+
+-- The map's search circle for a secret (Kegan 2026-12-18: "giving hints to location of next quest via a
+-- visual queue in the map", "this queue only appears after they start the initial quest or find the
+-- secret"): once a secret's under way, a circle SEARCH_R across round where its next spot is, its middle
+-- set off from the spot (the same way every time for that step) so it says roughly where, not exactly.
+-- A secret that carries on from another (the Catacombs' deeper levels, the Sky Climb: its first step
+-- needs the other done) counts as under way once that one's done. Returns x, z, r or nil.
+SideQuests.SEARCH_R = 450
+function SideQuests.searchArea(q: Quest, step: number, progress: { [string]: number }?): (number?, number?, number?)
+	if not q.secret or step >= SideQuests.DONE then
+		return nil
+	end
+	if step <= 0 then
+		local n = q.steps[1] and q.steps[1].needs
+		local before = n and SideQuests.byId[string.lower(string.sub(n, 1, 1)) .. string.sub(n, 2)]
+		if q.giver or not before or ((progress or {})[before.id] or 0) < SideQuests.DONE then
+			return nil
+		end
+		step = 1
+	end
+	local x, _, z = SideQuests.target(q, step)
+	if not x or not z then
+		return nil
+	end
+	local h = 0
+	for i = 1, #q.id do
+		h = (h * 31 + string.byte(q.id, i)) % 100003
+	end
+	h = (h + step * 7919) % 100003
+	local a = (h % 360) / 180 * math.pi
+	local d = SideQuests.SEARCH_R * (0.2 + (h // 360) % 100 / 100 * 0.35)
+	return x + math.cos(a) * d, z + math.sin(a) * d, SideQuests.SEARCH_R
 end
 
 return SideQuests

@@ -679,6 +679,48 @@ function Warp.start(ctx: any)
 				end
 			end
 		end)
+		-- The secrets under way: a soft purple circle round where the next clue is (shared/SideQuests
+		-- searchArea: set off from the spot, so it's a place to search, not a pin), only once that
+		-- secret's started. Its 🔍 badge says the last clue again. Under the pins; drawn to the world's
+		-- scale, so it grows as they zoom in (never smaller than a tap).
+		local searchLayer = Ui.new("Frame", { Name = "Search", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = area })
+		pcall(function()
+			local Quests = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SideQuests")) :: any
+			local progress = Quests.decode(Players.LocalPlayer:GetAttribute("SideQuests") :: string?)
+			for _, q in Quests.LIST do
+				local step = progress[q.id] or 0
+				local cx, cz, r = Quests.searchArea(q, step, progress)
+				if not cx then
+					continue
+				end
+				local ring = Ui.new("Frame", {
+					Name = `Search{q.id}`,
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = mapPos(P, cx, cz),
+					Size = UDim2.fromScale(2 * r / MAP_EXT_X, 2 * r / MAP_EXT_Y),
+					BackgroundColor3 = Color3.fromHex("#9575cd"),
+					BackgroundTransparency = 0.5,
+					ZIndex = 3,
+					Parent = searchLayer,
+				}, {
+					Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }),
+					Ui.stroke(3, Color3.fromHex("#673ab7"), 0.05),
+					Ui.new("UISizeConstraint", { MinSize = Vector2.new(56, 56) }),
+					Ui.new("UIAspectRatioConstraint", { AspectRatio = 1 }),
+				})
+				-- (A slow breath, so it reads as "somewhere round here".)
+				TweenService:Create(ring, TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { BackgroundTransparency = 0.68 }):Play()
+				local clue = Quests.hint(q, if step <= 0 then 1 else step)
+				local words = `🔍 {q.name}: the next clue's somewhere in this circle.`
+				if step <= 0 then
+					words = `🔍 {q.name}: the way on is somewhere in this circle.`
+				elseif clue then
+					words ..= ` {clue}`
+				end
+				-- (Its 🔍 badge goes with the quest badges below: nudged clear of the pins, grouped when close.)
+				table.insert(quests, { id = q.id, icon = "🔍", x = cx, z = cz, words = words })
+			end
+		end)
 		local questLayer = Ui.new("Frame", { Name = "Quests", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = area })
 
 		-- Zooming: to `z` (1 to MAP_MAX_ZOOM) keeping the map point under (vx, vy) of the card
@@ -934,7 +976,8 @@ function Warp.start(ctx: any)
 				local g = { k }
 				if zoom < MAP_MAX_ZOOM - 0.01 then
 					for j = k + 1, #quests do
-						if not taken[j] and (pts[j] - pts[k]).Magnitude < MAP_CLUSTER then
+						-- (A secret's 🔍 only groups with other 🔍: its clue never hides under a ❗.)
+						if not taken[j] and (quests[j].icon == "🔍") == (quests[k].icon == "🔍") and (pts[j] - pts[k]).Magnitude < MAP_CLUSTER then
 							taken[j] = true
 							table.insert(g, j)
 						end
@@ -950,7 +993,11 @@ function Warp.start(ctx: any)
 					anyNew = anyNew or quests[k].icon == "❗"
 				end
 				c /= #g
-				local icon = if anyNew then "❗" else "📜"
+				local allSearch = true
+				for _, k in g do
+					allSearch = allSearch and quests[k].icon == "🔍"
+				end
+				local icon = if anyNew then "❗" elseif allSearch then "🔍" else "📜"
 				local one = #g == 1
 				local rx = if one then R else 27
 				local cx, cy = nudge(c.X, c.Y, rx)
@@ -967,12 +1014,12 @@ function Warp.start(ctx: any)
 					AnchorPoint = Vector2.new(0.5, 0.5),
 					Position = UDim2.fromOffset(cx, cy),
 					Size = UDim2.fromOffset(if one then 28 else 50, 28),
-					BackgroundColor3 = Color3.fromHex(if icon == "❗" then "#ffd23f" else "#fff8e1"),
+					BackgroundColor3 = Color3.fromHex(if icon == "❗" then "#ffd23f" elseif icon == "🔍" then "#ede7f6" else "#fff8e1"),
 					ZIndex = 4,
 					Parent = questLayer,
 				}, {
 					Ui.round(),
-					Ui.stroke(2.5, Color3.fromHex("#7a4a00")),
+					Ui.stroke(2.5, Color3.fromHex(if icon == "🔍" then "#5e35b1" else "#7a4a00")),
 				})
 				table.insert(badges, { gui = holder, box = badgeBox })
 				if one then
@@ -983,7 +1030,7 @@ function Warp.start(ctx: any)
 					end)
 				else
 					Ui.text({ Name = "Icon", Text = icon, TextSize = 15, Position = UDim2.fromOffset(4, 0), Size = UDim2.new(0, 20, 1, 0), ZIndex = 5, Parent = holder })
-					Ui.text({ Name = "Count", Text = tostring(#g), TextSize = 19, TextColor3 = Color3.fromHex("#7a4a00"), Position = UDim2.fromOffset(23, 1), Size = UDim2.new(0, 22, 1, 0), ZIndex = 5, Parent = holder })
+					Ui.text({ Name = "Count", Text = tostring(#g), TextSize = 19, TextColor3 = Color3.fromHex(if icon == "🔍" then "#5e35b1" else "#7a4a00"), Position = UDim2.fromOffset(23, 1), Size = UDim2.new(0, 22, 1, 0), ZIndex = 5, Parent = holder })
 					-- Tap: zoom in there until they part (the small map opens the big one there).
 					local sx, sy = c.X / AW, c.Y / AH
 					holder.Activated:Connect(function()
