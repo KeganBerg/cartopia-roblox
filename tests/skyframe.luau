@@ -23,10 +23,10 @@ return function(test)
 		assert(q and q.secret and not q.giver, "no secret quest")
 		assert(#q.steps == 7, `steps {#q.steps}`)
 		assert(q.title == "Skywalker", "title")
-		assert(q.pay.coins == 50000 and q.pay.coinsPerLevel == 2500 and q.pay.bucks == 1000, "pay")
 		assert(q.prize.car == "highrise" and q.prize.aura == "steelstorm", "prize")
+		-- In all, at level 10: 50,000 + 2,500 x 10 coins and 1,000 gems (pay + the prize bundle).
 		local r = Quests.reward(q, 10)
-		assert(r.coins == 75000 and r.bucks == 1000, `reward at 10: {r.coins}`)
+		assert(r.coins + q.prize.coins == 75000 and (r.bucks or 0) + q.prize.gems == 1000, `reward at 10: {r.coins}`)
 		-- Each step only counts on its own floor: standing in the yard under the desk, or on the
 		-- floor below a checkpoint, doesn't reach it.
 		for i, s in q.steps do

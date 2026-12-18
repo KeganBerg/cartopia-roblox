@@ -551,8 +551,10 @@ local function build(): { Quest }
 			},
 			finish = "Secret Side Quest found!",
 			title = "Skywalker",
-			pay = { coins = 50000, coinsPerLevel = 2500, bucks = 1000 },
-			prize = { car = "highrise", aura = "steelstorm" },
+			-- Kegan's pick (2026-12-18): 50,000 coins + 2,500 per level, 1,000 gems. The flat part is
+			-- the prize bundle (paid once, also to anyone who finished before); the per-level part is pay.
+			pay = { coins = 0, coinsPerLevel = 2500 },
+			prize = { car = "highrise", aura = "steelstorm", coins = 50000, gems = 1000 },
 		})
 	end
 	return quests
