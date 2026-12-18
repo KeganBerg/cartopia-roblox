@@ -518,7 +518,7 @@ local function lot(parent: Instance, order: number, s: any, onTab: (string) -> (
 			Remote.act("restoreCar", pick.uid)
 		end, fit(label, 22, sideW - 116 - 30, 14))
 		go.Name = "Restore"
-		-- Where the tutorial's pointing hand goes (client/Popups/Tutorial), as the web's .junk-go.
+		-- Where the tutorial's pulse goes (client/Popups/Tutorial), as the web's .junk-go.
 		if not busy then
 			go:SetAttribute("Tut", "junk-go")
 		end
@@ -884,7 +884,7 @@ local function endSearch()
 		scene = nil
 	end
 	if searchGui then
-		-- Anything else drawn on the lot's screen (the tutorial's hand) goes back to the HUD first.
+		-- Anything else drawn on the lot's screen (the tutorial's pulse) goes back to the HUD first.
 		local layer = searchGui:FindFirstChild("SearchScreen")
 		local home = hudGui and hudGui:FindFirstChild("Root")
 		if layer and home then
@@ -998,7 +998,7 @@ local function searchScreen(ctx: any, q: any, root: Instance, rerender: () -> ()
 		busyNow = true
 	end
 	local holder = (searchGui :: ScreenGui):FindFirstChild("SearchScreen") :: Frame
-	-- (Only its own drawing: the tutorial's hand may be on this screen too.)
+	-- (Only its own drawing: the tutorial's pulse may be on this screen too.)
 	local was = holder:FindFirstChild("Search")
 	if was then
 		was:Destroy()

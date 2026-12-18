@@ -6,7 +6,7 @@
 -- menu or a pop-up, in edit mode or on a visit, and tips wait 40 seconds after the last one so
 -- they never stack up.
 --
--- The buttons a tip points at carry the `Tut` attribute the tutorial's hand uses (set in Hud):
+-- The buttons a tip points at carry the `Tut` attribute the tutorial's pulse uses (set in Hud):
 -- "gems", "goals", "cars", "shop", "fuel".
 
 local Players = game:GetService("Players")

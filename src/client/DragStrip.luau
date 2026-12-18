@@ -910,7 +910,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		end
 		dialRing.Color = if light == "now" then hex("#76ff03") elseif light == "late" then hex("#ff1744") elseif light == "soon" then hex("#ffd54f") else hex("#cfd8dc")
 		Ui.setText(shiftText, if onLine then "HOLD ▶" else "SHIFT ▲")
-		-- Where the tutorial's hand points (client/Popups/Tutorial): the pedal on the line, then
+		-- Where the tutorial's pulse goes (client/Popups/Tutorial): the pedal on the line, then
 		-- SHIFT each time its light says now (the web's .shift-btn.launch and .shift-btn.now).
 		local tut = if me.finished ~= nil or r.done then nil elseif onLine then (if counting then "launch" else nil) elseif light == "now" then "shift-now" else nil
 		if shiftFace:GetAttribute("Tut") ~= tut then
