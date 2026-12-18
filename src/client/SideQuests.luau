@@ -38,6 +38,9 @@ local SideQuests = {}
 -- (Set once started, for tools/emulate/clicks.luau: re-read the note / the progress.)
 SideQuests._note = nil :: (() -> ())?
 SideQuests._read = nil :: (() -> ())?
+-- Shows what a quest's giver says, in the quest's banner (a giver you talk to with E: Old Silas,
+-- client/Catacombs). Set once this has started.
+SideQuests.say = function(_id: string, _text: string) end
 
 local GIVER_DRAW = 700
 local MARKER_DRAW = 1000
@@ -434,6 +437,12 @@ function SideQuests.start()
 
 		-- (tools/emulate/clicks.luau's TOP_SHOTS: its attributes don't signal.)
 		SideQuests._note, SideQuests._read = note, read
+		SideQuests.say = function(id: string, text: string)
+			local q = Quests.byId[id]
+			if q then
+				showBanner(root, q, "start", text, refreshTracker)
+			end
+		end
 		-- A race starting or ending hides or brings back the tracker.
 		RaceLock.onChange(refreshTracker)
 		player:GetAttributeChangedSignal("SideQuests"):Connect(read)
