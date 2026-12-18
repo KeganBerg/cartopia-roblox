@@ -579,6 +579,16 @@ function CityMapUi.start(ctx: any)
 		toggleFull()
 	end)
 
+	-- While it shows, the top-centre cards and toasts keep clear of it (a quest's or the Grand
+	-- Prix's banner reached under it on a phone, where it sits left of the button column):
+	-- client/RacewayHud corner blocks.
+	local function stack(on: boolean)
+		holder:SetAttribute("CornerBlock", on)
+		local ok, RacewayHud = pcall(require, script.Parent.Parent.RacewayHud)
+		if ok and RacewayHud then
+			(RacewayHud :: any).layout()
+		end
+	end
 	-- Its spot: the top right, or left of the button column where that reaches up to it.
 	local function place()
 		local rh = root.Size.Y.Offset
@@ -588,6 +598,9 @@ function CityMapUi.start(ctx: any)
 		local want = UDim2.new(1, -right, 0, CityMapUi.TOP)
 		if holder.Position ~= want then
 			holder.Position = want
+			if holder:GetAttribute("CornerBlock") == true then
+				stack(true)
+			end
 		end
 	end
 
@@ -603,6 +616,7 @@ function CityMapUi.start(ctx: any)
 				if want then
 					place()
 					holder.Visible = true
+					stack(true)
 					-- It grows in from its corner (Motion.pop would re-anchor it to its middle).
 					if not Motion.reduced() then
 						pop.Scale = 0.8
@@ -610,6 +624,7 @@ function CityMapUi.start(ctx: any)
 					end
 				else
 					holder.Visible = false
+					stack(false)
 				end
 			elseif shown then
 				place()

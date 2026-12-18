@@ -128,23 +128,39 @@ end
 
 -- The HUD's corner blocks (level dial, counters, hub event pill, STORE; fuel and the top-right
 -- keys), in Root's units: a wide card in the stack starts under any it would reach across (a
--- small phone's Grand Prix banner is wider than the gap between them).
+-- small phone's Grand Prix banner is wider than the gap between them). Any other piece on Root
+-- that sits up in a corner joins them with the attribute CornerBlock = true, set by its own code
+-- while it shows (the city minimap, client/Popups/CityMap), with RacewayHud.layout() called after.
 local function corners(r: Instance): { { number } }
 	local out = {}
 	local scale = r:FindFirstChildOfClass("UIScale")
 	local s = if scale then scale.Scale else 1
 	local at = (r :: GuiObject).AbsolutePosition
+	local function add(k: GuiObject)
+		local p = (k.AbsolutePosition - at) / s
+		local z = k.AbsoluteSize / s
+		table.insert(out, { p.X, p.X + z.X, p.Y + z.Y })
+	end
 	for _, side in { "Left", "Right" } do
 		local f = r:FindFirstChild(side)
 		if f and f:IsA("GuiObject") and f.Visible then
 			for _, k in f:GetChildren() do
 				-- (Hidden ones too: an open menu hides the ones it covers for a moment, client/Hud.)
 				if k:IsA("GuiObject") and k.AbsoluteSize.X > 0 then
-					local p = (k.AbsolutePosition - at) / s
-					local z = k.AbsoluteSize / s
-					table.insert(out, { p.X, p.X + z.X, p.Y + z.Y })
+					add(k)
 				end
 			end
+		end
+	end
+	-- (These from where they rest, in Root's units: not mid pop-in.)
+	local W, H = (r :: GuiObject).Size.X.Offset, (r :: GuiObject).Size.Y.Offset
+	for _, k in r:GetChildren() do
+		if k:IsA("GuiObject") and k:GetAttribute("CornerBlock") == true then
+			local w = W * k.Size.X.Scale + k.Size.X.Offset
+			local h = H * k.Size.Y.Scale + k.Size.Y.Offset
+			local x = W * k.Position.X.Scale + k.Position.X.Offset - k.AnchorPoint.X * w
+			local y = H * k.Position.Y.Scale + k.Position.Y.Offset - k.AnchorPoint.Y * h
+			table.insert(out, { x, x + w, y + h })
 		end
 	end
 	return out
@@ -189,10 +205,15 @@ function RacewayHud.setUnderground(on: boolean)
 	end
 end
 
+local watchingDrive: Instance? = nil
 function RacewayHud.layout()
 	local r = root()
 	if not r then
 		return
+	end
+	if watchingDrive ~= r then
+		watchingDrive = r
+		r:GetAttributeChangedSignal("DriveTop"):Connect(RacewayHud.layout)
 	end
 	local top = centreBottom(r) + GAP
 	local blocks = corners(r)
@@ -220,11 +241,26 @@ function RacewayHud.layout()
 		end
 	end
 	local flashY = FLASH_Y
+	-- The lowest a card may reach: above a phone's BOOST and DRIFT buttons while they're up
+	-- (client/GetIn sets DriveTop, in screen pixels up from the bottom).
+	local floor = math.huge
+	local driveTop = r:GetAttribute("DriveTop")
+	if type(driveTop) == "number" and driveTop > 0 then
+		local scale = r:FindFirstChildOfClass("UIScale")
+		floor = (r :: GuiObject).Size.Y.Offset - driveTop / (if scale then scale.Scale else 1) - GAP
+	end
 	for _, name in { "RaceHint", "DragwayHint", "RacewayGo" } do
 		local b = r:FindFirstChild(name) :: GuiObject?
-		-- (Down in the sewer under Meridian, the Grand Prix banner keeps out of the way.)
+		-- (Down in the sewer under Meridian, the Grand Prix banner keeps out of the way; so it does
+		-- when the stack above it leaves it no room over the drive buttons. The hub event pill in
+		-- the corner still shows the Grand Prix.)
+		local room = true
 		if b and b:IsA("GuiObject") and name == "RaceHint" then
-			b.Visible = not RacewayHud.underground
+			room = clearTop(r, b, y, blocks) + b.Size.Y.Offset <= floor
+			b.Visible = not RacewayHud.underground and room
+		elseif b and b:IsA("GuiObject") and name == "DragwayHint" then
+			-- (The Dragway's banner, client/Dragway: the same rule over the drive buttons.)
+			b.Visible = clearTop(r, b, y, blocks) + b.Size.Y.Offset <= floor
 		end
 		if b and b:IsA("GuiObject") and b.Visible then
 			y = clearTop(r, b, y, blocks)

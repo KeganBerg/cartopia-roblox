@@ -234,6 +234,23 @@ function Hud.start()
 	local current: string? = nil -- its name (the web's s.panel), for the tutorial
 	-- (Set further down: HUD groups under an open menu's sheet step aside.)
 	local coverHud: () -> () = function() end
+	-- HUD groups an open menu's sheet reaches over, hidden until it closes (coverHud below), and
+	-- what each would be meanwhile by the HUD's own rules (shown again as that on close).
+	local underMenu: { [GuiObject]: boolean } = {}
+	local wanted: { [GuiObject]: boolean } = {}
+	local function setShown(g: GuiObject, want: boolean)
+		if underMenu[g] then
+			wanted[g] = want
+		elseif g.Visible ~= want then
+			g.Visible = want
+		end
+	end
+	local function wants(g: GuiObject): boolean
+		if underMenu[g] then
+			return wanted[g] ~= false
+		end
+		return g.Visible
+	end
 	local function close(instant: boolean?)
 		current = nil
 		if open then
@@ -251,6 +268,10 @@ function Hud.start()
 		gui = root,
 		close = function()
 			close()
+		end,
+		-- (For previews: tools/emulate/clicks.luau OVERLAPS=1 runs the menu cover by hand.)
+		coverHud = function()
+			coverHud()
 		end,
 		toast = toast,
 		open = function(name: string, arg: any?)
@@ -738,7 +759,7 @@ function Hud.start()
 	end)
 	TownCamera.onWalking(function(on: boolean)
 		if on then
-			cam.Visible = false
+			setShown(cam, false)
 		end
 	end)
 	-- The keys fly the free camera only over the plain town, not while a menu is open.
@@ -784,7 +805,7 @@ function Hud.start()
 	shotDock.Visible = false
 	joinColumn(shotDock, 9, TILE_H * 2 + COL_GAP)
 	TownCamera.onFree(function(on: boolean)
-		shotDock.Visible = on and cam.Visible
+		setShown(shotDock, on and wants(cam))
 	end)
 	-- Your cars (client/Panels/MyCars): out in the world, on foot or driving, a car tile just over
 	-- Race opens the car picker; the car tapped there comes to the road beside you (GetIn.spawn).
@@ -800,14 +821,14 @@ function Hud.start()
 	joinColumn(callTile, 0.5)
 	local callAllowed = false
 	local function paintCall()
-		callTile.Visible = callAllowed and GetIn.canPick()
+		setShown(callTile, callAllowed and GetIn.canPick())
 		-- (Into a race, or another screen took the camera: the picker closes.)
-		if current == "mycars" and not callTile.Visible then
+		if current == "mycars" and not wants(callTile) then
 			close()
 		end
 	end
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
-		if input.KeyCode == Enum.KeyCode.V and not processed and callTile.Visible then
+		if input.KeyCode == Enum.KeyCode.V and not processed and wants(callTile) then
 			if current == "mycars" then
 				close()
 			elseif current == nil then
@@ -938,8 +959,6 @@ function Hud.start()
 	end
 
 	-- ── Refresh ───────────────────────────────────────────────────────────────────────────────
-	-- HUD groups an open menu's sheet reaches over, hidden until it closes (coverHud below).
-	local underMenu: { [GuiObject]: boolean } = {}
 	local lastXp, lastLevel = -1, -1
 	local lastCollectState = ""
 	local function refresh()
@@ -997,7 +1016,7 @@ function Hud.start()
 		carsShadow.Visible = not visiting and on("cars")
 		trophySlot.Visible = on("trophies")
 		shopButton.Visible = on("shop")
-		robuxStore.Visible = (s.tutorial or 0) >= 99
+		setShown(robuxStore, (s.tutorial or 0) >= 99)
 		carsButton.Visible = on("cars")
 		editButton.Visible = on("edit")
 		if g then
@@ -1035,11 +1054,11 @@ function Hud.start()
 		end
 		local waiting = Players.LocalPlayer:GetAttribute("Mail")
 		waiting = if type(waiting) == "number" then waiting else 0
-		bell.Visible = waiting > 0 and not visiting and not inTutorial and not Placement.active()
+		setShown(bell, waiting > 0 and not visiting and not inTutorial and not Placement.active())
 		Ui.setText(bellText, tostring(waiting))
 		local challenges = #LiveDuels.waiting()
-		duelBell.Visible = challenges > 0 and not visiting and not inTutorial and not Placement.active()
-		duelBell.Position = UDim2.new(1, if bell.Visible then -152 else -96, 1, -207)
+		setShown(duelBell, challenges > 0 and not visiting and not inTutorial and not Placement.active())
+		duelBell.Position = UDim2.new(1, if wants(bell) then -152 else -96, 1, -207)
 		Ui.setText(duelText, tostring(challenges))
 		-- A new challenge rings once.
 		if challenges > duelsSeen then
@@ -1083,18 +1102,18 @@ function Hud.start()
 		local picking = Players.LocalPlayer:GetAttribute("NeedsPlot") == true
 		root.Visible = not picking
 		bar.Visible = not editing and not visiting and not picking and not underMenu[bar]
-		race.Visible = not editing and not visiting and not picking and on("race")
-		dock.Visible = not editing and not visiting and not picking and on("gems")
-		walk.Visible = not editing and not picking and on("views")
+		setShown(race, not editing and not visiting and not picking and on("race"))
+		setShown(dock, not editing and not visiting and not picking and on("gems"))
+		setShown(walk, not editing and not picking and on("views"))
 		callAllowed = not editing and not picking and not inTutorial
 		paintCall()
 		-- Building tools need the bird's-eye view (the web's FreeCam turns off out of play mode).
 		if editing and TownCamera.isFree() then
 			TownCamera.setFree(false)
 		end
-		cam.Visible = not editing and not picking and on("views") and not TownCamera.isWalking()
+		setShown(cam, not editing and not picking and on("views") and not TownCamera.isWalking())
 		-- Screenshot mode and Save picture come with the free camera, as on the web.
-		shotDock.Visible = cam.Visible and TownCamera.isFree() and not inTutorial
+		setShown(shotDock, wants(cam) and TownCamera.isFree() and not inTutorial)
 		socialButton.Visible = on("social")
 		chatButton.Visible = on("social") and Players.LocalPlayer:GetAttribute("CanChat") == true
 	end
@@ -1102,12 +1121,34 @@ function Hud.start()
 	-- ── Menus over the HUD ─────────────────────────────────────────────────────────────────────
 	-- On a phone a menu's sheet reaches over the level dial, the counters, the bottom buttons and the top-right
 	-- keys, and their edges peeked out round it (Kegan: no overlapping containers, ever). While a
-	-- menu is open, each of these groups that its sheet touches steps aside, whole (half a row of
-	-- keys looks broken), and comes back when it closes. Groups clear of the sheet stay, and a tap
-	-- on one still goes straight to it (Ui.keyUnder skips hidden keys).
+	-- menu is open, every HUD piece its sheet touches steps aside, whole (half a row of keys looks
+	-- broken), and comes back when it closes: the corner blocks, the bottom bar, the button column,
+	-- the bells, the city minimap and the top-centre cards (quest, Grand Prix, lap), whoever made
+	-- them. Pieces clear of the sheet stay, and a tap on one still goes straight to it
+	-- (Ui.keyUnder skips hidden keys). A full-screen page (the Cars garage and Crate Depot) covers
+	-- them all. Audit: tools/emulate/clicks.luau OVERLAPS=1.
 	-- Where the open menu's sheet comes to rest (not where its pop-in has it this frame), on screen.
+	-- The menu up now: the HUD's own (openPanel), or a sheet another screen put on Root itself (the
+	-- Warp pad's picker, the full city map).
+	local function overMenu(): Instance?
+		if open and open.Parent then
+			return open
+		end
+		for _, c in root:GetChildren() do
+			if c:IsA("GuiButton") and c.Visible and c.Name ~= "Popup" and c.Size.X.Scale >= 1 and c.Size.Y.Scale >= 1 then
+				for _, k in c:GetChildren() do
+					-- (Or one level down, in its pop-in holder while it moves.)
+					if k:GetAttribute("MotionSheet") or k:FindFirstChildWhichIsA("GuiObject") and (k:FindFirstChildWhichIsA("GuiObject") :: any):GetAttribute("MotionSheet") then
+						return c
+					end
+				end
+			end
+		end
+		return nil
+	end
 	local function sheetBox(): (Vector2?, Vector2?)
-		if not (open and open.Parent) then
+		local menu = overMenu()
+		if not menu then
 			return nil, nil
 		end
 		-- (The sheet is the menu's own, in its pop-in holder while it moves, or one level down in
@@ -1130,7 +1171,15 @@ function Hud.start()
 			end
 			return nil
 		end
-		local sheet = find(open, 2)
+		-- A page that fills the screen itself (the Cars garage, whose Crate Depot tab is see-through
+		-- to its 3D room, so the HUD showed through it): the whole screen.
+		for _, c in menu:GetChildren() do
+			-- (Not a sheet's screen-sized pop-in holder, Motion's MotionGroup.)
+			if c:IsA("GuiObject") and c.Name ~= "MotionGroup" and c.Visible and c.Size.X.Scale >= 1 and c.Size.Y.Scale >= 1 and c.Size.X.Offset >= 0 and c.Size.Y.Offset >= 0 then
+				return root.AbsolutePosition, root.AbsoluteSize
+			end
+		end
+		local sheet = find(menu, 2)
 		if not sheet then
 			return nil, nil
 		end
@@ -1169,38 +1218,117 @@ function Hud.start()
 	end
 	-- (Bar and fuel are shown by refresh's own rules, which keep them hidden while underMenu.)
 	local ruled: { [GuiObject]: boolean } = { [bar] = true, [fuelButton] = true, [fuelSub] = true }
+	-- Root's own layers that never step aside: menus and pop-ups themselves, the toasts (they move
+	-- to the bottom under a menu), the tutorial's card and tips (they point into menus), the admin
+	-- fly bar, and passing reward sparkles.
+	local KEEP: { [string]: boolean } = {
+		Panel = true, Popup = true, Toasts = true, Left = true, Right = true,
+		Tutorial = true, Tip = true, TipPulse = true, Fly = true,
+		Sparkle = true, Gain = true,
+	}
+	-- What a menu can cover: every piece of the top corners and every layer on Root but those.
+	local function coverable(): { GuiObject }
+		local out: { GuiObject } = {}
+		for _, side in { left, right } do
+			for _, c in side:GetChildren() do
+				if c:IsA("GuiObject") and not KEEP[c.Name] then
+					table.insert(out, c)
+				end
+			end
+		end
+		for _, c in root:GetChildren() do
+			if c:IsA("GuiObject") and not KEEP[c.Name] and not (c.Size.X.Scale >= 1 and c.Size.Y.Scale >= 1) then
+				table.insert(out, c)
+			end
+		end
+		return out
+	end
+	-- What a covered piece wants once the menu's gone: whatever its own code set it to meanwhile
+	-- (a bell that rang, a quest card that finished), held hidden till then.
+	local holds: { [GuiObject]: RBXScriptConnection } = {}
+	-- (Our own hides still to come through the signal, which can arrive a moment later: deferred.)
+	local ours: { [GuiObject]: number } = {}
+	local function hideNow(g: GuiObject)
+		ours[g] = (ours[g] or 0) + 1
+		g.Visible = false
+	end
+	local function hide(g: GuiObject)
+		if underMenu[g] then
+			return
+		end
+		underMenu[g] = true
+		if ruled[g] then
+			g.Visible = false
+			return
+		end
+		wanted[g] = true
+		holds[g] = g:GetPropertyChangedSignal("Visible"):Connect(function()
+			if not underMenu[g] then
+				return
+			end
+			if g.Visible then
+				wanted[g] = true
+				hideNow(g)
+			elseif (ours[g] or 0) > 0 then
+				ours[g] -= 1
+			else
+				wanted[g] = false
+			end
+		end)
+		hideNow(g)
+	end
 	local coverKey = ""
 	coverHud = function()
 		local at, size = sheetBox()
 		local key = if at and size then `{math.round(at.X)},{math.round(at.Y)},{math.round(size.X)},{math.round(size.Y)}` else ""
-		if key == coverKey then
-			return
-		end
-		coverKey = key
-		-- Everything back first (another menu, or none), then hide what this one touches.
-		local back = false
-		for g in underMenu do
-			underMenu[g] = nil
-			back = true
-			if not ruled[g] and g.Parent then
-				g.Visible = true
+		if key ~= coverKey then
+			coverKey = key
+			-- Everything back first (another menu, or none), then hide what this one touches.
+			local back = false
+			for g in underMenu do
+				underMenu[g] = nil
+				back = true
+				local hold = holds[g]
+				if hold then
+					hold:Disconnect()
+					holds[g] = nil
+				end
+				if not ruled[g] and g.Parent then
+					g.Visible = wanted[g] ~= false
+				end
+				wanted[g] = nil
+				ours[g] = nil
 			end
-		end
-		if back then
-			refresh()
+			if back then
+				refresh()
+			end
 		end
 		if not (at and size) then
 			return
 		end
-		local groups: { GuiObject } = { speedo, pills, bar, rightRow, fuelButton, fuelSub }
-		local eventPill = left:FindFirstChild("HubEventPill")
-		if eventPill and eventPill:IsA("GuiObject") then
-			table.insert(groups, eventPill)
+		-- (Looked at every time, not only when the menu moves: a card can turn up under an open menu.)
+		local columnHit = false
+		local inColumn: { [string]: boolean } = { [race.Name] = true }
+		for _, it in column do
+			inColumn[it.frame.Name] = true
 		end
-		for _, g in groups do
-			if g.Visible and touches(g, at, size) then
-				underMenu[g] = true
-				g.Visible = false
+		for _, g in coverable() do
+			if not underMenu[g] and g.Visible and touches(g, at, size) then
+				if inColumn[g.Name] and g.Parent == root then
+					columnHit = true
+				else
+					hide(g)
+				end
+			end
+		end
+		-- The button column steps aside as one: one tile gone would close its gap and slide the
+		-- rest under the sheet.
+		if columnHit then
+			hide(race)
+			for _, it in column do
+				if it.frame.Visible then
+					hide(it.frame)
+				end
 			end
 		end
 	end
