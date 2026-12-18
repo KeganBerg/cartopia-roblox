@@ -478,7 +478,73 @@ function Warp.start(ctx: any)
 		end
 		place()
 
-		-- The land: the picture baked from the world itself (tools/worldmap: hills, the lake, the
+		-- The land. First a plain drawing of it (cliffs, farmland, roads, Highvale, Meridian), always,
+		-- so the map is never blank: the picture below is a decal the server has to look up
+		-- (server/Splash, Shared.Pictures) and it shows nothing until then (2026-12-18: Kegan's map was
+		-- a bare green sheet). Once every piece of the picture has loaded, the drawing is hidden.
+		local plainMap = Ui.new("Frame", { Name = "Plain", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 1, Parent = area })
+		do
+			local L = P.landscape()
+			-- The land: the cliffs round the world's edge, the farmland inside them, the mountains'
+			-- band, then the towns' plain. (The cliffs' foot is about 400 in from the edge: the camps
+			-- stand at it, so their pins sit right by the grey.)
+			worldRect(P, plainMap, "Cliffs", 0, 0, L.REACH * 2, L.REACH * 2, "#a8a29a", 0.04)
+			worldRect(P, plainMap, "Farmland", 0, 0, (L.REACH - 400) * 2, (L.REACH - 400) * 2, "#cfe2a2", 0.03)
+			worldRect(P, plainMap, "Country", 0, 0, L.COUNTRY * 2, L.COUNTRY * 2, "#93c27f", 0.06)
+			worldRect(P, plainMap, "Towns", 0, 0, L.INNER * 2, L.INNER * 2, "#bfe2a9", 0.02)
+			-- The ring roads, the Country Loop and the Farm Loop.
+			for r = 0, L.RINGS do
+				local h = (r + 0.5) * L.PITCH
+				local ring = worldRect(P, plainMap, "Ring", 0, 0, h * 2, h * 2, nil, 0.02)
+				Ui.stroke(2, Color3.new(1, 1, 1), 0.15).Parent = ring
+			end
+			for _, loop in { { L.BRIDGE.x, 560 }, { L.FARM_LOOP, 900 } } do
+				local f = worldRect(P, plainMap, "Loop", 0, 0, loop[1] * 2, loop[1] * 2, nil, loop[2] / (loop[1] * 2))
+				Ui.stroke(2, Color3.fromHex("#fff8e6"), 0.05).Parent = f
+			end
+			-- The roads out to them (ring road -> Country Loop -> gorge -> Farm Loop).
+			for k, road in L.ROADS do
+				if (k >= 2 and k <= 5) or (k > L.FARM_ROAD and k <= L.FARM_ROAD + 4) then
+					local a, b = road[1], road[#road]
+					mapLine(P, plainMap, a[1], a[2], b[1], b[2], 2, "#fff8e6", 0.05)
+				end
+			end
+			-- Downtown Highvale: its square of blocks, streets between.
+			local lines = L.CITY_LINES
+			local lo, hi = math.min(lines[1], lines[#lines]), math.max(lines[1], lines[#lines])
+			local hv = worldRect(P, plainMap, "Highvale", (lo + hi) / 2, (lo + hi) / 2, hi - lo + 60, hi - lo + 60, "#a7b4c2", 0.08)
+			for _, line in lines do
+				local f = (line - lo + 30) / (hi - lo + 60)
+				Ui.new("Frame", { Name = "St", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(f, 0.5), Size = UDim2.new(0, 1, 1, 0), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.25, BorderSizePixel = 0, Parent = hv })
+				Ui.new("Frame", { Name = "St", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, f), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.25, BorderSizePixel = 0, Parent = hv })
+			end
+			-- The highway up to Meridian, and the city: its blocks with streets between (u, v lie
+			-- square to the map: u across, v up).
+			local M = P.metro()
+			local hx0, hz0 = M.toWorld(0, M.HIGHWAY_FROM)
+			local hx1, hz1 = M.toWorld(0, M.V0)
+			mapLine(P, plainMap, lo, lo, hx0, hz0, 3, "#6b7785")
+			mapLine(P, plainMap, hx0, hz0, hx1, hz1, 3, "#6b7785")
+			local cx, cz = M.toWorld((M.U0 + M.U1) / 2, (M.V0 + M.V1) / 2)
+			local city = Ui.new("Frame", {
+				Name = "Meridian",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = mapPos(P, cx, cz),
+				Size = UDim2.fromScale((M.V1 - M.V0 + 80) / MAP_EXT_X, (M.U1 - M.U0 + 80) / MAP_EXT_Y),
+				BackgroundColor3 = Color3.fromHex("#98a6b6"),
+				BorderSizePixel = 0,
+				Parent = plainMap,
+			}, { Ui.new("UICorner", { CornerRadius = UDim.new(0.06, 0) }) })
+			-- (u runs up the map, v to the right.)
+			for _, u in M.U_LINES do
+				Ui.new("Frame", { Name = "St", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 1 - (u - M.U0 + 40) / (M.U1 - M.U0 + 80)), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.3, BorderSizePixel = 0, Parent = city })
+			end
+			for _, v in M.V_LINES do
+				Ui.new("Frame", { Name = "St", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale((v - M.V0 + 40) / (M.V1 - M.V0 + 80), 0), Size = UDim2.new(0, 1, 1, 0), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.3, BorderSizePixel = 0, Parent = city })
+			end
+		end
+
+		-- Over it, the picture baked from the world itself (tools/worldmap: hills, the lake, the
 		-- forests tree by tree, the fields, farmsteads, cliffs, every road, the towns, Meridian's
 		-- buildings and the Raceway), in tiles so it stays sharp zoomed in, once it's uploaded;
 		-- until then a plain drawing of it.
@@ -500,9 +566,10 @@ function Warp.start(ctx: any)
 				Pictures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Pictures"))
 			end)
 			local function picture(name: string, key: string, id: number, pos: UDim2, size: UDim2): ImageButton
-				local img = Ui.new("ImageButton", { Name = name, AutoButtonColor = false, BackgroundTransparency = 1, Position = pos, Size = size, ScaleType = Enum.ScaleType.Stretch, Parent = area }) :: ImageButton
+				local img = Ui.new("ImageButton", { Name = name, AutoButtonColor = false, BackgroundTransparency = 1, Position = pos, Size = size, ScaleType = Enum.ScaleType.Stretch, ZIndex = 2, Parent = area }) :: ImageButton
 				img:SetAttribute("Key", key)
 				img:SetAttribute("NoMotion", true)
+				img:SetAttribute("PicId", id)
 				if Pictures then
 					pcall(Pictures.set, img, "Image", id)
 				end
@@ -524,65 +591,29 @@ function Warp.start(ctx: any)
 			else
 				picture("Land", "worldmap:map", (art :: any).id, UDim2.new(), UDim2.fromScale(1, 1))
 			end
-		else
-			local L = P.landscape()
-			-- The land: the cliffs round the world's edge, the farmland inside them, the mountains'
-			-- band, then the towns' plain. (The cliffs' foot is about 400 in from the edge: the camps
-			-- stand at it, so their pins sit right by the grey.)
-			worldRect(P, area, "Cliffs", 0, 0, L.REACH * 2, L.REACH * 2, "#a8a29a", 0.04)
-			worldRect(P, area, "Farmland", 0, 0, (L.REACH - 400) * 2, (L.REACH - 400) * 2, "#cfe2a2", 0.03)
-			worldRect(P, area, "Country", 0, 0, L.COUNTRY * 2, L.COUNTRY * 2, "#93c27f", 0.06)
-			worldRect(P, area, "Towns", 0, 0, L.INNER * 2, L.INNER * 2, "#bfe2a9", 0.02)
-			-- The ring roads, the Country Loop and the Farm Loop.
-			for r = 0, L.RINGS do
-				local h = (r + 0.5) * L.PITCH
-				local ring = worldRect(P, area, "Ring", 0, 0, h * 2, h * 2, nil, 0.02)
-				Ui.stroke(2, Color3.new(1, 1, 1), 0.15).Parent = ring
-			end
-			for _, loop in { { L.BRIDGE.x, 560 }, { L.FARM_LOOP, 900 } } do
-				local f = worldRect(P, area, "Loop", 0, 0, loop[1] * 2, loop[1] * 2, nil, loop[2] / (loop[1] * 2))
-				Ui.stroke(2, Color3.fromHex("#fff8e6"), 0.05).Parent = f
-			end
-			-- The roads out to them (ring road -> Country Loop -> gorge -> Farm Loop).
-			for k, road in L.ROADS do
-				if (k >= 2 and k <= 5) or (k > L.FARM_ROAD and k <= L.FARM_ROAD + 4) then
-					local a, b = road[1], road[#road]
-					mapLine(P, area, a[1], a[2], b[1], b[2], 2, "#fff8e6", 0.05)
+			-- The drawing underneath goes once every piece of the picture is in (and drawn).
+			local pieces = table.clone(land)
+			task.spawn(function()
+				while plainMap.Parent do
+					local all = true
+					for _, g in pieces do
+						local ok, loaded = pcall(function()
+							return (g :: ImageButton).IsLoaded
+						end)
+						-- (Shown as the decal's own id it never draws, whatever IsLoaded says: wait for the
+						-- server's look-up of the image inside it, too.)
+						local swapped = workspace:GetAttribute(`Splash{g:GetAttribute("PicId")}`) ~= nil
+						if not (ok and loaded == true and swapped) then
+							all = false
+						end
+					end
+					if all then
+						plainMap.Visible = false
+						return
+					end
+					task.wait(0.25)
 				end
-			end
-			-- Downtown Highvale: its square of blocks, streets between.
-			local lines = L.CITY_LINES
-			local lo, hi = math.min(lines[1], lines[#lines]), math.max(lines[1], lines[#lines])
-			local hv = worldRect(P, area, "Highvale", (lo + hi) / 2, (lo + hi) / 2, hi - lo + 60, hi - lo + 60, "#a7b4c2", 0.08)
-			for _, line in lines do
-				local f = (line - lo + 30) / (hi - lo + 60)
-				Ui.new("Frame", { Name = "St", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(f, 0.5), Size = UDim2.new(0, 1, 1, 0), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.25, BorderSizePixel = 0, Parent = hv })
-				Ui.new("Frame", { Name = "St", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, f), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.25, BorderSizePixel = 0, Parent = hv })
-			end
-			-- The highway up to Meridian, and the city: its blocks with streets between (u, v lie
-			-- square to the map: u across, v up).
-			local M = P.metro()
-			local hx0, hz0 = M.toWorld(0, M.HIGHWAY_FROM)
-			local hx1, hz1 = M.toWorld(0, M.V0)
-			mapLine(P, area, lo, lo, hx0, hz0, 3, "#6b7785")
-			mapLine(P, area, hx0, hz0, hx1, hz1, 3, "#6b7785")
-			local cx, cz = M.toWorld((M.U0 + M.U1) / 2, (M.V0 + M.V1) / 2)
-			local city = Ui.new("Frame", {
-				Name = "Meridian",
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = mapPos(P, cx, cz),
-				Size = UDim2.fromScale((M.V1 - M.V0 + 80) / MAP_EXT_X, (M.U1 - M.U0 + 80) / MAP_EXT_Y),
-				BackgroundColor3 = Color3.fromHex("#98a6b6"),
-				BorderSizePixel = 0,
-				Parent = area,
-			}, { Ui.new("UICorner", { CornerRadius = UDim.new(0.06, 0) }) })
-			-- (u runs up the map, v to the right.)
-			for _, u in M.U_LINES do
-				Ui.new("Frame", { Name = "St", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 1 - (u - M.U0 + 40) / (M.U1 - M.U0 + 80)), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.3, BorderSizePixel = 0, Parent = city })
-			end
-			for _, v in M.V_LINES do
-				Ui.new("Frame", { Name = "St", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale((v - M.V0 + 40) / (M.V1 - M.V0 + 80), 0), Size = UDim2.new(0, 1, 1, 0), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.3, BorderSizePixel = 0, Parent = city })
-			end
+			end)
 		end
 
 		-- Where you are (world x, z), or nil.
@@ -1000,39 +1031,91 @@ function Warp.start(ctx: any)
 		end
 		layout()
 
-		-- The compass, in the card's bottom-left corner (out past the world's edge, clear of the land): the map is turned (Meridian to the right), so N, E, S
-		-- and W sit where those ways really point. North is the world's -z (the mountain pass
-		-- side, the Ironcrag rangers' cliffs), east +x (the lake and Eagle Rock).
+		-- The compass, in the card's bottom-left corner (out past the world's edge, clear of the land).
+		-- A working one (Kegan, 2026-12-18: "Compass doesn't work"): like a car's, its top is the way
+		-- you're facing (the purple notch), and the dial turns under it as you turn, so the red needle
+		-- and N always point to the world's north (-z: the mountain pass side, the Ironcrag rangers'
+		-- cliffs), E to +x (the lake, Eagle Rock). Your dot on the map points the same way you face.
+		-- Face the way the needle points and you're heading north, wherever the map is turned.
+		local compassTurn: (bearing: number) -> () = function() end
 		do
 			local R = 46 -- the rose's radius
 			local rose = Ui.new("Frame", { Name = "Compass", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -10), Size = UDim2.fromOffset(R * 2, R * 2), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.05, ZIndex = 8, Parent = card }, {
 				Ui.round(),
 				Ui.stroke(3, Color3.fromHex("#5e35b1")),
 			})
-			-- Where each way points on the card: clockwise from straight up, in degrees.
-			local function angle(wx: number, wz: number): number
-				local ax, ay = P.mapXY(wx, wz)
-				return math.deg(math.atan2(ax, ay))
-			end
-			local north = angle(0, -1000)
+			-- The notch at the top: the way you're facing.
+			Ui.new("Frame", { Name = "Ahead", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 1), Size = UDim2.fromOffset(12, 12), Rotation = 45, BackgroundColor3 = Color3.fromHex("#5e35b1"), BorderSizePixel = 0, ZIndex = 9, Parent = rose })
 			-- The needle: red to the north, white to the south, a pin in the middle.
-			for _, half in { { north, "#e53935", "NeedleN" }, { north + 180, "#f5f5f5", "NeedleS" } } do
+			local halves: { Frame } = {}
+			for _, half in { { 0, "#e53935", "NeedleN" }, { 180, "#f5f5f5", "NeedleS" } } do
 				-- (A GUI turns about its own middle: the half sits in a full-size holder that turns.)
-				local turn = Ui.new("Frame", { Name = half[3], AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Rotation = half[1], BackgroundTransparency = 1, ZIndex = 9, Parent = rose })
+				local turn = Ui.new("Frame", { Name = half[3], AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Rotation = half[1], BackgroundTransparency = 1, ZIndex = 9, Parent = rose }) :: Frame
+				turn:SetAttribute("Off", half[1])
 				Ui.new("Frame", { Name = "Half", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(9, R - 24), BackgroundColor3 = Color3.fromHex(half[2]), BorderSizePixel = 0, ZIndex = 9, Parent = turn }, {
 					Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }),
 					Ui.stroke(1.5, Color3.fromHex("#37474f")),
 				})
+				table.insert(halves, turn)
 			end
 			Ui.new("Frame", { Name = "Pin", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(10, 10), BackgroundColor3 = Color3.fromHex("#5e35b1"), ZIndex = 10, Parent = rose }, { Ui.round() })
-			-- The four letters round the edge, upright, where those ways really are (N, E, S, W go
-			-- round clockwise as on any compass; the map is only turned).
-			for _, d in { { "N", 0, -1000 }, { "E", 1000, 0 }, { "S", 0, 1000 }, { "W", -1000, 0 } } do
-				local r = math.rad(angle(d[2], d[3]))
+			-- The four letters round the edge (always upright), and a small dot between each two.
+			local marks: { { g: GuiObject, at: number, r: number } } = {}
+			for _, d in { { "N", 0 }, { "E", 90 }, { "S", 180 }, { "W", 270 } } do
 				local isN = d[1] == "N"
-				Ui.text({ Name = d[1], Text = d[1], TextSize = if isN then 22 else 18, TextColor3 = Color3.fromHex(if isN then "#e53935" else "#37474f"), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, math.sin(r) * (R - 12), 0.5, -math.cos(r) * (R - 12)), Size = UDim2.fromOffset(22, 22), ZIndex = 10, Parent = rose })
+				local g = Ui.text({ Name = d[1], Text = d[1], TextSize = if isN then 22 else 18, TextColor3 = Color3.fromHex(if isN then "#e53935" else "#37474f"), AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(22, 22), ZIndex = 10, Parent = rose })
+				table.insert(marks, { g = g, at = d[2], r = R - 13 })
+			end
+			for at = 45, 315, 90 do
+				local g = Ui.new("Frame", { Name = "Tick", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(5, 5), BackgroundColor3 = Color3.fromHex("#9e9e9e"), ZIndex = 9, Parent = rose }, { Ui.round() })
+				table.insert(marks, { g = g, at = at, r = R - 12 })
+			end
+			compassTurn = function(bearing: number)
+				-- Each way's bearing less the way you face: where it sits, clockwise from the top.
+				for _, h in halves do
+					h.Rotation = (h:GetAttribute("Off") :: number) - bearing
+				end
+				for _, m in marks do
+					local r = math.rad(m.at - bearing)
+					m.g.Position = UDim2.new(0.5, math.sin(r) * m.r, 0.5, -math.cos(r) * m.r)
+				end
 			end
 		end
+
+		-- The way you're facing (the camera's, as the screen shows it; looking straight down, the way
+		-- the top of the screen points): a bearing, clockwise from north (-z) in degrees, and that way
+		-- as a world (x, z) step.
+		local function facing(): (number?, number, number)
+			local cam = workspace.CurrentCamera
+			if not cam then
+				return nil, 0, 0
+			end
+			local cf = cam.CFrame
+			local fx, fz = cf.LookVector.X, cf.LookVector.Z
+			if fx * fx + fz * fz < 0.04 then
+				fx, fz = cf.UpVector.X, cf.UpVector.Z
+			end
+			if fx * fx + fz * fz < 1e-6 then
+				return nil, 0, 0
+			end
+			return math.deg(math.atan2(fx, -fz)), fx, fz
+		end
+		local shownBearing: number? = nil
+		-- Turns the compass toward the way you face, eased (so a quick camera swing glides).
+		local function steer()
+			local want = facing()
+			if not want then
+				return
+			end
+			if shownBearing == nil then
+				shownBearing = want
+			else
+				local d = ((want - shownBearing + 540) % 360) - 180
+				shownBearing = (shownBearing + d * 0.3) % 360
+			end
+			compassTurn(shownBearing :: number)
+		end
+		steer()
 
 		-- Round white buttons in the map's own look (the pins' and compass's purple rim).
 		local function mapButton(name: string, text: string, pos: UDim2, onTap: () -> ()): TextButton
@@ -1262,17 +1345,33 @@ function Warp.start(ctx: any)
 		end)
 		pings()
 		-- You: a dot with a soft ring, following you while the map is open.
-		local you = Ui.new("Frame", { Name = "You", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = Color3.fromHex("#2f6fd6"), ZIndex = 7, Parent = area }, {
+		-- (One holder for its pulse, its point and the dot itself, side by side, so the dot sits on
+		-- top: a GUI's children draw over it.)
+		local you = Ui.new("Frame", { Name = "You", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(16, 16), BackgroundTransparency = 1, ZIndex = 6, Parent = area })
+		local ring = Ui.new("Frame", { Name = "Ring", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = Color3.fromHex("#2f6fd6"), BackgroundTransparency = 0.7, ZIndex = 6, Parent = you }, { Ui.round() })
+		-- Its point: the way you're facing, on the map (a white-rimmed blue tip just ahead of the dot,
+		-- in a full-size holder that turns about the dot's middle).
+		local aim = Ui.new("Frame", { Name = "Aim", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 7, Parent = you })
+		Ui.new("Frame", { Name = "Tip", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -9), Size = UDim2.fromOffset(16, 16), Rotation = 45, BackgroundColor3 = Color3.fromHex("#2f6fd6"), BorderSizePixel = 0, ZIndex = 7, Parent = aim }, {
+			Ui.stroke(2.5, Ui.WHITE),
+		})
+		Ui.new("Frame", { Name = "Dot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#2f6fd6"), ZIndex = 8, Parent = you }, {
 			Ui.round(),
 			Ui.stroke(3, Ui.WHITE),
 		})
-		local ring = Ui.new("Frame", { Name = "Ring", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = Color3.fromHex("#2f6fd6"), BackgroundTransparency = 0.7, ZIndex = 6, Parent = you }, { Ui.round() })
 		local function follow()
 			local at = myXZ()
 			you.Visible = at ~= nil
 			if at then
 				you.Position = mapPos(P, at.X, at.Y)
 			end
+			local b, fx, fz = facing()
+			aim.Visible = b ~= nil
+			if b then
+				local ax, ay = P.mapXY(fx, fz)
+				aim.Rotation = math.deg(math.atan2(ax, ay))
+			end
+			steer()
 		end
 		follow()
 		task.spawn(function()
