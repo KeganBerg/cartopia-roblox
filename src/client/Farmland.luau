@@ -422,7 +422,7 @@ function Farmland.start()
 			table.insert(farms, {
 				at = at,
 				frame = CFrame.fromMatrix(at, Vector3.new(c.ax, 0, c.az), Vector3.yAxis),
-				pieces = FarmProps.camp(c.kind, c.name, c.seed, Catalog.SEASON),
+				pieces = FarmProps.camp(c.kind, c.name, c.seed, Catalog.SEASON, c, Landscape),
 				blades = {},
 				moving = {},
 				midAt = math.huge,

@@ -1075,8 +1075,13 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 			-- (A dirt track, kept clear in winter too: it shows the way.)
 			return "Ground"
 		end
-		if math.max(math.abs(x), math.abs(z)) > Landscape.REACH - Landscape.RIM and Landscape.camp(x, z) < 1 then
-			return if season == "winter" then "Snow" else "Ground"
+		if math.max(math.abs(x), math.abs(z)) > Landscape.REACH - Landscape.RIM then
+			-- A camp's pad (only the level ground: where the cliff stands over its back edge the
+			-- face stays rock, not a sheet of snow or dirt painted up it).
+			local cd, camp = Landscape.camp(x, z)
+			if camp and cd < 1 and s.h < camp.y + 3 then
+				return if season == "winter" then "Snow" else "Ground"
+			end
 		end
 	end
 	if Landscape.cityDistance(x, z) <= 0 then

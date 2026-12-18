@@ -1805,6 +1805,9 @@ local function picnic(out: { Piece }, u: number, v: number, ry: number, winter: 
 	for _, side in { -1, 1 } do
 		add(m, "Bench", "Block", 0, 1.5, side * 2.7, 7, 0.25, 1.1, WOOD, { m = "WoodPlanks" })
 		for _, e in { -2.8, 2.8 } do
+			add(m, "BenchLeg", "Block", e, 0.75, side * 2.7, 0.3, 1.3, 0.9, DARK, { m = "Wood" })
+		end
+		for _, e in { -2.8, 2.8 } do
 			add(m, "TableLeg", "Block", e, 1.3, side * 1.2, 0.3, 2.6, 0.3, DARK, { m = "Wood", rx = side * 0.45 })
 		end
 	end
@@ -1897,8 +1900,8 @@ local function rangerStation(out: { Piece }, seed: number, winter: boolean)
 	table.insert(out, { n = "Chimney", s = "Block", u = W / 2 + 1.4, y = (H + 9) / 2, v = cv + 3, w = 2.8, h = H + 9, d = 3.2, c = STONE, m = "Cobblestone", lod = "mid" })
 	add(out, "ChimneyCap", "Block", W / 2 + 1.4, H + 9.2, cv + 3, 3.4, 0.5, 3.8, "#6d6862", { m = "Slate" })
 	-- A bench and a lantern on the porch, a notice board by the steps.
-	add(out, "PorchBench", "Block", -7, 1.8, cv - D / 2 - 1.2, 6, 0.4, 1.4, WOOD, { m = "WoodPlanks" })
-	add(out, "PorchBenchBack", "Block", -7, 2.9, cv - D / 2 - 0.5, 6, 1.6, 0.3, WOOD, { m = "WoodPlanks" })
+	add(out, "PorchBench", "Block", -7, 1.8, cv - D / 2 - 1.75, 6, 0.4, 1.4, WOOD, { m = "WoodPlanks" })
+	add(out, "PorchBenchBack", "Block", -7, 2.9, cv - D / 2 - 1.05, 6, 1.6, 0.3, WOOD, { m = "WoodPlanks" })
 	add(out, "Lantern", "Block", 3.2, 6.6, cv - D / 2 - 0.4, 0.8, 1.2, 0.8, "#ffe0a3", { m = "Neon", t = 0.15, lamp = "#ffcc80" })
 	add(out, "Board", "Block", -10, 3.6, cv - D / 2 - 9, 5, 3.4, 0.3, "#a1764a", { m = "WoodPlanks" })
 	for k = 0, 2 do
@@ -1920,7 +1923,7 @@ local function rangerStation(out: { Piece }, seed: number, winter: boolean)
 	add(out, "Chopping", "Cylinder", -W / 2 - 5, 0.8, cv - 10, 1.6, 2.2, 2.2, "#8d6748", { m = "Wood", rz = HALF_PI, solid = true })
 	add(out, "Axe", "Block", -W / 2 - 5, 2.6, cv - 10, 0.25, 2.6, 0.25, "#8d6e63", { m = "Wood", rz = 0.35 })
 	add(out, "AxeHead", "Block", -W / 2 - 5.45, 3.7, cv - 10, 0.9, 0.6, 0.2, "#90a4ae", { m = "Metal", rz = 0.35 })
-	stores(out, W / 2 + 3, cv - 10, seed)
+	stores(out, W / 2 + 6, cv - 9, seed)
 	-- The rangers' jeep, parked by the cabin.
 	local jeep: { Piece } = {}
 	add(jeep, "JeepBody", "Block", 0, 2.6, 0, 6, 2.2, 11, "#556b2f", { m = "SmoothPlastic", solid = true })
@@ -1946,7 +1949,7 @@ local function rangerStation(out: { Piece }, seed: number, winter: boolean)
 	if winter then
 		add(jeep, "HoodSnow", "Block", 0, 4.05, -3.3, 5.2, 0.12, 3.8, SNOW, { m = "Snow" })
 	end
-	put(out, jeep, -20, FarmProps.SINK, cv - 15, 0.5)
+	put(out, jeep, -27, FarmProps.SINK, cv - 17, 0.5)
 	-- Lanterns along the path in, a campfire, a picnic table.
 	for _, lu in { -6, 6 } do
 		lanternPost(out, lu, cv - 26)
@@ -1961,47 +1964,162 @@ local function lookoutTower(out: { Piece }, seed: number, winter: boolean)
 	local cv, TOP, FOOT, HEAD = 22, 34, 9, 6
 	table.insert(out, { n = "Tower", s = "Block", u = 0, y = TOP / 2, v = cv, w = 8, h = TOP, d = 8, c = LOG_DARK, lod = "mid", solid = true })
 	table.insert(out, { n = "Cab", s = "Block", u = 0, y = TOP + 4, v = cv, w = 12, h = 8, d = 12, c = "#c9b38f", lod = "mid" })
-	-- Legs from FOOT out at the ground to HEAD out at the top.
-	local spread = (FOOT - HEAD) / TOP
+	-- A timber from point a to point b (u, y, v; v from the camp's frame), thick square.
+	local function strut(n: string, a: { number }, b: { number }, thick: number, c: string, o: { [string]: any }?)
+		local du, dy, dv = b[1] - a[1], b[2] - a[2], b[3] - a[3]
+		local len = math.sqrt(du * du + dy * dy + dv * dv)
+		local opts: { [string]: any } = { m = "Wood", ry = math.atan2(-dv, du), rz = math.asin(dy / len) }
+		for k, x in o or {} do
+			opts[k] = x
+		end
+		add(out, n, "Block", (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, (a[3] + b[3]) / 2, len, thick, thick, c, opts)
+	end
+	local function half(y: number): number
+		return FOOT - (FOOT - HEAD) * y / TOP
+	end
+	-- Legs from FOOT out at the ground to HEAD out at the top, each on a concrete footing.
 	for _, su in { -1, 1 } do
 		for _, sv in { -1, 1 } do
-			local a = math.atan(spread * math.sqrt(2))
-			local mu, mv = su * (FOOT + HEAD) / 2, sv * (FOOT + HEAD) / 2
-			local leg = math.sqrt(TOP * TOP + 2 * (FOOT - HEAD) ^ 2)
-			-- (Leaning in toward the middle: tilted about the diagonal.)
-			add(out, "Leg", "Block", mu, TOP / 2, cv + mv, 1.1, leg, 1.1, LOG, { m = "Wood", solid = true, ry = math.atan2(-su, -sv), rx = a })
+			strut("Leg", { su * FOOT, 0.4, cv + sv * FOOT }, { su * HEAD, TOP - 0.2, cv + sv * HEAD }, 1.1, LOG, { solid = true })
 			add(out, "LegFoot", "Block", su * FOOT, 0.6, cv + sv * FOOT, 2.4, 1.2, 2.4, STONE, { m = "Concrete", solid = true })
 		end
 	end
-	-- Cross braces round each side at three heights.
-	for k, y in { 8, 18, 27 } do
-		local half = FOOT - (FOOT - HEAD) * y / TOP
+	-- Girts round all four sides at each level, and one diagonal across each bay between them,
+	-- leg to leg, leaning the other way on the next bay up.
+	local LEVELS = { 1.2, 9, 18, 26.5, TOP - 0.6 }
+	for k = 2, #LEVELS - 1 do
+		local y, h = LEVELS[k], half(LEVELS[k])
 		for _, side in { -1, 1 } do
-			add(out, "Brace", "Block", 0, y, cv + side * half, half * 2, 0.5, 0.5, LOG_DARK, { m = "Wood" })
-			add(out, "Brace", "Block", side * half, y, cv, 0.5, 0.5, half * 2, LOG_DARK, { m = "Wood" })
-			add(out, "Beam", "Block", 0, y + 4.5, cv + side * half, half * 2.2, 0.4, 0.4, LOG_DARK, { m = "Wood", rz = side * 0.55 * (if k % 2 == 0 then 1 else -1) })
+			add(out, "Brace", "Block", 0, y, cv + side * h, h * 2 + 0.6, 0.5, 0.5, LOG_DARK, { m = "Wood" })
+			add(out, "Brace", "Block", side * h, y, cv, 0.5, 0.5, h * 2 + 0.6, LOG_DARK, { m = "Wood" })
 		end
 	end
-	-- Stairs: flights up the front between landings.
-	local flights = 4
-	for f = 0, flights - 1 do
-		local y0, y1 = f * TOP / flights, (f + 1) * TOP / flights
-		local dir = if f % 2 == 0 then 1 else -1
-		-- (Each flight climbs 8.5 along u, turning back at a landing at its top.)
-		add(out, "Stairs", "Wedge", 0, (y0 + y1) / 2, cv - FOOT - 1.6, 2.4, y1 - y0, 8.5, "#9c7b5b", { m = "WoodPlanks", ry = dir * HALF_PI, solid = true })
-		local last = f == flights - 1
-		add(out, "Landing", "Block", dir * 5.75, y1 - 0.2, cv - FOOT - (if last then 1.1 else 1.6), 3, 0.4, if last then 4 else 3, "#9c7b5b", { m = "WoodPlanks", solid = true })
-		add(out, "StairRail", "Block", 0, (y0 + y1) / 2 + 2.6, cv - FOOT - 2.9, 12, 0.3, 0.3, LOG_DARK, { m = "Wood", rz = dir * math.atan((y1 - y0) / 8.5) })
+	for k = 1, #LEVELS - 1 do
+		local ya, yb = LEVELS[k], LEVELS[k + 1]
+		local ha, hb = half(ya), half(yb)
+		local lean = if k % 2 == 0 then 1 else -1
+		for _, side in { -1, 1 } do
+			-- (Front and back faces, then the two sides.)
+			strut("Beam", { -lean * ha, ya, cv + side * ha }, { lean * hb, yb, cv + side * hb }, 0.4, LOG_DARK)
+			strut("Beam", { side * ha, ya, cv - lean * ha }, { side * hb, yb, cv + lean * hb }, 0.4, LOG_DARK)
+		end
 	end
+	-- Stairs: a timber stair wrapping round the outside of the legs, one flight up each face
+	-- (front, right, back, left) between square corner landings, then a walkway and a gangway in
+	-- to the deck. Every flight has open treads on two stringers, rails both sides and posts down
+	-- to the ground; landings are tied back to the legs. Players walk an invisible ramp under the
+	-- treads (no snagging on each step); the rails keep them on it.
+	local R, SW = 12.5, 3 -- the stair's path out from the tower's axis, its width
+	local LAND = SW + 0.4 -- a corner landing's side
+	local RISE = (TOP + 0.4) / 4 -- the deck's top is TOP + 0.4
+	local RUN = 2 * R - LAND -- one flight, landing to landing
+	local STEPS = 12
+	local PLANK, STRINGER = "#9c7b5b", "#6d4c2f"
+	local slopeA = math.atan(RISE / RUN)
+	local slopeL = math.sqrt(RUN * RUN + RISE * RISE)
+	-- One flight in its own frame: climbing +u from (u = -RUN/2, y = 0) to (RUN/2, RISE), the
+	-- tower on its +v side.
+	local function flight(): { Piece }
+		local m: { Piece } = {}
+		for k = 0, STEPS - 1 do
+			local f = (k + 0.5) / STEPS
+			add(m, "Tread", "Block", -RUN / 2 + RUN * f, RISE * (k + 1) / STEPS - 0.15, 0, RUN / STEPS + 0.25, 0.3, SW - 0.5, if k % 2 == 0 then PLANK else "#a88664", { m = "WoodPlanks" })
+		end
+		for _, side in { -1, 1 } do
+			-- Stringers under the treads' ends, then a rail on posts each side.
+			add(m, "Stringer", "Block", 0, RISE / 2 - 0.35, side * (SW / 2 - 0.1), slopeL, 0.9, 0.35, STRINGER, { m = "Wood", rz = slopeA })
+			add(m, "StairRail", "Block", 0, RISE / 2 + 3.1, side * (SW / 2 - 0.1), slopeL, 0.35, 0.35, LOG_DARK, { m = "Wood", rz = slopeA, solid = true })
+			for k = 0, 3 do
+				local pu = -RUN / 2 + 1 + (RUN - 2) * k / 3
+				local py = RISE * (pu + RUN / 2) / RUN
+				add(m, "RailPost", "Block", pu, py + 1.45, side * (SW / 2 - 0.1), 0.35, 3.3, 0.35, LOG_DARK, { m = "Wood" })
+			end
+		end
+		-- The ramp players walk on: just under the treads' noses.
+		table.insert(m, { n = "StairRamp", s = "Block", u = 0, y = RISE / 2 - 0.3, v = 0, w = slopeL + 0.6, h = 0.4, d = SW - 0.6, rz = slopeA, c = PLANK, t = 1, lod = "near", solid = true })
+		return m
+	end
+	-- Faces in climbing order: where the flight's middle is, its turn, and its corner landing.
+	local FACES = {
+		{ 0, -R, 0, R, -R },
+		{ R, 0, -HALF_PI, R, R },
+		{ 0, R, math.pi, -R, R },
+		{ -R, 0, HALF_PI, -R, -R },
+	}
+	for f, face in FACES do
+		local y0 = (f - 1) * RISE
+		local y1 = f * RISE
+		put(out, flight(), face[1], y0, cv + face[2], face[3])
+		-- Posts from the ground up under the flight's outer stringer, at its middle.
+		local ox, oz = math.sign(face[1]), math.sign(face[2])
+		local pu, pv = face[1] + ox * (SW / 2 - 0.1), face[2] + oz * (SW / 2 - 0.1)
+		add(out, "StairPost", "Block", pu, (y0 + RISE / 2 - 0.8) / 2, cv + pv, 0.7, y0 + RISE / 2 - 0.8, 0.7, STRINGER, { m = "Wood", solid = true })
+		-- The landing at its top: planks on joists, a post at its outer corner to the ground, a
+		-- rail round its two outer sides, a beam back to the leg.
+		local lu, lv = face[4], face[5]
+		local su, sv = math.sign(lu), math.sign(lv)
+		add(out, "Landing", "Block", lu, y1 - 0.2, cv + lv, LAND, 0.4, LAND, PLANK, { m = "WoodPlanks", solid = true })
+		add(out, "Joist", "Block", lu, y1 - 0.75, cv + lv, LAND, 0.7, 0.5, STRINGER, { m = "Wood" })
+		add(out, "Joist", "Block", lu, y1 - 0.75, cv + lv, 0.5, 0.7, LAND, STRINGER, { m = "Wood" })
+		add(out, "LandingPost", "Block", lu + su * (LAND / 2 - 0.35), (y1 + 3.2) / 2, cv + lv + sv * (LAND / 2 - 0.35), 0.7, y1 + 3.2, 0.7, STRINGER, { m = "Wood", solid = true })
+		local last = f == #FACES
+		add(out, "LandingRail", "Block", lu, y1 + 3, cv + lv + sv * (LAND / 2 - 0.1), LAND, 0.35, 0.35, LOG_DARK, { m = "Wood", solid = true })
+		if not last then
+			add(out, "LandingRail", "Block", lu + su * (LAND / 2 - 0.1), y1 + 3, cv + lv, 0.35, 0.35, LAND, LOG_DARK, { m = "Wood", solid = true })
+		end
+		local h = half(y1 - 0.75)
+		local fu, fv = su * (R - LAND / 2), sv * (R - LAND / 2)
+		local tu, tv = su * (h + 0.4), sv * (h + 0.4)
+		local du, dv = tu - fu, tv - fv
+		add(out, "Tie", "Block", (fu + tu) / 2, y1 - 0.75, cv + (fv + tv) / 2, math.sqrt(du * du + dv * dv) + 0.6, 0.6, 0.6, STRINGER, { m = "Wood", ry = math.atan2(-dv, du) })
+	end
+	-- A stone pad where the stair leaves the ground.
+	add(out, "StairPad", "Block", -R + LAND / 2 + 1, 0.7, cv - R, 3, 0.3, SW + 1, STONE, { m = "Concrete" })
+	-- At the top (front-left landing): a walkway along the front, a gangway in to the deck
+	-- through a gap in its rail.
+	local TY = TOP + 0.4
+	local GAP0, GAP1 = -6.4, -2.6 -- the gangway's sides along u
+	local wu0, wu1 = -R + LAND / 2, GAP1
+	add(out, "Walkway", "Block", (wu0 + wu1) / 2, TY - 0.2, cv - R, wu1 - wu0, 0.4, LAND, PLANK, { m = "WoodPlanks", solid = true })
+	add(out, "Joist", "Block", (wu0 + wu1) / 2, TY - 0.75, cv - R - LAND / 2 + 0.3, wu1 - wu0, 0.7, 0.5, STRINGER, { m = "Wood" })
+	add(out, "WalkRail", "Block", (wu0 + wu1) / 2, TY + 3, cv - R - LAND / 2 + 0.1, wu1 - wu0, 0.35, 0.35, LOG_DARK, { m = "Wood", solid = true })
+	add(out, "WalkRail", "Block", wu1 - 0.1, TY + 3, cv - R, 0.35, 0.35, LAND, LOG_DARK, { m = "Wood", solid = true })
+	local gv0, gv1 = -R + LAND / 2, -8
+	add(out, "Gangway", "Block", (GAP0 + GAP1) / 2, TY - 0.2, cv + (gv0 + gv1) / 2, GAP1 - GAP0, 0.4, gv1 - gv0 + 0.2, PLANK, { m = "WoodPlanks", solid = true })
+	for _, gu in { GAP0 + 0.1, GAP1 - 0.1 } do
+		add(out, "WalkRail", "Block", gu, TY + 3, cv + (gv0 + gv1) / 2, 0.35, 0.35, gv1 - gv0, LOG_DARK, { m = "Wood", solid = true })
+		add(out, "RailPost", "Block", gu, TY + 1.4, cv + gv0 + 0.2, 0.35, 3.2, 0.35, LOG_DARK, { m = "Wood" })
+	end
+	for _, wu in { wu0 + 1.6, (wu0 + wu1) / 2, wu1 - 0.2 } do
+		add(out, "RailPost", "Block", wu, TY + 1.4, cv - R - LAND / 2 + 0.1, 0.35, 3.2, 0.35, LOG_DARK, { m = "Wood" })
+	end
+	-- (Hung off the front legs: a beam under the walkway's inner edge.)
+	add(out, "Joist", "Block", (wu0 + wu1) / 2, TY - 0.75, cv - R + LAND / 2 - 0.3, wu1 - wu0, 0.7, 0.5, STRINGER, { m = "Wood" })
+	add(out, "Joist", "Block", (GAP0 + GAP1) / 2, TY - 0.75, cv + (gv0 + gv1) / 2, 0.5, 0.7, gv1 - gv0 + 0.6, STRINGER, { m = "Wood" })
 	-- The cab: a deck, a catwalk with a rail, glass all round, a pyramid roof.
 	add(out, "Deck", "Block", 0, TOP, cv, 16, 0.8, 16, "#9c7b5b", { m = "WoodPlanks", solid = true })
 	for _, side in { -1, 1 } do
-		add(out, "Rail", "Block", 0, TOP + 3, cv + side * 7.8, 16, 0.4, 0.4, LOG_DARK, { m = "Wood" })
-		add(out, "Rail", "Block", side * 7.8, TOP + 3, cv, 0.4, 0.4, 16, LOG_DARK, { m = "Wood" })
+		if side == -1 then
+			-- (The front rail opens where the gangway comes in.)
+			add(out, "Rail", "Block", (-8 + GAP0) / 2, TOP + 3, cv - 7.8, GAP0 + 8, 0.4, 0.4, LOG_DARK, { m = "Wood", solid = true })
+			add(out, "Rail", "Block", (GAP1 + 8) / 2, TOP + 3, cv - 7.8, 8 - GAP1, 0.4, 0.4, LOG_DARK, { m = "Wood", solid = true })
+		else
+			add(out, "Rail", "Block", 0, TOP + 3, cv + 7.8, 16, 0.4, 0.4, LOG_DARK, { m = "Wood", solid = true })
+		end
+		add(out, "Rail", "Block", side * 7.8, TOP + 3, cv, 0.4, 0.4, 16, LOG_DARK, { m = "Wood", solid = true })
 		for k = -3, 3 do
-			add(out, "Baluster", "Block", k * 2.4, TOP + 1.6, cv + side * 7.8, 0.25, 2.8, 0.25, LOG_DARK)
+			local bu = k * 2.4
+			if side == 1 or bu < GAP0 - 0.2 or bu > GAP1 + 0.2 then
+				add(out, "Baluster", "Block", bu, TOP + 1.6, cv + side * 7.8, 0.25, 2.8, 0.25, LOG_DARK)
+			end
 			add(out, "Baluster", "Block", side * 7.8, TOP + 1.6, cv + k * 2.4, 0.25, 2.8, 0.25, LOG_DARK)
 		end
+		for _, k in { -1, 1 } do
+			add(out, "RailPost", "Block", k * 7.8, TOP + 1.6, cv + side * 7.8, 0.4, 3, 0.4, LOG_DARK, { m = "Wood" })
+		end
+	end
+	for _, gu in { GAP0, GAP1 } do
+		add(out, "RailPost", "Block", gu, TOP + 1.6, cv - 7.8, 0.4, 3, 0.4, LOG_DARK, { m = "Wood" })
 	end
 	add(out, "CabBase", "Block", 0, TOP + 1.6, cv, 11, 2.4, 11, "#c9b38f", { m = "WoodPlanks", solid = true })
 	for _, side in { -1, 1 } do
@@ -2014,10 +2132,9 @@ local function lookoutTower(out: { Piece }, seed: number, winter: boolean)
 		end
 	end
 	local roof = if winter then SNOW else "#5d4037"
-	for k = 0, 3 do
-		local a = k * HALF_PI
-		add(out, "CabRoof", "Wedge", math.sin(a) * 3.5, TOP + 8.5, cv + math.cos(a) * -3.5 * -1, 13, 3, 7, roof, { m = "WoodPlanks", ry = a + math.pi, shadow = true })
-	end
+	-- (A gable along u, its eaves out over the catwalk a little; a top plate on the glass under it.)
+	add(out, "CabPlate", "Block", 0, TOP + 7.05, cv, 11.4, 0.5, 11.4, "#c9b38f", { m = "WoodPlanks" })
+	gable(out, "CabRoof", 0, TOP + 7.3, cv, 11, 11, 3, roof, "near")
 	table.insert(out, { n = "CabRoof", s = "Block", u = 0, y = TOP + 9, v = cv, w = 13, h = 2, d = 13, c = roof, lod = "mid" })
 	add(out, "Beacon", "Ball", 0, TOP + 10.6, cv, 1, 1, 1, "#ff5252", { m = "Neon", lamp = "#ff5252" })
 	-- At the foot: coin binoculars on a post, a bench, the name board, lanterns.
@@ -2034,8 +2151,8 @@ local function lookoutTower(out: { Piece }, seed: number, winter: boolean)
 	for _, lu in { -6, 6 } do
 		lanternPost(out, lu, cv - 26)
 	end
-	stores(out, 14, cv + 4, seed)
-	campfire(out, -18, cv - 4, winter)
+	stores(out, 23, cv + 2, seed)
+	campfire(out, -29, cv - 6, winter)
 end
 
 -- Stargazer Point: a little white observatory (a drum under a dome with its slit open), a big
@@ -2235,9 +2352,90 @@ function FarmProps.campPost(name: string, season: string?): { Piece }
 	return out
 end
 
+-- The cliff behind a camp, dressed: buttresses of layered rock standing out of the face along
+-- its foot (leaning back into it), ledges on them, fallen boulders in front, snow on their tops
+-- in winter. at: the camp (Landscape.CAMPS) to find the cliff's foot from; skip(u): leave that
+-- stretch bare (the quarry's own cut).
+local CRAG = { "#6e6b68", "#7a7672", "#837f79", "#696561" }
+local function cliffFoot(out: { Piece }, Land: any, at: any, seed: number, winter: boolean, skip: ((number) -> boolean)?)
+	-- (u, v in the camp's frame to the ground's height over the pad, the pad's y = 0.)
+	local function ground(u: number, v: number): number
+		return Land.sample(at.x + at.ax * u + at.ox * v, at.z + at.az * u + at.oz * v).h - at.y
+	end
+	-- Where the cliff starts to rise behind the pad at u (nil: no cliff found).
+	local function foot(u: number): number?
+		for v = 24, 170, 2 do
+			if ground(u, v) > 6 then
+				return v
+			end
+		end
+		return nil
+	end
+	local function onTop(c: { [string]: any }, up: number): (number, number, number)
+		-- A point up the piece's own y axis from its middle (turned rz then rx, in its ry frame).
+		local a, b = c.rz or 0, c.rx or 0
+		local x, y, z = -math.sin(a) * up * math.cos(b), math.cos(a) * up * math.cos(b), up * math.sin(b)
+		local cr, sr = math.cos(c.ry or 0), math.sin(c.ry or 0)
+		return c.u + x * cr + z * sr, c.y + y, c.v - x * sr + z * cr
+	end
+	local u = -78
+	local k = 0
+	while u < 78 do
+		k += 1
+		local w = 9 + 7 * hash(seed, 1500 + k)
+		local mid = u + w / 2
+		local fv = foot(mid)
+		if fv and not (skip and skip(mid)) then
+			-- A buttress: tall, its back well into the rock, leaning in; a second, lower one in
+			-- front of it, turned a little the other way, so the face reads as broken stone.
+			local edge = 1 - 0.55 * (mid / 78) ^ 2
+			local h = (16 + 22 * hash(seed, 1510 + k)) * edge
+			local d = 10 + 4 * hash(seed, 1520 + k)
+			local c1 = { n = "Crag", s = "Block", u = mid, y = h / 2 - 2, v = fv + d / 2 - 2, w = w + 2, h = h, d = d, ry = (hash(seed, 1530 + k) - 0.5) * 0.5, rx = 0.14 + 0.16 * hash(seed, 1540 + k), rz = (hash(seed, 1550 + k) - 0.5) * 0.3, c = CRAG[1 + math.floor(hash(seed, 1560 + k) * #CRAG)], m = "Slate", lod = "both", solid = true }
+			table.insert(out, c1)
+			-- Its top broken off in a slope down toward the camp.
+			local sh = 3 + 5 * hash(seed, 1545 + k)
+			local tu, ty, tv = onTop(c1, h / 2 + sh / 2 - 0.05)
+			local cap = { n = "Crag", s = "Wedge", u = tu, y = ty, v = tv, w = c1.w, h = sh, d = d, ry = c1.ry, rz = c1.rz, rx = c1.rx, c = c1.c, m = "Slate", lod = "both", solid = true }
+			table.insert(out, cap)
+			local h2 = h * (0.3 + 0.25 * hash(seed, 1570 + k))
+			local c2 = { n = "Crag", s = "Block", u = mid + (hash(seed, 1580 + k) - 0.5) * w * 0.6, y = h2 / 2 - 1.5, v = fv - 2, w = w * 0.75, h = h2, d = 7, ry = -c1.ry * 1.4 + 0.15, rx = 0.2, rz = (hash(seed, 1590 + k) - 0.5) * 0.4, c = CRAG[1 + math.floor(hash(seed, 1600 + k) * #CRAG)], m = "Slate", lod = "both", solid = true }
+			table.insert(out, c2)
+			-- A ledge jutting from the tall one partway up.
+			local lu, ly, lv = onTop(c1, -h * 0.05)
+			table.insert(out, { n = "CragLedge", s = "Block", u = lu, y = ly, v = lv - d / 2 + 0.8, w = w * 0.7, h = 2.2, d = 5, ry = c1.ry + 0.25, rz = c1.rz * 0.5, c = "#8a8580", m = "Slate", lod = "near" })
+			if winter then
+				local su, sy, sv = onTop(cap, 0.4)
+				table.insert(out, { n = "CragSnow", s = "Wedge", u = su, y = sy, v = sv, w = cap.w - 0.5, h = cap.h, d = cap.d - 0.4, ry = cap.ry, rz = cap.rz, rx = cap.rx, c = SNOW, m = "Snow", lod = "both" })
+				su, sy, sv = onTop(c2, c2.h / 2 + 0.3)
+				table.insert(out, { n = "CragSnow", s = "Block", u = su, y = sy, v = sv, w = c2.w - 0.6, h = 0.7, d = c2.d - 0.6, ry = c2.ry, rz = c2.rz, rx = c2.rx, c = SNOW, m = "Snow", lod = "both" })
+				table.insert(out, { n = "CragSnow", s = "Block", u = lu, y = ly + 1.4, v = lv - d / 2 + 0.8, w = w * 0.7 - 0.6, h = 0.6, d = 4.4, ry = c1.ry + 0.25, rz = c1.rz * 0.5, c = SNOW, m = "Snow", lod = "near" })
+			end
+			-- Boulders fallen from it, out on the pad's back edge.
+			for r = 1, 1 + math.floor(hash(seed, 1610 + k) * 2) do
+				local size = 2.5 + 4 * hash(seed, 1620 + k * 4 + r)
+				local bu = mid + (hash(seed, 1630 + k * 4 + r) - 0.5) * w
+				local bv = fv - 5 - hash(seed, 1640 + k * 4 + r) * 7
+				local gy = math.min(0, ground(bu, bv))
+				local turn = hash(seed, 1650 + k * 4 + r) * math.pi
+				local tilt = (hash(seed, 1660 + k * 4 + r) - 0.5) * 0.5
+				local b = { n = "Boulder", s = "Block", u = bu, y = gy + size * 0.3, v = bv, w = size * 1.3, h = size * 0.8, d = size, ry = turn, rz = tilt, c = CRAG[1 + (k + r) % #CRAG], m = "Slate", lod = "near", solid = true }
+				table.insert(out, b)
+				table.insert(out, { n = "Boulder", s = "Block", u = bu + math.cos(turn) * size * 0.45, y = gy + size * 0.2, v = bv - math.sin(turn) * size * 0.45, w = size * 0.8, h = size * 0.6, d = size * 0.75, ry = turn + 0.7, rz = -tilt - 0.15, c = "#8a8580", m = "Slate", lod = "near", solid = true })
+				if winter then
+					local su, sy, sv = onTop(b, b.h / 2 + 0.15)
+					table.insert(out, { n = "BoulderSnow", s = "Block", u = su, y = sy, v = sv, w = b.w * 0.85, h = 0.3, d = b.d * 0.8, ry = b.ry, rz = b.rz, c = SNOW, m = "Snow", lod = "near" })
+				end
+			end
+		end
+		u += w * (0.75 + 0.2 * hash(seed, 1670 + k))
+	end
+end
+
 -- The pieces of one camp: kind ("ranger" | "lookout" | "stargazer" | "quarry"), its name (on the
--- board by the way in, at v = -38), seed; season: Catalog.SEASON.
-function FarmProps.camp(kind: string, name: string, seed: number, season: string?): { Piece }
+-- board by the way in, at v = -38), seed; season: Catalog.SEASON; at: the camp itself
+-- (Landscape.CAMPS) and Land (shared/Landscape), to dress the cliff behind it (left bare without).
+function FarmProps.camp(kind: string, name: string, seed: number, season: string?, at: any?, Land: any?): { Piece }
 	local out: { Piece } = {}
 	local winter = season == "winter"
 	if kind == "ranger" then
@@ -2250,6 +2448,12 @@ function FarmProps.camp(kind: string, name: string, seed: number, season: string
 		quarry(out, seed, winter)
 	end
 	campSign(out, 0, -38, name, winter)
+	if at and Land then
+		-- (The quarry's middle is its own cut face round the mine.)
+		cliffFoot(out, Land, at, seed, winter, if kind == "quarry" then function(u: number): boolean
+			return math.abs(u) < 34
+		end else nil)
+	end
 	-- Pines either side, standing back toward the cliff.
 	for k, at in { { -40, 30 }, { -34, 44 }, { 40, 34 }, { 46, 18 }, { -44, 8 } } do
 		pineAt(out, at[1], 0, at[2], 16 + 6 * hash(seed, 1100 + k), winter, "both")

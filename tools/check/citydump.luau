@@ -75,6 +75,10 @@ end
 for _, k in { "farm", "orchard", "windmill", "dairy", "vineyard", "ranch" } do
 	room(`{k} farmstead`, FarmProps.pieces(k, 3, season), FarmProps.SINK)
 end
+-- The camps at the rim's foot (Landscape.CAMPS), each on its level pad.
+for _, c in Landscape.CAMPS do
+	room(`{c.kind} camp`, FarmProps.camp(c.kind, c.name, c.seed, season, c, Landscape), FarmProps.SINK)
+end
 
 print(enc({
 	rooms = rooms,
