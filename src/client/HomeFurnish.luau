@@ -258,7 +258,7 @@ local function drawGhost(f: any, flat: any, frame: CFrame)
 	h.FillColor = Color3.fromHex(if fits then "#69f0ae" else "#ff5252")
 	h.FillTransparency = 0.55
 	h.OutlineColor = Color3.fromHex(if fits then "#00c853" else "#d50000")
-	h.DepthMode = Enum.HighlightDepthMode.Occluded
+	h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop -- (seen through whatever stands in front)
 	h.Parent = m
 	m.Parent = workspace
 	ghost = m
@@ -281,9 +281,13 @@ local function hideAbove(f: any, flat: any, frame: CFrame)
 	local folder = workspace:FindFirstChild("HomeView")
 	if folder then
 		for _, d in folder:GetDescendants() do
-			if d:IsA("BasePart") and (d.Name == "FlatCeiling" or d.Name == "Ceiling" or d.Name == "CorridorCeiling" or d.Name == "HallCeiling") and not hiddenAbove[d] then
+			if d:IsA("BasePart") and not hiddenAbove[d] then
+				-- (The flat's own ceiling, and every piece of the storeys over it: their floors, lights,
+				-- balconies and window frames, which a box query doesn't find.)
 				local p = frame:PointToObjectSpace(d.Position)
-				if math.abs(p.Y - 11.7) < 1 then
+				local ceiling = d.Name == "FlatCeiling" or d.Name == "Ceiling" or d.Name == "CorridorCeiling" or d.Name == "HallCeiling"
+				local here = math.abs(p.X) < f.W / 2 + 15 and math.abs(p.Z) < f.D / 2 + 15
+				if here and ((ceiling and math.abs(p.Y - 11.7) < 1) or p.Y - d.Size.Y / 2 > 11.5) then
 					hiddenAbove[d] = d.LocalTransparencyModifier
 					d.LocalTransparencyModifier = 1
 				end
@@ -545,6 +549,7 @@ local function begin()
 		if apply(res2, why) then
 			placing = nil
 			clearGhost()
+			pickedLabel.Text = ""
 		end
 	end
 	if phone then
@@ -828,7 +833,21 @@ local function begin()
 			return
 		end
 		params.FilterDescendantsInstances = { folder }
-		local hit = workspace:Raycast(ray.Origin, ray.Direction * 600, params)
+		-- (Through what's hidden while you furnish: the storey over you, its slab and glass.)
+		local from, dir = ray.Origin, ray.Direction.Unit
+		local hit: RaycastResult? = nil
+		for _ = 1, 16 do
+			local h = workspace:Raycast(from, dir * 600, params)
+			if not h then
+				break
+			end
+			local inst = h.Instance :: BasePart
+			if inst.LocalTransparencyModifier < 1 and inst.Transparency < 1 then
+				hit = h
+				break
+			end
+			from = h.Position + dir * 0.05
+		end
 		local part = hit and hit.Instance
 		local index = part and part:GetAttribute("Item")
 		if part and type(index) == "number" and part:GetAttribute("Flat") == HomeView.mine() then

@@ -305,6 +305,37 @@ local function storeyFull(o: Open, f: any): Model
 	end
 	draw(m, list, frameOf(f))
 	doors(m, f, st)
+	-- In your own flat: a prompt just inside the front door to furnish it (client/HomeFurnish).
+	for _, flat in st.flats do
+		local r = residents[flat.id]
+		if r and r.userId == me.UserId then
+			local shape = HomeTowers.SHAPES[flat.tier]
+			local x, z = 0, 10
+			if shape and shape.door then
+				x, z = (shape.door[1] + shape.door[2]) / 2, flat.d - 2.5
+			end
+			local a, b = HomeTowers.toFloor(flat, x, z)
+			local spot = Instance.new("Part")
+			spot.Name = "FurnishSpot"
+			spot.Anchored, spot.CanCollide, spot.CanQuery, spot.CanTouch = true, false, false, false
+			spot.Transparency = 1
+			spot.Size = Vector3.new(1, 1, 1)
+			spot.CFrame = frameOf(f) * CFrame.new(a, 4, b)
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.ActionText = "Furnish"
+			prompt.ObjectText = "My Home"
+			prompt.KeyboardKeyCode = Enum.KeyCode.E
+			prompt.HoldDuration = 0
+			prompt.MaxActivationDistance = 8
+			prompt.RequiresLineOfSight = false
+			prompt.Triggered:Connect(function()
+				local HomeFurnish = require(script.Parent:WaitForChild("HomeFurnish")) :: any
+				HomeFurnish.go()
+			end)
+			prompt.Parent = spot
+			spot.Parent = m
+		end
+	end
 	return m
 end
 
@@ -717,7 +748,12 @@ function HomeView.where(id: string?): (number?, string?, Vector2?)
 	if not t or not flat then
 		return nil, nil, nil
 	end
+	-- (Just inside the front door, clear of the kitchen run.)
+	local shape = HomeTowers.SHAPES[flat.tier]
 	local x, z = 0, flat.d - 6
+	if shape and shape.door then
+		x, z = (shape.door[1] + shape.door[2]) / 2, flat.d - 3
+	end
 	if Homes.TOP[flat.tier] then
 		x, z = 0, 10
 	end

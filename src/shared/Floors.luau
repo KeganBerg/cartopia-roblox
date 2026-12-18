@@ -631,6 +631,9 @@ function Floors.room(f: Floor): { Piece }
 	if not roof then
 		-- (Solid, so the camera stays under it when you jump.)
 		kit:box("Ceiling", 0, H - 0.3, 0, W, 0.3, D, "#f5f5f5", nil, true)
+		-- (And the slab over it up to the next floor, so a jump that touches the ceiling can't
+		-- swing the camera out over a ceiling a few tenths of a stud thick.)
+		kit:box("Slab", 0, H, 0, W, Floors.STOREY - H - 0.1, D, "#9e9e9e", "Concrete", true)
 		-- (The floor's light shines down from the whole ceiling: client/Interiors.make.)
 		kit.out[#kit.out].light = { range = 60, brightness = 1.4, colour = "#ffe7c2" }
 		local lights = if flatsTier then 0 else math.max(1, math.floor(W / 18))
