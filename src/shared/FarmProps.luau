@@ -1814,12 +1814,27 @@ local function picnic(out: { Piece }, u: number, v: number, ry: number, winter: 
 	put(out, m, u, 0, v, ry)
 end
 
+-- A name on two lines, split at the space nearest its middle, so every camp's board letters its
+-- name the same size and big for the board (one long line ran small, wrapping left it crowded).
+local function twoLines(name: string): string
+	local mid, best = #name / 2, nil
+	for i = 1, #name do
+		if string.sub(name, i, i) == " " and (best == nil or math.abs(i - mid) < math.abs(best - mid)) then
+			best = i
+		end
+	end
+	if best == nil then
+		return name
+	end
+	return string.sub(name, 1, best - 1) .. "\n" .. string.sub(name, best + 1)
+end
+
 -- A camp's name board: two posts, a carved board with its name (facing -v), a little roof.
 local function campSign(out: { Piece }, u: number, v: number, name: string, winter: boolean)
 	for _, side in { -1, 1 } do
 		add(out, "SignPost", "Block", u + side * 7, 4, v, 0.9, 8, 0.9, LOG_DARK, { m = "Wood", solid = true })
 	end
-	table.insert(out, { n = "CampSign", s = "Block", u = u, y = 5.4, v = v - 0.1, w = 13, h = 3.4, d = 0.5, c = "#5d4037", m = "WoodPlanks", lod = "near", text = name, both = true })
+	table.insert(out, { n = "CampSign", s = "Block", u = u, y = 5.4, v = v - 0.1, w = 13, h = 3.4, d = 0.5, c = "#5d4037", m = "WoodPlanks", lod = "near", text = twoLines(name), both = true, pad = 0.06 })
 	add(out, "SignRoof", "Block", u, 7.9, v, 15.6, 0.4, 2.2, if winter then SNOW else "#4e342e", { m = if winter then "Snow" else "WoodPlanks" })
 end
 

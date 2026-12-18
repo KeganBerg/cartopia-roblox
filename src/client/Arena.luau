@@ -29,6 +29,7 @@ local Sim = require(Shared:WaitForChild("HoopsSim")) :: any
 local League = require(Shared:WaitForChild("HoopsLeague")) :: any
 local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
 local SignKit = require(script.Parent:WaitForChild("SignKit")) :: any
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 local DayNight = require(script.Parent:WaitForChild("DayNight")) :: any
 
@@ -192,10 +193,17 @@ local function words(p: BasePart, text: string, color: Color3, face: Enum.Normal
 		st.LineJoinMode = Enum.LineJoinMode.Round
 		st.Parent = l
 	end
+	-- A clear margin round the words and their outline, the capitals in the middle (shared/SignText).
+	local sideways = face == Enum.NormalId.Left or face == Enum.NormalId.Right
+	local tall = face == Enum.NormalId.Top or face == Enum.NormalId.Bottom
+	local fw = if sideways then p.Size.Z else p.Size.X
+	local fh = if tall then p.Size.Z else p.Size.Y
+	local px, py = SignText.inset(fw * g.PixelsPerStud, fh * g.PixelsPerStud, 0.1, if stroke then 3 else 0)
 	local pad = Instance.new("UIPadding")
-	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.1, 0), UDim.new(0.06, 0)
-	pad.PaddingLeft, pad.PaddingRight = UDim.new(0.03, 0), UDim.new(0.03, 0)
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, py), UDim.new(0, py)
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, px), UDim.new(0, px)
 	pad.Parent = l
+	SignText.centre(l)
 	l.Parent = g
 	g.Parent = p
 	return l
