@@ -228,6 +228,49 @@ AREAS.world = {
 	end,
 }
 
+-- A grown town (server/TownView: roads, lawns, square, the buildings of the showcase town, its
+-- cars) with the countryside the client draws round it (client/Countryside).
+AREAS.town = {
+	floor = 0,
+	build = function()
+		local SSS = game:GetService("ServerScriptService")
+		local Js = emu.require(RS.Shared.Game.__js)
+		local NOW = 1760000000000
+		Js.setClock(function()
+			return NOW
+		end)
+		local store = emu.require(RS.Shared.Game.store)
+		local Towns = emu.require(SSS.Server.Towns)
+		local TownView = emu.require(SSS.Server.TownView)
+		local towns = Towns.new(store, function()
+			return NOW
+		end)
+		towns:open(1, nil)
+		local town = serde.decode("json", fs.readFile("tools/emulate/showcase-town.json"))
+		towns:_with(1, function()
+			store.useGame.setState({ level = 60, buildings = town.buildings })
+		end)
+		local save = towns:snapshot(1).save
+		local folder = Instance.new("Folder")
+		folder.Name = "Towns"
+		folder.Parent = game.Workspace
+		TownView.new(folder, "Player1", Vector3.new(0, 0, 0), 1, function() end):render(save)
+		local Countryside = emu.require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Countryside)
+		local drawn = false
+		coroutine.resume(coroutine.create(function()
+			Countryside.draw(Vector3.new(0, 0, 0), folder)(save)
+			drawn = true
+		end))
+		for _ = 1, 2000 do
+			if drawn then
+				break
+			end
+			Emu.resumeWaits()
+		end
+		return folder
+	end,
+}
+
 local spec = AREAS[area]
 assert(spec, `unknown area {area}`)
 local Landscape = emu.require(RS.Shared.Landscape)
