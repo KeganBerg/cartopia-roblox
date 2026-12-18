@@ -243,7 +243,7 @@ local P = Harbour.PIER
 -- or deck beside it. face: the way someone there faces (toward the boat).
 CityQuests.BOATS = {
 	{ name = "SALTY SUE", u = B.u0 - 7, v = 76, face = math.pi / 2 }, -- the trawler, on the west quay
-	{ name = "BIG BERTHA", u = P.u - P.w / 2 + 3, v = -12, face = -math.pi / 2 }, -- the tug, on the pier
+	{ name = "BIG BERTHA", u = P.u - P.w / 2 + 3, v = 10, face = -math.pi / 2 }, -- the tug, on the pier
 	{ name = "LITTLE TOOT", u = 112, v = B.v0 - 6, face = 0 }, -- the other tug, on the south quay
 	{ name = "SEA BREEZE", u = Harbour.JETTY.u, v = Harbour.JETTY.v0 + 10, face = -math.pi / 2 }, -- a yacht, on the jetty
 	{ name = "LIGHTHOUSE", u = Harbour.HEAD.u, v = Harbour.HEAD.v - 7, face = math.pi }, -- the lighthouse, on the pier's head
