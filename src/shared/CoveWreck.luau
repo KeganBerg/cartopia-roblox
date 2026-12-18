@@ -527,6 +527,8 @@ local function hangFrom(list: { Piece }, x: number, y: number, z: number, overY:
 	end
 end
 
+Wreck.hit, Wreck.crate, Wreck.barrel, Wreck.hangFrom = hit, crate, barrel, hangFrom
+
 local function hops(list: { Piece }, course: string, hl: { any }, overY: (any) -> number)
 	for i, h in hl do
 		local tag = if h.kind == "crumble" then `crumble:{course}:{i}` else nil

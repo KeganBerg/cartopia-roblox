@@ -348,8 +348,8 @@ do
 	Cove.LAND_Y = L
 	local list = {
 		-- kind, a, w, top, along, across, yaw, look
-		{ "crate", 15, 3, 5.2, 4.5, 4.5, 0.2, "crates" },
-		{ "barrel", 9.5, -2, 2.6, 3.6, 3.6, 0, "barrels" },
+		{ "crate", 13.8, 3, 5.2, 4.5, 4.5, 0.2, "crates" },
+		{ "barrel", 8.6, -2.6, 2.6, 3.6, 3.6, 0, "barrels" },
 		{ "plank", 3.5, -6.5, 2.2, 5, 2.6, 0.3, "keel" },
 		{ "crate", -2.5, -6.5, 2.8, 4, 4, 0.25, "crate" },
 		{ "crumble", -8.5, -5.5, 2.4, 4.6, 4.6, 0.1, "cover" },
@@ -395,7 +395,7 @@ Cove.ITEMS = {
 Cove.IDS = { "key", "d1", "d2", "d3" }
 Cove.COINS = { "d1", "d2", "d3" }
 
--- Where each lies (set below and by shared/CoveGrotto through Cove.setGrotto).
+-- Where each lies (set below and with the grotto).
 Cove.SPOTS = {} :: { [string]: { x: number, y: number, z: number } }
 do
 	local n = Cove.RIG[#Cove.RIG]
@@ -412,7 +412,7 @@ do
 end
 
 -- ---------------------------------------------------------------------------------------------
--- The falls and the grotto (the grotto's rooms and course: shared/CoveGrotto sets them).
+-- The falls and the grotto.
 
 do
 	local v = COVE.fallsV
@@ -453,7 +453,7 @@ end
 
 -- ---------------------------------------------------------------------------------------------
 -- Falling: in the water between the halves or in the stern's hold (feet at the water's top), in
--- the grotto's pool (Cove.POOL_Y, set by shared/CoveGrotto). Returns which course's checkpoint to
+-- the grotto's pool (Cove.POOL_Y). Returns which course's checkpoint to
 -- go back to: "hold", "grotto".
 
 -- Whether (x, z) is in the water between the halves or inside the stern half's hull.
@@ -471,7 +471,6 @@ function Cove.inHold(x: number, z: number): boolean
 	return a >= 0 and a < 22 and math.abs(w) < 11
 end
 
-Cove.POOL_Y = -math.huge
 function Cove.fallAt(x: number, y: number, z: number): string?
 	-- (Feet: the root stands 3 over them.)
 	local feet = y - 3
@@ -491,16 +490,18 @@ local function facing(from: Hop, to: Hop): { x: number, y: number, z: number, ya
 	return { x = from.x, y = from.y + 3, z = from.z, yaw = math.atan2(-dx, -dz) }
 end
 Cove.facing = facing
-function Cove.backTo(course: string, check: boolean): { x: number, y: number, z: number, yaw: number }
-	local list = if course == "hold" then Cove.HOLD elseif course == "rig" then Cove.RIG else Cove.GROTTO_HOPS
-	if check then
-		for i, h in list do
-			if h.kind == "check" then
-				return facing(h, list[i + 1])
-			end
-		end
+function Cove.backTo(course: string, at: number?): { x: number, y: number, z: number, yaw: number }
+	local list = Cove.course(course)
+	local i = at or 1
+	if i < 1 or i >= #list then
+		i = 1
 	end
-	return facing(list[1], list[2])
+	return facing(list[i], list[i + 1])
+end
+
+-- A course by name: "rig", "hold" or "grotto".
+function Cove.course(name: string): { Hop }
+	return if name == "hold" then Cove.HOLD elseif name == "rig" then Cove.RIG else Cove.GROTTO_HOPS
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -587,16 +588,92 @@ function Cove.decode(text: string?): State
 	return s
 end
 
--- The grotto module fills in its rooms, course, pool, the third doubloon and the vault.
-function Cove.setGrotto(g: any)
-	Cove.GROTTO_HOPS = g.hops
-	Cove.POOL_Y = g.poolY
-	Cove.SPOTS.d3 = g.d3
-	Cove.VAULT_DOOR = g.door
-	Cove.CHEST = g.chest
-	Cove.CAR = g.car
-	Cove.ARRIVE = g.arrive
-	Cove.EXIT = g.exit
+-- ---------------------------------------------------------------------------------------------
+-- The Smugglers' Grotto: a pocket of rooms deep under the ridge (shared/CoveGrotto draws them). In
+-- the grotto's frame: x east (deeper under the ridge), z south, y up from its floor (Cove.GROTTO).
+--
+--   Smugglers' Landing (west, where the falls let you in: the falls' back, a jetty, the smugglers'
+--   camp) -> the Drowned Grotto (a long cave over a black tide pool: the course, a checkpoint on
+--   its island and one on the wreck of an old cutter) -> a tunnel up to the Glowworm Cavern's Lantern
+--   Ledge (the third doubloon) -> drop to the Cavern's floor: the Saltwind Vault's round door in its
+--   north wall, and the smugglers' back tunnel to the Landing (one way: a drop at its end).
+
+do
+	local G = Cove.GROTTO
+	local function W(lx: number, ly: number, lz: number): (number, number, number)
+		return G.x + lx, G.y + ly, G.z + lz
+	end
+	Cove.gw = W
+	-- Rooms: middle, half-widths, height; pit = no floor (the pool).
+	Cove.ROOMS = {
+		landing = { x = -88, z = 0, rx = 20, rz = 17, h = 26 },
+		drowned = { x = 0, z = 0, rx = 60, rz = 30, h = 46, pit = true },
+		cavern = { x = 84, z = 0, rx = 21, rz = 19, h = 36 },
+		vault = { x = 84, z = -44, rx = 15, rz = 12, h = 20 },
+	}
+	-- Tunnels: from, to (local x, z, floor y each end), width, height.
+	Cove.TUNNELS = {
+		{ name = "in", x0 = -70, z0 = 0, y0 = 0, x1 = -57, z1 = 0, y1 = 0, w = 10, h = 11 },
+		{ name = "up", x0 = 55, z0 = 2, y0 = 13, x1 = 66, z1 = 2, y1 = 13, w = 9, h = 10 },
+		{ name = "vault", x0 = 84, z0 = -17, y0 = 0, x1 = 84, z1 = -33, y1 = 0, w = 10, h = 12 },
+		-- The back tunnel: up out of the Cavern's south side, west along the Drowned Grotto, and out
+		-- over the Landing's south wall (a 10 stud drop: no climbing back in that way).
+		{ name = "back1", x0 = 84, z0 = 17, y0 = 10, x1 = 84, z1 = 46, y1 = 10, w = 9, h = 10 },
+		{ name = "back2", x0 = 84, z0 = 46, y0 = 10, x1 = -88, z1 = 46, y1 = 10, w = 9, h = 10 },
+		{ name = "back3", x0 = -88, z0 = 46, y0 = 10, x1 = -88, z1 = 15, y1 = 10, w = 9, h = 10 },
+	}
+	Cove.POOL_LOCAL = -6
+	Cove.POOL_Y = G.y + Cove.POOL_LOCAL
+	-- The course, west to east over the pool. kind, x, z, top, along x, across, yaw, look.
+	local list = {
+		{ "start", -53, 0, 0, 8, 14, 0, "ledge" },
+		{ "rock", -45.5, 3, 0.6, 4, 4, 0.3, "rock" },
+		{ "rock", -41, 7.5, 1.6, 3.6, 3.6, 0.8, "rock" },
+		{ "crumble", -35.5, 5.5, 1.4, 4, 3.2, 0.2, "jetty" },
+		{ "rock", -30, 1.5, 2.4, 3.4, 3.4, 0.5, "rock" },
+		{ "hang", -24.5, -2.5, 4, 3.2, 3.2, 0.3, "cask" },
+		{ "rock", -19, -6.5, 4.6, 3.6, 3.6, 1.1, "pillar" },
+		{ "plank", -12.5, -6.5, 4.6, 6, 2.2, 0, "bridge" },
+		{ "plank", -4, -6.5, 4.6, 6, 2.2, 0, "bridge" },
+		{ "check", 4.5, -3.5, 5.4, 7, 7, 0.2, "island" },
+		{ "rock", 11.5, 1.5, 6.2, 2.8, 2.8, 0, "spike" },
+		{ "crumble", 16.5, 5.5, 6, 3.6, 3.6, 0.3, "jetty" },
+		{ "hang", 22, 3, 8.2, 3, 3, 0.1, "cage" },
+		{ "check", 28.5, -1.5, 9.2, 6, 5, -0.3, "cutter" },
+		{ "crumble", 34.5, -5, 9.6, 3.4, 3.4, 0.2, "jetty" },
+		{ "hang", 40, -2.5, 11.6, 3, 3, 0.4, "cask" },
+		{ "rock", 45.5, 1, 12.2, 3.4, 3.4, 0.6, "pillar" },
+		{ "plank", 51, 2, 12.6, 4.5, 2.2, 0, "beam" },
+		{ "finish", 57.5, 2, 13, 6, 9, 0, "tunnel" },
+	}
+	local hops: { Hop } = {}
+	for _, h in list do
+		local x, y, z = W(h[2], h[4], h[3])
+		table.insert(hops, { kind = h[1], x = x, y = y, z = z, w = h[6], d = h[5], yaw = math.pi / 2 + h[7], look = h[8], round = h[8] == "rock" or h[8] == "pillar" or h[8] == "spike" or h[8] == "cask" })
+	end
+	Cove.GROTTO_HOPS = hops
+	-- The Lantern Ledge (a shelf on the Cavern's west wall, the "up" tunnel's end): the third
+	-- doubloon and the smugglers' old lantern.
+	do
+		local x, y, z = W(70, 13, 2)
+		Cove.LEDGE = { x = x, y = y, z = z }
+		Cove.SPOTS.d3 = { x = x + 1.5, y = y, z = z - 2.5 }
+	end
+	do
+		local x, y, z = W(84, 0, -18)
+		Cove.VAULT_DOOR = { x = x, y = y, z = z }
+		local cx, cy, cz = W(84, 0, -52)
+		Cove.CHEST = { x = cx, y = cy, z = cz }
+		local ax, ay, az = W(74, 0.6, -44)
+		Cove.CAR = { x = ax, y = ay, z = az, yaw = 0.35, model = "tidebreaker" }
+	end
+	do
+		-- Arriving: just inside the falls (their back on the Landing's west wall), looking east.
+		local x, y, z = W(-99, 3, 0)
+		Cove.ARRIVE = { x = x, y = y, z = z, yaw = -math.pi / 2 }
+		local ex, ey, ez = W(-103, 3, 0)
+		Cove.EXIT = { x = ex, y = ey, z = ez }
+	end
 end
 
 return Cove
