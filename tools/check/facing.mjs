@@ -46,8 +46,10 @@ function hit(B, o, d, far) {
 }
 
 // Seats that face the room rather than a table.
-const LOUNGE = /Sofa|Bench|Treadmill|Belt|Bike|Beanbag|Couch|Lounger|Pew|Banquette/
+const LOUNGE = /Sofa|Bench|Treadmill|Belt|Bike|Beanbag|Couch|Lounge|Pew|Banquette/
 const SCREEN = /Screen|Glow|Chart|Display|Tv/
+// Light strips along a sign's or shelf's edge glow too, but nobody reads them like a screen.
+const STRIP = /^Sign(Glow|Light)$|Strip$|EdgeGlow$/
 const READ = /Board|Poster|Canvas|Sign|Menu|Title|Ticker|Banner|Card|Plaque|Notice|Chalk/
 // Parts that never hide or hold anything: see-through, hanging cords, light itself.
 const AIRY = /^(Cord|Chain|Wire|Rope|Floor|Ceiling|CeilingLight|Rug|InsideMat|Mat|Light|Glass)$/
@@ -92,7 +94,7 @@ export function checkRoom(room) {
   const screens = []
   for (const S of items) {
     const p = S.p
-    if (p.m !== 'Neon' || !SCREEN.test(p.n)) continue
+    if (p.m !== 'Neon' || !SCREEN.test(p.n) || STRIP.test(p.n)) continue
     const thin = [0, 1, 2].reduce((a, i) => (S.e[i] < S.e[a] ? i : a), 0)
     if (S.e[thin] > 0.1) continue
     const axis = S.ax[thin]
@@ -151,12 +153,14 @@ export function checkRoom(room) {
       }
       // Something to face: a table, desk, counter, screen or game within 5 studs, about chest high.
       // (Not on a sofa, a bench or a treadmill: those face the room.)
-      const seat = items.find((B) => B.max[1] <= y0 + 0.15 && B.max[1] > y0 - 0.6 && Math.abs(dot(sub([sp.a, B.c[1], sp.b], B.c), B.ax[0])) <= B.e[0] + 0.1 && Math.abs(dot(sub([sp.a, B.c[1], sp.b], B.c), B.ax[2])) <= B.e[2] + 0.1 && LOUNGE.test(B.p.n))
-      let faces = !!seat
-      for (const dy of [0.3, 0.9, 1.6]) for (const s of [-0.5, 0, 0.5]) {
+      // (The seat itself: everything under them, cushion and frame, which a low ray must not count.)
+      const under = new Set(items.filter((B) => B.min[1] < y0 + 0.15 && B.max[1] > y0 - 1.5 && Math.abs(dot(sub([sp.a, B.c[1], sp.b], B.c), B.ax[0])) <= B.e[0] + 0.1 && Math.abs(dot(sub([sp.a, B.c[1], sp.b], B.c), B.ax[2])) <= B.e[2] + 0.1))
+      let faces = [...under].some((B) => LOUNGE.test(B.p.n))
+      // (From just under seat height, for the low coffee table in front of a sofa, up to chest high.)
+      for (const dy of [-0.5, 0.3, 0.9, 1.6]) for (const s of [-0.5, 0, 0.5]) {
         const o = add([sp.a, y0 + dy, sp.b], side, s)
         for (const B of items) {
-          if (AIRY.test(B.p.n) || B.p.n === 'SideWall' || B.p.n === 'BackWall' || B.p.n === 'Glass') continue
+          if (under.has(B) || AIRY.test(B.p.n) || B.p.n === 'SideWall' || B.p.n === 'BackWall' || B.p.n === 'Glass') continue
           const t = hit(B, add(o, f, 0.9), f, 4.6)
           if (t < 4.6) { faces = true; break }
         }
