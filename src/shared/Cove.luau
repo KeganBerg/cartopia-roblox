@@ -258,7 +258,7 @@ Cove.HOLD_WATER = Cove.WATER + 1
 -- "hang", "rock", "plank", "chain", "ledge"...). The shapes are drawn by shared/CoveWreck and
 -- shared/CoveGrotto; tests/coverun.luau checks every one can be reached from the one before.
 
-export type Hop = { kind: string, x: number, y: number, z: number, w: number, d: number, yaw: number, bottom: number?, look: string?, round: boolean? }
+export type Hop = { kind: string, x: number, y: number, z: number, w: number, d: number, yaw: number, bottom: number?, look: string?, round: boolean?, face: { number }? }
 
 -- In a frame f: local (a, w) across its ground, top in world y; size along a (la) and across (lw);
 -- yaw turned in the frame.
@@ -296,6 +296,7 @@ do
 	local f = K.frame(tx, 0, tz, K.rotY(deckDir - math.pi / 2)) -- a: aft along the ship, w: across (to port)
 	local span = math.sqrt((mx - tx) ^ 2 + (mz - tz) ^ 2)
 	local rig: { Hop } = {}
+	local LADDER_SIDE = 2
 	-- The rope ladder up the foremast's fore side, from the forecastle to the fore top.
 	local hx, _, hz = K.apply(f.r, 1, 0, 0)
 	table.insert(rig, { kind = "start", x = fx + hx * 5, y = fy, z = fz + hz * 5, w = 8, d = 7, yaw = deckDir, look = "deck" })
@@ -314,7 +315,11 @@ do
 	table.insert(rig, { kind = "check", x = mx, y = my, z = mz, w = 10, d = 10, yaw = deckDir, round = true, look = "maintop" })
 	-- Up the mainmast's aft side to the crosstrees, out along the topsail yard, then back in and up
 	-- to the crow's nest by a hanging cask and a block.
-	table.insert(rig, { kind = "ladder", x = mx + hx * 1.7, y = cy, z = mz + hz * 1.7, w = 2, d = 2, yaw = deckDir, bottom = my - 0.5 })
+	-- (Off to one side of the topsail yard, which runs aft over the mast's back: hanging under it
+	-- your head met the yard and the crosstrees, Kegan 2026-12-18. Across 2 and the crosstrees'
+	-- lubber's hole over you, CoveWreck.)
+	local wx, _, wz = K.apply(f.r, 0, 0, 1)
+	table.insert(rig, { kind = "ladder", x = mx + hx * 1.7 + wx * LADDER_SIDE, y = cy, z = mz + hz * 1.7 + wz * LADDER_SIDE, w = 2, d = 2, yaw = deckDir, bottom = my - 0.5, face = { hx, hz } })
 	table.insert(rig, { kind = "cross", x = cx, y = cy, z = cz, w = 6, d = 6, yaw = deckDir, look = "cross" })
 	local g = K.frame(cx, 0, cz, K.rotY(deckDir - math.pi / 2))
 	table.insert(rig, hopIn(g, "yard", 0, -8.5, cy, 1.9, 13, 0, { look = "yard" }))

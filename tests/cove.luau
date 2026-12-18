@@ -298,6 +298,40 @@ return function(test)
 		assert(Cove.fallAt(g.x, Cove.POOL_Y + 2.5, g.z) == "grotto", "the grotto's pool")
 	end)
 
+	test("cove: every ladder's truss has one face you can climb out at the top (nothing over you)", function()
+		-- A climber hangs ~1 to 3 studs off a truss face: a solid piece over that column stops
+		-- their head (Kegan's mainmast ladder, 2026-12-18). Some face must be clear from the
+		-- ladder's foot + 3 up to just under its top.
+		local open = boxes(all, nil)
+		for _, p in all do
+			if p.s == "Truss" and p.solid then
+				local y0, y1 = p.y - p.h / 2, p.y + p.h / 2
+				local ok = false
+				-- (Its faces: its own right and back, either way.)
+				local r = p.r
+				for _, dir in { { r[1], r[7] }, { -r[1], -r[7] }, { r[3], r[9] }, { -r[3], -r[9] } } do
+					local clear = true
+					for _, out in { 1.5, 2.2, 3 } do
+						for _, lat in { -0.6, 0, 0.6 } do
+							local x, z = p.x + dir[1] * out - dir[2] * lat, p.z + dir[2] * out + dir[1] * lat
+							local y = y0 + 3
+							while y < y1 - 0.1 do
+								for _, b in open do
+									if b.p.s ~= "Truss" and inside(b, x, y, z, 0) then
+										clear = false
+									end
+								end
+								y += 0.5
+							end
+						end
+					end
+					ok = ok or clear
+				end
+				assert(ok, `the {p.n} at {math.floor(p.x)}, {math.floor(p.y)}, {math.floor(p.z)} has a solid piece over every face`)
+			end
+		end
+	end)
+
 	test("cove: aboard, along the deck and up into the rigging and the hold", function()
 		-- Up the boarding net from the sand, across the plank to the deck.
 		local b = Cove.BOARD
