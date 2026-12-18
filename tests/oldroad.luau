@@ -10,6 +10,7 @@ local GoldenKeys = require("../src/shared/GoldenKeys")
 local SideQuests = require("../src/shared/SideQuests")
 local Signposts = require("../src/shared/Signposts")
 local FarmProps = require("../src/shared/FarmProps")
+local FarTunnel = require("../tools/landfar/tunnel")
 
 return function(test)
 	local T = Landscape.TUNNEL
@@ -261,6 +262,90 @@ return function(test)
 			end
 			assert(lights >= 8 and lights <= 16, `{lights} lights`)
 			assert(names[string.upper(OldRoad.NAME)] and names["ROAD CLOSED"] and names["TO HIGHVALE"], "lettering")
+		end
+	end)
+	test("oldroad: the far land's copy keeps out of the tunnel, the mountain drawn whole over it", function()
+		-- The far copy's grid round the tunnel as tools/landfar/dump.luau makes it: every 40 studs
+		-- on the same lattice, steep points taking the lowest ground near them.
+		local STEP, G0 = 40, -6300
+		local x0 = G0 + STEP * 37
+		local n = 24
+		local N = n + 1
+		local h = {}
+		for j = 0, n do
+			for i = 0, n do
+				h[j * N + i + 1] = math.floor(Landscape.sample(x0 + i * STEP, x0 + j * STEP).h * 10 + 0.5) / 10
+			end
+		end
+		local low = table.clone(h)
+		for j = 0, n do
+			for i = 0, n do
+				local k = j * N + i + 1
+				local steep = false
+				for dj = -1, 1 do
+					for di = -1, 1 do
+						local ii, jj = i + di, j + dj
+						if ii >= 0 and ii <= n and jj >= 0 and jj <= n and math.abs(h[jj * N + ii + 1] - h[k]) > 10 then
+							steep = true
+						end
+					end
+				end
+				if steep then
+					local m = h[k]
+					for a = -STEP, STEP, 8 do
+						for b = -STEP, STEP, 8 do
+							m = math.min(m, Landscape.sample(x0 + i * STEP + a, x0 + j * STEP + b).h)
+						end
+					end
+					low[k] = math.floor(m * 10 + 0.5) / 10
+				end
+			end
+		end
+		local function at(hs, k)
+			local q = k - 1
+			return { x0 + (q % N) * STEP, hs[k] - FarTunnel.SINK, x0 + (q // N) * STEP }
+		end
+		local function crossing(hs)
+			local count = 0
+			for j = 0, n - 1 do
+				for i = 0, n - 1 do
+					local a, b, c, e = j * N + i + 1, j * N + i + 2, (j + 1) * N + i + 1, (j + 1) * N + i + 2
+					for _, t in FarTunnel.split(hs, a, b, c, e) do
+						if FarTunnel.crosses(at(hs, t[1]), at(hs, t[2]), at(hs, t[3])) then
+							count += 1
+						end
+					end
+				end
+			end
+			return count
+		end
+		-- (As it was: facets ran through the tunnel by both portals.)
+		assert(crossing(low) > 0, "the check finds nothing in the tunnel before the fit")
+		local before = table.clone(low)
+		local lid = FarTunnel.fit(low, n, x0, STEP)
+		assert(crossing(low) == 0, `{crossing(low)} far-land facets still in the tunnel`)
+		assert(#lid > 40, `{#lid} lid facets`)
+		local over = 0
+		for _, f in lid do
+			assert(not FarTunnel.crosses(at(before, f[1] + 1), at(before, f[2] + 1), at(before, f[3] + 1)), "a lid facet in the tunnel")
+			assert(f[4] == before[f[1] + 1] and f[5] == before[f[2] + 1] and f[6] == before[f[3] + 1], "lid at the mountain's own heights")
+			-- (Over the middle of the tunnel the lid is the mountain, high over its roof.)
+			local p = at(before, f[1] + 1)
+			local s, c = Landscape.tunnelFrame(p[1], p[3])
+			if s > 150 and s < T.len - 150 and math.abs(c) < 30 then
+				over += 1
+				assert(p[2] > Landscape.tunnelTop(s) + T.ROOF + 20, `lid only {p[2]} over the tunnel at {s}`)
+			end
+		end
+		assert(over > 0, "no lid over the middle of the tunnel")
+		-- Lowered points sit under the tunnel's road, near it only.
+		for k, v in low do
+			if v ~= before[k] then
+				local p = at(low, k)
+				local s, c = Landscape.tunnelFrame(p[1], p[3])
+				assert(math.abs(c) < 100 and s > -60 and s < T.len + 60, `lowered at {s},{c}`)
+				assert(p[2] < Landscape.tunnelTop(s) - 1, "lowered under the road")
+			end
 		end
 	end)
 end
