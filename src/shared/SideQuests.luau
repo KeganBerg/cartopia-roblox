@@ -535,7 +535,14 @@ local function build(): { Quest }
 			table.insert(steps, { x = v.x, y = v.y, z = v.z, band = deep, text = after[k], valve = names[k] })
 		end
 		local vault = Sewer.VAULT
-		table.insert(steps, { x = vault.x, y = vault.y, z = vault.z, band = { vault.y - 4, vault.y + 20 }, text = "Rat Joe's hoard! Coins, gems and his crown are yours." })
+		table.insert(steps, { x = vault.x, y = vault.y, z = vault.z, band = { vault.y - 4, vault.y + 20 }, text = "Rat Joe's vault! Gold everywhere, but not his real treasure. By Gus's stool, a note: 'I tore my log up and hid eight pages round the maze. Find them all before Joe comes back.'" })
+		-- The chapter after (Kegan's approved plan, 2026-12-18): Gus's eight lost pages round the
+		-- maze (server/SewerLog marks them), back to the lift for Rat Joe's rematch in a flooding
+		-- cistern (client/RatJoe), and the King's Crown room behind his vault.
+		local lift = Sewer.LIFT
+		table.insert(steps, { x = lift.x, y = lift.y, z = lift.z, band = deep, needs = Sewer.LOG_KEY, text = "All eight of Gus's pages! Joe's back to guard the King's Crown room behind his vault, and he's opened the big pipes. Ride the lift down and beat him before the cistern floods!" })
+		local crown = Sewer.CROWN_ROOM
+		table.insert(steps, { x = crown.x, y = crown.y, z = crown.z, band = { crown.y - 4, crown.y + 20 }, text = "The King's Crown room! Joe's throne, his gold, and the Sewer King's crown are yours." })
 		table.insert(quests, {
 			id = "sewer",
 			name = "Down the Drain",

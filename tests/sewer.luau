@@ -100,6 +100,63 @@ return function(test)
 		local mi, mj = Sewer.toCell(Sewer.VAULT.x, Sewer.VAULT.z)
 		assert(mi > -1 and mj > -1 and mi < Sewer.N and mj < Sewer.N, `vault at cell {mi},{mj}`)
 		assert(Sewer.ARENA_R < r, "arena wider than the maze")
+		-- The King's Crown room, behind the vault.
+		local c = Sewer.CROWN_ROOM
+		assert(Sewer.inside(c.x, c.y + 3, c.z) and Sewer.inArena(c.x, c.y + 3, c.z), "the Crown room isn't inside")
+		local ci, cj = Sewer.toCell(c.x, c.z)
+		assert(ci > -1 and cj > -1 and ci < Sewer.N and cj < Sewer.N, `Crown room at cell {ci},{cj}`)
+	end)
+
+	test("sewer: the King's Crown room clears the Catacombs and the maze above", function()
+		local Catacombs = require("../src/shared/Catacombs")
+		local c = Sewer.CROWN_ROOM
+		for _, dx in { -16, 0, 16 } do
+			for _, dz in { -16, 0, 16 } do
+				for _, dy in { -2, 10, 22 } do
+					assert(not Catacombs.inside(c.x + dx, c.y + dy, c.z + dz), "the Crown room runs into the Catacombs")
+				end
+			end
+		end
+		-- (Its ceiling, 20 over its floor, stays well under the maze's floor.)
+		assert(c.y + 24 < Sewer.FLOOR - 10, "the Crown room reaches the maze")
+	end)
+
+	test("sewer: Gus's eight lost pages, spread round the maze on flat walls, nothing else there", function()
+		local pages = Sewer.logPages()
+		assert(#pages == #Sewer.LOST and #pages == 8, `{#pages} pages`)
+		local maze = Sewer.maze()
+		for k, p in ipairs(pages) do
+			assert(not Sewer.inHeart(p.i, p.j), `page {k} in the heart`)
+			assert(not (p.i == 0 and p.j == 0), `page {k} at the way in`)
+			for _, list in { maze.valves, maze.ladders } do
+				for _, c in list do
+					assert(math.abs(c[1] - p.i) + math.abs(c[2] - p.j) > 1, `page {k} by a valve or ladder`)
+				end
+			end
+			assert(Sewer.inside(p.x, p.y + 3, p.z), `page {k}'s spot isn't down there`)
+			assert(p.page.text == Sewer.LOST[k] and p.page.textFace == "Back", `page {k}'s words`)
+			-- On the wall: an end wall right behind it, nothing else of the cell's in the way.
+			local wall = false
+			for _, q in Sewer.cell(p.i, p.j) do
+				local d = math.sqrt((q.x - p.page.x) ^ 2 + (q.z - p.page.z) ^ 2)
+				if q.n == "EndWall" and d < 1.4 then
+					wall = true
+				elseif q.n ~= "EndWall" and q.n ~= "Damp" and math.abs(q.y - p.page.y) < (q.h + p.page.h) / 2 and d < 1.6 then
+					error(`page {k} runs into the cell's {q.n}`)
+				end
+			end
+			assert(wall, `page {k} isn't on an end wall`)
+			-- (Reachable: its cell's middle, where you take it, is near enough.)
+			local d = math.sqrt((p.page.x - p.x) ^ 2 + (p.page.z - p.z) ^ 2)
+			assert(d < Sewer.LOG_NEAR, `page {k} is {d} from where you take it`)
+			for j = 1, k - 1 do
+				local o = pages[j]
+				assert(math.abs(o.i - p.i) + math.abs(o.j - p.j) >= 3, `pages {j} and {k} are next to each other`)
+			end
+		end
+		for k, text in Sewer.LOST do
+			assert(not string.find(text, "·", 1, true), `page {k} has a dot`)
+		end
 	end)
 
 	test("sewer: pieces have real shapes, sizes and colours", function()
@@ -137,9 +194,10 @@ return function(test)
 		assert(worst < 2900, `{worst} parts built at the busiest spot`)
 	end)
 
-	test("sewer quest: drain, three valves, vault, only at the right height", function()
+	test("sewer quest: drain, three valves, vault, Gus's pages, the Crown room, only at the right height", function()
 		local q = Quests.byId.sewer
-		assert(q and q.secret and q.title == "Sewer King" and #q.steps == 5, "sewer quest")
+		assert(q and q.secret and q.title == "Sewer King" and #q.steps == 7, "sewer quest")
+		assert(q.steps[6].needs == Sewer.LOG_KEY, "the lift doesn't need Gus's pages")
 		local g = q.steps[1]
 		local v1 = q.steps[2]
 		-- On the street right over a valve: nothing.
@@ -155,8 +213,14 @@ return function(test)
 			return true
 		end)
 		sq:load(1)
-		for _, st in q.steps do
-			sq:touch(1, st.x, st.z, (st.band[1] + st.band[2]) / 2)
+		for k, st in q.steps do
+			if k == 6 then
+				-- (Not without all eight pages.)
+				sq:touch(1, st.x, st.z, (st.band[1] + st.band[2]) / 2, Server.flags(sq.progress[1], false, false, false, false, sq.state[1]))
+				assert(sq.progress[1].sewer == 6, "the lift counted without Gus's pages")
+				sq:mark(1, Sewer.LOG_KEY, 1)
+			end
+			sq:touch(1, st.x, st.z, (st.band[1] + st.band[2]) / 2, Server.flags(sq.progress[1], false, false, false, false, sq.state[1]))
 		end
 		assert(sq.progress[1].sewer == Quests.DONE and paid == 1, `sewer at {sq.progress[1].sewer}, paid {paid}`)
 		assert(sq:title(1) == "Sewer King", `title {sq:title(1)}`)
@@ -175,16 +239,31 @@ return function(test)
 		local open = false
 		local sq = Server.new(store, function() return open end)
 		sq:load(7)
+		sq:mark(7, Sewer.LOG_KEY, 1)
 		for _, st in q.steps do
-			sq:touch(7, st.x, st.z, (st.band[1] + st.band[2]) / 2)
+			sq:touch(7, st.x, st.z, (st.band[1] + st.band[2]) / 2, Server.flags(sq.progress[7], false, false, false, false, sq.state[7]))
 		end
 		local kept = saved.u_7 and saved.u_7.p.sewer or 0
 		assert(kept < Quests.DONE, `saved as done before paying: {kept}`)
 		assert(sq.progress[7].sewer == #q.steps, `not one step short: {sq.progress[7].sewer}`)
 		open = true
 		local last = q.steps[#q.steps]
-		sq:touch(7, last.x, last.z, (last.band[1] + last.band[2]) / 2)
+		sq:touch(7, last.x, last.z, (last.band[1] + last.band[2]) / 2, Server.flags(sq.progress[7], false, false, false, false, sq.state[7]))
 		assert(sq.progress[7].sewer == Quests.DONE and saved.u_7.p.sewer == Quests.DONE, "not done once paid")
+	end)
+
+	test("rat joe: the rematch takes more hits, throws more and faster, and floods", function()
+		local R = RatJoe.REMATCH
+		assert(R.hits > RatJoe.HITS, "no more hits")
+		for k = 0, R.hits - 1 do
+			local a, b = RatJoe.phase(k), RatJoe.rematchPhase(k)
+			assert(b.bags > a.bags or (b.bags == a.bags and b.every < a.every), `rematch at {k} hits isn't harder`)
+			assert(b.every <= a.every and b.flight <= a.flight, `rematch at {k} hits is slower`)
+		end
+		assert(RatJoe.rematchPhase(0).every > RatJoe.rematchPhase(6).every, "doesn't speed up")
+		-- (Time enough: every hit needs a pad's bomb, back in PAD_BACK, six pads round the ring.)
+		assert(R.flood > R.hits * (RatJoe.PAD_BACK + RatJoe.BOMB_FLIGHT + 8), "too little time before it floods")
+		assert(R.floodH > 1 and R.floodH < 6, "the flood's depth")
 	end)
 
 	test("rat joe: six hits, faster every two, bags hit near where they land", function()
