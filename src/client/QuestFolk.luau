@@ -13,6 +13,7 @@ local QuestFolk = {}
 
 local K = TownLife._K :: number -- studs per figure unit
 local LEG = TownLife.LEG :: number
+local SIT_HIP = TownLife.SIT_HIP :: number
 local HIPS, TORSO, HEAD, ARM_L, ARM_R = 1, 2, 3, 8, 9
 local HALF_PI = math.pi / 2
 local UP = CFrame.Angles(0, 0, HALF_PI) -- a cylinder standing up
@@ -351,13 +352,23 @@ function QuestFolk.update(f: Folk, t: number, eye: Vector3?)
 	elseif f.look.pose == "wave" and (f :: any).waving and d < 60 and two then
 		nod = -0.12 + math.sin(ph * 4) * 0.05
 	end
+	local hip, legs = LEG + breathe, { { 0, 0 }, { 0, 0 } }
+	if f.look.pose == "sleep" then
+		-- Asleep in a chair: sat (thighs forward, shins down), arms folded over his middle, chin
+		-- on his chest, rising and falling slowly as he snores.
+		hip = SIT_HIP + breathe * 0.5
+		legs = { { -HALF_PI, HALF_PI }, { -HALF_PI, HALF_PI } }
+		local snore = math.sin(ph * 1.1) * 0.03
+		left, right = arm(0.62, -1.05 + snore), arm(-0.62, -1.05 + snore)
+		look, nod = 0.15, 0.55 + snore
+	end
 	local pose = {
-		hip = LEG + breathe,
+		hip = hip,
 		lean = 0,
-		twist = math.sin(ph * 0.5) * 0.03,
+		twist = if f.look.pose == "sleep" then 0 else math.sin(ph * 0.5) * 0.03,
 		nod = nod,
 		look = look,
-		legs = { { 0, 0 }, { 0, 0 } },
+		legs = legs,
 		arms = { left, right },
 	}
 	local list, cfs = {}, {}

@@ -26,6 +26,7 @@ local MetroEdge = require(Shared:WaitForChild("MetroEdge")) :: any
 local IceCave = require(Shared:WaitForChild("IceCave")) :: any
 local Cove = require(Shared:WaitForChild("Cove")) :: any
 local Catacombs = require(Shared:WaitForChild("Catacombs")) :: any
+local Museum = require(Shared:WaitForChild("Museum")) :: any
 
 local LandCatch = {}
 
@@ -131,6 +132,11 @@ function LandCatch.start()
 			return
 		end
 		local feet = p.Y - root.Size.Y / 2 - humanoid.HipHeight
+		-- (Nor the Meridian Museum's heist wing, whose Spinning Floor drops below the street:
+		-- client/Museum catches its falls.)
+		if Museum.inWing(p.X, feet, p.Z) then
+			return
+		end
 		-- Down in the sewer under Meridian's square (shared/Sewer) is meant to be below the street.
 		if Sewer.inside(p.X, feet, p.Z) then
 			return
