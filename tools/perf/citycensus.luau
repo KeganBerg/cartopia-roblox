@@ -6,6 +6,10 @@
 -- Roblox). Real frame rates need Studio (tools/perf/citymeasure.luau).
 --
 --   rojo build -o build/place.rbxl && lune run tools/perf/citycensus.luau build/place.rbxl [seconds] [spot]
+--
+-- HEAP=1 also prints the Lua heap (MB, after churning garbage so the collector catches up) once
+-- the modules are started and at each spot: what the city's scripts keep in memory. (2026-12-18:
+-- client/Farmland held every Meridian piece, ~220 MB; real clients showed ~440 MB LuaHeap.)
 local process = require("@lune/process")
 local Emu = require("../emulate/roblox")
 local roblox = require("@lune/roblox")
@@ -151,6 +155,17 @@ local function stand(s)
 end
 
 -- The modules, started as init.client does (only the ones that draw the city and round it).
+local function heapMb(): number
+	local least = math.huge
+	for _ = 1, 10 do
+		for i = 1, 1000000 do
+			local _t = { i, i, i, i }
+		end
+		least = math.min(least, collectgarbage("count"))
+	end
+	return math.floor(least / 1024 * 10) / 10
+end
+
 local MODULES = { "FadeIn", "WindowLights", "Horizon", "WorldLife", "CityLife", "Farmland", "Facades", "LandCatch", "Metro", "Interiors", "Lifts", "CityProps", "Raceway", "PlaceSounds", "InsidePeople" }
 phone(process.env.PHONE == "1")
 stand(SPOTS[1])
@@ -192,6 +207,9 @@ for _, name in MODULES do
 	end
 end
 Emu.frameTag = "?"
+if process.env.HEAP == "1" then
+	print(`HEAP modules started: {heapMb()} MB`)
+end
 -- Tags set with Lune's own AddTag never reached the stubbed signals: hand them over now (and
 -- again as the run goes on, for towers built since, client/Farmland's up close).
 local handed = {}
@@ -282,6 +300,9 @@ for _, s in SPOTS do
 	table.sort(rows, function(a, b)
 		return a[2].parts > b[2].parts
 	end)
+	if process.env.HEAP == "1" then
+		print(`HEAP {s.name}: {heapMb()} MB`)
+	end
 	print(string.format("== %s (%s) parts %d lights %d guis %d textures %d sounds %d shadow %d", s.name, if process.env.PHONE == "1" then "phone" else "pc", total.parts, total.lights, total.guis, total.textures, total.sounds, total.shadow))
 	for _, row in rows do
 		local r = row[2]
