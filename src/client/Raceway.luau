@@ -50,7 +50,7 @@ local PER_STEP = 8 -- cells queued a step at most, nearest first (pump does the 
 Raceway.PUMP_SECONDS = 0.002 -- a frame's time for building queued cells (tools/perf/racelap.luau sets more: Lune is slower)
 -- ... and while the camera's (nearly) still with cells waiting: waiting on the grid for GO, or just
 -- arrived. Nobody's driving, so a few more milliseconds a frame go on getting the stadium ready.
-local PUMP_STILL, PUMP_STILL_LOW = 0.007, 0.004
+local PUMP_STILL, PUMP_STILL_LOW = 0.005, 0.003
 local STILL = 8 -- studs a second
 local STEP_EVERY = 0.25 -- seconds between looks at what's wanted
 local LEAD = 1 -- seconds ahead, at the camera's focus's speed, that cells count as near (built before they're reached)
