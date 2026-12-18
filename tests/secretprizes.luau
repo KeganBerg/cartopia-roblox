@@ -16,6 +16,7 @@ local WANT = {
 	circle = { car = "starseeker", aura = "shootingstar", coins = 200000, gems = 2000, luck = 1.55 },
 	cityKey = { car = "skeletonkey", aura = "brass", coins = 175000, gems = 1750, luck = 1.5 },
 	lantern = { car = "wisp", aura = "wisp", coins = 150000, gems = 1500, luck = 1.5 },
+	skyclimb = { car = "stratos", aura = "stratosphere", coins = 1000000, gems = 10000, luck = 2 },
 }
 
 return function(test)

@@ -138,6 +138,7 @@ RollOdds.AURA_NAMES = {
 	shootingstar = "Shooting Star",
 	brass = "Brass",
 	wisp = "Wisp",
+	stratosphere = "Stratosphere",
 }
 
 -- The machine's three kinds of roll.
@@ -249,6 +250,8 @@ RollOdds.SECRET_AURAS = {
 	{ id = "shootingstar", name = "Shooting Star", x = 0, color = "#c9a6ff", luck = 1.55, secret = true, cars = { "shootingstar" } },
 	{ id = "brass", name = "Brass", x = 0, color = "#e0a83a", luck = 1.5, secret = true, cars = { "brass" } },
 	{ id = "wisp", name = "Wisp", x = 0, color = "#9ffff0", luck = 1.5, secret = true, cars = { "wisp" } },
+	-- The Sky Climb's (the hardest secret): x2.
+	{ id = "stratosphere", name = "Stratosphere", x = 0, color = "#9fd3ff", luck = 2, secret = true, cars = { "stratosphere" } },
 } :: { any }
 
 -- A duplicate pays back this share of the car's price (coins; gems for a car sold for gems).

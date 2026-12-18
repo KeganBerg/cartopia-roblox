@@ -749,6 +749,7 @@ function Roll.open(ctx: any): Instance
 		shootingstar = "🌠",
 		brass = "🗝️",
 		wisp = "🕯️",
+		stratosphere = "☁️",
 	}
 	-- An ImageLabel showing aura picture `key` (frame 0 of a flipbook), or nil before it's uploaded.
 	local function auraPic(key: string?, props: { [string]: any }): ImageLabel?

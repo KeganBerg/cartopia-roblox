@@ -42,6 +42,12 @@ local FarmProps = (
 		else (require :: any)("./FarmProps")
 ) :: any
 
+local SkyRun = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SkyRun"))
+		else (require :: any)("./SkyRun")
+) :: any
+
 local SideQuests = {}
 
 SideQuests.PAY = { coins = 600, coinsPerLevel = 200, secretBucks = 15 }
@@ -510,6 +516,66 @@ local function build(): { Quest }
 			title = "Lord of the Catacombs",
 			pay = { coins = 1500, coinsPerLevel = 400, bucks = 50 },
 			prize = { car = "hellhound", trophy = "hellfire", theme = "inferno", aura = "hellfire", coins = 750000, gems = 7500 },
+		})
+	end
+	-- Secret: the Rooftop Run and the Sky Climb (shared/SkyRun). A fire escape behind a podium in
+	-- downtown Meridian goes up and up: over billboards, a crane, scaffolds and window cradles to a
+	-- crow's nest on the tallest spire, each checkpoint a step. From the crow's nest the Sky Climb
+	-- goes on, way above the map, over floating cars, shops, a funfair, a storm and space, to the
+	-- Summit. Kegan's prizes (2026-12-18): the spire 50,000 coins, 500 gems and Rooftop Runner; the
+	-- Summit 1,000,000 coins, 10,000 gems, Above the Clouds, the Stratos and the Stratosphere aura.
+	do
+		local function at(c: any, text: string, extra: { [string]: any }?): Step
+			local s: Step = { x = c.x, y = c.y, z = c.z, band = { c.y - 1, c.y + 9 }, text = text }
+			for k, v in extra or {} do
+				(s :: any)[k] = v
+			end
+			return s
+		end
+		SkyRun.stands() -- (laid out first: the spots below are its own)
+		local f = SkyRun.FIRE_ESCAPE
+		local steps: { Step } = {
+			{ x = f.x, y = f.y, z = f.z, band = { f.y - 2, f.y + 16 }, hidden = true, text = "A fire escape that keeps going up, and someone's scrawled on the bin: \"UP IS THE ONLY WAY\". Climb!" },
+		}
+		local rooftop = SkyRun.rooftopChecks()
+		for i, c in rooftop do
+			if i < #rooftop then
+				table.insert(steps, at(c, `{c.label}! Keep climbing: the tallest spire is the top.`))
+			else
+				table.insert(steps, at(c, "The crow's nest, the very top of Meridian! 50,000 coins, 500 gems and the Rooftop Runner title are yours. And over your head... things floating in the sky?"))
+			end
+		end
+		table.insert(quests, {
+			id = "rooftop",
+			name = "The Rooftop Run",
+			secret = true,
+			steps = steps,
+			finish = "Secret Side Quest found!",
+			title = "Rooftop Runner",
+			pay = { coins = 50000, coinsPerLevel = 0, bucks = 500 },
+		})
+		local nest = rooftop[#rooftop]
+		local sky: { Step } = {
+			at(nest, "Over the crow's nest, a road of floating cars climbs into the clouds. Only up from here!", { needs = "Rooftop" }),
+		}
+		local up = SkyRun.skyChecks()
+		for i, c in up do
+			if i < #up then
+				table.insert(sky, at(c, `{c.label}! Higher and higher: the Summit is above the clouds.`))
+			else
+				table.insert(sky, at(c, "The Summit, above the clouds! 1,000,000 coins, 10,000 gems, the Stratos, the Stratosphere aura and the Above the Clouds title are yours."))
+			end
+		end
+		table.insert(quests, {
+			id = "skyclimb",
+			name = "The Sky Climb",
+			secret = true,
+			steps = sky,
+			finish = "You beat the Sky Climb!",
+			title = "Above the Clouds",
+			-- (All of it in the prize bundle: Kegan's 1,000,000 coins and 10,000 gems, nothing on top.)
+			pay = { coins = 0, coinsPerLevel = 0, bucks = 0 },
+			prize = { car = "stratos", aura = "stratosphere", coins = 1000000, gems = 10000 },
 		})
 	end
 	return quests
