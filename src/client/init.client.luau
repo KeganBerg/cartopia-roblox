@@ -132,6 +132,8 @@ require(script.Fps).start()
 -- One frame-rate sample a minute to the server's analytics (client/FrameStats).
 require(script.FrameStats).start()
 require(script.Hud).start()
+-- Flying for admins and the players they let fly (client/Flight; the server sets CanFly).
+require(script.Flight).run()
 -- The street race downtown: waiting card, countdown, checkpoint rings, timer and results (server/Trials).
 require(script.Trials).start()
 -- The hub's hourly events: the next-event pill, the snowball fight's throwing (server/HubEvents).

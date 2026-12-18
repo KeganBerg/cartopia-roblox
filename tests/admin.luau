@@ -14,8 +14,12 @@ local OWNER = 122354997
 local OTHER = 555
 
 local function player(id, name)
-	return { UserId = id, Name = name, DisplayName = name, kicked = nil, Kick = function(self, why)
+	return { UserId = id, Name = name, DisplayName = name, kicked = nil, attrs = {}, Kick = function(self, why)
 		self.kicked = why
+	end, SetAttribute = function(self, k, v)
+		self.attrs[k] = v
+	end, GetAttribute = function(self, k)
+		return self.attrs[k]
 	end }
 end
 
@@ -147,5 +151,27 @@ return function(test)
 		assert(towns:save(OTHER).coins ~= 123456 and seen.saved[OTHER], "a new town, saved at once")
 		assert(admin:run(me, "kick", OTHER, "bye"))
 		assert(them.kicked == "bye")
+	end)
+	test("admin: flight on and off for another player, server-set, admins only", function()
+		local admin, _, me, them = setup()
+		assert(not admin:run(them, "flight", OWNER, true), "a player can't give themselves or anyone flight")
+		assert(them:GetAttribute("CanFly") == nil)
+		local ok, why = admin:run(me, "flight", OTHER, "yes")
+		assert(not ok and why == "bad amount")
+		assert(admin:run(me, "flight", OTHER, true))
+		assert(them:GetAttribute("CanFly") == true)
+		local _, info = admin:run(me, "info")
+		local seen = false
+		for _, c in info.players do
+			if c.userId == OTHER then
+				seen = c.canFly == true
+			end
+		end
+		assert(seen, "the panel sees who can fly")
+		assert(admin:run(me, "flight", OTHER, false))
+		assert(them:GetAttribute("CanFly") == false)
+		-- An admin keeps flight.
+		assert(admin:run(me, "flight", OWNER, false))
+		assert(me:GetAttribute("CanFly") ~= false)
 	end)
 end
