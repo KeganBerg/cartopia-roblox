@@ -1335,6 +1335,23 @@ function TownView._renderBuildings(self: TownView, buildings: { any }, roadSet: 
 			self:_farCopy(uid, nil)
 		end
 	end
+	-- Where the town's nightclubs are ("x,z;x,z", studs), on the town folder, for the club's music
+	-- (client/Sounds/Club): the building models only stream to a player near them, so a club at the
+	-- far side of the town, or in a town seen from the bird's-eye view, wasn't on the player's
+	-- screen and its music never played. The folder itself always is.
+	local clubs = {}
+	for _, have in self.buildings do
+		if have.model:GetAttribute("Def") == "club" then
+			local hit = have.model:FindFirstChild("Hit")
+			local at = if hit and hit:IsA("BasePart") then hit.Position else have.model:GetPivot().Position
+			table.insert(clubs, `{math.round(at.X)},{math.round(at.Z)}`)
+		end
+	end
+	table.sort(clubs)
+	local value = table.concat(clubs, ";")
+	if self.folder:GetAttribute("Clubs") ~= value then
+		self.folder:SetAttribute("Clubs", value)
+	end
 end
 
 -- Cars: each driver parks in front of the business it works at; the rest line up by the garage.

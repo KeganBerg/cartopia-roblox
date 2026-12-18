@@ -327,7 +327,7 @@ local function update(holder: Instance)
 				setLook(badge, "idle")
 			end
 		end
-		-- What the tutorial's pointing hand looks for (client/Popups/Tutorial): a pizza bubble.
+		-- What the tutorial's pulse looks for (client/Popups/Tutorial): a pizza bubble.
 		local tut = if b.def == "pizza" then `pizza-{badge.look}` else nil
 		if badge.tap:GetAttribute("Tut") ~= tut then
 			badge.tap:SetAttribute("Tut", tut)

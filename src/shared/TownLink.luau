@@ -73,7 +73,7 @@ end
 -- on the PITCH grid; the hub's middle (0, 0) has none.
 function TownLink.covers(x: number, z: number, pad: number?): boolean
 	local gx, gz = math.round(x / TownSquare.PITCH), math.round(z / TownSquare.PITCH)
-	if gx == 0 and gz == 0 then
+	if (gx == 0 and gz == 0) or TownSquare.spare(gx, gz) then
 		return false
 	end
 	local m = pad or 0

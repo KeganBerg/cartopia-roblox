@@ -51,6 +51,7 @@ local SAMPLE = 2 -- the shape is worked out every SAMPLE voxels (8 studs) and fi
 -- stops that much lower and the drawn ground lies where Landscape.sample says.
 local SURFACE_LIFT = V / 2
 local BORE_FLOOR = 12 -- how deep the Hollow Peak Tunnel's floor is filled under its road
+local APRON = 16 -- how far out in front of each of its portals the ground is taken exactly (see chunk)
 
 local MATERIALS: { [string]: Enum.Material } = {
 	Asphalt = Enum.Material.Asphalt,
@@ -170,6 +171,19 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 			if not insideAt(x, z) then
 				tr[v + 1] = nil :: any
 				continue
+			end
+			if nearBore then
+				-- Right in front of each portal the ground is the road, but the mountain rises a few
+				-- studs past the face: H, filled in between samples SAMPLE * V apart, ran up the
+				-- mountain there, and left a ledge of rock up to 8 studs high across the road at the
+				-- west portal's mouth (and a bump at the east one), which stopped every car (Kegan,
+				-- 2026-12-18: rocks in the mouth, "Finish to Highvale"). There it takes the ground's
+				-- own height.
+				local s, c = Land.tunnelFrame(x, z)
+				local out = if s < 0 then -s else s - T.len
+				if out > 0 and out < APRON and math.abs(c) <= T.BORE then
+					h = math.min(h, sampleAt(x, z).h)
+				end
 			end
 			local l, r, dn, up = H[u + 1][v + 2], H[u + 3][v + 2], H[u + 2][v + 1], H[u + 2][v + 3]
 			local slope = math.sqrt((r - l) ^ 2 + (up - dn) ^ 2) / (2 * V)
