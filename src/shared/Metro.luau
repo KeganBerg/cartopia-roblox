@@ -2587,6 +2587,20 @@ function Metro.inside(x: number, z: number, margin: number?): boolean
 	return math.abs(u) <= Metro.HIGHWAY_HALF + m and v >= Metro.HIGHWAY_FROM - m and v < Metro.V0
 end
 
+-- Every block, for the Warp menu's map picture (tools/worldmap): { i, j, u, v, park, arena,
+-- district, lots = { { u, v, w (along u), d (along v), h, hex } } }.
+function Metro.mapBlocks(): { { [string]: any } }
+	local out = {}
+	for _, b in blocks() do
+		local lots = {}
+		for _, l in b.lots do
+			table.insert(lots, { u = l.u, v = l.v, w = l.w, d = l.d, h = l.h, hex = l.hex })
+		end
+		table.insert(out, { i = b.i, j = b.j, u = b.u, v = b.v, park = b.park, arena = b.arena, district = b.district, lots = lots })
+	end
+	return out
+end
+
 -- The park blocks (the square among them), for the people walking the city (shared/CityStreets):
 -- { i, j } each, the block between U_LINES[i], U_LINES[i + 1] and V_LINES[j], V_LINES[j + 1].
 function Metro.parks(): { { number } }
