@@ -3060,6 +3060,22 @@ ____exports.CARS = {
         colors = {"#b3121f", "#f2e6c9", "#1a1a1a"}
     },
     {
+        id = "nightglass",
+        name = "Nightglass",
+        body = "nightglass",
+        price = 900000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 151,
+        grip = 130,
+        weight = 20,
+        skill = "slipstream",
+        likes = {"gallery", "glasstower", "club"},
+        colors = {"#141a33", "#0a0d1c", "#9fb4ff"}
+    },
+    {
         id = "tidebreaker",
         name = "Tidebreaker",
         body = "tidebreaker",
