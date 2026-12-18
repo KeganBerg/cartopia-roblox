@@ -103,6 +103,12 @@ local Phantom = (
 		else (require :: any)("./Phantom")
 ) :: any
 
+local Bunker = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Bunker"))
+		else (require :: any)("./Bunker")
+) :: any
+
 local SideQuests = {}
 
 SideQuests.PAY = { coins = 600, coinsPerLevel = 200, secretBucks = 15 }
@@ -1226,6 +1232,52 @@ local function build(): { Quest }
 			prize = { car = Phantom.CAR, aura = "spectre", coins = 550000, gems = 5500 },
 		})
 	end
+	-- Secret: Bunker 9 (shared/Bunker). A hatch in Gull Island's boathouse takes three codes, read
+	-- out by three old radio masts on the hills, each at its own hour; under it, three levels of a
+	-- Cold War bunker (the generator, the wiring, the command door's code, the two launch keys) and
+	-- the missile silo. Kegan's prize (2026-12-18, "Build it as proposed"): the Iron Curtain (137 PI),
+	-- the Static aura (x1.8 luck), 600,000 coins, 6,000 gems and the Code Breaker title.
+	do
+		local sp = Bunker.spots()
+		local function at(p: any, text: string, extra: { [string]: any }?): Step
+			local st: Step = { x = p.x, y = p.y, z = p.z, text = text }
+			for k, v in (extra or {}) :: { [string]: any } do
+				(st :: any)[k] = v
+			end
+			return st
+		end
+		local function level(f: number): { number }
+			local y = Bunker.floorY(f)
+			return { y - 2, y + Bunker.ROOM_H }
+		end
+		local M = Bunker.MASTS
+		local function heard(k: number, next: string): string
+			return `📻 "...{string.lower(M[k].words)}..." {M[k].name}'s code is {Bunker.codeText(k)}. {next}`
+		end
+		local S = Bunker.SILO
+		table.insert(quests, {
+			id = "bunker",
+			name = Bunker.NAME,
+			secret = true,
+			steps = {
+				at(sp.hatch, `A steel hatch in the boathouse floor: CIVIL DEFENCE STATION 9, three code dials. A note: "The masts still talk." {M[1].name}, on the northern hills, broadcasts at {string.upper(M[1].hour)}.`, { reach = 12 }),
+				at(sp.masts[1], heard(1, `Next: {M[2].name} in the western hills, at {string.upper(M[2].hour)}.`), { needs = Bunker.HEARD[1], reach = 30 }),
+				at(sp.masts[2], heard(2, `Last: {M[3].name} in the southern hills, at {string.upper(M[3].hour)}.`), { needs = Bunker.HEARD[2], reach = 30 }),
+				at(sp.masts[3], heard(3, "Back to Gull Island's boathouse: put the three codes into the hatch."), { needs = Bunker.HEARD[3], reach = 30 }),
+				at(sp.hatch, "The hatch grinds open. A ladder drops into the dark. LEVEL 1 has no power: find two cans of fuel for the generator.", { needs = Bunker.HATCH_KEY, reach = 12 }),
+				at(sp.gen, "The generator coughs and roars! The lights come on and the stair door unlocks. LEVEL 2: Level 3's power is cut. Fix the wiring in the junction room.", { needs = Bunker.POWER_KEY, band = level(1), reach = 14 }),
+				at(sp.wire, "Sparks, then a hum: the floor hatch slides open. LEVEL 3's command door needs a four-figure code. Four officers each left one figure on a note on Level 2.", { needs = Bunker.WIRED_KEY, band = level(2), reach = 14 }),
+				at(sp.cmd, `The command room! Two launch keys, too far apart for one person... unless you're quick. Turn both within {Bunker.KEY_WINDOW} seconds.`, { needs = Bunker.CMD_KEY, band = level(3), reach = 12 }),
+				at(sp.keys, "Both keys! Klaxons, red lights... the silo door rolls open. Something's waiting at the bottom of the silo.", { needs = Bunker.SILO_KEY, band = level(3), reach = 16 }),
+				at(sp.car, `The {Bunker.CAR_NAME} is yours! The Static aura, 600,000 coins, 6,000 gems and the Code Breaker title too.`, { needs = Bunker.SILO_KEY, band = { S.floor - 2, S.floor + 10 }, reach = 10 }),
+			},
+			finish = "Secret Side Quest found!",
+			title = "Code Breaker",
+			-- (All of it in the prize bundle: Kegan's 600,000 coins and 6,000 gems, nothing on top.)
+			pay = { coins = 0, coinsPerLevel = 0, bucks = 0 },
+			prize = { car = Bunker.CAR, aura = "staticfield", coins = 600000, gems = 6000 },
+		})
+	end
 	return quests
 end
 
@@ -1304,7 +1356,8 @@ end
 -- server/SideQuests checks quests near them too, as it does by the crater).
 SideQuests.INLAND = {} :: { { number } }
 for _, q in SideQuests.LIST do
-	if not q.secret then
+	-- (And Bunker 9's: its island out in the lake, the bunker under it, its masts on the hills.)
+	if not q.secret or q.id == "bunker" then
 		for _, st in q.steps do
 			if math.max(math.abs(st.x), math.abs(st.z)) < 4600 and not (q.giver and (q.giver :: any).city) then
 				table.insert(SideQuests.INLAND, { st.x, st.z })
