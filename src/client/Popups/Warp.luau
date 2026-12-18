@@ -294,11 +294,12 @@ function Warp.start(ctx: any)
 				end
 			end
 		elseif type(to) == "string" and string.sub(to, 1, 7) == "secret:" then
-			-- On foot by a secret's way in, with Roblox's own walking camera and controls.
-			ok = Remote.social("secret", string.sub(to, 8))
+			-- On foot by a secret's way in, with Roblox's own walking camera and controls (or, for a
+			-- secret road, in their car on it: the server says "drive", as for a place).
+			ok, res = Remote.social("secret", string.sub(to, 8))
 			if ok then
 				ctx.setVisit(nil)
-				if not TownCamera.isWalking() then
+				if res ~= "drive" and not TownCamera.isWalking() then
 					TownCamera.setWalking(true, true)
 				end
 			end

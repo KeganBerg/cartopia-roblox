@@ -65,7 +65,8 @@ function LandCatch.start()
 		local m = math.max(math.abs(x), math.abs(z))
 		-- (Out in Meridian's suburbs, past the world's edge, their ground: shared/MetroEdge.)
 		local suburbs = m > Land.REACH and MetroEdge.reachable(x, z)
-		if not suburbs and (m < Land.INNER or m > Land.REACH or Land.underBridge(x, z) or Metro.inside(x, z)) then
+		-- (Nor in the Hollow Peak Tunnel, under the mountain: its floor is under the land's top.)
+		if not suburbs and (m < Land.INNER or m > Land.REACH or Land.underBridge(x, z) or Metro.inside(x, z) or Land.inTunnel(x, feet, z, 2)) then
 			park()
 			return
 		end

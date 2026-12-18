@@ -320,6 +320,9 @@ Places.RUMOURS = {
 	{ id = "icecave", icon = "🧊", text = "Drivers swear a waterfall at the top of the mountain pass never thaws" },
 	{ id = "skyframe", icon = "🏗️", text = "Dockers say a crane by the Seaport still has its cab light on" },
 	{ id = "rooftop", icon = "🏙", text = "Couriers say a fire escape by Meridian's tallest tower keeps going up" },
+	-- (The Old Meridian Road out of the ring road's -x/-z corner, under the mountains to Highvale:
+	-- shared/Landscape.OLD_ROAD, shared/OldRoad.)
+	{ id = "tunnel", icon = "🚇", text = "Old truckers say the ring road's corner facing the city towers was never a dead end" },
 }
 
 -- ---- Secrets you've found (Warp menu) -----------------------------------------------------------
@@ -331,10 +334,11 @@ Places.SECRETS = {
 	{ id = "icecave", name = "Frostfall Cavern", sub = "The frozen falls on the Mountain Pass", icon = "🧊" },
 	{ id = "skyframe", name = "The Skyframe", sub = "The half-built tower by the Seaport", icon = "🏗️" },
 	{ id = "rooftop", name = "The Rooftop Run", sub = "A fire escape in downtown Meridian", icon = "🏙" },
+	{ id = "tunnel", name = "Hollow Peak Tunnel", sub = "The old road under the mountains to Highvale", icon = "🚇" },
 }
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
-Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true }
+Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, tunnel = true }
 
 -- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
 function Places.entered(id: string, x: number, y: number, z: number): boolean
@@ -348,12 +352,23 @@ function Places.entered(id: string, x: number, y: number, z: number): boolean
 		-- (Up the fire escape onto the run itself, not just by the dumpster in the alley.)
 		local si = shared("SkyRun").onRun(x, y, z)
 		return si ~= nil and si >= 3
+	elseif id == "tunnel" then
+		-- (Well inside the Hollow Peak Tunnel, past its portals.)
+		return Places.inTunnel(x, y, z)
 	end
 	return Places.FINDABLE[id] == true and Places.inside(id, x, z)
 end
 
+-- Whether (x, y, z) is well inside the Hollow Peak Tunnel (its banner and "found": past the
+-- portals' headwalls, not just at the mouth).
+function Places.inTunnel(x: number, y: number, z: number): boolean
+	local s = Landscape.tunnelFrame(x, z)
+	return s > 25 and s < Landscape.TUNNEL.len - 25 and Landscape.inTunnel(x, y, z)
+end
+
 -- Where the Warp menu puts you by a secret's entrance, on foot, facing it: { x, y (feet), z, lx, lz
--- (a point to face) }.
+-- (a point to face) }. The Hollow Peak Tunnel's (a road) puts you in your car instead: drive = 1,
+-- dx, dz its way.
 function Places.secretSpot(id: string): { [string]: number }?
 	if id == "sewer" then
 		local Sewer = shared("Sewer")
@@ -371,6 +386,10 @@ function Places.secretSpot(id: string): { [string]: number }?
 		-- In the alley, a few steps from the dumpster under the fire escape, facing it.
 		local w = shared("SkyRun").stands() and shared("SkyRun").WARP
 		return { x = w.x, y = w.y, z = w.z, lx = w.lx, lz = w.lz }
+	elseif id == "tunnel" then
+		-- On the old road, short of the west portal, facing it.
+		local spot = shared("OldRoad").spot()
+		return { x = spot.x, y = spot.y, z = spot.z, lx = spot.x + spot.dx * 20, lz = spot.z + spot.dz * 20, drive = 1, dx = spot.dx, dz = spot.dz }
 	end
 	return nil
 end

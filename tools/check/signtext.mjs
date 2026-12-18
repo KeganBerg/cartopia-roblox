@@ -126,7 +126,7 @@ for (const [font, example] of seen) {
 }
 
 // ---- builders: sign labels centred across, and shifted when their font needs it ----------------
-const BUILDERS = ['src/client/Farmland.luau', 'src/shared/HubPlaza.luau', 'src/server/Signposts.luau', 'src/client/SignKit.luau', 'src/client/Arena.luau']
+const BUILDERS = ['src/client/Farmland.luau', 'src/shared/HubPlaza.luau', 'src/server/Signposts.luau', 'src/client/SignKit.luau', 'src/client/Arena.luau', 'src/server/Landscape.luau']
 const indent = (line) => line.match(/^\s*/)[0].replace(/ {4}/g, '\t').length
 for (const file of BUILDERS) {
   const lines = readFileSync(join(ROOT, file), 'utf8').split('\n')

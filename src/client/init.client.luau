@@ -76,6 +76,8 @@ require(script.IceCave).start()
 -- The Rooftop Run up Meridian's tallest tower and the Sky Climb over it: built only near it
 -- (client/SkyRun).
 require(script.SkyRun).start()
+-- The Old Meridian Road's secret tunnel: its "SECRET FOUND!" title (client/OldRoad).
+require(script.OldRoad).start()
 -- The Catacombs: Old Silas, the shack in the woods, the gate in the sewer and the four levels
 -- under it (client/Catacombs); the Inferno town theme they unlock (shared/Inferno).
 require(ReplicatedStorage.Shared:WaitForChild("Inferno"))
