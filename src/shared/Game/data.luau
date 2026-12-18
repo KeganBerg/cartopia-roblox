@@ -3076,6 +3076,22 @@ ____exports.CARS = {
         colors = {"#141a33", "#0a0d1c", "#9fb4ff"}
     },
     {
+        id = "hwyphantom",
+        name = "Highway Phantom",
+        body = "hwyphantom",
+        price = 800000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 149,
+        grip = 122,
+        weight = 24,
+        skill = "slipstream",
+        likes = {"diner", "haunted", "garage"},
+        colors = {"#eef6fa", "#16324a", "#9fe8ff"}
+    },
+    {
         id = "tidebreaker",
         name = "Tidebreaker",
         body = "tidebreaker",
