@@ -749,6 +749,17 @@ local function platform(list: { Piece }, h: any, rim: string)
 		for _, a in { 0, math.pi / 2 } do
 			put(list, f, "Trestle", "Block", 0, -1.3, 0, rotY(a), 0.9, 1, h.w - 0.3, WOOD_DARK, "Wood")
 		end
+	elseif h.hatch then
+		-- A lubber's hole where the ladder comes up (climbing up into a solid floor is a dead
+		-- end: your head meets its underside): the floor in up to four pieces round the hole.
+		local q = h.hatch :: { number } -- a0, a1, o0, o1 in the platform's frame
+		local W, D = h.w / 2, h.d / 2
+		local rects = { { -W, W, -D, q[3] }, { -W, W, q[4], D }, { -W, q[1], q[3], q[4] }, { q[2], W, q[3], q[4] } }
+		for _, rc in rects do
+			if rc[2] - rc[1] > 0.05 and rc[4] - rc[3] > 0.05 then
+				put(list, f, "Hit", "Block", (rc[1] + rc[2]) / 2, -0.35, (rc[3] + rc[4]) / 2, ID, rc[2] - rc[1], 0.7, rc[4] - rc[3], "#5c4632", "Wood", { solid = true })
+			end
+		end
 	else
 		put(list, nil, "Hit", "Block", h.x, h.y - 0.35, h.z, rotY(h.yaw), h.w, 0.7, h.d, "#5c4632", "Wood", { solid = true })
 	end
@@ -858,6 +869,30 @@ local function masts(list: { Piece })
 		if h.look == "foretop" or h.look == "maintop" then
 			platform(list, h, "rail")
 		elseif h.look == "cross" then
+			-- (The mainmast's ladder tops out at it: a lubber's hole over where you hang on it.)
+			for _, l in Cove.RIG do
+				if l.kind == "ladder" and math.abs(l.y - h.y) < 0.5 and (l.x - h.x) ^ 2 + (l.z - h.z) ^ 2 < 25 then
+					local r = rotY(h.yaw)
+					local ax, _, az = K.apply(r, 1, 0, 0)
+					local ox, _, oz = K.apply(r, 0, 0, 1)
+					local la, lo = (l.x - h.x) * ax + (l.z - h.z) * az, (l.x - h.x) * ox + (l.z - h.z) * oz
+					-- (You hang on its face away from the mast, 1 to 3.2 off its middle.)
+					local face = l.face or { l.x - h.x, l.z - h.z }
+					local cl = math.sqrt(face[1] ^ 2 + face[2] ^ 2)
+					local cx, cz = face[1] / cl, face[2] / cl
+					local da, dO = cx * ax + cz * az, cx * ox + cz * oz
+					local a0, a1 = la + math.min(da * 0.95, da * 3.2) - 1.4, la + math.max(da * 0.95, da * 3.2) + 1.4
+					local o0, o1 = lo + math.min(dO * 0.95, dO * 3.2) - 1.4, lo + math.max(dO * 0.95, dO * 3.2) + 1.4
+					-- (Only the lengthwise side grows by the climber's width: trim the other back.)
+					if math.abs(da) > math.abs(dO) then
+						a0, a1 = la + math.min(da * 0.95, da * 3.2), la + math.max(da * 0.95, da * 3.2)
+					else
+						o0, o1 = lo + math.min(dO * 0.95, dO * 3.2), lo + math.max(dO * 0.95, dO * 3.2)
+					end
+					h = table.clone(h)
+					h.hatch = { math.max(a0, -h.w / 2), math.min(a1, h.w / 2), math.max(o0, -h.d / 2), math.min(o1, h.d / 2) }
+				end
+			end
 			platform(list, h, "none")
 			-- Crosstrees: two timbers each way under it.
 			local f2 = K.frame(h.x, h.y - 0.9, h.z, rotY(h.yaw))
