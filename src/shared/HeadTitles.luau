@@ -22,9 +22,54 @@ HeadTitles.HEIGHT = 0.6
 -- Titles hide past this many studs from the camera.
 HeadTitles.MAX_DISTANCE = 60
 
+-- Which titles a player shows (Menu > Settings > Head title, kept by server/Prefs): their
+-- "HeadTitle" attribute. "all" (or unset): every title they've earned; "none": no titles and no
+-- trophy over their head; a name from ORDER: only that one, like equipping a title (if they no
+-- longer have it, every title shows again). Everyone sees the same, as it's an attribute.
+HeadTitles.ATTR = "HeadTitle"
+
 local RANK: { [string]: number } = {}
 for i, n in HeadTitles.ORDER do
 	RANK[n] = i
+end
+
+-- A HeadTitle choice made safe: "all", "none" or a known title name.
+function HeadTitles.clean(choice: any): string
+	if choice == "none" or (type(choice) == "string" and RANK[choice] ~= nil) then
+		return choice
+	end
+	return "all"
+end
+
+-- Which of the titles present show for this choice.
+function HeadTitles.shown(present: { string }, choice: any): { [string]: boolean }
+	local c = HeadTitles.clean(choice)
+	local out = {}
+	if c == "none" then
+		return out
+	end
+	local only = c ~= "all" and table.find(present, c) ~= nil
+	for _, n in present do
+		if RANK[n] and (not only or n == c) then
+			out[n] = true
+		end
+	end
+	return out
+end
+
+-- The HeadTitle choice of the player whose head this is.
+local function choiceOf(head: Instance): any
+	local char = head.Parent
+	if not char then
+		return nil
+	end
+	local ok, player = pcall(function()
+		return game:GetService("Players"):GetPlayerFromCharacter(char)
+	end)
+	if ok and player then
+		return player:GetAttribute(HeadTitles.ATTR)
+	end
+	return nil
 end
 
 -- Height over the head's centre for each title present, lowest-ranked first.
@@ -140,8 +185,17 @@ function HeadTitles.stack(head: Instance)
 		end
 	end
 	local root, rest = driveMount(head)
+	local choice = choiceOf(head)
+	local shown = HeadTitles.shown(names, choice)
+	local showing = {}
+	for _, n in names do
+		guis[n].Enabled = shown[n] == true
+		if shown[n] then
+			table.insert(showing, n)
+		end
+	end
 	local highest = HeadTitles.FIRST - HeadTitles.GAP
-	for n, y in HeadTitles.layout(names) do
+	for n, y in HeadTitles.layout(showing) do
 		highest = math.max(highest, y)
 		local g = guis[n]
 		g.Size = UDim2.fromScale(HeadTitles.WIDTH, HeadTitles.HEIGHT)
@@ -161,6 +215,7 @@ function HeadTitles.stack(head: Instance)
 	end
 	local top = head:FindFirstChild(HeadTitles.TOP)
 	if top and top:IsA("BillboardGui") then
+		top.Enabled = HeadTitles.clean(choice) ~= "none"
 		top.Size = UDim2.fromScale(HeadTitles.TOP_SIZE, HeadTitles.TOP_SIZE)
 		top.StudsOffset = Vector3.zero
 		local y = highest + HeadTitles.HEIGHT / 2 + 0.1 + HeadTitles.TOP_SIZE / 2
@@ -217,6 +272,22 @@ function HeadTitles.watch(head: Instance): { RBXScriptConnection }
 	if char then
 		table.insert(list, char.ChildAdded:Connect(car))
 		table.insert(list, char.ChildRemoved:Connect(car))
+		-- Picking a title (or none) in Settings restacks at once.
+		local ok, player = pcall(function()
+			return game:GetService("Players"):GetPlayerFromCharacter(char)
+		end)
+		if ok and player then
+			local pick: RBXScriptConnection
+			pick = player:GetAttributeChangedSignal(HeadTitles.ATTR):Connect(function()
+				-- (A head from an old life: let go of it.)
+				if not head.Parent or not char.Parent then
+					pick:Disconnect()
+					return
+				end
+				HeadTitles.stack(head)
+			end)
+			table.insert(list, pick)
+		end
 	end
 	return list
 end

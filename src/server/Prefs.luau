@@ -61,6 +61,11 @@ local function maybe(v: any): boolean?
 end
 
 local GRAPHICS = { auto = true, high = true, saver = true }
+-- Head title choices (shared/HeadTitles.clean, kept in step): "all", "none" or a title's name.
+local TITLES = { all = true, none = true, AuraName = true, KeyMasterTitle = true, HubTitle = true, AdventTitle = true, BossTitle = true, SideQuestTitle = true, TownTitle = true, EventTitle = true }
+function Prefs.cleanTitle(v: any): string
+	return if type(v) == "string" and TITLES[v] then v else "all"
+end
 Prefs.MAX_TIPS = 32
 
 -- The settings part: only the known keys, each the right kind, with defaults for the rest.
@@ -84,9 +89,38 @@ function Prefs.cleanUi(raw: any): any
 		askSell = bool(t.askSell),
 		tips = tips,
 		lang = if t.lang == "en" or t.lang == "es" or t.lang == "pt" then t.lang else nil,
+		title = Prefs.cleanTitle(t.title),
+		auraFx = bool(t.auraFx),
 		-- The day Daily Rewards or the Daily Spin last popped up by itself (client/Popups/DailySpin).
 		autoDay = if type(t.autoDay) == "string" and string.match(t.autoDay, "^%d%d%d%d%-%d%d%-%d%d$") then t.autoDay else nil,
 	}
+end
+
+-- Their aura effect on or off, and the titles over this player's head follow their pick (Menu > Settings > Head title): their
+-- HeadTitle attribute, which every client's shared/HeadTitles reads, restacked here too so the
+-- server's own copy matches.
+function Prefs.showTitle(player: Player, ui: any)
+	-- Their aura's effect off keeps just its name (client/Auras reads AuraFx).
+	local fx = if ui and ui.auraFx == false then false else nil
+	if player:GetAttribute("AuraFx") ~= fx then
+		player:SetAttribute("AuraFx", fx)
+	end
+	local pick = Prefs.cleanTitle(ui and ui.title)
+	if player:GetAttribute("HeadTitle") == pick then
+		return
+	end
+	player:SetAttribute("HeadTitle", pick)
+	local char = player.Character
+	local head = char and char:FindFirstChild("Head")
+	if head then
+		pcall(function()
+			local shared = game:GetService("ReplicatedStorage"):FindFirstChild("Shared")
+			local mod = shared and shared:FindFirstChild("HeadTitles")
+			if mod and mod:IsA("ModuleScript") then
+				(require(mod) :: any).stack(head)
+			end
+		end)
+	end
 end
 
 -- Only the shape the client uses, with numbers clamped: anything else is dropped.
@@ -149,6 +183,7 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 		end
 		-- Always set, so the client knows its settings are in (the flashing warning waits on it).
 		player:SetAttribute("UiPrefs", HttpService:JSONEncode(p.ui))
+		Prefs.showTitle(player, p.ui)
 		player:SetAttribute("FoundPlaces", HttpService:JSONEncode(p.found))
 		-- (Where they'd got to in the ice cave, unless they've been in it already this visit.)
 		if p.ice and player:GetAttribute("IceCave") == nil then
@@ -195,6 +230,7 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 			return
 		end
 		current[player] = Prefs.merge(p, raw)
+		Prefs.showTitle(player, current[player].ui)
 	end)
 	players.PlayerRemoving:Connect(function(player)
 		local p = current[player]

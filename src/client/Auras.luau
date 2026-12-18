@@ -961,7 +961,7 @@ end
 
 -- ── Who wears what ─────────────────────────────────────────────────────────────────────────────
 
-type Worn = { id: string, root: BasePart, seat: BasePart?, thin: number, made: { Instance }, anim: Anim, trail: { Instance } }
+type Worn = { id: string, root: BasePart, seat: BasePart?, thin: number, fx: boolean, made: { Instance }, anim: Anim, trail: { Instance } }
 local worn: { [Player]: Worn } = {}
 
 local function clear(list: { Instance })
@@ -1004,8 +1004,11 @@ local function update(p: Player, eye: Vector3?)
 		return
 	end
 	local thin = if low then 0.4 else 1
+	-- Aura effect off (Menu > Settings, kept by server/Prefs as their AuraFx attribute): only the
+	-- aura's name over their head, for everyone.
+	local fx = p:GetAttribute("AuraFx") ~= false
 	local w = worn[p]
-	if w and (w.id ~= id or w.root ~= root or w.thin ~= thin) then
+	if w and (w.id ~= id or w.root ~= root or w.thin ~= thin or w.fx ~= fx) then
 		drop(p)
 		w = nil
 	end
@@ -1013,10 +1016,23 @@ local function update(p: Player, eye: Vector3?)
 		local head = char and char:FindFirstChild("Head")
 		local tier = if tierOf then tierOf(id) else nil
 		local made, anim = Auras.build(id, root, if head and head:IsA("BasePart") then head else nil, thin, names[id], tier and tier.color)
+		if not fx then
+			local kept = {}
+			for _, i in made do
+				if i.Name == "AuraName" then
+					table.insert(kept, i)
+				else
+					i:Destroy()
+				end
+			end
+			made = kept
+			anim = { rings = {}, orbits = {}, bolts = {}, boltR = 2, t0 = os.clock() }
+		end
 		w = {
 			id = id,
 			root = root,
 			thin = thin,
+			fx = fx,
 			made = made,
 			anim = anim,
 			trail = {},
@@ -1033,7 +1049,7 @@ local function update(p: Player, eye: Vector3?)
 	if seat ~= w.seat then
 		clear(w.trail)
 		w.seat = seat
-		if seat and (me or not low) then
+		if seat and (me or not low) and fx then
 			w.trail = Auras.trail(id, seat)
 		end
 	end
@@ -1070,10 +1086,12 @@ function Auras.start()
 			titles(p.Character)
 		end
 		p.CharacterAdded:Connect(titles)
-		p:GetAttributeChangedSignal("Aura"):Connect(function()
-			local cam = workspace.CurrentCamera
-			update(p, cam and cam.CFrame.Position)
-		end)
+		for _, attr in { "Aura", "AuraFx" } do
+			p:GetAttributeChangedSignal(attr):Connect(function()
+				local cam = workspace.CurrentCamera
+				update(p, cam and cam.CFrame.Position)
+			end)
+		end
 		p.CharacterAdded:Connect(function()
 			drop(p)
 		end)
