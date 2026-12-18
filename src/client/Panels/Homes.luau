@@ -19,20 +19,23 @@ local HomeStreet = require(Shared:WaitForChild("HomeStreet")) :: any
 local HomesPanel = {}
 HomesPanel.id = "homes"
 
-local CHIPS = {
-	loft = { "🏪 Over the shops", "🛏️ 1 room", "🪟 Small balcony", "📦 40 items" },
-	cafe = { "☕ Over a cafe", "🛏️ 1 room", "🌿 Plants and shelves", "📦 50 items" },
-	market = { "🧺 Over a market", "🧱 Brick and steel", "🛏️ Open plan", "📦 60 items" },
-	neon = { "🌃 Over a neon shop", "💜 Neon lights", "🛏️ 1 room", "📦 70 items" },
-	apartment = { "🏙️ High in a tower", "🛏️ 3 rooms", "🌇 Big balcony", "📦 90 items" },
-	duplex = { "👗 Over a boutique", "🏢 2 floors", "🛏️ Bedroom upstairs", "📦 110 items" },
-	townhouse = { "🏛️ Old Town", "🏢 3 floors", "📚 Study on top", "📦 130 items" },
-	penthouse = { "👑 Top floor", "🛁 Hot tub", "🌇 Roof terrace", "📦 160 items" },
-	villa = { "🏙️ Top of a tall tower", "🏊 Indoor pool", "🌇 Roof terrace", "📦 200 items" },
-	crown = { "👑 Tallest towers", "🚗 Car lift and garage", "🚁 Helipad", "📦 250 items" },
+-- What each home has (Kegan, 2026-12-18: the old wrapping text pills looked "AI coded"): three
+-- coloured icon tiles with a short bold word, and the furniture room as the fourth (option A).
+local PERKS = {
+	loft = { { "🏪", "SHOPS", "#ef6c4a" }, { "🛏️", "1 ROOM", "#42a5f5" }, { "🌤️", "BALCONY", "#26a69a" } },
+	cafe = { { "☕", "CAFE", "#a1683a" }, { "🛏️", "1 ROOM", "#42a5f5" }, { "🌿", "PLANTS", "#43a047" } },
+	market = { { "🧺", "MARKET", "#f9a825" }, { "🧱", "BRICK", "#c0502e" }, { "🔩", "STEEL", "#607d8b" } },
+	neon = { { "🕹️", "ARCADE", "#7c4dff" }, { "💜", "NEON", "#d633f0" }, { "🛏️", "1 ROOM", "#42a5f5" } },
+	apartment = { { "🏙️", "HIGH UP", "#5c6bc0" }, { "🛏️", "3 ROOMS", "#42a5f5" }, { "🌇", "BALCONY", "#ff7043" } },
+	duplex = { { "👗", "BOUTIQUE", "#ec407a" }, { "🏢", "2 FLOORS", "#5c6bc0" }, { "🛏️", "LOFT BED", "#8d6e63" } },
+	townhouse = { { "🏛️", "OLD TOWN", "#8d6e63" }, { "🏢", "3 FLOORS", "#5c6bc0" }, { "📚", "STUDY", "#43a047" } },
+	penthouse = { { "👑", "TOP FLOOR", "#ffb300" }, { "🛁", "HOT TUB", "#26c6da" }, { "🌇", "TERRACE", "#ff7043" } },
+	villa = { { "🏙️", "SKY HIGH", "#5c6bc0" }, { "🏊", "POOL", "#29b6f6" }, { "🌇", "TERRACE", "#ff7043" } },
+	crown = { { "👑", "TALLEST", "#ffb300" }, { "🚗", "CAR LIFT", "#ef5350" }, { "🚁", "HELIPAD", "#66bb6a" } },
 }
--- Card rows: chip rows (two of 28 + a gap) and each button.
-local CHIPS_H = 62
+-- Tile rows: the icon tile and its word under it.
+local TILE_H = 46
+local CHIPS_H = TILE_H + 20
 local BUTTON_H = 54
 local function title(id: string): string
 	local t = Homes.TIERS[id]
@@ -94,11 +97,26 @@ local function priceButton(parent: Instance, order: number, colours: string, lab
 	return shadow, face
 end
 
+-- On a short screen (a phone on its side) the price buttons stand side by side, the word over the
+-- price, so the card keeps room for its picture.
+local function priceTile(parent: Instance, order: number, n: number, width: number, colours: string, label: string, price: string, onClick: () -> ()): (Frame, TextButton)
+	local shadow, face = Ui.button({ Name = label, LayoutOrder = order, Size = UDim2.new(1 / n, -6, 1, 0), Parent = parent }, colours, onClick, { radius = 12, drop = 4 })
+	-- (Sizes worked out from the button's width, so long prices shrink instead of running off.)
+	local room = (width - 8 * (n - 1)) / n - 10
+	local function fit(text: string, most: number): number
+		return math.clamp(math.floor(most * room / math.max(1, Ui.textWidth(text, most))), 11, most)
+	end
+	Ui.text({ Name = "Label", Text = label, TextSize = fit(label, 17), FontFace = Ui.displayFont(99), Stroke = 2, Position = UDim2.fromOffset(0, 3), Size = UDim2.new(1, 0, 0, 20), Parent = face })
+	Ui.text({ Name = "Amount", Text = price, TextSize = fit(price, 19), FontFace = Ui.displayFont(99), Stroke = 2, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -5), Size = UDim2.new(1, -6, 0, 22), Parent = face })
+	return shadow, face
+end
+
 function HomesPanel.open(ctx: any, arg: any): Instance
 	local overlay, _, body = Ui.panel(ctx.gui, "HOMES", { width = 980, height = 660, onClose = ctx.close })
 	local view: any = nil
 	local level = 1
 	local busy = false
+	local short = false
 
 	local content = Ui.new("Frame", { Name = "Content", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = body })
 
@@ -160,6 +178,9 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 		end
 		-- (Three across, and a slice of the fourth peeking in at the edge, so the row reads as one to
 		-- scroll.)
+		-- (A phone on its side: buttons in one row.)
+		local cam = workspace.CurrentCamera
+		short = cam ~= nil and cam.ViewportSize.Y > 0 and cam.ViewportSize.Y < 560
 		local cardW = math.max(270, ((content.AbsoluteSize.X > 0 and content.AbsoluteSize.X or 940) - 28) / (if #tiers > 3 then 3.25 else 3))
 		local cards = Ui.new("ScrollingFrame", {
 			Name = "Cards",
@@ -191,7 +212,8 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 			})
 			-- Its picture: the flat itself, furnished, cut open.
 			local pic = Ui.new("Frame", { Name = "PictureHolder", BackgroundTransparency = 1, ClipsDescendants = true, Size = UDim2.new(1, 0, 0.46, 0), Parent = card }, { Ui.corner(16) })
-			local vp = HomePics.flat(pic, id)
+			-- (On a short card the picture is a wide strip: closer in, so the room fills it.)
+			local vp = HomePics.flat(pic, id, if short then 0.72 else nil)
 			Ui.corner(16).Parent = vp
 			Ui.new("Frame", { Name = "Fade", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0.5, 0), Position = UDim2.fromScale(0, 0.5), Parent = pic }, {
 				Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.35) }) }),
@@ -210,28 +232,27 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 			local name = title(id)
 			local size = math.floor(math.clamp((cardW - 20) / (utf8.len(name) or #name) / 0.6, 18, 30))
 			Ui.text({ Name = "Title", Text = name, TextSize = size, Stroke = 3, Shadow = 3, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -16, 0, 40), Parent = pic })
-			-- What it has.
-			-- (Two rows of two, laid out by hand so they never run off the card.)
+			-- What it has: four even tiles in one row, never wrapping.
 			local chips = Ui.new("Frame", { Name = "Chips", BackgroundTransparency = 1, Position = UDim2.new(0, 12, 0.46, 10), Size = UDim2.new(1, -24, 0, CHIPS_H), Parent = card }, {
-				Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+				Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 			})
-			local chipRow: Frame? = nil
-			for k, chip in CHIPS[id] do
-				if k % 2 == 1 then
-					chipRow = Ui.new("Frame", { Name = `Row{(k + 1) // 2}`, LayoutOrder = k, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28), Parent = chips }, {
-						Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
-					})
-				end
-				local c = Ui.new("Frame", { Name = `Chip{k}`, LayoutOrder = k, BackgroundColor3 = Color3.fromHex("#eef3fb"), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 28), Parent = chipRow }, {
-					Ui.corner(10),
-					Ui.stroke(2, Color3.fromHex("#c6d7ee")),
-					Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }),
+			local perks = table.clone(PERKS[id] or {})
+			table.insert(perks, { "📦", `{t.items or 0} ITEMS`, "#8d6e63" })
+			for k, perk in perks do
+				local cell = Ui.new("Frame", { Name = `Perk{k}`, LayoutOrder = k, BackgroundTransparency = 1, Size = UDim2.new(1 / #perks, -6, 1, 0), Parent = chips })
+				local tile = Ui.new("Frame", { Name = "Tile", BackgroundColor3 = Color3.fromHex(perk[3]), Size = UDim2.new(1, 0, 0, TILE_H), Parent = cell }, {
+					Ui.corner(12),
+					Ui.new("UIGradient", { Rotation = 90, Color = Ui.seq("#ffffff", "#c8c8c8") }),
 				})
-				Ui.text({ Text = chip, Body = true, TextSize = 14, TextColor3 = Ui.INK, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 28), Parent = c })
+				Ui.text({ Name = "Icon", Text = perk[1], TextSize = 26, Size = UDim2.fromScale(1, 1), Parent = tile })
+				-- (Words drawn smaller where they'd run past their tile.)
+				local room = (cardW - 24 - 8 * (#perks - 1)) / #perks
+				local size = math.clamp(math.floor(16 * room / math.max(1, Ui.textWidth(perk[2], 16))), 10, 14)
+				Ui.text({ Name = "Word", Text = perk[2], TextSize = size, FontFace = Ui.displayFont(99), TextColor3 = Ui.INK, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.new(1, 0, 0, 16), Parent = cell })
 			end
-			-- Rent and buy.
-			local buttons = Ui.new("Frame", { Name = "Buttons", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -12), Size = UDim2.new(1, -24, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = card }, {
-				Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Bottom }),
+			-- Rent and buy (side by side on a short screen).
+			local buttons = Ui.new("Frame", { Name = "Buttons", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -12), Size = UDim2.new(1, -24, 0, if short then BUTTON_H else 0), AutomaticSize = if short then Enum.AutomaticSize.None else Enum.AutomaticSize.Y, Parent = card }, {
+				Ui.new("UIListLayout", { FillDirection = if short then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Bottom }),
 			})
 			local owned = view and view.owned and view.owned[id]
 			local living = view and view.tier == id
@@ -275,13 +296,25 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 				end
 			else
 				local renting = view and view.rent and view.rent.tier == id
-				priceButton(buttons, 1, "garage", if renting then "+7 DAYS" else "RENT", `💰 {commas(rentPrice)}`, if renting then nil else "/ WEEK", function()
-					act("rent", id)
-				end)
+				local n = if t.gems then 3 else 2
+				if short then
+					priceTile(buttons, 1, n, cardW - 24, "garage", if renting then "+7 DAYS" else "RENT", `💰 {commas(rentPrice)}`, function()
+						act("rent", id)
+					end)
+				else
+					priceButton(buttons, 1, "garage", if renting then "+7 DAYS" else "RENT", `💰 {commas(rentPrice)}`, if renting then nil else "/ WEEK", function()
+						act("rent", id)
+					end)
+				end
 				-- (Buying is a lot of coins: a second tap within a few seconds says yes.)
 				local function buyButton(order: number, colours: string, with: string, price: string)
 					local armed = 0
-					local _, face = priceButton(buttons, order, colours, "BUY", price, nil, function() end)
+					local face: TextButton
+					if short then
+						_, face = priceTile(buttons, order, n, cardW - 24, colours, "BUY", price, function() end)
+					else
+						_, face = priceButton(buttons, order, colours, "BUY", price, nil, function() end)
+					end
 					local label = face:FindFirstChild("Label") :: TextLabel
 					Ui.onTap(face, function()
 						if os.clock() - armed < 3 then
@@ -309,6 +342,9 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 				if b:IsA("GuiObject") then
 					nb += 1
 				end
+			end
+			if short then
+				nb = 1
 			end
 			local below = 12 + nb * BUTTON_H + math.max(0, nb - 1) * 8 + 10 + CHIPS_H
 			chips.Position = UDim2.new(0, 12, 1, -below)
