@@ -119,7 +119,7 @@ PlaceSounds.BEDS = {
 	-- jumps. (APM library music, free in the Creator Store. rms is an estimate for a mastered
 	-- library track until it's measured in Studio; the drones are mastered quieter than the rest.)
 	sewerMusic = {
-		target = -33,
+		target = -34,
 		music = true,
 		clips = {
 			{ id = 1839456798, rms = -21, name = "Dark Sewer (APM, Atmospheric Bass Drama: low synth pulse)" },
