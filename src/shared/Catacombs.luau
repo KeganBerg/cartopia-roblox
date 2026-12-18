@@ -906,6 +906,39 @@ function Catacombs.cell1Pieces(i: number, j: number): { Piece }
 end
 
 -- Level 1's fixed pieces: the stair down from the gate at the way in, the way down at the exit.
+-- A level's prize chest (Kegan, 2026-12-18: "No claim?"): an iron-bound chest beside the way
+-- down, gold spilling at its foot and lit gold, and a stone tablet behind it naming exactly what
+-- the level gives. Reaching it is reaching the way down (the quest's last step is within reach),
+-- so walking up to it claims the prize; client/Catacombs opens its lid once the level is done.
+-- f: on the floor at the chest's middle, +l toward the player.
+local function prizeChest(out: { Piece }, f: Frame, level: number, prize: string)
+	local tag = `chest:cata{level}`
+	local wood, band, gold = "#5a2e1c", "#2c2a28", "#d9a93a"
+	put(out, f, "ChestBase", "Block", 0, 0.8, 0, 3, 1.6, 1.8, wood, "WoodPlanks", { solid = true })
+	put(out, f, "ChestTrim", "Block", 0, 0.08, 0, 3.15, 0.16, 1.95, band, "Metal", { fine = true })
+	-- The lid: a rounded top (the part that swings open), banded like the base.
+	put(out, f, "ChestLid", "Block", 0, 1.85, 0, 3.05, 0.5, 1.85, wood, "WoodPlanks", { tag = tag })
+	put(out, f, "LidRound", "Cylinder", 0, 2.1, 0, 3.05, 0.9, 1.85, wood, "WoodPlanks", { tag = tag })
+	for _, e in { -1.05, 1.05 } do
+		put(out, f, "ChestBand", "Block", e, 0.8, 0, 0.26, 1.64, 1.86, band, "Metal", { fine = true })
+		put(out, f, "LidBand", "Cylinder", e, 2.1, 0, 0.26, 0.96, 1.9, band, "Metal", { tag = tag, fine = true })
+	end
+	put(out, f, "Lock", "Block", 0, 1.45, 0.93, 0.6, 0.7, 0.1, gold, "Metal", { fine = true })
+	put(out, f, "Keyhole", "Block", 0, 1.4, 0.99, 0.1, 0.26, 0.04, "#1a1208", "SmoothPlastic", { fine = true })
+	-- Gold spilling out at its foot.
+	for k = 0, 6 do
+		local ang = hash(level, k, 61) * math.pi - HALF_PI
+		local r = 0.3 + hash(level, k, 62) * 1.1
+		put(out, f, "Coin", "Cylinder", math.sin(ang) * r * 1.4, 0.05 + (k % 3) * 0.08, 1.25 + math.cos(ang) * r * 0.5, 0.08, 0.5, 0.5, gold, "Metal", { rz = HALF_PI + (hash(level, k, 63) - 0.5) * 0.3, fine = true })
+	end
+	put(out, f, "ChestGlow", "Block", 0, 3.2, 0.6, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#ffc45a", range = 14, brightness = 1.2 } })
+	-- The tablet behind it: what you win, carved and gilded.
+	put(out, f, "PrizeStone", "Block", 0, 1.4, -1.55, 4.2, 2.8, 0.6, "#6e6656", "Limestone", { solid = true })
+	put(out, f, "Prize", "Block", 0, 3.95, -1.55, 4.2, 2.3, 0.6, "#8f8571", "Limestone", { text = prize, textFace = "Back", tc = "#4a3208", font = "serif" })
+	put(out, f, "PrizeCap", "Block", 0, 5.2, -1.55, 4.6, 0.25, 0.8, "#6e6656", "Limestone", { fine = true })
+	put(out, f, "PrizeTitle", "Block", 0, 5.55, -1.55, 2.4, 0.45, 0.62, gold, "Metal", { text = "PRIZE", textFace = "Back", tc = "#3a2406", font = "serif", fine = true })
+end
+
 local function level1Extras(): { Piece }
 	local out: { Piece } = {}
 	local x, y, z = W(1, 0, 0, 0)
@@ -941,6 +974,10 @@ local function level1Extras(): { Piece }
 	put(out, ef, "ShaftDark", "Cylinder", 0, 0.32, 0, 0.6, 7.6, 7.6, "#000000", "SmoothPlastic", { rz = HALF_PI })
 	for k = 0, 9 do
 		local ang = k * math.pi / 5
+		-- (Not where the prize chest stands, on the rim's -z side.)
+		if math.sin(ang) < -0.8 then
+			continue
+		end
 		skull(out, ef, math.cos(ang) * 4.4, 0.95, math.sin(ang) * 4.4, 0.8, BONE, -ang + HALF_PI, k % 2 == 1)
 	end
 	for k = 0, 3 do
@@ -949,7 +986,10 @@ local function level1Extras(): { Piece }
 	end
 	put(out, ef, "ShaftGlow", "Block", 0, -3, 0, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#3f6f8f", range = 14, brightness = 0.8 } })
 	put(out, ef, "ShaftSign", "Block", 0, 8.4, -HALF1 + 0.6, 6, 1.6, 0.3, "#9a907b", "Limestone", { text = "DEEPER", textFace = "Back", tc = "#1e1a15", font = "serif" })
+	-- (Standing on the rim's lip, its tablet against the end wall.)
+	prizeChest(out, frame(x + ei, y + 0.6, z + ej - 3.3, 0), 1, "BONE COLLECTOR TITLE + COINS + 10 GEMS")
 	Catacombs.L1_DOWN = spot(1, ei, 3, ej)
+	Catacombs.L1_CHEST = { x = x + ei, y = y + 0.6, z = z + ej - 3.3 }
 	return out
 end
 
@@ -984,6 +1024,7 @@ local function lantern(out: { Piece }, f: Frame, a: number, l: number, y0: numbe
 	put(out, f, "LanternBase", "Block", a, y - 0.55, l, 0.9, 0.12, 0.9, IRON, "Metal", {})
 end
 Catacombs.lantern = lantern
+
 
 type Room = { level: number, x0: number, z0: number, x1: number, z1: number, h: number, doors: { Door }, look: { [string]: string }, water: boolean, trap: boolean?, y: number? }
 local ROOMS: { Room } = {}
@@ -1704,6 +1745,9 @@ local function level2(): { Piece }
 	end
 	torch(out, df, 5.5, 6)
 	Catacombs.L2_DOWN = spot(2, 365, 10.4, 162)
+	-- The prize chest on the ledge's north side, clear of the archway.
+	prizeChest(out, frame(ox + 362, oy + 7.4, oz + 165.4, math.pi), 2, "BONECRUSHER HEARSE + COINS + 15 GEMS")
+	Catacombs.L2_CHEST = { x = ox + 362, y = oy + 7.4, z = oz + 165.4 }
 	for k = 0, 5 do
 		local wf = frame(ox + 310 + k * 10, oy, oz + 90, 0)
 		boneWall(out, wf, 8, 14, 300 + k, k % 2 == 1)
@@ -2296,6 +2340,9 @@ local function level3(): { Piece }
 	end
 	dress(out, 3, "dungeon")
 	Catacombs.L3_DOWN = spot(3, 205, 3, 150)
+	-- The prize chest past the pit, facing the gate you came through.
+	prizeChest(out, frame(ox + 213, oy, oz + 141, -HALF_PI), 3, "IRON SKULL TROPHY + COINS + 25 GEMS")
+	Catacombs.L3_CHEST = { x = ox + 213, y = oy, z = oz + 141 }
 	Catacombs.L3_CHECKS = { Catacombs.L3_ARRIVE, spot(3, 66, 3, 150, -HALF_PI), spot(3, 120, 3, 94, 0), spot(3, 135, 3, 60, -HALF_PI) }
 	return out
 end

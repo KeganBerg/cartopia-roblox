@@ -775,6 +775,29 @@ function Catacombs.start()
 					part.CanQuery = not open
 				end
 			end
+			-- Each level's prize chest (shared/Catacombs prizeChest): its lid swung back on the
+			-- hinge at its back once that level's prize is claimed.
+			for lv = 1, 3 do
+				local claimed = progress(`cata{lv}`) >= Quests.DONE
+				local list = tagged[`chest:cata{lv}`] or {}
+				local hinge: CFrame? = nil
+				for _, part in list do
+					if part.Name == "ChestLid" then
+						local base = (part:GetAttribute("Base") :: CFrame?) or part.CFrame
+						hinge = base * CFrame.new(0, -0.25, -part.Size.Z / 2)
+					end
+				end
+				if hinge then
+					for _, part in list do
+						local base = part:GetAttribute("Base") :: CFrame?
+						if not base then
+							part:SetAttribute("Base", part.CFrame)
+							base = part.CFrame
+						end
+						part.CFrame = if claimed then (hinge :: CFrame) * CFrame.Angles(-1.9, 0, 0) * (hinge :: CFrame):Inverse() * (base :: CFrame) else base :: CFrame
+					end
+				end
+			end
 			-- The Hell Gate's chest: open once the Catacombs are conquered.
 			local won = progress("cata4") >= Quests.DONE
 			for _, part in tagged["chest:hell"] or {} do
