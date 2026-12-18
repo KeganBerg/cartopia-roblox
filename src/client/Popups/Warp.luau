@@ -668,7 +668,7 @@ function Warp.start(ctx: any)
 					continue
 				end
 				local step = progress[q.id] or 0
-				if step >= Quests.DONE then
+				if step >= Quests.DONE or (step == 0 and not Quests.offered(q, progress)) then
 					continue
 				end
 				if step == 0 or step > #q.steps then

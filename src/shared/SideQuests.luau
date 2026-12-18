@@ -85,6 +85,12 @@ local CityQuests = (
 		else (require :: any)("./CityQuests")
 ) :: any
 
+local CampQuests = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("CampQuests"))
+		else (require :: any)("./CampQuests")
+) :: any
+
 local SideQuests = {}
 
 SideQuests.PAY = { coins = 600, coinsPerLevel = 200, secretBucks = 15 }
@@ -112,6 +118,9 @@ export type Quest = {
 	title: string?, -- a secret one's title
 	pay: { coins: number, coinsPerLevel: number, bucks: number? }?, -- its own reward (Kegan's), not PAY
 	stay: boolean?, -- a giver's quest that ends at its last spot (no going back to the giver)
+	-- A giver's quest they only offer once another's come this far (Old Silas's errands, once
+	-- you've opened his shack's chest: walking up to him starts his secret first).
+	after: { id: string, step: number }?,
 	-- What else it gives (server pays it). A secret's prize bundle (Kegan's OP prizes, 2026-12-18:
 	-- its own car, big coins and gems, its title and a luck aura) has an aura: the server pays the
 	-- bundle once, also to players who finished the quest before the bundle was added.
@@ -538,6 +547,115 @@ local function build(): { Quest }
 			giver = cityGiver(c.reyes, "Captain Reyes", "Three cats up three trees, and my crew's out on a call! You're a good climber, right?", "Three cats, not a scratch on them. We'll make a firefighter of you yet!"),
 			steps = steps,
 			finish = "All three cats safe and sound! Reyes gives you a fire helmet salute.",
+		})
+	end
+	-- 15. Lost Hikers: Ranger Dale's three hikers, lost in the land round Ironcrag Ranger Station,
+	-- each brought back in turn (the last one with you, back to Dale).
+	do
+		local h = CampQuests.hikers()
+		local c = h.camp
+		local function campGiver(st: any, name: string, say: string, thanks: string): any
+			-- (Facing out of the camp, toward the farmland: QuestProps turns them to -o.)
+			return { name = name, x = st.x, y = st.y, z = st.z, say = say, thanks = thanks, ax = c.ax, az = c.az, ox = c.ox, oz = c.oz, camp = c.kind }
+		end
+		local function wildStep(st: any, text: string): Step
+			return { x = st.x, y = st.y, z = st.z, text = text, reach = 12 }
+		end
+		local home = h.home[1]
+		local back = { x = home.x, y = home.y, z = home.z, reach = 12 }
+		table.insert(quests, {
+			id = "hikers",
+			name = "Lost Hikers",
+			secret = false,
+			giver = campGiver(h.dale, "Ranger Dale", "Three hikers signed out on the trails yesterday and never signed back in. Find them before dark, will you?", "Everybody home, and nobody's ankle broken for good. You'd make a fine ranger."),
+			steps = {
+				wildStep(h.lost[1], "Bea's tent is pitched out west of the station, and she's lost her map. Find her!"),
+				{ x = back.x, y = back.y, z = back.z, reach = back.reach, text = "Bea's twisted her ankle! She'll follow your lights. Bring her back to the station." },
+				wildStep(h.lost[2], "Bea's safe by the stove. Marco climbed a rock out east to look for the trail. Go and find him!"),
+				{ x = back.x, y = back.y, z = back.z, reach = back.reach, text = "Marco scrambles down off his rock, very glad to see you. Lead him back to the station." },
+				wildStep(h.lost[3], "Two home! Juniper went south, chasing photos of the sunset. Follow the smoke of her campfire."),
+			},
+			finish = "Juniper packs up her camera and walks back in with you. All three hikers home!",
+		})
+	end
+	-- 16. Birdwatch: Professor Wren's four rare birds, the golden eagle from the lookout tower's
+	-- catwalk, then three round the lake's shore. Each one snapped as you reach it.
+	do
+		local b = CampQuests.birds()
+		local c = b.camp
+		local cw = b.catwalk
+		local steps: { Step } = {
+			{ x = cw.x, y = cw.y, z = cw.z, reach = 6, band = { cw.y + 0.5, cw.y + 10 }, text = "Climb the lookout tower. From the catwalk at its back, snap the golden eagle on the dead pine by the cliff!" },
+		}
+		local words = {
+			"Snap! The eagle spreads its wings. Next, the great blue heron wading on the lake's west shore.",
+			"Got the heron mid-step! A kingfisher's been seen perched on an old post further down the shore.",
+			"A flash of blue, and the kingfisher's on film! Last one: the snowy owl, on a stump on the lake's south-west shore.",
+		}
+		for k, s in b.shore do
+			table.insert(steps, { x = s.x, y = s.y, z = s.z, reach = 12, text = words[k] })
+		end
+		table.insert(quests, {
+			id = "birds",
+			name = "Birdwatch",
+			secret = false,
+			giver = { name = "Professor Wren", x = b.wren.x, y = b.wren.y, z = b.wren.z, say = "Four of the rarest birds in the land are about this week! Photograph them all for my book, would you?", thanks = "An eagle, a heron, a kingfisher AND a snowy owl! My book's going to be famous.", ax = c.ax, az = c.az, ox = c.ox, oz = c.oz, camp = c.kind },
+			steps = steps,
+			finish = "Four of the rarest birds in the land, all on film! Professor Wren is over the moon.",
+		})
+	end
+	-- 17. Silas's Errands: his post from a Highvale hotel, lamp oil from a farm's gate and Gran
+	-- Otto's pie, back to him at the quarry. (He's drawn by client/Catacombs; he offers this once
+	-- you've opened his shack's chest, so walking up to him starts his secret first.)
+	do
+		local e = CampQuests.errands()
+		local s = Catacombs.SILAS
+		local otto: any = nil
+		for _, q in quests do
+			if q.id == "pie" then
+				otto = q.giver
+			end
+		end
+		local ou, ov = clearNear(otto.farm, otto.u + 9, otto.v + 2, 3.5)
+		local px, pz = farmAt(otto.farm, ou, ov)
+		local oil = farmToward("hay", -1, -0.3)
+		local lu, lv = clearNear(oil, 14, -44, 3.5)
+		local lx, lz = farmAt(oil, lu, lv)
+		table.insert(quests, {
+			id = "errands",
+			name = "Silas's Errands",
+			secret = false,
+			giver = { name = "Old Silas", x = s.x, y = s.y, z = s.z, say = "My knees won't take the drive to town any more. Fetch my post, some lamp oil and a pie, and I'll owe you.", thanks = "Letters, oil and Otto's apple pie. You're a good sort. Elias would have liked you.", drawn = true },
+			after = { id = "cata1", step = 2 },
+			steps = {
+				{ x = e.clerk.x, y = e.clerk.y, z = e.clerk.z, text = `First, Silas's post: the clerk out front of the {e.hotel.name} in Highvale keeps it for him.` },
+				{ x = lx, y = oil.y, z = lz, text = "A bundle of letters, tied with string. Next, lamp oil: a farmer leaves a can out by their gate for Silas." },
+				{ x = px, y = otto.farm.y, z = pz, text = "The can sloshes, full. Last of all, Gran Otto's apple pie: she's left one cooling by her porch." },
+			},
+			finish = "Silas fills his lamp, reads his letters and cuts the pie in two. Half is yours.",
+		})
+	end
+	-- 18. Night Sky Survey: Dr. Orla Venn's three comets through Stargazer Point's telescope, one a
+	-- night (each needs a night after the last: server/SideQuests).
+	do
+		local sv = CampQuests.survey()
+		local c = sv.camp
+		local t = sv.scope
+		local steps: { Step } = {}
+		local words = {
+			"There it is through the eyepiece: Comet Venn, its tail a pale blue streak. Come back tomorrow night for the next one.",
+			"Comet Halberd, a violet smudge with a long thin tail! One more, the brightest of all, due tomorrow night.",
+		}
+		for k = 1, 3 do
+			table.insert(steps, { x = t.x, y = t.y, z = t.z, reach = 10, needs = "NewNight:survey", text = if k == 1 then `At night, look through the telescope at Stargazer Point for {CampQuests.COMETS[1].name}.` else words[k - 1] })
+		end
+		table.insert(quests, {
+			id = "survey",
+			name = "Night Sky Survey",
+			secret = false,
+			giver = { name = "Dr. Orla Venn", x = sv.orla.x, y = sv.orla.y, z = sv.orla.z, say = "Three comets are passing over us, one each night. Look through my telescope after dark and log them for me!", thanks = "Three comets in three nights! I'll name the next one after you.", ax = c.ax, az = c.az, ox = c.ox, oz = c.oz, camp = c.kind },
+			steps = steps,
+			finish = "Comet Venn, Comet Halberd and the Great Comet, all three logged in Dr. Venn's book!",
 		})
 	end
 
@@ -1042,6 +1160,13 @@ SideQuests.LOOKS = {
 	paint = { skin = "#c68642", shirt = "#fafafa", pants = "#5c6bc0", top = "tee", hair = "curly", hairColour = "#6a1b9a", hat = "beret", hatColour = "#ff7043", apron = "#e0d6c2", hold = "brush", pose = "wave" },
 	cats = { skin = "#a1665e", shirt = "#c62828", pants = "#212121", top = "jacket", coat = "#b71c1c", hair = "short", hairColour = "#1b1b1b", hat = "hard", hatColour = "#c62828", beard = "#1b1b1b", hold = "clipboard", pose = "wave" },
 	firefighter = { skin = "#ffdbac", shirt = "#f9a825", pants = "#263238", top = "jacket", coat = "#f9a825", hair = "ponytail", hairColour = "#6d4c41", hat = "hard", hatColour = "#fdd835", pose = "hold" },
+	hikers = { skin = "#c68642", shirt = "#6d8b3a", pants = "#5d4e37", top = "jacket", coat = "#556b2f", hair = "short", hairColour = "#4e342e", hat = "sun", hatColour = "#8d7350", beard = "#4e342e", hold = "clipboard", pose = "wave" },
+	birds = { skin = "#ffdbac", shirt = "#a1887f", pants = "#6d4c41", top = "jacket", coat = "#8d6e63", hair = "curly", hairColour = "#bdbdbd", hat = "sun", hatColour = "#d7ccc8", glasses = true, hold = "binoculars", pose = "hold" },
+	survey = { skin = "#8d5524", shirt = "#3949ab", pants = "#263238", top = "jacket", coat = "#1a237e", hair = "ponytail", hairColour = "#1b1b1b", glasses = true, hold = "clipboard", pose = "wave" },
+	hiker1 = { skin = "#ffdbac", shirt = "#ff7043", pants = "#455a64", top = "hoodie", coat = "#f4511e", hair = "ponytail", hairColour = "#e0a96d", hat = "beanie", hatColour = "#26a69a", hold = "map", pose = "hold" },
+	hiker2 = { skin = "#c68642", shirt = "#1e88e5", pants = "#37474f", top = "jacket", coat = "#1565c0", hair = "short", hairColour = "#2b1d17", hat = "flat", hatColour = "#455a64", beard = "#2b1d17", pose = "wave" },
+	hiker3 = { skin = "#e0ac69", shirt = "#8e24aa", pants = "#5d4037", top = "hoodie", coat = "#7b1fa2", hair = "long", hairColour = "#212121", hold = "camera", pose = "hold" },
+	clerk = { skin = "#a1665e", shirt = "#fafafa", pants = "#212121", top = "jacket", coat = "#4a148c", hair = "short", hairColour = "#1b1b1b", hat = "flat", hatColour = "#4a148c", pose = "hold" },
 	mascot = { skin = "#e0ac69", shirt = "#1e3a8a", pants = "#1e3a8a", top = "hoodie", coat = "#1565c0", hair = "short", hairColour = "#3e2723", pose = "wave" },
 }
 SideQuests.byId = {} :: { [string]: Quest }
@@ -1064,6 +1189,27 @@ end
 function SideQuests.nearCrater(x: number, z: number): boolean
 	local c = Landscape.STAR_CRATER
 	return (x - c.x) ^ 2 + (z - c.z) ^ 2 < 300 * 300
+end
+
+-- The everyday quests' spots in the countryside, short of the farmland (Birdwatch's lake shore:
+-- server/SideQuests checks quests near them too, as it does by the crater).
+SideQuests.INLAND = {} :: { { number } }
+for _, q in SideQuests.LIST do
+	if not q.secret then
+		for _, st in q.steps do
+			if math.max(math.abs(st.x), math.abs(st.z)) < 4600 and not (q.giver and (q.giver :: any).city) then
+				table.insert(SideQuests.INLAND, { st.x, st.z })
+			end
+		end
+	end
+end
+function SideQuests.nearInland(x: number, z: number): boolean
+	for _, p in SideQuests.INLAND do
+		if (x - p[1]) ^ 2 + (z - p[2]) ^ 2 < 120 * 120 then
+			return true
+		end
+	end
+	return false
 end
 
 -- The quests with a step that needs a new night (the server stamps the night each step is reached).
@@ -1135,6 +1281,12 @@ local function at(s: Step, px: number, pz: number, py: number?, flags: { [string
 end
 SideQuests.at = at
 
+-- Whether a giver offers their quest yet (Quest.after: once another's come that far).
+function SideQuests.offered(q: Quest, progress: { [string]: number }): boolean
+	local after = q.after
+	return after == nil or (progress[after.id] or 0) >= after.step
+end
+
 -- One move: a player at (x, z) (their middle at height y) with progress (quest id -> step: 0 not begun, 1..n reaching step n,
 -- n + 1 heading back to the giver, DONE finished). Returns what changed: a list of
 -- { id, step (the new step), event ("start" | "step" | "back" | "finish") }. Doesn't change progress.
@@ -1149,7 +1301,7 @@ function SideQuests.move(progress: { [string]: number }, x: number, z: number, y
 		end
 		local n = #q.steps
 		if step == 0 then
-			if q.giver and near(q.giver.x, q.giver.z, x, z) then
+			if q.giver and SideQuests.offered(q, progress) and near(q.giver.x, q.giver.z, x, z) then
 				table.insert(out, { id = q.id, step = 1, event = "start" })
 			elseif not q.giver and at(q.steps[1], x, z, y, flags) then
 				-- A secret one starts at its first clue, already reached.

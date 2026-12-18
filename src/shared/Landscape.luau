@@ -60,6 +60,7 @@ local WIGGLE = 70
 
 -- The lake, on the east side, and the bridge across it along the loop (x = LOOP).
 local LAKE_X, LAKE_Z, LAKE_A, LAKE_B = LOOP + 120, -650, 360, 600
+Landscape.LAKE = { x = LAKE_X, z = LAKE_Z, a = LAKE_A, b = LAKE_B }
 -- The shipwreck cove's beach on its east shore (Landscape.coveCut).
 local COVE_X, COVE_Z = LOOP + 510, -650
 Landscape.DECK = 9 -- the bridge's road top over the roads' start level

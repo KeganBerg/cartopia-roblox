@@ -30,7 +30,8 @@ return function(test)
 				end
 				assert(found, `{q.id} step {k} has nothing at it`)
 			end
-			if q.giver and not q.secret then
+			-- (Old Silas is drawn by client/Catacombs: tests/catacombs.)
+			if q.giver and not q.secret and not q.giver.drawn then
 				local who = false
 				for _, g in groups do
 					if g.id == `giver:{q.id}` then

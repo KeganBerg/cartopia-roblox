@@ -1008,6 +1008,11 @@ local function pineAt(out: { Piece }, u: number, y: number, v: number, size: num
 	townTree(out, "pine", u, y, v, size * 1.2, hash(math.floor(u * 7 + v * 3), 9) * math.pi * 2, if lodCrown == "both" then "both" else "near")
 end
 
+-- A pine as the camps' own (one of the towns' pine trees), for shared/QuestProps.
+function FarmProps.pine(out: { Piece }, u: number, y: number, v: number, size: number, winter: boolean)
+	pineAt(out, u, y, v, size, winter, "both")
+end
+
 -- A sign arch over the drive where it meets the yard (v = -60), the farm's name on it.
 local function gate(out: { Piece }, name: string, winter: boolean)
 	local v = -62

@@ -568,7 +568,7 @@ function SideQuests.start(pay: Pay)
 			local pos = root.Position
 			-- Only out past the mountains, where every quest is (and at the ice cave in the pass,
 			-- the Catacombs' shack in the south-east woods, the theme park and the Star Circle's crater).
-			if math.max(math.abs(pos.X), math.abs(pos.Z)) < 4600 and not IceCave.near(pos.X, pos.Z) and not Catacombs.nearShack(pos.X, pos.Z) and not ThemePark.near(pos.X, pos.Z) and not Quests.nearCrater(pos.X, pos.Z) then
+			if math.max(math.abs(pos.X), math.abs(pos.Z)) < 4600 and not IceCave.near(pos.X, pos.Z) and not Catacombs.nearShack(pos.X, pos.Z) and not ThemePark.near(pos.X, pos.Z) and not Quests.nearCrater(pos.X, pos.Z) and not Quests.nearInland(pos.X, pos.Z) then
 				continue
 			end
 			local id = player.UserId
