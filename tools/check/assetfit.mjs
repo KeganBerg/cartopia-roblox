@@ -20,7 +20,7 @@ import fs from 'node:fs'
 import { join } from 'node:path'
 
 const ROOT = join(import.meta.dirname, '../..')
-const AREAS = ['icecave', 'funland', 'cove', 'skyframe', 'rooftop', 'sewer', 'catacombs']
+const AREAS = ['icecave', 'deepfreeze', 'funland', 'cove', 'skyframe', 'rooftop', 'sewer', 'catacombs']
 const DIR = process.env.AREA_JSON || join(ROOT, 'build/areas')
 const BASE = join(import.meta.dirname, 'assetfit-baseline.json')
 const TOUCH = 0.3 // studs: pieces closer than this count as touching

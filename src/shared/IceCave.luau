@@ -50,7 +50,8 @@ IceCave.ENTRANCE = { x = EX, y = EY, z = EZ }
 local OX, OY, OZ = -950, -20, -4260
 IceCave.ORIGIN = { x = OX, y = OY, z = OZ }
 -- The pocket's box (world): inside it you're in the cave.
-IceCave.BOX = { x0 = OX - 200, x1 = OX + 200, y0 = OY - 40, y1 = OY + 70, z0 = OZ - 240, z1 = OZ + 200 }
+-- (Out to the Deep Freeze's shaft east of the vault, and up to its roof.)
+IceCave.BOX = { x0 = OX - 200, x1 = OX + 285, y0 = OY - 40, y1 = OY + 118, z0 = OZ - 250, z1 = OZ + 200 }
 IceCave.REACH = 9 -- studs from a crystal or pedestal that count as at it (in 3D)
 IceCave.NEAR = 650 -- studs from the falls inside which the cave is built (client/IceCave)
 
@@ -415,6 +416,191 @@ local function hash(a: number, b: number, c: number?): number
 end
 
 -- ---------------------------------------------------------------------------------------------
+-- The final chapter (Kegan's approved plan, 2026-12-18): the six lost explorers' keepsakes, the
+-- vault's carving that opens once all six are found, and the Deep Freeze behind it: a shaft of ice
+-- climbing into the dark, a longer and harder run than the Abyss, with the Glacier frozen at the
+-- top. The keepsakes, the tunnel and the shaft are a second list of pieces (IceCave.chapter()),
+-- built only for a player who has reached that part of the quest (client/IceCave).
+
+IceCave.KEEP_KEY = "ice.keeps" -- the quest state the server marks once all six are found
+IceCave.KEEP_NEAR = 8 -- studs from a keepsake that count as at it
+export type Keep = { id: string, who: string, what: string, icon: string, text: string, hint: string, x: number, y: number, z: number }
+do
+	local function world(lx: number, ly: number, lz: number): (number, number, number)
+		return W(lx, ly, lz)
+	end
+	local h, f, e, l = ROOMS.hall, ROOMS.falls, ROOMS.echo, ROOMS.lake
+	local keeps: { Keep } = {}
+	local ICONS = { pip = "🥽", holt = "🧭", marta = "🗺️", ames = "🧪", sully = "📻", juno = "⛏️" }
+	local function add(id: string, who: string, what: string, hint: string, text: string, x: number, y: number, z: number)
+		table.insert(keeps, { id = id, who = who, what = what, icon = ICONS[id], hint = hint, text = text, x = x, y = y, z = z })
+	end
+	-- Pip's goggles, at the Abyss's finish (already lying there by Pip's page).
+	do
+		local fin = IceCave.HOPS[#IceCave.HOPS]
+		add("pip", "Pip", "Pip's goggles", "Across the Abyss", "Pip made it across the Abyss, left these, and kept going. Deeper.", fin.x - 4.5, fin.y, fin.z + 4)
+	end
+	-- Captain Holt's compass, on the Frozen Lake's ice by the fishing hole.
+	do
+		local a = math.pi * 0.25
+		local hx, _, hz = world(l.x + math.cos(a) * (LAKE_R - 9), 0, l.z + math.sin(a) * (LAKE_R - 9))
+		local ox, _, oz = apply(rotY(a + math.pi / 2), -2.6, 0, 1.8)
+		add("holt", "Captain Holt", "Holt's compass", "Out on the Frozen Lake", "Its needle won't point north. It points at the carving in the vault.", hx + ox, OY + 1.3, hz + oz)
+	end
+	-- Marta's map case, behind the Hall's icicle curtain, beside the Cyan crystal's spot.
+	do
+		local a = ALCOVE_A + 0.15
+		local x, y, z = world(h.x + (h.rx - 6.5) * math.cos(a), 0, h.z + (h.rz - 6.5) * math.sin(a))
+		add("marta", "Marta", "Marta's map case", "Behind the Hall's icicles", "Her last map shows a shaft behind the vault, climbing up and up. She wrote THE DEEP FREEZE.", x, y, z)
+	end
+	-- Doc Ames's specimen jar, at the foot of Old Woolly (the mammoth in the Frozen Falls).
+	do
+		local mx, mz = f.x + 22, f.z + 20
+		local yaw = math.atan2(f.x - mx, f.z - mz) + 0.5
+		local ox, _, oz = apply(rotY(yaw), -3.5, 0, 23.5)
+		local x, y, z = world(mx, 0, mz)
+		add("ames", "Doc Ames", "Doc Ames's jar", "By Old Woolly in the Frozen Falls", "A beetle of living ice, still glowing. The label says: found near the top of the Deep Freeze.", x + ox, y, z + oz)
+	end
+	-- Sully's radio, on the ledge behind the frozen falls.
+	do
+		local x, y, z = world(f.x + 15, LEDGE_Y, f.z - f.rz + 8 + 3)
+		add("sully", "Sully", "Sully's radio", "Up the stairs behind the frozen falls", "It still crackles: \"...the car's at the top... frozen solid... can't get it down...\"", x, y, z)
+	end
+	-- Juno's ice axe, driven into the rock beside the Echo Tunnels' stairs.
+	do
+		local x, y, z = world(e.x + 0.6, 7, e.z - 4 + 4.5 + 0.5)
+		add("juno", "Juno", "Juno's ice axe", "Beside the Echo Tunnels' stairs", "A note tied to the handle: \"For the climb. You'll need nerve more than this.\" Juno", x, y, z)
+	end
+	IceCave.KEEPS = keeps
+end
+function IceCave.keepIndex(id: string): number?
+	for i, k in IceCave.KEEPS do
+		if k.id == id then
+			return i
+		end
+	end
+	return nil
+end
+
+-- The Deep Freeze, in the cave's frame: the shaft's middle, its radius (to its wall), its height
+-- (to the roof) and its pit's bottom (black, under the cave's floor).
+local FREEZE = { x = 232, z = -200, r = 34, h = 108, bottom = -34 }
+IceCave.FREEZE = FREEZE
+local FREEZE_RUN = 24 -- the hops' radius round the middle
+local R_DOOR = 10.5 -- the summit's way down: out from its middle, in the wall
+do
+	local v = ROOMS.vault
+	-- Where the carving's step counts: on the vault's floor in front of it.
+	local cx, cy, cz = W(v.x + 20, 0, v.z)
+	IceCave.CARVING = { x = cx, y = cy, z = cz }
+	-- Back down from the top: in front of the open carving, looking into the vault.
+	IceCave.FREEZE_BACK = { x = cx, y = cy + 3, z = cz, yaw = math.pi / 2 }
+	-- The run: kind, size across (w: out from the middle), along (d: round the shaft), the rise from
+	-- the last top, and the gap from its edge. It starts on a ledge at the tunnel's mouth (toward
+	-- the vault) and climbs round and round, two checkpoints on the way, harder each third: smaller
+	-- tops, more slabs that crack and fall, longer gaps (every one still clears at a walk).
+	local spec: { { any } } = {
+		{ "slab", 6, 6, 2.6, 3 },
+		{ "slab", 6, 6, 2.8, 3 },
+		{ "shelf", 7, 7, 3, 3 },
+		{ "crumble", 6, 6, 2.6, 3 },
+		{ "slab", 5.5, 5.5, 3, 3.2 },
+		{ "beam", 2, 12, 1, 3 },
+		{ "slab", 6, 6, 3, 3 },
+		{ "shelf", 7, 7, 3, 3 },
+		{ "crumble", 6, 6, 2.8, 3 },
+		{ "slab", 5.5, 5.5, 3, 3.4 },
+		{ "check", 10, 10, 2.6, 3 },
+		{ "slab", 5, 5, 3, 3.3 },
+		{ "crumble", 5.5, 5.5, 2.8, 3.3 },
+		{ "slab", 5, 5, 3.1, 3.4 },
+		{ "beam", 2, 12, 0.8, 3.2 },
+		{ "crumble", 5, 5, 2.8, 3.4 },
+		{ "shelf", 6, 6, 3.1, 3.3 },
+		{ "slab", 4.6, 4.6, 3, 3.5 },
+		{ "crumble", 5, 5, 2.8, 3.4 },
+		{ "slab", 4.6, 4.6, 3.1, 3.5 },
+		{ "shelf", 6, 6, 3, 3.3 },
+		{ "check", 10, 10, 2.6, 3.2 },
+		{ "crumble", 5, 5, 3, 3.5 },
+		{ "slab", 4.4, 4.4, 3.1, 3.6 },
+		{ "crumble", 4.6, 4.6, 3, 3.6 },
+		{ "beam", 2, 12, 1, 3.4 },
+		{ "slab", 4.4, 4.4, 3.2, 3.6 },
+		{ "crumble", 4.6, 4.6, 3, 3.6 },
+		{ "slab", 4.2, 4.2, 3.2, 3.7 },
+		{ "crumble", 4.4, 4.4, 3, 3.6 },
+		{ "shelf", 6, 6, 3.1, 3.5 },
+		{ "summit", 18, 24, 2.6, 3.4 },
+	}
+	-- How far a top reaches along the run from its middle.
+	local function along(kind: string, w: number, d: number): number
+		if kind == "beam" then
+			return d / 2
+		end
+		return math.min(w, d) / 2
+	end
+	local list: { Hop } = {}
+	local function place(kind: string, a: number, rad: number, top: number, w: number, d: number)
+		local x, y, z = W(FREEZE.x + math.cos(a) * rad, top, FREEZE.z + math.sin(a) * rad)
+		-- (Yaw -a: its X points out from the middle, its Z round the shaft.)
+		table.insert(list, { kind = kind, x = x, y = y, z = z, w = w, d = d, yaw = -a })
+	end
+	local a = math.pi -- (toward the vault: the tunnel comes in there)
+	place("start", a, FREEZE.r - 8, 0, 12, 12)
+	local top, prev = 0, along("start", 12, 12)
+	for _, s in spec do
+		local kind, w, d = s[1], s[2], s[3]
+		local reach = along(kind, w, d)
+		local rad = if kind == "summit" then FREEZE_RUN - 2 else FREEZE_RUN
+		local chord = prev + s[5] + reach
+		a += 2 * math.asin(chord / (2 * FREEZE_RUN))
+		top += s[4]
+		place(kind, a, rad, top, w, d)
+		prev = reach
+	end
+	IceCave.FREEZE_HOPS = list
+	-- Where you come back after a fall: the start ledge or the last checkpoint, looking along the run.
+	local function facing(i: number): { x: number, y: number, z: number, yaw: number }
+		local h, nx = list[i], list[i + 1]
+		local dx, dz = nx.x - h.x, nx.z - h.z
+		return { x = h.x, y = h.y + 3, z = h.z, yaw = math.atan2(-dx, -dz) }
+	end
+	IceCave.FREEZE_START = facing(1)
+	local checks = {}
+	for i, h in list do
+		if h.kind == "check" then
+			table.insert(checks, facing(i))
+		end
+	end
+	IceCave.FREEZE_CHECKS = checks
+	local s = list[#list]
+	-- On the summit (out: from the middle toward the wall; round: along the run): the Glacier in its
+	-- block of ice, the chest where you step up, and the ice tunnel back down in the wall (E).
+	local function on(out: number, round: number, up: number): { x: number, y: number, z: number }
+		local ox, _, oz = apply(rotY(s.yaw), out, 0, round)
+		return { x = s.x + ox, y = s.y + up, z = s.z + oz }
+	end
+	-- (Where the quest counts the top: by the chest, on the summit itself, not the last shelf.)
+	IceCave.FREEZE_SUMMIT = on(-6, -2, 0)
+	local car = on(1.5, 3.4, 0)
+	-- (yaw: the car's length round the shaft; client/IceCave turns its model the quarter turn.)
+	IceCave.FREEZE_CAR = { x = car.x, y = car.y, z = car.z, yaw = s.yaw, model = "glacier" }
+	IceCave.FREEZE_CHEST = on(-6.5, 8.5, 0)
+	IceCave.FREEZE_DOOR = on(R_DOOR, -8, 4)
+end
+
+-- Whether (x, y, z) is in the Deep Freeze's shaft, and whether a fall there has gone too far below
+-- base (the start ledge's or the last checkpoint's top): back you go (client/IceCave).
+function IceCave.inFreeze(x: number, y: number, z: number): boolean
+	local dx, dz = x - OX - FREEZE.x, z - OZ - FREEZE.z
+	return dx * dx + dz * dz < (FREEZE.r + 2) ^ 2 and y > OY + FREEZE.bottom - 300 and y < OY + FREEZE.h + 10
+end
+function IceCave.freezeFell(x: number, y: number, z: number, base: number): boolean
+	return IceCave.inFreeze(x, y, z) and y < base - 12
+end
+
+-- ---------------------------------------------------------------------------------------------
 -- Building blocks.
 
 local ROCK = { "#4f6f8f", "#5b7d9c", "#45637f", "#6a8aa8" }
@@ -545,6 +731,10 @@ local function openings(name: string): { number }
 		-- The way out, back to the falls (+z).
 		table.insert(list, math.pi / 2)
 	end
+	if name == "vault" then
+		-- The way on to the Deep Freeze (+x), sealed by the carving until the six keepsakes are found.
+		table.insert(list, math.atan2(FREEZE.z - r.z, FREEZE.x - r.x))
+	end
 	return list
 end
 
@@ -673,12 +863,12 @@ local function room(list: { Piece }, name: string, seed: number, floorColour: st
 	end
 end
 
--- A tunnel between two rooms: a floor, leaning walls and a roof of slabs, icicles.
-local function tunnel(list: { Piece }, a: string, b: string, seed: number)
-	local ra, rb = ROOMS[a], ROOMS[b]
+-- A tunnel between two rooms: a floor, leaning walls and a roof of slabs, icicles. (Each end
+-- reaches inset studs in from its room's edge: 10, into the room, unless told.)
+local function tunnelBetween(list: { Piece }, ra: any, rb: any, seed: number, insetA: number?, insetB: number?)
 	local ang = math.atan2(rb.z - ra.z, rb.x - ra.x)
-	local ax, az = edge(ra, ang, 10)
-	local bx, bz = edge(rb, ang + math.pi, 10)
+	local ax, az = edge(ra, ang, insetA or 10)
+	local bx, bz = edge(rb, ang + math.pi, insetB or 10)
 	local dx, dz = bx - ax, bz - az
 	local len = math.sqrt(dx * dx + dz * dz)
 	local ux, uz = dx / len, dz / len
@@ -723,6 +913,9 @@ local function tunnel(list: { Piece }, a: string, b: string, seed: number)
 	-- (Inlaid in the tunnel's floor: under the rooms' floors at its ends, so it shows only in the tunnel.)
 	local gx, gy, gz = W(mx, TUNNEL_FLOOR + 0.12, mz)
 	put(list, nil, "Glow", "Block", gx, gy, gz, rotY(yaw), 0.8, 0.08, len - 6, "#7fdcff", "Neon", { t = 0.7 })
+end
+local function tunnel(list: { Piece }, a: string, b: string, seed: number)
+	tunnelBetween(list, ROOMS[a], ROOMS[b], seed)
 end
 
 -- A frozen waterfall: columns of ice falling from (x, top, z) along the way yaw faces, width wide.
@@ -1417,8 +1610,9 @@ local function buildCave(): { Piece }
 		do
 			local ax, ay, az = W(e.x + 0.6, 7, e.z - 4 + 4.5 + 0.5)
 			local fr = frame(ax, ay, az, ID)
-			put(list, fr, "Handle", "Block", 0, -1.4, 0.6, rotX(-0.5), 0.3, 3.6, 0.3, "#6b4426", "Wood")
-			put(list, fr, "Pick", "Block", 0, 0.2, -0.3, rotX(-0.5), 0.3, 0.5, 2.4, "#aab4be", "Metal")
+			-- (Juno's: one of the six keepsakes, gone once taken.)
+			put(list, fr, "Handle", "Block", 0, -1.4, 0.6, rotX(-0.5), 0.3, 3.6, 0.3, "#6b4426", "Wood", { tag = "keep:juno" })
+			put(list, fr, "Pick", "Block", 0, 0.2, -0.3, rotX(-0.5), 0.3, 0.5, 2.4, "#aab4be", "Metal", { tag = "keep:juno" })
 		end
 
 		-- The lake: bubbles frozen in the ice, and someone's ice-fishing spot.
@@ -1480,6 +1674,9 @@ local function buildCave(): { Piece }
 	-- little stands room by room, tell what happened, and the vault's old carving hints at who
 	-- was here before them. (Nothing here is solid: none of it gets in the way.)
 	local kept: { { number } } = {} -- (world x, z: no boulders dropped here)
+	for _, k in IceCave.KEEPS do
+		table.insert(kept, { k.x, k.z })
+	end
 	do
 		local function stand(wx: number, wy: number, wz: number, tx: number, tz: number, text: string, nm: string?)
 			-- A page clipped to a board on a post, leaning back, its face turned to (tx, tz).
@@ -1542,6 +1739,7 @@ local function buildCave(): { Piece }
 			-- Pip made it: goggles, a scarf and a page at the finish.
 			stand(finish.x - 2, finish.y, finish.z + 5, finish.x - 14, finish.z, "Made it! Can't jump back. Leaving the violet one for the next brave driver. Pip")
 			local g = frame(finish.x - 4.5, finish.y, finish.z + 4, rotY(0.6))
+			local from = #list + 1
 			for _, u in { -0.45, 0.45 } do
 				put(list, g, "Goggle", "Cylinder", u, 0.25, 0, rotZ(math.pi / 2), 0.3, 0.75, 0.75, "#3a3f46", "Metal")
 				put(list, g, "Lens", "Cylinder", u, 0.42, 0, rotZ(math.pi / 2), 0.08, 0.6, 0.6, "#ffb347", "Glass", { t = 0.2 })
@@ -1549,6 +1747,10 @@ local function buildCave(): { Piece }
 			put(list, g, "Strap", "Block", 0, 0.1, 0.5, ID, 1.6, 0.12, 0.25, "#5a3820", "Fabric")
 			for k = 0, 3 do
 				put(list, g, "Scarf", "Block", 1.6 + k * 0.9, 0.12, -0.6 + (hash(k, 151) - 0.5) * 0.6, rotY((hash(k, 152) - 0.5) * 0.8), 1, 0.2, 0.7, if k % 2 == 0 then "#c0392b" else "#f2f2f2", "Fabric")
+			end
+			-- (Pip's keepsake: the final chapter's first find. Gone once taken.)
+			for i = from, #list do
+				list[i].tag = "keep:pip"
 			end
 		end
 		-- The vault: the captain's last page, and the old carving on the back wall.
@@ -1558,7 +1760,14 @@ local function buildCave(): { Piece }
 			stand(x, y, z, tx, tz, "Last page. The car was here long before us. So were THEY. Capt. B. Holt", "LastPage")
 			-- The carving: a slab of dark stone, four stars over a car, tall figures round it, all
 			-- cut in glowing lines.
-			local mx, my, mz = W(vl.x + vl.rx - 7, 9, vl.z)
+			-- (Cut into the seal over the way on to the Deep Freeze: it goes when the seal opens.)
+			local from = #list + 1
+			local sx = vl.x + vl.rx + 2
+			local wx, _, wz = W(sx, 0, vl.z)
+			put(list, nil, "Seal", "Block", wx, OY + 13, wz, ID, 6, 30, 40, "#2b3f55", "Slate", { solid = true })
+			put(list, nil, "SealRime", "Block", wx - 3.1, OY + 26.5, wz, rotZ(0.04), 0.5, 3, 38, "#9fd3ef", "Glacier", { t = 0.2 })
+			put(list, nil, "SealRime", "Block", wx - 3.1, OY + 0.6, wz, ID, 0.5, 1.6, 38, "#e4f0f8", "Snow")
+			local mx, my, mz = W(sx - 3.6, 10, vl.z)
 			local mf = frame(mx, my, mz, rotY(math.pi / 2)) -- its face (-Z) toward the door
 			put(list, mf, "Carving", "Block", 0, 0, 0, ID, 15, 11, 1, "#1e2d3e", "Slate")
 			put(list, mf, "CarvingRim", "Block", 0, 5.6, 0, ID, 15.6, 0.6, 1.3, "#2b3f55", "Slate")
@@ -1600,6 +1809,13 @@ local function buildCave(): { Piece }
 				seg(u, -3.6, u + 0.4, -4.4, 0.14)
 			end
 			put(list, mf, "CarvingGlow", "Ball", 0, 0, -3, ID, 0.4, 0.4, 0.4, line, "Neon", { t = 1, light = { colour = "#7fe3ff", range = 14, brightness = 1.2 } })
+			-- Six notches under it, one for each keepsake.
+			for k = 1, 6 do
+				put(list, mf, "Notch", "Block", -6.25 + k * 1.8 - 0.05, -4.6, -0.56, ID, 1.1, 0.7, 0.08, "#0b1622", "Slate")
+			end
+			for i = from, #list do
+				list[i].tag = "seal"
+			end
 		end
 	end
 
@@ -1674,6 +1890,288 @@ function IceCave.pieces(): { Piece }
 		cave = list
 	end
 	return cave :: { Piece }
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The final chapter's pieces: the four keepsakes not already lying in the cave (Pip's goggles and
+-- Juno's axe are in IceCave.pieces), a glint over each of the six, and the Deep Freeze: the tunnel
+-- from the vault, the shaft, its run of hops and the summit with the Glacier. Tags: "keep:<id>"
+-- (shown until that keepsake is taken), "fcrumble:<i>" (a cracked slab of FREEZE_HOPS).
+
+local function buildChapter(): { Piece }
+	local list: { Piece } = {}
+	local K: { [string]: Keep } = {}
+	for _, k in IceCave.KEEPS do
+		K[k.id] = k
+	end
+
+	-- Each keepsake catches the eye: a soft glint over it (fine-free: phones need to find them too).
+	for _, k in IceCave.KEEPS do
+		put(list, nil, "KeepGlint", "Ball", k.x, k.y + 1.6, k.z, ID, 0.6, 0.6, 0.6, "#fff2c4", "Neon", { t = 0.35, tag = `keep:{k.id}`, light = { colour = "#ffd98a", range = 10, brightness = 1.1 } })
+	end
+	-- Captain Holt's brass compass, lid open, lying on the ice.
+	do
+		local k = K.holt
+		local f = frame(k.x, k.y, k.z, rotY(0.7))
+		local o = { tag = "keep:holt" }
+		put(list, f, "Compass", "Cylinder", 0, 0.12, 0, rotZ(math.pi / 2), 0.24, 1.3, 1.3, "#c9a227", "Metal", o)
+		put(list, f, "Face", "Cylinder", 0, 0.25, 0, rotZ(math.pi / 2), 0.04, 1.05, 1.05, "#f4ecd8", "SmoothPlastic", o)
+		put(list, f, "Needle", "Block", 0.18, 0.29, 0, rotY(0.3), 0.5, 0.04, 0.1, "#c0392b", "SmoothPlastic", o)
+		put(list, f, "Needle", "Block", -0.18, 0.29, 0, rotY(0.3), 0.5, 0.04, 0.1, "#2b2b2b", "SmoothPlastic", o)
+		put(list, f, "Glass", "Cylinder", 0, 0.3, 0, rotZ(math.pi / 2), 0.05, 1.1, 1.1, "#dff4ff", "Glass", { tag = "keep:holt", t = 0.6 })
+		put(list, f, "Lid", "Cylinder", 0, 0.75, -0.72, mul(rotX(-1.25), rotZ(math.pi / 2)), 0.16, 1.3, 1.3, "#b8901e", "Metal", o)
+		put(list, f, "Ring", "Cylinder", 0, 0.14, 0.78, rotY(math.pi / 2), 0.08, 0.4, 0.4, "#c9a227", "Metal", o)
+	end
+	-- Marta's leather map case, a rolled map poking out, propped against the alcove wall.
+	do
+		local k = K.marta
+		local f = frame(k.x, k.y, k.z, rotY(-ALCOVE_A))
+		local o = { tag = "keep:marta" }
+		-- (Lying along its local X, turned a little: a Cylinder's axis is its X.)
+		put(list, f, "Case", "Cylinder", 0, 0.55, 0, rotY(0.3), 3, 1.1, 1.1, "#7a4a24", "Leather", o)
+		for _, u in { -1.45, 1.45 } do
+			put(list, f, "Cap", "Cylinder", u * math.cos(0.3), 0.55, -u * math.sin(0.3), rotY(0.3), 0.25, 1.2, 1.2, "#c9a227", "Metal", o)
+		end
+		put(list, f, "Strap", "Block", 0, 0.55, 0, rotY(0.3), 0.25, 1.16, 1.16, "#4a2c14", "Leather", o)
+		put(list, f, "Map", "Cylinder", 2.1 * math.cos(0.3), 0.6, -2.1 * math.sin(0.3), rotY(0.3), 1.6, 0.8, 0.8, "#e9d9b0", "Fabric", o)
+		put(list, f, "MapEdge", "Block", 2.6 * math.cos(0.3), 0.25, -2.6 * math.sin(0.3) + 0.3, rotY(0.5), 0.9, 0.04, 1.2, "#e9d9b0", "Fabric", o)
+	end
+	-- Doc Ames's specimen jar: glass, a brass lid, a label, a little beetle of living ice glowing in it.
+	do
+		local k = K.ames
+		local f = frame(k.x, k.y, k.z, rotY(0.4))
+		local o = { tag = "keep:ames" }
+		put(list, f, "Jar", "Cylinder", 0, 0.8, 0, rotZ(math.pi / 2), 1.6, 1.2, 1.2, "#dff4ff", "Glass", { tag = "keep:ames", t = 0.55 })
+		put(list, f, "Lid", "Cylinder", 0, 1.68, 0, rotZ(math.pi / 2), 0.2, 1.3, 1.3, "#b8901e", "Metal", o)
+		put(list, f, "Label", "Block", 0, 0.8, -0.6, ID, 0.8, 0.6, 0.04, "#f4ecd8", "SmoothPlastic", o)
+		put(list, f, "Beetle", "Ball", 0, 0.45, 0, ID, 0.45, 0.25, 0.6, "#5ee7ff", "Neon", { tag = "keep:ames", light = { colour = "#5ee7ff", range = 8, brightness = 1.2 } })
+		put(list, f, "Beetle", "Ball", 0, 0.5, 0.32, ID, 0.28, 0.2, 0.28, "#2ad4ff", "Neon", o)
+		put(list, f, "Snow", "Ball", 0, 0.02, 0, ID, 1.8, 0.2, 1.8, "#f4f9ff", "Snow", o)
+	end
+	-- Sully's field radio: a box, dials, a whip aerial, headphones over it.
+	do
+		local k = K.sully
+		local f = frame(k.x, k.y, k.z, rotY(math.pi + 0.25))
+		local o = { tag = "keep:sully" }
+		put(list, f, "Radio", "Block", 0, 0.75, 0, ID, 2.2, 1.5, 1.2, "#4b5a3a", "Metal", o)
+		put(list, f, "Panel", "Block", 0, 0.8, -0.61, ID, 1.9, 1.1, 0.04, "#2b2b2b", "SmoothPlastic", o)
+		put(list, f, "Dial", "Block", -0.45, 0.95, -0.64, ID, 0.75, 0.4, 0.04, "#ffe28a", "Neon", { tag = "keep:sully", t = 0.25 })
+		for _, u in { 0.35, 0.7 } do
+			put(list, f, "Knob", "Cylinder", u, 0.65, -0.68, rotY(math.pi / 2), 0.16, 0.3, 0.3, "#d0d0d0", "Metal", o)
+		end
+		put(list, f, "Aerial", "Cylinder", 0.85, 2.6, 0.3, mul(rotZ(math.pi / 2), rotX(0.15)), 3.6, 0.08, 0.08, "#9aa4ae", "Metal", o)
+		put(list, f, "Handle", "Block", 0, 1.62, 0, ID, 1.2, 0.12, 0.2, "#2b2b2b", "Leather", o)
+		put(list, f, "Phones", "Cylinder", -0.6, 1.55, 0.2, rotY(math.pi / 2), 0.3, 0.5, 0.5, "#2b2b2b", "Leather", o)
+		put(list, f, "Phones", "Cylinder", -1.4, 0.2, 0.6, rotY(math.pi / 2 + 0.4), 0.3, 0.5, 0.5, "#2b2b2b", "Leather", o)
+	end
+
+	-- The tunnel from the vault to the shaft (its ends at the walls: no further in).
+	local shaft = { x = FREEZE.x, z = FREEZE.z, rx = FREEZE.r, rz = FREEZE.r }
+	tunnelBetween(list, ROOMS.vault, shaft, 131, 2, 2)
+
+	-- The shaft: rings of rock and ice slabs, black below the cave's floor, a dome of slabs on top.
+	local n = 22
+	local R = FREEZE.r
+	local hole = math.atan2(TUNNEL_W / 2 + 7, R) -- (round the tunnel's mouth: no wall)
+	local layer = 14
+	local layers = math.ceil((FREEZE.h + 4) / layer)
+	for k = 0, n - 1 do
+		local a = k / n * 2 * math.pi
+		local c, s = math.cos(a), math.sin(a)
+		local yaw = math.atan2(c, s) -- (its back, +Z, out from the middle)
+		local width = 2 * math.pi * R / n * 1.35
+		local mouth = angleOff(a, math.pi) < hole
+		-- (The pit: black all the way down; rock at its lip.)
+		local px, py, pz = W(FREEZE.x + c * (R + 3.4), (FREEZE.bottom - 4) / 2 - 2, FREEZE.z + s * (R + 3.4))
+		put(list, nil, "PitWall", "Block", px, py, pz, rotY(yaw), width, -FREEZE.bottom - 2, 7, "#04070b", "SmoothPlastic", { solid = true })
+		for j = 0, layers - 1 do
+			local y0 = -4 + j * layer
+			if mouth and y0 < TUNNEL_H + 6 then
+				continue
+			end
+			local seed = k * 31 + j
+			local ice = hash(seed, 2) < 0.3
+			local colour = if ice then ICE_WALL[1 + (k + j) % #ICE_WALL] else ROCK[1 + math.floor(hash(seed, 3) * #ROCK)]
+			local wx, wy, wz = W(FREEZE.x + c * (R + 3), y0 + layer / 2, FREEZE.z + s * (R + 3))
+			put(list, nil, "Wall", "Block", wx, wy, wz, ypr(yaw, (hash(seed, 4) - 0.5) * 0.1, (hash(seed, 5) - 0.5) * 0.1), width, layer + 2, 7 + 2 * hash(seed, 6), colour, if ice then "Glacier" else "Slate", { solid = true })
+		end
+		-- The dome: a ring leaning in over the top.
+		local dx, dy, dz = W(FREEZE.x + c * (R - 5), FREEZE.h, FREEZE.z + s * (R - 5))
+		put(list, nil, "Roof", "Block", dx, dy, dz, ypr(yaw, -0.85, 0), width, 18, 7, if k % 3 == 0 then ICE_WALL[1] else ROCK[1 + k % #ROCK], if k % 3 == 0 then "Glacier" else "Slate", { solid = true })
+		-- Ice running down the wall now and then, catching the light.
+		if hash(k, 41) < 0.45 then
+			FINE = true
+			local ix, iy, iz = W(FREEZE.x + c * (R - 0.6), 12 + 70 * hash(k, 42), FREEZE.z + s * (R - 0.6))
+			put(list, nil, "Rime", "Block", ix, iy, iz, ypr(yaw, 0, (hash(k, 43) - 0.5) * 0.2), width * 0.5, 16 + 20 * hash(k, 44), 0.6, "#9fd3ef", "Glacier", { t = 0.25 })
+			FINE = false
+		end
+	end
+	for i = -1, 1 do
+		for j = -1, 1 do
+			local x, y, z = W(FREEZE.x + i * 15, FREEZE.h + 2 - (i * i + j * j) * 2, FREEZE.z + j * 15)
+			put(list, nil, "Roof", "Block", x, y, z, ypr(hash(i + 5, j + 5) * math.pi, (hash(j + 5, i + 5) - 0.5) * 0.3, 0), 28, 8, 28, if (i + j) % 2 == 0 then "#3e5a76" else "#6f9ec0", if (i + j) % 2 == 0 then "Slate" else "Glacier", { solid = true })
+		end
+	end
+	do
+		local bx, by, bz = W(FREEZE.x, FREEZE.bottom - 1, FREEZE.z)
+		put(list, nil, "Void", "Block", bx, by, bz, ID, R * 2 + 8, 2, R * 2 + 8, "#000000", "SmoothPlastic", { solid = true })
+	end
+	-- Glowing crystals growing from the wall all the way up (the ice beetles' light), cyan low,
+	-- violet high, so the climb reads in the dark.
+	for k = 1, 8 do
+		local a = k * 2.399 + 0.6
+		if angleOff(a % (2 * math.pi), math.pi) < hole + 0.2 then
+			a += 0.9
+		end
+		local c, s = math.cos(a), math.sin(a)
+		local wx, wy, wz = W(FREEZE.x + c * (R - 0.5), 4 + k * 11, FREEZE.z + s * (R - 0.5))
+		wallCluster(list, wx, wy, wz, math.atan2(-c, -s), 0.8 + 0.3 * hash(k, 51), if k < 5 then "#3ad8ff" else "#9a5cff", k + 900, k % 2 == 0)
+	end
+	-- Long icicles hanging from the dome.
+	FINE = true
+	for k = 1, 10 do
+		local u, w = (hash(k, 60) - 0.5) * 1.3, (hash(k, 61) - 0.5) * 1.3
+		local ix, iy, iz = W(FREEZE.x + u * R, FREEZE.h - 5, FREEZE.z + w * R)
+		-- (Short enough that their tips stay well over the summit's heads.)
+		spike(list, ix, iy, iz, 4 + 5 * hash(k, 62), 1.2 + 1.2 * hash(k, 63), hash(k, 64) * 3, "#bfe8ff", "Glass")
+	end
+	FINE = false
+
+	-- The run's tops: like the Abyss's (soft glowing rims, icicles under, cracked slabs that drop),
+	-- but hung in the shaft rather than standing on columns from the pit: a shelf is braced to the
+	-- wall, the rest float.
+	local function rim(f: Frame, top: number, w: number, d: number, tag: string?)
+		put(list, f, "Rim", "Block", 0, top - 1.3, 0, ID, w + 0.6, 0.25, d + 0.6, "#6fdcff", "Neon", { t = 0.35, tag = tag })
+	end
+	local function under(f: Frame, top: number, w: number, d: number, seed: number, count: number, tag: string?)
+		FINE = true
+		for k = 1, count do
+			local ox, oz = (hash(seed, k, 1) - 0.5) * w * 0.7, (hash(seed, k, 2) - 0.5) * d * 0.7
+			local len = 2 + 5 * hash(seed, k, 3)
+			local wd = 0.8 + 0.8 * hash(seed, k, 4)
+			local fx, fy, fz = apply(f.r, ox, top - 1.6, oz)
+			spike(list, f.x + fx, f.y + fy, f.z + fz, len, wd, hash(seed, k, 5) * 3, "#cdeeff", "Glass")
+			if tag then
+				list[#list].tag = tag
+				list[#list - 1].tag = tag
+			end
+		end
+		FINE = false
+	end
+	-- A brace from under a ledge back into the wall: an upside-down wedge of rock, its flat top under
+	-- the ledge, its upright face against the wall, sloping down to it.
+	local function brace(h: Hop, top: number)
+		local rad = math.sqrt((h.x - OX - FREEZE.x) ^ 2 + (h.z - OZ - FREEZE.z) ^ 2)
+		local len = R - rad + 1
+		local f = frame(h.x, 0, h.z, rotY(h.yaw))
+		put(list, f, "Brace", "Wedge", len / 2, top - 5.4, 0, mul(rotY(math.pi / 2), rotZ(math.pi)), math.min(h.d - 1, 5), 4, len, "#3b5774", "Slate", { solid = true })
+	end
+	for i, h in IceCave.FREEZE_HOPS do
+		local f = frame(h.x, 0, h.z, rotY(h.yaw))
+		local top = h.y
+		if h.kind == "slab" or h.kind == "crumble" then
+			local tag = if h.kind == "crumble" then `fcrumble:{i}` else nil
+			local colour = if h.kind == "crumble" then "#b9dcef" else "#d3f0ff"
+			put(list, f, "Slab", "Block", 0, top - 0.8, 0, ID, h.w, 1.6, h.d, colour, "Glacier", { solid = true, tag = tag })
+			put(list, f, "Slab", "Block", 0, top - 2.1, 0, rotY(0.15), h.w * 0.8, 1.4, h.d * 0.8, "#9fcbe4", "Glacier", { tag = tag })
+			rim(f, top, h.w, h.d, tag)
+			under(f, top, h.w, h.d, i * 7 + 300, 3, tag)
+			if h.kind == "crumble" then
+				for k = 1, 4 do
+					put(list, f, "Crack", "Block", (hash(i, k, 5) - 0.5) * h.w * 0.6, top + 0.06, (hash(i, k, 6) - 0.5) * h.d * 0.6, rotY(hash(i, k, 7) * 3), 0.18, 0.04, h.d * (0.4 + 0.4 * hash(i, k, 8)), "#ffffff", "Neon", { t = 0.45, tag = tag })
+				end
+			end
+		elseif h.kind == "beam" then
+			put(list, f, "Beam", "Block", 0, top - 0.6, 0, ID, h.w, 1.2, h.d, "#d8f2ff", "Ice", { solid = true })
+			put(list, f, "Rim", "Block", 0, top - 1.3, 0, ID, h.w + 0.5, 0.25, h.d, "#6fdcff", "Neon", { t = 0.35 })
+			under(f, top, h.w, h.d, i * 7 + 300, 3)
+		else
+			-- A ledge (start, shelf, checkpoint, summit), braced into the wall.
+			put(list, f, "Ledge", "Block", 0, top - 1, 0, ID, h.w, 2, h.d, "#e4f0f8", "Snow", { solid = true })
+			put(list, f, "Ledge", "Block", 0, top - 2.6, 0, ypr(0.1, 0, 0), h.w - 1, 1.6, h.d - 1, "#cfe9f7", "Ice", { solid = true })
+			brace(h, top)
+			if h.kind ~= "start" then
+				rim(f, top, h.w, h.d)
+				under(f, top, h.w, h.d, i * 7 + 300, 4)
+			end
+		end
+		if h.kind == "start" then
+			-- The sign: THE DEEP FREEZE, and the old ones' rope going up.
+			local post = frame(h.x, h.y, h.z, rotY(h.yaw))
+			for _, u in { -1.5, 1.5 } do
+				put(list, post, "Post", "Block", 4.4, 2.6, u, ID, 0.6, 5.2, 0.6, "#6b4426", "Wood", { solid = true })
+			end
+			put(list, post, "Sign", "Block", 4.6, 4.6, 0, rotY(-math.pi / 2), 5.6, 1.8, 0.4, "#9a6a3c", "WoodPlanks", { text = "THE DEEP FREEZE", textFace = "Front", tc = "#2a1708" })
+			put(list, post, "Sign", "Block", 4.6, 3.1, 0, ypr(-math.pi / 2, 0, 0.04), 4.6, 1.2, 0.35, "#8a5a33", "WoodPlanks", { text = "UP ONLY ☠", textFace = "Front", tc = "#2a1708" })
+			put(list, post, "Lantern", "Block", 3, 0.6, -4, ID, 0.9, 1.2, 0.9, "#ffcf6b", "Neon", { light = { colour = "#ffb04a", range = 20, brightness = 1.4 } })
+		elseif h.kind == "check" then
+			local fr = frame(h.x, h.y, h.z, rotY(h.yaw))
+			put(list, fr, "Pole", "Cylinder", 3.8, 4, 2.8, rotZ(math.pi / 2), 8, 0.5, 0.5, "#e6f2fa", "Metal", { solid = true })
+			put(list, fr, "Banner", "Block", 3.8, 6.2, 1.2, rotY(math.pi / 2), 3, 3, 0.2, "#9a5cff", "Fabric", { text = "✓", textFace = "Front" })
+			put(list, fr, "Banner", "Block", 3.8, 6.2, 1.2, rotY(math.pi / 2), 3, 3, 0.3, "#9a5cff", "SmoothPlastic", { t = 1, text = "✓", textFace = "Back" })
+			put(list, fr, "Orb", "Ball", 3.8, 8.3, 2.8, ID, 0.9, 0.9, 0.9, "#e2ccff", "Neon", { light = { colour = "#b48cff", range = 22, brightness = 1.6 } })
+		end
+	end
+
+	-- The summit: the Glacier frozen in a block of ice (client/IceCave fits the car), the chest of
+	-- the old ones' hoard, gold at its foot, and the ice tunnel back down.
+	do
+		local s = IceCave.FREEZE_HOPS[#IceCave.FREEZE_HOPS]
+		local f = frame(s.x, s.y, s.z, rotY(s.yaw))
+		local car = IceCave.FREEZE_CAR
+		local cf = frame(car.x, s.y, car.z, rotY(car.yaw))
+		put(list, cf, "CarIce", "Block", 0, 4, 0, ID, 8.6, 8, 17.2, "#cfefff", "Glass", { t = 0.62, solid = true })
+		put(list, cf, "CarIce", "Block", 0.2, 3.8, 0.1, ypr(0.04, 0.03, 0.02), 8.2, 7.4, 16.6, "#bfe8fb", "Glass", { t = 0.82 })
+		put(list, cf, "Snow", "Block", 0, 8.2, 0, ypr(0, 0.02, 0.02), 8.2, 0.6, 16.8, "#f4f9ff", "Snow")
+		for k = 1, 6 do
+			local side = if k % 2 == 0 then -1 else 1
+			put(list, cf, "Crack", "Block", side * 4.32, 1.5 + 6 * hash(k, 161), -7 + 14 * hash(k, 162), rotX((hash(k, 163) - 0.5) * 2.4), 0.06, 0.2, 2 + 3 * hash(k, 164), "#ffffff", "Neon", { t = 0.4 })
+		end
+		for k = 1, 6 do
+			local a = k / 6 * 2 * math.pi
+			put(list, cf, "Rime", "Ball", math.cos(a) * 4.6, 0.3, math.sin(a) * 8.6, rotY(a), 3.4, 1.2, 2.6, "#e8f6fd", "Snow")
+		end
+		put(list, cf, "CarGlow", "Ball", 0, 3, 0, ID, 0.5, 0.5, 0.5, "#9fe6ff", "Neon", { t = 1, light = { colour = "#9fe6ff", range = 24, brightness = 2 } })
+		-- The chest: gold-banded, lid up, coins heaped in it and spilling out.
+		local c = IceCave.FREEZE_CHEST
+		local ch = frame(c.x, c.y, c.z, rotY(s.yaw + math.pi / 2))
+		put(list, ch, "Chest", "Block", 0, 1.1, 0, ID, 3.6, 2.2, 2.2, "#7a4a24", "WoodPlanks", { solid = true })
+		for _, u in { -1.2, 1.2 } do
+			put(list, ch, "Band", "Block", u, 1.1, 0, ID, 0.3, 2.3, 2.3, "#ffc93c", "Metal")
+		end
+		put(list, ch, "Lid", "Block", 0, 2.9, 1.4, rotX(-1.1), 3.7, 0.4, 2.2, "#6b3f1f", "WoodPlanks")
+		put(list, ch, "Gold", "Ball", 0, 2.25, 0, ID, 3.2, 0.9, 1.9, "#ffd34d", "Metal", { light = { colour = "#ffcf6b", range = 12, brightness = 1 } })
+		for k = 0, 7 do
+			put(list, ch, "Coin", "Cylinder", -2.4 + hash(k, 171) * 4.8, 0.08, -2 - hash(k, 172) * 1.4, rotZ(math.pi / 2 + (hash(k, 173) - 0.5) * 0.4), 0.15, 0.8, 0.8, "#ffc93c", "Metal")
+		end
+		-- The way down: a frosted tunnel mouth in the wall behind.
+		local d = IceCave.FREEZE_DOOR
+		local door = frame(d.x, s.y, d.z, rotY(s.yaw + math.pi / 2)) -- its front (-Z) in toward the middle
+		put(list, door, "Mouth", "Block", 0, 4, 0.6, ID, 6, 8, 0.6, "#0b2236", "SmoothPlastic", {})
+		put(list, door, "Frost", "Block", 0, 4, -0.2, ID, 6.4, 8.4, 0.3, "#dff6ff", "Neon", { t = 0.55, light = { colour = "#bfefff", range = 16, brightness = 1.4 } })
+		for _, u in { -4, 4 } do
+			put(list, door, "Jamb", "Block", u, 4.5, 0.4, rotZ((hash(u, 19) - 0.5) * 0.2), 2.6, 10, 3, "#45637f", "Slate", { solid = true })
+		end
+		put(list, door, "Lintel", "Block", 0, 9.6, 0.4, ypr(0, -0.1, 0.05), 11, 2.4, 3.4, "#3e5a76", "Slate", { solid = true })
+		-- Three tall figures cut in the ice behind the car, arms up: THEY were here first.
+		for k = -1, 1 do
+			local gx, _, gz = apply(f.r, 8, 0, 3.4 + k * 4.5)
+			local g = frame(s.x + gx, s.y, s.z + gz, rotY(s.yaw - math.pi / 2))
+			put(list, g, "Figure", "Ball", 0, 9.4, 0, ID, 1.2, 1.4, 0.3, "#8fe9ff", "Neon", { t = 0.3 })
+			put(list, g, "Figure", "Block", 0, 5.6, 0, ID, 0.4, 6.4, 0.2, "#8fe9ff", "Neon", { t = 0.3 })
+			put(list, g, "Figure", "Block", 0.7, 9.2, 0, rotZ(-0.5), 0.3, 2.4, 0.2, "#8fe9ff", "Neon", { t = 0.3 })
+			put(list, g, "Figure", "Block", -0.7, 9.2, 0, rotZ(0.5), 0.3, 2.4, 0.2, "#8fe9ff", "Neon", { t = 0.3 })
+		end
+	end
+	return list
+end
+
+local chapter: { Piece }? = nil
+function IceCave.chapter(): { Piece }
+	if not chapter then
+		chapter = buildChapter()
+	end
+	return chapter :: { Piece }
 end
 
 -- ---------------------------------------------------------------------------------------------
