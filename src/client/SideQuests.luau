@@ -26,7 +26,9 @@ local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local QuestFolk = require(script.Parent.QuestFolk) :: any
 local QuestProps = require(Shared:WaitForChild("QuestProps")) :: any
 local Farmland = require(script.Parent.Farmland) :: any
+local TownTrees = require(script.Parent.TownTrees) :: any
 local Game = Shared:WaitForChild("Game")
+local clock = require(Game:WaitForChild("clock")) :: any
 local store = require(Game:WaitForChild("store")) :: any
 
 -- The player's level now (what a finished quest pays by: shared/SideQuests.reward).
@@ -389,7 +391,7 @@ function SideQuests.start()
 		-- quest's step shows them. (A secret quest's giver is drawn by its own place: Old Silas by
 		-- client/Catacombs.)
 		local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
-		type Placed = { g: any, model: Model?, folk: any?, mark: TextLabel?, blinks: { BasePart }, at: Vector3, giver: boolean }
+		type Placed = { g: any, model: Model?, folk: any?, mark: TextLabel?, blinks: { BasePart }, at: Vector3, giver: boolean, redo: boolean?, redoAt: number? }
 		local placed: { Placed } = {}
 		for _, g in QuestProps.build(Catalog.SEASON) do
 			table.insert(placed, { g = g, model = nil, folk = nil, mark = nil, blinks = {}, at = Vector3.new(g.x, g.y, g.z), giver = string.sub(g.id, 1, 6) == "giver:" })
@@ -403,7 +405,20 @@ function SideQuests.start()
 			local m = Instance.new("Model")
 			m.Name = g.id
 			local frame = frameOf(g)
+			pl.redo = false
 			for _, p in g.pieces do
+				if p.s == "Model" then
+					-- One of the towns' trees (client/TownTrees: the camps' own pines round the
+					-- lost hikers); built again once its meshes are in, if they aren't yet.
+					local tree = TownTrees.build(p.tree, p.sc, { solid = p.solid, shadow = true })
+					if tree then
+						tree:PivotTo(frame * CFrame.new(p.u, p.y, p.v) * CFrame.Angles(0, p.ry or 0, 0))
+						tree.Parent = m
+					else
+						pl.redo = true
+					end
+					continue
+				end
 				local part = Farmland.make(p, frame)
 				if p.light then
 					local l = Instance.new("PointLight")
@@ -648,17 +663,24 @@ function SideQuests.start()
 			-- while their step shows them. One that goes as you reach it (a cow found, a hat picked
 			-- up) goes in a puff of sparkles.
 			local built = false
+			-- (The town clock's night, for what shows only after dark: the survey's comets.)
+			local night = clock.isNight(DateTime.now().UnixTimestampMillis)
 			for _, pl in placed do
 				local g = pl.g
 				local step = progress[g.quest] or 0
 				local reach = if pl.giver then GIVER_DRAW else PROP_DRAW
-				local shows = QuestProps.shows(g, step)
+				local shows = QuestProps.shows(g, step) and (not g.night or night)
 				local want = shows and far(g.x, g.z) < reach
+				if want and pl.model and pl.redo and os.clock() > (pl.redoAt or 0) then
+					-- (A tree whose meshes weren't in yet: again, every 2 s till they are.)
+					pl.redoAt = os.clock() + 2
+					unbuild(pl)
+				end
 				if want and not pl.model then
 					build(pl)
 					built = true
 				elseif not want and pl.model then
-					if not shows and far(g.x, g.z) < 120 then
+					if not QuestProps.shows(g, step) and far(g.x, g.z) < 120 then
 						Juice.world(pl.at + Vector3.new(0, 3, 0), { size = 10 })
 					end
 					unbuild(pl)

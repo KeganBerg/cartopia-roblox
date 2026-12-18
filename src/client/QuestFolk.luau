@@ -163,6 +163,20 @@ local function holdThing(f: Folk, what: string)
 		add(part(m, Vector3.new(0.05, 0.45, 0.45), "#3e2723", Enum.PartType.Cylinder), at * CFrame.new(0, 0.55, 0.22) * CFrame.Angles(0, HALF_PI, 0))
 		add(part(m, Vector3.new(0.28, 2.4, 0.16), "#5d4037", nil, Enum.Material.Wood), at * CFrame.new(0, 2.6, 0))
 		add(part(m, Vector3.new(0.42, 0.55, 0.15), "#3e2723", nil, Enum.Material.Wood), at * CFrame.new(0, 4.0, 0))
+	elseif what == "map" then
+		-- A trail map held open in both hands, folds and a red route on it.
+		add(part(m, Vector3.new(1.9, 1.3, 0.05), "#f3e5c0", nil, Enum.Material.Fabric), CFrame.new(0, 0.25, 0.55) * CFrame.Angles(-0.7, 0, 0))
+		add(part(m, Vector3.new(0.06, 1.3, 0.06), "#cdbb8e"), CFrame.new(-0.32, 0.25, 0.56) * CFrame.Angles(-0.7, 0, 0))
+		add(part(m, Vector3.new(0.06, 1.3, 0.06), "#cdbb8e"), CFrame.new(0.32, 0.25, 0.56) * CFrame.Angles(-0.7, 0, 0))
+		add(part(m, Vector3.new(0.9, 0.08, 0.06), "#66bb6a"), CFrame.new(-0.3, 0.3, 0.57) * CFrame.Angles(-0.7, 0, 0.3))
+		add(part(m, Vector3.new(0.8, 0.07, 0.06), "#e53935"), CFrame.new(0.25, 0.15, 0.58) * CFrame.Angles(-0.7, 0, -0.5))
+	elseif what == "binoculars" then
+		-- Binoculars up at the eyes.
+		for _, e in { -0.2, 0.2 } do
+			add(part(m, Vector3.new(0.75, 0.3, 0.3), "#263238", Enum.PartType.Cylinder), CFrame.new(e, 0.85, 0.55) * CFrame.Angles(0, HALF_PI, 0))
+			add(part(m, Vector3.new(0.05, 0.26, 0.26), "#4f83a8", Enum.PartType.Cylinder, Enum.Material.Glass), CFrame.new(e, 0.85, 0.94) * CFrame.Angles(0, HALF_PI, 0))
+		end
+		add(part(m, Vector3.new(0.2, 0.12, 0.3), "#37474f"), CFrame.new(0, 0.85, 0.5))
 	elseif what == "clipboard" then
 		add(part(m, Vector3.new(1.2, 1.6, 0.08), "#8d6b44", nil, Enum.Material.Wood), CFrame.new(0, 0.5, 0.15) * CFrame.Angles(-0.6, 0, 0))
 		add(part(m, Vector3.new(1.0, 1.3, 0.04), "#fafafa"), CFrame.new(0, 0.48, 0.2) * CFrame.Angles(-0.6, 0, 0))
@@ -311,14 +325,14 @@ function QuestFolk.update(f: Folk, t: number, eye: Vector3?)
 		end
 	end
 	local hold = f.hold
-	local two = hold == "pie" or hold == "parcel" or hold == "camera" or hold == "hat" or hold == "steamer" or hold == "takeaway" or hold == "records" or hold == "guitar"
+	local two = hold == "pie" or hold == "parcel" or hold == "camera" or hold == "hat" or hold == "steamer" or hold == "takeaway" or hold == "records" or hold == "guitar" or hold == "map" or hold == "binoculars"
 	-- The arms: holding (one hand or two), and the free one waving when you're near and they've
 	-- work for you (look.pose "wave"), else hanging easy, swaying a little.
 	local sway = math.sin(ph * 1.7) * 0.03
 	local left, right = arm(-0.08 - sway, 0.05), arm(0.08 + sway, 0.05)
 	if two then
-		local c = if hold == "camera" then 0.42 else 0.3
-		local pitch = if hold == "camera" then -1.35 else -1.15
+		local c = if hold == "camera" or hold == "binoculars" then 0.42 else 0.3
+		local pitch = if hold == "camera" then -1.35 elseif hold == "binoculars" then -1.55 else -1.15
 		left, right = arm(c, pitch), arm(-c, pitch)
 	elseif hold == "pail" or hold == "shopping" or hold == "duffel" or hold == "briefcase" or hold == "lead" then
 		right = arm(0.22, 0.05)

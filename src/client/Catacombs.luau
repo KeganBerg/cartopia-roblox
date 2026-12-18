@@ -424,8 +424,13 @@ function Catacombs.start()
 		local function refreshTop()
 			local s = progress("cata1")
 			if silasMark then
-				silasMark.Text = if s >= Quests.DONE then "✔" elseif s == 0 then "!" else "?"
-				silasMark.TextColor3 = Color3.fromHex(if s >= Quests.DONE then "#7cf29c" elseif s == 0 then "#ffd23f" else "#cfd8dc")
+				-- (His errands too, once he offers them: shared/SideQuests "errands". A ! while
+				-- either is his to give, a ? while either's under way, a tick once both are done.)
+				local e = progress("errands")
+				local give = s == 0 or (e == 0 and s >= Quests.byId.errands.after.step)
+				local done = s >= Quests.DONE and e >= Quests.DONE
+				silasMark.Text = if give then "!" elseif done then "✔" else "?"
+				silasMark.TextColor3 = Color3.fromHex(if give then "#ffd23f" elseif done then "#7cf29c" else "#cfd8dc")
 			end
 			-- The shack's chest: shut with its padlock until you've the rusty key; open (and the
 			-- padlock off) once it's been opened.
