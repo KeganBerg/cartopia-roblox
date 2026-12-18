@@ -5,7 +5,10 @@
 -- before the bundle was added: it's paid on their next visit). The card shows exactly what went in:
 -- the car itself (its real model, turning), the aura (its orb and its luck), the coins, the gems,
 -- the title as it shows over your head and, for the Catacombs' Hell Gate, the trophy and the
--- Inferno town theme. Two columns, so it fits a phone held sideways.
+-- Inferno town theme. The "Showcase" look Kegan picked (2026-12-18): a gold frame round a stage
+-- glowing in the secret's colour (client/RarityBg), the heading on a banner across the top, the car
+-- big in the middle with its name and PI, every other reward as a chunky tile in one row, and a big
+-- CLAIM button. Shrunk to fit a phone.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,12 +30,10 @@ local Auras = require(script.Parent.Parent.Auras) :: any
 local Juice = require(script.Parent.Parent.Juice)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local CataPrize = require(script.Parent.CataPrize) :: any
+local RarityBg = require(script.Parent.Parent.RarityBg) :: any
 
 local SecretPrize = {}
 
-local W = 640
-local LEFT = 300 -- the car's column
-local GREEN = Color3.fromHex("#2e9e44")
 -- The middle of each aura's orb until its picture is uploaded.
 SecretPrize.EMOJI = {
 	hellfire = "🔥",
@@ -42,15 +43,6 @@ SecretPrize.EMOJI = {
 	brass = "🗝️",
 	wisp = "🕯️",
 } :: { [string]: string }
-
--- An amount with its item's picture, centred in a box of width w at x.
-local function amount(card: Instance, kind: string, text: string, x: number, w: number, y: number)
-	local tw = 40 + 8 + Ui.textWidth(text, 28)
-	local holder = Ui.new("Frame", { Position = UDim2.fromOffset(x + (w - tw) / 2, y), Size = UDim2.fromOffset(tw, 44), BackgroundTransparency = 1, Parent = card })
-	local pic = Icons.picture(kind, holder, 40)
-	pic.Position = UDim2.fromOffset(0, 2)
-	Ui.text({ Text = text, TextSize = 28, TextColor3 = Ui.INK, Position = UDim2.fromOffset(48, 0), Size = UDim2.new(1, -48, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, Parent = holder })
-end
 
 -- The aura's orb: a disc in its colours whose light turns, its picture (or emoji) in the middle.
 local function orb(parent: Instance, id: string, size: number, at: UDim2): (Frame, RBXScriptConnection?)
@@ -82,6 +74,51 @@ local function orb(parent: Instance, id: string, size: number, at: UDim2): (Fram
 	return root, conn
 end
 
+-- A gloss fading out downwards.
+local FADE = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
+
+-- A reward tile: a chunky coloured block (face on a darker side) holding the item's picture, with
+-- its amount in big outlined letters under it.
+local TILE = {
+	coin = { "#ffd75a", "#f0a21a", "#b26b08" },
+	gem = { "#6fd2ff", "#2a8fe0", "#1a5fa6" },
+	title = { "#b688ff", "#6b3fd6", "#45249a" },
+	trophy = { "#ff9a6a", "#e0522a", "#9c3212" },
+	theme = { "#ff7a5a", "#c22a1a", "#801208" },
+}
+local function tile(parent: Instance, kind: string, x: number, y: number, w: number, h: number, accent: Color3): Frame
+	local c = TILE[kind] or TILE.title
+	if kind == "aura" then
+		-- The aura's tile wears the aura's own colour.
+		c = { accent:Lerp(Ui.WHITE, 0.25):ToHex(), accent:Lerp(Ui.BLACK, 0.3):ToHex(), accent:Lerp(Ui.BLACK, 0.55):ToHex() }
+	end
+	local _, face = Ui.shadowed({ Name = "Tile_" .. kind, Position = UDim2.fromOffset(x, y + 6), Size = UDim2.fromOffset(w, h - 6), ZIndex = 3, Parent = parent }, {
+		radius = 18,
+		drop = 6,
+		color = Ui.WHITE,
+		baseColor = Color3.fromHex(c[3]),
+	})
+	face.ZIndex = 3
+	Ui.gradient(c[1], c[2]).Parent = face
+	Ui.stroke(3, Ui.WHITE, 0.65).Parent = face
+	-- The soft gloss across its top.
+	Ui.new("Frame", { Name = "Gloss", Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 0, 30), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.6, BorderSizePixel = 0, ZIndex = 1, Parent = face }, {
+		Ui.corner(14),
+		Ui.new("UIGradient", { Rotation = 90, Transparency = FADE }),
+	})
+	return face
+end
+
+-- Big white words with a thick dark outline (the game's Roblox-style labels).
+local function outlined(parent: Instance, text: string, size: number, props: { [string]: any }?): TextLabel
+	local p: { [string]: any } = { Text = text, TextSize = size, TextColor3 = Ui.WHITE, Stroke = math.max(2, math.floor(size / 9)), StrokeColor = Ui.LINE, ZIndex = 4, Parent = parent }
+	for k, v in props or {} do
+		p[k] = v
+	end
+	return Ui.text(p)
+end
+
+local W_CARD = 760
 local function show(ctx: any, id: string, bundleOnly: boolean, level: number, done: () -> ())
 	local q = Quests.byId[id]
 	local prize = q.prize or {}
@@ -90,120 +127,208 @@ local function show(ctx: any, id: string, bundleOnly: boolean, level: number, do
 	local gems = (pay.bucks or 0) + (prize.gems or 0)
 	local def = prize.car and data.carDef(prize.car)
 	local tier = prize.aura and RollOdds.tierOf(prize.aura, "auras")
-	-- The Hell Gate's trophy and town theme (only when it's just been finished).
-	local extras = {}
+	-- The secret's own colour (its aura's): the stage glows in it and the car's name wears it.
+	local accent = Color3.fromHex(if tier and tier.color then tier.color else "#7cff3a")
+
+	-- Every reward in one row of tiles: the aura, the coins, the gems, the title, and for the
+	-- Catacombs' Hell Gate the trophy and the Inferno town theme (only when it's just been finished).
+	local tiles = {}
+	if tier then
+		table.insert(tiles, "aura")
+	end
+	if coins > 0 then
+		table.insert(tiles, "coin")
+	end
+	if gems > 0 then
+		table.insert(tiles, "gem")
+	end
+	if q.title then
+		table.insert(tiles, "title")
+	end
 	if not bundleOnly and prize.trophy then
-		table.insert(extras, "trophy")
+		table.insert(tiles, "trophy")
 	end
 	if not bundleOnly and prize.theme then
-		table.insert(extras, "theme")
+		table.insert(tiles, "theme")
 	end
 
-	-- Right column: the aura, the coins and gems, the extras, the title.
-	local rightH = 92 + 52 + (if #extras > 0 then 104 else 0) + (if q.title then 54 else 0)
-	local leftH = 196 + 34
-	local bodyH = math.max(leftH, rightH)
-	local h = 18 + 44 + bodyH + 16 + 44 + 18
-	local overlay = Kit.overlay(ctx, true)
-	-- Shrunk to fit a phone held upright (the card is wide), never grown.
+	-- (Wider for a long row of rewards: a phone fits the card by its height, so that costs nothing.)
+	local W = if #tiles > 4 then W_CARD + 140 else W_CARD
+	local h = 590
+	local RIBBON = 30 -- how far the heading's banner stands above the card
+	local overlay = Kit.overlay(ctx, false)
+	-- Shrunk to fit the screen (a phone), never grown.
 	local hud = (ctx.gui :: Instance):FindFirstChildOfClass("UIScale") :: UIScale?
 	local view = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
 	local hs = if hud then hud.Scale else 1
-	local fit = math.min(1, (view.X / hs - 24) / W, (view.Y / hs - 24) / h)
-	local holder = Ui.new("Frame", { Name = "PrizeFit", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, h), BackgroundTransparency = 1, ZIndex = 2, Parent = overlay })
+	local fit = math.min(1, (view.X / hs - 24) / W, (view.Y / hs - 24) / (h + RIBBON + 10))
+	local holder = Ui.new("Frame", { Name = "PrizeFit", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, math.floor(RIBBON * fit / 2)), Size = UDim2.fromOffset(W, h), BackgroundTransparency = 1, ZIndex = 2, Parent = overlay })
 	Ui.new("UIScale", { Scale = fit, Parent = holder })
+	-- The gold frame, standing on its darker side.
 	local card, face = Ui.shadowed({ Name = "Prize", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, h), ZIndex = 2, Parent = holder }, {
-		radius = 22,
-		stroke = 4,
-		drop = 0,
-		dark = 0.25,
-		color = Kit.PANEL,
-		strokeColor = Kit.GOLD,
+		radius = 30,
+		drop = 10,
+		color = Ui.WHITE,
+		colors = "gold",
+		baseColor = Color3.fromHex("#b9771a"),
 		class = "TextButton",
 	})
 	face.Selectable = false
 	Kit.popIn(card)
-	local y = 18
-	local head = if bundleOnly then `🎁 {q.name}: prize upgrade!` else `🏆 {q.name} solved!`
-	Ui.text({ Name = "Title", Text = head, TextSize = 30, TextColor3 = Kit.GOLD:Lerp(Ui.INK, 0.35), Position = UDim2.fromOffset(16, y), Size = UDim2.new(1, -32, 0, 34), TextTruncate = Enum.TextTruncate.AtEnd, Parent = face })
-	y += 44
-	local top = y
-	local burstAt: GuiObject = face
 
-	-- Left: the car itself, its real model turning, and its name with its PI.
-	local stage = Ui.new("Frame", { Name = "Car", Position = UDim2.fromOffset(16, top), Size = UDim2.fromOffset(LEFT - 16, 188), BackgroundColor3 = Color3.fromHex("#1c2440"), Parent = face }, {
-		Ui.corner(16),
-		Ui.stroke(2.5, Kit.GOLD),
-		Ui.gradient("#33406a", "#141a30"),
+	-- The stage inside it: deep and glowing in the secret's colour, rays turning behind the car.
+	local stage = Ui.new("Frame", { Name = "Stage", Position = UDim2.fromOffset(8, 8), Size = UDim2.new(1, -16, 1, -16), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 2, Parent = face }, {
+		Ui.corner(24),
 	})
-	burstAt = stage
+	Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromHex("#141b3a"):Lerp(accent, 0.3), Color3.fromHex("#080b1d")), Parent = stage })
+	local bg = RarityBg.new(stage, { corner = 24, focus = Vector2.new(0.5, 0.36) })
+	bg:show({ rank = "mythic", color = accent })
+
+	-- The heading on an orange banner across the top edge.
+	local head = if bundleOnly then "PRIZE UPGRADE!" else "SECRET SOLVED!"
+	local bw = math.max(360, Ui.textWidth(head, 42) + 90)
+	local _, banner = Ui.shadowed({ Name = "Banner", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -RIBBON), Size = UDim2.fromOffset(bw, 70), ZIndex = 6, Parent = face }, {
+		radius = 18,
+		drop = 6,
+		color = Ui.WHITE,
+		baseColor = Color3.fromHex("#c46a0a"),
+	})
+	banner.ZIndex = 6
+	Ui.gradient("#ffd54a", "#ff9f1c").Parent = banner
+	Ui.new("Frame", { Name = "Gloss", Position = UDim2.fromOffset(10, 5), Size = UDim2.new(1, -20, 0, 26), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.45, BorderSizePixel = 0, ZIndex = 6, Parent = banner }, {
+		Ui.corner(12),
+		Ui.new("UIGradient", { Rotation = 90, Transparency = FADE }),
+	})
+	outlined(banner, head, 42, { Name = "Title", Size = UDim2.fromScale(1, 1), ZIndex = 7 })
+
+	-- The secret's name on a dark tag under the banner.
+	local qn = string.upper(q.name)
+	local qw = math.min(W - 120, Ui.textWidth(qn, 20) + 56)
+	local tag = Ui.new("Frame", { Name = "Quest", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 52), Size = UDim2.fromOffset(qw, 34), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 5, Parent = face }, {
+		Ui.corner(17),
+		Ui.gradient("#2a3350", "#161c30"),
+	})
+	outlined(tag, qn, 20, { Name = "QuestName", TextColor3 = accent:Lerp(Ui.WHITE, 0.35), Size = UDim2.fromScale(1, 1), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 6 })
+
+	-- The car itself, its real model, big in the middle of the glow.
+	local carBox = Ui.new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 86), Size = UDim2.fromOffset(380, 210), BackgroundTransparency = 1, ZIndex = 4, Parent = face })
 	if def then
 		local ok, vp = pcall(function()
-			return Thumb.car(prize.car, UDim2.fromOffset(LEFT - 28, 180), { color = (def.colors or { "#1a1a1a" })[1] })
+			return Thumb.car(prize.car, UDim2.fromScale(1, 1), { color = (def.colors or { "#1a1a1a" })[1] })
 		end)
 		if ok and vp then
-			vp.AnchorPoint = Vector2.new(0.5, 0.5)
-			vp.Position = UDim2.fromScale(0.5, 0.5)
-			vp.Parent = stage
+			vp.ZIndex = 4
+			vp.Parent = carBox
 		end
+		-- Its name in the secret's colour, with its PI beside it, centred together.
+		local name = string.upper(def.name)
 		local pi = data.performance(def, { engine = 0, turbo = 0, tires = 0, weight = 0 })
-		Ui.text({ Name = "CarName", Text = def.name, TextSize = 24, TextColor3 = Ui.INK, Position = UDim2.fromOffset(16, top + 196), Size = UDim2.fromOffset(LEFT - 16 - 76, 30), TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, Parent = face })
-		local piPill = Ui.new("Frame", { Name = "Pi", Position = UDim2.fromOffset(LEFT - 70, top + 197), Size = UDim2.fromOffset(70, 28), BackgroundColor3 = Color3.fromHex("#ff5a1f"), Parent = face }, { Ui.corner(14), Ui.stroke(2, Ui.INK) })
-		Ui.text({ Text = `PI {pi}`, TextSize = 18, Size = UDim2.fromScale(1, 1), Parent = piPill })
+		local piText = `PI {pi}`
+		local nameSize = 46
+		while nameSize > 30 and Ui.textWidth(name, nameSize) > W - 260 do
+			nameSize -= 2
+		end
+		local nw = Ui.textWidth(name, nameSize)
+		local pw = Ui.textWidth(piText, 22) + 30
+		local total = nw + 14 + pw
+		local x0 = (W - total) / 2
+		outlined(face, name, nameSize, { Name = "CarName", TextColor3 = accent, Position = UDim2.fromOffset(x0, 300), Size = UDim2.fromOffset(nw + 8, 50), TextXAlignment = Enum.TextXAlignment.Left })
+		local _, piFace = Ui.shadowed({ Name = "Pi", Position = UDim2.fromOffset(x0 + nw + 14, 312), Size = UDim2.fromOffset(pw, 32), ZIndex = 4, Parent = face }, {
+			radius = 16,
+			drop = 4,
+			color = Ui.WHITE,
+			baseColor = Color3.fromHex("#9c2c05"),
+		})
+		piFace.ZIndex = 4
+		Ui.gradient("#ff7a3d", "#e8480f").Parent = piFace
+		outlined(piFace, piText, 22, { Size = UDim2.fromScale(1, 1), ZIndex = 5 })
 	else
 		-- (Its model isn't in this build yet.)
-		Ui.text({ Text = "🚗", TextSize = 80, Size = UDim2.fromScale(1, 1), Parent = stage })
+		Ui.text({ Text = "🚗", TextSize = 110, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = carBox })
 	end
 
-	-- Right column.
-	local rx = LEFT + 16
-	local rw = W - rx - 16
-	local ry = top
+	-- The reward tiles, one row, centred.
 	local conn: RBXScriptConnection? = nil
-	if tier then
-		local _, c = orb(face, prize.aura, 64, UDim2.fromOffset(rx + 40, ry + 40))
-		conn = c
-		local name = RollOdds.AURA_NAMES[prize.aura] or tier.name
-		-- (Shrinks a little for the longer names so it never runs off the card.)
-		local words = `{name} aura`
-		local size = 24
-		while size > 16 and Ui.textWidth(words, size) > rw - 92 do
-			size -= 1
-		end
-		Ui.text({ Name = "AuraName", Text = words, TextSize = size, TextColor3 = Ui.INK, Position = UDim2.fromOffset(rx + 86, ry + 8), Size = UDim2.fromOffset(rw - 86, 30), TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, Parent = face })
-		local luck = `x{tier.luck} luck`
-		local lw = Ui.textWidth(luck, 20) + 28
-		local pill = Ui.new("Frame", { Name = "Luck", Position = UDim2.fromOffset(rx + 86, ry + 44), Size = UDim2.fromOffset(lw, 32), BackgroundColor3 = GREEN, Parent = face }, { Ui.corner(16), Ui.stroke(2, Color3.fromHex("#1b5e20")) })
-		Ui.text({ Text = `🍀 {luck}`, TextSize = 20, Size = UDim2.fromScale(1, 1), Parent = pill })
+	local n = math.max(1, #tiles)
+	local gap = if n > 4 then 12 else 18
+	-- Equal tiles, up to 152 wide; in a long row (the Hell Gate's six) the title's tile is wider,
+	-- so a long title still reads at a good size.
+	local weight = {}
+	local units = 0
+	for i, kind in tiles do
+		weight[i] = if kind == "title" and n > 4 then 1.8 else 1
+		units += weight[i]
 	end
-	ry += 92
-	amount(face, "coin", `+{Ui.commas(coins)}`, rx, rw / 2, ry)
-	amount(face, "bucks", `+{Ui.commas(gems)}`, rx + rw / 2, rw / 2, ry)
-	ry += 52
-	if #extras > 0 then
-		local slot = rw / #extras
-		for i, kind in extras do
-			local cx = rx + slot * (i - 0.5)
-			local name: string
-			if kind == "trophy" then
-				TrophyPic.draw(face, prize.trophy, 4, 64, UDim2.fromOffset(cx, ry + 32), { tile = true, z = 3 })
-				name = Defs.trophyName(prize.trophy, 4)
-			else
-				CataPrize.theme(face, 64, UDim2.fromOffset(cx, ry + 32))
-				name = "Inferno theme"
+	local unit = math.min(152, math.floor((W - 60 - gap * (n - 1)) / units))
+	local rowW = gap * (n - 1)
+	for i in tiles do
+		rowW += math.floor(unit * weight[i])
+	end
+	local th = 124
+	local ty = 358
+	local pic = math.min(66, math.floor(unit * 0.46))
+	local x = (W - rowW) / 2
+	for i, kind in tiles do
+		local tw = math.floor(unit * weight[i])
+		local t = tile(face, kind, x, ty, tw, th, accent)
+		x += tw + gap
+		local mid = UDim2.new(0.5, 0, 0, 44)
+		local label: string? = nil
+		if kind == "aura" then
+			local o, c = orb(t, prize.aura, pic - 4, mid)
+			o.ZIndex = 4
+			conn = c
+			label = `x{tier.luck}`
+		elseif kind == "coin" then
+			local icon = Icons.picture("coin", t, pic)
+			icon.AnchorPoint = Vector2.new(0.5, 0.5)
+			icon.Position = mid
+			icon.ZIndex = 4
+			label = Ui.commas(coins)
+		elseif kind == "gem" then
+			local icon = Icons.picture("bucks", t, pic)
+			icon.AnchorPoint = Vector2.new(0.5, 0.5)
+			icon.Position = mid
+			icon.ZIndex = 4
+			label = Ui.commas(gems)
+		elseif kind == "title" then
+			-- The title as it shows over your head.
+			local words = string.upper(q.title)
+			local size = 17
+			while size > 13 and Ui.textWidth(words, size) > tw - 34 do
+				size -= 1
 			end
-			Ui.text({ Text = name, TextSize = 17, TextColor3 = Ui.INK, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(cx, ry + 68), Size = UDim2.fromOffset(slot - 8, 24), TextTruncate = Enum.TextTruncate.AtEnd, Parent = face })
+			-- (A title too long for one line at 13 takes two.)
+			local two = Ui.textWidth(words, size) > tw - 34
+			local pill = Ui.new("Frame", { Name = "TitlePill", AnchorPoint = Vector2.new(0.5, 0.5), Position = mid, Size = UDim2.fromOffset(tw - 22, if two then 52 else 40), BackgroundColor3 = Color3.fromHex("#0b3954"), ZIndex = 4, Parent = t }, {
+				Ui.corner(20),
+				Ui.stroke(3, Kit.GOLD),
+			})
+			outlined(pill, words, size, { TextColor3 = Color3.fromHex("#9be7ff"), StrokeColor = Color3.fromHex("#06202f"), Stroke = 2, Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -16, 1, 0), TextWrapped = two, TextTruncate = if two then Enum.TextTruncate.None else Enum.TextTruncate.AtEnd, ZIndex = 5 })
+			label = "TITLE"
+		elseif kind == "trophy" then
+			TrophyPic.draw(t, prize.trophy, 4, pic, mid, { tile = true, z = 4 })
+			label = "TROPHY"
+		elseif kind == "theme" then
+			CataPrize.theme(t, pic, mid)
+			label = "THEME"
 		end
-		ry += 104
-	end
-	if q.title then
-		local words = `🔍 {q.title}`
-		local tw = math.min(rw, Ui.textWidth(words, 22) + 36)
-		local pill = Ui.new("Frame", { Name = "TitlePill", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(rx + rw / 2, ry), Size = UDim2.fromOffset(tw, 42), BackgroundColor3 = Color3.fromHex("#0b3954"), Parent = face }, { Ui.corner(21), Ui.stroke(3, Kit.GOLD) })
-		Ui.text({ Text = words, TextSize = 22, TextColor3 = Color3.fromHex("#9be7ff"), Size = UDim2.fromScale(1, 1), TextTruncate = Enum.TextTruncate.AtEnd, Parent = pill })
+		if label then
+			local size = if n > 4 then 22 else 26
+			while size > 14 and Ui.textWidth(label, size) > tw - 16 do
+				size -= 1
+			end
+			local lab = outlined(t, label, size, { Name = "Amount", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 82), Size = UDim2.new(1, -8, 0, 30) })
+			if kind == "aura" then
+				-- The clover sits beside the luck, its own colours (no outline over an emoji).
+				local lw = Ui.textWidth(label, size)
+				lab.Size = UDim2.fromOffset(lw + 6, 30)
+				lab.Position = UDim2.new(0.5, -14, 0, 82)
+				Ui.text({ Name = "Clover", Text = "🍀", TextSize = size - 4, AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0.5, lw / 2 - 10, 0, 82), Size = UDim2.fromOffset(28, 30), ZIndex = 4, Parent = t })
+			end
+		end
 	end
 
-	y = top + bodyH + 16
 	local function close()
 		if conn then
 			conn:Disconnect()
@@ -211,10 +336,11 @@ local function show(ctx: any, id: string, bundleOnly: boolean, level: number, do
 		Kit.dismiss(overlay)
 		done()
 	end
-	Kit.buttons(face, y, { { text = "Awesome!", go = close } })
+	local claim = Ui.buy({ Name = "Claim", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 502), Size = UDim2.fromOffset(260, 62), ZIndex = 5, Parent = face }, "Claim!", "green", close, 34)
+	claim.ZIndex = 5
 	Sfx.win()
 	task.delay(0.25, function()
-		local at = Juice.centerOf(burstAt)
+		local at = Juice.centerOf(carBox)
 		if at then
 			Juice.confetti(at, { count = 60, power = 1 })
 			Juice.sparkles(at, { count = 12, spread = 2.5 })
