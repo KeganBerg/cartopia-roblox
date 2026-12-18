@@ -116,12 +116,14 @@ return function(test)
 			count[s.kind] = (count[s.kind] or 0) + 1
 		end
 		for _, kind in { "hill", "pond", "fire" } do
-			assert(count[kind] == 25, `{count[kind] or 0} {kind}s (24 towns and the hub)`)
+			assert(count[kind] == 24, `{count[kind] or 0} {kind}s (24 cells round the hub, less the Hub Circuit's, and the hub)`)
 		end
 		-- Each town has one of each, near it (in the frame round its land).
 		for gx = -2, 2 do
 			for gz = -2, 2 do
 				local cx, cz = gx * RoadClear.PITCH, gz * RoadClear.PITCH
+				-- (The Hub Circuit takes all of its cell: none there.)
+				local circuit = gx == -1 and gz == 1
 				local has = {}
 				for _, s in M.SPOTS do
 					if math.max(math.abs(s.x - cx), math.abs(s.z - cz)) < RoadClear.PITCH / 2 then
@@ -129,7 +131,7 @@ return function(test)
 					end
 				end
 				for _, kind in { "hill", "pond", "fire" } do
-					assert(has[kind] == 1, `plot {gx},{gz} has {has[kind] or 0} {kind}s`)
+					assert(has[kind] == (if circuit then nil else 1), `plot {gx},{gz} has {has[kind] or 0} {kind}s`)
 				end
 			end
 		end

@@ -30,6 +30,7 @@ local MetroEdge = shared("MetroEdge")
 local MotorRow = shared("MotorRow")
 local FarmProps = shared("FarmProps")
 local Dragway = shared("Dragway")
+local HubCircuit = shared("HubCircuit")
 
 local Places = {}
 
@@ -125,6 +126,8 @@ Places.LIST = {
 	{ id = "motorrow", name = "Motor Row", sub = "Car showroom, car wash and paint shop", icon = "🚗", x = MotorRow.CX, z = MotorRow.CZ, warp = true, pin = false },
 	-- The drag strip in the spare land off the hub's +x, -z corner (shared/Dragway): the same.
 	{ id = "dragway", name = Dragway.NAME, sub = "Stop in a lane's box at the line to race", icon = "🏁", x = Dragway.SX, z = Dragway.SZ - Dragway.LENGTH / 2, warp = true, pin = false },
+	-- The Hub Circuit in the spare land off the hub's -x, +z corner (shared/HubCircuit): the same.
+	{ id = "hubcircuit", name = HubCircuit.NAME, sub = "Drive laps, and race the Grand Prix here", icon = "🏁", x = -1400, z = 1400, warp = true, pin = false },
 	{ id = "raceway", name = Raceway.NAME, sub = "Free laps, the Best Lap board and the Grand Prix", icon = "🏁", x = raceX, z = raceZ, warp = false, pin = true },
 	-- Meridian Arena, across Meridian Ave from the Raceway (shared/Arena): a banner as you walk or
 	-- drive onto its block, a Warp row once Meridian's found; no pin (it would sit on the Raceway's).
@@ -194,6 +197,9 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 	end,
 	dragway = function(x, z, m)
 		return Dragway.covers(x, z, m)
+	end,
+	hubcircuit = function(x, z, m)
+		return HubCircuit.covers(x, z, m)
 	end,
 	raceway = inRaceway,
 	arena = function(x, z, m)
@@ -267,6 +273,11 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 		local x, z = Dragway.toWorld(Dragway.LANE, Dragway.STAGE.s0 + 4)
 		local x2, z2 = Dragway.toWorld(Dragway.LANE, Dragway.STAGE.s0 + 14)
 		return { x = x, y = Dragway.TOP, z = z, dx = (x2 - x) / 10, dz = (z2 - z) / 10 }
+	elseif id == "hubcircuit" then
+		-- On its way in off the ring road, short of the arch, facing in: drive on under it onto
+		-- the main straight behind the grid.
+		local W = HubCircuit.WAY
+		return { x = W.x + 6, y = HubCircuit.TOP, z = HubCircuit.ARCH_Z - 34, dx = 0, dz = 1 }
 	elseif id == "meridian" then
 		-- On the highway just short of the first street, in the right-hand lane, heading in.
 		local v = Metro.V0 - 90

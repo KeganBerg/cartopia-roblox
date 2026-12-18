@@ -3,8 +3,9 @@
 -- in every server (the clock is UTC, so players can meet up):
 --   :00  Car Meet      park your car in a bay round the Meet Lot's stage, walk round and vote
 --                      for the best car; the most-voted car is Best in Show.
---   :20  Grand Prix    at the Cartopia Raceway (shared/Raceway): tap the pill to go to its grid,
---                      or drive there; the first car stopped on the grid starts a short
+--   :20  Grand Prix    at the Cartopia Raceway (shared/Raceway) or the Hub Circuit
+--                      (shared/HubCircuit): both grids open, tap the pill to pick one and go to
+--                      its grid, or drive there; the first car stopped on a grid starts a short
 --                      countdown, everyone on it starts together under the start lights, three
 --                      laps. A new race as soon as one's over.
 --   :40  Snowball Fight  on foot in the hub's square: throw snowballs (click, tap or F), a hit
@@ -29,7 +30,7 @@ export type Kind = { id: string, name: string, emoji: string, at: number, len: n
 -- at: minutes past each hour; len: minutes it runs.
 HubEvents.LIST = {
 	{ id = "meet", name = "Car Meet", emoji = "🚗", at = 0, len = 10, blurb = "Park in a bay at the Meet Lot, then vote for the best car!" },
-	{ id = "race", name = "Grand Prix", emoji = "🏁", at = 20, len = 10, blurb = "3 laps at the Cartopia Raceway. Tap to go to the grid!" },
+	{ id = "race", name = "Grand Prix", emoji = "🏁", at = 20, len = 10, blurb = "3 laps at the Cartopia Raceway or the Hub Circuit. Tap to pick a track!" },
 	{ id = "snow", name = "Snowball Fight", emoji = "❄️", at = 40, len = 8, blurb = "On foot in the Hub: click, tap or press F to throw!" },
 } :: { Kind }
 -- "Starting soon" shows this many seconds before.
@@ -256,6 +257,9 @@ end
 local Raceway = (if (getfenv(1) :: any).game
 	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Raceway"))
 	else (require :: any)("./Raceway")) :: any
+local HubCircuit = (if (getfenv(1) :: any).game
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HubCircuit"))
+	else (require :: any)("./HubCircuit")) :: any
 
 HubEvents.RACE = {
 	id = "hubgp",
@@ -272,6 +276,59 @@ HubEvents.RACE = {
 	run = 330, -- three laps in the slowest car, and some
 	fastest = Raceway.FASTEST * 1.05,
 }
+-- The same race at the Hub Circuit (shared/HubCircuit), the Grand Prix's second track (Kegan,
+-- 2026-12-18): both grids open each hour and players pick one. Same title for the winner.
+HubEvents.RACE2 = {
+	id = "hubgp2",
+	name = "Grand Prix",
+	blurb = "3 laps of the Hub Circuit. Everyone starts together!",
+	loop = true,
+	color = "#ff3b5c",
+	race = true,
+	circuit = "hub",
+	laps = HubCircuit.LAPS,
+	points = HubCircuit.checkpoints(HubCircuit.LAPS),
+	length = HubCircuit.LENGTH * HubCircuit.LAPS,
+	radius = HubCircuit.RADIUS,
+	run = 400, -- three laps in the slowest car, and some
+	fastest = HubCircuit.FASTEST * 1.05,
+}
+-- The two tracks a player picks between (client/GpPick), in the order shown: the route, whether
+-- (x, z) is on its grid, how far (x, z) is from it, and the words on its card and banner.
+HubEvents.VENUES = {
+	{ key = "raceway", name = "Cartopia Raceway", where = "Downtown Meridian", route = HubEvents.RACE, onGrid = Raceway.onGrid, gridDistance = Raceway.gridDistance, about = "3 laps of the Cartopia Raceway. The winner gets the Grand Prix Winner title!" },
+	{ key = "hub", name = "Hub Circuit", where = "Next to the Hub", route = HubEvents.RACE2, onGrid = HubCircuit.onGrid, gridDistance = HubCircuit.gridDistance, about = "3 laps of the Hub Circuit. The winner gets the Grand Prix Winner title!" },
+}
+function HubEvents.venue(key: string?): any
+	for _, v in HubEvents.VENUES do
+		if v.key == key then
+			return v
+		end
+	end
+	return HubEvents.VENUES[1]
+end
+-- The venue whose grid (x, z) is nearest, and how far.
+function HubEvents.nearestVenue(x: number, z: number): (any, number)
+	local best, bestD = HubEvents.VENUES[1], math.huge
+	for _, v in HubEvents.VENUES do
+		local d = v.gridDistance(x, z)
+		if d < bestD then
+			best, bestD = v, d
+		end
+	end
+	return best, bestD
+end
+-- A venue's heat in the HubEvent info (heats.<key>; the raceway's is also info.heat).
+function HubEvents.heatOf(i: any, key: string): any
+	if type(i) ~= "table" then
+		return nil
+	end
+	if type(i.heats) == "table" and type(i.heats[key]) == "table" then
+		return i.heats[key]
+	end
+	return if key == "raceway" and type(i.heat) == "table" then i.heat else nil
+end
+
 -- The Hub's RACEWAY gate over its -z road: drive through and you're at the raceway.
 HubEvents.ARCH = { x = 0, z = -322 }
 HubEvents.GATE_SPAN = 72 -- between its towers
@@ -280,6 +337,9 @@ HubEvents.GATE_SPAN = 72 -- between its towers
 
 function HubEvents.onGrid(x: number, z: number): boolean
 	return Raceway.onGrid(x, z)
+end
+function HubEvents.onGrid2(x: number, z: number): boolean
+	return HubCircuit.onGrid(x, z)
 end
 
 -- Whether (x, z) is by the Hub's RACEWAY gate (client/WorldLife keeps its lamps off it).
@@ -299,24 +359,28 @@ HubEvents.NEAR = 420 -- studs from the grid
 -- where the race goes and what the winner gets.
 HubEvents.RACE_WHERE = "3 laps of the Cartopia Raceway. The winner gets the Grand Prix Winner title!"
 function HubEvents.raceHint(i: any, x: number, z: number, driving: boolean, racing: boolean, t: number): (string?, string?)
-	if racing or type(i) ~= "table" or i.id ~= "race" or i.phase ~= "live" or type(i.heat) ~= "table" then
+	if racing or type(i) ~= "table" or i.id ~= "race" or i.phase ~= "live" then
 		return nil, nil
 	end
-	if Raceway.gridDistance(x, z) > HubEvents.NEAR then
+	-- (The grid they're by: the raceway's or the Hub Circuit's.)
+	local v, d = HubEvents.nearestVenue(x, z)
+	local heat = HubEvents.heatOf(i, v.key)
+	if d > HubEvents.NEAR or type(heat) ~= "table" then
 		return nil, nil
 	end
-	local goAt = i.heat.goAt
+	local where = v.about
+	local goAt = heat.goAt
 	if type(goAt) == "number" and goAt <= t then
-		return "🏁 Race on! The next one starts right after", HubEvents.RACE_WHERE
+		return "🏁 Race on! The next one starts right after", where
 	end
-	if i.heat.open == false then
+	if heat.open == false then
 		return nil, nil
 	end
 	local how = if driving then "Stop on the grid to join!" else "Call your car and stop on the grid!"
 	if type(goAt) == "number" then
-		return `🏁 GO in {math.ceil(goAt - t)}! {how}`, HubEvents.RACE_WHERE
+		return `🏁 GO in {math.ceil(goAt - t)}! {how}`, where
 	end
-	return if driving then "🏁 Stop on the grid to start a race!" else "🏁 Call your car and stop on the grid!", HubEvents.RACE_WHERE
+	return if driving then "🏁 Stop on the grid to start a race!" else "🏁 Call your car and stop on the grid!", where
 end
 
 -- ---------- The snowball fight ----------

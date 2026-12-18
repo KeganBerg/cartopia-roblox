@@ -88,7 +88,13 @@ local function buildPill()
 	sub = Ui.text({ Text = "", TextSize = 12, Body = true, Weight = "heavy", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromHex("#c6d7ee"), Position = UDim2.fromOffset(12, 22), Size = UDim2.new(1, -20, 0, 16), ZIndex = 21, TextTruncate = Enum.TextTruncate.AtEnd, Parent = face })
 	local tap = Ui.new("TextButton", { Name = "Tap", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 22, Parent = face })
 	tap.Activated:Connect(function()
-		if info and info.id and remote then
+		if info and info.id == "race" and remote then
+			-- The Grand Prix: pick a track first (client/GpPick sends "go" with it).
+			local r = root()
+			if r then
+				require(script.Parent.GpPick).open(r)
+			end
+		elseif info and info.id and remote then
 			remote:FireServer("go")
 			local k = Ev.get(info.id)
 			if k then
@@ -132,14 +138,26 @@ local function refresh()
 		local line = `{Ev.clock(info.to - t)} left   Tap to join`
 		if info.id == "snow" and type(info.scores) == "table" and info.scores[1] then
 			line = `Top: {info.scores[1].n} ({info.scores[1].s})   {Ev.clock(info.to - t)} left`
-		elseif info.id == "race" and type(info.heat) == "table" then
-			local goAt = info.heat.goAt
-			if type(goAt) ~= "number" then
-				line = "Tap to go to the grid!"
-			elseif goAt > t then
-				line = `GO in {math.ceil(goAt - t)}! Join now`
+		elseif info.id == "race" then
+			-- Either track's countdown first, then a race on, else pick one.
+			local soonest, racing = nil, false
+			for _, v in Ev.VENUES do
+				local heat = Ev.heatOf(info, v.key)
+				local goAt = if type(heat) == "table" then heat.goAt else nil
+				if type(goAt) == "number" then
+					if goAt > t then
+						soonest = if soonest then math.min(soonest, goAt) else goAt
+					else
+						racing = true
+					end
+				end
+			end
+			if soonest then
+				line = `GO in {math.ceil(soonest - t)}! Join now`
+			elseif racing then
+				line = "Race on! Tap to pick a track"
 			else
-				line = "Race on! Next one right after"
+				line = "Tap to pick a track!"
 			end
 		elseif info.id == "meet" and type(info.cars) == "number" then
 			line = `{info.cars} cars parked   {Ev.clock(info.to - t)} left`

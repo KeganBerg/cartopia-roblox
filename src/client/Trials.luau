@@ -401,7 +401,7 @@ local function onEvent(e: any)
 		if not route and type(e.info) == "table" then
 			-- A Hub Grand Prix race (server/HubRace): its look comes with it.
 			-- (And the Phantom of the Highway's races, client/Phantom: its own way out.)
-			route = { id = e.route, name = e.info.name, color = e.info.color, race = true, laps = e.info.laps, quit = e.info.quit }
+			route = { id = e.route, name = e.info.name, color = e.info.color, race = true, laps = e.info.laps, quit = e.info.quit, circuit = e.info.circuit }
 		end
 		if not route then
 			return
@@ -424,9 +424,11 @@ local function onEvent(e: any)
 		local laps = route.laps
 		local opts = nil
 		if laps and laps > 1 then
-			-- The raceway's lap, every 5th point of its centreline (a loop, ending at the line).
+			-- The raceway's lap (or the Hub Circuit's), every 5th point of its centreline (a loop,
+			-- ending at the line).
 			local outline = {}
-			for _, p in Raceway.outline(5) do
+			local lapOf = if route.circuit == "hub" then require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HubCircuit")) :: any else Raceway
+			for _, p in lapOf.outline(5) do
 				table.insert(outline, Vector3.new(p[1], 0, p[2]))
 			end
 			table.insert(outline, outline[1])

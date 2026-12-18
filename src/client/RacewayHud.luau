@@ -432,8 +432,8 @@ local function showGo(from: number)
 	cap.MaxSize = Vector2.new(620, 84)
 	cap.Parent = shadow
 	Ui.gradient("#ff5c76", "#c81e3c").Parent = face
-	local line = Ui.text({ Text = "🏁 RACEWAY GRAND PRIX: LIVE!", TextSize = 24, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 10), Size = UDim2.new(1, -190, 0, 34), Stroke = 2, Shadow = 2, ZIndex = 39, Parent = face })
-	local sub = Ui.text({ Text = "3 laps. The winner gets the Grand Prix Winner title!", TextSize = 16, TextScaled = true, Body = true, Weight = "heavy", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 46), Size = UDim2.new(1, -190, 0, 24), Stroke = 1.5, ZIndex = 39, Parent = face })
+	local line = Ui.text({ Text = "🏁 GRAND PRIX: LIVE!", TextSize = 24, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 10), Size = UDim2.new(1, -190, 0, 34), Stroke = 2, Shadow = 2, ZIndex = 39, Parent = face })
+	local sub = Ui.text({ Text = "Raceway or Hub Circuit. The winner gets the Grand Prix Winner title!", TextSize = 16, TextScaled = true, Body = true, Weight = "heavy", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 46), Size = UDim2.new(1, -190, 0, 24), Stroke = 1.5, ZIndex = 39, Parent = face })
 	for _, pair in { { line, 24 }, { sub, 16 } } do
 		local l = pair[1] :: TextLabel
 		for _, t in { l, l:FindFirstChild("Face") } do
@@ -443,10 +443,12 @@ local function showGo(from: number)
 		end
 	end
 	Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -40, 0.5, 0), Size = UDim2.fromOffset(120, 54), ZIndex = 39, Parent = face }, "GO!", "green", function()
-		local remotes = ReplicatedStorage:FindFirstChild("Cartopia")
-		local r = remotes and remotes:FindFirstChild("HubEvent") :: RemoteEvent?
+		-- Pick a track first (client/GpPick sends "go" with it).
+		local pg = player:FindFirstChild("PlayerGui")
+		local hud = pg and pg:FindFirstChild("Cartopia")
+		local r = hud and hud:FindFirstChild("Root")
 		if r then
-			r:FireServer("go")
+			require(script.Parent.GpPick).open(r)
 		end
 		dismissed = from
 		hideGo()
@@ -483,7 +485,8 @@ local function updateGo()
 	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if hrp then
 		local p = hrp.CFrame.Position
-		if R.gridDistance(p.X, p.Z) < Ev.NEAR then
+		local _, d = Ev.nearestVenue(p.X, p.Z)
+		if d < Ev.NEAR then
 			hideGo()
 			return
 		end

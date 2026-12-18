@@ -41,7 +41,7 @@ type Racer = { name: string, phase: string, next: number, lastAt: number, x: num
 export type HubRace = typeof(setmetatable(
 	{} :: {
 		route: any,
-		info: { name: string, color: string, laps: number? },
+		info: { name: string, color: string, laps: number?, circuit: string? },
 		points: { any },
 		onGrid: (x: number, z: number) -> boolean,
 		heat: Heat?,
@@ -62,7 +62,7 @@ export type HubRace = typeof(setmetatable(
 function HubRace.new(route: any, pitch: number, onGrid: (x: number, z: number) -> boolean): HubRace
 	return setmetatable({
 		route = route,
-		info = { name = route.name, color = route.color, laps = route.laps },
+		info = { name = route.name, color = route.color, laps = route.laps, circuit = route.circuit },
 		-- (A route on its own circuit, the raceway, brings its checkpoints, length, ring size, time
 		-- limit and top speed; one on the world's roads has them worked out from its corners.)
 		points = if route.points then table.clone(route.points) else TrialRoutes.checkpoints(route, pitch),

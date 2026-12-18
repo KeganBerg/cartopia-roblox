@@ -17,8 +17,9 @@
 
 local HubEvents = {}
 
--- raceway: server/Raceway.start's handle (to put a car on the raceway's grid, the podium).
-function HubEvents.start(remotes: Instance, world: Instance, pitch: number, season: string?, busy: (userId: number) -> boolean, raceway: any?)
+-- raceway: server/Raceway.start's handle (to put a car on the raceway's grid, the podium);
+-- circuit: server/HubCircuit.start's (the same at the Hub Circuit).
+function HubEvents.start(remotes: Instance, world: Instance, pitch: number, season: string?, busy: (userId: number) -> boolean, raceway: any?, circuit: any?)
 	local Players = game:GetService("Players")
 	local RunService = game:GetService("RunService")
 	local HttpService = game:GetService("HttpService")
@@ -308,38 +309,64 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 		showBays()
 	end
 
-	-- ---------- The Grand Prix (at the Cartopia Raceway) ----------
-	local race = HubRace.new(Ev.RACE, pitch, Ev.onGrid)
+	-- ---------- The Grand Prix (at the Cartopia Raceway and the Hub Circuit) ----------
+	-- Each track has its own grid, heats and start lights (Ev.VENUES); both open while the event's
+	-- on and players pick one (client/GpPick). Same title for either winner.
+	local OFF, RED, GREEN, AMBER = Color3.fromHex("#3a0d12"), Color3.fromHex("#ff2a3a"), Color3.fromHex("#3dff6a"), Color3.fromHex("#ffb020")
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { world, workspace.Terrain }
-	race:setHeights(function(x: number, z: number): number
-		-- (At the raceway, downtown: its floor, the client's own ground there.)
-		if Ev.RACE.raceway then
-			return RacewayShared.FLOOR_Y
-		end
-		local hit = workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -1200, 0), params)
-		return if hit then hit.Position.Y else road
-	end)
-	-- The raceway's start gantry (server/Raceway.build): Light1..5 face the grid, LightB1..5 the
-	-- other way. (Two lamps to a light.)
-	local racewayFolder = world:FindFirstChild("Raceway")
-	local arch = racewayFolder and racewayFolder:FindFirstChild("Gantry")
-	local lights: { { part: BasePart, i: number } } = {}
-	if arch then
-		for _, l in arch:GetChildren() do
-			local i = tonumber(string.match(l.Name, "^LightB?(%d)$"))
-			if i and l:IsA("BasePart") then
-				table.insert(lights, { part = l, i = i })
+	type Venue = { key: string, name: string, race: any, lights: { { part: BasePart, i: number } }, api: any?, announced: boolean, counted: number? }
+	local venues: { Venue } = {}
+	for _, v in Ev.VENUES do
+		local r = HubRace.new(v.route, pitch, v.onGrid)
+		local key = v.key
+		r:setHeights(function(x: number, z: number): number
+			-- (At the raceway, downtown: its floor, the client's own ground there.)
+			if key == "raceway" then
+				return RacewayShared.FLOOR_Y
+			end
+			local hit = workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -1200, 0), params)
+			return if hit then hit.Position.Y else road
+		end)
+		-- The track's start gantry (server/Raceway.build, shared/HubCircuit.build): Light1..5 face
+		-- the grid, LightB1..5 the other way. (Two lamps to a light.)
+		local folder = if key == "raceway" then world:FindFirstChild("Raceway") else world:FindFirstChild("HubCircuit", true)
+		local arch = folder and folder:FindFirstChild("Gantry")
+		local lights: { { part: BasePart, i: number } } = {}
+		if arch then
+			for _, l in arch:GetChildren() do
+				local i = tonumber(string.match(l.Name, "^LightB?(%d)$"))
+				if i and l:IsA("BasePart") then
+					table.insert(lights, { part = l, i = i })
+				end
 			end
 		end
+		table.insert(venues, { key = key, name = v.name, race = r, lights = lights, api = if key == "raceway" then raceway else circuit, announced = false, counted = nil })
 	end
-	local OFF, RED, GREEN, AMBER = Color3.fromHex("#3a0d12"), Color3.fromHex("#ff2a3a"), Color3.fromHex("#3dff6a"), Color3.fromHex("#ffb020")
+	local function venueOf(key: any): Venue
+		for _, v in venues do
+			if v.key == key then
+				return v
+			end
+		end
+		return venues[1]
+	end
+	-- Whether a player is racing in either Grand Prix.
+	local function racingAny(userId: number): boolean
+		for _, v in venues do
+			if v.race:running(userId) then
+				return true
+			end
+		end
+		return false
+	end
 	-- Waiting for a car: amber lights sweep slowly along, so the arch reads as "on". Counting
 	-- down: steady amber, then red one by one over the last five seconds. GO: green.
-	local function setLights(t: number)
+	local function setLights(v: Venue, t: number)
+		local race = v.race
 		local heat = race.heat
-		for _, l in lights do
+		for _, l in v.lights do
 			local c = OFF
 			if heat then
 				local goAt = heat.goAt
@@ -386,11 +413,11 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 		end
 	end
 	local raceTo: number? = nil -- while the event's on: when it ends
-	local announced = false
-	local function heatOver()
+	local function heatOver(v: Venue)
+		local race = v.race
 		local first = race.finished[1]
-		if first and not announced then
-			announced = true
+		if first and not v.announced then
+			v.announced = true
 			-- Everyone who finished counts it for their crew as a race; the winner as a race won.
 			for i, f in race.finished do
 				QuestHooks.crewAct(f.id, "gp", i == 1)
@@ -400,49 +427,52 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 			if p then
 				setTitle(p, "race", "🏁 Grand Prix Winner")
 			end
-			toastAll(`🏁 {first.name} wins the Grand Prix!`)
-			if raceway and raceway.folder then
+			toastAll(`🏁 {first.name} wins the Grand Prix at the {v.name}!`)
+			local folder = v.api and v.api.folder
+			if folder then
 				local names = {}
 				for i = 1, 3 do
 					local f = race.finished[i]
 					names[i] = if f then string.upper(f.name) else ""
 				end
 				pcall(function()
-					(require(script.Parent.Raceway) :: any).showPodium(raceway.folder, names)
+					(require(script.Parent.Raceway) :: any).showPodium(folder, names)
 				end)
 			end
 		end
 	end
 	-- A fresh grid, waiting for its first car (while the event's on).
-	local function openGrid(t: number)
-		announced = false
+	local function openGrid(v: Venue, t: number)
+		v.announced = false
 		if raceTo and t < raceTo then
-			sendRaceAll(race:open({ start = t, closeAt = raceTo }))
+			sendRaceAll(v.race:open({ start = t, closeAt = raceTo }))
 		else
-			sendRaceAll(race:close("time"))
+			sendRaceAll(v.race:close("time"))
 		end
 	end
 	local function raceStart(from: number, to: number)
 		clearTitles("race")
 		raceTo = to
-		openGrid(from)
-		toastAll("🏁 The Grand Prix is on at the Cartopia Raceway! Tap the event to go to the grid.")
+		for _, v in venues do
+			openGrid(v, from)
+		end
+		toastAll("🏁 The Grand Prix is on at the Cartopia Raceway and the Hub Circuit! Tap the event to pick a track.")
 	end
-	local counted: number? = nil -- the heat whose countdown was announced
-	local function raceTick(t: number)
+	local function raceTick(v: Venue, t: number)
+		local race = v.race
 		local heat = race.heat
 		if not heat then
 			return
 		end
 		-- A race that's run its time, or that everyone's finished or left: the grid opens again.
 		if heat.stop and t >= heat.stop then
-			heatOver()
-			openGrid(t)
+			heatOver(v)
+			openGrid(v, t)
 			return
 		end
 		if heat.goAt and t > heat.goAt and next(race.racers) == nil then
-			heatOver()
-			openGrid(t)
+			heatOver(v)
+			openGrid(v, t)
 			return
 		end
 		-- Past the event's end, no car on the grid: done.
@@ -459,7 +489,7 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 				end
 				continue
 			end
-			if not race:running(player.UserId) and busy(player.UserId) then
+			if not race:running(player.UserId) and (busy(player.UserId) or racingAny(player.UserId)) then
 				continue
 			end
 			local p = root.Position
@@ -467,23 +497,29 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 		end
 		-- The first car's started a countdown: everyone hears so they can join.
 		local h = race.heat
-		if h and h.goAt and counted ~= h.start then
-			counted = h.start
-			toastAll(`🏁 The Grand Prix starts in {HubRace.COUNT} seconds! Tap the event to get on the grid.`)
+		if h and h.goAt and v.counted ~= h.start then
+			v.counted = h.start
+			toastAll(`🏁 The Grand Prix at the {v.name} starts in {HubRace.COUNT} seconds! Tap the event to get on a grid.`)
 		end
 	end
 	-- The event's over: no new races, but one already off finishes (raceTick runs it out).
 	local function raceEnd()
 		raceTo = nil
-		if not race:racing(now()) then
-			heatOver()
-			sendRaceAll(race:close("time"))
+		for _, v in venues do
+			if not v.race:racing(now()) then
+				heatOver(v)
+				sendRaceAll(v.race:close("time"))
+			end
 		end
 	end
 	if trial then
 		trial.OnServerEvent:Connect(function(player: Player, op: any)
-			if op == "quit" and race:running(player.UserId) then
-				sendRace(player, race:quit(player.UserId))
+			if op == "quit" then
+				for _, v in venues do
+					if v.race:running(player.UserId) then
+						sendRace(player, v.race:quit(player.UserId))
+					end
+				end
 			end
 		end)
 	end
@@ -603,12 +639,14 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 				local at = Vector3.new(L.x, 0, L.z) + Vector3.new(-1, 0, -1).Unit * (L.r + 40)
 				cf = CFrame.lookAt(at + Vector3.new(0, 5, 0), Vector3.new(L.x, 5, L.z))
 			elseif s.id == "race" then
-				-- Onto a free slot on the raceway's grid, in their car (the pit lane before it's on).
-				if raceway then
+				-- Onto a free slot on the grid of the track they picked (client/GpPick: "raceway"
+				-- or "hub"), in their car (its pit lane before it's on).
+				local api = venueOf(arg).api
+				if api then
 					if s.phase == "live" then
-						raceway.grid(player)
+						api.grid(player)
 					else
-						raceway.travel(player)
+						api.travel(player)
 					end
 				end
 				return
@@ -619,7 +657,9 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
-		race:leave(player.UserId)
+		for _, v in venues do
+			v.race:leave(player.UserId)
+		end
 		votes[player.UserId] = nil
 		lastThrow[player.UserId] = nil
 		titles[player.UserId] = nil
@@ -661,10 +701,12 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 				toastAll(`{fightIcon} The {fightName} is on in the Hub! Click, tap or press F to throw.`)
 			end
 		end
-		if race.heat then
-			raceTick(t)
+		for _, v in venues do
+			if v.race.heat then
+				raceTick(v, t)
+			end
+			setLights(v, t)
 		end
-		setLights(t)
 		slow += 0.1
 		if slow < 0.5 then
 			return
@@ -686,9 +728,18 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 				table.insert(top, { n = if p then p.DisplayName else "?", s = r.score })
 			end
 			info.scores = top
-		elseif current == "race" and race.heat then
-			-- goAt/stop are missing while the grid waits for its first car.
-			info.heat = { goAt = race.heat.goAt, stop = race.heat.stop, n = race:count(), open = race:gridOpen(t) }
+		elseif current == "race" then
+			-- Each track's heat (goAt/stop are missing while its grid waits for its first car); the
+			-- raceway's is also info.heat.
+			local heats = {}
+			for _, v in venues do
+				local race = v.race
+				if race.heat then
+					heats[v.key] = { goAt = race.heat.goAt, stop = race.heat.stop, n = race:count(), open = race:gridOpen(t) }
+				end
+			end
+			info.heats = heats
+			info.heat = heats.raceway
 		elseif current == "meet" then
 			local n = 0
 			for _, b in bays do
@@ -707,7 +758,7 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 	-- Whether a player is in a Grand Prix race now (server/Raceway leaves their lap timing off).
 	return {
 		running = function(userId: number): boolean
-			return race:running(userId)
+			return racingAny(userId)
 		end,
 	}
 end
