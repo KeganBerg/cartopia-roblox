@@ -539,6 +539,11 @@ remotes.Parent = ReplicatedStorage
 Prefs.start(DataStoreService:GetDataStore("Prefs_v1"), prefsRemote, Players)
 -- The cities and secrets each player has found (their Warp rows wait until then: Prefs.watchFound).
 Prefs.watchFound(Players, (require(ReplicatedStorage.Shared:WaitForChild("Places")) :: any).entered)
+-- Where everyone is, for the world map's pings (server/MapPings).
+do
+	local MapPings = require(script.MapPings) :: any
+	MapPings.start(Players)
+end
 GetIn.start(towns)
 
 Splash.start()

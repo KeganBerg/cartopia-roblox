@@ -488,22 +488,99 @@ function Warp.start(ctx: any)
 				end, p.id == "highvale" or p.id == "meridian", if p.id == "highvale" or p.id == "meridian" then 1 else nil)
 			end
 		end
-		-- Which way is north (the world's -z: the mountain pass side), in the card's corner: a
-		-- needle turned to point there, an N at its tip.
+		-- The compass, in the card's corner: the map is turned (Meridian to the right), so N, E, S
+		-- and W sit where those ways really point. North is the world's -z (the mountain pass
+		-- side, the Ironcrag rangers' cliffs), east +x (the lake and Eagle Rock).
 		do
-			local nx, ny = P.mapXY(0, -1000)
-			local ang = math.deg(math.atan2(nx, ny)) -- clockwise from straight up the card
-			local rose = Ui.new("Frame", { Name = "North", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -12), Size = UDim2.fromOffset(60, 60), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.1, ZIndex = 8, Parent = card }, {
+			local rose = Ui.new("Frame", { Name = "Compass", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -10), Size = UDim2.fromOffset(84, 84), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.1, ZIndex = 8, Parent = card }, {
 				Ui.round(),
 				Ui.stroke(3, Color3.fromHex("#5e35b1")),
 			})
-			local turn = Ui.new("Frame", { Name = "Needle", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(60, 60), BackgroundTransparency = 1, Rotation = ang, ZIndex = 9, Parent = rose })
-			Ui.new("Frame", { Name = "Tip", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(6, 20), BackgroundColor3 = Color3.fromHex("#e53935"), BorderSizePixel = 0, ZIndex = 9, Parent = turn }, { Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
-			Ui.new("Frame", { Name = "Tail", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(6, 14), BackgroundColor3 = Color3.fromHex("#90a4ae"), BorderSizePixel = 0, ZIndex = 9, Parent = turn }, { Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
-			-- The N stays upright, out past the needle's tip.
-			local r = math.rad(ang)
-			Ui.text({ Name = "N", Text = "N", TextSize = 18, Stroke = 2, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, math.sin(r) * 21, 0.5, -math.cos(r) * 21), Size = UDim2.fromOffset(18, 18), ZIndex = 10, Parent = rose })
+			for _, d in { { "N", 0, -1000, "#e53935" }, { "E", 1000, 0, "#37474f" }, { "S", 0, 1000, "#37474f" }, { "W", -1000, 0, "#37474f" } } do
+				local ax, ay = P.mapXY(d[2], d[3])
+				local len = math.sqrt(ax * ax + ay * ay)
+				local dx, dy = ax / len, -ay / len -- on screen: right, down
+				local ang = math.deg(math.atan2(dx, -dy)) -- clockwise from straight up the card
+				-- A spoke out from the middle, then the letter at its end, upright.
+				Ui.new("Frame", { Name = `Spoke{d[1]}`, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, dx * 7, 0.5, dy * 7), Size = UDim2.fromOffset(if d[1] == "N" then 5 else 3, 13), Rotation = ang, BackgroundColor3 = Color3.fromHex(if d[1] == "N" then "#e53935" else "#90a4ae"), BorderSizePixel = 0, ZIndex = 9, Parent = rose }, { Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+				Ui.text({ Name = d[1], Text = d[1], TextSize = if d[1] == "N" then 20 else 16, TextColor3 = Color3.fromHex(d[4]), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, dx * 30, 0.5, dy * 30), Size = UDim2.fromOffset(20, 20), ZIndex = 10, Parent = rose })
+			end
+			Ui.new("Frame", { Name = "Middle", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.fromHex("#5e35b1"), ZIndex = 10, Parent = rose }, { Ui.round() })
 		end
+		-- The others in this server: friends as their headshot in a green ring with their name,
+		-- everyone else a small orange dot (where they are comes from the server: MapAt, as far
+		-- players aren't streamed in). Kept up to date while the map is open.
+		local others: { [Player]: Frame } = {}
+		local friendOf: { [number]: boolean } = {}
+		local function pingFor(p: Player): Frame
+			local f = others[p]
+			if f then
+				return f
+			end
+			local friend = friendOf[p.UserId] == true
+			if friend then
+				local okName, shown = pcall(function()
+					return p.DisplayName
+				end)
+				f = Ui.new("Frame", { Name = `Friend{p.UserId}`, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = Ui.WHITE, ZIndex = 7, Parent = area }, {
+					Ui.round(),
+					Ui.stroke(3, Color3.fromHex("#2e9d4f")),
+				})
+				Ui.new("ImageLabel", { Name = "Face", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = `rbxthumb://type=AvatarHeadShot&id={p.UserId}&w=60&h=60`, ZIndex = 7, Parent = f }, { Ui.round() })
+				Ui.text({ Name = "Name", Text = if okName and shown then shown else p.Name, TextSize = 14, Stroke = 2, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 2), Size = UDim2.fromOffset(120, 16), ZIndex = 7, Parent = f })
+			else
+				f = Ui.new("Frame", { Name = `Player{p.UserId}`, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(12, 12), BackgroundColor3 = Color3.fromHex("#ff8f00"), ZIndex = 6, Parent = area }, {
+					Ui.round(),
+					Ui.stroke(2, Ui.WHITE),
+				})
+			end
+			others[p] = f :: Frame
+			return f :: Frame
+		end
+		local function pings()
+			for _, p in Players:GetPlayers() do
+				if p == me then
+					continue
+				end
+				local at = p:GetAttribute("MapAt")
+				local f = others[p]
+				-- (A friend found after their dot was drawn: drawn again as a friend.)
+				if f and friendOf[p.UserId] and not string.find(f.Name, "^Friend") then
+					f:Destroy()
+					others[p] = nil
+					f = nil
+				end
+				if typeof(at) == "Vector2" then
+					-- (One player's ping going wrong never takes the map down with it.)
+					local ok, ping = pcall(function()
+						return f or pingFor(p)
+					end)
+					if ok and ping then
+						ping.Position = mapPos(P, at.X, at.Y)
+						ping.Visible = true
+					end
+				elseif f then
+					f.Visible = false
+				end
+			end
+			for p, f in others do
+				if p.Parent ~= Players then
+					f:Destroy()
+					others[p] = nil
+				end
+			end
+		end
+		task.spawn(function()
+			for _, p in Players:GetPlayers() do
+				if p ~= me and friendOf[p.UserId] == nil then
+					local ok, yes = pcall(function()
+						return me:IsFriendsWith(p.UserId)
+					end)
+					friendOf[p.UserId] = ok and yes == true
+				end
+			end
+		end)
+		pings()
 		-- You: a dot with a soft ring, following you while the map is open.
 		local you = Ui.new("Frame", { Name = "You", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = Color3.fromHex("#2f6fd6"), ZIndex = 7, Parent = area }, {
 			Ui.round(),
@@ -521,8 +598,13 @@ function Warp.start(ctx: any)
 		follow()
 		task.spawn(function()
 			local t0 = os.clock()
+			local lastPing = 0
 			while card.Parent do
 				follow()
+				if os.clock() - lastPing > 0.5 then
+					lastPing = os.clock()
+					pings()
+				end
 				local f = ((os.clock() - t0) % 1.6) / 1.6
 				ring.Size = UDim2.fromOffset(18 + 18 * f, 18 + 18 * f)
 				ring.BackgroundTransparency = 0.55 + 0.45 * f
