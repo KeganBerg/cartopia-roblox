@@ -836,6 +836,34 @@ Auras.LOOKS = {
 		pillars = { { x = 0, z = 0, height = 90, width = 1.6, colors = { "#ffffff", "#b7c9ff", "#1b2350" } } },
 		trail = { width = 3.6, life = 1.4, colors = { "#f4f7ff", "#b7c9ff", "#1b2350" } },
 	},
+	-- The Phantom of the Highway's (Danny Vale's car, left by his memorial): spectre. A pale ghost
+	-- light: wisps streaming off you as if at speed, a cold mist at your feet, headlight streaks
+	-- circling, a faint pale pillar.
+	spectre = {
+		colors = { "#f2fdff", "#9fe8ff", "#16324a" },
+		blurb = "Spectre: the Phantom's pale glow, ghost wisps streaming off you and a cold highway mist",
+		icon = WISP,
+		emit = {
+			-- Ghost wisps peeling off and streaming back and up, as if you're doing 150.
+			{ at = V(0, -0.6, 0), tex = WISP, rate = 7, life = { 1.1, 1.5 }, speed = { 1.4, 2.4 }, spread = 70, size = { 1.2, 2.2 }, accel = V(0, 1.4, 0), spin = 180, drag = 1.5, light = 0.55, colors = { "#ffffff", "#9fe8ff" } },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 2, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 5.5, 6.5 }, light = 0.4, colors = { "#9fe8ff" }, locked = true },
+			-- A cold mist pooling at your feet, turning slowly.
+			{ at = V(0, FEET + 0.1, 0), tex = WISP, rate = 1.8, life = { 1.8, 2.4 }, speed = { 0.01, 0.01 }, size = { 6, 7.5 }, light = 0.35, colors = { "#e8fbff", "#6fb8d6" }, locked = true, flat = true, spin = 160 },
+			{ at = V(0, FEET + 0.3, 0), tex = SMOKE, rate = 3, life = { 1.6, 2.2 }, speed = { 0.3, 0.7 }, spread = 80, size = { 2.2, 3.4 }, light = 0.15, colors = { "#cfeefa", "#9fe8ff" } },
+			flatRing(FEET + 0.06, 2.8, { "#f2fdff", "#9fe8ff" }, 0.85),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.8, width = 0.28, colors = { "#f2fdff", "#9fe8ff" }, spin = -0.5 },
+			{ y = -0.4, r = 2.4, width = 0.12, colors = { "#e8fbff", "#4f9fc4" }, tilt = 16, spin = 0.8 },
+		},
+		orbits = {
+			-- Headlight streaks racing round you.
+			{ n = 2, r = 2.6, y = -1.2, speed = 1.6, tilt = 8, emit = comet({ "#ffffff", "#9fe8ff" }, 0.9, 1.1) },
+			{ n = 2, r = 2.1, y = 0.7, speed = -1.3, tilt = -12, emit = comet({ "#e8fbff", "#9fe8ff" }, 0.7, 0.9) },
+		},
+		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#ffffff", "#9fe8ff", "#16324a" } } },
+		trail = { width = 3.8, life = 1.6, colors = { "#f2fdff", "#9fe8ff", "#16324a" } },
+	},
 	tidecaller = {
 		colors = { "#e8fbff", "#2ec4c4", "#0b3a5a" },
 		blurb = "The Saltwind's sea: a whirlpool at your feet, spray and foam, a waterspout and the captain's gold",

@@ -92,6 +92,9 @@ require(script.Skyframe).start()
 -- The Meridian Museum in the old town and its secret, the Midnight Museum heist (client/Museum,
 -- shared/Museum).
 require(script.Museum).start()
+-- The Phantom of the Highway: the pale car at night, its midnight races and its car (client/Phantom,
+-- shared/Phantom).
+require(script.Phantom).start()
 require(script.TownSquare).start()
 require(script.GetIn).start()
 require(script.StuntPark).start()

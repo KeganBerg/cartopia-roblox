@@ -26,6 +26,10 @@ return function(test)
 				if q.id == "museum" and (k == 1 or k >= 8) then
 					continue
 				end
+				-- (The Phantom's sighting, races and car are client/Phantom's: tests/phantom.)
+				if q.id == "phantom" and (k == 1 or k >= 6) then
+					continue
+				end
 				local found = false
 				for _, g in groups do
 					if g.quest == q.id and (g.x - s.x) ^ 2 + (g.z - s.z) ^ 2 < (SideQuests.REACH + 14) ^ 2 then
