@@ -809,7 +809,8 @@ local function level1Extras(): { Piece }
 		put(out, f, "StepEdge", "Block", 0, 1.0 + k * 1.0 - 0.05, 6.1 + k * 1.6, HALF1 * 2 - 0.4, 0.12, 0.25, "#4b453a", "Slate", { fine = true })
 	end
 	for _, e in { -1, 1 } do
-		put(out, f, "StairWall", "Block", e * (HALF1 + 0.5), 9, 11, 1, 22, 22, STONE_DARK, "Limestone", { solid = true })
+		-- (Its ends just inside the walls it meets, not flush with their faces.)
+		put(out, f, "StairWall", "Block", e * (HALF1 + 0.5), 9, 11, 1, 22, 21.9, STONE_DARK, "Limestone", { solid = true })
 		-- Bones stacked up the stair's sides, stepping up with it.
 		for k = 0, 4 do
 			put(out, f, "BoneBank", "Block", e * (HALF1 - 0.3), 1.2 + k * 2, 7.5 + k * 3.2, 0.6, 2.4, 3.2, BONE_OLD, "Pebble", {})
@@ -1205,7 +1206,8 @@ local function hopPieces(out: { Piece }, list: { Hop }, look: string)
 		if look == "crypt" then
 			if h.kind == "pillar" then
 				put(out, f, "Pillar", "Cylinder", 0, -6, 0, 12, h.w, h.w, "#5f6a60", "Slate", { rz = HALF_PI, solid = true })
-				put(out, f, "PillarCap", "Cylinder", 0, -0.25, 0, 0.5, h.w + 0.6, h.w + 0.6, "#6d7a6e", "Slate", { rz = HALF_PI, solid = true })
+				-- (Its top a little over the pillar's, not flush: flush tops flicker.)
+				put(out, f, "PillarCap", "Cylinder", 0, -0.2, 0, 0.5, h.w + 0.6, h.w + 0.6, "#6d7a6e", "Slate", { rz = HALF_PI, solid = true })
 				put(out, f, "Moss", "Cylinder", 0, -3.2, 0, 0.8, h.w + 0.1, h.w + 0.1, "#2e4a2a", "Grass", { rz = HALF_PI, fine = true })
 			elseif h.kind == "crumble" then
 				-- A tomb slab on a sunken coffin: it sinks when stood on.

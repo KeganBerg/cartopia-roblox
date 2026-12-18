@@ -1263,7 +1263,8 @@ local function buildCave(): { Piece }
 		for _, u in { -3.2, 0, 3.2 } do
 			put(list, fr, "Band", "Block", u, 2, 0, ID, 0.5, 4.2, 4.75, "#ffc93c", "Metal")
 		end
-		put(list, fr, "Lid", "Cylinder", 0, 4, 0, ID, 6.9, 4.5, 4.5, "#7a4a24", "WoodPlanks")
+		-- (A little shorter than the chest, so its ends sit inside the end bands, not flush with them.)
+		put(list, fr, "Lid", "Cylinder", 0, 4, 0, ID, 6.7, 4.5, 4.5, "#7a4a24", "WoodPlanks")
 		put(list, fr, "Lock", "Block", 0, 3.4, -2.35, ID, 1, 1.4, 0.3, "#ffd34d", "Metal")
 		for k = 1, 14 do
 			local cx, cz = (hash(k, 21) - 0.5) * 16, -4 - hash(k, 22) * 6

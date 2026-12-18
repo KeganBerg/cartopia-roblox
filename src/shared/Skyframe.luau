@@ -855,11 +855,12 @@ local function curtain(out: { Piece }, k: number)
 				local a0 = s0 + (s1 - s0) * q / n
 				local a1 = s0 + (s1 - s0) * (q + 1) / n
 				local boarded = k == 0
+				-- (0.16 thick: at 0.2 its outer face was flush with the corner columns' casing.)
 				if side[1] == "l" then
-					box(out, if boarded then "Boarding" else "Glass", a0 + 0.1, a1 - 0.1, y0, y1, at - 0.1, at + 0.1, if boarded then PLY else GLASS, if boarded then "WoodPlanks" else "Glass", { t = if boarded then nil else 0.35, solid = true })
+					box(out, if boarded then "Boarding" else "Glass", a0 + 0.1, a1 - 0.1, y0, y1, at - 0.08, at + 0.08, if boarded then PLY else GLASS, if boarded then "WoodPlanks" else "Glass", { t = if boarded then nil else 0.35, solid = true })
 					box(out, "Mullion", a0 - 0.15, a0 + 0.15, y0 + 0.02, y1 - 0.02, at - 0.25, at + 0.25, "#5c646b", "Metal", { tier = "fine" })
 				else
-					box(out, if boarded then "Boarding" else "Glass", at - 0.1, at + 0.1, y0, y1, a0 + 0.1, a1 - 0.1, if boarded then PLY else GLASS, if boarded then "WoodPlanks" else "Glass", { t = if boarded then nil else 0.35, solid = true })
+					box(out, if boarded then "Boarding" else "Glass", at - 0.08, at + 0.08, y0, y1, a0 + 0.1, a1 - 0.1, if boarded then PLY else GLASS, if boarded then "WoodPlanks" else "Glass", { t = if boarded then nil else 0.35, solid = true })
 					box(out, "Mullion", at - 0.25, at + 0.25, y0 + 0.02, y1 - 0.02, a0 - 0.15, a0 + 0.15, "#5c646b", "Metal", { tier = "fine" })
 				end
 			end
@@ -1154,6 +1155,13 @@ local function build(): ({ Piece }, { Piece })
 		for _, a in { a0 - 0.15, a1 + 0.15 } do
 			rod(out, "Stringer", a, y0 - 0.4, l0, a, y1 - 0.4, l1, 0.8, GALV_DARK, "Metal", nil, true)
 			rod(out, "StairRail", a, y0 + 3.4, l0, a, y1 + 3.4, l1, 0.2, YELLOW, "Metal")
+			-- Posts up from the stringer, so the rail isn't hanging in the air.
+			local posts = math.max(2, math.floor(math.abs(l1 - l0) / 5) + 1)
+			for j = 0, posts - 1 do
+				local t = (j + 0.5) / posts
+				local py, pl = y0 + (y1 - y0) * t, l0 + (l1 - l0) * t
+				rod(out, "RailPost", a, py, pl, a, py + 3.4, pl, 0.2, YELLOW, "Metal", { tier = if j % 2 == 1 then "fine" else nil })
+			end
 		end
 	end
 	stair(6, -42, -36, 10, 30)
@@ -1670,8 +1678,9 @@ local function build(): ({ Piece }, { Piece })
 			rod(out, "JibStringer", ma - 10, SLEW_Y - 0.2, ml + sd * 2.5, ma - 17, jy0 + 0.4, ml + sd * 2.5, 0.25, YELLOW, "Metal", nil, true)
 			rod(out, "JibStepRail", ma - 10, SLEW_Y + 3.4, ml + sd * 2.5, ma - 17, jy0 + 4, ml + sd * 2.5, 0.2, YELLOW, "Metal", nil, true)
 		end
-		put(out, "JibName", "Block", (tipA + ma) / 2 + 30, jy0 + 3.6, ml + 3.2, 40, 4.4, 0.1, NAVY, "SmoothPlastic", { text = "MERIDIAN SKYFRAME", textFace = "Back", tc = YELLOW })
-		put(out, "JibName", "Block", (tipA + ma) / 2 + 30, jy0 + 3.6, ml - 3.2, 40, 4.4, 0.1, NAVY, "SmoothPlastic", { text = "MERIDIAN SKYFRAME", textFace = "Front", tc = YELLOW })
+		-- (The name boards hung on the bottom chords' outer faces, standing on nothing else.)
+		put(out, "JibName", "Block", (tipA + ma) / 2 + 30, jy0 + 2.6, ml + 3.45, 40, 4.4, 0.1, NAVY, "SmoothPlastic", { text = "MERIDIAN SKYFRAME", textFace = "Back", tc = YELLOW })
+		put(out, "JibName", "Block", (tipA + ma) / 2 + 30, jy0 + 2.6, ml - 3.45, 40, 4.4, 0.1, NAVY, "SmoothPlastic", { text = "MERIDIAN SKYFRAME", textFace = "Front", tc = YELLOW })
 		put(out, "TipLamp", "Ball", tipA, jy1 + 0.8, ml, 1, 1, 1, "#ff2a1a", "Neon", { tag = "beacon", light = { colour = "#ff3020", range = 16, brightness = 0.8 } })
 		put(far, "TipLamp", "Ball", tipA, jy1 + 0.8, ml, 1.4, 1.4, 1.4, "#ff2a1a", "Neon", { tag = "beacon" })
 		-- Pendants (bars from the apex to the jib and counter-jib).

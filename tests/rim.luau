@@ -173,7 +173,7 @@ return function(test)
 				end
 				assert(math.abs(p.u) < W / 2 + 2, `{c.kind} {p.n} off its pad at u {p.u}`)
 				-- (The quarry's benches are cut back into the cliff: Landscape.quarryCut.)
-				local cut = p.n == "MouthRock" or p.n == "BenchStone"
+				local cut = p.n == "MouthRock" or p.n == "BenchStone" or string.find(p.n, "^Mine") ~= nil or p.n == "Rail" or p.n == "Sleeper"
 				assert(p.v > -D / 2 and p.v < B + (if cut then 40 else 10), `{c.kind} {p.n} off its pad at v {p.v}`)
 				-- Nothing stands in the rock, but the mine's mouth and the quarry's cut set into it.
 				local x, z = at(p.u, p.v)

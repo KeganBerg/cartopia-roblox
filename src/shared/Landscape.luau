@@ -1245,15 +1245,63 @@ end
 -- sides ease back into the cliff over QUARRY_EDGE.
 Landscape.QUARRY_FRONT, Landscape.QUARRY_STEP, Landscape.QUARRY_RISE, Landscape.QUARRY_HALF = 57, 12, 24, 48
 Landscape.QUARRY_MOUTH = 6.4 -- the mine's slot's half width (its timber frame's outer edge)
+Landscape.QUARRY_SLOT = 11 -- how far the mine's slot runs into the bottom bench
+Landscape.QUARRY_BLOCK = 6
 local QUARRY_EDGE = 10
+-- How far face k (k >= 1: the face rising to bench k; 0: the bottom bench's own front) stands
+-- forward of its line at u: 0 to 3 studs, block by block. The bottom bench's front stays true
+-- by the mine and its ladder (|u| < 26) and keeps off the pad (1.5 at most).
+function Landscape.quarryJag(u: number, k: number): number
+	if k <= 0 and math.abs(u) < 26 then
+		return 0
+	end
+	local b = math.floor(u / Landscape.QUARRY_BLOCK)
+	return (if k <= 0 then -1.5 else -3) * hash(b, k, 431)
+end
+
+-- Is (x, z) in or round the quarry's cut (the cliff it is cut into included)? Its rock shows
+-- its strata there (Landscape.quarryStrata), the cut's faces and the cliff round them alike.
+function Landscape.inQuarry(x: number, z: number): boolean
+	for _, c in CAMPS do
+		if c.kind == "quarry" then
+			local dx, dz = x - c.x, z - c.z
+			local u = dx * c.ax + dz * c.az
+			local v = dx * c.ox + dz * c.oz
+			local reach = 90 + 30 * fbm(u / 40, v / 40, 432, 2)
+			return v > Landscape.QUARRY_FRONT - 6 and v < 320 and math.abs(u) < reach
+		end
+	end
+	return false
+end
+
+-- The quarry's rock at height y: courses of grey granite and darker slate, a few studs each,
+-- like the lifts it was cut in.
+function Landscape.quarryStrata(x: number, y: number, z: number): string
+	local course = math.floor((y + 3 * fbm(x / 60, z / 60, 433, 2)) / 5)
+	return if hash(course, 0, 434) < 0.45 then "Slate" else "Rock"
+end
 function Landscape.quarryCut(camp: Camp, x: number, z: number, h: number): number
 	local dx, dz = x - camp.x, z - camp.z
 	local u = dx * camp.ax + dz * camp.az
 	local v = dx * camp.ox + dz * camp.oz
-	if v < Landscape.QUARRY_FRONT then
+	if v < Landscape.QUARRY_FRONT - 3 then
 		return h
 	end
+	-- Each face is cut in blocks QUARRY_BLOCK wide, every block's face standing a little
+	-- forward of its line (Landscape.quarryJag), so no face is one flat sheet: the bench is the
+	-- last face at or in front of v.
+	local function face(i: number): number
+		return Landscape.QUARRY_FRONT + i * Landscape.QUARRY_STEP + Landscape.quarryJag(u, i)
+	end
 	local k = math.floor((v - Landscape.QUARRY_FRONT) / Landscape.QUARRY_STEP)
+	if v >= face(k + 1) then
+		k += 1
+	elseif v < face(k) then
+		k -= 1
+	end
+	if k < 0 then
+		return h
+	end
 	local half = Landscape.QUARRY_HALF - 3 * k
 	if half <= 6 then
 		return h
@@ -1266,7 +1314,7 @@ function Landscape.quarryCut(camp: Camp, x: number, z: number, h: number): numbe
 	local want: number
 	if k == 0 then
 		-- The bottom bench, the mine's slot through its face.
-		want = if math.abs(u) < Landscape.QUARRY_MOUTH and v < Landscape.QUARRY_FRONT + 7 then camp.y else floor
+		want = if math.abs(u) < Landscape.QUARRY_MOUTH and v < Landscape.QUARRY_FRONT + Landscape.QUARRY_SLOT then camp.y else floor
 	else
 		want = math.min(h, floor)
 	end
