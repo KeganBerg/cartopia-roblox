@@ -641,7 +641,7 @@ end
 -- Builds the roof into kit (W by D, the floor's frame). keep: spots set pieces stay off
 -- ({ a, b, r } circles, e.g. a helipad), and skip: how many terrace cells nearest the lift to
 -- leave empty (a home's hot tub goes there).
-function Rooftops.build(kit: any, W: number, D: number, opts: { keep: { { number } }?, skip: number? }?)
+function Rooftops.build(kit: any, W: number, D: number, opts: { keep: { { number } }?, skip: number? }?): { { number } }
 	local o: { keep: { { number } }?, skip: number? } = opts or {}
 	kit:box("Floor", 0, -0.6, 0, W, 0.6, D, MEMBRANE, "Concrete", true)
 	-- The roofing's seams, a sheet every 16 studs each way.
@@ -729,8 +729,13 @@ function Rooftops.build(kit: any, W: number, D: number, opts: { keep: { { number
 		end
 	end
 	local shift = math.floor(kit:r(71) * #TERRACE)
+	local skipped: { { number } } = {}
 	for i, cell in terrace do
-		if i <= skip or #kit.out > BUDGET then
+		if i <= skip then
+			table.insert(skipped, cell)
+			continue
+		end
+		if #kit.out > BUDGET then
 			continue
 		end
 		local a, b = cell[1], cell[2]
@@ -801,6 +806,7 @@ function Rooftops.build(kit: any, W: number, D: number, opts: { keep: { { number
 		FAR[1 + (i + pshift) % #FAR](kit, a, b, c)
 		dotted += 1
 	end
+	return skipped
 end
 
 return Rooftops

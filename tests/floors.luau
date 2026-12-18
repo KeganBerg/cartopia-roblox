@@ -36,7 +36,8 @@ return function(test)
 				-- Inside a segment's footprint, clear of its faces.
 				local inside = false
 				for _, s in t.segs do
-					local inset = if f.kind == "roof" then 1 else Floors.INSET
+					-- (A home tower's home storeys are its whole top block: their glass is its faces.)
+					local inset = if f.homes and f.kind ~= "roof" then 0 elseif f.kind == "roof" then 1 else Floors.INSET
 					if f.y >= s[1] - 0.01 and f.y <= s[2] + (if f.kind == "roof" then 0.16 else 0.01) and f.W <= s[5] - 2 * inset + 0.01 and f.D <= s[6] - 2 * inset + 0.01 then
 						inside = true
 					end
@@ -63,10 +64,10 @@ return function(test)
 					if p.n == "LiftCall" then
 						calls += 1
 					end
-					-- Nothing solid where you step out of the lift (in front of the doors).
-					if p.solid and p.n ~= "Floor" and p.n ~= "Core" then
+					-- Nothing solid where you step out of the lift (in front of the doors; the ceiling is overhead).
+					if p.solid and p.n ~= "Floor" and p.n ~= "Core" and p.y < 7 and p.h > 0.3 then
 						local hw, hd = p.w / 2, p.d / 2
-						if p.ry or p.rz then
+						if (p.ry and p.ry % math.pi ~= 0) or p.rz then
 							hw, hd = math.max(p.w, p.h, p.d) / 2, math.max(p.w, p.h, p.d) / 2
 						end
 						local a, b = Floors.SPAWN[1], Floors.SPAWN[2]
@@ -79,6 +80,27 @@ return function(test)
 				end
 			end
 		end
+	end)
+
+	test("floors: apartment storeys are separate flats behind shut doors, one show home, nobody inside", function()
+		for _, kind in { "apartments", "lofts" } do
+			for _, size in { { 140, 140 }, { 120, 80 }, { 72, 110 } } do
+				local f = { label = "9", name = "x", kind = kind, y = 0, x = 0, z = 0, yaw = 0, W = size[1], D = size[2], seed = 77 }
+				local pieces, people = Floors.room(f)
+				local doors, shows, walls = 0, 0, 0
+				for _, p in pieces do
+					assert(p.m ~= "Fabric", `{kind}: {p.n} in {p.m}`)
+					doors += if p.n == "FlatDoor" then 1 else 0
+					walls += if p.n == "FlatWall" then 1 else 0
+					shows += if p.n == "FlatPlate" and p.text == "SHOW HOME" then 1 else 0
+				end
+				assert(doors >= 3 and walls >= 3 * (doors + 1), `{kind} {size[1]}x{size[2]}: {doors} doors, {walls} walls`)
+				assert(shows == 1, `{kind}: {shows} show homes`)
+				assert(#people == 0, `{kind}: people in private flats`)
+			end
+		end
+		-- A floor too shallow for two rows of flats is planned as offices instead.
+		assert(Floors.flatsTier(140, 60) == nil and Floors.flatsTier(140, 72) == "loft" and Floors.flatsTier(90, 140) == "apartment")
 	end)
 
 	test("roofs: every tower's roof reaches its edge, a parapet round it, the sign clear of the eave", function()

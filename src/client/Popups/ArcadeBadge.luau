@@ -11,6 +11,7 @@ local store = require(Game.store) :: any
 local merge = require(Game.merge) :: any
 local Town = require(script.Parent.Parent.Town)
 local Ui = require(script.Parent.Parent.Ui)
+local TapPop = require(script.Parent.Parent.TapPop)
 local Placement = require(script.Parent.Parent.Placement)
 
 local ArcadeBadge = {}
@@ -43,6 +44,7 @@ local function make(model: Model, parent: Instance, open: () -> ()): Badge
 	Ui.text({ Text = "🕹️", TextSize = 20, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = face })
 	Ui.new("Frame", { Name = "Tail", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 36), Size = UDim2.fromOffset(9, 9), Rotation = 45, BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 1, Parent = gui })
 	face.Activated:Connect(open)
+	TapPop.wrap(gui, { face })
 	return { gui = gui, face = face :: any }
 end
 

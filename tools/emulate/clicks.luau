@@ -1642,7 +1642,8 @@ local function adminCheck()
 			Emu.resumeWaits()
 		end
 	end
-	press(find(holder, "AdminButton"))
+	-- (The panel puts its button in the HUD, under STORE.)
+	press(find(holder, "AdminButton") or find(player.PlayerGui, "AdminButton"))
 	assert(find(holder, "Panel"), "the admin panel didn't open")
 	local pages = { "Money", "Cars", "World", "Move", "Players", "Live", "Codes" }
 	for _, name in pages do

@@ -14,6 +14,10 @@ local MetroEdge = require("../../src/shared/MetroEdge")
 local Interiors = require("../../src/shared/Interiors")
 local Floors = require("../../src/shared/Floors")
 local FarmProps = require("../../src/shared/FarmProps")
+local Homes = require("../../src/shared/Homes")
+local HomeTowers = require("../../src/shared/HomeTowers")
+local HomeRooms = require("../../src/shared/HomeRooms")
+local HomeFurniture = require("../../src/shared/HomeFurniture")
 
 local args = ({ ... } :: any)
 local season = args[1] or "winter"
@@ -71,6 +75,45 @@ for i = 1, #lobbies, 4 do
 		room(`roof of lobby tower {i}`, (Floors.room(plan[#plan])), 0)
 	end
 end
+-- Players' homes: a storey of each tier (shell, halls, every flat furnished as shown), and every
+-- piece of furniture on its own.
+local towers = HomeTowers.list(Metro, Downtown, Landscape)
+-- (Penthouses: the first, the deepest and the shallowest, and one turned across its tower, since
+-- their rooms come and go with the floor's size.)
+local storeys = {}
+for _, tier in { "loft", "apartment" } do
+	table.insert(storeys, { tier, HomeTowers.storey(HomeTowers.flats(towers, tier)[1].f) })
+end
+do
+	local deep, shallow, turned
+	for _, e in HomeTowers.flats(towers, "penthouse") do
+		local st = HomeTowers.storey(e.f)
+		if not deep or st.T > deep.T then deep = st end
+		if not shallow or st.T < shallow.T then shallow = st end
+		if not turned and math.abs(math.sin(st.turn)) > 0.5 and st.T > 120 then turned = st end
+	end
+	table.insert(storeys, { "penthouse", HomeTowers.storey(HomeTowers.flats(towers, "penthouse")[1].f) })
+	table.insert(storeys, { "penthouse deep", deep })
+	table.insert(storeys, { "penthouse shallow", shallow })
+	if turned then table.insert(storeys, { "penthouse turned", turned }) end
+end
+for _, e in storeys do
+	local tier, st = e[1], e[2]
+	local pieces = {}
+	for _, list in { HomeRooms.shell(st, "#cfd8dc"), HomeRooms.inside(st) } do
+		table.move(list, 1, #list, #pieces + 1, pieces)
+	end
+	if st.tier ~= "penthouse" then
+		local list = HomeRooms.flat(st, st.flats[1], true)
+		table.move(list, 1, #list, #pieces + 1, pieces)
+	end
+	room(`{tier} home storey`, pieces, 0)
+end
+for _, it in Homes.ITEMS do
+	local out = {}
+	HomeFurniture.draw(HomeRooms.kit(out, 0, 0, 0, 1), it, "#e53935")
+	room(`home furniture {it.id}`, out, 0)
+end
 for _, k in FarmProps.GALLERY do
 	if k ~= "bird" then
 		room(`farm {k}`, FarmProps.gallery(k, season), FarmProps.SINK)
@@ -80,8 +123,20 @@ for _, k in { "farm", "orchard", "windmill", "dairy", "vineyard", "ranch" } do
 	room(`{k} farmstead`, FarmProps.pieces(k, 3, season), FarmProps.SINK)
 end
 
+local rings = {}
+for _, t in towers do
+	local x, y, z, yaw = HomeTowers.ringAt(t)
+	local tries = {}
+	for a = -12, 12, 2 do
+		local tx, _, tz = HomeTowers.ringAt(t, a)
+		table.insert(tries, { a = a, x = tx, z = tz })
+	end
+	table.insert(rings, { key = t.key, x = x, y = y, z = z, yaw = yaw, r = HomeTowers.RING_R, tries = tries })
+end
+
 print(enc({
 	rooms = rooms,
+	homeRings = rings,
 	season = season,
 	metro = Metro.spots(season),
 	downtown = Downtown.spots(Landscape, season),
