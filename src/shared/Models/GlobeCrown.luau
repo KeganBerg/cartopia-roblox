@@ -32,6 +32,12 @@ GlobeCrown.SEA = "#1d4f8f"
 GlobeCrown.LAND = "#e8b84a"
 GlobeCrown.NAVY = "#14243b"
 GlobeCrown.LETTERS = "#ffd66b"
+-- How far the globe (with its meridian and pins) is lifted on a taller bronze stem. The web's sits
+-- about 2 studs over the crown's piers, fine from its overhead camera, but from the street the
+-- crown's near edge hid its lower third and it looked sunk into the tower (Kegan, 2026-12-18).
+GlobeCrown.LIFT = 7
+GlobeCrown.BRONZE = "#8a6a2a"
+GlobeCrown.GOLD = "#d9a83a"
 
 -- The web's map: blobs (x, y, rx, ry) on a 512 x 256 picture wrapped round the sphere.
 GlobeCrown.MAP = {
@@ -171,6 +177,32 @@ function GlobeCrown.dress(model: Model)
 	if not ball then
 		return
 	end
+	-- Up onto a taller stem: everything over the stem's top round the globe (the globe, its band
+	-- and trims, the meridian, its pins and beacon), and a bronze column with gold collars under it.
+	local lift = GlobeCrown.LIFT
+	local middle = ball.CFrame.Position
+	local foot = middle.Y - R - 1.5 -- (under the lower pin's foot, over the old stem's top)
+	for _, d in model:GetChildren() do
+		if d:IsA("BasePart") then
+			local at = d.CFrame.Position
+			if at.Y > foot and Vector2.new(at.X - middle.X, at.Z - middle.Z).Magnitude < GlobeCrown.BAND + 4 then
+				d.CFrame = d.CFrame + Vector3.new(0, lift, 0)
+			end
+		end
+	end
+	-- The stem's top, where the meridian's foot sits: the web's ARC (13.8 studs) down its tilt
+	-- (0.36 rad) from the globe's middle.
+	local stemTop = middle.Y - 13.8 * math.cos(0.36)
+	local base = Vector3.new(middle.X + 13.8 * math.sin(0.36), stemTop, middle.Z)
+	local function drum(name: string, dia: number, y0: number, y1: number, hex: string)
+		local p = newPart(model, name, Vector3.new(y1 - y0, dia, dia), CFrame.new(base.X, (y0 + y1) / 2, base.Z) * CFrame.Angles(0, 0, math.pi / 2), hex, Enum.Material.Metal)
+		p.Shape = Enum.PartType.Cylinder
+		p.CastShadow = true
+	end
+	drum("Stem", 3, stemTop - 1, stemTop + lift + 0.2, GlobeCrown.BRONZE)
+	drum("StemCollar", 4.4, stemTop - 0.6, stemTop + 0.6, GlobeCrown.GOLD)
+	drum("StemCollar", 3.6, stemTop + lift * 0.5 - 0.35, stemTop + lift * 0.5 + 0.35, GlobeCrown.GOLD)
+	drum("StemCollar", 3.8, stemTop + lift - 0.5, stemTop + lift + 0.3, GlobeCrown.GOLD)
 	local frame = ball.CFrame -- the globe's own frame: its middle, y up the tilted axis
 	local globe = Instance.new("Model")
 	globe.Name = "Globe"
