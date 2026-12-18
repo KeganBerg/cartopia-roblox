@@ -158,6 +158,13 @@ local function farmAt(f: any, u: number, v: number): (number, number)
 	return f.x + f.ax * u + f.ox * v, f.z + f.az * u + f.oz * v
 end
 
+-- A farm as the quests name it, so you can find it (Kegan, 2026-12-18): its name and how to know
+-- it from the road, "Quill Field Dairy (green barn, giant sheep at the gate)" (shared/FarmProps).
+local function farmWords(f: any): string
+	return FarmProps.words(f.kind, f.seed)
+end
+SideQuests.farmWords = farmWords
+
 -- The farm of a kind nearest the way (dx, dz) from the world's middle.
 local function farmToward(kind: string, dx: number, dz: number): any
 	local best, bestD = nil, -math.huge
@@ -353,11 +360,11 @@ local function build(): { Quest }
 			return (a.x - f.x) ^ 2 + (a.z - f.z) ^ 2 < (b.x - f.x) ^ 2 + (b.z - f.z) ^ 2
 		end)
 		local steps = {}
-		local texts = { "First load to the neighbours.", "Next farm along wants some too.", "Last load, a bit further on." }
 		for k = 1, 3 do
 			local g = others[k * 2 - 1] or others[k]
 			local x, z = farmAt(g, 0, -44)
-			table.insert(steps, { x = x, y = g.y, z = z, text = texts[k], farm = g } :: any)
+			local text = if k == 1 then `First load to the neighbours: {farmWords(g)}.` elseif k == 2 then `Next, {farmWords(g)} wants some too.` else `Last load, a bit further on: {farmWords(g)}.`
+			table.insert(steps, { x = x, y = g.y, z = z, text = text, farm = g } :: any)
 		end
 		table.insert(quests, {
 			id = "hay",
@@ -647,8 +654,8 @@ local function build(): { Quest }
 			after = { id = "cata1", step = 2 },
 			steps = {
 				{ x = e.clerk.x, y = e.clerk.y, z = e.clerk.z, text = `First, Silas's post: the clerk out front of the {e.hotel.name} in Highvale keeps it for him.` },
-				{ x = lx, y = oil.y, z = lz, text = "A bundle of letters, tied with string. Next, lamp oil: a farmer leaves a can out by their gate for Silas." },
-				{ x = px, y = otto.farm.y, z = pz, text = "The can sloshes, full. Last of all, Gran Otto's apple pie: she's left one cooling by her porch." },
+				{ x = lx, y = oil.y, z = lz, text = `A bundle of letters, tied with string. Next, lamp oil: the farmer at {farmWords(oil)} leaves a can out by the gate for Silas.` },
+				{ x = px, y = otto.farm.y, z = pz, text = `The can sloshes, full. Last of all, Gran Otto's apple pie: she's left one cooling by her porch at {farmWords(otto.farm)}.` },
 			},
 			finish = "Silas fills his lamp, reads his letters and cuts the pie in two. Half is yours.",
 		})
@@ -689,20 +696,22 @@ local function build(): { Quest }
 		local cx, cz = field(f, 0, 330)
 		local g = farmToward("dairy", 0.3, 1)
 		local rx, rz = farmAt(g, -50, 30)
+		-- (The three later circles' farms, named in the clue before each.)
+		local h1, h2, h3 = farmToward("windmill", 1, 0.3), farmToward("orchard", -1, 0.4), farmToward("hay", 0.6, -1)
 		local steps: { Step } = {
-			spot(cx, cz, "A perfect ring pressed into the field, a star sign burned in its middle... and static, coming from a silo nearby."),
-			spot(rx, rz, "The old radio on the silo reads out numbers: 'ninety one point three... one oh three point seven... eighty seven point nine'. Then: 'watch the fields at night'."),
+			spot(cx, cz, `A perfect ring pressed into the field, a star sign burned in its middle... and static, coming from the silo at {farmWords(g)}.`),
+			spot(rx, rz, `The old radio on the silo reads out numbers: 'ninety one point three... one oh three point seven... eighty seven point nine'. Then: 'watch the fields at night'. The fields out behind {farmWords(h1)}, perhaps?`),
 		}
 		-- Three more circles, one a night (each needs a night after the last step: server/SideQuests).
 		local more = {
-			{ "windmill", 1, 0.3, "Another circle, burned into the field overnight: a second star sign. Tomorrow night, look for the next one by the orchards." },
-			{ "orchard", -1, 0.4, "A third circle and a third sign. The last one will come tomorrow night, out by the hay farms." },
-			{ "hay", 0.6, -1, "The fourth circle! Four star signs now. The silo's numbers must be frequencies: try the old radios at the cliff camps, starting at Ironcrag Ranger Station." },
+			{ h1, `Another circle, burned into the field overnight: a second star sign. Tomorrow night, look for the next one behind {farmWords(h2)}.` },
+			{ h2, `A third circle and a third sign. The last one will come tomorrow night, out behind {farmWords(h3)}.` },
+			{ h3, "The fourth circle! Four star signs now. The silo's numbers must be frequencies: try the old radios at the cliff camps, starting at Ironcrag Ranger Station." },
 		}
 		for _, m in more do
-			local h = farmToward(m[1], m[2], m[3])
+			local h = m[1]
 			local x, z = field(h, 0, 300)
-			local st = spot(x, z, m[4])
+			local st = spot(x, z, m[2])
 			st.needs = "NewNight:circle"
 			table.insert(steps, st)
 		end
@@ -821,14 +830,14 @@ local function build(): { Quest }
 		end
 		local lay = Lantern.layout(g, w, avoid)
 		local steps: { Step } = {
-			spot(lx, lz, "A lantern, still warm, left in the hedgerow. Boot prints lead off to a far farm."),
-			spot(gx, gz, "Behind the barn, the same boot prints, and a note: 'Follow the pale light over the fields. It only comes out at night.'"),
+			spot(lx, lz, `A lantern, still warm, left in the hedgerow. Boot prints lead off down the loop, to {farmWords(g)}.`),
+			spot(gx, gz, `Behind the barn, the same boot prints, and a note: 'Follow the pale light over the fields. It only comes out at night.' It starts in the fields behind {farmWords(lay.farms[1])}.`),
 		}
 		for k, lt in lay.lights do
 			local page = Lantern.FOUND[k]
 			local after = if k < #lay.lights
-				then "The pale light drifts on down the road to the next farm."
-				else "The pale light sinks toward the old windmill. The miller walks at midnight: be there."
+				then `The pale light drifts on down the road, to the fields behind {farmWords(lay.farms[k + 1])}.`
+				else `The pale light sinks toward the old windmill at {farmWords(w)}. The miller walks at midnight: be there.`
 			table.insert(steps, { x = lt.x, y = lt.y, z = lt.z, needs = "Night", text = `Where the pale light hung, a torn page of the miller's diary. Page {page}: '{Lantern.PAGES[page]}' {after}` })
 		end
 		table.insert(steps, { x = wx, y = ground(wx, wz), z = wz, needs = "Midnight", text = "Midnight. The miller's ghost, by his windmill: 'Light my five field lamps the way my diary says, before dawn. One wrong, and they all go out.'" })

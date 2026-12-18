@@ -51,6 +51,9 @@ local MAP_MAJOR: { [string]: boolean } = { hub = true, meridian = true, highvale
 local MAP_NEAR = 2400
 local MAP_NAMES_ZOOM = 1.9
 local MAP_CLUSTER = 64
+local FARM_DISC = 24 -- the farms' discs on the world map (shared/Places.FARMS)
+local FARM_NAME = 15 -- their names' text size
+local FARM_NEAR = 900 -- studs: farms this close to you are named at any zoom
 local MAP_PANEL_W, MAP_PANEL_H = 1100, 780
 
 -- The world map's picture (Shared.WorldMapArt, tools/worldmap), or nil until it's uploaded.
@@ -712,6 +715,62 @@ function Warp.start(ctx: any)
 		end)
 		local questLayer = Ui.new("Frame", { Name = "Quests", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = area })
 
+		-- The farms round the Farm Loop (shared/Places.FARMS, Kegan 2026-12-18: quests name farms,
+		-- so you must be able to find one): a small disc with the farm's giant figure in its barn's
+		-- colour, its name once zoomed in (or near you, or pointed at). Tap one for its name and
+		-- how to know it from the road. Zoomed out too far for the discs to sit apart, they hide.
+		type FarmE = { id: string, holder: GuiButton, label: TextLabel, text: string, sx: number, sy: number, x: number, z: number, named: Rect?, on: boolean }
+		local farmMarks: { FarmE } = {}
+		local farmLayer = Ui.new("Frame", { Name = "Farms", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = area })
+		local farmGap = math.huge -- studs between the two closest farms
+		do
+			local list = P.FARMS or {}
+			for i, a in list do
+				for j = i + 1, #list do
+					local b = list[j]
+					farmGap = math.min(farmGap, math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2))
+				end
+			end
+			local FarmProps: any = nil
+			pcall(function()
+				FarmProps = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("FarmProps"))
+			end)
+			for _, fp in list do
+				local at = mapPos(P, fp.x, fp.z)
+				local paint = if FarmProps and fp.farm then FarmProps.look(fp.farm.kind, fp.farm.seed).paint.c else "#8d6e63"
+				local holder = Ui.new("TextButton", {
+					Name = `Farm{fp.id}`,
+					Text = "",
+					AutoButtonColor = false,
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = at,
+					Size = UDim2.fromOffset(FARM_DISC, FARM_DISC),
+					BackgroundColor3 = Ui.WHITE,
+					ZIndex = 3,
+					Parent = farmLayer,
+				}, {
+					Ui.round(),
+					Ui.stroke(2.5, Color3.fromHex(paint)),
+				}) :: TextButton
+				Ui.text({ Name = "Icon", Text = fp.icon, TextSize = 15, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = holder })
+				local text = Ui.text({ Name = "Label", Text = fp.name, TextSize = FARM_NAME, Stroke = 2, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0, 0), Size = UDim2.fromOffset(160, FARM_NAME + 3), ZIndex = 3, Visible = false, Parent = farmLayer })
+				local e: FarmE = { id = fp.id, holder = holder, label = text, text = fp.name, sx = at.X.Scale, sy = at.Y.Scale, x = fp.x, z = fp.z, on = false }
+				table.insert(farmMarks, e)
+				holder.Activated:Connect(function()
+					Sfx.click()
+					ctx.toast(`{fp.icon} {fp.name}: {fp.sub}`)
+				end)
+				holder.MouseEnter:Connect(function()
+					hovered[fp.id] = true
+					layout()
+				end)
+				holder.MouseLeave:Connect(function()
+					hovered[fp.id] = nil
+					layout()
+				end)
+			end
+		end
+
 		-- Zooming: to `z` (1 to MAP_MAX_ZOOM) keeping the map point under (vx, vy) of the card
 		-- where it is (the card's middle by default).
 		local function zoomTo(z: number, vx: number?, vy: number?, animate: boolean?)
@@ -787,6 +846,14 @@ function Warp.start(ctx: any)
 			end
 			for _, b in badges do
 				b.gui.Visible = clear(b.box)
+			end
+			for _, e in farmMarks do
+				if e.on then
+					local sx, sy = e.sx * AW, e.sy * AH
+					local r = FARM_DISC / 2
+					e.holder.Visible = clear(Rect.new(sx - r, sy - r, sx + r, sy + r))
+					e.label.Visible = e.named ~= nil and clear(e.named :: Rect)
+				end
 			end
 		end
 
@@ -916,6 +983,72 @@ function Warp.start(ctx: any)
 				e.label.Size = UDim2.fromOffset(w, 21)
 				e.label.Position = UDim2.fromOffset(best[2] - (s.X - 20), best[3] - (s.Y - 46))
 				e.label.TextXAlignment = if best[1] == "right" then Enum.TextXAlignment.Left elseif best[1] == "left" then Enum.TextXAlignment.Right else Enum.TextXAlignment.Center
+			end
+
+			-- The farms' discs: shown once they sit apart at this zoom, never over a pin or a name;
+			-- their names (smaller than the places') on the first clear side, else none.
+			local farmsShow = farmGap * AW / MAP_EXT_X >= FARM_DISC + 8
+			for _, e in farmMarks do
+				local s = Vector2.new(e.sx * AW, e.sy * AH)
+				local r = FARM_DISC / 2
+				local disc = Rect.new(s.X - r, s.Y - r, s.X + r, s.Y + r)
+				local clear = farmsShow
+				if clear then
+					for _, b in boxes do
+						if overlap(disc, b) > 0 then
+							clear = false
+							break
+						end
+					end
+				end
+				e.holder.Visible = clear
+				e.on = clear
+				e.named = nil
+				e.label.Visible = false
+				if clear then
+					table.insert(boxes, disc)
+				end
+			end
+			-- (Then their names, once every disc has its place.)
+			for _, e in farmMarks do
+				if not e.on then
+					continue
+				end
+				local s = Vector2.new(e.sx * AW, e.sy * AH)
+				local r = FARM_DISC / 2
+				local near = here ~= nil and (Vector2.new(e.x, e.z) - (here :: Vector2)).Magnitude < FARM_NEAR
+				if not (hovered[e.id] or near or zoom >= MAP_NAMES_ZOOM) then
+					continue
+				end
+				local w = math.max(nameWidth(e.text) * FARM_NAME / 18, 40)
+				local hgt = FARM_NAME + 3
+				local sides = {
+					{ "right", s.X + r + 3, s.Y - hgt / 2 },
+					{ "left", s.X - r - 3 - w, s.Y - hgt / 2 },
+					{ "over", s.X - w / 2, s.Y - r - 2 - hgt },
+					{ "under", s.X - w / 2, s.Y + r + 2 },
+				}
+				for _, side in sides do
+					local nr = Rect.new(side[2], side[3], side[2] + w, side[3] + hgt)
+					local hit = nr.Min.X < 0 or nr.Min.Y < 0 or nr.Max.X > AW or nr.Max.Y > AH
+					if not hit then
+						for _, b in boxes do
+							if overlap(nr, b) > 0 then
+								hit = true
+								break
+							end
+						end
+					end
+					if not hit then
+						e.named = nr
+						table.insert(boxes, nr)
+						e.label.Size = UDim2.fromOffset(w, hgt)
+						e.label.Position = UDim2.fromOffset(side[2], side[3])
+						e.label.TextXAlignment = if side[1] == "right" then Enum.TextXAlignment.Left elseif side[1] == "left" then Enum.TextXAlignment.Right else Enum.TextXAlignment.Center
+						e.label.Visible = true
+						break
+					end
+				end
 			end
 
 			-- The quest badges: ones closer than CLUSTER (on the card, at this zoom) share one badge

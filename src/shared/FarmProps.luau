@@ -70,6 +70,9 @@ local FINE = {
 	Vent = true, Shutter = true, Fascia = true, Footing = true, Rim = true, Hub = true, Axle = true,
 	NestLid = true, Water = true, Corner = true, Eave = true, Ridge = true, Topknot = true, Scut = true,
 	Belly = true, Snout = true, Patch = true, Tail = true, Wattles = true, Frame = true,
+	-- (The giant gate figures' trimmings.)
+	Brace = true, Tie = true, TowerRail = true, RailPost = true, LegFoot = true, Spike = true, Finial = true,
+	Toe = true, EyeRing = true, WingTip = true, Windfall = true, TankBand = true, PlinthFoot = true,
 }
 
 -- Adds a near piece (fine if its name is in FINE): name, shape, where, size, colour, then any
@@ -101,7 +104,6 @@ end
 -- Colours. Roofs wear snow in winter.
 local WALL = { "#f3ead8", "#e8d9b5", "#dfe7ea", "#f0e0d0" }
 local ROOF = { "#6d4c41", "#455a64", "#7b5e57", "#5d4037" }
-local BARN = { "#b23a2e", "#a5332a", "#9c3b2f" }
 local TRIM = "#f5f2ea"
 local SNOW = "#f2f5f8"
 local GLASS = "#9fc6dc"
@@ -121,9 +123,124 @@ local NAMES = {
 }
 local KEEPS = { barn = "FARM", dairy = "DAIRY", windmill = "MILL", orchard = "ORCHARD", hay = "FARM" }
 
--- The name on farm seed's gate.
-function FarmProps.name(kind: string, seed: number): string
+-- Each farm is its own place (Kegan, 2026-12-18: "some of these quests feel impossible to complete
+-- since all the farms are the same"): a name no other farm has, its barn (or windmill) painted a
+-- colour of its own, and a giant figure by its gate. Round the Farm Loop, farm i takes paint
+-- (i - 1) % 9 and figure (i - 1) % 7, so no two farms share both and neighbours differ in each.
+-- Quest words name the farm and its look (FarmProps.describe), the Warp map marks each one with
+-- its figure, and its name rises on screen as you drive in (shared/Places).
+--
+-- More names, for farms whose old name another farm had already taken (the first keeps it). No
+-- two farms share a first word.
+local EXTRA = {
+	"AMBER FIELDS", "APPLEWOOD", "BARLEY BROOK", "BIRCHWOOD", "CEDAR GROVE", "CHERRY LANE",
+	"CORNFLOWER", "COTTONWOOD", "DAISY CHAIN", "DRIFTWOOD", "ELDERBERRY", "FERNDALE", "HAWTHORN",
+	"HICKORY", "HOLLYHOCK", "IVY BANK", "JUNIPER", "KESTREL", "LAVENDER", "LILAC", "MARIGOLD",
+	"MEADOWLARK", "MULBERRY", "PEBBLE CREEK", "PINECONE", "POPPY FIELD", "QUAIL RUN", "RIVERBEND",
+	"SAGEBRUSH", "SILVER BIRCH", "STRAWBERRY", "SWEETBRIAR", "THISTLEDOWN", "TIMBERLINE", "VIOLET",
+	"WHISTLE STOP", "WILDFLOWER", "YARROW", "ACORN", "BEECHWOOD", "DANDELION", "GOOSEBERRY",
+	"SPARROW HILL", "PUMPKIN PATCH", "SNOWDROP", "OLD ORCHARD", "CRICKET",
+}
+
+export type Paint = { word: string, c: string, trim: string, board: string, ink: string }
+-- The barn's (or windmill's) colour, its trim, and the name board on its front (board, letters).
+local PAINTS: { Paint } = {
+	{ word = "red", c = "#b23a2e", trim = TRIM, board = TRIM, ink = "#8e2a21" },
+	{ word = "blue", c = "#2f5f9e", trim = TRIM, board = TRIM, ink = "#244a7c" },
+	{ word = "green", c = "#2f7a45", trim = TRIM, board = TRIM, ink = "#235c34" },
+	{ word = "yellow", c = "#e2b53b", trim = TRIM, board = "#5d4037", ink = "#ffe082" },
+	{ word = "white", c = "#ece6d8", trim = "#b23a2e", board = "#b23a2e", ink = "#ffffff" },
+	{ word = "black", c = "#2e2c2b", trim = TRIM, board = TRIM, ink = "#2e2c2b" },
+	{ word = "orange", c = "#d8762c", trim = TRIM, board = TRIM, ink = "#a8571c" },
+	{ word = "teal", c = "#1f8580", trim = TRIM, board = TRIM, ink = "#17625e" },
+	{ word = "purple", c = "#7a4a9c", trim = TRIM, board = TRIM, ink = "#5c3778" },
+}
+FarmProps.PAINTS = PAINTS
+
+export type Figure = { id: string, word: string, icon: string }
+-- The giant figure by each farm's gate, what the quests call it, and its mark on the Warp map.
+local FIGURES: { Figure } = {
+	{ id = "cow", word = "giant cow", icon = "🐄" },
+	{ id = "rooster", word = "giant rooster", icon = "🐓" },
+	{ id = "tractor", word = "giant tractor", icon = "🚜" },
+	{ id = "apple", word = "giant apple", icon = "🍎" },
+	{ id = "sheep", word = "giant sheep", icon = "🐑" },
+	{ id = "tower", word = "water tower", icon = "💧" },
+	{ id = "horse", word = "giant horse", icon = "🐴" },
+}
+FarmProps.FIGURES = FIGURES
+
+local function oldName(kind: string, seed: number): string
 	return NAMES[1 + (seed * 7 + 3) % #NAMES] .. " " .. (KEEPS[kind] or "FARM")
+end
+
+-- Landscape (read once, when a farm's look is first asked for: Landscape itself never needs us).
+local function landscape(): any
+	local env = (getfenv(1) :: any)
+	if env.game then
+		return require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Landscape")) :: any
+	end
+	return (require :: any)("./Landscape")
+end
+
+export type Look = { name: string, paint: Paint, figure: Figure, index: number }
+local looks: { [number]: Look }? = nil
+-- Every farm's look, by its seed (a seed that's no farm's, in the tests' and galleries' farms,
+-- gets one from the seed itself).
+local function lookOf(kind: string, seed: number): Look
+	if not looks then
+		local all: { [number]: Look } = {}
+		local taken: { [string]: boolean } = {}
+		local extra = 0
+		-- (Each farm's first word is its own too: no "Quill Field Farm" beside "Quill Field Dairy".)
+		for i, f in landscape().FARMS do
+			local base = NAMES[1 + (f.seed * 7 + 3) % #NAMES]
+			while taken[base] do
+				extra += 1
+				base = EXTRA[(extra - 1) % #EXTRA + 1] or "MEADOW"
+				if extra > #EXTRA then
+					base = `{base} {extra // #EXTRA + 1}`
+				end
+			end
+			taken[base] = true
+			local name = base .. " " .. (KEEPS[f.kind] or "FARM")
+			all[f.seed] = { name = name, paint = PAINTS[(i - 1) % #PAINTS + 1], figure = FIGURES[(i - 1) % #FIGURES + 1], index = i }
+		end
+		looks = all
+	end
+	local got = (looks :: { [number]: Look })[seed]
+	if got then
+		return got
+	end
+	return { name = oldName(kind, seed), paint = PAINTS[(seed - 1) % #PAINTS + 1], figure = FIGURES[(seed - 1) % #FIGURES + 1], index = 0 }
+end
+FarmProps.look = lookOf
+
+-- The name on farm seed's gate (and its barn).
+function FarmProps.name(kind: string, seed: number): string
+	return lookOf(kind, seed).name
+end
+
+-- A farm's name as the quests write it: "Quill Field Dairy".
+function FarmProps.title(kind: string, seed: number): string
+	local words = string.split(string.lower(lookOf(kind, seed).name), " ")
+	for i, w in words do
+		words[i] = string.upper(string.sub(w, 1, 1)) .. string.sub(w, 2)
+	end
+	return table.concat(words, " ")
+end
+
+-- How to know it from the road: "red barn, giant cow at the gate" (a windmill farm has no barn).
+function FarmProps.describe(kind: string, seed: number): string
+	local l = lookOf(kind, seed)
+	local what = if kind == "windmill" then "windmill" else "barn"
+	local by = if l.figure.id == "tower" then "by the gate" else "at the gate"
+	return `{l.paint.word} {what}, {l.figure.word} {by}`
+end
+
+-- "Quill Field Dairy (blue barn, giant cow at the gate)": a farm in quest words.
+function FarmProps.words(kind: string, seed: number): string
+	return `{FarmProps.title(kind, seed)} ({FarmProps.describe(kind, seed)})`
 end
 
 -- Adds a gable roof over a box w (along u) by d (along v) whose top is at y, ridge along u.
@@ -448,8 +565,8 @@ local function house(out: { Piece }, u: number, v: number, seed: number, winter:
 	end
 end
 
-local function barn(out: { Piece }, u: number, v: number, seed: number, winter: boolean)
-	local red = BARN[1 + math.floor(hash(seed, 3) * #BARN)]
+local function barn(out: { Piece }, u: number, v: number, seed: number, winter: boolean, paint: Paint, name: string?)
+	local red, trim = paint.c, paint.trim
 	local W, H, D = 38, 20, 30
 	-- From far off one solid block; near, a hollow shell you can walk into (barnInside).
 	table.insert(out, { n = "Barn", s = "Block", u = u, y = H / 2, v = v, w = W, h = H, d = D, c = red, m = "WoodPlanks", lod = "mid", solid = true, shadow = true })
@@ -475,20 +592,24 @@ local function barn(out: { Piece }, u: number, v: number, seed: number, winter: 
 		local du = u + side * 10.6
 		table.insert(out, { n = "Door", s = "Block", u = du, y = 7, v = f - 0.55, w = 7.2, h = 14, d = 0.4, c = red, m = "WoodPlanks", lod = "near" })
 		for _, t in { { 0, 13.75, 7.4, 0.6 }, { 0, 0.3, 7.4, 0.6 }, { -3.3, 7, 0.7, 14 }, { 3.3, 7, 0.7, 14 } } do
-			table.insert(out, { n = "Trim", s = "Block", u = du + t[1], y = t[2], v = f - 0.8, w = t[3], h = t[4], d = 0.2, c = TRIM, lod = "near" })
+			table.insert(out, { n = "Trim", s = "Block", u = du + t[1], y = t[2], v = f - 0.8, w = t[3], h = t[4], d = 0.2, c = trim, lod = "near" })
 		end
 		local diag = math.sqrt(6.6 ^ 2 + 13.4 ^ 2)
 		local a = math.atan2(13.4, 6.6)
 		for _, sgn in { 1, -1 } do
-			table.insert(out, { n = "Brace", s = "Block", u = du, y = 7, v = f - 0.85, w = diag - 0.6, h = 0.6, d = 0.2, rz = sgn * a, c = TRIM, lod = "near" })
+			table.insert(out, { n = "Brace", s = "Block", u = du, y = 7, v = f - 0.85, w = diag - 0.6, h = 0.6, d = 0.2, rz = sgn * a, c = trim, lod = "near" })
 		end
 	end
 	-- The doorway's white frame.
 	for _, t in { { 0, 14.3, 15, 0.9 }, { -7.2, 7, 0.9, 14.6 }, { 7.2, 7, 0.9, 14.6 } } do
-		table.insert(out, { n = "Trim", s = "Block", u = u + t[1], y = t[2], v = f - 0.1, w = t[3], h = t[4], d = 0.3, c = TRIM, lod = "near" })
+		table.insert(out, { n = "Trim", s = "Block", u = u + t[1], y = t[2], v = f - 0.1, w = t[3], h = t[4], d = 0.3, c = trim, lod = "near" })
 	end
 	add(out, "Track", "Block", u, 14.9, f - 0.35, 30, 0.4, 0.3, "#3e3a36", { m = "Metal" })
-	table.insert(out, { n = "Loft", s = "Block", u = u, y = H + 1.5, v = f - 0.1, w = 6, h = 6, d = 0.3, c = TRIM, lod = "near" })
+	-- The farm's name on a board across the front, over the doors (under the loft door).
+	if name then
+		table.insert(out, { n = "NameBoard", s = "Block", u = u, y = 16.75, v = f - 0.15, w = 26, h = 3, d = 0.3, c = paint.board, m = "WoodPlanks", lod = "near", text = name, tc = paint.ink, ts = "none" })
+	end
+	table.insert(out, { n = "Loft", s = "Block", u = u, y = H + 1.5, v = f - 0.1, w = 6, h = 6, d = 0.3, c = trim, lod = "near" })
 	table.insert(out, { n = "Loft", s = "Block", u = u, y = H + 1.5, v = f - 0.2, w = 4.6, h = 4.6, d = 0.3, c = DARK, lod = "near" })
 	-- A hay hood over the loft door, its pulley beam reaching out.
 	add(out, "Hood", "Block", u, H + 5.6, f - 1.4, 7, 0.5, 3, roof, { rx = -0.25 })
@@ -497,11 +618,11 @@ local function barn(out: { Piece }, u: number, v: number, seed: number, winter: 
 	-- White corner boards all round, a white band at the eaves.
 	for _, cu in { -W / 2, W / 2 } do
 		for _, cv in { -D / 2, D / 2 } do
-			add(out, "Trim", "Block", u + cu, H / 2, v + cv, 0.9, H, 0.9, TRIM)
+			add(out, "Trim", "Block", u + cu, H / 2, v + cv, 0.9, H, 0.9, trim)
 		end
 	end
 	for _, side in { -1, 1 } do
-		add(out, "Trim", "Block", u, H - 0.3, v + side * (D / 2 + 0.2), W, 0.6, 0.3, TRIM)
+		add(out, "Trim", "Block", u, H - 0.3, v + side * (D / 2 + 0.2), W, 0.6, 0.3, trim)
 	end
 	-- Two windows down each side, a small door at the back.
 	for _, side in { -1, 1 } do
@@ -511,9 +632,9 @@ local function barn(out: { Piece }, u: number, v: number, seed: number, winter: 
 	end
 	-- The back door, open: its frame round the doorway, the door swung out against the wall.
 	for _, side in { -1, 1 } do
-		add(out, "Trim", "Block", u + 8 + side * 2.75, 5.2, v + D / 2 + 0.25, 0.5, 7.4, 0.4, TRIM)
+		add(out, "Trim", "Block", u + 8 + side * 2.75, 5.2, v + D / 2 + 0.25, 0.5, 7.4, 0.4, trim)
 	end
-	add(out, "Trim", "Block", u + 8, 9.95, v + D / 2 + 0.25, 6, 0.5, 0.4, TRIM)
+	add(out, "Trim", "Block", u + 8, 9.95, v + D / 2 + 0.25, 6, 0.5, 0.4, trim)
 	add(out, "BackDoor", "Block", u + 8 + 5.3, 5.8, v + D / 2 + 0.45, 5, 8, 0.3, DARK, { m = "WoodPlanks" })
 	barnInside(out, u, v, W, H, D, seed)
 	-- A louvred cupola on the ridge.
@@ -934,7 +1055,8 @@ end
 
 -- A windmill: a tapering white tower on a stone base, a gallery round it, a red cap, and four
 -- latticed sails that turn (spars show from afar, the sail cloth up close).
-local function windmill(out: { Piece }, u: number, v: number, seed: number)
+local function windmill(out: { Piece }, u: number, v: number, seed: number, paint: Paint?)
+	local coat = if paint then paint.c else "#b23a2e"
 	local H = 42
 	table.insert(out, { n = "Tower", s = "Block", u = u, y = 7, v = v, w = 10, h = 14, d = 10, c = "#eceff1", m = "Plaster", lod = "both", solid = true, shadow = true })
 	table.insert(out, { n = "Tower", s = "Block", u = u, y = 21, v = v, w = 8.8, h = 14, d = 8.8, c = "#eceff1", m = "Plaster", lod = "both", solid = true, shadow = true })
@@ -942,7 +1064,7 @@ local function windmill(out: { Piece }, u: number, v: number, seed: number)
 	add(out, "Footing", "Block", u, 1.2, v, 10.8, 2.4, 10.8, "#8f8a84", { m = "Cobblestone" })
 	-- Bands where the tower steps in, the gallery and its rail.
 	for _, b in { { 14, 10.4 }, { 28, 9.2 } } do
-		add(out, "Band", "Block", u, b[1], v, b[2], 0.6, b[2], "#b23a2e")
+		add(out, "Band", "Block", u, b[1], v, b[2], 0.6, b[2], coat)
 	end
 	add(out, "Gallery", "Block", u, 27.6, v, 13, 0.5, 13, "#6d4c41", { m = "WoodPlanks" })
 	for _, side in { -1, 1 } do
@@ -952,8 +1074,8 @@ local function windmill(out: { Piece }, u: number, v: number, seed: number)
 			add(out, "Post", "Block", u + side * 6.3, 28.6, v + k * 6.3, 0.35, 1.8, 0.35, "#5d4037", { m = "Wood" })
 		end
 	end
-	table.insert(out, { n = "Cap", s = "Wedge", u = u, y = H + 2.5, v = v - 2, w = 9, h = 5, d = 4, c = "#b23a2e", m = "WoodPlanks", lod = "both" })
-	table.insert(out, { n = "Cap", s = "Wedge", u = u, y = H + 2.5, v = v + 2, w = 9, h = 5, d = 4, ry = math.pi, c = "#b23a2e", m = "WoodPlanks", lod = "both" })
+	table.insert(out, { n = "Cap", s = "Wedge", u = u, y = H + 2.5, v = v - 2, w = 9, h = 5, d = 4, c = coat, m = "WoodPlanks", lod = "both" })
+	table.insert(out, { n = "Cap", s = "Wedge", u = u, y = H + 2.5, v = v + 2, w = 9, h = 5, d = 4, ry = math.pi, c = coat, m = "WoodPlanks", lod = "both" })
 	-- (Axle, hub and sail cloth show from mid range too: spars alone read as a bare X floating
 	-- in front of the tower.)
 	add(out, "Axle", "Cylinder", u, H - 3, v - 5.4, 3.8, 1.2, 1.2, "#424242", { ry = HALF_PI, m = "Metal", lod = "both" })
@@ -1543,6 +1665,245 @@ local function mailbox(out: { Piece }, u: number, v: number)
 	add(out, "Flag", "Block", u + 0.75, 4.65, v + 0.25, 0.1, 0.3, 0.6, "#c62828")
 end
 
+-- ---------------------------------------------------------------------------------------------
+-- The giant figures by the farms' gates (FarmProps.look): each farm's landmark, seen from down the
+-- road and named in the quests. Built round the origin facing -v, standing on y = 0. The animals
+-- and the tractor are the yard's own models made big; the rooster, the apple and the water tower
+-- are their own.
+
+-- A model made k times bigger: its body seen from mid range, the rest from near, only bits still
+-- small (under 1.6 studs) from close up.
+local GIANT_NEAR = { Leg = true, Ear = true, Horn = true, Tail = true, Hoof = true, Muzzle = true, Udder = true, Tuft = true, Patch = true, Frame = true, Topknot = true, Forelock = true, Rim = true, Hub = true, Axle = true, Snout = true }
+local function giant(list: { Piece }, k: number, body: { [string]: boolean }): { Piece }
+	local o: { Piece } = {}
+	for _, p in list do
+		local q: any = table.clone(p)
+		q.u, q.y, q.v = p.u * k, p.y * k, p.v * k
+		q.w, q.h, q.d = p.w * k, p.h * k, p.d * k
+		if p.su then
+			q.su = p.su * k
+		end
+		if p.sy then
+			q.sy = p.sy * k
+		end
+		-- (Only the giant's small bits wait for close up: its legs and horns are big now.)
+		q.lod = if body[p.n] then "both" elseif math.max(q.w, q.h, q.d) < 1.6 or (FINE[p.n] and not GIANT_NEAR[p.n]) then "fine" else "near"
+		q.solid = nil
+		q.n = "Giant" .. p.n
+		table.insert(o, q)
+	end
+	return o
+end
+
+-- The painted plinth a figure stands on: w by d, h high, with a trim band round its top.
+local function plinth(out: { Piece }, w: number, d: number, h: number, paint: Paint)
+	table.insert(out, { n = "Plinth", s = "Block", u = 0, y = h / 2, v = 0, w = w, h = h, d = d, c = paint.c, m = "WoodPlanks", lod = "both", solid = true, shadow = true })
+	add(out, "PlinthCap", "Block", 0, h + 0.2, 0, w + 0.6, 0.4, d + 0.6, paint.trim)
+	add(out, "PlinthFoot", "Block", 0, 0.3, 0, w + 0.8, 0.6, d + 0.8, "#8f8a84", { m = "Cobblestone" })
+end
+
+-- A rooster: a round body and breast, golden hackles, a fan of dark tail feathers, wings, a big red
+-- comb and wattle, a yellow beak, scaly legs and toes. About 15 studs tall.
+local function roosterModel(): { Piece }
+	local o: { Piece } = {}
+	local BODY, NECK, TAIL, TAIL2, RED, BEAK = "#a8432a", "#e0a63a", "#1f3b2c", "#2c2a26", "#d32f2f", "#f2b632"
+	-- Legs and toes (three forward, one back).
+	for _, side in { -1, 1 } do
+		add(o, "Shank", "Block", side * 1.3, 1.9, 0.4, 0.7, 3.8, 0.7, BEAK)
+		add(o, "Thigh", "Ball", side * 1.3, 4.3, 0.4, 2.2, 2.2, 2.2, BODY)
+		for _, t in { -0.5, 0, 0.5 } do
+			add(o, "Toe", "Block", side * 1.3 + t * 1.6, 0.25, -0.7, 0.45, 0.5, 2.4, BEAK, { ry = t })
+		end
+		add(o, "Toe", "Block", side * 1.3, 0.25, 1.3, 0.45, 0.5, 1.4, BEAK)
+	end
+	-- Body, breast and the back sloping up to the tail.
+	add(o, "Body", "Ball", 0, 7, 0.6, 7, 7, 7, BODY, { solid = true })
+	add(o, "Breast", "Ball", 0, 7.6, -1.6, 5.4, 5.4, 5.4, BODY)
+	-- Wings folded along each side, their flight feathers darker at the tips.
+	for _, side in { -1, 1 } do
+		add(o, "Wing", "Block", side * 2.95, 7.2, 1, 0.9, 3.6, 5.6, "#8d3622", { rx = -0.25 })
+		add(o, "WingTip", "Block", side * 3.05, 6.3, 3.6, 0.7, 1.6, 1.8, TAIL, { rx = -0.25 })
+	end
+	-- The tail: sickle feathers fanned up and back, each a stalk and a hook curling over.
+	for k = -2, 2 do
+		local c = if k % 2 == 0 then TAIL else TAIL2
+		local lean = k * 0.28
+		local up = 6 - math.abs(k) * 0.7
+		-- (The stalk leans back from the rump; the hook at its top curls further back and down.)
+		local bu, by, bv = k * 0.6, 9.2, 3.4
+		local ty, tv = by + up * math.cos(0.5) / 2, bv + up * math.sin(0.5) / 2
+		add(o, "TailFeather", "Block", bu + math.sin(lean) * up / 2, ty, tv, 0.5, up, 1.3, c, { rx = 0.5, rz = -lean })
+		local hy, hv = by + up * math.cos(0.5), bv + up * math.sin(0.5)
+		add(o, "TailHook", "Block", bu + math.sin(lean) * up, hy - 0.4, hv + 1.1, 0.5, 2.6, 1.1, c, { rx = 1.7, rz = -lean })
+	end
+	-- Neck hackles, the head.
+	add(o, "Neck", "Ball", 0, 10.6, -2.1, 3.6, 3.6, 3.6, NECK)
+	add(o, "Head", "Ball", 0, 12.6, -2.6, 3, 3, 3, BODY)
+	-- The comb: three red lobes along the crown.
+	for k, at in { { -3.4, 14.4, 1.2 }, { -2.6, 14.8, 1.5 }, { -1.8, 14.4, 1.2 } } do
+		add(o, "Comb", "Block", 0, at[2], at[1], 0.6, at[3] * 1.2, at[3], RED, { rx = (k - 2) * 0.35 })
+	end
+	add(o, "Beak", "Wedge", 0, 12.4, -4.6, 0.9, 0.8, 1.6, BEAK)
+	add(o, "Wattle", "Block", 0, 11.2, -3.9, 0.6, 1.4, 0.7, RED)
+	for _, side in { -1, 1 } do
+		add(o, "Eye", "Block", side * 1.35, 13.0, -3.2, 0.12, 0.55, 0.55, "#1a1a1a")
+		add(o, "EyeRing", "Block", side * 1.32, 13.0, -3.2, 0.1, 0.9, 0.9, "#f5f2ea")
+	end
+	return o
+end
+
+-- A giant apple in a wooden crate: the fruit with its stalk and two leaves, the crate's slats, a
+-- few ordinary apples spilled round its foot.
+local function appleModel(): { Piece }
+	local o: { Piece } = {}
+	local W, H = 9, 3.6
+	-- The crate: corner posts, three slats a side, a plank floor.
+	for _, cu in { -W / 2, W / 2 } do
+		for _, cv in { -W / 2, W / 2 } do
+			add(o, "CratePost", "Block", cu, H / 2, cv, 0.7, H, 0.7, "#8a6446", { m = "Wood" })
+		end
+	end
+	for k = 0, 2 do
+		local y = 0.6 + k * 1.2
+		for _, side in { -1, 1 } do
+			add(o, "Slat", "Block", 0, y, side * W / 2, W, 0.8, 0.3, "#b08a5e", { m = "WoodPlanks" })
+			add(o, "Slat", "Block", side * W / 2, y, 0, 0.3, 0.8, W, "#b08a5e", { m = "WoodPlanks" })
+		end
+	end
+	add(o, "CrateFloor", "Block", 0, 0.3, 0, W, 0.6, W, "#9c7550", { m = "WoodPlanks" })
+	-- The apple, sat down in the crate.
+	add(o, "Apple", "Ball", 0, 7.6, 0, 11, 11, 11, "#c62828", { solid = true })
+	add(o, "Blush", "Ball", -1.6, 8.6, -2.2, 6.6, 6.6, 6.6, "#d84335")
+	add(o, "Dimple", "Cylinder", 0, 13.05, 0, 0.3, 3, 3, "#8e1c1c", { rz = HALF_PI })
+	add(o, "Stalk", "Block", 0.2, 14.3, 0, 0.6, 2.6, 0.6, "#5d4037", { rz = -0.2, m = "Wood" })
+	add(o, "Leaf", "Block", 1.6, 14.4, 0, 2.6, 0.25, 1.4, "#4f9a3a", { rz = 0.35, ry = 0.4 })
+	add(o, "Leaf", "Block", -1.1, 14.6, 0.5, 2, 0.25, 1.1, "#5fae46", { rz = -0.45, ry = -0.6 })
+	-- A few windfalls round the crate.
+	for k, at in { { -6, -3.4 }, { 5.8, -4.6 }, { 6.4, 3 } } do
+		add(o, "Windfall", "Ball", at[1], 0.6, at[2], 1.2, 1.2, 1.2, if k == 2 then "#e0b030" else "#c62828")
+	end
+	return o
+end
+
+-- A water tower on four legs: braced legs, a balcony and rail round the tank's foot, the tank in
+-- the farm's paint with its name on the front, a stepped cone roof and finial, a ladder up.
+local function towerModel(paint: Paint, name: string): { Piece }
+	local o: { Piece } = {}
+	local L, T, R = 24, 12, 7 -- legs' height, the tank's height, its radius
+	local STEELC = "#6e7478"
+	for _, cu in { -5, 5 } do
+		for _, cv in { -5, 5 } do
+			table.insert(o, { n = "TowerLeg", s = "Block", u = cu, y = L / 2, v = cv, w = 0.9, h = L, d = 0.9, c = STEELC, m = "Metal", lod = "both", solid = true })
+			add(o, "LegFoot", "Block", cu, 0.5, cv, 2, 1, 2, "#9e9a92", { m = "Concrete" })
+		end
+	end
+	-- Cross braces on each side, two tiers.
+	local span = math.sqrt(10 ^ 2 + 10 ^ 2)
+	local a = math.atan2(10, 10)
+	for _, y in { 6, 16 } do
+		for _, side in { -1, 1 } do
+			for _, sgn in { -1, 1 } do
+				add(o, "Brace", "Block", 0, y, side * 5, span, 0.35, 0.35, STEELC, { rz = sgn * a, m = "Metal" })
+				add(o, "Brace", "Block", side * 5, y, 0, 0.35, 0.35, span, STEELC, { rx = sgn * a, m = "Metal" })
+			end
+		end
+		for _, side in { -1, 1 } do
+			add(o, "Tie", "Block", 0, y + 5, side * 5, 10, 0.4, 0.4, STEELC, { m = "Metal" })
+			add(o, "Tie", "Block", side * 5, y + 5, 0, 0.4, 0.4, 10, STEELC, { m = "Metal" })
+		end
+	end
+	-- The balcony round the tank's foot, its rail and posts.
+	local B = R + 1.6
+	add(o, "Deck", "Block", 0, L + 0.2, 0, B * 2, 0.4, B * 2, "#585e62", { m = "DiamondPlate" })
+	for _, side in { -1, 1 } do
+		add(o, "TowerRail", "Block", 0, L + 3, side * B, B * 2, 0.3, 0.3, STEELC, { m = "Metal" })
+		add(o, "TowerRail", "Block", side * B, L + 3, 0, 0.3, 0.3, B * 2, STEELC, { m = "Metal" })
+		for _, k in { -1, 0, 1 } do
+			add(o, "RailPost", "Block", k * B, L + 1.7, side * B, 0.3, 2.6, 0.3, STEELC, { m = "Metal" })
+			add(o, "RailPost", "Block", side * B, L + 1.7, k * B, 0.3, 2.6, 0.3, STEELC, { m = "Metal" })
+		end
+	end
+	-- The tank: banded, in the farm's paint, its name across the front.
+	table.insert(o, { n = "Tank", s = "Cylinder", u = 0, y = L + 0.4 + T / 2, v = 0, w = T, h = R * 2, d = R * 2, rz = HALF_PI, c = paint.c, m = "Metal", lod = "both", solid = true, shadow = true })
+	for _, y in { L + 1, L + 0.4 + T - 0.6 } do
+		add(o, "TankBand", "Cylinder", 0, y, 0, 0.6, R * 2 + 0.3, R * 2 + 0.3, paint.trim, { rz = HALF_PI, m = "Metal" })
+	end
+	table.insert(o, { n = "TankName", s = "Block", u = 0, y = L + 0.4 + T / 2, v = -R + 0.05, w = 9.2, h = 3.6, d = 0.3, c = paint.c, m = "Metal", lod = "near", text = name, tc = if paint.word == "white" or paint.word == "yellow" then "#3b2a20" else "#ffffff", ts = "none" })
+	-- The roof: a stepped cone to a ball on a spike.
+	local top = L + 0.4 + T
+	for k, r in { R + 0.4, R * 0.72, R * 0.45, R * 0.2 } do
+		table.insert(o, { n = "TankRoof", s = "Cylinder", u = 0, y = top + (k - 0.5) * 1.1, v = 0, w = 1.1, h = r * 2, d = r * 2, rz = HALF_PI, c = "#585e62", m = "Metal", lod = if k == 1 then "both" else "near" })
+	end
+	add(o, "Spike", "Block", 0, top + 5.2, 0, 0.25, 1.6, 0.25, STEELC, { m = "Metal" })
+	add(o, "Finial", "Ball", 0, top + 6.1, 0, 0.8, 0.8, 0.8, paint.trim, { m = "Metal" })
+	-- A ladder up the back leg's face to the balcony.
+	for _, side in { -0.6, 0.6 } do
+		add(o, "Ladder", "Block", 5 + side, L / 2, 5.6, 0.2, L, 0.2, STEELC, { m = "Metal" })
+	end
+	for y = 1.5, L - 0.5, 2 do
+		add(o, "Rung", "Block", 5, y, 5.6, 1.2, 0.15, 0.15, STEELC, { m = "Metal" })
+	end
+	return o
+end
+
+-- Each giant's few pieces also drawn from mid range, so its figure shows from down the road:
+-- its body and what holds it up (never a body hanging over nothing at mid range).
+local MID_COW = { Cow = true, Leg = true }
+local MID_HORSE = { Body = true, Leg = true }
+local MID_SHEEP = { Sheep = true, Leg = true }
+local MID_TRACTOR = { Bonnet = true, Tyre = true }
+local MID_ROOSTER = { Body = true, Shank = true }
+local MID_APPLE = { Apple = true, CratePost = true }
+
+-- Farm seed's giant figure on its plinth, at the front corner of the yard on its house's side
+-- (u = FIGURE_U times the farm's flip, v = FIGURE_V), clear of the yard's pens, bales and tractor.
+FarmProps.FIGURE_U, FarmProps.FIGURE_V = 56, -46
+local function figure(out: { Piece }, kind: string, seed: number, winter: boolean)
+	local look = lookOf(kind, seed)
+	local paint, id = look.paint, look.figure.id
+	local model: { Piece }
+	local yaw = HALF_PI -- side on to the road (its -v front looking along it)
+	if id == "cow" then
+		model = giant(cowModel("#fafafa", "#1f1f1f"), 3.3, MID_COW)
+	elseif id == "horse" then
+		model = giant(horseModel("#8a5a3c", "#2b1d17", false), 2.5, MID_HORSE)
+	elseif id == "sheep" then
+		model = giant(sheepModel(winter), 3.8, MID_SHEEP)
+	elseif id == "tractor" then
+		model = giant(tractorModel(seed), 1.7, MID_TRACTOR)
+	elseif id == "rooster" then
+		model = giant(roosterModel(), 1.6, MID_ROOSTER)
+	elseif id == "apple" then
+		model = giant(appleModel(), 1.4, MID_APPLE)
+		yaw = 0
+	else
+		model = towerModel(paint, look.name)
+		yaw = 0
+	end
+	local m: { Piece } = {}
+	if id == "tower" then
+		m = model
+	else
+		-- A plinth round the model's footprint, the model stood on it in the middle.
+		local u0, u1, v0, v1 = math.huge, -math.huge, math.huge, -math.huge
+		for _, p in model do
+			if p.y - p.h / 2 < 1.5 then
+				u0, u1 = math.min(u0, p.u - p.w / 2), math.max(u1, p.u + p.w / 2)
+				v0, v1 = math.min(v0, p.v - p.d / 2), math.max(v1, p.v + p.d / 2)
+			end
+		end
+		local H = if id == "tractor" then 3 else 2
+		plinth(m, u1 - u0 + 3, v1 - v0 + 3, H, paint)
+		put(m, model, -(u0 + u1) / 2, H + 0.4, -(v0 + v1) / 2, 0)
+	end
+	local placed: { Piece } = {}
+	put(placed, m, FarmProps.FIGURE_U * FarmProps.flip(seed), 0, FarmProps.FIGURE_V, yaw)
+	for _, p in placed do
+		(p :: any).figure = true
+		table.insert(out, p)
+	end
+end
+
 -- The pieces of one farm. farm: a Landscape.FARMS entry (kind, seed); season: Catalog.SEASON.
 -- Which side of a farm's yard its house stands (1: +u), the barn and pens the other way.
 function FarmProps.flip(seed: number): number
@@ -1555,14 +1916,16 @@ function FarmProps.pieces(kind: string, seed: number, season: string?): { Piece 
 	local flip = FarmProps.flip(seed) -- which side the house stands
 	house(out, 44 * flip, 18, seed, winter)
 	mailbox(out, 13, -64)
-	gate(out, FarmProps.name(kind, seed), winter)
+	local look = lookOf(kind, seed)
+	gate(out, look.name, winter)
+	figure(out, kind, seed, winter)
 	garden(out, 40 * flip, 46, seed, season)
 	coop(out, 64 * flip, 44, seed, winter)
 	woodpile(out, 60.7 * flip, 18, flip, winter)
 	tree(out, 66 * flip, -10, 16, winter, false, seed)
 	tree(out, 22 * flip, 50, 14, winter, false, seed + 1)
 	if kind == "windmill" then
-		windmill(out, -36 * flip, 10, seed)
+		windmill(out, -36 * flip, 10, seed, look.paint)
 		bales(out, -20 * flip, -40, 3, seed)
 		baleStack(out, -50 * flip, -36, seed)
 		fence(out, math.min(-72 * flip, -50 * flip), math.max(-72 * flip, -50 * flip), 30, 58)
@@ -1575,11 +1938,11 @@ function FarmProps.pieces(kind: string, seed: number, season: string?): { Piece 
 				tree(out, (-66 + c * 13) * flip, -36 + r * 15, 9, winter, true, seed + r * 4 + c)
 			end
 		end
-		barn(out, -38 * flip, 42, seed, winter)
+		barn(out, -38 * flip, 42, seed, winter, look.paint, look.name)
 		vane(out, -38 * flip, 39.8, 42, seed)
 		tractor(out, 4 * flip, -36, seed, HALF_PI * flip)
 	else
-		barn(out, -22 * flip, 10, seed, winter)
+		barn(out, -22 * flip, 10, seed, winter, look.paint, look.name)
 		vane(out, -22 * flip, 39.8, 10, seed)
 		if kind ~= "hay" then
 			silo(out, -50 * flip, 20, 34 + 8 * hash(seed, 60), 11)
