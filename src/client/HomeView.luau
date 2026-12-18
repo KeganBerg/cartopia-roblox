@@ -739,14 +739,14 @@ function HomeView.mayRide(key: number, label: string): (boolean, string?)
 end
 
 -- Where your home is: its tower key, storey label and a spot inside your flat (floor frame a, b).
-function HomeView.where(id: string?): (number?, string?, Vector2?)
+function HomeView.where(id: string?): (number?, string?, Vector2?, Vector2?)
 	local flatId = id or HomeView.mine()
 	if not flatId then
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	end
 	local t, f, flat = HomeTowers.find(towers, flatId)
 	if not t or not flat then
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	end
 	-- (Just inside the front door, clear of the kitchen run.)
 	local shape = HomeTowers.SHAPES[flat.tier]
@@ -758,7 +758,9 @@ function HomeView.where(id: string?): (number?, string?, Vector2?)
 		x, z = 0, 10
 	end
 	local a, b = HomeTowers.toFloor(flat, x, z)
-	return t.key, f.label, Vector2.new(a, b)
+	-- (Facing into the flat, toward its glass.)
+	local la, lb = HomeTowers.toFloor(flat, x, z - 4)
+	return t.key, f.label, Vector2.new(a, b), Vector2.new(la - a, lb - b)
 end
 
 -- Every home tower (shared/HomeTowers.list), and one by its key.

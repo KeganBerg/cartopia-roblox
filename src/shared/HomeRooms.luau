@@ -34,6 +34,7 @@ type Piece = { [string]: any }
 local H = HomeTowers.H
 local SLAB = 2 -- slab under each storey (its top the storey's floor)
 local HALF_PI = math.pi / 2
+local hallDress: (r: any, st: any, hall: number, outer: number) -> ()
 local turn = HomeTowers.turn
 
 -- A kit drawing in a sub-frame of the floor frame: origin (oa, ob), turned th; x across, z in.
@@ -1502,12 +1503,79 @@ function HomeRooms.inside(st: any): { Piece }
 			p.lamp = true
 		end
 	end
-	out[#out].light = { range = 50, brightness = 1.2, colour = "#ffe7c2" }
+	out[#out].light = { range = 44, brightness = 0.75, colour = "#ffd9a8" }
 	local hk = kit(out, 0, 0, st.turn, f.seed)
 	for _, e in { -1, 1 } do
 		M.plant(hk, e * (hall - 2), e * (outer - 3), 1.1)
 	end
+	hallDress(r, st, hall, outer)
 	return out
+end
+
+-- The lift hall's side walls dressed like a good apartment building's: a painted feature wall
+-- over oak wainscot with a rail, framed art lit by a pair of sconces, a console with a lamp and a
+-- mirror on one side, a bench and the residents' mailboxes on the other, a runner from the lifts.
+-- (Kept within 1.6 of the walls and clear of the way out of the lift, shared/Floors.SPAWN.)
+local HALL_PAINT = { "#5f7a6b", "#4f6378", "#7a5c58", "#6b6f4f", "#58506b" }
+local OAKW = "#8b6a4a"
+function hallDress(r: any, st: any, hall: number, outer: number)
+	local paint = HALL_PAINT[1 + (st.f.seed % #HALL_PAINT)]
+	local brass = "#c9a227"
+	local len = 2 * outer
+	for _, e in { -1, 1 } do
+		local w = e * hall -- the wall's face
+		local function at(dep: number): number
+			return w - e * dep
+		end
+		-- Feature paint, wainscot and its rail, a crown moulding.
+		r:box("HallPaint", at(0.05), 0, 0, 0.1, H, len - 0.2, paint, "SmoothPlastic")
+		r:box("Wainscot", at(0.12), 0.6, 0, 0.12, 3, len - 0.2, OAKW, "Wood")
+		r:box("WainscotRail", at(0.2), 3.55, 0, 0.25, 0.25, len - 0.2, "#6d4c33", "Wood")
+		r:box("Crown", at(0.15), H - 0.6, 0, 0.3, 0.3, len - 0.2, TRIM, "SmoothPlastic")
+		-- Framed art in the middle, a sconce either side.
+		local aw = math.min(5, len * 0.3)
+		r:box("ArtFrame", at(0.15), 4.6, 0, 0.2, 3.4, aw + 0.4, "#212121", "Wood")
+		local c1 = HALL_PAINT[1 + ((st.f.seed + 2 + (if e > 0 then 1 else 0)) % #HALL_PAINT)]
+		r:box("ArtCanvas", at(0.27), 4.8, 0, 0.06, 3, aw, "#efe6d6", "SmoothPlastic")
+		r:box("ArtStroke", at(0.31), 5.6, -aw * 0.12, 0.04, 1.2, aw * 0.55, c1, "SmoothPlastic")
+		r:ball("ArtSun", at(0.31), 6.4, aw * 0.22, 0.9, "#e0a84a", "SmoothPlastic")
+		for _, s in { -1, 1 } do
+			local v = s * (aw / 2 + 1.6)
+			r:box("SconcePlate", at(0.1), 5.7, v, 0.12, 0.9, 0.5, brass, "Metal")
+			local glow = r:box("Sconce", at(0.4), 6.1, v, 0.5, 0.9, 0.5, "#fff1d6", "Neon")
+			glow.lamp = true
+		end
+		local v0 = -e * outer * 0.5
+		if e > 0 then
+			-- A console with a lamp, a bowl, and a round mirror over it.
+			r:box("Console", at(0.7), 2.6, v0, 1.2, 0.25, 4, OAKW, "Wood", true)
+			for _, s in { -1, 1 } do
+				r:box("ConsoleLeg", at(0.7), 0, v0 + s * 1.8, 0.2, 2.6, 0.2, "#212121", "Metal")
+			end
+			r:box("ConsoleShelf", at(0.7), 0.6, v0, 1, 0.15, 3.6, OAKW, "Wood")
+			r:pole("LampBase", at(0.7), 2.85, v0 - 1.2, 1.1, 0.5, "#eceff1", "Marble")
+			local shade = r:pole("LampShade", at(0.7), 3.95, v0 - 1.2, 0.9, 1.1, "#fff3e0", "Neon")
+			shade.lamp = true
+			r:pole("Bowl", at(0.7), 2.85, v0 + 0.8, 0.35, 1, "#455a64", "Marble")
+			r:box("MirrorFrame", at(0.1), 4.3, v0, 0.12, 3.1, 2.7, brass, "Metal")
+			r:box("Mirror", at(0.17), 4.45, v0, 0.06, 2.8, 2.4, "#cfd8dc", "Glass")
+		else
+			-- A bench with a cushion, and the residents' mailboxes beside it.
+			r:box("HallBench", at(0.8), 1.2, v0, 1.6, 0.3, 4, OAKW, "Wood", true)
+			r:box("BenchCushion", at(0.8), 1.5, v0, 1.4, 0.3, 3.8, "#c8b79e", "SmoothPlastic")
+			r:box("BenchBase", at(0.8), 0, v0, 1.2, 1.2, 3.4, "#3e2723", "Wood", true)
+			local mv = v0 + (if v0 > 0 then -1 else 1) * 3.8
+			r:box("Mailboxes", at(0.25), 3.6, mv, 0.5, 3, 3, "#9e8f6e", "Metal")
+			for i = 0, 2 do
+				for j = 0, 1 do
+					r:box("MailDoor", at(0.52), 3.8 + i * 0.95, mv - 0.7 + j * 1.4, 0.05, 0.8, 1.25, "#bfae86", "Metal")
+				end
+			end
+		end
+	end
+	-- A runner from the lifts, edged.
+	r:box("Runner", 0, 0.11, 0, 6, 0.04, len - 1, "#6b2f2f", "SmoothPlastic")
+	r:box("RunnerEdge", 0, 0.1, 0, 6.8, 0.04, len - 0.6, "#c8a96a", "SmoothPlastic")
 end
 
 -- ---- A flat's room ------------------------------------------------------------------------------

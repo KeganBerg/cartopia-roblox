@@ -28,7 +28,7 @@ local TowerTrims = require(script.Parent:WaitForChild("TowerTrims"))
 local Lifts = {}
 
 type Tower = { unit: any, yaw: number, base: number, top: number, segs: { { number } }, floors: { any }? }
-type Here = { tower: Tower, index: number, model: Model?, frame: CFrame?, hidden: { [BasePart]: { any } }, watch: RBXScriptConnection? }
+type Here = { tower: Tower, index: number, model: Model?, frame: CFrame?, hidden: { [BasePart]: { any } }, watch: RBXScriptConnection?, zoom: number? }
 
 local me = Players.LocalPlayer
 local here: Here? = nil
@@ -71,6 +71,7 @@ local function dip(to: number, time: number)
 end
 
 -- Put back what this floor hid or let through, and take the floor away.
+local INDOOR_ZOOM = 14 -- the walking camera's furthest on a tower floor
 local function leave()
 	local h = here
 	if not h then
@@ -78,6 +79,9 @@ local function leave()
 	end
 	here = nil
 	pcall(HomeView.left)
+	if h.zoom and me.CameraMaxZoomDistance == INDOOR_ZOOM then
+		me.CameraMaxZoomDistance = h.zoom
+	end
 	if h.watch then
 		h.watch:Disconnect()
 	end
@@ -451,7 +455,12 @@ local function buildFloor(t: Tower, index: number): (any, CFrame, Model)
 	m.Parent = folder
 	-- Who's up here (client/InsidePeople).
 	InsidePeople.fill(m, frame, spots, f.seed)
-	here = { tower = t, index = index, model = m, frame = frame, hidden = hidden, watch = watch }
+	-- (Indoors the camera can't pull out past the glass, which it sees through: zoom capped.)
+	local zoom = me.CameraMaxZoomDistance
+	if not roof and zoom > INDOOR_ZOOM then
+		me.CameraMaxZoomDistance = INDOOR_ZOOM
+	end
+	here = { tower = t, index = index, model = m, frame = frame, hidden = hidden, watch = watch, zoom = if not roof then zoom else nil }
 	for _, c in calls do
 		prompt(c, t, f.label)
 	end
@@ -464,7 +473,7 @@ end
 
 -- Ride to the tower's floor index (0: the lobby). at: where on the floor to step out (its frame's
 -- a, b), else out of the lift.
-local function go(t: Tower, index: number, at: Vector2?)
+local function go(t: Tower, index: number, at: Vector2?, look: Vector2?)
 	if busy then
 		return
 	end
@@ -526,7 +535,9 @@ local function go(t: Tower, index: number, at: Vector2?)
 				open(m, spot)
 			end
 			-- Out of the lift, facing into the floor (or where you were going on it: your home).
-			target = if at then frame * CFrame.new(at.X, 3, at.Y) else frame * CFrame.new(Floors.SPAWN[1], 3, Floors.SPAWN[2]) * CFrame.Angles(0, math.pi, 0)
+			-- (Facing look, a direction in the floor frame, when given: into your home.)
+			local face = if at and look then CFrame.lookAt(Vector3.new(at.X, 3, at.Y), Vector3.new(at.X + look.X, 3, at.Y + look.Y)) else nil
+			target = if face then frame * face elseif at then frame * CFrame.new(at.X, 3, at.Y) else frame * CFrame.new(Floors.SPAWN[1], 3, Floors.SPAWN[2]) * CFrame.Angles(0, math.pi, 0)
 		end
 		r.AssemblyLinearVelocity = Vector3.zero
 		r.CFrame = target
@@ -603,14 +614,14 @@ end
 
 -- Rides straight to a tower's floor (by its lobby's seed and the floor's label), stepping out at
 -- at (the floor frame's a, b): the HOMES menu's GO HOME. False when there's no such floor.
-function Lifts.ride(seed: number, label: string, at: Vector2?): boolean
+function Lifts.ride(seed: number, label: string, at: Vector2?, look: Vector2?): boolean
 	local t = all[seed]
 	if not t then
 		return false
 	end
 	for i, f in floorsOf(t) do
 		if f.label == label then
-			task.spawn(go, t, i, at)
+			task.spawn(go, t, i, at, look)
 			return true
 		end
 	end

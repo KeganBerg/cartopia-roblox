@@ -130,7 +130,7 @@ function HomeFurnish.goHome(): boolean
 		end
 		return true
 	end
-	local key, label, at = HomeView.where()
+	local key, label, at, look = HomeView.where()
 	if not key then
 		toast("🏠 Rent a home at any HOMES desk in a city tower's lobby")
 		return false
@@ -148,7 +148,7 @@ function HomeFurnish.goHome(): boolean
 		end
 	end
 	local Lifts = require(script.Parent:WaitForChild("Lifts")) :: any
-	if not Lifts.ride(key, label, at) then
+	if not Lifts.ride(key, label, at, look) then
 		toast("🏠 Your home isn't open yet. Try again in a moment")
 		return false
 	end
@@ -249,7 +249,7 @@ local function drawGhost(f: any, flat: any, frame: CFrame)
 		local part = make(piece, frame)
 		part.CanCollide = false
 		part.CanQuery = false
-		part.Transparency = math.max(part.Transparency, 0.25)
+		-- (Solid: a Highlight isn't drawn on see-through parts; its fill does the see-through.)
 		part.Parent = m
 	end
 	local plan = HomeTowers.plan(flat, HomeTowers.storey(f))
@@ -311,7 +311,7 @@ local function pointAt(screen: Vector2, frame: CFrame, flat: any): (number?, num
 	if not cam then
 		return nil, nil
 	end
-	local ray = cam:ViewportPointToRay(screen.X, screen.Y)
+	local ray = cam:ScreenPointToRay(screen.X, screen.Y)
 	local o = frame:PointToObjectSpace(ray.Origin)
 	local d = frame:VectorToObjectSpace(ray.Direction)
 	if math.abs(d.Y) < 1e-4 then
@@ -326,11 +326,25 @@ local function pointAt(screen: Vector2, frame: CFrame, flat: any): (number?, num
 	return math.floor(x * 2 + 0.5) / 2, math.floor(z * 2 + 0.5) / 2
 end
 
+-- The "Furnish" prompt in your flat (client/HomeView) is hidden while you furnish.
+local function prompts(on: boolean)
+	local folder = workspace:FindFirstChild("HomeView")
+	if not folder then
+		return
+	end
+	for _, d in folder:GetDescendants() do
+		if d:IsA("ProximityPrompt") and d.Parent and d.Parent.Name == "FurnishSpot" then
+			d.Enabled = on
+		end
+	end
+end
+
 local function stop()
 	if not active then
 		return
 	end
 	active = false
+	prompts(true)
 	outline(nil)
 	pcall(HomeView.focus, nil)
 	clearGhost()
@@ -385,6 +399,7 @@ local function begin()
 		toast("🏠 Step inside your home first")
 		return
 	end
+	prompts(false)
 	active = true
 	local res = ask("state")
 	view = res or { layout = {}, spare = {}, items = {} }
@@ -825,7 +840,7 @@ local function begin()
 		end
 		-- Pick a piece of your furniture.
 		local cam2 = workspace.CurrentCamera
-		local ray = cam2:ViewportPointToRay(screen.X, screen.Y)
+		local ray = cam2:ScreenPointToRay(screen.X, screen.Y)
 		local params = RaycastParams.new()
 		params.FilterType = Enum.RaycastFilterType.Include
 		local folder = workspace:FindFirstChild("HomeView")
