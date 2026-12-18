@@ -29,6 +29,9 @@ local STUDS_PER_UNIT = 10
 -- behind, so the walk eases back to WALK_FOV whenever it has the camera.
 local WALK_FOV = 60
 local WALK_NEAR, WALK_FAR = 14, 40
+-- In a low tunnel (the sewer, setRoomCap) the follow camera stays this near instead, so it never
+-- has to squeeze up against the roof (Roblox's pop-in snapped it to the avatar's back).
+local roomCap: number? = nil
 
 local view = Vector3.zero -- the point on the ground the camera looks at
 local zoom = 30
@@ -664,14 +667,27 @@ end
 -- is the only way to set its distance.
 local function nearZoom()
 	local player = Players.LocalPlayer
-	player.CameraMaxZoomDistance = WALK_NEAR
-	player.CameraMinZoomDistance = WALK_NEAR
+	local near = math.min(WALK_NEAR, roomCap or WALK_NEAR)
+	player.CameraMaxZoomDistance = near
+	player.CameraMinZoomDistance = near
 	task.spawn(function()
 		RunService.Heartbeat:Wait()
 		RunService.Heartbeat:Wait()
 		player.CameraMinZoomDistance = 0.5
-		player.CameraMaxZoomDistance = WALK_FAR
+		player.CameraMaxZoomDistance = roomCap or WALK_FAR
 	end)
+end
+
+-- Keeps the on-foot camera within `cap` studs of the avatar (a low tunnel), or nil: back to the
+-- usual range. Pulls it in at once if it's further out.
+function TownCamera.setRoomCap(cap: number?)
+	if roomCap == cap then
+		return
+	end
+	roomCap = cap
+	local player = Players.LocalPlayer
+	player.CameraMinZoomDistance = 0.5
+	player.CameraMaxZoomDistance = cap or WALK_FAR
 end
 
 -- The camera that follows the avatar, for walking. near: start close behind them again.
