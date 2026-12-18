@@ -104,6 +104,14 @@ PlaceSounds.BEDS = {
 			{ id = 9119643885, rms = -42.3, name = "Storm Drain Presence 2" },
 		},
 	},
+	-- The Catacombs' bone halls and dungeons: only the hollow air of deep stone tunnels, softer
+	-- than the sewers (no running water down there).
+	catacombs = {
+		target = -37,
+		clips = {
+			{ id = 9119643885, rms = -42.3, name = "Storm Drain Presence 2" },
+		},
+	},
 	-- The ice cave: a thin wind whistling through it.
 	iceCave = {
 		target = -35,

@@ -43,6 +43,7 @@ end)()
 local Catacombs = {}
 
 local BUDGET = 240 -- parts built a frame
+Catacombs.INFERNO_VOLUME = 0.3 -- the Inferno's lava bed: soft, in the background (as the Hub's crowd)
 local REACH1 = 84 -- the Bone Halls are built this far round you (the maze is big; fog hides past it)
 local DROP1 = 40 -- and taken down this much further out
 local GATE_NEAR = 160 -- the gate's prompt is made this near it, down in the sewer
@@ -972,6 +973,55 @@ function Catacombs.start()
 
 		local here: number? = nil -- the level the player's in
 		local reached: { [number]: number } = {} -- the furthest checkpoint reached on each level
+
+		-- Sound down here (Kegan, 2026-12-18): each level its own soft bed under the sewers'
+		-- creeping drones (client/PlaceSounds; the town's outdoor sounds and music give way):
+		-- the Bone Halls' hollow air and drips, the Drowned Crypts' water, the Dungeons' air with a
+		-- rat now and then, and in the Inferno the lava's low rumble and bubbling
+		-- (tools/audio/synth.mjs inferno-loop).
+		do
+			local mod = script.Parent:FindFirstChild("PlaceSounds")
+			if mod and mod:IsA("ModuleScript") then
+				pcall(function()
+					local PlaceSounds = (require :: any)(mod)
+					for level, name in { "catacombs", "crypts", "dungeons", "inferno" } do
+						PlaceSounds.place(name, function(_p: Vector3): number
+							return if here == level then 1 else 0
+						end)
+					end
+				end)
+			end
+			local ok, Mixer = pcall(function()
+				return (require :: any)(script.Parent.Sounds.Mixer)
+			end)
+			local sp, part = Sfx.find("inferno-loop")
+			local s = if ok and sp and part and sp.id ~= 0 then Mixer.sound(sp.id, Mixer.town, "InfernoBed") else nil
+			if s then
+				Mixer.region(s, part.start, part.length, true)
+				local vol, playing = 0, false
+				RunService.Heartbeat:Connect(function(dt)
+					local on = Mixer.settings().town.on and not Mixer.muted() and not Mixer.held()
+					local want = if on and here == 4 then Catacombs.INFERNO_VOLUME else 0
+					vol += (want - vol) * (1 - math.exp(-dt / 1.5))
+					if vol < 0.002 then
+						if playing then
+							s:Pause()
+							playing = false
+						end
+						return
+					end
+					if not playing then
+						playing = true
+						if s.IsPaused then
+							s:Resume()
+						else
+							s:Play()
+						end
+					end
+					s.Volume = vol
+				end)
+			end
+		end
 		local caughtNow = false
 		local crumbles: { [string]: { t: number, parts: { { part: BasePart, cf: CFrame, t: number, solid: boolean } } } } = {}
 
