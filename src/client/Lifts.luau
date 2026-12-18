@@ -522,6 +522,28 @@ pick = function(t: Tower, label: string)
 	})
 end
 
+-- Every tower with lifts (set once the city's lobbies are known, in Lifts.start).
+local allTowers: { Tower } = {}
+
+-- To the tower floor (or roof) at `pos`, the way the lift takes you: the floor is built round you
+-- and you step out of its lift. For warping to a friend who is up a tower (client/Popups/Warp):
+-- without it you'd land on the tower's bare top or inside its body, as no floor is drawn on your
+-- screen until you ride a lift. false: `pos` isn't on any tower floor.
+function Lifts.joinAt(pos: Vector3): boolean
+	for _, t in allTowers do
+		for index, f in floorsOf(t) do
+			local frame = CFrame.new(f.x, f.y, f.z) * CFrame.Angles(0, f.yaw, 0)
+			local p = frame:PointToObjectSpace(pos)
+			local top = if f.kind == "roof" then 20 else Floors.H + 1
+			if math.abs(p.X) <= f.W / 2 + 2 and math.abs(p.Z) <= f.D / 2 + 2 and p.Y > -3 and p.Y < top then
+				task.spawn(go, t, index)
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Whether you're up a tower (on a floor or the roof), not in its lobby or out in the street.
 function Lifts.up(): boolean
 	return here ~= nil
@@ -540,6 +562,9 @@ function Lifts.start()
 		end
 		for _, t in Downtown.lobbies(Landscape) do
 			towers[t.unit.seed] = t
+		end
+		for _, t in towers do
+			table.insert(allTowers, t)
 		end
 		-- The lobbies' call panels, as client/Interiors furnishes each lobby.
 		local shops = workspace:WaitForChild("ShopInsides", math.huge)
