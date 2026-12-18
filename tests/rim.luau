@@ -171,9 +171,9 @@ return function(test)
 				if p.lod ~= "mid" then
 					near += 1
 				end
-				assert(math.abs(p.u) < W / 2 + (if string.find(p.n, "^Quarry") then 30 else 2), `{c.kind} {p.n} off its pad at u {p.u}`)
-				-- (The quarry's benches are cut back into the cliff.)
-				local cut = string.find(p.n, "^Quarry") ~= nil or p.n == "Groove" or p.n == "LedgeStone"
+				assert(math.abs(p.u) < W / 2 + 2, `{c.kind} {p.n} off its pad at u {p.u}`)
+				-- (The quarry's benches are cut back into the cliff: Landscape.quarryCut.)
+				local cut = p.n == "MouthRock" or p.n == "BenchStone"
 				assert(p.v > -D / 2 and p.v < B + (if cut then 40 else 10), `{c.kind} {p.n} off its pad at v {p.v}`)
 				-- Nothing stands in the rock, but the mine's mouth and the quarry's cut set into it.
 				local x, z = at(p.u, p.v)

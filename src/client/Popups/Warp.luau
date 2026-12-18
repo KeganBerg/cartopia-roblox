@@ -492,20 +492,34 @@ function Warp.start(ctx: any)
 		-- and W sit where those ways really point. North is the world's -z (the mountain pass
 		-- side, the Ironcrag rangers' cliffs), east +x (the lake and Eagle Rock).
 		do
-			local rose = Ui.new("Frame", { Name = "Compass", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -10), Size = UDim2.fromOffset(84, 84), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.1, ZIndex = 8, Parent = card }, {
+			local R = 46 -- the rose's radius
+			local rose = Ui.new("Frame", { Name = "Compass", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -10), Size = UDim2.fromOffset(R * 2, R * 2), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.05, ZIndex = 8, Parent = card }, {
 				Ui.round(),
 				Ui.stroke(3, Color3.fromHex("#5e35b1")),
 			})
-			for _, d in { { "N", 0, -1000, "#e53935" }, { "E", 1000, 0, "#37474f" }, { "S", 0, 1000, "#37474f" }, { "W", -1000, 0, "#37474f" } } do
-				local ax, ay = P.mapXY(d[2], d[3])
-				local len = math.sqrt(ax * ax + ay * ay)
-				local dx, dy = ax / len, -ay / len -- on screen: right, down
-				local ang = math.deg(math.atan2(dx, -dy)) -- clockwise from straight up the card
-				-- A spoke out from the middle, then the letter at its end, upright.
-				Ui.new("Frame", { Name = `Spoke{d[1]}`, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, dx * 7, 0.5, dy * 7), Size = UDim2.fromOffset(if d[1] == "N" then 5 else 3, 13), Rotation = ang, BackgroundColor3 = Color3.fromHex(if d[1] == "N" then "#e53935" else "#90a4ae"), BorderSizePixel = 0, ZIndex = 9, Parent = rose }, { Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
-				Ui.text({ Name = d[1], Text = d[1], TextSize = if d[1] == "N" then 20 else 16, TextColor3 = Color3.fromHex(d[4]), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, dx * 30, 0.5, dy * 30), Size = UDim2.fromOffset(20, 20), ZIndex = 10, Parent = rose })
+			-- Where each way points on the card: clockwise from straight up, in degrees.
+			local function angle(wx: number, wz: number): number
+				local ax, ay = P.mapXY(wx, wz)
+				return math.deg(math.atan2(ax, ay))
 			end
-			Ui.new("Frame", { Name = "Middle", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.fromHex("#5e35b1"), ZIndex = 10, Parent = rose }, { Ui.round() })
+			local north = angle(0, -1000)
+			-- The needle: red to the north, white to the south, a pin in the middle.
+			for _, half in { { north, "#e53935", "NeedleN" }, { north + 180, "#f5f5f5", "NeedleS" } } do
+				-- (A GUI turns about its own middle: the half sits in a full-size holder that turns.)
+				local turn = Ui.new("Frame", { Name = half[3], AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Rotation = half[1], BackgroundTransparency = 1, ZIndex = 9, Parent = rose })
+				Ui.new("Frame", { Name = "Half", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(9, R - 24), BackgroundColor3 = Color3.fromHex(half[2]), BorderSizePixel = 0, ZIndex = 9, Parent = turn }, {
+					Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }),
+					Ui.stroke(1.5, Color3.fromHex("#37474f")),
+				})
+			end
+			Ui.new("Frame", { Name = "Pin", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(10, 10), BackgroundColor3 = Color3.fromHex("#5e35b1"), ZIndex = 10, Parent = rose }, { Ui.round() })
+			-- The four letters round the edge, upright, where those ways really are (N, E, S, W go
+			-- round clockwise as on any compass; the map is only turned).
+			for _, d in { { "N", 0, -1000 }, { "E", 1000, 0 }, { "S", 0, 1000 }, { "W", -1000, 0 } } do
+				local r = math.rad(angle(d[2], d[3]))
+				local isN = d[1] == "N"
+				Ui.text({ Name = d[1], Text = d[1], TextSize = if isN then 22 else 18, TextColor3 = Color3.fromHex(if isN then "#e53935" else "#37474f"), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, math.sin(r) * (R - 12), 0.5, -math.cos(r) * (R - 12)), Size = UDim2.fromOffset(22, 22), ZIndex = 10, Parent = rose })
+			end
 		end
 		-- The others in this server: friends as their headshot in a green ring with their name,
 		-- everyone else a small orange dot (where they are comes from the server: MapAt, as far
