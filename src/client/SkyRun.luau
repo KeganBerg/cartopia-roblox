@@ -34,7 +34,7 @@ SkyRun.step = nil :: ((dt: number) -> ())?
 
 local BUDGET = 240 -- parts built a frame
 local CELL = 64 -- studs: the course is built in cubes this big
-local BIG = 48 -- pieces longer than this are built whenever near (their middle can be far off)
+local BIG = 48 -- pieces longer than this are built by how near their nearest side is (their middle can be far off)
 local GREEN = Color3.fromHex("#66bb6a")
 
 local player = Players.LocalPlayer
@@ -305,7 +305,22 @@ function SkyRun.start()
 		local queue: { string } = {}
 		local queued: { [string]: boolean } = {}
 		local tagged: { [string]: { BasePart } } = {}
-		local bigBuilt = false
+		-- The long pieces built (by their index in `big`), and those waiting. (Each is built by how
+		-- near its bounding ball comes, in 3D: the Sky Climb's big clouds stood thousands of studs
+		-- over the city, so building them all whenever near the course on the map hung a column of
+		-- floating blobs over downtown.)
+		local bigShown: { [number]: BasePart } = {}
+		local bigQueue: { number } = {}
+		local bigQueued: { [number]: boolean } = {}
+		-- (The Rooftop Run's own long pieces, the crane's jib and the billboards' frames, are kept
+		-- whenever near on the map as before: from the street they're what you see of the way up.)
+		local roofChecks = Sky.rooftopChecks()
+		local nestY = roofChecks[#roofChecks].y
+		local bigR: { number } = {}
+		for i, p in big do
+			bigR[i] = if p.y - p.h / 2 < nestY + 20 then math.huge else math.sqrt(p.w * p.w + p.h * p.h + p.d * p.d) / 2
+		end
+		local longFolder: Folder? = nil
 		local prompts: { [string]: ProximityPrompt } = {}
 
 		-- The checkpoints reached: the furthest by the quests (the server's), and the last one
@@ -393,20 +408,24 @@ function SkyRun.start()
 					task.wait()
 				end
 			end
-			while folder and (#queue > 0 or not bigBuilt) do
+			while folder and (#queue > 0 or #bigQueue > 0) do
 				local f = folder :: Folder
-				if not bigBuilt then
-					local into = Instance.new("Folder")
-					into.Name = "Long"
-					into.Parent = f
-					for _, p in big do
-						if folder ~= f then
-							break
+				if #bigQueue > 0 then
+					if not (longFolder and longFolder.Parent == f) then
+						local into = Instance.new("Folder")
+						into.Name = "Long"
+						into.Parent = f
+						longFolder = into
+					end
+					local i = table.remove(bigQueue, 1) :: number
+					bigQueued[i] = nil
+					if not bigShown[i] then
+						local part = add(big[i], longFolder :: Folder)
+						if part then
+							bigShown[i] = part
 						end
-						add(p, into)
 						bump()
 					end
-					bigBuilt = folder == f
 					continue
 				end
 				local k = table.remove(queue, 1) :: string
@@ -461,7 +480,10 @@ function SkyRun.start()
 			table.clear(queued)
 			table.clear(tagged)
 			table.clear(prompts)
-			bigBuilt = false
+			table.clear(bigShown)
+			table.clear(bigQueue)
+			table.clear(bigQueued)
+			longFolder = nil
 		end
 
 		local function teleport(to: CFrame, colour: string)
@@ -555,6 +577,26 @@ function SkyRun.start()
 					end
 				end
 			end
+			-- The long pieces: by their nearest side.
+			for i, bp in big do
+				if bp.fine and low then
+					continue
+				end
+				local d = (Vector3.new(bp.x, bp.y, bp.z) - p).Magnitude - bigR[i]
+				local part = bigShown[i]
+				if part then
+					if d > far then
+						part:Destroy()
+						bigShown[i] = nil
+						if bp.tag then
+							tagged[bp.tag] = nil
+						end
+					end
+				elseif d < near and not bigQueued[i] then
+					bigQueued[i] = true
+					table.insert(bigQueue, i)
+				end
+			end
 			-- Nearest first.
 			table.sort(queue, function(a, b)
 				local ca, cb = cells[a], cells[b]
@@ -641,7 +683,7 @@ function SkyRun.start()
 			end
 			local near = if low then 220 else 320
 			want(p, near, near + 120)
-			if #queue > 0 or not bigBuilt or #pending > 0 then
+			if #queue > 0 or #bigQueue > 0 or #pending > 0 then
 				task.spawn(work)
 			end
 			-- On a checkpoint: it's lit, and it's where a fall brings you back to.
