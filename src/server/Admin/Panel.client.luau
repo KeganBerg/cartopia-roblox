@@ -441,7 +441,8 @@ local function careful(parent: Instance, text: string, width: number, onClick: (
 			end
 			task.delay(3, function()
 				armed = false
-				if l then
+				-- (The page may have been redrawn or closed since.)
+				if l and l.Parent and l:IsDescendantOf(game) then
 					Ui.setText(l, text)
 				end
 			end)
@@ -1119,17 +1120,78 @@ local BUILD = { money = pageMoney, items = pageItems, world = pageWorld, move = 
 -- ---------- The panel ----------
 local page = "money"
 local open: Instance? = nil
+local tabsFrame: Frame? = nil
+local pageScroller: ScrollingFrame? = nil
+local whoLabel: TextLabel? = nil
 
 local function close()
 	if open then
 		open:Destroy()
 		open = nil
 	end
+	tabsFrame, pageScroller, whoLabel = nil, nil, nil
+end
+
+-- The panel opens once (with Ui.panel's open motion); switching tabs, changing player or pressing a
+-- button only redraws what changed inside it, so the sheet never closes and reopens (Kegan,
+-- 2026-12-18: "each tab ... makes the container glitch out"). The new page is built after the
+-- server's numbers come back, then swapped in, so there's no blank moment either.
+local drawn = 0 -- the latest redraw; an older one still waiting on the server gives way
+local fill: (keepScroll: boolean, fetched: boolean?) -> ()
+
+local function name(): string
+	local c = targetCard()
+	return if c then `{c.display} (@{c.name})` else "?"
+end
+
+local function clear(frame: Instance)
+	for _, c in frame:GetChildren() do
+		if not c:IsA("UIListLayout") then
+			c:Destroy()
+		end
+	end
+end
+
+fill = function(keepScroll: boolean, fetched: boolean?)
+	drawn += 1
+	local mine = drawn
+	if not fetched then
+		refresh()
+	end
+	local tabs, scroller, who = tabsFrame, pageScroller, whoLabel
+	if mine ~= drawn or not (open and tabs and scroller and who and scroller.Parent) then
+		return
+	end
+	who.Text = `Player: {name()}`
+	clear(tabs)
+	for i, p in PAGES do
+		button(tabs, p.label, 70, if p.id == page then "green" else "grey", function()
+			if page ~= p.id then
+				page = p.id
+				fill(false)
+			end
+		end, i)
+	end
+	local at = scroller.CanvasPosition
+	clear(scroller)
+	local ok, err = pcall(BUILD[page], scroller, function()
+		fill(true)
+	end)
+	if not ok then
+		warn(`[Cartopia] admin page {page}: {err}`)
+	end
+	scroller.CanvasPosition = if keepScroll then at else Vector2.zero
 end
 
 local function show()
-	close()
+	if open then
+		fill(true)
+		return
+	end
 	refresh()
+	if open then
+		return
+	end
 	local overlay, _sheet, body = Ui.panel(holder, "Admin", { onClose = close, width = 560, height = 700 })
 	open = overlay
 
@@ -1137,11 +1199,7 @@ local function show()
 	local top = row(body, 0, 40)
 	top.Parent = body
 	top.Size = UDim2.new(1, 0, 0, 40)
-	local function name(): string
-		local c = targetCard()
-		return if c then `{c.display} (@{c.name})` else "?"
-	end
-	local who = label(top, `Player: {name()}`, 330)
+	whoLabel = label(top, `Player: {name()}`, 330)
 	local function step(by: number)
 		local list = info.players
 		if #list == 0 then
@@ -1154,7 +1212,7 @@ local function show()
 			end
 		end
 		target = list[((at - 1 + by) % #list) + 1].userId
-		show()
+		fill(false)
 	end
 	button(top, "◀", 44, "garage", function()
 		step(-1)
@@ -1164,27 +1222,16 @@ local function show()
 	end)
 	button(top, "Me", 50, "green", function()
 		target = player.UserId
-		show()
+		fill(false)
 	end)
-	who.Text = `Player: {name()}`
 
-	-- The page tabs.
-	local tabs = Ui.new("Frame", { Name = "Pages", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 46), Size = UDim2.new(1, 0, 0, 36), Parent = body }, {
+	-- The page tabs, and the page under them (both filled by fill).
+	tabsFrame = Ui.new("Frame", { Name = "Pages", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 46), Size = UDim2.new(1, 0, 0, 36), Parent = body }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	for i, p in PAGES do
-		button(tabs, p.label, 70, if p.id == page then "green" else "grey", function()
-			page = p.id
-			show()
-		end, i)
-	end
-
-	local scroller = Ui.scroller({ Name = "Page", Position = UDim2.fromOffset(0, 90), Size = UDim2.new(1, 0, 1, -90), Parent = body })
-	Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = scroller })
-	local ok, err = pcall(BUILD[page], scroller, show)
-	if not ok then
-		warn(`[Cartopia] admin page {page}: {err}`)
-	end
+	pageScroller = Ui.scroller({ Name = "Page", Position = UDim2.fromOffset(0, 90), Size = UDim2.new(1, 0, 1, -90), Parent = body })
+	Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = pageScroller })
+	fill(false, true)
 end
 
 -- The little button only the admin has: a spanner on the left edge, under the top bar.
@@ -1238,16 +1285,27 @@ local function placeToggle()
 	end
 	local scale = root:FindFirstChildOfClass("UIScale")
 	local s = if scale then scale.Scale else 1
+	-- The button lives in the HUD's own top-left block, in the HUD's units, so it lines up with
+	-- STORE and scales with it on every screen (measured from this screen it sat over the STORE
+	-- label on Kegan's laptop, 2026-12-18). Centred under the STORE tile, a clear gap below its label.
 	local left = root:FindFirstChild("Left")
-	local under = left and (left:FindFirstChild("RobuxStore") :: GuiObject?)
-	if not (under and under.Visible) then
-		under = left and (left:FindFirstChild("Pills") :: GuiObject?)
+	if left and toggleHolder.Parent ~= left then
+		toggleHolder.Parent = left
 	end
-	local y = if under then under.AbsolutePosition.Y + under.AbsoluteSize.Y + 10 * s else screen.Y * 0.5
-	-- (The HUD ignores the top bar's inset; this screen may not: measure from the screen's top.)
-	local top = holder.IgnoreGuiInset and 0 or game:GetService("GuiService"):GetGuiInset().Y
-	toggleHolder.AnchorPoint = Vector2.new(0, 0)
-	toggleHolder.Position = UDim2.fromOffset(math.floor(12 * s + 0.5), math.floor(y - top + 0.5))
+	local function bottom(name: string): number?
+		local g = left and left:FindFirstChild(name)
+		if g and g:IsA("GuiObject") and g.Visible then
+			return g.Position.Y.Offset + g.Size.Y.Offset
+		end
+		return nil
+	end
+	local store = left and left:FindFirstChild("RobuxStore")
+	local storeBottom = bottom("RobuxStore")
+	-- (RobuxStore is 84 wide with its 72 tile 6 in: the tile's middle is 46 from Left's edge.)
+	local midX = if store and store:IsA("GuiObject") then store.Position.X.Offset + store.Size.X.Offset / 2 else 46
+	local y = storeBottom or bottom("HubEventPill") or bottom("Pills") or 134
+	toggleHolder.AnchorPoint = Vector2.new(0.5, 0)
+	toggleHolder.Position = UDim2.fromOffset(midX, y + 12)
 	toggleHolder.Visible = open ~= nil or not covered
 	-- The fly chip at the HUD's size, out of the way of menus; the admin toasts sit above it.
 	menuCovered = covered

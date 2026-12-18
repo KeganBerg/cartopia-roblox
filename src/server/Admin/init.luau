@@ -30,9 +30,10 @@
 local Admin = {}
 Admin.__index = Admin
 
--- Kegan's account: kbergerun, shown in game as "kbergy", the experience's owner
--- (users.roblox.com/v1/users/122354997).
-Admin.IDS = { [122354997] = true } :: { [number]: boolean }
+-- Kegan's accounts: kbergerun, shown in game as "kbergy", the experience's owner
+-- (users.roblox.com/v1/users/122354997), and his other account, username kbergy
+-- (users.roblox.com/v1/users/1335440123), added at his ask on 2026-12-18.
+Admin.IDS = { [122354997] = true, [1335440123] = true } :: { [number]: boolean }
 
 Admin.FIELDS = { coins = true, bucks = true, parts = true, xp = true, level = true }
 Admin.MAX = 1e12 -- more than any town will ever hold, and still exact in a double
