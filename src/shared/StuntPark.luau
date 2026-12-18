@@ -221,18 +221,31 @@ function StuntPark.dress(m: Instance, o: { winter: boolean, flags: { Color3 } })
 		local back = front - face * (depth + 0.75)
 		block("StandWall", back + Vector3.new(0, T + 9, 0), along, len + 2, 18, 1.5, BLUE_DARK, { CastShadow = true })
 		block("StandWallTrim", back + Vector3.new(0, T + 18.4, 0), along, len + 3, 1.2, 2.2, GOLD)
-		-- Roof posts at the back and the roof leaning out over the seats.
-		for _, s in { -0.5, 0, 0.5 } do
-			local p = back + along * (s * len) + face * 1.5
-			part(m, "RoofPost", Vector3.new(1.6, 26, 1.6), CFrame.new(p + Vector3.new(0, T + 13, 0)), STEEL)
-		end
+		-- Roof posts at the back (after the roof, below) and the roof leaning out over the seats.
 		-- The roof: a striped canopy, leaning a little toward the pad.
 		local roofMid = front - face * (depth / 2) + Vector3.new(0, T + 26.5, 0)
 		local STRIPES = 10
+		local roof: BasePart = nil :: any
 		for k = 0, STRIPES - 1 do
 			local off = ((k + 0.5) / STRIPES - 0.5) * (len + 4)
 			local stripe = block("Roof", roofMid + along * off, along, (len + 4) / STRIPES, 1.2, depth + 6, if k % 2 == 0 then RED elseif o.winter then SNOW else WHITE, { CastShadow = true })
-			stripe.CFrame = stripe.CFrame * CFrame.Angles(0, 0, math.rad(if face.X + face.Z > 0 then -4 else 4))
+			-- (Whichever way round gets its low edge on the pad's side: the edge, banner and posts
+			-- are fitted to that.)
+			local flat = stripe.CFrame
+			stripe.CFrame = flat * CFrame.Angles(0, 0, math.rad(4))
+			if stripe.CFrame.UpVector:Dot(face) < 0 then
+				stripe.CFrame = flat * CFrame.Angles(0, 0, math.rad(-4))
+			end
+			roof = stripe
+		end
+		-- Each post up into the roof's underside where it stands (the roof leans, so the height
+		-- there isn't the roof's middle's: cut short, the roof floated over them on some stands).
+		local up = roof.CFrame.UpVector
+		local under = roof.CFrame.Position - up * 0.6
+		for _, s in { -0.5, 0, 0.5 } do
+			local p = back + along * (s * len) + face * 1.5
+			local top = under.Y - (up.X * (p.X - under.X) + up.Z * (p.Z - under.Z)) / up.Y + 0.3
+			part(m, "RoofPost", Vector3.new(1.6, top - T, 1.6), CFrame.new(p.X, (T + top) / 2, p.Z), STEEL)
 		end
 		-- The park's name on the back wall too, for everyone walking up from the hub.
 		local backSign = back - face * 1 + Vector3.new(0, T + 11, 0)
@@ -302,7 +315,7 @@ function StuntPark.dress(m: Instance, o: { winter: boolean, flags: { Color3 } })
 	end
 	local beamAt = archAt + Vector3.new(0, 26, 0)
 	local east = Vector3.new(1, 0, 0)
-	local beam = part(m, "KickArchBeam", Vector3.new(46, 6, 4), CFrame.lookAt(beamAt, beamAt - east), BLUE_DARK)
+	local beam = part(m, "KickArchBeam", Vector3.new(46, 6, 4.6), CFrame.lookAt(beamAt, beamAt - east), BLUE_DARK)
 	signText(beam, "THE KICKER", CREAM, Vector2.new(460, 60))
 	part(m, "KickArchTrim", Vector3.new(4.4, 1.4, 48), CFrame.new(beamAt + Vector3.new(0, 3.7, 0)), GOLD)
 	part(m, "KickArchTrim", Vector3.new(4.4, 1.4, 48), CFrame.new(beamAt + Vector3.new(0, -3.7, 0)), GOLD)
@@ -448,7 +461,7 @@ function StuntPark.build(parent: Instance, season: string?): Model
 		part(m, "ArchPost", Vector3.new(4, 26, 4), CFrame.new(archAt + Vector3.new(s * 22, 13, 0)), BLUE)
 		part(m, "ArchFoot", Vector3.new(6, 2, 6), CFrame.new(archAt + Vector3.new(s * 22, 1, 0)), GOLD_DARK)
 	end
-	local beam = part(m, "ArchBeam", Vector3.new(50, 7, 4), CFrame.new(archAt + Vector3.new(0, 28, 0)) * CFrame.Angles(0, math.pi, 0), BLUE_DARK)
+	local beam = part(m, "ArchBeam", Vector3.new(50, 7, 4.6), CFrame.new(archAt + Vector3.new(0, 28, 0)) * CFrame.Angles(0, math.pi, 0), BLUE_DARK)
 	part(m, "ArchTrim", Vector3.new(52, 1.4, 4.4), CFrame.new(archAt + Vector3.new(0, 32.2, 0)), GOLD)
 	part(m, "ArchTrim", Vector3.new(52, 1.4, 4.4), CFrame.new(archAt + Vector3.new(0, 23.8, 0)), GOLD)
 	local sign = Instance.new("SurfaceGui")

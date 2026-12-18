@@ -213,6 +213,21 @@ AREAS.skyframe = {
 	end,
 }
 
+-- The shared world the server builds (server/World): the Hub plaza and its booths, the world
+-- roads, signposts, plot fences and meadow, the stunt park, Motor Row, the Raceway.
+AREAS.world = {
+	floor = 0,
+	build = function()
+		local SSS = game:GetService("ServerScriptService")
+		local TownView = emu.require(SSS.Server.TownView)
+		local World = emu.require(SSS.Server.World)
+		TownView.sharedGround = true
+		return World.build(game.Workspace, TownView.MEADOW, function(p)
+			TownView.groundTexture(p, "meadow", Vector3.new(80, 0, 80))
+		end, TownView.GRASS)
+	end,
+}
+
 local spec = AREAS[area]
 assert(spec, `unknown area {area}`)
 local Landscape = emu.require(RS.Shared.Landscape)
@@ -223,7 +238,15 @@ end
 -- the hills from one hanging in the air.
 local function withGround(q)
 	local ok, smp = pcall(Landscape.sample, q.cf[1], q.cf[3])
+	if not (ok and smp) then
+		-- (Exactly on the world's middle the sampler has no answer: a hair off it.)
+		ok, smp = pcall(Landscape.sample, q.cf[1] + 0.5, q.cf[3] + 0.5)
+	end
 	q.ground = if ok and smp then smp.h else nil
+	if spec.floor and (q.ground == nil or q.ground < spec.floor) then
+		-- (The shared world's paving, pads and roads are laid at y = 0, over the meadow.)
+		q.ground = spec.floor
+	end
 	return q
 end
 if spec.pieces then
@@ -244,6 +267,34 @@ if spec.pieces then
 		end
 	end
 	print(`{area}: {#parts} parts from its pieces`)
+	fs.writeDir(string.match(out, "^(.*)/[^/]*$") or ".")
+	fs.writeFile(out, serde.encode("json", { area = area, parts = parts }))
+	return
+end
+
+if spec.build then
+	for _, d in game.Workspace:GetDescendants() do
+		if d:IsA("BasePart") then
+			d:SetAttribute("AuditSkip", true)
+		end
+	end
+	local made = spec.build()
+	local parts = {}
+	for _, d in made:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			local ok, q = pcall(Gui.partOf, d)
+			if not ok then
+				local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = d.CFrame:GetComponents()
+				q = { shape = "Block", name = d:GetFullName(), cf = { x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 }, size = { d.Size.X, d.Size.Y, d.Size.Z }, color = d.Color:ToHex(), transparency = d.Transparency, material = "Metal" }
+			end
+			withGround(q)
+			if tonumber(d.Name) or (d.Name == "Part" and d.Parent and d.Parent:IsA("Model")) then
+				q.model = d.Parent.Name
+			end
+			table.insert(parts, q)
+		end
+	end
+	print(`{area}: {#parts} parts built`)
 	fs.writeDir(string.match(out, "^(.*)/[^/]*$") or ".")
 	fs.writeFile(out, serde.encode("json", { area = area, parts = parts }))
 	return

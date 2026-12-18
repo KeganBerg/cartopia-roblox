@@ -695,11 +695,12 @@ function World.warpPad(parent: Instance, name: string, at: CFrame, plot: number?
 	base.Shape = Enum.PartType.Cylinder
 	base.CanCollide = false
 	m.PrimaryPart = base
-	-- The chequered rim, like a finish line bent into a circle.
+	-- The chequered rim, like a finish line bent into a circle. (Neighbouring tiles overlap near
+	-- the rim's inside, so the black ones sit a hair higher: level, the overlaps would flicker.)
 	local CHECKS = 12 -- (24 made 288 parts across the world's pads)
 	for k = 0, CHECKS - 1 do
 		local a = (k + 0.5) / CHECKS * math.pi * 2
-		local tile = part(m, "Check", Vector3.new(4.4, 0.3, 8.2), at * CFrame.Angles(0, -a, 0) * CFrame.new(r - 2.4, 0.45, 0), if k % 2 == 0 then Color3.new(1, 1, 1) else Color3.fromHex("#111111"))
+		local tile = part(m, "Check", Vector3.new(4.4, 0.3, 8.2), at * CFrame.Angles(0, -a, 0) * CFrame.new(r - 2.4, if k % 2 == 0 then 0.45 else 0.5, 0), if k % 2 == 0 then Color3.new(1, 1, 1) else Color3.fromHex("#111111"))
 		tile.CanCollide = false
 	end
 	-- The portal itself: a glowing disc inside the rim (beside it, not under it: and both half a
