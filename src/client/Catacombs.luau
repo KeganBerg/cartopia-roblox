@@ -236,15 +236,18 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- Each level's light: no sun this deep, the torches and candles doing the lighting.
 
+-- (Kegan, 2026-12-18: "impossible to see". About twice the old ambient, exposure up to 0, so the
+-- stone, bones and floors read everywhere; the torches and candles still make warm pools, and the
+-- fog only closes in far off. The Inferno's glow toned down: one red wash bloomed every pale thing.)
 local LOOKS = {
 	-- The Bone Halls: dusty, candle-warm, old bone and limestone.
-	{ ambient = Color3.fromHex("#3a332a"), brightness = 0, exposure = -0.2, bloom = 0.7, threshold = 1.3, saturation = -0.05, contrast = 0.15, fog = Color3.fromHex("#0d0a07"), fogStart = 14, fogEnd = 90 },
+	{ ambient = Color3.fromHex("#6e6150"), brightness = 0, exposure = 0, bloom = 0.5, threshold = 1.4, saturation = -0.02, contrast = 0.12, fog = Color3.fromHex("#17120c"), fogStart = 40, fogEnd = 150 },
 	-- The Drowned Crypts: cold green-blue murk over black water.
-	{ ambient = Color3.fromHex("#2b3936"), brightness = 0, exposure = -0.15, bloom = 0.7, threshold = 1.3, saturation = -0.08, contrast = 0.16, fog = Color3.fromHex("#08110f"), fogStart = 30, fogEnd = 160 },
-	-- The Dungeons: near black between the torches.
-	{ ambient = Color3.fromHex("#2e2a26"), brightness = 0, exposure = -0.2, bloom = 0.8, threshold = 1.25, saturation = -0.05, contrast = 0.2, fog = Color3.fromHex("#0a0807"), fogStart = 24, fogEnd = 130 },
-	-- The Inferno Gate: lava-lit red.
-	{ ambient = Color3.fromHex("#4a2418"), brightness = 0, exposure = -0.1, bloom = 1.0, threshold = 1.1, saturation = 0.1, contrast = 0.18, fog = Color3.fromHex("#1c0603"), fogStart = 60, fogEnd = 320 },
+	{ ambient = Color3.fromHex("#55706a"), brightness = 0, exposure = 0, bloom = 0.5, threshold = 1.4, saturation = -0.04, contrast = 0.12, fog = Color3.fromHex("#0e1a17"), fogStart = 50, fogEnd = 200 },
+	-- The Dungeons: torchlit brick, dark between the torches but never black.
+	{ ambient = Color3.fromHex("#625a50"), brightness = 0, exposure = 0, bloom = 0.55, threshold = 1.35, saturation = -0.02, contrast = 0.14, fog = Color3.fromHex("#15110d"), fogStart = 40, fogEnd = 170 },
+	-- The Inferno Gate: lava-lit, but the rock and bone keep their own colours.
+	{ ambient = Color3.fromHex("#6a4a3e"), brightness = 0, exposure = 0, bloom = 0.55, threshold = 1.4, saturation = -0.05, contrast = 0.14, fog = Color3.fromHex("#22100a"), fogStart = 80, fogEnd = 340 },
 }
 
 -- ---------------------------------------------------------------------------------------------
@@ -1128,7 +1131,7 @@ function Catacombs.start()
 				crumble(tag, 0)
 			end
 			local feet = p.Y - root.Size.Y / 2 - humanoid.HipHeight
-			local why = Cata.caught(p.X, feet, p.Z, t)
+			local why = Cata.caught(p.X, feet, p.Z, t, level)
 			if why then
 				caughtNow = true
 				local back = checks[reached[level] or 1]
@@ -1201,7 +1204,12 @@ function Catacombs.start()
 			local g = Cata.GATE
 			gate(Sewer.inside(p.X, p.Y - 3, p.Z) and (p.X - g.x) ^ 2 + (p.Z - g.z) ^ 2 < GATE_NEAR * GATE_NEAR)
 			-- The levels.
-			local level = Cata.levelAt(p.X, p.Y, p.Z)
+			local level = Cata.levelAt(p.X, p.Y, p.Z, here)
+			-- (Still deep under the sewer but outside every level's box, a fall or a squeeze past
+			-- a wall: stay on the level you were on, its light and its floors, never the open sky.)
+			if level == nil and here ~= nil and p.Y < Cata.LEVELS[1].y + 20 then
+				level = here
+			end
 			if level then
 				if not moving then
 					task.spawn(stream, level, p.X, p.Z)

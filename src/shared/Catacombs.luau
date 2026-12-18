@@ -230,29 +230,51 @@ local OX, OZ = Catacombs.GATE.x - 180, Catacombs.GATE.z - 180
 Catacombs.ORIGIN = { x = OX, z = OZ }
 export type Level = { id: number, name: string, short: string, y: number, x0: number, x1: number, z0: number, z1: number, top: number, bottom: number }
 local LEVELS: { Level } = {
-	{ id = 1, name = "BONE HALLS", short = "Bone Halls", y = -150, x0 = -20, x1 = 380, z0 = -20, z1 = 380, top = 16, bottom = -40 },
+	{ id = 1, name = "BONE HALLS", short = "Bone Halls", y = -150, x0 = -38, x1 = 380, z0 = -20, z1 = 380, top = 16, bottom = -40 },
 	{ id = 2, name = "DROWNED CRYPTS", short = "Drowned Crypts", y = -205, x0 = -20, x1 = 380, z0 = -20, z1 = 300, top = 30, bottom = -30 },
 	{ id = 3, name = "THE DUNGEONS", short = "The Dungeons", y = -265, x0 = -20, x1 = 380, z0 = -20, z1 = 300, top = 26, bottom = -20 },
 	{ id = 4, name = "INFERNO GATE", short = "Inferno Gate", y = -335, x0 = -40, x1 = 400, z0 = -40, z1 = 340, top = 60, bottom = -50 },
 }
 Catacombs.LEVELS = LEVELS
 
--- Which level (x, y, z) is in, or nil.
-function Catacombs.levelAt(x: number, y: number, z: number): number?
-	-- (The long stairs first: they climb past the level above's floor, west of its bounds.)
+-- Which level (x, y, z) is in, or nil. `prefer`: the level you're on now, kept while you're
+-- still in its box (so a jump never flips you to a level whose box overlaps yours).
+-- (The levels' boxes overlap in height: the Bone Halls' pits reach down past the Drowned Crypts'
+-- ceiling, the Dungeons' floor and the Inferno's high cavern too. Kegan, 2026-12-18: a jump on
+-- the Crypts' stones counted as the Bone Halls, which dropped the Crypts and sent him to a Bone
+-- Halls checkpoint. So where two boxes hold you, you're on the one whose floor is nearest under
+-- your feet.)
+function Catacombs.levelAt(x: number, y: number, z: number, prefer: number?): number?
+	-- (The long stairs first: each a column round its spiral and the passage at its foot.)
+	local inShaft: number? = nil
 	for lv, sh in (Catacombs :: any).SHAFTS or {} do
-		local r = sh.region
-		if x > r[1] and x < r[2] and z > r[3] and z < r[4] and y > r[5] and y < r[6] then
-			return lv
+		for _, r in sh.boxes do
+			if x > r[1] and x < r[2] and z > r[3] and z < r[4] and y > r[5] and y < r[6] then
+				if lv == prefer then
+					return lv
+				end
+				inShaft = lv
+			end
 		end
+	end
+	if inShaft then
+		return inShaft
 	end
 	local lx, lz = x - OX, z - OZ
+	local best: number? = nil
+	local first: number? = nil
 	for _, L in LEVELS do
 		if y < L.y + L.top + 4 and y > L.y + L.bottom - 4 and lx > L.x0 and lx < L.x1 and lz > L.z0 and lz < L.z1 then
-			return L.id
+			if L.id == prefer then
+				return L.id
+			end
+			first = first or L.id
+			if L.y <= y + 4 and (best == nil or L.y > LEVELS[best :: number].y) then
+				best = L.id
+			end
 		end
 	end
-	return nil
+	return best or first
 end
 function Catacombs.inside(x: number, y: number, z: number): boolean
 	return Catacombs.levelAt(x, y, z) ~= nil
@@ -632,10 +654,44 @@ function Catacombs.cell1Pieces(i: number, j: number): { Piece }
 			local oa, ol = if alongX then e * (4.5 + rest / 2) else 0, if alongX then 0 else e * (4.5 + rest / 2)
 			put(out, f, "Floor", "Block", oa, -1, ol, if alongX then rest else CELL1, 2, if alongX then CELL1 else rest, "#6e6656", "Slate", { solid = true })
 		end
-		put(out, f, "PitDark", "Block", 0, -29.4, 0, cw, 1, cl, "#000000", "SmoothPlastic", { solid = true })
-		for _, e in { -1, 1 } do
-			put(out, f, "PitWall", "Block", if alongX then e * 4.6 else 0, -15, if alongX then 0 else e * 4.6, if alongX then 0.4 else cw, 28, if alongX then cl else 0.4, "#141210", "Slate", { solid = true })
+		-- The pit under it (Kegan, 2026-12-18: a black void with bare grey sides): rough rock walls
+		-- all round, a rubble floor with old bones and rusted spikes, lit faintly from below so you
+		-- can see what you'd land in. (Falling in still catches you 4 studs down.)
+		local function pit(n: string, s: string, pa: number, py: number, pl: number, sa: number, sh: number, sl: number, c: string, mat: string, o: { [string]: any }?)
+			-- (pa/sa along the crack's length, pl/sl across the tunnel.)
+			if alongX then
+				return put(out, f, n, s, pa, py, pl, sa, sh, sl, c, mat, o)
+			end
+			return put(out, f, n, s, pl, py, pa, sl, sh, sa, c, mat, o)
 		end
+		local DEEP = 14
+		pit("PitFloor", "Block", 0, -DEEP - 0.5, 0, 9.8, 1, HALF1 * 2 + 1, "#3b342b", "Slate", { solid = true })
+		for _, e in { -1, 1 } do
+			-- (Ends under the floor's edges; sides under the tunnel's walls, their tops just under the floor.)
+			pit("PitWall", "Block", e * 4.75, -DEEP / 2 - 0.05, 0, 0.4, DEEP, HALF1 * 2 + 1, "#4a4237", "Slate", { solid = true })
+			pit("PitWall", "Block", 0, -DEEP / 2 - 0.05, e * (HALF1 + 0.2), 9, DEEP, 0.4, "#4a4237", "Slate", { solid = true })
+			-- Ledges of harder rock stepping down the sides, and seams of darker stone.
+			for k = 0, 2 do
+				local r = hash(seed, k * 2 + e, 80)
+				pit("PitLedge", "Block", (r - 0.5) * 5, -2.5 - k * 3.6 - r, e * (HALF1 - 0.15), 2.2 + r * 2.4, 0.7 + r * 0.5, 0.5, shade("#4a4237", 0.85 + r * 0.25), "Slate", { fine = k == 2 })
+			end
+			pit("PitSeam", "Block", e * 4.45, -6 - hash(seed, e, 81) * 4, 0, 0.12, 1.2, HALF1 * 2, "#2a251f", "Slate", { fine = true })
+		end
+		-- The bottom: broken slabs that fell before, rubble, bones and a skull, rusted spikes.
+		for k = 1, 3 do
+			local r1, r2 = hash(seed, k, 82), hash(seed, k, 83)
+			pit("FallenSlab", "Block", (r1 - 0.5) * 3, -DEEP + 0.25, (r2 - 0.5) * 4, 2.8, 0.5, 2.6, "#5c5446", "Slate", { ry = r1 * 2, rz = (r2 - 0.5) * 0.3 })
+		end
+		for k = 1, 7 do
+			local r1, r2 = hash(seed, k, 84), hash(seed, k, 85)
+			pit("Spike", "Wedge", (r1 - 0.5) * 7.4, -DEEP + 1.1, (r2 - 0.5) * 8.4, 0.35, 2.2, 0.35, "#4a3a2c", "CorrodedMetal", { ry = r1 * 6, fine = k > 4 })
+		end
+		-- (In the corners, clear of the fallen slabs.)
+		local across = if alongX then HALF_PI else 0
+		bone(out, f, if alongX then -3.7 else -1, -DEEP + 0.15, if alongX then -1 else -3.7, 2.2, across, BONE_OLD, true)
+		bone(out, f, if alongX then 3.8 else -2, -DEEP + 0.15, if alongX then -2 else 3.8, 1.8, across + 0.2, BONE_OLD, true)
+		skull(out, f, if alongX then 3.5 else 3.7, -DEEP + 0.5, if alongX then 3.7 else 3.5, 0.85, BONE_OLD, 0.6, true)
+		pit("PitGlow", "Block", 0, -DEEP + 3, 0, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#c9772f", range = 16, brightness = 0.7 } })
 		-- The slab, cut into three, cracked across (client/Catacombs drops it when stood on).
 		for k = -1, 1 do
 			local sa, sl = if alongX then k * 3 else 0, if alongX then 0 else k * 3
@@ -656,7 +712,12 @@ function Catacombs.cell1Pieces(i: number, j: number): { Piece }
 	end
 	-- The ceiling: low and soot-black from old torches, a rib across the middle.
 	put(out, f, "Ceiling", "Block", 0, H1 + 1, 0, CELL1, 2, CELL1, "#3d382f", "Limestone", { solid = true })
-	put(out, f, "Rib", "Block", 0, H1 - 0.5, 0, if opens["1,0"] or opens["-1,0"] then 1.6 else CELL1, 1, if opens["1,0"] or opens["-1,0"] then CELL1 else 1.6, STONE_DARK, "Limestone", { fine = true })
+	if i == 0 and j == 0 then
+		-- (The way in: the rib stops short of the carved lintel over the long stair.)
+		put(out, f, "Rib", "Block", 1.5, H1 - 0.5, 0, CELL1 - 3, 1, 1.6, STONE_DARK, "Limestone", { fine = true })
+	else
+		put(out, f, "Rib", "Block", 0, H1 - 0.5, 0, if opens["1,0"] or opens["-1,0"] then 1.6 else CELL1, 1, if opens["1,0"] or opens["-1,0"] then CELL1 else 1.6, STONE_DARK, "Limestone", { fine = true })
+	end
 	-- Piers at the cell's corners, drawn once (each cell its +i+j corner; the edges theirs).
 	local corners = { { 1, 1 } }
 	if i == 0 then
@@ -744,6 +805,11 @@ function Catacombs.cell1Pieces(i: number, j: number): { Piece }
 		local fx, fz = f.x + d[1] * HALF1, f.z + d[2] * HALF1
 		local wf = frame(fx, y, fz, yaw)
 		put(out, wf, "Face", "Block", 0, H1 / 2, -0.5, HALF1 * 2, H1, 1, STONE, "Limestone", { solid = true })
+		-- (The way down's cell: its -z face carries the DEEPER sign (level1Extras), kept clear.)
+		if i == m.exit[1] and j == m.exit[2] and d[1] == 0 and d[2] == -1 then
+			dressed += 1
+			continue
+		end
 		local roll = hash(seed, k, 20)
 		if roll < 0.62 then
 			boneWall(out, wf, HALF1 * 2 - 0.4, 8.4, seed * 7 + k, roll < 0.25)
@@ -832,7 +898,8 @@ local function level1Extras(): { Piece }
 	end
 	for _, e in { -1, 1 } do
 		-- (Its ends just inside the walls it meets, not flush with their faces.)
-		put(out, f, "StairWall", "Block", e * (HALF1 + 0.5), 9, 11, 1, 22, 21.9, STONE_DARK, "Limestone", { solid = true })
+		-- (From the maze's wall's back face on, never along its face: the two fought, 2026-12-18.)
+		put(out, f, "StairWall", "Block", e * (HALF1 + 0.5), 9, 11.725, 1, 22, 20.45, STONE_DARK, "Limestone", { solid = true })
 		-- Bones stacked up the stair's sides, stepping up with it.
 		for k = 0, 4 do
 			put(out, f, "BoneBank", "Block", e * (HALF1 - 0.3), 1.2 + k * 2, 7.5 + k * 3.2, 0.6, 2.4, 3.2, BONE_OLD, "Pebble", {})
@@ -840,7 +907,7 @@ local function level1Extras(): { Piece }
 	end
 	put(out, f, "StairRoof", "Block", 0, 21, 11, HALF1 * 2 + 2, 1, 22, "#3d382f", "Limestone", { solid = true })
 	put(out, f, "StairEnd", "Block", 0, 13, 22.5, HALF1 * 2 + 2, 26, 1, "#0d0b09", "Slate", { solid = true })
-	put(out, f, "Lintel", "Block", 0, H1 - 1, -0.4, HALF1 * 2 + 1, 2, 1.2, "#9a907b", "Limestone", { text = Catacombs.SIGNS[1], textFace = "Front", tc = "#1e1a15", font = "serif" })
+	put(out, f, "Lintel", "Block", 0, H1 - 1, -0.4, HALF1 * 2, 2, 1.2, "#9a907b", "Limestone", { text = Catacombs.SIGNS[1], textFace = "Front", tc = "#1e1a15", font = "serif" })
 	torch(out, frame(x - CELL1 / 2 + 2, y, z - HALF1 + 0.6, 0), 0, 7)
 	-- The way out: back up the stair (client/Catacombs: E at its foot).
 	Catacombs.L1_OUT = spot(1, -CELL1 / 2 - 4, 3, 0)
@@ -882,6 +949,20 @@ local function chain(out: { Piece }, f: Frame, a: number, l: number, y0: number,
 	end
 end
 Catacombs.chain = chain
+
+-- An iron lantern hanging on a chain from the ceiling (y0) to y: a cage with a candle-lit glass,
+-- a cap and a ring, and the warm light it throws.
+local function lantern(out: { Piece }, f: Frame, a: number, l: number, y0: number, y: number, colour: string?, range: number?)
+	chain(out, f, a, l, y0, y + 0.9, true)
+	put(out, f, "LanternRing", "Cylinder", a, y + 0.95, l, 0.12, 0.5, 0.5, IRON, "Metal", { fine = true })
+	put(out, f, "LanternCap", "Wedge", a, y + 0.7, l, 0.9, 0.35, 0.9, IRON, "Metal", {})
+	put(out, f, "LanternGlass", "Block", a, y, l, 0.72, 1, 0.72, colour or "#ffc46b", "Neon", { t = 0.15, light = { colour = colour or "#ffb357", range = range or 20, brightness = 1.1, flicker = true } })
+	for _, c in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
+		put(out, f, "LanternBar", "Block", a + c[1] * 0.38, y, l + c[2] * 0.38, 0.1, 1.05, 0.1, IRON, "Metal", { fine = true })
+	end
+	put(out, f, "LanternBase", "Block", a, y - 0.55, l, 0.9, 0.12, 0.9, IRON, "Metal", {})
+end
+Catacombs.lantern = lantern
 
 type Room = { level: number, x0: number, z0: number, x1: number, z1: number, h: number, doors: { Door }, look: { [string]: string }, water: boolean, trap: boolean?, y: number? }
 local ROOMS: { Room } = {}
@@ -1283,7 +1364,7 @@ end
 -- way down from the level above fades you onto the stair's top landing; walk the rest.)
 -- Each shaft stands west of its level, a little further out each level, so no two touch.
 
-export type Shaft = { level: number, cx: number, cz: number, h: number, n: number, rise: number, a0: number, step: number, top: Spot, region: { number } }
+export type Shaft = { level: number, cx: number, cz: number, h: number, n: number, rise: number, a0: number, step: number, top: Spot, boxes: { { number } } }
 Catacombs.SHAFTS = {} :: { [number]: Shaft }
 local SHAFT_R = 9.6 -- the shaft's inner wall
 local NEWEL = 2.4 -- the stone post up its middle
@@ -1305,7 +1386,7 @@ local function shaft(out: { Piece }, level: number, look: { [string]: string })
 	-- The passage from the shaft's foot east into the level (its first room's west door at z 150).
 	local x0 = cx + SHAFT_R - 0.4
 	put(out, f, "PassFloor", "Block", x0 / 2, -1, cz, -x0 + 0.5, 2, 9, floorC, floorM, { solid = true })
-	put(out, f, "PassRoof", "Block", x0 / 2, 10.5, cz, -x0 + 0.5, 1, 10, look.ceil, wallM, { solid = true })
+	put(out, f, "PassRoof", "Block", x0 / 2, 10.5, cz, -x0 + 0.5, 1, 9.8, look.ceil, wallM, { solid = true })
 	for _, e in { -1, 1 } do
 		put(out, f, "PassWall", "Block", x0 / 2, 5, cz + e * 4.5, -x0, 12, 1, wall, wallM, { solid = true })
 		put(out, f, "PassPlinth", "Block", x0 / 2, 0.4, cz + e * 3.85, -x0, 0.8, 0.3, trim, wallM, { fine = true })
@@ -1320,7 +1401,8 @@ local function shaft(out: { Piece }, level: number, look: { [string]: string })
 		end
 	end
 	torch(out, frame(ox + x0 / 2, oy, oz + cz - 4, 0), 0, 6.5)
-	plaque(out, frame(ox + x0 / 2 + 6, oy, oz + cz + 4, math.pi), 0, 6, `{metresDown(L.y)} M BELOW MERIDIAN`, 6, 1.6)
+	-- (Between two of the passage's piers, not across one.)
+	plaque(out, frame(ox - 8 - 8 * math.floor(-x0 / 16), oy, oz + cz + 4, math.pi), 0, 6, `{metresDown(L.y)} M BELOW MERIDIAN`, 6, 1.6)
 	-- The shaft: floor, ceiling, the round wall (16 faces; the foot's three face the passage and
 	-- start above its doorway), the newel up the middle.
 	local top = H + 12
@@ -1385,7 +1467,7 @@ local function shaft(out: { Piece }, level: number, look: { [string]: string })
 	local ta = an + 4.5 * STEP_A
 	local topSpot = spot(level, cx + math.cos(ta) * mid, H + 3, cz + math.sin(ta) * mid, -ta - HALF_PI)
 	local lf = frame(ox + cx + math.cos(ta) * (SHAFT_R - 0.05), oy, oz + cz + math.sin(ta) * (SHAFT_R - 0.05), -ta - HALF_PI)
-	plaque(out, lf, 0, H + 6.5, `{n} STEPS DOWN`, 5, 1.6)
+	plaque(out, lf, 0, H + 8.4, `{n} STEPS DOWN`, 5, 1.6)
 	put(out, lf, "Hatch", "Block", 0, H + 3.4, 0.1, 4, 6.8, 0.3, "#2a1c12", "WoodPlanks", {})
 	put(out, lf, "HatchBand", "Block", 0, H + 4.8, 0.3, 4.2, 0.3, 0.2, IRON, "Metal", { fine = true })
 	put(out, lf, "HatchBand", "Block", 0, H + 1.8, 0.3, 4.2, 0.3, 0.2, IRON, "Metal", { fine = true })
@@ -1393,7 +1475,13 @@ local function shaft(out: { Piece }, level: number, look: { [string]: string })
 	local wx0, wy0, wz0 = W(level, 0, 0, 0)
 	Catacombs.SHAFTS[level] = {
 		level = level, cx = wx0 + cx, cz = wz0 + cz, h = H, n = n, rise = rise, a0 = a0, step = STEP_A, top = topSpot,
-		region = { wx0 + cx - SHAFT_R - 2, wx0 - 4, wz0 + cz - SHAFT_R - 2, wz0 + cz + SHAFT_R + 2, wy0 - 4, wy0 + top + 4 },
+		-- (Where it counts as this level: the column round the spiral, its whole height, and the
+		-- passage at its foot, only as high as the passage: the level above's own passage runs
+		-- past over it.)
+		boxes = {
+			{ wx0 + cx - SHAFT_R - 2, wx0 + cx + SHAFT_R + 2, wz0 + cz - SHAFT_R - 2, wz0 + cz + SHAFT_R + 2, wy0 - 4, wy0 + top + 4 },
+			{ wx0 + cx + SHAFT_R, wx0 + L.x0 + 2, wz0 + cz - 6, wz0 + cz + 6, wy0 - 4, wy0 + 16 },
+		},
 	}
 	return topSpot
 end
@@ -1447,7 +1535,8 @@ local function level2(): { Piece }
 		put(out, f, "Effigy", "Egg", sx - 2.4, 3.4, 150 - 9, 1.2, 0.9, 1.4, "#9c9381", "Limestone", { fine = true })
 		put(out, f, "Effigy", "Block", sx + 0.6, 3.3, 150 - 9, 4.2, 0.7, 1.6, "#9c9381", "Limestone", { fine = true })
 	end
-	page(out, frame(ox + 18 - 3.5, oy + 2.8, oz + 150 - 9 + 1.8, 0), 0, 0.35, 0, Catacombs.JOURNAL[3], 2.6, 1.7)
+	-- (Pinned to the tomb's side under its lid, not cut through by it.)
+	page(out, frame(ox + 18, oy, oz + 150 - 9 + 1.73, 0), 0, 1.3, 0, Catacombs.JOURNAL[3], 2.4, 1.6)
 	-- The floor's edge here is the water's: water fills the rest of the level (one sheet).
 	put(out, f, "Water", "Block", 210, -1, 150, 420, 0.6, 330, "#0e1b17", "Glass", { t = 0.12 })
 	put(out, f, "WaterBed", "Block", 210, -14, 150, 420, 2, 330, "#050807", "Slate", { solid = true })
@@ -1467,6 +1556,23 @@ local function level2(): { Piece }
 		{ "check", 140, 150, 1.2, 10, 12, 0 },
 	})
 	hopPieces(out, p1, "crypt")
+	-- Its light (Kegan, 2026-12-18: lit so you can see every stone): torches down both walls,
+	-- lanterns hung low over the way, and a cold glow under the water so the stones stand out.
+	for k = 0, 3 do
+		local tx = 70 + k * 20
+		torch(out, frame(ox + tx, oy, oz + 138, 0), 0, 7, nil, 24)
+		torch(out, frame(ox + tx + 10, oy, oz + 162, math.pi), 0, 7, nil, 24)
+	end
+	for _, lx in { 76.6, 100.9, 125.2 } do
+		lantern(out, f, lx, 150, 14, 8.2)
+	end
+	for k = 0, 3 do
+		put(out, f, "WaterGlow", "Block", 70 + k * 20, -3, 150, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#4fa89a", range = 18, brightness = 0.6 } })
+	end
+	for _, c in { { 61.5, 146.2, 0.5 }, { 61.5, 153.8, 0.5 }, { 136.5, 145.6, 1.2 }, { 136.5, 154.4, 1.2 } } do
+		candle(out, f, c[1], c[3], c[2], 1.1, true, false)
+		candle(out, f, c[1] + 0.5, c[3], c[2] + (if c[2] < 150 then 0.4 else -0.4), 0.7, true, true)
+	end
 	-- Hall B (x 140..220, z 100..200): a great flooded crypt; the way is across sinking tomb slabs
 	-- between drowned coffins and columns.
 	room(out, 2, 140, 100, 220, 200, 24, { { side = "x0", at = 150, width = 10 }, { side = "x1", at = 150, width = 8, height = 12 } }, CRYPT, true)
@@ -1507,7 +1613,9 @@ local function level2(): { Piece }
 	end
 	put(out, f, "Mist", "Block", 180, 0.6, 150, 70, 0.2, 90, "#000000", "SmoothPlastic", { t = 1, fx = "mist" })
 	put(out, f, "Fill", "Block", 180, 18, 150, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#5f8f86", range = 60, brightness = 0.45 } })
-	page(out, frame(ox + 215 - 4, oy + 2.4, oz + 150 + 4.4, math.pi), 0, 0.6, 0, Catacombs.JOURNAL[4], 2.6, 1.7)
+	-- (Nailed to a stake on the checkpoint's island, clear of its slab.)
+	put(out, f, "PageStake", "Block", 215 - 4, 2.4 + 2.1, 150 + 4.6, 0.35, 4.2, 0.35, WOOD, "Wood", {})
+	page(out, frame(ox + 215 - 4, oy + 2.4, oz + 150 + 4.4, math.pi), 0, 2.3, 0, Catacombs.JOURNAL[4], 2.6, 1.7)
 	-- Passage 2 (x 220..300, z 142..158): a narrow walkway over the water, three coffins swinging
 	-- across it on chains. Get hit and you're in.
 	room(out, 2, 220, 140, 300, 160, 22, { { side = "x0", at = 150, width = 8, height = 12 }, { side = "x1", at = 150, width = 10 } }, CRYPT, true)
@@ -1554,7 +1662,7 @@ local function level2(): { Piece }
 	put(out, df, "DownArch", "Block", 0, 8.6, -0.2, 8, 1.4, 1.2, "#7c7464", "Limestone", { text = "DEEPER", textFace = "Back", tc = "#1e1a15", font = "serif" })
 	for _, e in { -1, 1 } do
 		put(out, df, "DownJamb", "Block", e * 3.6, 4, -0.2, 1.2, 8, 1.2, "#7c7464", "Limestone", {})
-		skull(out, df, e * 3.6, 8.8, 0.5, 1, BONE, 0, false)
+		skull(out, df, e * 3.6, 9.8, -0.1, 1, BONE, 0, false)
 	end
 	torch(out, df, 5.5, 6)
 	Catacombs.L2_DOWN = spot(2, 365, 10.4, 162)
@@ -1905,7 +2013,7 @@ local function level4(): { Piece }
 		end
 		put(out, f, "CaveWall", "Block", cx, 25, cz, 120, 90, 30, if k % 2 == 0 then ROCK else ROCK2, "Basalt", { ry = -a + HALF_PI, solid = true })
 	end
-	put(out, f, "CaveRoof", "Block", 180, 62, 150, 460, 6, 400, "#1a1311", "Basalt", { solid = true })
+	put(out, f, "CaveRoof", "Block", 180.25, 62, 150, 459.5, 6, 400, "#1a1311", "Basalt", { solid = true })
 	for k = 1, 22 do
 		local cx, cz = hash(k, 6, 1) * 360, hash(k, 6, 2) * 300
 		local len = 6 + hash(k, 6, 3) * 18
@@ -2457,13 +2565,17 @@ end
 
 -- What catches a player whose feet are at (x, y, z) at time t, if anything: "fell", "water",
 -- "swing", "spikes", "fire", "guard", "lava". (client/Catacombs fades them back to a checkpoint.)
-function Catacombs.caught(x: number, y: number, z: number, t: number): string?
-	local level = Catacombs.levelAt(x, y + 3, z)
+function Catacombs.caught(x: number, y: number, z: number, t: number, prefer: number?): string?
+	local level = Catacombs.levelAt(x, y + 3, z, prefer) or prefer
 	if not level then
 		return nil
 	end
 	local L = LEVELS[level]
 	local up = y - L.y
+	-- (Fallen out through the bottom of any level, somehow: back to the checkpoint.)
+	if up < L.bottom + 2 then
+		return "fell"
+	end
 	if level == 1 then
 		return if up < -4 then "fell" else nil
 	elseif level == 2 then
