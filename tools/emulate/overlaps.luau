@@ -12,6 +12,9 @@ local Gui = require("./gui")
 local Overlaps = {}
 
 Overlaps.SLACK = 2
+-- Passing reward effects, not screens: coins and words flying to a counter (Popups/Fly's layer;
+-- the harness leaves them where they start, as its tweens don't run) and sparkles.
+Overlaps.PASSING = { ["Cartopia/Fly"] = true, ["Cartopia/Sparkle"] = true, ["Cartopia/Gain"] = true }
 
 local function drawn(g, n)
 	if not n.visible then
@@ -158,7 +161,7 @@ function Overlaps.check(label: string, screens, w: number, h: number, opts)
 	local live = {}
 	for _, b in boxes do
 		if not b.full and (cover == nil or b.group == cover.group or b.z > cover.z) then
-			if not (opts.ignore and opts.ignore[b.group]) then
+			if not (opts.ignore and opts.ignore[b.group]) and not Overlaps.PASSING[b.group] then
 				table.insert(live, b)
 			end
 		end
