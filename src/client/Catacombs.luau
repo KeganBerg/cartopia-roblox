@@ -1046,6 +1046,99 @@ function Catacombs.start()
 			end
 		end
 		local caughtNow = false
+
+		-- The Inferno bridge's chasing fire (shared/Catacombs CHASE): it starts once you step onto the
+		-- bridge, comes along it after you, and burns you if it catches you before the far shore.
+		local chaseT0: number? = nil
+		local chaseWall: Part? = nil
+		local function chaseStop()
+			chaseT0 = nil
+			if chaseWall then
+				chaseWall:Destroy()
+				chaseWall = nil
+			end
+		end
+		local function chaseStep(t: number)
+			local c = Cata.CHASE
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if not c or not root or caughtNow or moving then
+				return
+			end
+			local p = root.Position
+			local onBridge = p.X > c.x0 and p.X < c.x1 and math.abs(p.Z - c.z) < 4 and p.Y > c.y - 3
+			if not chaseT0 then
+				if onBridge and p.X < c.x0 + 3 then
+					chaseT0 = t
+				end
+				return
+			end
+			-- (Made it over, or off the bridge some other way: the fire dies down.)
+			if p.X >= c.x1 or not onBridge then
+				chaseStop()
+				return
+			end
+			local front = Cata.chaseFront(chaseT0 :: number, t)
+			if not front then
+				return
+			end
+			if not chaseWall then
+				-- A wall of fire filling the bridge (an invisible box breathing flames, no hard edges).
+				local w = Instance.new("Part")
+				w.Name = "ChaseFire"
+				w.Anchored, w.CanCollide, w.CanQuery, w.CanTouch, w.CastShadow = true, false, false, false, false
+				w.Transparency = 1
+				w.Size = Vector3.new(2, 2, 7)
+				local e = Instance.new("ParticleEmitter")
+				e.Name = "Wall"
+				e.Texture = FIRE
+				e.Shape = Enum.ParticleEmitterShape.Box
+				e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+				e.Rate = 70
+				e.Lifetime = NumberRange.new(0.6, 1)
+				e.Speed = NumberRange.new(5, 8)
+				e.SpreadAngle = Vector2.new(10, 10)
+				e.EmissionDirection = Enum.NormalId.Top
+				e.Rotation = NumberRange.new(0, 360)
+				e.RotSpeed = NumberRange.new(-60, 60)
+				e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 3.2), NumberSequenceKeypoint.new(1, 0.8) })
+				e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(0.7, 0.5), NumberSequenceKeypoint.new(1, 1) })
+				e.Color = ColorSequence.new(Color3.fromHex("#ffd27a"), Color3.fromHex("#ff4a12"))
+				e.LightEmission = 0.9
+				e.LightInfluence = 0
+				e.Parent = w
+				flame(w, true)
+				local light = Instance.new("PointLight")
+				light.Color = Color3.fromHex("#ff8a3a")
+				light.Range, light.Brightness = 26, 2.5
+				light.Parent = w
+				w.Parent = workspace
+				chaseWall = w
+				pcall(function()
+					Sfx.play("boost", { volume = 0.3, speed = 0.7 })
+				end)
+			end
+			(chaseWall :: Part).CFrame = CFrame.new(front, c.y + 0.5, c.z)
+			if p.X < front + 1 then
+				caughtNow = true
+				chaseStop()
+				local checks = Cata.checks(4)
+				local back = checks[reached[4] or 1]
+				sfx("error")
+				task.spawn(function()
+					local f = fade("#000000", 0.2)
+					task.wait(0.25)
+					if character and character.Parent then
+						character:PivotTo(CFrame.new(back.x, back.y, back.z) * CFrame.Angles(0, back.yaw or 0, 0))
+						root.AssemblyLinearVelocity = Vector3.zero
+					end
+					toast(`{Cata.CAUGHT.chase} Back to the checkpoint`)
+					task.wait(0.3)
+					unfade(f)
+					caughtNow = false
+				end)
+			end
+		end
 		local crumbles: { [string]: { t: number, parts: { { part: BasePart, cf: CFrame, t: number, solid: boolean } } } } = {}
 
 		local function crumble(tag: string, dt: number)
@@ -1131,8 +1224,11 @@ function Catacombs.start()
 				crumble(tag, dt)
 			end
 			-- The traps, on the server's clock.
-			if here == 2 then
+			if here == 2 or here == 3 then
 				for _, sw in Cata.SWINGS do
+					if (sw.level or 2) ~= here then
+						continue
+					end
 					local a = Cata.swingAngle(sw, t)
 					local pivot = CFrame.new(sw.x, sw.y, sw.z)
 					for _, part in tagged[`swing:{sw.id}`] or {} do
@@ -1144,7 +1240,8 @@ function Catacombs.start()
 						part.CFrame = pivot * CFrame.Angles(a, 0, 0) * (pivot:Inverse() * (base :: CFrame))
 					end
 				end
-			elseif here == 3 then
+			end
+			if here == 3 then
 				for _, sp in Cata.SPIKES do
 					local lift = Cata.spikeLift(sp, t) * 2.1
 					for _, part in tagged[`spike:{sp.id}`] or {} do
@@ -1170,6 +1267,28 @@ function Catacombs.start()
 					end
 					part.CFrame = to * (from:Inverse() * (base :: CFrame))
 				end
+			end
+			if here == 4 then
+				-- The falling rocks: a shadow growing where one will land, then it drops.
+				for _, d in Cata.DROPS do
+					local u = Cata.dropAt(d, t)
+					local h = Cata.dropHeight(d, t)
+					for _, part in tagged[`drop:{d.id}`] or {} do
+						local base = part:GetAttribute("Base") :: CFrame?
+						if not base then
+							part:SetAttribute("Base", part.CFrame)
+							part:SetAttribute("T0", part.Transparency)
+							base = part.CFrame
+						end
+						part.CFrame = (base :: CFrame) + Vector3.new(0, h or 0, 0)
+						part.Transparency = if h == nil then 1 else (part:GetAttribute("T0") :: number? or 0)
+					end
+					for _, part in tagged[`dropshadow:{d.id}`] or {} do
+						part.Transparency = if u < 0.8 then 1 - 0.7 * math.clamp(u / 0.75, 0, 1) else 1
+					end
+				end
+				-- The fire chasing you over the bridge.
+				chaseStep(t)
 			end
 			if here == 3 or here == 4 then
 				for _, j in Cata.JETS do

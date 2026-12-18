@@ -1586,8 +1586,76 @@ end
 local WATER2 = -1.2 -- under this (the player's feet), you're in
 Catacombs.WATER2 = WATER2
 local CRYPT = { floor = "#5a5448", floorM = "Slate", wall = "#4d4a40", wallM = "Limestone", ceil = "#2e2c26" }
-local SWINGS: { { id: string, x: number, y: number, z: number, len: number, amp: number, period: number, phase: number } } = {}
+local SWINGS: { { id: string, x: number, y: number, z: number, len: number, amp: number, period: number, phase: number, level: number? } } = {}
 Catacombs.SWINGS = SWINGS
+-- The Inferno's falling rocks: each falls every DROP_CYCLE seconds on its own beat; its shadow
+-- grows for the first 70% of the cycle, then it drops and lies there a moment.
+Catacombs.DROPS = {} :: { { id: string, x: number, y: number, z: number, phase: number } }
+Catacombs.DROP_CYCLE, Catacombs.DROP_R = 4.4, 2.6
+-- How far through its cycle a rock is at t (0..1).
+function Catacombs.dropAt(d: { phase: number }, t: number): number
+	return ((t / Catacombs.DROP_CYCLE) + d.phase) % 1
+end
+-- How high over its spot the rock is at t (0 lying there; nil: not there at all).
+function Catacombs.dropHeight(d: { phase: number }, t: number): number?
+	local u = Catacombs.dropAt(d, t)
+	if u < 0.7 then
+		return nil
+	elseif u < 0.8 then
+		local q = (0.8 - u) / 0.1
+		return 40 * q * q
+	elseif u < 0.95 then
+		return 0
+	end
+	return nil
+end
+-- Whether the rock is coming down on its spot right now (the last of its fall).
+function Catacombs.dropHits(d: { phase: number }, t: number): boolean
+	local u = Catacombs.dropAt(d, t)
+	return u >= 0.76 and u < 0.83
+end
+-- The bridge's chasing fire: where its front is, started at t0, now t (nil: not started yet).
+function Catacombs.chaseFront(t0: number, t: number): number?
+	local c = Catacombs.CHASE
+	if not c or t - t0 < c.delay then
+		return nil
+	end
+	return c.x0 + (t - t0 - c.delay) * c.speed
+end
+
+-- A mourner: a hooded stone figure with bowed head and clasped hands on a plinth standing out
+-- of the water (frame +l the way it faces), a candle burning at its feet.
+local function mourner(out: { Piece }, f: Frame, seed: number)
+	local stone, dark = "#8a8676", "#6e6a5c"
+	local K = 1.45 -- (half again life size: a monument, seen across the hall)
+	local function sput(list: { Piece }, g: Frame, n: string, sh: string, a: number, y: number, l: number, w: number, h: number, d: number, c: string, m: string, o: { [string]: any }?): Piece
+		return put(list, g, n, sh, a * K, y * K, l * K, w * K, h * K, d * K, c, m, o)
+	end
+	sput(out, f, "Plinth", "Block", 0, -0.15, 0, 2.6, 2.7, 2.6, dark, "Limestone", { solid = true })
+	sput(out, f, "PlinthCap", "Block", 0, 1.32, 0, 3, 0.3, 3, stone, "Limestone", { fine = true })
+	sput(out, f, "PlinthMoss", "Block", 0, -0.55, 0, 2.66, 0.7, 2.66, "#2b4426", "Grass", { fine = true })
+	sput(out, f, "RobeFoot", "Cylinder", 0, 1.75, 0, 0.5, 1.9, 1.9, stone, "Limestone", { rz = HALF_PI, fine = true })
+	sput(out, f, "Robe", "Egg", 0, 3.9, 0, 1.8, 4.6, 1.5, stone, "Limestone", { solid = true })
+	sput(out, f, "Shoulders", "Egg", 0, 5.4, -0.05, 2.1, 0.9, 1.35, stone, "Limestone", {})
+	sput(out, f, "Hood", "Egg", 0, 6.2, 0.05, 1.15, 1.4, 1.25, stone, "Limestone", { rx = 0.3 })
+	sput(out, f, "HoodShadow", "Ball", 0, 6.0, 0.5, 0.62, 0.75, 0.3, "#1c1b17", "SmoothPlastic", { rx = 0.3, fine = true })
+	sput(out, f, "Hands", "Egg", 0, 4.7, 0.72, 0.62, 0.5, 0.42, stone, "Limestone", { fine = true })
+	for _, e in { -1, 1 } do
+		sput(out, f, "Sleeve", "Egg", e * 0.42, 4.85, 0.55, 0.55, 0.9, 0.5, stone, "Limestone", { rz = e * 0.5, rx = -0.4, fine = true })
+	end
+	sput(out, f, "Lichen", "Block", 0.3, 3.2, 0.62, 0.7, 1.4, 0.06, "#4a5a3a", "Grass", { rx = -0.12, t = 0.3, fine = true })
+	candle(out, f, 0.95 * K, 1.47 * K, K, 0.7 + hash(seed, 1, 1) * 0.4, true, true)
+end
+
+-- A stone sarcophagus sunk askew in the water, its carved lid cracked.
+local function sunkTomb(out: { Piece }, f: Frame, a: number, l: number, yaw: number, tilt: number)
+	local g = frame(f.x + a, f.y, f.z + l, yaw)
+	put(out, g, "Tomb", "Block", 0, -0.6, 0, 7, 2.2, 3, "#6a6458", "Limestone", { rz = tilt, solid = true })
+	put(out, g, "TombLid", "Block", -1.2, 0.68, 0, 4.4, 0.4, 3.3, "#7c7464", "Limestone", { rz = tilt, fine = false })
+	put(out, g, "TombLid", "Block", 2.4, 0.5 + tilt * 2.2, 0.2, 2.6, 0.4, 3.3, "#7c7464", "Limestone", { rz = tilt + 0.12, ry = 0.08, fine = true })
+	put(out, g, "TombCross", "Block", -1.2, 0.93, 0, 2.6, 0.06, 0.4, "#5a5448", "Limestone", { rz = tilt, fine = true })
+	put(out, g, "TombCross", "Block", -1.2, 0.935, 0, 0.4, 0.06, 1.8, "#5a5448", "Limestone", { rz = tilt, fine = true })
+end
 
 local function level2(): { Piece }
 	local out: { Piece } = {}
@@ -1691,6 +1759,18 @@ local function level2(): { Piece }
 		chain(out, f, 150 + hash(k, 3, 1) * 64, 112 + hash(k, 3, 2) * 76, 24, 10 + hash(k, 3, 3) * 8, true)
 	end
 	put(out, f, "Mist", "Block", 180, 0.6, 150, 70, 0.2, 90, "#000000", "SmoothPlastic", { t = 1, fx = "mist" })
+	-- Mourners keeping watch between the columns, lanterns hung over the crossing, and a cold
+	-- glow down in the water so its depth can be seen (Kegan, 2026-12-18: the Crypts, detailed).
+	for i, x in { 166, 194 } do
+		mourner(out, frame(ox + x, oy, oz + 104, 0), i)
+		mourner(out, frame(ox + x, oy, oz + 196, math.pi), i + 2)
+	end
+	for _, c in { { 166, 132 }, { 166, 168 }, { 194, 132 }, { 194, 168 } } do
+		lantern(out, f, c[1], c[2], 24, 14.5, nil, 26)
+	end
+	for _, c in { { 160, 125 }, { 160, 175 }, { 200, 125 }, { 200, 175 } } do
+		put(out, f, "WaterGlow", "Block", c[1], -3, c[2], 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#4fa89a", range = 22, brightness = 0.6 } })
+	end
 	put(out, f, "Fill", "Block", 180, 18, 150, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#5f8f86", range = 60, brightness = 0.45 } })
 	-- (Nailed to a stake on the checkpoint's island, clear of its slab.)
 	put(out, f, "PageStake", "Block", 215 - 4, 2.4 + 2.1, 150 + 4.6, 0.35, 4.2, 0.35, WOOD, "Wood", {})
@@ -1758,6 +1838,20 @@ local function level2(): { Piece }
 	put(out, f, "Fill", "Block", 335, 22, 150, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#5f8f86", range = 70, brightness = 0.5 } })
 	torch(out, frame(ox + 302, oy, oz + 140, HALF_PI), 0, 8)
 	put(out, f, "Mist", "Block", 335, 0.6, 150, 60, 0.2, 110, "#000000", "SmoothPlastic", { t = 1, fx = "mist" })
+	-- Mourners along its walls, sarcophagi sunk askew, lanterns high over the climb, the water lit.
+	for i, x in { 320, 345 } do
+		mourner(out, frame(ox + x, oy, oz + 95.5, 0), i + 10)
+		mourner(out, frame(ox + x, oy, oz + 205, math.pi), i + 12)
+	end
+	sunkTomb(out, f, 326, 193, 0.3, 0.08)
+	sunkTomb(out, f, 350, 104, -0.4, -0.06)
+	sunkTomb(out, f, 360, 192, 1.3, 0.1)
+	for _, c in { { 318, 122.3 }, { 318, 177.7 }, { 352, 122.3 }, { 352, 177.7 } } do
+		lantern(out, f, c[1], c[2], 30, 18, nil, 30)
+	end
+	for _, c in { { 315, 115 }, { 315, 185 }, { 350, 120 }, { 350, 185 } } do
+		put(out, f, "WaterGlow", "Block", c[1], -3, c[2], 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#4fa89a", range = 22, brightness = 0.6 } })
+	end
 	-- Checkpoints (in order) and where each brings you back.
 	dress(out, 2, "crypt")
 	Catacombs.L2_CHECKS = { Catacombs.L2_ARRIVE, spot(2, 140, 4.2, 150, -HALF_PI), spot(2, 215, 5.4, 150, -HALF_PI), spot(2, 306, 3.5, 150, -HALF_PI) }
@@ -2016,6 +2110,20 @@ local function level3(): { Piece }
 		torch(out, frame(ox + 12 + k * 18, oy, oz + 140, 0), 0, 7)
 	end
 	plaque(out, frame(ox + 30, oy, oz + 160, math.pi), 0, 6.5, "PRISON OF THE DEAD. NONE LEAVE.", 9, 1.8)
+	-- Two pendulum blades hung from the passage's beams, sweeping across it on their own beats
+	-- (Kegan, 2026-12-18: more danger the deeper you go). Time the run under each.
+	for k, bx in { 20, 40 } do
+		local id = `bl{k}`
+		table.insert(SWINGS, { id = id, x = ox + bx, y = oy + 10.8, z = oz + 150, len = 8.6, amp = 0.8, period = 2.6 + k * 0.3, phase = k * 1.7, level = 3 })
+		local tag = `swing:{id}`
+		put(out, f, "Pivot", "Block", bx, 10.9, 150, 1.4, 0.6, 1.4, IRON, "Metal", {})
+		put(out, f, "BladeArm", "Block", bx, 10.8 - 3.6, 150, 0.3, 7.2, 0.3, IRON, "Metal", { tag = tag })
+		put(out, f, "BladeHub", "Cylinder", bx, 10.8 - 7.2, 150, 0.5, 0.8, 0.8, "#3a3632", "Metal", { tag = tag, fine = true })
+		-- The blade: a crescent of steel, its edge bright, its back dark with rust.
+		put(out, f, "Blade", "Egg", bx, 10.8 - 8.2, 150, 0.14, 1.6, 4.8, "#9a9ca2", "Metal", { tag = tag })
+		put(out, f, "BladeBack", "Block", bx, 10.8 - 7.5, 150, 0.2, 0.5, 3.4, "#4a3a2e", "Metal", { tag = tag, fine = true })
+		put(out, f, "BladeEdge", "Egg", bx, 10.8 - 8.75, 150, 0.06, 0.4, 4.4, "#d6d8de", "Metal", { tag = tag, fine = true })
+	end
 	-- The guard hall (x 60..180, z 90..210): pillars, a long table with a guard's last meal, the
 	-- portcullis on its east side; the guard walks a loop round the pillars.
 	room(out, 3, 60, 90, 180, 210, 20, {
@@ -2561,6 +2669,32 @@ local function level4(): { Piece }
 		put(out, f, "RailPost", "Block", 279, 14, 150 + e * 2.6, 0.6, 4, 0.6, IRON, "Metal", {})
 		put(out, f, "Rail", "Block", 264.3, 15.4, 150 + e * 2.6, 29.4, 0.25, 0.25, IRON, "Metal", { fine = true })
 	end
+	-- The fire behind you on the bridge: step onto it and a wall of flame comes along it after you
+	-- (client/Catacombs runs it; Catacombs.chaseFront says where its front is).
+	Catacombs.CHASE = { x0 = ox + 249.6, x1 = ox + 281, z = oz + 150, y = oy + 12, speed = 7.5, delay = 1.5 }
+	-- Rocks falling from the cavern roof onto the shore before the gate: a shadow grows where one
+	-- will land, then it drops (Catacombs.dropHits).
+	for k, d in { { 287, 147 }, { 292, 154 }, { 297, 146 }, { 302, 153 } } do
+		local id = `dr{k}`
+		local x, y, z = W(4, d[1], 12, d[2])
+		table.insert(Catacombs.DROPS, { id = id, x = x, y = y, z = z, phase = k * 0.27 })
+		local df = frame(x, y, z, 0)
+		put(out, df, "DropShadow", "Cylinder", 0, 0.17, 0, 0.04, Catacombs.DROP_R * 2, Catacombs.DROP_R * 2, "#0a0505", "SmoothPlastic", { rz = HALF_PI, t = 1, tag = `dropshadow:{id}` })
+		-- A boulder of black basalt: one round mass with two lumps, lava glowing in its cracks.
+		local rot = k * 0.7
+		local function rp(name: string, shape: string, a: number, y: number, l: number, w: number, h: number, d: number, col: string, mat: string, fine: boolean, t: number?)
+			local c, sn = math.cos(rot), math.sin(rot)
+			put(out, df, name, shape, a * c + l * sn, y, -a * sn + l * c, w, h, d, col, mat, { ry = rot, tag = `drop:{id}`, fine = fine, t = t })
+		end
+		rp("Rock", "Egg", 0, 1.35, 0, 3.4, 2.7, 3.1, "#2a201d", "Basalt", false)
+		rp("RockLump", "Egg", 0.9, 1.9, 0.6, 2.2, 1.8, 2, "#33271f", "Basalt", true)
+		rp("RockLump", "Egg", -0.8, 1.1, -0.7, 2, 1.5, 1.8, "#241b18", "Basalt", true)
+		rp("RockCrack", "Egg", 0, 1.5, 1.52, 2.2, 0.16, 0.16, "#ff6a22", "Neon", true, 0.15)
+		rp("RockCrack", "Egg", -1.66, 1.3, 0.2, 0.16, 1.4, 0.16, "#ff6a22", "Neon", true, 0.15)
+		rp("RockCrack", "Egg", 1.1, 2.6, -0.4, 0.9, 0.12, 0.12, "#ffb050", "Neon", true, 0.2)
+		-- Scorched marks where they've landed before.
+		put(out, df, "Scorch", "Cylinder", 0.4, 0.12, -0.3, 0.03, 3.6, 3.6, "#140c0a", "SmoothPlastic", { rz = HALF_PI, t = 0.4, fine = true })
+	end
 	local fin = bridge[#bridge]
 	hopPieces(out, { fin }, "inferno")
 	-- The Hell Gate: on the far shore, an arch of black rock carved as a horned skull, its mouth the
@@ -2993,6 +3127,9 @@ function Catacombs.caught(x: number, y: number, z: number, t: number, prefer: nu
 			return "water"
 		end
 		for _, sw in SWINGS do
+			if sw.level then
+				continue
+			end
 			local cx, cy, cz = Catacombs.swingAt(sw, t)
 			-- (The coffin: about 3 across the walkway, 1.4 tall, 7 long; the player's middle 3 up.)
 			if math.abs(x - cx) < 4.2 and math.abs(z - cz) < 2.6 and math.abs(y + 2.5 - cy) < 3.4 then
@@ -3001,6 +3138,15 @@ function Catacombs.caught(x: number, y: number, z: number, t: number, prefer: nu
 		end
 		return nil
 	elseif level == 3 then
+		for _, sw in SWINGS do
+			if sw.level == 3 then
+				local cx, cy, cz = Catacombs.swingAt(sw, t)
+				-- (The blade: thin across the passage's length, 4.8 along its sweep.)
+				if math.abs(x - cx) < 1.6 and math.abs(z - cz) < 3.2 and math.abs(y + 2.5 - cy) < 3.2 then
+					return "blade"
+				end
+			end
+		end
 		for _, sp in Catacombs.SPIKES do
 			if math.abs(x - sp.x) < sp.w / 2 and math.abs(z - sp.z) < sp.d / 2 + 0.3 and up < 2.5 and Catacombs.spikeUp(sp, t) then
 				return "spikes"
@@ -3029,6 +3175,11 @@ function Catacombs.caught(x: number, y: number, z: number, t: number, prefer: nu
 		if up < LAVA4 then
 			return "lava"
 		end
+		for _, d in Catacombs.DROPS do
+			if (x - d.x) ^ 2 + (z - d.z) ^ 2 < Catacombs.DROP_R ^ 2 and y < d.y + 6 and Catacombs.dropHits(d, t) then
+				return "rock"
+			end
+		end
 		for _, j in Catacombs.JETS do
 			if j.level == 4 and (x - j.x) ^ 2 + (z - j.z) ^ 2 < 2.2 * 2.2 and y > j.y - 1 and y < j.y + 10 and Catacombs.jetOn(j, t) then
 				return "fire"
@@ -3047,6 +3198,9 @@ Catacombs.CAUGHT = {
 	fire = "Burnt! ☠",
 	guard = "The guard caught you! ☠",
 	lava = "Into the lava! ☠",
+	blade = "Cut down by a swinging blade! ☠",
+	rock = "Crushed by a falling rock! ☠",
+	chase = "The fire caught up with you! ☠",
 }
 
 -- Each level's checkpoints in order (spots to stand by), and where each brings you back.
