@@ -641,6 +641,99 @@ function Warp.start(ctx: any)
 				e.label.TextXAlignment = if best[1] == "right" then Enum.TextXAlignment.Left elseif best[1] == "left" then Enum.TextXAlignment.Right else Enum.TextXAlignment.Center
 			end
 		end
+		-- The Side Quests (shared/SideQuests): a ❗ at each giver with a quest to give or finish, a 📜
+		-- where a quest under way wants you next. Tap one for who, what and where. (Secret ones
+		-- have no pins: they're found by their clues.)
+		pcall(function()
+			local Quests = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SideQuests")) :: any
+			-- Where on the card (pixels in the map's area) the place pins' discs and names are, so
+			-- a quest's dot never sits on one: it's nudged round until it's clear.
+			local AW, AH = math.floor(mapH * MAP_ASPECT), mapH
+			local busy: { { number } } = {}
+			local function px(x: number, z: number): (number, number)
+				local at = mapPos(P, x, z)
+				return at.X.Scale * AW, at.Y.Scale * AH
+			end
+			-- (Each place pin's disc and name, where the layout above put them.)
+			for _, e in placed do
+				local hx, hy = e.holder.Position.X.Offset, e.holder.Position.Y.Offset
+				table.insert(busy, { hx - 22, hy - 48, hx + 22, hy })
+				local lx, ly = hx - 20 + e.label.Position.X.Offset, hy - 46 + e.label.Position.Y.Offset
+				table.insert(busy, { lx, ly, lx + e.label.Size.X.Offset, ly + e.label.Size.Y.Offset })
+			end
+			-- (The compass, in the card's bottom-left corner.)
+			table.insert(busy, { -60, AH - 120, 120, AH + 60 })
+			local R = 18
+			local function free(cx: number, cy: number): boolean
+				if cx < R or cy < R or cx > AW - R or cy > AH - R then
+					return false
+				end
+				for _, b in busy do
+					if cx + R > b[1] and cx - R < b[3] and cy + R > b[2] and cy - R < b[4] then
+						return false
+					end
+				end
+				return true
+			end
+			local function nudge(cx: number, cy: number): (number?, number?)
+				if free(cx, cy) then
+					return cx, cy
+				end
+				for r = 8, 120, 6 do
+					for k = 0, 15 do
+						local a = k / 16 * math.pi * 2
+						local nx, ny = cx + math.cos(a) * r, cy + math.sin(a) * r
+						if free(nx, ny) then
+							return nx, ny
+						end
+					end
+				end
+				return nil
+			end
+			local progress = Quests.decode(Players.LocalPlayer:GetAttribute("SideQuests") :: string?)
+			for _, q in Quests.LIST do
+				if q.secret or not q.giver then
+					continue
+				end
+				local step = progress[q.id] or 0
+				if step >= Quests.DONE then
+					continue
+				end
+				local icon, x, z, words
+				if step == 0 or step > #q.steps then
+					icon, x, z = "❗", q.giver.x, q.giver.z
+					words = if step == 0 then `❗ {q.giver.name} has a Side Quest: {q.name}` else `📜 {q.name}: head back to {q.giver.name}`
+				else
+					local s = q.steps[step]
+					icon, x, z = "📜", s.x, s.z
+					words = `📜 {q.name}: {s.text}`
+				end
+				local cx, cy = nudge(px(x, z))
+				if not cx then
+					continue
+				end
+				table.insert(busy, { cx - R, cy - R, cx + R, cy + R })
+				local holder = Ui.new("TextButton", {
+					Name = `Quest{q.id}`,
+					Text = "",
+					AutoButtonColor = false,
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromOffset(cx, cy),
+					Size = UDim2.fromOffset(28, 28),
+					BackgroundColor3 = Color3.fromHex(if icon == "❗" then "#ffd23f" else "#fff8e1"),
+					ZIndex = 4,
+					Parent = area,
+				}, {
+					Ui.round(),
+					Ui.stroke(2.5, Color3.fromHex("#7a4a00")),
+				})
+				Ui.text({ Name = "Icon", Text = icon, TextSize = 16, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = holder })
+				holder.Activated:Connect(function()
+					Sfx.click()
+					ctx.toast(words)
+				end)
+			end
+		end)
 		-- The compass, in the card's bottom-left corner (out past the world's edge, clear of the land): the map is turned (Meridian to the right), so N, E, S
 		-- and W sit where those ways really point. North is the world's -z (the mountain pass
 		-- side, the Ironcrag rangers' cliffs), east +x (the lake and Eagle Rock).

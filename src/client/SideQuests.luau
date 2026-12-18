@@ -23,6 +23,9 @@ local RewardPic = require(script.Parent.RewardPic) :: any
 local RaceLock = require(script.Parent.RaceLock)
 local RacewayHud = require(script.Parent.RacewayHud) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
+local QuestFolk = require(script.Parent.QuestFolk) :: any
+local QuestProps = require(Shared:WaitForChild("QuestProps")) :: any
+local Farmland = require(script.Parent.Farmland) :: any
 local Game = Shared:WaitForChild("Game")
 local store = require(Game:WaitForChild("store")) :: any
 
@@ -45,8 +48,10 @@ SideQuests.say = function(_id: string, _text: string) end
 local GIVER_DRAW = 700
 local MARKER_DRAW = 1000
 local CLUE_NEAR = 120
-local SKIN = { "#f1c27d", "#c68642", "#8d5524", "#e0ac69", "#ffdbac" }
-local SHIRTS = { "#c62828", "#2e7d32", "#1565c0", "#6a1b9a", "#ef6c00", "#00838f" }
+-- The quests' things (shared/QuestProps) are built within PROP_DRAW studs of the camera; the people
+-- pose every frame within FOLK_POSE.
+local PROP_DRAW = 420
+local FOLK_POSE = 160
 
 local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, colour: string, shape: Enum.PartType?, material: Enum.Material?): Part
 	local p = Instance.new("Part")
@@ -67,64 +72,89 @@ local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, c
 	return p
 end
 
--- A quest giver: a person at the townspeople's size, facing the way (dx, dz), with a sign over them.
-local function giver(parent: Instance, q: any, k: number): (Model, TextLabel)
-	local g = q.giver
-	local m = Instance.new("Model")
-	m.Name = g.name
-	local at = Vector3.new(g.x, g.y, g.z)
-	local face = CFrame.lookAt(at, at + Vector3.new(-g.x, 0, -g.z).Unit * Vector3.new(1, 0, 1))
-	local skin = SKIN[1 + (k * 3) % #SKIN]
-	local shirt = SHIRTS[1 + (k * 5) % #SHIRTS]
-	part(m, "Legs", Vector3.new(1.6, 2.4, 0.8), face * CFrame.new(0, 1.2, 0), "#37474f")
-	part(m, "Torso", Vector3.new(2, 2, 1), face * CFrame.new(0, 3.4, 0), shirt)
-	for _, side in { -1, 1 } do
-		part(m, "Arm", Vector3.new(0.6, 2, 0.6), face * CFrame.new(side * 1.3, 3.4, 0), skin)
+-- The ❗ (or ? or ✔) over a quest giver, and their name over their head (both on the folk's head:
+-- client/QuestFolk). `mark`: whether they give a quest (the mayor and Dex's customers don't).
+local function signs(m: Model, head: BasePart, name: string, mark: boolean): TextLabel?
+	local label: TextLabel? = nil
+	if mark then
+		local sign = Instance.new("BillboardGui")
+		sign.Name = "Sign"
+		sign.Size = UDim2.fromScale(4, 4)
+		sign.StudsOffsetWorldSpace = Vector3.new(0, 4.2, 0)
+		sign.LightInfluence = 0
+		sign.MaxDistance = GIVER_DRAW
+		sign.Adornee = head
+		local text = Instance.new("TextLabel")
+		text.BackgroundTransparency = 1
+		text.Size = UDim2.fromScale(1, 1)
+		text.FontFace = Ui.TITLE
+		text.TextScaled = true
+		text.Text = "!"
+		text.TextColor3 = Color3.fromHex("#ffd23f")
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = 3
+		stroke.Color = Color3.fromHex("#7a4a00")
+		stroke.Parent = text
+		text.Parent = sign
+		sign.Parent = m
+		label = text
 	end
-	part(m, "Head", Vector3.new(1.3, 1.3, 1.3), face * CFrame.new(0, 5.1, 0), skin, Enum.PartType.Ball)
-	part(m, "Hat", Vector3.new(1.9, 0.25, 1.9), face * CFrame.new(0, 5.75, 0), "#8d6e63")
-	part(m, "Crown", Vector3.new(1.2, 0.7, 1.2), face * CFrame.new(0, 6.1, 0), "#8d6e63")
-	local sign = Instance.new("BillboardGui")
-	sign.Name = "Sign"
-	sign.Size = UDim2.fromScale(4, 4)
-	sign.StudsOffsetWorldSpace = Vector3.new(0, 9, 0)
-	sign.LightInfluence = 0
-	sign.MaxDistance = GIVER_DRAW
-	sign.Adornee = m:FindFirstChild("Head") :: BasePart
-	local mark = Instance.new("TextLabel")
-	mark.BackgroundTransparency = 1
-	mark.Size = UDim2.fromScale(1, 1)
-	mark.FontFace = Ui.TITLE
-	mark.TextScaled = true
-	mark.Text = "!"
-	mark.TextColor3 = Color3.fromHex("#ffd23f")
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 3
-	stroke.Color = Color3.fromHex("#7a4a00")
-	stroke.Parent = mark
-	mark.Parent = sign
-	sign.Parent = m
-	local name = Instance.new("BillboardGui")
-	name.Name = "Name"
-	name.Size = UDim2.fromScale(10, 1.2)
-	name.StudsOffsetWorldSpace = Vector3.new(0, 7, 0)
-	name.LightInfluence = 0
-	name.MaxDistance = 90
-	name.Adornee = m:FindFirstChild("Head") :: BasePart
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
-	label.FontFace = Ui.HEAVY
-	label.TextScaled = true
-	label.Text = g.name
-	label.TextColor3 = Color3.new(1, 1, 1)
+	local tag = Instance.new("BillboardGui")
+	tag.Name = "Name"
+	tag.Size = UDim2.fromScale(10, 1.2)
+	tag.StudsOffsetWorldSpace = Vector3.new(0, 1.6, 0)
+	tag.LightInfluence = 0
+	tag.MaxDistance = 90
+	tag.Adornee = head
+	local words = Instance.new("TextLabel")
+	words.BackgroundTransparency = 1
+	words.Size = UDim2.fromScale(1, 1)
+	words.FontFace = Ui.HEAVY
+	words.TextScaled = true
+	words.Text = name
+	words.TextColor3 = Color3.new(1, 1, 1)
 	local s2 = Instance.new("UIStroke")
 	s2.Thickness = 2
-	s2.Parent = label
-	label.Parent = name
-	name.Parent = m
-	m.Parent = parent
-	return m, mark
+	s2.Parent = words
+	words.Parent = tag
+	tag.Parent = m
+	return label
+end
+
+-- A name over a thing (a runaway cow's), up close.
+local function nameTag(m: Instance, adornee: BasePart, name: string, high: number)
+	local tag = Instance.new("BillboardGui")
+	tag.Name = "Name"
+	tag.Size = UDim2.fromScale(8, 1.4)
+	tag.StudsOffsetWorldSpace = Vector3.new(0, high, 0)
+	tag.LightInfluence = 0
+	tag.MaxDistance = 80
+	tag.Adornee = adornee
+	local words = Instance.new("TextLabel")
+	words.BackgroundTransparency = 1
+	words.Size = UDim2.fromScale(1, 1)
+	words.FontFace = Ui.HEAVY
+	words.TextScaled = true
+	words.Text = name
+	words.TextColor3 = Color3.fromHex("#ffe9a8")
+	local s2 = Instance.new("UIStroke")
+	s2.Thickness = 2
+	s2.Parent = words
+	words.Parent = tag
+	tag.Parent = m
+end
+
+local function prompt(parent: BasePart, action: string, object: string): ProximityPrompt
+	local p = Instance.new("ProximityPrompt")
+	p.ActionText = action
+	p.ObjectText = object
+	p.KeyboardKeyCode = Enum.KeyCode.E
+	p.GamepadKeyCode = Enum.KeyCode.ButtonX
+	p.HoldDuration = 0
+	p.MaxActivationDistance = 12
+	p.RequiresLineOfSight = false
+	p.Parent = parent
+	return p
 end
 
 -- A glowing column where a started quest wants you next.
@@ -331,14 +361,69 @@ function SideQuests.start()
 		local root = hudRoot(player)
 		local progress: { [string]: number } = {}
 		local latest: string? = nil
-		local givers: { [string]: { model: Model?, mark: TextLabel?, k: number } } = {}
 		local markers: { [string]: Part } = {}
 		local clues: { [string]: Part } = {}
-		for k, q in Quests.LIST do
-			-- (A secret quest's giver is drawn by its own place: Old Silas by client/Catacombs.)
-			if q.giver and not q.secret then
-				givers[q.id] = { k = k }
+		-- The quests' people and things (shared/QuestProps), built near the camera while their
+		-- quest's step shows them. (A secret quest's giver is drawn by its own place: Old Silas by
+		-- client/Catacombs.)
+		local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
+		type Placed = { g: any, model: Model?, folk: any?, mark: TextLabel?, blinks: { BasePart }, at: Vector3, giver: boolean }
+		local placed: { Placed } = {}
+		for _, g in QuestProps.build(Catalog.SEASON) do
+			table.insert(placed, { g = g, model = nil, folk = nil, mark = nil, blinks = {}, at = Vector3.new(g.x, g.y, g.z), giver = string.sub(g.id, 1, 6) == "giver:" })
+		end
+		local function frameOf(g: any): CFrame
+			return CFrame.new(g.x, g.y, g.z) * CFrame.Angles(0, g.yaw, 0)
+		end
+		local talk: (q: any) -> ()
+		local function build(pl: Placed)
+			local g = pl.g
+			local m = Instance.new("Model")
+			m.Name = g.id
+			local frame = frameOf(g)
+			for _, p in g.pieces do
+				local part = Farmland.make(p, frame)
+				if p.light then
+					local l = Instance.new("PointLight")
+					l.Color = Color3.fromHex(p.light.colour)
+					l.Range = p.light.range
+					l.Brightness = p.light.brightness
+					l.Shadows = false
+					l.Parent = part
+				end
+				if p.n == "Blink" then
+					table.insert(pl.blinks, part)
+				end
+				part.Parent = m
 			end
+			m.Parent = folder
+			pl.model = m
+			if g.folk then
+				local f = QuestFolk.build(g.id, g.folk, frame, m)
+				pl.folk = f
+				local q = Quests.byId[g.quest]
+				pl.mark = signs(m, f.head, g.name or "", pl.giver)
+				if pl.giver and q then
+					local p = prompt(f.head, "Talk", q.giver.name)
+					p.Triggered:Connect(function()
+						talk(q)
+					end)
+				end
+				QuestFolk.update(f, os.clock(), nil)
+			elseif g.name then
+				-- A runaway cow's name, over its back.
+				local first = m:FindFirstChildWhichIsA("BasePart")
+				if first then
+					nameTag(m, first, g.name, 4)
+				end
+			end
+		end
+		local function unbuild(pl: Placed)
+			if pl.model then
+				pl.model:Destroy()
+			end
+			pl.model, pl.folk, pl.mark = nil, nil, nil
+			pl.blinks = {}
 		end
 
 		local openUntil = 0
@@ -404,12 +489,26 @@ function SideQuests.start()
 					end
 				end
 			end
-			for id, g in givers do
-				if g.mark then
-					local s = progress[id] or 0
-					local q = Quests.byId[id]
-					g.mark.Text = if s >= Quests.DONE then "✔" elseif s == 0 or s > #q.steps then "!" else "?"
-					g.mark.TextColor3 = Color3.fromHex(if s >= Quests.DONE then "#7cf29c" elseif s == 0 or s > #q.steps then "#ffd23f" else "#cfd8dc")
+			for _, pl in placed do
+				local q = Quests.byId[pl.g.quest]
+				local s = progress[pl.g.quest] or 0
+				if pl.mark and q then
+					pl.mark.Text = if s >= Quests.DONE then "✔" elseif s == 0 or s > #q.steps then "!" else "?"
+					pl.mark.TextColor3 = Color3.fromHex(if s >= Quests.DONE then "#7cf29c" elseif s == 0 or s > #q.steps then "#ffd23f" else "#cfd8dc")
+				end
+				if pl.folk then
+					-- What they hold now: a giver their quest's thing until they've handed it on
+					-- (Gran Otto's pie until it's delivered), the mayor and Dex's customers once it's come.
+					local hold = pl.g.folk.hold
+					if pl.g.hold then
+						hold = if s >= pl.g.hold.lo and s <= pl.g.hold.hi then pl.g.hold.what else nil
+					elseif pl.giver and hold == "pie" and s >= 2 then
+						hold = nil
+					end
+					QuestFolk.setHold(pl.folk, hold)
+					-- Waving you over: a giver with a quest to give or to finish.
+					pl.folk.waving = pl.giver and q ~= nil and (s == 0 or (s > #q.steps and s < Quests.DONE))
+						or (not pl.giver and pl.g.hold ~= nil and s < pl.g.hold.lo)
 				end
 			end
 			refreshTracker()
@@ -443,6 +542,21 @@ function SideQuests.start()
 				showBanner(root, q, "start", text, refreshTracker)
 			end
 		end
+		-- Talking to a giver (E): what they'd say now. Before it's begun, the quest (walking up to
+		-- them starts it too: server/SideQuests); on the way, the next step; done, their thanks.
+		talk = function(q: any)
+			local step = progress[q.id] or 0
+			local text
+			if step >= Quests.DONE then
+				text = q.giver.thanks or q.finish
+			elseif step == 0 then
+				text = q.giver.say
+			else
+				text = Quests.hint(q, step) or q.giver.say
+			end
+			Sfx.click()
+			showBanner(root, q, "start", text, refreshTracker)
+		end
 		-- A race starting or ending hides or brings back the tracker.
 		RaceLock.onChange(refreshTracker)
 		player:GetAttributeChangedSignal("SideQuests"):Connect(read)
@@ -454,6 +568,19 @@ function SideQuests.start()
 		RunService.RenderStepped:Connect(function(dt)
 			spin += dt
 			wait -= dt
+			local cam0 = workspace.CurrentCamera
+			local eye0 = cam0 and cam0.CFrame.Position
+			local character = player.Character
+			local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local me = if hrp then hrp.Position else eye0
+			for _, pl in placed do
+				if pl.folk and eye0 and (pl.at - eye0).Magnitude < FOLK_POSE then
+					QuestFolk.update(pl.folk, spin, me)
+				end
+				for _, b in pl.blinks do
+					b.Transparency = if (spin * 1.6) % 1 < 0.5 then 0 else 0.85
+				end
+			end
 			if wait > 0 then
 				-- Markers bob and clues glint between checks.
 				for _, m in markers do
@@ -470,17 +597,28 @@ function SideQuests.start()
 			local function far(x: number, z: number): number
 				return Vector2.new(x - eye.X, z - eye.Z).Magnitude
 			end
-			-- Givers.
-			for id, g in givers do
-				local q = Quests.byId[id]
-				local want = far(q.giver.x, q.giver.z) < GIVER_DRAW
-				if want and not g.model then
-					g.model, g.mark = giver(folder, q, g.k)
-					read()
-				elseif not want and g.model then
-					(g.model :: Model):Destroy()
-					g.model, g.mark = nil, nil
+			-- The quests' people and things: built near (givers from further: their ❗ shows far),
+			-- while their step shows them. One that goes as you reach it (a cow found, a hat picked
+			-- up) goes in a puff of sparkles.
+			local built = false
+			for _, pl in placed do
+				local g = pl.g
+				local step = progress[g.quest] or 0
+				local reach = if pl.giver then GIVER_DRAW else PROP_DRAW
+				local shows = QuestProps.shows(g, step)
+				local want = shows and far(g.x, g.z) < reach
+				if want and not pl.model then
+					build(pl)
+					built = true
+				elseif not want and pl.model then
+					if not shows and far(g.x, g.z) < 120 then
+						Juice.world(pl.at + Vector3.new(0, 3, 0), { size = 10 })
+					end
+					unbuild(pl)
 				end
+			end
+			if built then
+				read()
 			end
 			-- Markers for started quests (not secret ones: those you find by their clues).
 			for _, q in Quests.LIST do
