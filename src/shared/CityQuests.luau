@@ -1,0 +1,254 @@
+--!strict
+-- The everyday Side Quests in Meridian City (Kegan's approved plan, 2026-12-18: "quests galore",
+-- at the usual pay). Where their people stand and where each stop is, worked out from the city
+-- itself (shared/Metro, shared/Businesses, shared/Harbour), so they move with it. Plain
+-- arithmetic: shared/SideQuests makes the quests from these, shared/QuestProps puts the people and
+-- things at them, and the tests check every spot.
+--
+--   CityQuests.fares()      Sal the cabbie at the Lollipop Lodge by the city's square, and five
+--                           fares across the city, each to drive before the meter runs out
+--   CityQuests.dumplings()  Auntie Mei's dim sum shop in Chinatown and four shops to take hot
+--                           dumplings to, each before they go cold
+--   CityQuests.crates()     Foreman Hank in the Seaport's container yard, and five crates, each to
+--                           carry to its boat before the horn
+--
+-- A stand: { x, y, z (the sidewalk's top), yaw (the way a person standing there faces: +v of a
+-- QuestProps group, out of the shop toward the street), u, v (the city's frame), name?, kind?,
+-- district? }. A shop's door is at the business's (x, z); its yaw faces in, so out is -(sin, cos).
+
+local roblox: any = (getfenv(1) :: any).game
+local function shared(name: string): any
+	return if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name))
+		else (require :: any)("./" .. name)
+end
+local Metro = shared("Metro")
+local Businesses = shared("Businesses")
+local Harbour = shared("Harbour")
+
+local CityQuests = {}
+
+export type Stand = { x: number, y: number, z: number, yaw: number, u: number, v: number, name: string?, kind: string?, district: string?, key: string? }
+
+CityQuests.OUT = 4 -- how far out of a shop's door its people stand
+CityQuests.STOP = 6.5 -- how far out of the door a stop's spot is (a car at the kerb reaches it)
+-- The heights a player's middle must be between at a city stop (not the sewer under the street,
+-- not a rooftop over it: shared/SideQuests' band).
+CityQuests.BAND = { Metro.Y - 3, Metro.Y + 40 }
+
+-- Out of a business's door, `out` studs toward the street and `side` along the shop front.
+local function atShop(b: any, out: number, side: number): Stand
+	local ox, oz = -math.sin(b.yaw), -math.cos(b.yaw)
+	-- (Along the front: out turned a quarter to the left.)
+	local sx, sz = oz, -ox
+	local x, z = b.x + ox * out + sx * side, b.z + oz * out + sz * side
+	local u, v = Metro.toCity(x, z)
+	return { x = x, y = b.y, z = z, yaw = math.atan2(ox, oz), u = u, v = v, name = b.name, kind = b.kind, district = b.district, key = b.key }
+end
+CityQuests.atShop = atShop
+
+-- Blocks along the streets, as a car drives them (the city's streets are a grid): the distance
+-- from one stand to another.
+local function blocks(a: Stand, b: Stand): number
+	return math.abs(a.u - b.u) + math.abs(a.v - b.v)
+end
+CityQuests.blocks = blocks
+
+-- Seconds to drive from a to b in time: the starter car's pace on city streets with the corners
+-- (about 34 studs a second), plus a little to get going, in whole fives.
+function CityQuests.driveTime(a: Stand, b: Stand): number
+	return math.ceil((14 + blocks(a, b) / 34) / 5) * 5
+end
+
+-- Seconds to run from a to b (on the quays: no streets), at a jog with the turns.
+function CityQuests.runTime(a: Stand, b: Stand): number
+	local d = math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
+	return math.ceil((8 + d / 13) / 5) * 5
+end
+
+local meridian: { any }? = nil
+local function shops(): { any }
+	if meridian then
+		return meridian
+	end
+	local out = {}
+	for _, b in Businesses.all() do
+		-- (Not in the Cartopia Raceway's arena: its streets are closed.)
+		-- (And on a street, its door on the sidewalk: not in from a tower's plaza.)
+		if string.sub(b.key, 1, 2) == "m:" and not Metro.inArena(b.x, b.z, 40) then
+			local u, v = Metro.toCity(b.x, b.z)
+			local off = math.huge
+			for _, l in Metro.U_LINES do
+				off = math.min(off, math.abs(u - l))
+			end
+			for _, l in Metro.V_LINES do
+				off = math.min(off, math.abs(v - l))
+			end
+			-- (Not on the city's outer streets: the rim's cliffs are close behind them.)
+			local outer = math.min(math.abs(u - Metro.U0), math.abs(u - Metro.U1), math.abs(v - Metro.V0), math.abs(v - Metro.V1))
+			if off < 30 and outer > 40 then
+				table.insert(out, b)
+			end
+		end
+	end
+	-- (By key: the same order everywhere.)
+	table.sort(out, function(a, c)
+		return a.key < c.key
+	end)
+	meridian = out
+	return out
+end
+
+-- The business of a kind (and district, if given) whose street distance from `from` is nearest
+-- `want`, not one already used.
+local pick: (from: Stand, kind: string, district: string?, want: number, used: { [string]: boolean }) -> any
+function pick(from: Stand, kind: string, district: string?, want: number, used: { [string]: boolean }): any
+	local best, bestD = nil, math.huge
+	for _, b in shops() do
+		if b.kind == kind and (district == nil or b.district == district) and not used[b.key] then
+			local s = atShop(b, 0, 0)
+			local d = math.abs(blocks(from, s) - want)
+			if d < bestD then
+				best, bestD = b, d
+			end
+		end
+	end
+	if not best and district then
+		-- (None of that kind on that district's streets: anywhere.)
+		return pick(from, kind, nil, want, used)
+	end
+	assert(best, `no {kind} in Meridian`)
+	used[best.key] = true
+	return best
+end
+
+-- The business of a kind nearest (u, v) in the city's frame.
+local function nearest(kind: string, u: number, v: number): any
+	local best, bestD = nil, math.huge
+	for _, b in shops() do
+		if b.kind == kind then
+			local bu, bv = Metro.toCity(b.x, b.z)
+			local d = math.abs(bu - u) + math.abs(bv - v)
+			if d < bestD then
+				best, bestD = b, d
+			end
+		end
+	end
+	return best
+end
+
+-- ---- Rush Hour Fares ----------------------------------------------------------------------------
+-- Sal's cab is in the shop, and five fares are waiting: drive each in your own car. Sal stands at
+-- the taxi rank outside the hotel by the city's square; each fare waits at the kerb where the last
+-- one got out.
+export type Fare = { stop: Stand, wait: Stand, who: string, look: string, does: string, kind: string, time: number }
+CityQuests.FARES = {
+	{ who = "Mrs. Pennywhistle", look = "fare1", kind = "bistro", district = "market", want = 1000, does = "is off to lunch at" },
+	{ who = "Dash", look = "fare2", kind = "gallery", district = "downtown", want = 1100, does = "has a painting to hang at" },
+	{ who = "Coach Bruno", look = "fare3", kind = "gym", district = nil, want = 900, does = "is late for his class at" },
+	{ who = "Mr. Sterling", look = "fare4", kind = "hotel", district = nil, want = 1100, does = "is checking in at" },
+	{ who = "DJ Nova", look = "fare5", kind = "vinyl", district = "old", want = 1200, does = "has a crate of records for" },
+} :: { { [string]: any } }
+local faresCache: any = nil
+function CityQuests.fares(): { rank: Stand, sal: Stand, fares: { Fare } }
+	if faresCache then
+		return faresCache
+	end
+	-- The hotel nearest the city's square (the first block right of the highway's end).
+	local U, V = Metro.U_LINES, Metro.V_LINES
+	local su, sv = (U[10] + U[11]) / 2, (V[1] + V[2]) / 2
+	local hotel = nearest("hotel", su, sv)
+	local sal = atShop(hotel, CityQuests.OUT, -7)
+	local rank = atShop(hotel, CityQuests.STOP, 0)
+	local used: { [string]: boolean } = { [hotel.key] = true }
+	local out: { Fare } = {}
+	local from = rank
+	for _, f in CityQuests.FARES do
+		local b = pick(from, f.kind, f.district, f.want, used)
+		local stop = atShop(b, CityQuests.STOP, 0)
+		table.insert(out, { stop = stop, wait = atShop(b, CityQuests.OUT, 5), who = f.who, look = f.look, does = f.does, kind = f.kind, time = CityQuests.driveTime(from, stop) })
+		from = stop
+	end
+	faresCache = { rank = rank, sal = sal, fares = out }
+	return faresCache
+end
+
+-- ---- Dumpling Dash ------------------------------------------------------------------------------
+-- Auntie Mei's dim sum shop in Chinatown, and four shops round about that ordered: take each its
+-- basket before it goes cold. Gone cold, it's back to Mei's for a hot one.
+export type Order = { stop: Stand, who: Stand, name: string, look: string, kind: string, time: number }
+CityQuests.ORDERS = {
+	{ kind = "herbal", want = 420, look = "orderA" },
+	{ kind = "tea", want = 560, look = "orderB" },
+	{ kind = "games", want = 480, look = "orderC" },
+	{ kind = "florist", want = 640, look = "orderD" },
+}
+local dumplingsCache: any = nil
+function CityQuests.dumplings(): { shop: Stand, mei: Stand, orders: { Order } }
+	if dumplingsCache then
+		return dumplingsCache
+	end
+	-- The dim sum shop nearest Chinatown's middle (shared/Metro.CHINATOWN: blocks i 1 to 4, j 4 to 7).
+	local U, V = Metro.U_LINES, Metro.V_LINES
+	local C = Metro.CHINATOWN
+	local cu, cv = (U[C[1]] + U[C[2] + 1]) / 2, (V[C[3]] + V[C[4] + 1]) / 2
+	local b0 = nearest("dimsum", cu, cv)
+	local shop = atShop(b0, CityQuests.STOP, 0)
+	local mei = atShop(b0, CityQuests.OUT, -6)
+	local used: { [string]: boolean } = { [b0.key] = true }
+	local out: { Order } = {}
+	local from = shop
+	for _, o in CityQuests.ORDERS do
+		local b = pick(from, o.kind, "chinatown", o.want, used)
+		local stop = atShop(b, CityQuests.STOP, 0)
+		-- (Long enough from the last shop, or from Mei's with a hot basket after one went cold.)
+		local time = math.max(CityQuests.driveTime(from, stop), CityQuests.driveTime(shop, stop))
+		table.insert(out, { stop = stop, who = atShop(b, CityQuests.OUT, -5), name = b.name, look = o.look, kind = o.kind, time = time })
+		from = stop
+	end
+	dumplingsCache = { shop = shop, mei = mei, orders = out }
+	return dumplingsCache
+end
+
+-- ---- Dockside Crates ----------------------------------------------------------------------------
+-- The Seaport's harbour (shared/Harbour): Foreman Hank by a pallet of five crates between the
+-- container stacks and the cranes; each crate stencilled with its boat's name, to carry to it
+-- before the horn. In the harbour block's frame (u, v from its middle), on the quays' top.
+export type Boat = { name: string, stop: Stand, drop: Stand, time: number }
+local function harbourStand(u: number, v: number, face: number): Stand
+	local hu, hv = Metro.harbourBlock()
+	local x, z = Metro.toWorld(hu + u, hv + v)
+	-- (face: a turn in the city's frame, from +v; the world's yaw adds the city's own.)
+	return { x = x, y = Metro.Y - 0.6 + Harbour.G, z = z, yaw = Metro.YAW + face, u = hu + u, v = hv + v }
+end
+CityQuests.harbourStand = harbourStand
+local B = Harbour.BASIN
+local P = Harbour.PIER
+-- Each boat (shared/Harbour.build: where it's moored) and where its crate goes down, on the quay
+-- or deck beside it. face: the way someone there faces (toward the boat).
+CityQuests.BOATS = {
+	{ name = "SALTY SUE", u = B.u0 - 7, v = 76, face = math.pi / 2 }, -- the trawler, on the west quay
+	{ name = "BIG BERTHA", u = P.u - P.w / 2 + 3, v = -12, face = -math.pi / 2 }, -- the tug, on the pier
+	{ name = "LITTLE TOOT", u = 112, v = B.v0 - 6, face = 0 }, -- the other tug, on the south quay
+	{ name = "SEA BREEZE", u = Harbour.JETTY.u, v = Harbour.JETTY.v0 + 10, face = -math.pi / 2 }, -- a yacht, on the jetty
+	{ name = "LIGHTHOUSE", u = Harbour.HEAD.u, v = Harbour.HEAD.v - 7, face = math.pi }, -- the lighthouse, on the pier's head
+}
+local cratesCache: any = nil
+function CityQuests.crates(): { yard: Stand, hank: Stand, pallet: Stand, boats: { Boat } }
+	if cratesCache then
+		return cratesCache
+	end
+	-- (Between the container stacks and the cranes' rails, west of the first crane.)
+	local yard = harbourStand(-92, -96, 0)
+	local hank = harbourStand(-100, -104, math.pi / 2)
+	local pallet = harbourStand(-92, -103, 0)
+	local out: { Boat } = {}
+	for _, b in CityQuests.BOATS do
+		local stop = harbourStand(b.u, b.v, b.face)
+		table.insert(out, { name = b.name, stop = stop, drop = stop, time = CityQuests.runTime(yard, stop) })
+	end
+	cratesCache = { yard = yard, hank = hank, pallet = pallet, boats = out }
+	return cratesCache
+end
+
+return CityQuests

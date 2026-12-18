@@ -37,6 +37,28 @@ local function levelNow(): number
 	return if ok and type(lv) == "number" then lv else 1
 end
 
+-- A timed step's clock (server/SideQuests "QuestLeg": "fares=3:1234.5,..."): the seconds left on
+-- quest id's step, or nil (none going: run out, or never started).
+local function legLeft(player: Player, id: string, step: number): number?
+	local raw = player:GetAttribute("QuestLeg")
+	if type(raw) ~= "string" then
+		return nil
+	end
+	for qid, s, ends in string.gmatch(raw, "([%w_]+)=(%d+):([%d%.%-]+)") do
+		if qid == id and tonumber(s) == step then
+			local left = (tonumber(ends) :: number) - workspace:GetServerTimeNow()
+			return if left >= 0 then left else nil
+		end
+	end
+	return nil
+end
+
+-- "0:42"
+local function clockText(secs: number): string
+	local n = math.ceil(secs)
+	return string.format("%d:%02d", n // 60, n % 60)
+end
+
 local SideQuests = {}
 -- (Set once started, for tools/emulate/clicks.luau: re-read the note / the progress.)
 SideQuests._note = nil :: (() -> ())?
@@ -445,6 +467,22 @@ function SideQuests.start()
 			end
 			-- Near its next spot (or giver) only.
 			local spot = if step <= #q.steps then q.steps[step] else q.giver
+			-- A timed step: the time left in the tracker's title (the card, or the pill); run out,
+			-- what to do about it, near where the run starts again.
+			local st = q.steps[step]
+			local name = q.name
+			if st and st.timed then
+				local left = legLeft(player, q.id, step)
+				if left then
+					name = `{q.name}  ⏱ {clockText(left)}`
+				else
+					text = `⏱ {st.late or "Out of time! Go back and try again."}`
+					local rx, ry, rz = Quests.restartAt(q, step)
+					if rx then
+						spot = { x = rx, y = ry, z = rz }
+					end
+				end
+			end
 			local character = player.Character
 			local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local near = false
@@ -466,12 +504,12 @@ function SideQuests.start()
 				openKey = k
 				openUntil = os.clock() + OPEN_SECS
 			end
-			showTracker(root, q.name, text, os.clock() > openUntil, tapped)
+			showTracker(root, name, text, os.clock() > openUntil, tapped)
 		end
 		-- Coming and going (near it, a menu, the open card shrinking): looked at twice a second.
 		task.spawn(function()
 			while true do
-				task.wait(0.5)
+				task.wait(0.25)
 				refreshTracker()
 			end
 		end)
@@ -509,6 +547,8 @@ function SideQuests.start()
 					-- Waving you over: a giver with a quest to give or to finish.
 					pl.folk.waving = pl.giver and q ~= nil and (s == 0 or (s > #q.steps and s < Quests.DONE))
 						or (not pl.giver and pl.g.hold ~= nil and s < pl.g.hold.lo)
+						or pl.g.wave == true
+						or (pl.g.waveTill ~= nil and s < pl.g.waveTill)
 				end
 			end
 			refreshTracker()
@@ -565,6 +605,9 @@ function SideQuests.start()
 		RaceLock.onChange(refreshTracker)
 		player:GetAttributeChangedSignal("SideQuests"):Connect(read)
 		player:GetAttributeChangedSignal("SideQuestNote"):Connect(note)
+		player:GetAttributeChangedSignal("QuestLeg"):Connect(function()
+			refreshTracker()
+		end)
 		read()
 
 		local wait = 0
@@ -628,6 +671,11 @@ function SideQuests.start()
 			for _, q in Quests.LIST do
 				local step = progress[q.id] or 0
 				local x, y, z = Quests.target(q, step)
+				-- (A timed step run out: where its run starts again.)
+				local ts = q.steps[step]
+				if ts and ts.timed and not legLeft(player, q.id, step) then
+					x, y, z = Quests.restartAt(q, step)
+				end
 				local want = x ~= nil and not q.secret and far(x :: number, z :: number) < MARKER_DRAW
 				local m = markers[q.id]
 				if want then
