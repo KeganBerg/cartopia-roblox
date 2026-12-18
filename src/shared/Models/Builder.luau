@@ -13,6 +13,7 @@ local Meshes = require(script.Parent.Meshes)
 local Scenery = require(script.Parent.Scenery)
 local RaceScenery = require(script.Parent.RaceScenery)
 local Insert = require(script.Parent.Insert)
+local GlobeCrown = require(script.Parent.GlobeCrown)
 local Pictures = require(script.Parent.Parent.Pictures)
 
 local Builder = {}
@@ -995,6 +996,10 @@ local function template(name: string): Model?
 		end
 	end
 	model.WorldPivot = CFrame.new()
+	if name == "landmark:globe" then
+		-- Its globe and lit band, whose pictures the model build can't carry (GlobeCrown).
+		GlobeCrown.dress(model)
+	end
 	if not (mod and missing) then
 		templates[name] = model
 		if stood and not Builder.previewMeshes then
