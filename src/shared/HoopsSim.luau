@@ -1223,9 +1223,12 @@ function Sim.play(home: any, away: any, seed: number, rec: boolean): Game
 
 	-- ---- Periods, benches, the intro and the outro ---------------------------------------------
 
+	-- Which of the 8 chairs each player has: the three on the bench at once (6-8 in the 1st and
+	-- 3rd, 1, 3, 4 in the 2nd and 4th) a chair apart, so they never sit shoulder to shoulder.
+	local CHAIR = { 1, 6, 3, 5, 7, 0, 2, 4 }
 	local function benchSeat(a: number): (number, number)
 		local t = teamOf[a]
-		local k = (a - 1) % 8
+		local k = CHAIR[(a - 1) % 8 + 1]
 		local z0, z1 = Sim.BENCH_Z[t][1], Sim.BENCH_Z[t][2]
 		return Sim.BENCH_X, z0 + (z1 - z0) * k / 7
 	end

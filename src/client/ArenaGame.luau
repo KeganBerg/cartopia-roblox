@@ -35,6 +35,16 @@ local ArenaGame = {}
 
 local PLACE: CFrame = Arena.PLACE
 local CT = A.COURT_TOP
+-- The floor under a spot: the court's boards (and their apron) or the event floor round them
+-- (client/Arena's floor job), and the bench chairs' seats.
+local FLOOR_Y = 0.12
+local BENCH_SEAT = 1.4
+local function floorAt(x: number, z: number): number
+	if math.abs(x) <= Sim.HALF_W + 4.5 and math.abs(z) <= Sim.HALF_L + 4.5 then
+		return CT
+	end
+	return FLOOR_Y
+end
 local HIDDEN = CFrame.new(0, -10000, 0)
 local K0 = TownLife._K :: number
 local LEG = TownLife.LEG :: number
@@ -615,7 +625,21 @@ local function stepPlayers(td: Today, into: number, eye: Vector3?)
 		ac.yaw = if ac.shown then angleTo(ac.yaw, want, dt * 9) else want
 		ac.x, ac.z = x, z
 		local pose, lift = poseOf(act, tau, speed, ac.phase, a, clock)
-		local base = PLACE * CFrame.new(x, CT + lift, z) * CFrame.Angles(0, ac.yaw, 0)
+		local base
+		if act == "sit" then
+			-- On their bench chair (client/Arena: its seat SEAT_TOP high, its middle 0.6 behind
+			-- BENCH_X), facing the court: the hips on the cushion, the thighs sloping down just
+			-- enough that the shoes rest on the floor (taller players' legs are longer).
+			local K = ac.k
+			local hipY = BENCH_SEAT + 0.039 * K -- (the thigh's half thickness, TownLife)
+			local drop = hipY - 0.133 * K - FLOOR_Y -- the shoes' height with level thighs
+			local tilt = math.asin(math.clamp(drop / (0.115 * K), 0, 0.75))
+			pose.legs = { { -math.pi / 2 + tilt, math.pi / 2 - tilt }, { -math.pi / 2 + tilt, math.pi / 2 - tilt } }
+			ac.yaw = math.pi / 2
+			base = PLACE * CFrame.new(Sim.BENCH_X - 0.75, hipY - SIT * K, z) * CFrame.Angles(0, ac.yaw, 0)
+		else
+			base = PLACE * CFrame.new(x, floorAt(x, z) + lift, z) * CFrame.Angles(0, ac.yaw, 0)
+		end
 		local bones = TownLife.pose(ac.fig, base, pose, eye, list, cfs)
 		ac.shown = true
 		positions[a] = Vector3.new(x, lift, z)

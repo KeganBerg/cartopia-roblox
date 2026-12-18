@@ -40,6 +40,8 @@ local KEEP = 1.15
 -- view from a tower's top keeps the arena (the town view and claim map are far off anyway).
 local TOP_Y = 2400
 local LIVE_MAX, LIVE_MAX_PHONE = 16, 5
+local FULL, FULL_MAX, FULL_MAX_PHONE = 75, 32, 12
+local MID, MID_PHONE = 90, 55 -- (past this, the plainest fans: no hair of their own)
 
 local PLACE = CFrame.new(A.PLACE.x, A.PLACE.y, A.PLACE.z) * CFrame.Angles(0, A.PLACE.yaw, 0)
 Arena.PLACE = PLACE
@@ -292,7 +294,11 @@ job("far", "exterior", function(m: Model)
 			for q = 0, n - 1 do
 				local f = (q + 0.5) / n - 0.5
 				local fx, fz = cx + math.sin(yaw) * len * f, cz + math.cos(yaw) * len * f
-				box(m, fx + nx * 0.6, fz + nz * 0.6, 18.5, 40.5, 1.2, 0.8, yaw, PANEL_DARK, Enum.Material.Metal)
+				-- (None across the balls on the ends or the welcome banner over the doors.)
+				local clear = (math.abs(fz) > A.HZ and math.abs(fx) < 10) or (fx > A.HX and math.abs(fz) < 17)
+				if not clear then
+					box(m, fx + nx * 0.6, fz + nz * 0.6, 18.5, 40.5, 1.2, 0.8, yaw, PANEL_DARK, Enum.Material.Metal)
+				end
 			end
 		end
 	end)
@@ -322,11 +328,13 @@ job("far", "exterior", function(m: Model)
 	for _, s in { -1, 1 } do
 		local z = s * (A.HZ + O + 1.25)
 		-- A basketball: an orange disc with its black seams.
-		local disc = part(m, Vector3.new(0.5, 16, 16), CFrame.new(0, 27, z) * CFrame.Angles(0, HALF_PI, 0), ORANGE, Enum.Material.SmoothPlastic, false, Enum.PartType.Cylinder)
+		-- (Out in front of the panels and the roof's LED band, which it covers: faces apart, no
+		-- flicker.)
+		local disc = part(m, Vector3.new(0.5, 16, 16), CFrame.new(0, 27, z + s * 0.6) * CFrame.Angles(0, HALF_PI, 0), ORANGE, Enum.Material.SmoothPlastic, false, Enum.PartType.Cylinder)
 		disc.Name = "Ball"
-		local f = CFrame.new(0, 27, z + s * 0.3)
-		box(m, 0, z + s * 0.3, 19.1, 34.9, 0.45, 0.1, 0, BLACK)
-		box(m, 0, z + s * 0.3, 26.8, 27.2, 15.8, 0.1, 0, BLACK)
+		local f = CFrame.new(0, 27, z + s * 0.9)
+		box(m, 0, z + s * 0.9, 19.1, 34.9, 0.45, 0.1, 0, BLACK)
+		box(m, 0, z + s * 0.9, 26.8, 27.2, 15.8, 0.1, 0, BLACK)
 		for _, e in { -1, 1 } do
 			-- The curved seams: short straight pieces round an arc either side.
 			for q = 0, 5 do
@@ -399,10 +407,11 @@ job("far", "exterior", function(m: Model)
 	lamp(glow)
 	part(m, Vector3.new(7, 7, 7), CFrame.new((ax0 + ax1) / 2, ah - 9, 0), ORANGE, Enum.Material.SmoothPlastic, false, Enum.PartType.Ball)
 	post(m, (ax0 + ax1) / 2, 0, ah - 5.5, ah - 0.4, 0.15, STEEL)
-	local inner = box(m, ax0 + 1.2, 0, 15, 26, 0.3, 30, 0, NAVY, Enum.Material.Fabric)
+	-- (Hung on the drum's face, in front of its navy band and panels.)
+	local inner = box(m, FX + 1.9, 0, 15.4, 26, 0.3, 30, 0, NAVY, Enum.Material.Fabric)
 	SignKit.label(inner, "WELCOME TO METEOR COUNTRY", ORANGE, F.bangers, WHITE, Enum.NormalId.Right)
-	for _, y in { 15.15, 25.85 } do
-		box(m, ax0 + 1.37, 0, y - 0.15, y + 0.15, 0.04, 30, 0, ORANGE, Enum.Material.Fabric)
+	for _, y in { 15.6, 25.8 } do
+		box(m, FX + 2.07, 0, y - 0.15, y + 0.15, 0.04, 30, 0, ORANGE, Enum.Material.Fabric)
 	end
 	-- The doors in the front's lower glass: steel frames, the doors standing open between panes.
 	local n = 8
@@ -532,7 +541,7 @@ job("base", "plaza", function(m: Model)
 		ln(w / 2, z0, w / 2, z0 + d)
 		ln(-w / 2, z0 + d, w / 2, z0 + d)
 		-- The key (orange), the free throw circle, the arc.
-		box(m, 0, z0 + d - 8.5, cy + 0.14, cy + 0.16, 14.4, 17, 0, ORANGE, Enum.Material.SmoothPlastic)
+		box(m, 0, z0 + d - 8.55, cy + 0.14, cy + 0.16, 14.4, 16.9, 0, ORANGE, Enum.Material.SmoothPlastic)
 		ln(-7.2, z0 + d - 17, 7.2, z0 + d - 17)
 		-- The arc (6.75 m from the rim), straight down to the baseline in the corners.
 		local rz = z0 + d - 4.7
@@ -1003,7 +1012,7 @@ end
 job("near", "rails", function(m: Model)
 	-- Glass along the front of the upper bowl and the walkway's edge behind the lower bowl.
 	local _, top = A.lowerRow(LOWER)
-	for _, g in ringBand(m, LOWER * TREAD + 0.75, LOWER * TREAD + 0.85, top - 0.2, top + 2.2, C("#cfe8f5"), Enum.Material.Glass, false) do
+	for _, g in ringBand(m, LOWER * TREAD + 0.82, LOWER * TREAD + 0.92, top - 0.2, top + 2.2, C("#cfe8f5"), Enum.Material.Glass, false) do
 		g.Transparency = 0.7
 	end
 	-- Handrails up the middle of every aisle.
@@ -1023,6 +1032,21 @@ job("near", "rails", function(m: Model)
 end)
 
 -- ---- Near: the courtside (benches, the table, the seats on the floor) ---------------------------
+
+-- The courtside chairs: two rows along the +x sideline, an aisle at half court.
+local COURTSIDE_SEAT = 1.2 -- (their cushions' top: low, so seated fans' feet reach the floor)
+local function courtsideSeats(): { { x: number, z: number, row: number } }
+	local out = {}
+	for row = 0, 1 do
+		for k = -16, 16 do
+			local z = k * 2
+			if math.abs(z) > 3 then
+				table.insert(out, { x = HW + 6 + row * 2.4, z = z, row = row })
+			end
+		end
+	end
+	return out
+end
 
 job("near", "courtside", function(m: Model)
 	-- The scorer's table between the benches, its front a screen with the arena's name.
@@ -1044,25 +1068,21 @@ job("near", "courtside", function(m: Model)
 		for k = 0, 7 do
 			local z = z0 + (z1 - z0) * k / 7
 			local x = Sim.BENCH_X - 0.6
-			box(m, x, z, 0, 1.75, 1.3, 1.2, 0, if t == 1 then NAVY else C("#3a3f47"), Enum.Material.Fabric, true)
-			box(m, x - 0.7, z, 1.75, 3.6, 0.25, 1.2, 0, if t == 1 then NAVY else C("#3a3f47"), Enum.Material.Fabric)
-			box(m, x - 0.55, z, 2.5, 3.3, 0.06, 0.8, 0, if t == 1 then ORANGE else WHITE, Enum.Material.Fabric)
+			-- (The seat 1.4 high: client/ArenaGame's BENCH_SEAT, where a sitting player's hips go.)
+			box(m, x, z, 0, 1.4, 1.3, 1.2, 0, if t == 1 then NAVY else C("#3a3f47"), Enum.Material.Fabric, true)
+			box(m, x - 0.7, z, 0, 3.5, 0.25, 1.2, 0, if t == 1 then NAVY else C("#3a3f47"), Enum.Material.Fabric)
+			box(m, x - 0.55, z, 2.3, 3.2, 0.06, 0.8, 0, if t == 1 then ORANGE else WHITE, Enum.Material.Fabric)
 		end
 		local cz = if t == 1 then z0 - 2.4 else z1 + 2.4
 		post(m, Sim.BENCH_X - 0.6, cz, 0, 1.4, 1.2, if t == 1 then ORANGE else C("#2f80ed"), Enum.Material.SmoothPlastic)
 		post(m, Sim.BENCH_X - 0.6, cz, 1.4, 1.6, 1.25, WHITE)
 		local _ = team
 	end
-	-- Courtside seats along the far sideline (+x): two rows of padded chairs.
-	for row = 0, 1 do
-		local x = HW + 6 + row * 2.4
-		for k = -16, 16 do
-			local z = k * 2
-			if math.abs(z) > 3 then
-				box(m, x, z, 0, 1.6, 1.4, 1.5, 0, ORANGE, Enum.Material.Fabric, true)
-				box(m, x + 0.75, z, 1.6, 3.5, 0.25, 1.5, 0, ORANGE, Enum.Material.Fabric)
-			end
-		end
+	-- Courtside seats along the far sideline (+x): two rows of padded chairs (fans in them: the
+	-- crowd's planFans).
+	for _, c in courtsideSeats() do
+		box(m, c.x, c.z, 0, COURTSIDE_SEAT, 1.4, 1.5, 0, ORANGE, Enum.Material.Fabric, true)
+		box(m, c.x + 0.75, c.z, 0, 3.3, 0.25, 1.5, 0, ORANGE, Enum.Material.Fabric)
 	end
 	-- Photographers' mats at the baselines.
 	for _, s in { -1, 1 } do
@@ -1160,7 +1180,7 @@ local function foodStand(m: Instance, s: any)
 	guard.Transparency = 0.7
 	-- The menu boards on the back wall (lit), what's on offer.
 	local st = STAND_SIGNS[s.id]
-	SignKit.menu(m, outFrame(f, 0, 8.3, -5.3), w - 3, 3.4, s.name, s.menu, { band = st.face, tag = st.can, font = st.font })
+	SignKit.menu(m, outFrame(f, 0, 8.3, -5.25), w - 3, 3.4, s.name, s.menu, { band = st.face, tag = st.can, font = st.font })
 	-- The kitchen: its own machine on a back counter.
 	inFrame(m, f, 0, 0, 3.2, -4.4, w - 2, 1.8, C("#cfd6dc"), Enum.Material.Metal, true)
 	local id = s.id
@@ -1458,8 +1478,8 @@ job("base", "plazadetail", function(m: Model)
 		post(m, x, z, cy + 0.6, cy + 20, 0.4, C("#d9dde1"), Enum.Material.Metal, true)
 		part(m, Vector3.one * 0.8, CFrame.new(x, cy + 20.3, z), C("#c9a227"), Enum.Material.Metal, false, Enum.PartType.Ball)
 		box(m, x + 3.3, z, cy + 15, cy + 19.4, 6.2, 0.1, 0, C(team.colour), Enum.Material.Fabric)
-		box(m, x + 3.3, z, cy + 15, cy + 15.5, 6.24, 0.12, 0, C(team.trim), Enum.Material.Fabric)
-		box(m, x + 0.75, z, cy + 15.5, cy + 19.4, 0.5, 0.12, 0, C(team.trim), Enum.Material.Fabric)
+		box(m, x + 3.3, z, cy + 14.96, cy + 15.5, 6.24, 0.12, 0, C(team.trim), Enum.Material.Fabric)
+		box(m, x + 0.75, z, cy + 15.5, cy + 19.43, 0.5, 0.12, 0, C(team.trim), Enum.Material.Fabric)
 		-- The team's name big in its trim colour, its town under it, both sides.
 		local dark = C(team.colour):Lerp(Color3.new(0, 0, 0), 0.55)
 		local nm = box(m, x + 3.55, z, cy + 16.85, cy + 19.2, 5.3, 0.16, 0, C(team.colour))
@@ -1580,7 +1600,8 @@ job("base", "plazadetail", function(m: Model)
 		local layer = 0
 		local function onMap(u: number, v: number, w: number, d: number, col: Color3)
 			layer += 1
-			box(m, mx + 0.27 + layer * 0.012, mz + v, cy + 4.65 + u - d / 2, cy + 4.65 + u + d / 2, 0.02, w, 0, col)
+			-- (Each layer 0.015 proud of the last: no two faces in one plane.)
+			box(m, mx + 0.29 + layer * 0.015, mz + v, cy + 4.65 + u - d / 2, cy + 4.65 + u + d / 2, 0.01, w, 0, col)
 		end
 		onMap(0, 0, 3.4, 2.2, NAVY2)
 		onMap(0, 0, 1.9, 1.1, MAPLE)
@@ -1685,7 +1706,7 @@ job("base", "rafters", function(m: Model)
 		local x = -(A.HX + 18)
 		local z = -11 + (i - 1) * 22
 		local b = box(m, x, z, A.ROOF - 21, A.ROOF - 9, 0.15, 7.5, 0, NAVY, Enum.Material.Fabric)
-		box(m, x, z, A.ROOF - 21, A.ROOF - 20.2, 0.19, 7.54, 0, ORANGE, Enum.Material.Fabric)
+		box(m, x, z, A.ROOF - 21.04, A.ROOF - 20.2, 0.19, 7.54, 0, ORANGE, Enum.Material.Fabric)
 		local l2 = words(b, `★\n{txt}`, WHITE, Enum.NormalId.Right, ORANGE, 16)
 		l2.LineHeight = 0.9
 		post(m, x, z, A.ROOF - 9, A.ROOF - 2.6, 0.1, STEEL_DARK)
@@ -1876,7 +1897,7 @@ local function planFans()
 				cap = if h01(k, 6) < 0.22 then (if away_ then C("#888888") else (if h01(k, 7) < 0.5 then ORANGE else NAVY)) else nil,
 				away = away_,
 				sit = CFrame.new(at) * CFrame.Angles(0, yaw, 0),
-				up = CFrame.new(at + Vector3.new(-st.nx * 0.5, -0.5, -st.nz * 0.5)) * CFrame.Angles(0, yaw, 0),
+				up = CFrame.new(Vector3.new(st.x - st.nx * 0.5, st.stand or st.y - 0.5, st.z - st.nz * 0.5)) * CFrame.Angles(0, yaw, 0),
 				k = k,
 			})
 			sx += st.x
@@ -1886,7 +1907,12 @@ local function planFans()
 		run = {}
 	end
 	local last: any = nil
-	for _, st in A.seats() do
+	-- The bowl's seats, then the courtside chairs (standing, those fans stand on the floor).
+	local seats = table.clone(A.seats())
+	for i, c in courtsideSeats() do
+		table.insert(seats, { x = c.x - 0.1, y = COURTSIDE_SEAT, z = c.z, nx = 1, nz = 0, row = 100 + c.row, upper = false, open = false, k = 50000 + i, stand = 0.12 })
+	end
+	for _, st in seats do
 		if st.open then
 			flush()
 			last = nil
@@ -1926,17 +1952,55 @@ local function present(f: Fan, level: number, phone: boolean): boolean
 	return h01(f.k, 9) < level
 end
 
--- A fan as a few plain parts: shirt, head, hair or cap, seated or on their feet.
-local function plainFan(m: Instance, f: Fan, up: boolean): { BasePart }
-	local cf = if up then f.up else f.sit
+-- A fan as a few plain parts (past the live townspeople): their shirt, a head with its hair (or
+-- cap) over the top and back of it, so faces read toward the court, and near the camera their lap
+-- too (their legs when they're on their feet). Each part's size and place in the fan's own frame
+-- (+z toward the court, y up from the seat's cushion), seated or standing: one layout for building
+-- and for standing them up, so nothing floats.
+local PLAIN_LEGS = 4
+-- tier: "full" (near: arms, lap or legs, hair), "plain" (shirt, head, hair), "far" (shirt, head).
+local function plainLayout(up: boolean, tier: string): { { any } }
+	local full = tier == "full"
+	-- Seated the body sits back on the cushion; standing it's in front of the seat (Fan.up drops
+	-- 0.5 there) on its legs, or far off half risen (the row in front hides legs).
+	local legs = if up and full then 2.0 else 0
+	local y0 = if up then (if full then legs else 1.1) else 0.05
+	local z = if up then 0 else 0.15
+	local bw = if full then 1.1 else 1.4 -- (near, the arms are their own)
+	local out = {
+		{ Vector3.new(bw, 1.6, 0.8), CFrame.new(0, y0 + 0.8, z) },
+		{ Vector3.new(0.84, 0.84, 0.84), CFrame.new(0, y0 + 2.0, z + 0.04) },
+		{ Vector3.new(0.89, 0.89, 0.89), CFrame.new(0, y0 + 2.1, z - 0.05) },
+	}
+	if tier == "far" then
+		out[3] = nil -- (the head's own colour leans toward the hair instead)
+	end
+	if full then
+		if up then
+			table.insert(out, { Vector3.new(1.05, legs, 0.7), CFrame.new(0, legs / 2, 0) })
+		else
+			table.insert(out, { Vector3.new(1.1, 0.5, 1.15), CFrame.new(0, 0.25, z + 0.85) })
+		end
+		-- The arms: down at their sides (hands on the lap when seated), raised when cheering.
+		for _, s in { -1, 1 } do
+			if up then
+				table.insert(out, { Vector3.new(0.36, 1.45, 0.42), CFrame.new(s * 0.72, y0 + 1.45, z) * CFrame.Angles(0, 0, s * (math.pi - 0.35)) * CFrame.new(0, -0.62, 0) })
+			else
+				table.insert(out, { Vector3.new(0.36, 1.45, 0.42), CFrame.new(s * 0.77, y0 + 0.88, z + 0.12) * CFrame.Angles(0.25, 0, 0) })
+			end
+		end
+	end
+	return out
+end
+local function plainFan(m: Instance, f: Fan, tier: string): { BasePart }
 	local out = {}
-	if up then
-		table.insert(out, part(m, Vector3.new(1.6, 1.9, 0.9), cf * CFrame.new(0, 2.85, 0), f.shirt))
-		table.insert(out, part(m, Vector3.new(1.5, 1.9, 0.85), cf * CFrame.new(0, 0.95, 0), f.pants))
-		table.insert(out, part(m, Vector3.new(1.1, 1.1, 1.1), cf * CFrame.new(0, 4.35, 0), f.skin, nil, false, Enum.PartType.Ball))
-	else
-		table.insert(out, part(m, Vector3.new(1.6, 1.8, 0.9), cf * CFrame.new(0, 0.95, 0.3), f.shirt))
-		table.insert(out, part(m, Vector3.new(1.1, 1.1, 1.1), cf * CFrame.new(0, 2.4, 0.3), f.skin, nil, false, Enum.PartType.Ball))
+	local lay = plainLayout(false, tier)
+	local cf = f.sit
+	local head = if tier == "far" then f.skin:Lerp(f.cap or f.hair, 0.45) else f.skin
+	local colours = { f.shirt, head, f.cap or f.hair, f.pants, f.shirt, f.shirt }
+	for i, l in lay do
+		local p = part(m, l[1], cf * l[2], colours[i], nil, false, if i == 2 or i == 3 then Enum.PartType.Ball else nil)
+		table.insert(out, p)
 	end
 	return out
 end
@@ -2071,6 +2135,9 @@ local function stepFans(eye: Vector3, inside: boolean, low: boolean, level: numb
 	-- Fans show from inside the building (or with the emulator's every-eye pass): from outside, the
 	-- walls hide them.
 	local cap = if low then LIVE_MAX_PHONE else LIVE_MAX
+	-- (Past the live ones, the nearest plain fans get their laps and legs too.)
+	local fullCap = if low then FULL_MAX_PHONE else FULL_MAX
+	local full = 0
 	local live = 0
 	local budget = if all then math.huge else 6
 	for _, seg in order do
@@ -2079,8 +2146,13 @@ local function stepFans(eye: Vector3, inside: boolean, low: boolean, level: numb
 			if seg.d < LIVE and live < cap then
 				want = "live"
 				live += 1
-			elseif seg.d < reach then
+			elseif seg.d < FULL and full < fullCap then
+				want = "full"
+				full += 1
+			elseif seg.d < (if low then MID_PHONE else MID) then
 				want = "plain"
+			elseif seg.d < reach then
+				want = "far"
 			end
 		end
 		-- How many are here now (rebuild when that changes).
@@ -2121,7 +2193,7 @@ local function stepFans(eye: Vector3, inside: boolean, low: boolean, level: numb
 			seg.up = false
 			for i, fan in seg.fans do
 				if present(fan, level, low) then
-					plain[i] = plainFan(m, fan, false)
+					plain[i] = plainFan(m, fan, want)
 				end
 			end
 			seg.plain = plain
@@ -2162,23 +2234,21 @@ local function animateFans(t: number, eye: Vector3?)
 				end
 				TownLife.pose(fig, base, fanPose(kind, t, k), eye, list, cfs)
 			end
-		elseif seg.state == "plain" and seg.plain then
+		elseif (seg.state == "plain" or seg.state == "full" or seg.state == "far") and seg.plain then
 			local up = upNow(seg, now, t)
 			if up ~= seg.up then
 				seg.up = up
+				local lay = plainLayout(up, seg.state)
 				for i, parts in seg.plain :: { { BasePart } } do
 					local fan = seg.fans[i]
-					local cf = if up then fan.up else fan.sit
-					if up then
-						table.insert(list, parts[1])
-						table.insert(cfs, PLACE * cf * CFrame.new(0, 2.6, 0))
-						table.insert(list, parts[2])
-						table.insert(cfs, PLACE * cf * CFrame.new(0, 4.1, 0))
-					else
-						table.insert(list, parts[1])
-						table.insert(cfs, PLACE * cf * CFrame.new(0, 0.95, 0.3))
-						table.insert(list, parts[2])
-						table.insert(cfs, PLACE * cf * CFrame.new(0, 2.4, 0.3))
+					local cf = PLACE * (if up then fan.up else fan.sit)
+					for j, p in parts do
+						if j == PLAIN_LEGS then
+							-- (A lap seated, legs standing.)
+							p.Size = lay[j][1]
+						end
+						table.insert(list, p)
+						table.insert(cfs, cf * lay[j][2])
 					end
 				end
 			end

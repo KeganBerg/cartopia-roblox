@@ -121,6 +121,7 @@ Emu.resumeWaits()
 CArena._animate(tonumber(process.env.FAN_T or "1.3"), AW(EYE[1], EYE[2], EYE[3]))
 
 local parts = {}
+_G.emuPartNames = process.env.NAMES ~= nil
 for _, d in game.Workspace:GetDescendants() do
 	if d:IsA("BasePart") and (d.Transparency < 1 or d:FindFirstChildOfClass("SurfaceGui")) then
 		table.insert(parts, Gui.partOf(d))
@@ -141,6 +142,38 @@ for _, m in (af and af:GetChildren() or {}) do
 	if process.env.COUNT then
 		print(m.Name, n)
 	end
+end
+if process.env.COUNT then
+	local live, plain, nl, np = 0, 0, 0, 0
+	for _, seg in CArena._segments do
+		if seg.model then
+			local n = 0
+			for _, d in seg.model:GetDescendants() do
+				if d:IsA("BasePart") then
+					n += 1
+				end
+			end
+			if seg.state == "live" then
+				live += n
+				nl += 1
+			else
+				plain += n
+				np += 1
+			end
+		end
+	end
+	local tiers = {}
+	for _, seg in CArena._segments do
+		tiers[seg.state] = (tiers[seg.state] or 0) + 1
+	end
+	if process.env.SEGDBG then
+		for _, seg in CArena._segments do
+			if seg.fans[1].seat.row >= 100 then
+				print("courtside", seg.x, seg.z, seg.state, seg.d)
+			end
+		end
+	end
+	print(`crowd: live {nl} segments {live} parts, plain {np} segments {plain} parts`, serde.encode("json", tiers))
 end
 print(`arena: {#parts} parts in the picture, {total} drawn by client/Arena, live fans {CArena._live()}`)
 
@@ -195,6 +228,16 @@ cam("entrance", { 96, 6, 0 }, { 70, 6, 0 }, 75)
 cam("rimS", { 16, 8, -18 }, { 0, 6, -38 }, 65)
 cam("rimN", { -16, 8, 18 }, { 0, 6, 38 }, 65)
 cam("bench", { -6, 6, -2 }, { -30, 3, -10 }, 70)
+cam("atrium", { 101, 6, 6 }, { 91, 19, 0 }, 75)
+cam("endball", { 30, 40, -150 }, { 0, 30, -114 }, 55)
+cam("benchH", { -20, 4.5, -10 }, { -29.5, 2, -10 }, 70)
+cam("benchA", { -20, 4.5, 10 }, { -29.5, 2, 10 }, 70)
+cam("benchSide", { -25, 3, -20 }, { -29.5, 2, -10 }, 60)
+cam("benchTop", { -24, 16, 0.1 }, { -29.5, 0, 0 }, 70)
+cam("fansLow", { -26, 3, 20 }, { -50, 8, 30 }, 70)
+cam("fansUp", { 40, 26, -40 }, { 75, 30, -60 }, 70)
+cam("fansMid", { 20, 6, 0 }, { 60, 10, 10 }, 70)
+cam("courtFans", { 14, 5, -20 }, { 30, 2, 0 }, 65)
 print("cameras written")
 
 -- ---------- Screens ----------
