@@ -53,7 +53,8 @@ DailySpin.waitForLogin = function(): boolean
 end
 
 local function try(ctx: any)
-	if shown or not ready() or busy(ctx) then
+	-- (Once a day, not on every rejoin: DailySpin.autoAllowed.)
+	if shown or not ready() or busy(ctx) or not DailySpin.autoAllowed() then
 		return
 	end
 	if me:GetAttribute("Login") == nil then
@@ -64,6 +65,7 @@ local function try(ctx: any)
 	end
 	if Login.due() then
 		shown = true
+		DailySpin.markAuto()
 		ctx.open("login", "auto")
 	else
 		DailySpin.tryOpen(ctx)

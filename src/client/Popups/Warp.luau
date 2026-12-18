@@ -9,6 +9,7 @@
 -- Its Places section (shared/Places) shows the world map, turned so Meridian City is on the right,
 -- with a pin on each place out past the towns and a dot where you are: tap a pin or its Go! row and
 -- you're driving in on the road there. Secrets get no pin, only a rumour or two to go on.
+-- Friends in this server show on it as their headshot: tap one to warp to them (server op "friend").
 --
 -- This also brings the pads to life near you: the halos spin (each its own way and speed) and
 -- bob, and the portal's colour drifts round the rainbow.
@@ -307,6 +308,16 @@ function Warp.start(ctx: any)
 			if ok then
 				ctx.setVisit(nil)
 			end
+		elseif type(to) == "string" and string.sub(to, 1, 7) == "friend:" then
+			-- To a friend in this server (their ping on the world map): in your car behind theirs
+			-- when they're driving, else on foot beside them with Roblox's own walking camera.
+			ok, res = Remote.social("friend", tonumber(string.sub(to, 8)))
+			if ok then
+				ctx.setVisit(nil)
+				if res == "foot" and not TownCamera.isWalking() then
+					TownCamera.setWalking(true, true)
+				end
+			end
 		elseif to == "home" then
 			ok = true
 			if TownCamera.isWalking() then
@@ -374,7 +385,7 @@ function Warp.start(ctx: any)
 	local placesSection: (Instance, () -> number, any) -> ()
 	-- The world map: the land, the roads, a pin on each place out past the towns (tap one to go)
 	-- and a dot where you are, kept up to date while the map is open.
-	local function worldMap(list: Instance, order: number, P: any)
+	local function worldMap(list: Instance, order: number, P: any, hintOrder: number)
 		-- A set height (in the HUD's units, so a phone sees the same map, smaller), the map in the
 		-- middle at one scale both ways.
 		local mapH = 380
@@ -626,9 +637,9 @@ function Warp.start(ctx: any)
 		-- The others in this server: friends as their headshot in a green ring with their name,
 		-- everyone else a small orange dot (where they are comes from the server: MapAt, as far
 		-- players aren't streamed in). Kept up to date while the map is open.
-		local others: { [Player]: Frame } = {}
+		local others: { [Player]: GuiObject } = {}
 		local friendOf: { [number]: boolean } = {}
-		local function pingFor(p: Player): Frame
+		local function pingFor(p: Player): GuiObject
 			local f = others[p]
 			if f then
 				return f
@@ -638,22 +649,43 @@ function Warp.start(ctx: any)
 				local okName, shown = pcall(function()
 					return p.DisplayName
 				end)
-				f = Ui.new("Frame", { Name = `Friend{p.UserId}`, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = Ui.WHITE, ZIndex = 7, Parent = area }, {
+				local who = if okName and shown then shown else p.Name
+				-- Tap a friend to warp to them (server op "friend"). The button is bigger than
+				-- the face so a thumb finds it on a phone; the face sits in its middle.
+				local hit = Ui.new("TextButton", { Name = `Friend{p.UserId}`, Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(48, 48), BackgroundTransparency = 1, ZIndex = 7, Parent = area }) :: TextButton
+				local face = Ui.new("Frame", { Name = "Ring", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Ui.WHITE, ZIndex = 7, Parent = hit }, {
 					Ui.round(),
 					Ui.stroke(3, Color3.fromHex("#2e9d4f")),
 				})
-				Ui.new("ImageLabel", { Name = "Face", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = `rbxthumb://type=AvatarHeadShot&id={p.UserId}&w=60&h=60`, ZIndex = 7, Parent = f }, { Ui.round() })
-				Ui.text({ Name = "Name", Text = if okName and shown then shown else p.Name, TextSize = 14, Stroke = 2, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 2), Size = UDim2.fromOffset(120, 16), ZIndex = 7, Parent = f })
+				Ui.new("ImageLabel", { Name = "Face", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = `rbxthumb://type=AvatarHeadShot&id={p.UserId}&w=60&h=60`, ZIndex = 7, Parent = face }, { Ui.round() })
+				Ui.text({ Name = "Name", Text = who, TextSize = 14, Stroke = 2, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -5), Size = UDim2.fromOffset(120, 16), ZIndex = 7, Parent = hit })
+				-- A soft grow under the mouse.
+				local grow = Ui.new("UIScale", { Scale = 1, Parent = face }) :: UIScale
+				hit.MouseEnter:Connect(function()
+					TweenService:Create(grow, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.15 }):Play()
+				end)
+				hit.MouseLeave:Connect(function()
+					TweenService:Create(grow, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+				end)
+				local id = p.UserId
+				hit.Activated:Connect(function()
+					go(`friend:{id}`, who)
+				end)
+				f = hit :: any
 			else
 				f = Ui.new("Frame", { Name = `Player{p.UserId}`, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(12, 12), BackgroundColor3 = Color3.fromHex("#ff8f00"), ZIndex = 6, Parent = area }, {
 					Ui.round(),
 					Ui.stroke(2, Ui.WHITE),
 				})
 			end
-			others[p] = f :: Frame
-			return f :: Frame
+			others[p] = f :: GuiObject
+			return f :: GuiObject
 		end
+		-- Under the map while a friend is on it: what tapping them does.
+		local hint = Ui.text({ Name = "FriendHint", Text = "👫 Tap a friend on the map to warp to them!", TextSize = 20, TextScaled = true, Stroke = 2, StrokeColor = Ui.LINE, LayoutOrder = hintOrder, Size = UDim2.new(1, 0, 0, 30), Visible = false, Parent = list })
+		Ui.new("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 14, Parent = hint })
 		local function pings()
+			local anyFriend = false
 			for _, p in Players:GetPlayers() do
 				if p == me then
 					continue
@@ -674,6 +706,7 @@ function Warp.start(ctx: any)
 					if ok and ping then
 						ping.Position = mapPos(P, at.X, at.Y)
 						ping.Visible = true
+						anyFriend = anyFriend or friendOf[p.UserId] == true
 					end
 				elseif f then
 					f.Visible = false
@@ -685,6 +718,7 @@ function Warp.start(ctx: any)
 					others[p] = nil
 				end
 			end
+			hint.Visible = anyFriend
 		end
 		task.spawn(function()
 			for _, p in Players:GetPlayers() do
@@ -732,7 +766,7 @@ function Warp.start(ctx: any)
 	-- The Places section: the map, a Go! row for each place, and the rumours.
 	placesSection = function(list: Instance, nextOrder: () -> number, P: any)
 		heading(list, nextOrder(), "🗺️ Places")
-		worldMap(list, nextOrder(), P)
+		worldMap(list, nextOrder(), P, nextOrder())
 		if #P.RUMOURS > 0 then
 			heading(list, nextOrder(), "🤫 Rumours")
 			for _, r in P.RUMOURS do

@@ -11,8 +11,44 @@ local store = require(Game.store) :: any
 local Client = script.Parent.Parent
 local Remote = require(Client.Remote)
 local Placement = require(Client.Placement)
+local Prefs = require(Client.Prefs)
 
 local DailySpin = {}
+
+-- How long to wait for the saved settings before deciding (they say whether today's pop-ups
+-- already showed); past it they pop up as before.
+local PREFS_WAIT = 8
+local startedAt = os.clock()
+-- Whether this visit may pop up Daily Rewards and the Daily Spin by themselves (nil: not decided
+-- yet). Kegan, 2026-12-18: they opened on every rejoin; now once a day. Decided once per visit, so
+-- Daily Rewards then the spin (one after the other) both still open on the day's first visit.
+local autoOk: boolean? = nil
+
+-- May the day's pop-ups open by themselves this visit? False while the saved settings are still
+-- on their way (for up to PREFS_WAIT seconds).
+function DailySpin.autoAllowed(): boolean
+	if autoOk == nil then
+		if not Prefs.loaded and os.clock() - startedAt < PREFS_WAIT then
+			return false
+		end
+		autoOk = Prefs.get().autoDay ~= store.today()
+	end
+	return autoOk == true
+end
+
+-- A pop-up opened by itself: remember the day with the player's settings (kept on the server).
+function DailySpin.markAuto()
+	local today = store.today()
+	if Prefs.get().autoDay ~= today then
+		Prefs.set({ autoDay = today })
+	end
+end
+
+-- Opens the spin by itself.
+local function autoOpen(ctx: any)
+	DailySpin.markAuto()
+	ctx.open("daily")
+end
 
 local function busy(ctx: any): boolean
 	-- Still picking a plot (Popups/Claim): it opens once their town is built instead.
@@ -34,7 +70,7 @@ local function due(ctx: any): boolean
 	if DailySpin.waitForLogin and DailySpin.waitForLogin() then
 		return false
 	end
-	return s.level ~= nil and s.lastDaily ~= store.today() and (s.tutorial or 99) >= 99 and not busy(ctx)
+	return s.level ~= nil and s.lastDaily ~= store.today() and (s.tutorial or 99) >= 99 and not busy(ctx) and DailySpin.autoAllowed()
 end
 
 -- Set by Popups/LoginRewards: true while today's Daily Reward is (or may be) about to open.
@@ -43,7 +79,7 @@ DailySpin.waitForLogin = nil :: (() -> boolean)?
 -- Opens the spin if it's due now (after the Daily Rewards menu closes).
 function DailySpin.tryOpen(ctx: any)
 	if due(ctx) then
-		ctx.open("daily")
+		autoOpen(ctx)
 	end
 end
 
@@ -52,15 +88,19 @@ function DailySpin.start(ctx: any)
 		Remote.changed:Wait()
 	end
 	task.wait(0.8)
+	-- (The saved settings say whether today's pop-ups already showed: wait for them.)
+	while not Prefs.loaded and os.clock() - startedAt < PREFS_WAIT do
+		task.wait(0.25)
+	end
 	if due(ctx) then
-		ctx.open("daily")
+		autoOpen(ctx)
 	end
 	-- A plot picked: their town is up, so the spin they were due opens a moment later.
 	Players.LocalPlayer:GetAttributeChangedSignal("NeedsPlot"):Connect(function()
 		if Players.LocalPlayer:GetAttribute("NeedsPlot") ~= true then
 			task.delay(1.5, function()
 				if due(ctx) then
-					ctx.open("daily")
+					autoOpen(ctx)
 				end
 			end)
 		end
@@ -74,7 +114,7 @@ function DailySpin.start(ctx: any)
 		if ended then
 			task.delay(1.2, function()
 				if due(ctx) then
-					ctx.open("daily")
+					autoOpen(ctx)
 				end
 			end)
 		end
