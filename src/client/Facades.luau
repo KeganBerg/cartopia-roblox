@@ -342,12 +342,16 @@ end
 
 type Want = { fr: FaceRec, key: number, ci: number, cj: number, d: number }
 
--- What should be built now, nearest first (at most max of them).
-local function wanted(eye: Vector3, body: Vector3?, reach: number, out: number, max: number): { Want }
+-- What should be built now, nearest first (at most max of them), measured from `from`: the
+-- camera's focus (the player or their car), not the camera itself, which swings round them when
+-- it's turned. Measured from the camera, a turn changed which windows were nearest and which faces
+-- it stood in front of, and ~2,000 parts of windows were built and dropped on every look round.
+-- (Whether the camera is inside a tower still goes by the camera: eye.)
+local function wanted(eye: Vector3, from: Vector3, body: Vector3?, reach: number, out: number, max: number): { Want }
 	local list: { Want } = {}
 	local near: { BasePart } = {}
 	for part, e in entries do
-		if (part.Position - eye).Magnitude - e.radius < out then
+		if (part.Position - from).Magnitude - e.radius < out then
 			table.insert(near, part)
 		else
 			for _, fr in e.faces do
@@ -364,7 +368,7 @@ local function wanted(eye: Vector3, body: Vector3?, reach: number, out: number, 
 		local within = inside(part, eye, 0.5) or (body ~= nil and inside(part, body, 0.5))
 		for _, fr in e.faces do
 			local f = fr.f
-			local p = fr.frame:PointToObjectSpace(eye)
+			local p = fr.frame:PointToObjectSpace(from)
 			if within or p.Z < -1 then
 				if next(fr.built) then
 					dropFace(fr)
@@ -515,7 +519,7 @@ function Facades.start()
 			local character = Players.LocalPlayer and Players.LocalPlayer.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local low = lowGraphics()
-			local want = wanted(cam.CFrame.Position, if root then root.Position else nil, if low then REACH_LOW else REACH, if low then OUT_LOW else OUT, if low then MAX_LOW else MAX)
+			local want = wanted(cam.CFrame.Position, cam.Focus.Position, if root then root.Position else nil, if low then REACH_LOW else REACH, if low then OUT_LOW else OUT, if low then MAX_LOW else MAX)
 			-- Drop what's no longer wanted; queue what's missing, nearest first.
 			local keep: { [FaceRec]: { [number]: boolean } } = {}
 			table.clear(queue)
