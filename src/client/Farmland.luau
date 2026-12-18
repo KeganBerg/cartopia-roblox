@@ -91,6 +91,8 @@ type Farm = {
 	-- meshes were on their way: built again once they're here.
 	redo: boolean?,
 	midGoing: boolean?, -- its simple shape is fading away (client/FadeIn.hide)
+	cover: boolean?, -- a ground cover or crop cell (only its near pieces, built through the queue)
+	gone: boolean?, -- dropped while it was being built: what that build made is cleared at the end
 }
 
 local function material(name: string?): Enum.Material
@@ -293,6 +295,16 @@ end
 -- without their lettering (a few pixels across on a phone, and each is a costly SurfaceGui).
 local plainFar = false
 
+-- While client/Farmland's build queue runs (see drain), the clock time its frame's share ends: a
+-- big farm or city block being built gives way there and carries on next frame (it's put in the
+-- world only once it's whole, so nothing shows half made).
+local deadline: number? = nil
+local function giveWay()
+	if deadline and os.clock() > deadline and coroutine.isyieldable() then
+		coroutine.yield()
+	end
+end
+
 local function build(f: Farm, lod: string, parent: Instance): Model
 	local m = Instance.new("Model")
 	m.Name = if lod == "near" then "Near" elseif lod == "fine" then "Fine" else "Mid"
@@ -315,6 +327,7 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 				else
 					f.redo = true
 				end
+				giveWay()
 				continue
 			end
 			local part, cf = make(p, f.frame)
@@ -340,6 +353,7 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 				table.insert(f.blades, { part = part, base = f.frame * CFrame.new(p.u, p.y, p.v), spin = p.spin, rz = p.rz or 0, off = CFrame.new(p.su or 0, p.sy or 0, 0) } :: any)
 			end
 			part.Parent = m
+			giveWay()
 		end
 	end
 	m.Parent = parent
@@ -524,6 +538,7 @@ function Farmland.start()
 					if c.mid then
 						c.mid:Destroy()
 					end
+					c.gone = true
 					queue[c] = nil
 					cells[key] = nil
 				end
@@ -608,10 +623,19 @@ function Farmland.start()
 				end)
 			end
 		end
-		-- What's to be built waits in a queue, nearest first, and only BUILD_BUDGET seconds of each
-		-- frame go on building it: driving fast into the farmland no longer stalls a frame while
-		-- whole farms are made at once. Dropping and hiding happen at once (they're cheap).
+		-- What's to be built waits in a queue, nearest first and what's in view before what's behind,
+		-- and only BUILD_BUDGET seconds of each frame go on building it: a farm or city block too big
+		-- for one frame's share is carried on with next frame (client/Farmland giveWay) and put in the
+		-- world whole, so driving fast into the farmland or the city never stalls a frame. The grass,
+		-- flowers and crops round the player go through the same queue. Dropping and hiding happen at
+		-- once (they're cheap, and fade out: client/FadeIn).
+		-- The farm (or cell) being built now, over as many frames as it takes (see giveWay).
+		local busy: Farm? = nil
+		local busyThread: thread? = nil
 		local function place(f: Farm, d: number)
+			if f == busy then
+				return
+			end
 			local wantNear = wantsNear(f, d)
 			local wantFine = wantNear and (if f.fine then d < (if low then OUT_FINE_LOW else OUT_FINE) else d < (if low then FINE_LOW else FINE))
 			local wantMid = not wantNear and wantsMid(f, d)
@@ -622,21 +646,86 @@ function Farmland.start()
 				realize(f, d)
 			end
 		end
+		-- What's being built is finished: if it was dropped meanwhile, what it made goes too.
+		local function finished(f: Farm)
+			if f.gone then
+				for _, key in { "near", "fine", "mid" } do
+					local had = (f :: any)[key] :: Model?
+					if had then
+						FadeIn.stop(had)
+						had:Destroy()
+						;(f :: any)[key] = nil
+					end
+				end
+			end
+		end
+		local function work(f: Farm, d: number)
+			if f.cover then
+				if not f.near and not f.gone then
+					f.near = build(f, "near", folder)
+				end
+			else
+				realize(f, d)
+			end
+			finished(f)
+		end
+		-- How soon something waiting is built: nearest first, and what the camera is looking towards
+		-- before what's behind it (that's built too, a little later), so what comes into view next
+		-- is there already.
+		local look = Vector3.zAxis
+		local eyeAt = Vector3.zero
+		local function urgency(f: Farm, d: number): number
+			local to = Vector3.new(f.at.X - eyeAt.X, 0, f.at.Z - eyeAt.Z)
+			local m = to.Magnitude
+			if m < 1 then
+				return d
+			end
+			local facing = (to.X * look.X + to.Z * look.Z) / m -- 1 straight ahead .. -1 behind
+			return d * (1.6 - 0.6 * facing)
+		end
 		local function drain(spent: number)
 			local start = os.clock()
-			while os.clock() - start < BUILD_BUDGET - spent do
-				local best, bestD = nil, math.huge
+			deadline = start + BUILD_BUDGET - spent
+			while os.clock() < (deadline :: number) do
+				local t0 = busyThread
+				if t0 then
+					-- (Carry on with the one under way.)
+					local ok, err = coroutine.resume(t0)
+					if not ok then
+						warn("Farmland build: " .. tostring(err))
+					end
+					if coroutine.status(t0) == "dead" then
+						busy, busyThread = nil, nil
+					else
+						break
+					end
+					continue
+				end
+				local best, bestD, bestU = nil, math.huge, math.huge
 				for f, d in queue do
-					if d < bestD then
-						best, bestD = f, d
+					local u = urgency(f, d)
+					if u < bestU then
+						best, bestD, bestU = f, d, u
 					end
 				end
 				if not best then
-					return
+					break
 				end
 				queue[best] = nil
-				realize(best, bestD)
+				local f, d = best :: Farm, bestD
+				local t = coroutine.create(work)
+				busy, busyThread = f, t
+				local ok, err = coroutine.resume(t, f, d)
+				if not ok then
+					warn("Farmland build: " .. tostring(err))
+				end
+				if coroutine.status(t) == "dead" then
+					busy, busyThread = nil, nil
+				else
+					break
+				end
 			end
+			deadline = nil
 		end
 		-- Small cells drawn only right round the player, made and dropped as the player moves: the
 		-- ground cover (grass clumps, flowers, stones) and the crops in the row fields.
@@ -664,9 +753,10 @@ function Farmland.start()
 							if dx * dx + dz * dz > reach * reach then
 								continue
 							end
-							local c: Farm = { at = Vector3.new((ix + 0.5) * size, 0, (iz + 0.5) * size), frame = CFrame.identity, pieces = piecesOf(ix, iz), blades = {}, moving = {} }
+							local c: Farm = { at = Vector3.new((ix + 0.5) * size, 0, (iz + 0.5) * size), frame = CFrame.identity, pieces = piecesOf(ix, iz), blades = {}, moving = {}, cover = true }
 							if #c.pieces > 0 then
-								c.near = build(c, "near", folder)
+								-- (Built through the queue like the farms: a little each frame.)
+								queue[c] = math.sqrt(dx * dx + dz * dz)
 							end
 							list[key] = c
 						end
@@ -678,7 +768,10 @@ function Farmland.start()
 					if reach < 0 or dx * dx + dz * dz > (reach + out) ^ 2 then
 						if c.near then
 							FadeIn.out(c.near)
+							c.near = nil
 						end
+						c.gone = true
+						queue[c] = nil
 						list[key] = nil
 					end
 				end
@@ -737,6 +830,8 @@ function Farmland.start()
 					end
 				end
 			end
+			eyeAt = cam.CFrame.Position
+			look = cam.CFrame.LookVector
 			drain(0)
 			-- The sails of the windmills that are drawn.
 			spin += dt

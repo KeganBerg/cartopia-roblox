@@ -30,6 +30,8 @@ local CELL = 200 -- the lookup grid
 local SLACK = 80 -- built within a prop's reach, cleared past reach + this
 local MOST = 420 -- built at once, nearest first
 local PER_TICK = 40 -- built per check (spreads the work over a few frames)
+local BUDGET = 0.003 -- seconds of a frame that may go on building; the rest waits for the next frame
+local LEAD = 1.5 -- seconds ahead, at the player's speed, that props count as near (built before you reach them)
 -- Phones and low graphics settings (client/Detail): fewer at once, and each kind only out to
 -- LOW_REACH (trees still read from down the street; hydrants and meters only up close).
 local MOST_LOW = 220
@@ -288,12 +290,15 @@ function CityProps.start()
 		local span = math.ceil((farthest + SLACK) / CELL)
 		local built: { Prop } = {}
 		local wait = 0
+		local last: Vector3? = nil
+		local lastAt = os.clock()
 		RunService.Heartbeat:Connect(function(dt)
 			wait -= dt
 			if wait > 0 then
 				return
 			end
 			wait = 0.35
+			local start = os.clock()
 			local low = Detail.low()
 			local most = if low then MOST_LOW else MOST
 			local function reachOf(q: Prop): number
@@ -309,11 +314,24 @@ function CityProps.start()
 			if not p then
 				return
 			end
+			-- Where the player will be LEAD seconds on at their speed: a prop counts as near as the
+			-- nearer of now and then, so the street ahead is dressed before it's reached.
+			local now = os.clock()
+			local vel = if last then (p - last) / math.max(now - lastAt, 1 / 60) else Vector3.zero
+			last, lastAt = p, now
+			vel = Vector3.new(vel.X, 0, vel.Z)
+			if vel.Magnitude > 400 then -- (a teleport, not driving)
+				vel = Vector3.zero
+			end
+			local ahead = p + vel * LEAD
+			local function near(at: Vector3): number
+				return math.min(Detail.distance(at, p), Detail.distance(at, ahead))
+			end
 			-- Clear what's been left behind (everything, once out of the city).
 			local inCity = Metro.inside(p.X, p.Z, farthest) or MetroEdge.near(p.X, p.Z, farthest) or Downtown.inside(Landscape, p.X, p.Z, farthest)
 			for i = #built, 1, -1 do
 				local b = built[i]
-				if not inCity or Detail.distance(b.at, p) > reachOf(b) + SLACK then
+				if not inCity or near(b.at) > reachOf(b) + SLACK then
 					if b.model then
 						FadeIn.out(b.model)
 						b.model = nil
@@ -331,7 +349,7 @@ function CityProps.start()
 				for iz = cz - span, cz + span do
 					for _, q in grid[key(ix, iz)] or {} do
 						if not q.model then
-							local d = Detail.distance(q.at, p)
+							local d = near(q.at)
 							if d < reachOf(q) then
 								table.insert(want, { prop = q, d = d })
 							end
@@ -342,8 +360,19 @@ function CityProps.start()
 			if #want == 0 then
 				return
 			end
+			-- Nearest first, and what the camera looks towards before what's behind it.
+			local look = if cam then cam.CFrame.LookVector else Vector3.zAxis
+			local function urgency(w: { prop: Prop, d: number }): number
+				local to = Vector3.new(w.prop.at.X - p.X, 0, w.prop.at.Z - p.Z)
+				local m = to.Magnitude
+				local facing = if m > 1 then (to.X * look.X + to.Z * look.Z) / m else 1
+				return w.d * (1.6 - 0.6 * facing)
+			end
+			for _, w in want do
+				(w :: any).u = urgency(w)
+			end
 			table.sort(want, function(a, b)
-				return a.d < b.d
+				return (a :: any).u < (b :: any).u
 			end)
 			local made = 0
 			local partsNow = 0
@@ -355,13 +384,18 @@ function CityProps.start()
 				if made >= PER_TICK then
 					break
 				end
+				if os.clock() - start > BUDGET then
+					-- (Out of this frame's share: the rest next frame, not in 0.35 s.)
+					wait = 0
+					break
+				end
 				-- Full (by count, or on a phone by parts): make room by dropping the furthest ones
 				-- built, if they're further than this.
 				local blocked = false
 				while #built >= most or partsNow >= partsMost do
 					local far, fi = -1, 0
 					for i, b in built do
-						local d = Detail.distance(b.at, p)
+						local d = near(b.at)
 						if d > far then
 							far, fi = d, i
 						end
