@@ -44,14 +44,18 @@ export type Store = {
 	UpdateAsync: (self: any, key: string, fn: (old: any) -> any) -> any,
 }
 
--- pay(userId, quest): gives the quest's reward, true if it went in (the town must be open).
-export type Pay = (userId: number, quest: any) -> boolean
+-- pay(userId, quest, bundleOnly): gives the quest's reward (its pay and its prize), true if it went
+-- in (the town must be open). bundleOnly: only its prize bundle (shared/SideQuests prize with an
+-- aura), for a player who finished the quest before the bundle was added.
+export type Pay = (userId: number, quest: any, bundleOnly: boolean?) -> boolean
 
 export type SideQuests = typeof(setmetatable(
 	{} :: {
 		store: Store?,
 		pay: Pay,
 		progress: { [number]: { [string]: number } },
+		-- The prize bundles paid ({ [quest id] = true }; saved as "b" beside "p").
+		bundles: { [number]: { [string]: boolean } },
 		loaded: { [number]: boolean },
 		busy: { [number]: boolean },
 	},
@@ -59,7 +63,7 @@ export type SideQuests = typeof(setmetatable(
 ))
 
 function SideQuests.new(store: Store?, pay: Pay): SideQuests
-	return setmetatable({ store = store, pay = pay, progress = {}, loaded = {}, busy = {} }, SideQuests)
+	return setmetatable({ store = store, pay = pay, progress = {}, bundles = {}, loaded = {}, busy = {} }, SideQuests)
 end
 
 local function keyOf(userId: number): string
@@ -78,8 +82,26 @@ local function clean(p: any): { [string]: number }
 	return out
 end
 
+local function cleanBundles(b: any): { [string]: boolean }
+	local out: { [string]: boolean } = {}
+	if type(b) == "table" then
+		for id, v in b do
+			if type(id) == "string" and Quests.byId[id] and v == true then
+				out[id] = true
+			end
+		end
+	end
+	return out
+end
+
+-- A quest with a prize bundle (an aura in its prize).
+function SideQuests.hasBundle(q: any): boolean
+	return q ~= nil and q.prize ~= nil and q.prize.aura ~= nil
+end
+
 function SideQuests.load(self: SideQuests, userId: number): { [string]: number }
 	local p = self.progress[userId] or {}
+	local b = self.bundles[userId] or {}
 	if self.store then
 		local ok, got = pcall(function()
 			return (self.store :: Store):GetAsync(keyOf(userId))
@@ -88,11 +110,15 @@ function SideQuests.load(self: SideQuests, userId: number): { [string]: number }
 			for id, s in clean(type(got) == "table" and got.p) do
 				p[id] = math.max(p[id] or 0, s)
 			end
+			for id in cleanBundles(type(got) == "table" and got.b) do
+				b[id] = true
+			end
 		else
 			warn("SideQuests: couldn't load", userId, got)
 		end
 	end
 	self.progress[userId] = p
+	self.bundles[userId] = b
 	self.loaded[userId] = true
 	return p
 end
@@ -108,7 +134,11 @@ function SideQuests.write(self: SideQuests, userId: number): boolean
 			for id, s in p do
 				merged[id] = math.max(merged[id] or 0, s)
 			end
-			return { p = merged }
+			local paid = cleanBundles(type(old) == "table" and old.b)
+			for id in self.bundles[userId] or {} do
+				paid[id] = true
+			end
+			return { p = merged, b = paid }
 		end)
 	end)
 	if not ok then
@@ -137,6 +167,12 @@ function SideQuests.touch(self: SideQuests, userId: number, x: number, z: number
 			local paid = self.pay(userId, q)
 			if paid then
 				p[c.id] = Quests.DONE
+				-- (Its prize bundle went in with the pay.)
+				if SideQuests.hasBundle(q) then
+					local b = self.bundles[userId] or {}
+					b[c.id] = true
+					self.bundles[userId] = b
+				end
 				self:write(userId)
 			end
 			self.busy[userId] = nil
@@ -182,8 +218,52 @@ function SideQuests.title(self: SideQuests, userId: number): string?
 	return got
 end
 
+-- Pays the prize bundles of secrets this player finished before the bundles were added (each once,
+-- saved before it's marked). Returns the quest ids paid now.
+function SideQuests.catchUp(self: SideQuests, userId: number): { string }
+	local p = self.progress[userId]
+	local b = self.bundles[userId]
+	local made = {}
+	if not p or not b or not self.loaded[userId] or self.busy[userId] then
+		return made
+	end
+	for _, q in Quests.LIST do
+		if not SideQuests.hasBundle(q) or b[q.id] or (p[q.id] or 0) < Quests.DONE then
+			continue
+		end
+		self.busy[userId] = true
+		local ok, paid = pcall(self.pay, userId, q, true)
+		if ok and paid then
+			b[q.id] = true
+			self:write(userId)
+			table.insert(made, q.id)
+		end
+		self.busy[userId] = nil
+		if not (ok and paid) then
+			break -- (their town or rolls aren't ready yet: next time)
+		end
+	end
+	return made
+end
+
+-- Whether a prize bundle is still owed to this player.
+function SideQuests.owed(self: SideQuests, userId: number): boolean
+	local p = self.progress[userId]
+	local b = self.bundles[userId]
+	if not p or not b then
+		return false
+	end
+	for _, q in Quests.LIST do
+		if SideQuests.hasBundle(q) and not b[q.id] and (p[q.id] or 0) >= Quests.DONE then
+			return true
+		end
+	end
+	return false
+end
+
 function SideQuests.leave(self: SideQuests, userId: number)
 	self.progress[userId] = nil
+	self.bundles[userId] = nil
 	self.loaded[userId] = nil
 	self.busy[userId] = nil
 end
@@ -289,6 +369,29 @@ function SideQuests.start(pay: Pay)
 		local waited = 0
 		while writing > 0 and waited < 25 do
 			waited += task.wait(0.2)
+		end
+	end)
+
+	-- Owed prize bundles (see catchUp): tried every 10 seconds until they go in, with the prize
+	-- card's note ("<n>|<quest id>|bundle|").
+	task.spawn(function()
+		while true do
+			task.wait(10)
+			for _, player in Players:GetPlayers() do
+				local id = player.UserId
+				if not self:owed(id) then
+					continue
+				end
+				task.spawn(function()
+					for _, qid in self:catchUp(id) do
+						if player.Parent then
+							notes += 1
+							player:SetAttribute("SideQuestNote", `{notes}|{qid}|bundle|`)
+							task.wait(1)
+						end
+					end
+				end)
+			end
 		end
 	end)
 
