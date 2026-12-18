@@ -3774,6 +3774,98 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return nil, "can't drive here"
 			end
 			return true, nil
+		elseif op == "friend" and type(arg) == "number" then
+			-- To a friend in this server (the world map's friend pings, client/Popups/Warp; Kegan,
+			-- 2026-12-18: "click friends on map and teleport to them"). Driving: in your own car
+			-- just behind theirs, on the road they came along. On foot: on foot beside them, facing
+			-- them. Never into a race, and never into a secret (the sewer, the catacombs, the ice
+			-- cave): those stay for each player to find.
+			local host = Players:GetPlayerByUserId(arg)
+			local character = player.Character
+			if not host or host == player or not slotOf(host) then
+				return nil, "friend gone"
+			end
+			if not slotOf(player) or not character then
+				return nil, "claim first"
+			end
+			if not areFriends(player, arg) then
+				return nil, "not friends"
+			end
+			local hostChar = host.Character
+			local hostRoot = hostChar and hostChar:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local hostHum = hostChar and hostChar:FindFirstChildOfClass("Humanoid")
+			if not (hostChar and hostRoot and hostHum) or hostHum.Health <= 0 then
+				return nil, "friend gone"
+			end
+			if GetIn.racing(player) then
+				return nil, "finish race"
+			end
+			if GetIn.racing(host) then
+				return nil, "friend racing"
+			end
+			local hp = hostRoot.Position
+			local Shared = ReplicatedStorage.Shared
+			for _, name in { "Sewer", "IceCave", "Catacombs" } do
+				local m = Shared:FindFirstChild(name)
+				local ok, inside = pcall(function()
+					return m ~= nil and (require(m) :: any).inside(hp.X, hp.Y, hp.Z) == true
+				end)
+				if ok and inside then
+					return nil, "friend secret"
+				end
+			end
+			local t = os.clock()
+			local last = player:GetAttribute("PlaceTravelAt") :: number?
+			if last and t - last < 3 then
+				return nil, "too soon"
+			end
+			player:SetAttribute("PlaceTravelAt", t)
+			local look = hostRoot.CFrame.LookVector * Vector3.new(1, 0, 1)
+			local dir = if look.Magnitude > 0.01 then look.Unit else Vector3.new(0, 0, -1)
+			local side = Vector3.new(-dir.Z, 0, dir.X)
+			if Drive.isDriving(host) then
+				-- Their car's length plus a gap behind, else a lane to either side of that.
+				local feet = hp.Y - (hostHum.HipHeight + hostRoot.Size.Y / 2)
+				local yaw = math.atan2(dir.X, dir.Z)
+				local pick: Vector3? = nil
+				for _, off in { -dir * 22, -dir * 22 + side * 10, -dir * 22 - side * 10, -dir * 36 } do
+					local spot = GetIn.clearSpot(CFrame.new(hp + off) * CFrame.Angles(0, yaw, 0), character, feet)
+					if spot then
+						pick = spot.Position
+						break
+					end
+				end
+				-- (Meridian City and the far land are built on each client: the server has no
+				-- ground there, so straight behind them, where they've just driven.)
+				local at = pick or Vector3.new(hp.X - dir.X * 22, feet, hp.Z - dir.Z * 22)
+				if not placeInCar(player, CFrame.lookAt(at, at + dir)) then
+					return nil, "try again"
+				end
+				return "car", nil
+			end
+			-- On foot: a step behind them, else to a side or in front, never through a wall.
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { character, hostChar }
+			params.RespectCanCollide = true
+			local stand = hp + Vector3.new(dir.X, 0, dir.Z) * 1.5
+			for _, off in { -dir * 4, side * 4, -side * 4, dir * 4 } do
+				local hit = workspace:Raycast(hp, off * 1.4, params)
+				if not hit then
+					stand = hp + off
+					break
+				end
+			end
+			pcall(function()
+				player:RequestStreamAroundAsync(stand, 10)
+			end)
+			if not player.Parent or player.Character ~= character then
+				return nil, "try again"
+			end
+			Drive.set(player, false)
+			setVisiting(player, nil)
+			character:PivotTo(CFrame.lookAt(stand + Vector3.new(0, 0.5, 0), Vector3.new(hp.X, stand.Y + 0.5, hp.Z)))
+			return "foot", nil
 		elseif op == "drive" then
 			if not views[player] then
 				return nil, "claim first"
