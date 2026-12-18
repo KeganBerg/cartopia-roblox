@@ -877,7 +877,7 @@ function Farmland.start()
 					local d = far(f.at)
 					place(f, d)
 					-- (Well away and nothing of it being built: its pieces go till they're needed.)
-					if f.make and f.pieces and f ~= busy and not queue[f] and not f.near and not f.fine and d > (if f.city then CITY_OUT_NEAR else OUT_NEAR) + KEEP_PIECES then
+					if f.make and f.pieces and f ~= busy and not queue[f] and not f.near and not f.fine and d > OUT_NEAR + KEEP_PIECES then
 						f.pieces = nil
 					end
 				end
