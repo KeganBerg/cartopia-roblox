@@ -125,6 +125,9 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 	local part: BasePart
 	if p.s == "Wedge" then
 		part = Instance.new("WedgePart")
+	elseif p.s == "Truss" then
+		-- A climbable truss (a ladder's: unseen, a real ladder drawn on it by other pieces).
+		part = Instance.new("TrussPart")
 	else
 		local q = Instance.new("Part")
 		if p.s == "Cylinder" then

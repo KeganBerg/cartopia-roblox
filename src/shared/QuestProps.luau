@@ -1367,6 +1367,88 @@ local function build(season: string?): { Group }
 		end
 	end
 
+	-- 14. Cat Up a Tree: at each tree, a bough out of its canopy with the cat on it (till rescued),
+	-- and the way up: a ladder (an unseen climbable truss with the ladder drawn over it), a stair of
+	-- crates, or a ladder with a firefighter footing it. The cats curl up in a basket by Captain
+	-- Reyes once they're down.
+	local function cat(P: { Piece }, u: number, y: number, v: number, turn: number, fur: string)
+		local o: { Piece } = {}
+		add(o, "CatBody", "Ball", 0, 0.55, -0.1, 0.8, 0.9, 1.2, fur, { s = "Egg", m = "Fabric" })
+		add(o, "CatHead", "Ball", 0, 1.25, 0.35, 0.7, 0.62, 0.62, fur, { s = "Egg", m = "Fabric" })
+		for _, e in { -1, 1 } do
+			add(o, "CatEar", "Wedge", e * 0.2, 1.62, 0.32, 0.18, 0.3, 0.22, fur, { m = "Fabric" })
+			add(o, "CatEye", "Ball", e * 0.14, 1.3, 0.64, 0.12, 0.14, 0.05, "#7cb342", { s = "Egg", lod = "fine" })
+			add(o, "CatPaw", "Ball", e * 0.18, 0.08, 0.4, 0.2, 0.16, 0.3, fur, { s = "Egg", m = "Fabric", lod = "fine" })
+		end
+		add(o, "CatNose", "Ball", 0, 1.18, 0.66, 0.08, 0.06, 0.04, "#f48fb1", { s = "Egg", lod = "fine" })
+		add(o, "CatTail", "Block", 0.35, 0.9, -0.75, 0.14, 0.14, 1.1, fur, { m = "Fabric", rx = -0.8, ry = 0.3 })
+		put(P, o, u, y, v, turn)
+	end
+	do
+		local q = byId.cats
+		local c = CityQuests.cats()
+		local FURS = { "#ff9800", "#424242", "#eeeeee" }
+		local BY = CityQuests.BOUGH_Y
+		local WOOD, WOOD_D = "#6d4c33", "#4e3b2a"
+		for k, t in c.trees do
+			local reach = t.out
+			local g = group(`catTree:{k}`, q.id, t.x, t.y, t.z, t.yaw, 0, DONE)
+			local P = g.pieces
+			-- The bough: a thick branch out from the trunk, a plank deck along it to stand on.
+			add(P, "Bough", "Cylinder", 0, BY - 0.5, reach / 2, reach + 2, 1.1, 1.1, WOOD_D, { m = "Wood", ry = HALF_PI, rz = HALF_PI + 0.08 })
+			add(P, "BoughDeck", "Block", 0, BY - 0.2, reach, 4, 0.4, 4.4, WOOD, { m = "WoodPlanks", solid = true })
+			add(P, "Twig", "Cylinder", 1.4, BY + 0.6, reach + 1.2, 2.2, 0.3, 0.3, WOOD_D, { m = "Wood", rz = 0.8 })
+			add(P, "Leaves", "Ball", 1.9, BY + 1.5, reach + 1.6, 1.8, 1.4, 1.8, if winter then "#dfe8ec" else "#4f7a3a", { s = "Egg", m = if winter then "Snow" else "Grass", lod = "fine" })
+			local edge = reach + 2.2
+			if t.how == "crates" then
+				-- Four stacks, 1 to 4 crates high, stepping up out to the bough's end.
+				for s_ = 1, 4 do
+					local cv = edge + 1.5 + (4 - s_) * 3
+					for h = 1, s_ do
+						local cy = (h - 0.5) * CityQuests.CRATE_H
+						add(P, "Crate", "Block", 0, cy, cv, 3, CityQuests.CRATE_H, 3, "#b08a5a", { m = "WoodPlanks", solid = true, ry = (h + s_) % 2 * 0.05 })
+						add(P, "CrateBand", "Block", 0, cy, cv, 3.06, 0.3, 3.06, "#8d6b44", { m = "Wood", lod = "fine" })
+					end
+				end
+			else
+				-- The ladder: its truss (whole studs, its foot on the ground), rails and rungs on it.
+				local lv = edge + 1
+				local H = CityQuests.LADDER_H
+				add(P, "LadderTruss", "Truss", 0, H / 2, lv, 2, H, 2, "#000000", { t = 1, solid = true })
+				for _, e in { -1, 1 } do
+					add(P, "LadderRail", "Block", e * 0.9, H / 2, lv + 0.95, 0.22, H, 0.3, "#c0c6ca", { m = "Metal" })
+				end
+				for r = 1, H - 1 do
+					add(P, "LadderRung", "Cylinder", 0, r, lv + 0.95, 1.8, 0.18, 0.18, "#9ea7ad", { m = "Metal", lod = if r % 2 == 0 then "near" else "fine" })
+				end
+				add(P, "LadderFoot", "Block", 0, 0.1, lv + 0.95, 2.2, 0.2, 0.6, "#212121", { m = "Rubber" })
+			end
+			table.insert(out, g)
+			-- The cat, on the bough till it's down.
+			local cg = group(`catUp:{k}`, q.id, t.x, t.y, t.z, t.yaw, 0, k)
+			cat(cg.pieces, -0.6, BY, reach + 0.4, math.pi + 0.5, FURS[k])
+			table.insert(out, cg)
+			if t.how == "crew" then
+				-- Firefighter Jo, footing the ladder, facing the tree.
+				local jx, jz = t.x + math.sin(t.yaw) * (edge + 3.6), t.z + math.cos(t.yaw) * (edge + 3.6)
+				local jo = group(`catCrew:{k}`, q.id, jx, t.y, jz, t.yaw + math.pi, 0, DONE)
+				jo.folk = SideQuests.LOOKS.firefighter
+				jo.name = "Firefighter Jo"
+				table.insert(out, jo)
+			end
+		end
+		-- The basket by Captain Reyes, a cat more in it for each one down.
+		local basket = at("catBasket", q.id, c.reyes, 0, DONE)
+		add(basket.pieces, "Basket", "Cylinder", 3.4, 0.55, 0.6, 1.1, 3.2, 3.2, "#c49a6c", { rz = HALF_PI, m = "Fabric" })
+		add(basket.pieces, "Blanket", "Cylinder", 3.4, 1.05, 0.6, 0.12, 2.8, 2.8, "#5c6bc0", { rz = HALF_PI, m = "Fabric" })
+		table.insert(out, basket)
+		for k = 1, 3 do
+			local home = at(`catHome:{k}`, q.id, c.reyes, k + 1, DONE)
+			cat(home.pieces, 3.4 + (k - 2) * 0.85, 0.95, 0.6 + (k % 2) * 0.4, k * 1.7, FURS[k])
+			table.insert(out, home)
+		end
+	end
+
 	-- 13. Mascot Mix-Up: the four parts of Comet's costume, each outside its shop till found.
 	do
 		local q = byId.mascot

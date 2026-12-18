@@ -11,7 +11,7 @@ local QuestProps = require("../src/shared/QuestProps")
 local Metro = require("../src/shared/Metro")
 local Harbour = require("../src/shared/Harbour")
 
-local CITY = { "fares", "dumplings", "crates", "biscuit", "busker", "paint", "mascot" }
+local CITY = { "fares", "dumplings", "crates", "biscuit", "busker", "paint", "mascot", "cats" }
 
 -- How far (u, v) in the city's frame is from the nearest street's middle line.
 local function fromStreet(u, v)
@@ -43,7 +43,7 @@ local function onQuay(u, v)
 end
 
 return function(test)
-	test("city quests: seven everyday quests in Meridian, givers on the sidewalk, at the usual pay", function()
+	test("city quests: eight everyday quests in Meridian, givers on the sidewalk, at the usual pay", function()
 		for _, id in CITY do
 			local q = Quests.byId[id]
 			assert(q and not q.secret and q.giver and q.giver.city, `{id} missing`)
@@ -52,7 +52,9 @@ return function(test)
 			for k, s in q.steps do
 				assert(Metro.inside(s.x, s.z), `{id} {k} outside Meridian`)
 				assert(not Metro.inArena(s.x, s.z, 20), `{id} {k} in the Raceway's arena`)
-				assert(s.band and s.band[1] < s.y and s.band[2] > s.y + 5, `{id} {k}: no band over the sewer`)
+				-- (A cat's bough: the band starts over it, so the cat's only reached from up there.)
+				local lo = if id == "cats" then s.y + 0.5 else s.y
+				assert(s.band and s.band[1] <= lo and s.band[2] > s.y + 5, `{id} {k}: no band over the sewer`)
 				assert(not string.find(s.text, "·"), `{id} {k}: a dot`)
 			end
 		end
@@ -162,11 +164,51 @@ return function(test)
 				-- (Not from the sewer under the street.)
 				go(s.x, s.z, Metro.Y - 30)
 				assert(sq.progress[1][id] == k, `{id} {k} reached from under the street`)
-				go(s.x, s.z, y)
+				-- (Not from the ground under a cat's bough either.)
+				local sy = if s.band[1] > y then s.band[1] + 1 else y
+				if sy ~= y then
+					go(s.x, s.z, y)
+					assert(sq.progress[1][id] == k, `{id} {k} reached from the ground`)
+				end
+				go(s.x, s.z, sy)
 				assert(sq.progress[1][id] == k + 1, `{id} {k} didn't move on`)
 			end
 			go(q.giver.x, q.giver.z, y)
 			assert(sq.progress[1][id] == Quests.DONE, `{id} not finished`)
+		end
+	end)
+	test("city quests: three cats up three park trees, each with a way up to its bough", function()
+		local c = CityQuests.cats()
+		local props = Metro.props()
+		assert(#c.trees == 3, "three trees")
+		local hows = {}
+		for k, t in c.trees do
+			hows[t.how] = true
+			local want = CityQuests.TREES[k]
+			local wx, wz = Metro.toWorld(want.u, want.v)
+			assert((t.x - wx) ^ 2 + (t.z - wz) ^ 2 < 8 ^ 2, `tree {k} not the park's tree there`)
+			assert(math.abs(t.y - Metro.Y) < 1.5, `tree {k} not on the ground`)
+			-- Nothing else where the bough, the ladder or the crates go (the tree's own trunk aside).
+			local sx, sz = math.sin(t.yaw), math.cos(t.yaw)
+			for r = t.out - 1, t.out + 13, 1 do
+				local x, z = t.x + sx * r, t.z + sz * r
+				for _, q in props do
+					if q.name ~= "car" and not (q.x == t.x and q.z == t.z) then
+						assert((q.x - x) ^ 2 + (q.z - z) ^ 2 > 2.2 ^ 2, `tree {k}: a {q.name} in the way {r} out`)
+					end
+				end
+			end
+			-- Out of reach from the ground (a jump is 6.4 studs at most), the band only up there.
+			assert(t.bough.y - t.y >= 9, `tree {k}: bough within a jump`)
+		end
+		assert(hows.ladder and hows.crates and hows.crew, "a ladder, crates and a crew")
+		-- The ladder reaches over the bough; the crates step up no more than a crate at a time.
+		assert(CityQuests.LADDER_H % 2 == 0 and CityQuests.LADDER_H > CityQuests.BOUGH_Y, "ladder")
+		assert(CityQuests.CRATE_H * 4 == CityQuests.BOUGH_Y and CityQuests.CRATE_H < 3, "crates")
+		for _, q in props do
+			if q.name ~= "car" then
+				assert((q.x - c.reyes.x) ^ 2 + (q.z - c.reyes.z) ^ 2 > 2.6 ^ 2, `Reyes stands in a {q.name}`)
+			end
 		end
 	end)
 end

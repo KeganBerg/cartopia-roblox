@@ -26,7 +26,7 @@ return function(test)
 			local most = if q.id == "sewer" then 7 elseif q.id == "cove" then 5 elseif q.id == "circle" then 10 elseif q.id == "cityKey" then 11 elseif q.id == "lantern" then 9 elseif q.id == "rooftop" or q.id == "skyclimb" then 40 elseif q.id == "skyframe" then 7 elseif q.id == "icecave" then 6 elseif q.id == "fares" then 5 elseif q.id == "crates" then 10 else 4
 			assert(#q.steps >= 1 and #q.steps <= most, `{q.id}: {#q.steps} steps`)
 		end
-		assert(side == 13 and secret == 14, `{side} side, {secret} secret`)
+		assert(side == 14 and secret == 14, `{side} side, {secret} secret`)
 	end)
 
 	test("side quests: every spot is past the mountains, inside the world, not in a building", function()
