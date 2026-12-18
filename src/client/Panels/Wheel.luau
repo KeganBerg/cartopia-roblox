@@ -388,7 +388,8 @@ function Wheel.open(ctx: any): Instance
 	-- The room's even ambient light is all its lighting: it shows on the first frame. (Lamps are
 	-- voxel light with Lighting.Technology ShadowMap and took a second or two to build up after
 	-- the camera jumped here, so the room opened dark and then brightened; see WheelShop.)
-	local fog = { color = WheelShop.BG, near = 130, far = 300, room = { ambient = Color3.fromHex("#a4a2c0") } }
+	-- (It belongs to the panel: it can't outlive the shop, DayNight.Fog.)
+	local fog = { color = WheelShop.BG, near = 130, far = 300, room = { ambient = Color3.fromHex("#a4a2c0") }, owner = overlay }
 	DayNight.setRaceFog(fog)
 
 	-- ── The top bar: title, wallet, close ───────────────────────────────────────────────────────
