@@ -81,6 +81,8 @@ require(script.TownSquare).start()
 require(script.GetIn).start()
 require(script.StuntPark).start()
 require(script.DriftFx).start()
+-- Other players' cars: wheels roll and steer, drifts leave smoke and skid marks.
+require(script.OtherCars).start()
 -- The hub's top-car stages: best car in the game and in this server (client/HubShow).
 require(script.HubShow).start()
 -- Motor Row's walk-in shops by the hub: desk prompts, show cars, the wash's brushes (client/MotorRow).

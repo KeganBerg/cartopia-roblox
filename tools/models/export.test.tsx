@@ -1089,7 +1089,16 @@ it('exports every building and car', async () => {
       const a = await render(<CarModel body={c.body as never} model={id} color="#ff00ff" stripe={c.stripe} />)
       const b = await render(<CarModel body={c.body as never} model={id} color="#00ff00" stripe={c.stripe} />)
       const paint = a.flatMap((p, i) => (b[i] && b[i].look.c !== p.look.c ? [i] : []))
-      models.push({ id, kind: 'car', pieces: await render(<CarModel body={c.body as never} model={id} color={c.paint} stripe={c.stripe} />), paint })
+      const pieces = await render(<CarModel body={c.body as never} model={id} color={c.paint} stripe={c.stripe} />)
+      models.push({ id, kind: 'car', pieces, paint })
+      // Its wheels (tyre and rim, each piece centred on its hub), so they roll in the city's
+      // traffic (shared/Models/Wheels): CarModel stands them at ±len * 0.33, wid / 2 - 0.02 out.
+      const sh = (c as { shape?: { len: number; wid: number; wheel: number } }).shape
+      if (sh) {
+        const hz = sh.len * 0.33, hx = sh.wid / 2 - 0.02
+        const list = pieces.flatMap((p, i) => (Math.abs(p.m[13] - sh.wheel) < 1e-3 && Math.abs(Math.abs(p.m[14]) - hz) < 1e-3 && Math.abs(Math.abs(p.m[12]) - hx) < 0.2 ? [i] : []))
+        if (list.length >= 4) wheelsOf[id] = list
+      }
     }
   }
   // The everyday motorbikes without their riders (tools/servicecars/apply.mjs's RIDERLESS): the
@@ -1155,6 +1164,12 @@ it('exports every building and car', async () => {
         wheelsOf[c.id] = a.flatMap((p, i) => (hubs.some((h) => Math.abs(p.m[13] - h[1]) < 1e-3 && Math.abs(p.m[14] - h[2]) < 1e-3 && Math.abs(p.m[12] - h[0]) < 0.2) ? [i] : []))
       }
     }
+  }
+  // The city's riderless motorbikes are drawn piece for piece as their own bike, so their wheels
+  // are the same pieces (they roll in the traffic too).
+  for (const m of models) {
+    const base = m.id.startsWith('bike:') ? wheelsOf[m.id.slice(5)] : undefined
+    if (base) wheelsOf[m.id] = base
   }
   // Hats (CarHat.tsx), each standing on its own origin, once in every colour it comes in (named as
   // CarHat caches them: "hat:<id>|<colours>"). The shapes are the same in each colour, so only the

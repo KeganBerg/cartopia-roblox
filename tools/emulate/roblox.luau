@@ -60,9 +60,10 @@ for _, pair in { { "ClickDetector", "MouseClick" }, { "GuiButton", "Activated" }
 	end)
 end
 
--- No other players here.
+-- No other players here, unless a harness puts some in Emu.players.
+Emu.players = {}
 pcall(roblox.implementMethod, "Players", "GetPlayers", function()
-	return {}
+	return table.clone(Emu.players)
 end)
 
 -- The emulator stands in for a desktop with a mouse (TouchEnabled and MouseEnabled are set on

@@ -172,7 +172,8 @@ function CarDetail.wheels(d: Detail, pivot: CFrame, dt: number)
 		d.wheels = nil
 	end
 	if d.wheels == nil then
-		local id = d.model:GetAttribute("Model")
+		-- (What it's built as: a city motorbike is its bike drawn without the rider, "bike:<id>".)
+		local id = d.model:GetAttribute("Build") or d.model:GetAttribute("Model")
 		-- Rigged from the car's layout as first seen, wheels straight.
 		local k = d.model:GetScale() / d.restScale
 		d.wheels = (type(id) == "string" and Wheels.rig(d.model, id, pivot, d.parts, function(i: number): CFrame
