@@ -8,7 +8,7 @@ local Landscape = require("../src/shared/Landscape")
 local Downtown = require("../src/shared/Downtown")
 
 return function(test)
-	test("side quests: nine with givers, fourteen secret (four the Catacombs' levels, the Rooftop Run, the Sky Climb, the Skyframe, Hollow Pines Funland and Shipwreck Cove), each with a title or prize", function()
+	test("side quests: thirteen with givers, fourteen secret (four the Catacombs' levels, the Rooftop Run, the Sky Climb, the Skyframe, Hollow Pines Funland and Shipwreck Cove), each with a title or prize", function()
 		local side, secret, ids = 0, 0, {}
 		for _, q in Quests.LIST do
 			assert(not ids[q.id], `two quests called {q.id}`)
@@ -26,7 +26,7 @@ return function(test)
 			local most = if q.id == "sewer" then 7 elseif q.id == "cove" then 5 elseif q.id == "circle" then 10 elseif q.id == "cityKey" then 11 elseif q.id == "lantern" then 9 elseif q.id == "rooftop" or q.id == "skyclimb" then 40 elseif q.id == "skyframe" then 7 elseif q.id == "icecave" then 6 elseif q.id == "fares" then 5 elseif q.id == "crates" then 10 else 4
 			assert(#q.steps >= 1 and #q.steps <= most, `{q.id}: {#q.steps} steps`)
 		end
-		assert(side == 9 and secret == 14, `{side} side, {secret} secret`)
+		assert(side == 13 and secret == 14, `{side} side, {secret} secret`)
 	end)
 
 	test("side quests: every spot is past the mountains, inside the world, not in a building", function()

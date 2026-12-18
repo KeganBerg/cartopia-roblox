@@ -11,6 +11,13 @@
 --                           dumplings to, each before they go cold
 --   CityQuests.crates()     Foreman Hank in the Seaport's container yard, and five crates, each to
 --                           carry to its boat before the horn
+--   CityQuests.biscuit()    Tess by the city's square, and the trail her lost dog left round the
+--                           blocks behind it
+--   CityQuests.busker()     Leroy at Meridian Square's subway steps, and where his guitar, its case
+--                           and his strings ended up
+--   CityQuests.paint()      Zia's blank wall on a park's edge, and four shops with her paint colours
+--   CityQuests.mascot()     Comet, the Meteors' mascot, on the arena's plaza, and the four parts of
+--                           his costume left round downtown
 --
 -- A stand: { x, y, z (the sidewalk's top), yaw (the way a person standing there faces: +v of a
 -- QuestProps group, out of the shop toward the street), u, v (the city's frame), name?, kind?,
@@ -249,6 +256,128 @@ function CityQuests.crates(): { yard: Stand, hank: Stand, pallet: Stand, boats: 
 	end
 	cratesCache = { yard = yard, hank = hank, pallet = pallet, boats = out }
 	return cratesCache
+end
+
+-- A chain of shops: each the kind asked for (district too, if given) about `want` along the streets
+-- from the last; { stop (on the sidewalk), thing (where a thing lies by its door), name, kind } each.
+local function chain(from: Stand, list: { { [string]: any } }, used: { [string]: boolean }): { { [string]: any } }
+	local out = {}
+	for _, e in list do
+		local b = pick(from, e.kind, e.district, e.want, used)
+		local stop = atShop(b, CityQuests.STOP, 0)
+		table.insert(out, { stop = stop, thing = atShop(b, CityQuests.OUT, e.side or 5), name = b.name, kind = b.kind })
+		from = stop
+	end
+	return out
+end
+
+-- A stand on a park block's edge (i, j: shared/Metro's block), `side` (+1 or -1) along u ("u") or
+-- v ("v") from its middle, `along` studs along that edge, facing out to the street.
+local function parkStand(i: number, j: number, axis: string, side: number, along: number, inset: number?): Stand
+	local U, V = Metro.U_LINES, Metro.V_LINES
+	local bu, bv = (U[i] + U[i + 1]) / 2, (V[j] + V[j + 1]) / 2
+	local d = Metro.STEP / 2 - (inset or 22)
+	local u = if axis == "u" then bu + side * d else bu + along
+	local v = if axis == "v" then bv + side * d else bv + along
+	local x, z = Metro.toWorld(u, v)
+	-- (Facing out: +u is a quarter turn from +v in the city's frame.)
+	local face = if axis == "v" then (if side > 0 then 0 else math.pi) else (if side > 0 then math.pi / 2 else -math.pi / 2)
+	return { x = x, y = Metro.Y + 0.4, z = z, yaw = Metro.YAW + face, u = u, v = v }
+end
+CityQuests.parkStand = parkStand
+
+-- ---- Where's Biscuit? ---------------------------------------------------------------------------
+-- Tess on the city's square's edge: her dog Biscuit slipped his lead. His trail runs past four
+-- shops round the blocks behind it (paw prints, a tipped bin, a dug-up planter), and he's begging
+-- at the burger bar at the end of it.
+CityQuests.TRAIL = {
+	{ kind = "bagels", want = 360 },
+	{ kind = "deli", want = 380 },
+	{ kind = "florist", want = 360 },
+	{ kind = "burgers", want = 400 },
+}
+local biscuitCache: any = nil
+function CityQuests.biscuit(): { tess: Stand, trail: { any } }
+	if biscuitCache then
+		return biscuitCache
+	end
+	-- (The square: the first block right of the highway's end; its side on the next street up.)
+	local tess = parkStand(10, 1, "v", 1, -60)
+	biscuitCache = { tess = tess, trail = chain(tess, CityQuests.TRAIL, {}) }
+	return biscuitCache
+end
+
+-- ---- Busker's Blues -----------------------------------------------------------------------------
+-- Leroy plays by Meridian Square's subway steps. Someone ran off with his guitar; it, its case and
+-- his strings turned up at three shops round about.
+CityQuests.LOST = {
+	{ kind = "vinyl", want = 320 },
+	{ kind = "bistro", want = 360 },
+	{ kind = "gallery", want = 380 },
+}
+local buskerCache: any = nil
+function CityQuests.busker(): { leroy: Stand, lost: { any } }
+	if buskerCache then
+		return buskerCache
+	end
+	local st: any = nil
+	for _, s in Metro.stations() do
+		if s.name == "Meridian Square" then
+			st = s
+		end
+	end
+	-- (Beside the steps' way in, on the path, facing the street the way you come up: exitYaw.)
+	local yaw = st.exitYaw + math.pi
+	local fx, fz = math.sin(yaw), math.cos(yaw)
+	-- (Off to the side of the path: a quarter turn from facing.)
+	local x, z = st.exitX + fz * 7 + fx * 2, st.exitZ - fx * 7 + fz * 2
+	local u, v = Metro.toCity(x, z)
+	local leroy: Stand = { x = x, y = Metro.Y + 0.4, z = z, yaw = yaw, u = u, v = v, name = st.name }
+	buskerCache = { leroy = leroy, lost = chain(leroy, CityQuests.LOST, {}) }
+	return buskerCache
+end
+
+-- ---- Paint the Town -----------------------------------------------------------------------------
+-- Zia, a street artist, by a big blank wall on the edge of the park at Market's corner (block i 7,
+-- j 2): four colours to fetch from the shops that have them, then her mural goes up.
+CityQuests.COLOURS = {
+	{ kind = "florist", want = 380, colour = "#e53935", name = "Rose Red" },
+	{ kind = "juice", want = 360, colour = "#fdd835", name = "Lemon Yellow" },
+	{ kind = "tea", want = 400, colour = "#43a047", name = "Matcha Green" },
+	{ kind = "vinyl", want = 380, colour = "#1e88e5", name = "Record Blue" },
+}
+local paintCache: any = nil
+function CityQuests.paint(): { zia: Stand, wall: Stand, shops: { any } }
+	if paintCache then
+		return paintCache
+	end
+	local wall = parkStand(7, 2, "v", -1, 30, 34)
+	local zia = parkStand(7, 2, "v", -1, 4, 24)
+	paintCache = { zia = zia, wall = wall, shops = chain(zia, CityQuests.COLOURS, {}) }
+	return paintCache
+end
+
+-- ---- Mascot Mix-Up ------------------------------------------------------------------------------
+-- Comet, the Meridian Meteors' mascot, on the arena's plaza by its doors (shared/Arena: the front
+-- faces Meridian Ave, u 0), out of his costume: its head, gloves, tail and shoes went missing
+-- round downtown.
+CityQuests.COSTUME = {
+	{ kind = "boutique", want = 380, part = "head" },
+	{ kind = "gym", want = 400, part = "gloves" },
+	{ kind = "juice", want = 360, part = "tail" },
+	{ kind = "shoes", want = 380, part = "shoes" },
+}
+local mascotCache: any = nil
+function CityQuests.mascot(): { comet: Stand, parts: { any } }
+	if mascotCache then
+		return mascotCache
+	end
+	-- (On the plaza, inside the block's lots, beside the doors: the arena's middle is v 11130.)
+	local u, v = -34, 11130 + 26
+	local x, z = Metro.toWorld(u, v)
+	local comet: Stand = { x = x, y = Metro.Y + 0.4, z = z, yaw = Metro.YAW + math.pi / 2, u = u, v = v }
+	mascotCache = { comet = comet, parts = chain(comet, CityQuests.COSTUME, {}) }
+	return mascotCache
 end
 
 return CityQuests
