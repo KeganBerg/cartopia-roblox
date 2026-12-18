@@ -2079,35 +2079,99 @@ local function stargazer(out: { Piece }, seed: number, winter: boolean)
 	stores(out, -12, cv + 2, seed)
 end
 
--- The old quarry: a mine's mouth in the cliff (a timber frame, boarded up), rails out of it with
--- a tipped ore cart, a tool shed, piles of cut stone, a crane's mast and boom.
+-- The old quarry: a big terraced cut of pale granite in the cliff's foot (benches stepping up and
+-- back, the way a real quarry is worked), so it shows from the Farm Loop; a mine's mouth (a timber
+-- frame, boarded up) in its bottom face, rails out of it with a tipped ore cart, a tool shed, piles
+-- of cut stone, a crane's mast and boom, a ladder up to the first ledge.
+-- (Kegan, 2026-12-18: "I don't see a quarry in the game": the mine alone was a speck under the
+-- cliff, so the cut makes it a landmark.)
+-- The benches: { bottom, top, front v, half width, back v }. Fronts sit a few studs in front of the
+-- cliff's face at their bottom (the face rises about 7 for each stud back: v 64 at y 14, 70 at 56,
+-- 76 at 98, 82 at 139 under the camp's middle), backs well into it; they narrow as they climb, so
+-- their ends run into the rock where the cliff comes forward either side.
+FarmProps.QUARRY_BENCHES = {
+	{ 0, 26, 54, 48, 72 },
+	{ 26, 58, 62, 40, 80 },
+	{ 58, 92, 67, 32, 86 },
+	{ 92, 128, 72, 25, 92 },
+	{ 128, 166, 77, 18, 98 },
+}
+FarmProps.QUARRY_MOUTH = 6.4 -- the mine's half width in the bottom bench's face (its posts' outer edge)
+local GRANITE = { "#c4bbb0", "#b7ada1" }
 local function quarry(out: { Piece }, seed: number, winter: boolean)
 	local back = 60 -- Landscape.CAMP_BACK: the cliff's foot
-	local mv = back - 2
+	local mv = back - 2 -- where the rails, fire and stores are laid out from
+	local B = FarmProps.QUARRY_BENCHES
+	local mf = B[1][3] -- the mine's frame: flush with the bottom bench's face
+	local gap = FarmProps.QUARRY_MOUTH
+	-- The benches: a block each (seen from far: "both"), the bottom one parted round the mouth and
+	-- closed over it above the lintel; a darker lip along each ledge's edge, snow on it in winter,
+	-- and the drill marks down each face (near only).
+	for k, b in B do
+		local y0, y1, fv, hw, bv = b[1], b[2], b[3], b[4], b[5]
+		local h, d = y1 - y0, bv - fv
+		local col = GRANITE[(k - 1) % 2 + 1]
+		if k == 1 then
+			for _, side in { -1, 1 } do
+				local w = hw - gap
+				table.insert(out, { n = "QuarryFace", s = "Block", u = side * (gap + w / 2), y = y0 + h / 2 - 1, v = fv + d / 2, w = w, h = h + 2, d = d, c = col, m = "Slate", lod = "both", solid = true })
+			end
+			table.insert(out, { n = "QuarryFace", s = "Block", u = 0, y = (14.5 + y1) / 2, v = fv + d / 2, w = gap * 2, h = y1 - 14.5, d = d, c = col, m = "Slate", lod = "both", solid = true })
+		else
+			table.insert(out, { n = "QuarryFace", s = "Block", u = 0, y = y0 + h / 2 - 1, v = fv + d / 2, w = hw * 2, h = h + 2, d = d, c = col, m = "Slate", lod = "both", solid = true })
+		end
+		add(out, "QuarryLip", "Block", 0, y1 + 0.3, fv + 1.2, hw * 2 - 1, 0.6, 2.4, if winter then SNOW else "#9a9187", { m = if winter then "Snow" else "Slate" })
+		-- Its ends: scree slopes of broken stone down from the bench's top out to the cliff, so
+		-- the cut runs off into the rock rather than ending in a sheer box side. (A wedge's slope
+		-- faces its -v; turned a quarter round, it falls away outward along u.)
+		local run = h * 0.9
+		for _, side in { -1, 1 } do
+			table.insert(out, { n = "QuarryScree", s = "Wedge", u = side * (hw + run / 2 - 0.5), y = y0 + h / 2 - 1, v = fv + d / 2, w = d, h = h + 2, d = run, ry = -side * math.pi / 2, c = "#8f877d", m = "Slate", lod = "both", solid = true })
+		end
+		-- Drill marks: thin darker grooves down the face, every 5 studs (not across the mouth).
+		for u = -hw + 4, hw - 4, 5 do
+			if k == 1 and math.abs(u) < gap + 1.5 then
+				continue
+			end
+			local hh = h * (0.55 + 0.35 * hash(seed, 1200 + k * 40 + math.floor(u)))
+			add(out, "Groove", "Block", u, y1 - hh / 2 - 0.4, fv - 0.05, 0.35, hh, 0.2, "#968d83", { m = "Slate" })
+		end
+		-- Blocks left lying on the ledge above this bench (the next one's foot).
+		local nb = B[k + 1]
+		if nb then
+			for j = 0, 2 do
+				local lu = (hash(seed, 1300 + k * 7 + j) - 0.5) * nb[4]
+				local size = 2.2 + hash(seed, 1320 + k * 7 + j) * 1.6
+				add(out, "LedgeStone", "Block", lu, y1 + size * 0.4, (fv + nb[3]) / 2 + 0.6, size * 1.3, size * 0.8, size, GRANITE[j % 2 + 1], { m = "Slate", ry = hash(seed, 1340 + k * 7 + j) * 0.6 })
+			end
+		end
+	end
+	-- A ladder up the bottom face to the first ledge, left of the mouth.
+	local lu = -20
+	for _, side in { -1, 1 } do
+		add(out, "LadderRail", "Block", lu + side * 1.1, B[1][2] / 2 + 1, mf - 0.9, 0.3, B[1][2] + 2, 0.3, "#6d4c41", { m = "Wood" })
+	end
+	for y = 1, B[1][2], 1.6 do
+		add(out, "Rung", "Block", lu, y, mf - 0.9, 2.2, 0.2, 0.2, "#6d4c41", { m = "Wood" })
+	end
 	-- The mouth: dark inside, timber posts and lintel, boards nailed across.
-	add(out, "MineDark", "Block", 0, 6, mv + 4, 9.6, 12, 8, "#0b0b0b")
-	table.insert(out, { n = "MineDark", s = "Block", u = 0, y = 6, v = mv + 4, w = 9.6, h = 12, d = 8, c = "#111111", lod = "mid" })
+	add(out, "MineDark", "Block", 0, 6, mf + 4, 9.6, 12, 8, "#0b0b0b")
+	table.insert(out, { n = "MineDark", s = "Block", u = 0, y = 6, v = mf + 4, w = 9.6, h = 12, d = 8, c = "#111111", lod = "mid" })
 	for _, side in { -1, 1 } do
-		add(out, "MinePost", "Block", side * 5.6, 6.5, mv, 1.6, 13, 1.6, LOG, { m = "Wood", solid = true })
+		add(out, "MinePost", "Block", side * 5.6, 6.5, mf, 1.6, 13, 1.6, LOG, { m = "Wood", solid = true })
 	end
-	add(out, "Lintel", "Block", 0, 13.6, mv, 14, 1.8, 1.8, LOG, { m = "Wood", solid = true })
-	-- Rock round the mouth, where it was cut out of the cliff's foot (hides the dark's sides).
-	for _, side in { -1, 1 } do
-		add(out, "MineRock", "Block", side * 9.6, 7.5, mv + 4, 6.4, 15, 9, "#7a7672", { m = "Slate", solid = true, ry = side * 0.08 })
-		add(out, "MineRock", "Block", side * 11.5, 3.5, mv + 1.5, 5, 7, 5, "#8a8580", { m = "Slate", solid = true, ry = side * 0.3, rz = side * 0.1 })
-	end
-	add(out, "MineRock", "Block", 0, 17.5, mv + 4, 18, 6, 9, "#7a7672", { m = "Slate", rx = -0.05 })
+	add(out, "Lintel", "Block", 0, 13.6, mf, 14, 1.8, 1.8, LOG, { m = "Wood", solid = true })
 	for k, y in { 3, 6.5, 10 } do
-		add(out, "Board", "Block", 0, y, mv - 1.1, 11, 1, 0.3, if k % 2 == 0 then "#a1764a" else "#8d6748", { m = "WoodPlanks", rz = (hash(seed, 970 + k) - 0.5) * 0.3, solid = true })
+		add(out, "Board", "Block", 0, y, mf - 1.1, 11, 1, 0.3, if k % 2 == 0 then "#a1764a" else "#8d6748", { m = "WoodPlanks", rz = (hash(seed, 970 + k) - 0.5) * 0.3, solid = true })
 	end
-	table.insert(out, { n = "MineSign", s = "Block", u = 0, y = 15.6, v = mv - 0.4, w = 9, h = 2, d = 0.4, c = "#6d4c41", m = "WoodPlanks", lod = "near", text = "KEEP OUT" })
-	-- Rails out of the mouth, curving off to the stone piles.
-	for k = 0, 9 do
+	table.insert(out, { n = "MineSign", s = "Block", u = 0, y = 17, v = mf - 0.4, w = 9, h = 2, d = 0.4, c = "#6d4c41", m = "WoodPlanks", lod = "near", text = "KEEP OUT" })
+	-- Rails out of the mouth (stopping short of the fire's log seats), the cart tipped off their end.
+	for k = 0, 7 do
 		local rv = mv - 3 - k * 4
 		add(out, "Sleeper", "Block", 0, 0.2, rv, 5, 0.4, 1, "#5d4037", { m = "Wood" })
 	end
 	for _, side in { -1, 1 } do
-		add(out, "Rail", "Block", side * 1.6, 0.55, mv - 21, 0.3, 0.35, 40, "#78909c", { m = "Metal" })
+		add(out, "Rail", "Block", side * 1.6, 0.55, mv - 16, 0.3, 0.35, 30, "#78909c", { m = "Metal" })
 	end
 	-- The ore cart, tipped off the end of the rails.
 	local cart: { Piece } = {}
@@ -2119,7 +2183,7 @@ local function quarry(out: { Piece }, seed: number, winter: boolean)
 			add(cart, "Wheel", "Cylinder", side * 2.1, 0.8, wv, 0.4, 1.6, 1.6, "#37474f", { m = "Metal" })
 		end
 	end
-	put(out, cart, 2.5, FarmProps.SINK, mv - 44, 0.4)
+	put(out, cart, 2.5, FarmProps.SINK, mv - 36, 0.4)
 	-- Cut stone: stacks of blocks, a heap of rubble.
 	for k = 0, 5 do
 		local su = -18 + (k % 3) * 3.2
