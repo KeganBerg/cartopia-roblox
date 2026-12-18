@@ -167,7 +167,8 @@ local SX, SZ = Landscape.CLEARINGS[1].x, Landscape.CLEARINGS[1].z
 Catacombs.SHACK = { x = SX, y = Landscape.sample(SX, SZ).h, z = SZ, yaw = 0.35 }
 Catacombs.SHACK_CLEAR = Landscape.CLEARINGS[1].r -- studs round the shack kept free of trees and rocks
 -- How to find it from the nearest farm, in words (Old Silas's hint and the Rusty Key's card):
--- "about 900 studs north of Quill Field Dairy" (rounded to 100; north = -z).
+-- "about 900 studs north of Quill Field Dairy (green barn, giant sheep at the gate)" (rounded to
+-- 100; north = -z).
 do
 	local best, bestD = nil, math.huge
 	for _, f in Landscape.FARMS do
@@ -180,10 +181,8 @@ do
 	if best then
 		local a = math.deg(math.atan2(SX - best.x, -(SZ - best.z))) % 360
 		local DIRS = { "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west" }
-		local name = string.gsub(string.lower(FarmProps.name(best.kind, best.seed)), "(%a)(%w*)", function(f: string, r: string)
-			return string.upper(f) .. r
-		end)
-		words = `about {math.floor(bestD / 100 + 0.5) * 100} studs {DIRS[math.floor((a + 22.5) / 45) % 8 + 1]} of {name}`
+		-- (The farm by its name and how to know it: shared/FarmProps.words.)
+		words = `about {math.floor(bestD / 100 + 0.5) * 100} studs {DIRS[math.floor((a + 22.5) / 45) % 8 + 1]} of {FarmProps.words(best.kind, best.seed)}`
 	end
 	Catacombs.SHACK_WAY = words
 end
@@ -1258,9 +1257,10 @@ local function hopPieces(out: { Piece }, list: { Hop }, look: string)
 				put(out, f, "HotCrack", "Block", 0.6, 0.01, 0.4, 0.14, 0.02, h.d * 0.5, "#ff5a1a", "Neon", { ry = -0.9, tag = tag, fine = true })
 			elseif h.kind == "check" or h.kind == "start" or h.kind == "finish" then
 				put(out, f, "Island", "Block", 0, -10, 0, h.w, 20, h.d, "#2a201d", "Basalt", { solid = true })
-				put(out, f, "IslandTop", "Block", 0, -0.15, 0, h.w + 0.6, 0.3, h.d + 0.6, "#3a2c27", "Basalt", { solid = true })
+				-- (Its top a little over the island's and the floors' round it: level, they flickered.)
+				put(out, f, "IslandTop", "Block", 0, -0.05, 0, h.w + 0.6, 0.3, h.d + 0.6, "#3a2c27", "Basalt", { solid = true })
 				if h.kind == "check" then
-					put(out, f, "CheckRing", "Cylinder", 0, 0.08, 0, 0.06, math.min(h.w, h.d) - 1.4, math.min(h.w, h.d) - 1.4, "#ffd27a", "Neon", { rz = HALF_PI, t = 0.5, tag = `check:{h.level}:{h.id}` })
+					put(out, f, "CheckRing", "Cylinder", 0, 0.18, 0, 0.06, math.min(h.w, h.d) - 1.4, math.min(h.w, h.d) - 1.4, "#ffd27a", "Neon", { rz = HALF_PI, t = 0.5, tag = `check:{h.level}:{h.id}` })
 					skull(out, f, h.w / 2 - 1.5, 0.5, h.d / 2 - 1.5, 1, "#d6c7a2", 0.5, false)
 					put(out, f, "Brazier", "Cylinder", -h.w / 2 + 1.6, 1, -h.d / 2 + 1.6, 2, 1.6, 1.6, IRON, "Metal", { rz = HALF_PI })
 					put(out, f, "BrazierFire", "Egg", -h.w / 2 + 1.6, 2.6, -h.d / 2 + 1.6, 1.2, 1.8, 1.2, "#ff8a2a", "Neon", { fx = "flame", light = { colour = "#ff7a2a", range = 22, brightness = 1.4, flicker = true } })
@@ -1898,7 +1898,8 @@ local function level4(): { Piece }
 			for _, e in { -1, 1 } do
 				put(out, f, "CaveWall", "Block", cx, 25, cz + e * 34.5, 30, 90, 51, ROCK, "Basalt", { solid = true })
 			end
-			put(out, f, "CaveWall", "Block", cx, 42, cz, 30, 56, 18, ROCK, "Basalt", { solid = true })
+			-- (Topped inside the cave's roof, not poking up through the floors over it.)
+			put(out, f, "CaveWall", "Block", cx, 39.45, cz, 30, 50.9, 18, ROCK, "Basalt", { solid = true })
 			continue
 		end
 		put(out, f, "CaveWall", "Block", cx, 25, cz, 120, 90, 30, if k % 2 == 0 then ROCK else ROCK2, "Basalt", { ry = -a + HALF_PI, solid = true })
@@ -2057,7 +2058,7 @@ local function level4(): { Piece }
 		put(out, gf, "MouthLining", "Block", e * 4.9, 6, -2, 0.2, 12, 6, "#0c0807", "Basalt", { fine = true })
 	end
 	put(out, gf, "MouthLining", "Block", 0, 11.9, -2, 9.6, 0.2, 6, "#0c0807", "Basalt", { fine = true })
-	put(out, gf, "MouthFloor", "Block", 0, -0.1, -2, 10, 0.2, 6, "#2a1d1b", "Basalt", { solid = true })
+	put(out, gf, "MouthFloor", "Block", 0, 0.05, -2, 10, 0.2, 6, "#2a1d1b", "Basalt", { solid = true })
 	-- The mouth is the doorway: jaws either side, teeth over it.
 	for _, e in { -1, 1 } do
 		put(out, gf, "Jaw", "Block", e * 10.5, 6, 0.8, 11, 12, 4, "#221817", "Basalt", { solid = true })
