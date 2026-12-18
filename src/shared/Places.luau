@@ -28,6 +28,7 @@ local Raceway = shared("Raceway")
 local Arena = shared("Arena")
 local MetroEdge = shared("MetroEdge")
 local MotorRow = shared("MotorRow")
+local FarmProps = shared("FarmProps")
 
 local Places = {}
 
@@ -161,6 +162,29 @@ for _, c in Landscape.CAMPS do
 	end
 end
 
+-- The farms round the Farm Loop (shared/Landscape.FARMS): each its own name and look
+-- (FarmProps.look), so its name rises on screen as you drive into its yard (Kegan, 2026-12-18: the
+-- farms all looked the same, so quests that named one were impossible). No Warp row and no big
+-- pin: the Warp map marks them with their own small figures (Places.FARMS).
+export type FarmPlace = { id: string, name: string, sub: string, icon: string, x: number, z: number, farm: any }
+Places.FARMS = {} :: { FarmPlace }
+local farmTests: { [string]: (x: number, z: number, m: number) -> boolean } = {}
+for _, f in Landscape.FARMS do
+	local look = FarmProps.look(f.kind, f.seed)
+	local id = `farm_{f.seed}`
+	local sub = string.upper(string.sub(FarmProps.describe(f.kind, f.seed), 1, 1)) .. string.sub(FarmProps.describe(f.kind, f.seed), 2)
+	local p = { id = id, name = FarmProps.title(f.kind, f.seed), sub = sub, icon = look.figure.icon, x = f.x, z = f.z, warp = false, pin = false, farm = f }
+	table.insert(Places.LIST, p :: any)
+	table.insert(Places.FARMS, p)
+	-- In its yard or on its drive: (a, o) along the road and away from it, from the yard's middle.
+	local halfW, halfD, gap = Landscape.YARD_W / 2, Landscape.YARD_D / 2, Landscape.YARD_GAP
+	farmTests[id] = function(x: number, z: number, m: number): boolean
+		local dx, dz = x - f.x, z - f.z
+		local a, o = dx * f.ax + dz * f.az, dx * f.ox + dz * f.oz
+		return math.abs(a) <= halfW + m and o <= halfD + m and o >= -halfD - gap * 0.5 - m
+	end
+end
+
 local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 	motorrow = function(x, z, m)
 		return MotorRow.inside(x, z, m)
@@ -183,6 +207,9 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 	highvale = inHighvale,
 }
 for id, t in campTests do
+	TESTS[id] = t
+end
+for id, t in farmTests do
 	TESTS[id] = t
 end
 

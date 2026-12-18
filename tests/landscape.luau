@@ -166,11 +166,80 @@ return function(test)
 						assert(math.abs(p.h - p.d) < 1e-6, `{kind} {p.n}: Roblox cylinders are round`)
 					end
 				end
-				assert(near > 120 and near < 280, `{kind}: {near} near parts`)
+				-- (The gate's giant figure is up to about 40 of them: FarmProps.look.)
+				assert(near > 120 and near < 300, `{kind}: {near} near parts`)
 				-- (Close-up parts are drawn within 170 studs only; the house and barn insides are most of them.)
-				assert(fine < 520, `{kind}: {fine} close-up parts`)
-				-- (A windmill: tower, cap, axle, hub and four spars with their sails, 18.)
-				assert(mid >= 3 and mid < 20, `{kind}: {mid} far parts`)
+				assert(fine < 560, `{kind}: {fine} close-up parts`)
+				-- (A windmill: tower, cap, axle, hub and four spars with their sails, 18; the giant
+				-- figure's body up to 6 more.)
+				assert(mid >= 3 and mid < 26, `{kind}: {mid} far parts`)
+			end
+		end
+	end)
+
+	test("landscape: every farm has its own name and look, its giant figure clear of the yard's things", function()
+		local FarmProps = require("../src/shared/FarmProps")
+		local names, looks = {}, {}
+		for i, f in Landscape.FARMS do
+			local l = FarmProps.look(f.kind, f.seed)
+			-- (Not even their first words: "Quill Field Farm" and "Quill Field Dairy" read as one.)
+			local first = string.gsub(l.name, " [%u]+$", "")
+			assert(not names[first], `two farms called {first}`)
+			names[first] = true
+			local key = l.paint.word .. " " .. l.figure.id
+			assert(not looks[key], `two farms with a {key}`)
+			looks[key] = true
+			-- Next-door farms differ in both paint and figure.
+			local g = Landscape.FARMS[i + 1]
+			if g then
+				local m = FarmProps.look(g.kind, g.seed)
+				assert(m.paint ~= l.paint and m.figure ~= l.figure, `{l.name} and {m.name} look alike`)
+			end
+			-- The figure's footprint (and its plinth) never meets anything else standing in the yard.
+			local list = FarmProps.pieces(f.kind, f.seed, "summer")
+			local function box(p: any): (number, number, number, number)
+				local c, s = math.abs(math.cos(p.ry or 0)), math.abs(math.sin(p.ry or 0))
+				local hu, hv = (p.w * c + p.d * s) / 2, (p.w * s + p.d * c) / 2
+				return p.u - hu, p.u + hu, p.v - hv, p.v + hv
+			end
+			local u0, u1, v0, v1 = math.huge, -math.huge, math.huge, -math.huge
+			local count = 0
+			for _, p in list do
+				if p.figure then
+					count += 1
+					if p.y - p.h / 2 < 3 then
+						local a, b, c, d = box(p)
+						u0, u1, v0, v1 = math.min(u0, a), math.max(u1, b), math.min(v0, c), math.max(v1, d)
+					end
+				end
+			end
+			assert(count > 10, `{l.name}: no giant figure`)
+			for _, p in list do
+				if not p.figure and p.lod ~= "mid" and p.y - p.h / 2 < 3 and p.y + p.h / 2 > 0.3 then
+					local a, b, c, d = box(p)
+					assert(b <= u0 or a >= u1 or d <= v0 or c >= v1, `{l.name}: its {l.figure.id} meets the {p.n} at {p.u}, {p.v}`)
+				end
+			end
+		end
+	end)
+
+	test("landscape: quests that send you to a farm name it and say how to know it", function()
+		local FarmProps = require("../src/shared/FarmProps")
+		local SideQuests = require("../src/shared/SideQuests")
+		local Catacombs = require("../src/shared/Catacombs")
+		assert(string.find(Catacombs.SHACK_WAY, "barn, giant", 1, true) or string.find(Catacombs.SHACK_WAY, "barn, water", 1, true), Catacombs.SHACK_WAY)
+		for _, q in SideQuests.LIST do
+			if q.id == "hay" then
+				for _, st in q.steps do
+					local f = (st :: any).farm
+					assert(string.find(st.text, FarmProps.words(f.kind, f.seed), 1, true), `hay step doesn't name its farm: {st.text}`)
+				end
+			end
+		end
+		-- No quest still says "a farm" or "the next farm" without naming it.
+		for _, q in SideQuests.LIST do
+			for _, st in q.steps do
+				assert(not string.find(st.text, "a far farm", 1, true) and not string.find(st.text, "to the next farm", 1, true), `{q.id}: {st.text}`)
 			end
 		end
 	end)

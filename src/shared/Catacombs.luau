@@ -167,7 +167,8 @@ local SX, SZ = Landscape.CLEARINGS[1].x, Landscape.CLEARINGS[1].z
 Catacombs.SHACK = { x = SX, y = Landscape.sample(SX, SZ).h, z = SZ, yaw = 0.35 }
 Catacombs.SHACK_CLEAR = Landscape.CLEARINGS[1].r -- studs round the shack kept free of trees and rocks
 -- How to find it from the nearest farm, in words (Old Silas's hint and the Rusty Key's card):
--- "about 900 studs north of Quill Field Dairy" (rounded to 100; north = -z).
+-- "about 900 studs north of Quill Field Dairy (green barn, giant sheep at the gate)" (rounded to
+-- 100; north = -z).
 do
 	local best, bestD = nil, math.huge
 	for _, f in Landscape.FARMS do
@@ -180,10 +181,8 @@ do
 	if best then
 		local a = math.deg(math.atan2(SX - best.x, -(SZ - best.z))) % 360
 		local DIRS = { "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west" }
-		local name = string.gsub(string.lower(FarmProps.name(best.kind, best.seed)), "(%a)(%w*)", function(f: string, r: string)
-			return string.upper(f) .. r
-		end)
-		words = `about {math.floor(bestD / 100 + 0.5) * 100} studs {DIRS[math.floor((a + 22.5) / 45) % 8 + 1]} of {name}`
+		-- (The farm by its name and how to know it: shared/FarmProps.words.)
+		words = `about {math.floor(bestD / 100 + 0.5) * 100} studs {DIRS[math.floor((a + 22.5) / 45) % 8 + 1]} of {FarmProps.words(best.kind, best.seed)}`
 	end
 	Catacombs.SHACK_WAY = words
 end
