@@ -295,7 +295,7 @@ function RescueLot.open(q: any, magnet: boolean, cb: Callbacks): Lot
 		part({ Name = "Dirt", Size = Vector3.new(40 * S, 1, 30 * S), CFrame = CFrame.new(w(0, -0.05, 0)), Color = hex("#bba68c") }, world)
 	end
 	local sky = hex(SKY[q.spot] or SKY.suburbs)
-	local fog = { color = sky, near = 38 * S, far = 120 * S }
+	local fog = { color = sky, near = 38 * S, far = 120 * S, owner = world }
 	DayNight.setRaceFog(fog)
 
 	local self: any = {

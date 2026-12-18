@@ -188,7 +188,7 @@ end
 
 local CARD_W = 400 -- the tracker
 -- Quests whose finish has its own prize card, so the banner stays away then.
-local OWN_PRIZE: { [string]: boolean } = { sewer = true, cata1 = true, cata2 = true, cata3 = true, cata4 = true }
+local OWN_PRIZE: { [string]: boolean } = { sewer = true, cata1 = true, cata2 = true, cata3 = true, cata4 = true, rooftop = true, skyclimb = true }
 local BANNER_W = 470 -- a quest's banner
 local PAD = 14
 
@@ -524,10 +524,14 @@ function SideQuests.start()
 			if not q then
 				return
 			end
+			-- (A prize bundle paid late: only its card, Popups/SecretPrize.)
+			if event == "bundle" then
+				return
+			end
 			latest = if event == "finish" then nil else id
 			read()
 			-- (A quest with its own prize card shows its pay there: the sewer's Popups/SewerPrize.)
-			if event == "finish" and OWN_PRIZE[q.id] then
+			if event == "finish" and (OWN_PRIZE[q.id] or (q.prize and q.prize.aura)) then
 				refreshTracker()
 				return
 			end

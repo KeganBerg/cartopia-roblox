@@ -20,12 +20,15 @@
 local Prefs = {}
 Prefs.markFound = nil :: ((Player, string) -> boolean)?
 Prefs.keepIce = nil :: ((Player, string) -> ())?
+-- (Hollow Pines Funland's Golden Tickets and power the same way: shared/ThemePark encode.)
+Prefs.keepPark = nil :: ((Player, string) -> ())?
+Prefs.keepCove = nil :: ((Player, string) -> ())?
 Prefs.hasFound = function(_player: Player, _id: string): boolean
 	return false
 end
 
 -- The places that can be found (their Warp rows wait until then; shared/Places.FINDABLE).
-Prefs.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true }
+Prefs.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true }
 local function cleanFound(raw: any): { string }
 	local out = {}
 	if type(raw) == "table" then
@@ -38,12 +41,31 @@ local function cleanFound(raw: any): { string }
 	return out
 end
 
+-- Hollow Pines Funland's tickets and power as shared/ThemePark encodes them, or nil.
+local function cleanPark(raw: any): string?
+	if type(raw) ~= "string" or #raw > 24 or not string.match(raw, "^t=[cfr,]*;p=[01]$") then
+		return nil
+	end
+	return raw
+end
+
 -- The ice cave's puzzle as shared/IceCave encodes it, or nil if it isn't that.
 function Prefs.cleanIce(raw: any): string?
 	if type(raw) ~= "string" or #raw > 48 then
 		return nil
 	end
 	if not string.match(raw, "^have=[cvpg,]*;lit=[cvpg,]*;open=[01]$") then
+		return nil
+	end
+	return raw
+end
+
+-- The shipwreck cove's items as shared/Cove encodes them, or nil if it isn't that.
+function Prefs.cleanCove(raw: any): string?
+	if type(raw) ~= "string" or #raw > 40 then
+		return nil
+	end
+	if not string.match(raw, "^have=[%w,]*;open=[01]$") then
 		return nil
 	end
 	return raw
@@ -135,6 +157,8 @@ function Prefs.clean(raw: any): any
 		ui = Prefs.cleanUi(t.ui),
 		found = cleanFound(t.found),
 		ice = Prefs.cleanIce(t.ice),
+		park = cleanPark(t.park),
+		cove = Prefs.cleanCove(t.cove),
 	}
 end
 
@@ -154,6 +178,8 @@ function Prefs.merge(current: any, raw: any): any
 	-- (What they've found, and the ice cave's puzzle, are the server's to say, not the client's.)
 	next.found = base.found
 	next.ice = base.ice
+	next.park = base.park
+	next.cove = base.cove
 	return next
 end
 
@@ -167,17 +193,56 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 	local early: { [Player]: { any } } = {}
 	-- Settings writes still going.
 	local writing = 0
+	-- Players whose saved settings were read (or who have none yet). A read that failed every try
+	-- leaves them out: their defaults are never written over what's saved.
+	local readOk: { [Player]: boolean } = {}
+	-- A player's settings written a few seconds after they change (a burst of changes is one write).
+	local WRITE_GAP = 6 -- (within the DataStore write budget of 10 a minute per player)
+	local pending: { [Player]: boolean } = {}
+	local function writeSoon(player: Player)
+		if pending[player] or not readOk[player] then
+			return
+		end
+		pending[player] = true
+		task.delay(WRITE_GAP, function()
+			pending[player] = nil
+			local p = current[player]
+			if not p or not changed[player] then
+				return
+			end
+			changed[player] = false
+			writing += 1
+			local ok = pcall(store.SetAsync, store, tostring(player.UserId), p)
+			writing -= 1
+			if not ok and current[player] then
+				-- Tried again on the next change, or on leaving.
+				changed[player] = true
+			end
+		end)
+	end
 	players.PlayerAdded:Connect(function(player)
-		local ok, saved = pcall(store.GetAsync, store, tostring(player.UserId))
+		local ok, saved = false, nil
+		for try = 1, 3 do
+			ok, saved = pcall(store.GetAsync, store, tostring(player.UserId))
+			if ok or not player.Parent then
+				break
+			end
+			task.wait(try)
+		end
 		if not player.Parent then
 			return
 		end
+		readOk[player] = ok
 		local p = Prefs.clean(if ok then saved else nil)
+		local hadEarly = early[player] ~= nil
 		for _, raw in early[player] or {} do
 			p = Prefs.merge(p, raw)
 		end
 		early[player] = nil
 		current[player] = p
+		if hadEarly then
+			writeSoon(player)
+		end
 		if ok and saved ~= nil then
 			player:SetAttribute("SoundPrefs", HttpService:JSONEncode(p))
 		end
@@ -186,10 +251,23 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 		Prefs.showTitle(player, p.ui)
 		player:SetAttribute("FoundPlaces", HttpService:JSONEncode(p.found))
 		-- (Where they'd got to in the ice cave, unless they've been in it already this visit.)
+		-- (And in the shipwreck cove: the key and doubloons they hold, the vault open.)
+		if p.cove and player:GetAttribute("Cove") == nil then
+			player:SetAttribute("Cove", p.cove)
+			if string.find(p.cove, "open=1", 1, true) then
+				player:SetAttribute("CoveVault", true)
+			end
+		end
 		if p.ice and player:GetAttribute("IceCave") == nil then
 			player:SetAttribute("IceCave", p.ice)
 			if string.find(p.ice, "open=1", 1, true) then
 				player:SetAttribute("IceVault", true)
+			end
+		end
+		if p.park and player:GetAttribute("ThemePark") == nil then
+			player:SetAttribute("ThemePark", p.park)
+			if string.find(p.park, "p=1", 1, true) then
+				player:SetAttribute("ParkPower", true)
 			end
 		end
 	end)
@@ -204,6 +282,16 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 		player:SetAttribute("FoundPlaces", HttpService:JSONEncode(p.found))
 		return true
 	end
+	-- The shipwreck cove's items as they stand now (server/Cove, after every change).
+	Prefs.keepCove = function(player: Player, text: string)
+		local p = current[player]
+		local cove = Prefs.cleanCove(text)
+		if not p or not cove or p.cove == cove then
+			return
+		end
+		p.cove = cove
+		changed[player] = true
+	end
 	-- The ice cave's puzzle as it stands now (server/IceCave, after every change).
 	Prefs.keepIce = function(player: Player, text: string)
 		local p = current[player]
@@ -212,6 +300,15 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 			return
 		end
 		p.ice = ice
+		changed[player] = true
+	end
+	Prefs.keepPark = function(player: Player, text: string)
+		local p = current[player]
+		local park = cleanPark(text)
+		if not p or not park or p.park == park then
+			return
+		end
+		p.park = park
 		changed[player] = true
 	end
 	Prefs.hasFound = function(player: Player, id: string): boolean
@@ -231,11 +328,15 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 		end
 		current[player] = Prefs.merge(p, raw)
 		Prefs.showTitle(player, current[player].ui)
+		-- Written within seconds, not only on leaving: "Don't show me this again", tips seen, the
+		-- day's pop-ups (Daily Rewards, Daily Spin) and the rest then hold on a rejoin straight away,
+		-- on any server.
+		writeSoon(player)
 	end)
 	players.PlayerRemoving:Connect(function(player)
 		local p = current[player]
-		local dirty = changed[player]
-		current[player], changed[player], early[player] = nil, nil, nil
+		local dirty = changed[player] and readOk[player]
+		current[player], changed[player], early[player], readOk[player] = nil, nil, nil, nil
 		if p and dirty then
 			writing += 1
 			pcall(store.SetAsync, store, tostring(player.UserId), p)

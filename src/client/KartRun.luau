@@ -179,7 +179,7 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 	local folder = Instance.new("Folder")
 	folder.Name = "KartRace"
 	folder.Parent = world
-	local fog = { color = hex(KartWorld.FOG), near = 100 * S, far = 340 * S }
+	local fog = { color = hex(KartWorld.FOG), near = 100 * S, far = 340 * S, owner = folder }
 	DayNight.setRaceFog(fog)
 	local views = {}
 	-- (Every racer's spoilers and custom panels, so none comes out as grey boxes.)

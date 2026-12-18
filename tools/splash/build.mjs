@@ -1,14 +1,12 @@
 // Turns the web game's loading screen art (scripts/splash/build.mjs and public/splash/ in the web
 // repo) into images Roblox can show, for the loading screen (src/first/LoadingScreen.luau):
 //   - the "Cartopia" wordmark, from the web's own outline (scripts/splash/wordmark.path)
-//   - the sunburst panel for each time of day, wide-screen and phone shapes (the web draws it with
-//     CSS gradients, which Roblox doesn't have)
-//   - the town renders for this season (the one tools/models/build.mjs baked into Catalog.SEASON)
+//   - the street behind the car (tools/splash/art, rendered from the web game's own models)
 //   - every car's hero render, and its paint layer: the render's own pixels inside the paint mask,
 //     which Roblox tints with ImageColor3 the way the web multiplies the player's paint over it
 //   - the dark edge the web puts round the screen
 //   - the soft round shadow under the car (the web's radial gradient)
-//   - sharper copies of the town and sun for big screens, cut into tiles, as Roblox shows an
+//   - a sharper copy of the street for big screens, cut into tiles, as Roblox shows an
 //     image at most 1024 pixels on a side (the loading screen lays them over the 1024 one)
 // Writes build/splash/*.png and build/splash/list.json for tools/models/upload.mjs, and
 // src/first/SplashImages.luau with the uploaded ids from tools/models/assets.json
@@ -31,53 +29,6 @@ mkdirSync(OUT, { recursive: true })
 
 const N = '#14213d'
 const season = readFileSync(join(ROOT, 'src/shared/Models/Catalog.luau'), 'utf8').match(/Catalog\.SEASON = "(\w+)"/)?.[1] ?? 'summer'
-
-// The sun's colours by time of day (scripts/splash/build.mjs: --s1..--s4, --ray, --rim).
-const SUN = {
-  day: { s: ['#fff4c9', '#ffc46b', '#ff9b5c', '#ef6f8e'], ray: 'rgba(255,255,255,.2)', rim: 'rgba(255,255,255,.55)' },
-  dusk: { s: ['#ffd9a3', '#ff9d6c', '#d4618f', '#6c4aa1'], ray: 'rgba(255,236,200,.16)', rim: 'rgba(255,255,255,.55)' },
-  night: { s: ['#5a5fc0', '#3a3f96', '#262b6c', '#151a45'], ray: 'rgba(170,180,255,.1)', rim: 'rgba(160,175,255,.35)' },
-}
-// The panel's shape on each kind of screen: the web's .sun box and gradient centre, and the size
-// the picture is drawn at (the ellipse's own proportions on a typical screen of that kind, so the
-// rays aren't stretched). PAD is the margin round the ellipse for its rim and glow, as a share of
-// the ellipse's size; LoadingScreen.luau sizes the picture with the same margin.
-const SHAPES = {
-  wide: { cx: 0.62, cy: 0.42, w: 716, h: 1024 },
-  tall: { cx: 0.5, cy: 0.52, w: 1024, h: 970 },
-}
-const PAD = 0.06
-
-function sunSvg(look, shape) {
-  const { w, h, cx, cy } = shape
-  const W = w * (1 + 2 * PAD)
-  const H = h * (1 + 2 * PAD)
-  const ox = w * PAD
-  const oy = h * PAD
-  const px = ox + cx * w
-  const py = oy + cy * h
-  // CSS "circle" gradients reach the farthest corner of the box.
-  const far = Math.max(...[[0, 0], [w, 0], [0, h], [w, h]].map(([x, y]) => Math.hypot(x - cx * w, y - cy * h)))
-  const rays = []
-  const R = Math.hypot(W, H)
-  for (let a = 0; a < 360; a += 15) {
-    const p = (d) => `${px + R * Math.sin((d * Math.PI) / 180)},${py - R * Math.cos((d * Math.PI) / 180)}`
-    rays.push(`<polygon points="${px},${py} ${p(a)} ${p(a + 6)}"/>`)
-  }
-  const rim = Math.min(w, h) * 0.012
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
-<defs>
-<radialGradient id="g" gradientUnits="userSpaceOnUse" cx="${px}" cy="${py}" r="${far}">
-<stop offset="0" stop-color="${look.s[0]}"/><stop offset=".3" stop-color="${look.s[1]}"/><stop offset=".62" stop-color="${look.s[2]}"/><stop offset="1" stop-color="${look.s[3]}"/>
-</radialGradient>
-<clipPath id="c"><ellipse cx="${W / 2}" cy="${H / 2}" rx="${w / 2}" ry="${h / 2}"/></clipPath>
-<filter id="b" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${Math.min(w, h) * 0.025}"/></filter>
-</defs>
-<ellipse cx="${W / 2}" cy="${H / 2 + rim}" rx="${w / 2 + rim}" ry="${h / 2 + rim}" fill="rgba(10,16,40,.45)" filter="url(#b)"/>
-<ellipse cx="${W / 2}" cy="${H / 2}" rx="${w / 2 + rim}" ry="${h / 2 + rim}" fill="${look.rim}"/>
-<g clip-path="url(#c)"><rect width="${W}" height="${H}" fill="url(#g)"/><g fill="${look.ray}">${rays.join('')}</g></g>
-</svg>`
-}
 
 function wordmarkSvg() {
   const path = readFileSync(join(web, 'scripts/splash/wordmark.path'), 'utf8').trim()
@@ -128,21 +79,13 @@ async function emitTiles(key, buffer, cols, rows) {
 await emit('wordmark', sharp(Buffer.from(wordmarkSvg())))
 await emit('vignette', sharp(Buffer.from(vignetteSvg())))
 await emit('shadow', sharp(Buffer.from(shadowSvg())))
-for (const [tod, look] of Object.entries(SUN)) {
-  for (const [kind, shape] of Object.entries(SHAPES)) {
-    const svg = Buffer.from(sunSvg(look, shape))
-    await emit(`sun-${tod}-${kind}`, sharp(svg))
-    // Twice the size, in four tiles.
-    await emitTiles(`sun-${tod}-${kind}`, await sharp(svg, { density: 144 }).png().toBuffer(), 2, 2)
-  }
-  // Roblox shows images up to 1024 pixels on a side; big screens get the full render in tiles
-  // (3200x2400 wide, 1500x2400 tall), at twice the size in four tiles.
-  for (const [kind, f] of [['wide', `town-${season}-${tod}.webp`], ['tall', `town-${season}-${tod}-p.webp`]]) {
-    await emit(`town-${tod}-${kind}`, sharp(join(web, 'public/splash', f)).resize(1024, 1024, { fit: 'inside' }))
-    const src = await sharp(join(web, 'public/splash', f)).png().toBuffer()
-    await emitTiles(`town-${tod}-${kind}`, src, 2, 2)
-  }
-}
+// The street behind the player's car (tools/splash/art/street-day.webp, see street.py there):
+// once as one picture, and twice the size in four tiles for big screens.
+const STREET = join(HERE, 'art/street-day.webp')
+// Measured on the render with the Hot Shot in its spot (street.py car) against the one without.
+const STREET_CAR = { x: 0.4021, bottom: 0.8496, w: 0.1527 }
+await emit('street', sharp(STREET).resize(1024, 1024, { fit: 'inside' }))
+await emitTiles('street', await sharp(STREET).png().toBuffer(), 2, 2)
 const cars = readdirSync(join(web, 'public/splash'))
   .map((f) => f.match(/^hero-([a-z0-9]+)-mask\.webp$/)?.[1])
   .filter(Boolean)
@@ -175,28 +118,23 @@ const lines = [
   '--!strict',
   '-- Generated by tools/splash/build.mjs from the web game\'s loading screen art; do not edit.',
   '-- Image ids (0 until tools/models/upload.mjs uploads them; the loading screen then draws its own',
-  `-- stand-ins). Town renders are for ${season}, the season baked into Shared.Models.Catalog.`,
+  `-- stand-ins). SEASON is the one baked into Shared.Models.Catalog.`,
   '',
   'return {',
   `\tSEASON = "${season}",`,
-  `\tPAD = ${PAD},`,
-  `\tSHAPES = { wide = { cx = ${SHAPES.wide.cx}, cy = ${SHAPES.wide.cy} }, tall = { cx = ${SHAPES.tall.cx}, cy = ${SHAPES.tall.cy} } },`,
   `\twordmark = ${id('wordmark')},`,
   `\tvignette = ${id('vignette')},`,
   `\tshadow = ${id('shadow')},`,
-  '\tsun = {',
-  ...Object.keys(SUN).map((t) => `\t\t${t} = { wide = ${id(`sun-${t}-wide`)}, tall = ${id(`sun-${t}-tall`)} },`),
-  '\t},',
-  '\ttown = {',
-  ...Object.keys(SUN).map((t) => `\t\t${t} = { wide = ${id(`town-${t}-wide`)}, tall = ${id(`town-${t}-tall`)} },`),
-  '\t},',
-  '\t-- Sharper copies of the town and sun for big screens: tiles laid over the picture of the same',
+  `\tstreet = ${id('street')},`,
+  '\t-- Where the Hot Shot sits in the street picture (shares of its width and height): its middle,',
+  '\t-- the bottom of its wheels and its width. Other cars scale against it by their render width.',
+  `\tstreetCar = { x = ${STREET_CAR.x}, bottom = ${STREET_CAR.bottom}, w = ${STREET_CAR.w} },`,
+  '\tstreetAspect = 16 / 9,',
+  '\t-- A sharper copy of the street for big screens: tiles laid over the picture of the same',
   '\t-- name, each at x, y and w by h as shares of the whole.',
   '\ttiles = {',
   ...Object.entries(tiles).map(([k, ts]) => `\t\t["${k}"] = { ${ts.map((t) => `{ id = ${id(t.key)}, x = ${+t.x.toFixed(5)}, y = ${+t.y.toFixed(5)}, w = ${+t.w.toFixed(5)}, h = ${+t.h.toFixed(5)} }`).join(', ')} },`),
   '\t},',
-  '\t-- The town renders\' shapes (width over height).',
-  '\ttownAspect = { wide = 4 / 3, tall = 1500 / 2400 },',
   '\t-- Each car\'s hero render and paint layer, and the render\'s size in pixels.',
   '\tcars = {',
   ...cars.map((c) => `\t\t${c} = { car = ${id(`car-${c}`)}, paint = ${id(`paint-${c}`)}, w = ${size[c][0]}, h = ${size[c][1]} },`),

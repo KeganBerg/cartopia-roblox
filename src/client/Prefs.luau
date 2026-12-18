@@ -146,7 +146,8 @@ local function save()
 		return
 	end
 	saving = true
-	task.delay(2, function()
+	-- (Soon after a change: the server writes it with the account a few seconds later.)
+	task.delay(0.5, function()
 		saving = false
 		local remotes = ReplicatedStorage:FindFirstChild("Cartopia")
 		local remote = remotes and remotes:FindFirstChild("Prefs")

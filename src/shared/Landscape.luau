@@ -60,6 +60,8 @@ local WIGGLE = 70
 
 -- The lake, on the east side, and the bridge across it along the loop (x = LOOP).
 local LAKE_X, LAKE_Z, LAKE_A, LAKE_B = LOOP + 120, -650, 360, 600
+-- The shipwreck cove's beach on its east shore (Landscape.coveCut).
+local COVE_X, COVE_Z = LOOP + 510, -650
 Landscape.DECK = 9 -- the bridge's road top over the roads' start level
 Landscape.BRIDGE = { x = LOOP, z0 = LAKE_Z - 640, z1 = LAKE_Z + 640 }
 local RAMP = 170
@@ -490,6 +492,193 @@ do
 end
 -- Landscape.ROADS[CITY_STREET ..] are downtown's streets (x and z lines in turn), then its two avenues.
 
+-- ---------------------------------------------------------------------------------------------
+-- The Old Meridian Road (Kegan, 2026-12-18: "a secret road to meridian at the corner facing the
+-- city", for players who drive toward the towers): a forgotten road out of the ring road's -x/-z
+-- corner, straight on from the crossroads there, across the Country Loop, up into the mountains
+-- and through them in the Hollow Peak Tunnel, then down across the fields to the Farm Loop's corner
+-- in front of Downtown Highvale (the highway to Meridian starts there). No sign or map pin: only a
+-- rumour (shared/Places.RUMOURS), its knocked-over barriers and the notch it cuts in the hills.
+-- shared/OldRoad dresses it (portals, the tunnel's lining and lamps, barriers, poles, rails);
+-- server/Landscape builds those and carves the tunnel's bore out of the mountain's Terrain.
+--
+-- It isn't one of ROADS (nothing else drives or signs it), but it is one of the roads the land is
+-- levelled to and kept clear round (Landscape.road gives kind OLD for it): through the tunnel's
+-- stretch the mountain stands as it is, and close to each portal its cutting is a steep rock cut.
+Landscape.OLD = 1 -- Landscape.road's kind for the Old Meridian Road (0: every other road)
+Landscape.OLD_HALF = 10.5 -- its asphalt's half width (crumbling at the edges), then gravel
+Landscape.OLD_GRAVEL = 15
+local R2 = math.sqrt(0.5)
+-- The tunnel: straight along the -x/-z diagonal from the west portal (on the ring road's side) to
+-- the east one, its road top falling gently from TOP0 to TOP1. In its frame, s runs along it from
+-- the west portal's face, c across it (+c to the right looking along it: the world's (-1, 0, 1)
+-- diagonal), so a point is (x, z) = W + s * (-R2, -R2) + c * (-R2, R2).
+local TUN_W, TUN_E = 4165, 4568 -- the portals' faces, as a distance m out along the diagonal
+Landscape.TUNNEL = {
+	x0 = -TUN_W, z0 = -TUN_W, -- the west portal's face, middle of the road
+	x1 = -TUN_E, z1 = -TUN_E,
+	ax = -R2, az = -R2, -- along it
+	cx = -R2, cz = R2, -- across it (to the right, going along)
+	len = (TUN_E - TUN_W) * math.sqrt(2),
+	top0 = 28, top1 = 24, -- its road's top at each portal
+	HALF = 15, -- from its middle to the lining's walls (road 12 a side, walkways 3)
+	ROAD = 12, -- the road (deck) a side
+	WALL = 13, -- the walls' height over the road, where the arch's haunches start
+	CROWN = 20, -- the crown's underside over the road
+	BORE = 19, -- how far the Terrain is carved away each side of its middle
+	ROOF = 24, -- ... and up to this far over the road
+}
+local TUN = Landscape.TUNNEL
+-- (s, c) of (x, z) in the tunnel's frame.
+function Landscape.tunnelFrame(x: number, z: number): (number, number)
+	local dx, dz = x - TUN.x0, z - TUN.z0
+	return dx * TUN.ax + dz * TUN.az, dx * TUN.cx + dz * TUN.cz
+end
+-- The world (x, z) of (s, c).
+function Landscape.tunnelPoint(s: number, c: number): (number, number)
+	return TUN.x0 + s * TUN.ax + c * TUN.cx, TUN.z0 + s * TUN.az + c * TUN.cz
+end
+-- The tunnel road's top at s along it.
+function Landscape.tunnelTop(s: number): number
+	return lerp(TUN.top0, TUN.top1, math.clamp(s / TUN.len, 0, 1))
+end
+-- Where the Terrain is carved for the tunnel at (x, z): the road's top there (the bore's floor) and
+-- the bore's roof, or nil outside it.
+function Landscape.bore(x: number, z: number): (number?, number?)
+	local s, c = Landscape.tunnelFrame(x, z)
+	if s < -1 or s > TUN.len + 1 or math.abs(c) > TUN.BORE then
+		return nil, nil
+	end
+	local top = Landscape.tunnelTop(s)
+	return top, top + TUN.ROOF
+end
+-- Whether (x, y, z) is inside the tunnel (y: feet or a car's middle, anywhere from under its road
+-- to its roof), margin studs further along at each end.
+function Landscape.inTunnel(x: number, y: number, z: number, margin: number?): boolean
+	local s, c = Landscape.tunnelFrame(x, z)
+	local m = margin or 0
+	if s < -m or s > TUN.len + m or math.abs(c) > TUN.BORE then
+		return false
+	end
+	local top = Landscape.tunnelTop(s)
+	return y > top - 8 and y < top + TUN.ROOF + 2
+end
+-- Whether (x, z) is over the tunnel's stretch of mountain (from PORTAL_IN inside each portal's face,
+-- and well to either side): the land there isn't levelled to the road running under it. (The
+-- portals' headwalls reach further in than PORTAL_IN, hiding the rock's raw edge: shared/OldRoad.)
+local CORRIDOR = 320
+Landscape.PORTAL_IN = 3
+local function overTunnel(x: number, z: number): boolean
+	local s, c = Landscape.tunnelFrame(x, z)
+	return s > Landscape.PORTAL_IN and s < TUN.len - Landscape.PORTAL_IN and math.abs(c) < CORRIDOR
+end
+Landscape.overTunnel = overTunnel
+-- How far (x, z) is from the nearer portal, out along the road (0 at or past a face).
+local function fromPortal(x: number, z: number): number
+	local s = Landscape.tunnelFrame(x, z)
+	return if s < 0 then -s elseif s > TUN.len then s - TUN.len else 0
+end
+
+-- The road itself: { x, z, top } every STEP studs or so, from the ring road's crossroads to the Farm
+-- Loop's corner (the tunnel's stretch included, its top the tunnel's road).
+do
+	-- The way it goes: control points for a Catmull-Rom curve. Straight on (-z) out of the
+	-- crossroads at (-3500, -3500), easing round onto the diagonal, across the Country Loop, straight
+	-- into the west portal; out of the east one, a lazy S across the fields onto the Farm Loop's
+	-- corner, square to it.
+	local farmLoop = ROADS[Landscape.FARM_ROAD]
+	local fend, fendD = farmLoop[1], math.huge
+	for _, q in farmLoop do
+		local d = math.abs(q[1] - q[2]) + math.abs(q[1] + 5271)
+		if q[1] < 0 and q[2] < 0 and d < fendD then
+			fend, fendD = q, d
+		end
+	end
+	local START = Landscape.INNER - 4
+	local CTRL = {
+		{ -3500, -START + 60 },
+		{ -3500, -START },
+		{ -3500, -3600 },
+		{ -3528, -3690 },
+		{ -3610, -3790 },
+		{ -3760, -3880 },
+		{ -3920, -3965 },
+		{ -4040, -4040 },
+		{ -TUN_W, -TUN_W },
+		{ -TUN_E, -TUN_E },
+		{ -4690, -4690 },
+		{ -4830, -4800 },
+		{ -4990, -4975 },
+		{ -5140, -5140 },
+		{ fend[1], fend[2] },
+		{ fend[1] - 60, fend[2] - 60 },
+	}
+	local pts: { { number } } = {}
+	for i = 2, #CTRL - 2 do
+		local p0, p1, p2, p3 = CTRL[i - 1], CTRL[i], CTRL[i + 1], CTRL[i + 2]
+		local seg = math.sqrt((p2[1] - p1[1]) ^ 2 + (p2[2] - p1[2]) ^ 2)
+		local n = math.max(1, math.ceil(seg / STEP))
+		-- (The tunnel's stretch is straight: no curve to it.)
+		local straight = p1[1] == -TUN_W and p2[1] == -TUN_E
+		for k = 0, n - 1 do
+			local t = k / n
+			local x, z
+			if straight then
+				x, z = lerp(p1[1], p2[1], t), lerp(p1[2], p2[2], t)
+			else
+				local t2, t3 = t * t, t * t * t
+				local function cr(a: number, b: number, c: number, d: number): number
+					return 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3)
+				end
+				x, z = cr(p0[1], p1[1], p2[1], p3[1]), cr(p0[2], p1[2], p2[2], p3[2])
+			end
+			table.insert(pts, { x, z, 0 })
+		end
+	end
+	table.insert(pts, { fend[1], fend[2], fend[3] })
+	-- Its length so far at each point, and where it crosses the Country Loop.
+	local along = { 0 }
+	for i = 2, #pts do
+		along[i] = along[i - 1] + math.sqrt((pts[i][1] - pts[i - 1][1]) ^ 2 + (pts[i][2] - pts[i - 1][2]) ^ 2)
+	end
+	local cross, crossTop, crossD = 0, ROAD0, math.huge
+	for i, p in pts do
+		for _, q in ROADS[1] do
+			local d = (q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2
+			if d < crossD then
+				cross, crossTop, crossD = along[i], q[3], d
+			end
+		end
+	end
+	local sW, sE = 0, 0
+	for i, p in pts do
+		if math.abs(p[1] + TUN_W) < 0.01 and math.abs(p[2] + TUN_W) < 0.01 then
+			sW = along[i]
+		end
+		if math.abs(p[1] + TUN_E) < 0.01 and math.abs(p[2] + TUN_E) < 0.01 then
+			sE = along[i]
+		end
+	end
+	-- Its top: level out of the crossroads to the Country Loop, an even climb to the west portal,
+	-- the tunnel's own fall through the mountain, then easing down to the Farm Loop's top.
+	local STATIONS = { { 0, ROAD0 }, { cross, crossTop }, { sW, TUN.top0 }, { sE, TUN.top1 }, { along[#along], fend[3] } }
+	for i, p in pts do
+		local s = along[i]
+		for k = 1, #STATIONS - 1 do
+			local a, b = STATIONS[k], STATIONS[k + 1]
+			if s >= a[1] - 1e-6 and s <= b[1] + 1e-6 then
+				local f = if b[1] > a[1] then (s - a[1]) / (b[1] - a[1]) else 0
+				-- (Straight through the tunnel; elsewhere eased, so it's level at each station.)
+				f = if k == 3 then f else (1 - math.cos(math.pi * f)) / 2
+				p[3] = lerp(a[2], b[2], f)
+				break
+			end
+		end
+	end
+	Landscape.OLD_ROAD = pts
+	Landscape.OLD_CROSS = cross -- how far along it crosses the Country Loop
+end
+
 -- How far (x, z) is outside downtown's square (0 inside).
 function Landscape.cityDistance(x: number, z: number): number
 	local dx = math.max(0, Landscape.CITY_LO - x, x - Landscape.CITY_HI)
@@ -504,10 +693,10 @@ local buckets: { [number]: { { number } } } = {}
 local function key(cx: number, cz: number): number
 	return (cx + 1000) * 4096 + (cz + 1000)
 end
-for _, road in ROADS do
+local function bucket(road: { { number } }, kind: number)
 	for i = 1, #road - 1 do
 		local a, b = road[i], road[i + 1]
-		local seg = { a[1], a[2], a[3], b[1], b[2], b[3] }
+		local seg = { a[1], a[2], a[3], b[1], b[2], b[3], kind }
 		local reachOut = BED + 260 -- the widest a road's embankment blends out
 		local x0, x1 = math.floor((math.min(a[1], b[1]) - reachOut) / CELL), math.floor((math.max(a[1], b[1]) + reachOut) / CELL)
 		local z0, z1 = math.floor((math.min(a[2], b[2]) - reachOut) / CELL), math.floor((math.max(a[2], b[2]) + reachOut) / CELL)
@@ -524,25 +713,40 @@ for _, road in ROADS do
 		end
 	end
 end
+for _, road in ROADS do
+	bucket(road, 0)
+end
+bucket(Landscape.OLD_ROAD, Landscape.OLD)
 
--- The nearest road to (x, z): how far its middle is, and its top there (or huge, nil far away).
-function Landscape.road(x: number, z: number): (number, number?)
+-- The nearest road to (x, z): how far its middle is, its top there (or huge, nil far away), and
+-- which kind of road (Landscape.OLD for the Old Meridian Road, else 0).
+function Landscape.road(x: number, z: number): (number, number?, number)
 	local list = buckets[key(math.floor(x / CELL), math.floor(z / CELL))]
 	if not list then
-		return math.huge, nil
+		return math.huge, nil, 0
 	end
-	local bestD, bestTop = math.huge, nil
+	local bestD, bestTop, bestKind = math.huge, nil, 0
+	-- (Over the Hollow Peak Tunnel its road is under the mountain, not on it.)
+	local over: boolean? = nil
 	for _, s in list do
+		if s[7] == Landscape.OLD then
+			if over == nil then
+				over = overTunnel(x, z)
+			end
+			if over then
+				continue
+			end
+		end
 		local dx, dz = s[4] - s[1], s[5] - s[2]
 		local len2 = dx * dx + dz * dz
 		local t = if len2 > 0 then math.clamp(((x - s[1]) * dx + (z - s[2]) * dz) / len2, 0, 1) else 0
 		local px, pz = s[1] + dx * t - x, s[2] + dz * t - z
 		local d = math.sqrt(px * px + pz * pz)
 		if d < bestD then
-			bestD, bestTop = d, s[3] + (s[6] - s[3]) * t
+			bestD, bestTop, bestKind = d, s[3] + (s[6] - s[3]) * t, s[7]
 		end
 	end
-	return bestD, bestTop
+	return bestD, bestTop, bestKind
 end
 
 -- Whether (x, z) is under the bridge (the loop's stretch over the lake, and the land just round
@@ -567,7 +771,7 @@ function Landscape.fallen(x: number, y: number, z: number): (boolean, number?)
 		return false, nil
 	end
 	if m >= Landscape.INNER and m <= Landscape.REACH then
-		if Landscape.underBridge(x, z) then
+		if Landscape.underBridge(x, z) or Landscape.inTunnel(x, y, z, 2) then
 			return false, nil
 		end
 		local g = Landscape.sample(x, z).h
@@ -864,10 +1068,37 @@ export type Sample = {
 
 local CAMP_EASE = 40 -- how far a camp's pad eases into the land round it
 
+-- Hollow Pines Funland, the abandoned theme park (shared/ThemePark builds it): a round level pad
+-- r studs across at y in a hidden valley behind the southern forest's hills, easing into the
+-- slopes round it over `ease` studs, and an overgrown dirt track up to its gate from the Country
+-- Loop (track: { x0, z0 (on the road), x1, z1 (the gate) }), kept clear like a clearing.
+local PARK = { x = 120, z = 4330, y = 36, r = 178, ease = 60, track = { 120, 4000, 120, 4158 } }
+Landscape.PARK = PARK
+do
+	-- (The track starts at the loop's middle line, found by walking north from the gate.)
+	local z = PARK.track[4]
+	while z > 3700 and (Landscape.road(PARK.x, z)) > 1 do
+		z -= 1
+	end
+	PARK.track[2] = z
+end
+Landscape.PARK_TRACK_HALF = 6
+-- How far (x, z) is from the middle of the park's track (huge far from it).
+function Landscape.parkTrack(x: number, z: number): number
+	local t = PARK.track
+	if x < t[1] - 40 or x > t[3] + 40 or z < t[2] - 40 or z > t[4] + 40 then
+		return math.huge
+	end
+	local dx, dz = t[3] - t[1], t[4] - t[2]
+	local len2 = dx * dx + dz * dz
+	local k = math.clamp(((x - t[1]) * dx + (z - t[2]) * dz) / len2, 0, 1)
+	return math.sqrt((t[1] + dx * k - x) ^ 2 + (t[2] + dz * k - z) ^ 2)
+end
+
 -- The ground's top at (x, z), with the roads levelled into it: flat across each road and its
 -- verges, then blending into the land (cuttings into hills, embankments over dips).
 function Landscape.sample(x: number, z: number): Sample
-	local d, top = Landscape.road(x, z)
+	local d, top, kind = Landscape.road(x, z)
 	local h = natural(x, z, d)
 	-- Farm yards first, so the road's levelling beside them wins.
 	local yd, farm = Landscape.yard(x, z)
@@ -879,6 +1110,11 @@ function Landscape.sample(x: number, z: number): Sample
 		local bed = top
 		local diff = math.abs(h - bed)
 		local blend = math.min(40 + diff * 1.3, 260)
+		if kind == Landscape.OLD and h > bed then
+			-- Coming up to a portal, its cutting steepens into a rock cut (the mountain's face
+			-- stands over the portal, not a gentle slope).
+			blend = lerp(math.min(10 + diff * 0.55, 260), blend, smooth(20, 160, fromPortal(x, z)))
+		end
 		h = lerp(bed, h, smooth(BED, BED + blend, d))
 	end
 	-- And the rim rises over it all at the world's edge, its scree merging into the fields (kept
@@ -906,6 +1142,19 @@ function Landscape.sample(x: number, z: number): Sample
 	-- The quarry's cut: benches stepping back up into the cliff (Landscape.quarryCut).
 	if camp and camp.kind == "quarry" then
 		h = Landscape.quarryCut(camp, x, z, h)
+	end
+	-- The abandoned theme park's level ground in its hidden valley (Landscape.PARK).
+	local pk = PARK
+	local pdx, pdz = x - pk.x, z - pk.z
+	if math.abs(pdx) < pk.r + pk.ease and math.abs(pdz) < pk.r + pk.ease then
+		local pd = math.sqrt(pdx * pdx + pdz * pdz) - pk.r
+		if pd < pk.ease then
+			h = lerp(pk.y, h, smooth(0, pk.ease, pd))
+		end
+	end
+	-- The shipwreck cove on the lake's east shore (Landscape.coveCut): a sandy beach under a cliff.
+	if x > COVE_X - 70 and x < COVE_X + 160 and math.abs(z - COVE_Z) < 170 then
+		h = Landscape.coveCut(x, z, h)
 	end
 	return { h = h, road = d, lake = lakeQ(x, z), yard = yd }
 end
@@ -1042,6 +1291,60 @@ Landscape.TRACK_HALF = 5 -- a camp track's width each side of its middle
 
 
 
+-- The shipwreck cove (shared/Cove; Kegan, 2026-12-18): a crescent of sand on the lake's east shore
+-- under a sheer cliff, the wreck aground on it, a waterfall spilling over the cliff into a pool at
+-- its foot (the sea cave lies behind it, deep under the ridge). In the cove's frame u = x - COVE_X
+-- (east, into the land), v = z - COVE_Z (along the shore): the cliff's foot curves round the beach
+-- (Landscape.coveFoot), its top at COVE_TOP, the falls' notch at v = COVE_FALLS_V with a stream bed
+-- running back east from it, and the pool under the falls. It eases back into the land past
+-- |v| 115..165.
+Landscape.COVE = { x = COVE_X, z = COVE_Z, top = 46, notch = 41, fallsV = 45, poolR = 9 }
+function Landscape.coveFoot(v: number): number
+	return 38 - 0.0045 * v * v
+end
+-- The beach's top at u (the same all along it): from just under the water at the lake's edge up to
+-- the cliff's foot.
+function Landscape.coveBeach(u: number): number
+	return -2.6 + (u + 32) * 0.062
+end
+function Landscape.coveCut(x: number, z: number, h: number): number
+	local c = Landscape.COVE
+	local u, v = x - c.x, z - c.z
+	local av = math.abs(v)
+	if av >= 165 or u < -62 or u > 150 then
+		return h
+	end
+	local foot = Landscape.coveFoot(v)
+	local beach = Landscape.coveBeach(math.min(u, foot))
+	local notch = math.abs(v - c.fallsV) < 8
+	local top = (if notch then c.notch + math.max(0, u - foot) * 0.04 else c.top + 2.5 * math.sin(v / 23 + 0.6) + 1.5 * math.sin(v / 9))
+	local want: number
+	if u < foot then
+		-- The beach, sinking into the lake's bed past its edge; the pool under the falls.
+		want = lerp(h, beach, smooth(-62, -30, u))
+		local pu, pv = u - (Landscape.coveFoot(c.fallsV) - 7), v - c.fallsV
+		local pd = math.sqrt(pu * pu + pv * pv)
+		if pd < c.poolR + 3 then
+			want -= 1.8 * (1 - smooth(c.poolR - 3, c.poolR + 3, pd))
+		end
+	else
+		-- The cliff: a sheer face, then its top easing back into the ridge behind.
+		local face = lerp(beach, top, smooth(foot, foot + 7, u))
+		want = lerp(face, math.max(h, beach), smooth(foot + 25, foot + 100, u))
+	end
+	return lerp(h, want, 1 - smooth(115, 165, av))
+end
+-- Whether (x, z) is the cove's sand (the beach, out to the water) or its cliff.
+function Landscape.inCove(x: number, z: number): (boolean, boolean)
+	local c = Landscape.COVE
+	local u, v = x - c.x, z - c.z
+	if math.abs(v) > 140 or u < -40 or u > 140 then
+		return false, false
+	end
+	local foot = Landscape.coveFoot(v)
+	return u < foot + 1, u >= foot + 1 and u < foot + 30
+end
+
 -- The snow line: higher outside the winter.
 function Landscape.snowLine(season: string?): number
 	return if season == "winter" then 190 else 255
@@ -1102,6 +1405,20 @@ end
 -- "Rock", "Slate" (the rim's strata and scree), "Ground" (forest floor, farm yards), "Grass", or in the farmland's fields also
 -- "LeafyGrass" (crops) and "Mud" (ploughed rows). slope: rise over run there.
 function Landscape.material(x: number, z: number, s: Sample, slope: number, season: string?): string
+	if s.road < Landscape.OLD_GRAVEL + 3 then
+		local _, _, kind = Landscape.road(x, z)
+		if kind == Landscape.OLD and not overTunnel(x, z) then
+			-- The Old Meridian Road: worn asphalt crumbling at its edges, a few patched potholes, a
+			-- gravel verge (kept clear in winter too: it shows the way).
+			local edge = Landscape.OLD_HALF + 1.6 * (fbm(x / 16, z / 16, 410, 2) - 0.5) * 2
+			if s.road < edge then
+				return if s.road < edge - 2 and fbm(x / 7, z / 7, 411, 2) > 0.74 then "Ground" else "Asphalt"
+			end
+			if s.road < Landscape.OLD_GRAVEL then
+				return "Ground"
+			end
+		end
+	end
 	if s.road < Landscape.ROAD_HALF and not Landscape.underBridge(x, z) then
 		return "Asphalt"
 	end
@@ -1119,6 +1436,10 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 		if math.max(math.abs(x), math.abs(z)) > Landscape.REACH - Landscape.RIM and Landscape.camp(x, z) < 1 then
 			return if season == "winter" then "Snow" else "Ground"
 		end
+	end
+	if Landscape.parkTrack(x, z) < Landscape.PARK_TRACK_HALF - 1.5 then
+		-- (The theme park's old track: bare earth, grass creeping in at its edges.)
+		return "Ground"
 	end
 	if Landscape.cityDistance(x, z) <= 0 then
 		return "Pavement"
@@ -1148,6 +1469,14 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 	if math.max(math.abs(x), math.abs(z)) > Landscape.COUNTRY + 60 and slope < 0.35 then
 		return Landscape.field(x, z, season)
 	end
+	-- The shipwreck cove: sand to the cliff's foot, then bare rock in bands up its face.
+	local sand, cliff = Landscape.inCove(x, z)
+	if sand then
+		return "Sand"
+	elseif cliff and slope > 0.9 then
+		local band = math.floor((s.h + 3 * math.sin(z / 17)) / 7) % 3
+		return if band == 1 then "Slate" else "Rock"
+	end
 	if s.lake < 1.25 and s.h < Landscape.WATER + 2 then
 		return "Sand"
 	end
@@ -1169,11 +1498,20 @@ end
 -- Clearings: spots in the woods kept free of trees, bushes, rocks and grass, for something built
 -- there. The Catacombs' hidden shack (shared/Catacombs.SHACK): every scatterer asks clearing().
 
+-- Where the Star Circle's falling star lands (shared/StarCircle: the secret's last step), in the
+-- south woods' hills.
+Landscape.STAR_CRATER = { x = 1800, z = 4180, r = 26 }
 Landscape.CLEARINGS = {
 	{ x = 3700, z = 4400, r = 30 }, -- the Catacombs' shack in the south-east woods
+	{ x = PARK.x, z = PARK.z, r = PARK.r }, -- Hollow Pines Funland (shared/ThemePark), and its track
+	{ x = COVE_X - 5, z = COVE_Z, r = 100 }, -- the shipwreck cove's beach (shared/Cove)
+	Landscape.STAR_CRATER, -- the falling star's crater
 }
 -- Whether (x, z) is in a clearing, or within margin studs of one.
 function Landscape.clearing(x: number, z: number, margin: number?): boolean
+	if Landscape.parkTrack(x, z) < Landscape.PARK_TRACK_HALF + (margin or 0) then
+		return true
+	end
 	for _, c in Landscape.CLEARINGS do
 		local r = c.r + (margin or 0)
 		if (x - c.x) ^ 2 + (z - c.z) ^ 2 < r * r then
@@ -1228,6 +1566,50 @@ function Landscape.trees(season: string?): { { any } }
 			local kind = if w > 0.5 and hash(ix, iz, 10) < 0.55 then "oak" else "pine"
 			local tree: { any } = { x, z, here.h, kind, scale, hash(ix, iz, 12) * 2 * math.pi }
 			table.insert(out, tree)
+		end
+	end
+	-- Thick woods round the old fairground, so it's found, not seen from the loop road
+	-- (only the Big Wheel's top shows over the pines).
+	local pk = PARK
+	local CELL_P = 30
+	local nearby = {}
+	for _, t in out do
+		if math.abs(t[1] - pk.x) < pk.r + 220 and math.abs(t[2] - pk.z) < pk.r + 220 then
+			table.insert(nearby, t)
+		end
+	end
+	for ix = -12, 12 do
+		for iz = -12, 12 do
+			local x = pk.x + (ix + 0.1 + 0.8 * hash(ix, iz, 31)) * CELL_P
+			local z = pk.z + (iz + 0.1 + 0.8 * hash(ix, iz, 32)) * CELL_P
+			local d = math.sqrt((x - pk.x) ^ 2 + (z - pk.z) ^ 2)
+			if d < pk.r + 14 or d > pk.r + 170 or hash(ix, iz, 33) > 0.85 - (d - pk.r) / 400 then
+				continue
+			end
+			local scale = 3.4 + 2.4 * hash(ix, iz, 34)
+			local here = Landscape.sample(x, z)
+			if here.road < Landscape.SHOULDER + Landscape.CROWN * scale + 2 or here.lake < 1.35 or here.h > Landscape.snowLine(season) - 30 then
+				continue
+			end
+			if Landscape.underBridge(x, z) or Landscape.clearing(x, z, Landscape.CROWN * scale) or Landscape.inRock(x, z, 4) then
+				continue
+			end
+			local dx = Landscape.sample(x + 6, z).h - Landscape.sample(x - 6, z).h
+			local dz = Landscape.sample(x, z + 6).h - Landscape.sample(x, z - 6).h
+			if math.sqrt(dx * dx + dz * dz) / 12 > 0.6 then
+				continue
+			end
+			local crowded = false
+			for _, t in nearby do
+				if (t[1] - x) ^ 2 + (t[2] - z) ^ 2 < 16 * 16 then
+					crowded = true
+					break
+				end
+			end
+			if crowded then
+				continue
+			end
+			table.insert(out, { x, z, here.h, if hash(ix, iz, 35) < 0.3 then "oak" else "pine", scale, hash(ix, iz, 36) * 2 * math.pi })
 		end
 	end
 	return out

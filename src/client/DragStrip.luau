@@ -357,11 +357,12 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	-- venue's pale haze turned the whole sky white-grey and, under the result screen's dim, the race
 	-- looked washed out (Kegan, 2026-12-13). The haze leans halfway to the venue's sky so the sky
 	-- stays blue, and sits a quarter further out so the street keeps its colour.
-	local fog = { color = hex(look.fog):Lerp(hex(look.sky), 0.5), near = look.fogNear * S * 1.25, far = look.fogFar * S * 1.25 }
-	DayNight.setRaceFog(fog)
+	-- (The fog belongs to the race's cars folder: it can't outlive the race, DayNight.Fog.)
 	local carsFolder = Instance.new("Folder")
 	carsFolder.Name = "RaceCars"
 	carsFolder.Parent = world
+	local fog = { color = hex(look.fog):Lerp(hex(look.sky), 0.5), near = look.fogNear * S * 1.25, far = look.fogFar * S * 1.25, owner = carsFolder }
+	DayNight.setRaceFog(fog)
 	-- (Both cars' spoilers and custom panels, so neither comes out as grey boxes. A live race waits
 	-- less, as the other player's countdown has already begun.)
 	Remote.meshesForRacers({ car, rival }, if live then 1.5 else 4)

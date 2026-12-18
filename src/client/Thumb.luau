@@ -68,7 +68,8 @@ end
 -- corner, the car's wheels on the picture's bottom edge and its middle in the middle, as big as
 -- fits (fill: share of the picture). yaw: degrees round from straight ahead (+ shows its right
 -- side, - its left); aspect: the picture's width over its height.
-function Thumb.pose(vp: ViewportFrame, m: Model, o: { yaw: number?, pitch: number?, aspect: number?, fill: number? }): { x0: number, x1: number, y0: number, y1: number }?
+-- middle: centre the car in the picture both ways (an icon), rather than stand it on the bottom edge.
+function Thumb.pose(vp: ViewportFrame, m: Model, o: { yaw: number?, pitch: number?, aspect: number?, fill: number?, middle: boolean? }): { x0: number, x1: number, y0: number, y1: number }?
 	local cam = vp:FindFirstChildOfClass("Camera") or Instance.new("Camera")
 	cam.FieldOfView = 26
 	local cf, ext = m:GetBoundingBox()
@@ -97,6 +98,14 @@ function Thumb.pose(vp: ViewportFrame, m: Model, o: { yaw: number?, pitch: numbe
 	local fill = o.fill or 0.92
 	local tv = math.tan(math.rad(cam.FieldOfView / 2))
 	local centre = cf.Position
+	if o.middle then
+		-- The middle of what you can see (the model's box can hold invisible helpers off to one side).
+		local lo, hi = corners[1], corners[1]
+		for _, c in corners do
+			lo, hi = lo:Min(c), hi:Max(c)
+		end
+		centre = (lo + hi) / 2
+	end
 	local f = -dir
 	local right = f:Cross(Vector3.yAxis).Unit
 	local up = right:Cross(f).Unit
@@ -120,11 +129,19 @@ function Thumb.pose(vp: ViewportFrame, m: Model, o: { yaw: number?, pitch: numbe
 	end
 	-- Then, from that spot, tip the camera up until the wheels touch the bottom edge: the car is
 	-- still seen from the same low angle, it just stands at the foot of the picture.
-	local _, _, y0 = measure(dist)
-	local below = math.atan(-y0 * tv)
-	local tilt = math.atan(tv * 0.985) - below
+	local mx0, mx1, y0, my1 = measure(dist)
 	local from = centre + dir * dist
-	local look = (f * math.cos(tilt) + up * math.sin(tilt)).Unit
+	local look
+	if o.middle then
+		-- Turn the camera so the car's picture sits in the middle both ways.
+		local yawBy = math.atan((mx0 + mx1) / 2 * tv * aspect)
+		local tiltBy = math.atan((y0 + my1) / 2 * tv)
+		look = (f + right * math.tan(yawBy) + up * math.tan(tiltBy)).Unit
+	else
+		local below = math.atan(-y0 * tv)
+		local tilt = math.atan(tv * 0.985) - below
+		look = (f * math.cos(tilt) + up * math.sin(tilt)).Unit
+	end
 	cam.CFrame = CFrame.lookAt(from, from + look, Vector3.yAxis)
 	cam.Parent = vp
 	vp.CurrentCamera = cam
@@ -173,9 +190,13 @@ end
 
 -- A car in a whole paint job (its colour in its finish, and its stripes), its custom paint, the
 -- hat it wears, its mods, its trim and its skins.
-function Thumb.car(id: string, size: UDim2, job: Paint.Job, hat: any?, mods: { string }?, panels: any?, trim: any?, skin: string?, modSkin: any?): ViewportFrame
+-- ready: runs with the dressed model once it's in the picture (to pose it, say).
+function Thumb.car(id: string, size: UDim2, job: Paint.Job, hat: any?, mods: { string }?, panels: any?, trim: any?, skin: string?, modSkin: any?, ready: ((Model) -> ())?): ViewportFrame
 	return Thumb.new("Cars", id, size, nil, nil, function(m)
 		Thumb.dress(m, id, job, hat, mods, panels, trim, skin, modSkin)
+		if ready then
+			ready(m)
+		end
 	end)
 end
 

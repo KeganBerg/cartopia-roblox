@@ -542,6 +542,19 @@ IceCave.start(remotes, function(player: Player, text: string)
 		Prefs.keepIce(player, text)
 	end
 end)
+-- Hollow Pines Funland's Golden Tickets (server/ThemePark, shared/ThemePark), kept like the cave's.
+require(script.ThemePark).start(remotes, function(player: Player, text: string)
+	if Prefs.keepPark then
+		Prefs.keepPark(player, text)
+		end
+	end)
+-- Shipwreck Cove's key and doubloons (server/Cove, shared/Cove). (No new top-level local: this
+-- script is at Luau's limit.)
+require(script.Cove).start(remotes, function(player: Player, text: string)
+	if Prefs.keepCove then
+		Prefs.keepCove(player, text)
+	end
+end)
 remotes.Parent = ReplicatedStorage
 Prefs.start(DataStoreService:GetDataStore("Prefs_v1"), prefsRemote, Players)
 -- The cities and secrets each player has found (their Warp rows wait until then: Prefs.watchFound).
@@ -2681,17 +2694,34 @@ end)
 -- Frostfall Cavern its own smaller one, shared/SideQuests).
 do
 	local list = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SideQuests")) :: any
-	SideQuests.start(function(userId: number, quest: any): boolean
+	local sideQuests = SideQuests.start(function(userId: number, quest: any, bundleOnly: boolean?): boolean
 		if not towns:isOpen(userId) then
 			return false
 		end
 		local gameStore = require(Game.store).useGame
-		local reward = list.reward(quest, tonumber(towns:save(userId).level) or 1)
 		local prize = quest.prize or {}
+		-- A secret's prize bundle (Kegan's OP prizes): its aura first (server/Rolls, kept on
+		-- QuestHooks: this chunk is at its locals limit), so nothing goes in twice if the player's
+		-- rolls aren't loaded yet (then it's tried again later).
+		if prize.aura then
+			local r = (QuestHooks :: any).rolls
+			if not r or not r:has(userId) then
+				return false
+			end
+			local owned = r.records[userId].auras[prize.aura]
+			if not owned then
+				if not r:grantAura(userId, prize.aura) then
+					return false
+				end
+				-- (Worn at once, so its luck is on straight away.)
+				pcall(r.wear, r, userId, prize.aura)
+			end
+		end
+		local reward = if bundleOnly then { coins = 0 } else list.reward(quest, tonumber(towns:save(userId).level) or 1)
 		towns:_with(userId, function(s: any)
-			local change: { [string]: any } = { updatedAt = now(), coins = (s.coins or 0) + reward.coins }
-			if reward.bucks then
-				change.bucks = (s.bucks or 0) + reward.bucks
+			local change: { [string]: any } = { updatedAt = now(), coins = (s.coins or 0) + reward.coins + (prize.coins or 0) }
+			if reward.bucks or prize.gems then
+				change.bucks = (s.bucks or 0) + (reward.bucks or 0) + (prize.gems or 0)
 			end
 			-- The Catacombs' cars (shared/SideQuests prize.car): one each, never twice.
 			local def = prize.car and (require(Game.data) :: any).carDef(prize.car)
@@ -2712,10 +2742,12 @@ do
 				warn(`[Cartopia] side quest car {prize.car} isn't in the game's cars`)
 			end
 			gameStore.setState(change)
-			s.toast(`📜 {quest.name}: {Codes.describe(reward)}!`)
+			if not prize.aura then
+				s.toast(`📜 {quest.name}: {Codes.describe(reward)}!`)
+			end
 		end)
 		-- The Catacombs' trophies (server/Events.award; EventDefs.SPECIAL).
-		if prize.trophy then
+		if prize.trophy and not bundleOnly then
 			local ev = (QuestHooks :: any).events
 			if ev then
 				pcall(ev.award, ev, userId, prize.trophy)
@@ -2728,6 +2760,10 @@ do
 		end
 		return true
 	end)
+	-- The Star Circle's radios and telescope (server/StarCircle) mark the quest's state.
+	require(script.StarCircle).start(remotes, sideQuests)
+	-- The Founder's Key's vault dials (server/CityKey).
+	require(script.CityKey).start(remotes, sideQuests)
 end
 
 local rollsInfo: (Player) -> any
@@ -2816,6 +2852,7 @@ do
 		return (if shiny then shiny.name .. " " else "") .. carName(model)
 	end
 	rolls = Rolls.new({
+		-- (QuestHooks.rolls, set below: the side quests' prize bundles give auras.)
 		now = os.time,
 		rand = function(): number
 			return rand:NextNumber()
@@ -3019,6 +3056,7 @@ do
 			end
 		end,
 	})
+	;(QuestHooks :: any).rolls = rolls
 	-- Goal chests and level ups give potions.
 	towns.onChange = function(userId: number, before: any, after: any)
 		if not rolls:has(userId) then
@@ -3719,6 +3757,15 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return nil, "too soon"
 			end
 			player:SetAttribute("PlaceTravelAt", t)
+			if spot.drive then
+				-- (A secret road: back in your car on it, facing the way in.)
+				local at = Vector3.new(spot.x, spot.y, spot.z)
+				if not placeInCar(player, CFrame.lookAt(at, at + Vector3.new(spot.dx, 0, spot.dz))) then
+					return nil, "can't drive here"
+				end
+				-- (The client keeps its driving camera: "drive", not the walking one.)
+				return "drive", nil
+			end
 			Drive.set(player, false)
 			setVisiting(player, nil)
 			local at = Vector3.new(spot.x, spot.y + 4, spot.z)
@@ -3812,12 +3859,22 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			end
 			local hp = hostRoot.Position
 			local Shared = ReplicatedStorage.Shared
-			for _, name in { "Sewer", "IceCave", "Catacombs" } do
+			for _, name in { "Sewer", "IceCave", "Catacombs", "Cove" } do
 				local m = Shared:FindFirstChild(name)
 				local ok, inside = pcall(function()
 					return m ~= nil and (require(m) :: any).inside(hp.X, hp.Y, hp.Z) == true
 				end)
 				if ok and inside then
+					return nil, "friend secret"
+				end
+			end
+			do
+				-- (Up the Rooftop Run or the Sky Climb: no lifts to a friend part way up.)
+				local ok, up = pcall(function()
+					local Sky = require(Shared:WaitForChild("SkyRun")) :: any
+					return (Sky.onRun(hp.X, hp.Y - 3, hp.Z) or 0) >= 3 or (hp.Y > 1700 and Sky.inside(hp.X, hp.Y, hp.Z))
+				end)
+				if ok and up then
 					return nil, "friend secret"
 				end
 			end

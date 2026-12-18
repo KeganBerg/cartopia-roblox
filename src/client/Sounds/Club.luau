@@ -222,7 +222,7 @@ function Club.start()
 			heardWant = off
 			audible = n > 0.05
 		end
-		Mixer.ease(s, n, 0.5, dt)
+		Mixer.ease(s, n * ClubHear.GAIN, 0.5, dt)
 	end)
 end
 

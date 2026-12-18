@@ -36,10 +36,42 @@ local Catacombs = (
 		else (require :: any)("./Catacombs")
 ) :: any
 
+local Cove = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Cove"))
+		else (require :: any)("./Cove")
+) :: any
+
 local FarmProps = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FarmProps"))
 		else (require :: any)("./FarmProps")
+) :: any
+
+local Skyframe = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Skyframe"))
+		else (require :: any)("./Skyframe")
+) :: any
+local SkyRun = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SkyRun"))
+		else (require :: any)("./SkyRun")
+) :: any
+local CityKey = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("CityKey"))
+		else (require :: any)("./CityKey")
+) :: any
+local StarCircle = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("StarCircle"))
+		else (require :: any)("./StarCircle")
+) :: any
+local ThemePark = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ThemePark"))
+		else (require :: any)("./ThemePark")
 ) :: any
 
 local SideQuests = {}
@@ -52,7 +84,8 @@ SideQuests.DONE = 99 -- the step a finished quest is on
 -- heights the player's middle (HumanoidRootPart) must be between to count as there.
 -- needs: a flag the server must have set for the player first (e.g. "IceVault": the ice cave's vault is open).
 -- hidden: no sparkle clue at it until you're right by it (a spot that's the secret to find).
-export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string?, needs: string?, hidden: boolean? }
+-- reach: closer than REACH (a strongbox inside a crane cab: not from the deck outside it).
+export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string?, needs: string?, hidden: boolean?, reach: number? }
 export type Quest = {
 	id: string,
 	name: string,
@@ -63,7 +96,10 @@ export type Quest = {
 	title: string?, -- a secret one's title
 	pay: { coins: number, coinsPerLevel: number, bucks: number? }?, -- its own reward (Kegan's), not PAY
 	stay: boolean?, -- a giver's quest that ends at its last spot (no going back to the giver)
-	prize: { car: string?, trophy: string?, theme: string? }?, -- what else it gives (server pays it)
+	-- What else it gives (server pays it). A secret's prize bundle (Kegan's OP prizes, 2026-12-18:
+	-- its own car, big coins and gems, its title and a luck aura) has an aura: the server pays the
+	-- bundle once, also to players who finished the quest before the bundle was added.
+	prize: { car: string?, trophy: string?, theme: string?, aura: string?, coins: number?, gems: number? }?,
 }
 
 local function ground(x: number, z: number): number
@@ -309,31 +345,80 @@ local function build(): { Quest }
 		})
 	end
 
-	-- Secret: the crop circle. A flattened ring in a far field, a radio on a silo, a hilltop.
+	-- Secret: Strange Signals (shared/StarCircle), the Star Circle's long chain (Kegan's plan,
+	-- 2026-12-18): a crop circle and the silo's radio (the chain's first two steps, as before), then
+	-- three more circles on other farms, one a night, each with a star sign burned in; the radios at
+	-- three cliff camps, each tuned to its frequency for one number; Stargazer Point's telescope at
+	-- night, aimed by those numbers, with the four signs matched to their stars; and the falling
+	-- star's crater in the south woods (its own clearing, shared/Landscape.CLEARINGS).
+	-- (Steps 1 to 3 kept their places from the short chain: a player part way keeps their step.)
 	do
 		local f = farmToward("barn", 1, 1)
 		local cx, cz = field(f, 0, 330)
 		local g = farmToward("dairy", 0.3, 1)
 		local rx, rz = farmAt(g, -50, 30)
+		local steps: { Step } = {
+			spot(cx, cz, "A perfect ring pressed into the field, a star sign burned in its middle... and static, coming from a silo nearby."),
+			spot(rx, rz, "The old radio on the silo reads out numbers: 'ninety one point three... one oh three point seven... eighty seven point nine'. Then: 'watch the fields at night'."),
+		}
+		-- Three more circles, one a night (each needs a night after the last step: server/SideQuests).
+		local more = {
+			{ "windmill", 1, 0.3, "Another circle, burned into the field overnight: a second star sign. Tomorrow night, look for the next one by the orchards." },
+			{ "orchard", -1, 0.4, "A third circle and a third sign. The last one will come tomorrow night, out by the hay farms." },
+			{ "hay", 0.6, -1, "The fourth circle! Four star signs now. The silo's numbers must be frequencies: try the old radios at the cliff camps, starting at Ironcrag Ranger Station." },
+		}
+		for _, m in more do
+			local h = farmToward(m[1], m[2], m[3])
+			local x, z = field(h, 0, 300)
+			local st = spot(x, z, m[4])
+			st.needs = "NewNight:circle"
+			table.insert(steps, st)
+		end
+		-- The camps' radios, each tuned for its number (shared/StarCircle.RADIOS, in order).
+		local campAt: { [string]: any } = {}
+		for _, c in Landscape.CAMPS do
+			campAt[c.kind] = c
+		end
+		local nextWords = {
+			ranger = "Next, Eagle Rock Lookout's radio.",
+			lookout = "One more: the radio at the Old Granite Quarry.",
+			quarry = "Three numbers: a place in the sky. Take them to Stargazer Point's telescope, at night.",
+		}
+		for _, r in StarCircle.RADIOS do
+			local c = campAt[r.kind]
+			local u, v = StarCircle.RADIO_AT[1], StarCircle.RADIO_AT[2]
+			local x, z = c.x + c.ax * u + c.ox * v, c.z + c.az * u + c.oz * v
+			table.insert(steps, {
+				x = x,
+				y = c.y,
+				z = z,
+				needs = StarCircle.tuneKey(r.kind),
+				reach = StarCircle.NEAR,
+				text = `{r.camp}'s radio, on {r.freq}: '{string.lower(r.what)}... {r.words}'. {r.what} {r.number}. {nextWords[r.kind]}`,
+			})
+		end
 		-- (Stargazer Point's telescope, at the foot of the rim's cliffs: shared/Landscape.CAMPS,
 		-- shared/FarmProps.camp.)
-		local hx, hz = 0, 0
-		for _, c in Landscape.CAMPS do
-			if c.kind == "stargazer" then
-				hx, hz = c.x + c.ax * 16 + c.ox * 4, c.z + c.az * 16 + c.oz * 4
-			end
-		end
+		local sg = campAt.stargazer
+		local hx, hz = sg.x + sg.ax * 16 + sg.ox * 4, sg.z + sg.az * 16 + sg.oz * 4
+		table.insert(steps, {
+			x = hx,
+			y = sg.y,
+			z = hz,
+			needs = StarCircle.SCOPE_KEY,
+			reach = StarCircle.NEAR,
+			text = "The four signs shine in the telescope... and one star falls, burning, into the south woods!",
+		})
+		local cr = Landscape.STAR_CRATER
+		table.insert(steps, { x = cr.x, y = ground(cr.x, cr.z), z = cr.z, text = "A smoking crater, a glowing star at its heart... and a car, made of the night sky." })
 		table.insert(quests, {
 			id = "circle",
 			name = "Strange Signals",
 			secret = true,
-			steps = {
-				spot(cx, cz, "A perfect ring pressed into the field... and static, coming from a silo nearby."),
-				spot(rx, rz, "The old radio on the silo crackles: 'Stargazer Point... south, under the cliffs at the world's edge'."),
-				spot(hx, hz, "Lights blink over the cliffs, seen through Stargazer Point's telescope. You were here."),
-			},
+			steps = steps,
 			finish = "Secret Side Quest found!",
 			title = "Stargazer",
+			prize = { car = "starseeker", aura = "shootingstar", coins = 200000, gems = 2000 },
 		})
 	end
 	-- Secret: Highvale's lost key. A note on the sign, an alley, a bench in the square.
@@ -347,6 +432,17 @@ local function build(): { Quest }
 		local inward = if mid0 < lines[5] then -1 else 1
 		local ax, az = lines[5] + 19 * inward, (lines[2] + lines[3]) / 2
 		local bx, bz = (lines[1] + lines[2]) / 2 + 22, (lines[1] + lines[2]) / 2
+		-- Then the long chain (shared/CityKey, Kegan's plan 2026-12-18): seven clues across
+		-- Highvale and Meridian City, four with a number, and the vault under the fountain.
+		-- (Steps 1 to 3 kept their places: a player part way keeps their step.)
+		local k = CityKey.spots()
+		local function at(p: any, text: string, extra: { [string]: any }?): Step
+			local st: Step = { x = p.x, y = p.y, z = p.z, text = text }
+			for key, v in extra or {} do
+				(st :: any)[key] = v
+			end
+			return st
+		end
 		table.insert(quests, {
 			id = "cityKey",
 			name = "The Founder's Key",
@@ -354,10 +450,19 @@ local function build(): { Quest }
 			steps = {
 				{ x = sx, y = cy, z = sz, text = "Scratched on the back of the HIGHVALE sign: 'the key sleeps where the city ends'." },
 				{ x = ax, y = cy, z = az, text = "At the last street, a chalk arrow: 'rest where it all began'." },
-				{ x = bx, y = cy, z = bz, text = "Under the square's bench, an old brass key. The founder's!" },
+				{ x = bx, y = cy, z = bz, text = "Under the square's bench, an old brass key, the founder's! Its bow is stamped with a little weather vane, like the one on the square's lawn." },
+				at(k.vane, `The old weather vane creaks round. Its tail is cut into a 9, and its arrow points down the street to {k.books.name}.`),
+				at(k.books, `In {k.books.name}'s book return, a slip a hundred years overdue: 'Return to the {k.bus.street} bus stop, Meridian City'.`),
+				at(k.bus, "On the bus stop's map, a pin hole marked 3, at the street corner just along. Something's written on the drain cover there."),
+				at(k.manhole, `Cast in the drain cover: 'Where rings in windows shine and glow, ask the jeweller what they know'. {k.jeweller.name} is the nearest.`),
+				at(k.jeweller, `{k.jeweller.name}'s board: 'WE BUY OLD KEYS. Ask for lot 5'. Scrawled under it: 'the pigeon in Highvale's square remembers'.`),
+				at(k.pigeon, "The stone pigeon's plinth is carved with a 7. Its beak points at the bench across the lawn."),
+				at(k.plaque, "The bench's brass plaque: 'For the founder, who kept his gold under the water'. Four numbers, four dials: the hatch by the fountain!"),
+				at(k.hatch, "The dials click round and the hatch by the fountain swings open: the founder's vault!", { needs = CityKey.VAULT_KEY, reach = CityKey.NEAR }),
 			},
 			finish = "Secret Side Quest found!",
 			title = "City Sleuth",
+			prize = { car = "skeletonkey", aura = "brass", coins = 175000, gems = 1750 },
 		})
 	end
 	-- Secret: the lantern trail. A lantern in a hedgerow, a lonely farm, the windmill.
@@ -379,6 +484,7 @@ local function build(): { Quest }
 			},
 			finish = "Secret Side Quest found!",
 			title = "Night Owl",
+			prize = { car = "wisp", aura = "wisp", coins = 150000, gems = 1500 },
 		})
 	end
 	-- Secret: Under Meridian (shared/Sewer). A squeaking drain in the city's square, three valves
@@ -407,6 +513,7 @@ local function build(): { Quest }
 			steps = steps,
 			finish = "Secret Side Quest found!",
 			title = "Sewer King",
+			prize = { car = "sludgecat", aura = "toxic", coins = 350000, gems = 3500 },
 		})
 	end
 	-- Secret: Frostfall Cavern (shared/IceCave). The frozen falls at the top of the mountain pass,
@@ -426,7 +533,34 @@ local function build(): { Quest }
 			},
 			finish = "Secret Side Quest found!",
 			title = "Ice Breaker",
+			prize = { car = "glacier", aura = "permafrost", coins = 325000, gems = 3250 },
 			pay = { coins = 400, coinsPerLevel = 150, bucks = 10 },
+		})
+	end
+	-- Secret: Shipwreck Cove (shared/Cove). The Saltwind's wreck on the lake's east shore: her crow's
+	-- nest (the Brass Key), her cabin (the captain's log), the grotto behind the falls (the third
+	-- doubloon), then the vault's chest once its door is open (three doubloons). Kegan's prize bundle
+	-- (2026-12-18: "Yes, as proposed").
+	do
+		local sign = Cove.SIGN
+		local key = Cove.SPOTS.key
+		local desk = Cove.SPOTS.d2
+		local d3 = Cove.SPOTS.d3
+		local c = Cove.CHEST
+		table.insert(quests, {
+			id = "cove",
+			name = "The Saltwind's Hoard",
+			secret = true,
+			steps = {
+				{ x = sign.x, y = sign.y, z = sign.z, text = "The Saltwind, lost 1887. A lantern burns in her crow's nest... climb her rigging and see what's up there." },
+				{ x = key.x, y = key.y, z = key.z, band = { key.y - 3, key.y + 8 }, needs = "CoveKey", hidden = true, text = "Young Tam's hiding place! The Brass Key opens the captain's cabin at her stern. Cross the flooded hold to reach it." },
+				{ x = desk.x, y = desk.y, z = desk.z, band = { desk.y - 3, desk.y + 8 }, needs = "CoveKey", hidden = true, text = "The captain's log: three doubloons open her vault behind the white water. Find the way behind the waterfall." },
+				{ x = d3.x, y = d3.y, z = d3.z, band = { d3.y - 3, d3.y + 8 }, hidden = true, text = "The smugglers' lantern, and the last doubloon! Now to the vault's round door." },
+				{ x = c.x, y = c.y, z = c.z, band = { c.y - 4, c.y + 14 }, needs = "CoveVault", hidden = true, text = "The Saltwind Vault! The Tidebreaker, the captain's hoard and the Tidecaller aura are yours, Cove Raider!" },
+			},
+			finish = "Secret Side Quest found!",
+			title = "Cove Raider",
+			prize = { car = "tidebreaker", aura = "tidecaller", coins = 250000, gems = 2500 },
 		})
 	end
 	-- Secret: the Catacombs (shared/Catacombs), four quests, one a level. Old Silas at the quarry
@@ -501,7 +635,130 @@ local function build(): { Quest }
 			finish = "The Catacombs are conquered!",
 			title = "Lord of the Catacombs",
 			pay = { coins = 1500, coinsPerLevel = 400, bucks = 50 },
-			prize = { car = "hellhound", trophy = "hellfire", theme = "inferno" },
+			prize = { car = "hellhound", trophy = "hellfire", theme = "inferno", aura = "hellfire", coins = 750000, gems = 7500 },
+		})
+	end
+	-- Secret: the Skyframe (shared/Skyframe), the half-built skyscraper by the Seaport. In through
+	-- the loose hoarding panel, the hoist key off the foreman's desk, up the scaffold and the
+	-- concrete floors to the hoist on Floor 12, up the bare steel to Floor 40, the crane's mast to
+	-- its cab. Kegan's prize (2026-12-18): the Highrise (135 PI), the Steelstorm aura (x2 luck),
+	-- 1,000 gems, 50,000 coins + 2,500 a level, the Skywalker title.
+	do
+		local function at(a: number, y: number, l: number, text: string, band: { number }, reach: number?): Step
+			local x, _, z = Skyframe.at(a, y, l)
+			return { x = x, y = y, z = z, band = band, text = text, hidden = true, reach = reach }
+		end
+		local G = Skyframe.G
+		local function floor(k: number): { number }
+			local y = Skyframe.floorY(k)
+			return { y + 0.5, y + 9 }
+		end
+		local gap, desk, sw, ch = Skyframe.GAP, Skyframe.DESK, Skyframe.SWITCH, Skyframe.CHEST
+		local C = Skyframe.CHECKS
+		table.insert(quests, {
+			id = "skyframe",
+			name = "The Skyframe",
+			secret = true,
+			steps = {
+				at(gap.a + 22, G, gap.l, "Behind the hoarding: a whole building site, left as it was. The site office might say where the way up starts.", { G - 2, G + 9 }),
+				at(desk.a, desk.y, desk.l, "The HOIST KEY! The hoist runs from Floor 12. Up the scaffold to Floor 4, then find each floor's way up.", { desk.y + 0.5, desk.y + 7 }, 8),
+				at(sw.a, sw.y, sw.l, "The key turns and the hoist hums into life. Ride the cage up to Floor 24.", floor(12), 10),
+				at(C[4].a, Skyframe.floorY(24), C[4].l, "The concrete ends at Floor 24. Bare steel from here: beams, ladders, the crane's swinging load.", floor(24)),
+				at(C[5].a, Skyframe.floorY(32), C[5].l, "Floor 32. The goods hoist on the far side runs up to 36. Mind the loose planks.", floor(32)),
+				at(C[6].a, Skyframe.floorY(40), C[6].l, "Topped out, Floor 40! Across the crane's tie and up its mast to the cab.", floor(40)),
+				at(ch.a, Skyframe.SLEW_Y, ch.l, "The foreman's strongbox! The Highrise, the Steelstorm aura, a pile of gems and coins, and the Skywalker title are yours.", { Skyframe.SLEW_Y + 0.5, Skyframe.SLEW_Y + 8 }, 5),
+			},
+			finish = "Secret Side Quest found!",
+			title = "Skywalker",
+			-- Kegan's pick (2026-12-18): 50,000 coins + 2,500 per level, 1,000 gems. The flat part is
+			-- the prize bundle (paid once, also to anyone who finished before); the per-level part is pay.
+			pay = { coins = 0, coinsPerLevel = 2500 },
+			prize = { car = "highrise", aura = "steelstorm", coins = 50000, gems = 1000 },
+		})
+	end
+	-- Secret: the Rooftop Run and the Sky Climb (shared/SkyRun). A fire escape behind a podium in
+	-- downtown Meridian goes up and up: over billboards, a crane, scaffolds and window cradles to a
+	-- crow's nest on the tallest spire, each checkpoint a step. From the crow's nest the Sky Climb
+	-- goes on, way above the map, over floating cars, shops, a funfair, a storm and space, to the
+	-- Summit. Kegan's prizes (2026-12-18): the spire 50,000 coins, 500 gems and Rooftop Runner; the
+	-- Summit 1,000,000 coins, 10,000 gems, Above the Clouds, the Stratos and the Stratosphere aura.
+	do
+		local function at(c: any, text: string, extra: { [string]: any }?): Step
+			local s: Step = { x = c.x, y = c.y, z = c.z, band = { c.y - 1, c.y + 9 }, text = text }
+			for k, v in extra or {} do
+				(s :: any)[k] = v
+			end
+			return s
+		end
+		SkyRun.stands() -- (laid out first: the spots below are its own)
+		local f = SkyRun.FIRE_ESCAPE
+		local steps: { Step } = {
+			{ x = f.x, y = f.y, z = f.z, band = { f.y - 2, f.y + 16 }, hidden = true, text = "A fire escape that keeps going up, and someone's scrawled on the bin: \"UP IS THE ONLY WAY\". Climb!" },
+		}
+		local rooftop = SkyRun.rooftopChecks()
+		for i, c in rooftop do
+			if i < #rooftop then
+				table.insert(steps, at(c, `{c.label}! Keep climbing: the tallest spire is the top.`))
+			else
+				table.insert(steps, at(c, "The crow's nest, the very top of Meridian! 50,000 coins, 500 gems and the Rooftop Runner title are yours. And over your head... things floating in the sky?"))
+			end
+		end
+		table.insert(quests, {
+			id = "rooftop",
+			name = "The Rooftop Run",
+			secret = true,
+			steps = steps,
+			finish = "Secret Side Quest found!",
+			title = "Rooftop Runner",
+			pay = { coins = 50000, coinsPerLevel = 0, bucks = 500 },
+		})
+		local nest = rooftop[#rooftop]
+		local sky: { Step } = {
+			at(nest, "Over the crow's nest, a road of floating cars climbs into the clouds. Only up from here!", { needs = "Rooftop" }),
+		}
+		local up = SkyRun.skyChecks()
+		for i, c in up do
+			if i < #up then
+				table.insert(sky, at(c, `{c.label}! Higher and higher: the Summit is above the clouds.`))
+			else
+				table.insert(sky, at(c, "The Summit, above the clouds! 1,000,000 coins, 10,000 gems, the Stratos, the Stratosphere aura and the Above the Clouds title are yours."))
+			end
+		end
+		table.insert(quests, {
+			id = "skyclimb",
+			name = "The Sky Climb",
+			secret = true,
+			steps = sky,
+			finish = "You beat the Sky Climb!",
+			title = "Above the Clouds",
+			-- (All of it in the prize bundle: Kegan's 1,000,000 coins and 10,000 gems, nothing on top.)
+			pay = { coins = 0, coinsPerLevel = 0, bucks = 0 },
+			prize = { car = "stratos", aura = "stratosphere", coins = 1000000, gems = 10000 },
+		})
+	end
+	-- Secret: Hollow Pines Funland (shared/ThemePark), the fairground left to the woods in 1987.
+	-- Madame Zara's fortune machine on the midway wants three Golden Tickets (the Thunder Pine's
+	-- summit, the funhouse's mirror maze, the carousel's roof); with them the power comes back and
+	-- the Big Wheel's gate opens: the chest is in the top gondola. Kegan's prize (2026-12-18, "Build
+	-- it as shown"): the Midway Phantom, 25,000 + 2,500 a level, 750 gems, Last Rider, and the
+	-- Carnival Lights aura (x2 luck while worn).
+	do
+		local z = ThemePark.ZARA_AT
+		local c = ThemePark.CHEST
+		table.insert(quests, {
+			id = "funland",
+			name = "Hollow Pines Funland",
+			secret = true,
+			steps = {
+				{ x = z.x, y = z.y, z = z.z, text = "Madame Zara's fortune machine flickers: \"Three GOLDEN TICKETS wake the park. One on the Thunder Pine's summit, one lost in Laughing Jack's mirror maze, one on top of the carousel.\"" },
+				{ x = z.x, y = z.y, z = z.z, needs = "ParkPower", text = "Zara takes the tickets and the lights blaze back on! The Big Wheel's cage swings open. The last riders' chest waits in the top gondola." },
+				{ x = c.x, y = c.y, z = c.z, band = { c.y - 3, c.y + 9 }, needs = "ParkPower", text = "The last riders' chest! The Midway Phantom, the Carnival Lights aura and a fortune in coins and gems are yours." },
+			},
+			finish = "Secret Side Quest found!",
+			title = "Last Rider",
+			-- (25,000 + 2,500 a level: the level part as its pay, the rest in the bundle.)
+			pay = { coins = 0, coinsPerLevel = 2500 },
+			prize = { car = "phantom", aura = "carnival", coins = 25000, gems = 750 },
 		})
 	end
 	return quests
@@ -529,6 +786,33 @@ for _, q in SideQuests.LIST do
 end
 
 -- What a quest pays at a level.
+-- The night a moment belongs to (for steps one a night: Step.needs "NewNight:<quest id>"): the
+-- shared town clock's day is 20 minutes (game/clock DAY_MS), and its night opens just past 0.25 of
+-- the way through (game/clock isNight, warped), so the count goes up at 0.2: a step reached by day
+-- counts toward the night before, and that day's own night is a new one.
+SideQuests.DAY_MS = 20 * 60000
+function SideQuests.nightId(ms: number): number
+	return math.floor(ms / SideQuests.DAY_MS - 0.2)
+end
+
+-- Whether (x, z) is by the Star Circle's crater (in the south woods' hills, short of the farmland:
+-- server/SideQuests checks quests there too).
+function SideQuests.nearCrater(x: number, z: number): boolean
+	local c = Landscape.STAR_CRATER
+	return (x - c.x) ^ 2 + (z - c.z) ^ 2 < 300 * 300
+end
+
+-- The quests with a step that needs a new night (the server stamps the night each step is reached).
+SideQuests.NIGHTLY = {} :: { string }
+for _, q in SideQuests.LIST do
+	for _, st in q.steps do
+		if st.needs == `NewNight:{q.id}` then
+			table.insert(SideQuests.NIGHTLY, q.id)
+			break
+		end
+	end
+end
+
 function SideQuests.reward(q: Quest, level: number): { coins: number, bucks: number? }
 	local own = q.pay
 	if own then
@@ -540,8 +824,9 @@ function SideQuests.reward(q: Quest, level: number): { coins: number, bucks: num
 	}
 end
 
-local function near(x: number, z: number, px: number, pz: number): boolean
-	return (x - px) ^ 2 + (z - pz) ^ 2 <= SideQuests.REACH * SideQuests.REACH
+local function near(x: number, z: number, px: number, pz: number, reach: number?): boolean
+	local r = reach or SideQuests.REACH
+	return (x - px) ^ 2 + (z - pz) ^ 2 <= r * r
 end
 
 -- Whether a player at (px, py, pz) is at step s (py: their middle's height; a step with a band
@@ -556,7 +841,7 @@ local function at(s: Step, px: number, pz: number, py: number?, flags: { [string
 	if s.needs and not (flags and flags[s.needs]) then
 		return false
 	end
-	return near(s.x, s.z, px, pz)
+	return near(s.x, s.z, px, pz, s.reach)
 end
 SideQuests.at = at
 

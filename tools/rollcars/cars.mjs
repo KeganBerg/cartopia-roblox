@@ -95,7 +95,66 @@ export const ROLL_CARS = [
   },
   {
     id: 'hellhound', name: 'Hellhound', body: 'hellhound', geo: 'hellhoundGeo', cls: 'super', price: 640000, unlockLevel: 1, event: true,
-    power: 101, grip: 95, weight: 28, skill: 'nitro', likes: ['haunted', 'glasstower', 'club'], colors: ['#140606', '#2b0a0a', '#0a0a0a'],
+    power: 152, grip: 135, weight: 20, skill: 'nitro', likes: ['haunted', 'glasstower', 'club'], colors: ['#140606', '#2b0a0a', '#0a0a0a'],
     shape: { len: 1.46, wid: 0.86, body: 0.2, lift: 0.07, cabinLen: 0.56, cabinH: 0.13, cabinZ: -0.1, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
+  },
+  // The secrets' prize bundle cars (Roblox only, Kegan's OP secret prizes 2026-12-18; shared/
+  // SideQuests prize.car): one each, PI 120 to 145 (harder secrets higher), above every car sold
+  // or rolled. Never rolled, sold or in a crate; event: nothing sells them.
+  {
+    id: 'sludgecat', name: 'Sludgecat', body: 'sludgecat', geo: 'sludgecatGeo', cls: 'muscle', price: 700000, unlockLevel: 1, event: true,
+    power: 139, grip: 124, weight: 26, skill: 'oil', likes: ['haunted', 'lube', 'club'], colors: ['#3fbf3a', '#1d2b1f', '#9be22d'],
+    shape: { len: 1.44, wid: 0.84, body: 0.2, lift: 0.08, cabinLen: 0.62, cabinH: 0.14, cabinZ: -0.08, taper: 0.5, fastback: 0.5, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.06 },
+  },
+  {
+    id: 'glacier', name: 'Glacier', body: 'glacier', geo: 'glacierGeo', cls: 'super', price: 700000, unlockLevel: 1, event: true,
+    power: 137, grip: 124, weight: 26, skill: 'freeze', likes: ['glasstower', 'icecream', 'hq'], colors: ['#bfe9ff', '#f4fbff', '#2a6bff'],
+    shape: { len: 1.46, wid: 0.84, body: 0.2, lift: 0.07, cabinLen: 0.6, cabinH: 0.13, cabinZ: -0.1, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
+  },
+  {
+    id: 'starseeker', name: 'Starseeker', body: 'starseeker', geo: 'starseekerGeo', cls: 'sport', price: 650000, unlockLevel: 1, event: true,
+    power: 131, grip: 120, weight: 28, skill: 'slipstream', likes: ['academy', 'helipad', 'cinema'], colors: ['#2b1a5a', '#0e1030', '#5a3fa0'],
+    shape: { len: 1.5, wid: 0.82, body: 0.2, lift: 0.08, cabinLen: 0.76, cabinH: 0.16, cabinZ: -0.13, taper: 0.5, fastback: 0.5, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.06 },
+  },
+  {
+    id: 'skeletonkey', name: 'Skeleton Key', body: 'skeletonkey', geo: 'skeletonkeyGeo', cls: 'muscle', price: 650000, unlockLevel: 1, event: true,
+    power: 130, grip: 119, weight: 28, skill: 'torque', likes: ['cityhall', 'library', 'hq'], colors: ['#b8862e', '#5a2a14', '#2b2b2b'],
+    shape: { len: 1.5, wid: 0.8, body: 0.26, lift: 0.09, cabinLen: 0.48, cabinH: 0.14, cabinZ: -0.26, taper: 0.8, hood: 0, wheel: 0.15, drop: 0.01, nose: 0.02 },
+  },
+  {
+    id: 'wisp', name: "Will-o'-Wisp", body: 'wisp', geo: 'wispGeo', cls: 'sport', price: 600000, unlockLevel: 1, event: true,
+    power: 129, grip: 118, weight: 28, skill: 'smooth', likes: ['haunted', 'diner', 'motel'], colors: ['#cfe8e3', '#2a3a3a', '#e8fffb'],
+    shape: { len: 1.48, wid: 0.8, body: 0.2, lift: 0.09, cabinLen: 0.5, cabinH: 0.13, cabinZ: -0.13, taper: 0.6, hood: 0, wheel: 0.15, drop: 0.01, nose: 0.05 },
+  },
+  // The Skyframe's prize (Roblox only, Kegan's pick 2026-12-18; shared/SideQuests skyframe): the
+  // Highrise, out of the tower crane's cab. PI 135 (Kegan: secret cars 120 to 145, harder secrets
+  // higher). Never rolled, sold or in a crate; event: nothing sells it.
+  {
+    id: 'highrise', name: 'Highrise', body: 'highrise', geo: 'highriseGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
+    power: 148, grip: 128, weight: 24, skill: 'nitro', likes: ['glasstower', 'hq', 'helipad'], colors: ['#ffc61a', '#1c1c1c', '#ff8a00'],
+    shape: { len: 1.48, wid: 0.86, body: 0.2, lift: 0.07, cabinLen: 0.56, cabinH: 0.13, cabinZ: -0.08, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
+  },
+  // The Sky Climb's prize (Roblox only, Kegan's pick 2026-12-18; shared/SideQuests skyclimb): the
+  // hardest secret's car, PI 145, the top of the secret cars' 120-145. Never rolled, sold or in a
+  // crate (not in RollOdds' pools); event: nothing sells it.
+  {
+    id: 'stratos', name: 'Stratos', body: 'stratos', geo: 'stratosGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
+    power: 158, grip: 138, weight: 12, skill: 'nitro', likes: ['glasstower', 'club', 'cinema'], colors: ['#f4f1ea', '#e3c873', '#dbe8f5'],
+    shape: { len: 1.5, wid: 0.84, body: 0.2, lift: 0.07, cabinLen: 0.5, cabinH: 0.14, cabinZ: -0.06, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
+  },
+  // Hollow Pines Funland's prize (Roblox only, Kegan's pick 2026-12-18; shared/SideQuests funland):
+  // a carnival hot rod under a striped tent top. Never rolled, sold or in a crate (not in
+  // RollOdds' pools); event: nothing sells it.
+  {
+    id: 'phantom', name: 'Midway Phantom', body: 'phantom', geo: 'phantomGeo', cls: 'muscle', price: 380000, unlockLevel: 1, event: true,
+    power: 138, grip: 116, weight: 24, skill: 'torque', likes: ['funfair', 'haunted', 'diner'], colors: ['#b3121f', '#f2e6c9', '#1a1a1a'],
+    shape: { len: 1.5, wid: 0.8, body: 0.2, lift: 0.06, cabinLen: 0.5, cabinH: 0.2, cabinZ: -0.12, taper: 0.9, hood: 0, wheel: 0.15, drop: 0.01, nose: 0.03, tyre: 0.16 },
+  },
+  // The Shipwreck Cove's prize (Roblox only, Kegan's pick 2026-12-18; shared/SideQuests "cove"):
+  // a pirate ship made into a hot rod. Never rolled, sold or in a crate (not in RollOdds' pools).
+  {
+    id: 'tidebreaker', name: 'Tidebreaker', body: 'tidebreaker', geo: 'tidebreakerGeo', cls: 'muscle', price: 520000, unlockLevel: 1, event: true,
+    power: 145, grip: 118, weight: 22, skill: 'slipstream', likes: ['waterpark', 'haunted', 'market'], colors: ['#4a2c17', '#1b2a3a', '#c9a24a'],
+    shape: { len: 1.6, wid: 0.86, body: 0.26, lift: 0.08, cabinLen: 0.4, cabinH: 0.1, cabinZ: -0.06, taper: 0.5, hood: 0, wheel: 0.16, drop: 0, nose: 0.08, track: 0.35, tyre: 0.15, open: true },
   },
 ]

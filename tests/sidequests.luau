@@ -8,7 +8,7 @@ local Landscape = require("../src/shared/Landscape")
 local Downtown = require("../src/shared/Downtown")
 
 return function(test)
-	test("side quests: six with givers, nine secret (four the Catacombs' levels), each with a title or prize", function()
+	test("side quests: six with givers, fourteen secret (four the Catacombs' levels, the Rooftop Run, the Sky Climb, the Skyframe, Hollow Pines Funland and Shipwreck Cove), each with a title or prize", function()
 		local side, secret, ids = 0, 0, {}
 		for _, q in Quests.LIST do
 			assert(not ids[q.id], `two quests called {q.id}`)
@@ -22,9 +22,11 @@ return function(test)
 				side += 1
 				assert(q.giver, `{q.id}: no giver`)
 			end
-			assert(#q.steps >= 1 and #q.steps <= (if q.id == "sewer" then 5 else 4), `{q.id}: {#q.steps} steps`)
+			-- (The Rooftop Run's and the Sky Climb's steps are their checkpoints: tests/skyrun.)
+			local most = if q.id == "sewer" or q.id == "cove" then 5 elseif q.id == "circle" then 10 elseif q.id == "cityKey" then 11 elseif q.id == "rooftop" or q.id == "skyclimb" then 40 elseif q.id == "skyframe" then 7 else 4
+			assert(#q.steps >= 1 and #q.steps <= most, `{q.id}: {#q.steps} steps`)
 		end
-		assert(side == 6 and secret == 9, `{side} side, {secret} secret`)
+		assert(side == 6 and secret == 14, `{side} side, {secret} secret`)
 	end)
 
 	test("side quests: every spot is past the mountains, inside the world, not in a building", function()
@@ -48,13 +50,22 @@ return function(test)
 			-- (The sewer's spots are under Meridian and Frostfall Cavern's in the mountain pass:
 			-- tests/sewer.luau and tests/icecave.luau check those.)
 			-- (The Catacombs': tests/catacombs.luau.)
-			if q.id == "sewer" or q.id == "icecave" or string.sub(q.id, 1, 4) == "cata" then
+			-- (The Rooftop Run's and the Sky Climb's: up Meridian's towers and over them, tests/skyrun. The Skyframe's: tests/skyframe and tests/skyframerun. Hollow Pines Funland's: tests/themepark. Shipwreck Cove's: tests/cove.)
+			if q.id == "sewer" or q.id == "icecave" or q.id == "funland" or q.id == "cove" or string.sub(q.id, 1, 4) == "cata" or q.id == "rooftop" or q.id == "skyclimb" or q.id == "skyframe" then
 				continue
 			end
 			if q.giver then
 				check(q.id .. " giver", q.giver.x, q.giver.y, q.giver.z)
 			end
 			for i, s in q.steps do
+				-- (The Star Circle's falling star lands in the south woods' hills: tests/starcircle.)
+				if q.id == "circle" and i == #q.steps then
+					continue
+				end
+				-- (The City Key's bus stop, drain cover and jeweller are in Meridian City: tests/citykey.)
+				if q.id == "cityKey" and i >= 6 and i <= 8 then
+					continue
+				end
 				check(`{q.id} {i}`, s.x, s.y, s.z)
 			end
 		end
@@ -117,8 +128,10 @@ return function(test)
 		sq:touch(1, q.steps[1].x, q.steps[1].z)
 		assert(paid == 1, "paid twice")
 		-- A secret one gives its title.
+		-- (Its vault's dials turned right: server/CityKey marks it.)
+		sq:mark(1, "key.vault", 1)
 		for _, st in Quests.byId.cityKey.steps do
-			sq:touch(1, st.x, st.z)
+			sq:touch(1, st.x, st.z, nil, Server.flags(sq.progress[1], false, false, false, false, sq.state[1]))
 		end
 		assert(sq:title(1) == "City Sleuth", `title {sq:title(1)}`)
 	end)

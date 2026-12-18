@@ -541,8 +541,58 @@ Auras.LOOKS = {
 		},
 		trail = { width = 5, life = 2, colors = { "#ffffff", "#ff4dff", "#4dd9ff" } },
 	},
+	-- The secret places' auras (RollOdds.SECRET_AURAS, shared/SideQuests prize.aura). Never rolled.
+	-- The Sky Climb's Stratosphere: a cloud underfoot, white wisps and gold feathers rising off you
+	-- into a sky-blue halo, a gold ring turning round you like the Summit's rim, sunbeams up.
+	stratosphere = {
+		colors = { "#ffffff", "#9fd3ff", "#ffd54f" },
+		blurb = "The Sky Climb's prize: a cloud underfoot, gold feathers rising into the blue",
+		icon = FEATHER,
+		emit = {
+			{ at = V(0, FEET + 0.3, 0), tex = WISP, rate = 3, life = { 1.6, 2.2 }, speed = { 0.2, 0.5 }, spread = 70, size = { 3.2, 4.4 }, light = 0.4, spin = 30, colors = { "#ffffff", "#e3f2ff" } },
+			{ at = V(0, FEET + 0.2, 0), tex = WISP, rate = 1.5, life = { 1.8, 2.4 }, speed = { 0.01, 0.01 }, size = { 6, 7.5 }, light = 0.35, colors = { "#ffffff", "#cfe8ff" }, locked = true, flat = true, spin = 25 },
+			{ at = V(0, -1, 0), tex = FEATHER, rate = 5, life = { 1.8, 2.4 }, speed = { 1.5, 2.5 }, spread = 35, size = { 0.55, 0.4 }, accel = V(0, 1.2, 0), drag = 0.7, spin = 60, light = 0.9, colors = { "#fff3c4", "#ffd54f" } },
+			{ at = V(0, 0, 0), tex = STAR, rate = 6, life = { 1, 1.4 }, speed = { 0.5, 1.2 }, spread = 180, size = { 0.35, 0.35 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#ffe082" } },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 2, life = { 1.2, 1.6 }, speed = { 0, 0 }, size = { 5, 6.5 }, light = 0.6, colors = { "#bfe3ff", "#ffffff" }, locked = true },
+			flatRing(FEET + 0.08, 2.8, { "#ffffff", "#ffd54f" }, 0.9),
+		},
+		rings = {
+			{ y = 0.3, r = 2.9, width = 0.18, colors = { "#ffd54f", "#fff8e1" }, tilt = 14, spin = 0.25 },
+			{ y = 0.3, r = 3.3, width = 0.12, colors = { "#9fd3ff", "#ffffff" }, tilt = -18, spin = -0.18 },
+		},
+		orbits = { { n = 2, r = 2.6, y = 0.6, speed = 0.5, tilt = 14, emit = comet({ "#fff8e1", "#ffd54f" }, 0.8, 0.9) } },
+		pillars = {
+			{ x = 0, z = 0, height = 70, width = 1.2, colors = { "#ffffff", "#9fd3ff" } },
+		},
+		trail = { width = 3.4, life = 1.2, colors = { "#ffffff", "#9fd3ff", "#ffd54f" } },
+	},
 	-- The weekly events' auras (shared/EventDefs, server/Events): each week's theme gives its own
 	-- at 1,500 points. Never rolled.
+	-- Hollow Pines Funland's prize (shared/RollOdds.SECRET_AURAS: x2 luck while worn): a ring of
+	-- warm marquee bulbs turning round you like a carousel's, a second ring the other way, and
+	-- confetti in the park's colours tumbling down.
+	carnival = {
+		colors = { "#fff1b8", "#ff3b4e" },
+		blurb = "Carnival Lights: marquee bulbs turning round you, confetti falling",
+		icon = STAR,
+		emit = {
+			{ at = V(0, 2.6, 0), tex = PETAL, rate = 2, life = { 2.2, 2.8 }, speed = { 1.5, 2.5 }, spread = 70, size = { 0.3, 0.26 }, accel = V(0, -1.6, 0), spin = 160, drag = 1.2, flip = 12, colors = { "#ff3b4e" } },
+			{ at = V(0, 2.6, 0), tex = PETAL, rate = 2, life = { 2.2, 2.8 }, speed = { 1.5, 2.5 }, spread = 70, size = { 0.3, 0.26 }, accel = V(0, -1.6, 0), spin = 160, drag = 1.2, flip = 12, colors = { "#ffd23a" } },
+			{ at = V(0, 2.6, 0), tex = PETAL, rate = 2, life = { 2.2, 2.8 }, speed = { 1.5, 2.5 }, spread = 70, size = { 0.3, 0.26 }, accel = V(0, -1.6, 0), spin = 160, drag = 1.2, flip = 12, colors = { "#3ac6d1" } },
+			{ at = V(0, 2.6, 0), tex = PETAL, rate = 1.5, life = { 2.2, 2.8 }, speed = { 1.5, 2.5 }, spread = 70, size = { 0.3, 0.26 }, accel = V(0, -1.6, 0), spin = 160, drag = 1.2, flip = 12, colors = { "#8a4fd8" } },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 3, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 5, 6.2 }, light = 0.45, colors = { "#ffcf6a" }, locked = true },
+			disc({ "#ffb03a" }, 6.5, 0.5),
+		},
+		rings = {
+			{ y = FEET + 0.08, r = 2.5, width = 0.24, colors = { "#fff1b8", "#ff3b4e" }, spin = 0.3 },
+		},
+		-- The bulbs: warm points, little twinkles left behind like a marquee's chase.
+		orbits = {
+			{ n = 6, r = 2.3, y = 1.6, speed = 0.35, tilt = 0, emit = comet({ "#fff1b8", "#ffc24a" }, 0.75, 1) },
+			{ n = 4, r = 2.6, y = -1.4, speed = -0.28, tilt = 0, emit = comet({ "#ffe7a0", "#ff6a4a" }, 0.7, 1) },
+		},
+		trail = { width = 3, life = 0.9, colors = { "#fff1b8", "#ff3b4e" } },
+	},
 	ev_inferno = {
 		colors = { "#ffe066", "#ff3d00" },
 		blurb = "Inferno Rush: a whirl of fire and rising embers",
@@ -604,6 +654,189 @@ Auras.LOOKS = {
 		},
 		orbits = { { n = 2, r = 2.8, y = 0.2, speed = 0.4, tilt = 24, emit = comet({ "#ffe6a0", "#a64dff" }, 0.9, 0.9) } },
 		trail = { width = 3.2, life = 1, colors = { "#ffe6a0", "#a64dff" } },
+	},
+	-- The secrets' auras (RollOdds.SECRET_AURAS, Kegan's OP secret prizes 2026-12-18): one each
+	-- for the secret that gives it, big and showy (the luck is huge). Never rolled.
+	hellfire = {
+		colors = { "#ffd166", "#ff3d00", "#2a0000" },
+		blurb = "The Hell Gate's fire: flames, burning skulls of smoke and a pillar of fire",
+		icon = EMBER,
+		emit = {
+			{ at = V(0, -2.4, 0), tex = FIRE, rate = 14, life = { 0.6, 0.9 }, speed = { 2, 3.5 }, spread = 25, size = { 1.8, 0.3 }, light = 0.9, colors = { "#ffd166", "#ff3d00", "#8a0000" } },
+			{ at = V(0, -2.4, 0), tex = EMBER, rate = 22, life = { 1.4, 2 }, speed = { 2, 5 }, spread = 50, size = { 0.5, 0.1 }, accel = V(0, 4, 0), drag = 0.6, light = 1, colors = { "#fff1a8", "#ff8a1a", "#ff2d00" } },
+			{ at = V(0, -1, 0), tex = SMOKE, rate = 4, life = { 1.8, 2.4 }, speed = { 1, 2 }, spread = 30, size = { 2, 4 }, accel = V(0, 1.5, 0), colors = { "#3a0a06", "#0a0000" } },
+			flatRing(FEET + 0.06, 3, { "#ff8a1a", "#ff2d00" }, 1),
+			disc({ "#ff3d00" }, 9, 0.9),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 3, width = 0.45, colors = { "#ffe066", "#ff2d00" }, spin = 0.4 },
+			{ y = 0.4, r = 2.8, width = 0.2, colors = { "#ffb347", "#8a0000" }, tilt = 55, spin = 0.8 },
+			{ y = 0.4, r = 2.8, width = 0.2, colors = { "#ff3d00", "#2a0000" }, tilt = -55, spin = -0.8 },
+		},
+		crown = { n = 6, r = 0.85, colors = { "#ffd166", "#ff3d00" } },
+		orbits = {
+			{ n = 3, r = 2.8, y = 0.4, speed = 0.9, tilt = 55, emit = comet({ "#ffe08a", "#ff3d00" }, 1, 1) },
+			{ n = 3, r = 2.4, y = -1.6, speed = -1.1, tilt = -10, emit = comet({ "#fff1a8", "#ff5a00" }, 0.8, 1) },
+		},
+		pillars = { { x = 0, z = 0, height = 110, width = 1.8, colors = { "#ffd166", "#ff3d00", "#8a0000" } } },
+		trail = { width = 4.4, life = 1.6, colors = { "#ffd166", "#ff3d00", "#2a0000" } },
+	},
+	toxic = {
+		colors = { "#d4ff3a", "#2bd94a", "#0d3b1a" },
+		blurb = "Under Meridian's ooze: bubbling slime, green fumes and dripping goo",
+		icon = BUBBLE,
+		emit = {
+			{ at = V(0, FEET + 0.2, 0), tex = BUBBLE, rate = 12, life = { 1.2, 1.8 }, speed = { 1, 2.5 }, spread = 35, size = { 0.5, 0.2 }, accel = V(0, 1.5, 0), light = 0.6, colors = { "#d4ff3a", "#7cff3a" } },
+			{ at = V(0, -1.5, 0), tex = SMOKE, rate = 5, life = { 1.6, 2.2 }, speed = { 0.6, 1.4 }, spread = 60, size = { 1.6, 3.4 }, accel = V(0, 1, 0), light = 0.3, colors = { "#7cff3a", "#1f6b2a" } },
+			{ at = V(0, 2.8, 0), tex = DROP, rate = 6, life = { 0.7, 1 }, speed = { 0.2, 0.6 }, spread = 70, size = { 0.35, 0.3 }, accel = V(0, -14, 0), light = 0.7, colors = { "#d4ff3a", "#2bd94a" } },
+			flatRing(FEET + 0.06, 2.8, { "#7cff3a", "#2bd94a" }, 0.9),
+			disc({ "#2bd94a" }, 8, 0.8),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.8, width = 0.4, colors = { "#d4ff3a", "#2bd94a" }, spin = 0.5 },
+			{ y = 0.3, r = 2.6, width = 0.16, colors = { "#7cff3a", "#0d3b1a" }, tilt = 30, spin = 0.7 },
+		},
+		orbits = {
+			{ n = 4, r = 2.4, y = -0.5, speed = 0.6, tilt = 12, emit = { { at = V(0, 0, 0), tex = BUBBLE, rate = 6, life = { 0.6, 0.9 }, speed = { 0, 0.4 }, spread = 180, size = { 0.45, 0.15 }, light = 0.7, colors = { "#d4ff3a", "#7cff3a" } } } },
+		},
+		pillars = { { x = 0, z = 0, height = 80, width = 1.2, colors = { "#d4ff3a", "#2bd94a" } } },
+		trail = { width = 4, life = 1.4, colors = { "#d4ff3a", "#2bd94a", "#0d3b1a" } },
+	},
+	permafrost = {
+		colors = { "#ffffff", "#7fe3ff", "#2a6bff" },
+		blurb = "Frostfall Cavern's cold: ice crystals, a blizzard and a frozen pillar",
+		icon = SHARD,
+		emit = {
+			{ at = V(0, 3.6, 0), tex = SNOW, rate = 14, life = { 2.4, 3 }, speed = { 0.4, 1 }, spread = 80, size = { 0.55, 0.4 }, accel = V(0, -1.4, 0), spin = 60, light = 0.6, colors = { "#ffffff", "#c8ecff" } },
+			{ at = V(0, FEET + 0.2, 0), tex = SHARD, rate = 9, life = { 0.9, 1.3 }, speed = { 1.5, 3 }, spread = 30, size = { 0.8, 0.2 }, light = 0.9, colors = { "#ffffff", "#7fe3ff" } },
+			{ at = V(0, FEET + 0.1, 0), tex = WISP, rate = 2, life = { 1.6, 2 }, speed = { 0.01, 0.01 }, size = { 6, 8 }, light = 0.4, colors = { "#e8f8ff" }, locked = true, flat = true, spin = 200 },
+			flatRing(FEET + 0.06, 3, { "#ffffff", "#7fe3ff" }, 1),
+			disc({ "#7fe3ff" }, 9, 0.8),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 3, width = 0.35, colors = { "#ffffff", "#2a6bff" } },
+			{ y = 0.5, r = 3, width = 0.18, colors = { "#e8f8ff", "#7fe3ff" }, tilt = 65, spin = 0.5 },
+			{ y = 0.5, r = 3, width = 0.18, colors = { "#7fe3ff", "#2a6bff" }, tilt = -65, spin = -0.5 },
+		},
+		crown = { n = 6, r = 0.85, colors = { "#ffffff", "#7fe3ff" } },
+		orbits = {
+			{ n = 4, r = 3, y = 0.5, speed = 0.45, tilt = 65, emit = { { at = V(0, 0, 0), tex = SHARD, rate = 6, life = { 0.6, 0.9 }, speed = { 0, 0.3 }, spread = 180, size = { 0.6, 0.2 }, spin = 90, light = 0.9, colors = { "#ffffff", "#7fe3ff" } } } },
+		},
+		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#ffffff", "#7fe3ff" } } },
+		trail = { width = 4, life = 1.4, colors = { "#ffffff", "#7fe3ff", "#2a6bff" } },
+	},
+	shootingstar = {
+		colors = { "#fff6c8", "#c9a6ff", "#3a1a7a" },
+		blurb = "The Star Circle's sky: falling stars, a night nebula and star signs turning",
+		icon = STAR,
+		emit = {
+			{ at = V(0, 0, 0), tex = STAR, rate = 14, life = { 1, 1.6 }, speed = { 0.5, 1.4 }, spread = 180, size = { 0.5, 0.5 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#fff6c8", "#c9a6ff" } },
+			{ at = V(0, 5, 0), tex = STAR, rate = 5, life = { 1, 1.4 }, speed = { 6, 9 }, spread = 25, size = { 0.6, 0.1 }, accel = V(2, -8, 0), light = 1, colors = { "#ffffff", "#d7a6ff" } },
+			{ at = V(0, FEET, 0), tex = NEBULA, rate = 2, life = { 2.4, 3 }, speed = { 0.01, 0.01 }, size = { 7, 9 }, spin = 40, light = 0.8, colors = { "#7c4dff", "#ff4ab0", "#3a1a7a" }, locked = true, flat = true },
+			flatRing(FEET + 0.06, 3, { "#fff6c8", "#c9a6ff" }, 0.9),
+		},
+		rings = {
+			{ y = 0.3, r = 3, width = 0.18, colors = { "#fff6c8", "#c9a6ff" }, tilt = 24, spin = 0.3 },
+			{ y = 0.6, r = 3.4, width = 0.12, colors = { "#ffb8f0", "#7c4dff" }, tilt = -28, spin = -0.22 },
+		},
+		orbits = {
+			{ n = 4, r = 3, y = 0.3, speed = 0.4, tilt = 24, emit = comet({ "#fff6c8", "#c9a6ff" }, 1, 1) },
+		},
+		pillars = { { x = 0, z = 0, height = 70, width = 1, colors = { "#fff6c8", "#c9a6ff" } } },
+		trail = { width = 3.8, life = 1.4, colors = { "#fff6c8", "#c9a6ff", "#3a1a7a" } },
+	},
+	brass = {
+		colors = { "#fff1c2", "#e0a83a", "#7a4a12" },
+		blurb = "The City Key's brass: turning gears of light and golden keys",
+		icon = RING,
+		emit = {
+			{ at = V(0, 0, 0), tex = STAR, rate = 10, life = { 1, 1.4 }, speed = { 0.5, 1.2 }, spread = 180, size = { 0.4, 0.4 }, sizeKeys = TWINKLE, light = 0.9, colors = { "#fff1c2", "#e0a83a" } },
+			{ at = V(0, 0.4, 0), tex = RING, rate = 1.2, life = { 1.6, 1.8 }, speed = { 0, 0 }, size = { 4.6, 4.8 }, spin = 60, light = 0.9, colors = { "#fff1c2", "#e0a83a" }, locked = true },
+			disc({ "#e0a83a" }, 8, 0.7),
+			flatRing(FEET + 0.06, 2.8, { "#fff1c2", "#e0a83a" }, 0.9),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.8, width = 0.4, colors = { "#fff1c2", "#e0a83a" }, spin = 0.25 },
+			{ y = 0.4, r = 2.6, width = 0.22, colors = { "#e0a83a", "#7a4a12" }, tilt = 90, spin = 0.6 },
+			{ y = 0.4, r = 2.2, width = 0.22, colors = { "#fff1c2", "#e0a83a" }, tilt = 90, spin = -0.6 },
+		},
+		orbits = {
+			{ n = 3, r = 2.6, y = 0.4, speed = 0.5, tilt = 90, emit = comet({ "#fff1c2", "#e0a83a" }, 0.9, 1) },
+		},
+		pillars = { { x = 0, z = 0, height = 60, width = 0.9, colors = { "#fff1c2", "#e0a83a" } } },
+		trail = { width = 3.6, life = 1.2, colors = { "#fff1c2", "#e0a83a", "#7a4a12" } },
+	},
+	wisp = {
+		colors = { "#e8fffb", "#9ffff0", "#2a8a8a" },
+		blurb = "The miller's lantern light: ghost lights drifting round you in the dark",
+		icon = WISP,
+		emit = {
+			{ at = V(0, 0, 0), tex = GLOW, rate = 3, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 6, 8 }, light = 0.5, colors = { "#9ffff0" }, locked = true },
+			{ at = V(0, -1, 0), tex = WISP, rate = 4, life = { 2, 2.8 }, speed = { 0.4, 1 }, spread = 60, size = { 1.6, 2.6 }, accel = V(0, 0.8, 0), spin = 40, light = 0.6, colors = { "#e8fffb", "#9ffff0" } },
+			{ at = V(0, 0, 0), tex = STAR, rate = 8, life = { 1.4, 2 }, speed = { 0.3, 0.8 }, spread = 180, size = { 0.35, 0.35 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#9ffff0" } },
+			disc({ "#9ffff0" }, 8, 0.6),
+		},
+		rings = { { y = FEET + 0.05, r = 2.6, width = 0.3, colors = { "#e8fffb", "#2a8a8a" }, spin = 0.3 } },
+		orbits = {
+			{ n = 3, r = 2.4, y = 0.8, speed = 0.35, tilt = 18, emit = { { at = V(0, 0, 0), tex = GLOW, rate = 20, life = { 0.4, 0.6 }, speed = { 0, 0.2 }, size = { 1.2, 0.2 }, light = 1, colors = { "#ffffff", "#9ffff0" } } } },
+			{ n = 2, r = 1.8, y = -1.4, speed = -0.5, tilt = -12, emit = { { at = V(0, 0, 0), tex = GLOW, rate = 20, life = { 0.4, 0.6 }, speed = { 0, 0.2 }, size = { 1, 0.2 }, light = 1, colors = { "#e8fffb", "#2a8a8a" } } } },
+		},
+		trail = { width = 3.4, life = 1.4, colors = { "#e8fffb", "#9ffff0", "#2a8a8a" } },
+	},
+	-- The Skyframe's (the crane cab's strongbox): a welder's storm. Hot sparks spraying off and
+	-- bouncing down, golden rivets wheeling round you, a hazard-yellow ring at your feet and the
+	-- blue-white crackle of a welding arc.
+	steelstorm = {
+		colors = { "#fff3b0", "#ffc61a", "#3a4a5c" },
+		blurb = "Steelstorm: a welder's storm of sparks and rivets",
+		icon = SHARD,
+		emit = {
+			-- The spray of sparks: fast, small, falling and gone.
+			{ at = V(0, 0.4, 0), tex = STAR, rate = 26, life = { 0.5, 0.8 }, speed = { 6, 11 }, spread = 75, size = { 0.22, 0.04 }, accel = V(0, -26, 0), drag = 0.4, light = 1, colors = { "#ffffff", "#ffd95a", "#ff8a1a" } },
+			-- A few bigger ones bouncing round the feet.
+			{ at = V(0, FEET + 0.3, 0), tex = STAR, rate = 6, life = { 0.4, 0.7 }, speed = { 2, 4 }, spread = 80, size = { 0.3, 0.06 }, accel = V(0, -12, 0), light = 1, colors = { "#fff3b0", "#ff9a1a" } },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 2, life = { 0.6, 0.9 }, speed = { 0, 0 }, size = { 4.2, 5 }, light = 0.5, colors = { "#9fd0ff" }, locked = true },
+			flatRing(FEET + 0.06, 2.5, { "#ffc61a" }, 0.8),
+			disc({ "#ffb000" }, 6.5, 0.6),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.5, width = 0.4, colors = { "#ffd21f", "#ffc61a" } },
+			{ y = FEET + 0.06, r = 2.95, width = 0.14, colors = { "#2b2f36", "#4a5563" }, spin = 0.25 },
+		},
+		bolts = { n = 2, r = 2.3, colors = { "#ffffff", "#8fd0ff" } },
+		orbits = {
+			{ n = 3, r = 2.3, y = -1.2, speed = 0.8, tilt = 12, emit = comet({ "#fff3b0", "#ffb000" }, 0.8, 0.9) },
+			{ n = 2, r = 1.9, y = 1.4, speed = -0.6, tilt = -10, emit = comet({ "#e8eef5", "#7a8a9c" }, 0.7, 0.6) },
+		},
+		trail = { width = 3, life = 0.8, colors = { "#fff3b0", "#ffc61a", "#3a4a5c" } },
+	},
+	tidecaller = {
+		colors = { "#e8fbff", "#2ec4c4", "#0b3a5a" },
+		blurb = "The Saltwind's sea: a whirlpool at your feet, spray and foam, a waterspout and the captain's gold",
+		icon = DROP,
+		emit = {
+			-- Spray thrown up and falling back, sea foam rising, a whirlpool turning under you.
+			{ at = V(0, FEET + 0.2, 0), tex = DROP, rate = 16, life = { 0.8, 1.2 }, speed = { 4, 6.5 }, spread = 28, size = { 0.45, 0.3 }, accel = V(0, -16, 0), light = 0.7, colors = { "#ffffff", "#7fe8e8" } },
+			{ at = V(0, FEET + 0.3, 0), tex = BUBBLE, rate = 9, life = { 1.4, 2 }, speed = { 0.8, 1.8 }, spread = 40, size = { 0.45, 0.2 }, accel = V(0, 1.2, 0), light = 0.6, colors = { "#e8fbff", "#2ec4c4" } },
+			{ at = V(0, FEET + 0.08, 0), tex = WISP, rate = 2, life = { 1.6, 2 }, speed = { 0.01, 0.01 }, size = { 6.5, 8 }, light = 0.5, colors = { "#7fe8e8", "#0b3a5a" }, locked = true, flat = true, spin = 220 },
+			-- Glints of gold in the spray now and then (the hoard's doubloons).
+			{ at = V(0, 0.5, 0), tex = STAR, rate = 4, life = { 0.8, 1.2 }, speed = { 0.4, 1 }, spread = 180, size = { 0.4, 0.4 }, sizeKeys = TWINKLE, light = 1, colors = { "#fff2b0", "#ffcf3a" } },
+			flatRing(FEET + 0.06, 3, { "#e8fbff", "#2ec4c4" }, 0.9),
+			disc({ "#2ec4c4" }, 9, 0.8),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 3, width = 0.4, colors = { "#e8fbff", "#0b3a5a" }, spin = 0.6 },
+			{ y = -1.2, r = 2.6, width = 0.18, colors = { "#7fe8e8", "#2ec4c4" }, tilt = 12, spin = 0.9 },
+			{ y = 0.6, r = 2.2, width = 0.14, colors = { "#e8fbff", "#2ec4c4" }, tilt = -12, spin = -1.1 },
+		},
+		crown = { n = 5, r = 0.85, colors = { "#fff2b0", "#2ec4c4" } },
+		orbits = {
+			-- Spray spiralling up round you like a waterspout.
+			{ n = 3, r = 2.8, y = -1.6, speed = 0.9, tilt = 10, emit = comet({ "#e8fbff", "#2ec4c4" }, 0.9, 0.9) },
+			{ n = 3, r = 2.2, y = 0.8, speed = 1.2, tilt = -10, emit = comet({ "#ffffff", "#7fe8e8" }, 0.8, 0.9) },
+		},
+		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#e8fbff", "#2ec4c4", "#0b3a5a" } } },
+		trail = { width = 4.2, life = 1.5, colors = { "#e8fbff", "#2ec4c4", "#0b3a5a" } },
 	},
 } :: { [string]: Look }
 

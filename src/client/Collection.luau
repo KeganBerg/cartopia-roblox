@@ -28,6 +28,20 @@ local PER_ROW = 5
 
 -- The cars won in the Catacombs, under the sewer maze (shared/SideQuests).
 local CATACOMBS: { [string]: boolean } = { bonecrusher = true, hellhound = true }
+-- Every other secret's prize car (shared/SideQuests prize.car; Kegan's OP secret prizes).
+local SECRETS: { [string]: boolean } = {}
+do
+	local ok, Quests = pcall(function()
+		return require(ReplicatedStorage.Shared:WaitForChild("SideQuests")) :: any
+	end)
+	if ok then
+		for _, q in Quests.LIST do
+			if q.secret and q.prize and q.prize.car and not CATACOMBS[q.prize.car] then
+				SECRETS[q.prize.car] = true
+			end
+		end
+	end
+end
 
 -- Where a missing car comes from, as a chip: an icon and a short word or number, no dots.
 local function source(def: any, restoParts: { string }): ({ Kit.Item }, string, string)
@@ -38,6 +52,9 @@ local function source(def: any, restoParts: { string }): ({ Kit.Item }, string, 
 	elseif CATACOMBS[def.id] then
 		-- The Catacombs' prizes (shared/SideQuests cata2, cata4): deep under the sewer.
 		return { { kind = "star", text = "SECRET" } }, "#2a1210", "#ffb04a"
+	elseif SECRETS[def.id] then
+		-- A secret's prize (where stays a secret: Warp's rumours hint at them).
+		return { { kind = "star", text = "SECRET" } }, "#0b3954", "#9be7ff"
 	elseif def.event then
 		-- An event's prize (Panels/Events).
 		return { { kind = "star", text = "EVENT" } }, "#efe3ff", "#3b0a6b"
@@ -58,6 +75,9 @@ end
 function Collection.where(def: any): string
 	if CATACOMBS[def.id] then
 		return "A secret, deep under the sewer"
+	end
+	if SECRETS[def.id] then
+		return "A secret prize. Listen to the rumours"
 	end
 	if def.event then
 		return "Events"

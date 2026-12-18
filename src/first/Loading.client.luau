@@ -76,6 +76,23 @@ end)
 if player:GetAttribute("SplashCar") then
 	useCar()
 end
+-- Friends already playing Cartopia (in any server), shown with their heads.
+task.spawn(function()
+	local ok, online = pcall(player.GetFriendsOnline, player, 50)
+	if not ok or type(online) ~= "table" then
+		return
+	end
+	local here: { LoadingScreen.Friend } = {}
+	for _, f in online do
+		-- (PlaceId is the place they are in; GameId there is their server's JobId.)
+		if f.PlaceId == game.PlaceId and type(f.VisitorId) == "number" then
+			table.insert(here, { userId = f.VisitorId, name = f.DisplayName or f.UserName or "A friend" })
+		end
+	end
+	if #here > 0 then
+		screen:setFriends(here)
+	end
+end)
 -- Its own pictures first, so they're up while everything else loads.
 task.spawn(function()
 	pcall(ContentProvider.PreloadAsync, ContentProvider, screen:images())

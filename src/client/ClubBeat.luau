@@ -50,6 +50,7 @@ export type Pulse = {
 	sinceKick: number,
 	untilKick: number,
 	beatMs: number,
+	beat: number, -- beats into the recording (whole), for the breakdowns' once-a-bar colour step
 }
 
 -- Each track's notes, unpacked once: per kind, the sixteenths it plays on and how strongly, and
@@ -133,7 +134,7 @@ function ClubBeat.pulse(wall: number): Pulse
 		env[kind] = 0
 	end
 	if not t then
-		return { step = 0, env = env, live = false, track = -1, grid = 0, bpm = 120, sinceKick = 1, untilKick = math.huge, beatMs = 500 }
+		return { step = 0, env = env, live = false, track = -1, grid = 0, bpm = 120, sinceKick = 1, untilKick = math.huge, beatMs = 500, beat = 0 }
 	end
 	local beatS = t.six * 4
 	local night = math.floor(wall / DAY_MS)
@@ -156,6 +157,7 @@ function ClubBeat.pulse(wall: number): Pulse
 			sinceKick = since / 1000,
 			untilKick = beatS - since / 1000,
 			beatMs = beatS * 1000,
+			beat = beat,
 		}
 	end
 	local n = math.floor(at / t.six)
@@ -215,6 +217,7 @@ function ClubBeat.pulse(wall: number): Pulse
 		sinceKick = sinceKick,
 		untilKick = untilKick,
 		beatMs = beatS * 1000,
+		beat = math.floor(at / beatS),
 	}
 end
 
@@ -279,10 +282,26 @@ end
 -- How brightly the rooftop dance floor glows right now (0.5..~1.3): a steady glow that punches up
 -- on every kick and swells with the bassline you hear, so from the town view the floor you see
 -- from above pumps with the low end. Muted (not live): a soft pulse on the beat.
-ClubBeat.FLOOR = { base = 0.5, kick = 0.6, bass = 0.3 }
+-- The other notes (chords, leads, claps) lift it a little too, so it still breathes in a
+-- breakdown with no kick.
+ClubBeat.FLOOR = { base = 0.5, kick = 0.6, bass = 0.3, notes = 0.3 }
+local NOTES = { "stab", "lead", "acid", "clap", "open", "perc" }
 function ClubBeat.floor(p: Pulse): number
 	local k = ClubBeat.FLOOR
-	return k.base + k.kick * (p.env.kick or 0) + k.bass * (p.env.bass or 0)
+	local other = 0
+	for _, kind in NOTES do
+		other = math.max(other, p.env[kind] or 0)
+	end
+	return k.base + k.kick * (p.env.kick or 0) + k.bass * (p.env.bass or 0) + k.notes * other
+end
+
+-- In a breakdown (no kick for two beats or more) the kick count stands still, so the dance floor
+-- would hold one colour: there it moves on once a bar instead, on the beat grid, fading over
+-- BREAK_FADE seconds. ClubLife keeps the bars it has added, so the floor never jumps back when
+-- the kick returns.
+ClubBeat.BREAK_FADE = 0.35
+function ClubBeat.inBreak(p: Pulse): boolean
+	return p.live and p.sinceKick > 2 * p.beatMs / 1000
 end
 
 -- How much the music flashes one part of the club (clubLeds.ts flashOf).
