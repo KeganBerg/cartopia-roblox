@@ -197,7 +197,7 @@ local function garden(kit: any, a: number, y0: number, b: number, k: number)
 		kit:box("BenchBack", a, y0 + 2.1, bb + e * 0.9, 6, 1.2, 0.2, "#a1887f", "WoodPlanks")
 		for _, s in { -2.6, 2.6 } do
 			kit:box("BenchLeg", a + s, y0, bb, 0.3, 1.5, 1.4, STEEL, "Metal")
-			kit:box("BenchLeg", a + s, y0 + 1.5, bb + e * 0.9, 0.3, 1.8, 0.2, STEEL, "Metal")
+			kit:box("BenchLeg", a + s, y0 + 1.5, bb + e * 0.9, 0.3, 1.8, 0.26, STEEL, "Metal")
 		end
 		kit:spot(a - 1.5, bb, 0, -e, y0 + 1.7)
 		kit:spot(a + 1.5, bb, 0, -e, y0 + 1.7)
@@ -553,7 +553,8 @@ local function edge(kit: any, W: number, D: number)
 	-- The corners: a pier each, a red warning lamp on top.
 	for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
 		local ca, cb = c[1] * (W / 2 - T / 2 - 0.1), c[2] * (D / 2 - T / 2 - 0.1)
-		kit:box("ParapetPier", ca, 0, cb, T + 0.6, P + 0.8, T + 0.6, PARAPET, "Concrete", true)
+		-- (A little wider than the coping, so their outer faces aren't flush.)
+		kit:box("ParapetPier", ca, 0, cb, T + 0.7, P + 0.8, T + 0.7, PARAPET, "Concrete", true)
 		kit:box("PierCap", ca, P + 0.8, cb, T + 0.9, 0.3, T + 0.9, COPING)
 		kit:box("LampFoot", ca, P + 1.1, cb, 0.6, 0.5, 0.6, "#212121", "Metal")
 		kit:ball("AviationLamp", ca, P + 1.95, cb, 0.8, "#ff3b30", "Neon")
@@ -597,7 +598,7 @@ local function walk(kit: any, W: number, D: number, w: number)
 				kit:box("LightPost", e * pa, 0, pb, 0.5, 13.4, 0.5, "#37474f", "Metal")
 				kit:ball("PostTop", e * pa, 13.5, pb, 0.6, "#37474f", "Metal")
 				-- (The string's glow on the walk below, after dark.)
-				kit:box("PostLamp", e * pa, 12.9, pb, 0.5, 0.2, 0.5, WARM, "Neon").light = { range = 18, brightness = 0.9, colour = "#ffd9a0" }
+				kit:box("PostLamp", e * pa, 12.9, pb, 0.56, 0.2, 0.56, WARM, "Neon").light = { range = 18, brightness = 0.9, colour = "#ffd9a0" }
 			end
 			local p0 = { e * pa, 13.1, nearB + 0.3 }
 			local p1 = { e * pa, 13.1, farB - 0.3 }
@@ -772,7 +773,7 @@ function Rooftops.build(kit: any, W: number, D: number, opts: { keep: { { number
 				kit:box("BenchBack", a, 2.1, cb - 0.9, 4, 1.2, 0.2, "#a1887f", "WoodPlanks")
 				for _, s in { -1.6, 1.6 } do
 					kit:box("BenchLeg", a + s, 0, cb, 0.3, 1.5, 1.4, STEEL, "Metal")
-					kit:box("BenchLeg", a + s, 1.5, cb - 0.9, 0.3, 1.8, 0.2, STEEL, "Metal")
+					kit:box("BenchLeg", a + s, 1.5, cb - 0.9, 0.3, 1.8, 0.26, STEEL, "Metal")
 				end
 				kit:spot(a, cb, 0, 1, 1.7)
 				potPlant(kit, e * (W / 2 - 2.2), 0, cb - 3, 1.6, 40 + e)

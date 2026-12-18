@@ -150,6 +150,30 @@ export const ROLL_CARS = [
     power: 138, grip: 116, weight: 24, skill: 'torque', likes: ['funfair', 'haunted', 'diner'], colors: ['#b3121f', '#f2e6c9', '#1a1a1a'],
     shape: { len: 1.5, wid: 0.8, body: 0.2, lift: 0.06, cabinLen: 0.5, cabinH: 0.2, cabinZ: -0.12, taper: 0.9, hood: 0, wheel: 0.15, drop: 0.01, nose: 0.03, tyre: 0.16 },
   },
+  // The Midnight Museum's prize (Roblox only, Kegan's pick 2026-12-18; shared/SideQuests "museum"):
+  // the car on the vault's turning stand, cut like dark glass. PI 138. Never rolled, sold or in a
+  // crate (not in RollOdds' pools); event: nothing sells it.
+  {
+    id: 'nightglass', name: 'Nightglass', body: 'nightglass', geo: 'nightglassGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
+    power: 151, grip: 130, weight: 20, skill: 'slipstream', likes: ['gallery', 'glasstower', 'club'], colors: ['#141a33', '#0a0d1c', '#9fb4ff'],
+    shape: { len: 1.48, wid: 0.84, body: 0.2, lift: 0.07, cabinLen: 0.5, cabinH: 0.13, cabinZ: -0.1, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
+  },
+  // The Phantom of the Highway's prize (Roblox only, Kegan's pick 2026-12-18; shared/SideQuests
+  // "phantom"): Danny Vale's pale 1987 wedge, left by his memorial. PI 134. Never rolled, sold or
+  // in a crate (not in RollOdds' pools); event: nothing sells it. (Funland's car owns "phantom".)
+  {
+    id: 'hwyphantom', name: 'Highway Phantom', body: 'hwyphantom', geo: 'hwyphantomGeo', cls: 'super', price: 800000, unlockLevel: 1, event: true,
+    power: 149, grip: 122, weight: 24, skill: 'slipstream', likes: ['diner', 'haunted', 'garage'], colors: ['#eef6fa', '#16324a', '#9fe8ff'],
+    shape: { len: 1.5, wid: 0.84, body: 0.2, lift: 0.07, cabinLen: 0.5, cabinH: 0.12, cabinZ: -0.12, taper: 0.5, fastback: 0.5, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.06 },
+  },
+  // Bunker 9's prize (Roblox only, Kegan's pick 2026-12-18; shared/SideQuests "bunker"): the
+  // armoured staff car in the missile silo. PI 137. Never rolled, sold or in a crate (not in
+  // RollOdds' pools); event: nothing sells it.
+  {
+    id: 'ironcurtain', name: 'Iron Curtain', body: 'ironcurtain', geo: 'ironcurtainGeo', cls: 'super', price: 850000, unlockLevel: 1, event: true,
+    power: 154, grip: 124, weight: 30, skill: 'torque', likes: ['garage', 'cityhall', 'hq'], colors: ['#2e3430', '#14171a', '#b3261e'],
+    shape: { len: 1.62, wid: 0.78, body: 0.25, lift: 0.1, cabinLen: 0.9, cabinH: 0.2, cabinZ: -0.12, taper: 0.95, hood: 0, wheel: 0.155, drop: 0.01, nose: 0.03 },
+  },
   // The Shipwreck Cove's prize (Roblox only, Kegan's pick 2026-12-18; shared/SideQuests "cove"):
   // a pirate ship made into a hot rod. Never rolled, sold or in a crate (not in RollOdds' pools).
   {

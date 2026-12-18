@@ -2799,6 +2799,16 @@ do
 	require(script.CityKey).start(remotes, sideQuests)
 	-- The Lantern Trail's field lamps (server/Lantern).
 	require(script.Lantern).start(remotes, sideQuests)
+	-- The Midnight Museum's plates in the heist wing (server/Museum).
+	require(script.Museum).start(remotes, sideQuests)
+	-- The Phantom of the Highway's midnight races (server/Phantom).
+	require(script.Phantom).start(remotes, sideQuests)
+	-- Bunker 9's masts, hatch, generator, wiring, command door and launch keys (server/Bunker).
+	require(script.Bunker).start(remotes, sideQuests)
+	-- Gus's lost log pages round the sewer maze (server/SewerLog).
+	require(script.SewerLog).start(remotes, sideQuests)
+	-- The lost explorers' keepsakes round Frostfall Cavern (server/IceKeep).
+	require(script.IceKeep).start(remotes, sideQuests)
 end
 
 local rollsInfo: (Player) -> any
@@ -3894,7 +3904,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			end
 			local hp = hostRoot.Position
 			local Shared = ReplicatedStorage.Shared
-			for _, name in { "Sewer", "IceCave", "Catacombs", "Cove" } do
+			for _, name in { "Sewer", "IceCave", "Catacombs", "Cove", "Bunker" } do
 				local m = Shared:FindFirstChild(name)
 				local ok, inside = pcall(function()
 					return m ~= nil and (require(m) :: any).inside(hp.X, hp.Y, hp.Z) == true

@@ -31,6 +31,26 @@ function RatJoe.phase(hits: number): { every: number, bags: number, flight: numb
 	return RatJoe.PHASES[math.clamp(math.floor(hits / 2) + 1, 1, #RatJoe.PHASES)]
 end
 
+-- The rematch (Kegan's approved plan, 2026-12-18: after Gus's eight pages Joe comes back to guard
+-- the King's Crown room): more hits to beat him, more bags thrown faster from the start, and he's
+-- opened the big pipes: the cistern floods, and if it fills before he's beaten he heals up, the
+-- water drains and he comes again.
+RatJoe.REMATCH = {
+	hits = 8,
+	flood = 150, -- seconds till the cistern's full
+	floodH = 3.4, -- studs the water rises over the floor
+	phases = {
+		{ every = 2.6, bags = 2, flight = 1.5 },
+		{ every = 2.0, bags = 3, flight = 1.3 },
+		{ every = 1.5, bags = 4, flight = 1.15 },
+		{ every = 1.2, bags = 5, flight = 1.0 },
+	},
+}
+function RatJoe.rematchPhase(hits: number): { every: number, bags: number, flight: number }
+	local list = RatJoe.REMATCH.phases
+	return list[math.clamp(math.floor(hits / 2) + 1, 1, #list)]
+end
+
 -- Where a bag aims: where the car will be when it lands (its velocity times the flight, a bit
 -- short so a car that keeps going gets away), spread round it for a throw of several.
 function RatJoe.aim(px: number, pz: number, vx: number, vz: number, flight: number, k: number, n: number): (number, number)

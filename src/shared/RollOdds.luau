@@ -142,6 +142,9 @@ RollOdds.AURA_NAMES = {
 	stratosphere = "Stratosphere",
 	carnival = "Carnival Lights",
 	tidecaller = "Tidecaller",
+	moonlight = "Moonlight",
+	spectre = "Spectre",
+	staticfield = "Static",
 }
 
 -- The machine's three kinds of roll.
@@ -260,6 +263,12 @@ RollOdds.SECRET_AURAS = {
 	{ id = "carnival", name = "Carnival Lights", x = 0, color = "#ffcf3a", luck = 2, secret = true, cars = { "carnival" } }, -- Hollow Pines Funland
 	-- The Shipwreck Cove's (Kegan approved 2026-12-18: x1.4).
 	{ id = "tidecaller", name = "Tidecaller", x = 0, color = "#2ec4c4", luck = 1.4, secret = true, cars = { "tidecaller" } },
+	-- The Midnight Museum's (Kegan approved 2026-12-18, "Build it as proposed": x1.85).
+	{ id = "moonlight", name = "Moonlight", x = 0, color = "#b7c9ff", luck = 1.85, secret = true, cars = { "moonlight" } },
+	-- The Phantom of the Highway's (Kegan approved 2026-12-18, "Build it as proposed": x1.75).
+	{ id = "spectre", name = "Spectre", x = 0, color = "#9fe8ff", luck = 1.75, secret = true, cars = { "spectre" } },
+	-- Bunker 9's (Kegan approved 2026-12-18, "Build it as proposed": x1.8).
+	{ id = "staticfield", name = "Static", x = 0, color = "#4dff88", luck = 1.8, secret = true, cars = { "staticfield" } },
 } :: { any }
 
 -- A duplicate pays back this share of the car's price (coins; gems for a car sold for gems).

@@ -1,0 +1,77 @@
+{
+  "icecave": {
+    "floating": 2,
+    "zfight": 0,
+    "hidden": 184
+  },
+  "deepfreeze": {
+    "floating": 2,
+    "zfight": 0,
+    "hidden": 187
+  },
+  "funland": {
+    "floating": 2,
+    "zfight": 1,
+    "hidden": 13
+  },
+  "cove": {
+    "floating": 11,
+    "zfight": 2,
+    "hidden": 189
+  },
+  "skyframe": {
+    "floating": 10,
+    "zfight": 9,
+    "hidden": 532
+  },
+  "rooftop": {
+    "floating": 0,
+    "zfight": 12,
+    "hidden": 93
+  },
+  "sewer": {
+    "floating": 3,
+    "zfight": 8,
+    "hidden": 528
+  },
+  "catacombs": {
+    "floating": 1,
+    "zfight": 33,
+    "hidden": 277
+  },
+  "city": {
+    "floating": 0,
+    "zfight": 169,
+    "hidden": 0
+  },
+  "rooms": {
+    "floating": 0,
+    "zfight": 26,
+    "hidden": 0
+  },
+  "world": {
+    "floating": 29,
+    "zfight": 114,
+    "hidden": 23
+  },
+  "town": {
+    "floating": 1,
+    "zfight": 1,
+    "hidden": 0
+  },
+  "bunker": {
+    "floating": 0,
+    "zfight": 0,
+    "hidden": 0
+  },
+  "museum": {
+    "floating": 0,
+    "zfight": 0,
+    "hidden": 0
+  },
+  "phantom": {
+    "floating": 0,
+    "zfight": 0,
+    "hidden": 0
+  }
+}

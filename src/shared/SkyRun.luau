@@ -164,7 +164,9 @@ local function ladder(x: number, z: number, y0: number, y1: number, ry: number, 
 	put({ n = "Truss", s = "Truss", x = x, y = y0 + h / 2, z = z, w = 2, h = h, d = 2, ry = ry, c = col, solid = true, t = 1 })
 	for _, s in { -1, 1 } do
 		local rx, rz = along(x, z, ry, s * 1.15, 0)
-		put({ n = "LadderRail", s = "Block", x = rx, y = y0 + h / 2, z = rz, w = 0.3, h = h, d = 0.5, ry = ry, c = col, m = "Metal" })
+		-- (Stopping just under the top, inside what you step off onto: a rail's end flush with that
+		-- floor flickers.)
+		put({ n = "LadderRail", s = "Block", x = rx, y = y0 + (h - 0.05) / 2, z = rz, w = 0.3, h = h - 0.05, d = 0.5, ry = ry, c = col, m = "Metal" })
 	end
 	local k = 0
 	local y = y0 + 0.8
@@ -346,7 +348,8 @@ local function rest(f: Face, a: number, b: number, top: number, wide: number, th
 		for _, sa in { -1, 1 } do
 			for _, o in { band.o0 + 0.2, band.o1 - 0.2 } do
 				local px, pz = facePoint(f, a + sa * (wide / 2 - 0.3), o)
-				put({ n = "ScaffoldPole", s = "Cylinder", x = px, y = top - 3, z = pz, w = 6, h = 0.35, d = 0.35, rz = HALF_PI, c = "#b0bec5", m = "Metal" })
+				-- (Its top just under the board's, not flush with it.)
+				put({ n = "ScaffoldPole", s = "Cylinder", x = px, y = top - 3.05, z = pz, w = 6, h = 0.35, d = 0.35, rz = HALF_PI, c = "#b0bec5", m = "Metal" })
 			end
 		end
 		local tx, tz = facePoint(f, a, band.o1 - 0.1)

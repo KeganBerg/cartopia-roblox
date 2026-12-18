@@ -810,6 +810,85 @@ Auras.LOOKS = {
 		},
 		trail = { width = 3, life = 0.8, colors = { "#fff3b0", "#ffc61a", "#3a4a5c" } },
 	},
+	-- The Midnight Museum's (the vault's turning stand): moonlight. A cool silver glow round you,
+	-- moon dust drifting up through a tall beam from the sky, a pool of night-blue at your feet
+	-- with stars winking in it, pale lights circling slowly.
+	moonlight = {
+		colors = { "#f4f7ff", "#b7c9ff", "#1b2350" },
+		blurb = "Moonlight: the vault's silver beam, moon dust and a pool of night sky",
+		icon = STAR,
+		emit = {
+			-- Moon dust drifting slowly up.
+			{ at = V(0, FEET + 0.4, 0), tex = STAR, rate = 10, life = { 1.6, 2.4 }, speed = { 0.6, 1.4 }, spread = 30, size = { 0.35, 0.35 }, sizeKeys = TWINKLE, accel = V(0, 0.6, 0), light = 1, colors = { "#ffffff", "#d6e0ff" } },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 2, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 5.5, 6.5 }, light = 0.45, colors = { "#b7c9ff" }, locked = true },
+			-- A night-blue pool at your feet, with stars winking in it.
+			{ at = V(0, FEET + 0.08, 0), tex = NEBULA, rate = 1.5, life = { 2.2, 2.8 }, speed = { 0.01, 0.01 }, size = { 6, 7.5 }, spin = 30, light = 0.6, colors = { "#3a4aa0", "#1b2350" }, locked = true, flat = true },
+			{ at = V(0, FEET + 0.15, 0), tex = STAR, rate = 6, life = { 0.8, 1.2 }, speed = { 0.2, 0.6 }, spread = 90, size = { 0.3, 0.3 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#b7c9ff" } },
+			flatRing(FEET + 0.06, 2.8, { "#f4f7ff", "#b7c9ff" }, 0.9),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.8, width = 0.3, colors = { "#f4f7ff", "#b7c9ff" }, spin = 0.2 },
+			{ y = 0.2, r = 2.4, width = 0.12, colors = { "#d6e0ff", "#7f93e0" }, tilt = 20, spin = -0.25 },
+		},
+		orbits = {
+			{ n = 3, r = 2.5, y = 0.4, speed = 0.3, tilt = 18, emit = comet({ "#ffffff", "#b7c9ff" }, 0.8, 1) },
+		},
+		pillars = { { x = 0, z = 0, height = 90, width = 1.6, colors = { "#ffffff", "#b7c9ff", "#1b2350" } } },
+		trail = { width = 3.6, life = 1.4, colors = { "#f4f7ff", "#b7c9ff", "#1b2350" } },
+	},
+	-- The Phantom of the Highway's (Danny Vale's car, left by his memorial): spectre. A pale ghost
+	-- light: wisps streaming off you as if at speed, a cold mist at your feet, headlight streaks
+	-- circling, a faint pale pillar.
+	spectre = {
+		colors = { "#f2fdff", "#9fe8ff", "#16324a" },
+		blurb = "Spectre: the Phantom's pale glow, ghost wisps streaming off you and a cold highway mist",
+		icon = WISP,
+		emit = {
+			-- Ghost wisps peeling off and streaming back and up, as if you're doing 150.
+			{ at = V(0, -0.6, 0), tex = WISP, rate = 7, life = { 1.1, 1.5 }, speed = { 1.4, 2.4 }, spread = 70, size = { 1.2, 2.2 }, accel = V(0, 1.4, 0), spin = 180, drag = 1.5, light = 0.55, colors = { "#ffffff", "#9fe8ff" } },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 2, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 5.5, 6.5 }, light = 0.4, colors = { "#9fe8ff" }, locked = true },
+			-- A cold mist pooling at your feet, turning slowly.
+			{ at = V(0, FEET + 0.1, 0), tex = WISP, rate = 1.8, life = { 1.8, 2.4 }, speed = { 0.01, 0.01 }, size = { 6, 7.5 }, light = 0.35, colors = { "#e8fbff", "#6fb8d6" }, locked = true, flat = true, spin = 160 },
+			{ at = V(0, FEET + 0.3, 0), tex = SMOKE, rate = 3, life = { 1.6, 2.2 }, speed = { 0.3, 0.7 }, spread = 80, size = { 2.2, 3.4 }, light = 0.15, colors = { "#cfeefa", "#9fe8ff" } },
+			flatRing(FEET + 0.06, 2.8, { "#f2fdff", "#9fe8ff" }, 0.85),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.8, width = 0.28, colors = { "#f2fdff", "#9fe8ff" }, spin = -0.5 },
+			{ y = -0.4, r = 2.4, width = 0.12, colors = { "#e8fbff", "#4f9fc4" }, tilt = 16, spin = 0.8 },
+		},
+		orbits = {
+			-- Headlight streaks racing round you.
+			{ n = 2, r = 2.6, y = -1.2, speed = 1.6, tilt = 8, emit = comet({ "#ffffff", "#9fe8ff" }, 0.9, 1.1) },
+			{ n = 2, r = 2.1, y = 0.7, speed = -1.3, tilt = -12, emit = comet({ "#e8fbff", "#9fe8ff" }, 0.7, 0.9) },
+		},
+		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#ffffff", "#9fe8ff", "#16324a" } } },
+		trail = { width = 3.8, life = 1.6, colors = { "#f2fdff", "#9fe8ff", "#16324a" } },
+	},
+	-- Bunker 9's (the Iron Curtain, in the missile silo): Static (its id staticfield, since "static"
+	-- is a car skin's). Radio static crackling round you in phosphor green, arcs jumping, a radar
+	-- sweep turning at your feet, a number station's glow.
+	staticfield = {
+		colors = { "#e6ffe9", "#4dff88", "#10301c" },
+		blurb = "Static: the bunker's radio crackle, phosphor-green arcs and a radar sweep at your feet",
+		icon = ARC,
+		emit = {
+			-- Static crackling off you: little sparks and arcs, flickering.
+			{ at = V(0, 0, 0), tex = ARC, rate = 9, life = { 0.12, 0.22 }, speed = { 0, 0.3 }, spread = 180, size = { 1.2, 2.2 }, spin = 360, light = 1, colors = { "#ffffff", "#4dff88" } },
+			{ at = V(0, -0.4, 0), tex = SPARK, rate = 14, life = { 0.3, 0.5 }, speed = { 1.5, 3.5 }, spread = 180, size = { 0.25, 0.25 }, light = 1, colors = { "#e6ffe9", "#4dff88" } },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 2, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 5.5, 6.5 }, light = 0.45, colors = { "#4dff88" }, locked = true },
+			-- The radar's sweep on the ground, and its blips.
+			{ at = V(0, FEET + 0.1, 0), tex = NEBULA, rate = 1.5, life = { 2.2, 2.8 }, speed = { 0.01, 0.01 }, size = { 6, 7.5 }, spin = 90, light = 0.55, colors = { "#2bd46a", "#10301c" }, locked = true, flat = true },
+			{ at = V(0, FEET + 0.15, 0), tex = STAR, rate = 4, life = { 0.6, 1 }, speed = { 0.4, 1 }, spread = 90, size = { 0.3, 0.3 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#7dffb0" } },
+			flatRing(FEET + 0.06, 2.8, { "#e6ffe9", "#4dff88" }, 0.9),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.8, width = 0.3, colors = { "#e6ffe9", "#4dff88" }, spin = 1.2 },
+			{ y = FEET + 0.05, r = 1.6, width = 0.14, colors = { "#7dffb0", "#2bd46a" }, spin = -0.8 },
+		},
+		bolts = { n = 3, r = 2.4, colors = { "#ffffff", "#4dff88" } },
+		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#ffffff", "#4dff88", "#10301c" } } },
+		trail = { width = 3.6, life = 1.2, colors = { "#e6ffe9", "#4dff88", "#10301c" } },
+	},
 	tidecaller = {
 		colors = { "#e8fbff", "#2ec4c4", "#0b3a5a" },
 		blurb = "The Saltwind's sea: a whirlpool at your feet, spray and foam, a waterspout and the captain's gold",

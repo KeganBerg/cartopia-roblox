@@ -379,6 +379,12 @@ Sewer.VAULT_DEPTH = 34
 Sewer.VAULT = arenaPoint(Sewer.ARENA_R + Sewer.VAULT_DEPTH / 2 + 2, Sewer.VAULT_A)
 Sewer.VAULT_GATE = arenaPoint(Sewer.ARENA_R, Sewer.VAULT_A)
 
+-- The King's Crown room (Kegan's approved plan, 2026-12-18): Joe's throne room, through a gated
+-- doorway in his vault's back wall (client/RatJoe opens it once he's beaten in the rematch). Its
+-- middle (the crown on its pedestal: the sewer quest's last step).
+Sewer.CROWN_DEPTH = 28
+Sewer.CROWN_ROOM = arenaPoint(Sewer.ARENA_R + 1 + Sewer.VAULT_DEPTH + 1.4 + Sewer.CROWN_DEPTH / 2, Sewer.VAULT_A)
+
 -- Is (x, y, z) down in the sewer (the maze, the heart or the arena and vault)? margin: studs further.
 function Sewer.inside(x: number, y: number, z: number, margin: number?): boolean
 	local m = margin or 0
@@ -390,8 +396,12 @@ function Sewer.inside(x: number, y: number, z: number, margin: number?): boolean
 	if i >= -pad and j >= -pad and i <= Sewer.N - 1 + pad and j <= Sewer.N - 1 + pad then
 		return true
 	end
-	-- The vault reaches past the maze's edge.
-	return (x - Sewer.VAULT.x) ^ 2 + (z - Sewer.VAULT.z) ^ 2 < (Sewer.VAULT_DEPTH + m) ^ 2 and y < Sewer.FLOOR - 10
+	-- The vault and the Crown room reach past the maze's edge.
+	if y >= Sewer.FLOOR - 10 then
+		return false
+	end
+	local c = Sewer.CROWN_ROOM
+	return (x - Sewer.VAULT.x) ^ 2 + (z - Sewer.VAULT.z) ^ 2 < (Sewer.VAULT_DEPTH + m) ^ 2 or (x - c.x) ^ 2 + (z - c.z) ^ 2 < (Sewer.CROWN_DEPTH + m) ^ 2
 end
 
 -- Is (x, y, z) down in the arena (or its vault)?
@@ -403,7 +413,8 @@ function Sewer.inArena(x: number, y: number, z: number): boolean
 	if (x - a.x) ^ 2 + (z - a.z) ^ 2 < (Sewer.ARENA_R + 4) ^ 2 then
 		return true
 	end
-	return (x - Sewer.VAULT.x) ^ 2 + (z - Sewer.VAULT.z) ^ 2 < Sewer.VAULT_DEPTH ^ 2
+	local c = Sewer.CROWN_ROOM
+	return (x - Sewer.VAULT.x) ^ 2 + (z - Sewer.VAULT.z) ^ 2 < Sewer.VAULT_DEPTH ^ 2 or (x - c.x) ^ 2 + (z - c.z) ^ 2 < Sewer.CROWN_DEPTH ^ 2
 end
 
 -- ---- Looks --------------------------------------------------------------------------------------
@@ -553,7 +564,8 @@ local function tunnel(put: any, look: Look, len: number, seed: number, pipes: st
 		-- A dark damp band low on the wall.
 		put({ n = "Damp", s = "Block", w = 0.1, h = 1.1, d = len, c = shade(look.wall, 0.55), m = look.wallM }, side * (H - 0.02), 0.55, 0)
 		put({ n = "Walkway", s = "Block", w = H - C - 0.2, h = 2.2, d = len, c = look.walk, m = look.walkM, solid = true }, side * (C + 0.2 + (H - C - 0.2) / 2), -1.1, 0)
-		put({ n = "Kerb", s = "Block", w = 0.5, h = 0.5, d = len, c = look.kerb, m = "Concrete", solid = true }, side * (C + 0.45), 0.05, 0)
+		-- (The kerb's nose just over the walkway's edge: flush faces would flicker.)
+		put({ n = "Kerb", s = "Block", w = 0.5, h = 0.5, d = len, c = look.kerb, m = "Concrete", solid = true }, side * (C + 0.4), 0.05, 0)
 		if not inner then
 			-- Slime along the channel's edge.
 			put({ n = "Slime", s = "Block", w = 0.08, h = 0.9, d = len, c = "#2a3a24", m = "Slate" }, side * (C + 0.16), -0.75, 0)
@@ -586,7 +598,8 @@ local function tunnel(put: any, look: Look, len: number, seed: number, pipes: st
 		if kind == 1 or kind == 3 then
 			-- A flange where one length meets the next (each cell puts the one at its +l end).
 			if not inner then
-				put({ n = "Flange", s = "Cylinder", w = 0.3, h = d + 0.4, d = d + 0.4, ry = HALF_PI, c = shade(colour, 0.7), m = m }, a, y, len / 2 - 0.15)
+				-- (Reaching just past the cell's end, so it doesn't end flush with the pipe.)
+				put({ n = "Flange", s = "Cylinder", w = 0.34, h = d + 0.4, d = d + 0.4, ry = HALF_PI, c = shade(colour, 0.7), m = m }, a, y, len / 2 - 0.15)
 			elseif kind == 1 then
 				riser(put, colour, m, a, y, d, inner * (len / 2 - cut))
 			end
@@ -678,6 +691,19 @@ local LOG = {
 	"GUS'S LOG. Day 200. Joe is the size of a CAR. Only a car could stop him now. Gus",
 }
 Sewer.LOG = LOG
+-- Gus's lost log (the chapter after the vault): eight pages hidden round the maze.
+Sewer.LOST = {
+	"GUS'S LOG. Day 12. Joe learned to open my lunchbox. Clever little rat.",
+	"GUS'S LOG. Day 63. Found Joe a top hat in the drains. He wears it ALL the time now.",
+	"GUS'S LOG. Day 98. Joe's collecting. Coins, rings, car keys. He calls it his hoard.",
+	"GUS'S LOG. Day 140. Joe dug a room behind his vault. Won't let me in. Says it's for the KING.",
+	"GUS'S LOG. Day 171. I saw inside. A throne! And a crown of real gold. Joe thinks he's king down here.",
+	"GUS'S LOG. Day 230. If Joe's ever beaten he'll come back to guard that crown. Twice as mad.",
+	"GUS'S LOG. Day 251. When Joe's angry he opens the big pipes and the cistern floods. Be quick!",
+	"GUS'S LOG. Last page. Beat him again and the King's Crown room is yours. Tell Joe I'm sorry. Gus",
+}
+Sewer.LOG_KEY = "sewer.logs" -- the quest state the server marks once all eight are found
+Sewer.LOG_NEAR = 9 -- studs from a page's cell middle to take it
 
 -- A page pinned to a wall (in a frame whose +l points out of the wall into the room): paper, a
 -- pin, its text on the face toward the room.
@@ -816,7 +842,8 @@ function Sewer.cell(i: number, j: number): { Piece }
 	-- A chamber in the middle, a half tunnel out to each opening.
 	local W = Sewer.HALF + 0.5
 	local put = frame(out, cu, cv, 0)
-	put({ n = "Floor", s = "Block", w = W * 2, h = 2.4, d = W * 2, c = look.walk, m = look.walkM, solid = true }, 0, -1.2, 0)
+	-- (A hair under the walkways that come in, so their ends don't flicker on it.)
+	put({ n = "Floor", s = "Block", w = W * 2, h = 2.4, d = W * 2, c = look.walk, m = look.walkM, solid = true }, 0, -1.22, 0)
 	put({ n = "Ceiling", s = "Block", w = W * 2 + 1, h = 1, d = W * 2 + 1, c = shade(look.wall, 0.9), m = look.wallM, solid = true, wall = true }, 0, Sewer.CROWN + 0.5, 0)
 	-- The water drops through an iron grate into a sump in the middle.
 	put({ n = "Sump", s = "Cylinder", w = 0.2, h = 4.6, d = 4.6, rz = HALF_PI, c = "#0d1311", m = "Slate" }, 0, 0.02, 0)
@@ -989,6 +1016,95 @@ function Sewer.shell(): { Piece }
 		put({ n = "Rock", s = "Block", w = 4, h = top - bottom, d = half * 2, c = rock, m = "Slate", solid = true, shadow = true }, s * half, (top + bottom) / 2, 0)
 		put({ n = "Rock", s = "Block", w = half * 2, h = top - bottom, d = 4, c = rock, m = "Slate", solid = true, shadow = true }, 0, (top + bottom) / 2, s * half)
 	end
+	return out
+end
+
+-- Gus's eight lost pages: each on a closed side wall of a tunnel cell that holds nothing else
+-- (not the way in, the sealed arch, a valve, a ladder or the heart's door), picked spread out
+-- round the maze, pinned like the valves' pages under the brass plates' height. Each: its cell,
+-- its middle (the spot you take it from), the page's own piece (x, y, z, ry, w, h; its words on
+-- its Back face) and the pin's.
+export type LogPage = { i: number, j: number, x: number, y: number, z: number, page: Piece, pin: Piece, text: string }
+local PAGES: { LogPage }? = nil
+function Sewer.logPages(): { LogPage }
+	if PAGES then
+		return PAGES
+	end
+	local maze = Sewer.maze()
+	local function used(i: number, j: number): boolean
+		if (i == 0 and j == 0) or (i == Sewer.SEALED[1] and j == Sewer.SEALED[2]) or (i == 5 and j == 3) then
+			return true
+		end
+		for _, list in { maze.valves, maze.ladders } do
+			for _, c in list do
+				if math.abs(c[1] - i) + math.abs(c[2] - j) <= 1 then
+					return true
+				end
+			end
+		end
+		return false
+	end
+	local cells = {}
+	for i = 0, Sewer.N - 1 do
+		for j = 0, Sewer.N - 1 do
+			if inHeart(i, j) or used(i, j) then
+				continue
+			end
+			-- (A closed side with a flat end wall to pin it to: the first, in DIRS' order. A straight
+			-- tunnel's sides are its arch.)
+			local walls = nil
+			for _, d in DIRS do
+				if not Sewer.isOpen(i, j, d[1], d[2]) and not inHeart(i + d[1], j + d[2]) then
+					walls = walls or Sewer.cell(i, j)
+					local u, v = Sewer.cellCity(i, j)
+					local wx, wz = world(u - d[1] * (Sewer.HALF + 1.2), v - d[2] * (Sewer.HALF + 1.2))
+					local flat = false
+					for _, q in walls do
+						if q.n == "EndWall" and (q.x - wx) ^ 2 + (q.z - wz) ^ 2 < 1.5 ^ 2 then
+							flat = true
+							break
+						end
+					end
+					if flat then
+						table.insert(cells, { i, j, d })
+						break
+					end
+				end
+			end
+		end
+	end
+	-- Spread out: each next the cell farthest from the way in and the ones picked.
+	local picked = {}
+	local taken = { { 0, 0 } }
+	while #picked < #Sewer.LOST and #cells > 0 do
+		local best, bestD = 1, -1
+		for k, e in cells do
+			local d = math.huge
+			for _, t in taken do
+				d = math.min(d, (e[1] - t[1]) ^ 2 + (e[2] - t[2]) ^ 2)
+			end
+			if d > bestD then
+				best, bestD = k, d
+			end
+		end
+		local e = table.remove(cells, best)
+		table.insert(picked, e)
+		table.insert(taken, e)
+	end
+	local W = Sewer.HALF + 0.5
+	local out = {}
+	for k, c in picked do
+		local i, j, d = c[1], c[2], c[3]
+		local cu, cv = Sewer.cellCity(i, j)
+		-- (grid +i is city -u, +j is city -v: the wall's side in the city, and "into the cell" the other way.)
+		local wu, wv = -d[1], -d[2]
+		local pieces = {}
+		local wall = frame(pieces, cu + wu * (W - 2.6), cv + wv * (W - 2.6), math.atan2(-wu, -wv))
+		page(wall, 0, 3.1, -2.52, Sewer.LOST[k], 2.8, 2.1, "#efe2c0")
+		local mid = cellPoint(i, j)
+		table.insert(out, { i = i, j = j, x = mid.x, y = mid.y, z = mid.z, page = pieces[1], pin = pieces[2], text = Sewer.LOST[k] })
+	end
+	PAGES = out
 	return out
 end
 

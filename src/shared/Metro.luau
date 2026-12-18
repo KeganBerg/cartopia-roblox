@@ -38,6 +38,7 @@ local Storefront = shared("Storefront")
 local Facades = shared("Facades")
 local StreetKit = shared("StreetKit")
 local DistrictKit = shared("DistrictKit")
+local Museum = shared("Museum")
 local Vendors = shared("Vendors")
 local Roadworks = shared("Roadworks")
 local Seasonal = shared("Seasonal")
@@ -380,8 +381,9 @@ Metro.inDrive = inDrive
 -- client/Arena), across Meridian Ave from the Raceway.
 -- "3040,9": the harbour (shared/Harbour), the Seaport's corner.
 -- (The Skyframe, "1520,7": the half-built skyscraper by the Seaport, the secret climb; shared/
--- Skyframe builds it, so no lots or towers here.)
-Metro.LANDMARKS = { ["-380,5"] = "arena", ["3040,9"] = "harbour", ["1520,7"] = "skyframe" } :: { [string]: string }
+-- Skyframe builds it, so no lots or towers here.) "-1520,1": the Meridian Museum (shared/Museum), in
+-- the old town, the Midnight Museum secret.
+Metro.LANDMARKS = { ["-380,5"] = "arena", ["3040,9"] = "harbour", ["1520,7"] = "skyframe", ["-1520,1"] = "museum" } :: { [string]: string }
 -- The harbour's block middle (u, v), and its basin in the city's frame (shared/Harbour.BASIN).
 function Metro.harbourBlock(): (number, number)
 	local U, V = Metro.U_LINES, Metro.V_LINES
@@ -838,8 +840,9 @@ local function rowBuilding(out: { Piece }, l: Lot, m: { any }, winter: boolean)
 		local edge = if fv ~= 0 then dv + fv * md / 2 else du + fu * mw / 2
 		local lotEdge = if fv ~= 0 then fv * l.d / 2 else fu * l.w / 2
 		if math.abs(edge - lotEdge) < 0.5 then
-			local cw = if fv ~= 0 then mw else 1.4
-			local cd = if fv ~= 0 then 1.4 else md
+			-- (Its ends just inside the side walls: flush, they flicker; past them, into the next one's.)
+			local cw = if fv ~= 0 then mw - 0.1 else 1.4
+			local cd = if fv ~= 0 then 1.4 else md - 0.1
 			local cu = if fv ~= 0 then du else du + fu * (mw / 2 + 0.5)
 			local cv = if fv ~= 0 then dv + fv * (md / 2 + 0.5) else dv
 			table.insert(out, { n = "RowCornice", s = "Block", u = cu, y = SINK + mh - 1.4, v = cv, w = cw, h = 1.6, d = cd, c = trim, lod = "near" })
@@ -1089,7 +1092,7 @@ local function bandCut(out: { Piece }, name: string, r0: number, r1: number, y: 
 	end
 end
 
-local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boolean, district: string?, bayList: { Bay }?, ins: { number }, hole: { [string]: number }?)
+local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boolean, district: string?, bayList: { Bay }?, ins: { number }, hole: { [string]: number }?, bare: boolean?)
 	local y, h = SINK + CURB / 2, CURB
 	local pv = PAVING[district or "mixed"] or PAVING.mixed
 	local function look(t: { string }): (string, string)
@@ -1140,7 +1143,10 @@ local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boo
 		local ic, im = look(pv.inner)
 		local u0, u1, v0, v1 = -LOTS + ins[3], LOTS - ins[4], -LOTS + ins[1], LOTS - ins[2]
 		local rects = { { u0, u1, v0, v1 } }
-		if hole then
+		if bare then
+			-- (The museum lays its own plaza over the whole lot.)
+			rects = {}
+		elseif hole then
 			-- (Round the harbour's basin: four pieces, none over the water.)
 			rects = { { u0, hole.u0, v0, v1 }, { hole.u1, u1, v0, v1 }, { hole.u0, hole.u1, v0, hole.v0 }, { hole.u0, hole.u1, hole.v1, v1 } }
 		end
@@ -1623,7 +1629,7 @@ local function alleyMouth(out: { Piece }, a: Alley, end_: number, seed: number, 
 	end
 	local cu, cv = at(-side * (wall - 0.2), 10)
 	table.insert(out, { n = "Crate", s = "Block", u = cu, y = SINK + 0.4 + 1.1, v = cv, w = 2.2, h = 2.2, d = 2.2, ry = turn + 0.2, c = "#a1774f", m = "WoodPlanks", lod = "fine", solid = true })
-	table.insert(out, { n = "Crate", s = "Block", u = cu, y = SINK + 0.4 + 3.2, v = cv, w = 2, h = 2, d = 2, ry = turn - 0.15, c = "#8d6748", m = "WoodPlanks", lod = "fine" })
+	table.insert(out, { n = "Crate", s = "Block", u = cu, y = SINK + 0.4 + 3.15, v = cv, w = 2, h = 1.9, d = 2, ry = turn - 0.15, c = "#8d6748", m = "WoodPlanks", lod = "fine" })
 	-- The fire escape, on the side wall of the taller of the two (not a car park).
 	local lot = if a.left.h >= a.right.h then a.left else a.right
 	local floors = math.min(4, math.floor((lot.h - Metro.BASE - 6) / 13))
@@ -1701,7 +1707,7 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?, season: st
 	-- park.
 	local bayList = bays(b)
 	local harbour = Metro.LANDMARKS[`{Metro.U_LINES[b.i]},{b.j}`] == "harbour"
-	sidewalk(out, half, b.park, winter, b.district, bayList, b.inset, if harbour then Harbour.BASIN else nil)
+	sidewalk(out, half, b.park, winter, b.district, bayList, b.inset, if harbour then Harbour.BASIN else nil, Metro.LANDMARKS[`{Metro.U_LINES[b.i]},{b.j}`] == "museum")
 	if harbour then
 		Harbour.build(out, prop, winter)
 	end
@@ -2375,15 +2381,33 @@ function Metro.fixed(season: string?): { Piece }
 	local v0, v1 = Metro.V0 - Metro.EDGE, Metro.V1 + Metro.EDGE
 	local nu, nv = math.ceil((u1 - u0) / 2000), math.ceil((v1 - v0) / 2000)
 	local su, sv = (u1 - u0) / nu, (v1 - v0) / nv
-	-- (Open over the harbour's basin, shared/Harbour, which has its water and walls below.)
-	local H = Metro.harbourBasin()
+	-- (Open over the harbour's basin, shared/Harbour, which has its water and walls below, and
+	-- over the Meridian Museum's Spinning Floor, whose drop goes down under the street: shared/
+	-- Museum.HOLE.)
+	local holes = { Metro.harbourBasin() }
+	do
+		local mh = Museum.HOLE
+		table.insert(holes, { u0 = Museum.BU + mh[1], u1 = Museum.BU + mh[2], v0 = Museum.BV + mh[3], v1 = Museum.BV + mh[4] })
+	end
 	for a = 0, nu - 1 do
 		for b = 0, nv - 1 do
 			local t0, t1, s0, s1 = u0 + a * su, u0 + (a + 1) * su, v0 + b * sv, v0 + (b + 1) * sv
 			local rects = { { t0, t1, s0, s1 } }
-			if H.u0 < t1 and H.u1 > t0 and H.v0 < s1 and H.v1 > s0 then
-				local h0, h1, k0, k1 = math.max(H.u0, t0), math.min(H.u1, t1), math.max(H.v0, s0), math.min(H.v1, s1)
-				rects = { { t0, h0, s0, s1 }, { h1, t1, s0, s1 }, { h0, h1, s0, k0 }, { h0, h1, k1, s1 } }
+			for _, H in holes do
+				local cut = {}
+				for _, r in rects do
+					local r0, r1, q0, q1 = r[1], r[2], r[3], r[4]
+					if H.u0 < r1 and H.u1 > r0 and H.v0 < q1 and H.v1 > q0 then
+						local h0, h1, k0, k1 = math.max(H.u0, r0), math.min(H.u1, r1), math.max(H.v0, q0), math.min(H.v1, q1)
+						table.insert(cut, { r0, h0, q0, q1 })
+						table.insert(cut, { h1, r1, q0, q1 })
+						table.insert(cut, { h0, h1, q0, k0 })
+						table.insert(cut, { h0, h1, k1, q1 })
+					else
+						table.insert(cut, r)
+					end
+				end
+				rects = cut
 			end
 			for _, r in rects do
 				if r[2] - r[1] > 0.01 and r[4] - r[3] > 0.01 then

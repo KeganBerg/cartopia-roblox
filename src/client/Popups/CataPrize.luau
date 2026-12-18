@@ -13,6 +13,7 @@ local store = require(Game.store) :: any
 local data = require(Game.data) :: any
 local Quests = require(ReplicatedStorage.Shared:WaitForChild("SideQuests")) :: any
 local Defs = require(ReplicatedStorage.Shared:WaitForChild("EventDefs")) :: any
+local Cata = require(ReplicatedStorage.Shared:WaitForChild("Catacombs")) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Kit = require(script.Parent.Kit)
 local Icons = require(script.Parent.Parent.Icons)
@@ -167,9 +168,120 @@ local function show(ctx: any, id: string, level: number, done: () -> ())
 	end)
 end
 CataPrize.show = show
+
+-- ---------------------------------------------------------------------------------------------
+-- The items the Catacombs' chain hands you (Kegan, 2026-12-18: "you never receive any sort of
+-- 'Rusty Key' item"): Old Silas's rusty key when he starts it, the Bone Key and the sewer map out
+-- of the shack's chest. A card each showing the thing itself, what it's for and where to go.
+
+-- A key drawn in frames: its ring, shaft and teeth, in metal (rust) or bone.
+local function key(parent: Instance, size: number, at: UDim2, bone: boolean)
+	local top, bottom, edge = if bone then "#fbf3dc" else "#d98a4e", if bone then "#c9b88f" else "#7a3c18", Color3.fromHex(if bone then "#6b5a3a" else "#3b1a08")
+	local pic = Ui.new("Frame", { Name = if bone then "BoneKey" else "RustyKey", AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(size, size * 0.5), BackgroundTransparency = 1, Rotation = -18, Parent = parent })
+	-- (In pixels of a size by size/2 box: a ring stays round whatever the card's scale.)
+	local function bit(name: string, x: number, y: number, w: number, h: number, round: boolean)
+		return Ui.new("Frame", { Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x * size, y * size), Size = UDim2.fromOffset(w * size, h * size), BackgroundColor3 = Color3.new(1, 1, 1), Parent = pic }, {
+			if round then Ui.round() else Ui.corner(math.max(2, math.floor(size * 0.02))),
+			Ui.stroke(2.5, edge),
+			Ui.gradient(top, bottom),
+		})
+	end
+	bit("Shaft", 0.6, 0.25, 0.6, 0.065, false)
+	bit("Tooth", 0.78, 0.32, 0.06, 0.13, false)
+	bit("Tooth", 0.88, 0.34, 0.06, 0.17, false)
+	local ring = bit("Ring", 0.2, 0.25, 0.36, 0.36, true)
+	Ui.new("Frame", { Name = "Hole", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.42, 0.42), BackgroundColor3 = Color3.fromHex("#2a1210"), Parent = ring }, { Ui.round(), Ui.stroke(2.5, edge) })
+	return pic
+end
+
+-- The sewer map: old paper, the maze's lines, the way marked to a red X.
+local function sewerMap(parent: Instance, size: number, at: UDim2)
+	local pic = Ui.new("Frame", { Name = "SewerMap", AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(size, size * 0.8), BackgroundColor3 = Color3.new(1, 1, 1), Rotation = 6, Parent = parent }, {
+		Ui.corner(6),
+		Ui.stroke(2.5, Color3.fromHex("#6b4f2a")),
+		Ui.gradient("#f3e2b8", "#d9bf86"),
+	})
+	local ink = Color3.fromHex("#7a5a34")
+	for _, r in { { 0.12, 0.25, 0.6, 0.04 }, { 0.12, 0.25, 0.04, 0.55 }, { 0.12, 0.76, 0.45, 0.04 }, { 0.55, 0.25, 0.04, 0.32 }, { 0.38, 0.5, 0.5, 0.04 }, { 0.84, 0.5, 0.04, 0.32 } } do
+		Ui.new("Frame", { Position = UDim2.fromScale(r[1], r[2]), Size = UDim2.fromScale(r[3], r[4]), BorderSizePixel = 0, BackgroundColor3 = ink, Parent = pic })
+	end
+	local x = Ui.text({ Name = "X", Text = "X", TextSize = math.floor(size * 0.26), TextColor3 = Color3.fromHex("#c62828"), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.84, 0.82), Size = UDim2.fromScale(0.3, 0.3), Parent = pic })
+	return pic, x
+end
+
+-- kind: "rusty" (from Old Silas) or "bone" (the shack's chest: the Bone Key and the sewer map).
+local ITEMS = {
+	rusty = {
+		title = "🗝️ Rusty Key",
+		text = `From Old Silas. It opens an old chest in a shack hidden in the south-east woods, {Cata.SHACK_WAY}. No road goes there.`,
+	},
+	bone = {
+		title = "💀 Bone Key and map",
+		text = "The map's X marks a gate in the sewer maze's far corner, a long way from Rat Joe. The Bone Key opens it.",
+	},
+}
+local function item(ctx: any, kind: string, done: () -> ())
+	local it = ITEMS[kind]
+	local textH = 100
+	local h = 18 + 40 + 136 + textH + 16 + 44 + 18
+	local overlay = Kit.overlay(ctx, true)
+	local card, face = Ui.shadowed({ Name = "Item", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, h), ZIndex = 2, Parent = overlay }, {
+		radius = 22,
+		stroke = 4,
+		drop = 0,
+		dark = 0.25,
+		color = Kit.PANEL,
+		strokeColor = Kit.GOLD,
+		class = "TextButton",
+	})
+	face.Selectable = false
+	Kit.popIn(card)
+	local y = 18
+	Ui.text({ Name = "Title", Text = it.title, TextSize = 28, TextColor3 = H2, Position = UDim2.fromOffset(16, y), Size = UDim2.new(1, -32, 0, 32), Parent = face })
+	y += 40
+	local stage = Ui.new("Frame", { Name = "Stage", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(W - 48, 124), BackgroundColor3 = Color3.new(1, 1, 1), Parent = face }, {
+		Ui.corner(16),
+		Ui.stroke(2.5, Kit.GOLD),
+		Ui.gradient("#4a1c14", "#1c0a08"),
+	})
+	local burstAt: GuiObject
+	if kind == "rusty" then
+		burstAt = key(stage, 170, UDim2.fromScale(0.5, 0.5), false)
+	else
+		burstAt = key(stage, 130, UDim2.fromScale(0.3, 0.5), true)
+		sewerMap(stage, 100, UDim2.fromScale(0.72, 0.5))
+	end
+	y += 136
+	Ui.text({ Name = "What", Text = it.text, Body = true, TextSize = 20, TextColor3 = Ui.INK, TextWrapped = true, Position = UDim2.fromOffset(20, y), Size = UDim2.new(1, -40, 0, textH), Parent = face })
+	y += textH + 16
+	local function close()
+		Kit.dismiss(overlay)
+		done()
+	end
+	Kit.buttons(face, y, { { text = "Got it!", go = close } })
+	Sfx.win()
+	task.delay(0.25, function()
+		local at = Juice.centerOf(burstAt)
+		if at then
+			Juice.sparkles(at, { count = 10, spread = 2 })
+		end
+	end)
+end
+CataPrize.item = item
+
+-- Show an item's card again (Old Silas, asked while you hold his key: client/Catacombs).
+local itemCtx: any = nil
+function CataPrize.give(kind: string)
+	if itemCtx and ITEMS[kind] then
+		Kit.push(itemCtx, "cataItem", 0, function(done)
+			item(itemCtx, kind, done)
+		end)
+	end
+end
 CataPrize.theme = theme
 
 function CataPrize.start(ctx: any)
+	itemCtx = ctx
 	local player = Players.LocalPlayer
 	local seen = player:GetAttribute("SideQuestNote")
 	player:GetAttributeChangedSignal("SideQuestNote"):Connect(function()
@@ -178,6 +290,24 @@ function CataPrize.start(ctx: any)
 			return
 		end
 		seen = raw
+		-- (The chain's items: Silas's key as it starts, the chest's once it's opened.)
+		local event = string.match(raw, "^%d+|cata1|(%a+)|")
+		if event == "start" then
+			Kit.push(ctx, "cataItem", 0, function(done)
+				item(ctx, "rusty", done)
+			end)
+			return
+		elseif event == "step" then
+			task.delay(0.3, function()
+				local s = Quests.decode(player:GetAttribute("SideQuests") :: string?).cata1 or 0
+				if s == 2 then
+					Kit.push(ctx, "cataItem", 0, function(done)
+						item(ctx, "bone", done)
+					end)
+				end
+			end)
+			return
+		end
 		local id = string.match(raw, "^%d+|(cata%d)|finish|")
 		-- (A level with a prize bundle, the Hell Gate's, has Popups/SecretPrize's card.)
 		local q = id and Quests.byId[id]

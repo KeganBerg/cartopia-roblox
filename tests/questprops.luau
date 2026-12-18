@@ -4,6 +4,7 @@
 local SideQuests = require("../src/shared/SideQuests")
 local QuestProps = require("../src/shared/QuestProps")
 local Landscape = require("../src/shared/Landscape")
+local Metro = require("../src/shared/Metro")
 
 return function(test)
 	local groups = QuestProps.build("winter")
@@ -20,6 +21,19 @@ return function(test)
 				if q.id == "circle" and q.steps[k].needs == "star.scope" then
 					continue
 				end
+				-- (The Midnight Museum's frame, side door and heist rooms are the museum itself:
+				-- shared/Museum, tests/museum.)
+				if q.id == "museum" and (k == 1 or k >= 8) then
+					continue
+				end
+				-- (The Phantom's sighting, races and car are client/Phantom's: tests/phantom.)
+				if q.id == "phantom" and (k == 1 or k >= 6) then
+					continue
+				end
+				-- (Bunker 9's boathouse, masts and levels are client/Bunker's: tests/bunker.)
+				if q.id == "bunker" then
+					continue
+				end
 				local found = false
 				for _, g in groups do
 					if g.quest == q.id and (g.x - s.x) ^ 2 + (g.z - s.z) ^ 2 < (SideQuests.REACH + 14) ^ 2 then
@@ -29,7 +43,8 @@ return function(test)
 				end
 				assert(found, `{q.id} step {k} has nothing at it`)
 			end
-			if q.giver and not q.secret then
+			-- (Old Silas is drawn by client/Catacombs: tests/catacombs.)
+			if q.giver and not q.secret and not q.giver.drawn then
 				local who = false
 				for _, g in groups do
 					if g.id == `giver:{q.id}` then
@@ -54,6 +69,10 @@ return function(test)
 
 	test("questprops: nothing out in the fields is in the rim's rock", function()
 		for _, g in groups do
+			-- (Meridian City's are on its streets: tests/cityquests.)
+			if Metro.inside(g.x, g.z) then
+				continue
+			end
 			assert(not Landscape.inRock(g.x, g.z, 4), `{g.id} is in the rock at {g.x}, {g.z}`)
 		end
 	end)

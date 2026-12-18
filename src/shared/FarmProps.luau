@@ -474,7 +474,7 @@ local function barn(out: { Piece }, u: number, v: number, seed: number, winter: 
 	for _, side in { -1, 1 } do
 		local du = u + side * 10.6
 		table.insert(out, { n = "Door", s = "Block", u = du, y = 7, v = f - 0.55, w = 7.2, h = 14, d = 0.4, c = red, m = "WoodPlanks", lod = "near" })
-		for _, t in { { 0, 13.75, 7.2, 0.6 }, { 0, 0.3, 7.2, 0.6 }, { -3.3, 7, 0.6, 14 }, { 3.3, 7, 0.6, 14 } } do
+		for _, t in { { 0, 13.75, 7.4, 0.6 }, { 0, 0.3, 7.4, 0.6 }, { -3.3, 7, 0.7, 14 }, { 3.3, 7, 0.7, 14 } } do
 			table.insert(out, { n = "Trim", s = "Block", u = du + t[1], y = t[2], v = f - 0.8, w = t[3], h = t[4], d = 0.2, c = TRIM, lod = "near" })
 		end
 		local diag = math.sqrt(6.6 ^ 2 + 13.4 ^ 2)
@@ -1006,6 +1006,11 @@ end
 -- from mid range too, as a lite copy).
 local function pineAt(out: { Piece }, u: number, y: number, v: number, size: number, winter: boolean, lodCrown: string)
 	townTree(out, "pine", u, y, v, size * 1.2, hash(math.floor(u * 7 + v * 3), 9) * math.pi * 2, if lodCrown == "both" then "both" else "near")
+end
+
+-- A pine as the camps' own (one of the towns' pine trees), for shared/QuestProps.
+function FarmProps.pine(out: { Piece }, u: number, y: number, v: number, size: number, winter: boolean)
+	pineAt(out, u, y, v, size, winter, "both")
 end
 
 -- A sign arch over the drive where it meets the yard (v = -60), the farm's name on it.
@@ -2108,7 +2113,7 @@ end
 -- (Kegan, 2026-12-18: "I dont see a quarry", then "Quarry is broken" at a first try built of
 -- parts: the cut is now the cliff itself, so it wears its rock on every face.)
 -- The cut's numbers (shared/Landscape): FRONT, STEP, RISE, HALF, MOUTH.
-FarmProps.QUARRY = { front = 57, step = 12, rise = 24, half = 48, mouth = 6.4 }
+FarmProps.QUARRY = { front = 57, step = 12, rise = 24, half = 48, mouth = 6.4, slot = 11 }
 local function quarry(out: { Piece }, seed: number, winter: boolean)
 	local back = 60 -- Landscape.CAMP_BACK: the cliff's foot
 	local mv = back - 2 -- where the rails, fire and stores are laid out from
@@ -2116,14 +2121,15 @@ local function quarry(out: { Piece }, seed: number, winter: boolean)
 	local mf = Q.front -- the mine's frame: on the bottom bench's face
 	-- Rock over the mine's slot (the terrain can't roof it): the bottom bench's face closed over
 	-- the lintel, in the cliff's own slate.
-	table.insert(out, { n = "MouthRock", s = "Block", u = 0, y = (14.4 + Q.rise) / 2, v = mf + 4, w = Q.mouth * 2 + 2, h = Q.rise - 14.4, d = 8, c = "#6e6b68", m = "Slate", lod = "both", solid = true })
+	table.insert(out, { n = "MouthRock", s = "Block", u = 0, y = (14.4 + Q.rise) / 2, v = mf + Q.slot / 2, w = Q.mouth * 2 + 2, h = Q.rise - 14.4, d = Q.slot, c = "#6e6b68", m = "Slate", lod = "both", solid = true })
 	-- Blocks of cut granite left lying on the benches, and a wooden crane's skid on the first.
 	for k = 0, 3 do
 		local top = Q.rise * (k + 1)
 		local half = Q.half - 3 * k
 		for j = 0, 2 do
 			local bu = (hash(seed, 1300 + k * 7 + j) - 0.5) * (half * 1.4)
-			local bv = Q.front + k * Q.step + 3 + hash(seed, 1310 + k * 7 + j) * (Q.step - 7)
+			-- (Clear of both faces wherever their blocks stand: Landscape.quarryJag.)
+			local bv = Q.front + k * Q.step + 4 + hash(seed, 1310 + k * 7 + j) * 1.5
 			local size = 2.2 + hash(seed, 1320 + k * 7 + j) * 1.6
 			add(out, "BenchStone", "Block", bu, top + size * 0.35, bv, size * 1.3, size * 0.8, size, if j % 2 == 0 then "#9e9890" else "#8a8580", { m = "Slate", ry = hash(seed, 1340 + k * 7 + j) * 0.6, solid = true })
 		end
@@ -2136,9 +2142,22 @@ local function quarry(out: { Piece }, seed: number, winter: boolean)
 	for y = 1, Q.rise, 1.6 do
 		add(out, "Rung", "Block", lu, y, mf - 0.6, 2.2, 0.2, 0.2, "#6d4c41", { m = "Wood" })
 	end
-	-- The mouth: dark inside, timber posts and lintel, boards nailed across.
-	add(out, "MineDark", "Block", 0, 6, mf + 4, 9.6, 12, 8, "#0b0b0b")
-	table.insert(out, { n = "MineDark", s = "Block", u = 0, y = 6, v = mf + 4, w = 9.6, h = 12, d = 8, c = "#111111", lod = "mid" })
+	-- The mouth: a tunnel into the bench, timber sets holding its roof, dark at its end; posts and
+	-- lintel at the face, boards nailed across.
+	local mend = mf + Q.slot -- the tunnel's end
+	add(out, "MineDark", "Block", 0, 7.2, mend - 0.5, Q.mouth * 2, 14.4, 1, "#050505")
+	table.insert(out, { n = "MineDark", s = "Block", u = 0, y = 7.2, v = mend - 0.5, w = Q.mouth * 2, h = 14.4, d = 1, c = "#0b0b0b", lod = "mid" })
+	-- Shadow deepening toward the end: dark panels down the walls and roof.
+	for _, side in { -1, 1 } do
+		add(out, "MineShade", "Block", side * (Q.mouth - 0.3), 7.2, mf + Q.slot * 0.6, 0.4, 14.4, Q.slot * 0.8, "#141414", { t = 0.25 })
+	end
+	add(out, "MineShade", "Block", 0, 14.1, mf + Q.slot * 0.6, Q.mouth * 2, 0.4, Q.slot * 0.8, "#141414", { t = 0.25 })
+	for _, sv in { mf + 3.5, mf + 7.5 } do
+		for _, side in { -1, 1 } do
+			add(out, "MineSet", "Block", side * (Q.mouth - 1.2), 6.5, sv, 1.2, 13, 1.2, "#5d4037", { m = "Wood" })
+		end
+		add(out, "MineCap", "Block", 0, 13.5, sv, Q.mouth * 2 - 0.8, 1.2, 1.2, "#5d4037", { m = "Wood" })
+	end
 	for _, side in { -1, 1 } do
 		add(out, "MinePost", "Block", side * 5.6, 6.5, mf, 1.6, 13, 1.6, LOG, { m = "Wood", solid = true })
 	end
@@ -2148,12 +2167,12 @@ local function quarry(out: { Piece }, seed: number, winter: boolean)
 	end
 	table.insert(out, { n = "MineSign", s = "Block", u = 0, y = 17, v = mf - 0.6, w = 9, h = 2, d = 0.4, c = "#6d4c41", m = "WoodPlanks", lod = "near", text = "KEEP OUT" })
 	-- Rails out of the mouth (stopping short of the fire's log seats), the cart tipped off their end.
-	for k = 0, 7 do
-		local rv = mv - 3 - k * 4
+	for k = 0, 10 do
+		local rv = mend - 1.5 - k * 4
 		add(out, "Sleeper", "Block", 0, 0.2, rv, 5, 0.4, 1, "#5d4037", { m = "Wood" })
 	end
 	for _, side in { -1, 1 } do
-		add(out, "Rail", "Block", side * 1.6, 0.55, mv - 16, 0.3, 0.35, 30, "#78909c", { m = "Metal" })
+		add(out, "Rail", "Block", side * 1.6, 0.55, (mend - 1 + mv - 31) / 2, 0.3, 0.35, mend - 1 - (mv - 31), "#78909c", { m = "Metal" })
 	end
 	-- The ore cart, tipped off the end of the rails.
 	local cart: { Piece } = {}

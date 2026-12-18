@@ -13,6 +13,7 @@ local QuestFolk = {}
 
 local K = TownLife._K :: number -- studs per figure unit
 local LEG = TownLife.LEG :: number
+local SIT_HIP = TownLife.SIT_HIP :: number
 local HIPS, TORSO, HEAD, ARM_L, ARM_R = 1, 2, 3, 8, 9
 local HALF_PI = math.pi / 2
 local UP = CFrame.Angles(0, 0, HALF_PI) -- a cylinder standing up
@@ -102,6 +103,81 @@ local function holdThing(f: Folk, what: string)
 		add(part(m, Vector3.new(0.6, 0.55, 0.55), "#121212", Enum.PartType.Cylinder), CFrame.new(0, 0.28, 0.8) * CFrame.Angles(0, HALF_PI, 0))
 		add(part(m, Vector3.new(0.05, 0.4, 0.4), "#3a6a8a", Enum.PartType.Cylinder, Enum.Material.Glass), CFrame.new(0, 0.28, 1.11) * CFrame.Angles(0, HALF_PI, 0))
 		add(part(m, Vector3.new(0.4, 0.25, 0.35), "#2b2b2b"), CFrame.new(-0.3, 0.84, 0.35))
+	elseif what == "steamer" then
+		-- A stack of bamboo steamers held out in both hands, steam curling off the lid.
+		for k = 0, 2 do
+			add(part(m, Vector3.new(0.42, 1.3, 1.3), "#d9b77a", Enum.PartType.Cylinder, Enum.Material.WoodPlanks), CFrame.new(0, 0.2 + k * 0.44, 0.35) * UP)
+			add(part(m, Vector3.new(0.1, 1.34, 1.34), "#a8844a", Enum.PartType.Cylinder, Enum.Material.Wood), CFrame.new(0, 0.2 + k * 0.44, 0.35) * UP)
+		end
+		add(part(m, Vector3.new(0.14, 1.1, 1.1), "#c9a46a", Enum.PartType.Cylinder, Enum.Material.WoodPlanks), CFrame.new(0, 1.3, 0.35) * UP)
+		local steam = egg(m, Vector3.new(0.8, 1, 0.8), "#ffffff")
+		steam.Transparency = 0.55
+		add(steam, CFrame.new(0, 1.95, 0.35))
+	elseif what == "takeaway" then
+		-- A white takeaway box with a red stamp, wire handle up.
+		add(part(m, Vector3.new(1.2, 1.1, 1.1), "#fafafa", nil, Enum.Material.Cardboard), CFrame.new(0, 0.3, 0.3))
+		add(part(m, Vector3.new(1.0, 0.08, 0.9), "#eeeeee", nil, Enum.Material.Cardboard), CFrame.new(0, 0.9, 0.3))
+		add(part(m, Vector3.new(0.05, 0.45, 0.45), "#c62828", Enum.PartType.Cylinder), CFrame.new(0, 0.35, 0.86) * CFrame.Angles(0, HALF_PI, 0))
+		add(part(m, Vector3.new(0.9, 0.06, 0.06), "#9e9e9e", nil, Enum.Material.Metal), CFrame.new(0, 1.2, 0.3))
+	elseif what == "shopping" then
+		-- A paper shopping bag hanging from the hand, flowers poking out.
+		add(part(m, Vector3.new(1.3, 1.5, 0.7), "#c8a97e", nil, Enum.Material.Cardboard), CFrame.new(0, -0.95, 0))
+		add(part(m, Vector3.new(0.08, 0.5, 0.08), "#8d6b44"), CFrame.new(-0.3, -0.05, 0))
+		add(part(m, Vector3.new(0.08, 0.5, 0.08), "#8d6b44"), CFrame.new(0.3, -0.05, 0))
+		add(egg(m, Vector3.new(0.5, 0.5, 0.5), "#e91e63"), CFrame.new(0.25, -0.05, 0))
+		add(egg(m, Vector3.new(0.45, 0.45, 0.45), "#ffd23f"), CFrame.new(-0.2, -0.1, 0.1))
+	elseif what == "canvas" then
+		-- A framed painting under the arm.
+		add(part(m, Vector3.new(0.12, 1.9, 2.4), "#6d4c33", nil, Enum.Material.Wood), CFrame.new(0.35, -0.2, 0))
+		add(part(m, Vector3.new(0.13, 1.6, 2.1), "#4fc3f7"), CFrame.new(0.36, -0.2, 0))
+		add(part(m, Vector3.new(0.14, 0.7, 2.1), "#66bb6a"), CFrame.new(0.37, -0.65, 0))
+		add(egg(m, Vector3.new(0.14, 0.45, 0.45), "#ffd23f"), CFrame.new(0.38, 0.25, 0.5))
+	elseif what == "duffel" then
+		-- A sports bag hanging from the hand.
+		add(part(m, Vector3.new(0.9, 0.9, 1.9), "#c62828", Enum.PartType.Cylinder, Enum.Material.Fabric), CFrame.new(0, -0.85, 0) * CFrame.Angles(0, HALF_PI, 0))
+		add(part(m, Vector3.new(0.92, 0.2, 0.2), "#fafafa", nil, Enum.Material.Fabric), CFrame.new(0, -0.85, 0.6))
+		add(part(m, Vector3.new(0.1, 0.5, 0.1), "#212121", nil, Enum.Material.Fabric), CFrame.new(0, -0.2, 0))
+	elseif what == "briefcase" then
+		add(part(m, Vector3.new(0.5, 1.2, 1.6), "#4e342e", nil, Enum.Material.Leather), CFrame.new(0, -0.75, 0))
+		add(part(m, Vector3.new(0.52, 0.08, 1.62), "#3e2723", nil, Enum.Material.Leather), CFrame.new(0, -0.3, 0))
+		add(part(m, Vector3.new(0.1, 0.25, 0.6), "#d4a72c", nil, Enum.Material.Metal), CFrame.new(0, -0.05, 0))
+	elseif what == "records" then
+		-- A crate of records in both hands, sleeves showing.
+		add(part(m, Vector3.new(1.6, 1.1, 1.3), "#8d6b44", nil, Enum.Material.WoodPlanks), CFrame.new(0, 0.3, 0.35))
+		for k, c in { "#e53935", "#1e88e5", "#fdd835", "#8e24aa" } do
+			add(part(m, Vector3.new(1.3, 1.25, 0.06), c), CFrame.new(0, 0.6, 0.0 + k * 0.2))
+		end
+	elseif what == "lead" then
+		-- A dog's lead with no dog on it, hanging from the hand.
+		add(part(m, Vector3.new(0.12, 1.6, 0.12), "#c62828", nil, Enum.Material.Fabric), CFrame.new(0, -0.8, 0.1))
+		add(part(m, Vector3.new(0.3, 0.3, 0.12), "#9e9e9e", nil, Enum.Material.Metal), CFrame.new(0, -1.65, 0.1))
+	elseif what == "brush" then
+		-- A paintbrush, its tip wet with colour.
+		add(part(m, Vector3.new(0.14, 1.2, 0.14), "#8d6b44", nil, Enum.Material.Wood), CFrame.new(0, 0.3, 0.2))
+		add(part(m, Vector3.new(0.3, 0.3, 0.18), "#9e9e9e", nil, Enum.Material.Metal), CFrame.new(0, 1.0, 0.2))
+		add(part(m, Vector3.new(0.3, 0.45, 0.16), "#e53935"), CFrame.new(0, 1.35, 0.2))
+	elseif what == "guitar" then
+		-- His guitar across his front, neck up to the left.
+		local at = CFrame.new(0, 0.2, 0.45) * CFrame.Angles(0, 0, 0.9)
+		add(egg(m, Vector3.new(1.5, 1.8, 0.42), "#e65100", Enum.Material.Wood), at)
+		add(egg(m, Vector3.new(1.15, 1.2, 0.4), "#e65100", Enum.Material.Wood), at * CFrame.new(0, 1.0, 0))
+		add(part(m, Vector3.new(0.05, 0.45, 0.45), "#3e2723", Enum.PartType.Cylinder), at * CFrame.new(0, 0.55, 0.22) * CFrame.Angles(0, HALF_PI, 0))
+		add(part(m, Vector3.new(0.28, 2.4, 0.16), "#5d4037", nil, Enum.Material.Wood), at * CFrame.new(0, 2.6, 0))
+		add(part(m, Vector3.new(0.42, 0.55, 0.15), "#3e2723", nil, Enum.Material.Wood), at * CFrame.new(0, 4.0, 0))
+	elseif what == "map" then
+		-- A trail map held open in both hands, folds and a red route on it.
+		add(part(m, Vector3.new(1.9, 1.3, 0.05), "#f3e5c0", nil, Enum.Material.Fabric), CFrame.new(0, 0.25, 0.55) * CFrame.Angles(-0.7, 0, 0))
+		add(part(m, Vector3.new(0.06, 1.3, 0.06), "#cdbb8e"), CFrame.new(-0.32, 0.25, 0.56) * CFrame.Angles(-0.7, 0, 0))
+		add(part(m, Vector3.new(0.06, 1.3, 0.06), "#cdbb8e"), CFrame.new(0.32, 0.25, 0.56) * CFrame.Angles(-0.7, 0, 0))
+		add(part(m, Vector3.new(0.9, 0.08, 0.06), "#66bb6a"), CFrame.new(-0.3, 0.3, 0.57) * CFrame.Angles(-0.7, 0, 0.3))
+		add(part(m, Vector3.new(0.8, 0.07, 0.06), "#e53935"), CFrame.new(0.25, 0.15, 0.58) * CFrame.Angles(-0.7, 0, -0.5))
+	elseif what == "binoculars" then
+		-- Binoculars up at the eyes.
+		for _, e in { -0.2, 0.2 } do
+			add(part(m, Vector3.new(0.75, 0.3, 0.3), "#263238", Enum.PartType.Cylinder), CFrame.new(e, 0.85, 0.55) * CFrame.Angles(0, HALF_PI, 0))
+			add(part(m, Vector3.new(0.05, 0.26, 0.26), "#4f83a8", Enum.PartType.Cylinder, Enum.Material.Glass), CFrame.new(e, 0.85, 0.94) * CFrame.Angles(0, HALF_PI, 0))
+		end
+		add(part(m, Vector3.new(0.2, 0.12, 0.3), "#37474f"), CFrame.new(0, 0.85, 0.5))
 	elseif what == "clipboard" then
 		add(part(m, Vector3.new(1.2, 1.6, 0.08), "#8d6b44", nil, Enum.Material.Wood), CFrame.new(0, 0.5, 0.15) * CFrame.Angles(-0.6, 0, 0))
 		add(part(m, Vector3.new(1.0, 1.3, 0.04), "#fafafa"), CFrame.new(0, 0.48, 0.2) * CFrame.Angles(-0.6, 0, 0))
@@ -127,6 +203,11 @@ local function dress(f: Folk, look: any)
 	elseif hat == "beret" then
 		on(egg(m, Vector3.new(0.21, 0.055, 0.2) * K, hc, Enum.Material.Fabric), HEAD, 0.015, 0.075, -0.01, CFrame.Angles(0, 0, -0.18))
 		on(part(m, Vector3.new(0.01, 0.02, 0.01) * K, hc), HEAD, 0.02, 0.105, -0.01)
+	elseif hat == "hard" then
+		-- A builder's hard hat: its dome, a ridge over it and a short brim all round.
+		on(egg(m, Vector3.new(0.2, 0.12, 0.22) * K, hc, Enum.Material.SmoothPlastic), HEAD, 0, 0.075, -0.005)
+		on(part(m, Vector3.new(0.012, 0.24, 0.25) * K, hc, Enum.PartType.Cylinder), HEAD, 0, 0.055, 0.0, UP)
+		on(part(m, Vector3.new(0.03, 0.04, 0.2) * K, hc), HEAD, 0, 0.13, -0.005)
 	elseif hat == "top" then
 		on(part(m, Vector3.new(0.012, 0.25, 0.25) * K, hc, Enum.PartType.Cylinder), HEAD, 0, 0.07, -0.01, UP)
 		on(part(m, Vector3.new(0.16, 0.15, 0.15) * K, hc, Enum.PartType.Cylinder), HEAD, 0, 0.15, -0.01, UP)
@@ -180,7 +261,7 @@ function QuestFolk.build(id: string, look: any, base: CFrame, parent: Instance):
 	elseif look.hair == "cap" then
 		p.look.hat = look.hatColour or p.look.hat
 	end
-	if look.hat == "sun" or look.hat == "straw" or look.hat == "flat" or look.hat == "beret" or look.hat == "top" then
+	if look.hat == "sun" or look.hat == "straw" or look.hat == "flat" or look.hat == "beret" or look.hat == "top" or look.hat == "hard" then
 		-- (Short hair under a hat, so none pokes through its crown.)
 		if p.look.hair == "curly" or p.look.hair == "bun" then
 			p.look.hair = "short"
@@ -245,17 +326,21 @@ function QuestFolk.update(f: Folk, t: number, eye: Vector3?)
 		end
 	end
 	local hold = f.hold
-	local two = hold == "pie" or hold == "parcel" or hold == "camera" or hold == "hat"
+	local two = hold == "pie" or hold == "parcel" or hold == "camera" or hold == "hat" or hold == "steamer" or hold == "takeaway" or hold == "records" or hold == "guitar" or hold == "map" or hold == "binoculars"
 	-- The arms: holding (one hand or two), and the free one waving when you're near and they've
 	-- work for you (look.pose "wave"), else hanging easy, swaying a little.
 	local sway = math.sin(ph * 1.7) * 0.03
 	local left, right = arm(-0.08 - sway, 0.05), arm(0.08 + sway, 0.05)
 	if two then
-		local c = if hold == "camera" then 0.42 else 0.3
-		local pitch = if hold == "camera" then -1.35 else -1.15
+		local c = if hold == "camera" or hold == "binoculars" then 0.42 else 0.3
+		local pitch = if hold == "camera" then -1.35 elseif hold == "binoculars" then -1.55 else -1.15
 		left, right = arm(c, pitch), arm(-c, pitch)
-	elseif hold == "pail" then
+	elseif hold == "pail" or hold == "shopping" or hold == "duffel" or hold == "briefcase" or hold == "lead" then
 		right = arm(0.22, 0.05)
+	elseif hold == "canvas" then
+		right = arm(0.12, -0.15)
+	elseif hold == "brush" then
+		right = arm(-0.2, -1.2)
 	elseif hold == "clipboard" then
 		right = arm(-0.15, -1.0)
 	elseif hold == "pitchfork" then
@@ -267,13 +352,23 @@ function QuestFolk.update(f: Folk, t: number, eye: Vector3?)
 	elseif f.look.pose == "wave" and (f :: any).waving and d < 60 and two then
 		nod = -0.12 + math.sin(ph * 4) * 0.05
 	end
+	local hip, legs = LEG + breathe, { { 0, 0 }, { 0, 0 } }
+	if f.look.pose == "sleep" then
+		-- Asleep in a chair: sat (thighs forward, shins down), arms folded over his middle, chin
+		-- on his chest, rising and falling slowly as he snores.
+		hip = SIT_HIP + breathe * 0.5
+		legs = { { -HALF_PI, HALF_PI }, { -HALF_PI, HALF_PI } }
+		local snore = math.sin(ph * 1.1) * 0.03
+		left, right = arm(0.62, -1.05 + snore), arm(-0.62, -1.05 + snore)
+		look, nod = 0.15, 0.55 + snore
+	end
 	local pose = {
-		hip = LEG + breathe,
+		hip = hip,
 		lean = 0,
-		twist = math.sin(ph * 0.5) * 0.03,
+		twist = if f.look.pose == "sleep" then 0 else math.sin(ph * 0.5) * 0.03,
 		nod = nod,
 		look = look,
-		legs = { { 0, 0 }, { 0, 0 } },
+		legs = legs,
 		arms = { left, right },
 	}
 	local list, cfs = {}, {}

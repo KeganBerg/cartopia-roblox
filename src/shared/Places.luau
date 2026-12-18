@@ -125,7 +125,7 @@ Places.LIST = {
 	-- Meridian Arena, across Meridian Ave from the Raceway (shared/Arena): a banner as you walk or
 	-- drive onto its block, a Warp row once Meridian's found; no pin (it would sit on the Raceway's).
 	{ id = "arena", name = Arena.NAME, sub = "The Meteors play a Town League game every day", icon = "🏀", x = arenaX, z = arenaZ, warp = true, pin = false },
-	{ id = "streetrace", name = "Downtown Half Mile", sub = "Street race on Park Street: 2 drivers to start", icon = "⏱", x = streetX, z = streetZ, warp = true, pin = true },
+	{ id = "streetrace", name = "Downtown Half Mile", sub = "Street race on Park Street: 2 drivers to start", icon = "⏱️", x = streetX, z = streetZ, warp = true, pin = true },
 	-- Chinatown, in Meridian's west side (Metro.CHINATOWN): its own banner as you drive in under a
 	-- gate and a Warp row once found, no pin (it would crowd Meridian's own).
 	-- The Financial District downtown (Metro.FINANCIAL): the same, no pin.
@@ -325,6 +325,12 @@ Places.RUMOURS = {
 	{ id = "tunnel", icon = "🚇", text = "Old truckers say the ring road's corner facing the city towers was never a dead end" },
 	{ id = "funland", icon = "🎡", text = "Campers in the southern pine hills hear an old fairground organ playing at night" },
 	{ id = "cove", icon = "🏴‍☠️", text = "Fishermen on the lake bridge see a lantern at night in an old wreck's crow's nest" },
+	-- (The Meridian Museum in the old town, shared/Museum: its famous painting is missing.)
+	{ id = "museum", icon = "🖼️", text = "The old town museum's famous painting vanished, and its lights come on after dark" },
+	-- (The Phantom of the Highway, shared/Phantom: a pale car on the Highvale highway at night.)
+	{ id = "phantom", icon = "👻", text = "Late-night drivers swear a pale car races past them on the Highvale highway" },
+	-- (Bunker 9 under Gull Island, shared/Bunker: its masts read out codes at their hours.)
+	{ id = "bunker", icon = "📻", text = "Hikers hear numbers read out over the old radio masts on the hills" },
 }
 
 -- ---- Secrets you've found (Warp menu) -----------------------------------------------------------
@@ -339,10 +345,12 @@ Places.SECRETS = {
 	{ id = "tunnel", name = "Hollow Peak Tunnel", sub = "The old road under the mountains to Highvale", icon = "🚇" },
 	{ id = "funland", name = "Hollow Pines Funland", sub = "The old fairground in the southern pines", icon = "🎡" },
 	{ id = "cove", name = "Shipwreck Cove", sub = "The Saltwind's beach on the lake's east shore", icon = "🏴‍☠️" },
+	{ id = "museum", name = "The Midnight Museum", sub = "The Meridian Museum's plaza in the old town", icon = "🖼️" },
+	{ id = "bunker", name = "Bunker 9", sub = "The boathouse on Gull Island, out in the lake", icon = "📻" },
 }
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
-Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true }
+Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true }
 
 -- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
 function Places.entered(id: string, x: number, y: number, z: number): boolean
@@ -361,6 +369,12 @@ function Places.entered(id: string, x: number, y: number, z: number): boolean
 		return Places.inTunnel(x, y, z)
 	elseif id == "funland" then
 		return shared("ThemePark").inside(x, z)
+	elseif id == "museum" then
+		-- (Found once you're in its heist wing, past the night guard's door.)
+		return shared("Museum").inWing(x, y, z)
+	elseif id == "bunker" then
+		-- (Found once you're down the hatch, in the bunker itself.)
+		return shared("Bunker").inside(x, y, z)
 	elseif id == "cove" then
 		-- (Found once you're on the wreck or down in the grotto, not from the beach.)
 		local Cove = shared("Cove")
@@ -404,6 +418,15 @@ function Places.secretSpot(id: string): { [string]: number }?
 		-- On the dirt track just outside the chained gate, facing it.
 		local s = shared("ThemePark").GATE_SPOT
 		return { x = s.x, y = s.y, z = s.z, lx = s.lx, lz = s.lz }
+	elseif id == "bunker" then
+		-- On Gull Island, by the boathouse's door, facing it.
+		return shared("Bunker").warpSpot()
+	elseif id == "museum" then
+		-- On the plaza, by the fountain, facing the museum's steps.
+		local M = shared("Museum")
+		local s = M.spot(18, 128, M.PLAZA)
+		local lx, lz = M.toWorld(6, 116)
+		return { x = s.x, y = s.y, z = s.z, lx = lx, lz = lz }
 	elseif id == "cove" then
 		-- On the beach by the wreck's warning sign, facing the bow.
 		local s = shared("Cove").BEACH_SPOT
