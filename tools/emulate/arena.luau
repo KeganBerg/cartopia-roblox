@@ -22,6 +22,7 @@ local game = emu.game
 local RS = game:GetService("ReplicatedStorage")
 local A = emu.require(RS.Shared.Arena)
 local League = emu.require(RS.Shared.HoopsLeague)
+local HoopsSim = emu.require(RS.Shared.HoopsSim)
 local Builder = emu.require(RS.Shared.Models.Builder)
 pcall(Builder.useLibrary, 1)
 Builder.previewMeshes = true
@@ -116,6 +117,185 @@ if okGame and Game and Game.attach then
 	gameStep(NOW, AW(EYE[1], EYE[2], EYE[3]))
 elseif not okGame then
 	print("ArenaGame:", Game)
+end
+-- FILM="t0,t1": plays the game from t0 to t1 (seconds after tip) at 30 frames a second and
+-- reports what looks wrong: actors jumping, sliding, inside each other or the furniture, off the
+-- floor, the ball jumping or leaving the holder's hands; FILM_OUT=dir also writes each flagged
+-- frame's actors (render with build/arena-film-*.json).
+if process.env.FILM and gameStep then
+	local t0, t1 = string.match(process.env.FILM, "([%-%d%.]+),([%-%d%.]+)")
+	t0, t1 = tonumber(t0), tonumber(t1)
+	local fake = 1000
+	Game._clock(function()
+		return fake
+	end)
+	local eye = AW(EYE[1], EYE[2], EYE[3])
+	local base = DAY * League.DAY + League.TIP
+	local prev = {}
+	local prevBall = nil
+	local flags = {}
+	local function flag(t, what)
+		table.insert(flags, string.format("%7.2f  %s", t, what))
+	end
+	local function loc(v)
+		local x, z = A.toLocal(v.X, v.Z)
+		return x, v.Y - A.FLOOR, z
+	end
+	local DT = 1 / 30
+	local n = math.floor((t1 - t0) / DT)
+	local counts = {}
+	local speeds, changes, trans, snaps = {}, {}, {}, {}
+	local function count(k)
+		counts[k] = (counts[k] or 0) + 1
+	end
+	for i = 0, n do
+		local t = t0 + i * DT
+		fake += DT
+		gameStep(base + t, eye)
+		local acts = Game._actors()
+		local now = {}
+		for a = 1, 19 do
+			local ac = acts[a]
+			if ac and ac.shown then
+				local act = ac.act
+				local h = (Game._hands or {})[a]
+				now[a] = { x = ac.x, z = ac.z, yaw = ac.yaw, act = act, h = h and h[2] }
+				local p = prev[a]
+				if p then
+					-- Speed against the drawn stride (ArenaGame caps the stride at 14 studs/s).
+					local sp = math.sqrt((ac.x - p.x) ^ 2 + (ac.z - p.z) ^ 2) / DT
+					if sp < 8 then
+						speeds[math.floor(sp)] = (speeds[math.floor(sp)] or 0) + 1
+					else
+						speeds[math.min(40, 2 * math.floor(sp / 2))] = (speeds[math.min(40, 2 * math.floor(sp / 2))] or 0) + 1
+					end
+					if p.act ~= act then
+						count("actchange")
+						changes[a] = (changes[a] or 0) + 1
+						local key = p.act .. ">" .. act
+						trans[key] = (trans[key] or 0) + 1
+					end
+					-- A hand jumping (a pose snapping) relative to the body.
+					if p.h and h then
+						local rel = (h[2] - Vector3.new(0, 0, 0))
+						local d = (h[2] - p.h).Magnitude - sp * DT * 1.0
+						if d > 0.9 then
+							count("handsnap")
+							snaps[p.act .. ">" .. act] = (snaps[p.act .. ">" .. act] or 0) + 1
+						end
+						local _ = rel
+					end
+					local d = math.sqrt((ac.x - p.x) ^ 2 + (ac.z - p.z) ^ 2)
+					if d / DT > 30 and d < 8 then
+						count("fast")
+						flag(t, `actor {a} moves {string.format("%.1f", d / DT)} studs/s ({p.act} -> {act})`)
+					elseif d >= 8 then
+						count("jump")
+						flag(t, `actor {a} jumps {string.format("%.1f", d)} studs ({p.act} -> {act})`)
+					end
+					local dy = math.abs((ac.yaw - p.yaw + math.pi) % (2 * math.pi) - math.pi)
+					if dy > 1.2 then
+						count("spin")
+						flag(t, `actor {a} spins {string.format("%.2f", dy)} rad in a frame ({act})`)
+					end
+					-- Moving but posed still (sliding): act says idle/stand while it travels fast.
+					if act == "sit" and d / DT > 3 and d < 8 then
+						count("slide")
+						flag(t, `actor {a} slides at {string.format("%.1f", d / DT)} studs/s while {act}`)
+					end
+				end
+			end
+		end
+		-- Inside each other (players and refs, standing ones).
+		for a = 1, 19 do
+			for b = a + 1, 19 do
+				local p, q = now[a], now[b]
+				if p and q and p.act ~= "sit" and q.act ~= "sit" then
+					local d = math.sqrt((p.x - q.x) ^ 2 + (p.z - q.z) ^ 2)
+					if d < 1.1 then
+						count("overlap")
+						if not prev["o" .. a .. "_" .. b] then
+							flag(t, `actors {a} and {b} inside each other ({string.format("%.2f", d)}; {p.act}, {q.act})`)
+						end
+						prev["o" .. a .. "_" .. b] = true
+					else
+						prev["o" .. a .. "_" .. b] = nil
+					end
+				end
+			end
+		end
+		-- Off the court into the furniture: the benches, the table, the stanchions.
+		for a = 1, 19 do
+			local p = now[a]
+			if p and p.act ~= "sit" then
+				if p.x < HoopsSim.BENCH_X + 0.4 and math.abs(p.z) < 17 and math.abs(p.z) > 4 and p.x > HoopsSim.BENCH_X - 1.4 then
+					count("bench")
+					flag(t, `actor {a} standing in the bench chairs ({string.format("%.1f,%.1f", p.x, p.z)} {p.act})`)
+				end
+				if p.x > HoopsSim.HALF_W + 4.8 and math.abs(p.z) < 34 then
+					count("courtside")
+					flag(t, `actor {a} in the courtside seats ({string.format("%.1f,%.1f", p.x, p.z)} {p.act})`)
+				end
+			end
+		end
+		local b = Game._ball()
+		if b then
+			local bx, by, bz = loc(b.CFrame.Position)
+			if by > -50 then
+				if prevBall then
+					local d = math.sqrt((bx - prevBall[1]) ^ 2 + (by - prevBall[2]) ^ 2 + (bz - prevBall[3]) ^ 2)
+					if d / DT > 70 then
+						count("balljump")
+						local bs = Game._ballState or {}
+						local pb = prevBall[4] or {}
+						flag(t, `ball jumps {string.format("%.1f", d)} studs (holder {pb.holder} -> {bs.holder}, dribbling {pb.dribbling} -> {bs.dribbling}, seg {pb.seg} -> {bs.seg}) at {string.format("%.1f,%.1f,%.1f", bx, by, bz)}`)
+					end
+				end
+				if by < 0.2 then
+					count("ballfloor")
+					flag(t, `ball under the floor ({string.format("%.2f", by)})`)
+				end
+				prevBall = { bx, by, bz, table.clone(Game._ballState or {}) }
+			else
+				prevBall = nil
+			end
+		end
+		for a, v in now do
+			prev[a] = v
+		end
+	end
+	print(`FILM {t0}..{t1}: {#flags} flags`, serde.encode("json", counts))
+	local sk = {}
+	for k in speeds do
+		table.insert(sk, k)
+	end
+	table.sort(sk)
+	local line = "speeds (studs/s: frames):"
+	for _, k in sk do
+		line ..= ` {k}:{speeds[k]}`
+	end
+	print(line)
+	local function top(tab, label)
+		local list = {}
+		for k, v in tab do
+			table.insert(list, { k, v })
+		end
+		table.sort(list, function(a, b)
+			return a[2] > b[2]
+		end)
+		local l = label
+		for i = 1, math.min(25, #list) do
+			l ..= ` {list[i][1]}={list[i][2]}`
+		end
+		print(l)
+	end
+	top(trans, "act changes:")
+	top(snaps, "hand snaps by change:")
+	local lim = tonumber(process.env.FILM_MAX or "80")
+	for k = 1, math.min(#flags, lim) do
+		print(flags[k])
+	end
+	process.exit(0)
 end
 Emu.resumeWaits()
 CArena._animate(tonumber(process.env.FAN_T or "1.3"), AW(EYE[1], EYE[2], EYE[3]))
@@ -238,6 +418,7 @@ cam("fansLow", { -26, 3, 20 }, { -50, 8, 30 }, 70)
 cam("fansUp", { 40, 26, -40 }, { 75, 30, -60 }, 70)
 cam("fansMid", { 20, 6, 0 }, { 60, 10, 10 }, 70)
 cam("courtFans", { 14, 5, -20 }, { 30, 2, 0 }, 65)
+cam("courtBack", { 34, 9, -22 }, { 27, 1.5, -8 }, 50)
 print("cameras written")
 
 -- ---------- Screens ----------

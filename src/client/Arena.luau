@@ -1082,7 +1082,7 @@ job("near", "courtside", function(m: Model)
 	-- crowd's planFans).
 	for _, c in courtsideSeats() do
 		box(m, c.x, c.z, 0, COURTSIDE_SEAT, 1.4, 1.5, 0, ORANGE, Enum.Material.Fabric, true)
-		box(m, c.x + 0.75, c.z, 0, 3.3, 0.25, 1.5, 0, ORANGE, Enum.Material.Fabric)
+		box(m, c.x + 0.8, c.z, 0, 3.3, 0.25, 1.5, 0, ORANGE, Enum.Material.Fabric)
 	end
 	-- Photographers' mats at the baselines.
 	for _, s in { -1, 1 } do
@@ -1861,7 +1861,7 @@ local function awaySide(x: number, z: number): boolean
 	return x < -10 and z > 30
 end
 
-type Fan = { seat: any, shirt: Color3, skin: Color3, hair: Color3, pants: Color3, cap: Color3?, away: boolean, sit: CFrame, up: CFrame, k: number }
+type Fan = { seat: any, shirt: Color3, skin: Color3, hair: Color3, pants: Color3, cap: Color3?, away: boolean, sit: CFrame, up: CFrame, k: number, back: number }
 type Segment = { fans: { Fan }, x: number, z: number, s: number, away: boolean, state: string, model: Model?, figs: { any }?, plain: { { BasePart } }?, up: boolean, d: number }
 local SEGMENTS: { Segment } = {}
 
@@ -1899,6 +1899,9 @@ local function planFans()
 				sit = CFrame.new(at) * CFrame.Angles(0, yaw, 0),
 				up = CFrame.new(Vector3.new(st.x - st.nx * 0.5, st.stand or st.y - 0.5, st.z - st.nz * 0.5)) * CFrame.Angles(0, yaw, 0),
 				k = k,
+				-- (A townsperson's hips this far toward the court from the seat's middle: back
+				-- against the bowl's seat backs; forward of a courtside chair's tall back.)
+				back = st.back or -0.25,
 			})
 			sx += st.x
 			sz += st.z
@@ -1910,7 +1913,7 @@ local function planFans()
 	-- The bowl's seats, then the courtside chairs (standing, those fans stand on the floor).
 	local seats = table.clone(A.seats())
 	for i, c in courtsideSeats() do
-		table.insert(seats, { x = c.x - 0.1, y = COURTSIDE_SEAT, z = c.z, nx = 1, nz = 0, row = 100 + c.row, upper = false, open = false, k = 50000 + i, stand = 0.12 })
+		table.insert(seats, { x = c.x - 0.1, y = COURTSIDE_SEAT, z = c.z, nx = 1, nz = 0, row = 100 + c.row, upper = false, open = false, k = 50000 + i, stand = 0.12, back = 0.36 })
 	end
 	for _, st in seats do
 		if st.open then
@@ -2230,7 +2233,7 @@ local function animateFans(t: number, eye: Vector3?)
 				if up then
 					base = PLACE * fan.up
 				else
-					base = PLACE * fan.sit * CFrame.new(0, -SIT * K, -0.25)
+					base = PLACE * fan.sit * CFrame.new(0, -SIT * K, fan.back)
 				end
 				TownLife.pose(fig, base, fanPose(kind, t, k), eye, list, cfs)
 			end
