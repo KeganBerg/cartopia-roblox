@@ -244,26 +244,45 @@ local function hueLerp(a: Color3, b: Color3, f: number): Color3
 end
 ClubBeat.hueLerp = hueLerp
 
--- The club's colour this moment, faded over from the last one around each kick
--- (clubLedColor with the change spread over a few frames either side of the beat).
--- (Reduce flashing moves on once a bar: client/ClubLife glides that slowly instead.)
-function ClubBeat.blend(p: Pulse): Color3
-	local now, before, since = ClubBeat.colour(p, false)
+-- Which colour step the club is on this moment and how far it has faded over to it from the one
+-- before (0..1, eased): the change is spread over a few frames either side of each kick
+-- (clubLedColor with the cut softened). The windows' colour and the dance floor's tiles share it.
+function ClubBeat.fade(p: Pulse): (number, number)
+	local since = p.sinceKick
 	local beatS = p.beatMs / 1000
 	local w = math.clamp(beatS * ClubBeat.FADE_BEATS, ClubBeat.FADE_MIN, ClubBeat.FADE_MAX)
 	local lead = w * ClubBeat.FADE_LEAD
-	local f, from, to
+	local step, f
 	if p.untilKick < lead then
-		from, to = now, ClubBeat.RAINBOW[(p.step + 1) % #ClubBeat.RAINBOW + 1]
-		f = (lead - p.untilKick) / w
+		step, f = p.step + 1, (lead - p.untilKick) / w
 	elseif since < w - lead then
-		from, to = before, now
-		f = (since + lead) / w
+		step, f = p.step, (since + lead) / w
 	else
-		return now
+		return p.step, 1
 	end
 	f = math.clamp(f, 0, 1)
-	return hueLerp(from, to, f * f * (3 - 2 * f))
+	return step, f * f * (3 - 2 * f)
+end
+
+-- The club's colour this moment (ClubBeat.fade over the rainbow).
+-- (Reduce flashing moves on once a bar: client/ClubLife glides that slowly instead.)
+function ClubBeat.blend(p: Pulse): Color3
+	local step, f = ClubBeat.fade(p)
+	local n = #ClubBeat.RAINBOW
+	local to = ClubBeat.RAINBOW[step % n + 1]
+	if f >= 1 then
+		return to
+	end
+	return hueLerp(ClubBeat.RAINBOW[(step - 1) % n + 1], to, f)
+end
+
+-- How brightly the rooftop dance floor glows right now (0.5..~1.3): a steady glow that punches up
+-- on every kick and swells with the bassline you hear, so from the town view the floor you see
+-- from above pumps with the low end. Muted (not live): a soft pulse on the beat.
+ClubBeat.FLOOR = { base = 0.5, kick = 0.6, bass = 0.3 }
+function ClubBeat.floor(p: Pulse): number
+	local k = ClubBeat.FLOOR
+	return k.base + k.kick * (p.env.kick or 0) + k.bass * (p.env.bass or 0)
 end
 
 -- How much the music flashes one part of the club (clubLeds.ts flashOf).
