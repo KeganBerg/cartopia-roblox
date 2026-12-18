@@ -15,6 +15,7 @@ local store = require(Game.store) :: any
 local Remote = require(script.Parent.Remote)
 local Town = require(script.Parent.Town)
 local Ui = require(script.Parent.Ui)
+local TapPop = require(script.Parent.TapPop)
 local Placement = require(script.Parent.Placement)
 
 local RescueBadge = {}
@@ -107,6 +108,7 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 	;(face :: TextButton).Activated:Connect(function()
 		Remote.act("tapBuilding", uid)
 	end)
+	TapPop.wrap(gui, { face :: any })
 	return { gui = gui, shadow = shadow, face = face, tail = tail, label = label, look = "" }
 end
 
