@@ -1,0 +1,247 @@
+--!nocheck
+-- Pictures of the big world map (M, client/Popups/Warp: Warp.map) and the Warp menu's small one:
+--
+--   lune run tools/emulate/worldmap.luau build/place.rbxl
+--
+-- writes build/worldmap-<shot>-gui.json for tools/emulate/render.mjs (empty scene, gui only):
+--   map        the map as it opens (zoomed out)
+--   zoom       ZOOM_AT (a place id, default "meridian") zoomed in twice with the + button
+--   cluster    after tapping the first grouped ❗ badge
+--   warp       the Warp menu scrolled to its small map
+-- SIZE=844x390 lays the screens out at a phone's size. AT=x,z puts you there (default the hub).
+-- Set src/shared/WorldMapArt.luau's ids to non-zero first to see the baked picture (build/worldmap).
+
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+local Gui = require("./gui")
+local Instance, CFrame = roblox.Instance, roblox.CFrame
+
+local signals = {}
+local nextId = 0
+local function signalFor(inst, name)
+	local id = inst:GetAttribute("__emu")
+	if not id then
+		nextId += 1
+		id = nextId
+		inst:SetAttribute("__emu", id)
+	end
+	local key = id .. name
+	if signals[key] then
+		return signals[key]
+	end
+	local fns = {}
+	local s = {}
+	function s:Connect(fn)
+		local c = { Connected = true }
+		fns[c] = fn
+		function c:Disconnect()
+			fns[c] = nil
+		end
+		return c
+	end
+	function s:Once(fn)
+		return s:Connect(fn)
+	end
+	function s:Wait() end
+	function s:Fire(...)
+		for _, fn in table.clone(fns) do
+			local ok, err = pcall(fn, ...)
+			if not ok then
+				print(`{name} handler: {err}`)
+			end
+		end
+	end
+	signals[key] = s
+	return s
+end
+roblox.implementProperty("GuiButton", "Activated", function(inst)
+	return signalFor(inst, "Activated")
+end)
+
+local Emu = require("./roblox")
+local emu = Emu.load(process.args[1] or "build/place.rbxl")
+local game = emu.game
+local RS = game:GetService("ReplicatedStorage")
+local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
+
+local W, H = 1280, 800
+if process.env.SIZE then
+	local w, h = string.match(process.env.SIZE, "(%d+)x(%d+)")
+	W, H = tonumber(w), tonumber(h)
+end
+
+local player = Instance.new("Player")
+player.Name = "Player1"
+player.UserId = 1
+local players = game:GetService("Players")
+players.LocalPlayer = player
+player.Parent = players
+local pg = Instance.new("PlayerGui")
+pg.Parent = player
+local character = Instance.new("Model")
+character.Name = "Player1"
+local hrp = Instance.new("Part")
+hrp.Name = "HumanoidRootPart"
+hrp.Size = roblox.Vector3.new(2, 2, 1)
+hrp.Transparency = 1
+hrp.Parent = character
+character.Parent = game.Workspace
+player.Character = character
+local atX, atZ = 0, 60
+if process.env.AT then
+	local x, z = string.match(process.env.AT, "(-?[%d.]+),(-?[%d.]+)")
+	atX, atZ = tonumber(x), tonumber(z)
+end
+hrp.CFrame = CFrame.new(atX, 3, atZ)
+player:SetAttribute("FoundPlaces", "[\"meridian\",\"highvale\"]")
+
+local remotes = Instance.new("Folder")
+remotes.Name = "Cartopia"
+remotes.Parent = RS
+for _, n in { "Act", "Crate", "Duel", "Kart", "Race", "Social", "WebLink", "Meshes" } do
+	local f = Instance.new("RemoteFunction")
+	f.Name = n
+	f.Parent = remotes
+end
+for _, n in { "Raceway", "HubEvent", "Trial", "Town", "LevelPicture" } do
+	local f = Instance.new("RemoteEvent")
+	f.Name = n
+	f.Parent = remotes
+end
+roblox.implementMethod("RemoteFunction", "InvokeServer", function()
+	return nil, "emulator"
+end)
+
+local hudGui = Instance.new("ScreenGui")
+hudGui.Name = "Cartopia"
+hudGui.Parent = pg
+do
+	local cam0 = game.Workspace.CurrentCamera or Instance.new("Camera")
+	cam0.Parent = game.Workspace
+	game.Workspace.CurrentCamera = cam0
+	pcall(function()
+		cam0.ViewportSize = roblox.Vector2.new(W, H)
+	end)
+end
+local root = Instance.new("Frame")
+root.Name = "Root"
+root.BackgroundTransparency = 1
+root.Parent = hudGui
+local sc = math.clamp(math.min(W / 1280, H / 800), 0.66, 1)
+do
+	local u = Instance.new("UIScale")
+	u.Scale = sc
+	u.Parent = root
+	root.Size = roblox.UDim2.fromOffset(W / sc, H / sc)
+end
+local toasts = {}
+local Warp = emu.require(Client.Popups.Warp)
+Warp.start({ gui = root, toast = function(t)
+	table.insert(toasts, t)
+	print("toast:", t)
+end, setVisit = function() end, tile = 56 })
+
+local function dump(name)
+	fs.writeFile(`build/worldmap-{name}-gui.json`, serde.encode("json", { nodes = Gui.dump(hudGui, W, H), bubbles = {} }))
+	print(`wrote build/worldmap-{name}-gui.json`)
+end
+local function count(map)
+	local pins, labels, quests, groups = 0, 0, 0, 0
+	for _, d in map:GetDescendants() do
+		if d.Name:match("^Pin") and d:IsA("GuiButton") then
+			pins += 1
+			local l = d:FindFirstChild("Label")
+			if l and l.Visible then
+				labels += 1
+			end
+		elseif d.Name:match("^Quest") then
+			quests += 1
+		elseif d.Name:match("^Group") then
+			groups += 1
+		end
+	end
+	print(`pins {pins}, names shown {labels}, quest dots {quests}, grouped badges {groups}`)
+end
+
+Warp.map()
+Emu.resumeWaits()
+local function card()
+	local panel = root:FindFirstChild("WorldMap", true)
+	return panel and panel:FindFirstChild("WorldMap", true), panel
+end
+local c, panel = card()
+print("map open:", c ~= nil)
+if c then
+	count(c)
+	dump("map")
+	-- The + button twice, then - back out.
+	local plus = c:FindFirstChild("ZoomIn", true)
+	signalFor(plus, "Activated"):Fire()
+	signalFor(plus, "Activated"):Fire()
+	Emu.resumeWaits()
+	count(c)
+	dump("zoomcentre")
+	-- Zoomed in on a place (ZOOM_AT, default Meridian).
+	local pin = c:FindFirstChild("Pin" .. (process.env.ZOOM_AT or "meridian"), true)
+	local sx, sy = pin.Position.X.Scale, pin.Position.Y.Scale
+	panel:Destroy()
+	Warp.map({ sx = sx, sy = sy, zoom = tonumber(process.env.ZOOM or "2.4") })
+	Emu.resumeWaits()
+	c, panel = card()
+	count(c)
+	dump("zoom")
+	panel:Destroy()
+	-- The first grouped ❗ badge, tapped.
+	Warp.map()
+	Emu.resumeWaits()
+	c, panel = card()
+	local group
+	for _, g in c:FindFirstChild("Quests", true):GetChildren() do
+		if g.Name:match("^Group") then
+			group = g
+			break
+		end
+	end
+	if group then
+		signalFor(group, "Activated"):Fire()
+		Emu.resumeWaits()
+		count(c)
+		dump("cluster")
+	end
+	panel:Destroy()
+end
+-- The Warp menu's small map.
+local button = root:FindFirstChild("WarpButton", true)
+local tap = if button:IsA("TextButton") then button else button:FindFirstChildWhichIsA("TextButton", true)
+signalFor(tap, "Activated"):Fire()
+Emu.resumeWaits()
+local picker = root:FindFirstChild("WarpPicker", true)
+if picker then
+	local list = picker:FindFirstChild("List", true)
+	local items = {}
+	for _, ch in list:GetChildren() do
+		if ch:IsA("GuiObject") then
+			table.insert(items, ch)
+		end
+	end
+	table.sort(items, function(a, b)
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	local y, acc = 0, 0
+	for _, ch in items do
+		if ch:IsA("TextLabel") and string.find(ch.Text, "Places") then
+			y = acc
+		end
+		acc += ch.Size.Y.Offset + 8
+	end
+	list.CanvasPosition = roblox.Vector2.new(0, y * sc)
+	local small = list:FindFirstChild("WorldMap")
+	count(small)
+	dump("warp")
+	-- Its 🔍 opens the big map.
+	signalFor(small:FindFirstChild("Bigger"), "Activated"):Fire()
+	Emu.resumeWaits()
+	print("big map after 🔍:", card() ~= nil, "picker gone:", root:FindFirstChild("WarpPicker", true) == nil)
+end

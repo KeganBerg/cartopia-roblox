@@ -43,6 +43,15 @@ local ANIMATE = 700 -- pads further than this from the camera keep still
 local ROW_H = 80
 local MAX_FRIENDS = 30
 local MAP_ASPECT = 1.25 -- the world map card's width over its height
+-- The big world map (M): how far in it zooms, the places named at any zoom, how near you another
+-- place is named too, the zoom from which every place is named, and how close (on the card, in
+-- the HUD's units) Side Quest ❗ stand to share one badge.
+local MAP_MAX_ZOOM = 3.2
+local MAP_MAJOR: { [string]: boolean } = { hub = true, meridian = true, highvale = true }
+local MAP_NEAR = 2400
+local MAP_NAMES_ZOOM = 1.9
+local MAP_CLUSTER = 64
+local MAP_PANEL_W, MAP_PANEL_H = 1100, 780
 
 -- The world map's picture (Shared.WorldMapArt, tools/worldmap), or nil until it's uploaded.
 local function worldMapArt(): { id: number }?
@@ -406,29 +415,115 @@ function Warp.start(ctx: any)
 	end
 
 	local placesSection: (Instance, () -> number, any) -> ()
+	local worldMapPanel: (focus: { x: number, z: number, zoom: number }?) -> ()
 	-- The world map: the land, the roads, a pin on each place out past the towns (tap one to go)
 	-- and a dot where you are, kept up to date while the map is open.
-	local function worldMap(list: Instance, order: number, P: any, hintOrder: number)
-		-- A set height (in the HUD's units, so a phone sees the same map, smaller), the map in the
-		-- middle at one scale both ways.
+	-- Kegan, 2026-12-18 ("expand the map to not make it as busy"): the big map (M) fills most of
+	-- the screen and drags and zooms (mouse wheel, pinch, + and -); only the main places (and any
+	-- near you) are named until you zoom in or point at a pin; the Side Quests' ❗ group into one
+	-- badge per area (tap it to zoom in there). The Warp menu's small map is the same map, zoomed
+	-- out, with a button (and its badges) opening the big one.
+	-- opts.big: the big map. opts.size: its size in the HUD's units before Roblox lays it out.
+	-- opts.focus: open zoomed in at a spot.
+	local function worldMap(list: Instance, order: number, P: any, hintOrder: number?, opts: { [string]: any }?)
+		local o: { [string]: any } = opts or {}
+		local big = o.big == true
 		local mapH = 380
-		local card = Ui.new("Frame", { Name = "WorldMap", LayoutOrder = order, Size = UDim2.new(1, 0, 0, mapH), BackgroundColor3 = Color3.fromHex("#e3eed6"), BorderSizePixel = 0, ClipsDescendants = true, Parent = list }, {
+		local card = Ui.new("Frame", { Name = "WorldMap", LayoutOrder = order, Size = if big then UDim2.fromScale(1, 1) else UDim2.new(1, 0, 0, mapH), BackgroundColor3 = Color3.fromHex("#e3eed6"), BorderSizePixel = 0, ClipsDescendants = true, Parent = list }, {
 			Ui.corner(18),
 			Ui.stroke(3, Color3.fromHex("#b39ddb")),
 		})
 		Ui.new("UIGradient", { Rotation = 90, Color = Ui.seq("#eaf3de", "#d6e6c6"), Parent = card })
-		local area = Ui.new("Frame", { Name = "Area", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(math.floor(mapH * MAP_ASPECT), mapH), BackgroundTransparency = 1, Parent = card })
+		local conns: { RBXScriptConnection } = {}
+		-- (Taps and drags on the card's plain edges, under the map.)
+		local catcher = Ui.new("TextButton", { Name = "Drag", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 0, Parent = card }) :: TextButton
+		catcher:SetAttribute("NoMotion", true)
+		local area = Ui.new("Frame", { Name = "Area", BackgroundTransparency = 1, Size = UDim2.fromOffset(math.floor(mapH * MAP_ASPECT), mapH), Parent = card })
+
+		-- The view: the card's size in the HUD's units, how far in it's zoomed (1 = the whole map
+		-- fits) and which point of the map (0-1 across and down) is in its middle.
+		local hudScale = ctx.gui:FindFirstChildOfClass("UIScale") :: UIScale?
+		local function scaleNow(): number
+			return if hudScale then hudScale.Scale else 1
+		end
+		local function viewSize(): Vector2
+			local abs = card.AbsoluteSize
+			if abs.X > 1 and abs.Y > 1 then
+				return abs / scaleNow()
+			end
+			return o.size or Vector2.new(mapH * MAP_ASPECT + 40, mapH)
+		end
+		local zoom, fx, fy = 1, 0.5, 0.5
+		local AW, AH = mapH * MAP_ASPECT, mapH -- the map's size now (the HUD's units)
+		local function frame(): (Vector2, number, number)
+			local v = viewSize()
+			local baseW = math.min(v.X, v.Y * MAP_ASPECT)
+			AW, AH = baseW * zoom, baseW * zoom / MAP_ASPECT
+			-- The map never slides off the card: centred while it's smaller, edges held after.
+			local hx, hy = v.X / 2 / AW, v.Y / 2 / AH
+			fx = if hx >= 0.5 then 0.5 else math.clamp(fx, hx, 1 - hx)
+			fy = if hy >= 0.5 then 0.5 else math.clamp(fy, hy, 1 - hy)
+			return v, v.X / 2 - fx * AW, v.Y / 2 - fy * AH
+		end
+		local shade: (left: number, top: number, v: Vector2) -> () = function() end
+		local function place(animate: boolean?)
+			local v, left, top = frame()
+			shade(left, top, v)
+			local size, pos = UDim2.fromOffset(AW, AH), UDim2.fromOffset(left, top)
+			if animate then
+				TweenService:Create(area, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = size, Position = pos }):Play()
+			else
+				area.Size, area.Position = size, pos
+			end
+		end
+		place()
+
 		-- The land: the picture baked from the world itself (tools/worldmap: hills, the lake, the
 		-- forests tree by tree, the fields, farmsteads, cliffs, every road, the towns, Meridian's
-		-- buildings and the Raceway), once it's uploaded; until then a plain drawing of it.
+		-- buildings and the Raceway), in tiles so it stays sharp zoomed in, once it's uploaded;
+		-- until then a plain drawing of it.
+		local land: { GuiObject } = {}
 		local art = worldMapArt()
 		if art then
-			local img = Ui.new("ImageLabel", { Name = "Land", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Stretch, Parent = area })
-			img:SetAttribute("Key", "worldmap:map")
+			local tiles = (art :: any).tiles
+			local cols, rows = (art :: any).cols or 2, (art :: any).rows or 2
+			local tiled = type(tiles) == "table" and #tiles == cols * rows
+			if tiled then
+				for _, id in tiles do
+					if type(id) ~= "number" or id == 0 then
+						tiled = false
+					end
+				end
+			end
+			local Pictures: any = nil
 			pcall(function()
-				local Pictures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Pictures")) :: any
-				Pictures.set(img, "Image", art.id)
+				Pictures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Pictures"))
 			end)
+			local function picture(name: string, key: string, id: number, pos: UDim2, size: UDim2): ImageButton
+				local img = Ui.new("ImageButton", { Name = name, AutoButtonColor = false, BackgroundTransparency = 1, Position = pos, Size = size, ScaleType = Enum.ScaleType.Stretch, Parent = area }) :: ImageButton
+				img:SetAttribute("Key", key)
+				img:SetAttribute("NoMotion", true)
+				if Pictures then
+					pcall(Pictures.set, img, "Image", id)
+				end
+				table.insert(land, img)
+				return img
+			end
+			if tiled then
+				-- (Each tile carries a 2-pixel rim of its neighbours, cut off here, so no seam shows.)
+				local bleed = (art :: any).bleed or 0
+				local tw, th = (art :: any).tileW or 1024, (art :: any).tileH or 820
+				for i, id in tiles do
+					local col, row = (i - 1) % cols, (i - 1) // cols
+					local img = picture(`Land{i}`, `worldmap:tile{i}`, id, UDim2.fromScale(col / cols, row / rows), UDim2.fromScale(1 / cols, 1 / rows))
+					if bleed > 0 then
+						img.ImageRectOffset = Vector2.new(bleed, bleed)
+						img.ImageRectSize = Vector2.new(tw - bleed * 2, th - bleed * 2)
+					end
+				end
+			else
+				picture("Land", "worldmap:map", (art :: any).id, UDim2.new(), UDim2.fromScale(1, 1))
+			end
 		else
 			local L = P.landscape()
 			-- The land: the cliffs round the world's edge, the farmland inside them, the mountains'
@@ -490,37 +585,59 @@ function Warp.start(ctx: any)
 			end
 		end
 
-		-- The pins: the hub, then each place. Tap to go.
-		-- below: the name under the spot (where pins stand close); align: which way the name runs
-		-- from the pin (nil: kept inside the card at the map's edges).
-		local placed: { { holder: GuiObject, label: TextLabel, text: string } } = {}
-		local function pin(name: string, icon: string, x: number, z: number, label: string, onGo: () -> ())
+		-- Where you are (world x, z), or nil.
+		local function myXZ(): Vector2?
+			local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root then
+				local at = root.CFrame.Position
+				return Vector2.new(at.X, at.Z)
+			end
+			return nil
+		end
+
+		-- The pins: the hub, then each place. Tap to go. Each pin's spot is a point of the map
+		-- (sx, sy: 0-1), so it rides along as the map drags and zooms; its name is laid out again
+		-- whenever the zoom changes.
+		type PinE = { id: string, holder: GuiButton, label: TextLabel, text: string, sx: number, sy: number, x: number, z: number, spot: Vector2?, named: Rect? }
+		local placed: { PinE } = {}
+		local hovered: { [string]: boolean } = {}
+		local layout: () -> () = function() end
+		local function pin(id: string, icon: string, x: number, z: number, label: string, onGo: () -> ())
+			local at = mapPos(P, x, z)
 			local holder = Ui.new("TextButton", {
-				Name = `Pin{name}`,
+				Name = `Pin{id}`,
 				Text = "",
 				AutoButtonColor = false,
 				AnchorPoint = Vector2.new(0.5, 1),
-				Position = mapPos(P, x, z),
+				Position = at,
 				Size = UDim2.fromOffset(40, 46),
 				BackgroundTransparency = 1,
 				ZIndex = 5,
 				Parent = area,
-			})
+			}) :: TextButton
 			local disc = Ui.new("Frame", { Name = "Disc", Size = UDim2.fromOffset(40, 40), BackgroundColor3 = Ui.WHITE, ZIndex = 5, Parent = holder }, {
 				Ui.round(),
 				Ui.stroke(3, Color3.fromHex("#5e35b1")),
 			})
 			Ui.text({ Name = "Icon", Text = icon, TextSize = 24, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = disc })
 			-- The point under the disc, down to the spot.
-			local tip = Ui.new("Frame", { Name = "Tip", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(20, 40), Size = UDim2.fromOffset(10, 10), Rotation = 45, BackgroundColor3 = Color3.fromHex("#5e35b1"), BorderSizePixel = 0, ZIndex = 4, Parent = holder })
-			local _ = tip
-			-- Its name (placed by placeLabels below, clear of the other pins and names).
+			Ui.new("Frame", { Name = "Tip", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(20, 40), Size = UDim2.fromOffset(10, 10), Rotation = 45, BackgroundColor3 = Color3.fromHex("#5e35b1"), BorderSizePixel = 0, ZIndex = 4, Parent = holder })
+			-- Its name (placed by layout below, clear of the other pins and names, or hidden).
 			local text = Ui.text({ Name = "Label", Text = label, TextSize = 18, Stroke = 2, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0, 20, 0, -21), Size = UDim2.fromOffset(190, 21), ZIndex = 6, Parent = holder })
-			table.insert(placed, { holder = holder, label = text, text = label })
+			table.insert(placed, { id = id, holder = holder, label = text, text = label, sx = at.X.Scale, sy = at.Y.Scale, x = x, z = z })
 			holder.Activated:Connect(onGo)
+			-- Pointing at a pin names it, whatever the zoom.
+			holder.MouseEnter:Connect(function()
+				hovered[id] = true
+				layout()
+			end)
+			holder.MouseLeave:Connect(function()
+				hovered[id] = nil
+				layout()
+			end)
 			return holder
 		end
-		pin("Hub", "⛲", 0, 0, "Hub", function()
+		pin("hub", "⛲", 0, 0, "Hub", function()
 			go("hub", "the hub")
 		end)
 		for _, p in P.LIST do
@@ -537,15 +654,121 @@ function Warp.start(ctx: any)
 				end)
 			end
 		end
-		-- No pin over another, and no name over a pin or another name (Kegan's rule: no overlaps,
-		-- ever). Pins that stand closer than a disc (the Raceway, the Half Mile and Meridian all sit
-		-- in the city) are eased apart; then each name, in order, takes the first side of its pin
-		-- (over, under, right, left) that's clear and inside the map, else the least crowded one.
-		do
-			local AW, AH = area.Size.X.Offset, area.Size.Y.Offset
+
+		-- The Side Quests (shared/SideQuests): a ❗ at each giver with a quest to give or finish, a 📜
+		-- where a quest under way wants you next. Tap one for who, what and where. (Secret ones
+		-- have no pins: they're found by their clues.) Close ones share one badge until zoomed in.
+		type QuestE = { id: string, icon: string, x: number, z: number, words: string }
+		local quests: { QuestE } = {}
+		pcall(function()
+			local Quests = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SideQuests")) :: any
+			local progress = Quests.decode(Players.LocalPlayer:GetAttribute("SideQuests") :: string?)
+			for _, q in Quests.LIST do
+				if q.secret or not q.giver then
+					continue
+				end
+				local step = progress[q.id] or 0
+				if step >= Quests.DONE then
+					continue
+				end
+				if step == 0 or step > #q.steps then
+					table.insert(quests, { id = q.id, icon = "❗", x = q.giver.x, z = q.giver.z, words = if step == 0 then `❗ {q.giver.name} has a Side Quest: {q.name}` else `📜 {q.name}: head back to {q.giver.name}` })
+				else
+					local s = q.steps[step]
+					table.insert(quests, { id = q.id, icon = "📜", x = s.x, z = s.z, words = `📜 {q.name}: {s.text}` })
+				end
+			end
+		end)
+		local questLayer = Ui.new("Frame", { Name = "Quests", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = area })
+
+		-- Zooming: to `z` (1 to MAP_MAX_ZOOM) keeping the map point under (vx, vy) of the card
+		-- where it is (the card's middle by default).
+		local function zoomTo(z: number, vx: number?, vy: number?, animate: boolean?)
+			local v = viewSize()
+			local px, py = vx or v.X / 2, vy or v.Y / 2
+			local _, left, top = frame()
+			local mx, my = (px - left) / AW, (py - top) / AH
+			zoom = math.clamp(z, 1, MAP_MAX_ZOOM)
+			local baseW = math.min(v.X, v.Y * MAP_ASPECT)
+			local nw, nh = baseW * zoom, baseW * zoom / MAP_ASPECT
+			fx, fy = mx + (v.X / 2 - px) / nw, my + (v.Y / 2 - py) / nh
+			place(animate)
+			layout()
+		end
+		-- Zoomed in on a map point (0-1), in the middle of the card.
+		local function lookAt(sx: number, sy: number, z: number)
+			fx, fy = sx, sy
+			zoom = math.clamp(z, 1, MAP_MAX_ZOOM)
+			place(true)
+			layout()
+		end
+
+		-- The compass's corner, and the zoom buttons' (in the card's own units), kept clear of names
+		-- and quest badges.
+		local COMPASS = 112
+		local function cardBoxes(left: number, top: number, v: Vector2): { Rect }
+			local out = { Rect.new(-left - 10, v.Y - COMPASS - top - 10, COMPASS - left + 10, v.Y - top + 10) }
+			table.insert(out, Rect.new(v.X - 70 - left, v.Y - 130 - top, v.X - left, v.Y - top))
+			return out
+		end
+		local function overlap(a: Rect, b: Rect): number
+			local w = math.min(a.Max.X, b.Max.X) - math.max(a.Min.X, b.Min.X)
+			local h = math.min(a.Max.Y, b.Max.Y) - math.max(a.Min.Y, b.Min.Y)
+			return if w > 0 and h > 0 then w * h else 0
+		end
+		local TextService = game:GetService("TextService")
+		local widths: { [string]: number } = {}
+		local function nameWidth(text: string): number
+			local w = widths[text]
+			if not w then
+				local okW, size = pcall(function()
+					return TextService:GetTextSize(text, 18, Enum.Font.LuckiestGuy, Vector2.new(400, 40))
+				end)
+				w = math.max(if okW and size then size.X else 0, #text * 11) + 8
+				widths[text] = w
+			end
+			return w :: number
+		end
+
+		local badges: { { gui: GuiObject, box: Rect } } = {}
+		-- Pins and badges that slide under the compass or the buttons in the corners hide there
+		-- (no overlaps, ever), and come back as the map moves on.
+		shade = function(left: number, top: number, v: Vector2)
+			local controls = {
+				Rect.new(6, v.Y - COMPASS, COMPASS, v.Y - 6),
+				if big then Rect.new(v.X - 66, v.Y - 124, v.X - 8, v.Y - 8) else Rect.new(v.X - 66, v.Y - 66, v.X - 8, v.Y - 8),
+			}
+			local function clear(r: Rect): boolean
+				local at = Rect.new(r.Min.X + left, r.Min.Y + top, r.Max.X + left, r.Max.Y + top)
+				for _, c in controls do
+					if overlap(at, c) > 0 then
+						return false
+					end
+				end
+				return true
+			end
+			for _, e in placed do
+				local sp = e.spot
+				if sp then
+					e.holder.Visible = clear(Rect.new(sp.X - 20, sp.Y - 46, sp.X + 20, sp.Y))
+					e.label.Visible = e.named ~= nil and clear(e.named :: Rect)
+				end
+			end
+			for _, b in badges do
+				b.gui.Visible = clear(b.box)
+			end
+		end
+
+		-- Lays the pins, their names and the quest badges out for the zoom now. No pin over another,
+		-- and no name over a pin or another name (Kegan's rule: no overlaps, ever): pins closer than
+		-- a disc are eased apart; a name shows for the main places, places near you, any pin you
+		-- point at, and every place once zoomed in, and takes the first clear side of its pin, or
+		-- stays hidden if none is clear.
+		layout = function()
+			local v, left, top = frame()
 			local spots: { Vector2 } = {}
 			for i, e in placed do
-				spots[i] = Vector2.new(e.holder.Position.X.Scale * AW, e.holder.Position.Y.Scale * AH)
+				spots[i] = Vector2.new(e.sx * AW, e.sy * AH)
 			end
 			local GAP = 46
 			for _ = 1, 30 do
@@ -565,27 +788,30 @@ function Warp.start(ctx: any)
 					break
 				end
 			end
-			-- Each disc's box, in the map's own units (a pin stands with its tip on its spot).
-			local function discBox(i: number): Rect
-				local s = spots[i]
-				return Rect.new(s.X - 20, s.Y - 46, s.X + 20, s.Y - 6)
-			end
-			local function overlap(a: Rect, b: Rect): number
-				local w = math.min(a.Max.X, b.Max.X) - math.max(a.Min.X, b.Min.X)
-				local h = math.min(a.Max.Y, b.Max.Y) - math.max(a.Min.Y, b.Min.Y)
-				return if w > 0 and h > 0 then w * h else 0
-			end
 			local boxes: { Rect } = {}
-			for i = 1, #placed do
-				boxes[i] = discBox(i)
+			for i, e in placed do
+				local s = spots[i]
+				e.holder.Position = UDim2.new(e.sx, s.X - e.sx * AW, e.sy, s.Y - e.sy * AH)
+				e.spot = s
+				boxes[i] = Rect.new(s.X - 20, s.Y - 46, s.X + 20, s.Y - 6)
 			end
-			local TextService = game:GetService("TextService")
-			-- The most crowded pins name themselves first, while there's room round them.
+			local hard = #boxes -- (boxes up to here are pins: a name over one is worse)
+			for _, b in cardBoxes(left, top, v) do
+				table.insert(boxes, b)
+			end
+			local here = myXZ()
+			if here then
+				local at = mapPos(P, here.X, here.Y)
+				local yx, yy = at.X.Scale * AW, at.Y.Scale * AH
+				table.insert(boxes, Rect.new(yx - 10, yy - 10, yx + 10, yy + 10))
+			end
+			-- The most crowded pins name themselves first, while there's room round them; the main
+			-- places before the rest.
 			local order = {}
 			local crowd = {}
-			for i = 1, #placed do
+			for i, e in placed do
 				table.insert(order, i)
-				crowd[i] = 0
+				crowd[i] = if MAP_MAJOR[e.id] then 100 else 0
 				for j = 1, #placed do
 					if j ~= i and (spots[j] - spots[i]).Magnitude < 130 then
 						crowd[i] += 1
@@ -593,6 +819,9 @@ function Warp.start(ctx: any)
 				end
 			end
 			table.sort(order, function(a, b)
+				if hovered[placed[a].id] ~= hovered[placed[b].id] then
+					return hovered[placed[a].id] == true
+				end
 				if crowd[a] ~= crowd[b] then
 					return crowd[a] > crowd[b]
 				end
@@ -601,11 +830,14 @@ function Warp.start(ctx: any)
 			for _, i in order do
 				local e = placed[i]
 				local s = spots[i]
-				e.holder.Position = UDim2.new(0, s.X, 0, s.Y)
-				local okW, size = pcall(function()
-					return TextService:GetTextSize(e.text, 18, Enum.Font.LuckiestGuy, Vector2.new(400, 40))
-				end)
-				local w = math.max(if okW and size then size.X else 0, #e.text * 11) + 8
+				local near = here ~= nil and (Vector2.new(e.x, e.z) - (here :: Vector2)).Magnitude < MAP_NEAR
+				local wanted = hovered[e.id] or MAP_MAJOR[e.id] or near or zoom >= MAP_NAMES_ZOOM
+				e.named = nil
+				if not wanted then
+					e.label.Visible = false
+					continue
+				end
+				local w = nameWidth(e.text)
 				-- (left, top) of the name for each side, in the map's units.
 				local sides = {
 					{ "over", s.X - w / 2, s.Y - 69 },
@@ -616,138 +848,158 @@ function Warp.start(ctx: any)
 					{ "left", s.X - 18 - w, s.Y - 62 },
 					{ "right", s.X + 18, s.Y - 12 },
 					{ "left", s.X - 18 - w, s.Y - 12 },
-					{ "over", s.X - w / 2, s.Y - 90 },
-					{ "under", s.X - w / 2, s.Y + 24 },
 				}
-				-- (A name over or under its pin slides along to stay inside the map.)
+				-- (A name over or under its pin slides along to stay on the map.)
 				for _, side in sides do
 					if side[1] == "over" or side[1] == "under" then
 						side[2] = math.clamp(side[2], 0, math.max(0, AW - w))
 					end
 				end
-				local best, bestScore = sides[1], math.huge
-				for _, side in sides do
+				local best, bestScore, bestHit = sides[1], math.huge, math.huge
+				for k, side in sides do
 					local r = Rect.new(side[2], side[3], side[2] + w, side[3] + 21)
-					local score = 0
+					local hit = 0
 					for j, b in boxes do
 						if j ~= i then
-							-- (Over a pin is worse than over another name.)
-							score += overlap(r, b) * (if j <= #placed then 3 else 1)
+							hit += overlap(r, b) * (if j <= hard then 3 else 1)
 						end
 					end
-					-- A name further from its pin only when nearer ones are taken.
-					if math.abs(side[3] - (s.Y - 37)) > 40 then
-						score += 1
-					end
-					-- Outside the map: as bad as a crowded side.
 					local outX = math.max(0, -r.Min.X) + math.max(0, r.Max.X - AW)
 					local outY = math.max(0, -r.Min.Y) + math.max(0, r.Max.Y - AH)
-					score += (outX + outY) * 40
-					if score < bestScore - 0.5 then
-						best, bestScore = side, score
+					hit += (outX + outY) * 40
+					local score = hit + k * 0.01
+					if score < bestScore then
+						best, bestScore, bestHit = side, score, hit
 					end
 				end
-				table.insert(boxes, Rect.new(best[2], best[3], best[2] + w, best[3] + 21))
+				-- Nowhere clear: no name (unless you're pointing at it).
+				if bestHit > 0 and not hovered[e.id] then
+					e.label.Visible = false
+					continue
+				end
+				e.named = Rect.new(best[2], best[3], best[2] + w, best[3] + 21)
+				table.insert(boxes, e.named :: Rect)
 				-- (The holder's top-left is the disc's: (s.X - 20, s.Y - 46).)
+				e.label.Visible = true
 				e.label.AnchorPoint = Vector2.new(0, 0)
 				e.label.Size = UDim2.fromOffset(w, 21)
 				e.label.Position = UDim2.fromOffset(best[2] - (s.X - 20), best[3] - (s.Y - 46))
 				e.label.TextXAlignment = if best[1] == "right" then Enum.TextXAlignment.Left elseif best[1] == "left" then Enum.TextXAlignment.Right else Enum.TextXAlignment.Center
 			end
-		end
-		-- The Side Quests (shared/SideQuests): a ❗ at each giver with a quest to give or finish, a 📜
-		-- where a quest under way wants you next. Tap one for who, what and where. (Secret ones
-		-- have no pins: they're found by their clues.)
-		pcall(function()
-			local Quests = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SideQuests")) :: any
-			-- Where on the card (pixels in the map's area) the place pins' discs and names are, so
-			-- a quest's dot never sits on one: it's nudged round until it's clear.
-			local AW, AH = math.floor(mapH * MAP_ASPECT), mapH
-			local busy: { { number } } = {}
-			local function px(x: number, z: number): (number, number)
-				local at = mapPos(P, x, z)
-				return at.X.Scale * AW, at.Y.Scale * AH
-			end
-			-- (Each place pin's disc and name, where the layout above put them.)
-			for _, e in placed do
-				local hx, hy = e.holder.Position.X.Offset, e.holder.Position.Y.Offset
-				table.insert(busy, { hx - 22, hy - 48, hx + 22, hy })
-				local lx, ly = hx - 20 + e.label.Position.X.Offset, hy - 46 + e.label.Position.Y.Offset
-				table.insert(busy, { lx, ly, lx + e.label.Size.X.Offset, ly + e.label.Size.Y.Offset })
-			end
-			-- (The compass, in the card's bottom-left corner.)
-			table.insert(busy, { -60, AH - 120, 120, AH + 60 })
-			local R = 18
-			local function free(cx: number, cy: number): boolean
-				if cx < R or cy < R or cx > AW - R or cy > AH - R then
+
+			-- The quest badges: ones closer than CLUSTER (on the card, at this zoom) share one badge
+			-- with how many; zoomed all the way in each has its own, nudged clear of the pins.
+			questLayer:ClearAllChildren()
+			table.clear(badges)
+			local R = 17
+			local function free(cx: number, cy: number, rx: number): boolean
+				if cx < rx or cy < R or cx > AW - rx or cy > AH - R then
 					return false
 				end
-				for _, b in busy do
-					if cx + R > b[1] and cx - R < b[3] and cy + R > b[2] and cy - R < b[4] then
+				local box = Rect.new(cx - rx, cy - R, cx + rx, cy + R)
+				for _, b in boxes do
+					if overlap(box, b) > 0 then
 						return false
 					end
 				end
 				return true
 			end
-			local function nudge(cx: number, cy: number): (number?, number?)
-				if free(cx, cy) then
+			local function nudge(cx: number, cy: number, rx: number): (number?, number?)
+				if free(cx, cy, rx) then
 					return cx, cy
 				end
 				for r = 8, 120, 6 do
 					for k = 0, 15 do
 						local a = k / 16 * math.pi * 2
 						local nx, ny = cx + math.cos(a) * r, cy + math.sin(a) * r
-						if free(nx, ny) then
+						if free(nx, ny, rx) then
 							return nx, ny
 						end
 					end
 				end
 				return nil
 			end
-			local progress = Quests.decode(Players.LocalPlayer:GetAttribute("SideQuests") :: string?)
-			for _, q in Quests.LIST do
-				if q.secret or not q.giver then
+			local pts: { Vector2 } = {}
+			for k, q in quests do
+				local at = mapPos(P, q.x, q.z)
+				pts[k] = Vector2.new(at.X.Scale * AW, at.Y.Scale * AH)
+			end
+			local taken: { [number]: boolean } = {}
+			local groups: { { number } } = {}
+			for k = 1, #quests do
+				if taken[k] then
 					continue
 				end
-				local step = progress[q.id] or 0
-				if step >= Quests.DONE then
-					continue
+				taken[k] = true
+				local g = { k }
+				if zoom < MAP_MAX_ZOOM - 0.01 then
+					for j = k + 1, #quests do
+						if not taken[j] and (pts[j] - pts[k]).Magnitude < MAP_CLUSTER then
+							taken[j] = true
+							table.insert(g, j)
+						end
+					end
 				end
-				local icon, x, z, words
-				if step == 0 or step > #q.steps then
-					icon, x, z = "❗", q.giver.x, q.giver.z
-					words = if step == 0 then `❗ {q.giver.name} has a Side Quest: {q.name}` else `📜 {q.name}: head back to {q.giver.name}`
-				else
-					local s = q.steps[step]
-					icon, x, z = "📜", s.x, s.z
-					words = `📜 {q.name}: {s.text}`
+				table.insert(groups, g)
+			end
+			for gi, g in groups do
+				local c = Vector2.zero
+				local anyNew = false
+				for _, k in g do
+					c += pts[k]
+					anyNew = anyNew or quests[k].icon == "❗"
 				end
-				local cx, cy = nudge(px(x, z))
+				c /= #g
+				local icon = if anyNew then "❗" else "📜"
+				local one = #g == 1
+				local rx = if one then R else 27
+				local cx, cy = nudge(c.X, c.Y, rx)
 				if not cx then
 					continue
 				end
-				table.insert(busy, { cx - R, cy - R, cx + R, cy + R })
+				table.insert(boxes, Rect.new(cx - rx, cy - R, cx + rx, cy + R))
+				local q1 = quests[g[1]]
+				local badgeBox = Rect.new(cx - rx, cy - R, cx + rx, cy + R)
 				local holder = Ui.new("TextButton", {
-					Name = `Quest{q.id}`,
+					Name = if one then `Quest{q1.id}` else `Group{gi}`,
 					Text = "",
 					AutoButtonColor = false,
 					AnchorPoint = Vector2.new(0.5, 0.5),
 					Position = UDim2.fromOffset(cx, cy),
-					Size = UDim2.fromOffset(28, 28),
+					Size = UDim2.fromOffset(if one then 28 else 50, 28),
 					BackgroundColor3 = Color3.fromHex(if icon == "❗" then "#ffd23f" else "#fff8e1"),
 					ZIndex = 4,
-					Parent = area,
+					Parent = questLayer,
 				}, {
 					Ui.round(),
 					Ui.stroke(2.5, Color3.fromHex("#7a4a00")),
 				})
-				Ui.text({ Name = "Icon", Text = icon, TextSize = 16, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = holder })
-				holder.Activated:Connect(function()
-					Sfx.click()
-					ctx.toast(words)
-				end)
+				table.insert(badges, { gui = holder, box = badgeBox })
+				if one then
+					Ui.text({ Name = "Icon", Text = icon, TextSize = 16, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = holder })
+					holder.Activated:Connect(function()
+						Sfx.click()
+						ctx.toast(q1.words)
+					end)
+				else
+					Ui.text({ Name = "Icon", Text = icon, TextSize = 15, Position = UDim2.fromOffset(4, 0), Size = UDim2.new(0, 20, 1, 0), ZIndex = 5, Parent = holder })
+					Ui.text({ Name = "Count", Text = tostring(#g), TextSize = 19, TextColor3 = Color3.fromHex("#7a4a00"), Position = UDim2.fromOffset(23, 1), Size = UDim2.new(0, 22, 1, 0), ZIndex = 5, Parent = holder })
+					-- Tap: zoom in there until they part (the small map opens the big one there).
+					local sx, sy = c.X / AW, c.Y / AH
+					holder.Activated:Connect(function()
+						Sfx.click()
+						if big then
+							lookAt(sx, sy, math.max(zoom * 2, 2))
+						elseif o.onExpand then
+							o.onExpand(sx, sy, 2.2)
+						end
+					end)
+				end
 			end
-		end)
+			shade(left, top, v)
+		end
+		layout()
+
 		-- The compass, in the card's bottom-left corner (out past the world's edge, clear of the land): the map is turned (Meridian to the right), so N, E, S
 		-- and W sit where those ways really point. North is the world's -z (the mountain pass
 		-- side, the Ironcrag rangers' cliffs), east +x (the lake and Eagle Rock).
@@ -781,6 +1033,131 @@ function Warp.start(ctx: any)
 				Ui.text({ Name = d[1], Text = d[1], TextSize = if isN then 22 else 18, TextColor3 = Color3.fromHex(if isN then "#e53935" else "#37474f"), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, math.sin(r) * (R - 12), 0.5, -math.cos(r) * (R - 12)), Size = UDim2.fromOffset(22, 22), ZIndex = 10, Parent = rose })
 			end
 		end
+
+		-- Round white buttons in the map's own look (the pins' and compass's purple rim).
+		local function mapButton(name: string, text: string, pos: UDim2, onTap: () -> ()): TextButton
+			local b = Ui.new("TextButton", { Name = name, Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 1), Position = pos, Size = UDim2.fromOffset(50, 50), BackgroundColor3 = Ui.WHITE, ZIndex = 8, Parent = card }, {
+				Ui.round(),
+				Ui.stroke(3, Color3.fromHex("#5e35b1")),
+			}) :: TextButton
+			if text == "+" or text == "-" then
+				-- (Drawn as bars: crisp in any font, the minus as wide as the plus.)
+				local bar = Color3.fromHex("#5e35b1")
+				Ui.new("Frame", { Name = "Bar", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(22, 5), BackgroundColor3 = bar, BorderSizePixel = 0, ZIndex = 9, Parent = b }, { Ui.round() })
+				if text == "+" then
+					Ui.new("Frame", { Name = "Bar2", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(5, 22), BackgroundColor3 = bar, BorderSizePixel = 0, ZIndex = 9, Parent = b }, { Ui.round() })
+				end
+			else
+				Ui.text({ Name = "Label", Text = text, TextSize = 26, Size = UDim2.fromScale(1, 1), ZIndex = 9, Parent = b })
+			end
+			b.Activated:Connect(function()
+				Sfx.click()
+				onTap()
+			end)
+			return b
+		end
+		if big then
+			-- + and - in the bottom-right corner (the mouse wheel and a pinch zoom too).
+			mapButton("ZoomIn", "+", UDim2.new(1, -12, 1, -70), function()
+				zoomTo(zoom * 1.6, nil, nil, true)
+			end)
+			mapButton("ZoomOut", "-", UDim2.new(1, -12, 1, -12), function()
+				zoomTo(zoom / 1.6, nil, nil, true)
+			end)
+
+			-- Dragging moves the map (a mouse or one finger); two fingers pinch it.
+			local dragging: InputObject? = nil
+			local last = Vector3.zero
+			local function cardPoint(pos: Vector3): (number, number)
+				local s = scaleNow()
+				return (pos.X - card.AbsolutePosition.X) / s, (pos.Y - card.AbsolutePosition.Y) / s
+			end
+			local function begin(input: InputObject)
+				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+					if not dragging then
+						dragging = input
+						last = input.Position
+					end
+				end
+			end
+			local function wheel(input: InputObject)
+				if input.UserInputType == Enum.UserInputType.MouseWheel and input.Position.Z ~= 0 then
+					local vx, vy = cardPoint(input.Position)
+					zoomTo(zoom * (if input.Position.Z > 0 then 1.25 else 1 / 1.25), vx, vy)
+				end
+			end
+			for _, g in { catcher :: GuiObject, table.unpack(land) } do
+				table.insert(conns, g.InputBegan:Connect(begin))
+				table.insert(conns, g.InputChanged:Connect(wheel))
+			end
+			table.insert(conns, UserInputService.InputChanged:Connect(function(input: InputObject)
+				local d = dragging
+				if not d then
+					return
+				end
+				local mouse = d.UserInputType == Enum.UserInputType.MouseButton1
+				if (mouse and input.UserInputType == Enum.UserInputType.MouseMovement) or (not mouse and input == d) then
+					local s = scaleNow()
+					local dx, dy = (input.Position.X - last.X) / s, (input.Position.Y - last.Y) / s
+					last = input.Position
+					fx -= dx / AW
+					fy -= dy / AH
+					place()
+				end
+			end))
+			table.insert(conns, UserInputService.InputEnded:Connect(function(input: InputObject)
+				local d = dragging
+				if d and (input == d or (d.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseButton1)) then
+					dragging = nil
+				end
+			end))
+			local pinchFrom = 1
+			local lastLayout = 0
+			table.insert(conns, UserInputService.TouchPinch:Connect(function(touches: { Vector2 }, scale: number, _velocity: number, state: Enum.UserInputState)
+				if not card.Parent then
+					return
+				end
+				if state == Enum.UserInputState.Begin then
+					pinchFrom = zoom
+					dragging = nil
+					return
+				end
+				local vx, vy
+				if #touches >= 2 then
+					local mid = (touches[1] + touches[2]) / 2
+					vx, vy = cardPoint(Vector3.new(mid.X, mid.Y, 0))
+				end
+				local v = viewSize()
+				local px, py = vx or v.X / 2, vy or v.Y / 2
+				local _, left, top = frame()
+				local mx, my = (px - left) / AW, (py - top) / AH
+				zoom = math.clamp(pinchFrom * scale, 1, MAP_MAX_ZOOM)
+				local baseW = math.min(v.X, v.Y * MAP_ASPECT)
+				fx, fy = mx + (v.X / 2 - px) / (baseW * zoom), my + (v.Y / 2 - py) / (baseW * zoom / MAP_ASPECT)
+				place()
+				-- (Names and badges follow a few times a second, and once more at the end.)
+				if state == Enum.UserInputState.End or os.clock() - lastLayout > 0.12 then
+					lastLayout = os.clock()
+					layout()
+				end
+			end))
+			-- A new size (a phone turned, the window resized): laid out again.
+			table.insert(conns, card:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+				place()
+				layout()
+			end))
+			if o.focus then
+				lookAt(o.focus.sx, o.focus.sy, o.focus.zoom)
+			end
+		else
+			-- The small map opens the big one (the 🔍 in its corner).
+			mapButton("Bigger", "🔍", UDim2.new(1, -12, 1, -12), function()
+				if o.onExpand then
+					o.onExpand(fx, fy, 1)
+				end
+			end)
+		end
+
 		-- The others in this server: friends as their headshot in a green ring with their name,
 		-- everyone else a small orange dot (where they are comes from the server: MapAt, as far
 		-- players aren't streamed in). Kept up to date while the map is open.
@@ -828,9 +1205,15 @@ function Warp.start(ctx: any)
 			others[p] = f :: GuiObject
 			return f :: GuiObject
 		end
-		-- Under the map while a friend is on it: what tapping them does.
-		local hint = Ui.text({ Name = "FriendHint", Text = "👫 Tap a friend on the map to warp to them!", TextSize = 20, TextScaled = true, Stroke = 2, StrokeColor = Ui.LINE, LayoutOrder = hintOrder, Size = UDim2.new(1, 0, 0, 30), Visible = false, Parent = list })
-		Ui.new("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 14, Parent = hint })
+		-- While a friend is on the map: what tapping them does (under the small map; along the
+		-- top of the big one).
+		local hint
+		if big then
+			hint = Ui.text({ Name = "FriendHint", Text = "👫 Tap a friend on the map to warp to them!", TextSize = 20, Stroke = 2, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.new(1, -40, 0, 26), ZIndex = 8, Visible = false, Parent = card })
+		else
+			hint = Ui.text({ Name = "FriendHint", Text = "👫 Tap a friend on the map to warp to them!", TextSize = 20, TextScaled = true, Stroke = 2, StrokeColor = Ui.LINE, LayoutOrder = hintOrder, Size = UDim2.new(1, 0, 0, 30), Visible = false, Parent = list })
+			Ui.new("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 14, Parent = hint })
+		end
 		local function pings()
 			local anyFriend = false
 			for _, p in Players:GetPlayers() do
@@ -885,11 +1268,10 @@ function Warp.start(ctx: any)
 		})
 		local ring = Ui.new("Frame", { Name = "Ring", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = Color3.fromHex("#2f6fd6"), BackgroundTransparency = 0.7, ZIndex = 6, Parent = you }, { Ui.round() })
 		local function follow()
-			local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			you.Visible = root ~= nil
-			if root then
-				local at = root.CFrame.Position
-				you.Position = mapPos(P, at.X, at.Z)
+			local at = myXZ()
+			you.Visible = at ~= nil
+			if at then
+				you.Position = mapPos(P, at.X, at.Y)
 			end
 		end
 		follow()
@@ -907,13 +1289,27 @@ function Warp.start(ctx: any)
 				ring.BackgroundTransparency = 0.55 + 0.45 * f
 				task.wait(1 / 30)
 			end
+			for _, c in conns do
+				c:Disconnect()
+			end
 		end)
 	end
 
 	-- The Places section: the map, a Go! row for each place, and the rumours.
 	placesSection = function(list: Instance, nextOrder: () -> number, P: any)
 		heading(list, nextOrder(), "🗺️ Places")
-		worldMap(list, nextOrder(), P, nextOrder())
+		local mapOrder = nextOrder()
+		worldMap(list, mapOrder, P, nextOrder(), {
+			-- (Its 🔍 and its ❗ badges open the big map, there.)
+			onExpand = function(sx: number, sy: number, z: number)
+				local picker = list:FindFirstAncestor("WarpPicker")
+				if picker then
+					picker:Destroy()
+				end
+				open = nil
+				worldMapPanel({ sx = sx, sy = sy, zoom = z })
+			end,
+		})
 		if #P.RUMOURS > 0 then
 			heading(list, nextOrder(), "🤫 Rumours")
 			for _, r in P.RUMOURS do
@@ -1049,7 +1445,7 @@ function Warp.start(ctx: any)
 	face:SetAttribute("Tut", "warp")
 	-- The world map on its own (M anywhere outside Meridian, whose own map M opens there): the
 	-- same map as the Warp menu's Places, pins and all.
-	local function worldMapPanel()
+	worldMapPanel = function(focus: { [string]: number }?)
 		if open and open.Parent then
 			if open.Name == "WorldMap" then
 				open:Destroy()
@@ -1071,15 +1467,31 @@ function Warp.start(ctx: any)
 			end
 			open = nil
 		end
-		local o, _sheet, body = Ui.panel(ctx.gui, "🗺️ Map", { width = 560, height = 470, onClose = close })
+		-- Big: most of the screen (Kegan, 2026-12-18: "expand the map to not make it as busy").
+		local o, _sheet, body = Ui.panel(ctx.gui, "🗺️ Map", { width = MAP_PANEL_W, height = MAP_PANEL_H, onClose = close })
 		overlay = o
 		overlay.Name = "WorldMap"
 		open = overlay
 		pcall(Sfx.menuOpen)
 		local list = Ui.new("Frame", { Name = "List", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = body })
-		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), Parent = list })
-		Ui.new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
-		worldMap(list, 1, P)
+		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), Parent = list })
+		-- (Its size before Roblox lays it out, as Ui.panel sizes the sheet: for the first frame and
+		-- the previews.)
+		local okAbs, hud = pcall(function()
+			return ctx.gui.AbsoluteSize
+		end)
+		local sc = ctx.gui:FindFirstChildOfClass("UIScale") :: UIScale?
+		local hw, hh = 0, 0
+		if okAbs and hud then
+			hw, hh = hud.X / (if sc then sc.Scale else 1), hud.Y / (if sc then sc.Scale else 1)
+		end
+		if hw < 1 then
+			hw, hh = ctx.gui.Size.X.Offset, ctx.gui.Size.Y.Offset
+		end
+		local _, topInset = Ui.topbarInset()
+		local size = Vector2.new(math.min(MAP_PANEL_W, hw - 200) - 28 - 8, math.min(MAP_PANEL_H, hh - 40 - topInset) - 85 - 8)
+		local f = focus :: any
+		worldMap(list, 1, P, nil, { big = true, size = size, focus = if f and f.zoom and f.zoom > 1 then f else nil })
 	end
 	Warp.map = worldMapPanel
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)

@@ -125,7 +125,7 @@ Places.LIST = {
 	-- Meridian Arena, across Meridian Ave from the Raceway (shared/Arena): a banner as you walk or
 	-- drive onto its block, a Warp row once Meridian's found; no pin (it would sit on the Raceway's).
 	{ id = "arena", name = Arena.NAME, sub = "The Meteors play a Town League game every day", icon = "🏀", x = arenaX, z = arenaZ, warp = true, pin = false },
-	{ id = "streetrace", name = "Downtown Half Mile", sub = "Street race on Park Street: 2 drivers to start", icon = "⏱", x = streetX, z = streetZ, warp = true, pin = true },
+	{ id = "streetrace", name = "Downtown Half Mile", sub = "Street race on Park Street: 2 drivers to start", icon = "⏱️", x = streetX, z = streetZ, warp = true, pin = true },
 	-- Chinatown, in Meridian's west side (Metro.CHINATOWN): its own banner as you drive in under a
 	-- gate and a Warp row once found, no pin (it would crowd Meridian's own).
 	-- The Financial District downtown (Metro.FINANCIAL): the same, no pin.
