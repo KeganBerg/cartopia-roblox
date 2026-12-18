@@ -36,8 +36,8 @@
   },
   "catacombs": {
     "floating": 1,
-    "zfight": 23,
-    "hidden": 276
+    "zfight": 16,
+    "hidden": 267
   },
   "city": {
     "floating": 0,
