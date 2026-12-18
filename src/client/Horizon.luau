@@ -501,6 +501,7 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 		return false
 	end
 	local red = Color3.fromHex("#ff2a1f")
+	local redDay = Color3.fromHex("#8e2a24") -- (an unlit lens by day)
 	local steel = Color3.fromHex("#263238")
 	local function lamp(foot: CFrame)
 		local housing = part(folder, Vector3.new(0.9, 1.4, 1.4), steel, Enum.PartType.Cylinder)
@@ -536,6 +537,8 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 	folder.Parent = parent
 
 	local lit = -1
+	local lampsLit: boolean? = nil
+	local sizedNight = -1
 	local camera = workspace.CurrentCamera
 	local shown = -1
 	local sized = -math.huge
@@ -557,10 +560,24 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 			local cam = workspace.CurrentCamera
 			face(if cam and Detail.low() then cam.CFrame.Position else nil)
 		end
-		-- A slow soft pulse (about 3 s), never a hard on and off.
+		-- The windows light as the web's do: with the night, and a little under heavy cloud. The
+		-- warning lamps follow the same dusk: by day each is just its small red lens (no glow, its
+		-- real size), so no field of red dots hangs over the skyline in sunshine; after dark it
+		-- glows, pulses and grows with distance to stay a dot a few pixels across.
+		local want = Facades.glowLevel()
+		local lampNight = math.clamp((want - 0.15) / 0.5, 0, 1)
+		local glowing = lampNight > 0
+		if glowing ~= lampsLit then
+			lampsLit = glowing
+			for _, l in lamps do
+				l.Material = if glowing then Enum.Material.Neon else Enum.Material.SmoothPlastic
+				l.Color = if glowing then red else redDay
+			end
+		end
+		-- A slow soft pulse (about 3 s), never a hard on and off (after dark only).
 		local glow = math.clamp((math.sin(t * 2.1) + 0.35) * 1.6, 0, 1)
 		glow = glow * glow * (3 - 2 * glow)
-		local fade = math.floor((1 - glow) * 0.85 * 40 + 0.5) / 40
+		local fade = math.floor((1 - glow) * 0.85 * lampNight * 40 + 0.5) / 40
 		if fade ~= shown then
 			shown = fade
 			for _, l in lamps do
@@ -568,21 +585,20 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 			end
 		end
 		-- (Sizes follow the camera a few times a second.)
-		if camera and t - sized > 0.25 then
+		if camera and (t - sized > 0.25 or lampNight ~= sizedNight) then
 			sized = t
+			sizedNight = lampNight
 			local eye = camera.CFrame.Position
 			for i, l in lamps do
 				local seat = lampFoot[i]
 				local d = (seat.Position - eye).Magnitude
-				local across = math.clamp(d * LAMP_PER_STUD, LAMP_NEAR, LAMP_FAR)
+				local across = LAMP_NEAR + (math.clamp(d * LAMP_PER_STUD, LAMP_NEAR, LAMP_FAR) - LAMP_NEAR) * lampNight
 				if math.abs(across - l.Size.X) > 0.05 * across then
 					l.Size = Vector3.new(across, across, across)
 					l.CFrame = seat * CFrame.new(0, across / 2 - 0.2, 0)
 				end
 			end
 		end
-		-- The windows light as the web's do: with the night, and a little under heavy cloud.
-		local want = Facades.glowLevel()
 		if want == lit then
 			return
 		end

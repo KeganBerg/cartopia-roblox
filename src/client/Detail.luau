@@ -55,4 +55,14 @@ function Detail.low(): boolean
 	return ok and level ~= Enum.SavedQualitySetting.Automatic and level.Value <= 4
 end
 
+-- How far something at `at` counts as from a viewer at `eye`, for choosing what to draw: the
+-- distance along the ground, or half the height between them if that's more. Seen from a tower's
+-- roof the street far below counts as only half its height off, so the city round the tower keeps
+-- its trees, cars and stadium (a straight line from the roof would drop them all and leave bare
+-- streets); and the same rule as client/Farmland's city blocks, so they all thin out together.
+function Detail.distance(at: Vector3, eye: Vector3): number
+	local dx, dz = at.X - eye.X, at.Z - eye.Z
+	return math.max(math.sqrt(dx * dx + dz * dz), math.abs(at.Y - eye.Y) * 0.5)
+end
+
 return Detail

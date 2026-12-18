@@ -36,7 +36,9 @@ local Arena = {}
 
 local FAR, BASE, NEAR, LIVE = 5000, 520, 330, 95
 local KEEP = 1.15
-local TOP_Y = 500 -- above this (the town view, the claim map), only the far tier
+-- Above this (studs over the floor) only the far tier: higher than any roof in Meridian, so the
+-- view from a tower's top keeps the arena (the town view and claim map are far off anyway).
+local TOP_Y = 2400
 local LIVE_MAX, LIVE_MAX_PHONE = 16, 5
 
 local PLACE = CFrame.new(A.PLACE.x, A.PLACE.y, A.PLACE.z) * CFrame.Angles(0, A.PLACE.yaw, 0)
@@ -2235,8 +2237,10 @@ function Arena.attach(): (eye: Vector3, all: boolean?) -> ()
 	return function(eye: Vector3, all: boolean?)
 		local low = Detail.low()
 		local ex, ez = A.toLocal(eye.X, eye.Z)
-		local d = math.max(0, A.depth(ex, ez) - O)
-		local high = eye.Y - A.FLOOR > TOP_Y
+		-- (Seen from high up, half the height counts as distance too: client/Detail.distance.)
+		local up = eye.Y - A.FLOOR
+		local d = math.max(0, A.depth(ex, ez) - O, math.abs(up) * 0.5)
+		local high = up > TOP_Y
 		local budget = if all then math.huge else 2
 		for _, j in JOBS do
 			local reach = REACH[j.tier] * (if low then LOW[j.tier] else 1)
