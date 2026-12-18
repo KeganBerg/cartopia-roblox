@@ -1,0 +1,219 @@
+Rooftop view diagnostics, BEFORE build (commit de2d6b0c = 046c0e45^), Local Server test with 1 player in Studio, 2026-12-18 ~02:10-02:20 UTC.
+Captured with Studio's MCP execute_luau in the client, viewport 2353x1201, FieldOfView 70, camera held by BindToRenderStep("ShotCam", Last+1).
+
+How the run was made to load (runtime only, nothing saved into any place):
+- The unpublished file has no DataStores. The server's main Script died on start, before any player could load:
+    Error: You must publish this place to the web to access DataStore.  (Script 'ServerScriptService.Server', Line 135)
+  The client sat on "Still loading your town..." (no kick message: the server script had already stopped).
+  Client Output also showed: Infinite yield possible on 'ReplicatedStorage:WaitForChild("Cartopia")' (Players.Player1.PlayerScripts.Client.Remote, Line 11)
+- Workaround, in the running test server only: cloned ServerScriptService.Server, and in the clone's runtime copy pointed game:GetService("DataStoreService"/"MessagingService") at an in-memory stand-in
+  (ServerStorage.FakeServices), and made its two top-level Players.PlayerAdded hooks also run for the player already in game. Original disabled, clone enabled. Nothing written to the .rbxl or the repo.
+- Then the client loaded. Output lines:
+    [Cartopia] Load 22s: place 0.9s · shapes 25.0s · save 0.0s · drawn 0.0s · streamed 1.0s · downloads 0.2s
+    Server: server 0s old · save 0.0s (1 tries) · open 0.0s · plot picker 0.0s · shapes ready 5s after start
+    LoadInfo after picking a plot: server 0s old · save 0.0s (1 tries) · open 0.0s · plot picker 0.0s · town 41.3s (claim 0.2s)
+    Server warnings: [Cartopia] reading the gem packs' products: HTTP 404 (Not Found); several "ContentId ... Asset type does not match requested type".
+- Picked the first plot on the plot picker (PlotPicker.CardHolder.Card.Build.Face). workspace.Horizon then had 3313 parts, workspace.World Reach attribute = 6300.
+- Time of day: it was night on the shared 20-minute town clock. DayNight (client/DayNight.luau) sets Lighting.ClockTime itself every apply from clock.dayPhase(ClockShift.now()),
+  so setting ClockTime directly would be overwritten. I set ClockShift.frozen = clock.nextPhaseAt(0 /*noon*/, now) from a LocalScript made at runtime in PlayerGui
+  (same as the admin panel's "Noon" button). ClockTime then reads 10.55 (DayNight maps the web's light direction onto Roblox's sun arc).
+- ScreenGuis (HUD) were disabled during the shots so only the 3D view shows; the top-left Roblox menu buttons and the software cursor are drawn by Studio and still show.
+- Lighting.Technology is not readable from the client (capability); default.project.json sets it to ShadowMap in both builds.
+== a) screen rays at S1 (viewport 2353, 1201, cam -7446, 352, -7598)
+x=0.1 y=0.10: none
+x=0.2 y=0.10: none
+x=0.3 y=0.10: none
+x=0.4 y=0.10: none
+x=0.5 y=0.10: none
+x=0.6 y=0.10: none
+x=0.7 y=0.10: none
+x=0.8 y=0.10: none
+x=0.9 y=0.10: none
+x=0.1 y=0.25: none
+x=0.2 y=0.25: Workspace.World.Ground.Edge T=1.00 LTM=0.00 mat=Enum.Material.SmoothPlastic col=0.662745, 0.717647, 0.576471 size=1800, 200, 10 dist=10393
+x=0.3 y=0.25: Workspace.World.Landscape.RimWall.Rim T=1.00 LTM=0.00 mat=Enum.Material.Plastic col=0.639216, 0.635294, 0.647059 size=8, 960, 68.4154052734375 dist=5605
+x=0.4 y=0.25: none
+x=0.5 y=0.25: Workspace.World.Roads.Road T=0.00 LTM=0.00 mat=Enum.Material.Asphalt col=0.607843, 0.631373, 0.658824 size=1350, 1, 18.399999618530273 dist=13711
+x=0.6 y=0.25: Terrain material=Enum.Material.Rock dist=2164 pos=-6348.6318359375, 298.1342468261719, -5733.3388671875
+x=0.7 y=0.25: Workspace.World.Landscape.RimWall.Rim T=1.00 LTM=0.00 mat=Enum.Material.Plastic col=0.639216, 0.635294, 0.647059 size=8, 960, 68.35179138183594 dist=5220
+x=0.8 y=0.25: Workspace.World.Ground.Edge T=1.00 LTM=0.00 mat=Enum.Material.SmoothPlastic col=0.662745, 0.717647, 0.576471 size=10, 200, 1800 dist=9171
+x=0.9 y=0.25: none
+x=0.1 y=0.40: Workspace.Metro.Edge T=1.00 LTM=0.00 mat=Enum.Material.SmoothPlastic col=0.501961, 0.501961, 0.501961 size=348, 200, 10 dist=1897
+x=0.2 y=0.40: Workspace.Metro.Edge T=1.00 LTM=0.00 mat=Enum.Material.SmoothPlastic col=0.501961, 0.501961, 0.501961 size=348, 200, 10 dist=1659
+x=0.3 y=0.40: Workspace.Metro.Edge T=1.00 LTM=0.00 mat=Enum.Material.SmoothPlastic col=0.501961, 0.501961, 0.501961 size=348, 200, 10 dist=1462
+x=0.4 y=0.40: Workspace.Metro.Edge T=1.00 LTM=0.00 mat=Enum.Material.SmoothPlastic col=0.501961, 0.501961, 0.501961 size=348, 200, 10 dist=1331
+x=0.5 y=0.40: Workspace.Metro.Edge T=1.00 LTM=0.00 mat=Enum.Material.SmoothPlastic col=0.501961, 0.501961, 0.501961 size=344, 200, 10 dist=1285
+x=0.6 y=0.40: Workspace.Metro.Edge T=1.00 LTM=0.00 mat=Enum.Material.SmoothPlastic col=0.501961, 0.501961, 0.501961 size=344, 200, 10 dist=1331
+x=0.7 y=0.40: Workspace.Metro.Edge T=1.00 LTM=0.00 mat=Enum.Material.SmoothPlastic col=0.501961, 0.501961, 0.501961 size=348, 200, 10 dist=1462
+x=0.8 y=0.40: Workspace.Metro.Edge T=1.00 LTM=0.00 mat=Enum.Material.SmoothPlastic col=0.501961, 0.501961, 0.501961 size=348, 200, 10 dist=1657
+x=0.9 y=0.40: Workspace.Metro.Edge T=1.00 LTM=0.00 mat=Enum.Material.SmoothPlastic col=0.501961, 0.501961, 0.501961 size=348, 200, 10 dist=1897
+== a2) same rays at S1, skipping fully transparent parts (T>=0.99 or LTM>=0.99) = what is actually visible
+x=0.1 y=0.10: none
+x=0.2 y=0.10: none
+x=0.3 y=0.10: none
+x=0.4 y=0.10: none
+x=0.5 y=0.10: none
+x=0.6 y=0.10: none
+x=0.7 y=0.10: none
+x=0.8 y=0.10: none
+x=0.9 y=0.10: none
+x=0.1 y=0.25: none
+x=0.2 y=0.25: none
+x=0.3 y=0.25: none
+x=0.4 y=0.25: none
+x=0.5 y=0.25: Workspace.World.Roads.Road T=0.00 LTM=0.00 mat=Enum.Material.Asphalt col=0.607843, 0.631373, 0.658824 size=1350, 1, 18.399999618530273 dist=13711
+x=0.6 y=0.25: Terrain material=Enum.Material.Rock dist=2164 pos=-6348.6318359375, 298.1342468261719, -5733.3388671875
+x=0.7 y=0.25: none
+x=0.8 y=0.25: Terrain material=Enum.Material.Slate dist=9778 pos=-6229.494140625, 153.47512817382812, 2102.19970703125
+x=0.9 y=0.25: none
+x=0.1 y=0.40: none
+x=0.2 y=0.40: none
+x=0.3 y=0.40: none
+x=0.4 y=0.40: none
+x=0.5 y=0.40: Terrain material=Enum.Material.Pavement dist=1499 pos=-6412.41943359375, 20.000030517578125, -6564.41943359375
+x=0.6 y=0.40: none
+x=0.7 y=0.40: none
+x=0.8 y=0.40: none
+x=0.9 y=0.40: none
+== b) BaseParts within 4000 studs of the eye with Transparency or LTM in [0.05,0.95] and largest side > 60
+Workspace.Raceway.30:26/base.Part size=0.6000000238418579, 8.399999618530273, 259 T=0.35 LTM=0.00 pos=-7824.7734375, 42.80000305175781, -7424.69189453125
+Workspace.Raceway.30:26/near.Part size=0.11999999731779099, 9, 160 T=0.70 LTM=0.00 pos=-7839.1279296875, 30.30000114440918, -7479.6337890625
+Workspace.Raceway.30:26/near.Part size=0.15000000596046448, 3.200000047683716, 262 T=0.60 LTM=0.00 pos=-7819.08154296875, 39.5, -7430.3837890625
+Workspace.Raceway.30:26/near.Part size=0.11999999731779099, 8, 107.3330078125 T=0.70 LTM=0.00 pos=-7781.8525390625, 30.200000762939453, -7507.2109375
+Workspace.Raceway.30:26/near.Part size=0.11999999731779099, 8, 107.33349609375 T=0.70 LTM=0.00 pos=-7700.2998046875, 30.200000762939453, -7425.658203125
+Workspace.Raceway.30:28/base.Part size=0.6000000238418579, 8.399999618530273, 259 T=0.35 LTM=0.00 pos=-7597.0849609375, 42.80000305175781, -7197.00341796875
+Workspace.Raceway.30:28/near.Part size=0.11999999731779099, 9, 160 T=0.70 LTM=0.00 pos=-7499.716796875, 30.30000114440918, -7140.22265625
+Workspace.Raceway.30:28/near.Part size=0.15000000596046448, 3.200000047683716, 262 T=0.60 LTM=0.00 pos=-7591.392578125, 39.5, -7202.6953125
+Workspace.Raceway.30:28/near.Part size=0.11999999731779099, 8, 107.33349609375 T=0.70 LTM=0.00 pos=-7466.9541015625, 30.200000762939453, -7192.31298828125
+Workspace.Raceway.30:27/near.Part size=0.11999999731779099, 9, 160 T=0.70 LTM=0.00 pos=-7725.99072265625, 30.30000114440918, -7366.4970703125
+Workspace.Raceway.30:27/near.Part size=0.11999999731779099, 9, 160 T=0.70 LTM=0.00 pos=-7612.853515625, 30.30000114440918, -7253.35986328125
+Workspace.Raceway.30:27/near.Part size=0.11999999731779099, 8, 107.33349609375 T=0.70 LTM=0.00 pos=-7624.40234375, 30.200000762939453, -7349.76171875
+Workspace.Raceway.30:27/near.Part size=0.11999999731779099, 8, 107.3330078125 T=0.70 LTM=0.00 pos=-7542.849609375, 30.200000762939453, -7268.208984375
+Workspace.Raceway.30:25/near.Part size=0.11999999731779099, 8, 107.33349609375 T=0.70 LTM=0.00 pos=-7857.748046875, 30.200000762939453, -7583.10693359375
+Workspace.Arena.exterior.Part size=0.6000000238418579, 13.600000381469727, 84.06722259521484 T=0.45 LTM=0.00 pos=-7658.60302734375, 30.200000762939453, -8081.59423828125
+Workspace.Arena.bowlfront.Part size=0.4000000059604645, 0.550000011920929, 84.05148315429688 T=0.15 LTM=0.00 pos=-7674.22998046875, 39.724998474121094, -8065.96728515625
+Workspace.Horizon.481a81e9807dbd56 size=53.32099914550781, 62.737998962402344, 36.1510009765625 T=0.25 LTM=0.00 pos=-7188.47119140625, 58.80400085449219, -3751.62109375
+Workspace.Horizon.783e3e4b5e2ce5bc size=835.1829833984375, 33.76300048828125, 528.0120239257812 T=0.25 LTM=0.00 pos=-7560.32080078125, -500, -6390.35400390625
+Workspace.Horizon.43cbdb9c34a184c0 size=165.96600341796875, 100.8030014038086, 38.96799850463867 T=0.25 LTM=0.00 pos=-4099.2041015625, 73.21600341796875, -6805.97705078125
+(count 19)
+== c) Lighting
+Technology=? (client can't read it; see note) ClockTime=10.547 SunDirection=0.34050628542900085, 0.8515064120292664, -0.39873838424682617 GeographicLatitude=0 Brightness=2.52 ExposureCompensation=-0.089 GlobalShadows=true Ambient=0.384608, 0.371961, 0.369608 OutdoorAmbient=0.769216, 0.743922, 0.739216 FogStart=0 FogEnd=100000 FogColor=0.75, 0.75, 0.75 EnvDiffuse=0.40 EnvSpec=0.40
+ColorCorrectionEffect:Grade Enabled=true Brightness=0.000 Contrast=0.015 Saturation=-0.040 Tint=1, 0.9664, 0.916
+BloomEffect:Glow Enabled=true Intensity=0.19 Size=24 Threshold=1.20
+Atmosphere:Air Density=0.080 Offset=0.000 Haze=0.500 Glare=0.000 Color=0.819608, 0.882353, 0.945098 Decay=0.819608, 0.882353, 0.945098
+Sky:Sky SkyboxBk=rbxassetid://126577034895440 CelestialBodiesShown=true StarCount=0 SunAngularSize=21
+== d) BasePart counts per top-level workspace child
+Camera (Camera) parts=0
+Terrain (Terrain) parts=0
+Player1 (Model) parts=18
+SpawnLocation (SpawnLocation) parts=0
+Ground (Part) parts=0
+Towns (Folder) parts=2722
+World (Folder) parts=17486
+Trials (Folder) parts=198
+MeridianArena (Folder) parts=88
+CityLights (Folder) parts=72
+Farmland (Folder) parts=4346
+Facades (Folder) parts=91
+LandHold (Part) parts=0
+Metro (Folder) parts=706
+ShopInsides (Folder) parts=0
+CityProps (Folder) parts=255
+Raceway (Folder) parts=9488
+Arena (Folder) parts=4231
+SideQuests (Folder) parts=0
+Sewer (Folder) parts=0
+TownSquares (Folder) parts=0
+GetInPrompt (Part) parts=0
+SubwayStations (Folder) parts=10
+Visitors (Folder) parts=0
+GoldenKeys (Folder) parts=340
+DriftSmoke (Part) parts=0
+TownWeather (Folder) parts=3
+Centres (Folder) parts=0
+CityServices (Folder) parts=1131
+RoadTraffic (Folder) parts=922
+Verges (Folder) parts=0
+Riders (Folder) parts=60
+HallOfFame (Model) parts=71
+WorldWilds (Folder) parts=0
+Speedways (Folder) parts=0
+Clubs (Folder) parts=0
+Campuses (Folder) parts=0
+FairCrowds (Folder) parts=0
+Centers (Folder) parts=0
+Countryside (Folder) parts=707
+Horizon (Model) parts=3313
+HorizonMovers (Folder) parts=48
+HorizonCity (Folder) parts=1263
+Townspeople (Folder) parts=462
+TrafficSignals (Folder) parts=15
+SeasonFliers (Part) parts=0
+CityPeople (Folder) parts=1125
+FlyOver (Model) parts=10
+child Models in workspace.Raceway=94
+child Models in workspace.CityProps=39
+child Models in workspace.Farmland=537
+== e) Terrain:ReadVoxels 64x64x64 cells at 4-stud resolution (256-stud box)
+centre -6600, 60, -6600: grid 64x64x64, non-Air=6789 (Rock=2416, Asphalt=180, Pavement=50, Ground=229, Snow=3914)
+centre -6000, 60, -6000: grid 64x64x64, non-Air=0 ()
+centre -5400, 60, -5400: grid 64x64x64, non-Air=0 ()
+centre -6400, 60, -7000: grid 64x64x64, non-Air=0 ()
+centre -7000, 60, -6400: grid 64x64x64, non-Air=0 ()
+== a) screen rays at S2 (viewport 2353, 1201, cam -7446, 352, -7598)
+x=0.1 y=0.10: none
+x=0.2 y=0.10: none
+x=0.3 y=0.10: none
+x=0.4 y=0.10: none
+x=0.5 y=0.10: none
+x=0.6 y=0.10: none
+x=0.7 y=0.10: none
+x=0.8 y=0.10: none
+x=0.9 y=0.10: none
+x=0.1 y=0.25: none
+x=0.2 y=0.25: none
+x=0.3 y=0.25: none
+x=0.4 y=0.25: none
+x=0.5 y=0.25: none
+x=0.6 y=0.25: none
+x=0.7 y=0.25: none
+x=0.8 y=0.25: none
+x=0.9 y=0.25: none
+x=0.1 y=0.40: Workspace.HorizonCity.Tower T=0.00 LTM=0.00 mat=Enum.Material.SmoothPlastic col=0.639216, 0.721569, 0.658824 size=34.77630615234375, 24.13846778869629, 72.70919799804688 dist=1518
+x=0.2 y=0.40: none
+x=0.3 y=0.40: none
+x=0.4 y=0.40: none
+x=0.5 y=0.40: none
+x=0.6 y=0.40: none
+x=0.7 y=0.40: Workspace.World.Landscape.RimWall.Rim T=1.00 LTM=0.00 mat=Enum.Material.Plastic col=0.639216, 0.635294, 0.647059 size=8, 960, 72.50405883789062 dist=3589
+x=0.8 y=0.40: none
+x=0.9 y=0.40: none
+== a2) same rays at S2, skipping fully transparent parts (T>=0.99 or LTM>=0.99) = what is actually visible
+x=0.1 y=0.10: none
+x=0.2 y=0.10: none
+x=0.3 y=0.10: none
+x=0.4 y=0.10: none
+x=0.5 y=0.10: none
+x=0.6 y=0.10: none
+x=0.7 y=0.10: none
+x=0.8 y=0.10: none
+x=0.9 y=0.10: none
+x=0.1 y=0.25: none
+x=0.2 y=0.25: none
+x=0.3 y=0.25: none
+x=0.4 y=0.25: none
+x=0.5 y=0.25: none
+x=0.6 y=0.25: none
+x=0.7 y=0.25: none
+x=0.8 y=0.25: none
+x=0.9 y=0.25: none
+x=0.1 y=0.40: Workspace.HorizonCity.Tower T=0.00 LTM=0.00 mat=Enum.Material.SmoothPlastic col=0.639216, 0.721569, 0.658824 size=34.77630615234375, 24.13846778869629, 72.70919799804688 dist=1518
+x=0.2 y=0.40: none
+x=0.3 y=0.40: none
+x=0.4 y=0.40: none
+x=0.5 y=0.40: none
+x=0.6 y=0.40: none
+x=0.7 y=0.40: none
+x=0.8 y=0.40: none
+x=0.9 y=0.40: none
+(b at S2: same eye position as S1, so the b) list above applies unchanged)
