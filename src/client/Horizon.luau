@@ -651,8 +651,12 @@ local function farTrees(land: Model?, dt: number)
 	end
 end
 
--- True once the far land is drawn (client/LandHint waits for it).
+-- True once the far land is drawn sharp (or that has given up).
 Horizon.ready = false
+-- True once the far land is first drawn, sharp or not (or that has given up): what the Loading
+-- pill waits for (client/LandHint). Sharpening can take another minute and more on a new server,
+-- and the pill sat there all that time while the game was ready to play (2026-12-18).
+Horizon.drawn = false
 local LANDSCAPE_WAIT = 75 -- seconds to wait for sharp far land before drawing it anyway
 
 function Horizon.start()
@@ -671,6 +675,7 @@ function Horizon.start()
 		if not waitForMeshes(180) then
 			-- Nothing more is coming: the Loading pill (client/LandHint) mustn't wait on it.
 			Horizon.ready = true
+			Horizon.drawn = true
 			return
 		end
 		Builder.useLibrary(5)
@@ -697,7 +702,11 @@ function Horizon.start()
 		-- LANDSCAPE_WAIT seconds, if sharpening never finishes); the Loading pill shows meanwhile.
 		local library = ReplicatedStorage:FindFirstChild("MeshLibrary")
 		local sharp = not library or library:GetAttribute("HorizonSharp") == true
-		redraw(not sharp)
+		local okDraw, errDraw = pcall(redraw, not sharp)
+		if not okDraw then
+			warn(`[Cartopia] far land: {errDraw}`)
+		end
+		Horizon.drawn = true
 		Horizon.ready = sharp
 		if not sharp then
 			task.spawn(function()

@@ -3,7 +3,7 @@
 -- round the player is still being built on a new server: the countryside's Terrain near them
 -- (server/Landscape sets the player's LandNear once nothing is left to build within 900 studs, and
 -- the Landscape folder's TerrainSeconds once all of it is in) and the far land past it
--- (client/Horizon.ready). So the empty view for those first seconds reads as loading, not broken.
+-- (client/Horizon.drawn: its first copy, not the sharp one, which can take another minute). So the empty view for those first seconds reads as loading, not broken.
 -- It fades out once the land is in, and gives up after GIVE_UP seconds whatever happens. It hides
 -- while any other card on screen (a menu, a pop-up, the plot picker) overlaps its spot.
 
@@ -16,7 +16,7 @@ local Horizon = require(script.Parent.Horizon) :: any
 
 local LandHint = {}
 
-local GIVE_UP = 150 -- seconds after joining
+local GIVE_UP = 90 -- seconds after joining
 local SHOW_AFTER = 1.5 -- seconds of missing land before it shows (no flash on a ready server)
 local BOTTOM = 104 -- above the HUD's bottom bar, phone and laptop
 
@@ -31,7 +31,7 @@ local function landIn(): boolean
 	local world = workspace:FindFirstChild("World")
 	local folder = world and world:FindFirstChild("Landscape")
 	local terrain = (folder and folder:GetAttribute("TerrainSeconds") ~= nil) or Players.LocalPlayer:GetAttribute("LandNear") == true
-	return terrain and Horizon.ready == true
+	return terrain and Horizon.drawn == true
 end
 
 -- The pill: navy, a soft white ring turning (a gradient arc, no hard ends) and the word.
