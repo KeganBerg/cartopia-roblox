@@ -19,6 +19,7 @@ local Land = require(Shared:WaitForChild("Landscape")) :: any
 local Edge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local RoadLook = require(Shared:WaitForChild("RoadLook")) :: any
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 
 -- The ground at (x, z): shared/Landscape's inside the world, shared/MetroEdge's round Meridian
 -- City past the world's edge (the city's own ground counts as its, so the columns at its edge see
@@ -48,6 +49,7 @@ local SAMPLE = 2 -- the shape is worked out every SAMPLE voxels (8 studs) and fi
 -- 2026-12-14: everything set on shared/Landscape's ground sank ~2 studs into it), so the fill
 -- stops that much lower and the drawn ground lies where Landscape.sample says.
 local SURFACE_LIFT = V / 2
+local BORE_FLOOR = 12 -- how deep the Hollow Peak Tunnel's floor is filled under its road
 
 local MATERIALS: { [string]: Enum.Material } = {
 	Asphalt = Enum.Material.Asphalt,
@@ -140,8 +142,22 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 	local floors: { { number } } = {}
 	local mats: { { Enum.Material } } = {}
 	local wet: { { boolean } } = {}
+	-- The Hollow Peak Tunnel's bore (shared/Landscape.bore): in its columns, its road's top and the
+	-- bore's roof (air between), and the floor's own material.
+	local boreTop: { { number } } = {}
+	local boreRoof: { { number } } = {}
+	local boreMat: { { Enum.Material } } = {}
+	local T = Land.TUNNEL
+	local nearBore = false
+	do
+		local S = CHUNK * V
+		local s, c = Land.tunnelFrame(x0 + S / 2, z0 + S / 2)
+		nearBore = s > -S and s < T.len + S and math.abs(c) < T.BORE + S
+	end
 	for u = 0, CHUNK - 1 do
 		local tr, fr, mr, wr = {}, {}, {}, {}
+		local btr, brr, bmr = {}, {}, {}
+		boreTop[u + 1], boreRoof[u + 1], boreMat[u + 1] = btr, brr, bmr
 		for v = 0, CHUNK - 1 do
 			local x, z = x0 + u * V + V / 2, z0 + v * V + V / 2
 			local h = H[u + 2][v + 2]
@@ -159,6 +175,15 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 			tr[v + 1], fr[v + 1], mr[v + 1], wr[v + 1] = h, low, m, water
 			top = math.max(top, if water then Land.WATER else h)
 			bottom = math.min(bottom, low)
+			if nearBore then
+				local bt, br = Land.bore(x, z)
+				if bt and br then
+					local _, c = Land.tunnelFrame(x, z)
+					btr[v + 1], brr[v + 1] = bt, br
+					bmr[v + 1] = if math.abs(c) <= T.ROAD + 1 then Enum.Material.Asphalt else Enum.Material.Pavement
+					bottom = math.min(bottom, bt - BORE_FLOOR)
+				end
+			end
 		end
 		tops[u + 1], floors[u + 1], mats[u + 1], wet[u + 1] = tr, fr, mr, wr
 	end
@@ -184,9 +209,26 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 				continue
 			end
 			local floor, m, water = floors[u][v], mats[u][v], wet[u][v]
+			local bt, br = boreTop[u][v], boreRoof[u][v]
 			for y = 1, ny do
 				local lo = y0 + (y - 1) * V
 				local hi = lo + V
+				if bt then
+					-- The tunnel: its floor (BORE_FLOOR deep, its top the road's), air up to the
+					-- roof, then the mountain as it is.
+					local mid = lo + V / 2
+					if mid < bt then
+						if hi > bt - BORE_FLOOR then
+							local solid = math.clamp((bt - SURFACE_LIFT - lo) / V, 0, 1)
+							if solid > 0 then
+								material[u][y][v], occupancy[u][y][v] = if bt - hi > V * 1.5 then Enum.Material.Ground else boreMat[u][v], solid
+							end
+						end
+						continue
+					elseif mid < br then
+						continue
+					end
+				end
 				if hi <= floor then
 					continue
 				end
@@ -292,6 +334,90 @@ local function bridge(parent: Instance)
 		if d:IsA("BasePart") then
 			d.CastShadow = d.Name == "Tower" or d.Name == "Road"
 		end
+	end
+	m.Parent = parent
+	return m
+end
+
+-- The Old Meridian Road's dressing and the Hollow Peak Tunnel's lining (shared/OldRoad): parts,
+-- built once (Terrain carries the road itself, and its bore is carved in chunk above). Streamed
+-- like the rest of the world; the lining, walkways, headwalls, gates, rails, poles and boulders
+-- are solid, the trimmings not.
+local function oldRoad(parent: Instance, season: string?)
+	local Old = require(Shared:WaitForChild("OldRoad")) :: any
+	local m = Instance.new("Model")
+	m.Name = "OldRoad"
+	for _, p in Old.pieces(season) do
+		local part: BasePart
+		if p.s == "Wedge" then
+			part = Instance.new("WedgePart")
+		else
+			local q = Instance.new("Part")
+			if p.s == "Cylinder" then
+				q.Shape = Enum.PartType.Cylinder
+			elseif p.s == "Ball" then
+				-- (A boulder: a squashed sphere.)
+				local mesh = Instance.new("SpecialMesh")
+				mesh.MeshType = Enum.MeshType.Sphere
+				mesh.Parent = q
+			end
+			part = q
+		end
+		part.Name = p.n
+		part.Anchored = true
+		part.Size = Vector3.new(p.w, p.h, p.d)
+		local r = p.r
+		part.CFrame = CFrame.new(p.x, p.y, p.z, r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9])
+		part.Color = Color3.fromHex(p.c)
+		local ok, mat = pcall(function()
+			return (Enum.Material :: any)[p.m]
+		end)
+		part.Material = if ok and mat then mat else Enum.Material.SmoothPlastic
+		part.TopSurface = Enum.SurfaceType.Smooth
+		part.BottomSurface = Enum.SurfaceType.Smooth
+		part.CanCollide = p.solid == true
+		part.CanQuery = p.solid == true
+		part.CanTouch = false
+		-- (The lining and headwalls shade; small things don't.)
+		part.CastShadow = p.solid == true and p.w * p.h * p.d > 200
+		if p.t then
+			part.Transparency = p.t
+		end
+		if p.text then
+			local gui = Instance.new("SurfaceGui")
+			gui.Face = (Enum.NormalId :: any)[p.textFace or "Front"]
+			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			gui.PixelsPerStud = 20
+			gui.LightInfluence = 1
+			local label = Instance.new("TextLabel")
+			label.BackgroundTransparency = 1
+			label.Size = UDim2.fromScale(1, 1)
+			label.Text = p.text
+			label.TextScaled = true
+			label.TextColor3 = Color3.fromHex(p.tc or "#ffffff")
+			label.FontFace = Font.fromEnum(Enum.Font.LuckiestGuy)
+			-- A clear margin round the words, and their capitals in the middle (shared/SignText).
+			local fw, fh = Old.face(p)
+			local px, py = SignText.inset(fw * 20, fh * 20)
+			local pad = Instance.new("UIPadding")
+			pad.PaddingTop = UDim.new(0, py)
+			pad.PaddingBottom = UDim.new(0, py)
+			pad.PaddingLeft = UDim.new(0, px)
+			pad.PaddingRight = UDim.new(0, px)
+			pad.Parent = label
+			SignText.mark(label, "LuckiestGuy")
+			label.Parent = gui
+			gui.Parent = part
+		end
+		if p.light then
+			local l = Instance.new("PointLight")
+			l.Range = p.light.range
+			l.Brightness = p.light.brightness
+			l.Color = Color3.fromHex(p.light.colour)
+			l.Shadows = false
+			l.Parent = part
+		end
+		part.Parent = m
 	end
 	m.Parent = parent
 	return m
@@ -442,6 +568,7 @@ function Landscape.build(parent: Instance, meadow: Color3, season: string?, mesh
 	folder.Parent = parent
 	bridge(folder)
 	rimWall(folder)
+	oldRoad(folder, season)
 	task.spawn(function()
 		local started = os.clock()
 		local R = Land.REACH

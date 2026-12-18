@@ -76,6 +76,8 @@ require(script.IceCave).start()
 -- The Rooftop Run up Meridian's tallest tower and the Sky Climb over it: built only near it
 -- (client/SkyRun).
 require(script.SkyRun).start()
+-- The Old Meridian Road's secret tunnel: its "SECRET FOUND!" title (client/OldRoad).
+require(script.OldRoad).start()
 -- Hollow Pines Funland, the abandoned fairground in the southern pines: built only near it (client/ThemePark).
 require(script.ThemePark).start()
 -- Shipwreck Cove, the secret on the lake's east shore: built only near it (client/Cove).

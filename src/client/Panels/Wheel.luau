@@ -34,6 +34,9 @@ local Sfx = require(Client.Sounds.Sfx)
 local WheelShop = require(Client.WheelShop)
 local DayNight = require(Client.DayNight)
 local Kit = require(Client.ArcadeGames.StarKit)
+local Motion = require(Client.Motion)
+local Pictures = require(ReplicatedStorage.Shared.Pictures) :: any
+local Tex = require(ReplicatedStorage.Shared.AuraTextures) :: any
 
 local Wheel = {}
 Wheel.id = "daily"
@@ -440,11 +443,13 @@ function Wheel.open(ctx: any): Instance
 	end
 	local spin: () -> ()
 
-	-- Wide: two columns of rows (icon, amount, odds at the end), right of the wheel. Tall: four
-	-- columns of tiles (icon over amount over odds) along the bottom. A part or paint name too long
-	-- for its card at full size gets a card twice as wide (Kegan, 2026-12-15: "just expand cards"),
-	-- so every name shows whole at the same size as the amounts.
+	-- Prize Cards (Kegan picked 2026-12-18): a crate's "possible items" grid, four cards to a row,
+	-- the rarest first. Each card is tinted its rarity, shows the exact prize big (today's part
+	-- or paint on your own car, the coin or gem pile), its amount or name under it, and the
+	-- chance in a pill in the corner. The legendary card has a slow light sweep. Right of the
+	-- wheel on a wide screen, under it on a tall one; the cards shrink to fit a short screen.
 	local TOP = 64 -- the title bar
+	local GAP_IN = 10 -- the box's padding round the cards
 	local function sliceText(s: any): string
 		local text = amount(s, level)
 		if text == "" then
@@ -453,150 +458,209 @@ function Wheel.open(ctx: any): Instance
 		end
 		return text
 	end
-	local function oddsWidth(s: any): number
-		return math.min(50, Ui.textWidth(pct(wheel.wheelPct(s)), 20)) + 8 + 8
+	-- The dock's measures for this screen.
+	type Plan = { w: number, cardW: number, cardH: number, gap: number, headH: number, headTs: number, spinH: number, oddsH: number }
+	local function plan(vp: Vector2, isWide: boolean): Plan
+		local short = vp.Y < 500
+		local gap = if short then 6 else 8
+		local headH = if short then 24 else 30
+		local spinH = if short then 48 else 60
+		local cardW, cardH
+		if isWide then
+			local room = vp.Y - TOP - 16 - (8 + spinH) - GAP_IN * 2 - headH - gap
+			cardH = math.clamp(math.floor(room / 2), 84, 132)
+			cardW = math.clamp(math.floor(cardH * 0.78), 72, 104)
+		else
+			local w = math.min(460, vp.X - 16)
+			cardW = math.floor((w - GAP_IN * 2 - gap * 3) / 4)
+			cardH = math.floor(cardW * 1.22)
+		end
+		local w = cardW * 4 + gap * 3 + GAP_IN * 2
+		local oddsH = GAP_IN * 2 + headH + cardH * 2 + gap
+		return { w = w, cardW = cardW, cardH = cardH, gap = gap, headH = headH, headTs = if short then 16 else 20, spinH = spinH, oddsH = oddsH }
 	end
-	-- The dock's size for this screen and how its cards pack: { s, col, row, span } per slice.
-	type Card = { s: any, col: number, row: number, span: number }
-	local function plan(vp: Vector2, isWide: boolean): (number, number, number, { Card }, number)
-		local cols = if isWide then 2 else 4
-		local w = if isWide then 384 else math.min(520, vp.X - 16)
-		local cellW = (w - 10 - 5 * (cols - 1)) / cols
-		local spans: { number } = {}
-		for i, s in WHEEL do
-			spans[i] = 1
-			if s.kind == "part" or s.kind == "skin" then
-				local text = sliceText(s)
-				local fits = if isWide
-					then fitSize(text, cellW - (16 + 26) - oddsWidth(s), 30, 22, 22) ~= nil
-					else fitSize(text, cellW - 8, 20, 20, 20) ~= nil
-				if not fits then
-					spans[i] = 2
-				end
+	-- Rarest first; the same rarity by smaller chance first.
+	local RANK = { legendary = 1, epic = 2, rare = 3, uncommon = 4, common = 5 }
+	local function ranked(): { any }
+		local list = table.clone(WHEEL)
+		table.sort(list, function(a: any, b: any)
+			local ra, rb = RANK[a.tier] or 9, RANK[b.tier] or 9
+			if ra ~= rb then
+				return ra < rb
+			end
+			local pa, pb = wheel.wheelPct(a), wheel.wheelPct(b)
+			if pa ~= pb then
+				return pa < pb
+			end
+			return a.id < b.id
+		end)
+		return list
+	end
+	local DARK = Color3.fromHex("#140e22")
+	local tweens: { Tween } = {}
+	-- The prize itself, big, centred in its box.
+	local function prizeArt(box: Frame, s: any, size: number)
+		local function centre(g: GuiObject)
+			g.AnchorPoint = Vector2.new(0.5, 0.5)
+			g.Position = UDim2.fromScale(0.5, 0.5)
+		end
+		if s.kind == "coins" or s.kind == "gems" then
+			local n = if s.kind == "gems" then wheel.gemPile(s.gems) elseif s.mult < 0.5 then 1 elseif s.mult < 1 then 2 else 3
+			-- As big as the box allows: a pile is 1 + 0.32 icons wide per extra coin or gem.
+			local boxW = box.Size.X.Offset
+			local icon = math.floor(math.min(size * (if n == 1 then 0.92 else 0.82), boxW * 0.92 / (1 + (n - 1) * 0.32)))
+			centre(stack(box, n, s.kind == "gems", icon, 12))
+			return
+		elseif s.kind == "jackpot" then
+			local icon = math.floor(math.min(size * 0.56, box.Size.X.Offset * 0.92 / 1.64))
+			local st = stack(box, 3, true, icon, 12)
+			local crownS = math.floor(icon * 0.8)
+			local f = Ui.new("Frame", { Name = "Jackpot", Size = UDim2.fromOffset(st.Size.X.Offset, st.Size.Y.Offset + crownS * 0.62), BackgroundTransparency = 1, ZIndex = 12, Parent = box })
+			st.AnchorPoint = Vector2.new(0, 1)
+			st.Position = UDim2.fromScale(0, 1)
+			st.Parent = f
+			local crown = Icons.picture("crown", f, crownS)
+			crown.AnchorPoint = Vector2.new(0.5, 0)
+			crown.Position = UDim2.fromScale(0.5, 0)
+			crown.ZIndex = 16
+			centre(f)
+			return
+		end
+		-- Today's part or paint, on your own car, with the part's icon or the paint's swatch in
+		-- the corner; with no car to show it on, the icon or swatch alone.
+		local d = if s.kind == "part" then todayPicks.part else todayPicks.skin
+		local def = if d and d.kind ~= "mod" then crates.skinOf(d.skin, d.part) else nil
+		local car = d and prizeCar(box, d, s0.cars, paintCar(), UDim2.fromScale(1, 1))
+		if car then
+			-- (The car may be drawn again once a part's meshes load; the badge sits over it by ZIndex.)
+			local bs = math.floor(size * 0.34)
+			local badge = if d.kind == "mod" then Icons.picture(modIcon(d.mod), box, bs) else swatch(box, def and def.swatch, bs)
+			badge.AnchorPoint = Vector2.new(0, 1)
+			badge.Position = UDim2.fromScale(0.02, 1)
+			badge.ZIndex = 14
+			return
+		end
+		if s.kind == "part" then
+			local g = Icons.picture(modIcon(d and d.mod), box, math.floor(size * 0.8))
+			g.ZIndex = 12
+			centre(g)
+		else
+			centre(swatch(box, if def then def.swatch else SKIN_SWATCH, math.floor(size * 0.7), { ZIndex = 12 }))
+		end
+	end
+	local function prizeCardFor(parent: Instance, s: any, i: number, x: number, y: number, cw: number, ch: number)
+		local c = tierColor(s.tier)
+		local legendary = s.tier == "legendary"
+		local card = Ui.new("Frame", {
+			Name = s.id,
+			LayoutOrder = i,
+			Position = UDim2.fromOffset(x, y),
+			Size = UDim2.fromOffset(cw, ch),
+			BackgroundColor3 = Ui.WHITE,
+			ClipsDescendants = true,
+			ZIndex = 10,
+			Parent = parent,
+		}, {
+			Ui.corner(14),
+			Ui.stroke(if legendary then 3 else 2, c:Lerp(Ui.WHITE, 0.2)),
+			-- The rarity's colour, bright at the top and fading smoothly to the dark under the name.
+			Ui.new("UIGradient", {
+				Rotation = 90,
+				Color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0, c:Lerp(Ui.WHITE, 0.12)),
+					ColorSequenceKeypoint.new(0.5, c:Lerp(DARK, 0.4)),
+					ColorSequenceKeypoint.new(1, c:Lerp(DARK, 0.85)),
+				}),
+			}),
+		})
+		-- The chance, in a dark pill in the top-right corner.
+		local p = pct(wheel.wheelPct(s))
+		local pts = if ch < 110 then 16 else 18
+		local pillH = pts + 8
+		local pill = Ui.new("Frame", { Name = "Odds", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -5, 0, 5), Size = UDim2.fromOffset(Ui.textWidth(p, pts) + 12, pillH), BackgroundColor3 = Color3.fromHex("#0a0614"), BackgroundTransparency = 0.45, ZIndex = 15, Parent = card }, { Ui.corner(10) })
+		Ui.text({ Text = p, TextSize = pts, TextColor3 = Color3.fromHex("#ffe066"), Size = UDim2.fromScale(1, 1), Stroke = 2, ZIndex = 16, Parent = pill })
+		-- The amount or the name, big: on one line if it fits, else on two (never under 16 then).
+		local text = sliceText(s)
+		local big = math.clamp(math.floor(ch * 0.17), 16, 22)
+		local ts = fitSize(text, cw - 8, big + 4, big, 16)
+		local nameH = big + 4
+		if not ts then
+			nameH = math.floor(ch * 0.3)
+			ts = fitSize(text, cw - 8, nameH, big, 11) or 11
+		end
+		Ui.text({ Name = "Name", Text = text, TextSize = ts, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -5), Size = UDim2.new(1, -8, 0, nameH), Stroke = 2, ZIndex = 15, Parent = card })
+		-- The prize between the pill and the name, never under either.
+		local picTop = 5 + pillH + 2
+		local picH = math.max(24, ch - picTop - nameH - 5 - 3)
+		-- A soft light behind the prize (the auras' glow picture: fades out well inside its square).
+		local tex = Tex.glow
+		if tex and tex.id ~= 0 then
+			local glow = Ui.new("ImageLabel", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, picTop + picH / 2), Size = UDim2.fromOffset(cw * 1.05, cw * 1.05), BackgroundTransparency = 1, ImageColor3 = Ui.WHITE, ImageTransparency = 0.55, ScaleType = Enum.ScaleType.Stretch, ZIndex = 11, Parent = card })
+			Pictures.set(glow, "Image", tex.id)
+		end
+		local box = Ui.new("Frame", { Name = "Art", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, picTop), Size = UDim2.fromOffset(cw - 8, picH), BackgroundTransparency = 1, ZIndex = 12, Parent = card })
+		prizeArt(box, s, picH)
+		if legendary then
+			-- A soft band of light sweeping across now and then (still with Reduced Motion).
+			local sheen = Ui.new("Frame", { Name = "Sheen", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0, ZIndex = 13, Parent = card })
+			local g = Ui.new("UIGradient", {
+				Rotation = 25,
+				Offset = Vector2.new(-1, 0),
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 1),
+					NumberSequenceKeypoint.new(0.38, 1),
+					NumberSequenceKeypoint.new(0.5, 0.62),
+					NumberSequenceKeypoint.new(0.62, 1),
+					NumberSequenceKeypoint.new(1, 1),
+				}),
+				Parent = sheen,
+			})
+			if Motion.reduced() then
+				g.Offset = Vector2.new(-0.2, 0)
+			else
+				local tw = TweenService:Create(g, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, false, 2.2), { Offset = Vector2.new(1, 0) })
+				tw:Play()
+				table.insert(tweens, tw)
 			end
 		end
-		-- Two columns: one wide name card would leave a hole, so then both names go wide.
-		if isWide then
-			local any = false
-			for i, s in WHEEL do
-				any = any or ((s.kind == "part" or s.kind == "skin") and spans[i] == 2)
-			end
-			if any then
-				for i, s in WHEEL do
-					if s.kind == "part" or s.kind == "skin" then
-						spans[i] = 2
-					end
-				end
-			end
-		end
-		-- Pack in wheel order; a single card may step up to fill the gap a wide one leaves.
-		local cards: { Card } = {}
-		local left: { number } = {}
-		for i = 1, #WHEEL do
-			table.insert(left, i)
-		end
-		local row = 0
-		while #left > 0 do
-			local free, col = cols, 0
-			local k = 1
-			local first = #cards + 1
-			while k <= #left and free > 0 do
-				local i = left[k]
-				if spans[i] <= free then
-					table.insert(cards, { s = WHEEL[i], col = col, row = row, span = spans[i] })
-					col += spans[i]
-					free -= spans[i]
-					table.remove(left, k)
-				else
-					k += 1
-				end
-			end
-			-- A short last row sits in the middle, not against the left edge.
-			for c = first, #cards do
-				cards[c].col += free / 2
-			end
-			row += 1
-		end
-		-- Rows as tall as before, a little shorter when that's what it takes to fit under the title.
-		local rowH = if isWide then 46 else 84
-		if isWide then
-			local room = vp.Y - TOP - 16 - (8 + 60) - 10 - 5 * (row - 1)
-			rowH = math.clamp(math.floor(room / row), 36, 46)
-		end
-		local oddsH = row * rowH + (row - 1) * 5 + 10
-		return w, rowH, oddsH, cards, cols
+		return card
 	end
 	local function buildDock(vp: Vector2)
 		if dock then
 			dock:Destroy()
 		end
-		-- (Tall tiles fit the crowned jackpot's icon, amount and odds without touching the edge.)
-		local w, rowH, oddsH, cards, cols = plan(vp, wide)
-		local cellW = (w - 10 - 5 * (cols - 1)) / cols
+		for _, tw in tweens do
+			tw:Cancel()
+		end
+		table.clear(tweens)
+		local m = plan(vp, wide)
 		local f = Ui.new("Frame", {
 			Name = "Dock",
 			AnchorPoint = if wide then Vector2.new(1, 0.5) else Vector2.new(0.5, 1),
 			-- (Wide: centred in the space under the title bar, never tucked under it.)
 			Position = if wide then UDim2.new(1, -16, 0.5, TOP / 2) else UDim2.new(0.5, 0, 1, -10),
-			Size = UDim2.fromOffset(w, oddsH + 8 + 60),
+			Size = UDim2.fromOffset(m.w, m.oddsH + 8 + m.spinH),
 			BackgroundTransparency = 1,
 			ZIndex = 10,
 			Parent = page,
 		})
-		local odds = Ui.new("Frame", { Name = "Odds", Size = UDim2.new(1, 0, 0, oddsH), BackgroundColor3 = DOCK, BackgroundTransparency = 0.18, ZIndex = 10, Parent = f }, {
-			Ui.corner(14),
-			Ui.stroke(2, Ui.WHITE, 0.75),
+		local odds = Ui.new("Frame", { Name = "Odds", Size = UDim2.new(1, 0, 0, m.oddsH), BackgroundColor3 = DOCK, BackgroundTransparency = 0.12, ZIndex = 10, Parent = f }, {
+			Ui.corner(18),
+			Ui.stroke(2, Ui.WHITE, 0.8),
 		})
-		for i, card in cards do
-			local s = card.s
-			local c = tierColor(s.tier)
-			local cw = cellW * card.span + 5 * (card.span - 1)
-			local row = Ui.new("Frame", {
-				Name = s.id,
-				LayoutOrder = i,
-				Position = UDim2.fromOffset(5 + card.col * (cellW + 5), 5 + card.row * (rowH + 5)),
-				Size = UDim2.fromOffset(cw, rowH),
-				BackgroundColor3 = Ui.WHITE,
-				ZIndex = 10,
-				Parent = odds,
-			}, {
-				Ui.corner(10),
-				Ui.stroke(2, c),
-				Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(mix(c, Color3.fromHex("#1a1428"), 0.55), mix(c, Color3.fromHex("#120c1c"), 0.25)) }),
-			})
-			local text = sliceText(s)
-			local icon = sliceIcon(row, s, if wide then 26 else 24, 11)
-			if wide then
-				icon.AnchorPoint = Vector2.new(0, 0.5)
-				icon.Position = UDim2.new(0, 10, 0.5, 0)
-				-- Big bold words (Kegan, 2026-12-12: the odds were tiny).
-				-- (The amount steps down a size or two only if it would run into the odds; a name on a
-				-- wide card goes onto two lines before it gets smaller, never under the odds.)
-				local oddsW = oddsWidth(s)
-				local room = cw - (16 + icon.Size.X.Offset) - oddsW
-				local ts = fitSize(text, room, rowH - 4, 22, 11) or 11
-				Ui.text({ Text = text, TextSize = ts, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16 + icon.Size.X.Offset, 0), Size = UDim2.new(1, -(16 + icon.Size.X.Offset) - oddsW, 1, 0), Stroke = 2, ZIndex = 11, Parent = row })
-				Ui.text({ Text = pct(wheel.wheelPct(s)), TextSize = 20, TextColor3 = Color3.fromHex("#ffe066"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 0), Size = UDim2.new(0, 50, 1, 0), Stroke = 2, ZIndex = 11, Parent = row })
-			else
-				local ih = icon.Size.Y.Offset
-				local top0 = (rowH - (ih + 2 + 20 + 2 + 18)) / 2
-				icon.AnchorPoint = Vector2.new(0.5, 0)
-				icon.Position = UDim2.new(0.5, 0, 0, top0)
-				-- (One line under the icon; a name on a double tile only steps down if it still won't fit.)
-				local ts = fitSize(text, cw - 8, 20, 20, 11) or 11
-				Ui.text({ Text = text, TextSize = ts, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 4, 0, top0 + ih + 2), Size = UDim2.new(1, -8, 0, 20), Stroke = 2, ZIndex = 11, Parent = row })
-				Ui.text({ Text = pct(wheel.wheelPct(s)), TextSize = 18, TextColor3 = Color3.fromHex("#ffe066"), Position = UDim2.fromOffset(0, top0 + ih + 24), Size = UDim2.new(1, 0, 0, 18), Stroke = 2, ZIndex = 11, Parent = row })
-			end
+		Ui.text({ Name = "Heading", Text = "Today's Prizes", TextSize = m.headTs, Position = UDim2.fromOffset(0, GAP_IN - 2), Size = UDim2.new(1, 0, 0, m.headH), Stroke = 2, ZIndex = 11, Parent = odds })
+		for i, s in ranked() do
+			local col, row = (i - 1) % 4, (i - 1) // 4
+			prizeCardFor(odds, s, i, GAP_IN + col * (m.cardW + m.gap), GAP_IN + m.headH + row * (m.cardH + m.gap), m.cardW, m.cardH)
 		end
 		-- Spin: the depot's big green open button (.crate-open.wh-go).
-		local _, b = Ui.button({ Name = "Spin", Position = UDim2.fromOffset(0, oddsH + 8), Size = UDim2.new(1, 0, 0, 56), Parent = f }, "green", nil, { radius = 16, stroke = 3, strokeColor = Ui.WHITE, drop = 4, dark = 0.4, text = "Spin", textSize = 26, textShadow = 2 })
+		local _, b = Ui.button({ Name = "Spin", Position = UDim2.fromOffset(0, m.oddsH + 8), Size = UDim2.new(1, 0, 0, m.spinH), Parent = f }, "green", nil, { radius = 16, stroke = 3, strokeColor = Ui.WHITE, drop = 4, dark = 0.4, text = "Spin", textSize = if m.spinH < 56 then 24 else 28, textShadow = 2 })
 		b.Activated:Connect(function()
 			spin()
 		end)
 		dock, go = f, b
 		setGo(goText, phase == "idle")
 	end
-
 	-- ── The prize card ─────────────────────────────────────────────────────────────────────────
 	local prizeCard: Frame? = nil
 	local function placePrize(slide: boolean)
@@ -825,6 +889,9 @@ function Wheel.open(ctx: any): Instance
 			c:Disconnect()
 		end
 		stop()
+		for _, tw in tweens do
+			tw:Cancel()
+		end
 		RunService:UnbindFromRenderStep(SCENE_STEP)
 		gui:Destroy()
 		shop.destroy()

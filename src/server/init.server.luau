@@ -3753,6 +3753,15 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return nil, "too soon"
 			end
 			player:SetAttribute("PlaceTravelAt", t)
+			if spot.drive then
+				-- (A secret road: back in your car on it, facing the way in.)
+				local at = Vector3.new(spot.x, spot.y, spot.z)
+				if not placeInCar(player, CFrame.lookAt(at, at + Vector3.new(spot.dx, 0, spot.dz))) then
+					return nil, "can't drive here"
+				end
+				-- (The client keeps its driving camera: "drive", not the walking one.)
+				return "drive", nil
+			end
 			Drive.set(player, false)
 			setVisiting(player, nil)
 			local at = Vector3.new(spot.x, spot.y + 4, spot.z)
