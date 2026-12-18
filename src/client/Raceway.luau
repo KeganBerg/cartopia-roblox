@@ -41,7 +41,7 @@ local FadeIn = require(script.Parent:WaitForChild("FadeIn"))
 local Raceway = {}
 
 local CELL = 200
-local FAR, BASE, MID, NEAR, FINE = 6000, 1500, 1400, 560, 180
+local FAR, BASE, MID, NEAR, FINE = 6000, 1500, 950, 560, 180
 local KEEP = 1.15 -- built cells are cleared past this times their reach
 -- Above this (studs over the track) only the far tier is drawn: higher than any roof in Meridian,
 -- so the view from a tower's top keeps the stadium (the town view and claim map are far off).
@@ -297,7 +297,7 @@ type Cell = { key: string, x: number, z: number, tiers: { [string]: { (Instance)
 local cells: { [string]: Cell } = {}
 local REACH = { far = FAR, base = BASE, mid = MID, near = NEAR, fine = FINE }
 -- Each tier's reach on phones and low graphics settings, as a share of the above.
-local LOW: { [string]: number } = { far = 1, base = 0.55, mid = 0.3, near = 0.4, fine = 0.6 }
+local LOW: { [string]: number } = { far = 1, base = 0.55, mid = 0.45, near = 0.4, fine = 0.6 }
 
 -- Pieces that need car models loaded (needs: Builder ids) go in a tier of their own for those
 -- ids, so the rest of their cell never waits on them.

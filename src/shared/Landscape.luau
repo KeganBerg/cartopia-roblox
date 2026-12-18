@@ -1610,7 +1610,7 @@ function Landscape.trees(season: string?): { { any } }
 			local n, e, s, w = sides(x, z)
 			-- Forests come in clumps.
 			local clump = smooth(0.42, 0.62, fbm(x / 650, z / 650, 70, 3))
-			local density = (0.44 * s + 0.28 * w + 0.3 * e + 0.22 * n) * (0.25 + 0.75 * clump)
+			local density = (0.44 * s + 0.4 * w + 0.3 * e + 0.3 * n) * (0.25 + 0.75 * clump)
 			if hash(ix, iz, 9) > density then
 				continue
 			end

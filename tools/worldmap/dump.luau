@@ -10,6 +10,7 @@
 local Landscape = require("../../src/shared/Landscape")
 local MetroEdge = require("../../src/shared/MetroEdge")
 local Metro = require("../../src/shared/Metro")
+local TownSquare = require("../../src/shared/TownSquare")
 
 local args = { ... }
 local W = tonumber(args[1]) or 1024
@@ -209,7 +210,8 @@ end
 local plots = {}
 for gx = -Landscape.RINGS, Landscape.RINGS do
 	for gz = -Landscape.RINGS, Landscape.RINGS do
-		if gx ~= 0 or gz ~= 0 then
+		-- (Not the hub, nor the spare cells beside it that aren't plots: shared/TownSquare.SPARE.)
+		if (gx ~= 0 or gz ~= 0) and not TownSquare.spare(gx, gz) then
 			local px, py = pix(gx * Landscape.PITCH, gz * Landscape.PITCH)
 			table.insert(plots, `{r1(px)},{r1(py)}`)
 		end

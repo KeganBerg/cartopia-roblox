@@ -157,6 +157,15 @@ for ix = math.floor((CX - R) / C), math.floor((CX + R) / C) do
 	end
 end
 
+-- server/FunSpots' sled hills, campfires and ponds.
+local Fun = emu.require(SSS.Server.FunSpots)
+for _, sp in MeadowLand.spots(SEASON) do
+	if math.abs(sp.x - CX) < R + 140 and math.abs(sp.z - CZ) < R + 140 then
+		Fun._build(sp, SEASON).Parent = folder
+		count += 1
+	end
+end
+
 local parts = {}
 for _, d in game.Workspace:GetDescendants() do
 	if d:IsA("BasePart") and d.Transparency < 1 and d.Name ~= "Meadow" and d.Name ~= "Base" then

@@ -75,13 +75,19 @@ World.FARMLAND = FARMLAND
 -- the ground's edge lies at -24.)
 local BASE_TOP = -6
 
+-- A server holds at most 20 players (Kegan, 2026-12-18; the place's server size is kept at 20 by
+-- tools/store/serversize.mjs), so it has 20 plots: the hub's four diagonal neighbours aren't
+-- plots any more (24 until then) but land kept for the hub to grow into (shared/TownSquare.SPARE).
+World.SPARE = TownSquare.SPARE
+local spare = TownSquare.spare
+
 -- Grid cells (gx, gz) of the plots in claim order: nearest the hub first, then round each ring.
 local CELLS: { { number } } = {}
 for ring = 1, RINGS do
 	local list = {}
 	for gx = -ring, ring do
 		for gz = -ring, ring do
-			if math.max(math.abs(gx), math.abs(gz)) == ring then
+			if math.max(math.abs(gx), math.abs(gz)) == ring and not spare(gx, gz) then
 				table.insert(list, { gx, gz })
 			end
 		end
@@ -291,6 +297,11 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 		own.Name = `Plot{i}`
 		own.Parent = ground
 		frame(own, cx, cz, LOT / 2, TOWN)
+	end
+	-- The spare cells by the hub (World.SPARE): plain meadow out to their roads' kerbs.
+	for _, c in World.SPARE do
+		local cx, cz = c[1] * World.PITCH, c[2] * World.PITCH
+		fill(ground, cx - verge, cx + verge, cz - verge, cz + verge)
 	end
 	-- Round the hub's square, between its four spokes.
 	local lotHoles = if HubEvents then HubEvents.holes() else {}
