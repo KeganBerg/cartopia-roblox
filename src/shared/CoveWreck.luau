@@ -312,10 +312,10 @@ local function decks(list: { Piece })
 			put(list, f, "Porthole", "Cylinder", a - 0.32, y + 3, u, ID, 0.2, 1.6, 1.6, "#ffd27a", "Neon", { t = 0.4 })
 			put(list, f, "PortRim", "Cylinder", a - 0.36, y + 3, u, ID, 0.2, 2, 2, BRASS, "Metal")
 		end
-		-- Steps up to the forecastle at each side.
+		-- Steps up to the forecastle at each side (rising toward it, along their stringer).
 		for _, side in { -1, 1 } do
 			for k = 0, 4 do
-				put(list, f, "Step", "Block", a - 1 - k * 0.9, y + 0.5 + k, side * (b - 2), ID, 1, 0.35, 2.6, "#6e573f", "Wood", { solid = true })
+				put(list, f, "Step", "Block", a - 1 - (4 - k) * 0.9, y + 0.5 + k, side * (b - 2), ID, 1, 0.35, 2.6, "#6e573f", "Wood", { solid = true })
 			end
 			beam(list, f, "Stringer", "Block", a - 5.4, y, side * (b - 0.6), a, y + rise, side * (b - 0.6), 0.4, WOOD_DARK, "Wood", nil, 0.3)
 		end
@@ -1089,6 +1089,10 @@ local function stair(list: { Piece })
 		local x = C.x + u - (k % 2) * 3.4
 		-- The ramp (solid, under the treads) and the treads.
 		beam(list, nil, "StairRamp", "Block", x, y0 - 0.3, za, x, y1 - 0.3, zb, 0.4, "#5a4430", "Wood", { solid = true, t = 1 }, 3)
+		-- Two stringers under the treads' ends, so the treads sit on something you can see.
+		for _, sx in { -1.45, 1.45 } do
+			beam(list, nil, "Stringer", "Block", x + sx, y0 - 0.55, za, x + sx, y1 - 0.55, zb, 0.6, WOOD_DARK, "Wood", nil, 0.3)
+		end
 		local steps = math.floor(run / 1.4)
 		for j = 0, steps - 1 do
 			local t = (j + 0.5) / steps

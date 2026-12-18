@@ -1,3 +1,4 @@
 # Tool versions for this project: run `rokit install` to get them.
 [tools]
 rojo = "rojo-rbx/rojo@7.4.4"
+lune = "lune-org/lune@0.10.4"

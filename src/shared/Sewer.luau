@@ -553,7 +553,8 @@ local function tunnel(put: any, look: Look, len: number, seed: number, pipes: st
 		-- A dark damp band low on the wall.
 		put({ n = "Damp", s = "Block", w = 0.1, h = 1.1, d = len, c = shade(look.wall, 0.55), m = look.wallM }, side * (H - 0.02), 0.55, 0)
 		put({ n = "Walkway", s = "Block", w = H - C - 0.2, h = 2.2, d = len, c = look.walk, m = look.walkM, solid = true }, side * (C + 0.2 + (H - C - 0.2) / 2), -1.1, 0)
-		put({ n = "Kerb", s = "Block", w = 0.5, h = 0.5, d = len, c = look.kerb, m = "Concrete", solid = true }, side * (C + 0.45), 0.05, 0)
+		-- (The kerb's nose just over the walkway's edge: flush faces would flicker.)
+		put({ n = "Kerb", s = "Block", w = 0.5, h = 0.5, d = len, c = look.kerb, m = "Concrete", solid = true }, side * (C + 0.4), 0.05, 0)
 		if not inner then
 			-- Slime along the channel's edge.
 			put({ n = "Slime", s = "Block", w = 0.08, h = 0.9, d = len, c = "#2a3a24", m = "Slate" }, side * (C + 0.16), -0.75, 0)
@@ -586,7 +587,8 @@ local function tunnel(put: any, look: Look, len: number, seed: number, pipes: st
 		if kind == 1 or kind == 3 then
 			-- A flange where one length meets the next (each cell puts the one at its +l end).
 			if not inner then
-				put({ n = "Flange", s = "Cylinder", w = 0.3, h = d + 0.4, d = d + 0.4, ry = HALF_PI, c = shade(colour, 0.7), m = m }, a, y, len / 2 - 0.15)
+				-- (Reaching just past the cell's end, so it doesn't end flush with the pipe.)
+				put({ n = "Flange", s = "Cylinder", w = 0.34, h = d + 0.4, d = d + 0.4, ry = HALF_PI, c = shade(colour, 0.7), m = m }, a, y, len / 2 - 0.15)
 			elseif kind == 1 then
 				riser(put, colour, m, a, y, d, inner * (len / 2 - cut))
 			end
@@ -816,7 +818,8 @@ function Sewer.cell(i: number, j: number): { Piece }
 	-- A chamber in the middle, a half tunnel out to each opening.
 	local W = Sewer.HALF + 0.5
 	local put = frame(out, cu, cv, 0)
-	put({ n = "Floor", s = "Block", w = W * 2, h = 2.4, d = W * 2, c = look.walk, m = look.walkM, solid = true }, 0, -1.2, 0)
+	-- (A hair under the walkways that come in, so their ends don't flicker on it.)
+	put({ n = "Floor", s = "Block", w = W * 2, h = 2.4, d = W * 2, c = look.walk, m = look.walkM, solid = true }, 0, -1.22, 0)
 	put({ n = "Ceiling", s = "Block", w = W * 2 + 1, h = 1, d = W * 2 + 1, c = shade(look.wall, 0.9), m = look.wallM, solid = true, wall = true }, 0, Sewer.CROWN + 0.5, 0)
 	-- The water drops through an iron grate into a sump in the middle.
 	put({ n = "Sump", s = "Cylinder", w = 0.2, h = 4.6, d = 4.6, rz = HALF_PI, c = "#0d1311", m = "Slate" }, 0, 0.02, 0)
