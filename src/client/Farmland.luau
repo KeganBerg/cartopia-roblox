@@ -54,6 +54,9 @@ local FOOTING = 8
 -- queue), and how far ahead of the camera, in seconds at its speed, the detail is built.
 local BUILD_BUDGET = 0.004
 local LEAD = 1.5
+-- Each half-second check, the look-ahead's speed closes this much of the gap when the player slows
+-- (about 4 s to let go of what was built ahead after stopping).
+local EASE_BACK = 0.25
 -- A crossfade between a farm's simple shape and its detail: the one going takes this many times
 -- FadeIn.TIME, so the one coming is nearly solid before the other has gone.
 local CROSS = 1.6
@@ -788,6 +791,7 @@ function Farmland.start()
 		local wait = 0
 		local spin = 0
 		local lastEye: Vector3? = nil
+		local pace = Vector3.zero -- the player's speed the look-ahead uses (see EASE_BACK)
 		RunService.RenderStepped:Connect(function(dt)
 			local cam = workspace.CurrentCamera
 			if not cam then
@@ -810,8 +814,17 @@ function Farmland.start()
 				local flat = Vector3.new(moved.X, 0, moved.Z)
 				if flat.Magnitude > 400 then -- (a teleport, not driving)
 					flat = Vector3.zero
+					pace = Vector3.zero
+				elseif flat.Magnitude >= pace.Magnitude then
+					-- (Speeding up: the look-ahead follows at once.)
+					pace = flat
+				else
+					-- Slowing or stopping: the look-ahead eases back over a few seconds, so what was
+					-- built ahead is let go a little at a time and not all in one frame the moment the
+					-- player stops (a ~120 ms hitch in Studio, 2026-12-18).
+					pace = pace:Lerp(flat, EASE_BACK)
 				end
-				local ahead = now + flat * LEAD
+				local ahead = now + pace * LEAD
 				local eye = now
 				local function far(at: Vector3): number
 					local d = math.min(Vector2.new(at.X - now.X, at.Z - now.Z).Magnitude, Vector2.new(at.X - ahead.X, at.Z - ahead.Z).Magnitude)
