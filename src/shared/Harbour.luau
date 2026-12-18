@@ -443,7 +443,7 @@ function Harbour.build(out: { Piece }, prop: Prop, winter: boolean)
 					end
 				end
 				if fa < to - 3 and free then
-					table.insert(out, { n = "QuayFender", s = "Block", u = fu, y = (G + WY - 1) / 2, v = fv, w = if along then 1.4 else 0.5, h = G - WY + 1, d = if along then 0.5 else 1.4, c = "#141516", m = "SmoothPlastic", lod = "fine" })
+					table.insert(out, { n = "QuayFender", s = "Block", u = fu, y = (G - 0.1 + WY - 1) / 2, v = fv, w = if along then 1.4 else 0.5, h = G - WY + 0.9, d = if along then 0.5 else 1.4, c = "#141516", m = "SmoothPlastic", lod = "fine" })
 				end
 			end
 			a += 18

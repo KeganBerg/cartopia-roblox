@@ -26,7 +26,9 @@ local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local QuestFolk = require(script.Parent.QuestFolk) :: any
 local QuestProps = require(Shared:WaitForChild("QuestProps")) :: any
 local Farmland = require(script.Parent.Farmland) :: any
+local TownTrees = require(script.Parent.TownTrees) :: any
 local Game = Shared:WaitForChild("Game")
+local clock = require(Game:WaitForChild("clock")) :: any
 local store = require(Game:WaitForChild("store")) :: any
 
 -- The player's level now (what a finished quest pays by: shared/SideQuests.reward).
@@ -35,6 +37,28 @@ local function levelNow(): number
 		return store.useGame.getState().level
 	end)
 	return if ok and type(lv) == "number" then lv else 1
+end
+
+-- A timed step's clock (server/SideQuests "QuestLeg": "fares=3:1234.5,..."): the seconds left on
+-- quest id's step, or nil (none going: run out, or never started).
+local function legLeft(player: Player, id: string, step: number): number?
+	local raw = player:GetAttribute("QuestLeg")
+	if type(raw) ~= "string" then
+		return nil
+	end
+	for qid, s, ends in string.gmatch(raw, "([%w_]+)=(%d+):([%d%.%-]+)") do
+		if qid == id and tonumber(s) == step then
+			local left = (tonumber(ends) :: number) - workspace:GetServerTimeNow()
+			return if left >= 0 then left else nil
+		end
+	end
+	return nil
+end
+
+-- "0:42"
+local function clockText(secs: number): string
+	local n = math.ceil(secs)
+	return string.format("%d:%02d", n // 60, n % 60)
 end
 
 local SideQuests = {}
@@ -98,6 +122,10 @@ local function signs(m: Model, head: BasePart, name: string, mark: boolean): Tex
 		text.Parent = sign
 		sign.Parent = m
 		label = text
+	end
+	if name == "" then
+		-- (Nameless: the Midnight Museum's sleeping guard.)
+		return label
 	end
 	local tag = Instance.new("BillboardGui")
 	tag.Name = "Name"
@@ -367,7 +395,7 @@ function SideQuests.start()
 		-- quest's step shows them. (A secret quest's giver is drawn by its own place: Old Silas by
 		-- client/Catacombs.)
 		local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
-		type Placed = { g: any, model: Model?, folk: any?, mark: TextLabel?, blinks: { BasePart }, at: Vector3, giver: boolean }
+		type Placed = { g: any, model: Model?, folk: any?, mark: TextLabel?, blinks: { BasePart }, at: Vector3, giver: boolean, redo: boolean?, redoAt: number? }
 		local placed: { Placed } = {}
 		for _, g in QuestProps.build(Catalog.SEASON) do
 			table.insert(placed, { g = g, model = nil, folk = nil, mark = nil, blinks = {}, at = Vector3.new(g.x, g.y, g.z), giver = string.sub(g.id, 1, 6) == "giver:" })
@@ -381,7 +409,20 @@ function SideQuests.start()
 			local m = Instance.new("Model")
 			m.Name = g.id
 			local frame = frameOf(g)
+			pl.redo = false
 			for _, p in g.pieces do
+				if p.s == "Model" then
+					-- One of the towns' trees (client/TownTrees: the camps' own pines round the
+					-- lost hikers); built again once its meshes are in, if they aren't yet.
+					local tree = TownTrees.build(p.tree, p.sc, { solid = p.solid, shadow = true })
+					if tree then
+						tree:PivotTo(frame * CFrame.new(p.u, p.y, p.v) * CFrame.Angles(0, p.ry or 0, 0))
+						tree.Parent = m
+					else
+						pl.redo = true
+					end
+					continue
+				end
 				local part = Farmland.make(p, frame)
 				if p.light then
 					local l = Instance.new("PointLight")
@@ -445,6 +486,22 @@ function SideQuests.start()
 			end
 			-- Near its next spot (or giver) only.
 			local spot = if step <= #q.steps then q.steps[step] else q.giver
+			-- A timed step: the time left in the tracker's title (the card, or the pill); run out,
+			-- what to do about it, near where the run starts again.
+			local st = q.steps[step]
+			local name = q.name
+			if st and st.timed then
+				local left = legLeft(player, q.id, step)
+				if left then
+					name = `{q.name}  ⏱ {clockText(left)}`
+				else
+					text = `⏱ {st.late or "Out of time! Go back and try again."}`
+					local rx, ry, rz = Quests.restartAt(q, step)
+					if rx then
+						spot = { x = rx, y = ry, z = rz }
+					end
+				end
+			end
 			local character = player.Character
 			local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local near = false
@@ -466,12 +523,12 @@ function SideQuests.start()
 				openKey = k
 				openUntil = os.clock() + OPEN_SECS
 			end
-			showTracker(root, q.name, text, os.clock() > openUntil, tapped)
+			showTracker(root, name, text, os.clock() > openUntil, tapped)
 		end
 		-- Coming and going (near it, a menu, the open card shrinking): looked at twice a second.
 		task.spawn(function()
 			while true do
-				task.wait(0.5)
+				task.wait(0.25)
 				refreshTracker()
 			end
 		end)
@@ -509,6 +566,8 @@ function SideQuests.start()
 					-- Waving you over: a giver with a quest to give or to finish.
 					pl.folk.waving = pl.giver and q ~= nil and (s == 0 or (s > #q.steps and s < Quests.DONE))
 						or (not pl.giver and pl.g.hold ~= nil and s < pl.g.hold.lo)
+						or pl.g.wave == true
+						or (pl.g.waveTill ~= nil and s < pl.g.waveTill)
 				end
 			end
 			refreshTracker()
@@ -565,6 +624,9 @@ function SideQuests.start()
 		RaceLock.onChange(refreshTracker)
 		player:GetAttributeChangedSignal("SideQuests"):Connect(read)
 		player:GetAttributeChangedSignal("SideQuestNote"):Connect(note)
+		player:GetAttributeChangedSignal("QuestLeg"):Connect(function()
+			refreshTracker()
+		end)
 		read()
 
 		local wait = 0
@@ -605,17 +667,24 @@ function SideQuests.start()
 			-- while their step shows them. One that goes as you reach it (a cow found, a hat picked
 			-- up) goes in a puff of sparkles.
 			local built = false
+			-- (The town clock's night, for what shows only after dark: the survey's comets.)
+			local night = clock.isNight(DateTime.now().UnixTimestampMillis)
 			for _, pl in placed do
 				local g = pl.g
 				local step = progress[g.quest] or 0
 				local reach = if pl.giver then GIVER_DRAW else PROP_DRAW
-				local shows = QuestProps.shows(g, step)
+				local shows = QuestProps.shows(g, step) and (not g.night or night)
 				local want = shows and far(g.x, g.z) < reach
+				if want and pl.model and pl.redo and os.clock() > (pl.redoAt or 0) then
+					-- (A tree whose meshes weren't in yet: again, every 2 s till they are.)
+					pl.redoAt = os.clock() + 2
+					unbuild(pl)
+				end
 				if want and not pl.model then
 					build(pl)
 					built = true
 				elseif not want and pl.model then
-					if not shows and far(g.x, g.z) < 120 then
+					if not QuestProps.shows(g, step) and far(g.x, g.z) < 120 then
 						Juice.world(pl.at + Vector3.new(0, 3, 0), { size = 10 })
 					end
 					unbuild(pl)
@@ -628,6 +697,11 @@ function SideQuests.start()
 			for _, q in Quests.LIST do
 				local step = progress[q.id] or 0
 				local x, y, z = Quests.target(q, step)
+				-- (A timed step run out: where its run starts again.)
+				local ts = q.steps[step]
+				if ts and ts.timed and not legLeft(player, q.id, step) then
+					x, y, z = Quests.restartAt(q, step)
+				end
 				local want = x ~= nil and not q.secret and far(x :: number, z :: number) < MARKER_DRAW
 				local m = markers[q.id]
 				if want then

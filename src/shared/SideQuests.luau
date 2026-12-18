@@ -79,6 +79,36 @@ local ThemePark = (
 		else (require :: any)("./ThemePark")
 ) :: any
 
+local CityQuests = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("CityQuests"))
+		else (require :: any)("./CityQuests")
+) :: any
+
+local CampQuests = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("CampQuests"))
+		else (require :: any)("./CampQuests")
+) :: any
+
+local Museum = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Museum"))
+		else (require :: any)("./Museum")
+) :: any
+
+local Phantom = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Phantom"))
+		else (require :: any)("./Phantom")
+) :: any
+
+local Bunker = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Bunker"))
+		else (require :: any)("./Bunker")
+) :: any
+
 local SideQuests = {}
 
 SideQuests.PAY = { coins = 600, coinsPerLevel = 200, secretBucks = 15 }
@@ -90,7 +120,12 @@ SideQuests.DONE = 99 -- the step a finished quest is on
 -- needs: a flag the server must have set for the player first (e.g. "IceVault": the ice cave's vault is open).
 -- hidden: no sparkle clue at it until you're right by it (a spot that's the secret to find).
 -- reach: closer than REACH (a strongbox inside a crane cab: not from the deck outside it).
-export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string?, needs: string?, hidden: boolean?, reach: number? }
+-- timed: seconds to get here from the step before (a fare before the meter runs out); the server
+-- starts the clock as the step before is reached (or, run out, as you go back to where the run
+-- starts: restart) and the step needs its flag "Leg:<quest id>" (server/SideQuests).
+-- late: what the tracker says once a timed step's time has run out. restart: "giver" (back to the
+-- giver for another go: Auntie Mei's hot basket) or, by default, the step before.
+export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string?, needs: string?, hidden: boolean?, reach: number?, timed: number?, late: string?, restart: string? }
 export type Quest = {
 	id: string,
 	name: string,
@@ -101,6 +136,9 @@ export type Quest = {
 	title: string?, -- a secret one's title
 	pay: { coins: number, coinsPerLevel: number, bucks: number? }?, -- its own reward (Kegan's), not PAY
 	stay: boolean?, -- a giver's quest that ends at its last spot (no going back to the giver)
+	-- A giver's quest they only offer once another's come this far (Old Silas's errands, once
+	-- you've opened his shack's chest: walking up to him starts his secret first).
+	after: { id: string, step: number }?,
 	-- What else it gives (server pays it). A secret's prize bundle (Kegan's OP prizes, 2026-12-18:
 	-- its own car, big coins and gems, its title and a luck aura) has an aura: the server pays the
 	-- bundle once, also to players who finished the quest before the bundle was added.
@@ -350,6 +388,295 @@ local function build(): { Quest }
 		})
 	end
 
+	-- Meridian City's everyday quests (Kegan's approved plan, 2026-12-18; where everything is:
+	-- shared/CityQuests). Each stop is on the street's sidewalk (band: not from the sewer under it).
+	local function city(st: any, text: string, extra: { [string]: any }?): Step
+		local out: Step = { x = st.x, y = st.y, z = st.z, text = text, band = CityQuests.BAND }
+		for k, v in extra or {} do
+			(out :: any)[k] = v
+		end
+		return out
+	end
+	local function cityGiver(st: any, name: string, say: string, thanks: string): any
+		-- (Their frame: o out to the street the way they face, a along the shop front.)
+		local ox, oz = math.sin(st.yaw), math.cos(st.yaw)
+		return { name = name, x = st.x, y = st.y, z = st.z, say = say, thanks = thanks, ax = oz, az = -ox, ox = -ox, oz = -oz, city = true }
+	end
+	-- 7. Rush Hour Fares: Sal's cab is in the shop; drive his five fares, each before the meter runs out.
+	do
+		local f = CityQuests.fares()
+		local steps: { Step } = {}
+		for k, fare in f.fares do
+			local lead = if k == 1 then "" else "At the kerb, the next fare waves you down. "
+			table.insert(steps, city(fare.stop, `{lead}Fare {k} of 5: {fare.who} {fare.does} {fare.stop.name}. Drive there before the meter runs out!`, {
+				timed = fare.time,
+				late = `The meter ran out and {fare.who} got out to walk! Go back to where they got in to pick them up again.`,
+			}))
+		end
+		table.insert(quests, {
+			id = "fares",
+			name = "Rush Hour Fares",
+			secret = false,
+			giver = cityGiver(f.sal, "Sal the Cabbie", "My cab's in the shop and five fares are waiting! Take them in your car, and beat the meter every time.", "Five fares, five big tips. You ever want to drive a cab, kid, you call me!"),
+			steps = steps,
+			finish = "Every fare on time! Sal hands over the tips.",
+		})
+	end
+	-- 8. Dumpling Dash: Auntie Mei's four orders round Chinatown, each before it goes cold.
+	do
+		local d = CityQuests.dumplings()
+		local steps: { Step } = {}
+		for k, o in d.orders do
+			table.insert(steps, city(o.stop, `Basket {k} of 4: hot dumplings for {o.name}. Quick, before they go cold!`, {
+				timed = o.time,
+				restart = "giver",
+				late = "Too slow! The dumplings went cold. Back to Auntie Mei's for a hot basket.",
+			}))
+		end
+		table.insert(quests, {
+			id = "dumplings",
+			name = "Dumpling Dash",
+			secret = false,
+			giver = cityGiver(d.mei, "Auntie Mei", "Four orders and my delivery boy is off sick! Hot dumplings, quick, before they go cold!", "Every basket got there steaming. You're family now!"),
+			steps = steps,
+			finish = "Four hot baskets, four happy shops! Mei pays you in coins and dumplings.",
+		})
+	end
+	-- 9. Dockside Crates: five crates off Foreman Hank's pallet, each to its boat before the horn.
+	do
+		local c = CityQuests.crates()
+		local WHERE = {
+			"the trawler SALTY SUE, on the west quay",
+			"the tug BIG BERTHA, along the lighthouse pier",
+			"the tug LITTLE TOOT, at the end of the south quay",
+			"the yacht SEA BREEZE, down the jetty",
+			"the lighthouse, at the end of the pier",
+		}
+		local steps: { Step } = {}
+		for k, b in c.boats do
+			table.insert(steps, city(c.yard, `Crate {k} of 5: grab the crate stencilled {b.name} off Hank's pallet.`, { reach = 10 }))
+			table.insert(steps, city(b.stop, `Carry it to {WHERE[k]}, before the horn!`, {
+				timed = b.time,
+				reach = 10,
+				late = "HONK! The horn went and the crate missed its boat. Back to Hank's pallet for another go.",
+			}))
+		end
+		table.insert(quests, {
+			id = "crates",
+			name = "Dockside Crates",
+			secret = false,
+			giver = cityGiver(c.hank, "Foreman Hank", "Tide's turning and five boats are waiting on their crates! Each one's stencilled with its boat. Beat the horn!", "Not one boat sailed short. Best hand on the docks!"),
+			steps = steps,
+			finish = "Five crates, five boats, no horns! Hank pays you off.",
+		})
+	end
+
+	-- 10. Where's Biscuit?: Tess's dog's trail from the city's square, shop to shop.
+	do
+		local b = CityQuests.biscuit()
+		local t = b.trail
+		table.insert(quests, {
+			id = "biscuit",
+			name = "Where's Biscuit?",
+			secret = false,
+			giver = cityGiver(b.tess, "Tess", "My dog Biscuit slipped his lead and ran off after a smell! Can you follow his trail?", "Biscuit hasn't left my side since. Who's a good boy? You are!"),
+			steps = {
+				city(t[1].stop, `Muddy paw prints lead off the square. Follow them to {t[1].name}.`),
+				city(t[2].stop, `Half a bagel and more paw prints! They head for {t[2].name}, where something smells of sausages.`),
+				city(t[3].stop, `A bin knocked over and the sausages gone! Barking, over by {t[3].name}.`),
+				city(t[4].stop, `A planter dug up and petals everywhere... and a happy bark from outside {t[4].name}. There he is!`),
+			},
+			finish = "Biscuit's home, wagging like mad!",
+		})
+	end
+	-- 11. Busker's Blues: Leroy's guitar, its case and his strings, round the square.
+	do
+		local b = CityQuests.busker()
+		local l = b.lost
+		table.insert(quests, {
+			id = "busker",
+			name = "Busker's Blues",
+			secret = false,
+			giver = cityGiver(b.leroy, "Leroy", "Somebody walked off with my guitar while I got a coffee! The case and my new strings too. Help me find them?", "Sounds sweeter than ever. This next song's for you!"),
+			steps = {
+				city(l[1].stop, `Leroy's guitar was spotted leaning outside {l[1].name}. Go get it!`),
+				city(l[2].stop, `Guitar back! Its case is under a table outside {l[2].name}.`),
+				city(l[3].stop, `The case too! Last, his new strings: someone saw a pack outside {l[3].name}.`),
+			},
+			finish = "Leroy's playing again, and the crowd's throwing coins!",
+		})
+	end
+	-- 12. Paint the Town: four colours from the shops for Zia's mural.
+	do
+		local p = CityQuests.paint()
+		local sh = p.shops
+		local C = CityQuests.COLOURS
+		table.insert(quests, {
+			id = "paint",
+			name = "Paint the Town",
+			secret = false,
+			giver = cityGiver(p.zia, "Zia", "This big blank wall is crying out for a mural! I need four colours from the shops round here.", "Every time you pass that wall, it's your mural too!"),
+			steps = {
+				city(sh[1].stop, `{C[1].name} first: {sh[1].name} mixes it from crushed petals.`),
+				city(sh[2].stop, `{C[2].name}: {sh[2].name} squeezes it fresh.`),
+				city(sh[3].stop, `{C[3].name}: {sh[3].name} brews it strong.`),
+				city(sh[4].stop, `Last, {C[4].name}: {sh[4].name} keeps a pot by the turntables. Then back to Zia!`),
+			},
+			finish = "The mural's up! The whole block's stopping to look.",
+		})
+	end
+	-- 13. Mascot Mix-Up: Comet's costume, round downtown before tip-off.
+	do
+		local m = CityQuests.mascot()
+		local pt = m.parts
+		table.insert(quests, {
+			id = "mascot",
+			name = "Mascot Mix-Up",
+			secret = false,
+			giver = cityGiver(m.comet, "Comet", "Tip-off's soon and my costume's all over downtown! My head, my gloves, my tail and my shoes. Help!", "GO METEORS! Best game day ever, thanks to you."),
+			steps = {
+				city(pt[1].stop, `His big foam head was last seen outside {pt[1].name}.`),
+				city(pt[2].stop, `Head found! His gloves are at {pt[2].name}: someone thought they were boxing gloves.`),
+				city(pt[3].stop, `Gloves too! His tail's poking out of a bin by {pt[3].name}.`),
+				city(pt[4].stop, `Last, his giant shoes, on the step at {pt[4].name}!`),
+			},
+			finish = "Comet's suited up just in time for tip-off!",
+		})
+	end
+	-- 14. Cat Up a Tree: three cats up park trees, each to fetch from its bough (up a ladder, up a
+	-- stack of crates, up a ladder a firefighter holds).
+	do
+		local c = CityQuests.cats()
+		local HOW = {
+			ladder = "Climb the ladder up to the bough and bring the cat down!",
+			crates = "No ladder here: hop up the stack of crates to the bough!",
+			crew = "Firefighter Jo's holding the ladder steady. Up you go!",
+		}
+		local steps: { Step } = {}
+		for k, t in c.trees do
+			local b = t.bough
+			-- (On the bough: the player's middle a little over its top.)
+			table.insert(steps, { x = b.x, y = b.y, z = b.z, reach = 5, band = { b.y + 0.5, b.y + 9 }, text = `Cat {k} of 3 is stuck up a tree in the park. {HOW[t.how]}` })
+		end
+		table.insert(quests, {
+			id = "cats",
+			name = "Cat Up a Tree",
+			secret = false,
+			giver = cityGiver(c.reyes, "Captain Reyes", "Three cats up three trees, and my crew's out on a call! You're a good climber, right?", "Three cats, not a scratch on them. We'll make a firefighter of you yet!"),
+			steps = steps,
+			finish = "All three cats safe and sound! Reyes gives you a fire helmet salute.",
+		})
+	end
+	-- 15. Lost Hikers: Ranger Dale's three hikers, lost in the land round Ironcrag Ranger Station,
+	-- each brought back in turn (the last one with you, back to Dale).
+	do
+		local h = CampQuests.hikers()
+		local c = h.camp
+		local function campGiver(st: any, name: string, say: string, thanks: string): any
+			-- (Facing out of the camp, toward the farmland: QuestProps turns them to -o.)
+			return { name = name, x = st.x, y = st.y, z = st.z, say = say, thanks = thanks, ax = c.ax, az = c.az, ox = c.ox, oz = c.oz, camp = c.kind }
+		end
+		local function wildStep(st: any, text: string): Step
+			return { x = st.x, y = st.y, z = st.z, text = text, reach = 12 }
+		end
+		local home = h.home[1]
+		local back = { x = home.x, y = home.y, z = home.z, reach = 12 }
+		table.insert(quests, {
+			id = "hikers",
+			name = "Lost Hikers",
+			secret = false,
+			giver = campGiver(h.dale, "Ranger Dale", "Three hikers signed out on the trails yesterday and never signed back in. Find them before dark, will you?", "Everybody home, and nobody's ankle broken for good. You'd make a fine ranger."),
+			steps = {
+				wildStep(h.lost[1], "Bea's tent is pitched out west of the station, and she's lost her map. Find her!"),
+				{ x = back.x, y = back.y, z = back.z, reach = back.reach, text = "Bea's twisted her ankle! She'll follow your lights. Bring her back to the station." },
+				wildStep(h.lost[2], "Bea's safe by the stove. Marco climbed a rock out east to look for the trail. Go and find him!"),
+				{ x = back.x, y = back.y, z = back.z, reach = back.reach, text = "Marco scrambles down off his rock, very glad to see you. Lead him back to the station." },
+				wildStep(h.lost[3], "Two home! Juniper went south, chasing photos of the sunset. Follow the smoke of her campfire."),
+			},
+			finish = "Juniper packs up her camera and walks back in with you. All three hikers home!",
+		})
+	end
+	-- 16. Birdwatch: Professor Wren's four rare birds, the golden eagle from the lookout tower's
+	-- catwalk, then three round the lake's shore. Each one snapped as you reach it.
+	do
+		local b = CampQuests.birds()
+		local c = b.camp
+		local cw = b.catwalk
+		local steps: { Step } = {
+			{ x = cw.x, y = cw.y, z = cw.z, reach = 6, band = { cw.y + 0.5, cw.y + 10 }, text = "Climb the lookout tower. From the catwalk at its back, snap the golden eagle on the dead pine by the cliff!" },
+		}
+		local words = {
+			"Snap! The eagle spreads its wings. Next, the great blue heron wading on the lake's west shore.",
+			"Got the heron mid-step! A kingfisher's been seen perched on an old post further down the shore.",
+			"A flash of blue, and the kingfisher's on film! Last one: the snowy owl, on a stump on the lake's south-west shore.",
+		}
+		for k, s in b.shore do
+			table.insert(steps, { x = s.x, y = s.y, z = s.z, reach = 12, text = words[k] })
+		end
+		table.insert(quests, {
+			id = "birds",
+			name = "Birdwatch",
+			secret = false,
+			giver = { name = "Professor Wren", x = b.wren.x, y = b.wren.y, z = b.wren.z, say = "Four of the rarest birds in the land are about this week! Photograph them all for my book, would you?", thanks = "An eagle, a heron, a kingfisher AND a snowy owl! My book's going to be famous.", ax = c.ax, az = c.az, ox = c.ox, oz = c.oz, camp = c.kind },
+			steps = steps,
+			finish = "Four of the rarest birds in the land, all on film! Professor Wren is over the moon.",
+		})
+	end
+	-- 17. Silas's Errands: his post from a Highvale hotel, lamp oil from a farm's gate and Gran
+	-- Otto's pie, back to him at the quarry. (He's drawn by client/Catacombs; he offers this once
+	-- you've opened his shack's chest, so walking up to him starts his secret first.)
+	do
+		local e = CampQuests.errands()
+		local s = Catacombs.SILAS
+		local otto: any = nil
+		for _, q in quests do
+			if q.id == "pie" then
+				otto = q.giver
+			end
+		end
+		local ou, ov = clearNear(otto.farm, otto.u + 9, otto.v + 2, 3.5)
+		local px, pz = farmAt(otto.farm, ou, ov)
+		local oil = farmToward("hay", -1, -0.3)
+		local lu, lv = clearNear(oil, 14, -44, 3.5)
+		local lx, lz = farmAt(oil, lu, lv)
+		table.insert(quests, {
+			id = "errands",
+			name = "Silas's Errands",
+			secret = false,
+			giver = { name = "Old Silas", x = s.x, y = s.y, z = s.z, say = "My knees won't take the drive to town any more. Fetch my post, some lamp oil and a pie, and I'll owe you.", thanks = "Letters, oil and Otto's apple pie. You're a good sort. Elias would have liked you.", drawn = true },
+			after = { id = "cata1", step = 2 },
+			steps = {
+				{ x = e.clerk.x, y = e.clerk.y, z = e.clerk.z, text = `First, Silas's post: the clerk out front of the {e.hotel.name} in Highvale keeps it for him.` },
+				{ x = lx, y = oil.y, z = lz, text = "A bundle of letters, tied with string. Next, lamp oil: a farmer leaves a can out by their gate for Silas." },
+				{ x = px, y = otto.farm.y, z = pz, text = "The can sloshes, full. Last of all, Gran Otto's apple pie: she's left one cooling by her porch." },
+			},
+			finish = "Silas fills his lamp, reads his letters and cuts the pie in two. Half is yours.",
+		})
+	end
+	-- 18. Night Sky Survey: Dr. Orla Venn's three comets through Stargazer Point's telescope, one a
+	-- night (each needs a night after the last: server/SideQuests).
+	do
+		local sv = CampQuests.survey()
+		local c = sv.camp
+		local t = sv.scope
+		local steps: { Step } = {}
+		local words = {
+			"There it is through the eyepiece: Comet Venn, its tail a pale blue streak. Come back tomorrow night for the next one.",
+			"Comet Halberd, a violet smudge with a long thin tail! One more, the brightest of all, due tomorrow night.",
+		}
+		for k = 1, 3 do
+			table.insert(steps, { x = t.x, y = t.y, z = t.z, reach = 10, needs = "NewNight:survey", text = if k == 1 then `At night, look through the telescope at Stargazer Point for {CampQuests.COMETS[1].name}.` else words[k - 1] })
+		end
+		table.insert(quests, {
+			id = "survey",
+			name = "Night Sky Survey",
+			secret = false,
+			giver = { name = "Dr. Orla Venn", x = sv.orla.x, y = sv.orla.y, z = sv.orla.z, say = "Three comets are passing over us, one each night. Look through my telescope after dark and log them for me!", thanks = "Three comets in three nights! I'll name the next one after you.", ax = c.ax, az = c.az, ox = c.ox, oz = c.oz, camp = c.kind },
+			steps = steps,
+			finish = "Comet Venn, Comet Halberd and the Great Comet, all three logged in Dr. Venn's book!",
+		})
+	end
+
 	-- Secret: Strange Signals (shared/StarCircle), the Star Circle's long chain (Kegan's plan,
 	-- 2026-12-18): a crop circle and the silo's radio (the chain's first two steps, as before), then
 	-- three more circles on other farms, one a night, each with a star sign burned in; the radios at
@@ -535,7 +862,14 @@ local function build(): { Quest }
 			table.insert(steps, { x = v.x, y = v.y, z = v.z, band = deep, text = after[k], valve = names[k] })
 		end
 		local vault = Sewer.VAULT
-		table.insert(steps, { x = vault.x, y = vault.y, z = vault.z, band = { vault.y - 4, vault.y + 20 }, text = "Rat Joe's hoard! Coins, gems and his crown are yours." })
+		table.insert(steps, { x = vault.x, y = vault.y, z = vault.z, band = { vault.y - 4, vault.y + 20 }, text = "Rat Joe's vault! Gold everywhere, but not his real treasure. By Gus's stool, a note: 'I tore my log up and hid eight pages round the maze. Find them all before Joe comes back.'" })
+		-- The chapter after (Kegan's approved plan, 2026-12-18): Gus's eight lost pages round the
+		-- maze (server/SewerLog marks them), back to the lift for Rat Joe's rematch in a flooding
+		-- cistern (client/RatJoe), and the King's Crown room behind his vault.
+		local lift = Sewer.LIFT
+		table.insert(steps, { x = lift.x, y = lift.y, z = lift.z, band = deep, needs = Sewer.LOG_KEY, text = "All eight of Gus's pages! Joe's back to guard the King's Crown room behind his vault, and he's opened the big pipes. Ride the lift down and beat him before the cistern floods!" })
+		local crown = Sewer.CROWN_ROOM
+		table.insert(steps, { x = crown.x, y = crown.y, z = crown.z, band = { crown.y - 4, crown.y + 20 }, text = "The King's Crown room! Joe's throne, his gold, and the Sewer King's crown are yours." })
 		table.insert(quests, {
 			id = "sewer",
 			name = "Down the Drain",
@@ -547,19 +881,33 @@ local function build(): { Quest }
 		})
 	end
 	-- Secret: Frostfall Cavern (shared/IceCave). The frozen falls at the top of the mountain pass,
-	-- then the chest in the Frozen Vault, once its ice wall is broken (the crystal puzzle).
+	-- then the chest in the Frozen Vault, once its ice wall is broken (the crystal puzzle), then the
+	-- six keepsakes, the carving and the Deep Freeze's climb to the Glacier (the prize at the top).
 	-- Kegan, 2026-12-14: easier to find than the sewer, so a smaller prize (400 + 150 a level,
 	-- 10 gems) and the Ice Breaker title.
 	do
 		local e = IceCave.ENTRANCE
 		local c = IceCave.CHEST
+		local k = IceCave.CARVING
+		local checks = IceCave.FREEZE_CHECKS
+		local top = IceCave.FREEZE_SUMMIT
+		-- The final chapter (Kegan's approved plan, 2026-12-18): the six lost explorers' keepsakes
+		-- open the carving (server/IceKeep marks KEEP_KEY), then the Deep Freeze's climb to the
+		-- Glacier. (Steps 4 and 5: its checkpoints, on the ledges themselves.)
+		local function ledge(p: any, text: string, reach: number): Step
+			return { x = p.x, y = p.y - 3, z = p.z, band = { p.y - 6, p.y + 6 }, reach = reach, hidden = true, text = text }
+		end
 		table.insert(quests, {
 			id = "icecave",
 			name = "Frostfall Cavern",
 			secret = true,
 			steps = {
 				{ x = e.x, y = e.y, z = e.z + 10, text = "A waterfall frozen solid... and cold air breathing out from behind it. Step through the ice!" },
-				{ x = c.x, y = c.y, z = c.z, band = { c.y - 4, c.y + 16 }, needs = "IceVault", text = "The ice wall shatters! A car frozen in ice, and a chest of coins and gems. It's yours." },
+				{ x = c.x, y = c.y, z = c.z, band = { c.y - 4, c.y + 16 }, needs = "IceVault", text = "The ice wall shatters! In the chest, Captain Holt's list: Pip, Marta, Doc Ames, Sully, Juno and Holt. Each left a keepsake in these caves. Find all six for the carving." },
+				{ x = k.x, y = k.y, z = k.z, band = { k.y - 4, k.y + 16 }, reach = 12, needs = IceCave.KEEP_KEY, hidden = true, text = "Six keepsakes laid under the carving... its lines blaze and the stone grinds aside. Behind it, a shaft of ice climbing into the dark: the Deep Freeze." },
+				ledge(checks[1], "First checkpoint in the Deep Freeze. Fall now and you're back here. Keep climbing.", 7),
+				ledge(checks[2], "Second checkpoint! Sully's radio crackles from far above: \"...frozen solid... at the very top...\"", 7),
+				{ x = top.x, y = top.y, z = top.z, band = { top.y - 4, top.y + 10 }, reach = 8, hidden = true, text = "The top of the Deep Freeze! The Glacier, frozen solid where THEY left it, and the old ones' hoard. It's yours, Ice Breaker!" },
 			},
 			finish = "Secret Side Quest found!",
 			title = "Ice Breaker",
@@ -791,6 +1139,145 @@ local function build(): { Quest }
 			prize = { car = "phantom", aura = "carnival", coins = 25000, gems = 750 },
 		})
 	end
+	-- Secret: the Midnight Museum (shared/Museum). The Meridian Museum's famous painting is gone from
+	-- its frame, torn in five round the city (shared/CityQuests.torn); the night guard's riddle
+	-- names the one side door that opens after dark, into the heist wing: the Laser Hall, the
+	-- Sleeping Guard, the Spinning Floor, the plates (in the pieces' order: server/Museum) and the
+	-- vault. Kegan's prize (2026-12-18, "Build it as proposed"): the Nightglass (138 PI), the
+	-- Moonlight aura (x1.85 luck), 650,000 coins, 6,500 gems and the Master Thief title.
+	do
+		local sp = Museum.spots()
+		local t = CityQuests.torn()
+		local inside = { Museum.worldY(Museum.P) - 1, Museum.worldY(Museum.P) + 9 }
+		local function at(p: any, text: string, extra: { [string]: any }?): Step
+			local st: Step = { x = p.x, y = p.y, z = p.z, text = text, band = CityQuests.BAND }
+			for k, v in (extra or {}) :: { [string]: any } do
+				(st :: any)[k] = v
+			end
+			return st
+		end
+		local function back(k: number): string
+			return `On its back: a {string.upper(t[k].symbol)} and the number {t[k].number}.`
+		end
+		local order = {}
+		for _, i in Museum.ORDER do
+			table.insert(order, Museum.SYMBOLS[i])
+		end
+		table.insert(quests, {
+			id = "museum",
+			name = "The Midnight Museum",
+			secret = true,
+			steps = {
+				at(sp.frame, `{Museum.PAINTING} is gone, its frame empty! The card says the thief tore it in five and scattered the pieces round the city. One was seen in the steamer at {t[1].name}, in Chinatown.`),
+				at(t[1].stop, `A torn piece of the painting! {back(1)} The next is stuck in the crate stack outside {t[2].name}, in the Seaport.`),
+				at(t[2].stop, `Another piece! {back(2)} The next is caught in the revolving door of {t[3].name}, in the Financial district.`),
+				at(t[3].stop, `A third piece! {back(3)} Someone handed the next in to Meridian Arena's lost-and-found box.`),
+				at(t[4].stop, `A fourth piece! {back(4)} The last is in a crate of records outside {t[5].name}.`),
+				at(t[5].stop, `All five pieces! {back(5)} Old Mo, the museum's night guard, keeps its front steps after dark. Ask him about the thief.`),
+				at(sp.guard, `Old Mo yawns: "The thief knew my doors. Only one opens at night: the one the stone lion watches, the lion that turns its back on the street."`, { needs = "Night" }),
+				at(sp.door, "The staff door creaks open. THE LASER HALL: jump the low red beams and wait for the sweeping ones to pass. Touch one and the alarm sends you back.", { needs = "Night" }),
+				at(sp.room1, "Past the lasers! THE SLEEPING GUARD: the dark, warped boards creak. Step only on the pale ones, or he wakes.", { band = inside }),
+				at(sp.room2, "Not a creak! THE SPINNING FLOOR: hop the stones over the drop, and jump the turning lasers.", { band = inside }),
+				at(sp.room3, `Over the drop! THE PLATES: step on them in your pieces' order: {table.concat(order, ", ")}.`, { band = inside }),
+				at(sp.room4, "Click, click, click... the vault door rolls aside! On its stand, slowly turning: a car made of night.", { band = inside, needs = Museum.PLATES_KEY }),
+				at(sp.room5, "The Nightglass! The Moonlight aura, 650,000 coins, 6,500 gems and the Master Thief title are yours.", { band = inside, reach = Museum.STAND.r }),
+			},
+			finish = "Secret Side Quest found!",
+			title = "Master Thief",
+			-- (All of it in the prize bundle: Kegan's 650,000 coins and 6,500 gems, nothing on top.)
+			pay = { coins = 0, coinsPerLevel = 0, bucks = 0 },
+			prize = { car = "nightglass", aura = "moonlight", coins = 650000, gems = 6500 },
+		})
+	end
+	-- Secret: the Phantom of the Highway (shared/Phantom). A pale car races past on the highway at
+	-- night; four roadside memorials tell Danny Vale's story; at midnight flash your lights at his
+	-- car by his memorial and race it, three nights, three routes (server/Phantom keeps the clock).
+	-- Kegan's prize (2026-12-18, "Build it as proposed"): the Highway Phantom (134 PI), the Spectre
+	-- aura (x1.75 luck), 550,000 coins, 5,500 gems and the Ghost Racer title.
+	do
+		local sp = Phantom.spots()
+		local function at(p: any, text: string, extra: { [string]: any }?): Step
+			local st: Step = { x = p.x, y = p.y, z = p.z, text = text }
+			for k, v in (extra or {}) :: { [string]: any } do
+				(st :: any)[k] = v
+			end
+			return st
+		end
+		local mx, my, mz = Phantom.hw(Phantom.MID_V)
+		local function finish(k: number): any
+			local path = Phantom.ROUTES[k].path
+			local e = path[#path]
+			return { x = e[1], y = e[3], z = e[2] }
+		end
+		local car = Phantom.carAt()
+		table.insert(quests, {
+			id = "phantom",
+			name = Phantom.NAME,
+			secret = true,
+			steps = {
+				at({ x = mx, y = my, z = mz }, "A pale, glowing car tore past you and was gone! Highvale's old folk tell of a racer lost on this highway. Flowers mark a street corner in Highvale, two streets in from the highway.", { needs = "Night", reach = 30 }),
+				at(sp.rosa, "A roadside memorial: ROSA BELL, 1979. \"She raced the pale car through these streets.\" More flowers stand by the Farm Loop, up Highvale's west avenue.", { reach = 20 }),
+				at(sp.ray, "Another memorial: RAY OKORO, 1983. \"He chased it home and never caught it.\" One more stands along the Farm Loop's south side, east of Highvale.", { reach = 20 }),
+				at(sp.lucy, "LUCY HART, 1985. \"She flashed her lights and it raced her.\" The last memorial is on the highway itself, near the city.", { reach = 20 }),
+				at(sp.danny, `{Phantom.DRIVER}, 1958 to 1987. Fastest in Highvale. Still racing. Come back at MIDNIGHT: his car waits here. Stop in the box beside it and flash your lights to race it.`, { reach = 26 }),
+				at(finish(1), `You beat the Phantom! It howls away into the dark. Come back next midnight: it'll race you further.`, { needs = Phantom.KEYS[1], reach = 44 }),
+				at(finish(2), "Beaten twice! Next midnight it races you the longest way, out along the Farm Loop's south side.", { needs = Phantom.KEYS[2], reach = 44 }),
+				at(finish(3), `Three nights, three wins! The Phantom slows, fades... and leaves its car by {Phantom.DRIVER}'s memorial on the highway.`, { needs = Phantom.KEYS[3], reach = 44 }),
+				at(car, `The {Phantom.CAR_NAME} is yours! The Spectre aura, 550,000 coins, 5,500 gems and the Ghost Racer title too.`, { needs = Phantom.KEYS[3], reach = 22 }),
+			},
+			finish = "Secret Side Quest found!",
+			title = "Ghost Racer",
+			-- (All of it in the prize bundle: Kegan's 550,000 coins and 5,500 gems, nothing on top.)
+			pay = { coins = 0, coinsPerLevel = 0, bucks = 0 },
+			prize = { car = Phantom.CAR, aura = "spectre", coins = 550000, gems = 5500 },
+		})
+	end
+	-- Secret: Bunker 9 (shared/Bunker). A hatch in Gull Island's boathouse takes three codes, read
+	-- out by three old radio masts on the hills, each at its own hour; under it, three levels of a
+	-- Cold War bunker (the generator, the wiring, the command door's code, the two launch keys) and
+	-- the missile silo. Kegan's prize (2026-12-18, "Build it as proposed"): the Iron Curtain (137 PI),
+	-- the Static aura (x1.8 luck), 600,000 coins, 6,000 gems and the Code Breaker title.
+	do
+		local sp = Bunker.spots()
+		local function at(p: any, text: string, extra: { [string]: any }?): Step
+			local st: Step = { x = p.x, y = p.y, z = p.z, text = text }
+			for k, v in (extra or {}) :: { [string]: any } do
+				(st :: any)[k] = v
+			end
+			return st
+		end
+		local function level(f: number): { number }
+			local y = Bunker.floorY(f)
+			return { y - 2, y + Bunker.ROOM_H }
+		end
+		local M = Bunker.MASTS
+		local function heard(k: number, next: string): string
+			return `📻 "...{string.lower(M[k].words)}..." {M[k].name}'s code is {Bunker.codeText(k)}. {next}`
+		end
+		local S = Bunker.SILO
+		table.insert(quests, {
+			id = "bunker",
+			name = Bunker.NAME,
+			secret = true,
+			steps = {
+				at(sp.hatch, `A steel hatch in the boathouse floor: CIVIL DEFENCE STATION 9, three code dials. A note: "The masts still talk." {M[1].name}, on the northern hills, broadcasts at {string.upper(M[1].hour)}.`, { reach = 12 }),
+				at(sp.masts[1], heard(1, `Next: {M[2].name} in the western hills, at {string.upper(M[2].hour)}.`), { needs = Bunker.HEARD[1], reach = 30 }),
+				at(sp.masts[2], heard(2, `Last: {M[3].name} in the southern hills, at {string.upper(M[3].hour)}.`), { needs = Bunker.HEARD[2], reach = 30 }),
+				at(sp.masts[3], heard(3, "Back to Gull Island's boathouse: put the three codes into the hatch."), { needs = Bunker.HEARD[3], reach = 30 }),
+				at(sp.hatch, "The hatch grinds open. A ladder drops into the dark. LEVEL 1 has no power: find two cans of fuel for the generator.", { needs = Bunker.HATCH_KEY, reach = 12 }),
+				at(sp.gen, "The generator coughs and roars! The lights come on and the stair door unlocks. LEVEL 2: Level 3's power is cut. Fix the wiring in the junction room.", { needs = Bunker.POWER_KEY, band = level(1), reach = 14 }),
+				at(sp.wire, "Sparks, then a hum: the floor hatch slides open. LEVEL 3's command door needs a four-figure code. Four officers each left one figure on a note on Level 2.", { needs = Bunker.WIRED_KEY, band = level(2), reach = 14 }),
+				at(sp.cmd, `The command room! Two launch keys, too far apart for one person... unless you're quick. Turn both within {Bunker.KEY_WINDOW} seconds.`, { needs = Bunker.CMD_KEY, band = level(3), reach = 12 }),
+				at(sp.keys, "Both keys! Klaxons, red lights... the silo door rolls open. Something's waiting at the bottom of the silo.", { needs = Bunker.SILO_KEY, band = level(3), reach = 16 }),
+				at(sp.car, `The {Bunker.CAR_NAME} is yours! The Static aura, 600,000 coins, 6,000 gems and the Code Breaker title too.`, { needs = Bunker.SILO_KEY, band = { S.floor - 2, S.floor + 10 }, reach = 10 }),
+			},
+			finish = "Secret Side Quest found!",
+			title = "Code Breaker",
+			-- (All of it in the prize bundle: Kegan's 600,000 coins and 6,000 gems, nothing on top.)
+			pay = { coins = 0, coinsPerLevel = 0, bucks = 0 },
+			prize = { car = Bunker.CAR, aura = "staticfield", coins = 600000, gems = 6000 },
+		})
+	end
 	return quests
 end
 
@@ -809,6 +1296,39 @@ SideQuests.LOOKS = {
 	courierA = { skin = "#c68642", shirt = "#ad1457", pants = "#37474f", top = "tee", hair = "ponytail", hairColour = "#1b1b1b", pose = "wave" },
 	courierB = { skin = "#ffdbac", shirt = "#546e7a", pants = "#424242", top = "jacket", coat = "#6d4c41", hair = "buzz", hairColour = "#bdbdbd", glasses = true, pose = "wave" },
 	courierC = { skin = "#8d5524", shirt = "#1565c0", pants = "#455a64", top = "hoodie", coat = "#00838f", hair = "curly", hairColour = "#2b1d17", pose = "wave" },
+	-- Meridian City's quests (shared/CityQuests).
+	fares = { skin = "#e0ac69", shirt = "#fdd835", pants = "#37474f", top = "jacket", coat = "#212121", hair = "short", hairColour = "#4e342e", hat = "flat", hatColour = "#212121", beard = "#4e342e", hold = "clipboard", pose = "wave" },
+	fare1 = { skin = "#ffdbac", shirt = "#f8bbd0", pants = "#5d4037", top = "jacket", coat = "#7b1fa2", hair = "bun", hairColour = "#cfcfcf", glasses = true, hold = "shopping", pose = "wave" },
+	fare2 = { skin = "#c68642", shirt = "#ffb300", pants = "#263238", top = "hoodie", coat = "#00897b", hair = "curly", hairColour = "#1b1b1b", hat = "beret", hatColour = "#c62828", hold = "canvas", pose = "wave" },
+	fare3 = { skin = "#8d5524", shirt = "#d32f2f", pants = "#212121", top = "tee", hair = "cap", hairColour = "#1b1b1b", hatColour = "#1565c0", hold = "duffel", pose = "wave" },
+	fare4 = { skin = "#f1c27d", shirt = "#fafafa", pants = "#1f2a44", top = "jacket", coat = "#1f2a44", hair = "short", hairColour = "#5d4037", glasses = true, hold = "briefcase", pose = "wave" },
+	fare5 = { skin = "#e0ac69", shirt = "#212121", pants = "#37474f", top = "hoodie", coat = "#6a1b9a", hair = "ponytail", hairColour = "#ec407a", hold = "records", pose = "wave" },
+	dumplings = { skin = "#f1c27d", shirt = "#c62828", pants = "#212121", top = "jacket", coat = "#b71c1c", hair = "bun", hairColour = "#9e9e9e", apron = "#fafafa", glasses = true, hold = "steamer", pose = "wave" },
+	orderA = { skin = "#f1c27d", shirt = "#2e7d32", pants = "#37474f", top = "polo", hair = "short", hairColour = "#1b1b1b", glasses = true, pose = "wave" },
+	orderB = { skin = "#ffdbac", shirt = "#8d6e63", pants = "#4e342e", top = "tee", hair = "ponytail", hairColour = "#3e2723", apron = "#a5d6a7", pose = "wave" },
+	orderC = { skin = "#c68642", shirt = "#3949ab", pants = "#212121", top = "hoodie", coat = "#7e57c2", hair = "cap", hairColour = "#1b1b1b", hatColour = "#fdd835", pose = "wave" },
+	orderD = { skin = "#e0ac69", shirt = "#fff59d", pants = "#5d4037", top = "tee", hair = "long", hairColour = "#6d4c41", apron = "#66bb6a", pose = "wave" },
+	crates = { skin = "#c68642", shirt = "#ff6f00", pants = "#263238", top = "jacket", coat = "#ff8f00", hair = "short", hairColour = "#3e2723", hat = "hard", hatColour = "#fdd835", beard = "#3e2723", hold = "clipboard", pose = "wave" },
+	deckhand1 = { skin = "#ffdbac", shirt = "#1565c0", pants = "#263238", top = "stripe", hair = "beanie", hat = "beanie", hatColour = "#c62828", beard = "#8d6e63", pose = "wave" },
+	deckhand2 = { skin = "#8d5524", shirt = "#fafafa", pants = "#1f2a44", top = "stripe", hair = "beanie", hat = "beanie", hatColour = "#1f2a44", pose = "wave" },
+	deckhand3 = { skin = "#e0ac69", shirt = "#f9a825", pants = "#37474f", top = "jacket", coat = "#f9a825", hair = "curly", hairColour = "#4e342e", pose = "wave" },
+	biscuit = { skin = "#ffdbac", shirt = "#80deea", pants = "#3f51b5", top = "hoodie", coat = "#ff7043", hair = "ponytail", hairColour = "#d84315", hold = "lead", pose = "wave" },
+	busker = { skin = "#8d5524", shirt = "#5d4037", pants = "#263238", top = "jacket", coat = "#4e342e", hair = "short", hairColour = "#1b1b1b", hat = "flat", hatColour = "#3e2723", beard = "#9e9e9e", glasses = true, pose = "wave" },
+	paint = { skin = "#c68642", shirt = "#fafafa", pants = "#5c6bc0", top = "tee", hair = "curly", hairColour = "#6a1b9a", hat = "beret", hatColour = "#ff7043", apron = "#e0d6c2", hold = "brush", pose = "wave" },
+	cats = { skin = "#a1665e", shirt = "#c62828", pants = "#212121", top = "jacket", coat = "#b71c1c", hair = "short", hairColour = "#1b1b1b", hat = "hard", hatColour = "#c62828", beard = "#1b1b1b", hold = "clipboard", pose = "wave" },
+	firefighter = { skin = "#ffdbac", shirt = "#f9a825", pants = "#263238", top = "jacket", coat = "#f9a825", hair = "ponytail", hairColour = "#6d4c41", hat = "hard", hatColour = "#fdd835", pose = "hold" },
+	hikers = { skin = "#c68642", shirt = "#6d8b3a", pants = "#5d4e37", top = "jacket", coat = "#556b2f", hair = "short", hairColour = "#4e342e", hat = "sun", hatColour = "#8d7350", beard = "#4e342e", hold = "clipboard", pose = "wave" },
+	birds = { skin = "#ffdbac", shirt = "#a1887f", pants = "#6d4c41", top = "jacket", coat = "#8d6e63", hair = "curly", hairColour = "#bdbdbd", hat = "sun", hatColour = "#d7ccc8", glasses = true, hold = "binoculars", pose = "hold" },
+	survey = { skin = "#8d5524", shirt = "#3949ab", pants = "#263238", top = "jacket", coat = "#1a237e", hair = "ponytail", hairColour = "#1b1b1b", glasses = true, hold = "clipboard", pose = "wave" },
+	hiker1 = { skin = "#ffdbac", shirt = "#ff7043", pants = "#455a64", top = "hoodie", coat = "#f4511e", hair = "ponytail", hairColour = "#e0a96d", hat = "beanie", hatColour = "#26a69a", hold = "map", pose = "hold" },
+	hiker2 = { skin = "#c68642", shirt = "#1e88e5", pants = "#37474f", top = "jacket", coat = "#1565c0", hair = "short", hairColour = "#2b1d17", hat = "flat", hatColour = "#455a64", beard = "#2b1d17", pose = "wave" },
+	hiker3 = { skin = "#e0ac69", shirt = "#8e24aa", pants = "#5d4037", top = "hoodie", coat = "#7b1fa2", hair = "long", hairColour = "#212121", hold = "camera", pose = "hold" },
+	clerk = { skin = "#a1665e", shirt = "#fafafa", pants = "#212121", top = "jacket", coat = "#4a148c", hair = "short", hairColour = "#1b1b1b", hat = "flat", hatColour = "#4a148c", pose = "hold" },
+	-- The Midnight Museum's guards: Old Mo on the steps after dark, and the one asleep in the
+	-- heist wing's gallery (QuestFolk pose "sleep": sat in his chair, chin on his chest).
+	nightguard = { skin = "#8d5524", shirt = "#cfd8dc", pants = "#1f2a44", top = "jacket", coat = "#26324d", hair = "short", hairColour = "#bdbdbd", hat = "flat", hatColour = "#1f2a44", beard = "#e0e0e0", glasses = true, pose = "wave" },
+	sleeper = { skin = "#ffdbac", shirt = "#cfd8dc", pants = "#1f2a44", top = "jacket", coat = "#26324d", hair = "short", hairColour = "#6d4c41", hat = "flat", hatColour = "#1f2a44", beard = "#6d4c41", pose = "sleep" },
+	mascot = { skin = "#e0ac69", shirt = "#1e3a8a", pants = "#1e3a8a", top = "hoodie", coat = "#1565c0", hair = "short", hairColour = "#3e2723", pose = "wave" },
 }
 SideQuests.byId = {} :: { [string]: Quest }
 for _, q in SideQuests.LIST do
@@ -832,6 +1352,28 @@ function SideQuests.nearCrater(x: number, z: number): boolean
 	return (x - c.x) ^ 2 + (z - c.z) ^ 2 < 300 * 300
 end
 
+-- The everyday quests' spots in the countryside, short of the farmland (Birdwatch's lake shore:
+-- server/SideQuests checks quests near them too, as it does by the crater).
+SideQuests.INLAND = {} :: { { number } }
+for _, q in SideQuests.LIST do
+	-- (And Bunker 9's: its island out in the lake, the bunker under it, its masts on the hills.)
+	if not q.secret or q.id == "bunker" then
+		for _, st in q.steps do
+			if math.max(math.abs(st.x), math.abs(st.z)) < 4600 and not (q.giver and (q.giver :: any).city) then
+				table.insert(SideQuests.INLAND, { st.x, st.z })
+			end
+		end
+	end
+end
+function SideQuests.nearInland(x: number, z: number): boolean
+	for _, p in SideQuests.INLAND do
+		if (x - p[1]) ^ 2 + (z - p[2]) ^ 2 < 120 * 120 then
+			return true
+		end
+	end
+	return false
+end
+
 -- The quests with a step that needs a new night (the server stamps the night each step is reached).
 SideQuests.NIGHTLY = {} :: { string }
 for _, q in SideQuests.LIST do
@@ -841,6 +1383,32 @@ for _, q in SideQuests.LIST do
 			break
 		end
 	end
+end
+
+-- A timed step needs its run's clock still going (server/SideQuests: "Leg:<quest id>").
+for _, q in SideQuests.LIST do
+	for _, st in q.steps do
+		if st.timed and not st.needs then
+			st.needs = `Leg:{q.id}`
+		end
+	end
+end
+
+-- Where a run to step p starts again once its time's run out (and where the server starts its
+-- clock): the giver ("restart" = "giver", or the first step), or the step before.
+function SideQuests.restartAt(q: Quest, p: number): (number?, number?, number?)
+	local s = q.steps[p]
+	if not s then
+		return nil
+	end
+	if (s.restart == "giver" or p == 1) and q.giver then
+		return q.giver.x, q.giver.y, q.giver.z
+	end
+	local b = q.steps[p - 1]
+	if b then
+		return b.x, b.y, b.z
+	end
+	return nil
 end
 
 function SideQuests.reward(q: Quest, level: number): { coins: number, bucks: number? }
@@ -875,6 +1443,12 @@ local function at(s: Step, px: number, pz: number, py: number?, flags: { [string
 end
 SideQuests.at = at
 
+-- Whether a giver offers their quest yet (Quest.after: once another's come that far).
+function SideQuests.offered(q: Quest, progress: { [string]: number }): boolean
+	local after = q.after
+	return after == nil or (progress[after.id] or 0) >= after.step
+end
+
 -- One move: a player at (x, z) (their middle at height y) with progress (quest id -> step: 0 not begun, 1..n reaching step n,
 -- n + 1 heading back to the giver, DONE finished). Returns what changed: a list of
 -- { id, step (the new step), event ("start" | "step" | "back" | "finish") }. Doesn't change progress.
@@ -889,7 +1463,7 @@ function SideQuests.move(progress: { [string]: number }, x: number, z: number, y
 		end
 		local n = #q.steps
 		if step == 0 then
-			if q.giver and near(q.giver.x, q.giver.z, x, z) then
+			if q.giver and SideQuests.offered(q, progress) and near(q.giver.x, q.giver.z, x, z) then
 				table.insert(out, { id = q.id, step = 1, event = "start" })
 			elseif not q.giver and at(q.steps[1], x, z, y, flags) then
 				-- A secret one starts at its first clue, already reached.

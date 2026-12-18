@@ -521,14 +521,21 @@ local function booth(u: number, v: number, flip: number)
 		local col = if i % 2 == 0 then C.red else C.cream
 		local x = u - w / 2 + (i + 0.5) * w / 6
 		block("Booth", x, h / 2, v + d / 2 - 0.25, w / 6, h, 0.5, col, "WoodPlanks", 0, { solid = true })
-		block("Booth", x, h / 2, v - d / 2 + 0.25, w / 6, h, 0.5, col, "WoodPlanks", 0, { solid = true })
+		-- (The front has the window's opening: under it and over it, and whole at the ends.)
+		if i == 0 or i == 5 then
+			block("Booth", x, h / 2, v - d / 2 + 0.25, w / 6, h, 0.5, col, "WoodPlanks", 0, { solid = true })
+		else
+			block("Booth", x, 1.95, v - d / 2 + 0.25, w / 6, 3.9, 0.5, col, "WoodPlanks", 0, { solid = true })
+			block("Booth", x, (6.9 + h) / 2, v - d / 2 + 0.25, w / 6, h - 6.9, 0.5, col, "WoodPlanks", 0, { solid = true })
+		end
 	end
 	block("Booth", u - w / 2 + 0.25, h / 2, v, 0.5, h, d - 1, C.cream, "WoodPlanks", 0, { solid = true })
 	block("Booth", u + w / 2 - 0.25, h / 2, v, 0.5, h, d - 1, C.cream, "WoodPlanks", 0, { solid = true })
 	-- The window over the counter, on the side facing the road (-v), its glass cracked.
 	block("Counter", u, 3.6, v - d / 2 - 0.5, w - 1, 0.4, 1.4, C.woodDark, "Wood", 0, { solid = true })
-	block("Window", u, 5.4, v - d / 2 + 0.1, w - 1.6, 3, 0.2, "#9fb3b8", "Glass", 0, { t = 0.55 })
-	block("Crack", u - 1, 5.8, v - d / 2 - 0.02, 2.2, 0.12, 0.05, "#e8eef0", "SmoothPlastic", 0.7)
+	-- (The glass in the opening, set into the wall's middle; the end boards hold its edges.)
+	block("Window", u, 5.4, v - d / 2 + 0.25, w - 1.6, 3, 0.2, "#9fb3b8", "Glass", 0, { t = 0.55 })
+	block("Crack", u - 1, 5.8, v - d / 2 + 0.12, 2.2, 0.12, 0.05, "#e8eef0", "SmoothPlastic", 0.7)
 	sign("Sign", u, h + 0.9, v - d / 2 - 0.3, w, 1.6, 0, -1, "TICKETS", C.yellow, C.red)
 	-- A roof of four sloping halves.
 	-- (A wedge's tall side is its +Z side: each half's turned so it's toward the ridge.)
@@ -659,7 +666,8 @@ local function stall(u: number, v: number, face: number, kind: string, idx: numb
 	end
 	block("Roof", u, h + 0.25, v, d, 0.5, w + 0.6, C.woodDark, "WoodPlanks", 0, { solid = true })
 	local title = ({ ring = "RING TOSS", ducks = "LUCKY DUCKS", darts = "POP-A-BALLOON", corn = "CORN DOGS" })[kind] or kind
-	sign("StallSign", u + face * (d / 2 + 0.2), h + 2, v, w - 1, 2, face, 0, title, cols[2], cols[1], nil, (hash(u, v, 1) - 0.5) * 0.1)
+	-- (Stood on the roof's front edge.)
+	sign("StallSign", u + face * (d / 2 - 0.25), h + 1.5, v, w - 1, 2, face, 0, title, cols[2], cols[1], nil, (hash(u, v, 1) - 0.5) * 0.1)
 	-- What's left inside.
 	local inner = u - face * 1
 	if kind == "ring" then
@@ -984,7 +992,13 @@ local function coaster()
 	-- Ties every 3 studs, rails between them, all along the track that's still there.
 	local step = 3
 	local n = math.floor(TRACK_LEN / step)
+	-- (A tie only where a rail runs over it: a lone tie left between two broken stretches would
+	-- hang in the air.)
 	local railFrom: { V3? } = { nil, nil }
+	local fromTie: number? = nil
+	local ties: { { any } } = {}
+	local rails: { { any } } = {}
+	local railed: { [number]: boolean } = {}
 	for i = 0, n do
 		local s = i * step
 		local p, d = along(s)
@@ -993,20 +1007,42 @@ local function coaster()
 		local rot = axes(X, { Yx, Yy, Yz }, d)
 		if gone(s) then
 			railFrom = { nil, nil }
+			fromTie = nil
 			continue
 		end
-		part("Tie", "Block", p[1] - Yx * 0.25, p[2] - Yy * 0.25, p[3] - Yz * 0.25, 7, 0.5, 1, if i % 5 == 0 then C.woodDark else WOODC, "Wood", rot, { solid = true })
+		table.insert(ties, { i, p[1] - Yx * 0.25, p[2] - Yy * 0.25, p[3] - Yz * 0.25, rot })
+		local drew = false
 		for side = 1, 2 do
 			local sg = if side == 1 then -1 else 1
 			local rp = { p[1] + X[1] * sg * 2.3 + Yx * 0.25, p[2] + X[2] * sg * 2.3 + Yy * 0.25, p[3] + X[3] * sg * 2.3 + Yz * 0.25 }
 			local from = railFrom[side]
-			if from and i % 2 == 0 then
-				beam("Rail", from, rp, 0.45, 0.5, C.rust, "CorrodedMetal", { solid = true })
+			-- (Every second tie, and the last one standing before a break: the broken rails hang
+			-- from there.)
+			if from and (i % 2 == 0 or gone(s + step)) then
+				table.insert(rails, { from, rp })
 				railFrom[side] = rp
+				drew = true
 			elseif not from then
 				railFrom[side] = rp
 			end
 		end
+		if drew then
+			-- (This rail runs over every tie from the last one it started at.)
+			for k = fromTie :: number, i do
+				railed[k] = true
+			end
+		end
+		if drew or fromTie == nil then
+			fromTie = i
+		end
+	end
+	for _, t in ties do
+		if railed[t[1]] then
+			part("Tie", "Block", t[2], t[3], t[4], 7, 0.5, 1, if t[1] % 5 == 0 then C.woodDark else WOODC, "Wood", t[5], { solid = true })
+		end
+	end
+	for _, r in rails do
+		beam("Rail", r[1], r[2], 0.45, 0.5, C.rust, "CorrodedMetal", { solid = true })
 	end
 	-- The trestle: a bent every 8 studs along, two posts from the ground up to the track, ledgers
 	-- across every 7 studs up, X bracing between bents.
@@ -1148,6 +1184,11 @@ local function coaster()
 		part("CarNose", "Block", nose[1], nose[2], nose[3], 5.2, 1.8, 1, C.yellow, "Metal", rot)
 		local bar1 = at3(0, 3.9, -0.4)
 		part("LapBar", "Block", bar1[1], bar1[2], bar1[3], 4, 0.3, 0.3, C.steel, "Metal", rot, { fine = true })
+		-- (Its arms down to the car's sides: it isn't hanging in the air.)
+		for _, sx in { -2.1, 2.1 } do
+			local arm = at3(sx, 3.45, -0.4)
+			part("LapArm", "Block", arm[1], arm[2], arm[3], 0.25, 1, 0.25, C.steel, "Metal", rot, { fine = true })
+		end
 		for _, sx in { -2.3, 2.3 } do
 			for _, sz in { -2.4, 2.4 } do
 				local wp = at3(sx, 0.6, sz)
@@ -1604,7 +1645,8 @@ local function funhouse()
 	local u0, u1, v0, v1 = FH.u0, FH.u1, FH.v0, FH.v1
 	local T = 1
 	-- The floors: the ground slab, the upper floor (open over the stairs), the roof.
-	block("FunFloor", (u0 + u1) / 2, FLOOR_Y - 1, (v0 + v1) / 2, u1 - u0, 2, v1 - v0, "#4a3a4a", "WoodPlanks", 0, { solid = true })
+	-- (A hair inside the outer walls, so its edges don't flicker on their faces.)
+	block("FunFloor", (u0 + u1) / 2, FLOOR_Y - 1, (v0 + v1) / 2, u1 - u0 - 0.1, 2, v1 - v0 - 0.1, "#4a3a4a", "WoodPlanks", 0, { solid = true })
 	local up = UP_Y - 0.5
 	-- (The upper floor in pieces round the stairwell.)
 	block("UpperFloor", (u0 + T + STAIRS.u0) / 2, up, (v0 + v1) / 2, STAIRS.u0 - u0 - T, 1, v1 - v0 - 2 * T, "#3a2f3d", "WoodPlanks", 0, { solid = true })

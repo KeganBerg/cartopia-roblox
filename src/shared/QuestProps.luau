@@ -26,6 +26,10 @@ local FarmProps = shared("FarmProps")
 local StarCircle = shared("StarCircle")
 local CityKey = shared("CityKey")
 local Lantern = shared("Lantern")
+local CityQuests = shared("CityQuests")
+local CampQuests = shared("CampQuests")
+local Museum = shared("Museum")
+local Phantom = shared("Phantom")
 
 local QuestProps = {}
 
@@ -62,6 +66,9 @@ export type Group = {
 	name: string?, -- a folk's name (over their head) or an object's tag
 	hold: { lo: number, hi: number, what: string }?, -- what a folk holds, and while when
 	blink: boolean?, -- its pieces named "Blink" blink (the radio's light)
+	wave: boolean?, -- a folk who waves all the while they're shown (a fare waving down a cab)
+	waveTill: number?, -- a folk who waves while the quest's step is under this (a deckhand, till their crate's come)
+	night: boolean?, -- shown only at night (the comets over Stargazer Point)
 }
 
 local DONE = SideQuests.DONE
@@ -346,7 +353,8 @@ local function build(season: string?): { Group }
 	-- The quest givers themselves (and the mayor and Dex's customers: people with no quest).
 	local LOOKS: { [string]: Look } = SideQuests.LOOKS
 	for _, q in SideQuests.LIST do
-		if q.giver and not q.secret then
+		-- (Old Silas is drawn by client/Catacombs.)
+		if q.giver and not q.secret and not (q.giver :: any).drawn then
 			local g = q.giver
 			local _, _, _, _, ox, oz = giverFrame(q)
 			-- Facing out of the yard, toward the road you drive up.
@@ -1041,6 +1049,863 @@ local function build(season: string?): { Group }
 		end
 		local _ = s3
 	end
+
+	-- ---- Meridian City's everyday quests (shared/CityQuests). A group at a stand faces out of
+	-- the shop toward the street (+v); its people stand on the sidewalk.
+	local function at(id: string, quest: string, st: any, lo: number, hi: number, turn: number?): Group
+		return group(id, quest, st.x, st.y, st.z, st.yaw + (turn or 0), lo, hi)
+	end
+	local function person(id: string, quest: string, st: any, lo: number, hi: number, look: string, name: string, turn: number?): Group
+		local g = at(id, quest, st, lo, hi, turn)
+		g.folk = SideQuests.LOOKS[look]
+		g.name = name
+		table.insert(out, g)
+		return g
+	end
+
+	-- 7. Rush Hour Fares: Sal at the taxi rank (its sign and a luggage trolley), each fare waiting
+	-- at the kerb where the last got out (waving you down), then at their stop with their things.
+	do
+		local q = byId.fares
+		local f = CityQuests.fares()
+		local rank = at("taxiRank", q.id, f.sal, 0, DONE)
+		local R = rank.pieces
+		-- (Out at the kerb in front of Sal: the rank's post and its sign, read along the street.)
+		local ku, kv = 0.5, 6.5
+		add(R, "RankPost", "Cylinder", ku, 3.4, kv, 6.8, 0.36, 0.36, "#263238", { rz = HALF_PI, m = "Metal", solid = true })
+		add(R, "RankBase", "Cylinder", ku, 0.12, kv, 0.24, 1.2, 1.2, "#37474f", { rz = HALF_PI, m = "Metal" })
+		add(R, "RankSign", "Block", ku, 6.2, kv, 0.2, 1.5, 3.4, "#fdd835", { m = "SmoothPlastic", ry = HALF_PI, text = "TAXI", tc = "#1b1b1b", ts = "none", both = true, font = "LuckiestGuy", pad = 0.1 })
+		for k = 0, 7 do
+			add(R, "Check", "Block", ku, 5.23, kv - 1.5 + k * 0.43, 0.24, 0.43, 0.43, if k % 2 == 0 then "#1b1b1b" else "#fafafa", { lod = "fine" })
+		end
+		add(R, "RankRoof", "Block", ku, 7.05, kv, 0.5, 0.2, 3.6, "#263238", { m = "Metal" })
+		-- (A bench for the fares against the hotel's front, facing the street.)
+		local bu, bv = -5, -1.6
+		add(R, "BenchSeat", "Block", bu, 1.5, bv, 4.2, 0.3, 1.3, "#6d4c33", { m = "WoodPlanks", solid = true })
+		add(R, "BenchBack", "Block", bu, 2.5, bv - 0.6, 4.2, 1.4, 0.2, "#6d4c33", { m = "WoodPlanks" })
+		for _, e in { -1, 1 } do
+			add(R, "BenchLeg", "Block", bu + e * 1.8, 0.75, bv, 0.25, 1.5, 1.2, "#263238", { m = "Metal" })
+		end
+		-- (Luggage by the bench.)
+		add(R, "Suitcase", "Block", bu - 3, 1.2, bv, 1.6, 2.4, 0.8, "#8e2b2b", { m = "Leather" })
+		add(R, "SuitcaseHandle", "Block", bu - 3, 2.55, bv, 0.7, 0.3, 0.2, "#1b1b1b", { m = "Rubber", lod = "fine" })
+		add(R, "Suitcase", "Block", bu - 3.2, 0.7, bv + 1.2, 1.4, 1.4, 0.9, "#2e5e8e", { m = "Leather" })
+		table.insert(out, rank)
+		for k, fare in f.fares do
+			-- Waiting to be picked up: the first at the rank, each next where the last got out.
+			local wait = if k == 1 then CityQuests.atShop({ x = f.sal.x, y = f.sal.y, z = f.sal.z, yaw = f.sal.yaw + math.pi }, 4.5, 7) else f.fares[k - 1].wait
+			local w = person(`fareWait:{k}`, q.id, wait, 0, k - 1, fare.look, fare.who)
+			w.wave = true
+			-- There, with their things, at the shop's door.
+			person(`fareThere:{k}`, q.id, fare.wait, k + 1, DONE, fare.look, fare.who, math.pi * 0.85)
+		end
+	end
+
+	-- 8. Dumpling Dash: Auntie Mei's steamer cart outside her shop; each shop's keeper out front,
+	-- waving for their order till it's come, then holding the takeaway box.
+	do
+		local q = byId.dumplings
+		local d = CityQuests.dumplings()
+		local cart = at("meiCart", q.id, d.mei, 0, DONE)
+		local C = cart.pieces
+		local cu, cv = -3.8, 0.4
+		add(C, "CartBody", "Block", cu, 2.1, cv, 3.6, 1.6, 2.2, "#b71c1c", { m = "WoodPlanks", solid = true })
+		add(C, "CartTop", "Block", cu, 2.95, cv, 3.8, 0.12, 2.4, "#5d4037", { m = "Wood" })
+		add(C, "CartTrim", "Block", cu, 1.25, cv, 3.7, 0.12, 2.3, "#d4a72c", { m = "Metal", lod = "fine" })
+		add(C, "CartSign", "Block", cu, 2.1, cv - 1.12, 3.2, 1.1, 0.05, "#b71c1c", { text = "HOT DIM SUM", tc = "#ffd23f", ts = "none", font = "LuckiestGuy", pad = 0.1 })
+		for _, e in { -1, 1 } do
+			add(C, "CartWheel", "Cylinder", cu + e * 1.95, 0.75, cv + 0.5, 0.22, 1.5, 1.5, "#212121", { m = "Rubber" })
+			add(C, "CartLeg", "Block", cu + e * 1.5, 0.65, cv - 0.6, 0.2, 1.3, 0.2, "#5d4037", { m = "Wood" })
+		end
+		add(C, "CartHandle", "Block", cu, 2.7, cv + 1.55, 3.4, 0.14, 0.14, "#5d4037", { m = "Wood", lod = "fine" })
+		-- Bamboo steamers in stacks, a wisp of steam over each.
+		for j, sp in { { -1, 0.1, 3 }, { 0.15, -0.3, 2 }, { 1.2, 0.3, 4 } } do
+			for k = 0, sp[3] - 1 do
+				add(C, "Steamer", "Cylinder", cu + sp[1], 3.25 + k * 0.42, cv + sp[2], 0.4, 1.05, 1.05, "#d9b77a", { rz = HALF_PI, m = "WoodPlanks" })
+				add(C, "SteamerBand", "Cylinder", cu + sp[1], 3.25 + k * 0.42, cv + sp[2], 0.1, 1.09, 1.09, "#a8844a", { rz = HALF_PI, m = "Wood", lod = "fine" })
+			end
+			add(C, "SteamerLid", "Cylinder", cu + sp[1], 3.1 + sp[3] * 0.42, cv + sp[2], 0.12, 0.9, 0.9, "#c9a46a", { rz = HALF_PI, m = "WoodPlanks" })
+			add(C, "Steam", "Ball", cu + sp[1], 3.7 + sp[3] * 0.42, cv + sp[2], 0.7, 0.9, 0.7, "#ffffff", { t = 0.55, m = "SmoothPlastic", lod = "fine" })
+			local _ = j
+		end
+		-- A red paper lantern over it on a pole.
+		add(C, "LanternPole", "Cylinder", cu - 1.8, 4.6, cv + 1, 6.6, 0.16, 0.16, "#5d4037", { rz = HALF_PI, m = "Wood" })
+		add(C, "LanternArm", "Block", cu - 1.1, 7.8, cv + 1, 1.6, 0.12, 0.12, "#5d4037", { m = "Wood" })
+		add(C, "PaperLantern", "Ball", cu - 0.45, 6.9, cv + 1, 1.2, 1.4, 1.2, "#d32f2f", { s = "Egg", m = "SmoothPlastic", light = { colour = "#ff8a65", range = 10, brightness = 0.6 } })
+		add(C, "LanternCap", "Cylinder", cu - 0.45, 7.65, cv + 1, 0.16, 0.5, 0.5, "#d4a72c", { rz = HALF_PI, m = "Metal", lod = "fine" })
+		add(C, "LanternTassel", "Block", cu - 0.45, 5.95, cv + 1, 0.12, 0.6, 0.12, "#ffd23f", { m = "Fabric", lod = "fine" })
+		table.insert(out, cart)
+		for k, o in d.orders do
+			local g = person(`dumplingOrder:{k}`, q.id, o.who, 0, DONE, o.look, o.name)
+			g.name = nil
+			g.hold = { lo = k + 1, hi = DONE, what = "takeaway" }
+		end
+	end
+
+	-- 9. Dockside Crates: Hank's pallet of five crates (one fewer for each you've taken), each
+	-- stencilled with its boat, and a deckhand at each boat, waving for theirs, the crate down
+	-- beside them once it's come.
+	do
+		local q = byId.crates
+		local c = CityQuests.crates()
+		local INK = { "#c62828", "#1565c0", "#2e7d32", "#6a1b9a", "#ef6c00" }
+		local function crate(P: { Piece }, u: number, y: number, v: number, name: string, ink: string, turn: number)
+			local o: { Piece } = {}
+			add(o, "Crate", "Block", 0, 1.3, 0, 3, 2.6, 2.6, "#b08a5a", { m = "WoodPlanks", solid = true })
+			for _, h in { 0.12, 2.48 } do
+				add(o, "CrateRim", "Block", 0, h, 0, 3.06, 0.24, 2.66, "#8d6b44", { m = "Wood", lod = "fine" })
+			end
+			for _, e in { -1, 1 } do
+				add(o, "CrateSlat", "Block", e * 1.42, 1.3, 0, 0.24, 2.5, 2.66, "#8d6b44", { m = "Wood", lod = "fine" })
+			end
+			-- (The boat's name stencilled on its front, read from -v, and its back.)
+			add(o, "Stencil", "Block", 0, 1.3, -1.32, 2.6, 1.2, 0.04, "#b08a5a", { t = 1, text = name, tc = ink, ts = "none", both = true, font = "LuckiestGuy", pad = 0.04, lod = "fine" })
+			put(P, o, u, y, v, turn)
+		end
+		local pal = at("cratePallet", q.id, c.pallet, 0, DONE)
+		pallet(pal.pieces, 0, 0, 0, 8, 6)
+		table.insert(out, pal)
+		for k, b in c.boats do
+			-- On the pallet: two rows of two and one on top, the top one taken first... the order
+			-- they go in: 5 on top, then 4..1.
+			local slot = ({ { -2, -1.5, 0 }, { 2, -1.5, 0 }, { -2, 1.5, 0 }, { 2, 1.5, 0 }, { 0, 0, 2.6 } })[6 - k]
+			local on = at(`palletCrate:{k}`, q.id, c.pallet, 0, 2 * k - 1)
+			crate(on.pieces, slot[1], 1.05 + slot[3], slot[2], b.name, INK[k], (k % 2) * 0.08)
+			table.insert(out, on)
+			-- At its boat: the deckhand, and the crate once it's there.
+			local hand = person(`deckhand:{k}`, q.id, b.stop, 0, DONE, `deckhand{(k - 1) % 3 + 1}`, b.name, math.pi)
+			hand.name = nil
+			hand.waveTill = 2 * k + 1
+			local down = at(`crateDown:{k}`, q.id, b.stop, 2 * k + 1, DONE)
+			crate(down.pieces, 3.2, 0, 0.5, b.name, INK[k], 0.2)
+			table.insert(out, down)
+		end
+	end
+	-- A giver's group, to set what they hold when (Leroy's guitar once it's back).
+	local function giverGroup(id: string): Group?
+		for _, g in out do
+			if g.id == `giver:{id}` then
+				return g
+			end
+		end
+		return nil
+	end
+
+	-- 10. Where's Biscuit?: his trail (paw prints and half a bagel, a tipped bin, a dug-up
+	-- planter), Biscuit himself begging at the last shop, then sitting by Tess.
+	local function dog(P: { Piece }, u: number, y: number, v: number, turn: number)
+		local o: { Piece } = {}
+		local fur, dark = "#d9a35b", "#b07a3a"
+		add(o, "DogBody", "Ball", 0, 1.25, -0.1, 1.15, 1.2, 1.9, fur, { s = "Egg", m = "Fabric" })
+		add(o, "DogChest", "Ball", 0, 1.55, 0.55, 1.05, 1.25, 1.0, "#e8bd7a", { s = "Egg", m = "Fabric" })
+		add(o, "DogHead", "Ball", 0, 2.45, 0.85, 0.95, 0.9, 0.95, fur, { s = "Egg", m = "Fabric" })
+		add(o, "DogSnout", "Ball", 0, 2.3, 1.35, 0.55, 0.45, 0.6, "#e8bd7a", { s = "Egg", m = "Fabric" })
+		add(o, "DogNose", "Ball", 0, 2.4, 1.64, 0.2, 0.16, 0.14, "#1b1b1b", { s = "Egg" })
+		for _, e in { -1, 1 } do
+			add(o, "DogEar", "Ball", e * 0.48, 2.3, 0.75, 0.22, 0.75, 0.45, dark, { s = "Egg", m = "Fabric", rz = e * 0.25 })
+			add(o, "DogEye", "Ball", e * 0.22, 2.62, 1.25, 0.14, 0.16, 0.08, "#1b1b1b", { s = "Egg", lod = "fine" })
+			-- (Sitting: front legs straight down, back legs folded under.)
+			add(o, "DogLeg", "Block", e * 0.3, 0.6, 0.6, 0.26, 1.2, 0.26, fur, { m = "Fabric" })
+			add(o, "DogPaw", "Ball", e * 0.3, 0.1, 0.72, 0.32, 0.2, 0.42, "#e8bd7a", { s = "Egg", m = "Fabric", lod = "fine" })
+			add(o, "DogHaunch", "Ball", e * 0.42, 0.65, -0.55, 0.5, 0.9, 1.1, fur, { s = "Egg", m = "Fabric" })
+		end
+		add(o, "DogTail", "Block", 0, 0.75, -1.2, 0.2, 0.2, 1.1, dark, { m = "Fabric", rx = -0.5 })
+		add(o, "DogCollar", "Cylinder", 0, 2.0, 0.75, 0.16, 0.95, 0.95, "#c62828", { rz = HALF_PI, rx = 0.35 })
+		add(o, "DogTag", "Cylinder", 0, 1.78, 1.18, 0.05, 0.22, 0.22, "#ffd23f", { m = "Metal", lod = "fine", ry = HALF_PI, rz = HALF_PI })
+		put(P, o, u, y, v, turn)
+	end
+	do
+		local q = byId.biscuit
+		local b = CityQuests.biscuit()
+		local t = b.trail
+		-- 1: paw prints out of the shop's door and half a bagel.
+		local g1 = at("biscuitTrail:1", q.id, t[1].thing, 0, 1)
+		for k = 0, 5 do
+			local e = if k % 2 == 0 then -0.35 else 0.35
+			add(g1.pieces, "Paw", "Ball", e, 0.03, -1.5 + k * 1.1, 0.42, 0.06, 0.5, "#6b4a2e", { s = "Egg" })
+		end
+		add(g1.pieces, "Bagel", "Cylinder", 1.2, 0.2, 0.6, 0.4, 1.1, 1.1, "#c98a3e", { rz = HALF_PI })
+		add(g1.pieces, "BagelHole", "Cylinder", 1.2, 0.22, 0.6, 0.42, 0.4, 0.4, "#8a6a4a", { rz = HALF_PI, lod = "fine" })
+		table.insert(out, g1)
+		-- 2: a bin knocked over, a string of sausages gone from it.
+		local g2 = at("biscuitTrail:2", q.id, t[2].thing, 0, 2)
+		add(g2.pieces, "Bin", "Cylinder", 0, 0.95, 0, 3, 1.9, 1.9, "#455a64", { m = "Metal", ry = 0.4 })
+		add(g2.pieces, "BinLid", "Cylinder", 2.1, 0.1, 1.4, 0.18, 2.1, 2.1, "#37474f", { rz = HALF_PI, m = "Metal" })
+		add(g2.pieces, "Wrapper", "Block", 1.6, 0.06, -0.8, 1, 0.08, 0.7, "#fafafa", { ry = 0.6 })
+		add(g2.pieces, "Wrapper", "Block", -1.2, 0.06, 1.1, 0.8, 0.08, 0.6, "#ffcc80", { ry = -0.3 })
+		add(g2.pieces, "Can", "Cylinder", 2.5, 0.25, -1.2, 0.9, 0.5, 0.5, "#c62828", { ry = 1.1 })
+		table.insert(out, g2)
+		-- 3: a planter dug up, soil and petals everywhere.
+		local g3 = at("biscuitTrail:3", q.id, t[3].thing, 0, 3)
+		add(g3.pieces, "Planter", "Block", 0, 0.9, 0, 2.6, 1.8, 2.6, "#8d6e63", { m = "Brick" })
+		add(g3.pieces, "Soil", "Block", 0, 1.82, 0, 2.3, 0.1, 2.3, "#4e342e", { m = "Ground" })
+		for k = 0, 6 do
+			local a = k * 0.9
+			add(g3.pieces, "Dirt", "Ball", math.cos(a) * (2 + k * 0.2), 0.08, math.sin(a) * (2 + k * 0.2), 0.8, 0.16, 0.7, "#4e342e", { s = "Egg", m = "Ground" })
+			add(g3.pieces, "Petal", "Block", math.cos(a + 0.4) * 2.4, 0.06, math.sin(a + 0.4) * 2.4, 0.3, 0.05, 0.25, if k % 2 == 0 then "#ec407a" else "#ffd23f", { ry = a, lod = "fine" })
+		end
+		add(g3.pieces, "Flower", "Ball", 1.8, 0.2, 1.6, 0.5, 0.4, 0.5, "#ec407a", { s = "Egg" })
+		add(g3.pieces, "Stem", "Block", 1.3, 0.1, 1.4, 1, 0.1, 0.1, "#43a047", { ry = 0.3 })
+		table.insert(out, g3)
+		-- 4: Biscuit begging at the burger bar, till you reach him.
+		local g4 = at("biscuitFound", q.id, t[4].thing, 0, 4, math.pi)
+		dog(g4.pieces, 0, 0, 0, math.pi)
+		g4.name = "Biscuit"
+		table.insert(out, g4)
+		-- Then home, sitting by Tess.
+		local home = at("biscuitHome", q.id, b.tess, 5, DONE)
+		dog(home.pieces, 2.4, 0, 0.6, 0.2)
+		home.name = "Biscuit"
+		table.insert(out, home)
+	end
+
+	-- 11. Busker's Blues: Leroy's pitch (a stool, a sign, a cup for coins; his open case full of
+	-- coins and the guitar in his hands once it's all back) and the three things where they turned up.
+	do
+		local q = byId.busker
+		local b = CityQuests.busker()
+		local pitch = at("buskerPitch", q.id, b.leroy, 0, DONE)
+		local P = pitch.pieces
+		add(P, "Stool", "Cylinder", -2.6, 2.3, -0.6, 0.25, 1.4, 1.4, "#6d4c33", { rz = HALF_PI, m = "Wood" })
+		for k = 0, 2 do
+			local a = k / 3 * math.pi * 2
+			add(P, "StoolLeg", "Block", -2.6 + math.cos(a) * 0.45, 1.1, -0.6 + math.sin(a) * 0.45, 0.14, 2.3, 0.14, "#4e342e", { m = "Wood" })
+		end
+		add(P, "Sign", "Block", 2.6, 0.9, -0.3, 2.6, 1.6, 0.15, "#f3ead2", { m = "Cardboard", ry = math.pi, rx = 0.25, text = "LEROY'S BLUES", tc = "#1f2a44", ts = "none", font = "PermanentMarker", pad = 0.08 })
+		add(P, "SignProp", "Block", 2.6, 0.7, 0.1, 2.4, 1.4, 0.1, "#c8a97e", { m = "Cardboard", rx = 0.35 })
+		table.insert(out, pitch)
+		local cup = at("buskerCup", q.id, b.leroy, 0, 3)
+		add(cup.pieces, "Cup", "Cylinder", 0.6, 0.35, 1.8, 0.7, 0.6, 0.6, "#fafafa", { rz = HALF_PI })
+		table.insert(out, cup)
+		local case = at("buskerCase", q.id, b.leroy, 4, DONE)
+		local C = case.pieces
+		add(C, "Case", "Block", 0.4, 0.25, 2.2, 1.5, 0.5, 4, "#1b1b1b", { m = "Leather", ry = 0.3 })
+		add(C, "CaseLining", "Block", 0.4, 0.52, 2.2, 1.3, 0.05, 3.7, "#7b1fa2", { m = "Fabric", ry = 0.3 })
+		add(C, "CaseLid", "Block", 1.35, 0.9, 1.95, 0.2, 1.5, 4, "#1b1b1b", { m = "Leather", ry = 0.3, rz = -0.5 })
+		for k = 0, 5 do
+			add(C, "Coin", "Cylinder", 0.2 + (k % 2) * 0.5, 0.58, 1.3 + k * 0.35, 0.06, 0.4, 0.4, "#ffd23f", { rz = HALF_PI, m = "Metal", lod = "fine" })
+		end
+		table.insert(out, case)
+		local giver = giverGroup("busker")
+		if giver then
+			giver.hold = { lo = 4, hi = DONE, what = "guitar" }
+		end
+		local l = b.lost
+		-- The guitar leaning by the record bar's door.
+		local g1 = at("buskerGuitar", q.id, l[1].thing, 0, 1)
+		local G = g1.pieces
+		add(G, "GuitarBody", "Ball", 0, 1.2, 0, 1.6, 1.9, 0.45, "#e65100", { s = "Egg", m = "Wood", rx = -0.15 })
+		add(G, "GuitarWaist", "Ball", 0, 2.2, -0.13, 1.25, 1.3, 0.42, "#e65100", { s = "Egg", m = "Wood", rx = -0.15 })
+		add(G, "GuitarHole", "Cylinder", 0, 1.75, 0.2, 0.05, 0.5, 0.5, "#3e2723", { ry = HALF_PI, rz = HALF_PI, lod = "fine", rx = -0.15 })
+		add(G, "GuitarNeck", "Block", 0, 3.7, -0.4, 0.3, 2.6, 0.18, "#5d4037", { m = "Wood", rx = -0.15 })
+		add(G, "GuitarHead", "Block", 0, 5.1, -0.62, 0.45, 0.6, 0.16, "#3e2723", { m = "Wood", rx = -0.15 })
+		table.insert(out, g1)
+		-- Its case under a café table.
+		local g2 = at("buskerCaseLost", q.id, l[2].thing, 0, 2)
+		table_(g2.pieces, 0, 0, 0, "#fafafa")
+		add(g2.pieces, "Case", "Block", 0.2, 0.3, 0, 3.8, 0.6, 1.4, "#1b1b1b", { m = "Leather", ry = 0.2 })
+		add(g2.pieces, "CaseHandle", "Block", 0.2, 0.68, 0.7, 0.8, 0.16, 0.16, "#424242", { m = "Rubber", ry = 0.2, lod = "fine" })
+		table.insert(out, g2)
+		-- The strings in their packet on a little easel by the gallery's door.
+		local g3 = at("buskerStrings", q.id, l[3].thing, 0, 3)
+		add(g3.pieces, "Easel", "Block", 0, 1.8, 0, 0.15, 3.6, 0.15, "#8d6b44", { m = "Wood", rx = -0.2 })
+		add(g3.pieces, "EaselLeg", "Block", -0.7, 1.7, 0.2, 0.15, 3.5, 0.15, "#8d6b44", { m = "Wood", rz = 0.2, rx = 0.1 })
+		add(g3.pieces, "EaselLeg", "Block", 0.7, 1.7, 0.2, 0.15, 3.5, 0.15, "#8d6b44", { m = "Wood", rz = -0.2, rx = 0.1 })
+		add(g3.pieces, "Packet", "Block", 0, 2.6, -0.25, 1.4, 1.6, 0.12, "#1565c0", { ry = math.pi, rx = 0.2, text = "STRINGS", tc = "#ffd23f", ts = "none", font = "LuckiestGuy", pad = 0.12 })
+		add(g3.pieces, "Shelf", "Block", 0, 1.75, -0.18, 1.6, 0.12, 0.5, "#8d6b44", { m = "Wood" })
+		table.insert(out, g3)
+	end
+
+	-- 12. Paint the Town: Zia's wall (blank, then her mural once it's done), her paint pots, and a
+	-- pot of each colour waiting outside its shop.
+	do
+		local q = byId.paint
+		local p = CityQuests.paint()
+		local wall = at("paintWall", q.id, p.wall, 0, DONE)
+		local W = wall.pieces
+		local WW, WH = 30, 13
+		add(W, "Wall", "Block", 0, WH / 2, 0, WW, WH, 1.6, "#c9b8a6", { m = "Brick", solid = true })
+		add(W, "WallCap", "Block", 0, WH + 0.25, 0, WW + 0.6, 0.5, 2.0, "#9e9e9e", { m = "Concrete" })
+		add(W, "WallFoot", "Block", 0, 0.4, 0, WW + 0.4, 0.8, 2.0, "#9e9e9e", { m = "Concrete" })
+		for _, e in { -1, 1 } do
+			add(W, "Pier", "Block", e * (WW / 2 + 0.3), WH / 2, 0, 1.2, WH + 0.4, 2.2, "#a1887f", { m = "Brick" })
+		end
+		table.insert(out, wall)
+		-- (The mural, on the wall's street face (+v), once it's done.)
+		local mural = at("paintMural", q.id, p.wall, DONE, DONE)
+		local M = mural.pieces
+		local f = 0.85
+		local cols = { "#e53935", "#fdd835", "#43a047", "#1e88e5" }
+		for k, c in cols do
+			add(M, "Stripe", "Block", 0, 1.6 + (k - 1) * 2.6, f, WW - 1, 2.2, 0.1, c, { rz = (k - 2.5) * 0.04 })
+		end
+		add(M, "Sun", "Cylinder", -9, 9, f + 0.06, 0.1, 6, 6, "#ffb300", { ry = HALF_PI, rz = HALF_PI })
+		for k = 0, 7 do
+			local a = k / 8 * math.pi * 2
+			add(M, "Ray", "Block", -9 + math.cos(a) * 4.2, 9 + math.sin(a) * 4.2, f + 0.08, 0.6, 2, 0.08, "#ffb300", { rz = a - HALF_PI, lod = "fine" })
+		end
+		add(M, "Words", "Block", 4, 9.5, f + 0.12, 18, 4, 0.08, "#ffffff", { t = 1, ry = math.pi, text = "MERIDIAN", tc = "#1b1b1b", ts = "#ffffff", font = "PermanentMarker", pad = 0.04 })
+		for k = 0, 5 do
+			add(M, "Splat", "Ball", -12 + k * 5, 0.9 + (k % 3) * 0.4, f + 0.1, 1.2, 1.1, 0.1, cols[k % 4 + 1], { s = "Egg", lod = "fine" })
+		end
+		table.insert(out, mural)
+		-- Zia's pots and a drop cloth by her, filling up as she gets each colour.
+		local cloth = at("paintCloth", q.id, p.zia, 0, DONE)
+		add(cloth.pieces, "DropCloth", "Block", -3.4, 0.04, 0.2, 4, 0.06, 3, "#efebe0", { m = "Fabric" })
+		add(cloth.pieces, "Ladder", "Block", 4.2, 3, -1.2, 1.6, 6, 0.2, "#90a4ae", { m = "Metal", rx = 0.18 })
+		table.insert(out, cloth)
+		for k, sh in p.shops do
+			local col = CityQuests.COLOURS[k].colour
+			local function pot(P: { Piece }, u: number, v: number)
+				add(P, "Pot", "Cylinder", u, 0.6, v, 1.2, 1.1, 1.1, "#b0bec5", { rz = HALF_PI, m = "Metal" })
+				add(P, "PotPaint", "Cylinder", u, 1.22, v, 0.06, 0.95, 0.95, col, { rz = HALF_PI })
+				add(P, "PotLabel", "Cylinder", u, 0.6, v, 0.6, 1.14, 1.14, col, { rz = HALF_PI, lod = "fine" })
+				add(P, "Drip", "Block", u + 0.5, 0.9, v, 0.12, 0.6, 0.12, col, { lod = "fine" })
+			end
+			local g = at(`paintPot:{k}`, q.id, sh.thing, 0, k)
+			pot(g.pieces, 0, 0)
+			add(g.pieces, "Splash", "Ball", 0.8, 0.03, 0.9, 1.2, 0.06, 0.9, col, { s = "Egg" })
+			table.insert(out, g)
+			local got = at(`paintGot:{k}`, q.id, p.zia, k + 1, DONE)
+			pot(got.pieces, -4.8 + (k - 1) * 1.3, 0.6)
+			table.insert(out, got)
+		end
+	end
+
+	-- 14. Cat Up a Tree: at each tree, a bough out of its canopy with the cat on it (till rescued),
+	-- and the way up: a ladder (an unseen climbable truss with the ladder drawn over it), a stair of
+	-- crates, or a ladder with a firefighter footing it. The cats curl up in a basket by Captain
+	-- Reyes once they're down.
+	local function cat(P: { Piece }, u: number, y: number, v: number, turn: number, fur: string)
+		local o: { Piece } = {}
+		add(o, "CatBody", "Ball", 0, 0.55, -0.1, 0.8, 0.9, 1.2, fur, { s = "Egg", m = "Fabric" })
+		add(o, "CatHead", "Ball", 0, 1.25, 0.35, 0.7, 0.62, 0.62, fur, { s = "Egg", m = "Fabric" })
+		for _, e in { -1, 1 } do
+			add(o, "CatEar", "Wedge", e * 0.2, 1.62, 0.32, 0.18, 0.3, 0.22, fur, { m = "Fabric" })
+			add(o, "CatEye", "Ball", e * 0.14, 1.3, 0.64, 0.12, 0.14, 0.05, "#7cb342", { s = "Egg", lod = "fine" })
+			add(o, "CatPaw", "Ball", e * 0.18, 0.08, 0.4, 0.2, 0.16, 0.3, fur, { s = "Egg", m = "Fabric", lod = "fine" })
+		end
+		add(o, "CatNose", "Ball", 0, 1.18, 0.66, 0.08, 0.06, 0.04, "#f48fb1", { s = "Egg", lod = "fine" })
+		add(o, "CatTail", "Block", 0.35, 0.9, -0.75, 0.14, 0.14, 1.1, fur, { m = "Fabric", rx = -0.8, ry = 0.3 })
+		put(P, o, u, y, v, turn)
+	end
+	do
+		local q = byId.cats
+		local c = CityQuests.cats()
+		local FURS = { "#ff9800", "#424242", "#eeeeee" }
+		local BY = CityQuests.BOUGH_Y
+		local WOOD, WOOD_D = "#6d4c33", "#4e3b2a"
+		for k, t in c.trees do
+			local reach = t.out
+			local g = group(`catTree:{k}`, q.id, t.x, t.y, t.z, t.yaw, 0, DONE)
+			local P = g.pieces
+			-- The bough: a thick branch out from the trunk, a plank deck along it to stand on.
+			add(P, "Bough", "Cylinder", 0, BY - 0.5, reach / 2, reach + 2, 1.1, 1.1, WOOD_D, { m = "Wood", ry = HALF_PI, rz = HALF_PI + 0.08 })
+			add(P, "BoughDeck", "Block", 0, BY - 0.2, reach, 4, 0.4, 4.4, WOOD, { m = "WoodPlanks", solid = true })
+			add(P, "Twig", "Cylinder", 1.4, BY + 0.6, reach + 1.2, 2.2, 0.3, 0.3, WOOD_D, { m = "Wood", rz = 0.8 })
+			add(P, "Leaves", "Ball", 1.9, BY + 1.5, reach + 1.6, 1.8, 1.4, 1.8, if winter then "#dfe8ec" else "#4f7a3a", { s = "Egg", m = if winter then "Snow" else "Grass", lod = "fine" })
+			local edge = reach + 2.2
+			if t.how == "crates" then
+				-- Four stacks, 1 to 4 crates high, stepping up out to the bough's end.
+				for s_ = 1, 4 do
+					local cv = edge + 1.5 + (4 - s_) * 3
+					for h = 1, s_ do
+						local cy = (h - 0.5) * CityQuests.CRATE_H
+						add(P, "Crate", "Block", 0, cy, cv, 3, CityQuests.CRATE_H, 3, "#b08a5a", { m = "WoodPlanks", solid = true, ry = (h + s_) % 2 * 0.05 })
+						add(P, "CrateBand", "Block", 0, cy, cv, 3.06, 0.3, 3.06, "#8d6b44", { m = "Wood", lod = "fine" })
+					end
+				end
+			else
+				-- The ladder: its truss (whole studs, its foot on the ground), rails and rungs on it.
+				local lv = edge + 1
+				local H = CityQuests.LADDER_H
+				add(P, "LadderTruss", "Truss", 0, H / 2, lv, 2, H, 2, "#000000", { t = 1, solid = true })
+				for _, e in { -1, 1 } do
+					add(P, "LadderRail", "Block", e * 0.9, H / 2, lv + 0.95, 0.22, H, 0.3, "#c0c6ca", { m = "Metal" })
+				end
+				for r = 1, H - 1 do
+					add(P, "LadderRung", "Cylinder", 0, r, lv + 0.95, 1.8, 0.18, 0.18, "#9ea7ad", { m = "Metal", lod = if r % 2 == 0 then "near" else "fine" })
+				end
+				add(P, "LadderFoot", "Block", 0, 0.1, lv + 0.95, 2.2, 0.2, 0.6, "#212121", { m = "Rubber" })
+			end
+			table.insert(out, g)
+			-- The cat, on the bough till it's down.
+			local cg = group(`catUp:{k}`, q.id, t.x, t.y, t.z, t.yaw, 0, k)
+			cat(cg.pieces, -0.6, BY, reach + 0.4, math.pi + 0.5, FURS[k])
+			table.insert(out, cg)
+			if t.how == "crew" then
+				-- Firefighter Jo, footing the ladder, facing the tree.
+				local jx, jz = t.x + math.sin(t.yaw) * (edge + 3.6), t.z + math.cos(t.yaw) * (edge + 3.6)
+				local jo = group(`catCrew:{k}`, q.id, jx, t.y, jz, t.yaw + math.pi, 0, DONE)
+				jo.folk = SideQuests.LOOKS.firefighter
+				jo.name = "Firefighter Jo"
+				table.insert(out, jo)
+			end
+		end
+		-- The basket by Captain Reyes, a cat more in it for each one down.
+		local basket = at("catBasket", q.id, c.reyes, 0, DONE)
+		add(basket.pieces, "Basket", "Cylinder", 3.4, 0.55, 0.6, 1.1, 3.2, 3.2, "#c49a6c", { rz = HALF_PI, m = "Fabric" })
+		add(basket.pieces, "Blanket", "Cylinder", 3.4, 1.05, 0.6, 0.12, 2.8, 2.8, "#5c6bc0", { rz = HALF_PI, m = "Fabric" })
+		table.insert(out, basket)
+		for k = 1, 3 do
+			local home = at(`catHome:{k}`, q.id, c.reyes, k + 1, DONE)
+			cat(home.pieces, 3.4 + (k - 2) * 0.85, 0.95, 0.6 + (k % 2) * 0.4, k * 1.7, FURS[k])
+			table.insert(out, home)
+		end
+	end
+
+	-- 13. Mascot Mix-Up: the four parts of Comet's costume, each outside its shop till found.
+	do
+		local q = byId.mascot
+		local m = CityQuests.mascot()
+		local BLUE, GOLD = "#1565c0", "#ffd23f"
+		for k, pt in m.parts do
+			local g = at(`mascotPart:{k}`, q.id, pt.thing, 0, k)
+			local P = g.pieces
+			if k == 1 then
+				-- His big foam head: a gold star-ball with goggle eyes and a grin.
+				add(P, "Head", "Ball", 0, 2, 0, 3.6, 3.4, 3.4, GOLD, { s = "Egg", m = "Fabric" })
+				for _, e in { -1, 1 } do
+					add(P, "Eye", "Ball", e * 0.75, 2.5, 1.55, 1, 1.15, 0.5, "#ffffff", { s = "Egg" })
+					add(P, "Pupil", "Ball", e * 0.7, 2.45, 1.8, 0.42, 0.5, 0.2, "#1b1b1b", { s = "Egg", lod = "fine" })
+				end
+				add(P, "Grin", "Block", 0, 1.35, 1.62, 1.6, 0.35, 0.3, "#c62828", { rx = 0.3 })
+				for j = 0, 4 do
+					local a = j / 5 * math.pi * 2
+					add(P, "Spike", "Wedge", math.cos(a) * 1.6, 3.4 + math.sin(a) * 0.3, math.sin(a) * 1.4 - 0.3, 0.8, 1.2, 0.8, GOLD, { m = "Fabric", ry = a })
+				end
+				add(P, "Band", "Block", 0, 3.2, 0, 3.5, 0.4, 3.3, BLUE, { m = "Fabric" })
+			elseif k == 2 then
+				for _, e in { -1, 1 } do
+					add(P, "Glove", "Ball", e * 1.1, 0.75, 0, 1.6, 1.4, 1.9, "#fafafa", { s = "Egg", m = "Fabric", ry = e * 0.3 })
+					add(P, "Thumb", "Ball", e * 1.1 + e * 0.6, 0.95, 0.5, 0.6, 0.6, 0.8, "#fafafa", { s = "Egg", m = "Fabric", lod = "fine" })
+					add(P, "Cuff", "Cylinder", e * 1.1, 0.75, -1, 0.5, 1.3, 1.3, BLUE, { ry = HALF_PI + e * 0.3, m = "Fabric" })
+				end
+			elseif k == 3 then
+				-- His comet's tail out of a bin: gold flames striped blue.
+				add(P, "Bin", "Cylinder", 0, 1.6, 0, 3.2, 2, 2, "#455a64", { rz = HALF_PI, m = "Metal" })
+				for j = 0, 3 do
+					add(P, "Tail", "Ball", 0.3 + j * 0.5, 3.4 + j * 0.9, 0.1, 1.4 - j * 0.25, 1.3, 1.4 - j * 0.25, if j % 2 == 0 then GOLD else BLUE, { s = "Egg", m = "Fabric" })
+				end
+			else
+				for _, e in { -1, 1 } do
+					add(P, "Shoe", "Ball", e * 1.2, 0.7, 0.3, 1.5, 1.3, 2.8, "#c62828", { s = "Egg", m = "Fabric" })
+					add(P, "Sole", "Block", e * 1.2, 0.12, 0.3, 1.5, 0.24, 2.7, "#fafafa", { m = "Rubber" })
+					add(P, "Lace", "Block", e * 1.2, 1.3, 0.6, 0.9, 0.12, 0.25, "#fafafa", { lod = "fine" })
+				end
+			end
+			table.insert(out, g)
+		end
+		-- By Comet: a METEORS banner on a stand, and a foam finger.
+		local stand = at("mascotStand", q.id, m.comet, 0, DONE)
+		add(stand.pieces, "BannerPole", "Cylinder", -3.4, 3.6, -0.4, 7.2, 0.25, 0.25, "#cfd8dc", { rz = HALF_PI, m = "Metal" })
+		add(stand.pieces, "BannerFoot", "Cylinder", -3.4, 0.1, -0.4, 0.2, 1.4, 1.4, "#90a4ae", { rz = HALF_PI, m = "Metal" })
+		add(stand.pieces, "Banner", "Block", -3.4, 5.4, -0.25, 3.4, 2.4, 0.08, BLUE, { m = "Fabric", text = "GO METEORS", tc = GOLD, ts = "none", both = true, font = "LuckiestGuy", pad = 0.1 })
+		table.insert(out, stand)
+	end
+	-- ---- The Midnight Museum (shared/Museum, CityQuests.torn): the painting's five torn pieces
+	-- round the city, each in its own spot till picked up, and Old Mo, the night guard, at the
+	-- museum's steps after dark. (The museum itself, the frame and the heist wing: client/Museum.)
+	do
+		local q = byId.museum
+		local NIGHT, GILT = "#1d2d5a", "#d4af37"
+		-- A torn scrap of The Midnight Garden: dark blue night, a gold moon or star painted on it,
+		-- ragged edges (small chips turned off its sides), lying at a tilt.
+		local function scrap(P: { Piece }, u: number, y: number, v: number, ry: number, rx: number, k: number)
+			add(P, "Scrap", "Block", u, y, v, 2.4, 0.06, 1.8, NIGHT, { m = "Fabric", ry = ry, rx = rx })
+			local c, s_ = math.cos(ry), math.sin(ry)
+			local function on(du: number, dv: number): (number, number)
+				return u + du * c + dv * s_, v - du * s_ + dv * c
+			end
+			local a1, b1 = on(1.1, 0.7)
+			add(P, "ScrapTear", "Block", a1, y + 0.01, b1, 0.7, 0.07, 0.6, NIGHT, { m = "Fabric", ry = ry + 0.6, rx = rx })
+			local a2, b2 = on(-1.0, -0.75)
+			add(P, "ScrapTear", "Block", a2, y + 0.01, b2, 0.6, 0.07, 0.5, NIGHT, { m = "Fabric", ry = ry - 0.5, rx = rx })
+			local a3, b3 = on(0.4, -0.1)
+			add(P, "ScrapPaint", "Cylinder", a3, y + 0.05, b3, 0.04, 0.7, 0.7, GILT, { rz = HALF_PI, ry = ry, lod = "fine" })
+			local a4, b4 = on(-0.5, 0.35)
+			add(P, "ScrapPaint", "Block", a4, y + 0.05, b4, 0.9, 0.04, 0.3, "#3d6b4a", { ry = ry + 0.2, lod = "fine" })
+			local a5, b5 = on(-0.15, 0.95)
+			add(P, "ScrapFrame", "Block", a5, y + 0.04, b5, 1.6, 0.08, 0.14, GILT, { m = "Metal", ry = ry, rx = rx, lod = "fine" })
+			local _ = k
+		end
+		for k, t in CityQuests.torn() do
+			local g = at(`tornPiece:{k}`, q.id, t.thing, 0, k)
+			local P = g.pieces
+			if t.where == "steamer" then
+				-- A noodle bar's street stall: a little table, a stack of bamboo steamers, the scrap
+				-- poking out from under the top one's lid.
+				add(P, "StallTable", "Block", 0, 1.5, 0, 3.6, 0.24, 2.2, "#7a2a22", { m = "Wood", solid = true })
+				for _, e in { { -1.6, -0.9 }, { 1.6, -0.9 }, { -1.6, 0.9 }, { 1.6, 0.9 } } do
+					add(P, "StallLeg", "Block", e[1], 0.7, e[2], 0.2, 1.4, 0.2, "#5a1f19", { m = "Wood" })
+				end
+				for j = 0, 2 do
+					add(P, "Steamer", "Cylinder", -0.4, 1.86 + j * 0.5, 0, 0.48, 1.7, 1.7, "#c9a46a", { rz = HALF_PI, m = "Wood" })
+					add(P, "SteamerBand", "Cylinder", -0.4, 1.86 + j * 0.5, 0, 0.12, 1.78, 1.78, "#a07d48", { rz = HALF_PI, m = "Wood", lod = "fine" })
+				end
+				add(P, "SteamerLid", "Cylinder", -0.4, 3.36, 0, 0.3, 1.8, 1.8, "#b8925a", { rz = HALF_PI, m = "Wood" })
+				add(P, "LidKnob", "Ball", -0.4, 3.6, 0, 0.4, 0.3, 0.4, "#8a6a3e", { s = "Egg", m = "Wood", lod = "fine" })
+				scrap(P, 0.6, 3.3, 0.5, 0.5, -0.25, k)
+				add(P, "Bowl", "Ball", 1.1, 1.85, -0.3, 1, 0.5, 1, "#f5f0e6", { s = "Egg" })
+				add(P, "Chopsticks", "Block", 1.1, 2.15, -0.3, 0.08, 0.08, 1.4, "#6d4c33", { ry = 0.4, lod = "fine" })
+			elseif t.where == "crates" then
+				-- A fishmonger's crates stacked by the door, the scrap wedged between the top two.
+				for j, c in { { -0.8, 0.7, 0, 0 }, { 0.9, 0.7, 0.1, 0.1 }, { 0, 2.1, 0, -0.1 } } do
+					add(P, "FishCrate", "Block", c[1], c[2], c[3], 1.8, 1.4, 1.6, "#9c7a4e", { m = "WoodPlanks", ry = c[4], solid = true })
+					add(P, "CrateSlat", "Block", c[1], c[2] + 0.2, c[3] + 0.81, 1.7, 0.22, 0.06, "#7d5f3a", { m = "WoodPlanks", ry = c[4], lod = "fine" })
+					local _ = j
+				end
+				add(P, "Ice", "Block", 0, 2.86, 0, 1.6, 0.12, 1.4, "#e8f4f8", { m = "Ice" })
+				for j = 0, 2 do
+					add(P, "Fish", "Ball", -0.5 + j * 0.5, 2.98, -0.2 + j * 0.15, 0.4, 0.3, 1.2, "#9fb3c2", { s = "Egg", m = "Metal", ry = 0.3 * j })
+				end
+				scrap(P, 0.95, 1.5, 0.85, -0.3, -1.3, k)
+			elseif t.where == "door" then
+				-- A brass rope stand by the bank's doors, the scrap caught on its rope.
+				for _, e in { -1.6, 1.6 } do
+					add(P, "RopePost", "Cylinder", e, 1.5, 0, 3, 0.3, 0.3, GILT, { rz = HALF_PI, m = "Metal", solid = true })
+					add(P, "RopeFoot", "Cylinder", e, 0.08, 0, 0.16, 1.1, 1.1, GILT, { rz = HALF_PI, m = "Metal" })
+					add(P, "RopeTop", "Ball", e, 3.05, 0, 0.45, 0.45, 0.45, GILT, { m = "Metal" })
+				end
+				for j = 0, 4 do
+					local x = -1.4 + j * 0.7
+					add(P, "Rope", "Block", x, 2.55 - math.sin(j / 4 * math.pi) * 0.45, 0, 0.75, 0.2, 0.2, "#8e1b1b", { m = "Fabric", rz = (j - 2) * -0.25 })
+				end
+				scrap(P, 0.2, 1.75, 0.1, 0.2, -1.35, k)
+			elseif t.where == "lostfound" then
+				-- The arena's lost-and-found box: a cap, a foam finger, an umbrella, the scrap on top.
+				add(P, "LostBox", "Block", 0, 1.1, 0, 3, 2.2, 2, "#1565c0", { m = "Wood", solid = true })
+				add(P, "LostSign", "Block", 0, 1.3, 1.02, 2.8, 0.9, 0.06, "#1565c0", { text = "LOST & FOUND", tc = "#ffd23f", ts = "none", font = "LuckiestGuy", pad = 0.1, ry = math.pi })
+				add(P, "Cap", "Ball", -0.8, 2.35, -0.2, 0.9, 0.5, 0.9, "#c62828", { s = "Egg", m = "Fabric" })
+				add(P, "CapPeak", "Block", -0.8, 2.25, 0.35, 0.7, 0.06, 0.5, "#c62828", { m = "Fabric", lod = "fine" })
+				add(P, "FoamFinger", "Block", 0.9, 2.9, -0.4, 0.7, 1.6, 0.3, "#ffd23f", { m = "Fabric", rz = -0.2 })
+				add(P, "Umbrella", "Cylinder", 1.3, 1.9, 0.5, 3.4, 0.14, 0.14, "#263238", { rz = HALF_PI - 0.35 })
+				scrap(P, 0, 2.24, 0.2, -0.2, 0, k)
+			else
+				-- A crate of old records out on the step, the scrap tucked in among them.
+				add(P, "RecordCrate", "Block", 0, 0.8, 0, 2.6, 1.6, 1.8, "#b07a3c", { m = "WoodPlanks", solid = true })
+				for j = 0, 7 do
+					add(P, "Record", "Block", -1.05 + j * 0.3, 1.55, 0, 0.06, 1.5, 1.5, if j % 3 == 0 then "#1b1b1b" elseif j % 3 == 1 then "#c62828" else "#f9a825", { rz = 0.15 })
+				end
+				add(P, "RecordSign", "Block", 0, 0.9, 0.92, 2.2, 0.7, 0.06, "#fafafa", { text = "50c", tc = "#1b1b1b", ts = "none", font = "PermanentMarker", pad = 0.1, ry = math.pi })
+				scrap(P, 0.3, 2.2, 0, 0.1, -1.35, k)
+			end
+			table.insert(out, g)
+		end
+		-- Old Mo, the night guard, at the foot of the museum's steps after dark (his riddle is a
+		-- step: he waves when you've all five pieces).
+		local sp = Museum.spots()
+		local mo = person("museumGuard", q.id, sp.guard, 0, DONE, "nightguard", "Old Mo")
+		mo.night = true
+		mo.wave, mo.waveTill = 6, 6
+		add(mo.pieces, "GuardLantern", "Cylinder", 1.6, 0.6, 0.6, 1.2, 0.8, 0.8, "#2b2b33", { rz = HALF_PI, m = "Metal" })
+		add(mo.pieces, "GuardLanternGlow", "Block", 1.6, 0.65, 0.6, 0.55, 0.7, 0.55, "#ffd27a", { m = "Neon", t = 0.1, light = { colour = "#ffcf7a", range = 12, brightness = 0.8 } })
+		-- The sleeping guard in the heist wing's gallery, in his chair (shared/Museum.GUARD).
+		local gd = Museum.spot(Museum.GUARD.a, Museum.GUARD.l + 1.4, Museum.P, 0, 1)
+		person("museumSleeper", q.id, gd, 0, DONE, "sleeper", "")
+	end
+	-- ---- The Phantom of the Highway (shared/Phantom): the four roadside memorials, always there
+	-- (the story is the town's). (The pale car itself, its races and its prize: client/Phantom.)
+	do
+		local sp = Phantom.spots()
+		for _, m in Phantom.MEMORIALS do
+			local at = sp[m.id]
+			local g = group(`memorial:{m.id}`, "phantom", at.x, at.y, at.z, at.yaw, 0, DONE)
+			for _, piece in Phantom.memorial(m, m.id == "danny") do
+				table.insert(g.pieces, piece)
+			end
+			table.insert(out, g)
+		end
+	end
+
+	-- ---- The cliff camps' everyday quests (shared/CampQuests) -----------------------------------
+	-- A pine (the camps' own: one of the towns' pine trees, client/TownTrees).
+	local function pine(P: { Piece }, u: number, y: number, v: number, h: number)
+		FarmProps.pine(P, u, y, v, h / 1.2, winter)
+	end
+	-- A boulder: three lumps of grey granite.
+	local function boulder(P: { Piece }, u: number, y: number, v: number, s_: number, solid: boolean)
+		add(P, "Rock", "Ball", u, y + s_ * 0.35, v, s_ * 1.3, s_ * 0.9, s_, "#8a8d8f", { s = "Egg", m = "Slate", solid = solid })
+		add(P, "Rock", "Ball", u + s_ * 0.45, y + s_ * 0.2, v - s_ * 0.3, s_ * 0.8, s_ * 0.55, s_ * 0.7, "#7b7e80", { s = "Egg", m = "Slate", solid = solid })
+		add(P, "Rock", "Ball", u - s_ * 0.4, y + s_ * 0.15, v + s_ * 0.35, s_ * 0.6, s_ * 0.4, s_ * 0.55, "#9a9c9e", { s = "Egg", m = "Slate" })
+		if winter then
+			add(P, "RockSnow", "Ball", u, y + s_ * 0.72, v, s_ * 1.05, s_ * 0.22, s_ * 0.8, "#eef3f6", { s = "Egg", m = "Snow" })
+		end
+	end
+	-- A fire ring of stones, logs in it (lit: flames and a glow).
+	local function fireRing(P: { Piece }, u: number, y: number, v: number, lit: boolean)
+		for k = 0, 7 do
+			local a = k / 8 * math.pi * 2
+			add(P, "FireStone", "Ball", u + math.cos(a) * 1.5, y + 0.25, v + math.sin(a) * 1.5, 0.8, 0.55, 0.7, "#6f6f6f", { s = "Egg", m = "Slate" })
+		end
+		for k = 0, 2 do
+			add(P, "FireLog", "Cylinder", u, y + 0.35, v, 2, 0.35, 0.35, "#4e342e", { m = "Wood", ry = k * 1.05 })
+		end
+		if lit then
+			add(P, "Flame", "Ball", u, y + 1.0, v, 0.9, 1.5, 0.9, "#ff9f43", { s = "Egg", m = "Neon", t = 0.2, light = { colour = "#ffb366", range = 16, brightness = 1 } })
+			add(P, "Flame", "Ball", u + 0.2, y + 0.8, v - 0.1, 0.6, 1, 0.6, "#ffd166", { s = "Egg", m = "Neon", t = 0.1 })
+		else
+			add(P, "Ash", "Cylinder", u, y + 0.08, v, 0.1, 2.2, 2.2, "#4a4a4a", { rz = HALF_PI })
+			add(P, "Smoke", "Ball", u + 0.3, y + 3, v, 1.4, 2.4, 1.4, "#cfd8dc", { s = "Egg", t = 0.55 })
+			add(P, "Smoke", "Ball", u + 0.8, y + 5.5, v + 0.3, 2, 2.6, 2, "#cfd8dc", { s = "Egg", t = 0.7 })
+		end
+	end
+	-- A hiker's rucksack, set down.
+	local function rucksack(P: { Piece }, u: number, y: number, v: number, turn: number, c: string)
+		local o: { Piece } = {}
+		add(o, "Pack", "Block", 0, 1.1, 0, 1.5, 2.2, 1, c, { m = "Fabric" })
+		add(o, "PackTop", "Ball", 0, 2.25, 0, 1.5, 0.6, 1, c, { s = "Egg", m = "Fabric" })
+		add(o, "PackPocket", "Block", 0, 0.8, -0.55, 1.1, 0.9, 0.25, "#37474f", { m = "Fabric" })
+		add(o, "BedRoll", "Cylinder", 0, 2.65, 0.1, 1.8, 0.6, 0.6, "#8d6e63", { m = "Fabric" })
+		put(P, o, u, y, v, turn)
+	end
+	-- A bird (shape by kind): body, head, beak, wings, tail, legs.
+	local function bird(P: { Piece }, u: number, y: number, v: number, turn: number, kind: string)
+		local o: { Piece } = {}
+		local s_, body, head, beak, belly, leg = 1, "#5d4037", "#5d4037", "#ffb300", "#6d4c41", "#ffb300"
+		local long = false
+		if kind == "eagle" then
+			s_, body, head, beak, belly = 1.6, "#4e342e", "#c8a24a", "#ffca28", "#3e2723"
+		elseif kind == "heron" then
+			s_, body, head, beak, belly, leg, long = 1.4, "#78909c", "#b0bec5", "#f9a825", "#cfd8dc", "#5d4037", true
+		elseif kind == "kingfisher" then
+			s_, body, head, beak, belly, leg = 0.55, "#0288d1", "#0277bd", "#212121", "#ff8f00", "#e65100"
+		elseif kind == "owl" then
+			s_, body, head, beak, belly, leg = 1.1, "#f5f5f5", "#fafafa", "#424242", "#eeeeee", "#9e9e9e"
+		end
+		local ly = if long then 3.2 * s_ else 0.5 * s_
+		if long then
+			for _, e in { -1, 1 } do
+				add(o, "BirdLeg", "Block", e * 0.18 * s_, ly / 2, 0, 0.12, ly, 0.12, leg)
+			end
+		else
+			for _, e in { -1, 1 } do
+				add(o, "BirdFoot", "Block", e * 0.22 * s_, 0.08, 0.15 * s_, 0.22 * s_, 0.16, 0.45 * s_, leg)
+			end
+		end
+		local by = ly + 0.6 * s_
+		if kind == "owl" then
+			add(o, "BirdBody", "Ball", 0, by + 0.2 * s_, 0, 1.3 * s_, 1.6 * s_, 1.2 * s_, body, { s = "Egg", m = "Fabric" })
+			add(o, "BirdHead", "Ball", 0, by + 1.25 * s_, 0.05, 1.05 * s_, 0.9 * s_, 0.95 * s_, head, { s = "Egg", m = "Fabric" })
+			for _, e in { -1, 1 } do
+				add(o, "OwlEye", "Ball", e * 0.22 * s_, by + 1.3 * s_, 0.48 * s_, 0.3 * s_, 0.3 * s_, 0.1, "#ffd600", { s = "Egg", m = "Neon" })
+				add(o, "OwlPupil", "Ball", e * 0.22 * s_, by + 1.3 * s_, 0.53 * s_, 0.13 * s_, 0.13 * s_, 0.05, "#111111", { s = "Egg" })
+			end
+			for k = 1, 5 do
+				add(o, "OwlFleck", "Ball", (hash(k, 3) - 0.5) * 0.8 * s_, by + (hash(k, 4) - 0.2) * 0.9 * s_, 0.6 * s_, 0.12 * s_, 0.08 * s_, 0.04, "#455a64", { s = "Egg", lod = "fine" })
+			end
+			add(o, "BirdBeak", "Wedge", 0, by + 1.08 * s_, 0.5 * s_, 0.14 * s_, 0.24 * s_, 0.16 * s_, beak, { rx = math.pi })
+		else
+			add(o, "BirdBody", "Ball", 0, by, 0, 0.9 * s_, 0.9 * s_, 1.6 * s_, body, { s = "Egg", m = "Fabric", rx = -0.35 })
+			add(o, "BirdBelly", "Ball", 0, by - 0.12 * s_, 0.2 * s_, 0.75 * s_, 0.7 * s_, 1.0 * s_, belly, { s = "Egg", m = "Fabric", rx = -0.35 })
+			local neck = if long then 1.6 * s_ else 0.5 * s_
+			local hy, hv = by + neck + 0.1 * s_, (if long then 0.95 else 0.7) * s_
+			if long then
+				-- (An S: forward off the breast, back, then up to the head, each joint a ball.)
+				local pts = { { by + 0.2 * s_, 0.55 * s_ }, { by + neck * 0.45, 1.05 * s_ }, { by + neck * 0.8, 0.7 * s_ }, { hy - 0.15 * s_, hv - 0.1 * s_ } }
+				for k = 1, #pts - 1 do
+					local a, b = pts[k], pts[k + 1]
+					local dy, dz = b[1] - a[1], b[2] - a[2]
+					local len = math.sqrt(dy * dy + dz * dz)
+					add(o, "BirdNeck", "Block", 0, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, 0.2 * s_, len + 0.1, 0.2 * s_, head, { m = "Fabric", rx = math.atan2(dz, dy) })
+					add(o, "NeckJoint", "Ball", 0, b[1], b[2], 0.22 * s_, 0.22 * s_, 0.22 * s_, head, { m = "Fabric" })
+				end
+			end
+			add(o, "BirdHead", "Ball", 0, hy, hv, 0.62 * s_, 0.6 * s_, 0.7 * s_, head, { s = "Egg", m = "Fabric" })
+			for _, e in { -1, 1 } do
+				add(o, "BirdEye", "Ball", e * 0.26 * s_, hy + 0.08 * s_, hv + 0.12 * s_, 0.1 * s_, 0.1 * s_, 0.1 * s_, "#111111", { s = "Egg", lod = "fine" })
+			end
+			local bl = (if long or kind == "kingfisher" then 1.1 else 0.45) * s_
+			add(o, "BirdBeak", "Wedge", 0, hy - 0.05 * s_, hv + 0.3 * s_ + bl / 2, 0.16 * s_, 0.18 * s_, bl, beak, {})
+			-- (Folded along the back: flat to the body's sides, their tips past the tail.)
+			for _, e in { -1, 1 } do
+				add(o, "BirdWing", "Ball", e * 0.34 * s_, by + 0.12 * s_, -0.3 * s_, 0.14 * s_, 0.55 * s_, 1.5 * s_, if kind == "eagle" then "#3e2723" else body, { s = "Egg", m = "Fabric", rx = -0.3 })
+			end
+			add(o, "BirdTail", "Block", 0, by - 0.1 * s_, -1 * s_, 0.5 * s_, 0.1 * s_, 0.8 * s_, if kind == "eagle" then "#3e2723" else body, { m = "Fabric", rx = 0.35 })
+			if kind == "heron" then
+				add(o, "Plume", "Block", 0, hy + 0.15 * s_, hv - 0.55 * s_, 0.06, 0.06, 0.8 * s_, "#263238", { rx = 0.4 })
+			end
+		end
+		put(P, o, u, y, v, turn)
+	end
+	-- A small camera tripod with a "bird spot" card, where each bird's photo is taken from.
+	local function hide(P: { Piece }, u: number, y: number, v: number, turn: number, name: string)
+		local o: { Piece } = {}
+		tripod(o, 0, 0, 0, 0)
+		add(o, "SpotPost", "Block", 1.8, 1.4, 0, 0.25, 2.8, 0.25, "#6d4c33", { m = "Wood" })
+		add(o, "SpotCard", "Block", 1.8, 2.9, -0.15, 2.6, 1.1, 0.12, "#fff8e1", { text = name, tc = "#3e2723", font = "LuckiestGuy", pad = 0.08 })
+		put(P, o, u, y, v, turn)
+	end
+
+	-- 15. Lost Hikers: each hiker in a little copse of pines (Bea at her tent holding her map, Marco
+	-- up on a boulder waving, Juniper by a cold fire with its smoke rising), till found; then by
+	-- the ranger station's stove; Dale's sign-in board on the porch.
+	do
+		local q = byId.hikers
+		local h = CampQuests.hikers()
+		local looks = { "hiker1", "hiker2", "hiker3" }
+		for k, st in h.lost do
+			local scene = CampQuests.HIKERS[k].scene
+			local g = at(`hikerLost:{k}`, q.id, st, 0, 2 * k - 1)
+			local P = g.pieces
+			-- (The copse: pines round, none in the way of the way in from the station, at -v... the
+			-- group faces the station: +v toward it.)
+			-- (Behind them and off to the sides, the way in from the station kept open.)
+			for j, pa in { { -15, -10 }, { 13, -13 }, { -18, 3 }, { 17, -1 }, { -2, -19 } } do
+				pine(P, pa[1], under(g, pa[1], pa[2]) - 0.3, pa[2], 22 + 8 * hash(k * 10 + j, 5))
+			end
+			for j = 1, 6 do
+				local tu, tv = (hash(k, j * 3) - 0.5) * 14, (hash(k, j * 3 + 1) - 0.5) * 14
+				tuft(P, tu, under(g, tu, tv), tv, winter, k * 7 + j)
+			end
+			if scene == "tent" then
+				-- A dome tent, its door flap open, pegs and lines.
+				add(P, "Tent", "Ball", -4, under(g, -4, -2), -2, 5, 3.4, 4.4, "#ff7043", { s = "Egg", m = "Fabric", solid = true })
+				add(P, "TentFly", "Ball", -4, under(g, -4, -2) + 0.2, -2, 4.6, 3.6, 3.6, "#ffab91", { s = "Egg", m = "Fabric" })
+				add(P, "TentDoor", "Block", -4, under(g, -4, -2) + 0.8, 0.15, 1.6, 1.6, 0.1, "#4e342e", { m = "Fabric" })
+				for _, e in { -1, 1 } do
+					add(P, "TentLine", "Block", -4 + e * 3.4, under(g, -4, -2) + 0.6, -2, 0.05, 1.6, 0.05, "#eeeeee", { rz = e * 0.9, lod = "fine" })
+				end
+				rucksack(P, 2.5, under(g, 2.5, -1), -1, 0.4, "#43a047")
+			elseif scene == "rock" then
+				boulder(P, 0, under(g, 0, -1) - 0.4, -1, 5, true)
+				rucksack(P, 3.5, under(g, 3.5, 1.5), 1.5, -0.6, "#1e88e5")
+			else
+				fireRing(P, 0, under(g, 0, 2.5), 2.5, false)
+				rucksack(P, -3, under(g, -3, 1), 1, 0.9, "#8e24aa")
+				add(P, "Log", "Cylinder", 3, under(g, 3, 2.5) + 0.5, 2.5, 3.4, 1, 1, "#6d4c41", { m = "Wood", ry = HALF_PI, solid = true })
+			end
+			table.insert(out, g)
+			-- The hiker (on the rock for Marco).
+			local hy = if scene == "rock" then st.y + 3.6 else st.y
+			local folk = group(`hiker:{k}`, q.id, st.x, hy, st.z, st.yaw, 0, 2 * k - 1)
+			folk.folk = SideQuests.LOOKS[looks[k]]
+			folk.name = CampQuests.HIKERS[k].name
+			if scene == "rock" then
+				folk.wave = true
+			end
+			table.insert(out, folk)
+			-- Back at the station, once brought in (Juniper with you at the end).
+			local home = person(`hikerHome:{k}`, q.id, h.home[k], if k < 3 then 2 * k else DONE, DONE, looks[k], CampQuests.HIKERS[k].name, math.pi * 0.15 * (k - 2))
+			_ = home
+		end
+		-- Dale's sign-in board, by the porch: the hikers' names, crossed off as they're found.
+		local board = at("hikerBoard", q.id, h.home[2], 0, DONE)
+		add(board.pieces, "BoardPost", "Block", 3.2, 1.6, 2.6, 0.3, 3.2, 0.3, "#5d4037", { m = "Wood" })
+		add(board.pieces, "BoardPost", "Block", 6.2, 1.6, 2.6, 0.3, 3.2, 0.3, "#5d4037", { m = "Wood" })
+		add(board.pieces, "Board", "Block", 4.7, 3.4, 2.6, 3.6, 2.2, 0.2, "#795548", { m = "WoodPlanks" })
+		add(board.pieces, "SignIn", "Block", 4.7, 3.4, 2.45, 3.2, 1.8, 0.05, "#f3ead2", { text = "OUT ON THE TRAILS: BEA  MARCO  JUNIPER", tc = "#3a3a46", font = "PermanentMarker", pad = 0.08, ry = math.pi })
+		table.insert(out, board)
+	end
+
+	-- 16. Birdwatch: the dead pine by the cliff with the eagle on top (seen from the tower's back
+	-- catwalk); each shore bird at the water's edge by its photo spot; Wren's photo board at DONE.
+	do
+		local q = byId.birds
+		local b = CampQuests.birds()
+		local sn = b.snag
+		local g = at("eagleSnag", q.id, sn, 0, DONE)
+		local P = g.pieces
+		local H = CampQuests.SNAG.h
+		add(P, "Snag", "Cylinder", 0, H / 2, 0, H, 1.6, 1.6, "#8d8173", { m = "Wood", rz = HALF_PI, solid = true })
+		add(P, "SnagTop", "Cylinder", 0, H + 0.6, 0, 1.2, 1.1, 1.1, "#7a6f62", { m = "Wood", rz = HALF_PI })
+		for k, br in { { 0.9, 0.55 * H, 0.7 }, { -0.8, 0.7 * H, -0.6 }, { 0.6, 0.82 * H, 2.2 }, { -0.5, 0.4 * H, 2.6 } } do
+			add(P, "SnagBranch", "Cylinder", math.cos(br[3]) * 2, br[2], math.sin(br[3]) * 2, 4.5, 0.4, 0.4, "#8d8173", { m = "Wood", ry = -br[3], rz = br[1] * 0.5 })
+		end
+		boulder(P, 2, under(g, 2, 2), 2, 3, false)
+		table.insert(out, g)
+		local eagle = group("eagle", q.id, sn.x, sn.y + H + 1.1, sn.z, sn.yaw, 0, 1)
+		bird(eagle.pieces, 0, 0, 0, 0, "eagle")
+		table.insert(out, eagle)
+		-- (On the catwalk: the photo spot's card on the rail.)
+		local cw = b.catwalk
+		local walk = group("eagleSpot", q.id, cw.x, cw.y, cw.z, math.atan2(sn.x - cw.x, sn.z - cw.z), 0, 1)
+		add(walk.pieces, "SpotCard", "Block", 0, 3.4, 0.8, 2.6, 1.1, 0.12, "#fff8e1", { text = "EAGLE WATCH", tc = "#3e2723", font = "LuckiestGuy", pad = 0.08 })
+		table.insert(out, walk)
+		local KIND = { "heron", "kingfisher", "owl" }
+		for k, st in b.shore do
+			local kind = KIND[k]
+			local bg = at(`shoreBird:{k}`, q.id, st, 0, DONE)
+			local BP = bg.pieces
+			-- (The group faces the lake: +v out over the water; the bird at the edge ahead.)
+			hide(BP, -3, under(bg, -3, -4), -4, 0, CampQuests.BIRDS[k + 1].name)
+			if kind == "heron" then
+				for j = 1, 9 do
+					local ru, rv = (hash(j, 21) - 0.5) * 6, 5 + hash(j, 22) * 4
+					add(BP, "Reed", "Block", ru, under(bg, ru, rv) + 1.4, rv, 0.15, 2.8 + hash(j, 23) * 1.4, 0.15, if winter then "#bcaaa4" else "#7cb342", { rz = (hash(j, 24) - 0.5) * 0.3 })
+				end
+			elseif kind == "kingfisher" then
+				add(BP, "OldPost", "Cylinder", 1, under(bg, 1, 6) + 1.6, 6, 3.2, 0.7, 0.7, "#6d5d4b", { m = "Wood", rz = HALF_PI, solid = true })
+			else
+				add(BP, "Stump", "Cylinder", 1, under(bg, 1, 5) + 0.9, 5, 1.8, 2.2, 2.2, "#6d4c41", { m = "Wood", rz = HALF_PI, solid = true })
+				add(BP, "StumpTop", "Cylinder", 1, under(bg, 1, 5) + 1.82, 5, 0.06, 1.9, 1.9, "#d7b98e", { m = "Wood", rz = HALF_PI })
+			end
+			table.insert(out, bg)
+			local perch = if kind == "kingfisher" then 3.2 elseif kind == "owl" then 1.85 else 0
+			local bu, bv = if kind == "heron" then 0 else 1, if kind == "heron" then 5 else (if kind == "owl" then 5 else 6)
+			local wx, wz = world(bg, bu, bv)
+			local bird_ = group(`bird:{k}`, q.id, wx, st.y + under(bg, bu, bv) + perch, wz, st.yaw + (if kind == "owl" then math.pi else 0.6), 0, k + 1)
+			bird(bird_.pieces, 0, 0, 0, 0, kind)
+			table.insert(out, bird_)
+		end
+	end
+
+	-- 17. Silas's Errands: the hotel clerk out front with his letters, the oil can by a farm's gate,
+	-- Gran Otto's pie cooling on a table by her porch.
+	do
+		local q = byId.errands
+		local e = CampQuests.errands()
+		local clerk = person("errandsClerk", q.id, e.clerk, 0, DONE, "clerk", "Hotel Clerk")
+		clerk.hold = { lo = 0, hi = 1, what = "parcel" }
+		local oilStep = q.steps[2]
+		local can = group("oilCan", q.id, oilStep.x, oilStep.y, oilStep.z, 0, 0, 2)
+		local C = can.pieces
+		pallet(C, 0, 0, 0, 3, 3)
+		-- (The can at the front, toward the road; the farm's oil drum behind it.)
+		add(C, "OilCan", "Block", -0.4, 1.6, -0.6, 1.2, 1.9, 0.6, "#c62828", { m = "Metal" })
+		add(C, "OilCap", "Cylinder", -0.7, 2.7, -0.6, 0.3, 0.3, 0.3, "#212121", { rz = HALF_PI })
+		add(C, "OilHandle", "Block", -0.2, 2.7, -0.6, 0.5, 0.15, 0.25, "#212121")
+		add(C, "OilTag", "Block", -0.4, 1.6, -0.92, 0.9, 0.6, 0.04, "#fff8e1", { text = "FOR SILAS", tc = "#3e2723", font = "PermanentMarker", pad = 0.06, ry = math.pi })
+		add(C, "Drum", "Cylinder", 0.6, 1.9, 0.8, 2.8, 1.7, 1.7, "#1565c0", { m = "Metal", rz = HALF_PI })
+		add(C, "DrumRim", "Cylinder", 0.6, 3.3, 0.8, 0.12, 1.8, 1.8, "#0d47a1", { m = "Metal", rz = HALF_PI })
+		table.insert(out, can)
+		local pieStep = q.steps[3]
+		local tbl = group("errandsPie", q.id, pieStep.x, pieStep.y, pieStep.z, 0, 0, 3)
+		table_(tbl.pieces, 0, 0, 0, "#c8e6c9")
+		pie(tbl.pieces, 0, 2.75, 0)
+		add(tbl.pieces, "PieNote", "Block", 1, 2.78, 0.6, 0.8, 0.04, 0.5, "#fff8e1", { text = "SILAS", tc = "#3e2723", font = "PermanentMarker", pad = 0.06, rx = -HALF_PI })
+		table.insert(out, tbl)
+	end
+
+	-- 18. Night Sky Survey: Orla's logbook on a stand by the telescope; each comet in the night sky
+	-- the way the telescope points, from its night till it's logged.
+	do
+		local q = byId.survey
+		local sv = CampQuests.survey()
+		local c = sv.camp
+		local log = at("surveyLog", q.id, sv.scope, 0, DONE)
+		add(log.pieces, "LogStand", "Block", -2.6, 1.6, -1.5, 0.3, 3.2, 0.3, "#5d4037", { m = "Wood" })
+		add(log.pieces, "LogBook", "Block", -2.6, 3.3, -1.5, 1.6, 0.25, 1.2, "#283593", { rx = -0.4 })
+		add(log.pieces, "LogPage", "Block", -2.6, 3.43, -1.5, 1.4, 0.04, 1.05, "#fff8e1", { rx = -0.4, text = "COMET LOG", tc = "#283593", font = "PermanentMarker", pad = 0.08 })
+		lantern(log.pieces, -1.6, 0, -2.4, true)
+		table.insert(out, log)
+		for k, cm in CampQuests.COMETS do
+			-- (In the camp's frame: u along, v in toward the cliff, up over the pad.)
+			local x, z = CampQuests.point(c, cm.u, cm.v)
+			local g = group(`comet:{k}`, q.id, sv.scope.x, c.y, sv.scope.z, math.atan2(x - sv.scope.x, z - sv.scope.z), k, k)
+			g.night = true
+			local d = math.sqrt((x - sv.scope.x) ^ 2 + (z - sv.scope.z) ^ 2)
+			local P = g.pieces
+			add(P, "CometHead", "Ball", 0, cm.up, d, 10, 10, 10, "#ffffff", { m = "Neon", lod = "both" })
+			add(P, "CometGlow", "Ball", 0, cm.up, d, 18, 18, 18, cm.tail, { m = "Neon", t = 0.6, lod = "both" })
+			for j = 1, 6 do
+				local w = 16 - j * 1.8
+				add(P, "CometTail", "Ball", j * 9, cm.up + j * 5, d + j * 4, w, w * 0.7, 14, cm.tail, { s = "Egg", m = "Neon", t = 0.35 + j * 0.09, lod = "both", ry = -0.4, rz = 0.5 })
+			end
+			table.insert(out, g)
+		end
+	end
+
 	return out
 end
 

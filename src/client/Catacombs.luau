@@ -424,8 +424,13 @@ function Catacombs.start()
 		local function refreshTop()
 			local s = progress("cata1")
 			if silasMark then
-				silasMark.Text = if s >= Quests.DONE then "✔" elseif s == 0 then "!" else "?"
-				silasMark.TextColor3 = Color3.fromHex(if s >= Quests.DONE then "#7cf29c" elseif s == 0 then "#ffd23f" else "#cfd8dc")
+				-- (His errands too, once he offers them: shared/SideQuests "errands". A ! while
+				-- either is his to give, a ? while either's under way, a tick once both are done.)
+				local e = progress("errands")
+				local give = s == 0 or (e == 0 and s >= Quests.byId.errands.after.step)
+				local done = s >= Quests.DONE and e >= Quests.DONE
+				silasMark.Text = if give then "!" elseif done then "✔" else "?"
+				silasMark.TextColor3 = Color3.fromHex(if give then "#ffd23f" elseif done then "#7cf29c" else "#cfd8dc")
 			end
 			-- The shack's chest: shut with its padlock until you've the rusty key; open (and the
 			-- padlock off) once it's been opened.
@@ -508,12 +513,20 @@ function Catacombs.start()
 				local text = if st >= Quests.DONE
 					then "You came back up... Elias would have liked you. Keep that Bone Key close."
 					elseif st >= 2 then "So the chest opened. Follow the map's X to the sewer maze's far corner, and mind the bones."
+					elseif st == 1 then "You've got my rusty key. The shack's tin roof hides in the pines far to the south-east, past the farms. No road goes there."
 					else (q and q.giver and q.giver.say or "")
 				local okSq, SideQuests = pcall(require, script.Parent.SideQuests)
 				if okSq and SideQuests.say then
 					SideQuests.say("cata1", text)
 				else
 					toast(text)
+				end
+				-- (Holding his key or the chest's: its card again, so you see what you carry.)
+				if st == 1 or st == 2 then
+					local okCp, CataPrize = pcall(require, script.Parent.Popups.CataPrize)
+					if okCp and CataPrize.give then
+						CataPrize.give(if st == 1 then "rusty" else "bone")
+					end
 				end
 			end)
 			-- The chest: E when you're there without the key says so (with it, the quest opens it).

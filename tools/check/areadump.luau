@@ -1,0 +1,432 @@
+--!nocheck
+-- Builds one of the game's places with the game's own client code, as a player walking through it
+-- would see it, and writes every part it drew for tools/check/assetfit.mjs:
+--
+--   lune run tools/check/areadump.luau build/place.rbxl <area> build/areas/<area>.json
+--
+-- The player is stood at each of the area's walk points in turn (WALK below: the place's entrance
+-- and the spots inside), the client's frame loops are stepped there, and whatever is in the
+-- Workspace then is kept (a part built at several stops counts once). PHONE=1 builds what phones
+-- and low graphics build.
+
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+local process = require("@lune/process")
+local Emu = require("../emulate/roblox")
+local roblox = require("@lune/roblox")
+local Gui = require("../emulate/gui")
+local Instance, Vector3, CFrame = roblox.Instance, roblox.Vector3, roblox.CFrame
+
+-- (Lune has no BasePart.Position; the clients read the player's from their root part.)
+pcall(roblox.implementProperty, "BasePart", "Position", function(self)
+	return self.CFrame.Position
+end, function(self, v)
+	self.CFrame = self.CFrame.Rotation + v
+end)
+
+-- (The same run every time: the clients' random flickers, rats and jitters seeded alike.)
+math.randomseed(1)
+_G.serverTimeNow = function()
+	return 1000
+end
+
+local area = process.args[2] or "icecave"
+local out = process.args[3] or `build/areas/{area}.json`
+_G.emuPartNames = true
+
+local emu = Emu.load(process.args[1] or "build/place.rbxl")
+local game = emu.game
+local RS = game:GetService("ReplicatedStorage")
+pcall(function()
+	emu.require(RS.Shared.Models.Builder).previewMeshes = true
+end)
+local Places = emu.require(RS.Shared.Places)
+
+local world = Instance.new("Folder")
+world.Name = "World"
+world:SetAttribute("Reach", 6300)
+world.Parent = game.Workspace
+local remotes = Instance.new("Folder")
+remotes.Name = "Cartopia"
+for _, name in { "IceCave", "ThemePark", "Cove", "Skyframe", "SkyRun", "Sewer", "Catacombs", "StarCircle", "SideQuests", "Act", "Town" } do
+	local ev = Instance.new("RemoteEvent")
+	ev.Name = name
+	ev.Parent = remotes
+end
+remotes.Parent = RS
+
+local player = Instance.new("Player")
+player.Name = "Player1"
+player.UserId = 1
+local players = game:GetService("Players")
+players.LocalPlayer = player
+player.Parent = players
+local playerGui = Instance.new("PlayerGui")
+playerGui.Parent = player
+local character = Instance.new("Model")
+character.Name = "Player1"
+local root = Instance.new("Part")
+root.Name = "HumanoidRootPart"
+root.Size = Vector3.new(2, 2, 1)
+root.Anchored = true
+root.Parent = character
+local hum = Instance.new("Humanoid")
+hum.Health = 100
+hum.MaxHealth = 100
+hum.WalkSpeed = 16
+hum.Parent = character
+pcall(roblox.implementMethod, "Humanoid", "GetState", function()
+	return roblox.Enum.HumanoidStateType.Running
+end)
+pcall(roblox.implementMethod, "Humanoid", "ChangeState", function() end)
+character.PrimaryPart = root
+character.Parent = game.Workspace
+player.Character = character
+local cam = game.Workspace.CurrentCamera
+
+-- ---- The places, and where to stand in each ----------------------------------------------------
+-- Each: the client module that builds it, the player's attributes it reads (a puzzle part-way, so
+-- every piece that a state shows is built at least once) and its walk: points { x, y, z } to stand.
+
+local function spotWalk(id)
+	local s = Places.secretSpot(id)
+	assert(s, `no spot for {id}`)
+	return { { s.x, s.y + 3, s.z, s.lx or s.x, s.lz or s.z } }
+end
+
+local AREAS = {}
+AREAS.icecave = {
+	client = "IceCave",
+	attrs = { IceCave = "have=c,v;lit=c;open=0" },
+	walk = function()
+		local Cave = emu.require(RS.Shared.IceCave)
+		local list = spotWalk("icecave")
+		for _, k in { "CRYSTALS", "SOCKETS", "SPOTS" } do
+			if type(Cave[k]) == "table" then
+				for _, c in Cave[k] do
+					if type(c) == "table" and c.x then
+						table.insert(list, { c.x, (c.y or 0) + 3, c.z })
+					end
+				end
+			end
+		end
+		return list
+	end,
+}
+-- The ice cave's final chapter (Cave.chapter(): the keepsakes, the Deep Freeze), built from the
+-- keepsakes step on: the quest there, the vault open.
+AREAS.deepfreeze = {
+	client = "IceCave",
+	attrs = { IceCave = "have=c,v,p,g;lit=c,p,v,g;open=1", IceVault = true, SideQuests = "icecave=3", IceKeeps = "000000" },
+	walk = function()
+		local Cave = emu.require(RS.Shared.IceCave)
+		local list = spotWalk("icecave")
+		for _, k in Cave.KEEPS do
+			table.insert(list, { k.x, k.y + 3, k.z })
+		end
+		for i, h in Cave.FREEZE_HOPS do
+			if i % 4 == 1 or i == #Cave.FREEZE_HOPS then
+				table.insert(list, { h.x, h.y + 3, h.z })
+			end
+		end
+		return list
+	end,
+}
+AREAS.funland = {
+	client = "ThemePark",
+	walk = function()
+		local Park = emu.require(RS.Shared.ThemePark)
+		local list = spotWalk("funland")
+		if Park.CX and Park.CZ then
+			table.insert(list, { Park.CX, (Park.Y or list[1][2]) + 3, Park.CZ })
+		end
+		return list
+	end,
+}
+AREAS.cove = { client = "Cove", walk = function()
+	return spotWalk("cove")
+end }
+AREAS.skyframe = { client = "Skyframe", walk = function()
+	return spotWalk("skyframe")
+end }
+AREAS.rooftop = {
+	client = "SkyRun",
+	walk = function()
+		local Sky = emu.require(RS.Shared.SkyRun)
+		local list = spotWalk("rooftop")
+		for _, c in Sky.checks() do
+			table.insert(list, { c.x, c.y + 4, c.z })
+		end
+		return list
+	end,
+}
+AREAS.sewer = {
+	client = "Sewer",
+	walk = function()
+		local Sewer = emu.require(RS.Shared.Sewer)
+		local list = spotWalk("sewer")
+		local maze = Sewer.maze()
+		local n = maze.n or maze.size or 8
+		local m = maze.m or n
+		for i = 0, n - 1 do
+			for j = 0, m - 1 do
+				local x, z = Sewer.cellWorld(i, j)
+				table.insert(list, { x, Sewer.FLOOR + 3, z })
+			end
+		end
+		return list
+	end,
+}
+AREAS.catacombs = {
+	client = "Catacombs",
+	walk = function()
+		local Cata = emu.require(RS.Shared.Catacombs)
+		local s = Cata.SHACK
+		local list = { { s.x, s.y + 3, s.z } }
+		local O, step = Cata.ORIGIN, Cata.CHUNK
+		for _, L in Cata.LEVELS do
+			for lx = L.x0, L.x1, step do
+				for lz = L.z0, L.z1, step do
+					table.insert(list, { O.x + lx, L.y + 3, O.z + lz })
+				end
+			end
+		end
+		return list
+	end,
+}
+
+-- The Skyframe is written straight from its pieces (the way tools/emulate/skyframe.luau draws it):
+-- its client's build runs out of memory in Lune.
+AREAS.skyframe = {
+	pieces = function()
+		local Sky = emu.require(RS.Shared.Skyframe)
+		local list = {}
+		for _, p in Sky.pieces() do
+			table.insert(list, p)
+		end
+		for _, m in Sky.MOVERS do
+			for _, p in Sky.moverPieces(m) do
+				table.insert(list, p)
+			end
+		end
+		return list
+	end,
+}
+
+-- The shared world the server builds (server/World): the Hub plaza and its booths, the world
+-- roads, signposts, plot fences and meadow, the stunt park, Motor Row, the Raceway.
+AREAS.world = {
+	floor = 0,
+	build = function()
+		local SSS = game:GetService("ServerScriptService")
+		local TownView = emu.require(SSS.Server.TownView)
+		local World = emu.require(SSS.Server.World)
+		TownView.sharedGround = true
+		return World.build(game.Workspace, TownView.MEADOW, function(p)
+			TownView.groundTexture(p, "meadow", Vector3.new(80, 0, 80))
+		end, TownView.GRASS)
+	end,
+}
+
+-- A grown town (server/TownView: roads, lawns, square, the buildings of the showcase town, its
+-- cars) with the countryside the client draws round it (client/Countryside).
+AREAS.town = {
+	floor = 0,
+	build = function()
+		local SSS = game:GetService("ServerScriptService")
+		local Js = emu.require(RS.Shared.Game.__js)
+		local NOW = 1760000000000
+		Js.setClock(function()
+			return NOW
+		end)
+		local store = emu.require(RS.Shared.Game.store)
+		local Towns = emu.require(SSS.Server.Towns)
+		local TownView = emu.require(SSS.Server.TownView)
+		local towns = Towns.new(store, function()
+			return NOW
+		end)
+		towns:open(1, nil)
+		local town = serde.decode("json", fs.readFile("tools/emulate/showcase-town.json"))
+		towns:_with(1, function()
+			store.useGame.setState({ level = 60, buildings = town.buildings })
+		end)
+		local save = towns:snapshot(1).save
+		local folder = Instance.new("Folder")
+		folder.Name = "Towns"
+		folder.Parent = game.Workspace
+		TownView.new(folder, "Player1", Vector3.new(0, 0, 0), 1, function() end):render(save)
+		local Countryside = emu.require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Countryside)
+		local drawn = false
+		coroutine.resume(coroutine.create(function()
+			Countryside.draw(Vector3.new(0, 0, 0), folder)(save)
+			drawn = true
+		end))
+		for _ = 1, 2000 do
+			if drawn then
+				break
+			end
+			Emu.resumeWaits()
+		end
+		return folder
+	end,
+}
+
+local spec = AREAS[area]
+assert(spec, `unknown area {area}`)
+local Landscape = emu.require(RS.Shared.Landscape)
+local function hex(c)
+	return string.lower(string.gsub(c or "#999999", "#", ""))
+end
+-- The ground's height under a part (Terrain isn't built here): for telling a piece standing on
+-- the hills from one hanging in the air.
+local function withGround(q)
+	local ok, smp = pcall(Landscape.sample, q.cf[1], q.cf[3])
+	if not (ok and smp) then
+		-- (Exactly on the world's middle the sampler has no answer: a hair off it.)
+		ok, smp = pcall(Landscape.sample, q.cf[1] + 0.5, q.cf[3] + 0.5)
+	end
+	q.ground = if ok and smp then smp.h else nil
+	if spec.floor and (q.ground == nil or q.ground < spec.floor) then
+		-- (The shared world's paving, pads and roads are laid at y = 0, over the meadow.)
+		q.ground = spec.floor
+	end
+	return q
+end
+if spec.pieces then
+	local parts = {}
+	for i, p in spec.pieces() do
+		if (p.t or 0) < 1 and p.w and p.h and p.d then
+			local r = p.r or { 1, 0, 0, 0, 1, 0, 0, 0, 1 }
+			table.insert(parts, withGround({
+				name = `{area}.{p.n or p.name or p.tag or p.s or "Part"}#{i}`,
+				shape = if p.s == "Egg" then "Ball" elseif p.s == "Truss" then "Block" else (p.s or "Block"),
+				size = { p.w, p.h, p.d },
+				cf = { p.x, p.y, p.z, r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9] },
+				color = hex(p.c),
+				material = p.m or "SmoothPlastic",
+				transparency = p.t or 0,
+				tier = p.tier,
+			}))
+		end
+	end
+	print(`{area}: {#parts} parts from its pieces`)
+	fs.writeDir(string.match(out, "^(.*)/[^/]*$") or ".")
+	fs.writeFile(out, serde.encode("json", { area = area, parts = parts }))
+	return
+end
+
+if spec.build then
+	for _, d in game.Workspace:GetDescendants() do
+		if d:IsA("BasePart") then
+			d:SetAttribute("AuditSkip", true)
+		end
+	end
+	local made = spec.build()
+	local parts = {}
+	for _, d in made:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			local ok, q = pcall(Gui.partOf, d)
+			if not ok then
+				local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = d.CFrame:GetComponents()
+				q = { shape = "Block", name = d:GetFullName(), cf = { x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 }, size = { d.Size.X, d.Size.Y, d.Size.Z }, color = d.Color:ToHex(), transparency = d.Transparency, material = "Metal" }
+			end
+			withGround(q)
+			if tonumber(d.Name) or (d.Name == "Part" and d.Parent and d.Parent:IsA("Model")) then
+				q.model = d.Parent.Name
+			end
+			table.insert(parts, q)
+		end
+	end
+	print(`{area}: {#parts} parts built`)
+	fs.writeDir(string.match(out, "^(.*)/[^/]*$") or ".")
+	fs.writeFile(out, serde.encode("json", { area = area, parts = parts }))
+	return
+end
+
+for k, v in spec.attrs or {} do
+	player:SetAttribute(k, v)
+end
+
+-- (What the emulator's place has already, such as its baseplate, isn't the place's.)
+for _, d in game.Workspace:GetDescendants() do
+	if d:IsA("BasePart") then
+		d:SetAttribute("AuditSkip", true)
+	end
+end
+
+local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
+local mod = emu.require(Client[spec.client])
+mod.start()
+for _ = 1, 5 do
+	Emu.resumeWaits()
+end
+
+local function stepFrames(n)
+	for _ = 1, n do
+		for _, c in Emu.frames do
+			if c.on then
+				local ok, err = pcall(c.fn, 0.2)
+				if not ok and process.env.VERBOSE then
+					print("frame error:", err)
+				end
+			end
+		end
+		if mod.step then
+			pcall(mod.step, 0.2)
+		end
+		Emu.resumeWaits()
+	end
+end
+
+-- Each part once (where it first stood: a rat or a swinging lamp counts once, not at every stop),
+-- and a part built again at a later stop (the same name, place and size) once too.
+local parts, seen, stops = {}, {}, 0
+local function collect(): number
+	local added = 0
+	for _, d in game.Workspace:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 and not d:GetAttribute("AuditSkip") and not d:GetAttribute("AuditSeen") and not d:IsDescendantOf(character) and not d:IsDescendantOf(world) then
+			d:SetAttribute("AuditSeen", true)
+			local p = d.CFrame.Position
+			local key = string.format("%s|%.1f|%.1f|%.1f|%.2f", d.Name, p.X, p.Y, p.Z, d.Size.Magnitude)
+			if not seen[key] then
+				seen[key] = true
+				added += 1
+				local ok, made = pcall(Gui.partOf, d)
+				if not ok then
+					-- (A truss or another part with no Shape: its box.)
+					local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = d.CFrame:GetComponents()
+					made = { shape = "Block", name = d:GetFullName(), cf = { x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 }, size = { d.Size.X, d.Size.Y, d.Size.Z }, color = d.Color:ToHex(), transparency = d.Transparency, material = "Metal" }
+				end
+				local q = withGround(made)
+				-- A part of one of the web game's models (shared/Models/Builder names its parts by
+				-- number): drawn as a mesh in the game, so its box here isn't what players see.
+				if tonumber(d.Name) or (d.Name == "Part" and d.Parent and d.Parent:IsA("Model")) then
+					q.model = d.Parent.Name
+				end
+				table.insert(parts, q)
+			end
+		end
+	end
+	return added
+end
+for _, w in spec.walk() do
+	local at = Vector3.new(w[1], w[2], w[3])
+	root.CFrame = CFrame.new(at)
+	root.Position = at -- (stored too: Lune doesn't work Position out from the CFrame)
+	if cam then
+		cam.CFrame = CFrame.lookAt(at + Vector3.new(0, 4, 0), Vector3.new(w[4] or w[1] + 10, w[2], w[5] or w[3]))
+	end
+	-- (Stepped until a few rounds build nothing new: builds go a few hundred parts a frame.)
+	local quiet = 0
+	for _ = 1, 40 do
+		stepFrames(4)
+		quiet = if collect() == 0 then quiet + 1 else 0
+		if quiet >= 3 then
+			break
+		end
+	end
+	stops += 1
+end
+print(`{area}: {#parts} parts from {stops} stops`)
+fs.writeDir(string.match(out, "^(.*)/[^/]*$") or ".")
+fs.writeFile(out, serde.encode("json", { area = area, parts = parts }))

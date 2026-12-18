@@ -11,7 +11,12 @@
 --   - the Nordvik Wraith frozen in its block of ice in the vault (for show);
 --   - the Abyss's parkour run (Cave.HOPS): fall into the void (or the Gallery's chasm) and the
 --     screen drops to black, putting you back at the start or the checkpoint once reached; cracked slabs shake and drop away when stood on, coming
---     back after a few seconds; an ice tunnel (E) from the finish back to the start.
+--     back after a few seconds; an ice tunnel (E) from the finish back to the start;
+--   - the final chapter (Cave.chapter(), built once the quest gets that far): the six explorers'
+--     keepsakes (client/Popups/IceKeep takes them), the carving that slides down into the floor
+--     once all six are laid under it, and the Deep Freeze behind it: the climb (Cave.FREEZE_HOPS;
+--     a fall back to the start or the last checkpoint), the Glacier frozen at the top, an ice
+--     tunnel (E) back down to the vault.
 --   Phones and low graphics leave out the extra detail (pieces marked fine).
 
 local Players = game:GetService("Players")
@@ -235,19 +240,48 @@ function IceCave.start()
 		local tagged: { [string]: { BasePart } } = {}
 		-- The Abyss: a cracked slab's state (hop index -> seconds since stood on, and each part's
 		-- place and look to put back), the checkpoint reached, where a death brings you back.
-		local crumbles: { [number]: { t: number, parts: { { part: BasePart, cf: CFrame, t: number, solid: boolean } } } } = {}
+		local crumbles: { [string]: { t: number, parts: { { part: BasePart, cf: CFrame, t: number, solid: boolean } } } } = {}
 		local checkpoint = false
+		-- The Deep Freeze: the top a fall there is measured from, and where it brings you back.
+		local freezeBase = Cave.FREEZE_HOPS[1].y
+		local freezeBack: any = Cave.FREEZE_START
+		local chapterBuilt = false
+		local chapterBuilding = false
+		local sealShut: boolean? = nil -- (nil: not seen yet, so nothing to slide)
+		local keepStep = 0
+		for i, st in Quests.byId.icecave.steps do
+			if st.needs == Cave.KEEP_KEY then
+				keepStep = i
+			end
+		end
 		local dying = false
 		local prompts: { [string]: ProximityPrompt } = {}
 		local car: Model? = nil
 		local indoor = false
 		local wasOpen = false
 
+		local function progress(): number
+			return Quests.decode(player:GetAttribute("SideQuests") :: string?)["icecave"] or 0
+		end
 		local function state(): (any, boolean)
 			local s = Cave.decode(player:GetAttribute("IceCave") :: string?)
-			local done = (Quests.decode(player:GetAttribute("SideQuests") :: string?)["icecave"] or 0) >= Quests.DONE
+			local done = progress() >= Quests.DONE
 			local open = s.open or done or player:GetAttribute("IceVault") == true
 			return s, open
+		end
+		local buildChapter: () -> () = nil :: any
+		-- The carving's seal sliding down into the vault's floor (once all six keepsakes are laid).
+		local function slideSeal()
+			for _, part in tagged["seal"] or {} do
+				local home = part.CFrame
+				local t = TweenService:Create(part, TweenInfo.new(2.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { CFrame = home - Vector3.new(0, 32, 0) })
+				t.Completed:Connect(function()
+					part.Parent = nil
+					part.CFrame = home
+				end)
+				part.CanCollide = false
+				t:Play()
+			end
 		end
 
 		-- Shows each tagged piece as the puzzle stands, and each prompt only when it can be used.
@@ -283,6 +317,28 @@ function IceCave.start()
 				sfx("unlock")
 			end
 			wasOpen = open
+			-- The final chapter: the keepsakes until taken, the carving's seal until all six are laid.
+			local p = progress()
+			if p >= keepStep and not chapterBuilt and not chapterBuilding then
+				task.spawn(buildChapter)
+			end
+			local bits = player:GetAttribute("IceKeeps")
+			for i, k in Cave.KEEPS do
+				local got = type(bits) == "string" and string.sub(bits, i, i) == "1"
+				show(`keep:{k.id}`, p <= keepStep and not got)
+			end
+			local shut = p <= keepStep
+			if not shut and sealShut == true and indoor then
+				-- (Just opened, here in front of it: it grinds down into the floor.)
+				sfx("unlock")
+				slideSeal()
+			else
+				show("seal", shut)
+				for _, part in tagged["seal"] or {} do
+					part.CanCollide = shut and (part.Name == "Seal")
+				end
+			end
+			sealShut = shut
 		end
 
 		local function clear()
@@ -290,16 +346,23 @@ function IceCave.start()
 				folder:Destroy()
 			end
 			folder, built, car = nil, false, nil
+			chapterBuilt, chapterBuilding, sealShut = false, false, nil
 			table.clear(tagged)
 			table.clear(crumbles)
 			table.clear(prompts)
 		end
 
-		local function frozenCar(parent: Instance)
+		local function frozenCar(parent: Instance, c: any, len: number, wid: number): Model?
+			local made: Model? = nil
 			local ok, err = pcall(function()
 				local Kit = require(script.Parent.ArcadeKit) :: any
-				local c = Cave.CAR
-				local m = Kit.car({ model = c.model, color = "#9fd8ff" }, 2.0, 0.9, parent)
+				-- (The Glacier's model arrives with a publish: until then the Wraith stands in.)
+				local probe = Kit.library("Cars", c.model)
+				local model = if probe then c.model else "wraith"
+				if probe then
+					probe:Destroy()
+				end
+				local m = Kit.car({ model = model, color = "#9fd8ff" }, len, wid, parent)
 				m:PivotTo(CFrame.new(c.x, c.y, c.z) * CFrame.Angles(0, c.yaw + math.pi / 2, 0))
 				-- Frosted over: paler, a little see-through, as if under the ice.
 				for _, d in m:GetDescendants() do
@@ -308,11 +371,12 @@ function IceCave.start()
 						d.CastShadow = false
 					end
 				end
-				car = m
+				made = m
 			end)
 			if not ok then
 				warn("IceCave: frozen car:", err)
 			end
+			return made
 		end
 
 		local function build()
@@ -406,12 +470,59 @@ function IceCave.start()
 				local s = Cave.VOID_START
 				IceCave.move(CFrame.new(s.x, s.y, s.z) * CFrame.Angles(0, s.yaw, 0), true)
 			end)
-			frozenCar(m)
+			car = frozenCar(m, Cave.CAR, 2.0, 0.9)
 			built = true
 			building = false
 			refresh()
 		end
 		IceCave.build = build
+
+		-- The final chapter's pieces, once the quest gets that far (and while the cave is built).
+		buildChapter = function()
+			local m = folder
+			if chapterBuilt or chapterBuilding or not built or not m then
+				return
+			end
+			chapterBuilding = true
+			local low = Detail.low()
+			local count = 0
+			for _, p in Cave.chapter() do
+				if folder ~= m then
+					chapterBuilding = false
+					return
+				end
+				if p.fine and low then
+					continue
+				end
+				local part = make(p)
+				if p.tag then
+					tagged[p.tag] = tagged[p.tag] or {}
+					table.insert(tagged[p.tag], part)
+				end
+				part.Parent = m
+				count += 1
+				if count % BUDGET == 0 then
+					task.wait()
+				end
+			end
+			if folder ~= m then
+				chapterBuilding = false
+				return
+			end
+			-- The Glacier, frozen at the top.
+			frozenCar(m, Cave.FREEZE_CAR, 1.6, 0.8)
+			-- The way back down from the top.
+			local d = Cave.FREEZE_DOOR
+			local down = spot(m, "FreezeDoor", d.x, d.y, d.z)
+			local downP = prompt(down, "Go back down", "Ice tunnel", 10)
+			downP.Triggered:Connect(function()
+				local b = Cave.FREEZE_BACK
+				IceCave.move(CFrame.new(b.x, b.y, b.z) * CFrame.Angles(0, b.yaw, 0), true)
+			end)
+			chapterBuilt = true
+			chapterBuilding = false
+			refresh()
+		end
 
 		-- Stepping through the falls: a frosty flash, then you're in the Hall (once it's built).
 		local moving = false
@@ -493,6 +604,7 @@ function IceCave.start()
 		player:GetAttributeChangedSignal("IceCave"):Connect(refresh)
 		player:GetAttributeChangedSignal("IceVault"):Connect(refresh)
 		player:GetAttributeChangedSignal("SideQuests"):Connect(refresh)
+		player:GetAttributeChangedSignal("IceKeeps"):Connect(refresh)
 
 		-- The Abyss's parkour run.
 		-- Whether p stands on hop h (over its top, feet on or just above it).
@@ -504,11 +616,11 @@ function IceCave.start()
 			return math.abs(lx) < h.w / 2 + margin and math.abs(lz) < h.d / 2 + margin and up > 0 and up < 5.5
 		end
 		local SHAKE, FALL, BACK = 1, 1.5, 4 -- a cracked slab: shakes, drops, comes back (seconds)
-		local function crumble(i: number, dt: number)
+		local function crumble(i: string, dt: number)
 			local c = crumbles[i]
 			if not c then
 				local parts = {}
-				for _, part in tagged[`crumble:{i}`] or {} do
+				for _, part in tagged[i] or {} do
 					table.insert(parts, { part = part, cf = part.CFrame, t = part.Transparency, solid = part.CanCollide })
 				end
 				crumbles[i] = { t = 0, parts = parts }
@@ -585,8 +697,45 @@ function IceCave.start()
 					checkpoint = true
 					toast("Checkpoint! ✓")
 					sfx("sparkle")
-				elseif h.kind == "crumble" and not crumbles[i] and over(h, p, 0.8) then
-					crumble(i, 0)
+				elseif h.kind == "crumble" and not crumbles[`crumble:{i}`] and over(h, p, 0.8) then
+					crumble(`crumble:{i}`, 0)
+				end
+			end
+			-- The Deep Freeze: a fall too far below the start or the last checkpoint brings you back.
+			if chapterBuilt and Cave.inFreeze(p.X, p.Y, p.Z) then
+				if Cave.freezeFell(p.X, p.Y, p.Z, freezeBase) then
+					dying = true
+					local to = freezeBack
+					local back = CFrame.new(to.x, to.y, to.z) * CFrame.Angles(0, to.yaw, 0)
+					sfx("error")
+					task.spawn(function()
+						local f = flash("#000000", 0.2)
+						task.wait(0.25)
+						if character and character.Parent then
+							character:PivotTo(back)
+							root.AssemblyLinearVelocity = Vector3.zero
+							root.AssemblyAngularVelocity = Vector3.zero
+						end
+						toast(if to == Cave.FREEZE_START then "Lost in the Deep Freeze! ☠ Back to the start" else "Lost in the Deep Freeze! ☠ Back to the checkpoint")
+						task.wait(0.3)
+						unflash(f)
+						dying = false
+					end)
+					return
+				end
+				local n = 0
+				for i, h in Cave.FREEZE_HOPS do
+					if h.kind == "check" then
+						n += 1
+						if h.y > freezeBase and over(h, p, 0.5) then
+							freezeBase = h.y
+							freezeBack = Cave.FREEZE_CHECKS[n]
+							toast(`Checkpoint {n} of {#Cave.FREEZE_CHECKS}! ✓`)
+							sfx("sparkle")
+						end
+					elseif h.kind == "crumble" and not crumbles[`fcrumble:{i}`] and over(h, p, 0.8) then
+						crumble(`fcrumble:{i}`, 0)
+					end
 				end
 			end
 		end)
@@ -640,6 +789,7 @@ function IceCave.start()
 				-- (Left the cave: the run starts over next time; not while dying and coming back.)
 				if not inside and not dying then
 					checkpoint = false
+					freezeBase, freezeBack = Cave.FREEZE_HOPS[1].y, Cave.FREEZE_START
 				end
 				DayNight.setIndoor(if inside then INDOOR else nil)
 				if inside and not greeted then

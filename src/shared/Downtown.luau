@@ -98,7 +98,8 @@ local function building(w: number, d: number, h: number, seed: number, winter: b
 	for k, tier in list do
 		local th = tier[2]
 		table.insert(out, { n = "Tower", s = "Block", u = 0, y = y + th / 2, v = 0, w = tw, h = th, d = td, c = wall, lod = "both", solid = true, win = true, shadow = true, seed = seed })
-		table.insert(out, { n = "Cornice", s = "Block", u = 0, y = y + th - 1.5, v = 0, w = tw + 3, h = 3, d = td + 3, c = if winter then "#eef2f5" else darker(wall, 0.78), lod = "both" })
+		-- (Its top a little over the roof's: level with it, the whole roof would flicker.)
+		table.insert(out, { n = "Cornice", s = "Block", u = 0, y = y + th - 1.4, v = 0, w = tw + 3, h = 3, d = td + 3, c = if winter then "#eef2f5" else darker(wall, 0.78), lod = "both" })
 		-- Corner piers and a ledge every few floors, so the walls read as stone and steel.
 		local trim = darker(wall, 0.84)
 		if k == 1 and h > 180 then

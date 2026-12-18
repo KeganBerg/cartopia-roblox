@@ -142,6 +142,9 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 	local floors: { { number } } = {}
 	local mats: { { Enum.Material } } = {}
 	local wet: { { boolean } } = {}
+	-- Columns in the Old Granite Quarry's rock (Land.inQuarry): it shows its strata, course by
+	-- course down every face, not one plain fill.
+	local quarry: { { boolean } } = {}
 	-- The Hollow Peak Tunnel's bore (shared/Landscape.bore): in its columns, its road's top and the
 	-- bore's roof (air between), and the floor's own material.
 	local boreTop: { { number } } = {}
@@ -156,6 +159,8 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 	end
 	for u = 0, CHUNK - 1 do
 		local tr, fr, mr, wr = {}, {}, {}, {}
+		local qr = {}
+		quarry[u + 1] = qr
 		local btr, brr, bmr = {}, {}, {}
 		boreTop[u + 1], boreRoof[u + 1], boreMat[u + 1] = btr, brr, bmr
 		for v = 0, CHUNK - 1 do
@@ -173,6 +178,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 			-- Solid down past the lowest neighbour, so cliffs and cuttings have sides; no deeper.
 			local low = math.min(h, l, r, dn, up) - 12
 			tr[v + 1], fr[v + 1], mr[v + 1], wr[v + 1] = h, low, m, water
+			qr[v + 1] = math.abs(x) > Land.REACH - Land.RIM and Land.inQuarry(x, z)
 			top = math.max(top, if water then Land.WATER else h)
 			bottom = math.min(bottom, low)
 			if nearBore then
@@ -238,6 +244,9 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					-- show stone) except under roads, which sit on packed ground.
 					local deep = h - hi > V * 1.5
 					local fill = if not deep then m elseif m == Enum.Material.Asphalt or m == Enum.Material.Pavement then Enum.Material.Ground elseif m == Enum.Material.Sand then Enum.Material.Sand else Enum.Material.Rock
+					if quarry[u][v] and (deep or m == Enum.Material.Rock or m == Enum.Material.Slate) then
+						fill = MATERIALS[Land.quarryStrata(x0 + (u - 1) * V + V / 2, lo + V / 2, z0 + (v - 1) * V + V / 2)]
+					end
 					if water and solid < 0.5 then
 						-- Mostly lake: water, not a sliver of ground.
 						material[u][y][v], occupancy[u][y][v] = Water, 1

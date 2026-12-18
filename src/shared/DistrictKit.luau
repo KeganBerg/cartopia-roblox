@@ -63,7 +63,7 @@ function DistrictKit.bin(out: { Piece }, kit: Kit, u: number, v: number, y: numb
 		put({ n = "BinPlinth", s = "Block", y = y + 0.15, w = 3.4, h = 0.3, d = 1.6, c = trim, m = "Concrete", solid = true }, 0, 0)
 		for i, a in { -0.8, 0.8 } do
 			put({ n = "BinBody", s = "Block", y = y + 1.75, w = 1.45, h = 2.9, d = 1.35, c = paint, m = "Metal", solid = true, lod = "near" }, a, 0)
-			put({ n = "BinLid", s = "Cylinder", y = y + 3.2, w = 1.45, h = 1.35, d = 1.35, c = "#3a4045", m = "Metal" }, a, 0)
+			put({ n = "BinLid", s = "Cylinder", y = y + 3.2, w = 1.55, h = 1.35, d = 1.35, c = "#3a4045", m = "Metal" }, a, 0)
 			put({ n = "BinSlot", s = "Block", y = y + 2.75, w = 0.9, h = 0.45, d = 0.06, c = "#0e1012", m = "SmoothPlastic" }, a, 0.69)
 			put({ n = "BinBand", s = "Block", y = y + 1.9, w = 1.47, h = 0.35, d = 1.37, c = if i == 1 then "#5f6a72" else "#2e9e5b", m = "SmoothPlastic" }, a, 0)
 			put({ n = "BinKick", s = "Block", y = y + 0.55, w = 1.47, h = 0.18, d = 1.37, c = "#3a4045", m = "Metal" }, a, 0)

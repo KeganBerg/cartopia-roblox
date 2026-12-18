@@ -167,8 +167,66 @@ for _, name in { "Farmland", "SideQuests" } do
 	end
 	counts[name] = n
 end
+-- In Meridian City (shared/CityQuests' quests): the city round it as tools/emulate/civic.luau draws
+-- it (its ground, streets, sidewalks, shop fronts, street furniture and props; towers as boxes).
+local Metro = emu.require(RS.Shared.Metro)
+local inCity = Metro.inside(tx, tz)
+local function add(shape, cf, size, color, material, transparency)
+	local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = cf:GetComponents()
+	table.insert(parts, { shape = shape, cf = { x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 }, size = { size.X, size.Y, size.Z }, color = string.gsub(color or "#9e9e9e", "#", ""), material = material or "SmoothPlastic", transparency = transparency or 0 })
+end
+if inCity then
+	local Builder = emu.require(RS.Shared.Models.Builder)
+	Emu.fakeMeshPacks(emu)
+	Builder.loadMeshes(1)
+	Builder.loadLate()
+	local function nearXZ(x, z, r)
+		return (Vector3.new(x, 0, z) - Vector3.new(tx, 0, tz)).Magnitude < r
+	end
+	for _, p in Metro.fixed("summer") do
+		if nearXZ(p.x, p.z, 2600) and not p.hidden then
+			add("Block", CFrame.new(p.x, p.y, p.z) * CFrame.Angles(0, p.ry or 0, 0) * CFrame.Angles(p.rx or 0, 0, 0), Vector3.new(p.w, p.h, p.d), p.c, p.m, p.t)
+		end
+	end
+	for _, sp in Metro.spots("summer") do
+		if nearXZ(sp.x, sp.z, R + 260) then
+			local frame = CFrame.new(sp.x, sp.y - 0.6, sp.z) * CFrame.Angles(0, sp.yaw, 0)
+			for _, p in sp.pieces do
+				if p.lod ~= "mid" and p.lod ~= "far" then
+					local cf = frame * CFrame.new(p.u, p.y, p.v) * CFrame.Angles(0, p.ry or 0, 0) * CFrame.Angles(0, 0, p.rz or 0)
+					if p.rx then
+						cf = cf * CFrame.Angles(p.rx, 0, 0)
+					end
+					if nearXZ(cf.Position.X, cf.Position.Z, R) then
+						local shape = if p.s == "Cylinder" then "Cylinder" elseif p.s == "Ball" then "Ball" elseif p.s == "Wedge" then "Wedge" else "Block"
+						add(shape, cf, Vector3.new(p.w, p.h, p.d), p.c, p.m, p.t)
+					end
+				end
+			end
+		end
+	end
+	for _, q in Metro.props() do
+		if nearXZ(q.x, q.z, R) then
+			local m = Builder.build(q.name)
+			if m then
+				if q.scale ~= 1 then
+					m:ScaleTo(m:GetScale() * q.scale)
+				end
+				m:PivotTo(CFrame.new(q.x, q.y, q.z) * CFrame.Angles(0, q.yaw, 0))
+				for _, d in m:GetDescendants() do
+					if d:IsA("BasePart") and d.Transparency < 1 then
+						table.insert(parts, Gui.partOf(d))
+					end
+				end
+			end
+		end
+	end
+end
 local G = 4
 for gx = math.floor((tx - R) / G), math.floor((tx + R) / G) do
+	if inCity then
+		break
+	end
 	for gz = math.floor((tz - R) / G), math.floor((tz + R) / G) do
 		local cx, cz = (gx + 0.5) * G, (gz + 0.5) * G
 		if (Vector3.new(cx, 0, cz) - Vector3.new(tx, 0, tz)).Magnitude > R then

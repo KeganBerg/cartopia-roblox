@@ -89,6 +89,7 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
   }
   findTrophies(gui)
   // The soft aura pictures (tools/auratex/build.mjs: rays, glow...), as "auratex:<name>".
+  const mapSizes = {}
   const findAura = (n) => {
     if (!n || typeof n !== 'object') return
     if (typeof n.image?.key === 'string' && n.image.key.startsWith('auratex:') && !images[n.image.key]) {
@@ -98,14 +99,19 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
     // (And the Warp menu's world map, tools/worldmap/build.mjs: "worldmap:map".)
     if (typeof n.image?.key === 'string' && n.image.key.startsWith('worldmap:') && !images[n.image.key]) {
       const file = join(ROOT, 'build/worldmap', n.image.key.slice(9) + '.png')
-      if (existsSync(file)) images[n.image.key] = 'data:image/png;base64,' + readFileSync(file).toString('base64')
+      if (existsSync(file)) {
+        const buf = readFileSync(file)
+        images[n.image.key] = 'data:image/png;base64,' + buf.toString('base64')
+        // (Its size, for the big map's tiles: each drawn with its rim cut off by ImageRect.)
+        mapSizes[n.image.key] = [buf.readUInt32BE(16), buf.readUInt32BE(20)]
+      }
     }
     for (const v of Object.values(n)) if (v && typeof v === 'object') findAura(v)
   }
   findAura(gui)
   // The HUD's currency icons (tools/icons/build.mjs), as "icons:<file>", with the sheet's size
   // (read from the PNG header) since it isn't 1024 square.
-  const imageSize = {}
+  const imageSize = { ...mapSizes }
   const findIcons = (n) => {
     if (!n || typeof n !== 'object') return
     if (typeof n.image?.key === 'string' && n.image.key.startsWith('icons:') && !images[n.image.key]) {

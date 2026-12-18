@@ -69,12 +69,17 @@ export type SideQuests = typeof(setmetatable(
 		nightNow: number?,
 		loaded: { [number]: boolean },
 		busy: { [number]: boolean },
+		-- A timed step's clock ({ [quest id] = { step, the time it runs out } }; not saved: a run
+		-- left part way starts again from where it starts, shared/SideQuests.restartAt).
+		legs: { [number]: { [string]: { step: number, ends: number } } },
+		-- The time now, for the legs (the server's clock; tests set their own).
+		now: () -> number,
 	},
 	SideQuests
 ))
 
 function SideQuests.new(store: Store?, pay: Pay): SideQuests
-	return setmetatable({ store = store, pay = pay, progress = {}, bundles = {}, state = {}, loaded = {}, busy = {} }, SideQuests)
+	return setmetatable({ store = store, pay = pay, progress = {}, bundles = {}, state = {}, loaded = {}, busy = {}, legs = {}, now = os.clock }, SideQuests)
 end
 
 local function keyOf(userId: number): string
@@ -217,6 +222,11 @@ function SideQuests.touch(self: SideQuests, userId: number, x: number, z: number
 			QuestHooks.crewNews(userId, "🗺️", "finished a side quest")
 		else
 			p[c.id] = c.step
+			-- (A timed step next: its clock starts now.)
+			local st = Quests.byId[c.id].steps[c.step]
+			if st and st.timed then
+				self:startLeg(userId, c.id, c.step, st.timed)
+			end
 		end
 		-- (A nightly quest's step: the night it was reached, so the next needs a new one.)
 		if self.nightNow and table.find(Quests.NIGHTLY, c.id) then
@@ -230,6 +240,62 @@ function SideQuests.touch(self: SideQuests, userId: number, x: number, z: number
 	return made
 end
 
+-- Starts a timed step's clock (shared/SideQuests Step.timed).
+function SideQuests.startLeg(self: SideQuests, userId: number, id: string, step: number, secs: number)
+	local l = self.legs[userId] or {}
+	l[id] = { step = step, ends = self.now() + secs }
+	self.legs[userId] = l
+end
+
+-- Whether a timed step's clock is still going.
+function SideQuests.legOn(self: SideQuests, userId: number, id: string, step: number): boolean
+	local l = self.legs[userId]
+	local leg = l and l[id]
+	return leg ~= nil and leg.step == step and self.now() <= leg.ends
+end
+
+-- A player whose timed step's time has run out (or who's lost it: a new server) starts its run
+-- again by going back to where it starts (shared/SideQuests.restartAt). Returns the runs started
+-- again: { id, step, event = "retry" }.
+function SideQuests.retry(self: SideQuests, userId: number, x: number, z: number, y: number?): { any }
+	local p = self.progress[userId]
+	local out = {}
+	if not p or not self.loaded[userId] then
+		return out
+	end
+	for id, step in p do
+		local q = Quests.byId[id]
+		local st = q and q.steps[step]
+		if not st or not st.timed or self:legOn(userId, id, step) then
+			continue
+		end
+		local rx, _, rz = Quests.restartAt(q, step)
+		if rx == nil or (x - rx) ^ 2 + (z - (rz :: number)) ^ 2 > Quests.REACH ^ 2 then
+			continue
+		end
+		if st.band and (y == nil or y < st.band[1] or y > st.band[2]) then
+			continue
+		end
+		self:startLeg(userId, id, step, st.timed)
+		table.insert(out, { id = id, step = step, event = "retry" })
+	end
+	return out
+end
+
+-- The player's timed steps' clocks, for their "QuestLeg" attribute: "fares=3:1234.5,..." (the
+-- quest, its step and when it runs out on the server's clock), "" for none.
+function SideQuests.legText(self: SideQuests, userId: number): string
+	local parts = {}
+	local p = self.progress[userId] or {}
+	for id, leg in self.legs[userId] or {} do
+		if p[id] == leg.step then
+			table.insert(parts, `{id}={leg.step}:{string.format("%.1f", leg.ends)}`)
+		end
+	end
+	table.sort(parts)
+	return table.concat(parts, ",")
+end
+
 -- The flags steps can need (Step.needs): the ice cave's vault open (set by client/IceCave's puzzle on
 -- the server), each Catacombs level done (the next level's quest needs the one before), and the
 -- Rooftop Run done (the Sky Climb starts at its crow's nest), Hollow Pines Funland's power on, and the
@@ -238,7 +304,8 @@ end
 -- night: whether it's night now and which (shared/SideQuests nightId): "Night", "Midnight" (from
 -- midnight till dawn, night.mid) and "NewNight:<id>"
 -- for a nightly quest whose last step was reached on an earlier night.
-function SideQuests.flags(p: { [string]: number }, iceVault: boolean, parkPower: boolean?, coveKey: boolean?, coveVault: boolean?, state: { [string]: number }?, night: { on: boolean, id: number, mid: boolean? }?): { [string]: boolean }
+-- legs: the timed steps whose clock is still going ({ [quest id] = true }): "Leg:<id>".
+function SideQuests.flags(p: { [string]: number }, iceVault: boolean, parkPower: boolean?, coveKey: boolean?, coveVault: boolean?, state: { [string]: number }?, night: { on: boolean, id: number, mid: boolean? }?, legs: { [string]: boolean }?): { [string]: boolean }
 	local f: { [string]: boolean } = {
 		IceVault = iceVault,
 		ParkPower = parkPower == true,
@@ -262,6 +329,9 @@ function SideQuests.flags(p: { [string]: number }, iceVault: boolean, parkPower:
 			local last = (state or {})[`{id}.night`]
 			f[`NewNight:{id}`] = night.on and (last == nil or night.id > last)
 		end
+	end
+	for id, on in legs or {} do
+		f[`Leg:{id}`] = on
 	end
 	return f
 end
@@ -342,6 +412,7 @@ function SideQuests.leave(self: SideQuests, userId: number)
 	self.state[userId] = nil
 	self.loaded[userId] = nil
 	self.busy[userId] = nil
+	self.legs[userId] = nil
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -473,6 +544,10 @@ function SideQuests.start(pay: Pay)
 		end
 	end)
 
+	-- (The legs' clock: the server's, which each client reads too.)
+	self.now = function(): number
+		return workspace:GetServerTimeNow()
+	end
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt: number)
 		acc += dt
@@ -493,7 +568,7 @@ function SideQuests.start(pay: Pay)
 			local pos = root.Position
 			-- Only out past the mountains, where every quest is (and at the ice cave in the pass,
 			-- the Catacombs' shack in the south-east woods, the theme park and the Star Circle's crater).
-			if math.max(math.abs(pos.X), math.abs(pos.Z)) < 4600 and not IceCave.near(pos.X, pos.Z) and not Catacombs.nearShack(pos.X, pos.Z) and not ThemePark.near(pos.X, pos.Z) and not Quests.nearCrater(pos.X, pos.Z) then
+			if math.max(math.abs(pos.X), math.abs(pos.Z)) < 4600 and not IceCave.near(pos.X, pos.Z) and not Catacombs.nearShack(pos.X, pos.Z) and not ThemePark.near(pos.X, pos.Z) and not Quests.nearCrater(pos.X, pos.Z) and not Quests.nearInland(pos.X, pos.Z) then
 				continue
 			end
 			local id = player.UserId
@@ -502,7 +577,19 @@ function SideQuests.start(pay: Pay)
 			end
 			-- (touch yields while a finished quest is written and paid: off the Heartbeat.)
 			task.spawn(function()
-				local made = self:touch(id, pos.X, pos.Z, pos.Y, SideQuests.flags(self.progress[id] or {}, player:GetAttribute("IceVault") == true, player:GetAttribute("ParkPower") == true, player:GetAttribute("CoveKey") == true, player:GetAttribute("CoveVault") == true, self.state[id], night))
+				-- (A timed step's run, started again where it starts once its time's run out.)
+				local made = self:retry(id, pos.X, pos.Z, pos.Y)
+				local legs: { [string]: boolean } = {}
+				for qid, step in self.progress[id] or {} do
+					legs[qid] = self:legOn(id, qid, step)
+				end
+				for _, c in self:touch(id, pos.X, pos.Z, pos.Y, SideQuests.flags(self.progress[id] or {}, player:GetAttribute("IceVault") == true, player:GetAttribute("ParkPower") == true, player:GetAttribute("CoveKey") == true, player:GetAttribute("CoveVault") == true, self.state[id], night, legs)) do
+					table.insert(made, c)
+				end
+				local legText = self:legText(id)
+				if player:GetAttribute("QuestLeg") ~= legText then
+					player:SetAttribute("QuestLeg", legText)
+				end
 				if #made == 0 or not player.Parent then
 					return
 				end

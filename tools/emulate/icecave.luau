@@ -5,7 +5,9 @@
 --   lune run tools/emulate/icecave.luau build/place.rbxl build/icecave.json [state]
 --
 -- state is the player's "IceCave" attribute (shared/IceCave encode), e.g. "have=c,v;lit=c;open=0"
--- or "open" for the vault broken. (The mountain's Terrain isn't drawn.)
+-- or "open" for the vault broken. (The mountain's Terrain isn't drawn.) QUEST=n sets the ice cave
+-- quest's progress (3: after the keepsakes, 4+: the Deep Freeze open, 99: done: the final chapter's
+-- pieces are built from 3 on), KEEPS="101000" the keepsakes taken.
 
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
@@ -43,6 +45,12 @@ if state == "open" then
 	state = "have=c,v,p,g;lit=c,p,v,g;open=1"
 end
 player:SetAttribute("IceCave", state)
+if process.env.QUEST then
+	player:SetAttribute("SideQuests", `icecave={process.env.QUEST}`)
+end
+if process.env.KEEPS then
+	player:SetAttribute("IceKeeps", process.env.KEEPS)
+end
 
 local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local IceCave = emu.require(Client.IceCave)
@@ -54,7 +62,7 @@ assert(IceCave.build, "client/IceCave never got going")
 local co = coroutine.create(IceCave.build)
 local ok, err = coroutine.resume(co)
 if not ok then print("build error:", err) end
-for _ = 1, 40 do
+for _ = 1, 80 do
 	Emu.resumeWaits()
 end
 
