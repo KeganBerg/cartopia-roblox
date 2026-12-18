@@ -63,7 +63,15 @@ local function scanTowns()
 			continue
 		end
 		local clubs = {}
-		for _, m in buildings:GetChildren() do
+		-- Where the server says the clubs are (server/TownView): the building models only stream
+		-- in near the player, so a far club's model isn't here even when you're in its town.
+		local listed = f:GetAttribute("Clubs")
+		if type(listed) == "string" then
+			for xs, zs in string.gmatch(listed, "(-?[%d%.]+),(-?[%d%.]+)") do
+				table.insert(clubs, { x = tonumber(xs) :: number, z = tonumber(zs) :: number })
+			end
+		end
+		for _, m in (if type(listed) == "string" then {} else buildings:GetChildren()) do
 			if m:GetAttribute("Def") == "club" then
 				local hit = m:FindFirstChild("Hit")
 				local at = if hit and hit:IsA("BasePart") then hit.Position elseif m:IsA("Model") then m:GetPivot().Position else origin
