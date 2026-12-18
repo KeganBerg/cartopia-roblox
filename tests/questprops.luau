@@ -87,4 +87,18 @@ return function(test)
 		end
 		assert(total < 2500, `{total} pieces in all`)
 	end)
+
+	-- (A sign's words go on its Front face, w by h: on a board turned edge on they'd sit on a sliver,
+	-- as the taxi rank's TAXI and the City Key's weathervane 9 did.)
+	test("quest props: every sign's words have a face wide enough to read", function()
+		local bad = {}
+		for _, g in QuestProps.build() do
+			for _, p in g.pieces do
+				if p.text and (p.w < 0.5 or p.h < 0.3) then
+					table.insert(bad, `{g.id} {p.n} '{p.text}' {p.w}x{p.h}`)
+				end
+			end
+		end
+		assert(#bad == 0, table.concat(bad, ", "))
+	end)
 end
