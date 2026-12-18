@@ -49,6 +49,14 @@ require(script.Interiors).start()
 require(script.InsidePeople).start()
 -- The lifts in the tall towers' lobbies: pick a floor, ride up to it, built only while you're there (client/Lifts).
 require(script.Lifts).start()
+-- Players' homes in the city's home towers: their storeys drawn up close, see-through, with
+-- everyone's flats (client/HomeView), and the HOMES desks and signs (client/HomeDesk).
+require(script.HomeView).start()
+require(script.HomeDesk).start()
+-- Buy rings outside the home towers' doors: step in to rent the flat above (client/HomeRings).
+require(script.HomeRings).start()
+-- The lived-in flats over shops, built up close (client/HomeStreetView).
+require(script.HomeStreetView).start()
 -- Its parked cars, trees, lamps and street furniture: the game's own models, built near (client/CityProps).
 require(script.CityProps).start()
 -- The Cartopia Raceway in its walled arena in downtown Meridian, drawn by distance (client/Raceway).

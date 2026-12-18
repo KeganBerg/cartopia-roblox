@@ -16,6 +16,7 @@ local function shared(name: string): any
 	return (require :: any)(`./{name}`)
 end
 local Interiors = shared("Interiors")
+local HomeBand = shared("HomeBand")
 local Rooftops = shared("Rooftops")
 local M = Interiors.make
 local hash = M.hash
@@ -23,7 +24,10 @@ local hash = M.hash
 local Floors = {}
 
 type Piece = { [string]: any }
-export type Floor = { label: string, name: string, kind: string, y: number, x: number, z: number, yaw: number, W: number, D: number, seed: number }
+-- homes: on a home tower (shared/HomeBand), the storey's tier ("loft", "apartment", "penthouse")
+-- or "roof"; its flats, corridors and glass are shared/HomeRooms' and only the lift core is here.
+-- On a homes storey W and D are the tower's whole top mass (the flats' glass is its faces).
+export type Floor = { label: string, name: string, kind: string, y: number, x: number, z: number, yaw: number, W: number, D: number, seed: number, homes: string?, helipad: boolean? }
 
 Floors.STOREY = 14 -- floor to floor
 Floors.H = 12 -- floor to ceiling
@@ -39,6 +43,7 @@ local MOST_CELLS = 16
 Floors.KINDS = {
 	offices = { name = "Offices", floor = "#90a4ae", mat = "Carpet", wall = "#eceff1" },
 	apartments = { name = "Apartments", floor = "#a1887f", mat = "WoodPlanks", wall = "#f3ede4" },
+	lofts = { name = "Shop Lofts", floor = "#8d6e63", mat = "WoodPlanks", wall = "#efe6da" },
 	gym = { name = "Gym", floor = "#37474f", mat = "Rubber", wall = "#e0e0e0" },
 	restaurant = { name = "Sky Restaurant", floor = "#6d4c41", mat = "WoodPlanks", wall = "#efe4d4" },
 	lounge = { name = "Lounge", floor = "#4a3b5c", mat = "Carpet", wall = "#e8e0f0" },
@@ -74,10 +79,19 @@ function Floors.plan(tower: { [string]: any }, seed: number): { Floor }
 	local n = math.floor((tower.top - tower.base - 2) / Floors.STOREY)
 	local first = math.max(1, n - Floors.MOST + 1)
 	local used: { [string]: number } = {}
+	-- A home tower's storeys up in its top mass are players' flats (shared/HomeBand).
+	local band = HomeBand.of(tower)
 	for k = first, n do
 		local y = tower.base + (k - 1) * Floors.STOREY + 0.5
 		local s, w, d = at(y, y + Floors.H)
 		if not s or y + Floors.H > tower.top - 1 then
+			continue
+		end
+		local tier = if band then HomeBand.tier(band, k) else nil
+		if tier then
+			local sb = s :: { number }
+			local kind = if tier == "loft" then "lofts" elseif tier == "penthouse" or tier == "villa" or tier == "crown" then "penthouse" else "apartments"
+			table.insert(out, { label = tostring(k), name = Floors.KINDS[kind].name, kind = kind, y = y, x = sb[3], z = sb[4], yaw = tower.yaw, W = sb[5], D = sb[6], seed = seed * 131 + k, homes = tier })
 			continue
 		end
 		local W, D = math.min(w - 2 * Floors.INSET, Floors.ROOM_MAX), math.min(d - 2 * Floors.INSET, Floors.ROOM_MAX)
@@ -93,6 +107,10 @@ function Floors.plan(tower: { [string]: any }, seed: number): { Floor }
 		if k == n and n >= 10 then
 			kind = "penthouse"
 		end
+		-- (Apartments are separate flats off corridors: a floor too shallow for two rows of them is offices.)
+		if (kind == "apartments" or kind == "lofts") and Floors.flatsTier(W, D) == nil then
+			kind = "offices"
+		end
 		used[kind] = (used[kind] or 0) + 1
 		local sb = s :: { number }
 		table.insert(out, { label = tostring(k), name = Floors.KINDS[kind].name, kind = kind, y = y, x = sb[3], z = sb[4], yaw = tower.yaw, W = W, D = D, seed = fs })
@@ -104,9 +122,22 @@ function Floors.plan(tower: { [string]: any }, seed: number): { Floor }
 	local W, D = math.min(s[5] - 2, Floors.ROOF_MAX), math.min(s[6] - 2, Floors.ROOF_MAX)
 	if W >= 18 and D >= 22 then
 		-- (Its deck a hair over the tower's own top: level with it, the two flickered. Kegan, 2026-12-18.)
-		table.insert(out, { label = "R", name = "Roof", kind = "roof", y = tower.top + 0.15, x = s[3], z = s[4], yaw = tower.yaw, W = W, D = D, seed = seed * 131 + 999 })
+		table.insert(out, { label = "R", name = "Roof", kind = "roof", y = tower.top + 0.15, x = s[3], z = s[4], yaw = tower.yaw, W = W, D = D, seed = seed * 131 + 999, homes = if band then "roof" else nil, helipad = band ~= nil and band.top == "crown" })
 	end
 	return out
+end
+
+-- An ordinary tower's apartment storey is laid out like a home tower's (shared/HomeTowers): two
+-- rows of separate flats along the glass, their corridors and the lift hall between. The tier whose
+-- flats fit a floor W x D (City Apartment, else the smaller Shop Loft), or nil when neither does.
+function Floors.flatsTier(W: number, D: number): string?
+	local T = math.min(W, D)
+	if T >= 78 then
+		return "apartment"
+	elseif T >= 70 then
+		return "loft"
+	end
+	return nil
 end
 
 -- ---- Furniture ----------------------------------------------------------------------------------
@@ -124,8 +155,8 @@ local function desk(kit: any, a: number, b: number, s: number, k: number)
 	-- The chair, pulled up on the sitter's side.
 	local cb = b + s * 2.6
 	kit:pole("ChairStem", a, 0, cb, 1.6, 0.3, "#424242", "Metal")
-	kit:box("ChairSeat", a, 1.6, cb, 1.8, 0.3, 1.8, "#263238", "Fabric", true)
-	kit:box("ChairBack", a, 1.9, cb + s * 0.8, 1.8, 2, 0.25, "#263238", "Fabric")
+	kit:box("ChairSeat", a, 1.6, cb, 1.8, 0.3, 1.8, "#263238", "SmoothPlastic", true)
+	kit:box("ChairBack", a, 1.9, cb + s * 0.8, 1.8, 2, 0.25, "#263238", "SmoothPlastic")
 	-- (Someone at most desks, at work on the screen.)
 	if kit:r(k + 11) < 0.7 then
 		kit:spot(a, cb, 0, -s, 1.9, "work")
@@ -135,12 +166,12 @@ end
 local function sofa(kit: any, a: number, b: number, len: number, back: number, c: string)
 	-- Back to +b (back = 1) or -b (back = -1).
 	-- (2.9 deep, not 3: its sides then don't line up with a rug's edge and flicker on it.)
-	kit:box("Sofa", a, 0, b, len, 1.6, 2.9, c, "Fabric", true)
-	kit:box("SofaBack", a, 1.6, b + back * 1.2, len, 1.8, 0.6, c, "Fabric")
+	kit:box("Sofa", a, 0, b, len, 1.6, 2.9, c, "SmoothPlastic", true)
+	kit:box("SofaBack", a, 1.6, b + back * 1.2, len, 1.8, 0.6, c, "SmoothPlastic")
 	for _, e in { -1, 1 } do
-		kit:box("SofaArm", a + e * (len / 2 - 0.4), 1.6, b, 0.8, 0.9, 2.9, c, "Fabric")
+		kit:box("SofaArm", a + e * (len / 2 - 0.4), 1.6, b, 0.8, 0.9, 2.9, c, "SmoothPlastic")
 	end
-	kit:box("Cushion", a - len / 4, 1.6, b - back * 0.1, 1.4, 0.9, 0.4, M.bright(kit, math.floor(a + b)), "Fabric")
+	kit:box("Cushion", a - len / 4, 1.6, b - back * 0.1, 1.4, 0.9, 0.4, M.bright(kit, math.floor(a + b)), "SmoothPlastic")
 	-- Seats along it, facing away from its back.
 	local seats = math.max(1, math.floor(len / 3))
 	for i = 0, seats - 1 do
@@ -149,8 +180,8 @@ local function sofa(kit: any, a: number, b: number, len: number, back: number, c
 end
 
 local function rug(kit: any, a: number, b: number, w: number, d: number, k: number)
-	kit:box("Rug", a, 0.02, b, w, 0.06, d, M.bright(kit, k), "Fabric")
-	kit:box("RugBorder", a, 0.03, b, w - 1, 0.06, d - 1, "#f5f0e6", "Fabric")
+	kit:box("Rug", a, 0.02, b, w, 0.06, d, M.bright(kit, k), "SmoothPlastic")
+	kit:box("RugBorder", a, 0.03, b, w - 1, 0.06, d - 1, "#f5f0e6", "SmoothPlastic")
 end
 
 local function lamp(kit: any, a: number, b: number)
@@ -161,11 +192,11 @@ end
 
 local function bed(kit: any, a: number, b: number, k: number)
 	kit:box("BedFrame", a, 0, b, 6, 1.4, 8, "#5d4037", "Wood", true)
-	kit:box("Mattress", a, 1.4, b, 5.6, 0.8, 7.6, "#fafafa", "Fabric")
-	kit:box("Duvet", a, 2.2, b + 1, 5.8, 0.3, 5.4, M.bright(kit, k), "Fabric")
+	kit:box("Mattress", a, 1.4, b, 5.6, 0.8, 7.6, "#fafafa", "SmoothPlastic")
+	kit:box("Duvet", a, 2.2, b + 1, 5.8, 0.3, 5.4, M.bright(kit, k), "SmoothPlastic")
 	kit:box("Headboard", a, 0, b - 4.2, 6.4, 4.6, 0.5, "#4e342e", "Wood")
 	for _, e in { -1, 1 } do
-		kit:box("Pillow", a + e * 1.4, 2.2, b - 3, 2.2, 0.6, 1.4, "#ffffff", "Fabric")
+		kit:box("Pillow", a + e * 1.4, 2.2, b - 3, 2.2, 0.6, 1.4, "#ffffff", "SmoothPlastic")
 		kit:box("Nightstand", a + e * 4.4, 0, b - 3.4, 2, 2.2, 1.8, "#6d4c41", "Wood", true)
 		kit:pole("BedLamp", a + e * 4.4, 2.2, b - 3.4, 1.2, 0.9, "#fff3c4", "Neon")
 	end
@@ -176,12 +207,88 @@ local function counterRun(kit: any, a: number, b: number, len: number, top: stri
 	kit:box("CounterTop", a, 3.2, b, len + 0.3, 0.25, 2.6, top, "Marble")
 end
 
+-- The penthouse terrace's hot tub (a home tower's roof): a tiled tub sunk in a timber deck, its
+-- water lit from below, a step up, a rim to sit on, jets bubbling and rolled towels.
+local function hotTub(kit: any, a: number, b: number)
+	kit:box("TubDeck", a, 0, b, 14, 1.2, 14, "#8d6e63", "WoodPlanks", true)
+	for _, e in { -1, 1 } do
+		kit:box("TubWall", a + e * 5.2, 1.2, b, 1.2, 2.4, 11.6, "#eceff1", "Marble", true)
+		kit:box("TubWall", a, 1.2, b + e * 5.2, 9.2, 2.4, 1.2, "#eceff1", "Marble", true)
+	end
+	kit:box("TubFloor", a, 1.2, b, 9.2, 0.3, 9.2, "#4dd0e1", "Marble")
+	kit:box("TubLight", a, 1.5, b, 8.4, 0.1, 8.4, "#80deea", "Neon")
+	kit:box("Water", a, 1.6, b, 9.2, 1.6, 9.2, "#4fc3f7", "Glass").t = 0.45
+	for k = 0, 5 do
+		local ang = k / 6 * math.pi * 2
+		kit:ball("Bubbles", a + math.cos(ang) * 3.4, 3.2, b + math.sin(ang) * 3.4, 0.7, "#e0f7fa", "Neon")
+	end
+	kit:box("TubStep", a, 0, b - 7.6, 5, 0.8, 1.6, "#795548", "WoodPlanks", true)
+	for _, e in { -1, 1 } do
+		kit:rod("Towel", a + e * 2.2, 1.6, b + 6.3, 2.4, 0.9, if e < 0 then "#ffffff" else "#4fc3f7", "SmoothPlastic")
+	end
+	kit:pole("TubLamp", a + 6.2, 1.2, b - 6.2, 3, 0.4, "#37474f", "Metal")
+	kit:ball("TubLampGlow", a + 6.2, 4.4, b - 6.2, 0.9, "#fff3c4", "Neon")
+end
+
+-- The Crown Suite's helipad (its tower's roof): a raised round deck with a yellow ring, the H,
+-- edge lights, a windsock, and a parked helicopter beside the H (body, glass nose, tail boom, fin,
+-- tail rotor, skids, main rotor). R: the deck's radius.
+Floors.PAD_R = 13
+local function helipad(kit: any, a: number, b: number)
+	local R = Floors.PAD_R
+	kit:pole("PadBase", a, 0, b, 0.9, R * 2 + 1, "#455a64", "Concrete", true)
+	kit:pole("PadRing", a, 0.9, b, 0.08, R * 2 - 1, "#fdd835", "SmoothPlastic")
+	kit:pole("PadTop", a, 0.98, b, 0.06, R * 2 - 3, "#37474f", "SmoothPlastic")
+	-- The H.
+	for _, e in { -1, 1 } do
+		kit:box("PadH", a + e * 2.6, 1.02, b, 1.1, 0.05, 8, "#ffffff", "SmoothPlastic")
+	end
+	kit:box("PadH", a, 1.02, b, 4.2, 0.05, 1.1, "#ffffff", "SmoothPlastic")
+	-- Edge lights all round.
+	for k = 0, 15 do
+		local ang = k / 16 * math.pi * 2
+		kit:ball("PadLight", a + math.cos(ang) * (R - 0.4), 1.1, b + math.sin(ang) * (R - 0.4), 0.45, if k % 2 == 0 then "#69f0ae" else "#fff59d", "Neon")
+	end
+	-- A step up from the deck.
+	kit:box("PadStep", a, 0, b - R - 0.6, 5, 0.45, 1.4, "#546e7a", "Concrete", true)
+	-- The windsock.
+	kit:pole("SockPole", a + R + 1.5, 0, b + R - 3, 7, 0.25, "#cfd8dc", "Metal")
+	local sock = kit:rod("Windsock", a + R + 2.9, 6.6, b + R - 3, 2.8, 0.7, "#ff7043", "SmoothPlastic")
+	sock.rz = -0.25
+	-- The helicopter, parked over the H's bar, nose to -b.
+	local hy = 1.05
+	for _, e in { -1, 1 } do
+		kit:box("Skid", a + e * 1.9, hy + 0.2, b, 0.3, 0.3, 7.5, "#263238", "Metal")
+		for _, f in { -1, 1 } do
+			kit:box("SkidStrut", a + e * 1.6, hy + 0.3, b + f * 2, 0.25, 1.3, 0.25, "#263238", "Metal")
+		end
+	end
+	kit:box("HeliBody", a, hy + 1.5, b + 0.4, 3.4, 3, 5.4, "#212121", "SmoothPlastic", true)
+	kit:box("HeliStripe", a, hy + 2.2, b + 0.4, 3.45, 0.35, 5.45, "#ffc107", "SmoothPlastic")
+	kit:ball("HeliNose", a, hy + 2.8, b - 2.3, 3.4, "#7fa8c4", "Glass").t = 0.25
+	kit:box("HeliDoorGlass", a, hy + 2.4, b + 0.2, 3.5, 1.2, 1.8, "#7fa8c4", "Glass").t = 0.3
+	local boom = kit:rod("TailBoom", a, hy + 3.2, b + 6.2, 7, 0.9, "#212121", "SmoothPlastic")
+	boom.ry = math.pi / 2
+	kit:box("TailFin", a, hy + 3.2, b + 9.4, 0.25, 2.4, 1.4, "#212121", "SmoothPlastic")
+	kit:box("TailFinStripe", a, hy + 4.6, b + 9.4, 0.3, 0.3, 1.45, "#ffc107", "SmoothPlastic")
+	local tr = kit:rod("TailRotor", a + 0.35, hy + 3.9, b + 9.6, 2.6, 0.18, "#90a4ae", "Metal")
+	tr.ry = math.pi / 2
+	tr.rz = math.pi / 2
+	kit:pole("RotorMast", a, hy + 4.5, b + 0.4, 0.9, 0.4, "#37474f", "Metal")
+	kit:pole("RotorHub", a, hy + 5.3, b + 0.4, 0.35, 0.9, "#37474f", "Metal")
+	for i = 0, 1 do
+		local blade = kit:box("RotorBlade", a, hy + 5.5, b + 0.4, 15, 0.1, 0.55, "#455a64", "Metal")
+		blade.ry = i * math.pi / 2 + math.pi / 4
+	end
+	kit:ball("HeliBeacon", a, hy + 3.05, b + 3.2, 0.35, "#ff1744", "Neon")
+end
+
 -- One cell of a floor (CELL wide, its middle at a, b), furnished for the floor's kind.
 local MODULES: { [string]: { (kit: any, a: number, b: number, k: number) -> () } } = {}
 
 MODULES.offices = {
 	function(kit, a, b, k) -- a pod of four desks with a screen between, the monitors back to back on it
-		kit:box("Divider", a, 0, b, 10, 4, 0.3, "#b0bec5", "Fabric")
+		kit:box("Divider", a, 0, b, 10, 4, 0.3, "#b0bec5", "SmoothPlastic")
 		for _, e in { -1, 1 } do
 			desk(kit, a + e * 2.6, b - 2, -1, k + e)
 			desk(kit, a + e * 2.6, b + 2, 1, k + e + 4)
@@ -194,8 +301,8 @@ MODULES.offices = {
 		for i = -2, 2, 2 do
 			for _, e in { -1, 1 } do
 				kit:pole("ChairStem", a + i * 1.6, 0, b + e * 3.2, 1.6, 0.3, "#424242", "Metal")
-				kit:box("ChairSeat", a + i * 1.6, 1.6, b + e * 3.2, 1.8, 0.3, 1.8, "#37474f", "Fabric", true)
-				kit:box("ChairBack", a + i * 1.6, 1.9, b + e * 4, 1.8, 2, 0.25, "#37474f", "Fabric")
+				kit:box("ChairSeat", a + i * 1.6, 1.6, b + e * 3.2, 1.8, 0.3, 1.8, "#37474f", "SmoothPlastic", true)
+				kit:box("ChairBack", a + i * 1.6, 1.9, b + e * 4, 1.8, 2, 0.25, "#37474f", "SmoothPlastic")
 				kit:spot(a + i * 1.6, b + e * 3.2, 0, -e, 1.9)
 			end
 		end
@@ -321,7 +428,7 @@ MODULES.lounge = {
 	end,
 	function(kit, a, b, k) -- a pool table
 		kit:box("PoolTable", a, 2.2, b, 6.5, 0.7, 11, "#4e342e", "Wood", true)
-		kit:box("Felt", a, 2.9, b, 5.6, 0.1, 10, "#2e7d32", "Fabric")
+		kit:box("Felt", a, 2.9, b, 5.6, 0.1, 10, "#2e7d32", "SmoothPlastic")
 		for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
 			kit:box("PoolLeg", a + c[1] * 2.6, 0, b + c[2] * 4.6, 0.7, 2.2, 0.7, "#3e2723", "Wood")
 		end
@@ -387,13 +494,13 @@ MODULES.penthouse = {
 MODULES.roof = {
 	function(kit, a, b, k) -- loungers under an umbrella
 		for _, e in { -1, 1 } do
-			kit:box("Lounger", a + e * 3, 0, b, 2.6, 1.2, 7, "#fafafa", "Fabric", true)
-			local back = kit:box("LoungerBack", a + e * 3, 1.6, b - 3, 2.6, 0.4, 3, "#fafafa", "Fabric")
+			kit:box("Lounger", a + e * 3, 0, b, 2.6, 1.2, 7, "#fafafa", "SmoothPlastic", true)
+			local back = kit:box("LoungerBack", a + e * 3, 1.6, b - 3, 2.6, 0.4, 3, "#fafafa", "SmoothPlastic")
 			back.rz = 0
 			back.ry = 0
 		end
 		kit:pole("UmbrellaPole", a, 0, b - 1, 8, 0.3, "#eceff1", "Metal")
-		kit:pole("Umbrella", a, 8, b - 1, 0.5, 9, if kit:r(k) < 0.5 then "#ef5350" else "#26a69a", "Fabric")
+		kit:pole("Umbrella", a, 8, b - 1, 0.5, 9, if kit:r(k) < 0.5 then "#ef5350" else "#26a69a", "SmoothPlastic")
 		kit:box("SideTable", a, 0, b + 2.5, 1.6, 1.4, 1.6, "#8d6e63", "Wood", true)
 	end,
 	function(kit, a, b, k) -- planters and a table
@@ -414,10 +521,14 @@ MODULES.roof = {
 	end,
 }
 
+-- (Shop lofts, on a home tower, are furnished as flats when someone rides there without HomeView.)
+MODULES.lofts = MODULES.apartments
+
 -- The order a floor's cells take its kind's set pieces in (from a point picked by its seed).
 local MIX: { [string]: { number } } = {
 	offices = { 1, 1, 2, 1, 1, 3, 1, 1 },
 	apartments = { 1, 2, 3, 2 },
+	lofts = { 1, 2, 3, 2 },
 	gym = { 1, 2, 3, 1, 2 },
 	restaurant = { 1 },
 	lounge = { 1, 1, 2, 1 },
@@ -428,6 +539,81 @@ local MIX: { [string]: { number } } = {
 
 -- ---- A floor ------------------------------------------------------------------------------------
 
+-- The lift core in the middle of a floor: its lifts' doors facing +b, the call panel between them
+-- and the floor's number and name over them.
+local function liftCore(kit: any, f: Floor, info: any, roof: boolean): number
+	local W, H = f.W, Floors.H
+	-- The lift core in the middle, its two lifts' doors facing +b, the call panel between them.
+	-- (One lift in a narrow tower, two in a wide one.)
+	local coreH = if roof then 10 else H
+	local two = W >= 70
+	local coreW = if two then 16 else 10
+	kit:box("Core", 0, 0, 0, coreW, coreH, 8, info.wall, nil, true)
+	if roof then
+		kit:box("CoreRoof", 0, coreH, 0, coreW + 1, 0.6, 9, "#546e7a", "Metal")
+	end
+	local doors: { number } = if two then { -4, 4 } else { -1.2 }
+	for _, la in doors do
+		kit:box("LiftFrame", la, 0, 4.1, 4.8, 8.6, 0.3, "#b0bec5", "Metal")
+		kit:box("LiftDoor", la - 1.05, 0.1, 4.25, 2, 7.8, 0.12, "#cfd8dc", "Metal")
+		kit:box("LiftDoor", la + 1.05, 0.1, 4.25, 2, 7.8, 0.12, "#cfd8dc", "Metal")
+	end
+	local ca = if two then 0 else 2.6
+	kit:box("LiftCall", ca, 3.4, 4.15, 1, 1.8, 0.2, "#90a4ae", "Metal")
+	kit:ball("CallButton", ca, 4.6, 4.3, 0.35, "#fff176", "Neon")
+	kit:ball("CallButton", ca, 4, 4.3, 0.35, "#fff176", "Neon")
+	-- The floor's number and name over the lifts, facing out.
+	local sign = kit:box("FloorSign", 0, 8.9, 4.2, coreW - 1, 1.8, 0.2, "#263238")
+	sign.text = if roof then "ROOF" else `{f.label}  {string.upper(info.name)}`
+	sign.ry = math.pi
+	return coreW
+end
+
+
+-- An apartment storey's flats (Floors.flatsTier): the corridors, the lift hall and every flat's
+-- front wall and locked door, as on a home tower (shared/HomeRooms). Strangers' flats stay shut and
+-- nobody wanders in; one of them is the building's show home, its door left open, furnished with the
+-- starter set a player's own flat of that tier gets.
+local function flats(kit: any, f: Floor, tier: string)
+	local HomeTowers = shared("HomeTowers")
+	local HomeRooms = shared("HomeRooms")
+	local HomeFurniture = shared("HomeFurniture")
+	local Homes = shared("Homes")
+	-- (A copy marked as homes for the layout only: the real floor isn't anyone's, client/Lifts.)
+	local st = HomeTowers.storey({ label = f.label, kind = f.kind, x = f.x, y = f.y, z = f.z, yaw = f.yaw, W = f.W, D = f.D, seed = f.seed, homes = tier })
+	if not st or #st.flats == 0 then
+		return
+	end
+	local show = st.flats[1 + math.floor(kit:r(77) * #st.flats)]
+	local out = kit.out
+	for _, p in HomeRooms.inside(st) do
+		if p.slot == show.slot and (p.n == "FlatDoor" or p.n == "DoorHandle") then
+			continue
+		end
+		if p.slot == show.slot and p.n == "FlatPlate" then
+			p.text = "SHOW HOME"
+		end
+		p.slot = nil
+		table.insert(out, p)
+	end
+	for _, flat in st.flats do
+		local lit = flat == show
+		for _, p in HomeRooms.flat(st, flat, lit) do
+			table.insert(out, p)
+		end
+		if lit then
+			for _, placed in Homes.starterFor(tier) do
+				local it = Homes.item(placed.i)
+				if it then
+					local oa, ob = HomeTowers.toFloor(flat, placed.x, placed.z)
+					local k = HomeRooms.kit(out, oa, ob, flat.yaw + (placed.r or 0) * math.pi / 2, 1)
+					HomeFurniture.draw(k, it, if it.tint then Homes.PAINT[placed.c or 1] else nil)
+				end
+			end
+		end
+	end
+end
+
 -- The floor's pieces (Interiors' shape: n, s, u = a, y, v = b, w, h, d, c, m, solid, text, light).
 -- The parts the lifts are called from are named "LiftCall".
 function Floors.room(f: Floor): { Piece }
@@ -435,25 +621,49 @@ function Floors.room(f: Floor): { Piece }
 	local roof = f.kind == "roof"
 	local W, D, H = f.W, f.D, Floors.H
 	local kit = Interiors.kit(W, D, H, f.seed)
+	-- A homes storey: only the lift core is here (its flats and corridors: shared/HomeRooms).
+	if f.homes and not roof then
+		liftCore(kit, f, info, false)
+		return kit.out, {}
+	end
 	if roof then
 		-- The roof is shared/Rooftops' (parapet, lift lobby, terrace, plant).
-		Rooftops.build(kit, W, D)
+		-- (A home tower's roof: the Crown Suite's helipad keeps its circle clear, and the
+		-- penthouse's hot tub takes the terrace cell nearest the lift.)
+		local padB = D / 2 - Floors.PAD_R - 2
+		local skipped = Rooftops.build(kit, W, D, {
+			keep = if f.helipad then { { 0, padB, Floors.PAD_R + 2 } } else nil,
+			skip = if f.homes == "roof" then 1 else 0,
+		})
+		if f.helipad then
+			helipad(kit, 0, padB)
+		end
+		if f.homes == "roof" and skipped[1] then
+			hotTub(kit, skipped[1][1], skipped[1][2])
+		end
 		local people = Interiors.settle(kit, -W / 2 + 2, W / 2 - 2, -D / 2 + 2, D / 2 - 2, 0, 3)
 		for i = #people, 1, -1 do
 			local sp = people[i]
-			if not sp.seat and math.abs(sp.a - Floors.SPAWN[1]) < 5 and math.abs(sp.b - Floors.SPAWN[2]) < 6 then
+			local onPad = f.helipad and math.abs(sp.a) < Floors.PAD_R + 1 and math.abs(sp.b - padB) < Floors.PAD_R + 1
+			if onPad or (not sp.seat and math.abs(sp.a - Floors.SPAWN[1]) < 5 and math.abs(sp.b - Floors.SPAWN[2]) < 6) then
 				table.remove(people, i)
 			end
 		end
 		return kit.out, people
 	end
+	local flatsTier = if f.kind == "apartments" or f.kind == "lofts" then Floors.flatsTier(W, D) else nil
 	-- The floor slab (on the roof, a deck over the tower's top).
 	kit:box("Floor", 0, -0.6, 0, W, 0.6, D, info.floor, info.mat, true)
 	if not roof then
-		kit:box("Ceiling", 0, H - 0.3, 0, W, 0.3, D, "#f5f5f5")
+		-- (Solid, so the camera stays under it when you jump.)
+		local ceiling = kit:box("Ceiling", 0, H - 0.3, 0, W, 0.3, D, "#f5f5f5", nil, true)
+		-- (And the slab over it up to the next floor, so a jump that touches the ceiling can't
+		-- swing the camera out over a ceiling a few tenths of a stud thick.)
+		kit:box("Slab", 0, H, 0, W, Floors.STOREY - H - 0.1, D, "#9e9e9e", "Concrete", true)
 		-- (The floor's light shines down from the whole ceiling: client/Interiors.make.)
-		kit.out[#kit.out].light = { range = 60, brightness = 1.4, colour = "#ffe7c2" }
-		local lights = math.max(1, math.floor(W / 18))
+		-- (Softer on an apartment storey: its hall and corridors have their own lights.)
+		ceiling.light = if flatsTier then { range = 40, brightness = 0.6, colour = "#ffe0b8" } else { range = 60, brightness = 1.4, colour = "#ffe7c2" }
+		local lights = if flatsTier then 0 else math.max(1, math.floor(W / 18))
 		for i = 0, lights - 1 do
 			kit:box("CeilingLight", -W / 2 + (i + 0.5) * W / lights, H - 0.45, 0, 2.4, 0.15, D - 10, "#fff8e1", "Neon")
 		end
@@ -486,36 +696,25 @@ function Floors.room(f: Floor): { Piece }
 			end
 		end
 	end
-	-- The lift core in the middle, its two lifts' doors facing +b, the call panel between them.
-	-- (One lift in a narrow tower, two in a wide one.)
-	-- (On the roof, tall enough for the floor sign under its cap.)
-	local coreH = if roof then 11 else H
-	local two = W >= 70
-	local coreW = if two then 16 else 10
-	kit:box("Core", 0, 0, 0, coreW, coreH, 8, info.wall, nil, true)
-	if roof then
-		kit:box("CoreRoof", 0, coreH, 0, coreW + 1, 0.6, 9, "#546e7a", "Metal")
+	local coreW = liftCore(kit, f, info, roof)
+	if flatsTier then
+		flats(kit, f, flatsTier)
+		return kit.out, {}
 	end
-	local doors: { number } = if two then { -4, 4 } else { -1.2 }
-	for _, la in doors do
-		kit:box("LiftFrame", la, 0, 4.1, 4.8, 8.6, 0.3, "#b0bec5", "Metal")
-		kit:box("LiftDoor", la - 1.05, 0.1, 4.25, 2, 7.8, 0.12, "#cfd8dc", "Metal")
-		kit:box("LiftDoor", la + 1.05, 0.1, 4.25, 2, 7.8, 0.12, "#cfd8dc", "Metal")
+	if f.helipad then
+		helipad(kit, 0, D / 2 - Floors.PAD_R - 2)
 	end
-	local ca = if two then 0 else 2.6
-	kit:box("LiftCall", ca, 3.4, 4.15, 1, 1.8, 0.2, "#90a4ae", "Metal")
-	kit:ball("CallButton", ca, 4.6, 4.3, 0.35, "#fff176", "Neon")
-	kit:ball("CallButton", ca, 4, 4.3, 0.35, "#fff176", "Neon")
-	-- The floor's number and name over the lifts, facing out.
-	local sign = kit:box("FloorSign", 0, 8.9, 4.2, coreW - 1, 1.8, 0.2, "#263238")
-	sign.text = if roof then "ROOF" else `{f.label}  {string.upper(info.name)}`
-	sign.ry = math.pi
 	-- The rooms: a cell of furniture (CELL across) in columns either side of the lift core, and in
 	-- the middle column behind it and well out in front, all clear of the way out of the lift.
 	local mods = MODULES[f.kind]
 	local half = CELL / 2
 	local cells = {}
+	-- (The Crown Suite's helipad takes the far end, behind the lift: no cells there.)
+	local padB = D / 2 - Floors.PAD_R - 2
 	local function add(a: number, b: number)
+		if f.helipad and math.abs(a) < Floors.PAD_R + half + 1 and math.abs(b - padB) < Floors.PAD_R + half + 1 then
+			return
+		end
 		if math.abs(a) + half <= W / 2 - 1 and math.abs(b) + half <= D / 2 - 1 then
 			table.insert(cells, { a, b, math.abs(a) + math.abs(b) })
 		end
@@ -549,6 +748,11 @@ function Floors.room(f: Floor): { Piece }
 	for c = 1, math.min(#cells, if f.kind == "restaurant" then 11 else MOST_CELLS) do
 		local a, b = cells[c][1], cells[c][2]
 		local pick = if c == 1 and f.kind == "restaurant" then 2 else mix[1 + (c - 1 + shift) % #mix]
+		if c == 1 and f.homes == "roof" then
+			-- A home tower's roof is its penthouse's terrace: a hot tub nearest the lift.
+			hotTub(kit, a, b)
+			continue
+		end
 		mods[pick](kit, a, b, c * 7)
 	end
 	-- Plants by the lift.
@@ -559,7 +763,8 @@ function Floors.room(f: Floor): { Piece }
 	local people = Interiors.settle(kit, -W / 2 + 2, W / 2 - 2, -D / 2 + 2, D / 2 - 2, 0, if roof then 3 else 5)
 	for i = #people, 1, -1 do
 		local sp = people[i]
-		if not sp.seat and math.abs(sp.a - Floors.SPAWN[1]) < 5 and math.abs(sp.b - Floors.SPAWN[2]) < 6 then
+		local onPad = f.helipad and math.abs(sp.a) < Floors.PAD_R + 1 and math.abs(sp.b - padB) < Floors.PAD_R + 1
+		if onPad or (not sp.seat and math.abs(sp.a - Floors.SPAWN[1]) < 5 and math.abs(sp.b - Floors.SPAWN[2]) < 6) then
 			table.remove(people, i)
 		end
 	end

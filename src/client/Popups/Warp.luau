@@ -1645,6 +1645,25 @@ function Warp.start(ctx: any)
 		row(list, nextOrder(), { name = "Cartopia Raceway", line = "Free laps and the Grand Prix", icon = "🏁", onGo = function()
 			go("raceway", "the Cartopia Raceway")
 		end })
+		-- Your home in the city (shared/Homes): the lift takes you straight there. No home yet: the
+		-- HOMES menu, to rent one.
+		local homeOk, HomeView = pcall(function()
+			return require(script.Parent.Parent:WaitForChild("HomeView")) :: any
+		end)
+		local hasHome = homeOk and HomeView.mine() ~= nil
+		row(list, nextOrder(), { name = "My Home", line = if hasHome then "Your flat in the city" else "Rent a flat in the city", icon = "🏙️", kind = if hasHome then "green" else nil, onGo = function()
+			close()
+			if hasHome then
+				local HomeFurnish = require(script.Parent.Parent:WaitForChild("HomeFurnish")) :: any
+				task.spawn(function()
+					if HomeFurnish.goHome() then
+						ctx.setVisit(nil)
+					end
+				end)
+			else
+				ctx.open("homes")
+			end
+		end })
 		-- The cities, once you've found them by road (the server keeps the list: FoundPlaces).
 		local P = places()
 		if P then

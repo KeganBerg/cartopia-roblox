@@ -150,6 +150,8 @@ end
 -- Robux boosts (2x Coins / 2x XP, server/Boosts): wraps the earning actions before any town opens.
 local boosts = Boosts.new()
 boosts:install(towns, require(Game.store), require(Game.data))
+-- Players' homes (server/Homes): saved inside the boosts table (key "home"), made once save() exists.
+local homes: any = nil
 -- Every level up drops a free Street Crate at the Crate Depot (shared/Generous).
 towns.onLevelUp = function(store: any, from: number, to: number)
 	local gifts = Generous.levelGifts(from, to)
@@ -1290,7 +1292,11 @@ local function saveId(userId: number, release: boolean?): boolean
 	if towns:isOpen(userId) and saves:holds(userId) then
 		local receipts = purchases:toSave(userId)
 		writing += 1
-		local okWrite, wroteOrErr = pcall(saves.write, saves, userId, towns:save(userId), release, receipts, boosts:toSave(userId))
+		local boostSave = boosts:toSave(userId)
+		if boostSave and homes then
+			boostSave.home = homes:toSave(userId)
+		end
+		local okWrite, wroteOrErr = pcall(saves.write, saves, userId, towns:save(userId), release, receipts, boostSave)
 		writing -= 1
 		if not okWrite then
 			warn(`[Cartopia] saving {userId}: {wroteOrErr}`)
@@ -1389,6 +1395,23 @@ end
 local function save(player: Player, release: boolean?)
 	saveId(player.UserId, release)
 end
+
+homes = (require(script.Homes) :: any).new({
+	towns = towns,
+	store = require(Game.store),
+	remotes = remotes,
+	push = function(player: Player)
+		push(player)
+	end,
+	save = function(player: Player)
+		save(player)
+	end,
+	-- Out of their car, before the lift takes them home.
+	unseat = function(player: Player)
+		Drive.set(player, false)
+	end,
+})
+homes:start()
 
 -- Invite rewards (server/Invites): a new player who joined from a friend's game invite counts as
 -- theirs, and both get gems once the new player reaches level 10.
@@ -1626,6 +1649,10 @@ local function joinPlayer(player: Player)
 	note(string.format("save %.1fs (%d tries)", os.clock() - joinAt, saves:triesOf(player.UserId) or 0))
 	purchases:load(player.UserId, receipts)
 	boosts:load(player.UserId, saves:boostsOf(player.UserId))
+	if homes then
+		local savedBoosts = saves:boostsOf(player.UserId)
+		homes:load(player.UserId, if type(savedBoosts) == "table" then savedBoosts.home else nil)
+	end
 	showBoosts(player)
 	local newPlayer = data == nil
 	local opened, openErr = pcall(towns.open, towns, player.UserId, data)
@@ -1679,6 +1706,9 @@ local function joinPlayer(player: Player)
 		return
 	end
 	push(player, true)
+	if homes then
+		pcall(homes.opened, homes, player)
+	end
 	-- They pick a plot first (the claim screen, Popups/Claim); the loading screen lifts for it
 	-- straight away, without waiting for the server's 3D shapes: the plot map has none, and they
 	-- keep loading while the player picks (claim waits for any still missing).
@@ -1746,6 +1776,9 @@ Players.PlayerRemoving:Connect(function(player)
 	towns:close(player.UserId)
 	purchases:forget(player.UserId)
 	boosts:forget(player.UserId)
+	if homes then
+		homes:forget(player.UserId)
+	end
 	policies:forget(player.UserId)
 	if views[player] then
 		views[player]:destroy()

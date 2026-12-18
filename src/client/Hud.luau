@@ -50,6 +50,8 @@ local Tutorial = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("
 local Hud = {}
 -- Opens a menu by the web's panel name, as the HUD's buttons do (set once the HUD has started).
 Hud.open = nil :: ((name: string, arg: any?) -> ())?
+-- A toast from anywhere (client/HomeView, client/HomeFurnish), once the HUD is up.
+Hud.toast = nil :: ((text: string) -> ())?
 
 -- More menus (client/Panels/*.luau), by the web game's panel name: each module has `id` and
 -- `open(ctx, arg)` returning the menu's overlay. And pop-ups (client/Popups/*.luau): each
@@ -267,6 +269,7 @@ function Hud.start()
 
 	-- Other screens open menus too (the town squares' Crate Carousel, client/TownSquare).
 	Hud.open = ctx.open
+	Hud.toast = toast
 
 	-- ── Top left: the speedometer (Menu button) and the counters ──────────────────────────────
 	local speedo = Ui.new("TextButton", { Name = "Speedo", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromOffset(88, 100), Parent = left })

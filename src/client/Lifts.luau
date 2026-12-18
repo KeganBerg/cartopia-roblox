@@ -20,13 +20,15 @@ local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local Floors = require(Shared:WaitForChild("Floors")) :: any
 local Interiors = require(Shared:WaitForChild("Interiors")) :: any
+local HomeView = require(script.Parent:WaitForChild("HomeView")) :: any
 
 local InsidePeople = require(script.Parent:WaitForChild("InsidePeople"))
+local TowerTrims = require(script.Parent:WaitForChild("TowerTrims"))
 
 local Lifts = {}
 
 type Tower = { unit: any, yaw: number, base: number, top: number, segs: { { number } }, floors: { any }? }
-type Here = { tower: Tower, index: number, model: Model?, frame: CFrame?, hidden: { [BasePart]: { any } }, watch: RBXScriptConnection? }
+type Here = { tower: Tower, index: number, model: Model?, frame: CFrame?, hidden: { [BasePart]: { any } }, watch: RBXScriptConnection?, zoom: number? }
 
 local me = Players.LocalPlayer
 local here: Here? = nil
@@ -69,12 +71,39 @@ local function dip(to: number, time: number)
 end
 
 -- Put back what this floor hid or let through, and take the floor away.
+local INDOOR_ZOOM = 14 -- the walking camera's furthest on a tower floor
+
+-- On a storey the camera stays inside its glass and under its ceiling: Roblox's camera passes
+-- through see-through glass, so near a window it would swing outside and look back in. Run just
+-- after the camera's own update; f: the floor (W, D), frame: its frame.
+local function keepIn(frame: CFrame, f: any)
+	local hw, hd, top = f.W / 2 - 0.8, f.D / 2 - 0.8, Floors.H - 0.5
+	RunService:BindToRenderStep("LiftsKeepIn", Enum.RenderPriority.Camera.Value + 2, function()
+		local cam = workspace.CurrentCamera
+		-- (Not a scripted camera: furnishing's view from over the flat, the telescope.)
+		if not cam or cam.CameraType == Enum.CameraType.Scriptable then
+			return
+		end
+		local cf = cam.CFrame
+		local p = frame:PointToObjectSpace(cf.Position)
+		local q = Vector3.new(math.clamp(p.X, -hw, hw), math.clamp(p.Y, 0.5, top), math.clamp(p.Z, -hd, hd))
+		if q ~= p then
+			cam.CFrame = CFrame.new(frame:PointToWorldSpace(q)) * cf.Rotation
+		end
+	end)
+end
+
 local function leave()
 	local h = here
 	if not h then
 		return
 	end
 	here = nil
+	RunService:UnbindFromRenderStep("LiftsKeepIn")
+	pcall(HomeView.left)
+	if h.zoom and me.CameraMaxZoomDistance == INDOOR_ZOOM then
+		me.CameraMaxZoomDistance = h.zoom
+	end
 	if h.watch then
 		h.watch:Disconnect()
 	end
@@ -91,6 +120,8 @@ local function leave()
 end
 
 local pick: (Tower, string) -> ()
+-- Every tower with lifts, by its lobby's seed (filled once the world's up).
+local all: { [number]: Tower } = {}
 
 -- On the roof: everything the city draws on and round the tower's top (client/Horizon's cornice
 -- slab, client/Farmland's roof plant, coping, tanks and the tower's warning lamps) is hidden and let
@@ -381,7 +412,6 @@ local function telescope(part: BasePart, frame: CFrame)
 	p.Parent = part
 end
 
--- Ride to the tower's floor index (0: the lobby).
 -- Builds floor `index` of tower t round its real place (the roof for the top one) and makes it
 -- the one you're on: the tower's body lets you through, on the roof whatever stands where the
 -- terrace goes is hidden. Used by the lift, and by the roof watcher in Lifts.start when you reach
@@ -396,6 +426,13 @@ local function buildFloor(t: Tower, index: number): (any, CFrame, Model)
 	local m = Instance.new("Model")
 	m.Name = `{f.kind} {f.label}`
 	local calls: { BasePart } = {}
+	-- A home storey: its corridors, flats and glass are client/HomeView's, built now.
+	if f.homes then
+		local okHome, whyNot = pcall(HomeView.arrive, t.unit.seed, f.label)
+		if not okHome then
+			warn("Lifts: homes", whyNot)
+		end
+	end
 	local pieces, spots = Floors.room(f)
 	for _, piece in pieces do
 		local part = make(piece, frame)
@@ -409,7 +446,7 @@ local function buildFloor(t: Tower, index: number): (any, CFrame, Model)
 	local hidden: { [BasePart]: { any } } = {}
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { m, me.Character :: any }
+	params.FilterDescendantsInstances = { m, me.Character :: any, workspace:FindFirstChild("HomeView") :: any }
 	local roof = f.kind == "roof"
 	local watch: RBXScriptConnection? = nil
 	if roof then
@@ -427,11 +464,28 @@ local function buildFloor(t: Tower, index: number): (any, CFrame, Model)
 				part.CastShadow = false
 			end
 		end
+		-- (And the tower's outside trim across this storey: a ledge band through the room,
+		-- client/TowerTrims.)
+		for _, part in TowerTrims.find(centre, size + Vector3.new(0, 2, 0)) do
+			if not hidden[part] then
+				hidden[part] = { part.CanCollide, part.CastShadow, part.LocalTransparencyModifier }
+				part.CanCollide = false
+				part.LocalTransparencyModifier = 1
+			end
+		end
 	end
 	m.Parent = folder
 	-- Who's up here (client/InsidePeople).
 	InsidePeople.fill(m, frame, spots, f.seed)
-	here = { tower = t, index = index, model = m, frame = frame, hidden = hidden, watch = watch }
+	-- (Indoors the camera can't pull out past the glass, which it sees through: zoom capped.)
+	local zoom = me.CameraMaxZoomDistance
+	if not roof and zoom > INDOOR_ZOOM then
+		me.CameraMaxZoomDistance = INDOOR_ZOOM
+	end
+	if not roof then
+		keepIn(frame, f)
+	end
+	here = { tower = t, index = index, model = m, frame = frame, hidden = hidden, watch = watch, zoom = if not roof then zoom else nil }
 	for _, c in calls do
 		prompt(c, t, f.label)
 	end
@@ -442,13 +496,27 @@ local function buildFloor(t: Tower, index: number): (any, CFrame, Model)
 	return f, frame, m
 end
 
-local function go(t: Tower, index: number)
+-- Ride to the tower's floor index (0: the lobby). at: where on the floor to step out (its frame's
+-- a, b), else out of the lift.
+local function go(t: Tower, index: number, at: Vector2?, look: Vector2?)
 	if busy then
 		return
 	end
 	local r = root()
 	if not r then
 		return
+	end
+	-- (Someone's home: a penthouse that's theirs is private, client/HomeView.)
+	local f0 = if index > 0 then floorsOf(t)[index] else nil
+	if f0 and f0.homes then
+		local ok, may, why = pcall(HomeView.mayRide, t.unit.seed, f0.label)
+		if ok and not may then
+			local Hud = require(script.Parent:WaitForChild("Hud")) :: any
+			if Hud.toast then
+				Hud.toast(why or "🔒 Private")
+			end
+			return
+		end
 	end
 	busy = true
 	pcall(function()
@@ -491,8 +559,10 @@ local function go(t: Tower, index: number)
 			arrive = function()
 				open(m, spot)
 			end
-			-- Out of the lift, facing into the floor.
-			target = frame * CFrame.new(Floors.SPAWN[1], 3, Floors.SPAWN[2]) * CFrame.Angles(0, math.pi, 0)
+			-- Out of the lift, facing into the floor (or where you were going on it: your home).
+			-- (Facing look, a direction in the floor frame, when given: into your home.)
+			local face = if at and look then CFrame.lookAt(Vector3.new(at.X, 3, at.Y), Vector3.new(at.X + look.X, 3, at.Y + look.Y)) else nil
+			target = if face then frame * face elseif at then frame * CFrame.new(at.X, 3, at.Y) else frame * CFrame.new(Floors.SPAWN[1], 3, Floors.SPAWN[2]) * CFrame.Angles(0, math.pi, 0)
 		end
 		r.AssemblyLinearVelocity = Vector3.zero
 		r.CFrame = target
@@ -567,6 +637,22 @@ function Lifts.up(): boolean
 	return here ~= nil
 end
 
+-- Rides straight to a tower's floor (by its lobby's seed and the floor's label), stepping out at
+-- at (the floor frame's a, b): the HOMES menu's GO HOME. False when there's no such floor.
+function Lifts.ride(seed: number, label: string, at: Vector2?, look: Vector2?): boolean
+	local t = all[seed]
+	if not t then
+		return false
+	end
+	for i, f in floorsOf(t) do
+		if f.label == label then
+			task.spawn(go, t, i, at, look)
+			return true
+		end
+	end
+	return false
+end
+
 function Lifts.start()
 	task.spawn(function()
 		-- Only in the shared world (server/World sets its Reach).
@@ -574,7 +660,7 @@ function Lifts.start()
 		while type(world:GetAttribute("Reach")) ~= "number" do
 			task.wait(1)
 		end
-		local towers: { [number]: Tower } = {}
+		local towers: { [number]: Tower } = all
 		for _, t in Metro.lobbies() do
 			towers[t.unit.seed] = t
 		end
