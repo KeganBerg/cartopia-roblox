@@ -838,8 +838,9 @@ local function rowBuilding(out: { Piece }, l: Lot, m: { any }, winter: boolean)
 		local edge = if fv ~= 0 then dv + fv * md / 2 else du + fu * mw / 2
 		local lotEdge = if fv ~= 0 then fv * l.d / 2 else fu * l.w / 2
 		if math.abs(edge - lotEdge) < 0.5 then
-			local cw = if fv ~= 0 then mw else 1.4
-			local cd = if fv ~= 0 then 1.4 else md
+			-- (Its ends just inside the side walls: flush, they flicker; past them, into the next one's.)
+			local cw = if fv ~= 0 then mw - 0.1 else 1.4
+			local cd = if fv ~= 0 then 1.4 else md - 0.1
 			local cu = if fv ~= 0 then du else du + fu * (mw / 2 + 0.5)
 			local cv = if fv ~= 0 then dv + fv * (md / 2 + 0.5) else dv
 			table.insert(out, { n = "RowCornice", s = "Block", u = cu, y = SINK + mh - 1.4, v = cv, w = cw, h = 1.6, d = cd, c = trim, lod = "near" })
@@ -1623,7 +1624,7 @@ local function alleyMouth(out: { Piece }, a: Alley, end_: number, seed: number, 
 	end
 	local cu, cv = at(-side * (wall - 0.2), 10)
 	table.insert(out, { n = "Crate", s = "Block", u = cu, y = SINK + 0.4 + 1.1, v = cv, w = 2.2, h = 2.2, d = 2.2, ry = turn + 0.2, c = "#a1774f", m = "WoodPlanks", lod = "fine", solid = true })
-	table.insert(out, { n = "Crate", s = "Block", u = cu, y = SINK + 0.4 + 3.2, v = cv, w = 2, h = 2, d = 2, ry = turn - 0.15, c = "#8d6748", m = "WoodPlanks", lod = "fine" })
+	table.insert(out, { n = "Crate", s = "Block", u = cu, y = SINK + 0.4 + 3.15, v = cv, w = 2, h = 1.9, d = 2, ry = turn - 0.15, c = "#8d6748", m = "WoodPlanks", lod = "fine" })
 	-- The fire escape, on the side wall of the taller of the two (not a car park).
 	local lot = if a.left.h >= a.right.h then a.left else a.right
 	local floors = math.min(4, math.floor((lot.h - Metro.BASE - 6) / 13))

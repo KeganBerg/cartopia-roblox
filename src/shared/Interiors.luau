@@ -922,7 +922,7 @@ FIT.books = function(kit)
 		kit:box("Island", 0, 0, 16, 10, 5, 2.2, "#6d4c41", "Wood", true)
 		for i = 0, 8 do
 			for _, s in { -1, 1 } do
-				kit:box("Books", -5 + 0.55 + i * 1.1, 2.6, 16 + s * 0.8, 1, 1.6, 0.6, bright(kit, 1200 + i * 2 + s))
+				kit:box("Books", -5 + 0.55 + i * 1.1, 2.6, 16 + s * 0.78, 1, 1.6, 0.56, bright(kit, 1200 + i * 2 + s))
 			end
 		end
 	end
@@ -948,10 +948,13 @@ FIT.hotel = function(kit)
 	kit:box("Desk", 0, 0, D - 6, len, 3.6, 2.6, "#3e2723", "Wood", true)
 	kit:box("DeskTop", 0, 3.6, D - 6, len + 0.4, 0.3, 3, "#e0d6c8", "Marble")
 	kit:ball("Bell", len / 2 - 1.5, 4.1, D - 6.4, 0.6, "#c9a227").h = 0.4
-	kit:box("KeyBoard", 0, 5, D - 0.7, len - 2, 4, 0.3, "#5d4037", "Wood")
+	-- (Clear of the lift doors on the same wall: in a narrower lobby it ran across them.)
+	local kr = math.min((len - 2) / 2, W / 2 - 14.4)
+	local kl = math.min(-(len - 2) / 2, kr - 6)
+	kit:box("KeyBoard", (kl + kr) / 2, 5, D - 0.7, kr - kl, 4, 0.3, "#5d4037", "Wood")
 	for r = 0, 2 do
-		for c = 0, math.floor((len - 4) / 1.2) do
-			kit:box("Key", -len / 2 + 2 + c * 1.2, 5.6 + r * 1.2, D - 0.95, 0.2, 0.6, 0.1, "#c9a227", "Metal")
+		for c = 0, math.floor((kr - kl - 2) / 1.2) do
+			kit:box("Key", kl + 1 + c * 1.2, 5.6 + r * 1.2, D - 0.95, 0.2, 0.6, 0.1, "#c9a227", "Metal")
 		end
 	end
 	board(kit, 0, 10.5, 10, 2.4, "#c9a227", "RECEPTION")
@@ -2175,7 +2178,7 @@ local UP, DOWN = "#2ee88a", "#ff5a5a"
 -- drawer pedestal under the desk's walnut top on a dark steel frame.
 local function tradeDesk(kit: Kit, a: number, b: number, k: number)
 	kit:box("DeskTop", a, 2.5, b, 6, 0.2, 2.6, "#5b4636", "Wood", true)
-	kit:box("DeskEdge", a, 2.42, b - 1.31, 6, 0.28, 0.06, "#2b2e33", "Metal")
+	kit:box("DeskEdge", a, 2.42, b - 1.31, 6, 0.25, 0.06, "#2b2e33", "Metal")
 	for _, s in { -1, 1 } do
 		kit:box("DeskLeg", a + s * 2.85, 0, b - 1.1, 0.18, 2.5, 0.18, "#2b2e33", "Metal")
 		kit:box("DeskLeg", a + s * 2.85, 0, b + 1.1, 0.18, 2.5, 0.18, "#2b2e33", "Metal")

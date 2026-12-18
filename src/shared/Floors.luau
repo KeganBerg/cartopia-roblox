@@ -133,10 +133,11 @@ end
 
 local function sofa(kit: any, a: number, b: number, len: number, back: number, c: string)
 	-- Back to +b (back = 1) or -b (back = -1).
-	kit:box("Sofa", a, 0, b, len, 1.6, 3, c, "Fabric", true)
+	-- (2.9 deep, not 3: its sides then don't line up with a rug's edge and flicker on it.)
+	kit:box("Sofa", a, 0, b, len, 1.6, 2.9, c, "Fabric", true)
 	kit:box("SofaBack", a, 1.6, b + back * 1.2, len, 1.8, 0.6, c, "Fabric")
 	for _, e in { -1, 1 } do
-		kit:box("SofaArm", a + e * (len / 2 - 0.4), 1.6, b, 0.8, 0.9, 3, c, "Fabric")
+		kit:box("SofaArm", a + e * (len / 2 - 0.4), 1.6, b, 0.8, 0.9, 2.9, c, "Fabric")
 	end
 	kit:box("Cushion", a - len / 4, 1.6, b - back * 0.1, 1.4, 0.9, 0.4, M.bright(kit, math.floor(a + b)), "Fabric")
 	-- Seats along it, facing away from its back.

@@ -16,7 +16,7 @@
   },
   "skyframe": {
     "floating": 10,
-    "zfight": 13,
+    "zfight": 12,
     "hidden": 564
   },
   "rooftop": {
@@ -26,12 +26,22 @@
   },
   "sewer": {
     "floating": 3,
-    "zfight": 34,
+    "zfight": 10,
     "hidden": 528
   },
   "catacombs": {
     "floating": 1,
     "zfight": 33,
     "hidden": 277
+  },
+  "city": {
+    "floating": 0,
+    "zfight": 303,
+    "hidden": 0
+  },
+  "rooms": {
+    "floating": 0,
+    "zfight": 29,
+    "hidden": 0
   }
 }

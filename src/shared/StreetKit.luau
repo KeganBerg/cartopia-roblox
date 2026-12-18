@@ -408,7 +408,7 @@ function StreetKit.bull(out: { Piece }, u: number, v: number, y: number, turn: n
 	local BRONZE, LIGHT, STONE = "#8c6a3c", "#c9a45c", "#2e3035"
 	local top = y + 2.4
 	put({ n = "BullPlinth", s = "Block", y = y + 1.2, w = 12, h = 2.4, d = 5.4, c = STONE, m = "SmoothPlastic", solid = true }, 0, 0)
-	put({ n = "BullPlinthCap", s = "Block", y = top - 0.15, w = 12.4, h = 0.3, d = 5.8, c = "#3a3d42", m = "SmoothPlastic", lod = "fine" }, 0, 0)
+	put({ n = "BullPlinthCap", s = "Block", y = top - 0.1, w = 12.4, h = 0.3, d = 5.8, c = "#3a3d42", m = "SmoothPlastic", lod = "fine" }, 0, 0)
 	put({ n = "BullPlate", s = "Block", y = y + 1.2, w = 6, h = 1, d = 0.12, c = LIGHT, m = "Metal", text = "THE MERIDIAN BULL", font = "Bodoni", tc = "#1c1d21", ts = "none", pad = 0.1, lod = "fine" }, 0, 2.75)
 	if winter then
 		put({ n = "BullSnow", s = "Block", y = top + 0.1, w = 11.6, h = 0.2, d = 5, c = "#eef2f4", m = "Snow", lod = "fine" }, 0, 0)

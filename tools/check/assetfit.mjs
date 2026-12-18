@@ -18,9 +18,46 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import { join } from 'node:path'
+import { place, Ry, I } from './cityfit.mjs'
 
 const ROOT = join(import.meta.dirname, '../..')
-const AREAS = ['icecave', 'funland', 'cove', 'skyframe', 'rooftop', 'sewer', 'catacombs']
+const AREAS = ['icecave', 'funland', 'cove', 'skyframe', 'rooftop', 'sewer', 'catacombs', 'city', 'rooms']
+// Meridian, Highvale and the furnished rooms come from tools/check/citydump.luau's pieces (placed
+// as client/Farmland places them); tools/check/cityfit.mjs already holds them to "nothing
+// floating", so only flickering faces are counted for them here (cityfit's overlap rule covers the rest).
+const FROM_CITY = new Set(['city', 'rooms'])
+let cityJson = null
+function cityParts(which) {
+  if (!cityJson) cityJson = JSON.parse(execFileSync('luau', [join(ROOT, 'tools/check/citydump.luau'), '-a', 'summer'], { cwd: ROOT, maxBuffer: 1 << 30 }).toString())
+  const parts = []
+  const add = (cf, p, name, ground) => {
+    if (!p.w || !p.h || !p.d || (p.t !== undefined && p.t >= 0.98)) return
+    const R = cf.R
+    parts.push({
+      name, shape: p.s === 'Egg' ? 'Ball' : p.s || 'Block', size: [p.w, p.h, p.d],
+      cf: [cf.p[0], cf.p[1], cf.p[2], R[0], R[1], R[2], R[3], R[4], R[5], R[6], R[7], R[8]],
+      color: String(p.c || '#999999').replace('#', '').toUpperCase(), material: p.m || 'SmoothPlastic', transparency: p.t || 0, ground,
+      lod: p.lod,
+    })
+  }
+  if (which === 'city') {
+    for (const [src, list, yawed] of [['Meridian', cityJson.metro, true], ['Highvale', cityJson.downtown, false]]) {
+      list.forEach((sp, si) => {
+        const frame = { p: [sp.x, sp.y - 0.6, sp.z], R: yawed ? Ry(sp.yaw) : I }
+        for (const p of sp.pieces) if (!p.who) add(place(frame, p), p, `${src}.${si}.${p.n}`, sp.y - 0.6)
+      })
+    }
+    for (const list of [cityJson.metroFixed, cityJson.edgeFixed]) {
+      for (const p of list) if (!p.hidden) add(place({ p: [0, 0, 0], R: I }, { u: p.x, y: p.y, v: p.z, ry: p.ry, rx: p.rx }), p, `Fixed.${p.n}`, null)
+    }
+  } else {
+    // Each room on its own, spread out along x so rooms don't meet.
+    cityJson.rooms.forEach((room, k) => {
+      for (const p of room.pieces) add(place({ p: [k * 400, 0, 0], R: I }, p), p, `${room.name}.${p.n}`, room.ground - 0.01)
+    })
+  }
+  return parts
+}
 const DIR = process.env.AREA_JSON || join(ROOT, 'build/areas')
 const BASE = join(import.meta.dirname, 'assetfit-baseline.json')
 const TOUCH = 0.3 // studs: pieces closer than this count as touching
@@ -176,6 +213,7 @@ const close = (a, b) => {
   return Math.abs((x >> 16) - (y >> 16)) + Math.abs(((x >> 8) & 255) - ((y >> 8) & 255)) + Math.abs((x & 255) - (y & 255)) <= 24
 }
 const MIN_AREA = 0.1
+const apart = (a, b) => (a === 'mid' && (b === 'near' || b === 'fine')) || (b === 'mid' && (a === 'near' || a === 'fine'))
 function zfight(parts, boxes, G) {
   const EPS = 0.004
   const faces = []
@@ -215,6 +253,9 @@ function zfight(parts, boxes, G) {
         const a1 = B[1] - A[1], b1 = A[0] - B[0], c1 = a1 * A[0] + b1 * A[1]
         const a2 = q[1] - p[1], b2 = p[0] - q[0], c2 = a2 * p[0] + b2 * p[1]
         const det = a1 * b2 - a2 * b1
+        // (Edges all but parallel, as where two faces only touch along an edge: no real crossing,
+        // and dividing by ~0 would throw the point far off and make a sliver look huge.)
+        if (Math.abs(det) < 1e-9) return q
         return [(b2 * c1 - b1 * c2) / det, (a1 * c2 - a2 * c1) / det]
       }
       const input = out
@@ -262,13 +303,43 @@ function zfight(parts, boxes, G) {
     }
     return false
   }
+  const bounds = (f) => {
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]
+    for (const su of [-1, 1]) for (const sw of [-1, 1]) for (let j = 0; j < 3; j++) {
+      const v = f.o[j] + f.U[j] * f.hu * su + f.V[j] * f.hw * sw
+      lo[j] = Math.min(lo[j], v); hi[j] = Math.max(hi[j], v)
+    }
+    return [lo, hi]
+  }
+  const faceGrid = (list) => {
+    const C = 16, map = new Map(), big = []
+    const cells = (lo, hi, fn) => {
+      const r = [0, 1, 2].map((j) => [Math.floor(lo[j] / C), Math.floor(hi[j] / C)])
+      if ((r[0][1] - r[0][0] + 1) * (r[1][1] - r[1][0] + 1) * (r[2][1] - r[2][0] + 1) > 400) return false
+      for (let x = r[0][0]; x <= r[0][1]; x++) for (let y = r[1][0]; y <= r[1][1]; y++) for (let z = r[2][0]; z <= r[2][1]; z++) fn(x + ',' + y + ',' + z)
+      return true
+    }
+    for (const f of list) {
+      f.b = f.b || bounds(f)
+      if (!cells(f.b[0], f.b[1], (k) => { if (!map.has(k)) map.set(k, []); map.get(k).push(f) })) big.push(f)
+    }
+    return (F) => {
+      F.b = F.b || bounds(F)
+      const out = new Set(big)
+      if (!cells(F.b[0], F.b[1], (k) => { for (const f of map.get(k) || []) out.add(f) })) return list
+      return out
+    }
+  }
   const found = []
   const seen = new Set()
   for (const [k, list] of buckets) {
     const [a, b, c, off] = k.split(',').map(Number)
     const all = list.concat(buckets.get([a, b, c, off + 1].join(',')) || [])
     if (all.length < 2) continue
-    for (const F of list) for (const H of all) {
+    // (A plane shared by thousands of faces, such as every floor's top: pair only faces whose
+    // bounds meet, by a 16-stud grid.)
+    const near = all.length > 64 ? faceGrid(all) : null
+    for (const F of list) for (const H of near ? near(F) : all) {
       if (F.i === H.i) continue
       const pk = F.i < H.i ? F.i + ':' + H.i : H.i + ':' + F.i
       if (seen.has(pk)) continue
@@ -276,6 +347,9 @@ function zfight(parts, boxes, G) {
       if (Math.abs(dot(F.n, [H.o[0] - F.o[0], H.o[1] - F.o[1], H.o[2] - F.o[2]])) > EPS) continue
       const P = parts[F.i], Q = parts[H.i]
       if (P.material === Q.material && close(P.color, Q.color)) continue
+      // A city block's far shape ("mid") is never drawn with its close-up pieces ("near", "fine"):
+      // client/Farmland swaps one for the other.
+      if (apart(P.lod, Q.lod)) continue
       const n = F.n
       const B1 = Math.abs(n[0]) < 0.9 ? [0, n[2], -n[1]] : [-n[2], 0, n[0]]
       const l = Math.hypot(...B1); for (let j = 0; j < 3; j++) B1[j] /= l
@@ -288,16 +362,18 @@ function zfight(parts, boxes, G) {
       const pts = [[cx, cy], ...ov.map((q) => [cx * 0.3 + q[0] * 0.7, cy * 0.3 + q[1] * 0.7])]
       const open = pts.some(([u, v]) => !buriedAt([0, 1, 2].map((j) => B1[j] * u + B2[j] * v + n[j] * (o + 0.06)), [F.i, H.i]))
       if (!open) continue
-      // (A floor face down into the ground can't be seen; nor, under the ground, the outside of a
-      // tunnel's or room's shell: a face looking out into the rock, with nothing in front of it
-      // for 40 studs.)
+      // (A floor face down onto the ground, or onto the city's raised sidewalks and shop floors a
+      // stud over it, can't be seen; nor, under the ground, the outside of a tunnel's or room's
+      // shell: a face looking out into the rock, with nothing in front of it for 40 studs.)
       const mid = [0, 1, 2].map((j) => B1[j] * cx + B2[j] * cy + n[j] * o)
-      if (n[1] < -0.9 && P.ground != null && mid[1] < P.ground + 0.3) continue
+      if (n[1] < -0.9 && P.ground != null && mid[1] < P.ground + 1.2) continue
       if (P.ground != null && mid[1] < P.ground - 4 && !rayHits(mid, n, [F.i, H.i], 40)) continue
       // (Nor the top of an underground room's ceiling: above it is the rock, or the void under the
       // level above, where nobody goes.)
       if (P.ground != null && mid[1] < P.ground - 4 && n[1] > 0.9 && /Ceiling|Roof|Crown|Vault/.test(label(P) + label(Q))) continue
-      found.push({ what: [label(P), label(Q)].sort().join(' x '), area: +Math.abs(area(ov)).toFixed(2), at: mid.map((v) => +v.toFixed(1)), n: n.map((v) => +v.toFixed(2)), cols: [P.color, Q.color] })
+      // (Nor the top of any room's ceiling: the floor above or the roof covers it.)
+      if (n[1] > 0.9 && /Ceiling/.test(label(P) + label(Q))) continue
+      found.push({ what: [label(P), label(Q)].sort().join(' x '), area: +Math.abs(area(ov)).toFixed(2), at: mid.map((v) => +v.toFixed(1)), n: n.map((v) => +v.toFixed(2)), cols: [P.color, Q.color], src: (P.name || '').split('.')[0], ...(process.env.DETAIL ? { names: [P.name, Q.name], sizes: [P.size, Q.size] } : {}) })
     }
   }
   return found
@@ -309,6 +385,7 @@ if (!process.env.NO_DUMP) {
   fs.mkdirSync(DIR, { recursive: true })
   execFileSync('rojo', ['build', '-o', join(ROOT, 'build/place.rbxl')], { cwd: ROOT, stdio: 'inherit' })
   for (const a of wanted) {
+    if (FROM_CITY.has(a)) continue
     execFileSync('lune', ['run', 'tools/check/areadump.luau', 'build/place.rbxl', a, join(DIR, a + '.json')], { cwd: ROOT, stdio: ['ignore', 'inherit', 'inherit'], maxBuffer: 1 << 28 })
   }
 }
@@ -317,10 +394,10 @@ const KINDS = ['floating', 'zfight', 'hidden']
 let failed = false
 const report = {}
 for (const a of wanted) {
-  const parts = JSON.parse(fs.readFileSync(join(DIR, a + '.json'), 'utf8')).parts
+  const parts = FROM_CITY.has(a) ? cityParts(a) : JSON.parse(fs.readFileSync(join(DIR, a + '.json'), 'utf8')).parts
   const boxes = parts.map(boxOf)
   const G = grid(boxes, 24)
-  const res = { floating: floating(parts, boxes, G), zfight: zfight(parts, boxes, G), hidden: hidden(parts, boxes, G) }
+  const res = { floating: FROM_CITY.has(a) ? [] : floating(parts, boxes, G), zfight: zfight(parts, boxes, G), hidden: FROM_CITY.has(a) ? [] : hidden(parts, boxes, G) }
   report[a] = res
   const was = baseline[a] || {}
   const line = KINDS.map((k) => {
