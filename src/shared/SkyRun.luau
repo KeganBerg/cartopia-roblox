@@ -234,9 +234,14 @@ local function checkpoint(si: number, label: string, zone: string)
 	s.tag = "check"
 	put({ n = "CheckRing", s = "Cylinder", x = s.x, y = s.top + 0.08, z = s.z, w = 0.16, h = 7, d = 7, rz = HALF_PI, c = "#ffd54f", m = "Neon", tag = `check:{#C.checks + 1}` })
 	put({ n = "CheckDisc", s = "Cylinder", x = s.x, y = s.top + 0.1, z = s.z, w = 0.16, h = 6, d = 6, rz = HALF_PI, c = "#37474f", m = "Metal" })
-	local fx, fz = along(s.x, s.z, s.ry, 2.6, 2.6)
+	-- (The pole at a back corner, kept on the stand: on a narrow catwalk the corner was inside the
+	-- billboard behind it, flag and all. The flag flies from the pole in toward the middle.)
+	local pa, po = -math.min(2.6, s.w / 2 - 0.4), math.min(2.6, s.d / 2 - 0.4)
+	local fx, fz = along(s.x, s.z, s.ry, pa, po)
 	put({ n = "CheckPole", s = "Cylinder", x = fx, y = s.top + 3.5, z = fz, w = 7, h = 0.3, d = 0.3, rz = HALF_PI, c = "#eceff1", m = "Metal" })
-	put({ n = "CheckFlag", s = "Block", x = fx + 0.0, y = s.top + 6.1, z = fz, w = 2.6, h = 1.6, d = 0.08, ry = s.ry, c = "#ffb300", m = "Fabric", tag = `flag:{#C.checks + 1}` })
+	put({ n = "CheckPoleCap", s = "Ball", x = fx, y = s.top + 7.1, z = fz, w = 0.55, h = 0.55, d = 0.55, c = "#ffd54f", m = "Metal", fine = true })
+	local gx, gz = along(s.x, s.z, s.ry, pa + 1.45, po)
+	put({ n = "CheckFlag", s = "Block", x = gx, y = s.top + 6.1, z = gz, w = 2.6, h = 1.6, d = 0.08, ry = s.ry, c = "#ffb300", m = "Fabric", tag = `flag:{#C.checks + 1}` })
 	table.insert(C.checks, { stand = si, x = s.x, y = s.top, z = s.z, ry = s.ry, label = label, zone = zone })
 end
 
@@ -574,7 +579,7 @@ local function roofDress(m: Mass, seed: number, keep: { { number } })
 				put({ n = "Vent", s = "Cylinder", x = x, y = top + 1.5, z = z, w = 3, h = 1.4, d = 1.4, rz = HALF_PI, c = "#9e9e9e", m = "Metal", fine = true })
 				put({ n = "VentCap", s = "Cylinder", x = x, y = top + 3.1, z = z, w = 0.4, h = 2.4, d = 2.4, rz = HALF_PI, c = "#757575", m = "Metal", fine = true })
 			elseif r < 0.7 then
-				put({ n = "Skylight", s = "Block", x = x, y = top + 0.6, z = z, w = 8, h = 1.2, d = 5, ry = YAW, c = "#b3e5fc", m = "Glass", t = 0.35, fine = true })
+				put({ n = "Skylight", s = "Block", x = x, y = top + 0.62, z = z, w = 8, h = 1.16, d = 5, ry = YAW, c = "#b3e5fc", m = "Glass", t = 0.35, fine = true })
 				put({ n = "SkylightFrame", s = "Block", x = x, y = top + 0.3, z = z, w = 8.6, h = 0.6, d = 5.6, ry = YAW, c = "#546e7a", m = "Metal", fine = true })
 			else
 				put({ n = "Dish", s = "Cylinder", x = x, y = top + 2.6, z = z, w = 0.4, h = 4, d = 4, ry = YAW + 0.7, rz = 0.5, c = "#eceff1", m = "SmoothPlastic", fine = true })
@@ -739,7 +744,8 @@ local function buildRooftop()
 	-- A dumpster on the sidewalk, under the right landing: the way up.
 	do
 		local dx, dz = facePoint(pf, RM, 6.4)
-		stand("Dumpster", dx, dz, street + 4.6, 8, 5, 4.6, ry, "#2e7d32", "Metal", "start")
+		-- (Its box on casters, a stud off the ground, its wheels showing under it.)
+		stand("Dumpster", dx, dz, street + 4.6, 8, 5, 3.6, ry, "#2e7d32", "Metal", "start")
 		local lx, lz = facePoint(pf, RM, 6.4)
 		put({ n = "DumpsterLid", s = "Block", x = lx, y = street + 4.47, z = lz, w = 8.3, h = 0.3, d = 5.3, ry = ry, c = "#1b5e20", m = "Metal" })
 		for _, s2 in { -1, 1 } do
@@ -1230,19 +1236,30 @@ local function modelAABB(m: { [string]: any }): { number }
 end
 SkyRun.modelAABB = modelAABB
 
--- Cloud puffs (not solid, drawn only near: fine) round (x, y, z).
+-- A cartoon cumulus (not solid) `size` across, its flat underside at about y: a wide flat base and
+-- round domes heaped along it, the biggest in the middle, the base a shade greyer than the tops
+-- the way a real cloud's underside is. Phones and low graphics get the base and the big dome.
+-- (It used to be four loose stretched balls: from below they read as a scatter of blobs.)
 local function cloud(x: number, y: number, z: number, size: number, colour: string, seed: number)
-	for k = 1, 4 do
-		local a = hash(seed, k) * math.pi * 2
-		local r = size * 0.35 * hash(seed, k, 2)
-		put({ n = "Cloud", s = "Egg", x = x + math.cos(a) * r, y = y + (hash(seed, k, 3) - 0.5) * size * 0.2, z = z + math.sin(a) * r, w = size * (0.6 + 0.4 * hash(seed, k, 4)), h = size * 0.35, d = size * (0.5 + 0.4 * hash(seed, k, 5)), c = colour, m = "SmoothPlastic", t = 0.08, cloud = true, fine = k > 2 })
+	local ry = hash(seed, 7) * math.pi
+	local baseH = size * 0.2
+	put({ n = "Cloud", s = "Egg", x = x, y = y + baseH / 2, z = z, w = size, h = baseH, d = size * 0.62, ry = ry, c = shade(colour, 0.95), m = "SmoothPlastic", t = 0.06, cloud = true })
+	-- The domes along its length: (where along, how big) for the middle one and those either side.
+	local domes = { { 0, 0.42 }, { -0.27, 0.3 }, { 0.27, 0.32 }, { -0.42, 0.2 }, { 0.43, 0.19 } }
+	for k, dm in domes do
+		local r = size * dm[2] * (0.9 + 0.2 * hash(seed, k, 8)) / 2
+		local o = (hash(seed, k, 9) - 0.5) * size * 0.14
+		local dx, dz = along(x, z, ry, dm[1] * size, o)
+		local cy = y + baseH * 0.55 + r * 0.45
+		put({ n = "CloudPuff", s = "Egg", x = dx, y = cy, z = dz, w = r * 2, h = r * 1.8, d = r * 2, ry = ry, c = colour, m = "SmoothPlastic", t = 0.06, cloud = true, fine = k > 1 })
 	end
 end
 
 -- A cloud island under a building: a puffy solid slab (the building stands on it) with puffs.
 local function cloudPad(x: number, z: number, top: number, w: number, d: number, ry: number, colour: string, seed: number)
 	put({ n = "CloudPad", s = "Egg", x = x, y = top - 3, z = z, w = w * 1.25, h = 7, d = d * 1.25, ry = ry, c = colour, m = "SmoothPlastic" })
-	cloud(x, top - 6, z, math.max(w, d) * 1.1, colour, seed)
+	-- (Puffs heaped under it, their tops kept below the pad's so none come up through the building.)
+	cloud(x, top - 8 - math.max(w, d) * 1.1 * 0.45, z, math.max(w, d) * 1.1, colour, seed)
 end
 
 -- Traffic cones on a stand's top (Rush Hour dressing).
@@ -1290,7 +1307,12 @@ local function stepStone(zone: string, x: number, z: number, top: number, ry: nu
 	-- (space) A drifting meteor chunk with glowing veins.
 	local i = stand("Meteor", x, z, top, 6, 6, 4.5, ry, "#3e3a4a", "Slate")
 	put({ n = "MeteorRock", s = "Egg", x = x, y = top - 2.6, z = z, w = 8, h = 5, d = 7.4, ry = ry + 0.4, c = "#2c2838", m = "Slate" })
-	put({ n = "Vein", s = "Block", x = x, y = top - 2.2, z = z, w = 7.2, h = 0.3, d = 0.3, ry = ry + 0.9, c = "#b388ff", m = "Neon", fine = true })
+	-- (Glowing crystals growing out of its sides: veins inside the rock never showed.)
+	for k = 1, 3 do
+		local a = ry + 0.4 + k * math.pi * 2 / 3 + (hash(seed, k, 3) - 0.5) * 0.6
+		local cx, cz = along(x, z, a, 3.7, 0)
+		put({ n = "Vein", s = "Block", x = cx, y = top - 2.4 + (hash(seed, k, 4) - 0.5), z = cz, w = 0.6, h = 1.9, d = 0.6, ry = a, rz = -0.6, c = "#b388ff", m = "Neon", fine = true })
+	end
 	return i
 end
 
@@ -1635,7 +1657,17 @@ local function buildSky()
 					local top = prev.top + rise
 					if kind == "check" then
 						si = stand("SkyIsle", x, z, top, w, w, 3, yawOf(hx, hz), zone.cloud, "SmoothPlastic")
-						put({ n = "IslePuff", s = "Egg", x = x, y = top - 2.4, z = z, w = w * 1.3, h = 5, d = w * 1.25, c = zone.cloud, m = "SmoothPlastic" })
+						if zone.id == "space" then
+							-- (Up here the isle is a big meteor rock, crystals in its sides.)
+							put({ n = "IsleRock", s = "Egg", x = x, y = top - 3.2, z = z, w = w * 1.3, h = 7, d = w * 1.25, ry = yawOf(hx, hz) + 0.5, c = "#2c2838", m = "Slate" })
+							for k = 1, 4 do
+								local a = yawOf(hx, hz) + k * math.pi / 2 + 0.4
+								local cx, cz = along(x, z, a, w * 0.62, 0)
+								put({ n = "IsleCrystal", s = "Block", x = cx, y = top - 3, z = cz, w = 0.9, h = 3.2, d = 0.9, ry = a, rz = -0.55, c = "#b388ff", m = "Neon", fine = true })
+							end
+						else
+							put({ n = "IslePuff", s = "Egg", x = x, y = top - 2.4, z = z, w = w * 1.3, h = 5, d = w * 1.25, c = zone.cloud, m = "SmoothPlastic" })
+						end
 					else
 						si = stepStone(zone.id, x, z, top, sry, count)
 					end
@@ -1672,7 +1704,7 @@ local function buildSky()
 				if ex * ex + ez * ez < AXIS_R * AXIS_R then
 					-- (A short stand at the ladder's foot, level with the last one.)
 					local fx, fz = prev.x + hx * (pa + 0.6), prev.z + hz * (pa + 0.6)
-					stand("PostFoot", fx, fz, prev.top, 2.4, 3.4, 0.5, yawOf(hx, hz), "#546e7a", "DiamondPlate", "walk")
+					stand("PostFoot", fx, fz, prev.top + 0.04, 2.4, 3.4, 0.5, yawOf(hx, hz), "#546e7a", "DiamondPlate", "walk")
 					si = climbPost(zone.id, x, z, prev.top, height, ry, count)
 					local b = { x - 5, x + 5, prev.top, prev.top + height, z - 5, z + 5 }
 					if clear(b, 3) then
@@ -1729,7 +1761,7 @@ local function buildSky()
 			stuck = 0
 		end
 		-- Clouds drifting by (decor).
-		if count % 3 == 0 then
+		if count % 3 == 0 and zone.id ~= "space" then
 			local a = hash(seed, count, 90) * math.pi * 2
 			local rr = 40 + hash(seed, count, 91) * 120
 			cloud(prev.x + math.cos(a) * rr, prev.top - 20 + hash(seed, count, 92) * 40, prev.z + math.sin(a) * rr, 30 + hash(seed, count, 93) * 30, zone.cloud, count)
@@ -1746,6 +1778,12 @@ local function buildSky()
 	-- (A marble rim round the plaza, a touch lower than it: solid, so a step off it is still floor.)
 	put({ n = "SummitRim", s = "Cylinder", x = cx, y = top - 2.6, z = cz, w = 5, h = 54, d = 54, rz = HALF_PI, c = "#fff8e1", m = "SmoothPlastic", solid = true })
 	put({ n = "SummitCloud", s = "Egg", x = cx, y = top - 7, z = cz, w = 70, h = 12, d = 64, c = "#ffffff", m = "SmoothPlastic", t = 0.05 })
+	-- (Puffs heaped round its rim, their tops under the plaza's edge.)
+	for k = 0, 6 do
+		local a = k * math.pi * 2 / 7 + 0.3
+		local r = 8 + hash(k, 11) * 3
+		put({ n = "SummitPuff", s = "Egg", x = cx + math.cos(a) * 31, y = top - 2.2 - r * 0.9, z = cz + math.sin(a) * 28, w = r * 2.2, h = r * 1.8, d = r * 2, ry = -a, c = "#ffffff", m = "SmoothPlastic", t = 0.05, fine = k % 2 == 1 })
+	end
 	-- (Eight pillars round it, the way in from the last jump between two of them.)
 	local back = math.atan2(-hz, -hx)
 	for k = 0, 7 do
