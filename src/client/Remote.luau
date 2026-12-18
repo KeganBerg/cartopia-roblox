@@ -59,6 +59,7 @@ local WHY = {
 	["finish race"] = "Finish your race first",
 	["friend secret"] = "🤫 Your friend is somewhere secret. Find it yourself!",
 	["too soon"] = "Wait a moment, then try again",
+	["not found yet"] = "Find it yourself first, then you can warp there",
 	["claim first"] = "Pick your town first",
 	["friends only"] = "You can visit the towns of friends and crewmates",
 	["no town"] = "They haven't built a town in Cartopia yet",

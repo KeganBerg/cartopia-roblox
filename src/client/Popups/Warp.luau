@@ -73,15 +73,17 @@ local function places(): any
 	return Places or nil
 end
 
--- Whether this player has found a city (Meridian City, Downtown Highvale) by road, or been inside a
--- secret (the sewer, the ice cave): the server
--- keeps the list (server/Prefs) in the FoundPlaces attribute. Other places are always open.
+-- Whether this player has found a city (Meridian City, Downtown Highvale, its districts) by road, or
+-- been inside a secret (the sewer, the Rooftop Run, the Skyframe...): the server keeps the list
+-- (server/Prefs) in the FoundPlaces attribute and refuses a warp to anything findable that isn't on
+-- it, so every id in shared/Places.FINDABLE is checked here. Other places are always open.
 local function found(id: string): boolean
 	-- (Meridian Arena opens with Meridian.)
 	if id == "arena" then
 		id = "meridian"
 	end
-	if id ~= "meridian" and id ~= "highvale" and id ~= "sewer" and id ~= "icecave" and id ~= "cove" then
+	local P = places()
+	if not (P and P.FINDABLE and P.FINDABLE[id]) then
 		return true
 	end
 	local raw = game:GetService("Players").LocalPlayer:GetAttribute("FoundPlaces")
