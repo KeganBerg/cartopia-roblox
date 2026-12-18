@@ -1,7 +1,8 @@
 --!strict
--- What a drift looks like (client/CarDrive, shared/Drift), on this player's screen: tyre smoke
--- from both back wheels and dark skid marks left on the road that fade away after a few
--- seconds, plus a tyre squeal. Only while the car is really sliding.
+-- What a drift looks like (client/CarDrive, shared/Drift): tyre smoke from both back wheels and
+-- dark skid marks left on the road that fade away after a few seconds, plus a tyre squeal. Only
+-- while the car is really sliding. Other players' drifts get the same smoke and marks (no
+-- squeal) through DriftFx.other, which client/OtherCars calls for cars near enough to see.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -26,9 +27,10 @@ local folder: Folder? = nil
 type Mark = { part: Part, born: number }
 local marks: { Mark } = {}
 local nextMark = 1
-local last: { [number]: Vector3? } = {}
-local smokes: { ParticleEmitter } = {}
-local smokeParts: { Part } = {}
+-- Per car ("me" for this player's, a user id for another player's), per back wheel.
+local last: { [string]: Vector3? } = {}
+local smokes: { [string]: ParticleEmitter } = {}
+local smokeParts: { [string]: Part } = {}
 local squealAt = 0
 local wasSliding = false
 
@@ -47,7 +49,7 @@ local function getFolder(): Folder
 	return f
 end
 
-local function smokeFor(i: number): (Part, ParticleEmitter)
+local function smokeFor(i: string): (Part, ParticleEmitter)
 	local p = smokeParts[i]
 	if p and p.Parent then
 		return p, smokes[i]
@@ -120,6 +122,67 @@ local function ground(from: Vector3): RaycastResult?
 	return workspace:Raycast(from + Vector3.new(0, 4, 0), Vector3.new(0, -14, 0), rayParams)
 end
 
+local function quiet(key: string)
+	for i = 1, 2 do
+		local e = smokes[`{key}{i}`]
+		if e then
+			e.Rate = 0
+		end
+		last[`{key}{i}`] = nil
+	end
+end
+
+-- Smoke and marks under one car's back wheels this frame. root: the car's avatar root (it faces
+-- the car's nose, -Z); strength 0..1.
+local function trail(key: string, root: BasePart, strength: number)
+	for i, side in { -SIDE, SIDE } do
+		local k = `{key}{i}`
+		-- The avatar faces -Z, so the back of the car is +Z.
+		local wheel = (root.CFrame * CFrame.new(side, 0, BACK)).Position
+		local hit = ground(wheel)
+		local p, e = smokeFor(k)
+		if hit then
+			local at = hit.Position
+			p.CFrame = CFrame.new(at + Vector3.new(0, 0.8, 0))
+			e.Rate = 20 + 40 * strength
+			local prev = last[k]
+			if prev and (at - prev).Magnitude > 12 then
+				prev = nil -- jumped (respawn, a ramp): start a fresh mark
+			end
+			if not prev then
+				last[k] = at
+			elseif (at - prev).Magnitude >= MARK_STEP then
+				lay(prev, at, hit.Normal, strength)
+				last[k] = at
+			end
+		else
+			-- In the air: no smoke, and the mark starts again where it lands.
+			e.Rate = 0
+			last[k] = nil
+		end
+	end
+end
+
+-- How strong a slide of `slip` radians looks (0 at the 9 degrees where marks start).
+local function strengthOf(slip: number): number
+	return math.clamp((math.abs(slip) - math.rad(9)) / math.rad(30), 0, 1)
+end
+
+-- What the ground rays skip: every driver's avatar and car, our driven copy and the marks.
+local function filter()
+	local list: { Instance } = { getFolder() }
+	for _, pl in Players:GetPlayers() do
+		if pl.Character then
+			table.insert(list, pl.Character)
+		end
+	end
+	local driven = workspace:FindFirstChild("DrivenCar")
+	if driven then
+		table.insert(list, driven)
+	end
+	rayParams.FilterDescendantsInstances = list
+end
+
 local function step(_dt: number)
 	local now = os.clock()
 	-- Old marks fade, then hide.
@@ -139,45 +202,39 @@ local function step(_dt: number)
 	local slip = CarDrive.slip()
 	local sliding = root ~= nil and CarDrive.isActive() and math.abs(slip) > math.rad(9) and math.abs(CarDrive.speed()) > 10
 	if not sliding or not root then
-		for _, e in smokes do
-			e.Rate = 0
-		end
-		last = {}
+		quiet("me")
 		wasSliding = false
 		return
 	end
-	local driven = workspace:FindFirstChild("DrivenCar")
-	rayParams.FilterDescendantsInstances = { character :: Instance, driven or character :: Instance, getFolder() }
-	local strength = math.clamp((math.abs(slip) - math.rad(9)) / math.rad(30), 0, 1)
+	filter()
 	if not wasSliding or now >= squealAt then
 		Sfx.arcade.squeal()
 		squealAt = now + SQUEAL_EVERY
 	end
 	wasSliding = true
-	for i, side in { -SIDE, SIDE } do
-		-- The avatar faces -Z, so the back of the car is +Z.
-		local wheel = (root.CFrame * CFrame.new(side, 0, BACK)).Position
-		local hit = ground(wheel)
-		local p, e = smokeFor(i)
-		if hit then
-			local at = hit.Position
-			p.CFrame = CFrame.new(at + Vector3.new(0, 0.8, 0))
-			e.Rate = 20 + 40 * strength
-			local prev = last[i]
-			if prev and (at - prev).Magnitude > 12 then
-				prev = nil -- jumped (respawn, a ramp): start a fresh mark
-			end
-			if not prev then
-				last[i] = at
-			elseif (at - prev).Magnitude >= MARK_STEP then
-				lay(prev, at, hit.Normal, strength)
-				last[i] = at
-			end
-		else
-			-- In the air: no smoke, and the mark starts again where it lands.
-			e.Rate = 0
-			last[i] = nil
+	trail("me", root, strengthOf(slip))
+end
+
+-- Another player's car this frame: `slip` is how far it's sliding (radians, 0 when it isn't),
+-- worked out by client/OtherCars from how it moves. No squeal: their drift is in the background.
+function DriftFx.other(key: string, root: BasePart, slip: number)
+	if math.abs(slip) <= math.rad(9) then
+		quiet(key)
+		return
+	end
+	filter()
+	trail(key, root, strengthOf(slip))
+end
+
+-- A player who left or got out: their smoke goes.
+function DriftFx.drop(key: string)
+	for i = 1, 2 do
+		local k = `{key}{i}`
+		local p = smokeParts[k]
+		if p then
+			p:Destroy()
 		end
+		smokeParts[k], smokes[k], last[k] = nil, nil, nil
 	end
 end
 
