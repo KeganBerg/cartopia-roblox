@@ -72,6 +72,11 @@ pcall(roblox.implementMethod, "UserInputService", "GetMouseLocation", function()
 	return roblox.Vector2.new(640, 400)
 end)
 
+-- Render-step bindings (client/Sewer's tunnel camera, and the like): no frames run here, so
+-- binding does nothing.
+pcall(roblox.implementMethod, "RunService", "BindToRenderStep", function() end)
+pcall(roblox.implementMethod, "RunService", "UnbindFromRenderStep", function() end)
+
 -- No frames run here, so nothing waits on them (a menu closing goes at once: client/Motion).
 pcall(roblox.implementMethod, "RunService", "IsRunning", function()
 	return false
