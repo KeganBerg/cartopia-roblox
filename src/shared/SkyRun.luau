@@ -532,10 +532,11 @@ local function roofDeck(m: Mass, hole: Mass?, via: string): number
 	-- The gap between the tower's real roof and the deck, filled solid (2026-12-18, Kegan: "spawn
 	-- with no obstructed view"). Horizon's cornice round it isn't solid, so a player stepping in off
 	-- a ladder or a fall landed on the real roof under the deck and saw nothing but its grey
-	-- underside. Kept inside the cornice (tower + 6), so from outside nothing changes.
+	-- underside. Kept inside the cornice (tower + 6; + 3 so no air-con's side shares a face with it),
+	-- so from outside nothing changes.
 	local fill = top - 1.2 - m.top
 	if fill > 0.5 then
-		put({ n = "DeckFill", s = "Block", x = x, y = m.top + fill / 2, z = z, w = m.w + 4, h = fill, d = m.d + 4, ry = ry, c = "#8d8f91", m = "Concrete", solid = true })
+		put({ n = "DeckFill", s = "Block", x = x, y = m.top + fill / 2, z = z, w = m.w + 3, h = fill, d = m.d + 3, ry = ry, c = "#8d8f91", m = "Concrete", solid = true })
 	end
 	-- (Holes: where the next mass up stands, the deck is four strips round it.)
 	if hole then
