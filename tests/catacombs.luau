@@ -434,4 +434,17 @@ return function(test)
 			assert(bad == 0, `level {level}: {bad} spots count as another level, e.g. {first}`)
 		end
 	end)
+
+	test("catacombs: each level's prize chest stands within reach of its last step, which pays it", function()
+		local Quests = require("../src/shared/SideQuests")
+		for level = 1, 3 do
+			local chest = Cata[`L{level}_CHEST`]
+			assert(chest, `level {level} has no prize chest`)
+			local q = Quests.byId[`cata{level}`]
+			local last = q.steps[#q.steps]
+			local d = math.sqrt((chest.x - last.x) ^ 2 + (chest.z - last.z) ^ 2)
+			assert(d < Quests.REACH - 2, `level {level}: the chest is {d} studs from the last step`)
+			assert(chest.y >= last.band[1] and chest.y <= last.band[2], `level {level}: the chest is outside the step's band`)
+		end
+	end)
 end
