@@ -506,4 +506,170 @@ return function(test)
 			assert(Landscape.road(p.x, p.z) > 8, `{p.n} on a road at {where(p.x, p.z)}`)
 		end
 	end)
+
+	test("theme park rides: a seat on every standing horse (behind its pole) and in every gondola", function()
+		local function dist2(a, b)
+			return math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
+		end
+		local function nearest(name, at, filter)
+			local best, bd = nil, math.huge
+			for _, q in pieces do
+				if q.n == name and (not filter or filter(q)) then
+					local d = math.sqrt((q.x - at.x) ^ 2 + (q.y - at.y) ^ 2 + (q.z - at.z) ^ 2)
+					if d < bd then
+						best, bd = q, d
+					end
+				end
+			end
+			return best, bd
+		end
+		local horses, gondolas, ks = 0, 0, {}
+		for _, p in pieces do
+			if p.seat == "horse" then
+				horses += 1
+				assert(p.tag == "spin" and p.t == 1 and not p.solid, `horse seat at {where(p.x, p.z)} spins, unseen, not solid`)
+				local saddle, d = nearest("HorseSaddle", p)
+				assert(saddle and d < 1.2, `horse seat at {where(p.x, p.z)} has no saddle under it`)
+				assert(math.abs((p.y - p.h / 2) - (saddle.y + saddle.h / 2)) < 0.02, `horse seat at {where(p.x, p.z)} sits on its saddle`)
+				local pole = nearest("HorsePole", p)
+				assert(pole and dist2(p, pole) > 0.6 and dist2(p, pole) < 1.2, `horse seat at {where(p.x, p.z)} sits just behind its pole ({pole and dist2(p, pole)})`)
+				-- (Its rider faces the seat's -Z: the way the horse's head is.)
+				local body = nearest("HorseBody", p)
+				local head = nearest("HorseHead", body)
+				local hx, hz = head.x - body.x, head.z - body.z
+				local hl = math.sqrt(hx * hx + hz * hz)
+				local dot = (-p.r[3] * hx - p.r[9] * hz) / hl
+				assert(dot > 0.95, `horse seat at {where(p.x, p.z)} faces its horse's head ({dot})`)
+			elseif p.seat == "wheel" then
+				gondolas += 1
+				assert(p.ride ~= nil and not ks[p.ride], `gondola seat with a gondola of its own`)
+				ks[p.ride] = true
+				local bench = nearest("CabinBench", p, function(q)
+					return q.ride == p.ride
+				end)
+				assert(bench and math.abs((p.y - p.h / 2) - (bench.y + bench.h / 2)) < 0.05, `gondola {p.ride}'s seat sits on its bench`)
+			end
+		end
+		assert(horses == 11, `{horses} horse seats (fourteen horses, three fallen)`)
+		assert(gondolas == 13, `{gondolas} gondola seats (sixteen pivots, three cabins gone)`)
+	end)
+
+	test("theme park rides: the Big Wheel turns clear of everything that stays put, gondolas upright", function()
+		local A = Park.WHEEL_AXLE
+		local function box(p)
+			local r = p.r
+			return { p = p, cx = p.x, cy = p.y, cz = p.z, r = r, hx = p.w / 2, hy = p.h / 2, hz = p.d / 2 }
+		end
+		-- The box moved: the wheel's parts turned theta about its axle (+z), a gondola's shifted.
+		local function moved(p, theta)
+			local b = box(p)
+			if p.turn == "wheel" then
+				local c, s = math.cos(theta), math.sin(theta)
+				local dx, dy = p.x - A.x, p.y - A.y
+				b.cx, b.cy = A.x + c * dx - s * dy, A.y + s * dx + c * dy
+				local r = p.r
+				b.r = {
+					c * r[1] - s * r[4], c * r[2] - s * r[5], c * r[3] - s * r[6],
+					s * r[1] + c * r[4], s * r[2] + c * r[5], s * r[3] + c * r[6],
+					r[7], r[8], r[9],
+				}
+			else
+				local sx, sy = Park.gondolaShift(p.ride, theta)
+				b.cx, b.cy = p.x + sx, p.y + sy
+			end
+			return b
+		end
+		local function into(b, x, y, z)
+			local dx, dy, dz = x - b.cx, y - b.cy, z - b.cz
+			local r = b.r
+			return r[1] * dx + r[4] * dy + r[7] * dz, r[2] * dx + r[5] * dy + r[8] * dz, r[3] * dx + r[6] * dy + r[9] * dz
+		end
+		local TOL = 0.05
+		local function inBox(b, x, y, z)
+			local lx, ly, lz = into(b, x, y, z)
+			return math.abs(lx) < b.hx - TOL and math.abs(ly) < b.hy - TOL and math.abs(lz) < b.hz - TOL
+		end
+		-- Points over a box (corners, edges and faces every stud or so, and its middle).
+		local function points(b)
+			local out = {}
+			local nx, ny, nz = math.max(1, math.ceil(b.hx)), math.max(1, math.ceil(b.hy)), math.max(1, math.ceil(b.hz))
+			local r = b.r
+			for i = -nx, nx do
+				for j = -ny, ny do
+					for k = -nz, nz do
+						if math.abs(i) == nx or math.abs(j) == ny or math.abs(k) == nz or (i == 0 and j == 0 and k == 0) then
+							local lx, ly, lz = b.hx * i / nx, b.hy * j / ny, b.hz * k / nz
+							table.insert(out, { b.cx + r[1] * lx + r[2] * ly + r[3] * lz, b.cy + r[4] * lx + r[5] * ly + r[6] * lz, b.cz + r[7] * lx + r[8] * ly + r[9] * lz })
+						end
+					end
+				end
+			end
+			return out
+		end
+		local function reach(b)
+			return math.sqrt(b.hx * b.hx + b.hy * b.hy + b.hz * b.hz)
+		end
+		local function touches(a, b)
+			local d = math.sqrt((a.cx - b.cx) ^ 2 + (a.cy - b.cy) ^ 2 + (a.cz - b.cz) ^ 2)
+			if d > reach(a) + reach(b) then
+				return false
+			end
+			for _, q in points(a) do
+				if inBox(b, q[1], q[2], q[3]) then
+					return true
+				end
+			end
+			for _, q in points(b) do
+				if inBox(a, q[1], q[2], q[3]) then
+					return true
+				end
+			end
+			return false
+		end
+		-- What turns, and what stays (near the wheel, as shown once it turns: the short gangway).
+		local wheelParts, cabins, still = {}, {}, {}
+		for _, p in pieces do
+			if p.turn == "wheel" then
+				table.insert(wheelParts, p)
+			elseif p.ride ~= nil then
+				table.insert(cabins, p)
+			elseif p.tag ~= "gangFar" and math.abs(p.x - A.x) < 62 and math.abs(p.z - A.z) < 16 and p.y > C.y - 1 then
+				table.insert(still, box(p))
+			end
+		end
+		assert(#wheelParts > 200 and #cabins > 150, `{#wheelParts} wheel parts, {#cabins} gondola parts`)
+		local STEPS = 96
+		for step = 1, STEPS do
+			local theta = step / STEPS * math.pi * 2
+			local turned, hung = {}, {}
+			for _, p in wheelParts do
+				table.insert(turned, moved(p, theta))
+			end
+			for _, p in cabins do
+				table.insert(hung, moved(p, theta))
+			end
+			for _, m in turned do
+				for _, b in still do
+					-- (The hub drums and the axle it turns on are its own.)
+					if b.p.n ~= "HubDrum" and b.p.n ~= "Axle" and touches(m, b) then
+						error(`turned {math.floor(math.deg(theta))} deg, the wheel's {m.p.n} hits the {b.p.n} at {where(b.cx, b.cz)} y {math.floor(b.cy - C.y)}`)
+					end
+				end
+			end
+			for _, m in hung do
+				for _, b in still do
+					if touches(m, b) then
+						error(`turned {math.floor(math.deg(theta))} deg, gondola {m.p.ride}'s {m.p.n} hits the {b.p.n} at {where(b.cx, b.cz)} y {math.floor(b.cy - C.y)}`)
+					end
+				end
+				for _, w in turned do
+					-- (Its hanger meets its own pivot: that's what it hangs from.)
+					local own = (m.p.n == "Hanger" or m.p.n == "CabinRoofCap") and w.p.n == "Pivot"
+					if not own and touches(m, w) then
+						error(`turned {math.floor(math.deg(theta))} deg, gondola {m.p.ride}'s {m.p.n} hits the wheel's {w.p.n}`)
+					end
+				end
+			end
+		end
+	end)
 end

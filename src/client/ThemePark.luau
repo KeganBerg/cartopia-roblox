@@ -52,6 +52,9 @@ local function make(p: any): BasePart
 	local part: BasePart
 	if p.s == "Wedge" then
 		part = Instance.new("WedgePart")
+	elseif p.seat then
+		-- (A ride's seat, unseen: client/ThemePark seats you on it from its prompt.)
+		part = Instance.new("Seat")
 	elseif p.s == "Truss" then
 		-- (Climbable: the Big Wheel's ladders.)
 		local t = Instance.new("TrussPart")
@@ -210,6 +213,61 @@ local function prompt(parent: BasePart, action: string, object: string, distance
 	return p
 end
 
+-- Sits the local player on one of the park's seats (made on this screen only: if Roblox won't
+-- seat them on it, weld them to it as a seat would; jumping lets go). done() runs once they're off.
+local function sitOn(seat: Seat, done: () -> ())
+	local c = player.Character
+	local hum = c and c:FindFirstChildOfClass("Humanoid")
+	local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not hum or not root or hum.SeatPart or hum.Sit or hum.Health <= 0 then
+		done()
+		return
+	end
+	pcall(function()
+		seat:Sit(hum)
+	end)
+	task.wait(0.15)
+	if hum.SeatPart ~= seat and seat.Parent then
+		root.CFrame = seat.CFrame * CFrame.new(0, 1.5, 0)
+		local weld = Instance.new("Weld")
+		weld.Name = "SeatWeld"
+		weld.Part0 = seat
+		weld.Part1 = root
+		weld.C0 = CFrame.new(0, 0.5 + root.Size.Y / 2, 0)
+		weld.Parent = seat
+		hum.Sit = true
+	end
+	local finished = false
+	local conns: { RBXScriptConnection } = {}
+	local function off()
+		if finished then
+			return
+		end
+		finished = true
+		for _, conn in conns do
+			conn:Disconnect()
+		end
+		local weld = seat:FindFirstChild("SeatWeld")
+		if weld then
+			weld:Destroy()
+		end
+		if hum.Parent and hum.Sit and not hum.SeatPart then
+			hum.Sit = false
+		end
+		done()
+	end
+	table.insert(conns, hum:GetPropertyChangedSignal("Sit"):Connect(function()
+		if not hum.Sit then
+			off()
+		end
+	end))
+	table.insert(conns, seat.Destroying:Connect(off))
+	table.insert(conns, hum.Died:Connect(off))
+	if not hum.Sit then
+		off()
+	end
+end
+
 local function spot(parent: Instance, name: string, x: number, y: number, z: number): Part
 	local a = Instance.new("Part")
 	a.Name = name
@@ -244,6 +302,13 @@ function ThemePark.start()
 		local indoor = false
 		local powered = false
 		local spinAngle, barrelAngle = 0, 0
+		-- The rides: each seat and its prompt, the Big Wheel's turning parts and gondolas.
+		local seats: { { seat: Seat, kind: string, prompt: ProximityPrompt? } } = {}
+		local wheelParts: { BasePart } = {}
+		local cabParts: { [number]: { BasePart } } = {}
+		local turning = false
+		local wheelAngle = 0
+		local riding = false
 
 		local function state(): (any, boolean, boolean)
 			local s = Park.decode(player:GetAttribute("ThemePark") :: string?)
@@ -268,6 +333,27 @@ function ThemePark.start()
 			show("gateOpen", power)
 			show("chestShut", not done)
 			show("chestOpen", done)
+			show("gangFar", not done)
+			show("gangShort", done)
+			-- Ride prompts: the horses with the power on, the gondolas once the wheel turns again.
+			for _, s in seats do
+				if s.prompt then
+					s.prompt.Enabled = not riding and (if s.kind == "wheel" then done else power)
+				end
+			end
+			if done and not turning then
+				-- (It starts from where it stopped in 1987.)
+				for _, part in wheelParts do
+					homes[part] = part.CFrame
+				end
+				for _, list in cabParts do
+					for _, part in list do
+						homes[part] = part.CFrame
+					end
+				end
+				wheelAngle = 0
+				turning = true
+			end
 			for _, id in Park.IDS do
 				local have = s.have[id] or power
 				show(`ticket:{id}`, not have)
@@ -307,7 +393,10 @@ function ThemePark.start()
 			table.clear(tagged)
 			table.clear(homes)
 			table.clear(prompts)
-			powered = false
+			table.clear(seats)
+			table.clear(wheelParts)
+			table.clear(cabParts)
+			powered, turning = false, false
 		end
 
 		local function buildFar()
@@ -355,6 +444,16 @@ function ThemePark.start()
 					tagged[p.tag] = tagged[p.tag] or {}
 					table.insert(tagged[p.tag], part)
 				end
+				if p.turn == "wheel" then
+					table.insert(wheelParts, part)
+				end
+				if p.ride ~= nil then
+					cabParts[p.ride] = cabParts[p.ride] or {}
+					table.insert(cabParts[p.ride], part)
+				end
+				if p.seat then
+					table.insert(seats, { seat = part :: any, kind = p.seat })
+				end
 				part.Parent = m
 				count += 1
 				if count % BUDGET == 0 then
@@ -401,6 +500,25 @@ function ThemePark.start()
 				sfx("error")
 			end)
 			prompts.chest = chest
+			-- The rides' seats: a prompt on each (it goes round with the seat).
+			for _, s in seats do
+				local horse = s.kind == "horse"
+				local ride = prompt(s.seat, "Ride", if horse then "Carousel horse" else "Big Wheel gondola", if horse then 7 else 9)
+				ride.Enabled = false
+				ride.Triggered:Connect(function()
+					if riding then
+						return
+					end
+					riding = true
+					refresh()
+					task.spawn(sitOn, s.seat, function()
+						riding = false
+						refresh()
+					end)
+					sfx("click")
+				end)
+				s.prompt = ride
+			end
 			built = true
 			building = false
 			clearFar()
@@ -452,6 +570,44 @@ function ThemePark.start()
 		end
 		local jackPivot: Vector3? = nil
 		local jackYaw = 0
+		local axle = Park.WHEEL_AXLE
+		local axlePos = Vector3.new(axle.x, axle.y, axle.z)
+		RunService.Heartbeat:Connect(function(dt)
+			if not built or not turning then
+				return
+			end
+			-- The Big Wheel, turning again (only while someone could see it, or rides it).
+			local cam = workspace.CurrentCamera
+			local camAt = if cam then cam.CFrame.Position else Vector3.zero
+			if not riding and (camAt - Vector3.new(axlePos.X, camAt.Y, axlePos.Z)).Magnitude > 320 then
+				return
+			end
+			wheelAngle = (wheelAngle + dt * Park.WHEEL_SPEED) % (math.pi * 2)
+			local pivot = CFrame.new(axlePos)
+			local turn = pivot * CFrame.Angles(0, 0, wheelAngle) * pivot:Inverse()
+			local parts, frames = {}, {}
+			for _, part in wheelParts do
+				local home = homes[part]
+				if home and part.Parent then
+					table.insert(parts, part)
+					table.insert(frames, turn * home)
+				end
+			end
+			for k, list in cabParts do
+				local dx, dy = Park.gondolaShift(k, wheelAngle)
+				local shift = Vector3.new(dx, dy, 0)
+				for _, part in list do
+					local home = homes[part]
+					if home and part.Parent then
+						table.insert(parts, part)
+						table.insert(frames, home + shift)
+					end
+				end
+			end
+			if #parts > 0 then
+				workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+			end
+		end)
 		RunService.Heartbeat:Connect(function(dt)
 			if not built or not powered then
 				return
@@ -491,7 +647,7 @@ function ThemePark.start()
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-			if not (root and humanoid) or humanoid.Health <= 0 or humanoid.SeatPart then
+			if riding or not (root and humanoid) or humanoid.Health <= 0 or humanoid.SeatPart then
 				return
 			end
 			local p = root.Position
