@@ -315,7 +315,7 @@ function CityProps.start()
 				local b = built[i]
 				if not inCity or Detail.distance(b.at, p) > reachOf(b) + SLACK then
 					if b.model then
-						b.model:Destroy()
+						FadeIn.out(b.model)
 						b.model = nil
 					end
 					table.remove(built, i)
@@ -372,7 +372,7 @@ function CityProps.start()
 					end
 					local b = built[fi]
 					if b.model then
-						b.model:Destroy()
+						FadeIn.out(b.model)
 						b.model = nil
 					end
 					partsNow -= b.parts or 0

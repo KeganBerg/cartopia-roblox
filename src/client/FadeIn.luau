@@ -11,7 +11,9 @@
 -- their brightness over LIGHT_TIME, which also hides Roblox's local-light warm-up (with
 -- Lighting.Technology ShadowMap a new lamp's light builds up over a second or so).
 --
--- Leaving: FadeIn.out(model) fades it away and then destroys it.
+-- Leaving: FadeIn.out(model) fades it away and then destroys it; FadeIn.hide(model, t, done) fades
+-- it away and calls done (a level of detail kept for later). A fade started on something already
+-- fading carries on from where it is, so turning back never jumps.
 
 local RunService = game:GetService("RunService")
 
@@ -33,14 +35,20 @@ type Fade = {
 	wrote: { number },
 	lights: { Light },
 	bright: { number },
+	root: Instance,
 	from: number, -- modifier at the start (1 = faded)
 	to: number,
+	m: number, -- the modifier written last
 	t: number,
 	time: number,
 	done: (() -> ())?,
 }
 
 local fades: { Fade } = {}
+-- The fade each root is in now (a new fade on the same root takes over from where it is).
+local fadeOf: { [Instance]: Fade } = setmetatable({}, { __mode = "k" }) :: any
+-- Each light's own brightness (a light caught halfway through a fade isn't at it).
+local brightOf: { [Light]: number } = setmetatable({}, { __mode = "k" }) :: any
 local fading = 0
 local running = false
 
@@ -55,6 +63,7 @@ local function step(dt: number)
 		f.t += dt
 		local k = smooth(f.t / f.time)
 		local m = f.from + (f.to - f.from) * k
+		f.m = m
 		for j, p in f.parts do
 			local was = f.wrote[j]
 			if was < 0 then
@@ -68,16 +77,20 @@ local function step(dt: number)
 			p.LocalTransparencyModifier = m
 			f.wrote[j] = m
 		end
+		-- (The modifier going down = coming in. Its lights come up from where they were over
+		-- LIGHT_TIME; going, they dim as the parts fade.)
+		local coming = f.to < f.from
 		local kl = smooth(f.t / math.max(f.time, FadeIn.LIGHT_TIME))
-		if f.to < f.from then
-			kl = 1
-		end
+		local lit = if coming then (1 - f.from) + (f.from - f.to) * kl else 1 - m
 		for j, l in f.lights do
-			l.Brightness = f.bright[j] * (if f.to < f.from then 1 - k else kl)
+			l.Brightness = f.bright[j] * lit
 		end
-		if f.t >= math.max(f.time, if f.to < f.from then 0 else FadeIn.LIGHT_TIME) then
+		if f.t >= (if coming and #f.lights > 0 then math.max(f.time, FadeIn.LIGHT_TIME) else f.time) then
 			table.remove(fades, i)
 			fading -= #f.parts
+			if fadeOf[f.root] == f then
+				fadeOf[f.root] = nil
+			end
 			if f.done then
 				f.done()
 			end
@@ -116,7 +129,30 @@ local function collect(root: Instance): ({ BasePart }, { Light })
 	return parts, lights
 end
 
+-- Stops root's fade where it is (without its done), giving back the modifier it had reached.
+local function cancel(root: Instance): number?
+	local f = fadeOf[root]
+	if not f then
+		return nil
+	end
+	fadeOf[root] = nil
+	local i = table.find(fades, f)
+	if i then
+		table.remove(fades, i)
+		fading -= #f.parts
+	end
+	return f.m
+end
+
 local function begin(root: Instance, from: number, to: number, time: number, done: (() -> ())?)
+	-- (Already fading the other way, e.g. turning back to something on its way out: carry on from
+	-- where it is, over the part of the time that's left.)
+	local was = cancel(root)
+	if was then
+		local span = math.abs(to - from)
+		time *= if span > 0 then math.abs(to - was) / span else 0
+		from = was
+	end
 	local parts, lights = collect(root)
 	local most = if Detail.low() then MOST_LOW else MOST
 	if fading + #parts > most and #lights == 0 then
@@ -130,11 +166,12 @@ local function begin(root: Instance, from: number, to: number, time: number, don
 	end
 	local bright = {}
 	for j, l in lights do
-		bright[j] = l.Brightness
+		local own = brightOf[l] or l.Brightness
+		brightOf[l] = own
+		bright[j] = own
 		if to < from then
-			continue
+			l.Brightness = own * (1 - from)
 		end
-		l.Brightness = 0
 	end
 	local big = fading + #parts > most
 	local wrote = {}
@@ -144,13 +181,30 @@ local function begin(root: Instance, from: number, to: number, time: number, don
 		wrote[j] = if big then -1 else m
 	end
 	fading += #parts
-	table.insert(fades, { parts = parts, wrote = wrote, lights = lights, bright = bright, from = from, to = to, t = 0, time = time, done = done })
+	local f: Fade = { root = root, parts = parts, wrote = wrote, lights = lights, bright = bright, from = from, to = to, m = from, t = 0, time = math.max(time, 1e-3), done = done }
+	table.insert(fades, f)
+	fadeOf[root] = f
 	start()
 end
 
 -- Dissolves root (a model or a part, with everything in it) in. Call it right after parenting.
+-- (On something that's fading away, it turns back from where it is.)
 function FadeIn.show(root: Instance, time: number?)
+	if root:GetAttribute("FadingOut") then
+		return
+	end
 	begin(root, 1, 0, time or FadeIn.TIME, nil)
+end
+
+-- Dissolves root away and keeps it, then calls done (to take it out of the workspace, say). A
+-- FadeIn.show on it before then turns it back, and done is never called.
+function FadeIn.hide(root: Instance, time: number?, done: (() -> ())?)
+	begin(root, 0, 1, time or FadeIn.TIME, done)
+end
+
+-- Drops root's fade where it is, without its done (it's being destroyed or rebuilt anyway).
+function FadeIn.stop(root: Instance)
+	cancel(root)
 end
 
 -- Fades root away, then destroys it.

@@ -3,9 +3,15 @@
 -- shown only while that building itself isn't here: instance streaming sends a player the real
 -- buildings within about 1,024 studs, and the copy stands in for one further off. Once the real
 -- building streams in, its copy is hidden (the two sit in the same place and would flicker), and
--- shown again when it streams out.
+-- shown again when it streams out. The swap in is a short crossfade (client/FadeIn).
+
+local FadeIn = require(script.Parent.FadeIn)
 
 local TownFar = {}
+
+-- A building arriving further than this from the camera has streamed in (Workspace's
+-- StreamingMinRadius is 256): nearer, it's been built or upgraded where the player can see.
+local STREAMED = 400
 
 local function watchTown(town: Instance)
 	local far = town:WaitForChild("Far", 30)
@@ -21,20 +27,36 @@ local function watchTown(town: Instance)
 			part.LocalTransparencyModifier = if type(uid) == "string" and here[uid] then 1 else 0
 		end
 	end
-	local function refresh(uid: string)
+	local function arrive(m: Instance)
+		here[m.Name] = true
+		-- (The real building dissolves in over its copy, and the copy dissolves away a little
+		-- slower, so there's never a gap: client/FadeIn.)
+		-- Only one streaming in from afar: a building put up or upgraded in front of the player
+		-- keeps its own build animation.
+		local camera = workspace.CurrentCamera
+		local soft = m:IsA("Model") and camera ~= nil and (m:GetPivot().Position - camera.CFrame.Position).Magnitude > STREAMED
+		if soft then
+			FadeIn.show(m)
+		end
 		for _, p in far:GetChildren() do
-			if p:GetAttribute("Uid") == uid then
-				show(p)
+			if p:GetAttribute("Uid") == m.Name then
+				if soft then
+					FadeIn.hide(p, FadeIn.TIME * 1.6)
+				else
+					show(p)
+				end
 			end
 		end
 	end
-	local function arrive(m: Instance)
-		here[m.Name] = true
-		refresh(m.Name)
-	end
 	local function leave(m: Instance)
 		here[m.Name] = nil
-		refresh(m.Name)
+		-- (The real one has gone already: its copy is back at once.)
+		for _, p in far:GetChildren() do
+			if p:GetAttribute("Uid") == m.Name then
+				FadeIn.stop(p)
+				show(p)
+			end
+		end
 	end
 	for _, m in buildings:GetChildren() do
 		here[m.Name] = true

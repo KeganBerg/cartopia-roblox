@@ -7,8 +7,9 @@
 -- Meridian towers, client/Farmland's Highvale ones while they're drawn) is watched here: a few
 -- times a second the faces turned towards the camera and near it are cut into chunks of windows
 -- (shared/Facades.chunk), the nearest MAX of them within REACH are built, nearest first and a
--- little each frame, and any that fall out of reach are dropped at once. So only the windows round
--- the player ever hold their detail, and a whole skyline costs no more than one street.
+-- little each frame, and any that fall out of reach are dropped. So only the windows round
+-- the player ever hold their detail, and a whole skyline costs no more than one street. Chunks
+-- out of reach dissolve away (client/FadeIn) rather than vanishing.
 --
 -- A chunk that would stand inside another tower (where a podium or wing meets a face) isn't built.
 -- While the camera or the player is inside a tower (its walk-in floors, shared/Floors), none of that
@@ -187,17 +188,27 @@ local function faceFrame(part: BasePart, face: Enum.NormalId): (CFrame, number)
 	return CFrame.fromMatrix(foot, up:Cross(n), up, n), across
 end
 
-local function dropFace(fr: FaceRec, key: number?)
+-- (soft: out of reach, so it dissolves away; a face turned from the camera or a tower being
+-- walked in clears at once.)
+local function dropFace(fr: FaceRec, key: number?, soft: boolean?)
+	local function drop(c: any)
+		if soft then
+			FadeIn.out(c.model)
+		else
+			FadeIn.stop(c.model)
+			c.model:Destroy()
+		end
+	end
 	if key then
 		local c = fr.built[key]
 		if c then
-			c.model:Destroy()
+			drop(c)
 			fr.built[key] = nil
 		end
 		return
 	end
 	for k, c in fr.built do
-		c.model:Destroy()
+		drop(c)
 		fr.built[k] = nil
 	end
 end
@@ -341,7 +352,7 @@ local function wanted(eye: Vector3, body: Vector3?, reach: number, out: number, 
 		else
 			for _, fr in e.faces do
 				if next(fr.built) then
-					dropFace(fr)
+					dropFace(fr, nil, true)
 				end
 			end
 		end
@@ -521,7 +532,7 @@ function Facades.start()
 						local k = keep[fr]
 						for key in fr.built do
 							if not (k and k[key]) then
-								dropFace(fr, key)
+								dropFace(fr, key, true)
 							end
 						end
 					end

@@ -54,6 +54,9 @@ local FOOTING = 8
 -- queue), and how far ahead of the camera, in seconds at its speed, the detail is built.
 local BUILD_BUDGET = 0.004
 local LEAD = 1.5
+-- A crossfade between a farm's simple shape and its detail: the one going takes this many times
+-- FadeIn.TIME, so the one coming is nearly solid before the other has gone.
+local CROSS = 1.6
 local SINK = FarmProps.SINK -- the yard frame sits this far into the ground, so no gap shows under a wall
 -- Downtown's buildings are tall: their simple shapes show from further off.
 local CITY_MID, CITY_OUT_MID = 2600, 2800
@@ -87,6 +90,7 @@ type Farm = {
 	-- A tree (FarmProps "Model" piece) was left out of its near or mid shape while the trees'
 	-- meshes were on their way: built again once they're here.
 	redo: boolean?,
+	midGoing: boolean?, -- its simple shape is fading away (client/FadeIn.hide)
 }
 
 local function material(name: string?): Enum.Material
@@ -292,7 +296,6 @@ local plainFar = false
 local function build(f: Farm, lod: string, parent: Instance): Model
 	local m = Instance.new("Model")
 	m.Name = if lod == "near" then "Near" elseif lod == "fine" then "Fine" else "Mid"
-	local lamps: { BasePart } = {}
 	local spots: { any } = {}
 	for _, p in f.pieces do
 		if p.lod == lod or (p.lod == "both" and lod ~= "fine") then
@@ -336,9 +339,6 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 				-- Turn about the hub: the blade's own frame, spun about its v axis.
 				table.insert(f.blades, { part = part, base = f.frame * CFrame.new(p.u, p.y, p.v), spin = p.spin, rz = p.rz or 0, off = CFrame.new(p.su or 0, p.sy or 0, 0) } :: any)
 			end
-			if p.lamp then
-				table.insert(lamps, part)
-			end
 			part.Parent = m
 		end
 	end
@@ -346,10 +346,9 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 	if #spots > 0 then
 		InsidePeople.fill(m, f.frame, spots, math.floor(f.at.X * 7 + f.at.Z * 13) % 100000)
 	end
-	-- (A city block's street lamps come up softly rather than flashing on as it's built after dark.)
-	for _, lamp in lamps do
-		FadeIn.show(lamp, FadeIn.LIGHT_TIME)
-	end
+	-- In with a short dissolve rather than popping up (client/FadeIn), and a city block's street
+	-- lamps come up softly rather than flashing on as it's built after dark.
+	FadeIn.show(m)
 	return m
 end
 
@@ -560,6 +559,7 @@ function Farmland.start()
 					local had = (f :: any)[key] :: Model?
 					if had then
 						dropBlades(f, had)
+						FadeIn.stop(had)
 						had:Destroy()
 						;(f :: any)[key] = nil
 					end
@@ -567,12 +567,15 @@ function Farmland.start()
 			end
 			local wantNear = wantsNear(f, d)
 			local wantFine = wantNear and (if f.fine then d < (if low then OUT_FINE_LOW else OUT_FINE) else d < (if low then FINE_LOW else FINE))
+			-- Every change of detail is a short dissolve (client/FadeIn), never a pop: what's built
+			-- fades in, what's dropped fades out first, and a farm's simple shape fades away a little
+			-- slower than its detail comes in over it, so nothing shows through in between.
 			if wantFine and not f.fine then
 				f.fine = build(f, "fine", folder)
 			elseif not wantFine and f.fine then
 				local fine = f.fine :: Model
 				dropBlades(f, fine)
-				fine:Destroy()
+				FadeIn.out(fine)
 				f.fine = nil
 			end
 			local wantMid = not wantNear and wantsMid(f, d)
@@ -581,16 +584,28 @@ function Farmland.start()
 			elseif not wantNear and f.near then
 				local near = f.near :: Model
 				dropBlades(f, near)
-				near:Destroy()
+				FadeIn.out(near, if wantMid then FadeIn.TIME * CROSS else nil)
 				f.near = nil
 			end
 			if wantMid then
-				local mid = f.mid or build(f, "mid", folder)
-				f.mid = mid
-				mid.Parent = folder
-			elseif f.mid then
+				if f.mid and f.midGoing then
+					-- (On its way out: back again from where it is.)
+					f.midGoing = nil
+					FadeIn.show(f.mid :: Model)
+				elseif not f.mid then
+					f.mid = build(f, "mid", folder)
+				elseif (f.mid :: Model).Parent == nil then
+					local mid = f.mid :: Model
+					mid.Parent = folder
+					FadeIn.show(mid)
+				end
+			elseif f.mid and f.mid.Parent ~= nil and not f.midGoing then
 				local mid = f.mid :: Model
-				mid.Parent = nil
+				f.midGoing = true
+				FadeIn.hide(mid, if wantNear then FadeIn.TIME * CROSS else nil, function()
+					f.midGoing = nil
+					mid.Parent = nil
+				end)
 			end
 		end
 		-- What's to be built waits in a queue, nearest first, and only BUILD_BUDGET seconds of each
@@ -662,7 +677,7 @@ function Farmland.start()
 					local dz = math.max(0, math.abs(c.at.Z - eye.Z) - size / 2)
 					if reach < 0 or dx * dx + dz * dz > (reach + out) ^ 2 then
 						if c.near then
-							c.near:Destroy()
+							FadeIn.out(c.near)
 						end
 						list[key] = nil
 					end
