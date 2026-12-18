@@ -2513,7 +2513,7 @@ do
 			end
 			-- DUPES=1: a garage with copies of the same cars in other paints, parts and mods, to see
 			-- them stacked (MENU_LIST="cars@x3" opens the three-copy stack).
-			if name == "cars" and process.env.DUPES and not _G.dupesIn then
+			if (name == "cars" or name == "mycars") and process.env.DUPES and not _G.dupesIn then
 				_G.dupesIn = true
 				towns:_with(1, function()
 					local st = store.useGame.getState()
@@ -2537,6 +2537,17 @@ do
 			end
 			if name == "flat" and arg == "" then
 				arg = stuckCar("flat")
+			end
+			-- MYCARS_STATE=1: the car picker with the second car driven and the fourth left parked.
+			if name == "mycars" and process.env.MYCARS_STATE then
+				local cars = store.useGame.getState().cars
+				local GetInC = emu.require(client.GetIn)
+				GetInC.riding = function()
+					return cars[2] and cars[2].uid
+				end
+				GetInC.parked = function()
+					return cars[4] and cars[4].uid
+				end
 			end
 			do
 				-- (TAPS=1: how long each menu takes to build and how many pieces it makes.)
@@ -2566,6 +2577,18 @@ do
 					signalFor(hit, "Activated"):Fire()
 				else
 					print(`no "{tap}" to tap in {name}`)
+				end
+			end
+			-- (The car picker fits its tiles to its laid-out width, which the emulator never sets.)
+			if name == "mycars" then
+				local list = emu.require(client.Panels.MyCars).list
+				local root = hud.gui:FindFirstChild("Root")
+				local k = root and root:FindFirstChildOfClass("UIScale")
+				if list and k then
+					local units = if pw then math.floor(pw / k.Scale + 0.5) else 1280
+					local width = math.min(720, units - 200) - 28
+					list.AbsoluteSize = roblox.Vector2.new(width * k.Scale, 400)
+					emu.require(client.Panels.MyCars).relayout()
 				end
 			end
 			p = string.gsub(string.gsub(p, ":", "-"), "@", "-")
