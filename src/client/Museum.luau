@@ -122,7 +122,7 @@ function Museum.start()
 			task.wait(1)
 		end
 		local low = Detail.low()
-		local remotes = ReplicatedStorage:WaitForChild("Remotes", math.huge)
+		local remotes = ReplicatedStorage:WaitForChild("Cartopia", math.huge)
 		local event = remotes:WaitForChild("Museum", math.huge) :: RemoteEvent
 
 		-- The block's frame: (a, y, l) in it is the piece's (u, y, v) (shared/Museum).
