@@ -21,17 +21,17 @@
   },
   "skyframe": {
     "floating": 10,
-    "zfight": 12,
+    "zfight": 9,
     "hidden": 564
   },
   "rooftop": {
     "floating": 0,
-    "zfight": 14,
+    "zfight": 12,
     "hidden": 93
   },
   "sewer": {
     "floating": 3,
-    "zfight": 10,
+    "zfight": 8,
     "hidden": 528
   },
   "catacombs": {
@@ -41,12 +41,17 @@
   },
   "city": {
     "floating": 0,
-    "zfight": 303,
+    "zfight": 169,
     "hidden": 0
   },
   "rooms": {
     "floating": 0,
-    "zfight": 29,
+    "zfight": 26,
     "hidden": 0
+  },
+  "world": {
+    "floating": 29,
+    "zfight": 114,
+    "hidden": 55
   }
 }

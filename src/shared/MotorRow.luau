@@ -469,7 +469,7 @@ function MotorRow.build(parent: Instance, season: string?): Model
 		box(gate, "GateCap", Vector3.new(5.4, 1.2, 5.4), x, T + 22.6, -H + 2, GOLD, { Material = M.Metal })
 		ball(gate, "GateBall", 3, x, T + 24.6, -H + 2, GOLD, { Material = M.Metal })
 	end
-	box(gate, "GateBeam", Vector3.new(pw + 12, 3, 3), 0, T + 20, -H + 2, NAVY_DARK, { Material = M.Metal, CastShadow = true })
+	box(gate, "GateBeam", Vector3.new(pw + 12.6, 3, 3), 0, T + 20, -H + 2, NAVY_DARK, { Material = M.Metal, CastShadow = true })
 	framed(gate, "GateSign", pw + 6, 6, 0, T + 25, -H + 1.2, NAVY, "MOTOR ROW", GOLD)
 	box(gate, "GateGlow", Vector3.new(pw + 12, 0.5, 0.5), 0, T + 18.3, -H + 0.4, CYAN, { Material = M.Neon, CanCollide = false })
 
@@ -643,7 +643,7 @@ function MotorRow.build(parent: Instance, season: string?): Model
 				box(s, "ArchCap", Vector3.new(4.6, 1, 4.6), X + sx * (IN + 3), T + 22.5, z, WHITE, {})
 				box(s, "ArchStripe", Vector3.new(4.4, 1.2, 4.4), X + sx * (IN + 3), T + 8, z, WHITE, {})
 			end
-			box(s, "ArchBeam", Vector3.new(2 * IN + 10, 4, 4), X, T + 20, z, PINK, { CastShadow = true })
+			box(s, "ArchBeam", Vector3.new(2 * IN + 10.6, 4, 4.6), X, T + 20, z, PINK, { CastShadow = true })
 			box(s, "ArchGlow", Vector3.new(2 * IN + 2, 0.5, 0.5), X, T + 17.8, z + (if z < 0 then -1.8 else 1.8), AQUA, { Material = M.Neon, CanCollide = false })
 			-- Rubber strips hanging in the way in and out.
 			for i = -5, 5 do
@@ -1031,7 +1031,9 @@ function MotorRow.build(parent: Instance, season: string?): Model
 			box(d, "Nozzle", Vector3.new(0.8, 2, 0.8), c.X, c.Y - 1, c.Z, YELLOW, { CanCollide = false })
 		end
 		sign(d, "VacSign", 10, 2.4, X - 6, T + 12, 27, TEAL_DARK, "VACUUM 🌀", WHITE)
-		box(d, "VacSignPost", Vector3.new(0.6, 3, 0.6), X - 6, T + 9.6, 27.6, STEEL, { Material = M.Metal })
+		-- (Its post down to the ground, on a foot: it stands in front of the vacuums, not on them.)
+		box(d, "VacSignPost", Vector3.new(0.6, 10.9, 0.6), X - 6, T + 5.45, 27.6, STEEL, { Material = M.Metal })
+		box(d, "VacSignFoot", Vector3.new(1.6, 0.4, 1.6), X - 6, T + 0.2, 27.6, CONCRETE_DARK, { Material = M.Concrete })
 
 		-- ── Paint shop ──
 		local X0, X1, Z0 = 58, 104, -40

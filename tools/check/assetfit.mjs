@@ -21,7 +21,7 @@ import { join } from 'node:path'
 import { place, Ry, I } from './cityfit.mjs'
 
 const ROOT = join(import.meta.dirname, '../..')
-const AREAS = ['icecave', 'deepfreeze', 'funland', 'cove', 'skyframe', 'rooftop', 'sewer', 'catacombs', 'city', 'rooms']
+const AREAS = ['world', 'icecave', 'deepfreeze', 'funland', 'cove', 'skyframe', 'rooftop', 'sewer', 'catacombs', 'city', 'rooms']
 // Meridian, Highvale and the furnished rooms come from tools/check/citydump.luau's pieces (placed
 // as client/Farmland places them); tools/check/cityfit.mjs already holds them to "nothing
 // floating", so only flickering faces are counted for them here (cityfit's overlap rule covers the rest).
@@ -227,7 +227,7 @@ function zfight(parts, boxes, G) {
         const s = p.size[ax] / 2
         const o = [B.c[0] + n[0] * s, B.c[1] + n[1] * s, B.c[2] + n[2] * s]
         const u = (ax + 1) % 3, w = (ax + 2) % 3
-        faces.push({ i, n, o, U: B.ax[u], V: B.ax[w], hu: p.size[u] / 2, hw: p.size[w] / 2 })
+        faces.push({ i, n, o, U: B.ax[u], V: B.ax[w], hu: p.size[u] / 2, hw: p.size[w] / 2, round: p.shape === 'Cylinder' })
       }
     }
   })
@@ -238,7 +238,9 @@ function zfight(parts, boxes, G) {
     if (!buckets.has(k)) buckets.set(k, [])
     buckets.get(k).push(f)
   }
-  const poly = (f, B1, B2) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([su, sw]) => {
+  // (A cylinder's end is a disc as wide as its narrower side: a 16-sided polygon here.)
+  const DISC = Array.from({ length: 16 }, (_, k) => [Math.cos(k * Math.PI / 8), Math.sin(k * Math.PI / 8)])
+  const poly = (f, B1, B2) => (f.round ? DISC.map(([c, d]) => [c * Math.min(f.hu, f.hw) / f.hu, d * Math.min(f.hu, f.hw) / f.hw]) : [[-1, -1], [1, -1], [1, 1], [-1, 1]]).map(([su, sw]) => {
     const q = [0, 1, 2].map((j) => f.o[j] + f.U[j] * f.hu * su + f.V[j] * f.hw * sw)
     return [dot(q, B1), dot(q, B2)]
   })

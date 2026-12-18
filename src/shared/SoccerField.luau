@@ -639,7 +639,7 @@ function SoccerField.build(parent: Instance): Model
 		part("ParkArchPost", Vector3.new(3, 24, 3), CFrame.new(x, ptop + 12, archZ), BLUE, { Material = M.Metal, CastShadow = true })
 		part("ParkArchCap", Vector3.new(4.2, 1.6, 4.2), CFrame.new(x, ptop + 24.8, archZ), GOLD, { Material = M.Metal })
 	end
-	local beam = part("ParkArchBeam", Vector3.new(D.half * 2 + 8, 6, 2), CFrame.new(D.x, ptop + 21, archZ), NAVY, { CanCollide = false })
+	local beam = part("ParkArchBeam", Vector3.new(D.half * 2 + 8.6, 6, 2), CFrame.new(D.x, ptop + 21, archZ), NAVY, { CanCollide = false })
 	words(beam, Enum.NormalId.Back, "STADIUM PARKING", Vector2.new(560, 60))
 	words(beam, Enum.NormalId.Front, "STADIUM PARKING", Vector2.new(560, 60))
 	return m
