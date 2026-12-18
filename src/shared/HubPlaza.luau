@@ -11,6 +11,8 @@
 -- Roblox batches, shadows only on the big pieces, a light only in each lamp.
 -- Preview: tools/emulate/hub.luau.
 
+local SignText = require(script.Parent:WaitForChild("SignText"))
+
 local HubPlaza = {}
 
 local CREAM = Color3.fromHex("#f6ecd6")
@@ -381,6 +383,7 @@ local function arch(m: Instance, cf: CFrame, n: number): { Vector3 }
 		text.TextColor3 = Color3.new(1, 1, 1)
 		text.TextStrokeColor3 = Color3.fromHex("#0b1f4d")
 		text.TextStrokeTransparency = 0
+		SignText.mark(text, "LuckiestGuy")
 		text.Parent = gui
 	end
 	-- Glowing bulbs along the underside.
@@ -606,6 +609,7 @@ local function stall(m: Instance, cf: CFrame, kind: any, rng: Random)
 	t.TextScaled = true
 	t.Font = Enum.Font.LuckiestGuy
 	t.TextColor3 = Color3.new(1, 1, 1)
+	SignText.mark(t, "LuckiestGuy")
 	t.Parent = gui
 	-- The stall's name on the board's outer face too (it looks out along a road into the square),
 	-- and a striped back wall instead of bare planks.
@@ -655,6 +659,7 @@ local function words(gui: Instance, name: string, text: string, y: number, h: nu
 		t.TextStrokeColor3 = stroke
 		t.TextStrokeTransparency = 0
 	end
+	SignText.mark(t, "LuckiestGuy")
 	t.Parent = gui
 	return t
 end

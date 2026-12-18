@@ -31,6 +31,7 @@ local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Facades = require(script.Parent.Facades)
 local Detail = require(script.Parent.Detail)
 local FadeIn = require(script.Parent.FadeIn)
@@ -236,14 +237,17 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 				gui.ClipsDescendants = true
 				label.Name = "TickA"
 				label.Size = UDim2.fromScale(span, 1)
-				label.TextXAlignment = Enum.TextXAlignment.Left
+				label.TextXAlignment = Enum.TextXAlignment.Left -- signtext: scrolls (a ticker runs its words by)
 				local copy = label:Clone()
 				copy.Name = "TickB"
 				copy.Position = UDim2.fromScale(span, 0)
 				copy.Parent = gui
+				SignText.centre(copy, p.font or "LuckiestGuy")
 				part:SetAttribute("TickerSpan", span)
 				part:AddTag("Ticker")
 			end
+			-- The capitals in the sign's middle, up and down too (shared/SignText).
+			SignText.centre(label, p.font or "LuckiestGuy")
 			gui.Parent = part
 		end
 	end
