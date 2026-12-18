@@ -502,9 +502,14 @@ local function titleGroup(list: Instance, order: number, redraw: () -> ()): Fram
 		local b = Ui.new("TextButton", { Name = id, Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = o })
 		b:SetAttribute("NoMotion", true)
 		if showing == id then
-			Ui.new("Frame", { Name = "Picked", Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 1, -8), BackgroundColor3 = Color3.fromHex("#e9f9e2"), Parent = o }, { Ui.corner(12) })
+			Ui.new("Frame", { Name = "Picked", ZIndex = 1, Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 1, -8), BackgroundColor3 = Color3.fromHex("#e9f9e2"), Parent = o }, { Ui.corner(12) })
 		end
 		draw(o)
+		for _, d in o:GetChildren() do
+			if d:IsA("GuiObject") and d.Name ~= "Picked" and d ~= b then
+				d.ZIndex = 2
+			end
+		end
 		pickMark(o, showing == id)
 		b.ZIndex = 3
 		b.Activated:Connect(function()
@@ -519,16 +524,23 @@ local function titleGroup(list: Instance, order: number, redraw: () -> ()): Fram
 	end)
 	for _, t in have do
 		option(t.name, function(o)
-			-- The title itself, as it looks over the head.
+			-- The title itself, as it looks over the head: its words, colour and outline, on a
+			-- night-sky strip so pale titles read as they do in the world.
+			local strip = Ui.new("Frame", { Name = "Title", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0), Size = UDim2.new(1, -78, 0, 40), BackgroundColor3 = Ui.WHITE, Parent = o }, {
+				Ui.corner(12),
+				Ui.gradient("#3a5a8c", "#1d2f52"),
+			})
+			strip:SetAttribute("NoI18n", true)
 			local copy = t.label:Clone()
 			copy.AnchorPoint = Vector2.new(0, 0.5)
-			copy.Position = UDim2.new(0, 14, 0.5, 0)
-			copy.Size = UDim2.new(1, -86, 0, 30)
-			copy.TextScaled = true
+			copy.Position = UDim2.new(0, 12, 0.5, 0)
+			copy.Size = UDim2.new(1, -24, 0, 30)
+			copy.TextScaled = false
+			copy.TextSize = 24
+			copy.TextTruncate = Enum.TextTruncate.AtEnd
 			copy.TextXAlignment = Enum.TextXAlignment.Left
-			copy.ZIndex = 2
-			copy:SetAttribute("NoI18n", true)
-			copy.Parent = o
+			copy.ZIndex = 3
+			copy.Parent = strip
 		end)
 	end
 	return g
