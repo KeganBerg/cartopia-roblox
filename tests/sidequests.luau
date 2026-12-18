@@ -8,7 +8,7 @@ local Landscape = require("../src/shared/Landscape")
 local Downtown = require("../src/shared/Downtown")
 
 return function(test)
-	test("side quests: six with givers, eleven secret (four the Catacombs' levels, the Rooftop Run and the Sky Climb), each with a title or prize", function()
+	test("side quests: six with givers, twelve secret (four the Catacombs' levels, the Rooftop Run, the Sky Climb and the Skyframe), each with a title or prize", function()
 		local side, secret, ids = 0, 0, {}
 		for _, q in Quests.LIST do
 			assert(not ids[q.id], `two quests called {q.id}`)
@@ -23,10 +23,10 @@ return function(test)
 				assert(q.giver, `{q.id}: no giver`)
 			end
 			-- (The Rooftop Run's and the Sky Climb's steps are their checkpoints: tests/skyrun.)
-			local most = if q.id == "sewer" then 5 elseif q.id == "rooftop" or q.id == "skyclimb" then 40 else 4
+			local most = if q.id == "sewer" then 5 elseif q.id == "rooftop" or q.id == "skyclimb" then 40 elseif q.id == "skyframe" then 7 else 4
 			assert(#q.steps >= 1 and #q.steps <= most, `{q.id}: {#q.steps} steps`)
 		end
-		assert(side == 6 and secret == 11, `{side} side, {secret} secret`)
+		assert(side == 6 and secret == 12, `{side} side, {secret} secret`)
 	end)
 
 	test("side quests: every spot is past the mountains, inside the world, not in a building", function()
@@ -50,8 +50,8 @@ return function(test)
 			-- (The sewer's spots are under Meridian and Frostfall Cavern's in the mountain pass:
 			-- tests/sewer.luau and tests/icecave.luau check those.)
 			-- (The Catacombs': tests/catacombs.luau.)
-			-- (The Rooftop Run's and the Sky Climb's: up Meridian's towers and over them, tests/skyrun.)
-			if q.id == "sewer" or q.id == "icecave" or string.sub(q.id, 1, 4) == "cata" or q.id == "rooftop" or q.id == "skyclimb" then
+			-- (The Rooftop Run's and the Sky Climb's: up Meridian's towers and over them, tests/skyrun. The Skyframe's: tests/skyframe and tests/skyframerun.)
+			if q.id == "sewer" or q.id == "icecave" or string.sub(q.id, 1, 4) == "cata" or q.id == "rooftop" or q.id == "skyclimb" or q.id == "skyframe" then
 				continue
 			end
 			if q.giver then

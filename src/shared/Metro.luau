@@ -379,7 +379,9 @@ Metro.inDrive = inDrive
 -- parks; the sidewalks and streets round them stay). "-380,5": Meridian Arena (shared/Arena,
 -- client/Arena), across Meridian Ave from the Raceway.
 -- "3040,9": the harbour (shared/Harbour), the Seaport's corner.
-Metro.LANDMARKS = { ["-380,5"] = "arena", ["3040,9"] = "harbour" } :: { [string]: string }
+-- (The Skyframe, "1520,7": the half-built skyscraper by the Seaport, the secret climb; shared/
+-- Skyframe builds it, so no lots or towers here.)
+Metro.LANDMARKS = { ["-380,5"] = "arena", ["3040,9"] = "harbour", ["1520,7"] = "skyframe" } :: { [string]: string }
 -- The harbour's block middle (u, v), and its basin in the city's frame (shared/Harbour.BASIN).
 function Metro.harbourBlock(): (number, number)
 	local U, V = Metro.U_LINES, Metro.V_LINES
