@@ -1504,9 +1504,21 @@ local function build(): ({ Piece }, { Piece })
 			end
 		end
 		put(far, "HoistMast", "Block", 0, (G + mt) / 2, ml, 2.6, mt - G, 0.8, YELLOW, "Metal")
+		-- Its bracing: steep zig-zag diagonals with a girt every section, so it reads as a mast's
+		-- lattice and not a ladder (it isn't one: rungs a foot apart up it had players trying to
+		-- climb it, Kegan 2026-12-18). The cage's gear rack runs up its middle.
 		local y = G + 2
+		local up = true
+		while y + 3 <= mt do
+			rod(out, "MastBrace", if up then -2.1 else 2.1, y, ml, if up then 2.1 else -2.1, y + 3, ml, 0.2, YELLOW_DARK, "Metal", { tier = "fine" }, true)
+			if not up then
+				put(out, "MastGirt", "Block", 0, y + 3, ml, 4.2, 0.2, 0.2, YELLOW_DARK, "Metal", { tier = "fine" })
+			end
+			up = not up
+			y += 3
+		end
+		y = G + 2
 		while y < mt do
-			put(out, "MastRung", "Block", 0, y, ml, 4.2, 0.2, 0.2, YELLOW_DARK, "Metal", { tier = "fine" })
 			put(out, "Rack", "Block", 0, y, ml - 0.3, 0.4, 1.4, 0.3, GALV_DARK, "Metal", { tier = "fine" })
 			y += 1.5
 		end
