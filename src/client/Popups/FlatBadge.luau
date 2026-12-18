@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
 local Ui = require(script.Parent.Parent.Ui)
+local TapPop = require(script.Parent.Parent.TapPop)
 local Placement = require(script.Parent.Parent.Placement)
 local TownLife = require(script.Parent.Parent.TownLife)
 
@@ -64,6 +65,7 @@ local function make(uid: string, model: Model, parent: Instance, open: (string) 
 	;(face :: TextButton).Activated:Connect(function()
 		open(uid)
 	end)
+	TapPop.wrap(gui, { face :: any })
 	return { gui = gui, shadow = shadow, label = label, model = model }
 end
 

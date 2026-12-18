@@ -22,6 +22,7 @@ local Icons = require(script.Parent.Icons)
 local Town = require(script.Parent.Town)
 local Ui = require(script.Parent.Ui)
 local Placement = require(script.Parent.Placement)
+local TapPop = require(script.Parent.TapPop)
 local ShotMode = require(script.Parent.ShotMode)
 local HudClear = require(script.Parent.HudClear)
 local BubbleSpread = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("BubbleSpread"))
@@ -161,6 +162,8 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 	pcall(function()
 		TweenService:Create(ring, TweenInfo.new(0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.85 }):Play()
 	end)
+	-- Squishes when pressed and springs back (client/TapPop), chips and all.
+	TapPop.wrap(gui, { tap })
 	return {
 		flash = flash,
 		gui = gui,
