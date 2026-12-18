@@ -1285,16 +1285,27 @@ local function placeToggle()
 	end
 	local scale = root:FindFirstChildOfClass("UIScale")
 	local s = if scale then scale.Scale else 1
+	-- The button lives in the HUD's own top-left block, in the HUD's units, so it lines up with
+	-- STORE and scales with it on every screen (measured from this screen it sat over the STORE
+	-- label on Kegan's laptop, 2026-12-18). Centred under the STORE tile, a clear gap below its label.
 	local left = root:FindFirstChild("Left")
-	local under = left and (left:FindFirstChild("RobuxStore") :: GuiObject?)
-	if not (under and under.Visible) then
-		under = left and (left:FindFirstChild("Pills") :: GuiObject?)
+	if left and toggleHolder.Parent ~= left then
+		toggleHolder.Parent = left
 	end
-	local y = if under then under.AbsolutePosition.Y + under.AbsoluteSize.Y + 10 * s else screen.Y * 0.5
-	-- (The HUD ignores the top bar's inset; this screen may not: measure from the screen's top.)
-	local top = holder.IgnoreGuiInset and 0 or game:GetService("GuiService"):GetGuiInset().Y
-	toggleHolder.AnchorPoint = Vector2.new(0, 0)
-	toggleHolder.Position = UDim2.fromOffset(math.floor(12 * s + 0.5), math.floor(y - top + 0.5))
+	local function bottom(name: string): number?
+		local g = left and left:FindFirstChild(name)
+		if g and g:IsA("GuiObject") and g.Visible then
+			return g.Position.Y.Offset + g.Size.Y.Offset
+		end
+		return nil
+	end
+	local store = left and left:FindFirstChild("RobuxStore")
+	local storeBottom = bottom("RobuxStore")
+	-- (RobuxStore is 84 wide with its 72 tile 6 in: the tile's middle is 46 from Left's edge.)
+	local midX = if store and store:IsA("GuiObject") then store.Position.X.Offset + store.Size.X.Offset / 2 else 46
+	local y = storeBottom or bottom("HubEventPill") or bottom("Pills") or 134
+	toggleHolder.AnchorPoint = Vector2.new(0.5, 0)
+	toggleHolder.Position = UDim2.fromOffset(midX, y + 12)
 	toggleHolder.Visible = open ~= nil or not covered
 	-- The fly chip at the HUD's size, out of the way of menus; the admin toasts sit above it.
 	menuCovered = covered
