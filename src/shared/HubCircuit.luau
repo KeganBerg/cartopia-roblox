@@ -1,0 +1,1282 @@
+--!strict
+-- The Hub Circuit: a racing circuit in the spare land off the hub's -x, +z corner (grid cell -1, 1:
+-- shared/TownSquare.SPARE, free since servers hold 20 players, 2026-12-18). The Grand Prix's second
+-- venue (Kegan, 2026-12-18: "Grand Prix now has two options to choose from"): each hour both grids
+-- open and a player picks the Cartopia Raceway or here. Any time, it's a place to drive laps in
+-- your own car.
+--
+--   - The lap (4,400 studs): the main straight along the cell's hub-side (south) edge heading -x,
+--     a fast right onto the west straight, a twisting run of bends up the west side, the top
+--     straight along the north edge, a hairpin and esses back down through the middle, and the
+--     long east straight down into turn 1. 40 studs of asphalt, white edge lines, red and white
+--     kerbs on every corner, gravel traps outside them, tyre walls past those and armco elsewhere.
+--   - The pit lane on the main straight's infield side, with ten garages, the control tower and
+--     the paddock (team transporters, the podium) behind them.
+--   - The main grandstand along the main straight, two corner stands (west, north), marshal posts,
+--     braking boards, sponsor boards and floodlights round the lap.
+--   - The way in off the hub's ring road (z = 700) under the entrance arch, onto the main straight
+--     just behind the grid.
+--
+-- World coordinates throughout (the track lies square to the world: the main straight runs along
+-- -x). Plain numbers so plain Luau (tests, previews) can read the layout; parts are made only in
+-- build. server/HubEvents runs its Grand Prix grid; client/HubCircuit seats its crowd.
+
+local TrackPath = (if (getfenv(1) :: any).game
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TrackPath"))
+	else (require :: any)("./TrackPath")) :: any
+
+local HubCircuit = {}
+
+HubCircuit.NAME = "Hub Circuit"
+HubCircuit.TOP = -0.5 -- the asphalt's top (the world roads' top, server/World RoadTop)
+HubCircuit.LAWN_TOP = -0.9 -- the lawn's top (server/World GROUND_TOP: the towns' meadow level)
+HubCircuit.KERB_TOP = -0.35 -- kerbs stand a little proud
+HubCircuit.GRAVEL_TOP = -0.6 -- gravel lies a little low
+HubCircuit.HALF = 20 -- half the asphalt's width
+HubCircuit.LINE = 1.2 -- the white edge lines, just outside the asphalt
+HubCircuit.EDGE = HubCircuit.HALF + HubCircuit.LINE
+HubCircuit.KERB = 3.5
+HubCircuit.GRAVEL = 46 -- gravel traps reach this far from the middle, outside the corners
+HubCircuit.BARRIER = 52 -- tyre walls this far out past a corner's gravel
+HubCircuit.BARRIER_STRAIGHT = 32 -- armco this far out elsewhere
+HubCircuit.LAPS = 3 -- a Grand Prix's laps
+HubCircuit.RADIUS = 34 -- a checkpoint's reach (wider than the asphalt's half)
+HubCircuit.FASTEST = 110 -- studs a second: no car laps faster (shared/Raceway's)
+
+-- The cell, out to its roads' kerbs (server/World: roads at x -2100 / -700, z 700 / 2100, half 22,
+-- kerb 3).
+HubCircuit.CELL = { x0 = -2075, x1 = -725, z0 = 725, z1 = 2075 }
+HubCircuit.ROAD_LINE = 700 -- the ring road the way in comes off (along x, its +z kerb)
+
+-- The lap's corners (world x, z, radius), in the way cars go: the main straight first (heading -x).
+HubCircuit.CORNERS = {
+	{ -860, 900, 90 },
+	{ -1900, 900, 90 },
+	{ -1950, 1350, 80 },
+	{ -1700, 1500, 70 },
+	{ -1880, 1750, 90 },
+	{ -1800, 1960, 70 },
+	{ -1300, 1950, 120 },
+	{ -1150, 1650, 70 },
+	{ -1450, 1500, 60 },
+	{ -1200, 1300, 80 },
+	{ -860, 1500, 90 },
+}
+HubCircuit.START = { x = -1150, z = 900 } -- the start line, on the main straight
+HubCircuit.MAIN_Z = 900 -- the main straight's middle line
+
+local lap = TrackPath.new(HubCircuit.CORNERS, HubCircuit.START.x, HubCircuit.START.z)
+HubCircuit.lap = lap
+HubCircuit.LENGTH = lap.length :: number
+HubCircuit.PIECES = lap.pieces
+
+-- The pit lane and garages, on the main straight's infield (+z) side.
+HubCircuit.PIT = {
+	x0 = -1480, -- the lane's ends
+	x1 = -1020,
+	wall = 931, -- the pit wall's middle (2 thick)
+	lane0 = 932, -- the lane's asphalt
+	lane1 = 962,
+	fast = 948, -- the line between the fast lane and the working lane
+	apron = 60, -- the asphalt joining each end of the lane to the track
+	gx0 = -1440, -- the garages
+	gx1 = -1060,
+	gz0 = 962,
+	gz1 = 1004,
+}
+HubCircuit.TOWER = { x = -1150, z = 1030, w = 40, d = 30 } -- the control tower, behind the garages over the line
+HubCircuit.PADDOCK = { x0 = -1480, x1 = -1020, z0 = 1004, z1 = 1150 }
+HubCircuit.PODIUM = { x = -1300, z = 1050 } -- facing -z (toward the garages' backs)
+HubCircuit.WAY = { x = -980, half = 12 } -- the way in from the ring road, up to the main straight
+HubCircuit.ARCH_Z = 770 -- the entrance arch over it
+
+-- The stands: front middle (x, z), the way they face (fx, fz: toward the track), width, rows.
+HubCircuit.STANDS = {
+	{ name = "Main", x = -1300, z = 864, fx = 0, fz = 1, w = 480, rows = 12 },
+	{ name = "West", x = -2010, z = 1210, fx = 1, fz = 0, w = 150, rows = 8 },
+	{ name = "North", x = -1540, z = 2012, fx = 0, fz = -1, w = 260, rows = 7 },
+}
+HubCircuit.ROW_DEPTH = 5
+HubCircuit.ROW_RISE = 2.4
+
+-- The grid: twelve slots, two by two behind the line (toward +x), staggered.
+HubCircuit.GRID = {}
+for row = 0, 5 do
+	for col = 0, 1 do
+		local back = 14 + row * 18 + col * 9
+		local side = if col == 0 then -1 else 1
+		table.insert(HubCircuit.GRID, { x = HubCircuit.START.x + back, z = HubCircuit.MAIN_Z + side * 9, dx = -1, dz = 0 })
+	end
+end
+HubCircuit.GRID_BOX = { x0 = HubCircuit.START.x + 2, x1 = HubCircuit.START.x + 14 + 5 * 18 + 9 + 12, z0 = HubCircuit.MAIN_Z - HubCircuit.HALF, z1 = HubCircuit.MAIN_Z + HubCircuit.HALF }
+-- Where a car arrives any time (the Warp menu, GO when the grid's full): the pit lane's working
+-- lane, nose toward the exit.
+HubCircuit.ARRIVE = {}
+for i = 0, 7 do
+	table.insert(HubCircuit.ARRIVE, { x = HubCircuit.PIT.x1 - 30 - i * 34, z = (HubCircuit.PIT.fast + HubCircuit.PIT.lane1) / 2, dx = -1, dz = 0 })
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Questions about places
+
+local function inBox(x: number, z: number, b: { [string]: number }, m: number): boolean
+	return x >= b.x0 - m and x <= b.x1 + m and z >= b.z0 - m and z <= b.z1 + m
+end
+
+-- Whether world (x, z) is in the circuit's cell (within margin of it): it's all the circuit's, so
+-- world scenery (trees, lamps, meadow props and paths) keeps off.
+function HubCircuit.covers(x: number, z: number, margin: number?): boolean
+	return inBox(x, z, HubCircuit.CELL, margin or 0)
+end
+
+-- Whether a street lamp of the roads round the cell (client/WorldLife, just in off their kerbs) at
+-- (x, z) would stand in the way in or against a stand's back.
+function HubCircuit.lampBlocked(x: number, z: number): boolean
+	local W = HubCircuit.WAY
+	if math.abs(x - W.x) < W.half + 16 and z < HubCircuit.MAIN_Z and z > HubCircuit.CELL.z0 - 30 then
+		return true
+	end
+	for _, st in HubCircuit.STANDS do
+		local b = HubCircuit.standBox(st)
+		if x >= b[1] - 8 and x <= b[2] + 8 and z >= b[3] - 8 and z <= b[4] + 8 then
+			return true
+		end
+	end
+	return false
+end
+
+-- Whether world (x, z) is on the grid (a car stopped here joins a Grand Prix while one's open).
+function HubCircuit.onGrid(x: number, z: number): boolean
+	return inBox(x, z, HubCircuit.GRID_BOX, 0)
+end
+
+-- How far world (x, z) is from the grid's box (0 on it).
+function HubCircuit.gridDistance(x: number, z: number): number
+	local g = HubCircuit.GRID_BOX
+	local dx = math.max(g.x0 - x, 0, x - g.x1)
+	local dz = math.max(g.z0 - z, 0, z - g.z1)
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+-- The nearest point of the lap's middle to (x, z): how far, how far round from the line, the side.
+function HubCircuit.nearest(x: number, z: number): (number, number?, number)
+	return lap:nearest(x, z)
+end
+
+-- The point s studs round from the line: x, z, dx, dz.
+function HubCircuit.at(s: number): (number, number, number, number)
+	return lap:at(s)
+end
+
+-- A Grand Prix's checkpoints (laps of them; the last is the line).
+function HubCircuit.checkpoints(laps: number?): { any }
+	return lap:checkpoints(120, laps)
+end
+
+-- Every `every`th point of the lap's middle line, { x, z } (the route map's outline).
+function HubCircuit.outline(every: number?): { { number } }
+	local out = {}
+	for i = 1, #lap.path, every or 1 do
+		table.insert(out, { lap.path[i][1], lap.path[i][2] })
+	end
+	return out
+end
+
+-- The quickest real lap (s).
+function HubCircuit.minLap(): number
+	return HubCircuit.LENGTH / HubCircuit.FASTEST
+end
+
+-- The rectangles (x0, x1, z0, z1) the paved areas off the track take (the pits, the paddock, the
+-- way in): kept clear of the barriers and the dressing.
+function HubCircuit.paved(): { { number } }
+	local P, W, D = HubCircuit.PIT, HubCircuit.WAY, HubCircuit.PADDOCK
+	local edge = HubCircuit.MAIN_Z + HubCircuit.EDGE
+	return {
+		{ P.x0, P.x1, P.lane0, P.lane1 },
+		{ P.x1, P.x1 + P.apron, edge, P.lane1 },
+		{ P.x0 - P.apron, P.x0, edge, P.lane1 },
+		{ D.x0, D.x1, D.z0, D.z1 },
+		{ P.x0, P.gx0, P.lane1, D.z0 },
+		{ P.gx1, P.x1, P.lane1, D.z0 },
+		{ W.x - W.half, W.x + W.half, HubCircuit.CELL.z0, HubCircuit.MAIN_Z - HubCircuit.EDGE },
+	}
+end
+
+-- A stand's footprint (x0, x1, z0, z1), front walk to back wall.
+function HubCircuit.standBox(st: any): { number }
+	local depth = st.rows * HubCircuit.ROW_DEPTH + 14
+	local hw = st.w / 2 + 4
+	if st.fz ~= 0 then
+		local z0, z1 = st.z, st.z - st.fz * depth
+		return { st.x - hw, st.x + hw, math.min(z0, z1) - 2, math.max(z0, z1) + 2 }
+	end
+	local x0, x1 = st.x, st.x - st.fx * depth
+	return { math.min(x0, x1) - 2, math.max(x0, x1) + 2, st.z - hw, st.z + hw }
+end
+
+-- The openings the way in needs in the ring road's +z kerb (z = 700), as server/World's road()
+-- takes them: { side, x0, x1 }.
+function HubCircuit.kerbGaps(): { { number } }
+	local W = HubCircuit.WAY
+	return { { 1, W.x - W.half - 2, W.x + W.half + 2 } }
+end
+
+-- Whether the lap's barrier runs `side` (+1 right of the way cars go, -1 left) at (x, z): not
+-- across the pits, the way in or a stand's front (it has its own wall).
+function HubCircuit.barrierGap(x: number, z: number, side: number): boolean
+	local P, W = HubCircuit.PIT, HubCircuit.WAY
+	local onMain = math.abs(z - HubCircuit.MAIN_Z) < HubCircuit.BARRIER + 8 and x > -1830 and x < -940
+	if onMain and z > HubCircuit.MAIN_Z and x > P.x0 - P.apron - 6 and x < P.x1 + P.apron + 6 then
+		return true
+	end
+	if onMain and z < HubCircuit.MAIN_Z and math.abs(x - W.x) < W.half + 6 then
+		return true
+	end
+	for _, st in HubCircuit.STANDS do
+		local b = HubCircuit.standBox(st)
+		if x >= b[1] - 10 and x <= b[2] + 10 and z >= b[3] - 10 and z <= b[4] + 10 then
+			return true
+		end
+	end
+	return false
+end
+
+-- Whether a gravel trap is beside the lap at s on `side`: round the outside of every corner, and
+-- 60 on past it / 20 before it along the straights.
+function HubCircuit.trap(s: number, side: number): boolean
+	local L = HubCircuit.LENGTH
+	local r = (lap.startS + s) % L
+	for i, p in lap.pieces do
+		if p.kind == "arc" then
+			local out = HubCircuit.outsideOf(p)
+			if out == side then
+				local a, b = p.s0 - 20, p.s0 + p.len + 60
+				if (r >= a and r <= b) or (r + L >= a and r + L <= b) or (r - L >= a and r - L <= b) then
+					return true
+				end
+			end
+		end
+		local _ = i
+	end
+	return false
+end
+
+-- Which side (+1 right of the way cars go, -1 left) a bend's outside is.
+function HubCircuit.outsideOf(p: any): number
+	-- At its middle: the heading and the way out from its middle.
+	local a = p.a0 + p.da / 2
+	local sgn = if p.da >= 0 then 1 else -1
+	local ox, oz = math.cos(a), math.sin(a)
+	local dx, dz = -math.sin(a) * sgn, math.cos(a) * sgn
+	local rx, rz = -dz, dx
+	return if ox * rx + oz * rz > 0 then 1 else -1
+end
+
+-- The seats' spots in a stand (for client/HubCircuit's crowd): { x, y, z, fx, fz, row } where y
+-- is the seat's top over the lawn.
+function HubCircuit.seats(st: any, every: number?): { { number } }
+	local out = {}
+	local e = every or 2.6
+	local rx, rz = -st.fz, st.fx -- along the stand (its right, looking at the track)
+	local aisles = math.max(2, math.floor(st.w / 80))
+	local seg = st.w / aisles
+	for row = 0, st.rows - 1 do
+		local back = 6 + row * HubCircuit.ROW_DEPTH + HubCircuit.ROW_DEPTH * 0.4
+		local y = (row + 1) * HubCircuit.ROW_RISE + 1.1
+		local a = -st.w / 2 + 2
+		while a < st.w / 2 - 2 do
+			local into = (a + st.w / 2) % seg
+			if into > 4 and into < seg - 4 then
+				table.insert(out, { st.x - st.fx * back + rx * a, y, st.z - st.fz * back + rz * a, st.fx, st.fz, row })
+			end
+			a += e
+		end
+	end
+	return out
+end
+
+-- Whether (x, z) is clear for a tree (`r` its reach): off the lap and its gravel and barriers, the
+-- paving, the stands, the tower, the podium and the way in, inside the cell.
+local function treeClear(x: number, z: number, r: number): boolean
+	if not inBox(x, z, HubCircuit.CELL, -(r + 4)) then
+		return false
+	end
+	if lap:nearest(x, z) < HubCircuit.BARRIER + 30 + r then
+		return false
+	end
+	local P = HubCircuit.PIT
+	local boxes = HubCircuit.paved()
+	table.insert(boxes, { P.gx0, P.gx1, P.gz0, P.gz1 })
+	for _, b in boxes do
+		if x > b[1] - r - 6 and x < b[2] + r + 6 and z > b[3] - r - 6 and z < b[4] + r + 6 then
+			return false
+		end
+	end
+	for _, st in HubCircuit.STANDS do
+		local b = HubCircuit.standBox(st)
+		if x > b[1] - r - 8 and x < b[2] + r + 8 and z > b[3] - r - 8 and z < b[4] + r + 30 then
+			return false
+		end
+	end
+	local W = HubCircuit.WAY
+	if math.abs(x - W.x) < W.half + 20 + r and z < HubCircuit.MAIN_Z then
+		return false
+	end
+	return true
+end
+HubCircuit.treeClear = treeClear
+
+-- The trees (client/HubCircuit plants them): a belt round the cell's edge, clumps on the infield
+-- and in the corners' run-off land. { x, z, kind ("pine" | "oak"), scale }. Seeded: the same
+-- every time.
+local treeCache: { { any } }? = nil
+function HubCircuit.trees(): { { any } }
+	if treeCache then
+		return treeCache
+	end
+	local out = {}
+	local seed = 4417
+	local function rnd(): number
+		seed = (seed * 1103515245 + 12345) % 2147483648
+		return seed / 2147483648
+	end
+	local C = HubCircuit.CELL
+	local function add(x: number, z: number, big: boolean)
+		local sc = if big then 1.3 + rnd() * 0.6 else 0.9 + rnd() * 0.5
+		local r = 6.6 * sc
+		if treeClear(x, z, r) then
+			table.insert(out, { x, z, if rnd() < 0.55 then "pine" else "oak", sc })
+		end
+	end
+	-- The belt: two staggered rows just in from the kerbs.
+	for _, row in { 24, 40 } do
+		local stepAlong = 26
+		for a = C.x0 + 20, C.x1 - 20, stepAlong do
+			add(a + (rnd() - 0.5) * 8, C.z0 + row + (rnd() - 0.5) * 6, true)
+			add(a + (rnd() - 0.5) * 8, C.z1 - row + (rnd() - 0.5) * 6, true)
+		end
+		for a = C.z0 + 20, C.z1 - 20, stepAlong do
+			add(C.x0 + row + (rnd() - 0.5) * 6, a + (rnd() - 0.5) * 8, true)
+			add(C.x1 - row + (rnd() - 0.5) * 6, a + (rnd() - 0.5) * 8, true)
+		end
+	end
+	-- Clumps everywhere else that's clear: a loose grid, each spot a small group or none.
+	for gx = C.x0 + 40, C.x1 - 40, 70 do
+		for gz = C.z0 + 40, C.z1 - 40, 70 do
+			if rnd() < 0.42 then
+				local n = 2 + math.floor(rnd() * 4)
+				for _ = 1, n do
+					add(gx + (rnd() - 0.5) * 46, gz + (rnd() - 0.5) * 46, rnd() < 0.4)
+				end
+			end
+		end
+	end
+	treeCache = out
+	return out
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Building it (Roblox only).
+
+function HubCircuit.build(parent: Instance, season: string?): Model
+	local S = HubCircuit
+	local M = Enum.Material
+	local function hexc(h: string): Color3
+		return Color3.fromHex(h)
+	end
+	local winter = season == "winter"
+	local ASPHALT = hexc("#43474e")
+	local PIT_ASPHALT = hexc("#52575f")
+	local WHITE = hexc("#f4f4ef")
+	local RED = hexc("#e0262f")
+	local BLACK = hexc("#16181c")
+	local CONCRETE = hexc("#d3cfc6")
+	local CONCRETE_DARK = hexc("#a9a59b")
+	local STEEL = hexc("#8e98a3")
+	local STEEL_DARK = hexc("#4b555f")
+	local NAVY = hexc("#13213d")
+	local GOLD = hexc("#ffc531")
+	local ORANGE = hexc("#ff8a00")
+	local GLASS = hexc("#9fd3ff")
+	local TYRE = hexc("#1c1c1c")
+	local SEAT_A = hexc("#1e63c6")
+	local SEAT_B = hexc("#e2453c")
+	-- (Mown turf, a little greener than the meadow round it: the world's own sage, deepened.)
+	local LAWN = if winter then hexc("#aebd9c") else hexc("#86a660")
+	local LAWN2 = if winter then hexc("#b8c6a7") else hexc("#90af6a")
+	local GRAVEL = if winter then hexc("#d8d2c4") else hexc("#d8c48e")
+	local PAVING = hexc("#c6c1b8")
+	local TEAMS = {
+		{ "BOLT RACING", "#ffd400", "#14213d" },
+		{ "REDLINE ROCKETS", "#e53935", "#ffffff" },
+		{ "COMET MOTORSPORT", "#1e88e5", "#ffffff" },
+		{ "PISTON PIZZA GP", "#43a047", "#ff5252" },
+		{ "APEX FOXES", "#ff6d00", "#14213d" },
+		{ "SKIDDY SODA SPEED", "#3949ab", "#ffeb3b" },
+		{ "NITRO NOODLES", "#fdd835", "#c62828" },
+		{ "BLUE FLAME", "#00acc1", "#ffffff" },
+		{ "GEARHEAD GP", "#8e24aa", "#b2ff59" },
+		{ "VOLT RACING", "#212121", "#00e676" },
+	}
+	local SPONSORS = { "TURBO TACOS", "CARTOPIA", "VROOM COLA", "HUB CIRCUIT", "ZOOM OIL", "SPARKY PLUGS", "GRIP TYRES", "NITRO NOODLES" }
+
+	local root = Instance.new("Model")
+	root.Name = "HubCircuit"
+	root.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	-- (The track, the stands' shells, the tower and the gantry stay loaded: seen from all over the
+	-- hub. The dressing streams in and out with the rest of the world.)
+	local detail = Instance.new("Model")
+	detail.Name = "HubCircuitDetail"
+
+	local function part(into: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, opts: { [string]: any }?): BasePart
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Anchored = true
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Size = size
+		p.CFrame = cf
+		p.Color = color
+		p.Material = M.SmoothPlastic
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		if opts then
+			for k, v in opts do
+				(p :: any)[k] = v
+			end
+		end
+		p.Parent = into
+		return p
+	end
+	local function model(name: string, into: Instance): Model
+		local m = Instance.new("Model")
+		m.Name = name
+		m.Parent = into
+		return m
+	end
+	local function yaw(dx: number, dz: number): number
+		return math.atan2(dx, dz)
+	end
+	-- A flat piece: middle (x, z), running (dx, dz), len along, wid across, top at `top`.
+	local function flat(into: Instance, name: string, x: number, z: number, dx: number, dz: number, len: number, wid: number, top: number, color: Color3, mat: Enum.Material?, collide: boolean?): BasePart?
+		if len < 0.05 or wid < 0.05 then
+			return nil
+		end
+		return part(into, name, Vector3.new(wid, 1, len), CFrame.new(x, top - 0.5, z) * CFrame.Angles(0, yaw(dx, dz), 0), color, { Material = mat or M.SmoothPlastic, CanCollide = collide ~= false })
+	end
+	-- A box between world x0..x1, z0..z1, y0..y1.
+	local function box(into: Instance, name: string, x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, color: Color3, opts: { [string]: any }?): BasePart?
+		if x1 - x0 < 0.05 or z1 - z0 < 0.05 or y1 - y0 < 0.01 then
+			return nil
+		end
+		return part(into, name, Vector3.new(x1 - x0, y1 - y0, z1 - z0), CFrame.new((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), color, opts)
+	end
+	-- A flat right-angled triangle: the right angle at (px, pz), legs l1 along (ux, uz), l2 along
+	-- (vx, vz), top at `top`.
+	local function corner(into: Instance, name: string, px: number, pz: number, ux: number, uz: number, l1: number, vx: number, vz: number, l2: number, top: number, color: Color3, mat: Enum.Material?)
+		if l1 < 0.05 or l2 < 0.05 then
+			return
+		end
+		local u = Vector3.new(ux, 0, uz)
+		local v = Vector3.new(vx, 0, vz)
+		local xAxis = u:Cross(v).Unit
+		local centre = Vector3.new(px, top - 0.5, pz) + v * (l2 / 2) + u * (l1 / 2)
+		local w = Instance.new("WedgePart")
+		w.Name = name
+		w.Anchored = true
+		w.CanTouch = false
+		w.CastShadow = false
+		w.TopSurface = Enum.SurfaceType.Smooth
+		w.BottomSurface = Enum.SurfaceType.Smooth
+		w.Material = mat or M.SmoothPlastic
+		w.Color = color
+		w.Size = Vector3.new(1, l2, l1)
+		w.CFrame = CFrame.fromMatrix(centre, xAxis, v, -u)
+		w.Parent = into
+	end
+	-- A ring's piece between angles a and b round (cx, cz), radius r0 to r1: the block between the
+	-- chords and (full) a triangle at each end so neighbours meet without gaps or overlaps.
+	local function band(into: Instance, name: string, cx: number, cz: number, a: number, b: number, r0: number, r1: number, top: number, color: Color3, full: boolean, mat: Enum.Material?)
+		local h = math.abs(b - a) / 2
+		local m = (a + b) / 2
+		local mx, mz = math.cos(m), math.sin(m)
+		local sgn = if b >= a then 1 else -1
+		local tx, tz = -mz * sgn, mx * sgn
+		local cosH, sinH = math.cos(h), math.sin(h)
+		local d0, d1 = r0 * cosH, r1 * cosH
+		local inner = 2 * r0 * sinH
+		local mid = (d0 + d1) / 2
+		flat(into, name, cx + mx * mid, cz + mz * mid, tx, tz, inner, d1 - d0, top, color, mat)
+		if full then
+			local wide = (r1 - r0) * sinH
+			for _, e in { -1, 1 } do
+				local px, pz = cx + mx * d1 + tx * e * r0 * sinH, cz + mz * d1 + tz * e * r0 * sinH
+				corner(into, name, px, pz, tx * e, tz * e, wide, -mx, -mz, d1 - d0, top, color, mat)
+			end
+		end
+	end
+	local SignText = require(script.Parent:WaitForChild("SignText")) :: any
+	local function sign(board: BasePart, face: Enum.NormalId, text: string, canvas: Vector2, colour: Color3?, stroke: boolean?, maxDistance: number?): SurfaceGui
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = face
+		gui.CanvasSize = canvas
+		gui.LightInfluence = 0
+		if maxDistance then
+			gui.MaxDistance = maxDistance
+		end
+		gui.Parent = board
+		local t = Instance.new("TextLabel")
+		t.Name = "Text"
+		t.Size = UDim2.fromScale(0.92, 0.8)
+		t.Position = UDim2.fromScale(0.04, 0.1)
+		t.BackgroundTransparency = 1
+		t.Text = text
+		t.TextScaled = true
+		t.Font = Enum.Font.LuckiestGuy
+		t.TextColor3 = colour or WHITE
+		if stroke then
+			t.TextStrokeTransparency = 0.2
+			t.TextStrokeColor3 = BLACK
+		end
+		SignText.mark(t, "LuckiestGuy")
+		t.Parent = gui
+		return gui
+	end
+
+	local TOP = S.TOP
+	local LAWN_TOP = S.LAWN_TOP
+	local C = S.CELL
+
+	-- ── The lawn: the whole cell mown in stripes (no meadow here, server/World) ──────────────────
+	local lawn = model("Lawn", root)
+	do
+		local W = 54
+		local n = math.ceil((C.x1 - C.x0) / W)
+		local step = (C.x1 - C.x0) / n
+		for k = 0, n - 1 do
+			local x0 = C.x0 + k * step
+			box(lawn, "Lawn", x0, x0 + step, C.z0, C.z1, LAWN_TOP - 1, LAWN_TOP, if k % 2 == 0 then LAWN else LAWN2, { Material = M.Grass })
+		end
+	end
+
+	-- ── The track: asphalt, edge lines, kerbs, gravel, the start line ─────────────────────────────
+	local track = model("Track", root)
+	local kerbs = model("Kerbs", detail)
+	local HALF, EDGE, KERB = S.HALF, S.EDGE, S.KERB
+	for idx, p in S.PIECES do
+		if p.kind == "arc" then
+			local out = S.outsideOf(p)
+			-- (out: +1 right of the way cars go. Outside of a bend is away from its middle.)
+			local _ = out
+			local n = math.max(2, math.ceil(math.abs(p.da) * (p.r + HALF) / 12))
+			for k = 0, n - 1 do
+				local a = p.a0 + p.da * k / n
+				local b = p.a0 + p.da * (k + 1) / n
+				band(track, "Asphalt", p.cx, p.cz, a, b, p.r - HALF, p.r + HALF, TOP, ASPHALT, true, M.Asphalt)
+				band(track, "EdgeLine", p.cx, p.cz, a, b, p.r - EDGE, p.r - HALF, TOP, WHITE, false)
+				band(track, "EdgeLine", p.cx, p.cz, a, b, p.r + HALF, p.r + EDGE, TOP, WHITE, false)
+			end
+			-- Kerbs both sides, in 4-stud blocks of red and white.
+			local ro = p.r + EDGE + KERB
+			local kn = math.max(2, math.ceil(math.abs(p.da) * ro / 4))
+			for k = 0, kn - 1 do
+				local a = p.a0 + p.da * k / kn
+				local b = p.a0 + p.da * (k + 1) / kn
+				local c = if k % 2 == 0 then RED else WHITE
+				band(kerbs, "Kerb", p.cx, p.cz, a, b, p.r - EDGE - KERB, p.r - EDGE, S.KERB_TOP, c, false)
+				band(kerbs, "Kerb", p.cx, p.cz, a, b, p.r + EDGE, p.r + EDGE + KERB, S.KERB_TOP, c, false)
+			end
+			-- The gravel trap round the outside (the outer radii), out to GRAVEL.
+			local gn = math.max(2, math.ceil(math.abs(p.da) * (p.r + S.GRAVEL) / 20))
+			for k = 0, gn - 1 do
+				local a = p.a0 + p.da * k / gn
+				local b = p.a0 + p.da * (k + 1) / gn
+				band(track, "Gravel", p.cx, p.cz, a, b, p.r + EDGE + KERB, p.r + S.GRAVEL, S.GRAVEL_TOP, GRAVEL, true, M.Sand)
+			end
+		else
+			local dx, dz = p.bx - p.ax, p.bz - p.az
+			local len = math.sqrt(dx * dx + dz * dz)
+			dx, dz = dx / len, dz / len
+			local rx, rz = -dz, dx
+			-- The main straight is cut at the start line (the chequers); pieces of at most 180.
+			local cuts = { 0, len }
+			if idx == 2 then
+				local s = (S.START.x - p.ax) * dx + (S.START.z - p.az) * dz
+				cuts = { 0, s - 2, s + 2, len }
+			end
+			for ci = 1, #cuts - 1 do
+				local from, to = cuts[ci], cuts[ci + 1]
+				local chequer = idx == 2 and ci == 2
+				local pieces = math.max(1, math.ceil((to - from) / 180))
+				for q = 0, pieces - 1 do
+					local s0 = from + (to - from) * q / pieces
+					local s1 = from + (to - from) * (q + 1) / pieces
+					local sm = (s0 + s1) / 2
+					local x, z = p.ax + dx * sm, p.az + dz * sm
+					if chequer then
+						for row = 0, 1 do
+							for col = 0, 19 do
+								local off = -HALF + 1 + col * 2
+								local along = s0 + 1 + row * 2
+								local white = (row + col) % 2 == 0
+								flat(track, "StartLine", p.ax + dx * along + rx * off, p.az + dz * along + rz * off, dx, dz, 2, 2, TOP, if white then WHITE else BLACK)
+							end
+						end
+					else
+						flat(track, "Asphalt", x, z, dx, dz, s1 - s0, HALF * 2, TOP, ASPHALT, M.Asphalt)
+					end
+					for _, side in { -1, 1 } do
+						local o = side * (HALF + S.LINE / 2)
+						flat(track, "EdgeLine", x + rx * o, z + rz * o, dx, dz, s1 - s0, S.LINE, TOP, WHITE)
+					end
+				end
+			end
+			-- Kerbs running on 12 studs past the bends either end (not on the pit side of the main
+			-- straight, where the pit lane's apron meets it).
+			local prev = S.PIECES[(idx - 2) % #S.PIECES + 1]
+			local nextP = S.PIECES[idx % #S.PIECES + 1]
+			for _, e in { { 0, 12 }, { len - 12, len } } do
+				for k = 0, 2 do
+					local s0 = e[1] + (e[2] - e[1]) * k / 3
+					local s1 = e[1] + (e[2] - e[1]) * (k + 1) / 3
+					local sm = (s0 + s1) / 2
+					local c = if k % 2 == 0 then WHITE else RED
+					for _, side in { -1, 1 } do
+						local o = side * (EDGE + KERB / 2)
+						flat(kerbs, "Kerb", p.ax + dx * sm + rx * o, p.az + dz * sm + rz * o, dx, dz, s1 - s0, KERB, S.KERB_TOP, c)
+					end
+				end
+			end
+			-- The gravel carried on along the straight past a bend (60 after, 20 before), on the
+			-- side the bend's outside is; after the kerb's 12 studs it starts at the line.
+			for _, run in { { 0, math.min(60, len), S.outsideOf(prev) }, { math.max(0, len - 20), len, S.outsideOf(nextP) } } do
+				local s0, s1, side = run[1], run[2], run[3]
+				if s1 - s0 > 1 then
+					local k0 = if s0 < 12 then 12 else s0
+					local k1 = if s1 > len - 12 then len - 12 else s1
+					-- Beside the kerbs: from the kerb out; past them: from the line out.
+					local function gravel(a: number, b: number, inner: number)
+						if b - a < 0.5 then
+							return
+						end
+						local off = side * (inner + (S.GRAVEL - inner) / 2)
+						local sm = (a + b) / 2
+						flat(track, "Gravel", p.ax + dx * sm + rx * off, p.az + dz * sm + rz * off, dx, dz, b - a, S.GRAVEL - inner, S.GRAVEL_TOP, GRAVEL, M.Sand)
+					end
+					gravel(s0, math.min(s1, 12), EDGE + KERB)
+					gravel(k0, k1, EDGE)
+					gravel(math.max(s0, len - 12), s1, EDGE + KERB)
+				end
+			end
+		end
+	end
+	-- The grid's slots: an open white box for each car, its number beside it.
+	for i, g in S.GRID do
+		local y = TOP + 0.06
+		local d, w, t = 16, 12, 0.6
+		-- (The box's front bar across, its sides back toward +x.)
+		box(track, "GridBar", g.x - d / 2 - t / 2, g.x - d / 2 + t / 2, g.z - w / 2, g.z + w / 2, TOP - 0.2, y, WHITE, { CanCollide = false })
+		for _, k in { -1, 1 } do
+			box(track, "GridSide", g.x - d / 2 + t / 2, g.x - d / 2 + d * 0.6, g.z + k * (w / 2 - t / 2) - t / 2, g.z + k * (w / 2 - t / 2) + t / 2, TOP - 0.2, y, WHITE, { CanCollide = false })
+		end
+		local numZ = if g.z < S.MAIN_Z then g.z - 9.5 else g.z + 9.5
+		local num = box(track, "GridNumber", g.x - d / 2 + 0.5, g.x - d / 2 + 5.5, numZ - 2.5, numZ + 2.5, TOP - 0.2, y, WHITE, { CanCollide = false, Transparency = 1 }) :: BasePart
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Top
+		gui.CanvasSize = Vector2.new(120, 120)
+		gui.LightInfluence = 1
+		gui.MaxDistance = 220
+		local l = Instance.new("TextLabel")
+		l.Name = "Text"
+		l.BackgroundTransparency = 1
+		l.Size = UDim2.fromScale(1, 1)
+		l.Text = tostring(i)
+		l.TextScaled = true
+		l.TextColor3 = WHITE
+		l.Font = Enum.Font.LuckiestGuy
+		l.Rotation = 90
+		SignText.mark(l, "LuckiestGuy")
+		l.Parent = gui
+		gui.Parent = num
+	end
+
+	-- ── The pit lane, its wall, aprons and garages ───────────────────────────────────────────────
+	local pits = model("Pits", root)
+	local P = S.PIT
+	local mainEdge = S.MAIN_Z + EDGE
+	box(pits, "PitLane", P.x0, P.x1, P.lane0, P.lane1, TOP - 1, TOP, PIT_ASPHALT, { Material = M.Asphalt })
+	-- The aprons: from the track's edge line to the lane, either end (asphalt, chevrons painted).
+	box(pits, "PitApron", P.x1, P.x1 + P.apron, mainEdge, P.lane1, TOP - 1, TOP, PIT_ASPHALT, { Material = M.Asphalt })
+	box(pits, "PitApron", P.x0 - P.apron, P.x0, mainEdge, P.lane1, TOP - 1, TOP, PIT_ASPHALT, { Material = M.Asphalt })
+	-- The pit wall between the lane and the track, the aprons' strips under it.
+	box(pits, "PitWallBase", P.x0, P.x1, mainEdge, P.lane0, TOP - 1, TOP, CONCRETE_DARK, { Material = M.Concrete })
+	box(pits, "PitWall", P.x0 + 2, P.x1 - 2, P.wall - 1, P.wall + 1, TOP, TOP + 4.2, CONCRETE, { Material = M.Concrete, CanCollide = true })
+	box(pits, "PitWallCap", P.x0 + 2, P.x1 - 2, P.wall - 1.2, P.wall + 1.2, TOP + 4.2, TOP + 4.6, WHITE, { Material = M.Concrete })
+	-- Red and white blocks along the wall's track face; its catch fence on top.
+	do
+		local n = math.floor((P.x1 - P.x0 - 4) / 10)
+		for k = 0, n - 1 do
+			local x0 = P.x0 + 2 + k * 10
+			box(pits, "PitWallStripe", x0, x0 + 10, P.wall - 1.1, P.wall - 1, TOP + 1, TOP + 3.6, if k % 2 == 0 then RED else WHITE, { CanCollide = false })
+		end
+		local fence = model("PitFence", detail)
+		local h = 9
+		for k = 0, math.floor((P.x1 - P.x0 - 4) / 12) do
+			local x = P.x0 + 2 + k * 12
+			part(fence, "FencePost", Vector3.new(0.6, h, 0.6), CFrame.new(x, TOP + 4.6 + h / 2, P.wall), STEEL_DARK, { Material = M.Metal })
+		end
+		part(fence, "FenceMesh", Vector3.new(P.x1 - P.x0 - 4, h - 1, 0.12), CFrame.new((P.x0 + P.x1) / 2, TOP + 4.6 + h / 2 + 0.3, P.wall), STEEL, { Material = M.DiamondPlate, Transparency = 0.7, CanCollide = false })
+		part(fence, "FenceRail", Vector3.new(P.x1 - P.x0 - 4, 0.3, 0.3), CFrame.new((P.x0 + P.x1) / 2, TOP + 4.6 + h - 0.2, P.wall), STEEL_DARK, { Material = M.Metal })
+	end
+	-- Lane paint: the fast lane's line, each team's box in front of its garage, the speed limit.
+	local paint = model("PitPaint", root)
+	local LP = 0.06
+	box(paint, "PitLine", P.x0, P.x1, P.fast - 0.4, P.fast + 0.4, TOP - 0.2, TOP + LP, WHITE, { CanCollide = false })
+	local gw = (P.gx1 - P.gx0) / 10
+	for i = 1, 10 do
+		local t = TEAMS[i]
+		local gx0 = P.gx0 + (i - 1) * gw
+		local col = hexc(t[2])
+		-- The box: a coloured outline in the working lane.
+		box(paint, "PitBox", gx0 + 4, gx0 + gw - 4, P.lane1 - 1, P.lane1 - 0.2, TOP - 0.2, TOP + LP, col, { CanCollide = false })
+		box(paint, "PitBox", gx0 + 4, gx0 + 4.8, P.fast + 1.5, P.lane1 - 1, TOP - 0.2, TOP + LP, col, { CanCollide = false })
+		box(paint, "PitBox", gx0 + gw - 4.8, gx0 + gw - 4, P.fast + 1.5, P.lane1 - 1, TOP - 0.2, TOP + LP, col, { CanCollide = false })
+	end
+	for _, x in { P.x1 - 12, P.x0 + 12 } do
+		local limit = box(paint, "PitLimit", x - 6, x + 6, P.lane0 + 2, P.fast - 2, TOP - 0.2, TOP + LP, WHITE, { CanCollide = false, Transparency = 1 }) :: BasePart
+		local g = sign(limit, Enum.NormalId.Top, "PIT 50", Vector2.new(240, 160), WHITE)
+		;(g:FindFirstChild("Text") :: TextLabel).Rotation = 90
+	end
+	-- The garages: one building, ten bays open onto the lane, each team's colours and name.
+	local garages = model("Garages", root)
+	local GH = 16
+	box(garages, "GarageFloor", P.gx0, P.gx1, P.gz0, P.gz1, TOP - 1, TOP + 0.2, CONCRETE, { Material = M.Concrete })
+	box(garages, "GarageBack", P.gx0, P.gx1, P.gz1 - 1.6, P.gz1, TOP + 0.2, TOP + GH, CONCRETE_DARK, { Material = M.Concrete })
+	box(garages, "GarageRoof", P.gx0 - 1, P.gx1 + 1, P.gz0 - 3, P.gz1 + 0.5, TOP + GH, TOP + GH + 1.6, WHITE, { Material = M.Concrete, CastShadow = true })
+	box(garages, "GarageFascia", P.gx0 - 1, P.gx1 + 1, P.gz0 - 3.4, P.gz0 - 3, TOP + GH - 2.4, TOP + GH + 1.6, NAVY, { CanCollide = false })
+	local gDetail = model("GarageDetail", detail)
+	for i = 0, 10 do
+		local x = P.gx0 + i * gw
+		box(garages, "GarageWall", x - 0.8, x + 0.8, P.gz0, P.gz1 - 1.6, TOP + 0.2, TOP + GH, CONCRETE, { Material = M.Concrete, CanCollide = true })
+	end
+	for i = 1, 10 do
+		local t = TEAMS[i]
+		local col, col2 = hexc(t[2]), hexc(t[3])
+		local gx0 = P.gx0 + (i - 1) * gw
+		local mx = gx0 + gw / 2
+		-- The back wall in the team's colours, their name over the door, a roller door rolled up.
+		box(gDetail, "TeamWall", gx0 + 0.8, gx0 + gw - 0.8, P.gz1 - 1.8, P.gz1 - 1.6, TOP + 2, TOP + GH - 2, col, { CanCollide = false })
+		box(gDetail, "TeamStripe", gx0 + 0.8, gx0 + gw - 0.8, P.gz1 - 1.9, P.gz1 - 1.8, TOP + 6, TOP + 7.2, col2, { CanCollide = false })
+		local nameBoard = box(gDetail, "TeamName", gx0 + 2, gx0 + gw - 2, P.gz0 - 3.6, P.gz0 - 3.4, TOP + GH - 2.2, TOP + GH + 1.2, NAVY, { CanCollide = false }) :: BasePart
+		sign(nameBoard, Enum.NormalId.Front, t[1], Vector2.new(420, 80), col, true, 400)
+		box(gDetail, "DoorRoll", gx0 + 0.8, gx0 + gw - 0.8, P.gz0 + 0.2, P.gz0 + 2.2, TOP + GH - 2.4, TOP + GH, STEEL, { Material = M.Metal, CanCollide = false })
+		box(gDetail, "DoorStripe", gx0 + 1.6, gx0 + gw - 1.6, P.gz0 + 0.05, P.gz0 + 0.2, TOP + GH - 2, TOP + GH - 0.8, col, { CanCollide = false })
+		-- Inside: tool chests along the side wall, tyre stacks, a car lift with a spare wing on it,
+		-- a monitor gantry, team flag.
+		box(gDetail, "ToolChest", gx0 + 1.6, gx0 + 4.4, P.gz0 + 10, P.gz0 + 22, TOP + 0.2, TOP + 4.6, col, { Material = M.Metal })
+		box(gDetail, "ToolTop", gx0 + 1.5, gx0 + 4.5, P.gz0 + 9.9, P.gz0 + 22.1, TOP + 4.6, TOP + 4.9, STEEL, { Material = M.Metal })
+		for d = 0, 3 do
+			box(gDetail, "Drawer", gx0 + 4.4, gx0 + 4.5, P.gz0 + 10.5, P.gz0 + 21.5, TOP + 0.8 + d * 1, TOP + 1.5 + d * 1, col:Lerp(BLACK, 0.25), { CanCollide = false })
+		end
+		for s = 0, 1 do
+			for k = 0, 3 do
+				part(gDetail, "Tyre", Vector3.new(1.6, 3.2, 3.2), CFrame.new(gx0 + gw - 3.4 - s * 3.6, TOP + 1 + k * 1.6, P.gz1 - 6) * CFrame.Angles(0, 0, math.pi / 2), TYRE, { Shape = Enum.PartType.Cylinder, Material = M.Rubber })
+			end
+			part(gDetail, "TyreBlanket", Vector3.new(0.2, 3.4, 3.4), CFrame.new(gx0 + gw - 3.4 - s * 3.6, TOP + 1 + 3 * 1.6 + 0.9, P.gz1 - 6) * CFrame.Angles(0, 0, math.pi / 2), col, { Shape = Enum.PartType.Cylinder, CanCollide = false })
+		end
+		box(gDetail, "Lift", mx - 4, mx + 4, P.gz0 + 12, P.gz0 + 28, TOP + 0.2, TOP + 0.8, STEEL_DARK, { Material = M.DiamondPlate })
+		box(gDetail, "LiftArm", mx - 4.4, mx - 3.6, P.gz0 + 14, P.gz0 + 26, TOP + 0.8, TOP + 1.6, hexc("#ffd400"), { Material = M.Metal })
+		box(gDetail, "LiftArm", mx + 3.6, mx + 4.4, P.gz0 + 14, P.gz0 + 26, TOP + 0.8, TOP + 1.6, hexc("#ffd400"), { Material = M.Metal })
+		box(gDetail, "SpareWing", mx - 5, mx + 5, P.gz0 + 30, P.gz0 + 33, TOP + 2.6, TOP + 3.2, col, {})
+		for _, k in { -1, 1 } do
+			box(gDetail, "WingStand", mx + k * 4 - 0.3, mx + k * 4 + 0.3, P.gz0 + 31.2, P.gz0 + 31.8, TOP + 0.2, TOP + 2.6, STEEL_DARK, { Material = M.Metal })
+		end
+		box(gDetail, "MonitorPole", mx + 6, mx + 6.6, P.gz0 + 2, P.gz0 + 2.6, TOP + 0.2, TOP + 8, STEEL_DARK, { Material = M.Metal })
+		box(gDetail, "Monitor", mx + 4.6, mx + 8, P.gz0 + 2.6, P.gz0 + 2.9, TOP + 6, TOP + 8.2, BLACK, { CanCollide = false })
+		box(gDetail, "MonitorScreen", mx + 4.8, mx + 7.8, P.gz0 + 2.5, P.gz0 + 2.6, TOP + 6.2, TOP + 8, hexc("#3ea0ff"), { Material = M.Neon, CanCollide = false })
+	end
+
+	-- ── The start gantry over the line (server/HubEvents lights it: Light1..5 face the grid) ──────
+	do
+		local g = model("Gantry", root)
+		local x = S.START.x
+		local zS = S.MAIN_Z - S.EDGE - 6.5 -- the grandstand side (between the edge line and its wall)
+		local zN = P.wall -- on the pit wall
+		local H = 26
+		for _, z in { zS, zN } do
+			part(g, "Tower", Vector3.new(3.8, H + 6, 3.8), CFrame.new(x, TOP + (H + 6) / 2, z), STEEL_DARK, { Material = M.Metal, CanCollide = true, CastShadow = true })
+			part(g, "Cap", Vector3.new(4.4, 1, 4.4), CFrame.new(x, TOP + H + 6.5, z), RED)
+			part(g, "Foot", Vector3.new(5.4, 1, 5.4), CFrame.new(x, TOP + 0.5, z), CONCRETE, { Material = M.Concrete })
+		end
+		local span = zN - zS
+		local mid = (zS + zN) / 2
+		local beam = part(g, "Beam", Vector3.new(3, 7, span + 4), CFrame.new(x, TOP + H, mid), RED, { CastShadow = true })
+		-- The grid's side (+x) reads the circuit's name, the far side FINISH.
+		sign(beam, Enum.NormalId.Right, "HUB CIRCUIT", Vector2.new(720, 84), WHITE)
+		sign(beam, Enum.NormalId.Left, "🏁 FINISH 🏁", Vector2.new(720, 84), WHITE)
+		part(g, "LightBar", Vector3.new(3.4, 5, 30), CFrame.new(x, TOP + H - 6, mid), NAVY, { Material = M.Metal })
+		for i = 1, 5 do
+			for _, side in { 1, -1 } do
+				local name = if side > 0 then `Light{i}` else `LightB{i}`
+				for row = 0, 1 do
+					-- (Unlit: the colour server/HubEvents uses for off.)
+					part(g, name, Vector3.new(0.6, 2, 2), CFrame.new(x + side * 1.9, TOP + H - 6 + (row - 0.5) * 2.4, mid - (i - 3) * 5.6), hexc("#3a0d12"), { Shape = Enum.PartType.Cylinder, Material = M.Neon, CanCollide = false })
+				end
+			end
+		end
+	end
+
+	-- ── The control tower behind the garages, over the line ──────────────────────────────────────
+	do
+		local T = S.TOWER
+		local tw = model("ControlTower", root)
+		local x0, x1, z0, z1 = T.x - T.w / 2, T.x + T.w / 2, T.z - T.d / 2, T.z + T.d / 2
+		local floors = 4
+		local FH = 11
+		for f = 0, floors - 1 do
+			local y0 = TOP + f * FH
+			box(tw, "Floor", x0, x1, z0, z1, y0, y0 + 1, CONCRETE, { Material = M.Concrete })
+			box(tw, "Glass", x0 + 0.6, x1 - 0.6, z0 + 0.6, z1 - 0.6, y0 + 1, y0 + FH, GLASS, { Material = M.Glass, Transparency = 0.25, Reflectance = 0.15 })
+			for _, x in { x0, x1 } do
+				box(tw, "Pillar", x - 0.8, x + 0.8, z0 - 0.8, z0 + 0.8, y0, y0 + FH, WHITE, { Material = M.Concrete })
+				box(tw, "Pillar", x - 0.8, x + 0.8, z1 - 0.8, z1 + 0.8, y0, y0 + FH, WHITE, { Material = M.Concrete })
+			end
+			-- A balcony on the track side of each upper floor.
+			if f > 0 then
+				box(tw, "Balcony", x0 - 1, x1 + 1, z0 - 4, z0, y0, y0 + 0.8, WHITE, { Material = M.Concrete })
+				box(tw, "BalconyRail", x0 - 1, x1 + 1, z0 - 4, z0 - 3.6, y0 + 0.8, y0 + 4, STEEL, { Material = M.Metal, Transparency = 0.2 })
+			end
+		end
+		local topY = TOP + floors * FH
+		box(tw, "Roof", x0 - 2, x1 + 2, z0 - 2, z1 + 2, topY, topY + 1.6, WHITE, { Material = M.Concrete, CastShadow = true })
+		local sb = box(tw, "TowerSign", x0 - 2, x1 + 2, z0 - 2.6, z0 - 2, topY + 1.6, topY + 9.6, NAVY, {}) :: BasePart
+		sign(sb, Enum.NormalId.Front, "HUB CIRCUIT", Vector2.new(560, 112), GOLD, true)
+		box(tw, "SignBack", x0 - 2, x1 + 2, z0 - 2, z1 + 2, topY + 1.6, topY + 2.4, STEEL_DARK, { Material = M.Metal })
+		part(tw, "Mast", Vector3.new(0.6, 14, 0.6), CFrame.new(x1 - 4, topY + 8.6, z1 - 4), STEEL, { Material = M.Metal })
+		part(tw, "MastLamp", Vector3.new(1, 1, 1), CFrame.new(x1 - 4, topY + 16, z1 - 4), RED, { Material = M.Neon, Shape = Enum.PartType.Ball, CanCollide = false })
+		-- Stairs up the back (a flight to each floor).
+		for f = 0, floors - 1 do
+			local y0 = TOP + f * FH
+			for k = 0, 9 do
+				box(tw, "Stair", x1, x1 + 5, z0 + 4 + k * 2, z0 + 6 + k * 2, y0 + k * 1.1, y0 + (k + 1) * 1.1, CONCRETE_DARK, { Material = M.Concrete })
+			end
+		end
+	end
+
+	-- ── The paddock: paving, the team transporters, the podium ───────────────────────────────────
+	local paddock = model("Paddock", root)
+	local D = S.PADDOCK
+	box(paddock, "PaddockPaving", D.x0, D.x1, D.z0, D.z1, TOP - 1, TOP - 0.05, PAVING, { Material = M.Concrete })
+	-- The drives from the pit lane's ends into the paddock, round the garages.
+	box(paddock, "PaddockDrive", P.x0, P.gx0, P.lane1, D.z0, TOP - 1, TOP, PIT_ASPHALT, { Material = M.Asphalt })
+	box(paddock, "PaddockDrive", P.gx1, P.x1, P.lane1, D.z0, TOP - 1, TOP, PIT_ASPHALT, { Material = M.Asphalt })
+	local pDetail = model("PaddockDetail", detail)
+	for i = 1, 8 do
+		local t = TEAMS[i]
+		local col, col2 = hexc(t[2]), hexc(t[3])
+		local x = D.x0 + 30 + (i - 1) * 54
+		if x > D.x1 - 24 then
+			break
+		end
+		local z0, z1 = D.z1 - 50, D.z1 - 8
+		-- The trailer: a long box in the team's colours, a stripe, its name; the cab at the -z end.
+		box(pDetail, "Trailer", x - 5, x + 5, z0 + 12, z1, TOP + 2.4, TOP + 14, col, { Material = M.SmoothPlastic, CanCollide = true })
+		box(pDetail, "TrailerStripe", x - 5.05, x + 5.05, z0 + 11.95, z1 + 0.05, TOP + 6.5, TOP + 8, col2, { CanCollide = false })
+		local side = box(pDetail, "TrailerName", x - 5.1, x - 5.05, z0 + 16, z1 - 4, TOP + 9, TOP + 13, col, { CanCollide = false }) :: BasePart
+		sign(side, Enum.NormalId.Left, t[1], Vector2.new(400, 70), col2, true, 300)
+		box(pDetail, "Cab", x - 5, x + 5, z0, z0 + 11, TOP + 2.4, TOP + 11, col2, { CanCollide = true })
+		box(pDetail, "CabGlass", x - 4.4, x + 4.4, z0 - 0.1, z0 + 0.2, TOP + 7, TOP + 10, GLASS, { Material = M.Glass, Transparency = 0.2, CanCollide = false })
+		for _, wz in { z0 + 4, z1 - 4, z1 - 9 } do
+			for _, k in { -1, 1 } do
+				part(pDetail, "Wheel", Vector3.new(1.4, 4, 4), CFrame.new(x + k * 4.6, TOP + 2, wz) * CFrame.Angles(0, 0, 0), TYRE, { Shape = Enum.PartType.Cylinder, Material = M.Rubber })
+			end
+		end
+		-- An awning off its side with a table and stools under it.
+		box(pDetail, "Awning", x - 15, x - 5, z0 + 16, z1 - 4, TOP + 11, TOP + 11.4, col, { CanCollide = false })
+		for _, az in { z0 + 16, z1 - 4 } do
+			part(pDetail, "AwningPole", Vector3.new(0.4, 11, 0.4), CFrame.new(x - 14.6, TOP + 5.5, az), STEEL, { Material = M.Metal })
+		end
+		box(pDetail, "Table", x - 12, x - 8, z0 + 24, z0 + 32, TOP + 3, TOP + 3.4, WHITE, {})
+		part(pDetail, "TableLeg", Vector3.new(0.5, 3, 0.5), CFrame.new(x - 10, TOP + 1.5, z0 + 28), STEEL, { Material = M.Metal })
+	end
+	-- The podium: three steps (2 / 1 / 3 along x), a backdrop with the circuit's name, flags. The
+	-- names plates are the server's (server/Raceway.showPodium writes Podium1..3).
+	do
+		local Pd = S.PODIUM
+		local pod = model("Podium", root)
+		box(pod, "PodiumBase", Pd.x - 26, Pd.x + 26, Pd.z - 12, Pd.z + 10, TOP - 0.05, TOP + 1, CONCRETE, { Material = M.Concrete })
+		for _, st in { { 2, -14, 8, hexc("#c0c6cf") }, { 1, 0, 12, GOLD }, { 3, 14, 5, hexc("#cd7f32") } } do
+			local x = Pd.x + st[2]
+			box(pod, "Step", x - 6.5, x + 6.5, Pd.z - 6, Pd.z + 6, TOP + 1, TOP + 1 + st[3], WHITE, { Material = M.SmoothPlastic, CanCollide = true })
+			local face = box(pod, "StepFace", x - 6, x + 6, Pd.z - 6.1, Pd.z - 6, TOP + 1.5, TOP + st[3] + 0.5, st[4], { CanCollide = false }) :: BasePart
+			sign(face, Enum.NormalId.Front, tostring(st[1]), Vector2.new(120, 120), NAVY)
+			-- (On the backdrop over the step, clear of whoever stands on it.)
+			local at = Vector3.new(x, TOP + 1 + st[3] + 9, Pd.z + 7.85)
+			local plate = part(root, `Podium{st[1]}`, Vector3.new(13, 3, 0.3), CFrame.lookAt(at, at - Vector3.new(0, 0, 1)), NAVY, { CanCollide = false })
+			local g = Instance.new("SurfaceGui")
+			g.Face = Enum.NormalId.Front
+			g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			g.PixelsPerStud = 20
+			g.LightInfluence = 0
+			g.Parent = plate
+			local l = Instance.new("TextLabel")
+			l.Name = "Name"
+			l.BackgroundTransparency = 1
+			l.Position = UDim2.fromScale(0.03, 0.08)
+			l.Size = UDim2.fromScale(0.94, 0.84)
+			l.Text = ""
+			l.TextScaled = true
+			l.Font = Enum.Font.LuckiestGuy
+			l.TextColor3 = if st[1] == 1 then hexc("#ffd23f") else WHITE
+			SignText.mark(l, "LuckiestGuy")
+			l.Parent = g
+		end
+		local back = box(pod, "Backdrop", Pd.x - 24, Pd.x + 24, Pd.z + 8, Pd.z + 9, TOP + 1, TOP + 24, NAVY, { CanCollide = true }) :: BasePart
+		sign(back, Enum.NormalId.Front, "HUB CIRCUIT", Vector2.new(480, 110), GOLD)
+		box(pod, "BackdropTrim", Pd.x - 24.5, Pd.x + 24.5, Pd.z + 7.6, Pd.z + 9.4, TOP + 24, TOP + 25, GOLD, { Material = M.Metal })
+		for k, x in { Pd.x - 30, Pd.x + 30 } do
+			part(pod, "FlagPole", Vector3.new(0.5, 30, 0.5), CFrame.new(x, TOP + 15, Pd.z + 6), STEEL, { Material = M.Metal })
+			part(pod, "Flag", Vector3.new(6, 4, 0.12), CFrame.new(x + (if k == 1 then 3.2 else -3.2), TOP + 27.5, Pd.z + 6), if k == 1 then BLACK else WHITE, { Material = M.Fabric, CanCollide = false })
+			-- (A chequered flag: squares over the black one.)
+			if k == 1 then
+				for a = 0, 2 do
+					for b = 0, 1 do
+						if (a + b) % 2 == 0 then
+							part(pod, "FlagCheck", Vector3.new(1.9, 1.9, 0.18), CFrame.new(x + 1.2 + a * 2, TOP + 26.5 + b * 2, Pd.z + 6), WHITE, { Material = M.Fabric, CanCollide = false })
+						end
+					end
+				end
+			end
+		end
+	end
+
+	-- ── Stands ──────────────────────────────────────────────────────────────────────────────────
+	for si, st in S.STANDS do
+		local m = model(`{st.name}Stand`, root)
+		local rx, rz = -st.fz, st.fx -- along the stand, to its right looking at the track
+		-- (Local frame: X along (right), Y up, Z back away from the track; origin the front middle.)
+		local frame = CFrame.fromMatrix(Vector3.new(st.x, TOP, st.z), Vector3.new(rx, 0, rz), Vector3.new(0, 1, 0), Vector3.new(-st.fx, 0, -st.fz))
+		local function at(a: number, y: number, b: number): CFrame
+			return frame * CFrame.new(a, y, b)
+		end
+		local function slab(into: Instance, name: string, a0: number, a1: number, b0: number, b1: number, y0: number, y1: number, color: Color3, opts: { [string]: any }?): BasePart?
+			if a1 - a0 < 0.05 or b1 - b0 < 0.05 or y1 - y0 < 0.01 then
+				return nil
+			end
+			return part(into, name, Vector3.new(a1 - a0, y1 - y0, b1 - b0), at((a0 + a1) / 2, (y0 + y1) / 2, (b0 + b1) / 2), color, opts)
+		end
+		local W, rows, depth, rise = st.w, st.rows, S.ROW_DEPTH, S.ROW_RISE
+		local hw = W / 2
+		local front = 6 -- the walk in front of the first row
+		local backB = front + rows * depth
+		local topY = rows * rise
+		local aisles = math.max(2, math.floor(W / 80))
+		local seg = W / aisles
+		slab(m, "StandPaving", -hw - 4, hw + 4, -0.4, backB + 8, -1, 0.02, CONCRETE_DARK, { Material = M.Concrete })
+		-- The front wall with its catch fence (the stand's barrier: the lap's has a gap here).
+		slab(m, "FrontWall", -hw - 4, hw + 4, -2, -0.4, -0.6, 4.4, CONCRETE, { Material = M.Concrete, CanCollide = true })
+		slab(m, "FrontWallCap", -hw - 4, hw + 4, -2.2, -0.2, 4.4, 4.8, WHITE, { Material = M.Concrete })
+		do
+			local n = math.floor((W + 8) / 12)
+			for k = 0, n - 1 do
+				local a0 = -hw - 4 + k * 12
+				slab(m, "WallStripe", a0, a0 + 12, -2.3, -2.2, 1.2, 3.8, if k % 2 == 0 then RED else WHITE, { CanCollide = false })
+			end
+		end
+		local fence = model("Fence", detail)
+		for k = 0, math.floor((W + 8) / 12) do
+			local a = -hw - 4 + k * 12
+			part(fence, "FencePost", Vector3.new(0.6, 10, 0.6), at(a, 9.8, -1.2), STEEL_DARK, { Material = M.Metal })
+		end
+		part(fence, "FenceMesh", Vector3.new(W + 8, 9, 0.12), at(0, 9.8, -1.2), STEEL, { Material = M.DiamondPlate, Transparency = 0.72, CanCollide = false })
+		part(fence, "FenceRail", Vector3.new(W + 8, 0.3, 0.3), at(0, 14.6, -1.2), STEEL_DARK, { Material = M.Metal })
+		-- The tiers and their seats (a bench and backrest per row, broken by the aisles).
+		for r = 0, rows - 1 do
+			local b0 = front + r * depth
+			local y = (r + 1) * rise
+			slab(m, "Tier", -hw, hw, b0, b0 + depth, 0, y, CONCRETE, { Material = M.Concrete, CanCollide = true })
+			for a = 0, aisles - 1 do
+				local a0 = -hw + a * seg + 3.4
+				local a1 = -hw + (a + 1) * seg - 3.4
+				local colour = if (r + a + si) % 2 == 0 then SEAT_A else SEAT_B
+				slab(m, "Bench", a0, a1, b0 + depth * 0.25, b0 + depth * 0.55, y, y + 1.1, colour, {})
+				slab(m, "BenchBack", a0, a1, b0 + depth * 0.55, b0 + depth * 0.64, y, y + 2.6, colour:Lerp(BLACK, 0.15), {})
+			end
+		end
+		-- The aisles' steps.
+		for a = 1, aisles - 1 do
+			local ac = -hw + a * seg
+			for r = 0, rows - 1 do
+				local b0 = front + r * depth
+				slab(m, "Step", ac - 3, ac + 3, b0, b0 + depth / 2, (r + 1) * rise - 0.01, (r + 1) * rise + rise / 2, CONCRETE_DARK, { Material = M.Concrete })
+			end
+		end
+		-- The back walk, back wall, the roof on its columns, sponsor boards along its front edge.
+		slab(m, "BackWalk", -hw, hw, backB, backB + 6, 0, topY, CONCRETE, { Material = M.Concrete, CanCollide = true })
+		slab(m, "BackWall", -hw, hw, backB + 6, backB + 7.6, 0, topY + 6, CONCRETE_DARK, { Material = M.Concrete })
+		for _, e in { -1, 1 } do
+			slab(m, "SideWall", if e < 0 then -hw - 1.6 else hw, if e < 0 then -hw else hw + 1.6, front, backB + 7.6, 0, topY + 3, CONCRETE_DARK, { Material = M.Concrete })
+		end
+		local roofY = topY + 20
+		local cols = math.max(2, math.floor(W / 40))
+		for k = 0, cols do
+			local a = -hw + k * W / cols
+			part(m, "RoofColumn", Vector3.new(1.4, roofY, 1.4), at(a, roofY / 2, backB + 4), STEEL, { Material = M.Metal, CastShadow = true })
+			part(m, "RoofBeam", Vector3.new(1.2, 1.4, backB + 4), at(a, roofY, (backB + 4) / 2 + 0.6), STEEL, { Material = M.Metal })
+		end
+		slab(m, "Roof", -hw - 2, hw + 2, 1, backB + 8, roofY + 0.7, roofY + 1.9, WHITE, { Material = M.Metal, CastShadow = true })
+		slab(m, "RoofEdge", -hw - 2.2, hw + 2.2, 0, 1.4, roofY - 3.4, roofY + 2, NAVY, { Material = M.Metal })
+		local boards = math.max(1, math.floor(W / 120))
+		for k = 0, boards - 1 do
+			local a0 = -hw + k * W / boards + 6
+			local a1 = -hw + (k + 1) * W / boards - 6
+			local b = slab(m, "RoofBoard", a0, a1, -0.2, 0, roofY - 3, roofY + 1.6, NAVY, { CanCollide = false }) :: BasePart
+			sign(b, Enum.NormalId.Back, if k % 2 == 0 then "HUB CIRCUIT" else SPONSORS[(si * 3 + k) % #SPONSORS + 1], Vector2.new(math.floor((a1 - a0) * 9), 48), GOLD)
+		end
+		-- Floodlights on the roof's front edge.
+		for k = 0, cols - 1 do
+			local a = -hw + (k + 0.5) * W / cols
+			part(m, "RoofLamp", Vector3.new(4.4, 1.2, 0.5), at(a, roofY - 0.2, 1.6) * CFrame.Angles(math.rad(-30), 0, 0), hexc("#fff6d8"), { Material = M.Neon, CanCollide = false })
+		end
+		-- The stairs up the back to the walk.
+		local flight = math.ceil(topY / 1.1)
+		for k = 0, flight - 1 do
+			local y1 = math.min(topY, (k + 1) * 1.1)
+			slab(m, "BackStair", hw - 8, hw - 1, backB + 7.6 + (flight - 1 - k) * 1.6, backB + 7.6 + (flight - k) * 1.6, 0, y1, CONCRETE_DARK, { Material = M.Concrete, CanCollide = true })
+		end
+	end
+
+	-- ── Round the lap: armco or tyre walls each side, sponsor boards, marshal posts, braking
+	-- boards, floodlights ──────────────────────────────────────────────────────────────────────
+	local walls = model("Barriers", detail)
+	local dress = model("LapDressing", detail)
+	local function railRun(a: Vector3, b: Vector3, k: number)
+		local len = (b - a).Magnitude
+		if len < 1 then
+			return
+		end
+		local mid = (a + b) / 2
+		local cf = CFrame.lookAt(mid, mid + (b - a))
+		local e = if k % 2 == 0 then 0.06 else 0
+		part(walls, "Armco", Vector3.new(0.5 + e, 1.6 + e, len + 0.6), cf * CFrame.new(0, 2.1, 0), STEEL, { Material = M.Metal, CanCollide = true })
+		part(walls, "ArmcoLow", Vector3.new(0.5 + e, 1.2 + e, len + 0.6), cf * CFrame.new(0, 0.9, 0), STEEL, { Material = M.Metal, CanCollide = true })
+		part(walls, "ArmcoPost", Vector3.new(0.6, 3.2, 0.6), cf * CFrame.new(0.5, 1.6, 0), STEEL_DARK, { Material = M.Metal })
+	end
+	local function tyreRun(a: Vector3, b: Vector3, k: number)
+		local len = (b - a).Magnitude
+		if len < 1 then
+			return
+		end
+		local mid = (a + b) / 2
+		local cf = CFrame.lookAt(mid, mid + (b - a))
+		-- (Each run a hair bigger or smaller than the next: where neighbours overlap at a bend
+		-- their faces never share a plane.)
+		local e = if k % 2 == 0 then 0.06 else 0
+		part(walls, "TyreBelt", Vector3.new(0.5 + e, 3.8 + e, len + 0.4), cf * CFrame.new(0, 1.9 + e / 2, 0), if k % 2 == 0 then RED else WHITE, { CanCollide = true })
+		part(walls, "TyreStack", Vector3.new(3.6 + e, 3.4 + e, len + 0.4), cf * CFrame.new(2.05, 1.7 + e / 2, 0), TYRE, { CanCollide = true, Material = M.Rubber })
+		local tyres = math.max(1, math.floor(len / 3.6))
+		for q = 0, tyres - 1 do
+			local f = (q + 0.5) / tyres - 0.5
+			part(dress, "Tyre", Vector3.new(1.4, 3.4, 3.4), cf * CFrame.new(2, 4.1, f * len) * CFrame.Angles(0, 0, math.pi / 2), hexc("#222222"), { Shape = Enum.PartType.Cylinder, Material = M.Rubber, CanCollide = false })
+		end
+	end
+	local L = S.LENGTH
+	local STEP = 12
+	local n = math.ceil(L / STEP)
+	local ground = TOP - 0.2
+	for _, side in { -1, 1 } do
+		local prevKind = ""
+		for i = 0, n - 1 do
+			local s0, s1 = L * i / n, L * (i + 1) / n
+			local trap = S.trap((s0 + s1) / 2, side)
+			local off = if trap then S.BARRIER else S.BARRIER_STRAIGHT
+			local x0, z0, dx0, dz0 = S.at(s0)
+			local x1, z1, dx1, dz1 = S.at(s1)
+			local ax, az = x0 + -dz0 * side * off, z0 + dx0 * side * off
+			local bx, bz = x1 + -dz1 * side * off, z1 + dx1 * side * off
+			local mx, mz = (ax + bx) / 2, (az + bz) / 2
+			local kind = if trap then "tyre" else "rail"
+			-- (Not across the pits, the way in or a stand's front; never onto another part of the lap.)
+			local near = S.nearest(mx, mz)
+			if S.barrierGap(mx, mz, side) or near < off - 3 then
+				kind = "gap"
+			end
+			if kind == "tyre" then
+				tyreRun(Vector3.new(ax, ground, az), Vector3.new(bx, ground, bz), i)
+			elseif kind == "rail" then
+				railRun(Vector3.new(ax, ground, az), Vector3.new(bx, ground, bz), i)
+			end
+			-- A stack of tyres where a run changes kind (or a gap starts).
+			if kind ~= prevKind and prevKind ~= "" then
+				local c = Vector3.new(ax, ground, az)
+				for k = 0, 2 do
+					part(walls, "EndTyre", Vector3.new(1.4, 3.6, 3.6), CFrame.new(c + Vector3.new(0, 0.7 + k * 1.4, 0)) * CFrame.Angles(0, 0, math.pi / 2), if side > 0 then RED else WHITE, { Shape = Enum.PartType.Cylinder, Material = M.Rubber, CanCollide = true })
+				end
+			end
+			prevKind = kind
+		end
+	end
+	-- Where dressing stands (boards, posts): nothing else within 14 of one.
+	local spots: { Vector3 } = {}
+	local function free(x: number, z: number): boolean
+		for _, q in spots do
+			if (q.X - x) ^ 2 + (q.Z - z) ^ 2 < 14 * 14 then
+				return false
+			end
+		end
+		table.insert(spots, Vector3.new(x, 0, z))
+		return true
+	end
+	-- Sponsor boards behind the barriers every ~150, turned to the cars coming.
+	do
+		local s = 60
+		local k = 0
+		while s < L - 20 do
+			local x, z, dx, dz = S.at(s)
+			for _, side in { -1, 1 } do
+				local trap = S.trap(s, side)
+				local off = (if trap then S.BARRIER else S.BARRIER_STRAIGHT) + 9
+				local bx, bz = x + -dz * side * off, z + dx * side * off
+				if S.nearest(bx, bz) > off - 4 and not S.barrierGap(bx, bz, side) and S.covers(bx, bz, -12) and free(bx, bz) then
+					k += 1
+					local fx, fz = -dx * 0.7 + dz * side * 0.7, -dz * 0.7 - dx * side * 0.7
+					local cf = CFrame.lookAt(Vector3.new(bx, ground, bz), Vector3.new(bx + fx, ground, bz + fz))
+					for _, e in { -1, 1 } do
+						part(dress, "BoardLeg", Vector3.new(0.5, 5, 0.5), cf * CFrame.new(e * 6, 2.5, 0.4), STEEL_DARK, { Material = M.Metal })
+					end
+					local b = part(dress, "Board", Vector3.new(16, 3.6, 0.4), cf * CFrame.new(0, 5.2, 0), if k % 3 == 0 then RED elseif k % 3 == 1 then NAVY else WHITE, {})
+					sign(b, Enum.NormalId.Front, SPONSORS[k % #SPONSORS + 1], Vector2.new(400, 90), if k % 3 == 2 then NAVY else WHITE, false, 500)
+				end
+			end
+			s += 150
+		end
+	end
+	-- Marshal posts out past each bend's tyre wall, its number on a board; braking boards before
+	-- the tighter bends.
+	local post = 0
+	for _, p in S.PIECES do
+		if p.kind ~= "arc" then
+			continue
+		end
+		post += 1
+		local out = S.outsideOf(p)
+		local _ = out
+		local a = p.a0 + p.da * 0.5
+		local r = p.r + S.BARRIER + 12
+		local x, z = p.cx + math.cos(a) * r, p.cz + math.sin(a) * r
+		if S.nearest(x, z) > S.BARRIER + 6 and S.covers(x, z, -10) and not S.barrierGap(x, z, 1) and free(x, z) then
+			local cf = CFrame.lookAt(Vector3.new(x, ground, z), Vector3.new(x - math.cos(a), ground, z - math.sin(a)))
+			part(dress, "PostBase", Vector3.new(8, 1, 7), cf * CFrame.new(0, 0.5, 0), CONCRETE, { Material = M.Concrete, CanCollide = true })
+			part(dress, "PostHut", Vector3.new(7, 6, 6), cf * CFrame.new(0, 4, 0.5), ORANGE, { CanCollide = true })
+			part(dress, "PostWindow", Vector3.new(5.6, 2.4, 0.3), cf * CFrame.new(0, 5, -2.6), GLASS, { Material = M.Glass, Transparency = 0.3 })
+			part(dress, "PostRoof", Vector3.new(8.4, 0.6, 7.4), cf * CFrame.new(0, 7.3, 0.3), WHITE, {})
+			part(dress, "PostPole", Vector3.new(0.3, 11, 0.3), cf * CFrame.new(4.8, 5.5, -2.5), STEEL_DARK, { Material = M.Metal })
+			part(dress, "PostFlag", Vector3.new(0.1, 2, 3), cf * CFrame.new(4.8, 9.8, -1), hexc("#ffd400"), { Material = M.Fabric, CanCollide = false })
+			local board = part(dress, "PostNumber", Vector3.new(4.4, 4.4, 0.4), cf * CFrame.new(-5.6, 9.4, -2.5), NAVY, {})
+			sign(board, Enum.NormalId.Front, `T{post}`, Vector2.new(120, 120), WHITE, false, 600)
+			part(dress, "PostNumberPole", Vector3.new(0.5, 7.2, 0.5), cf * CFrame.new(-5.6, 3.6, -2.4), STEEL_DARK, { Material = M.Metal })
+		end
+		if p.r <= 80 then
+			local start = (p.s0 - S.lap.startS) % L
+			for k, back in { 50, 100, 150 } do
+				local bs = (start - back) % L
+				local bx0, bz0, bdx, bdz = S.at(bs)
+				local side = S.outsideOf(p)
+				local off = S.BARRIER_STRAIGHT + 5
+				local px, pz = bx0 + -bdz * side * off, bz0 + bdx * side * off
+				if S.nearest(px, pz) > S.BARRIER_STRAIGHT and S.covers(px, pz, -6) and not S.barrierGap(px, pz, side) and free(px, pz) then
+					local cf = CFrame.lookAt(Vector3.new(px, ground, pz), Vector3.new(px - bdx, ground, pz - bdz))
+					for _, e in { -1, 1 } do
+						part(dress, "BrakeLeg", Vector3.new(0.5, 7, 0.5), cf * CFrame.new(e * 2.2, 3.5, 0.3), STEEL_DARK, { Material = M.Metal })
+					end
+					part(dress, "BrakeBoard", Vector3.new(6, 6, 0.4), cf * CFrame.new(0, 7, 0), WHITE, {})
+					for q = 1, k do
+						part(dress, "BrakeStripe", Vector3.new(5.2, 0.8, 0.2), cf * CFrame.new(0, 4.8 + q * 1.3, -0.25), hexc("#1e63c6"), { CanCollide = false })
+					end
+				end
+			end
+		end
+	end
+	-- Floodlight masts round the outside every ~300.
+	local masts = model("Masts", detail)
+	do
+		local fs = 140
+		local k = 0
+		while fs < L do
+			local x, z, dx, dz = S.at(fs)
+			for _, side in { -1, 1 } do
+				local trap = S.trap(fs, side)
+				local off = (if trap then S.BARRIER else S.BARRIER_STRAIGHT) + 22
+				local fx, fz = x + -dz * side * off, z + dx * side * off
+				k += 1
+				if k % 2 == 0 and S.nearest(fx, fz) > off - 6 and S.covers(fx, fz, -14) and not S.barrierGap(fx, fz, side) then
+					local H = 56
+					local cf = CFrame.lookAt(Vector3.new(fx, ground, fz), Vector3.new(fx + dz * side, ground, fz - dx * side))
+					part(masts, "MastFoot", Vector3.new(5.6, 1.2, 5.6), cf * CFrame.new(0, 0.6, 0), CONCRETE, { Material = M.Concrete, CanCollide = true })
+					for _, c in { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } } do
+						local a = (cf * CFrame.new(c[1] * 1.6, 1.2, c[2] * 1.6)).Position
+						local b = (cf * CFrame.new(c[1] * 0.8, H, c[2] * 0.8)).Position
+						local mid = (a + b) / 2
+						part(masts, "MastLeg", Vector3.new(0.5, 0.5, (b - a).Magnitude), CFrame.lookAt(mid, b), STEEL, { Material = M.Metal, CanCollide = true })
+					end
+					for q = 0, 9 do
+						local y = 4 + q * 5.2
+						local w = 3.2 - (3.2 - 1.6) * (y / H)
+						part(dress, "MastBrace", Vector3.new(w, 0.22, 0.22), cf * CFrame.new(0, y, w / 2), STEEL, { Material = M.Metal })
+						part(dress, "MastBrace", Vector3.new(w, 0.22, 0.22), cf * CFrame.new(0, y, -w / 2), STEEL, { Material = M.Metal })
+					end
+					part(masts, "MastPlatform", Vector3.new(10, 0.5, 4.6), cf * CFrame.new(0, H, 0.6), STEEL_DARK, { Material = M.DiamondPlate })
+					local bank = cf * CFrame.new(0, H + 5.2, -0.6) * CFrame.Angles(math.rad(-18), 0, 0)
+					part(masts, "LampBank", Vector3.new(14, 7.2, 0.8), bank, STEEL_DARK, { Material = M.Metal })
+					-- (The bank on two posts up from the platform.)
+					for _, e in { -4.5, 4.5 } do
+						part(masts, "BankPost", Vector3.new(0.6, 3.4, 0.6), cf * CFrame.new(e, H + 1.9, -0.2), STEEL_DARK, { Material = M.Metal })
+					end
+					for row = 0, 1 do
+						for q = -2, 2 do
+							part(masts, "Lamp", Vector3.new(2.2, 2.2, 0.5), bank * CFrame.new(q * 2.6, (row - 0.5) * 3.2, -0.6), hexc("#fff6d8"), { Material = M.Neon, CanCollide = false })
+						end
+					end
+				end
+			end
+			fs += 300
+		end
+	end
+
+	-- ── The way in: the drive off the ring road, the entrance arch, a pylon by the road ──────────
+	do
+		local Wy = S.WAY
+		local way = model("WayIn", root)
+		box(way, "WayRoad", Wy.x - Wy.half, Wy.x + Wy.half, C.z0 - 0.3, S.MAIN_Z - EDGE, TOP - 1, TOP, ASPHALT, { Material = M.Asphalt })
+		box(way, "WayLine", Wy.x - 0.4, Wy.x + 0.4, C.z0 + 4, S.MAIN_Z - EDGE - 30, TOP - 0.2, TOP + 0.06, WHITE, { CanCollide = false })
+		for _, e in { -1, 1 } do
+			box(way, "WayKerb", Wy.x + e * (Wy.half + 1.5) - 1.5, Wy.x + e * (Wy.half + 1.5) + 1.5, C.z0 - 0.3, S.MAIN_Z - S.BARRIER_STRAIGHT - 2, TOP - 1, TOP + 0.3, hexc("#d6d2c8"), { Material = M.Concrete })
+		end
+		-- The arch: two towers in the circuit's colours, a beam with its name, chequers.
+		local AH = 26
+		local z = S.ARCH_Z
+		for _, e in { -1, 1 } do
+			local x = Wy.x + e * (Wy.half + 6)
+			box(way, "ArchTower", x - 2.5, x + 2.5, z - 2.5, z + 2.5, TOP, TOP + AH, NAVY, { Material = M.Metal, CanCollide = true, CastShadow = true })
+			box(way, "ArchTrim", x - 3, x + 3, z - 3, z + 3, TOP, TOP + 1.2, GOLD, { Material = M.Metal })
+			box(way, "ArchTrim", x - 3, x + 3, z - 3, z + 3, TOP + AH - 1.2, TOP + AH - 0.1, GOLD, { Material = M.Metal })
+		end
+		local beam = box(way, "ArchSign", Wy.x - Wy.half - 9, Wy.x + Wy.half + 9, z - 1.2, z + 1.2, TOP + AH, TOP + AH + 8, NAVY, { CastShadow = true }) :: BasePart
+		sign(beam, Enum.NormalId.Front, "🏁 HUB CIRCUIT 🏁", Vector2.new(560, 90), GOLD)
+		sign(beam, Enum.NormalId.Back, "🏁 HUB CIRCUIT 🏁", Vector2.new(560, 90), GOLD)
+		box(way, "ArchTop", Wy.x - Wy.half - 9.5, Wy.x + Wy.half + 9.5, z - 1.6, z + 1.6, TOP + AH + 8, TOP + AH + 8.8, GOLD, { Material = M.Metal })
+		-- (Chequers under the beam between the towers' trims.)
+		local cw = (Wy.half * 2 + 5.9) / 14
+		for q = 0, 13 do
+			local x0 = Wy.x - Wy.half - 2.95 + q * cw
+			box(way, "ArchCheck", x0, x0 + cw, z - 1.3, z + 1.3, TOP + AH - 1.6, TOP + AH, if q % 2 == 0 then BLACK else WHITE, {})
+		end
+	end
+
+	detail.Parent = parent
+	root.Parent = parent
+	return root
+end
+
+return HubCircuit

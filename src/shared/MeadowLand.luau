@@ -408,6 +408,10 @@ do
 					continue
 				end
 				plot += 1
+				-- (None in the Hub Circuit's cell: the circuit takes all of it, shared/HubCircuit.)
+				if shared("HubCircuit").covers(gx * PITCH, gz * PITCH) then
+					continue
+				end
 				for k, kind in { "hill", "pond", "fire" } do
 					place(kind, gx * PITCH, gz * PITCH, true, plot * 7 + k)
 				end

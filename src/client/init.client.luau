@@ -65,6 +65,8 @@ require(script.HomeStreetView).start()
 require(script.CityProps).start()
 -- The Cartopia Raceway in its walled arena in downtown Meridian, drawn by distance (client/Raceway).
 require(script.Raceway).start()
+-- The Hub Circuit's trees and the crowd in its stands, drawn by distance (client/HubCircuit).
+require(script.HubCircuit).start()
 -- Lap timer, lap results and the Grand Prix GO card (client/RacewayHud).
 require(script.RacewayHud).start()
 -- Racing licence tests at the raceway: the test card, track marks and result (client/LicenceRun).

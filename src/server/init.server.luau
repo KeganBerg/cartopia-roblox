@@ -777,9 +777,13 @@ end)
 do
 	local catalog = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Models"):FindFirstChild("Catalog")
 	local season = if catalog then (require(catalog) :: any).SEASON else nil
+	-- (The Grand Prix's second track, the Hub Circuit: getting there, server/HubCircuit.)
+	local circuit = (require(script.HubCircuit) :: any).start(remotes, world, function(player: Player, cf: CFrame): boolean
+		return placeInCar(player, cf)
+	end)
 	grandPrix = HubEvents.start(remotes, world, World.PITCH, season, function(userId: number): boolean
 		return trials:running(userId) ~= nil
-	end, raceway)
+	end, raceway, circuit)
 end
 -- The racing licence tests (Kegan's pick, 2026-12-15): each opens a campaign chapter.
 licences = (require(script.Licences) :: any).start(remotes, {

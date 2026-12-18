@@ -47,6 +47,11 @@ local HubEvents = if roblox
 local Dragway = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Dragway")) :: any
 	else (require :: any)("../shared/Dragway")
+-- The Hub Circuit in the spare cell off the hub's -x, +z corner (Roblox only: built from parts;
+-- its layout is plain numbers).
+local HubCircuit = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HubCircuit")) :: any
+	else (require :: any)("../shared/HubCircuit")
 local TownLink = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TownLink")) :: any
 	else (require :: any)("../shared/TownLink")
@@ -305,8 +310,12 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	end
 	-- The spare cells by the hub (World.SPARE): plain meadow out to their roads' kerbs.
 	-- (Less the Dragway's paving, shared/Dragway, in the +x, -z one.)
+	-- (None in the -x, +z one: the Hub Circuit lays its own mown lawn there, shared/HubCircuit.)
 	for _, c in World.SPARE do
 		local cx, cz = c[1] * World.PITCH, c[2] * World.PITCH
+		if c[1] == -1 and c[2] == 1 then
+			continue
+		end
 		fillMinus(ground, cx - verge, cx + verge, cz - verge, cz + verge, if c[1] == 1 and c[2] == -1 then Dragway.holes() else {})
 	end
 	-- Round the hub's square, between its four spokes.
@@ -429,6 +438,10 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 				local pieces = math.ceil((b - a) / TILE)
 				-- (The ring road's -z kerb opens where the Dragway's drives meet it, shared/Dragway.)
 				local gaps = if alongX and at == Dragway.ROAD_LINE then Dragway.kerbGaps() else nil
+				-- (And its +z kerb where the Hub Circuit's way in leaves it, shared/HubCircuit.)
+				if alongX and at == HubCircuit.ROAD_LINE then
+					gaps = HubCircuit.kerbGaps()
+				end
 				for q = 0, pieces - 1 do
 					road(a + (b - a) * q / pieces, a + (b - a) * (q + 1) / pieces, at, alongX, gaps)
 				end
@@ -552,6 +565,11 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	-- are run by server/Dragway).
 	if roblox then
 		Dragway.build(root)
+	end
+	-- The Hub Circuit in the spare land off the hub's -x, +z corner (shared/HubCircuit; its Grand
+	-- Prix grid is run by server/HubEvents).
+	if roblox then
+		HubCircuit.build(root, season)
 	end
 	-- Motor Row on the hub's -x road, with its car park off the road: a car showroom, a car wash
 	-- and a paint shop (shared/MotorRow; their desks open menus, client/MotorRow).

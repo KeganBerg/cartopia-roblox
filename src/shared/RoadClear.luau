@@ -34,6 +34,7 @@ local SoccerField = shared("SoccerField")
 local MotorRow = shared("MotorRow")
 local HubEvents = shared("HubEvents")
 local Dragway = shared("Dragway")
+local HubCircuit = shared("HubCircuit")
 local Landscape = shared("Landscape")
 
 local RoadClear = {}
@@ -110,6 +111,7 @@ function RoadClear.blocked(x: number, z: number, margin: number?): boolean
 		or StuntPark.inside(x, z, m)
 		or SoccerField.covers(x, z, m)
 		or Dragway.covers(x, z, m)
+		or HubCircuit.covers(x, z, m)
 		or MotorRow.inside(x, z, m)
 		or HubEvents.onLot(x, z, m)
 		or HubEvents.nearArch(x, z)

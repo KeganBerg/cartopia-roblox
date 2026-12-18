@@ -3971,4 +3971,8 @@ function Raceway.start()
 	end)
 end
 
+-- The raceway's people for the Hub Circuit's crowd (client/HubCircuit): a fan planned from a
+-- seed (personOf), their plain parts from afar (seatedNear) and the townspeople up close (build).
+Raceway.folk = { personOf = personOf, seatedNear = seatedNear, build = buildFolk }
+
 return Raceway
