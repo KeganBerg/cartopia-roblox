@@ -796,10 +796,14 @@ function Farmland.start()
 			wait -= dt
 			if wait <= 0 then
 				local now = cam.CFrame.Position
-				-- Where the camera will be LEAD seconds on at its speed: each farm and cell counts as
-				-- near as the nearer of now and then, so what's ahead is built before it's reached.
-				local moved = if lastEye then (now - lastEye) / (0.5 - wait) else Vector3.zero
-				lastEye = now
+				-- Where the camera will be LEAD seconds on at the player's speed: each farm and cell
+				-- counts as near as the nearer of now and then, so what's ahead is built before it's
+				-- reached. (The speed is the camera's focus, the player or their car: the camera itself
+				-- swings round them when it's turned, and that swing used to count as driving, so
+				-- looking behind built a street's detail that way and dropped it again on looking back.)
+				local focus = cam.Focus.Position
+				local moved = if lastEye then (focus - lastEye) / (0.5 - wait) else Vector3.zero
+				lastEye = focus
 				wait = 0.5
 				low = Detail.low()
 				plainFar = low

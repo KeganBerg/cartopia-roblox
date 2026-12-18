@@ -24,11 +24,13 @@ local FadeIn = {}
 FadeIn.TIME = 0.45
 FadeIn.LIGHT_TIME = 1.1
 -- Parts fading at once: past this, new ones just appear (a teleport into the city builds a lot
--- in one go, and a dissolve nobody can see isn't worth the frame time).
-local MOST = 2500
+-- in one go, and a dissolve nobody can see isn't worth the frame time). Each fading part is
+-- written every frame and drawn as see-through: Studio on a PC dipped to 25-40 FPS with ~1,900
+-- fading on the way into Meridian (2026-12-18), so this is kept to about one city block's worth.
+local MOST = 1000
 -- ... on phones and low graphics settings (client/Detail): every fading part is drawn as
 -- see-through each frame, which costs a phone far more than a PC.
-local MOST_LOW = 600
+local MOST_LOW = 300
 
 type Fade = {
 	parts: { BasePart },
