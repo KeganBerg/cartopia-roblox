@@ -1498,10 +1498,14 @@ end
 -- Clearings: spots in the woods kept free of trees, bushes, rocks and grass, for something built
 -- there. The Catacombs' hidden shack (shared/Catacombs.SHACK): every scatterer asks clearing().
 
+-- Where the Star Circle's falling star lands (shared/StarCircle: the secret's last step), in the
+-- south woods' hills.
+Landscape.STAR_CRATER = { x = 1800, z = 4180, r = 26 }
 Landscape.CLEARINGS = {
 	{ x = 3700, z = 4400, r = 30 }, -- the Catacombs' shack in the south-east woods
 	{ x = PARK.x, z = PARK.z, r = PARK.r }, -- Hollow Pines Funland (shared/ThemePark), and its track
 	{ x = COVE_X - 5, z = COVE_Z, r = 100 }, -- the shipwreck cove's beach (shared/Cove)
+	Landscape.STAR_CRATER, -- the falling star's crater
 }
 -- Whether (x, z) is in a clearing, or within margin studs of one.
 function Landscape.clearing(x: number, z: number, margin: number?): boolean

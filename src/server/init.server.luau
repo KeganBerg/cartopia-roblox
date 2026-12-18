@@ -2694,7 +2694,7 @@ end)
 -- Frostfall Cavern its own smaller one, shared/SideQuests).
 do
 	local list = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SideQuests")) :: any
-	SideQuests.start(function(userId: number, quest: any, bundleOnly: boolean?): boolean
+	local sideQuests = SideQuests.start(function(userId: number, quest: any, bundleOnly: boolean?): boolean
 		if not towns:isOpen(userId) then
 			return false
 		end
@@ -2760,6 +2760,8 @@ do
 		end
 		return true
 	end)
+	-- The Star Circle's radios and telescope (server/StarCircle) mark the quest's state.
+	require(script.StarCircle).start(remotes, sideQuests)
 end
 
 local rollsInfo: (Player) -> any

@@ -58,6 +58,11 @@ local SkyRun = (
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SkyRun"))
 		else (require :: any)("./SkyRun")
 ) :: any
+local StarCircle = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("StarCircle"))
+		else (require :: any)("./StarCircle")
+) :: any
 local ThemePark = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ThemePark"))
@@ -335,29 +340,77 @@ local function build(): { Quest }
 		})
 	end
 
-	-- Secret: the crop circle. A flattened ring in a far field, a radio on a silo, a hilltop.
+	-- Secret: Strange Signals (shared/StarCircle), the Star Circle's long chain (Kegan's plan,
+	-- 2026-12-18): a crop circle and the silo's radio (the chain's first two steps, as before), then
+	-- three more circles on other farms, one a night, each with a star sign burned in; the radios at
+	-- three cliff camps, each tuned to its frequency for one number; Stargazer Point's telescope at
+	-- night, aimed by those numbers, with the four signs matched to their stars; and the falling
+	-- star's crater in the south woods (its own clearing, shared/Landscape.CLEARINGS).
+	-- (Steps 1 to 3 kept their places from the short chain: a player part way keeps their step.)
 	do
 		local f = farmToward("barn", 1, 1)
 		local cx, cz = field(f, 0, 330)
 		local g = farmToward("dairy", 0.3, 1)
 		local rx, rz = farmAt(g, -50, 30)
+		local steps: { Step } = {
+			spot(cx, cz, "A perfect ring pressed into the field, a star sign burned in its middle... and static, coming from a silo nearby."),
+			spot(rx, rz, "The old radio on the silo reads out numbers: 'ninety one point three... one oh three point seven... eighty seven point nine'. Then: 'watch the fields at night'."),
+		}
+		-- Three more circles, one a night (each needs a night after the last step: server/SideQuests).
+		local more = {
+			{ "windmill", 1, 0.3, "Another circle, burned into the field overnight: a second star sign. Tomorrow night, look for the next one by the orchards." },
+			{ "orchard", -1, 0.4, "A third circle and a third sign. The last one will come tomorrow night, out by the hay farms." },
+			{ "hay", 0.6, -1, "The fourth circle! Four star signs now. The silo's numbers must be frequencies: try the old radios at the cliff camps, starting at Ironcrag Ranger Station." },
+		}
+		for _, m in more do
+			local h = farmToward(m[1], m[2], m[3])
+			local x, z = field(h, 0, 300)
+			local st = spot(x, z, m[4])
+			st.needs = "NewNight:circle"
+			table.insert(steps, st)
+		end
+		-- The camps' radios, each tuned for its number (shared/StarCircle.RADIOS, in order).
+		local campAt: { [string]: any } = {}
+		for _, c in Landscape.CAMPS do
+			campAt[c.kind] = c
+		end
+		local nextWords = {
+			ranger = "Next, Eagle Rock Lookout's radio.",
+			lookout = "One more: the radio at the Old Granite Quarry.",
+			quarry = "Three numbers: a place in the sky. Take them to Stargazer Point's telescope, at night.",
+		}
+		for _, r in StarCircle.RADIOS do
+			local c = campAt[r.kind]
+			local u, v = StarCircle.RADIO_AT[1], StarCircle.RADIO_AT[2]
+			local x, z = c.x + c.ax * u + c.ox * v, c.z + c.az * u + c.oz * v
+			table.insert(steps, {
+				x = x,
+				y = c.y,
+				z = z,
+				needs = StarCircle.tuneKey(r.kind),
+				reach = StarCircle.NEAR,
+				text = `{r.camp}'s radio, on {r.freq}: '{string.lower(r.what)}... {r.words}'. {r.what} {r.number}. {nextWords[r.kind]}`,
+			})
+		end
 		-- (Stargazer Point's telescope, at the foot of the rim's cliffs: shared/Landscape.CAMPS,
 		-- shared/FarmProps.camp.)
-		local hx, hz = 0, 0
-		for _, c in Landscape.CAMPS do
-			if c.kind == "stargazer" then
-				hx, hz = c.x + c.ax * 16 + c.ox * 4, c.z + c.az * 16 + c.oz * 4
-			end
-		end
+		local sg = campAt.stargazer
+		local hx, hz = sg.x + sg.ax * 16 + sg.ox * 4, sg.z + sg.az * 16 + sg.oz * 4
+		table.insert(steps, {
+			x = hx,
+			y = sg.y,
+			z = hz,
+			needs = StarCircle.SCOPE_KEY,
+			reach = StarCircle.NEAR,
+			text = "The four signs shine in the telescope... and one star falls, burning, into the south woods!",
+		})
+		local cr = Landscape.STAR_CRATER
+		table.insert(steps, { x = cr.x, y = ground(cr.x, cr.z), z = cr.z, text = "A smoking crater, a glowing star at its heart... and a car, made of the night sky." })
 		table.insert(quests, {
 			id = "circle",
 			name = "Strange Signals",
 			secret = true,
-			steps = {
-				spot(cx, cz, "A perfect ring pressed into the field... and static, coming from a silo nearby."),
-				spot(rx, rz, "The old radio on the silo crackles: 'Stargazer Point... south, under the cliffs at the world's edge'."),
-				spot(hx, hz, "Lights blink over the cliffs, seen through Stargazer Point's telescope. You were here."),
-			},
+			steps = steps,
 			finish = "Secret Side Quest found!",
 			title = "Stargazer",
 			prize = { car = "starseeker", aura = "shootingstar", coins = 200000, gems = 2000 },
@@ -709,6 +762,33 @@ for _, q in SideQuests.LIST do
 end
 
 -- What a quest pays at a level.
+-- The night a moment belongs to (for steps one a night: Step.needs "NewNight:<quest id>"): the
+-- shared town clock's day is 20 minutes (game/clock DAY_MS), and its night opens just past 0.25 of
+-- the way through (game/clock isNight, warped), so the count goes up at 0.2: a step reached by day
+-- counts toward the night before, and that day's own night is a new one.
+SideQuests.DAY_MS = 20 * 60000
+function SideQuests.nightId(ms: number): number
+	return math.floor(ms / SideQuests.DAY_MS - 0.2)
+end
+
+-- Whether (x, z) is by the Star Circle's crater (in the south woods' hills, short of the farmland:
+-- server/SideQuests checks quests there too).
+function SideQuests.nearCrater(x: number, z: number): boolean
+	local c = Landscape.STAR_CRATER
+	return (x - c.x) ^ 2 + (z - c.z) ^ 2 < 300 * 300
+end
+
+-- The quests with a step that needs a new night (the server stamps the night each step is reached).
+SideQuests.NIGHTLY = {} :: { string }
+for _, q in SideQuests.LIST do
+	for _, st in q.steps do
+		if st.needs == `NewNight:{q.id}` then
+			table.insert(SideQuests.NIGHTLY, q.id)
+			break
+		end
+	end
+end
+
 function SideQuests.reward(q: Quest, level: number): { coins: number, bucks: number? }
 	local own = q.pay
 	if own then

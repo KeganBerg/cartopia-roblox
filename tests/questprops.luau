@@ -17,7 +17,7 @@ return function(test)
 			end
 			for k, s in q.steps do
 				-- (Stargazer Point's telescope is the camp's own: FarmProps.camp.)
-				if q.id == "circle" and k == 3 then
+				if q.id == "circle" and q.steps[k].needs == "star.scope" then
 					continue
 				end
 				local found = false
