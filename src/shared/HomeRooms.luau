@@ -926,11 +926,11 @@ extraRooms = function(out: { Piece }, st: any, r: any, P: any)
 			for _, e in { -1, 1 } do
 				line("CourtKey", if e < 0 then -L else L - 10, if e < 0 then -L + 10 else L, -3.5, 3.5, "#c62828")
 				local hx, hy = at(e * (L - 1), 0)
-				local bx, by = at(e * (L - 2.6), 0)
+				local bx, by = at(e * (L - 1.35), 0) -- (on the pole)
 				r:pole("HoopPole", hx, 0.1, hy, 11, 0.5, "#37474f", "Metal")
 				local board = r:box("Backboard", bx, 7.2, by, if along then 0.2 else 4.6, 3, if along then 4.6 else 0.2, "#eceff1", "Glass")
 				board.t = 0.3
-				local rx, ry = at(e * (L - 3.7), 0)
+				local rx, ry = at(e * (L - 2.45), 0)
 				r:pole("HoopRim", rx, 7.6, ry, 0.12, 1.9, "#ff5722", "Metal")
 				r:pole("HoopNet", rx, 6.6, ry, 1, 1.5, "#fafafa", "SmoothPlastic").t = 0.5
 			end
@@ -940,7 +940,7 @@ extraRooms = function(out: { Piece }, st: any, r: any, P: any)
 			local qx, qy = at(-L + 6, Wd - 3)
 			r:ball("Basketball", qx, 0.95, qy, 1.6, "#ef6c00", "SmoothPlastic")
 			local sx, sy = at(0, Wd + 0.6)
-			r:span("CourtBench", sx - (if along then 4 else 0.7), sx + (if along then 4 else 0.7), 1.4, sy - (if along then 0.7 else 4), sy + (if along then 0.7 else 4), 0.4, "#455a64", "SmoothPlastic", true)
+			r:span("CourtBench", sx - (if along then 4 else 0.7), sx + (if along then 4 else 0.7), 0, sy - (if along then 0.7 else 4), sy + (if along then 0.7 else 4), 1.8, "#455a64", "SmoothPlastic", true)
 			for _, e in { -1, 1 } do
 				local fx, fy = at(e * L * 0.5, 0)
 				r:span("CourtLight", fx - 3, fx + 3, H - 0.5, fy - 3, fy + 3, 0.2, "#fffde7", "Neon").lamp = e < 0
@@ -1329,7 +1329,7 @@ function HomeRooms.inside(st: any): { Piece }
 	if Homes.TOP[st.tier] then
 		-- One room: its floor and ceiling, and the bathroom suite behind the lift core.
 		r:box("FloorFinish", 0, 0, 0, L - 0.6, 0.1, T - 0.6, "#d7ccc8", "Marble", true)
-		r:box("Ceiling", 0, H - 0.3, 0, L, 0.3, T, "#fafafa")
+		r:box("Ceiling", 0, H - 0.3, 0, L, 0.3, T, "#fafafa", nil, true)
 		local q = HomeTowers.suite(st)
 		local s = kit(out, 0, 0, 0, f.seed)
 		local a0, a1, b0, b1 = q[1], q[2], q[3], q[4]
@@ -1433,13 +1433,13 @@ function HomeRooms.inside(st: any): { Piece }
 	local hall = HomeTowers.HALL
 	-- The floor everywhere between the rows (the slab under it is the shell's).
 	r:span("FloorFinish", -span, span, 0, -outer, outer, 0.1, "#cfc6bb", "Marble", true)
-	r:span("HallCeiling", -hall, hall, H - 0.3, -outer, outer, 0.3, "#fafafa")
+	r:span("HallCeiling", -hall, hall, H - 0.3, -outer, outer, 0.3, "#fafafa", nil, true)
 	for _, side in { 1, -1 } do
 		local v0, v1 = side * inner, side * outer
 		-- The corridor: carpet, ceiling, a light every 10 studs, the wall opposite the doors (open to
 		-- the lift hall), skirting.
 		r:span("Carpet", -span, span, 0.1, v0, v1, 0.05, carpet, "SmoothPlastic", true)
-		r:span("CorridorCeiling", -span, span, H - 2.3, v0, v1, 0.3, "#fafafa")
+		r:span("CorridorCeiling", -span, span, H - 2.3, v0, v1, 0.3, "#fafafa", nil, true)
 		local n = math.max(1, math.floor(2 * span / 10))
 		for i = 1, n do
 			local p = r:box("CorridorLight", -span + (i - 0.5) * 2 * span / n, H - 2.45, (v0 + v1) / 2, 2.2, 0.15, 1.2, "#fff8e1", "Neon")
@@ -1452,6 +1452,8 @@ function HomeRooms.inside(st: any): { Piece }
 			r:span("Skirting", u0, u1, 0, v1, v1 + side * 0.15, 0.6, TRIM)
 			-- The corridor's end wall, with a window-less panel and a fire exit sign.
 			r:span("CorridorEnd", e * (span + 0.5) - 0.5, e * (span + 0.5) + 0.5, 0, v0, v1, H, WALL, nil, true)
+			-- (And the row's end wall, glass to corridor: past it is the tower's corner, nobody's.)
+			r:span("RowEnd", e * (span + 0.5) - 0.5, e * (span + 0.5) + 0.5, 0, side * (T / 2 - 0.3), v0, H, WALL, nil, true)
 			local sign = r:box("ExitSign", e * (span - 0.2), 8.2, (v0 + v1) / 2, 0.2, 0.8, 2.4, "#2e7d32", "Neon")
 			sign.ry = (sign.ry or 0) + (if e > 0 then HALF_PI else -HALF_PI)
 			sign.text = "EXIT"
@@ -1481,8 +1483,10 @@ function HomeRooms.inside(st: any): { Piece }
 			local glow = k:box("DoorLight", x1 + 1.6, 7.4, d + 1.1, 0.7, 1, 0.25, "#fff3e0", "Neon")
 			glow.lamp = true
 			if flat.u < span - flat.w / 2 - 0.1 then
-				-- The party wall to the next flat along.
-				k:span("PartyWall", flat.w / 2, flat.w / 2 + 1, 0, 0.3, d + 1, H, WALL, nil, true)
+				-- The party wall to the next flat along (in the row frame: on the +v row a flat's own
+				-- x runs the other way along the row).
+				local u0 = flat.u + flat.w / 2
+				r:span("PartyWall", u0, u0 + HomeTowers.WALL, 0, side * (T / 2 - 0.3), side * (T / 2 - d - 1), H, WALL, nil, true)
 			end
 		end
 	end
@@ -1843,11 +1847,11 @@ function HomeRooms.flat(st: any, flat: any, lit: boolean): { Piece }
 	if shape.stairs then
 		-- (Open over the stairs up: the storey over it is streetExtras'.)
 		local q = shape.stairs
-		k:span("FlatCeiling", -w / 2, q.x0, H - 0.3, 0, d, 0.3, "#fafafa")
-		k:span("FlatCeiling", q.x0, w / 2, H - 0.3, 0, q.z0, 0.3, "#fafafa")
-		k:span("FlatCeiling", q.x0, w / 2, H - 0.3, q.z1, d, 0.3, "#fafafa")
+		k:span("FlatCeiling", -w / 2, q.x0, H - 0.3, 0, d, 0.3, "#fafafa", nil, true)
+		k:span("FlatCeiling", q.x0, w / 2, H - 0.3, 0, q.z0, 0.3, "#fafafa", nil, true)
+		k:span("FlatCeiling", q.x0, w / 2, H - 0.3, q.z1, d, 0.3, "#fafafa", nil, true)
 	else
-		k:box("FlatCeiling", 0, H - 0.3, d / 2, w, 0.3, d, "#fafafa")
+		k:box("FlatCeiling", 0, H - 0.3, d / 2, w, 0.3, d, "#fafafa", nil, true)
 	end
 	if not lit then
 		return out
