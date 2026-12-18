@@ -664,6 +664,8 @@ function Catacombs.start()
 			end
 			b.model:Destroy()
 			levels[level] = nil
+			-- (Its pieces too, ~35 MB for the four levels: made again when it's next built.)
+			Cata.release(level)
 		end
 
 		-- The chunks wanted round (x, z) on a level: all of a small level, the Bone Halls' near you.

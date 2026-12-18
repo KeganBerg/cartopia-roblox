@@ -447,4 +447,52 @@ return function(test)
 			assert(chest.y >= last.band[1] and chest.y <= last.band[2], `level {level}: the chest is outside the step's band`)
 		end
 	end)
+	test("catacombs: a level let go is made again the same, its lists not added to twice", function()
+		-- (Its pieces are dropped when nobody's down there: shared/Catacombs.release.)
+		local function snap(v: any, seen: { [any]: boolean }?): any
+			if type(v) == "function" then
+				return "fn"
+			end
+			if type(v) ~= "table" then
+				return v
+			end
+			local s = seen or {}
+			if s[v] then
+				return "seen"
+			end
+			s[v] = true
+			local out = {}
+			for k, x in v do
+				out[k] = snap(x, s)
+			end
+			s[v] = nil
+			return out
+		end
+		local function same(a: any, b: any, path: string)
+			if type(a) ~= "table" or type(b) ~= "table" then
+				assert(a == b, `{path}: {tostring(a)} vs {tostring(b)}`)
+				return
+			end
+			for k, x in a do
+				same(x, b[k], `{path}.{tostring(k)}`)
+			end
+			for k in b do
+				assert(a[k] ~= nil, `{path}.{tostring(k)} appeared`)
+			end
+		end
+		-- Walked down level by level (each let go on leaving), twice: every rebuild makes what the
+		-- first build at load made, and the lists stay as they were.
+		local module = snap(Cata)
+		for _ = 1, 2 do
+			for level = 1, 4 do
+				local again = Cata.pieces(level)
+				assert(Cata.print(again) == Cata.PRINTS[level], `level {level} made different pieces the second time`)
+				local twice = snap(again)
+				Cata.release(level)
+				same(twice, snap(Cata.pieces(level)), `level {level} pieces`)
+				same(module, snap(Cata), `level {level} module`)
+				Cata.release(level)
+			end
+		end
+	end)
 end
