@@ -40,6 +40,7 @@ local CLASS_OF_BODY = {
     highrise = "super",
     stratos = "super",
     phantom = "muscle",
+    tidebreaker = "muscle",
     compact = "compact",
     sedan = "compact",
     hatch = "compact",

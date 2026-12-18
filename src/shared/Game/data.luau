@@ -3058,6 +3058,22 @@ ____exports.CARS = {
         skill = "torque",
         likes = {"funfair", "haunted", "diner"},
         colors = {"#b3121f", "#f2e6c9", "#1a1a1a"}
+    },
+    {
+        id = "tidebreaker",
+        name = "Tidebreaker",
+        body = "tidebreaker",
+        price = 520000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 145,
+        grip = 118,
+        weight = 22,
+        skill = "slipstream",
+        likes = {"waterpark", "haunted", "market"},
+        colors = {"#4a2c17", "#1b2a3a", "#c9a24a"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}
