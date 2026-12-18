@@ -541,6 +541,31 @@ Auras.LOOKS = {
 		},
 		trail = { width = 5, life = 2, colors = { "#ffffff", "#ff4dff", "#4dd9ff" } },
 	},
+	-- The secret places' auras (RollOdds.SECRET_AURAS, shared/SideQuests prize.aura). Never rolled.
+	-- The Sky Climb's Stratosphere: a cloud underfoot, white wisps and gold feathers rising off you
+	-- into a sky-blue halo, a gold ring turning round you like the Summit's rim, sunbeams up.
+	stratosphere = {
+		colors = { "#ffffff", "#9fd3ff", "#ffd54f" },
+		blurb = "The Sky Climb's prize: a cloud underfoot, gold feathers rising into the blue",
+		icon = FEATHER,
+		emit = {
+			{ at = V(0, FEET + 0.3, 0), tex = WISP, rate = 3, life = { 1.6, 2.2 }, speed = { 0.2, 0.5 }, spread = 70, size = { 3.2, 4.4 }, light = 0.4, spin = 30, colors = { "#ffffff", "#e3f2ff" } },
+			{ at = V(0, FEET + 0.2, 0), tex = WISP, rate = 1.5, life = { 1.8, 2.4 }, speed = { 0.01, 0.01 }, size = { 6, 7.5 }, light = 0.35, colors = { "#ffffff", "#cfe8ff" }, locked = true, flat = true, spin = 25 },
+			{ at = V(0, -1, 0), tex = FEATHER, rate = 5, life = { 1.8, 2.4 }, speed = { 1.5, 2.5 }, spread = 35, size = { 0.55, 0.4 }, accel = V(0, 1.2, 0), drag = 0.7, spin = 60, light = 0.9, colors = { "#fff3c4", "#ffd54f" } },
+			{ at = V(0, 0, 0), tex = STAR, rate = 6, life = { 1, 1.4 }, speed = { 0.5, 1.2 }, spread = 180, size = { 0.35, 0.35 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#ffe082" } },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 2, life = { 1.2, 1.6 }, speed = { 0, 0 }, size = { 5, 6.5 }, light = 0.6, colors = { "#bfe3ff", "#ffffff" }, locked = true },
+			flatRing(FEET + 0.08, 2.8, { "#ffffff", "#ffd54f" }, 0.9),
+		},
+		rings = {
+			{ y = 0.3, r = 2.9, width = 0.18, colors = { "#ffd54f", "#fff8e1" }, tilt = 14, spin = 0.25 },
+			{ y = 0.3, r = 3.3, width = 0.12, colors = { "#9fd3ff", "#ffffff" }, tilt = -18, spin = -0.18 },
+		},
+		orbits = { { n = 2, r = 2.6, y = 0.6, speed = 0.5, tilt = 14, emit = comet({ "#fff8e1", "#ffd54f" }, 0.8, 0.9) } },
+		pillars = {
+			{ x = 0, z = 0, height = 70, width = 1.2, colors = { "#ffffff", "#9fd3ff" } },
+		},
+		trail = { width = 3.4, life = 1.2, colors = { "#ffffff", "#9fd3ff", "#ffd54f" } },
+	},
 	-- The weekly events' auras (shared/EventDefs, server/Events): each week's theme gives its own
 	-- at 1,500 points. Never rolled.
 	ev_inferno = {

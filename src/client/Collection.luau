@@ -28,6 +28,8 @@ local PER_ROW = 5
 
 -- The cars won in the Catacombs, under the sewer maze (shared/SideQuests).
 local CATACOMBS: { [string]: boolean } = { bonecrusher = true, hellhound = true }
+-- The Sky Climb's prize, over the top of Meridian's tallest tower (shared/SideQuests skyclimb).
+local SKY: { [string]: boolean } = { stratos = true }
 
 -- Where a missing car comes from, as a chip: an icon and a short word or number, no dots.
 local function source(def: any, restoParts: { string }): ({ Kit.Item }, string, string)
@@ -38,6 +40,8 @@ local function source(def: any, restoParts: { string }): ({ Kit.Item }, string, 
 	elseif CATACOMBS[def.id] then
 		-- The Catacombs' prizes (shared/SideQuests cata2, cata4): deep under the sewer.
 		return { { kind = "star", text = "SECRET" } }, "#2a1210", "#ffb04a"
+	elseif SKY[def.id] then
+		return { { kind = "star", text = "SECRET" } }, "#e3f2fd", "#8a6d00"
 	elseif def.event then
 		-- An event's prize (Panels/Events).
 		return { { kind = "star", text = "EVENT" } }, "#efe3ff", "#3b0a6b"
@@ -58,6 +62,9 @@ end
 function Collection.where(def: any): string
 	if CATACOMBS[def.id] then
 		return "A secret, deep under the sewer"
+	end
+	if SKY[def.id] then
+		return "A secret, high over Meridian"
 	end
 	if def.event then
 		return "Events"

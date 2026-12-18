@@ -2721,6 +2721,18 @@ do
 				pcall(ev.award, ev, userId, prize.trophy)
 			end
 		end
+		-- A secret place's aura (RollOdds.SECRET_AURAS), put on at once so its luck is on.
+		-- (Lucky Roll is set up further down this file: it's kept on QuestHooks.)
+		if prize.aura then
+			local r = (QuestHooks :: any).rolls
+			if r then
+				pcall(function()
+					if r:grantAura(userId, prize.aura) then
+						r:wear(userId, prize.aura)
+					end
+				end)
+			end
+		end
 		saveId(userId)
 		local player = Players:GetPlayerByUserId(userId)
 		if player then
@@ -3019,6 +3031,7 @@ do
 			end
 		end,
 	})
+	;(QuestHooks :: any).rolls = rolls
 	-- Goal chests and level ups give potions.
 	towns.onChange = function(userId: number, before: any, after: any)
 		if not rolls:has(userId) then
@@ -3818,6 +3831,16 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 					return m ~= nil and (require(m) :: any).inside(hp.X, hp.Y, hp.Z) == true
 				end)
 				if ok and inside then
+					return nil, "friend secret"
+				end
+			end
+			do
+				-- (Up the Rooftop Run or the Sky Climb: no lifts to a friend part way up.)
+				local ok, up = pcall(function()
+					local Sky = require(Shared:WaitForChild("SkyRun")) :: any
+					return (Sky.onRun(hp.X, hp.Y - 3, hp.Z) or 0) >= 3 or (hp.Y > 1700 and Sky.inside(hp.X, hp.Y, hp.Z))
+				end)
+				if ok and up then
 					return nil, "friend secret"
 				end
 			end

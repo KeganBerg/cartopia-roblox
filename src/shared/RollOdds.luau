@@ -128,6 +128,7 @@ RollOdds.AURA_NAMES = {
 	quasar = "Quasar",
 	bigbang = "Big Bang",
 	genesis = "Genesis",
+	stratosphere = "Stratosphere",
 }
 
 -- The machine's three kinds of roll.
@@ -230,6 +231,13 @@ end
 -- so the machine never rolls them; tierOf still knows them, so they can be owned and worn.
 RollOdds.EVENT_AURAS = { id = "event", name = "Event", x = 0, color = "#ff8a3a", luck = 1, cars = { "ev_inferno", "ev_storm", "ev_frost", "ev_starfall" } } :: Tier
 
+-- The secret places' auras (shared/SideQuests prize.aura): one a tier, owned and worn like the
+-- others, never rolled (not in AURA_TIERS). Kegan, 2026-12-18: each secret's prize has an aura with
+-- big luck. The Sky Climb's Stratosphere: x2 luck while worn.
+RollOdds.SECRET_AURAS = {
+	{ id = "stratosphere", name = "Stratosphere", x = 0, color = "#9fd3ff", luck = 2, secret = true, cars = { "stratosphere" } },
+} :: { any }
+
 -- A duplicate pays back this share of the car's price (coins; gems for a car sold for gems).
 -- 5% until 2026-12-15: duplicates paid several times a new town's income (Kegan picked 2%).
 RollOdds.DUPE_SHARE = 0.02
@@ -253,6 +261,14 @@ function RollOdds.tierOf(model: string, pool: string?): Tier?
 	-- The weekly events' auras: owned and worn like the others, never rolled.
 	if pool == "auras" and table.find(RollOdds.EVENT_AURAS.cars, model) then
 		return RollOdds.EVENT_AURAS
+	end
+	-- The secret places' auras, the same.
+	if pool == "auras" then
+		for _, t in RollOdds.SECRET_AURAS do
+			if table.find(t.cars, model) then
+				return t
+			end
+		end
 	end
 	return nil
 end
