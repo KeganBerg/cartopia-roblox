@@ -89,6 +89,9 @@ require(script.Catacombs).start()
 -- The Skyframe: the half-built skyscraper by the Seaport, the secret climb to the crane's cab
 -- (client/Skyframe, shared/Skyframe).
 require(script.Skyframe).start()
+-- The Meridian Museum in the old town and its secret, the Midnight Museum heist (client/Museum,
+-- shared/Museum).
+require(script.Museum).start()
 require(script.TownSquare).start()
 require(script.GetIn).start()
 require(script.StuntPark).start()

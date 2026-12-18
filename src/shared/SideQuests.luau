@@ -91,6 +91,12 @@ local CampQuests = (
 		else (require :: any)("./CampQuests")
 ) :: any
 
+local Museum = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Museum"))
+		else (require :: any)("./Museum")
+) :: any
+
 local SideQuests = {}
 
 SideQuests.PAY = { coins = 600, coinsPerLevel = 200, secretBucks = 15 }
@@ -1121,6 +1127,56 @@ local function build(): { Quest }
 			prize = { car = "phantom", aura = "carnival", coins = 25000, gems = 750 },
 		})
 	end
+	-- Secret: the Midnight Museum (shared/Museum). The Meridian Museum's famous painting is gone from
+	-- its frame, torn in five round the city (shared/CityQuests.torn); the night guard's riddle
+	-- names the one side door that opens after dark, into the heist wing: the Laser Hall, the
+	-- Sleeping Guard, the Spinning Floor, the plates (in the pieces' order: server/Museum) and the
+	-- vault. Kegan's prize (2026-12-18, "Build it as proposed"): the Nightglass (138 PI), the
+	-- Moonlight aura (x1.85 luck), 650,000 coins, 6,500 gems and the Master Thief title.
+	do
+		local sp = Museum.spots()
+		local t = CityQuests.torn()
+		local inside = { Museum.worldY(Museum.P) - 1, Museum.worldY(Museum.P) + 9 }
+		local function at(p: any, text: string, extra: { [string]: any }?): Step
+			local st: Step = { x = p.x, y = p.y, z = p.z, text = text, band = CityQuests.BAND }
+			for k, v in (extra or {}) :: { [string]: any } do
+				(st :: any)[k] = v
+			end
+			return st
+		end
+		local function back(k: number): string
+			return `On its back: a {string.upper(t[k].symbol)} and the number {t[k].number}.`
+		end
+		local order = {}
+		for _, i in Museum.ORDER do
+			table.insert(order, Museum.SYMBOLS[i])
+		end
+		table.insert(quests, {
+			id = "museum",
+			name = "The Midnight Museum",
+			secret = true,
+			steps = {
+				at(sp.frame, `{Museum.PAINTING} is gone, its frame empty! The card says the thief tore it in five and scattered the pieces round the city. One was seen in the steamer at {t[1].name}, in Chinatown.`),
+				at(t[1].stop, `A torn piece of the painting! {back(1)} The next is stuck in the crate stack outside {t[2].name}, in the Seaport.`),
+				at(t[2].stop, `Another piece! {back(2)} The next is caught in the revolving door of {t[3].name}, in the Financial district.`),
+				at(t[3].stop, `A third piece! {back(3)} Someone handed the next in to Meridian Arena's lost-and-found box.`),
+				at(t[4].stop, `A fourth piece! {back(4)} The last is in a crate of records outside {t[5].name}.`),
+				at(t[5].stop, `All five pieces! {back(5)} Old Mo, the museum's night guard, keeps its front steps after dark. Ask him about the thief.`),
+				at(sp.guard, `Old Mo yawns: "The thief knew my doors. Only one opens at night: the one the stone lion watches, the lion that turns its back on the street."`, { needs = "Night" }),
+				at(sp.door, "The staff door creaks open. THE LASER HALL: jump the low red beams and wait for the sweeping ones to pass. Touch one and the alarm sends you back.", { needs = "Night" }),
+				at(sp.room1, "Past the lasers! THE SLEEPING GUARD: the dark, warped boards creak. Step only on the pale ones, or he wakes.", { band = inside }),
+				at(sp.room2, "Not a creak! THE SPINNING FLOOR: hop the stones over the drop, and jump the turning lasers.", { band = inside }),
+				at(sp.room3, `Over the drop! THE PLATES: step on them in your pieces' order: {table.concat(order, ", ")}.`, { band = inside }),
+				at(sp.room4, "Click, click, click... the vault door rolls aside! On its stand, slowly turning: a car made of night.", { band = inside, needs = Museum.PLATES_KEY }),
+				at(sp.room5, "The Nightglass! The Moonlight aura, 650,000 coins, 6,500 gems and the Master Thief title are yours.", { band = inside, reach = Museum.STAND.r }),
+			},
+			finish = "Secret Side Quest found!",
+			title = "Master Thief",
+			-- (All of it in the prize bundle: Kegan's 650,000 coins and 6,500 gems, nothing on top.)
+			pay = { coins = 0, coinsPerLevel = 0, bucks = 0 },
+			prize = { car = "nightglass", aura = "moonlight", coins = 650000, gems = 6500 },
+		})
+	end
 	return quests
 end
 
@@ -1167,6 +1223,10 @@ SideQuests.LOOKS = {
 	hiker2 = { skin = "#c68642", shirt = "#1e88e5", pants = "#37474f", top = "jacket", coat = "#1565c0", hair = "short", hairColour = "#2b1d17", hat = "flat", hatColour = "#455a64", beard = "#2b1d17", pose = "wave" },
 	hiker3 = { skin = "#e0ac69", shirt = "#8e24aa", pants = "#5d4037", top = "hoodie", coat = "#7b1fa2", hair = "long", hairColour = "#212121", hold = "camera", pose = "hold" },
 	clerk = { skin = "#a1665e", shirt = "#fafafa", pants = "#212121", top = "jacket", coat = "#4a148c", hair = "short", hairColour = "#1b1b1b", hat = "flat", hatColour = "#4a148c", pose = "hold" },
+	-- The Midnight Museum's guards: Old Mo on the steps after dark, and the one asleep in the
+	-- heist wing's gallery (QuestFolk pose "sleep": sat in his chair, chin on his chest).
+	nightguard = { skin = "#8d5524", shirt = "#cfd8dc", pants = "#1f2a44", top = "jacket", coat = "#26324d", hair = "short", hairColour = "#bdbdbd", hat = "flat", hatColour = "#1f2a44", beard = "#e0e0e0", glasses = true, pose = "wave" },
+	sleeper = { skin = "#ffdbac", shirt = "#cfd8dc", pants = "#1f2a44", top = "jacket", coat = "#26324d", hair = "short", hairColour = "#6d4c41", hat = "flat", hatColour = "#1f2a44", beard = "#6d4c41", pose = "sleep" },
 	mascot = { skin = "#e0ac69", shirt = "#1e3a8a", pants = "#1e3a8a", top = "hoodie", coat = "#1565c0", hair = "short", hairColour = "#3e2723", pose = "wave" },
 }
 SideQuests.byId = {} :: { [string]: Quest }

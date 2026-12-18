@@ -18,6 +18,8 @@
 --   CityQuests.paint()      Zia's blank wall on a park's edge, and four shops with her paint colours
 --   CityQuests.cats()       Captain Reyes at the fire station, and three park trees with a cat stuck
 --                           up each (a ladder, a stack of crates, a ladder a firefighter holds)
+--   CityQuests.torn()       the Midnight Museum secret's five torn pieces of The Midnight Garden
+--                           round the city (shared/Museum, shared/SideQuests "museum")
 --   CityQuests.mascot()     Comet, the Meteors' mascot, on the arena's plaza, and the four parts of
 --                           his costume left round downtown
 --
@@ -35,6 +37,7 @@ local Metro = shared("Metro")
 local Businesses = shared("Businesses")
 local Harbour = shared("Harbour")
 local CityServices = shared("CityServices")
+local Museum = shared("Museum")
 
 local CityQuests = {}
 
@@ -464,6 +467,74 @@ function CityQuests.cats(): { reyes: Stand, trees: { Tree } }
 	end
 	catsCache = { reyes = reyes, trees = trees }
 	return catsCache
+end
+
+-- ---- The Midnight Garden's torn pieces (the Midnight Museum secret, shared/Museum) ---------------
+-- The thief tore the museum's famous painting in five and dropped the pieces across the city: a
+-- Chinatown noodle bar's steamer, a fishmonger's crate stack in the Seaport, a bank's revolving
+-- door in the Financial district, the arena's lost-and-found box, and a crate of records outside an
+-- old-town record shop. Each has a symbol and a number on its back: the order of the vault's
+-- plates (shared/Museum.ORDER).
+export type Torn = { stop: Stand, thing: Stand, name: string, kind: string, symbol: string, number: number, where: string }
+CityQuests.TORN = {
+	{ kind = "ramen", district = "chinatown", want = 1500, symbol = "Moon", where = "steamer" },
+	{ kind = "fish", district = "seaport", want = 2400, symbol = "Sun", where = "crates" },
+	{ kind = "bank", district = "financial", want = 1200, symbol = "Star", where = "door" },
+	{ arena = true, symbol = "Eye", where = "lostfound" },
+	{ kind = "vinyl", district = "old", want = 1400, symbol = "Comet", where = "records" },
+}
+local tornCache: any = nil
+function CityQuests.torn(): { Torn }
+	if tornCache then
+		return tornCache
+	end
+	-- (Not a shop another city quest already stops at.)
+	local used: { [string]: boolean } = {}
+	local function take(list: { any }, field: string)
+		for _, e in list do
+			local st = e[field]
+			if st and st.key then
+				used[st.key] = true
+			end
+		end
+	end
+	take(CityQuests.fares().fares, "stop")
+	take(CityQuests.dumplings().orders, "stop")
+	take(CityQuests.biscuit().trail, "stop")
+	take(CityQuests.busker().lost, "stop")
+	take(CityQuests.paint().shops, "stop")
+	take(CityQuests.mascot().parts, "stop")
+	used[CityQuests.dumplings().shop.key or ""] = true
+	-- (Each symbol's number: where it comes in the plates' order.)
+	local number: { [string]: number } = {}
+	for k, i in Museum.ORDER do
+		number[Museum.SYMBOLS[i]] = k
+	end
+	local g = Museum.spots().guard
+	local u0, v0 = Metro.toCity(g.x, g.z)
+	local from: Stand = { x = g.x, y = g.y, z = g.z, yaw = g.yaw, u = u0, v = v0 }
+	local out: { Torn } = {}
+	for _, t in CityQuests.TORN do
+		if t.arena then
+			-- The arena's lost-and-found, on its plaza the other side of the doors from Comet
+			-- (CityQuests.mascot: the arena's middle is v 11130).
+			local u, v = -34, 11130 - 26
+			local x, z = Metro.toWorld(u, v)
+			local stop: Stand = { x = x, y = Metro.Y + 0.4, z = z, yaw = Metro.YAW + math.pi / 2, u = u, v = v }
+			local tu, tv = u - 4, v
+			local tx, tz = Metro.toWorld(tu, tv)
+			local thing: Stand = { x = tx, y = stop.y, z = tz, yaw = stop.yaw, u = tu, v = tv }
+			table.insert(out, { stop = stop, thing = thing, name = "Meridian Arena", kind = "arena", symbol = t.symbol, number = number[t.symbol], where = t.where })
+			from = stop
+		else
+			local b = pick(from, t.kind, t.district, t.want, used)
+			local stop = atShop(b, CityQuests.STOP, 0)
+			table.insert(out, { stop = stop, thing = atShop(b, CityQuests.OUT, 5), name = b.name, kind = b.kind, symbol = t.symbol, number = number[t.symbol], where = t.where })
+			from = stop
+		end
+	end
+	tornCache = out
+	return out
 end
 
 return CityQuests

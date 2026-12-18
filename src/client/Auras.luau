@@ -810,6 +810,32 @@ Auras.LOOKS = {
 		},
 		trail = { width = 3, life = 0.8, colors = { "#fff3b0", "#ffc61a", "#3a4a5c" } },
 	},
+	-- The Midnight Museum's (the vault's turning stand): moonlight. A cool silver glow round you,
+	-- moon dust drifting up through a tall beam from the sky, a pool of night-blue at your feet
+	-- with stars winking in it, pale lights circling slowly.
+	moonlight = {
+		colors = { "#f4f7ff", "#b7c9ff", "#1b2350" },
+		blurb = "Moonlight: the vault's silver beam, moon dust and a pool of night sky",
+		icon = STAR,
+		emit = {
+			-- Moon dust drifting slowly up.
+			{ at = V(0, FEET + 0.4, 0), tex = STAR, rate = 10, life = { 1.6, 2.4 }, speed = { 0.6, 1.4 }, spread = 30, size = { 0.35, 0.35 }, sizeKeys = TWINKLE, accel = V(0, 0.6, 0), light = 1, colors = { "#ffffff", "#d6e0ff" } },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 2, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 5.5, 6.5 }, light = 0.45, colors = { "#b7c9ff" }, locked = true },
+			-- A night-blue pool at your feet, with stars winking in it.
+			{ at = V(0, FEET + 0.08, 0), tex = NEBULA, rate = 1.5, life = { 2.2, 2.8 }, speed = { 0.01, 0.01 }, size = { 6, 7.5 }, spin = 30, light = 0.6, colors = { "#3a4aa0", "#1b2350" }, locked = true, flat = true },
+			{ at = V(0, FEET + 0.15, 0), tex = STAR, rate = 6, life = { 0.8, 1.2 }, speed = { 0.2, 0.6 }, spread = 90, size = { 0.3, 0.3 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#b7c9ff" } },
+			flatRing(FEET + 0.06, 2.8, { "#f4f7ff", "#b7c9ff" }, 0.9),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.8, width = 0.3, colors = { "#f4f7ff", "#b7c9ff" }, spin = 0.2 },
+			{ y = 0.2, r = 2.4, width = 0.12, colors = { "#d6e0ff", "#7f93e0" }, tilt = 20, spin = -0.25 },
+		},
+		orbits = {
+			{ n = 3, r = 2.5, y = 0.4, speed = 0.3, tilt = 18, emit = comet({ "#ffffff", "#b7c9ff" }, 0.8, 1) },
+		},
+		pillars = { { x = 0, z = 0, height = 90, width = 1.6, colors = { "#ffffff", "#b7c9ff", "#1b2350" } } },
+		trail = { width = 3.6, life = 1.4, colors = { "#f4f7ff", "#b7c9ff", "#1b2350" } },
+	},
 	tidecaller = {
 		colors = { "#e8fbff", "#2ec4c4", "#0b3a5a" },
 		blurb = "The Saltwind's sea: a whirlpool at your feet, spray and foam, a waterspout and the captain's gold",

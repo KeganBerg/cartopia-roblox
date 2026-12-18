@@ -150,6 +150,14 @@ export const ROLL_CARS = [
     power: 138, grip: 116, weight: 24, skill: 'torque', likes: ['funfair', 'haunted', 'diner'], colors: ['#b3121f', '#f2e6c9', '#1a1a1a'],
     shape: { len: 1.5, wid: 0.8, body: 0.2, lift: 0.06, cabinLen: 0.5, cabinH: 0.2, cabinZ: -0.12, taper: 0.9, hood: 0, wheel: 0.15, drop: 0.01, nose: 0.03, tyre: 0.16 },
   },
+  // The Midnight Museum's prize (Roblox only, Kegan's pick 2026-12-18; shared/SideQuests "museum"):
+  // the car on the vault's turning stand, cut like dark glass. PI 138. Never rolled, sold or in a
+  // crate (not in RollOdds' pools); event: nothing sells it.
+  {
+    id: 'nightglass', name: 'Nightglass', body: 'nightglass', geo: 'nightglassGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
+    power: 151, grip: 130, weight: 20, skill: 'slipstream', likes: ['gallery', 'glasstower', 'club'], colors: ['#141a33', '#0a0d1c', '#9fb4ff'],
+    shape: { len: 1.48, wid: 0.84, body: 0.2, lift: 0.07, cabinLen: 0.5, cabinH: 0.13, cabinZ: -0.1, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
+  },
   // The Shipwreck Cove's prize (Roblox only, Kegan's pick 2026-12-18; shared/SideQuests "cove"):
   // a pirate ship made into a hot rod. Never rolled, sold or in a crate (not in RollOdds' pools).
   {

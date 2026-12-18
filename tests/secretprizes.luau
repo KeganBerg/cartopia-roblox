@@ -21,6 +21,8 @@ local WANT = {
 	skyclimb = { car = "stratos", aura = "stratosphere", coins = 1000000, gems = 10000, luck = 2 },
 	funland = { car = "phantom", aura = "carnival", coins = 25000, gems = 750, luck = 2 },
 	cove = { car = "tidebreaker", aura = "tidecaller", coins = 250000, gems = 2500, luck = 1.4 },
+	-- The Midnight Museum (the "New quests, secrets and OP prizes" doc, approved 02:36 UTC).
+	museum = { car = "nightglass", aura = "moonlight", coins = 650000, gems = 6500, luck = 1.85 },
 }
 
 return function(test)

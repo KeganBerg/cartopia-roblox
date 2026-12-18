@@ -21,6 +21,11 @@ return function(test)
 				if q.id == "circle" and q.steps[k].needs == "star.scope" then
 					continue
 				end
+				-- (The Midnight Museum's frame, side door and heist rooms are the museum itself:
+				-- shared/Museum, tests/museum.)
+				if q.id == "museum" and (k == 1 or k >= 8) then
+					continue
+				end
 				local found = false
 				for _, g in groups do
 					if g.quest == q.id and (g.x - s.x) ^ 2 + (g.z - s.z) ^ 2 < (SideQuests.REACH + 14) ^ 2 then

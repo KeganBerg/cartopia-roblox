@@ -28,6 +28,7 @@ local CityKey = shared("CityKey")
 local Lantern = shared("Lantern")
 local CityQuests = shared("CityQuests")
 local CampQuests = shared("CampQuests")
+local Museum = shared("Museum")
 
 local QuestProps = {}
 
@@ -1501,6 +1502,108 @@ local function build(season: string?): { Group }
 		add(stand.pieces, "Banner", "Block", -3.4, 5.4, -0.25, 3.4, 2.4, 0.08, BLUE, { m = "Fabric", text = "GO METEORS", tc = GOLD, ts = "none", both = true, font = "LuckiestGuy", pad = 0.1 })
 		table.insert(out, stand)
 	end
+	-- ---- The Midnight Museum (shared/Museum, CityQuests.torn): the painting's five torn pieces
+	-- round the city, each in its own spot till picked up, and Old Mo, the night guard, at the
+	-- museum's steps after dark. (The museum itself, the frame and the heist wing: client/Museum.)
+	do
+		local q = byId.museum
+		local NIGHT, GILT = "#1d2d5a", "#d4af37"
+		-- A torn scrap of The Midnight Garden: dark blue night, a gold moon or star painted on it,
+		-- ragged edges (small chips turned off its sides), lying at a tilt.
+		local function scrap(P: { Piece }, u: number, y: number, v: number, ry: number, rx: number, k: number)
+			add(P, "Scrap", "Block", u, y, v, 2.4, 0.06, 1.8, NIGHT, { m = "Fabric", ry = ry, rx = rx })
+			local c, s_ = math.cos(ry), math.sin(ry)
+			local function on(du: number, dv: number): (number, number)
+				return u + du * c + dv * s_, v - du * s_ + dv * c
+			end
+			local a1, b1 = on(1.1, 0.7)
+			add(P, "ScrapTear", "Block", a1, y + 0.01, b1, 0.7, 0.07, 0.6, NIGHT, { m = "Fabric", ry = ry + 0.6, rx = rx })
+			local a2, b2 = on(-1.0, -0.75)
+			add(P, "ScrapTear", "Block", a2, y + 0.01, b2, 0.6, 0.07, 0.5, NIGHT, { m = "Fabric", ry = ry - 0.5, rx = rx })
+			local a3, b3 = on(0.4, -0.1)
+			add(P, "ScrapPaint", "Cylinder", a3, y + 0.05, b3, 0.04, 0.7, 0.7, GILT, { rz = HALF_PI, ry = ry, lod = "fine" })
+			local a4, b4 = on(-0.5, 0.35)
+			add(P, "ScrapPaint", "Block", a4, y + 0.05, b4, 0.9, 0.04, 0.3, "#3d6b4a", { ry = ry + 0.2, lod = "fine" })
+			local a5, b5 = on(-0.15, 0.95)
+			add(P, "ScrapFrame", "Block", a5, y + 0.04, b5, 1.6, 0.08, 0.14, GILT, { m = "Metal", ry = ry, rx = rx, lod = "fine" })
+			local _ = k
+		end
+		for k, t in CityQuests.torn() do
+			local g = at(`tornPiece:{k}`, q.id, t.thing, 0, k)
+			local P = g.pieces
+			if t.where == "steamer" then
+				-- A noodle bar's street stall: a little table, a stack of bamboo steamers, the scrap
+				-- poking out from under the top one's lid.
+				add(P, "StallTable", "Block", 0, 1.5, 0, 3.6, 0.24, 2.2, "#7a2a22", { m = "Wood", solid = true })
+				for _, e in { { -1.6, -0.9 }, { 1.6, -0.9 }, { -1.6, 0.9 }, { 1.6, 0.9 } } do
+					add(P, "StallLeg", "Block", e[1], 0.7, e[2], 0.2, 1.4, 0.2, "#5a1f19", { m = "Wood" })
+				end
+				for j = 0, 2 do
+					add(P, "Steamer", "Cylinder", -0.4, 1.86 + j * 0.5, 0, 0.48, 1.7, 1.7, "#c9a46a", { rz = HALF_PI, m = "Wood" })
+					add(P, "SteamerBand", "Cylinder", -0.4, 1.86 + j * 0.5, 0, 0.12, 1.78, 1.78, "#a07d48", { rz = HALF_PI, m = "Wood", lod = "fine" })
+				end
+				add(P, "SteamerLid", "Cylinder", -0.4, 3.36, 0, 0.3, 1.8, 1.8, "#b8925a", { rz = HALF_PI, m = "Wood" })
+				add(P, "LidKnob", "Ball", -0.4, 3.6, 0, 0.4, 0.3, 0.4, "#8a6a3e", { s = "Egg", m = "Wood", lod = "fine" })
+				scrap(P, 0.6, 3.3, 0.5, 0.5, -0.25, k)
+				add(P, "Bowl", "Ball", 1.1, 1.85, -0.3, 1, 0.5, 1, "#f5f0e6", { s = "Egg" })
+				add(P, "Chopsticks", "Block", 1.1, 2.15, -0.3, 0.08, 0.08, 1.4, "#6d4c33", { ry = 0.4, lod = "fine" })
+			elseif t.where == "crates" then
+				-- A fishmonger's crates stacked by the door, the scrap wedged between the top two.
+				for j, c in { { -0.8, 0.7, 0, 0 }, { 0.9, 0.7, 0.1, 0.1 }, { 0, 2.1, 0, -0.1 } } do
+					add(P, "FishCrate", "Block", c[1], c[2], c[3], 1.8, 1.4, 1.6, "#9c7a4e", { m = "WoodPlanks", ry = c[4], solid = true })
+					add(P, "CrateSlat", "Block", c[1], c[2] + 0.2, c[3] + 0.81, 1.7, 0.22, 0.06, "#7d5f3a", { m = "WoodPlanks", ry = c[4], lod = "fine" })
+					local _ = j
+				end
+				add(P, "Ice", "Block", 0, 2.86, 0, 1.6, 0.12, 1.4, "#e8f4f8", { m = "Ice" })
+				for j = 0, 2 do
+					add(P, "Fish", "Ball", -0.5 + j * 0.5, 2.98, -0.2 + j * 0.15, 0.4, 0.3, 1.2, "#9fb3c2", { s = "Egg", m = "Metal", ry = 0.3 * j })
+				end
+				scrap(P, 0.95, 1.5, 0.85, -0.3, -1.3, k)
+			elseif t.where == "door" then
+				-- A brass rope stand by the bank's doors, the scrap caught on its rope.
+				for _, e in { -1.6, 1.6 } do
+					add(P, "RopePost", "Cylinder", e, 1.5, 0, 3, 0.3, 0.3, GILT, { rz = HALF_PI, m = "Metal", solid = true })
+					add(P, "RopeFoot", "Cylinder", e, 0.08, 0, 0.16, 1.1, 1.1, GILT, { rz = HALF_PI, m = "Metal" })
+					add(P, "RopeTop", "Ball", e, 3.05, 0, 0.45, 0.45, 0.45, GILT, { m = "Metal" })
+				end
+				for j = 0, 4 do
+					local x = -1.4 + j * 0.7
+					add(P, "Rope", "Block", x, 2.55 - math.sin(j / 4 * math.pi) * 0.45, 0, 0.75, 0.2, 0.2, "#8e1b1b", { m = "Fabric", rz = (j - 2) * -0.25 })
+				end
+				scrap(P, 0.2, 1.75, 0.1, 0.2, -1.35, k)
+			elseif t.where == "lostfound" then
+				-- The arena's lost-and-found box: a cap, a foam finger, an umbrella, the scrap on top.
+				add(P, "LostBox", "Block", 0, 1.1, 0, 3, 2.2, 2, "#1565c0", { m = "Wood", solid = true })
+				add(P, "LostSign", "Block", 0, 1.3, 1.02, 2.8, 0.9, 0.06, "#1565c0", { text = "LOST & FOUND", tc = "#ffd23f", ts = "none", font = "LuckiestGuy", pad = 0.1, ry = math.pi })
+				add(P, "Cap", "Ball", -0.8, 2.35, -0.2, 0.9, 0.5, 0.9, "#c62828", { s = "Egg", m = "Fabric" })
+				add(P, "CapPeak", "Block", -0.8, 2.25, 0.35, 0.7, 0.06, 0.5, "#c62828", { m = "Fabric", lod = "fine" })
+				add(P, "FoamFinger", "Block", 0.9, 2.9, -0.4, 0.7, 1.6, 0.3, "#ffd23f", { m = "Fabric", rz = -0.2 })
+				add(P, "Umbrella", "Cylinder", 1.3, 1.9, 0.5, 3.4, 0.14, 0.14, "#263238", { rz = HALF_PI - 0.35 })
+				scrap(P, 0, 2.24, 0.2, -0.2, 0, k)
+			else
+				-- A crate of old records out on the step, the scrap tucked in among them.
+				add(P, "RecordCrate", "Block", 0, 0.8, 0, 2.6, 1.6, 1.8, "#b07a3c", { m = "WoodPlanks", solid = true })
+				for j = 0, 7 do
+					add(P, "Record", "Block", -1.05 + j * 0.3, 1.55, 0, 0.06, 1.5, 1.5, if j % 3 == 0 then "#1b1b1b" elseif j % 3 == 1 then "#c62828" else "#f9a825", { rz = 0.15 })
+				end
+				add(P, "RecordSign", "Block", 0, 0.9, 0.92, 2.2, 0.7, 0.06, "#fafafa", { text = "50c", tc = "#1b1b1b", ts = "none", font = "PermanentMarker", pad = 0.1, ry = math.pi })
+				scrap(P, 0.3, 2.2, 0, 0.1, -1.35, k)
+			end
+			table.insert(out, g)
+		end
+		-- Old Mo, the night guard, at the foot of the museum's steps after dark (his riddle is a
+		-- step: he waves when you've all five pieces).
+		local sp = Museum.spots()
+		local mo = person("museumGuard", q.id, sp.guard, 0, DONE, "nightguard", "Old Mo")
+		mo.night = true
+		mo.wave, mo.waveTill = 6, 6
+		add(mo.pieces, "GuardLantern", "Cylinder", 1.6, 0.6, 0.6, 1.2, 0.8, 0.8, "#2b2b33", { rz = HALF_PI, m = "Metal" })
+		add(mo.pieces, "GuardLanternGlow", "Block", 1.6, 0.65, 0.6, 0.55, 0.7, 0.55, "#ffd27a", { m = "Neon", t = 0.1, light = { colour = "#ffcf7a", range = 12, brightness = 0.8 } })
+		-- The sleeping guard in the heist wing's gallery, in his chair (shared/Museum.GUARD).
+		local gd = Museum.spot(Museum.GUARD.a, Museum.GUARD.l + 1.4, Museum.P, 0, 1)
+		person("museumSleeper", q.id, gd, 0, DONE, "sleeper", "")
+	end
+
 	-- ---- The cliff camps' everyday quests (shared/CampQuests) -----------------------------------
 	-- A pine (the camps' own: one of the towns' pine trees, client/TownTrees).
 	local function pine(P: { Piece }, u: number, y: number, v: number, h: number)

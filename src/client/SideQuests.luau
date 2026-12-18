@@ -123,6 +123,10 @@ local function signs(m: Model, head: BasePart, name: string, mark: boolean): Tex
 		sign.Parent = m
 		label = text
 	end
+	if name == "" then
+		-- (Nameless: the Midnight Museum's sleeping guard.)
+		return label
+	end
 	local tag = Instance.new("BillboardGui")
 	tag.Name = "Name"
 	tag.Size = UDim2.fromScale(10, 1.2)
