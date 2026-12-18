@@ -107,10 +107,14 @@ local function go(ctx: any, payload: any, duelEvent: RemoteEvent)
 		local s = require(ReplicatedStorage.Shared.Game.store).useGame.getState() :: any
 		car = require(ReplicatedStorage.Shared.Licence).raceCarOf(require(ReplicatedStorage.Shared.Game.data), require(ReplicatedStorage.Shared.Game.raceCar), s.cars or {}, s.raceCar, s.level)
 	end
+	-- (A race started on the Cartopia Dragway goes back to driving, at the end of the strip.)
+	local onStrip = type(started.extra) == "table" and started.extra.dragway ~= nil
 	DragStrip.run(ctx, started, car, function()
 		conn:Disconnect()
 		LiveDuels.racing = false
-		ctx.open("race", "live")
+		if not onStrip then
+			ctx.open("race", "live")
+		end
 	end, {
 		title = `Live race vs {name}`,
 		quote = function(res: any): string?

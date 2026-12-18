@@ -90,7 +90,7 @@ function Trial.act(self: any, s: any, arg: any, userId: number): (any?, string?)
 	return { week = week, place = place, medal = MEDAL[place] or `#{place}`, bucks = p.bucks, coins = p.coins, trophies = p.trophies }, nil
 end
 
-function Trial.start(self: any, _s: any, _arg: any, car: any, myPi: number, userId: number): (any?, string?)
+function Trial.start(self: any, _s: any, arg: any, car: any, myPi: number, userId: number): (any?, string?)
 	local trial, data = self.mods.game("trial"), self.mods.data
 	local week = trial.trialWeek()
 	local v = trial.trialVenue(week)
@@ -110,7 +110,15 @@ function Trial.start(self: any, _s: any, _arg: any, car: any, myPi: number, user
 		venue = v.id,
 		weatherSeed = `trial-{week}`,
 		ghost = chase,
-		extra = { week = week, target = chase, ghost = ghost, before = board(self):best(week, userId) },
+		-- arg.dragway: run on the Cartopia Dragway, in that lane (server/DragLanes sent the player
+		-- there), instead of on this week's venue. The run and its time count the same.
+		extra = {
+			week = week,
+			target = chase,
+			ghost = ghost,
+			before = board(self):best(week, userId),
+			dragway = if type(arg) == "table" and (arg.dragway == 1 or arg.dragway == 2) then arg.dragway else nil,
+		},
 	},
 		nil
 end

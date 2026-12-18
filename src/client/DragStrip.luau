@@ -29,6 +29,8 @@ local DayNight = require(script.Parent.DayNight)
 local Sfx = require(script.Parent.Sounds.Sfx)
 local Builder = require(ReplicatedStorage.Shared.Models.Builder) :: any
 local venues = require(Game.scene_venues) :: any
+local Dragway = require(ReplicatedStorage.Shared:WaitForChild("Dragway")) :: any
+local Players = game:GetService("Players")
 
 local DragStrip = {}
 
@@ -47,6 +49,29 @@ local ORIGIN = Vector3.new(-30000, 0, 0) -- far from every town and its countrys
 local FALLBACK = { "pizza", "donut", "burger", "diner", "house", "motel", "carwash", "tires", "gas", "bowling", "icecream", "house" }
 
 local LIT = { "#ff1744", "#ff1744", "#ffab00" } -- the countdown's lamps, lit
+-- On the Cartopia Dragway (shared/Dragway) the cars stop short of its sand trap.
+local DRAGWAY_RUN_OUT = Dragway.SHUTDOWN - Dragway.LENGTH - 25
+
+-- The Cartopia Dragway's frame as the race screen's: its start line, local +z up the strip and +x
+-- toward lane 1 (the strip's +u).
+local function dragwayFrame(): CFrame
+	return CFrame.new(Dragway.SX, Dragway.TOP, Dragway.SZ) * CFrame.Angles(0, math.pi, 0)
+end
+DragStrip.dragwayFrame = dragwayFrame
+
+-- Everything of a player's character (their avatar and the car round it) that draws, shown or
+-- hidden on this screen only.
+local function setShown(character: Model?, shown: boolean)
+	if not character then
+		return
+	end
+	local v = if shown then 0 else 1
+	for _, d in character:GetDescendants() do
+		if (d:IsA("BasePart") or d:IsA("Decal")) and (d :: any).LocalTransparencyModifier ~= v then
+			(d :: any).LocalTransparencyModifier = v
+		end
+	end
+end
 
 -- The views the 🎥 button (or C) steps through during a race (scene/raceCam.ts DRAG_VIEWS), the
 -- pick kept for the next race. The chase is the race's own camera.
@@ -343,6 +368,18 @@ export type Live = {
 function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extras: Extras?)
 	local spec, rival, venue = started.spec, started.rival, started.venue or {}
 	local ex: Extras = extras or {}
+	-- On the Cartopia Dragway (started.extra.dragway: my lane, 1 or 2) the race runs on the real
+	-- strip in the Hub, not a far-off venue: no venue street, haze or horizon, and my real car is
+	-- moved down my lane as the race goes, so everyone watching sees it.
+	local drag: number? = if type(started.extra) == "table" and (started.extra.dragway == 1 or started.extra.dragway == 2) then started.extra.dragway else nil
+	local FRAME = if drag then dragwayFrame() else CFrame.new(ORIGIN)
+	local meX = if drag == 2 then -LANE else LANE
+	local themX = -meX
+	local runOutLen = if drag then DRAGWAY_RUN_OUT else RUN_OUT
+	if drag then
+		venue = table.clone(venue)
+		venue.name, venue.icon = Dragway.NAME, "🏁"
+	end
 	local live = ex.live
 	local r = DragRace.new(spec)
 	-- The race is over for this screen: both across the line, or in a live race, me.
@@ -351,7 +388,12 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	end
 	local len = spec.track * STUDS_PER_M
 	local look = venues.venue(venue.id or "main")
-	local world, far = buildStrip(look.id, venue.dist)
+	local world: Instance, far: Model? = workspace, nil
+	if drag then
+		world = workspace:FindFirstChild("Dragway", true) or workspace
+	else
+		world, far = buildStrip(look.id, venue.dist)
+	end
 	-- The venue's haze, as RaceScene's fog: the far end of the road is lost in it.
 	-- Roblox draws the sky in the fog's colour (the web keeps its blue sky dome out of the fog), so the
 	-- venue's pale haze turned the whole sky white-grey and, under the result screen's dim, the race
@@ -360,14 +402,16 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	-- (The fog belongs to the race's cars folder: it can't outlive the race, DayNight.Fog.)
 	local carsFolder = Instance.new("Folder")
 	carsFolder.Name = "RaceCars"
-	carsFolder.Parent = world
-	local fog = { color = hex(look.fog):Lerp(hex(look.sky), 0.5), near = look.fogNear * S * 1.25, far = look.fogFar * S * 1.25, owner = carsFolder }
-	DayNight.setRaceFog(fog)
+	carsFolder.Parent = if drag then workspace else world
+	local fog = if drag then nil else { color = hex(look.fog):Lerp(hex(look.sky), 0.5), near = look.fogNear * S * 1.25, far = look.fogFar * S * 1.25, owner = carsFolder }
+	if fog then
+		DayNight.setRaceFog(fog)
+	end
 	-- (Both cars' spoilers and custom panels, so neither comes out as grey boxes. A live race waits
 	-- less, as the other player's countdown has already begun.)
 	Remote.meshesForRacers({ car, rival }, if live then 1.5 else 4)
-	local meModel, meFlame, meTrail, meSmoke, meBack = placeCar(car.model, Paint.jobOf(car), car.hat, car.mods, car.panels, car.trim, car.skin, car.modSkin, LANE, carsFolder)
-	local themModel, themFlame, themTrail, themSmoke, themBack = placeCar(rival.model, { color = rival.color }, nil, rival.mods, rival.panels, rival.trim, rival.skin, rival.modSkin, -LANE, carsFolder)
+	local meModel, meFlame, meTrail, meSmoke, meBack = placeCar(car.model, Paint.jobOf(car), car.hat, car.mods, car.panels, car.trim, car.skin, car.modSkin, meX, carsFolder)
+	local themModel, themFlame, themTrail, themSmoke, themBack = placeCar(rival.model, { color = rival.color }, nil, rival.mods, rival.panels, rival.trim, rival.skin, rival.modSkin, themX, carsFolder)
 	if spec.ghost then
 		-- A solo run's ghost: see-through, as the web's trial ghost.
 		for _, d in themModel:GetDescendants() do
@@ -378,9 +422,57 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		end
 	end
 	local bar = world:FindFirstChild("StartLights") :: Model
-	local lamps = {}
+	-- Each lamp of the countdown (on the Dragway's tree, the bulbs facing both lanes), and the
+	-- Dragway's green GO bulbs.
+	local lamps: { { BasePart } } = {}
+	local goLamps: { BasePart } = {}
 	for i = 1, 3 do
-		lamps[i] = bar:FindFirstChild(`Lamp{i}`) :: BasePart
+		lamps[i] = {}
+		for _, name in { `Lamp{i}`, `Lamp{i}B` } do
+			local l = bar and bar:FindFirstChild(name)
+			if l and l:IsA("BasePart") then
+				table.insert(lamps[i], l)
+			end
+		end
+	end
+	if drag and bar then
+		for _, name in { "Go", "GoB" } do
+			local l = bar:FindFirstChild(name)
+			if l and l:IsA("BasePart") then
+				table.insert(goLamps, l)
+			end
+		end
+	end
+	-- Whose real cars are on the strip: mine (moved down my lane by this screen) and, in a live
+	-- race, the other racer's (moved by their game); both hidden here behind the race's own cars.
+	local localPlayer = Players.LocalPlayer
+	local myRoot: BasePart? = nil
+	local myHumanoid: Humanoid? = nil
+	local rootY = 0
+	local themPlayer: Player? = nil
+	if drag then
+		local character = localPlayer.Character
+		myRoot = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if myRoot then
+			rootY = FRAME:PointToObjectSpace(myRoot.Position).Y
+		end
+		-- The race carries the car (as the stunt park's loop does): the avatar's own walking
+		-- controls stand aside until it's over.
+		myHumanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if myHumanoid then
+			myHumanoid.PlatformStand = true
+		end
+		local vs = tonumber(started.extra.vs)
+		themPlayer = if vs then Players:GetPlayerByUserId(vs) else nil
+	end
+	local function showReal(shown: boolean)
+		if not drag then
+			return
+		end
+		setShown(localPlayer.Character, shown)
+		if themPlayer then
+			setShown(themPlayer.Character, shown)
+		end
 	end
 
 	-- The town's HUD steps aside for the race's own screen, laid out the same way (the web's
@@ -417,7 +509,19 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		raceGui:Destroy()
 		carsFolder:Destroy()
 		hudGui.Enabled = true
-		DayNight.endRaceFog(fog)
+		if fog then
+			DayNight.endRaceFog(fog)
+		end
+		if drag then
+			showReal(true)
+			local root = myRoot
+			if root and root.Parent then
+				root.AssemblyLinearVelocity = Vector3.zero
+			end
+			if myHumanoid and myHumanoid.Parent then
+				myHumanoid.PlatformStand = false
+			end
+		end
 		cam.FieldOfView = oldFov
 		TownCamera.setPaused(false)
 		onExit()
@@ -743,10 +847,10 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	local function coast(dt: number, th: any)
 		for i, racer in { r.me, th } do
 			local ro = runOut[i]
-			if racer.finished ~= nil and ro.z < len + RUN_OUT then
-				local left = math.max(1, len + RUN_OUT * 0.92 - ro.z)
+			if racer.finished ~= nil and ro.z < len + runOutLen then
+				local left = math.max(1, len + runOutLen * 0.92 - ro.z)
 				ro.v = math.max(0, ro.v - (ro.v * ro.v) / (2 * left) * dt)
-				ro.z = math.min(len + RUN_OUT, ro.z + ro.v * dt)
+				ro.z = math.min(len + runOutLen, ro.z + ro.v * dt)
 			end
 		end
 	end
@@ -785,15 +889,26 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 			end
 		end
 		local mz, tz = carZ(1, me), carZ(2, th)
-		meModel:PivotTo(CFrame.new(ORIGIN + Vector3.new(LANE, 0, mz)))
-		themModel:PivotTo(CFrame.new(ORIGIN + Vector3.new(-LANE, 0, tz)))
+		meModel:PivotTo(FRAME * CFrame.new(meX, 0, mz))
+		themModel:PivotTo(FRAME * CFrame.new(themX, 0, tz))
 		-- The trails ride just over the road at each car's back bumper.
-		meFlame.CFrame = CFrame.new(ORIGIN + Vector3.new(LANE, 0.5, mz - meBack))
+		meFlame.CFrame = FRAME * CFrame.new(meX, 0.5, mz - meBack)
 		meTrail.Enabled = me.burning == true
-		themFlame.CFrame = CFrame.new(ORIGIN + Vector3.new(-LANE, 0.5, tz - themBack))
+		themFlame.CFrame = FRAME * CFrame.new(themX, 0.5, tz - themBack)
 		themTrail.Enabled = th.burning == true
-		;(meSmoke.Parent :: BasePart).CFrame = CFrame.new(ORIGIN + Vector3.new(LANE, 0.6, mz - 9 * CAR_SCALE))
-		;(themSmoke.Parent :: BasePart).CFrame = CFrame.new(ORIGIN + Vector3.new(-LANE, 0.6, tz - 9 * CAR_SCALE))
+		;(meSmoke.Parent :: BasePart).CFrame = FRAME * CFrame.new(meX, 0.6, mz - 9 * CAR_SCALE)
+		;(themSmoke.Parent :: BasePart).CFrame = FRAME * CFrame.new(themX, 0.6, tz - 9 * CAR_SCALE)
+		-- On the Dragway, my real car keeps pace down my lane (everyone else's view of the race),
+		-- and the real cars stay hidden behind the race's own.
+		local root = myRoot
+		if drag and root and root.Parent then
+			local at = FRAME * Vector3.new(meX, rootY, mz)
+			local fwd = FRAME:VectorToWorldSpace(Vector3.new(0, 0, 1))
+			root.CFrame = CFrame.lookAt(at, at + fwd)
+			root.AssemblyLinearVelocity = fwd * runOut[1].v
+			root.AssemblyAngularVelocity = Vector3.zero
+		end
+		showReal(false)
 		local t = DragRace.time(r)
 		meSmoke.Enabled = r.spin or (me.launched and t < 0.6)
 		themSmoke.Enabled = th.launched and t < 0.6
@@ -802,16 +917,16 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		local pace = math.min(1, me.speed / 80)
 		local lead = math.max(mz, tz)
 		-- It is tracked every frame, even under a picked view, so the view can hand back to it.
-		local want = ORIGIN + Vector3.new(LANE * 0.5, 22, mz - 42 - pace * 8)
+		local want = Vector3.new(meX * 0.5, 22, mz - 42 - pace * 8)
 		chasePos = if chasePos then chasePos:Lerp(want, math.min(1, dt * 8)) else want
 		local pos = chasePos :: Vector3
-		local look = ORIGIN + Vector3.new(LANE * 0.3, 3, math.min(mz + 30 + (lead - mz) * 0.3, len + RUN_OUT + 40))
+		local look = Vector3.new(meX * 0.3, 3, math.min(mz + 30 + (lead - mz) * 0.3, len + runOutLen + 40))
 		local fov = 55
 		-- The view picked by the 🎥 button (raceCam.ts dragViewCam).
 		if dragView ~= "chase" then
 			local vp = cam.ViewportSize
-			local p, a, extra = viewCam(dragView, LANE, mz, -LANE, tz, nose, vp.Y > vp.X)
-			pos, look, fov = ORIGIN + p, ORIGIN + a, 55 + extra
+			local p, a, extra = viewCam(dragView, meX, mz, themX, tz, nose, vp.Y > vp.X)
+			pos, look, fov = p, a, 55 + extra
 		end
 		-- A change of view glides over from where the camera was, carried along with the car.
 		local carAt = Vector3.new(0, 0, mz)
@@ -834,11 +949,11 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		end
 		camPos, lastAt = pos, look
 		cam.FieldOfView = fov
-		cam.CFrame = CFrame.lookAt(pos, look)
+		cam.CFrame = CFrame.lookAt(FRAME * pos, FRAME * look)
 
 		-- The far hills and skyline ride along with the camera (RaceVenues Horizon).
 		if far then
-			far:PivotTo(CFrame.new(ORIGIN.X, ORIGIN.Y, (camPos :: Vector3).Z))
+			far:PivotTo(FRAME * CFrame.new(0, 0, (camPos :: Vector3).Z))
 		end
 
 		-- The countdown bar: the reds come on with the count (amber on the last), all green at GO.
@@ -853,16 +968,32 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 			wasLaunched = true
 			Sfx.shift(type(r.launch) == "string" and r.launch:sub(1, 7) == "PERFECT")
 		end
-		for i, lamp in lamps do
-			local on = counting and (n == 0 or i <= 4 - n)
-			lamp.Color = if not on then hex("#3a1010") elseif n == 0 then hex("#00e676") else hex(LIT[i])
+		for i, set in lamps do
+			for _, lamp in set do
+				if drag then
+					-- The Dragway's tree: its three ambers come on with the count, then GO alone.
+					local on = counting and n > 0 and i <= 4 - n
+					lamp.Color = Color3.fromHex(tostring(lamp:GetAttribute(if on then "On" else "Off")))
+					lamp.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
+				else
+					local on = counting and (n == 0 or i <= 4 - n)
+					lamp.Color = if not on then hex("#3a1010") elseif n == 0 then hex("#00e676") else hex(LIT[i])
+					lamp.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
+				end
+			end
+		end
+		for _, lamp in goLamps do
+			local on = counting and n == 0 and not over()
+			lamp.Color = Color3.fromHex(tostring(lamp:GetAttribute(if on then "On" else "Off")))
 			lamp.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
 		end
-		local camAt = (camPos :: Vector3) - ORIGIN
-		local shown = camAt.Z < (-0.85 - 1.6) * S or camAt.Y < 2 * S or camAt.Y > 3.6 * S
-		for _, d in bar:GetDescendants() do
-			if d:IsA("BasePart") then
-				d.LocalTransparencyModifier = if shown then 0 else 1
+		if not drag and bar then
+			local camAt = camPos :: Vector3
+			local shown = camAt.Z < (-0.85 - 1.6) * S or camAt.Y < 2 * S or camAt.Y > 3.6 * S
+			for _, d in bar:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.LocalTransparencyModifier = if shown then 0 else 1
+				end
 			end
 		end
 

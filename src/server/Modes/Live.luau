@@ -41,7 +41,8 @@ function Live.start(self: any, _s: any, arg: any, _car: any, _myPi: number, user
 		-- Both racers get the same street and sky.
 		venue = self.mods.venues.pickVenue(id).id,
 		weatherSeed = id,
-		extra = { duel = id, vs = vs },
+		-- (On the Cartopia Dragway, each racer's lane, so their game draws it there: server/DragLanes.)
+		extra = { duel = id, vs = vs, dragway = duels:lane(userId) },
 	},
 		nil
 end

@@ -220,7 +220,7 @@ function RacewayHud.layout()
 		end
 	end
 	local flashY = FLASH_Y
-	for _, name in { "RaceHint", "RacewayGo" } do
+	for _, name in { "RaceHint", "DragwayHint", "RacewayGo" } do
 		local b = r:FindFirstChild(name) :: GuiObject?
 		-- (Down in the sewer under Meridian, the Grand Prix banner keeps out of the way.)
 		if b and b:IsA("GuiObject") and name == "RaceHint" then

@@ -10,7 +10,7 @@
 -- ring road again. The main grandstand faces the strip from its -x side; the timing tower, the
 -- best-times board and the fan zone sit past the return road.
 --
--- Positions in the strip's own frame: u across (+u toward world -x: the driver's right looking up
+-- Positions in the strip's own frame: u across (+u toward world -x: the driver's left looking up
 -- the strip) and s along it (s = 0 the start line, s = LENGTH the
 -- finish). toWorld turns them into world x, z. Plain numbers so plain Luau (tests) can read the
 -- layout; colours and parts are made only in build.
@@ -319,7 +319,7 @@ function Dragway.build(parent: Instance): Model
 			local n = math.floor(len / 8)
 			for i = 0, n - 1 do
 				if i % 2 == 0 then
-					part(walls, "BarrierStripe", Vector3.new(1.7, 1.2, 8), at(u, 3.1, s0 + i * 8 + 4), RED, { Material = M.SmoothPlastic })
+					part(walls, "BarrierStripe", Vector3.new(1.7, 1.2, 7.8), at(u, 3.1, s0 + i * 8 + 4), RED, { Material = M.SmoothPlastic })
 				end
 			end
 		end
@@ -414,7 +414,7 @@ function Dragway.build(parent: Instance): Model
 	sign(fin, Enum.NormalId.Front, "FINISH", Vector2.new(640, 96), GOLD)
 	sign(fin, Enum.NormalId.Back, "FINISH", Vector2.new(640, 96), GOLD)
 	-- Each lane's board over its lane, facing back down the strip (toward the grandstand and the
-	-- line): lane number, elapsed time and speed (server/Dragway writes them).
+	-- line): lane number, elapsed time and speed (server/DragLanes writes them).
 	for i, lane in { 1, -1 } do
 		local u = lane * S.LANE
 		local board = part(gantry, `Board{i}`, Vector3.new(13, 7.4, 0.8), at(u, GH + 5, S.LENGTH), DARK, { Material = M.SmoothPlastic, CastShadow = true })
@@ -441,7 +441,7 @@ function Dragway.build(parent: Instance): Model
 		end
 		lbl("Lane", `LANE {i}`, 8, 44, if i == 1 then SEAT_BLUE:Lerp(WHITE, 0.3) else ORANGE)
 		lbl("Time", "0.000", 60, 96, hexc("#ffe066"))
-		lbl("Speed", "--- MPH", 166, 50, WHITE)
+		lbl("Speed", "--- KM/H", 166, 50, WHITE)
 	end
 
 	-- ── Staging: the drive in, lane signs and the burnout box's water ──────────────────────────
@@ -461,6 +461,27 @@ function Dragway.build(parent: Instance): Model
 	part(stage, "ArchTrim", Vector3.new((S.WALL + 3) * 2 + 5, 0.8, 2.4), at(0, AH - 1.4, S.STAGE.s0 + 14), GOLD, { Material = M.Metal })
 	sign(arch, Enum.NormalId.Front, "CARTOPIA DRAGWAY", Vector2.new(720, 92), WHITE)
 	sign(arch, Enum.NormalId.Back, "CARTOPIA DRAGWAY", Vector2.new(720, 92), WHITE)
+	-- A tall roadside sign beside the drive in, facing both ways along the ring road, so drivers
+	-- going round the hub see where the strip is before they reach it.
+	do
+		local pu, ps0, ps1 = S.WALL + 20, S.STAGE.s0 - 6, S.STAGE.s0 + 22
+		local pm = (ps0 + ps1) / 2
+		for _, ps in { ps0 + 3, ps1 - 3 } do
+			part(stage, "PylonLeg", Vector3.new(1.6, 30, 1.6), at(pu, 15, ps), STEEL, { Material = M.Metal, CastShadow = true })
+			part(stage, "PylonFoot", Vector3.new(3, 0.8, 3), at(pu, 0.4, ps), CONCRETE, { Material = M.Concrete })
+		end
+		local top = part(stage, "PylonSign", Vector3.new(1.2, 9, ps1 - ps0), at(pu, 25, pm), NAVY, { CastShadow = true })
+		part(stage, "PylonTrim", Vector3.new(1.9, 0.8, ps1 - ps0 + 1), at(pu, 29.9, pm), GOLD, { Material = M.Metal })
+		part(stage, "PylonTrim", Vector3.new(1.9, 0.8, ps1 - ps0 + 1), at(pu, 20.1, pm), GOLD, { Material = M.Metal })
+		local low = part(stage, "PylonSub", Vector3.new(1.2, 4.4, ps1 - ps0 - 4), at(pu, 17, pm), ORANGE)
+		for _, face in { Enum.NormalId.Left, Enum.NormalId.Right } do
+			sign(top, face, "CARTOPIA DRAGWAY", Vector2.new(560, 180), WHITE)
+			sign(low, face, "DRAG RACING", Vector2.new(480, 92), WHITE, true)
+		end
+		for k = -3, 3 do
+			part(stage, "PylonBulb", Vector3.new(0.8, 0.8, 0.8), at(pu, 30.8, pm + k * 3.6), hexc("#fff3c4"), { Shape = Enum.PartType.Ball, Material = M.Neon, CanCollide = false })
+		end
+	end
 	-- Lights strung under the arch.
 	for k = -6, 6 do
 		part(stage, "ArchBulb", Vector3.new(0.9, 0.9, 0.9), at(k * 4.2, AH - 2.4, S.STAGE.s0 + 14), hexc("#fff3c4"), { Shape = Enum.PartType.Ball, Material = M.Neon, CanCollide = false })
@@ -572,7 +593,7 @@ function Dragway.build(parent: Instance): Model
 		part(stand, "RoofBeam", Vector3.new(G.u1 - G.u0 + 8, 1.4, 1.2), at((G.u0 + G.u1) / 2 - 4, roofY, s), STEEL, { Material = M.Metal })
 	end
 	slab(stand, "Roof", G.u0 - 8, G.u1, G.s0 - 2, G.s1 + 2, roofY + 0.7, roofY + 1.9, WHITE, { Material = M.Metal, CastShadow = true })
-	slab(stand, "RoofEdge", G.u0 - 9, G.u0 - 7, G.s0 - 2, G.s1 + 2, roofY - 4, roofY + 2, NAVY, { Material = M.Metal })
+	slab(stand, "RoofEdge", G.u0 - 9, G.u0 - 7, G.s0 - 2.2, G.s1 + 2.2, roofY - 4, roofY + 2, NAVY, { Material = M.Metal })
 	for k = 0, 3 do
 		local s0 = G.s0 + k * len / 4 + 6
 		local b = part(stand, "RoofBanner", Vector3.new(0.4, 4.2, len / 4 - 12), at(G.u0 - 9.3, roofY - 1, s0 + (len / 4 - 12) / 2), NAVY)
@@ -660,15 +681,19 @@ function Dragway.build(parent: Instance): Model
 		end
 		slab(fan, "TowerFloor", tu - 11, tu + 11, ts - 11, ts + 11, H, H + 1.2, CONCRETE, { Material = M.Concrete })
 		slab(fan, "TowerBack", tu - 11, tu - 10, ts - 11, ts + 11, H + 1.2, H + 12, NAVY)
-		slab(fan, "TowerGlass", tu + 10.4, tu + 11, ts - 11, ts + 11, H + 1.2, H + 11, hexc("#9fd8ff"), { Material = M.Glass, Transparency = 0.45 })
+		slab(fan, "TowerGlass", tu + 10.4, tu + 11, ts - 10, ts + 10, H + 1.2, H + 11, hexc("#9fd8ff"), { Material = M.Glass, Transparency = 0.45 })
 		slab(fan, "TowerSideL", tu - 11, tu + 11, ts - 11, ts - 10, H + 1.2, H + 12, NAVY)
 		slab(fan, "TowerSideR", tu - 11, tu + 11, ts + 10, ts + 11, H + 1.2, H + 12, NAVY)
 		slab(fan, "TowerRoof", tu - 12.5, tu + 12.5, ts - 12.5, ts + 12.5, H + 12, H + 13.4, WHITE, { Material = M.Metal, CastShadow = true })
-		local nameBoard = part(fan, "TowerName", Vector3.new(0.6, 4, 22), at(tu + 11.3, H + 15.8, ts), NAVY)
+		local nameBoard = part(fan, "TowerName", Vector3.new(0.6, 4, 22), at(tu + 11.3, H + 15.4, ts), NAVY)
 		sign(nameBoard, Enum.NormalId.Right, "TIMING", Vector2.new(400, 72), GOLD)
 		-- A stair up the back.
 		for k = 0, 11 do
 			slab(fan, "TowerStep", tu - 14, tu - 11, ts - 11 + k * 1.7, ts - 11 + k * 1.7 + 1.7, k * 2.5, k * 2.5 + 0.6, STEEL, { Material = M.DiamondPlate })
+			-- Each tread on its own post (a steel stair, open underneath).
+			if k > 0 then
+				slab(fan, "TowerStepPost", tu - 12.8, tu - 12.2, ts - 10.6 + k * 1.7, ts - 10 + k * 1.7, 0, k * 2.5, STEEL, { Material = M.Metal })
+			end
 		end
 	end
 	-- The best-times board: this week's quickest runs (server/Dragway writes the rows).
@@ -733,6 +758,9 @@ function Dragway.build(parent: Instance): Model
 			slab(fan, "PicnicTop", bu - 3, bu + 3, bs - 5, bs + 5, 3, 3.6, hexc("#a1887f"), { Material = M.Wood })
 			for _, d in { -4.4, 4.4 } do
 				slab(fan, "PicnicSeat", bu + d - 1, bu + d + 1, bs - 5, bs + 5, 1.8, 2.3, hexc("#8d6e63"), { Material = M.Wood })
+				for _, e in { -3.5, 3.5 } do
+					slab(fan, "PicnicSeatLeg", bu + d - 0.3, bu + d + 0.3, bs + e - 0.3, bs + e + 0.3, 0, 1.8, STEEL, { Material = M.Metal })
+				end
 			end
 			slab(fan, "PicnicLeg", bu - 0.4, bu + 0.4, bs - 0.4, bs + 0.4, 0, 3, STEEL, { Material = M.Metal })
 			local um = part(fan, "Parasol", Vector3.new(0.6, 9, 9), at(bu, 8, bs) * CFrame.Angles(0, 0, math.pi / 2), if k % 2 == 0 then RED else SEAT_BLUE, { Shape = Enum.PartType.Cylinder, Material = M.Fabric, CanCollide = false })
@@ -764,7 +792,7 @@ function Dragway.build(parent: Instance): Model
 				end
 				for s0 = kerbS + 45.5, K.s1 - 24, 33 do
 					-- A wheel stop in every third bay's end, for texture.
-					slab(park, "WheelStop", math.min(edge + side * 16.5, edge + side * 17.5), math.max(edge + side * 16.5, edge + side * 17.5), s0 - 2.4, s0 + 2.4, 0, 0.5, YELLOW, { Material = M.Concrete })
+					slab(park, "WheelStop", math.min(edge + side * 14.5, edge + side * 15.5), math.max(edge + side * 14.5, edge + side * 15.5), s0 - 2.4, s0 + 2.4, 0, 0.5, YELLOW, { Material = M.Concrete })
 				end
 			end
 			-- Arrows down each aisle.
@@ -786,7 +814,7 @@ function Dragway.build(parent: Instance): Model
 		-- A sign at the way in.
 		local pu = K.entry
 		for _, k in { -1, 1 } do
-			part(park, "ParkSignPost", Vector3.new(0.8, 14, 0.8), at(pu + k * 16, 7, kerbS + 8), STEEL, { Material = M.Metal })
+			part(park, "ParkSignPost", Vector3.new(0.8, 13.6, 0.8), at(pu + 24 + k * 5.5, 6.8, kerbS + 8), STEEL, { Material = M.Metal })
 		end
 		local b = part(park, "ParkSign", Vector3.new(14, 4, 0.6), at(pu + 24, 12, kerbS + 8), SEAT_BLUE)
 		sign(b, Enum.NormalId.Back, "PARKING", Vector2.new(300, 86), WHITE, true)
@@ -866,7 +894,7 @@ function Dragway.build(parent: Instance): Model
 		-- A paddock sign at the lane in.
 		local pu = S.RETURN.u - S.RETURN.half - 8
 		for _, k in { -1, 1 } do
-			part(pits, "PaddockSignPost", Vector3.new(0.8, 14, 0.8), at(pu, 7, D.lane + k * 16), STEEL, { Material = M.Metal })
+			part(pits, "PaddockSignPost", Vector3.new(0.8, 14, 0.8), at(pu, 7, D.lane + k * 13), STEEL, { Material = M.Metal })
 		end
 		local b = part(pits, "PaddockSign", Vector3.new(0.6, 4, 30), at(pu, 13, D.lane), NAVY)
 		sign(b, Enum.NormalId.Right, "PADDOCK", Vector2.new(400, 60), GOLD)
