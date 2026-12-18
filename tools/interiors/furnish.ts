@@ -399,8 +399,10 @@ export function furnish(k: Kit): Cabin | null {
         if (!hollow) cutLid(k, ['paint', 'stripe'], t[0], t[1], t[2], t[3], f - 0.02, lid + 0.03, true)
         // (And anything else of the body's own running through it low down, like a glowing spine.)
         cutLid(k, ['display', 'dark', 'black'], t[0], t[1], t[2], t[3], f - 0.02, lid - 0.015, true, true)
-        // (A glass house drawn as a closed box sunk into the body has a floor of glass, too.)
-        if (!hollow) cutLid(k, ['glass'], t[0] - 0.01, t[1] + 0.01, t[2] - 0.01, t[3] + 0.01, f - 0.01, lid + 0.03, true)
+        // (A glass house drawn as a closed box sunk into the body has a floor of glass, too. Only
+        // that flat floor goes: a canopy's side windows lean in over the tub, and cutting them
+        // left a hole in the side of the cabin you could see the sky through.)
+        if (!hollow) cutLid(k, ['glass'], t[0] - 0.01, t[1] + 0.01, t[2] - 0.01, t[3] + 0.01, f - 0.01, lid + 0.01, true, false, 0.97)
         // (In a hollow body only its flat glass floor goes, low over the seats; a raked screen stays.)
         else cutLid(k, ['glass'], t[0] - 0.01, t[1] + 0.01, t[2] - 0.01, t[3] + 0.01, f - 0.01, f + 0.1, true, false, 0.97)
         hit = caster(shellOf(k, ['paint', 'glass']))
