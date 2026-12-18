@@ -20,12 +20,14 @@
 local Prefs = {}
 Prefs.markFound = nil :: ((Player, string) -> boolean)?
 Prefs.keepIce = nil :: ((Player, string) -> ())?
+-- (Hollow Pines Funland's Golden Tickets and power the same way: shared/ThemePark encode.)
+Prefs.keepPark = nil :: ((Player, string) -> ())?
 Prefs.hasFound = function(_player: Player, _id: string): boolean
 	return false
 end
 
 -- The places that can be found (their Warp rows wait until then; shared/Places.FINDABLE).
-Prefs.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true }
+Prefs.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true }
 local function cleanFound(raw: any): { string }
 	local out = {}
 	if type(raw) == "table" then
@@ -36,6 +38,14 @@ local function cleanFound(raw: any): { string }
 		end
 	end
 	return out
+end
+
+-- Hollow Pines Funland's tickets and power as shared/ThemePark encodes them, or nil.
+local function cleanPark(raw: any): string?
+	if type(raw) ~= "string" or #raw > 24 or not string.match(raw, "^t=[cfr,]*;p=[01]$") then
+		return nil
+	end
+	return raw
 end
 
 -- The ice cave's puzzle as shared/IceCave encodes it, or nil if it isn't that.
@@ -135,6 +145,7 @@ function Prefs.clean(raw: any): any
 		ui = Prefs.cleanUi(t.ui),
 		found = cleanFound(t.found),
 		ice = Prefs.cleanIce(t.ice),
+		park = cleanPark(t.park),
 	}
 end
 
@@ -154,6 +165,7 @@ function Prefs.merge(current: any, raw: any): any
 	-- (What they've found, and the ice cave's puzzle, are the server's to say, not the client's.)
 	next.found = base.found
 	next.ice = base.ice
+	next.park = base.park
 	return next
 end
 
@@ -203,6 +215,12 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 				player:SetAttribute("IceVault", true)
 			end
 		end
+		if p.park and player:GetAttribute("ThemePark") == nil then
+			player:SetAttribute("ThemePark", p.park)
+			if string.find(p.park, "p=1", 1, true) then
+				player:SetAttribute("ParkPower", true)
+			end
+		end
 	end)
 	-- A place this player has found (Prefs.FINDABLE): kept with their settings from now on.
 	Prefs.markFound = function(player: Player, id: string): boolean
@@ -223,6 +241,15 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 			return
 		end
 		p.ice = ice
+		changed[player] = true
+	end
+	Prefs.keepPark = function(player: Player, text: string)
+		local p = current[player]
+		local park = cleanPark(text)
+		if not p or not park or p.park == park then
+			return
+		end
+		p.park = park
 		changed[player] = true
 	end
 	Prefs.hasFound = function(player: Player, id: string): boolean

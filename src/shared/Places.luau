@@ -320,6 +320,7 @@ Places.RUMOURS = {
 	{ id = "icecave", icon = "🧊", text = "Drivers swear a waterfall at the top of the mountain pass never thaws" },
 	{ id = "skyframe", icon = "🏗️", text = "Dockers say a crane by the Seaport still has its cab light on" },
 	{ id = "rooftop", icon = "🏙", text = "Couriers say a fire escape by Meridian's tallest tower keeps going up" },
+	{ id = "funland", icon = "🎡", text = "Campers in the southern pine hills hear an old fairground organ playing at night" },
 }
 
 -- ---- Secrets you've found (Warp menu) -----------------------------------------------------------
@@ -331,10 +332,11 @@ Places.SECRETS = {
 	{ id = "icecave", name = "Frostfall Cavern", sub = "The frozen falls on the Mountain Pass", icon = "🧊" },
 	{ id = "skyframe", name = "The Skyframe", sub = "The half-built tower by the Seaport", icon = "🏗️" },
 	{ id = "rooftop", name = "The Rooftop Run", sub = "A fire escape in downtown Meridian", icon = "🏙" },
+	{ id = "funland", name = "Hollow Pines Funland", sub = "The old fairground in the southern pines", icon = "🎡" },
 }
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
-Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true }
+Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true }
 
 -- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
 function Places.entered(id: string, x: number, y: number, z: number): boolean
@@ -348,6 +350,8 @@ function Places.entered(id: string, x: number, y: number, z: number): boolean
 		-- (Up the fire escape onto the run itself, not just by the dumpster in the alley.)
 		local si = shared("SkyRun").onRun(x, y, z)
 		return si ~= nil and si >= 3
+	elseif id == "funland" then
+		return shared("ThemePark").inside(x, z)
 	end
 	return Places.FINDABLE[id] == true and Places.inside(id, x, z)
 end
@@ -371,6 +375,10 @@ function Places.secretSpot(id: string): { [string]: number }?
 		-- In the alley, a few steps from the dumpster under the fire escape, facing it.
 		local w = shared("SkyRun").stands() and shared("SkyRun").WARP
 		return { x = w.x, y = w.y, z = w.z, lx = w.lx, lz = w.lz }
+	elseif id == "funland" then
+		-- On the dirt track just outside the chained gate, facing it.
+		local s = shared("ThemePark").GATE_SPOT
+		return { x = s.x, y = s.y, z = s.z, lx = s.lx, lz = s.lz }
 	end
 	return nil
 end

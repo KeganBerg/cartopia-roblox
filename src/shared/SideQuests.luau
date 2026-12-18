@@ -52,6 +52,11 @@ local SkyRun = (
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SkyRun"))
 		else (require :: any)("./SkyRun")
 ) :: any
+local ThemePark = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ThemePark"))
+		else (require :: any)("./ThemePark")
+) :: any
 
 local SideQuests = {}
 
@@ -620,6 +625,31 @@ local function build(): { Quest }
 			-- (All of it in the prize bundle: Kegan's 1,000,000 coins and 10,000 gems, nothing on top.)
 			pay = { coins = 0, coinsPerLevel = 0, bucks = 0 },
 			prize = { car = "stratos", aura = "stratosphere", coins = 1000000, gems = 10000 },
+		})
+	end
+	-- Secret: Hollow Pines Funland (shared/ThemePark), the fairground left to the woods in 1987.
+	-- Madame Zara's fortune machine on the midway wants three Golden Tickets (the Thunder Pine's
+	-- summit, the funhouse's mirror maze, the carousel's roof); with them the power comes back and
+	-- the Big Wheel's gate opens: the chest is in the top gondola. Kegan's prize (2026-12-18, "Build
+	-- it as shown"): the Midway Phantom, 25,000 + 2,500 a level, 750 gems, Last Rider, and the
+	-- Carnival Lights aura (x2 luck while worn).
+	do
+		local z = ThemePark.ZARA_AT
+		local c = ThemePark.CHEST
+		table.insert(quests, {
+			id = "funland",
+			name = "Hollow Pines Funland",
+			secret = true,
+			steps = {
+				{ x = z.x, y = z.y, z = z.z, text = "Madame Zara's fortune machine flickers: \"Three GOLDEN TICKETS wake the park. One on the Thunder Pine's summit, one lost in Laughing Jack's mirror maze, one on top of the carousel.\"" },
+				{ x = z.x, y = z.y, z = z.z, needs = "ParkPower", text = "Zara takes the tickets and the lights blaze back on! The Big Wheel's cage swings open. The last riders' chest waits in the top gondola." },
+				{ x = c.x, y = c.y, z = c.z, band = { c.y - 3, c.y + 9 }, needs = "ParkPower", text = "The last riders' chest! The Midway Phantom, the Carnival Lights aura and a fortune in coins and gems are yours." },
+			},
+			finish = "Secret Side Quest found!",
+			title = "Last Rider",
+			-- (25,000 + 2,500 a level: the level part as its pay, the rest in the bundle.)
+			pay = { coins = 0, coinsPerLevel = 2500 },
+			prize = { car = "phantom", aura = "carnival", coins = 25000, gems = 750 },
 		})
 	end
 	return quests

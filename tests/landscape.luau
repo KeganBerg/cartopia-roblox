@@ -82,7 +82,8 @@ return function(test)
 
 	test("landscape: trees stand clear of roads, water and each other's spot", function()
 		local trees = Landscape.trees("winter")
-		assert(#trees > 250 and #trees < 650, `{#trees} trees`)
+		-- (Up to ~170 of them are the thick pines round Hollow Pines Funland.)
+		assert(#trees > 250 and #trees < 820, `{#trees} trees`)
 		for _, t in trees do
 			local d = Landscape.road(t[1], t[2])
 			assert(d > 30, `tree on a road at {t[1]},{t[2]}`)

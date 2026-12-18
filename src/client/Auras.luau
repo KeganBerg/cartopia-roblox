@@ -568,6 +568,31 @@ Auras.LOOKS = {
 	},
 	-- The weekly events' auras (shared/EventDefs, server/Events): each week's theme gives its own
 	-- at 1,500 points. Never rolled.
+	-- Hollow Pines Funland's prize (shared/RollOdds.SECRET_AURAS: x2 luck while worn): a ring of
+	-- warm marquee bulbs turning round you like a carousel's, a second ring the other way, and
+	-- confetti in the park's colours tumbling down.
+	carnival = {
+		colors = { "#fff1b8", "#ff3b4e" },
+		blurb = "Carnival Lights: marquee bulbs turning round you, confetti falling",
+		icon = STAR,
+		emit = {
+			{ at = V(0, 2.6, 0), tex = PETAL, rate = 2, life = { 2.2, 2.8 }, speed = { 1.5, 2.5 }, spread = 70, size = { 0.3, 0.26 }, accel = V(0, -1.6, 0), spin = 160, drag = 1.2, flip = 12, colors = { "#ff3b4e" } },
+			{ at = V(0, 2.6, 0), tex = PETAL, rate = 2, life = { 2.2, 2.8 }, speed = { 1.5, 2.5 }, spread = 70, size = { 0.3, 0.26 }, accel = V(0, -1.6, 0), spin = 160, drag = 1.2, flip = 12, colors = { "#ffd23a" } },
+			{ at = V(0, 2.6, 0), tex = PETAL, rate = 2, life = { 2.2, 2.8 }, speed = { 1.5, 2.5 }, spread = 70, size = { 0.3, 0.26 }, accel = V(0, -1.6, 0), spin = 160, drag = 1.2, flip = 12, colors = { "#3ac6d1" } },
+			{ at = V(0, 2.6, 0), tex = PETAL, rate = 1.5, life = { 2.2, 2.8 }, speed = { 1.5, 2.5 }, spread = 70, size = { 0.3, 0.26 }, accel = V(0, -1.6, 0), spin = 160, drag = 1.2, flip = 12, colors = { "#8a4fd8" } },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 3, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 5, 6.2 }, light = 0.45, colors = { "#ffcf6a" }, locked = true },
+			disc({ "#ffb03a" }, 6.5, 0.5),
+		},
+		rings = {
+			{ y = FEET + 0.08, r = 2.5, width = 0.24, colors = { "#fff1b8", "#ff3b4e" }, spin = 0.3 },
+		},
+		-- The bulbs: warm points, little twinkles left behind like a marquee's chase.
+		orbits = {
+			{ n = 6, r = 2.3, y = 1.6, speed = 0.35, tilt = 0, emit = comet({ "#fff1b8", "#ffc24a" }, 0.75, 1) },
+			{ n = 4, r = 2.6, y = -1.4, speed = -0.28, tilt = 0, emit = comet({ "#ffe7a0", "#ff6a4a" }, 0.7, 1) },
+		},
+		trail = { width = 3, life = 0.9, colors = { "#fff1b8", "#ff3b4e" } },
+	},
 	ev_inferno = {
 		colors = { "#ffe066", "#ff3d00" },
 		blurb = "Inferno Rush: a whirl of fire and rising embers",

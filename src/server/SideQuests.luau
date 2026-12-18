@@ -31,6 +31,12 @@ local Catacombs = (
 		else (require :: any)("../shared/Catacombs")
 ) :: any
 
+local ThemePark = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ThemePark"))
+		else (require :: any)("../shared/ThemePark")
+) :: any
+
 local warn: (...any) -> () = (warn :: any) or print
 
 local SideQuests = {}
@@ -193,10 +199,11 @@ end
 
 -- The flags steps can need (Step.needs): the ice cave's vault open (set by client/IceCave's puzzle on
 -- the server), each Catacombs level done (the next level's quest needs the one before), and the
--- Rooftop Run done (the Sky Climb starts at its crow's nest).
-function SideQuests.flags(p: { [string]: number }, iceVault: boolean): { [string]: boolean }
+-- Rooftop Run done (the Sky Climb starts at its crow's nest), and Hollow Pines Funland's power on.
+function SideQuests.flags(p: { [string]: number }, iceVault: boolean, parkPower: boolean?): { [string]: boolean }
 	return {
 		IceVault = iceVault,
+		ParkPower = parkPower == true,
 		Cata1 = (p.cata1 or 0) >= Quests.DONE,
 		Cata2 = (p.cata2 or 0) >= Quests.DONE,
 		Cata3 = (p.cata3 or 0) >= Quests.DONE,
@@ -413,7 +420,7 @@ function SideQuests.start(pay: Pay)
 			local pos = root.Position
 			-- Only out past the mountains, where every quest is (and at the ice cave in the pass and
 			-- the Catacombs' shack in the south-east woods).
-			if math.max(math.abs(pos.X), math.abs(pos.Z)) < 4600 and not IceCave.near(pos.X, pos.Z) and not Catacombs.nearShack(pos.X, pos.Z) then
+			if math.max(math.abs(pos.X), math.abs(pos.Z)) < 4600 and not IceCave.near(pos.X, pos.Z) and not Catacombs.nearShack(pos.X, pos.Z) and not ThemePark.near(pos.X, pos.Z) then
 				continue
 			end
 			local id = player.UserId
@@ -422,7 +429,7 @@ function SideQuests.start(pay: Pay)
 			end
 			-- (touch yields while a finished quest is written and paid: off the Heartbeat.)
 			task.spawn(function()
-				local made = self:touch(id, pos.X, pos.Z, pos.Y, SideQuests.flags(self.progress[id] or {}, player:GetAttribute("IceVault") == true))
+				local made = self:touch(id, pos.X, pos.Z, pos.Y, SideQuests.flags(self.progress[id] or {}, player:GetAttribute("IceVault") == true, player:GetAttribute("ParkPower") == true))
 				if #made == 0 or not player.Parent then
 					return
 				end
