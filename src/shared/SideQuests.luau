@@ -516,6 +516,30 @@ local function build(): { Quest }
 			finish = "Comet's suited up just in time for tip-off!",
 		})
 	end
+	-- 14. Cat Up a Tree: three cats up park trees, each to fetch from its bough (up a ladder, up a
+	-- stack of crates, up a ladder a firefighter holds).
+	do
+		local c = CityQuests.cats()
+		local HOW = {
+			ladder = "Climb the ladder up to the bough and bring the cat down!",
+			crates = "No ladder here: hop up the stack of crates to the bough!",
+			crew = "Firefighter Jo's holding the ladder steady. Up you go!",
+		}
+		local steps: { Step } = {}
+		for k, t in c.trees do
+			local b = t.bough
+			-- (On the bough: the player's middle a little over its top.)
+			table.insert(steps, { x = b.x, y = b.y, z = b.z, reach = 5, band = { b.y + 0.5, b.y + 9 }, text = `Cat {k} of 3 is stuck up a tree in the park. {HOW[t.how]}` })
+		end
+		table.insert(quests, {
+			id = "cats",
+			name = "Cat Up a Tree",
+			secret = false,
+			giver = cityGiver(c.reyes, "Captain Reyes", "Three cats up three trees, and my crew's out on a call! You're a good climber, right?", "Three cats, not a scratch on them. We'll make a firefighter of you yet!"),
+			steps = steps,
+			finish = "All three cats safe and sound! Reyes gives you a fire helmet salute.",
+		})
+	end
 
 	-- Secret: Strange Signals (shared/StarCircle), the Star Circle's long chain (Kegan's plan,
 	-- 2026-12-18): a crop circle and the silo's radio (the chain's first two steps, as before), then
@@ -1016,6 +1040,8 @@ SideQuests.LOOKS = {
 	biscuit = { skin = "#ffdbac", shirt = "#80deea", pants = "#3f51b5", top = "hoodie", coat = "#ff7043", hair = "ponytail", hairColour = "#d84315", hold = "lead", pose = "wave" },
 	busker = { skin = "#8d5524", shirt = "#5d4037", pants = "#263238", top = "jacket", coat = "#4e342e", hair = "short", hairColour = "#1b1b1b", hat = "flat", hatColour = "#3e2723", beard = "#9e9e9e", glasses = true, pose = "wave" },
 	paint = { skin = "#c68642", shirt = "#fafafa", pants = "#5c6bc0", top = "tee", hair = "curly", hairColour = "#6a1b9a", hat = "beret", hatColour = "#ff7043", apron = "#e0d6c2", hold = "brush", pose = "wave" },
+	cats = { skin = "#a1665e", shirt = "#c62828", pants = "#212121", top = "jacket", coat = "#b71c1c", hair = "short", hairColour = "#1b1b1b", hat = "hard", hatColour = "#c62828", beard = "#1b1b1b", hold = "clipboard", pose = "wave" },
+	firefighter = { skin = "#ffdbac", shirt = "#f9a825", pants = "#263238", top = "jacket", coat = "#f9a825", hair = "ponytail", hairColour = "#6d4c41", hat = "hard", hatColour = "#fdd835", pose = "hold" },
 	mascot = { skin = "#e0ac69", shirt = "#1e3a8a", pants = "#1e3a8a", top = "hoodie", coat = "#1565c0", hair = "short", hairColour = "#3e2723", pose = "wave" },
 }
 SideQuests.byId = {} :: { [string]: Quest }

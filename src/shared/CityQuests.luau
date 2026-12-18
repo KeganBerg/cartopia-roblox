@@ -16,6 +16,8 @@
 --   CityQuests.busker()     Leroy at Meridian Square's subway steps, and where his guitar, its case
 --                           and his strings ended up
 --   CityQuests.paint()      Zia's blank wall on a park's edge, and four shops with her paint colours
+--   CityQuests.cats()       Captain Reyes at the fire station, and three park trees with a cat stuck
+--                           up each (a ladder, a stack of crates, a ladder a firefighter holds)
 --   CityQuests.mascot()     Comet, the Meteors' mascot, on the arena's plaza, and the four parts of
 --                           his costume left round downtown
 --
@@ -32,6 +34,7 @@ end
 local Metro = shared("Metro")
 local Businesses = shared("Businesses")
 local Harbour = shared("Harbour")
+local CityServices = shared("CityServices")
 
 local CityQuests = {}
 
@@ -378,6 +381,89 @@ function CityQuests.mascot(): { comet: Stand, parts: { any } }
 	local comet: Stand = { x = x, y = Metro.Y + 0.4, z = z, yaw = Metro.YAW + math.pi / 2, u = u, v = v }
 	mascotCache = { comet = comet, parts = chain(comet, CityQuests.COSTUME, {}) }
 	return mascotCache
+end
+
+-- ---- Cat Up a Tree -----------------------------------------------------------------------------
+-- Captain Reyes outside the fire station (shared/CityServices): three cats stuck up park trees
+-- (the city's own street trees, client/CityProps' "tree@1"), each on a bough out at the canopy's
+-- edge. Up the first by a ladder, the second by a stack of crates (on foot), the third by a ladder
+-- a firefighter holds. In each tree's frame (+v out from the trunk to the bough, y over its foot):
+CityQuests.BOUGH_Y = 10 -- the bough's top
+CityQuests.LADDER_H = 12 -- the ladder's climbable truss (whole studs: 2 a side), its foot on the ground
+CityQuests.CRATE_H = 2.5 -- each crate in the stairs (4 stacks: 2.5, 5, 7.5, 10)
+CityQuests.TREES = {
+	{ u = -854, v = 10036, how = "ladder" },
+	{ u = 119, v = 9698, how = "crates" },
+	{ u = -820, v = 10119, how = "crew" },
+}
+export type Tree = { x: number, y: number, z: number, yaw: number, scale: number, out: number, how: string, bough: Stand }
+-- The bough's middle, out from the trunk (r: the canopy's edge for a tree of this scale).
+function CityQuests.boughOut(scale: number): number
+	return 6 * scale + 0.3
+end
+local catsCache: any = nil
+function CityQuests.cats(): { reyes: Stand, trees: { Tree } }
+	if catsCache then
+		return catsCache
+	end
+	local fire: any = nil
+	for _, b in CityServices.buildings() do
+		if b.id == "firehouse" then
+			fire = b
+		end
+	end
+	-- (Out on the forecourt, to the side of the bays: its front faces +u.)
+	local u, v = fire.u + fire.front + 8, fire.v + 30
+	local x, z = Metro.toWorld(u, v)
+	local reyes: Stand = { x = x, y = Metro.Y + 0.4, z = z, yaw = Metro.YAW + math.pi / 2, u = u, v = v }
+	local props = Metro.props()
+	local trees: { Tree } = {}
+	for _, t in CityQuests.TREES do
+		-- The park tree there, and the way out from it with most room (nothing else within the
+		-- bough, the ladder or the crates' reach).
+		local tx, tz = Metro.toWorld(t.u, t.v)
+		local tree: any, best = nil, math.huge
+		for _, q in props do
+			if q.name == "tree@1" then
+				local d = (q.x - tx) ^ 2 + (q.z - tz) ^ 2
+				if d < best then
+					tree, best = q, d
+				end
+			end
+		end
+		local out = CityQuests.boughOut(tree.scale)
+		local bestYaw, room = 0, -1
+		for k = 0, 15 do
+			local yaw = k / 16 * math.pi * 2
+			local sx, sz = math.sin(yaw), math.cos(yaw)
+			local least = math.huge
+			for _, q in props do
+				if q ~= tree and q.name ~= "car" then
+					-- (Along the line from the trunk out past the ladder or the crates.)
+					for r = out - 2, out + 13, 3 do
+						least = math.min(least, (q.x - (tree.x + sx * r)) ^ 2 + (q.z - (tree.z + sz * r)) ^ 2)
+					end
+				end
+			end
+			if least > room then
+				bestYaw, room = yaw, least
+			end
+		end
+		local bx, bz = tree.x + math.sin(bestYaw) * out, tree.z + math.cos(bestYaw) * out
+		local bu, bv = Metro.toCity(bx, bz)
+		table.insert(trees, {
+			x = tree.x,
+			y = tree.y,
+			z = tree.z,
+			yaw = bestYaw,
+			scale = tree.scale,
+			out = out,
+			how = t.how,
+			bough = { x = bx, y = tree.y + CityQuests.BOUGH_Y, z = bz, yaw = bestYaw, u = bu, v = bv },
+		})
+	end
+	catsCache = { reyes = reyes, trees = trees }
+	return catsCache
 end
 
 return CityQuests
