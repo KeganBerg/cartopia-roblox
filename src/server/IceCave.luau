@@ -10,7 +10,9 @@
 -- The player's "IceCave" attribute holds what they've got ("have=c,v;lit=c;open=0", shared/IceCave
 -- encode); "IceVault" turns true once their wall is broken, which lets the chest finish the secret
 -- Side Quest (server/SideQuests: the step needs it). The quest pays once; after that the vault
--- stays open for them (client/IceCave reads the quest's progress).
+-- stays open for them (client/IceCave reads the quest's progress). keep(player, text) is told the
+-- state after every change (server/Prefs keeps it with their account and puts it back in the
+-- attribute on join), so leaving before the chest doesn't lose what they'd done.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,7 +21,7 @@ local Cave = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("IceC
 
 local IceCave = {}
 
-function IceCave.start(remotes: Instance)
+function IceCave.start(remotes: Instance, keep: ((Player, string) -> ())?)
 	local event = Instance.new("RemoteEvent")
 	event.Name = "IceCave"
 	event.Parent = remotes
@@ -27,9 +29,13 @@ function IceCave.start(remotes: Instance)
 	local last: { [number]: number } = {}
 
 	local function show(player: Player, s: any)
-		player:SetAttribute("IceCave", Cave.encode(s))
+		local text = Cave.encode(s)
+		player:SetAttribute("IceCave", text)
 		if s.open then
 			player:SetAttribute("IceVault", true)
+		end
+		if keep then
+			pcall(keep, player, text)
 		end
 	end
 
@@ -54,7 +60,8 @@ function IceCave.start(remotes: Instance)
 		end
 		local s = states[player.UserId]
 		if not s then
-			s = Cave.fresh()
+			-- (Where they'd got to last time, if server/Prefs put it back.)
+			s = Cave.decode(player:GetAttribute("IceCave") :: string?)
 			states[player.UserId] = s
 		end
 		-- (Feet: the spots are on the floor, the root about 3 over it.)

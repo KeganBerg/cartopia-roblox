@@ -438,6 +438,13 @@ function IceCave.start()
 				build()
 				waited += task.wait(0.1)
 			end
+			if inside and not built then
+				-- (Never into a cave that isn't there: they'd fall through the mountain.)
+				unflash(f)
+				moving = false
+				toast("The ice won't give... try again in a moment 🧊")
+				return
+			end
 			if character.Parent then
 				character:PivotTo(to)
 				root.AssemblyLinearVelocity = Vector3.zero
@@ -473,8 +480,8 @@ function IceCave.start()
 						toast(`The {name} pedestal glows...`)
 						sfx("sparkle")
 					elseif result == "open" then
+						-- (refresh plays the wall breaking: once, not twice.)
 						toast("The ice wall shatters! The Frozen Vault is open 🧊")
-						sfx("unlock")
 					elseif result == "wrong" then
 						toast("The lights go out... wrong order. The stars on the ice wall show the way ⭐")
 						sfx("error")
