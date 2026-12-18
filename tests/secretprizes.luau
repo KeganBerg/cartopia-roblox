@@ -23,6 +23,7 @@ local WANT = {
 	cove = { car = "tidebreaker", aura = "tidecaller", coins = 250000, gems = 2500, luck = 1.4 },
 	-- The Midnight Museum (the "New quests, secrets and OP prizes" doc, approved 02:36 UTC).
 	museum = { car = "nightglass", aura = "moonlight", coins = 650000, gems = 6500, luck = 1.85 },
+	phantom = { car = "hwyphantom", aura = "spectre", coins = 550000, gems = 5500, luck = 1.75 },
 }
 
 return function(test)

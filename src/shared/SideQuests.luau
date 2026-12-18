@@ -97,6 +97,12 @@ local Museum = (
 		else (require :: any)("./Museum")
 ) :: any
 
+local Phantom = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Phantom"))
+		else (require :: any)("./Phantom")
+) :: any
+
 local SideQuests = {}
 
 SideQuests.PAY = { coins = 600, coinsPerLevel = 200, secretBucks = 15 }
@@ -1175,6 +1181,49 @@ local function build(): { Quest }
 			-- (All of it in the prize bundle: Kegan's 650,000 coins and 6,500 gems, nothing on top.)
 			pay = { coins = 0, coinsPerLevel = 0, bucks = 0 },
 			prize = { car = "nightglass", aura = "moonlight", coins = 650000, gems = 6500 },
+		})
+	end
+	-- Secret: the Phantom of the Highway (shared/Phantom). A pale car races past on the highway at
+	-- night; four roadside memorials tell Danny Vale's story; at midnight flash your lights at his
+	-- car by his memorial and race it, three nights, three routes (server/Phantom keeps the clock).
+	-- Kegan's prize (2026-12-18, "Build it as proposed"): the Highway Phantom (134 PI), the Spectre
+	-- aura (x1.75 luck), 550,000 coins, 5,500 gems and the Ghost Racer title.
+	do
+		local sp = Phantom.spots()
+		local function at(p: any, text: string, extra: { [string]: any }?): Step
+			local st: Step = { x = p.x, y = p.y, z = p.z, text = text }
+			for k, v in (extra or {}) :: { [string]: any } do
+				(st :: any)[k] = v
+			end
+			return st
+		end
+		local mx, my, mz = Phantom.hw(Phantom.MID_V)
+		local function finish(k: number): any
+			local path = Phantom.ROUTES[k].path
+			local e = path[#path]
+			return { x = e[1], y = e[3], z = e[2] }
+		end
+		local car = Phantom.carAt()
+		table.insert(quests, {
+			id = "phantom",
+			name = Phantom.NAME,
+			secret = true,
+			steps = {
+				at({ x = mx, y = my, z = mz }, "A pale, glowing car tore past you and was gone! Highvale's old folk tell of a racer lost on this highway. Flowers mark a street corner in Highvale, two streets in from the highway.", { needs = "Night", reach = 30 }),
+				at(sp.rosa, "A roadside memorial: ROSA BELL, 1979. \"She raced the pale car through these streets.\" More flowers stand by the Farm Loop, up Highvale's west avenue.", { reach = 20 }),
+				at(sp.ray, "Another memorial: RAY OKORO, 1983. \"He chased it home and never caught it.\" One more stands along the Farm Loop's south side, east of Highvale.", { reach = 20 }),
+				at(sp.lucy, "LUCY HART, 1985. \"She flashed her lights and it raced her.\" The last memorial is on the highway itself, near the city.", { reach = 20 }),
+				at(sp.danny, `{Phantom.DRIVER}, 1958 to 1987. Fastest in Highvale. Still racing. Come back at MIDNIGHT: his car waits here. Stop in the box beside it and flash your lights to race it.`, { reach = 26 }),
+				at(finish(1), `You beat the Phantom! It howls away into the dark. Come back next midnight: it'll race you further.`, { needs = Phantom.KEYS[1], reach = 44 }),
+				at(finish(2), "Beaten twice! Next midnight it races you the longest way, out along the Farm Loop's south side.", { needs = Phantom.KEYS[2], reach = 44 }),
+				at(finish(3), `Three nights, three wins! The Phantom slows, fades... and leaves its car by {Phantom.DRIVER}'s memorial on the highway.`, { needs = Phantom.KEYS[3], reach = 44 }),
+				at(car, `The {Phantom.CAR_NAME} is yours! The Spectre aura, 550,000 coins, 5,500 gems and the Ghost Racer title too.`, { needs = Phantom.KEYS[3], reach = 22 }),
+			},
+			finish = "Secret Side Quest found!",
+			title = "Ghost Racer",
+			-- (All of it in the prize bundle: Kegan's 550,000 coins and 5,500 gems, nothing on top.)
+			pay = { coins = 0, coinsPerLevel = 0, bucks = 0 },
+			prize = { car = Phantom.CAR, aura = "spectre", coins = 550000, gems = 5500 },
 		})
 	end
 	return quests

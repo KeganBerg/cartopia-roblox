@@ -2768,6 +2768,8 @@ do
 	require(script.Lantern).start(remotes, sideQuests)
 	-- The Midnight Museum's plates in the heist wing (server/Museum).
 	require(script.Museum).start(remotes, sideQuests)
+	-- The Phantom of the Highway's midnight races (server/Phantom).
+	require(script.Phantom).start(remotes, sideQuests)
 	-- Gus's lost log pages round the sewer maze (server/SewerLog).
 	require(script.SewerLog).start(remotes, sideQuests)
 	-- The lost explorers' keepsakes round Frostfall Cavern (server/IceKeep).

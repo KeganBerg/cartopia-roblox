@@ -327,6 +327,8 @@ Places.RUMOURS = {
 	{ id = "cove", icon = "🏴‍☠️", text = "Fishermen on the lake bridge see a lantern at night in an old wreck's crow's nest" },
 	-- (The Meridian Museum in the old town, shared/Museum: its famous painting is missing.)
 	{ id = "museum", icon = "🖼️", text = "The old town museum's famous painting vanished, and its lights come on after dark" },
+	-- (The Phantom of the Highway, shared/Phantom: a pale car on the Highvale highway at night.)
+	{ id = "phantom", icon = "👻", text = "Late-night drivers swear a pale car races past them on the Highvale highway" },
 }
 
 -- ---- Secrets you've found (Warp menu) -----------------------------------------------------------

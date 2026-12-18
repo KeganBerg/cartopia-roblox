@@ -400,7 +400,8 @@ local function onEvent(e: any)
 		route = TrialRoutes.get(e.route)
 		if not route and type(e.info) == "table" then
 			-- A Hub Grand Prix race (server/HubRace): its look comes with it.
-			route = { id = e.route, name = e.info.name, color = e.info.color, race = true, laps = e.info.laps }
+			-- (And the Phantom of the Highway's races, client/Phantom: its own way out.)
+			route = { id = e.route, name = e.info.name, color = e.info.color, race = true, laps = e.info.laps, quit = e.info.quit }
 		end
 		if not route then
 			return
@@ -409,7 +410,7 @@ local function onEvent(e: any)
 		goAt = e.goAt
 		nextIdx = 1
 		-- In the race till it ends: no EXIT, LEAVE RACE instead (client/GetIn).
-		RaceLock.set("trial", quit)
+		RaceLock.set("trial", route.quit or quit)
 		showTimer()
 		setCp()
 		drawRings()
@@ -466,6 +467,9 @@ local function onEvent(e: any)
 			Sfx.win()
 			Juice.confetti(nil, { count = 34 })
 		end)
+	elseif e.op == "stop" then
+		-- (A race that shows its own ending: client/Phantom.)
+		stop()
 	elseif e.op == "cancel" then
 		local race = route and route.race
 		stop()

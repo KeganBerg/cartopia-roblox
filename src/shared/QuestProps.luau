@@ -29,6 +29,7 @@ local Lantern = shared("Lantern")
 local CityQuests = shared("CityQuests")
 local CampQuests = shared("CampQuests")
 local Museum = shared("Museum")
+local Phantom = shared("Phantom")
 
 local QuestProps = {}
 
@@ -1602,6 +1603,19 @@ local function build(season: string?): { Group }
 		-- The sleeping guard in the heist wing's gallery, in his chair (shared/Museum.GUARD).
 		local gd = Museum.spot(Museum.GUARD.a, Museum.GUARD.l + 1.4, Museum.P, 0, 1)
 		person("museumSleeper", q.id, gd, 0, DONE, "sleeper", "")
+	end
+	-- ---- The Phantom of the Highway (shared/Phantom): the four roadside memorials, always there
+	-- (the story is the town's). (The pale car itself, its races and its prize: client/Phantom.)
+	do
+		local sp = Phantom.spots()
+		for _, m in Phantom.MEMORIALS do
+			local at = sp[m.id]
+			local g = group(`memorial:{m.id}`, "phantom", at.x, at.y, at.z, at.yaw, 0, DONE)
+			for _, piece in Phantom.memorial(m, m.id == "danny") do
+				table.insert(g.pieces, piece)
+			end
+			table.insert(out, g)
+		end
 	end
 
 	-- ---- The cliff camps' everyday quests (shared/CampQuests) -----------------------------------
