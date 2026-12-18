@@ -793,7 +793,7 @@ local function midway()
 		local u, v = (hash(i, 1, 33) - 0.5) * 14, -150 + hash(i, 2, 33) * 90
 		local over = i % 3 == 0
 		local r = if over then mul(ry(i), rz(math.pi / 2)) else ry(i)
-		local cy = if over then 0.35 else 0.75
+		local cy = if over then 0.65 else 0.75 -- (the path's top is at 0.3)
 		local function at3(dx: number, dy: number, dz: number): (number, number, number)
 			return u + r[1] * dx + r[2] * dy + r[3] * dz, cy + r[4] * dx + r[5] * dy + r[6] * dz, v + r[7] * dx + r[8] * dy + r[9] * dz
 		end
@@ -801,9 +801,9 @@ local function midway()
 		-- (Two red stripes on every side, the carton's top rim folded out.)
 		for _, sx in { -0.18, 0.18 } do
 			local x, y, z = at3(sx, 0, 0)
-			part("PopcornStripe", "Block", x, y, z, 0.14, 0.9, 0.72, C.red, "SmoothPlastic", r, { fine = true })
+			part("PopcornStripe", "Block", x, y, z, 0.14, 0.88, 0.76, C.red, "SmoothPlastic", r, { fine = true })
 			x, y, z = at3(0, 0, sx)
-			part("PopcornStripe", "Block", x, y, z, 0.72, 0.9, 0.14, C.red, "SmoothPlastic", r, { fine = true })
+			part("PopcornStripe", "Block", x, y, z, 0.76, 0.88, 0.14, C.red, "SmoothPlastic", r, { fine = true })
 		end
 		local x, y, z = at3(0, 0.47, 0)
 		part("PopcornRim", "Block", x, y, z, 0.78, 0.06, 0.78, C.cream, "SmoothPlastic", r, { fine = true })
@@ -812,7 +812,7 @@ local function midway()
 			local kx, ky, kz
 			if over then
 				kx, ky, kz = at3((hash(i, k, 41) - 0.5) * 0.5, 0.7 + k * 0.25, (hash(i, k, 42) - 0.5) * 0.5)
-				ky = 0.12
+				ky = 0.42
 			else
 				kx, ky, kz = at3((hash(i, k, 41) - 0.5) * 0.4, 0.55, (hash(i, k, 42) - 0.5) * 0.4)
 			end
