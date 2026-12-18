@@ -20,6 +20,7 @@ local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :
 local Paint = require(Shared.Models:WaitForChild("Paint")) :: any
 local Catalog = require(Shared.Models:WaitForChild("Catalog")) :: any
 local PropHits = require(Shared:WaitForChild("PropHits")) :: any
+local Grand = require(Shared.Models:WaitForChild("Grand")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
 local FadeIn = require(script.Parent:WaitForChild("FadeIn"))
 
@@ -47,6 +48,39 @@ local LAMP_NIGHT = "#ffd27a"
 -- by them), and for every other kind the plain invisible shapes fitted to it (shared/PropHits),
 -- never its meshes (a mesh collides as its whole box: the lamp's curved pole stood an invisible
 -- wall out over the kerb).
+
+-- A suburb home's or roadside shop's own pieces a player stands on and bumps into, as in the towns
+-- (server/TownView): its blocks and wedges as drawn (not glass-thin or tiny bits), and its roof's
+-- meshes, which collide as their own shape (the packs' meshes keep Roblox's hull, exact for a
+-- roof). Before 2026-12-18 only the box below its roof was solid: a player on a pitched roof sank
+-- through the shingles to the top of the walls. Other meshes (shrubs, lamps, mailboxes) stay
+-- clear. `box` is its main walls (MetroEdge lot core, already scaled): a mesh counts as roof when
+-- it starts near or over their top and spans a fifth of their footprint.
+local function solidHome(m: Model, box: { number })
+	local at = m:GetPivot()
+	local top, area = box[5], box[3] * box[4]
+	for _, d in m:GetDescendants() do
+		if not d:IsA("BasePart") or d.Name == "Solid" or d.Name == "Hit" then
+			continue
+		end
+		local s = d.Size
+		if d.Transparency >= 0.9 or s.X + s.Y + s.Z < 3 then
+			continue
+		end
+		if d:IsA("MeshPart") then
+			local cf = at:ToObjectSpace(d.CFrame)
+			local rx, ry, rz = cf.RightVector, cf.UpVector, cf.LookVector
+			local hx = math.abs(rx.X) * s.X + math.abs(ry.X) * s.Y + math.abs(rz.X) * s.Z
+			local hy = math.abs(rx.Y) * s.X + math.abs(ry.Y) * s.Y + math.abs(rz.Y) * s.Z
+			local hz = math.abs(rx.Z) * s.X + math.abs(ry.Z) * s.Y + math.abs(rz.Z) * s.Z
+			if cf.Position.Y - hy / 2 < top - 2 or hx * hz < area * 0.2 then
+				continue
+			end
+		end
+		d.CanCollide = true
+		d.CanQuery = true
+	end
+end
 
 -- box: a solid box cars stop at, { x, z, width, depth, top } in the model's frame (the suburbs'
 -- houses and shops, shared/MetroEdge: their meshes aren't solid).
@@ -115,6 +149,9 @@ local function build(p: Prop, pool: { any }): Model?
 			return nil
 		end
 		m = copy:Clone() :: Model
+		if p.scale ~= 1 then
+			m:ScaleTo(m:GetScale() * p.scale)
+		end
 	else
 		if not Builder.complete(p.name) then
 			return nil
@@ -197,6 +234,9 @@ local function build(p: Prop, pool: { any }): Model?
 	end
 	if p.box then
 		local b = p.box
+		-- Its windows real glass that lights up at night, as the towns' and the city's services'.
+		Grand.glazeModel(m)
+		solidHome(m, b)
 		local solid = Instance.new("Part")
 		solid.Name = "Solid"
 		solid.Anchored = true
