@@ -95,6 +95,11 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
       const file = join(ROOT, 'build/auratex', n.image.key.slice(8) + '.png')
       if (existsSync(file)) images[n.image.key] = 'data:image/png;base64,' + readFileSync(file).toString('base64')
     }
+    // (And the Warp menu's world map, tools/worldmap/build.mjs: "worldmap:map".)
+    if (typeof n.image?.key === 'string' && n.image.key.startsWith('worldmap:') && !images[n.image.key]) {
+      const file = join(ROOT, 'build/worldmap', n.image.key.slice(9) + '.png')
+      if (existsSync(file)) images[n.image.key] = 'data:image/png;base64,' + readFileSync(file).toString('base64')
+    }
     for (const v of Object.values(n)) if (v && typeof v === 'object') findAura(v)
   }
   findAura(gui)
