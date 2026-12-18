@@ -4,8 +4,9 @@
 -- Each mod's own parts are a model of their own ("mod:<car>:<mod>", tools/models/export.test.tsx),
 -- drawn with that mod alone on the car. A mod can also take some of the car's own parts away (a
 -- roof rack goes where the roof gear was): Catalog.MOD_DROPS lists those, and the mod's model
--- carries the redrawn stand-ins (the car's trim without the roof gear). Two mods that take the
--- same part away would both bring a stand-in, so only the first, in slot order, keeps its own.
+-- carries the redrawn stand-ins (the car's trim without the roof gear), one for each part taken
+-- away (standIn finds which). Two mods that take the same part away would both bring a stand-in,
+-- so only the first, in slot order, keeps its own.
 -- A stance lifts or drops the body over bigger or smaller tyres.
 
 local Catalog = require(script.Parent.Catalog)
@@ -30,6 +31,45 @@ function Mods.key(mods: { string }?): string
 	local list = table.clone(mods)
 	table.sort(list)
 	return table.concat(list, ",")
+end
+
+-- How far apart two parts' entries are, in place and size together.
+local function apart(a: { any }, b: { any }): number
+	local d = 0
+	for _, f in { 2, 3, 4, 9, 10, 11 } do
+		d += math.abs(a[f] - b[f])
+	end
+	return d
+end
+
+-- The mod part (index into its model's entry `own`) that redraws the car's part `old`, not one
+-- already taken: the nearest in place and size in the same look. A mod's model brings one redraw
+-- per part it takes away; its own pieces can share that look (a wing's blade is in the body's
+-- paint), so the look alone doesn't tell them apart. With `anyLook`, a redraw whose look changed
+-- counts too when it's close (a body redrawn in a slightly other paint tone).
+local function standIn(own: { { any } }, old: { any }, taken: { [number]: number }, anyLook: boolean): number?
+	local best, bestD = nil, math.huge
+	for k, p in own do
+		if not taken[k] and p[12] == old[12] then
+			local d = apart(p, old)
+			if d < bestD then
+				best, bestD = k, d
+			end
+		end
+	end
+	if best or not anyLook then
+		return best
+	end
+	local near = 0.15 * (old[9] + old[10] + old[11])
+	for k, p in own do
+		if not taken[k] then
+			local d = apart(p, old)
+			if d < near and d < bestD then
+				best, bestD = k, d
+			end
+		end
+	end
+	return best
 end
 
 -- Fits `mods` onto a freshly built car `model` of type `carId` (its parts untouched since
@@ -85,21 +125,23 @@ function Mods.fit(model: Model, carId: string, mods: { string }?, build: (string
 			stance = d
 			continue
 		end
-		-- The looks of the parts this mod takes away: its parts in those looks are stand-ins, kept
-		-- only where this mod is first to take that look's part away.
-		local swaps: { [number]: boolean } = {}
-		for _, i in drops[d.id] or {} do
-			local look = parts and parts[i] and parts[i][12]
-			if look then
-				-- A part already gone (custom paint panels took its place) keeps none either.
-				swaps[look] = swaps[look] or (not claimed[i] and model:FindFirstChild(tostring(i)) ~= nil)
-			end
-			claimed[i] = true
-			gone[i] = true
-		end
 		local name = `mod:{carId}:{d.id}`
 		local m = build(name)
 		local own = Catalog.MODELS[name]
+		-- Which of the mod's parts stand in for the car parts it takes away (standFor[k] = i), and
+		-- whether each stand-in is kept: only where this mod is first to take that part away, and
+		-- not where custom paint panels already took its place.
+		local standFor: { [number]: number } = {}
+		local keep: { [number]: boolean } = {}
+		for _, i in drops[d.id] or {} do
+			keep[i] = not claimed[i] and model:FindFirstChild(tostring(i)) ~= nil
+			claimed[i] = true
+			gone[i] = true
+			local k = own and parts and parts[i] and standIn(own, parts[i], standFor, d.slot ~= "rims")
+			if k then
+				standFor[k] = i
+			end
+		end
 		if not m or not own then
 			continue
 		end
@@ -108,9 +150,10 @@ function Mods.fit(model: Model, carId: string, mods: { string }?, build: (string
 		for _, p in m:GetChildren() do
 			local i = tonumber(p.Name)
 			local look = i and own[i] and own[i][12]
-			if p:IsA("BasePart") and not (look and swaps[look] == false) then
+			local stands = i and standFor[i]
+			if p:IsA("BasePart") and not (stands and not keep[stands]) then
 				p.CFrame = pivot * p.CFrame
-				if look and swaps[look] then
+				if stands then
 					-- The car's own part redrawn, not the mod's: a mod skin leaves it be (Skins).
 					p:SetAttribute("StandIn", true)
 				end
