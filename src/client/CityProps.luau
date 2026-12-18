@@ -273,7 +273,7 @@ function CityProps.start()
 			local inCity = Metro.inside(p.X, p.Z, farthest) or MetroEdge.near(p.X, p.Z, farthest) or Downtown.inside(Landscape, p.X, p.Z, farthest)
 			for i = #built, 1, -1 do
 				local b = built[i]
-				if not inCity or (b.at - p).Magnitude > reachOf(b) + SLACK then
+				if not inCity or Detail.distance(b.at, p) > reachOf(b) + SLACK then
 					if b.model then
 						b.model:Destroy()
 						b.model = nil
@@ -291,7 +291,7 @@ function CityProps.start()
 				for iz = cz - span, cz + span do
 					for _, q in grid[key(ix, iz)] or {} do
 						if not q.model then
-							local d = (q.at - p).Magnitude
+							local d = Detail.distance(q.at, p)
 							if d < reachOf(q) then
 								table.insert(want, { prop = q, d = d })
 							end
@@ -321,7 +321,7 @@ function CityProps.start()
 				while #built >= most or partsNow >= partsMost do
 					local far, fi = -1, 0
 					for i, b in built do
-						local d = (b.at - p).Magnitude
+						local d = Detail.distance(b.at, p)
 						if d > far then
 							far, fi = d, i
 						end

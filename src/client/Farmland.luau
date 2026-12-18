@@ -57,6 +57,12 @@ local LEAD = 1.5
 local SINK = FarmProps.SINK -- the yard frame sits this far into the ground, so no gap shows under a wall
 -- Downtown's buildings are tall: their simple shapes show from further off.
 local CITY_MID, CITY_OUT_MID = 2600, 2800
+-- The shops' own buildings along Meridian's low streets (shared/Metro rowBuilding): their plain
+-- shapes, window picture and all, out to here (phones and low graphics settings: ROW_MID_LOW), so
+-- from a tower's roof the streets round it look as they do walked down. (Further off they're
+-- small under the towers, and the street's core stands in for them: client/Horizon.city.)
+local ROW_MID, ROW_OUT_MID = 1500, 1650
+local ROW_MID_LOW, ROW_OUT_MID_LOW = 800, 900
 -- The ground cover (grass clumps, flowers, stones: shared/GroundCover) only right round the
 -- player: cells whose nearest edge is within COVER studs (COVER_LOW on low graphics settings).
 local COVER, COVER_LOW, COVER_OUT = 130, 70, 50
@@ -76,6 +82,7 @@ type Farm = {
 	city: boolean?, -- a city block (CITY_NEAR_LOW on phones)
 	midAt: number?, -- how far its simple shape shows (MID if nil)
 	outMid: number?,
+	rows: boolean?, -- a low street's shop buildings (ROW_MID, closer on phones)
 	footing: boolean?, -- its simple shape's walls reach FOOTING studs under the ground
 	-- A tree (FarmProps "Model" piece) was left out of its near or mid shape while the trees'
 	-- meshes were on their way: built again once they're here.
@@ -468,8 +475,9 @@ function Farmland.start()
 				moving = {},
 				city = true,
 				-- (A tower's solid street floor shows from anywhere: the tower stands on it.)
-				midAt = if s.far then math.huge elseif s.tall > 0 then CITY_MID else nil,
-				outMid = if s.far then math.huge elseif s.tall > 0 then CITY_OUT_MID else nil,
+				midAt = if s.far then math.huge elseif s.rows then ROW_MID elseif s.tall > 0 then CITY_MID else nil,
+				outMid = if s.far then math.huge elseif s.rows then ROW_OUT_MID elseif s.tall > 0 then CITY_OUT_MID else nil,
+				rows = s.rows,
 			})
 		end
 		-- The fields' cells, made as the camera comes near and dropped once it's well away.
@@ -536,6 +544,14 @@ function Farmland.start()
 			end
 			return if f.near then d < OUT_NEAR else d < NEAR
 		end
+		-- Whether its simple shape shows at d (a little further to drop it than to make it).
+		local function wantsMid(f: Farm, d: number): boolean
+			local shown = f.mid ~= nil and f.mid.Parent ~= nil
+			if f.rows and low then
+				return d < (if shown then ROW_OUT_MID_LOW else ROW_MID_LOW)
+			end
+			return if shown then d < (f.outMid or OUT_MID) else d < (f.midAt or MID)
+		end
 		local function realize(f: Farm, d: number)
 			if f.redo and TownTrees.ready() then
 				-- (Its trees left out while their meshes loaded: its shapes again, with them.)
@@ -559,7 +575,7 @@ function Farmland.start()
 				fine:Destroy()
 				f.fine = nil
 			end
-			local wantMid = not wantNear and (if f.mid and f.mid.Parent then d < (f.outMid or OUT_MID) else d < (f.midAt or MID))
+			local wantMid = not wantNear and wantsMid(f, d)
 			if wantNear and not f.near then
 				f.near = build(f, "near", folder)
 			elseif not wantNear and f.near then
@@ -583,7 +599,7 @@ function Farmland.start()
 		local function place(f: Farm, d: number)
 			local wantNear = wantsNear(f, d)
 			local wantFine = wantNear and (if f.fine then d < (if low then OUT_FINE_LOW else OUT_FINE) else d < (if low then FINE_LOW else FINE))
-			local wantMid = not wantNear and (if f.mid and f.mid.Parent then d < (f.outMid or OUT_MID) else d < (f.midAt or MID))
+			local wantMid = not wantNear and wantsMid(f, d)
 			if (wantNear and not f.near) or (wantFine and not f.fine) or (wantMid and not f.mid) then
 				queue[f] = d
 			else

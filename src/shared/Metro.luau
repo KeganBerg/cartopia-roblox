@@ -50,7 +50,7 @@ local Harbour = shared("Harbour")
 local Metro = {}
 
 type Piece = { [string]: any }
-export type Spot = { x: number, y: number, z: number, yaw: number, pieces: { Piece }, tall: number, far: boolean? }
+export type Spot = { x: number, y: number, z: number, yaw: number, pieces: { Piece }, tall: number, far: boolean?, rows: boolean? }
 
 Metro.NAME = "MERIDIAN CITY"
 Metro.YAW = -3 * math.pi / 4 -- the web's towers' yaw: u runs along (cos, -sin), v along (sin, cos)
@@ -807,7 +807,10 @@ local function rowBuilding(out: { Piece }, l: Lot, m: { any }, winter: boolean)
 	local mh, mw, md, du, dv, hex, seed = m[2], m[3], m[4], m[5], m[6], m[8], m[9]
 	local lo = Metro.BASE
 	local tall = mh - lo
-	table.insert(out, { n = "Upper", s = "Block", u = du, y = SINK + lo + tall / 2, v = dv, w = mw, h = tall, d = md, c = hex, m = "SmoothPlastic", lod = "near", solid = true, win = true, shadow = true, seed = seed })
+	-- (Drawn from further off too, its plain shape with the window picture: past client/Farmland's
+	-- NEAR a low street would otherwise be only its row core, smaller and a different colour, a
+	-- different street from a tower's roof. Metro.spots puts these in a spot of their own.)
+	table.insert(out, { n = "Upper", s = "Block", u = du, y = SINK + lo + tall / 2, v = dv, w = mw, h = tall, d = md, c = hex, m = "SmoothPlastic", lod = "both", solid = true, win = true, shadow = true, seed = seed })
 	-- Which of its sides look onto a street (the cornice runs along those).
 	local trim = darker(hex, 0.78)
 	local cap = if winter then "#eef2f5" else darker(hex, 0.7)
@@ -841,7 +844,8 @@ local function rowBuilding(out: { Piece }, l: Lot, m: { any }, winter: boolean)
 	end
 end
 
-local function building(l: Lot, winter: boolean): { Piece }
+-- rows: where the shops' own buildings over a low street go (rowBuilding), if apart from the rest.
+local function building(l: Lot, winter: boolean, rows: { Piece }?): { Piece }
 	if l.garage then
 		return Garage.pieces(l.w, l.d, SINK + 0.4, l.faces[1], l.seed, winter)
 	end
@@ -854,7 +858,7 @@ local function building(l: Lot, winter: boolean): { Piece }
 	for k, m in masses(l) do
 		local y0, mh, mw, md, du, dv = m[1], m[2], m[3], m[4], m[5], m[6]
 		if m[7] then
-			rowBuilding(out, l, m, winter)
+			rowBuilding(rows or out, l, m, winter)
 			continue
 		end
 		if mw < 12 then
@@ -2207,9 +2211,16 @@ function Metro.spots(season: string?): { Spot }
 		end
 		add(b.u, b.v, furniture(b, winter, nil, season), 0)
 		for _, l in b.lots do
-			add(l.u, l.v, building(l, winter), l.h)
+			local rows: { Piece } = {}
+			add(l.u, l.v, building(l, winter, rows), l.h)
 			-- (Its solid street floor shows from anywhere: the towers stand on it.)
 			out[#out].far = true
+			-- A low street's shop buildings: their plain shapes from a good way off (client/Farmland
+			-- ROW_MID), so the street seen from a roof is the one walked down.
+			if #rows > 0 then
+				add(l.u, l.v, rows, l.h)
+				out[#out].rows = true
+			end
 		end
 	end
 	return out
