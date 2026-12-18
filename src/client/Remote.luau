@@ -51,6 +51,7 @@ local WHY = {
 	["paid crates restricted"] = "Gem crates aren't available where you live",
 	["no free crate"] = "No free crates of that kind left",
 	["crate complete"] = "You've won everything in that crate!",
+	["crate failed"] = "Couldn't open the crate. Try again.",
 	["not here"] = "They've left this server",
 	["friends only"] = "You can visit the towns of friends and crewmates",
 	["no town"] = "They haven't built a town in Cartopia yet",

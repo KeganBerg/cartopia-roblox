@@ -3,7 +3,7 @@
 -- round the player is still being built on a new server: the countryside's Terrain near them
 -- (server/Landscape sets the player's LandNear once nothing is left to build within 900 studs, and
 -- the Landscape folder's TerrainSeconds once all of it is in) and the far land past it
--- (client/Horizon.ready). So the empty view for those first seconds reads as loading, not broken.
+-- (client/Horizon.drawn: its first copy, not the sharp one, which can take another minute). So the empty view for those first seconds reads as loading, not broken.
 -- It fades out once the land is in, and gives up after GIVE_UP seconds whatever happens. It hides
 -- while any other card on screen (a menu, a pop-up, the plot picker) overlaps its spot.
 
@@ -16,7 +16,7 @@ local Horizon = require(script.Parent.Horizon) :: any
 
 local LandHint = {}
 
-local GIVE_UP = 150 -- seconds after joining
+local GIVE_UP = 90 -- seconds after joining
 local SHOW_AFTER = 1.5 -- seconds of missing land before it shows (no flash on a ready server)
 local BOTTOM = 104 -- above the HUD's bottom bar, phone and laptop
 
@@ -26,12 +26,16 @@ local function root(): Instance?
 	return hud and hud:FindFirstChild("Root")
 end
 
--- Is the land round this player in?
-local function landIn(): boolean
+-- How long the far land may keep the pill up once the ground round the player is in: the game is
+-- playable without it, and its meshes can take minutes to arrive on a slow connection.
+local FAR_WAIT = 20
+
+-- Is the land round this player in? (`waited`: seconds since joining.)
+local function landIn(waited: number): boolean
 	local world = workspace:FindFirstChild("World")
 	local folder = world and world:FindFirstChild("Landscape")
 	local terrain = (folder and folder:GetAttribute("TerrainSeconds") ~= nil) or Players.LocalPlayer:GetAttribute("LandNear") == true
-	return terrain and Horizon.ready == true
+	return terrain and (Horizon.drawn == true or waited >= FAR_WAIT)
 end
 
 -- The pill: navy, a soft white ring turning (a gradient arc, no hard ends) and the word.
@@ -164,30 +168,58 @@ local function covered(pill: Frame): boolean
 end
 
 function LandHint.start()
+	local pill: Frame? = nil
+	local stop: (() -> ())? = nil
+	local finished = false
+	-- Whatever happens to the check below, the pill is gone a little after GIVE_UP (it stayed on
+	-- screen for good in the live game, 2026-12-18).
+	task.delay(GIVE_UP + 2, function()
+		finished = true
+		local p, s = pill, stop
+		pill, stop = nil, nil
+		if p and p.Parent then
+			pcall(fadeOut, p, s or function() end)
+		elseif s then
+			pcall(s)
+		end
+	end)
 	task.spawn(function()
 		local started = os.clock()
 		local missing = 0
-		local pill: Frame? = nil
-		local stop: (() -> ())? = nil
-		while os.clock() - started < GIVE_UP do
-			if landIn() then
+		while not finished and os.clock() - started < GIVE_UP do
+			-- One step at a time under pcall: an error mid-check used to end this loop with the
+			-- pill still up, so it stayed on screen for the rest of the visit.
+			local ok, done = pcall(function(): boolean
+				if landIn(os.clock() - started) then
+					return true
+				end
+				missing += 0.25
+				if not pill and missing >= SHOW_AFTER then
+					local parent = root()
+					if parent then
+						pill, stop = build(parent)
+					end
+				end
+				if pill then
+					-- Out of the way of any card on screen; back once the spot is clear.
+					pill.Visible = not covered(pill)
+				end
+				return false
+			end)
+			if not ok then
+				warn(`[Cartopia] Loading pill: {done}`)
 				break
 			end
-			missing += 0.25
-			if not pill and missing >= SHOW_AFTER then
-				local parent = root()
-				if parent then
-					pill, stop = build(parent)
-				end
-			end
-			if pill then
-				-- Out of the way of any card on screen; back once the spot is clear.
-				pill.Visible = not covered(pill)
+			if done then
+				break
 			end
 			task.wait(0.25)
 		end
-		if pill and stop then
-			fadeOut(pill, stop)
+		finished = true
+		local p, s = pill, stop
+		pill, stop = nil, nil
+		if p and s then
+			fadeOut(p, s)
 		end
 	end)
 end
