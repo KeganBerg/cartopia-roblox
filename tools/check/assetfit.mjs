@@ -306,6 +306,7 @@ function zfight(parts, boxes, G) {
 // ---- Run ---------------------------------------------------------------------------------------
 const wanted = process.argv.slice(2).length ? process.argv.slice(2) : AREAS
 if (!process.env.NO_DUMP) {
+  fs.mkdirSync(DIR, { recursive: true })
   execFileSync('rojo', ['build', '-o', join(ROOT, 'build/place.rbxl')], { cwd: ROOT, stdio: 'inherit' })
   for (const a of wanted) {
     execFileSync('lune', ['run', 'tools/check/areadump.luau', 'build/place.rbxl', a, join(DIR, a + '.json')], { cwd: ROOT, stdio: ['ignore', 'inherit', 'inherit'], maxBuffer: 1 << 28 })
