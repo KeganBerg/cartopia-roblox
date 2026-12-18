@@ -11,7 +11,7 @@ local QuestProps = require("../src/shared/QuestProps")
 local Metro = require("../src/shared/Metro")
 local Harbour = require("../src/shared/Harbour")
 
-local CITY = { "fares", "dumplings", "crates" }
+local CITY = { "fares", "dumplings", "crates", "biscuit", "busker", "paint", "mascot" }
 
 -- How far (u, v) in the city's frame is from the nearest street's middle line.
 local function fromStreet(u, v)
@@ -43,7 +43,7 @@ local function onQuay(u, v)
 end
 
 return function(test)
-	test("city quests: three everyday quests in Meridian, givers on the sidewalk, at the usual pay", function()
+	test("city quests: seven everyday quests in Meridian, givers on the sidewalk, at the usual pay", function()
 		for _, id in CITY do
 			local q = Quests.byId[id]
 			assert(q and not q.secret and q.giver and q.giver.city, `{id} missing`)
@@ -79,6 +79,13 @@ return function(test)
 			local off = fromStreet(s.u, s.v)
 			assert(off > 14 and off < 24, `fare {k} stop {off} from the street`)
 		end
+		table.insert(people, { "tess", CityQuests.biscuit().tess })
+		table.insert(people, { "zia", CityQuests.paint().zia })
+		for _, list in { CityQuests.biscuit().trail, CityQuests.busker().lost, CityQuests.paint().shops, CityQuests.mascot().parts } do
+			for k, e in list do
+				table.insert(people, { `{e.name} {k}`, e.thing })
+			end
+		end
 		for k, o in d.orders do
 			table.insert(people, { `order {k}`, o.who })
 			assert(o.stop.district == "chinatown", `order {k} not in Chinatown`)
@@ -88,6 +95,9 @@ return function(test)
 			assert(off > 15 and off < 26, `{p[1]} {off} from the street`)
 			clear(p[1], p[2].x, p[2].z, 2.6)
 			assert(math.abs(p[2].y - (Metro.Y + 0.4)) < 0.05, `{p[1]} not on the sidewalk`)
+		end
+		for _, p in { { "leroy", CityQuests.busker().leroy }, { "comet", CityQuests.mascot().comet }, { "wall", CityQuests.paint().wall } } do
+			clear(p[1], p[2].x, p[2].z, 3)
 		end
 		for _, p in { { "hank", c.hank }, { "yard", c.yard }, { "pallet", c.pallet } } do
 			assert(onQuay(p[2].u, p[2].v), `{p[1]} not on the quay`)

@@ -1176,6 +1176,246 @@ local function build(season: string?): { Group }
 			table.insert(out, down)
 		end
 	end
+	-- A giver's group, to set what they hold when (Leroy's guitar once it's back).
+	local function giverGroup(id: string): Group?
+		for _, g in out do
+			if g.id == `giver:{id}` then
+				return g
+			end
+		end
+		return nil
+	end
+
+	-- 10. Where's Biscuit?: his trail (paw prints and half a bagel, a tipped bin, a dug-up
+	-- planter), Biscuit himself begging at the last shop, then sitting by Tess.
+	local function dog(P: { Piece }, u: number, y: number, v: number, turn: number)
+		local o: { Piece } = {}
+		local fur, dark = "#d9a35b", "#b07a3a"
+		add(o, "DogBody", "Ball", 0, 1.25, -0.1, 1.15, 1.2, 1.9, fur, { s = "Egg", m = "Fabric" })
+		add(o, "DogChest", "Ball", 0, 1.55, 0.55, 1.05, 1.25, 1.0, "#e8bd7a", { s = "Egg", m = "Fabric" })
+		add(o, "DogHead", "Ball", 0, 2.45, 0.85, 0.95, 0.9, 0.95, fur, { s = "Egg", m = "Fabric" })
+		add(o, "DogSnout", "Ball", 0, 2.3, 1.35, 0.55, 0.45, 0.6, "#e8bd7a", { s = "Egg", m = "Fabric" })
+		add(o, "DogNose", "Ball", 0, 2.4, 1.64, 0.2, 0.16, 0.14, "#1b1b1b", { s = "Egg" })
+		for _, e in { -1, 1 } do
+			add(o, "DogEar", "Ball", e * 0.48, 2.3, 0.75, 0.22, 0.75, 0.45, dark, { s = "Egg", m = "Fabric", rz = e * 0.25 })
+			add(o, "DogEye", "Ball", e * 0.22, 2.62, 1.25, 0.14, 0.16, 0.08, "#1b1b1b", { s = "Egg", lod = "fine" })
+			-- (Sitting: front legs straight down, back legs folded under.)
+			add(o, "DogLeg", "Block", e * 0.3, 0.6, 0.6, 0.26, 1.2, 0.26, fur, { m = "Fabric" })
+			add(o, "DogPaw", "Ball", e * 0.3, 0.1, 0.72, 0.32, 0.2, 0.42, "#e8bd7a", { s = "Egg", m = "Fabric", lod = "fine" })
+			add(o, "DogHaunch", "Ball", e * 0.42, 0.65, -0.55, 0.5, 0.9, 1.1, fur, { s = "Egg", m = "Fabric" })
+		end
+		add(o, "DogTail", "Block", 0, 0.75, -1.2, 0.2, 0.2, 1.1, dark, { m = "Fabric", rx = -0.5 })
+		add(o, "DogCollar", "Cylinder", 0, 2.0, 0.75, 0.16, 0.95, 0.95, "#c62828", { rz = HALF_PI, rx = 0.35 })
+		add(o, "DogTag", "Cylinder", 0, 1.78, 1.18, 0.05, 0.22, 0.22, "#ffd23f", { m = "Metal", lod = "fine", ry = HALF_PI, rz = HALF_PI })
+		put(P, o, u, y, v, turn)
+	end
+	do
+		local q = byId.biscuit
+		local b = CityQuests.biscuit()
+		local t = b.trail
+		-- 1: paw prints out of the shop's door and half a bagel.
+		local g1 = at("biscuitTrail:1", q.id, t[1].thing, 0, 1)
+		for k = 0, 5 do
+			local e = if k % 2 == 0 then -0.35 else 0.35
+			add(g1.pieces, "Paw", "Ball", e, 0.03, -1.5 + k * 1.1, 0.42, 0.06, 0.5, "#6b4a2e", { s = "Egg" })
+		end
+		add(g1.pieces, "Bagel", "Cylinder", 1.2, 0.2, 0.6, 0.4, 1.1, 1.1, "#c98a3e", { rz = HALF_PI })
+		add(g1.pieces, "BagelHole", "Cylinder", 1.2, 0.22, 0.6, 0.42, 0.4, 0.4, "#8a6a4a", { rz = HALF_PI, lod = "fine" })
+		table.insert(out, g1)
+		-- 2: a bin knocked over, a string of sausages gone from it.
+		local g2 = at("biscuitTrail:2", q.id, t[2].thing, 0, 2)
+		add(g2.pieces, "Bin", "Cylinder", 0, 0.95, 0, 3, 1.9, 1.9, "#455a64", { m = "Metal", ry = 0.4 })
+		add(g2.pieces, "BinLid", "Cylinder", 2.1, 0.1, 1.4, 0.18, 2.1, 2.1, "#37474f", { rz = HALF_PI, m = "Metal" })
+		add(g2.pieces, "Wrapper", "Block", 1.6, 0.06, -0.8, 1, 0.08, 0.7, "#fafafa", { ry = 0.6 })
+		add(g2.pieces, "Wrapper", "Block", -1.2, 0.06, 1.1, 0.8, 0.08, 0.6, "#ffcc80", { ry = -0.3 })
+		add(g2.pieces, "Can", "Cylinder", 2.5, 0.25, -1.2, 0.9, 0.5, 0.5, "#c62828", { ry = 1.1 })
+		table.insert(out, g2)
+		-- 3: a planter dug up, soil and petals everywhere.
+		local g3 = at("biscuitTrail:3", q.id, t[3].thing, 0, 3)
+		add(g3.pieces, "Planter", "Block", 0, 0.9, 0, 2.6, 1.8, 2.6, "#8d6e63", { m = "Brick" })
+		add(g3.pieces, "Soil", "Block", 0, 1.82, 0, 2.3, 0.1, 2.3, "#4e342e", { m = "Ground" })
+		for k = 0, 6 do
+			local a = k * 0.9
+			add(g3.pieces, "Dirt", "Ball", math.cos(a) * (2 + k * 0.2), 0.08, math.sin(a) * (2 + k * 0.2), 0.8, 0.16, 0.7, "#4e342e", { s = "Egg", m = "Ground" })
+			add(g3.pieces, "Petal", "Block", math.cos(a + 0.4) * 2.4, 0.06, math.sin(a + 0.4) * 2.4, 0.3, 0.05, 0.25, if k % 2 == 0 then "#ec407a" else "#ffd23f", { ry = a, lod = "fine" })
+		end
+		add(g3.pieces, "Flower", "Ball", 1.8, 0.2, 1.6, 0.5, 0.4, 0.5, "#ec407a", { s = "Egg" })
+		add(g3.pieces, "Stem", "Block", 1.3, 0.1, 1.4, 1, 0.1, 0.1, "#43a047", { ry = 0.3 })
+		table.insert(out, g3)
+		-- 4: Biscuit begging at the burger bar, till you reach him.
+		local g4 = at("biscuitFound", q.id, t[4].thing, 0, 4, math.pi)
+		dog(g4.pieces, 0, 0, 0, math.pi)
+		g4.name = "Biscuit"
+		table.insert(out, g4)
+		-- Then home, sitting by Tess.
+		local home = at("biscuitHome", q.id, b.tess, 5, DONE)
+		dog(home.pieces, 2.4, 0, 0.6, 0.2)
+		home.name = "Biscuit"
+		table.insert(out, home)
+	end
+
+	-- 11. Busker's Blues: Leroy's pitch (a stool, a sign, a cup for coins; his open case full of
+	-- coins and the guitar in his hands once it's all back) and the three things where they turned up.
+	do
+		local q = byId.busker
+		local b = CityQuests.busker()
+		local pitch = at("buskerPitch", q.id, b.leroy, 0, DONE)
+		local P = pitch.pieces
+		add(P, "Stool", "Cylinder", -2.6, 2.3, -0.6, 0.25, 1.4, 1.4, "#6d4c33", { rz = HALF_PI, m = "Wood" })
+		for k = 0, 2 do
+			local a = k / 3 * math.pi * 2
+			add(P, "StoolLeg", "Block", -2.6 + math.cos(a) * 0.45, 1.1, -0.6 + math.sin(a) * 0.45, 0.14, 2.3, 0.14, "#4e342e", { m = "Wood" })
+		end
+		add(P, "Sign", "Block", 2.6, 0.9, -0.3, 2.6, 1.6, 0.15, "#f3ead2", { m = "Cardboard", ry = math.pi, rx = 0.25, text = "LEROY'S BLUES", tc = "#1f2a44", ts = "none", font = "PermanentMarker", pad = 0.08 })
+		add(P, "SignProp", "Block", 2.6, 0.7, 0.1, 2.4, 1.4, 0.1, "#c8a97e", { m = "Cardboard", rx = 0.35 })
+		table.insert(out, pitch)
+		local cup = at("buskerCup", q.id, b.leroy, 0, 3)
+		add(cup.pieces, "Cup", "Cylinder", 0.6, 0.35, 1.8, 0.7, 0.6, 0.6, "#fafafa", { rz = HALF_PI })
+		table.insert(out, cup)
+		local case = at("buskerCase", q.id, b.leroy, 4, DONE)
+		local C = case.pieces
+		add(C, "Case", "Block", 0.4, 0.25, 2.2, 1.5, 0.5, 4, "#1b1b1b", { m = "Leather", ry = 0.3 })
+		add(C, "CaseLining", "Block", 0.4, 0.52, 2.2, 1.3, 0.05, 3.7, "#7b1fa2", { m = "Fabric", ry = 0.3 })
+		add(C, "CaseLid", "Block", 1.35, 0.9, 1.95, 0.2, 1.5, 4, "#1b1b1b", { m = "Leather", ry = 0.3, rz = -0.5 })
+		for k = 0, 5 do
+			add(C, "Coin", "Cylinder", 0.2 + (k % 2) * 0.5, 0.58, 1.3 + k * 0.35, 0.06, 0.4, 0.4, "#ffd23f", { rz = HALF_PI, m = "Metal", lod = "fine" })
+		end
+		table.insert(out, case)
+		local giver = giverGroup("busker")
+		if giver then
+			giver.hold = { lo = 4, hi = DONE, what = "guitar" }
+		end
+		local l = b.lost
+		-- The guitar leaning by the record bar's door.
+		local g1 = at("buskerGuitar", q.id, l[1].thing, 0, 1)
+		local G = g1.pieces
+		add(G, "GuitarBody", "Ball", 0, 1.2, 0, 1.6, 1.9, 0.45, "#e65100", { s = "Egg", m = "Wood", rx = -0.15 })
+		add(G, "GuitarWaist", "Ball", 0, 2.2, -0.13, 1.25, 1.3, 0.42, "#e65100", { s = "Egg", m = "Wood", rx = -0.15 })
+		add(G, "GuitarHole", "Cylinder", 0, 1.75, 0.2, 0.05, 0.5, 0.5, "#3e2723", { ry = HALF_PI, rz = HALF_PI, lod = "fine", rx = -0.15 })
+		add(G, "GuitarNeck", "Block", 0, 3.7, -0.4, 0.3, 2.6, 0.18, "#5d4037", { m = "Wood", rx = -0.15 })
+		add(G, "GuitarHead", "Block", 0, 5.1, -0.62, 0.45, 0.6, 0.16, "#3e2723", { m = "Wood", rx = -0.15 })
+		table.insert(out, g1)
+		-- Its case under a café table.
+		local g2 = at("buskerCaseLost", q.id, l[2].thing, 0, 2)
+		table_(g2.pieces, 0, 0, 0, "#fafafa")
+		add(g2.pieces, "Case", "Block", 0.2, 0.3, 0, 3.8, 0.6, 1.4, "#1b1b1b", { m = "Leather", ry = 0.2 })
+		add(g2.pieces, "CaseHandle", "Block", 0.2, 0.68, 0.7, 0.8, 0.16, 0.16, "#424242", { m = "Rubber", ry = 0.2, lod = "fine" })
+		table.insert(out, g2)
+		-- The strings in their packet on a little easel by the gallery's door.
+		local g3 = at("buskerStrings", q.id, l[3].thing, 0, 3)
+		add(g3.pieces, "Easel", "Block", 0, 1.8, 0, 0.15, 3.6, 0.15, "#8d6b44", { m = "Wood", rx = -0.2 })
+		add(g3.pieces, "EaselLeg", "Block", -0.7, 1.7, 0.2, 0.15, 3.5, 0.15, "#8d6b44", { m = "Wood", rz = 0.2, rx = 0.1 })
+		add(g3.pieces, "EaselLeg", "Block", 0.7, 1.7, 0.2, 0.15, 3.5, 0.15, "#8d6b44", { m = "Wood", rz = -0.2, rx = 0.1 })
+		add(g3.pieces, "Packet", "Block", 0, 2.6, -0.25, 1.4, 1.6, 0.12, "#1565c0", { ry = math.pi, rx = 0.2, text = "STRINGS", tc = "#ffd23f", ts = "none", font = "LuckiestGuy", pad = 0.12 })
+		add(g3.pieces, "Shelf", "Block", 0, 1.75, -0.18, 1.6, 0.12, 0.5, "#8d6b44", { m = "Wood" })
+		table.insert(out, g3)
+	end
+
+	-- 12. Paint the Town: Zia's wall (blank, then her mural once it's done), her paint pots, and a
+	-- pot of each colour waiting outside its shop.
+	do
+		local q = byId.paint
+		local p = CityQuests.paint()
+		local wall = at("paintWall", q.id, p.wall, 0, DONE)
+		local W = wall.pieces
+		local WW, WH = 30, 13
+		add(W, "Wall", "Block", 0, WH / 2, 0, WW, WH, 1.6, "#c9b8a6", { m = "Brick", solid = true })
+		add(W, "WallCap", "Block", 0, WH + 0.25, 0, WW + 0.6, 0.5, 2.0, "#9e9e9e", { m = "Concrete" })
+		add(W, "WallFoot", "Block", 0, 0.4, 0, WW + 0.4, 0.8, 2.0, "#9e9e9e", { m = "Concrete" })
+		for _, e in { -1, 1 } do
+			add(W, "Pier", "Block", e * (WW / 2 + 0.3), WH / 2, 0, 1.2, WH + 0.4, 2.2, "#a1887f", { m = "Brick" })
+		end
+		table.insert(out, wall)
+		-- (The mural, on the wall's street face (+v), once it's done.)
+		local mural = at("paintMural", q.id, p.wall, DONE, DONE)
+		local M = mural.pieces
+		local f = 0.85
+		local cols = { "#e53935", "#fdd835", "#43a047", "#1e88e5" }
+		for k, c in cols do
+			add(M, "Stripe", "Block", 0, 1.6 + (k - 1) * 2.6, f, WW - 1, 2.2, 0.1, c, { rz = (k - 2.5) * 0.04 })
+		end
+		add(M, "Sun", "Cylinder", -9, 9, f + 0.06, 0.1, 6, 6, "#ffb300", { ry = HALF_PI, rz = HALF_PI })
+		for k = 0, 7 do
+			local a = k / 8 * math.pi * 2
+			add(M, "Ray", "Block", -9 + math.cos(a) * 4.2, 9 + math.sin(a) * 4.2, f + 0.08, 0.6, 2, 0.08, "#ffb300", { rz = a - HALF_PI, lod = "fine" })
+		end
+		add(M, "Words", "Block", 4, 9.5, f + 0.12, 18, 4, 0.08, "#ffffff", { t = 1, ry = math.pi, text = "MERIDIAN", tc = "#1b1b1b", ts = "#ffffff", font = "PermanentMarker", pad = 0.04 })
+		for k = 0, 5 do
+			add(M, "Splat", "Ball", -12 + k * 5, 0.9 + (k % 3) * 0.4, f + 0.1, 1.2, 1.1, 0.1, cols[k % 4 + 1], { s = "Egg", lod = "fine" })
+		end
+		table.insert(out, mural)
+		-- Zia's pots and a drop cloth by her, filling up as she gets each colour.
+		local cloth = at("paintCloth", q.id, p.zia, 0, DONE)
+		add(cloth.pieces, "DropCloth", "Block", -3.4, 0.04, 0.2, 4, 0.06, 3, "#efebe0", { m = "Fabric" })
+		add(cloth.pieces, "Ladder", "Block", 4.2, 3, -1.2, 1.6, 6, 0.2, "#90a4ae", { m = "Metal", rx = 0.18 })
+		table.insert(out, cloth)
+		for k, sh in p.shops do
+			local col = CityQuests.COLOURS[k].colour
+			local function pot(P: { Piece }, u: number, v: number)
+				add(P, "Pot", "Cylinder", u, 0.6, v, 1.2, 1.1, 1.1, "#b0bec5", { rz = HALF_PI, m = "Metal" })
+				add(P, "PotPaint", "Cylinder", u, 1.22, v, 0.06, 0.95, 0.95, col, { rz = HALF_PI })
+				add(P, "PotLabel", "Cylinder", u, 0.6, v, 0.6, 1.14, 1.14, col, { rz = HALF_PI, lod = "fine" })
+				add(P, "Drip", "Block", u + 0.5, 0.9, v, 0.12, 0.6, 0.12, col, { lod = "fine" })
+			end
+			local g = at(`paintPot:{k}`, q.id, sh.thing, 0, k)
+			pot(g.pieces, 0, 0)
+			add(g.pieces, "Splash", "Ball", 0.8, 0.03, 0.9, 1.2, 0.06, 0.9, col, { s = "Egg" })
+			table.insert(out, g)
+			local got = at(`paintGot:{k}`, q.id, p.zia, k + 1, DONE)
+			pot(got.pieces, -4.8 + (k - 1) * 1.3, 0.6)
+			table.insert(out, got)
+		end
+	end
+
+	-- 13. Mascot Mix-Up: the four parts of Comet's costume, each outside its shop till found.
+	do
+		local q = byId.mascot
+		local m = CityQuests.mascot()
+		local BLUE, GOLD = "#1565c0", "#ffd23f"
+		for k, pt in m.parts do
+			local g = at(`mascotPart:{k}`, q.id, pt.thing, 0, k)
+			local P = g.pieces
+			if k == 1 then
+				-- His big foam head: a gold star-ball with goggle eyes and a grin.
+				add(P, "Head", "Ball", 0, 2, 0, 3.6, 3.4, 3.4, GOLD, { s = "Egg", m = "Fabric" })
+				for _, e in { -1, 1 } do
+					add(P, "Eye", "Ball", e * 0.75, 2.5, 1.55, 1, 1.15, 0.5, "#ffffff", { s = "Egg" })
+					add(P, "Pupil", "Ball", e * 0.7, 2.45, 1.8, 0.42, 0.5, 0.2, "#1b1b1b", { s = "Egg", lod = "fine" })
+				end
+				add(P, "Grin", "Block", 0, 1.35, 1.62, 1.6, 0.35, 0.3, "#c62828", { rx = 0.3 })
+				for j = 0, 4 do
+					local a = j / 5 * math.pi * 2
+					add(P, "Spike", "Wedge", math.cos(a) * 1.6, 3.4 + math.sin(a) * 0.3, math.sin(a) * 1.4 - 0.3, 0.8, 1.2, 0.8, GOLD, { m = "Fabric", ry = a })
+				end
+				add(P, "Band", "Block", 0, 3.2, 0, 3.5, 0.4, 3.3, BLUE, { m = "Fabric" })
+			elseif k == 2 then
+				for _, e in { -1, 1 } do
+					add(P, "Glove", "Ball", e * 1.1, 0.75, 0, 1.6, 1.4, 1.9, "#fafafa", { s = "Egg", m = "Fabric", ry = e * 0.3 })
+					add(P, "Thumb", "Ball", e * 1.1 + e * 0.6, 0.95, 0.5, 0.6, 0.6, 0.8, "#fafafa", { s = "Egg", m = "Fabric", lod = "fine" })
+					add(P, "Cuff", "Cylinder", e * 1.1, 0.75, -1, 0.5, 1.3, 1.3, BLUE, { ry = HALF_PI + e * 0.3, m = "Fabric" })
+				end
+			elseif k == 3 then
+				-- His comet's tail out of a bin: gold flames striped blue.
+				add(P, "Bin", "Cylinder", 0, 1.6, 0, 3.2, 2, 2, "#455a64", { rz = HALF_PI, m = "Metal" })
+				for j = 0, 3 do
+					add(P, "Tail", "Ball", 0.3 + j * 0.5, 3.4 + j * 0.9, 0.1, 1.4 - j * 0.25, 1.3, 1.4 - j * 0.25, if j % 2 == 0 then GOLD else BLUE, { s = "Egg", m = "Fabric" })
+				end
+			else
+				for _, e in { -1, 1 } do
+					add(P, "Shoe", "Ball", e * 1.2, 0.7, 0.3, 1.5, 1.3, 2.8, "#c62828", { s = "Egg", m = "Fabric" })
+					add(P, "Sole", "Block", e * 1.2, 0.12, 0.3, 1.5, 0.24, 2.7, "#fafafa", { m = "Rubber" })
+					add(P, "Lace", "Block", e * 1.2, 1.3, 0.6, 0.9, 0.12, 0.25, "#fafafa", { lod = "fine" })
+				end
+			end
+			table.insert(out, g)
+		end
+		-- By Comet: a METEORS banner on a stand, and a foam finger.
+		local stand = at("mascotStand", q.id, m.comet, 0, DONE)
+		add(stand.pieces, "BannerPole", "Cylinder", -3.4, 3.6, -0.4, 7.2, 0.25, 0.25, "#cfd8dc", { rz = HALF_PI, m = "Metal" })
+		add(stand.pieces, "BannerFoot", "Cylinder", -3.4, 0.1, -0.4, 0.2, 1.4, 1.4, "#90a4ae", { rz = HALF_PI, m = "Metal" })
+		add(stand.pieces, "Banner", "Block", -3.4, 5.4, -0.25, 3.4, 2.4, 0.08, BLUE, { m = "Fabric", text = "GO METEORS", tc = GOLD, ts = "none", both = true, font = "LuckiestGuy", pad = 0.1 })
+		table.insert(out, stand)
+	end
 	return out
 end
 

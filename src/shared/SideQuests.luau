@@ -444,6 +444,79 @@ local function build(): { Quest }
 		})
 	end
 
+	-- 10. Where's Biscuit?: Tess's dog's trail from the city's square, shop to shop.
+	do
+		local b = CityQuests.biscuit()
+		local t = b.trail
+		table.insert(quests, {
+			id = "biscuit",
+			name = "Where's Biscuit?",
+			secret = false,
+			giver = cityGiver(b.tess, "Tess", "My dog Biscuit slipped his lead and ran off after a smell! Can you follow his trail?", "Biscuit hasn't left my side since. Who's a good boy? You are!"),
+			steps = {
+				city(t[1].stop, `Muddy paw prints lead off the square. Follow them to {t[1].name}.`),
+				city(t[2].stop, `Half a bagel and more paw prints! They head for {t[2].name}, where something smells of sausages.`),
+				city(t[3].stop, `A bin knocked over and the sausages gone! Barking, over by {t[3].name}.`),
+				city(t[4].stop, `A planter dug up and petals everywhere... and a happy bark from outside {t[4].name}. There he is!`),
+			},
+			finish = "Biscuit's home, wagging like mad!",
+		})
+	end
+	-- 11. Busker's Blues: Leroy's guitar, its case and his strings, round the square.
+	do
+		local b = CityQuests.busker()
+		local l = b.lost
+		table.insert(quests, {
+			id = "busker",
+			name = "Busker's Blues",
+			secret = false,
+			giver = cityGiver(b.leroy, "Leroy", "Somebody walked off with my guitar while I got a coffee! The case and my new strings too. Help me find them?", "Sounds sweeter than ever. This next song's for you!"),
+			steps = {
+				city(l[1].stop, `Leroy's guitar was spotted leaning outside {l[1].name}. Go get it!`),
+				city(l[2].stop, `Guitar back! Its case is under a table outside {l[2].name}.`),
+				city(l[3].stop, `The case too! Last, his new strings: someone saw a pack outside {l[3].name}.`),
+			},
+			finish = "Leroy's playing again, and the crowd's throwing coins!",
+		})
+	end
+	-- 12. Paint the Town: four colours from the shops for Zia's mural.
+	do
+		local p = CityQuests.paint()
+		local sh = p.shops
+		local C = CityQuests.COLOURS
+		table.insert(quests, {
+			id = "paint",
+			name = "Paint the Town",
+			secret = false,
+			giver = cityGiver(p.zia, "Zia", "This big blank wall is crying out for a mural! I need four colours from the shops round here.", "Every time you pass that wall, it's your mural too!"),
+			steps = {
+				city(sh[1].stop, `{C[1].name} first: {sh[1].name} mixes it from crushed petals.`),
+				city(sh[2].stop, `{C[2].name}: {sh[2].name} squeezes it fresh.`),
+				city(sh[3].stop, `{C[3].name}: {sh[3].name} brews it strong.`),
+				city(sh[4].stop, `Last, {C[4].name}: {sh[4].name} keeps a pot by the turntables. Then back to Zia!`),
+			},
+			finish = "The mural's up! The whole block's stopping to look.",
+		})
+	end
+	-- 13. Mascot Mix-Up: Comet's costume, round downtown before tip-off.
+	do
+		local m = CityQuests.mascot()
+		local pt = m.parts
+		table.insert(quests, {
+			id = "mascot",
+			name = "Mascot Mix-Up",
+			secret = false,
+			giver = cityGiver(m.comet, "Comet", "Tip-off's soon and my costume's all over downtown! My head, my gloves, my tail and my shoes. Help!", "GO METEORS! Best game day ever, thanks to you."),
+			steps = {
+				city(pt[1].stop, `His big foam head was last seen outside {pt[1].name}.`),
+				city(pt[2].stop, `Head found! His gloves are at {pt[2].name}: someone thought they were boxing gloves.`),
+				city(pt[3].stop, `Gloves too! His tail's poking out of a bin by {pt[3].name}.`),
+				city(pt[4].stop, `Last, his giant shoes, on the step at {pt[4].name}!`),
+			},
+			finish = "Comet's suited up just in time for tip-off!",
+		})
+	end
+
 	-- Secret: Strange Signals (shared/StarCircle), the Star Circle's long chain (Kegan's plan,
 	-- 2026-12-18): a crop circle and the silo's radio (the chain's first two steps, as before), then
 	-- three more circles on other farms, one a night, each with a star sign burned in; the radios at
@@ -940,6 +1013,10 @@ SideQuests.LOOKS = {
 	deckhand1 = { skin = "#ffdbac", shirt = "#1565c0", pants = "#263238", top = "stripe", hair = "beanie", hat = "beanie", hatColour = "#c62828", beard = "#8d6e63", pose = "wave" },
 	deckhand2 = { skin = "#8d5524", shirt = "#fafafa", pants = "#1f2a44", top = "stripe", hair = "beanie", hat = "beanie", hatColour = "#1f2a44", pose = "wave" },
 	deckhand3 = { skin = "#e0ac69", shirt = "#f9a825", pants = "#37474f", top = "jacket", coat = "#f9a825", hair = "curly", hairColour = "#4e342e", pose = "wave" },
+	biscuit = { skin = "#ffdbac", shirt = "#80deea", pants = "#3f51b5", top = "hoodie", coat = "#ff7043", hair = "ponytail", hairColour = "#d84315", hold = "lead", pose = "wave" },
+	busker = { skin = "#8d5524", shirt = "#5d4037", pants = "#263238", top = "jacket", coat = "#4e342e", hair = "short", hairColour = "#1b1b1b", hat = "flat", hatColour = "#3e2723", beard = "#9e9e9e", glasses = true, pose = "wave" },
+	paint = { skin = "#c68642", shirt = "#fafafa", pants = "#5c6bc0", top = "tee", hair = "curly", hairColour = "#6a1b9a", hat = "beret", hatColour = "#ff7043", apron = "#e0d6c2", hold = "brush", pose = "wave" },
+	mascot = { skin = "#e0ac69", shirt = "#1e3a8a", pants = "#1e3a8a", top = "hoodie", coat = "#1565c0", hair = "short", hairColour = "#3e2723", pose = "wave" },
 }
 SideQuests.byId = {} :: { [string]: Quest }
 for _, q in SideQuests.LIST do

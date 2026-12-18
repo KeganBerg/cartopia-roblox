@@ -146,6 +146,23 @@ local function holdThing(f: Folk, what: string)
 		for k, c in { "#e53935", "#1e88e5", "#fdd835", "#8e24aa" } do
 			add(part(m, Vector3.new(1.3, 1.25, 0.06), c), CFrame.new(0, 0.6, 0.0 + k * 0.2))
 		end
+	elseif what == "lead" then
+		-- A dog's lead with no dog on it, hanging from the hand.
+		add(part(m, Vector3.new(0.12, 1.6, 0.12), "#c62828", nil, Enum.Material.Fabric), CFrame.new(0, -0.8, 0.1))
+		add(part(m, Vector3.new(0.3, 0.3, 0.12), "#9e9e9e", nil, Enum.Material.Metal), CFrame.new(0, -1.65, 0.1))
+	elseif what == "brush" then
+		-- A paintbrush, its tip wet with colour.
+		add(part(m, Vector3.new(0.14, 1.2, 0.14), "#8d6b44", nil, Enum.Material.Wood), CFrame.new(0, 0.3, 0.2))
+		add(part(m, Vector3.new(0.3, 0.3, 0.18), "#9e9e9e", nil, Enum.Material.Metal), CFrame.new(0, 1.0, 0.2))
+		add(part(m, Vector3.new(0.3, 0.45, 0.16), "#e53935"), CFrame.new(0, 1.35, 0.2))
+	elseif what == "guitar" then
+		-- His guitar across his front, neck up to the left.
+		local at = CFrame.new(0, 0.2, 0.45) * CFrame.Angles(0, 0, 0.9)
+		add(egg(m, Vector3.new(1.5, 1.8, 0.42), "#e65100", Enum.Material.Wood), at)
+		add(egg(m, Vector3.new(1.15, 1.2, 0.4), "#e65100", Enum.Material.Wood), at * CFrame.new(0, 1.0, 0))
+		add(part(m, Vector3.new(0.05, 0.45, 0.45), "#3e2723", Enum.PartType.Cylinder), at * CFrame.new(0, 0.55, 0.22) * CFrame.Angles(0, HALF_PI, 0))
+		add(part(m, Vector3.new(0.28, 2.4, 0.16), "#5d4037", nil, Enum.Material.Wood), at * CFrame.new(0, 2.6, 0))
+		add(part(m, Vector3.new(0.42, 0.55, 0.15), "#3e2723", nil, Enum.Material.Wood), at * CFrame.new(0, 4.0, 0))
 	elseif what == "clipboard" then
 		add(part(m, Vector3.new(1.2, 1.6, 0.08), "#8d6b44", nil, Enum.Material.Wood), CFrame.new(0, 0.5, 0.15) * CFrame.Angles(-0.6, 0, 0))
 		add(part(m, Vector3.new(1.0, 1.3, 0.04), "#fafafa"), CFrame.new(0, 0.48, 0.2) * CFrame.Angles(-0.6, 0, 0))
@@ -294,7 +311,7 @@ function QuestFolk.update(f: Folk, t: number, eye: Vector3?)
 		end
 	end
 	local hold = f.hold
-	local two = hold == "pie" or hold == "parcel" or hold == "camera" or hold == "hat" or hold == "steamer" or hold == "takeaway" or hold == "records"
+	local two = hold == "pie" or hold == "parcel" or hold == "camera" or hold == "hat" or hold == "steamer" or hold == "takeaway" or hold == "records" or hold == "guitar"
 	-- The arms: holding (one hand or two), and the free one waving when you're near and they've
 	-- work for you (look.pose "wave"), else hanging easy, swaying a little.
 	local sway = math.sin(ph * 1.7) * 0.03
@@ -303,10 +320,12 @@ function QuestFolk.update(f: Folk, t: number, eye: Vector3?)
 		local c = if hold == "camera" then 0.42 else 0.3
 		local pitch = if hold == "camera" then -1.35 else -1.15
 		left, right = arm(c, pitch), arm(-c, pitch)
-	elseif hold == "pail" or hold == "shopping" or hold == "duffel" or hold == "briefcase" then
+	elseif hold == "pail" or hold == "shopping" or hold == "duffel" or hold == "briefcase" or hold == "lead" then
 		right = arm(0.22, 0.05)
 	elseif hold == "canvas" then
 		right = arm(0.12, -0.15)
+	elseif hold == "brush" then
+		right = arm(-0.2, -1.2)
 	elseif hold == "clipboard" then
 		right = arm(-0.15, -1.0)
 	elseif hold == "pitchfork" then
