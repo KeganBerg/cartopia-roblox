@@ -153,7 +153,7 @@ function Garage.pieces(w: number, d: number, floor: number, entry: { number }, s
 			put({ n = "GarageWall", s = "Block", u = if alongU then mid else f[1] * at, y = floor + GW / 2, v = if alongU then f[2] * at else mid, w = if alongU then l else 0.8, h = GW, d = if alongU then 0.8 else l, c = BAND, m = "Concrete", solid = true })
 		end
 	end
-	-- Columns up the outside, at the corners and every 24 or so along each side.
+	-- Columns up the outside (a little proud of the parapet bands), at the corners and every 24 or so along each side.
 	local top = Garage.DECKS * S
 	for _, f in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do
 		local alongU = f[2] ~= 0
@@ -161,7 +161,7 @@ function Garage.pieces(w: number, d: number, floor: number, entry: { number }, s
 		local n = math.max(2, math.floor(len / 24 + 0.5))
 		for k = 0, n - 1 do
 			local a = -len / 2 + 1 + k * (len - 2) / n
-			put({ n = "GarageColumn", s = "Block", u = if alongU then a else f[1] * (w / 2 - 0.9), y = floor + top / 2, v = if alongU then f[2] * (d / 2 - 0.9) else a, w = 1.8, h = top, d = 1.8, c = CONCRETE, m = "Concrete", solid = true })
+			put({ n = "GarageColumn", s = "Block", u = if alongU then a else f[1] * (w / 2 - 0.85), y = floor + top / 2, v = if alongU then f[2] * (d / 2 - 0.85) else a, w = 1.8, h = top, d = 1.8, c = CONCRETE, m = "Concrete", solid = true })
 		end
 	end
 	-- The stair and lift core at the corner away from the entrance, the big P on top.

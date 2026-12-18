@@ -322,7 +322,7 @@ function Storefront.corner(out: { Piece }, l: Lot, c: { number }, floor: number,
 			put("Mullion", x0 + b * bw, 0.15, floor + 0.8, 0.35, TOP - 0.8, 0.45, wall, nil, "fine")
 		end
 		table.insert(out, { n = "Glass", s = "Block", u = fu, y = floor + TOP / 2, v = fv, w = if alongU then pane else 0.3, h = TOP, d = if alongU then 0.3 else pane, c = GLASS, m = "Glass", t = 0.55, lod = "near", solid = true })
-		table.insert(out, { n = "Fascia", s = "Block", u = fu, y = floor + TOP + (H - TOP) / 2, v = fv, w = if alongU then D else 0.8, h = H - TOP, d = if alongU then 0.8 else D, c = wall, lod = "near", solid = true })
+		table.insert(out, { n = "Fascia", s = "Block", u = fu, y = floor + TOP + (H - TOP - 0.15) / 2, v = fv, w = if alongU then D else 0.8, h = H - TOP - 0.15, d = if alongU then 0.8 else D, c = wall, lod = "near", solid = true })
 		table.insert(out, { n = "Sill", s = "Block", u = fu, y = floor + 0.4, v = fv, w = if alongU then pane else 0.9, h = 0.8, d = if alongU then 0.9 else pane, c = wall, lod = "fine", solid = true })
 		-- In the corner where the arms meet (once): the window's centrepiece, a toy car turning on a
 		-- two-tier plinth under its own spotlight.
@@ -708,8 +708,9 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 			box("Pier", a, 0, (0.2 - pierOut) / 2 + 0.1, pierW, H, pierOut + 0.2, wall, pierM, { solid = true })
 			if style == "brick" or style == "timber" then
 				-- A stone or carved cap where the fascia meets the pier, and a plinth.
-				box("PierCap", a, TOP - 0.4, -pierOut / 2, pierW + 0.4, 1, pierOut + 0.6, if style == "brick" then CREAM else frame, if style == "brick" then "Limestone" else "WoodPlanks", { lod = "fine" })
-				box("Plinth", a, 0, -pierOut / 2, pierW + 0.3, 0.9, pierOut + 0.5, if style == "brick" then CREAM else frame, if style == "brick" then "Limestone" else "WoodPlanks", { lod = "fine" })
+				-- (Kept to its own shop's side of the party wall: the next shop's cap is another colour.)
+				box("PierCap", a - sd * 0.1, TOP - 0.4, -pierOut / 2, pierW + 0.1, 1, pierOut + 0.6, if style == "brick" then CREAM else frame, if style == "brick" then "Limestone" else "WoodPlanks", { lod = "fine" })
+				box("Plinth", a - sd * 0.1, 0, -pierOut / 2, pierW + 0.1, 0.9, pierOut + 0.5, if style == "brick" then CREAM else frame, if style == "brick" then "Limestone" else "WoodPlanks", { lod = "fine" })
 			end
 		end
 	end
@@ -772,20 +773,24 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 	elseif style == "granite" then
 		fasciaC, fasciaM = wall, "SmoothPlastic"
 	end
-	box("Fascia", 0, TOP, -fasciaOut / 2 + 0.4, inner, H - TOP, fasciaOut, fasciaC, fasciaM, { solid = true })
+	-- (Its top a little under the piers' and the cornice's, never level with them: two tops in
+	-- one plane flicker seen from above.)
+	box("Fascia", 0, TOP, -fasciaOut / 2 + 0.4, inner, H - TOP - 0.15, fasciaOut, fasciaC, fasciaM, { solid = true })
 	if style == "brick" or style == "timber" or style == "boutique" then
 		-- Mouldings: a cornice over the fascia, a bead under it.
-		box("Cornice", 0, H - 0.9, -fasciaOut - 0.2, W + 0.6, 0.9, 1.4, if style == "brick" then CREAM else frame, if style == "brick" then "Limestone" else "WoodPlanks")
+		-- (Standing a little proud of the piers' tops, and its ends just inside the shop's, so it
+		-- never overlaps the next shop's cornice or lines up with a pier's side.)
+		box("Cornice", 0, H - 0.8, -fasciaOut - 0.2, W - 0.1, 0.9, 1.4, if style == "brick" then CREAM else frame, if style == "brick" then "Limestone" else "WoodPlanks")
 		box("Bead", 0, TOP, -fasciaOut - 0.05, inner, 0.35, 0.4, if style == "boutique" then "#c9a24a" else CREAM, if style == "boutique" then "Metal" else "Limestone", { lod = "fine" })
 	elseif style == "stone" then
-		box("Entablature", 0, TOP - 0.2, -2, W + 1, H - TOP + 0.2, 1.6, wall, "Limestone")
-		box("Cornice", 0, H - 0.8, -2.6, W + 1.8, 0.8, 2.4, wall, "Limestone")
+		box("Entablature", 0, TOP - 0.2, -2, W - 0.1, H - TOP + 0.2, 1.6, wall, "Limestone")
+		box("Cornice", 0, H - 0.7, -2.6, W - 0.1, 0.8, 2.4, wall, "Limestone")
 	elseif style == "diner" then
 		box("Chrome", 0, TOP, -fasciaOut - 0.1, inner, 0.3, 0.3, "#dfe6ea", "Metal", { lod = "fine" })
 		box("Chrome", 0, H - 0.3, -fasciaOut - 0.1, inner, 0.3, 0.3, "#dfe6ea", "Metal", { lod = "fine" })
 	elseif style == "dock" then
 		-- A white cornice over the fascia, a rope along its foot.
-		box("Cornice", 0, H - 0.8, -fasciaOut - 0.2, W + 0.4, 0.8, 1.2, TRIM, "WoodPlanks")
+		box("Cornice", 0, H - 0.7, -fasciaOut - 0.2, W - 0.1, 0.8, 1.2, TRIM, "WoodPlanks")
 		put({ n = "Rope", s = "Cylinder", y = floor + TOP + 0.2, w = inner, h = 0.45, d = 0.45, c = ROPE, m = "Fabric", lod = "fine" }, 0, -fasciaOut - 0.15)
 	elseif style == "granite" then
 		-- Bronze fins up the piers, a bronze band along the fascia's head.
@@ -857,7 +862,8 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 		end
 		put(valance, 0, -fasciaOut - math.cos(tilt) * deep)
 		for _, sd in { -1, 1 } do
-			put({ n = "AwningArm", s = "Block", lod = "fine", y = floor + TOP - 0.3 - math.sin(tilt) * deep / 2, w = 0.2, h = 0.2, d = deep, rx = -tilt, c = "#333333", m = "Metal" }, sd * w / 2, -fasciaOut - math.cos(tilt) * deep / 2)
+			-- (Each arm beside the canvas's edge, not through it: level with it, they'd flicker.)
+			put({ n = "AwningArm", s = "Block", lod = "fine", y = floor + TOP - 0.3 - math.sin(tilt) * deep / 2, w = 0.2, h = 0.2, d = deep, rx = -tilt, c = "#333333", m = "Metal" }, sd * (w / 2 + 0.1), -fasciaOut - math.cos(tilt) * deep / 2)
 		end
 	end
 	if style == "brick" then

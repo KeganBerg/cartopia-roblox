@@ -474,7 +474,7 @@ local function barn(out: { Piece }, u: number, v: number, seed: number, winter: 
 	for _, side in { -1, 1 } do
 		local du = u + side * 10.6
 		table.insert(out, { n = "Door", s = "Block", u = du, y = 7, v = f - 0.55, w = 7.2, h = 14, d = 0.4, c = red, m = "WoodPlanks", lod = "near" })
-		for _, t in { { 0, 13.75, 7.2, 0.6 }, { 0, 0.3, 7.2, 0.6 }, { -3.3, 7, 0.6, 14 }, { 3.3, 7, 0.6, 14 } } do
+		for _, t in { { 0, 13.75, 7.4, 0.6 }, { 0, 0.3, 7.4, 0.6 }, { -3.3, 7, 0.7, 14 }, { 3.3, 7, 0.7, 14 } } do
 			table.insert(out, { n = "Trim", s = "Block", u = du + t[1], y = t[2], v = f - 0.8, w = t[3], h = t[4], d = 0.2, c = TRIM, lod = "near" })
 		end
 		local diag = math.sqrt(6.6 ^ 2 + 13.4 ^ 2)
