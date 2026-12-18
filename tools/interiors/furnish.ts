@@ -420,7 +420,8 @@ export function furnish(k: Kit): Cabin | null {
       // (And never further back than just behind the front seats: past them the body's own top
       // stays, a bulkhead behind the seats, where cutting on back to the far wall left a dark,
       // stepped opening under the rear glass that read as a hole in the car.)
-      t[2] = Math.max(t[2], driver.z - 0.1)
+      // (Short cabins keep the length a tub needs.)
+      t[2] = Math.max(t[2], Math.min(driver.z - 0.1, t[3] - 0.21))
       // Down to the drawing's own floor when it buried the seats; otherwise as deep as the body
       // allows, at most 0.1 under its top and clear of the underside.
       const under = paintHit([driver.x, lid - 0.004, mz], [0, -1, 0], 0.6)
