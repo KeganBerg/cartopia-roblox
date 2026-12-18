@@ -76,4 +76,14 @@ for _, c in Landscape.CAMPS do
 	walk(FarmProps.campPost(c.name, season), `camp post {c.name}`, 0)
 end
 
+-- The Old Meridian Road's lettering (server/Landscape builds it: no outline, padded the same way),
+-- each as its lettered face.
+local OldRoad = require("../../src/shared/OldRoad")
+for _, p in OldRoad.pieces(season) do
+	if p.text then
+		local w, h = OldRoad.face(p)
+		walk({ n = p.n, text = p.text, w = w, h = h, ts = "none" }, "Old Meridian Road", 0)
+	end
+end
+
 print(`\{"metrics":\{{table.concat(out, ",")}},"pieces":[{table.concat(pieces, ",")}]}`)
