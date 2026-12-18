@@ -25,6 +25,7 @@ local SideQuests = shared("SideQuests")
 local FarmProps = shared("FarmProps")
 local StarCircle = shared("StarCircle")
 local CityKey = shared("CityKey")
+local Lantern = shared("Lantern")
 
 local QuestProps = {}
 
@@ -610,7 +611,10 @@ local function build(season: string?): { Group }
 			end
 			-- The set: a big valve radio with a glowing dial, headphones beside it.
 			add(P, "Set", "Block", 0.4, 3.85, 0.3, 2.6, 2.05, 1.5, "#4a3a2a", { m = "Wood" })
-			add(P, "Face", "Block", 0.4, 3.85, -0.47, 2.4, 1.85, 0.06, "#2b2b2b", { m = "Metal" })
+					for _, side in { -1, 1 } do
+						add(P, "Eye", "Wedge", side * 0.28, 4.75, -4.62, 0.3, 0.25, 0.05, "#2a1a10", { m = "SmoothPlastic", rx = HALF_PI, lod = "fine" })
+					end
+					add(P, "Grin", "Block", 0, 4.35, -4.62, 0.7, 0.14, 0.05, "#2a1a10", { m = "SmoothPlastic", lod = "fine" })
 			add(P, "DialGlow", "Block", 0.85, 4.25, -0.51, 1.1, 0.5, 0.04, "#ffcf6b", { m = "Neon" })
 			add(P, "Needle", "Block", 0.7, 4.25, -0.54, 0.05, 0.45, 0.02, "#b23a2e", { lod = "fine" })
 			add(P, "Grille", "Block", -0.35, 3.6, -0.51, 0.9, 1, 0.04, "#c9b48a", { m = "Fabric" })
@@ -704,7 +708,10 @@ local function build(season: string?): { Group }
 	-- city's last street, and the key under the square's bench (until it's found).
 	do
 		local q = byId.cityKey
-		local s1, s2, s3 = q.steps[1], q.steps[2], q.steps[3]
+		local s1, s2 = q.steps[1], q.steps[2]
+		local lay = Lantern.current()
+		local mill = q.steps[#q.steps - 1] -- (the windmill's gate, where the miller walks)
+		local s3 = mill
 		local mid = (Landscape.CITY_LINES[1] + Landscape.CITY_LINES[2]) / 2
 		-- The sign's back faces the square's middle: a small brass plate scratched with the words.
 		-- (The sign itself: shared/Downtown, at (sc, sc) from the square's middle, 2 thick, its
@@ -885,7 +892,10 @@ local function build(season: string?): { Group }
 	-- prints going off, and a note pinned behind the far barn.
 	do
 		local q = byId.lantern
-		local s1, s2, s3 = q.steps[1], q.steps[2], q.steps[3]
+		local s1, s2 = q.steps[1], q.steps[2]
+		local lay = Lantern.current()
+		local mill = q.steps[#q.steps - 1] -- (the windmill's gate, where the miller walks)
+		local s3 = mill
 		local yaw = facing(s1.x, s1.z, s2.x, s2.z)
 		local lg = group("lantern", q.id, s1.x, ground(s1.x, s1.z), s1.z, yaw, 0, DONE - 1)
 		lantern(lg.pieces, 0, -0.1, 0, true)
@@ -899,7 +909,7 @@ local function build(season: string?): { Group }
 		end
 		table.insert(out, bg)
 		local ng = group("lanternNote", q.id, s2.x, s2.y, s2.z, facing(s2.x, s2.z, s1.x, s1.z) + math.pi, 0, DONE)
-		note(ng.pieces, 0, 0, 0, "meet me where the sails turn")
+		note(ng.pieces, 0, 0, 0, "follow the pale light\nit comes at night")
 		for k = 1, 6 do
 			local u, v = (if k % 2 == 0 then 0.7 else -0.7), -2 - k * 2.1
 			boot(ng.pieces, u + 1.5, 0.02, v, 0, winter)
@@ -913,6 +923,122 @@ local function build(season: string?): { Group }
 		add(wg.pieces, "Chain", "Block", 1.7, 5.75, 0, 0.08, 1, 0.08, "#2a2622", { m = "Metal" })
 		lantern(wg.pieces, 1.7, 3.3, 0, true)
 		table.insert(out, wg)
+		-- By the windmill's gate till then: the miller's old millstone against a post, and a
+		-- weathered board pointing into his field.
+		do
+			local mg = group("millGate", q.id, s3.x, s3.y, s3.z, 0, 0, DONE - 1)
+			local P = mg.pieces
+			add(P, "GatePost", "Block", 0, 2.2, 0, 0.6, 4.4, 0.6, "#5a4330", { m = "Wood", solid = true })
+			add(P, "Millstone", "Cylinder", 0.9, 1.5, 0.2, 0.7, 3, 3, "#8f8a80", { m = "Slate", ry = 0.15 })
+			add(P, "MillstoneEye", "Cylinder", 1.28, 1.5, 0.25, 0.1, 0.7, 0.7, "#5d574d", { m = "Slate", ry = 0.15, lod = "fine" })
+			add(P, "FieldBoard", "Block", -1.3, 3.5, 0, 2.6, 0.8, 0.14, "#6d5233", { m = "WoodPlanks", text = "MILL FIELD", tc = "#f1e4c4", ts = "none", font = "PermanentMarker", pad = 0.08, both = true })
+			add(P, "FieldBoardTip", "Wedge", -2.85, 3.5, 0, 0.14, 0.8, 0.5, "#6d5233", { m = "WoodPlanks", rz = HALF_PI })
+			tuft(P, 0.6, 0, -0.6, winter, 4242)
+			table.insert(out, mg)
+		end
+		-- Where the pale light hangs at each farm: a ring of toadstools, a stake in the middle with
+		-- the miller's torn page pinned to it (gone once you've read it).
+		if lay then
+			for k, lt in lay.lights do
+				local stepAt = 2 + k
+				local pg = group(`diaryPage{k}`, q.id, lt.x, lt.y, lt.z, k * 1.3, 0, stepAt)
+				local P = pg.pieces
+				for i = 1, 9 do
+					local a = i / 9 * 2 * math.pi + k
+					local r = 3.4 + (i % 3) * 0.25
+					local u, v = math.cos(a) * r, math.sin(a) * r
+					local h = 0.45 + (i % 4) * 0.12
+					add(P, "Stalk", "Cylinder", u, h / 2, v, h, 0.22, 0.22, "#efe6d2", { rz = HALF_PI, m = "SmoothPlastic", lod = "fine" })
+					add(P, "Cap", "Ball", u, h + 0.05, v, 0.75, 0.38, 0.75, if i % 2 == 0 then "#b3402e" else "#c9794a", { s = "Egg" })
+				end
+				add(P, "Stake", "Block", 0, 1.3, 0, 0.3, 2.6, 0.3, "#5a4330", { m = "Wood", solid = true })
+				add(P, "Page", "Block", 0, 1.9, -0.18, 1.3, 1.6, 0.04, "#e9dcb8", { m = "SmoothPlastic", rz = 0.06, text = `page {Lantern.FOUND[k]}`, tc = "#4a3a2a", ts = "none", font = "PermanentMarker", pad = 0.18 })
+				add(P, "PageTear", "Wedge", 0.45, 1.05, -0.18, 0.4, 0.16, 0.04, "#e9dcb8", { m = "SmoothPlastic", rz = math.pi })
+				add(P, "Pin", "Ball", 0, 2.55, -0.22, 0.16, 0.16, 0.16, "#2a2622", { lod = "fine" })
+				tuft(P, 1.2, 0, 1.4, winter, 900 + k)
+				table.insert(out, pg)
+			end
+			-- The miller's five field lamps, each by its landmark: unlit till the trail's done
+			-- (client/Popups/Lantern lights them as you go), then burning for good.
+			for i, lamp in Lantern.LAMPS do
+				local sp = lay.lamps[i]
+				local yaw = facing(sp.x, sp.z, s3.x, s3.z)
+				local mark = group(`lampSite:{lamp.id}`, q.id, sp.x, sp.y, sp.z, yaw, 0, DONE)
+				local P = mark.pieces
+				if lamp.id == "well" then
+					for j = 0, 7 do
+						local a = j / 8 * 2 * math.pi
+						add(P, "WellStone", "Block", math.cos(a) * 1.75, 0.6, -4 + math.sin(a) * 1.75, 1.5, 1.2, 0.7, if j % 2 == 0 then "#8f8a80" else "#7d776c", { m = "Slate", ry = -a + HALF_PI, solid = true })
+					end
+					add(P, "WellWater", "Cylinder", 0, 0.5, -4, 0.1, 3, 3, "#1c2a33", { rz = HALF_PI, m = "SmoothPlastic" })
+					for _, side in { -1, 1 } do
+						add(P, "WellPost", "Block", side * 1.9, 2.1, -4, 0.3, 3, 0.3, "#5a4330", { m = "Wood" })
+						add(P, "WellRoof", "Wedge", side * 0.6, 3.85, -4, 1.3, 0.6, 2.8, "#6d4c33", { m = "WoodPlanks", ry = side * HALF_PI })
+					end
+					add(P, "WellCrank", "Cylinder", 0, 3.1, -4, 3.6, 0.22, 0.22, "#4a3626", { m = "Wood" })
+					add(P, "WellRope", "Block", 0, 2.4, -4, 0.06, 1.4, 0.06, "#c8b48a", { m = "Fabric", lod = "fine" })
+					add(P, "Bucket", "Cylinder", 0, 1.55, -4, 0.6, 0.6, 0.6, "#6d5233", { rz = HALF_PI, m = "WoodPlanks" })
+				elseif lamp.id == "scarecrow" then
+					add(P, "Pole", "Block", 0, 2.6, -4, 0.3, 5.2, 0.3, "#5a4330", { m = "Wood", solid = true })
+					add(P, "Arms", "Block", 0, 3.6, -4, 4, 0.25, 0.25, "#5a4330", { m = "Wood" })
+					add(P, "Shirt", "Block", 0, 3.1, -4, 1.5, 1.8, 0.7, "#7a3b2e", { m = "Fabric" })
+					add(P, "Sleeves", "Block", 0, 3.6, -4, 3.2, 0.55, 0.55, "#7a3b2e", { m = "Fabric" })
+					add(P, "Patch", "Block", 0.3, 3.3, -4.37, 0.45, 0.45, 0.04, "#c9a227", { m = "Fabric", lod = "fine" })
+					for _, side in { -1, 1 } do
+						add(P, "Straw", "Block", side * 1.75, 3.55, -4, 0.4, 0.5, 0.3, "#d8b45a", { m = "Grass", lod = "fine" })
+					end
+					add(P, "Head", "Ball", 0, 4.6, -4, 1.3, 1.1, 1.3, "#d9782a", { m = "SmoothPlastic" })
+					add(P, "Face", "Block", 0, 4.6, -4.62, 0.8, 0.5, 0.04, "#2a1a10", { m = "SmoothPlastic", text = "▲ ▲\n◡", tc = "#2a1a10", ts = "none", lod = "fine", t = 1 })
+					add(P, "HatBrim", "Cylinder", 0, 5.2, -4, 0.1, 2, 2, "#4a3a2a", { rz = HALF_PI, m = "Fabric" })
+					add(P, "HatTop", "Cylinder", 0, 5.55, -4, 0.7, 1.1, 1.1, "#4a3a2a", { rz = HALF_PI, m = "Fabric" })
+				elseif lamp.id == "gate" then
+					for _, side in { -1, 1 } do
+						add(P, "GatePost", "Block", side * 2.4, 1.5, -4, 0.45, 3, 0.45, "#5a4330", { m = "Wood", solid = true })
+						add(P, "FenceRail", "Block", side * 5, 1.9, -4, 4.6, 0.25, 0.15, "#6d5233", { m = "Wood" })
+						add(P, "FenceRail", "Block", side * 5, 1.1, -4, 4.6, 0.25, 0.15, "#6d5233", { m = "Wood" })
+						add(P, "FencePost", "Block", side * 7.3, 1.2, -4, 0.3, 2.4, 0.3, "#5a4330", { m = "Wood" })
+					end
+					for j = 0, 4 do
+						add(P, "GateBar", "Block", 0, 0.6 + j * 0.42, -4, 4.4, 0.18, 0.12, "#8a6a44", { m = "Wood" })
+					end
+					add(P, "GateBrace", "Block", 0, 1.45, -4, 4.6, 0.18, 0.12, "#8a6a44", { m = "Wood", rz = 0.36 })
+				elseif lamp.id == "pond" then
+					local ice = winter
+					add(P, "Pond", "Cylinder", 0, 0.08, -6, 0.16, 9, 7, if ice then "#cfe3ec" else "#3f6f83", { rz = HALF_PI, m = if ice then "Ice" else "Glass", t = if ice then 0 else 0.1 })
+					for j = 0, 9 do
+						local a = j / 10 * 2 * math.pi
+						add(P, "PondStone", "Ball", math.cos(a) * 4.6, 0.15, -6 + math.sin(a) * 3.6, 1.1, 0.5, 0.9, "#8f8a80", { m = "Slate" })
+					end
+					for j = 1, 5 do
+						add(P, "Reed", "Block", -3 + j * 0.3, 1.1, -3.2 - (j % 2) * 0.3, 0.1, 2.2, 0.1, "#6b7d3a", { m = "Grass", lod = "fine", rz = (j - 3) * 0.06 })
+					end
+					if not ice then
+						add(P, "LilyPad", "Cylinder", 1.5, 0.18, -6.5, 0.04, 1.1, 1.1, "#4f7a3a", { rz = HALF_PI, lod = "fine" })
+						add(P, "LilyPad", "Cylinder", -1.2, 0.18, -7.4, 0.04, 0.9, 0.9, "#4f7a3a", { rz = HALF_PI, lod = "fine" })
+					end
+					add(P, "Frog", "Ball", 3.6, 0.55, -4.2, 0.6, 0.4, 0.7, "#5c8a3a", { s = "Egg", lod = "fine" })
+				elseif lamp.id == "oak" then
+					add(P, "Trunk", "Cylinder", 0, 3.5, -6, 7, 2, 2, "#4e3b2a", { rz = HALF_PI, m = "Wood", solid = true })
+					add(P, "Root", "Block", 0.9, 0.3, -5.2, 1.4, 0.6, 0.8, "#4e3b2a", { m = "Wood", ry = 0.6 })
+					add(P, "Root", "Block", -0.9, 0.3, -6.7, 1.4, 0.6, 0.8, "#4e3b2a", { m = "Wood", ry = -0.8 })
+					add(P, "Bough", "Cylinder", 1.6, 6.6, -6, 4, 0.8, 0.8, "#4e3b2a", { rz = HALF_PI - 0.9, m = "Wood" })
+					add(P, "Bough", "Cylinder", -1.6, 6.9, -6.3, 4, 0.8, 0.8, "#4e3b2a", { rz = HALF_PI + 0.8, m = "Wood" })
+					local leaf = if winter then "#dfe8ec" else "#3f6a2e"
+					for j, c in { { 0, 9.2, -6, 7 }, { 3.2, 8, -5.4, 5 }, { -3.2, 8.3, -6.6, 5.2 }, { 0.6, 8.2, -8.6, 4.6 }, { -0.4, 8.4, -3.6, 4.4 } } do
+						add(P, "Canopy", "Ball", c[1], c[2], c[3], c[4], c[4] * 0.75, c[4], leaf, { m = if winter then "Snow" else "Grass", lod = if j == 1 then "near" else "near" })
+					end
+				end
+				-- The lamp's own post beside it, its lantern hung from an arm.
+				add(P, "LampPost", "Block", 2.4, 2.6, 0, 0.4, 5.2, 0.4, "#3a2e24", { m = "Wood", solid = true })
+				add(P, "LampArm", "Block", 1.65, 4.95, 0, 1.9, 0.28, 0.28, "#3a2e24", { m = "Wood" })
+				add(P, "LampHook", "Block", 1, 4.55, 0, 0.08, 0.6, 0.08, "#2a2622", { m = "Metal", lod = "fine" })
+				lantern(P, 1, 2.2, 0, false)
+				table.insert(out, mark)
+				local lit = group(`lampLit:{lamp.id}`, q.id, sp.x, sp.y, sp.z, yaw, DONE, DONE)
+				add(lit.pieces, "LampFlame", "Block", 1, 3.05, 0, 0.5, 0.75, 0.5, "#ffcf7a", { m = "Neon", t = 0.1, light = { colour = "#ffcf7a", range = 14, brightness = 0.9 } })
+				table.insert(out, lit)
+			end
+		end
 		local _ = s3
 	end
 	return out

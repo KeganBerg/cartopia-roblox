@@ -2764,6 +2764,8 @@ do
 	require(script.StarCircle).start(remotes, sideQuests)
 	-- The Founder's Key's vault dials (server/CityKey).
 	require(script.CityKey).start(remotes, sideQuests)
+	-- The Lantern Trail's field lamps (server/Lantern).
+	require(script.Lantern).start(remotes, sideQuests)
 end
 
 local rollsInfo: (Player) -> any

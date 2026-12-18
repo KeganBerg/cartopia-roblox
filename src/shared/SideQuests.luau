@@ -63,6 +63,11 @@ local CityKey = (
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("CityKey"))
 		else (require :: any)("./CityKey")
 ) :: any
+local Lantern = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Lantern"))
+		else (require :: any)("./Lantern")
+) :: any
 local StarCircle = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("StarCircle"))
@@ -465,23 +470,48 @@ local function build(): { Quest }
 			prize = { car = "skeletonkey", aura = "brass", coins = 175000, gems = 1750 },
 		})
 	end
-	-- Secret: the lantern trail. A lantern in a hedgerow, a lonely farm, the windmill.
+	-- Secret: the lantern trail (shared/Lantern). A lantern in a hedgerow, a note behind a far barn,
+	-- then by night a pale ghost light down the west farms, a page of the old miller's diary at
+	-- each, and at midnight his ghost at the windmill: his five field lamps, lit in the diary's
+	-- order before dawn.
 	do
 		local f = farmToward("orchard", 0, -1)
 		local lx, lz = field(f, 200, 120)
 		local g = farmToward("hay", -1, 1)
 		local gx, gz = farmAt(g, 60, 50)
 		local w = farmToward("windmill", -1, -1)
-		local wx, wz = farmAt(w, 0, -30)
+		-- (By the windmill's door: FarmProps' windmill stands at (-36 flip, 10) in the yard.)
+		local mu, mv = clearNear(w, -36 * FarmProps.flip(w.seed), -6, 5)
+		local wx, wz = farmAt(w, mu, mv)
+		-- (The light keeps off the Star Circle's fields.)
+		local avoid = {}
+		for _, other in quests do
+			if other.id == "circle" then
+				for _, st in other.steps do
+					table.insert(avoid, st)
+				end
+			end
+		end
+		local lay = Lantern.layout(g, w, avoid)
+		local steps: { Step } = {
+			spot(lx, lz, "A lantern, still warm, left in the hedgerow. Boot prints lead off to a far farm."),
+			spot(gx, gz, "Behind the barn, the same boot prints, and a note: 'Follow the pale light over the fields. It only comes out at night.'"),
+		}
+		for k, lt in lay.lights do
+			local page = Lantern.FOUND[k]
+			local after = if k < #lay.lights
+				then "The pale light drifts on down the road to the next farm."
+				else "The pale light sinks toward the old windmill. The miller walks at midnight: be there."
+			table.insert(steps, { x = lt.x, y = lt.y, z = lt.z, needs = "Night", text = `Where the pale light hung, a torn page of the miller's diary. Page {page}: '{Lantern.PAGES[page]}' {after}` })
+		end
+		table.insert(steps, { x = wx, y = ground(wx, wz), z = wz, needs = "Midnight", text = "Midnight. The miller's ghost, by his windmill: 'Light my five field lamps the way my diary says, before dawn. One wrong, and they all go out.'" })
+		local last = lay.lamps[#lay.lamps]
+		table.insert(steps, { x = last.x, y = last.y, z = last.z, needs = Lantern.LIT_KEY, reach = 16, text = "All five lamps burn. Across the field the miller smiles, tips his hat and fades away. His lantern's yours." })
 		table.insert(quests, {
 			id = "lantern",
 			name = "The Lantern Trail",
 			secret = true,
-			steps = {
-				spot(lx, lz, "A lantern, still warm, left in the hedgerow. Boot prints lead off to a far farm."),
-				spot(gx, gz, "Behind the barn, the same boot prints, and a note: 'meet me where the sails turn'."),
-				{ x = wx, y = w.y, z = wz, text = "Nobody here, just the windmill creaking. The lantern's yours now." },
-			},
+			steps = steps,
 			finish = "Secret Side Quest found!",
 			title = "Night Owl",
 			prize = { car = "wisp", aura = "wisp", coins = 150000, gems = 1500 },
