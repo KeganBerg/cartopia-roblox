@@ -2611,11 +2611,19 @@ do
 						back.BackgroundColor3 = roblox.Color3.fromHex("#ab47bc")
 						back.Parent = art
 						local i = 0
-						for _, d in shopWorld:GetDescendants() do
+						-- (The Part and Paint slices' guis sit in PlayerGui, on their cards by Adornee.)
+						local guis = shopWorld:GetDescendants()
+						for _, d in player.PlayerGui:GetChildren() do
 							if d:IsA("SurfaceGui") and d.Name == "PrizeArt" then
+								table.insert(guis, d)
+							end
+						end
+						for _, d in guis do
+							if d:IsA("SurfaceGui") and d.Name == "PrizeArt" then
+								local card = if d.Adornee then d.Adornee else d.Parent
 								local cell = Instance.new("Frame")
 								cell.Position = roblox.UDim2.fromOffset(10 + i * 280, 10)
-								cell.Size = roblox.UDim2.fromOffset(math.floor(d.Parent.Size.X * 40 + 0.5), math.floor(d.Parent.Size.Y * 40 + 0.5))
+								cell.Size = roblox.UDim2.fromOffset(math.floor(card.Size.X * 40 + 0.5), math.floor(card.Size.Y * 40 + 0.5))
 								cell.BackgroundColor3 = if i % 2 == 0 then roblox.Color3.fromHex("#7e3591") else roblox.Color3.fromHex("#ab47bc")
 								cell.Parent = back
 								for _, c in d:GetChildren() do

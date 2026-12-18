@@ -167,11 +167,22 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 	local early: { [Player]: { any } } = {}
 	-- Settings writes still going.
 	local writing = 0
+	-- Players whose saved settings were read (or who have none yet). A read that failed every try
+	-- leaves them out: their defaults are never written over what's saved.
+	local readOk: { [Player]: boolean } = {}
 	players.PlayerAdded:Connect(function(player)
-		local ok, saved = pcall(store.GetAsync, store, tostring(player.UserId))
+		local ok, saved = false, nil
+		for try = 1, 3 do
+			ok, saved = pcall(store.GetAsync, store, tostring(player.UserId))
+			if ok or not player.Parent then
+				break
+			end
+			task.wait(try)
+		end
 		if not player.Parent then
 			return
 		end
+		readOk[player] = ok
 		local p = Prefs.clean(if ok then saved else nil)
 		for _, raw in early[player] or {} do
 			p = Prefs.merge(p, raw)
@@ -229,13 +240,25 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 			end
 			return
 		end
+		local day = p.ui and p.ui.autoDay
 		current[player] = Prefs.merge(p, raw)
 		Prefs.showTitle(player, current[player].ui)
+		-- The day's pop-ups (Daily Rewards, Daily Spin) just showed: written now, not only on leaving,
+		-- so a rejoin on another server straight away already knows (once a day per account).
+		local now = current[player].ui and current[player].ui.autoDay
+		if now ~= day and readOk[player] then
+			local copy = current[player]
+			task.spawn(function()
+				writing += 1
+				pcall(store.SetAsync, store, tostring(player.UserId), copy)
+				writing -= 1
+			end)
+		end
 	end)
 	players.PlayerRemoving:Connect(function(player)
 		local p = current[player]
-		local dirty = changed[player]
-		current[player], changed[player], early[player] = nil, nil, nil
+		local dirty = changed[player] and readOk[player]
+		current[player], changed[player], early[player], readOk[player] = nil, nil, nil, nil
 		if p and dirty then
 			writing += 1
 			pcall(store.SetAsync, store, tostring(player.UserId), p)
