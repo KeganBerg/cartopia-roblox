@@ -521,7 +521,7 @@ function SignKit.menu(m: Instance, cf: CFrame, w: number, h: number, title: stri
 	local fw, fh = w - 0.3, h - 0.3
 	part(m, Vector3.new(fw, fh, 0.06), cf * CFrame.new(0, 0, -0.02), C("#15171c"))
 	local bandH = fh * 0.26
-	local band = part(m, Vector3.new(fw, bandH, 0.06), cf * CFrame.new(0, fh / 2 - bandH / 2, -0.06), o.band)
+	local band = part(m, Vector3.new(fw - 0.02, bandH - 0.02, 0.06), cf * CFrame.new(0, fh / 2 - bandH / 2, -0.06), o.band)
 	local tl = SignKit.label(band, title, Color3.new(1, 1, 1), o.font or SignKit.FONTS.lucky, C("#14171a"), Enum.NormalId.Front)
 	local _ = tl
 	local rows = math.ceil(#items / 2)
