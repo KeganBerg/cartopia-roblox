@@ -72,15 +72,20 @@ local function standIn(own: { { any } }, old: { any }, taken: { [number]: number
 	return best
 end
 
--- How far a roof wing's own pieces float over the car's highest point, to bring it down onto the
--- roof (0 when it doesn't). The web draws Bonecrusher's wings 0.07 studs over its coach roof, a gap
--- you could see daylight through (Kegan, 2026-12-17); any other car's wing sits on its roof or
--- its boot already. Only a small gap counts: a wing on struts is meant to stand off.
-local SEAT_GAP = 0.2
-local function seatDrop(parts: { { any } }, own: { { any } }, standFor: { [number]: number }): number
-	local top = -math.huge
-	for _, p in parts do
-		top = math.max(top, p[3] + p[10] / 2)
+-- Cars whose roof wings the web draws standing off the roof: the height of the roof they belong on.
+-- Bonecrusher's (Kegan, 2026-12-17): the web stands its wings on the tips of the iron crest round
+-- the coach roof, so they floated almost a stud over the roof itself, daylight under their legs.
+-- (Its coach roof is flat from the last window back, where every wing stands.)
+local ROOF: { [string]: number } = {
+	bonecrusher = 4.605,
+}
+
+-- How far to bring a car's wing down so its legs stand on the roof (0 for every other car): from
+-- its own pieces' lowest point (not the car parts it redraws), sunk a hair so no seam shows.
+local function seatDrop(carId: string, own: { { any } }, standFor: { [number]: number }): number
+	local roof = ROOF[carId]
+	if not roof then
+		return 0
 	end
 	local low = math.huge
 	for k, p in own do
@@ -88,9 +93,7 @@ local function seatDrop(parts: { { any } }, own: { { any } }, standFor: { [numbe
 			low = math.min(low, p[3] - p[10] / 2)
 		end
 	end
-	local gap = low - top
-	-- (Sunk a hair into the roof, so no seam shows where they meet.)
-	return if gap > 0 and gap < SEAT_GAP then gap + 0.02 else 0
+	return if low < math.huge and low > roof then low - roof + 0.02 else 0
 end
 
 -- Fits `mods` onto a freshly built car `model` of type `carId` (its parts untouched since
@@ -168,7 +171,7 @@ function Mods.fit(model: Model, carId: string, mods: { string }?, build: (string
 		end
 		local folder = Instance.new("Model")
 		folder.Name = `Mod {d.id}`
-		local seat = if d.slot == "spoiler" and parts then seatDrop(parts, own, standFor) else 0
+		local seat = if d.slot == "spoiler" then seatDrop(carId, own, standFor) else 0
 		for _, p in m:GetChildren() do
 			local i = tonumber(p.Name)
 			local look = i and own[i] and own[i][12]
