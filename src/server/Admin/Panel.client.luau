@@ -275,24 +275,22 @@ player.CharacterAdded:Connect(function()
 	flyChanged()
 end)
 
--- The fly chip, bottom centre while flying: the speed with - and +, and on a phone hold-to-climb
--- and hold-to-sink buttons.
+-- The fly chip while flying: the speed with - and +, and on a phone hold-to-climb and hold-to-sink
+-- buttons. It sits in the HUD's left column under the admin button (placeToggle), where no card
+-- goes: at the bottom centre it covered the town card when visiting (Kegan, 2026-12-18).
 local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 local CHIP_W = if touch then 336 else 224
 local flyChip, chipFace = Ui.shadowed({
 	Name = "AdminFly",
 	Visible = false,
-	AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.new(0.5, 0, 1, -16),
 	Size = UDim2.fromOffset(CHIP_W, 56),
-	ZIndex = 55,
+	ZIndex = 5,
 	Parent = holder,
 }, { radius = 14, stroke = 2.5, drop = 3, colors = "navy" })
-local chipScale = Ui.new("UIScale", { Parent = flyChip }) :: UIScale
 flyChip:SetAttribute("NoMotion", true)
 Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = chipFace })
 local function chipButton(order: number, text: string, colors: string, onClick: (() -> ())?): TextButton
-	local shadow, face = Ui.button({ Size = UDim2.fromOffset(40, 40), LayoutOrder = order, ZIndex = 56, Parent = chipFace }, colors, onClick, { radius = 10, stroke = 2, drop = 2, text = text, textSize = 26 })
+	local shadow, face = Ui.button({ Size = UDim2.fromOffset(40, 40), LayoutOrder = order, ZIndex = 6, Parent = chipFace }, colors, onClick, { radius = 10, stroke = 2, drop = 2, text = text, textSize = 26 })
 	shadow:SetAttribute("NoMotion", true)
 	return face
 end
@@ -317,7 +315,7 @@ chipButton(2, "-", "broke", function()
 	flySpeed = math.max(1, flySpeed - 1)
 	flyChanged()
 end)
-local speedText = Ui.text({ Name = "Speed", Text = "", TextSize = 22, Size = UDim2.fromOffset(110, 40), LayoutOrder = 3, ZIndex = 56, Stroke = 2, Parent = chipFace })
+local speedText = Ui.text({ Name = "Speed", Text = "", TextSize = 22, Size = UDim2.fromOffset(110, 40), LayoutOrder = 3, ZIndex = 6, Stroke = 2, Parent = chipFace })
 chipButton(4, "+", "green", function()
 	flySpeed = math.min(#FLY_SPEEDS, flySpeed + 1)
 	flyChanged()
@@ -1307,13 +1305,14 @@ local function placeToggle()
 	toggleHolder.AnchorPoint = Vector2.new(0.5, 0)
 	toggleHolder.Position = UDim2.fromOffset(midX, y + 12)
 	toggleHolder.Visible = open ~= nil or not covered
-	-- The fly chip at the HUD's size, out of the way of menus; the admin toasts sit above it.
+	-- The fly chip: under the admin button, its left edge on the STORE tile's, out of menus' way.
 	menuCovered = covered
-	chipScale.Scale = s
-	flyChip.Visible = flying and not covered and open == nil
-	if toastLabel then
-		(toastLabel :: TextLabel).Position = UDim2.new(0.5, 0, 1, if flying then -(16 + 56 * s + 16) else -24)
+	if left and flyChip.Parent ~= left then
+		flyChip.Parent = left
 	end
+	flyChip.AnchorPoint = Vector2.new(0, 0)
+	flyChip.Position = UDim2.fromOffset(midX - 36, y + 12 + 40 + 12)
+	flyChip.Visible = flying and not covered and open == nil
 end
 task.spawn(function()
 	while toggle.Parent do
