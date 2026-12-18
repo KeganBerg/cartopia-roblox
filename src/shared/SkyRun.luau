@@ -198,6 +198,91 @@ local function ladder(x: number, z: number, y0: number, y1: number, ry: number, 
 	return #C.ladders
 end
 
+-- Which side of ladder li you climb it from: the side away from (ax, az) (the wall or post it's
+-- on). Remembered so build() can open a hatch for you in anything over that side (climbOut).
+local function climbFrom(li: number, ax: number, az: number)
+	local L = C.ladders[li]
+	local zx, zz = math.sin(L.ry), math.cos(L.ry)
+	L.side = if (L.x - ax) * zx + (L.z - az) * zz >= 0 then 1 else -1
+end
+
+-- Where you hang on a ladder: across it (a, its own x) and out from its middle on its climb side
+-- (o): the truss is 2 wide, you're on its face. (tests/skyrun checks this column is open.)
+SkyRun.CLIMBER = { a = 1.3, o0 = 0.95, o1 = 3.1 }
+
+-- Climbing up into a floor is a dead end (your head meets its underside, Kegan 2026-12-18: "this is
+-- impossible to climb"). So wherever a solid level slab lies over a ladder's climber, cut a hatch
+-- through it there: the slab becomes up to four slabs round the hole (in its own frame). The truss
+-- itself stays under the floor's edge, so you climb up through the hatch and step off forward.
+local function climbOut()
+	local K = SkyRun.CLIMBER
+	for _, L in C.ladders do
+		local side = L.side
+		if not side then
+			continue
+		end
+		local lc, ls = math.cos(L.ry), math.sin(L.ry)
+		-- The climber's column's corners (world x, z).
+		local cs = {}
+		for _, k in { { -1, K.o0 }, { 1, K.o0 }, { 1, K.o1 }, { -1, K.o1 } } do
+			local a, o = k[1] * (K.a + 0.1), side * (k[2] + (if k[2] == K.o0 then -0.05 else 0.1))
+			table.insert(cs, { L.x + lc * a + ls * o, L.z - ls * a + lc * o })
+		end
+		local n = #C.pieces
+		for pi = 1, n do
+			local p = C.pieces[pi]
+			if p.solid and p.s == "Block" and not p.rx and not p.rz then
+				local bot, top = p.y - p.h / 2, p.y + p.h / 2
+				if top > L.y0 + 1 and bot < L.y1 - 0.05 and top <= L.y1 + 0.05 then
+					-- The column in the slab's frame (a box round its corners).
+					local pc, ps = math.cos(p.ry), math.sin(p.ry)
+					local a0, a1, o0, o1 = math.huge, -math.huge, math.huge, -math.huge
+					for _, c in cs do
+						local dx, dz = c[1] - p.x, c[2] - p.z
+						local a, o = dx * pc - dz * ps, dx * ps + dz * pc
+						a0, a1, o0, o1 = math.min(a0, a), math.max(a1, a), math.min(o0, o), math.max(o1, o)
+					end
+					local W, D = p.w / 2, p.d / 2
+					if a1 > -W and a0 < W and o1 > -D and o0 < D then
+						a0, a1, o0, o1 = math.max(a0, -W), math.min(a1, W), math.max(o0, -D), math.min(o1, D)
+						-- Up to four slabs: the strips before and after the hole along o (full
+						-- width), then either side of it along a.
+						local parts = {}
+						if o0 > -D + 0.05 then
+							table.insert(parts, { -W, W, -D, o0 })
+						end
+						if o1 < D - 0.05 then
+							table.insert(parts, { -W, W, o1, D })
+						end
+						if a0 > -W + 0.05 then
+							table.insert(parts, { -W, a0, o0, o1 })
+						end
+						if a1 < W - 0.05 then
+							table.insert(parts, { a1, W, o0, o1 })
+						end
+						local px, pz = p.x, p.z
+						local whole = table.clone(p)
+						for k, r in parts do
+							local ca, co = (r[1] + r[2]) / 2, (r[3] + r[4]) / 2
+							local q = if k == 1 then p else table.clone(whole)
+							q.x, q.z = px + pc * ca + ps * co, pz - ps * ca + pc * co
+							q.w, q.d = r[2] - r[1], r[4] - r[3]
+							if k > 1 then
+								q.n = p.n .. "Part"
+								table.insert(C.pieces, q)
+							end
+						end
+						if #parts == 0 then
+							p.solid = false
+							p.t = 1
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
 -- ---- Detailed rooftop things (solid stands, dressed) ---------------------------------------------
 
 -- An air-con unit: a grey box with a fan grille on top, louvres down its sides.
@@ -770,14 +855,32 @@ local function buildRooftop()
 	do
 		local lx, lz = facePoint(pf, RM - 2, OUT1 - 2.4)
 		local li = ladder(lx, lz, street + 4.6 + 1.2, levels[1], ry, rust)
+		-- (Climbed from the street side, up through a hatch in the landing.)
+		local wx, wz = facePoint(pf, RM - 2, 0)
+		climbFrom(li, wx, wz)
 		local x, z = facePoint(pf, RM, (IN0 + OUT1) / 2)
 		local i = stand("FireLanding", x, z, levels[1], 6, OUT1 - IN0, 0.4, ry, rust, "DiamondPlate", "climb")
 		C.stands[i].ladder = li
 	end
-	local function landingDress(a: number, y: number)
-		-- Its rail round the outside and the brackets back to the wall.
-		local rx, rz = facePoint(pf, a, OUT1 - 0.1)
-		put({ n = "FireRail", s = "Block", x = rx, y = y + 3, z = rz, w = 6, h = 0.2, d = 0.2, ry = ry, c = rust, m = "Metal" })
+	local function landingDress(a: number, y: number, gap: number?)
+		-- Its rail round the outside and the brackets back to the wall. (gap: along, where the drop
+		-- ladder comes up through the landing's hatch: the rail stops either side of it.)
+		if gap then
+			local g0, g1 = gap - 1.6, gap + 1.6
+			for _, r in { { a - 3, g0 }, { g1, a + 3 } } do
+				if r[2] - r[1] > 0.3 then
+					local rx, rz = facePoint(pf, (r[1] + r[2]) / 2, OUT1 - 0.1)
+					put({ n = "FireRail", s = "Block", x = rx, y = y + 3, z = rz, w = r[2] - r[1], h = 0.2, d = 0.2, ry = ry, c = rust, m = "Metal" })
+				end
+			end
+			for _, ga in { g0, g1 } do
+				local px, pz = facePoint(pf, ga, OUT1 - 0.1)
+				put({ n = "FirePost", s = "Block", x = px, y = y + 1.5, z = pz, w = 0.2, h = 3, d = 0.2, ry = ry, c = rust, m = "Metal", fine = true })
+			end
+		else
+			local rx, rz = facePoint(pf, a, OUT1 - 0.1)
+			put({ n = "FireRail", s = "Block", x = rx, y = y + 3, z = rz, w = 6, h = 0.2, d = 0.2, ry = ry, c = rust, m = "Metal" })
+		end
 		for _, s2 in { -1, 1 } do
 			local bx, bz = facePoint(pf, a + s2 * 2.8, (IN0 + 0.0) / 2 + 1)
 			put({ n = "FireBracket", s = "Block", x = bx, y = y - 0.9, z = bz, w = 0.4, h = 0.4, d = IN0 + 0.4, ry = ry, c = rust, m = "Metal", fine = true })
@@ -785,7 +888,7 @@ local function buildRooftop()
 			put({ n = "FirePost", s = "Block", x = px, y = y + 1.5, z = pz, w = 0.2, h = 3, d = 0.2, ry = ry, c = rust, m = "Metal", fine = true })
 		end
 	end
-	landingDress(RM, levels[1])
+	landingDress(RM, levels[1], RM - 2)
 	for k = 2, #levels do
 		local y0, y1 = levels[k - 1], levels[k]
 		-- Stairs: from the landing just reached (right on even k-1... alternating) to the other end.
@@ -987,6 +1090,7 @@ local function buildRooftop()
 				ang -= 1.15
 				local lx, lz = sx + math.cos(ang) * 5.2, sz + math.sin(ang) * 5.2
 				local li = ladder(lx, lz, y, y + cl, yawOf(-math.sin(ang), math.cos(ang)))
+				climbFrom(li, sx, sz)
 				y += cl
 				local px, pz = sx + math.cos(ang + 0.0) * 8.2, sz + math.sin(ang) * 8.2
 				local i = stand("SpireRing", px, pz, y, 5, 5, 0.6, yawOf(math.cos(ang), math.sin(ang)), "#90a4ae", "DiamondPlate", "climb")
@@ -1007,6 +1111,7 @@ local function buildRooftop()
 	local nestY = sTop + 1
 	-- (Its last step up: from the last spire step onto the nest.)
 	local li = ladder(sx + math.cos(ang + 0.6) * 5.2, sz + math.sin(ang + 0.6) * 5.2, y, nestY, yawOf(-math.sin(ang + 0.6), math.cos(ang + 0.6)))
+	climbFrom(li, sx, sz)
 	local nest = stand("CrowsNest", sx, sz, nestY, 22, 22, 1, YAW, "#546e7a", "DiamondPlate", "climb")
 	C.stands[nest].ladder = li
 	C.stands[nest].tag = "nest"
@@ -1327,7 +1432,9 @@ local function climbPost(zone: string, x: number, z: number, base: number, heigh
 	-- (`ry` turns its x back toward where you come from: the ladder on that face.)
 	local lx, lz = along(x, z, ry, 2.5, 0)
 	local li = ladder(lx, lz, base, base + height, ry + HALF_PI)
-	local px, pz = along(x, z, ry, 0.5, 0)
+	climbFrom(li, x, z)
+	-- (Its edge stops short of the ladder's face, so you climb up past it and step on.)
+	local px, pz = along(x, z, ry, -1.2, 0)
 	local i = stand("PostTop", px, pz, base + height, 7, 7.4, 0.8, ry, shade(col, 0.8), "DiamondPlate", "climb")
 	C.stands[i].ladder = li
 	if zone == "rush" then
@@ -1705,7 +1812,7 @@ local function buildSky()
 				if ex * ex + ez * ez < AXIS_R * AXIS_R then
 					-- (A short stand at the ladder's foot, level with the last one.)
 					local fx, fz = prev.x + hx * (pa + 0.6), prev.z + hz * (pa + 0.6)
-					stand("PostFoot", fx, fz, prev.top + 0.04, 2.4, 3.4, 0.5, yawOf(hx, hz), "#546e7a", "DiamondPlate", "walk")
+					stand("PostFoot", fx, fz, prev.top + 0.07, 2.4, 3.4, 0.5, yawOf(hx, hz), "#546e7a", "DiamondPlate", "walk")
 					si = climbPost(zone.id, x, z, prev.top, height, ry, count)
 					local b = { x - 5, x + 5, prev.top, prev.top + height, z - 5, z + 5 }
 					if clear(b, 3) then
@@ -1822,6 +1929,7 @@ local function build()
 	buildRooftop()
 	SkyRun.SKY_FROM = #C.stands
 	buildSky()
+	climbOut()
 end
 
 function SkyRun.pieces(): { Piece }
