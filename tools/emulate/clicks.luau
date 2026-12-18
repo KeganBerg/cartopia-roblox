@@ -2428,6 +2428,38 @@ do
 		if process.env.TOWNS_FAKE then
 			_G.fakeTopTowns(emu, client, process.env.TOWNS_FAKE)
 		end
+		-- HEAD_TITLES=1: the player wears an aura name, Sewer King and Boss Slayer (for Menu >
+		-- Settings > Head title); HEAD_TITLE=<pick> sets their pick too.
+		if process.env.HEAD_TITLES then
+			local char = player.Character
+			if not char then
+				char = roblox.Instance.new("Model")
+				char.Name = player.Name
+				player.Character = char
+				char.Parent = game.Workspace
+			end
+			local head = char:FindFirstChild("Head") or roblox.Instance.new("Part")
+			head.Name = "Head"
+			head.Parent = char
+			for _, t in { { "AuraName", "✨ Frost Bloom", "#7fd3ff", "#000000", 0.3 }, { "SideQuestTitle", "🔍 Sewer King", "#9be7ff", "#0b3954", 0 }, { "BossTitle", "Boss Slayer", "#ff5252", "#3b0000", 0 } } do
+				local g = roblox.Instance.new("BillboardGui")
+				g.Name = t[1]
+				local l = roblox.Instance.new("TextLabel")
+				l.BackgroundTransparency = 1
+				l.Size = roblox.UDim2.fromScale(1, 1)
+				l.Font = roblox.Enum.Font.LuckiestGuy
+				l.TextScaled = true
+				l.Text = t[2]
+				l.TextColor3 = roblox.Color3.fromHex(t[3])
+				l.TextStrokeColor3 = roblox.Color3.fromHex(t[4])
+				l.TextStrokeTransparency = t[5]
+				l.Parent = g
+				g.Parent = head
+			end
+			if process.env.HEAD_TITLE then
+				emu.require(client.Prefs).set({ title = process.env.HEAD_TITLE })
+			end
+		end
 		for _, p in list do
 			hud.ctx.close()
 			-- (name:arg opens a menu on a page, e.g. race:hub; name@Tab then taps the tab, button
@@ -2614,6 +2646,23 @@ do
 				local scroller = mineCard and mineCard.Parent
 				if scroller and scroller:IsA("ScrollingFrame") then
 					scroller.CanvasPosition = roblox.Vector2.new(0, tonumber(process.env.TOWNS_SCROLL))
+				end
+			end
+			-- SCROLL_TO=name: the list scrolled so the card of that name is at its top.
+			if process.env.SCROLL_TO then
+				local cardFrame = hud.gui:FindFirstChild(process.env.SCROLL_TO, true)
+				local scroller = cardFrame and cardFrame:FindFirstAncestorWhichIsA("ScrollingFrame")
+				if cardFrame and scroller then
+					-- (Lune lays nothing out: add up the cards listed above it.)
+					local y = 0
+					local layout = cardFrame.Parent:FindFirstChildWhichIsA("UIListLayout")
+					local gap = if layout then layout.Padding.Offset else 0
+					for _, c in cardFrame.Parent:GetChildren() do
+						if c:IsA("GuiObject") and c ~= cardFrame and c.LayoutOrder < cardFrame.LayoutOrder then
+							y += c.Size.Y.Offset + gap
+						end
+					end
+					scroller.CanvasPosition = roblox.Vector2.new(0, y)
 				end
 			end
 			shot(`m-{p}`, nil, pw, ph)

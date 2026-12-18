@@ -20,6 +20,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Confirm = require(script.Parent.Confirm)
+local HeadTitles = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HeadTitles")) :: any
 
 local Prefs = {}
 
@@ -35,9 +36,14 @@ export type Ui = {
 	tips: { string },
 	-- The language picked in Settings (client/Lang); nil follows the device.
 	lang: string?,
+	-- Which titles show over their head, for everyone (shared/HeadTitles.clean): "all", "none" or
+	-- one title's name.
+	title: string,
+	-- Their aura's effect drawn (false: only its name shows, for everyone; client/Auras).
+	auraFx: boolean,
 }
 
-local prefs: Ui = { graphics = "auto", fps = false, reduceMotion = nil, calmFlash = nil, flashHide = false, askLeave = true, askSell = true, tips = {}, lang = nil }
+local prefs: Ui = { graphics = "auto", fps = false, reduceMotion = nil, calmFlash = nil, flashHide = false, askLeave = true, askSell = true, tips = {}, lang = nil, title = "all", auraFx = true }
 -- The saved settings came in (the flashing warning waits for them, so it never flashes up for a
 -- player who hid it).
 Prefs.loaded = false
@@ -79,6 +85,15 @@ local function apply()
 		me:SetAttribute("Graphics", prefs.graphics)
 		me:SetAttribute("ReduceMotion", if Prefs.reduceMotion() then true else nil)
 		me:SetAttribute("CalmFlashing", Prefs.calmFlash())
+		-- Their own titles change at once here; the server sets it for everyone else. (Not before
+		-- the saved pick is in, or a hidden title would flash up.)
+		if Prefs.loaded and me:GetAttribute(HeadTitles.ATTR) ~= prefs.title then
+			me:SetAttribute(HeadTitles.ATTR, prefs.title)
+		end
+		local fx = if prefs.auraFx then nil else false
+		if Prefs.loaded and me:GetAttribute("AuraFx") ~= fx then
+			me:SetAttribute("AuraFx", fx)
+		end
 	end
 	-- Saver: no shadows or glow (lib/prefs.ts). The glow is DayNight's bloom, which it only ever
 	-- dims and brightens, so turning it off here sticks.
@@ -116,6 +131,8 @@ local function read(raw: any): Ui
 		askSell = t.askSell ~= false,
 		tips = tips,
 		lang = if t.lang == "en" or t.lang == "es" or t.lang == "pt" then t.lang else nil,
+		title = HeadTitles.clean(t.title),
+		auraFx = t.auraFx ~= false,
 	}
 end
 

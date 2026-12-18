@@ -434,6 +434,106 @@ local GRAPHICS = {
 
 local TOUCH = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 
+-- Head title (shared/HeadTitles): show your titles or not, and which one, like equipping a title
+-- in other Roblox games. Everyone sees the pick (server/Prefs sets the HeadTitle attribute).
+-- Each earned title is shown just as it looks over your head (its own words, colour and outline).
+local HeadTitles = require(ReplicatedStorage.Shared:WaitForChild("HeadTitles")) :: any
+local lastTitle = "all"
+
+-- The titles on this player's head now, bottom to top: { name, label }.
+local function myTitles(): { { name: string, label: TextLabel } }
+	local out = {}
+	local me = Players.LocalPlayer
+	local head = me and me.Character and me.Character:FindFirstChild("Head")
+	if not head then
+		return out
+	end
+	for _, n in HeadTitles.ORDER do
+		local g = head:FindFirstChild(n)
+		local l = g and g:FindFirstChildWhichIsA("TextLabel", true)
+		if l and l.Text ~= "" then
+			table.insert(out, { name = n, label = l })
+		end
+	end
+	return out
+end
+
+-- The round tick at a picker row's end: green with a ✔ when picked.
+local function pickMark(row: Frame, on: boolean)
+	local c = Ui.new("Frame", { Name = "Tick", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(36, 36), BackgroundColor3 = Ui.WHITE, Parent = row }, {
+		Ui.round(),
+		Ui.stroke(2.5, if on then Color3.fromHex("#1f7a2a") else Ui.EDGE),
+		if on then Ui.gradient("#8ef05c", "#2fae35") else Ui.gradient("#ffffff", "#eef3fa"),
+	})
+	if on then
+		Ui.text({ Text = "✔", TextSize = 20, TextColor3 = Ui.WHITE, Size = UDim2.fromScale(1, 1), Parent = c })
+	end
+end
+
+local function titleGroup(list: Instance, order: number, redraw: () -> ()): Frame
+	local g, row = group(list, order, "🏷️", "Head title")
+	local pick = Prefs.get().title
+	if pick ~= "none" then
+		lastTitle = pick
+	end
+	local r = row(66)
+	label(r, "Show titles", "Over your head, everyone sees them")
+	switch(r, pick ~= "none", function(on)
+		Prefs.set({ title = if on then lastTitle else "none" })
+		redraw()
+	end)
+	if pick == "none" then
+		return g
+	end
+	local have = myTitles()
+	if #have == 0 then
+		label(row(66), "No titles yet", "Win events, quests and secrets to earn one")
+		return g
+	end
+	-- What shows now: the pick if they still have it, otherwise every title.
+	local showing = "all"
+	for _, t in have do
+		if t.name == pick then
+			showing = pick
+		end
+	end
+	local function option(id: string, draw: (Frame) -> ())
+		local o = row(58)
+		local b = Ui.new("TextButton", { Name = id, Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = o })
+		b:SetAttribute("NoMotion", true)
+		if showing == id then
+			Ui.new("Frame", { Name = "Picked", Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 1, -8), BackgroundColor3 = Color3.fromHex("#e9f9e2"), Parent = o }, { Ui.corner(12) })
+		end
+		draw(o)
+		pickMark(o, showing == id)
+		b.ZIndex = 3
+		b.Activated:Connect(function()
+			if showing ~= id then
+				Prefs.set({ title = id })
+				redraw()
+			end
+		end)
+	end
+	option("all", function(o)
+		label(o, "All titles")
+	end)
+	for _, t in have do
+		option(t.name, function(o)
+			-- The title itself, as it looks over the head.
+			local copy = t.label:Clone()
+			copy.AnchorPoint = Vector2.new(0, 0.5)
+			copy.Position = UDim2.new(0, 14, 0.5, 0)
+			copy.Size = UDim2.new(1, -86, 0, 30)
+			copy.TextScaled = true
+			copy.TextXAlignment = Enum.TextXAlignment.Left
+			copy.ZIndex = 2
+			copy:SetAttribute("NoI18n", true)
+			copy.Parent = o
+		end)
+	end
+	return g
+end
+
 -- Brings the player's web town over (server/WebLink) with the code from the web game's Settings,
 -- Play on Roblox. Only what was earned by playing comes over; packs paid for on the web stay there.
 local function webTownGroup(ctx: any, list: Instance, order: number): Frame
@@ -524,11 +624,20 @@ local function settingsTab(ctx: any, list: Instance, redraw: () -> ()): number
 		Prefs.set({ fps = on })
 	end)
 
+	local gT = titleGroup(list, 3, redraw)
+	-- Their aura's glow on or off for everyone; its name stays with the titles above.
+	local gA, rowA = group(list, 4, "💫", "Aura")
+	r = rowA(66)
+	label(r, "Aura effect", "Glow round you. Its title stays")
+	switch(r, prefs.auraFx, function(on)
+		Prefs.set({ auraFx = on })
+	end)
+
 	-- Karts steer with the on-screen ◀ ▶ buttons or the keys (client/KartRun): nothing to pick.
-	local g3, row3 = group(list, 3, "🏎️", "Karts")
+	local g3, row3 = group(list, 5, "🏎️", "Karts")
 	label(row3(66), "Steering", if TOUCH then "◀ ▶ pads to steer; the gas is automatic" else "WASD or arrows, Space or Shift to drift")
 
-	local g4, row4 = group(list, 4, "♿", "Accessibility")
+	local g4, row4 = group(list, 6, "♿", "Accessibility")
 	r = row4(66)
 	label(r, "Reduce motion", "Calmer animations and effects")
 	switch(r, Prefs.reduceMotion(), function(on)
@@ -540,7 +649,7 @@ local function settingsTab(ctx: any, list: Instance, redraw: () -> ()): number
 		Prefs.set({ calmFlash = on })
 	end)
 
-	local g5, row5 = group(list, 5, "✋", "Ask first")
+	local g5, row5 = group(list, 7, "✋", "Ask first")
 	r = row5(66)
 	label(r, "Leaving Rusty's", "Before your haul is left behind")
 	switch(r, prefs.askLeave, function(on)
@@ -551,9 +660,9 @@ local function settingsTab(ctx: any, list: Instance, redraw: () -> ()): number
 	switch(r, prefs.askSell, function(on)
 		Prefs.set({ askSell = on })
 	end)
-	local g6 = webTownGroup(ctx, list, 6)
+	local g6 = webTownGroup(ctx, list, 8)
 	local h = 0
-	for _, g in { g0, g1, g2, g3, g4, g5, g6 } do
+	for _, g in { g0, g1, g2, gT, gA, g3, g4, g5, g6 } do
 		h += g.Size.Y.Offset + GAP
 	end
 	return h
