@@ -63,7 +63,10 @@ export type Quest = {
 	title: string?, -- a secret one's title
 	pay: { coins: number, coinsPerLevel: number, bucks: number? }?, -- its own reward (Kegan's), not PAY
 	stay: boolean?, -- a giver's quest that ends at its last spot (no going back to the giver)
-	prize: { car: string?, trophy: string?, theme: string? }?, -- what else it gives (server pays it)
+	-- What else it gives (server pays it). A secret's prize bundle (Kegan's OP prizes, 2026-12-18:
+	-- its own car, big coins and gems, its title and a luck aura) has an aura: the server pays the
+	-- bundle once, also to players who finished the quest before the bundle was added.
+	prize: { car: string?, trophy: string?, theme: string?, aura: string?, coins: number?, gems: number? }?,
 }
 
 local function ground(x: number, z: number): number
@@ -334,6 +337,7 @@ local function build(): { Quest }
 			},
 			finish = "Secret Side Quest found!",
 			title = "Stargazer",
+			prize = { car = "starseeker", aura = "shootingstar", coins = 200000, gems = 2000 },
 		})
 	end
 	-- Secret: Highvale's lost key. A note on the sign, an alley, a bench in the square.
@@ -358,6 +362,7 @@ local function build(): { Quest }
 			},
 			finish = "Secret Side Quest found!",
 			title = "City Sleuth",
+			prize = { car = "skeletonkey", aura = "brass", coins = 175000, gems = 1750 },
 		})
 	end
 	-- Secret: the lantern trail. A lantern in a hedgerow, a lonely farm, the windmill.
@@ -379,6 +384,7 @@ local function build(): { Quest }
 			},
 			finish = "Secret Side Quest found!",
 			title = "Night Owl",
+			prize = { car = "wisp", aura = "wisp", coins = 150000, gems = 1500 },
 		})
 	end
 	-- Secret: Under Meridian (shared/Sewer). A squeaking drain in the city's square, three valves
@@ -407,6 +413,7 @@ local function build(): { Quest }
 			steps = steps,
 			finish = "Secret Side Quest found!",
 			title = "Sewer King",
+			prize = { car = "sludgecat", aura = "toxic", coins = 350000, gems = 3500 },
 		})
 	end
 	-- Secret: Frostfall Cavern (shared/IceCave). The frozen falls at the top of the mountain pass,
@@ -426,6 +433,7 @@ local function build(): { Quest }
 			},
 			finish = "Secret Side Quest found!",
 			title = "Ice Breaker",
+			prize = { car = "glacier", aura = "permafrost", coins = 325000, gems = 3250 },
 			pay = { coins = 400, coinsPerLevel = 150, bucks = 10 },
 		})
 	end
@@ -501,7 +509,7 @@ local function build(): { Quest }
 			finish = "The Catacombs are conquered!",
 			title = "Lord of the Catacombs",
 			pay = { coins = 1500, coinsPerLevel = 400, bucks = 50 },
-			prize = { car = "hellhound", trophy = "hellfire", theme = "inferno" },
+			prize = { car = "hellhound", trophy = "hellfire", theme = "inferno", aura = "hellfire", coins = 750000, gems = 7500 },
 		})
 	end
 	return quests

@@ -167,6 +167,7 @@ local function show(ctx: any, id: string, level: number, done: () -> ())
 	end)
 end
 CataPrize.show = show
+CataPrize.theme = theme
 
 function CataPrize.start(ctx: any)
 	local player = Players.LocalPlayer
@@ -178,7 +179,9 @@ function CataPrize.start(ctx: any)
 		end
 		seen = raw
 		local id = string.match(raw, "^%d+|(cata%d)|finish|")
-		if not id or not Quests.byId[id] then
+		-- (A level with a prize bundle, the Hell Gate's, has Popups/SecretPrize's card.)
+		local q = id and Quests.byId[id]
+		if not q or (q.prize and q.prize.aura) then
 			return
 		end
 		-- The level they were paid at (the pay went in just before this note).

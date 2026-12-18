@@ -95,7 +95,9 @@ function SewerPrize.start(ctx: any)
 			return
 		end
 		seen = raw
-		if not string.match(raw, "^%d+|sewer|finish|") then
+		-- (Since its prize bundle, the sewer's prize shows on Popups/SecretPrize's card.)
+		local q = Quests.byId.sewer
+		if not string.match(raw, "^%d+|sewer|finish|") or (q and q.prize and q.prize.aura) then
 			return
 		end
 		-- The level they were paid at (the pay went in just before this note).
