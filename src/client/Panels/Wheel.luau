@@ -8,6 +8,7 @@
 -- web's odds); the wheel spins up straight away and then slows onto the slice it gave, as on the
 -- web. The prize card shows what was won, on your own car for a part or a paint.
 
+local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -227,7 +228,10 @@ local function prizeLine(parent: Instance, spin: any): Frame
 end
 
 -- The prize on your own car (prizeLook): the part fitted, or the paint on it. Nil for the rest.
-local function prizeCar(parent: Instance, d: any, carsAt: { any }, paintUid: string?, size: UDim2?): GuiObject?
+-- icon: aspect (width over height) of a slice's card: the car centred in it, as big as the
+-- slices' coins and gems (a wheel slice; the prize card leaves it out).
+-- shown: runs once the car is in its picture (a slice's stand-in comes off then).
+local function prizeCar(parent: Instance, d: any, carsAt: { any }, paintUid: string?, size: UDim2?, icon: number?, shown: (() -> ())?): GuiObject?
 	local car: any = nil
 	local mods: { string }? = nil
 	local skin: string? = nil
@@ -255,7 +259,34 @@ local function prizeCar(parent: Instance, d: any, carsAt: { any }, paintUid: str
 		return nil
 	end
 	local function draw(): ViewportFrame
-		local v = Thumb.car(car.model, size or UDim2.fromOffset(200, 130), Paint.jobOf(car), car.hat, mods or car.mods, car.panels, car.trim, skin or car.skin, car.modSkin)
+		local v = Thumb.car(car.model, size or UDim2.fromOffset(200, 130), Paint.jobOf(car), car.hat, mods or car.mods, car.panels, car.trim, skin or car.skin, car.modSkin, if icon
+			then function(m: Model)
+				-- (Runs before Thumb.car returns when the car is in already: its picture is m's parent.)
+				local vp = m.Parent :: ViewportFrame
+				Thumb.pose(vp, m, { yaw = 32, pitch = 20, aspect = icon, fill = 0.75, middle = true })
+				if not shown then
+					return
+				end
+				-- Shown once its meshes and paint have loaded (at most a few seconds), so the slice never
+				-- sits empty between the stand-in and the car.
+				vp.Visible = false
+				local done = false
+				local function show()
+					if not done then
+						done = true
+						vp.Visible = true
+						shown()
+					end
+				end
+				task.spawn(function()
+					pcall(function()
+						ContentProvider:PreloadAsync({ m })
+					end)
+					show()
+				end)
+				task.delay(8, show)
+			end
+			else nil)
 		v.Name = "PrizeCar"
 		v.LayoutOrder = 1
 		v.Parent = parent
@@ -318,14 +349,20 @@ function Wheel.open(ctx: any): Instance
 					Ui.new("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center }),
 				})
 				local def = if d.kind == "mod" then nil else crates.skinOf(d.skin, d.part)
-				if prizeCar(box, d, s0.cars, paintCar(), UDim2.fromScale(1, 1)) then
-					-- The part's icon or the paint's swatch in the corner, so it reads at a glance.
-					local badge = if d.kind == "mod" then Icons.picture(modIcon(d.mod), g, 72) else swatch(g, def and def.swatch, 60)
-					badge.AnchorPoint = Vector2.new(0, 1)
-					badge.Position = UDim2.new(0, 6, 1, -6)
-					badge.ZIndex = 2
+				-- Your car wearing it, centred on the slice (its name is on the slice beside it).
+				local card = (g :: any).Adornee or g.Parent
+				local aspect = if card and card:IsA("BasePart") then card.Size.X / card.Size.Y else 1.32
+				-- Until the car's model reaches this player (the first open after joining can take a few
+				-- seconds), the paint's swatch or the part's icon stands in the middle.
+				local stand: GuiObject = if d.kind == "mod" then Icons.picture(modIcon(d.mod), g, 120) else swatch(g, def and def.swatch, 110)
+				stand.AnchorPoint = Vector2.new(0.5, 0.5)
+				stand.Position = UDim2.fromScale(0.5, 0.5)
+				if prizeCar(box, d, s0.cars, paintCar(), UDim2.fromScale(1, 1), aspect, function()
+					stand:Destroy()
+				end) then
 					return
 				end
+				stand:Destroy()
 				-- No car to show it on (a part's own wrap, say): the paint's swatch, or the part's icon.
 				if d.kind == "mod" then
 					Icons.picture(modIcon(d.mod), box, 160)
