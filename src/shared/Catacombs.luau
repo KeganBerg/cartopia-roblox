@@ -1039,10 +1039,10 @@ local function room(out: { Piece }, level: number, x0: number, z0: number, x1: n
 	if not noCeil then
 		put(out, f, "Ceiling", "Block", cx, h + 1, cz, w + 2, 2, d + 2, look.ceil, look.wallM, { solid = true })
 	end
-	-- (Below the Bone Halls) soft fill lights about every 20 studs, low enough (9 up) to reach the floor, so no floor
+	-- (Below the Bone Halls) soft fill lights about every 28 studs, low enough (9 up) to reach the floor, so no floor
 	-- between the torches goes black.
 	if level >= 2 then
-		local nx, nz = math.max(1, math.round(w / 20)), math.max(1, math.round(d / 20))
+		local nx, nz = math.max(1, math.round(w / 28)), math.max(1, math.round(d / 28))
 		local fill = if level == 2 then "#7fa89f" elseif level == 3 then "#b09070" else "#d07050"
 		for i = 1, nx do
 			for j = 1, nz do
@@ -2500,7 +2500,7 @@ local function level4(): { Piece }
 		end
 		put(out, f, "CaveWall", "Block", cx, 25, cz, 120, 90, 30, if k % 2 == 0 then ROCK else ROCK2, "Basalt", { ry = -a + HALF_PI, solid = true })
 	end
-	put(out, f, "CaveRoof", "Block", 180.25, 62, 150, 459.5, 6, 400, "#1a1311", "Basalt", { solid = true })
+	put(out, f, "CaveRoof", "Block", 180.25, 62, 150, 459.5, 6, 400, ROCK, "Basalt", { solid = true })
 	for k = 1, 22 do
 		local cx, cz = hash(k, 6, 1) * 360, hash(k, 6, 2) * 300
 		local len = 6 + hash(k, 6, 3) * 18
@@ -3037,11 +3037,56 @@ local function boostLights(level: number, out: { Piece })
 		end
 	end
 	for _, p in out do
+		local q = p :: any
+		-- (Audit 2026-12-20: Basalt and Cobblestone carry a near-black texture of their own, so
+		-- the lifted colours still rendered black while plain pieces beside them lit fine.)
+		if q.m == "Basalt" then
+			q.m = "Rock"
+		elseif q.m == "Cobblestone" then
+			q.m = "Pavement"
+		end
+		-- (Close up the torch flames read as solid yellow eggs.)
+		if q.n == "TorchFlame" and (q.t or 0) < 0.35 then
+			q.t = 0.35
+		end
+		if q.n == "Water" then
+			q.c = "#24443d"
+		end
+	end
+	for _, p in out do
 		local l = (p :: any).light
 		if l and not l.surface then
 			(p :: any).light = { colour = l.colour, range = math.min(60, l.range * (1 + (k - 1) * 0.5)), brightness = l.brightness * k, flicker = l.flicker }
 		end
 	end
+end
+
+-- Walls of the level's fog colour round its whole footprint (always built, being big): past the
+-- streamed chunks a long corridor showed the sky at its far end (audit, 2026-12-20).
+Catacombs.FOG_COLOURS = { "#17120c", "#0e1a17", "#15110d", "#22100a" }
+local function fogWalls(level: number, out: { Piece })
+	local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+	for _, p in out do
+		if p.solid then
+			x0, x1 = math.min(x0, p.x), math.max(x1, p.x)
+			z0, z1 = math.min(z0, p.z), math.max(z1, p.z)
+		end
+	end
+	if x0 > x1 then
+		return
+	end
+	local L = LEVELS[level]
+	local top = if level == 4 then 70 else 36
+	local y, h = L.y - 10 + (top + 10) / 2, top + 10
+	local m = 40
+	x0, x1, z0, z1 = x0 - m, x1 + m, z0 - m, z1 + m
+	local cx, cz, w, d = (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0
+	local f = frame(0, 0, 0, 0)
+	local c = Catacombs.FOG_COLOURS[level]
+	put(out, f, "FogWall", "Block", cx, y, z0, w, h, 2, c, "SmoothPlastic", {})
+	put(out, f, "FogWall", "Block", cx, y, z1, w, h, 2, c, "SmoothPlastic", {})
+	put(out, f, "FogWall", "Block", x0, y, cz, 2, h, d, c, "SmoothPlastic", {})
+	put(out, f, "FogWall", "Block", x1, y, cz, 2, h, d, c, "SmoothPlastic", {})
 end
 
 function Catacombs.pieces(level: number): { Piece }
@@ -3067,6 +3112,7 @@ function Catacombs.pieces(level: number): { Piece }
 		end
 		out = makeLevel(level)
 		boostLights(level, out)
+		fogWalls(level, out)
 		for i, l in keep do
 			for k = #l, sizes[i] + 1, -1 do
 				l[k] = nil
@@ -3083,6 +3129,7 @@ function Catacombs.pieces(level: number): { Piece }
 		before[level] = at
 		out = makeLevel(level)
 		boostLights(level, out)
+		fogWalls(level, out)
 		Catacombs.PRINTS[level] = Catacombs.print(out)
 	end
 	CACHE[level] = out
