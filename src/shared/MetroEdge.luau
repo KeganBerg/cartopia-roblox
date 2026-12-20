@@ -737,7 +737,16 @@ function MetroEdge.material(x: number, z: number, s: { h: number, road: number }
 	if slope > MetroEdge.ROCK_SLOPE then
 		-- (In winter, snow-filled gullies streak down the cliffs past the walls, so their rock
 		-- doesn't read as one long dark band along the city's side.)
-		if winter and slope < 4 and MetroEdge.beyond(u, v, d) > 0 and fbm(x / 90, z / 90, 310, 2) > 0.56 then
+		-- (Broad streaks, not small blotches: from a tower's roof small ones read as camouflage.)
+		-- (They wander as they run down the face, the height shifting the pattern, with ragged
+		-- edges, so none stands as a straight vertical stripe.)
+		local gully = fbm((x + 0.9 * s.h) / 150, (z - 0.7 * s.h) / 150, 310, 2) + 0.12 * (fbm(x / 34, (z + s.h) / 34, 311, 2) - 0.5)
+		if winter and slope < 12 and MetroEdge.beyond(u, v, d) > 0 and gully > 0.55 then
+			return "Snow"
+		end
+		-- (Snow lies on the cliffs' gentler ledges too, so bare rock is only the sheerest faces and
+		-- the long cliff breaks up instead of standing as one dark wall over the snow at its foot.)
+		if winter and slope < MetroEdge.SNOW_LEDGE then
 			return "Snow"
 		end
 		-- (The cliffs past the walls show bands of darker slate, like shared/Landscape's rim.)
@@ -1041,6 +1050,7 @@ MetroEdge.CLIFF_OUT = 2 -- the cliff's foot is this far past the wall (the wall 
 MetroEdge.CLIFF_RUN = 46 -- and it's this far from foot to top
 MetroEdge.CLIFF_WANDER = 26 -- the foot wanders back from the wall by up to this
 MetroEdge.ROCK_SLOPE = 1.05 -- the hills are bare rock (not grass or snow) only this steep
+MetroEdge.SNOW_LEDGE = 1.5 -- in winter, rock slopes gentler than this still hold snow
 
 -- How far the cliff's foot stands back from MetroEdge.CLIFF_OUT at (x, z), 0..CLIFF_WANDER.
 function MetroEdge.cliffWander(x: number, z: number): number

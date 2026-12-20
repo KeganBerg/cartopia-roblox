@@ -77,8 +77,11 @@ local function colours(terrain: Terrain, meadow: Color3, season: string?)
 	-- (Every road's look, shared/RoadLook: Terrain's own colour for it, matched to the road parts.)
 	terrain:SetMaterialColor(Enum.Material.Asphalt, Color3.fromHex(RoadLook.TERRAIN_HEX))
 	terrain:SetMaterialColor(Enum.Material.Pavement, Color3.fromHex("#d6d2c8"))
-	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromHex("#8a8580"))
-	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromHex("#6e6b68"))
+	-- (In winter the rock is frost-dusted, a lighter cool grey: the warm grey read from up high as one
+	-- long brown band along the cliffs round Meridian, hard against the snow. Keep tools/landfar/dump.luau in step.)
+	local winter = season == "winter"
+	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromHex(if winter then "#a4a6ab" else "#8a8580"))
+	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromHex(if winter then "#868a90" else "#6e6b68"))
 	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromHex(CROP[season or "summer"] or CROP.summer))
 	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromHex("#6b5038"))
 	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromHex("#d9c9a0"))
