@@ -91,6 +91,7 @@ function GpPick.open(parent: Instance, onPick: ((string) -> ())?)
 
 	local now = workspace:GetServerTimeNow()
 	local i = info()
+	local pills: { [string]: Instance } = {}
 	for k, v in Ev.VENUES do
 		local look = LOOK[v.key] or LOOK.raceway
 		local y = 53 + PAD + (k - 1) * (ROW + GAP)
@@ -106,7 +107,7 @@ function GpPick.open(parent: Instance, onPick: ((string) -> ())?)
 		Ui.text({ Name = "Where", Text = v.where, TextSize = 17, Body = true, Weight = "heavy", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16, 48), Size = UDim2.new(1, -150, 0, 24), Stroke = 1.5, ZIndex = Z + 2, Parent = face })
 		-- The grid's state in a dark pill, bottom right under the name (never beside it).
 		local pill = Ui.new("Frame", { Name = "Status", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -9), Size = UDim2.fromOffset(116, 30), BackgroundColor3 = Ui.LINE, BackgroundTransparency = 0.25, ZIndex = Z + 2, Parent = face }, { Ui.corner(14) })
-		Ui.text({ Name = "Text", Text = GpPick.status(i, v.key, now), TextSize = 17, TextScaled = true, Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 1, -8), Stroke = 1.5, ZIndex = Z + 3, Parent = pill })
+		pills[v.key] = Ui.text({ Name = "Text", Text = GpPick.status(i, v.key, now), TextSize = 17, TextScaled = true, Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 1, -8), Stroke = 1.5, ZIndex = Z + 3, Parent = pill })
 		local tap = Ui.new("TextButton", { Name = "Tap", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = Z + 4, Parent = face })
 		tap.Activated:Connect(function()
 			local remotes = ReplicatedStorage:FindFirstChild("Cartopia")
@@ -121,6 +122,19 @@ function GpPick.open(parent: Instance, onPick: ((string) -> ())?)
 		end)
 		local _ = shadow
 	end
+	-- The pills keep up while the card's open (the countdown ticks down, a grid fills).
+	task.spawn(function()
+		while open == modal and modal.Parent do
+			task.wait(0.25)
+			if open ~= modal then
+				break
+			end
+			local t, cur = workspace:GetServerTimeNow(), info()
+			for key, label in pills do
+				Ui.setText(label, GpPick.status(cur, key, t))
+			end
+		end
+	end)
 	Motion.pop(drop)
 	return modal
 end
