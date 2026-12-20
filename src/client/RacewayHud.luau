@@ -1,5 +1,5 @@
 --!strict
--- The Cartopia Raceway on the HUD (server/Raceway, shared/Raceway):
+-- The Cartopia Raceway and the Hub Circuit on the HUD (server/Raceway, server/HubCircuit):
 --   - free laps: once you cross the line driving, a lap timer at the top (the same card as a
 --     time trial's), your best lap under it; each lap done flashes its time big, green for a new
 --     best, with confetti, and where it puts you on the Best Lap board;
@@ -34,7 +34,13 @@ local timeLabel: TextLabel? = nil
 local bestLabel: TextLabel? = nil
 local goCard: Frame? = nil
 local dismissed: number? = nil -- the Grand Prix (its start) whose GO card was put away
-local remote: RemoteEvent? = nil
+local remote: RemoteEvent? = nil -- the track whose lap is running (its LEAVE RACE goes there)
+-- Each track's free laps come over its own remote, the same events (server/Raceway, server/HubCircuit).
+local TRACKS: { { remote: string, lap: string, name: string, best: number? } } = {
+	{ remote = "Raceway", lap = "🏁 RACEWAY LAP", name = "the Cartopia Raceway" },
+	{ remote = "HubCircuit", lap = "🏁 HUB CIRCUIT LAP", name = "the Hub Circuit" },
+}
+local track = TRACKS[1]
 
 local function root(): Instance?
 	local pg = player:FindFirstChild("PlayerGui")
@@ -312,7 +318,7 @@ local function showCard()
 		Parent = parent,
 	}, { radius = 16, stroke = 2.5, drop = 4, dark = 0.3, color = Ui.WHITE })
 	Ui.gradient("#24345c", "#14213d").Parent = face
-	Ui.text({ Text = "🏁 RACEWAY LAP", TextSize = 15, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 18), TextColor3 = Color3.fromHex("#ff3b5c"), Parent = face })
+	Ui.text({ Text = track.lap, TextSize = 15, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 18), TextColor3 = Color3.fromHex("#ff3b5c"), Parent = face })
 	timeLabel = Ui.text({ Text = "0.00", TextSize = 40, Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 42), Stroke = 2, Shadow = 3, Parent = face })
 	bestLabel = Ui.text({ Text = "", TextSize = 16, Body = true, Weight = "heavy", TextColor3 = Color3.fromHex("#ffd23f"), Position = UDim2.fromOffset(8, 64), Size = UDim2.new(1, -16, 0, 20), Parent = face })
 	card = shadow
@@ -359,19 +365,35 @@ local function flash(text: string, sub: string, color: Color3)
 	end)
 end
 
-local function onEvent(e: any)
+local function onEvent(e: any, from: any?)
 	if type(e) ~= "table" then
 		return
 	end
+	local t = from or TRACKS[1]
 	if e.op == "start" then
+		-- (Another track's lap card up: this one takes over, with its own best.)
+		if t ~= track then
+			hideCard()
+			track.best = best
+			track = t
+			best = t.best
+		end
+		local cartopia = ReplicatedStorage:FindFirstChild("Cartopia")
+		local r = cartopia and cartopia:FindFirstChild(t.remote)
+		remote = if r and r:IsA("RemoteEvent") then r else remote
 		lapAt = e.at
 		showCard()
 		setBest()
 		-- A lap's clock running counts as a race: no EXIT, LEAVE RACE instead.
 		RaceLock.set("laps", leaveLaps)
 	elseif e.op == "off" then
-		lapOff()
+		if t == track then
+			lapOff()
+		end
 	elseif e.op == "lap" then
+		if t ~= track then
+			return
+		end
 		local prev = best
 		best = e.best or e.ms
 		setBest()
@@ -397,11 +419,12 @@ local function onEvent(e: any)
 		if e.grid then
 			toast("🏁 You're on the grid! Wait here: the lights go green when the race starts.")
 		else
-			toast("🏁 Welcome to the Cartopia Raceway! Drive out of the pit lane and cross the line to time a lap.")
+			toast(`🏁 Welcome to {t.name}! Drive out of the pit lane and cross the line to time a lap.`)
 		end
 	end
 end
 RacewayHud._event = onEvent
+RacewayHud._tracks = TRACKS
 
 -- ---------- The Grand Prix's GO card ----------
 
@@ -512,19 +535,23 @@ function RacewayHud.start()
 			r:GetAttributeChangedSignal("KeysY"):Connect(RacewayHud.layout)
 		end
 	end)
-	task.spawn(function()
-		local remotes = ReplicatedStorage:WaitForChild("Cartopia")
-		local r = remotes:WaitForChild("Raceway", 60) :: RemoteEvent?
-		if not r then
-			return
-		end
-		remote = r
-		r.OnClientEvent:Connect(function(e: any)
-			safe(function()
-				onEvent(e)
+	for _, t in TRACKS do
+		task.spawn(function()
+			local remotes = ReplicatedStorage:WaitForChild("Cartopia")
+			local r = remotes:WaitForChild(t.remote, 60) :: RemoteEvent?
+			if not r then
+				return
+			end
+			if t == TRACKS[1] then
+				remote = r
+			end
+			r.OnClientEvent:Connect(function(e: any)
+				safe(function()
+					onEvent(e, t)
+				end)
 			end)
 		end)
-	end)
+	end
 	local acc = 0
 	RunService.RenderStepped:Connect(function(dt: number)
 		if lapAt and timeLabel then

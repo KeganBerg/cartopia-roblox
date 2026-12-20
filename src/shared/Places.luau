@@ -127,7 +127,7 @@ Places.LIST = {
 	-- The drag strip in the spare land off the hub's +x, -z corner (shared/Dragway): the same.
 	{ id = "dragway", name = Dragway.NAME, sub = "Stop in a lane's box at the line to race", icon = "🏁", x = Dragway.SX, z = Dragway.SZ - Dragway.LENGTH / 2, warp = true, pin = false },
 	-- The Hub Circuit in the spare land off the hub's -x, +z corner (shared/HubCircuit): the same.
-	{ id = "hubcircuit", name = HubCircuit.NAME, sub = "Drive laps, and race the Grand Prix here", icon = "🏁", x = -1400, z = 1400, warp = true, pin = false },
+	{ id = "hubcircuit", name = HubCircuit.NAME, sub = "Free laps, the Best Lap board and the Grand Prix", icon = "🏁", x = -1400, z = 1400, warp = true, pin = false },
 	{ id = "raceway", name = Raceway.NAME, sub = "Free laps, the Best Lap board and the Grand Prix", icon = "🏁", x = raceX, z = raceZ, warp = false, pin = true },
 	-- Meridian Arena, across Meridian Ave from the Raceway (shared/Arena): a banner as you walk or
 	-- drive onto its block, a Warp row once Meridian's found; no pin (it would sit on the Raceway's).

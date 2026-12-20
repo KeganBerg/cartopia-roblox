@@ -10,6 +10,7 @@ local Places = require("../src/shared/Places")
 local Raceway = require("../src/shared/Raceway")
 local TownSquare = require("../src/shared/TownSquare")
 local World = require("../src/server/World")
+local Laps = require("../src/server/Raceway")
 
 local PITCH = 1400
 
@@ -159,5 +160,62 @@ return function(test)
 		local s = Places.spot("hubcircuit")
 		assert(s and Places.inside("hubcircuit", s.x, s.z) and s.dz > 0, "arrive inside, facing in")
 		assert(HC.nearest(s.x, s.z) > HC.EDGE, "not on the track")
+	end)
+	-- Drives the Hub Circuit from just behind the line, ticking every dt.
+	local function drive(L, id, t, speed, dt, count)
+		local events = {}
+		local s = -40
+		local function at(ss)
+			local x, z = HC.at((ss % HC.LENGTH + HC.LENGTH) % HC.LENGTH)
+			return x, z
+		end
+		local x, z = at(s)
+		for _, e in Laps.tick(L, id, x, z, true, false, t) do
+			table.insert(events, e)
+		end
+		while s < HC.LENGTH * (count or 1) + 40 do
+			s += speed * dt
+			t += dt
+			x, z = at(s)
+			for _, e in Laps.tick(L, id, x, z, true, false, t) do
+				table.insert(events, e)
+			end
+		end
+		return events, t
+	end
+
+	test("hubcircuit: free laps are timed line to line, cuts, quick laps and walking don't count", function()
+		local L = Laps.laps(HC)
+		local e1, t = drive(L, 1, 0, 80, 0.1, 2)
+		assert(e1[1] and e1[1].op == "start", "the first crossing starts the clock")
+		local got
+		for _, e in e1 do
+			if e.op == "lap" then
+				got = e.ms
+			end
+		end
+		assert(got, "a lap is timed")
+		local want = HC.LENGTH / 80 * 1000
+		assert(math.abs(got - want) < 150, `lap {got} ms vs {want}`)
+		-- A short cut back over the line: no lap.
+		local x, z = HC.at(HC.LENGTH - 60)
+		Laps.tick(L, 1, x, z, true, false, t + 1)
+		local x2, z2 = HC.at(40)
+		for _, v in Laps.tick(L, 1, x2, z2, true, false, t + 2) do
+			assert(v.op ~= "lap", "a cut doesn't count")
+		end
+		local off = Laps.tick(L, 1, x2, z2, false, false, t + 3)
+		assert(off[1] and off[1].op == "off", "out of the car: off")
+		-- In a race (busy): no lap timing.
+		local B = Laps.laps(HC)
+		local x3, z3 = HC.at(HC.LENGTH - 30)
+		Laps.tick(B, 3, x3, z3, true, true, 0)
+		local x4, z4 = HC.at(30)
+		assert(#Laps.tick(B, 3, x4, z4, true, true, 1) == 0, "busy: nothing")
+		local Q = Laps.laps(HC)
+		local _, tq = drive(Q, 2, 0, HC.FASTEST * 3, 0.05)
+		for _, v in drive(Q, 2, tq, HC.FASTEST * 3, 0.05) do
+			assert(v.op ~= "lap", "too quick")
+		end
 	end)
 end

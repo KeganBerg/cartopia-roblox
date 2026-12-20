@@ -36,23 +36,32 @@ local FRESH = 60
 -- Free laps (pure)
 
 export type Laps = {
+	track: any, -- the lap's layout: shared/Raceway, or another track with the same functions
 	points: { any }, -- one lap's checkpoints; the last is the line
 	min: number, -- the quickest real lap (s)
 	players: { [number]: { x: number, z: number, at: number, next: number, lapAt: number? } },
 }
 
-function Raceway.laps(): Laps
-	return { points = R.checkpoints(1), min = R.minLap(), players = {} }
+-- track: the lap's layout (shared/Raceway by default; the Hub Circuit's laps use shared/HubCircuit):
+-- checkpoints(1), minLap(), nearest(x, z), RADIUS, and toLocal(wx, wz) if its layout isn't in
+-- world coordinates.
+function Raceway.laps(track: any?): Laps
+	local T = track or R
+	return { track = T, points = T.checkpoints(1), min = T.minLap(), players = {} }
 end
 
 -- One look at a player's car. busy: in a Grand Prix or a time trial (no lap timing then).
 -- Returns the events for them (a "lap" here carries only ms; Raceway.record adds the rest).
 function Raceway.tick(self: Laps, userId: number, wx: number, wz: number, driving: boolean, busy: boolean, now: number): { any }
 	local out: { any } = {}
-	-- (The lap's in track space: shared/Raceway.)
-	local x, z = R.toLocal(wx, wz)
+	-- (The Raceway's lap is in track space: shared/Raceway.)
+	local T = self.track or R
+	local x, z = wx, wz
+	if T.toLocal then
+		x, z = T.toLocal(wx, wz)
+	end
 	local p = self.players[userId]
-	local d = R.nearest(x, z)
+	local d = T.nearest(x, z)
 	if not driving or busy or d > Raceway.AWAY then
 		if p then
 			self.players[userId] = nil
@@ -85,7 +94,7 @@ function Raceway.tick(self: Laps, userId: number, wx: number, wz: number, drivin
 	if before < 0 and after >= 0 then
 		local f = before / (before - after)
 		local cx, cz = px + (x - px) * f, pz + (z - pz) * f
-		if (cx - line.x) ^ 2 + (cz - line.z) ^ 2 <= R.RADIUS * R.RADIUS then
+		if (cx - line.x) ^ 2 + (cz - line.z) ^ 2 <= T.RADIUS * T.RADIUS then
 			local t = pt + (now - pt) * f
 			if p.lapAt and p.next == n then
 				local ms = (t - p.lapAt) * 1000
@@ -101,7 +110,7 @@ function Raceway.tick(self: Laps, userId: number, wx: number, wz: number, drivin
 	-- The next checkpoint (more than one only if they're close together).
 	while p.next < n do
 		local c = self.points[p.next]
-		if not TrialRoutes.passed(px, pz, x, z, c.x, c.z, R.RADIUS) then
+		if not TrialRoutes.passed(px, pz, x, z, c.x, c.z, T.RADIUS) then
 			break
 		end
 		p.next += 1
@@ -343,28 +352,18 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- In Roblox: running it
 
-type Placer = (player: Player, cf: CFrame) -> boolean
-
--- place(player, cf): puts the player in their car at cf (init.server). busy(userId): in a time
--- trial or the Grand Prix. Returns the module's live bits for server/HubEvents.
-function Raceway.start(remotes: Instance, world: Instance, place: Placer, busy: (userId: number) -> boolean)
-	local Players = game:GetService("Players")
+-- A track's Best Lap board and the players' best laps (all time, ms, lowest first) in the
+-- OrderedDataStore storeName (names in "TrialNames_v1"). folder holds the board (BestLaps,
+-- Gantry.Record: Raceway.showBoard). Returns record(player, ms) (a lap done: kept if it's their
+-- best, the board updated, the player told over remote) and board(now) (the top rows, cached).
+function Raceway.lapBoard(folder: Instance, storeName: string, remote: RemoteEvent): ((player: Player, ms: number) -> (), (now: number) -> { any })
 	local DataStoreService = game:GetService("DataStoreService")
-	local RunService = game:GetService("RunService")
-	local Ev = require(Shared:WaitForChild("HubEvents")) :: any
-
-	local folder = world:FindFirstChild("Raceway") or Raceway.build(world)
-	local remote = Instance.new("RemoteEvent")
-	remote.Name = "Raceway"
-	remote.Parent = remotes
-
-	local laps = Raceway.laps()
 	local best: { [number]: number } = {} -- all-time bests read or set this session
 	local names: { [number]: string } = {}
 	local cache: { at: number, rows: { any } }? = nil
 
 	local function ordered(): any
-		return DataStoreService:GetOrderedDataStore("RacewayLap_v1")
+		return DataStoreService:GetOrderedDataStore(storeName)
 	end
 	local function board(now: number): { any }
 		if cache and now - cache.at < FRESH then
@@ -458,6 +457,25 @@ function Raceway.start(remotes: Instance, world: Instance, place: Placer, busy: 
 			remote:FireClient(player, { op = "lap", ms = ms, best = if pb then ms else prev, pb = pb, first = prev == nil, place = place, rows = view })
 		end
 	end
+	return record, board
+end
+
+type Placer = (player: Player, cf: CFrame) -> boolean
+
+-- place(player, cf): puts the player in their car at cf (init.server). busy(userId): in a time
+-- trial or the Grand Prix. Returns the module's live bits for server/HubEvents.
+function Raceway.start(remotes: Instance, world: Instance, place: Placer, busy: (userId: number) -> boolean)
+	local Players = game:GetService("Players")
+	local RunService = game:GetService("RunService")
+	local Ev = require(Shared:WaitForChild("HubEvents")) :: any
+
+	local folder = world:FindFirstChild("Raceway") or Raceway.build(world)
+	local remote = Instance.new("RemoteEvent")
+	remote.Name = "Raceway"
+	remote.Parent = remotes
+
+	local laps = Raceway.laps()
+	local record, board = Raceway.lapBoard(folder, "RacewayLap_v1", remote)
 
 	-- Where every car is (for free slots).
 	local function cars(except: Player?): { Vector3 }
