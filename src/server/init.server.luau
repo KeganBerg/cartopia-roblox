@@ -780,6 +780,8 @@ do
 	-- (The Grand Prix's second track, the Hub Circuit: getting there, server/HubCircuit.)
 	local circuit = (require(script.HubCircuit) :: any).start(remotes, world, function(player: Player, cf: CFrame): boolean
 		return placeInCar(player, cf)
+	end, function(userId: number): boolean
+		return trials:running(userId) ~= nil or (grandPrix ~= nil and grandPrix.running(userId)) or (licences ~= nil and licences.running(userId))
 	end)
 	grandPrix = HubEvents.start(remotes, world, World.PITCH, season, function(userId: number): boolean
 		return trials:running(userId) ~= nil

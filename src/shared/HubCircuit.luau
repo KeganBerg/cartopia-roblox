@@ -543,6 +543,34 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 		t.Parent = gui
 		return gui
 	end
+	-- A line of text on a board's SurfaceGui (the Best Lap board's rows: server/Raceway.showBoard
+	-- writes Name1.., Time1.., Empty and the record's Value).
+	local function line(into: Instance, name: string, text: string, pos: UDim2, size: UDim2, colour: Color3, align: Enum.TextXAlignment?): TextLabel
+		local t = Instance.new("TextLabel")
+		t.Name = name
+		t.BackgroundTransparency = 1
+		t.Position = pos
+		t.Size = size
+		t.Text = text
+		t.TextScaled = true
+		t.Font = Enum.Font.LuckiestGuy
+		t.TextColor3 = colour
+		t.TextStrokeColor3 = NAVY
+		t.TextStrokeTransparency = 0
+		t.TextXAlignment = align or Enum.TextXAlignment.Center
+		t.Parent = into
+		return t
+	end
+	local function board(p: BasePart, face: Enum.NormalId, ppu: number): SurfaceGui
+		local g = Instance.new("SurfaceGui")
+		g.Face = face
+		g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		g.PixelsPerStud = ppu
+		g.LightInfluence = 0
+		g.MaxDistance = 1200
+		g.Parent = p
+		return g
+	end
 
 	local TOP = S.TOP
 	local LAWN_TOP = S.LAWN_TOP
@@ -797,6 +825,35 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 		box(gDetail, "MonitorScreen", mx + 4.8, mx + 7.8, P.gz0 + 2.5, P.gz0 + 2.6, TOP + 6.2, TOP + 8, hexc("#3ea0ff"), { Material = M.Neon, CanCollide = false })
 	end
 
+	-- ── The Best Lap board on the garages' roof, facing the main straight and the grandstand ──────
+	-- (server/Raceway.showBoard writes it: BestLaps and its Rows, straight under the root.)
+	do
+		local roofTop = TOP + GH + 1.6
+		local bx, bz = -1300, 990
+		local by = roofTop + 8 + 10
+		local screen = part(root, "BestLaps", Vector3.new(50, 20, 1.6), CFrame.lookAt(Vector3.new(bx, by, bz), Vector3.new(bx, by, bz - 1)), NAVY, { CanCollide = false })
+		part(garages, "BestLapsFrame", Vector3.new(52, 22, 1.2), CFrame.new(bx, by, bz + 0.3), RED, { CanCollide = false })
+		for _, k in { -1, 1 } do
+			part(garages, "BestLapsLeg", Vector3.new(1.2, by - roofTop, 1), CFrame.new(bx + k * 18, roofTop + (by - roofTop) / 2, bz + 1.4), STEEL_DARK, { Material = M.Metal })
+		end
+		local bg = board(screen, Enum.NormalId.Front, 12)
+		bg.MaxDistance = 1500
+		line(bg, "Title", "🏁 BEST LAPS", UDim2.fromScale(0.04, 0.03), UDim2.fromScale(0.92, 0.18), GOLD)
+		local rows = Instance.new("Frame")
+		rows.Name = "Rows"
+		rows.BackgroundTransparency = 1
+		rows.Position = UDim2.fromScale(0.05, 0.24)
+		rows.Size = UDim2.fromScale(0.9, 0.74)
+		rows.Parent = bg
+		local TOPN = 8
+		for i = 1, TOPN do
+			local y = (i - 1) / TOPN
+			line(rows, `Name{i}`, "", UDim2.fromScale(0, y), UDim2.fromScale(0.7, 1 / TOPN * 0.9), WHITE, Enum.TextXAlignment.Left)
+			line(rows, `Time{i}`, "", UDim2.fromScale(0.7, y), UDim2.fromScale(0.3, 1 / TOPN * 0.9), WHITE, Enum.TextXAlignment.Right)
+		end
+		line(rows, "Empty", "No laps yet: be the first!", UDim2.fromScale(0, 0.3), UDim2.fromScale(1, 0.2), hexc("#c6d7ee"))
+	end
+
 	-- ── The start gantry over the line (server/HubEvents lights it: Light1..5 face the grid) ──────
 	do
 		local g = model("Gantry", root)
@@ -825,6 +882,12 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 				end
 			end
 		end
+		-- The lap record on a board off the pit-wall tower, over the pit lane, facing the grid (+x).
+		local rec = part(g, "Record", Vector3.new(0.6, 6, 14), CFrame.new(x, TOP + 20, zN + 9), NAVY, { CanCollide = false })
+		part(g, "RecordArm", Vector3.new(0.4, 0.6, 8), CFrame.new(x - 0.5, TOP + 20, zN + 5.5), STEEL_DARK, { Material = M.Metal, CanCollide = false })
+		local rg = board(rec, Enum.NormalId.Right, 20)
+		line(rg, "Title", "LAP RECORD", UDim2.fromScale(0.04, 0.04), UDim2.fromScale(0.92, 0.36), GOLD)
+		line(rg, "Value", "SET IT!", UDim2.fromScale(0.04, 0.44), UDim2.fromScale(0.92, 0.52), WHITE)
 	end
 
 	-- ── The control tower behind the garages, over the line ──────────────────────────────────────

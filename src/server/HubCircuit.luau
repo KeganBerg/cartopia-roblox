@@ -4,9 +4,16 @@
 -- Prix's GO when they pick the Hub Circuit (client/GpPick) put them in their car on a free grid
 -- slot (while the Grand Prix is on) or in the pit lane.
 --
--- Remote (in ReplicatedStorage.Cartopia):
+-- Free laps (Kegan, 2026-12-20: "like the Raceway"): anyone driving round gets a lap time each time
+-- they cross the line, after every checkpoint in order (server/Raceway's Laps on this layout). The
+-- best lap of all time per player goes on the Best Lap board on the garages' roof and the lap
+-- record on the gantry (OrderedDataStore "HubCircuitLap_v1", ms). Score only: no money, gems or XP.
+--
+-- Remote (in ReplicatedStorage.Cartopia), the same events as the Raceway's (client/RacewayHud):
 --   HubCircuit  RemoteEvent  client -> server: ("travel")  go to the pit lane
+--                                              ("leave")   LEAVE RACE on free laps
 --                            server -> client: { op = "arrive", grid }  just put there
+--                                              { op = "start", at } / "lap" / "off"  free laps
 -- The pure part (freeSlot, freeArrive) runs in the tests.
 
 local Shared = if (getfenv(1) :: any).game then (game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared") else nil
@@ -45,10 +52,13 @@ end
 
 type Placer = (player: Player, cf: CFrame) -> boolean
 
--- place(player, cf): puts the player in their car at cf (init.server). Returns { grid, travel,
--- folder } for server/HubEvents.
-function HubCircuit.start(remotes: Instance, world: Instance, place: Placer)
+-- place(player, cf): puts the player in their car at cf (init.server). busy(userId): in a time
+-- trial, a Grand Prix or a licence test (no free lap timing then). Returns { grid, travel, folder }
+-- for server/HubEvents.
+function HubCircuit.start(remotes: Instance, world: Instance, place: Placer, busy: ((userId: number) -> boolean)?)
 	local Players = game:GetService("Players")
+	local RunService = game:GetService("RunService")
+	local Raceway = require(script.Parent.Raceway) :: any
 	local remote = Instance.new("RemoteEvent")
 	remote.Name = "HubCircuit"
 	remote.Parent = remotes
@@ -90,13 +100,67 @@ function HubCircuit.start(remotes: Instance, world: Instance, place: Placer)
 		return arrive(player, slot, true)
 	end
 	api.folder = world:FindFirstChild("HubCircuit", true)
+
+	-- Free laps: the Raceway's lap timing on this layout, its own board.
+	local folder = api.folder
+	local laps = Raceway.laps(HC)
+	local record, board = Raceway.lapBoard(folder, "HubCircuitLap_v1", remote)
+	-- Who pressed LEAVE RACE on free laps and is still on the track in their car.
+	local resting: { [number]: boolean } = {}
 	remote.OnServerEvent:Connect(function(player: Player, op: any)
 		if op == "travel" then
 			api.travel(player)
+		elseif op == "leave" then
+			resting[player.UserId] = true
+			Raceway.leave(laps, player.UserId)
+			remote:FireClient(player, { op = "off" })
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		lastWarp[player.UserId] = nil
+		resting[player.UserId] = nil
+		Raceway.leave(laps, player.UserId)
+	end)
+	-- The board, every minute.
+	task.spawn(function()
+		while true do
+			local ok, rows = pcall(board, os.clock())
+			if ok and folder then
+				Raceway.showBoard(folder, rows)
+			end
+			task.wait(60)
+		end
+	end)
+	local acc = 0
+	RunService.Heartbeat:Connect(function(dt: number)
+		acc += dt
+		if acc < 0.1 then
+			return
+		end
+		acc = 0
+		local now = workspace:GetServerTimeNow()
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local driving = player:GetAttribute("Driving") == true
+			if not root then
+				Raceway.leave(laps, player.UserId)
+				continue
+			end
+			local p = root.Position
+			if resting[player.UserId] and (not driving or HC.nearest(p.X, p.Z) > Raceway.AWAY) then
+				resting[player.UserId] = nil
+			end
+			local isBusy = (busy ~= nil and busy(player.UserId)) or resting[player.UserId] == true
+			local events = Raceway.tick(laps, player.UserId, p.X, p.Z, driving, isBusy, now)
+			for _, e in events do
+				if e.op == "lap" then
+					task.spawn(record, player, e.ms)
+				else
+					remote:FireClient(player, e)
+				end
+			end
+		end
 	end)
 	return api
 end

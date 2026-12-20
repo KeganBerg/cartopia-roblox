@@ -26,6 +26,16 @@ World.build(game.Workspace, TownView.MEADOW, function(p)
 	TownView.groundTexture(p, "meadow", Vector3.new(80, 0, 80))
 end, TownView.GRASS)
 
+-- BOARD=1: sample rows on the Best Lap board and the lap record (server/Raceway.showBoard).
+if process.env.BOARD then
+	local folder = game.Workspace:FindFirstChild("HubCircuit", true)
+	local rows = {}
+	for i, n in { "KBERGY", "TurboTom", "Lena_Zoom", "DriftQueen", "Max", "Pixel", "Rocket", "Bo" } do
+		table.insert(rows, { id = i, name = n, ms = 58000 + i * 1371, place = i })
+	end
+	emu.require(SSS.Server.Raceway).showBoard(folder, rows)
+end
+
 local parts = {}
 for _, d in game.Workspace:GetDescendants() do
 	if d:IsA("BasePart") and d.Transparency < 1 then
@@ -51,6 +61,72 @@ cam("corner", V(-1960, 26, 1200), V(-1880, 2, 1000), 65)
 cam("paddock", V(-1250, 26, 1180), V(-1300, 4, 1040), 65)
 cam("north", V(-1500, 30, 2050), V(-1450, 0, 1900), 65)
 cam("esses", V(-1600, 14, 1560), V(-1800, 2, 1720), 70)
+cam("board", V(-1300, 8, 880), V(-1300, 30, 990), 60)
+cam("record", V(-1095, 8, 912), V(-1150, 15, 940), 60)
+
+-- LAP=1 (with SIZE): the lap card on free laps here, a lap done: build/hubcircuit-lap-gui.json.
+if process.env.LAP then
+	local Instance = roblox.Instance
+	local players = game:GetService("Players")
+	local player = Instance.new("Player")
+	player.Name = "Player1"
+	player.UserId = 1
+	players.LocalPlayer = player
+	player.Parent = players
+	local pg = Instance.new("PlayerGui")
+	pg.Parent = player
+	local W, H = 1280, 800
+	if process.env.SIZE then
+		local sw, sh = string.match(process.env.SIZE, "(%d+)x(%d+)")
+		W, H = tonumber(sw), tonumber(sh)
+	end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "Cartopia"
+	gui.Parent = pg
+	local root = Instance.new("Frame")
+	root.Name = "Root"
+	root.BackgroundTransparency = 1
+	root.Size = roblox.UDim2.fromOffset(W, H)
+	root.Parent = gui
+	local toasts = Instance.new("Frame")
+	toasts.Name = "Toasts"
+	toasts.BackgroundTransparency = 1
+	toasts.AnchorPoint = roblox.Vector2.new(0.5, 0)
+	toasts.Position = roblox.UDim2.new(0.5, 0, 0, 120)
+	toasts.Size = roblox.UDim2.fromOffset(700, 200)
+	toasts.Parent = root
+	Instance.new("UIListLayout").Parent = toasts
+	local left = Instance.new("Frame")
+	left.Name = "Left"
+	left.BackgroundTransparency = 1
+	left.Position = roblox.UDim2.fromOffset(10, 10)
+	left.Size = roblox.UDim2.fromOffset(250, 120)
+	left.Parent = root
+	for _, g in { root, toasts, left } do
+		g.AbsolutePosition = roblox.Vector2.new(0, 0)
+		g.AbsoluteSize = roblox.Vector2.new(0, 0)
+	end
+	local character = Instance.new("Model")
+	character.Name = "Player1"
+	local hrp = Instance.new("Part")
+	hrp.Name = "HumanoidRootPart"
+	hrp.Transparency = 1
+	hrp.Parent = character
+	character.Parent = game.Workspace
+	player.Character = character
+	local NOW = 1765000000
+	_G.serverTimeNow = function()
+		return NOW
+	end
+	local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
+	local Hud = emu.require(Client.RacewayHud)
+	local hub = Hud._tracks[2]
+	Hud._event({ op = "start", at = NOW - 61.2 }, hub)
+	Hud._event({ op = "lap", ms = 59371, best = 59371, pb = true, first = false, place = 1, rows = {} }, hub)
+	Hud._event({ op = "start", at = NOW - 4.6 }, hub)
+	fs.writeFile("build/hubcircuit-lap-gui.json", serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))
+	print("lap card written")
+end
 
 -- The crowd (client/HubCircuit) as seen from a camera: build/hubcircuit-crowd-<name>.json.
 if process.env.CROWD then
