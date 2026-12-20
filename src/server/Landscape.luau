@@ -51,7 +51,6 @@ local SAMPLE = 2 -- the shape is worked out every SAMPLE voxels (8 studs) and fi
 -- 2026-12-14: everything set on shared/Landscape's ground sank ~2 studs into it), so the fill
 -- stops that much lower and the drawn ground lies where Landscape.sample says.
 local SURFACE_LIFT = V / 2
-local BORE_FLOOR = 12 -- how deep the Hollow Peak Tunnel's floor is filled under its road
 local APRON = 16 -- how far out in front of each of its portals the ground is taken exactly (see chunk)
 
 local MATERIALS: { [string]: Enum.Material } = {
@@ -151,11 +150,9 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 	-- Columns in the Old Granite Quarry's rock (Land.inQuarry): it shows its strata, course by
 	-- course down every face, not one plain fill.
 	local quarry: { { boolean } } = {}
-	-- The Hollow Peak Tunnel's bore (shared/Landscape.bore): in its columns, its road's top and the
-	-- bore's roof (air between), and the floor's own material.
-	local boreTop: { { number } } = {}
+	-- The Hollow Peak Tunnel's bore (shared/Landscape.bore): in its columns, the bore's roof (no
+	-- Terrain under it: the tunnel's road is a deck of parts, shared/OldRoad).
 	local boreRoof: { { number } } = {}
-	local boreMat: { { Enum.Material } } = {}
 	local T = Land.TUNNEL
 	local nearBore = false
 	do
@@ -167,8 +164,8 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 		local tr, fr, mr, wr = {}, {}, {}, {}
 		local qr = {}
 		quarry[u + 1] = qr
-		local btr, brr, bmr = {}, {}, {}
-		boreTop[u + 1], boreRoof[u + 1], boreMat[u + 1] = btr, brr, bmr
+		local brr = {}
+		boreRoof[u + 1] = brr
 		for v = 0, CHUNK - 1 do
 			local x, z = x0 + u * V + V / 2, z0 + v * V + V / 2
 			local h = H[u + 2][v + 2]
@@ -201,12 +198,9 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 			top = math.max(top, if water then Land.WATER else h)
 			bottom = math.min(bottom, low)
 			if nearBore then
-				local bt, br = Land.bore(x, z)
-				if bt and br then
-					local _, c = Land.tunnelFrame(x, z)
-					btr[v + 1], brr[v + 1] = bt, br
-					bmr[v + 1] = if math.abs(c) <= T.ROAD + 1 then Enum.Material.Asphalt else Enum.Material.Pavement
-					bottom = math.min(bottom, bt - BORE_FLOOR)
+				local _, br = Land.bore(x, z)
+				if br then
+					brr[v + 1] = br
 				end
 			end
 		end
@@ -234,25 +228,16 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 				continue
 			end
 			local floor, m, water = floors[u][v], mats[u][v], wet[u][v]
-			local bt, br = boreTop[u][v], boreRoof[u][v]
+			local br = boreRoof[u][v]
 			for y = 1, ny do
 				local lo = y0 + (y - 1) * V
 				local hi = lo + V
-				if bt then
-					-- The tunnel: its floor (BORE_FLOOR deep, its top the road's), air up to the
-					-- roof, then the mountain as it is.
-					local mid = lo + V / 2
-					if mid < bt then
-						if hi > bt - BORE_FLOOR then
-							local solid = math.clamp((bt - SURFACE_LIFT - lo) / V, 0, 1)
-							if solid > 0 then
-								material[u][y][v], occupancy[u][y][v] = if bt - hi > V * 1.5 then Enum.Material.Ground else boreMat[u][v], solid
-							end
-						end
-						continue
-					elseif mid < br then
-						continue
-					end
+				-- The tunnel: nothing up to its roof, then the mountain as it is. (No Terrain floor
+				-- under its road: Roblox draws distant Terrain coarsely, and a floor slab hanging in
+				-- the hollow mountain swelled up into a grey rock plug across the tunnel ahead,
+				-- Studio 2026-12-20. Its road is a deck of parts, shared/OldRoad.)
+				if br and lo + V / 2 < br then
+					continue
 				end
 				if hi <= floor then
 					continue
@@ -406,6 +391,9 @@ local function oldRoad(parent: Instance, season: string?)
 		part.CanCollide = p.solid == true
 		part.CanQuery = p.solid == true
 		part.CanTouch = false
+		if p.road then
+			part:SetAttribute(RoadLook.ATTR, true)
+		end
 		-- (The lining and headwalls shade; small things don't.)
 		part.CastShadow = p.solid == true and p.w * p.h * p.d > 200
 		if p.t then
