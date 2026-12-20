@@ -180,8 +180,8 @@ local function apply(now: number)
 		Lighting.OutdoorAmbient = inside.ambient
 		Lighting.Brightness = inside.brightness
 		Lighting.ExposureCompensation = inside.exposure
-		Lighting.EnvironmentDiffuseScale = 0.3
-		Lighting.EnvironmentSpecularScale = 0.6
+		Lighting.EnvironmentDiffuseScale = inside.diffuse or 0.3
+		Lighting.EnvironmentSpecularScale = inside.specular or 0.6
 		bloom.Intensity = inside.bloom
 		bloom.Threshold = inside.threshold
 		grade.Saturation = inside.saturation
@@ -280,7 +280,7 @@ function DayNight.endRaceFog(fog: Fog)
 	end
 end
 
-export type Indoor = { ambient: Color3, brightness: number, exposure: number, bloom: number, threshold: number, saturation: number, contrast: number, fog: Color3, fogStart: number, fogEnd: number }
+export type Indoor = { ambient: Color3, brightness: number, exposure: number, bloom: number, threshold: number, saturation: number, contrast: number, fog: Color3, fogStart: number, fogEnd: number, diffuse: number?, specular: number? }
 
 -- Starts or ends an indoor scene's light (CrateScene), at once.
 function DayNight.setIndoor(look: Indoor?)

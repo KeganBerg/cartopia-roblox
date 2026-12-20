@@ -235,7 +235,17 @@ local function make(p: any): BasePart
 		label.Parent = gui
 		gui.Parent = part
 	end
-	if p.light then
+	if p.light and p.light.surface then
+		-- (The lava: one light off its whole top, wide enough to reach the cavern's rock.)
+		local l = Instance.new("SurfaceLight")
+		l.Face = Enum.NormalId.Top
+		l.Angle = 180
+		l.Range = p.light.range
+		l.Brightness = p.light.brightness
+		l.Color = Color3.fromHex(p.light.colour)
+		l.Shadows = false
+		l.Parent = part
+	elseif p.light then
 		local l = Instance.new("PointLight")
 		l.Range = p.light.range
 		l.Brightness = p.light.brightness
@@ -264,16 +274,18 @@ end
 
 -- (Kegan, 2026-12-18: "impossible to see". About twice the old ambient, exposure up to 0, so the
 -- stone, bones and floors read everywhere; the torches and candles still make warm pools, and the
--- fog only closes in far off. The Inferno's glow toned down: one red wash bloomed every pale thing.)
+-- fog only closes in far off. The Inferno's glow toned down: one red wash bloomed every pale thing.
+-- 2026-12-20 Studio walk: the deeper three a step brighter again, and no sky light or sky
+-- reflections this far down: the water was mirroring a daytime sky with clouds.)
 local LOOKS = {
 	-- The Bone Halls: dusty, candle-warm, old bone and limestone.
-	{ ambient = Color3.fromHex("#6e6150"), brightness = 0, exposure = 0, bloom = 0.5, threshold = 1.4, saturation = -0.02, contrast = 0.12, fog = Color3.fromHex("#17120c"), fogStart = 40, fogEnd = 150 },
+	{ ambient = Color3.fromHex("#6e6150"), brightness = 0, exposure = 0, bloom = 0.5, threshold = 1.4, saturation = -0.02, contrast = 0.12, fog = Color3.fromHex("#17120c"), fogStart = 40, fogEnd = 150, diffuse = 0, specular = 0 },
 	-- The Drowned Crypts: cold green-blue murk over black water.
-	{ ambient = Color3.fromHex("#55706a"), brightness = 0, exposure = 0, bloom = 0.5, threshold = 1.4, saturation = -0.04, contrast = 0.12, fog = Color3.fromHex("#0e1a17"), fogStart = 50, fogEnd = 200 },
+	{ ambient = Color3.fromHex("#6a8a83"), brightness = 0, exposure = 0, bloom = 0.5, threshold = 1.4, saturation = -0.04, contrast = 0.12, fog = Color3.fromHex("#0e1a17"), fogStart = 50, fogEnd = 200, diffuse = 0, specular = 0 },
 	-- The Dungeons: torchlit brick, dark between the torches but never black.
-	{ ambient = Color3.fromHex("#625a50"), brightness = 0, exposure = 0, bloom = 0.55, threshold = 1.35, saturation = -0.02, contrast = 0.14, fog = Color3.fromHex("#15110d"), fogStart = 40, fogEnd = 170 },
+	{ ambient = Color3.fromHex("#7a7062"), brightness = 0, exposure = 0, bloom = 0.55, threshold = 1.35, saturation = -0.02, contrast = 0.14, fog = Color3.fromHex("#15110d"), fogStart = 40, fogEnd = 170, diffuse = 0, specular = 0 },
 	-- The Inferno Gate: lava-lit, but the rock and bone keep their own colours.
-	{ ambient = Color3.fromHex("#6a4a3e"), brightness = 0, exposure = 0, bloom = 0.55, threshold = 1.4, saturation = -0.05, contrast = 0.14, fog = Color3.fromHex("#22100a"), fogStart = 80, fogEnd = 340 },
+	{ ambient = Color3.fromHex("#7e5a4c"), brightness = 0, exposure = 0, bloom = 0.55, threshold = 1.4, saturation = -0.05, contrast = 0.14, fog = Color3.fromHex("#22100a"), fogStart = 80, fogEnd = 340, diffuse = 0, specular = 0 },
 }
 
 -- ---------------------------------------------------------------------------------------------
