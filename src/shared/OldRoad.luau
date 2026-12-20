@@ -30,6 +30,7 @@ local function shared(name: string): any
 end
 
 local Landscape = shared("Landscape")
+local RoadLook = shared("RoadLook")
 
 local OldRoad = {}
 
@@ -168,6 +169,10 @@ local KNEE = 8
 
 local function tunnel(out: { Piece })
 	local H = T.HALF
+	-- The road: a deck of parts in the one asphalt look (shared/RoadLook), under the kerbs. No
+	-- Terrain floor (server/Landscape): seen from down the tunnel, Roblox drew a Terrain floor
+	-- coarsely, swollen into a grey rock plug across it.
+	long(out, "Deck", -T.ROAD - 0.6, T.ROAD + 0.6, -3, 0, RoadLook.HEX, RoadLook.MATERIAL, { solid = true, road = true })
 	for _, side in { -1, 1 } do
 		-- The walkway (its top a stud over the road) with a pale kerb along its edge.
 		local function cs(a: number, b: number): (number, number)

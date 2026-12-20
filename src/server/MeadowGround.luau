@@ -48,11 +48,15 @@ local MATERIALS = {
 	Grass = Enum.Material.Grass,
 	Earth = Enum.Material.Ground,
 	Ice = Enum.Material.Glacier,
+	-- A fun spot's frozen pond (MeadowLand.SPOTS): Terrain Ice, used nowhere else, so its colour is
+	-- this module's: a clear blue that reads as a pond from above (Glacier's own white grain hid it).
+	Pond = Enum.Material.Ice,
 }
+local POND_COLOUR = Color3.fromHex("#8fc8e8")
 -- The trodden path: packed snow in winter (Salt: its fine grain reads as packed snow, and nothing
 -- else uses it, so its colour is this module's), earth the rest of the year.
 local PACKED = Enum.Material.Salt
-local PACKED_COLOUR = Color3.fromHex("#dbe2e8")
+local PACKED_COLOUR = Color3.fromHex("#c3ccd6") -- (a shade under the snow, so the paths show)
 
 type Rect = { x0: number, x1: number, z0: number, z1: number }
 
@@ -376,6 +380,7 @@ function MeadowGround.start(buildSeason: string?)
 	season = buildSeason
 	local terrain = workspace.Terrain
 	terrain:SetMaterialColor(PACKED, PACKED_COLOUR)
+	terrain:SetMaterialColor(Enum.Material.Ice, POND_COLOUR)
 	local function watch(root: Instance)
 		for _, d in root:GetDescendants() do
 			add(d)

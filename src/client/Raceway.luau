@@ -5,7 +5,7 @@
 --
 --   floor (kept for good, like the city's ground, client/Metro): the arena's mown lawn, which is
 --        what cars drive on inside the wall.
---   far  (within FAR): the stadium's bulk from across the city: its wall, the grandstand's roof,
+--   far  (within FAR): the stadium's bulk from across the city: its wall, the grandstand's roof, the track as a plain ribbon,
 --        the control tower, the corner masts.
 --   base (within BASE): the track itself (asphalt, edge lines, kerbs, gravel traps, the start
 --        line's chequers), the pit lane and its wall, the pit building and control tower, the
@@ -63,6 +63,7 @@ local THICK = 1 -- painted surface parts reach this far down (into the lawn)
 -- The kerbs stand a little proud of the track and the gravel, as real ones do: the gravel's
 -- straight edges cut a little into a bend's kerbs, and at one height they flickered there.
 local KERB_TOP = TOP + 0.15
+local FAR_PIECE = 24 -- studs along a bend per piece of the far tier's track ribbon
 local WINTER = Catalog.SEASON == "winter"
 
 -- Track space into the city.
@@ -666,6 +667,21 @@ local function trackSurface()
 					band(m, p.cx, p.cz, a, b, p.r + HALF, p.r + EDGE, WHITE, false)
 				end)
 			end
+			-- The same bend for the far tier, in longer pieces (asphalt and its white edges): past
+			-- the base tier's reach (much closer on phones and low settings) the track stays a
+			-- ribbon round the lawn instead of breaking into separate curves. (Same colours at
+			-- the same height as the near track, so the two never show a seam while they swap.)
+			local fn = math.max(2, math.ceil(math.abs(p.da) * (p.r + HALF) / FAR_PIECE))
+			for k = 0, fn - 1 do
+				local a = p.a0 + p.da * k / fn
+				local b = p.a0 + p.da * (k + 1) / fn
+				local mx, mz = p.cx + math.cos((a + b) / 2) * p.r, p.cz + math.sin((a + b) / 2) * p.r
+				add("far", mx, mz, function(m)
+					band(m, p.cx, p.cz, a, b, p.r - HALF, p.r + HALF, ASPHALT, true)
+					band(m, p.cx, p.cz, a, b, p.r - EDGE, p.r - HALF, WHITE, false)
+					band(m, p.cx, p.cz, a, b, p.r + HALF, p.r + EDGE, WHITE, false)
+				end)
+			end
 			-- Kerbs both sides, in 4-stud blocks of red and white.
 			local kn = math.max(2, math.ceil(math.abs(p.da) * ro / 4))
 			for k = 0, kn - 1 do
@@ -733,6 +749,20 @@ local function trackSurface()
 						end
 					end)
 				end
+			end
+			-- The far tier's copy of the straight (see the bends'): asphalt and white edges.
+			local fpieces = math.max(1, math.ceil(len / 180))
+			for q = 0, fpieces - 1 do
+				local s0, s1 = len * q / fpieces, len * (q + 1) / fpieces
+				local sm = (s0 + s1) / 2
+				local x, z = p.ax + dx * sm, p.az + dz * sm
+				add("far", x, z, function(m)
+					slab(m, x, z, dx, dz, s1 - s0, HALF * 2, ASPHALT)
+					for _, side in { -1, 1 } do
+						local o = side * (HALF + R.LINE / 2)
+						slab(m, x + rx * o, z + rz * o, dx, dz, s1 - s0, R.LINE, WHITE)
+					end
+				end)
 			end
 			-- Kerbs running on 12 studs past the bends either end.
 			for _, e in { { 0, 12 }, { len - 12, len } } do
