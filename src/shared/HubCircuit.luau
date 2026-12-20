@@ -517,7 +517,10 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 		end
 	end
 	local SignText = require(script.Parent:WaitForChild("SignText")) :: any
-	local function sign(board: BasePart, face: Enum.NormalId, text: string, canvas: Vector2, colour: Color3?, stroke: boolean?, maxDistance: number?): SurfaceGui
+	-- Words on a sign's face (Kegan, 2026-12-20: "Signage detail pass"): kept clear of the edges
+	-- by SignText.inset, centred (SignText.mark), and with `stroke` a real dark outline (UIStroke,
+	-- thinner on small signs) rather than Roblox's one-pixel text stroke.
+	local function sign(board: BasePart, face: Enum.NormalId, text: string, canvas: Vector2, colour: Color3?, stroke: boolean?, maxDistance: number?, outline: Color3?): SurfaceGui
 		local gui = Instance.new("SurfaceGui")
 		gui.Face = face
 		gui.CanvasSize = canvas
@@ -526,22 +529,46 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 			gui.MaxDistance = maxDistance
 		end
 		gui.Parent = board
+		local line = if stroke then SignText.outline(canvas.Y, 5) else 0
+		local px, py = SignText.inset(canvas.X, canvas.Y, nil, line)
 		local t = Instance.new("TextLabel")
 		t.Name = "Text"
-		t.Size = UDim2.fromScale(0.92, 0.8)
-		t.Position = UDim2.fromScale(0.04, 0.1)
+		t.Size = UDim2.new(1, -px * 2, 1, -py * 2)
+		t.Position = UDim2.fromOffset(px, py)
 		t.BackgroundTransparency = 1
 		t.Text = text
 		t.TextScaled = true
 		t.Font = Enum.Font.LuckiestGuy
 		t.TextColor3 = colour or WHITE
 		if stroke then
-			t.TextStrokeTransparency = 0.2
-			t.TextStrokeColor3 = BLACK
+			local u = Instance.new("UIStroke")
+			u.Color = outline or BLACK
+			u.Thickness = line
+			u.LineJoinMode = Enum.LineJoinMode.Round
+			u.Parent = t
 		end
 		SignText.mark(t, "LuckiestGuy")
 		t.Parent = gui
 		return gui
+	end
+	-- A sign box (the garages' team boards, the trackside boards, the lap record): a body `depth`
+	-- deep, its face panel in `back` a little proud of it, a trim frame round the face in `trim`, and
+	-- (glow) a lit strip under it. cf: the face's middle, its front looking down cf's -z. Returns the
+	-- face panel (the words go on its Front) and the body.
+	local function signBox(into: Instance, name: string, cf: CFrame, w: number, h: number, depth: number, body: Color3, back: Color3, trim: Color3, glow: Color3?): (BasePart, BasePart)
+		local T = math.clamp(math.min(w, h) * 0.07, 0.2, 0.6) -- the trim's width
+		local b = part(into, name .. "Body", Vector3.new(w, h, depth), cf * CFrame.new(0, 0, depth / 2), body, { Material = M.Metal, CanCollide = false })
+		local f = part(into, name, Vector3.new(w - T * 2, h - T * 2, 0.2), cf * CFrame.new(0, 0, -0.1), back, { CanCollide = false })
+		-- (The trim: along the top and bottom full width, the sides between them; just proud of the
+		-- face so its edge reads as a frame.)
+		for _, e in { -1, 1 } do
+			part(into, name .. "Trim", Vector3.new(w, T, 0.35), cf * CFrame.new(0, e * (h - T) / 2, -0.175), trim, { Material = M.Metal, CanCollide = false })
+			part(into, name .. "Trim", Vector3.new(T, h - T * 2, 0.35), cf * CFrame.new(e * (w - T) / 2, 0, -0.175), trim, { Material = M.Metal, CanCollide = false })
+		end
+		if glow then
+			part(into, name .. "Glow", Vector3.new(w * 0.9, math.max(0.18, T * 0.6), 0.25), cf * CFrame.new(0, -h / 2 - math.max(0.18, T * 0.6) / 2, depth * 0.3), glow, { Material = M.Neon, CanCollide = false })
+		end
+		return f, b
 	end
 	-- A line of text on a board's SurfaceGui (the Best Lap board's rows: server/Raceway.showBoard
 	-- writes Name1.., Time1.., Empty and the record's Value).
@@ -796,8 +823,10 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 		-- The back wall in the team's colours, their name over the door, a roller door rolled up.
 		box(gDetail, "TeamWall", gx0 + 0.8, gx0 + gw - 0.8, P.gz1 - 1.8, P.gz1 - 1.6, TOP + 2, TOP + GH - 2, col, { CanCollide = false })
 		box(gDetail, "TeamStripe", gx0 + 0.8, gx0 + gw - 0.8, P.gz1 - 1.9, P.gz1 - 1.8, TOP + 6, TOP + 7.2, col2, { CanCollide = false })
-		local nameBoard = box(gDetail, "TeamName", gx0 + 2, gx0 + gw - 2, P.gz0 - 3.6, P.gz0 - 3.4, TOP + GH - 2.2, TOP + GH + 1.2, NAVY, { CanCollide = false }) :: BasePart
-		sign(nameBoard, Enum.NormalId.Front, t[1], Vector2.new(420, 80), col, true, 400)
+		-- The team's board on the fascia: a sign box in their colours, white trim, a lit strip in
+		-- their second colour under it.
+		local nameFace = signBox(gDetail, "TeamName", CFrame.lookAt(Vector3.new(mx, TOP + GH - 0.4, P.gz0 - 4.6), Vector3.new(mx, TOP + GH - 0.4, P.gz0 - 10)), gw - 5, 4.4, 1.2, NAVY, col, WHITE, col2)
+		sign(nameFace, Enum.NormalId.Front, t[1], Vector2.new(648, 76), col2, true, 400, NAVY)
 		box(gDetail, "DoorRoll", gx0 + 0.8, gx0 + gw - 0.8, P.gz0 + 0.2, P.gz0 + 2.2, TOP + GH - 2.4, TOP + GH, STEEL, { Material = M.Metal, CanCollide = false })
 		box(gDetail, "DoorStripe", gx0 + 1.6, gx0 + gw - 1.6, P.gz0 + 0.05, P.gz0 + 0.2, TOP + GH - 2, TOP + GH - 0.8, col, { CanCollide = false })
 		-- Inside: tool chests along the side wall, tyre stacks, a car lift with a spare wing on it,
@@ -830,20 +859,66 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 	do
 		local roofTop = TOP + GH + 1.6
 		local bx, bz = -1300, 990
-		local by = roofTop + 8 + 10
-		local screen = part(root, "BestLaps", Vector3.new(50, 20, 1.6), CFrame.lookAt(Vector3.new(bx, by, bz), Vector3.new(bx, by, bz - 1)), NAVY, { CanCollide = false })
-		part(garages, "BestLapsFrame", Vector3.new(52, 22, 1.2), CFrame.new(bx, by, bz + 0.3), RED, { CanCollide = false })
-		for _, k in { -1, 1 } do
-			part(garages, "BestLapsLeg", Vector3.new(1.2, by - roofTop, 1), CFrame.new(bx + k * 18, roofTop + (by - roofTop) / 2, bz + 1.4), STEEL_DARK, { Material = M.Metal })
+		local by = roofTop + 8 + 10 -- the screen's middle
+		local hy0, hy1 = by - 11.5, by + 15.5 -- the housing's bottom and top
+		local hz0, hz1 = bz + 0.8, bz + 3.8 -- its front (the screen's back) and back
+		local GOLDT = hexc("#ffc531")
+		-- The housing: a deep dark cabinet, red trim round its front, a lit corner at each corner.
+		box(garages, "BestLapsHousing", bx - 28, bx + 28, hz0, hz1, hy0, hy1, hexc("#1b2233"), { Material = M.Metal, CanCollide = false, CastShadow = true })
+		for _, e in { -1, 1 } do
+			box(garages, "BestLapsTrim", bx - 28, bx + 28, hz0 - 0.4, hz0, if e < 0 then hy0 else hy1 - 0.8, if e < 0 then hy0 + 0.8 else hy1, RED, { Material = M.Metal, CanCollide = false })
+			box(garages, "BestLapsTrim", bx + e * 27.6 - 0.4, bx + e * 27.6 + 0.4, hz0 - 0.4, hz0, hy0 + 0.8, hy1 - 0.8, RED, { Material = M.Metal, CanCollide = false })
+			for _, f in { -1, 1 } do
+				local cy = if f < 0 then hy0 + 0.4 else hy1 - 0.4
+				box(garages, "BestLapsCorner", bx + e * 27.6 - 0.5, bx + e * 27.6 + 0.5, hz0 - 0.7, hz0 - 0.4, cy - 0.5, cy + 0.5, hexc("#ffe27a"), { Material = M.Neon, CanCollide = false })
+			end
+		end
+		-- The screen (its rows: server/Raceway.showBoard), a gold bezel round it.
+		local screen = part(root, "BestLaps", Vector3.new(50, 20, 1.6), CFrame.lookAt(Vector3.new(bx, by, bz), Vector3.new(bx, by, bz - 1)), hexc("#0b1226"), { CanCollide = false })
+		for _, e in { -1, 1 } do
+			box(garages, "BestLapsBezel", bx - 25.4, bx + 25.4, bz - 0.9, bz + 0.8, by + e * 10.2 - 0.2, by + e * 10.2 + 0.2, GOLDT, { Material = M.Metal, CanCollide = false })
+			box(garages, "BestLapsBezel", bx + e * 25.2 - 0.2, bx + e * 25.2 + 0.2, bz - 0.9, bz + 0.8, by - 10, by + 10, GOLDT, { Material = M.Metal, CanCollide = false })
+		end
+		-- The header bar over the screen: the board's name, white on red.
+		local header = box(garages, "BestLapsHeader", bx - 25, bx + 25, hz0 - 0.6, hz0, by + 11.2, by + 14.6, RED, { CanCollide = false }) :: BasePart
+		sign(header, Enum.NormalId.Front, "🏁 BEST LAPS 🏁", Vector2.new(1000, 68), WHITE, true, 1500, NAVY)
+		box(garages, "BestLapsHeaderGlow", bx - 23, bx + 23, hz0 - 0.5, hz0, by + 10.5, by + 10.8, hexc("#ff6b75"), { Material = M.Neon, CanCollide = false })
+		-- Two lamps on arms over the top, lighting the screen.
+		for _, e in { -1, 1 } do
+			local x = bx + e * 16
+			box(garages, "BestLapsLampArm", x - 0.3, x + 0.3, hz0 - 3.5, hz0 + 1, hy1, hy1 + 0.6, STEEL_DARK, { Material = M.Metal, CanCollide = false })
+			box(garages, "BestLapsLamp", x - 1.4, x + 1.4, hz0 - 4.5, hz0 - 2.5, hy1 - 0.4, hy1 + 1, STEEL_DARK, { Material = M.Metal, CanCollide = false })
+			box(garages, "BestLapsLampLens", x - 1.2, x + 1.2, hz0 - 4.3, hz0 - 2.7, hy1 - 0.5, hy1 - 0.4, hexc("#fff6d8"), { Material = M.Neon, CanCollide = false })
+		end
+		-- The stand: two steel legs on base plates on the roof, braced, under the housing.
+		for _, e in { -1, 1 } do
+			local x = bx + e * 20
+			box(garages, "BestLapsLeg", x - 0.8, x + 0.8, bz + 1.5, bz + 3.1, roofTop, hy0, STEEL_DARK, { Material = M.Metal })
+			box(garages, "BestLapsFoot", x - 1.6, x + 1.6, bz + 0.7, bz + 3.9, roofTop, roofTop + 0.4, STEEL, { Material = M.Metal })
+		end
+		do
+			local h = hy0 - roofTop - 1.2
+			local len = math.sqrt(38.4 ^ 2 + h ^ 2)
+			local ang = math.atan2(h, 38.4)
+			for k, e in { 1, -1 } do
+				local z = bz + 2.3 + (k - 1.5) * 0.9
+				part(garages, "BestLapsBrace", Vector3.new(len, 0.5, 0.5), CFrame.new(bx, roofTop + 0.6 + h / 2, z) * CFrame.Angles(0, 0, e * ang), STEEL, { Material = M.Metal, CanCollide = false })
+			end
+		end
+		-- A catwalk along the bottom of the screen, with its rail.
+		box(garages, "BestLapsCatwalk", bx - 27, bx + 27, bz - 2.2, hz0, hy0 - 0.4, hy0, STEEL, { Material = M.DiamondPlate, CanCollide = false })
+		box(garages, "BestLapsRail", bx - 27, bx + 27, bz - 2.2, bz - 1.9, hy0 + 2.8, hy0 + 3.1, STEEL_DARK, { Material = M.Metal, CanCollide = false })
+		for k = 0, 6 do
+			local x = bx - 27 + 0.15 + k * (54 - 0.3) / 6
+			box(garages, "BestLapsRailPost", x - 0.15, x + 0.15, bz - 2.2, bz - 1.9, hy0, hy0 + 2.8, STEEL_DARK, { Material = M.Metal, CanCollide = false })
 		end
 		local bg = board(screen, Enum.NormalId.Front, 12)
 		bg.MaxDistance = 1500
-		line(bg, "Title", "🏁 BEST LAPS", UDim2.fromScale(0.04, 0.03), UDim2.fromScale(0.92, 0.18), GOLD)
 		local rows = Instance.new("Frame")
 		rows.Name = "Rows"
 		rows.BackgroundTransparency = 1
-		rows.Position = UDim2.fromScale(0.05, 0.24)
-		rows.Size = UDim2.fromScale(0.9, 0.74)
+		rows.Position = UDim2.fromScale(0.05, 0.07)
+		rows.Size = UDim2.fromScale(0.9, 0.86)
 		rows.Parent = bg
 		local TOPN = 8
 		for i = 1, TOPN do
@@ -883,11 +958,15 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 			end
 		end
 		-- The lap record on a board off the pit-wall tower, over the pit lane, facing the grid (+x).
-		local rec = part(g, "Record", Vector3.new(0.6, 6, 14), CFrame.new(x, TOP + 20, zN + 9), NAVY, { CanCollide = false })
-		part(g, "RecordArm", Vector3.new(0.4, 0.6, 8), CFrame.new(x - 0.5, TOP + 20, zN + 5.5), STEEL_DARK, { Material = M.Metal, CanCollide = false })
-		local rg = board(rec, Enum.NormalId.Right, 20)
-		line(rg, "Title", "LAP RECORD", UDim2.fromScale(0.04, 0.04), UDim2.fromScale(0.92, 0.36), GOLD)
-		line(rg, "Value", "SET IT!", UDim2.fromScale(0.04, 0.44), UDim2.fromScale(0.92, 0.52), WHITE)
+		-- (A sign box: navy face, gold trim, a red lit strip under it; two arms off the tower.)
+		local at = Vector3.new(x + 0.6, TOP + 20, zN + 9.5)
+		local rec = signBox(g, "Record", CFrame.lookAt(at, at + Vector3.new(1, 0, 0)), 14, 6.4, 1.2, STEEL_DARK, NAVY, GOLD, RED)
+		for _, dy in { -1.8, 1.8 } do
+			part(g, "RecordArm", Vector3.new(0.5, 0.5, 2), CFrame.new(x, TOP + 20 + dy, zN + 2.4), STEEL_DARK, { Material = M.Metal, CanCollide = false })
+		end
+		local rg = board(rec, Enum.NormalId.Front, 20)
+		line(rg, "Title", "LAP RECORD", UDim2.fromScale(0.06, 0.08), UDim2.fromScale(0.88, 0.34), GOLD)
+		line(rg, "Value", "SET IT!", UDim2.fromScale(0.06, 0.48), UDim2.fromScale(0.88, 0.42), WHITE)
 	end
 
 	-- ── The control tower behind the garages, over the line ──────────────────────────────────────
@@ -914,7 +993,13 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 		local topY = TOP + floors * FH
 		box(tw, "Roof", x0 - 2, x1 + 2, z0 - 2, z1 + 2, topY, topY + 1.6, WHITE, { Material = M.Concrete, CastShadow = true })
 		local sb = box(tw, "TowerSign", x0 - 2, x1 + 2, z0 - 2.6, z0 - 2, topY + 1.6, topY + 9.6, NAVY, {}) :: BasePart
-		sign(sb, Enum.NormalId.Front, "HUB CIRCUIT", Vector2.new(560, 112), GOLD, true)
+		sign(sb, Enum.NormalId.Front, "HUB CIRCUIT", Vector2.new(560, 112), GOLD, true, nil, BLACK)
+		-- (Gold trim round the sign's face, a lit red strip along its foot, lamps over it.)
+		for _, e in { -1, 1 } do
+			box(tw, "TowerSignTrim", x0 - 2.2, x1 + 2.2, z0 - 3, z0 - 2.6, if e < 0 then topY + 1.6 else topY + 9.2, if e < 0 then topY + 2 else topY + 9.8, GOLD, { Material = M.Metal })
+			box(tw, "TowerSignTrim", if e < 0 then x0 - 2.2 else x1 + 1.8, if e < 0 then x0 - 1.8 else x1 + 2.2, z0 - 3, z0 - 2.6, topY + 2, topY + 9.2, GOLD, { Material = M.Metal })
+		end
+		box(tw, "TowerSignGlow", x0, x1, z0 - 2.9, z0 - 2.6, topY + 2.1, topY + 2.4, hexc("#ff4b55"), { Material = M.Neon, CanCollide = false })
 		box(tw, "SignBack", x0 - 2, x1 + 2, z0 - 2, z1 + 2, topY + 1.6, topY + 2.4, STEEL_DARK, { Material = M.Metal })
 		part(tw, "Mast", Vector3.new(0.6, 14, 0.6), CFrame.new(x1 - 4, topY + 8.6, z1 - 4), STEEL, { Material = M.Metal })
 		part(tw, "MastLamp", Vector3.new(1, 1, 1), CFrame.new(x1 - 4, topY + 16, z1 - 4), RED, { Material = M.Neon, Shape = Enum.PartType.Ball, CanCollide = false })
@@ -1095,7 +1180,10 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 			local a0 = -hw + k * W / boards + 6
 			local a1 = -hw + (k + 1) * W / boards - 6
 			local b = slab(m, "RoofBoard", a0, a1, -0.2, 0, roofY - 3, roofY + 1.6, NAVY, { CanCollide = false }) :: BasePart
-			sign(b, Enum.NormalId.Back, if k % 2 == 0 then "HUB CIRCUIT" else SPONSORS[(si * 3 + k) % #SPONSORS + 1], Vector2.new(math.floor((a1 - a0) * 9), 48), GOLD)
+			sign(b, Enum.NormalId.Back, if k % 2 == 0 then "HUB CIRCUIT" else SPONSORS[(si * 3 + k) % #SPONSORS + 1], Vector2.new(math.floor((a1 - a0) * 12), 55), GOLD, true, nil, BLACK)
+			-- (Gold trim along its top and foot.)
+			slab(m, "RoofBoardTrim", a0 - 0.3, a1 + 0.3, -0.5, 0, roofY - 3.35, roofY - 3, GOLD, { Material = M.Metal, CanCollide = false })
+			slab(m, "RoofBoardTrim", a0 - 0.3, a1 + 0.3, -0.5, 0, roofY + 1.6, roofY + 1.95, GOLD, { Material = M.Metal, CanCollide = false })
 		end
 		-- Floodlights on the roof's front edge.
 		for k = 0, cols - 1 do
@@ -1205,11 +1293,13 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 					k += 1
 					local fx, fz = -dx * 0.7 + dz * side * 0.7, -dz * 0.7 - dx * side * 0.7
 					local cf = CFrame.lookAt(Vector3.new(bx, ground, bz), Vector3.new(bx + fx, ground, bz + fz))
+					-- (A sign box on two legs: the sponsor's colours, a white or gold trim.)
+					local back = if k % 3 == 0 then RED elseif k % 3 == 1 then NAVY else WHITE
 					for _, e in { -1, 1 } do
-						part(dress, "BoardLeg", Vector3.new(0.5, 5, 0.5), cf * CFrame.new(e * 6, 2.5, 0.4), STEEL_DARK, { Material = M.Metal })
+						part(dress, "BoardLeg", Vector3.new(0.5, 3.6, 0.5), cf * CFrame.new(e * 6, 1.8, 0.4), STEEL_DARK, { Material = M.Metal })
 					end
-					local b = part(dress, "Board", Vector3.new(16, 3.6, 0.4), cf * CFrame.new(0, 5.2, 0), if k % 3 == 0 then RED elseif k % 3 == 1 then NAVY else WHITE, {})
-					sign(b, Enum.NormalId.Front, SPONSORS[k % #SPONSORS + 1], Vector2.new(400, 90), if k % 3 == 2 then NAVY else WHITE, false, 500)
+					local b = signBox(dress, "Board", cf * CFrame.new(0, 5.4, 0), 16, 3.6, 0.8, STEEL_DARK, back, if k % 3 == 2 then NAVY else GOLD)
+					sign(b, Enum.NormalId.Front, SPONSORS[k % #SPONSORS + 1], Vector2.new(480, 98), if k % 3 == 2 then NAVY else WHITE, k % 3 ~= 2, 500, NAVY)
 				end
 			end
 			s += 150
