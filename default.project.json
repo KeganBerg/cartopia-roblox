@@ -66,6 +66,10 @@
     "ServerScriptService": {
       "Server": { "$path": "src/server" }
     },
+    "StarterGui": {
+      "$className": "StarterGui",
+      "$properties": { "ScreenOrientation": "LandscapeSensor" }
+    },
     "StarterPlayer": {
       "$properties": {
         "EnableMouseLockOption": false
