@@ -116,7 +116,8 @@ end
 -- Sliding on a pond's ice.
 local slide: Vector3? = nil
 local function onIce(root: BasePart, humanoid: Humanoid): boolean
-	if humanoid.FloorMaterial ~= Enum.Material.Glacier or humanoid.SeatPart then
+	local floor = humanoid.FloorMaterial
+	if (floor ~= Enum.Material.Ice and floor ~= Enum.Material.Glacier) or humanoid.SeatPart then
 		return false
 	end
 	local p = root.Position

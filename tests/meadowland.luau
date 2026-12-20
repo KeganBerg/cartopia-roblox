@@ -181,11 +181,11 @@ return function(test)
 					for k = 0, 7 do
 						local t = k / 8 * math.pi * 2
 						local top, mat = M.surface(s.x + math.cos(t) * r, s.z + math.sin(t) * r, "winter", 99, 99)
-						assert(mat == "Ice" and math.abs(top - base) < 1e-6, `pond {s.i} not level ice at r {r}: {mat} {top}`)
+						assert(mat == "Pond" and math.abs(top - base) < 1e-6, `pond {s.i} not level ice at r {r}: {mat} {top}`)
 					end
 				end
 				local _, summer = M.surface(s.x, s.z, "summer", 99, 99)
-				assert(summer ~= "Ice", "pond ice out of winter")
+				assert(summer ~= "Ice" and summer ~= "Pond", "pond ice out of winter")
 			elseif s.kind == "fire" then
 				local _, mid = M.surface(s.x, s.z, "winter", 99, 99)
 				assert(mid == "Earth", `fire {s.i} middle is {mid}`)

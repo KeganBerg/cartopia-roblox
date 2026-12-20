@@ -133,7 +133,7 @@ Catalog.SEASON = SEASON
 local Props = emu.require(Client.MeadowProps)
 Props._ground = function(x, z)
 	local top, mat = surfaceAt(x, z)
-	if not top or top < -0.5 or mat == "Path" or mat == "Ice" then
+	if not top or top < -0.5 or mat == "Path" or mat == "Ice" or mat == "Pond" then
 		return nil, nil
 	end
 	return MeadowLand.MEADOW_TOP + top, nil
