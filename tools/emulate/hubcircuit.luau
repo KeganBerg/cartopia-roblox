@@ -63,6 +63,8 @@ cam("north", V(-1500, 30, 2050), V(-1450, 0, 1900), 65)
 cam("esses", V(-1600, 14, 1560), V(-1800, 2, 1720), 70)
 cam("board", V(-1300, 8, 880), V(-1300, 30, 990), 60)
 cam("record", V(-1095, 8, 912), V(-1150, 15, 940), 60)
+cam("garages", V(-1230, 9, 912), V(-1230, 14, 962), 70)
+cam("boardnear", V(-1300, 36, 955), V(-1300, 34, 990), 70)
 
 -- LAP=1 (with SIZE): the lap card on free laps here, a lap done: build/hubcircuit-lap-gui.json.
 if process.env.LAP then
