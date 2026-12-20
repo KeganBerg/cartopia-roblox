@@ -1408,6 +1408,11 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 		end
 		gi.Enabled = on
 		playerArg:SetAttribute("Driving", on)
+		-- (In the car the camera stays walking and the screen is a touch screen, so the HUD's phone
+		-- drive mode holds while the pictures are taken: client/Hud coverHud.)
+		pcall(function()
+			game:GetService("UserInputService").TouchEnabled = on
+		end)
 		TC.isWalking = function()
 			return on
 		end
@@ -1433,8 +1438,8 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 				end
 			end
 		end
-		TC.isWalking, TC.isPaused = realWalking, realPaused
 		if not on then
+			TC.isWalking, TC.isPaused = realWalking, realPaused
 			root:SetAttribute("DriveTop", 0)
 		end
 		return true

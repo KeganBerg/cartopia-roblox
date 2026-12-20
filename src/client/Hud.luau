@@ -1277,10 +1277,44 @@ function Hud.start()
 		end)
 		hideNow(g)
 	end
+	-- ── Phone drive mode ──────────────────────────────────────────────────────────────────────
+	-- In a car on a touch screen the road comes first (Kegan, 2026-12-20: the buttons took the
+	-- whole screen): the town's buttons step aside as they do under a menu, leaving the level dial
+	-- (the menu), the counters, the goal tracker and the cards other screens put up; BOOST, DRIFT
+	-- and EXIT sit under the right thumb (client/GetIn). All of it comes back on getting out.
+	local DRIVE_HIDE: { [string]: boolean } = {
+		RobuxStore = true, Keys = true, Fuel = true, FuelSub = true,
+		BottomBar = true, Race = true, Walk = true, FreeCam = true, CallCar = true, Dock = true,
+		GiftBell = true, RaceBell = true, Warp = true, ShotDock = true,
+		TownName = true, MyCars = true,
+	}
+	local function phoneDrive(): boolean
+		return UserInputService.TouchEnabled
+			and Players.LocalPlayer:GetAttribute("Driving") == true
+			and TownCamera.isWalking()
+			and not TownCamera.isPaused()
+	end
+	local function driveHide()
+		for _, holder in { left, right, root, center } do
+			for _, c in holder:GetChildren() do
+				if c:IsA("GuiObject") and DRIVE_HIDE[c.Name] and not underMenu[c] then
+					local was = c.Visible
+					hide(c)
+					if not ruled[c] then
+						wanted[c] = was
+					end
+				end
+			end
+		end
+	end
 	local coverKey = ""
 	coverHud = function()
 		local at, size = sheetBox()
 		local key = if at and size then `{math.round(at.X)},{math.round(at.Y)},{math.round(size.X)},{math.round(size.Y)}` else ""
+		local drive = phoneDrive()
+		if drive then
+			key ..= "|drive"
+		end
 		if key ~= coverKey then
 			coverKey = key
 			-- Everything back first (another menu, or none), then hide what this one touches.
@@ -1302,6 +1336,9 @@ function Hud.start()
 			if back then
 				refresh()
 			end
+		end
+		if drive then
+			driveHide()
 		end
 		if not (at and size) then
 			return
@@ -1332,6 +1369,14 @@ function Hud.start()
 			end
 		end
 	end
+
+	-- Getting in and out of a car switches phone drive mode at once.
+	Players.LocalPlayer:GetAttributeChangedSignal("Driving"):Connect(function()
+		task.defer(coverHud)
+	end)
+	TownCamera.onWalking(function()
+		task.defer(coverHud)
+	end)
 
 	Remote.changed:Connect(function(snap)
 		refresh()
