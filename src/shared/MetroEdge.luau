@@ -43,6 +43,7 @@ end
 
 local Landscape = shared("Landscape")
 local Metro = shared("Metro")
+local RoadLook = shared("RoadLook")
 
 local MetroEdge = {}
 
@@ -1195,6 +1196,181 @@ function MetroEdge.fixed(season: string?): { { [string]: any } }
 			put({ n = "SignPost", s = "Block", y = base + 3.4, w = 0.8, h = 6.8, d = 0.8, c = "#4e342e", m = "Wood", solid = true }, u + au * k * 7.5, v + av * k * 7.5, turn)
 		end
 		put({ n = "ParkSign", s = "Block", y = base + 5.2, w = 17, h = 3.6, d = 0.6, c = if winter then "#2e5d32" else "#2e7d32", m = "Wood", text = p.name }, u, v, turn)
+	end
+	return out
+end
+
+-- ---- Solid ground by the highway -------------------------------------------------------------
+-- Past the exits, from the highway's deck out to the roadside stop's sides (the slip roads, the
+-- frontage roads, the forecourts and the snow between), the ground is plain parts, not Terrain:
+-- Roblox draws Terrain seen from afar (or short of memory) at a coarse level of detail, and in this
+-- narrow valley between the cliffs that rough surface rose over the deck, its lamps and the
+-- roadside shops (Kegan 2026-12-18; Studio: the voxels were right, only the drawing was wrong). A
+-- part is always drawn where it is. server/Landscape leaves these columns out (MetroEdge.solid);
+-- client/Metro builds MetroEdge.ground() with the city's ground. Same heights (MetroEdge.sample)
+-- and materials (MetroEdge.material) as the Terrain had.
+MetroEdge.SOLID_FROM = Metro.EXIT_FROM - 30 -- along the highway (where its sides start to open)
+MetroEdge.SOLID_U = MetroEdge.ROADSIDE_U + 2 -- each side of its middle (the cliffs' foot, CLIFF_OUT, is never nearer)
+MetroEdge.SOLID_STEP = 2 -- the grid the pieces' edges lie on
+MetroEdge.SOLID_FIT = 0.12 -- how far a piece's flat top may stray from the ground's height
+
+-- Is (x, z)'s ground one of those parts? inset: studs further in from their edges. (Server/Landscape
+-- leaves out the Terrain columns whose middles are 3 inside, so the diagonal edge's 4-stud columns
+-- overlap the parts a little rather than leave a gap.)
+function MetroEdge.solid(x: number, z: number, inset: number?): boolean
+	local u, v = Metro.toCity(x, z)
+	local m = inset or 0
+	return v >= MetroEdge.SOLID_FROM + m and v < V0 - m and math.abs(u) < MetroEdge.SOLID_U - m
+end
+
+-- The pieces: { n, s, x, y, z, w, h, d, ry, rx, rz, c, m, solid, road? } in world space (each a
+-- block turned with the highway (ry), then tilted to the ground's slope across it (rz) and along it
+-- (rx), its top on the ground). meadow: the grass's colour (spring to fall).
+local SOLID_COLOURS = { Snow = "#f4f7fa", Pavement = "#d6d2c8", Asphalt = RoadLook.TERRAIN_HEX }
+function MetroEdge.ground(season: string?, meadow: string?, pause: (() -> ())?): { { [string]: any } }
+	local out = {}
+	local HALF = Metro.HIGHWAY_HALF
+	local A0, A1 = HALF, MetroEdge.SOLID_U
+	local VA, VB = MetroEdge.SOLID_FROM, V0
+	local na = math.ceil((A1 - A0) / MetroEdge.SOLID_STEP)
+	local nv = math.ceil((VB - VA) / MetroEdge.SOLID_STEP)
+	local sa, sv = (A1 - A0) / na, (VB - VA) / nv
+	local THICK = 4
+	for _, side in { -1, 1 } do
+		-- The ground's height at every grid corner, and what it's made of in every cell.
+		local H: { { number } } = {}
+		for i = 0, na do
+			if pause then
+				pause()
+			end
+			local row = {}
+			for j = 0, nv do
+				-- (A hair off the deck's edge, so rounding never puts the first corner under it.)
+				row[j] = MetroEdge.sample(Metro.toWorld(side * math.max(A0 + i * sa, A0 + 0.01), VA + j * sv)).h
+			end
+			H[i] = row
+		end
+		local M: { { string } } = {}
+		for i = 0, na - 1 do
+			if pause then
+				pause()
+			end
+			local row = {}
+			for j = 0, nv - 1 do
+				local x, z = Metro.toWorld(side * (A0 + (i + 0.5) * sa), VA + (j + 0.5) * sv)
+				local m = MetroEdge.material(x, z, MetroEdge.sample(x, z), 0, season)
+				row[j] = if m == "Asphalt" or m == "Pavement" then m else "Snow"
+			end
+			M[i] = row
+		end
+		local winter = season == "winter"
+		-- Cut the side into rectangles of one material each whose tops fit the ground, cutting at a
+		-- change of material first, else across the middle of the longer side.
+		local function leaf(i0: number, i1: number, j0: number, j1: number)
+			local m = M[i0][j0]
+			-- The plane through the middle: its height and slopes (per grid step).
+			local im, jm = (i0 + i1) / 2, (j0 + j1) / 2
+			local function at(i: number, j: number): number
+				local fi, fj = math.floor(i), math.floor(j)
+				local ti, tj = i - fi, j - fj
+				local ci, cj = math.min(fi + 1, na), math.min(fj + 1, nv)
+				return lerp(lerp(H[fi][fj], H[ci][fj], ti), lerp(H[fi][cj], H[ci][cj], ti), tj)
+			end
+			local top = (H[i0][j0] + H[i1][j0] + H[i0][j1] + H[i1][j1]) / 4
+			local di = ((H[i1][j0] + H[i1][j1]) - (H[i0][j0] + H[i0][j1])) / 2 / (i1 - i0)
+			local dj = ((H[i0][j1] + H[i1][j1]) - (H[i0][j0] + H[i1][j0])) / 2 / (j1 - j0)
+			return m, top, di, dj, at, im, jm
+		end
+		local function cut(i0: number, i1: number, j0: number, j1: number)
+			-- (Long thin pieces at most 64 studs.)
+			if (i1 - i0) * sa > 64 then
+				local mid = (i0 + i1) // 2
+				cut(i0, mid, j0, j1)
+				cut(mid, i1, j0, j1)
+				return
+			end
+			if (j1 - j0) * sv > 64 then
+				local mid = (j0 + j1) // 2
+				cut(i0, i1, j0, mid)
+				cut(i0, i1, mid, j1)
+				return
+			end
+			-- A change of material across a whole column or row line: cut there.
+			local m0 = M[i0][j0]
+			for i = i0, i1 - 1 do
+				for j = j0, j1 - 1 do
+					if M[i][j] ~= m0 then
+						-- Cut along the line just before the first differing cell, the way that
+						-- splits it off (across i if this column differs from the first one).
+						if i > i0 then
+							cut(i0, i, j0, j1)
+							cut(i, i1, j0, j1)
+						else
+							cut(i0, i1, j0, j)
+							cut(i0, i1, j, j1)
+						end
+						return
+					end
+				end
+			end
+			local m, top, di, dj, at, im, jm = leaf(i0, i1, j0, j1)
+			local worst = 0
+			for _, q in { { i0, j0 }, { i1, j0 }, { i0, j1 }, { i1, j1 }, { im, j0 }, { im, j1 }, { i0, jm }, { i1, jm }, { im, jm } } do
+				local plane = top + (q[1] - im) * di + (q[2] - jm) * dj
+				worst = math.max(worst, math.abs(at(q[1], q[2]) - plane))
+			end
+			if worst > MetroEdge.SOLID_FIT and (i1 - i0 > 1 or j1 - j0 > 1) then
+				if (i1 - i0) * sa >= (j1 - j0) * sv and i1 - i0 > 1 then
+					local mid = (i0 + i1) // 2
+					cut(i0, mid, j0, j1)
+					cut(mid, i1, j0, j1)
+				else
+					local mid = (j0 + j1) // 2
+					cut(i0, i1, j0, mid)
+					cut(i0, i1, mid, j1)
+				end
+				return
+			end
+			-- The piece: w across (u), d along (v), its top's middle on the plane.
+			local w, d = (i1 - i0) * sa, (j1 - j0) * sv
+			local su, svv = side * di / sa, dj / sv -- slopes per stud along +u and +v
+			local rz, rx = math.atan(su), -math.atan(svv)
+			local u, v = side * (A0 + im * sa), VA + jm * sv
+			-- (Down from the top's middle by half its thickness along its own up.)
+			local ux, uy, uz = -math.sin(rz), math.cos(rz) * math.cos(rx), math.cos(rz) * math.sin(rx)
+			local cu, cy, cv = u - ux * THICK / 2, top - uy * THICK / 2, v - uz * THICK / 2
+			local x, z = Metro.toWorld(cu, cv)
+			local colour = if m == "Snow" and not winter then (meadow or "#a9b793") else SOLID_COLOURS[m]
+			local material = if m == "Snow" then (if winter then "Snow" else "Grass") else m
+			table.insert(out, {
+				n = "HighwayGround",
+				s = "Block",
+				x = x,
+				y = cy,
+				z = z,
+				-- (A hair longer and wider than its cell, so neighbouring tilted tops meet.)
+				w = w / math.cos(rz) + 0.05,
+				h = THICK,
+				d = d / math.cos(rx) + 0.05,
+				ry = Metro.YAW,
+				rx = rx,
+				rz = rz,
+				c = colour,
+				m = material,
+				solid = true,
+				road = m == "Asphalt" or nil,
+			})
+		end
+		cut(0, na, 0, nv)
+	end
+	-- Under the deck (no Terrain there either): a floor well down, out of sight, so nothing falls
+	-- for ever.
+	local n = math.ceil((VB - VA) / 60)
+	for k = 0, n - 1 do
+		local v = VA + (k + 0.5) * (VB - VA) / n
+		local x, z = Metro.toWorld(0, v)
+		local hy = Metro.highwayY(math.clamp(v, Metro.HIGHWAY_FROM, Metro.V0))
+		table.insert(out, { n = "HighwayFloor", s = "Block", x = x, y = hy - MetroEdge.UNDER_DECK - THICK / 2, z = z, w = HALF * 2 + 1, h = THICK, d = (VB - VA) / n + 0.5, ry = Metro.YAW, c = "#6e6b68", m = "Slate", solid = true })
 	end
 	return out
 end

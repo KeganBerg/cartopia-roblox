@@ -40,12 +40,23 @@ function MetroClient.start()
 		for _, p in MetroEdge.fixed(Catalog.SEASON) do
 			table.insert(pieces, p)
 		end
+		-- (And the solid ground beside the highway past its exits, where there's no Terrain:
+		-- shared/MetroEdge.ground. Worked out a little at a time, so no frame stalls.)
+		local t0 = os.clock()
+		for _, p in MetroEdge.ground(Catalog.SEASON, Catalog.MEADOW, function()
+			if os.clock() - t0 > 0.008 then
+				task.wait()
+				t0 = os.clock()
+			end
+		end) do
+			table.insert(pieces, p)
+		end
 		for _, p in pieces do
 			local part = Instance.new("Part")
 			part.Name = p.n
 			part.Anchored = true
 			part.Size = Vector3.new(p.w, p.h, p.d)
-			part.CFrame = CFrame.new(p.x, p.y, p.z) * CFrame.Angles(0, p.ry or 0, 0) * CFrame.Angles(p.rx or 0, 0, 0)
+			part.CFrame = CFrame.new(p.x, p.y, p.z) * CFrame.Angles(0, p.ry or 0, 0) * CFrame.Angles(p.rx or 0, 0, 0) * CFrame.Angles(0, 0, p.rz or 0)
 			part.Color = Color3.fromHex(p.c)
 			part.Material = material(p.m)
 			part.TopSurface = Enum.SurfaceType.Smooth

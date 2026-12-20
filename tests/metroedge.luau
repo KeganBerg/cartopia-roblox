@@ -460,4 +460,61 @@ return function(test)
 			end
 		end
 	end)
+	test("metroedge: solid ground beside the highway past the exits fits the ground, with no gaps", function()
+		-- (Parts, not Terrain, there: shared/MetroEdge.ground. Their tops on MetroEdge.sample's
+		-- heights wherever a car can drive, every spot covered, and the Terrain left out under them.)
+		local pieces = MetroEdge.ground("winter")
+		assert(#pieces < 1500, `{#pieces} ground pieces`)
+		-- A piece's top surface height at (x, z), or nil off it (block turned Ry * Rx * Rz).
+		local function topAt(p, x, z)
+			local cy, sy = math.cos(p.ry), math.sin(p.ry)
+			local cx, sx = math.cos(p.rx or 0), math.sin(p.rx or 0)
+			local cz, sz = math.cos(p.rz or 0), math.sin(p.rz or 0)
+			local function rot(a, b, c)
+				a, b = a * cz - b * sz, a * sz + b * cz
+				b, c = b * cx - c * sx, b * sx + c * cx
+				a, c = a * cy + c * sy, -a * sy + c * cy
+				return a, b, c
+			end
+			local X1, X2, X3 = rot(1, 0, 0)
+			local Y1, Y2, Y3 = rot(0, 1, 0)
+			local Z1, Z2, Z3 = rot(0, 0, 1)
+			local tx, ty, tz = p.x + Y1 * p.h / 2, p.y + Y2 * p.h / 2, p.z + Y3 * p.h / 2
+			local det = X1 * Z3 - Z1 * X3
+			local a = ((x - tx) * Z3 - Z1 * (z - tz)) / det
+			local c = (X1 * (z - tz) - (x - tx) * X3) / det
+			if math.abs(a) <= p.w / 2 and math.abs(c) <= p.d / 2 then
+				return ty + X2 * a + Z2 * c
+			end
+			return nil
+		end
+		local seed = 7
+		local function rnd()
+			seed = (seed * 1103515245 + 12345) % 2147483648
+			return seed / 2147483648
+		end
+		local V1 = Metro.V0 - Metro.EDGE
+		for _ = 1, 1500 do
+			local side = if rnd() < 0.5 then -1 else 1
+			local u = side * (Metro.HIGHWAY_HALF + 0.2 + rnd() * (MetroEdge.SOLID_U - Metro.HIGHWAY_HALF - 0.4))
+			local v = MetroEdge.SOLID_FROM + 0.2 + rnd() * (V1 - MetroEdge.SOLID_FROM - 0.4)
+			local x, z = Metro.toWorld(u, v)
+			assert(MetroEdge.solid(x, z), `{u},{v} not solid`)
+			local best
+			for _, p in pieces do
+				if p.n == "HighwayGround" and (p.x - x) ^ 2 + (p.z - z) ^ 2 < 75 ^ 2 then
+					local y = topAt(p, x, z)
+					if y and (not best or y > best) then
+						best = y
+					end
+				end
+			end
+			assert(best, `no solid ground at {u},{v}`)
+			local h = MetroEdge.sample(x, z).h
+			assert(math.abs(best - h) < 0.2, `solid ground at {u},{v}: {best} vs {h}`)
+		end
+		assert(not MetroEdge.solid(Metro.toWorld(0, MetroEdge.SOLID_FROM - 5)), "before the exits")
+		assert(not MetroEdge.solid(Metro.toWorld(MetroEdge.SOLID_U + 5, 9100)), "the cliffs")
+		assert(not MetroEdge.solid(Metro.toWorld(0, V1 + 5)), "the city")
+	end)
 end

@@ -32,7 +32,8 @@ local function sampleAt(x: number, z: number): any
 	return Land.sample(x, z)
 end
 local function insideAt(x: number, z: number): boolean
-	return Land.inside(x, z) or Edge.inside(x, z)
+	-- (Not beside the highway past its exits: its ground is parts there, shared/MetroEdge.ground.)
+	return Land.inside(x, z) or (Edge.inside(x, z) and not Edge.solid(x, z, 3))
 end
 local function materialAt(x: number, z: number, s: any, slope: number, season: string?): string
 	if Edge.inside(x, z) then
