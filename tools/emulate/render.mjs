@@ -374,9 +374,20 @@ for (const p of parts) {
     const cy0 = cv.height * 0.1 + (cv.height * 0.84) / 2
     lines.forEach((l, i) => {
       const y = cy0 + (i - (lines.length - 1) / 2) * fs + fs * 0.06
+      // A drop shadow (a Shadow label under the words): the letters again, offset, in its colour.
+      if (p.text.shadow) {
+        const d = p.text.shadow[1] * cv.height
+        x2.fillStyle = x2.strokeStyle = '#' + p.text.shadow[0]
+        if (sw) { x2.lineJoin = 'round'; x2.lineWidth = sw; x2.strokeText(l, cv.width / 2 + d, y + d) }
+        x2.fillText(l, cv.width / 2 + d, y + d)
+      }
       if (p.text.ustroke) { x2.lineJoin = 'round'; x2.lineWidth = sw; x2.strokeStyle = '#' + p.text.ustroke[0]; x2.strokeText(l, cv.width / 2, y) }
       else if (p.text.stroke) { x2.lineJoin = 'round'; x2.lineWidth = fs * 0.18; x2.strokeStyle = '#' + p.text.stroke; x2.strokeText(l, cv.width / 2, y) }
-      if (!p.text.checker) { x2.fillStyle = '#' + p.text.fg; x2.fillText(l, cv.width / 2, y) }
+      if (!p.text.checker) {
+        if (p.text.grad) { const g = x2.createLinearGradient(0, y - fs / 2, 0, y + fs / 2); g.addColorStop(0, '#' + p.text.grad[0]); g.addColorStop(1, '#' + p.text.grad[1]); x2.fillStyle = g }
+        else x2.fillStyle = '#' + p.text.fg
+        x2.fillText(l, cv.width / 2, y)
+      }
     })
     const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace
     const face = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: tex, transparent: !!p.text.clear }))
