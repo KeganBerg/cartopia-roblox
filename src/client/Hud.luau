@@ -428,19 +428,6 @@ function Hud.start()
 		return flyTo[res]
 	end
 
-	-- ── The Robux Store: a big green button under the counters, shining now and then, like the
-	-- store button of a Roblox hit. Opens the Store on its passes (the gems pill opens it on gems).
-	-- Shown once the tutorial is done (not only with a Crew House, as the gems Bank: players couldn't
-	-- find the store at all; Kegan, 2026-12-11).
-	local robuxStore = Ui.new("Frame", { Name = "RobuxStore", Position = UDim2.fromOffset(4, 184), Size = UDim2.fromOffset(84, 96), BackgroundTransparency = 1, Visible = false, Parent = left })
-	local _, robuxFace = Ui.button({ Name = "Tile", Position = UDim2.fromOffset(6, 0), Size = UDim2.fromOffset(72, 72), Parent = robuxStore }, "robux", function()
-		openPanel("store")
-	end, { radius = 20, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6, shade = 0.82 })
-	Ui.textStroke(2.5, LINE).Parent = Icons.robux(robuxFace, 48, Ui.WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-	Ui.shine(robuxFace, 3.2)
-	robuxFace:SetAttribute("Tip", "Store")
-	Ui.text({ Text = "STORE", TextSize = 18, Position = UDim2.fromOffset(-8, 74), Size = UDim2.new(1, 16, 0, 20), Shadow = 2, Stroke = 1.5, StrokeColor = LINE, Parent = robuxStore })
-
 	-- ── Top middle: town name, MY CARS, the goal tracker ──────────────────────────────────────
 	local center = Ui.new("Frame", { Name = "Center", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(420, 120), BackgroundTransparency = 1, Parent = root }, {
 		Ui.new("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 0) }),
@@ -607,20 +594,113 @@ function Hud.start()
 	task.defer(keysClear)
 	ctx.keysClear = keysClear -- (for previews: tools/emulate/clicks.luau)
 
+	-- On a phone the row keeps three keys up and folds the rest behind a + key (Kegan picked it
+	-- 2026-12-20): the whole row ran across most of the screen's top. Tapping + drops the others
+	-- in a second row under it; it folds again after a while, or when one of them is tapped. A
+	-- red dot on + says one of the folded keys has news. Laptops keep the whole row.
+	local KEEP_UP = 3
+	local moreSlot, moreFace = Ui.hudTile(rightRow, "MoreSlot", 100)
+	Ui.text({ Name = "Plus", Text = "+", TextSize = 30, TextColor3 = Ui.INK, Position = UDim2.fromOffset(0, 2), Size = UDim2.fromScale(1, 1), Parent = moreFace })
+	moreSlot.Visible = false
+	local moreDot, moreDotText = Ui.badge(moreFace, Color3.fromHex("#ff5252"))
+	Ui.setText(moreDotText, "!")
+	local keysMore = Ui.new("Frame", { Name = "KeysMore", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, KEYS_Y + tile + 14), Size = UDim2.fromOffset(360, tile + 8), BackgroundTransparency = 1, Visible = false, Parent = right }, {
+		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	local moreOpenedAt = 0
+	local function compactKeys(): boolean
+		return root.Size.Y.Offset > 0 and root.Size.Y.Offset < 700
+	end
+	local function hasNews(slot: Instance): boolean
+		for _, d in slot:GetDescendants() do
+			if d.Name == "Badge" and d:IsA("GuiObject") and d.Visible then
+				return true
+			end
+		end
+		return false
+	end
+	local function foldKeys()
+		local keys: { GuiObject } = {}
+		for _, holder in { rightRow, keysMore } do
+			for _, c in holder:GetChildren() do
+				if c:IsA("GuiObject") and c ~= moreSlot then
+					table.insert(keys, c)
+				end
+			end
+		end
+		table.sort(keys, function(a, b)
+			return a.LayoutOrder < b.LayoutOrder
+		end)
+		local compact = compactKeys()
+		local up, folded, news = 0, 0, false
+		for _, k in keys do
+			-- (The trophy pill and sound key fold first: they're the least used.)
+			local stays = not compact or (k.Visible and up < KEEP_UP and k.Name ~= "TrophySlot" and k.Name ~= "SoundSlot")
+			if stays then
+				if k.Visible then
+					up += 1
+				end
+				if k.Parent ~= rightRow then
+					k.Parent = rightRow
+				end
+			else
+				if k.Visible then
+					folded += 1
+					news = news or hasNews(k)
+				end
+				if k.Parent ~= keysMore then
+					k.Parent = keysMore
+				end
+			end
+		end
+		moreSlot.Visible = compact and folded > 0
+		moreDot.Visible = news and not keysMore.Visible
+		keysMore.Position = UDim2.new(1, 0, 0, rightRow.Position.Y.Offset + tile + 14)
+		if keysMore.Visible and (not moreSlot.Visible or os.clock() - moreOpenedAt > 6) then
+			keysMore.Visible = false
+		end
+	end
+	Ui.onTap(moreFace, function()
+		keysMore.Visible = not keysMore.Visible
+		moreOpenedAt = os.clock()
+		foldKeys()
+	end)
+	ctx.foldKeys = foldKeys -- (for previews: tools/emulate/clicks.luau)
+
 	-- ── Bottom: SHOP, CARS, SOCIAL, CHAT, EDIT and RACE; Goals and Collect All on the right ───
-	local bar = Ui.new("Frame", { Name = "BottomBar", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -10), Size = UDim2.fromOffset(5 * 66 + 4 * 8, 80), BackgroundTransparency = 1, Parent = root }, {
+	-- One dock along the bottom, in the middle (Kegan picked it 2026-12-20, "Perfect the mobile UI
+	-- and HUD"): its width follows the buttons shown (fitBar), so it stays centred.
+	local bar = Ui.new("Frame", { Name = "BottomBar", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(6 * 66 + 5 * 8, 80), BackgroundTransparency = 1, Parent = root }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	local function iconButton(order: number, colors: string, icon: string, label: string, onClick: () -> ()): Frame
+	local function fitBar()
+		local n = 0
+		for _, c in bar:GetChildren() do
+			if c:IsA("GuiObject") and c.Visible then
+				n += 1
+			end
+		end
+		local want = UDim2.fromOffset(math.max(1, n * 66 + math.max(0, n - 1) * 8), 80)
+		if bar.Size ~= want then
+			bar.Size = want
+		end
+	end
+	local function iconButton(order: number, colors: string, icon: string, label: string, onClick: () -> ()): (Frame, GuiObject)
 		local holder = Ui.new("Frame", { Name = label, Size = UDim2.fromOffset(66, 80), BackgroundTransparency = 1, LayoutOrder = order, Parent = bar })
 		local c = Ui.colors(colors)
 		local _, face = Ui.button({ Position = UDim2.fromOffset(9, 15), Size = UDim2.fromOffset(48, 48), Parent = holder }, colors, onClick, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6, shade = 0.82 })
 		local mid = Color3.fromHex(c[1]):Lerp(Color3.fromHex(c[2]), 0.5)
-		Icons.draw(icon, face, 31, Ui.WHITE, mid, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		if icon == "robux" then
+			Ui.textStroke(2, LINE).Parent = Icons.robux(face, 32, Ui.WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+			Ui.shine(face, 3.2)
+		else
+			Icons.draw(icon, face, 31, Ui.WHITE, mid, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		end
+		holder:GetPropertyChangedSignal("Visible"):Connect(fitBar)
 		Ui.text({ Text = label, TextSize = 15, Position = UDim2.fromOffset(-10, 64), Size = UDim2.new(1, 20, 0, 16), Shadow = 2, Stroke = 1.5, StrokeColor = LINE, Parent = holder })
 		-- Where the tutorial's pulse goes (client/Popups/Tutorial): "shop", "cars", "edit".
 		face:SetAttribute("Tut", string.lower(label))
-		return holder
+		return holder, face
 	end
 	local shopButton = iconButton(1, "shop", "shop", "SHOP", function()
 		openPanel("shop")
@@ -651,6 +731,17 @@ function Hud.start()
 		local s = store.useGame.getState()
 		Placement.edit(root, ctx, if (s.tutorial or 99) >= 99 then nil else "move")
 	end)
+	-- The Robux Store, last in the dock and shining now and then like a Roblox hit's store button
+	-- (it was a big tile under the counters). Opens the Store on its passes (the gems pill opens
+	-- it on gems). Shown once the tutorial is done (players couldn't find it at all; Kegan,
+	-- 2026-12-11).
+	local robuxStore, robuxFace = iconButton(6, "robux", "robux", "STORE", function()
+		openPanel("store")
+	end)
+	robuxStore.Name = "Store"
+	robuxStore.Visible = false
+	robuxFace:SetAttribute("Tip", "Store")
+	fitBar()
 	-- ── The right-hand column: Race at the foot, then Goals, Collect All, Drive, the free camera
 	-- and Warp, every tile the same size on one centre line, evenly spaced, no words under them.
 	-- Hidden tiles close the gap (restack).
@@ -1017,6 +1108,7 @@ function Hud.start()
 		trophySlot.Visible = on("trophies")
 		shopButton.Visible = on("shop")
 		setShown(robuxStore, (s.tutorial or 0) >= 99)
+		fitBar()
 		carsButton.Visible = on("cars")
 		editButton.Visible = on("edit")
 		if g then
@@ -1283,7 +1375,7 @@ function Hud.start()
 	-- (the menu), the counters, the goal tracker and the cards other screens put up; BOOST, DRIFT
 	-- and EXIT sit under the right thumb (client/GetIn). All of it comes back on getting out.
 	local DRIVE_HIDE: { [string]: boolean } = {
-		RobuxStore = true, Keys = true, Fuel = true, FuelSub = true,
+		Keys = true, Fuel = true, FuelSub = true,
 		BottomBar = true, Race = true, Walk = true, FreeCam = true, CallCar = true, Dock = true,
 		GiftBell = true, RaceBell = true, Warp = true, ShotDock = true,
 		TownName = true, MyCars = true,
@@ -1343,6 +1435,8 @@ function Hud.start()
 		if not (at and size) then
 			return
 		end
+		-- (A menu folds the phone's second row of keys away.)
+		keysMore.Visible = false
 		-- (Looked at every time, not only when the menu moves: a card can turn up under an open menu.)
 		local columnHit = false
 		local inColumn: { [string]: boolean } = { [race.Name] = true }
@@ -1400,6 +1494,7 @@ function Hud.start()
 		while true do
 			task.wait(0.5)
 			refresh()
+			foldKeys()
 			-- (A menu that closed some other way, or moved for the top bar.)
 			coverHud()
 		end

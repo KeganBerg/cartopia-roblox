@@ -2477,6 +2477,10 @@ do
 			local s = math.clamp(math.min(pw / 1280, ph / 800), 0.66, 1)
 			root.Size = roblox.UDim2.fromOffset(math.floor(pw / s + 0.5), math.floor(ph / s + 0.5))
 			root:FindFirstChildOfClass("UIScale").Scale = s
+			-- (The phone's key row folds behind + now, as Hud's half-second loop does live.)
+			if hud.ctx.foldKeys then
+				hud.ctx.foldKeys()
+			end
 		elseif process.env.TALL then
 			-- A phone held upright: 390x844 is 591x1279 of the HUD's units.
 			pw, ph = 390, 844

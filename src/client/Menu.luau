@@ -758,7 +758,7 @@ function Menu.open(ctx: any): Instance
 		clear(list)
 		local s = store.useGame.getState()
 		local h = if tab == "town" then townTab(ctx, list, s) elseif tab == "settings" then settingsTab(ctx, list, show) elseif tab == "account" then accountTab(list) else helpTab(ctx, list)
-		limit.MaxSize = Vector2.new(W, 61 + 70 + h + 22)
+		limit.MaxSize = Vector2.new(limit.MaxSize.X, 61 + 70 + h + 22)
 	end
 	Ui.tabs(body, TABS, tab, function(id)
 		tab = id

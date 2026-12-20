@@ -1073,8 +1073,42 @@ end
 -- onChange runs on taps). dark: the Cars page's dark strip.
 local TAB_GAP = 6
 local TAB_PAD = 12
+-- On a phone held sideways a menu's tabs stand in a rail down the sheet's left side, under its
+-- title bar, instead of a row across its top (Kegan picked it 2026-12-20): a short screen gets
+-- that row's height back for the menu's own rows. Only for tabs across the top of a Ui.panel's
+-- body; the body moves over and up to fill the room, and the sheet widens by the rail.
+Ui.RAIL_W = 172
+local function railHost(parent: Instance, o: { [string]: any }): Frame?
+	if o.dark or o.noRail then
+		return nil
+	end
+	local sheet = parent.Parent
+	if parent.Name ~= "Body" or not sheet or not sheet:FindFirstChild("Head") then
+		return nil
+	end
+	local p = o.position or UDim2.new()
+	if p.Y.Scale ~= 0 or p.Y.Offset ~= 0 then
+		return nil
+	end
+	-- (The HUD's own scale, the outermost one: a menu's pop-in has a UIScale of its own.)
+	local scale: UIScale? = nil
+	local a: Instance? = sheet
+	while a do
+		scale = a:FindFirstChildOfClass("UIScale") or scale
+		a = a.Parent
+	end
+	if not scale or scale.Scale >= 0.8 then
+		return nil
+	end
+	return sheet :: Frame
+end
+
 function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, value: string, onChange: (string) -> (), opts: { [string]: any }?): (ScrollingFrame, (string) -> ())
 	local o: { [string]: any } = opts or {}
+	local railSheet = railHost(parent, o)
+	if railSheet then
+		return Ui.railTabs(railSheet, parent :: Frame, items, value, onChange, o)
+	end
 	local textSize = o.textSize or 14
 	local bg = if o.dark then Color3.fromHex("#0f141d") else Ui.SHEET
 	local holder = Ui.new("Frame", {
@@ -1219,6 +1253,110 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 		local gloss = Ui.new("Frame", { Name = "Gloss", ZIndex = 0, BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.5, Position = UDim2.fromOffset(8, 1), Size = UDim2.new(1, -16, 0, 2), Parent = face }, { Ui.round() })
 		gloss.Visible = false
 		Ui.text({ Name = "Label", Text = it.label, TextSize = textSize, Size = UDim2.fromScale(1, 1), TextColor3 = Ui.MUTED, Parent = face })
+		faces[it.id] = face
+		face.Activated:Connect(function()
+			Sfx.tab()
+			pick(it.id)
+			onChange(it.id)
+		end)
+	end
+	pick(value)
+	return row, pick
+end
+
+-- The phone's rail of tabs (see railHost): one tab under another, as wide as the rail, the picked
+-- one gold, on the title bar's blue. Same look and sounds as the row's tabs.
+function Ui.railTabs(sheet: Frame, body: Frame, items: { { id: string, label: string } }, value: string, onChange: (string) -> (), o: { [string]: any }): (ScrollingFrame, (string) -> ())
+	local W = Ui.RAIL_W
+	local rowH = (o.size or UDim2.new(1, 0, 0, 52)).Y.Offset
+	local head = sheet:FindFirstChild("Head") :: Frame
+	local headH = if head then head.Size.Y.Offset else 61
+	local holder = Ui.new("Frame", {
+		Name = "Tabs",
+		Position = UDim2.fromOffset(0, headH),
+		Size = UDim2.new(0, W, 1, -headH),
+		BackgroundColor3 = Ui.WHITE,
+		BorderSizePixel = 0,
+		Parent = sheet,
+	}, { Ui.corner(21), Ui.gradient("#3a86ea", Ui.COLORS.head[2]) })
+	-- Square corners where it meets the title bar and the sheet (only the sheet's own bottom-left
+	-- corner stays round).
+	for _, f in { { UDim2.fromOffset(0, 0), UDim2.new(1, 0, 0, 24) }, { UDim2.new(1, -24, 0, 0), UDim2.new(0, 24, 1, 0) } } do
+		Ui.new("Frame", { Position = f[1], Size = f[2], BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, ZIndex = 0, Parent = holder }, { Ui.gradient("#3a86ea", Ui.COLORS.head[2]) })
+	end
+	Ui.new("Frame", { Name = "RailEdge", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, 3, 1, 0), BorderSizePixel = 0, BackgroundColor3 = Ui.LINE, ZIndex = 2, Parent = holder })
+	local row = Ui.new("ScrollingFrame", {
+		Name = "Row",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 0,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ElasticBehavior = Enum.ElasticBehavior.Never,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		ZIndex = 3,
+		Parent = holder,
+	}, {
+		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 15), PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 14) }),
+		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	-- The body takes the room the row of tabs had, and the sheet grows by the rail.
+	body.Position = UDim2.new(body.Position.X.Scale, body.Position.X.Offset + W, body.Position.Y.Scale, body.Position.Y.Offset - rowH)
+	body.Size = UDim2.new(body.Size.X.Scale, body.Size.X.Offset - W, body.Size.Y.Scale, body.Size.Y.Offset + rowH)
+	local limit = sheet.Parent and sheet.Parent:FindFirstChildOfClass("UISizeConstraint")
+	if limit then
+		-- (Kept wider when the menu sets its own width again later.)
+		local set = limit.MaxSize.X + W
+		limit.MaxSize = Vector2.new(set, limit.MaxSize.Y)
+		limit:GetPropertyChangedSignal("MaxSize"):Connect(function()
+			if limit.MaxSize.X ~= set then
+				set = limit.MaxSize.X + W
+				limit.MaxSize = Vector2.new(set, limit.MaxSize.Y)
+			end
+		end)
+	end
+	local textSize = 20
+	local faces: { [string]: TextButton } = {}
+	local function pick(id: string)
+		for tid, face in faces do
+			local on = tid == id
+			local g = face:FindFirstChildOfClass("UIGradient")
+			local c = if on then Ui.COLORS.tab else Ui.COLORS.white
+			if g then
+				g.Color = Ui.seq(c[1], if on then c[2] else c[1])
+			end
+			local label = face:FindFirstChild("Label") :: TextLabel?
+			if label then
+				label.TextColor3 = if on then Ui.LINE else Ui.MUTED
+			end
+			local shadow = face.Parent :: Frame
+			shadow.BackgroundColor3 = if on then Color3.fromHex("#c97a00") else Ui.TAB_EDGE
+			local gloss = face:FindFirstChild("Gloss") :: Frame?
+			if gloss then
+				gloss.Visible = on
+			end
+		end
+	end
+	for i, it in items do
+		local shadow, face = Ui.shadowed({ Name = it.id, Size = UDim2.new(1, 0, 0, 52), LayoutOrder = i, Parent = row }, {
+			radius = 12,
+			stroke = 2.5,
+			drop = 3,
+			class = "TextButton",
+			colors = "white",
+		})
+		face:SetAttribute("MaxGrow", 0)
+		local gloss = Ui.new("Frame", { Name = "Gloss", ZIndex = 0, BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.5, Position = UDim2.fromOffset(8, 2), Size = UDim2.new(1, -16, 0, 3), Parent = face }, { Ui.round() })
+		gloss.Visible = false
+		local label = Ui.text({ Name = "Label", Text = it.label, TextSize = textSize, TextWrapped = true, Position = UDim2.fromOffset(6, 0), Size = UDim2.new(1, -12, 1, 0), TextColor3 = Ui.MUTED, Parent = face })
+		-- (A long label steps down a size or two rather than spill out of its tab.)
+		local tw = W - 27 - 12
+		local size = textSize
+		while size > 13 and Ui.textWidth(it.label, size) > tw do
+			size -= 1
+		end
+		Ui.setTextSize(label, size)
 		faces[it.id] = face
 		face.Activated:Connect(function()
 			Sfx.tab()
