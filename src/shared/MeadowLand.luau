@@ -30,6 +30,7 @@ end
 local RoadClear = shared("RoadClear")
 local TownLink = shared("TownLink")
 local TownSquare = shared("TownSquare")
+local StuntPark = shared("StuntPark")
 
 local MeadowLand = {}
 
@@ -353,7 +354,9 @@ do
 				if math.max(ox, oz) < TOWN_LAND + 14 or ox > verge or oz > verge then
 					return false
 				end
-			elseif math.max(ox, oz) < RoadClear.HUB / 2 + 30 then
+			elseif math.max(ox, oz) < RoadClear.HUB / 2 + 30 or StuntPark.inside(px, pz, 50) then
+				-- (The stunt park's grandstands, back walls and signs stand round its pad, outside
+				-- RoadClear's rectangle: a campfire once landed inside one.)
 				return false
 			end
 			if not open(px, pz, 6) or MeadowLand.pathDistance(px, pz, 14) < MeadowLand.PATH_HALF + 6 or inSpot(px, pz, 14) then
@@ -477,7 +480,7 @@ local function shapeSpots(x: number, z: number, winter: boolean, top: number, ma
 				top = ICE + (top - ICE) * smooth(R, R + 14, d)
 				top += 0.9 * smooth(R, R + 3, d) * (1 - smooth(R + 4, R + 11, d))
 				if d < R then
-					mat = "Ice"
+					mat = "Pond" -- (its own ice: server/MeadowGround colours it clearer than a puddle's)
 				elseif d < R + 8 then
 					mat = "Snow"
 				end
