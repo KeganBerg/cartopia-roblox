@@ -896,7 +896,7 @@ function Catacombs.cell1Pieces(i: number, j: number): { Piece }
 				candle(out, g, math.cos(ang) * 2.7, 0, math.sin(ang) * 2.2 + 0.2, 1.1 + (k % 3) * 0.3, true, k % 2 == 1)
 			end
 			put(out, g, "ShrineGlow", "Block", 0, 4, 1, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#ffc067", range = 20, brightness = 1.2, flicker = true } })
-			put(out, f, "CheckRing", "Cylinder", 0, 0.03, 0, 0.06, 8.6, 8.6, "#e8c36a", "Neon", { rz = HALF_PI, t = 0.8, tag = `check:1:{n + 1}` })
+			put(out, f, "CheckRing", "Cylinder", 0, 0.03, 0, 0.06, 8.6, 8.6, "#e8c36a", "SmoothPlastic", { rz = HALF_PI, t = 0.45, tag = `check:1:{n + 1}` })
 			if n <= 2 then
 				page(out, g, 0, 1.1, 1.16, Catacombs.JOURNAL[n], 2.4, 1.6)
 			end
@@ -1039,14 +1039,14 @@ local function room(out: { Piece }, level: number, x0: number, z0: number, x1: n
 	if not noCeil then
 		put(out, f, "Ceiling", "Block", cx, h + 1, cz, w + 2, 2, d + 2, look.ceil, look.wallM, { solid = true })
 	end
-	-- (Below the Bone Halls) soft fill lights under the ceiling about every 28 studs, so no floor
+	-- (Below the Bone Halls) soft fill lights about every 20 studs, low enough (9 up) to reach the floor, so no floor
 	-- between the torches goes black.
 	if level >= 2 then
-		local nx, nz = math.max(1, math.round(w / 28)), math.max(1, math.round(d / 28))
+		local nx, nz = math.max(1, math.round(w / 20)), math.max(1, math.round(d / 20))
 		local fill = if level == 2 then "#7fa89f" elseif level == 3 then "#b09070" else "#d07050"
 		for i = 1, nx do
 			for j = 1, nz do
-				put(out, f, "RoomFill", "Block", x0 + (i - 0.5) * w / nx, h - 2.5, z0 + (j - 0.5) * d / nz, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = fill, range = 26, brightness = 0.45 } })
+				put(out, f, "RoomFill", "Block", x0 + (i - 0.5) * w / nx, math.min(h - 2.5, 9), z0 + (j - 0.5) * d / nz, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = fill, range = 24, brightness = 0.8 } })
 			end
 		end
 	end
@@ -1398,7 +1398,7 @@ local function hopPieces(out: { Piece }, list: { Hop }, look: string)
 				put(out, f, "Island", "Block", 0, -4, 0, h.w, 8, h.d, "#5a5448", "Slate", { solid = true })
 				put(out, f, "IslandTop", "Block", 0, -0.1, 0, h.w + 0.4, 0.3, h.d + 0.4, "#6e6656", "Slate", { solid = true })
 				if h.kind == "check" then
-					put(out, f, "CheckRing", "Cylinder", 0, 0.08, 0, 0.06, math.min(h.w, h.d) - 1, math.min(h.w, h.d) - 1, "#7ad1c6", "Neon", { rz = HALF_PI, t = 0.8, tag = `check:{h.level}:{h.id}` })
+					put(out, f, "CheckRing", "Cylinder", 0, 0.08, 0, 0.06, math.min(h.w, h.d) - 1, math.min(h.w, h.d) - 1, "#7ad1c6", "SmoothPlastic", { rz = HALF_PI, t = 0.45, tag = `check:{h.level}:{h.id}` })
 					candle(out, f, h.w / 2 - 2, 0.05, h.d / 2 - 1, 1.2, true, false)
 					candle(out, f, -h.w / 2 + 2, 0.05, h.d / 2 - 1, 0.9, true, true)
 					put(out, f, "CheckGlow", "Block", 0, 3, 0, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#ffc067", range = 18, brightness = 1, flicker = true } })
@@ -1419,7 +1419,7 @@ local function hopPieces(out: { Piece }, list: { Hop }, look: string)
 				-- (Its top a little over the island's and the floors' round it: level, they flickered.)
 				put(out, f, "IslandTop", "Block", 0, -0.05, 0, h.w + 0.6, 0.3, h.d + 0.6, "#3a2c27", "Basalt", { solid = true })
 				if h.kind == "check" then
-					put(out, f, "CheckRing", "Cylinder", 0, 0.18, 0, 0.06, math.min(h.w, h.d) - 1.4, math.min(h.w, h.d) - 1.4, "#ffd27a", "Neon", { rz = HALF_PI, t = 0.8, tag = `check:{h.level}:{h.id}` })
+					put(out, f, "CheckRing", "Cylinder", 0, 0.18, 0, 0.06, math.min(h.w, h.d) - 1.4, math.min(h.w, h.d) - 1.4, "#ffd27a", "SmoothPlastic", { rz = HALF_PI, t = 0.45, tag = `check:{h.level}:{h.id}` })
 					skull(out, f, h.w / 2 - 1.5, 0.5, h.d / 2 - 1.5, 1, "#d6c7a2", 0.5, false)
 					put(out, f, "Brazier", "Cylinder", -h.w / 2 + 1.6, 1, -h.d / 2 + 1.6, 2, 1.6, 1.6, IRON, "Metal", { rz = HALF_PI })
 					put(out, f, "BrazierFire", "Egg", -h.w / 2 + 1.6, 2.6, -h.d / 2 + 1.6, 1.2, 1.8, 1.2, "#ff8a2a", "Neon", { fx = "flame", light = { colour = "#ff7a2a", range = 22, brightness = 1.4, flicker = true } })
@@ -3005,10 +3005,36 @@ local makeLevel: (number) -> { Piece }
 -- and the torches lit only a small patch, while the Bone Halls looked right. Their lights shine
 -- stronger and further, the Bone Halls' untouched.)
 Catacombs.LIGHT_BOOST = { 1, 1.5, 1.6, 1.6 }
+Catacombs.STONE_FLOOR = { 0, 0.28, 0.3, 0.3 }
 local function boostLights(level: number, out: { Piece })
 	local k = Catacombs.LIGHT_BOOST[level] or 1
 	if k == 1 then
 		return
+	end
+	-- (Re-check, 2026-12-20: the light alone changed nothing, because the stone down here was
+	-- coloured almost black (the Inferno's basalt about RGB 26-58), and black stays black under
+	-- any light. Dark stone is lifted to a floor of brightness, keeping its hue; glowing things and
+	-- the water stay as they are. The water and puddles stop being Glass, which mirrored the sky.)
+	local floor = Catacombs.STONE_FLOOR[level] or 0
+	for _, p in out do
+		local q = p :: any
+		if q.n == "Water" or q.n == "Puddle" then
+			if q.m == "Glass" then
+				q.m = "SmoothPlastic"
+			end
+		elseif q.m ~= "Neon" and (q.t or 0) < 0.9 and type(q.c) == "string" and #q.c == 7 then
+			local r, g, b = tonumber(q.c:sub(2, 3), 16), tonumber(q.c:sub(4, 5), 16), tonumber(q.c:sub(6, 7), 16)
+			if r and g and b then
+				local lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
+				if lum < floor then
+					local k = math.min(3, floor / math.max(lum, 0.02))
+					local function ch(v: number): number
+						return math.clamp(math.round(v * k + (if v * k < 6 then 6 else 0)), 0, 255)
+					end
+					q.c = string.format("#%02x%02x%02x", ch(r), ch(g), ch(b))
+				end
+			end
+		end
 	end
 	for _, p in out do
 		local l = (p :: any).light
