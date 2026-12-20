@@ -161,7 +161,30 @@ function Gui.partOf(d)
 						return nil
 					end
 					local ppu = if surface:IsA("SurfaceGui") then surface.PixelsPerStud else 50
+					-- (A sign laid out on a fixed canvas: its pixels per stud from the canvas's height.)
+					if surface:IsA("SurfaceGui") and enumName(surface.SizingMode) == "FixedSize" then
+						local up = if enumName(surface.Face) == "Top" or enumName(surface.Face) == "Bottom" then d.Size.Z else d.Size.Y
+						ppu = surface.CanvasSize.Y / math.max(up, 0.01)
+					end
 					return { st.Color:ToHex(), st.Thickness / ppu }
+				end)(),
+				-- A UIGradient on the letters: its first and last colours (top to bottom at 90).
+				grad = (function()
+					local g = label:FindFirstChildOfClass("UIGradient")
+					if not g then
+						return nil
+					end
+					local k = g.Color.Keypoints
+					return { k[1].Value:ToHex(), k[#k].Value:ToHex(), g.Rotation }
+				end)(),
+				-- A drop shadow: a sibling label named Shadow, its colour and offset (share of the canvas).
+				shadow = (function()
+					local sh = surface:FindFirstChild("Shadow")
+					if not (sh and sh:IsA("TextLabel")) then
+						return nil
+					end
+					local cy = if enumName(surface.SizingMode) == "FixedSize" then surface.CanvasSize.Y else 100
+					return { sh.TextColor3:ToHex(), (sh.Position.Y.Offset - label.Position.Y.Offset) / math.max(cy, 1) }
 				end)(),
 				rot = if label.Rotation ~= 0 then label.Rotation else nil,
 			}
