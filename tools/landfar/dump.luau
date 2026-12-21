@@ -40,7 +40,10 @@ local COLOURS: { [string]: { number } } = {
 	Sand = hex("#d9c9a0"),
 	Snow = hex("#f4f7fa"),
 }
-local WATER = hex("#2f8fb5")
+-- The lake: open water, or in winter the ice server/Landscape lays over it (its Ice colour), so
+-- past the Terrain's streaming the far copy doesn't show open blue water beyond the ice in a
+-- straight line (Studio, 2026-12-21).
+local WATER = hex(if season == "winter" then "#8fc8e8" else "#2f8fb5")
 
 local R = Landscape.REACH
 local INNER = Landscape.INNER

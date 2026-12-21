@@ -1404,6 +1404,16 @@ function Landscape.inCove(x: number, z: number): (boolean, boolean)
 	return u < foot + 1, u >= foot + 1 and u < foot + 30
 end
 
+-- Winter: the lake's ice reaches up its shores to the ground's height iceLine(x, z), a ragged
+-- line from the water's own line down to 2.2 studs under it (so it wanders a few dozen studs up and
+-- down the cove's gentle beach, never a straight edge; Kegan, 2026-12-21: "no hard lines"), and
+-- never up onto dry ground (the pool under the cove's falls stays as it is).
+-- server/Landscape lays the ice flush with the ground there and lets it rise to the lake's level
+-- over the next ICE_RISE studs of depth, so it meets sand and banks without a ledge.
+function Landscape.iceLine(x: number, z: number): number
+	return Landscape.WATER - 2.2 * smooth(0.28, 0.72, fbm(x / 22, z / 22, 471, 3))
+end
+
 -- The snow line: higher outside the winter.
 function Landscape.snowLine(season: string?): number
 	return if season == "winter" then 190 else 255
