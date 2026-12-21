@@ -39,6 +39,7 @@ local ClockShift = require(script.Parent.ClockShift)
 local Detail = require(script.Parent.Detail)
 local Facades = require(script.Parent.Facades)
 local HomeShowCar = require(script.Parent.HomeShowCar)
+local TrophyPic = require(script.Parent.TrophyPic) :: any
 local TowerTrims = require(script.Parent.TowerTrims)
 
 local HomeView = {}
@@ -84,7 +85,7 @@ end
 
 -- ---- Who lives where (HomesLive) ----------------------------------------------------------------
 
-type Resident = { userId: number, flat: string, tier: string, door: string, name: string, layout: { any }, look: { w: number, f: number }? }
+type Resident = { userId: number, flat: string, tier: string, door: string, name: string, layout: { any }, look: { w: number, f: number }?, guests: { [number]: boolean } }
 local residents: { [string]: Resident } = {} -- by flat id
 local friends: { [number]: boolean } = {}
 
@@ -105,6 +106,14 @@ local function readLive(v: Instance): Resident?
 			local w, f = string.match(tostring(v:GetAttribute("Look") or ""), "^(%d+),(%d+)$")
 			return if w then { w = tonumber(w) :: number, f = tonumber(f) :: number } else nil
 		end)(),
+		-- (Who they let in after a knock, client/Popups/Knock.)
+		guests = (function()
+			local out = {}
+			for id in string.gmatch(tostring(v:GetAttribute("Guests") or ""), "%d+") do
+				out[tonumber(id) :: number] = true
+			end
+			return out
+		end)(),
 	}
 end
 
@@ -118,11 +127,20 @@ function HomeView.resident(flat: string): Resident?
 	return residents[flat]
 end
 
+-- (client/Hud requires this module: looked up when first needed.)
+local hudModule: any = nil
+local function hud(): any
+	if not hudModule then
+		hudModule = require(script.Parent:WaitForChild("Hud")) :: any
+	end
+	return hudModule
+end
+
 local function mayEnter(r: Resident?): boolean
 	if not r then
 		return false
 	end
-	if r.userId == me.UserId or r.door == "open" then
+	if r.userId == me.UserId or r.door == "open" or (r.guests and r.guests[me.UserId]) then
 		return true
 	end
 	if r.door == "friends" then
@@ -202,16 +220,80 @@ local function lightUp(m: Model)
 	end
 end
 
+-- The home owner's trophies (server/Events sets "EventTrophies" on them) on the Trophy Case's
+-- spots (shared/HomeFurniture "trophy-case"), best first, case after case, each its animated
+-- picture (client/TrophyPic) on the spot's face. spots: { part, flat id, item index, spot number }.
+local trophyWatch: { [number]: boolean } = {}
+local function showTrophies(spots: { { any } })
+	table.sort(spots, function(a, b)
+		if a[2] ~= b[2] then
+			return a[2] < b[2]
+		elseif a[3] ~= b[3] then
+			return a[3] < b[3]
+		end
+		return a[4] < b[4]
+	end)
+	local count: { [string]: number } = {}
+	for _, sp in spots do
+		local part, flat = sp[1] :: BasePart, sp[2] :: string
+		local r = residents[flat]
+		local owner = r and Players:GetPlayerByUserId(r.userId)
+		if not owner then
+			continue
+		end
+		if not trophyWatch[r.userId] then
+			-- (A new trophy shows in the case as soon as it's won.)
+			trophyWatch[r.userId] = true
+			owner:GetAttributeChangedSignal("EventTrophies"):Connect(function()
+				local now = residents[flat]
+				if now and now.userId == owner.UserId then
+					HomeView.refresh(now.flat)
+				end
+			end)
+		end
+		-- (A spot is a shelf: three trophies side by side.)
+		local ids = string.split(tostring(owner:GetAttribute("EventTrophies") or ""), ",")
+		local gui: SurfaceGui? = nil
+		for k = 1, 3 do
+			local n = (count[flat] or 0) + 1
+			count[flat] = n
+			local id = ids[n]
+			if id and id ~= "" then
+				if not gui then
+					local g = Instance.new("SurfaceGui")
+					g.Name = "Trophies"
+					g.Face = Enum.NormalId.Front
+					g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+					g.PixelsPerStud = 100
+					g.LightInfluence = 0
+					g.MaxDistance = 90
+					g.Parent = part
+					gui = g
+				end
+				local size = math.floor(math.min(part.Size.X / 3, part.Size.Y) * 100)
+				TrophyPic.fromId(gui :: SurfaceGui, id, size, UDim2.fromScale((k - 0.5) / 3, 0.5))
+			end
+		end
+	end
+end
+
 -- Pieces into a model in a floor frame. Doors and plates get their flat's slot.
 local function draw(m: Model, list: { any }, frame: CFrame)
+	local spots: { { any } } = {}
 	for _, piece in list do
 		local part = make(piece, frame)
+		if piece.flat and piece.item and string.match(piece.n, "^TrophySpot%d+$") then
+			table.insert(spots, { part, piece.flat, piece.item, tonumber(string.sub(piece.n, 11)) or 0 })
+		end
 		part.CastShadow = false
 		if piece.slot then
 			part:SetAttribute("Slot", piece.slot)
 		end
 		if piece.night then
 			part:SetAttribute("Night", true)
+		end
+		if piece.leaf then
+			part:SetAttribute("Leaf", true)
 		end
 		if piece.item then
 			part:SetAttribute("Item", piece.item)
@@ -221,14 +303,78 @@ local function draw(m: Model, list: { any }, frame: CFrame)
 		part.Parent = m
 	end
 	HomeShowCar.dress(m)
+	if #spots > 0 then
+		showTrophies(spots)
+	end
 end
 
 HomeView.draw = function(m: Model, list: { any }, frame: CFrame)
 	draw(m, list, frame)
 end
 
--- Doors open for whoever may go in; plates show who lives there.
+-- Doors: shut, and swung open on their hinge while someone who may go in walks up to one (you, at
+-- your own; a friend or anyone at an open home), then shut again behind them. Plates show who lives
+-- there. The panels, kick plate, spy hole and handle on a leaf swing with it.
+type Door = { part: BasePart, shut: CFrame, hinge: CFrame, leaves: { { BasePart | CFrame } }, may: boolean, ang: number }
+local swinging: { [BasePart]: Door } = {}
+local DOOR_NEAR = 9 -- studs from the door it opens at
+local DOOR_SPEED = 4 -- radians a second
+local swingLoop: RBXScriptConnection? = nil
+
+local function swingTo(d: Door, ang: number)
+	d.ang = ang
+	local turn = d.hinge * CFrame.Angles(0, ang, 0) * d.hinge:Inverse()
+	d.part.CFrame = turn * d.shut
+	d.part.CanCollide = ang < 0.05
+	for _, l in d.leaves do
+		(l[1] :: BasePart).CFrame = turn * (l[2] :: CFrame)
+	end
+end
+
+local function swingStep(dt: number)
+	local char = me.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local at = root and root.Position
+	for part, d in swinging do
+		if not part.Parent then
+			swinging[part] = nil
+			continue
+		end
+		local want = 0
+		if d.may and at then
+			local p = d.shut.Position
+			local dx, dy, dz = at.X - p.X, at.Y - p.Y, at.Z - p.Z
+			if math.abs(dy) < 8 and dx * dx + dz * dz < DOOR_NEAR * DOOR_NEAR then
+				want = math.pi / 2
+			end
+		end
+		if want ~= d.ang then
+			local step = DOOR_SPEED * dt
+			local ang = if want > d.ang then math.min(want, d.ang + step) else math.max(want, d.ang - step)
+			swingTo(d, ang)
+		end
+	end
+	if next(swinging) == nil and swingLoop then
+		swingLoop:Disconnect()
+		swingLoop = nil
+	end
+end
+
 local function doors(m: Model, f: any, st: any)
+	local bySlot: { [string]: Door } = {}
+	for _, part in m:GetChildren() do
+		if part.Name == "FlatDoor" and part:IsA("BasePart") then
+			local d = swinging[part]
+			if not d then
+				local shut = part:GetAttribute("Shut") or part.CFrame
+				part:SetAttribute("Shut", shut)
+				d = { part = part, shut = shut, hinge = shut * CFrame.new(-part.Size.X / 2, 0, 0), leaves = {}, may = false, ang = 0 }
+				swinging[part] = d
+			end
+			d.leaves = {}
+			bySlot[part:GetAttribute("Slot") or ""] = d
+		end
+	end
 	for _, part in m:GetChildren() do
 		local slot = part:GetAttribute("Slot")
 		if not slot or not part:IsA("BasePart") then
@@ -236,29 +382,27 @@ local function doors(m: Model, f: any, st: any)
 		end
 		local id = `{f.towerKey}:{f.label}:{slot}`
 		local r = residents[id]
-		if part.Name == "FlatDoor" then
+		local d = bySlot[slot]
+		if part.Name == "FlatDoor" and d then
+			d.may = mayEnter(r)
+		elseif (part:GetAttribute("Leaf") or part.Name == "DoorHandle") and d then
 			if part:GetAttribute("Shut") == nil then
 				part:SetAttribute("Shut", part.CFrame)
 			end
-			local shut = part:GetAttribute("Shut") :: CFrame
-			if mayEnter(r) then
-				-- Swung open into the flat on its hinge.
-				local w = part.Size.X
-				part.CFrame = shut * CFrame.new(-w / 2, 0, 0) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.new(w / 2, 0, 0)
-				part.CanCollide = false
-			else
-				part.CFrame = shut
-				part.CanCollide = true
-			end
-		elseif part.Name == "DoorHandle" then
-			part.LocalTransparencyModifier = if mayEnter(r) then 1 else 0
+			table.insert(d.leaves, { part, part:GetAttribute("Shut") :: CFrame })
 		elseif part.Name == "FlatPlate" then
 			local gui = part:FindFirstChildOfClass("SurfaceGui")
 			local label = gui and gui:FindFirstChildOfClass("TextLabel")
 			if label then
-				label.Text = if r then (if r.userId == me.UserId then "HOME" else r.name) else `{f.label}{slot}`
+				label.Text = if r then (if r.userId == me.UserId then "HOME" else r.name) else "FOR RENT"
 			end
 		end
+	end
+	for _, d in bySlot do
+		swingTo(d, d.ang)
+	end
+	if not swingLoop and next(swinging) ~= nil then
+		swingLoop = RunService.Heartbeat:Connect(swingStep)
 	end
 end
 
@@ -305,6 +449,55 @@ local function storeyFull(o: Open, f: any): Model
 	end
 	draw(m, list, frameOf(f))
 	doors(m, f, st)
+	-- At every other flat's door, out in the corridor: KNOCK where someone lives who hasn't let you
+	-- in (client/Popups/Knock tells them), FOR RENT where nobody does (the HOMES menu, on that very
+	-- flat). (Doors you may go through just open as you walk up: doors().)
+	for _, flat in st.flats do
+		local r = residents[flat.id]
+		local shape = HomeTowers.SHAPES[flat.tier]
+		if Homes.TOP[flat.tier] or not shape or (r and mayEnter(r)) then
+			continue
+		end
+		local a, b = HomeTowers.toFloor(flat, (shape.door[1] + shape.door[2]) / 2, flat.d + 2.5)
+		local spot = Instance.new("Part")
+		spot.Name = "DoorSpot"
+		spot.Anchored, spot.CanCollide, spot.CanQuery, spot.CanTouch = true, false, false, false
+		spot.Transparency = 1
+		spot.Size = Vector3.new(1, 1, 1)
+		spot.CFrame = frameOf(f) * CFrame.new(a, 4, b)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.KeyboardKeyCode = Enum.KeyCode.E
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 7
+		prompt.RequiresLineOfSight = false
+		if r then
+			prompt.ActionText = "Knock"
+			prompt.ObjectText = r.name
+			prompt.Triggered:Connect(function()
+				local folder = ReplicatedStorage:FindFirstChild("Cartopia")
+				local rf = folder and folder:FindFirstChild("Homes") :: RemoteFunction?
+				if not rf then
+					return
+				end
+				local ok, res, why = pcall((rf :: RemoteFunction).InvokeServer, rf, "knock", flat.id)
+				local say = if ok and res then `🚪 You knocked on {r.name}'s door` elseif ok and why then why else "Try again"
+				if hud().toast then
+					hud().toast(say)
+				end
+			end)
+		else
+			local t = Homes.TIERS[flat.tier]
+			prompt.ActionText = "For rent"
+			prompt.ObjectText = if t then t.name else "Home"
+			prompt.Triggered:Connect(function()
+				if hud().open then
+					hud().open("homes", { tower = f.towerKey, towerFlat = flat.id })
+				end
+			end)
+		end
+		prompt.Parent = spot
+		spot.Parent = m
+	end
 	-- In your own flat: a prompt just inside the front door to furnish it (client/HomeFurnish).
 	for _, flat in st.flats do
 		local r = residents[flat.id]
@@ -774,6 +967,12 @@ function HomeView.towers(): { any }
 end
 function HomeView.tower(key: number): any
 	return byKey[key]
+end
+
+-- A tower flat id's tier ("apartment", "loft", ...), nil if there's no such flat here.
+function HomeView.tierOf(id: string): string?
+	local _, f = HomeTowers.find(towers, id)
+	return f and f.homes or nil
 end
 
 -- The flat (and its storey) of an id.

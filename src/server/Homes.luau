@@ -53,6 +53,9 @@ function HomesServer.new(deps: Deps)
 		flatOf = {} :: { [number]: string },
 		taken = {} :: { [string]: number },
 		soon = {} :: { [number]: boolean },
+		-- Knocks at a neighbour's door, "<knocker>><owner>" -> when; let-in guests, owner -> who -> till.
+		knocks = {} :: { [string]: number },
+		guests = {} :: { [number]: { [number]: number } },
 		towers = nil :: any,
 		live = nil :: Folder?,
 		now = deps.now or os.time,
@@ -94,6 +97,17 @@ function HomesServer.toSave(self: any, userId: number): any
 		starter = s.starter,
 		door = s.door,
 		looks = s.looks,
+		-- (Which room size each layout is laid out for: shared/Homes.OLD_SIZES.)
+		sized = (function()
+			local out = {}
+			for tid in s.layouts do
+				local t = Homes.TIERS[tid]
+				if t then
+					out[tid] = t.w
+				end
+			end
+			return out
+		end)(),
 	}
 end
 
@@ -101,6 +115,7 @@ function HomesServer.forget(self: any, userId: number)
 	self:vacate(userId)
 	self.states[userId] = nil
 	self.raw[userId] = nil
+	self.guests[userId] = nil
 end
 
 -- ---- Which flat ---------------------------------------------------------------------------------
@@ -145,7 +160,8 @@ local function tierOf(self: any, id: string): string?
 end
 
 -- Which flat of a tier they'd get in this server, without taking it: the one they're in, their
--- last flat of the tier if free, another free one in that tower, else the first free one.
+-- last flat of the tier if free, the nearest free one in that tower (same floor first), else the
+-- first free one.
 function HomesServer.choose(self: any, userId: number, tier: string): string?
 	local s = self.states[userId]
 	local cur = self.flatOf[userId]
@@ -162,12 +178,29 @@ function HomesServer.choose(self: any, userId: number, tier: string): string?
 		end
 	end
 	if pref then
-		local key = tonumber(string.match(pref, "^(%-?%d+):") or "")
-		if key then
-			for _, e in list do
-				if e.key == key and not self.taken[e.id] then
-					return e.id
+		-- Taken (someone with the same home got here first): the nearest free flat with the same
+		-- plan, on that floor if one's free, else the nearest floor of that tower.
+		local key, label = string.match(pref, "^(%-?%d+):([^:]+):")
+		local tower = tonumber(key or "")
+		if tower then
+			local at = nil
+			for i, e in list do
+				if e.id == pref then
+					at = i
 				end
+			end
+			local best, bestCost = nil, math.huge
+			for i, e in list do
+				if e.key == tower and not self.taken[e.id] then
+					local sameFloor = string.match(e.id, "^%-?%d+:([^:]+):") == label
+					local cost = (if sameFloor then 0 else 1e6) + (if at then math.abs(i - at) else i)
+					if cost < bestCost then
+						best, bestCost = e.id, cost
+					end
+				end
+			end
+			if best then
+				return best
 			end
 		end
 	end
@@ -243,9 +276,26 @@ function HomesServer.show(self: any, player: Player)
 	local look = s.looks[tier]
 	value:SetAttribute("Look", if look then `{look.w},{look.f}` else nil)
 	value:SetAttribute("Name", player.DisplayName)
+	value:SetAttribute("Guests", self:guestList(userId))
 	value.Value = HttpService:JSONEncode(s.layouts[tier] or {})
 	player:SetAttribute("HomeFlat", id)
 	self:title(player)
+end
+
+-- Who they've let in at their door (by knocking) and may still walk in: "id,id" or nil.
+HomesServer.KNOCK_GAP = 15 -- seconds between one player's knocks at the same door
+HomesServer.KNOCK_OPEN = 120 -- seconds a knock can still be answered with LET IN
+HomesServer.GUEST_TIME = 600 -- seconds a let-in guest may come and go
+function HomesServer.guestList(self: any, owner: number): string?
+	local now = self.now()
+	local ids = {}
+	for id, till in self.guests[owner] or {} do
+		if till > now then
+			table.insert(ids, tostring(id))
+		end
+	end
+	table.sort(ids)
+	return if #ids > 0 then table.concat(ids, ",") else nil
 end
 
 -- The title over their head ("Homeowner", or "Penthouse Club").
@@ -415,8 +465,10 @@ function HomesServer.handle(self: any, player: Player, op: any, a: any, b: any):
 		local cur = self.flatOf[userId]
 		local pick: string? = nil
 		if type(b) == "string" then
+			-- (A flat id: over a shop, or a tower flat's FOR RENT door, client/HomeView.)
 			local e = HomeStreet.find(b)
-			if not e or e.tier ~= a then
+			local tierOfB = if e then e.tier else tierOf(self, b)
+			if tierOfB ~= a then
 				return nil, "unknown"
 			end
 			if b == cur then
@@ -584,6 +636,41 @@ function HomesServer.handle(self: any, player: Player, op: any, a: any, b: any):
 		local l = s.looks[tier] or { w = 1, f = 1 }
 		l[a] = n
 		s.looks[tier] = l
+		changed = true
+	elseif op == "knock" and type(a) == "string" and #a < 64 then
+		-- At a neighbour's shut door (client/HomeView): they hear it wherever they are and can let
+		-- you in (client/Knocks).
+		local owner = self.taken[a]
+		local them = owner and owner ~= userId and Players:GetPlayerByUserId(owner)
+		if not them then
+			return nil, "Nobody's home"
+		end
+		local key = `{userId}>{owner}`
+		if (self.knocks[key] or -math.huge) > now - HomesServer.KNOCK_GAP then
+			return nil, "You just knocked: give them a moment"
+		end
+		self.knocks[key] = now
+		them:SetAttribute("Knock", `{userId}|{now}|{player.DisplayName}`)
+		return self:view(userId), nil
+	elseif op == "letIn" and type(a) == "number" then
+		-- The owner answering a knock: that player may walk in for a while.
+		local at = self.knocks[`{a}>{userId}`]
+		if not at or at < now - HomesServer.KNOCK_OPEN then
+			return nil, "That knock was a while ago"
+		end
+		self.knocks[`{a}>{userId}`] = nil
+		local g = self.guests[userId] or {}
+		g[a] = now + HomesServer.GUEST_TIME
+		self.guests[userId] = g
+		local guest = Players:GetPlayerByUserId(a)
+		if guest then
+			guest:SetAttribute("LetIn", `{userId}|{now}|{player.DisplayName}`)
+		end
+		task.delay(HomesServer.GUEST_TIME + 1, function()
+			if player.Parent and self.flatOf[userId] then
+				self:show(player)
+			end
+		end)
 		changed = true
 	elseif op == "door" and (a == "open" or a == "friends" or a == "locked") then
 		s.door = a

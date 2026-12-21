@@ -215,7 +215,7 @@ function HomeRooms.shell(st: any, colour: string, lite: boolean?): { Piece }
 	end
 	-- Each row's solid ends, to the tower's sides (client/HomeView's panels cover the sides).
 	for _, side in { 1, -1 } do
-		local v0, v1 = side * T / 2, side * (T / 2 - shape.d - 1 - HomeTowers.CORRIDOR - 1)
+		local v0, v1 = side * T / 2, side * (T / 2 - shape.d - 1 - HomeTowers.corridor(T, shape.d) - 1)
 		for _, e in { -1, 1 } do
 			local u0, u1 = e * st.span, e * (L / 2 - 1)
 			if math.abs(u1 - u0) > 0.05 then
@@ -648,7 +648,10 @@ extraRooms = function(out: { Piece }, st: any, r: any, P: any)
 			rugAt(r, "LibraryRug", uc - 9, uc + 9, vc - 4, vc + 8, "#7b2d26", "#d7b98e")
 			stage(out, st, "armchair", uc - 4, vc + 2, math.pi * 0.8, "#6d4c41")
 			stage(out, st, "armchair", uc + 4, vc + 2, -math.pi * 0.8, "#6d4c41")
-			stage(out, st, "side-table", uc, vc + 4, 0)
+			-- (A shallow library's desk chair comes back to the armchairs: no side table then.)
+			if v1 - vc >= 13 then
+				stage(out, st, "side-table", uc, vc + 4, 0)
+			end
 			stage(out, st, "floor-lamp", uc - 7, vc + 6, 0, "#c9a227")
 			stage(out, st, "desk", uc, v1 - 4, 0)
 			stage(out, st, "gaming-chair", uc, v1 - 6.6, 0, "#4e342e")
@@ -1428,7 +1431,7 @@ function HomeRooms.inside(st: any): { Piece }
 	end
 	local shape = HomeTowers.SHAPES[st.tier]
 	local d = shape.d
-	local C = HomeTowers.CORRIDOR
+	local C = HomeTowers.corridor(T, d)
 	local inner = T / 2 - d - 1 -- corridor's flat side (v, for side +1)
 	local outer = inner - C -- its other side
 	local span = st.span
@@ -1436,54 +1439,121 @@ function HomeRooms.inside(st: any): { Piece }
 	-- The floor everywhere between the rows (the slab under it is the shell's).
 	r:span("FloorFinish", -span, span, 0, -outer, outer, 0.1, "#cfc6bb", "Marble", true)
 	r:span("HallCeiling", -hall, hall, H - 0.3, -outer, outer, 0.3, "#fafafa", nil, true)
+	-- The corridors' trim: a painted dado under a rail, a crown under the ceiling, the doors' casings.
+	local dado = shadeOf(WALL, 0.86)
+	local rail = "#6d4c33"
+	local casing = "#4e342e"
 	for _, side in { 1, -1 } do
 		local v0, v1 = side * inner, side * outer
-		-- The corridor: carpet, ceiling, a light every 10 studs, the wall opposite the doors (open to
-		-- the lift hall), skirting.
+		local mid = (v0 + v1) / 2
+		-- The corridor: carpet, a ceiling at the lift hall's height (a dropped one crowded the
+		-- camera), a recessed light every 10 studs.
 		r:span("Carpet", -span, span, 0.1, v0, v1, 0.05, carpet, "SmoothPlastic", true)
-		r:span("CorridorCeiling", -span, span, H - 2.3, v0, v1, 0.3, "#fafafa", nil, true)
+		r:span("CorridorCeiling", -span, span, H - 0.3, v0, v1, 0.3, "#fafafa", nil, true)
 		local n = math.max(1, math.floor(2 * span / 10))
 		for i = 1, n do
-			local p = r:box("CorridorLight", -span + (i - 0.5) * 2 * span / n, H - 2.45, (v0 + v1) / 2, 2.2, 0.15, 1.2, "#fff8e1", "Neon")
+			local u = -span + (i - 0.5) * 2 * span / n
+			r:box("LightBezel", u, H - 0.42, mid, 2.8, 0.12, 1.8, "#e0e0e0", "Metal")
+			local p = r:box("CorridorLight", u, H - 0.5, mid, 2.2, 0.12, 1.2, "#fff8e1", "Neon")
 			p.lamp = true
 		end
 		out[#out].light = { range = 40, brightness = 1, colour = "#ffe7c2" }
+		-- The wall opposite the doors (open to the lift hall), dressed: skirting, dado and its rail,
+		-- crown.
 		for _, e in { -1, 1 } do
-			local u0, u1 = e * hall, e * span
-			r:span("CorridorWall", u0, u1, 0, v1, v1 - side * 1, H, WALL, nil, true)
+			local u0, u1 = e * (hall + 1.2), e * (span - 0.05)
+			r:span("CorridorWall", e * hall, e * span, 0, v1, v1 - side * 1, H, WALL, nil, true)
 			r:span("Skirting", u0, u1, 0, v1, v1 + side * 0.15, 0.6, TRIM)
-			-- The corridor's end wall, with a window-less panel and a fire exit sign.
-			r:span("CorridorEnd", e * (span + 0.5) - 0.5, e * (span + 0.5) + 0.5, 0, v0, v1, H, WALL, nil, true)
+			r:span("Dado", u0, u1, 0.6, v1, v1 + side * 0.08, 2.9, dado, "SmoothPlastic")
+			r:span("ChairRail", u0, u1, 3.5, v1, v1 + side * 0.2, 0.25, rail, "Wood")
+			r:span("Crown", u0, u1, H - 0.6, v1, v1 + side * 0.2, 0.3, TRIM)
+			-- The lift hall's way in framed: a cased pier each side and a header over it.
+			r:span("HallCasing", e * (hall - 0.4), e * (hall + 1.2), 0, v1 + side * 0.25, v1 - side * 1.25, H - 0.3, TRIM, nil, true)
+			-- The corridor's end wall (just proud of the tower's own end wall, so they never fight),
+			-- with a fire door under a lit EXIT sign.
+			local endU = e * (span - 0.05)
+			r:span("CorridorEnd", e * (span - 0.05), e * (span + 0.95), 0, v0, v1, H, WALL, nil, true)
 			-- (And the row's end wall, glass to corridor: past it is the tower's corner, nobody's.)
-			r:span("RowEnd", e * (span + 0.5) - 0.5, e * (span + 0.5) + 0.5, 0, side * (T / 2 - 0.3), v0, H, WALL, nil, true)
-			local sign = r:box("ExitSign", e * (span - 0.2), 8.2, (v0 + v1) / 2, 2.4, 0.8, 0.2, "#2e7d32", "Neon")
+			r:span("RowEnd", e * (span - 0.05), e * (span + 0.95), 0, side * (T / 2 - 0.3), v0, H, WALL, nil, true)
+			local function off(dep: number): number
+				return endU - e * dep
+			end
+			r:span("Skirting", off(0), off(0.15), 0, v0 - side * 0.05, v1 + side * 0.05, 0.6, TRIM)
+			r:span("Crown", off(0), off(0.2), H - 0.6, v0 - side * 0.05, v1 + side * 0.05, 0.3, TRIM)
+			r:span("FireFrame", off(0), off(0.3), 0, mid - 3.4, mid - 3, 8.9, "#455a64", "Metal")
+			r:span("FireFrame", off(0), off(0.3), 0, mid + 3, mid + 3.4, 8.9, "#455a64", "Metal")
+			r:span("FireFrame", off(0), off(0.3), 8.5, mid - 3.4, mid + 3.4, 0.4, "#455a64", "Metal")
+			for _, s in { -1, 1 } do
+				local c0, c1 = mid + s * 0.03, mid + s * 3
+				r:span("FireDoor", off(0), off(0.2), 0.05, c0, c1, 8.45, "#9e3d32", "Metal", true)
+				local g0, g1 = mid + s * 0.9, mid + s * 2.1
+				r:span("FireDoorGlass", off(0.2), off(0.24), 5.2, g0, g1, 2.4, "#a9cfe2", "Glass")
+				r:span("PushBar", off(0.2), off(0.55), 3.6, mid + s * 0.4, mid + s * 2.6, 0.3, "#cfd8dc", "Metal")
+			end
+			r:span("ExitBox", off(0), off(0.35), 9.4, mid - 1.4, mid + 1.4, 1, "#eceff1", "SmoothPlastic")
+			local sign = r:box("ExitSign", off(0.38), 9.5, mid, 2.4, 0.8, 0.06, "#2e7d32", "Neon")
 			sign.ry = (sign.ry or 0) + (if e > 0 then HALF_PI else -HALF_PI)
 			sign.text = "EXIT"
 			sign.tc = "#ffffff"
 		end
-		-- Every flat's door wall, its door, a number plate and a little light over it; party walls.
+		r:span("HallHeader", -(hall - 0.4), hall - 0.4, 9.6, v1 + side * 0.25, v1 - side * 1.25, H - 9.9, TRIM, nil, true)
+		-- Every flat's door wall, its cased door, a number plate and a little light over it; party
+		-- walls.
 		for _, flat in st.flats do
 			if flat.side ~= side then
 				continue
 			end
 			local k = flatKit(out, flat, f.seed + flat.u)
 			local x0, x1 = shape.door[1], shape.door[2]
-			k:span("FlatWall", -flat.w / 2, x0, 0, d, d + 1, H, WALL, nil, true)
-			k:span("FlatWall", x1, flat.w / 2, 0, d, d + 1, H, WALL, nil, true)
-			k:span("FlatWall", x0, x1, 9, d, d + 1, H - 9, WALL, nil, true)
-			k:span("DoorFrame", x0 - 0.3, x0, 0, d - 0.1, d + 1.1, 9, "#5d4037", "Wood")
-			k:span("DoorFrame", x1, x1 + 0.3, 0, d - 0.1, d + 1.1, 9, "#5d4037", "Wood")
-			k:span("DoorFrame", x0 - 0.3, x1 + 0.3, 8.7, d - 0.1, d + 1.1, 0.3, "#5d4037", "Wood")
+			local fw = d + 1 -- the wall's corridor face
+			k:span("FlatWall", -flat.w / 2, x0, 0, d, fw, H, WALL, nil, true)
+			k:span("FlatWall", x1, flat.w / 2, 0, d, fw, H, WALL, nil, true)
+			k:span("FlatWall", x0, x1, 9, d, fw, H - 9, WALL, nil, true)
+			k:span("DoorFrame", x0 - 0.3, x0, 0, d - 0.1, fw + 0.1, 9, "#5d4037", "Wood")
+			k:span("DoorFrame", x1, x1 + 0.3, 0, d - 0.1, fw + 0.1, 9, "#5d4037", "Wood")
+			k:span("DoorFrame", x0 - 0.3, x1 + 0.3, 8.7, d - 0.1, fw + 0.1, 0.3, "#5d4037", "Wood")
+			-- The casing round it on the corridor side, with a little cornice.
+			k:span("Architrave", x0 - 0.8, x0 - 0.3, 0, fw, fw + 0.22, 9.5, casing, "Wood")
+			k:span("Architrave", x1 + 0.3, x1 + 0.8, 0, fw, fw + 0.22, 9.5, casing, "Wood")
+			k:span("Architrave", x0 - 0.3, x1 + 0.3, 9, fw, fw + 0.22, 0.5, casing, "Wood")
+			k:span("DoorCornice", x0 - 1, x1 + 1, 9.5, fw, fw + 0.38, 0.25, casing, "Wood")
 			local door = k:span("FlatDoor", x0, x1, 0.1, d + 0.35, d + 0.65, 8.6, "#6d4c41", "Wood", true)
 			door.slot = flat.slot
-			local handle = k:box("DoorHandle", x1 - 0.6, 3.8, d + 0.95, 0.5, 0.2, 0.3, "#c9a227", "Metal")
+			-- (The leaf's panels, kick plate and spy hole swing with it: client/HomeView.)
+			local function leaf(p: Piece): Piece
+				p.slot = flat.slot
+				p.leaf = true
+				return p
+			end
+			local px0, px1 = x0 + 0.55, x1 - 0.55
+			leaf(k:span("DoorPanel", px0, px1, 4.9, d + 0.65, d + 0.75, 3.1, "#7b5a4c", "Wood"))
+			leaf(k:span("DoorPanel", px0, px1, 1.3, d + 0.65, d + 0.75, 3.1, "#7b5a4c", "Wood"))
+			leaf(k:span("KickPlate", x0 + 0.2, x1 - 0.2, 0.25, d + 0.65, d + 0.7, 0.8, "#b8953f", "Metal"))
+			leaf(k:box("SpyHole", (x0 + x1) / 2, 6.6, d + 0.78, 0.25, 0.25, 0.08, "#c9a227", "Metal"))
+			local handle = k:box("DoorHandle", x1 - 0.6, 3.8, d + 0.82, 0.5, 0.2, 0.34, "#c9a227", "Metal")
 			handle.slot = flat.slot
-			local plate = k:box("FlatPlate", (x0 + x1) / 2, 9.3, d + 1.06, 3.2, 1.1, 0.1, "#263238", "Metal")
+			local plate = k:box("FlatPlate", (x0 + x1) / 2, 9.9, fw + 0.42, 3.2, 1.1, 0.1, "#263238", "Metal")
 			plate.ry = (plate.ry or 0) + math.pi
 			plate.text = `{f.label}{flat.slot}`
 			plate.slot = flat.slot
-			local glow = k:box("DoorLight", x1 + 1.6, 7.4, d + 1.1, 0.7, 1, 0.25, "#fff3e0", "Neon")
+			k:span("DoorLightPlate", x1 + 1.25, x1 + 1.95, 7.2, fw, fw + 0.08, 1.4, "#c9a227", "Metal")
+			local glow = k:box("DoorLight", x1 + 1.6, 7.4, fw + 0.2, 0.5, 1, 0.25, "#fff3e0", "Neon")
 			glow.lamp = true
+			-- The door wall's skirting, dado, rail and crown either side of the casing.
+			-- (Into the party wall's middle where a neighbour's door wall goes on, so the trim runs
+			-- unbroken along the corridor; u = flat.u - side * x.)
+			local function reach(x: number): number
+				return if math.abs(flat.u - side * x) < span - 0.2 then 0.5 else -0.05
+			end
+			local xa, xb = -flat.w / 2 - reach(-flat.w / 2), flat.w / 2 + reach(flat.w / 2)
+			for _, run in { { xa, x0 - 0.8 }, { x1 + 0.8, xb } } do
+				if run[2] - run[1] > 0.5 then
+					k:span("Skirting", run[1], run[2], 0, fw, fw + 0.15, 0.6, TRIM)
+					k:span("Dado", run[1], run[2], 0.6, fw, fw + 0.08, 2.9, dado, "SmoothPlastic")
+					k:span("ChairRail", run[1], run[2], 3.5, fw, fw + 0.2, 0.25, rail, "Wood")
+				end
+			end
+			k:span("Crown", xa, xb, H - 0.6, fw, fw + 0.2, 0.3, TRIM)
 			if flat.u < span - flat.w / 2 - 0.1 then
 				-- The party wall to the next flat along (in the row frame: on the +v row a flat's own
 				-- x runs the other way along the row).
@@ -1495,7 +1565,7 @@ function HomeRooms.inside(st: any): { Piece }
 	-- The lift hall: its side walls between the corridors, a bench, plants, the storey's sign.
 	for _, e in { -1, 1 } do
 		r:span("HallWall", e * hall, e * (hall + 1), 0, -outer, outer, H, WALL, nil, true)
-		r:span("HallTrim", e * hall, e * (hall + 0.15), 0, -outer, outer, 0.6, TRIM)
+		r:span("HallTrim", e * (hall - 0.15), e * hall, 0, -outer + 1.3, outer - 1.3, 0.6, TRIM)
 	end
 	local nl = math.max(1, math.floor(2 * outer / 12))
 	for i = 1, nl do

@@ -301,8 +301,11 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 					return
 				end
 				busy = true
-				-- (Opened from a buy ring: the flat goes in that ring's tower, client/HomeRings.)
-				local here = if street then street.id elseif type(arg) == "table" and type(arg.tower) == "number" and not t.street then arg.tower else nil
+				-- (Opened from a buy ring: the flat goes in that ring's tower, client/HomeRings; from a
+				-- FOR RENT door, client/HomeView: that very flat, for its own tier.)
+				local doorFlat = type(arg) == "table" and type(arg.towerFlat) == "string" and string.match(arg.towerFlat, "^%-?%d+:[^:]+:%w+$") and arg.towerFlat or nil
+				local doorTier = doorFlat and HomeView.tierOf(doorFlat)
+				local here = if street then street.id elseif doorFlat and doorTier == id then doorFlat elseif type(arg) == "table" and type(arg.tower) == "number" and not t.street then arg.tower else nil
 				if here and (op == "rent" or op == "buy" or op == "moveIn") then
 					local ok, whyHere = HomesPanel.ask("here", a, here)
 					if not ok then
