@@ -53,8 +53,8 @@ local function face(part: BasePart, side: Enum.NormalId, trim: Color3)
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Clock" .. side.Name
 	gui.Face = side
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerUnit
-	gui.PixelsPerUnit = 64
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 64
 	gui.LightInfluence = 0.7
 	gui.Brightness = 1.2
 	gui.MaxDistance = StreetClocks.REACH + 80
