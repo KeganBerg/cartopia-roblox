@@ -117,11 +117,21 @@ local map = player.PlayerGui:FindFirstChild("PlotMap")
 assert(map, "no plot map")
 local claims, names = 0, 0
 local picked = 0
-for _, lot in map.Board:GetChildren() do
-	if string.match(lot.Name, "^Plot%d+$") then
-		claims += if lot:FindFirstChild("Sign") and lot:FindFirstChild("Tap") then 1 else 0
-		names += if lot:FindFirstChild("Owner") then 1 else 0
-		picked += if lot:FindFirstChild("Picked") then 1 else 0
+if map.Board:FindFirstChild("Art") then
+	-- The world map's art (shared/PlotMapArt uploaded): a tap on every free lawn, a town picture
+	-- and the owner's face on every taken one, one glowing pick.
+	for _, d in map.Board:GetChildren() do
+		claims += if string.match(d.Name, "^Tap%d+$") then 1 else 0
+		names += if string.match(d.Name, "^Owner%d+$") then 1 else 0
+		picked += if d.Name == "Glow" then 1 else 0
+	end
+else
+	for _, lot in map.Board:GetChildren() do
+		if string.match(lot.Name, "^Plot%d+$") then
+			claims += if lot:FindFirstChild("Sign") and lot:FindFirstChild("Tap") then 1 else 0
+			names += if lot:FindFirstChild("Owner") then 1 else 0
+			picked += if lot:FindFirstChild("Picked") then 1 else 0
+		end
 	end
 end
 assert(picked == 1, `one plot should be picked to start with, not {picked}`)
@@ -155,6 +165,9 @@ do
 	print(`tutorial card while picking: {if over then "SHOWN" else "hidden"}`)
 	assert(not over, "the tutorial's card shows over the plot picker")
 	player:SetAttribute("NeedsPlot", false)
+	-- (Lune fires no attribute signals; in the game Claim's update takes the picker down here and
+	-- clears PickingPlot, client/Picking.)
+	player:SetAttribute("PickingPlot", nil)
 	Tut.refresh()
 	local after = root:FindFirstChild("Tutorial")
 	print(`tutorial card once the town is built: {if after then "shown" else "HIDDEN"}`)

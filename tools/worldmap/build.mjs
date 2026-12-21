@@ -27,9 +27,14 @@ mkdirSync(OUT, { recursive: true })
 // The map's frame, read from client/Popups/Warp so the picture always lines up with its pins.
 const warp = readFileSync(join(ROOT, 'src/client/Popups/Warp.luau'), 'utf8')
 const num = (name) => Number(warp.match(new RegExp(`local ${name} = ([0-9.]+)`))[1])
-const EXT_X = num('MAP_EXT_X')
-const CX = num('MAP_CX')
-const ASPECT = num('MAP_ASPECT')
+// --plots: the plot picker's map instead (client/Popups/Claim, Kegan 2026-12-21): the towns' plain
+// and the land just round it, the same art zoomed in, every plot an empty lawn (the picker lays a
+// town picture, town.png, over the ones that are taken). Run by the whole map's run below.
+const PLOTS = process.argv.includes('--plots')
+const PLOT_EXT = 10400 // studs across (and down): the plain's diamond with a band of land round it
+const EXT_X = PLOTS ? PLOT_EXT : num('MAP_EXT_X')
+const CX = PLOTS ? 0 : num('MAP_CX')
+const ASPECT = PLOTS ? 1 : num('MAP_ASPECT')
 // The whole map as one picture Roblox gets (its largest, 1024 across), and the same map in
 // COLS x ROWS tiles for the big map zoomed in (Kegan, 2026-12-18: drag and zoom). Drawn once at
 // DW x DH: the one picture is that shrunk, each tile a 1020 x 816 piece of it with a BLEED-pixel rim
@@ -162,10 +167,7 @@ svg.push('<defs><filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><fe
 
 // The towns' plain: each plot a town (a pale square of streets and roofs), the hub's plaza.
 const plotW = dump.pitch * 0.62
-const town = []
-for (let q = 0; q < dump.plots.length; q += 2) {
-  const x = dump.plots[q]
-  const y = dump.plots[q + 1]
+const townAt = (x, y, town) => {
   // A diamond (the map is turned 45 degrees): the town's square.
   const r = plotW / 2
   town.push(`<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(45)">`)
@@ -193,7 +195,17 @@ for (let q = 0; q < dump.plots.length; q += 2) {
   town.push(`<circle r="${r * 0.14}" fill="#8fcf72" stroke="#ffffff" stroke-width="2"/>`)
   town.push('</g>')
 }
-svg.push(town.join(''))
+if (PLOTS) {
+  // Empty lawns, each with a soft dashed rim where its town would stand.
+  const r = plotW / 2
+  for (let q = 0; q < dump.plots.length; q += 2) {
+    svg.push(`<g transform="translate(${dump.plots[q].toFixed(1)},${dump.plots[q + 1].toFixed(1)}) rotate(45)"><rect x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" rx="${r * 0.16}" fill="#b4de96" stroke="#ffffff" stroke-opacity="0.7" stroke-width="3" stroke-dasharray="10 8"/></g>`)
+  }
+} else {
+  const town = []
+  for (let q = 0; q < dump.plots.length; q += 2) townAt(dump.plots[q], dump.plots[q + 1], town)
+  svg.push(town.join(''))
+}
 
 // The roads: a soft dark casing, then the road. Towns' grid and rings, then the country roads.
 const road = (pts, w, fill = '#fffaf0', casing = '#6d6a62') => {
@@ -238,6 +250,51 @@ svg.push(road(poly(dump.highway), roadW * 1.5, '#e9edf2', '#4d5560'))
   svg.push(`<circle r="${r * 0.42}" fill="#6cc7ee" stroke="#ffffff" stroke-width="3"/>`)
   svg.push('</g>')
   void p
+}
+
+// The Hub's venues and its corner cells (dump.venues): the soccer pitch, the stunt park's pad, the
+// Dragway (strip, launch pad, grandstand, car park, pits) and the Hub Circuit's lap.
+if (dump.venues) {
+  const V = dump.venues
+  const quad = (flat, fill, stroke = '#ffffff', sw = 2, extra = '') => `<path d="M${poly(flat).map(pt).join('L')}Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" ${extra}/>`
+  const drop = (flat) => `<path d="M${poly(flat).map((p) => pt([p[0] + 2, p[1] + 4])).join('L')}Z" fill="#000" opacity="0.18" filter="url(#sh)"/>`
+  // The soccer pitch: stripes of two greens, a white halfway line.
+  svg.push(drop(V.soccer), quad(V.soccer, '#4fae4c', '#ffffff', 2.5))
+  {
+    const q = poly(V.soccer)
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+    const m0 = mid(q[0], q[1])
+    const m1 = mid(q[3], q[2])
+    svg.push(`<path d="M${pt(m0)}L${pt(m1)}" stroke="#ffffff" stroke-width="2"/>`)
+    const c = mid(m0, m1)
+    const r = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) * 0.12
+    svg.push(`<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="${r.toFixed(1)}" fill="none" stroke="#ffffff" stroke-width="2"/>`)
+  }
+  // The stunt park: a concrete pad with its loop and a ramp.
+  svg.push(drop(V.stunt), quad(V.stunt, '#d9dde2', '#ffffff', 2.5))
+  {
+    const q = poly(V.stunt)
+    const c = [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2]
+    const r = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) * 0.2
+    svg.push(`<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="${r.toFixed(1)}" fill="none" stroke="#ff7a3d" stroke-width="${(r * 0.32).toFixed(1)}"/>`)
+  }
+  // The Dragway: car park, pits, grandstand, then the strip with its launch pad and start line.
+  svg.push(drop(V.dragPark), quad(V.dragPark, '#8d96a2', '#ffffff', 1.5))
+  svg.push(drop(V.dragPits), quad(V.dragPits, '#b9c0c8', '#ffffff', 1.5))
+  svg.push(drop(V.dragStand), quad(V.dragStand, '#3f8ae0', '#ffffff', 2))
+  svg.push(drop(V.dragStrip), quad(V.dragStrip, '#4b525b', '#ffffff', 2))
+  svg.push(quad(V.dragPad, '#c9ccd1', 'none', 0))
+  svg.push(quad(V.dragLine, '#ffffff', 'none', 0))
+  // The Hub Circuit: a soft shadow, a white edge, the asphalt, then the start line.
+  {
+    const d = 'M' + poly(V.lap).map(pt).join('L') + 'Z'
+    const w = Math.max(4, V.lapHalf * 2)
+    svg.push(`<path d="${d}" fill="none" stroke="#000" stroke-opacity="0.2" stroke-width="${(w + 6).toFixed(1)}" stroke-linejoin="round" transform="translate(2,4)" filter="url(#sh)"/>`)
+    svg.push(`<path d="${d}" fill="none" stroke="#ffffff" stroke-width="${(w + 4).toFixed(1)}" stroke-linejoin="round"/>`)
+    svg.push(`<path d="${d}" fill="none" stroke="#4b525b" stroke-width="${w.toFixed(1)}" stroke-linejoin="round"/>`)
+    const s0 = V.lapStart
+    svg.push(`<path d="M${s0[0]},${s0[1]}L${s0[2]},${s0[3]}" stroke="#ffffff" stroke-width="${Math.max(3, w * 0.35).toFixed(1)}"/>`)
+  }
 }
 
 // Meridian: its parks, the Raceway's arena, the harbour, then every building with its shadow.
@@ -314,8 +371,54 @@ const base = sharp(rgba, { raw: { width: DW, height: DH, channels: 4 } })
 // A soft line round the world's edge, so the land ends cleanly on the card.
 const big = await base.composite([{ input: Buffer.from(svg.join('')), top: 0, left: 0 }]).png().toBuffer()
 const png = await sharp(big).resize(W, H, { kernel: 'lanczos3' }).png({ compressionLevel: 9 }).toBuffer()
+const pi = process.argv.indexOf('--preview')
+const hashOf = (b) => createHash('sha1').update(b).digest('hex').slice(0, 8)
 
-const hash = createHash('sha1').update(png).digest('hex').slice(0, 8)
+if (PLOTS) {
+  // The plot picker's map, and one town (the same drawing, on its own, at the same scale) to lay
+  // over each taken plot.
+  const k = W / DW
+  const r = plotW / 2
+  const T = Math.ceil(r * Math.SQRT2 * 2 + 16)
+  const one = []
+  townAt(T / 2, T / 2, one)
+  const townSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${T}" height="${T}" viewBox="0 0 ${T} ${T}"><defs><filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6"/></filter></defs>${one.join('')}</svg>`
+  const townPng = await sharp(Buffer.from(townSvg)).resize(Math.round(T * k), Math.round(T * k), { kernel: 'lanczos3' }).png({ compressionLevel: 9 }).toBuffer()
+  writeFileSync(join(OUT, 'plots.png'), png)
+  writeFileSync(join(OUT, 'town.png'), townPng)
+  const pl = [
+    { key: 'plots', name: `plots-${hashOf(png)}`, file: 'plots.png' },
+    { key: 'town', name: `town-${hashOf(townPng)}`, file: 'town.png' },
+  ]
+  writeFileSync(join(OUT, 'list-plots.json'), JSON.stringify(pl, null, 1))
+  if (pi > 0) writeFileSync(process.argv[pi + 1], png)
+  const assetsFile = join(ROOT, 'tools/models/assets.json')
+  const assets = existsSync(assetsFile) ? JSON.parse(readFileSync(assetsFile, 'utf8')) : {}
+  const IMAGES = join(ROOT, 'tools/models/images.json')
+  const images = existsSync(IMAGES) ? JSON.parse(readFileSync(IMAGES, 'utf8')) : {}
+  const idOf = (n) => {
+    const decal = assets[`worldmap:${n}`]
+    return decal ? images[decal] ?? decal : 0
+  }
+  writeFileSync(
+    join(ROOT, 'src/shared/PlotMapArt.luau'),
+    [
+      '--!strict',
+      '-- Generated by tools/worldmap/build.mjs --plots (the plot picker\'s map picture); do not edit.',
+      '-- id/town are 0 until tools/models/upload.mjs uploads them; client/Popups/Claim then draws its plain board.',
+      '-- ext: studs across the picture (and down), centred on the hub, turned as shared/Places.mapXY.',
+      '-- townSize: the town picture\'s side as a share of the map\'s.',
+      `return { id = ${idOf(pl[0].name)}, town = ${idOf(pl[1].name)}, size = ${W}, ext = ${EXT_X}, townSize = ${(T / DW).toFixed(4)} }`,
+      '',
+    ].join('\n'),
+  )
+  console.log(`plot map ${W}x${H}, town ${Math.round(T * k)}px${idOf(pl[0].name) ? ', uploaded' : ', not uploaded yet'}`)
+  process.exit(0)
+}
+// The plot picker's map (this same script, --plots).
+execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--plots'], { stdio: 'inherit' })
+
+const hash = hashOf(png)
 writeFileSync(join(OUT, 'map.png'), png)
 const name = `map-${hash}`
 const list = [{ key: 'map', name, file: 'map.png' }]
@@ -332,8 +435,8 @@ for (let r = 0; r < ROWS; r++) {
     tileNames.push(tname)
   }
 }
+list.push(...JSON.parse(readFileSync(join(OUT, 'list-plots.json'), 'utf8')))
 writeFileSync(join(OUT, 'list.json'), JSON.stringify(list, null, 1))
-const pi = process.argv.indexOf('--preview')
 if (pi > 0) writeFileSync(process.argv[pi + 1], png)
 
 const assetsFile = join(ROOT, 'tools/models/assets.json')
