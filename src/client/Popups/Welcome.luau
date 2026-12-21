@@ -13,6 +13,7 @@ local Remote = require(script.Parent.Parent.Remote)
 local Placement = require(script.Parent.Parent.Placement)
 local Kit = require(script.Parent.Kit)
 local Panel = require(script.Parent.Parent.Panels.Welcome)
+local Picking = require(script.Parent.Parent.Picking)
 
 local Welcome = {}
 
@@ -49,7 +50,7 @@ function Welcome.start(ctx: any)
 			end, function()
 				local s = store.useGame.getState()
 				-- Not over the plot picker (Popups/Claim): it waits until their town is built.
-				return player:GetAttribute("NeedsPlot") ~= true and not Kit.menuOpen(ctx) and not s.levelUp and not Placement.active() and not s.visiting
+				return not Picking.active() and not Kit.menuOpen(ctx) and not s.levelUp and not Placement.active() and not s.visiting
 			end)
 		end)
 	end

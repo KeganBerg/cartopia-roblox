@@ -22,6 +22,7 @@ local Sfx = require(Client.Sounds.Sfx)
 local Motion = require(Client.Motion)
 local UIMotion = require(Client.UIMotion)
 local Kit = require(script.Parent.Kit)
+local Picking = require(Client.Picking)
 
 local FirstWelcome = {}
 
@@ -255,7 +256,7 @@ function FirstWelcome.start(ctx: any)
 			show(ctx, done)
 		end, function()
 			-- Once the plot is picked and the town is in, never over a menu or edit mode.
-			return Players.LocalPlayer:GetAttribute("NeedsPlot") ~= true and not Kit.menuOpen(ctx) and not Placement.active()
+			return not Picking.active() and not Kit.menuOpen(ctx) and not Placement.active()
 		end)
 	end
 	Remote.changed:Connect(look)

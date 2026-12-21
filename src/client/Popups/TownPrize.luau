@@ -12,6 +12,7 @@ local HttpService = game:GetService("HttpService")
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local data = require(Game.data) :: any
 local Kit = require(script.Parent.Kit)
+local Picking = require(script.Parent.Parent.Picking)
 local Jackpot = require(script.Parent.Jackpot)
 local SecretPrize = require(script.Parent.SecretPrize) :: any
 local TrophyPic = require(script.Parent.Parent.TrophyPic) :: any
@@ -110,7 +111,7 @@ function TownPrize.start(ctx: any)
 		Kit.push(ctx, "townPrize", 6, function(done)
 			TownPrize.show(ctx, tonumber(place) or 0, got, done)
 		end, function()
-			return player:GetAttribute("NeedsPlot") ~= true and not Kit.menuOpen(ctx)
+			return not Picking.active() and not Kit.menuOpen(ctx)
 		end)
 	end
 	player:GetAttributeChangedSignal("TownPrize"):Connect(check)
