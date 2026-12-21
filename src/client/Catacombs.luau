@@ -1208,7 +1208,7 @@ function Catacombs.start()
 					for _, part in list do
 						if (part.Position - Vector3.new(s.x, part.Position.Y, s.z)).Magnitude < 10 then
 							part.Transparency = 0.3
-							part.Color = Color3.fromHex("#9cf2b0")
+							part.Color = Color3.fromHex("#5f9e70")
 						end
 					end
 				end
