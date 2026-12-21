@@ -522,7 +522,9 @@ function Tutorial.start(ctx: any)
 		local st = Rules.step(s)
 		-- (Also hidden under the first welcome splash, Popups/FirstWelcome, and while they're still
 		-- picking a plot: the town isn't built yet, and the card sat over Pick Your Spot.)
-		local hidden = st == nil or picking() or ctx.panel() ~= nil or raceScreen() ~= nil or s.visiting or Kit.showing() == "firstWelcome"
+		-- Any queued pop-up (Popups/Kit: the flashing-lights warning, the starter gift, the Daily
+		-- Spin) hides it too: the warning opened over the step-0 card (phone play-through 2026-12-21).
+		local hidden = st == nil or picking() or ctx.panel() ~= nil or raceScreen() ~= nil or s.visiting or Kit.showing() ~= nil
 		if st == nil or not st.pick then
 			paint, rim = nil, nil
 		end

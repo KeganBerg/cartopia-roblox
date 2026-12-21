@@ -457,6 +457,22 @@ local function lot(parent: Instance, order: number, s: any, onTab: (string) -> (
 			best = c
 		end
 	end
+	-- In the tutorial ("Restore a find") the first car shown must be one the new player can pay
+	-- for: the best one they can afford, else the cheapest. (A new player's Rare find cost more
+	-- than their coins, and the Common they could restore sat further down the lot.)
+	if (s.tutorial or 99) < 99 and best and s.coins < data.restoreCost(data.carDef(best.model)) then
+		local afford: any, cheap: any = nil, nil
+		for _, c in junk do
+			local cost = data.restoreCost(data.carDef(c.model))
+			if cost <= s.coins and (not afford or RARITY_ORDER[c.rarity] > RARITY_ORDER[afford.rarity]) then
+				afford = c
+			end
+			if not cheap or cost < data.restoreCost(data.carDef(cheap.model)) then
+				cheap = c
+			end
+		end
+		best = afford or cheap
+	end
 	local pick: any = best
 	for _, c in junk do
 		if c.uid == picked then

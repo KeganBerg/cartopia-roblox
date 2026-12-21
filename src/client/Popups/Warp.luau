@@ -1637,7 +1637,7 @@ function Warp.start(ctx: any)
 		end
 		Ui.text({ Name = "Ask", Text = "Where to?", TextSize = 24, TextColor3 = Color3.fromHex("#5e35b1"), LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 30), Parent = list })
 		local visiting = ctx.visiting
-		row(list, nextOrder(), { name = "My Town", line = if visiting then "Back home" else "You're home already", icon = "🏠", kind = "green", onGo = function()
+		row(list, nextOrder(), { name = "My Town", line = if visiting then "Back home" elseif TownCamera.isWalking() then "Back to your town" else "You're home already", icon = "🏠", kind = "green", onGo = function()
 			go("home", "your town")
 		end })
 		row(list, nextOrder(), { name = "Hub", line = "The fountain in the middle of the world", icon = "⛲", onGo = function()
