@@ -1617,6 +1617,25 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 			end
 			settle()
 			Ov.check("on foot +tip", screens(), W, H)
+			-- RACE away (a new player before the tutorial brings it): the pair keeps RACE's spot.
+			local race = root:FindFirstChild("Race")
+			if race then
+				race.Visible = false
+				for _ = 1, 2 do
+					settle()
+					sizes(tg)
+					sizes(gi)
+					GI.repaint()
+					Tips._keepClear()
+				end
+				settle()
+				sizes(tg)
+				sizes(gi)
+				local b = gi and gi:FindFirstChild("Boost")
+				print(`[foot] no race: jump {jump.AbsolutePosition} sprint {b and b.AbsolutePosition}`)
+				Ov.check("on foot +tip -race", screens(), W, H)
+				race.Visible = true
+			end
 			Tips._preview(nil)
 			settle()
 		end

@@ -756,13 +756,29 @@ local function placeFoot(gui: ScreenGui?, sprint: boolean)
 	end
 	-- RACE's left edge and bottom, on screen (the column's widest piece: the tiles over it are
 	-- narrower and share its right edge).
+	-- While RACE is away (a new player before the tutorial brings it, EDIT, visiting) the pair
+	-- still stands where RACE's left edge and foot would be: with no RACE to go by it used to stay
+	-- at its old spot mid-screen (Kegan, 2026-12-21: "Bruh").
 	local race = root:FindFirstChild("Race")
-	if not (race and race:IsA("GuiObject") and race.Visible and race.AbsoluteSize.X > 0) then
+	if not (race and race:IsA("GuiObject")) then
 		return
 	end
 	watchFoot(race, "AbsolutePosition")
 	watchFoot(race, "AbsoluteSize")
-	local left, bottom = race.AbsolutePosition.X, race.AbsolutePosition.Y + race.AbsoluteSize.Y
+	watchFoot(race, "Visible")
+	local left, bottom
+	if race.Visible and race.AbsoluteSize.X > 0 then
+		left, bottom = race.AbsolutePosition.X, race.AbsolutePosition.Y + race.AbsoluteSize.Y
+	else
+		local r = root :: GuiObject
+		local scale = r:FindFirstChildOfClass("UIScale")
+		local k = if scale then scale.Scale else 1
+		local at, size = r.AbsolutePosition, r.AbsoluteSize
+		local w, h = race.Size.X.Offset * k, race.Size.Y.Offset * k
+		local x = at.X + race.Position.X.Scale * size.X + race.Position.X.Offset * k - race.AnchorPoint.X * w
+		local y = at.Y + race.Position.Y.Scale * size.Y + race.Position.Y.Offset * k - race.AnchorPoint.Y * h
+		left, bottom = x, y + h
+	end
 	local jump, frame = jumpButton()
 	local size = if jump and jump.AbsoluteSize.X > 0 then jump.AbsoluteSize.X else 70
 	local jumpRight = left - FOOT_GAP
