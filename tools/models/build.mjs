@@ -565,7 +565,7 @@ export function convert(data) {
     const paint = new Set(model.paint ?? [])
     // A car's mods and custom paint panels share one pack ("mod:<car>"), which the game loads only
     // when that car needs it.
-    const packOwner = model.id.startsWith('mod:') || model.id.startsWith('panel:') ? `mod:${model.id.split(':')[1]}` : model.id
+    const packOwner = model.id.startsWith('mod:') || model.id.startsWith('panel:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id
     const parts = []
     // Which parts (1-based, as Luau counts) each piece became, for the stock pieces a mod takes away.
     const partsOf = []
@@ -629,7 +629,7 @@ export function convert(data) {
         const ck = `${piece.g}/${piece.group ?? 0}/${sub.color}`
         let m = cleaned.get(ck)
         if (!m) {
-          m = cleanMesh(geo.pos, geo.nrm, sub.idx, model.id.startsWith('horizon:'))
+          m = cleanMesh(geo.pos, geo.nrm, sub.idx, model.id.startsWith('horizon:') || model.id.startsWith('bones:'))
           if (m.idx.length) {
             const b = bounds(m.pos)
             // Centre it: a MeshPart's position is the middle of its mesh.
@@ -1431,7 +1431,33 @@ export function loadModels(file) {
       at = end + 1
     }
   }
+  addBones(data)
   return data
+}
+
+// The Catacombs' bone models (tools/models/props/bones.mjs, Roblox only, not drawn by the web
+// game): each "bones:<name>" one mesh in studs, its dark insides told apart by vertex colour (so
+// they come out as a second, dark mesh), all in one pack. Kept exactly as modelled (already
+// simplified there).
+const BONE_DARK = [0.16, 0.11, 0.07]
+export function addBones(data) {
+  const file = join(HERE, 'props/bones.json')
+  if (!existsSync(file) || data.models.some((m) => m.id.startsWith('bones:'))) return
+  for (const b of JSON.parse(readFileSync(file, 'utf8'))) {
+    const pos = [], nrm = [], col = [], idx = []
+    for (const [key, sub] of Object.entries(b.subs)) {
+      const base = pos.length / 3
+      const c = key === 'dark' ? BONE_DARK : [1, 1, 1]
+      pos.push(...sub.pos)
+      nrm.push(...sub.nrm)
+      for (let v = 0; v < sub.pos.length / 3; v++) col.push(...c)
+      idx.push(...sub.idx.map((v) => v + base))
+    }
+    data.geos.push({ type: 'BufferGeometry', params: {}, pos, idx, nrm, col })
+    // (Studs, so a tenth of a web unit.)
+    const m = [1 / SCALE, 0, 0, 0, 0, 1 / SCALE, 0, 0, 0, 0, 1 / SCALE, 0, 0, 0, 0, 1]
+    data.models.push({ id: `bones:${b.name}`, kind: 'piece', pieces: [{ g: data.geos.length - 1, m, look: { c: '#ffffff', o: 1 } }] })
+  }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
