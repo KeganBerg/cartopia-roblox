@@ -3,8 +3,10 @@
 -- button): rent or buy a Shop Loft, City Apartment or Sky Penthouse (shared/Homes, Kegan's prices),
 -- and for the home you have, GO HOME, FURNISH and who may come in.
 -- arg: { furnish = true } opens straight on your home's bar (as from the map); { tower = key } from
--- a buy ring (client/HomeRings): renting or buying puts the flat in that tower.
+-- a buy ring (client/HomeRings): renting or buying puts the flat in that tower; { visit = true }
+-- on the VISIT tab (friends' homes in this server).
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -18,6 +20,7 @@ local HomeStreet = require(Shared:WaitForChild("HomeStreet")) :: any
 
 local HomesPanel = {}
 HomesPanel.id = "homes"
+local VISIT_H = 84 -- a VISIT row
 
 -- What each home has (Kegan, 2026-12-18: the old wrapping text pills looked "AI coded"): three
 -- coloured icon tiles with a short bold word, and the furniture room as the fourth (option A).
@@ -130,18 +133,108 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 	local short = false
 
 	local content = Ui.new("Frame", { Name = "Content", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = body })
+	local tab = if type(arg) == "table" and arg.visit then "visit" else "homes"
+	local visits: { any }? = nil -- (friends' homes here, nil while still asking who's a friend)
+	local asking = false
+	local render: () -> ()
 
-	local function render()
+	-- VISIT: every Roblox friend in this server with a home (client/HomeView's residents), their
+	-- picture, name and home, and VISIT (in, if their door's open to you) or KNOCK (to their door).
+	local function visitList(top: number)
+		if not visits then
+			Ui.text({ Name = "Looking", Text = "👋 Finding your friends' homes...", TextSize = 24, Stroke = 2, Position = UDim2.fromOffset(0, top + 40), Size = UDim2.new(1, 0, 0, 40), Parent = content })
+			if not asking then
+				asking = true
+				task.spawn(function()
+					local out = {}
+					for _, r in HomeView.residents() do
+						if r.userId ~= Players.LocalPlayer.UserId and r.userId > 0 and HomeView.friendOf(r.userId) then
+							table.insert(out, r)
+						end
+					end
+					table.sort(out, function(a: any, b: any)
+						return string.lower(a.name) < string.lower(b.name)
+					end)
+					asking = false
+					visits = out
+					if overlay.Parent and tab == "visit" then
+						render()
+					end
+				end)
+			end
+			return
+		end
+		local list = visits :: { any }
+		if #list == 0 then
+			Ui.text({ Name = "Nobody", Text = "👋 No friends with a home in this server yet", TextSize = 26, Stroke = 2.5, TextWrapped = true, Position = UDim2.new(0, 20, 0, top + 40), Size = UDim2.new(1, -40, 0, 70), Parent = content })
+			Ui.buy({ Name = "Invite", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, top + 130), Size = UDim2.fromOffset(260, 54), Parent = content }, "👫 FRIENDS", "garage", function()
+				ctx.open("friends")
+			end, 22)
+			return
+		end
+		local rows = Ui.new("ScrollingFrame", {
+			Name = "Visits",
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(0, top),
+			Size = UDim2.new(1, 0, 1, -top),
+			CanvasSize = UDim2.new(),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			ScrollBarThickness = 8,
+			ScrollBarImageColor3 = Color3.fromHex("#8fa6c8"),
+			ScrollingDirection = Enum.ScrollingDirection.Y,
+			Parent = content,
+		}, {
+			Ui.new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 8) }),
+		})
+		for i, r in list do
+			local row = Ui.new("Frame", { Name = `Visit{i}`, LayoutOrder = i, BackgroundColor3 = Ui.WHITE, Size = UDim2.new(1, 0, 0, VISIT_H), Parent = rows }, {
+				Ui.corner(16),
+				Ui.stroke(3, Ui.EDGE),
+			})
+			local face = Ui.new("Frame", { Name = "Avatar", BackgroundColor3 = Color3.fromHex("#5c6bc0"), Position = UDim2.fromOffset(12, (VISIT_H - 60) / 2), Size = UDim2.fromOffset(60, 60), Parent = row }, {
+				Ui.round(),
+				Ui.text({ Text = string.upper(string.sub(r.name, 1, 1)), TextSize = 28, Size = UDim2.fromScale(1, 1) }),
+			})
+			Ui.new("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = `rbxthumb://type=AvatarHeadShot&id={r.userId}&w=60&h=60`, Parent = face }, { Ui.round() })
+			local may = HomeView.mayEnter(r)
+			Ui.text({ Name = "Who", Text = r.name, TextSize = 24, FontFace = Ui.displayFont(99), TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(86, 12), Size = UDim2.new(1, -86 - 190, 0, 30), Parent = row })
+			Ui.text({ Name = "Home", Text = `🏠 {title(r.tier)}`, TextSize = 18, Body = true, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(86, 46), Size = UDim2.new(1, -86 - 190, 0, 24), Parent = row })
+			Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(170, 54), Parent = row }, if may then "VISIT" else "🚪 KNOCK", if may then "green" else "garage", function()
+				ctx.close()
+				local HomeFurnish = require(script.Parent.Parent:WaitForChild("HomeFurnish")) :: any
+				task.spawn(HomeFurnish.visit, r)
+			end, 22)
+		end
+	end
+
+	function render()
 		for _, c in content:GetChildren() do
 			c:Destroy()
 		end
 		local s = store.useGame.getState()
 		level = s.level or 1
 		local top = 0
+		-- HOMES and VISIT (friends' homes in this server), unless opened on one flat.
+		local focused = type(arg) == "table" and (type(arg.flat) == "string" or type(arg.towerFlat) == "string")
+		if not focused then
+			Ui.tabs(content, { { id = "homes", label = "🏠 HOMES" }, { id = "visit", label = "👋 VISIT" } }, tab, function(id: string)
+				if id ~= tab then
+					tab = id
+					visits = nil
+					render()
+				end
+			end, { size = UDim2.new(1, 0, 0, 52), textSize = 18 })
+			top = 62
+		end
+		if tab == "visit" and not focused then
+			visitList(top)
+			return
+		end
 		-- Your home: where, GO HOME, FURNISH, the door.
 		if view and view.tier then
-			top = 78
-			local bar = Ui.new("Frame", { Name = "YourHome", BackgroundColor3 = Color3.fromHex("#1f3358"), Size = UDim2.new(1, 0, 0, 66), Parent = content }, {
+			local bar = Ui.new("Frame", { Name = "YourHome", BackgroundColor3 = Color3.fromHex("#1f3358"), Position = UDim2.fromOffset(0, top), Size = UDim2.new(1, 0, 0, 66), Parent = content }, {
 				Ui.corner(16),
 				Ui.gradient("#34507f", "#1f3358"),
 				Ui.stroke(3, Ui.LINE),
@@ -179,6 +272,7 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 				local HomeFurnish = require(script.Parent.Parent:WaitForChild("HomeFurnish")) :: any
 				task.spawn(HomeFurnish.goHome)
 			end, { text = "🏠 GO HOME", textSize = 18, textStroke = 2 })
+			top += 78
 		end
 		-- The homes, cheapest first (scrolling sideways); from a ring over a shop, only that flat.
 		local street = type(arg) == "table" and type(arg.flat) == "string" and HomeStreet.find(arg.flat) or nil

@@ -167,7 +167,33 @@ if process.env.MENU then
 	pcall(function()
 		root.AbsoluteSize = Vector2.new(W, H)
 	end)
-	local overlay = Panel.open({ gui = root, close = function() end, toast = function() end }, nil)
+	-- VISIT=n: the VISIT tab with n friends' homes in the server (VISIT=0: nobody yet).
+	local visitArg = nil
+	if process.env.VISIT then
+		local HV = emu.require(client.HomeView)
+		local names = { "SkyRacer77", "MiaBuilds", "TurboTom", "Kbergerun", "NeonNova", "a_really_long_display_name" }
+		local tiers = { "apartment", "penthouse", "cafe", "loft", "townhouse", "villa" }
+		local doors = { "open", "friends", "locked", "open", "locked", "friends" }
+		local res = {}
+		for i = 1, tonumber(process.env.VISIT) or 0 do
+			local k = (i - 1) % #names + 1
+			res[`f{i}`] = { userId = 1000 + i, flat = `f{i}`, tier = tiers[k], door = doors[k], name = names[k], layout = {}, guests = {} }
+		end
+		HV.residents = function()
+			return res
+		end
+		HV.friendOf = function()
+			return true
+		end
+		HV.mayEnter = function(r)
+			return r.door ~= "locked"
+		end
+		visitArg = { visit = true }
+		pcall(function()
+			player.UserId = 1
+		end)
+	end
+	local overlay = Panel.open({ gui = root, close = function() end, toast = function() end, open = function() end }, visitArg)
 	Emu.resumeWaits()
 	local cards = overlay:FindFirstChild("Cards", true)
 	if cards and process.env.SCROLL then

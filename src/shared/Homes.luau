@@ -421,6 +421,9 @@ export type Placed = { i: string, x: number, z: number, r: number, c: number }
 -- Tiers whose flat was made bigger, and the size their saved layouts were laid out for: a save
 -- without .sized[tier] (or with an older width) has its pieces stretched to the new room so they
 -- keep their places relative to its walls. (Twice the size, Kegan's pick, 2026-12-21.)
+-- How long after knocking from the HOMES menu's VISIT tab being let in still takes you there
+-- (client/HomeFurnish.visit; server/Homes.KNOCK_OPEN is how long a knock can be answered).
+Homes.KNOCK_WAIT = 120
 Homes.OLD_SIZES = {
 	loft = { 28, 18 },
 	apartment = { 40, 22 },
