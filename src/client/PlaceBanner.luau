@@ -6,7 +6,8 @@
 -- A secret's own code calls PlaceBanner.show(title, sub, icon, true) as someone first gets in
 -- (client/Sewer, the ice cave): the same banner in gold, under a "SECRET FOUND!" line.
 --
--- Not while racing (a race's own cards own the screen), on the plot picker, or from the town view.
+-- Not while racing (a race's own cards own the screen), on the plot picker, from the town view,
+-- or underground (Places.underground: the sewer, Catacombs, caves, tunnels).
 -- The same place again within a minute (driving along its edge) stays quiet.
 
 local Players = game:GetService("Players")
@@ -235,6 +236,11 @@ function PlaceBanner.start()
 					return
 				end
 				local pos = root.Position
+				-- Only above ground: under the city (the sewer, the Catacombs, any cave or tunnel)
+				-- no city name comes up, whatever border is crossed overhead.
+				if Places.underground(pos.X, pos.Y, pos.Z) then
+					return
+				end
 				-- Still in the place they were in (a looser edge)?
 				if here and Places.inside(here, pos.X, pos.Z, PlaceBanner.LEAVE) then
 					-- A place inside it (the Raceway in Meridian) still gets its banner.

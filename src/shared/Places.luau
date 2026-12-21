@@ -433,6 +433,22 @@ function Places.entered(id: string, x: number, y: number, z: number): boolean
 	return Places.FINDABLE[id] == true and Places.inside(id, x, z)
 end
 
+-- Whether (x, y, z) is below ground: the sewer maze and Rat Joe's arena, the Catacombs under them,
+-- Frostfall Cavern, Bunker 9, the cove's grotto, the Hollow Peak Tunnel, or anywhere under
+-- Meridian's streets. The city arrival banners stay quiet down there (Kegan, 2026-12-21: city names
+-- only above ground, whatever border you cross underneath).
+function Places.underground(x: number, y: number, z: number): boolean
+	if y < Metro.Y - 10 and Places.inside("meridian", x, z) then
+		return true
+	end
+	return shared("Sewer").inside(x, y, z)
+		or shared("Catacombs").inside(x, y, z)
+		or shared("IceCave").inside(x, y, z)
+		or shared("Bunker").inside(x, y, z)
+		or shared("Cove").inGrotto(x, y, z)
+		or Landscape.inTunnel(x, y, z)
+end
+
 -- Whether (x, y, z) is well inside the Hollow Peak Tunnel (its banner and "found": past the
 -- portals' headwalls, not just at the mouth).
 function Places.inTunnel(x: number, y: number, z: number): boolean
