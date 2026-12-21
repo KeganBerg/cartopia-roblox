@@ -64,6 +64,13 @@ local INDOOR = {
 	fogStart = 10,
 	fogEnd = 88,
 }
+-- The lift room in the maze's heart is a big round hall: in the tunnels' thick fog its lift, ~46
+-- studs from the door, stood black whatever the lamps did (2026-12-21 Studio check). The fog eases
+-- back to this over the last HEART_EASE studs toward the room and in it.
+local HEART_FOG_START, HEART_FOG_END = 40, 190
+local HEART_EASE = 24
+-- The tunnels' look as given to DayNight: INDOOR with its fog eased for the lift room.
+local LOOK = table.clone(INDOOR)
 -- Joe's Cistern: darker than before too, but the fight has to read: the big lamp and more air.
 local ARENA_LIGHT = {
 	ambient = Color3.fromHex("#2a3431"),
@@ -1374,13 +1381,13 @@ function SewerClient.start()
 				-- (The HUD's town buttons step aside while you explore: client/Hud EXPLORE_HIDE.)
 				game:GetService("Players").LocalPlayer:SetAttribute("ExploringSewer", inside or nil)
 				if inside then
-					DayNight.setIndoor(if inArena then ARENA_LIGHT else INDOOR)
+					DayNight.setIndoor(if inArena then ARENA_LIGHT else LOOK)
 					if reverbKept == nil then
 						reverbKept = SoundService.AmbientReverb
 					end
 					SoundService.AmbientReverb = Enum.ReverbType.SewerPipe
 				else
-					if DayNight.indoor == INDOOR or DayNight.indoor == ARENA_LIGHT then
+					if DayNight.indoor == LOOK or DayNight.indoor == ARENA_LIGHT then
 						DayNight.setIndoor(nil)
 					end
 					if reverbKept ~= nil then
@@ -1390,6 +1397,20 @@ function SewerClient.start()
 				end
 				if inArena then
 					RatJoe.enter()
+				end
+			end
+			-- The fog opening up toward and in the lift room (a few studs a check: no jump).
+			if inside and not inArena then
+				local c = Layout.LIFT
+				local d = Vector2.new(p.X - c.x, p.Z - c.z).Magnitude
+				local b = if p.Y > Layout.FLOOR - 12 then math.clamp((Layout.HEART_R + HEART_EASE - d) / HEART_EASE, 0, 1) else 0
+				local fs = INDOOR.fogStart + (HEART_FOG_START - INDOOR.fogStart) * b
+				local fe = INDOOR.fogEnd + (HEART_FOG_END - INDOOR.fogEnd) * b
+				if math.abs(fe - LOOK.fogEnd) > 0.5 then
+					LOOK.fogStart, LOOK.fogEnd = fs, fe
+					if DayNight.indoor == LOOK then
+						DayNight.setIndoor(LOOK)
+					end
 				end
 			end
 			-- Low roof in the maze: a nearer camera and a lower jump (not in the cistern: it's tall).
