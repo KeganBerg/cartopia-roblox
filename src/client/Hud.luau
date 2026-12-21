@@ -800,6 +800,17 @@ function Hud.start()
 	end)
 	local editButton = iconButton(5, "edit", "cone", "EDIT", function()
 		close()
+		-- In your own home, EDIT furnishes it (Kegan, 2026-12-21: same button, its use goes by where
+		-- you are); everywhere else it edits your town.
+		local okFurnish, HomeFurnish = pcall(function()
+			return require(script.Parent:WaitForChild("HomeFurnish", 1)) :: any
+		end)
+		if okFurnish and HomeFurnish and HomeFurnish.inside() then
+			if not HomeFurnish.active() then
+				task.spawn(HomeFurnish.go)
+			end
+			return
+		end
 		-- Over someone else's town (a visit from above): home first, EDIT is for your own.
 		if ctx.leaveVisit then
 			ctx.leaveVisit()
