@@ -29,6 +29,7 @@ const T = {
   star: tex((g, s) => { g.translate(s / 2, s / 2); const r = g.createRadialGradient(0, 0, 0, 0, 0, s / 2); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.15, 'rgba(255,255,255,0.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(-s / 2, -s / 2, s, s); g.fillStyle = 'white'; for (const a of [0, Math.PI / 2]) { g.save(); g.rotate(a); g.beginPath(); g.moveTo(0, -s * 0.48); g.quadraticCurveTo(s * 0.03, 0, 0, s * 0.48); g.quadraticCurveTo(-s * 0.03, 0, 0, -s * 0.48); g.fill(); g.restore() } }),
   flake: tex((g, s) => { g.translate(s / 2, s / 2); g.strokeStyle = 'white'; g.lineCap = 'round'; g.lineWidth = s * 0.05; g.shadowColor = 'white'; g.shadowBlur = s * 0.06; for (let i = 0; i < 6; i++) { g.save(); g.rotate(i * Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -s * 0.42); for (const d of [0.18, 0.3]) { g.moveTo(0, -s * d); g.lineTo(s * 0.1, -s * (d + 0.1)); g.moveTo(0, -s * d); g.lineTo(-s * 0.1, -s * (d + 0.1)) } g.stroke(); g.restore() } }),
   smoke: tex((g, s) => { for (let i = 0; i < 14; i++) { const x = s / 2 + (hash(i) - 0.5) * s * 0.4, y = s / 2 + (hash(i + 9) - 0.5) * s * 0.4; const r = g.createRadialGradient(x, y, 0, x, y, s * 0.3); r.addColorStop(0, 'rgba(255,255,255,0.18)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, s, s) } }),
+  confetti: tex((g, s) => { g.fillStyle = 'white'; g.beginPath(); g.roundRect(s * 0.3, s * 0.12, s * 0.4, s * 0.76, s * 0.06); g.fill() }),
   ring: tex((g, s) => { const r = g.createRadialGradient(s / 2, s / 2, s * 0.3, s / 2, s / 2, s / 2); r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(0.75, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, s, s) }),
 }
 
@@ -86,6 +87,30 @@ function hornCrown(mat, gem) {
   g.add(lathe([[0, 0], [0.3, 0], [0.34, 0.08], [0.3, 0.2], [0, 0.2]], mat))
   for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; const h = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.42, 16), mat); h.position.set(Math.cos(a) * 0.26, 0.36, Math.sin(a) * 0.26); h.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35); g.add(h); const j = new THREE.Mesh(new THREE.OctahedronGeometry(0.05), gem); j.position.set(Math.cos(a) * 0.33, 0.12, Math.sin(a) * 0.33); g.add(j) }
   const orb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 32, 16), gem); orb.position.y = 0.33; g.add(orb); return g
+}
+
+// A little town skyline (the Top Town Trophy): gold buildings of different heights, lit windows
+// front and back, a tall tower in the middle wearing a small crown.
+function townTop(metal, gem) {
+  const g = new THREE.Group()
+  // (a satin finish: flat gold fronts facing the key light would flare in the bloom)
+  const mat = metal.clone(); mat.roughness = 0.5; mat.metalness = 0.55; mat.envMapIntensity = 0.5
+  // windows lit softly (dozens of full-glow windows bloom into one white blob)
+  const lit = gem.clone(); lit.emissiveIntensity = 0.45
+  g.add(lathe([[0, 0], [0.5, 0], [0.54, 0.05], [0.5, 0.1], [0, 0.1]], mat))
+  const B = [[-0.4, 0.42, 0.2, 0.05], [-0.2, 0.68, 0.2, -0.06], [0, 1.0, 0.24, 0], [0.21, 0.58, 0.2, -0.04], [0.41, 0.36, 0.2, 0.06]]
+  for (const [x, h, w, z] of B) {
+    const b = new THREE.Mesh(new RoundedBoxGeometry(w, h, 0.22, 2, 0.025), mat); b.position.set(x, 0.1 + h / 2, z); g.add(b)
+    const rows = Math.max(1, Math.floor((h - 0.12) / 0.14))
+    for (let r = 0; r < rows; r++) for (const c of [-1, 1]) for (const side of [1, -1]) {
+      const win = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.07, 0.02), lit)
+      win.position.set(x + c * w * 0.22, 0.1 + 0.12 + r * 0.14, z + side * 0.115); g.add(win)
+    }
+  }
+  // the tower's spire and its crown
+  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.22, 4), mat); spire.position.set(0, 1.21, 0); spire.rotation.y = Math.PI / 4; g.add(spire)
+  const crown = hornCrown(mat, gem); crown.scale.setScalar(0.62); crown.position.set(0, 1.3, 0); g.add(crown)
+  return g
 }
 
 // A skull: cranium, cheekbones, jaw with teeth, dark sockets with glowing eyes. horns adds curled
@@ -223,6 +248,7 @@ export function makeTrophy(look) {
   else if (look.topper === 'bolt') top = extrude(boltShape(), 0.12, gem, 0.03)
   else if (look.topper === 'star') top = extrude(starShape(5, 0.42, 0.18), 0.14, gem, 0.04)
   else if (look.topper === 'flake') top = snowflakeTop(gem)
+  else if (look.topper === 'town') top = townTop(metal, gem)
   else if (look.topper === 'skull' || look.topper === 'hellskull') {
     const bone = new THREE.MeshStandardMaterial({ color: look.bone ?? 0xe8dfc8, metalness: 0.05, roughness: 0.55 })
     const dark = new THREE.MeshStandardMaterial({ color: 0x0a0605, roughness: 0.9 })
@@ -230,8 +256,9 @@ export function makeTrophy(look) {
     top = skullTop(bone, gem, dark, horn)
   }
   else top = hornCrown(metal, gem)
-  top.position.y = look.topper === 'crown' ? 2.6 : 3.0
-  top.scale.setScalar(look.topper === 'crown' ? 1.45 : look.topper === 'skull' ? 1.25 : look.topper === 'hellskull' ? 1.05 : 0.95)
+  top.position.y = look.topper === 'crown' ? 2.6 : look.topper === 'town' ? 2.42 : 3.0
+  if (look.topper === 'town') g.userData.topY = 2.42
+  top.scale.setScalar(look.topper === 'town' ? 0.84 : look.topper === 'crown' ? 1.45 : look.topper === 'skull' ? 1.25 : look.topper === 'hellskull' ? 1.05 : 0.95)
   g.add(top)
   // per-element extras so each silhouette differs
   if (look.topper === 'flake') {
@@ -240,6 +267,10 @@ export function makeTrophy(look) {
     for (const s of [-1, 1]) { const w = new THREE.Shape(); w.moveTo(0, 0); w.quadraticCurveTo(0.35, 0.25, 0.75, 0.55); w.lineTo(0.55, 0.32); w.lineTo(0.7, 0.3); w.lineTo(0.45, 0.12); w.lineTo(0.55, 0.06); w.quadraticCurveTo(0.25, -0.05, 0, -0.12); const m = extrude(w, 0.05, metal, 0.02); m.position.set(s * 0.95, 1.95, 0); m.scale.x = s; g.add(m) }
   } else if (look.topper === 'star') {
     for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; const st = extrude(starShape(5, 0.09, 0.04), 0.03, gem, 0.01); st.position.set(Math.cos(a) * 0.58, 1.05 + (i % 2) * 0.1, Math.sin(a) * 0.58); g.add(st) }
+  } else if (look.topper === 'town') {
+    // gold stars on the step's corners and a star on the plinth's front
+    for (const [x, z] of [[-0.48, -0.48], [0.48, -0.48], [-0.48, 0.48], [0.48, 0.48]]) { const st = extrude(starShape(5, 0.11, 0.05), 0.04, metal, 0.012); st.position.set(x, 0.78, z); g.add(st) }
+    const em2 = extrude(starShape(5, 0.13, 0.06), 0.04, gem, 0.012); em2.position.set(0, 0.22, 0.8); g.add(em2); plate.visible = false
   } else if (look.topper === 'crown') {
     for (const [x, z] of [[-0.68, -0.68], [0.68, -0.68], [-0.68, 0.68], [0.68, 0.68]]) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.5, 6), metal); sp.position.set(x, 0.7, z); g.add(sp); const o = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 8), gem); o.position.set(x, 0.98, z); g.add(o) }
   } else if (look.topper === 'skull' || look.topper === 'hellskull') {
@@ -275,6 +306,7 @@ export const LOOKS = {
   cosmic: { name: 'STARFALL', event: 'Starfall Fortune week', metal: 0xffd77a, enamel: 0x1d0a3e, gem: 0xd77bff, glass: 0x5a2aa8, topper: 'star', glow: 0xb56bff },
   ironskull: { name: 'IRON SKULL', event: 'The Catacombs', metal: 0x7d838c, enamel: 0x2b2724, gem: 0xffa040, topper: 'skull', form: 'ironskull', glow: 0xffb060, rough: 0.42, gemGlow: 2.2, bone: 0x8f8572 },
   hellfire: { name: 'HELLFIRE', event: 'The Catacombs', metal: 0x3a1410, enamel: 0x1a0503, enamelGlow: 0x300400, gem: 0xff4a10, topper: 'hellskull', glow: 0xff5a1f, rough: 0.3, gemGlow: 2.6, bone: 0x7a6a58, glass: 0x6a1206 },
+  toptown: { name: 'TOP TOWN', event: 'Top Towns #1', metal: 0xe8a820, enamel: 0x0a1440, enamelGlow: 0x000000, gem: 0xffb43a, topper: 'town', glow: 0x2f5bff, rough: 0.32, gemGlow: 1.3 },
   void: { name: 'VOID CROWN', event: 'Monthly Championship', metal: 0x4a3a66, enamel: 0x0b0710, gem: 0xb026ff, glass: 0x1a1024, topper: 'crown', glow: 0x9a2cff, rough: 0.3, gemGlow: 2.4 },
 }
 
@@ -352,6 +384,17 @@ export function addEffects(trophy, kind, tier = 4) {
       dust.list.forEach((_, i) => { const p = ((t / L) * 2 + hash(i)) % 1; dust.set(i, V((hash(i + 1) - 0.5) * 3, 0.6 + hash(i + 2) * 3.4, (hash(i + 3) - 0.5) * 3), 0.18 * Math.sin(p * Math.PI), i % 2 ? 0xffe6a0 : 0xd0a0ff, Math.sin(p * Math.PI)) })
       neb.list.forEach((_, i) => { const a = hash(i) * TAU + (t / L) * TAU * 0.5 * (i % 2 ? 1 : -1); neb.set(i, V(Math.cos(a) * 0.6, 2.1 + (hash(i + 3) - 0.5) * 1.2, Math.sin(a) * 0.6 - 0.9), 1.6, i % 2 ? 0x8a3cff : 0xff4ab0, 0.1, a) })
     }
+  } else if (kind === 'toptown') {
+    // a champion's parade: confetti tumbling down, two spotlights sweeping up behind, twinkles
+    const conf = P(T.confetti, up(46), THREE.NormalBlending), beam = P(T.glow, up(2) * 16), tw = P(T.star, up(14))
+    const CC = [0xffd24a, 0xfff0a0, 0x3a63ff, 0xffffff, 0xff5a8a]
+    f = (t) => {
+      conf.list.forEach((_, i) => { const p = ((t / L) + hash(i)) % 1; const x = (hash(i + 1) - 0.5) * 3.2 + Math.sin(p * TAU * 2 + i) * 0.15; const z = (hash(i + 2) - 0.5) * 1.6; conf.set(i, V(x, 4.6 - p * 4.4, z), 0.16, CC[i % CC.length], Math.min(1, (1 - p) * 4) * Math.min(1, p * 8), p * TAU * 3 * (i % 2 ? 1 : -1) + hash(i) * 6) })
+      const nb = beam.list.length / 16
+      for (let b = 0; b < nb; b++) { const sway = Math.sin((t / L) * TAU + b * Math.PI) * 0.45; const a = (b ? 1 : -1) * 0.35 + sway; for (let k = 0; k < 16; k++) { const u = k / 16; beam.set(b * 16 + k, V(Math.sin(a) * u * 3.6 + (b ? 0.5 : -0.5), 0.3 + Math.cos(a) * u * 3.8, -1.0), 0.3 + u * 0.9, 0x9fb8ff, 0.04 * (1 - u * 0.7)) } }
+      tw.list.forEach((_, i) => { const p = ((t / L) * 2 + hash(i + 40)) % 1; tw.set(i, V((hash(i + 41) - 0.5) * 2.6, 0.6 + hash(i + 42) * 3.6, (hash(i + 43) - 0.5) * 1.8), 0.18 * Math.sin(p * Math.PI), i % 3 ? 0xfff0a0 : 0xffffff, Math.sin(p * Math.PI) * 0.8) })
+      trophy.userData.gem.emissiveIntensity = (look.gemGlow ?? 1.6) * (0.85 + 0.15 * Math.sin((t / L) * TAU * 2))
+    }
   } else {
     const wisp = P(T.flame, up(60)), runes = P(T.star, up(6)), shock = P(T.ring, 2)
     f = (t) => {
@@ -377,8 +420,9 @@ export function addEffects(trophy, kind, tier = 4) {
     halo.set(0, V(0, 2.2, -1.2), (2.2 + tier * 0.3) * pulse, look.glow, 0.035 + tier * 0.02)
     if (tier >= 3) { ring.set(0, V(0, 0.48, 0), 2.2 * pulse, look.glow, 0.22); ring.list[0].material.rotation = 0 } else ring.set(0, V(0, 0, 0), 0, 0, 0)
     // a skull never turns its back: it looks round instead of spinning
-    const skull = look.topper === 'skull' || look.topper === 'hellskull'
-    top.rotation.y = skull ? Math.sin((t / L) * TAU) * 0.45 : (t / L) * TAU * (tier >= 2 ? 1 : 0)
+    const skull = look.topper === 'skull' || look.topper === 'hellskull' || look.topper === 'town'
+    // (the skyline stays turned a little: square on, its flat fronts flare white in the bloom)
+    top.rotation.y = look.topper === 'town' ? 0.75 + Math.sin((t / L) * TAU) * 0.1 : skull ? Math.sin((t / L) * TAU) * 0.45 : (t / L) * TAU * (tier >= 2 ? 1 : 0)
     top.position.y = (trophy.userData.topY ?? (look.topper === 'crown' ? 2.6 : 3.0)) + Math.sin((t / L) * TAU) * (tier >= 2 ? (trophy.userData.topY ? 0.02 : 0.07) : 0)
     if (tier >= 1 && f) f(t, frame)
     if (myth) myth(t)

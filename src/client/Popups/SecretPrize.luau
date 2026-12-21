@@ -42,6 +42,7 @@ SecretPrize.EMOJI = {
 	shootingstar = "🌠",
 	brass = "🗝️",
 	wisp = "🕯️",
+	towncrown = "👑",
 } :: { [string]: string }
 
 -- The aura's orb: a disc in its colours whose light turns, its picture (or emoji) in the middle.
@@ -73,6 +74,7 @@ local function orb(parent: Instance, id: string, size: number, at: UDim2): (Fram
 	end)
 	return root, conn
 end
+SecretPrize.orb = orb
 
 -- A gloss fading out downwards.
 local FADE = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
