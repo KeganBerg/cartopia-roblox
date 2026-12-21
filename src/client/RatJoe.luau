@@ -255,7 +255,8 @@ end
 crownRoom = function(f: Instance, c: CFrame)
 	local part = env.part
 	local CW, CD, CH = 26, Layout.CROWN_DEPTH, 20
-	local GOLD = "#e8b33a"
+	-- (A deep, warm gold: brighter gold under the spotlight and torches reads as flat yellow.)
+	local GOLD = "#b8862a"
 	part(f, "CrownFloor", Vector3.new(CW, 2.4, CD + 1), c * CFrame.new(0, -1.2, CD / 2), "#2e2438", "Marble", nil, true)
 	part(f, "CrownCeiling", Vector3.new(CW + 2.8, 1.4, CD + 2), c * CFrame.new(0, CH + 0.7, CD / 2), "#3a2a20", "Brick", nil, true).CanQuery = true
 	for _, s in { -1, 1 } do
@@ -344,8 +345,8 @@ crownRoom = function(f: Instance, c: CFrame)
 	local spot = Instance.new("SpotLight")
 	spot.Face = Enum.NormalId.Bottom
 	spot.Angle = 50
-	spot.Range = 26
-	spot.Brightness = 3.5
+	spot.Range = 24
+	spot.Brightness = 1.6
 	spot.Color = Color3.fromHex("#fff0c8")
 	spot.Parent = beam
 	-- Gold along the walls, coins on top; two open chests spilling gold; gem clusters.
@@ -361,12 +362,30 @@ crownRoom = function(f: Instance, c: CFrame)
 			local room = math.sqrt(x * x + (z - Layout.CROWN_SHOW_Z) ^ 2) - clear
 			sz = math.max(1.8, math.min(sz, room / 0.8))
 		end
+		-- (And off the gold rats' plinths by the door: smaller, or left out if there's no room.)
+		local fits = true
+		for _, rs in { -1, 1 } do
+			local room = math.sqrt((x - rs * 8.5) ^ 2 + (z - 3.4) ^ 2) - 2.7
+			if room < sz * 0.8 then
+				sz = room / 0.8
+				fits = sz >= 1.8
+			end
+		end
+		if not fits then
+			continue
+		end
 		local pile = part(f, "Gold", Vector3.new(sz * 1.6, sz, sz * 1.6), c * CFrame.new(x, sz * 0.22, z), GOLD, "Metal")
 		local mesh = Instance.new("SpecialMesh")
 		mesh.MeshType = Enum.MeshType.Sphere
 		mesh.Parent = pile
-		for q = 1, 3 do
-			part(f, "Coin", Vector3.new(0.2, 1, 1), c * CFrame.new(x + (q - 2) * 0.9, sz * 0.66 + q * 0.06, z + (q % 2) * 0.5) * CFrame.Angles(0, q + k, HALF_PI + 0.35 * q), "#f2c94c", "Metal", Enum.PartType.Cylinder)
+		-- Coins heaped over it (a ring part-way up, a few on top), so it reads as a heap of coins.
+		local n = 7 + math.floor(sz * 1.5)
+		for q = 1, n do
+			local a = q / n * math.pi * 2 + k
+			local rr = if q % 3 == 0 then 0.25 else 0.62
+			local cx, cz = math.cos(a) * sz * 0.8 * rr, math.sin(a) * sz * 0.8 * rr
+			local cy = sz * 0.22 + sz * 0.5 * math.sqrt(math.max(0, 1 - rr * rr)) - 0.05
+			part(f, "Coin", Vector3.new(0.2, 1, 1), c * CFrame.new(x + cx, cy, z + cz) * CFrame.Angles(0, a, HALF_PI + (Layout.hash(k, q) - 0.5) * 0.9), if q % 2 == 0 then "#d9a634" else "#c4922c", "Metal", Enum.PartType.Cylinder)
 		end
 	end
 	for _, s in { -1, 1 } do
@@ -378,8 +397,8 @@ crownRoom = function(f: Instance, c: CFrame)
 			part(f, "ChestBand", Vector3.new(0.3, 2.5, 2.9), ch * CFrame.new(x, 1.2, 0), GOLD, "Metal")
 		end
 		for g = 1, 3 do
-			local gem = part(f, "Gem", Vector3.new(0.9, 1.4, 0.9), ch * CFrame.new(-1 + g * 0.6, 3.25, -0.4 + g * 0.2) * CFrame.Angles(0.4 * g, g, 0.2), if g == 2 then "#4fc3f7" else "#9575cd", "Neon")
-			gem.Transparency = 0.15
+			local gem = part(f, "Gem", Vector3.new(0.9, 1.4, 0.9), ch * CFrame.new(-1 + g * 0.6, 3.25, -0.4 + g * 0.2) * CFrame.Angles(0.4 * g, g, 0.2), if g == 2 then "#2f8fc9" else "#6a4fb0", "Glass")
+			gem.Transparency = 0.1
 		end
 	end
 	-- Banners and torches on the side walls.
