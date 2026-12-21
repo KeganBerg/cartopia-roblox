@@ -435,7 +435,7 @@ crownRoom = function(f: Instance, c: CFrame)
 			sz = math.max(1.8, math.min(sz, room / 0.8))
 		end
 		-- (And off the gold rats' plinths by the door and the open chests: smaller, or left out.)
-		local fitted = fit(x, z, sz, { { -8.5, 3.4, 2.7 }, { 8.5, 3.4, 2.7 }, { -7.5, CD - 7, 3 }, { 7.5, CD - 7, 3 } })
+		local fitted = fit(x, z, sz, { { -8.5, 3.4, 2.7 }, { 8.5, 3.4, 2.7 }, { -7.5, CD - 7, 3 }, { 7.5, CD - 7, 3 }, { 0, Layout.CROWN_SHOW_Z, Layout.CROWN_SHOW_R + 0.3 } })
 		if not fitted then
 			continue
 		end
@@ -570,6 +570,9 @@ local function vault(f: Instance)
 	-- Coin piles along the side walls, off the rug (and so the chest's plinth and the gems on it),
 	-- the crown's stand and Gus's stool.
 	local keep = { { 0, 4, 5 }, { -8, 6, 1.6 }, { -9, 12, 1.8 }, { -7.4, 12.4, 1 } }
+	for k = 1, 6 do
+		table.insert(keep, { (k - 3.5) * 3.4, -6.5, 1.1 })
+	end
 	for k = 1, 10 do
 		local side = if k % 2 == 0 then 1 else -1
 		local z = -14 + math.floor((k - 1) / 2) * 6 + (Layout.hash(k, 22) - 0.5) * 1.6
@@ -581,14 +584,28 @@ local function vault(f: Instance)
 	end
 	for k = 1, 6 do
 		local x = (k - 3.5) * 3.4
-		-- A cut gem: an eight-sided body (two square blocks turned 45 degrees) and a pointed crown
-		-- (a ball squashed into a cone shape), tipped on its side as if dropped.
-		local colour = if k % 2 == 0 then "#2f8fc9" else "#6a4fb0"
-		local g = mid * CFrame.new(x, 0.75, -6.5) * CFrame.Angles(0.35 * (k % 3 - 1), k * 0.9, 0.25)
-		for t = 0, 1 do
-			part(f, "Gem", Vector3.new(1.1, 1.2, 1.1), g * CFrame.Angles(0, t * math.pi / 4, 0), colour, "Glass").Transparency = 0.1
+		-- A cut gem lying tipped over: a short crown and a long point, each four corner wedges round
+		-- its axis (Studio trial, 2026-12-21), every other facet a little lighter.
+		local colour = Color3.fromHex(if k % 2 == 0 then "#2f8fc9" else "#6a4fb0")
+		local g = mid * CFrame.new(x, 0.75, -6.5) * CFrame.Angles(0, k * 0.9, 0) * CFrame.Angles(math.rad(62), 0, 0)
+		for half = 0, 1 do
+			local h = if half == 0 then 0.55 else 1.15
+			for q = 0, 3 do
+				local w = Instance.new("CornerWedgePart")
+				w.Name = "Gem"
+				w.Anchored = true
+				w.CanCollide = false
+				w.CanQuery = false
+				w.CanTouch = false
+				w.CastShadow = false
+				w.Size = Vector3.new(0.8, h, 0.8)
+				w.CFrame = g * CFrame.Angles(half * math.pi, 0, 0) * CFrame.Angles(0, q * math.pi / 2, 0) * CFrame.new(-0.4, h / 2, 0.4)
+				w.Material = Enum.Material.Glass
+				w.Transparency = 0.05
+				w.Color = if q % 2 == 0 then colour else colour:Lerp(Color3.new(1, 1, 1), 0.12)
+				w.Parent = f
+			end
 		end
-		part(f, "GemTip", Vector3.new(1.0, 0.9, 1.0), g * CFrame.new(0, 0.75, 0) * CFrame.Angles(0, math.pi / 8, 0), colour, "Glass", Enum.PartType.Ball).Transparency = 0.1
 	end
 	part(f, "Cushion", Vector3.new(3.2, 0.9, 3.2), mid * CFrame.new(-8, 2.6, 6), "#7a1f2a", "Fabric")
 	part(f, "Stand", Vector3.new(1.2, 2.2, 1.2), mid * CFrame.new(-8, 1.1, 6), "#4b5557", "Slate", nil, true)

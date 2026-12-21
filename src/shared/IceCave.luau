@@ -1254,42 +1254,38 @@ local function buildCave(): { Piece }
 	do
 		local px, py, pz = IceCave.CAR.x, OY, IceCave.CAR.z
 		put(list, nil, "Plinth", "Cylinder", px, py + 1, pz, rotZ(math.pi / 2), 2, 28, 28, "#8aa2b8", "Marble", { solid = true })
-		-- The car frozen into a berg of ice (Studio checks 2026-12-21: a clear box, and clear chunks
-		-- over it, read as a glass case or fogged the car out). One see-through core of Ice round the
-		-- car, then solid, opaque ice heaped round it: uneven columns at the corners, a jumble of
-		-- chunks round its foot and a broken, lowered top of slabs with snow on them. Phones keep the
-		-- core, the columns and the top (the rest is fine detail).
+		-- The car frozen in one clean block of ice (Kegan, 2026-12-21: a jumble of slabs and chunks
+		-- read as a mess, a single clear box as a glass case). A smooth block of Ice, a layer of snow lying flat on its top (mounds sunk into it, nothing floating), a
+		-- row of icicles off its long top edges and frost banked round its foot on the plinth.
 		do
 			local ib = frame(px, py, pz, rotY(0.5))
-			local HX, HY, HZ = 9, 4.7, 5.5
-			local CY = 2 + HY
-			local ICE = { "#8fc7e6", "#a6d6ee", "#7fb9dc" }
-			put(list, ib, "IceBlock", "Block", 0, CY, 0, ID, HX * 2, HY * 2, HZ * 2, "#9fd6f2", "Ice", { t = 0.62, solid = true, tag = "carIce" })
-			-- Corner columns, each its own height and lean, a shorter one beside it.
-			local n = 0
-			for _, sx in { -1, 1 } do
-				for _, sz in { -1, 1 } do
-					n += 1
-					local h = 8.2 + hash(n, 81) * 2
-					put(list, ib, "IceColumn", "Block", sx * (HX - 0.4), 2 + h / 2, sz * (HZ - 0.3), ypr(hash(n, 82) * 0.6 - 0.3, sx * 0.06, sz * 0.05), 2.4 + hash(n, 83) * 0.6, h, 2.2 + hash(n, 84) * 0.5, ICE[n % 3 + 1], "Ice", { tag = "carIce" })
-					local h2 = 4 + hash(n, 85) * 2.5
-					put(list, ib, "IceColumn", "Block", sx * (HX - 2.4), 2 + h2 / 2, sz * (HZ + 0.1), ypr(hash(n, 86) * 0.8, 0, sz * 0.1), 2, h2, 1.8, ICE[(n + 1) % 3 + 1], "Ice", { tag = "carIce", fine = true })
+			-- (Just over the car: it stands 4.8 high and reaches 7.2 by 4.5 from the middle.)
+			local HX, HY, HZ = 7.8, 2.8, 5
+			local base = 2 -- (the plinth's top)
+			local CY = base + HY
+			local ICE = "#a9dcf4"
+			put(list, ib, "IceBlock", "Block", 0, CY, 0, ID, HX * 2, HY * 2, HZ * 2, ICE, "Ice", { t = 0.45, solid = true, tag = "carIce" })
+			-- Snow lying flat over the top with a small lip over the edges, and two soft mounds sunk into it.
+			put(list, ib, "Snow", "Block", 0, CY + HY + 0.3, 0, ID, HX * 2 + 0.7, 0.6, HZ * 2 + 0.7, "#f4fbff", "Snow", { tag = "carIce" })
+			for k = 1, 2 do
+				put(list, ib, "Snow", "Ball", (k - 1.5) * 6, CY + HY + 0.45, (k - 1.5) * 1.4, ypr(k, 0, 0), 5.5, 0.9, 4, "#f4fbff", "Snow", { tag = "carIce", fine = true })
+			end
+			-- Icicles hanging from under the snow lip, against the long faces.
+			for _, sz in { -1, 1 } do
+				for k = 1, 6 do
+					local u = -HX + 1.5 + (k - 1) * (HX * 2 - 3) / 5 + (hash(k, sz + 5) - 0.5) * 1.2
+					local wx, wy, wz = apply(ib.r, u, CY + HY, sz * (HZ + 0.25))
+					local was = FINE
+					FINE = true
+					spike(list, px + wx, py + wy, pz + wz, 0.8 + hash(k, sz + 7) * 1.2, 0.5 + hash(k, sz + 9) * 0.3, 0.5, "#dff4ff", "Glass")
+					FINE = was
 				end
 			end
-			-- The top: six broken slabs, lowered and uneven, snow lying on them.
+			-- Frost banked round the foot: low drifts sunk into the plinth, hugging the block.
 			for k = 1, 6 do
-				local u = -HX + 1.6 + (k - 1) * (HX * 2 - 3.2) / 5
-				local th = 1.4 + hash(k, 87) * 0.8
-				put(list, ib, "IceSlab", "Block", u, CY + HY - 0.6 + hash(k, 88) * 0.7, (hash(k, 89) - 0.5) * 0.8, ypr((hash(k, 90) - 0.5) * 0.25, (hash(k, 91) - 0.5) * 0.12, (hash(k, 92) - 0.5) * 0.18), 3.6 + hash(k, 93) * 0.8, th, HZ * 2 - 0.6 + (hash(k, 94) - 0.5) * 1.4, ICE[k % 3 + 1], "Ice", { tag = "carIce" })
-			end
-			for k = 1, 4 do
-				put(list, ib, "Snow", "Ball", (k - 2.5) * 4.2, CY + HY + 1.1, (hash(k, 95) - 0.5) * 3, ypr(hash(k, 96) * 3, 0, 0), 5 + hash(k, 97) * 2, 1.2, 4 + hash(k, 98) * 2, "#f4fbff", "Snow", { tag = "carIce", fine = true })
-			end
-			-- A jumble of chunks round its foot.
-			for k = 1, 18 do
-				local a = k / 18 * math.pi * 2 + hash(k, 99) * 0.2
-				local cx, cz = math.cos(a) * 9.6, math.sin(a) * 6
-				put(list, ib, "IceChunk", "Block", cx, 2.6 + hash(k, 100) * 0.6, cz, ypr(a + hash(k, 101), (hash(k, 102) - 0.5) * 0.6, (hash(k, 103) - 0.5) * 0.6), 2.6 + hash(k, 104) * 1.4, 1.5 + hash(k, 105) * 0.8, 2 + hash(k, 106) * 0.8, ICE[k % 3 + 1], "Ice", { tag = "carIce", fine = true })
+				local a = k / 6 * math.pi * 2 + 0.3
+				local cx, cz = math.cos(a) * HX, math.sin(a) * HZ
+				put(list, ib, "Frost", "Ball", cx, base, cz, ypr(math.atan2(cz, cx) + math.pi / 2, 0, 0), 5, 1.2, 2, "#eef8ff", "Snow", { tag = "carIce", fine = true })
 			end
 		end
 		put(list, nil, "Glow", "Ball", px, py + 22, pz, ID, 1, 1, 1, "#bfefff", "Neon", { t = 1, light = { colour = "#7fd8ff", range = 40, brightness = 2.5 } })
