@@ -21,6 +21,7 @@ local store = require(Game.store) :: any
 local data = require(Game.data) :: any
 local Remote = require(script.Parent.Remote)
 local LiveDuels = require(script.Parent.LiveDuels)
+local Exploring = require(script.Parent.Exploring)
 local Sfx = require(script.Parent.Sounds.Sfx)
 local Ui = require(script.Parent.Ui)
 local Motion = require(script.Parent.Motion)
@@ -1415,17 +1416,11 @@ function Hud.start()
 		-- (The spacers under those two: left in, they held the goal tracker and every card under
 		-- it a gap down from the top line.)
 		TownGap = true, CarsGap = true,
+		-- (The Hub's hourly event pill too: a Snowball Fight call down in the Catacombs was only
+		-- clutter, Studio phone check 2026-12-21.)
+		HubEventPill = true,
 	}
-	-- (One attribute per place, so stepping from the sewer down into the Catacombs never flickers.)
-	local EXPLORE_ATTRS = { "ExploringSewer", "ExploringIceCave", "ExploringCatacombs" }
-	local function exploring(): boolean
-		for _, a in EXPLORE_ATTRS do
-			if Players.LocalPlayer:GetAttribute(a) == true then
-				return true
-			end
-		end
-		return false
-	end
+	local exploring = Exploring.active
 	local function driveHide()
 		local racing = phoneRace()
 		for _, holder in { left, right, root, center } do
@@ -1543,7 +1538,7 @@ function Hud.start()
 	RaceLock.onChange(function()
 		task.defer(coverHud)
 	end)
-	for _, a in EXPLORE_ATTRS do
+	for _, a in Exploring.ATTRS do
 		Players.LocalPlayer:GetAttributeChangedSignal(a):Connect(function()
 			task.defer(coverHud)
 		end)

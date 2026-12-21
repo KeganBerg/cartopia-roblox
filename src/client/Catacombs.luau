@@ -298,16 +298,18 @@ end
 -- stone, bones and floors read everywhere; the torches and candles still make warm pools, and the
 -- fog only closes in far off. The Inferno's glow toned down: one red wash bloomed every pale thing.
 -- 2026-12-20 Studio walk: the deeper three a step brighter again, and no sky light or sky
--- reflections this far down: the water was mirroring a daytime sky with clouds.)
+-- reflections this far down: the water was mirroring a daytime sky with clouds.
+-- 2026-12-21 Studio phone check: bloom only for what really glows (threshold 1.9, Roblox's own
+-- default is 2): at 1.4 the torches bloomed lamp-lit skin into glowing yellow hands and necks.)
 local LOOKS = {
 	-- The Bone Halls: dusty, candle-warm, old bone and limestone.
-	{ ambient = Color3.fromHex("#6e6150"), brightness = 0, exposure = 0, bloom = 0.5, threshold = 1.4, saturation = -0.02, contrast = 0.12, fog = Color3.fromHex("#17120c"), fogStart = 40, fogEnd = 150, specular = 0 },
+	{ ambient = Color3.fromHex("#6e6150"), brightness = 0, exposure = 0, bloom = 0.5, threshold = 1.9, saturation = -0.02, contrast = 0.12, fog = Color3.fromHex("#17120c"), fogStart = 40, fogEnd = 150, specular = 0 },
 	-- The Drowned Crypts: cold green-blue murk over black water.
-	{ ambient = Color3.fromHex("#6a8a83"), brightness = 0, exposure = 0, bloom = 0.5, threshold = 1.4, saturation = -0.04, contrast = 0.12, fog = Color3.fromHex("#0e1a17"), fogStart = 50, fogEnd = 200, diffuse = 0.3, specular = 0 },
+	{ ambient = Color3.fromHex("#6a8a83"), brightness = 0, exposure = 0, bloom = 0.5, threshold = 1.9, saturation = -0.04, contrast = 0.12, fog = Color3.fromHex("#0e1a17"), fogStart = 50, fogEnd = 200, diffuse = 0.3, specular = 0 },
 	-- The Dungeons: torchlit brick, dark between the torches but never black.
-	{ ambient = Color3.fromHex("#7a7062"), brightness = 0, exposure = 0, bloom = 0.55, threshold = 1.35, saturation = -0.02, contrast = 0.14, fog = Color3.fromHex("#15110d"), fogStart = 40, fogEnd = 170, diffuse = 0.3, specular = 0 },
+	{ ambient = Color3.fromHex("#7a7062"), brightness = 0, exposure = 0, bloom = 0.55, threshold = 1.9, saturation = -0.02, contrast = 0.14, fog = Color3.fromHex("#15110d"), fogStart = 40, fogEnd = 170, diffuse = 0.3, specular = 0 },
 	-- The Inferno Gate: lava-lit, but the rock and bone keep their own colours.
-	{ ambient = Color3.fromHex("#7e5a4c"), brightness = 0, exposure = 0, bloom = 0.55, threshold = 1.4, saturation = -0.05, contrast = 0.14, fog = Color3.fromHex("#22100a"), fogStart = 80, fogEnd = 340, diffuse = 0.3, specular = 0 },
+	{ ambient = Color3.fromHex("#7e5a4c"), brightness = 0, exposure = 0, bloom = 0.55, threshold = 1.9, saturation = -0.05, contrast = 0.14, fog = Color3.fromHex("#22100a"), fogStart = 80, fogEnd = 340, diffuse = 0.3, specular = 0 },
 }
 
 -- ---------------------------------------------------------------------------------------------
@@ -1230,8 +1232,10 @@ function Catacombs.start()
 				if string.sub(tag, 1, 6) == "check:" then
 					for _, part in list do
 						if (part.Position - Vector3.new(s.x, part.Position.Y, s.z)).Magnitude < 10 then
-							part.Transparency = 0.3
-							part.Color = Color3.fromHex("#5f9e70")
+							-- (Soft, Studio phone check 2026-12-21: brighter, it glared under the
+							-- checkpoint's lamp.)
+							part.Transparency = 0.5
+							part.Color = Color3.fromHex("#4f8460")
 						end
 					end
 				end
