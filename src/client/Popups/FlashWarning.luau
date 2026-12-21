@@ -7,6 +7,7 @@
 
 local Client = script.Parent.Parent
 local Ui = require(Client.Ui)
+local Icons = require(Client.Icons)
 local Prefs = require(Client.Prefs)
 local Kit = require(script.Parent.Kit)
 
@@ -53,6 +54,7 @@ function FlashWarning.show(gui: Instance, done: (() -> ())?): Instance
 	})
 	-- The yellow strip: the bolt in a navy disc and the title.
 	local head = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = z, Parent = card }, { Ui.gradient("#ffd43b", "#ff9f1a") })
+	Ui.roundTop(head, 18, "#ffd43b", "#ff9f1a")
 	Ui.new("Frame", { Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = LINE, BorderSizePixel = 0, ZIndex = z, Parent = head })
 	local bolt = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = LINE, ZIndex = z, Parent = head }, { Ui.round() })
 	Ui.text({ Text = "⚡", TextSize = 20, Size = UDim2.fromScale(1, 1), ZIndex = z, Parent = bolt })
@@ -72,7 +74,9 @@ function FlashWarning.show(gui: Instance, done: (() -> ())?): Instance
 	local tickRow = Ui.new("TextButton", { Name = "DontShow", Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(14, y), Size = UDim2.new(1, -28, 0, 34), BackgroundTransparency = 1, ZIndex = z, Parent = card })
 	local tick = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 2, 0.5, 0), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = Ui.WHITE, ZIndex = z, Parent = tickRow }, { Ui.corner(8), Ui.stroke(2.5, LINE) })
 	local tickGrad = Ui.gradient("#7ee05a", "#2fa52f")
-	local mark = Ui.text({ Text = "✓", TextSize = 20, Size = UDim2.fromScale(1, 1), ZIndex = z, Parent = tick })
+	-- (The game's own tick, centred: the title font has no ✓.)
+	local mark = Icons.draw("check", tick, 20, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	mark.ZIndex = z
 	local function paintTick()
 		mark.Visible = hide
 		tickGrad.Parent = if hide then tick else nil

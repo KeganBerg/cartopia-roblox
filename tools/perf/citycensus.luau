@@ -10,6 +10,9 @@
 -- HEAP=1 also prints the Lua heap (MB, after churning garbage so the collector catches up) once
 -- the modules are started and at each spot: what the city's scripts keep in memory. (2026-12-18:
 -- client/Farmland held every Meridian piece, ~220 MB; real clients showed ~440 MB LuaHeap.)
+--
+-- EXTRA=Arena,HomeRings,... starts more client modules (HEAP=1 then prints the heap after each
+-- start). BREAK=<folder> also lists that folder's children by parts (e.g. BREAK=Arena).
 local process = require("@lune/process")
 local Emu = require("../emulate/roblox")
 local roblox = require("@lune/roblox")
@@ -167,6 +170,10 @@ local function heapMb(): number
 end
 
 local MODULES = { "FadeIn", "WindowLights", "Horizon", "WorldLife", "CityLife", "Farmland", "Facades", "LandCatch", "Metro", "Interiors", "Lifts", "CityProps", "Raceway", "PlaceSounds", "InsidePeople" }
+-- EXTRA=Name,Name: more client modules to start (the secret areas, homes, ...).
+for name in string.gmatch(process.env.EXTRA or "", "[^,]+") do
+	table.insert(MODULES, name)
+end
 phone(process.env.PHONE == "1")
 stand(SPOTS[1])
 for _, name in MODULES do
@@ -204,6 +211,13 @@ for _, name in MODULES do
 	end)
 	if not ok then
 		print("start failed", name, err)
+	end
+	if process.env.HEAP == "1" then
+		-- (Let its start-up tasks run first: most build their lists in a task.)
+		for _ = 1, 3 do
+			Emu.resumeWaits()
+		end
+		print(`HEAP after {name}: {heapMb()} MB`)
 	end
 end
 Emu.frameTag = "?"
@@ -307,6 +321,20 @@ for _, s in SPOTS do
 	for _, row in rows do
 		local r = row[2]
 		print(string.format("   %-16s %6d parts %4d lights %4d guis %5d tex %3d snd", row[1], r.parts, r.lights, r.guis, r.textures, r.sounds))
+	end
+	-- BREAK=<folder>: that folder's own children too, biggest first.
+	local split = process.env.BREAK and ws:FindFirstChild(process.env.BREAK)
+	if split then
+		local kids = {}
+		for _, k in split:GetChildren() do
+			table.insert(kids, { k.Name, count(k).parts + (if k:IsA("BasePart") then 1 else 0) })
+		end
+		table.sort(kids, function(a, b)
+			return a[2] > b[2]
+		end)
+		for i = 1, math.min(#kids, 25) do
+			print(string.format("      %-24s %6d parts", kids[i][1], kids[i][2]))
+		end
 	end
 	-- DUMP=<file>: the scene round the camera for tools/emulate/render.mjs (towers far off too).
 	if process.env.DUMP then

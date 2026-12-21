@@ -21,6 +21,8 @@ local crates = require(Game:WaitForChild("crates")) :: any
 local store = require(Game:WaitForChild("store")) :: any
 local Policy = require(Shared:WaitForChild("Policy"))
 local Square = require(Shared:WaitForChild("TownSquare"))
+local SeasonDress = require(Shared:WaitForChild("SeasonDress"))
+local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local CrateScene = require(script.Parent.CrateScene)
 local TownCamera = require(script.Parent.TownCamera) :: any
 
@@ -244,6 +246,8 @@ local function dress(folder: Instance, at: CFrame)
 			block(folder, "Flower", Vector3.new(1.3, 1.3, 1.3), c * CFrame.new(0, 4.3, z), FLAGS[(f + (sx + 1)) % #FLAGS + 1], nil, Enum.PartType.Ball)
 		end
 	end
+	-- The season on the planters and hedges (snow and no flowers in winter, turned leaves in the fall).
+	SeasonDress.apply(folder, Catalog.SEASON)
 end
 
 -- Builds the carousel standing at `at` (its middle, on the paving), into a new folder.

@@ -816,6 +816,18 @@ end
 -- wrapped past 540 so a long one never runs off an upright phone (591 of the HUD's units across).
 Ui.TOAST_TEXT = 20
 Ui.TOAST_MAX = 540
+-- A card's coloured top strip with its top corners rounded like the card's (radius), the bottom
+-- ones square: a card's ClipsDescendants doesn't clip to its round corners, so a plain strip's
+-- square corners stuck out of it (Kegan, 2026-12-21: "Why are these edges not round").
+-- from/to: the strip's own gradient (Ui.gradient), carried on by the square filler under its middle.
+function Ui.roundTop(head: GuiObject, radius: number, from: string, to: string)
+	Ui.corner(radius).Parent = head
+	local fill = Ui.new("Frame", { Name = "Square", Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromScale(1, 0.5), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = head.ZIndex - 1, Parent = head })
+	-- (The strip's gradient runs top to bottom: the filler carries its lower half.)
+	local a, b = Color3.fromHex(from), Color3.fromHex(to)
+	Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(a:Lerp(b, 0.5), b), Parent = fill })
+end
+
 function Ui.toast(parent: Instance, text: string, order: number): Frame
 	-- A ✓ in the words is drawn as the game's own tick after them, centred on the line: the
 	-- title font has no ✓, so Roblox drew a fallback one off the line ("Checkpoint ✓", Kegan

@@ -44,7 +44,36 @@ jobs:
             status=missing
           fi
           echo "main ${main:0:7}, live ${published:0:7}, main is $status"
-          if [ "$status" = identical ] || [ "$status" = behind ]; then
+
+          # The season is baked into each build (Catalog.SEASON, from the UTC month it was
+          # converted in: winter Dec-Feb, spring Mar-May, summer Jun-Aug, fall Sep-Nov). On the
+          # 1st of a new season the live build still has the old one, so publish again to bake
+          # the new one (shared/SeasonAlign keeps each server on its own build's season meanwhile).
+          case "$(date -u +%m)" in
+            12|01|02) season=winter ;; 03|04|05) season=spring ;;
+            06|07|08) season=summer ;; *) season=fall ;;
+          esac
+          live_season=$(gh api -H "Accept: application/vnd.github.raw" \
+            "repos/$REPO/contents/src/shared/Models/Catalog.luau?ref=published" 2>/dev/null \
+            | grep -m1 '^Catalog.SEASON = ' | sed 's/.*"\(.*\)".*/\1/' || true)
+          echo "season now $season, live build's season ${live_season:-unknown}"
+          stale=false
+          if [ -n "$live_season" ] && [ "$live_season" != "$season" ]; then stale=true; fi
+          if [ "$stale" = true ] && { [ "$status" = identical ] || [ "$status" = behind ]; }; then
+            # (Don't loop: if a publish that started after the season began still baked the old
+            # one, another won't help.)
+            m=$((10#$(date -u +%m))); y=$(date -u +%Y); sm=$((m - m % 3))
+            if [ "$sm" = 0 ]; then sm=12; y=$((y - 1)); fi
+            start=$(printf '%04d-%02d-01T00:00:00Z' "$y" "$sm")
+            since=$(gh api "repos/$REPO/actions/workflows/publish.yml/runs?per_page=20&status=success" \
+              --jq "[.workflow_runs[] | select(.created_at > \"$start\")] | length")
+            if [ "$since" != 0 ]; then
+              echo "::error title=Season didn't change::a publish since $start still baked $live_season, not $season (check the model export's season)"
+              exit 1
+            fi
+          fi
+
+          if { [ "$status" = identical ] || [ "$status" = behind ]; } && [ "$stale" = false ]; then
             echo "::notice title=Live game is up to date::main ${main:0:7} is published"
             exit 0
           fi
@@ -79,4 +108,8 @@ jobs:
           fi
 
           gh api -X POST "repos/$REPO/actions/workflows/publish.yml/dispatches" -f ref=main
-          echo "::warning title=Started a fresh publish::main ${main:0:7} wasn't live (live: ${published:0:7}, $status)"
+          if [ "$stale" = true ]; then
+            echo "::warning title=Started a fresh publish::the live build is still $live_season; it's $season now"
+          else
+            echo "::warning title=Started a fresh publish::main ${main:0:7} wasn't live (live: ${published:0:7}, $status)"
+          fi

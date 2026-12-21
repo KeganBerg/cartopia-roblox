@@ -21,6 +21,8 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Park = require(Shared:WaitForChild("ThemePark")) :: any
+local SeasonDress = require(Shared:WaitForChild("SeasonDress")) :: any
+local SEASON = (require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any).SEASON
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local DayNight = require(script.Parent.DayNight) :: any
 local Motion = require(script.Parent.Motion) :: any
@@ -471,6 +473,8 @@ function ThemePark.start()
 					table.insert(seats, { seat = part :: any, kind = p.seat })
 				end
 				part.Parent = m
+				-- (The weeds, bushes and young trees in the season: snow in winter, turned in the fall.)
+				SeasonDress.part(part, SEASON)
 				count += 1
 				if count % BUDGET == 0 then
 					task.wait()

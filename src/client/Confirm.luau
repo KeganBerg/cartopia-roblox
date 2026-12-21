@@ -7,6 +7,7 @@
 -- never part of the save; here they're kept with the account (client/Prefs, server/Prefs).
 
 local Ui = require(script.Parent.Ui)
+local Icons = require(script.Parent.Icons)
 
 local Confirm = {}
 
@@ -69,6 +70,7 @@ function Confirm.ask(parent: Instance, o: Opts): Instance?
 	local head = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = z, Parent = card }, {
 		Ui.gradient("#ff8a65", "#e53935"),
 	})
+	Ui.roundTop(head, 18, "#ff8a65", "#e53935")
 	Ui.new("Frame", { Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = LINE, BorderSizePixel = 0, ZIndex = z, Parent = head })
 	local bolt = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = LINE, ZIndex = z, Parent = head }, { Ui.round() })
 	Ui.text({ Text = o.icon, TextSize = 20, Size = UDim2.fromScale(1, 1), ZIndex = z, Parent = bolt })
@@ -92,7 +94,10 @@ function Confirm.ask(parent: Instance, o: Opts): Instance?
 		Ui.stroke(2.5, LINE),
 	})
 	local tickGrad = Ui.gradient("#7ee05a", "#2fa52f")
-	local mark = Ui.text({ Text = "✓", TextSize = 20, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = z, Parent = tick })
+	-- (The game's own tick, centred: the title font has no ✓.)
+	local mark = Icons.draw("check", tick, 20, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	mark.Visible = false
+	mark.ZIndex = z
 	Ui.text({ Text = "Don't ask again", Body = true, Weight = "heavy", TextSize = 16, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(38, 0), Size = UDim2.new(1, -38, 1, 0), ZIndex = z, Parent = row })
 	row.Activated:Connect(function()
 		stop = not stop
