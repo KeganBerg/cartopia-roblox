@@ -468,6 +468,82 @@ function Hud.start()
 	Guide.goalArrow(ctx, goalShadow, goalRow, function()
 		openPanel("goals")
 	end)
+	-- The column's spacing by what you see (Ui.edges): its first block's top on the HUD's top
+	-- line (10 from the top, level with the corner pieces) and 10 between blocks, whichever of
+	-- them show (Kegan, 2026-12-21: "top and bottom padding consistent with spacing in between").
+	-- The spacers only stand between two blocks that show.
+	local COLUMN_EDGE = 10
+	local placing = false
+	local function placeCentre()
+		if placing then
+			return
+		end
+		placing = true
+		local kids: { GuiObject } = {}
+		for _, k in center:GetChildren() do
+			if k:IsA("GuiObject") then
+				table.insert(kids, k)
+			end
+		end
+		table.sort(kids, function(a, b)
+			return a.LayoutOrder < b.LayoutOrder
+		end)
+		local first: GuiObject? = nil
+		for i, k in kids do
+			local gap = string.sub(k.Name, -3) == "Gap"
+			if not gap and k.Visible and not first then
+				first = k
+			elseif gap then
+				local before, after = nil, nil
+				for j = i - 1, 1, -1 do
+					if kids[j].Visible and string.sub(kids[j].Name, -3) ~= "Gap" then
+						before = kids[j]
+						break
+					end
+				end
+				for j = i + 1, #kids do
+					if kids[j].Visible and string.sub(kids[j].Name, -3) ~= "Gap" then
+						after = kids[j]
+						break
+					end
+				end
+				local want = before ~= nil and after ~= nil
+				if want then
+					local _, below = Ui.edges(before :: GuiObject)
+					local above = Ui.edges(after :: GuiObject)
+					local h = math.max(0, COLUMN_EDGE + below + above)
+					if k.Size.Y.Offset ~= h then
+						k.Size = UDim2.fromOffset(1, h)
+					end
+				end
+				if k.Visible ~= want then
+					k.Visible = want
+				end
+			end
+		end
+		local lift = if first then (Ui.edges(first)) else 0
+		local y = COLUMN_EDGE + lift
+		if center.Position.Y.Offset ~= y then
+			center.Position = UDim2.new(0.5, 0, 0, y)
+		end
+		placing = false
+	end
+	local function watchCentre(k: Instance)
+		if k:IsA("GuiObject") then
+			k:GetPropertyChangedSignal("Visible"):Connect(function()
+				task.defer(placeCentre)
+			end)
+		end
+	end
+	for _, k in center:GetChildren() do
+		watchCentre(k)
+	end
+	center.ChildAdded:Connect(function(k)
+		watchCentre(k)
+		task.defer(placeCentre)
+	end)
+	placeCentre()
+	ctx.placeCentre = placeCentre
 	gtGlow.Visible = false
 	-- Tapping it opens the Goals menu (Kegan, 2026-12-09: the tracker and NEXT GOAL both go there).
 	local tracked: any = nil
@@ -1384,9 +1460,6 @@ function Hud.start()
 		BottomBar = true, Race = true, Walk = true, FreeCam = true, CallCar = true, Dock = true,
 		GiftBell = true, RaceBell = true, Warp = true, ShotDock = true,
 		TownName = true, MyCars = true,
-		-- (The spacers under those two: left in, they held the goal tracker and every card under
-		-- it a gap down from the top line.)
-		TownGap = true, CarsGap = true,
 	}
 	local function phoneDrive(): boolean
 		return UserInputService.TouchEnabled
@@ -1413,9 +1486,6 @@ function Hud.start()
 		BottomBar = true, Race = true, Walk = true, FreeCam = true, CallCar = true, Dock = true,
 		GiftBell = true, RaceBell = true, ShotDock = true, TrophySlot = true, Trophies = true,
 		TownName = true, MyCars = true,
-		-- (The spacers under those two: left in, they held the goal tracker and every card under
-		-- it a gap down from the top line.)
-		TownGap = true, CarsGap = true,
 		-- (The Hub's hourly event pill too: a Snowball Fight call down in the Catacombs was only
 		-- clutter, Studio phone check 2026-12-21.)
 		HubEventPill = true,

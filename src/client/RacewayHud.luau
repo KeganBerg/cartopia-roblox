@@ -75,7 +75,8 @@ end
 -- stack (Root's StackBottom attribute, client/Hud).
 
 local GAP = 14
-local LIFT = 4 -- a card's face sits this far above its frame (Ui.shadowed drop)
+local EDGE = 10 -- what you see: the gap from the screen's top to the first card, and between cards
+local TOAST_RISE = 5.5 -- a toast's face and outline over its frame (Ui.toast: drop 3, outline 2.5)
 local FLASH_Y = 240 -- the flash's spot when no banner is up
 local flashHolder: Frame? = nil
 
@@ -108,6 +109,10 @@ local function centreBottom(r: Instance): number
 			watch(k)
 		end
 		c.ChildAdded:Connect(watch)
+		-- (client/Hud moves the column to keep its first block on the top line.)
+		c:GetPropertyChangedSignal("Position"):Connect(function()
+			RacewayHud.layout()
+		end)
 	end
 	if not c.Visible then
 		return 0, true
@@ -118,10 +123,14 @@ local function centreBottom(r: Instance): number
 		pad = list.Padding.Offset
 	end
 	local h, n, hang = 0, 0, 0
+	local last: GuiObject? = nil
 	for _, k in c:GetChildren() do
 		if k:IsA("GuiObject") and k.Visible then
 			h += k.Size.Y.Offset
 			n += 1
+			if not last or k.LayoutOrder >= last.LayoutOrder then
+				last = k
+			end
 			-- (A new town's NEXT GOAL tag bobs under the goal tracker: client/Guide.)
 			local hand = k:FindFirstChild("GoalHand")
 			if hand and hand:IsA("GuiObject") and hand.Visible then
@@ -129,7 +138,13 @@ local function centreBottom(r: Instance): number
 			end
 		end
 	end
-	return c.Position.Y.Offset + h + math.max(0, n - 1) * pad + hang, n == 0
+	-- (What you see ends below the last block's frame by its outline: Ui.edges.)
+	local under = 0
+	if last then
+		local _, b = Ui.edges(last)
+		under = b
+	end
+	return c.Position.Y.Offset + h + math.max(0, n - 1) * pad + math.max(hang, under), n == 0
 end
 
 -- The HUD's corner blocks (level dial, counters, hub event pill, STORE; fuel and the top-right
@@ -235,33 +250,38 @@ function RacewayHud.layout()
 		r:GetAttributeChangedSignal("DriveMode"):Connect(RacewayHud.layout)
 	end
 	-- With nothing in the centre column (a phone's race mode puts it away), the first card snaps
-	-- up to the HUD's top line, level with the corner pieces, instead of floating a gap below it
-	-- (Kegan, 2026-12-21). (Its face rides LIFT above its frame: the face meets the line.)
+	-- up to the HUD's top line, level with the corner pieces, instead of floating a gap below it.
+	-- Spacing by what you see (Ui.edges): the first card's top sits EDGE under the centre column,
+	-- or on the HUD's top line (EDGE from the top, level with the corner pieces) when the column is
+	-- empty, and every card after it EDGE under the one above: the same gap over and between them
+	-- all (Kegan, 2026-12-21). y below is where the next card's visible top goes.
 	local bottom, empty = centreBottom(r)
-	local centre = r:FindFirstChild("Center") :: GuiObject?
-	local top = (if empty and centre then centre.Position.Y.Offset elseif empty then 10 else bottom + GAP) + (if empty then LIFT else 0)
+	local top = if empty then EDGE else bottom + EDGE
 	local blocks = corners(r)
 	local y = top
 	local stackBottom = 0
 	local qy = top
+	-- Puts a card's visible top at `at` (or lower, clear of the corner blocks); returns where the
+	-- next card's visible top goes.
+	local function put(g: GuiObject, at: number): number
+		local above, below = Ui.edges(g)
+		local frameTop = clearTop(r, g, at + above, blocks)
+		setTop(g, frameTop)
+		stackBottom = math.max(stackBottom, bottomOf(g) + below)
+		return bottomOf(g) + below + EDGE
+	end
 	for _, name in { "RatJoeBar", "SideQuestBanner", "SideQuestTracker", "ArenaScore" } do
 		local q = r:FindFirstChild(name) :: GuiObject?
 		if q and q:IsA("GuiObject") and q.Visible then
-			qy = clearTop(r, q, qy, blocks)
-			setTop(q, qy)
-			qy = bottomOf(q) + GAP + LIFT
+			qy = put(q, qy)
 			y = math.max(y, qy)
-			stackBottom = math.max(stackBottom, bottomOf(q))
 		end
 	end
 	-- The lap card, and a racing licence test's card (client/LicenceRun) under it.
 	for _, name in { "RacewayLap", "LicenceTest" } do
 		local lap = r:FindFirstChild(name) :: GuiObject?
 		if lap then
-			y = clearTop(r, lap, y, blocks)
-			setTop(lap, y)
-			y = bottomOf(lap) + GAP + LIFT
-			stackBottom = math.max(stackBottom, bottomOf(lap))
+			y = put(lap, y)
 		end
 	end
 	local flashY = FLASH_Y
@@ -279,19 +299,19 @@ function RacewayHud.layout()
 		-- when the stack above it leaves it no room over the drive buttons. The hub event pill in
 		-- the corner still shows the Grand Prix.)
 		local room = true
-		if b and b:IsA("GuiObject") and name == "RaceHint" then
-			room = clearTop(r, b, y, blocks) + b.Size.Y.Offset <= floor
+		local above = if b and b:IsA("GuiObject") then (Ui.edges(b)) else 0
+		-- (Not while an open menu holds it away: client/Hud brings it back as it wants on close.)
+		local held = b ~= nil and b:GetAttribute("MenuHidden") == true
+		if b and b:IsA("GuiObject") and name == "RaceHint" and not held then
+			room = clearTop(r, b, y + above, blocks) + b.Size.Y.Offset <= floor
 			b.Visible = not RacewayHud.underground and room
-		elseif b and b:IsA("GuiObject") and name == "DragwayHint" then
+		elseif b and b:IsA("GuiObject") and name == "DragwayHint" and not held then
 			-- (The Dragway's banner, client/Dragway: the same rule over the drive buttons.)
-			b.Visible = clearTop(r, b, y, blocks) + b.Size.Y.Offset <= floor
+			b.Visible = clearTop(r, b, y + above, blocks) + b.Size.Y.Offset <= floor
 		end
 		if b and b:IsA("GuiObject") and b.Visible then
-			y = clearTop(r, b, y, blocks)
-			setTop(b, y)
-			y = bottomOf(b) + GAP + LIFT
+			y = put(b, y)
 			flashY = math.max(flashY, bottomOf(b) + GAP)
-			stackBottom = math.max(stackBottom, bottomOf(b))
 		end
 	end
 	if flashHolder and flashHolder.Parent then
@@ -301,12 +321,13 @@ function RacewayHud.layout()
 	-- tag: at a fixed 120 the first drive's "W A S D to drive" toast sat over that tag.)
 	-- (Toasts run up to their list's full width: under a corner block they'd reach, e.g. the
 	-- top-right keys when they've dropped under the goal tracker on a narrower screen.)
-	local toastsTop = top
+	-- (StackBottom is where the toasts' list starts: a toast draws TOAST_RISE over its frame.)
+	local toastsTop = top + TOAST_RISE
 	local toasts = r:FindFirstChild("Toasts")
 	if toasts and toasts:IsA("GuiObject") then
-		toastsTop = clearTop(r, toasts, top, blocks)
+		toastsTop = clearTop(r, toasts, toastsTop, blocks)
 	end
-	r:SetAttribute("StackBottom", math.max(toastsTop, if stackBottom > 0 then stackBottom + GAP else 0))
+	r:SetAttribute("StackBottom", math.max(toastsTop, if stackBottom > 0 then stackBottom + EDGE + TOAST_RISE else 0))
 end
 
 -- ---------- The lap timer ----------
